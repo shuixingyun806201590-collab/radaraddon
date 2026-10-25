@@ -87,7 +87,7 @@ public class ArenaActionPacket {
                 case TOGGLE_PVE -> ArenaOps.setPveMode(player, !ArenaRoom.get().pveMode);
                 case DEV_SOLO -> {
                     if (!ArenaOps.canUseDevTools(player)) {
-                        yield "§c单人测试不可用：需 OP3 执行 /arena devmode on";
+                        yield "§c单人测试不可用：需 OP3 执行 /vsphys arena devmode on";
                     }
                     yield ArenaOps.devSolo(player);
                 }

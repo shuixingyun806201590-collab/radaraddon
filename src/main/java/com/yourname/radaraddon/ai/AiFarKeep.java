@@ -67,9 +67,6 @@ public final class AiFarKeep {
 	private static final ConcurrentHashMap<Long, double[]> VEL = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Set<Long>> HELD = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Long> TERRAIN_AT = new ConcurrentHashMap<>();
-	/** {speed, game time, vx, vz} about a second ago, and the last [AiTerrain] line per ship. */
-	private static final ConcurrentHashMap<Long, double[]> REF = new ConcurrentHashMap<>();
-	private static final ConcurrentHashMap<Long, Long> SLOW_LOG = new ConcurrentHashMap<>();
 	private static long budgetTick = Long.MIN_VALUE;
 	private static int budgetUsed;
 
@@ -247,7 +244,7 @@ public final class AiFarKeep {
 		if (TERRAIN_AT.size() > 1024) TERRAIN_AT.entrySet().removeIf(e -> {
 			if (now - e.getValue() <= 1200 && e.getValue() <= now) return false;
 			long id = e.getKey();
-			HELD.remove(id); VEL.remove(id); REF.remove(id); SLOW_LOG.remove(id);
+			HELD.remove(id); VEL.remove(id);
 			return true;
 		});
 		if (now != budgetTick) { budgetTick = now; budgetUsed = 0; }
@@ -270,35 +267,12 @@ public final class AiFarKeep {
 			}
 		}
 		HELD.put(shipId, held);
-		slow(sl, shipId, x, z, v, now, held);
-	}
-
-	/** [AiTerrain] slow: speed halved within about a second and a chunk on the path it was flying is not ticking (once per 10 s per hull). */
-	private static void slow(ServerLevel sl, long shipId, double x, double z, double[] v, long now, Set<Long> held) {
-		double speed = v == null ? 0 : Math.hypot(v[0], v[1]);
-		double[] ref = REF.get(shipId);
-		if (ref != null && now >= (long) ref[1] && now - (long) ref[1] < 20) return;
-		REF.put(shipId, new double[]{speed, now, v == null ? 0 : v[0], v == null ? 0 : v[1]});
-		if (ref == null || now - (long) ref[1] > 40 || ref[0] < 10.0 || speed >= ref[0] * 0.5) return;
-		Long logged = SLOW_LOG.get(shipId);
-		if (logged != null && now >= logged && now - logged < 200) return;
-		for (long p : AiTerrainChunks.select(x, z, ref[2], ref[3], AiTerrainChunks.MAX)) {
-			if (sl.shouldTickBlocksAt(p)) continue;
-			SLOW_LOG.put(shipId, now);
-			RadarAddonMod.LOGGER.info(String.format(Locale.ROOT,
-					"[AiTerrain] slow ship=%d v=%.0f->%.0f m/s at (%.0f, %.0f) ahead chunk [%d, %d] ticking=no ticket=%s held=%d budget=%d/%d",
-					shipId, ref[0], speed, x, z, AiTerrainChunks.x(p), AiTerrainChunks.z(p), held.contains(p) ? "yes" : "no",
-					held.size(), budgetUsed, TERRAIN_BUDGET));
-			return;
-		}
 	}
 
 	private static void dropTerrain(ServerLevel sl, long shipId) {
 		Set<Long> held = HELD.remove(shipId);
 		VEL.remove(shipId);
-		REF.remove(shipId);
 		TERRAIN_AT.remove(shipId);
-		SLOW_LOG.remove(shipId);
 		if (held == null || sl == null) return;
 		for (long p : held) {
 			ChunkPos c = new ChunkPos(p);

@@ -129,7 +129,7 @@ def main():
     check("tail.dueTick = tick + SonicBoomTrack.crackGapTicks(t.length)" in cl, "double crack (N-wave head and tail shock)")
     check(not (SRC / "ai/AiSonicBoom.java").exists() and "AiSonicBoom" not in rd("ai/FighterAirPilot.java"),
           "server boom on afterburner light-up removed (AI hulls are VS craft and boom through the client like any other)")
-    check('"debug"' in rd("client/SonicBoomCommands.java"), "/sonicboom debug prints each boom (Mach, distance, delay, loudness)")
+    check(not (ROOT / "src/main/java/com/yourname/radaraddon/client/SonicBoomCommands.java").exists(), "/sonicboom tuning knob removed (10-25 cleanup); the default speed of sound stays")
     for n in ("SonicBoomTrack", "SonicBoomClient", "SonicBoomFx"):
         check(re.search(r"^public final class " + n + r"\b", rd("client/" + n + ".java"), re.M) is not None, f"{n} is top-level")
     return 1 if FAILS else 0

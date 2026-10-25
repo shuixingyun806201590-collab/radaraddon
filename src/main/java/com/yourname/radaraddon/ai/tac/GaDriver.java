@@ -135,6 +135,12 @@ public final class GaDriver {
 		return p.nukesLeft <= 0 ? 2 : p.memory.phase == GaMode.TOSS || p.memory.mode == GaMode.TOSS ? 1 : 0;
 	}
 
+	/** Game tick the nuke left this hull, or -1 (the campaign starts the fall clock there, not at its once-a-second check). */
+	public static long nukeReleasedAt(long sid) {
+		GaPilot p = PILOTS.get(sid);
+		return p == null || !p.nuke ? -1 : p.nukeAt;
+	}
+
 	/** Loaded ground height (MOTION_BLOCKING; the sea surface) under x, z, as the pilots see it. */
 	public static double groundAt(ServerLevel l, double x, double z) {
 		return TacSense.ground(l, x, z);

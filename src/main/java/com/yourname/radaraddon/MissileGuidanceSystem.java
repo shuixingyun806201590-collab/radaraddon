@@ -1,6 +1,5 @@
 package com.yourname.radaraddon;
 
-import com.mojang.brigadier.arguments.LongArgumentType;
 import com.yourname.radaraddon.guidance.EmitterArmCheck;
 import com.yourname.radaraddon.guidance.EmitterWatch;
 import com.yourname.radaraddon.guidance.GuidanceContract;
@@ -33,7 +32,6 @@ import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.vs2.ShipAimContact;
 import com.yourname.radaraddon.vs2.ShipAimSelector;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -45,7 +43,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -324,27 +321,6 @@ public class MissileGuidanceSystem {
                 it.remove();
             }
         }
-    }
-
-    @SubscribeEvent
-    public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(
-                Commands.literal("vs2lock").then(Commands.argument("shipId", LongArgumentType.longArg()).executes(ctx -> {
-                    long shipId = LongArgumentType.getLong(ctx, "shipId");
-                    Player player = ctx.getSource().getPlayerOrException();
-                    player.getPersistentData().putLong("locked_ship", shipId);
-                    player.sendSystemMessage(Component.literal("已锁定 Ship #" + shipId));
-                    return 1;
-                }))
-        );
-        event.getDispatcher().register(
-                Commands.literal("vs2unlock").executes(ctx -> {
-                    Player player = ctx.getSource().getPlayerOrException();
-                    player.getPersistentData().remove("locked_ship");
-                    player.sendSystemMessage(Component.literal("已解除锁定"));
-                    return 1;
-                })
-        );
     }
 
     @SubscribeEvent

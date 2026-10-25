@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * 弹药库诊断日志：写入游戏目录 {@code logs/radaraddon/magazine_*.log}。
  * <p>
- * 命令：{@code /maglog on|off|status|flush|mark|snap|near|watch|hurt|cookoff}
+ * 原 /maglog 命令已在 10-25 清理中移除；默认关闭。
  */
 public final class MagazineDiagLog {
 
@@ -29,7 +29,8 @@ public final class MagazineDiagLog {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
     private static final DateTimeFormatter FILE_TS = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
-    private static volatile boolean enabled = true;
+    /** Off since the 10-25 cleanup (no /maglog any more): normal play writes no logs/radaraddon/magazine_*.log. */
+    private static volatile boolean enabled = false;
     /** 关键类别同步刷到操作者聊天（HURT / COOKOFF / CBC / SNAP / FAIL） */
     private static volatile boolean chatWatch = false;
     private static volatile UUID watchPlayer;
@@ -63,6 +64,7 @@ public final class MagazineDiagLog {
     public static synchronized Path ensureOpen(MinecraftServer server) {
         if (server == null) return logFile;
         boundServer = server;
+        if (!enabled) return logFile;
         if (writer != null && logFile != null) return logFile;
         try {
             Path dir = server.getServerDirectory().toPath().resolve("logs").resolve("radaraddon");
@@ -72,7 +74,6 @@ public final class MagazineDiagLog {
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             writeRaw("# radaraddon magazine diag session " + LocalDateTime.now());
             writeRaw("# columns: seq | wall | gameTick | dim | category | message");
-            writeRaw("# tip: /maglog snap | near | watch on — richer state for debugging");
             RadarAddonLog.info("Magazine diag log → " + logFile.toAbsolutePath());
         } catch (IOException e) {
             RadarAddonLog.error("MagazineDiagLog open failed", e);

@@ -2,7 +2,6 @@ package com.yourname.radaraddon.arena;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.yourname.radaraddon.RadarAddonMod;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -106,27 +105,6 @@ public final class ArenaCommands {
                                             Component.literal(ArenaOps.adminForceReset(p)), false);
                                     return 1;
                                 }))
-                        .then(Commands.literal("devmode")
-                                .requires(s -> s.hasPermission(3))
-                                .executes(ctx -> {
-                                    boolean on = ArenaRoom.get().devToolsEnabled;
-                                    ctx.getSource().sendSuccess(() -> Component.literal(
-                                            on ? "§a开发者模式: 开启" : "§e开发者模式: 关闭"
-                                                    + " · 用法 /arena devmode on|off"), false);
-                                    return 1;
-                                })
-                                .then(Commands.literal("on").executes(ctx -> {
-                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
-                                    ctx.getSource().sendSuccess(() ->
-                                            Component.literal(ArenaOps.setDevToolsEnabled(p, true)), false);
-                                    return 1;
-                                }))
-                                .then(Commands.literal("off").executes(ctx -> {
-                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
-                                    ctx.getSource().sendSuccess(() ->
-                                            Component.literal(ArenaOps.setDevToolsEnabled(p, false)), false);
-                                    return 1;
-                                })))
                         .then(Commands.literal("ready").executes(ctx -> {
                             ServerPlayer p = ctx.getSource().getPlayerOrException();
                             ctx.getSource().sendSuccess(() ->
@@ -156,26 +134,6 @@ public final class ArenaCommands {
                                     Component.literal(ArenaOps.surrender(p)), false);
                             return 1;
                         }))
-                        .then(Commands.literal("dev")
-                                .requires(s -> s.hasPermission(3))
-                                .then(Commands.literal("solo").executes(ctx -> {
-                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
-                                    ctx.getSource().sendSuccess(() ->
-                                            Component.literal(ArenaOps.devSolo(p)), false);
-                                    return 1;
-                                }))
-                                .then(Commands.literal("reset").executes(ctx -> {
-                                    if (!ArenaOps.canUseDevTools(ctx.getSource().getPlayerOrException())) {
-                                        ctx.getSource().sendFailure(Component.literal(
-                                                "§c需先 /arena devmode on"));
-                                        return 0;
-                                    }
-                                    ArenaRoom.get().hardReset();
-                                    ArenaOps.syncAll(ctx.getSource().getServer());
-                                    ctx.getSource().sendSuccess(() ->
-                                            Component.literal("§e[DEV] 大厅已硬重置"), false);
-                                    return 1;
-                                })))
         );
     }
 }

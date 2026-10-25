@@ -90,7 +90,7 @@ public final class CampaignFront {
         if(wave>1)all(l,"§c[战役] 据点 #"+s.id+" 第 "+wave+"/"+CampaignSiege.WAVES+" 波开始（空中栏位 "+CampaignSiege.airCap(s)+"、轰炸机栏位 "+CampaignSiege.bomberCap(s)+"）。3 分钟内回到节点。");
     }
 
-    /** /campaign capture start：把离玩家最近的 PAC/岸舰节点当场判毁（不给奖励）并开一个快速测试据点。 */
+    /** （原 /campaign capture start，指令已删）把离玩家最近的 PAC/岸舰节点当场判毁（不给奖励）并开一个快速测试据点。 */
     public static String startTest(ServerLevel l,CampaignSavedData d,Vec3 at){
         CampaignNode best=null;for(CampaignNode n:d.nodes.values())if(!n.disabled&&(n.type.equals("PAC")||n.coastal())&&(best==null||n.pos.distanceToSqr(at)<best.pos.distanceToSqr(at)))best=n;
         if(best==null)return "§c没有可用的防空/岸舰节点";
@@ -98,7 +98,7 @@ public final class CampaignFront {
         contest(l,d,best);CampaignSite s=siteOfNode(d,best.id);if(s==null)return "§c开据点失败";fast(d,s);
         return "§a测试据点 #"+s.id+"（节点 "+best.id+"，"+(int)s.pos.x+", "+(int)s.pos.z+"）"+(s.state==CampaignSite.QUEUED?"排队中":"已开始")+"：快速节奏（波 3 分钟、悬停 10 秒、支线 2 分钟）";
     }
-    /** /campaign capture fast：离玩家最近的据点改成快速测试节奏。 */
+    /** （原 /campaign capture fast，指令已删）离玩家最近的据点改成快速测试节奏。 */
     public static String fastNearest(CampaignSavedData d,Vec3 at){
         CampaignSite s=nearest(d,at);if(s==null)return "§c附近没有据点";fast(d,s);return "§a据点 #"+s.id+" 已切到快速测试节奏";
     }
@@ -107,7 +107,7 @@ public final class CampaignFront {
         if(s.state==CampaignSite.CONTESTED){s.waveEnd=Math.min(s.waveEnd,s.waveStart+CampaignSiege.waveTicks(s));s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideTicks(s));s.repairAt=Math.min(s.repairAt,d.clock+(s.nukeState==NukeMission.FAILED?NukeMission.repair(true):CampaignSiege.repairTicks(s)));}
         d.setDirty();
     }
-    /** /campaign capture next：跳过当前阶段（测试）：波次 → 当作结尾运输机被击落；支线 → 立即结算。 */
+    /** （原 /campaign capture next，指令已删）跳过当前阶段（测试）：波次 → 当作结尾运输机被击落；支线 → 立即结算。 */
     public static String next(ServerLevel l,CampaignSavedData d){
         CampaignSite s=current(d);if(s==null)return "§c当前没有争夺中的据点";
         if(s.phase==CampaignSite.WAVE){waveCleared(l,d,s);return "§a已跳过第 "+s.wave+" 波";}
@@ -479,8 +479,11 @@ public final class CampaignFront {
         if(now==was)return;
         s.nukeState=now;d.setDirty();
         if(now==NukeMission.RUNIN&&was<NukeMission.RUNIN)all(l,"§c[战役] 核弹机转入低空突防，距据点 #"+s.id+" "+Math.round(flat(u.pos,s.pos)/100)/10.0+" km！");
-        else if(now==NukeMission.AWAY){s.nukeImpact=d.clock+NukeMission.TOF;s.nukeVirtual=!live;if(u!=null&&!live&&u.alive())egress(u);
-            all(l,"§4§l[战役] 核弹已投下！§r§c约 "+NukeMission.TOF/20+" 秒后落在据点 #"+s.id+"。");
+        else if(now==NukeMission.AWAY){
+            // The fall clock runs from the real release tick (nukeSide only looks once a second).
+            long rel=live?com.yourname.radaraddon.ai.tac.GaDriver.nukeReleasedAt(u.shipId):-1,late=rel<0?0:Math.max(0,Math.min(NukeMission.TOF,l.getGameTime()-rel));
+            s.nukeImpact=d.clock+NukeMission.TOF-late;s.nukeVirtual=!live;if(u!=null&&!live&&u.alive())egress(u);
+            all(l,"§4§l[战役] 核弹已投下！§r§c约 "+(NukeMission.TOF-late+19)/20+" 秒后落在据点 #"+s.id+"。");
             RadarAddonMod.LOGGER.info("Campaign site {} nuke away ({})",s.id,live?"live toss":"virtual");}
         else if(now==NukeMission.FAILED)nukeFail(l,d,s,"敌方核弹在据点爆炸");
         else if(now==NukeMission.DONE){

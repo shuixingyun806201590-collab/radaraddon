@@ -866,9 +866,10 @@ gtg = (SRC / "ai/tac/GaTarget.java").read_text(encoding="utf-8")
 gcm = (SRC / "ai/tac/GaCommands.java").read_text(encoding="utf-8")
 check("static GaTarget point(Vec3 at, double dist)" in gtg and "if (g.point) return GaTarget.point(g.pos, g.pos.distanceTo(own));" in gs
       and "public static String nukeAt(ServerLevel l, long sid, net.minecraft.world.phys.Vec3 center)" in gdr and "p.strikeAt(center);" in gdr
-      and "if (fixed != null) {" in gp and 'Commands.literal("nuke")' in gcm and "GaDriver.nukeAt(src.getLevel(), sid," in gcm,
+      and "if (fixed != null) {" in gp and 'Commands.literal("nuke")' not in gcm
+      and "if(nuke)GaDriver.nukeAt(l,sid,centre);" in (SRC / "campaign/CampaignAiPilots.java").read_text(encoding="utf-8"),
       "node strike hook (\"要留打击节点中心\"): GaDriver.nukeAt gives a nuke ship a fixed point (a CampaignNode's pos) it attacks instead of what "
-      "it sees; /radar_ai strike nuke <ship> x y z (OP)")
+      "it sees; the campaign calls it (the /radar_ai strike nuke test command was removed 10-25)")
 _nk = re.search(r"NUKE_AGL = (\d+), NUKE_PULL = (\d+), NUKE_ABEAM = (\d+), NUKE_LEAD = (\d+) \* DEG, NUKE_RELEASE_MIN = (\d+) \* DEG, NUKE_RELEASE_MAX = (\d+) \* DEG,\s+NUKE_TOSS_MAX = (\d+), NUKE_TOF = (\d+);", gpl)
 check(bool(_nk) and f"NUKE_AGL: {_nk.group(1)}, NUKE_PULL: {_nk.group(2)}, NUKE_ABEAM: {_nk.group(3)}, NUKE_LEAD: {_nk.group(4)} * DEG, NUKE_RELEASE_MIN: {_nk.group(5)} * DEG, "
       f"NUKE_RELEASE_MAX: {_nk.group(6)} * DEG, NUKE_TOSS_MAX: {_nk.group(7)}, NUKE_TOF: {_nk.group(8)}," in viewer_txt and _nk.group(5) == "90",

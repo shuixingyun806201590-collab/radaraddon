@@ -20,7 +20,7 @@ import java.util.Locale;
  * GPU cost of this mod's render work, measured instead of guessed (user 10-24 "这个优化能更技术突破一点吗"): GL timestamp queries
  * around the frame and our immediate passes, read back RING frames later so the probe never waits on the GPU; and A/B runs that
  * switch one buffered feature off every other 30-frame block and compare the frame's GPU time (buffered geometry is drawn in the
- * vanilla batch, so only switching it off shows its cost). Off by default: every hook is a static boolean check until /gpuprobe.
+ * vanilla batch, so only switching it off shows its cost). Off: every hook is a static boolean check (the /gpuprobe command was removed 10-25).
  * Top-level class, no lambdas in the render path.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)

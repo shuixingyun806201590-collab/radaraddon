@@ -6,8 +6,7 @@ out of the players' view everything round it was missing in physics.
 
 1. Runs the real AiFarKeep + AiTerrainChunks against small stubs (ServerLevel / ServerChunkCache record tickets): a 200 m/s fighter
    keys every chunk of its 3x3 and of the corridor 2 s (at most 256 m, the lead ticket's reach) ahead with its own radius-1 terrain
-   ticket; a parked hull keys its 3x3; at most 96 per hull; new tickets stay within 256 per tick and near chunks win; the shipyard guard holds; release drops them; the
-   [AiTerrain] slow line comes once when the speed halves with a non-ticking chunk ahead. With --old the pre-fix AiFarKeep from git
+   ticket; a parked hull keys its 3x3; at most 96 per hull; new tickets stay within 256 per tick and near chunks win; the shipyard guard holds; release drops them. With --old the pre-fix AiFarKeep from git
    runs and the chunk 150 m ahead is not keyed.
 2. Source contracts: the terrain ticket type expires, the new pilots touch every 5 ticks, the campaign pulses every 5 ticks,
    TacSense.ground never waits for a chunk (spark 10-25: GaPilot -> own -> ground parked the server thread, 8% of the tick).
@@ -103,14 +102,6 @@ public class TerrainProbe {
   for(int t=0;t<=20;t+=5){y.time=t;AiFarKeep.pulse(y,4L,t*10.0,100,0);}
   boolean clear=keyed(y).stream().allMatch(s->Integer.parseInt(s.split(",")[0])<20); VS2ReflectionHelper.yardX=Integer.MAX_VALUE;
   System.out.println("YARD clear="+clear+" terrain="+terrain(y));
-  // 6. slow line: 300 m/s then 60 m/s with the chunks ahead not ticking, twice
-  ServerLevel w=new ServerLevel(); x=0;
-  for(int t=0;t<=40;t+=5){w.time=t;x+=t==0?0:75;AiFarKeep.pulse(w,5L,x,100,0);}
-  w.tickingBelowX=((int)Math.floor(x)>>4)+2;
-  for(int t=45;t<=120;t+=5){w.time=t;x+=15;AiFarKeep.pulse(w,5L,x,100,0);}
-  int one=com.yourname.radaraddon.RadarAddonMod.LOGGER.lines.size();
-  for(int t=125;t<=160;t+=5){w.time=t;x+=75;AiFarKeep.pulse(w,5L,x,100,0);} for(int t=165;t<=200;t+=5){w.time=t;x+=15;AiFarKeep.pulse(w,5L,x,100,0);}
-  System.out.println("SLOW lines="+one+" again="+com.yourname.radaraddon.RadarAddonMod.LOGGER.lines.size());
   // 7. release drops the hull's current tickets at once; chunks it passed expire on their own (60 ticks)
   AiFarKeep.release(l,1L); long now=l.cache.held.values().stream().filter(v->v==40L).count();
   l.time=101;l.getChunkSource().purge(); System.out.println("RELEASE now="+now+" later="+l.cache.held.size());
@@ -168,13 +159,12 @@ else:
         check(int(field(out, "BUDGET", "terrain") or 999) <= 256 + 8 * 9, "new terrain tickets stay within 256 per tick (plus the first tick)")
         check(field(out, "BUDGET", "nearFirst") == "true", "under the budget every hull keeps its near chunks")
         check(field(out, "YARD", "clear") == "true" and field(out, "YARD", "terrain") != "0", "no terrain ticket on shipyard chunks, the rest kept")
-        check(field(out, "SLOW", "lines") == "1" and field(out, "SLOW", "again") == "1", "[AiTerrain] slow: one line when the speed halves before non-ticking chunks, none again within 10 s")
         check(field(out, "RELEASE", "now") == "0" and field(out, "RELEASE", "later") == "0", "release drops the follow, lead and terrain tickets; the rest expire")
 
     fk = (SRC / "ai/AiFarKeep.java").read_text(encoding="utf-8")
     check('"radaraddon_ai_air_terrain"' in fk and "\t\t\t60\n" in fk, "terrain ticket type has a 60-tick lifespan (expires on its own)")
     check("addRegionTicket(TERRAIN_TICKET, c, TERRAIN_R, c, true)" in fk and "TERRAIN_R = 1" in fk, "terrain ticket: radius 1 per chunk")
-    check("[AiTerrain] slow" in fk, "diagnostic line kept")
+    check("[AiTerrain]" not in fk and "SLOW_LOG" not in fk, "the [AiTerrain] slow probe is gone (10-25 cleanup: its lines showed turns, not missing terrain)")
     for f in ("ai/tac/TacPilot.java", "ai/tac/GaPilot.java", "ai/tac/HeliPilot.java"):
         s = (SRC / f).read_text(encoding="utf-8")
         check("if (ticks % 5 == 1) AiFarKeep.touch(" in s, f"{f}: touch every 5 ticks")

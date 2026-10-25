@@ -25,7 +25,7 @@ public final class CampaignSite {
     public Vec3 pos=Vec3.ZERO;
     public double radius,fromRadius;
     public long changedAt,createdAt;
-    /** 快速测试：所有等待按秒级缩短（/campaign capture fast|start）。 */
+    /** 快速测试：所有等待按秒级缩短（原 /campaign capture fast|start 已删，旧存档里的标记仍生效）。 */
     public boolean fast;
 
     // ---- 波次防守（存档） ----

@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 反导（APS/ECS）诊断日志：{@code logs/radaraddon/aps_*.log}
- * 命令：{@code /apslog on|off|status|flush}
+ * 原 /apslog 命令已在 10-25 清理中移除；默认关闭。
  */
 public final class ApsDiagLog {
 
@@ -51,6 +51,7 @@ public final class ApsDiagLog {
     public static synchronized Path ensureOpen(MinecraftServer server) {
         if (server == null) return logFile;
         boundServer = server;
+        if (!enabled) return logFile;
         if (writer != null && logFile != null) return logFile;
         try {
             Path dir = server.getServerDirectory().toPath().resolve("logs").resolve("radaraddon");

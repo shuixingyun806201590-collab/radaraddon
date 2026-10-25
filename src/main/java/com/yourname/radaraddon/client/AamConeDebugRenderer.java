@@ -19,7 +19,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
-/** 红色线框：空空 / 反辐射导引头半锥（/aamcone）。 */
+/** 红色线框：空空 / 反辐射导引头半锥（调试显示；/aamcone 指令已在 10-25 清理中删除）。 */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AamConeDebugRenderer {

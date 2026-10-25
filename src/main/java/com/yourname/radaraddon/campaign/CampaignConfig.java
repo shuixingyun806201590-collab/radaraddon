@@ -21,7 +21,7 @@ public final class CampaignConfig {
         // 挖残骸得到的绿宝石券（T-72 ×1、猎豹 ×1.5、道尔 ×2），不掉车本身。
         Map.entry("wreck_cheques",40d),
         // 据点（用户 10-20）：坚守多久占领、轰炸机波次间隔、无人坚守多久放弃、坚守半径、每颗命中炸弹扣的进度比例、每波轰炸机数；
-        // 占领后敌方建工兵补给点的延迟、出动工兵夺回的间隔。快速测试用 /campaign capture start|fast。
+        // 占领后敌方建工兵补给点的延迟、出动工兵夺回的间隔。
         Map.entry("capture_hold",7200d),Map.entry("capture_wave",900d),Map.entry("capture_abandon",900d),Map.entry("capture_radius",300d),
         // 闯入者（用户 10-20）：不在 VS 载具里的玩家进入节点该水平距离内，节点起飞一架直升机猎杀；同一节点的冷却秒数。
         Map.entry("intruder_range",600d),Map.entry("intruder_cooldown",180d),

@@ -5,7 +5,6 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.compat.taov.TaovFlightEnvelope;
 import com.yourname.radaraddon.compat.taov.TaovPilotAuthority;
-import com.yourname.radaraddon.compat.taov.TaovPilotEvent;
 import com.yourname.radaraddon.compat.taov.TaovPilotLease;
 import com.yourname.radaraddon.ship.TaovStepWatch;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -27,7 +26,6 @@ import java.util.Locale;
  * <li>{@code pilot}: every held hull in this dimension</li>
  * <li>{@code pilot <ship>}: holder, pre-takeover snapshot, last refusal, TAOV's dropped steps, flight knobs and the real turn caps
  * at the current forward speed ({@link TaovFlightEnvelope})</li>
- * <li>{@code pilot log [ship]}: the last stick events</li>
  * <li>{@code target_players [on|off]}: non-campaign TAOV air AI may pick players ({@link AiPlayerTargeting}, off by default)</li>
  * </ul>
  * Top-level class.
@@ -45,10 +43,6 @@ public final class AiPilotCommands {
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.literal("pilot")
 						.executes(c -> list(c.getSource()))
-						.then(Commands.literal("log")
-								.executes(c -> log(c.getSource(), 0L))
-								.then(Commands.argument("ship", LongArgumentType.longArg(1L))
-										.executes(c -> log(c.getSource(), LongArgumentType.getLong(c, "ship")))))
 						.then(Commands.argument("ship", LongArgumentType.longArg(1L))
 								.executes(c -> show(c.getSource(), LongArgumentType.getLong(c, "ship")))))
 				.then(Commands.literal("target_players")
@@ -106,15 +100,6 @@ public final class AiPilotCommands {
 		final String msg = sb.toString();
 		src.sendSuccess(() -> Component.literal(msg), false);
 		return l == null ? 0 : 1;
-	}
-
-	private static int log(CommandSourceStack src, long shipId) {
-		List<TaovPilotEvent> rows = TaovPilotAuthority.recent(shipId, LOG_LINES);
-		StringBuilder sb = new StringBuilder(rows.isEmpty() ? "没有持杆记录" : "持杆记录（最近 " + rows.size() + " 条）：");
-		for (TaovPilotEvent e : rows) sb.append("\n  ").append(e.line());
-		final String msg = sb.toString();
-		src.sendSuccess(() -> Component.literal(msg), false);
-		return rows.size();
 	}
 
 	private static int players(CommandSourceStack src, Boolean on) {

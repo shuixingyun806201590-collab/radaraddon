@@ -106,7 +106,7 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    the rams to the launch elevation and stop with a clunk; a CH-53E comes round in a banked orbit with a pallet slung
  *    under it, slows into a hover, lowers the pallet into its downwash dust and lets it go ("PAC-2 x2 / ELEV", "CH-53E
  *    INBOUND", "SLING LOAD", "SITE LOST").
- * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
+ * The contest server logic feeds it through the static calls below.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
 public final class ContestHud {
@@ -335,7 +335,7 @@ public final class ContestHud {
 
     public static boolean active() { return active; }
 
-    /* ---------------- data in (server packets later; /contesthud demo now) ---------------- */
+    /* ---------------- data in (campaign snapshot packets) ---------------- */
 
     public static void open(int site, int waveSeconds) {
         double now = now();

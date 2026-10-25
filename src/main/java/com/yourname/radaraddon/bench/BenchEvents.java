@@ -4,7 +4,6 @@ import com.yourname.radaraddon.combat.ShipDamageEvent;
 import com.yourname.radaraddon.combat.ShipLostEvent;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.level.LevelEvent;
@@ -16,11 +15,6 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class BenchEvents {
     private BenchEvents() {}
-
-    @SubscribeEvent
-    public static void commands(RegisterCommandsEvent event) {
-        BenchCommands.register(event.getDispatcher());
-    }
 
     @SubscribeEvent
     public static void tick(TickEvent.LevelTickEvent event) {

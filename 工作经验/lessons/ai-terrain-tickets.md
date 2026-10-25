@@ -1,6 +1,6 @@
 # AI 机在加载/未加载区块交界减速；hasChunkAt 让主线程卡等
 
-- 状态：地形票 + 不等块已改，替身测试过；游戏内待验（看 `[AiTerrain] slow` 与 spark）
+- 状态：地形票 + 不等块已部署，用户 10-25 晚“正常很多了”；spark 37Nvso2YpU：terrain 0.04%、ground 不再卡等
 - 适用范围：VS 2.3、Forge 1.20.1；`ai/AiFarKeep`、`ai/tac/TacSense`；2026-10-25
 - 检索词：`AI机减速` `区块交界` `速度归零` `getTickets().containsKey` `hasChunkAt` `getChunkBlocking` `beforeAwaitChunk` `TacSense.ground`
 - 来源：用户 10-25（各型 AI 机都有，只那架慢）；spark 8rbAegO884（单人，18 分钟）
@@ -16,11 +16,11 @@
 - `AiFarKeep.terrain`：每块一张半径 1 的 `radaraddon_ai_air_terrain` 票（寿命 60 tick，重挂即续期，离开的自己过期）；全局每 tick 新票 ≤256；新块过 `isShipyardClaimChunk`；release/卸维度时摘掉。
 - TAC/GA/HA 每 5 tick touch，战役每 5 tick pulse（原 20/10）。
 - `TacSense.ground` 改用 `CampaignChunks.loaded`：未加载按海平面，不等块。
-- 诊断：1 s 内速度掉一半且原航向前方有不 ticking 的块 → `[AiTerrain] slow ship=… ahead chunk … ticket=…`，每架 10 s 一行。
+- 诊断 `[AiTerrain] slow` 用过即删（FIN-1）：几十行几乎全 `ticket=no`、多机同刻同速，是转弯/编队减速，不是缺地形。
 - 无效/放弃：原计划 3 s / 1.5 km 走廊，会多生成大量区块。
 
 ## 下次如何验证
-1. AI 机飞出视距再回来，边界不再减速；`latest.log` 无 `[AiTerrain] slow`，有则按 ticket=yes/no 判断。
+1. AI 机飞出视距再回来，边界不再减速。
 2. 再录 spark：`TacSense.ground` 下不再有 `getChunkBlocking`；区块数与 mspt 不高于本次。
 3. `python tools/ai/test_ai_terrain_tickets.py`（`--old` 应失败）。
 
