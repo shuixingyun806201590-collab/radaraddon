@@ -120,6 +120,11 @@ public final class EarthPenetratorOps {
 
 	public static void detonate(Entity source, Vec3 at) {
 		if (source == null || at == null) return;
+		// FAB-3000 / FAB-9000 / GBU-57 pierce here too; their scaled terminal effects live in HeavyBombOps.
+		if (com.yourname.radaraddon.munitions.heavy.HeavyBombOps.handles(source)) {
+			com.yourname.radaraddon.munitions.heavy.HeavyBombOps.detonate((com.yourname.radaraddon.munitions.heavy.HeavyBombEntity) source, at);
+			return;
+		}
 		if (source.getPersistentData().getBoolean(NBT_BOOM)) return;
 		source.getPersistentData().putBoolean(NBT_BOOM, true);
 		if (!(source.level() instanceof ServerLevel sl)) {
@@ -297,20 +302,25 @@ public final class EarthPenetratorOps {
 	}
 
 	private static void hurtLiving(ServerLevel sl, Entity source, Vec3 center) {
+		hurtLiving(sl, source, center, ENTITY_DAMAGE, ENTITY_RADIUS);
+	}
+
+	/** Same shielded falloff as the penetrator, with a scaled peak damage and radius (heavy bombs). */
+	public static void hurtLiving(ServerLevel sl, Entity source, Vec3 center, float damage, double radius) {
 		final Vec3 _world = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(sl, center);
 		final Vec3 _at = _world != null ? _world : center;
 		final Vec3 _ray = com.yourname.radaraddon.destruction.LegacyBlastShield.center(sl, source, center.x, center.y, center.z);
-		AABB box = new AABB(_at, _at).inflate(ENTITY_RADIUS);
+		AABB box = new AABB(_at, _at).inflate(radius);
 		List<LivingEntity> found = sl.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
 		for (LivingEntity ent : found) {
 			double dist = ent.position().distanceTo(_at);
-			if (dist > ENTITY_RADIUS) continue;
-			float falloff = (float) (1.0 - dist / ENTITY_RADIUS);
+			if (dist > radius) continue;
+			float falloff = (float) (1.0 - dist / radius);
 			float s = 0f;
 			if (_world != null && _ray != null) s = com.yourname.radaraddon.destruction.LegacyBlastShield.seen(sl, _ray, ent);
 			if (s > 0f) ent.hurt(new DamageSource(sl.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
 							.getHolderOrThrow(DamageTypes.EXPLOSION)),
-					(float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(ENTITY_DAMAGE * (0.35F + 0.65F * falloff), s));
+					(float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(damage * (0.35F + 0.65F * falloff), s));
 		}
 	}
 }

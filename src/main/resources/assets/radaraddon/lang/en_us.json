@@ -1677,5 +1677,15 @@
   "subtitles.radaraddon.contest_dispatch_heli": "Enemy: helicopters dispatched",
   "subtitles.radaraddon.contest_dispatch_tactical": "Enemy: tactical units dispatched",
   "subtitles.radaraddon.contest_dispatch_naval": "Enemy: naval units dispatched",
-  "subtitles.radaraddon.contest_node_empty": "Stronghold contest: nobody in the node"
+  "subtitles.radaraddon.contest_node_empty": "Stronghold contest: nobody in the node",
+  "item.radaraddon.fab3000": "FAB-3000 M54",
+  "item.radaraddon.fab9000": "FAB-9000 M54",
+  "item.radaraddon.gbu57": "GBU-57A/B MOP",
+  "block.radaraddon.fab3000_rack": "Rack (FAB-3000)",
+  "block.radaraddon.fab9000_rack": "Rack (FAB-9000)",
+  "block.radaraddon.gbu57_rack": "Rack (GBU-57)",
+  "entity.radaraddon.heavy_bomb": "Heavy bomb",
+  "itemGroup.radaraddon.heavy_bombs": "Heavy Bombs",
+  "item.radaraddon.heavy_bomb.stats": "Mass %s kg · fill %s kg · power %s",
+  "item.radaraddon.heavy_bomb.load": "Right-click an empty rack to load; redstone drops it"
 }

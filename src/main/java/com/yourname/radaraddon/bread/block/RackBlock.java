@@ -136,6 +136,8 @@ public class RackBlock extends Block implements EntityBlock, CannonContraptionPr
 		double hitY = hit.getLocation().y;
 		double hitZ = hit.getLocation().z;
 		Direction direction = hit.getDirection();
+		// FAB-3000 / FAB-9000 / GBU-57 load onto this same rack (heavy-bomb loaded-rack blocks).
+		if (com.yourname.radaraddon.munitions.heavy.HeavyBombLoading.tryLoad(world, pos, blockstate, entity)) return InteractionResult.SUCCESS;
 		RackreloadProcedure.execute(world, x, y, z, entity);
 		return InteractionResult.SUCCESS;
 	}
