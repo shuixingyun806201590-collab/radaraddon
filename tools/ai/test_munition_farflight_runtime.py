@@ -12,6 +12,23 @@ from test_munition_runtime import STUBS as STORAGE
 ROOT=Path(__file__).resolve().parents[2]/'src/main/java/com/yourname/radaraddon'
 S=dict(TERRAIN)
 S.update(STORAGE)
+# This suite models an ordinary world with campaign disabled. The production runtime now
+# queries the campaign boundary even in that case; these doubles do not certify campaign combat.
+S.update({
+ 'com/yourname/radaraddon/deadlystrike/FoxGuideLog.java':
+  'package com.yourname.radaraddon.deadlystrike; public class FoxGuideLog {public static void emit(String h,String l,String m,String d){}}',
+ 'com/yourname/radaraddon/guidance/SeekerGLimit.java':
+  'package com.yourname.radaraddon.guidance; public class SeekerGLimit {public static final double AI_G_MUL=.92;}',
+ 'com/yourname/radaraddon/campaign/CampaignRuntime.java':
+  'package com.yourname.radaraddon.campaign; public class CampaignRuntime {public static boolean enabled(Object l){return false;}}',
+ 'com/yourname/radaraddon/campaign/CampaignContact.java':
+  'package com.yourname.radaraddon.campaign; public record CampaignContact(Object unit,net.minecraft.world.phys.Vec3 point){}',
+ 'com/yourname/radaraddon/campaign/CampaignCollision.java':
+  '''package com.yourname.radaraddon.campaign; public class CampaignCollision {
+  public static boolean nearby(Object l,Object box){return false;}
+  public static CampaignContact trace(Object l,Object from,Object to){return null;}
+  public static void commit(Object l,Object id,Object unit,double damage,Object owner){throw new AssertionError("campaign disabled in fixture");}}''',
+})
 S['com/yourname/radaraddon/vs2/WorldShipRayHit.java']=TERRAIN['com/yourname/radaraddon/vs2/WorldShipRayHit.java']
 for name in ('TerrainHarness.java','BaseHeightHarness.java','FarFlightHarness.java'):
     S.pop(name,None)
