@@ -131,6 +131,15 @@ def dive_at(r, **kw):
     return dict(dict(DIVE, py=h, agl=h, aglAhead=h, aglNear=h, tz=z), **kw)
 
 
+def area_dive(r, **kw):
+    """dive_at(r) with the nose (and flight path) on the strike-area point GaPlanner.areaOffset puts the fire at r m out (t = 120 s: the
+    across sweep at its centre), so the rocket launch needs no correction."""
+    d = dive_at(r, t=120)
+    walk = min(1, max(0, (400 - r) / 200))
+    n = unitv([0, -d["py"], d["tz"] + 50 * (walk - 0.5)])
+    return dict(dict(d, nx=n[0], ny=n[1], nz=n[2], vx=n[0] * 55, vy=n[1] * 55, vz=n[2] * 55), **kw)
+
+
 AGM_AT = lambda r, **kw: dive_at(r, **dict(dict(hasAgm=1, ax=0, ay=0, az=r * DIVE_NOSE[2]), **kw))
 def heavy_lead(own, speed, t):
     """GaPlanner.heavyLead for a still target (S-25O: our speed + 65 m/s, 9.8 m/s^2 drop, tof <= 6 s)."""
@@ -176,7 +185,7 @@ TARGETED = [
      and c["mem"]["phase"] == "DIVE" and c["dir"][1] < -0.2),
     ("dive: rockets and gun 380 m out on the nose (user: 400 m)", dive_at(380), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE"
      and c["fireRockets"] and c["fireGun"] and c["gunAim"] is not None and c["rocketAim"] is not None),
-    ("dive: rockets and gun still 210 m out", dive_at(210), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and c["fireRockets"] and c["fireGun"]),
+    ("dive: rockets and gun still 210 m out (nose on the strike area's far end)", area_dive(210), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and c["fireRockets"] and c["fireGun"]),
     ("dive: no rockets or gun 450 m out", dive_at(450), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and not c["fireRockets"] and not c["fireGun"]),
     ("dive: no fire off the cone", dive_at(380, tx=120), dict(phase=P("DIVE")), lambda c: not c["fireRockets"] and not c["fireGun"]),
     ("dive no steeper than 35 deg", dict(py=900, agl=900, aglAhead=900, aglNear=900, tz=300, hasAgm=0), dict(phase=P("DIVE")),
@@ -434,8 +443,18 @@ def run():
         for sc in ("ga_heavy_one", "ga_heavy_player"):
             st = res[sc + "/0"]["stats"]
             check(st["heavyPass"] and all(n_ == 4 for n_ in st["heavyPass"]) and 0 < st["heavyMaxR"] <= 401 and st["rockets"] == 0
-                  and st["heavyHits"] >= st["heavy"] // 2,
-                  f"{sc}: {st['heavyPass']} S-25O a pass from {st['heavyMaxR']:.0f} m in, {st['heavyHits']}/{st['heavy']} on the target, no pod rockets")
+                  and len(st["impacts"]) == st["heavy"],
+                  f"{sc}: {st['heavyPass']} S-25O a pass from {st['heavyMaxR']:.0f} m in ({st['heavyHits']}/{st['heavy']} within the hit radius), no pod rockets")
+        # strike area (user 10-25 "把打击点改成打击面（长方形）", "长度不超过50m"): rounds land over a <= 50 m x 20 m rectangle round the
+        # target, long side along the run in, not on one point; MARGIN = a round's blast / the sim's one-tick ground step
+        MARGIN = 7
+        for sc, what, spread in (("ga_player", "rockets", 30), ("ga_one", "rockets", 30), ("ga_heavy_player", "S-25O", 25), ("ga_heavy_one", "S-25O", 25)):
+            im = res[sc + "/0"]["stats"]["impacts"]
+            al, ac = [i[0] for i in im], [i[1] for i in im]
+            inside = sum(1 for x, y, *_ in im if abs(x) <= 25 + MARGIN and abs(y) <= 10 + MARGIN)
+            check(len(im) >= 12 and inside >= 0.9 * len(im) and max(al) - min(al) >= spread and max(ac) - min(ac) >= 10,
+                  f"{sc}: {len(im)} {what} land over the strike area, {inside} inside 50 x 20 m (+{MARGIN}), "
+                  f"along {min(al):.0f}..{max(al):.0f} m, across {min(ac):.0f}..{max(ac):.0f} m")
         lt = res["ga_one/0"]["stats"]
         check(lt["heavy"] == 0 and lt["rockets"] > 20, "jh17 keeps its pod rockets and fires no S-25O")
         inc = [res[k] for k in res if k.endswith("/1")]
@@ -545,6 +564,15 @@ check(re.search(r"FLOOR_LOOK = (\d+)", gpl).group(1) == re.search(r"FLOOR_LOOK =
       "the dive's ground look-ahead is the span TacSense.own fills aglAhead over (TacPlanner.FLOOR_LOOK)")
 core = "".join((SRC / "ai/tac" / f).read_text(encoding="utf-8") for f in ("GaPlanner.java", "GaPicture.java", "GaMemory.java", "GaCommand.java", "GaMode.java"))
 check("net.minecraft" not in core and "Random" not in core, "the decision core has no Minecraft types and no randomness")
+viewer_txt = VIEWER.read_text(encoding="utf-8")
+am = re.search(r"AREA_LEN = (\d+), AREA_WID = (\d+), AREA_FROM = (\d+), SWEEP_PERIOD = ([\d.]+), HEAVY_SPREAD = (\d+);", core)
+check(am and int(am.group(1)) <= 50 and int(am.group(2)) <= int(am.group(1)) and am.group(3) == "400"
+      and f"AREA_LEN: {am.group(1)}, AREA_WID: {am.group(2)}, AREA_FROM: {am.group(3)}, SWEEP_PERIOD: {am.group(4)}, HEAVY_SPREAD: {am.group(5)}," in viewer_txt
+      and core.count("areaOffset(relH, ") == 2 and ".add(off)), gAim = TacPlanner.gunLead(p.pos, p.tpos, p.tvel).add(off);" in core,
+      "strike area at most 50 m long (user 10-25 \"长度不超过50m\"), opened where the rockets and gun do, rockets / gun / S-25O all on it, viewer the same")
+check("ROCKET_MUZZLE = 68;" in core and "LIGHT_SPEED = 3.4F" in (SRC / "bread/cannon/RocketpodOps.java").read_text(encoding="utf-8")
+      and "rocketLaunch(p.pos, p.vel, rocketLead(" in core,
+      "rocket launch direction allows for our velocity added at launch (the pod's own 3.4 b/t), so rounds land where aimed, not long")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} ga_planner {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

@@ -36,6 +36,8 @@ public final class GaPlanner {
 	static final double AGM_MIN = 250, AGM_MAX = 600, AGM_CONE = 30 * DEG, AGM_GAP = 12;
 	static final double DIVE_START = 1500, DIVE_MAX = 35 * DEG, BAD_ANGLE = 60 * DEG, MISSED = 100 * DEG, MISS_RANGE = 500;
 	static final double ROCKET_MIN = 200, ROCKET_MAX = 400, ROCKET_CONE = 4 * DEG, ROCKET_SPEED = 80;
+	/** The pod rocket's own launch speed (RocketpodOps.LIGHT_SPEED 3.4 b/t), which our velocity is added to at launch. */
+	static final double ROCKET_MUZZLE = 68;
 	static final double GUN_MIN = 200, GUN_MAX = 400, GUN_CONE = 8 * DEG, ROCKET_STEER = 300;
 	/**
 	 * S-25O heavy rockets (jh17-s25, user 10-25 "s25O重型火箭弹的版本 一次攻击可以发射4发", "俯冲中 400 m 时连发 4 发"): fired
@@ -44,6 +46,13 @@ public final class GaPlanner {
 	 * .0245 b/t^2), time of flight capped at HEAVY_TOF_MAX s.
 	 */
 	static final double HEAVY_MIN = 200, HEAVY_MAX = 400, HEAVY_CONE = 4 * DEG, HEAVY_STEER = 600, HEAVY_SPEED = 65, HEAVY_G = 9.8, HEAVY_TOF_MAX = 6;
+	/**
+	 * Area fire (user 10-25: "把打击点改成打击面（长方形）", "长度不超过50m"): inside AREA_FROM m every aim point (rockets, S-25O, gun)
+	 * is moved over an AREA_LEN x AREA_WID rectangle round the target, long side along the pass: across it once every SWEEP_PERIOD s,
+	 * and from its near edge to its far edge as we close from AREA_FROM (where the rockets and gun open) to PULL_RANGE m, so the fire
+	 * walks through the target. The four S-25O (fired in about 1 s) walk it by round instead: HEAVY_SPREAD rounds near edge to far edge.
+	 */
+	static final double AREA_LEN = 50, AREA_WID = 20, AREA_FROM = 400, SWEEP_PERIOD = 1.2, HEAVY_SPREAD = 4;
 	static final double PULL_RANGE = 200, PULL_FLOOR = 40, BLOCK_EARLY = 100, SIDE_BREAK = 75 * DEG, BLOCK_CLIMB = 0.35;
 	static final double EGRESS_RANGE = 800, EGRESS_CLIMB = 0.2, EGRESS_FLARE_TIME = 3, EGRESS_FLARE_GAP = 0.7, EGRESS_MAX = 25;
 	static final double ORBIT_RADIUS = 800, ORBIT_AGL = 450, ORBIT_MIN = 4, ORBIT_MAX = 40, REATTACK_TURN = 90 * DEG, TURN_IN_TOL = 20 * DEG;
@@ -159,13 +168,14 @@ public final class GaPlanner {
 			}
 		}
 		if (m.phase == GaMode.DIVE) {
-			TacV rAim = rocketLead(p.pos, p.vel, p.tpos, p.tvel), gAim = TacPlanner.gunLead(p.pos, p.tpos, p.tvel);
+			TacV off = r > AREA_FROM ? TacV.ZERO : areaOffset(relH, (AREA_FROM - r) / (AREA_FROM - PULL_RANGE), p.t);
+			TacV rAim = rocketLaunch(p.pos, p.vel, rocketLead(p.pos, p.vel, p.tpos, p.tvel).add(off)), gAim = TacPlanner.gunLead(p.pos, p.tpos, p.tvel).add(off);
 			boolean pull = r < PULL_RANGE + (p.blocked ? BLOCK_EARLY : 0) || p.agl + Math.min(0, p.vel.y) * DIVE_LOOK < PULL_FLOOR;
 			// overflown: the target is behind us and close (not the turn-in from the orbit, where the nose is still coming round)
 			boolean missed = rh > 1 && rh < MISS_RANGE && offNose > MISSED;
 			if (pull || missed) endPass(p, m, nose, p.blocked && !missed);
 			else {
-				TacV hAim = p.heavy > 0 ? heavyLead(p.pos, p.vel, p.tpos, p.tvel) : null;
+				TacV hAim = p.heavy > 0 ? heavyLead(p.pos, p.vel, p.tpos, p.tvel).add(areaOffset(relH, (HEAVY_SPREAD - p.heavy) / (HEAVY_SPREAD - 1), p.t)) : null;
 				TacV steerAt = hAim != null && r <= HEAVY_STEER ? hAim : r > ROCKET_STEER ? rAim : gAim;
 				TacV d = steerAt.sub(p.pos).unit();
 				double minY = -Math.sin(DIVE_MAX);
@@ -266,6 +276,14 @@ public final class GaPlanner {
 	}
 
 	/** Rocket lead point: pod rockets leave at about our speed + ROCKET_SPEED, unguided, no drop (setNoGravity). */
+	/** The point of the AREA_* rectangle round the target to aim at: walk 0 = its near edge, 1 = its far edge (forward = the pass). */
+	static TacV areaOffset(TacV relH, double walk, double t) {
+		TacV f = relH.unit();
+		if (f.len() < 0.5) return TacV.ZERO;
+		TacV side = new TacV(f.z, 0, -f.x);
+		return f.scale(AREA_LEN * (TacPlanner.clamp(walk, 0, 1) - 0.5)).add(side.scale(AREA_WID / 2 * Math.sin(2 * Math.PI * t / SWEEP_PERIOD)));
+	}
+
 	/** S-25O lead point: the target moved on by the flight time, raised by the drop over it (HEAVY_*). */
 	public static TacV heavyLead(TacV own, TacV vel, TacV tpos, TacV tvel) {
 		double rs = vel.len() + HEAVY_SPEED, s = Math.min(tpos.sub(own).len() / rs, HEAVY_TOF_MAX);
@@ -285,6 +303,21 @@ public final class GaPlanner {
 			s = aim.sub(own).len() / rs;
 		}
 		return aim;
+	}
+
+	/**
+	 * Where to point a pod rocket so it flies down the line to aim: our velocity is added at launch (stampShipVelocityBeforeSpawn,
+	 * ballistic inertia) and the motor only speeds it up along that, so aiming straight at the point lands long whenever our flight
+	 * path is shallower than the line (10-25 viewer: ~10-15 m long in the dive). Same range out, along the corrected launch direction.
+	 */
+	static TacV rocketLaunch(TacV own, TacV vel, TacV aim) {
+		TacV l = aim.sub(own);
+		double d = l.len();
+		if (d < 1e-6) return aim;
+		TacV u = l.scale(1 / d);
+		double a = u.dot(vel), q = a * a - vel.dot(vel) + ROCKET_MUZZLE * ROCKET_MUZZLE;
+		if (q <= 0) return aim;
+		return own.add(u.scale(a + Math.sqrt(q)).sub(vel).scale(d / ROCKET_MUZZLE));
 	}
 
 	/** Floor guard, finite direction, speed band and the full-turn-cap rule (as TacPlanner.guard, with this class's floor). */

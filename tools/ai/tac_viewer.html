@@ -654,8 +654,9 @@ const GA = (() => {
   const C = { FLOOR_AGL: 50, FLOOR_LOOK: 4, FLOOR_CLIMB: 0.4, HARD_FLOOR: 25, DIVE_LOOK: 1.5, PATROL_AGL_LO: 250, PATROL_AGL_HI: 500, PATROL_RADIUS: 700,
     DEFEND_TTI: 6, FLARE_TTI: 4, FLARE_GAP: 1.0, APPROACH_AGL: 500, HOLD_BAND: 60, APPROACH_ADD: 10,
     AGM_MIN: 250, AGM_MAX: 600, AGM_CONE: 30 * DEG, AGM_GAP: 12, DIVE_START: 1500, DIVE_MAX: 35 * DEG, BAD_ANGLE: 60 * DEG, MISSED: 100 * DEG, MISS_RANGE: 500,
-    ROCKET_MIN: 200, ROCKET_MAX: 400, ROCKET_CONE: 4 * DEG, ROCKET_SPEED: 80, GUN_MIN: 200, GUN_MAX: 400, GUN_CONE: 8 * DEG, ROCKET_STEER: 300,
+    ROCKET_MIN: 200, ROCKET_MAX: 400, ROCKET_CONE: 4 * DEG, ROCKET_SPEED: 80, ROCKET_MUZZLE: 68, GUN_MIN: 200, GUN_MAX: 400, GUN_CONE: 8 * DEG, ROCKET_STEER: 300,
     HEAVY_MIN: 200, HEAVY_MAX: 400, HEAVY_CONE: 4 * DEG, HEAVY_STEER: 600, HEAVY_SPEED: 65, HEAVY_G: 9.8, HEAVY_TOF_MAX: 6,
+    AREA_LEN: 50, AREA_WID: 20, AREA_FROM: 400, SWEEP_PERIOD: 1.2, HEAVY_SPREAD: 4,
     PULL_RANGE: 200, PULL_FLOOR: 40, BLOCK_EARLY: 100, SIDE_BREAK: 75 * DEG, BLOCK_CLIMB: 0.35, EGRESS_RANGE: 800, EGRESS_CLIMB: 0.2, EGRESS_FLARE_TIME: 3, EGRESS_FLARE_GAP: 0.7, EGRESS_MAX: 25,
     ORBIT_RADIUS: 800, ORBIT_AGL: 450, ORBIT_MIN: 4, ORBIT_MAX: 40, REATTACK_TURN: 90 * DEG, TURN_IN_TOL: 20 * DEG,
     MIN_CLEAR: 40, SEP_LEAD: 1.0, SPEED_MAX_ADD: 25, SPEED_MIN_K: 0.55, TURN_ANGLE: 20 * DEG };
@@ -762,12 +763,13 @@ const GA = (() => {
       }
     }
     if (m.phase === "DIVE") {
-      const rAim = rocketLead(p.pos, p.vel, p.tpos, p.tvel), gAim = TAC.gunLead(p.pos, p.tpos, p.tvel);
+      const off = r > C.AREA_FROM ? ZERO : areaOffset(relH, (C.AREA_FROM - r) / (C.AREA_FROM - C.PULL_RANGE), p.t);
+      const rAim = rocketLaunch(p.pos, p.vel, add(rocketLead(p.pos, p.vel, p.tpos, p.tvel), off)), gAim = add(TAC.gunLead(p.pos, p.tpos, p.tvel), off);
       const pull = r < C.PULL_RANGE + (p.blocked ? C.BLOCK_EARLY : 0) || p.agl + Math.min(0, p.vel[1]) * C.DIVE_LOOK < C.PULL_FLOOR;
       const missed = rh > 1 && rh < C.MISS_RANGE && offNose > C.MISSED;
       if (pull || missed) endPass(p, m, nose, p.blocked && !missed);
       else {
-        const hAim = p.heavy > 0 ? heavyLead(p.pos, p.vel, p.tpos, p.tvel) : null;
+        const hAim = p.heavy > 0 ? add(heavyLead(p.pos, p.vel, p.tpos, p.tvel), areaOffset(relH, (C.HEAVY_SPREAD - p.heavy) / (C.HEAVY_SPREAD - 1), p.t)) : null;
         const steerAt = hAim != null && r <= C.HEAVY_STEER ? hAim : r > C.ROCKET_STEER ? rAim : gAim;
         let d = unit(sub(steerAt, p.pos));
         const minY = -Math.sin(C.DIVE_MAX);
@@ -844,6 +846,13 @@ const GA = (() => {
   const hold = (agl, want) => agl < want - C.HOLD_BAND ? 0.2 : agl > want + 2 * C.HOLD_BAND ? -0.12 : 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+  function areaOffset(relH, walk, t) {
+    const f = unit(relH);
+    if (len(f) < 0.5) return ZERO;
+    const side = [f[2], 0, -f[0]];
+    return add(scale(f, C.AREA_LEN * (clamp(walk, 0, 1) - 0.5)), scale(side, C.AREA_WID / 2 * Math.sin(2 * Math.PI * t / C.SWEEP_PERIOD)));
+  }
+
   function heavyLead(own, vel, tpos, tvel) {
     const rs = len(vel) + C.HEAVY_SPEED;
     let s = Math.min(len(sub(tpos, own)) / rs, C.HEAVY_TOF_MAX), aim = tpos;
@@ -856,6 +865,14 @@ const GA = (() => {
     let s = len(sub(tpos, own)) / rs, aim = tpos;
     for (let i = 0; i < 2; i++) { aim = add(tpos, scale(tvel, s)); s = len(sub(aim, own)) / rs; }
     return aim;
+  }
+
+  function rocketLaunch(own, vel, aim) {
+    const l = sub(aim, own), d = len(l);
+    if (d < 1e-6) return aim;
+    const u = scale(l, 1 / d), a = dot(u, vel), q = a * a - dot(vel, vel) + C.ROCKET_MUZZLE * C.ROCKET_MUZZLE;
+    if (q <= 0) return aim;
+    return add(own, scale(sub(scale(u, a + Math.sqrt(q)), vel), d / C.ROCKET_MUZZLE));
   }
 
   function guard(p, c) {
@@ -881,7 +898,7 @@ const GA = (() => {
     return c;
   }
 
-  return { C, LABEL, plan, newMemory, rocketLead, heavyLead };
+  return { C, LABEL, plan, newMemory, rocketLead, rocketLaunch, heavyLead, areaOffset };
 })();
 // END ga_planner
 // BEGIN ga_sim
@@ -982,7 +999,7 @@ const GASIM = (() => {
     const frames = [], events = [], modes = [], missiles = [], rockets = [];
     const stats = { agm: 0, agmHits: 0, agmLocks: [], agmRanges: [], salvoR: [], rockets: 0, rocketHits: 0, gunTime: 0, flares: 0, passes: 0, minAgl: Infinity,
       minClear: Infinity, maxOut: 0, diveBearings: [], firstAgm: null, defeated: 0, hitsOnBlue: 0, fireMaxR: 0, pulls: [],
-      heavy: 0, heavyHits: 0, heavyPass: [], heavyMaxR: 0 };
+      heavy: 0, heavyHits: 0, heavyPass: [], heavyMaxR: 0, impacts: [] };
     const heavyOn = !!sc.heavy, heavies = [];
     let heavyLeft = 0, lastHeavy = -99, heavyPhase = "PATROL";
     let lastMode = null, lastPhase = "PATROL", cur = null, agmLeft = AGM_ROUNDS, pending = null, lastRocket = -99, redLaunched = false, side = 1;
@@ -1027,6 +1044,9 @@ const GASIM = (() => {
         missiles.push({ kind: "agm", target: g, p: add(s.p, scale(nose, 8)), v: add(s.v, scale(nose, 40)), born: t, life: AGM.life, accel: AGM.accel, top: AGM.speed, done: null });
         events.push({ t, kind: "shot", msg: "AGM → " + (g.kind === "ship" ? "VS 目标 " : "目标 ") + (targets.indexOf(g) + 1) + "，" + Math.round(len(sub(g.p, s.p))) + " m，剩 " + agmLeft });
       };
+      // where a round lands against the pass target, along / across our run in at launch (the strike area's own frame)
+      const passFrame = () => { if (!cur) return null; const f = unit([cur.p[0] - s.p[0], 0, cur.p[2] - s.p[2]]); return { g: cur, f, x: [f[2], 0, -f[0]], r: len(sub(cur.p, s.p)) }; };
+      const impact = (r, at) => { if (r.frame) { const d = sub(at, r.frame.g.p); stats.impacts.push([dot(d, r.frame.f), dot(d, r.frame.x), r.frame.r]); } };
       const aheadOf = g => { const to = [g.p[0] - s.p[0], 0, g.p[2] - s.p[2]], h = [nose[0], 0, nose[2]]; return hlen(h) > 1e-3 && hlen(to) > 1e-3 && angle(h, to) < SECOND_CONE; };
       if (c.fireAgm && agmLeft > 0 && agmT) {
         stats.salvoR.push(len(sub(agmT.p, s.p)));
@@ -1038,14 +1058,15 @@ const GASIM = (() => {
       if (c.fireRockets && k - lastRocket >= ROCKET_EVERY) {
         lastRocket = k; stats.rockets++; side = -side;
         const dir = unit(sub(c.rocketAim, s.p)), right = unit([dir[2], 0, -dir[0]]);
-        rockets.push({ p: add(add(s.p, scale(nose, 8)), scale(right, 2 * side)), v: add(s.v, scale(dir, GA.C.ROCKET_SPEED)), born: t, done: null });
+        // GaWeapons.rocket: muzzle speed along dir plus ours (ballistic inertia); the motor then speeds it up along that to about ours + ROCKET_SPEED
+        rockets.push({ p: add(add(s.p, scale(nose, 8)), scale(right, 2 * side)), v: scale(unit(add(s.v, scale(dir, GA.C.ROCKET_MUZZLE))), len(s.v) + GA.C.ROCKET_SPEED), born: t, done: null, frame: passFrame() });
       }
       if (heavyOn && c.fireHeavy && c.heavyAim && heavyLeft > 0 && k - lastHeavy >= HEAVY_GAP) {
         lastHeavy = k; heavyLeft--; stats.heavy++; side = -side;
         if (cur) stats.heavyMaxR = Math.max(stats.heavyMaxR, rNow);
         const dir = unit(sub(c.heavyAim, s.p)), right = unit([dir[2], 0, -dir[0]]);
         // FleetLaunch.spawn: muzzle speed along dir plus the aircraft's velocity (applyLaunchInertiaNowBallistic), in blocks per tick
-        heavies.push({ p: add(add(s.p, scale(nose, 8)), scale(right, 2.5 * side)), v: add(scale(s.v, TICK), scale(dir, S25.MUZZLE)), age: 0, done: null });
+        heavies.push({ p: add(add(s.p, scale(nose, 8)), scale(right, 2.5 * side)), v: add(scale(s.v, TICK), scale(dir, S25.MUZZLE)), age: 0, done: null, frame: passFrame() });
         events.push({ t, kind: "shot", msg: "S-25O 第 " + (HEAVY_ROUNDS - heavyLeft) + " 发，" + Math.round(rNow) + " m" });
       }
       if (c.fireGun) stats.gunTime += TICK;
@@ -1082,9 +1103,10 @@ const GASIM = (() => {
         for (const g of targets) {
           // closest approach of this tick's segment to the target
           const seg = sub(r.p, was), w = sub(g.p, was), u = Math.max(0, Math.min(1, dot(w, seg) / Math.max(dot(seg, seg), 1e-9)));
-          if (len(sub(add(was, scale(seg, u)), g.p)) < HIT) { r.done = "hit"; g.hits++; stats.rocketHits++; break; }
+          if (len(sub(add(was, scale(seg, u)), g.p)) < HIT) { r.done = "hit"; g.hits++; stats.rocketHits++; impact(r, add(was, scale(seg, u))); break; }
         }
-        if (!r.done && (r.p[1] < ground(r.p[0], r.p[2]) || t - r.born > 12)) r.done = "ground";
+        if (!r.done && r.p[1] < ground(r.p[0], r.p[2])) { r.done = "ground"; impact(r, r.p); }
+        else if (!r.done && t - r.born > 12) r.done = "ground";
       }
       for (const h of heavies) {
         if (h.done) continue;
@@ -1095,7 +1117,7 @@ const GASIM = (() => {
         h.p = add(h.p, h.v); h.age++;
         const gh = ground(h.p[0], h.p[2]);
         if (h.age >= S25.ARM && (h.p[1] <= gh || h.v[1] < 0 && h.p[1] - gh <= S25.FUZE) || h.age > 900) {
-          h.done = "burst";
+          h.done = "burst"; impact(h, h.p);
           for (const g of targets) if (len(sub(h.p, g.p)) < S25.HIT) { stats.heavyHits++; g.hits++; break; }
         }
       }
