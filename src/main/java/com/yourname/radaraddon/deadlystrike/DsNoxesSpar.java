@@ -32,6 +32,7 @@ public final class DsNoxesSpar {
 		if (sl == null || a == 0L || b == 0L || a == b) {
 			return false;
 		}
+		if (com.yourname.radaraddon.ai.AiFeud.active(sl, a, b)) return true; // /radar_ai feud (user 10-25)
 		return rivals(label(sl, a), label(sl, b));
 	}
 

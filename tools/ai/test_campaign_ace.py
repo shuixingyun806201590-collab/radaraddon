@@ -219,10 +219,11 @@ check(near(nose, (-fwd[0], 0, -fwd[2])) and near(up, (0, 1, 0)) and pos[1] < -50
 pos, nose, up, v, _ = run(4)
 check(near(nose, (-fwd[0], 0, -fwd[2])) and near(up, (0, 1, 0)) and pos[1] > 40, "immelmann: half loop up, rolls out upright on the reverse heading and higher")
 
-check("Object rival = rival(l, sid, ship, now);" in ace and "if (id <= 0 || id == sid || !DsNoxesSpar.rivals(l, sid, id)) continue;" in ace
+check("Object rival = rival(l, sid, now);" in ace and "long peer = com.yourname.radaraddon.ai.AiFeud.peer(l, sid);" in ace
+      and "DsNoxesSpar.rivals" not in ace and "aceNear" not in ace
       and "if (fig == null && rival != null) dogfight(l, sid, ship, rival);" in ace and "TaovAirFlightBridge.tickTakeover(l, ship, dir.x, dir.y, dir.z, speed);" in ace
-      and "if (d < SEPARATION) aim = aim.add(0, 40, 0);" in ace
-      and 'String fl = AcePilot.foeLabel(l, foe);' in trace and "fl: o.fl ||" in viewer,
-      "user 10-25: the FV-80 hunts the noxes '-2' side (we steer the pursuit, TAOV leaves one team alone) and they hunt it; the trace names the foe")
+      and "if (d < SEPARATION) aim = aim.add(0, 40, 0);" in ace and 'String fl = AcePilot.foeLabel(l, foe);' in trace and "fl: o.fl ||" in viewer
+      and "String live = com.yourname.radaraddon.ai.AiInfoName.of(foe);" in ace,
+      "user 10-25: the FV-80 hunts its /radar_ai feud enemy (we steer the pursuit, TAOV leaves one team alone); the trace names the foe by its live blueprint")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_ace {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

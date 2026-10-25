@@ -35,7 +35,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-25 Opus（`feat/arm-seeker`→integrate）：[AI-LR1](docs/ai/tasks/2026-10-25-ai-legacy-restore.md) 非战役AI恢复10-18前虚空武器，撤回10-24/25共享AI改动；仇恨指令等待做。待Grok实测。
+- 2026-10-25 Opus（`feat/arm-seeker`→integrate）：[AI-LR1](docs/ai/tasks/2026-10-25-ai-legacy-restore.md) 非战役AI恢复10-18前虚空武器，撤回10-24/25共享AI改动；`/radar_ai feud`仇恨指令。待Grok实测。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

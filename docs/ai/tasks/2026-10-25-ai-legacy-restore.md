@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：进行中（1a 已推，2+3、1b/1c 待做）
+- 状态：进行中（1a、2+3 已推；1b/1c 待做）
 - 来源：紧急 bug（用户 10-25："分层升级 不影响之前的ai载具…之前的ai是基本上能用的…别乱猜什么挂架"；基线拍板"10-18 之前（虚空挂架）"；王牌拍板"改成指令短时间让他们有仇恨"）
 - 执行：Claude Opus 5.5 / 高（写卡人兼执行）；允许替代：无
 - 准入：能推送 GitHub、能用 `git show` 取旧版本原文
@@ -29,6 +29,7 @@
 - 步骤 1a：`ai/AiWeaponMode.legacyVirtual(level, id)` = 非战役单位。`FighterAirPilot.tick`：raid 与图（graph）路径按它设虚空；`tickJoint`/`tickComposed`/`tickAcm` 前设实体。虚空时用 `8eb16ce7^` 原文：`launchLegacy`（launch 尾段）、`spendRound`、`dumpChaffLegacy`+`spawnFallbackChaff`、图弹数预设、`fireAgm` 的 `roundsLeft--`；`AiNoseGun.spawnAlong`/`AiTailGun.spawnRound` 与旧注册表弹药判断。实体路径文本不动。
 - 步骤 1b/1c（待做）：旧 `AiHeliAgm`/`AiHeliGun`、`AiMissileShip.fireOne`/`throwSmoke`、`ce02f963^` 的 `DsFireGate` 兜底（`spawnLittleBomb`、`spawnAgm`、`spawnJdam2`、`dropTorpedo`、`AiMk62Drop`、`spawnArm`）放 `*Legacy` 顶层类，仅 `legacyVirtual` 时作实体失败后的兜底。
 - 步骤 2：`ai/AiFeud`（船对→到期 tick）+ `ai/AiFeudCommands`（`/radar_ai feud <A> <B> [秒]`、`feud near <蓝图A> <蓝图B> [半径] [秒]`、`list`、`clear`，权限 2）。接入 `原判断 || AiFeud.active(a,b)`：`DsNoxesSpar.rivals`、`AiMissileTargeting.isLegalBvr/stillLegalBvr`、`DsMountedGuns.fire`/`DsTaovGuns.fire` 同队射线拦截、`AiTailGun` 友军判断、`FighterAirPilot` 来袭过滤。
+  - 实施修订（Opus 10-25，未改验收）：同队判断全部经 `TaovAllyIff.isSameTeamOrAlly`，故只在它里面加一行（仇恨对不算友军；自己仍是自己的友军），覆盖选敌、机炮/机尾炮射线、来袭过滤、APS；另加 `DsNoxesSpar.rivals`（目标优先）与 `AiMissileTargeting.isLegalBvr`（跳过 TAOV faction）。逐个闸门改法已试后撤回：桩测试会因新依赖编译失败。
 - 步骤 3：`AcePilot` 对手 = 仇恨对方，否则附近玩家；删 `rival()` 自动找 "-2"。
 - 明确不做：不改 TAOV 自身选敌；不改协议/存档键；不加新的"猜挂架"逻辑。
 
@@ -47,6 +48,8 @@
 
 ## 6 结果
 - 1a（Opus 10-25）：编译通过（同上口径）；测试见第 4 段，Linux 下均通过（R2/联合/学习测试用 Linux JDK 垫片跑）；`test_acm_r2_fire_gate`/`shot_receipts`/`taov_guns`、`test_ds_v2_weapon_review`、`test_ds_learning_ghost`/`weapon`、`test_eo_ai_spawn` 在未改的 `c1bb5e1c` 上同样编译失败（桩过期，非本卡引入）。运行待验。
+
+- 2+3（Opus 10-25）：`test_ai_feud` 编译并运行真实 `AiFeud`/`AiFeudPair`（18 条运行断言 + 6 条接线检查）；去掉维度判断的变异 → FAIL。回归同上全部通过，另加 `test_iff_registry`、`test_tactical`、`test_ai_rwr_sense`、`test_campaign_air_defence`。运行待验。
 
 ## 7 风险与未知
 - ACM 在 10-18 前机炮也是虚空；本卡按已批方案让 ACM 保持实体（用户未开 `/radar_acm`，默认关）。

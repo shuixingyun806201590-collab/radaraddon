@@ -69,12 +69,13 @@ public final class TaovAllyIff {
         return !own.isEmpty() && own.equals(pk);
     }
 
-    /** 同队、雇佣友军、或对方 allies 含本队 → 近防炮不许打。 */
+    /** 同队、雇佣友军、或对方 allies 含本队 → 近防炮不许打。/radar_ai feud 期间的一对船不算友军（AiFeud，用户 10-25）。 */
     public static boolean isSameTeamOrAlly(ServerLevel level, long ownShipId, long otherShipId) {
         if (!ensure() || level == null || ownShipId == 0L || otherShipId == 0L) {
             return false;
         }
         if (ownShipId == otherShipId) return true;
+        if (com.yourname.radaraddon.ai.AiFeud.active(level, ownShipId, otherShipId)) return false;
         if (isAlly(level, ownShipId, otherShipId)) return true;
         String ownTeam = resolveOwnTeam(level, ownShipId);
         if (ownTeam.isEmpty()) return false;
