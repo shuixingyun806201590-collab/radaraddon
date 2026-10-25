@@ -655,6 +655,7 @@ const GA = (() => {
     DEFEND_TTI: 6, FLARE_TTI: 4, FLARE_GAP: 1.0, APPROACH_AGL: 500, HOLD_BAND: 60, APPROACH_ADD: 10,
     AGM_MIN: 250, AGM_MAX: 600, AGM_CONE: 30 * DEG, AGM_GAP: 12, DIVE_START: 1500, DIVE_MAX: 35 * DEG, BAD_ANGLE: 60 * DEG, MISSED: 100 * DEG, MISS_RANGE: 500,
     ROCKET_MIN: 200, ROCKET_MAX: 400, ROCKET_CONE: 4 * DEG, ROCKET_SPEED: 80, GUN_MIN: 200, GUN_MAX: 400, GUN_CONE: 8 * DEG, ROCKET_STEER: 300,
+    HEAVY_MIN: 200, HEAVY_MAX: 400, HEAVY_CONE: 4 * DEG, HEAVY_STEER: 600, HEAVY_SPEED: 65, HEAVY_G: 9.8, HEAVY_TOF_MAX: 6,
     PULL_RANGE: 200, PULL_FLOOR: 40, BLOCK_EARLY: 100, SIDE_BREAK: 75 * DEG, BLOCK_CLIMB: 0.35, EGRESS_RANGE: 800, EGRESS_CLIMB: 0.2, EGRESS_FLARE_TIME: 3, EGRESS_FLARE_GAP: 0.7, EGRESS_MAX: 25,
     ORBIT_RADIUS: 800, ORBIT_AGL: 450, ORBIT_MIN: 4, ORBIT_MAX: 40, REATTACK_TURN: 90 * DEG, TURN_IN_TOL: 20 * DEG,
     MIN_CLEAR: 40, SEP_LEAD: 1.0, SPEED_MAX_ADD: 25, SPEED_MIN_K: 0.55, TURN_ANGLE: 20 * DEG };
@@ -670,7 +671,7 @@ const GA = (() => {
   const yaw = (a, r) => { const c = Math.cos(r), s = Math.sin(r); return [a[0] * c + a[2] * s, a[1], -a[0] * s + a[2] * c]; };
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
   const round = Math.round;
-  const cmd = (mode, dir, speed, why) => ({ mode, dir, speed, fireAgm: false, fireRockets: false, fireGun: false, flare: false, rocketAim: null, gunAim: null, why });
+  const cmd = (mode, dir, speed, why) => ({ mode, dir, speed, fireAgm: false, fireRockets: false, fireGun: false, flare: false, fireHeavy: false, rocketAim: null, gunAim: null, heavyAim: null, why });
   const cruiseOf = p => p.cruise > 1 ? p.cruise : 48;
   const newMemory = () => ({ mode: "PATROL", phase: "PATROL", modeSince: -1e9, phaseSince: -1e9, lastAgm: -1e9, lastFlare: -1e9, lastTarget: -1e9,
     passHeading: 0, attackBearing: 0, diveBearing: 0, orbitSide: 1, sideBreak: false, anchor: null, passes: 0, shotsAgm: 0, agmPass: -1 });
@@ -766,7 +767,9 @@ const GA = (() => {
       const missed = rh > 1 && rh < C.MISS_RANGE && offNose > C.MISSED;
       if (pull || missed) endPass(p, m, nose, p.blocked && !missed);
       else {
-        let d = unit(sub(r > C.ROCKET_STEER ? rAim : gAim, p.pos));
+        const hAim = p.heavy > 0 ? heavyLead(p.pos, p.vel, p.tpos, p.tvel) : null;
+        const steerAt = hAim != null && r <= C.HEAVY_STEER ? hAim : r > C.ROCKET_STEER ? rAim : gAim;
+        let d = unit(sub(steerAt, p.pos));
         const minY = -Math.sin(C.DIVE_MAX);
         if (d[1] < minY) {
           let h = unit(flat(d));
@@ -777,7 +780,11 @@ const GA = (() => {
         const c = cmd("DIVE", d, cruise, "俯冲攻击 " + round(r) + " m");
         c.rocketAim = rAim;
         c.gunAim = gAim;
-        c.fireRockets = r >= C.ROCKET_MIN && r <= C.ROCKET_MAX && angle(nose, sub(rAim, p.pos)) < C.ROCKET_CONE;
+        c.fireRockets = p.light && r >= C.ROCKET_MIN && r <= C.ROCKET_MAX && angle(nose, sub(rAim, p.pos)) < C.ROCKET_CONE;
+        if (hAim != null) {
+          c.heavyAim = hAim;
+          c.fireHeavy = r >= C.HEAVY_MIN && r <= C.HEAVY_MAX && angle(nose, sub(hAim, p.pos)) < C.HEAVY_CONE;
+        }
         c.fireGun = p.gun && r >= C.GUN_MIN && r <= C.GUN_MAX && angle(nose, sub(gAim, p.pos)) < C.GUN_CONE;
         return c;
       }
@@ -837,6 +844,13 @@ const GA = (() => {
   const hold = (agl, want) => agl < want - C.HOLD_BAND ? 0.2 : agl > want + 2 * C.HOLD_BAND ? -0.12 : 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+  function heavyLead(own, vel, tpos, tvel) {
+    const rs = len(vel) + C.HEAVY_SPEED;
+    let s = Math.min(len(sub(tpos, own)) / rs, C.HEAVY_TOF_MAX), aim = tpos;
+    for (let i = 0; i < 2; i++) { aim = add(add(tpos, scale(tvel, s)), [0, 0.5 * C.HEAVY_G * s * s, 0]); s = Math.min(len(sub(aim, own)) / rs, C.HEAVY_TOF_MAX); }
+    return aim;
+  }
+
   function rocketLead(own, vel, tpos, tvel) {
     const rs = len(vel) + C.ROCKET_SPEED;
     let s = len(sub(tpos, own)) / rs, aim = tpos;
@@ -867,7 +881,7 @@ const GA = (() => {
     return c;
   }
 
-  return { C, LABEL, plan, newMemory, rocketLead };
+  return { C, LABEL, plan, newMemory, rocketLead, heavyLead };
 })();
 // END ga_planner
 // BEGIN ga_sim
@@ -885,6 +899,9 @@ const GASIM = (() => {
   const hlen = a => Math.hypot(a[0], a[2]);
   const angle = (a, b) => { const la = len(a), lb = len(b); return la < 1e-9 || lb < 1e-9 ? 0 : Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (la * lb)))); };
   // GaPilot: AGM_ROUNDS virtual AGMs, second round SALVO_GAP ticks after the first; rockets every ROCKET_EVERY ticks
+  const HEAVY_ROUNDS = 4, HEAVY_GAP = 5;
+  // S25OPhysics (b/t): muzzle 3.4, motor to 6.4 for 50 ticks, gravity .0245, drag .9985, armed after 12 ticks, bursts 5 m over ground
+  const S25 = { MUZZLE: 3.4, MAX: 6.4, THRUST: .075, G: .0245, DRAG: .9985, BURN: 50, ARM: 12, FUZE: 5, HIT: 10 };
   const AGM_ROUNDS = 8, SALVO_GAP = 20, ROCKET_EVERY = 3, CRUISE = 55, BLOCK_RANGE = 1000, SECOND_CONE = 60 * Math.PI / 180, SECOND_MAX = 900;
   // GaSense
   const CORRIDOR = 300, CORRIDOR_STEP = 20, CORRIDOR_RISE = 40, LOS_STEP = 10, LOS_SHORT = 15, BREAK_LOOK = 300;
@@ -899,7 +916,9 @@ const GASIM = (() => {
     ga_mixed: { label: "玩家 + 旁边的 VS 车", targets: () => [player(0, 3000), ship(60, 3080, 3, 0)] },
     ga_close: { label: "目标在侧后 700 m", targets: () => [ship(600, -350, 0, 0)] },
     ga_tower: { label: "目标后方 60 m 高楼", targets: () => [ship(0, 3000, 0, 0)], blocks: [{ x0: -60, x1: 60, z0: 3060, z1: 3120, h: 60 }] },
-    ga_ridge: { label: "目标前方 50 m 山脊", targets: () => [ship(0, 3000, 0, 0)], blocks: [{ x0: -300, x1: 300, z0: 2880, z1: 2920, h: 50 }] }
+    ga_ridge: { label: "目标前方 50 m 山脊", targets: () => [ship(0, 3000, 0, 0)], blocks: [{ x0: -300, x1: 300, z0: 2880, z1: 2920, h: 50 }] },
+    ga_heavy_one: { label: "S-25O 版：地面一辆 VS 车", heavy: true, targets: () => [ship(150, 3500, 0, 6)] },
+    ga_heavy_player: { label: "S-25O 版：地面玩家", heavy: true, targets: () => [player(200, 2500)] }
   };
 
   // height map: y = 0 plus the scene's blocks (TacSense.ground: MOTION_BLOCKING, buildings included)
@@ -930,13 +949,14 @@ const GASIM = (() => {
     return high[1] < high[0] ? -1 : 1;
   }
 
-  function picture(t, s, tgt, agmT, threat, agmLeft, blk) {
+  function picture(t, s, tgt, agmT, threat, agmLeft, blk, heavy, heavyLeft) {
     const agl = s.p[1] - ground(s.p[0], s.p[2]);
     let ahead = agl;
     for (let k = 1; k <= GA.C.FLOOR_LOOK; k++) ahead = Math.min(ahead, s.p[1] + s.v[1] * k - ground(s.p[0] + s.v[0] * k, s.p[2] + s.v[2] * k));
     return { t, pos: s.p.slice(), vel: s.v.slice(), nose: TAOV.noseOf(s), agl, aglAhead: ahead, aglNear: aglNear(s.p, s.v), cruise: CRUISE,
       hasTarget: !!tgt, tpos: tgt ? tgt.p.slice() : [0, 0, 0], tvel: tgt ? tgt.v.slice() : [0, 0, 0],
       hasAgm: !!agmT, apos: agmT ? agmT.p.slice() : [0, 0, 0], agm: agmLeft, gun: true, blocked: blk.on, breakSide: blk.side,
+      light: !heavy, heavy: heavy ? heavyLeft : 0,
       hasThreat: !!threat, mpos: threat ? threat.p.slice() : [0, 0, 0], mvel: threat ? threat.v.slice() : [0, 0, 0],
       hasNear: false, npos: [0, 0, 0], nvel: [0, 0, 0], nearGap: 30 };
   }
@@ -961,7 +981,10 @@ const GASIM = (() => {
     const mem = GA.newMemory();
     const frames = [], events = [], modes = [], missiles = [], rockets = [];
     const stats = { agm: 0, agmHits: 0, agmLocks: [], agmRanges: [], salvoR: [], rockets: 0, rocketHits: 0, gunTime: 0, flares: 0, passes: 0, minAgl: Infinity,
-      minClear: Infinity, maxOut: 0, diveBearings: [], firstAgm: null, defeated: 0, hitsOnBlue: 0, fireMaxR: 0, pulls: [] };
+      minClear: Infinity, maxOut: 0, diveBearings: [], firstAgm: null, defeated: 0, hitsOnBlue: 0, fireMaxR: 0, pulls: [],
+      heavy: 0, heavyHits: 0, heavyPass: [], heavyMaxR: 0 };
+    const heavyOn = !!sc.heavy, heavies = [];
+    let heavyLeft = 0, lastHeavy = -99, heavyPhase = "PATROL";
     let lastMode = null, lastPhase = "PATROL", cur = null, agmLeft = AGM_ROUNDS, pending = null, lastRocket = -99, redLaunched = false, side = 1;
     let passFire = 0;
     const blk = { on: false, side: 1 };
@@ -982,7 +1005,10 @@ const GASIM = (() => {
       }
       const threat = missiles.filter(m => !m.done && m.target === "blue" && !m.decoy)[0];
       const wasPhase = mem.phase, rNow = cur ? len(sub(cur.p, s.p)) : 0;
-      const c = GA.plan(picture(t, s, cur, agmT, threat, agmLeft, blk), mem);
+      // GaPilot: a new pass (phase turned DIVE since last tick) loads four S-25O
+      if (mem.phase === "DIVE" && heavyPhase !== "DIVE") { if (heavyOn && stats.heavy) stats.heavyPass.push(HEAVY_ROUNDS - heavyLeft); heavyLeft = HEAVY_ROUNDS; }
+      heavyPhase = mem.phase;
+      const c = GA.plan(picture(t, s, cur, agmT, threat, agmLeft, blk, heavyOn, heavyLeft), mem);
       kn.ideal_speed = c.speed; TAOV.command(s, kn, c.dir, c.speed);
       if (c.mode !== lastMode) { modes.push({ t, mode: c.mode }); events.push({ t, kind: "mode", msg: GA.LABEL[c.mode] + "：" + c.why }); lastMode = c.mode; }
       if (wasPhase === "DIVE" && mem.phase === "EGRESS") {
@@ -1013,6 +1039,14 @@ const GASIM = (() => {
         lastRocket = k; stats.rockets++; side = -side;
         const dir = unit(sub(c.rocketAim, s.p)), right = unit([dir[2], 0, -dir[0]]);
         rockets.push({ p: add(add(s.p, scale(nose, 8)), scale(right, 2 * side)), v: add(s.v, scale(dir, GA.C.ROCKET_SPEED)), born: t, done: null });
+      }
+      if (heavyOn && c.fireHeavy && c.heavyAim && heavyLeft > 0 && k - lastHeavy >= HEAVY_GAP) {
+        lastHeavy = k; heavyLeft--; stats.heavy++; side = -side;
+        if (cur) stats.heavyMaxR = Math.max(stats.heavyMaxR, rNow);
+        const dir = unit(sub(c.heavyAim, s.p)), right = unit([dir[2], 0, -dir[0]]);
+        // FleetLaunch.spawn: muzzle speed along dir plus the aircraft's velocity (applyLaunchInertiaNowBallistic), in blocks per tick
+        heavies.push({ p: add(add(s.p, scale(nose, 8)), scale(right, 2.5 * side)), v: add(scale(s.v, TICK), scale(dir, S25.MUZZLE)), age: 0, done: null });
+        events.push({ t, kind: "shot", msg: "S-25O 第 " + (HEAVY_ROUNDS - heavyLeft) + " 发，" + Math.round(rNow) + " m" });
       }
       if (c.fireGun) stats.gunTime += TICK;
       if ((c.fireGun || c.fireRockets) && cur) { stats.fireMaxR = Math.max(stats.fireMaxR, rNow); passFire += TICK; }
@@ -1052,20 +1086,35 @@ const GASIM = (() => {
         }
         if (!r.done && (r.p[1] < ground(r.p[0], r.p[2]) || t - r.born > 12)) r.done = "ground";
       }
+      for (const h of heavies) {
+        if (h.done) continue;
+        const sp = len(h.v);
+        let f = S25.DRAG;
+        if (h.age < S25.BURN && sp > 1e-8) f += Math.min(S25.THRUST, Math.max(0, S25.MAX - sp)) / sp;
+        h.v = [h.v[0] * f, h.v[1] * f - S25.G, h.v[2] * f];
+        h.p = add(h.p, h.v); h.age++;
+        const gh = ground(h.p[0], h.p[2]);
+        if (h.age >= S25.ARM && (h.p[1] <= gh || h.v[1] < 0 && h.p[1] - gh <= S25.FUZE) || h.age > 900) {
+          h.done = "burst";
+          for (const g of targets) if (len(sub(h.p, g.p)) < S25.HIT) { stats.heavyHits++; g.hits++; break; }
+        }
+      }
       stats.minAgl = Math.min(stats.minAgl, s.p[1]);
       stats.minClear = Math.min(stats.minClear, s.p[1] - ground(s.p[0], s.p[2]));
       if (cur && (mem.phase === "EGRESS" || mem.phase === "ORBIT")) stats.maxOut = Math.max(stats.maxOut, hlen(sub(cur.p, s.p)));
-      const live = missiles.filter(m => !m.done).map(m => ({ p: m.p.slice(), mine: m.target !== "blue" })).concat(rockets.filter(r => !r.done).map(r => ({ p: r.p.slice(), mine: true })));
+      const live = missiles.filter(m => !m.done).map(m => ({ p: m.p.slice(), mine: m.target !== "blue" })).concat(rockets.filter(r => !r.done).map(r => ({ p: r.p.slice(), mine: true })))
+        .concat(heavies.filter(h => !h.done).map(h => ({ p: h.p.slice(), mine: true })));
       const tp = cur ? cur.p : [0, 0, 0];
       frames.push({ t, blue: s.p.slice(), bnose: nose, bv: len(s.v), red: tp.slice(), rnose: [0, 0, 1], rv: cur ? len(cur.v) : 0, mode: c.mode, why: c.why,
         gun: c.fireGun, speedCmd: c.speed, gap: cur ? hlen(sub(tp, s.p)) : 0, range: cur ? len(sub(tp, s.p)) : 0, missiles: live,
         others: targets.filter(g => g !== cur).map(g => g.p.slice()), phase: mem.phase, blocked: blk.on });
       for (let i = 0; i < STEPS; i++) TAOV.physicsStep(s, kn);
     }
-    return { frames, events, modes, stats, opts: o, targets, blocks: BLOCKS };
+    if (heavyOn && stats.heavy) stats.heavyPass.push(HEAVY_ROUNDS - heavyLeft);
+    return { frames, events, modes, stats, opts: o, targets, blocks: BLOCKS, heavy: heavyOn };
   }
 
-  return { run, SCENES, AGM_ROUNDS, SALVO_GAP, ROCKET_EVERY, CRUISE };
+  return { run, SCENES, AGM_ROUNDS, SALVO_GAP, ROCKET_EVERY, CRUISE, HEAVY_ROUNDS };
 })();
 // END ga_sim
 // ---- page
@@ -1173,7 +1222,7 @@ function runSim() {
   });
   const st = r.stats;
   const med = a => { if (!a.length) return NaN; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
-  const tiles = ga ? [[st.agm + " / " + st.agmHits, "AGM 发射 / 命中"], [st.rockets + " / " + st.rocketHits, "火箭弹 / 命中"], [st.gunTime.toFixed(1) + " s", "机炮扫射"],
+  const tiles = ga ? [[st.agm + " / " + st.agmHits, "AGM 发射 / 命中"], (r.heavy ? [st.heavy + " / " + st.heavyHits, "S-25O / 命中"] : [st.rockets + " / " + st.rocketHits, "火箭弹 / 命中"]), [st.gunTime.toFixed(1) + " s", "机炮扫射"],
     [st.passes, "攻击轮数"], [Math.round(st.maxOut) + " m", "最远拉开"], [Math.round(st.minClear) + " m", "最低离地/离楼"], [st.flares, "干扰弹"],
     [st.diveBearings.length ? st.diveBearings.map(b => Math.round((b + 360) % 360) + "°").join(" ") : "—", "各轮进入方位"],
     [st.pulls.length ? st.pulls.map(p => Math.round(p.r) + (p.side ? "侧" : "")).join(" ") : "—", "拉起距离 m（侧＝遮挡侧飞）"]] : [[st.far, "雷达弹"], [st.close, "红外弹"], [st.gunTime.toFixed(1) + " s", "机炮开火"], [st.hitsOnRed, "命中对手"], [st.hitsOnBlue, "被命中"],

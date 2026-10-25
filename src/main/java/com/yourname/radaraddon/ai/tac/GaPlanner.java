@@ -37,6 +37,13 @@ public final class GaPlanner {
 	static final double DIVE_START = 1500, DIVE_MAX = 35 * DEG, BAD_ANGLE = 60 * DEG, MISSED = 100 * DEG, MISS_RANGE = 500;
 	static final double ROCKET_MIN = 200, ROCKET_MAX = 400, ROCKET_CONE = 4 * DEG, ROCKET_SPEED = 80;
 	static final double GUN_MIN = 200, GUN_MAX = 400, GUN_CONE = 8 * DEG, ROCKET_STEER = 300;
+	/**
+	 * S-25O heavy rockets (jh17-s25, user 10-25 "s25O重型火箭弹的版本 一次攻击可以发射4发", "俯冲中 400 m 时连发 4 发"): fired
+	 * HEAVY_MIN..HEAVY_MAX m out with their lead inside HEAVY_CONE while GaPicture.heavy rounds are left this pass; the nose follows the
+	 * heavy lead from HEAVY_STEER m in. Lead: about our speed + HEAVY_SPEED m/s, falling HEAVY_G m/s^2 (S25OPhysics: 3.4 -> 6.4 b/t,
+	 * .0245 b/t^2), time of flight capped at HEAVY_TOF_MAX s.
+	 */
+	static final double HEAVY_MIN = 200, HEAVY_MAX = 400, HEAVY_CONE = 4 * DEG, HEAVY_STEER = 600, HEAVY_SPEED = 65, HEAVY_G = 9.8, HEAVY_TOF_MAX = 6;
 	static final double PULL_RANGE = 200, PULL_FLOOR = 40, BLOCK_EARLY = 100, SIDE_BREAK = 75 * DEG, BLOCK_CLIMB = 0.35;
 	static final double EGRESS_RANGE = 800, EGRESS_CLIMB = 0.2, EGRESS_FLARE_TIME = 3, EGRESS_FLARE_GAP = 0.7, EGRESS_MAX = 25;
 	static final double ORBIT_RADIUS = 800, ORBIT_AGL = 450, ORBIT_MIN = 4, ORBIT_MAX = 40, REATTACK_TURN = 90 * DEG, TURN_IN_TOL = 20 * DEG;
@@ -158,7 +165,9 @@ public final class GaPlanner {
 			boolean missed = rh > 1 && rh < MISS_RANGE && offNose > MISSED;
 			if (pull || missed) endPass(p, m, nose, p.blocked && !missed);
 			else {
-				TacV d = (r > ROCKET_STEER ? rAim : gAim).sub(p.pos).unit();
+				TacV hAim = p.heavy > 0 ? heavyLead(p.pos, p.vel, p.tpos, p.tvel) : null;
+				TacV steerAt = hAim != null && r <= HEAVY_STEER ? hAim : r > ROCKET_STEER ? rAim : gAim;
+				TacV d = steerAt.sub(p.pos).unit();
 				double minY = -Math.sin(DIVE_MAX);
 				if (d.y < minY) {
 					TacV h = d.flat().unit();
@@ -169,7 +178,11 @@ public final class GaPlanner {
 				GaCommand c = new GaCommand(GaMode.DIVE, d, cruise, "俯冲攻击 " + Math.round(r) + " m");
 				c.rocketAim = rAim;
 				c.gunAim = gAim;
-				c.fireRockets = r >= ROCKET_MIN && r <= ROCKET_MAX && nose.angle(rAim.sub(p.pos)) < ROCKET_CONE;
+				c.fireRockets = p.light && r >= ROCKET_MIN && r <= ROCKET_MAX && nose.angle(rAim.sub(p.pos)) < ROCKET_CONE;
+				if (hAim != null) {
+					c.heavyAim = hAim;
+					c.fireHeavy = r >= HEAVY_MIN && r <= HEAVY_MAX && nose.angle(hAim.sub(p.pos)) < HEAVY_CONE;
+				}
 				c.fireGun = p.gun && r >= GUN_MIN && r <= GUN_MAX && nose.angle(gAim.sub(p.pos)) < GUN_CONE;
 				return c;
 			}
@@ -253,6 +266,17 @@ public final class GaPlanner {
 	}
 
 	/** Rocket lead point: pod rockets leave at about our speed + ROCKET_SPEED, unguided, no drop (setNoGravity). */
+	/** S-25O lead point: the target moved on by the flight time, raised by the drop over it (HEAVY_*). */
+	public static TacV heavyLead(TacV own, TacV vel, TacV tpos, TacV tvel) {
+		double rs = vel.len() + HEAVY_SPEED, s = Math.min(tpos.sub(own).len() / rs, HEAVY_TOF_MAX);
+		TacV aim = tpos;
+		for (int i = 0; i < 2; i++) {
+			aim = tpos.add(tvel.scale(s)).add(new TacV(0, 0.5 * HEAVY_G * s * s, 0));
+			s = Math.min(aim.sub(own).len() / rs, HEAVY_TOF_MAX);
+		}
+		return aim;
+	}
+
 	public static TacV rocketLead(TacV own, TacV vel, TacV tpos, TacV tvel) {
 		double rs = vel.len() + ROCKET_SPEED, s = tpos.sub(own).len() / rs;
 		TacV aim = tpos;

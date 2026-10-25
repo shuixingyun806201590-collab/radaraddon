@@ -55,6 +55,7 @@
   - 舵面：`tools/ai/vmod_contraptions.py` 从 `JF-17_Block2.vschem` 提取 6 个 flap_contraption（332 方块对上 325，全部落在 compact_flap 上）。
   - `test_ga_planner` 83/83（对拍 747 局面；变异 `PULL_RANGE` 250 → FAIL）；回归全过；`test_legacy_blast_shield`、`test_munition_client_fx/farflight_runtime/g4_runtime` 在基线同样失败（与本轮无关）。运行待验。
 - Opus 10-25 第 4 轮（用户："玩家火箭巢的互炸也一起修了吧 而且不止这一个弹 几乎所有的弹都这样 都修了"）：GA 专用标记改为全体弹药同一条规则 `MunitionAirburst.sameLauncher`——同一发射船（`ShipDamageEvents.launchShipOf`：host/launch_ship），否则同一主人，的弹药互不引爆。覆盖：爆炸空爆（`WeaponDestructionService.secondary` 传船号+主人；Forge/CBC 爆炸从爆炸体读）、炮弹线段扫描、任意 Projectile 碰撞（新 `MixinProjectileSameLauncher`，canHitEntity）、我们的箭类互撞钩子、CBC 炮弹（反射）。别家的弹照旧能打爆。`test_munition_same_launcher` 15/15，`test_ga_planner` 82/82，弹药/破坏回归全过。运行待验：火箭巢连射、导弹齐射、炸弹串投不再互相引爆；敌方弹仍可被拦截。
+- Opus 10-25 第 5 轮（用户："给jh17做个变体吧 s25O重型火箭弹的版本 一次攻击可以发射4发"；拍板：复制 jh17 另起名 jh17-s25、保留 AGM 和机炮只把小火箭换成 S-25O、俯冲中 400 m 时连发 4 发）：`default-jh17-s25.nbt`（jh17 机体，键与 ai_schematic 内名改为 jh17-s25，weight 0）+ 同样 6 个舵面；`GaRoster.HEAVY_BLUEPRINTS`；每轮进入俯冲装 4 发、`HEAVY_GAP` 5 tick 一发，200–400 m、提前量含 S-25O 下坠（本机速度 + 65 m/s、9.8 m/s²），600 m 内机头跟 S-25O 提前量；发射走舰队 `FleetLaunch.create/spawn(FleetRound.S25O)`（同挂架弹：发射船、惯性、引信）。机动台两局 S-25O：每轮 4 发、399→约 360 m 打完、静止目标 16/16、6 m/s 车 9/16、仍约 200 m 拉起。`test_ga_planner` 94/94。运行待验。
 
 ## 7 风险与未知
 - 巡航按用户要求固定 55 m/s（拉开时 80 m/s）；jh17 的转速上限未实测，机动台用蓝图通用转速，一轮约 50 s。

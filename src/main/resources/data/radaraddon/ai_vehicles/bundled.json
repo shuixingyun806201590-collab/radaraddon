@@ -18,5 +18,6 @@
   {"namespace":"default","name":"ch53","vehicleType":"taov_core:aircraft","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400},
   {"namespace":"default","name":"ch53-2","vehicleType":"taov_core:aircraft","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400},
   {"namespace":"default","name":"FV-80","vehicleType":"taov_core:aircraft","profession":"taov_core:normal","strengthReference":120,"weight":0,"generateDistance":400},
-  {"namespace":"default","name":"jh17","vehicleType":"taov_core:aircraft","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400}
+  {"namespace":"default","name":"jh17","vehicleType":"taov_core:aircraft","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400},
+  {"namespace":"default","name":"jh17-s25","vehicleType":"taov_core:aircraft","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400}
 ]

@@ -25,6 +25,9 @@ public final class GaPicture {
 	public boolean blocked;
 	public int breakSide = 1;
 	public boolean gun = true;
+	/** Pod rockets carried (jh17), and S-25O heavy rockets left this pass (jh17-s25; 0 = none carried). */
+	public boolean light = true;
+	public int heavy;
 	/** Nearest missile coming at us, if any. */
 	public boolean hasThreat;
 	public TacV mpos = TacV.ZERO, mvel = TacV.ZERO;

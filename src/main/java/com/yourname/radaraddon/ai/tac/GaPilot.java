@@ -20,11 +20,13 @@ import java.util.List;
  * same hull when there is only one; in a dive, terrain / buildings in front are checked every 5 ticks (GaSense.blocked) for an early
  * side-break; the gun fires continuously (AiNoseGun.continuous);
  * AGM_ROUNDS virtual rounds refilled after REFILL_IDLE s without a target. Rockets every ROCKET_EVERY ticks while the planner says so,
- * unlimited; gun unlimited; flares. Cruise is fixed at CRUISE m/s (user 10-25 "强行给他数值为55m/s"), not the hull's own idealSpeed.
+ * unlimited (jh17-s25: HEAVY_ROUNDS S-25O a pass instead, GaWeapons.heavy); gun unlimited; flares. Cruise is fixed at CRUISE m/s (user 10-25 "强行给他数值为55m/s"), not the hull's own idealSpeed.
  * Top-level class.
  */
 public final class GaPilot {
 	static final int AGM_ROUNDS = 8, SALVO_GAP = 20, ROCKET_EVERY = 3, SCAN_EVERY = 10, LOG_KEEP = 24;
+	/** jh17-s25: S-25O rounds a pass, HEAVY_GAP ticks apart (user 10-25 "一次攻击可以发射4发", "俯冲中 400 m 时连发 4 发"). */
+	static final int HEAVY_ROUNDS = 4, HEAVY_GAP = 5;
 	/** The second AGM may lock a hull out to SECOND_MAX m (the first round leaves at most GaPlanner.AGM_MAX m from the nearer one). */
 	static final double REFILL_IDLE = 30, SECOND_CONE = Math.toRadians(60), SECOND_MAX = 900, CRUISE = 55, BLOCK_RANGE = 1000;
 
@@ -47,9 +49,15 @@ public final class GaPilot {
 
 	boolean blocked;
 	int breakSide = 1;
+	/** S-25O loadout (GaRoster.HEAVY_BLUEPRINTS) instead of pod rockets; rounds left this pass. */
+	final boolean heavy;
+	int heavyLeft;
+	long lastHeavy = Long.MIN_VALUE / 4, heavyShots;
+	GaMode lastPhase = GaMode.PATROL;
 
-	GaPilot(long shipId) {
+	GaPilot(long shipId, boolean heavy) {
 		this.shipId = shipId;
+		this.heavy = heavy;
 		gun.continuous(true); // user 10-25 "做成连续的扫射": no 3 s burst / 5 s cool-down while the planner holds the trigger
 	}
 
@@ -117,6 +125,10 @@ public final class GaPilot {
 			note(l, "补满 AGM（" + Math.round(REFILL_IDLE) + " 秒无目标）");
 		}
 		p.agm = agm;
+		if (memory.phase == GaMode.DIVE && lastPhase != GaMode.DIVE) heavyLeft = HEAVY_ROUNDS; // a new pass: four S-25O
+		lastPhase = memory.phase;
+		p.light = !heavy;
+		p.heavy = heavy ? heavyLeft : 0;
 		p.hasThreat = tp.hasThreat;
 		p.mpos = tp.mpos;
 		p.mvel = tp.mvel;
@@ -150,6 +162,15 @@ public final class GaPilot {
 			if (GaWeapons.rocket(l, ship, own, nose, new Vec3(c.rocketAim.x, c.rocketAim.y, c.rocketAim.z), side)) {
 				lastRocket = now;
 				rockets++;
+			}
+		}
+		if (heavy && c.fireHeavy && c.heavyAim != null && heavyLeft > 0 && now - lastHeavy >= HEAVY_GAP) {
+			side = -side;
+			if (GaWeapons.heavy(l, ship, own, nose, new Vec3(c.heavyAim.x, c.heavyAim.y, c.heavyAim.z), side)) {
+				lastHeavy = now;
+				heavyLeft--;
+				heavyShots++;
+				if (heavyLeft == 0) note(l, "S-25O 四发打完，" + (target == null ? "" : Math.round(target.dist) + " m"));
 			}
 		}
 		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, new Vec3(c.gunAim.x, c.gunAim.y, c.gunAim.z));
@@ -209,7 +230,8 @@ public final class GaPilot {
 		out.add("船" + shipId + "：" + (c == null ? "未开始" : c.mode.label + "（" + c.why + "）") + (steering ? "" : "，飞控未接上")
 				+ "，巡航 " + Math.round(cruise) + " m/s，已完成 " + memory.passes + " 轮攻击");
 		out.add("  目标 " + (target == null ? "无" : target.label() + " " + Math.round(target.dist) + " m") + "，视野内地面目标 " + seen.size()
-				+ "，AGM " + agm + "/" + AGM_ROUNDS + "；累计 AGM " + shotsAgm + " 火箭 " + rockets + " 炮弹 " + gunRounds + " 干扰 " + flares);
+				+ "，AGM " + agm + "/" + AGM_ROUNDS + (heavy ? "，S-25O 本轮剩 " + heavyLeft + "/" + HEAVY_ROUNDS : "") + "；累计 AGM " + shotsAgm
+				+ (heavy ? " S-25O " + heavyShots : " 火箭 " + rockets) + " 炮弹 " + gunRounds + " 干扰 " + flares);
 		for (String s : log) out.add("  " + s);
 		return out;
 	}

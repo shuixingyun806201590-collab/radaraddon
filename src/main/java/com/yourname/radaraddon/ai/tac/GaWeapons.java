@@ -11,6 +11,8 @@ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.deadlystrike.DsLaunchContext;
+import com.yourname.radaraddon.fleet.FleetLaunch;
+import com.yourname.radaraddon.fleet.FleetRound;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
@@ -107,12 +109,22 @@ final class GaWeapons {
 		}
 	}
 
-	/** One pod rocket at the aim point from beside the nose (side -1 / +1 alternates the wing). */
-	static boolean rocket(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 aim, int side) {
+	/**
+	 * One S-25O heavy rocket (jh17-s25) at the aim point from beside the nose: the fleet's own round and launch (FleetLaunch: entity,
+	 * muzzle speed, launch-ship stamp and inertia, fuze), so it flies S25OPhysics like a rack-launched one.
+	 */
+	static boolean heavy(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 aim, int side) {
 		if (own == null || aim == null) return false;
 		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
 		Vec3 dir = aim.subtract(own);
 		dir = dir.lengthSqr() < 1.0e-6 ? n : dir.normalize();
+		BlockPos brain = TacSense.brainPos(ship);
+		Projectile round = FleetLaunch.create(sl, FleetRound.S25O);
+		return brain != null && round != null && FleetLaunch.spawn(sl, round, brain, muzzle(sl, ship, own, n, side), dir);
+	}
+
+	/** Outside the hull beside the nose, side -1 / +1 a wing. */
+	private static Vec3 muzzle(ServerLevel sl, Object ship, Vec3 own, Vec3 n, int side) {
 		double along = 10.0;
 		AABB box = VS2ReflectionHelper.getShipAABB(ship);
 		if (box != null) along = Math.abs(n.x) * box.getXsize() * 0.5 + Math.abs(n.y) * box.getYsize() * 0.5 + Math.abs(n.z) * box.getZsize() * 0.5 + 6.0;
@@ -120,7 +132,16 @@ final class GaWeapons {
 		right = right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
 		Vec3 at = own.add(n.scale(along)).add(right.scale(2.5 * side));
 		Vec3 clear = VS2ReflectionHelper.ejectOutsideShipWorld(sl, at, n);
-		if (clear != null) at = clear.add(n);
+		return clear != null ? clear.add(n) : at;
+	}
+
+	/** One pod rocket at the aim point from beside the nose (side -1 / +1 alternates the wing). */
+	static boolean rocket(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 aim, int side) {
+		if (own == null || aim == null) return false;
+		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
+		Vec3 dir = aim.subtract(own);
+		dir = dir.lengthSqr() < 1.0e-6 ? n : dir.normalize();
+		Vec3 at = muzzle(sl, ship, own, n, side);
 		RocketstanshewuEntity r = new RocketstanshewuEntity(MianbaosModernwarfareModEntities.ROCKETSTANSHEWU.get(), sl);
 		r.setBaseDamage(16);
 		r.setKnockback(4);
