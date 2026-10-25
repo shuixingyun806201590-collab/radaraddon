@@ -23,6 +23,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * 其余调用原样转发：家具在生成期碰撞里按“边上没连接”算一次外形，落地后正常世界里外形照旧。
  * 外部 Mixin：不引用 radaraddon 实现类。目标列表来自 1.2.1 字节码中所有调用
  * {@code BlockGetter.getBlockState} 的类（子类继承这些方法，同样覆盖）。
+ * <p>
+ * 两个 @Redirect 处理方法<b>必须是实例方法</b>：@Redirect 的处理方法与目标方法的 static 必须一致，1.2.1 里 24 处调用全在
+ * 实例方法（getShape、canConnect、isTable 等，无静态调用者，javap 核过），而 {@code method = "*"} 遇到不一致是硬错误，
+ * {@code require = 0} 也挡不住。10-25 第一版写成 static，装了 PFM 的客户端在注册方块时
+ * {@code InvalidInjectionException: 'static' modifier of handler method does not match target} 启动即崩
+ * （FreezerBlock / KitchenCounterBlock）。PFM 升级后若出现静态调用者，要单独给它写一个 static 版并按方法名列出。
  */
 @Pseudo
 @Mixin(targets = {
@@ -51,14 +57,14 @@ public abstract class MixinPfmWorldGenNeighborRead {
 	@Redirect(method = "*", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/level/BlockGetter;m_8055_(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
 			require = 0, remap = false)
-	private static BlockState radaraddon$srg(BlockGetter getter, BlockPos pos) {
+	private BlockState radaraddon$srg(BlockGetter getter, BlockPos pos) {
 		return radaraddon$read(getter, pos);
 	}
 
 	@Redirect(method = "*", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/level/BlockGetter;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
 			require = 0, remap = false)
-	private static BlockState radaraddon$dev(BlockGetter getter, BlockPos pos) {
+	private BlockState radaraddon$dev(BlockGetter getter, BlockPos pos) {
 		return radaraddon$read(getter, pos);
 	}
 
