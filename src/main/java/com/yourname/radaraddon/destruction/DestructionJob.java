@@ -35,6 +35,15 @@ public final class DestructionJob {
     boolean corePending;
     int coreIndex;
     /**
+     * Absolute zone (user 2026-10-25), settled before the core: every solid, breakable, non-fluid cell whose centre
+     * is within {@code absoluteRadius} (world distance) of the blast in any domain is marked absolute and bored. Only
+     * cells in chunks already loaded are looked at; no lease is asked. 0 = none (cook-offs, contacts, refused blasts).
+     */
+    double absoluteRadius;
+    boolean absolutePending;
+    int absoluteIndex,absoluteCells;
+    private java.util.List<int[]> absoluteOffsets;
+    /**
      * OP-01 backface effect (after core and through-phase, before rays): walk the incident axis through the stack;
      * if it stops in the stack, BFS the air behind it within R, dose low-toughness cells once (bfSoft), then the
      * service applies the entity part and broadcasts the effect (bfFire). bfAir is this run's visited set only.
@@ -122,6 +131,12 @@ public final class DestructionJob {
      */
     boolean started(){return DestructionSchedule.started(ray,t,commits!=null)||!cells.isEmpty()||!airSections.isEmpty();}
 
+    /** Weapon blasts only; set by the service at submit, never for cook-offs or contacts. */
+    void armAbsolute(double radius){
+        absoluteRadius=Double.isFinite(radius)&&radius>0?radius:0;
+        absolutePending=absoluteRadius>0;absoluteIndex=0;absoluteCells=0;absoluteOffsets=null;
+    }
+
     /** One voxel visit, one ray reduction, or one commit. No unbounded world scan in a step. */
     boolean step(WeaponDestructionService service,ServerLevel level){
         if(deferredCookoff!=null&&!service.prepareCookoff(level,this)){waits++;return false;}
@@ -130,7 +145,7 @@ public final class DestructionJob {
         if(ray>=request.profile().rays()) {
             if(commits==null){
                 commits=new ArrayList<>();
-                for(var cell:cells.values())if(DestructionMath.worthCommit(cell.dose,cell.toughness,cell.kinetic)&&!cell.state.isAir())commits.add(cell);
+                for(var cell:cells.values())if((cell.absolute||DestructionMath.worthCommit(cell.dose,cell.toughness,cell.kinetic))&&!cell.state.isAir())commits.add(cell);
                 commits.sort(Comparator.comparingDouble(this::distanceSquared)
                     .thenComparingLong(c->DestructionMath.mix(c.ref.position()^request.seed()^c.ref.shipId())));
             }
@@ -142,6 +157,7 @@ public final class DestructionJob {
             }
             return commit>=commits.size();
         }
+        if(absolutePending&&!absolute(service,level))return false;
         if(corePending&&!core(service,level))return false;
         if(!jetPending&&bfPending&&!backface(service,level))return false;
         if(worldDirection==null){
@@ -213,6 +229,32 @@ public final class DestructionJob {
         return false;
     }
 
+    /**
+     * One absolute cell per step; true once every domain is settled. Offsets outside the sphere or the ship's box and
+     * cells in unloaded chunks are skipped without a step and never wait. Air, fluids and unbreakables are left.
+     */
+    private boolean absolute(WeaponDestructionService service,ServerLevel level){
+        double r=absoluteRadius;
+        if(absoluteOffsets==null)absoluteOffsets=DestructionMath.coreOffsets(r);
+        int per=absoluteOffsets.size(),total=per*domains.size();
+        while(absoluteIndex<total&&absoluteCells<DestructionMath.ABSOLUTE_MAX_CELLS){
+            var frame=domains.get(absoluteIndex/per);int[] o=absoluteOffsets.get(absoluteIndex%per);
+            BlockPos pos=BlockPos.containing(frame.origin).offset(o[0],o[1],o[2]);
+            Vec3 centre=Vec3.atCenterOf(pos);
+            // World distance: the ship frame maps the blast centre into shipyard space, so the sphere is the world one.
+            double d2=frame.worldOffset(centre).lengthSqr();
+            if(d2>r*r||frame.bounds!=null&&!frame.bounds.inflate(1).contains(centre)||!service.loadedNow(level,frame,pos)){absoluteIndex++;continue;}
+            DestructionCell cell=service.sample(level,this,frame,pos);
+            absoluteIndex++;
+            if(cell!=null&&!cell.absolute&&!cell.shape.isEmpty()&&!cell.fluid&&!cell.state.isAir()&&cell.hardness<Double.MAX_VALUE){
+                cell.absolute=true;cell.bored=true;absoluteCells++;
+                boredReach=Math.max(boredReach,Math.sqrt(d2)+BORED_CELL_REACH);
+            }
+            return false;
+        }
+        absolutePending=false;return true;
+    }
+
     /** One core cell per step; true once every domain's core is settled. Air, fluids and unbreakables are left. */
     private boolean core(WeaponDestructionService service,ServerLevel level){
         double r=DestructionMath.coreRadius(request.profile().power());
@@ -225,7 +267,7 @@ public final class DestructionJob {
         if(centre.subtract(frame.origin).lengthSqr()>r*r||frame.bounds!=null&&!frame.bounds.inflate(1).contains(centre)){coreIndex++;return false;}
         DestructionCell cell=service.sample(level,this,frame,pos);
         if(cell==null){waits++;return false;}
-        if(!cell.shape.isEmpty()&&!cell.fluid&&!cell.state.isAir()&&cell.hardness<Double.MAX_VALUE){
+        if(!cell.absolute&&!cell.shape.isEmpty()&&!cell.fluid&&!cell.state.isAir()&&cell.hardness<Double.MAX_VALUE){
             double d=Math.sqrt(centre.subtract(frame.origin).lengthSqr());
             // FX-02: the shot line is the projectile's real travel (incident), never the cone/jet direction, which
             // can point at a target ship's centre. Unknown incident: look back towards the impact point.
@@ -255,7 +297,8 @@ public final class DestructionJob {
             if(!first&&next>t){
                 DestructionCell c=service.sample(level,this,frame,new BlockPos(cx,cy,cz));
                 if(c==null)return Double.NaN;
-                if(!c.shape.isEmpty()&&!c.state.isAir()){
+                // An absolute cell is gone at commit: it is no armour in front of the core.
+                if(!c.absolute&&!c.shape.isEmpty()&&!c.state.isAir()){
                     if(c.hardness>=Double.MAX_VALUE)return Double.POSITIVE_INFINITY;
                     sum+=(c.fluid?10:10*Math.max(.3,c.toughness))*(next-t);
                 }
@@ -415,7 +458,7 @@ public final class DestructionJob {
         int m=table.size();
         long[] pos=new long[m],ship=new long[m];int[] doseBits=new int[m],toughBits=new int[m],dimIndex=new int[m];
         List<String> dims=new ArrayList<>();ListTag states=new ListTag();
-        byte[] kinetic=new byte[m],committed=new byte[m],stale=new byte[m],fluid=new byte[m];
+        byte[] kinetic=new byte[m],committed=new byte[m],stale=new byte[m],fluid=new byte[m],absolute=new byte[m];
         for(int i=0;i<m;i++){
             DestructionCell c=table.get(i);
             pos[i]=c.ref.position();ship[i]=c.ref.shipId();doseBits[i]=Float.floatToIntBits((float)c.dose);
@@ -427,16 +470,18 @@ public final class DestructionJob {
             stale[i]=c.stale?(byte)1:0;
             // commit() never breaks a fluid cell (a contact on water); the flag must survive the reload.
             fluid[i]=c.fluid?(byte)1:0;
+            absolute[i]=c.absolute?(byte)1:0;
         }
         n.putLongArray("pos",pos);n.putLongArray("ship",ship);n.putIntArray("doseBits",doseBits);n.putIntArray("toughBits",toughBits);n.putIntArray("dimIndex",dimIndex);
         ListTag dimTags=new ListTag();for(String dim:dims){CompoundTag a=new CompoundTag();a.putString("dim",dim);dimTags.add(a);}n.put("dims",dimTags);
-        n.put("state",states);n.putByteArray("kinetic",kinetic);n.putByteArray("committed",committed);n.putByteArray("stale",stale);n.putByteArray("fluid",fluid);return n;
+        n.put("state",states);n.putByteArray("kinetic",kinetic);n.putByteArray("committed",committed);n.putByteArray("stale",stale);n.putByteArray("fluid",fluid);n.putByteArray("absolute",absolute);return n;
     }
 
     /** Full snapshot ("fmt" absent): request, phase cursors, every sampled cell and the air bitsets. */
     private CompoundTag snapshot(){
         CompoundTag n=header();
         n.putBoolean("jet",jetPending);n.putBoolean("core",corePending);n.putInt("coreIndex",coreIndex);
+        n.putBoolean("abs",absolutePending);n.putInt("absIndex",absoluteIndex);n.putInt("absCells",absoluteCells);
         n.putBoolean("bf",bfPending);n.putBoolean("bfDone",bfDone);putBackface(n);
         ListTag soft=new ListTag();for(var entry:bfSoft.entrySet()){
             CompoundTag a=new CompoundTag();a.putString("dim",entry.getKey().dimension());a.putLong("ship",entry.getKey().shipId());a.putLong("section",entry.getKey().position());a.putByteArray("bits",entry.getValue().toByteArray());soft.add(a);
@@ -447,7 +492,7 @@ public final class DestructionJob {
             a.put("state",NbtUtils.writeBlockState(c.state));a.putDouble("hardness",c.hardness);a.putBoolean("fluid",c.fluid);
             a.putDouble("toughness",c.toughness);a.putBoolean("bored",c.bored);
             a.putDouble("dose",c.dose);a.putBoolean("committed",c.committed);a.putBoolean("stale",c.stale);
-            a.putBoolean("kinetic",c.kinetic);
+            a.putBoolean("kinetic",c.kinetic);if(c.absolute)a.putBoolean("absolute",true);
             ListTag boxes=new ListTag();for(var b:c.shape){CompoundTag bn=new CompoundTag();DestructionDomain.put(bn,"a",new Vec3(b.minX,b.minY,b.minZ));DestructionDomain.put(bn,"b",new Vec3(b.maxX,b.maxY,b.maxZ));boxes.add(bn);}a.put("shape",boxes);cs.add(a);
         }n.put("cells",cs);
         ListTag air=new ListTag();for(var entry:airSections.entrySet()){
@@ -462,6 +507,7 @@ public final class DestructionJob {
         n.putLong("seed",r.seed());DestructionDomain.put(n,"center",r.center());DestructionDomain.put(n,"direction",r.direction());if(r.incident()!=null)DestructionDomain.put(n,"incident",r.incident());n.putString("snap",r.snapshot()==null?"none":r.snapshot());
         n.putDouble("power",p.power());n.putDouble("radius",p.radius());n.putInt("rays",p.rays());n.putDouble("directional",p.directional());
         n.putDouble("penetration",p.penetration());
+        if(absoluteRadius>0)n.putDouble("absR",absoluteRadius);
         n.putLong("created",createdTick);n.putLong("waits",waits);n.putLong("notBefore",notBeforeTick);
         n.putBoolean("secondary",secondaryPending);n.putBoolean("contact",contact);
         if(deferredCookoff!=null){n.putString("cookoffDim",deferredCookoff.dimension());n.putLong("cookoffShip",deferredCookoff.shipId());n.putLong("cookoffPos",deferredCookoff.position());}
@@ -493,12 +539,12 @@ public final class DestructionJob {
         // The constructor re-arms core, jet and backface from the request; a fired backface stays fired.
         job.bfDone=n.getBoolean("bfDone");
         job.ray=Math.max(0,n.getInt("ray"));
-        if(job.ray>=job.request.profile().rays()){job.jetPending=false;job.corePending=false;job.bfPending=false;job.readBackface(n);}
+        if(job.ray>=job.request.profile().rays()){job.jetPending=false;job.corePending=false;job.bfPending=false;job.absolutePending=false;job.readBackface(n);}
         if(!n.getBoolean("commitPhase"))return job;
         job.commit=n.getInt("commit");job.eventsFiltered=n.getBoolean("filtered");
         long[] pos=n.getLongArray("pos"),ship=n.getLongArray("ship");int[] doseBits=n.getIntArray("doseBits"),toughBits=n.getIntArray("toughBits"),dimIndex=n.getIntArray("dimIndex");
         ListTag dims=n.getList("dims",Tag.TAG_COMPOUND),states=n.getList("state",Tag.TAG_COMPOUND);
-        byte[] kinetic=n.getByteArray("kinetic"),committed=n.getByteArray("committed"),stale=n.getByteArray("stale"),fluid=n.getByteArray("fluid");
+        byte[] kinetic=n.getByteArray("kinetic"),committed=n.getByteArray("committed"),stale=n.getByteArray("stale"),fluid=n.getByteArray("fluid"),absolute=n.getByteArray("absolute");
         job.commits=new ArrayList<>(pos.length);
         for(int i=0;i<pos.length;i++){
             String dim=i<dimIndex.length&&dimIndex[i]>=0&&dimIndex[i]<dims.size()?dims.getCompound(dimIndex[i]).getString("dim"):"";
@@ -508,6 +554,7 @@ public final class DestructionJob {
             var cell=new DestructionCell(ref,state,0,0,List.of(),i<fluid.length&&fluid[i]!=0,i<toughBits.length?Float.intBitsToFloat(toughBits[i]):0);
             cell.dose=i<doseBits.length?Float.intBitsToFloat(doseBits[i]):0;
             cell.kinetic=i<kinetic.length&&kinetic[i]!=0;
+            cell.absolute=i<absolute.length&&absolute[i]!=0;
             // Per-cell flags: plugin-filtered cells sit past the cursor and must not become a live blast after reload.
             cell.committed=committed.length==pos.length?committed[i]!=0:i<job.commit;
             cell.stale=stale.length==pos.length&&stale[i]!=0;
@@ -519,6 +566,8 @@ public final class DestructionJob {
     private static DestructionJob loadSnapshots(CompoundTag n,ServerLevel level){
         DestructionJob job=blank(n);job.jetPending=n.getBoolean("jet");job.corePending=n.getBoolean("core");job.coreIndex=n.getInt("coreIndex");
         job.bfPending=n.getBoolean("bf");job.bfDone=n.getBoolean("bfDone");job.readBackface(n);
+        // Saves from before the absolute zone have no "abs": that job resumes without it.
+        job.absolutePending=job.absoluteRadius>0&&n.getBoolean("abs");job.absoluteIndex=n.getInt("absIndex");job.absoluteCells=n.getInt("absCells");
         if(job.bfFound&&job.bfCenter==null){job.bfFound=false;job.bfPending=false;}
         for(Tag a:n.getList("bfSoft",Tag.TAG_COMPOUND)){CompoundTag c=(CompoundTag)a;job.bfSoft.put(new DamageCellRef(c.getString("dim"),c.getLong("ship"),c.getLong("section")),BitSet.valueOf(c.getByteArray("bits")));}
         job.ray=n.getInt("ray");job.eventsFiltered=n.getBoolean("filtered");
@@ -530,7 +579,7 @@ public final class DestructionJob {
             var state=NbtUtils.readBlockState(level.registryAccess().lookupOrThrow(Registries.BLOCK),c.getCompound("state"));
             var cell=new DestructionCell(ref,state,0,c.getDouble("hardness"),boxes,c.getBoolean("fluid"),c.getDouble("toughness"));
             cell.bored=c.getBoolean("bored");cell.dose=c.getDouble("dose");cell.committed=c.getBoolean("committed");cell.stale=c.getBoolean("stale");job.cells.put(ref,cell);
-            cell.kinetic=c.getBoolean("kinetic");
+            cell.kinetic=c.getBoolean("kinetic");cell.absolute=c.getBoolean("absolute");
             if(cell.bored)job.boredReach=Math.max(job.boredReach,Math.sqrt(job.distanceSquared(cell))+BORED_CELL_REACH);
         }
         // An unfinished ray has not deposited any energy. Restart it against the saved snapshots.
@@ -545,6 +594,8 @@ public final class DestructionJob {
         var job=new DestructionJob(request,n.getLong("created"));
         job.waits=n.getLong("waits");job.notBeforeTick=n.getLong("notBefore");
         job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");
+        // Compact reloads re-run the phases from the request; loadSnapshots narrows this to the saved cursor.
+        if(!job.contact)job.armAbsolute(n.getDouble("absR"));
         if(n.contains("cookoffDim"))job.deferredCookoff=new DamageCellRef(n.getString("cookoffDim"),n.getLong("cookoffShip"),n.getLong("cookoffPos"));
         for(Tag a:n.getList("domains",Tag.TAG_COMPOUND))job.domains.add(DestructionDomain.load((CompoundTag)a));
         for(Tag a:n.getList("pendingShips",Tag.TAG_COMPOUND))job.pendingShips.add(((CompoundTag)a).getLong("id"));
