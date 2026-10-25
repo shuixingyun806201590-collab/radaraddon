@@ -64,6 +64,9 @@ public final class RackVisualShift {
 		if (b instanceof RocketRackBlock) {
 			return true;
 		}
+		if (b instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock fleet) {
+			return fleetShiftable(fleet.kind);
+		}
 		var id = ForgeRegistries.BLOCKS.getKey(b);
 		if (id == null) {
 			return false;
@@ -80,6 +83,16 @@ public final class RackVisualShift {
 			return false;
 		}
 		return true;
+	}
+
+	/** Fleet 发射架只开放单格与 1×1×3 Spike；VLS/MK41/P-15/P-800/SM-6 筒/S-400/Patriot 属大型，不微调。 */
+	private static boolean fleetShiftable(com.yourname.radaraddon.fleet.FleetLauncherKind kind) {
+		return switch (kind) {
+			case HARPOON_RACK, MK62_RACK, KH38MT_RACK, LD10_RACK, KH58_RACK, KH31P_RACK, AIM54_RACK,
+					AIM260_RACK, R37M_RACK, KH35U_RACK, KH32_RACK, VIKHR_APU6, O25,
+					SPIKE_BOX, SPIKE_TWIN -> true;
+			default -> false;
+		};
 	}
 
 	public static int cachedPacked(@Nullable BlockPos pos) {
