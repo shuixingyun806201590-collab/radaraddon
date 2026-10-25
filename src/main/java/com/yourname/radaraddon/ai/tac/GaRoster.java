@@ -1,0 +1,75 @@
+package com.yourname.radaraddon.ai.tac;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Which aircraft the ground-attack AI flies (GA-1). User 10-25: on by default for the attack blueprint(s) in DEFAULT_BLUEPRINTS
+ * (matched on TAOV's live AI_INFO name; jh17 = the user's attack aircraft, default-jh17.nbt in the jar), plus hulls named by id
+ * ({@code /radar_ai strike on <ship>}) and blueprints added by command. Commands change memory only: a restart goes back to
+ * DEFAULT_BLUEPRINTS. {@link TacRoster#flies} also answers for these hulls, so the old brains stand down. Server thread. Top-level class.
+ */
+public final class GaRoster {
+	public static final List<String> DEFAULT_BLUEPRINTS = List.of("jh17");
+	private static final Set<Long> NAMED = new HashSet<>();
+	private static final Set<String> BLUEPRINTS = new HashSet<>(DEFAULT_BLUEPRINTS);
+	private static final Set<Long> ACTIVE = new HashSet<>();
+
+	private GaRoster() {
+	}
+
+	public static synchronized boolean flies(long shipId) {
+		return ACTIVE.contains(shipId);
+	}
+
+	public static synchronized boolean named(long shipId) {
+		return NAMED.contains(shipId);
+	}
+
+	public static synchronized void name(long shipId, boolean on) {
+		if (on) NAMED.add(shipId);
+		else NAMED.remove(shipId);
+	}
+
+	public static synchronized boolean listed(String blueprint) {
+		return blueprint != null && BLUEPRINTS.contains(blueprint.toLowerCase(Locale.ROOT));
+	}
+
+	public static synchronized boolean list(String blueprint, boolean on) {
+		if (blueprint == null || blueprint.isBlank()) return false;
+		String k = blueprint.toLowerCase(Locale.ROOT);
+		return on ? BLUEPRINTS.add(k) : BLUEPRINTS.remove(k);
+	}
+
+	public static synchronized List<String> blueprints() {
+		List<String> out = new ArrayList<>(BLUEPRINTS);
+		out.sort(null);
+		return out;
+	}
+
+	public static synchronized boolean anyWanted() {
+		return !NAMED.isEmpty() || !BLUEPRINTS.isEmpty();
+	}
+
+	static synchronized void activate(long shipId, boolean on) {
+		if (on) ACTIVE.add(shipId);
+		else ACTIVE.remove(shipId);
+	}
+
+	public static synchronized List<Long> active() {
+		List<Long> out = new ArrayList<>(ACTIVE);
+		out.sort(null);
+		return out;
+	}
+
+	/** Server stop: back to the defaults. */
+	public static synchronized void reset() {
+		NAMED.clear();
+		BLUEPRINTS.clear();
+		BLUEPRINTS.addAll(DEFAULT_BLUEPRINTS);
+		ACTIVE.clear();
+	}
+}

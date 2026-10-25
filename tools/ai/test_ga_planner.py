@@ -1,0 +1,416 @@
+"""GA-1 ground-attack AI (user 10-25: "类似于SU25和A10的攻击方式 通场俯冲攻击 ... 两颗AGM ... 机炮扫射 ... 拉开800m的距离盘旋 然后找角度
+发动新一轮攻击 并且有干扰弹"; virtual rounds; jh17 on by default).
+
+- The production GaPlanner (Java) and the viewer's copy (tools/ai/tac_viewer.html, block ga_planner) decide the same on 700 random
+  pictures: mode, direction, speed, weapons, aim points, flares and the memory they leave.
+- Every mode is reached; the targeted pictures behave as specified (AGM window and one salvo per pass, dive start, rockets / gun windows,
+  dive angle cap, pull-out, egress over the target with flares, 800 m orbit and turn-in at a new angle, missile beam, ground, patrol).
+- Closed loop in the viewer (TAOV 0.7.21's law flies the aircraft): two AGMs one second apart on two VS hulls (or both on one), passes
+  repeat from new angles after opening ~800 m, rockets and gun on players and hulls, flares, never below 80 m, no NaN.
+- Wiring: jh17 in the jar and on the default list; old brains and the tactical AI stand down; PROGRAM owner; virtual weapons only.
+"""
+import json
+import math
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src/main/java/com/yourname/radaraddon"
+VIEWER = ROOT / "tools/ai/tac_viewer.html"
+PASS = FAIL = 0
+
+
+def check(ok, what):
+    global PASS, FAIL
+    if ok:
+        PASS += 1
+        print("PASS", what)
+    else:
+        FAIL += 1
+        print("FAIL", what)
+
+
+def javac():
+    home = os.environ.get("JAVA_HOME")
+    for cand in ([Path(home) / "bin"] if home else []) + [Path(p).parent for p in filter(None, [shutil.which("javac")])]:
+        for exe in ("javac", "javac.exe"):
+            if (cand / exe).exists():
+                return cand / exe, cand / exe.replace("javac", "java")
+    return None, None
+
+
+MODES = ["PATROL", "APPROACH", "DIVE", "EGRESS", "ORBIT", "SEPARATE", "DEFEND_MISSILE", "FLOOR"]
+PIC = ["t", "px", "py", "pz", "vx", "vy", "vz", "nx", "ny", "nz", "agl", "aglAhead", "cruise", "hasTarget", "tx", "ty", "tz", "tvx", "tvy", "tvz",
+       "hasAgm", "ax", "ay", "az", "agm", "gun", "hasThreat", "mx", "my", "mz", "mvx", "mvy", "mvz",
+       "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap"]
+MEM = ["mode", "phase", "modeSince", "phaseSince", "lastAgm", "lastFlare", "lastTarget", "passHeading", "attackBearing", "orbitSide",
+       "anchorSet", "anx", "any", "anz", "passes", "agmPass"]
+
+
+def unitv(v):
+    l = math.sqrt(sum(c * c for c in v))
+    return [c / l for c in v] if l > 1e-9 else [0.0, 0.0, 1.0]
+
+
+def random_case(rng):
+    t = rng.uniform(0, 300)
+    pos = [rng.uniform(-3000, 3000), rng.uniform(20, 900), rng.uniform(-3000, 3000)]
+    nose = unitv([rng.uniform(-1, 1), rng.uniform(-0.7, 0.5), rng.uniform(-1, 1)])
+    spd = rng.choice([rng.uniform(0, 30), rng.uniform(30, 90)])
+    vel = [nose[k] * spd + rng.uniform(-5, 5) for k in range(3)]
+    agl = rng.choice([rng.uniform(5, 120), rng.uniform(120, 900)])
+    ahead = agl - rng.choice([0, rng.uniform(0, 250)])
+    band = rng.choice([150, 300, 600, 900, 1300, 1600, 2500, 3500, 4500])
+    d = nose if rng.random() < 0.5 else unitv([rng.uniform(-1, 1), rng.uniform(-0.6, 0.1), rng.uniform(-1, 1)])
+    tpos = [pos[k] + d[k] * band * rng.uniform(0.8, 1.2) for k in range(3)]
+    tpos[1] = pos[1] - agl + rng.uniform(0, 5)
+    tvel = [rng.uniform(-8, 8), 0, rng.uniform(-8, 8)]
+    has_a = rng.random() < 0.5
+    apos = tpos if rng.random() < 0.5 else [pos[0] + rng.uniform(-4500, 4500), tpos[1], pos[2] + rng.uniform(-4500, 4500)]
+    has_m = rng.random() < 0.2
+    mdir = unitv([rng.uniform(-1, 1), rng.uniform(-0.3, 0.3), rng.uniform(-1, 1)])
+    mdist = rng.uniform(100, 2000)
+    has_n = rng.random() < 0.15
+    ndir = unitv([rng.uniform(-1, 1), rng.uniform(-0.3, 0.3), rng.uniform(-1, 1)])
+    nd = rng.uniform(20, 150)
+    pic = [t] + pos + vel + nose + [agl, ahead, rng.choice([48.0, 60.0, 0.0]), 1 if rng.random() < 0.9 else 0] + tpos + tvel + \
+          [1 if has_a else 0] + apos + [rng.choice([0, 1, 8]), 1 if rng.random() < 0.9 else 0, 1 if has_m else 0] + \
+          [pos[k] + mdir[k] * mdist for k in range(3)] + [-mdir[k] * rng.uniform(150, 350) for k in range(3)] + \
+          [1 if has_n else 0] + [pos[k] + ndir[k] * nd for k in range(3)] + [rng.uniform(-60, 60) for _ in range(3)] + [rng.choice([24.0, 30.0])]
+    anchor = rng.random() < 0.7
+    passes = rng.choice([0, 1, 2])
+    phase = rng.choice([0, 1, 2, 3, 4])
+    if rng.random() < 0.3:
+        # diving with the nose near the target, 150-1400 m out (the weapons windows)
+        phase = 2
+        rr = rng.uniform(150, 1400)
+        ang = math.radians(rng.uniform(10, 34))
+        tpos = [pos[0], pos[1] - rr * math.sin(ang), pos[2] + rr * math.cos(ang)]
+        agl = pos[1] - tpos[1]
+        nose = unitv([rng.uniform(-0.04, 0.04), -math.sin(ang) + rng.uniform(-0.04, 0.04), math.cos(ang)])
+        sp = rng.uniform(40, 80)
+        pic[1 + 3:1 + 6] = [nose[k] * sp for k in range(3)]
+        pic[1 + 6:1 + 9] = nose
+        pic[10], pic[11] = agl, agl - rng.uniform(0, 100)
+        pic[14:17] = tpos
+        pic[13] = 1
+        pic[25] = 1
+    mem = [rng.randrange(len(MODES)), phase, t - rng.uniform(0, 10), t - rng.choice([rng.uniform(0, 6), rng.uniform(0, 50)]),
+           t - rng.uniform(0, 30), t - rng.uniform(0, 3), t - rng.uniform(0, 60), rng.uniform(-math.pi, math.pi), rng.uniform(-math.pi, math.pi),
+           rng.choice([-1, 1]), 1 if anchor else 0] + ([pos[0] + rng.uniform(-1500, 1500), pos[1], pos[2] + rng.uniform(-1500, 1500)] if anchor else [0, 0, 0]) + \
+          [passes, rng.choice([-1, passes, passes - 1])]
+    return pic, mem
+
+
+DIVE_NOSE = unitv([0, -300, 700])
+BASE = dict(t=100, px=0, py=500, pz=0, vx=0, vy=0, vz=48, nx=0, ny=0, nz=1, agl=500, aglAhead=500, cruise=48, hasTarget=1, tx=0, ty=0, tz=3000,
+            tvx=0, tvy=0, tvz=0, hasAgm=1, ax=0, ay=0, az=3000, agm=8, gun=1, hasThreat=0, mx=0, my=0, mz=0, mvx=0, mvy=0, mvz=0,
+            hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30)
+BMEM = dict(mode=0, phase=0, modeSince=-1e9, phaseSince=-1e9, lastAgm=-1e9, lastFlare=-1e9, lastTarget=-1e9, passHeading=0, attackBearing=0,
+            orbitSide=1, anchorSet=1, anx=0, any=500, anz=0, passes=0, agmPass=-1)
+P = MODES.index
+DIVE = dict(py=300, agl=300, aglAhead=300, vx=0, vy=DIVE_NOSE[1] * 55, vz=DIVE_NOSE[2] * 55, nx=0, ny=DIVE_NOSE[1], nz=DIVE_NOSE[2], tz=700, hasAgm=0)
+deg = math.degrees
+TARGETED = [
+    ("far, VS hull ahead: approach and fire the AGM salvo", {}, {}, lambda c: c["mode"] == "APPROACH" and c["fireAgm"] and c["mem"]["agmPass"] == 0
+     and c["mem"]["phase"] == "APPROACH"),
+    ("one salvo per pass", {}, dict(phase=P("APPROACH"), agmPass=0), lambda c: not c["fireAgm"]),
+    ("salvos at least 12 s apart", {}, dict(phase=P("APPROACH"), passes=1, agmPass=0, lastAgm=95), lambda c: not c["fireAgm"]),
+    ("next pass may fire again", {}, dict(phase=P("APPROACH"), passes=1, agmPass=0), lambda c: c["fireAgm"]),
+    ("AGM not past 4 km", dict(tz=4500, az=4500), {}, lambda c: not c["fireAgm"]),
+    ("AGM not inside 1.5 km", dict(tz=1400, az=1400), {}, lambda c: not c["fireAgm"]),
+    ("AGM not off the nose", dict(ax=3000, az=0), {}, lambda c: not c["fireAgm"]),
+    ("no VS hull (a player): no AGM", dict(hasAgm=0), {}, lambda c: not c["fireAgm"] and c["mode"] == "APPROACH"),
+    ("no rounds left: no AGM", dict(agm=0), {}, lambda c: not c["fireAgm"]),
+    ("approach climbs back to 500 m", dict(agl=300, aglAhead=300, py=300), {}, lambda c: c["mode"] == "APPROACH" and c["dir"][1] > 0.15),
+    ("approach comes down to 500 m", dict(agl=750, aglAhead=750, py=750), {}, lambda c: c["mode"] == "APPROACH" and c["dir"][1] < -0.1),
+    ("dive starts 1.5 km out with the target ahead", dict(tz=1400, hasAgm=0), dict(phase=P("APPROACH")), lambda c: c["mode"] == "DIVE"
+     and c["mem"]["phase"] == "DIVE" and c["dir"][1] < -0.2),
+    ("dive: rockets and gun 760 m out on the nose", DIVE, dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and c["fireRockets"] and c["fireGun"]
+     and c["gunAim"] is not None and c["rocketAim"] is not None),
+    ("dive: rockets but no gun 1.1 km out", dict(DIVE, py=440, agl=440, aglAhead=440, tz=1030), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DIVE" and c["fireRockets"] and not c["fireGun"]),
+    ("dive: nothing 1.4 km out", dict(DIVE, py=560, agl=560, aglAhead=560, tz=1300), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DIVE" and not c["fireRockets"] and not c["fireGun"]),
+    ("dive: no fire off the cone", dict(DIVE, tx=120), dict(phase=P("DIVE")), lambda c: not c["fireRockets"] and not c["fireGun"]),
+    ("dive no steeper than 35 deg", dict(py=900, agl=900, aglAhead=900, tz=300, hasAgm=0), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DIVE" and c["dir"][1] >= -math.sin(math.radians(35)) - 1e-9),
+    ("pull out inside 300 m: egress, pass counted, flares", dict(DIVE, py=120, agl=200, aglAhead=200, tz=230, vy=-5, vz=55), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "EGRESS" and c["mem"]["phase"] == "EGRESS" and c["mem"]["passes"] == 1 and c["flare"] and c["speed"] > 65),
+    ("pull out when the descent would reach 80 m", dict(DIVE, agl=150, aglAhead=150, vy=-30), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "EGRESS" and c["mem"]["passes"] == 1),
+    ("target fell behind in the dive: egress", dict(tz=-400, hasAgm=0), dict(phase=P("DIVE")), lambda c: c["mode"] == "EGRESS"),
+    ("egress flies on over the target, climbing", dict(tz=-300, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=99, passHeading=0),
+     lambda c: c["mode"] == "EGRESS" and c["dir"][2] > 0.9 and c["dir"][1] > 0.1),
+    ("egress flares every 0.7 s for 3 s", dict(tz=-300, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=99, lastFlare=99.2), lambda c: c["flare"]),
+    ("egress flares not after 3 s", dict(tz=-300, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=96, lastFlare=90), lambda c: not c["flare"]),
+    ("egress ends 800 m beyond: orbit, new attack angle 90 deg round", dict(tz=-850, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=90),
+     lambda c: c["mode"] == "ORBIT" and c["mem"]["phase"] == "ORBIT" and c["mem"]["orbitSide"] == -1 and abs(c["mem"]["attackBearing"] + math.pi / 2) < 1e-9),
+    ("egress 600 m beyond: still egress", dict(tz=-600, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=90), lambda c: c["mode"] == "EGRESS"),
+    ("orbit flies round at 800 m", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, vx=0, vz=48, hasAgm=0), dict(phase=P("ORBIT"), phaseSince=99, attackBearing=3),
+     lambda c: c["mode"] == "ORBIT" and abs(c["dir"][0]) < 0.1),
+    ("orbit pulls in from 1.1 km", dict(px=1100, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0), dict(phase=P("ORBIT"), phaseSince=99, attackBearing=3),
+     lambda c: c["mode"] == "ORBIT" and c["dir"][0] < -0.2),
+    ("orbit turns in at the new angle", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0),
+     dict(phase=P("ORBIT"), phaseSince=90, attackBearing=math.pi / 2 + 0.1), lambda c: c["mode"] == "DIVE" and c["mem"]["phase"] == "DIVE" and c["dir"][0] < -0.9),
+    ("orbit at least 4 s", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0), dict(phase=P("ORBIT"), phaseSince=98, attackBearing=math.pi / 2),
+     lambda c: c["mode"] == "ORBIT"),
+    ("orbit at most 40 s", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0), dict(phase=P("ORBIT"), phaseSince=55, attackBearing=-1),
+     lambda c: c["mode"] == "DIVE"),
+    ("target 700 m behind: orbit to set up", dict(tz=-700, hasAgm=0), {}, lambda c: c["mode"] == "ORBIT" and c["mem"]["phase"] == "ORBIT"),
+    ("missile 3 s out: beam + flares, dive abandoned", dict(DIVE, hasThreat=1, mx=600, my=300, mz=0, mvx=-200), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DEFEND_MISSILE" and c["flare"] and c["mem"]["phase"] == "EGRESS"),
+    ("ground: pull up, the dive ends", dict(DIVE, agl=20, aglAhead=20), dict(phase=P("DIVE")), lambda c: c["mode"] == "FLOOR" and c["mem"]["phase"] == "EGRESS"),
+    ("no target: patrol, the pass is dropped", dict(hasTarget=0, hasAgm=0), dict(phase=P("ORBIT")), lambda c: c["mode"] == "PATROL" and c["mem"]["phase"] == "PATROL"),
+    ("parked hull 25 m ahead: separate", dict(hasNear=1, ny2=500, nz2=55, vz=20), {}, lambda c: c["mode"] == "SEPARATE"),
+    ("turning keeps full caps", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, vx=0, vz=40, nx=0, nz=1, hasAgm=0),
+     dict(phase=P("ORBIT"), phaseSince=90, attackBearing=math.pi / 2), lambda c: c["speed"] <= 40 / 0.75 + 1e-9),
+]
+
+
+def targeted():
+    out = []
+    for _, po, mo, _ in TARGETED:
+        p = dict(BASE, **po)
+        m = dict(BMEM, **mo)
+        out.append(([p[k] for k in PIC], [m[k] for k in MEM]))
+    return out
+
+
+JAVA_HARNESS = r"""
+import com.yourname.radaraddon.ai.tac.*;
+import java.nio.file.*;
+public class GaHarness {
+ static String v(TacV a){return a==null?"null":"["+a.x+","+a.y+","+a.z+"]";}
+ public static void main(String[] args) throws Exception {
+  StringBuilder out=new StringBuilder("["); boolean first=true;
+  for(String line:Files.readAllLines(Paths.get(args[0]))){
+   if(line.isBlank())continue;
+   String[] f=line.trim().split(" "); double[] d=new double[f.length]; for(int i=0;i<f.length;i++)d[i]=Double.parseDouble(f[i]);
+   GaPicture p=new GaPicture(); int k=0;
+   p.t=d[k++]; p.pos=new TacV(d[k++],d[k++],d[k++]); p.vel=new TacV(d[k++],d[k++],d[k++]); p.nose=new TacV(d[k++],d[k++],d[k++]);
+   p.agl=d[k++]; p.aglAhead=d[k++]; p.cruise=d[k++]; p.hasTarget=d[k++]!=0; p.tpos=new TacV(d[k++],d[k++],d[k++]); p.tvel=new TacV(d[k++],d[k++],d[k++]);
+   p.hasAgm=d[k++]!=0; p.apos=new TacV(d[k++],d[k++],d[k++]); p.agm=(int)d[k++]; p.gun=d[k++]!=0; p.hasThreat=d[k++]!=0;
+   p.mpos=new TacV(d[k++],d[k++],d[k++]); p.mvel=new TacV(d[k++],d[k++],d[k++]);
+   p.hasNear=d[k++]!=0; p.npos=new TacV(d[k++],d[k++],d[k++]); p.nvel=new TacV(d[k++],d[k++],d[k++]); p.nearGap=d[k++];
+   GaMemory m=new GaMemory(); m.mode=GaMode.values()[(int)d[k++]]; m.phase=GaMode.values()[(int)d[k++]]; m.modeSince=d[k++]; m.phaseSince=d[k++];
+   m.lastAgm=d[k++]; m.lastFlare=d[k++]; m.lastTarget=d[k++]; m.passHeading=d[k++]; m.attackBearing=d[k++]; m.orbitSide=(int)d[k++];
+   boolean an=d[k++]!=0; TacV a=new TacV(d[k++],d[k++],d[k++]); m.anchor=an?a:null; m.passes=(int)d[k++]; m.agmPass=(int)d[k++];
+   GaCommand c=GaPlanner.plan(p,m);
+   if(!first)out.append(",\n"); first=false;
+   out.append("{\"mode\":\"").append(c.mode.name()).append("\",\"dir\":").append(v(c.dir)).append(",\"speed\":").append(c.speed)
+    .append(",\"fireAgm\":").append(c.fireAgm).append(",\"fireRockets\":").append(c.fireRockets).append(",\"fireGun\":").append(c.fireGun)
+    .append(",\"flare\":").append(c.flare).append(",\"rocketAim\":").append(v(c.rocketAim)).append(",\"gunAim\":").append(v(c.gunAim))
+    .append(",\"mem\":{\"mode\":\"").append(m.mode.name()).append("\",\"phase\":\"").append(m.phase.name()).append("\",\"modeSince\":").append(m.modeSince)
+    .append(",\"phaseSince\":").append(m.phaseSince).append(",\"lastAgm\":").append(m.lastAgm).append(",\"lastFlare\":").append(m.lastFlare)
+    .append(",\"lastTarget\":").append(m.lastTarget).append(",\"passHeading\":").append(m.passHeading).append(",\"attackBearing\":").append(m.attackBearing)
+    .append(",\"orbitSide\":").append(m.orbitSide).append(",\"anchor\":").append(v(m.anchor)).append(",\"passes\":").append(m.passes)
+    .append(",\"shotsAgm\":").append(m.shotsAgm).append(",\"agmPass\":").append(m.agmPass).append("}}");
+  }
+  System.out.println(out.append("]"));
+ }
+}
+"""
+
+JS_DRIVER = r"""
+const fs = require("fs");
+const MODES = %s;
+const out = [];
+for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
+  if (!line.trim()) continue;
+  const d = line.trim().split(" ").map(Number); let k = 0;
+  const p = {}; p.t = d[k++]; p.pos = [d[k++], d[k++], d[k++]]; p.vel = [d[k++], d[k++], d[k++]]; p.nose = [d[k++], d[k++], d[k++]];
+  p.agl = d[k++]; p.aglAhead = d[k++]; p.cruise = d[k++]; p.hasTarget = d[k++] !== 0; p.tpos = [d[k++], d[k++], d[k++]]; p.tvel = [d[k++], d[k++], d[k++]];
+  p.hasAgm = d[k++] !== 0; p.apos = [d[k++], d[k++], d[k++]]; p.agm = d[k++]; p.gun = d[k++] !== 0; p.hasThreat = d[k++] !== 0;
+  p.mpos = [d[k++], d[k++], d[k++]]; p.mvel = [d[k++], d[k++], d[k++]];
+  p.hasNear = d[k++] !== 0; p.npos = [d[k++], d[k++], d[k++]]; p.nvel = [d[k++], d[k++], d[k++]]; p.nearGap = d[k++];
+  const m = GA.newMemory(); m.mode = MODES[d[k++]]; m.phase = MODES[d[k++]]; m.modeSince = d[k++]; m.phaseSince = d[k++];
+  m.lastAgm = d[k++]; m.lastFlare = d[k++]; m.lastTarget = d[k++]; m.passHeading = d[k++]; m.attackBearing = d[k++]; m.orbitSide = d[k++];
+  const an = d[k++] !== 0; const a = [d[k++], d[k++], d[k++]]; m.anchor = an ? a : null; m.passes = d[k++]; m.agmPass = d[k++];
+  const c = GA.plan(p, m);
+  out.push({ mode: c.mode, dir: c.dir, speed: c.speed, fireAgm: c.fireAgm, fireRockets: c.fireRockets, fireGun: c.fireGun, flare: c.flare,
+    rocketAim: c.rocketAim, gunAim: c.gunAim, mem: { mode: m.mode, phase: m.phase, modeSince: m.modeSince, phaseSince: m.phaseSince, lastAgm: m.lastAgm,
+      lastFlare: m.lastFlare, lastTarget: m.lastTarget, passHeading: m.passHeading, attackBearing: m.attackBearing, orbitSide: m.orbitSide,
+      anchor: m.anchor, passes: m.passes, shotsAgm: m.shotsAgm, agmPass: m.agmPass } });
+}
+console.log(JSON.stringify(out));
+"""
+
+SIM_DRIVER = r"""
+const out = {};
+for (const scene of Object.keys(GASIM.SCENES)) for (const inc of [false, true]) {
+  const r = GASIM.run({ scene, incoming: inc, seconds: 200 });
+  const modes = {};
+  r.modes.forEach((m, i) => { const end = i + 1 < r.modes.length ? r.modes[i + 1].t : 200; modes[m.mode] = (modes[m.mode] || 0) + end - m.t; });
+  const nan = r.frames.some(f => !f.blue.every(Number.isFinite) || !f.bnose.every(Number.isFinite));
+  const agmT = r.events.filter(e => e.msg.startsWith("AGM →")).map(e => e.t);
+  out[scene + "/" + (inc ? 1 : 0)] = { stats: r.stats, modes, nan, agmT, kinds: r.targets.map(g => g.kind) };
+}
+console.log(JSON.stringify(out));
+"""
+
+
+def block(text, name):
+    m = re.search(r"// BEGIN %s\n(.*?)// END %s" % (name, name), text, re.S)
+    return m.group(0) if m else None
+
+
+def close(a, b, tol=1e-7):
+    if isinstance(a, list) or isinstance(b, list):
+        return a is not None and b is not None and len(a) == len(b) and all(close(x, y, tol) for x, y in zip(a, b))
+    if isinstance(a, dict):
+        return all(close(a[k], b.get(k), tol) for k in a)
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
+        if abs(a) > 1e8 and abs(b) > 1e8:
+            return math.isclose(a, b, rel_tol=1e-12)
+        return abs(a - b) <= tol * max(1.0, abs(a))
+    return a == b
+
+
+def adiff(a, b):
+    return abs((a - b + 180) % 360 - 180)
+
+
+def run():
+    jc, jv = javac()
+    node = shutil.which("node")
+    viewer = VIEWER.read_text(encoding="utf-8")
+    taov, tac, ga, sim = (block(viewer, n) for n in ("taov_flight_model", "tac_planner", "ga_planner", "ga_sim"))
+    if jc is None or node is None or None in (taov, tac, ga, sim):
+        check(False, "javac, node and the viewer blocks are available")
+        return
+    rng = random.Random(1025)
+    cases = [random_case(rng) for _ in range(700)] + targeted()
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        data = tmp / "cases.txt"
+        data.write_text("\n".join(" ".join(repr(float(x)) for x in pic + mem) for pic, mem in cases), encoding="utf-8")
+        srcs = [str(SRC / "ai/tac" / f) for f in ("TacV.java", "TacMode.java", "TacPicture.java", "TacMemory.java", "TacCommand.java", "TacPlanner.java",
+                                                  "GaMode.java", "GaPicture.java", "GaMemory.java", "GaCommand.java", "GaPlanner.java")]
+        srcs.append(str(SRC / "compat/taov/TaovFlightEnvelope.java"))
+        h = tmp / "GaHarness.java"
+        h.write_text(JAVA_HARNESS, encoding="utf-8")
+        out = tmp / "out"
+        r = subprocess.run([str(jc), "-encoding", "UTF-8", "-proc:none", "-d", str(out)] + srcs + [str(h)], capture_output=True, text=True)
+        check(r.returncode == 0, "the pure ground-attack core compiles alone (no Minecraft types)" + ("" if r.returncode == 0 else ": " + r.stderr[-1200:]))
+        if r.returncode != 0:
+            return
+        env = dict(os.environ)
+        env.pop("JAVA_TOOL_OPTIONS", None)
+        r = subprocess.run([str(jv), "-cp", str(out), "GaHarness", str(data)], capture_output=True, text=True, env=env, encoding="utf-8")
+        java = json.loads(r.stdout)
+        js_file = tmp / "drive.js"
+        js_file.write_text(tac + ga + JS_DRIVER % json.dumps(MODES), encoding="utf-8")
+        r = subprocess.run([node, str(js_file), str(data)], capture_output=True, text=True, encoding="utf-8")
+        if r.returncode != 0:
+            check(False, "viewer planner runs under node: " + r.stderr[-800:])
+            return
+        js = json.loads(r.stdout)
+        bad = [i for i, (a, b) in enumerate(zip(java, js)) if not close(a, b)]
+        check(len(java) == len(js) == len(cases) and not bad,
+              f"Java and the viewer decide the same on {len(cases)} pictures" + ("" if not bad else f" ({len(bad)} differ; first #{bad[0]}: {java[bad[0]]} vs {js[bad[0]]})"))
+        seen = {c["mode"] for c in java}
+        check(seen == set(MODES), "every mode reached: " + ", ".join(sorted(seen)) + ("" if seen == set(MODES) else "; missing " + str(set(MODES) - seen)))
+        flags = [sum(1 for c in java if c[k]) for k in ("fireAgm", "fireRockets", "fireGun", "flare")]
+        check(all(f > 5 for f in flags), f"weapons decided in the random set: AGM {flags[0]}, rockets {flags[1]}, gun {flags[2]}, flares {flags[3]}")
+        finite = all(all(math.isfinite(x) for x in c["dir"]) and abs(math.sqrt(sum(x * x for x in c["dir"])) - 1) < 1e-9 and math.isfinite(c["speed"]) for c in java)
+        cr = lambda i: cases[i][0][PIC.index("cruise")] if cases[i][0][PIC.index("cruise")] > 1 else 48
+        speeds = all(max(25, 0.55 * cr(i)) - 1e-9 <= c["speed"] <= cr(i) + 25 + 1e-9 for i, c in enumerate(java))
+        check(finite and speeds, "always a finite unit direction and a speed inside [max(25, cruise x 0.55), cruise + 25]")
+        base = len(cases) - len(TARGETED)
+        for k, (name, _, _, want) in enumerate(TARGETED):
+            check(bool(want(java[base + k])), f"targeted: {name} ({java[base + k]['mode']})")
+        # closed loop
+        sim_file = tmp / "sim.js"
+        sim_file.write_text(taov + "\n" + tac + "\n" + ga + "\n" + sim + "\n" + SIM_DRIVER, encoding="utf-8")
+        r = subprocess.run([node, str(sim_file)], capture_output=True, text=True, encoding="utf-8")
+        if r.returncode != 0:
+            check(False, "closed-loop sim runs: " + r.stderr[-800:])
+            return
+        res = json.loads(r.stdout)
+        worst = min(v["stats"]["minAgl"] for v in res.values())
+        check(worst > 80 and not any(v["nan"] for v in res.values()), f"{len(res)} closed-loop runs of 200 s: never below {worst:.0f} m, no NaN")
+        two = res["ga_two/0"]
+        locks, ts = two["stats"]["agmLocks"], two["agmT"]
+        check(len(locks) >= 2 and locks[0] != locks[1] and abs(ts[1] - ts[0] - 1.0) < 1e-6 and two["stats"]["firstAgm"] < 10,
+              f"two VS hulls 4 km out: AGM salvo at {two['stats']['firstAgm']:.1f} s, locks {locks[:2]}, second round {ts[1] - ts[0]:.2f} s later")
+        one = res["ga_one/0"]["stats"]["agmLocks"]
+        check(len(one) >= 2 and one[0] == one[1] == 0, f"one VS hull: both rounds on it ({one[:2]})")
+        pl = res["ga_player/0"]["stats"]
+        check(pl["agm"] == 0 and pl["rockets"] > 20 and pl["gunTime"] > 5 and pl["rocketHits"] > 0,
+              f"player on the ground: no AGM, {pl['rockets']} rockets ({pl['rocketHits']} hits), guns {pl['gunTime']:.0f} s")
+        mx = res["ga_mixed/0"]["stats"]
+        check(mx["agm"] >= 2 and all(i == res["ga_mixed/0"]["kinds"].index("ship") for i in mx["agmLocks"]) and mx["rockets"] > 20,
+              f"player + VS vehicle: AGMs only at the vehicle ({mx['agm']}), rockets {mx['rockets']}")
+        reps = []
+        for k, v in res.items():
+            st = v["stats"]
+            b = st["diveBearings"]
+            reps.append((k, st["passes"], st["maxOut"], min((adiff(b[i], b[i + 1]) for i in range(len(b) - 1)), default=0), st["flares"]))
+        check(all(p >= 2 and 760 <= o <= 1000 and dmin >= 45 and fl >= p for _, p, o, dmin, fl in reps),
+              "every run: repeated passes, opens to ~800 m, each new pass from a new angle, flares on every egress: "
+              + "; ".join(f"{k} {p} passes, {o:.0f} m, >= {dmin:.0f} deg, {fl} flares" for k, p, o, dmin, fl in reps))
+        inc = [res[k] for k in res if k.endswith("/1")]
+        check(all("DEFEND_MISSILE" in v["modes"] and v["stats"]["flares"] >= 1 for v in inc) and sum(v["stats"]["defeated"] for v in inc) >= len(inc) // 2,
+              f"incoming missile: beams and flares in all {len(inc)} runs, decoyed in {sum(v['stats']['defeated'] for v in inc)}")
+        close_ = res["ga_close/0"]["modes"]
+        check(list(close_)[0] == "ORBIT" if close_ else False, "target behind at 700 m: orbits out to set up before the first dive")
+        # the viewer glue matches GaPilot's
+        gp = (SRC / "ai/tac/GaPilot.java").read_text(encoding="utf-8")
+        m = re.search(r"AGM_ROUNDS = (\d+), SALVO_GAP = (\d+), ROCKET_EVERY = (\d+)", gp)
+        check(m and f"AGM_ROUNDS = {m.group(1)}, SALVO_GAP = {m.group(2)}, ROCKET_EVERY = {m.group(3)};" in sim and m.group(2) == "20",
+              "viewer glue: same magazine, 20-tick (1 s) salvo spacing and rocket cadence as GaPilot")
+
+
+run()
+
+# --- wiring (static)
+gp = (SRC / "ai/tac/GaPilot.java").read_text(encoding="utf-8")
+check("TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM," in gp and "TaovAirFlightBridge.release(l, ship, TaovPilotOwner.PROGRAM)" in gp
+      and "AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship))" in gp, "steers and releases as PROGRAM (S0) and keeps the flight ticket")
+check("salvoAt = now + SALVO_GAP;" in gp and "fireAgm(l, ship, GaSense.now(l, salvoSecond, own))" in gp and "!g.same(agmT)" in gp
+      and "GaTarget second = agmT;" in gp, "AGM salvo: second round 1 s later at the next VS hull in range, else the same hull")
+gw = (SRC / "ai/tac/GaWeapons.java").read_text(encoding="utf-8")
+check("new MissiletansheEntity(" in gw and "MissileGuidanceSystem.register(missile, tgtId);" in gw and "new RocketstanshewuEntity(" in gw
+      and not any(x in gw for x in ("DsFireGate", "tryAirRack", "RocketpodOps.fire(", "fireAssembled", "CountermeasureLauncherOps", "DsMountedGuns")),
+      "virtual weapons only: AGM and pod rockets spawned, never racks, pods or dispensers")
+heli = (SRC / "ai/AiHeliAgmLegacy.java").read_text(encoding="utf-8")
+same = all(x in gw and x in heli for x in ('nbt.putBoolean("radaraddon_gps_only", true);', "nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.AGM1_POWER);",
+                                           "McreatorArrow.of(", "20, 5)", "2.8f, 0.0f", "DsLaunchContext.begin(tgtId, false);", "PendingPgBind.onSpawned(missile);"))
+check(same and "launchOne" not in heli, "the helicopters' virtual AGM (same entity, tags, power, guidance), AiHeliAgmLegacy itself untouched")
+gs = (SRC / "ai/tac/GaSense.java").read_text(encoding="utf-8")
+check("AiMissileTargeting.stillLegalBvr(l, brain, sid, oid, MIN_RANGE, SCAN)" in gs and "AiMissileTargeting.stillLegalBvrPlayer(l, brain, sid, pl, MIN_RANGE, SCAN)" in gs
+      and "isCreative" not in gs and "GROUND_AGL = 25" in gs, "targets: hostile VS hulls on the ground / sea and players on foot, creative players included")
+ros = (SRC / "ai/tac/GaRoster.java").read_text(encoding="utf-8")
+check('DEFAULT_BLUEPRINTS = List.of("jh17");' in ros and "new HashSet<>(DEFAULT_BLUEPRINTS)" in ros, "jh17 is flown by the ground-attack AI by default")
+res = ROOT / "src/main/resources/data/radaraddon"
+idx = (res / "ai_schematics/index.txt").read_text(encoding="utf-8").split()
+pool = json.loads((res / "ai_vehicles/bundled.json").read_text(encoding="utf-8"))
+rows = [r for r in (pool if isinstance(pool, list) else pool.get("values", pool.get("vehicles", []))) if "jh17" in json.dumps(r)]
+check("default-jh17.nbt" in idx and (res / "ai_schematics/default-jh17.nbt").exists() and rows and all('"weight": 0' in json.dumps(r) for r in rows),
+      "default-jh17.nbt ships in the jar (index + pool row, weight 0: no natural spawns)")
+tr = (SRC / "ai/tac/TacRoster.java").read_text(encoding="utf-8")
+td = (SRC / "ai/tac/TacDriver.java").read_text(encoding="utf-8")
+gd = (SRC / "ai/tac/GaDriver.java").read_text(encoding="utf-8")
+check("return ACTIVE.contains(shipId) || GaRoster.flies(shipId);" in tr and 'if (GaRoster.flies(sid)) return "对地攻击 AI 在飞";' in td
+      and 'if (TacRoster.tacActive(sid)) return "战术 AI 在飞";' in gd and "return TacDriver.eligible(l, ship, sid);" in gd,
+      "old brains stand down for ground-attack hulls; one new AI per hull; same eligibility (campaign, raid, pool, ai_flight)")
+check("GaRoster.reset();" in gd and "ServerStoppingEvent" in gd, "back to the default list on server stop")
+cmd = (SRC / "ai/tac/GaCommands.java").read_text(encoding="utf-8")
+check(all(s in cmd for s in ('Commands.literal("strike")', 'Commands.literal("on")', 'Commands.literal("off")', 'Commands.literal("near")',
+                             'Commands.literal("blueprint")', 'Commands.literal("show")', "hasPermission(2)")), "/radar_ai strike on|off|near|blueprint|show (OP)")
+gpl = (SRC / "ai/tac/GaPlanner.java").read_text(encoding="utf-8")
+tpl = (SRC / "ai/tac/TacPlanner.java").read_text(encoding="utf-8")
+check(re.search(r"FLOOR_LOOK = (\d+)", gpl).group(1) == re.search(r"FLOOR_LOOK = (\d+)", tpl).group(1),
+      "the dive's ground look-ahead is the span TacSense.own fills aglAhead over (TacPlanner.FLOOR_LOOK)")
+core = "".join((SRC / "ai/tac" / f).read_text(encoding="utf-8") for f in ("GaPlanner.java", "GaPicture.java", "GaMemory.java", "GaCommand.java", "GaMode.java"))
+check("net.minecraft" not in core and "Random" not in core, "the decision core has no Minecraft types and no randomness")
+
+print(f"{'PASS' if FAIL == 0 else 'FAIL'} ga_planner {PASS} passed, {FAIL} failed")
+sys.exit(1 if FAIL else 0)
