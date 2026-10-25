@@ -1,0 +1,18 @@
+package com.verr1.taov.foundation.data.islands.buildings;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+
+public class CommonBuildingData extends BuildingData {
+   public CommonBuildingData(BuildingType type, BlockPos pos, int level, double progress) {
+      super(type, pos, level, progress);
+   }
+
+   @Override
+   protected void writeExtra(CompoundTag tag) {
+   }
+
+   @Override
+   protected void readExtra(CompoundTag tag) {
+   }
+}

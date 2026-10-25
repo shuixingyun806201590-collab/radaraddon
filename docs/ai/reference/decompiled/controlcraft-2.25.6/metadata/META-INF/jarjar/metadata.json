@@ -1,0 +1,52 @@
+{
+  "jars": [
+    {
+      "identifier": {
+        "group": "libs",
+        "artifact": "luaj"
+      },
+      "version": {
+        "range": "[0.0.2,)",
+        "artifactVersion": "3.0.2"
+      },
+      "path": "META-INF/jarjar/luaj-3.0.2.jar",
+      "isObfuscated": false
+    },
+    {
+      "identifier": {
+        "group": "libs",
+        "artifact": "valkyrien-ship-schematics-forge"
+      },
+      "version": {
+        "range": "[0.0,)",
+        "artifactVersion": "1.2"
+      },
+      "path": "META-INF/jarjar/valkyrien-ship-schematics-forge-1.2.jar",
+      "isObfuscated": false
+    },
+    {
+      "identifier": {
+        "group": "io.github.llamalad7",
+        "artifact": "mixinextras-forge"
+      },
+      "version": {
+        "range": "[0.4.1,)",
+        "artifactVersion": "0.4.1"
+      },
+      "path": "META-INF/jarjar/mixinextras-forge-0.4.1.jar",
+      "isObfuscated": false
+    },
+    {
+      "identifier": {
+        "group": "com.bawnorton.mixinsquared",
+        "artifact": "mixinsquared-forge"
+      },
+      "version": {
+        "range": "[0.2.0-beta.6,)",
+        "artifactVersion": "0.2.0-beta.6"
+      },
+      "path": "META-INF/jarjar/mixinsquared-forge-0.2.0-beta.6.jar",
+      "isObfuscated": false
+    }
+  ]
+}

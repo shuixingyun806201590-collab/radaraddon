@@ -1,0 +1,780 @@
+Compiled from "AIFlightBlockEntity.java"
+public class com.verr1.taov.blocks.ai_flight.AIFlightBlockEntity extends com.verr1.taov.blocks.TaovBlockEntityBase implements com.verr1.taov.foundation.ai.context.air.IAirParamsContext,com.verr1.controlcraft.foundation.cimulink.game.IPlant,com.verr1.taov.foundation.ai.context.air.IAirControlContext {
+  private final com.verr1.taov.unstable.util.LazyTicker debugTicker;
+
+  private final java.util.concurrent.atomic.AtomicReference<java.util.List<org.joml.Vector3i>> debug_cached_path;
+
+  private double generalGain;
+
+  private double gainYaw;
+
+  private double gainPitch;
+
+  private double gainAggressiveRoll;
+
+  private double gainLevelingRoll;
+
+  private double angleTolerance;
+
+  private double maxTwistOmega;
+
+  private double maxYawOmega;
+
+  private double maxPitchOmega;
+
+  private double idealSpeed;
+
+  private double maxDeltaVelocity;
+
+  private double gainVelocity;
+
+  private double w2vExtraDrag;
+
+  private double basicFwdDrag;
+
+  private double speed;
+
+  private final com.verr1.taov.foundation.ai.context.air.AirController controller;
+
+  private final com.verr1.taov.foundation.ai.context.air.AirCrashEffect crashEffect;
+
+  private final com.verr1.taov.foundation.peripherals.AIFlightPlant plant;
+
+  private boolean _debug_last_static;
+
+  public com.verr1.taov.blocks.ai_flight.AIFlightBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?>, net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: aload_2
+       3: aload_3
+       4: invokespecial #55                 // Method com/verr1/taov/blocks/TaovBlockEntityBase."<init>":(Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V
+       7: aload_0
+       8: new           #57                 // class com/verr1/taov/unstable/util/LazyTicker
+      11: dup
+      12: bipush        60
+      14: aload_0
+      15: invokedynamic #74,  0             // InvokeDynamic #0:run:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/lang/Runnable;
+      20: invokespecial #77                 // Method com/verr1/taov/unstable/util/LazyTicker."<init>":(ILjava/lang/Runnable;)V
+      23: putfield      #79                 // Field debugTicker:Lcom/verr1/taov/unstable/util/LazyTicker;
+      26: aload_0
+      27: new           #81                 // class java/util/concurrent/atomic/AtomicReference
+      30: dup
+      31: invokestatic  #87                 // InterfaceMethod java/util/List.of:()Ljava/util/List;
+      34: invokespecial #90                 // Method java/util/concurrent/atomic/AtomicReference."<init>":(Ljava/lang/Object;)V
+      37: putfield      #92                 // Field debug_cached_path:Ljava/util/concurrent/atomic/AtomicReference;
+      40: aload_0
+      41: ldc2_w        #93                 // double 0.7d
+      44: putfield      #96                 // Field generalGain:D
+      47: aload_0
+      48: ldc2_w        #97                 // double 3.0d
+      51: putfield      #100                // Field gainYaw:D
+      54: aload_0
+      55: ldc2_w        #101                // double 8.0d
+      58: putfield      #104                // Field gainPitch:D
+      61: aload_0
+      62: ldc2_w        #105                // double 15.0d
+      65: putfield      #108                // Field gainAggressiveRoll:D
+      68: aload_0
+      69: ldc2_w        #97                 // double 3.0d
+      72: putfield      #110                // Field gainLevelingRoll:D
+      75: aload_0
+      76: ldc2_w        #111                // double 40.0d
+      79: putfield      #114                // Field angleTolerance:D
+      82: aload_0
+      83: ldc2_w        #101                // double 8.0d
+      86: putfield      #116                // Field maxTwistOmega:D
+      89: aload_0
+      90: dconst_1
+      91: putfield      #118                // Field maxYawOmega:D
+      94: aload_0
+      95: ldc2_w        #119                // double 1.2d
+      98: putfield      #122                // Field maxPitchOmega:D
+     101: aload_0
+     102: dconst_0
+     103: putfield      #124                // Field idealSpeed:D
+     106: aload_0
+     107: dconst_1
+     108: putfield      #126                // Field maxDeltaVelocity:D
+     111: aload_0
+     112: ldc2_w        #127                // double 10.0d
+     115: putfield      #130                // Field gainVelocity:D
+     118: aload_0
+     119: ldc2_w        #131                // double 0.05d
+     122: putfield      #134                // Field w2vExtraDrag:D
+     125: aload_0
+     126: ldc2_w        #131                // double 0.05d
+     129: putfield      #136                // Field basicFwdDrag:D
+     132: aload_0
+     133: dconst_0
+     134: putfield      #138                // Field speed:D
+     137: aload_0
+     138: new           #140                // class com/verr1/taov/foundation/ai/context/air/AirController
+     141: dup
+     142: aload_0
+     143: invokespecial #143                // Method com/verr1/taov/foundation/ai/context/air/AirController."<init>":(Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;)V
+     146: putfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+     149: aload_0
+     150: new           #147                // class com/verr1/taov/foundation/ai/context/air/AirCrashEffect
+     153: dup
+     154: aload_0
+     155: invokespecial #150                // Method com/verr1/taov/foundation/ai/context/air/AirCrashEffect."<init>":(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)V
+     158: putfield      #152                // Field crashEffect:Lcom/verr1/taov/foundation/ai/context/air/AirCrashEffect;
+     161: aload_0
+     162: new           #154                // class com/verr1/taov/foundation/peripherals/AIFlightPlant
+     165: dup
+     166: aload_0
+     167: invokespecial #155                // Method com/verr1/taov/foundation/peripherals/AIFlightPlant."<init>":(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)V
+     170: putfield      #157                // Field plant:Lcom/verr1/taov/foundation/peripherals/AIFlightPlant;
+     173: aload_0
+     174: iconst_1
+     175: putfield      #159                // Field _debug_last_static:Z
+     178: aload_0
+     179: aload_0
+     180: invokedynamic #171,  0            // InvokeDynamic #1:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     185: aload_0
+     186: invokedynamic #183,  0            // InvokeDynamic #2:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     191: getstatic     #189                // Field com/verr1/taov/foundation/constants/TaovNetKeys.GENERAL_GAIN:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     194: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     197: aload_0
+     198: aload_0
+     199: invokedynamic #197,  0            // InvokeDynamic #3:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     204: aload_0
+     205: invokedynamic #202,  0            // InvokeDynamic #4:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     210: getstatic     #205                // Field com/verr1/taov/foundation/constants/TaovNetKeys.GAIN_YAW:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     213: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     216: aload_0
+     217: aload_0
+     218: invokedynamic #209,  0            // InvokeDynamic #5:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     223: aload_0
+     224: invokedynamic #214,  0            // InvokeDynamic #6:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     229: getstatic     #217                // Field com/verr1/taov/foundation/constants/TaovNetKeys.GAIN_PITCH:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     232: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     235: aload_0
+     236: aload_0
+     237: invokedynamic #221,  0            // InvokeDynamic #7:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     242: aload_0
+     243: invokedynamic #226,  0            // InvokeDynamic #8:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     248: getstatic     #229                // Field com/verr1/taov/foundation/constants/TaovNetKeys.GAIN_AGGRESSIVE_ROLL:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     251: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     254: aload_0
+     255: aload_0
+     256: invokedynamic #233,  0            // InvokeDynamic #9:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     261: aload_0
+     262: invokedynamic #238,  0            // InvokeDynamic #10:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     267: getstatic     #241                // Field com/verr1/taov/foundation/constants/TaovNetKeys.GAIN_LEVELING_ROLL:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     270: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     273: aload_0
+     274: aload_0
+     275: invokedynamic #245,  0            // InvokeDynamic #11:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     280: aload_0
+     281: invokedynamic #250,  0            // InvokeDynamic #12:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     286: getstatic     #253                // Field com/verr1/taov/foundation/constants/TaovNetKeys.ANGLE_TOLERANCE:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     289: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     292: aload_0
+     293: aload_0
+     294: invokedynamic #257,  0            // InvokeDynamic #13:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     299: aload_0
+     300: invokedynamic #262,  0            // InvokeDynamic #14:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     305: getstatic     #265                // Field com/verr1/taov/foundation/constants/TaovNetKeys.MAX_TWIST_OMEGA:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     308: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     311: aload_0
+     312: aload_0
+     313: invokedynamic #269,  0            // InvokeDynamic #15:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     318: aload_0
+     319: invokedynamic #274,  0            // InvokeDynamic #16:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     324: getstatic     #277                // Field com/verr1/taov/foundation/constants/TaovNetKeys.MAX_YAW_OMEGA:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     327: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     330: aload_0
+     331: aload_0
+     332: invokedynamic #281,  0            // InvokeDynamic #17:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     337: aload_0
+     338: invokedynamic #286,  0            // InvokeDynamic #18:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     343: getstatic     #289                // Field com/verr1/taov/foundation/constants/TaovNetKeys.MAX_PITCH_OMEGA:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     346: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     349: aload_0
+     350: aload_0
+     351: invokedynamic #293,  0            // InvokeDynamic #19:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     356: aload_0
+     357: invokedynamic #298,  0            // InvokeDynamic #20:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     362: getstatic     #301                // Field com/verr1/taov/foundation/constants/TaovNetKeys.SPEED:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     365: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     368: aload_0
+     369: aload_0
+     370: invokedynamic #305,  0            // InvokeDynamic #21:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     375: aload_0
+     376: invokedynamic #310,  0            // InvokeDynamic #22:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     381: getstatic     #313                // Field com/verr1/taov/foundation/constants/TaovNetKeys.IDEAL_SPEED:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     384: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     387: aload_0
+     388: aload_0
+     389: invokedynamic #317,  0            // InvokeDynamic #23:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     394: aload_0
+     395: invokedynamic #322,  0            // InvokeDynamic #24:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     400: getstatic     #325                // Field com/verr1/taov/foundation/constants/TaovNetKeys.MAX_DELTA_VELOCITY:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     403: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     406: aload_0
+     407: aload_0
+     408: invokedynamic #329,  0            // InvokeDynamic #25:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     413: aload_0
+     414: invokedynamic #334,  0            // InvokeDynamic #26:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     419: getstatic     #337                // Field com/verr1/taov/foundation/constants/TaovNetKeys.GAIN_VELOCITY:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     422: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     425: aload_0
+     426: aload_0
+     427: invokedynamic #341,  0            // InvokeDynamic #27:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     432: aload_0
+     433: invokedynamic #346,  0            // InvokeDynamic #28:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     438: getstatic     #349                // Field com/verr1/taov/foundation/constants/TaovNetKeys.W2V_EXTRA_DRAG:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     441: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     444: aload_0
+     445: aload_0
+     446: invokedynamic #353,  0            // InvokeDynamic #29:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     451: aload_0
+     452: invokedynamic #358,  0            // InvokeDynamic #30:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     457: getstatic     #361                // Field com/verr1/taov/foundation/constants/TaovNetKeys.BASIC_FWD_DRAG:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     460: invokevirtual #193                // Method registerDouble:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     463: aload_0
+     464: aload_0
+     465: invokedynamic #369,  0            // InvokeDynamic #31:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     470: aload_0
+     471: invokedynamic #377,  0            // InvokeDynamic #32:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     476: getstatic     #380                // Field com/verr1/taov/foundation/constants/TaovNetKeys.MANUAL:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     479: invokevirtual #383                // Method registerBoolean:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+     482: aload_0
+     483: getstatic     #386                // Field com/verr1/taov/foundation/constants/TaovNetKeys.CRASH_SYNC:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     486: invokevirtual #390                // Method buildRegistry:(Lcom/verr1/controlcraft/foundation/data/NetworkKey;)Lcom/verr1/controlcraft/foundation/network/handler/NetworkHandler$Registry;
+     489: aload_0
+     490: invokedynamic #395,  0            // InvokeDynamic #33:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+     495: aload_0
+     496: invokedynamic #400,  0            // InvokeDynamic #34:accept:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Consumer;
+     501: getstatic     #406                // Field com/verr1/controlcraft/utils/SerializeUtils.BOOLEAN:Lcom/verr1/controlcraft/utils/Serializer;
+     504: invokestatic  #411                // Method com/verr1/controlcraft/foundation/network/executors/SerializePort.of:(Ljava/util/function/Supplier;Ljava/util/function/Consumer;Lcom/verr1/controlcraft/utils/Serializer;)Lcom/verr1/controlcraft/foundation/network/executors/SerializePort;
+     507: invokevirtual #415                // Method com/verr1/controlcraft/foundation/network/handler/NetworkHandler$Registry.withBasic:(Lcom/verr1/controlcraft/foundation/api/Slot;)Lcom/verr1/controlcraft/foundation/network/handler/NetworkHandler$Registry;
+     510: invokevirtual #419                // Method com/verr1/controlcraft/foundation/network/handler/NetworkHandler$Registry.dispatchToSync:()Lcom/verr1/controlcraft/foundation/network/handler/NetworkHandler$Registry;
+     513: invokevirtual #422                // Method com/verr1/controlcraft/foundation/network/handler/NetworkHandler$Registry.runtimeOnly:()Lcom/verr1/controlcraft/foundation/network/handler/NetworkHandler$Registry;
+     516: invokevirtual #425                // Method com/verr1/controlcraft/foundation/network/handler/NetworkHandler$Registry.register:()V
+     519: aload_0
+     520: invokevirtual #429                // Method panel:()Lcom/verr1/controlcraft/foundation/network/remote/RemotePanel;
+     523: getstatic     #432                // Field com/verr1/taov/foundation/constants/TaovNetKeys.CRASH:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     526: aload_0
+     527: invokedynamic #437,  0            // InvokeDynamic #35:run:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/lang/Runnable;
+     532: invokevirtual #443                // Method com/verr1/controlcraft/foundation/network/remote/RemotePanel.registerUnit:(Lcom/verr1/controlcraft/foundation/data/NetworkKey;Ljava/lang/Runnable;)V
+     535: aload_0
+     536: invokevirtual #429                // Method panel:()Lcom/verr1/controlcraft/foundation/network/remote/RemotePanel;
+     539: getstatic     #446                // Field com/verr1/taov/foundation/constants/TaovNetKeys.UN_CRASH:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+     542: aload_0
+     543: invokedynamic #451,  0            // InvokeDynamic #36:run:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/lang/Runnable;
+     548: invokevirtual #443                // Method com/verr1/controlcraft/foundation/network/remote/RemotePanel.registerUnit:(Lcom/verr1/controlcraft/foundation/data/NetworkKey;Ljava/lang/Runnable;)V
+     551: return
+
+  public void lazyTickServer();
+    Code:
+       0: aload_0
+       1: invokespecial #463                // Method com/verr1/taov/blocks/TaovBlockEntityBase.lazyTickServer:()V
+       4: aload_0
+       5: invokedynamic #477,  0            // InvokeDynamic #37:apply:()Ljava/util/function/Function;
+      10: aload_0
+      11: invokedynamic #484,  0            // InvokeDynamic #38:get:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/util/function/Supplier;
+      16: invokevirtual #488                // Method syncInducer:(Ljava/util/function/Function;Ljava/util/function/Supplier;)V
+      19: aload_0
+      20: invokevirtual #491                // Method activeJoinAI:()V
+      23: return
+
+  public com.verr1.taov.foundation.vs.contexts.LogicalAir getLogical();
+    Code:
+       0: new           #493                // class com/verr1/taov/foundation/vs/contexts/LogicalAir
+       3: dup
+       4: aload_0
+       5: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       8: aload_0
+       9: getfield      #152                // Field crashEffect:Lcom/verr1/taov/foundation/ai/context/air/AirCrashEffect;
+      12: aload_0
+      13: aload_0
+      14: getfield      #152                // Field crashEffect:Lcom/verr1/taov/foundation/ai/context/air/AirCrashEffect;
+      17: invokevirtual #496                // Method com/verr1/taov/foundation/ai/context/air/AirCrashEffect.crashed:()Z
+      20: invokespecial #499                // Method com/verr1/taov/foundation/vs/contexts/LogicalAir."<init>":(Lcom/verr1/taov/foundation/ai/context/air/AirController;Lcom/verr1/taov/foundation/ai/context/air/AirCrashEffect;Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;Z)V
+      23: areturn
+
+  public void setDeviceName(java.lang.String);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: invokevirtual #504                // Method setName:(Ljava/lang/String;)V
+       5: return
+
+  public java.lang.String deviceName();
+    Code:
+       0: aload_0
+       1: invokevirtual #511                // Method getName:()Ljava/lang/String;
+       4: areturn
+
+  public void startCrash();
+    Code:
+       0: aload_0
+       1: iconst_1
+       2: invokevirtual #398                // Method setCrash:(Z)V
+       5: return
+
+  public void unsetCrash();
+    Code:
+       0: aload_0
+       1: iconst_0
+       2: invokevirtual #398                // Method setCrash:(Z)V
+       5: return
+
+  public boolean isCrashed();
+    Code:
+       0: aload_0
+       1: getfield      #152                // Field crashEffect:Lcom/verr1/taov/foundation/ai/context/air/AirCrashEffect;
+       4: invokevirtual #496                // Method com/verr1/taov/foundation/ai/context/air/AirCrashEffect.crashed:()Z
+       7: ireturn
+
+  public void setCrash(boolean);
+    Code:
+       0: aload_0
+       1: getfield      #152                // Field crashEffect:Lcom/verr1/taov/foundation/ai/context/air/AirCrashEffect;
+       4: iload_1
+       5: invokevirtual #512                // Method com/verr1/taov/foundation/ai/context/air/AirCrashEffect.setCrash:(Z)V
+       8: aload_0
+       9: iconst_1
+      10: iconst_1
+      11: anewarray     #514                // class com/verr1/controlcraft/foundation/data/NetworkKey
+      14: dup
+      15: iconst_0
+      16: getstatic     #386                // Field com/verr1/taov/foundation/constants/TaovNetKeys.CRASH_SYNC:Lcom/verr1/controlcraft/foundation/data/NetworkKey;
+      19: aastore
+      20: invokevirtual #518                // Method syncForAllPlayers:(Z[Lcom/verr1/controlcraft/foundation/data/NetworkKey;)V
+      23: return
+
+  public void onDiscard();
+    Code:
+       0: aload_0
+       1: getfield      #152                // Field crashEffect:Lcom/verr1/taov/foundation/ai/context/air/AirCrashEffect;
+       4: invokevirtual #521                // Method com/verr1/taov/foundation/ai/context/air/AirCrashEffect.unsetCrash:()V
+       7: return
+
+  public void setViewX(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #525                // Method com/verr1/taov/foundation/ai/context/air/AirController.overrideTargetDirectionX:(D)V
+       8: return
+
+  public void setViewY(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #530                // Method com/verr1/taov/foundation/ai/context/air/AirController.overrideTargetDirectionY:(D)V
+       8: return
+
+  public void setViewZ(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #535                // Method com/verr1/taov/foundation/ai/context/air/AirController.overrideTargetDirectionZ:(D)V
+       8: return
+
+  public void setManualPitch(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #540                // Method com/verr1/taov/foundation/ai/context/air/AirController.pitchManual:(D)V
+       8: return
+
+  public void setManualYaw(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #545                // Method com/verr1/taov/foundation/ai/context/air/AirController.yawManual:(D)V
+       8: return
+
+  public void setManualRoll(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #550                // Method com/verr1/taov/foundation/ai/context/air/AirController.rollManual:(D)V
+       8: return
+
+  public boolean isManual();
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: invokevirtual #554                // Method com/verr1/taov/foundation/ai/context/air/AirController.isManualControl:()Z
+       7: ireturn
+
+  public void setManual(boolean);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: iload_1
+       5: invokevirtual #557                // Method com/verr1/taov/foundation/ai/context/air/AirController.setManualControl:(Z)V
+       8: return
+
+  public void overrideTargetDirection(org.joml.Vector3dc);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: aload_1
+       5: invokestatic  #566                // Method com/verr1/controlcraft/utils/MathUtils.nonNan:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+       8: invokevirtual #568                // Method com/verr1/taov/foundation/ai/context/air/AirController.overrideTargetDirection:(Lorg/joml/Vector3dc;)V
+      11: return
+
+  public void overrideTargetDirectionX(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #525                // Method com/verr1/taov/foundation/ai/context/air/AirController.overrideTargetDirectionX:(D)V
+       8: return
+
+  public void overrideTargetDirectionY(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #530                // Method com/verr1/taov/foundation/ai/context/air/AirController.overrideTargetDirectionY:(D)V
+       8: return
+
+  public void overrideTargetDirectionZ(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #535                // Method com/verr1/taov/foundation/ai/context/air/AirController.overrideTargetDirectionZ:(D)V
+       8: return
+
+  public void rollManual(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #550                // Method com/verr1/taov/foundation/ai/context/air/AirController.rollManual:(D)V
+       8: return
+
+  public void yawManual(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #545                // Method com/verr1/taov/foundation/ai/context/air/AirController.yawManual:(D)V
+       8: return
+
+  public void pitchManual(double);
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: dload_1
+       5: invokevirtual #540                // Method com/verr1/taov/foundation/ai/context/air/AirController.pitchManual:(D)V
+       8: return
+
+  public void setSpeed(double);
+    Code:
+       0: aload_0
+       1: aload_0
+       2: getfield      #124                // Field idealSpeed:D
+       5: dload_1
+       6: invokestatic  #576                // Method java/lang/Math.min:(DD)D
+       9: putfield      #138                // Field speed:D
+      12: return
+
+  public void setGeneralGain(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #96                 // Field generalGain:D
+       5: return
+
+  public void setGainYaw(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #100                // Field gainYaw:D
+       5: return
+
+  public void setGainPitch(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #104                // Field gainPitch:D
+       5: return
+
+  public void setGainAggressiveRoll(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #108                // Field gainAggressiveRoll:D
+       5: return
+
+  public void setGainLevelingRoll(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #110                // Field gainLevelingRoll:D
+       5: return
+
+  public void setAngleTolerance(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #114                // Field angleTolerance:D
+       5: return
+
+  public void setMaxTwistOmega(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #116                // Field maxTwistOmega:D
+       5: return
+
+  public void setMaxYawOmega(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #118                // Field maxYawOmega:D
+       5: return
+
+  public void setMaxPitchOmega(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #122                // Field maxPitchOmega:D
+       5: return
+
+  public void setIdealSpeed(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #124                // Field idealSpeed:D
+       5: return
+
+  public org.joml.Vector3dc currentDirection();
+    Code:
+       0: aload_0
+       1: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: invokevirtual #580                // Method com/verr1/taov/foundation/ai/context/air/AirController.currentDirection:()Lorg/joml/Vector3dc;
+       7: areturn
+
+  public void setMaxDeltaVelocity(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #126                // Field maxDeltaVelocity:D
+       5: return
+
+  public void setGainVelocity(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #130                // Field gainVelocity:D
+       5: return
+
+  public void setW2vExtraDrag(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #134                // Field w2vExtraDrag:D
+       5: return
+
+  public void setBasicFwdDrag(double);
+    Code:
+       0: aload_0
+       1: dload_1
+       2: putfield      #136                // Field basicFwdDrag:D
+       5: return
+
+  public double generalGain();
+    Code:
+       0: aload_0
+       1: getfield      #96                 // Field generalGain:D
+       4: dreturn
+
+  public double gainYaw();
+    Code:
+       0: aload_0
+       1: getfield      #100                // Field gainYaw:D
+       4: dreturn
+
+  public double gainPitch();
+    Code:
+       0: aload_0
+       1: getfield      #104                // Field gainPitch:D
+       4: dreturn
+
+  public double gainAggressiveRoll();
+    Code:
+       0: aload_0
+       1: getfield      #108                // Field gainAggressiveRoll:D
+       4: dreturn
+
+  public double gainLevelingRoll();
+    Code:
+       0: aload_0
+       1: getfield      #110                // Field gainLevelingRoll:D
+       4: dreturn
+
+  public double angleTolerance();
+    Code:
+       0: aload_0
+       1: getfield      #114                // Field angleTolerance:D
+       4: dreturn
+
+  public double maxTwistOmega();
+    Code:
+       0: aload_0
+       1: getfield      #116                // Field maxTwistOmega:D
+       4: dreturn
+
+  public double maxYawOmega();
+    Code:
+       0: aload_0
+       1: getfield      #118                // Field maxYawOmega:D
+       4: dreturn
+
+  public double maxPitchOmega();
+    Code:
+       0: aload_0
+       1: getfield      #122                // Field maxPitchOmega:D
+       4: dreturn
+
+  public double idealSpeed();
+    Code:
+       0: aload_0
+       1: getfield      #124                // Field idealSpeed:D
+       4: dreturn
+
+  public double speed();
+    Code:
+       0: aload_0
+       1: getfield      #138                // Field speed:D
+       4: dreturn
+
+  public double maxDeltaVelocity();
+    Code:
+       0: aload_0
+       1: getfield      #126                // Field maxDeltaVelocity:D
+       4: dreturn
+
+  public double gainVelocity();
+    Code:
+       0: aload_0
+       1: getfield      #130                // Field gainVelocity:D
+       4: dreturn
+
+  public double w2vExtraDrag();
+    Code:
+       0: aload_0
+       1: getfield      #134                // Field w2vExtraDrag:D
+       4: dreturn
+
+  public double basicFwdDrag();
+    Code:
+       0: aload_0
+       1: getfield      #136                // Field basicFwdDrag:D
+       4: dreturn
+
+  public com.verr1.controlcraft.foundation.cimulink.core.components.NamedComponent plant();
+    Code:
+       0: aload_0
+       1: getfield      #157                // Field plant:Lcom/verr1/taov/foundation/peripherals/AIFlightPlant;
+       4: areturn
+
+  public void tickClient();
+    Code:
+       0: aload_0
+       1: invokespecial #585                // Method com/verr1/taov/blocks/TaovBlockEntityBase.tickClient:()V
+       4: aload_0
+       5: getfield      #152                // Field crashEffect:Lcom/verr1/taov/foundation/ai/context/air/AirCrashEffect;
+       8: invokevirtual #586                // Method com/verr1/taov/foundation/ai/context/air/AirCrashEffect.tickClient:()V
+      11: return
+
+  public void _debug_trigger_predict();
+    Code:
+       0: aload_0
+       1: invokevirtual #590                // Method isStatic:()Z
+       4: istore_1
+       5: aload_0
+       6: getfield      #159                // Field _debug_last_static:Z
+       9: ifeq          29
+      12: iload_1
+      13: ifne          29
+      16: getstatic     #596                // Field com/verr1/controlcraft/ControlCraftServer.SERVER_EXECUTOR:Lcom/verr1/controlcraft/foundation/executor/Executor;
+      19: aload_0
+      20: invokedynamic #74,  0             // InvokeDynamic #0:run:(Lcom/verr1/taov/blocks/ai_flight/AIFlightBlockEntity;)Ljava/lang/Runnable;
+      25: iconst_2
+      26: invokevirtual #602                // Method com/verr1/controlcraft/foundation/executor/Executor.executeLater:(Ljava/lang/Runnable;I)V
+      29: aload_0
+      30: iload_1
+      31: putfield      #159                // Field _debug_last_static:Z
+      34: return
+
+  public void _debug_render();
+    Code:
+       0: aload_0
+       1: getfield      #92                 // Field debug_cached_path:Ljava/util/concurrent/atomic/AtomicReference;
+       4: invokevirtual #606                // Method java/util/concurrent/atomic/AtomicReference.get:()Ljava/lang/Object;
+       7: checkcast     #83                 // class java/util/List
+      10: getstatic     #612                // Field java/awt/Color.RED:Ljava/awt/Color;
+      13: aload_0
+      14: invokevirtual #616                // Method m_58899_:()Lnet/minecraft/core/BlockPos;
+      17: invokevirtual #621                // Method net/minecraft/core/BlockPos.m_123344_:()Ljava/lang/String;
+      20: bipush        10
+      22: invokestatic  #627                // Method com/verr1/taov/foundation/debug/TaovDebugUtils.safeRenderPath:(Ljava/util/List;Ljava/awt/Color;Ljava/lang/Object;I)V
+      25: return
+
+  public void _debug_predict();
+    Code:
+       0: new           #629                // class com/verr1/taov/foundation/ai/pathing/dwa/space/DwaSpacePredictor
+       3: dup
+       4: aload_0
+       5: invokevirtual #633                // Method readSelf:()Lcom/verr1/controlcraft/foundation/data/ShipPhysics;
+       8: aload_0
+       9: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+      12: aload_0
+      13: invokespecial #636                // Method com/verr1/taov/foundation/ai/pathing/dwa/space/DwaSpacePredictor."<init>":(Lcom/verr1/controlcraft/foundation/data/ShipPhysics;Lcom/verr1/taov/foundation/ai/context/air/AirController;Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;)V
+      16: astore_1
+      17: aload_0
+      18: getfield      #145                // Field controller:Lcom/verr1/taov/foundation/ai/context/air/AirController;
+      21: invokevirtual #639                // Method com/verr1/taov/foundation/ai/context/air/AirController.targetDirection:()Lorg/joml/Vector3dc;
+      24: astore_2
+      25: aload_1
+      26: aload_2
+      27: ldc2_w        #97                 // double 3.0d
+      30: ldc2_w        #640                // double 4.0d
+      33: ldc2_w        #642                // double 2.0d
+      36: ldc2_w        #644                // double 0.016666666666666666d
+      39: invokevirtual #649                // Method com/verr1/taov/foundation/ai/pathing/dwa/space/DwaSpacePredictor.predict:(Lorg/joml/Vector3dc;DDDD)Lcom/verr1/taov/foundation/ai/pathing/dwa/IDwaResult;
+      42: astore_3
+      43: aload_1
+      44: aload_2
+      45: ldc2_w        #97                 // double 3.0d
+      48: ldc2_w        #650                // double -4.0d
+      51: ldc2_w        #642                // double 2.0d
+      54: ldc2_w        #644                // double 0.016666666666666666d
+      57: invokevirtual #649                // Method com/verr1/taov/foundation/ai/pathing/dwa/space/DwaSpacePredictor.predict:(Lorg/joml/Vector3dc;DDDD)Lcom/verr1/taov/foundation/ai/pathing/dwa/IDwaResult;
+      60: astore        4
+      62: iconst_2
+      63: anewarray     #653                // class com/verr1/taov/foundation/ai/pathing/dwa/IDwaResult
+      66: dup
+      67: iconst_0
+      68: aload         4
+      70: aastore
+      71: dup
+      72: iconst_1
+      73: aload_3
+      74: aastore
+      75: invokestatic  #658                // Method com/verr1/taov/foundation/ai/pathing/dwa/DwaCompositeResult.of:([Lcom/verr1/taov/foundation/ai/pathing/dwa/IDwaResult;)Lcom/verr1/taov/foundation/ai/pathing/dwa/DwaCompositeResult;
+      78: astore        5
+      80: aload_0
+      81: getfield      #92                 // Field debug_cached_path:Ljava/util/concurrent/atomic/AtomicReference;
+      84: aload         5
+      86: invokeinterface #661,  1          // InterfaceMethod com/verr1/taov/foundation/ai/pathing/dwa/IDwaResult.points:()Ljava/util/List;
+      91: invokevirtual #664                // Method java/util/concurrent/atomic/AtomicReference.set:(Ljava/lang/Object;)V
+      94: return
+}

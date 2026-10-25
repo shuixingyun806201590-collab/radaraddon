@@ -1,0 +1,248 @@
+{
+  "scope": "docs\\ai\\reference\\decompiled\\taov-0.7.21\\src\\com\\verr1\\taov",
+  "note": "Lexical whole-tree callsite index; reference presence does not prove execution. Java only, this user jar only.",
+  "symbols": {
+    "LegacyAIBlockNetworkArsenal": [
+      {
+        "path": "experimental_ai/weapon/legacy/LegacyAIBlockNetworkArsenal.java",
+        "line": 16,
+        "text": "public final class LegacyAIBlockNetworkArsenal extends DefaultAirArsenal {"
+      },
+      {
+        "path": "experimental_ai/weapon/legacy/LegacyAIBlockNetworkArsenal.java",
+        "line": 17,
+        "text": "public LegacyAIBlockNetworkArsenal(@Nullable Supplier<Optional<AIBlockNetwork>> networkSupplier) {"
+      },
+      {
+        "path": "experimental_ai/weapon/legacy/LegacyAIBlockNetworkArsenal.java",
+        "line": 21,
+        "text": "public static LegacyAIBlockNetworkArsenal of(@Nullable TaovBlockEntityBase host) {"
+      },
+      {
+        "path": "experimental_ai/weapon/legacy/LegacyAIBlockNetworkArsenal.java",
+        "line": 22,
+        "text": "return new LegacyAIBlockNetworkArsenal(host == null ? () -> Optional.empty() : host::aiNetwork);"
+      }
+    ],
+    "AIBlockNetworkNavalArsenal": [
+      {
+        "path": "experimental_naval/weapon/impl/AIBlockNetworkNavalArsenal.java",
+        "line": 12,
+        "text": "public class AIBlockNetworkNavalArsenal extends DefaultNavalArsenal {"
+      },
+      {
+        "path": "experimental_naval/weapon/impl/AIBlockNetworkNavalArsenal.java",
+        "line": 13,
+        "text": "public AIBlockNetworkNavalArsenal(@Nullable Supplier<Optional<AIBlockNetwork>> networkSupplier) {"
+      },
+      {
+        "path": "experimental_naval/weapon/impl/AIBlockNetworkNavalArsenal.java",
+        "line": 17,
+        "text": "public static AIBlockNetworkNavalArsenal of(@Nullable TaovBlockEntityBase host) {"
+      },
+      {
+        "path": "experimental_naval/weapon/impl/AIBlockNetworkNavalArsenal.java",
+        "line": 18,
+        "text": "return new AIBlockNetworkNavalArsenal(host == null ? Optional::empty : host::aiNetwork);"
+      }
+    ],
+    "ONNX_DISABLED": [
+      {
+        "path": "blocks/ai_air/TaovAirAwareness.java",
+        "line": 45,
+        "text": "private static volatile boolean ONNX_DISABLED = true;"
+      },
+      {
+        "path": "blocks/ai_air/TaovAirAwareness.java",
+        "line": 235,
+        "text": "if (ONNX_DISABLED) {"
+      },
+      {
+        "path": "blocks/ai_air/TaovAirAwareness.java",
+        "line": 248,
+        "text": "ONNX_DISABLED = true;"
+      }
+    ],
+    "IslandLevelRuntime": [
+      {
+        "path": "events/TaovServerEvent.java",
+        "line": 12,
+        "text": "import com.verr1.taov.experimental_island.runtime.IslandLevelRuntime;"
+      },
+      {
+        "path": "events/TaovServerEvent.java",
+        "line": 73,
+        "text": "IslandLevelRuntime.release(level);"
+      },
+      {
+        "path": "events/TaovServerEvent.java",
+        "line": 92,
+        "text": "IslandLevelRuntime.onServerTick(event);"
+      },
+      {
+        "path": "events/TaovServerEvent.java",
+        "line": 140,
+        "text": "IslandLevelRuntime.get(level).markBuildingsDirtyAt(event.getPos());"
+      },
+      {
+        "path": "events/TaovServerEvent.java",
+        "line": 159,
+        "text": "IslandLevelRuntime.get(level).markBuildingsDirtyInExplosion(event.getAffectedBlocks());"
+      },
+      {
+        "path": "foundation/commands/TaovServerCommand.java",
+        "line": 28,
+        "text": "import com.verr1.taov.experimental_island.runtime.IslandLevelRuntime;"
+      },
+      {
+        "path": "foundation/commands/TaovServerCommand.java",
+        "line": 856,
+        "text": "IslandLevelRuntime.clearAllDebugSessions();"
+      },
+      {
+        "path": "experimental_island/runtime/IslandLevelRuntime.java",
+        "line": 41,
+        "text": "public final class IslandLevelRuntime {"
+      },
+      {
+        "path": "experimental_island/runtime/IslandLevelRuntime.java",
+        "line": 43,
+        "text": "private static final Map<ResourceKey<Level>, IslandLevelRuntime> RUNTIMES = new ConcurrentHashMap<>();"
+      },
+      {
+        "path": "experimental_island/runtime/IslandLevelRuntime.java",
+        "line": 59,
+        "text": "private IslandLevelRuntime(ServerLevel level) {"
+      },
+      {
+        "path": "experimental_island/runtime/IslandLevelRuntime.java",
+        "line": 70,
+        "text": "public static IslandLevelRuntime get(ServerLevel level) {"
+      },
+      {
+        "path": "experimental_island/runtime/IslandLevelRuntime.java",
+        "line": 71,
+        "text": "return RUNTIMES.computeIfAbsent(level.m_46472_(), ignored -> new IslandLevelRuntime(level));"
+      },
+      {
+        "path": "experimental_island/runtime/IslandLevelRuntime.java",
+        "line": 75,
+        "text": "IslandLevelRuntime runtime = RUNTIMES.remove(level.m_46472_());"
+      },
+      {
+        "path": "blocks/experimental_island/IslandBindingBlockEntity.java",
+        "line": 7,
+        "text": "import com.verr1.taov.experimental_island.runtime.IslandLevelRuntime;"
+      },
+      {
+        "path": "blocks/experimental_island/IslandBindingBlockEntity.java",
+        "line": 31,
+        "text": "IslandLevelRuntime.get(this.level())"
+      },
+      {
+        "path": "blocks/experimental_island/IslandBindingBlockEntity.java",
+        "line": 41,
+        "text": "IslandLevelRuntime.get(this.level()).registerBinding(islandId, buildingId, this.m_58899_(), this.getAnchorRotation());"
+      },
+      {
+        "path": "blocks/experimental_island/IslandBindingBlockEntity.java",
+        "line": 47,
+        "text": "IslandLevelRuntime.get(this.level()).unregisterBinding(BuildingId.of(this.experimentalBuildingId));"
+      },
+      {
+        "path": "blocks/experimental_island/core/IslandCoreBlock.java",
+        "line": 4,
+        "text": "import com.verr1.taov.experimental_island.runtime.IslandLevelRuntime;"
+      },
+      {
+        "path": "blocks/experimental_island/core/IslandCoreBlock.java",
+        "line": 51,
+        "text": "IslandLevelRuntime.get((ServerLevel)level).deleteIslandAt(pos);"
+      },
+      {
+        "path": "blocks/experimental_island/core/IslandCoreBlockEntity.java",
+        "line": 5,
+        "text": "import com.verr1.taov.experimental_island.runtime.IslandLevelRuntime;"
+      },
+      {
+        "path": "blocks/experimental_island/core/IslandCoreBlockEntity.java",
+        "line": 29,
+        "text": "IslandLevelRuntime runtime = IslandLevelRuntime.get(this.level());"
+      },
+      {
+        "path": "blocks/experimental_island/core/IslandCoreBlockEntity.java",
+        "line": 37,
+        "text": "IslandState island = IslandLevelRuntime.get(this.level()).ensureTestIsland(this.m_58899_());"
+      },
+      {
+        "path": "blocks/experimental_island/core/IslandCoreBlockEntity.java",
+        "line": 55,
+        "text": "IslandLevelRuntime.get(this.level()).ensureTestIsland(this.m_58899_());"
+      }
+    ],
+    "tryFireAt": [
+      {
+        "path": "experimental_ai/AiAirBlockEntity.java",
+        "line": 402,
+        "text": "return this.arsenal.tryFireAt(request.weaponId(), request.directionInShip());"
+      },
+      {
+        "path": "experimental_ai/AiAirBlockEntity.java",
+        "line": 406,
+        "text": "return this.arsenal.tryFireAt(request.weaponId(), request.directionInShip());"
+      },
+      {
+        "path": "experimental_ai/weapon/AbstractAirWeaponBlockEntity.java",
+        "line": 42,
+        "text": "return this.tryFireAt(this.mount().headingInShip());"
+      },
+      {
+        "path": "experimental_ai/weapon/AirArsenal.java",
+        "line": 20,
+        "text": "boolean tryFireAt(AirWeaponId var1, @NotNull Vector3dc var2);"
+      },
+      {
+        "path": "experimental_ai/weapon/AirArsenal.java",
+        "line": 23,
+        "text": "return this.tryFireAt(request.weaponId(), request.directionInShip());"
+      },
+      {
+        "path": "experimental_ai/weapon/AirWeaponController.java",
+        "line": 12,
+        "text": "boolean tryFireAt(@NotNull Vector3dc var1);"
+      },
+      {
+        "path": "experimental_ai/weapon/DefaultAirArsenal.java",
+        "line": 67,
+        "text": "public boolean tryFireAt(AirWeaponId id, @NotNull Vector3dc directionInShip) {"
+      },
+      {
+        "path": "experimental_ai/weapon/DefaultAirArsenal.java",
+        "line": 73,
+        "text": "return handle.controller().tryFireAt(directionInShip);"
+      },
+      {
+        "path": "experimental_ai/weapon/block/ExperimentalAIWeaponBlockEntity.java",
+        "line": 126,
+        "text": "public boolean tryFireAt(@NotNull Vector3dc directionInShip) {"
+      },
+      {
+        "path": "experimental_ai/weapon/legacy/LegacyAIWeaponAdapter.java",
+        "line": 92,
+        "text": "public boolean tryFireAt(@NotNull Vector3dc directionInShip) {"
+      }
+    ],
+    "dispatchRequests": [
+      {
+        "path": "experimental_ai/AiAirBlockEntity.java",
+        "line": 142,
+        "text": "this.dispatchRequests(this.navigationRuntime.requests());"
+      },
+      {
+        "path": "experimental_ai/AiAirBlockEntity.java",
+        "line": 389,
+        "text": "private void dispatchRequests(List<AirIntentRequest> requests) {"
+      }
+    ]
+  }
+}

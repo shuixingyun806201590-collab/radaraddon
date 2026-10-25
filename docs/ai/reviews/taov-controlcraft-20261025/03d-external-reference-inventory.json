@@ -1,0 +1,2264 @@
+{
+  "baseline": "89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29",
+  "method": "Literal textual references in all src/main/java .java; includes imports, reflection strings and comments. Not proof of runtime execution. Mixin names come from fixed-commit mixins.radaraddon.json; plugin may gate them.",
+  "references": [
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java",
+      "line": 91,
+      "text": "Class<?> addrClz = Class.forName(\"com.verr1.taov.unstable.ai.core.Address\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java#L91"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java",
+      "line": 92,
+      "text": "Object addr = Class.forName(\"com.verr1.taov.util.TaovAISpawningUtils\")",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java#L92"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java",
+      "line": 244,
+      "text": "Class<?> netClz = Class.forName(\"com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java#L244"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java",
+      "line": 247,
+      "text": "Class<?> mgr = Class.forName(\"com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java#L247"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiInfoName.java",
+      "line": 3,
+      "text": "import com.verr1.taov.util.TaovAISpawningUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiInfoName.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiInfoName.java",
+      "line": 17,
+      "text": "var network = vs.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiInfoName.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java",
+      "line": 466,
+      "text": "Class<?> server = Class.forName(\"com.verr1.taov.unstable.AIServer\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java#L466"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java",
+      "line": 467,
+      "text": "Class<?> pool = Class.forName(\"com.verr1.taov.unstable.management.AIPool\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java#L467"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java",
+      "line": 471,
+      "text": "Class<?> netClz = Class.forName(\"com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java#L471"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java",
+      "line": 472,
+      "text": "Class<?> bbClz = Class.forName(\"com.verr1.taov.unstable.ai.core.Blackboard\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java#L472"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java",
+      "line": 473,
+      "text": "Class<?> addrClz = Class.forName(\"com.verr1.taov.unstable.ai.core.Address\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java#L473"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java",
+      "line": 474,
+      "text": "Class<?> vehicleBb = Class.forName(\"com.verr1.taov.foundation.data.battles.AIVehicleBlackboard\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java#L474"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java",
+      "line": 480,
+      "text": "aiInfoAddr = Class.forName(\"com.verr1.taov.util.TaovAISpawningUtils\").getField(\"AI_INFO\").get(null);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ai/AiMissileTargeting.java#L480"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 76,
+      "text": "schematicKeyClz = Class.forName(\"com.verr1.taov.unstable.data.schematic.SchematicKey\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L76"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 77,
+      "text": "aiServerClz = Class.forName(\"com.verr1.taov.unstable.AIServer\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L77"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 78,
+      "text": "addressClz = Class.forName(\"com.verr1.taov.unstable.ai.core.Address\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L78"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 79,
+      "text": "blackboardClz = Class.forName(\"com.verr1.taov.unstable.ai.core.Blackboard\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L79"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 80,
+      "text": "aiBlockNetClz = Class.forName(\"com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L80"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 81,
+      "text": "spawnResultClz = Class.forName(\"com.verr1.taov.unstable.management.AISpawnResult\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L81"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 82,
+      "text": "poolClz = Class.forName(\"com.verr1.taov.unstable.management.AIPool\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L82"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 442,
+      "text": "Class<?> airClz = Class.forName(\"com.verr1.taov.blocks.ai_air.AIAirBlockEntity\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L442"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 446,
+      "text": "Class<?> cruiser = Class.forName(\"com.verr1.taov.unstable.blocks.cruiser.CruiserBlockEntity\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L446"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 480,
+      "text": "Class<?> addrClz = Class.forName(\"com.verr1.taov.unstable.ai.core.Address\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L480"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 481,
+      "text": "Class<?> vehicleBbClz = Class.forName(\"com.verr1.taov.foundation.data.battles.AIVehicleBlackboard\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L481"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 482,
+      "text": "Object aiInfoAddr = Class.forName(\"com.verr1.taov.util.TaovAISpawningUtils\")",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L482"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+      "line": 497,
+      "text": "Class<?> mgrClz = Class.forName(\"com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java#L497"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 9,
+      "text": "import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L9"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 10,
+      "text": "import com.verr1.taov.blocks.ai_spawner.AIVehicleUnitList;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L10"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 11,
+      "text": "import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L11"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 12,
+      "text": "import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L12"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 13,
+      "text": "import com.verr1.taov.unstable.AIServer;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L13"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 14,
+      "text": "import com.verr1.taov.unstable.data.schematic.SchematicKey;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L14"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 15,
+      "text": "import com.verr1.taov.unstable.management.AISpawnResult;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L15"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 16,
+      "text": "import com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L16"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 17,
+      "text": "import com.verr1.taov.util.TaovAISpawningUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java",
+      "line": 280,
+      "text": "Class<?> loaderClz = Class.forName(\"com.verr1.taov.blocks.ai_spawner.AIVehicleUnitLoader\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/bench/BenchTaovSpawner.java#L280"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintContraptionPrep.java",
+      "line": 144,
+      "text": "if (cn.startsWith(\"com.verr1.taov.\") && hasMethod(be.getClass(), \"disassemble\")",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintContraptionPrep.java#L144"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintContraptionPrep.java",
+      "line": 155,
+      "text": "if (!be.getClass().getName().startsWith(\"com.verr1.taov.\")) return;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintContraptionPrep.java#L155"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintControlCraft.java",
+      "line": 155,
+      "text": "Class.forName(\"com.verr1.controlcraft.content.blocks.ShipConnectorBlockEntity\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintControlCraft.java#L155"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintControlCraft.java",
+      "line": 689,
+      "text": "Method pre = Class.forName(\"com.verr1.controlcraft.content.compact.vmod.VSchematicCompactCenter\")",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintControlCraft.java#L689"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintControlCraft.java",
+      "line": 698,
+      "text": "Class<?> motorClz = Class.forName(\"com.verr1.controlcraft.content.blocks.motor.AbstractMotor\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintControlCraft.java#L698"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintControlCraft.java",
+      "line": 700,
+      "text": "Method post = Class.forName(\"com.verr1.controlcraft.content.compact.vmod.VSchematicCompactCenter\")",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintControlCraft.java#L700"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintShipAttachments.java",
+      "line": 35,
+      "text": "Class<?> attClz = Class.forName(\"com.verr1.taov.foundation.vs.attachments.FloaterAttachment\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintShipAttachments.java#L35"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java",
+      "line": 21,
+      "text": "private static final String INFO_STORAGE = \"com.verr1.taov.foundation.data.TaovShipInfoStorage\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java#L21"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java",
+      "line": 22,
+      "text": "private static final String INFO_DATA = \"com.verr1.taov.foundation.data.TaovShipInfoData\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java#L22"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java",
+      "line": 23,
+      "text": "private static final String HELM_STORAGE = \"com.verr1.taov.foundation.data.TaovShipHelmPropertiesStorage\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java#L23"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java",
+      "line": 24,
+      "text": "private static final String HELM_DATA = \"com.verr1.taov.foundation.data.TaovShipHelmPropertiesData\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java#L24"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java",
+      "line": 25,
+      "text": "private static final String TEAM_STORAGE = \"com.verr1.taov.foundation.data.TaovTeamShipsStorage\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java#L25"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java",
+      "line": 26,
+      "text": "private static final String TEAM_DATA = \"com.verr1.taov.foundation.data.TaovTeamShipsData\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java#L26"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java",
+      "line": 27,
+      "text": "private static final String DOCK_STORAGE = \"com.verr1.taov.foundation.data.TaovTeamShipdockStorage\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java#L27"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java",
+      "line": 28,
+      "text": "private static final String FLEET_STORAGE = \"com.verr1.taov.foundation.data.islands.fleets.TaovFleetStorage\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/blueprint/BlueprintTaovShipRegistry.java#L28"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "line": 5,
+      "text": "import com.verr1.taov.blocks.ai_spawner.*;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "line": 6,
+      "text": "import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "line": 7,
+      "text": "import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java#L7"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "line": 8,
+      "text": "import com.verr1.taov.util.TaovAISpawningUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java#L8"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "line": 9,
+      "text": "import com.verr1.taov.unstable.management.AISpawnResult;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java#L9"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "line": 63,
+      "text": "if(!c.startsWith(\"com.verr1.\")||c.endsWith(\".AIPool\")&&f.getMethodName().equals(\"discard\"))continue;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java#L63"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "line": 295,
+      "text": "var network=ship.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);if(network==null)return false;var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java#L295"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "line": 355,
+      "text": "static void keepInfo(org.valkyrienskies.core.api.ships.ServerShip vs,CampaignUnit u){var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);if(info==null||!(\"campaign_\"+u.faction+\"_\"+u.id).equals(info.team))network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));}",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java#L355"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "line": 409,
+      "text": "var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java#L409"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/cannon/BatteryTelescopeBridgeInner.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.cannon_control.player_cannon_control.PlayerCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/cannon/BatteryTelescopeBridgeInner.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/cannon/BatteryTelescopeBridgeInner.java",
+      "line": 4,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/cannon/BatteryTelescopeBridgeInner.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/cannon/BatteryTelescopeBridgeInner.java",
+      "line": 5,
+      "text": "import com.verr1.taov.util.VariableTicker;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/cannon/BatteryTelescopeBridgeInner.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/cannon/FcrAaSlewBridgeInner.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.cannon_control.player_cannon_control.PlayerCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/cannon/FcrAaSlewBridgeInner.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/cannon/FcrAaSlewBridgeInner.java",
+      "line": 4,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/cannon/FcrAaSlewBridgeInner.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/cannon/FcrAaSlewBridgeInner.java",
+      "line": 5,
+      "text": "import com.verr1.taov.util.VariableTicker;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/cannon/FcrAaSlewBridgeInner.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/cannon/ScopeTaovBridgeInner.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.utils.MathUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/cannon/ScopeTaovBridgeInner.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/cannon/ScopeTaovBridgeInner.java",
+      "line": 4,
+      "text": "import com.verr1.taov.blocks.cannon_control.player_cannon_control.PlayerCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/cannon/ScopeTaovBridgeInner.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/cannon/ScopeTaovBridgeInner.java",
+      "line": 5,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/cannon/ScopeTaovBridgeInner.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/client/ControlCraftCameraCompat.java",
+      "line": 62,
+      "text": "Class<?> mgr = Class.forName(\"com.verr1.controlcraft.foundation.managers.ClientCameraManager\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/client/ControlCraftCameraCompat.java#L62"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/client/ControlCraftCameraCompat.java",
+      "line": 79,
+      "text": "\"com.verr1.controlcraft.foundation.camera.CameraClientChunkCacheExtension\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/client/ControlCraftCameraCompat.java#L79"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/cc/CcTurretOps.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.cannon_control.player_cannon_control.PlayerCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/cc/CcTurretOps.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/cc/CcTurretOps.java",
+      "line": 4,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/cc/CcTurretOps.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/cc/HeliRotorCcPlant.java",
+      "line": 4,
+      "text": "import com.verr1.controlcraft.foundation.cimulink.game.peripheral.Plant;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/cc/HeliRotorCcPlant.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/cc/OrdinanceTelCcPlant.java",
+      "line": 4,
+      "text": "import com.verr1.controlcraft.foundation.cimulink.game.peripheral.Plant;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/cc/OrdinanceTelCcPlant.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/ControlCraftCameras.java",
+      "line": 17,
+      "text": "Class<?> c = Class.forName(\"com.verr1.controlcraft.foundation.managers.ServerCameraManager\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/ControlCraftCameras.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java",
+      "line": 17,
+      "text": "private static final String NET = \"com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java",
+      "line": 18,
+      "text": "private static final String AIR = \"com.verr1.taov.blocks.ai_air.AIAirBlockEntity\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java",
+      "line": 19,
+      "text": "private static final String AIR_EX = \"com.verr1.taov.experimental_ai.AiAirBlockEntity\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java#L19"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java",
+      "line": 20,
+      "text": "private static final String FLIGHT = \"com.verr1.taov.blocks.ai_flight.AIFlightBlockEntity\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java#L20"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java",
+      "line": 245,
+      "text": "Class<?> teamStorage = Class.forName(\"com.verr1.taov.foundation.data.TaovTeamShipsStorage\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java#L245"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java",
+      "line": 246,
+      "text": "Class<?> teamData = Class.forName(\"com.verr1.taov.foundation.data.TaovTeamShipsData\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java#L246"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java",
+      "line": 247,
+      "text": "Class<?> netClz = Class.forName(\"com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java#L247"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java",
+      "line": 248,
+      "text": "Class<?> bbClz = Class.forName(\"com.verr1.taov.unstable.ai.core.Blackboard\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java#L248"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java",
+      "line": 249,
+      "text": "Class<?> addrClz = Class.forName(\"com.verr1.taov.unstable.ai.core.Address\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java#L249"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java",
+      "line": 250,
+      "text": "Class<?> vehicleBb = Class.forName(\"com.verr1.taov.foundation.data.battles.AIVehicleBlackboard\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java#L250"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java",
+      "line": 260,
+      "text": "aiInfoAddr = Class.forName(\"com.verr1.taov.util.TaovAISpawningUtils\").getField(\"AI_INFO\").get(null);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java#L260"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.data.TaovTeamTechStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.TaovTeamTechTreeData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.data.islands.IslandCargo;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 6,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovFactionData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 7,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovFactionStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L7"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 8,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L8"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 9,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L9"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 10,
+      "text": "import com.verr1.taov.foundation.data.islands.relation.IslandPlayerRelationData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L10"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 11,
+      "text": "import com.verr1.taov.foundation.type.world.IslandStatus;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L11"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 12,
+      "text": "import com.verr1.taov.util.TaovIslandUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L12"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+      "line": 13,
+      "text": "import com.verr1.taov.util.TaovTeamUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java#L13"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsBundledAiSchematics.java",
+      "line": 68,
+      "text": "keyClz = Class.forName(\"com.verr1.taov.unstable.data.schematic.SchematicKey\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsBundledAiSchematics.java#L68"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsBundledAiSchematics.java",
+      "line": 69,
+      "text": "Class<?> bodyClz = Class.forName(\"com.verr1.taov.unstable.data.schematic.AISchematic\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsBundledAiSchematics.java#L69"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsMountedGuns.java",
+      "line": 31,
+      "text": "Class.forName(\"com.verr1.taov.blocks.gun.single.GunBlockEntity\", false, loader);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsMountedGuns.java#L31"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovGuns.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.gun.single.GunBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovGuns.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovGuns.java",
+      "line": 4,
+      "text": "import com.verr1.taov.blocks.gun.ammo.GunAmmoBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovGuns.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovGuns.java",
+      "line": 5,
+      "text": "import com.verr1.taov.blocks.gun.ammo.GunAmmoInventory;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovGuns.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovPoolInsert.java",
+      "line": 24,
+      "text": "private static final String LOADER = \"com.verr1.taov.blocks.ai_spawner.AIVehicleUnitLoader\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovPoolInsert.java#L24"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovPoolInsert.java",
+      "line": 25,
+      "text": "private static final String UNIT = \"com.verr1.taov.blocks.ai_spawner.AIVehicleUnit\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovPoolInsert.java#L25"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java",
+      "line": 18,
+      "text": "private static final String NET = \"com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java",
+      "line": 19,
+      "text": "private static final String FLIGHT = \"com.verr1.taov.blocks.ai_flight.AIFlightBlockEntity\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java#L19"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java",
+      "line": 20,
+      "text": "private static final String AIR = \"com.verr1.taov.blocks.ai_air.AIAirBlockEntity\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java#L20"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java",
+      "line": 21,
+      "text": "private static final String MANAGER = \"com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java#L21"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java",
+      "line": 22,
+      "text": "private static final String WEAPON = \"com.verr1.taov.blocks.ai_air_weapon.AIWeaponBlockEntity\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java#L22"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java",
+      "line": 23,
+      "text": "private static final String WEAPON_EX = \"com.verr1.taov.experimental_ai.weapon.block.ExperimentalAIWeaponBlockEntity\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java#L23"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java",
+      "line": 24,
+      "text": "private static final String WEAPON_ENUM = \"com.verr1.taov.blocks.ai_air_weapon.AIWeaponEnum\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java#L24"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java",
+      "line": 25,
+      "text": "private static final String WEAPON_ENUM_EX = \"com.verr1.taov.experimental_ai.weapon.ui.ExperimentalAirWeaponType\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovTuneApply.java#L25"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/diag/hitch/HitchFrames.java",
+      "line": 22,
+      "text": "{\"com.verr1.taov.\", \"TAOV\"},",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/diag/hitch/HitchFrames.java#L22"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/diag/hitch/HitchFrames.java",
+      "line": 23,
+      "text": "{\"com.verr1.controlcraft.\", \"ControlCraft\"},",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/diag/hitch/HitchFrames.java#L23"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java",
+      "line": 43,
+      "text": "mathUtils = Class.forName(\"com.verr1.taov.util.TaovMathUtils\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java#L43"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java",
+      "line": 44,
+      "text": "tradeInfoStorage = Class.forName(\"com.verr1.taov.foundation.data.TaovTradeInfoStorage\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java#L44"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java",
+      "line": 45,
+      "text": "worldStatsStorage = Class.forName(\"com.verr1.taov.foundation.data.TaovWorldStatsStorage\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java#L45"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java",
+      "line": 46,
+      "text": "Class<?> tradeInfoData = Class.forName(\"com.verr1.taov.foundation.data.TaovTradeInfoData\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java#L46"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java",
+      "line": 47,
+      "text": "Class<?> worldStatsData = Class.forName(\"com.verr1.taov.foundation.data.TaovWorldStatsData\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/economy/TaovTradeBridge.java#L47"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 3,
+      "text": "import com.verr1.taov.experimental_island.domain.BuildingInstance;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 4,
+      "text": "import com.verr1.taov.experimental_island.domain.IslandId;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 5,
+      "text": "import com.verr1.taov.experimental_island.domain.IslandLifecycleStatus;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 6,
+      "text": "import com.verr1.taov.experimental_island.domain.IslandState;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 7,
+      "text": "import com.verr1.taov.experimental_island.domain.runtime.AirportRuntimeState;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L7"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 8,
+      "text": "import com.verr1.taov.experimental_island.domain.runtime.FactoryRuntimeState;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L8"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 9,
+      "text": "import com.verr1.taov.experimental_island.domain.runtime.HarborRuntimeState;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L9"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 10,
+      "text": "import com.verr1.taov.experimental_island.domain.runtime.ShipyardRuntimeState;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L10"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 11,
+      "text": "import com.verr1.taov.experimental_island.gameplay.IslandIndustryKind;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L11"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 12,
+      "text": "import com.verr1.taov.experimental_island.runtime.IslandLevelRuntime;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L12"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 13,
+      "text": "import com.verr1.taov.foundation.data.islands.IslandCargo;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L13"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 14,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovFactionData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L14"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 15,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovFactionStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L15"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 16,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L16"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 17,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 18,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.AirportBuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 19,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.BuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L19"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 20,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.HarborBuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L20"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 21,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.IndustrialBuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L21"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 22,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.IndustryType;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L22"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 23,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.MinerBuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L23"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 24,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.ShipdockBuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L24"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 25,
+      "text": "import com.verr1.taov.foundation.data.islands.relation.IslandPlayerRelationData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L25"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 26,
+      "text": "import com.verr1.taov.foundation.island.shipdock.IslandShipdockUnit;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L26"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 27,
+      "text": "import com.verr1.taov.foundation.type.world.IslandStatus;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L27"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 28,
+      "text": "import com.verr1.taov.util.TaovIslandUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L28"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/AiIslandOps.java",
+      "line": 29,
+      "text": "import com.verr1.taov.util.TaovTeamUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/AiIslandOps.java#L29"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandMineHook.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandMineHook.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandMineHook.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandMineHook.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandMineHook.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.BuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandMineHook.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandMineHook.java",
+      "line": 6,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.MinerBuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandMineHook.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandMineHook.java",
+      "line": 7,
+      "text": "import com.verr1.taov.util.TaovTradeUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandMineHook.java#L7"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandStructureRestore.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandStructureRestore.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.harbor_shop.HarborShopOffersV1;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.IndustryType;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java",
+      "line": 6,
+      "text": "import com.verr1.taov.util.TaovIslandUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java",
+      "line": 65,
+      "text": "com.verr1.taov.foundation.data.islands.TaovIslandStatsStorage.get(sl).setDirty();",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/island/IslandTradeCenterHook.java#L65"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/magazine/MagazineShipSide.java",
+      "line": 6,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/magazine/MagazineShipSide.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/magazine/MagazineTaovBridgeInner.java",
+      "line": 3,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/magazine/MagazineTaovBridgeInner.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCameraClientChunkCacheExtension.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.foundation.camera.CameraClientChunkCacheExtension;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCameraClientChunkCacheExtension.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcBlockSyncTracking.java",
+      "line": 17,
+      "text": "\"com.verr1.controlcraft.content.blocks.camera.CameraBlockEntity\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcBlockSyncTracking.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcBlockSyncTracking.java",
+      "line": 18,
+      "text": "\"com.verr1.controlcraft.content.blocks.slider.AbstractSlider\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcBlockSyncTracking.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcBlockSyncTracking.java",
+      "line": 19,
+      "text": "\"com.verr1.controlcraft.content.blocks.propeller.PropellerBlockEntity\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcBlockSyncTracking.java#L19"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcBlockSyncTracking.java",
+      "line": 20,
+      "text": "\"com.verr1.controlcraft.content.blocks.jet.JetRudderBlockEntity\"",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcBlockSyncTracking.java#L20"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcFieldSyncTracking.java",
+      "line": 18,
+      "text": "@Mixin(targets = \"com.verr1.controlcraft.foundation.network.sync.ClientboundFieldSyncHandler\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcFieldSyncTracking.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcNetworkHandlerTracking.java",
+      "line": 18,
+      "text": "@Mixin(targets = \"com.verr1.controlcraft.foundation.network.handler.NetworkHandler\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcNetworkHandlerTracking.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcPlantGetter.java",
+      "line": 16,
+      "text": "@Mixin(targets = \"com.verr1.controlcraft.foundation.cimulink.game.PlantGetter\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinCcPlantGetter.java#L16"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java",
+      "line": 17,
+      "text": "@Mixin(targets = \"com.verr1.controlcraft.content.links.computer.ComputerServerLua\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java",
+      "line": 23,
+      "text": "method = \"fromCode(Lcom/verr1/controlcraft/content/links/computer/lua/IComputerServerContext;Ljava/lang/String;)Lcom/verr1/controlcraft/content/links/computer/ComputerServerLua;\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java#L23"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java",
+      "line": 32,
+      "text": "method = \"fromCode(Lcom/verr1/controlcraft/content/links/computer/lua/IComputerServerContext;Ljava/lang/String;)Lcom/verr1/controlcraft/content/links/computer/ComputerServerLua;\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java#L32"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java",
+      "line": 41,
+      "text": "method = \"fromCode(Lcom/verr1/controlcraft/content/links/computer/lua/IComputerServerContext;Ljava/lang/String;)Lcom/verr1/controlcraft/content/links/computer/ComputerServerLua;\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java#L41"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java",
+      "line": 44,
+      "text": "target = \"Lcom/verr1/controlcraft/foundation/cimulink/core/components/lua/CimulinkLua;loadLuaML(Lorg/luaj/vm2/Globals;)V\"),",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar.java#L44"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java",
+      "line": 16,
+      "text": "@Mixin(targets = \"com.verr1.controlcraft.content.links.computer.ComputerServerLua\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java#L16"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java",
+      "line": 22,
+      "text": "method = \"fromCode(Lcom/verr1/controlcraft/content/links/computer/lua/IComputerServerContext;Ljava/lang/String;IJJ)Lcom/verr1/controlcraft/content/links/computer/ComputerServerLua;\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java#L22"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java",
+      "line": 31,
+      "text": "method = \"fromCode(Lcom/verr1/controlcraft/content/links/computer/lua/IComputerServerContext;Ljava/lang/String;IJJ)Lcom/verr1/controlcraft/content/links/computer/ComputerServerLua;\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java#L31"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java",
+      "line": 40,
+      "text": "method = \"fromCode(Lcom/verr1/controlcraft/content/links/computer/lua/IComputerServerContext;Ljava/lang/String;IJJ)Lcom/verr1/controlcraft/content/links/computer/ComputerServerLua;\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java#L40"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java",
+      "line": 43,
+      "text": "target = \"Lcom/verr1/controlcraft/foundation/cimulink/core/components/lua/CimulinkLua;loadLuaML(Lorg/luaj/vm2/Globals;)V\"),",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinComputerServerLuaRadar25.java#L43"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinControlCraftExecutorSafeTick.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.foundation.api.operatable.Executable;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinControlCraftExecutorSafeTick.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinControlCraftExecutorSafeTick.java",
+      "line": 4,
+      "text": "import com.verr1.controlcraft.foundation.executor.Executor;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinControlCraftExecutorSafeTick.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinControlCraftExecutorSafeTick.java",
+      "line": 20,
+      "text": "target = \"Lcom/verr1/controlcraft/foundation/api/operatable/Executable;run()V\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinControlCraftExecutorSafeTick.java#L20"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinOnShipCombatMass.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.content.blocks.OnShipBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinOnShipCombatMass.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinPhysShipWrapperForceScale.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.foundation.vsapi.PhysShipWrapper;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinPhysShipWrapperForceScale.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 35,
+      "text": "\"com/verr1/taov/blocks/player_helm/PlayerHelmBlockEntity.class\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L35"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 41,
+      "text": "return resourcePresent(\"com/verr1/taov/experimental_naval/weapon/big_cannon/ExperimentalBigCannonControllerBlockEntity.class\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L41"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 45,
+      "text": "return resourcePresent(\"com/verr1/taov/TaovMod.class\")",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L45"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 46,
+      "text": "|| resourcePresent(\"com/verr1/taov/blocks/cannon_control/big_cannon/AIBigCannonControllerBlockEntity.class\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L46"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 50,
+      "text": "\"com/verr1/controlcraft/foundation/camera/CameraClientChunkCacheExtension.class\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L50"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 54,
+      "text": "\"com/verr1/controlcraft/content/links/computer/lua/libs/ServerPlantLib.class\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L54"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 58,
+      "text": "\"com/verr1/controlcraft/content/links/computer/ComputerServerLua.class\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L58"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 61,
+      "text": "return resourcePresent(\"com/verr1/controlcraft/foundation/cimulink/game/PlantGetter.class\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L61"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 67,
+      "text": "String sync = \"com/verr1/controlcraft/foundation/network/sync/ClientboundFieldSyncHandler.class\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L67"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 74,
+      "text": "String nh = \"com/verr1/controlcraft/foundation/network/handler/NetworkHandler.class\";",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L74"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java",
+      "line": 81,
+      "text": "return resourcePresent(\"com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.class\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/RadarMixinPlugin.java#L81"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.ai.context.air.IAirParamsContext;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.vs.IPhysObject;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.vs.attachments.AIAirForceInducer;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java",
+      "line": 6,
+      "text": "import com.verr1.taov.foundation.vs.contexts.LogicalAir;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java",
+      "line": 43,
+      "text": "target = \"Lcom/verr1/taov/foundation/vs/attachments/AIAirForceInducer;wm(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Lorg/joml/Quaterniondc;Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;)D\"",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIAirHoverYaw.java#L43"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIBigCannonTargeting.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.cannon_control.big_cannon.AIBigCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIBigCannonTargeting.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIBigCannonTargeting.java",
+      "line": 4,
+      "text": "import com.verr1.taov.util.VariableTicker;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIBigCannonTargeting.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerArenaKeep.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerArenaKeep.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerClearItems.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerClearItems.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.battles.AIDestroyType;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java",
+      "line": 6,
+      "text": "import com.verr1.taov.util.TaovAISpawningUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java",
+      "line": 49,
+      "text": "target = \"Lcom/verr1/taov/blocks/ai_manager/AIManagerBlockEntity;mass()D\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java#L49"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java",
+      "line": 63,
+      "text": "target = \"Lcom/verr1/controlcraft/content/blocks/OnShipBlockEntity;mass()D\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java#L63"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java",
+      "line": 77,
+      "text": "target = \"Lcom/verr1/taov/blocks/ai_manager/AIManagerBlockEntity;mass()D\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java#L77"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java",
+      "line": 91,
+      "text": "target = \"Lcom/verr1/controlcraft/content/blocks/OnShipBlockEntity;mass()D\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerCombatMass.java#L91"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerDestroyNote.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerDestroyNote.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerDestroyNote.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.battles.AIDestroyType;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerDestroyNote.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerFarKeep.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerFarKeep.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIPoolArenaKeep.java",
+      "line": 3,
+      "text": "import com.verr1.taov.unstable.management.AIPool;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIPoolArenaKeep.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIPoolDiscardNoDrops.java",
+      "line": 3,
+      "text": "import com.verr1.taov.unstable.management.AIPool;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIPoolDiscardNoDrops.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIServerSchematics.java",
+      "line": 3,
+      "text": "import com.verr1.taov.unstable.data.schematic.AIServerSchematics;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIServerSchematics.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAutoPlayerCannonTargeting.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.cannon_control.auto_player_cannon.AutoPlayerCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAutoPlayerCannonTargeting.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinBinderToolTelLink.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.utils.SerializeUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinBinderToolTelLink.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinBinderToolTelLink.java",
+      "line": 4,
+      "text": "import com.verr1.taov.items.binder_tool.BinderToolItem;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinBinderToolTelLink.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinBinderToolTelLink.java",
+      "line": 5,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinBinderToolTelLink.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerBlockItemLink.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.utils.SerializeUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerBlockItemLink.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerBlockItemLink.java",
+      "line": 4,
+      "text": "import com.verr1.taov.blocks.cannon_control.CannonControllerBlockItem;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerBlockItemLink.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerBlockItemLink.java",
+      "line": 5,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerBlockItemLink.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerScopeHold.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.cannon_control.CannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerScopeHold.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerScopeHold.java",
+      "line": 4,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerScopeHold.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerScopeHold.java",
+      "line": 19,
+      "text": "@Mixin(targets = \"com.verr1.taov.blocks.cannon_control.CannonControllerBlockEntity\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerScopeHold.java#L19"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerTelDrive.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.foundation.data.ShipPhysics;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerTelDrive.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerTelDrive.java",
+      "line": 4,
+      "text": "import com.verr1.taov.blocks.cannon_control.CannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerTelDrive.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerTelDrive.java",
+      "line": 5,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonControllerTelDrive.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java",
+      "line": 24,
+      "text": "@Mixin(targets = \"com.verr1.taov.items.economy_daily.EconomyDailyScreen\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java#L24"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java",
+      "line": 31,
+      "text": "target = \"Lcom/verr1/taov/util/TaovGUIUtil;drawGraph(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/gui/GuiGraphics;IIII)V\"",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java#L31"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java",
+      "line": 61,
+      "text": "target = \"Lcom/verr1/taov/util/TaovGUIUtil;drawStringWrappedSized(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;Ljava/util/List;IIIFI)V\"",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java#L61"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java",
+      "line": 107,
+      "text": "Class<?> util = Class.forName(\"com.verr1.taov.util.TaovGUIUtil\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java#L107"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java",
+      "line": 120,
+      "text": "Class<?> util = Class.forName(\"com.verr1.taov.util.TaovGUIUtil\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinEconomyDailyFigure.java#L120"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinExperimentalBigCannonGasAim.java",
+      "line": 3,
+      "text": "import com.verr1.taov.experimental_naval.weapon.big_cannon.ExperimentalBigCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinExperimentalBigCannonGasAim.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinExperimentalBigCannonGasAim.java",
+      "line": 4,
+      "text": "import com.verr1.taov.util.VariableTicker;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinExperimentalBigCannonGasAim.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinIslandStatusScreenMiner.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.BuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinIslandStatusScreenMiner.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinIslandStatusScreenMiner.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.MinerBuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinIslandStatusScreenMiner.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinIslandStatusScreenMiner.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.island.gui.IslandStatusScreen;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinIslandStatusScreenMiner.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinMinerBuildingData.java",
+      "line": 11,
+      "text": "@Mixin(targets = \"com.verr1.taov.foundation.data.islands.buildings.MinerBuildingData\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinMinerBuildingData.java#L11"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinMinerResourceType.java",
+      "line": 11,
+      "text": "@Mixin(targets = \"com.verr1.taov.foundation.data.islands.buildings.MinerResourceType\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinMinerResourceType.java#L11"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerCannonScheduleAimHold.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.cannon_control.player_cannon_control.PlayerCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerCannonScheduleAimHold.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerCannonScheduleAimHold.java",
+      "line": 4,
+      "text": "import com.verr1.taov.util.VariableTicker;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerCannonScheduleAimHold.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmGyroTarget.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.foundation.vsapi.PhysShipWrapper;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmGyroTarget.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmGyroTarget.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.vs.attachments.PlayerHelmForceInducer;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmGyroTarget.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmGyroTarget.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.vs.contexts.LogicalPlayerHelm;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmGyroTarget.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.foundation.vsapi.PhysShipWrapper;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.vs.attachments.PlayerHelmForceInducer;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.vs.contexts.LogicalPlayerHelm;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java",
+      "line": 6,
+      "text": "import com.verr1.taov.util.TaovMinecraftUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java",
+      "line": 31,
+      "text": "target = \"Lcom/verr1/taov/util/TaovMinecraftUtils;computeCoupled(DDD)D\"",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinPlayerHelmUncouplePivot.java#L31"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiBaseBvr.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.TaovAIBase;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiBaseBvr.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiCannonWeather.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.cannon_control.big_cannon.AIBigCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiCannonWeather.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiCannonWeather.java",
+      "line": 4,
+      "text": "import com.verr1.taov.util.VariableTicker;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiCannonWeather.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAirTargeter.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.ai_air.TaovAirTargeter;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAirTargeter.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSafeSpot.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.data.TaovSafeSpotStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSafeSpot.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSafeSpot.java",
+      "line": 18,
+      "text": "@Mixin(targets = \"com.verr1.taov.util.TaovAISpawningUtils\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSafeSpot.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSpawnBoost.java",
+      "line": 3,
+      "text": "import com.verr1.taov.workers.ShipGenerator;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSpawnBoost.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSpawnBoost.java",
+      "line": 26,
+      "text": "target = \"Lcom/verr1/taov/workers/ShipGenerator;generationGap:I\"),",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSpawnBoost.java#L26"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSpawnBoost.java",
+      "line": 40,
+      "text": "target = \"Lcom/verr1/taov/workers/ShipGenerator;playersPerAI:I\"),",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovAiSpawnBoost.java#L40"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovBattleDestruction.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.data.battles.AIDestroyType;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovBattleDestruction.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovBattleDestruction.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovBattleDestruction.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovBattleDestruction.java",
+      "line": 5,
+      "text": "import com.verr1.taov.util.TaovBattleUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovBattleDestruction.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovExpCannonWeather.java",
+      "line": 3,
+      "text": "import com.verr1.taov.experimental_naval.weapon.big_cannon.ExperimentalBigCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovExpCannonWeather.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovExpCannonWeather.java",
+      "line": 4,
+      "text": "import com.verr1.taov.util.VariableTicker;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovExpCannonWeather.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovFloaterZeroMass.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.vs.attachments.FloaterAttachment;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovFloaterZeroMass.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHelmPendulumWeather.java",
+      "line": 30,
+      "text": "@Mixin(targets = \"com.verr1.taov.blocks.player_helm.PlayerHelmBlockEntity\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHelmPendulumWeather.java#L30"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.data.TaovPlayerStatsData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.battles.BattleType;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.data.battles.TaovBattleData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java",
+      "line": 6,
+      "text": "import com.verr1.taov.util.TaovAISpawningUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java",
+      "line": 7,
+      "text": "import com.verr1.taov.workers.ShipGenerator;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java#L7"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java",
+      "line": 30,
+      "text": "target = \"Lcom/verr1/taov/util/TaovAISpawningUtils;filterVehicleFromBattleType(Lcom/verr1/taov/foundation/data/battles/BattleType;Ljava/util/List;)Ljava/util/List;\"),",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovHighScoreAir.java#L30"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovIslandUtilsMineHook.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovIslandUtilsMineHook.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovIslandUtilsMineHook.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.BuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovIslandUtilsMineHook.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovIslandUtilsMineHook.java",
+      "line": 17,
+      "text": "@Mixin(targets = \"com.verr1.taov.util.TaovIslandUtils\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovIslandUtilsMineHook.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovIslandUtilsMineHook.java",
+      "line": 26,
+      "text": "method = \"boostBuildingWithBM(Lcom/verr1/taov/foundation/data/islands/buildings/BuildingData;Lcom/verr1/taov/foundation/data/islands/TaovIslandStatsData;I)V\",",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovIslandUtilsMineHook.java#L26"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovNavalTargeter.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.ai_naval.TaovNavalTargeter;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovNavalTargeter.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovNavalTargeter.java",
+      "line": 4,
+      "text": "import com.verr1.taov.util.VariableTicker;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovNavalTargeter.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovNavalTargeter.java",
+      "line": 275,
+      "text": "\"com.verr1.taov.blocks.cannon_control.big_cannon.AIBigCannonControllerBlockEntity\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTaovNavalTargeter.java#L275"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTradeCenterCustomOutputs.java",
+      "line": 3,
+      "text": "import com.verr1.taov.blocks.harbor_shop.HarborShopOffersV1;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTradeCenterCustomOutputs.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTradeCenterCustomOutputs.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.islands.relation.FactionPreference;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTradeCenterCustomOutputs.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinTradeCenterCustomOutputs.java",
+      "line": 18,
+      "text": "@Mixin(targets = \"com.verr1.taov.blocks.island_buildings.trade_center.TradeCenterBlockEntity\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinTradeCenterCustomOutputs.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinVaultClaimerMineNbt.java",
+      "line": 3,
+      "text": "import com.verr1.taov.util.TaovTradeUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinVaultClaimerMineNbt.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinVaultClaimerMineNbt.java",
+      "line": 14,
+      "text": "@Mixin(targets = \"com.verr1.taov.blocks.vault_claimer.VaultClaimerBlockEntity\", remap = false)",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinVaultClaimerMineNbt.java#L14"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinVaultClaimerMineNbt.java",
+      "line": 26,
+      "text": "target = \"Lcom/verr1/taov/util/TaovTradeUtils;registryNameToStacks(Ljava/lang/String;I)Ljava/util/List;\"",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/mixin/taov/MixinVaultClaimerMineNbt.java#L26"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/AiCombatMass.java",
+      "line": 381,
+      "text": "Class<?> clz = Class.forName(\"com.verr1.taov.unstable.AIServer\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/AiCombatMass.java#L381"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/EmpPulseTracker.java",
+      "line": 195,
+      "text": "taovHelmClass = Class.forName(\"com.verr1.taov.blocks.player_helm.PlayerHelmBlockEntity\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/EmpPulseTracker.java#L195"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/EmpPulseTracker.java",
+      "line": 196,
+      "text": "taovContextClass = Class.forName(\"com.verr1.taov.blocks.player_helm.PlayerHelmControlContext\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/EmpPulseTracker.java#L196"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovHitCredit.java",
+      "line": 123,
+      "text": "Class<?> tracker = Class.forName(\"com.verr1.taov.misc.track.ProjectileTracker\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovHitCredit.java#L123"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovHitCredit.java",
+      "line": 132,
+      "text": "Class<?> server = Class.forName(\"com.verr1.taov.misc.track.ProjectileTrackerServer\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovHitCredit.java#L132"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovHitCredit.java",
+      "line": 135,
+      "text": "Class<?> teams = Class.forName(\"com.verr1.taov.util.TaovTeamUtils\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovHitCredit.java#L135"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovHitCredit.java",
+      "line": 137,
+      "text": "Class<?> clock = Class.forName(\"com.verr1.taov.workers.TimeCache\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovHitCredit.java#L137"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.data.TaovPlayerStatsData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 4,
+      "text": "import com.verr1.taov.foundation.data.TaovPlayerStatsStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 5,
+      "text": "import com.verr1.taov.foundation.data.TaovTeamVaultData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 6,
+      "text": "import com.verr1.taov.foundation.data.TaovTeamVaultStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 7,
+      "text": "import com.verr1.taov.foundation.data.battles.AIDestroyType;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L7"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 8,
+      "text": "import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L8"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 9,
+      "text": "import com.verr1.taov.foundation.data.battles.TaovBattleData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L9"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 10,
+      "text": "import com.verr1.taov.foundation.data.battles.TaovBattleStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L10"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 11,
+      "text": "import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L11"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 12,
+      "text": "import com.verr1.taov.blocks.ai_spawner.AIVehicleUnitList;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L12"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 13,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L13"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 14,
+      "text": "import com.verr1.taov.foundation.data.islands.TaovIslandStatsStorage;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L14"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 15,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.BuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L15"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 16,
+      "text": "import com.verr1.taov.foundation.data.islands.buildings.HarborBuildingData;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L16"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 17,
+      "text": "import com.verr1.taov.foundation.island.shipdock.IslandShipdockUnit;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 18,
+      "text": "import com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 19,
+      "text": "import com.verr1.taov.util.TaovAISpawningUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L19"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 20,
+      "text": "import com.verr1.taov.util.TaovBattleUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L20"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 21,
+      "text": "import com.verr1.taov.util.TaovTeamUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L21"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 374,
+      "text": "Class.forName(\"com.verr1.taov.network.TaovNetworks\")",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L374"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 594,
+      "text": "Class<?> utils = Class.forName(\"com.verr1.taov.util.TaovIslandUtils\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L594"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 635,
+      "text": "Class<?> storeCls = Class.forName(\"com.verr1.taov.foundation.data.TaovTeamShipdockStorage\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L635"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 642,
+      "text": "Object cfg = Class.forName(\"com.verr1.taov.Config\").getField(\"MAX_TEAM_SHIPDOCK\").get(null);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L642"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 718,
+      "text": "Class<?> storeCls = Class.forName(\"com.verr1.taov.foundation.data.islands.TaovFactionStorage\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L718"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 730,
+      "text": "Class<?> storeCls = Class.forName(\"com.verr1.taov.foundation.data.islands.TaovFactionStorage\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L730"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 741,
+      "text": "Class<?> runtimeCls = Class.forName(\"com.verr1.taov.experimental_island.runtime.IslandLevelRuntime\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L741"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 773,
+      "text": "Object status = enumValue(\"com.verr1.taov.experimental_island.domain.IslandLifecycleStatus\", \"RECOVERING\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L773"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+      "line": 871,
+      "text": "Class<?> mgrCls = Class.forName(\"com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java#L871"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/navalfc/NavalFcSlewBridgeInner.java",
+      "line": 3,
+      "text": "import com.verr1.controlcraft.foundation.data.ShipPhysics;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/navalfc/NavalFcSlewBridgeInner.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/navalfc/NavalFcSlewBridgeInner.java",
+      "line": 4,
+      "text": "import com.verr1.taov.blocks.cannon_control.player_cannon_control.PlayerCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/navalfc/NavalFcSlewBridgeInner.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/navalfc/NavalFcSlewBridgeInner.java",
+      "line": 5,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/navalfc/NavalFcSlewBridgeInner.java#L5"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/navalfc/NavalFcSlewBridgeInner.java",
+      "line": 6,
+      "text": "import com.verr1.taov.util.VariableTicker;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/navalfc/NavalFcSlewBridgeInner.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java",
+      "line": 78,
+      "text": "Class<?> storageCl = Class.forName(\"com.verr1.taov.foundation.data.TaovWorldStatsStorage\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java#L78"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java",
+      "line": 81,
+      "text": "Class<?> entryCl = Class.forName(\"com.verr1.taov.items.economy_daily.NewsEntry\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java#L81"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java",
+      "line": 175,
+      "text": "Class<?> teamUtils = Class.forName(\"com.verr1.taov.util.TaovTeamUtils\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java#L175"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java",
+      "line": 177,
+      "text": "Object playerData = storageGetOrCreate(\"com.verr1.taov.foundation.data.TaovPlayerStatsStorage\", level, key);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java#L177"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java",
+      "line": 178,
+      "text": "Object worldData = storageGetOrCreateLong(\"com.verr1.taov.foundation.data.TaovWorldStatsStorage\", level, 0L);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java#L178"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java",
+      "line": 179,
+      "text": "Object missions = storageGetOrCreate(\"com.verr1.taov.foundation.data.TaovMissionStorage\", level, key);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java#L179"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java",
+      "line": 180,
+      "text": "Object teamStats = storageGetOrCreate(\"com.verr1.taov.foundation.data.TaovTeamStatisticsStorage\", level, key);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java#L180"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java",
+      "line": 181,
+      "text": "Class<?> net = Class.forName(\"com.verr1.taov.network.TaovNetworks\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java#L181"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java",
+      "line": 218,
+      "text": "Class<?> storageCl = Class.forName(\"com.verr1.taov.foundation.data.TaovWorldStatsStorage\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/newspaper/TaovNewsBridge.java#L218"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelBlockEntity.java",
+      "line": 9,
+      "text": "import com.verr1.taov.mixinduck.ICannonAccess;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelBlockEntity.java#L9"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelGunner.java",
+      "line": 4,
+      "text": "import com.verr1.taov.blocks.cannon_control.player_cannon_control.PlayerCannonControllerBlockEntity;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelGunner.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ship/AirshipForceBus.java",
+      "line": 217,
+      "text": "Class<?> clz = Class.forName(\"com.verr1.taov.foundation.vs.attachments.PlayerHelmForceInducer\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ship/AirshipForceBus.java#L217"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/ship/ShipBridgeControls.java",
+      "line": 168,
+      "text": "taovHelmClass = Class.forName(\"com.verr1.taov.blocks.player_helm.PlayerHelmBlockEntity\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/ship/ShipBridgeControls.java#L168"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/shipyard/MyshipPhysDebugLog.java",
+      "line": 35,
+      "text": "Class<?> attClz = Class.forName(\"com.verr1.taov.foundation.vs.attachments.FloaterAttachment\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/shipyard/MyshipPhysDebugLog.java#L35"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/shipyard/MyshipPhysDebugLog.java",
+      "line": 47,
+      "text": "Class<?> attClz = Class.forName(\"com.verr1.taov.foundation.vs.attachments.FloaterAttachment\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/shipyard/MyshipPhysDebugLog.java#L47"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/shipyard/TaovHarborPriceLookup.java",
+      "line": 242,
+      "text": "Class<?> list = Class.forName(\"com.verr1.taov.blocks.harbor_shop.HarborShopOfferList\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/shipyard/TaovHarborPriceLookup.java#L242"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+      "line": 16,
+      "text": "import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java#L16"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+      "line": 17,
+      "text": "import com.verr1.taov.blocks.ai_spawner.AIVehicleUnitList;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java#L17"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+      "line": 18,
+      "text": "import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java#L18"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+      "line": 19,
+      "text": "import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java#L19"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+      "line": 20,
+      "text": "import com.verr1.taov.unstable.management.AISpawnResult;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java#L20"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+      "line": 21,
+      "text": "import com.verr1.taov.util.TaovAISpawningUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java#L21"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+      "line": 6,
+      "text": "import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java#L6"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+      "line": 7,
+      "text": "import com.verr1.taov.blocks.ai_spawner.AIVehicleUnitList;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java#L7"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+      "line": 8,
+      "text": "import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java#L8"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+      "line": 9,
+      "text": "import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java#L9"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+      "line": 10,
+      "text": "import com.verr1.taov.unstable.management.AISpawnResult;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java#L10"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+      "line": 11,
+      "text": "import com.verr1.taov.util.TaovAISpawningUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java#L11"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+      "line": 533,
+      "text": "Class<?> netClz = Class.forName(\"com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java#L533"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+      "line": 537,
+      "text": "Object addr = Class.forName(\"com.verr1.taov.util.TaovAISpawningUtils\").getField(\"AI_INFO\").get(null);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java#L537"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeZoneOps.java",
+      "line": 813,
+      "text": "Class<?> storeClz = Class.forName(\"com.verr1.taov.foundation.data.TaovSafeSpotStorage\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeZoneOps.java#L813"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/strike/StrikeZoneOps.java",
+      "line": 825,
+      "text": "Class<?> islClz = Class.forName(\"com.verr1.taov.foundation.data.islands.TaovIslandStatsStorage\");",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/strike/StrikeZoneOps.java#L825"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/vs2/TaovControlLoadGovernor.java",
+      "line": 94,
+      "text": "playerHelmClz = Class.forName(\"com.verr1.taov.blocks.player_helm.PlayerHelmBlockEntity\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/vs2/TaovControlLoadGovernor.java#L94"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/vs2/TaovControlLoadGovernor.java",
+      "line": 95,
+      "text": "playerCtxClz = Class.forName(\"com.verr1.taov.blocks.player_helm.PlayerHelmControlContext\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/vs2/TaovControlLoadGovernor.java#L95"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/vs2/TaovControlLoadGovernor.java",
+      "line": 103,
+      "text": "aiHelmClz = Class.forName(\"com.verr1.taov.blocks.ai_helm.AIHelmBlockEntity\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/vs2/TaovControlLoadGovernor.java#L103"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/vs2/TaovControlLoadGovernor.java",
+      "line": 104,
+      "text": "aiCtxClz = Class.forName(\"com.verr1.taov.blocks.ai_helm.HelmControlContext\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/vs2/TaovControlLoadGovernor.java#L104"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/vs2/TaovHelmPenaltyFix.java",
+      "line": 59,
+      "text": "taovHelmClass = Class.forName(\"com.verr1.taov.blocks.player_helm.PlayerHelmBlockEntity\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/vs2/TaovHelmPenaltyFix.java#L59"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/vs2/TaovHelmPenaltyFix.java",
+      "line": 60,
+      "text": "taovContextClass = Class.forName(\"com.verr1.taov.blocks.player_helm.PlayerHelmControlContext\", true, cl);",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/vs2/TaovHelmPenaltyFix.java#L60"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/wreck/AiWreckOps.java",
+      "line": 3,
+      "text": "import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/wreck/AiWreckOps.java#L3"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/wreck/AiWreckOps.java",
+      "line": 4,
+      "text": "import com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/wreck/AiWreckOps.java#L4"
+    },
+    {
+      "file": "src/main/java/com/yourname/radaraddon/wreck/AiWreckOps.java",
+      "line": 5,
+      "text": "import com.verr1.taov.util.TaovAISpawningUtils;",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/89a24a4697c8a2ae7a2dc9cde2f86053e75cdc29/src/main/java/com/yourname/radaraddon/wreck/AiWreckOps.java#L5"
+    }
+  ],
+  "registered_mixins": [
+    "taov.MixinAIBigCannonTargeting",
+    "taov.MixinTaovAiCannonWeather",
+    "taov.MixinExperimentalBigCannonGasAim",
+    "taov.MixinTaovExpCannonWeather",
+    "taov.MixinAutoPlayerCannonTargeting",
+    "taov.MixinTaovNavalTargeter",
+    "taov.MixinTaovAirTargeter",
+    "taov.MixinAIManagerArenaKeep",
+    "taov.MixinAIManagerFarKeep",
+    "taov.MixinAIManagerDestroyNote",
+    "taov.MixinAIServerSchematics",
+    "taov.MixinAIManagerCombatMass",
+    "taov.MixinAIManagerClearItems",
+    "taov.MixinAIPoolArenaKeep",
+    "taov.MixinAIPoolDiscardNoDrops",
+    "taov.MixinPlayerHelmGyroTarget",
+    "taov.MixinPlayerHelmUncouplePivot",
+    "taov.MixinAIAirHoverYaw",
+    "taov.MixinTaovHelmPendulumWeather",
+    "taov.MixinPlayerCannonScheduleAimHold",
+    "taov.MixinCannonControllerScopeHold",
+    "taov.MixinTaovFloaterZeroMass",
+    "controlcraft.MixinControlCraftExecutorSafeTick",
+    "controlcraft.MixinPhysShipWrapperForceScale",
+    "controlcraft.MixinOnShipCombatMass",
+    "controlcraft.MixinCcPlantGetter",
+    "controlcraft.MixinComputerServerLuaRadar",
+    "controlcraft.MixinComputerServerLuaRadar25",
+    "controlcraft.MixinCcFieldSyncTracking",
+    "controlcraft.MixinCcNetworkHandlerTracking",
+    "controlcraft.MixinCcBlockSyncTracking",
+    "taov.MixinCannonMountRackControl",
+    "taov.MixinCannonControllerTelDrive",
+    "taov.MixinCannonControllerBlockItemLink",
+    "taov.MixinBinderToolTelLink",
+    "taov.MixinTaovAiSafeSpot",
+    "taov.MixinTradeCenterCustomOutputs",
+    "taov.MixinMinerBuildingData",
+    "taov.MixinMinerResourceType",
+    "taov.MixinTaovIslandUtilsMineHook",
+    "taov.MixinVaultClaimerMineNbt",
+    "taov.MixinTaovBattleDestruction",
+    "taov.MixinTaovAiSpawnBoost",
+    "taov.MixinTaovHighScoreAir",
+    "taov.MixinTaovAiBaseBvr",
+    "controlcraft.MixinCameraClientChunkCacheExtension",
+    "taov.MixinIslandStatusScreenMiner",
+    "taov.MixinEconomyDailyFigure"
+  ]
+}

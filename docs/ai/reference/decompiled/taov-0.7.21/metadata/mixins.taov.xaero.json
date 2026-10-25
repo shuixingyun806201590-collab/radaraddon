@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "plugin": "com.verr1.taov.compact.xaero.XaeroCompactMixinPlugin",
+  "refmap": "mixins.taov.refmap.json",
+  "mixins": [
+  ],
+  "package": "com.verr1.taov.compact.xaero.mixin",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "MixinGuiMap",
+    "MixinMinimapRenderer"
+  ]
+}

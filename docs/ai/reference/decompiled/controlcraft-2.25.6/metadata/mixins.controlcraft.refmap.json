@@ -1,0 +1,108 @@
+{
+  "mappings": {
+    "com/verr1/controlcraft/mixin/camera/MixinLevelRenderer": {
+      "setupRender": "Lnet/minecraft/client/renderer/LevelRenderer;m_194338_(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V"
+    },
+    "com/verr1/controlcraft/mixin/controlchair/MixinMouseHandler": {
+      "onPress": "Lnet/minecraft/client/MouseHandler;m_91530_(JIII)V",
+      "turnPlayer": "Lnet/minecraft/client/MouseHandler;m_91523_()V"
+    },
+    "com/verr1/controlcraft/mixin/controlchair/MixinKeyboardHandler": {
+      "keyPress": "Lnet/minecraft/client/KeyboardHandler;m_90893_(JIIII)V"
+    },
+    "com/verr1/controlcraft/mixin/qol/MixinTrackedEntity": {
+      "updatePlayer": "Lnet/minecraft/server/level/ChunkMap$TrackedEntity;m_140497_(Lnet/minecraft/server/level/ServerPlayer;)V"
+    },
+    "com/verr1/controlcraft/mixin/MixinPlayer": {
+      "getBoundingBox": "Lnet/minecraft/world/entity/Entity;m_20191_()Lnet/minecraft/world/phys/AABB;"
+    },
+    "com/verr1/controlcraft/mixin/MixinEntity": {
+      "isCurrentlyGlowing": "Lnet/minecraft/world/entity/Entity;m_142038_()Z",
+      "tick": "Lnet/minecraft/world/entity/Entity;m_8119_()V"
+    },
+    "com/verr1/controlcraft/mixin/camera/MixinClientChunkCache": {
+      "drop": "Lnet/minecraft/client/multiplayer/ClientChunkCache;m_104455_(II)V",
+      "replaceWithPacketData": "Lnet/minecraft/client/multiplayer/ClientChunkCache;m_194116_(IILnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/nbt/CompoundTag;Ljava/util/function/Consumer;)Lnet/minecraft/world/level/chunk/LevelChunk;",
+      "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;": "Lnet/minecraft/client/multiplayer/ClientChunkCache;m_7587_(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;"
+    },
+    "com/verr1/controlcraft/mixin/tweak/MixinLocalPlayerMouseLockView": {
+      "getViewXRot": "Lnet/minecraft/client/player/LocalPlayer;m_5686_(F)F",
+      "getViewYRot": "Lnet/minecraft/client/player/LocalPlayer;m_5675_(F)F"
+    },
+    "com/verr1/controlcraft/mixin/accessor/MouseHandlerAccessor": {
+      "isMiddlePressed": "f_91505_:Z",
+      "isLeftPressed": "f_91504_:Z",
+      "isRightPressed": "f_91506_:Z"
+    },
+    "com/verr1/controlcraft/mixin/camera/MixinChunkMap": {
+      "Lnet/minecraft/core/SectionPos;x()I": "Lnet/minecraft/core/SectionPos;m_123170_()I",
+      "move(Lnet/minecraft/server/level/ServerPlayer;)V": "Lnet/minecraft/server/level/ChunkMap;m_140184_(Lnet/minecraft/server/level/ServerPlayer;)V",
+      "Lnet/minecraft/server/level/ServerPlayer;getLastSectionPos()Lnet/minecraft/core/SectionPos;": "Lnet/minecraft/server/level/ServerPlayer;m_8965_()Lnet/minecraft/core/SectionPos;",
+      "updateChunkTracking": "Lnet/minecraft/server/level/ChunkMap;m_183754_(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/ChunkPos;Lorg/apache/commons/lang3/mutable/MutableObject;ZZ)V",
+      "playerLoadedChunk": "Lnet/minecraft/server/level/ChunkMap;m_183760_(Lnet/minecraft/server/level/ServerPlayer;Lorg/apache/commons/lang3/mutable/MutableObject;Lnet/minecraft/world/level/chunk/LevelChunk;)V",
+      "getPlayers": "Lnet/minecraft/server/level/ChunkMap;m_183262_(Lnet/minecraft/world/level/ChunkPos;Z)Ljava/util/List;"
+    },
+    "com/verr1/controlcraft/mixin/camera/MixinChunkMap$TrackedEntity": {
+      "Lnet/minecraft/server/level/ServerPlayer;position()Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/server/level/ServerPlayer;m_20182_()Lnet/minecraft/world/phys/Vec3;",
+      "updatePlayer": "Lnet/minecraft/server/level/ChunkMap$TrackedEntity;m_140497_(Lnet/minecraft/server/level/ServerPlayer;)V"
+    },
+    "com/verr1/controlcraft/mixin/camera/MixinGameRenderer": {
+      "renderLevel": "Lnet/minecraft/client/renderer/GameRenderer;m_109089_(FJLcom/mojang/blaze3d/vertex/PoseStack;)V",
+      "Lnet/minecraft/client/renderer/LevelRenderer;prepareCullFrustum(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;Lorg/joml/Matrix4f;)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_253210_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;Lorg/joml/Matrix4f;)V"
+    }
+  },
+  "data": {
+    "searge": {
+      "com/verr1/controlcraft/mixin/camera/MixinLevelRenderer": {
+        "setupRender": "Lnet/minecraft/client/renderer/LevelRenderer;m_194338_(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V"
+      },
+      "com/verr1/controlcraft/mixin/controlchair/MixinMouseHandler": {
+        "onPress": "Lnet/minecraft/client/MouseHandler;m_91530_(JIII)V",
+        "turnPlayer": "Lnet/minecraft/client/MouseHandler;m_91523_()V"
+      },
+      "com/verr1/controlcraft/mixin/controlchair/MixinKeyboardHandler": {
+        "keyPress": "Lnet/minecraft/client/KeyboardHandler;m_90893_(JIIII)V"
+      },
+      "com/verr1/controlcraft/mixin/qol/MixinTrackedEntity": {
+        "updatePlayer": "Lnet/minecraft/server/level/ChunkMap$TrackedEntity;m_140497_(Lnet/minecraft/server/level/ServerPlayer;)V"
+      },
+      "com/verr1/controlcraft/mixin/MixinPlayer": {
+        "getBoundingBox": "Lnet/minecraft/world/entity/Entity;m_20191_()Lnet/minecraft/world/phys/AABB;"
+      },
+      "com/verr1/controlcraft/mixin/MixinEntity": {
+        "isCurrentlyGlowing": "Lnet/minecraft/world/entity/Entity;m_142038_()Z",
+        "tick": "Lnet/minecraft/world/entity/Entity;m_8119_()V"
+      },
+      "com/verr1/controlcraft/mixin/camera/MixinClientChunkCache": {
+        "drop": "Lnet/minecraft/client/multiplayer/ClientChunkCache;m_104455_(II)V",
+        "replaceWithPacketData": "Lnet/minecraft/client/multiplayer/ClientChunkCache;m_194116_(IILnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/nbt/CompoundTag;Ljava/util/function/Consumer;)Lnet/minecraft/world/level/chunk/LevelChunk;",
+        "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;": "Lnet/minecraft/client/multiplayer/ClientChunkCache;m_7587_(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;"
+      },
+      "com/verr1/controlcraft/mixin/tweak/MixinLocalPlayerMouseLockView": {
+        "getViewXRot": "Lnet/minecraft/client/player/LocalPlayer;m_5686_(F)F",
+        "getViewYRot": "Lnet/minecraft/client/player/LocalPlayer;m_5675_(F)F"
+      },
+      "com/verr1/controlcraft/mixin/accessor/MouseHandlerAccessor": {
+        "isMiddlePressed": "f_91505_:Z",
+        "isLeftPressed": "f_91504_:Z",
+        "isRightPressed": "f_91506_:Z"
+      },
+      "com/verr1/controlcraft/mixin/camera/MixinChunkMap": {
+        "Lnet/minecraft/core/SectionPos;x()I": "Lnet/minecraft/core/SectionPos;m_123170_()I",
+        "move(Lnet/minecraft/server/level/ServerPlayer;)V": "Lnet/minecraft/server/level/ChunkMap;m_140184_(Lnet/minecraft/server/level/ServerPlayer;)V",
+        "Lnet/minecraft/server/level/ServerPlayer;getLastSectionPos()Lnet/minecraft/core/SectionPos;": "Lnet/minecraft/server/level/ServerPlayer;m_8965_()Lnet/minecraft/core/SectionPos;",
+        "updateChunkTracking": "Lnet/minecraft/server/level/ChunkMap;m_183754_(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/ChunkPos;Lorg/apache/commons/lang3/mutable/MutableObject;ZZ)V",
+        "playerLoadedChunk": "Lnet/minecraft/server/level/ChunkMap;m_183760_(Lnet/minecraft/server/level/ServerPlayer;Lorg/apache/commons/lang3/mutable/MutableObject;Lnet/minecraft/world/level/chunk/LevelChunk;)V",
+        "getPlayers": "Lnet/minecraft/server/level/ChunkMap;m_183262_(Lnet/minecraft/world/level/ChunkPos;Z)Ljava/util/List;"
+      },
+      "com/verr1/controlcraft/mixin/camera/MixinChunkMap$TrackedEntity": {
+        "Lnet/minecraft/server/level/ServerPlayer;position()Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/server/level/ServerPlayer;m_20182_()Lnet/minecraft/world/phys/Vec3;",
+        "updatePlayer": "Lnet/minecraft/server/level/ChunkMap$TrackedEntity;m_140497_(Lnet/minecraft/server/level/ServerPlayer;)V"
+      },
+      "com/verr1/controlcraft/mixin/camera/MixinGameRenderer": {
+        "renderLevel": "Lnet/minecraft/client/renderer/GameRenderer;m_109089_(FJLcom/mojang/blaze3d/vertex/PoseStack;)V",
+        "Lnet/minecraft/client/renderer/LevelRenderer;prepareCullFrustum(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;Lorg/joml/Matrix4f;)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_253210_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;Lorg/joml/Matrix4f;)V"
+      }
+    }
+  }
+}

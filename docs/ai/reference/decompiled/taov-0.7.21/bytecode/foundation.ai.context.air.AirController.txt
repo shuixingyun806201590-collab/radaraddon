@@ -1,0 +1,376 @@
+Compiled from "AirController.java"
+public class com.verr1.taov.foundation.ai.context.air.AirController {
+  private final com.verr1.taov.foundation.ai.context.air.IAirParamsContext context;
+
+  private final org.joml.Vector3d targetDirection;
+
+  private final org.joml.Quaterniond lerpQuaternion;
+
+  private boolean manual;
+
+  private final org.joml.Vector3d ryp;
+
+  public com.verr1.taov.foundation.ai.context.air.AirController(com.verr1.taov.foundation.ai.context.air.IAirParamsContext);
+    Code:
+       0: aload_0
+       1: invokespecial #19                 // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: new           #21                 // class org/joml/Vector3d
+       8: dup
+       9: invokespecial #22                 // Method org/joml/Vector3d."<init>":()V
+      12: putfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+      15: aload_0
+      16: new           #26                 // class org/joml/Quaterniond
+      19: dup
+      20: invokespecial #27                 // Method org/joml/Quaterniond."<init>":()V
+      23: putfield      #29                 // Field lerpQuaternion:Lorg/joml/Quaterniond;
+      26: aload_0
+      27: iconst_0
+      28: putfield      #31                 // Field manual:Z
+      31: aload_0
+      32: new           #21                 // class org/joml/Vector3d
+      35: dup
+      36: invokespecial #22                 // Method org/joml/Vector3d."<init>":()V
+      39: putfield      #33                 // Field ryp:Lorg/joml/Vector3d;
+      42: aload_0
+      43: aload_1
+      44: putfield      #35                 // Field context:Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;
+      47: return
+
+  public com.verr1.taov.foundation.ai.context.air.AirController(com.verr1.taov.foundation.ai.context.air.AirController, com.verr1.taov.foundation.ai.context.air.IAirParamsContext);
+    Code:
+       0: aload_0
+       1: invokespecial #19                 // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: new           #21                 // class org/joml/Vector3d
+       8: dup
+       9: invokespecial #22                 // Method org/joml/Vector3d."<init>":()V
+      12: putfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+      15: aload_0
+      16: new           #26                 // class org/joml/Quaterniond
+      19: dup
+      20: invokespecial #27                 // Method org/joml/Quaterniond."<init>":()V
+      23: putfield      #29                 // Field lerpQuaternion:Lorg/joml/Quaterniond;
+      26: aload_0
+      27: iconst_0
+      28: putfield      #31                 // Field manual:Z
+      31: aload_0
+      32: new           #21                 // class org/joml/Vector3d
+      35: dup
+      36: invokespecial #22                 // Method org/joml/Vector3d."<init>":()V
+      39: putfield      #33                 // Field ryp:Lorg/joml/Vector3d;
+      42: aload_0
+      43: aload_2
+      44: putfield      #35                 // Field context:Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;
+      47: aload_0
+      48: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+      51: aload_1
+      52: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+      55: invokevirtual #42                 // Method org/joml/Vector3d.set:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+      58: pop
+      59: aload_0
+      60: getfield      #29                 // Field lerpQuaternion:Lorg/joml/Quaterniond;
+      63: aload_1
+      64: getfield      #29                 // Field lerpQuaternion:Lorg/joml/Quaterniond;
+      67: invokevirtual #45                 // Method org/joml/Quaterniond.set:(Lorg/joml/Quaterniondc;)Lorg/joml/Quaterniond;
+      70: pop
+      71: aload_0
+      72: aload_1
+      73: getfield      #31                 // Field manual:Z
+      76: putfield      #31                 // Field manual:Z
+      79: aload_0
+      80: getfield      #33                 // Field ryp:Lorg/joml/Vector3d;
+      83: aload_1
+      84: getfield      #33                 // Field ryp:Lorg/joml/Vector3d;
+      87: invokevirtual #42                 // Method org/joml/Vector3d.set:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+      90: pop
+      91: return
+
+  public void overrideTargetDirection(org.joml.Vector3dc);
+    Code:
+       0: aload_0
+       1: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+       4: aload_1
+       5: invokevirtual #42                 // Method org/joml/Vector3d.set:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+       8: pop
+       9: return
+
+  public org.joml.Vector3dc currentDirection();
+    Code:
+       0: aload_0
+       1: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+       4: areturn
+
+  public void overrideTargetDirectionX(double);
+    Code:
+       0: aload_0
+       1: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+       4: dload_1
+       5: putfield      #60                 // Field org/joml/Vector3d.x:D
+       8: return
+
+  public void overrideTargetDirectionY(double);
+    Code:
+       0: aload_0
+       1: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+       4: dload_1
+       5: putfield      #64                 // Field org/joml/Vector3d.y:D
+       8: return
+
+  public void overrideTargetDirectionZ(double);
+    Code:
+       0: aload_0
+       1: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+       4: dload_1
+       5: putfield      #68                 // Field org/joml/Vector3d.z:D
+       8: return
+
+  public org.joml.Vector3dc controlVectorRollYawPitch();
+    Code:
+       0: aload_0
+       1: getfield      #33                 // Field ryp:Lorg/joml/Vector3d;
+       4: areturn
+
+  public org.joml.Vector3dc targetDirection();
+    Code:
+       0: aload_0
+       1: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+       4: areturn
+
+  public void setManualControl(boolean);
+    Code:
+       0: aload_0
+       1: iload_1
+       2: putfield      #31                 // Field manual:Z
+       5: return
+
+  public boolean isManualControl();
+    Code:
+       0: aload_0
+       1: getfield      #31                 // Field manual:Z
+       4: ireturn
+
+  public void rollManual(double);
+    Code:
+       0: aload_0
+       1: getfield      #33                 // Field ryp:Lorg/joml/Vector3d;
+       4: dload_1
+       5: putfield      #60                 // Field org/joml/Vector3d.x:D
+       8: return
+
+  public void yawManual(double);
+    Code:
+       0: aload_0
+       1: getfield      #33                 // Field ryp:Lorg/joml/Vector3d;
+       4: dload_1
+       5: putfield      #64                 // Field org/joml/Vector3d.y:D
+       8: return
+
+  public void pitchManual(double);
+    Code:
+       0: aload_0
+       1: getfield      #33                 // Field ryp:Lorg/joml/Vector3d;
+       4: dload_1
+       5: putfield      #68                 // Field org/joml/Vector3d.z:D
+       8: return
+
+  private static void safeNorm(org.joml.Vector3d);
+    Code:
+       0: aload_0
+       1: invokevirtual #85                 // Method org/joml/Vector3d.lengthSquared:()D
+       4: ldc2_w        #86                 // double 1.0E-8d
+       7: dcmpg
+       8: ifge          22
+      11: aload_0
+      12: dconst_0
+      13: dconst_0
+      14: dconst_1
+      15: invokevirtual #90                 // Method org/joml/Vector3d.set:(DDD)Lorg/joml/Vector3d;
+      18: pop
+      19: goto          27
+      22: aload_0
+      23: invokevirtual #94                 // Method org/joml/Vector3d.normalize:()Lorg/joml/Vector3d;
+      26: pop
+      27: return
+
+  public static org.joml.Vector3d coerceZ(org.joml.Vector3dc);
+    Code:
+       0: aload_0
+       1: invokeinterface #100,  1          // InterfaceMethod org/joml/Vector3dc.z:()D
+       6: dconst_0
+       7: dcmpl
+       8: ifle          20
+      11: new           #21                 // class org/joml/Vector3d
+      14: dup
+      15: aload_0
+      16: invokespecial #102                // Method org/joml/Vector3d."<init>":(Lorg/joml/Vector3dc;)V
+      19: areturn
+      20: aload_0
+      21: invokeinterface #104,  1          // InterfaceMethod org/joml/Vector3dc.y:()D
+      26: aload_0
+      27: invokeinterface #104,  1          // InterfaceMethod org/joml/Vector3dc.y:()D
+      32: dmul
+      33: aload_0
+      34: invokeinterface #100,  1          // InterfaceMethod org/joml/Vector3dc.z:()D
+      39: aload_0
+      40: invokeinterface #100,  1          // InterfaceMethod org/joml/Vector3dc.z:()D
+      45: dmul
+      46: dadd
+      47: invokestatic  #110                // Method java/lang/Math.sqrt:(D)D
+      50: dstore_1
+      51: new           #21                 // class org/joml/Vector3d
+      54: dup
+      55: aload_0
+      56: invokeinterface #112,  1          // InterfaceMethod org/joml/Vector3dc.x:()D
+      61: dload_1
+      62: aload_0
+      63: invokeinterface #104,  1          // InterfaceMethod org/joml/Vector3dc.y:()D
+      68: invokestatic  #115                // Method java/lang/Math.signum:(D)D
+      71: dmul
+      72: dconst_0
+      73: invokespecial #118                // Method org/joml/Vector3d."<init>":(DDD)V
+      76: areturn
+
+  public static org.joml.Vector3d computeRYP(org.joml.Vector3dc, org.joml.Quaterniondc, com.verr1.taov.foundation.ai.context.air.IAirParamsContext);
+    Code:
+       0: aload_2
+       1: invokeinterface #127,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.generalGain:()D
+       6: dstore_3
+       7: aload_0
+       8: invokestatic  #129                // Method coerceZ:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+      11: astore        5
+      13: aload_2
+      14: invokeinterface #132,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.gainYaw:()D
+      19: dload_3
+      20: dmul
+      21: aload         5
+      23: invokeinterface #112,  1          // InterfaceMethod org/joml/Vector3dc.x:()D
+      28: dmul
+      29: dstore        6
+      31: aload_2
+      32: invokeinterface #135,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.gainPitch:()D
+      37: dneg
+      38: dload_3
+      39: dmul
+      40: aload         5
+      42: invokeinterface #104,  1          // InterfaceMethod org/joml/Vector3dc.y:()D
+      47: dmul
+      48: dstore        8
+      50: aload_2
+      51: invokeinterface #138,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.gainAggressiveRoll:()D
+      56: dneg
+      57: dload_3
+      58: dmul
+      59: aload         5
+      61: invokeinterface #112,  1          // InterfaceMethod org/joml/Vector3dc.x:()D
+      66: dmul
+      67: dstore        10
+      69: aload_2
+      70: invokeinterface #141,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.gainLevelingRoll:()D
+      75: dneg
+      76: dload_3
+      77: dmul
+      78: aload_1
+      79: new           #21                 // class org/joml/Vector3d
+      82: dup
+      83: dconst_1
+      84: dconst_0
+      85: dconst_0
+      86: invokespecial #118                // Method org/joml/Vector3d."<init>":(DDD)V
+      89: invokeinterface #147,  2          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      94: invokevirtual #148                // Method org/joml/Vector3d.y:()D
+      97: dmul
+      98: dstore        12
+     100: aload         5
+     102: new           #21                 // class org/joml/Vector3d
+     105: dup
+     106: dconst_0
+     107: dconst_0
+     108: dconst_1
+     109: invokespecial #118                // Method org/joml/Vector3d."<init>":(DDD)V
+     112: invokeinterface #152,  2          // InterfaceMethod org/joml/Vector3dc.angle:(Lorg/joml/Vector3dc;)D
+     117: dstore        14
+     119: dconst_0
+     120: aload_2
+     121: invokeinterface #155,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.angleTolerance:()D
+     126: invokestatic  #158                // Method java/lang/Math.toRadians:(D)D
+     129: dload         14
+     131: invokestatic  #164                // Method com/verr1/controlcraft/utils/MathUtils.reverseLerp:(DDD)D
+     134: dconst_0
+     135: dconst_1
+     136: invokestatic  #167                // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DDD)D
+     139: dstore        16
+     141: dload         16
+     143: dload         12
+     145: dload         10
+     147: invokestatic  #170                // Method com/verr1/controlcraft/utils/MathUtils.lerp:(DDD)D
+     150: dstore        18
+     152: new           #21                 // class org/joml/Vector3d
+     155: dup
+     156: dload         18
+     158: dload         6
+     160: dload         8
+     162: invokespecial #118                // Method org/joml/Vector3d."<init>":(DDD)V
+     165: areturn
+
+  public void nextView(org.joml.Quaterniondc, org.joml.Vector3dc, org.joml.Vector3dc);
+    Code:
+       0: aload_0
+       1: getfield      #31                 // Field manual:Z
+       4: ifeq          8
+       7: return
+       8: aload_0
+       9: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+      12: invokestatic  #185                // Method safeNorm:(Lorg/joml/Vector3d;)V
+      15: new           #26                 // class org/joml/Quaterniond
+      18: dup
+      19: invokespecial #27                 // Method org/joml/Quaterniond."<init>":()V
+      22: aload_0
+      23: getfield      #24                 // Field targetDirection:Lorg/joml/Vector3d;
+      26: new           #21                 // class org/joml/Vector3d
+      29: dup
+      30: dconst_0
+      31: dconst_1
+      32: dconst_0
+      33: invokespecial #118                // Method org/joml/Vector3d."<init>":(DDD)V
+      36: invokevirtual #189                // Method org/joml/Quaterniond.lookAlong:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)Lorg/joml/Quaterniond;
+      39: invokevirtual #193                // Method org/joml/Quaterniond.conjugate:()Lorg/joml/Quaterniond;
+      42: astore        4
+      44: aload_0
+      45: getfield      #29                 // Field lerpQuaternion:Lorg/joml/Quaterniond;
+      48: aload         4
+      50: invokevirtual #45                 // Method org/joml/Quaterniond.set:(Lorg/joml/Quaterniondc;)Lorg/joml/Quaterniond;
+      53: pop
+      54: aload_0
+      55: getfield      #29                 // Field lerpQuaternion:Lorg/joml/Quaterniond;
+      58: new           #21                 // class org/joml/Vector3d
+      61: dup
+      62: dconst_0
+      63: dconst_0
+      64: ldc2_w        #194                // double -1.0d
+      67: invokespecial #118                // Method org/joml/Vector3d."<init>":(DDD)V
+      70: invokevirtual #196                // Method org/joml/Quaterniond.transform:(Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      73: astore        5
+      75: new           #26                 // class org/joml/Quaterniond
+      78: dup
+      79: aload_1
+      80: invokespecial #199                // Method org/joml/Quaterniond."<init>":(Lorg/joml/Quaterniondc;)V
+      83: invokevirtual #193                // Method org/joml/Quaterniond.conjugate:()Lorg/joml/Quaterniond;
+      86: aload         5
+      88: new           #21                 // class org/joml/Vector3d
+      91: dup
+      92: invokespecial #22                 // Method org/joml/Vector3d."<init>":()V
+      95: invokevirtual #202                // Method org/joml/Quaterniond.transform:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      98: invokevirtual #94                 // Method org/joml/Vector3d.normalize:()Lorg/joml/Vector3d;
+     101: astore        6
+     103: aload_0
+     104: getfield      #33                 // Field ryp:Lorg/joml/Vector3d;
+     107: aload         6
+     109: aload_1
+     110: aload_0
+     111: getfield      #35                 // Field context:Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;
+     114: invokestatic  #204                // Method computeRYP:(Lorg/joml/Vector3dc;Lorg/joml/Quaterniondc;Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;)Lorg/joml/Vector3d;
+     117: invokevirtual #42                 // Method org/joml/Vector3d.set:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     120: pop
+     121: return
+}

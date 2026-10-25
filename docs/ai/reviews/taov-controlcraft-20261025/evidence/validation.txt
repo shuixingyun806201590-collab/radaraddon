@@ -1,0 +1,34 @@
+TAOV / ControlCraft AI chain study — 2026-10-25
+Scope: source archive integrity and static evidence. NOT a Minecraft gameplay test.
+
+Executed from research/taov-controlcraft-ai-20261025:
+python docs/ai/reviews/taov-controlcraft-20261025/evidence/verify-reference.py
+PASS taov-0.7.21: 1964 files hashed; 2273 classes -> 1844 Java; full mapped coverage
+PASS controlcraft-2.25.6: 818 files hashed; 1176 classes -> 807 Java; full mapped coverage
+
+Independently reran extract-taov-blueprints.py against the original user TAOV JAR:
+12 blueprints; 3 pools.
+Missing keys within THIS JAR ONLY: taov:auriferous, taov:prismarine, taov_core:thunder.
+External/runtime resources were not scanned; this is not a claim of runtime spawn failure.
+
+Decompiler: Vineflower 1.10.1, Java 17. Both full jobs exited 0.
+TAOV: VariableTicker lambda duplicate-processing warning.
+ControlCraft: full job failed to render one UI method despite exit 0.
+Increasing thread stack alone failed. Original-JAR --only recovery with
+--decompile-generics=false succeeded; only CimulinkUIFactory.java replaced.
+No original JAR bytecode was modified. Decompilation logs are archived.
+
+Static cross-review of the main card and design accepted two clarifications:
+ACM currently exits joint-task selection; future integration needs task-intent input.
+Expired observations must not count as fresh weapon locks after communication loss.
+Both clarifications are incorporated; this is not approval of future implementation.
+
+Not performed: recompiling the decompiled mods, running Minecraft/VS,
+loading game saves, flight tuning, combat training, deployment or production code edits.
+
+PASS documentation: 24 Markdown files <=8192 bytes; 230 local links and 52 pinned-commit source links/line anchors valid.
+PASS independent blueprint extraction: identical JSON data; SHA256 b2ebcb047b757fbe8d292b2f4a1dcf10193e7a76e214fef2d220c6d5c73d1897
+PASS python tools/ai/workspace.py check: budget/link check passed; historical archives excluded by existing checker.
+PASS staged archive: 2786 files (including manifests) present in Git index and byte-identical to verified local archive.
+PASS staged scope: 2815 documentation/reference files; no production code or game data.
+PASS documentation whitespace check.

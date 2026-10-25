@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "refmap": "mixins.taov.refmap.json",
+  "plugin": "com.verr1.taov.compact.vmod.VModCompactMixinPlugin",
+  "mixins": [
+    "MixinPhysgunController"
+  ],
+  "package": "com.verr1.taov.compact.vmod.mixin",
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

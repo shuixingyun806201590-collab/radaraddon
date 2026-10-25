@@ -1,0 +1,49 @@
+{
+  "required": false,
+  "refmap": "mixins.taov.refmap.json",
+  "mixins": [
+    "MixinCannonMountBlockEntity",
+    "MixinVsWatcherHooks",
+    "cursed.MixinBlockPopResource",
+    "cursed.MixinChunkMap",
+    "cursed.MixinChunkWatchTaskImpl",
+    "cursed.MixinExplosion",
+    "cursed.MixinKineticBlockEntity",
+    "cursed.MixinNaturalSpawner",
+    "cursed.MixinPlaceBlock",
+    "cursed.MixinRotationPropagator",
+    "cursed.MixinShipObjectServerWorld",
+    "debug.MixinChunkMap",
+    "debug.MixinCustomPayloadPacket",
+    "debug.MixinServerChunkCache",
+    "explosion.MixinAbstractBigCannonProjectile",
+    "explosion.MixinAbstractCannonProjectile",
+    "explosion.MixinBigCannonArmorResistance",
+    "explosion.MixinAutocannonArmorResistance",
+    "explosion.MixinDualCannonArmorResistance",
+    "explosion.MixinAbstractDualCannonProjectile",
+    "explosion.MixinDamageCalculator",
+    "explosion.MixinExplosion",
+    "explosion.MixinExplosionFallback",
+    "explosion.MixinNonLoadingProjectile",
+    "gameplay.MixinAbstractMotor",
+    "gameplay.MixinAmmoRack",
+    "gameplay.MixinSmartBlockEntity",
+    "track.MixinExplosion",
+    "track.MixinProjectile",
+    "track.MixinShaojectile",
+    "track.MixinWorldEntityHandler"
+  ],
+  "package": "com.verr1.taov.mixin",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "client.MixinPitchOrientedContraptionEntity",
+    "client.MixinVSGameUtilsKt",
+    "client.MixinForbesAAGameRenderer",
+    "client.MixinForbesAASeatHumanoidPose",
+    "client.MixinForbesAASeatTurn",
+    "client.MixinValueSettingsClient"
+  ]
+}

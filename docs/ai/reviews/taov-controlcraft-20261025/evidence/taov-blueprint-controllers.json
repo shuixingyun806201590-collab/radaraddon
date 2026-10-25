@@ -1,0 +1,5193 @@
+{
+  "scope": "Embedded ai_schematics NBT and ai_vehicles JSON only; excludes runtime data packs and folders",
+  "sourceJar": "The Adventure of Valkyrien-Skies Forge-1.20.1-0.7.21-all.jar",
+  "sourceSha256": "81911adf32859ee52ec2835fdf3922f14f250d15edeb26b370c76a954ab1b75d",
+  "blueprints": [
+    {
+      "entry": "data/taov_core/ai_schematics/taov-blank.nbt",
+      "sha256": "94c5d5c26c10008c5eb623aaa619542c64cf9c23fa62e3163a167e37d3e5bf87",
+      "key": {
+        "namespace": "taov",
+        "name": "blank"
+      },
+      "blockCount": 1,
+      "blockEntityCounts": {
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "x": -28661755,
+          "y": 82,
+          "z": 12290059,
+          "id": "vscontrolcraft:ai_schematic",
+          "saveloads": {
+            "name": {
+              "value": "blank"
+            },
+            "namespace": {
+              "value": "taov"
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_schematic"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov-loader.nbt",
+      "sha256": "e1e86c6c6b429e5dc77814b91291c1f08e4c48ba9f66c4565da315d4423c2862",
+      "key": {
+        "name": "loader",
+        "namespace": "taov"
+      },
+      "blockCount": 135,
+      "blockEntityCounts": {
+        "taov_core:ai_manager": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290039,
+          "x": -27789319,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 97,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": []
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "taov_core:chests/ship_loots/primary_cruiser"
+            },
+            "nerf_armor_resistance": {
+              "value": 1.0
+            },
+            "expire_distance": {
+              "value": 10.0
+            },
+            "name": {
+              "value": ""
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "mass_deadline": {
+              "value": 0.75
+            },
+            "loot_nums": {
+              "value": 0
+            },
+            "buoyancy_factor": {
+              "value": 1.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": 9
+            },
+            "should_generate_loot": {
+              "value": 0
+            },
+            "protection_duration": {
+              "value": 200
+            },
+            "nerf_explosion_resistance": {
+              "value": 1.0
+            },
+            "should_track_stuck": {
+              "value": 0
+            },
+            "should_add_protection": {
+              "value": 0
+            }
+          }
+        },
+        {
+          "z": 12290038,
+          "x": -27789319,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 97,
+          "saveloads": {
+            "name": {
+              "value": "loader"
+            },
+            "namespace": {
+              "value": "taov"
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_manager",
+        "taov_core:ai_schematic"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-admiral_cainiao.nbt",
+      "sha256": "cb11c99eb161d946bcee0308eb0036e2868b2eb5620db84fdf3f80320bca499d",
+      "key": {
+        "name": "admiral_cainiao",
+        "namespace": "taov_core"
+      },
+      "blockCount": 12679,
+      "blockEntityCounts": {
+        "copycats:copycat": 154,
+        "copycats:multistate_copycat": 427,
+        "create:copycat": 17,
+        "createbigcannons:cannon": 72,
+        "createbigcannons:cannon_mount": 16,
+        "createbigcannons:dual_cannon_body": 34,
+        "createbigcannons:dual_cannon_quickfiring_breech": 8,
+        "createbigcannons:quickfiring_breech": 8,
+        "minecraft:campfire": 4,
+        "taov_core:ai_big_cannon_controller": 6,
+        "taov_core:ai_helm": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:anti_boarding_block": 1,
+        "taov_core:naval_navigator": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290062,
+          "x": -27727869,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 350.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 70.0
+            },
+            "range_left": {
+              "value": 70.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 120.0
+            },
+            "spread constant": {
+              "value": 9.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 9.2
+            },
+            "range_up": {
+              "value": 30.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_sap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:impact_fuze",
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:normal_sap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:impact_fuze",
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_2": {
+                  "value": 8796093009926
+                },
+                "element_1": {
+                  "value": 7146825568263
+                },
+                "count": 3,
+                "element_0": {
+                  "value": 5497558126598
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 5.0
+            },
+            "aim_y_offset": {
+              "value": -7.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290047,
+          "x": -27727873,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 96,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "warshiparise:admiral_cainiao_proof",
+                  "Count": 1
+                }
+              ]
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "taov_core:chests/ship_loots/advanced_bb"
+            },
+            "nerf_armor_resistance": {
+              "value": 1.0
+            },
+            "expire_distance": {
+              "value": 950.0
+            },
+            "name": {
+              "value": ""
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "mass_deadline": {
+              "value": 0.85
+            },
+            "loot_nums": {
+              "value": 147
+            },
+            "buoyancy_factor": {
+              "value": 12.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": -5
+            },
+            "should_generate_loot": {
+              "value": 1
+            },
+            "protection_duration": {
+              "value": 9600
+            },
+            "nerf_explosion_resistance": {
+              "value": 1.0
+            },
+            "should_track_stuck": {
+              "value": 0
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290060,
+          "x": -27727869,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 300.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 70.0
+            },
+            "range_left": {
+              "value": 70.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 120.0
+            },
+            "spread constant": {
+              "value": 11.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 11.2
+            },
+            "range_up": {
+              "value": 85.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_antiair_he_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "cbcmoreshells:ship_proximity_fuze",
+                        "tag": {},
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "count": 1,
+                "element_0": {
+                  "value": 3848290697224
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 2.5
+            },
+            "aim_y_offset": {
+              "value": -7.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 4
+            }
+          }
+        },
+        {
+          "z": 12290125,
+          "x": -27727873,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 600.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 150.0
+            },
+            "range_left": {
+              "value": 150.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": 0.0
+            },
+            "rotation_speed": {
+              "value": 80.0
+            },
+            "spread constant": {
+              "value": 11.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 9.2
+            },
+            "range_up": {
+              "value": 30.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.987
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:aphe_super_heavy_shell",
+                  "tag": {
+                    "display": {
+                      "Lore": [
+                        "\"(+NBT)\""
+                      ]
+                    },
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:delayed_impact_fuze",
+                        "Count": 1,
+                        "tag": {
+                          "FuzeTimer": 5
+                        }
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "createbigcannons:big_cartridge",
+                  "tag": {
+                    "Power": 7
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_2": {
+                  "value": 549755777032
+                },
+                "element_3": {
+                  "value": -36856
+                },
+                "element_1": {
+                  "value": -274877906938
+                },
+                "count": 4,
+                "element_0": {
+                  "value": 274877906950
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 15.5
+            },
+            "aim_y_offset": {
+              "value": -7.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.01
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 7.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290122,
+          "x": -27727873,
+          "ForgeCaps": {},
+          "id": "taov_core:naval_navigator",
+          "y": 96,
+          "saveloads": {
+            "shoot_range": {
+              "value": 800.0
+            },
+            "frontal_check_distance": {
+              "value": 100.0
+            },
+            "side_inflate": {
+              "value": 1
+            },
+            "cruise_max_w": {
+              "value": 0.2
+            },
+            "depth_tol": {
+              "value": 5
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "try_max_distance_to_target": {
+              "value": 650.0
+            },
+            "name": {
+              "value": ""
+            },
+            "cruise_max_v": {
+              "value": 12.5
+            },
+            "front_dist": {
+              "value": 68.5
+            },
+            "min_distance_to_target": {
+              "value": 400.0
+            },
+            "try_min_distance_to_target": {
+              "value": 400.0
+            }
+          }
+        },
+        {
+          "z": 12290062,
+          "x": -27727873,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 96,
+          "saveloads": {
+            "name": {
+              "value": "admiral_cainiao"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290056,
+          "x": -27727873,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 600.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 150.0
+            },
+            "range_left": {
+              "value": 150.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": 0.0
+            },
+            "rotation_speed": {
+              "value": 80.0
+            },
+            "spread constant": {
+              "value": 11.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 9.2
+            },
+            "range_up": {
+              "value": 30.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.987
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:aphe_super_heavy_shell",
+                  "tag": {
+                    "display": {
+                      "Lore": [
+                        "\"(+NBT)\""
+                      ]
+                    },
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:delayed_impact_fuze",
+                        "Count": 1,
+                        "tag": {
+                          "FuzeTimer": 5
+                        }
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "createbigcannons:big_cartridge",
+                  "tag": {
+                    "Power": 7
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_2": {
+                  "value": 549755809798
+                },
+                "element_3": {
+                  "value": -4090
+                },
+                "element_1": {
+                  "value": -45048
+                },
+                "count": 4,
+                "element_0": {
+                  "value": 549755768840
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 15.5
+            },
+            "aim_y_offset": {
+              "value": -7.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.1
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 7.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290121,
+          "x": -27727873,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_helm",
+          "y": 96,
+          "saveloads": {
+            "rot_stab_drive": {
+              "value": 150.0
+            },
+            "pivot": {
+              "value": -0.2
+            },
+            "pvt_omega_actual": {
+              "value": 0.0
+            },
+            "cruise_max_acc": {
+              "value": 1.7
+            },
+            "cruise_max_omega": {
+              "value": 1.4
+            },
+            "thrust": {
+              "value": 12.5
+            },
+            "rot_damp": {
+              "value": 10.0
+            },
+            "name": {
+              "value": ""
+            },
+            "lerped_pivot": {
+              "value": 0.025657283402439137
+            },
+            "fwd_damp": {
+              "value": 6.0
+            },
+            "lerped_thrust": {
+              "value": 4.456866537177641
+            },
+            "fwd_couple_ratio": {
+              "value": 20.0
+            },
+            "fwd_drive_drive": {
+              "value": 40.0
+            },
+            "cruise_omega_rate": {
+              "value": 5.6
+            },
+            "coupled_pivot": {
+              "value": 0.005717554391560713
+            },
+            "cruise_acc_rate": {
+              "value": 0.13
+            },
+            "fwd_speed_actual": {
+              "value": 0.0
+            },
+            "rot_pivot_drive": {
+              "value": 40.0
+            }
+          }
+        },
+        {
+          "z": 12290060,
+          "x": -27727877,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 300.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 70.0
+            },
+            "range_left": {
+              "value": 70.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 120.0
+            },
+            "spread constant": {
+              "value": 11.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 11.2
+            },
+            "range_up": {
+              "value": 85.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_antiair_he_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "cbcmoreshells:ship_proximity_fuze",
+                        "tag": {},
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "count": 1,
+                "element_0": {
+                  "value": -3848290697208
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 2.5
+            },
+            "aim_y_offset": {
+              "value": -7.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 4
+            }
+          }
+        },
+        {
+          "z": 12290062,
+          "x": -27727877,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 350.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 70.0
+            },
+            "range_left": {
+              "value": 70.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 120.0
+            },
+            "spread constant": {
+              "value": 11.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 11.2
+            },
+            "range_up": {
+              "value": 30.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_sap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:impact_fuze",
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:normal_sap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:impact_fuze",
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_2": {
+                  "value": -8246337220602
+                },
+                "element_1": {
+                  "value": -6597069778937
+                },
+                "count": 3,
+                "element_0": {
+                  "value": -4947802337274
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 5.0
+            },
+            "aim_y_offset": {
+              "value": -7.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_big_cannon_controller",
+        "taov_core:ai_helm",
+        "taov_core:ai_manager",
+        "taov_core:ai_schematic",
+        "taov_core:naval_navigator"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-affinity.nbt",
+      "sha256": "599a1a0a9e27b17e7f65e631bac203668e53ac9c2173c8f6a6f60f59ad1a549f",
+      "key": {
+        "name": "affinity",
+        "namespace": "taov_core"
+      },
+      "blockCount": 1946,
+      "blockEntityCounts": {
+        "copycats:copycat": 4,
+        "copycats:multistate_copycat": 52,
+        "create:copycat": 2,
+        "createbigcannons:cannon_mount": 8,
+        "createbigcannons:dual_cannon_body": 8,
+        "createbigcannons:dual_cannon_quickfiring_breech": 2,
+        "createbigcannons:torpedo_quickfiring_breech": 6,
+        "createbigcannons:torpedo_tube_body": 30,
+        "minecraft:campfire": 2,
+        "taov_core:ai_big_cannon_controller": 3,
+        "taov_core:ai_helm": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:anti_boarding_block": 1,
+        "taov_core:cannon_companion": 4,
+        "taov_core:naval_navigator": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290053,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 400.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 140.0
+            },
+            "range_left": {
+              "value": 140.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 120.0
+            },
+            "spread constant": {
+              "value": 1.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 2.2
+            },
+            "range_up": {
+              "value": 60.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.99
+            },
+            "range_lock_left": {
+              "value": 40.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:medium_range_torpedo",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:impact_fuze",
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_4": {
+                  "value": 45059
+                },
+                "element_2": {
+                  "value": -274877906941
+                },
+                "element_3": {
+                  "value": 274877952003
+                },
+                "element_5": {
+                  "value": -274877861885
+                },
+                "element_1": {
+                  "value": 3
+                },
+                "count": 6,
+                "element_0": {
+                  "value": 274877906947
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 45.0
+            },
+            "aim_y_offset": {
+              "value": -4.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.05
+            },
+            "range_lock_right": {
+              "value": 40.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 2
+            }
+          }
+        },
+        {
+          "z": 12290087,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 310.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 150.0
+            },
+            "range_left": {
+              "value": 150.0
+            },
+            "sigma": {
+              "value": 1.1
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 180.0
+            },
+            "spread constant": {
+              "value": 8.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 7.5
+            },
+            "range_up": {
+              "value": 85.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_antiair_he_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "cbcmoreshells:ship_proximity_fuze",
+                        "Count": 1,
+                        "tag": {
+                          "DetonationDistance": 2
+                        }
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:normal_antiair_he_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "cbcmoreshells:ship_proximity_fuze",
+                        "Count": 1,
+                        "tag": {
+                          "DetonationDistance": 2
+                        }
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "count": 1,
+                "element_0": {
+                  "value": 8195
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 6.5
+            },
+            "aim_y_offset": {
+              "value": -4.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 4
+            }
+          }
+        },
+        {
+          "z": 12290082,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_helm",
+          "y": 96,
+          "saveloads": {
+            "rot_stab_drive": {
+              "value": 150.0
+            },
+            "pivot": {
+              "value": 0.27
+            },
+            "pvt_omega_actual": {
+              "value": 0.0
+            },
+            "cruise_max_acc": {
+              "value": 3.2
+            },
+            "cruise_max_omega": {
+              "value": 2.2
+            },
+            "thrust": {
+              "value": 19.0
+            },
+            "rot_damp": {
+              "value": 10.0
+            },
+            "name": {
+              "value": ""
+            },
+            "lerped_pivot": {
+              "value": -0.26583820246331014
+            },
+            "fwd_damp": {
+              "value": 6.0
+            },
+            "lerped_thrust": {
+              "value": 4.4785862738895
+            },
+            "fwd_couple_ratio": {
+              "value": 20.0
+            },
+            "fwd_drive_drive": {
+              "value": 40.0
+            },
+            "cruise_omega_rate": {
+              "value": 5.6
+            },
+            "coupled_pivot": {
+              "value": -0.05952896623138194
+            },
+            "cruise_acc_rate": {
+              "value": 0.29
+            },
+            "fwd_speed_actual": {
+              "value": 0.0
+            },
+            "rot_pivot_drive": {
+              "value": 40.0
+            }
+          }
+        },
+        {
+          "z": 12290082,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:naval_navigator",
+          "y": 97,
+          "saveloads": {
+            "shoot_range": {
+              "value": 450.0
+            },
+            "frontal_check_distance": {
+              "value": 100.0
+            },
+            "side_inflate": {
+              "value": 1
+            },
+            "cruise_max_w": {
+              "value": 0.27
+            },
+            "depth_tol": {
+              "value": 5
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "try_max_distance_to_target": {
+              "value": 300.0
+            },
+            "name": {
+              "value": ""
+            },
+            "cruise_max_v": {
+              "value": 19.0
+            },
+            "front_dist": {
+              "value": 38.5
+            },
+            "min_distance_to_target": {
+              "value": 150.0
+            },
+            "try_min_distance_to_target": {
+              "value": 150.0
+            }
+          }
+        },
+        {
+          "z": 12290045,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 310.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 150.0
+            },
+            "range_left": {
+              "value": 150.0
+            },
+            "sigma": {
+              "value": 1.1
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 180.0
+            },
+            "spread constant": {
+              "value": 8.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 7.5
+            },
+            "range_up": {
+              "value": 85.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_antiair_he_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "cbcmoreshells:ship_proximity_fuze",
+                        "Count": 1,
+                        "tag": {
+                          "DetonationDistance": 2
+                        }
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:normal_antiair_he_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "cbcmoreshells:ship_proximity_fuze",
+                        "Count": 1,
+                        "tag": {
+                          "DetonationDistance": 2
+                        }
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "count": 1,
+                "element_0": {
+                  "value": 4098
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 6.5
+            },
+            "aim_y_offset": {
+              "value": -4.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 4
+            }
+          }
+        },
+        {
+          "z": 12290048,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 96,
+          "saveloads": {
+            "name": {
+              "value": "affinity"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290049,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 96,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "taov_core:experience_manual",
+                  "tag": {
+                    "Exp": 96
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "taov_core:chests/ship_loots/normal_dd"
+            },
+            "nerf_armor_resistance": {
+              "value": 1.0
+            },
+            "expire_distance": {
+              "value": 800.0
+            },
+            "name": {
+              "value": ""
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "mass_deadline": {
+              "value": 0.8
+            },
+            "loot_nums": {
+              "value": 78
+            },
+            "buoyancy_factor": {
+              "value": 12.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": -26
+            },
+            "should_generate_loot": {
+              "value": 1
+            },
+            "protection_duration": {
+              "value": 3600
+            },
+            "nerf_explosion_resistance": {
+              "value": 1.0
+            },
+            "should_track_stuck": {
+              "value": 0
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_big_cannon_controller",
+        "taov_core:ai_helm",
+        "taov_core:ai_manager",
+        "taov_core:ai_schematic",
+        "taov_core:naval_navigator"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-archer.nbt",
+      "sha256": "135c650cefe0f06a842019e6fc70176dbf35222efb2dd9c0671e1c0dd1cc42cf",
+      "key": {
+        "name": "archer",
+        "namespace": "taov_core"
+      },
+      "blockCount": 2861,
+      "blockEntityCounts": {
+        "copycats:copycat": 22,
+        "copycats:multistate_copycat": 28,
+        "create:copycat": 11,
+        "createbigcannons:cannon_mount": 2,
+        "createbigcannons:dual_cannon_body": 10,
+        "createbigcannons:dual_cannon_quickfiring_breech": 2,
+        "minecraft:campfire": 2,
+        "taov_core:ai_big_cannon_controller": 2,
+        "taov_core:ai_helm": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:anti_boarding_block": 1,
+        "taov_core:cannon_companion": 2,
+        "taov_core:naval_navigator": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290052,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 96,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "taov_core:experience_manual",
+                  "tag": {
+                    "Exp": 79
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "taov_core:chests/ship_loots/normal_cruiser"
+            },
+            "nerf_armor_resistance": {
+              "value": 1.0
+            },
+            "expire_distance": {
+              "value": 550.0
+            },
+            "name": {
+              "value": ""
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "mass_deadline": {
+              "value": 0.8
+            },
+            "loot_nums": {
+              "value": 44
+            },
+            "buoyancy_factor": {
+              "value": 12.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": -1
+            },
+            "should_generate_loot": {
+              "value": 1
+            },
+            "protection_duration": {
+              "value": 3200
+            },
+            "nerf_explosion_resistance": {
+              "value": 1.0
+            },
+            "should_track_stuck": {
+              "value": 0
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290050,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 350.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 150.0
+            },
+            "range_left": {
+              "value": 150.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 100.0
+            },
+            "spread constant": {
+              "value": 9.2
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 10.1
+            },
+            "range_up": {
+              "value": 25.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_ap_shot",
+                  "tag": {},
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:normal_ap_shot",
+                  "tag": {},
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "count": 1,
+                "element_0": {
+                  "value": 12291
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 7.5
+            },
+            "aim_y_offset": {
+              "value": -3.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290092,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 95,
+          "saveloads": {
+            "target_pitch": {
+              "value": 25.0
+            },
+            "shoot_range": {
+              "value": 350.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 150.0
+            },
+            "range_left": {
+              "value": 150.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 345.1443767853742
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 100.0
+            },
+            "spread constant": {
+              "value": 10.1
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 9.2
+            },
+            "range_up": {
+              "value": 25.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_ap_shot",
+                  "tag": {},
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:normal_ap_shot",
+                  "tag": {},
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "count": 1,
+                "element_0": {
+                  "value": 12292
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 7.5
+            },
+            "aim_y_offset": {
+              "value": -3.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290087,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:naval_navigator",
+          "y": 95,
+          "saveloads": {
+            "shoot_range": {
+              "value": 410.0
+            },
+            "frontal_check_distance": {
+              "value": 100.0
+            },
+            "side_inflate": {
+              "value": 1
+            },
+            "cruise_max_w": {
+              "value": 0.2
+            },
+            "depth_tol": {
+              "value": 5
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "try_max_distance_to_target": {
+              "value": 400.0
+            },
+            "name": {
+              "value": ""
+            },
+            "cruise_max_v": {
+              "value": 11.0
+            },
+            "front_dist": {
+              "value": 41.0
+            },
+            "min_distance_to_target": {
+              "value": 200.0
+            },
+            "try_min_distance_to_target": {
+              "value": 200.0
+            }
+          }
+        },
+        {
+          "z": 12290048,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 96,
+          "saveloads": {
+            "name": {
+              "value": "archer"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290086,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_helm",
+          "y": 95,
+          "saveloads": {
+            "rot_stab_drive": {
+              "value": 150.0
+            },
+            "pivot": {
+              "value": -0.2
+            },
+            "pvt_omega_actual": {
+              "value": 0.0
+            },
+            "cruise_max_acc": {
+              "value": 2.0
+            },
+            "cruise_max_omega": {
+              "value": 1.8
+            },
+            "thrust": {
+              "value": 11.0
+            },
+            "rot_damp": {
+              "value": 10.0
+            },
+            "name": {
+              "value": ""
+            },
+            "lerped_pivot": {
+              "value": -0.19199739946409589
+            },
+            "fwd_damp": {
+              "value": 6.0
+            },
+            "lerped_thrust": {
+              "value": 4.161088253493484
+            },
+            "fwd_couple_ratio": {
+              "value": 20.0
+            },
+            "fwd_drive_drive": {
+              "value": 40.0
+            },
+            "cruise_omega_rate": {
+              "value": 5.6
+            },
+            "coupled_pivot": {
+              "value": -0.03994590618056728
+            },
+            "cruise_acc_rate": {
+              "value": 0.28
+            },
+            "fwd_speed_actual": {
+              "value": 0.0
+            },
+            "rot_pivot_drive": {
+              "value": 40.0
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_big_cannon_controller",
+        "taov_core:ai_helm",
+        "taov_core:ai_manager",
+        "taov_core:ai_schematic",
+        "taov_core:naval_navigator"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-atlas.nbt",
+      "sha256": "b2e4e2be5d3f642d8542c0eabd42435e40ec172198758a8a8701504d0797b1d7",
+      "key": {
+        "name": "atlas",
+        "namespace": "taov_core"
+      },
+      "blockCount": 3355,
+      "blockEntityCounts": {
+        "copycats:copycat": 36,
+        "copycats:multistate_copycat": 56,
+        "create:copycat": 7,
+        "createbigcannons:cannon_mount": 4,
+        "createbigcannons:dual_cannon_body": 20,
+        "createbigcannons:dual_cannon_quickfiring_breech": 4,
+        "minecraft:campfire": 2,
+        "taov_core:ai_big_cannon_controller": 2,
+        "taov_core:ai_helm": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:anti_boarding_block": 1,
+        "taov_core:cannon_companion": 4,
+        "taov_core:naval_navigator": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290047,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 96,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "taov_core:experience_manual",
+                  "tag": {
+                    "Exp": 109
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "taov_core:chests/ship_loots/normal_cruiser"
+            },
+            "nerf_armor_resistance": {
+              "value": 1.0
+            },
+            "expire_distance": {
+              "value": 580.0
+            },
+            "name": {
+              "value": ""
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "mass_deadline": {
+              "value": 0.8
+            },
+            "loot_nums": {
+              "value": 61
+            },
+            "buoyancy_factor": {
+              "value": 11.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": -12
+            },
+            "should_generate_loot": {
+              "value": 1
+            },
+            "protection_duration": {
+              "value": 3600
+            },
+            "nerf_explosion_resistance": {
+              "value": 1.0
+            },
+            "should_track_stuck": {
+              "value": 0
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290086,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 400.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 152.0
+            },
+            "range_left": {
+              "value": 152.0
+            },
+            "sigma": {
+              "value": 1.1
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 120.0
+            },
+            "spread constant": {
+              "value": 8.5
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 10.2
+            },
+            "range_up": {
+              "value": 30.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_sap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:delayed_impact_fuze",
+                        "Count": 1,
+                        "tag": {
+                          "FuzeTimer": 3
+                        }
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:normal_sap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:delayed_impact_fuze",
+                        "Count": 1,
+                        "tag": {
+                          "FuzeTimer": 3
+                        }
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_1": {
+                  "value": 274877878278
+                },
+                "count": 2,
+                "element_0": {
+                  "value": 4
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 10.5
+            },
+            "aim_y_offset": {
+              "value": -3.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290080,
+          "x": -27936768,
+          "ForgeCaps": {},
+          "id": "taov_core:naval_navigator",
+          "y": 96,
+          "saveloads": {
+            "shoot_range": {
+              "value": 400.0
+            },
+            "frontal_check_distance": {
+              "value": 150.0
+            },
+            "side_inflate": {
+              "value": 1
+            },
+            "cruise_max_w": {
+              "value": 0.22
+            },
+            "depth_tol": {
+              "value": 5
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "try_max_distance_to_target": {
+              "value": 400.0
+            },
+            "name": {
+              "value": ""
+            },
+            "cruise_max_v": {
+              "value": 11.5
+            },
+            "front_dist": {
+              "value": 46.5
+            },
+            "min_distance_to_target": {
+              "value": 200.0
+            },
+            "try_min_distance_to_target": {
+              "value": 200.0
+            }
+          }
+        },
+        {
+          "z": 12290048,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 96,
+          "saveloads": {
+            "name": {
+              "value": "atlas"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290080,
+          "x": -27936770,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_helm",
+          "y": 96,
+          "saveloads": {
+            "rot_stab_drive": {
+              "value": 150.0
+            },
+            "pivot": {
+              "value": 0.22
+            },
+            "pvt_omega_actual": {
+              "value": 0.0
+            },
+            "cruise_max_acc": {
+              "value": 1.8
+            },
+            "cruise_max_omega": {
+              "value": 1.8
+            },
+            "thrust": {
+              "value": 11.5
+            },
+            "rot_damp": {
+              "value": 10.0
+            },
+            "name": {
+              "value": ""
+            },
+            "lerped_pivot": {
+              "value": -0.11940551649363614
+            },
+            "fwd_damp": {
+              "value": 6.0
+            },
+            "lerped_thrust": {
+              "value": 4.457049088731847
+            },
+            "fwd_couple_ratio": {
+              "value": 20.0
+            },
+            "fwd_drive_drive": {
+              "value": 40.0
+            },
+            "cruise_omega_rate": {
+              "value": 5.6
+            },
+            "coupled_pivot": {
+              "value": -0.026609812423875823
+            },
+            "cruise_acc_rate": {
+              "value": 0.18
+            },
+            "fwd_speed_actual": {
+              "value": 0.0
+            },
+            "rot_pivot_drive": {
+              "value": 40.0
+            }
+          }
+        },
+        {
+          "z": 12290042,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 400.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 152.0
+            },
+            "range_left": {
+              "value": 152.0
+            },
+            "sigma": {
+              "value": 1.1
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 120.0
+            },
+            "spread constant": {
+              "value": 8.5
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 11.2
+            },
+            "range_up": {
+              "value": 30.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_sap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:impact_fuze",
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:normal_sap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:impact_fuze",
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_1": {
+                  "value": 274877878277
+                },
+                "count": 2,
+                "element_0": {
+                  "value": 3
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 10.5
+            },
+            "aim_y_offset": {
+              "value": -3.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_big_cannon_controller",
+        "taov_core:ai_helm",
+        "taov_core:ai_manager",
+        "taov_core:ai_schematic",
+        "taov_core:naval_navigator"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-dragonfly_heb.nbt",
+      "sha256": "11cc26f6d8568ee8e0b1b52edc7c4c34a0dab887fa3afc5c30b31550a75f8ee7",
+      "key": {
+        "name": "dragonfly_heb",
+        "namespace": "taov_core"
+      },
+      "blockCount": 169,
+      "blockEntityCounts": {
+        "clockworkadditions:copycat": 2,
+        "copycats:copycat": 64,
+        "copycats:multistate_copycat": 88,
+        "create:copycat": 4,
+        "create:flywheel": 1,
+        "taov_core:ai_air": 1,
+        "taov_core:ai_flight": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:ai_weapon": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290050,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_flight",
+          "y": 96,
+          "saveloads": {
+            "basic_fwd_drag": {
+              "value": 0.05
+            },
+            "general_gain": {
+              "value": 0.5
+            },
+            "gain_yaw": {
+              "value": 2.0
+            },
+            "gain_velocity": {
+              "value": 5.0
+            },
+            "gain_leveling_roll": {
+              "value": 3.0
+            },
+            "ideal_speed": {
+              "value": 32.0
+            },
+            "gain_pitch": {
+              "value": 7.0
+            },
+            "max_twist_omega": {
+              "value": 6.0
+            },
+            "name": {
+              "value": "unnamed"
+            },
+            "manual": {
+              "value": 0
+            },
+            "speed": {
+              "value": 32.0
+            },
+            "angle_tolerance": {
+              "value": 40.0
+            },
+            "max_delta_velocity": {
+              "value": 10.0
+            },
+            "w2v_extra_drag": {
+              "value": 0.05
+            },
+            "max_pitch_omega": {
+              "value": 0.6
+            },
+            "max_yaw_omega": {
+              "value": 0.7
+            },
+            "gain_aggressive_roll": {
+              "value": 15.0
+            }
+          }
+        },
+        {
+          "z": 12290051,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_air",
+          "y": 96,
+          "saveloads": {
+            "chase_leave_distance": {
+              "value": 280.0
+            },
+            "leave_height": {
+              "value": 40.0
+            },
+            "max_rw": {
+              "value": 0.6
+            },
+            "db_target": {
+              "value": ""
+            },
+            "attack_safe_height": {
+              "value": 50.0
+            },
+            "final_height": {
+              "value": 30.0
+            },
+            "attack_aggressive_pivot": {
+              "value": 0.9
+            },
+            "escape_aggressive_start": {
+              "value": 0.95
+            },
+            "ideal_speed": {
+              "value": 32.0
+            },
+            "evade_omega_min": {
+              "value": 0.5
+            },
+            "dive_close_range": {
+              "value": 30.0
+            },
+            "dive_lowering_start": {
+              "value": 20.0
+            },
+            "perp_tol": {
+              "value": 10.0
+            },
+            "close_dive_height": {
+              "value": 40.0
+            },
+            "escape_passive_pivot": {
+              "value": 0.15
+            },
+            "leave_distance": {
+              "value": 280.0
+            },
+            "chase_leave_height": {
+              "value": 40.0
+            },
+            "evade_change_chance": {
+              "value": 0.5
+            },
+            "closing_soften_power": {
+              "value": 1.5
+            },
+            "attack_passive_start": {
+              "value": 0.55
+            },
+            "dive_low_height": {
+              "value": 20.0
+            },
+            "min_rw": {
+              "value": 0.2
+            },
+            "dive_aim_height": {
+              "value": 15.0
+            },
+            "dive_closing_start": {
+              "value": 60.0
+            },
+            "evade_up_height": {
+              "value": 60.0
+            },
+            "evade_chase_height": {
+              "value": 20.0
+            },
+            "attack_passive_pivot": {
+              "value": 0.45
+            },
+            "torpedo_time": {
+              "value": 10.0
+            },
+            "pvt_degree": {
+              "value": 30.0
+            },
+            "chase_safe_distance": {
+              "value": 30.0
+            },
+            "evade_enter_height": {
+              "value": 20.0
+            },
+            "dive": {
+              "value": 0
+            },
+            "escape_passive_start": {
+              "value": 0.45
+            },
+            "name": {
+              "value": "unnamed"
+            },
+            "aim_extrapolate": {
+              "value": 0.0
+            },
+            "escape_safe_height": {
+              "value": 90.0
+            },
+            "evade_omega_max": {
+              "value": 1.0
+            },
+            "escape_min_aggressive_pivot": {
+              "value": 0.35
+            },
+            "escape_max_aggressive_pivot": {
+              "value": 0.85
+            },
+            "axis_tol": {
+              "value": 20.0
+            },
+            "close_flat_height": {
+              "value": 60.0
+            },
+            "close_dive_rate": {
+              "value": 0.4
+            },
+            "close_flat_rate": {
+              "value": 0.5
+            },
+            "heuristic_dist": {
+              "value": 200.0
+            },
+            "bouncer_time": {
+              "value": 6.0
+            },
+            "attack_aggressive_start": {
+              "value": 0.95
+            }
+          }
+        },
+        {
+          "z": 12290048,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 96,
+          "saveloads": {
+            "name": {
+              "value": "dragonfly_heb"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290049,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_weapon",
+          "y": 96,
+          "saveloads": {
+            "reload_cooldown": {
+              "value": 200
+            },
+            "no_gravity": {
+              "value": 0
+            },
+            "add_ship_vel": {
+              "value": 1
+            },
+            "fuze": {
+              "id": "createbigcannons:impact_fuze",
+              "Count": 1
+            },
+            "add_ship_omg": {
+              "value": 1
+            },
+            "muzzle_velocity": {
+              "value": 2.0
+            },
+            "fire_cooldown": {
+              "value": 0
+            },
+            "name": {
+              "value": ""
+            },
+            "max_remains": {
+              "value": 1
+            },
+            "tracer": {
+              "id": "minecraft:air",
+              "tag": {},
+              "Count": 1
+            },
+            "weapon_type": {
+              "value": 5
+            },
+            "toss_offset": {
+              "z": 3.0,
+              "x": 0.0,
+              "y": -3.0
+            },
+            "spread": {
+              "value": 12.0
+            },
+            "life_time": {
+              "value": 200
+            }
+          }
+        },
+        {
+          "z": 12290047,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 96,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": []
+            },
+            "should_track_stuck": {
+              "value": 1
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "default"
+            },
+            "expire_distance": {
+              "value": 750.0
+            },
+            "name": {
+              "value": ""
+            },
+            "mass_deadline": {
+              "value": 0.9
+            },
+            "loot_nums": {
+              "value": 0
+            },
+            "buoyancy_factor": {
+              "value": 1.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": 300
+            },
+            "should_generate_loot": {
+              "value": 0
+            },
+            "protection_duration": {
+              "value": 1800
+            },
+            "nerf_explosion_resistance": {
+              "value": 0.25
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_air",
+        "taov_core:ai_flight",
+        "taov_core:ai_manager",
+        "taov_core:ai_weapon",
+        "vscontrolcraft:ai_schematic"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-dragonfly_her.nbt",
+      "sha256": "8f1d368848c6afede59c95ab051c673cc745ff8973fdb268e62f3c2a126c280d",
+      "key": {
+        "name": "dragonfly_her",
+        "namespace": "taov_core"
+      },
+      "blockCount": 169,
+      "blockEntityCounts": {
+        "clockworkadditions:copycat": 2,
+        "copycats:copycat": 64,
+        "copycats:multistate_copycat": 88,
+        "create:copycat": 4,
+        "create:flywheel": 1,
+        "taov_core:ai_air": 1,
+        "taov_core:ai_flight": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:ai_weapon": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290050,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_flight",
+          "y": 96,
+          "saveloads": {
+            "basic_fwd_drag": {
+              "value": 0.05
+            },
+            "general_gain": {
+              "value": 0.5
+            },
+            "gain_yaw": {
+              "value": 2.0
+            },
+            "gain_velocity": {
+              "value": 5.0
+            },
+            "gain_leveling_roll": {
+              "value": 3.0
+            },
+            "ideal_speed": {
+              "value": 30.0
+            },
+            "gain_pitch": {
+              "value": 7.0
+            },
+            "max_twist_omega": {
+              "value": 6.0
+            },
+            "name": {
+              "value": "unnamed"
+            },
+            "manual": {
+              "value": 0
+            },
+            "speed": {
+              "value": 30.0
+            },
+            "angle_tolerance": {
+              "value": 40.0
+            },
+            "max_delta_velocity": {
+              "value": 10.0
+            },
+            "w2v_extra_drag": {
+              "value": 0.05
+            },
+            "max_pitch_omega": {
+              "value": 0.6
+            },
+            "max_yaw_omega": {
+              "value": 0.7
+            },
+            "gain_aggressive_roll": {
+              "value": 15.0
+            }
+          }
+        },
+        {
+          "z": 12290051,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_air",
+          "y": 96,
+          "saveloads": {
+            "chase_leave_distance": {
+              "value": 200.0
+            },
+            "leave_height": {
+              "value": 40.0
+            },
+            "max_rw": {
+              "value": 0.6
+            },
+            "db_target": {
+              "value": ""
+            },
+            "attack_safe_height": {
+              "value": 50.0
+            },
+            "final_height": {
+              "value": 30.0
+            },
+            "attack_aggressive_pivot": {
+              "value": 0.9
+            },
+            "escape_aggressive_start": {
+              "value": 0.95
+            },
+            "ideal_speed": {
+              "value": 30.0
+            },
+            "evade_omega_min": {
+              "value": 0.5
+            },
+            "dive_close_range": {
+              "value": 30.0
+            },
+            "dive_lowering_start": {
+              "value": 20.0
+            },
+            "perp_tol": {
+              "value": 10.0
+            },
+            "close_dive_height": {
+              "value": 40.0
+            },
+            "escape_passive_pivot": {
+              "value": 0.15
+            },
+            "leave_distance": {
+              "value": 200.0
+            },
+            "chase_leave_height": {
+              "value": 40.0
+            },
+            "evade_change_chance": {
+              "value": 0.5
+            },
+            "closing_soften_power": {
+              "value": 1.5
+            },
+            "attack_passive_start": {
+              "value": 0.55
+            },
+            "dive_low_height": {
+              "value": 20.0
+            },
+            "min_rw": {
+              "value": 0.2
+            },
+            "dive_aim_height": {
+              "value": 15.0
+            },
+            "dive_closing_start": {
+              "value": 60.0
+            },
+            "evade_up_height": {
+              "value": 60.0
+            },
+            "evade_chase_height": {
+              "value": 20.0
+            },
+            "attack_passive_pivot": {
+              "value": 0.45
+            },
+            "torpedo_time": {
+              "value": 10.0
+            },
+            "pvt_degree": {
+              "value": 30.0
+            },
+            "chase_safe_distance": {
+              "value": 30.0
+            },
+            "evade_enter_height": {
+              "value": 20.0
+            },
+            "dive": {
+              "value": 0
+            },
+            "escape_passive_start": {
+              "value": 0.45
+            },
+            "name": {
+              "value": "unnamed"
+            },
+            "aim_extrapolate": {
+              "value": 0.0
+            },
+            "escape_safe_height": {
+              "value": 90.0
+            },
+            "evade_omega_max": {
+              "value": 1.0
+            },
+            "escape_min_aggressive_pivot": {
+              "value": 0.35
+            },
+            "escape_max_aggressive_pivot": {
+              "value": 0.85
+            },
+            "axis_tol": {
+              "value": 20.0
+            },
+            "close_flat_height": {
+              "value": 50.0
+            },
+            "close_dive_rate": {
+              "value": 0.4
+            },
+            "close_flat_rate": {
+              "value": 0.7
+            },
+            "heuristic_dist": {
+              "value": 240.0
+            },
+            "bouncer_time": {
+              "value": 6.0
+            },
+            "attack_aggressive_start": {
+              "value": 0.95
+            }
+          }
+        },
+        {
+          "z": 12290048,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 96,
+          "saveloads": {
+            "name": {
+              "value": "dragonfly_her"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290049,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_weapon",
+          "y": 96,
+          "saveloads": {
+            "reload_cooldown": {
+              "value": 200
+            },
+            "no_gravity": {
+              "value": 0
+            },
+            "add_ship_vel": {
+              "value": 1
+            },
+            "fuze": {
+              "id": "createbigcannons:impact_fuze",
+              "Count": 1
+            },
+            "add_ship_omg": {
+              "value": 1
+            },
+            "muzzle_velocity": {
+              "value": 2.0
+            },
+            "fire_cooldown": {
+              "value": 0
+            },
+            "name": {
+              "value": ""
+            },
+            "max_remains": {
+              "value": 2
+            },
+            "tracer": {
+              "id": "minecraft:air",
+              "tag": {},
+              "Count": 1
+            },
+            "weapon_type": {
+              "value": 1
+            },
+            "toss_offset": {
+              "z": 0.0,
+              "x": 0.0,
+              "y": -3.0
+            },
+            "spread": {
+              "value": 12.0
+            },
+            "life_time": {
+              "value": 200
+            }
+          }
+        },
+        {
+          "z": 12290047,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 96,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": []
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "should_track_stuck": {
+              "value": 1
+            },
+            "loot_path": {
+              "value": "default"
+            },
+            "expire_distance": {
+              "value": 750.0
+            },
+            "name": {
+              "value": ""
+            },
+            "mass_deadline": {
+              "value": 0.9
+            },
+            "loot_nums": {
+              "value": 0
+            },
+            "buoyancy_factor": {
+              "value": 1.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": 300
+            },
+            "should_generate_loot": {
+              "value": 0
+            },
+            "protection_duration": {
+              "value": 1800
+            },
+            "nerf_explosion_resistance": {
+              "value": 0.25
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_air",
+        "taov_core:ai_flight",
+        "taov_core:ai_manager",
+        "taov_core:ai_weapon",
+        "vscontrolcraft:ai_schematic"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-dragonfly_t.nbt",
+      "sha256": "11294045c17bcc8b3060dad3dc309b6a6e1f893a02f3c34266ecb5ba07d8934a",
+      "key": {
+        "name": "dragonfly_t",
+        "namespace": "taov_core"
+      },
+      "blockCount": 169,
+      "blockEntityCounts": {
+        "clockworkadditions:copycat": 2,
+        "copycats:copycat": 64,
+        "copycats:multistate_copycat": 88,
+        "create:copycat": 4,
+        "create:flywheel": 1,
+        "taov_core:ai_air": 1,
+        "taov_core:ai_flight": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:ai_weapon": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290050,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_flight",
+          "y": 96,
+          "saveloads": {
+            "basic_fwd_drag": {
+              "value": 0.05
+            },
+            "general_gain": {
+              "value": 0.5
+            },
+            "gain_yaw": {
+              "value": 2.0
+            },
+            "gain_velocity": {
+              "value": 5.0
+            },
+            "gain_leveling_roll": {
+              "value": 3.0
+            },
+            "ideal_speed": {
+              "value": 30.0
+            },
+            "gain_pitch": {
+              "value": 7.0
+            },
+            "max_twist_omega": {
+              "value": 3.0
+            },
+            "name": {
+              "value": "unnamed"
+            },
+            "manual": {
+              "value": 0
+            },
+            "speed": {
+              "value": 30.0
+            },
+            "angle_tolerance": {
+              "value": 40.0
+            },
+            "max_delta_velocity": {
+              "value": 10.0
+            },
+            "w2v_extra_drag": {
+              "value": 0.05
+            },
+            "max_pitch_omega": {
+              "value": 0.6
+            },
+            "max_yaw_omega": {
+              "value": 0.7
+            },
+            "gain_aggressive_roll": {
+              "value": 11.0
+            }
+          }
+        },
+        {
+          "z": 12290051,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_air",
+          "y": 96,
+          "saveloads": {
+            "chase_leave_distance": {
+              "value": 300.0
+            },
+            "leave_height": {
+              "value": 40.0
+            },
+            "max_rw": {
+              "value": 0.6
+            },
+            "db_target": {
+              "value": ""
+            },
+            "attack_safe_height": {
+              "value": 50.0
+            },
+            "final_height": {
+              "value": 20.0
+            },
+            "attack_aggressive_pivot": {
+              "value": 0.9
+            },
+            "escape_aggressive_start": {
+              "value": 0.95
+            },
+            "ideal_speed": {
+              "value": 30.0
+            },
+            "evade_omega_min": {
+              "value": 0.5
+            },
+            "dive_close_range": {
+              "value": 30.0
+            },
+            "dive_lowering_start": {
+              "value": 20.0
+            },
+            "perp_tol": {
+              "value": 10.0
+            },
+            "close_dive_height": {
+              "value": 30.0
+            },
+            "escape_passive_pivot": {
+              "value": 0.15
+            },
+            "leave_distance": {
+              "value": 300.0
+            },
+            "chase_leave_height": {
+              "value": 40.0
+            },
+            "evade_change_chance": {
+              "value": 0.5
+            },
+            "closing_soften_power": {
+              "value": 1.5
+            },
+            "attack_passive_start": {
+              "value": 0.55
+            },
+            "dive_low_height": {
+              "value": 20.0
+            },
+            "min_rw": {
+              "value": 0.2
+            },
+            "dive_aim_height": {
+              "value": 15.0
+            },
+            "dive_closing_start": {
+              "value": 60.0
+            },
+            "evade_up_height": {
+              "value": 60.0
+            },
+            "evade_chase_height": {
+              "value": 20.0
+            },
+            "attack_passive_pivot": {
+              "value": 0.45
+            },
+            "torpedo_time": {
+              "value": 10.0
+            },
+            "pvt_degree": {
+              "value": 30.0
+            },
+            "chase_safe_distance": {
+              "value": 30.0
+            },
+            "evade_enter_height": {
+              "value": 20.0
+            },
+            "dive": {
+              "value": 0
+            },
+            "escape_passive_start": {
+              "value": 0.45
+            },
+            "name": {
+              "value": "unnamed"
+            },
+            "aim_extrapolate": {
+              "value": 0.0
+            },
+            "escape_safe_height": {
+              "value": 90.0
+            },
+            "evade_omega_max": {
+              "value": 1.0
+            },
+            "escape_min_aggressive_pivot": {
+              "value": 0.35
+            },
+            "escape_max_aggressive_pivot": {
+              "value": 0.85
+            },
+            "axis_tol": {
+              "value": 20.0
+            },
+            "close_flat_height": {
+              "value": 20.0
+            },
+            "close_dive_rate": {
+              "value": 0.4
+            },
+            "close_flat_rate": {
+              "value": 0.45
+            },
+            "heuristic_dist": {
+              "value": 200.0
+            },
+            "bouncer_time": {
+              "value": 6.0
+            },
+            "attack_aggressive_start": {
+              "value": 0.95
+            }
+          }
+        },
+        {
+          "z": 12290048,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 96,
+          "saveloads": {
+            "name": {
+              "value": "dragonfly_t"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290049,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_weapon",
+          "y": 96,
+          "saveloads": {
+            "reload_cooldown": {
+              "value": 200
+            },
+            "no_gravity": {
+              "value": 0
+            },
+            "add_ship_vel": {
+              "value": 1
+            },
+            "fuze": {
+              "id": "createbigcannons:impact_fuze",
+              "Count": 1
+            },
+            "add_ship_omg": {
+              "value": 1
+            },
+            "muzzle_velocity": {
+              "value": 2.0
+            },
+            "fire_cooldown": {
+              "value": 0
+            },
+            "name": {
+              "value": ""
+            },
+            "max_remains": {
+              "value": 1
+            },
+            "tracer": {
+              "id": "minecraft:air",
+              "tag": {},
+              "Count": 1
+            },
+            "weapon_type": {
+              "value": 6
+            },
+            "toss_offset": {
+              "z": 0.0,
+              "x": 0.0,
+              "y": -3.0
+            },
+            "spread": {
+              "value": 12.0
+            },
+            "life_time": {
+              "value": 200
+            }
+          }
+        },
+        {
+          "z": 12290047,
+          "x": -28432385,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 96,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": []
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "default"
+            },
+            "should_track_stuck": {
+              "value": 1
+            },
+            "expire_distance": {
+              "value": 750.0
+            },
+            "name": {
+              "value": ""
+            },
+            "mass_deadline": {
+              "value": 0.9
+            },
+            "loot_nums": {
+              "value": 0
+            },
+            "buoyancy_factor": {
+              "value": 1.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": 300
+            },
+            "should_generate_loot": {
+              "value": 0
+            },
+            "protection_duration": {
+              "value": 1800
+            },
+            "nerf_explosion_resistance": {
+              "value": 0.25
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_air",
+        "taov_core:ai_flight",
+        "taov_core:ai_manager",
+        "taov_core:ai_weapon",
+        "vscontrolcraft:ai_schematic"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-fracture.nbt",
+      "sha256": "4cf94641886893475ceea37063ff1aec06228aae03968c3d5ff02069869ebf8b",
+      "key": {
+        "name": "fracture",
+        "namespace": "taov_core"
+      },
+      "blockCount": 7010,
+      "blockEntityCounts": {
+        "copycats:copycat": 253,
+        "copycats:multistate_copycat": 194,
+        "create:copycat": 241,
+        "createbigcannons:cannon": 64,
+        "createbigcannons:cannon_mount": 8,
+        "createbigcannons:quickfiring_breech": 8,
+        "taov_core:ai_big_cannon_controller": 2,
+        "taov_core:ai_helm": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:anti_boarding_block": 1,
+        "taov_core:cannon_companion": 4,
+        "taov_core:naval_navigator": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290040,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 600.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 148.0
+            },
+            "range_left": {
+              "value": 148.0
+            },
+            "sigma": {
+              "value": 1.1
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -4.0
+            },
+            "rotation_speed": {
+              "value": 80.0
+            },
+            "spread constant": {
+              "value": 8.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 12.2
+            },
+            "range_up": {
+              "value": 25.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.99
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "createbigcannons:ap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:delayed_impact_fuze",
+                        "Count": 1,
+                        "tag": {
+                          "FuzeTimer": 10
+                        }
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "createbigcannons:big_cartridge",
+                  "tag": {
+                    "Power": 5
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_2": {
+                  "value": -274877902845
+                },
+                "element_3": {
+                  "value": 274877911043
+                },
+                "element_1": {
+                  "value": -28667
+                },
+                "count": 4,
+                "element_0": {
+                  "value": 549755785221
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 17.0
+            },
+            "aim_y_offset": {
+              "value": -3.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.05
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 5.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290048,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 96,
+          "saveloads": {
+            "name": {
+              "value": "fracture"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290096,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_helm",
+          "y": 96,
+          "saveloads": {
+            "rot_stab_drive": {
+              "value": 150.0
+            },
+            "pivot": {
+              "value": 0.1187840433274795
+            },
+            "pvt_omega_actual": {
+              "value": 0.0
+            },
+            "cruise_max_acc": {
+              "value": 1.8
+            },
+            "cruise_max_omega": {
+              "value": 1.4
+            },
+            "thrust": {
+              "value": 12.5
+            },
+            "rot_damp": {
+              "value": 10.0
+            },
+            "name": {
+              "value": ""
+            },
+            "lerped_pivot": {
+              "value": -0.13739668276156017
+            },
+            "fwd_damp": {
+              "value": 6.0
+            },
+            "lerped_thrust": {
+              "value": 4.091497843642656
+            },
+            "fwd_couple_ratio": {
+              "value": 20.0
+            },
+            "fwd_drive_drive": {
+              "value": 40.0
+            },
+            "cruise_omega_rate": {
+              "value": 5.6
+            },
+            "coupled_pivot": {
+              "value": -0.028107911562128874
+            },
+            "cruise_acc_rate": {
+              "value": 0.2
+            },
+            "fwd_speed_actual": {
+              "value": 0.0
+            },
+            "rot_pivot_drive": {
+              "value": 40.0
+            }
+          }
+        },
+        {
+          "z": 12290106,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 600.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 148.0
+            },
+            "range_left": {
+              "value": 148.0
+            },
+            "sigma": {
+              "value": 1.1
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -4.0
+            },
+            "rotation_speed": {
+              "value": 80.0
+            },
+            "spread constant": {
+              "value": 8.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 12.2
+            },
+            "range_up": {
+              "value": 25.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.99
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "createbigcannons:ap_shell",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:delayed_impact_fuze",
+                        "tag": {
+                          "FuzeTimer": 10
+                        },
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "createbigcannons:big_cartridge",
+                  "tag": {
+                    "Power": 5
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_2": {
+                  "value": 274877935621
+                },
+                "element_3": {
+                  "value": -274877878267
+                },
+                "element_1": {
+                  "value": 549755809799
+                },
+                "count": 4,
+                "element_0": {
+                  "value": -4089
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 17.0
+            },
+            "aim_y_offset": {
+              "value": -3.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.05
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 5.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290097,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:naval_navigator",
+          "y": 96,
+          "saveloads": {
+            "shoot_range": {
+              "value": 650.0
+            },
+            "frontal_check_distance": {
+              "value": 100.0
+            },
+            "side_inflate": {
+              "value": 1
+            },
+            "cruise_max_w": {
+              "value": 0.14
+            },
+            "depth_tol": {
+              "value": 5
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "try_max_distance_to_target": {
+              "value": 550.0
+            },
+            "name": {
+              "value": ""
+            },
+            "cruise_max_v": {
+              "value": 12.5
+            },
+            "front_dist": {
+              "value": 59.5
+            },
+            "min_distance_to_target": {
+              "value": 300.0
+            },
+            "try_min_distance_to_target": {
+              "value": 300.0
+            }
+          }
+        },
+        {
+          "z": 12290049,
+          "x": -27936769,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 96,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "taov_core:experience_manual",
+                  "tag": {
+                    "Exp": 142
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "taov_core:chests/ship_loots/normal_bb"
+            },
+            "nerf_armor_resistance": {
+              "value": 1.0
+            },
+            "expire_distance": {
+              "value": 750.0
+            },
+            "name": {
+              "value": ""
+            },
+            "ai_tick": {
+              "value": 1
+            },
+            "mass_deadline": {
+              "value": 0.88
+            },
+            "loot_nums": {
+              "value": 82
+            },
+            "buoyancy_factor": {
+              "value": 13.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": -10
+            },
+            "should_generate_loot": {
+              "value": 1
+            },
+            "protection_duration": {
+              "value": 4800
+            },
+            "nerf_explosion_resistance": {
+              "value": 1.0
+            },
+            "should_track_stuck": {
+              "value": 0
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_big_cannon_controller",
+        "taov_core:ai_helm",
+        "taov_core:ai_manager",
+        "taov_core:ai_schematic",
+        "taov_core:naval_navigator"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-pierce.nbt",
+      "sha256": "6679123134539a358fe9f7e881253c3d2d6d88d3055c9ebbabf61fdc07495ba9",
+      "key": {
+        "name": "pierce",
+        "namespace": "taov_core"
+      },
+      "blockCount": 5353,
+      "blockEntityCounts": {
+        "clockworkadditions:copycat": 4,
+        "copycats:copycat": 167,
+        "copycats:multistate_copycat": 236,
+        "create:copycat": 31,
+        "create:encased_shaft": 1,
+        "create:flywheel": 2,
+        "create:gantry_shaft": 1,
+        "create:mechanical_bearing": 1,
+        "create:simple_kinetic": 25,
+        "create:sliding_door": 13,
+        "create:valve_handle": 4,
+        "taov_core:ai_helm": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:ai_spawner": 2,
+        "taov_core:anti_boarding_block": 1,
+        "taov_core:naval_navigator": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290068,
+          "x": -28440569,
+          "ForgeCaps": {},
+          "id": "taov_core:naval_navigator",
+          "y": 91,
+          "saveloads": {
+            "shoot_range": {
+              "value": 750.0
+            },
+            "frontal_check_distance": {
+              "value": 100.0
+            },
+            "side_inflate": {
+              "value": 1
+            },
+            "cruise_max_w": {
+              "value": 0.2
+            },
+            "depth_tol": {
+              "value": 5
+            },
+            "try_max_distance_to_target": {
+              "value": 550.0
+            },
+            "name": {
+              "value": ""
+            },
+            "cruise_max_v": {
+              "value": 11.0
+            },
+            "front_dist": {
+              "value": 40.0
+            },
+            "min_distance_to_target": {
+              "value": 350.0
+            },
+            "try_min_distance_to_target": {
+              "value": 400.0
+            }
+          }
+        },
+        {
+          "z": 12290081,
+          "x": -28440569,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_helm",
+          "y": 90,
+          "saveloads": {
+            "rot_stab_drive": {
+              "value": 150.0
+            },
+            "pivot": {
+              "value": 0.0
+            },
+            "pvt_omega_actual": {
+              "value": 0.0
+            },
+            "cruise_max_acc": {
+              "value": 1.5
+            },
+            "cruise_max_omega": {
+              "value": 1.2
+            },
+            "thrust": {
+              "value": 0.0
+            },
+            "rot_damp": {
+              "value": 10.0
+            },
+            "name": {
+              "value": ""
+            },
+            "lerped_pivot": {
+              "value": 0.0
+            },
+            "fwd_damp": {
+              "value": 6.0
+            },
+            "lerped_thrust": {
+              "value": 0.0
+            },
+            "fwd_couple_ratio": {
+              "value": 20.0
+            },
+            "fwd_drive_drive": {
+              "value": 40.0
+            },
+            "cruise_omega_rate": {
+              "value": 5.6
+            },
+            "coupled_pivot": {
+              "value": 0.0
+            },
+            "cruise_acc_rate": {
+              "value": 0.12
+            },
+            "fwd_speed_actual": {
+              "value": 0.0
+            },
+            "rot_pivot_drive": {
+              "value": 40.0
+            }
+          }
+        },
+        {
+          "z": 12290077,
+          "x": -28440569,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_spawner",
+          "y": 91,
+          "saveloads": {
+            "min_strength": {
+              "value": 1
+            },
+            "positioning_mode": {
+              "value": 0
+            },
+            "vehicle_name": {
+              "value": "dragonfly_her"
+            },
+            "spawn_range": {
+              "value": 50.0
+            },
+            "activate": {
+              "value": 1
+            },
+            "namespace": {
+              "value": "taov_core"
+            },
+            "available_range": {
+              "value": 600.0
+            },
+            "name": {
+              "value": ""
+            },
+            "spawn_height": {
+              "value": 150.0
+            },
+            "max_ai_count": {
+              "value": 1
+            },
+            "spawn_mode": {
+              "value": 0
+            },
+            "max_strength": {
+              "value": 1
+            },
+            "spawn_duration": {
+              "value": 2400
+            }
+          }
+        },
+        {
+          "z": 12290038,
+          "x": -28440569,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 90,
+          "saveloads": {
+            "name": {
+              "value": "pierce"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290039,
+          "x": -28440569,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 90,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": []
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "taov_core:chests/ship_loots/normal_cv"
+            },
+            "expire_distance": {
+              "value": 950.0
+            },
+            "name": {
+              "value": ""
+            },
+            "mass_deadline": {
+              "value": 0.8
+            },
+            "loot_nums": {
+              "value": 51
+            },
+            "buoyancy_factor": {
+              "value": 14.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": -18
+            },
+            "should_generate_loot": {
+              "value": 1
+            },
+            "protection_duration": {
+              "value": 5600
+            },
+            "nerf_explosion_resistance": {
+              "value": 1.0
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290045,
+          "x": -28440569,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_spawner",
+          "y": 91,
+          "saveloads": {
+            "min_strength": {
+              "value": 1
+            },
+            "positioning_mode": {
+              "value": 0
+            },
+            "vehicle_name": {
+              "value": "dragonfly_t"
+            },
+            "spawn_range": {
+              "value": 50.0
+            },
+            "activate": {
+              "value": 1
+            },
+            "namespace": {
+              "value": "taov_core"
+            },
+            "available_range": {
+              "value": 600.0
+            },
+            "name": {
+              "value": ""
+            },
+            "spawn_height": {
+              "value": 150.0
+            },
+            "max_ai_count": {
+              "value": 1
+            },
+            "spawn_mode": {
+              "value": 0
+            },
+            "max_strength": {
+              "value": 1
+            },
+            "spawn_duration": {
+              "value": 2400
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_helm",
+        "taov_core:ai_manager",
+        "taov_core:ai_spawner",
+        "taov_core:naval_navigator",
+        "vscontrolcraft:ai_schematic"
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_schematics/taov_core-vulpecula.nbt",
+      "sha256": "b6e96c893684bc7679cfaa5e0cb6adc517274c4d4e23f5485cab4ac92cc67deb",
+      "key": {
+        "name": "vulpecula",
+        "namespace": "taov_core"
+      },
+      "blockCount": 3690,
+      "blockEntityCounts": {
+        "copycats:copycat": 138,
+        "copycats:multistate_copycat": 233,
+        "create:copycat": 41,
+        "create:encased_shaft": 3,
+        "create:mechanical_bearing": 1,
+        "create:simple_kinetic": 23,
+        "create:sliding_door": 6,
+        "create:valve_handle": 2,
+        "createbigcannons:autocannon_ammo_container": 1,
+        "createbigcannons:cannon_mount": 4,
+        "createbigcannons:dual_cannon_body": 10,
+        "createbigcannons:dual_cannon_quickfiring_breech": 2,
+        "createbigcannons:fuzed_block": 4,
+        "createbigcannons:torpedo_quickfiring_breech": 2,
+        "createbigcannons:torpedo_tube_body": 8,
+        "immersiveengineering:floodlight": 2,
+        "minecraft:barrel": 8,
+        "minecraft:lectern": 1,
+        "railways:copycat_headstock": 32,
+        "taov_core:ai_big_cannon_controller": 2,
+        "taov_core:ai_helm": 1,
+        "taov_core:ai_manager": 1,
+        "taov_core:anti_boarding_block": 1,
+        "taov_core:naval_navigator": 1,
+        "vscontrolcraft:ai_schematic": 1
+      },
+      "controllers": [
+        {
+          "z": 12290097,
+          "x": -28588033,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 14.103310385831993
+            },
+            "shoot_range": {
+              "value": 360.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 150.0
+            },
+            "range_left": {
+              "value": 150.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 150.91105677766305
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 160.0
+            },
+            "spread constant": {
+              "value": 4.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 14.0
+            },
+            "range_up": {
+              "value": 30.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.989
+            },
+            "range_lock_left": {
+              "value": 0.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:normal_ap_shot",
+                  "tag": {},
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:normal_ap_shot",
+                  "tag": {},
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_1": {
+                  "value": 274877902852
+                },
+                "count": 2,
+                "element_0": {
+                  "value": 274877902853
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 9.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.04
+            },
+            "range_lock_right": {
+              "value": 0.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290092,
+          "x": -28588033,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_helm",
+          "y": 96,
+          "saveloads": {
+            "rot_stab_drive": {
+              "value": 150.0
+            },
+            "pivot": {
+              "value": 0.0
+            },
+            "pvt_omega_actual": {
+              "value": 0.0
+            },
+            "cruise_max_acc": {
+              "value": 2.2
+            },
+            "cruise_max_omega": {
+              "value": 2.3
+            },
+            "thrust": {
+              "value": 0.0
+            },
+            "rot_damp": {
+              "value": 10.0
+            },
+            "name": {
+              "value": ""
+            },
+            "lerped_pivot": {
+              "value": -7.849164109277358e-16
+            },
+            "fwd_damp": {
+              "value": 6.0
+            },
+            "lerped_thrust": {
+              "value": -0.0617878532507043
+            },
+            "fwd_couple_ratio": {
+              "value": 20.0
+            },
+            "fwd_drive_drive": {
+              "value": 40.0
+            },
+            "cruise_omega_rate": {
+              "value": 5.6
+            },
+            "coupled_pivot": {
+              "value": -2.4249150006236228e-18
+            },
+            "cruise_acc_rate": {
+              "value": 0.23
+            },
+            "fwd_speed_actual": {
+              "value": 0.0
+            },
+            "rot_pivot_drive": {
+              "value": 40.0
+            }
+          }
+        },
+        {
+          "z": 12290054,
+          "x": -28588033,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_big_cannon_controller",
+          "y": 96,
+          "saveloads": {
+            "target_pitch": {
+              "value": 0.0
+            },
+            "shoot_range": {
+              "value": 350.0
+            },
+            "max_reload_range": {
+              "value": 50.0
+            },
+            "range_right": {
+              "value": 130.0
+            },
+            "range_left": {
+              "value": 130.0
+            },
+            "sigma": {
+              "value": 1.3
+            },
+            "target_yaw": {
+              "value": 0.0
+            },
+            "reload_mode": {
+              "value": 0
+            },
+            "range_down": {
+              "value": -7.0
+            },
+            "rotation_speed": {
+              "value": 160.0
+            },
+            "spread constant": {
+              "value": 8.9
+            },
+            "max_reload_time": {
+              "value": 14.0
+            },
+            "spread coefficient": {
+              "value": 4.2
+            },
+            "range_up": {
+              "value": 60.0
+            },
+            "smooth_angle": {
+              "value": 20.0
+            },
+            "cd": {
+              "value": 0.99
+            },
+            "range_lock_left": {
+              "value": 45.0
+            },
+            "inventory": {
+              "Size": 2,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "cbcmoreshells:primary_torpedo",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:impact_fuze",
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                },
+                {
+                  "Slot": 1,
+                  "id": "cbcmoreshells:primary_torpedo",
+                  "tag": {
+                    "BlockEntityTag": {
+                      "id": "createbigcannons:fuzed_block",
+                      "Fuze": {
+                        "id": "createbigcannons:impact_fuze",
+                        "Count": 1
+                      },
+                      "ForgeCaps": {}
+                    }
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "min_reload_range": {
+              "value": 350.0
+            },
+            "running": {
+              "value": 1
+            },
+            "sub_links": {
+              "offsets": {
+                "element_1": {
+                  "value": -274877845500
+                },
+                "count": 2,
+                "element_0": {
+                  "value": 274877968388
+                }
+              }
+            },
+            "base_reload_time": {
+              "value": 38.0
+            },
+            "name": {
+              "value": ""
+            },
+            "gravity": {
+              "value": 0.05
+            },
+            "range_lock_right": {
+              "value": 45.0
+            },
+            "charges": {
+              "value": 4.0
+            },
+            "fire_mode": {
+              "value": 2
+            }
+          }
+        },
+        {
+          "z": 12290047,
+          "x": -28588033,
+          "ForgeCaps": {},
+          "id": "taov_core:ai_manager",
+          "y": 96,
+          "saveloads": {
+            "inventory": {
+              "Size": 9,
+              "Items": [
+                {
+                  "Slot": 0,
+                  "id": "taov_core:experience_manual",
+                  "tag": {
+                    "Exp": 84
+                  },
+                  "Count": 1
+                }
+              ]
+            },
+            "mass_damage_threshold": {
+              "value": 0.95
+            },
+            "loot_path": {
+              "value": "taov_core:chests/ship_loots/normal_dd"
+            },
+            "expire_distance": {
+              "value": 550.0
+            },
+            "name": {
+              "value": ""
+            },
+            "mass_deadline": {
+              "value": 0.79
+            },
+            "loot_nums": {
+              "value": 49
+            },
+            "buoyancy_factor": {
+              "value": 11.0
+            },
+            "loot_namespace": {
+              "value": "default"
+            },
+            "lifetime": {
+              "value": -32
+            },
+            "should_generate_loot": {
+              "value": 1
+            },
+            "protection_duration": {
+              "value": 3600
+            },
+            "nerf_explosion_resistance": {
+              "value": 1.0
+            },
+            "should_add_protection": {
+              "value": 1
+            }
+          }
+        },
+        {
+          "z": 12290048,
+          "x": -28588033,
+          "ForgeCaps": {},
+          "id": "vscontrolcraft:ai_schematic",
+          "y": 96,
+          "saveloads": {
+            "name": {
+              "value": "vulpecula"
+            },
+            "namespace": {
+              "value": "taov_core"
+            }
+          }
+        },
+        {
+          "z": 12290093,
+          "x": -28588033,
+          "ForgeCaps": {},
+          "id": "taov_core:naval_navigator",
+          "y": 96,
+          "saveloads": {
+            "shoot_range": {
+              "value": 400.0
+            },
+            "frontal_check_distance": {
+              "value": 150.0
+            },
+            "side_inflate": {
+              "value": 1
+            },
+            "cruise_max_w": {
+              "value": 0.18
+            },
+            "depth_tol": {
+              "value": 5
+            },
+            "try_max_distance_to_target": {
+              "value": 300.0
+            },
+            "name": {
+              "value": ""
+            },
+            "cruise_max_v": {
+              "value": 13.0
+            },
+            "front_dist": {
+              "value": 40.0
+            },
+            "min_distance_to_target": {
+              "value": 200.0
+            },
+            "try_min_distance_to_target": {
+              "value": 250.0
+            }
+          }
+        }
+      ],
+      "controlPaletteNames": [
+        "taov_core:ai_big_cannon_controller",
+        "taov_core:ai_helm",
+        "taov_core:ai_manager",
+        "taov_core:naval_navigator",
+        "vscontrolcraft:ai_schematic"
+      ]
+    }
+  ],
+  "pools": [
+    {
+      "entry": "data/taov_core/ai_vehicles/common_ship.json",
+      "vehicles": [
+        {
+          "namespace": "taov_core",
+          "name": "thunder",
+          "vehicleType": "taov_core:ship",
+          "strengthReference": 20,
+          "profession": "taov_core:normal",
+          "weight": 1,
+          "generateDistance": 150
+        }
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_vehicles/raids.json",
+      "vehicles": [
+        {
+          "namespace": "taov",
+          "name": "prismarine",
+          "vehicleType": "taov_core:ship",
+          "strengthReference": 14,
+          "profession": "taov_core:normal",
+          "weight": 2,
+          "generateDistance": 150
+        },
+        {
+          "namespace": "taov",
+          "name": "auriferous",
+          "vehicleType": "taov_core:ship",
+          "strengthReference": 41,
+          "profession": "taov_core:normal",
+          "weight": 2,
+          "generateDistance": 150
+        }
+      ]
+    },
+    {
+      "entry": "data/taov_core/ai_vehicles/sea_pickle_harbor.json",
+      "vehicles": [
+        {
+          "namespace": "taov_core",
+          "name": "thunder",
+          "vehicleType": "taov_core:ship",
+          "strengthReference": 20,
+          "profession": "taov_core:normal",
+          "weight": 1,
+          "generateDistance": 150
+        },
+        {
+          "namespace": "taov_core",
+          "name": "thunder",
+          "vehicleType": "taov_core:ship",
+          "strengthReference": 50,
+          "profession": "taov_core:normal",
+          "weight": 1,
+          "generateDistance": 150
+        },
+        {
+          "namespace": "taov_core",
+          "name": "thunder",
+          "vehicleType": "taov_core:ship",
+          "strengthReference": 80,
+          "profession": "taov_core:normal",
+          "weight": 1,
+          "generateDistance": 150
+        },
+        {
+          "namespace": "taov_core",
+          "name": "thunder",
+          "vehicleType": "taov_core:ship",
+          "strengthReference": 110,
+          "profession": "taov_core:normal",
+          "weight": 1,
+          "generateDistance": 150
+        },
+        {
+          "namespace": "taov_core",
+          "name": "thunder",
+          "vehicleType": "taov_core:ship",
+          "strengthReference": 140,
+          "profession": "taov_core:normal",
+          "weight": 1,
+          "generateDistance": 150
+        },
+        {
+          "namespace": "taov_core",
+          "name": "thunder",
+          "vehicleType": "taov_core:ship",
+          "strengthReference": 170,
+          "profession": "taov_core:normal",
+          "weight": 1,
+          "generateDistance": 150
+        }
+      ]
+    }
+  ],
+  "poolReferencesMissingFromThisJar": [
+    [
+      "taov",
+      "auriferous"
+    ],
+    [
+      "taov",
+      "prismarine"
+    ],
+    [
+      "taov_core",
+      "thunder"
+    ]
+  ]
+}

@@ -1,0 +1,82 @@
+Compiled from "HelmControlContext.java"
+public class com.verr1.taov.blocks.ai_helm.HelmControlContext {
+  public double lerpedThrust;
+
+  public double lerpedPivot;
+
+  public com.verr1.taov.blocks.ai_helm.HelmControlContext();
+    Code:
+       0: aload_0
+       1: invokespecial #12                 // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: dconst_0
+       6: putfield      #14                 // Field lerpedThrust:D
+       9: aload_0
+      10: dconst_0
+      11: putfield      #16                 // Field lerpedPivot:D
+      14: return
+
+  public void update(double, double, double, double, double, double, double);
+    Code:
+       0: aload_0
+       1: dup
+       2: getfield      #14                 // Field lerpedThrust:D
+       5: dload_1
+       6: dload_3
+       7: aload_0
+       8: getfield      #14                 // Field lerpedThrust:D
+      11: dsub
+      12: dmul
+      13: dload         5
+      15: invokestatic  #26                 // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DD)D
+      18: dload         13
+      20: dmul
+      21: dadd
+      22: putfield      #14                 // Field lerpedThrust:D
+      25: aload_0
+      26: dup
+      27: getfield      #16                 // Field lerpedPivot:D
+      30: dload         7
+      32: dload         9
+      34: aload_0
+      35: getfield      #16                 // Field lerpedPivot:D
+      38: dsub
+      39: dmul
+      40: dload         11
+      42: invokestatic  #26                 // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DD)D
+      45: dload         13
+      47: dmul
+      48: dadd
+      49: putfield      #16                 // Field lerpedPivot:D
+      52: aload_0
+      53: aload_0
+      54: getfield      #16                 // Field lerpedPivot:D
+      57: invokestatic  #32                 // Method java/lang/Double.isNaN:(D)Z
+      60: ifeq          67
+      63: dconst_0
+      64: goto          71
+      67: aload_0
+      68: getfield      #16                 // Field lerpedPivot:D
+      71: putfield      #16                 // Field lerpedPivot:D
+      74: aload_0
+      75: aload_0
+      76: getfield      #14                 // Field lerpedThrust:D
+      79: invokestatic  #32                 // Method java/lang/Double.isNaN:(D)Z
+      82: ifeq          89
+      85: dconst_0
+      86: goto          93
+      89: aload_0
+      90: getfield      #14                 // Field lerpedThrust:D
+      93: putfield      #14                 // Field lerpedThrust:D
+      96: return
+
+  public double lerpedCoupledPivot(double);
+    Code:
+       0: aload_0
+       1: getfield      #14                 // Field lerpedThrust:D
+       4: aload_0
+       5: getfield      #16                 // Field lerpedPivot:D
+       8: dload_1
+       9: invokestatic  #47                 // Method com/verr1/taov/util/TaovMinecraftUtils.computeCoupled:(DDD)D
+      12: dreturn
+}

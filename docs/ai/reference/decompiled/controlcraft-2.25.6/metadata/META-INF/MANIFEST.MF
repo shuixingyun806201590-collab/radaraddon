@@ -1,0 +1,10 @@
+Manifest-Version: 1.0
+Specification-Title: vscontrolcraft
+Specification-Vendor: Rew1nd
+Specification-Version: 1
+Implementation-Title: Control Craft
+Implementation-Version: 2.25.6
+Implementation-Vendor: Rew1nd
+Implementation-Timestamp: 2026-04-17T22:50:55+0800
+MixinConfigs: mixins.controlcraft.json
+

@@ -1,0 +1,11 @@
+[
+  {
+    "namespace": "taov_core",
+    "name": "thunder",
+    "vehicleType": "taov_core:ship",
+    "strengthReference": 20,
+    "profession": "taov_core:normal",
+    "weight": 1,
+    "generateDistance": 150
+  }
+]

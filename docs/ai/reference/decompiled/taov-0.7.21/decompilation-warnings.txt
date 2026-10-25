@@ -1,0 +1,1 @@
+WARN:  com/verr1/taov/util/VariableTicker.{com/verr1/taov/util/VariableTicker: lambda$new$0} processed twice

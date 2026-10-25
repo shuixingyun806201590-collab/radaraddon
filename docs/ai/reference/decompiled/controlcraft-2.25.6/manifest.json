@@ -1,0 +1,4095 @@
+{
+  "date": "2026-10-25",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 9,
+      "sha256": "8b9c3028d6467ff3be7c793141927841d70f47f52d0590677438f488ca154992"
+    },
+    {
+      "path": "coverage.json",
+      "bytes": 186179,
+      "sha256": "5018e8da78ee3d2e9b99960953e1011ce2dca433d8783ca9bca9322670ff4432"
+    },
+    {
+      "path": "decompilation-warnings.txt",
+      "bytes": 99035,
+      "sha256": "9c1519a05ca06f95e317046f34f5d120277286ac84b6730ab05ebab57be91efc"
+    },
+    {
+      "path": "jar-inventory.json",
+      "bytes": 255915,
+      "sha256": "bfa702512719a5ca04cf8f5e99fa0bd4eabf4bc834ffa1fd4531a86462682cf8"
+    },
+    {
+      "path": "metadata/META-INF/jarjar/metadata.json",
+      "bytes": 1287,
+      "sha256": "b10931aacd30bb0bc7a309b8895baa56d49a3f3e5822c4b278a867751624fd7a"
+    },
+    {
+      "path": "metadata/META-INF/MANIFEST.MF",
+      "bytes": 310,
+      "sha256": "a4b98a6bcd427c0b3cfaf6be9f81fe38f2f9c6058b52f05173775fb8097e0cbc"
+    },
+    {
+      "path": "metadata/META-INF/mods.toml",
+      "bytes": 5264,
+      "sha256": "99f02edfa772990597b87405b0d8055518ff4799dea880b60a3acd5617718aa4"
+    },
+    {
+      "path": "metadata/mixins.controlcraft.json",
+      "bytes": 1197,
+      "sha256": "a9bdec2f568f2acbca9c9d91658ed282d647811cd33a9a912a4905778c837eba"
+    },
+    {
+      "path": "metadata/mixins.controlcraft.refmap.json",
+      "bytes": 8504,
+      "sha256": "c6640b7c00fd31d0e6d96e3b47a2ed3d61906e3d84f6d947f920353bcceeb5dd"
+    },
+    {
+      "path": "provenance.json",
+      "bytes": 1307,
+      "sha256": "b834e488155a0df09783719805dfc7c9f16f7126b080554895c2c561ac450bc9"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2537,
+      "sha256": "5d0c9927c72cce9b9b12d6f4439d0a5cf4028a2df13ef480f59c805e4d908004"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/config/BlockPropertyConfig.java",
+      "bytes": 6968,
+      "sha256": "0d3b354014d74c70c017256ef22eb0229a74e7a7cda1e967372d1d6ee886d8e4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/config/PermissionConfig.java",
+      "bytes": 74,
+      "sha256": "ccb8f105a6470136a093e4bb754f365b734b1d3374952b423ca436839053bcaa"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/anchor/AnchorBlock.java",
+      "bytes": 2743,
+      "sha256": "c66da459b8db2990c3a5ce3323e87bada915391ac5e2909881bd2febb8cd4882"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/anchor/AnchorBlockEntity.java",
+      "bytes": 6503,
+      "sha256": "8529803ef650db09fb1570a7be3a939444327a9dc0e97d6cb36254405f3d012b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/camera/CameraBlock.java",
+      "bytes": 3864,
+      "sha256": "fd9e6ea84bf131a3f92cba2c52c4b676a188b17fc678561a95b9105a829d4f08"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/camera/CameraBlockEntity.java",
+      "bytes": 41775,
+      "sha256": "2155c9e2a89efe77be4c0ffa31935a41408132521d10553fb111bcf85a7c1c0b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/controlchair/ControlChairBlock.java",
+      "bytes": 2766,
+      "sha256": "af3625b5f23e073a2e0fdffdd8bb9c2664753299b7a721f9a598287569a96e50"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/controlchair/ControlChairBlockEntity.java",
+      "bytes": 11417,
+      "sha256": "216cfa19e71b3282d07fe843cc6980ed09ac4e407b9eecc97929a992b5970529"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/flap/CompactFlapBlock.java",
+      "bytes": 12727,
+      "sha256": "93bc2b483908d3957b9b255cf59ed67d4840e29b929cf31ed3f83e146e12c258"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/flap/CompactFlapBlockEntity.java",
+      "bytes": 22338,
+      "sha256": "5d44e784c02acf5dfb9a56ba781d52091fbf529b61c96f5b76eb5fcea23ed5b5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/flap/FlapBearingBlock.java",
+      "bytes": 3530,
+      "sha256": "e76890d59a1df4fdac0d96fe302a9a5c8b0b8ac04668c33141b1af0ab90d11d9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/flap/FlapBearingBlockEntity.java",
+      "bytes": 11981,
+      "sha256": "8825ea2459cfc3178a63e1202efbb58ba646bda30910c9e0afa16077d495f0a9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/flap/FlapContraptionEntity.java",
+      "bytes": 9812,
+      "sha256": "0e12a9b4a0727474554b9038655bf6411dedfde666fb931dbefeeeb077177923"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/jet/JetBlock.java",
+      "bytes": 3034,
+      "sha256": "b1e77f5cbc24923ae34624e6bf533101776793613d6009dc836a5fd9b7e92866"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/jet/JetBlockEntity.java",
+      "bytes": 9230,
+      "sha256": "cff58599baaa12ec5c50797278471d3a7bf95851f199a37b6a960cba4962d983"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/jet/JetRudderBlock.java",
+      "bytes": 1724,
+      "sha256": "f071b3cb2a03bc3256ad40783ea11bc778d1e0a9cb3a0020ffc2a1c8a4fed0a8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/jet/JetRudderBlockEntity.java",
+      "bytes": 10824,
+      "sha256": "ace4012c25bc875ad79f24545ce842ef672e461dbcce9727cf0d46416c49cbc3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/joints/AbstractJointBlock.java",
+      "bytes": 3546,
+      "sha256": "5b0a93b26799a48469dd7d8c6b00310e812e8256dea889d058d1ccf72751a5c3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/joints/AbstractJointBlockEntity.java",
+      "bytes": 1549,
+      "sha256": "365adc05fe1611a2b8644e80b45175c53d0eaf635f21bfcb5cfd088463cd7425"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/joints/FreeJointBlock.java",
+      "bytes": 2046,
+      "sha256": "c55f1e9d805bc906fcd890f7a7cf3f3b7e232fc7b5d677e0a237df2b4e03314c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/joints/FreeJointBlockEntity.java",
+      "bytes": 2203,
+      "sha256": "f33986b59a3619b19cf2be4502ca49ef722a8730f3abd412b3d87edf3fd0405e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/joints/PivotJointBlock.java",
+      "bytes": 849,
+      "sha256": "66d7d16b96d1583ba698a58bd941fec46f61ac09df5edd88acfaa660e17272c4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/joints/PivotJointBlockEntity.java",
+      "bytes": 3438,
+      "sha256": "4b7c314914f775609ee4204d7a82ff95c5dbab70c0a2bda816e96b63ff0ae4e1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/joints/RevoluteJointBlock.java",
+      "bytes": 2686,
+      "sha256": "c121593d71f638083306f7584f740b5c777da02805d94d6098cbde7b8ca1fc4c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/joints/RevoluteJointBlockEntity.java",
+      "bytes": 4808,
+      "sha256": "b56a9426fe6dff19a9bbd559117ddc7178041980c8cd91a60ab3443d57c704bd"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/kinetic/proxy/KineticProxyBlock.java",
+      "bytes": 1475,
+      "sha256": "71e29f550254e2439b19a99e43577d7d37b61876c58d092c14bfad8ab5c087f2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/kinetic/proxy/KineticProxyBlockEntity.java",
+      "bytes": 1765,
+      "sha256": "60df3a974bdede6d5e41856a38786e77042ab65b33d28290de09feabf239a9d5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/kinetic/resistor/KineticResistorBlock.java",
+      "bytes": 3527,
+      "sha256": "617cbc7dc5672360f0fce87a48e313de80929647e9a502427fe1a79ad4389175"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/kinetic/resistor/KineticResistorBlockEntity.java",
+      "bytes": 6829,
+      "sha256": "45c10a2c4bd56cabf88993f70345eeef7729d027d4596e4242d5da6dd3d15ea3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/loader/ChunkLoaderBlock.java",
+      "bytes": 2115,
+      "sha256": "4058c21d3aaf2fdb20ae9dcf4930bfbebd2143e1dc0ef4f2d00038b8dab04174"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/loader/ChunkLoaderBlockEntity.java",
+      "bytes": 2827,
+      "sha256": "957ba48aeacd12233a1ea6e44f4d4093a6886fd032f3b56b566f6386af4b8b93"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/loader/WorldChunkPos.java",
+      "bytes": 873,
+      "sha256": "2eacdff05c565c9b19ce2d87c8826a78b269b175101760a780fe08d476f64ed8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/AbstractDynamicMotor.java",
+      "bytes": 15782,
+      "sha256": "b3381b7dfbf72dd4c12954408a3e4a3da0d7f4ea8f8612d5ade5333ba005ca19"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/AbstractKinematicMotor.java",
+      "bytes": 12225,
+      "sha256": "101270f9d55a24146bed3343f128225786022098329c87875c302cb158748dcf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/AbstractMotor.java",
+      "bytes": 13547,
+      "sha256": "b3f57d551e82567c6c01c650df857f6d496c1592fedb86c840b0faf8bb3fd056"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/DynamicJointMotorBlock.java",
+      "bytes": 3896,
+      "sha256": "02e26fbe633289749e50cc6036bc13bb453b74ed1298e533bdd6c007efe34a08"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/DynamicJointMotorBlockEntity.java",
+      "bytes": 4267,
+      "sha256": "cc63de20e742c4e54d7dac6113dafe86d02c71dc1b447eafe9dc31283185817e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/DynamicRevoluteMotorBlock.java",
+      "bytes": 3932,
+      "sha256": "e84bc75dea501fa03759d3c55709fcc651dfe15d9b72b88e4553f616e10b5752"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/DynamicRevoluteMotorBlockEntity.java",
+      "bytes": 3502,
+      "sha256": "ca4f15d10c39021475b173691ca2987446a7d3bc85517896ef2772a733bfdfa4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/KinematicJointMotorBlock.java",
+      "bytes": 3945,
+      "sha256": "1eded3249a445b5c17ff4dcbcc00b5922dc45978c562ef85a4d5e08d9082cb96"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/KinematicJointMotorBlockEntity.java",
+      "bytes": 3684,
+      "sha256": "4718305b78c47f860d6729ab3607c000710e5641f23bf8d7d68d5bc4e209e77c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/KinematicRevoluteMotorBlock.java",
+      "bytes": 3794,
+      "sha256": "7d19aca79c1f4b8e2856e8fc3fff78d782eb3f144e3054be559e96a0db14a1bf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/motor/KinematicRevoluteMotorBlockEntity.java",
+      "bytes": 3046,
+      "sha256": "e9e64815a6616cf9bc81f2d17743f4959316a217fbab144bfea24a593ac4e5f2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/NetworkBlockEntity.java",
+      "bytes": 4040,
+      "sha256": "d87243618ecb53d5042ecb43ef9ce17b3fd7d4860f67bdc6ea273a8486e9de52"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/OnShipBlockEntity.java",
+      "bytes": 9510,
+      "sha256": "863e06a792afeee6739a20cba88f2134f7abca1a36401e9fd52216c408ad96f8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/propeller/PropellerBlock.java",
+      "bytes": 3856,
+      "sha256": "a9ec8efe894eba8c47bff3f6ae9b848d33e803d590046236497a1bcc25327919"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/propeller/PropellerBlockEntity.java",
+      "bytes": 6012,
+      "sha256": "fe38812866d03a6d69bb764a780b41b8a5f88429640fda5a6f320a817b29eed7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/propeller/PropellerControllerBlock.java",
+      "bytes": 3328,
+      "sha256": "61c69ddc2220c9c0abb74725d30c4f2d22491369066b980df836fe157875ab67"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/propeller/PropellerControllerBlockEntity.java",
+      "bytes": 8215,
+      "sha256": "8400902d072fe233b2883d7dde2cb63c50a66537cb2a196503f90f289306eedb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/receiver/PeripheralGetter.java",
+      "bytes": 772,
+      "sha256": "2180bc2d1f419ff8340666cf16dd6f470c543ab7a4c7c606358398ffe90096c4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/receiver/PeripheralInterfaceBlock.java",
+      "bytes": 3811,
+      "sha256": "e23286be5199e3085325cb6a22366803a2a995d0d306b21b6ffb512339cd0aff"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/receiver/PeripheralInterfaceBlockEntity.java",
+      "bytes": 11807,
+      "sha256": "b4d158e3e3fef5879e32c7b3b29854bbcfad21cddeba3eb280e1347aaaf981a8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/SharedKeys.java",
+      "bytes": 2140,
+      "sha256": "74cd742073cfb7dce320691927ea574ee2144a4e4beecd75ad45d6df254b7552"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/ShipConnectorBlockEntity.java",
+      "bytes": 8024,
+      "sha256": "05f7db613c7a40e3cc156b242d5e477c03baadf811b4031de7bc30bbdb76c66b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/SidedTickedBlockEntity.java",
+      "bytes": 2413,
+      "sha256": "5c293e8c5eef6d41f4612d800bafea4a27966a91cf52ec644052e473f784711a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/slider/AbstractSlider.java",
+      "bytes": 12612,
+      "sha256": "10fd4c080a055cf46c3c1eae17400519e318b1bb77b744474d8a7ccd602bc425"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/slider/DynamicSliderBlock.java",
+      "bytes": 3427,
+      "sha256": "d332a36214722855ff804bbc35d890d6a001992c842f68d95825f0d651387f17"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/slider/DynamicSliderBlockEntity.java",
+      "bytes": 15917,
+      "sha256": "da5bfa09c20b343e8294ca5ab61463c19c6dc3da0a36e5d491eb92a640fa9952"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/slider/KinematicSliderBlock.java",
+      "bytes": 3923,
+      "sha256": "ef086cee548cb6e8ca05a55ca6bc6e0138d0c775c627786d233dab15d0f75512"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/slider/KinematicSliderBlockEntity.java",
+      "bytes": 8741,
+      "sha256": "907cd95c0bea9e0a3dbefb7ca5cc6a809c6253f45feb765eb212826620bf4064"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/spatial/SpatialAnchorBlock.java",
+      "bytes": 4966,
+      "sha256": "305d5bd58c436c6259ec18757c23230d2c9db5c492d588075732eb368b9860c7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/spatial/SpatialAnchorBlockEntity.java",
+      "bytes": 14385,
+      "sha256": "cd26f65eea0cf74241e12e20cfc848b1dd4eb517da15ec623daeac1af3a1a8b4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/spatial/SpatialMovementBehavior.java",
+      "bytes": 3521,
+      "sha256": "a9a9e6e38c03860346d066dcd2d1decd848da0827710fd73900b6b50846865d9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/spinalyzer/SpinalyzerBlock.java",
+      "bytes": 2736,
+      "sha256": "cc174dfadbd3e66fc5b9cbc6eef87ebfaf18c1ec75a1fa3790a1c595e6d5266b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/spinalyzer/SpinalyzerBlockEntity.java",
+      "bytes": 5139,
+      "sha256": "1f6f5d5c048227ac04dbfe14bee2321165a14805ead6819a07bed653cd5bcd25"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/terminal/TerminalBlock.java",
+      "bytes": 3545,
+      "sha256": "0307a1ca595703c2fb5a2b8308dd05775914a67d0706da50c138ec8564d9b43c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/terminal/TerminalBlockEntity.java",
+      "bytes": 11929,
+      "sha256": "18f7504f992916126bec06fef709fab94b5dc5ffeace70be757aa92f7880dc3e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/terminal/WrappedChannel.java",
+      "bytes": 3439,
+      "sha256": "bb31675f98862f4badb91020c567012cb2ce3f80bd8a19978ca699bb2e2d6930"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/transmitter/PeripheralProxyBlock.java",
+      "bytes": 2026,
+      "sha256": "c225195590cc064f0b6759e5d65ea65a26d38be191cad4f574a40774331a543d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/blocks/transmitter/PeripheralProxyBlockEntity.java",
+      "bytes": 7983,
+      "sha256": "e382bdbc39150c482e428f135b01046857bf48435db1efba6840e6ff811fe312"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/delegation/ComputerCraftDelegation.java",
+      "bytes": 3072,
+      "sha256": "701e4a2415b3507bfb5e6f1de529122e0755d375347e32305dffd8f34c3d4645"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/AbstractAttachedPeripheral.java",
+      "bytes": 1200,
+      "sha256": "865fb73fea0d89b63d4d656ab4594fe2612a144835a74b46f80f74002fff4753"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/CameraPeripheral.java",
+      "bytes": 7742,
+      "sha256": "1ba85493c76acf76a661522135ffd845f6e1c30e6124948776a7a17ae954047f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/CompactFlapPeripheral.java",
+      "bytes": 1200,
+      "sha256": "4fcede3ab50352281aad97264b705f072928a13571b02c8622b8ffef94d689a2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/DynamicMotorPeripheral.java",
+      "bytes": 2834,
+      "sha256": "6e7a55681324935fda647105cb7b130a7706e1d6eb5df9ef8b3958aa870ff892"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/FlapBearingPeripheral.java",
+      "bytes": 1378,
+      "sha256": "e8d7666b1521ab1245ef30285bc2d0697fd54d22d0fe7734320c5532f4f00a92"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/JetPeripheral.java",
+      "bytes": 1077,
+      "sha256": "0e4da71e78fb5052fb5426f500bcc5fe12a8b71d4451c0aace09f2cd5c5b760f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/KinematicMotorPeripheral.java",
+      "bytes": 2277,
+      "sha256": "e7170c1146157231948edff95a65b8ba9a9bd1c2fac6787aae1c80660a16efea"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/KineticResistorPeripheral.java",
+      "bytes": 1026,
+      "sha256": "f90cb623ab5ea4cb979b64461252c8e966de3edb3c5ad0e9d4c5ad53af12d8d6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/LinkBridgePeripheral.java",
+      "bytes": 999,
+      "sha256": "134cc02853e47375bb74b933d55cbfb4a87837624f327b9d748b33aa7e4ad19f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/PropellerControllerPeripheral.java",
+      "bytes": 1081,
+      "sha256": "8491b76596230acb5525290580221a5745595867c059bc8527bf49ca469c01e2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/SliderPeripheral.java",
+      "bytes": 2071,
+      "sha256": "ccefaed9f32edd8d253df6f45dccfda70ce5f9c570546a30286d6d70950bdef8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/SpatialAnchorPeripheral.java",
+      "bytes": 1536,
+      "sha256": "54ddee10ead8b27be8f68f80d6ee33984149a6eadf5ee9a380c7f9ab0662c306"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/SpinalyzerPeripheral.java",
+      "bytes": 3260,
+      "sha256": "a587512f22e6f300d1c78d05f53cfa03730595d14c38a494ec7e5aeb4270fcf9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/cctweaked/peripheral/TransmitterPeripheral.java",
+      "bytes": 2468,
+      "sha256": "24c68413356e3f840ed5481101f82e0be83881c9c80d0ac2a4f7c3420cc44c35"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/commands/ControlCraftClientCommands.java",
+      "bytes": 4140,
+      "sha256": "55547e5bd2dc0e8cd469a5f2502053b8eac3b0520cd15670e9ef49aee0e65220"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/commands/ControlCraftServerCommands.java",
+      "bytes": 28146,
+      "sha256": "be2477ed62e97e50087284f73efbd58a9bf31ad9a04268776bb2a3bd53a033f0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/createbigcannons/APAutocannonAccess.java",
+      "bytes": 431,
+      "sha256": "6fbd53036fede48fec83e49cc11295199b55b303937ab1113413c3c12275c0f7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/createbigcannons/APAutocannonAccessImpl.java",
+      "bytes": 1126,
+      "sha256": "c845a204e1b145216fb82dcf226a544e8b2fda6d14eb234930bad540e86f8332"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/createbigcannons/CreateBigCannonsCompact.java",
+      "bytes": 2195,
+      "sha256": "842a927fe62ea0e5d3ff393cca8c6bf28abff6a04a01bdffbe49295197c63a9e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/createbigcannons/ICBCCompactAccess.java",
+      "bytes": 995,
+      "sha256": "315153b5159bb2871bcb9c5739641858b1318931259c05ff7d152f65698549e7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/createbigcannons/impl/AutocannonTestProjectile.java",
+      "bytes": 710,
+      "sha256": "c9d13e92cab7a00f4a019dc747db38ad1eb51055a117cd563836fb0459883d35"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/createbigcannons/impl/CannonMountPeripheral.java",
+      "bytes": 2130,
+      "sha256": "eef9da2b518e30211ee1ee84d7910ebb0b282e7db8f4f6968e04c65712c4d63b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/createbigcannons/impl/CannonMountPlant.java",
+      "bytes": 1924,
+      "sha256": "21a7089f6975c988bfe5c7dbbd8c5682e466a22107e026844f4999d395e3c7f4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/createbigcannons/impl/CBCCompactAccessImpl.java",
+      "bytes": 3865,
+      "sha256": "f48a9220d3cb444cba4f2b6e946cb9cbbc847ede593ebc328c76910bd8858513"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/gearwork/GearworkPlant.java",
+      "bytes": 1199,
+      "sha256": "0ef5b7f367bfe938b3e0146c444353619a3c14d87db691bbbc0935a7fb60c868"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/shaolib/impl/ShaoLibProxyImpl.java",
+      "bytes": 564,
+      "sha256": "de84bc34d204244c2e277ac0d6e7b34bcf4f9beb10abb610a173e471ec02f6ba"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/shaolib/IShaoLibProxy.java",
+      "bytes": 294,
+      "sha256": "c905773a1cc6d9deec7d038cc016b71aa1e1f8b4c4d1251f5181ae0be9b34dd8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/shaolib/ShaoLibCompact.java",
+      "bytes": 1168,
+      "sha256": "fc89fd519dd7e374427ee5e4f4738e354d6b7b46437a06444d953c827ef9e4a6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/tweak/impl/ITweakedControllerComponentGetterImpl.java",
+      "bytes": 1472,
+      "sha256": "d21d43209da41972032cf32508e6c0344e03b7b50f854d3a4e91cde8a286db1c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/tweak/impl/TweakControllerPlant.java",
+      "bytes": 1948,
+      "sha256": "c94f320126c3ebd2d4b562d70b35bce3900f948f736261617d10dd7f748330d6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/tweak/impl/TweakedLinkedControllerServerHandlerExtension.java",
+      "bytes": 8107,
+      "sha256": "9ca404752b0e0875b1d3a2c4954a93561f33e7d4819a09fefd1040c6011fc875"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/tweak/ITweakedControllerComponentGetter.java",
+      "bytes": 536,
+      "sha256": "54737c8c787632f34b7bf1d9870e5e68cc82d9f8f6981fa0edead60accad6d32"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/tweak/TweakControllerCompact.java",
+      "bytes": 1500,
+      "sha256": "0d05000888532c4b5825f6c6df716d405f85edf8dab7384be8fe49f6af74ac9a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/tweak/TweakControllerServerRecorder.java",
+      "bytes": 3593,
+      "sha256": "b3874a456be11d2d24424c8b62f0d602b358d8e378d4957c6107e1a72dcee3cf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/tweak/TweakMouseLockState.java",
+      "bytes": 669,
+      "sha256": "080373f5f5fe612914af2f61eceaed0c81bb0d58f650717e81b2a52d23386dc7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vmod/CopyableCimulink.java",
+      "bytes": 1602,
+      "sha256": "ac7f53912fbeb7e2d547c149f7c2acc92db45850736bd6e5a51480e9e27866e0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vmod/CopyableMotor.java",
+      "bytes": 1672,
+      "sha256": "191b43180e77658fa95a1bc1e51e6f83670853cb853e13b30c9c63be8f7beff8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vmod/version/CimulinkSerialization.java",
+      "bytes": 4343,
+      "sha256": "416be7072948d8ca533b46b7d5e8bc48a718e0ebbcbb6333e806b28724b27b86"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vmod/version/CimulinkSerializations.java",
+      "bytes": 2539,
+      "sha256": "3f2f68ce156c2c9df2f475d89267d4b1cee8cb79fd855bb10e7cec34b65e4352"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vmod/version/CompactVersion.java",
+      "bytes": 107,
+      "sha256": "fcbd7359243f97692c910b87561ae76c5af4436a9dfd118cfd04c88ff01c8c8d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vmod/version/ICimulinkSerialization.java",
+      "bytes": 1261,
+      "sha256": "40fe66f0db9ea0a1dc7d98241c397eaae366004e30c540f6f712035050f58bb1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vmod/version/VSchematicCompactCimulinkV0.java",
+      "bytes": 2759,
+      "sha256": "8b9c97c95a6a44d3738a866982632db988c1be9a77f64063aeae19257ed2ecac"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vmod/version/VSchematicCompactCimulinkV1.java",
+      "bytes": 7061,
+      "sha256": "48ac30a055ec3af8e6ee8098de49864352d9764f6df130b9c583e6a81365cd16"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vmod/VSchematicCompactCenter.java",
+      "bytes": 3858,
+      "sha256": "d3a83d07734e3000cb735020390f7d917ec2c427c08660abaaf6c98ebe6ca80a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vssw/impl/ControlSeatPlant.java",
+      "bytes": 1137,
+      "sha256": "dd2881e68c1a4e1d8d2d76b53d60912aa68090cd8a22e80348cdd73049abf977"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vssw/impl/VSSWCompactProxy.java",
+      "bytes": 723,
+      "sha256": "f71ca12812c887518ab2f39173424be8f14ab8ec1f95aac2d534585adb600b5d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vssw/IVSSWCompactProxy.java",
+      "bytes": 328,
+      "sha256": "6bd17f4d6922dc06683e14de43b8b66289dd4d04dec60863a9681349f1fdec09"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/compact/vssw/VSSWCompact.java",
+      "bytes": 1031,
+      "sha256": "47d7ac125df0d038134e9ce4d2c8f9ca902275c1ee0a9b0470f72fce73ed8945"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/create/DMotorKineticPeripheral.java",
+      "bytes": 4165,
+      "sha256": "19caeae00675ba3663e6cf91b6780b5103f5382fbbc3347cf1e93a93acbf2e8e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/create/DSliderKineticPeripheral.java",
+      "bytes": 4175,
+      "sha256": "3a32eacd3735f32af0fd4683698ceaaf18874efb6726db0eebaeed4c1131344d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/create/KMotorKineticPeripheral.java",
+      "bytes": 3467,
+      "sha256": "1a7bfdff823c80441462d9270b0076affa25fe655bcd12f19d5721e353fa0a80"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/create/KSliderKineticPeripheral.java",
+      "bytes": 3488,
+      "sha256": "9c71186ef659d6ffc6f344214a55acb05d59db4aaee418b9cc06b157dbfc8a8e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/container/PageItemSlot.java",
+      "bytes": 1071,
+      "sha256": "b9f4459652848a583bee6b77501ce4e9a6b584dc5b0a239080956c90c571b99a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/factory/CimulinkUIFactory.java",
+      "bytes": 15487,
+      "sha256": "65fa79037eba8b8683fcfa7039954d43357cb3fe2e91a7d0969ccf4198719130"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/factory/Converter.java",
+      "bytes": 6333,
+      "sha256": "a19090a89ca2a332a454d6115928cbf7e6d37239c2732940ed8ed905b25fb564"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/factory/GenericUIFactory.java",
+      "bytes": 43500,
+      "sha256": "73e85600bb67546fe8fd7ec7b50c9fac1cf498df85a10544290cadff3ff95bde"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/ComponentLike.java",
+      "bytes": 926,
+      "sha256": "b10d9ea00b3aef2f0cf6f28d72ebce0840648aa7fc280e84e83f115ccc949cb8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/Descriptive.java",
+      "bytes": 1342,
+      "sha256": "8be48ae62f501bf64350c75a51cb9713e6134cf168de53a5df9dc6fc03804afe"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/Identifiable.java",
+      "bytes": 105,
+      "sha256": "af3ddfa28cc04643211abd89807ccf3c1cba5d1b14a3ed3aa191c9782eda1c7a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/IKinematicUIDevice.java",
+      "bytes": 590,
+      "sha256": "082d1265b0402d3d90ad9bfca8749042cf9bb0d1db3b1b1b675a9a22da29d14f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/IScheduleProvider.java",
+      "bytes": 202,
+      "sha256": "5b453515481e3a9303d584ce8e49e04d9d3b01dfcb4836fea2c0403274f288ba"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/ISerializableDynamicController.java",
+      "bytes": 620,
+      "sha256": "9bcc766e3a06061d3952d5df6b04f6af67f362bee45accae7d6fc28bc20f986b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/ISerializableSchedule.java",
+      "bytes": 773,
+      "sha256": "1a47d53d67c11fc7325f86601ecf06462a8863d40b62e6142c7c433f752525c5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/LabelProvider.java",
+      "bytes": 490,
+      "sha256": "432bf2ac14a7e0401fccdb5a9d1a99d2e3608935f6f6a9ea7ddbd963ed4f3257"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/SizedScreenElement.java",
+      "bytes": 1122,
+      "sha256": "bd373dc488b2ad37e416414e434559c3ee878462b5f50059e5055eef85ba26c7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/SwitchableTab.java",
+      "bytes": 232,
+      "sha256": "4e02af568e3ee3845801ebfd5e13e8e730fd19a1c6be1d906a1c6d89babc5784"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/TabListener.java",
+      "bytes": 1050,
+      "sha256": "9141e41bb6e2c0ff863ca409ae4e47d86b8816d92ea8c838a15f3bb7cb46aea3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/api/TitleLabelProvider.java",
+      "bytes": 608,
+      "sha256": "07a55011b4f8f6ae5dbc4c211a553b3fe94b5f5de0a102c03818ca12d0019a5e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/ButtonGroup.java",
+      "bytes": 832,
+      "sha256": "6e165fbff721914fdede847063cd53f5de02c3d12958a7bec4f0f7c2418eab7e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/BusStatusUIPort.java",
+      "bytes": 9503,
+      "sha256": "bd3cdb0a6cd47c6dc2d8b6402151f9590dadc9058da0a9e431196d602e1b930d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/CircuitUIPort.java",
+      "bytes": 9772,
+      "sha256": "4d7682f61d2fb73743f06b7e36b448468b8ede9b197210e5e88deea7ea31245a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/CoeffUIPort.java",
+      "bytes": 3904,
+      "sha256": "1af30b7786f69337a837c62420ca9488650f34c025bce471e130355d62a3f158"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/ConnectionStatusUIPort.java",
+      "bytes": 9457,
+      "sha256": "8da9ca9023bce5bd2203385a35ed8e4e1610c18097d1bd8c758c134d3b019c42"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/BasicUIField.java",
+      "bytes": 2079,
+      "sha256": "8cfe8ebc7dabaf7bd263f5e294f79818da6d9bfba8a2c0637b4c259fecf5f8de"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/BasicUIView.java",
+      "bytes": 1761,
+      "sha256": "e86f722aeeda4123b3062be4b39ca3cc7b97af8a046ce81f52432ebcc3ec2866"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/BooleanUIField.java",
+      "bytes": 1744,
+      "sha256": "42b47001752eae5711c9ea1fee1167c398abe62f7b8e2d2af4960eeaf1eae4de"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/DoubleUIField.java",
+      "bytes": 873,
+      "sha256": "376b4aff409d6600634262db2ba6a307426d956c61bcb69b2be2a2f0b4f69725"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/DoubleUIView.java",
+      "bytes": 994,
+      "sha256": "2a08fe2da27f00004de5a573e136e57e039800b90ef0dd085a076d974ea549b6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/GroupOptionUIField.java",
+      "bytes": 5232,
+      "sha256": "4732b224ffffaefaeb7eeb76a77185015bfacf90a2f1b44501293aabde9101ed"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/LongUIField.java",
+      "bytes": 520,
+      "sha256": "27e7b433bd1b8fdb42ac2deaaa67b40dfc7158eaaef5debbee134d11a788c5dc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/OptionUIField.java",
+      "bytes": 4604,
+      "sha256": "f775cae33f4f03c2612f4899ccfb99c90fbeff60e1782c982501d75387bd4c31"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/StringUIField.java",
+      "bytes": 457,
+      "sha256": "1ca4210e05e9935b4f78f272576dee1e4d3771949be1a39e517022a9cc8f5cb6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/TypedUIPanel.java",
+      "bytes": 1264,
+      "sha256": "9990ed050841560996a43e8bc8286887427219c5204b445d4b893e85d8f61840"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/TypedUIPort.java",
+      "bytes": 1310,
+      "sha256": "4c4f8f9362459f9509f775ce32075adde7ba48ae745c7f2185a934c07139eb92"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/UnitUIPanel.java",
+      "bytes": 1739,
+      "sha256": "e98a63cec816da608344b118be2dab43ebfd263542181ef6c930f14e2cc4c6f7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/general/Vector3dUIField.java",
+      "bytes": 2659,
+      "sha256": "59d16f73adbf7e70af3e6fb6a3ed5206936ccc2dadf6bf19cffc1cc94c62926e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/ListUIPort.java",
+      "bytes": 1040,
+      "sha256": "1a0244d654fd6cbf177aaba9595f557ded03bbffdef95b3371c2fb5a18eb334f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/MaskUIPort.java",
+      "bytes": 3439,
+      "sha256": "9107f2d26fe725ef07fcba265745ebe8da6ecb30bba6699b9f76fb0f39b68de0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/MultipleTypedUIPort.java",
+      "bytes": 2859,
+      "sha256": "41f742a13cd8e43d37f233e160eb7f952dc107301ab1c4227f2023bbbca2ed64"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/PeripheralKeyUIField.java",
+      "bytes": 2984,
+      "sha256": "734604551997c18bdfe2a364bf4bed7ea0bd3103eb5c81e354ad73ee2e9e9139"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/PeripheralKeyUIView.java",
+      "bytes": 2763,
+      "sha256": "b93da917040a45a1258af4b477682726d9f6ffa25b99ffff7fae9bf91d149f12"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/PortStatusUIPort.java",
+      "bytes": 5118,
+      "sha256": "50cb9678b0e3af92697841160e1fe7b539f7004abf62a911eaaf4bfb32395291"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/element/SensorUIPort.java",
+      "bytes": 4296,
+      "sha256": "b2ce15fab63a0c974487aa5ea4ad6fd4bf94fe4151c87686f9f6d170b000c29c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/NetworkUIPort.java",
+      "bytes": 1743,
+      "sha256": "b59949208f1ccde0afd120dc440c4c87f00262bf03c195c57c29dcadc4b5545e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/preset/DynamicControllerUIField.java",
+      "bytes": 3977,
+      "sha256": "14919443bb07e629ac6eb53da800fa00f74f0c1029c5aecd6a6f79acec744a6a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/preset/SpatialScheduleUIField.java",
+      "bytes": 5768,
+      "sha256": "b568d1c91cf82705e07d72fa43671b41fab4dc78f88120d6850a358263c4836f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/preset/TerminalDeviceUIField.java",
+      "bytes": 11469,
+      "sha256": "af43aaf8b082a241d2be090b8fd25e3ab739b62f6e74d573036fe00ccb30784b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/SwitchableTabListener.java",
+      "bytes": 220,
+      "sha256": "fabb3c26750d42000db62c6ba9cd1262a83b78f9188499226ee680272a2e3f9d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/TabSwitch.java",
+      "bytes": 1879,
+      "sha256": "9f449594abcbbb76d9bb6d002754573a194d96adf3c3cac2c92dd324c220a230"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/layouts/VerticalFlow.java",
+      "bytes": 8337,
+      "sha256": "cdac5c5192a1549f256577bdb64cce647a4a327d62284d2082734d5a6af9879b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/screens/CameraCreateLinkScreen.java",
+      "bytes": 2316,
+      "sha256": "b4f0b9f2c327760ca18de16aed22a30900e9380f155d648f26502779020a8360"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/screens/CameraLinkScreen.java",
+      "bytes": 7883,
+      "sha256": "8e4357630b850e48c71ed47dcd1c458c663d8b2267985d878ebb2cdb94284037"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/screens/CircuitWirelessScreen.java",
+      "bytes": 11322,
+      "sha256": "b2335a717b752d2b2bf6ea1b8c84567874a32e40b3725ac2943f73d3bf7639be"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/screens/ControlChairBindingsScreen.java",
+      "bytes": 42591,
+      "sha256": "158850930cf02a4574aacb0cab6313855c1c83c44791a073b44273ef52daa844"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/screens/GenericSettingScreen.java",
+      "bytes": 7488,
+      "sha256": "c242d2b914b3e9ed3c9239e641a08242149bca87e85da5331001c9a2a9439f38"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/screens/LinkScreen.java",
+      "bytes": 420,
+      "sha256": "edd71e78f4e3c6e8d0143f37f9bf9aa3b94424c415eab4706f2fe604ec1d0ee7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/screens/OscilloscopeScreen.java",
+      "bytes": 5324,
+      "sha256": "e7440065b169ce88016a2f33aaf8662d93cd9f14a6e416dcd22383734c234e74"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/screens/TerminalScreen.java",
+      "bytes": 11582,
+      "sha256": "454c2b12de012178be7cad10c1bd03cd6f74d167ca6e097187c01a39309b2774"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/base/WandAbstractDualSelectionMode.java",
+      "bytes": 2294,
+      "sha256": "ba806e0189ef7b5ca1a3a3e5c5181a97d169ea7e2c0cc1bf76147988744cd2af"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/base/WandAbstractMultipleSelectionMode.java",
+      "bytes": 2298,
+      "sha256": "e93277ad7cb143ef9f08dc8b2ddf996d52a24e96733f428399d5b77b777e5a4d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/base/WandAbstractQuadSelectionMode.java",
+      "bytes": 2935,
+      "sha256": "85ad3f50dbbdcf64f30ae0741243258f282edf878aa037256122d9161d87b242"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/base/WandAbstractTripleSelectionMode.java",
+      "bytes": 2550,
+      "sha256": "e7b8caba7a8d6fea6e341726b2f45e73f296a2a060af0c9b7a4b25a602d3496a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/WandCompileMode.java",
+      "bytes": 2549,
+      "sha256": "afcb909f24a2ca69bd37b4f3d5f9e2ed558554e58a8fffc513f8d961a5b2ee4c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/WandDelinkMode.java",
+      "bytes": 2644,
+      "sha256": "ba5a7eb2c62054ec92baa3a2fa9b6ab3f9a7ebc099ba7e51880ba654b48d00b7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/WandDestroyAllConstrainMode.java",
+      "bytes": 1341,
+      "sha256": "f5785a762a58ce8885d935217b5e76f45d50d072112c1594d42e26950852cf68"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/WandDestroyConstrainMode.java",
+      "bytes": 1603,
+      "sha256": "f9277c48feb9391c607503ded5df03d5fd0f0948031d1a31ac13346060df4456"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/WandJointAssembleMode.java",
+      "bytes": 4798,
+      "sha256": "4e38338e4d552d97261e1f32b6b7910faf71ee6f4de2477dfb9ac100bfc47a66"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/WandJointConnectionMode.java",
+      "bytes": 4161,
+      "sha256": "f298cba18e190b8549ca21f1ec7ced98659e0da5779c94c12af8460a7c62ac52"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/WandLinkMode.java",
+      "bytes": 3705,
+      "sha256": "5e3fb9c577b517bb0a94cfb2ef7685148742198cc382654bf4b9df2d01cd33c2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/WandServoAssembleMode.java",
+      "bytes": 3806,
+      "sha256": "836fd3c6a4245e0578203d0124d3066636794b7aca349f21b79f593d73836b27"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/mode/WandSliderAssembleMode.java",
+      "bytes": 4843,
+      "sha256": "759ed8d170747f247a3e2852314367ca307cbaafec75e5e38d90d0ab735ab84e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/ModeSelectionScreen.java",
+      "bytes": 6214,
+      "sha256": "78f468322c181be29f92479a73b8c1d7b5ac89050f052e09a57d27de2e24bf1a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/wand/WandGUI.java",
+      "bytes": 8138,
+      "sha256": "0a6e607d3260b095e01b018b66ba7883df4d3280c7cc16303f9c63c4539cfb48"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/widgets/DescriptiveScrollInput.java",
+      "bytes": 4540,
+      "sha256": "e11c7692a94add7c9b5b3e750479da17af8fae0fecc7e327202d00f7b047ac36"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/widgets/FormattedLabel.java",
+      "bytes": 1914,
+      "sha256": "487fc3ebf3dba1d770a3328ae7639beef31283600974bc61538f5c970ef41fc9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/widgets/IconSelectionScrollInput.java",
+      "bytes": 3234,
+      "sha256": "644e2723478eb88b4f4b4291de50c66cfcfd6f3a024ad52a5f4264bb4a92c911"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/widgets/ListSelectionScrollInput.java",
+      "bytes": 1573,
+      "sha256": "e4824f3f78618a2cc090993bb7413b39c29fb8b5748086ea67a9d12c1fc00704"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/widgets/MultiPlotWidget.java",
+      "bytes": 6375,
+      "sha256": "a72e8c43619d9fbf84f7a915b57dd1a35eb2961214cef4ed8a43917ee4d6e3f5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/widgets/PressableIconButton.java",
+      "bytes": 1493,
+      "sha256": "9042396305a1ab9d8137511a82a4b65d9960336e0e637d0d79981ba6ca74b019"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/widgets/SmallCheckbox.java",
+      "bytes": 3737,
+      "sha256": "b887c48b1da7f13cd058ddb4a74ed721cb11914c287890e8a64ab7cf933e1c91"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/widgets/SmallIconButton.java",
+      "bytes": 1625,
+      "sha256": "0d964558142bc8b638ef1ec3d3fdfb21ee4e302f7711261bd67125900b222b5e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/gui/widgets/TabIconButton.java",
+      "bytes": 967,
+      "sha256": "c1ccc2b67056f94bcf82bf30451620e54a8831e6ae3646c241c9a21f3d4ceecc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/items/AweInWandItem.java",
+      "bytes": 588,
+      "sha256": "62bc804c958d368cc7a0e4079afadbf0e757e564e5153e1473a47607992e8f70"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/items/CameraLinkItem.java",
+      "bytes": 2384,
+      "sha256": "b03c50b063eadf994042607fe924cdcfc4517c764257f7e4ecccae59ef4db7f4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/items/CimulinkRecordItem.java",
+      "bytes": 7012,
+      "sha256": "c51438952d5302425ee464eec4ff368ba1631bbf386c4d0ff263d19ca98c9e7c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/items/CircuitCompilerItem.java",
+      "bytes": 4186,
+      "sha256": "d2d15e6802ae56028798800b1d731ea0583271b3b553bf21cb341f022e8da91d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/items/KinematicDeviceBlockItem.java",
+      "bytes": 1483,
+      "sha256": "612d86bb0926ced477ea51bff11f9d6ff02c5e1e63026ae0049dbd892b8c6b76"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/items/LuaCompilerItem.java",
+      "bytes": 6212,
+      "sha256": "dfaaabf3b5969fb233b2caf732864cc5f1aa37ff33a62c867764dc42e563a03e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/bus/BusBlock.java",
+      "bytes": 1161,
+      "sha256": "ccb245e362788cf4858406ea28957e47ebdd55c625c1c7a36fb2d3919eba3c5b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/bus/BusBlockEntity.java",
+      "bytes": 1971,
+      "sha256": "221602c199a6f8eaacd48c175c4f72e001645c7969e35ee7eca20fac69a4a89a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/ccbridge/CCBridgeBlock.java",
+      "bytes": 1210,
+      "sha256": "1eced3a6c3fb3583755e6ec40c92ca12969513910e6fa5941e874def88f5b713"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/ccbridge/CCBridgeBlockEntity.java",
+      "bytes": 1955,
+      "sha256": "9dddb041eda2931329209ec5b996af64eafb888062dd010a5f25b1940f7716da"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/CimulinkBlock.java",
+      "bytes": 2527,
+      "sha256": "3c376a953cb7c638a1156672d877613f03077967e9a3b6667c86591c2938e334"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/CimulinkBlockEntity.java",
+      "bytes": 11790,
+      "sha256": "608c49a0c0ce58917ff69b2b1fbfaae9049bf82dab99936c080632ab0f1e625c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/CimulinkRenderer.java",
+      "bytes": 15700,
+      "sha256": "3d857e11643777926b5215b05abb2e3ae392e883cda180ef73b1473b25b68f7a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/comparator/ComparatorBlock.java",
+      "bytes": 1231,
+      "sha256": "c336ec434ff3c87f70ad1184f9acee4a3ff6ba63bd77d35dbea502c3c751469a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/comparator/ComparatorBlockEntity.java",
+      "bytes": 674,
+      "sha256": "d04940ca461d0fc764a34219581072c29dfa6ce7036ab9b6bd301de168c78978"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerAuthorityMode.java",
+      "bytes": 244,
+      "sha256": "c403fa3248eb828e6acb6f82d1c59f10b34a2c38327468aad7ffa875e56ef000"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerAuthoritySnapshot.java",
+      "bytes": 907,
+      "sha256": "38a45eafd011a83dd3c55f617f3af5641cafd189f0b492c41f85317a020419a0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerBlock.java",
+      "bytes": 2761,
+      "sha256": "7590449755b43a93ba06c1207392463754d2a1c31f517c60515d679396ecb0e8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerBlockEntity.java",
+      "bytes": 20132,
+      "sha256": "cdb4966b2b632b380bbca01a51e2856cf741e4bd27d8c3c214918308b2ef9fa7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerBusHandler.java",
+      "bytes": 1412,
+      "sha256": "cb76f019bc40f7b6863f6b6ee8be04cbeede0a387469ea0e213d0d2e11746c2c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerClientEventHandler.java",
+      "bytes": 452,
+      "sha256": "691842b86bc8267735869968523f1c1d15f527f65d968e3b559eb2e38a2dd6b1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerClientLua.java",
+      "bytes": 3116,
+      "sha256": "d3c986413e573a44c10599219060bdfa0dba8bfc0a0abf12c3dab5d14e67877a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerCommonLua.java",
+      "bytes": 891,
+      "sha256": "81861e948f56aff161e991faea499c2be3477710a41e73ef32e90780b353f35f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerDisplayMetrics.java",
+      "bytes": 1210,
+      "sha256": "e0d094f2fedcabc6cec6069b35ca9293b12b42d40dba64f0959d5407aebd8b01"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerNetworkHandler.java",
+      "bytes": 13657,
+      "sha256": "20011f19683cbe6289bdf8384b027852780300d61a94e46efa3c1009417d4bc7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerScreen.java",
+      "bytes": 1713,
+      "sha256": "c58e914f836865b2ab5dbcbdae23170dab791fcf2e6197a278e776ffe26669e0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerServerEventHandler.java",
+      "bytes": 768,
+      "sha256": "b4907cab87aa4775372e1b8f643651dde645beea432daa6fe7db1f0a4e0e19fc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/ComputerServerLua.java",
+      "bytes": 5739,
+      "sha256": "b326fedb923f81eb5981b0ef7535fb1efcd7d3a48203091b221021355952f660"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/ComputerDelegateHandler.java",
+      "bytes": 329,
+      "sha256": "f86cbf04d65d1e9ed59990d59f8a2b4da764d7cfb42cc1fdc31b7aa5bad59281"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/IComputerClientContext.java",
+      "bytes": 771,
+      "sha256": "4b133a550447ba2706d1b1d0bfc5bd4b8fd5c0056c49d036931216d341003661"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/IComputerClientHandler.java",
+      "bytes": 128,
+      "sha256": "9bd60e3faacd77a28d957b03f99c8fd323834648b9e8835b20ad579dd3ea4947"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/IComputerCommonContext.java",
+      "bytes": 581,
+      "sha256": "58e266872c849b050f926e6f4e5026aff849af58f18c084736005c6b83c8dee7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/IComputerServerContext.java",
+      "bytes": 762,
+      "sha256": "a6e6d5f8d3ab72142c49bed5334208b2d8d712920abe8fc7596a54b521544946"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/IComputerServerHandler.java",
+      "bytes": 104,
+      "sha256": "f5ebf04c775fa16e11da5f20e3136191d53d4d19882ece96950765fcffb97808"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/BlockLib.java",
+      "bytes": 2268,
+      "sha256": "e30d393a7401e1cab5107bf175917b43583d4f3a11c81075c0e716ccb606a208"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/ClientNetworkLib.java",
+      "bytes": 22708,
+      "sha256": "0f17341a1e03511268f165cdd47e35f6e347ee7e18267763bf97fc1041cf77ce"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/ClientPlayerLib.java",
+      "bytes": 14692,
+      "sha256": "419764fb9bba23d45c2b5614b9ff39bebf875cd8c8bc482eb4d20b9c664db179"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/ClientShipLib.java",
+      "bytes": 5213,
+      "sha256": "ba10ea0ccffb492879d0043a66dc7bda4a0f3d262f1b84675759703c808b5801"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/ComputerWatcherLib.java",
+      "bytes": 2846,
+      "sha256": "c55f0d4c1bfb58c8b666e97012d7012169f80c0894ade3ea0cbbabf445664876"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/LuaToComputerLib.java",
+      "bytes": 3093,
+      "sha256": "8462e8e59c679ccb3ad76257305648da3f762c1639b3ac8e4bf9fd14cfaabbcb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/RenderLib.java",
+      "bytes": 11478,
+      "sha256": "1095be817136008da16a11a93d2cf8e81c2a858c5ae78dfd70406def5ff3a166"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/ServerNetworkLib.java",
+      "bytes": 13681,
+      "sha256": "1608d20bf3a00dc3bee59491d9c7514b9bb213af048665ccb50710fe51e68978"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/ServerPlantLib.java",
+      "bytes": 4197,
+      "sha256": "5c08cb864de2e4201b18b07090191e1b37173014261c6464b7c7a126d2ac4376"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/libs/TextUtilLib.java",
+      "bytes": 15302,
+      "sha256": "ecc5a268f6d5cbf29bb659d153b749a913a2c3e859f4db52980ed6a96a4b1cc0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/LuaNbtSerializer.java",
+      "bytes": 3472,
+      "sha256": "bc893d9897de939855f4942ea5802c564f1f7a0d62386a0df174dea44b658cfc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/LuaUtils.java",
+      "bytes": 13372,
+      "sha256": "85f0a016973cb3c84d0e487cb7a0ba78768f44699f13bfb3aac7544d763a581a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/render/DrawCircleCmd.java",
+      "bytes": 1444,
+      "sha256": "c23016d5728f26e21472bdc6b74805c7cd94febcb57271f9f121e42957063e99"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/render/DrawCircleOutlineCmd.java",
+      "bytes": 1270,
+      "sha256": "c24187dd8b1545d010dcd2750134706e7665de64da4f84db4e1cbb7ef18183c5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/render/DrawLineCmd.java",
+      "bytes": 1438,
+      "sha256": "03c44e436ef69b8e1bec51a471bf4785f0893c52b535bafdccb816eba50c9a23"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/render/DrawRectCmd.java",
+      "bytes": 780,
+      "sha256": "a962867e18e83e29c89bfe8a69f51bbba2881ffb1cb1e65c61494d0694b6dd7e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/render/DrawRectOutlineCmd.java",
+      "bytes": 1199,
+      "sha256": "27d444c0abb53075ba5c71197347eed034f71c909689de707e453b2a83025513"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/render/DrawTextCmd.java",
+      "bytes": 858,
+      "sha256": "314a851d526e95c290e14a68fe284ee55cf9cd769f37ec106d8e2cff56fb1096"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/render/RenderCmd.java",
+      "bytes": 335,
+      "sha256": "e9f00d3acf84e1234e5a6b91df0e38dcb5244ad1cc5b4bcf9d51cd7428566227"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/computer/lua/render/RenderShapeEmitter.java",
+      "bytes": 1717,
+      "sha256": "ddc53a84b67f34a3b90440b1ced33b5b16ec3824854a08c6e985a3910ebaa761"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/connector/EasyConnectorBlock.java",
+      "bytes": 1253,
+      "sha256": "74a4f05f04df19b6f4a5d52e58cda5a07f48150fb535aec888e145649a84e610"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/connector/EasyConnectorBlockEntity.java",
+      "bytes": 9198,
+      "sha256": "c22dd0348d1fc32608ceea0a77ca189dd72e501fffdeea4703c7208e943e8ead"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/ff/FFBlock.java",
+      "bytes": 3046,
+      "sha256": "b30e13c555d18cecd81854f464176161fd3e0903548f0259b324c35b90426e42"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/ff/FFBlockEntity.java",
+      "bytes": 1570,
+      "sha256": "8d80fafbd96f02c96ef6f59739daf2a3548e0be09ca532b1a57a05d9102c65a4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/fma/LinearAdderBlock.java",
+      "bytes": 1212,
+      "sha256": "304f03a71cb920c770a78d24bfe27f43941e977d1f97f8606da0a8bb3712c1d4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/fma/LinearAdderBlockEntity.java",
+      "bytes": 3047,
+      "sha256": "1a998cc62c9e49d501df58c6ce7fb7ad04bbc5580360f6f91b4cdf86305ac516"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/func/FunctionsBlock.java",
+      "bytes": 1217,
+      "sha256": "3e32d062bfea4f4e397caf891cbfceb09bbcd1c007fcd82c0d15ac30621456f3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/func/FunctionsBlockEntity.java",
+      "bytes": 1384,
+      "sha256": "80ad15350a655182ee0affc10c693b4559e0c0b9f3752af34e9e676a8d51a84f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/input/InputPortBlock.java",
+      "bytes": 1675,
+      "sha256": "9d50e6db3340031d94db5579752f0ed194e6487295e9e238c9446fdd4b3d5768"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/input/InputPortBlockEntity.java",
+      "bytes": 3914,
+      "sha256": "3cdc3e1e1ef219a4a0a27e852b1d9df3532546de90485007592912c4b3590cb9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/CircuitBlock.java",
+      "bytes": 2268,
+      "sha256": "993ad969e55ada46ad90470f644532aa2838dee2362d35a36f9abba0f24ed62d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/CircuitBlockEntity.java",
+      "bytes": 1341,
+      "sha256": "320ff7395f1c07d4938a5f1d116c8b6a522714275665c4e34535f91572982a5f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/IoData.java",
+      "bytes": 717,
+      "sha256": "55f144a2926a6e6ee9d4e6abbdfb66df51e1dacd546529fc7006faf7682e8ecb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/IoSettings.java",
+      "bytes": 556,
+      "sha256": "5036a64ae96e50125fec93581268c09d41dbb0dd9e3888fefa5ba24683569028"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/IWirelessLinkProvider.java",
+      "bytes": 336,
+      "sha256": "627b140a1a81396a77f11624da4f2f0652b4a41024d70bf16a44d3763a6acc6d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/LuaBlock.java",
+      "bytes": 2236,
+      "sha256": "e7e63cc682da50e898805c91babb5965d5c91ca014f9b48ecc4bcecfbf9550eb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/LuaBlockEntity.java",
+      "bytes": 3330,
+      "sha256": "2918806d657039811dd17b86c03c0b2152cff904208d38447819dddae24e0d70"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/WirelessIntegrationBlockEntity.java",
+      "bytes": 9710,
+      "sha256": "0831342e2a412856db04de52d68696460a331e65b8ce659c46f432c5f719910f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/WirelessIO.java",
+      "bytes": 4743,
+      "sha256": "7ef0275374254145cc9a3f3c9e70c6a473a4d19194130d15567c7745a78860bb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/integration/WrappedChannel.java",
+      "bytes": 1775,
+      "sha256": "ab342985b6bf685d92017bd0fb51c16e7eabce882147b9c631c58a0b6de17974"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/IRenderer.java",
+      "bytes": 94,
+      "sha256": "88e1a888c75b89ba79b9926adddfc504f171b73e78a5bfbb67052ab2fa250657"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/logic/FlexibleGateBlock.java",
+      "bytes": 2874,
+      "sha256": "a8f7bca0e2a71a74a7b79c19c389650cc025a0b4dc4bbf006244a312f28ab0aa"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/logic/FlexibleGateBlockEntity.java",
+      "bytes": 3220,
+      "sha256": "ade179251178e25cce22aadc639216ff06895521436c083e785df1e9c0335972"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/logic/LogicGateBlock.java",
+      "bytes": 2953,
+      "sha256": "4782cc9a677808d6bd66be851e53a502985d837c4e4d8b031477c3b046f4ea33"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/logic/LogicGateBlockEntity.java",
+      "bytes": 1872,
+      "sha256": "923268da54d587248bb91cdd3072b8b627450089be99707a15983069eec5866f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/mux2/Mux2Block.java",
+      "bytes": 1169,
+      "sha256": "0e79eb2c0f7497f945905caa019b67432c7194df20cf2c8e7e8d565b52076e61"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/mux2/Mux2BlockEntity.java",
+      "bytes": 632,
+      "sha256": "ff380fb9194e254a24bc6069c85fa0a2e15f2a91f7bd32331c5b678e44bbed6b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/output/OutputPortBlock.java",
+      "bytes": 1740,
+      "sha256": "6a1a31dbe96cb22aa599084cbb62ce8794c30a5cab1e22e411573acc54f1119a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/output/OutputPortBlockEntity.java",
+      "bytes": 4214,
+      "sha256": "b19a3b461bc8d8e0a6b4b6d51921df74bb4eb1e4fcd8f5623611a93f67b145a9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/proxy/ProxyLinkBlock.java",
+      "bytes": 1995,
+      "sha256": "d1e0b4614a33ab558f79fb04a9591fd111184443134cb28d1d67a1e2f65fab20"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/proxy/ProxyLinkBlockEntity.java",
+      "bytes": 2629,
+      "sha256": "9d1bb637fe7b9ad83c4ec0fdedc3690a4925aede22edaf9efa01fb3a777796da"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/scope/OscilloscopeBlock.java",
+      "bytes": 2093,
+      "sha256": "3f6b0f59b8d3162b4fe1d0662d7f532a420a8c5b69a51d4ad85d7e41dca12218"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/scope/OscilloscopeBlockEntity.java",
+      "bytes": 4378,
+      "sha256": "4e5ab4803a3c81a63969690e953c9a557906be200781957b57c2151d00484454"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/sensor/SensorBlock.java",
+      "bytes": 1194,
+      "sha256": "86067b09973ce243f9d2731bdba57a67a60aa56ca1b477d6c08064fb8661eb23"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/sensor/SensorBlockEntity.java",
+      "bytes": 3268,
+      "sha256": "6086f795d9030afe784bcf4c764c0f6a2dd8e1cd636fa2e11204d030b9c4290c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/shifter/ShifterLinkBlock.java",
+      "bytes": 1228,
+      "sha256": "ac4abd37110b82f2c3f9c1340d61555d3188eeff02897c998a52295b1be2c8eb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/shifter/ShifterLinkBlockEntity.java",
+      "bytes": 1902,
+      "sha256": "45d0a06c7b5c658477fb9e6ce7c0dfcaf8e07e488bf83703606dfa707645573a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/signal/DirectCurrentBlock.java",
+      "bytes": 1226,
+      "sha256": "57b02843cbaca20ceaeca8c2c4badb637b9de28c77ffc1ba20e4078b88463878"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/signal/DirectCurrentBlockEntity.java",
+      "bytes": 1257,
+      "sha256": "be47cbb4717347b217364fbacdef991b6f955beca2015ba5c0f60e43dbe84dce"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/tweakerminal/TweakerminalBlock.java",
+      "bytes": 4497,
+      "sha256": "06445ee1e994e8dfbf9778cb9d0437f500bb526bca6a81a8f030eb282aab8392"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/links/tweakerminal/TweakerminalBlockEntity.java",
+      "bytes": 2655,
+      "sha256": "2f01054e17f2f07d28b604f13f39952e406c2f5b5fd43b202f90f7243254f80d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/AnchorForceInducer.java",
+      "bytes": 1114,
+      "sha256": "0920e4fc6c7a1b05d65af36f0cf5c14d2c156bd83e0117c4b0ec628f83f4bb7c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/CimulinkBus.java",
+      "bytes": 7820,
+      "sha256": "eca4b7fb79cc3da9ececccdf8a8bd7cd1531ee083dd6f14bf4adf47c09d53c39"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/CimulinkPorts.java",
+      "bytes": 3384,
+      "sha256": "3dfc9ddc73cd28bed743e55563874971da4b21a45bf6bc803daef6d881438fe5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/DynamicMotorForceInducer.java",
+      "bytes": 1273,
+      "sha256": "3130421f175bd5d9e601df79d21036abdabde447ca45b705173e763d4ab80ffd"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/DynamicSliderForceInducer.java",
+      "bytes": 1238,
+      "sha256": "bf27060b745bb2f5fc409a99674ddd6e0c4f16da405ca3fc879407b09150c77f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/ExpirableControlContext.java",
+      "bytes": 614,
+      "sha256": "0668483f4fb7f681a657c79c7bddbfae40a3bfedb482dda9742f103b36a53a73"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/ExpirableForceInducer.java",
+      "bytes": 2587,
+      "sha256": "67f337b45924951ecd1fb6037bb841e6422a3fb031b25dfd8fb44da361602ef4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/FlapForceInducer.java",
+      "bytes": 2596,
+      "sha256": "0797c889267c9e677b694f36b60099edce166ed0709d8607f7d814b062304e43"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/JetForceInducer.java",
+      "bytes": 1081,
+      "sha256": "551f8f2cbbbf11adaa526a1f94b478fbfa704ddaeb3de03b96e758dc5fc40ca4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/Observer.java",
+      "bytes": 2581,
+      "sha256": "e7b89f6fcac2400dbeafdd5e4c36275a6a7bafb4a90f0de0bbc185e8ba3e0cc2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/PropellerForceInducer.java",
+      "bytes": 1147,
+      "sha256": "68be1b8e5716f011faf45a54879e058f985bcf928d145e3d7ddc1ee78ef68461"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/QueueForceInducer.java",
+      "bytes": 2871,
+      "sha256": "b4ab83c8baf893bb78b5a9a6fd31b2371c6d272d8f456e0be0866727d4f6d1c1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/attachments/SpatialForceInducer.java",
+      "bytes": 1125,
+      "sha256": "9864b36670fdf901ecf7303ad83d4d770a3e08f353e0a73a0284de3a4a5c52c8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/controls/InducerControls.java",
+      "bytes": 15520,
+      "sha256": "4c585500c42449d5b6fd37b84b9a565d04b8f9b4fc2ba70da5f6d792e633c514"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/transform/KinematicMotorTransformProvider.java",
+      "bytes": 2394,
+      "sha256": "8cc98a7ec07a996f1d4963e8aa569a4990b6b52664c18a93dd03b2d7aaf96f9f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/content/valkyrienskies/transform/LerpedTransformProvider.java",
+      "bytes": 1206,
+      "sha256": "bd4f83374f0a03ff08f964595fb283ef6ced17272f1786280273ba592b7c028f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ControlCraft.java",
+      "bytes": 5660,
+      "sha256": "6f722cad27874587aaa5511ca4682be19ff3617fc6a39c3fe0339ae7f2fccca9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ControlCraftClient.java",
+      "bytes": 1605,
+      "sha256": "1b46808fc3458224eaed1ece3cbe5b37a1b4e14903415b27223e4a78984b1d4a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ControlCraftServer.java",
+      "bytes": 1807,
+      "sha256": "b9615f6c991ff667a1c8b6f85f13e0d7a1f7cdfaee7bf6ef18418576bde6b2cb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/events/ControlCraftClientEvents.java",
+      "bytes": 4850,
+      "sha256": "dad10da25addf8483b98a8f9b584902c30e74d74c282264395743c61ead47ee9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/events/ControlCraftEvents.java",
+      "bytes": 5865,
+      "sha256": "5bec5a1766fe6a76c7eeea6c93aa457efe747b8df728caea1402eb71e800bcc8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/common/ISignalAcceptor.java",
+      "bytes": 975,
+      "sha256": "126a09ce714d90052d549b27eaa88fd81fdadfc997a466202d3ee0453dec33ed"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/common/ISignalHandler.java",
+      "bytes": 943,
+      "sha256": "41c1ea4669cc4965cda9bb6073b43378f68baedd22528dd720551f9d9b6e5061"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/delegate/IControllerProvider.java",
+      "bytes": 397,
+      "sha256": "4164623a5cc03699b9b10ce2f54cad4e6f102d616bb019263e5d2353fc9c6613"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/delegate/IKineticDevice.java",
+      "bytes": 195,
+      "sha256": "9bc4966c625f3a5053b7b96057333a687256c12547de2b9a7a616d8364a614ce"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/delegate/INetworkDelegated.java",
+      "bytes": 199,
+      "sha256": "d9cb04428b5fdf8dd32e9df5ed89ced86df51ed1a9d4d34ff1a273098b95643c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/delegate/INetworkHandle.java",
+      "bytes": 196,
+      "sha256": "c63dcd3ee87fd7464d28a4db9434a7d385e1439d1297715f9d5d5812475688d4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/delegate/IRemoteDevice.java",
+      "bytes": 186,
+      "sha256": "16071337cc3553f2633ca1cdd10767b98334127b7869280426cb9d95ce713491"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/delegate/ITerminalDevice.java",
+      "bytes": 2841,
+      "sha256": "0b2206c6e446a019bb93f4c26eb0aa5382f1b3710f11bbcc783a1f23c9135025"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/Field.java",
+      "bytes": 135,
+      "sha256": "656e5bd5b5710ab9e7c7a542a6ea952d13019a3c50bfc2b3a41d77ae43ba269d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/IKineticPeripheral.java",
+      "bytes": 419,
+      "sha256": "324ea2b161bd94e05d6300e1ab49ac1db6737584750eedd9f1cdee89ef18ef66"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/IOnShipBlockEntity.java",
+      "bytes": 2631,
+      "sha256": "7fdf85aeb2c0844e5223a8e9780decc0347e16e7e758f4f1b6dbc6b2ee42179e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/IPacketHandler.java",
+      "bytes": 472,
+      "sha256": "3477e338d860b27629f7146ef823fb9d6f6b29d7164357215ccdf25b5fca0088"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/IProjectileProvider.java",
+      "bytes": 235,
+      "sha256": "6b59605c53d8e7a8d93fd2781faa559b61a3c570dc1dc8e3cbc0028634b39e39"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/ISpatialTarget.java",
+      "bytes": 654,
+      "sha256": "aefcfeeb94901ccb78a1cf8b8d464fbaa62a8c72f3b90ee7fb3628a5f547d39c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/IWandMode.java",
+      "bytes": 744,
+      "sha256": "9c3eddfbb7507492eb1a551e0537fec5b16b7f5de9641d7a3d25c8c34e8139e7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/operatable/Executable.java",
+      "bytes": 212,
+      "sha256": "51203a55e4d00538cc7f7dfd2369499988bc8efe2de90a77fc09513b995ae355"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/operatable/IAdjustableJoint.java",
+      "bytes": 316,
+      "sha256": "1666db81e9ece1612d51e724734f16bc0211a73714cfb71fa9dc58a5b20ffb0d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/operatable/IBruteConnectable.java",
+      "bytes": 310,
+      "sha256": "da226676aa9de905133d6b88086412dbc015d31dad5b8d8e050b788bf8ee6770"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/operatable/IConstraintHolder.java",
+      "bytes": 128,
+      "sha256": "0a6c23b2bca7785c97a8f068ccd4bfab73b470fd58e024680177e45a97c67604"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/operatable/IFlippableJoint.java",
+      "bytes": 228,
+      "sha256": "d56822c82e9908bd4741da0b1a844ddaef82b8783aaa347d400122197aefc194"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/api/Slot.java",
+      "bytes": 351,
+      "sha256": "edf7c35a2c63c0afe78bf0859c51e7807619f248ad3538461ab8e418ec267716"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/BlockEntityGetter.java",
+      "bytes": 3778,
+      "sha256": "df8d2b654cae8cf018b857a3d3fa2e8a6ef14c364a21c240998978f8f9c34146"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/camera/CameraBoundFakePlayer.java",
+      "bytes": 3447,
+      "sha256": "379f265c1699b31dcec94ef4a9e49bd8f21378ac3be87138bc060c0e60b55bd1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/camera/CameraClientChunkCacheExtension.java",
+      "bytes": 3155,
+      "sha256": "71ee68fad37fb7cf5dd59359cc79773e6b2231db859a55ec18b3b21d3f024e70"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/camera/CameraMovementTracker.java",
+      "bytes": 697,
+      "sha256": "0d8529a3b45d00f0dfef85c078636c08c1bcc10afdc0edf54119f6c4863ed432"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/api/IBusAccess.java",
+      "bytes": 958,
+      "sha256": "d4d55840758d93af3361914852a75b5280270e1a227fd316c76f9b5157bed0be"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/api/IPhysAccess.java",
+      "bytes": 4177,
+      "sha256": "93dda3b3ad63eef7a5d84a2b08359bfa53a3a09b32c2caac3cf521ef7c1120a0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/api/IWorldAccess.java",
+      "bytes": 8118,
+      "sha256": "42814d743e9ca16e0937bab652212eaca604fb16ae084a502d643cca8292a9b2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/api/StateFactory.java",
+      "bytes": 247,
+      "sha256": "10a058805aabaa5e340bdbad4c77e7aa19910d27cbd780ce8e1ec8bd0fb95d56"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/analog/AsyncShifter.java",
+      "bytes": 3888,
+      "sha256": "f4ad03f9460f80bfa544aef795149149b1581c2ead1e324d3b5863346f50fcc7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/analog/Fifo.java",
+      "bytes": 1320,
+      "sha256": "62542f6c7189fe4209d1958709926b54b4661c819c03f23434b48ea01dbeb707"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/analog/Functions.java",
+      "bytes": 8330,
+      "sha256": "a8fb9117b3cadcfeb6e75506038b0abdc1895a91ba28d6d4368796bcdb62778b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/analog/LinearAdder.java",
+      "bytes": 3333,
+      "sha256": "87f2e4e3ccc2f6d45ea773d7293e1dfcd50a9670711f551a9690ce51140a26aa"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/analog/Schmitt.java",
+      "bytes": 1084,
+      "sha256": "b338d487b4765127963953688c88ea0b83da041230ae8888473bf828b10c1f56"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/analog/Shifter.java",
+      "bytes": 3067,
+      "sha256": "b4d4ec25bea362f06b050d09f69e70feb47257e5c05abf61ccfecb5f1db2d33e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/circuit/Circuit.java",
+      "bytes": 6427,
+      "sha256": "088de655a535e051b9ced5398727442eebfa51063218de03b921201631c7263c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/circuit/CircuitConstructor.java",
+      "bytes": 12978,
+      "sha256": "3aaaf054c55738a87ececd34be9edb48f301d44ea5984eee6ab9430b6ed69ea0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/circuit/CircuitDebugger.java",
+      "bytes": 6721,
+      "sha256": "162f580d424a41e009202b00fd03e57b150e532940e492944db275171d38d1e2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/circuit/CircuitValidator.java",
+      "bytes": 1561,
+      "sha256": "14011791d50977db57b828b111e89d175986687dd712d325667de064ab989327"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/Component.java",
+      "bytes": 3678,
+      "sha256": "53488a6e6dded544b0b9fe0c3e6fd89a3a9d44df63069b0d8ce1c8d22eebeac6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/BooleanCombinational.java",
+      "bytes": 724,
+      "sha256": "3c8dc5e4b4922bb3b7a678f327a5b8d273b9a4d3e359e54dd8e8b2324d1b1b38"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/BooleanTemporal.java",
+      "bytes": 1003,
+      "sha256": "8b8b32a9299790bb6e49688eefddff45fbb4f3b4cc2362f7927c77d6501d2e2e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/Decoder.java",
+      "bytes": 786,
+      "sha256": "6cebe386977099304609e425389e245bf3833091150830c191bc1638f12cfc7e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/Encoder.java",
+      "bytes": 878,
+      "sha256": "e26f14f07a59da90d615dff3104c2316390199f3464ce129a6b73d30232c8a10"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/ff/AsyncDFlipFlop.java",
+      "bytes": 1336,
+      "sha256": "a678f6a105e109aed6f113e8cd898eff682e164a72b9688b4df3a0d75d5ff679"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/ff/AsyncJKFlipFlop.java",
+      "bytes": 1576,
+      "sha256": "fc4194caa6b1e06171a791a5e9e0885054afc12f238c67726e54c5d103b5414b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/ff/AsyncRSFlipFlop.java",
+      "bytes": 1202,
+      "sha256": "3076cc7a733ccb50b6f97ccbc9cde1c69fce0d2c76dc185d6674b85d65d9cc08"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/ff/AsyncTFlipFlop.java",
+      "bytes": 1337,
+      "sha256": "0ae0170f2c1af84925628482ea1239965e07cdf138f6a374041d548e99ab9c61"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/ff/FlipFlops.java",
+      "bytes": 3823,
+      "sha256": "d16c8a6b5cf9c0520cd3563e8186dbefabf5afe7b915deff955a148c2cfa8c59"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/gates/FlexibleGate.java",
+      "bytes": 4067,
+      "sha256": "17926a8cc1ca1932b2ce966a1d262b301ad1f0fb1f8653af720648db48a66b3b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/digital/gates/Gates.java",
+      "bytes": 3392,
+      "sha256": "170c0be86863855682853bfb5de096711d9ace4e10e3b2de6eb7c1abccf4eeff"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/general/ad/ADConverter.java",
+      "bytes": 825,
+      "sha256": "20ca7720ac1a0678ee098053ffe409f6badce2775a0f7215489625747fb3f647"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/general/ad/Comparator.java",
+      "bytes": 1701,
+      "sha256": "31eef7fd30f67a553c050e348ee777ff066c9f9046e4b2289f06b18e0ccfb639"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/general/ad/ConstComparator.java",
+      "bytes": 670,
+      "sha256": "db17cff19bb23b3b005157b6f2140366765e6ffb723d71abab88d14a10ad5842"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/general/Combinational.java",
+      "bytes": 878,
+      "sha256": "73f92b70cd5cd1d259cd399321b8bf88fa39f10944453153dc24a888de7a0e8d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/general/da/AnalogDecoder8.java",
+      "bytes": 840,
+      "sha256": "cc0959477abf1f95a3b1fb3a93f2295201734ce0e51461475018d276ffd7e0ca"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/general/da/DAConverter.java",
+      "bytes": 710,
+      "sha256": "c92fa340296de53fa2eba3687e6c39250c75e2c1ca59aa2d7b8ab42b6bee78a5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/general/da/Multiplexer.java",
+      "bytes": 2237,
+      "sha256": "df256cb7d8a06bbed11eca8b409acb06fde4aa25586b22d51547f4b6583559c2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/general/Temporal.java",
+      "bytes": 1209,
+      "sha256": "2150c3dee7ea326aa55fc882f1b0f872999df57f1750ba6392eb388ea8556bc3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/BusLib.java",
+      "bytes": 1166,
+      "sha256": "3bdf5237b0cf14d46231ab21837428c024e499d61a8910ac89764a35bc82810b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/CimulinkLua.java",
+      "bytes": 2758,
+      "sha256": "83138da797c6c0877509c48a698eaec208c0a2d5875469628236ac86a7cd3752"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/lib/QuaterniondLib.java",
+      "bytes": 904,
+      "sha256": "8d7aa06cf5b99f1a24a6f868ee8217bb9a8c4dff681da1418a940b6ecbfe4133"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/lib/QuaterniondValue.java",
+      "bytes": 9252,
+      "sha256": "77940b776eae636a2c6ccf56d1d098cfb49ab8069f2ef80eeb6b66d6b56cb11d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/lib/Vector3dLib.java",
+      "bytes": 830,
+      "sha256": "8c06c0f14049d78a1c78ed9af438049462ef2bfea28442faab25bf747c635c40"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/lib/Vector3dValue.java",
+      "bytes": 9295,
+      "sha256": "7c5120289fdddb8fe4a134b2a45226eb7204684b619586ba286a0ac29cad1282"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/LuaScriptLoader.java",
+      "bytes": 3305,
+      "sha256": "9f2f355ed20a31be045abf5adf2ba5cb32fd4ab39e7ad8b284c7c7dd5920b5d5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/PhysLib.java",
+      "bytes": 4304,
+      "sha256": "d18f04ae2758d036e9d1e171c2876834ba5866b6b158db016212017b92addaba"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/UtilLib.java",
+      "bytes": 3680,
+      "sha256": "1a2c1c4d5a5b73eca02e354f35f324918b5b2ee40cb5c81614c5473731b77e9d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/lua/WatcherLib.java",
+      "bytes": 3214,
+      "sha256": "f6ba94e0f72726d09709056f6569c5efaa9c1f392fca572ba6b9de2cb629a20b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/luacuit/Luacuit.java",
+      "bytes": 6662,
+      "sha256": "29c876795099f8dc2a22f20b0271083657e846216e8ac91aa9cfc8360f52cb2c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/luacuit/LuacuitConstructor.java",
+      "bytes": 1686,
+      "sha256": "498f6ffba2467031b33951b2a85cf3d6a0445d0b8ba02c142a581db35d4ca0ec"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/luacuit/LuacuitScript.java",
+      "bytes": 4998,
+      "sha256": "2dcce9bb72faf7f24e7c0d48f76c99aa4d7cec2e5bfbca10ab1f62514c9e9046"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/NamedComponent.java",
+      "bytes": 6280,
+      "sha256": "27698771060f0bd9d298a1c47ecb15b64601737484d4d0eac10f4e672bd1c097"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/PlaceHolder.java",
+      "bytes": 472,
+      "sha256": "3d9a763a58a9e4e9286c1b801e1f7077707b3ce2806cd62a02d5c755e330f3d2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/sources/DirectCurrent.java",
+      "bytes": 1301,
+      "sha256": "541c1388a3eaf542a790436b20f97feeb16394f0835d4912def014abb1283cb5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/sources/MultiIO.java",
+      "bytes": 901,
+      "sha256": "62f4e1d6f72e4af938b2ee7f2bbb2b06cfd230566e4d13e82125bfba5879ff8f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/sources/MultiSink.java",
+      "bytes": 527,
+      "sha256": "5cd847d357164191a9b34d0902d01ac1e1602ad341380d5d0ee933f41575b8da"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/sources/SignalGenerator.java",
+      "bytes": 724,
+      "sha256": "1d6caf10c1c64d1cf067c5342175d06ef8d96558d5f6b4c777f0e80bd4fbe8ca"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/sources/Sink.java",
+      "bytes": 399,
+      "sha256": "0abff167c6377390bb8d4d71bb4f900f47f941e1fa6ecbc53fa825c744ec0bfc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/sources/Source.java",
+      "bytes": 481,
+      "sha256": "3002da5d80fa144d531cfc2af5f17bada8941c2707d8e0409080f550ad542fa4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/vectors/Cross.java",
+      "bytes": 1647,
+      "sha256": "a309a643108b34bb09df8f9499cd650a2cdba86f0a308cff24ee802af92adf40"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/vectors/Dot.java",
+      "bytes": 1042,
+      "sha256": "de72a833c3e87120c2005b76364d86875f2e551e99658de24929222bcbef09d1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/vectors/LookAlong.java",
+      "bytes": 1379,
+      "sha256": "68f96a9eb2582efb600789c0e01f655fe5ed65e80b5f5373f94b8283b429d1fc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/vectors/Magnitude.java",
+      "bytes": 907,
+      "sha256": "1696c9eede370d8347a89c0ddb36b8d0fe22ea2932cdc97c5a384881b0c803e2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/vectors/QMul.java",
+      "bytes": 1251,
+      "sha256": "cec235245b7800a8454ffdb802f62c367a81148bc123a85a9c35ca99686b0b0b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/vectors/QTransform.java",
+      "bytes": 1405,
+      "sha256": "813978515d03f9b5217bf351af7cdd9e6bf7a24b9eca978bb79dfb054ec63e9f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/vectors/SafeNorm.java",
+      "bytes": 1036,
+      "sha256": "f8262421a199994b2187f93ba223e3803dd95935eb598dbf91ca2a119f7b9ccc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/components/vectors/Slerp.java",
+      "bytes": 1698,
+      "sha256": "5a50936a5238929e4ec700ebb8220f5014dd84b9844a9163992d337c1289f197"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/records/ComponentPort.java",
+      "bytes": 127,
+      "sha256": "907db59c3fe8746d4005dfdc8896f1a745a645fadaf5c5c08f4342c512d27a43"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/records/ComponentPortName.java",
+      "bytes": 1246,
+      "sha256": "dcee246149a4e1d9d81f3d65da9632e02c872bd324eda545ebd6b33c530211a6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/registry/CimulinkFactory.java",
+      "bytes": 12093,
+      "sha256": "fc9a28521c4823770b5c58aad64a93957bbbe7e35e130d0cb29c19efcd7fcff1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/registry/Factory.java",
+      "bytes": 1185,
+      "sha256": "9cf1219eac3f6f45c42fe58f02162b7990866a43f724bf90ffdd089b15fadfc0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/utils/ArrayUtils.java",
+      "bytes": 4446,
+      "sha256": "956a39e46c0d5d1186ed3de39a216d50babbb30d21ff57b9dc4b3a6d14fd848a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/core/utils/GraphUtils.java",
+      "bytes": 1535,
+      "sha256": "ee10a0dc9f4deb2cb0089ad38d3f32547aabdf9c0cdf802c3c40377a165d54bb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/circuit/CircuitNbt.java",
+      "bytes": 4433,
+      "sha256": "5fe525f1ea31714b0ebcc4d93ef18bf65773a7dbe7cc6ee64c705a2d00a39f86"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/circuit/CircuitWorldBuilder.java",
+      "bytes": 5052,
+      "sha256": "1c4a6ffad4b975463490dec6a4bb0a17c52808d61da11770720ec9dfbbf94781"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/circuit/ComponentNbt.java",
+      "bytes": 935,
+      "sha256": "9014eb2ccc4a78365726113a1015f270909f26fde46e62f71ec8d429556ad051"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/circuit/ConnectionNbt.java",
+      "bytes": 1423,
+      "sha256": "87eecac9bac11e5a05246b641a65d08c7e350d19bcf94698470564985f742525"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/circuit/IoNbt.java",
+      "bytes": 1394,
+      "sha256": "20aee5cd529dbeeb4493190cfa695cee6b4494856f31ef798436436a2d77d6a0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/circuit/Summary.java",
+      "bytes": 921,
+      "sha256": "7a48a6bdb97aa33baa6fc7ce0fc21dcd243b81bb68b972581409002904f7d71b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/ComponentInstances.java",
+      "bytes": 4945,
+      "sha256": "ec85a41bb2f022b2a1efe6dc30ca649e996ff160cc3ad2778dd27f549de1d2f0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/debug/Debug.java",
+      "bytes": 544,
+      "sha256": "fbe692445bc81e3e8352d0918a32543b092f0f06e4831cc1705750d05b930f50"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/debug/TestEnvBlockLinkWorld.java",
+      "bytes": 920,
+      "sha256": "a9c91c3437efd62f2b7ef7cee31d2970995be8f135f977ab98dee366a639627d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/exceptions/EncloseLoopException.java",
+      "bytes": 414,
+      "sha256": "57f0637b6f171985a2349fc773ea083b8077629f49243f08e9d19314f8567af0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/exceptions/LuaOvertimeException.java",
+      "bytes": 208,
+      "sha256": "791ae1c45257cf87d12e92b112ecb7090b53f187b6a30e980052d3d6383cdfcf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/exceptions/UndefineMethodException.java",
+      "bytes": 214,
+      "sha256": "1009d9aa29ca8476f9e4d25b2054a752fdaa591ede439553378a89934cab66ac"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/exceptions/UnpresentPortException.java",
+      "bytes": 235,
+      "sha256": "f4406ac0e861d02dd3c5d0829c3a73668589a98c9c87272f0386326f96029eae"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/IPlant.java",
+      "bytes": 2581,
+      "sha256": "c1af9f5b8dde0cf37f8ee76a503156ed5df965be5ef84d3cc9800d651c9e967a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/misc/CircuitWirelessMenu.java",
+      "bytes": 3038,
+      "sha256": "016f943689a3e541668229e49db7db7913bec4bb9d4bdd0efd5979c24cf13a65"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/CameraPlant.java",
+      "bytes": 3961,
+      "sha256": "7eb515cbe2aa92e48ac1fb685625f517974473a1adba99a76cabbff1ac144f2b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/ControlChairPlant.java",
+      "bytes": 1341,
+      "sha256": "7957f20f49265b12b18324f1ad450838176e847a1a30088f713d60dde3802dce"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/FlapBearingPlant.java",
+      "bytes": 456,
+      "sha256": "51f0f14a35844e989c5e2ec4a7173510530e5bf6fce3c4202d1192c071cc71d9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/FlapPlant.java",
+      "bytes": 512,
+      "sha256": "c0ee0a99eaa82a8b347b2b5d77e0b439e984e280a55558dfb3967efe709c9f19"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/JetPlant.java",
+      "bytes": 591,
+      "sha256": "42310c435dcf379ddf53ec2c881317ac676de08c1f1fde291ed2459b861bb860"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/KinematicPlant.java",
+      "bytes": 1841,
+      "sha256": "4a033b3004792384e14d52d99a295fad7d8ac7e8c1de1a53e8e691d143b3ab9c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/MainThreadPlant.java",
+      "bytes": 1217,
+      "sha256": "c44973397b2bf38ceae751b49f562debffa7495bbb5fc76fa0329df07d15f89b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/MotorPlant.java",
+      "bytes": 783,
+      "sha256": "f051600902db0f5d680fa48969ad86fcba77b0447ed76af41a942cc1ba634ef8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/MutablePlant.java",
+      "bytes": 2277,
+      "sha256": "f86f5a9c90f96033dd66510ad3ccfbe7a03a0d1144421fa8494ed324e9b4fc6d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/Plant.java",
+      "bytes": 2031,
+      "sha256": "f063b0a85c2e6f4f2039ea41a43c1be6614ed0196ff4767bc9fe1a988a092cdc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/PlantProxy.java",
+      "bytes": 2988,
+      "sha256": "7489a76f35d17777b599a0c71ad73bcb83e8cb51036a4a1c14b6b88ec850bce3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/PropellerPlant.java",
+      "bytes": 508,
+      "sha256": "81b834fd820213140c9f73aaa2223a2ea98cc84c84e41e0f2bd74fcde86f32c3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/ResistorPlant.java",
+      "bytes": 418,
+      "sha256": "d3911a0418caacd7c11ab06d9ccb3a25e970475bc81c997a34dabb009c2bdd87"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/SliderPlant.java",
+      "bytes": 718,
+      "sha256": "aff328a7800fccd8b87bdfab0e7312056b40d103949f661100154457f7cc6f00"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/SpeedControllerPlant.java",
+      "bytes": 580,
+      "sha256": "1862f6e4689366177ac512abb02007786f8e511c8e9867780ed42aed52581119"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/peripheral/TweakerminalPlant.java",
+      "bytes": 1641,
+      "sha256": "f5be1e2520ea27d3b25dabd14cc089a5e32f778a113e327ba1c42206a7d201d8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/PlantDiscoveryEntry.java",
+      "bytes": 347,
+      "sha256": "f8f631b03cd4d0710f5904501a7d47f26dcc19091c8a70dd7b71997ac3707cb1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/PlantGetter.java",
+      "bytes": 1828,
+      "sha256": "d25e55fa0baafffdc8f4cd5700aa23ae9ee239690718b6ab2cacf42ac77e2dac"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/PlantMetadataProvider.java",
+      "bytes": 391,
+      "sha256": "ee42ab561cd7508357daf9656cc1653e97c15923351e039ecd206472781223db"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/analog/FunctionsLinkPort.java",
+      "bytes": 725,
+      "sha256": "67327ebe80ac263904d5a7491a9252b9e4e87c9c2a361a7d9054e9e9403d4f22"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/BlockLinkPort.java",
+      "bytes": 30170,
+      "sha256": "971f4151fe8b2d7a575442e4e39d5d729627cc9198012dd54e0b7e6340fef871"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/bus/BusLinkPort.java",
+      "bytes": 4106,
+      "sha256": "7ea198f5ea137064db1eb6d909f3e1ed7cdcb143c9c5f946c5e4c66f11ff1949"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/bus/BusPort.java",
+      "bytes": 2878,
+      "sha256": "6385747dc1427c7e30bed4e2a287ff909d0ae88639a4e603824fbbd2d6a4763b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/bus/IBusContext.java",
+      "bytes": 981,
+      "sha256": "bf4f088f7fe40523dbbfe9778860d145e288f6ce68248ad9ac23d3325d0b957f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/CimulinkProfiler.java",
+      "bytes": 2605,
+      "sha256": "b625f7b829408bd56e11e3bee3fdb5cc9af3459e8f8228a8877b272dc59ba807"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/digital/ComparatorLinkPort.java",
+      "bytes": 975,
+      "sha256": "c0375d76f0e932420bc2b832de7c09603f570bce918ba12ad9e743516fe4dadc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/digital/FFLinkPort.java",
+      "bytes": 1401,
+      "sha256": "6a8617216f199782d3c81172ee00673e4462628db2b0b1654539d6cff58ea8bf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/digital/FlexibleGateLinkPort.java",
+      "bytes": 2908,
+      "sha256": "78004ac49e5f527233dcb7fe77f88c9c4539210e178d5d8c66428934a28d9651"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/digital/FMALinkPort.java",
+      "bytes": 3628,
+      "sha256": "a83b92eb95d4c72c06e15d374400c16dcfc8d955679ce4c9b3da3b72e575de0f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/digital/GateLinkPort.java",
+      "bytes": 1178,
+      "sha256": "edc1b54cca7aa9ad6d6cbcb67edac6a95245a2aa43003ff8e939d0f592b3af48"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/digital/Mux2LinkPort.java",
+      "bytes": 965,
+      "sha256": "b53186e7d8d74b24af7b94ac9685679b01678ddd103720c289b832c1a4881086"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/digital/ShifterLinkPort.java",
+      "bytes": 2785,
+      "sha256": "b7d0614b5363690f2c9143797e7df6e2cff9ffe26f747a4b0fc8cf1328c37b64"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/ICompilable.java",
+      "bytes": 523,
+      "sha256": "e2645f21edd064dfc8f11cc512357b63f556008869112ffb354910ab5b449526"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/ILinkableBlock.java",
+      "bytes": 128,
+      "sha256": "b6f48e01185d3400034f4b0a3ce6389223b4c8c80818186bd2deff5ad9f80b19"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/inout/InputLinkPort.java",
+      "bytes": 696,
+      "sha256": "941bcc92352164ea5e5f966ae600bf7131f0bd6d19420b027700f705595256c9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/inout/MultiInputLinkPort.java",
+      "bytes": 825,
+      "sha256": "6ceb7b7f8c9334dcf210b17fe7b1dcc852ac8acd80417f1af92c653f58f2fd6e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/inout/MultiOutputLinkPort.java",
+      "bytes": 1628,
+      "sha256": "aa50bad987d8eb9da738e22dee6a1de3a7bc14f2ab74c9bd4097c7b2bf9398da"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/inout/OutputLinkPort.java",
+      "bytes": 572,
+      "sha256": "6bb198ecc029b6092c69ddeebfafa154b31b2421cc02ff34239af0610b11ce42"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/InspectableLinkPort.java",
+      "bytes": 523,
+      "sha256": "1544670a2c1f66437f1c8f9ab55d2d39cd43bd0789322ebfc75e076cf88067ca"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/ISummarizable.java",
+      "bytes": 193,
+      "sha256": "a3bb89d28e1a07b47161cbd8f3378dfcbcb24797e4a547ddd0f60e2436418365"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/packaged/CircuitLinkPort.java",
+      "bytes": 2481,
+      "sha256": "11d49ebe15e02e5c9f53f3f80e504de701662b11a375cc0ced7cd7265eb39933"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/packaged/LuacuitLinkPort.java",
+      "bytes": 3467,
+      "sha256": "42eab40e30c44df9658a68250d8318a42a56d62a676327038b5d3f106195dcbd"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/packaged/WrappedLinkPort.java",
+      "bytes": 5104,
+      "sha256": "41c383c6003faaf901853348a78eabd116e1c4204bf5fdc25910c7aa93ab161a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/plant/PlantProxyLinkPort.java",
+      "bytes": 5424,
+      "sha256": "752622a43d123686c929d881263e7c9a2197558ce3cab446b30aa1877431bbc3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/sensors/AllInOneSensor.java",
+      "bytes": 1950,
+      "sha256": "d41c1dfd6dda9ce63230aeb2542ef058c085e61565a31a6deac3772dedd2d7b9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/sensors/EulerSensor.java",
+      "bytes": 936,
+      "sha256": "5128733023f641e0443e23512aaa801ef6a380a8c38e0336c0ea086edd17bf77"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/sensors/GPSSensor.java",
+      "bytes": 838,
+      "sha256": "727c5d83bd00477fbf40be0515fdfebbe021f316705d9d2061258fc421955fdc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/sensors/ITransformable.java",
+      "bytes": 160,
+      "sha256": "1bd23b49a7d55279addb847e1658dcec3201782c9a402ea8dbc9db8bbce90c83"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/sensors/OmegaSensor.java",
+      "bytes": 1324,
+      "sha256": "6e581ef6238838c62f3dbafa131048b952d981218e158eb9392326f168ac6215"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/sensors/RotationSensor.java",
+      "bytes": 838,
+      "sha256": "514fbcfddb8224f105036166914947feff08e24188a8d03655bfd8bb3475df73"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/sensors/SensorLinkPort.java",
+      "bytes": 1979,
+      "sha256": "1a1666deb18db6a2ed5903bc7c8f7a347d6d3dab2c2a531c9112a269cee1fec4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/sensors/VelocitySensor.java",
+      "bytes": 1341,
+      "sha256": "6e8504c09d7ec4fd1cbb67438b87213e450166ee0cbf1b1c73a72d07837811d2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/signal/DirectCurrentPort.java",
+      "bytes": 1717,
+      "sha256": "409ca16bb10d7cbc8f2f852b5006d9e93ed7782ad9257a51098c39472bb19fac"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/SwitchableLinkPort.java",
+      "bytes": 1631,
+      "sha256": "53a48b0273a98f82868e5e570cf189ac610c00bff8118ea259670fa2cf7a5b08"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/types/AnalogGroups.java",
+      "bytes": 1240,
+      "sha256": "3a3805b9e360d74b5e726f7b1b11950533f9f8827a729e809f6c4e2197d91ad1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/types/AnalogTypes.java",
+      "bytes": 6221,
+      "sha256": "f373421e0546a102fa49278189974ea0eda921e41cac95b6edbff830e414978f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/types/EnumGroup.java",
+      "bytes": 137,
+      "sha256": "3cf2f9250a81f0bbd07fbf2c5cbdb1c2e0197ad2531d0017a9ab658feefc0c2e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/types/FFTypes.java",
+      "bytes": 2223,
+      "sha256": "07397862f1517f5def4fdf8dab1ff775ce68c3254235add0129e831e08f30e64"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/types/GateTypes.java",
+      "bytes": 1787,
+      "sha256": "a6b7e835dff77f9441ac6dc66968a068b24d6868fc4a57e179c47fe54e7afbfb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/types/GroupEnum.java",
+      "bytes": 133,
+      "sha256": "5278474725b17b2c83aa54533610cfe4bbaa12b29aeee8dabcbd70ebd0d9bf4d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/types/Inspectable.java",
+      "bytes": 334,
+      "sha256": "16b7496de13e8f765460fdeb556e32db56a4bd5711dc95deffc86acdccc5e2b8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/types/SensorTypes.java",
+      "bytes": 1445,
+      "sha256": "07f7a96d966fcdda76a96dcbbdac727e5ce4f4f6dc89faa8758e67b8c5d5fc6c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/game/port/types/VectorTypes.java",
+      "bytes": 1848,
+      "sha256": "ad47df2cb9344dda75f9d57a3bdb16f0c49b5cdfef528a0983c7ab4c02dacf76"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/CimulinkStandalone.java",
+      "bytes": 1358,
+      "sha256": "787fe79afd025bebe9ae2c21d803a8e1aee13be97ae60dbcaa7d9a9aba573128"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/Evaluator.java",
+      "bytes": 13152,
+      "sha256": "d32eded6cf069e259e70da44b76efcbd75db0b18ca9ea1a0febaa58117006655"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/InputVal.java",
+      "bytes": 200,
+      "sha256": "fadc6d06e395efbe80983cacf772107fa549fce56438981e9cb3cd3f3ebe43d3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/analog/Compare.java",
+      "bytes": 883,
+      "sha256": "3ac5cb07ce46ba6eee99ff55c0700efe105cf7b9b04e936cb316dd3e930a31fc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/analog/Constant.java",
+      "bytes": 527,
+      "sha256": "6b4d2b89bac426029ca36c3b0c7056d6c91e636abdab665f08625161546f9a5e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/analog/LinearAdd.java",
+      "bytes": 937,
+      "sha256": "31729d30379eef5e28b4054500a520f9d586f30a175d14a0d4cddd502c8a99b1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/analog/OrElse.java",
+      "bytes": 736,
+      "sha256": "c76aa099f30ea0132f2301b7e180fb1cea76cdaa6eb2e2371cce5f342660b818"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/cluster/QuaternionVal.java",
+      "bytes": 880,
+      "sha256": "d48e20ff09420740086038086fa3e5ed574662e189c09677c4f18d4efbae2f98"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/cluster/Vector3Val.java",
+      "bytes": 1221,
+      "sha256": "b866fb9b9173b741a5428c768fec9e888f7e6484883055c99323c4633758f604"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/FuncOperations.java",
+      "bytes": 1914,
+      "sha256": "6110bc1620403bd018a382b7c9462206bf76f8c9eaf4a00f1512bc99f87a6984"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/LogicOperations.java",
+      "bytes": 839,
+      "sha256": "afaf625cb1f220eba50b666747fde884f82639fe95b0fca1f45e0534af20d7aa"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/MultiValFactory.java",
+      "bytes": 415,
+      "sha256": "ea7865b33894b48b7ce7ac42be783f24395364e1d51d247c05ef86ef71bc09e0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/OneValFactory.java",
+      "bytes": 410,
+      "sha256": "ec70ec9f6af7017e2f6a70d5a4a9d07b99f741cafc3b564b9d80cbab3319f65f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/submodule/Module.java",
+      "bytes": 590,
+      "sha256": "e192fbec8722d58c6814a9d254e9e2f2b4af7d21f3058099c5e4a2c8fdb3a738"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/TwoValFactory.java",
+      "bytes": 420,
+      "sha256": "32b72df3fac1fdd8eb0266c15a7f1b16fa89bc3794138e06f8f08eff8c102a51"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/vector/QLookAlong.java",
+      "bytes": 923,
+      "sha256": "eb3e6c486a5758ef4785d074ada5b2878bc4523aaf70f4fb06ae4062ad05b969"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/vector/QSlerp.java",
+      "bytes": 931,
+      "sha256": "1f62584ea14dc7058a990f29065f840b6f87a8a75d97e0dd1eb645ccf20ca960"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/vector/QVTransform.java",
+      "bytes": 871,
+      "sha256": "8e78c32fa46664f03df24d52dcb4796e289f91398571d7ca6eddd0d0ea273efb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/vector/VCross.java",
+      "bytes": 824,
+      "sha256": "02bb5491e69701ef11731ffd980ab6d2bb05b72b421d5b8fbc6a1be7cd818f58"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/operation/vector/VDot.java",
+      "bytes": 615,
+      "sha256": "7f63b51a33dc29bb17f8ebe7258e06895d50dba7dc6b1baa98d54919f4ebc849"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/Submodule.java",
+      "bytes": 404,
+      "sha256": "9d45c9b4a6dc0514241d4bc24b56ef1c87b9572643aca03ecb036988146c768e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/Val.java",
+      "bytes": 3922,
+      "sha256": "3d2711d340d4e161c95ac03dc274a6c42b6412c041ebf21c08859c0a1bd679aa"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/eval/ValTransit.java",
+      "bytes": 1669,
+      "sha256": "e4af2a57cd8dff521c21fd6861b92274aabc33f253a38c196aebc2e7ee901c37"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/AimPredict.java",
+      "bytes": 3919,
+      "sha256": "815e7affe0a085945291ed052d3d91f42150b56189db69d10e99bb81fb983c7c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/CCRP.java",
+      "bytes": 7039,
+      "sha256": "4ac977e85278ba81dbb1170e5b0a7d46cd7e5d3a53fc3297c0c170059847949b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/DigitalCircuits.java",
+      "bytes": 7228,
+      "sha256": "e0bbabd3aefa1852a716d184cd41c31ebdf033b63f6b5204f9069a3051afb65d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/Eval.java",
+      "bytes": 4881,
+      "sha256": "6c29e7b1cbf2e7678cbd732ec2ad9a9edfd844e971a421bcaa5b62a005851e24"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/Flights.java",
+      "bytes": 4829,
+      "sha256": "1a541fea2a80cb3a3c4e68caa80a19221706cac6354ac4de34d17f28871b7a5a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/FPV.java",
+      "bytes": 3493,
+      "sha256": "728ef2bb3d053d54a53e912d2237a0ba94a6ac7024882472fe9dc8ea3555c714"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/Jet.java",
+      "bytes": 5799,
+      "sha256": "096fb27f8225ad2ddfedd8230e997f0256d2068e93fad1f962da6ab75f930de7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/JetMissile.java",
+      "bytes": 2316,
+      "sha256": "ffc4b599c92cd027c0ce7f0339e275d5b15b8b4708df0366e435e7897e9036b2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/Missile.java",
+      "bytes": 10007,
+      "sha256": "0520495ebd9ebad3c28d1363901bcda6ff848addce35cb8cf68e0a66a76c61c9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/OldFPV.java",
+      "bytes": 9187,
+      "sha256": "767e920cddecdbbf2b9146b81dfe69f2f1ae0e6064ae0f3f10e58a28cac80801"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/View.java",
+      "bytes": 1068,
+      "sha256": "5cfc141c655aa8b0a547f63ca99250559e7ee4fddf02c7990b5c9da85eabcfaf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/WarThunderFlight.java",
+      "bytes": 19379,
+      "sha256": "373c419ffcbb3f3e2ded6dff12bbde9ee65e71d7a9f529e716a960b53ecb2ca0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/cimulink/standalone/projects/WtHeli.java",
+      "bytes": 1170,
+      "sha256": "423f2c092066eb0036e7fe0f0d2ba0ed3f1f45bebc7ce0707325e8230a014f7c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/constraint/ConnectContext.java",
+      "bytes": 443,
+      "sha256": "bd556b6d632209748fa144ec02b4a7c54d3e91c17493cb276e10bf271d3540ae"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/constraint/ConstraintKey.java",
+      "bytes": 1008,
+      "sha256": "a046b9297f8e79251cf951be1606aa88f506875dfb508f3566ea1755eab65ced"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/constraint/ConstraintSerializable.java",
+      "bytes": 2318,
+      "sha256": "cca61077e61c15014bf75661572564c04be6a27a3a7d017b6e6fdaaf712ca908"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/constraint/ConstraintWithID.java",
+      "bytes": 193,
+      "sha256": "8eb73700831a0ff0a816e7581a9302eb01363c9254576b1961c1542995df6733"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/constraint/SavedConstraintObject.java",
+      "bytes": 1107,
+      "sha256": "4a4388fb41c5fa6158055adaeb415466eab7b2be9cc387cc3ac620a072ef524d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/control/DynamicController.java",
+      "bytes": 3594,
+      "sha256": "e128967411f79ef4f1729018b97ef0c46d764c143c896418b63e6d5a2bb3a572"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/control/ImmutablePhysPose.java",
+      "bytes": 788,
+      "sha256": "09662ffb9644a5030aa3bffa862e6dd56b6e200c0b7dbb36a2bc2a52bb47ab35"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/control/ImmutableVel.java",
+      "bytes": 282,
+      "sha256": "01be1b928ea40e22e72013074c167eddca68acc6e5ba33801a2c8e12c5e0d3be"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/control/KinematicController.java",
+      "bytes": 1677,
+      "sha256": "696a93b59d820c81cc43702141abedbb01b349ef7b8e6b817fe96fea8f69b6f8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/control/PID.java",
+      "bytes": 546,
+      "sha256": "899ecbff7bd01f972bdddbe3f4ced1901704018a767758eb7275e990d20f986b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/control/SpatialSchedule.java",
+      "bytes": 5324,
+      "sha256": "dcd71b6027c47af5edfca5f487231549be52e4ab63e9ff171a7ffab2a89fe353"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/ExpirableListener.java",
+      "bytes": 663,
+      "sha256": "3f8a0db06153166ac1ee33fe942b94cc8e7abb5098cdf143cfb199f8b78c3981"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/field/ExposedFieldMessage.java",
+      "bytes": 296,
+      "sha256": "0b646384d787d77a03927bc08d4485230aa2651af950f7aa18c9e5a2943d3b84"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/field/ExposedFieldWrapper.java",
+      "bytes": 2882,
+      "sha256": "1d54fd112db58826fa38a4cded8e37fb84def49bb96fbc92b82b2e225bc0bba6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/GroundBodyShip.java",
+      "bytes": 2197,
+      "sha256": "21422dcae78f92a86a6720a425c7902f8cb4d2424e1bdf58ff9dfa600cb92912"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/BlockPort.java",
+      "bytes": 1962,
+      "sha256": "dc7fe06aa6112f95cc913460024539ef1ad7491abab02aeda04a2938adb25d4c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/ClientViewContext.java",
+      "bytes": 454,
+      "sha256": "94ad7d6ab533f8ba15f4cc65ff99278a3697b184eb566a1cadefe5ceb6dd3abb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/Coefficients.java",
+      "bytes": 211,
+      "sha256": "a9bc3ecba978d948243b880e63ea58691f5d77caccb16fc0c18279f77fc5c223"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/ConnectionStatus.java",
+      "bytes": 3005,
+      "sha256": "36a277f04aa746da1decd8a455f8c3b7b4dc59b10d35b4ec0563c707abf480c9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/IntegrationPortStatus.java",
+      "bytes": 702,
+      "sha256": "2fe8d42782090ac3ef3f7034c4e4a636adda42dabd493c5e8954f91738896a3b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/LinkPortSlot.java",
+      "bytes": 929,
+      "sha256": "d050681d2e9af8b87f9b0dc66cdcafa00c562a7e161da66f96501c675d4aa927"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/MutableLinkContext.java",
+      "bytes": 91,
+      "sha256": "581dad7d48498324ff0eeb7e07df0a5a16408ed2f503f59ef70679f49202a6fc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/RenderCurveKey.java",
+      "bytes": 1733,
+      "sha256": "58a9c389985f513532ed0fd606fa0b88c380b9efa014e309f793457f473af8d6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/StringBoolean.java",
+      "bytes": 742,
+      "sha256": "ea25b90c8c527f74c7b65e7874e84b450de88dd358fc450c3acf70373354a563"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/StringBooleanDouble.java",
+      "bytes": 591,
+      "sha256": "7d136bfd7784f71e3017b7e74c0b4c1aa378f1a93016afe3d8f0895c89c27032"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/StringBooleanDoubles.java",
+      "bytes": 788,
+      "sha256": "3f0ea8917cdc3bd5ebdc0c5f0c820185f14b5db8de7caa277a27ad8f730cdad3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/StringBooleans.java",
+      "bytes": 1090,
+      "sha256": "feb57356c67e981934300aadb0f0879b52058e2b72a0b213e4f1a5c4290754a2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/StringDouble.java",
+      "bytes": 1055,
+      "sha256": "9c4182a3892e07cc0d612d6a17b2703e6be28b5c577cf30c9d90b24b0a34ba4b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/links/ValueStatus.java",
+      "bytes": 1365,
+      "sha256": "ce7b02a87671b69970bda14e030d14f98417b69f9a02555b3ab2f0663d7532ae"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/logical/LogicalActorSpatial.java",
+      "bytes": 2768,
+      "sha256": "6de65c90b2c889e38472560c88975380d006e5f2c3773ce10796fee04c1dd6cf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/logical/LogicalAnchor.java",
+      "bytes": 301,
+      "sha256": "5f4e6f4b379ae5a450dda7df1d50dbcf43caf2dc094fd66cacb39599bc6a7de1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/logical/LogicalDynamicMotor.java",
+      "bytes": 653,
+      "sha256": "96c091e2711b702c3c09d195008b2d9e95935c554368f868705e754e088b6ecf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/logical/LogicalFlap.java",
+      "bytes": 241,
+      "sha256": "cbeef785af6dfbea196b70774b9909de545f8a1fc97bc38aab5f2db974466c69"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/logical/LogicalJet.java",
+      "bytes": 228,
+      "sha256": "78604b67d054cf5c4ee2709bba12a318089baab9d3c4a76c0c24e1325408d916"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/logical/LogicalKinematicMotor.java",
+      "bytes": 442,
+      "sha256": "1eb3e916660d707209bdd288ce5d46946ec8b546a38cd24fe41ab1b271c430d5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/logical/LogicalPropeller.java",
+      "bytes": 293,
+      "sha256": "95b377ae9d7f70f2c1d042c3fb0ddf2aacb00f8a33cfb69a3bd114bdca0683a9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/logical/LogicalSlider.java",
+      "bytes": 548,
+      "sha256": "3a5991685d5fec697d6ae1281c3d70c993aa0a0cbb4d295a32651e23bbb3be2e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/logical/LogicalSpatial.java",
+      "bytes": 1669,
+      "sha256": "726f2b4433363573ecbbeb0b0cdcf654d1656961de30f5179d9fde30c0fe3867"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/NetworkKey.java",
+      "bytes": 1628,
+      "sha256": "a1e9c4312151e2a0c2cbabaa6d20ca22ad705cdda16d0e759f1fbaf24855ce26"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/NumericField.java",
+      "bytes": 827,
+      "sha256": "5e427d047f85575f963815f301f77d085c4105d392367ce023959a3056531e20"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/render/BezierCurveEntry.java",
+      "bytes": 6224,
+      "sha256": "1570541f2bc79857bd64d59e7dc4effa34bc26000c1eb4841f6dd97f440378ee"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/render/CimulinkWireEntry.java",
+      "bytes": 15507,
+      "sha256": "9733a18d94dffbfb795d06a6a5317b921cb8ed6b29e1283f2c1db1f58f8182ba"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/render/Line.java",
+      "bytes": 230,
+      "sha256": "bd8220a2ce60654b109dbcaca94673be1088e639d7835d7ba230507e699edfb7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/render/LinkRenderData.java",
+      "bytes": 88,
+      "sha256": "17caa3f01893a8ce6bef7fabc860eb082fbb5d06af995358b7379a89939b08f9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/render/RayLerpHelper.java",
+      "bytes": 1460,
+      "sha256": "9033cd5d4c932c0affa008397d7cf5bbc187d5818309a6e5eea52015cfbaaaa9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/render/RenderableOutline.java",
+      "bytes": 330,
+      "sha256": "5b3282142e05dafc6ed8f859ae06c71f6d54080ca6f1b58876f46440e26e7a6e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/render/TransparentLineOutline.java",
+      "bytes": 1084,
+      "sha256": "f4206f9bd1e17272a98d7a6ff0986f0af9c72496db5054cda668a171407ce85a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/ShipHitResult.java",
+      "bytes": 1112,
+      "sha256": "68aac06496066132607754a9f0c8bfa66b22ea58f30a080a2e1e886d837bfb7a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/ShipPhysics.java",
+      "bytes": 4448,
+      "sha256": "c52612bf6adb658606d3229c86c27fcaf0b4a5f46b2d26a57d42fbc33c0ae646"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/SynchronizedField.java",
+      "bytes": 412,
+      "sha256": "695544c4c542fb1407f2328077cbbeecf6ae5ae6efefcf1f4326ae1b94a55605"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/terminal/TerminalRowData.java",
+      "bytes": 324,
+      "sha256": "be189febe3b3d38852c2870f1fa5f2c16031e5137afdd1bc5172aa03bc1d00bb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/terminal/TerminalRowSetting.java",
+      "bytes": 211,
+      "sha256": "04e6cd78a3f7d39b6db07cc3078f9c9e4e53df8a4fe5c9cb24b4a536e8c24942"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/WandSelection.java",
+      "bytes": 319,
+      "sha256": "ceaa0f47188f637b9e07ea4fa09e0a2ebfb685713f681ccc6103803b8a23a9ea"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/WingContraption.java",
+      "bytes": 669,
+      "sha256": "e09aac47b158d1ac9396b47bf0d238e3fc34eb7a57f1afb793b43edb737b31ba"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/data/WorldBlockPos.java",
+      "bytes": 2360,
+      "sha256": "734e2ad01835c14481827ac959097c15966652fe1d0a4daf119369e25c04f32d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/executor/executables/ConditionExecutable.java",
+      "bytes": 2209,
+      "sha256": "fb84d871ada945b6fb92a7da6a3b6143f51ee9662f396e5a21cfafb74bd02220"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/executor/executables/DeferralExecutable.java",
+      "bytes": 784,
+      "sha256": "171d07a5f37cf91d1e8e492584ae27be02e5b4c1f0ad09710ee5f6a0220211c2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/executor/executables/FaceAlignmentSchedule.java",
+      "bytes": 6352,
+      "sha256": "17fbbee50c2eeba41d9403205df12691b35702799a33bbc8929b68c15808380c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/executor/executables/IntervalExecutable.java",
+      "bytes": 1264,
+      "sha256": "f49e46cbe7e49a30a2c118c5dcb1f4a2bf31ebeb3f6b27ac5c41b2681f54ef10"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/executor/executables/ShipQPNavigationSchedule.java",
+      "bytes": 4085,
+      "sha256": "408b20d84e6bfed3f714e36eaccdfcb8de82799866f1a707b90859bd5508c345"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/executor/Executor.java",
+      "bytes": 3410,
+      "sha256": "bc46c2af0f3048f894087120ccd25ec8b6bb12f32b3dc915620b4bfe91d43510"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairAxis.java",
+      "bytes": 426,
+      "sha256": "5aca28fddea71baa8680474f9ef033ce9f220d18218d7ab5d7b7d61e3e98b4f3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairBindingsProfile.java",
+      "bytes": 25808,
+      "sha256": "cce48f99204d758607595f1fa28964a09fbdf48e216bd7c420386f35604e31e4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairBindingsStore.java",
+      "bytes": 2029,
+      "sha256": "2eb276b860afc79976e21825184cd060f93f999d0e68cb45d09d8423bf24306d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairButton.java",
+      "bytes": 655,
+      "sha256": "d3332a00cbf910b7e64ed630047ecc1518b3e43dd1942a46a2aa1226d5c6afc0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairClientInput.java",
+      "bytes": 18568,
+      "sha256": "84f3cca1fab84fc30f568642eee97f213ae673b161215ee5c930dfeac0783c90"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairGamepadManager.java",
+      "bytes": 4282,
+      "sha256": "c0b54e58ebde0cb184f73c84ca0461e0ff22c92deb35e52653dcc147ab1d3889"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairInputDelta.java",
+      "bytes": 5036,
+      "sha256": "ac0a8f3592d883f4c58e950f29e63c2a9a1a85c7e483a53de038fbf334c97df2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairInputFrame.java",
+      "bytes": 1492,
+      "sha256": "d21dbdd39f07242677fdbfc0b1e00c77c21c21779078f46232da50bcb360e637"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairInputManager.java",
+      "bytes": 2590,
+      "sha256": "0bb286b1d547f16cbace1b442a46932856a94a0d7a908683a7b42500bcb1a123"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairInputServerWorker.java",
+      "bytes": 1344,
+      "sha256": "c3baae5401da1fd4ed0765ecd03e6c3943e2c4fc4e82c8775e7f70608ed9a25b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairInputTimeline.java",
+      "bytes": 2444,
+      "sha256": "1c0a13b6ee1d4efaf711cbf461047b40f21b3cb1e505245d202d9b1b92094a71"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/ControlChairSession.java",
+      "bytes": 1999,
+      "sha256": "179f64c099d23d9109477dadfeeba6ec5da29acd81ed11939f1916675e3b5807"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/input/MountedCameraOverride.java",
+      "bytes": 372,
+      "sha256": "77f37a27bb5b5173f89d3b02a7f1925ed571706944c8d0800de84e4099cbd8a3"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/ChunkManager.java",
+      "bytes": 2362,
+      "sha256": "2e0d9a762b4f9cc86f1fbf8333332ff2b620e68215467295c20a19a31f62c388"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/ClientCameraManager.java",
+      "bytes": 5849,
+      "sha256": "0bb427db5194b64818b09e1994f5e869f2a49c7f676a23bf08b8c29bb0ed5c5a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/ClientControlChairManager.java",
+      "bytes": 17721,
+      "sha256": "f5fe77ed8ace1c353f497aa0d4ad9465b7af930d86338d0777316ca5b1e8109a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/ClientOutliner.java",
+      "bytes": 6542,
+      "sha256": "1e21da14f0c31c623b66d23a33f2481986f6fe0e17e2c328ac1612f95fa52ffc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/ConstraintCenter.java",
+      "bytes": 6917,
+      "sha256": "cd7637cb8b8abd1ab5dcbd96a67283f9a91209313f7ef2f6a78fbc5ce2b3db42"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/ConstraintSavedData.java",
+      "bytes": 2962,
+      "sha256": "4ddf136dd93094db260b35db8611f052f979cb3cf18d24356d16162b4ec1e2f6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/PeripheralNetwork.java",
+      "bytes": 4511,
+      "sha256": "63245f72bf55ab0bb412d13e436c88fcb62de0324a73953e5b313f6051797b24"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/render/BezierOutliner.java",
+      "bytes": 3072,
+      "sha256": "5507dca6cf6c755fe9ba69fad67a2aef80171e436c5c85148b69859f546c8a20"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/render/CimulinkRenderCenter.java",
+      "bytes": 1826,
+      "sha256": "f69fc2b49c2fb41386f33fa0f2532661bdab10d18c84835c4a1f5046f336b862"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/render/DynamicOutliner.java",
+      "bytes": 2714,
+      "sha256": "f33bdd5ba2740f5df40bb86a15b34bb3502716570b3528a5c5d392a79d246029"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/ServerCameraManager.java",
+      "bytes": 5091,
+      "sha256": "7cafdecc05570c22e13c88c0cf322f62e34ae70742edada4f32c224b57a81a27"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/SpatialLinkManager.java",
+      "bytes": 2170,
+      "sha256": "ba8e04ef7b2295ced6610507140801f414209c809adec0f89a90cbfccf0e6ca1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/managers/WorldRenderHandler.java",
+      "bytes": 6958,
+      "sha256": "b760d13164b8e6ae52645294a67b9c2e84cccc246ddcfbb9d4629d5a673740b6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/executors/AsyncLazyExecutor.java",
+      "bytes": 870,
+      "sha256": "ec74ef751a39720c817c81d9f48f4110f52ef854780648461f2e3e3abff455ba"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/executors/AsyncLazySynchronizer.java",
+      "bytes": 1923,
+      "sha256": "a6e986a78e3ad8596945f7884cc13b4dc08a669aa5fae9b92db69a2d317e112b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/executors/ClientBuffer.java",
+      "bytes": 2795,
+      "sha256": "4badd394422f29fbebfd82c3861ad1674db6a1ad086c8a640207c7f57a643b64"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/executors/CompoundTagPort.java",
+      "bytes": 858,
+      "sha256": "4cb8ea68a2321b119910ff91bb45a72e937e44edc752c5ed4b58b2692ff66ebe"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/executors/LazyExecutor.java",
+      "bytes": 615,
+      "sha256": "f07d8c05d89888f1a94fadf4f33edecb52e5795f6cd2370713542395afeb4c79"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/executors/SerializePort.java",
+      "bytes": 1102,
+      "sha256": "92058f3b8a5ab8ffcbeb8421015179c7abe038f2c90075f786d985ccc7dce0cf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/handler/ClientGenericPacketHandler.java",
+      "bytes": 370,
+      "sha256": "d574174287389f2d18d4f2fcca99dd48ec62bf86a06474fa1886bdca342cfe66"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/handler/NetworkHandler.java",
+      "bytes": 14335,
+      "sha256": "e00805e5cda86a4f2d1975c5a5fe76c774e82e8b87eb48301578e44c1bb5a510"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/handler/ServerGenericPacketHandler.java",
+      "bytes": 6385,
+      "sha256": "67987905ed9572a22310dcadd1ecdd4e90bebe03d5c9168109a2eeed026f8baf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/BlockBoundClientPacket.java",
+      "bytes": 2528,
+      "sha256": "e45cfc6415ae6bf723cc735bb27e3e852297ac9d0e542fdace890b4028720e67"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/BlockBoundPacket.java",
+      "bytes": 3209,
+      "sha256": "051074ebeb558a4d51416eeeb8c1112322fa8ce672f388574e041daa4454ef1c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/BlockBoundServerPacket.java",
+      "bytes": 2244,
+      "sha256": "30cb8608df2254b866f45998ba39111a09f21eb6dd920969279ae3a205f0da0b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/GenericClientPacket.java",
+      "bytes": 2099,
+      "sha256": "e7ea541f97907bc120652a2a06ac1b6badccb8ef2a5c348861c7504aa221c7d9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/GenericServerPacket.java",
+      "bytes": 2099,
+      "sha256": "daaa7cb567e1b5d76900d9c0a75832c12b3f8b61e0ac1f199f5f3dcf0e4dd4d1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/CimulinkCompilePacket.java",
+      "bytes": 2937,
+      "sha256": "a651a4c4c9d0c4dca72d0da07bbfa4d683e37e31c379516b84f747c53422881b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/CimulinkLinkPacket.java",
+      "bytes": 2032,
+      "sha256": "3c184735f6f0345bd3489ab196c61c334b0b95eb066229fa7e60edd79202cbc1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/CircuitSettingsPacket.java",
+      "bytes": 2023,
+      "sha256": "0581c61746c0896676ffb2820f1d5d044853df015322613744827b9df374e600"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ClientboundFieldSyncPacket.java",
+      "bytes": 1487,
+      "sha256": "db0bec47b773a09ca1c8d6348b5926adbef02dc0e401aec674f049e1095f8886"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/CodeUploadPacket.java",
+      "bytes": 1737,
+      "sha256": "95d0ffba96cf9847e538279b23539877966bebe39edd4aa1515bb1c8481b0fea"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/CodeUploadRequestPacket.java",
+      "bytes": 1853,
+      "sha256": "ea2d30c16688aa1b339f1eb5680febe312942384947420ea3ac9fbc0746b3627"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ComputerAuthorityReleasePacket.java",
+      "bytes": 1292,
+      "sha256": "b8088f378466d7ab25aee5330a894a858bc779c1829eab4488ae09e4ea1c6e98"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ComputerAuthorityRequestPacket.java",
+      "bytes": 1292,
+      "sha256": "5fb9a34a2ce75a1f85ce419949fca3585fff6158dab0b98422d04a2618de9664"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ComputerAuthoritySyncPacket.java",
+      "bytes": 2371,
+      "sha256": "c9d2d63ee8b15a7a5366de903713ceec2476c2415b63cb2757ffe39cf2be131a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ComputerClientNetworkPacket.java",
+      "bytes": 6036,
+      "sha256": "a0bc386d093e9994a4796b67bf2c51dd9c5e719e0774b88dd4f692049305fc80"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ComputerSyncPacket.java",
+      "bytes": 1507,
+      "sha256": "ac4623ee365fda83d1f995668cce2032b372980eea97aa2a1d70998d562a6b7e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ControlChairInputPacket.java",
+      "bytes": 4848,
+      "sha256": "1a131f51a79b719430107e8418b3d7f1253e4dfb064acf622868b3fd0045fd19"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ExposedFieldOpenScreenPacket.java",
+      "bytes": 2027,
+      "sha256": "dcefc19bb6ce6eab37c8fe03839e44ced5cc683cc50a613f1ad2b5e222f99e1f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ExposedFieldSettingsPacket.java",
+      "bytes": 2062,
+      "sha256": "fa1865b11ca763f0116ddbf560e3048b3990095bad64c19b13eb46d837448ccc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ExposedFieldSyncClientPacket.java",
+      "bytes": 2888,
+      "sha256": "dd4ef83d83f81bb0055e7dd3bd3d45335ce2afc6dada7e9f223dbe337de803d6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/LazyRequestBlockEntitySyncPacket.java",
+      "bytes": 1754,
+      "sha256": "0acd74c4679fc0a146881691f8125615c6d14691b78d60d002254f8e5974c828"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/ReceiveLatestWorldPosPacket.java",
+      "bytes": 1139,
+      "sha256": "2765ccd8cbbbb515d2b6971422dbfb2f9a2e78e75c331a3a812ab8fe79f19f04"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/RemotePacket.java",
+      "bytes": 1503,
+      "sha256": "cf3deb94e36b5ce5d1888ba87d1b20925ff49e02f0a097da453af6cc7cc80c16"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/RequestClientboundFieldSyncPacket.java",
+      "bytes": 1690,
+      "sha256": "e7f88942fc686586fda8b2d388973f9c5dd596d204745fb89e3bc7337ea08710"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/SyncBlockEntityClientPacket.java",
+      "bytes": 1512,
+      "sha256": "f47ea0ef00472a48dac7f878a78027f3790f70590a0012d30d0e0f8c75319cfe"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/SyncBlockEntityServerPacket.java",
+      "bytes": 1496,
+      "sha256": "b9d25c01f9ec5dc3d3a7bfc9a8e12aeaeed146c483b82591d13cf0125434b9b1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/TerminalSettingsPacket.java",
+      "bytes": 2821,
+      "sha256": "b5acc0990d9b82787db7fe209ccd7f16609796e0eb85da4d647d80a8c15b0e79"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/packets/specific/tweak/TweakControllerFullAxisPacket.java",
+      "bytes": 1548,
+      "sha256": "af256b959c9881cd7f29d5974f2509a141a750c8110be70a860f1c4fd036e327"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/remote/RemotePanel.java",
+      "bytes": 2184,
+      "sha256": "02017bd0ba944b66f170ce108eba9285a132d3f149845eb6f7d28dda78a587b8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/remote/RemotePort.java",
+      "bytes": 1684,
+      "sha256": "b49e56715059daf66c1d0740539fb0ffd172d02b447a1ac7a00e3f876c9c7148"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/sync/BufCodec.java",
+      "bytes": 971,
+      "sha256": "8a8ea297e7dbd013c30b55bf082502a5f422b0236dda62c533719f5e23d736f8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/sync/BufCodecs.java",
+      "bytes": 1244,
+      "sha256": "5a512f5558ec94b0964666c848b4b5730f7408f01b227dc97f57fb134db08b6d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/network/sync/ClientboundFieldSyncHandler.java",
+      "bytes": 11061,
+      "sha256": "6a7cb559444cb2d1375db4558b7402e13e7287aebd25d28d6e2414e396fbe2f7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/redstone/$IRedstoneLinkable.java",
+      "bytes": 293,
+      "sha256": "14e13e0a957d292a2d85102a6a4491ac856db6e53006eb2bdc3b546e65b961b6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/redstone/DirectReceiver.java",
+      "bytes": 5070,
+      "sha256": "520972396f9a92c74b1229764e181b4a0fed61aed3ea3a825064f4392e62a527"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/redstone/DirectSlotControl.java",
+      "bytes": 3150,
+      "sha256": "1ec33d61c3e2202ecc70fd141f67488fd4531cc4ffc630900b0c9e45e5709be6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/redstone/DirectSlotGroup.java",
+      "bytes": 3988,
+      "sha256": "a90d43b56bd037013e14c4f50f7813013de24c88136a29e6e40f3a65ec78fbae"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/redstone/IReceiver.java",
+      "bytes": 252,
+      "sha256": "a1740170e6d0670a8f5a87e285d1fff48b545a2b0cab452ef3c034092a554e9c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/redstone/RedstoneLinkNetworkHandlerExtension.java",
+      "bytes": 3802,
+      "sha256": "6b18151923e2f7d11ba16bb8faf8ced71cb0385875e58dde07a369226e69a72f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/redstone/RemoteReceiver.java",
+      "bytes": 3410,
+      "sha256": "611ccc87af2503b8130f2e0090fe743e7d087bf8af8b1bed2933f15e74dd0544"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/redstone/RemoteSlotControl.java",
+      "bytes": 2708,
+      "sha256": "c1970cfd1b9290cbbab0bc44a11ca4a776ecf7729fcc796664145102468b1132"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/redstone/TerminalMenu.java",
+      "bytes": 2978,
+      "sha256": "f939b8d41931d96fb315319a6b9bce5f1fa7821d4224a2a49c30e46272d37f63"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/CameraClipType.java",
+      "bytes": 2386,
+      "sha256": "b8511d88a816b262094df728e74304aab4dddf74d9401b5d612a1e12a3e928c9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/CameraViewType.java",
+      "bytes": 1214,
+      "sha256": "9cfc56a570f8de5215a0ae32ae9994d07bfa125af4aed0e489b4255b8f8ffdd4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/CheatMode.java",
+      "bytes": 1313,
+      "sha256": "c193d66aaa1cc1b9f5eef0e29d620d5d87722962f61708feea2a876d2e0153b8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/ControlChairRotationMode.java",
+      "bytes": 1238,
+      "sha256": "4ac41aeb37d8c751086a59f7fe3173caf532ca07c4a5674a8d7249372e52bcae"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/GroupPolicy.java",
+      "bytes": 1440,
+      "sha256": "2ef878796e818d8255ce6896e220c60544c49a14eb8ae3f7cc0ff7a5abe30054"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/LerpType.java",
+      "bytes": 1439,
+      "sha256": "35475faa0ed822b7a7e1f7147cc1890b2e6dab02f679048486942310f03f2d8f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/LockMode.java",
+      "bytes": 1165,
+      "sha256": "735005ad6a7f19a25128531ba7e70265ae88c26cc2b2df1e68c919f31c249cc2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/MiscDescription.java",
+      "bytes": 1504,
+      "sha256": "77b046ded1cebb45fab3efa8916a48cb8d7bf9ecde54399c5c789cd34f346155"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/SlotDirection.java",
+      "bytes": 1912,
+      "sha256": "9c4c50622e960e499d6d4ca2c82ee5616a7aec6962a4cc3016d8ee3d7e39febc"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/SlotType.java",
+      "bytes": 7661,
+      "sha256": "54ecef586e6dbe153309f9c2a71849864f0b03692ee2aeeef28d2539766b5792"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/TabType.java",
+      "bytes": 1331,
+      "sha256": "f36594f404bfdddda165c431ee2f8285b09e5ce69864e36c32d9421e6908dc02"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/TargetMode.java",
+      "bytes": 620,
+      "sha256": "997f27eb4087429b297c19dbbd82fa808aa8ce84617b96840a0322b05217d46c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/UIContents.java",
+      "bytes": 13189,
+      "sha256": "0c03d4d4e4cf9bee03032c78bb03098573f7d0d075579f3f3ff04fd4e25b2930"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/descriptive/WandGUIModesType.java",
+      "bytes": 2145,
+      "sha256": "dead3c54e58db92aa224cd1b6ac401744bca58a617320d91070148c29da07f2b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/JointLevel.java",
+      "bytes": 737,
+      "sha256": "57669dc8e6bffe624d81130fbce785764644a3533e69d0469a8ac6a83ddebb41"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/RegisteredPacketType.java",
+      "bytes": 498,
+      "sha256": "379c8b74e1251654b934a6ffcc685c2b8393a5fe5b2de6799890541653199722"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/Side.java",
+      "bytes": 116,
+      "sha256": "def3e9eea0741d38e6bf433264e8493c36ee24eb5967e217aecf1c34c764ca27"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/type/WandModesType.java",
+      "bytes": 2491,
+      "sha256": "b844ff90b28a07249f30812d0a8facd190c2e645584274885ee843b48e5f8ef0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/vsapi/AttachmentHolder.java",
+      "bytes": 161,
+      "sha256": "fae3b2e1897b053a21ffa0dc34a1951e5b8226b40de4650997c339dc6e7f506e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/vsapi/PhysPose.java",
+      "bytes": 188,
+      "sha256": "17d2933fe4efc593e8e40b95cf92c4055b31a3c5c4ad26d2b7e7c684d785e2f7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.java",
+      "bytes": 3975,
+      "sha256": "6644d6ce5a974c1c27c05c40ed7cbb11789343b5b6375bb2d4e0abe259a8e8c5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/vsapi/ShipAssembler.java",
+      "bytes": 921,
+      "sha256": "f7d80f9d5e84513728682322a111d3a0d69a6b142a63ddae6092427fa5ae3745"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/vsapi/ValkyrienSkies.java",
+      "bytes": 2904,
+      "sha256": "10502035cfc857140cad3cf7595220946aae2fe25cd5966079a1b3d48702572b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/foundation/vsapi/VSJointPose.java",
+      "bytes": 562,
+      "sha256": "a649d10cb61886ffb0e9778b8a150ff29ca2eac6e51326ff55ae39498ae6a843"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/hooks/NoCullEntityHooks.java",
+      "bytes": 363,
+      "sha256": "8af41b2df7190d0bf37e5fd13370c26cf7e67d48b02e72ea02504f5cfff43ee6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/hooks/NoVSCameraRotationHooks.java",
+      "bytes": 148,
+      "sha256": "e2f3d17ac94ba06e34c9174ff2853de1460f447a8fae21bbef904e2f18e8f174"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/hooks/VsChunkWatcherHook.java",
+      "bytes": 226,
+      "sha256": "08e1072830234905d7a76f713e4ecbfd09d974b86ebc663954d03c79f363184b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/accessor/MouseHandlerAccessor.java",
+      "bytes": 504,
+      "sha256": "dda0be7ccda4f55765b243684e407d7b39c054db84d4c16b6456e8415da72cfe"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/accessor/ShipObjectServerWorldAccessor.java",
+      "bytes": 680,
+      "sha256": "23cc4e24b32440bf43e43435831045dfa7b690eeb62c001a67d51df258d02d58"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/ai/MixinShipObjectServerWorld.java",
+      "bytes": 1009,
+      "sha256": "69b15beca486efc5a89a760539fbab8bd55eab2a55969f429a46a504d985d5ee"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/camera/MixinCamera.java",
+      "bytes": 7040,
+      "sha256": "e887dd6a668c61ac0643c0b211b05f2c48dcf72fa437c079446b9a956ad1f626"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/camera/MixinChunkMap$TrackedEntity.java",
+      "bytes": 885,
+      "sha256": "c43064dd0f2b36ae6601e5f4ff8d70e75c98d0cdd11eeca5866c4cc18ff3ac19"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/camera/MixinChunkMap.java",
+      "bytes": 8905,
+      "sha256": "2d16d69ecbbe24abeee19d6bd2f9b83df99baed38d1550c6abde06acc90e7e9d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/camera/MixinClientChunkCache.java",
+      "bytes": 4464,
+      "sha256": "56486d06d3bf9b677784edac23fbc3cc893cf3a6dcafd83cb4ef068ae28e114f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/camera/MixinGameRenderer.java",
+      "bytes": 6412,
+      "sha256": "d5fcffe341eda6c2e1660b903a00ad709dc42306d06e89ff9d5dcc9ab6dcb55f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/camera/MixinLevelRenderer.java",
+      "bytes": 3216,
+      "sha256": "f69bed66731bd065fee3ee885c780cb5af42e1f6289422ddab11af5e972b1e3d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/camera/MixinServerPlayer.java",
+      "bytes": 974,
+      "sha256": "15cb6bf0ab9537448ca28dfedb5efb9debd5db510914fd7babf12e8c88a92c5e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/camera/MixinStorage.java",
+      "bytes": 209,
+      "sha256": "ae669ee255ea57cf5fc1d594c2905d406af30f8e3522d4d7cf1408729781166f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/camera/MixinVSGameUtilsKt.java",
+      "bytes": 1388,
+      "sha256": "bb5ada00782081a9002d6696389948a986dd7e448bd4f0614ca4ddcf6376aa62"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/cbc/MixinCannonMountBlockEntity.java",
+      "bytes": 3678,
+      "sha256": "d011ecc17292503049185ca197407d3596f5506d3ef4130d4b51ce4b20afe0bf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/cbc/MixinFixedCannonMountBlockEntity.java",
+      "bytes": 3365,
+      "sha256": "9985460528b1c519560bbae6d3e031833a8e46f86715f5c5b9a1c5e3cd8247a7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/controlchair/MixinKeyboardHandler.java",
+      "bytes": 1763,
+      "sha256": "d7651cb70589d23a47036c83c278837d91cc2d42f40ff8dfb18fb19cab43552e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/controlchair/MixinMouseHandler.java",
+      "bytes": 1824,
+      "sha256": "cff91932632c5afcbf299465db9fce54f937ed6e4075810f8dfefc274224be73"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/MixinAt.java",
+      "bytes": 924,
+      "sha256": "87691a0a4f519cc94c866edfea2fe58e3fc277eea71a51f35f055fe805acca50"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/MixinCommonHooks.java",
+      "bytes": 1890,
+      "sha256": "09f182c26bb707b60ee410c2b0a95e6be5b0b8239042a6e3e1a14d27ed300a51"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/MixinContraption.java",
+      "bytes": 2017,
+      "sha256": "f19e912f4918d2c5d282538484e2dcc521c106e876f1380ce7c644a8c33978bf"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/MixinCustomPayloadPacket.java",
+      "bytes": 297,
+      "sha256": "ed770ec22742515e474e750b16d3d0e97fc554f07f35ac70661887580a9c7ffe"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/MixinEntity.java",
+      "bytes": 2011,
+      "sha256": "93f7fe0c9e332a84dcdb681f1a92336b0c9022e8940ddbf5369c6d94f042d057"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/MixinPlayer.java",
+      "bytes": 771,
+      "sha256": "fe8a766859e68e35e14e22e77d23293df959bb5439f84045ba0fe9261e437028"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/MixinSpeedController.java",
+      "bytes": 1122,
+      "sha256": "654f23be538f0e5c1f38588efd4b4e6e0204e515010a2cbe90535f41f0574560"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/qol/MixinGearBlock.java",
+      "bytes": 766,
+      "sha256": "946302a5d971df1b63cbf49d458e7c9c44bb8f180c536c361b04b9b786bd721e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/qol/MixinGearBlockEntity.java",
+      "bytes": 3814,
+      "sha256": "f856d923765f542b7d4657a908613607a796d3e8dc0c915b25058b712085bf49"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/qol/MixinTrackedEntity.java",
+      "bytes": 1784,
+      "sha256": "9d82f247ca8f33dd8fd6d00316709ed7eb8093e556e47c4cb99ca2259b31e37a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/tweak/MixinLocalPlayerMouseLockView.java",
+      "bytes": 1482,
+      "sha256": "7a9ed6dd6ff88a4f15373eda4ba72e1612024f7d57109ae19dc8281aa2a791a8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/tweak/MixinMouseCursorHandler.java",
+      "bytes": 2325,
+      "sha256": "795dfdbb9cdb6950aeda70b0c4e9422865b69efc948c5b2bc9a18805eedfaec7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/tweak/MixinTweakedControllerClientHandler.java",
+      "bytes": 1653,
+      "sha256": "3e64e16e65ce7eb6c4063d90c55d7aff8543eec6a1a210b265e3ff21156a7b0a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixin/tweak/MixinTweakLinkedControllerButtonPacket.java",
+      "bytes": 1419,
+      "sha256": "1ce432d017dfc1a5cadba402b02bc819463b3e3f10e4eb94a93bceac798b5705"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixinducks/ICameraDuck.java",
+      "bytes": 643,
+      "sha256": "82aa5e2a37f373209e7fc4f19bc0ac9d12a0781b747568d696a74a20a9b5f27d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixinducks/ICannonDuck.java",
+      "bytes": 431,
+      "sha256": "3962bab7a1427ea0634d3890edb7f79c30e4ccefa76789dd19bc3773e0c60f57"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixinducks/IEntityDuck.java",
+      "bytes": 250,
+      "sha256": "34c42f1ba9c24b1754feac8de7d6b6e1b93bb5c94c5cab57eee67d0b4daaed89"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixinducks/IServerPlayerDuck.java",
+      "bytes": 295,
+      "sha256": "305cfede5075daf9345cb81ee9c509bf29599208da7a0593e984e06917764bfd"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/mixinducks/ISpeedControllerDuck.java",
+      "bytes": 135,
+      "sha256": "d8c3fa77c8e413a8ac7a3933a3a790ae69e54d8c3cc2ff4a08a79467b1875c61"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/CimulinkPonderIndex.java",
+      "bytes": 3228,
+      "sha256": "67486e0b46885985e876ac17c80cdcd9d5b3371fcfcc5329bf443579a9ea3d03"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/Constants.java",
+      "bytes": 3875,
+      "sha256": "df1375fa814becc149cb18ec0d2fac51dfb0fb0ae9a285784723a944fa5c953c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/elements/CimulinkPonderOutliner.java",
+      "bytes": 2044,
+      "sha256": "fa3b4dda8f850dbe0bc92361b312db9cffb1fa682d50d9ca8bf7ff14c4eaf32e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/elements/PlainTextElement.java",
+      "bytes": 5625,
+      "sha256": "d334ddd0dd3c4b1a1c54600537beaf2aed7848866ff12ea079dbeb00f99d9aee"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/instructions/CimulinkWireInstruction.java",
+      "bytes": 5527,
+      "sha256": "5432bf02781e12e1c43df22a2634307842965f66c9062466bf9df841161d1aeb"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/instructions/PlainTextInstruction.java",
+      "bytes": 1641,
+      "sha256": "b42ef950ddad70fb8a0e5fd78f46a829cc32e2d057e465448efe9a87776feb0a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/render/CimulinkPonderWireEntry.java",
+      "bytes": 602,
+      "sha256": "dc20dab0f69db190bbb595f1aa9d2c061392f18c8ad21041a360b4f1dcc57c36"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/BasicScene.java",
+      "bytes": 10486,
+      "sha256": "836dad6593621178195edfe03cdb8cfffc759f6e935e9386fc5f434105d064c2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/CCBridgeScene.java",
+      "bytes": 1646,
+      "sha256": "689ab142f525fbb919210e9690580fb6d72d6c80aa816adb58e1d895e038e6e1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/CircuitScene.java",
+      "bytes": 7134,
+      "sha256": "733528e71960753067757bb814ffe3a1a88fa0e7628a60c644cf83ab60807980"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/CombinationalScene.java",
+      "bytes": 8657,
+      "sha256": "b3b21ea6c461ffa763355b970be861eff66579a43cfdabfee9f4549ce24c5ef9"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/FFScene.java",
+      "bytes": 7474,
+      "sha256": "14738fa561b073c108ba1656859b798c9eb93b3dcb775c7a4f1404f4a850c496"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/GatesScene.java",
+      "bytes": 6715,
+      "sha256": "068e15241ebd1c85a782860da61f938e63aa872857a997a1d97b30c3798c4a21"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/IMUScene.java",
+      "bytes": 802,
+      "sha256": "812a8c2f8cf2dc0e97a53e52bd91f3009222cf5a71d69db900a8496eeb4a12df"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/IOScene.java",
+      "bytes": 1615,
+      "sha256": "d501b1e780ff809b7bc735ace0efd91753657988bd43b203a0ac3ad778464681"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/ProxyScene.java",
+      "bytes": 5296,
+      "sha256": "e1184a1d504d5b7c05b5fcb398dc78581fe509a6d490d9f4cbf7da9deb84b0e4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/scenes/ShifterScene.java",
+      "bytes": 4751,
+      "sha256": "5759ce5db5d34f228d3a42604bc23aa967b51ae77d9e416efca0b173d7ca7746"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/util/CimulinkPonderUtil.java",
+      "bytes": 5702,
+      "sha256": "9af37b4ba83ae66f908a30e31ac02930a35873d9aaad6379422ec828293e56aa"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/ponder/util/LocalizationCollector.java",
+      "bytes": 2452,
+      "sha256": "902af792fc4b125334210de7bb95aed69691ec348d3e50a1428ca26456aa6ee8"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/CimulinkBlockEntities.java",
+      "bytes": 7249,
+      "sha256": "afff295dbd4ce002409603717e8fee0286346667f92e255695080e89544bf4d6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/CimulinkBlocks.java",
+      "bytes": 12433,
+      "sha256": "077bc860b6722b6d1c85556616f6ae3c7fdd07d5e528a202ea72f37335c3e3be"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftAllKeyBindings.java",
+      "bytes": 1940,
+      "sha256": "6831c80572bb42af5cfd2b37e68a522130cf88de521bcad22632f85099be9b87"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftAttachments.java",
+      "bytes": 1818,
+      "sha256": "9215f67f4a99b9ad3cb5bbd872afaa9c0129b3abc3094190ff8fa0244371ed5a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftBlockEntities.java",
+      "bytes": 11268,
+      "sha256": "17cb726eeb17daa1361e8148d12878e390ad0061478b3e41c77b35e73437c9a0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftBlocks.java",
+      "bytes": 19526,
+      "sha256": "446a185a347b3d33d6358956a03e366167559e9e854b20362844d7cd18009a9c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftCreativeTabs.java",
+      "bytes": 3748,
+      "sha256": "8d951d6fdbf19f2d4ec6c8e949170c7c662bb80cafe09c467e0c1881657c4f2e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftDataGen.java",
+      "bytes": 4748,
+      "sha256": "d3f8a02dce31324cf4f061e19b6b524327cc5ee09c4d5d07890e6a33d9b8b303"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftEntities.java",
+      "bytes": 2580,
+      "sha256": "76d824973e3003d871a33d1818e717f1f7ce8b699901be8fd60fcd1ae2129a4a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftGuiLabels.java",
+      "bytes": 1482,
+      "sha256": "41c1add01a44c54b50e59156873f8bc517990f7565d8d7c25754e39fa7c6c72b"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftGuiTextures.java",
+      "bytes": 3136,
+      "sha256": "b1514781eb39ef794b310c366d174f50d4c8abdca7e08322facd759ef1943367"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftItems.java",
+      "bytes": 1772,
+      "sha256": "7a173e86209ce7d685ac1b90949c97dda27669be5d02cdf44212923ef74654fd"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftMenuTypes.java",
+      "bytes": 1431,
+      "sha256": "6644970e58a4b30897d6524abf3d456dd79df27f9672a1466b4e585f7b33f71d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftPackets.java",
+      "bytes": 8366,
+      "sha256": "80c7e5c481c09648bb9d5f04a38db286988065ee31fe3920fe1d96a6a677b879"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftPartialModels.java",
+      "bytes": 1846,
+      "sha256": "7049ef9c5f25336ce1e77fc6c8e6978adef2c4273dcde43f89e954df6b272623"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/ControlCraftShapes.java",
+      "bytes": 1357,
+      "sha256": "d2b60340d0566d7902a50c6f984f3a198447fc08ba7d60a5fbc3c8c5cdbb7e41"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/datagen/ControlCraftDataProvider.java",
+      "bytes": 3354,
+      "sha256": "d382e038ffbc124ae90a35c56d05de9f987ce98996fa1a438d485a845f8a075c"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/datagen/VsMasses.java",
+      "bytes": 1976,
+      "sha256": "41d1ab4eab8f6912b82dce3be73cc875c9324dc633059919e4139518cabd1431"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/script/JsonKeySynchronizer.java",
+      "bytes": 2701,
+      "sha256": "ff86546da5cb55f0c8eafca0e15165712dd7b3b1da718e65ec9380eb8c6a0df0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/script/JsonMergerGson.java",
+      "bytes": 2734,
+      "sha256": "e2f158034779de764b75a5adc14d992c4fabd5581c7b1210c9e2cb6785938325"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/registry/script/MarkDownGenerator.java",
+      "bytes": 4298,
+      "sha256": "1f49e752349ea81dd0fe4105cc83637bcea143e4f9c6932b8c7070eb00e08fec"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/CachedBufferer.java",
+      "bytes": 3956,
+      "sha256": "a50e47e70025760968b3eb616b8a1f6a4e564863898ce4abf4bb1213fd753103"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/CameraRenderer.java",
+      "bytes": 3478,
+      "sha256": "5a0355cab34781f22bc32e54f53653c0132e5e49fc19cfdbf6744a16406b7d75"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/CimulinkSocketRenderer.java",
+      "bytes": 1561,
+      "sha256": "d4a2eefc32480eead50d12220d6da22860ab4dd81b80e741236ac39c45075991"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/CompactFlapRenderer.java",
+      "bytes": 13347,
+      "sha256": "bb840961c047f791252de749d0c000c6b7f40f1f661f75f23fb14a13b8540d1f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/ComputerBlockEntityRenderer.java",
+      "bytes": 3330,
+      "sha256": "c347e55fabb77305d2dc2ab96a755c5ee9dc76caec3c2d8d0cf55da076b8efcd"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/ControlChairRenderer.java",
+      "bytes": 2072,
+      "sha256": "d7fab71dee0e10319fcc709cc040344870ea7269ceba8bc3b58eb02e6dca5e2a"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/DynamicRevoluteMotorRenderer.java",
+      "bytes": 1619,
+      "sha256": "a9f5603b8823b0ef3a2f472c1001a3e275b8f44f2ca41e90602f5f1892a1a9a2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/DynamicSliderRenderer.java",
+      "bytes": 1975,
+      "sha256": "690a6b357790b51ee0804f31e55327023cc5e2d503d9477600c6b0ad1f1880a0"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/FlapBearingRenderer.java",
+      "bytes": 1794,
+      "sha256": "66645e5f4763adad0c42cb44a8b57a4e171f19b472fd5d8680de57779b80d46d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/FlapContraptionEntityRenderer.java",
+      "bytes": 1003,
+      "sha256": "cb7fe3a6c3893ff132b063b8418a5e5ab48ec2593649dd2c1622957c30ea9c16"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/JetRudderRenderer.java",
+      "bytes": 8639,
+      "sha256": "be94aa92bd17bc77b177a08be2fdba0dbcf46bce8eafc462298a7e5f454b1d87"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/KinematicRevoluteMotorRenderer.java",
+      "bytes": 1640,
+      "sha256": "3f08d923f81c02e1e032e6badd417de0ff29adcffec1d15433ad2a94f3231b4d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/KinematicSliderRenderer.java",
+      "bytes": 1601,
+      "sha256": "21e5e3ed51e56cf953d5cc2c394f92b2ada85cc45cec0ac3201114850f909cd6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/OscilloscopeBlockEntityRenderer.java",
+      "bytes": 3514,
+      "sha256": "bd05f242cb7c8f3bd24e80eae567ec3b0068b0880eb50fc6754faffcdfaf513f"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/PropellerRenderer.java",
+      "bytes": 1795,
+      "sha256": "a1063837b8886e6729cc2fea97f61d624271fabf7bbda95b80328434cbeb1955"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/SpatialAnchorRenderer.java",
+      "bytes": 1911,
+      "sha256": "e6c335f0bbd8c97a9f031cf6d58f95d8cf1d6fc18125d7c79b396ea5bf47b1f6"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/render/SpinalyzerRenderer.java",
+      "bytes": 1249,
+      "sha256": "128160f2d2a8309a9adfa1b6feee6e5739e6ab847d0f1512d30109b43d5234af"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/AsyncDebugFileLogger.java",
+      "bytes": 8331,
+      "sha256": "324405bcda25a2c222a0061ebb2e035155afa5bdcc90ba641353d5129cbd6ff5"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/BezierCurve.java",
+      "bytes": 1146,
+      "sha256": "00ca710842313618f3c1c00d7ac0f0f7a993c26348f3ec3754d38e5b7896c635"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/CCUtils.java",
+      "bytes": 6361,
+      "sha256": "b3c57b37eae4b0606a25e3beae0e87dde2e706c30848ab91f73dfada47459f3d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/ClipUtils.java",
+      "bytes": 5152,
+      "sha256": "0786166862512ed7e6767ed8c6bb3b2c2714afd3a91fbd8cca86b2dc5bed124e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/ComponentUtils.java",
+      "bytes": 646,
+      "sha256": "54f319815a3da7995cd35878d0f4c52f9611833a125cdec6e34d2d28c0d62987"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/CompoundTagBuilder.java",
+      "bytes": 1230,
+      "sha256": "2e5f7dd0c0238278f7a222eecbdfec308a1498d23f396cc1c17ddaab421abce2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/ConstraintClusterBusResolver.java",
+      "bytes": 3349,
+      "sha256": "c3b1675ded880a1a84f26c10f09cca2221f1bb617a285f3b5f12ec6a37445aea"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/ConstraintClusterUtil.java",
+      "bytes": 4007,
+      "sha256": "a476a656d9b4aabd8039b8394ecfedf77ce5297a9b8d93f3fd2fd68cbdea53f7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/DebugUtils.java",
+      "bytes": 736,
+      "sha256": "95052d741290ea099b760ca565f1e4b0270430d9f9b78e4e235030f3172f1e24"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/GlobalTickClock.java",
+      "bytes": 695,
+      "sha256": "0b32aafdae15caf94f664a0ed189579c1771c52c454b4157a4c475d1f48dbfc7"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/InputChecker.java",
+      "bytes": 276,
+      "sha256": "46a49a567ce54b5825fed1f9b86ddabd80ccfeb79a52ced05b33dac2320c5f4e"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/LangUtils.java",
+      "bytes": 3480,
+      "sha256": "b1e843fca5d2d344f44f65f97cfa5913be16ba3315a682f055858ba9ca65d290"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/LatchBoolean.java",
+      "bytes": 805,
+      "sha256": "c5a957c582b4d4d45e427ab186407245c9bf8e89b8d1ac59b784dbb5b91a01b4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/LazyTicker.java",
+      "bytes": 460,
+      "sha256": "4e1ddcbd8dc6c8bd436ee00b7e06f410c3027ae8a6eb76bf665721c9a9a2dfc4"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/MathUtils.java",
+      "bytes": 7505,
+      "sha256": "5ae58726073bb7cc98540c9af140cf008f52fb27f9e6ad57d3713f27e86aa520"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/MinecraftUtils.java",
+      "bytes": 11903,
+      "sha256": "7fcad235530380202b54e6c07af0a74b0b4834b3dfcd88443d249255d083d501"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/ParseUtils.java",
+      "bytes": 1409,
+      "sha256": "4a4f1604dbaa7c5c35c9a59f6fc3f8608890bbbe729ddebbe2224fbacd19e193"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/Serializer.java",
+      "bytes": 676,
+      "sha256": "681f648d6b5bdbef746324d1634ed2298495b78fa7ea8309e6b1567515b480c2"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/SerializeUtils.java",
+      "bytes": 21805,
+      "sha256": "3353118211ef4f20a9b28bf21c11ceffe0913eef59a365fc3b38b25cc9a907e1"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/TimeCache.java",
+      "bytes": 276,
+      "sha256": "abfdeefa46d2c8816f17a546572d8cff026b685c94124c716ffedbd9fe4b8f43"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/VSAccessUtils.java",
+      "bytes": 4250,
+      "sha256": "5d28b7cb4fc80c70cef94bd27e7c0da99b84921a88f9fd957aca6361bf15106d"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/VSGetterUtils.java",
+      "bytes": 3738,
+      "sha256": "79aabd47ad0ef462402abe64e75fbedac530929ce1fa56cbd294c5495dde2982"
+    },
+    {
+      "path": "src/com/verr1/controlcraft/utils/VSMathUtils.java",
+      "bytes": 13997,
+      "sha256": "3801f288bad3356669512e4cfaecfe4ac37f8301c90299d8afa3df1b8feec6df"
+    }
+  ]
+}

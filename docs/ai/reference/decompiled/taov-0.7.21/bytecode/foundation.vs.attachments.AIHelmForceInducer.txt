@@ -1,0 +1,291 @@
+Compiled from "AIHelmForceInducer.java"
+public class com.verr1.taov.foundation.vs.attachments.AIHelmForceInducer extends com.verr1.controlcraft.content.valkyrienskies.attachments.ExpirableForceInducer<com.verr1.taov.foundation.vs.contexts.LogicalHelm> {
+  public com.verr1.taov.foundation.vs.attachments.AIHelmForceInducer();
+    Code:
+       0: aload_0
+       1: invokespecial #10                 // Method com/verr1/controlcraft/content/valkyrienskies/attachments/ExpirableForceInducer."<init>":()V
+       4: return
+
+  public static com.verr1.taov.foundation.vs.attachments.AIHelmForceInducer getOrCreate(org.valkyrienskies.core.api.ships.ServerShip);
+    Code:
+       0: aload_0
+       1: ldc           #2                  // class com/verr1/taov/foundation/vs/attachments/AIHelmForceInducer
+       3: invokeinterface #20,  2           // InterfaceMethod org/valkyrienskies/core/api/ships/ServerShip.getAttachment:(Ljava/lang/Class;)Ljava/lang/Object;
+       8: checkcast     #2                  // class com/verr1/taov/foundation/vs/attachments/AIHelmForceInducer
+      11: astore_1
+      12: aload_1
+      13: ifnonnull     33
+      16: new           #2                  // class com/verr1/taov/foundation/vs/attachments/AIHelmForceInducer
+      19: dup
+      20: invokespecial #21                 // Method "<init>":()V
+      23: astore_1
+      24: aload_0
+      25: ldc           #2                  // class com/verr1/taov/foundation/vs/attachments/AIHelmForceInducer
+      27: aload_1
+      28: invokeinterface #25,  3           // InterfaceMethod org/valkyrienskies/core/api/ships/ServerShip.saveAttachment:(Ljava/lang/Class;Ljava/lang/Object;)V
+      33: aload_1
+      34: areturn
+
+  protected void consume(org.valkyrienskies.core.api.ships.PhysShip, kotlin.jvm.functions.Function1<? super java.lang.Long, ? extends org.valkyrienskies.core.api.ships.PhysShip>, com.verr1.taov.foundation.vs.contexts.LogicalHelm);
+    Code:
+       0: aload_1
+       1: iconst_0
+       2: invokeinterface #38,  2           // InterfaceMethod org/valkyrienskies/core/api/ships/PhysShip.setDoFluidDrag:(Z)V
+       7: aload_1
+       8: invokestatic  #44                 // Method com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.of:(Lorg/valkyrienskies/core/api/ships/PhysShip;)Lcom/verr1/controlcraft/foundation/vsapi/PhysShipWrapper;
+      11: aload_3
+      12: invokestatic  #48                 // Method aiHelmControl:(Lcom/verr1/controlcraft/foundation/vsapi/PhysShipWrapper;Lcom/verr1/taov/foundation/vs/contexts/LogicalHelm;)V
+      15: return
+
+  public static void aiHelmControl(com.verr1.controlcraft.foundation.vsapi.PhysShipWrapper, com.verr1.taov.foundation.vs.contexts.LogicalHelm);
+    Code:
+       0: aload_1
+       1: invokevirtual #61                 // Method com/verr1/taov/foundation/vs/contexts/LogicalHelm.property:()Lcom/verr1/taov/blocks/ai_helm/HelmControlProperty;
+       4: astore_2
+       5: aload_0
+       6: invokevirtual #65                 // Method com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.getMass:()D
+       9: dstore_3
+      10: aload_0
+      11: invokevirtual #69                 // Method com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.getMomentOfInertia:()Lorg/joml/Matrix3dc;
+      14: invokeinterface #74,  1           // InterfaceMethod org/joml/Matrix3dc.m00:()D
+      19: dstore        5
+      21: aload_1
+      22: invokevirtual #78                 // Method com/verr1/taov/foundation/vs/contexts/LogicalHelm.controlContext:()Lcom/verr1/taov/blocks/ai_helm/HelmControlContext;
+      25: getfield      #84                 // Field com/verr1/taov/blocks/ai_helm/HelmControlContext.lerpedThrust:D
+      28: dstore        7
+      30: aload_1
+      31: invokevirtual #78                 // Method com/verr1/taov/foundation/vs/contexts/LogicalHelm.controlContext:()Lcom/verr1/taov/blocks/ai_helm/HelmControlContext;
+      34: getfield      #87                 // Field com/verr1/taov/blocks/ai_helm/HelmControlContext.lerpedPivot:D
+      37: dstore        9
+      39: aload_0
+      40: invokevirtual #91                 // Method com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.getTransform:()Lorg/valkyrienskies/core/api/ships/properties/ShipTransform;
+      43: invokeinterface #97,  1           // InterfaceMethod org/valkyrienskies/core/api/ships/properties/ShipTransform.getShipToWorld:()Lorg/joml/Matrix4dc;
+      48: astore        11
+      50: aload_0
+      51: invokevirtual #91                 // Method com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.getTransform:()Lorg/valkyrienskies/core/api/ships/properties/ShipTransform;
+      54: invokeinterface #100,  1          // InterfaceMethod org/valkyrienskies/core/api/ships/properties/ShipTransform.getWorldToShip:()Lorg/joml/Matrix4dc;
+      59: astore        12
+      61: aload_1
+      62: invokevirtual #104                // Method com/verr1/taov/foundation/vs/contexts/LogicalHelm.direction:()Lorg/joml/Vector3dc;
+      65: astore        13
+      67: aload         11
+      69: aload         13
+      71: new           #106                // class org/joml/Vector3d
+      74: dup
+      75: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+      78: invokeinterface #113,  3          // InterfaceMethod org/joml/Matrix4dc.transformDirection:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      83: astore        14
+      85: aload_0
+      86: invokevirtual #116                // Method com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.getAngularVelocity:()Lorg/joml/Vector3dc;
+      89: astore        15
+      91: aload         12
+      93: aload         15
+      95: new           #106                // class org/joml/Vector3d
+      98: dup
+      99: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     102: invokeinterface #113,  3          // InterfaceMethod org/joml/Matrix4dc.transformDirection:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     107: astore        16
+     109: aload_0
+     110: invokevirtual #119                // Method com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.getVelocity:()Lorg/joml/Vector3dc;
+     113: astore        17
+     115: aload         12
+     117: aload         17
+     119: new           #106                // class org/joml/Vector3d
+     122: dup
+     123: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     126: invokeinterface #113,  3          // InterfaceMethod org/joml/Matrix4dc.transformDirection:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     131: astore        18
+     133: aload         18
+     135: aload         13
+     137: invokeinterface #125,  2          // InterfaceMethod org/joml/Vector3dc.dot:(Lorg/joml/Vector3dc;)D
+     142: dstore        19
+     144: dload         19
+     146: dload         9
+     148: aload_2
+     149: getfield      #130                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.fwdCoupleRatio:D
+     152: invokestatic  #136                // Method com/verr1/taov/util/TaovMinecraftUtils.computeCoupled:(DDD)D
+     155: dstore        21
+     157: new           #106                // class org/joml/Vector3d
+     160: dup
+     161: dconst_0
+     162: dconst_1
+     163: dconst_0
+     164: invokespecial #139                // Method org/joml/Vector3d."<init>":(DDD)V
+     167: astore        23
+     169: aload         11
+     171: new           #106                // class org/joml/Vector3d
+     174: dup
+     175: dconst_0
+     176: dconst_1
+     177: dconst_0
+     178: invokespecial #139                // Method org/joml/Vector3d."<init>":(DDD)V
+     181: invokeinterface #142,  2          // InterfaceMethod org/joml/Matrix4dc.transformDirection:(Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     186: astore        24
+     188: aload         24
+     190: aload         23
+     192: new           #106                // class org/joml/Vector3d
+     195: dup
+     196: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     199: invokeinterface #145,  3          // InterfaceMethod org/joml/Vector3dc.cross:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     204: invokestatic  #150                // Method com/verr1/controlcraft/utils/VSMathUtils.safeNormalize:(Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     207: astore        25
+     209: aload         23
+     211: aload         24
+     213: invokeinterface #153,  2          // InterfaceMethod org/joml/Vector3dc.angle:(Lorg/joml/Vector3dc;)D
+     218: dstore        26
+     220: aload         15
+     222: aload_2
+     223: getfield      #156                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.rotDamp:D
+     226: dload         5
+     228: dmul
+     229: new           #106                // class org/joml/Vector3d
+     232: dup
+     233: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     236: invokeinterface #160,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     241: astore        28
+     243: aload         23
+     245: aload_2
+     246: getfield      #163                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.rotPivotDrive:D
+     249: dload         21
+     251: aload         16
+     253: invokeinterface #166,  1          // InterfaceMethod org/joml/Vector3dc.y:()D
+     258: dsub
+     259: dmul
+     260: dload         5
+     262: dmul
+     263: new           #106                // class org/joml/Vector3d
+     266: dup
+     267: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     270: invokeinterface #160,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     275: astore        29
+     277: aload         25
+     279: aload_2
+     280: getfield      #169                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.rotStabDrive:D
+     283: dload         5
+     285: dmul
+     286: dload         26
+     288: dmul
+     289: new           #106                // class org/joml/Vector3d
+     292: dup
+     293: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     296: invokeinterface #160,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     301: astore        30
+     303: aload         13
+     305: aload_2
+     306: getfield      #172                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.fwdThrustDrive:D
+     309: dload         7
+     311: dload         19
+     313: dsub
+     314: dmul
+     315: dload_3
+     316: dmul
+     317: new           #106                // class org/joml/Vector3d
+     320: dup
+     321: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     324: invokeinterface #160,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     329: astore        31
+     331: aload         17
+     333: aload         14
+     335: invokestatic  #176                // Method tangent:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)Lorg/joml/Vector3dc;
+     338: aload_2
+     339: getfield      #179                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.fwdDamp:D
+     342: dload_3
+     343: dmul
+     344: new           #106                // class org/joml/Vector3d
+     347: dup
+     348: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     351: invokeinterface #160,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     356: astore        32
+     358: new           #106                // class org/joml/Vector3d
+     361: dup
+     362: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     365: aload         28
+     367: invokevirtual #183                // Method org/joml/Vector3d.add:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     370: aload         11
+     372: aload         29
+     374: new           #106                // class org/joml/Vector3d
+     377: dup
+     378: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     381: invokeinterface #113,  3          // InterfaceMethod org/joml/Matrix4dc.transformDirection:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     386: invokevirtual #183                // Method org/joml/Vector3d.add:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     389: aload         30
+     391: invokevirtual #183                // Method org/joml/Vector3d.add:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     394: astore        33
+     396: new           #106                // class org/joml/Vector3d
+     399: dup
+     400: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     403: aload         11
+     405: aload         31
+     407: new           #106                // class org/joml/Vector3d
+     410: dup
+     411: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+     414: invokeinterface #113,  3          // InterfaceMethod org/joml/Matrix4dc.transformDirection:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     419: invokevirtual #183                // Method org/joml/Vector3d.add:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     422: aload         32
+     424: invokevirtual #183                // Method org/joml/Vector3d.add:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     427: astore        34
+     429: aload_1
+     430: invokevirtual #78                 // Method com/verr1/taov/foundation/vs/contexts/LogicalHelm.controlContext:()Lcom/verr1/taov/blocks/ai_helm/HelmControlContext;
+     433: aload_2
+     434: getfield      #186                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.cruiseAccelerationRate:D
+     437: aload_1
+     438: invokevirtual #189                // Method com/verr1/taov/foundation/vs/contexts/LogicalHelm.thrust:()D
+     441: aload_2
+     442: getfield      #192                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.cruiseMaxAcceleration:D
+     445: aload_2
+     446: getfield      #195                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.cruiseAngularAccelerationRate:D
+     449: aload_1
+     450: invokevirtual #198                // Method com/verr1/taov/foundation/vs/contexts/LogicalHelm.pivot:()D
+     453: aload_2
+     454: getfield      #201                // Field com/verr1/taov/blocks/ai_helm/HelmControlProperty.cruiseMaxAngularAcceleration:D
+     457: ldc2_w        #202                // double 0.01667d
+     460: invokevirtual #207                // Method com/verr1/taov/blocks/ai_helm/HelmControlContext.update:(DDDDDDD)V
+     463: aload_0
+     464: aload         34
+     466: invokestatic  #212                // Method com/verr1/controlcraft/utils/MathUtils.nonNan:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     469: invokevirtual #216                // Method com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.applyInvariantForce:(Lorg/joml/Vector3dc;)V
+     472: aload_0
+     473: aload         33
+     475: invokestatic  #212                // Method com/verr1/controlcraft/utils/MathUtils.nonNan:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     478: invokevirtual #219                // Method com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.applyInvariantTorque:(Lorg/joml/Vector3dc;)V
+     481: return
+
+  public static org.joml.Vector3dc tangent(org.joml.Vector3dc, org.joml.Vector3dc);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: aload_0
+       3: aload_1
+       4: invokeinterface #125,  2          // InterfaceMethod org/joml/Vector3dc.dot:(Lorg/joml/Vector3dc;)D
+       9: new           #106                // class org/joml/Vector3d
+      12: dup
+      13: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+      16: invokeinterface #160,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      21: new           #106                // class org/joml/Vector3d
+      24: dup
+      25: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+      28: invokeinterface #251,  3          // InterfaceMethod org/joml/Vector3dc.sub:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      33: areturn
+
+  public static org.joml.Vector3dc projection(org.joml.Vector3dc, org.joml.Vector3dc);
+    Code:
+       0: aload_1
+       1: aload_0
+       2: aload_1
+       3: invokeinterface #125,  2          // InterfaceMethod org/joml/Vector3dc.dot:(Lorg/joml/Vector3dc;)D
+       8: new           #106                // class org/joml/Vector3d
+      11: dup
+      12: invokespecial #107                // Method org/joml/Vector3d."<init>":()V
+      15: invokeinterface #160,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      20: areturn
+
+  protected void consume(org.valkyrienskies.core.api.ships.PhysShip, kotlin.jvm.functions.Function1, java.lang.Object);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: aload_2
+       3: aload_3
+       4: checkcast     #57                 // class com/verr1/taov/foundation/vs/contexts/LogicalHelm
+       7: invokevirtual #257                // Method consume:(Lorg/valkyrienskies/core/api/ships/PhysShip;Lkotlin/jvm/functions/Function1;Lcom/verr1/taov/foundation/vs/contexts/LogicalHelm;)V
+      10: return
+}

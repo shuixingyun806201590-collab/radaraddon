@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "taov_core:experimental_ai_air"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "taov_core:blocks/experimental_ai_air"
+}

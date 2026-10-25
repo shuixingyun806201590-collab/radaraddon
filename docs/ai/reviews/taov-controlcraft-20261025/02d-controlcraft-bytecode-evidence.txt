@@ -1,0 +1,26 @@
+Original user JAR: Control Craft Forge-1.20.1-2.25.6-all.jar
+Command: javap -classpath <original-jar> -c -p com.verr1.controlcraft.foundation.cimulink.standalone.projects.Jet
+Examined 2026-10-25. Bytecode excerpt; no game execution claimed.
+Method: public static CircuitNbt create()
+Duplicate constant key at bytecode offsets 194 and 200; Map.of invocation at 223.
+
+     191: aload_0
+     192: ldc           #205                // String input
+     194: ldc           #135                // String roll
+     196: aload_1
+     197: ldc           #137                // String pitch
+     199: aload_2
+     200: ldc           #135                // String roll
+     202: aload_3
+     203: ldc           #139                // String speed
+     205: aload         4
+     207: ldc           #141                // String G_roll
+     209: aload         6
+     211: ldc           #143                // String G_pitch
+     213: aload         7
+     215: ldc           #145                // String G_yaw
+     217: aload         8
+     219: ldc           #147                // String G_v
+     221: aload         5
+     223: invokestatic  #227                // InterfaceMethod java/util/Map.of:(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/Map;
+     226: invokevirtual #231                // Method com/verr1/controlcraft/foundation/cimulink/standalone/eval/Evaluator.invoke:(Ljava/lang/String;Ljava/util/Map;)Ljava/util/Map;

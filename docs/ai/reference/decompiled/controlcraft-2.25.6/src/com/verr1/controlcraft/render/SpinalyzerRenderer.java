@@ -1,0 +1,27 @@
+package com.verr1.controlcraft.render;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRenderer;
+import com.simibubi.create.foundation.render.SuperByteBuffer;
+import com.verr1.controlcraft.content.blocks.spinalyzer.SpinalyzerBlockEntity;
+import com.verr1.controlcraft.registry.ControlCraftPartialModels;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider.Context;
+import net.minecraft.core.Direction;
+
+public class SpinalyzerRenderer extends SafeBlockEntityRenderer<SpinalyzerBlockEntity> {
+   public SpinalyzerRenderer(Context context) {
+   }
+
+   protected void renderSafe(SpinalyzerBlockEntity be, float partialTicks, PoseStack ms, MultiBufferSource bufferSource, int light, int overlay) {
+      VertexConsumer solid = bufferSource.m_6299_(RenderType.m_110451_());
+      SuperByteBuffer Buffer = CachedBufferer.partialFacing(ControlCraftPartialModels.SPINALYZR_AXES, be.m_58900_(), Direction.SOUTH);
+      Buffer.renderInto(ms, solid);
+   }
+
+   public int m_142163_() {
+      return 1024;
+   }
+}

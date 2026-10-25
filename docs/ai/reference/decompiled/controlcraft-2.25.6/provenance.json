@@ -1,0 +1,37 @@
+{
+  "jar": "Control Craft Forge-1.20.1-2.25.6-all.jar",
+  "sha256": "5491ebf8ddaa24bf4e728f5d5539593cdf152014a66dc4e17d801926ae7543e0",
+  "bytes": 4711005,
+  "decompiler": "Vineflower 1.10.1",
+  "classCount": 1176,
+  "providedBy": "user",
+  "date": "2026-10-25",
+  "javaCount": 807,
+  "toolSha256": "b9b208e50793b64657a6b6292067526613f549de7405f9243624b02f4276e409",
+  "javaRuntime": "BellSoft Liberica JDK 17",
+  "options": [
+    "--folder",
+    "--skip-extra-files=true",
+    "--thread-count=4",
+    "--log-level=warn"
+  ],
+  "runtimeTest": "NOT_RUN",
+  "recompilation": "NOT_RUN",
+  "singleClassRecovery": {
+    "class": "com/verr1/controlcraft/content/gui/factory/CimulinkUIFactory.class",
+    "reason": "createFunctionsScreen StackOverflowError during generic reconstruction",
+    "failedAttempt": "-Xss16m alone did not resolve",
+    "successfulOptions": [
+      "-Xmx2G",
+      "-Xss16m",
+      "--folder",
+      "--skip-extra-files=true",
+      "--thread-count=4",
+      "--log-level=warn",
+      "--decompile-generics=false",
+      "--only=com/verr1/controlcraft/content/gui/factory/CimulinkUIFactory"
+    ],
+    "result": "Recovery output replaces one Java file; no bytecode edits",
+    "input": "Original user-provided JAR, not an extracted class file"
+  }
+}

@@ -1,0 +1,787 @@
+Compiled from "AIAirForceInducer.java"
+public class com.verr1.taov.foundation.vs.attachments.AIAirForceInducer extends com.verr1.controlcraft.content.valkyrienskies.attachments.ExpirableForceInducer<com.verr1.taov.foundation.vs.contexts.LogicalAir> {
+  public com.verr1.taov.foundation.vs.attachments.AIAirForceInducer();
+    Code:
+       0: aload_0
+       1: invokespecial #15                 // Method com/verr1/controlcraft/content/valkyrienskies/attachments/ExpirableForceInducer."<init>":()V
+       4: return
+
+  public static com.verr1.taov.foundation.vs.attachments.AIAirForceInducer getOrCreate(org.valkyrienskies.core.api.ships.ServerShip);
+    Code:
+       0: aload_0
+       1: ldc           #2                  // class com/verr1/taov/foundation/vs/attachments/AIAirForceInducer
+       3: invokeinterface #25,  2           // InterfaceMethod org/valkyrienskies/core/api/ships/ServerShip.getAttachment:(Ljava/lang/Class;)Ljava/lang/Object;
+       8: checkcast     #2                  // class com/verr1/taov/foundation/vs/attachments/AIAirForceInducer
+      11: astore_1
+      12: aload_1
+      13: ifnonnull     33
+      16: new           #2                  // class com/verr1/taov/foundation/vs/attachments/AIAirForceInducer
+      19: dup
+      20: invokespecial #26                 // Method "<init>":()V
+      23: astore_1
+      24: aload_0
+      25: ldc           #2                  // class com/verr1/taov/foundation/vs/attachments/AIAirForceInducer
+      27: aload_1
+      28: invokeinterface #30,  3           // InterfaceMethod org/valkyrienskies/core/api/ships/ServerShip.saveAttachment:(Ljava/lang/Class;Ljava/lang/Object;)V
+      33: aload_1
+      34: areturn
+
+  protected void consume(org.valkyrienskies.core.api.ships.PhysShip, kotlin.jvm.functions.Function1<? super java.lang.Long, ? extends org.valkyrienskies.core.api.ships.PhysShip>, com.verr1.taov.foundation.vs.contexts.LogicalAir);
+    Code:
+       0: aload_3
+       1: invokevirtual #43                 // Method com/verr1/taov/foundation/vs/contexts/LogicalAir.shouldCrash:()Z
+       4: ifeq          18
+       7: aload_1
+       8: invokestatic  #49                 // Method com/verr1/taov/foundation/vs/PhysShipExtension.of:(Lorg/valkyrienskies/core/api/ships/PhysShip;)Lcom/verr1/taov/foundation/vs/PhysShipExtension;
+      11: aload_3
+      12: invokestatic  #53                 // Method aiAirCrash:(Lcom/verr1/taov/foundation/vs/IPhysObject;Lcom/verr1/taov/foundation/vs/contexts/LogicalAir;)V
+      15: goto          26
+      18: aload_1
+      19: invokestatic  #49                 // Method com/verr1/taov/foundation/vs/PhysShipExtension.of:(Lorg/valkyrienskies/core/api/ships/PhysShip;)Lcom/verr1/taov/foundation/vs/PhysShipExtension;
+      22: aload_3
+      23: invokestatic  #56                 // Method aiAirControlLinear:(Lcom/verr1/taov/foundation/vs/IPhysObject;Lcom/verr1/taov/foundation/vs/contexts/LogicalAir;)V
+      26: return
+
+  public static void aiAirCrash(com.verr1.taov.foundation.vs.IPhysObject, com.verr1.taov.foundation.vs.contexts.LogicalAir);
+    Code:
+       0: aload_1
+       1: invokevirtual #67                 // Method com/verr1/taov/foundation/vs/contexts/LogicalAir.crash:()Lcom/verr1/taov/foundation/ai/context/air/AirCrashEffect;
+       4: astore_2
+       5: aload_0
+       6: invokeinterface #73,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getMass:()D
+      11: dstore_3
+      12: aload_0
+      13: invokeinterface #77,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getMomentOfInertia:()Lorg/joml/Matrix3dc;
+      18: invokeinterface #82,  1           // InterfaceMethod org/joml/Matrix3dc.m00:()D
+      23: dstore        5
+      25: aload_0
+      26: invokeinterface #86,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getVelocity:()Lorg/joml/Vector3dc;
+      31: astore        7
+      33: aload_0
+      34: invokeinterface #89,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getAngularVelocity:()Lorg/joml/Vector3dc;
+      39: astore        8
+      41: aload_0
+      42: invokeinterface #93,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getTransform:()Lorg/valkyrienskies/core/api/ships/properties/ShipTransform;
+      47: invokeinterface #99,  1           // InterfaceMethod org/valkyrienskies/core/api/ships/properties/ShipTransform.getShipToWorldRotation:()Lorg/joml/Quaterniondc;
+      52: astore        9
+      54: aload         9
+      56: new           #101                // class org/joml/Quaterniond
+      59: dup
+      60: invokespecial #102                // Method org/joml/Quaterniond."<init>":()V
+      63: invokeinterface #108,  2          // InterfaceMethod org/joml/Quaterniondc.conjugate:(Lorg/joml/Quaterniond;)Lorg/joml/Quaterniond;
+      68: astore        10
+      70: aload         10
+      72: aload         7
+      74: new           #110                // class org/joml/Vector3d
+      77: dup
+      78: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+      81: invokeinterface #115,  3          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      86: astore        11
+      88: aload_2
+      89: invokevirtual #120                // Method com/verr1/taov/foundation/ai/context/air/AirCrashEffect.crashTargetAngularVelocity:()Lorg/joml/Vector3dc;
+      92: aload         7
+      94: invokeinterface #125,  1          // InterfaceMethod org/joml/Vector3dc.length:()D
+      99: ldc2_w        #126                // double 60.0d
+     102: ddiv
+     103: new           #110                // class org/joml/Vector3d
+     106: dup
+     107: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+     110: invokeinterface #131,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     115: astore        12
+     117: aload         9
+     119: aload         12
+     121: new           #110                // class org/joml/Vector3d
+     124: dup
+     125: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+     128: invokeinterface #115,  3          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     133: astore        13
+     135: new           #110                // class org/joml/Vector3d
+     138: dup
+     139: aload         13
+     141: invokespecial #134                // Method org/joml/Vector3d."<init>":(Lorg/joml/Vector3dc;)V
+     144: aload         8
+     146: invokevirtual #138                // Method org/joml/Vector3d.sub:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     149: ldc2_w        #139                // double 2.0d
+     152: invokevirtual #143                // Method org/joml/Vector3d.mul:(D)Lorg/joml/Vector3d;
+     155: dload         5
+     157: invokevirtual #143                // Method org/joml/Vector3d.mul:(D)Lorg/joml/Vector3d;
+     160: astore        14
+     162: aload         7
+     164: ldc2_w        #144                // double -0.1d
+     167: dload_3
+     168: dmul
+     169: new           #110                // class org/joml/Vector3d
+     172: dup
+     173: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+     176: invokeinterface #131,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     181: astore        15
+     183: aload_0
+     184: aload         15
+     186: invokestatic  #150                // Method com/verr1/controlcraft/utils/MathUtils.nonNan:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     189: invokeinterface #153,  2          // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.applyInvariantForce:(Lorg/joml/Vector3dc;)V
+     194: aload_0
+     195: aload         14
+     197: invokestatic  #150                // Method com/verr1/controlcraft/utils/MathUtils.nonNan:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     200: invokeinterface #156,  2          // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.applyInvariantTorque:(Lorg/joml/Vector3dc;)V
+     205: return
+
+  public static void aiAirControlLinear(com.verr1.taov.foundation.vs.IPhysObject, com.verr1.taov.foundation.vs.contexts.LogicalAir);
+    Code:
+       0: aload_1
+       1: invokevirtual #177                // Method com/verr1/taov/foundation/vs/contexts/LogicalAir.context:()Lcom/verr1/taov/foundation/ai/context/air/AirController;
+       4: astore_2
+       5: aload_1
+       6: invokevirtual #181                // Method com/verr1/taov/foundation/vs/contexts/LogicalAir.params:()Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;
+       9: astore_3
+      10: aload_0
+      11: invokeinterface #73,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getMass:()D
+      16: dstore        4
+      18: aload_0
+      19: invokeinterface #77,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getMomentOfInertia:()Lorg/joml/Matrix3dc;
+      24: invokeinterface #82,  1           // InterfaceMethod org/joml/Matrix3dc.m00:()D
+      29: dstore        6
+      31: aload_3
+      32: invokeinterface #186,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.basicFwdDrag:()D
+      37: dstore        8
+      39: aload_0
+      40: invokeinterface #86,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getVelocity:()Lorg/joml/Vector3dc;
+      45: astore        10
+      47: aload_0
+      48: invokeinterface #89,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getAngularVelocity:()Lorg/joml/Vector3dc;
+      53: astore        11
+      55: aload_0
+      56: invokeinterface #93,  1           // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.getTransform:()Lorg/valkyrienskies/core/api/ships/properties/ShipTransform;
+      61: invokeinterface #99,  1           // InterfaceMethod org/valkyrienskies/core/api/ships/properties/ShipTransform.getShipToWorldRotation:()Lorg/joml/Quaterniondc;
+      66: astore        12
+      68: aload         12
+      70: new           #101                // class org/joml/Quaterniond
+      73: dup
+      74: invokespecial #102                // Method org/joml/Quaterniond."<init>":()V
+      77: invokeinterface #108,  2          // InterfaceMethod org/joml/Quaterniondc.conjugate:(Lorg/joml/Quaterniond;)Lorg/joml/Quaterniond;
+      82: astore        13
+      84: aload         13
+      86: aload         10
+      88: new           #110                // class org/joml/Vector3d
+      91: dup
+      92: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+      95: invokeinterface #115,  3          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     100: astore        14
+     102: aload         13
+     104: aload         11
+     106: new           #110                // class org/joml/Vector3d
+     109: dup
+     110: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+     113: invokeinterface #115,  3          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     118: astore        15
+     120: aload_3
+     121: invokeinterface #189,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.speed:()D
+     126: dstore        16
+     128: aload_3
+     129: invokeinterface #192,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.maxDeltaVelocity:()D
+     134: dstore        18
+     136: aload_3
+     137: invokeinterface #195,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.gainVelocity:()D
+     142: dstore        20
+     144: aload         14
+     146: invokeinterface #198,  1          // InterfaceMethod org/joml/Vector3dc.z:()D
+     151: dstore        22
+     153: aload_2
+     154: aload         12
+     156: aload         10
+     158: aload         11
+     160: invokevirtual #204                // Method com/verr1/taov/foundation/ai/context/air/AirController.nextView:(Lorg/joml/Quaterniondc;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)V
+     163: aload         10
+     165: aload         11
+     167: aload         12
+     169: aload_3
+     170: invokestatic  #208                // Method wm:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Lorg/joml/Quaterniondc;Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;)D
+     173: dstore        24
+     175: aload         10
+     177: aload         11
+     179: aload         12
+     181: aload_3
+     182: invokestatic  #211                // Method wf:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Lorg/joml/Quaterniondc;Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;)D
+     185: dstore        26
+     187: dload         22
+     189: aload_3
+     190: invokeinterface #214,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.idealSpeed:()D
+     195: ddiv
+     196: invokestatic  #220                // Method java/lang/Math.abs:(D)D
+     199: dconst_1
+     200: invokestatic  #224                // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DD)D
+     203: dstore        28
+     205: dload         28
+     207: ldc2_w        #139                // double 2.0d
+     210: ldc2_w        #225                // double 10.0d
+     213: invokestatic  #230                // Method com/verr1/controlcraft/utils/MathUtils.lerp:(DDD)D
+     216: dstore        30
+     218: new           #110                // class org/joml/Vector3d
+     221: dup
+     222: dconst_0
+     223: dload         4
+     225: dload         30
+     227: dmul
+     228: dconst_0
+     229: invokespecial #233                // Method org/joml/Vector3d."<init>":(DDD)V
+     232: astore        32
+     234: aload_2
+     235: invokevirtual #236                // Method com/verr1/taov/foundation/ai/context/air/AirController.controlVectorRollYawPitch:()Lorg/joml/Vector3dc;
+     238: new           #110                // class org/joml/Vector3d
+     241: dup
+     242: aload_3
+     243: invokeinterface #239,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.maxTwistOmega:()D
+     248: dload         24
+     250: dmul
+     251: aload_3
+     252: invokeinterface #242,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.maxPitchOmega:()D
+     257: ddiv
+     258: aload_3
+     259: invokeinterface #245,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.maxYawOmega:()D
+     264: dload         24
+     266: dmul
+     267: aload_3
+     268: invokeinterface #242,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.maxPitchOmega:()D
+     273: ddiv
+     274: dload         24
+     276: invokespecial #233                // Method org/joml/Vector3d."<init>":(DDD)V
+     279: invokestatic  #251                // Method com/verr1/taov/util/TaovMathUtils.clampTo:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)Lorg/joml/Vector3dc;
+     282: astore        33
+     284: new           #110                // class org/joml/Vector3d
+     287: dup
+     288: dconst_0
+     289: dconst_0
+     290: dconst_0
+     291: dload         22
+     293: dsub
+     294: dload         18
+     296: invokestatic  #224                // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DD)D
+     299: dload         4
+     301: dmul
+     302: invokespecial #233                // Method org/joml/Vector3d."<init>":(DDD)V
+     305: dload         26
+     307: invokevirtual #143                // Method org/joml/Vector3d.mul:(D)Lorg/joml/Vector3d;
+     310: astore        34
+     312: new           #110                // class org/joml/Vector3d
+     315: dup
+     316: dconst_0
+     317: dconst_0
+     318: dload         16
+     320: dload         22
+     322: dsub
+     323: dload         18
+     325: invokestatic  #224                // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DD)D
+     328: dload         4
+     330: dmul
+     331: invokespecial #233                // Method org/joml/Vector3d."<init>":(DDD)V
+     334: dload         20
+     336: invokevirtual #143                // Method org/joml/Vector3d.mul:(D)Lorg/joml/Vector3d;
+     339: astore        35
+     341: aload         15
+     343: aload         14
+     345: new           #110                // class org/joml/Vector3d
+     348: dup
+     349: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+     352: invokevirtual #254                // Method org/joml/Vector3d.cross:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     355: dload         4
+     357: invokevirtual #143                // Method org/joml/Vector3d.mul:(D)Lorg/joml/Vector3d;
+     360: iconst_2
+     361: dconst_0
+     362: invokevirtual #258                // Method org/joml/Vector3d.setComponent:(ID)Lorg/joml/Vector3d;
+     365: astore        36
+     367: aload         14
+     369: ldc2_w        #259                // double -1.0d
+     372: dload         8
+     374: dmul
+     375: dload         4
+     377: dmul
+     378: aload         14
+     380: invokeinterface #125,  1          // InterfaceMethod org/joml/Vector3dc.length:()D
+     385: dmul
+     386: new           #110                // class org/joml/Vector3d
+     389: dup
+     390: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+     393: invokeinterface #131,  4          // InterfaceMethod org/joml/Vector3dc.mul:(DLorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     398: iconst_2
+     399: dconst_0
+     400: invokevirtual #258                // Method org/joml/Vector3d.setComponent:(ID)Lorg/joml/Vector3d;
+     403: astore        37
+     405: new           #110                // class org/joml/Vector3d
+     408: dup
+     409: aload         33
+     411: invokeinterface #198,  1          // InterfaceMethod org/joml/Vector3dc.z:()D
+     416: aload         33
+     418: invokeinterface #263,  1          // InterfaceMethod org/joml/Vector3dc.y:()D
+     423: aload         33
+     425: invokeinterface #266,  1          // InterfaceMethod org/joml/Vector3dc.x:()D
+     430: invokespecial #233                // Method org/joml/Vector3d."<init>":(DDD)V
+     433: astore        38
+     435: aload         12
+     437: aload         38
+     439: new           #110                // class org/joml/Vector3d
+     442: dup
+     443: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+     446: invokeinterface #115,  3          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     451: aload         11
+     453: new           #110                // class org/joml/Vector3d
+     456: dup
+     457: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+     460: invokevirtual #268                // Method org/joml/Vector3d.sub:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     463: ldc2_w        #269                // double 30.0d
+     466: dload         6
+     468: dmul
+     469: invokevirtual #143                // Method org/joml/Vector3d.mul:(D)Lorg/joml/Vector3d;
+     472: astore        39
+     474: aload         12
+     476: new           #110                // class org/joml/Vector3d
+     479: dup
+     480: aload         35
+     482: invokespecial #134                // Method org/joml/Vector3d."<init>":(Lorg/joml/Vector3dc;)V
+     485: aload         34
+     487: invokevirtual #273                // Method org/joml/Vector3d.add:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     490: aload         37
+     492: invokevirtual #273                // Method org/joml/Vector3d.add:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     495: aload         36
+     497: invokevirtual #273                // Method org/joml/Vector3d.add:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     500: invokeinterface #276,  2          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+     505: aload         32
+     507: invokevirtual #273                // Method org/joml/Vector3d.add:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     510: astore        40
+     512: aload         40
+     514: invokeinterface #125,  1          // InterfaceMethod org/joml/Vector3dc.length:()D
+     519: dload         4
+     521: ddiv
+     522: ldc2_w        #277                // double 1000.0d
+     525: dcmpl
+     526: ifle          552
+     529: getstatic     #284                // Field com/verr1/taov/TaovMod.LOGGER:Lorg/slf4j/Logger;
+     532: aload         40
+     534: invokeinterface #125,  1          // InterfaceMethod org/joml/Vector3dc.length:()D
+     539: dload         4
+     541: invokedynamic #296,  0            // InvokeDynamic #0:makeConcatWithConstants:(DD)Ljava/lang/String;
+     546: invokeinterface #302,  2          // InterfaceMethod org/slf4j/Logger.warn:(Ljava/lang/String;)V
+     551: return
+     552: aload         39
+     554: invokeinterface #125,  1          // InterfaceMethod org/joml/Vector3dc.length:()D
+     559: dload         6
+     561: ddiv
+     562: ldc2_w        #277                // double 1000.0d
+     565: dcmpl
+     566: ifle          592
+     569: getstatic     #284                // Field com/verr1/taov/TaovMod.LOGGER:Lorg/slf4j/Logger;
+     572: aload         40
+     574: invokeinterface #125,  1          // InterfaceMethod org/joml/Vector3dc.length:()D
+     579: dload         4
+     581: invokedynamic #305,  0            // InvokeDynamic #1:makeConcatWithConstants:(DD)Ljava/lang/String;
+     586: invokeinterface #302,  2          // InterfaceMethod org/slf4j/Logger.warn:(Ljava/lang/String;)V
+     591: return
+     592: aload_0
+     593: aload         40
+     595: invokestatic  #150                // Method com/verr1/controlcraft/utils/MathUtils.nonNan:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     598: invokeinterface #153,  2          // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.applyInvariantForce:(Lorg/joml/Vector3dc;)V
+     603: aload_0
+     604: aload         39
+     606: invokestatic  #150                // Method com/verr1/controlcraft/utils/MathUtils.nonNan:(Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+     609: invokeinterface #156,  2          // InterfaceMethod com/verr1/taov/foundation/vs/IPhysObject.applyInvariantTorque:(Lorg/joml/Vector3dc;)V
+     614: return
+
+  public static double mInducedDrag(double, double, double, double);
+    Code:
+       0: dload_0
+       1: invokestatic  #333                // Method assert01:(D)V
+       4: dload_2
+       5: invokestatic  #333                // Method assert01:(D)V
+       8: dload_0
+       9: dstore        8
+      11: dload_0
+      12: dload_2
+      13: dsub
+      14: dconst_1
+      15: dload_2
+      16: dsub
+      17: ddiv
+      18: dstore        10
+      20: dload_0
+      21: dload_2
+      22: dcmpg
+      23: ifge          37
+      26: dload         8
+      28: dconst_0
+      29: dload         6
+      31: invokestatic  #230                // Method com/verr1/controlcraft/utils/MathUtils.lerp:(DDD)D
+      34: goto          49
+      37: dload         10
+      39: dload         6
+      41: dload         6
+      43: dload         4
+      45: dadd
+      46: invokestatic  #230                // Method com/verr1/controlcraft/utils/MathUtils.lerp:(DDD)D
+      49: dreturn
+
+  public static double wInducedDrag(double, double, double, double);
+    Code:
+       0: dload         4
+       2: ldc2_w        #139                // double 2.0d
+       5: dmul
+       6: ldc2_w        #341                // double 3.0d
+       9: ddiv
+      10: dstore        8
+      12: dload         6
+      14: ldc2_w        #341                // double 3.0d
+      17: ddiv
+      18: dstore        10
+      20: dload_0
+      21: dconst_0
+      22: dload_2
+      23: invokestatic  #345                // Method assertBetween:(DDD)V
+      26: dload         8
+      28: dconst_0
+      29: dload_2
+      30: invokestatic  #345                // Method assertBetween:(DDD)V
+      33: dload         4
+      35: dconst_0
+      36: dload_2
+      37: invokestatic  #345                // Method assertBetween:(DDD)V
+      40: dload_0
+      41: dload         4
+      43: dcmpg
+      44: ifge          62
+      47: dload_0
+      48: dconst_0
+      49: dconst_0
+      50: dload         8
+      52: dload         10
+      54: dload         4
+      56: dload         6
+      58: invokestatic  #349                // Method spline:(DDDDDDD)D
+      61: dreturn
+      62: dload         6
+      64: dreturn
+
+  public static double wm(double, double, double, double);
+    Code:
+       0: dload_0
+       1: dload_2
+       2: invokestatic  #224                // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DD)D
+       5: dload_2
+       6: invokestatic  #357                // Method com/verr1/controlcraft/utils/MathUtils.safeDiv:(DD)D
+       9: invokestatic  #220                // Method java/lang/Math.abs:(D)D
+      12: dstore        8
+      14: dload         8
+      16: invokestatic  #333                // Method assert01:(D)V
+      19: dload         4
+      21: invokestatic  #333                // Method assert01:(D)V
+      24: dload         8
+      26: dload         4
+      28: dcmpg
+      29: ifge          49
+      32: dload         8
+      34: dload         4
+      36: ddiv
+      37: ldc2_w        #139                // double 2.0d
+      40: invokestatic  #360                // Method java/lang/Math.pow:(DD)D
+      43: dload         6
+      45: dmul
+      46: goto          51
+      49: dload         6
+      51: dreturn
+
+  public static double spline(double, double, double, double, double, double, double);
+    Code:
+       0: dload_0
+       1: dload_2
+       2: dload         10
+       4: invokestatic  #345                // Method assertBetween:(DDD)V
+       7: dload         6
+       9: dload_2
+      10: dsub
+      11: dstore        14
+      13: dload         10
+      15: dload         6
+      17: dsub
+      18: dstore        16
+      20: dload         8
+      22: dload         4
+      24: dsub
+      25: dload         14
+      27: ddiv
+      28: dstore        18
+      30: dload         12
+      32: dload         8
+      34: dsub
+      35: dload         16
+      37: ddiv
+      38: dstore        20
+      40: dconst_0
+      41: dstore        22
+      43: dconst_0
+      44: dstore        24
+      46: ldc2_w        #341                // double 3.0d
+      49: dload         20
+      51: dload         18
+      53: dsub
+      54: dmul
+      55: dload         14
+      57: dload         16
+      59: dadd
+      60: ddiv
+      61: dstore        26
+      63: dload_0
+      64: dload_2
+      65: dcmpl
+      66: iflt          154
+      69: dload_0
+      70: dload         6
+      72: dcmpg
+      73: ifge          154
+      76: dload         26
+      78: dload         22
+      80: dsub
+      81: ldc2_w        #365                // double 6.0d
+      84: dload         14
+      86: dmul
+      87: ddiv
+      88: dstore        28
+      90: dload         22
+      92: ldc2_w        #139                // double 2.0d
+      95: ddiv
+      96: dstore        30
+      98: dload         18
+     100: dload         14
+     102: ldc2_w        #139                // double 2.0d
+     105: dload         22
+     107: dmul
+     108: dload         26
+     110: dadd
+     111: dmul
+     112: ldc2_w        #365                // double 6.0d
+     115: ddiv
+     116: dsub
+     117: dstore        32
+     119: dload_0
+     120: dload_2
+     121: dsub
+     122: dstore        34
+     124: dload         4
+     126: dload         32
+     128: dload         34
+     130: dmul
+     131: dadd
+     132: dload         30
+     134: dload         34
+     136: dmul
+     137: dload         34
+     139: dmul
+     140: dadd
+     141: dload         28
+     143: dload         34
+     145: dmul
+     146: dload         34
+     148: dmul
+     149: dload         34
+     151: dmul
+     152: dadd
+     153: dreturn
+     154: dload_0
+     155: dload         6
+     157: dcmpl
+     158: iflt          247
+     161: dload_0
+     162: dload         10
+     164: dcmpg
+     165: ifgt          247
+     168: dload         24
+     170: dload         26
+     172: dsub
+     173: ldc2_w        #365                // double 6.0d
+     176: dload         16
+     178: dmul
+     179: ddiv
+     180: dstore        28
+     182: dload         26
+     184: ldc2_w        #139                // double 2.0d
+     187: ddiv
+     188: dstore        30
+     190: dload         20
+     192: dload         16
+     194: ldc2_w        #139                // double 2.0d
+     197: dload         26
+     199: dmul
+     200: dload         24
+     202: dadd
+     203: dmul
+     204: ldc2_w        #365                // double 6.0d
+     207: ddiv
+     208: dsub
+     209: dstore        32
+     211: dload_0
+     212: dload         6
+     214: dsub
+     215: dstore        34
+     217: dload         8
+     219: dload         32
+     221: dload         34
+     223: dmul
+     224: dadd
+     225: dload         30
+     227: dload         34
+     229: dmul
+     230: dload         34
+     232: dmul
+     233: dadd
+     234: dload         28
+     236: dload         34
+     238: dmul
+     239: dload         34
+     241: dmul
+     242: dload         34
+     244: dmul
+     245: dadd
+     246: dreturn
+     247: new           #368                // class java/lang/IllegalStateException
+     250: dup
+     251: ldc_w         #370                // String unreachable code being reached, why?
+     254: invokespecial #372                // Method java/lang/IllegalStateException."<init>":(Ljava/lang/String;)V
+     257: athrow
+
+  public static void assertBetween(double, double, double);
+    Code:
+       0: dload_0
+       1: dload_2
+       2: dcmpg
+       3: iflt          13
+       6: dload_0
+       7: dload         4
+       9: dcmpl
+      10: ifle          30
+      13: new           #394                // class java/lang/IllegalArgumentException
+      16: dup
+      17: dload_0
+      18: dload_2
+      19: dload         4
+      21: invokedynamic #399,  0            // InvokeDynamic #2:makeConcatWithConstants:(DDD)Ljava/lang/String;
+      26: invokespecial #400                // Method java/lang/IllegalArgumentException."<init>":(Ljava/lang/String;)V
+      29: athrow
+      30: return
+
+  public static void assert01(double);
+    Code:
+       0: dload_0
+       1: dconst_0
+       2: dconst_1
+       3: invokestatic  #345                // Method assertBetween:(DDD)V
+       6: return
+
+  public static double wm(org.joml.Vector3dc, org.joml.Vector3dc, org.joml.Quaterniondc, com.verr1.taov.foundation.ai.context.air.IAirParamsContext);
+    Code:
+       0: aload_2
+       1: new           #101                // class org/joml/Quaterniond
+       4: dup
+       5: invokespecial #102                // Method org/joml/Quaterniond."<init>":()V
+       8: invokeinterface #108,  2          // InterfaceMethod org/joml/Quaterniondc.conjugate:(Lorg/joml/Quaterniond;)Lorg/joml/Quaterniond;
+      13: astore        4
+      15: aload_3
+      16: invokeinterface #214,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.idealSpeed:()D
+      21: dstore        5
+      23: aload         4
+      25: aload_0
+      26: new           #110                // class org/joml/Vector3d
+      29: dup
+      30: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+      33: invokeinterface #115,  3          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      38: invokevirtual #404                // Method org/joml/Vector3d.z:()D
+      41: dconst_0
+      42: dload         5
+      44: invokestatic  #406                // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DDD)D
+      47: dstore        7
+      49: aload_3
+      50: invokeinterface #242,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.maxPitchOmega:()D
+      55: aload_3
+      56: invokeinterface #245,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.maxYawOmega:()D
+      61: invokestatic  #409                // Method java/lang/Math.hypot:(DD)D
+      64: dstore        9
+      66: dload         7
+      68: dload         5
+      70: ldc2_w        #410                // double 0.75d
+      73: dload         9
+      75: invokestatic  #413                // Method wm:(DDDD)D
+      78: dreturn
+
+  public static double wf(org.joml.Vector3dc, org.joml.Vector3dc, org.joml.Quaterniondc, com.verr1.taov.foundation.ai.context.air.IAirParamsContext);
+    Code:
+       0: aload_2
+       1: new           #101                // class org/joml/Quaterniond
+       4: dup
+       5: invokespecial #102                // Method org/joml/Quaterniond."<init>":()V
+       8: invokeinterface #108,  2          // InterfaceMethod org/joml/Quaterniondc.conjugate:(Lorg/joml/Quaterniond;)Lorg/joml/Quaterniond;
+      13: astore        4
+      15: aload         4
+      17: aload_1
+      18: new           #110                // class org/joml/Vector3d
+      21: dup
+      22: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+      25: invokeinterface #115,  3          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      30: iconst_2
+      31: dconst_0
+      32: invokevirtual #258                // Method org/joml/Vector3d.setComponent:(ID)Lorg/joml/Vector3d;
+      35: astore        5
+      37: aload         4
+      39: aload_0
+      40: new           #110                // class org/joml/Vector3d
+      43: dup
+      44: invokespecial #111                // Method org/joml/Vector3d."<init>":()V
+      47: invokeinterface #115,  3          // InterfaceMethod org/joml/Quaterniondc.transform:(Lorg/joml/Vector3dc;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      52: invokevirtual #404                // Method org/joml/Vector3d.z:()D
+      55: dconst_0
+      56: aload_3
+      57: invokeinterface #214,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.idealSpeed:()D
+      62: invokestatic  #406                // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DDD)D
+      65: dstore        6
+      67: dload         6
+      69: aload_3
+      70: invokeinterface #214,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.idealSpeed:()D
+      75: invokestatic  #357                // Method com/verr1/controlcraft/utils/MathUtils.safeDiv:(DD)D
+      78: invokestatic  #220                // Method java/lang/Math.abs:(D)D
+      81: dstore        8
+      83: ldc2_w        #417                // double 0.5d
+      86: dstore        10
+      88: aload_0
+      89: aload_1
+      90: aload_2
+      91: aload_3
+      92: invokestatic  #208                // Method wm:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Lorg/joml/Quaterniondc;Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;)D
+      95: dstore        12
+      97: aload         5
+      99: invokeinterface #125,  1          // InterfaceMethod org/joml/Vector3dc.length:()D
+     104: dconst_0
+     105: dload         12
+     107: invokestatic  #406                // Method com/verr1/controlcraft/utils/MathUtils.clamp:(DDD)D
+     110: dstore        14
+     112: dload         12
+     114: ldc2_w        #419                // double 0.8d
+     117: dmul
+     118: dstore        16
+     120: dload         8
+     122: dload         10
+     124: aload_3
+     125: invokeinterface #423,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.w2vExtraDrag:()D
+     130: aload_3
+     131: invokeinterface #195,  1          // InterfaceMethod com/verr1/taov/foundation/ai/context/air/IAirParamsContext.gainVelocity:()D
+     136: invokestatic  #425                // Method mInducedDrag:(DDDD)D
+     139: dstore        18
+     141: dload         14
+     143: dload         12
+     145: dload         16
+     147: dload         18
+     149: invokestatic  #427                // Method wInducedDrag:(DDDD)D
+     152: dreturn
+
+  protected void consume(org.valkyrienskies.core.api.ships.PhysShip, kotlin.jvm.functions.Function1, java.lang.Object);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: aload_2
+       3: aload_3
+       4: checkcast     #39                 // class com/verr1/taov/foundation/vs/contexts/LogicalAir
+       7: invokevirtual #433                // Method consume:(Lorg/valkyrienskies/core/api/ships/PhysShip;Lkotlin/jvm/functions/Function1;Lcom/verr1/taov/foundation/vs/contexts/LogicalAir;)V
+      10: return
+}

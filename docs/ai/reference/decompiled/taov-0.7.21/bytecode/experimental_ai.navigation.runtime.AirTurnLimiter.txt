@@ -1,0 +1,204 @@
+Compiled from "AirTurnLimiter.java"
+public final class com.verr1.taov.experimental_ai.navigation.runtime.AirTurnLimiter {
+  private boolean enabled;
+
+  private double turnRateScale;
+
+  private double maxDivePitchRad;
+
+  private double surfaceProtectClearance;
+
+  private double surfaceProtectPitchRad;
+
+  public com.verr1.taov.experimental_ai.navigation.runtime.AirTurnLimiter();
+    Code:
+       0: aload_0
+       1: invokespecial #37                 // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: iconst_0
+       6: putfield      #39                 // Field enabled:Z
+       9: aload_0
+      10: ldc2_w        #40                 // double 0.8d
+      13: putfield      #43                 // Field turnRateScale:D
+      16: aload_0
+      17: ldc2_w        #44                 // double 45.0d
+      20: invokestatic  #51                 // Method java/lang/Math.toRadians:(D)D
+      23: putfield      #53                 // Field maxDivePitchRad:D
+      26: aload_0
+      27: ldc2_w        #54                 // double 14.0d
+      30: putfield      #57                 // Field surfaceProtectClearance:D
+      33: aload_0
+      34: dconst_0
+      35: putfield      #59                 // Field surfaceProtectPitchRad:D
+      38: return
+
+  public org.joml.Vector3dc limit(org.joml.Vector3dc, double, org.joml.Vector3dc, org.joml.Vector3dc, org.joml.Vector3dc, org.joml.Quaterniondc, double, com.verr1.taov.foundation.ai.context.air.IAirParamsContext);
+    Code:
+       0: aload_1
+       1: aload         4
+       3: invokestatic  #69                 // Method com/verr1/taov/experimental_ai/util/VecMath.normalizeOrDefault:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+       6: astore        11
+       8: aload_0
+       9: getfield      #39                 // Field enabled:Z
+      12: ifeq          50
+      15: aload_0
+      16: aload         11
+      18: aload_0
+      19: getfield      #53                 // Field maxDivePitchRad:D
+      22: dneg
+      23: invokevirtual #73                 // Method clampPitch:(Lorg/joml/Vector3dc;D)Lorg/joml/Vector3d;
+      26: astore        11
+      28: dload         8
+      30: aload_0
+      31: getfield      #57                 // Field surfaceProtectClearance:D
+      34: dcmpg
+      35: ifgt          50
+      38: aload_0
+      39: aload         11
+      41: aload_0
+      42: getfield      #59                 // Field surfaceProtectPitchRad:D
+      45: invokevirtual #73                 // Method clampPitch:(Lorg/joml/Vector3dc;D)Lorg/joml/Vector3d;
+      48: astore        11
+      50: aload         10
+      52: ifnull        75
+      55: aload         4
+      57: ifnull        75
+      60: aload         7
+      62: ifnull        75
+      65: aload         5
+      67: ifnull        75
+      70: aload         6
+      72: ifnonnull     78
+      75: aload         11
+      77: areturn
+      78: aload         11
+      80: aload         4
+      82: aload         5
+      84: aload         6
+      86: aload         7
+      88: aload         10
+      90: aload_0
+      91: dload_2
+      92: invokevirtual #78                 // Method resolveTurnRateScale:(D)D
+      95: invokestatic  #84                 // Method com/verr1/taov/experimental_ai/util/PivotMath.dynamicPivotRate0:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Lorg/joml/Quaterniondc;Lcom/verr1/taov/foundation/ai/context/air/IAirParamsContext;D)D
+      98: dstore        12
+     100: aload         4
+     102: aload         11
+     104: dload         12
+     106: invokestatic  #88                 // Method com/verr1/taov/experimental_ai/util/PivotMath.computeView:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;D)Lorg/joml/Vector3d;
+     109: astore        14
+     111: aload_0
+     112: getfield      #39                 // Field enabled:Z
+     115: ifeq          153
+     118: aload_0
+     119: aload         14
+     121: aload_0
+     122: getfield      #53                 // Field maxDivePitchRad:D
+     125: dneg
+     126: invokevirtual #73                 // Method clampPitch:(Lorg/joml/Vector3dc;D)Lorg/joml/Vector3d;
+     129: astore        14
+     131: dload         8
+     133: aload_0
+     134: getfield      #57                 // Field surfaceProtectClearance:D
+     137: dcmpg
+     138: ifgt          153
+     141: aload_0
+     142: aload         14
+     144: aload_0
+     145: getfield      #59                 // Field surfaceProtectPitchRad:D
+     148: invokevirtual #73                 // Method clampPitch:(Lorg/joml/Vector3dc;D)Lorg/joml/Vector3d;
+     151: astore        14
+     153: aload         14
+     155: areturn
+
+  private double resolveTurnRateScale(double);
+    Code:
+       0: dload_1
+       1: invokestatic  #109                // Method java/lang/Double.isFinite:(D)Z
+       4: ifeq          16
+       7: dload_1
+       8: dconst_0
+       9: ldc2_w        #22                 // double 2.0d
+      12: invokestatic  #113                // Method com/verr1/taov/experimental_ai/util/VecMath.clamp:(DDD)D
+      15: dreturn
+      16: aload_0
+      17: getfield      #43                 // Field turnRateScale:D
+      20: dconst_0
+      21: ldc2_w        #22                 // double 2.0d
+      24: invokestatic  #113                // Method com/verr1/taov/experimental_ai/util/VecMath.clamp:(DDD)D
+      27: dreturn
+
+  public boolean enabled();
+    Code:
+       0: aload_0
+       1: getfield      #39                 // Field enabled:Z
+       4: ireturn
+
+  public double turnRateScale();
+    Code:
+       0: aload_0
+       1: getfield      #43                 // Field turnRateScale:D
+       4: dreturn
+
+  public double maxDivePitchRad();
+    Code:
+       0: aload_0
+       1: getfield      #53                 // Field maxDivePitchRad:D
+       4: dreturn
+
+  public double surfaceProtectClearance();
+    Code:
+       0: aload_0
+       1: getfield      #57                 // Field surfaceProtectClearance:D
+       4: dreturn
+
+  public double surfaceProtectPitchRad();
+    Code:
+       0: aload_0
+       1: getfield      #59                 // Field surfaceProtectPitchRad:D
+       4: dreturn
+
+  private org.joml.Vector3d clampPitch(org.joml.Vector3dc, double);
+    Code:
+       0: aload_1
+       1: new           #75                 // class org/joml/Vector3d
+       4: dup
+       5: dconst_0
+       6: dconst_0
+       7: dconst_1
+       8: invokespecial #118                // Method org/joml/Vector3d."<init>":(DDD)V
+      11: invokestatic  #69                 // Method com/verr1/taov/experimental_ai/util/VecMath.normalizeOrDefault:(Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)Lorg/joml/Vector3d;
+      14: astore        4
+      16: aload         4
+      18: invokevirtual #121                // Method org/joml/Vector3d.x:()D
+      21: aload         4
+      23: invokevirtual #121                // Method org/joml/Vector3d.x:()D
+      26: dmul
+      27: aload         4
+      29: invokevirtual #124                // Method org/joml/Vector3d.z:()D
+      32: aload         4
+      34: invokevirtual #124                // Method org/joml/Vector3d.z:()D
+      37: dmul
+      38: dadd
+      39: invokestatic  #127                // Method java/lang/Math.sqrt:(D)D
+      42: dstore        5
+      44: aload         4
+      46: invokevirtual #130                // Method org/joml/Vector3d.y:()D
+      49: dload         5
+      51: ldc2_w        #131                // double 1.0E-8d
+      54: invokestatic  #135                // Method java/lang/Math.max:(DD)D
+      57: invokestatic  #138                // Method java/lang/Math.atan2:(DD)D
+      60: dstore        7
+      62: dload_2
+      63: dload         7
+      65: invokestatic  #135                // Method java/lang/Math.max:(DD)D
+      68: dstore        9
+      70: aload         4
+      72: invokestatic  #142                // Method com/verr1/taov/experimental_ai/util/VecMath.yawOf:(Lorg/joml/Vector3dc;)D
+      75: dstore        11
+      77: dload         11
+      79: dload         9
+      81: invokestatic  #146                // Method com/verr1/taov/experimental_ai/util/VecMath.fromYawPitch:(DD)Lorg/joml/Vector3d;
+      84: invokevirtual #150                // Method org/joml/Vector3d.normalize:()Lorg/joml/Vector3d;
+      87: areturn
+}

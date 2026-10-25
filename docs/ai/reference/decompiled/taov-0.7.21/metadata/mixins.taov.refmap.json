@@ -1,0 +1,136 @@
+{
+  "mappings": {
+    "com/verr1/taov/mixin/cursed/MixinPlaceBlock": {
+      "useOn": "Lnet/minecraft/world/item/ItemStack;m_41661_(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;"
+    },
+    "com/verr1/taov/mixin/explosion/MixinExplosion": {
+      "explode": "Lnet/minecraft/world/level/Explosion;m_46061_()V"
+    },
+    "com/verr1/taov/mixin/explosion/MixinAbstractCannonProjectile": {
+      "Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;": "Lnet/minecraft/world/level/Level;m_45933_(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;",
+      "Lnet/minecraft/world/level/Level;clip(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;": "Lnet/minecraft/world/level/Level;m_45547_(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;"
+    },
+    "com/verr1/taov/mixin/cursed/MixinRotationPropagator": {
+      "Lnet/minecraft/world/level/Level;destroyBlock(Lnet/minecraft/core/BlockPos;Z)Z": "Lnet/minecraft/world/level/Level;m_46961_(Lnet/minecraft/core/BlockPos;Z)Z"
+    },
+    "com/verr1/taov/mixin/client/MixinForbesAASeatTurn": {
+      "turn": "Lnet/minecraft/world/entity/Entity;m_19884_(DD)V"
+    },
+    "com/verr1/taov/mixin/explosion/MixinExplosionFallback": {
+      "explode": "Lnet/minecraft/world/level/Explosion;m_46061_()V"
+    },
+    "com/verr1/taov/mixin/cursed/MixinBlockPopResource": {
+      "popResource(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)V": "Lnet/minecraft/world/level/block/Block;m_49840_(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)V",
+      "popResource(Lnet/minecraft/world/level/Level;Ljava/util/function/Supplier;Lnet/minecraft/world/item/ItemStack;)V": "Lnet/minecraft/world/level/block/Block;m_152440_(Lnet/minecraft/world/level/Level;Ljava/util/function/Supplier;Lnet/minecraft/world/item/ItemStack;)V",
+      "popResourceFromFace(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/item/ItemStack;)V": "Lnet/minecraft/world/level/block/Block;m_152435_(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/item/ItemStack;)V"
+    },
+    "com/verr1/taov/mixin/debug/MixinCustomPayloadPacket": {
+      "<init>(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/network/FriendlyByteBuf;)V": "Lnet/minecraft/network/protocol/game/ClientboundCustomPayloadPacket;<init>(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/network/FriendlyByteBuf;)V",
+      "<init>(Lnet/minecraft/network/FriendlyByteBuf;)V": "Lnet/minecraft/network/protocol/game/ClientboundCustomPayloadPacket;<init>(Lnet/minecraft/network/FriendlyByteBuf;)V"
+    },
+    "com/verr1/taov/mixin/explosion/MixinAbstractDualCannonProjectile": {
+      "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z": "Lnet/minecraft/world/level/Level;m_7731_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"
+    },
+    "com/verr1/taov/mixin/client/MixinForbesAAGameRenderer": {
+      "renderLevel": "Lnet/minecraft/client/renderer/GameRenderer;m_109089_(FJLcom/mojang/blaze3d/vertex/PoseStack;)V",
+      "Lnet/minecraft/client/renderer/LevelRenderer;prepareCullFrustum(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;Lorg/joml/Matrix4f;)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_253210_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;Lorg/joml/Matrix4f;)V"
+    },
+    "com/verr1/taov/mixin/cursed/MixinChunkMap": {
+      "updateChunkTracking": "Lnet/minecraft/server/level/ChunkMap;m_183754_(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/ChunkPos;Lorg/apache/commons/lang3/mutable/MutableObject;ZZ)V"
+    },
+    "com/verr1/taov/mixin/debug/MixinServerChunkCache": {
+      "Lnet/minecraft/world/level/chunk/LevelChunk;getPos()Lnet/minecraft/world/level/ChunkPos;": "Lnet/minecraft/world/level/chunk/LevelChunk;m_7697_()Lnet/minecraft/world/level/ChunkPos;",
+      "Lnet/minecraft/server/level/ServerLevel;tickChunk(Lnet/minecraft/world/level/chunk/LevelChunk;I)V": "Lnet/minecraft/server/level/ServerLevel;m_8714_(Lnet/minecraft/world/level/chunk/LevelChunk;I)V",
+      "tickChunks": "Lnet/minecraft/server/level/ServerChunkCache;m_8490_()V"
+    },
+    "com/verr1/taov/mixin/cursed/MixinExplosion": {
+      "getSeenPercent": "Lnet/minecraft/world/level/Explosion;m_46064_(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/Entity;)F"
+    },
+    "com/verr1/taov/mixin/cursed/MixinNaturalSpawner": {
+      "spawnForChunk": "Lnet/minecraft/world/level/NaturalSpawner;m_47029_(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/LevelChunk;Lnet/minecraft/world/level/NaturalSpawner$SpawnState;ZZZ)V"
+    },
+    "com/verr1/taov/mixin/explosion/MixinDamageCalculator": {
+      "getBlockExplosionResistance": "Lnet/minecraft/world/level/ExplosionDamageCalculator;m_6617_(Lnet/minecraft/world/level/Explosion;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)Ljava/util/Optional;"
+    },
+    "com/verr1/taov/mixin/track/MixinExplosion": {
+      "finalizeExplosion": "Lnet/minecraft/world/level/Explosion;m_46075_(Z)V"
+    },
+    "com/verr1/taov/compact/xaero/mixin/MixinGuiMap": {
+      "render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V": "Lxaero/map/gui/GuiMap;m_88315_(Lnet/minecraft/client/gui/GuiGraphics;IIF)V"
+    },
+    "com/verr1/taov/mixin/explosion/MixinAbstractBigCannonProjectile": {
+      "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z": "Lnet/minecraft/world/level/Level;m_7731_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"
+    },
+    "com/verr1/taov/mixin/client/MixinForbesAASeatHumanoidPose": {
+      "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/HumanoidModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
+    }
+  },
+  "data": {
+    "searge": {
+      "com/verr1/taov/mixin/cursed/MixinPlaceBlock": {
+        "useOn": "Lnet/minecraft/world/item/ItemStack;m_41661_(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;"
+      },
+      "com/verr1/taov/mixin/explosion/MixinExplosion": {
+        "explode": "Lnet/minecraft/world/level/Explosion;m_46061_()V"
+      },
+      "com/verr1/taov/mixin/explosion/MixinAbstractCannonProjectile": {
+        "Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;": "Lnet/minecraft/world/level/Level;m_45933_(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;",
+        "Lnet/minecraft/world/level/Level;clip(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;": "Lnet/minecraft/world/level/Level;m_45547_(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;"
+      },
+      "com/verr1/taov/mixin/cursed/MixinRotationPropagator": {
+        "Lnet/minecraft/world/level/Level;destroyBlock(Lnet/minecraft/core/BlockPos;Z)Z": "Lnet/minecraft/world/level/Level;m_46961_(Lnet/minecraft/core/BlockPos;Z)Z"
+      },
+      "com/verr1/taov/mixin/client/MixinForbesAASeatTurn": {
+        "turn": "Lnet/minecraft/world/entity/Entity;m_19884_(DD)V"
+      },
+      "com/verr1/taov/mixin/explosion/MixinExplosionFallback": {
+        "explode": "Lnet/minecraft/world/level/Explosion;m_46061_()V"
+      },
+      "com/verr1/taov/mixin/cursed/MixinBlockPopResource": {
+        "popResource(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)V": "Lnet/minecraft/world/level/block/Block;m_49840_(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)V",
+        "popResource(Lnet/minecraft/world/level/Level;Ljava/util/function/Supplier;Lnet/minecraft/world/item/ItemStack;)V": "Lnet/minecraft/world/level/block/Block;m_152440_(Lnet/minecraft/world/level/Level;Ljava/util/function/Supplier;Lnet/minecraft/world/item/ItemStack;)V",
+        "popResourceFromFace(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/item/ItemStack;)V": "Lnet/minecraft/world/level/block/Block;m_152435_(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/item/ItemStack;)V"
+      },
+      "com/verr1/taov/mixin/debug/MixinCustomPayloadPacket": {
+        "<init>(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/network/FriendlyByteBuf;)V": "Lnet/minecraft/network/protocol/game/ClientboundCustomPayloadPacket;<init>(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/network/FriendlyByteBuf;)V",
+        "<init>(Lnet/minecraft/network/FriendlyByteBuf;)V": "Lnet/minecraft/network/protocol/game/ClientboundCustomPayloadPacket;<init>(Lnet/minecraft/network/FriendlyByteBuf;)V"
+      },
+      "com/verr1/taov/mixin/explosion/MixinAbstractDualCannonProjectile": {
+        "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z": "Lnet/minecraft/world/level/Level;m_7731_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"
+      },
+      "com/verr1/taov/mixin/client/MixinForbesAAGameRenderer": {
+        "renderLevel": "Lnet/minecraft/client/renderer/GameRenderer;m_109089_(FJLcom/mojang/blaze3d/vertex/PoseStack;)V",
+        "Lnet/minecraft/client/renderer/LevelRenderer;prepareCullFrustum(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;Lorg/joml/Matrix4f;)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_253210_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;Lorg/joml/Matrix4f;)V"
+      },
+      "com/verr1/taov/mixin/cursed/MixinChunkMap": {
+        "updateChunkTracking": "Lnet/minecraft/server/level/ChunkMap;m_183754_(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/ChunkPos;Lorg/apache/commons/lang3/mutable/MutableObject;ZZ)V"
+      },
+      "com/verr1/taov/mixin/debug/MixinServerChunkCache": {
+        "Lnet/minecraft/world/level/chunk/LevelChunk;getPos()Lnet/minecraft/world/level/ChunkPos;": "Lnet/minecraft/world/level/chunk/LevelChunk;m_7697_()Lnet/minecraft/world/level/ChunkPos;",
+        "Lnet/minecraft/server/level/ServerLevel;tickChunk(Lnet/minecraft/world/level/chunk/LevelChunk;I)V": "Lnet/minecraft/server/level/ServerLevel;m_8714_(Lnet/minecraft/world/level/chunk/LevelChunk;I)V",
+        "tickChunks": "Lnet/minecraft/server/level/ServerChunkCache;m_8490_()V"
+      },
+      "com/verr1/taov/mixin/cursed/MixinExplosion": {
+        "getSeenPercent": "Lnet/minecraft/world/level/Explosion;m_46064_(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/Entity;)F"
+      },
+      "com/verr1/taov/mixin/cursed/MixinNaturalSpawner": {
+        "spawnForChunk": "Lnet/minecraft/world/level/NaturalSpawner;m_47029_(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/LevelChunk;Lnet/minecraft/world/level/NaturalSpawner$SpawnState;ZZZ)V"
+      },
+      "com/verr1/taov/mixin/explosion/MixinDamageCalculator": {
+        "getBlockExplosionResistance": "Lnet/minecraft/world/level/ExplosionDamageCalculator;m_6617_(Lnet/minecraft/world/level/Explosion;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)Ljava/util/Optional;"
+      },
+      "com/verr1/taov/mixin/track/MixinExplosion": {
+        "finalizeExplosion": "Lnet/minecraft/world/level/Explosion;m_46075_(Z)V"
+      },
+      "com/verr1/taov/compact/xaero/mixin/MixinGuiMap": {
+        "render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V": "Lxaero/map/gui/GuiMap;m_88315_(Lnet/minecraft/client/gui/GuiGraphics;IIF)V"
+      },
+      "com/verr1/taov/mixin/explosion/MixinAbstractBigCannonProjectile": {
+        "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z": "Lnet/minecraft/world/level/Level;m_7731_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"
+      },
+      "com/verr1/taov/mixin/client/MixinForbesAASeatHumanoidPose": {
+        "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/HumanoidModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
+      }
+    }
+  }
+}

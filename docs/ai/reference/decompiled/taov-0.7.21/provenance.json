@@ -1,0 +1,20 @@
+{
+  "jar": "The Adventure of Valkyrien-Skies Forge-1.20.1-0.7.21-all.jar",
+  "sha256": "81911adf32859ee52ec2835fdf3922f14f250d15edeb26b370c76a954ab1b75d",
+  "bytes": 62167355,
+  "decompiler": "Vineflower 1.10.1",
+  "classCount": 2273,
+  "providedBy": "user",
+  "date": "2026-10-25",
+  "javaCount": 1844,
+  "toolSha256": "b9b208e50793b64657a6b6292067526613f549de7405f9243624b02f4276e409",
+  "javaRuntime": "BellSoft Liberica JDK 17",
+  "options": [
+    "--folder",
+    "--skip-extra-files=true",
+    "--thread-count=4",
+    "--log-level=warn"
+  ],
+  "runtimeTest": "NOT_RUN",
+  "recompilation": "NOT_RUN"
+}

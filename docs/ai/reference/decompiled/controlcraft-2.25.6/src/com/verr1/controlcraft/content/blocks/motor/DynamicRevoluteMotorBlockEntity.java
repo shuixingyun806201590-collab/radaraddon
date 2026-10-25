@@ -1,0 +1,88 @@
+package com.verr1.controlcraft.content.blocks.motor;
+
+import com.verr1.controlcraft.foundation.data.control.PID;
+import com.verr1.controlcraft.foundation.network.packets.BlockBoundClientPacket;
+import com.verr1.controlcraft.foundation.network.packets.BlockBoundServerPacket;
+import com.verr1.controlcraft.foundation.type.RegisteredPacketType;
+import com.verr1.controlcraft.foundation.type.descriptive.CheatMode;
+import com.verr1.controlcraft.foundation.type.descriptive.LockMode;
+import com.verr1.controlcraft.foundation.type.descriptive.TargetMode;
+import com.verr1.controlcraft.foundation.vsapi.ValkyrienSkies;
+import com.verr1.controlcraft.registry.ControlCraftPackets;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.network.NetworkEvent.Context;
+import org.joml.Vector3d;
+
+public class DynamicRevoluteMotorBlockEntity extends AbstractDynamicMotor {
+   public DynamicRevoluteMotorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+      super(type, pos, state);
+   }
+
+   @Override
+   public Direction getServoDirection() {
+      return (Direction)this.m_58900_().m_61143_(DynamicRevoluteMotorBlock.FACING);
+   }
+
+   @Override
+   public BlockPos getAssembleBlockPos() {
+      return this.m_58899_().m_121945_((Direction)this.m_58900_().m_61143_(DynamicRevoluteMotorBlock.FACING));
+   }
+
+   @Override
+   public Vector3d getRotationCenterPosJOML() {
+      Vector3d center = ValkyrienSkies.set(new Vector3d(), this.getAssembleBlockPos().m_252807_());
+      return center.add(this.getSelfOffset());
+   }
+
+   public void displayScreen(ServerPlayer player) {
+      double t = this.getController().getTarget();
+      double v = this.getController().getValue();
+      double o = this.getSelfOffset().get(0);
+      boolean m = this.getTargetMode() == TargetMode.POSITION;
+      boolean c = this.getCheatMode() == CheatMode.NO_REPULSE;
+      boolean l = this.isLocked();
+      PID pidParams = this.getController().PID();
+      BlockBoundClientPacket p = new BlockBoundClientPacket.builder(this.m_58899_(), RegisteredPacketType.OPEN_SCREEN_0)
+         .withDouble(t)
+         .withDouble(v)
+         .withDouble(pidParams.p())
+         .withDouble(pidParams.i())
+         .withDouble(pidParams.d())
+         .withDouble(o)
+         .withBoolean(m)
+         .withBoolean(c)
+         .withBoolean(l)
+         .build();
+      ControlCraftPackets.sendToPlayer(p, player);
+   }
+
+   @Override
+   public void handleServer(Context context, BlockBoundServerPacket packet) {
+      if (packet.getType() == RegisteredPacketType.SETTING_0) {
+      }
+
+      if (packet.getType() == RegisteredPacketType.TOGGLE_0) {
+         this.setCheatMode(this.cheatMode == CheatMode.NONE ? CheatMode.NO_REPULSE : CheatMode.NONE);
+      }
+
+      if (packet.getType() == RegisteredPacketType.TOGGLE_1) {
+         this.setReverseCreateInput(!this.reverseCreateInput);
+      }
+
+      if (packet.getType() == RegisteredPacketType.TOGGLE_2) {
+         this.setLockMode(this.lockMode == LockMode.ON ? LockMode.OFF : LockMode.ON);
+      }
+   }
+
+   @OnlyIn(Dist.CLIENT)
+   @Override
+   public void handleClient(Context context, BlockBoundClientPacket packet) {
+      super.handleClient(context, packet);
+   }
+}
