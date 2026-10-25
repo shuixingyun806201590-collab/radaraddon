@@ -8,14 +8,17 @@ import java.util.Set;
 
 /**
  * Which aircraft the ground-attack AI flies (GA-1). User 10-25: on by default for the attack blueprint(s) in DEFAULT_BLUEPRINTS
- * (matched on TAOV's live AI_INFO name; jh17 = the user's attack aircraft, jh17-s25 its S-25O variant, both in the jar), plus hulls named by id
+ * (matched on TAOV's live AI_INFO name; jh17 = the user's attack aircraft, jh17-s25 its S-25O variant, jh17-jdam / noxes-jdam the JDAM
+ * toss variants, all in the jar), plus hulls named by id
  * ({@code /radar_ai strike on <ship>}) and blueprints added by command. Commands change memory only: a restart goes back to
  * DEFAULT_BLUEPRINTS. {@link TacRoster#flies} also answers for these hulls, so the old brains stand down. Server thread. Top-level class.
  */
 public final class GaRoster {
-	public static final List<String> DEFAULT_BLUEPRINTS = List.of("jh17", "jh17-s25");
+	public static final List<String> DEFAULT_BLUEPRINTS = List.of("jh17", "jh17-s25", "jh17-jdam", "noxes-jdam");
 	/** Blueprints that carry S-25O heavy rockets instead of the pod rockets (user 10-25: jh17 variant, 4 S-25O a pass). */
 	public static final Set<String> HEAVY_BLUEPRINTS = Set.of("jh17-s25");
+	/** Blueprints that toss JDAMs instead of diving (user 10-25: jh17 and noxes variants, GA-5). */
+	public static final Set<String> JDAM_BLUEPRINTS = Set.of("jh17-jdam", "noxes-jdam");
 	private static final Set<Long> NAMED = new HashSet<>();
 	private static final Set<String> BLUEPRINTS = new HashSet<>(DEFAULT_BLUEPRINTS);
 	private static final Set<Long> ACTIVE = new HashSet<>();
@@ -38,6 +41,10 @@ public final class GaRoster {
 
 	public static boolean heavy(String blueprint) {
 		return blueprint != null && HEAVY_BLUEPRINTS.contains(blueprint.toLowerCase(Locale.ROOT));
+	}
+
+	public static boolean jdam(String blueprint) {
+		return blueprint != null && JDAM_BLUEPRINTS.contains(blueprint.toLowerCase(Locale.ROOT));
 	}
 
 	public static synchronized boolean listed(String blueprint) {

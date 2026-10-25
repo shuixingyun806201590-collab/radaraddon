@@ -45,12 +45,12 @@ def javac():
     return None, None
 
 
-MODES = ["PATROL", "APPROACH", "DIVE", "EGRESS", "ORBIT", "SEPARATE", "DEFEND_MISSILE", "FLOOR"]
+MODES = ["PATROL", "APPROACH", "DIVE", "EGRESS", "ORBIT", "SEPARATE", "DEFEND_MISSILE", "FLOOR", "LOFT", "UTURN"]
 PIC = ["t", "px", "py", "pz", "vx", "vy", "vz", "nx", "ny", "nz", "agl", "aglAhead", "cruise", "hasTarget", "tx", "ty", "tz", "tvx", "tvy", "tvz",
        "hasAgm", "ax", "ay", "az", "agm", "gun", "hasThreat", "mx", "my", "mz", "mvx", "mvy", "mvz",
-       "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap", "aglNear", "blocked", "breakSide", "light", "heavy"]
+       "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap", "aglNear", "blocked", "breakSide", "light", "heavy", "jdam"]
 MEM = ["mode", "phase", "modeSince", "phaseSince", "lastAgm", "lastFlare", "lastTarget", "passHeading", "attackBearing", "orbitSide",
-       "anchorSet", "anx", "any", "anz", "passes", "agmPass", "sideBreak", "diveBearing"]
+       "anchorSet", "anx", "any", "anz", "passes", "agmPass", "sideBreak", "diveBearing", "loftFrom", "uturnSide"]
 
 
 def unitv(v):
@@ -111,15 +111,21 @@ def random_case(rng):
            t - rng.uniform(0, 30), t - rng.uniform(0, 3), t - rng.uniform(0, 60), rng.uniform(-math.pi, math.pi), rng.uniform(-math.pi, math.pi),
            rng.choice([-1, 1]), 1 if anchor else 0] + ([pos[0] + rng.uniform(-1500, 1500), pos[1], pos[2] + rng.uniform(-1500, 1500)] if anchor else [0, 0, 0]) + \
           [passes, rng.choice([-1, passes, passes - 1]), 1 if rng.random() < 0.3 else 0, rng.uniform(-math.pi, math.pi)]
+    # GA-5 JDAM toss loadout on a third of the pictures, in any phase including the pull-up and the U-turn
+    jd = rng.random() < 0.33
+    pic.append(1 if jd else 0)
+    if jd:
+        mem[1] = rng.choice([0, 1, 2, 3, 4, 8, 9, 8, 9])
+    mem += [pic[2] - rng.choice([0, rng.uniform(0, 260)]), rng.choice([-1, 1])]
     return pic, mem
 
 
 DIVE_NOSE = unitv([0, -300, 700])
 BASE = dict(t=100, px=0, py=500, pz=0, vx=0, vy=0, vz=48, nx=0, ny=0, nz=1, agl=500, aglAhead=500, cruise=48, hasTarget=1, tx=0, ty=0, tz=3000,
             tvx=0, tvy=0, tvz=0, hasAgm=1, ax=0, ay=0, az=3000, agm=8, gun=1, hasThreat=0, mx=0, my=0, mz=0, mvx=0, mvy=0, mvz=0,
-            hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30, aglNear=500, blocked=0, breakSide=1, light=1, heavy=0)
+            hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30, aglNear=500, blocked=0, breakSide=1, light=1, heavy=0, jdam=0)
 BMEM = dict(mode=0, phase=0, modeSince=-1e9, phaseSince=-1e9, lastAgm=-1e9, lastFlare=-1e9, lastTarget=-1e9, passHeading=0, attackBearing=0,
-            orbitSide=1, anchorSet=1, anx=0, any=500, anz=0, passes=0, agmPass=-1, sideBreak=0, diveBearing=0)
+            orbitSide=1, anchorSet=1, anx=0, any=500, anz=0, passes=0, agmPass=-1, sideBreak=0, diveBearing=0, loftFrom=0, uturnSide=1)
 P = MODES.index
 DIVE = dict(py=300, agl=300, aglAhead=300, aglNear=300, vx=0, vy=DIVE_NOSE[1] * 55, vz=DIVE_NOSE[2] * 55, nx=0, ny=DIVE_NOSE[1], nz=DIVE_NOSE[2],
             tz=700, hasAgm=0)
@@ -161,7 +167,27 @@ def heavy_at(r, **kw):
 
 
 deg = math.degrees
+# GA-5 JDAM toss: level at 250 m, 48 m/s north, target on the ground ahead
+JD = dict(jdam=1, light=0, gun=0, hasAgm=0, agm=0, py=250, agl=250, aglAhead=250, aglNear=250)
 TARGETED = [
+    ("JDAM: run in level at 250 m, no pull-up 650 m out", dict(JD, tz=650), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and abs(c["dir"][1]) < 0.05
+     and not (c["fireJdam"] or c["fireGun"] or c["fireRockets"] or c["fireAgm"])),
+    ("JDAM: pull up 590 m out at 45 degrees (user: \"离目标还有600m时 拉起机头 大仰角\")", dict(JD, tz=590), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "LOFT" and abs(c["dir"][1] - math.sin(math.radians(45))) < 0.02 and c["mem"]["phase"] == "LOFT" and c["mem"]["loftFrom"] == 250
+     and not c["fireJdam"]),
+    ("JDAM: release 200 m above the pull-up, at the target", dict(JD, py=452, agl=452, aglAhead=452, aglNear=452, vy=30, tz=420),
+     dict(phase=P("LOFT"), phaseSince=95, loftFrom=250), lambda c: c["fireJdam"] and c["jdamAim"] == [0, 0, 420] and c["mem"]["phase"] == "UTURN"
+     and c["mem"]["passes"] == 1),
+    ("JDAM: no release 100 m up, still climbing", dict(JD, py=350, agl=350, aglAhead=350, aglNear=350, vy=30, tz=500), dict(phase=P("LOFT"), phaseSince=97, loftFrom=250),
+     lambda c: c["mode"] == "LOFT" and not c["fireJdam"]),
+    ("JDAM: release when the climb dies (under 8 m/s)", dict(JD, py=380, agl=380, aglAhead=380, aglNear=380, vy=5, tz=480), dict(phase=P("LOFT"), phaseSince=97, loftFrom=250),
+     lambda c: c["fireJdam"]),
+    ("JDAM: U-turn keeps turning one way, diving back down (not over the target)", dict(JD, py=450, agl=450, aglAhead=450, aglNear=450, tz=450),
+     dict(phase=P("UTURN"), phaseSince=99, passHeading=math.pi, uturnSide=1), lambda c: c["mode"] == "UTURN" and c["dir"][1] < -0.25 and abs(c["dir"][0]) > 0.9),
+    ("JDAM: egress dives back to 250 m and runs out", dict(JD, py=450, agl=450, aglAhead=450, aglNear=450, vz=-48, nz=-1, tz=500), dict(phase=P("EGRESS"), phaseSince=99, passHeading=math.pi),
+     lambda c: c["mode"] == "EGRESS" and c["dir"][1] < -0.25 and c["dir"][2] < 0),
+    ("JDAM: missile in the run in turns round, never over the target", dict(JD, tz=900, hasThreat=1, mx=0, my=250, mz=2000, mvz=-300), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DEFEND_MISSILE" and c["mem"]["phase"] == "UTURN"),
     ("jh17-s25: S-25O 390 m out on its lead (user: 400 m, 4 a pass)", heavy_at(390), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE"
      and c["fireHeavy"] and c["heavyAim"] is not None and c["heavyAim"][1] > 30 and not c["fireRockets"]),
     ("jh17-s25: no S-25O 450 m out", heavy_at(450), dict(phase=P("DIVE")), lambda c: not c["fireHeavy"]),
@@ -265,21 +291,24 @@ public class GaHarness {
    p.hasAgm=d[k++]!=0; p.apos=new TacV(d[k++],d[k++],d[k++]); p.agm=(int)d[k++]; p.gun=d[k++]!=0; p.hasThreat=d[k++]!=0;
    p.mpos=new TacV(d[k++],d[k++],d[k++]); p.mvel=new TacV(d[k++],d[k++],d[k++]);
    p.hasNear=d[k++]!=0; p.npos=new TacV(d[k++],d[k++],d[k++]); p.nvel=new TacV(d[k++],d[k++],d[k++]); p.nearGap=d[k++];
-   p.aglNear=d[k++]; p.blocked=d[k++]!=0; p.breakSide=(int)d[k++]; p.light=d[k++]!=0; p.heavy=(int)d[k++];
+   p.aglNear=d[k++]; p.blocked=d[k++]!=0; p.breakSide=(int)d[k++]; p.light=d[k++]!=0; p.heavy=(int)d[k++]; p.jdam=d[k++]!=0;
    GaMemory m=new GaMemory(); m.mode=GaMode.values()[(int)d[k++]]; m.phase=GaMode.values()[(int)d[k++]]; m.modeSince=d[k++]; m.phaseSince=d[k++];
    m.lastAgm=d[k++]; m.lastFlare=d[k++]; m.lastTarget=d[k++]; m.passHeading=d[k++]; m.attackBearing=d[k++]; m.orbitSide=(int)d[k++];
    boolean an=d[k++]!=0; TacV a=new TacV(d[k++],d[k++],d[k++]); m.anchor=an?a:null; m.passes=(int)d[k++]; m.agmPass=(int)d[k++]; m.sideBreak=d[k++]!=0; m.diveBearing=d[k++];
+   m.loftFrom=d[k++]; m.uturnSide=(int)d[k++];
    GaCommand c=GaPlanner.plan(p,m);
    if(!first)out.append(",\n"); first=false;
    out.append("{\"mode\":\"").append(c.mode.name()).append("\",\"dir\":").append(v(c.dir)).append(",\"speed\":").append(c.speed)
     .append(",\"fireAgm\":").append(c.fireAgm).append(",\"fireRockets\":").append(c.fireRockets).append(",\"fireGun\":").append(c.fireGun)
     .append(",\"flare\":").append(c.flare).append(",\"rocketAim\":").append(v(c.rocketAim)).append(",\"gunAim\":").append(v(c.gunAim))
     .append(",\"fireHeavy\":").append(c.fireHeavy).append(",\"heavyAim\":").append(v(c.heavyAim))
+    .append(",\"fireJdam\":").append(c.fireJdam).append(",\"jdamAim\":").append(v(c.jdamAim))
     .append(",\"mem\":{\"mode\":\"").append(m.mode.name()).append("\",\"phase\":\"").append(m.phase.name()).append("\",\"modeSince\":").append(m.modeSince)
     .append(",\"phaseSince\":").append(m.phaseSince).append(",\"lastAgm\":").append(m.lastAgm).append(",\"lastFlare\":").append(m.lastFlare)
     .append(",\"lastTarget\":").append(m.lastTarget).append(",\"passHeading\":").append(m.passHeading).append(",\"attackBearing\":").append(m.attackBearing)
     .append(",\"orbitSide\":").append(m.orbitSide).append(",\"anchor\":").append(v(m.anchor)).append(",\"passes\":").append(m.passes)
-    .append(",\"shotsAgm\":").append(m.shotsAgm).append(",\"agmPass\":").append(m.agmPass).append(",\"sideBreak\":").append(m.sideBreak).append(",\"diveBearing\":").append(m.diveBearing).append("}}");
+    .append(",\"shotsAgm\":").append(m.shotsAgm).append(",\"agmPass\":").append(m.agmPass).append(",\"sideBreak\":").append(m.sideBreak).append(",\"diveBearing\":").append(m.diveBearing)
+    .append(",\"loftFrom\":").append(m.loftFrom).append(",\"uturnSide\":").append(m.uturnSide).append("}}");
   }
   System.out.println(out.append("]"));
  }
@@ -298,15 +327,17 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
   p.hasAgm = d[k++] !== 0; p.apos = [d[k++], d[k++], d[k++]]; p.agm = d[k++]; p.gun = d[k++] !== 0; p.hasThreat = d[k++] !== 0;
   p.mpos = [d[k++], d[k++], d[k++]]; p.mvel = [d[k++], d[k++], d[k++]];
   p.hasNear = d[k++] !== 0; p.npos = [d[k++], d[k++], d[k++]]; p.nvel = [d[k++], d[k++], d[k++]]; p.nearGap = d[k++];
-  p.aglNear = d[k++]; p.blocked = d[k++] !== 0; p.breakSide = d[k++]; p.light = d[k++] !== 0; p.heavy = d[k++];
+  p.aglNear = d[k++]; p.blocked = d[k++] !== 0; p.breakSide = d[k++]; p.light = d[k++] !== 0; p.heavy = d[k++]; p.jdam = d[k++] !== 0;
   const m = GA.newMemory(); m.mode = MODES[d[k++]]; m.phase = MODES[d[k++]]; m.modeSince = d[k++]; m.phaseSince = d[k++];
   m.lastAgm = d[k++]; m.lastFlare = d[k++]; m.lastTarget = d[k++]; m.passHeading = d[k++]; m.attackBearing = d[k++]; m.orbitSide = d[k++];
   const an = d[k++] !== 0; const a = [d[k++], d[k++], d[k++]]; m.anchor = an ? a : null; m.passes = d[k++]; m.agmPass = d[k++]; m.sideBreak = d[k++] !== 0; m.diveBearing = d[k++];
+  m.loftFrom = d[k++]; m.uturnSide = d[k++];
   const c = GA.plan(p, m);
   out.push({ mode: c.mode, dir: c.dir, speed: c.speed, fireAgm: c.fireAgm, fireRockets: c.fireRockets, fireGun: c.fireGun, flare: c.flare,
-    rocketAim: c.rocketAim, gunAim: c.gunAim, fireHeavy: c.fireHeavy, heavyAim: c.heavyAim, mem: { mode: m.mode, phase: m.phase, modeSince: m.modeSince, phaseSince: m.phaseSince, lastAgm: m.lastAgm,
+    rocketAim: c.rocketAim, gunAim: c.gunAim, fireHeavy: c.fireHeavy, heavyAim: c.heavyAim, fireJdam: c.fireJdam, jdamAim: c.jdamAim, mem: { mode: m.mode, phase: m.phase, modeSince: m.modeSince, phaseSince: m.phaseSince, lastAgm: m.lastAgm,
       lastFlare: m.lastFlare, lastTarget: m.lastTarget, passHeading: m.passHeading, attackBearing: m.attackBearing, orbitSide: m.orbitSide,
-      anchor: m.anchor, passes: m.passes, shotsAgm: m.shotsAgm, agmPass: m.agmPass, sideBreak: m.sideBreak, diveBearing: m.diveBearing } });
+      anchor: m.anchor, passes: m.passes, shotsAgm: m.shotsAgm, agmPass: m.agmPass, sideBreak: m.sideBreak, diveBearing: m.diveBearing,
+      loftFrom: m.loftFrom, uturnSide: m.uturnSide } });
 }
 console.log(JSON.stringify(out));
 """
@@ -413,7 +444,7 @@ def run():
         check(salvo and max(salvo) <= 605 and min(salvo) >= 245, f"AGM only from 600 m in: {len(salvo)} salvos at {min(salvo):.0f}-{max(salvo):.0f} m")
         fire = max(v["stats"]["fireMaxR"] for v in res.values())
         check(0 < fire <= 405, f"rockets and gun only from 400 m in (first fire at most {fire:.0f} m)")
-        pulls = [p_ for k, v in res.items() if not k.startswith(("ga_tower", "ga_ridge")) and k.endswith("/0") for p_ in v["stats"]["pulls"]]
+        pulls = [p_ for k, v in res.items() if not k.startswith(("ga_tower", "ga_ridge", "ga_jdam")) and k.endswith("/0") for p_ in v["stats"]["pulls"]]
         clean = [p_ for p_ in pulls if not p_["side"]]
         check(clean and all(150 <= p_["r"] <= 206 for p_ in clean) and sorted(p_["fire"] for p_ in clean)[len(clean) // 2] >= 2.0,
               f"clear front: pulls out {min(p_['r'] for p_ in clean):.0f}-{max(p_['r'] for p_ in clean):.0f} m from the target (200 m), "
@@ -434,6 +465,8 @@ def run():
               f"diving at a player with a VS vehicle beside him: AGMs only at the vehicle ({mx['agm']}), rockets {mx['rockets']}")
         reps = []
         for k, v in res.items():
+            if k.startswith("ga_jdam"):
+                continue
             st = v["stats"]
             b = st["diveBearings"]
             reps.append((k, st["passes"], st["maxOut"], min((adiff(b[i], b[i + 1]) for i in range(len(b) - 1)), default=0), st["flares"]))
@@ -455,6 +488,21 @@ def run():
             check(len(im) >= 12 and inside >= 0.9 * len(im) and max(al) - min(al) >= spread and max(ac) - min(ac) >= 10,
                   f"{sc}: {len(im)} {what} land over the strike area, {inside} inside 50 x 20 m (+{MARGIN}), "
                   f"along {min(al):.0f}..{max(al):.0f} m, across {min(ac):.0f}..{max(ac):.0f} m")
+        # GA-5 JDAM toss (user 10-25)
+        for sc in ("ga_jdam_one", "ga_jdam_two", "ga_jdam_moving", "ga_jdam_player"):
+            st = res[sc + "/0"]["stats"]
+            full = len(st["releaseClimb"])
+            check(full >= 3 and st["jdam"] >= 2 * full - 2 and all(560 <= r_ <= 601 for r_ in st["loftR"]) and all(180 <= c_ <= 215 for c_ in st["releaseClimb"])
+                  and all(p_ >= 40 for p_ in st["releasePitch"]) and st["rockets"] == 0 and st["gunTime"] == 0 and st["agm"] == 0,
+                  f"{sc}: {full} tosses, pull-up {', '.join(str(round(x)) for x in st['loftR'])} m out (600), release {', '.join(str(round(x)) for x in st['releaseClimb'])} m "
+                  f"higher at {', '.join(str(round(x)) for x in st['releasePitch'])} deg nose up, {st['jdam']} JDAMs (two a toss), nothing else fired")
+            check(st["passMin"] and min(st["passMin"]) >= 200 and all(b_ <= 15 for b_ in st["backDown"]) and st["minClear"] > 30,
+                  f"{sc}: never over the target (closest {min(st['passMin']):.0f} m after a release), back to 250 m in {', '.join(str(round(b_)) for b_ in st['backDown'])} s")
+        hit = {sc: res[sc + "/0"]["stats"] for sc in ("ga_jdam_one", "ga_jdam_player", "ga_jdam_moving", "ga_jdam_two")}
+        landed = {sc: s_["jdamHits"] + len(s_["jdamMiss"]) for sc, s_ in hit.items()}
+        check(all(hit[sc]["jdamHits"] >= 0.75 * landed[sc] and landed[sc] >= 4 for sc in ("ga_jdam_one", "ga_jdam_player")) and hit["ga_jdam_moving"]["jdamHits"] >= 2
+              and hit["ga_jdam_two"]["jdamHits"] >= 2,
+              "JDAM hits (GPS point led by time to target, tracked 3 s): " + ", ".join(f"{sc} {hit[sc]['jdamHits']}/{landed[sc]}" for sc in hit))
         lt = res["ga_one/0"]["stats"]
         check(lt["heavy"] == 0 and lt["rockets"] > 20, "jh17 keeps its pod rockets and fires no S-25O")
         inc = [res[k] for k in res if k.endswith("/1")]
@@ -546,11 +594,11 @@ if flaps:
         ok = ok and (xyz[0] + cr["X"][1], xyz[1] + cr["Y"][1], xyz[2] + cr["Z"][1]) in ctrls and row["entity"][1]["id"][1] == "vscontrolcraft:flap_contraption"
 check(ok, "jh17's six ControlCraft flaps (from JF-17_Block2.vschem) each sit on a compact_flap of its blueprint (\"没有兼容控制学的部分结构\")")
 # GA-3 jh17-s25
-check('DEFAULT_BLUEPRINTS = List.of("jh17", "jh17-s25");' in ros and 'HEAVY_BLUEPRINTS = Set.of("jh17-s25");' in ros
-      and "new GaPilot(sid, GaRoster.heavy(AiInfoName.of(ship)))" in gd and gd.count("GaRoster.heavy(") == 2,
+check('DEFAULT_BLUEPRINTS = List.of("jh17", "jh17-s25", ' in ros and 'HEAVY_BLUEPRINTS = Set.of("jh17-s25");' in ros
+      and "new GaPilot(sid, GaRoster.heavy(AiInfoName.of(ship)), GaRoster.jdam(AiInfoName.of(ship)))" in gd and gd.count("GaRoster.heavy(") == 2,
       "jh17-s25 flown by default with the S-25O loadout (by its live blueprint name)")
 check("FleetLaunch.create(sl, FleetRound.S25O)" in gw and "FleetLaunch.spawn(sl, round, brain," in gw
-      and "if (memory.phase == GaMode.DIVE && lastPhase != GaMode.DIVE) heavyLeft = HEAVY_ROUNDS;" in gp and "p.light = !heavy;" in gp,
+      and "if (memory.phase == GaMode.DIVE && lastPhase != GaMode.DIVE) heavyLeft = HEAVY_ROUNDS;" in gp and "p.light = !heavy && !jdam;" in gp,
       "S-25O: the fleet's own round and launch (launch-ship stamp, inertia, fuze), four reloaded each pass, pod rockets off")
 _, s25 = __import__("jar_ai_blueprint").read_nbt((res / "ai_schematics/default-jh17-s25.nbt").read_bytes())
 be = s25["schematicsContent"][1]["saved_be_tags"][1]
@@ -574,5 +622,29 @@ check("ROCKET_MUZZLE = 68;" in core and "LIGHT_SPEED = 3.4F" in (SRC / "bread/ca
       and "rocketLaunch(p.pos, p.vel, rocketLead(" in core,
       "rocket launch direction allows for our velocity added at launch (the pod's own 3.4 b/t), so rounds land where aimed, not long")
 
+# GA-5 JDAM toss wiring
+check('JDAM_BLUEPRINTS = Set.of("jh17-jdam", "noxes-jdam");' in ros and '"jh17-jdam", "noxes-jdam");' in ros.split("DEFAULT_BLUEPRINTS = ")[1].split("\n")[0]
+      and gd.count("GaRoster.jdam(AiInfoName.of(ship))") == 2, "jh17-jdam and noxes-jdam flown by default with the JDAM loadout (by their live blueprint names)")
+check("new Jdam2TansheEntity(" in gw and "TaovHeBlast.JDAM2_POWER" in gw and "AirbornePgBoard.applyGps(bomb, aim)" in gw and 'nbt.putBoolean("radaraddon_gps_only", true);' in gw
+      and "RackVsLaunch.tagBombDrop(bomb, sl, brain, null);" in gw and "PendingPgBind.onSpawned(bomb);" in gw,
+      "JDAM: the AI's virtual Jdam2 (power, GPS coordinate mode, gps-only, flight budget), dropped from under the hull with our velocity (the toss)")
+check("JDAM_GAP = 10, JDAM_TRACK = 60;" in gp and "JDAM_SECOND = 400, JDAM_LEAD_SPEED = 52;" in gp and "g.pos.add(g.vel.scale(g.dist / JDAM_LEAD_SPEED))" in gp
+      and "now <= b.until" in gp and "p.gun = !jdam;" in gp and "p.agm = jdam ? 0 : agm;" in gp
+      and "const JDAM_GAP = 10, JDAM_SECOND = 400, JDAM_TRACK = 60, JDAM_LEAD_SPEED = 52;" in VIEWER.read_text(encoding="utf-8"),
+      "JDAM: two a release 10 ticks apart, GPS point follows the target (led) for 3 s then stays (\"短暂跟踪目标\"); no AGM / rockets / gun; viewer the same")
+_jsrc = (ROOT / "src/main/java/com/yourname/radaraddon/guidance/JdamGpsSteer.java").read_text(encoding="utf-8")
+check("CMD_SPEED = 2.6;" in _jsrc and "ARROW_GRAVITY = 0.05;" in _jsrc and "FOV_DEG = 95.0;" in _jsrc and "Math.min(900.0 / Math.max(angle, 1.0), 6.0)" in _jsrc
+      and "const JD = { SPEED: 2.6, G: 0.05, FOV: 95, ARM: 10, DRAG: 0.99, HIT: 8 };" in VIEWER.read_text(encoding="utf-8"),
+      "viewer JDAM flies JdamGpsSteer's own numbers")
+for new, src_ in (("jh17-jdam", "jh17"), ("noxes-jdam", "noxes")):
+    _, bp = __import__("jar_ai_blueprint").read_nbt((res / f"ai_schematics/default-{new}.nbt").read_bytes())
+    _, og = __import__("jar_ai_blueprint").read_nbt((res / f"ai_schematics/default-{src_}.nbt").read_bytes())
+    be = bp["schematicsContent"][1]["saved_be_tags"][1]
+    names = [x[1]["saveloads"][1]["name"][1]["value"][1] for x in be.values() if isinstance(x[1], dict) and x[1].get("id", (0, ""))[1].endswith(":ai_schematic")]
+    rows = [r_ for r_ in pool if r_.get("name") == new]
+    check(bp["schematicsKey"][1]["name"][1] == new and names == [new] and bp["schematicsContent"][1]["block_data"] == og["schematicsContent"][1]["block_data"]
+          and f"default-{new}.nbt" in idx and rows and rows[0]["weight"] == 0 and "jdam" not in "il-28",
+          f"{new} in the jar: {src_}'s hull under its own key and ai_schematic name, pool row weight 0")
+check((res / "ai_contraptions/default-jh17-jdam.nbt").read_bytes() == (res / "ai_contraptions/default-jh17.nbt").read_bytes(), "jh17-jdam keeps jh17's six flaps")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} ga_planner {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

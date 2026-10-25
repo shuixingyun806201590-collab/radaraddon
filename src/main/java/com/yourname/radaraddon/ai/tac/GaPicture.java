@@ -28,6 +28,8 @@ public final class GaPicture {
 	/** Pod rockets carried (jh17), and S-25O heavy rockets left this pass (jh17-s25; 0 = none carried). */
 	public boolean light = true;
 	public int heavy;
+	/** JDAM toss loadout (jh17-jdam / noxes-jdam, GA-5): no dive, no guns; loft at GaPlanner.LOFT_RANGE m and U-turn away. */
+	public boolean jdam;
 	/** Nearest missile coming at us, if any. */
 	public boolean hasThreat;
 	public TacV mpos = TacV.ZERO, mvel = TacV.ZERO;

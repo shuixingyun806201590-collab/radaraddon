@@ -8,9 +8,9 @@ public final class GaCommand {
 	public GaMode mode;
 	public TacV dir;
 	public double speed;
-	public boolean fireAgm, fireRockets, fireGun, flare, fireHeavy;
-	/** Rocket, gun and S-25O aim points (world) in a dive. */
-	public TacV rocketAim, gunAim, heavyAim;
+	public boolean fireAgm, fireRockets, fireGun, flare, fireHeavy, fireJdam;
+	/** Rocket, gun and S-25O aim points (world) in a dive; the JDAMs' GPS point at the toss release. */
+	public TacV rocketAim, gunAim, heavyAim, jdamAim;
 	public String why = "";
 
 	public GaCommand(GaMode mode, TacV dir, double speed, String why) {

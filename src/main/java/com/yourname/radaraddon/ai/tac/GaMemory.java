@@ -17,4 +17,7 @@ public final class GaMemory {
 	public int passes, shotsAgm;
 	/** Pass count at the last AGM salvo: one salvo per attack pass. */
 	public int agmPass = -1;
+	/** JDAM toss: height (world y) the pull-up started from; side of the next U-turn (+1 / -1). */
+	public double loftFrom;
+	public int uturnSide = 1;
 }

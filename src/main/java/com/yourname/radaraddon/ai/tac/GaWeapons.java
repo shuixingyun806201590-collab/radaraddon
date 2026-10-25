@@ -5,6 +5,7 @@ import com.yourname.radaraddon.MissileGuidanceSystem;
 import com.yourname.radaraddon.ai.BvrShotWindow;
 import com.yourname.radaraddon.airborne.PendingPgBind;
 import com.yourname.radaraddon.bread.cannon.RocketpodOps;
+import com.yourname.radaraddon.bread.entity.Jdam2TansheEntity;
 import com.yourname.radaraddon.bread.entity.MissiletansheEntity;
 import com.yourname.radaraddon.bread.entity.RocketstanshewuEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
@@ -133,6 +134,35 @@ final class GaWeapons {
 		Vec3 at = own.add(n.scale(along)).add(right.scale(2.5 * side));
 		Vec3 clear = VS2ReflectionHelper.ejectOutsideShipWorld(sl, at, n);
 		return clear != null ? clear.add(n) : at;
+	}
+
+	/**
+	 * One virtual JDAM (GA-5): the AI JDAM the legacy fire gate's spawnJdam2 drops (Jdam2 entity, JDAM2 power, GPS coordinate mode, flight
+	 * budget, PendingPgBind), from under the hull with our velocity (RackVsLaunch.tagBombDrop without a rack: the launch-ship stamp
+	 * and inertia), so the toss throws it; JdamGpsSteer flies it to the GPS point (GaPilot moves the point while it tracks). Null when
+	 * nothing spawned.
+	 */
+	static Projectile jdam(ServerLevel sl, Object ship, Vec3 aim) {
+		BlockPos brain = TacSense.brainPos(ship);
+		Vec3 center = VS2ReflectionHelper.getShipPos(ship);
+		if (brain == null || center == null || aim == null) return null;
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		Vec3 at = new Vec3(center.x, (box == null ? center.y - 4 : box.minY) - 2.0, center.z);
+		try {
+			Projectile bomb = McreatorArrow.of(new Jdam2TansheEntity(MianbaosModernwarfareModEntities.JDAM_2_TANSHE.get(), sl), 20, 5);
+			bomb.setPos(at.x, at.y, at.z);
+			RackVsLaunch.tagBombDrop(bomb, sl, brain, null);
+			CompoundTag nbt = bomb.getPersistentData();
+			nbt.putBoolean("ai_controlled", true);
+			nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.JDAM2_POWER);
+			com.yourname.radaraddon.airborne.AirbornePgBoard.applyGps(bomb, aim);
+			nbt.putBoolean("radaraddon_gps_only", true);
+			if (!sl.addFreshEntity(bomb)) return null;
+			PendingPgBind.onSpawned(bomb);
+			return bomb;
+		} catch (Throwable ignored) {
+			return null;
+		}
 	}
 
 	/** One pod rocket at the aim point from beside the nose (side -1 / +1 alternates the wing). */
