@@ -233,5 +233,45 @@ check("if (fv == null || fv.length() < FIG_FOE_MIN) return null;" in ace and "ve
       "no figures against a parked / slow foe or below 45 m/s (12:18: kulbit at 25 m/s next to a parked noxes2)")
 check(ace.index("TaovAiBridge.pooled(sid)") < ace.index("TacRoster.flies(sid)") < ace.index("AceManeuver fig = tick(l, sid, ship"),
       "hulls parked in TAOV's pool are not flown by the ace layer")
+# 10-25 "给王牌发近距离空空导弹 并且在做响尾蛇机动时 可以把机头瞄准目标机炮射击目标" (= cobra; virtual rounds, 8)
+weap = (ROOT / "src/main/java/com/yourname/radaraddon/ai/tac/TacWeapons.java").read_text(encoding="utf-8")
+check("FOX2_ROUNDS = 8;" in ace and "FOX2_MIN = 85, FOX2_MAX = 800, FOX2_CONE = Math.cos(Math.toRadians(18)), FOX2_AIR_AGL = 20;" in ace
+      and "FOX2_GAP = 80, FOX2_REFILL = 600;" in ace
+      and "FOX2_ROUNDS = 8, FOX2_MIN = 85, FOX2_MAX = 800, FOX2_CONE_DEG = 18, FOX2_AIR_AGL = 20, FOX2_GAP = 80;" in viewer,
+      "ace heat missiles: 8 rounds, 85-800 m, 18 deg of the nose, foe 20 m up, 4 s apart, refilled after 30 s without a foe (viewer same)")
+check("TacWeapons.missile(l, ship, sid, fid, pos, nose, fp, true)" in ace and "public static boolean missile(" in weap
+      and "RackVsLaunch" not in ace and "Rack" not in re.sub(r"//.*|/\*.*?\*/", "", ace, flags=re.S),
+      "ace FOX2 is the virtual IR round (TacWeapons.missile close=true), never a rack")
+check("missiles(l, sid, ship, pos, nose, foe, now);" in ace and "if (m.type == AceManeuver.COBRA) missiles(l, sid, ship, m.pos, new Vec3(n.x, n.y, n.z), foe, now);" in ace
+      and all("FOX2_" + k + ".remove(sid);" in ace for k in ("LEFT", "LAST", "SEEN")),
+      "FOX2 checked beside the chase guns and in the cobra; forgotten with the hull")
+fly = ace[ace.index("private static boolean fly("):]
+check(fly.index("pose(m, t);") < fly.index("if (m.type == AceManeuver.COBRA) aimCobra(m, t, foe);") < fly.index("VS2ShipOps.teleportKinematic")
+      and "if (type === 0 && aim) aimCobra(m, t, fp && !missile ? fp : null, fv);" in viewer,
+      "cobra nose aimed after the scripted pose and before the hull is placed (viewer same)")
+
+
+def caw(t):
+    if t < .15 or t >= 1: return 0
+    if t < .35: return sm((t - .15) / .2)
+    if t < .8: return 1
+    return 1 - sm((t - .8) / .2)
+
+
+check("if (t < .15 || t >= 1) return 0;" in ace and "if (t < .35) return smooth((t - .15) / .2);" in ace and "if (t < .8) return 1;" in ace
+      and "return 1 - smooth((t - .8) / .2);" in ace
+      and "t < .15 || t >= 1 ? 0 : t < .35 ? smooth((t - .15) / .2) : t < .8 ? 1 : 1 - smooth((t - .8) / .2)" in viewer
+      and caw(.1) == 0 and caw(.35) == 1 and caw(.6) == 1 and caw(1) == 0 and 0 < caw(.9) < 1 and 0 < caw(.25) < 1,
+      "cobra aim weight: in 0.15-0.35, held to 0.8, out by 1 (so the exit attitude is the script's)")
+check("COBRA_AIM_RANGE = 600, COBRA_AIM_MAX = Math.toRadians(150);" in ace and "COBRA_AIM_RANGE = 600, COBRA_AIM_MAX = 150," in viewer
+      and "rotationY(Math.atan2(dir.x, dir.z)).rotateX(-Math.asin(" in ace and "qa(AY, Math.atan2(dir.x, dir.z)).multiply(qa(AX, -Math.asin(" in viewer
+      and "m.rot = new Quaterniond(m.rot).slerp(onTarget, w);" in ace and "m.rot = m.rot.clone().slerp(onTarget, w);" in viewer
+      and "fp.add(fv.scale(fp.distanceTo(pos) / 300.0))" in ace and "fp.distanceTo(pos) / 300))" in viewer
+      and "gunLead(pos, fp, foeVel(foe, fp)), GUN_CONE)" in ace,
+      "cobra aim: 600 m, within 150 deg of the scripted nose, toward the same lead point the guns fire at (viewer same)")
+# the aimed attitude points the nose at the lead point (yaw/pitch convention of pose / start)
+d = (.3, .5, -.81); L = math.sqrt(sum(x * x for x in d)); d = tuple(x / L for x in d)
+qa_ = qmul(rot('y', math.atan2(d[0], d[2])), rot('x', -math.asin(d[1])))
+check(near(tr(qa_, (0, 0, 1)), d, 1e-9) and near(tr(qa_, (1, 0, 0))[1:2], (0,), 1e-9), "on-target attitude: nose on the point, wings level")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_ace {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

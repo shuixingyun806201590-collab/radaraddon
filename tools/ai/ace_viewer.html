@@ -324,6 +324,11 @@ const TAOV = (() => {
 // ---- In-game figure model: a line-for-line port of AcePilot.pose / AceManeuver (keep in step; test_campaign_ace.py checks the constants).
 const LENGTH = [56, 64, 44, 60, 56];
 const COBRA_PITCH = 125, FIGURE_SPEED_MAX = 130, GUN_FROM = .2, CHASE_RANGE = 650, KULBIT_RANGE = 450;
+// Cobra pointing and heat missiles (AcePilot.cobraAimWeight / aimCobra / missiles, 10-25)
+const COBRA_AIM_RANGE = 600, COBRA_AIM_MAX = 150, GUN_CONE = .9;
+const FOX2_ROUNDS = 8, FOX2_MIN = 85, FOX2_MAX = 800, FOX2_CONE_DEG = 18, FOX2_AIR_AGL = 20, FOX2_GAP = 80;
+const cobraAimWeight = t => t < .15 || t >= 1 ? 0 : t < .35 ? smooth((t - .15) / .2) : t < .8 ? 1 : 1 - smooth((t - .8) / .2);
+const gunLead = (pos, fp, fv) => fv ? fp.clone().add(fv.clone().multiplyScalar(fp.distanceTo(pos) / 300)) : fp.clone(); // AcePilot.gunLead
 const cobraReach = (closing, speed) => .75 * (closing + .4 * speed) * LENGTH[0] / 20; // AcePilot.cobraReach
 const NAME = ["cobra", "kulbit", "defensive roll", "split-S", "immelmann"];
 const ZH = ["眼镜蛇", "库尔比特", "防导弹桶滚", "破 S", "殷麦曼"];
@@ -338,6 +343,17 @@ const V = THREE.Vector3, Q = THREE.Quaternion;
 const AX = new V(1, 0, 0), AY = new V(0, 1, 0), AZ = new V(0, 0, 1);
 const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const qa = (axis, a) => new Q().setFromAxisAngle(axis, a);
+// AcePilot.aimCobra: the posed attitude slerped toward the gun lead point (velocity stays the script's)
+function aimCobra(m, t, fp, fv) {
+  const w = cobraAimWeight(t);
+  if (w <= 0 || !fp || fp.distanceTo(m.pos) > COBRA_AIM_RANGE) return;
+  const to = gunLead(m.pos, fp, fv).sub(m.pos);
+  if (to.lengthSq() < 1) return;
+  const dir = to.normalize(), n = AZ.clone().applyQuaternion(m.rot);
+  if (Math.acos(Math.max(-1, Math.min(1, n.dot(dir)))) > COBRA_AIM_MAX * Math.PI / 180) return;
+  const onTarget = qa(AY, Math.atan2(dir.x, dir.z)).multiply(qa(AX, -Math.asin(Math.max(-1, Math.min(1, dir.y)))));
+  m.rot = m.rot.clone().slerp(onTarget, w);
+}
 const rotY = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return new V(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); };
 
 function pose(m, t) {
@@ -398,7 +414,7 @@ function turnToward(dir, want, maxRad) {
 
 // ---- Offline run of one figure: 3 s of level flight, the figure tick by tick as AcePilot.fly does it, then 5 s handed back.
 // gap: the chaser's distance when the figure starts (cobra / kulbit / split-S chasers; the head-on pass and the missile are fixed).
-function simulate(type, S, agl, withFoe, gap = 150, tune = "blueprint") {
+function simulate(type, S, agl, withFoe, gap = 150, tune = "blueprint", aim = true) {
   const dt = 1 / 20, PRE = 60, POST = 100;
   const ace = [], foe = [], events = [], shots = [], flares = [];
   let pos = new V(0, agl, -S * PRE * dt), vel = new V(0, 0, S), rot = new Q();
@@ -422,7 +438,7 @@ function simulate(type, S, agl, withFoe, gap = 150, tune = "blueprint") {
     const c = TAOV.caps(ts, tk);
     events.push({ t: 0, msg: "对手 noxes2：TAOV 0.7.21 飞控，理想速度 " + sp + " m/s，俯仰/偏航上限 " + c[2].toFixed(2) + " / " + c[1].toFixed(2) + " rad/s" });
   }
-  let minSep = Infinity, minSepT = 0, extendUntil = -1, extendDir = null;
+  let minSep = Infinity, minSepT = 0, extendUntil = -1, extendDir = null, inCone = 0, fox2Left = FOX2_ROUNDS, fox2Last = -FOX2_GAP;
   const stepFoe = () => {
     if (!fp) return;
     const tgt = decoy ? decoy.p : pos;
@@ -483,6 +499,7 @@ function simulate(type, S, agl, withFoe, gap = 150, tune = "blueprint") {
     tick++;
     const t = k / LENGTH[type];
     pose(m, t);
+    if (type === 0 && aim) aimCobra(m, t, fp && !missile ? fp : null, fv);
     const next = m.pos.clone().add(m.vel.clone().multiplyScalar(dt));
     if (next.y < 12) {
       m.vel.y = Math.abs(m.vel.y) + 10;
@@ -496,7 +513,14 @@ function simulate(type, S, agl, withFoe, gap = 150, tune = "blueprint") {
     // cobra / kulbit guns (AcePilot.fly)
     if ((type === 0 || type === 1) && t > GUN_FROM && tick % 2 === 0 && fp) {
       const nose = AZ.clone().applyQuaternion(rot), rel = fp.clone().sub(pos), d = rel.length();
-      if (d < 500 && d > 5 && nose.dot(rel.normalize()) > .9) shots.push({ t: tick * dt, a: pos.clone(), b: pos.clone().add(nose.multiplyScalar(Math.min(d, 400))) });
+      const c = nose.dot(rel.clone().normalize());
+      if (d < 500 && d > 5 && c > GUN_CONE) { inCone++; shots.push({ t: tick * dt, a: pos.clone(), b: pos.clone().add(nose.clone().multiplyScalar(Math.min(d, 400))) }); }
+      // heat missile in the cobra (AcePilot.missiles; the body gap is not modelled here)
+      if (type === 0 && fox2Left > 0 && tick - fox2Last >= FOX2_GAP && d >= FOX2_MIN && d <= FOX2_MAX && fp.y > FOX2_AIR_AGL
+        && c >= Math.cos(FOX2_CONE_DEG * Math.PI / 180)) {
+        fox2Left--; fox2Last = tick;
+        events.push({ t: tick * dt, msg: "FOX2 红外弹（虚空）" + Math.round(d) + " m，剩 " + fox2Left });
+      }
     }
     if (type === 2 && t < .6 && k % 4 === 0) {
       const back = m.vel.clone().normalize().multiplyScalar(-1);
@@ -507,7 +531,10 @@ function simulate(type, S, agl, withFoe, gap = 150, tune = "blueprint") {
         if (missile && !decoy) decoy = fl;
       }
     }
-    if (t >= 1) events.push({ t: tick * dt, msg: "end " + NAME[type] + "，出口 " + Math.round(m.vel.length()) + " m/s" });
+    if (t >= 1) {
+      if (type === 0 || type === 1) events.push({ t: tick * dt, msg: "机炮锥内（cos>0.9）" + inCone + " 次判定" + (type === 0 ? (aim ? "（机头对准对手）" : "（脚本姿态）") : "") });
+      events.push({ t: tick * dt, msg: "end " + NAME[type] + "，出口 " + Math.round(m.vel.length()) + " m/s" });
+    }
   }
   // back to TAOV's controller: drawn as levelling off at the exit speed (TAOV's own steering is not modelled here)
   for (let k = 0; k < POST; k++) {
@@ -528,7 +555,7 @@ function simulate(type, S, agl, withFoe, gap = 150, tune = "blueprint") {
     for (let i = 0; i < 80; i++) { fl.path.push({ t: fl.t0 + i * dt, p: p.clone() }); v.multiplyScalar(.95).add(new V(0, -.4, 0)); p.add(v.clone().multiplyScalar(dt)); }
     if (decoy === fl) decoy.p = fl.path[Math.min(30, fl.path.length - 1)].p;
   }
-  return { ace, foe, events, shots, flares, ground: 0, label: ZH[type] + " · 进入 " + S + " m/s · 离地 " + agl + " m" };
+  return { ace, foe, events, shots, flares, inCone, ground: 0, label: ZH[type] + " · 进入 " + S + " m/s · 离地 " + agl + " m" };
 }
 
 // ---- Trace files: NDJSON from AceTrace, or the first plain-text version (ace_*.log)
