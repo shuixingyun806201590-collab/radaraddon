@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import org.joml.Matrix4f;
+import org.joml.Matrix3f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -44,7 +45,7 @@ public final class ReplayScreen extends Screen {
     private final List<ReplayScreenMarker> markers=new ArrayList<>();
     private final Map<Long,int[]> labels=new HashMap<>();
     private long selected, lastNanos;
-    private double time, distanceScale=1, orbit, elevation=14;
+    private double time, distanceScale=1, orbit, elevation=14, fov=ObserverRig.DEFAULT_FOV_DEGREES;
     private int speedIndex=2, page, frameIndex=-1;
     private boolean playing=true, timelineDrag, orbitDrag;
     private ObserverView view=ObserverView.CHASE;
@@ -171,7 +172,7 @@ public final class ReplayScreen extends Screen {
         int y=Math.max(82,sceneBottom()-76);
         g.drawString(font,"机位 "+(view.ordinal()+1)+"："+VIEW_NAMES[view.ordinal()],x,y,0xff80d5ed,false);
         g.drawString(font,"左键上一个 · 右键下一个",x,y+12,0xff9aafc2,false);
-        g.drawString(font,"中键环绕 · 滚轮缩放",x,y+24,0xff9aafc2,false);
+        g.drawString(font,"滚轮距离 · Ctrl+滚轮变焦",x,y+24,0xff9aafc2,false);
         if(body!=null) {
             String note=meshes.note(body.id());
             if(!body.appearanceComplete()) note="外观未完整："+body.appearanceNote();
@@ -204,18 +205,26 @@ public final class ReplayScreen extends Screen {
         boolean alongX=facing.getAxis()==Direction.Axis.X;
         ObserverPose camera=ObserverRig.solve(view,0,0,0,forward.x,forward.y,forward.z,up.x,up.y,up.z,
                 (alongX?focus.sizeZ()*sz:focus.sizeX()*sx)*.5,focus.sizeY()*sy*.5,(alongX?focus.sizeX()*sx:focus.sizeZ()*sz)*.5,
-                distanceScale,orbit,65);
+                distanceScale,orbit,ObserverRig.DEFAULT_FOV_DEGREES);
         if(view==ObserverView.ORBIT) {
             if(playing&&!orbitDrag) orbit=ObserverRig.wrapDegrees(orbit+dt*8);
             double flat=Math.hypot(camera.x(),camera.z()),a=Math.toRadians(elevation);
             camera=new ObserverPose(camera.x()*Math.cos(a),flat*Math.sin(a),camera.z()*Math.cos(a),0,0,0,0);
+            // Changing elevation after framing can re-enter a tall/rolled hull at close zoom.
+            Vector3f local=new Matrix3f(lastSelected.axes()).invert().transform(new Vector3f((float)camera.x(),(float)camera.y(),(float)camera.z()));
+            double exterior=ObserverCameraMath.exteriorScale(local.x,local.y,local.z,
+                    focus.sizeX()*.5+ObserverRig.MIN_HULL_CLEARANCE/sx,
+                    focus.sizeY()*.5+ObserverRig.MIN_HULL_CLEARANCE/sy,
+                    focus.sizeZ()*.5+ObserverRig.MIN_HULL_CLEARANCE/sz,0);
+            if(Double.isFinite(exterior)&&exterior>1)
+                camera=new ObserverPose(camera.x()*exterior,camera.y()*exterior,camera.z()*exterior,0,0,0,0);
         }
         Matrix4f viewing=new Matrix4f().lookAt((float)camera.x(),(float)camera.y(),(float)camera.z(),
                 (float)camera.lookX(),(float)camera.lookY(),(float)camera.lookZ(),0,1,0);
         if(camera.rollDegrees()!=0)viewing.rotateLocalZ((float)Math.toRadians(-camera.rollDegrees()));
         int sw=sceneWidth()-8,sh=sceneBottom()-sceneTop();
         float far=(float)Math.max(20000,Math.max(focus.sizeX(),Math.max(focus.sizeY(),focus.sizeZ()))*30);
-        Matrix4f projection=new Matrix4f().perspective((float)Math.toRadians(65),(float)sw/sh,.08f,far);
+        Matrix4f projection=new Matrix4f().perspective((float)Math.toRadians(fov),(float)sw/sh,.08f,far);
         Matrix4f combined=new Matrix4f(projection).mul(viewing);
         markers.clear();labels.clear();
         try(ReplayMeshesState ignored=new ReplayMeshesState()) {
@@ -314,7 +323,7 @@ public final class ReplayScreen extends Screen {
     }
     @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy) {
         if(timelineDrag&&button==0) { timelineSeek(x);return true; }
-        if(orbitDrag&&button==2) { orbit=ObserverRig.wrapDegrees(orbit+dx*.45);elevation=Math.max(-65,Math.min(75,elevation+dy*.35));return true; }
+        if(orbitDrag&&button==2) { orbit=ObserverRig.wrapDegrees(orbit+dx*.45);elevation=Math.max(-ObserverCameraMath.MAX_PITCH,Math.min(ObserverCameraMath.MAX_PITCH,elevation+dy*.35));return true; }
         return super.mouseDragged(x,y,button,dx,dy);
     }
     @Override public boolean mouseReleased(double x,double y,int button) {
@@ -323,7 +332,11 @@ public final class ReplayScreen extends Screen {
         return super.mouseReleased(x,y,button);
     }
     @Override public boolean mouseScrolled(double x,double y,double delta) {
-        if(insideScene(x,y)) { distanceScale=Math.max(.35,Math.min(6,distanceScale*Math.pow(.88,delta)));return true; }
+        if(insideScene(x,y)) {
+            if(hasControlDown()) fov=Math.max(ObserverRig.MIN_FOV_DEGREES,Math.min(ObserverRig.MAX_FOV_DEGREES,fov-delta*3));
+            else distanceScale=Math.max(ObserverRig.MIN_DISTANCE_SCALE,Math.min(ObserverRig.MAX_DISTANCE_SCALE,distanceScale*Math.pow(.88,delta)));
+            return true;
+        }
         return super.mouseScrolled(x,y,delta);
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
@@ -332,6 +345,7 @@ public final class ReplayScreen extends Screen {
             return true;
         }
         if(key==GLFW.GLFW_KEY_SPACE) { togglePlay();return true; }
+        if(key==GLFW.GLFW_KEY_0) { distanceScale=1;fov=ObserverRig.DEFAULT_FOV_DEGREES;orbit=0;elevation=14;return true; }
         if(key==GLFW.GLFW_KEY_LEFT) { seek(time-5000);return true; }
         if(key==GLFW.GLFW_KEY_RIGHT) { seek(time+5000);return true; }
         if(key==GLFW.GLFW_KEY_LEFT_BRACKET) { page=Math.max(0,page-1);return true; }

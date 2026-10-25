@@ -51,7 +51,7 @@ public final class NukeSirenSound extends AbstractTickableSoundInstance {
         double now = ContestHud.now();
         if (fading) {
             double k = 1 - (now - fadeFrom) / FADE_OUT;
-            if (k <= 0) { stop(); return; }
+            if (k <= 0) { super.stop(); return; }
             volume = (float) (VOLUME * k);
             return;
         }
@@ -64,7 +64,7 @@ public final class NukeSirenSound extends AbstractTickableSoundInstance {
 
     /** Start the five towers round (cx, cy, cz) for site id; offset s skips into the wind-up (0 from the top). */
     static void start(double cx, double cy, double cz, int site, double offset) {
-        stop();
+        stopAll();
         Minecraft mc = Minecraft.getInstance();
         double now = ContestHud.now(), turn = Math.floorMod(site * 47, 360);
         double px = mc.player != null ? mc.player.getX() : cx, py = mc.player != null ? mc.player.getY() : cy, pz = mc.player != null ? mc.player.getZ() : cz;
@@ -89,7 +89,7 @@ public final class NukeSirenSound extends AbstractTickableSoundInstance {
     }
 
     /** Every tower off now (a detonation, the mission gone, logout). */
-    static void stop() {
+    static void stopAll() {
         Minecraft mc = Minecraft.getInstance();
         for (NukeSirenTower t : towers) if (t.playing != null) mc.getSoundManager().stop(t.playing);
         towers = new NukeSirenTower[0];
