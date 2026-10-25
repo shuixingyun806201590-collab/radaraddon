@@ -16,6 +16,8 @@
 
 - [TK-005](TK-005-nested-contraption.md)：多级转台/嵌套 Create 结构（转台、以后的塔吊）；子转台客户端不转、异轴碰撞错位、拆装错位、读档丢参数、俯仰反号；源码+代数测试已过，实机待验。
 
+- [TK-006](TK-006-taov-ai-flight-control.md)：TAOV AI/飞控（池船体、AI_INFO 蓝图名、同队不打、接管与单位、虚空挂架 vs 实体）；知识卡，TAOV 内部待反编译。
+
 ## 待迁移（先读现有经验；下次碰到时升级成技术卡）
 - 类加载崩溃 `ClassNotFoundException` / 同名 jar 运行中被覆盖 → [运行边界](../lessons/runtime-boundaries.md)、[复测卡](../../docs/ai/tasks/2026-10-14-stability-classload.md)
 - 网络包编号超 256 → [网络容量](../lessons/network-capacity.md)
