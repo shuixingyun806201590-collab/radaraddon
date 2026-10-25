@@ -30,6 +30,9 @@ public class ArmmissiletansheRenderer extends EntityRenderer<ArmmissiletansheEnt
 		poseStack.pushPose();
 		poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, entityIn.yRotO, entityIn.getYRot()) - 90));
 		poseStack.mulPose(Axis.ZP.rotationDegrees(90 + Mth.lerp(partialTicks, entityIn.xRotO, entityIn.getXRot())));
+		// Exterior scale from tools/ai/bread_scale/catalog.py; launch origin stays unchanged.
+		poseStack.translate(-0.000121147, -0.000000916, 0.000121773);
+		poseStack.scale(1.388532608f, 1.388532608f, 1.388532608f);
 		model.renderToBuffer(poseStack, vb, packedLightIn, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
 		poseStack.popPose();
 		super.render(entityIn, entityYaw, partialTicks, poseStack, bufferIn, packedLightIn);

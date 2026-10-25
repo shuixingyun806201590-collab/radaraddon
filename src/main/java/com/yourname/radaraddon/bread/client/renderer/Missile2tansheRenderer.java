@@ -27,6 +27,9 @@ public class Missile2tansheRenderer extends EntityRenderer<Missile2tansheEntity>
 		VertexConsumer vb = bufferIn.getBuffer(RenderType.entityCutout(this.getTextureLocation(entityIn)));
 		poseStack.pushPose();
 		AamMissileRender.applyPose(poseStack, entityIn, partialTicks);
+		// Exterior scale from tools/ai/bread_scale/catalog.py; launch origin stays unchanged.
+		poseStack.translate(0.000000777, 0.003437390, 0.024063215);
+		poseStack.scale(1.219999440f, 1.219999440f, 1.219999440f);
 		model.renderToBuffer(poseStack, vb, packedLightIn, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
 		poseStack.popPose();
 		super.render(entityIn, entityYaw, partialTicks, poseStack, bufferIn, packedLightIn);
