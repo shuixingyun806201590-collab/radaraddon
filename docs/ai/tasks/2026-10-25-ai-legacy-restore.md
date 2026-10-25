@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：进行中（1a、2+3 已推；1b/1c 待做）
+- 状态：待审（1a、2+3、1b/1c 均已推；运行待验）
 - 来源：紧急 bug（用户 10-25："分层升级 不影响之前的ai载具…之前的ai是基本上能用的…别乱猜什么挂架"；基线拍板"10-18 之前（虚空挂架）"；王牌拍板"改成指令短时间让他们有仇恨"）
 - 执行：Claude Opus 5.5 / 高（写卡人兼执行）；允许替代：无
 - 准入：能推送 GitHub、能用 `git show` 取旧版本原文
@@ -50,6 +50,8 @@
 - 1a（Opus 10-25）：编译通过（同上口径）；测试见第 4 段，Linux 下均通过（R2/联合/学习测试用 Linux JDK 垫片跑）；`test_acm_r2_fire_gate`/`shot_receipts`/`taov_guns`、`test_ds_v2_weapon_review`、`test_ds_learning_ghost`/`weapon`、`test_eo_ai_spawn` 在未改的 `c1bb5e1c` 上同样编译失败（桩过期，非本卡引入）。运行待验。
 
 - 2+3（Opus 10-25）：`test_ai_feud` 编译并运行真实 `AiFeud`/`AiFeudPair`（18 条运行断言 + 6 条接线检查）；去掉维度判断的变异 → FAIL。回归同上全部通过，另加 `test_iff_registry`、`test_tactical`、`test_ai_rwr_sense`、`test_campaign_air_defence`。运行待验。
+
+- 1b/1c（Opus 10-25）：`AiHeliAgmLegacy`/`AiHeliGunLegacy`（`8eb16ce7^` 整类原文，只改类名）由 FighterAirPilot 按虚空/实体选；`AiMissileShip.fireOneLegacy`/`throwSmokeLegacy`（原文，仅接每世界记忆与 `hintPos(level,…)`）；`deadlystrike/DsFireGateLegacy`（`ce02f963^` 的 spawnAgm/noseLaunch/spawnLittleBomb/spawnJdam2/spawnArm 与空投鱼雷、MK62 原文），图路径轰炸/攻击在实体挂架失败后才调用；`DsFireGate` 未改。`test_ai_legacy_restore` 37 条通过，改 noseLaunch 一个数 → FAIL。回归同上通过。运行待验。
 
 ## 7 风险与未知
 - ACM 在 10-18 前机炮也是虚空；本卡按已批方案让 ACM 保持实体（用户未开 `/radar_acm`，默认关）。

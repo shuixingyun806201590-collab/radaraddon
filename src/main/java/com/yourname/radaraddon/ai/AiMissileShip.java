@@ -313,8 +313,172 @@ public final class AiMissileShip {
 		return best;
 	}
 
+	/** Before 10-18 (8eb16ce7^ fireOne, verbatim but for the per-world memory): the ship's own groundmissile_1, no VLS cell needed. */
+	private static boolean fireOneLegacy(ServerLevel level, VsShipCache.CachedShip ship, Vec3 origin,
+								   BlockPos hint, long tgtId, int salvoIdx) {
+		Object vs = VS2ReflectionHelper.getLoadedShipById(level, ship.id());
+		if (vs == null) {
+			vs = VS2ReflectionHelper.getShipById(level, ship.id());
+		}
+		Vec3 tgt = VsShipCache.get(level, tgtId).map(VsShipCache.CachedShip::pos).orElse(null);
+		if (tgt == null) {
+			Object tship = VS2ReflectionHelper.getShipById(level, tgtId);
+			tgt = tship == null ? null : VS2ReflectionHelper.getShipPos(tship);
+		}
+		if (origin == null || tgt == null) {
+			return false;
+		}
+		AABB box = vs == null ? null : VS2ReflectionHelper.getShipAABB(vs);
+		double top = box != null ? box.maxY + 2.0 : origin.y + 8.0;
+		Vec3 to = new Vec3(tgt.x - origin.x, 0.0, tgt.z - origin.z);
+		if (to.lengthSqr() < 1.0e-8) {
+			to = new Vec3(0.0, 0.0, 1.0);
+		} else {
+			to = to.normalize();
+		}
+		Vec3 right = new Vec3(-to.z, 0.0, to.x);
+		Vec3 want = new Vec3(origin.x, top, origin.z)
+				.add(right.scale((salvoIdx - 1) * 3.0))
+				.add(to.scale(2.0));
+		Vec3 up = new Vec3(0.0, 1.0, 0.0);
+		Vec3 spawn = VS2ReflectionHelper.ejectOutsideShipWorld(level, want, up);
+		Vec3 dir = up.add(to.scale(0.22)).normalize();
+		long shot = 0L;
+		boolean added = false;
+		DsLaunchContext.begin(tgtId, false);
+		try {
+			Projectile spawned = McreatorArrow.of(
+					new GroundmissiletansheEntity(MianbaosModernwarfareModEntities.GROUNDMISSILETANSHE.get(), level),
+					5, 1);
+			spawned.setPos(spawn.x, spawn.y, spawn.z);
+			spawned.shoot(dir.x, dir.y, dir.z, 2.0f, 0.0f);
+			BvrShotWindow.lookAlong(spawned, dir);
+			if (spawned instanceof AbstractArrow arrow) {
+				arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+				arrow.setNoGravity(true);
+			}
+			CompoundTag nbt = spawned.getPersistentData();
+			nbt.putBoolean("ai_controlled", true);
+			nbt.putLong("ai_target_ship", tgtId);
+			nbt.putLong("target_ship", tgtId);
+			nbt.putLong("radaraddon_host_ship", ship.id());
+			nbt.putString("radaraddon_guidance", "PROPORTIONAL");
+			nbt.putBoolean("radaraddon_guided", true);
+			nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.VLS_POWER);
+			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", true);
+			nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", false);
+			nbt.putInt(VlsFlight.NBT_FUEL, 100);
+			nbt.putDouble(VlsFlight.NBT_MAX_FLY, CombatRangeConfig.VLS_HE_FLY);
+			nbt.putDouble("target_x", tgt.x);
+			nbt.putDouble("target_y", tgt.y);
+			nbt.putDouble("target_z", tgt.z);
+			nbt.putDouble("x_target", tgt.x);
+			nbt.putDouble("y_target", tgt.y);
+			nbt.putDouble("z_target", tgt.z);
+			RackVsLaunch.stampShipVelocityBeforeSpawn(spawned, level, hint);
+			var lease = DsLearnPilot.lease(level, ship.id());
+			if (lease == null) {
+				lease = DsLearnPilot.attach(level, ship.id(), level.getGameTime());
+				AiMissileShipMem owner = memory(level).get(ship.id());
+				if (lease != null && owner != null) owner.learnLease = lease;
+			}
+			shot = DsLearnGuide.reserve(lease, level.getGameTime(), DsLearnGuide.PROPORTIONAL, tgtId, "xgetl-vls", ship.id(), origin.distanceTo(tgt));
+			added = level.addFreshEntity(spawned);
+			if (!added) {
+				DsLearnGuide.abandon(shot);
+				return false;
+			}
+			if (shot > 0L && DsLearnGuide.confirm(shot, spawned.getUUID())) {
+				com.yourname.radaraddon.deadlystrike.DsLearnHits.stamp(spawned, shot);
+			}
+			DsLaunchContext.stampIfPending(spawned);
+			var owned = DsLearnTrace.of(lease);
+			int generation = owned == null ? 0 : owned.generation;
+			if (shot <= 0L || DsLearnGuide.support(shot, DsLearnGuide.PROPORTIONAL, tgtId, ship.id(), generation, level.getGameTime())) {
+				MissileGuidanceSystem.register(spawned, tgtId);
+			}
+			PendingPgBind.onSpawned(spawned);
+			VlsFlight.leaveTube(spawned, new RackLaunchSpawn(spawn.x, spawn.y, spawn.z, dir.x, dir.y, dir.z));
+			level.playSound(null, spawn.x, spawn.y, spawn.z,
+					MianbaosModernwarfareModSounds.MISSILELAUNCH.get(), SoundSource.NEUTRAL, 12.0f, 0.8f);
+			return true;
+		} catch (Throwable t) {
+			if (!added) DsLearnGuide.abandon(shot);
+			return added;
+		} finally {
+			DsLaunchContext.end();
+		}
+	}
+
+	/** Before 10-18 (8eb16ce7^ throwSmoke, verbatim but for hintPos(level, …)): ten smoke grenades fanned at the player. */
+	private static int throwSmokeLegacy(ServerLevel level, VsShipCache.CachedShip ship, Vec3 origin, Vec3 player) {
+		Object vs = VS2ReflectionHelper.getLoadedShipById(level, ship.id());
+		if (vs == null) {
+			vs = VS2ReflectionHelper.getShipById(level, ship.id());
+		}
+		AABB box = vs == null ? null : VS2ReflectionHelper.getShipAABB(vs);
+		double hull = 24.0;
+		if (box != null) {
+			hull = Math.max(box.getXsize(), box.getZsize());
+		} else {
+			hull = Math.max(ship.dx(), ship.dz());
+		}
+		double horiz = hypot(origin, player);
+		if (horiz < 8.0) {
+			horiz = 8.0;
+		}
+		Vec3 to = new Vec3(player.x - origin.x, 0.0, player.z - origin.z).normalize();
+		double spread = Math.atan2(hull * 0.45, horiz);
+		if (spread < Math.toRadians(10.0)) {
+			spread = Math.toRadians(10.0);
+		}
+		if (spread > Math.toRadians(42.0)) {
+			spread = Math.toRadians(42.0);
+		}
+		double top = box != null ? box.maxY + 1.5 : origin.y + 6.0;
+		Vec3 deck = VS2ReflectionHelper.ejectOutsideShipWorld(level,
+				new Vec3(origin.x, top, origin.z).add(to.scale(2.0)), to.add(0.0, 0.45, 0.0));
+		float speed = (float) Math.max(2.4, Math.min(5.2, 0.22 * Math.sqrt(horiz)));
+		int life = Math.max(40, Math.min(100, (int) (horiz / (speed * 0.72)) + 12));
+		int n = 0;
+		BlockPos hint = hintPos(level, ship.id(), origin);
+		level.playSound(null, deck.x, deck.y, deck.z,
+				MianbaosModernwarfareModSounds.SMOKELAUNCHER.get(), SoundSource.BLOCKS, 4.0f, 1.0f);
+		for (int i = 0; i < SMOKE_COUNT; i++) {
+			double t = SMOKE_COUNT == 1 ? 0.0 : (i / (double) (SMOKE_COUNT - 1)) * 2.0 - 1.0;
+			double yaw = t * spread;
+			double cos = Math.cos(yaw);
+			double sin = Math.sin(yaw);
+			double fx = to.x * cos - to.z * sin;
+			double fz = to.x * sin + to.z * cos;
+			double pitch = 0.32 + horiz / 900.0;
+			Vec3 dir = new Vec3(fx, pitch, fz).normalize();
+			try {
+				AbstractArrow grenade = new SmokelauncherammogoEntity(
+						MianbaosModernwarfareModEntities.SMOKELAUNCHERAMMOGO.get(), level);
+				grenade.setBaseDamage(0);
+				grenade.setKnockback(0);
+				grenade.setSilent(true);
+				grenade.pickup = AbstractArrow.Pickup.DISALLOWED;
+				grenade.setPos(deck.x, deck.y, deck.z);
+				grenade.shoot(dir.x, dir.y, dir.z, speed, 0.8f);
+				if (dir.lengthSqr() > 1.0e-8) {
+					AamDropSafe.setLaunchDir(grenade, dir);
+				}
+				grenade.getPersistentData().putInt("ai_smoke_life", life);
+				BreadMissileVsSafety.rememberLaunchContextAt(grenade, hint);
+				BreadMissileVsSafety.applyLaunchInertiaNow(grenade);
+				level.addFreshEntity(grenade);
+				n++;
+			} catch (Throwable ignored) {
+			}
+		}
+		return n;
+	}
+
 	private static boolean fireOne(ServerLevel level, VsShipCache.CachedShip ship, Vec3 origin,
             BlockPos hint, long target, int salvoIdx) {
+        if (AiWeaponMode.legacyVirtual(level, ship.id())) return fireOneLegacy(level, ship, origin, hint, target, salvoIdx);
         boolean fired = com.yourname.radaraddon.deadlystrike.DsFireGate.trySurfaceMissile(level, hint, target);
         AiMissileShipMem owner = memory(level).get(ship.id());
         if (owner != null) owner.learnLease = DsLearnPilot.lease(level, ship.id());
@@ -322,6 +486,7 @@ public final class AiMissileShip {
     }
 
     private static int throwSmoke(ServerLevel level, VsShipCache.CachedShip ship, Vec3 origin, Vec3 player) {
+        if (AiWeaponMode.legacyVirtual(level, ship.id())) return throwSmokeLegacy(level, ship, origin, player);
         boolean fired = com.yourname.radaraddon.deadlystrike.DsFireGate.trySmoke(level, hintPos(level, ship.id(), origin));
         AiMissileShipMem owner = memory(level).get(ship.id());
         if (owner != null) owner.learnLease = DsLearnPilot.lease(level, ship.id());

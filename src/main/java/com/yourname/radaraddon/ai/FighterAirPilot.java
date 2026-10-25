@@ -302,6 +302,9 @@ public final class FighterAirPilot {
 	private boolean legacyWeapons;
 	private final AiHeliGun heliGun = new AiHeliGun();
 	private final AiHeliAgm heliAgm = new AiHeliAgm();
+	/** Virtual-mode helicopter weapons (8eb16ce7^ code): 16 laser AGMs, unlimited gun rounds from the taov guns. */
+	private final AiHeliGunLegacy heliGunLegacy = new AiHeliGunLegacy();
+	private final AiHeliAgmLegacy heliAgmLegacy = new AiHeliAgmLegacy();
 	private boolean noseGunPulse;
 	private boolean heliGunPulse;
 	private long learnShipId;
@@ -332,6 +335,7 @@ public final class FighterAirPilot {
 		noseGunPulse = false;
 		if (!heliGunPulse) {
 			heliGun.rest();
+			heliGunLegacy.rest();
 		}
 		heliGunPulse = false;
 		boolean virtual = AiWeaponMode.legacyVirtual(sl, myId);
@@ -1028,6 +1032,7 @@ public final class FighterAirPilot {
 			if (graphHeliAgm && !heliAgmLoaded) {
 				heliAgmLoaded = true;
 				heliAgm.reset();
+				heliAgmLegacy.reset();
 			}
 		}
         if (!legacyWeapons) {
@@ -1618,6 +1623,10 @@ public final class FighterAirPilot {
 			return;
 		}
 		roundsLeft--;
+	}
+
+	private int heliAgmAmmo(ServerLevel sl, long myId) {
+		return legacyWeapons ? heliAgmLegacy.ammo() : heliAgm.ammo(sl, myId);
 	}
 
 	private void weaponsVirtual(boolean on) {
@@ -2498,6 +2507,7 @@ public final class FighterAirPilot {
 		if (graphHeliAgm && !heliAgmLoaded) {
 			heliAgmLoaded = true;
 			heliAgm.reset();
+			heliAgmLegacy.reset();
 		}
 		bomberRun = false;
 		graphTailGun = false;
@@ -2538,7 +2548,7 @@ public final class FighterAirPilot {
 			heliRunOut = false;
 			heliRunMin = 1.0e9;
 		}
-		if (graphHeliAgm && heliAgm.ammo(sl, myId) > 0) {
+		if (graphHeliAgm && heliAgmAmmo(sl, myId) > 0) {
 			heliRun = false;
 			heliRunOut = false;
 			heliRunMin = 1.0e9;
@@ -3159,21 +3169,23 @@ public final class FighterAirPilot {
 			Vec3 own = origin(sl, worldPosition);
 			double horiz = own == null ? 999.0 : Math.hypot(tx - own.x, tz - own.z);
 			double nose = horizNose(ship, own);
-			if (graphHeliAgm && heliAgm.ammo(sl, myId) > 0) {
+			if (graphHeliAgm && heliAgmAmmo(sl, myId) > 0) {
 				boolean shoot = (graphKind == DsIntentKind.FIRE_FAR || graphKind == DsIntentKind.FIRE_GUN)
 						&& nose >= 0.0
 						&& horiz >= AiHeliAgm.MIN_HORIZ && horiz <= AiHeliAgm.MAX_HORIZ;
 				if (shoot) {
-					heliAgm.tick(sl, ship, worldPosition, myId, targetShipId, tx, tgtHullY, tz);
+					if (legacyWeapons) heliAgmLegacy.tick(sl, ship, worldPosition, myId, targetShipId, tx, tgtHullY, tz);
+					else heliAgm.tick(sl, ship, worldPosition, myId, targetShipId, tx, tgtHullY, tz);
 				}
 				return;
 			}
 			boolean shoot = graphKind == DsIntentKind.FIRE_GUN
 					|| (heliRun && graphKind != DsIntentKind.SEPARATE && horiz <= 220.0);
-			if (shoot && !heliJinkOn && nose >= 0.0 && horiz <= AiHeliGun.FIRE_HORIZ) {
+			if (shoot && !heliJinkOn && nose >= 0.0 && horiz <= (legacyWeapons ? AiHeliGunLegacy.FIRE_HORIZ : AiHeliGun.FIRE_HORIZ)) {
 				Object him = VS2ReflectionHelper.getShipById(sl, targetShipId);
 				Vec3 tv = him == null ? Vec3.ZERO : VS2ReflectionHelper.getShipVelocity(him);
-				heliGun.tick(sl, ship, myId, him, tv, tx, tgtHullY, tz);
+				if (legacyWeapons) heliGunLegacy.tick(sl, ship, myId, him, tv, tx, tgtHullY, tz);
+				else heliGun.tick(sl, ship, myId, him, tv, tx, tgtHullY, tz);
 				heliGunPulse = true;
 			}
 			return;
@@ -3327,7 +3339,7 @@ public final class FighterAirPilot {
 		if (fireR < AGM_FIRE_MIN || fireR > AGM_FIRE_MAX || fireNose < AGM_FIRE_NOSE) {
 			return;
 		}
-		if (DsFireGate.tryAgm(sl, worldPosition, targetShipId)) {
+		if (DsFireGate.tryAgm(sl, worldPosition, targetShipId) || legacyWeapons && com.yourname.radaraddon.deadlystrike.DsFireGateLegacy.agm(sl, worldPosition, targetShipId)) {
 			if (legacyWeapons) roundsLeft--;
 			else refreshPhysicalStock(sl, myId);
 			dryTicks = 0;
@@ -3490,7 +3502,8 @@ public final class FighterAirPilot {
 			// #endregion
 			return;
 		}
-		if (!DsFireGate.tryAiArm(sl, worldPosition, targetShipId > 0L ? targetShipId : 0L, armEmitter)) {
+		if (!DsFireGate.tryAiArm(sl, worldPosition, targetShipId > 0L ? targetShipId : 0L, armEmitter)
+				&& !(legacyWeapons && com.yourname.radaraddon.deadlystrike.DsFireGateLegacy.arm(sl, worldPosition, targetShipId > 0L ? targetShipId : 0L, armEmitter))) {
 			// #region agent log
 			try {
 				if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
@@ -3553,7 +3566,8 @@ public final class FighterAirPilot {
 			int step = MINE_SALVO - bombSalvoLeft;
 			ox += 12.0 * step;
 		}
-		if (!DsFireGate.tryAiAirMine(sl, worldPosition, ox, oz, targetShipId)) {
+		if (!DsFireGate.tryAiAirMine(sl, worldPosition, ox, oz, targetShipId)
+				&& !(legacyWeapons && com.yourname.radaraddon.deadlystrike.DsFireGateLegacy.airMine(sl, worldPosition, ox, oz, targetShipId))) {
 			return;
 		}
 		if (bombSalvoLeft == 0) {
@@ -3974,7 +3988,8 @@ public final class FighterAirPilot {
 		if (shipPos != null) {
 			aim = shipPos;
 		}
-		if (!DsFireGate.tryAiJdam(sl, worldPosition, targetShipId, aim)) {
+		if (!DsFireGate.tryAiJdam(sl, worldPosition, targetShipId, aim)
+				&& !(legacyWeapons && com.yourname.radaraddon.deadlystrike.DsFireGateLegacy.jdam(sl, worldPosition, targetShipId, aim))) {
 			return;
 		}
 		if (starting) {
@@ -3999,7 +4014,8 @@ public final class FighterAirPilot {
 			bombSalvoCool--;
 			return;
 		}
-		if (!DsFireGate.tryAirTorpedo(sl, worldPosition, targetShipId)) {
+		if (!DsFireGate.tryAirTorpedo(sl, worldPosition, targetShipId)
+				&& !(legacyWeapons && com.yourname.radaraddon.deadlystrike.DsFireGateLegacy.airTorpedo(sl, worldPosition, targetShipId))) {
 			return;
 		}
 		if (bombSalvoLeft == 0) {
@@ -4034,7 +4050,8 @@ public final class FighterAirPilot {
 				return;
 			}
 		}
-		if (!DsFireGate.tryLittleBomb(sl, worldPosition, bombTarget)) {
+		if (!DsFireGate.tryLittleBomb(sl, worldPosition, bombTarget)
+				&& !(legacyWeapons && com.yourname.radaraddon.deadlystrike.DsFireGateLegacy.littleBomb(sl, worldPosition))) {
 			return;
 		}
 		if (starting) {
