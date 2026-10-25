@@ -10,18 +10,22 @@ import com.yourname.radaraddon.compat.taov.TaovFlightEnvelope;
  * <ol>
  * <li>FLOOR: about to hit the ground (now or within FLOOR_LOOK s) - wings level, climb.</li>
  * <li>DEFEND_MISSILE: a missile arrives within DEFEND_TTI s - beam it (90 degrees off its line), dive if high, flares inside FLARE_TTI.</li>
+ * <li>SEPARATE from any other hull (wingman, parked hull) closer than MIN_CLEAR of air between the hulls and closing.</li>
  * <li>PATROL: no target - orbit the first position seen at patrol height.</li>
  * <li>EXTEND: unload and run (after SEPARATE, when slow, or out to DEFEND_GUN_RANGE + 100 m when a break did not shake an attacker
  * within BREAK_MAX s).</li>
  * <li>DEFEND_GUNS: a fighter close behind with its nose on us - break turn into it.</li>
  * <li>CRANK: after a radar shot fly CRANK_DEG off the line of sight.</li>
  * <li>Beyond WVR: INTERCEPT on a collision course with height advantage. Inside: SEPARATE (too close), EXTEND (slow, target off the
- * nose), YOYO (closing fast inside our turn circle: aim behind and above it), GUNS (close, nose near; speed holds GUN_HOLD m behind),
- * LAG (far off the nose, inside two turn radii), else LEAD pursuit. SEPARATE only while closing inside MIN_SEP (or inside half of it):
+ * nose), YOYO (closing fast inside our turn circle: aim behind and above it), GUNS (close, nose near; speed holds GUN_HOLD_CLEAR m of air
+ * behind it, user 10-25 "在机炮使用下80m左右最好"),
+ * LAG (far off the nose, inside two turn radii), else LEAD pursuit. Spacing is the air between the hulls (centre distance minus
+ * TacPicture.bodyGap). SEPARATE only while closing inside MIN_CLEAR + closing speed x SEP_LEAD (or inside half of MIN_CLEAR):
  * away and to the side, then SEP_EXTEND s of EXTEND before turning back in.</li>
  * </ol>
  * Weapons are decided apart from steering, from the current nose: radar missile in [FAR_MIN, FAR_MAX] inside FAR_CONE, heat missile in
- * [CLOSE_MIN, CLOSE_MAX] inside CLOSE_CONE at aircraft, gun inside GUN_MAX when the lead point is inside GUN_CONE.
+ * [CLOSE_MIN, CLOSE_MAX] inside CLOSE_CONE at aircraft, gun with GUN_MIN_CLEAR..GUN_FIRE_CLEAR m between the hulls when the lead point is
+ * inside GUN_CONE.
  * <p>Speed: TAOV caps the turn rate by (forward speed / (0.75 x commanded speed))^2 (TaovFlightEnvelope), so while turning the
  * commanded speed never exceeds forward speed / 0.75 (full caps); otherwise in [cruise x 0.55, cruise + SPEED_MAX_ADD].
  */
@@ -36,7 +40,8 @@ public final class TacPlanner {
 	static final double FAR_MIN = 800, FAR_MAX = 2200, FAR_CONE = 25 * DEG, FAR_GAP = 8, CRANK_DEG = 50 * DEG, CRANK_TIME = 6;
 	static final double CLOSE_MIN = 85, CLOSE_MAX = 800, CLOSE_CONE = 18 * DEG, CLOSE_GAP = 4;
 	static final double GUN_MAX = 320, GUN_CONE = 6 * DEG, BULLET = 280, BULLET_DROP = 10, TOF_MAX = 1.0;
-	static final double WVR = 1300, MIN_SEP = 70, SEP_EXTEND = 3, GUN_HOLD = 120, ALT_ADV = 120, LEAD_MAX = 2.0, LAG_S = 1.0, INTERCEPT_MAX_S = 20;
+	static final double GUN_MIN_CLEAR = 25, GUN_FIRE_CLEAR = 150, SEP_LEAD = 1.0;
+	static final double WVR = 1300, MIN_CLEAR = 40, SEP_EXTEND = 3, GUN_HOLD_CLEAR = 80, ALT_ADV = 120, LEAD_MAX = 2.0, LAG_S = 1.0, INTERCEPT_MAX_S = 20;
 	static final double OVERSHOOT_VC = 35, SLOW = 0.6, EXTEND_TIME = 6, EXTEND_MAX = 20, BREAK_MAX = 5;
 	static final double DEFEND_GUN_RANGE = 900, DEFEND_GUN_ATA = 110 * DEG, DEFEND_GUN_NOSE = 25 * DEG;
 	static final double SPEED_MAX_ADD = 25, SPEED_MIN_K = 0.55, TURN_ANGLE = 20 * DEG, CLIMB_MAX = 0.35;
@@ -90,6 +95,20 @@ public final class TacPlanner {
 			c.flare = flare;
 			return c;
 		}
+		// 2b any other hull too close (wingman, parked hull): away from it before anything else
+		if (p.hasNear) {
+			TacV nrel = p.npos.sub(p.pos);
+			double clear = nrel.len() - p.nearGap, nvc = -p.nvel.sub(p.vel).dot(nrel.unit());
+			if (clear < MIN_CLEAR + Math.max(0, nvc) * SEP_LEAD && (nvc > 1 || clear < MIN_CLEAR * 0.5)) {
+				TacV away = p.pos.sub(p.npos).flat().unit(), side = nrel.flat().unit().yaw(90 * DEG);
+				if (side.dot(nose) < 0) side = side.scale(-1);
+				if (away.len() < 0.5) away = side;
+				TacCommand c = new TacCommand(TacMode.SEPARATE, away.add(side).add(new TacV(0, 0.3, 0)).unit(), cruise,
+						"邻机只隔 " + Math.round(clear) + " m，避让");
+				c.flare = flare;
+				return c;
+			}
+		}
 		// 3 no target
 		if (!p.hasTarget) {
 			TacV to = m.anchor.sub(p.pos).flat();
@@ -126,7 +145,8 @@ public final class TacPlanner {
 			m.lastClose = p.t;
 			m.shotsClose++;
 		}
-		if (p.gun && r < GUN_MAX && nose.angle(gunAim.sub(p.pos)) < GUN_CONE) fireGun = true;
+		double gap = r - p.bodyGap;
+		if (p.gun && r < GUN_MAX && gap > GUN_MIN_CLEAR && gap < GUN_FIRE_CLEAR && nose.angle(gunAim.sub(p.pos)) < GUN_CONE) fireGun = true;
 		TacCommand c = steer(p, m, nose, los, losU, r, ata, tSpeed, vc, tna, speedNow, cruise, vmax, radius, gunAim);
 		c.fireFar = fireFar;
 		c.fireClose = fireClose;
@@ -172,13 +192,14 @@ public final class TacPlanner {
 			d = new TacV(d.x, clamp(d.y, -CLIMB_MAX, CLIMB_MAX), d.z).unit();
 			return new TacCommand(TacMode.INTERCEPT, d, vmax, "拦截 " + Math.round(r) + " m");
 		}
-		if (r < MIN_SEP && (vc > 3 || r < MIN_SEP * 0.5)) {
+		double clear = r - p.bodyGap;
+		if (clear < MIN_CLEAR + Math.max(0, vc) * SEP_LEAD && (vc > 3 || clear < MIN_CLEAR * 0.5)) {
 			TacV side = losU.flat().unit().yaw(90 * DEG);
 			if (side.dot(nose) < 0) side = side.scale(-1);
 			TacV away = p.pos.sub(p.tpos).flat().unit();
 			if (away.len() < 0.5) away = side;
 			m.extendUntil = p.t + SEP_EXTEND;
-			return new TacCommand(TacMode.SEPARATE, away.add(side).add(new TacV(0, 0.3, 0)).unit(), vmax, "太近 " + Math.round(r) + " m，侧向拉开");
+			return new TacCommand(TacMode.SEPARATE, away.add(side).add(new TacV(0, 0.3, 0)).unit(), vmax, "机身只隔 " + Math.round(clear) + " m，侧向拉开");
 		}
 		if (speedNow < SLOW * cruise && ata > 45 * DEG) {
 			m.extendUntil = p.t + EXTEND_TIME;
@@ -191,8 +212,8 @@ public final class TacPlanner {
 					"接近 " + Math.round(vc) + " m/s，防冲前");
 		}
 		if (r < GUN_MAX * 1.5 && ata < 30 * DEG) {
-			TacCommand c = new TacCommand(TacMode.GUNS, gunAim.sub(p.pos).unit(), clamp(tSpeed + clamp((r - GUN_HOLD) / 10, -10, 8), cruise * 0.7, vmax),
-					"机炮瞄准 " + Math.round(r) + " m");
+			TacCommand c = new TacCommand(TacMode.GUNS, gunAim.sub(p.pos).unit(), clamp(tSpeed + clamp((clear - GUN_HOLD_CLEAR) / 10, -10, 20), cruise * 0.7, vmax),
+					"机炮瞄准，机身相隔 " + Math.round(clear) + " m");
 			c.gunAim = gunAim;
 			return c;
 		}

@@ -47,7 +47,8 @@ def javac():
 
 MODES = ["PATROL", "INTERCEPT", "CRANK", "MERGE", "LEAD", "LAG", "YOYO", "GUNS", "EXTEND", "SEPARATE", "DEFEND_MISSILE", "DEFEND_GUNS", "FLOOR"]
 PIC = ["t", "px", "py", "pz", "vx", "vy", "vz", "nx", "ny", "nz", "agl", "aglAhead", "maxPitch", "maxYaw", "maxTwist", "cruise", "hasTarget",
-       "tx", "ty", "tz", "tvx", "tvy", "tvz", "targetAir", "hasThreat", "mx", "my", "mz", "mvx", "mvy", "mvz", "far", "close", "gun"]
+       "tx", "ty", "tz", "tvx", "tvy", "tvz", "targetAir", "hasThreat", "mx", "my", "mz", "mvx", "mvy", "mvz", "far", "close", "gun",
+       "bodyGap", "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap"]
 MEM = ["mode", "modeSince", "lastFar", "lastClose", "lastFlare", "crankUntil", "crankSide", "extendUntil", "extendTo", "anchorSet", "ax", "ay", "az", "lastTarget"]
 
 
@@ -82,7 +83,11 @@ def random_case(rng, i):
     mvel = [-mdir[k] * rng.uniform(150, 350) for k in range(3)]
     pic = [t] + pos + vel + nose + [agl, ahead, rng.choice([1.0, 0.05, 1.2, 2.0]), rng.choice([1.0, 2.4]), 8.0, rng.choice([48.0, 52.0, 72.0, 0.0]),
                                      1 if has_t else 0] + tpos + tvel + [1 if rng.random() < 0.8 else 0, 1 if has_m else 0] + mpos + mvel + [
-        rng.choice([0, 4]), rng.choice([0, 4]), 1 if rng.random() < 0.9 else 0]
+        rng.choice([0, 4]), rng.choice([0, 4]), 1 if rng.random() < 0.9 else 0, rng.choice([2.0, 30.0, 60.0])]
+    has_n = rng.random() < 0.3
+    ndir = unitv([rng.uniform(-1, 1), rng.uniform(-0.3, 0.3), rng.uniform(-1, 1)])
+    nd = rng.uniform(20, 150)
+    pic += [1 if has_n else 0] + [pos[k] + ndir[k] * nd for k in range(3)] + [rng.uniform(-60, 60) for _ in range(3)] + [rng.choice([24.0, 30.0])]
     mode = rng.choice(MODES)
     anchor = rng.random() < 0.7
     mem = [MODES.index(mode), t - rng.uniform(0, 10), t - rng.uniform(0, 20), t - rng.uniform(0, 10), t - rng.uniform(0, 3),
@@ -93,7 +98,8 @@ def random_case(rng, i):
 
 # targeted pictures: (name, picture overrides, memory overrides, expectation on the command)
 BASE = dict(t=100, px=0, py=500, pz=0, vx=0, vy=0, vz=48, nx=0, ny=0, nz=1, agl=500, aglAhead=500, maxPitch=1, maxYaw=1, maxTwist=8, cruise=48,
-            hasTarget=1, tx=0, ty=500, tz=1500, tvx=0, tvy=0, tvz=48, targetAir=1, hasThreat=0, mx=0, my=0, mz=0, mvx=0, mvy=0, mvz=0, far=4, close=4, gun=1)
+            hasTarget=1, tx=0, ty=500, tz=1500, tvx=0, tvy=0, tvz=48, targetAir=1, hasThreat=0, mx=0, my=0, mz=0, mvx=0, mvy=0, mvz=0, far=4, close=4, gun=1,
+            bodyGap=30, hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30)
 BMEM = dict(mode=0, modeSince=-1e9, lastFar=-1e9, lastClose=-1e9, lastFlare=-1e9, crankUntil=-1e9, crankSide=1, extendUntil=-1e9, extendTo=0,
             anchorSet=1, ax=0, ay=500, az=0, lastTarget=-1e9)
 TARGETED = [
@@ -109,18 +115,25 @@ TARGETED = [
      and 0.6 < abs(c["dir"][0]) / math.hypot(c["dir"][0], c["dir"][2]) < 0.9),
     ("heat shot", dict(tz=500), {}, lambda c: c["fireClose"] and not c["fireFar"]),
     ("no heat shot at a ship", dict(tz=500, targetAir=0), {}, lambda c: not c["fireClose"]),
-    ("guns", dict(tz=200, tvz=48), {}, lambda c: c["mode"] == "GUNS" and c["fireGun"]),
+    ("guns at 80 m between the hulls", dict(tz=110, tvz=48), {}, lambda c: c["mode"] == "GUNS" and c["fireGun"] and abs(c["speed"] - 48) < 1e-9),
+    ("guns hold 80 m: closes from 200 m", dict(tz=230, tvz=48), {}, lambda c: c["mode"] == "GUNS" and not c["fireGun"] and c["speed"] > 55),
+    ("guns hold 80 m: drops back from 50 m", dict(tz=80, tvz=48), {}, lambda c: c["mode"] == "GUNS" and c["speed"] < 48),
+    ("no guns with 20 m between the hulls", dict(tz=50, tvz=48), {}, lambda c: not c["fireGun"]),
     ("gun cone", dict(tx=120, tz=200), {}, lambda c: not c["fireGun"]),
     ("guns behind us", dict(tz=-400, tvz=60), {}, lambda c: c["mode"] == "DEFEND_GUNS" and abs(c["dir"][0]) > 0.9),
     ("break did not shake it", dict(tz=-400, tvz=60), dict(mode=MODES.index("DEFEND_GUNS"), modeSince=94), lambda c: c["mode"] == "EXTEND"
      and c["mem"]["extendTo"] == 1000 and c["dir"][2] > 0.9),
     ("defensive extend holds out to 1000 m", dict(tz=-700, tvz=40), dict(extendUntil=95, extendTo=1000), lambda c: c["mode"] == "EXTEND"),
     ("defensive extend done", dict(tz=-1100, tvz=40), dict(extendUntil=95, extendTo=1000), lambda c: c["mode"] != "EXTEND" and c["mem"]["extendTo"] == 0),
-    ("closing inside 70 m", dict(tz=50, tvz=20), {}, lambda c: c["mode"] == "SEPARATE" and c["mem"]["extendUntil"] == 103),
-    ("sitting 60 m behind, not closing", dict(tz=60, tvz=48), {}, lambda c: c["mode"] == "GUNS"),
+    ("closing, 30 m between the hulls", dict(tz=60, tvz=20), {}, lambda c: c["mode"] == "SEPARATE" and c["mem"]["extendUntil"] == 103),
+    ("same centres, big hulls: 15 m of air", dict(tz=75, tvz=40, bodyGap=60), {}, lambda c: c["mode"] == "SEPARATE"),
+    ("same centres, small hulls: 73 m of air", dict(tz=75, tvz=40, bodyGap=2), {}, lambda c: c["mode"] == "GUNS"),
+    ("head-on at 100 m/s closing: opens up 140 m out", dict(tz=160, tvz=-52), {}, lambda c: c["mode"] == "SEPARATE"),
+    ("parked hull 25 m ahead (no target)", dict(hasTarget=0, hasNear=1, ny2=500, nz2=55, vz=20), {}, lambda c: c["mode"] == "SEPARATE" and c["dir"][2] < 0.8),
+    ("wingman 200 m off: ignored", dict(hasTarget=0, hasNear=1, nx2=200, ny2=500), {}, lambda c: c["mode"] == "PATROL"),
     ("far: intercept leads a crossing target", dict(tx=500, tz=3000, tvx=40, tvz=0), {}, lambda c: c["mode"] == "INTERCEPT" and c["dir"][0] > 0.15),
     ("slow, target off the nose", dict(vz=20, tx=600, tz=0), {}, lambda c: c["mode"] == "EXTEND"),
-    ("overshoot", dict(vz=70, tz=120, tx=20, tvx=40, tvz=10), {}, lambda c: c["mode"] == "YOYO" and c["dir"][1] > 0),
+    ("overshoot", dict(vz=70, tz=150, tx=25, tvx=40, tvz=10, maxPitch=0.8, maxYaw=0.8), {}, lambda c: c["mode"] == "YOYO" and c["dir"][1] > 0),
     ("lag (slow-turning airframe, target abeam)", dict(tx=150, tz=-20, tvx=0, tvz=48, maxPitch=0.3, maxYaw=0.3), {}, lambda c: c["mode"] == "LAG"),
     ("lead", dict(tx=200, tz=500, tvx=0, tvz=48), {}, lambda c: c["mode"] == "LEAD"),
     ("merge (no radar missiles left)", dict(tx=300, tz=1000, far=0), {}, lambda c: c["mode"] == "MERGE"),
@@ -154,6 +167,7 @@ public class TacHarness {
    p.agl=d[k++]; p.aglAhead=d[k++]; p.maxPitch=d[k++]; p.maxYaw=d[k++]; p.maxTwist=d[k++]; p.cruise=d[k++]; p.hasTarget=d[k++]!=0;
    p.tpos=new TacV(d[k++],d[k++],d[k++]); p.tvel=new TacV(d[k++],d[k++],d[k++]); p.targetAir=d[k++]!=0; p.hasThreat=d[k++]!=0;
    p.mpos=new TacV(d[k++],d[k++],d[k++]); p.mvel=new TacV(d[k++],d[k++],d[k++]); p.far=(int)d[k++]; p.close=(int)d[k++]; p.gun=d[k++]!=0;
+   p.bodyGap=d[k++]; p.hasNear=d[k++]!=0; p.npos=new TacV(d[k++],d[k++],d[k++]); p.nvel=new TacV(d[k++],d[k++],d[k++]); p.nearGap=d[k++];
    TacMemory m=new TacMemory(); m.mode=TacMode.values()[(int)d[k++]]; m.modeSince=d[k++]; m.lastFar=d[k++]; m.lastClose=d[k++]; m.lastFlare=d[k++];
    m.crankUntil=d[k++]; m.crankSide=(int)d[k++]; m.extendUntil=d[k++]; m.extendTo=d[k++]; boolean an=d[k++]!=0; TacV a=new TacV(d[k++],d[k++],d[k++]);
    m.anchor=an?a:null; m.lastTarget=d[k++];
@@ -184,6 +198,7 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
   p.agl = d[k++]; p.aglAhead = d[k++]; p.maxPitch = d[k++]; p.maxYaw = d[k++]; p.maxTwist = d[k++]; p.cruise = d[k++]; p.hasTarget = d[k++] !== 0;
   p.tpos = [d[k++], d[k++], d[k++]]; p.tvel = [d[k++], d[k++], d[k++]]; p.targetAir = d[k++] !== 0; p.hasThreat = d[k++] !== 0;
   p.mpos = [d[k++], d[k++], d[k++]]; p.mvel = [d[k++], d[k++], d[k++]]; p.far = d[k++]; p.close = d[k++]; p.gun = d[k++] !== 0;
+  p.bodyGap = d[k++]; p.hasNear = d[k++] !== 0; p.npos = [d[k++], d[k++], d[k++]]; p.nvel = [d[k++], d[k++], d[k++]]; p.nearGap = d[k++];
   const m = TAC.newMemory(); m.mode = MODES[d[k++]]; m.modeSince = d[k++]; m.lastFar = d[k++]; m.lastClose = d[k++]; m.lastFlare = d[k++];
   m.crankUntil = d[k++]; m.crankSide = d[k++]; m.extendUntil = d[k++]; m.extendTo = d[k++]; const an = d[k++] !== 0; const a = [d[k++], d[k++], d[k++]];
   m.anchor = an ? a : null; m.lastTarget = d[k++];
@@ -286,12 +301,20 @@ def run():
             return
         res = json.loads(r.stdout)
         worst = min(v["stats"]["minAgl"] for v in res.values())
+        gap = min(v["stats"]["minGap"] for k, v in res.items() if not k.startswith("abreast"))
+        ab = min(v["stats"]["minGap"] for k, v in res.items() if k.startswith("abreast"))
+        check(gap > 20 and ab >= 9.9, f"never into the other hull: least {gap:.0f} m of air in every run (side by side at 10 m: opens from there, least {ab:.0f} m)")
+        meds = []
+        for k in ("behind/straight/0", "tailed/straight/0", "abreast/straight/0", "beam/straight/0"):
+            g = sorted(res[k]["stats"]["gunGap"])
+            meds.append(g[len(g) // 2] if g else float("nan"))
+        check(all(60 <= m_ <= 130 for m_ in meds), "guns at about 80 m between the hulls (user 10-25): median " + ", ".join(f"{m_:.0f}" for m_ in meds) + " m")
         check(worst > 30 and not any(v["nan"] for v in res.values()), f"{len(res)} closed-loop runs: never below {worst:.0f} m, no NaN")
         h = res["headon/straight/0"]["stats"]
-        check(h["far"] >= 1 and h["firstShot"] is not None and h["firstShot"] < 15 and h["gunTime"] > 5 and h["hitsOnRed"] >= 1,
+        check(h["far"] >= 1 and h["firstShot"] is not None and h["firstShot"] < 15 and h["gunTime"] > 3 and h["hitsOnRed"] >= 1,
               f"head-on vs a straight target: first shot {h['firstShot']:.1f} s, {h['far']} radar / {h['close']} heat, guns {h['gunTime']:.0f} s, {h['hitsOnRed']} hits")
         b = res["behind/straight/0"]["stats"]
-        check(b["gunTime"] > 10 and b["hitsOnRed"] >= 1, f"from behind: guns {b['gunTime']:.0f} s, {b['hitsOnRed']} hits")
+        check(b["gunTime"] > 8 and b["hitsOnRed"] >= 1, f"from behind: guns {b['gunTime']:.0f} s, {b['hitsOnRed']} hits")
         t = [res[f"tailed/{f}/0"]["firstDefendGuns"] for f in ("straight", "pursuit")]
         check(all(x is not None and x < 1.0 for x in t), f"tailed at 500 m: breaks at {t} s")
         p = res["tailed/pursuit/0"]["modes"]
@@ -321,6 +344,10 @@ tw = (SRC / "ai/tac/TacWeapons.java").read_text(encoding="utf-8")
 check(not any(x in tw for x in ("DsFireGate", "tryAirRack", "CountermeasureLauncherOps", "DsMountedGuns")) and "gun.virtual(true)" in tw,
       "virtual weapons only: no racks, dispensers or mounted guns")
 drv = (SRC / "ai/tac/TacDriver.java").read_text(encoding="utf-8")
+check('if (TaovAiBridge.pooled(sid)) return "在 TAOV 池里待命（未刷出）";' in drv, "hulls parked in TAOV's pool are refused (12:18: one was flown from rest into its neighbour)")
+sense = (SRC / "ai/tac/TacSense.java").read_text(encoding="utf-8")
+check("p.bodyGap = radius(ship) + radius(t);" in sense and "static void near(ServerLevel l, Object ship, long sid, long targetId, TacPicture p)" in sense
+      and "TacSense.near(l, ship, shipId, targetId, p)" in tp, "spacing uses both hull sizes; the nearest other hull is watched too")
 check("CampaignBodies.member(l, sid)" in drv and "BomberRaidOps.isMember(sid)" in drv and "flightParams(l, ship) == null" in drv
       and "ServerStoppingEvent" in drv, "campaign units, bomber raids and hulls without ai_flight refused; cleared on server stop")
 ros = (SRC / "ai/tac/TacRoster.java").read_text(encoding="utf-8")
@@ -329,6 +356,8 @@ check("private static final Set<Long> NAMED = new HashSet<>();" in ros and "priv
 cmd = (SRC / "ai/tac/TacCommands.java").read_text(encoding="utf-8")
 check(all(s in cmd for s in ('Commands.literal("tac")', 'Commands.literal("on")', 'Commands.literal("off")', 'Commands.literal("near")',
                              'Commands.literal("blueprint")', 'Commands.literal("show")', "hasPermission(2)")), "/radar_ai tac on|off|near|blueprint|show (OP)")
+feud = (SRC / "ai/AiFeud.java").read_text(encoding="utf-8")
+check("public static final int DEFAULT_SECONDS = 300," in feud, "/radar_ai feud lasts 5 minutes by default (user 10-25)")
 core = "".join((SRC / "ai/tac" / f).read_text(encoding="utf-8") for f in ("TacV.java", "TacPlanner.java", "TacPicture.java", "TacMemory.java", "TacCommand.java", "TacMode.java"))
 check("net.minecraft" not in core and "Random" not in core, "the decision core has no Minecraft types and no randomness")
 

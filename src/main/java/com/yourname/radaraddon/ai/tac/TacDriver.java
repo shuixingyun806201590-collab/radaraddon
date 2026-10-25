@@ -2,6 +2,7 @@ package com.yourname.radaraddon.ai.tac;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.AiInfoName;
+import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.campaign.CampaignBodies;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.strike.BomberRaidOps;
@@ -60,6 +61,8 @@ public final class TacDriver {
 		if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) return "船未加载或不在本维度";
 		if (CampaignBodies.member(l, sid)) return "战役单位用实体武器，战术 AI 只用虚空武器";
 		if (BomberRaidOps.isMember(sid)) return "正在轰炸突袭";
+		// 10-25 12:18 log: a hull parked in TAOV's pool (not spawned) was flown from rest into the hull parked 31 m ahead.
+		if (TaovAiBridge.pooled(sid)) return "在 TAOV 池里待命（未刷出）";
 		if (TaovAirFlightBridge.flightParams(l, ship) == null) return "船上没有 TAOV 飞控（ai_flight）";
 		return null;
 	}

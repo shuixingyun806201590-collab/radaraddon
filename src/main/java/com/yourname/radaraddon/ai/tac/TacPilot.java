@@ -51,6 +51,13 @@ public final class TacPilot {
 		if (!Double.isFinite(cruise)) cruise = nativeCruise(l, ship);
 		p.cruise = cruise;
 		targetId = TacSense.target(l, ship, shipId, targetId, ticks % TacSense.RETARGET == 0, p);
+		if (ticks % TacSense.THREAT_EVERY == 0 || last == null) TacSense.near(l, ship, shipId, targetId, p);
+		else if (last.hasNear) {
+			p.hasNear = true;
+			p.npos = last.npos.add(last.nvel.scale(1 / 20.0));
+			p.nvel = last.nvel;
+			p.nearGap = last.nearGap;
+		}
 		if (ticks % TacSense.THREAT_EVERY == 0 || last == null) TacSense.threat(l, shipId, p);
 		else if (last.hasThreat) {
 			p.hasThreat = true;

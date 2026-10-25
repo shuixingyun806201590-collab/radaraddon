@@ -38,8 +38,8 @@ public final class TacWeapons {
 	private TacWeapons() {
 	}
 
-	/** One guided AAM at the target ship from in front of the nose. False when the path is blocked or the entity cannot be made. */
-	static boolean missile(ServerLevel sl, Object ship, long myId, long targetId, Vec3 own, Vec3 nose, Vec3 target, boolean close) {
+	/** One guided AAM at the target ship from in front of the nose. False when the path is blocked or the entity cannot be made. Also the ace's FOX2. */
+	public static boolean missile(ServerLevel sl, Object ship, long myId, long targetId, Vec3 own, Vec3 nose, Vec3 target, boolean close) {
 		if (targetId <= 0L || own == null || target == null) return false;
 		if (!AiMissilePath.clear(sl, own, target)) return false;
 		ResourceLocation id = close ? BvrAirShot.CLOSE : BvrAirShot.FAR;

@@ -263,7 +263,7 @@ check(arena.index("radar$campaign(true)") < arena.index("radar$playersAllowed()"
       and '"com.yourname.radaraddon.ai.AiPlayerTargeting"' in targ, "fix #8: players only when switched on; campaign hulls keep the campaign's list")
 tune = (SRC / "deadlystrike/DsTaovTuneApply.java").read_text(encoding="utf-8")
 check("TaovFlightEnvelope.pitchOmegaOfKnob(pitch)" in tune and "0.05f" not in tune, "fix #1: pitch knob 0 writes nothing (no more 0.05)")
-check("TUNE_SPEED = 72, TUNE_YAW = 14, TUNE_PITCH = 14" in ace and "fv.length() + 10" in ace and "EXIT_SPEED_MAX" in ace
+check("TUNE_SPEED = 72, TUNE_YAW = 14, TUNE_PITCH = 14" in ace and "(gap - GUN_GAP) / 8" in ace and "EXIT_SPEED_MAX" in ace
       and ace.index("watchExit(l, sid, now);") < ace.index("AceManeuver m = ACTIVE.get(sid);\n\t\tif (m != null) {"),
       "fixes #5 #6: ace 72 m/s, yaw = pitch, closer pursuit speed, exit speed cap, dropped steps traced after each figure")
 screen = (SRC / "client/screen/DsConsoleScreen.java").read_text(encoding="utf-8")
