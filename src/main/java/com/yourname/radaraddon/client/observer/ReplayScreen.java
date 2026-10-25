@@ -73,7 +73,7 @@ public final class ReplayScreen extends Screen {
         int buttonWidth=Math.max(18,(sceneWidth()-16)/8);
         for(int i=0;i<8;i++) {
             final int preset=i;
-            addRenderableWidget(Button.builder(Component.literal(VIEW_SHORT[i]),b->view=ObserverView.values()[preset])
+            addRenderableWidget(Button.builder(Component.literal((i+1)+(buttonWidth>=32?" "+VIEW_SHORT[i]:"")),b->view=ObserverView.values()[preset])
                     .bounds(12+i*buttonWidth,height-79,buttonWidth-2,18).build());
         }
         addRenderableWidget(Button.builder(Component.literal("上一组"),b->{page=Math.max(0,page-1);}).bounds(sceneWidth()+10,height-79,62,18).build());
@@ -91,7 +91,14 @@ public final class ReplayScreen extends Screen {
     }
     private void seek(double value) { time=Math.max(0,Math.min(clip.durationMillis(),value)); lastNanos=System.nanoTime(); lastSelected=null; }
     private void select(int index) {
-        if(index>=0&&index<clip.bodies().size()) { selected=clip.bodies().get(index).id(); lastSelected=null; }
+        if(index>=0&&index<clip.bodies().size()) { selected=clip.bodies().get(index).id(); page=index/slots(); lastSelected=null; }
+    }
+    private void cycleTarget(int direction) {
+        int count=clip.bodies().size();
+        if(count==0)return;
+        int current=0;
+        for(int i=0;i<count;i++)if(clip.bodies().get(i).id()==selected) { current=i;break; }
+        select(Math.floorMod(current+direction,count));
     }
     private Map<Long,ReplayScreenPose> poses() {
         Map<Long,ReplayScreenPose> result=new LinkedHashMap<>();
@@ -157,14 +164,14 @@ public final class ReplayScreen extends Screen {
             int index=page*slots()+row;if(index>=clip.bodies().size())break;
             ReplayBody body=clip.bodies().get(index);int y=60+row*18;
             if(body.id()==selected)g.fill(x-3,y-3,width-8,y+15,0xff244d63);
-            g.drawString(font,font.plainSubstrByWidth((row+1)+"  "+body.name(),w),x,y,
+            g.drawString(font,font.plainSubstrByWidth(body.name(),w),x,y,
                     current.containsKey(body.id())?0xffd1e5ef:0xff657888,false);
         }
         ReplayBody body=bodies.get(selected);
         int y=Math.max(82,sceneBottom()-76);
-        g.drawString(font,"镜头："+VIEW_NAMES[view.ordinal()],x,y,0xff80d5ed,false);
-        g.drawString(font,"数字选载具 / Ctrl+数字选镜头",x,y+12,0xff9aafc2,false);
-        g.drawString(font,"拖动环绕 · 滚轮缩放",x,y+24,0xff9aafc2,false);
+        g.drawString(font,"机位 "+(view.ordinal()+1)+"："+VIEW_NAMES[view.ordinal()],x,y,0xff80d5ed,false);
+        g.drawString(font,"左键上一个 · 右键下一个",x,y+12,0xff9aafc2,false);
+        g.drawString(font,"中键环绕 · 滚轮缩放",x,y+24,0xff9aafc2,false);
         if(body!=null) {
             String note=meshes.note(body.id());
             if(!body.appearanceComplete()) note="外观未完整："+body.appearanceNote();
@@ -299,24 +306,29 @@ public final class ReplayScreen extends Screen {
         if(button==0&&x>=sceneWidth()+8&&y>=57&&y<57+slots()*18) {
             select(page*slots()+(int)((y-57)/18));return true;
         }
-        if(button==0&&insideScene(x,y)) { orbitDrag=true;view=ObserverView.ORBIT;return true; }
+        if(insideScene(x,y)) {
+            if(button==0||button==1) { cycleTarget(button==0?-1:1);return true; }
+            if(button==2) { orbitDrag=true;view=ObserverView.ORBIT;return true; }
+        }
         return super.mouseClicked(x,y,button);
     }
     @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy) {
-        if(timelineDrag) { timelineSeek(x);return true; }
-        if(orbitDrag) { orbit=ObserverRig.wrapDegrees(orbit+dx*.45);elevation=Math.max(-65,Math.min(75,elevation+dy*.35));return true; }
+        if(timelineDrag&&button==0) { timelineSeek(x);return true; }
+        if(orbitDrag&&button==2) { orbit=ObserverRig.wrapDegrees(orbit+dx*.45);elevation=Math.max(-65,Math.min(75,elevation+dy*.35));return true; }
         return super.mouseDragged(x,y,button,dx,dy);
     }
-    @Override public boolean mouseReleased(double x,double y,int button) { timelineDrag=orbitDrag=false;return super.mouseReleased(x,y,button); }
+    @Override public boolean mouseReleased(double x,double y,int button) {
+        if(button==0)timelineDrag=false;
+        if(button==2)orbitDrag=false;
+        return super.mouseReleased(x,y,button);
+    }
     @Override public boolean mouseScrolled(double x,double y,double delta) {
         if(insideScene(x,y)) { distanceScale=Math.max(.35,Math.min(6,distanceScale*Math.pow(.88,delta)));return true; }
         return super.mouseScrolled(x,y,delta);
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
-        if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_9) {
-            int slot=key-GLFW.GLFW_KEY_1;
-            if(hasControlDown()) { if(slot<8)view=ObserverView.values()[slot]; }
-            else if(slot<slots()) select(page*slots()+slot);
+        if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_8) {
+            view=ObserverView.values()[key-GLFW.GLFW_KEY_1];
             return true;
         }
         if(key==GLFW.GLFW_KEY_SPACE) { togglePlay();return true; }

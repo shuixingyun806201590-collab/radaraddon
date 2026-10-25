@@ -97,9 +97,14 @@ public final class ObserverController {
             lens.snapTo(MC.player.getEyePosition(), MC.player.getYRot(), MC.player.getXRot());
             MC.setCameraEntity(lens); MC.options.setCameraType(CameraType.FIRST_PERSON);
             watching = true; pending = false; ticks = 0;
+            while (MC.options.keyAttack.consumeClick()) {} MC.options.keyAttack.setDown(false);
+            while (MC.options.keyUse.consumeClick()) {} MC.options.keyUse.setDown(false);
         }
         targets = state.targets();
-        if (selected != state.selectedId()) { selected = state.selectedId(); resetMotion(); waiting = 0; }
+        if (selected != state.selectedId()) {
+            selected = state.selectedId(); resetMotion(); waiting = 0;
+            for (int i = 0; i < targets.size(); i++) if (targets.get(i).shipId() == selected) { page = i / 9; break; }
+        }
         page = Mth.clamp(page, 0, Math.max(0, (targets.size() - 1) / 9));
         if (!state.message().isBlank()) tell(state.message());
     }
@@ -136,6 +141,12 @@ public final class ObserverController {
     public static void choose(int index) {
         if (index >= 0 && index < targets.size())
             ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.SELECT, targets.get(index).shipId()));
+    }
+    private static void cycleTarget(int step) {
+        if (targets.size() < 2) return;
+        int current = -1;
+        for (int i = 0; i < targets.size(); i++) if (targets.get(i).shipId() == selected) { current = i; break; }
+        choose(current < 0 ? 0 : Math.floorMod(current + step, targets.size()));
     }
     public static void recording() {
         if (ReplayRecorder.isRecording()) { saveRecording(); return; }
@@ -270,7 +281,7 @@ public final class ObserverController {
         int key = event.getKey(); boolean ctrl = (event.getModifiers() & GLFW.GLFW_MOD_CONTROL) != 0;
         if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9) {
             int n = key - GLFW.GLFW_KEY_1;
-            if (ctrl && n < ObserverView.values().length) chooseView(ObserverView.values()[n]); else if (!ctrl) choose(page * 9 + n);
+            if (n < ObserverView.values().length) chooseView(ObserverView.values()[n]);
             while (MC.options.keyHotbarSlots[n].consumeClick()) {} MC.options.keyHotbarSlots[n].setDown(false);
         } else if (key == GLFW.GLFW_KEY_LEFT_BRACKET) page = Math.max(0, page - 1);
         else if (key == GLFW.GLFW_KEY_RIGHT_BRACKET) page = Math.min(Math.max(0, (targets.size() - 1) / 9), page + 1);
@@ -283,6 +294,17 @@ public final class ObserverController {
         event.setCanceled(true);
         if (net.minecraft.client.gui.screens.Screen.hasControlDown()) fov = Mth.clamp(fov - event.getScrollDelta() * 3, 35, 95);
         else distance = Mth.clamp(distance * Math.pow(.9, event.getScrollDelta()), .65, 5);
+    }
+    @SubscribeEvent(priority = EventPriority.HIGHEST) public static void mouseButton(InputEvent.MouseButton.Pre event) {
+        if (!watching || MC.screen != null || MC.getOverlay() != null || !MC.mouseHandler.isMouseGrabbed()) return;
+        int button = event.getButton();
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return;
+        // Cancel before vanilla spectator teleport/menu handling. Holding a button must not cycle every tick.
+        event.setCanceled(true);
+        net.minecraft.client.KeyMapping.set(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button), false);
+        while (MC.options.keyAttack.consumeClick()) {} MC.options.keyAttack.setDown(false);
+        while (MC.options.keyUse.consumeClick()) {} MC.options.keyUse.setDown(false);
+        if (event.getAction() == GLFW.GLFW_PRESS) cycleTarget(button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? -1 : 1);
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST) public static void click(InputEvent.InteractionKeyMappingTriggered event) {
         if (watching) { event.setCanceled(true); event.setSwingHand(false); }
@@ -302,13 +324,13 @@ public final class ObserverController {
         if (letterbox) { int band = Math.max(8, h / 14); g.fill(0, 0, w, band, 0xFF000000); g.fill(0, h - band, w, h, 0xFF000000); }
         int panelW = Math.min(300, w - 16), y = 10;
         g.fill(6, y - 4, panelW, y + 45, 0xBD0B1420);
-        g.drawString(MC.font, "观战  /  " + viewName(view), 12, y, 0xA9DBFF, false);
-        g.drawString(MC.font, "1–9 载具 · Ctrl+1–8 镜头 · [ ] 翻页", 12, y + 13, 0xDEE7F0, false);
+        g.drawString(MC.font, "观战  /  " + (view.ordinal() + 1) + "  " + viewName(view), 12, y, 0xA9DBFF, false);
+        g.drawString(MC.font, "1–8 切换机位 · 左/右键切换载具", 12, y + 13, 0xDEE7F0, false);
         g.drawString(MC.font, "滚轮距离 · Ctrl+R 录像 · F8 退出", 12, y + 26, 0xB5C3D2, false);
         int count = Math.min(9, targets.size() - page * 9), rowY = h - 24 - Math.max(0, count) * 12;
         for (int i = 0; i < count; i++) {
             ObserverTarget t = targets.get(page * 9 + i); int c = t.shipId() == selected ? 0x8DE4FF : 0xB8C6D1;
-            String s = (i + 1) + "  " + t.name();
+            String s = (t.shipId() == selected ? "▶  " : "·  ") + t.name();
             g.fill(6, rowY - 1, 208, rowY + 11, 0xA6101820);
             g.drawString(MC.font, MC.font.plainSubstrByWidth(s, 194), 11, rowY, c, false); rowY += 12;
         }
