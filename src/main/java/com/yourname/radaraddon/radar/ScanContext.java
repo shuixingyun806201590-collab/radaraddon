@@ -519,6 +519,19 @@ public final class ScanContext {
         return angle;
     }
 
+    private long[] ownIds;
+
+    /** 本机机体全部 id（主船 + 襟翼/伺服附属船），首次用到时查 {@link OwnAirframe}。 */
+    public long[] ownIds() {
+        if (ownIds == null) ownIds = OwnAirframe.members(level, ownShipId);
+        return ownIds;
+    }
+
+    public boolean isOwn(long id) {
+        if (id == 0L || ownShipId == 0L) return false;
+        return id == ownShipId || com.yourname.radaraddon.sensor.AirframeGraph.contains(ownIds(), id);
+    }
+
     public static long ownShipId(Level level, BlockPos pos) {
         if (level == null || !VS2ReflectionHelper.isVS2Present()) return 0L;
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);

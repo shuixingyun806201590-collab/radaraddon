@@ -174,8 +174,10 @@ public final class SensorPlatform {
                 }
             }
         }
+        // 位姿是缓存采样那一 tick 的；按采样 tick 打戳，内核才会把缓存滞后外推掉（高速机差一 tick 就是十几格）。
+        long sampled = ship.updateTick() > 0L && ship.updateTick() <= gt ? ship.updateTick() : gt;
         return new SensorBody(ship.id(), p.x, p.y, p.z, v.x, v.y, v.z,
-                ship.dx(), ship.dy(), ship.dz(), gt, faces, false, false, false, null, iff,
+                ship.dx(), ship.dy(), ship.dz(), sampled, faces, false, false, false, null, iff,
                 bowX, bowZ, upX, upY, upZ);
     }
 
