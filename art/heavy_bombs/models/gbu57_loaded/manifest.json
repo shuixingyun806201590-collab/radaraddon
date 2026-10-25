@@ -1,0 +1,16 @@
+{
+  "name": "gbu57_loaded",
+  "triangles": 1400,
+  "meshes": 8,
+  "groups": 8,
+  "animations": [],
+  "finite": true,
+  "length_m": 6.2484,
+  "body_diameter_m": 0.8001,
+  "dimension_status": "Public exterior proportions: 20.5 ft / 31.5 in; photographic details simplified, not an engineering drawing",
+  "reference": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104614/massive-ordnance-penetrator/",
+  "variant": "loaded",
+  "label": "GBU-57 MOP",
+  "texels_per_metre": 32,
+  "scope": "Original semi-realistic exterior art; not game integration"
+}

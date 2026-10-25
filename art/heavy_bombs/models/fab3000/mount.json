@@ -1,0 +1,43 @@
+{
+  "bomb_id": "fab3000",
+  "purpose": "Reuse the existing radaraddon:rack, unchanged geometry and scale",
+  "rack_source": {
+    "model": "radaraddon:custom/gua_jia_",
+    "block": "radaraddon:rack",
+    "texture": "radaraddon:block/gua_jia_",
+    "elements": 21,
+    "scale": 1,
+    "model_sha256": "a435c495066f58791ab937924875258bc46b98d4b762c41275d1d6864523c46a",
+    "texture_sha256": "f7b3d519ed487ea73a2da11a309c4359b5b4a6b9be1ccf4206bfb38be7161a91",
+    "native_to_art": "((z-8)/16+mid, (y-9)/16+height, -(x-8)/16)",
+    "mid": -0.1815,
+    "height": 0.45712185
+  },
+  "art_axes": "metres; nose -X, top +Y",
+  "mount_block_anchor_m": [
+    -0.1815,
+    0.89462185,
+    0
+  ],
+  "bomb_origin_m": [
+    0,
+    0,
+    0
+  ],
+  "suspension_x_m": [
+    -0.528,
+    0.165
+  ],
+  "release_visual_axis": [
+    0,
+    -1,
+    0
+  ],
+  "states": {
+    "empty": "fab3000_rack",
+    "loaded": "fab3000_loaded",
+    "projectile": "fab3000"
+  },
+  "runtime_registration": "NOT_IMPLEMENTED",
+  "runtime_render_test": "NOT_RUN"
+}
