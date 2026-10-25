@@ -1,0 +1,15 @@
+{
+  "name": "fab3000_loaded",
+  "triangles": 1044,
+  "meshes": 9,
+  "groups": 9,
+  "animations": [],
+  "finite": true,
+  "length_m": 3.3,
+  "body_diameter_m": 0.82,
+  "dimension_status": "public reference proportions; primary dimensional sheet not verified",
+  "variant": "loaded",
+  "label": "FAB-3000 M54",
+  "texels_per_metre": 32,
+  "scope": "Original semi-realistic exterior art; not game integration"
+}

@@ -1,6 +1,6 @@
 """Original exterior props, metres; restrained semi-realistic mod style, no copied meshes."""
 from pathlib import Path
-import math, json
+import math, json, copy
 import numpy as np
 from PIL import Image, ImageDraw
 from exporter import export
@@ -12,6 +12,9 @@ PALETTES={
  'dark':['#3d443d','#303831','#515a4f','#464e43'],
  'yellow':['#b99e4e','#a08a45','#cbb66a','#baa557'],
  'metal':['#5b645e','#48534d','#79847b','#667269'],
+ 'olive':['#7b8070','#696f60','#929786','#818777'],
+ 'blue':['#487b91','#416d81','#6792a3','#58869a'],
+ 'pale':['#a2a69d','#898e85','#b4b8af','#a9ada3'],
 }
 
 class Builder:
@@ -94,10 +97,59 @@ class Builder:
   for dx in [-.07,.07]:self.box([x+dx,r+.035,0],[.045,.15,.07],style,'fittings')
   self.box([x,r+.105,0],[.185,.045,.07],style,'fittings')
  def save(self,spec):
-  groups=list(dict.fromkeys(p['group'] for p in self.parts));pivots={g:np.zeros(3) for g in groups};parent={g:None for g in groups}
-  report=export(ROOT/'models',self.name,self.parts,pivots,parent,[],self.image)
+  # Preserve original faces for separated body/rack/loaded exports; exporter merges in-place.
+  body=copy.deepcopy(self.parts)
+  report=self.publish(self.name,spec,body)
+  mounts=([-1.22,.15] if self.name=='gbu57' else [-spec['length_m']*.16,spec['length_m']*.05])
+  r=spec['body_diameter_m']/2
+  self.parts=[]
+  beam_y=r+.43
+  mid=sum(mounts)/2;beam_length=mounts[1]-mounts[0]+.60
+  self.box([mid,beam_y,0],[beam_length,.22,.28],'dark','rack_beam')
+  self.box([mid,beam_y+.16,0],[.82,.10,.62],'metal','block_mount')
+  for x in mounts:
+   # The shoe surrounds the suspension eye and joins the main beam.
+   self.box([x,r+.22,0],[.25,.30,.18],'metal','release_shoes')
+   self.box([x,beam_y-.07,0],[.30,.12,.57],'dark','sway_braces')
+   for z in [-.20,.20]:
+    surface=math.sqrt(r*r-z*z)*.985
+    top=beam_y-.06
+    self.box([x,(top+surface+.03)/2,z],[.10,top-surface-.03,.075],'metal','sway_braces')
+    self.box([x,surface+.018,z],[.17,.045,.12],'dark','contact_pads')
+  rack=copy.deepcopy(self.parts)
+  mount={'bomb_id':self.name,'purpose':'Original game rack, not a reconstruction of a real aircraft suspension system',
+   'art_axes':'metres; nose -X, top +Y','mount_block_anchor_m':[mid,beam_y+.21,0],
+   'bomb_origin_m':[0,0,0],'suspension_x_m':mounts,
+   'release_visual_axis':[0,-1,0], 'states':{'empty':self.name+'_rack','loaded':self.name+'_loaded','projectile':self.name},
+   'runtime_registration':'NOT_IMPLEMENTED','runtime_render_test':'NOT_RUN'}
+  for suffix,parts in [('_rack',rack),('_loaded',body+rack)]:
+   self.publish(self.name+suffix,{**spec,'variant':suffix[1:]},parts)
+  (ROOT/'models'/self.name/'mount.json').write_text(json.dumps(mount,ensure_ascii=False,indent=2),encoding='utf8')
+  report['variants']=mount['states'];report['mount_block_anchor_m']=mount['mount_block_anchor_m']
+  return report
+ def publish(self,name,spec,parts):
+  game_export(name,parts,self.image)
+  groups=list(dict.fromkeys(p['group'] for p in parts));pivots={g:np.zeros(3) for g in groups};parent={g:None for g in groups}
+  report=export(ROOT/'models',name,copy.deepcopy(parts),pivots,parent,[],self.image)
   report.update(spec);report['label']=self.label;report['texels_per_metre']=32;report['scope']='Original semi-realistic exterior art; not game integration'
-  (ROOT/'models'/self.name/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8');return report
+  (ROOT/'models'/name/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8');return report
+
+def game_export(name,parts,atlas):
+ # Existing SamModels/SamNode quad format. Cyclic permutation preserves winding:
+ # art (X,Y,Z) -> game (Z,X,Y); nose -Y, dorsal +Z, metres unchanged.
+ nodes={}
+ for p in parts:
+  q=nodes.setdefault(p['group'],{'name':p['group'],'cell':-1,'p':[0,0,0],'r':[0,0,0],'q':[],'children':[],'ready':{'p':[],'r':[],'s':[]},'launch':{'p':[],'r':[],'s':[]}})['q']
+  for tri,uv in zip(p['faces'],p['uv']):
+   row=[]
+   for k in [0,1,2,2]:
+    v=p['vertices'][tri[k]][[2,0,1]];n=p['normals'][tri[k]][[2,0,1]]
+    row.extend([*v,*(uv[k]/np.array(atlas.size)),*n])
+   q.append([round(float(x),7) for x in row])
+ root=ROOT/'game_ready/assets/radaraddon'
+ (root/'sam_models').mkdir(parents=True,exist_ok=True);(root/'textures/sam').mkdir(parents=True,exist_ok=True)
+ (root/'sam_models'/f'{name}.json').write_text(json.dumps({'nodes':list(nodes.values())},separators=(',',':')),encoding='utf8')
+ atlas.save(root/'textures/sam'/f'{name}.png')
 
 def fab(name,L,D):
  b=Builder(name,'FAB-3000 M54' if name=='fab3000' else 'FAB-9000 M54');r=D/2;a=-L/2;z=L/2
@@ -115,30 +167,46 @@ def fab(name,L,D):
 
 def mop():
  b=Builder('gbu57','GBU-57 MOP');L=6.2484;r=.8001/2;a=-L/2;z=L/2
- # Rebuilt MOP exterior, not a rescaled MOAB. Public overall proportions only.
- b.lathe([(a,.045),(a+.14,.12),(a+.32,.235),(a+.52,.33),(a+.70,.385),(a+.86,r)],'green','nose')
- b.lathe([(a+.86,r),(a+1.02,r),(z-1.3,r),(z-1.12,.395)],'green:body',label=True)
- b.ring(a+.90,a+.95,r+.006,.018,'yellow','marking_band')
- b.lathe([(z-1.12,.395),(z-.91,.35),(z-.66,.285),(z-.34,.22),(z,.185)],'dark','tail')
- # Restrained longitudinal stabilizing surfaces at the aft body.
+ # User-supplied diagram: rounded nose, constant-width aft body, long swept strakes.
+ b.lathe([(a,.065),(a+.12,.065),(a+.30,.19),(a+.52,.29),(a+.76,.36),(a+1.0,r)],'olive','nose')
+ b.lathe([(a+1.0,r),(a+1.25,r),(z-.39,r),(z-.03,r)],'olive:body',label=True)
+ b.ring(a+1.34,a+1.42,r+.004,.016,'blue','marking_band')
+ b.lathe([(z-.03,r),(z,r)],'metal','tail_cap')
+ # Long planar surfaces begin with a swept forward tip, then a broad straight aft edge.
  for n in range(4):
   ang=n*math.pi/2+math.pi/4
-  b.fin([(z-2.05,.38),(z-1.72,.56),(z-.68,.56),(z-.32,.22)],ang,.035,'green','fins')
+  b.fin([(-.65,.38),(.40,.70),(1.88,.70),(1.94,.38)],ang,.025,'olive','long_fins')
  # Grid openings face the airflow. Bars have real axial depth, unlike flat side lattices.
  for n in range(4):
   angle=n*math.pi/2+math.pi/4
   def gridbar(rr,tt,sr,st):
-   old=len(b.parts);b.box([z-.23,rr,tt],[.18,sr,st],'metal','grid_fins')
+   old=len(b.parts);b.box([z-.20,rr,tt],[.14,sr,st],'metal','grid_fins')
    for p in b.parts[old:]:
     for key in ['vertices','normals']:
      v=p[key];yy=v[:,1].copy();zz=v[:,2].copy();v[:,1]=yy*math.cos(angle)-zz*math.sin(angle);v[:,2]=yy*math.sin(angle)+zz*math.cos(angle)
-  for rr in [.27,.46,.65,.84]:gridbar(rr,0,.032,.59)
-  for tt in [-.28,-.093,.093,.28]:gridbar(.555,tt,.602,.032)
-  gridbar(.25,0,.20,.12)
- for xx in [-.68,.48]:b.lug(xx,r*.98,'green')
- b.box([-.10,r*.98+.022,0],[1.9,.065,.10],'green','fittings')
+  for rr in [.46,.57,.68,.79,.90]:gridbar(rr,0,.022,.46)
+  for tt in [-.22,-.11,0,.11,.22]:gridbar(.68,tt,.46,.022)
+  gridbar(.415,0,.15,.12)
+ for xx in [-1.22,.15]:b.lug(xx,r*.98,'metal')
  return b.save({'length_m':L,'body_diameter_m':2*r,'dimension_status':'Public exterior proportions: 20.5 ft / 31.5 in; photographic details simplified, not an engineering drawing','reference':'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104614/massive-ordnance-penetrator/'})
 
+def fab9000():
+ # Independently authored from the user's museum photograph: truncation and shoulder
+ # flange are silhouette features, not the FAB-3000's rounded nose copied at a new scale.
+ L=5.05;r=.60;a=-L/2;z=L/2;b=Builder('fab9000','FAB-9000 M54')
+ b.lathe([(a,.20),(a+.20,.41),(a+.76,.46)],'pale','nose')
+ # Broad sloping annular shoulder with a crisp front lip and narrowing aft step.
+ b.lathe([(a+.76,.46),(a+.81,.685)],'pale','shoulder')
+ b.ring(a+.81,a+.85,.685,.025,'pale','shoulder')
+ b.lathe([(a+.85,.685),(a+1.09,.56),(a+1.26,r)],'pale','shoulder')
+ b.lathe([(a+1.26,r),(a+1.34,r),(z-1.48,r),(z-1.32,.56)],'pale:body',label=True)
+ b.lathe([(z-1.32,.56),(z-1.04,.46),(z-.66,.29),(z-.24,.15),(z-.08,.12)],'pale','tail')
+ for ang in [math.pi/4,3*math.pi/4,5*math.pi/4,7*math.pi/4]:
+  b.fin([(z-1.31,.48),(z-.91,.66),(z,.66),(z,.12)],ang,.027,'pale','tail_fins')
+ b.ring(z-.11,z,.66,.028,'pale','tail_ring')
+ for xx in [-L*.16,L*.05]:b.lug(xx,r*.924,'pale')
+ return b.save({'length_m':L,'body_diameter_m':2*r,'dimension_status':'User photograph silhouette; public nominal body dimensions, shoulder wider than body'})
+
 if __name__=='__main__':
- reports=[fab('fab3000',3.3,.82),fab('fab9000',5.05,1.2),mop()]
+ reports=[fab('fab3000',3.3,.82),fab9000(),mop()]
  (ROOT/'manifest.json').write_text(json.dumps(reports,ensure_ascii=False,indent=2),encoding='utf8');print(json.dumps(reports,ensure_ascii=False,indent=2))

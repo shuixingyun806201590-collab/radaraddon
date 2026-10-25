@@ -1,0 +1,31 @@
+{
+  "bomb_id": "fab3000",
+  "purpose": "Original game rack, not a reconstruction of a real aircraft suspension system",
+  "art_axes": "metres; nose -X, top +Y",
+  "mount_block_anchor_m": [
+    -0.1815,
+    1.05,
+    0
+  ],
+  "bomb_origin_m": [
+    0,
+    0,
+    0
+  ],
+  "suspension_x_m": [
+    -0.528,
+    0.165
+  ],
+  "release_visual_axis": [
+    0,
+    -1,
+    0
+  ],
+  "states": {
+    "empty": "fab3000_rack",
+    "loaded": "fab3000_loaded",
+    "projectile": "fab3000"
+  },
+  "runtime_registration": "NOT_IMPLEMENTED",
+  "runtime_render_test": "NOT_RUN"
+}

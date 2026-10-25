@@ -11,25 +11,45 @@
     "dimension_status": "public reference proportions; primary dimensional sheet not verified",
     "label": "FAB-3000 M54",
     "texels_per_metre": 32,
-    "scope": "Original semi-realistic exterior art; not game integration"
+    "scope": "Original semi-realistic exterior art; not game integration",
+    "variants": {
+      "empty": "fab3000_rack",
+      "loaded": "fab3000_loaded",
+      "projectile": "fab3000"
+    },
+    "mount_block_anchor_m": [
+      -0.1815,
+      1.05,
+      0
+    ]
   },
   {
     "name": "fab9000",
-    "triangles": 876,
-    "meshes": 4,
-    "groups": 4,
+    "triangles": 900,
+    "meshes": 7,
+    "groups": 7,
     "animations": [],
     "finite": true,
     "length_m": 5.05,
     "body_diameter_m": 1.2,
-    "dimension_status": "public reference proportions; primary dimensional sheet not verified",
+    "dimension_status": "User photograph silhouette; public nominal body dimensions, shoulder wider than body",
     "label": "FAB-9000 M54",
     "texels_per_metre": 32,
-    "scope": "Original semi-realistic exterior art; not game integration"
+    "scope": "Original semi-realistic exterior art; not game integration",
+    "variants": {
+      "empty": "fab9000_rack",
+      "loaded": "fab9000_loaded",
+      "projectile": "fab9000"
+    },
+    "mount_block_anchor_m": [
+      -0.27774999999999994,
+      1.24,
+      0
+    ]
   },
   {
     "name": "gbu57",
-    "triangles": 1160,
+    "triangles": 1148,
     "meshes": 7,
     "groups": 7,
     "animations": [],
@@ -40,6 +60,16 @@
     "reference": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104614/massive-ordnance-penetrator/",
     "label": "GBU-57 MOP",
     "texels_per_metre": 32,
-    "scope": "Original semi-realistic exterior art; not game integration"
+    "scope": "Original semi-realistic exterior art; not game integration",
+    "variants": {
+      "empty": "gbu57_rack",
+      "loaded": "gbu57_loaded",
+      "projectile": "gbu57"
+    },
+    "mount_block_anchor_m": [
+      -0.535,
+      1.04005,
+      0
+    ]
   }
 ]
