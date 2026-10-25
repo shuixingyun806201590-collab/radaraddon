@@ -663,7 +663,8 @@ const GA = (() => {
     AREA_LEN: 50, AREA_WID: 20, AREA_FROM: 400, SWEEP_PERIOD: 1.2, HEAVY_SPREAD: 4,
     PULL_RANGE: 200, PULL_FLOOR: 40, BLOCK_EARLY: 100, SIDE_BREAK: 75 * DEG, BLOCK_CLIMB: 0.35, EGRESS_RANGE: 800, EGRESS_CLIMB: 0.2, EGRESS_FLARE_TIME: 3, EGRESS_FLARE_GAP: 0.7, EGRESS_MAX: 25,
     ORBIT_RADIUS: 800, ORBIT_AGL: 450, ORBIT_MIN: 4, ORBIT_MAX: 40, REATTACK_TURN: 90 * DEG, TURN_IN_TOL: 20 * DEG,
-    JDAM_AGL: 250, LOFT_RANGE: 600, LOFT_PITCH: 45 * DEG, LOFT_CLIMB: 200, LOFT_MIN_VY: 8, LOFT_GRACE: 1.5, LOFT_MAX: 8,
+    JDAM_AGL: 250, LOFT_RANGE: 600, LOFT_PITCH: 45 * DEG, LOFT_CLIMB: 300, LOFT_MIN_VY: 8, LOFT_GRACE: 1.5, LOFT_MAX: 8,
+    JDAM_RUN_AGL: 100, BOMB_AGL: 80, BOMB_GATE: 60, BOMB_LEVEL: 4, STICK_STEP: 10, BOOST_ADD: 45, BOMB_DROP: 3, BOMB_STICK: 6, BALLISTIC_TICKS: 600,
     UTURN_DESCEND: 0.3, JDAM_HOLD_K: 0.004, UTURN_TOL: 20 * DEG, UTURN_MAX: 25, JDAM_EXTEND: 1500, JDAM_ORBIT: 1500,
     MIN_CLEAR: 40, SEP_LEAD: 1.0, SPEED_MAX_ADD: 25, SPEED_MIN_K: 0.55, TURN_ANGLE: 20 * DEG };
   const LABEL = { PATROL: "巡逻", APPROACH: "进场", DIVE: "俯冲攻击", EGRESS: "飞越脱离", ORBIT: "盘旋找角度", SEPARATE: "避撞",
@@ -678,7 +679,7 @@ const GA = (() => {
   const yaw = (a, r) => { const c = Math.cos(r), s = Math.sin(r); return [a[0] * c + a[2] * s, a[1], -a[0] * s + a[2] * c]; };
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
   const round = Math.round;
-  const cmd = (mode, dir, speed, why) => ({ mode, dir, speed, fireAgm: false, fireRockets: false, fireGun: false, flare: false, fireHeavy: false, fireJdam: false, rocketAim: null, gunAim: null, heavyAim: null, jdamAim: null, why });
+  const cmd = (mode, dir, speed, why) => ({ mode, dir, speed, fireAgm: false, fireRockets: false, fireGun: false, flare: false, fireHeavy: false, fireJdam: false, fireBomb: false, boost: false, rocketAim: null, gunAim: null, heavyAim: null, jdamAim: null, bombAim: null, why });
   const cruiseOf = p => p.cruise > 1 ? p.cruise : 48;
   const newMemory = () => ({ mode: "PATROL", phase: "PATROL", modeSince: -1e9, phaseSince: -1e9, lastAgm: -1e9, lastFlare: -1e9, lastTarget: -1e9,
     passHeading: 0, attackBearing: 0, diveBearing: 0, orbitSide: 1, sideBreak: false, anchor: null, passes: 0, shotsAgm: 0, agmPass: -1, loftFrom: 0, uturnSide: 1 });
@@ -764,7 +765,7 @@ const GA = (() => {
         if (offNose < C.BAD_ANGLE) startDive(p, m, bearing);
         else startOrbit(p, m, bearing);
       } else {
-        const d = unit(add(unit(relH), [0, p.jdam ? jdamHold(p.agl) : hold(p.agl, C.APPROACH_AGL), 0]));
+        const d = unit(add(unit(relH), [0, p.jdam || p.bomb ? jdamHold(p.agl) : hold(p.agl, C.APPROACH_AGL), 0]));
         return cmd("APPROACH", d, cruise + C.APPROACH_ADD, "进场 " + round(rh) + " m");
       }
     }
@@ -773,15 +774,38 @@ const GA = (() => {
         if (offNose < C.BAD_ANGLE) { m.loftFrom = p.pos[1]; setPhase(m, "LOFT", p.t); }
         else startUturn(p, m, nose);
       } else {
-        const d = unit(add(unit(relH), [0, jdamHold(p.agl), 0]));
+        const d = unit(add(unit(relH), [0, lowHold(p.agl, C.JDAM_RUN_AGL), 0]));
         return cmd("DIVE", d, cruise + C.APPROACH_ADD, "抛投进入 " + round(rh) + " m");
+      }
+    }
+    if (p.bomb && m.phase === "DIVE") {
+      const missed = rh > 1 && rh < C.MISS_RANGE && offNose > C.MISSED;
+      if (p.bombs <= 0 || missed) endPass(p, m, nose, false);
+      else {
+        const imp = impact(p, BB.HIGH);
+        const aim = imp == null ? p.tpos : add(p.tpos, scale(p.tvel, imp[2] / 20));
+        const d = unit(add(unit(flat(sub(aim, p.pos))), [0, lowHold(p.agl, C.BOMB_AGL), 0]));
+        const c = cmd("DIVE", d, cruise + C.BOOST_ADD, "低空通场 " + round(rh) + " m，剩 " + p.bombs + " 颗");
+        c.boost = true;
+        let vh = flat(p.vel);
+        if (imp != null && len(vh) > 1 && p.agl < C.BOMB_AGL + C.BOMB_GATE && Math.abs(p.vel[1]) < C.BOMB_LEVEL) {
+          vh = unit(vh);
+          const along = (imp[0] - aim[0]) * vh[0] + (imp[1] - aim[2]) * vh[2];
+          if (along >= (C.BOMB_STICK - p.bombs - (C.BOMB_STICK - 1) / 2) * C.STICK_STEP) {
+            c.fireBomb = true; c.bombAim = aim;
+          }
+        }
+        return c;
       }
     }
     if (m.phase === "LOFT") {
       const since = p.t - m.phaseSince;
-      const release = p.pos[1] >= m.loftFrom + C.LOFT_CLIMB || since > C.LOFT_GRACE && p.vel[1] < C.LOFT_MIN_VY || since > C.LOFT_MAX;
+      const imp = impact(p, BB.LOW);
+      const lead = imp == null ? p.tpos : add(p.tpos, scale(p.tvel, imp[2] / 20));
+      const reach = imp != null && Math.hypot(imp[0] - p.pos[0], imp[1] - p.pos[2]) >= len(flat(sub(lead, p.pos)));
+      const release = reach || p.pos[1] >= m.loftFrom + C.LOFT_CLIMB || since > C.LOFT_GRACE && p.vel[1] < C.LOFT_MIN_VY || since > C.LOFT_MAX;
       const h = len(relH) > 1 ? unit(relH) : unit(flat(nose));
-      const c = cmd("LOFT", add(scale(h, Math.cos(C.LOFT_PITCH)), [0, Math.sin(C.LOFT_PITCH), 0]), vmax,
+      const c = cmd("LOFT", add(scale(h, Math.cos(C.LOFT_PITCH)), [0, Math.sin(C.LOFT_PITCH), 0]), cruise,
         "抛投拉起 " + round(rh) + " m，已爬 " + round(p.pos[1] - m.loftFrom) + " m");
       if (release) { c.fireJdam = true; c.jdamAim = p.tpos; m.passes++; startUturn(p, m, nose); }
       return c;
@@ -793,7 +817,7 @@ const GA = (() => {
       else {
         const turn = Math.abs(left) > 90 * DEG ? m.uturnSide * 90 * DEG : left;
         const h = [Math.sin(heading + turn), 0, Math.cos(heading + turn)];
-        return cmd("UTURN", unit(add(h, [0, jdamHold(p.agl), 0])), cruise, "U 形转弯，离目标 " + round(rh) + " m");
+        return cmd("UTURN", unit(add(h, [0, lowHold(p.agl, C.JDAM_RUN_AGL), 0])), cruise, "U 形转弯，离目标 " + round(rh) + " m");
       }
     }
     if (m.phase === "DIVE") {
@@ -830,23 +854,26 @@ const GA = (() => {
     if (len(out) < 0.5) out = [0, 0, 1];
     if (m.phase === "EGRESS") {
       const h = [Math.sin(m.passHeading), 0, Math.cos(m.passHeading)];
-      if (rh > (p.jdam ? C.JDAM_EXTEND : C.EGRESS_RANGE) && dot(relH, h) < 0 || p.t - m.phaseSince > C.EGRESS_MAX) startOrbit(p, m, bearing);
+      const low = p.jdam || p.bomb;
+      if (rh > (low ? C.JDAM_EXTEND : C.EGRESS_RANGE) && dot(relH, h) < 0 || p.t - m.phaseSince > C.EGRESS_MAX) startOrbit(p, m, bearing);
       else {
-        const climb = p.jdam ? jdamHold(p.agl) : m.sideBreak ? C.BLOCK_CLIMB : C.EGRESS_CLIMB;
-        const c = cmd("EGRESS", unit(add(h, [0, climb, 0])), vmax,
-          (p.jdam ? "拉开距离 " : m.sideBreak ? "前方有遮挡，侧飞脱离 " : "飞越脱离 ") + round(rh) + " m");
+        const climb = low ? jdamHold(p.agl) : m.sideBreak ? C.BLOCK_CLIMB : C.EGRESS_CLIMB;
+        const c = cmd("EGRESS", unit(add(h, [0, climb, 0])), p.bomb ? cruise + C.BOOST_ADD : vmax,
+          (p.bomb ? "飞越加速拉开 " : p.jdam ? "拉开距离 " : m.sideBreak ? "前方有遮挡，侧飞脱离 " : "飞越脱离 ") + round(rh) + " m");
+        c.boost = p.bomb;
         if (p.t - m.phaseSince < C.EGRESS_FLARE_TIME && p.t - m.lastFlare >= C.EGRESS_FLARE_GAP) { c.flare = true; m.lastFlare = p.t; }
         return c;
       }
     }
-    const since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = p.jdam ? C.JDAM_ORBIT : C.ORBIT_RADIUS;
+    const low = p.jdam || p.bomb;
+    const since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = low ? C.JDAM_ORBIT : C.ORBIT_RADIUS;
     if (since >= C.ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < C.TURN_IN_TOL || since > C.ORBIT_MAX)) {
       startDive(p, m, bearing);
-      return cmd("DIVE", unit(add(unit(relH), [0, p.jdam ? jdamHold(p.agl) : -0.2, 0])), cruise, "找到角度，转入攻击");
+      return cmd("DIVE", unit(add(unit(relH), [0, low ? jdamHold(p.agl) : -0.2, 0])), cruise, "找到角度，转入攻击");
     }
     const tangent = scale([out[2], 0, -out[0]], m.orbitSide);
     const dirH = unit(add(tangent, scale(out, (radius - rh) / radius)));
-    return cmd("ORBIT", unit(add(dirH, [0, p.jdam ? jdamHold(p.agl) : hold(p.agl, C.ORBIT_AGL), 0])), cruise,
+    return cmd("ORBIT", unit(add(dirH, [0, low ? jdamHold(p.agl) : hold(p.agl, C.ORBIT_AGL), 0])), cruise,
       "盘旋 " + round(rh) + " m，离进入角还差 " + round(Math.abs(diff) / DEG) + "°");
   }
 
@@ -894,6 +921,49 @@ const GA = (() => {
   const hold = (agl, want) => agl < want - C.HOLD_BAND ? 0.2 : agl > want + 2 * C.HOLD_BAND ? -0.12 : 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const jdamHold = agl => clamp((C.JDAM_AGL - agl) * C.JDAM_HOLD_K, -C.UTURN_DESCEND, 0.2);
+  const lowHold = (agl, want) => clamp((want - agl) * C.JDAM_HOLD_K, -C.UTURN_DESCEND, 0.2);
+  // munition/BombBallistics + BombDrag, line for line (blocks, ticks): quadratic drag by class, 9.81 m/s^2, air thinning with height
+  const BB = { G: 9.81 / 400.0, LOW: 3.2e-5, NORMAL: 6.3e-5, HIGH: 7.0e-4, LIFT_PER_DRAG: 8.0, MAX_LATERAL: 4 * (9.81 / 400.0) };
+  const density = y => Math.max(.05, Math.exp(-Math.max(0, y - 63) / 2300));
+  function bbStep(v, y, k0) {
+    const s = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (s > 1e-9) {
+      const dv = Math.min(s, k0 * density(y) * s * s);
+      v[0] -= v[0] / s * dv; v[1] -= v[1] / s * dv; v[2] -= v[2] / s * dv;
+    }
+    v[1] -= BB.G;
+  }
+  function bbImpact(x, y, z, vx, vy, vz, ty, k0, maxTicks) {
+    const v = [vx, vy, vz];
+    for (let t = 0; t < maxTicks; t++) {
+      const ny = y + v[1];
+      if (ny <= ty) {
+        const f = Math.abs(v[1]) > 1e-9 ? Math.max(0, Math.min(1, (ty - y) / v[1])) : 0;
+        return [x + v[0] * f, z + v[2] * f, t + f];
+      }
+      x += v[0]; y = ny; z += v[2];
+      bbStep(v, y, k0);
+    }
+    return null;
+  }
+  function bbMaxTurn(speed, y, k0) {
+    if (speed < 1e-6) return 0;
+    return Math.min(BB.MAX_LATERAL, BB.LIFT_PER_DRAG * k0 * density(y) * speed * speed) / speed;
+  }
+  function bbSteer(cur, want, y, k0) {
+    const s = Math.sqrt(cur[0] * cur[0] + cur[1] * cur[1] + cur[2] * cur[2]);
+    const w = Math.sqrt(want[0] * want[0] + want[1] * want[1] + want[2] * want[2]);
+    if (s < 1e-6 || w < 1e-9) return cur.slice();
+    const ax = cur[0] / s, ay = cur[1] / s, az = cur[2] / s, bx = want[0] / w, by = want[1] / w, bz = want[2] / w;
+    const dt = Math.max(-1, Math.min(1, ax * bx + ay * by + az * bz));
+    const ang = Math.acos(dt), max = bbMaxTurn(s, y, k0);
+    if (ang <= max || ang < 1e-9) return [bx * s, by * s, bz * s];
+    const px = bx - ax * dt, py = by - ay * dt, pz = bz - az * dt, pn = Math.sqrt(px * px + py * py + pz * pz);
+    if (pn < 1e-9) return cur.slice();
+    const c = Math.cos(max), sn = Math.sin(max);
+    return [(ax * c + px / pn * sn) * s, (ay * c + py / pn * sn) * s, (az * c + pz / pn * sn) * s];
+  }
+  const impact = (p, k0) => bbImpact(p.pos[0], p.pos[1] - C.BOMB_DROP, p.pos[2], p.vel[0] / 20, p.vel[1] / 20, p.vel[2] / 20, p.tpos[1], k0, C.BALLISTIC_TICKS);
 
   function areaOffset(relH, walk, t) {
     const f = unit(relH);
@@ -943,11 +1013,11 @@ const GA = (() => {
     let s = Number.isFinite(c.speed) ? c.speed : cruise;
     const vz = dot(p.vel, nose);
     if (angle(nose, d) > C.TURN_ANGLE && vz > 20) s = Math.min(s, vz / TAC.C.WM_KNEE);
-    c.speed = clamp(s, Math.max(25, cruise * C.SPEED_MIN_K), cruise + C.SPEED_MAX_ADD);
+    c.speed = clamp(s, Math.max(25, cruise * C.SPEED_MIN_K), cruise + (c.boost ? C.BOOST_ADD : C.SPEED_MAX_ADD));
     return c;
   }
 
-  return { C, LABEL, plan, newMemory, rocketLead, rocketLaunch, heavyLead, areaOffset };
+  return { C, LABEL, plan, newMemory, rocketLead, rocketLaunch, heavyLead, areaOffset, BB, bbStep, bbImpact, bbSteer, density };
 })();
 // END ga_planner
 // BEGIN ga_sim
@@ -988,13 +1058,18 @@ const GASIM = (() => {
     ga_jdam_one: { label: "JDAM 抛投：地面一辆 VS 车", jdam: true, targets: () => [ship(150, 3200, 0, 0)] },
     ga_jdam_two: { label: "JDAM 抛投：海面两艘 VS 船", jdam: true, targets: () => [ship(-80, 3400, 4, 0), ship(110, 3550, -3, 2)] },
     ga_jdam_moving: { label: "JDAM 抛投：6 m/s 的 VS 车", jdam: true, targets: () => [ship(150, 3200, 0, 6)] },
-    ga_jdam_player: { label: "JDAM 抛投：地面玩家", jdam: true, targets: () => [player(200, 2800)] }
+    ga_jdam_player: { label: "JDAM 抛投：地面玩家", jdam: true, targets: () => [player(200, 2800)] },
+    ga_bomb_one: { label: "高阻弹通场：地面一辆 VS 车", bomb: true, targets: () => [ship(150, 3200, 0, 0)] },
+    ga_bomb_two: { label: "高阻弹通场：海面两艘 VS 船", bomb: true, targets: () => [ship(-80, 3400, 4, 0), ship(110, 3550, -3, 2)] },
+    ga_bomb_player: { label: "高阻弹通场：地面玩家", bomb: true, targets: () => [player(200, 2800)] }
   };
-  // GaPilot (JDAM loadout): one per release at the pass target; the GPS point follows the target JDAM_TRACK ticks. JdamGpsSteer / Jdam2trailProcedure / AbstractArrow (b/t): steering from tick 11
-  // at 2.6 toward the point raised min(12, 0.08 x horizontal), gravity .05 pre-added, inside 95 degrees, turn min(900 / angle, 6);
-  // arrow drag .99 and gravity .05 a tick.
-  const JDAM_TRACK = 60, JDAM_LEAD_SPEED = 52;
-  const JD = { SPEED: 2.6, G: 0.05, FOV: 95, ARM: 10, DRAG: 0.99, HIT: 8 };
+  // GaPilot (JDAM loadout): one per release at the pass target; the GPS point follows the target JDAM_TRACK ticks. Bombs fly as the
+  // game's BombAero does (b/t): before the move a guided bomb's flown velocity turns toward what its guidance asked, as far as the fins
+  // allow (BombBallistics.steer), at the flown speed; move; one BombBallistics step (drag class, 9.81 m/s^2). JDAM guidance
+  // (JdamGpsSteer / Jdam2trailProcedure) from tick 11: 2.6 toward the point raised min(12, 0.08 x horizontal), .05 pre-added, inside
+  // 95 degrees, turn min(900 / angle, 6). GaPilot (bomb loadout): BOMB_STICK high-drag bombs a pass, wings alternating BOMB_WING m out.
+  const JDAM_TRACK = 60, JDAM_LEAD_MIN = 20, BOMB_STICK = 6, BOMB_WING = 3;
+  const JD = { SPEED: 2.6, G: 0.05, FOV: 95, ARM: 10, HIT: 8 };
 
   // height map: y = 0 plus the scene's blocks (TacSense.ground: MOTION_BLOCKING, buildings included)
   let BLOCKS = [];
@@ -1024,14 +1099,14 @@ const GASIM = (() => {
     return high[1] < high[0] ? -1 : 1;
   }
 
-  function picture(t, s, tgt, agmT, threat, agmLeft, blk, heavy, heavyLeft, jdam) {
+  function picture(t, s, tgt, agmT, threat, agmLeft, blk, heavy, heavyLeft, jdam, bomb, bombLeft) {
     const agl = s.p[1] - ground(s.p[0], s.p[2]);
     let ahead = agl;
     for (let k = 1; k <= GA.C.FLOOR_LOOK; k++) ahead = Math.min(ahead, s.p[1] + s.v[1] * k - ground(s.p[0] + s.v[0] * k, s.p[2] + s.v[2] * k));
     return { t, pos: s.p.slice(), vel: s.v.slice(), nose: TAOV.noseOf(s), agl, aglAhead: ahead, aglNear: aglNear(s.p, s.v), cruise: CRUISE,
       hasTarget: !!tgt, tpos: tgt ? tgt.p.slice() : [0, 0, 0], tvel: tgt ? tgt.v.slice() : [0, 0, 0],
-      hasAgm: !jdam && !!agmT, apos: agmT ? agmT.p.slice() : [0, 0, 0], agm: jdam ? 0 : agmLeft, gun: !jdam, blocked: blk.on, breakSide: blk.side,
-      light: !heavy && !jdam, heavy: heavy ? heavyLeft : 0, jdam: !!jdam,
+      hasAgm: !jdam && !bomb && !!agmT, apos: agmT ? agmT.p.slice() : [0, 0, 0], agm: jdam || bomb ? 0 : agmLeft, gun: !jdam && !bomb, blocked: blk.on, breakSide: blk.side,
+      light: !heavy && !jdam && !bomb, heavy: heavy ? heavyLeft : 0, jdam: !!jdam, bomb: !!bomb, bombs: bomb ? bombLeft : 0,
       hasThreat: !!threat, mpos: threat ? threat.p.slice() : [0, 0, 0], mvel: threat ? threat.v.slice() : [0, 0, 0],
       hasNear: false, npos: [0, 0, 0], nvel: [0, 0, 0], nearGap: 30 };
   }
@@ -1058,8 +1133,10 @@ const GASIM = (() => {
     const stats = { agm: 0, agmHits: 0, agmLocks: [], agmRanges: [], salvoR: [], rockets: 0, rocketHits: 0, gunTime: 0, flares: 0, passes: 0, minAgl: Infinity,
       minClear: Infinity, maxOut: 0, diveBearings: [], firstAgm: null, defeated: 0, hitsOnBlue: 0, fireMaxR: 0, pulls: [],
       heavy: 0, heavyHits: 0, heavyPass: [], heavyMaxR: 0, impacts: [],
-      jdam: 0, jdamHits: 0, loftR: [], releaseClimb: [], releasePitch: [], passMin: [], backDown: [], jdamMiss: [] };
-    const jdamOn = !!sc.jdam, bombs = [];
+      jdam: 0, jdamHits: 0, loftR: [], releaseClimb: [], releasePitch: [], passMin: [], backDown: [], jdamMiss: [],
+      bombs: 0, bombHits: 0, bombPass: [], bombAgl: [], bombImpacts: [], selfMin: Infinity, booms: 0, boostMax: 0, boostTime: 0, afterBoost: [] };
+    const jdamOn = !!sc.jdam, bombOn = !!sc.bomb, bombs = [];
+    let bombLeft = BOMB_STICK, wasBoost = false, boostEnd = null; // GaPilot: loaded at the start (a pass begun straight from the approach is planned before the reload)
     let release = null;
     const heavyOn = !!sc.heavy, heavies = [];
     let heavyLeft = 0, lastHeavy = -99, heavyPhase = "PATROL";
@@ -1084,10 +1161,21 @@ const GASIM = (() => {
       const threat = missiles.filter(m => !m.done && m.target === "blue" && !m.decoy)[0];
       const wasPhase = mem.phase, rNow = cur ? len(sub(cur.p, s.p)) : 0;
       // GaPilot: a new pass (phase turned DIVE since last tick) loads four S-25O
-      if (mem.phase === "DIVE" && heavyPhase !== "DIVE") { if (heavyOn && stats.heavy) stats.heavyPass.push(HEAVY_ROUNDS - heavyLeft); heavyLeft = HEAVY_ROUNDS; }
+      if (mem.phase === "DIVE" && heavyPhase !== "DIVE") {
+        if (heavyOn && stats.heavy) stats.heavyPass.push(HEAVY_ROUNDS - heavyLeft);
+        heavyLeft = HEAVY_ROUNDS;
+        if (bombOn && stats.bombs) stats.bombPass.push(BOMB_STICK - bombLeft);
+        bombLeft = BOMB_STICK;
+      }
       heavyPhase = mem.phase;
       const loftStart = mem.phase;
-      const c = GA.plan(picture(t, s, cur, agmT, threat, agmLeft, blk, heavyOn, heavyLeft, jdamOn), mem);
+      const c = GA.plan(picture(t, s, cur, agmT, threat, agmLeft, blk, heavyOn, heavyLeft, jdamOn, bombOn, bombLeft), mem);
+      // GaPilot: the sonic boom at the start of each boost, vapour while it lasts
+      if (c.boost && !wasBoost) { stats.booms++; events.push({ t, kind: "flare", msg: "加速 · 音爆" }); }
+      if (c.boost) { stats.boostTime += TICK; stats.boostMax = Math.max(stats.boostMax, len(s.v)); }
+      if (!c.boost && wasBoost) boostEnd = t;
+      if (boostEnd != null && t - boostEnd >= 15) { stats.afterBoost.push(len(s.v)); boostEnd = null; }
+      wasBoost = c.boost;
       if (jdamOn && loftStart !== "LOFT" && mem.phase === "LOFT" && cur) stats.loftR.push(hlen(sub(cur.p, s.p)));
       kn.ideal_speed = c.speed; TAOV.command(s, kn, c.dir, c.speed);
       if (c.mode !== lastMode) { modes.push({ t, mode: c.mode }); events.push({ t, kind: "mode", msg: GA.LABEL[c.mode] + "：" + c.why }); lastMode = c.mode; }
@@ -1136,10 +1224,19 @@ const GASIM = (() => {
         // GaPilot: one JDAM at the pass target
         const v = TAOV.noseOf(s);
         stats.releaseClimb.push(s.p[1] - mem.loftFrom); stats.releasePitch.push(Math.asin(Math.max(-1, Math.min(1, v[1]))) * 180 / Math.PI);
-        const drop = g => { stats.jdam++; bombs.push({ p: add(s.p, [0, -3, 0]), v: scale(s.v, TICK), age: 0, g, gps: g.p.slice(), done: null }); };
+        const drop = g => { stats.jdam++; bombs.push({ kind: "jdam", p: add(s.p, [0, -3, 0]), v: scale(s.v, TICK), age: 0, g, gps: g.p.slice(), on: false, stored: null, done: null }); };
         drop(cur);
         release = { t, g: cur, min: hlen(sub(cur.p, s.p)), back: null };
         events.push({ t, kind: "shot", msg: "抛投 JDAM，离目标 " + Math.round(hlen(sub(cur.p, s.p))) + " m，比拉起点高 " + Math.round(s.p[1] - mem.loftFrom) + " m" });
+      }
+      if (bombOn && c.fireBomb && cur && bombLeft > 0) {
+        // GaPilot: one high-drag bomb from under a wing, our velocity, wings alternating
+        bombLeft--; stats.bombs++; side = -side;
+        const vh = unit([s.v[0], 0, s.v[2]]), right = [-vh[2], 0, vh[0]];
+        stats.bombAgl.push(s.p[1] - ground(s.p[0], s.p[2]));
+        bombs.push({ kind: "high", p: add(add(s.p, [0, -3, 0]), scale(right, BOMB_WING * side)), v: scale(s.v, TICK), age: 0, g: cur, on: false, stored: null, done: null,
+          frame: { g: cur, f: vh, x: [vh[2], 0, -vh[0]] } });
+        if (bombLeft === 0) events.push({ t, kind: "shot", msg: "高阻弹 6 颗投完，离地 " + Math.round(s.p[1] - ground(s.p[0], s.p[2])) + " m" });
       }
       if (release) {
         release.min = Math.min(release.min, hlen(sub(release.g.p, s.p)));
@@ -1148,12 +1245,16 @@ const GASIM = (() => {
       }
       for (const b of bombs) {
         if (b.done) continue;
-        // arrow tick: move, drag, gravity; then the procedure (GPS steering after ARM ticks)
-        const was = b.p.slice();
-        b.p = add(b.p, b.v); b.v = scale(b.v, JD.DRAG); b.v[1] -= JD.G; b.age++;
-        // GaPilot.trackJdams: the GPS point is the target led by the bomb's time to it (JDAM_LEAD_SPEED m/s), frozen after JDAM_TRACK ticks
-        if (b.age <= JDAM_TRACK) b.gps = add(b.g.p, scale(b.g.v, len(sub(b.g.p, b.p)) / JDAM_LEAD_SPEED));
-        if (b.age > JD.ARM) {
+        const k0 = b.kind === "jdam" ? GA.BB.LOW : GA.BB.HIGH;
+        // BombAero.before: a guided bomb's flown velocity turns toward what its guidance asked, fin-limited, same speed
+        if (b.kind === "jdam" && b.on) b.v = GA.bbSteer(b.stored, b.v, b.p[1], k0);
+        const was = b.p.slice(), moved = b.v.slice();
+        b.p = add(b.p, moved);
+        // BombAero.after: one BombBallistics step from the velocity it moved by
+        b.v = moved.slice(); GA.bbStep(b.v, b.p[1], k0); b.stored = b.v.slice(); b.on = true; b.age++;
+        // GaPilot.trackJdams: the GPS point is the target led by the bomb's time to it (horizontal distance / its horizontal speed), frozen after JDAM_TRACK ticks
+        if (b.kind === "jdam" && b.age <= JDAM_TRACK) b.gps = add(b.g.p, scale(b.g.v, hlen(sub(b.g.p, b.p)) / Math.max(JDAM_LEAD_MIN, hlen(b.v) * 20)));
+        if (b.kind === "jdam" && b.age > JD.ARM) {
           const dx = b.gps[0] - b.p[0], dz = b.gps[2] - b.p[2], horiz = Math.hypot(dx, dz);
           let dy = b.gps[1] - b.p[1];
           if (horiz > 10) dy += Math.min(12, horiz * 0.08);
@@ -1169,9 +1270,23 @@ const GASIM = (() => {
         }
         for (const g of targets) {
           const seg = sub(b.p, was), w = sub(g.p, was), u = Math.max(0, Math.min(1, dot(w, seg) / Math.max(dot(seg, seg), 1e-9)));
-          if (len(sub(add(was, scale(seg, u)), g.p)) < JD.HIT) { b.done = "hit"; g.hits++; stats.jdamHits++; events.push({ t, kind: "hit", msg: "JDAM 命中" }); break; }
+          if (len(sub(add(was, scale(seg, u)), g.p)) < JD.HIT) {
+            b.done = "hit"; g.hits++;
+            if (b.kind === "jdam") { stats.jdamHits++; events.push({ t, kind: "hit", msg: "JDAM 命中" }); } else stats.bombHits++;
+            break;
+          }
         }
-        if (!b.done && (b.p[1] < ground(b.p[0], b.p[2]) || b.age > 1200)) { b.done = "ground"; stats.jdamMiss.push(len(sub(b.p, b.g.p))); }
+        if (!b.done && (b.p[1] < ground(b.p[0], b.p[2]) || b.age > 1200)) { b.done = "ground"; if (b.kind === "jdam") stats.jdamMiss.push(len(sub(b.p, b.g.p))); }
+        if (b.done) {
+          if (b.kind === "high") {
+            // where it bursts on the ground (a hull hit is counted where the bomb crossed it; the stick is measured on the ground)
+            const gi = GA.bbImpact(b.p[0], b.p[1], b.p[2], b.v[0], b.v[1], b.v[2], ground(b.p[0], b.p[2]), GA.BB.HIGH, 400);
+            const at = b.done === "hit" && gi ? [gi[0], 0, gi[1]] : b.p;
+            const d = sub(at, b.frame.g.p);
+            stats.bombImpacts.push([dot(d, b.frame.f), dot(d, b.frame.x)]);
+          }
+          stats.selfMin = Math.min(stats.selfMin, len(sub(b.p, s.p)));
+        }
       }
       if (c.fireGun) stats.gunTime += TICK;
       if ((c.fireGun || c.fireRockets) && cur) { stats.fireMaxR = Math.max(stats.fireMaxR, rNow); passFire += TICK; }
@@ -1240,7 +1355,8 @@ const GASIM = (() => {
     if (heavyOn && stats.heavy) stats.heavyPass.push(HEAVY_ROUNDS - heavyLeft);
     // a release too close to the end to have come back down is not counted
     if (release && (release.back != null || o.seconds - release.t >= 15)) { stats.passMin.push(release.min); stats.backDown.push(release.back == null ? 999 : release.back); }
-    return { frames, events, modes, stats, opts: o, targets, blocks: BLOCKS, heavy: heavyOn, jdam: jdamOn };
+    if (bombOn && stats.bombs && mem.phase !== "DIVE") stats.bombPass.push(BOMB_STICK - bombLeft);
+    return { frames, events, modes, stats, opts: o, targets, blocks: BLOCKS, heavy: heavyOn, jdam: jdamOn, bomb: bombOn };
   }
 
   return { run, SCENES, AGM_ROUNDS, SALVO_GAP, ROCKET_EVERY, CRUISE, HEAVY_ROUNDS };
@@ -1862,7 +1978,12 @@ function runSim() {
   const st = r.stats;
   const med = a => { if (!a.length) return NaN; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
   const deg = a => a.length ? a.map(x => Math.round(x)).join(" ") : "—";
-  const tiles = ga && r.jdam ? [[st.jdam + " / " + st.jdamHits, "JDAM 投下 / 命中"], [deg(st.loftR), "拉起距离 m"], [deg(st.releaseClimb), "投弹时比拉起点高 m"],
+  const span = a => a.length ? Math.round(Math.min(...a)) + "…" + Math.round(Math.max(...a)) : "—";
+  const tiles = ga && r.bomb ? [[st.bombs + " / " + st.bombHits, "高阻弹投下 / 命中"], [deg(st.bombPass), "每轮投弹数"], [span(st.bombAgl), "投弹离地 m"],
+    [span(st.bombImpacts.map(x => x[0])), "落点沿航线 m（目标为 0）"], [span(st.bombImpacts.map(x => x[1])), "落点横向 m"],
+    [Math.round(st.boostMax) + " m/s", "加速段最高速度"], [deg(st.afterBoost), "加速结束后速度 m/s"], [st.booms, "音爆次数"],
+    [Number.isFinite(st.selfMin) ? Math.round(st.selfMin) + " m" : "—", "自弹爆点离本机最近"], [st.passes, "攻击轮数"], [Math.round(st.minClear) + " m", "最低离地"]]
+    : ga && r.jdam ? [[st.jdam + " / " + st.jdamHits, "JDAM 投下 / 命中"], [deg(st.loftR), "拉起距离 m"], [deg(st.releaseClimb), "投弹时比拉起点高 m"],
     [deg(st.releasePitch) + "°", "投弹时机头仰角"], [deg(st.passMin), "投弹后离目标最近 m"], [deg(st.backDown.map(x => x > 900 ? NaN : x)), "回到 250 m 用时 s"],
     [st.passes, "攻击轮数"], [Math.round(st.minClear) + " m", "最低离地"], [st.flares, "干扰弹"]] : he ? [[HELISIM.KIND_LABEL[r.kind], "型号"], [st.agm + " / " + st.agmHits, "AGM 发射 / 命中"], [deg(st.agmR), "AGM 发射距离 m"],
     [st.aam + " / " + st.aamHits, "空空导弹 / 命中"], [st.rockets + " / " + st.rocketHits, "火箭弹 / 命中"], [st.gunTime.toFixed(1) + " / " + st.gunOnTarget.toFixed(1) + " s", "机炮开火 / 机头对准"],

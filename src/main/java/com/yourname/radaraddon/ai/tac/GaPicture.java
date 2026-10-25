@@ -30,6 +30,9 @@ public final class GaPicture {
 	public int heavy;
 	/** JDAM toss loadout (jh17-jdam / noxes-jdam, GA-5): no dive, no guns; loft at GaPlanner.LOFT_RANGE m and U-turn away. */
 	public boolean jdam;
+	/** Low-level high-drag bomb loadout (jh17-bomb / noxes-bomb, GA-6), and its bombs left this pass (GaPlanner.BOMB_STICK a pass). */
+	public boolean bomb;
+	public int bombs;
 	/** Nearest missile coming at us, if any. */
 	public boolean hasThreat;
 	public TacV mpos = TacV.ZERO, mvel = TacV.ZERO;

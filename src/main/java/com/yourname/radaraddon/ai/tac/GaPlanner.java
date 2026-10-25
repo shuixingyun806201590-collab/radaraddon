@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.ai.tac;
 
 import com.yourname.radaraddon.compat.taov.TaovFlightEnvelope;
+import com.yourname.radaraddon.munition.BombBallistics;
+import com.yourname.radaraddon.munition.BombDrag;
 
 /**
  * The ground-attack AI (GA-1; user 10-25: "类似于SU25和A10的攻击方式 通场俯冲攻击"). One pure decision per tick from a {@link GaPicture}
@@ -24,6 +26,13 @@ import com.yourname.radaraddon.compat.taov.TaovFlightEnvelope;
  * 转弯然后俯冲下高回正常高度拉开距离"): the run in (DIVE) is level at JDAM_AGL; LOFT_RANGE m out the nose comes up to LOFT_PITCH, and the
  * bombs go LOFT_CLIMB m higher (or when the climb dies under LOFT_MIN_VY m/s, or after LOFT_MAX s); UTURN to the reverse of the run in,
  * the side alternating, diving back down to JDAM_AGL (jdamHold, at most UTURN_DESCEND); EGRESS out to JDAM_EXTEND m; ORBIT at JDAM_ORBIT to a new angle.
+ * The release is the toss solution: when a JDAM let go now would fall (BombBallistics, low drag) as far as the target's lead point, or
+ * at the latest LOFT_CLIMB m up, when the climb dies under LOFT_MIN_VY m/s, or after LOFT_MAX s (the bomb's fins only trim the rest).
+ * The JDAM run in and the U-turn's dive are at JDAM_RUN_AGL (a low-level toss: from 250 m a level release already reached 600 m).
+ * <p>Low-level bombs (GA-6, jh17-bomb / noxes-bomb, user 10-25 "低空通场飞跃目标 投下两侧机翼下方的高阻炸弹 一共6颗", "低空通场时直接再
+ * 加速 播放音爆效果 直至拉开了距离后结束"): approach and orbit as the JDAM ships; the run in comes down to BOMB_AGL at the target's lead
+ * point at cruise + BOOST_ADD (GaCommand.boost: the sonic boom) through the pass and the egress; bomb i of BOMB_STICK goes when a high-drag bomb let go now would land (i - 2.5) x STICK_STEP m past the lead point along our track
+ * (a 50 m stick across the target); the boost ends with the egress, JDAM_EXTEND m out past the target.
  * <p>AGM (user: "两颗AGM", "600m的时候就打AGM"): from the current nose whatever the phase, at the pass target if it is a VS hull on the
  * ground / sea, else the nearest one, AGM_MIN..AGM_MAX m out inside AGM_CONE, one salvo per pass, AGM_GAP s apart at least. Speed: the same band and full-turn-cap rule as
  * TacPlanner.guard.
@@ -60,7 +69,11 @@ public final class GaPlanner {
 	static final double PULL_RANGE = 200, PULL_FLOOR = 40, BLOCK_EARLY = 100, SIDE_BREAK = 75 * DEG, BLOCK_CLIMB = 0.35;
 	static final double EGRESS_RANGE = 800, EGRESS_CLIMB = 0.2, EGRESS_FLARE_TIME = 3, EGRESS_FLARE_GAP = 0.7, EGRESS_MAX = 25;
 	static final double ORBIT_RADIUS = 800, ORBIT_AGL = 450, ORBIT_MIN = 4, ORBIT_MAX = 40, REATTACK_TURN = 90 * DEG, TURN_IN_TOL = 20 * DEG;
-	static final double JDAM_AGL = 250, LOFT_RANGE = 600, LOFT_PITCH = 45 * DEG, LOFT_CLIMB = 200, LOFT_MIN_VY = 8, LOFT_GRACE = 1.5, LOFT_MAX = 8;
+	static final double JDAM_AGL = 250, LOFT_RANGE = 600, LOFT_PITCH = 45 * DEG, LOFT_CLIMB = 300, LOFT_MIN_VY = 8, LOFT_GRACE = 1.5, LOFT_MAX = 8;
+	/** JDAM run in and the U-turn's dive come down to JDAM_RUN_AGL (a low-level toss); the approach, egress and orbit are at JDAM_AGL. */
+	static final double JDAM_RUN_AGL = 100;
+	static final double BOMB_AGL = 80, BOMB_GATE = 60, BOMB_LEVEL = 4, STICK_STEP = 10, BOOST_ADD = 45, BOMB_DROP = 3;
+	static final int BOMB_STICK = 6, BALLISTIC_TICKS = 600;
 	static final double UTURN_DESCEND = 0.3, JDAM_HOLD_K = 0.004, UTURN_TOL = 20 * DEG, UTURN_MAX = 25, JDAM_EXTEND = 1500, JDAM_ORBIT = 1500;
 	static final double MIN_CLEAR = 40, SEP_LEAD = 1.0;
 	static final double SPEED_MAX_ADD = 25, SPEED_MIN_K = 0.55, TURN_ANGLE = 20 * DEG;
@@ -169,7 +182,7 @@ public final class GaPlanner {
 				if (offNose < BAD_ANGLE) startDive(p, m, bearing);
 				else startOrbit(p, m, bearing);
 			} else {
-				TacV d = relH.unit().add(new TacV(0, p.jdam ? jdamHold(p.agl) : hold(p.agl, APPROACH_AGL), 0)).unit();
+				TacV d = relH.unit().add(new TacV(0, p.jdam || p.bomb ? jdamHold(p.agl) : hold(p.agl, APPROACH_AGL), 0)).unit();
 				return new GaCommand(GaMode.APPROACH, d, cruise + APPROACH_ADD, "进场 " + Math.round(rh) + " m");
 			}
 		}
@@ -181,15 +194,41 @@ public final class GaPlanner {
 					setPhase(m, GaMode.LOFT, p.t);
 				} else startUturn(p, m, nose);
 			} else {
-				TacV d = relH.unit().add(new TacV(0, jdamHold(p.agl), 0)).unit();
+				TacV d = relH.unit().add(new TacV(0, lowHold(p.agl, JDAM_RUN_AGL), 0)).unit();
 				return new GaCommand(GaMode.DIVE, d, cruise + APPROACH_ADD, "抛投进入 " + Math.round(rh) + " m");
+			}
+		}
+		if (p.bomb && m.phase == GaMode.DIVE) {
+			boolean missed = rh > 1 && rh < MISS_RANGE && offNose > MISSED;
+			if (p.bombs <= 0 || missed) endPass(p, m, nose, false);
+			else {
+				double[] imp = impact(p, BombDrag.HIGH.k0);
+				TacV aim = imp == null ? p.tpos : p.tpos.add(p.tvel.scale(imp[2] / 20.0));
+				// the whole low pass is flown at the boost ("低空通场时直接再加速"): a steady speed through the stick
+				TacV d = aim.sub(p.pos).flat().unit().add(new TacV(0, lowHold(p.agl, BOMB_AGL), 0)).unit();
+				GaCommand c = new GaCommand(GaMode.DIVE, d, cruise + BOOST_ADD, "低空通场 " + Math.round(rh) + " m，剩 " + p.bombs + " 颗");
+				c.boost = true;
+				TacV vh = p.vel.flat();
+				if (imp != null && vh.len() > 1 && p.agl < BOMB_AGL + BOMB_GATE && Math.abs(p.vel.y) < BOMB_LEVEL) {
+					vh = vh.unit();
+					double along = (imp[0] - aim.x) * vh.x + (imp[1] - aim.z) * vh.z;
+					if (along >= (BOMB_STICK - p.bombs - (BOMB_STICK - 1) / 2.0) * STICK_STEP) {
+						c.fireBomb = true;
+						c.bombAim = aim;
+					}
+				}
+				return c;
 			}
 		}
 		if (m.phase == GaMode.LOFT) {
 			double since = p.t - m.phaseSince;
-			boolean release = p.pos.y >= m.loftFrom + LOFT_CLIMB || since > LOFT_GRACE && p.vel.y < LOFT_MIN_VY || since > LOFT_MAX;
+			// the toss solution: a JDAM let go now falls (low drag) as far as the target's lead point
+			double[] imp = impact(p, BombDrag.LOW.k0);
+			TacV lead = imp == null ? p.tpos : p.tpos.add(p.tvel.scale(imp[2] / 20.0));
+			boolean reach = imp != null && Math.hypot(imp[0] - p.pos.x, imp[1] - p.pos.z) >= lead.sub(p.pos).flat().len();
+			boolean release = reach || p.pos.y >= m.loftFrom + LOFT_CLIMB || since > LOFT_GRACE && p.vel.y < LOFT_MIN_VY || since > LOFT_MAX;
 			TacV h = relH.len() > 1 ? relH.unit() : nose.flat().unit();
-			GaCommand c = new GaCommand(GaMode.LOFT, h.scale(Math.cos(LOFT_PITCH)).add(new TacV(0, Math.sin(LOFT_PITCH), 0)), vmax,
+			GaCommand c = new GaCommand(GaMode.LOFT, h.scale(Math.cos(LOFT_PITCH)).add(new TacV(0, Math.sin(LOFT_PITCH), 0)), cruise,
 					"抛投拉起 " + Math.round(rh) + " m，已爬 " + Math.round(p.pos.y - m.loftFrom) + " m");
 			if (release) {
 				c.fireJdam = true;
@@ -209,7 +248,7 @@ public final class GaPlanner {
 				// keep turning the chosen way: 90 degrees round from where we point now, until the reverse heading is close
 				double turn = Math.abs(left) > 90 * DEG ? m.uturnSide * 90 * DEG : left;
 				TacV h = new TacV(Math.sin(heading + turn), 0, Math.cos(heading + turn));
-				return new GaCommand(GaMode.UTURN, h.add(new TacV(0, jdamHold(p.agl), 0)).unit(), cruise, "U 形转弯，离目标 " + Math.round(rh) + " m");
+				return new GaCommand(GaMode.UTURN, h.add(new TacV(0, lowHold(p.agl, JDAM_RUN_AGL), 0)).unit(), cruise, "U 形转弯，离目标 " + Math.round(rh) + " m");
 			}
 		}
 		if (m.phase == GaMode.DIVE) {
@@ -247,11 +286,13 @@ public final class GaPlanner {
 		if (out.len() < 0.5) out = new TacV(0, 0, 1);
 		if (m.phase == GaMode.EGRESS) {
 			TacV h = new TacV(Math.sin(m.passHeading), 0, Math.cos(m.passHeading));
-			if (rh > (p.jdam ? JDAM_EXTEND : EGRESS_RANGE) && relH.dot(h) < 0 || p.t - m.phaseSince > EGRESS_MAX) startOrbit(p, m, bearing);
+			boolean low = p.jdam || p.bomb;
+			if (rh > (low ? JDAM_EXTEND : EGRESS_RANGE) && relH.dot(h) < 0 || p.t - m.phaseSince > EGRESS_MAX) startOrbit(p, m, bearing);
 			else {
-				double climb = p.jdam ? jdamHold(p.agl) : m.sideBreak ? BLOCK_CLIMB : EGRESS_CLIMB;
-				GaCommand c = new GaCommand(GaMode.EGRESS, h.add(new TacV(0, climb, 0)).unit(), vmax,
-						(p.jdam ? "拉开距离 " : m.sideBreak ? "前方有遮挡，侧飞脱离 " : "飞越脱离 ") + Math.round(rh) + " m");
+				double climb = low ? jdamHold(p.agl) : m.sideBreak ? BLOCK_CLIMB : EGRESS_CLIMB;
+				GaCommand c = new GaCommand(GaMode.EGRESS, h.add(new TacV(0, climb, 0)).unit(), p.bomb ? cruise + BOOST_ADD : vmax,
+						(p.bomb ? "飞越加速拉开 " : p.jdam ? "拉开距离 " : m.sideBreak ? "前方有遮挡，侧飞脱离 " : "飞越脱离 ") + Math.round(rh) + " m");
+				c.boost = p.bomb;
 				if (p.t - m.phaseSince < EGRESS_FLARE_TIME && p.t - m.lastFlare >= EGRESS_FLARE_GAP) {
 					c.flare = true;
 					m.lastFlare = p.t;
@@ -260,14 +301,15 @@ public final class GaPlanner {
 			}
 		}
 		// ORBIT: round the target until the bearing comes to the new attack angle, then turn in
-		double since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = p.jdam ? JDAM_ORBIT : ORBIT_RADIUS;
+		boolean low = p.jdam || p.bomb;
+		double since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = low ? JDAM_ORBIT : ORBIT_RADIUS;
 		if (since >= ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < TURN_IN_TOL || since > ORBIT_MAX)) {
 			startDive(p, m, bearing);
-			return new GaCommand(GaMode.DIVE, relH.unit().add(new TacV(0, p.jdam ? jdamHold(p.agl) : -0.2, 0)).unit(), cruise, "找到角度，转入攻击");
+			return new GaCommand(GaMode.DIVE, relH.unit().add(new TacV(0, low ? jdamHold(p.agl) : -0.2, 0)).unit(), cruise, "找到角度，转入攻击");
 		}
 		TacV tangent = new TacV(out.z, 0, -out.x).scale(m.orbitSide);
 		TacV dirH = tangent.add(out.scale((radius - rh) / radius)).unit();
-		return new GaCommand(GaMode.ORBIT, dirH.add(new TacV(0, p.jdam ? jdamHold(p.agl) : hold(p.agl, ORBIT_AGL), 0)).unit(), cruise,
+		return new GaCommand(GaMode.ORBIT, dirH.add(new TacV(0, low ? jdamHold(p.agl) : hold(p.agl, ORBIT_AGL), 0)).unit(), cruise,
 				"盘旋 " + Math.round(rh) + " m，离进入角还差 " + Math.round(Math.abs(diff) / DEG) + "°");
 	}
 
@@ -335,6 +377,16 @@ public final class GaPlanner {
 	/** JDAM loadout: back to JDAM_AGL in proportion, diving at most UTURN_DESCEND ("俯冲下高回正常高度"), climbing at most 0.2. */
 	static double jdamHold(double agl) {
 		return TacPlanner.clamp((JDAM_AGL - agl) * JDAM_HOLD_K, -UTURN_DESCEND, 0.2);
+	}
+
+	/** Low passes (JDAM run in and U-turn, bomb pass): to want m over the ground in proportion (as jdamHold). */
+	static double lowHold(double agl, double want) {
+		return TacPlanner.clamp((want - agl) * JDAM_HOLD_K, -UTURN_DESCEND, 0.2);
+	}
+
+	/** Where a bomb let go now (BOMB_DROP m under us, our velocity) lands on the target's height: {x, z, ticks} (BombBallistics), or null. */
+	static double[] impact(GaPicture p, double k0) {
+		return BombBallistics.impact(p.pos.x, p.pos.y - BOMB_DROP, p.pos.z, p.vel.x / 20.0, p.vel.y / 20.0, p.vel.z / 20.0, p.tpos.y, k0, BALLISTIC_TICKS);
 	}
 
 	static double wrap(double a) {
@@ -405,7 +457,7 @@ public final class GaPlanner {
 		double cruise = cruise(p), s = Double.isFinite(c.speed) ? c.speed : cruise;
 		double vz = p.vel.dot(nose);
 		if (nose.angle(d) > TURN_ANGLE && vz > 20) s = Math.min(s, vz / TaovFlightEnvelope.WM_KNEE);
-		c.speed = TacPlanner.clamp(s, Math.max(25, cruise * SPEED_MIN_K), cruise + SPEED_MAX_ADD);
+		c.speed = TacPlanner.clamp(s, Math.max(25, cruise * SPEED_MIN_K), cruise + (c.boost ? BOOST_ADD : SPEED_MAX_ADD));
 		return c;
 	}
 }

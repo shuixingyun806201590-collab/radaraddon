@@ -66,7 +66,7 @@ public final class GaDriver {
 			boolean have = PILOTS.containsKey(sid);
 			boolean want = GaRoster.named(sid) || GaRoster.listed(AiInfoName.of(ship));
 			if (want && !have && refusal(l, ship, sid) == null) {
-				PILOTS.put(sid, new GaPilot(sid, GaRoster.heavy(AiInfoName.of(ship)), GaRoster.jdam(AiInfoName.of(ship))));
+				PILOTS.put(sid, new GaPilot(sid, GaRoster.loadout(AiInfoName.of(ship))));
 				WORLD.put(sid, world);
 				GaRoster.activate(sid, true);
 				RadarAddonMod.LOGGER.info("Ground-attack AI takes ship {} ({})", sid, AiInfoName.of(ship));
@@ -89,7 +89,7 @@ public final class GaDriver {
 		Object ship = VsPhysics.shipById(l, sid);
 		String no = refusal(l, ship, sid);
 		if (no != null || PILOTS.containsKey(sid)) return no;
-		PILOTS.put(sid, new GaPilot(sid, GaRoster.heavy(AiInfoName.of(ship)), GaRoster.jdam(AiInfoName.of(ship))));
+		PILOTS.put(sid, new GaPilot(sid, GaRoster.loadout(AiInfoName.of(ship))));
 		WORLD.put(sid, TaovAirFlightBridge.worldKey(l));
 		GaRoster.activate(sid, true);
 		return null;

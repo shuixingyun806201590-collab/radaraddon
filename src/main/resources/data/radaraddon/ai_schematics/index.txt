@@ -23,3 +23,5 @@ default-rseji-aa.nbt
 default-rseji-rk.nbt
 default-jh17-jdam.nbt
 default-noxes-jdam.nbt
+default-jh17-bomb.nbt
+default-noxes-bomb.nbt

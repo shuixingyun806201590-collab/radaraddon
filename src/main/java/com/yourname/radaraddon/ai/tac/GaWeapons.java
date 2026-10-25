@@ -5,6 +5,7 @@ import com.yourname.radaraddon.MissileGuidanceSystem;
 import com.yourname.radaraddon.ai.BvrShotWindow;
 import com.yourname.radaraddon.airborne.PendingPgBind;
 import com.yourname.radaraddon.bread.cannon.RocketpodOps;
+import com.yourname.radaraddon.bread.entity.HighresistancebombtansheEntity;
 import com.yourname.radaraddon.bread.entity.Jdam2TansheEntity;
 import com.yourname.radaraddon.bread.entity.MissiletansheEntity;
 import com.yourname.radaraddon.bread.entity.RocketstanshewuEntity;
@@ -38,6 +39,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 final class GaWeapons {
 	private static final ResourceLocation ROCKET_SOUND = new ResourceLocation("radaraddon", "rocket_launcher");
 	private static final ResourceLocation AGM_SOUND = new ResourceLocation("radaraddon", "missile_launcher");
+	/** High-drag bombs hang this far either side of the centre line (GaPlanner's sim: BOMB_WING). */
+	static final double WING_OFF = 3.0;
 
 	private GaWeapons() {
 	}
@@ -162,6 +165,32 @@ final class GaWeapons {
 			return bomb;
 		} catch (Throwable ignored) {
 			return null;
+		}
+	}
+
+	/**
+	 * One virtual high-drag bomb (GA-6): the high-resistance bomb entity (its own blast, BombAero flies it as BombDrag.HIGH), from under
+	 * the wing, side -1 / +1 = left / right WING_OFF m off the centre line, with our velocity (RackVsLaunch.tagBombDrop without a rack).
+	 */
+	static boolean bomb(ServerLevel sl, Object ship, Vec3 nose, int side) {
+		BlockPos brain = TacSense.brainPos(ship);
+		Vec3 center = VS2ReflectionHelper.getShipPos(ship);
+		if (brain == null || center == null) return false;
+		Vec3 right = nose == null ? null : new Vec3(-nose.z, 0, nose.x);
+		right = right == null || right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		Vec3 at = center.add(right.scale(WING_OFF * side));
+		at = new Vec3(at.x, (box == null ? center.y - 4 : box.minY) - 2.0, at.z);
+		try {
+			Projectile bomb = McreatorArrow.of(new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHRESISTANCEBOMBTANSHE.get(), sl), 20, 5);
+			bomb.setPos(at.x, at.y, at.z);
+			RackVsLaunch.tagBombDrop(bomb, sl, brain, null);
+			CompoundTag nbt = bomb.getPersistentData();
+			nbt.putBoolean("ai_controlled", true);
+			nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.HIGHRES_POWER);
+			return sl.addFreshEntity(bomb);
+		} catch (Throwable ignored) {
+			return false;
 		}
 	}
 
