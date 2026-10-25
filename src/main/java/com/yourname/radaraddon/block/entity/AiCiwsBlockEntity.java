@@ -107,6 +107,7 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
     @Override public void setRemoved() { com.yourname.radaraddon.thermal.ThermalEmitters.removed(this); super.setRemoved(); }
     @Override public void onChunkUnloaded() { com.yourname.radaraddon.thermal.ThermalEmitters.removed(this); super.onChunkUnloaded(); }
 
+    @Override
     public boolean firing() {
         return firing;
     }
