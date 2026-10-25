@@ -152,6 +152,9 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return resourcePresent("com/illusivesoulworks/polymorph/common/CommonEventsListener.class")
                     || resourcePresent("com/illusivesoulworks/polymorph/common/impl/PolymorphCommon.class");
         }
+        if (mixinClassName.contains(".pfm.")) {
+            return resourcePresent("com/unlikepaladin/pfm/PaladinFurnitureMod.class");
+        }
         if (mixinClassName.contains(".mapsyncer.")) {
             return resourcePresent("com/mapsyncer/MapSyncer.class");
         }
