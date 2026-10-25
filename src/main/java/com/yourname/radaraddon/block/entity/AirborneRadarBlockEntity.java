@@ -418,7 +418,9 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         e.driveAntenna(sl);
 
         int scanEvery = e.aesaBound ? AESA_SCAN_INTERVAL : MECH_SCAN_INTERVAL;
-        if (e.mode != AirborneMode.HMS && e.tickCounter % scanEvery == 0) e.performScan(sl, pos);
+        // 按方块坐标错峰：同时加载的多架飞机不挤在同一 tick 扫描（也少触发同 tick 重复 ingest）
+        int phase = Math.floorMod(pos.hashCode(), scanEvery);
+        if (e.mode != AirborneMode.HMS && (e.tickCounter + phase) % scanEvery == 0) e.performScan(sl, pos);
         else if (e.tickCounter % 20 == 0) {
             ScanContext ictx = ScanContext.forAirborne(e, sl, pos);
             e.refreshIffFriends(sl, ictx);
