@@ -63,6 +63,17 @@ public final class AiNoseGun {
 		virtual = on;
 	}
 
+	/**
+	 * Ground-attack strafe (GA-1, ai/tac/GaPilot; user 10-25 "做成连续的扫射"): no BURST_TICKS cap, no COOL_TICKS pause and the rate is
+	 * kept over a tick off the cone, for as long as the pilot holds the trigger. Off by default: other pilots fire 3 s bursts as before.
+	 */
+	private boolean continuous;
+
+	public void continuous(boolean on) {
+		continuous = on;
+		if (on) coolLeft = 0;
+	}
+
 	public boolean bursting() {
 		return burstLeft > 0;
 	}
@@ -227,15 +238,15 @@ public final class AiNoseGun {
 		double nlen = Math.sqrt(fx * fx + fy * fy + fz * fz);
 		double ndot = nlen < 1.0e-4 ? 0.0 : ahead / nlen;
 		if (ahead <= 0.0) {
-			acc = 0.0f;
+			if (!continuous) acc = 0.0f;
 			return 0;
 		}
 		if (ndot < need) {
-			acc = 0.0f;
+			if (!continuous) acc = 0.0f;
 			return 0;
 		}
 		if (allyOnLine(sl, myId, center, nose, nlen)) {
-			acc = 0.0f;
+			if (!continuous) acc = 0.0f;
 			return 0;
 		}
 		AABB box = VS2ReflectionHelper.getShipAABB(ship);
@@ -274,10 +285,12 @@ public final class AiNoseGun {
             spawned += com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(sl, ship, myId, new Vec3(tx, ty, tz));
 			}
 		}
-		burstLeft--;
-		if (burstLeft <= 0) {
-			coolLeft = COOL_TICKS;
-			acc = 0.0f;
+		if (!continuous) {
+			burstLeft--;
+			if (burstLeft <= 0) {
+				coolLeft = COOL_TICKS;
+				acc = 0.0f;
+			}
 		}
 		return spawned;
 	}

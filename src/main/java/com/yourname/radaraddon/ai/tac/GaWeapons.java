@@ -10,6 +10,7 @@ import com.yourname.radaraddon.bread.entity.RocketstanshewuEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+import com.yourname.radaraddon.combat.MunitionAirburst;
 import com.yourname.radaraddon.deadlystrike.DsLaunchContext;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -28,7 +29,8 @@ import net.minecraftforge.registries.ForgeRegistries;
  * The ground-attack AI's virtual weapons (GA-1; user 10-25 "虚空弹", rockets unlimited): racks and pods on the hull are never used.
  * AGM: the virtual laser-guided round the helicopters fire (AiHeliAgmLegacy.spawn's entity, tags and guidance, guided at the ship; that
  * class must stay a verbatim pre-10-18 copy, so the launch is repeated here). Rockets: the rocket pod's own
- * projectile (RocketpodOps.spawnRocket's entity, damage, motor cap and default 8-tick fuse), spawned outside the hull beside the nose.
+ * projectile (RocketpodOps.spawnRocket's entity, damage and default 8-tick fuse), spawned outside the hull beside the nose, top speed
+ * raised by our own speed and tagged MunitionAirburst.NBT_GA_ROCKET so the salvo never sets itself off (blast chain, rocket-on-rocket).
  * Gun and flares: TacWeapons. Top-level class.
  */
 final class GaWeapons {
@@ -127,11 +129,14 @@ final class GaWeapons {
 		r.setNoGravity(true);
 		r.pickup = AbstractArrow.Pickup.DISALLOWED;
 		r.setPos(at.x, at.y, at.z);
-		r.getPersistentData().putFloat(RocketpodOps.NBT_MOTOR_CAP, RocketpodOps.LIGHT_MOTOR_CAP);
 		r.getPersistentData().putInt(BreadMissileVsSafety.NBT_ARM_TICKS, 8);
+		r.getPersistentData().putBoolean(MunitionAirburst.NBT_GA_ROCKET, true);
 		r.shoot(dir.x, dir.y, dir.z, RocketpodOps.LIGHT_SPEED, 0.5F);
 		BlockPos brain = TacSense.brainPos(ship);
 		if (brain != null) RackVsLaunch.stampShipVelocityBeforeSpawn(r, sl, brain, false);
+		// Top speed = the pod's own + the aircraft's (as MissileDynamics does for missiles): with the plain cap the stream flew at the
+		// cap whatever our speed, 3 ticks apart was ~6 m, and one rocket's blast set off the next (10-25). Also what rocketLead assumes.
+		r.getPersistentData().putFloat(RocketpodOps.NBT_MOTOR_CAP, RocketpodOps.LIGHT_MOTOR_CAP + (float) BreadMissileVsSafety.launchSpeedStackBpt(r));
 		if (!sl.addFreshEntity(r)) return false;
 		var sound = side > 0 ? ForgeRegistries.SOUND_EVENTS.getValue(ROCKET_SOUND) : null;
 		if (sound != null) sl.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, 5.0F, 0.8F);

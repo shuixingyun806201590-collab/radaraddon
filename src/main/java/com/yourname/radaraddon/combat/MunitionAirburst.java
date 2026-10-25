@@ -49,6 +49,8 @@ public final class MunitionAirburst {
     public static final String NBT_DETONATING = "radaraddon_airburst_go";
     private static final String NBT_SWEEP_TICK = "radaraddon_airburst_sweep";
     private static final String NBT_HIT_TICK = "radaraddon_airburst_hit_t";
+    /** Set on the ground-attack AI's pod rockets (ai/tac/GaWeapons); see {@link #sameSalvo}. */
+    public static final String NBT_GA_ROCKET = "radaraddon_ga_rocket";
 
     private static final ThreadLocal<Integer> DEPTH = ThreadLocal.withInitial(() -> 0);
     private static final ThreadLocal<Set<UUID>> BLAST_SEEN = ThreadLocal.withInitial(HashSet::new);
@@ -75,6 +77,15 @@ public final class MunitionAirburst {
     }
 
     public static void onBlast(ServerLevel sl, Vec3 epicenter, float radius, @Nullable Entity exploder) {
+        onBlast(sl, epicenter, radius, exploder, 0L);
+    }
+
+    /**
+     * Ground-attack AI rockets (NBT_GA_ROCKET, ai/tac/GaWeapons) from the blast's own launching ship are left alone: one rocket's impact
+     * set off the next in the stream 2 m behind it, and so on back up the salvo (user 10-25 "火箭弹总是会被其他火箭弹近炸打爆").
+     * launchShip = the blast round's launching ship (WeaponDestructionService.LAUNCH), 0 when unknown. Other munitions unchanged.
+     */
+    public static void onBlast(ServerLevel sl, Vec3 epicenter, float radius, @Nullable Entity exploder, long launchShip) {
         if (sl == null || epicenter == null || radius < 0.4f) return;
         int depth = DEPTH.get();
         if (depth >= 6) return;
@@ -87,11 +98,11 @@ public final class MunitionAirburst {
             AABB box = AABB.ofSize(epicenter, reach * 2.0, reach * 2.0, reach * 2.0);
             // 禁止 getEntities(exploder)：飞弹当查询实体会被 VS 拖进船坞。
             for (Entity e : sl.getEntities((Entity) null, box, MunitionAirburst::canBeStruck)) {
-                applyBlast(e, epicenter, radius, reach, exploder, seen);
+                applyBlast(e, epicenter, radius, reach, exploder, launchShip, seen);
             }
             for (var entry : ActiveMissileIndex.query(sl, epicenter, reach + 4.0)) {
                 Entity e = com.yourname.radaraddon.ActiveMissileIndex.resolve(sl, entry.id());
-                if (e != null) applyBlast(e, epicenter, radius, reach, exploder, seen);
+                if (e != null) applyBlast(e, epicenter, radius, reach, exploder, launchShip, seen);
             }
         } finally {
             DEPTH.set(depth);
@@ -99,9 +110,16 @@ public final class MunitionAirburst {
         }
     }
 
+    /** A ground-attack AI rocket launched from this ship (its own salvo never sets it off: blast chain or rocket-on-rocket). */
+    public static boolean sameSalvo(@Nullable Entity e, long launchShip) {
+        return e != null && launchShip > 0 && e.getPersistentData().getBoolean(NBT_GA_ROCKET)
+                && BreadMissileVsSafety.launchShipId(e) == launchShip;
+    }
+
     private static void applyBlast(Entity e, Vec3 epicenter, float radius, double reach,
-                                   @Nullable Entity exploder, Set<UUID> seen) {
+                                   @Nullable Entity exploder, long launchShip, Set<UUID> seen) {
         if (!canBeStruck(e)) return;
+        if (launchShip > 0 && sameSalvo(e, launchShip)) return;
         if (exploder != null && (exploder == e || exploder.getUUID().equals(e.getUUID()))) return;
         // A campaign round's burst never sets off the campaign's own rounds nearby (a PAC salvo converging on one target chain-exploded).
         if (exploder != null && exploder.getPersistentData().getLong("CampaignSource") != 0 && e.getPersistentData().getLong("CampaignSource") != 0) return;

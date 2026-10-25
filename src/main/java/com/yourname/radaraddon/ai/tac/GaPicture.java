@@ -10,15 +10,20 @@ public final class GaPicture {
 	public TacV pos = TacV.ZERO, vel = TacV.ZERO, nose = new TacV(0, 0, 1);
 	/** Height above the ground under us, and the least clearance along the next TacPlanner.FLOOR_LOOK s of flight (TacSense.own). */
 	public double agl = 500, aglAhead = 500;
-	/** The hull's own cruise speed (m/s). */
+	/** Least clearance over the next GaPlanner.DIVE_LOOK s (the dive's ground check). */
+	public double aglNear = 500;
+	/** Cruise speed (m/s): GaPilot.CRUISE. */
 	public double cruise = 48;
 	/** Pass target: the nearest hostile player on foot or VS hull on the ground / sea, held through a pass. */
 	public boolean hasTarget;
 	public TacV tpos = TacV.ZERO, tvel = TacV.ZERO;
-	/** Nearest hostile VS hull on the ground / sea (the AGM's first lock), and AGM rounds left. */
+	/** The AGM's first lock (the pass target if it is a VS hull, else the nearest hostile one on the ground / sea), AGM rounds left. */
 	public boolean hasAgm;
 	public TacV apos = TacV.ZERO;
 	public int agm;
+	/** In a dive: terrain / a building cuts the line to the target or rises over the fly-over (GaSense.blocked); the side to break to. */
+	public boolean blocked;
+	public int breakSide = 1;
 	public boolean gun = true;
 	/** Nearest missile coming at us, if any. */
 	public boolean hasThreat;

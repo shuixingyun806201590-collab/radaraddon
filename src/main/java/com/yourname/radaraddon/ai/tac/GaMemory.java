@@ -7,7 +7,11 @@ public final class GaMemory {
 	public double lastAgm = -1e9, lastFlare = -1e9, lastTarget = -1e9;
 	/** Horizontal heading of the last pass (atan2(x, z)); the bearing from the target to attack from next; orbit direction (+1 / -1). */
 	public double passHeading, attackBearing;
+	/** Bearing from the target we last dived from (the next pass comes in REATTACK_TURN off it, whatever the egress did). */
+	public double diveBearing;
 	public int orbitSide = 1;
+	/** The last pass broke sideways off a blocked fly-over (its egress climbs harder). */
+	public boolean sideBreak;
 	/** Patrol orbit centre (first position seen); null until set. */
 	public TacV anchor;
 	public int passes, shotsAgm;

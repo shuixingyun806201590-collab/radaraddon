@@ -53,6 +53,50 @@ final class GaSense {
 		return out;
 	}
 
+	static final double CORRIDOR = 300, CORRIDOR_STEP = 20, CORRIDOR_RISE = 40, LOS_STEP = 10, LOS_SHORT = 15, BREAK_LOOK = 300;
+
+	/** Least clearance over the ground along the next GaPlanner.DIVE_LOOK s of flight, every 0.5 s (TacSense.ground: loaded heights). */
+	static double aglNear(ServerLevel l, TacV pos, TacV vel) {
+		double least = pos.y - TacSense.ground(l, pos.x, pos.z);
+		for (double s = 0.5; s <= GaPlanner.DIVE_LOOK + 1e-9; s += 0.5) {
+			TacV at = pos.add(vel.scale(s));
+			least = Math.min(least, at.y - TacSense.ground(l, at.x, at.z));
+		}
+		return least;
+	}
+
+	/**
+	 * Terrain or a building in front (user 10-25 "前面有没有地形或者建筑遮挡"), from loaded MOTION_BLOCKING heights only (TacSense.ground):
+	 * the line from us to the target dips under the ground short of the target, or the fly-over corridor beyond the target along
+	 * heading (atan2(x, z)) rises more than CORRIDOR_RISE m above the target's ground within CORRIDOR m.
+	 */
+	static boolean blocked(ServerLevel l, Vec3 own, Vec3 tgt, double heading) {
+		double dx = tgt.x - own.x, dz = tgt.z - own.z, h = Math.hypot(dx, dz);
+		int steps = Math.max(4, (int) (h / LOS_STEP));
+		for (int i = 1; i < steps; i++) {
+			double t = i / (double) steps;
+			if (h * (1 - t) < LOS_SHORT) break;
+			double x = own.x + dx * t, z = own.z + dz * t, y = own.y + (tgt.y - own.y) * t;
+			if (TacSense.ground(l, x, z) > y) return true;
+		}
+		double base = TacSense.ground(l, tgt.x, tgt.z), sx = Math.sin(heading), sz = Math.cos(heading);
+		for (double s = CORRIDOR_STEP; s <= CORRIDOR; s += CORRIDOR_STEP) {
+			if (TacSense.ground(l, tgt.x + sx * s, tgt.z + sz * s) > base + CORRIDOR_RISE) return true;
+		}
+		return false;
+	}
+
+	/** Side to break to off a blocked pass: +1 = heading + SIDE_BREAK, -1 = heading - SIDE_BREAK, whichever has the lower highest point. */
+	static int breakSide(ServerLevel l, Vec3 at, double heading) {
+		double[] high = new double[2];
+		for (int k = 0; k < 2; k++) {
+			double hd = heading + (k == 0 ? 1 : -1) * GaPlanner.SIDE_BREAK, sx = Math.sin(hd), sz = Math.cos(hd);
+			high[k] = -1e9;
+			for (double s = CORRIDOR_STEP; s <= BREAK_LOOK; s += CORRIDOR_STEP) high[k] = Math.max(high[k], TacSense.ground(l, at.x + sx * s, at.z + sz * s));
+		}
+		return high[1] < high[0] ? -1 : 1;
+	}
+
 	/** The target where it is now (positions in the scan are up to GaPilot.SCAN_EVERY ticks old); null when gone. */
 	static GaTarget now(ServerLevel l, GaTarget g, Vec3 own) {
 		if (g == null || own == null) return null;
