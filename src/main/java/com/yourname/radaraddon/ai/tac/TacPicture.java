@@ -19,6 +19,15 @@ public final class TacPicture {
 	/** Nearest missile coming at us, if any. */
 	public boolean hasThreat;
 	public TacV mpos = TacV.ZERO, mvel = TacV.ZERO;
+	/**
+	 * Sum of our and the target's hull radii (m): close-range spacing is about the air between the hulls (centre distance minus this),
+	 * not the centre distance (10-25 12:18: 40 m between centres left a few metres between the hulls).
+	 */
+	public double bodyGap = 30;
+	/** Nearest other hull within TacSense.NEAR_RANGE that is not the target (wingman, parked hull), with our radii summed. */
+	public boolean hasNear;
+	public TacV npos = TacV.ZERO, nvel = TacV.ZERO;
+	public double nearGap = 30;
 	/** Virtual magazine: radar (far) and heat (close) missiles left; the gun is unlimited when it exists. */
 	public int far, close;
 	public boolean gun = true;

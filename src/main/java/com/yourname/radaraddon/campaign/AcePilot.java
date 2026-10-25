@@ -82,8 +82,16 @@ public final class AcePilot {
 	static final long FLOOR_EVERY = 10;
 	/** Launch of a fresh spawn: below LAUNCH_BELOW m/s on its first flown tick, set level at LAUNCH_SPEED. */
 	static final double LAUNCH_BELOW = 20, LAUNCH_SPEED = 60;
-	/** Feud pursuit (dogfight): pass-above distance and lowest height we steer down from (m). */
-	static final double SEPARATION = 90, DOGFIGHT_FLOOR = 80;
+	/**
+	 * Feud pursuit (dogfight), as gaps between the two hulls (centre distance minus both hull radii, bodyRadius; 10-25 12:18 trace: the
+	 * old "40 m above it inside 90 m" rode 30-40 m over the rival at its speed, a few metres of air between the hulls): hold GUN_GAP behind
+	 * it while the guns work (user 10-25 "在机炮使用下80m左右最好"); under BREAK_GAP break away to the side and up for BREAK_TICKS; no guns
+	 * under GUN_MIN_GAP. DOGFIGHT_FLOOR: lowest height we steer down from (m).
+	 */
+	static final double GUN_GAP = 80, BREAK_GAP = 40, GUN_MIN_GAP = 25, DOGFIGHT_FLOOR = 80;
+	static final long BREAK_TICKS = 60;
+	/** Figures only against a real chaser (FIG_FOE_MIN m/s) and from FIG_SPEED_MIN m/s (12:18: a kulbit at 25 m/s on a parked rival). */
+	static final double FIG_FOE_MIN = 20, FIG_SPEED_MIN = 45;
 	/** Overshot (foe behind and opening, past REVERSE_MIN): back round over the top or under the bottom at once. */
 	static final double REVERSE_MIN = 120;
 
@@ -97,6 +105,8 @@ public final class AcePilot {
 	private static final Map<Long, Long> TUNED = new HashMap<>(), FLOORED = new HashMap<>();
 	private static final Set<Long> LAUNCHED = new HashSet<>(), STEERING = new HashSet<>();
 	private static final Map<Long, long[]> RIVAL = new HashMap<>();
+	/** Ship id to the game time the dogfight break-away ends. */
+	private static final Map<Long, Long> BREAK = new HashMap<>();
 	/** Ship id to {game time the figure ended, TaovStepWatch count then, figure type}. */
 	private static final Map<Long, long[]> EXIT = new HashMap<>();
 	private static final String[][] LINES = {
@@ -133,6 +143,11 @@ public final class AcePilot {
 			// VS finds a ship from any level: fly it only in its own (10-25 trace: every hull flown once per dimension, six times a tick,
 			// with the other dimensions' terrain and players).
 			if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;
+			// 10-25 12:18: a hull parked in TAOV's pool was launched and flew figures beside the hull parked 31 m away.
+			if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(sid)) {
+				release(l, sid, ship);
+				continue;
+			}
 			if (com.yourname.radaraddon.ai.tac.TacRoster.flies(sid)) { // TAC-1: the tactical AI flies it; no figures, no ace pursuit
 				release(l, sid, ship);
 				continue;
@@ -199,25 +214,48 @@ public final class AcePilot {
 
 	/**
 	 * Gun pursuit of a rival hull through TAOV's flight controller (TaovAirFlightBridge, as the fighter AI steers): nose at where it will
-	 * be after the rounds' flight time; inside SEPARATION aim above it so the two hulls pass rather than meet; never down near the ground;
-	 * fast while far, its speed plus a margin when close. The guns fire from tick() when it sits in the cone.
+	 * be after the rounds' flight time, speed set to sit GUN_GAP of air behind it (its speed + (gap - GUN_GAP) / 8, within -15..+20);
+	 * fast while far; under BREAK_GAP a break-away to the side and up for BREAK_TICKS; never down near the ground. The guns fire from
+	 * tick() when it sits in the cone.
 	 */
 	private static void dogfight(ServerLevel l, long sid, Object ship, Object foe) {
 		Vec3 pos = VsPhysics.worldPos(ship), fp = VsPhysics.worldPos(foe);
 		if (pos == null || fp == null) return;
 		Vec3 fv = VsPhysics.pointVelocity(foe, fp);
 		if (fv == null) fv = Vec3.ZERO;
-		double d = fp.distanceTo(pos);
-		Vec3 aim = fp.add(fv.scale(Math.min(1.5, d / 300.0)));
-		if (d < SEPARATION) aim = aim.add(0, 40, 0);
-		Vec3 dir = aim.subtract(pos);
+		double d = fp.distanceTo(pos), gap = d - bodyRadius(ship) - bodyRadius(foe);
+		long now = l.getGameTime();
+		if (gap < BREAK_GAP && now >= BREAK.getOrDefault(sid, 0L)) {
+			if (BREAK.size() > 64) BREAK.clear();
+			BREAK.put(sid, now + BREAK_TICKS);
+			AceTrace.event(l, sid, "too close to the rival (" + Math.round(gap) + " m between hulls): break away");
+		}
+		Vec3 dir;
+		double speed;
+		if (now < BREAK.getOrDefault(sid, 0L)) {
+			Vec3 away = pos.subtract(fp).multiply(1, 0, 1), nose = nose(ship);
+			if (away.lengthSqr() < 1e-4) away = new Vec3(nose.x, 0, nose.z);
+			Vec3 side = new Vec3(-away.z, 0, away.x);
+			if (side.dot(nose) < 0) side = side.scale(-1);
+			dir = away.normalize().add(side.normalize()).add(0, .5, 0);
+			speed = TUNE_SPEED + 20;
+		} else {
+			Vec3 aim = fp.add(fv.scale(Math.min(1.5, d / 300.0)));
+			dir = aim.subtract(pos);
+			speed = d > 600 ? TUNE_SPEED + 20 : Math.max(50, Math.min(TUNE_SPEED + 20, fv.length() + Math.max(-15, Math.min(20, (gap - GUN_GAP) / 8))));
+		}
 		if (dir.lengthSqr() < 1e-6) return;
 		dir = dir.normalize();
 		if (agl(l, pos) < DOGFIGHT_FLOOR && dir.y < .3) dir = new Vec3(dir.x, .3, dir.z).normalize();
-		// Close: a little faster than the rival (it was +20: the ace overran it, fix #6).
-		double speed = d > 600 ? TUNE_SPEED + 20 : Math.max(55, Math.min(TUNE_SPEED + 20, fv.length() + 10));
 		TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, dir.x, dir.y, dir.z, speed);
 		STEERING.add(sid);
+	}
+
+	/** Horizontal half-diagonal of a hull (m), 2-40; a player / entity: half its width. */
+	static double bodyRadius(Object o) {
+		if (o instanceof Entity e) return e.getBbWidth() / 2;
+		AABB b = VsPhysics.localBounds(o);
+		return b == null ? 12 : Math.max(2, Math.min(40, Math.hypot(b.getXsize(), b.getZsize()) / 2));
 	}
 
 	/** The nearest player within NATIVE_FOE_RANGE: their VS vehicle when in one, else the player (on foot or in an entity vehicle). */
@@ -331,7 +369,7 @@ public final class AcePilot {
 		guns(l, sid, ship, pos, nose, foe);
 		if (now - LAST.getOrDefault(sid, -GAP) < GAP) return null;
 		double agl = agl(l, pos);
-		if (agl < MIN_AGL) return null;
+		if (agl < MIN_AGL || vel.length() < FIG_SPEED_MIN) return null;
 		// A missile about to arrive: roll and flare, breaking away from it.
 		Entity missile = incoming(l, sid, pos, vel);
 		if (missile != null && ready(sid, AceManeuver.ROLL, now)) {
@@ -347,7 +385,8 @@ public final class AcePilot {
 		Vec3 dir = rel.scale(1 / dist);
 		double ahead = nose.dot(dir);
 		Vec3 fv = foeVel(foe, fp);
-		double closing = fv == null ? 0 : -fv.subtract(vel).dot(dir);
+		if (fv == null || fv.length() < FIG_FOE_MIN) return null; // a parked or slow foe is not a chaser
+		double closing = -fv.subtract(vel).dot(dir);
 		// Chased from behind (and closing): cobra when the chaser is close enough to overshoot during it, else a kulbit; from above
 		// with height to spare: split-S.
 		if (ahead < -.35 && dist < CHASE_RANGE && closing > 0) {
@@ -378,6 +417,7 @@ public final class AcePilot {
 		if (m != null) end(l, sid, ship, m, false);
 		if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship, TaovPilotOwner.ACE);
 		RIVAL.remove(sid);
+		BREAK.remove(sid);
 	}
 
 	private static void forget(long sid) {
@@ -587,7 +627,7 @@ public final class AcePilot {
 		if (fp == null) return;
 		Vec3 rel = fp.subtract(pos);
 		double dist = rel.length();
-		if (dist > 500 || dist < 5 || nose.dot(rel.scale(1 / dist)) < GUN_CONE) return;
+		if (dist > 500 || dist - bodyRadius(ship) - bodyRadius(foe) < GUN_MIN_GAP || nose.dot(rel.scale(1 / dist)) < GUN_CONE) return;
 		long now = l.getGameTime();
 		if (now >= STOCKED.getOrDefault(sid, 0L)) {
 			if (STOCKED.size() > 256) STOCKED.clear();

@@ -21,8 +21,8 @@ import java.util.List;
 /**
  * OP {@code /radar_ai feud}: make chosen AI ships hostile to each other for a while ({@link AiFeud}).
  * <ul>
- * <li>{@code feud <shipA> <shipB> [seconds=60]} by VS ship id</li>
- * <li>{@code feud near <blueprintA> <blueprintB> [radius=1500] [seconds=60]}: every loaded hull within radius of the caller whose
+ * <li>{@code feud <shipA> <shipB> [seconds=300]} by VS ship id</li>
+ * <li>{@code feud near <blueprintA> <blueprintB> [radius=1500] [seconds=300]}: every loaded hull within radius of the caller whose
  * TAOV blueprint (AiInfoName, e.g. {@code FV-80}, {@code noxes2}) matches A is paired with every one matching B</li>
  * <li>{@code feud list}, {@code feud clear}</li>
  * </ul>

@@ -28,7 +28,7 @@ import java.util.List;
  */
 public final class TacSense {
 	static final int RETARGET = 20, THREAT_EVERY = 5;
-	static final double THREAT_RANGE = 1200, MIN_SPAN = 6, AIR_AGL = 20;
+	static final double THREAT_RANGE = 1200, MIN_SPAN = 6, AIR_AGL = 20, NEAR_RANGE = 250;
 
 	private TacSense() {
 	}
@@ -103,10 +103,36 @@ public final class TacSense {
 			return 0L;
 		}
 		p.hasTarget = true;
+		p.bodyGap = radius(ship) + radius(t);
 		p.tpos = v(tp);
 		p.tvel = v(VsPhysics.pointVelocity(t, tp));
 		p.targetAir = tp.y - ground(l, tp.x, tp.z) > AIR_AGL;
 		return id;
+	}
+
+	/** Horizontal half-diagonal of a hull (m), 2-40 (12 when unknown): spacing is measured between hulls, not centres. */
+	static double radius(Object ship) {
+		AABB b = ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship);
+		return b == null ? 12 : Math.max(2, Math.min(40, Math.hypot(b.getXsize(), b.getZsize()) / 2));
+	}
+
+	/** Nearest other hull within NEAR_RANGE (not us, not the target): wingmen and parked hulls we must not fly into. */
+	static void near(ServerLevel l, Object ship, long sid, long targetId, TacPicture p) {
+		p.hasNear = false;
+		double best = NEAR_RANGE * NEAR_RANGE, own = radius(ship);
+		for (Object other : VS2ReflectionHelper.getAllShips(l)) {
+			long oid = VS2ReflectionHelper.getShipId(other);
+			if (oid == sid || oid == targetId || oid <= 0L || !VS2ReflectionHelper.isShipInDimension(other, l)) continue;
+			Vec3 op = VsPhysics.worldPos(other);
+			if (op == null) continue;
+			double d = op.distanceToSqr(p.pos.x, p.pos.y, p.pos.z);
+			if (d >= best) continue;
+			best = d;
+			p.hasNear = true;
+			p.npos = v(op);
+			p.nvel = v(VsPhysics.pointVelocity(other, op));
+			p.nearGap = own + radius(other);
+		}
 	}
 
 	static boolean legal(ServerLevel l, BlockPos brain, long sid, long id) {

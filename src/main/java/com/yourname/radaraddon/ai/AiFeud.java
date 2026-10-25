@@ -21,7 +21,8 @@ import java.util.List;
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AiFeud {
-	public static final int DEFAULT_SECONDS = 60, MAX_SECONDS = 3600, MAX_PAIRS = 32;
+	/** Default length 5 min (user 10-25: "最好改成默认5分钟"; 60 s ended mid-fight). */
+	public static final int DEFAULT_SECONDS = 300, MAX_SECONDS = 3600, MAX_PAIRS = 32;
 	static final int CHECK_EVERY = 20, MISSING_CHECKS = 3;
 
 	private static volatile AiFeudPair[] pairs = new AiFeudPair[0];

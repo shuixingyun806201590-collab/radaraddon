@@ -23,6 +23,7 @@
 - 让两艘同队 AI 互打只经 `AiFeud`（`TaovAllyIff` 一处 + `DsNoxesSpar.rivals` + `isLegalBvr`），不写死蓝图名对手。
 - 不改 TAOV 自身选敌（`nativeTargets`/targeter 内部）；反编译已在 research 分支，改前先读对应分析篇。
 - 新飞行层不改旧 `FighterManeuver`/旧图路径的默认行为；新行为默认关、按名单开。
+- 不驾驶 TAOV 池里的船；近距间隔按机身间隙算。
 - 驾驶 TAOV 飞机只经 `TaovAirFlightBridge` 带 owner 的接口（新逻辑 = `TaovPilotOwner.PROGRAM`）；不在别处调 `setShouldAITick`；交还不得覆盖后来的持杆者。
 - TAOV 转速上限只按 `TaovFlightEnvelope` 算（与 `tools/ai/taov_flight_model.py` 同式，测试对拍）。
 
@@ -51,6 +52,7 @@
 - 直升机包线按船（`HeliAirHover.allowsId`）；俯仰旋钮 0 = 不写；王牌 72 m/s、偏航=俯仰 14；TAOV 整步不施力按船计数（`TaovStepWatch`）；`/radar_ai pilot`、`target_players`。
 - `FighterManeuver` LEAD/LAG 单位错位（疑点 a）为 10-18 前旧逻辑，按用户规则不改；新层用秒制。
 - 10-25 [TAC-1](../../docs/ai/tasks/2026-10-25-tac1-tactical-fighter-ai.md)：新战术空战 AI 按此底座接入（PROGRAM 持杆、按 `TaovFlightEnvelope` 规划、虚空武器、`/radar_ai tac` 默认关）；旧脑对名单内的船停手。
+- 10-25 12:18 实测：TAOV 池里停放的船（`TaovAiBridge.pooled`）不可驾驶——从静止加速会撞上停在旁边的船（TAOV excessive force 10 s）；近距间隔一律按机身间隙（中心距 − 两机 AABB 半径），不用中心距。
 
 ## 回归保护
 - `tools/ai/test_ai_legacy_restore.py`、`tools/ai/test_ai_feud.py`、`tools/ai/test_campaign_ace.py`、`tools/ai/test_taov_flight_model.py`（蓝图参数 + 飞控律机理 + 轨迹回放 + JS 对拍）、`tools/ai/test_taov_pilot_authority.py`（持杆账本 + 生产桥接在 TAOV 形状桩上运行）。

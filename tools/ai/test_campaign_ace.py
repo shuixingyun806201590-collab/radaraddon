@@ -222,8 +222,16 @@ check(near(nose, (-fwd[0], 0, -fwd[2])) and near(up, (0, 1, 0)) and pos[1] > 40,
 check("Object rival = rival(l, sid, now);" in ace and "long peer = com.yourname.radaraddon.ai.AiFeud.peer(l, sid);" in ace
       and "DsNoxesSpar.rivals" not in ace and "aceNear" not in ace
       and "if (fig == null && rival != null) dogfight(l, sid, ship, rival);" in ace and "TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, dir.x, dir.y, dir.z, speed);" in ace
-      and "if (d < SEPARATION) aim = aim.add(0, 40, 0);" in ace and 'String fl = AcePilot.foeLabel(l, foe);' in trace and "fl: o.fl ||" in viewer
+      and "double d = fp.distanceTo(pos), gap = d - bodyRadius(ship) - bodyRadius(foe);" in ace and "(gap - GUN_GAP) / 8" in ace and 'String fl = AcePilot.foeLabel(l, foe);' in trace and "fl: o.fl ||" in viewer
       and "String live = com.yourname.radaraddon.ai.AiInfoName.of(foe);" in ace,
       "user 10-25: the FV-80 hunts its /radar_ai feud enemy (we steer the pursuit, TAOV leaves one team alone); the trace names the foe by its live blueprint")
+# 10-25 12:18 trace (user: "保持的距离太近"; "在机炮使用下80m左右最好"): gaps between hulls, no figures on a parked foe, no pooled hulls
+check("GUN_GAP = 80, BREAK_GAP = 40, GUN_MIN_GAP = 25" in ace and "if (gap < BREAK_GAP && now >= BREAK.getOrDefault(sid, 0L)) {" in ace
+      and "dist - bodyRadius(ship) - bodyRadius(foe) < GUN_MIN_GAP" in ace and "aim.add(0, 40, 0)" not in ace,
+      "dogfight holds 80 m of air behind the rival, breaks away under 40 m, no guns under 25 m")
+check("if (fv == null || fv.length() < FIG_FOE_MIN) return null;" in ace and "vel.length() < FIG_SPEED_MIN) return null;" in ace,
+      "no figures against a parked / slow foe or below 45 m/s (12:18: kulbit at 25 m/s next to a parked noxes2)")
+check(ace.index("TaovAiBridge.pooled(sid)") < ace.index("TacRoster.flies(sid)") < ace.index("AceManeuver fig = tick(l, sid, ship"),
+      "hulls parked in TAOV's pool are not flown by the ace layer")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_ace {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
