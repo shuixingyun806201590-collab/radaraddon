@@ -169,7 +169,7 @@ public final class CampaignBodies {
             return true;
         }
         if(u.kind!=CampaignKind.SHIP){double[] st=CampaignSteer.steer(d,u,liveGoal(d,u)); // level orbits / bombing passes / formation slots instead of diving at a point (10-23)
-            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,st[0],st[1],st[2],st[3]);}
+            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,st[0],st[1],st[2],st[3]);}
         return true;
     }
     /** Where a live aircraft flies while the campaign holds its stick (same intent as the virtual mover; no stale lastKnown orbit). */
@@ -344,7 +344,7 @@ public final class CampaignBodies {
         // Hulls without a radaraddon ghost pilot (e.g. the il-28 without racks/radar) were never steered by the campaign: steer them here,
         // and hand them back to TAOV's own attack AI when the campaign releases the stick.
         if(u.kind!=CampaignKind.SHIP&&!com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId)){
-            if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship))u.taovMuted=false;}
+            if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN))u.taovMuted=false;}
         // Keep the flight ticket with a fast aircraft (lease() runs once a second with a 3-chunk radius).
         if(d.clock%10==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
         CampaignRaids.overTarget(l,d,u);

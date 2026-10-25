@@ -18,7 +18,8 @@ import java.lang.reflect.Method;
 
 /**
  * TAOV AI 飞控 {@code wm()} 按前向速度把偏航上限打成 0，直升机零速就不能原地转。
- * 有 AI 直升机在飞时取消这条飞机包线。织进 taov 后禁止硬引用 radaraddon。
+ * 只对正在脉冲的那艘直升机取消这条飞机包线（按当前控制拍的船号，HEAD 记下）；其他飞机不变。
+ * 织进 taov 后禁止硬引用 radaraddon。
  */
 @Mixin(value = AIAirForceInducer.class, remap = false)
 public abstract class MixinAIAirHoverYaw {
@@ -26,9 +27,14 @@ public abstract class MixinAIAirHoverYaw {
     @Unique
     private static boolean radar$resolved;
     @Unique
-    private static Method radar$any;
+    private static Method radar$allowsId;
+    /** 当前物理线程正在算的船号（aiAirControlLinear HEAD 写，wm 重定向读）。 */
+    @Unique
+    private static final ThreadLocal<long[]> radar$ship = new ThreadLocal<>();
     @Unique
     private static Method radar$note;
+    @Unique
+    private static Method radar$skipped;
     @Unique
     private static Method radar$emit;
     @Unique
@@ -51,7 +57,7 @@ public abstract class MixinAIAirHoverYaw {
         double used = orig;
         try {
             radar$resolve();
-            if (radar$any != null && Boolean.TRUE.equals(radar$any.invoke(null))) {
+            if (radar$allowsId != null && Boolean.TRUE.equals(radar$allowsId.invoke(null, radar$current()))) {
                 double pitch = params.maxPitchOmega();
                 double yaw = params.maxYawOmega();
                 used = Math.hypot(pitch, yaw);
@@ -64,6 +70,19 @@ public abstract class MixinAIAirHoverYaw {
         return used;
     }
 
+    /** TAOV 整步不施力（excessive force / torque 两行 warn）：按船计数（TaovStepWatch）。 */
+    @Inject(method = "aiAirControlLinear", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;)V"),
+            remap = false, require = 0)
+    private static void radar$stepDropped(IPhysObject obj, LogicalAir air, CallbackInfo ci) {
+        try {
+            radar$resolve();
+            if (radar$skipped != null) {
+                radar$skipped.invoke(null, radar$current());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     // #region agent log
     @Inject(method = "aiAirCrash", at = @At("HEAD"), remap = false, require = 0)
     private static void radar$enterCrash(IPhysObject obj, LogicalAir air, CallbackInfo ci) {
@@ -74,6 +93,12 @@ public abstract class MixinAIAirHoverYaw {
 
     @Inject(method = "aiAirControlLinear", at = @At("HEAD"), remap = false, require = 0)
     private static void radar$enterControl(IPhysObject obj, LogicalAir air, CallbackInfo ci) {
+        long[] slot = radar$ship.get();
+        if (slot == null) {
+            slot = new long[1];
+            radar$ship.set(slot);
+        }
+        slot[0] = radar$idOf(obj);
         // 探针关时（发布默认）每个控制拍不做质量/速度判断，也不拼 JSON、不反射调用。
         radar$resolve();
         if (!radar$probeOn) return;
@@ -83,6 +108,21 @@ public abstract class MixinAIAirHoverYaw {
     }
 
     // #endregion
+
+    @Unique
+    private static long radar$current() {
+        long[] slot = radar$ship.get();
+        return slot == null ? 0L : slot[0];
+    }
+
+    @Unique
+    private static long radar$idOf(IPhysObject obj) {
+        try {
+            return obj == null ? 0L : obj.getId();
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+    }
 
     @Unique
     private static boolean radar$looksBroken(IPhysObject obj) {
@@ -145,8 +185,12 @@ public abstract class MixinAIAirHoverYaw {
         radar$resolved = true;
         try {
             Class<?> clz = Class.forName("com.yourname.radaraddon.ship.HeliAirHover", true, radar$cl());
-            radar$any = clz.getMethod("anyLive");
+            radar$allowsId = clz.getMethod("allowsId", long.class);
             radar$note = clz.getMethod("noteOmega", double.class, double.class);
+        } catch (Throwable ignored) {
+        }
+        try {
+            radar$skipped = Class.forName("com.yourname.radaraddon.ship.TaovStepWatch", true, radar$cl()).getMethod("skipped", long.class);
         } catch (Throwable ignored) {
         }
         try {

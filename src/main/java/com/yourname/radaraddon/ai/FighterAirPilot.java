@@ -315,9 +315,12 @@ public final class FighterAirPilot {
 	private AcmPilot acm;
 	private int acmEligibleAt = Integer.MIN_VALUE;
 	private boolean acmEligible;
+	/** The hull this pilot last flew: onRemoved gives its stick back to TAOV (S0, TaovPilotOwner.LEGACY never expires on its own). */
+	private long taovShipId;
 
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		if (sl == null || worldPosition == null || myId == 0L) return;
+		taovShipId = myId;
         if(com.yourname.radaraddon.campaign.CampaignBodies.holdsPilot(sl,ship,myId))return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(myId)) return;
@@ -4935,6 +4938,12 @@ public final class FighterAirPilot {
 		if (acm != null) {
 			acm.release(sl, worldPosition);
 			acm = null;
+		}
+		// S0 (TK-006): the brain is gone (broken, unloaded, ghost dropped): TAOV flies the hull again instead of the last direction we
+		// wrote. Only our own LEGACY lease: a campaign / ace holder keeps it.
+		if (sl != null && taovShipId > 0L && VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
+			Object hull = VS2ReflectionHelper.getLoadedShipById(sl, taovShipId);
+			if (hull != null) TaovAirFlightBridge.release(sl, hull, com.yourname.radaraddon.compat.taov.TaovPilotOwner.LEGACY);
 		}
 		learnRemoved = true;
 		DsLearnPilot.retire(learnLease, learnLevel == null ? 0 : learnLevel.getGameTime());

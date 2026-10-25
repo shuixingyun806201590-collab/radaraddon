@@ -47,6 +47,8 @@ public abstract class MixinTaovAirTargeter {
     private static Method radar$filterShips;
     @Unique
     private static Method radar$shipId;
+    @Unique
+    private static Method radar$playersOn;
 
     @Inject(method = "getTargetableShips", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$arenaShips(CallbackInfoReturnable<List<?>> cir) {
@@ -67,7 +69,19 @@ public abstract class MixinTaovAirTargeter {
     @Inject(method = "getTargetablePlayers", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$arenaPlayers(CallbackInfoReturnable<List<?>> cir) {
         List<?> campaign=radar$campaign(true);if(campaign!=null){cir.setReturnValue(campaign);return;}
+        // Off by default (10-12: VS ships only); /radar_ai target_players on lets TAOV pick players again (AiPlayerTargeting, fix #8).
+        if (radar$playersAllowed()) return;
         cir.setReturnValue(Collections.emptyList());
+    }
+
+    @Unique
+    private static boolean radar$playersAllowed() {
+        radar$resolve();
+        try {
+            return radar$playersOn != null && Boolean.TRUE.equals(radar$playersOn.invoke(null));
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     @Inject(method = "getTargetableShips", at = @At("RETURN"), cancellable = true, remap = false)
@@ -227,6 +241,9 @@ public abstract class MixinTaovAirTargeter {
             ClassLoader cl0 = radar$cl();
             radar$campaignTargets=Class.forName("com.yourname.radaraddon.campaign.CampaignBodies",true,cl0).getMethod("nativeTargets",ServerLevel.class,long.class,boolean.class);
             radar$shipId = Class.forName("com.yourname.radaraddon.arena.ArenaFriendlyFire", true, cl0).getMethod("shipId", Object.class);
+        } catch (Throwable ignored) {}
+        try {
+            radar$playersOn = Class.forName("com.yourname.radaraddon.ai.AiPlayerTargeting", true, radar$cl()).getMethod("enabled");
         } catch (Throwable ignored) {}
         try {
             ClassLoader cl = radar$cl();

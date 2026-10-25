@@ -1,6 +1,6 @@
 # TK-006 TAOV AI 与飞控：谁造 AI、谁握杆、哪些是猜的
 
-- 状态：已核实（TAOV 0.7.21 + ControlCraft 2.25.6 反编译 + 轨迹回放；修复未实施）｜首次：2026-10-25｜最近复发：2026-10-25｜耗时：约 4 轮（10-24/25 noxes、FV-80 王牌、反编译解析）
+- 状态：已核实（TAOV 0.7.21 + ControlCraft 2.25.6 反编译 + 轨迹回放）；S0 修复已推、运行待验｜首次：2026-10-25｜最近复发：2026-10-25｜耗时：约 4 轮（10-24/25 noxes、FV-80 王牌、反编译解析）
 - 关键词：TAOV AI、ai_air、ai_flight、ai_manager、AIPool、池船体、AI_INFO、AIBlockNetwork、蓝图名、tickTakeover、overrideTargetDirection、setMaxYawOmega、wm()、AIAirForceInducer、ControlCraft、控制学、抽搐、撞地、同队不打、虚空挂架、RTB 刷掉
 - 牵涉模块：`compat/taov`、`mixin/taov`、`ai/FighterAirPilot`、`ai/acm`、`campaign/AcePilot`、`campaign/CampaignBodies`
 - 相关任务卡 / 经验：[AI-LR1](../../docs/ai/tasks/2026-10-25-ai-legacy-restore.md)、[王牌卡](../../docs/ai/tasks/2026-10-25-campaign-ace.md)、[PL-006](../../docs/ai/plans/PL-006-ai-layered-upgrade-20261025.md)；全文解析：[报告](../../docs/ai/reports/2026-10-25-taov-ai-control.md)
@@ -23,6 +23,8 @@
 - 让两艘同队 AI 互打只经 `AiFeud`（`TaovAllyIff` 一处 + `DsNoxesSpar.rivals` + `isLegalBvr`），不写死蓝图名对手。
 - 不改 TAOV 自身选敌（`nativeTargets`/targeter 内部）；反编译已在 research 分支，改前先读对应分析篇。
 - 新飞行层不改旧 `FighterManeuver`/旧图路径的默认行为；新行为默认关、按名单开。
+- 驾驶 TAOV 飞机只经 `TaovAirFlightBridge` 带 owner 的接口（新逻辑 = `TaovPilotOwner.PROGRAM`）；不在别处调 `setShouldAITick`；交还不得覆盖后来的持杆者。
+- TAOV 转速上限只按 `TaovFlightEnvelope` 算（与 `tools/ai/taov_flight_model.py` 同式，测试对拍）。
 
 ## 无效试法
 - 池船体跳过 FighterAirPilot、`everArmed`、`AiVirtualAam`、`AiGunStock` 补弹、`stationless` 回退、RTB 拒绝池船体 → noxes 0 发且仍被删（08:35 日志），已撤回。
@@ -44,12 +46,14 @@
 - "削峰 → 满推→清零跳变（抽搐）"：对 TAOV 飞控不成立；日志 excessive force 是 TAOV 自己整步跳过。
 - "omega 1.0 = 上限 1.0 rad/s"：上限是 hypot(俯仰,偏航)=√2。
 
-## 待用户挑的修复（未实施，报告第 8 节 #1–#9）
-- 推荐 S0 最小闭环：#2 接管先确认写入再静音、#3 交还复原、#4 直升机包线按船。
+## 10-25 S0 已实施（[AI-S0](../../docs/ai/tasks/2026-10-25-ai-s0-pilot-authority.md)，运行待验）
+- 每艘 TAOV 飞机一个持杆者（`TaovPilotAuthority`）：先写 ai_flight 再静音；交还只限持杆者，复原接管前理想速度/速度/manual/原 AI 是否在跑，方向对准机头；超时类 owner 停驾 5 s 自动交还；旧脑 LEGACY 在 `onRemoved` 交还。
+- 直升机包线按船（`HeliAirHover.allowsId`）；俯仰旋钮 0 = 不写；王牌 72 m/s、偏航=俯仰 14；TAOV 整步不施力按船计数（`TaovStepWatch`）；`/radar_ai pilot`、`target_players`。
 - `FighterManeuver` LEAD/LAG 单位错位（疑点 a）为 10-18 前旧逻辑，按用户规则不改；新层用秒制。
 
 ## 回归保护
-- `tools/ai/test_ai_legacy_restore.py`、`tools/ai/test_ai_feud.py`、`tools/ai/test_campaign_ace.py`、`tools/ai/test_taov_flight_model.py`（蓝图参数 + 飞控律机理 + 轨迹回放 + JS 对拍）。
+- `tools/ai/test_ai_legacy_restore.py`、`tools/ai/test_ai_feud.py`、`tools/ai/test_campaign_ace.py`、`tools/ai/test_taov_flight_model.py`（蓝图参数 + 飞控律机理 + 轨迹回放 + JS 对拍）、`tools/ai/test_taov_pilot_authority.py`（持杆账本 + 生产桥接在 TAOV 形状桩上运行）。
 
 ## 复发记录
 - 2026-10-25｜noxes 不发弹被删、FV-80 不打 noxes2｜AI-LR1。
+- 2026-10-25｜接管先静音、交还不复原、直升机包线全局｜AI-S0。

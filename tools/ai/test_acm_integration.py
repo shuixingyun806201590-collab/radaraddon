@@ -275,7 +275,11 @@ def guards():
     if 'setMaxYawOmega' not in body_of(tune, 'public static void writeTurnOmega(') \
             or 'setMaxPitchOmega' not in body_of(tune, 'public static void writeTurnOmega('):
         fail('DsTaovTuneApply.writeTurnOmega must use the same TAOV setters as the knobs')
-    if 'Math.max(0.1f, yaw / 5.0f)' not in tune or 'yawDegPerTick / 5.0' not in turn or 'MIN_OMEGA = 0.1' not in turn:
+    # 10-25 (TK-006 fix #1): the knob mapping lives in TaovFlightEnvelope; DsTaovTuneApply calls it.
+    env = strip(read(SRC / 'compat/taov/TaovFlightEnvelope.java'))
+    if 'TaovFlightEnvelope.yawOmegaOfKnob(yaw)' not in tune or 'Math.max(OMEGA_MIN, knob / KNOB_PER_OMEGA)' not in env \
+            or 'KNOB_PER_OMEGA = 5.0f' not in env or 'OMEGA_MIN = 0.1f' not in env \
+            or 'yawDegPerTick / 5.0' not in turn or 'MIN_OMEGA = 0.1' not in turn:
         fail('AcmTurnLimit omega mapping drifted from DsTaovTuneApply (yaw / 5, floor 0.1)')
     ok('energy turn limit written to TAOV omega (DsTaovTuneApply setters, yaw/5) and restored on leave')
     # 5. decoys

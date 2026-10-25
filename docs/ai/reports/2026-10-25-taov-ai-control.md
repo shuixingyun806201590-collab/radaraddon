@@ -248,7 +248,7 @@ noxes 全系、il-28 全系、FV-80、krwqm、rseji 的 `ai_flight` 完全相同
 | f 交还后方向残留 | **证实**：AirController 的目标方向无超时，release 不清不复原 | `AirController`、`TaovAirFlightBridge.release` | 放手后 TAOV 行为树重新写入前，飞机按最后方向飞 |
 | （GPT 03c 第 2 条）接管顺序 | **证实**：`tickTakeover` 先静音原 AI，再写飞控；写失败时原 AI 已停、无人驾驶 | `TaovAirFlightBridge.java:49-63` | 缺 ai_flight 或反射失败时飞机"无人驾驶"，可能就是部分抽搐/坠落 |
 
-## 8. 修复建议（更新；均未实施，等用户挑）
+## 8. 修复建议（10-25 用户"直接全部做完"：#1–#6、#8、#9 已实施，#7 按规则不改旧路径；见 [AI-S0](../tasks/2026-10-25-ai-s0-pilot-authority.md)，运行待验）
 | # | 问题 | 改法 | 玩家能感到的变化 | 风险 |
 |---|---|---|---|---|
 | 1 | e 空俯仰节点 | `DsTaovTuneApply`：≤0.01 视为未设置，不写俯仰 omega | 带空俯仰节点的程序不再出现极快偏航/横滚 | 低 |

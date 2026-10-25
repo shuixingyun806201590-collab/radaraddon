@@ -110,7 +110,7 @@ nose = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiNoseGun.java").read_t
 check("if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;" in ace
       and ace.index("isShipInDimension(ship, l)) continue;") < ace.index("AceManeuver fig = tick(l, sid, ship, rival != null ? rival : nearestFoe(")
       and "DsTaovTuneApply.apply(l, sid, new com.yourname.radaraddon.deadlystrike.DsGraphProgram(nodes));" in ace
-      and "TUNE_SPEED = 90" in ace and "if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL && now - FLOORED.getOrDefault(sid, -100L) >= FLOOR_EVERY) {" in ace,
+      and "TUNE_SPEED = 72" in ace and "if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL && now - FLOORED.getOrDefault(sid, -100L) >= FLOOR_EVERY) {" in ace,
       "ace flown once a tick in its own dimension, never against itself; TAOV speed / turn knobs raised; terrain floor between figures")
 mode = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiWeaponMode.java").read_text(encoding="utf-8")
 check("return level == null || shipId <= 0L || !CampaignBodies.member(level, shipId);" in mode
@@ -221,7 +221,7 @@ check(near(nose, (-fwd[0], 0, -fwd[2])) and near(up, (0, 1, 0)) and pos[1] > 40,
 
 check("Object rival = rival(l, sid, now);" in ace and "long peer = com.yourname.radaraddon.ai.AiFeud.peer(l, sid);" in ace
       and "DsNoxesSpar.rivals" not in ace and "aceNear" not in ace
-      and "if (fig == null && rival != null) dogfight(l, sid, ship, rival);" in ace and "TaovAirFlightBridge.tickTakeover(l, ship, dir.x, dir.y, dir.z, speed);" in ace
+      and "if (fig == null && rival != null) dogfight(l, sid, ship, rival);" in ace and "TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, dir.x, dir.y, dir.z, speed);" in ace
       and "if (d < SEPARATION) aim = aim.add(0, 40, 0);" in ace and 'String fl = AcePilot.foeLabel(l, foe);' in trace and "fl: o.fl ||" in viewer
       and "String live = com.yourname.radaraddon.ai.AiInfoName.of(foe);" in ace,
       "user 10-25: the FV-80 hunts its /radar_ai feud enemy (we steer the pursuit, TAOV leaves one team alone); the trace names the foe by its live blueprint")

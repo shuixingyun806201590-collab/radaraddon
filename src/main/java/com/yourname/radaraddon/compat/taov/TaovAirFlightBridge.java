@@ -10,6 +10,10 @@ import java.util.function.Consumer;
 /**
  * 接管同船 TAOV {@code ai_flight}：静音 {@code ai_air} 投弹树，写朝向/速度。
  * ClassLoader 反射，BE 不硬引用 TAOV 类型。
+ * <p>S0（10-25，TK-006）：先写 ai_flight，写到了才静音原 AI（写不到就让 TAOV 继续飞，记"接管失败"）；
+ * 每艘船只有一个持杆者（{@link TaovPilotAuthority}），首次接管记下 TAOV 原状态，交还时放回（理想速度、速度、manual、
+ * 原 AI 是否在跑），方向设为当前机头，原 AI 的锁存方向也改成机头（否则它按接管前的旧方向飞）。
+ * 不带 owner 的旧签名 = {@link TaovPilotOwner#LEGACY}（旧战斗机/超视距脑），不超时。
  */
 public final class TaovAirFlightBridge {
 
@@ -37,6 +41,13 @@ public final class TaovAirFlightBridge {
 	private static Method yawManual;
 	private static Method pitchManual;
 	private static Method rollManual;
+	private static Method getIdealSpeed;
+	private static Method getSpeed;
+	private static Method isManual;
+	private static Method shouldAITick;
+	private static Method shouldAITickEx;
+	private static Method airOverrideDir;
+	private static Method airExOverrideDir;
 	private static java.lang.reflect.Constructor<?> v3dCtor;
 
 	private TaovAirFlightBridge() {}
@@ -45,38 +56,74 @@ public final class TaovAirFlightBridge {
 		return ensure();
 	}
 
-	/** 静音投弹树并写飞控。没有 {@code ai_flight} 时仍会静音 {@code ai_air}。 */
+	/** 旧签名：{@link TaovPilotOwner#LEGACY}。 */
 	public static boolean tickTakeover(ServerLevel level, Object ship, double dx, double dy, double dz, double speed) {
-		if (!ensure() || level == null || ship == null) return false;
-		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return false;
-		Object loaded = VS2ReflectionHelper.asLoadedServerShip(ship);
-		if (loaded == null) loaded = ship;
-		Object net;
-		try {
-			net = networkGet.invoke(null, loaded);
-		} catch (Throwable t) {
-			return false;
-		}
-		if (net == null) return false;
-		muteAir(net);
-		return writeFlight(net, dx, dy, dz, speed);
+		return tickTakeover(level, ship, TaovPilotOwner.LEGACY, dx, dy, dz, speed);
 	}
 
-	/** 直升机零速原地偏航：manual + yawManual，不写前进速度。 */
+	/**
+	 * 写飞控（方向 + 速度 m/s），写到了才静音原 AI 并记持杆。false = 没写到（无 ai_flight / 反射失败 / 网络不可用），原 AI 未静音。
+	 */
+	public static boolean tickTakeover(ServerLevel level, Object ship, TaovPilotOwner owner, double dx, double dy, double dz, double speed) {
+		Object net = network(level, ship, owner);
+		if (net == null) return false;
+		long sid = VS2ReflectionHelper.getShipId(ship);
+		String world = worldKey(level);
+		TaovFlightSnapshot snap = TaovPilotAuthority.held(world, sid) ? null : snapshot(net);
+		if (!writeFlight(net, dx, dy, dz, speed)) {
+			TaovPilotAuthority.refused(world, sid, owner, level.getGameTime(), flightClz == null || overrideDir == null ? "飞控反射缺失" : "船上没有可写的 ai_flight");
+			return false;
+		}
+		muteAir(net);
+		TaovPilotAuthority.commit(world, sid, owner, level.getGameTime(), snap, "steer");
+		return true;
+	}
+
+	/** 旧签名：{@link TaovPilotOwner#LEGACY}。 */
 	public static boolean tickHoverYaw(ServerLevel level, Object ship, double yawOmega) {
-		if (!ensure() || level == null || ship == null) return false;
-		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return false;
+		return tickHoverYaw(level, ship, TaovPilotOwner.LEGACY, yawOmega);
+	}
+
+	/** 直升机零速原地偏航：manual + yawManual，不写前进速度。写到了才静音原 AI（同 tickTakeover）。 */
+	public static boolean tickHoverYaw(ServerLevel level, Object ship, TaovPilotOwner owner, double yawOmega) {
+		Object net = network(level, ship, owner);
+		if (net == null) return false;
+		long sid = VS2ReflectionHelper.getShipId(ship);
+		String world = worldKey(level);
+		TaovFlightSnapshot snap = TaovPilotAuthority.held(world, sid) ? null : snapshot(net);
+		if (!writeHoverYaw(net, yawOmega)) {
+			TaovPilotAuthority.refused(world, sid, owner, level.getGameTime(), flightClz == null || yawManual == null ? "飞控反射缺失" : "船上没有可写的 ai_flight");
+			return false;
+		}
+		muteAir(net);
+		TaovPilotAuthority.commit(world, sid, owner, level.getGameTime(), snap, "hover");
+		return true;
+	}
+
+	/** The ship's AIBlockNetwork, or null (TAOV absent, fake level, not loaded, no network: logged as a refusal). */
+	private static Object network(ServerLevel level, Object ship, TaovPilotOwner owner) {
+		if (!ensure() || level == null || ship == null) return null;
+		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
 		Object loaded = VS2ReflectionHelper.asLoadedServerShip(ship);
 		if (loaded == null) loaded = ship;
 		Object net;
 		try {
 			net = networkGet.invoke(null, loaded);
 		} catch (Throwable t) {
-			return false;
+			net = null;
 		}
-		if (net == null) return false;
-		muteAir(net);
-		return writeHoverYaw(net, yawOmega);
+		if (net == null) {
+			TaovPilotAuthority.refused(worldKey(level), VS2ReflectionHelper.getShipId(ship), owner, level.getGameTime(), "船上没有 TAOV AI 网络");
+		}
+		return net;
+	}
+
+	public static String worldKey(ServerLevel level) {
+		try {
+			return level.dimension().location().toString();
+		} catch (Throwable t) {
+			return "?";
+		}
 	}
 
 	/**
@@ -115,9 +162,40 @@ public final class TaovAirFlightBridge {
 		muteClass(net, airExClz, setShouldAITickEx, Boolean.FALSE);
 	}
 
-	/** 结束接管：TAOV 原生空战 AI 重新 tick（tickTakeover 静音过的），飞控不再被覆盖。 */
+	/** 旧签名：谁持杆都交还（S0 前的语义）。 */
 	public static boolean release(ServerLevel level, Object ship) {
+		return release(level, ship, null);
+	}
+
+	/**
+	 * 结束接管：只有持杆者（owner，null = 任何人）能交还。交还时原 AI 恢复接管前的 tick 状态，ai_flight 放回接管前的理想速度/
+	 * 速度/manual，方向（ai_flight 与原 AI 的锁存方向）设为当前机头。没有记录（如重启后）时照旧只恢复原 AI tick 并对准机头；
+	 * 但 LEGACY 没有记录时什么都不做（脑块拆除/卸载时不能把从没跑过的原 AI 打开）。
+	 * false = 别人持杆（拒绝）或 TAOV / 网络不可用。
+	 */
+	public static boolean release(ServerLevel level, Object ship, TaovPilotOwner owner) {
 		if (!ensure() || level == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return false;
+		String world = worldKey(level);
+		long sid = VS2ReflectionHelper.getShipId(ship);
+		TaovPilotLease held = TaovPilotAuthority.holder(world, sid);
+		if (held != null && owner != null && held.owner != owner) {
+			TaovPilotAuthority.release(world, sid, owner, level.getGameTime(), "");
+			return false;
+		}
+		// A removed / unloaded brain that never held this hull: nothing of ours to undo (and its ai_air may never have run).
+		if (held == null && owner == TaovPilotOwner.LEGACY) return false;
+		TaovPilotLease lease = TaovPilotAuthority.release(world, sid, owner, level.getGameTime(),
+				owner == null ? "旧调用" : owner.label + " 放手");
+		return restore(level, ship, lease == null ? null : lease.snapshot);
+	}
+
+	/** Gives a hull back to TAOV after its lease expired (TaovPilotTick); the lease is already out of the book. */
+	public static boolean restoreExpired(ServerLevel level, Object ship, TaovPilotLease lease) {
+		if (!ensure() || level == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return false;
+		return restore(level, ship, lease == null ? null : lease.snapshot);
+	}
+
+	private static boolean restore(ServerLevel level, Object ship, TaovFlightSnapshot snap) {
 		Object loaded = VS2ReflectionHelper.asLoadedServerShip(ship);
 		if (loaded == null) loaded = ship;
 		Object net;
@@ -127,12 +205,130 @@ public final class TaovAirFlightBridge {
 			return false;
 		}
 		if (net == null) return false;
-		muteClass(net, airClz, setShouldAITick, Boolean.TRUE);
-		muteClass(net, airExClz, setShouldAITickEx, Boolean.TRUE);
+		Object nose = noseDirection(level, ship);
+		if (flightClz != null) {
+			try {
+				Consumer<Object> op = flight -> {
+					try {
+						if (snap != null && setIdealSpeed != null && Double.isFinite(snap.idealSpeed)) setIdealSpeed.invoke(flight, snap.idealSpeed);
+						if (snap != null && setManual != null && snap.manual != null) setManual.invoke(flight, snap.manual);
+						if (snap != null && setSpeed != null && Double.isFinite(snap.speed)) setSpeed.invoke(flight, snap.speed);
+						if (nose != null && overrideDir != null) overrideDir.invoke(flight, nose);
+					} catch (Throwable ignored) {
+					}
+				};
+				forEachObject.invoke(net, flightClz, op);
+			} catch (Throwable ignored) {
+			}
+		}
+		if (nose != null) {
+			muteClass(net, airClz, airOverrideDir, nose);
+			muteClass(net, airExClz, airExOverrideDir, nose);
+		}
+		Boolean tick = snap == null || snap.airTicking == null ? Boolean.TRUE : snap.airTicking;
+		muteClass(net, airClz, setShouldAITick, tick);
+		muteClass(net, airExClz, setShouldAITickEx, tick);
 		return true;
 	}
 
-	private static void muteClass(Object net, Class<?> type, Method setter, Boolean value) {
+	/**
+	 * The first ai_flight's {maxPitchOmega, maxYawOmega, maxTwistOmega, idealSpeed, speed, maxDeltaVelocity, gainVelocity} (rad/s, m/s);
+	 * NaN where a getter is missing; null without TAOV / network / ai_flight. For TaovFlightEnvelope (planning) and /radar_ai pilot.
+	 */
+	public static double[] flightParams(ServerLevel level, Object ship) {
+		if (!ensure() || level == null || ship == null || flightClz == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
+		Object loaded = VS2ReflectionHelper.asLoadedServerShip(ship);
+		if (loaded == null) loaded = ship;
+		final double[][] out = {null};
+		try {
+			Object net = networkGet.invoke(null, loaded);
+			if (net == null) return null;
+			Consumer<Object> op = flight -> {
+				if (out[0] != null) return;
+				String[] names = {"maxPitchOmega", "maxYawOmega", "maxTwistOmega", "idealSpeed", "speed", "maxDeltaVelocity", "gainVelocity"};
+				double[] row = new double[names.length];
+				for (int i = 0; i < names.length; i++) row[i] = callDouble(optional(flightClz, names[i]), flight);
+				out[0] = row;
+			};
+			forEachObject.invoke(net, flightClz, op);
+		} catch (Throwable t) {
+			return null;
+		}
+		return out[0];
+	}
+
+	/** The hull's nose in the world (ai_flight facing, else ship +Z), or null. */
+	public static net.minecraft.world.phys.Vec3 noseWorld(ServerLevel level, Object ship) {
+		try {
+			net.minecraft.world.phys.Vec3 local = flightFacing(level, ship);
+			if (local == null) local = new net.minecraft.world.phys.Vec3(0, 0, 1);
+			net.minecraft.world.phys.Vec3 w = VS2ReflectionHelper.transformDirectionToWorld(ship, local);
+			return w == null || w.lengthSqr() < 1.0e-6 ? null : w.normalize();
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	/** The hull's nose in the world (its ai_flight facing, else +Z), as a JOML Vector3d; else its velocity; null if neither. */
+	private static Object noseDirection(ServerLevel level, Object ship) {
+		try {
+			net.minecraft.world.phys.Vec3 w = noseWorld(level, ship);
+			if (w == null || w.lengthSqr() < 1.0e-6) w = VS2ReflectionHelper.getShipVelocity(ship);
+			if (w == null || w.lengthSqr() < 1.0e-6) return null;
+			w = w.normalize();
+			return v3dCtor.newInstance(w.x, w.y, w.z);
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	/** TAOV's flight state right now (first ai_flight; any ai_air ticking), for the lease opened by this takeover. */
+	private static TaovFlightSnapshot snapshot(Object net) {
+		final double[] num = {Double.NaN, Double.NaN};
+		final Boolean[] manual = {null};
+		final Boolean[] ticking = {null};
+		final boolean[] seen = {false};
+		try {
+			if (flightClz != null) {
+				Consumer<Object> op = flight -> {
+					if (seen[0]) return;
+					seen[0] = true;
+					num[0] = callDouble(getIdealSpeed, flight);
+					num[1] = callDouble(getSpeed, flight);
+					try {
+						if (isManual != null) manual[0] = (Boolean) isManual.invoke(flight);
+					} catch (Throwable ignored) {
+					}
+				};
+				forEachObject.invoke(net, flightClz, op);
+			}
+			Consumer<Object> air = be -> {
+				Method m = airClz != null && airClz.isInstance(be) ? shouldAITick : shouldAITickEx;
+				if (m == null) return;
+				try {
+					boolean on = Boolean.TRUE.equals(m.invoke(be));
+					ticking[0] = (ticking[0] != null && ticking[0]) || on;
+				} catch (Throwable ignored) {
+				}
+			};
+			if (airClz != null && shouldAITick != null) forEachObject.invoke(net, airClz, air);
+			if (airExClz != null && shouldAITickEx != null) forEachObject.invoke(net, airExClz, air);
+		} catch (Throwable ignored) {
+		}
+		return new TaovFlightSnapshot(num[0], num[1], manual[0], ticking[0]);
+	}
+
+	private static double callDouble(Method m, Object target) {
+		if (m == null) return Double.NaN;
+		try {
+			Object v = m.invoke(target);
+			return v instanceof Number n ? n.doubleValue() : Double.NaN;
+		} catch (Throwable t) {
+			return Double.NaN;
+		}
+	}
+
+	private static void muteClass(Object net, Class<?> type, Method setter, Object value) {
 		if (net == null || type == null || setter == null || forEachObject == null) return;
 		try {
 			Consumer<Object> op = be -> {
@@ -261,11 +457,34 @@ public final class TaovAirFlightBridge {
 			} catch (Throwable ignored) {
 				rollManual = null;
 			}
+			getIdealSpeed = optional(flightClz, "idealSpeed");
+			getSpeed = optional(flightClz, "speed");
+			isManual = optional(flightClz, "isManual");
+			shouldAITick = optional(airClz, "shouldAITick");
+			shouldAITickEx = airExClz == null ? null : optional(airExClz, "shouldAITick");
+			try {
+				airOverrideDir = airClz.getMethod("overrideTargetDirection", v3dc);
+			} catch (Throwable ignored) {
+				airOverrideDir = null;
+			}
+			try {
+				airExOverrideDir = airExClz == null ? null : airExClz.getMethod("overrideTargetDirection", v3dc);
+			} catch (Throwable ignored) {
+				airExOverrideDir = null;
+			}
 			present = true;
 		} catch (Throwable t) {
 			present = false;
 		}
 		return present;
+	}
+
+	private static Method optional(Class<?> clz, String name) {
+		try {
+			return clz == null ? null : clz.getMethod(name);
+		} catch (Throwable t) {
+			return null;
+		}
 	}
 
 	private static Method findTickMute(Class<?> clz) {

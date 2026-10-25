@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
+import com.yourname.radaraddon.compat.taov.TaovPilotOwner;
 import com.yourname.radaraddon.deadlystrike.DsNoxesSpar;
 import com.yourname.radaraddon.vs2.KinematicShipVelocity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -60,8 +61,17 @@ public final class AcePilot {
 	 * widened every turn and overran the target.
 	 */
 	static final double BOOST_ACC = 12, BOOST_TOP = 115, BOOST_CONE = .8, BOOST_MIN = 250;
-	/** TAOV flight knobs for the ace (tune): ideal speed m/s, yaw / pitch rate (fighter-program units: gun dogfight 52 / 12 / 6). */
-	static final float TUNE_SPEED = 90, TUNE_YAW = 18, TUNE_PITCH = 10;
+	/**
+	 * TAOV flight knobs for the ace (tune): ideal speed m/s, yaw / pitch rate (fighter-program units, / 5 = rad/s; gun dogfight 52 / 12 /
+	 * 6). 10-25 (TK-006 fix #6): 90 m/s left noxes2 (48-52) no way to stay with it (tools/ai/ace_viewer.html, TAOV law); 72 keeps the
+	 * ace the faster one but inside a turning fight. Yaw = pitch: TAOV caps yaw at maxYaw x wm / maxPitch and roll at
+	 * twist x wm / maxPitch, so 18 / 10 put the yaw cap at 7.4 rad/s (14 / 14: every axis 4.0, roll 11).
+	 */
+	static final float TUNE_SPEED = 72, TUNE_YAW = 14, TUNE_PITCH = 14;
+	/** Figure exit speed cap (m/s, fix #5): back to physics no faster than the far pursuit speed. */
+	static final double EXIT_SPEED_MAX = TUNE_SPEED + 20;
+	/** After a figure, count TAOV's dropped physics steps (TaovStepWatch) for this many ticks and trace them. */
+	static final long EXIT_WATCH = 40;
 	static final long RETUNE = 600;
 	/**
 	 * Terrain floor between figures (10-25 trace: TAOV nosed a fresh spawn from standstill into the ground, 243 m to 0 in 12 s): when
@@ -87,6 +97,8 @@ public final class AcePilot {
 	private static final Map<Long, Long> TUNED = new HashMap<>(), FLOORED = new HashMap<>();
 	private static final Set<Long> LAUNCHED = new HashSet<>(), STEERING = new HashSet<>();
 	private static final Map<Long, long[]> RIVAL = new HashMap<>();
+	/** Ship id to {game time the figure ended, TaovStepWatch count then, figure type}. */
+	private static final Map<Long, long[]> EXIT = new HashMap<>();
 	private static final String[][] LINES = {
 			{"想咬我的尾巴？太嫩了。", "冲过头了吧，菜鸟。"},
 			{"看好了，这才叫飞行。", "转一圈你就跟丢了？"},
@@ -136,7 +148,7 @@ public final class AcePilot {
 			Object rival = rival(l, sid, now);
 			AceManeuver fig = tick(l, sid, ship, rival != null ? rival : nearestFoe(l, VsPhysics.worldPos(ship), sid), true);
 			if (fig == null && rival != null) dogfight(l, sid, ship, rival);
-			else if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship);
+			else if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship, TaovPilotOwner.ACE);
 		}
 	}
 
@@ -198,8 +210,9 @@ public final class AcePilot {
 		if (dir.lengthSqr() < 1e-6) return;
 		dir = dir.normalize();
 		if (agl(l, pos) < DOGFIGHT_FLOOR && dir.y < .3) dir = new Vec3(dir.x, .3, dir.z).normalize();
-		double speed = d > 600 ? TUNE_SPEED + 20 : Math.max(60, Math.min(TUNE_SPEED + 20, fv.length() + 20));
-		TaovAirFlightBridge.tickTakeover(l, ship, dir.x, dir.y, dir.z, speed);
+		// Close: a little faster than the rival (it was +20: the ace overran it, fix #6).
+		double speed = d > 600 ? TUNE_SPEED + 20 : Math.max(55, Math.min(TUNE_SPEED + 20, fv.length() + 10));
+		TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, dir.x, dir.y, dir.z, speed);
 		STEERING.add(sid);
 	}
 
@@ -256,6 +269,7 @@ public final class AcePilot {
 			forget(sid);
 			VsPhysics.setStatic(ship, false);
 		}
+		watchExit(l, sid, now);
 		AceManeuver m = ACTIVE.get(sid);
 		if (m != null) {
 			if (!mayFly) {
@@ -358,12 +372,13 @@ public final class AcePilot {
 	static void release(ServerLevel l, long sid, Object ship) {
 		AceManeuver m = ACTIVE.get(sid);
 		if (m != null) end(l, sid, ship, m, false);
-		if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship);
+		if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship, TaovPilotOwner.ACE);
 		RIVAL.remove(sid);
 	}
 
 	private static void forget(long sid) {
 		ACTIVE.remove(sid);
+		EXIT.remove(sid);
 		READY.remove(sid);
 		LAST.remove(sid);
 		HEADON.remove(sid);
@@ -497,7 +512,25 @@ public final class AcePilot {
 		ACTIVE.remove(sid);
 		KinematicShipVelocity.remove(sid);
 		VsPhysics.setStatic(ship, false);
-		if (flyOn) VS2ShipOps.teleportKinematic(l, ship, m.pos, m.rot, m.vel);
+		if (flyOn) {
+			if (m.vel.length() > EXIT_SPEED_MAX) m.vel = m.vel.normalize().scale(EXIT_SPEED_MAX);
+			// teleportKinematic sets angular velocity 0: TAOV's next step sees no omega x v from the posed figure.
+			VS2ShipOps.teleportKinematic(l, ship, m.pos, m.rot, m.vel);
+		}
+		if (EXIT.size() > 64) EXIT.clear();
+		EXIT.put(sid, new long[]{l.getGameTime(), com.yourname.radaraddon.ship.TaovStepWatch.count(sid), m.type});
+	}
+
+	/** EXIT_WATCH ticks after a figure: how many physics steps TAOV dropped (no thrust, no anti-gravity), traced when any. */
+	private static void watchExit(ServerLevel l, long sid, long now) {
+		long[] e = EXIT.get(sid);
+		if (e == null || now - e[0] < EXIT_WATCH) return;
+		EXIT.remove(sid);
+		long dropped = com.yourname.radaraddon.ship.TaovStepWatch.count(sid) - e[1];
+		if (dropped <= 0) return;
+		String name = AceManeuver.NAME[(int) Math.max(0, Math.min(AceManeuver.TYPES - 1, e[2]))];
+		RadarAddonMod.LOGGER.warn("Ace ship {}: TAOV dropped {} physics steps in the {} ticks after {}", sid, dropped, EXIT_WATCH, name);
+		AceTrace.event(l, sid, "TAOV dropped " + dropped + " physics steps after " + name);
 	}
 
 	/** Hull nose in the world (local +Z, the aircraft convention). */

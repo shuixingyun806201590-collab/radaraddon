@@ -107,7 +107,7 @@ public final class DsTaovTuneApply {
 		}
 		float yaw = program.knob(DsNodeKind.CFG_YAW_RATE, Float.NaN);
 		if (Float.isFinite(yaw)) {
-			float omega = Math.max(0.1f, yaw / 5.0f);
+			float omega = com.yourname.radaraddon.compat.taov.TaovFlightEnvelope.yawOmegaOfKnob(yaw);
 			each(net, flightClz, be -> {
 				try {
 					Method m = find(be.getClass(), "setMaxYawOmega", double.class);
@@ -119,8 +119,11 @@ public final class DsTaovTuneApply {
 			});
 		}
 		float pitch = program.knob(DsNodeKind.CFG_PITCH_RATE, Float.NaN);
-		if (Float.isFinite(pitch)) {
-			float omega = pitch <= 0.01f ? 0.05f : Math.max(0.1f, pitch / 5.0f);
+		// 0 = "关"（节点面板如此显示）：不写，留蓝图值。TAOV 偏航/横滚上限 = 偏航·wm/俯仰、twist·wm/俯仰，
+		// 旧写法 0.05 让二者 ×20 / ×160（TK-006，10-25 反编译）。
+		float pitchOmega = Float.isFinite(pitch) ? com.yourname.radaraddon.compat.taov.TaovFlightEnvelope.pitchOmegaOfKnob(pitch) : Float.NaN;
+		if (Float.isFinite(pitchOmega)) {
+			float omega = pitchOmega;
 			each(net, flightClz, be -> {
 				try {
 					Method m = find(be.getClass(), "setMaxPitchOmega", double.class);

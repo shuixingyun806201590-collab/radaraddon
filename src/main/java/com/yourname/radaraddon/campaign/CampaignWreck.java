@@ -44,7 +44,7 @@ public final class CampaignWreck {
             // Spiral down: the heading turns, the nose drops further every second, speed bleeds off.
             double yaw=u.contact%628/100.0+age*.06,pitch=Math.min(.95,.25+age/200.0);
             double speed=u.kind.speed*Math.max(.35,1-age/(double)MAX_FALL);
-            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,Math.cos(yaw)*(1-pitch),-pitch,Math.sin(yaw)*(1-pitch),speed);
+            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,Math.cos(yaw)*(1-pitch),-pitch,Math.sin(yaw)*(1-pitch),speed);
             if(age%2==0){l.sendParticles(ParticleTypes.LARGE_SMOKE,p.x,p.y,p.z,3,1.2,1.2,1.2,.02);l.sendParticles(ParticleTypes.FLAME,p.x,p.y,p.z,2,.8,.8,.8,.01);}
         }
     }

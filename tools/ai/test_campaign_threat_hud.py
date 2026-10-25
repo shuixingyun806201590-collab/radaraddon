@@ -197,7 +197,7 @@ def main():
     check("victim.alive()&&!victim.live()" in cb and "isOurs(e)" in cb, "only rounds at virtual units are adopted; only our munitions")
     check("u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails))" in bo, "per-unit spawn backoff: one unspawnable unit no longer blocks every spawn")
     check("airProgram(u.kind==CampaignKind.BOMBER,u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER&&agm,false,u.kind==CampaignKind.FIGHTER)" in bo and "static String slug(" in bo, "bombers get the bombing program; slug keeps the blueprint name")
-    check("TaovAirFlightBridge.release(l,ship)" in bo and "BvrAirGhost.isPiloted(u.shipId)" in bo, "hulls without a ghost pilot are steered and released to TAOV's own attack AI")
+    check("TaovAirFlightBridge.release(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN)" in bo and "BvrAirGhost.isPiloted(u.shipId)" in bo, "hulls without a ghost pilot are steered and released to TAOV's own attack AI")
     check("static void acquire(" in rt and "u.pos.distanceToSqr(pp)<near*near" in rt and "CampaignIntel.playerShip(player)==0&&!(u.kind==CampaignKind.HELI&&CampaignIntel.person(l,d,player)))continue;" in rt, "units engage player VS vehicles in zone or within materialize; a person on foot only by helicopters (10-20)")
     check("if(CampaignIntel.exempt(d,p))return;" in rt and "if(person&&(u.kind!=CampaignKind.HELI||!CampaignIntel.person(l,d,p)))return;" in rt and "d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;" in rt, "engage: exempt ignored, pedestrians only by helicopters (10-20), focus kept while its track is fresh")
     check("static void lostContact(" in rt and '"PATROL":"RETURN"' in rt, "lost contact resumes patrol instead of using up the group")

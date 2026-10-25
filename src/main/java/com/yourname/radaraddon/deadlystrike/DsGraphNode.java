@@ -770,7 +770,7 @@ public final class DsGraphNode {
 		if (kind == DsNodeKind.CFG_YAW_RATE) {
 			ensureTune();
 			float v = tune != null && tune.length > 0 ? tune[0] : argVal;
-			return DsTuneSheet.format(kind, 0, v) + "°";
+			return DsTuneSheet.format(kind, 0, v) + "°/拍";
 		}
 		if (kind == DsNodeKind.CFG_PITCH_RATE) {
 			ensureTune();
@@ -778,7 +778,7 @@ public final class DsGraphNode {
 			if (v <= 0.01f) {
 				return "关";
 			}
-			return DsTuneSheet.format(kind, 0, v) + "°";
+			return DsTuneSheet.format(kind, 0, v) + "°/拍";
 		}
 		if (kind == DsNodeKind.CFG_LOCK_CONE || kind == DsNodeKind.CFG_TRACK_CONE) {
 			ensureTune();
