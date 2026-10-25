@@ -16,6 +16,7 @@ public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherB
  /** Beyond this many blocks launchers draw the icon mesh (10-24 hitch: launcher meshes were the main client cost of this mod). */
  static final double LOD_DIST=48;
  private void draw(FleetLauncherBlockEntity be,float pt,PoseStack p,MultiBufferSource b,int light,int overlay){
+  if(!be.intact())return; // a launcher entity left under another block (a contraption swap, KH38 crash 10-25): nothing to draw
   float[] a=new float[16];for(int i=0;i<be.kind().cells;i++)a[i]=be.kind().sam()?be.launchAge(i,pt):be.hatch(i,pt);
   p.pushPose();shift(be,p);p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180-be.getBlockState().getValue(FleetLauncherBlock.FACING).toYRot()));p.translate(-.5,0,-.5);
   if(be.kind().sam())SamModels.launcher(be.kind(),be.mask(),a,p,b,light,overlay);
