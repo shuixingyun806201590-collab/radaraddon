@@ -8,7 +8,6 @@ import com.yourname.radaraddon.entity.PeriscopeCameraEntity;
 import com.yourname.radaraddon.observer.*;
 import com.yourname.radaraddon.observer.net.*;
 import com.yourname.radaraddon.vs2.VsPhysics;
-import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -36,7 +35,7 @@ import java.util.List;
 public final class ObserverController {
     private static final Minecraft MC = Minecraft.getInstance();
     private static final ObserverLifecycle lifecycle = new ObserverLifecycle();
-    private static boolean watching, pending, letterbox;
+    private static boolean watching, pending, letterbox, cameraBlocked;
     private static ClientLevel level;
     private static Entity previousEntity;
     private static CameraType previousType;
@@ -45,7 +44,7 @@ public final class ObserverController {
     private static long selected, frameNs, messageUntil;
     private static int ticks, waiting, page;
     private static ObserverView view = ObserverView.CHASE;
-    private static double distance = 1, fov = 62, orbit, elevation, orbitClock;
+    private static double distance = 1, fov = ObserverRig.DEFAULT_FOV_DEGREES, orbit, elevation, orbitClock, basePitch;
     private static Vec3 position, look, lastCenter;
     private static double sphereYaw, spherePitch, sphereRadius;
     private static float yaw, pitch, roll;
@@ -59,9 +58,9 @@ public final class ObserverController {
     public static ObserverView view() { return view; }
     public static String viewName(ObserverView v) {
         return switch (v) {
-            case CHASE -> "第三人称跟随"; case WING_LEFT -> "左翼下"; case WING_RIGHT -> "右翼下";
-            case FRONT -> "正前方"; case SIDE_LEFT -> "左侧伴飞"; case SIDE_RIGHT -> "右侧伴飞";
-            case TOP -> "俯视"; case ORBIT -> "环绕";
+            case CHASE -> "机尾跟随"; case WING_LEFT -> "左翼下"; case WING_RIGHT -> "右翼下";
+            case FRONT -> "正面迎拍"; case SIDE_LEFT -> "左侧伴飞"; case SIDE_RIGHT -> "右侧伴飞";
+            case TOP -> "高位俯拍"; case ORBIT -> "环绕";
         };
     }
     public static void start() {
@@ -119,7 +118,7 @@ public final class ObserverController {
         previousEntity = null; previousType = null; waiting = ticks = page = 0; resetMotion();
         if (ReplayRecorder.isRecording()) saveRecording();
     }
-    private static void resetMotion() { position = look = lastCenter = null; frameNs = 0; ship = null; }
+    private static void resetMotion() { position = look = lastCenter = null; frameNs = 0; ship = null; cameraBlocked = false; basePitch = 0; }
     private static boolean conflict() {
         return LaserPodClientController.isActive() || MissileChaseCamController.isActive()
                 || PeriscopeClientController.isActive || CarrierTacticalController.active
@@ -134,7 +133,10 @@ public final class ObserverController {
     }
     public static boolean captureMouse(double dx, double dy) {
         if (!watching) return false;
-        if (MC.screen == null) { orbit += dx; elevation = Mth.clamp(elevation + dy, -65, 65); }
+        if (MC.screen == null) {
+            orbit = ObserverRig.wrapDegrees(orbit + dx);
+            elevation = ObserverCameraMath.pitchOffset(basePitch, elevation, dy);
+        }
         return true;
     }
     public static void chooseView(ObserverView next) { view = next; orbit = elevation = 0; }
@@ -218,11 +220,14 @@ public final class ObserverController {
         if (view == ObserverView.ORBIT && MC.screen == null) orbitClock += dt * 10;
         ObserverPose wanted = ObserverRig.solve(view, center.x, center.y, center.z, forward.x, forward.y, forward.z,
                 up.x, up.y, up.z, halfWidth, halfHeight, halfLength, distance,
-                orbitClock, fov);
+                orbitClock, ObserverRig.DEFAULT_FOV_DEGREES);
         Vec3 offset = new Vec3(wanted.x(), wanted.y(), wanted.z()).subtract(center);
         double wantYaw = Math.toDegrees(Math.atan2(-offset.x, offset.z)) + orbit;
-        double wantPitch = Mth.clamp(Math.toDegrees(Math.atan2(-offset.y, Math.hypot(offset.x, offset.z))) + elevation, -88, 88);
-        if (position == null || lastCenter == null || center.distanceToSqr(lastCenter) > 512 * 512) {
+        basePitch = Math.toDegrees(Math.atan2(-offset.y, Math.hypot(offset.x, offset.z)));
+        elevation = ObserverCameraMath.pitchOffset(basePitch, elevation, 0);
+        double wantPitch = basePitch + elevation;
+        boolean cut = position == null || lastCenter == null || center.distanceToSqr(lastCenter) > 512 * 512;
+        if (cut) {
             sphereYaw = wantYaw; spherePitch = wantPitch; sphereRadius = offset.length();
         } else {
             sphereYaw = ObserverRig.smoothAngle(sphereYaw, wantYaw, dt, .10);
@@ -230,28 +235,45 @@ public final class ObserverController {
             sphereRadius = ObserverRig.smooth(sphereRadius, offset.length(), dt, .12);
         }
         Vec3 desired = center.add(Vec3.directionFromRotation((float) spherePitch, (float) sphereYaw).scale(sphereRadius));
-        // Arc interpolation may cross a long hull's corners. Push out in the ship's own coordinates first.
+        // Margins are world units; render axes include VS scale. Inflate each local axis independently.
+        double scaleX = (facing.getAxis() == Direction.Axis.X ? forward : across).length();
+        double scaleZ = (facing.getAxis() == Direction.Axis.Z ? forward : across).length();
+        AABB clearance = bounds.inflate(ObserverRig.MIN_HULL_CLEARANCE / scaleX,
+                ObserverRig.MIN_HULL_CLEARANCE / up.length(), ObserverRig.MIN_HULL_CLEARANCE / scaleZ);
+        // AABB min faces are inclusive: project strictly beyond the shared hull margin, never onto its face.
         Vec3 local = VsPhysics.pointToLocal(ship, desired, true);
-        if (local != null && bounds.inflate(1).contains(local)) {
+        if (local != null) {
             Vec3 d = local.subtract(bounds.getCenter());
-            double scale = Math.min((bounds.getXsize() * .5 + 1) / Math.max(1.0e-9, Math.abs(d.x)),
-                    Math.min((bounds.getYsize() * .5 + 1) / Math.max(1.0e-9, Math.abs(d.y)),
-                            (bounds.getZsize() * .5 + 1) / Math.max(1.0e-9, Math.abs(d.z))));
-            Vec3 outside = VsPhysics.pointToWorld(ship, bounds.getCenter().add(d.scale(scale)), true);
-            if (outside != null) desired = outside;
+            double scale = ObserverCameraMath.exteriorScale(d.x, d.y, d.z, clearance.getXsize() * .5,
+                    clearance.getYsize() * .5, clearance.getZsize() * .5, 0);
+            if (Double.isFinite(scale) && scale > 1) {
+                Vec3 outside = VsPhysics.pointToWorld(ship, bounds.getCenter().add(d.scale(scale)), true);
+                if (outside != null) desired = outside;
+            }
         }
-        // Terrain clipping can push a low wing camera back inside a landed hull. Resolve both constraints,
-        // with a small, bounded set of elevated alternatives; never push an occluded lens through terrain.
+        // Sweep both the moving target's translation and the relative camera motion. Keep a safe,
+        // revalidated previous point when obstructed instead of jumping to a fixed overhead fallback.
         double radius = Math.sqrt(halfWidth * halfWidth + halfHeight * halfHeight + halfLength * halfLength);
-        desired = ObserverCollision.resolve(center, desired, radius, candidate -> {
-            var hit = WorldShipRayClip.clipWorld(level, center, candidate);
-            return hit != null && !hit.miss() ? hit.location().add(center.subtract(candidate).normalize().scale(.35)) : candidate;
-        }, candidate -> {
+        Vec3 requested = desired;
+        Vec3 previousOffset = cut ? null : position.subtract(lastCenter);
+        desired = ObserverCollision.resolve(center, desired, radius, previousOffset, cut ? null : position, dt,
+                (from, to) -> ObserverTerrain.clip(level, from, to), candidate -> {
             Vec3 hull = VsPhysics.pointToLocal(ship, candidate, true);
-            return hull == null || bounds.inflate(1).contains(hull);
+            return hull == null || clearance.contains(hull);
+        }, (from, to) -> {
+            Vec3 a = VsPhysics.pointToLocal(ship, from, true), b = VsPhysics.pointToLocal(ship, to, true);
+            return a == null || b == null || clearance.contains(a) || clearance.contains(b) || clearance.clip(a, b).isPresent();
         });
         if (desired == null) { stop(); tell("镜头空间被遮挡，已安全返回；可换到开阔位置观战"); return; }
+        cameraBlocked = previousOffset != null && dt > 0
+                && (desired.distanceToSqr(center.add(previousOffset)) < .000004 || desired.distanceToSqr(position) < .000004)
+                && desired.distanceToSqr(requested) > .01;
         position = desired; lastCenter = center;
+        // Feed the resolved pose back; blocked ideal positions must not accumulate hidden camera motion.
+        Vec3 resolved = position.subtract(center);
+        sphereYaw = Math.toDegrees(Math.atan2(-resolved.x, resolved.z));
+        spherePitch = Math.toDegrees(Math.atan2(-resolved.y, Math.hypot(resolved.x, resolved.z)));
+        sphereRadius = resolved.length();
         look = new Vec3(wanted.lookX(), wanted.lookY(), wanted.lookZ());
         Vec3 d = look.subtract(position);
         if (d.lengthSqr() > 1.0e-9) {
@@ -287,13 +309,14 @@ public final class ObserverController {
         else if (key == GLFW.GLFW_KEY_RIGHT_BRACKET) page = Math.min(Math.max(0, (targets.size() - 1) / 9), page + 1);
         else if (key == GLFW.GLFW_KEY_R && ctrl) recording();
         else if (key == GLFW.GLFW_KEY_L && ctrl) letterbox = !letterbox;
-        else if (key == GLFW.GLFW_KEY_0) { orbit = elevation = 0; distance = 1; fov = 62; }
+        else if (key == GLFW.GLFW_KEY_0) { orbit = elevation = 0; distance = 1; fov = ObserverRig.DEFAULT_FOV_DEGREES; }
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST) public static void scroll(InputEvent.MouseScrollingEvent event) {
         if (!watching || MC.screen != null) return;
         event.setCanceled(true);
-        if (net.minecraft.client.gui.screens.Screen.hasControlDown()) fov = Mth.clamp(fov - event.getScrollDelta() * 3, 35, 95);
-        else distance = Mth.clamp(distance * Math.pow(.9, event.getScrollDelta()), .65, 5);
+        if (net.minecraft.client.gui.screens.Screen.hasControlDown())
+            fov = Mth.clamp(fov - event.getScrollDelta() * 3, ObserverRig.MIN_FOV_DEGREES, ObserverRig.MAX_FOV_DEGREES);
+        else distance = Mth.clamp(distance * Math.pow(.9, event.getScrollDelta()), ObserverRig.MIN_DISTANCE_SCALE, ObserverRig.MAX_DISTANCE_SCALE);
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST) public static void mouseButton(InputEvent.MouseButton.Pre event) {
         if (!watching || MC.screen != null || MC.getOverlay() != null || !MC.mouseHandler.isMouseGrabbed()) return;
@@ -326,7 +349,7 @@ public final class ObserverController {
         g.fill(6, y - 4, panelW, y + 45, 0xBD0B1420);
         g.drawString(MC.font, "观战  /  " + (view.ordinal() + 1) + "  " + viewName(view), 12, y, 0xA9DBFF, false);
         g.drawString(MC.font, "1–8 切换机位 · 左/右键切换载具", 12, y + 13, 0xDEE7F0, false);
-        g.drawString(MC.font, "滚轮距离 · Ctrl+R 录像 · F8 退出", 12, y + 26, 0xB5C3D2, false);
+        g.drawString(MC.font, "滚轮距离 · Ctrl+滚轮变焦 · F8退出", 12, y + 26, 0xB5C3D2, false);
         int count = Math.min(9, targets.size() - page * 9), rowY = h - 24 - Math.max(0, count) * 12;
         for (int i = 0; i < count; i++) {
             ObserverTarget t = targets.get(page * 9 + i); int c = t.shipId() == selected ? 0x8DE4FF : 0xB8C6D1;
@@ -338,6 +361,7 @@ public final class ObserverController {
                 + (ReplayRecorder.isRecording() ? "  ● REC  " + ReplayRecorder.status() : "  Ctrl+L 遮幅 · F1 隐藏界面");
         g.drawString(MC.font, MC.font.plainSubstrByWidth(footer, w - 20), 10, h - 18, 0xDDDDDD, false);
         if (waiting > 0) g.drawCenteredString(MC.font, "正在同步目标画面…", w / 2, h / 2, 0xFFFFFF);
+        if (cameraBlocked) g.drawCenteredString(MC.font, "镜头受阻或超出已加载区域，可换方向或拉近", w / 2, 84, 0xFFC578);
         if (System.nanoTime() < messageUntil) g.drawCenteredString(MC.font, MC.font.plainSubstrByWidth(message, w - 30), w / 2, 68, 0xFFFFFF);
     }
 }

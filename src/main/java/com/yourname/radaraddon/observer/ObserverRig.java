@@ -7,8 +7,15 @@ package com.yourname.radaraddon.observer;
  * pose; this class does not read a world, load a chunk or allocate game objects.
  */
 public final class ObserverRig {
+    public static final double MIN_DISTANCE_SCALE = 0.10;
+    public static final double MAX_DISTANCE_SCALE = 16.0;
+    public static final double MIN_FOV_DEGREES = 15.0;
+    public static final double MAX_FOV_DEGREES = 110.0;
+    public static final double DEFAULT_FOV_DEGREES = 62.0;
+    public static final double MIN_HULL_CLEARANCE = 0.35;
     private static final double LN_2 = Math.log(2.0);
     private static final double EPS = 1.0e-12;
+    private static final double BOUNDARY_EPS = 0.001;
 
     private ObserverRig() {}
 
@@ -44,23 +51,32 @@ public final class ObserverRig {
         double hz = horizontal > EPS ? fz / horizontal : 1;
         double w = extent(halfWidth), h = extent(halfHeight), l = extent(halfLength);
         double radius = length(w, h, l);
-        double scale = bounded(distanceScale, 0.35, 6, 1);
-        double fov = bounded(fovDegrees, 25, 100, 70);
-        double distance = Math.max(radius + 1.5,
-                radius * 1.15 / Math.sin(Math.toRadians(fov * 0.5)) * scale);
+        double scale = bounded(distanceScale, MIN_DISTANCE_SCALE, MAX_DISTANCE_SCALE, 1);
+        double fov = bounded(fovDegrees, MIN_FOV_DEGREES, MAX_FOV_DEGREES, DEFAULT_FOV_DEGREES);
+        // Frame the unzoomed preset first. Dolly zoom below scales only the gap outside
+        // the hull, so a long ship's bounding sphere cannot prevent a side/wing close-up.
+        double distance = radius * 1.15 / Math.sin(Math.toRadians(fov * 0.5));
         double px, py, pz, tx = 0, ty = 0, tz = 0, roll = 0;
         if (view == null) view = ObserverView.CHASE;
         switch (view) {
             case CHASE -> {
-                px = -hx * distance; py = distance * 0.28; pz = -hz * distance;
-                ty = h * 0.15;
+                // Follow the tail and belly in the vehicle's own axes, including dives
+                // and inverted flight. Position follows attitude; fixed roll is not a
+                // full horizon-stabilizing gimbal.
+                px = -fx * distance - ux * distance * 0.10;
+                py = -fy * distance - uy * distance * 0.10;
+                pz = -fz * distance - uz * distance * 0.10;
+                tx = -ux * h * 0.10; ty = -uy * h * 0.10; tz = -uz * h * 0.10;
             }
             case FRONT -> {
-                px = hx * distance; py = distance * 0.16; pz = hz * distance;
+                // A near-centre-height head-on shot, slightly below the nose.
+                px = fx * distance - ux * h * 0.25;
+                py = fy * distance - uy * h * 0.25;
+                pz = fz * distance - uz * h * 0.25;
             }
             case WING_LEFT, WING_RIGHT -> {
                 double side = view == ObserverView.WING_LEFT ? -1 : 1;
-                double clearance = Math.max(0.75, Math.hypot(w, h) * 0.25) * scale;
+                double clearance = Math.max(0.75, Math.hypot(w, h) * 0.25);
                 double right = side * (w + clearance), up = -h - clearance * 0.65;
                 double fore = -l * 0.10;
                 px = rx * right + ux * up + fx * fore;
@@ -74,9 +90,9 @@ public final class ObserverRig {
             }
             case SIDE_LEFT, SIDE_RIGHT -> {
                 double side = view == ObserverView.SIDE_LEFT ? -1 : 1;
-                px = rx * side * distance - hx * distance * 0.2;
-                py = ry * side * distance + distance * 0.12;
-                pz = rz * side * distance - hz * distance * 0.2;
+                px = rx * side * distance - fx * distance * 0.15 + ux * distance * 0.05;
+                py = ry * side * distance - fy * distance * 0.15 + uy * distance * 0.05;
+                pz = rz * side * distance - fz * distance * 0.15 + uz * distance * 0.05;
             }
             case TOP -> {
                 // A small aft offset keeps yaw defined instead of a singular straight-down look.
@@ -91,22 +107,29 @@ public final class ObserverRig {
             }
             default -> throw new AssertionError(view);
         }
-        // Guarantee an exterior position in the actual target-local box, including a rolled
-        // aircraft where horizon-aligned presets need different clearance.
-        double localR = px * rx + py * ry + pz * rz;
-        double localU = px * ux + py * uy + pz * uz;
-        double localF = px * fx + py * fy + pz * fz;
-        double outside = Math.max(Math.abs(localR) / (w + 0.25),
-                Math.max(Math.abs(localU) / (h + 0.25), Math.abs(localF) / (l + 0.25)));
-        if (outside < 1) {
-            double expand = 1.01 / Math.max(outside, EPS);
-            px *= expand; py *= expand; pz *= expand;
-        }
         if (Math.hypot(tx - px, tz - pz) < 0.01) {
             // Degenerate orientations must not turn atan2(0,0) into an arbitrary yaw jump.
+            // Establish the ray before dollying so zoom does not change its heading.
             px -= hx * Math.max(0.1, radius * 0.1);
             pz -= hz * Math.max(0.1, radius * 0.1);
         }
+
+        // All aim points are inside the hull. Find the exit of their ray through the
+        // inflated local box, then scale the remaining gap, preserving the exact look ray.
+        double dx = px - tx, dy = py - ty, dz = pz - tz;
+        double baseline = length(dx, dy, dz);
+        dx /= baseline; dy /= baseline; dz /= baseline;
+        double aimR = tx * rx + ty * ry + tz * rz;
+        double aimU = tx * ux + ty * uy + tz * uz;
+        double aimF = tx * fx + ty * fy + tz * fz;
+        double rayR = dx * rx + dy * ry + dz * rz;
+        double rayU = dx * ux + dy * uy + dz * uz;
+        double rayF = dx * fx + dy * fy + dz * fz;
+        double surface = Math.min(exitDistance(aimR, rayR, w),
+                Math.min(exitDistance(aimU, rayU, h), exitDistance(aimF, rayF, l)));
+        double gap = Math.max(0.05, baseline - surface);
+        double dolly = surface + gap * scale + BOUNDARY_EPS;
+        px = tx + dx * dolly; py = ty + dy * dolly; pz = tz + dz * dolly;
         return new ObserverPose(cx + px, cy + py, cz + pz, cx + tx, cy + ty, cz + tz, roll);
     }
 
@@ -139,6 +162,11 @@ public final class ObserverRig {
 
     private static double extent(double value) {
         return bounded(Math.abs(value), 0.35, 1.0e100, 1);
+    }
+
+    private static double exitDistance(double origin, double direction, double halfExtent) {
+        if (Math.abs(direction) < EPS) return Double.POSITIVE_INFINITY;
+        return (halfExtent + MIN_HULL_CLEARANCE - Math.copySign(1.0, direction) * origin) / Math.abs(direction);
     }
 
     private static double bounded(double value, double min, double max, double fallback) {
