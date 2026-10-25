@@ -8,7 +8,15 @@ import org.joml.Matrix4f;
 public final class MissileTrailMesh {
  private static final double[] LANES={-1,-.64,-.25,.25,.64,1};
  private static final float[] OPACITY={0,.42f,1,1,.42f,0};
+ /**
+  * Far-plane pull (camera-relative blocks): a vertex farther than this is moved back along its view ray onto it, so the trail keeps its
+  * place and size on screen but is not clipped by the projection's far plane (GameRenderer.getDepthFar(), about 4x the view distance;
+  * the trail draws to MissileTrailStyle.VIEW). Set by MissileFarTrail for its pass only; infinite = off.
+  */
+ private static double farCap=Double.POSITIVE_INFINITY;
  private MissileTrailMesh(){}
+ public static void farCap(double cap){farCap=cap>1&&Double.isFinite(cap)?cap:Double.POSITIVE_INFINITY;}
+ static Vec3 pull(Vec3 p){double l=p.length();return l>farCap?p.scale(farCap/l):p;}
  private static Vec3 side(Vec3 a,Vec3 b,Vec3 cameraRight){
   Vec3 axis=b.subtract(a),normal=axis.cross(a.add(b).scale(-.5));
   return normal.lengthSqr()>1e-9?normal.normalize():cameraRight;
@@ -51,7 +59,7 @@ public final class MissileTrailMesh {
   }
  }
  private static void tex(BufferBuilder out,Matrix4f m,Vec3 p,float u,float v,float tone,float alpha){
-  out.vertex(m,(float)p.x,(float)p.y,(float)p.z).uv(u,v).color(tone,tone+.015f,tone+.025f,alpha).endVertex();
+  p=pull(p);out.vertex(m,(float)p.x,(float)p.y,(float)p.z).uv(u,v).color(tone,tone+.015f,tone+.025f,alpha).endVertex();
  }
  public static void flame(BufferBuilder out,Matrix4f m,Vec3 head,Vec3 tail,Vec3 right,float freshness,double distance){
   if(freshness<=0)return;
@@ -72,6 +80,6 @@ public final class MissileTrailMesh {
   vertex(b,m,a,r,g,bl,aa);vertex(b,m,d,r,g,bl,ad);vertex(b,m,e,r,g,bl,ae);
  }
  private static void vertex(BufferBuilder b,Matrix4f m,Vec3 p,float r,float g,float bl,float a){
-  b.vertex(m,(float)p.x,(float)p.y,(float)p.z).color(r,g,bl,a).endVertex();
+  p=pull(p);b.vertex(m,(float)p.x,(float)p.y,(float)p.z).color(r,g,bl,a).endVertex();
  }
 }

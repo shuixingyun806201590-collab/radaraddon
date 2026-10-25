@@ -44,7 +44,7 @@ public final class MissileFarTrail {
   if(!ensureWorld()||packet==null||!world.dimension().location().equals(packet.dimension()))return;
   Vec3 camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
   for(var h:packet.hints()){
-   if(h==null||!h.valid()||camera.distanceToSqr(h.x(),h.y(),h.z())>2000*2000)continue;
+   if(h==null||!h.valid()||camera.distanceToSqr(h.x(),h.y(),h.z())>MissileTrailStyle.VIEW*MissileTrailStyle.VIEW)continue;
    var track=TRACKS.get(h.id());
    if(track==null){
     if(!h.powered())continue;
@@ -74,6 +74,8 @@ public final class MissileFarTrail {
   int oldTexture=RenderSystem.getShaderTexture(0);
   try{
    var mc=Minecraft.getInstance();Vec3 camera=e.getCamera().getPosition();double now=world.getGameTime()+e.getPartialTick();
+   // Out to MissileTrailStyle.VIEW (5 km) whatever the view distance: vertices past the far plane are pulled onto it along their ray.
+   MissileTrailMesh.farCap(mc.gameRenderer.getDepthFar()*.9);
    Vector3f r=new Vector3f(1,0,0).rotate(e.getCamera().rotation()),u=new Vector3f(0,1,0).rotate(e.getCamera().rotation());
    Vec3 right=new Vec3(r.x,r.y,r.z),up=new Vec3(u.x,u.y,u.z);
    SEGMENTS.clear();VISIBLE.clear();
@@ -95,7 +97,7 @@ public final class MissileFarTrail {
     for(int age=0;age<t.count-1;age++){
      int i=t.prev(age),j=t.prev(age+1);if(!t.joined[i]||AGES[age]>=MissileFarTrailTrack.LIFE)continue;
      Vec3 pa=POINTS[age],pb=POINTS[age+1];
-     double d=pa.add(pb).scale(.5).lengthSqr();if(d>=2000*2000||pa.distanceToSqr(pb)<.0025)continue;
+     double d=pa.add(pb).scale(.5).lengthSqr();if(d>=MissileTrailStyle.VIEW*MissileTrailStyle.VIEW||pa.distanceToSqr(pb)<.0025)continue;
      // Retain only the nearest budget before allocating/sorting the final draw list.
      if(VISIBLE.size()==MAX_SEGMENTS){if(d>=VISIBLE.peek().distanceSquared())continue;VISIBLE.poll();}
      VISIBLE.add(new MissileTrailSegment(pa,pb,SIDES[age],SIDES[age+1],AGES[age],AGES[age+1],
@@ -128,17 +130,18 @@ public final class MissileFarTrail {
     float fresh=(float)Math.max(0,1-(now-t.receivedTick)/6);if(fresh<=0)continue;
     Vec3 head=t.smoothHead(now),delta=t.last().subtract(t.position[t.prev(1)]);
     if(delta.lengthSqr()<.0025)continue;
-    double distance=head.distanceTo(camera);if(distance>2000)continue;
+    double distance=head.distanceTo(camera);if(distance>MissileTrailStyle.VIEW)continue;
     double length=Math.min(4,.8+delta.length()*.25);
     // Flame length is in world units, not three packet intervals (which can span hundreds of blocks).
     MissileTrailMesh.flame(out,mat,head.subtract(camera),head.subtract(delta.normalize().scale(length)).subtract(camera),right,
-        fresh*(float)Math.min(1,distance/48)*(float)Math.max(0,Math.min(1,(2000-distance)/200)),distance);
+        fresh*(float)Math.min(1,distance/48)*(float)Math.max(0,Math.min(1,(MissileTrailStyle.VIEW-distance)/200)),distance);
    }
    MESH.drawIfBuilding();
   }catch(RuntimeException ex){
    MESH.discardQuiet();long now=System.currentTimeMillis();
    if(now-lastError>10000){lastError=now;RadarAddonMod.LOGGER.error("Missile trail render failed",ex);}
   }finally{
+   MissileTrailMesh.farCap(Double.POSITIVE_INFINITY);
    RenderSystem.setShaderTexture(0,oldTexture);
    RenderSystem.depthMask(true);RenderSystem.enableCull();RenderSystem.defaultBlendFunc();RenderSystem.disableBlend();RenderSystem.setShaderColor(1,1,1,1);
    pose.popPose();MESH.exit();
