@@ -122,7 +122,7 @@ public final class GaPilot {
 		TacPicture tp = new TacPicture();
 		tp.t = now / 20.0;
 		if (!TacSense.own(l, ship, tp)) return;
-		if (ticks % 20 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship));
+		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		Vec3 own = new Vec3(tp.pos.x, tp.pos.y, tp.pos.z), nose = new Vec3(tp.nose.x, tp.nose.y, tp.nose.z);
 		if (ticks % SCAN_EVERY == 1) seen = GaSense.scan(l, ship, shipId, own);
 		pick(l, own);

@@ -14,10 +14,12 @@ import net.minecraftforge.fml.common.Mod;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -50,6 +52,26 @@ public final class AiFarKeep {
 	private static final ConcurrentHashMap<Long, double[]> LAST = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, ChunkPos> TICKETS = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Integer> DIM = new ConcurrentHashMap<>();
+	/**
+	 * Physics terrain (10-25: AI aircraft slowed or stopped at the edge of loaded chunks). VS only loads terrain for chunks that are a
+	 * key of the ticket map, and the follow / lead tickets above key only their centre chunk: one radius-1 ticket per chunk from
+	 * {@link AiTerrainChunks}. They expire on their own (re-adding refreshes the lifespan), so a chunk left behind drops 3 s later.
+	 */
+	private static final TicketType<ChunkPos> TERRAIN_TICKET = TicketType.create(
+			"radaraddon_ai_air_terrain",
+			Comparator.comparingLong(ChunkPos::toLong),
+			60
+	);
+	static final int TERRAIN_R = 1, TERRAIN_BUDGET = 256;
+	/** {vx, vz (blocks per second), game time} from the last two pulses. */
+	private static final ConcurrentHashMap<Long, double[]> VEL = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, Set<Long>> HELD = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, Long> TERRAIN_AT = new ConcurrentHashMap<>();
+	/** {speed, game time, vx, vz} about a second ago, and the last [AiTerrain] line per ship. */
+	private static final ConcurrentHashMap<Long, double[]> REF = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, Long> SLOW_LOG = new ConcurrentHashMap<>();
+	private static long budgetTick = Long.MIN_VALUE;
+	private static int budgetUsed;
 
 	private AiFarKeep() {}
 
@@ -70,6 +92,7 @@ public final class AiFarKeep {
 				}
 			}
 			dropLead(sl, id);
+			dropTerrain(sl, id);
 			it.remove();
 		}
 	}
@@ -131,6 +154,7 @@ public final class AiFarKeep {
 		DIM.remove(shipId);
 		LAST.remove(shipId);
 		dropLead(sl, shipId);
+		dropTerrain(sl, shipId);
 		if (sl == null || pos == null) return;
 		try {
 			sl.getChunkSource().removeRegionTicket(TICKET, pos, RADIUS, pos, true);
@@ -179,6 +203,7 @@ public final class AiFarKeep {
 		} catch (Throwable ignored) {
 		}
 		lead(sl, shipId, x, z, next);
+		terrain(sl, shipId, x, z);
 	}
 
 	/** Moves the lead ticket to where the hull will be LEAD_TICKS from now (velocity from the last two pulses). */
@@ -188,9 +213,10 @@ public final class AiFarKeep {
 		if (last != null && now == (long) last[2]) return; // several callers pulse in one tick
 		if (LAST.size() > 4096) LAST.values().removeIf(r -> now - r[2] > 1200);
 		LAST.put(shipId, new double[]{x, z, now});
-		if (last == null || now < last[2] || now - last[2] > 40) return;
+		if (last == null || now < last[2] || now - last[2] > 40) { VEL.remove(shipId); return; }
 		double dt = now - last[2], dx = x - last[0], dz = z - last[1];
-		if (dx * dx + dz * dz > TELEPORT * TELEPORT) { dropLead(sl, shipId); return; } // spawn / pool teleport, not flight
+		if (dx * dx + dz * dz > TELEPORT * TELEPORT) { VEL.remove(shipId); dropLead(sl, shipId); return; } // spawn / pool teleport, not flight
+		VEL.put(shipId, new double[]{dx / dt * 20.0, dz / dt * 20.0, now});
 		double ax = dx / dt * LEAD_TICKS, az = dz / dt * LEAD_TICKS, len = Math.hypot(ax, az);
 		if (len > LEAD_MAX) { ax *= LEAD_MAX / len; az *= LEAD_MAX / len; }
 		ChunkPos next = new ChunkPos(Mth.floor(x + ax) >> 4, Mth.floor(z + az) >> 4);
@@ -210,6 +236,76 @@ public final class AiFarKeep {
 		try {
 			sl.getChunkSource().removeRegionTicket(LEAD_TICKET, old, RADIUS, old, true);
 		} catch (Throwable ignored) {
+		}
+	}
+
+	/** One radius-1 ticket per chunk the hull needs as physics terrain; near chunks first, new ones within the per-tick budget. */
+	private static void terrain(ServerLevel sl, long shipId, double x, double z) {
+		long now = sl.getGameTime();
+		Long at = TERRAIN_AT.put(shipId, now);
+		if (at != null && at == now) return; // several callers pulse in one tick
+		if (TERRAIN_AT.size() > 1024) TERRAIN_AT.entrySet().removeIf(e -> {
+			if (now - e.getValue() <= 1200 && e.getValue() <= now) return false;
+			long id = e.getKey();
+			HELD.remove(id); VEL.remove(id); REF.remove(id); SLOW_LOG.remove(id);
+			return true;
+		});
+		if (now != budgetTick) { budgetTick = now; budgetUsed = 0; }
+		double[] v = VEL.get(shipId);
+		if (v != null && (now - (long) v[2] > 40 || now < (long) v[2])) v = null;
+		long[] want = AiTerrainChunks.select(x, z, v == null ? 0 : v[0], v == null ? 0 : v[1], AiTerrainChunks.MAX);
+		Set<Long> had = HELD.getOrDefault(shipId, Set.of());
+		Set<Long> held = new HashSet<>(want.length * 2);
+		for (long p : want) {
+			if (!had.contains(p)) {
+				if (budgetUsed >= TERRAIN_BUDGET) continue; // the rest next pulse; the near ones were first
+				if (VS2ReflectionHelper.isShipyardClaimChunk(sl, AiTerrainChunks.x(p), AiTerrainChunks.z(p))) continue;
+				budgetUsed++;
+			}
+			ChunkPos c = new ChunkPos(p);
+			try {
+				sl.getChunkSource().addRegionTicket(TERRAIN_TICKET, c, TERRAIN_R, c, true);
+				held.add(p);
+			} catch (Throwable ignored) {
+			}
+		}
+		HELD.put(shipId, held);
+		slow(sl, shipId, x, z, v, now, held);
+	}
+
+	/** [AiTerrain] slow: speed halved within about a second and a chunk on the path it was flying is not ticking (once per 10 s per hull). */
+	private static void slow(ServerLevel sl, long shipId, double x, double z, double[] v, long now, Set<Long> held) {
+		double speed = v == null ? 0 : Math.hypot(v[0], v[1]);
+		double[] ref = REF.get(shipId);
+		if (ref != null && now >= (long) ref[1] && now - (long) ref[1] < 20) return;
+		REF.put(shipId, new double[]{speed, now, v == null ? 0 : v[0], v == null ? 0 : v[1]});
+		if (ref == null || now - (long) ref[1] > 40 || ref[0] < 10.0 || speed >= ref[0] * 0.5) return;
+		Long logged = SLOW_LOG.get(shipId);
+		if (logged != null && now >= logged && now - logged < 200) return;
+		for (long p : AiTerrainChunks.select(x, z, ref[2], ref[3], AiTerrainChunks.MAX)) {
+			if (sl.shouldTickBlocksAt(p)) continue;
+			SLOW_LOG.put(shipId, now);
+			RadarAddonMod.LOGGER.info(String.format(Locale.ROOT,
+					"[AiTerrain] slow ship=%d v=%.0f->%.0f m/s at (%.0f, %.0f) ahead chunk [%d, %d] ticking=no ticket=%s held=%d budget=%d/%d",
+					shipId, ref[0], speed, x, z, AiTerrainChunks.x(p), AiTerrainChunks.z(p), held.contains(p) ? "yes" : "no",
+					held.size(), budgetUsed, TERRAIN_BUDGET));
+			return;
+		}
+	}
+
+	private static void dropTerrain(ServerLevel sl, long shipId) {
+		Set<Long> held = HELD.remove(shipId);
+		VEL.remove(shipId);
+		REF.remove(shipId);
+		TERRAIN_AT.remove(shipId);
+		SLOW_LOG.remove(shipId);
+		if (held == null || sl == null) return;
+		for (long p : held) {
+			ChunkPos c = new ChunkPos(p);
+			try {
+				sl.getChunkSource().removeRegionTicket(TERRAIN_TICKET, c, TERRAIN_R, c, true);
+			} catch (Throwable ignored) {
+			}
 		}
 	}
 

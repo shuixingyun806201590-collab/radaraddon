@@ -347,8 +347,8 @@ public final class CampaignBodies {
         if(u.kind!=CampaignKind.SHIP)CampaignAiPilots.tick(l,d,u,ship); // CZ-1: the stronghold's new attack types and the nuke bomber are flown by the new AI
         if(u.kind!=CampaignKind.SHIP&&!com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId)&&!CampaignAiPilots.flies(u.shipId)){
             if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN))u.taovMuted=false;}
-        // Keep the flight ticket with a fast aircraft (lease() runs once a second with a 3-chunk radius).
-        if(d.clock%10==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
+        // Keep the flight and physics-terrain tickets with a fast aircraft (lease() runs once a second with a 3-chunk radius).
+        if(d.clock%5==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
         CampaignRaids.overTarget(l,d,u);
         if(u.ace)CampaignAce.tick(l,d,u,ship);
         CampaignFront.egressArrived(l,d,u);

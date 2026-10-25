@@ -47,7 +47,7 @@ public final class TacPilot {
 		p.t = l.getGameTime() / 20.0;
 		if (!TacSense.own(l, ship, p)) return;
 		// The old brain kept the hull's flight ticket (AiFarKeep.touch every 20 ticks) and now stands down: keep it here.
-		if (ticks % 20 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship));
+		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		if (!Double.isFinite(cruise)) cruise = nativeCruise(l, ship);
 		p.cruise = cruise;
 		targetId = TacSense.target(l, ship, shipId, targetId, ticks % TacSense.RETARGET == 0, p);
