@@ -64,7 +64,7 @@ class Builder:
  def box(self,c,s,style='green',group='body'):
   v=np.array([[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]])*np.array(s)/2+c
   for f in [[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]]:self.face(v[f],style,group)
- def lathe(self,profile,style='green',group='body',sides=16,label=False):
+ def lathe(self,profile,style='green',group='body',sides=16,label=False,smooth=True):
   # Sixteen-sided silhouette; keep fins and collars crisp rather than smoothing all parts.
   angles=np.arange(sides)*math.tau/sides+math.pi/sides
   rings=[np.array([[x,r*math.cos(a),r*math.sin(a)] for a in angles]) for x,r in profile]
@@ -75,19 +75,25 @@ class Builder:
    for i in range(sides):
     nxt=(i+1)%sides;st=style
     if label and j==1 and i in [3,11]:st=style.split(':')[0]+':label'
-    self.face([rings[j][nxt],rings[j+1][nxt],rings[j+1][i],rings[j][i]],st,group,[norm(j,nxt),norm(j+1,nxt),norm(j+1,i),norm(j,i)])
+    ns=[norm(j,nxt),norm(j+1,nxt),norm(j+1,i),norm(j,i)] if smooth else None
+    if smooth=='radial':ns=[[-slopes[j],math.cos(angles[k]),math.sin(angles[k])] for k in [nxt,nxt,i,i]]
+    self.face([rings[j][nxt],rings[j+1][nxt],rings[j+1][i],rings[j][i]],st,group,ns)
   self.face(rings[0][::-1],style.split(':')[0],group);self.face(rings[-1],style.split(':')[0],group)
- def ring(self,x0,x1,r,thick,style,group='tail'):
-  angles=np.arange(16)*math.tau/16+math.pi/16
+ def ring(self,x0,x1,r,thick,style,group='tail',sides=16):
+  angles=np.arange(sides)*math.tau/sides+math.pi/sides
   def pt(x,rr,a):return[x,rr*math.cos(a),rr*math.sin(a)]
   for i,a in enumerate(angles):
-   b=angles[(i+1)%16]
+   b=angles[(i+1)%sides]
    for p in [[pt(x0,r,a),pt(x0,r,b),pt(x1,r,b),pt(x1,r,a)],
              [pt(x0,r-thick,b),pt(x0,r-thick,a),pt(x1,r-thick,a),pt(x1,r-thick,b)],
              [pt(x0,r-thick,a),pt(x0,r-thick,b),pt(x0,r,b),pt(x0,r,a)],
              [pt(x1,r,a),pt(x1,r,b),pt(x1,r-thick,b),pt(x1,r-thick,a)]]:self.face(p,style,group)
  def fin(self,poly,angle,thickness,style,group='tail'):
   # Planar polygon in longitudinal/radial coordinates, finite thickness.
+  # Extrusion assumes CCW in the axial/radial plane. Reversed input otherwise
+  # produces inward normals and casts front-surface shadows even with BackSide.
+  area=sum(poly[i][0]*poly[(i+1)%len(poly)][1]-poly[(i+1)%len(poly)][0]*poly[i][1] for i in range(len(poly)))
+  if area<0:poly=list(reversed(poly))
   def pt(x,r,t):return[x,r*math.cos(angle)-t*math.sin(angle),r*math.sin(angle)+t*math.cos(angle)]
   a=[pt(x,r,-thickness/2) for x,r in poly];b=[pt(x,r,thickness/2) for x,r in poly]
   self.face(a[::-1],style,group);self.face(b,style,group)
@@ -187,16 +193,16 @@ def fab9000():
  # FAB-3000-derived surfaces. Axial stations follow the drawing from nose to tail.
  # Its proportions are art reference, not an independently verified dimensional sheet.
  L=5.05;r=.69;a=-L/2;z=L/2;b=Builder('fab9000','FAB-9000 M54')
- b.lathe([(a,.025),(a+.065,.215),(a+.535,.385)],'pale','nose')
- b.lathe([(a+.535,.385),(a+.690,.690)],'pale','shoulder_front')
- # The shoulder is a shallow waist behind the nose collar, not a separate flat disc.
- b.lathe([(a+.690,.690),(a+.735,.690),(a+.990,.605),(a+1.185,r)],'pale','shoulder_waist')
- b.lathe([(a+1.185,r),(a+3.245,r)],'pale','body')
- # Large tail root and broad, shallow cone continue into the stabilizer cage.
- b.lathe([(a+3.245,r),(a+3.53,.625),(a+4.37,.465),(z-.025,.405)],'pale','tail')
+ # One continuous exterior shell: no coincident end caps at each axial junction.
+ # Moderate twelve-sided shell; preserve cardinal silhouette dimensions.
+ radial_scale=1/math.cos(math.pi/12)
+ profile=[(a,.025),(a+.065,.215),(a+.535,.385),(a+.690,.690),
+          (a+.735,.690),(a+.990,.605),(a+1.185,r),(a+3.245,r),
+          (a+3.53,.625),(a+4.37,.465),(z-.025,.405)]
+ b.lathe([(x,rr*radial_scale) for x,rr in profile],'pale','shell',sides=12,smooth='radial')
  for ang in [0,math.pi/2,math.pi,3*math.pi/2]:
   b.fin([(a+3.24,.675),(a+4.37,.745),(z,.745),(z,.395)],ang,.028,'pale','tail_fins')
- b.ring(z-.675,z,.745,.025,'pale','tail_ring')
+ b.ring(z-.675,z,.745*radial_scale,.025*radial_scale,'pale','tail_ring',sides=12)
  for xx in [-L*.16,L*.05]:b.lug(xx,r*.924,'pale')
  return b.save({'length_m':L,'body_diameter_m':2*r,'dimension_status':'Exterior silhouette rebuilt from user side-view drawing; diameter 1.38 m is artistic image proportion at 5.05 m display length, NOT a verified real-world specification'})
 

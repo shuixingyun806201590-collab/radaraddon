@@ -19,7 +19,7 @@ const fs=require('fs'),path=require('path');
   await page.screenshot({path:path.join(__dirname,'preview',id+'-'+mode+'-side.png')});
  }
  await page.getByLabel('灰模：检查轮廓').check();await page.evaluate(()=>{select('all');view('hero')});await page.waitForTimeout(180);await page.screenshot({path:path.join(__dirname,'preview/gray.png')});
- await page.goto('http://127.0.0.1:8790/preview/?rev=silhouette-rebuild-6&model=fab9000&mode=projectile&view=profile&clean=1&gray=1');await page.waitForFunction(()=>window.ready);await page.waitForTimeout(250);await page.screenshot({path:path.join(__dirname,'preview/fab9000-reference-profile.png')});
+ await page.goto('http://127.0.0.1:8790/preview/?rev=lowpoly-shadow-7&model=fab9000&mode=projectile&view=profile&clean=1&gray=1');await page.waitForFunction(()=>window.ready);await page.waitForTimeout(250);await page.screenshot({path:path.join(__dirname,'preview/fab9000-reference-profile.png')});
  const report={errors,stats,states,grayControl:await page.getByLabel('灰模：检查轮廓').isChecked()};fs.writeFileSync(path.join(__dirname,'preview/validation.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));await browser.close();
  if(errors.length||stats.some(s=>s.bad||s.degenerate||s.uvBad))process.exit(1);
 })();

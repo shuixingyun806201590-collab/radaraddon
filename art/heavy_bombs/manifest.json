@@ -25,9 +25,9 @@
   },
   {
     "name": "fab9000",
-    "triangles": 708,
-    "meshes": 8,
-    "groups": 8,
+    "triangles": 476,
+    "meshes": 4,
+    "groups": 4,
     "animations": [],
     "finite": true,
     "length_m": 5.05,

@@ -1,5 +1,6 @@
 """Cross-format checks on generated art, including the existing SamNode input contract."""
 import json, math, struct, hashlib
+from collections import Counter
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -35,11 +36,23 @@ for spec in json.loads((ROOT/'manifest.json').read_text(encoding='utf8')):
             assert ((flat[:,3:5]>=0)&(flat[:,3:5]<=1)).all()
             p=flat[:,:3].reshape(-1,3,3)
             assert (np.linalg.norm(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1)>1e-9).all()
+            if node['name'] in ['tail_fins','fins','long_fins']:
+                assert np.einsum('ij,ij->i',p[:,0],np.cross(p[:,1],p[:,2])).sum()>0,'Inward fin winding'
+            if spec['name']=='fab9000' and node['name']=='shell':
+                edges=Counter()
+                for tri in np.round(p,6):
+                    for i in range(3):edges[tuple(sorted((tuple(tri[i]),tuple(tri[(i+1)%3]))))]+=1
+                assert set(edges.values())=={2},'Open or nonmanifold shell'
+                # Axial planar triangles must only cap the two exterior ends.
+                ends=[p[:,:,1].min(),p[:,:,1].max()]
+                for tri in p:
+                    if np.ptp(tri[:,1])<1e-7:assert min(abs(tri[0,1]-v) for v in ends)<1e-6,'Internal section cap'
             assert np.allclose(np.linalg.norm(flat[:,5:8],axis=1),1,atol=1e-6)
             total+=len(q);groups[node['name']]=q
         assert (ROOT/'game_ready/assets/radaraddon/textures/sam'/f'{name}.png').read_bytes()==(folder/'palette.png').read_bytes()
         sets[state]=groups
         reports.append({'model':name,'triangles':total,'format_parity':'PASS'})
+        if name=='fab9000':assert total<=500
     assert set(sets['loaded'])==set(sets['projectile'])|set(sets['empty'])
     for state in ['projectile','empty']:
         for group,quads in sets[state].items():
