@@ -78,7 +78,7 @@ def main():
         check("path parts 2 closed true false qpoints 9" in txt, "SVG subset parser: Z closes, Q flattens")
 
     net = (SRC / "CampaignNetwork.java").read_text(encoding="utf-8")
-    check('VERSION="9"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v9 (v7 strongholds + v8 kill notice + v9 wave defence) registers threat packet as message 1")
+    check('VERSION="10"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v10 (v7 strongholds + v8 kill notice + v9 wave defence + v10 CZ-1 nuke mission) registers threat packet as message 1")
     check("& ((1 << CampaignThreats.CODES) - 1)" in (SRC / "CampaignThreatPacket.java").read_text(encoding="utf-8"), "threat packet decode keeps every code incl. ASM (bit 6 was masked off by 0x3F)")
     intel = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("CampaignThreats.detected(p,l.getGameTime());return true;" in intel, "DET comes from a real enemySees detection")

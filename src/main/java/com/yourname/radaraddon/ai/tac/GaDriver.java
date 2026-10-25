@@ -2,6 +2,7 @@ package com.yourname.radaraddon.ai.tac;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.AiInfoName;
+import com.yourname.radaraddon.campaign.CampaignAiPilots;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -22,7 +23,10 @@ import java.util.Set;
  * named hulls and hulls of a listed blueprint that are eligible join, the rest go back to TAOV / their old brain. Eligible = TacDriver's
  * rules (loaded, writable ai_flight, not a campaign unit, raid or pooled hull) and not flown by the tactical AI. A nuke ship (GA-7) that has
  * let go and flown clear is removed (GaPilot.gone; AiCombatMass.discardAi + VS2ShipOps.deleteShipById, as the campaign removes its hulls)
- * and never taken again ({@code SPENT}); {@link #nukeAt} gives one a fixed strike point (a campaign node's centre). Top-level class.
+ * and never taken again ({@code SPENT}); {@link #nukeAt} gives one a fixed strike point (a campaign node's centre).
+ * Campaign hulls (CZ-1): never taken by the scan; {@link #adopt} takes one for CampaignAiPilots (the stronghold's new attack types and the
+ * nuke mission's bomber), {@link #disown} hands it back; an adopted nuke ship that has let go is handed back, not removed (the campaign
+ * removes its own hulls). Top-level class.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class GaDriver {
@@ -31,6 +35,8 @@ public final class GaDriver {
 	private static final Map<Long, String> WORLD = new HashMap<>();
 	/** Nuke ships done with: removed, and not flown again should the removal not have gone through. */
 	private static final Set<Long> SPENT = new HashSet<>();
+	/** Campaign hulls taken by {@link #adopt}: the scan leaves them alone, CampaignAiPilots hands them back. */
+	private static final Set<Long> ADOPTED = new HashSet<>();
 
 	private GaDriver() {
 	}
@@ -52,16 +58,23 @@ public final class GaDriver {
 				GaRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();
+				if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
 				continue;
 			}
 			GaPilot p = row.getValue();
 			p.tick(l, ship);
 			if (p.gone()) {
-				p.release(l, ship, "核弹任务完成，撤离后移除");
+				boolean campaign = ADOPTED.remove(sid);
+				p.release(l, ship, campaign ? "核弹任务完成，交还战役" : "核弹任务完成，撤离后移除");
 				GaRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();
 				SPENT.add(sid);
+				if (campaign) {
+					CampaignAiPilots.letGo(sid);
+					RadarAddonMod.LOGGER.info("Ground-attack AI: nuke run done, campaign ship {} handed back", sid);
+					continue;
+				}
 				com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l, sid);
 				com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l, sid);
 				RadarAddonMod.LOGGER.info("Ground-attack AI: nuke run done, ship {} removed", sid);
@@ -84,6 +97,49 @@ public final class GaDriver {
 		return null;
 	}
 
+	/**
+	 * CZ-1: fly the campaign hull {@code sid} with {@code loadout} (GaRoster.loadout) for CampaignAiPilots. Skips TacDriver.eligible's
+	 * campaign refusal only (the campaign wants this hull flown); the other rules stand. Returns why not, or null.
+	 */
+	public static String adopt(ServerLevel l, long sid, int loadout) {
+		Object ship = VsPhysics.shipById(l, sid);
+		if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) return "船未加载或不在本维度";
+		if (SPENT.contains(sid)) return "核弹已投，任务已结束";
+		if (PILOTS.containsKey(sid)) return ADOPTED.contains(sid) ? null : "已由名单接管";
+		if (TacRoster.tacActive(sid)) return "战术 AI 在飞";
+		if (HeliRoster.flies(sid)) return "攻击直升机 AI 在飞";
+		if (TaovAirFlightBridge.flightParams(l, ship) == null) return "船上没有 TAOV 飞控（ai_flight）";
+		PILOTS.put(sid, new GaPilot(sid, loadout));
+		WORLD.put(sid, TaovAirFlightBridge.worldKey(l));
+		ADOPTED.add(sid);
+		GaRoster.activate(sid, true);
+		RadarAddonMod.LOGGER.info("Ground-attack AI takes campaign ship {} (loadout {})", sid, loadout);
+		return null;
+	}
+
+	/** CZ-1: hand an adopted campaign hull back (to the campaign's own stick); nothing for a hull this driver did not adopt. */
+	public static void disown(ServerLevel l, long sid, Object ship, String why) {
+		if (ADOPTED.remove(sid)) drop(l, sid, ship, why);
+	}
+
+	/** The AI flying this hull has a target of its own (CampaignFront's no-target timer). */
+	public static boolean hasTarget(long sid) {
+		GaPilot p = PILOTS.get(sid);
+		return p != null && p.target != null;
+	}
+
+	/** CZ-1, the campaign's nuke mission: -1 not flown here, 0 carrying, 1 pulling up (TOSS), 2 bomb away. */
+	public static int nukeStatus(long sid) {
+		GaPilot p = PILOTS.get(sid);
+		if (p == null || !p.nuke) return -1;
+		return p.nukesLeft <= 0 ? 2 : p.memory.phase == GaMode.TOSS || p.memory.mode == GaMode.TOSS ? 1 : 0;
+	}
+
+	/** Loaded ground height (MOTION_BLOCKING; the sea surface) under x, z, as the pilots see it. */
+	public static double groundAt(ServerLevel l, double x, double z) {
+		return TacSense.ground(l, x, z);
+	}
+
 	/** Why this hull may not be flown by the ground-attack AI, or null when it may. */
 	public static String refusal(ServerLevel l, Object ship, long sid) {
 		if (TacRoster.tacActive(sid)) return "战术 AI 在飞";
@@ -94,7 +150,7 @@ public final class GaDriver {
 	static void enrol(ServerLevel l, String world) {
 		for (Object ship : VS2ReflectionHelper.getAllShips(l)) {
 			long sid = VS2ReflectionHelper.getShipId(ship);
-			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l)) continue;
+			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l) || ADOPTED.contains(sid)) continue;
 			boolean have = PILOTS.containsKey(sid);
 			boolean want = GaRoster.named(sid) || GaRoster.listed(AiInfoName.of(ship));
 			if (want && !have && !SPENT.contains(sid) && refusal(l, ship, sid) == null) {
@@ -141,6 +197,7 @@ public final class GaDriver {
 		PILOTS.clear();
 		WORLD.clear();
 		SPENT.clear();
+		ADOPTED.clear();
 		GaRoster.reset();
 	}
 }

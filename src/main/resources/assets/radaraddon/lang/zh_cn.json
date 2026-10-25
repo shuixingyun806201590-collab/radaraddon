@@ -1741,5 +1741,7 @@
   "subtitles.radaraddon.contest_dispatch_heli": "敌方：派遣直升机",
   "subtitles.radaraddon.contest_dispatch_tactical": "敌方：派遣战术单位",
   "subtitles.radaraddon.contest_dispatch_naval": "敌方：派遣海军单位",
-  "subtitles.radaraddon.contest_node_empty": "据点争夺：节点内无人"
+  "subtitles.radaraddon.contest_node_empty": "据点争夺：节点内无人",
+  "subtitles.radaraddon.nuke_siren": "防空警报：核打击",
+  "subtitles.radaraddon.nuke_fall_clock": "核弹落地倒计时：滴答"
 }

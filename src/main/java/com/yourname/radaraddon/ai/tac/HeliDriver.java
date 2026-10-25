@@ -2,6 +2,7 @@ package com.yourname.radaraddon.ai.tac;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.AiInfoName;
+import com.yourname.radaraddon.campaign.CampaignAiPilots;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -24,7 +25,9 @@ import java.util.Set;
  * TAOV / their old brain.
  * Eligible = TacDriver's rules (loaded, writable ai_flight, not a campaign unit, raid or pooled hull: campaign helicopters are never
  * taken) and not flown by the tactical / ground-attack AI. A hull whose rotors or ai_flight were shot off (HeliPilot.dead) is let fall and
- * not taken again until the server restarts. Server stop hands every hull back first, so no save keeps one static in the air. Top-level class.
+ * not taken again until the server restarts. Server stop hands every hull back first, so no save keeps one static in the air.
+ * Campaign helicopters (CZ-1): never taken by the scan; {@link #adopt} takes one for CampaignAiPilots, {@link #disown} hands it back.
+ * Top-level class.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class HeliDriver {
@@ -34,6 +37,8 @@ public final class HeliDriver {
 	private static final Set<Long> DOWN = new HashSet<>();
 	/** Eligible on the last scan: a hull is taken on its second eligible scan, so a campaign helicopter (rseji-AGM) is a unit before we look twice. */
 	private static final Map<String, Set<Long>> SEEN = new HashMap<>();
+	/** Campaign hulls taken by {@link #adopt}: the scan leaves them alone, CampaignAiPilots hands them back. */
+	private static final Set<Long> ADOPTED = new HashSet<>();
 
 	private HeliDriver() {
 	}
@@ -55,6 +60,7 @@ public final class HeliDriver {
 				HeliRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();
+				if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
 				continue;
 			}
 			HeliPilot p = row.getValue();
@@ -66,8 +72,40 @@ public final class HeliDriver {
 				HeliRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();
+				if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
 			}
 		}
+	}
+
+	/**
+	 * CZ-1: fly the campaign helicopter {@code sid} as {@code kind} (HeliRoster.kind) for CampaignAiPilots. Skips TacDriver.eligible's
+	 * campaign refusal and the two-scan wait (the campaign wants this hull flown); the other rules stand. Returns why not, or null.
+	 */
+	public static String adopt(ServerLevel l, long sid, int kind) {
+		Object ship = VsPhysics.shipById(l, sid);
+		if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) return "船未加载或不在本维度";
+		if (DOWN.contains(sid)) return "已被击毁坠落（重启前不再接管）";
+		if (PILOTS.containsKey(sid)) return ADOPTED.contains(sid) ? null : "已由名单接管";
+		if (TacRoster.tacActive(sid)) return "战术 AI 在飞";
+		if (GaRoster.flies(sid)) return "对地攻击 AI 在飞";
+		if (TaovAirFlightBridge.flightParams(l, ship) == null) return "船上没有 TAOV 飞控（ai_flight）";
+		PILOTS.put(sid, new HeliPilot(sid, kind));
+		WORLD.put(sid, TaovAirFlightBridge.worldKey(l));
+		ADOPTED.add(sid);
+		HeliRoster.activate(sid, true);
+		RadarAddonMod.LOGGER.info("Attack-helicopter AI takes campaign ship {} ({})", sid, HeliPilot.kindLabel(kind));
+		return null;
+	}
+
+	/** CZ-1: hand an adopted campaign hull back (release first: it leaves its static pose); nothing for a hull this driver did not adopt. */
+	public static void disown(ServerLevel l, long sid, Object ship, String why) {
+		if (ADOPTED.remove(sid)) drop(l, sid, ship, why);
+	}
+
+	/** The AI flying this hull has a target of its own, on the ground or in the air (CampaignFront's no-target timer). */
+	public static boolean hasTarget(long sid) {
+		HeliPilot p = PILOTS.get(sid);
+		return p != null && (p.target != null || p.air != null);
 	}
 
 	/** Why this hull may not be flown by the attack-helicopter AI, or null when it may. */
@@ -82,7 +120,7 @@ public final class HeliDriver {
 		Set<Long> seen = new HashSet<>();
 		for (Object ship : VS2ReflectionHelper.getAllShips(l)) {
 			long sid = VS2ReflectionHelper.getShipId(ship);
-			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l)) continue;
+			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l) || ADOPTED.contains(sid)) continue;
 			boolean have = PILOTS.containsKey(sid);
 			String name = AiInfoName.of(ship);
 			boolean want = HeliRoster.named(sid) || HeliRoster.listed(name);
@@ -146,6 +184,7 @@ public final class HeliDriver {
 		WORLD.clear();
 		DOWN.clear();
 		SEEN.clear();
+		ADOPTED.clear();
 		HeliRoster.reset();
 	}
 }

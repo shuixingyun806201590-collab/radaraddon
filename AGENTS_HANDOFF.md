@@ -35,7 +35,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-25 Opus：[TAC-1](docs/ai/tasks/2026-10-25-tac1-tactical-fighter-ai.md)+王牌、[GA-1](docs/ai/tasks/2026-10-25-ga1-ground-attack-ai.md)jh17、[HA-1](docs/ai/tasks/2026-10-25-ha1-attack-helicopter-ai.md)直升机待测
+- 10-25 Opus：TAC-1/GA-1/HA-1(tasks/2026-10-25-*)、[CZ-1](docs/ai/tasks/2026-10-25-cz1-campaign-new-aircraft-nuke-intercept.md)核弹拦截(战役通道10)待测
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

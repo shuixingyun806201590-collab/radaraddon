@@ -851,7 +851,7 @@ ngd = (SRC / "munitions/NukeDetonationGuard.java").read_text(encoding="utf-8")
 ntr = (SRC / "munitions/NukeDetonationTrack.java").read_text(encoding="utf-8")
 ndy = (SRC / "bread/procedures/Nuke_dynamite_explodeProcedure.java").read_text(encoding="utf-8")
 ai_blk = nst[nst.index("if (aiNuke) {"):nst.index("ServerPlayer actor = actorOf(sl, bomb, at);")] if "if (aiNuke) {" in nst else ""
-check(bool(ai_blk) and "return;" in ai_blk and "CampaignNuke.strike(sl, event, at, null," in ai_blk and ai_blk.index("if (aiNode) {") < ai_blk.index("CampaignNuke.strike(")
+check(bool(ai_blk) and "return;" in ai_blk and "CampaignFront.nukeHit(sl, at)" in ai_blk and "CampaignNuke.strike(" not in ai_blk and ai_blk.index("if (aiNode) {") < ai_blk.index("CampaignFront.nukeHit(")
       and "actorOf(" not in ai_blk and "sinkAiShips(" not in ai_blk and "finishBattle(" not in ai_blk
       and "onNuclearBomb(world, x, y, z, bomb, detonationId, AiNukeTag.ai(bomb), AiNukeTag.node(bomb));" in nst
       and 'AI = "radaraddon_ai_nuke", NODE = "radaraddon_ai_nuke_node";' in ntag and "import com.verr1" not in ntag,

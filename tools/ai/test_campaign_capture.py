@@ -104,7 +104,7 @@ def probe():
             p = t / "src" / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
-        for name in ("CampaignSite.java", "SiegeSlot.java", "CampaignSiege.java"):
+        for name in ("CampaignSite.java", "SiegeSlot.java", "CampaignSiege.java", "NukeMission.java"):
             shutil.copy(C / name, t / "src/com/yourname/radaraddon/campaign" / name)
         files = [str(p) for p in (t / "src").rglob("*.java")]
         r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(t / "out")] + files, capture_output=True, text=True)
@@ -129,11 +129,11 @@ check("if(current(d)==null)open(l,d,s);" in front and "s.state=CampaignSite.QUEU
 check("if(s.active()&&s.radius>0&&" in front, "a queued site digs no hole")
 check("if(n.depot()||CampaignFront.holdsNode(d,n.id))return;" in rt, "a queued/contested/captured node is not rebuilt elsewhere and does not repair itself")
 # 2. waves and slot rotation
-check("WAVES=5" in siege and "COOLDOWN={240,360,180,360,180,360,360,360}" in siege and "FROM_WAVE={1,2,1,3,2,3,4,5}" in siege, "5 waves; per-type cooldowns; types open by wave")
+check("WAVES=5" in siege and "COOLDOWN={240,360,180,360,180,360,360,360,240,300,240,300,300,360}" in siege and "FROM_WAVE={1,2,1,3,2,3,4,5,1,3,2,2,2,3}" in siege, "5 waves; per-type cooldowns; types open by wave")
 check('"default:il-28ARM","default:il-28jdam"' in siege and 'TRANSPORT="default:ch53-2",TRANSPORT_OLD="default:ch53"' in siege, "bomber slot types and the ch53 transport")
 check("s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type);" in front and "CampaignSiege.cooldown(s,slot.type)/2" in front, "death: full cooldown; turned back: half")
 check("d.clock-slot.lastTarget>=CampaignSiege.noTargetTicks(s)" in front, "3 minutes without a target after arriving: goes home")
-check("if((!flying||doubles)&&(best<0||s.ready[t]<s.ready[best]))best=t;" in front, "whichever type is ready first goes next")
+check("if((!flying||doubles)&&(best<0||fit>bestFit||fit==bestFit&&s.ready[t]<s.ready[best]))best=t;" in front, "a type with a target now first (CZ-1), then whichever type is ready first goes next")
 check("boolean doubles=used>=open;" in front, "slots beyond the types open (a failed side mission's extra) may fly a second of a type")
 check("for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);" in front, "wave 1 opens with the transport and fighters for air control")
 # 3. bomber formation
@@ -208,7 +208,7 @@ check("!CampaignFront.sideVehicle(u)){CampaignNode home" in rd("CampaignCombat.j
 check('s.wave=t.contains("wave",Tag.TAG_INT)?t.getInt("wave"):0;' in rd("CampaignSite.java"), "an old save's long \"wave\" (next bomber time) is not read as the wave number")
 check('if(u.task.equals("RETURN")&&!u.shell&&distance>d.config.get("materialize")' in bodies, "a live aircraft flying home past materialize gives its physics slot back (10-23: 6/6 held 3300 blocks out)")
 check("for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;freed=true;break;}" in bodies, "slot eviction tries the next unit when the farthest cannot be torn down")
-check("if(!freed&&transportWaits&&live<d.config.get(\"live_limit\")+OVER_LIMIT){transportOver=true;" in bodies and "return u.task.equals(\"SUPPLY\")||u.task.equals(\"RAID\")&&CampaignFront.formationSite(d,u)!=null;" in bodies and "boolean forced=distance>2*CampaignShell.dropRange(d,u.kind)&&d.clock-u.farSince>=FAR_FORCE;" in bodies and "physicsFull&&!(transportOver&&mustBeReal(d,u))" in bodies, "nothing freed: the transport comes in one over the live limit")
+check("if(!freed&&transportWaits&&live<d.config.get(\"live_limit\")+OVER_LIMIT){transportOver=true;" in bodies and "return u.task.equals(\"SUPPLY\")||u.task.equals(\"RAID\")&&CampaignFront.formationSite(d,u)!=null||CampaignFront.nukeBomber(d,u)&&u.alive();" in bodies and "boolean forced=distance>2*CampaignShell.dropRange(d,u.kind)&&d.clock-u.farSince>=FAR_FORCE;" in bodies and "physicsFull&&!(transportOver&&mustBeReal(d,u))" in bodies, "nothing freed: the transport comes in one over the live limit")
 check('u.diagnostic="far_wait"' in bodies and 'u.diagnostic="far_recently_hit"' in bodies and 'u.diagnostic="far_round_nearby"' in bodies, "a far live hull says why it stays real")
 check("u.lastKnown=approach(s,u);" in front and "u.kind==CampaignKind.HELI?70:180" in front, "stronghold aircraft aim well above the site (10-23: terrain_wait at ground+45, a fighter spawned low over the sea)")
 check("!member(l,VsPhysics.shipId(other))" in bodies, "campaign hulls parked together do not block each other's teardown")
@@ -279,7 +279,7 @@ check('state.replaceAll("[0-9]+","#")' in rd("CampaignHeliSteer.java"), "gun-run
 check('return miss(String.format(java.util.Locale.ROOT, "target %.0f deg off the gun line' in guns_src and 'return miss("magazine empty");' in guns_src
       and "line blocked by %s" in guns_src and "DsMountedGuns.lastMiss = why;" in guns_src and "FIRE_CONE=.87," in heli3,
       "a gun that does not fire says why (reach, cone, own hull, magazine); strafe cone 30 degrees (user 10-25: runs flown, no gun fire)")
-check('VERSION="9"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 9)")
+check('VERSION="10"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 10: CZ-1 types and nuke mission)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

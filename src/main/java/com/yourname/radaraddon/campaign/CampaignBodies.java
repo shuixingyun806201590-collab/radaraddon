@@ -28,7 +28,7 @@ public final class CampaignBodies {
     static final int OVER_LIMIT=4;
     /** Stronghold aircraft that must be real hulls to be shot down: the transport and the bomber formation (10-24: both shown inbound and never there). */
     static boolean formationMate(CampaignSavedData d,CampaignUnit u){return u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null;}
-    static boolean mustBeReal(CampaignSavedData d,CampaignUnit u){return u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null;}
+    static boolean mustBeReal(CampaignSavedData d,CampaignUnit u){return u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null||CampaignFront.nukeBomber(d,u)&&u.alive();} // CZ-1: the nuke bomber must be there to be shot down
     /** 最多等出生区块加载这么久（tick）。 */
     static final long SPAWN_HOLD=300;
     /** Campaign hulls are never snapshotted; every materialization spawns from the TAOV template. Kept for FullShipIO's guard. */
@@ -151,6 +151,7 @@ public final class CampaignBodies {
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
         if(CampaignWreck.falling(u))return true; // shot down: CampaignWreck flies the spiral; steering it here too fought it every tick
+        if(CampaignAiPilots.flies(id))return true; // CZ-1: the new AI flies it (CampaignAiPilots): the old brains stand down and the campaign does not steer
         var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
         // Helicopters fly as helicopters (CampaignHeliSteer: nose round first, then forward). The transport comes in at cruise height, slows over
         // the stronghold, holds over its centre and settles to the drop height while the pallet goes down (user 10-24).
@@ -343,7 +344,8 @@ public final class CampaignBodies {
         if(u.hostile==null&&u.task.equals("PATROL")){Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null&&CampaignPatrol.arrived(u.pos,wp)){u.leg++;d.setDirty();}}
         // Hulls without a radaraddon ghost pilot (e.g. the il-28 without racks/radar) were never steered by the campaign: steer them here,
         // and hand them back to TAOV's own attack AI when the campaign releases the stick.
-        if(u.kind!=CampaignKind.SHIP&&!com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId)){
+        if(u.kind!=CampaignKind.SHIP)CampaignAiPilots.tick(l,d,u,ship); // CZ-1: the stronghold's new attack types and the nuke bomber are flown by the new AI
+        if(u.kind!=CampaignKind.SHIP&&!com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId)&&!CampaignAiPilots.flies(u.shipId)){
             if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN))u.taovMuted=false;}
         // Keep the flight ticket with a fast aircraft (lease() runs once a second with a 3-chunk radius).
         if(d.clock%10==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
@@ -439,6 +441,7 @@ public final class CampaignBodies {
             for(Object other:com.yourname.radaraddon.destruction.WeaponDestructionService.shipCandidates(l,box.inflate(8)))if(VsPhysics.shipId(other)!=u.shipId&&!member(l,VsPhysics.shipId(other))){var bounds=VsPhysics.worldBounds(other);if(bounds!=null&&bounds.intersects(box.inflate(8))){u.diagnostic="nearby_ship_contact";return false;}}
         }
         // No hull snapshot and no forced save: the marker plus schedule() reconciliation cover an interrupted teardown.
+        CampaignAiPilots.release(l,u.shipId,ship,"战役虚化"); // CZ-1: hand the stick back before the hull goes
         u.representation="DEMATERIALIZING";d.setDirty();
         try{CampaignShipState.capture(l,ship,u);long old=u.shipId;
             // Our own teardown: without TEARDOWN the pool hook took it for TAOV pooling, reverted the unit mid-teardown (shipId 0) and the

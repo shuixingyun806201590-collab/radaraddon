@@ -1677,5 +1677,7 @@
   "subtitles.radaraddon.contest_dispatch_heli": "Enemy: helicopters dispatched",
   "subtitles.radaraddon.contest_dispatch_tactical": "Enemy: tactical units dispatched",
   "subtitles.radaraddon.contest_dispatch_naval": "Enemy: naval units dispatched",
-  "subtitles.radaraddon.contest_node_empty": "Stronghold contest: nobody in the node"
+  "subtitles.radaraddon.contest_node_empty": "Stronghold contest: nobody in the node",
+  "subtitles.radaraddon.nuke_siren": "Air-raid siren: nuclear strike",
+  "subtitles.radaraddon.nuke_fall_clock": "Nuke impact countdown ticks"
 }

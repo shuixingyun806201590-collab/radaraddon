@@ -30,7 +30,7 @@ def rd(n):
 check("if (in.isEmpty() || s.wave < CampaignSiege.WAVES || s.aceWave == s.wave) return;" in camp and "s.aceWave = s.wave;" in camp,
       "one ace per stronghold, at the final wave")
 check("u.hp = CampaignKind.FIGHTER.hp * HP_MULT;" in camp and "HP_MULT = 2, REWARD_MULT = 3" in camp
-      and "int bounty=u.ace?CampaignAce.REWARD_MULT:1;" in rd("CampaignRewards.java"), "twice the hit points, three times the bounty")
+      and "int bounty=u.ace?CampaignAce.REWARD_MULT:CampaignFront.nukeBomber(d,u)?NukeMission.KILL_MULT:1;" in rd("CampaignRewards.java"), "twice the hit points, three times the bounty")
 check('if(ace)t.putBoolean("ace",true);' in rd("CampaignUnit.java") and 'u.ace=t.getBoolean("ace");' in rd("CampaignUnit.java")
       and 't.putInt("aceWave",aceWave);' in rd("CampaignSite.java") and 's.aceWave=t.getInt("aceWave");' in rd("CampaignSite.java"),
       "ace flag and ace wave saved (additive keys; old saves read false / 0)")

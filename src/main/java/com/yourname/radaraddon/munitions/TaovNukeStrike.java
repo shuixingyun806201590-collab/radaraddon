@@ -104,10 +104,11 @@ public final class TaovNukeStrike {
 		Vec3 at = new Vec3(x, y, z);
 		if (aiNuke) {
 			// GA-7, user 10-25 "只算爆炸，不记到玩家头上": the ground-attack AI's nuke credits no player (actorOf would take the nearest one), settles
-			// no TAOV battle / island and sinks no AI ships; only one aimed at a campaign node (GaDriver.nukeAt) strikes the campaign
+			// no TAOV battle / island and sinks no AI ships; only one aimed at a campaign node (GaDriver.nukeAt) strikes the campaign: the
+			// stronghold's nuke mission is lost and its node rebuilds later (CZ-1, user 10-25), never CampaignNuke's permanent ruin
 			if (aiNode) {
 				try {
-					com.yourname.radaraddon.campaign.CampaignNuke.strike(sl, event, at, null, TaovHeBlast.aiNukeScale(bomb));
+					com.yourname.radaraddon.campaign.CampaignFront.nukeHit(sl, at);
 				} catch (Throwable t) {
 					com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[radaraddon/nuke] AI node strike failed", t);
 				}

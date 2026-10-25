@@ -11,8 +11,11 @@ import net.minecraft.server.level.ServerPlayer;
  */
 public final class CampaignSiegeView {
     private CampaignSiegeView(){}
-    /** 来袭单位代码：0..7 = 栏位机种，8 = 运输直升机，9 = 编队轰炸机，10 = 护航战斗机。 */
-    public static final int TRANSPORT=8,FORMATION=9,ESCORT=10;
+    /**
+     * 来袭单位代码：0..CampaignSiege.TYPES-1 = 栏位机种，100 = 运输直升机，101 = 编队轰炸机，102 = 护航战斗机，103 = 核弹机（CZ-1）。
+     * The specials were 8 / 9 / 10 until the slot types grew past 8 (campaign channel version 10).
+     */
+    public static final int TRANSPORT=100,FORMATION=101,ESCORT=102,NUKE=103;
 
     static CompoundTag site(ServerLevel l,CampaignSavedData d,CampaignSite s,ServerPlayer viewer,int queue){
         CompoundTag a=new CompoundTag();long now=d.clock;
@@ -42,13 +45,22 @@ public final class CampaignSiegeView {
         for(CampaignUnit u:d.units.values()){
             if(!u.alive()||!u.kind.mobile()||in.size()>=24)continue;
             int code=-1;
-            if(u.id.equals(s.transport))code=TRANSPORT;
+            if(u.id.equals(s.nukeUnit))code=NUKE;
+            else if(u.id.equals(s.transport))code=TRANSPORT;
             else if(s.formation!=0&&u.group==s.formation)code=FORMATION;
             else if(u.group==group){for(SiegeSlot slot:s.slots)if(u.id.equals(slot.unit))code=slot.type;if(code<0&&u.task.equals("REINFORCE")||code<0&&u.task.equals("ENGAGE"))code=ESCORT;}
             if(code<0||u.task.equals("RETURN"))continue;
             CompoundTag r=new CompoundTag();r.putInt("k",code);r.putLong("u",u.contact);CampaignUnit.vector(r,"p",u.pos);in.add(r); // u: the HUD announces each unit once
         }
         a.put("inbound",in);
+        // The nuke-intercept side mission (CZ-1, NukeInterceptHud): state, the bomber (where, how far, ETA at its ground speed), the bomb's
+        // impact countdown; the rebuild countdown after a detonation is repairLeft.
+        if(s.nukeState!=NukeMission.NONE){CompoundTag nk=new CompoundTag();nk.putInt("s",s.nukeState);nk.putBoolean("won",s.nukeWon);nk.putLong("t",Math.max(0,now-s.nukeStart));
+            CampaignUnit b=s.nukeUnit==null?null:d.units.get(s.nukeUnit);
+            if(b!=null&&b.alive()){double dist=CampaignFront.flat(b.pos,s.pos),v=Math.hypot(b.vel.x,b.vel.z);
+                nk.putBoolean("up",true);CampaignUnit.vector(nk,"p",b.pos);nk.putDouble("d",dist);nk.putDouble("agl",b.pos.y-s.pos.y);nk.putInt("eta",v>1?(int)Math.round(dist/v):-1);}
+            nk.putLong("impact",s.nukeState==NukeMission.AWAY?Math.max(0,s.nukeImpact-now):-1);
+            a.put("nk",nk);}
         // Side mission.
         a.putLong("sideLeft",s.phase==CampaignSite.SIDE?Math.max(0,s.sideEnd-now):-1);
         ListTag side=new ListTag();for(int i=0;i<s.side.size();i++){CompoundTag r=new CompoundTag();r.putDouble("x",s.sidePos.get(i).x);r.putDouble("z",s.sidePos.get(i).z);r.putBoolean("tor",s.side.get(i)[1]==1);
