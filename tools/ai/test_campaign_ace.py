@@ -119,11 +119,16 @@ check("if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;" in ace
       and "TUNE_SPEED = 90" in ace and "if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL && now - FLOORED.getOrDefault(sid, -100L) >= FLOOR_EVERY) {" in ace,
       "ace flown once a tick in its own dimension, never against itself; TAOV speed / turn knobs raised; terrain floor between figures")
 stock = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiGunStock.java").read_text(encoding="utf-8")
-check("ammoCached = AiGunStock.rounds(level, ship) > 0;" in nose and "if (blueprint.isEmpty() || DsMountedGuns.stock(level, ship, MIN) <= 0) return rounds;" in stock
+check("int rounds = AiGunStock.rounds(level, ship);" in nose and "ammoCached = rounds > 0 || stationless && legacyAmmo();" in nose and "if (blueprint.isEmpty() || DsMountedGuns.stock(level, ship, MIN) <= 0) return rounds;" in stock
       and "if (rounds != 0 || level == null) return rounds;" in stock,
       "TAOV AI fighters' empty nose-gun magazines are stocked (players' ships are not)")
+check("stationless = com.yourname.radaraddon.deadlystrike.DsMountedGuns.guns(level, ship) == 0 && !AiInfoName.of(ship).isEmpty();" in nose
+      and "if (stationless) {" in nose and "boolean ap = spawnAlong(sl, spawn, nose, myId, true);" in nose
+      and "if (!everArmed) {\n            roundsLeft = BvrRadarGate.ROUNDS;\n            return;" in pilot
+      and "if (far + close + agm + pgm + arm + torpedo + mine > 0) everArmed = true;" in pilot,
+      "user 10-25: noxes (CBC cannon, racks the scan never sees loaded) fire the projectile nose gun and keep full rounds instead of RTB-deleted")
 gunwhy = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiGunWhy.java").read_text(encoding="utf-8")
-check('AiGunWhy.note(sl, myId, ship, blueprint, run ? "the fighter AI" : "TAOV");' in ghost and "int rounds = AiGunStock.rounds(level, ship);" in gunwhy
+check('AiGunWhy.note(sl, myId, ship, blueprint, run ? "the fighter AI (ai_air hook)" : "TAOV or its own brain block");' in ghost and "int rounds = AiGunStock.rounds(level, ship);" in gunwhy
       and "if (onBoard != null && onBoard.contains(p.position())) continue;" in ace
       and "if (vel.length() < LAUNCH_BELOW && LAUNCHED.add(sid)) {" in ace and "VS2ShipOps.teleportKinematic(l, ship, pos, q, out);" in ace,
       "every TAOV AI aircraft's empty gun boxes are filled whoever flies it, with a gun line; the ace ignores riders, is launched level, and the floor sets the climb")

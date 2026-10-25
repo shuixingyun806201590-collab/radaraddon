@@ -163,6 +163,8 @@ public final class FighterAirPilot {
 	private int assessLeft;
 	private int notchLeft;
 	private int roundsLeft = BvrRadarGate.ROUNDS;
+	/** The loadout scan has seen at least one loaded rack on this hull (refreshPhysicalStock). */
+	private boolean everArmed;
 	private int sign = 1;
 	private int move = FighterManeuver.LEAD;
 	private boolean overshoot;
@@ -1481,6 +1483,14 @@ public final class FighterAirPilot {
             if (slot.airMine() || slot.mineRail()) mine += count;
         }
         farLeft = far; foxLeft = close;
+        // Until the scan has once seen a loaded rack, keep the count this pilot had before 8eb16ce7 (full): a hull whose racks the scan
+        // cannot see, or a gun fighter, read 0 here every tick and its program's first check (IF_AMMO) sent it home at once, where
+        // DsRtbRefresh deleted it and spawned the same again (user 10-25: noxes "几秒就消失", "RTB why … rack slots 0" on each).
+        if (far + close + agm + pgm + arm + torpedo + mine > 0) everArmed = true;
+        if (!everArmed) {
+            roundsLeft = BvrRadarGate.ROUNDS;
+            return;
+        }
         roundsLeft = graphAgm || graphHeliAgm ? agm : graphPgm ? pgm : graphArm ? arm
                 : graphTorpedo ? torpedo : graphMine ? mine : graphFox2 ? close : far + close;
     }

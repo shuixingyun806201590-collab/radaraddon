@@ -116,8 +116,13 @@ public final class AiNoseGun {
         // DsMountedGuns.ammunition 扫最多 64 区块的方块实体；ACM/学习路径每拍都问，按 20 拍缓存一次。
         long now = level == null ? 0L : level.getGameTime();
         if (ship != ammoShip || now < ammoAt || now - ammoAt >= AMMO_RECHECK_TICKS) {
-            // TAOV AI fighters' empty gun boxes are filled first (AiGunStock; user 10-25 "noxes 也不打机炮").
-            ammoCached = AiGunStock.rounds(level, ship) > 0;
+            // TAOV AI fighters' empty gun boxes are filled first (AiGunStock; user 10-25 "noxes 也不打机炮"). A hull with no gun station
+            // at all (the noxes blueprints build their gun from CBC fixed cannon mounts, which DsMountedGuns does not drive) keeps the
+            // projectile nose gun it had before 8eb16ce7 (10-25 log: "gun stations 0" on every noxes, never a shot).
+            int rounds = AiGunStock.rounds(level, ship);
+            // TAOV AI blueprint hulls only: a player-built ship without a station still fires nothing (8eb16ce7's rule).
+            stationless = com.yourname.radaraddon.deadlystrike.DsMountedGuns.guns(level, ship) == 0 && !AiInfoName.of(ship).isEmpty();
+            ammoCached = rounds > 0 || stationless && legacyAmmo();
             ammoShip = ship;
             ammoAt = now;
         }
@@ -125,6 +130,12 @@ public final class AiNoseGun {
     }
 
     private static final long AMMO_RECHECK_TICKS = 20L;
+    private boolean stationless;
+
+    /** CBC autocannon rounds are registered (the projectile nose gun's only requirement). */
+    private static boolean legacyAmmo() {
+        return ForgeRegistries.ENTITY_TYPES.getValue(AP_ID) != null || ForgeRegistries.ENTITY_TYPES.getValue(FLAK_ID) != null;
+    }
     private Object ammoShip;
     private long ammoAt = Long.MIN_VALUE;
     private boolean ammoCached;
@@ -253,7 +264,17 @@ public final class AiNoseGun {
 		int spawned = 0;
 		while (acc >= 1.0f && burstLeft > 0) {
 			acc -= 1.0f;
-            spawned += com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(sl, ship, myId, new Vec3(tx, ty, tz));
+            if (stationless) {
+                // Projectile nose gun (pre-8eb16ce7): one AP and one flak autocannon round along the nose.
+                boolean ap = spawnAlong(sl, spawn, nose, myId, true);
+                boolean flak = spawnAlong(sl, spawn, nose, myId, false);
+                if (ap || flak) {
+                    spawned += (ap ? 1 : 0) + (flak ? 1 : 0);
+                    playSound(sl, spawn);
+                }
+            } else {
+                spawned += com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(sl, ship, myId, new Vec3(tx, ty, tz));
+            }
 		}
 		burstLeft--;
 		if (burstLeft <= 0) {
@@ -264,6 +285,40 @@ public final class AiNoseGun {
 	}
 
 
+
+	private static boolean spawnAlong(ServerLevel sl, Vec3 spawn, Vec3 dir, long myId, boolean ap) {
+		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(ap ? AP_ID : FLAK_ID);
+		if (type == null) {
+			return false;
+		}
+		Entity e = type.create(sl);
+		if (e == null) {
+			return false;
+		}
+		double len = dir.length();
+		if (len < 1.0e-4) {
+			return false;
+		}
+		double dx = dir.x / len;
+		double dy = dir.y / len;
+		double dz = dir.z / len;
+		e.setPos(spawn.x, spawn.y, spawn.z);
+		e.getPersistentData().putLong("radaraddon_host_ship", myId);
+		if (e instanceof AbstractAutocannonProjectile auto) {
+			auto.setLifetime(LIFE);
+			auto.setTracer(true);
+			auto.shoot(dx, dy, dz, MUZZLE, SPREAD);
+		} else if (e instanceof Projectile p) {
+			p.shoot(dx, dy, dz, MUZZLE, SPREAD);
+		} else {
+			e.setDeltaMovement(dx * MUZZLE, dy * MUZZLE, dz * MUZZLE);
+		}
+		boolean added = sl.addFreshEntity(e);
+		if (!added) return false;
+		long shot = DsLearnTrace.bind(e.getUUID(), "nose-gun", DsLearnGuide.NONE);
+		if (shot > 0L) e.getPersistentData().putLong(DsLearnGuide.SHOT, shot);
+		return true;
+	}
 
 	private static boolean allyOnLine(ServerLevel sl, long myId, Vec3 from, Vec3 nose, double toTgt) {
 		if (sl == null || from == null || nose == null || toTgt < 16.0) {

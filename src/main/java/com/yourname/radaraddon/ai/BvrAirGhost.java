@@ -58,7 +58,7 @@ public final class BvrAirGhost {
 			AiContraptions.strip(sl, myId, blueprint);
 		}
 		boolean run = shouldRun(sl, pos, myId, gt);
-		AiGunWhy.note(sl, myId, ship, blueprint, run ? "the fighter AI" : "TAOV");
+		AiGunWhy.note(sl, myId, ship, blueprint, run ? "the fighter AI (ai_air hook)" : "TAOV or its own brain block");
 		if (!run) return;
 		if (!DsAirPilotClaim.tryOnce(myId, gt)) return;
 		LAST_TICK.put(myId, gt);
