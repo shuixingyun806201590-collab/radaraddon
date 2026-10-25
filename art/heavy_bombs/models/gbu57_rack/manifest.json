@@ -1,8 +1,8 @@
 {
   "name": "gbu57_rack",
-  "triangles": 168,
-  "meshes": 5,
-  "groups": 5,
+  "triangles": 252,
+  "meshes": 1,
+  "groups": 1,
   "animations": [],
   "finite": true,
   "length_m": 6.2484,

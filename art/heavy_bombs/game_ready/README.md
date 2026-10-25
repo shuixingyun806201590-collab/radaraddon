@@ -1,12 +1,15 @@
 # 三款重型航弹：待接入美术资源
 
-包含 FAB-3000、FAB-9000、GBU-57 各三份资源：独立弹体、空挂架 `_rack`、带弹挂架 `_loaded`。挂架为模组原创外观，不声称复原现实飞机的专用悬挂机构。
+包含 FAB-3000、FAB-9000、GBU-57 各三份资源：独立弹体、空挂架适配预览 `_rack`、带弹组合 `_loaded`。第五版按用户纠正，挂架直接取自现有 `radaraddon:custom/gua_jia_` 和 `radaraddon:block/gua_jia_`，21 个 cuboid、旋转、逐面 UV、64×64 原贴图、原尺寸全部保留；仅按弹体尺寸平移。上一版原创挂架已被替换。
+
+**正式接入沿用现有 `radaraddon:rack`，不要另注册三种新空架。** `_rack` 文件是对照和组合导出资源，不表示需要新增空架方块。带弹状态可以组合现有挂架模型与新弹体，投放后回到已有空架；本目录没有实现装填/发射功能。
 
 ## 已准备
 
 - `assets/radaraddon/sam_models/<id>.json`：现有 `SamModels.raw` / `SamNode` 接口的节点、四顶点面、逐顶点 UV 与法线。每个三角面按 A/B/C/C 写入四顶点缓冲；不需要增加另一种文件解析器。
 - `assets/radaraddon/textures/sam/<id>.png`：对应不透明有限色贴图，最近邻采样。
 - 上一级 `models/<id>/mount.json`：挂架安装原点、弹体原点、悬挂点以及状态对应。
+- `mount.json/rack_source`：原始挂架来源与 SHA256、原尺寸声明和刚性平移。原贴图按原像素复制到组合图集，未重绘或拉伸。
 - 上一级 `models/`：九套 GLB / glTF / BBModel 外观源文件。
 
 ## 必须遵循的坐标约定

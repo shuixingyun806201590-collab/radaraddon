@@ -1,7 +1,8 @@
 """Cross-format checks on generated art, including the existing SamNode input contract."""
-import json, math, struct
+import json, math, struct, hashlib
 from pathlib import Path
 import numpy as np
+from PIL import Image
 ROOT=Path(__file__).resolve().parent
 reports=[]
 for spec in json.loads((ROOT/'manifest.json').read_text(encoding='utf8')):
@@ -46,4 +47,15 @@ for spec in json.loads((ROOT/'manifest.json').read_text(encoding='utf8')):
     mount=json.loads((ROOT/'models'/spec['name']/'mount.json').read_text(encoding='utf8'))
     assert mount['states']==spec['variants']
     assert mount['mount_block_anchor_m']==spec['mount_block_anchor_m']
+    source=mount['rack_source'];assert source['scale']==1 and source['elements']==21
+    assets=ROOT.parents[1]/'src/main/resources/assets/radaraddon'
+    assert hashlib.sha256((assets/'models/custom/gua_jia_.json').read_bytes()).hexdigest()==source['model_sha256']
+    texture=assets/'textures/block/gua_jia_.png'
+    assert hashlib.sha256(texture.read_bytes()).hexdigest()==source['texture_sha256']
+    original=Image.open(texture).convert('RGBA');packed=Image.open(ROOT/'models'/spec['variants']['empty']/'palette.png')
+    assert np.array_equal(np.array(original),np.array(packed.crop((2,446,66,510))))
+    q=sets['empty']['existing_rack'].reshape(-1,4,8)[:,:,:3].copy()
+    q[:,:,1]-=source['mid'];q[:,:,2]-=source['height']
+    if 'rack_reference' in globals():assert np.allclose(q,rack_reference,atol=2e-7)
+    else:rack_reference=q
 print(json.dumps({'checks':reports,'assembled_coordinates':'PASS','states':'9 assets / 3 weapons','runtime':'NOT_RUN'},indent=2))

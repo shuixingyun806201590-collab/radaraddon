@@ -1,4 +1,4 @@
-# 三款重型航弹与挂架资产 · 第四版
+# 三款重型航弹与现有挂架适配 · 第五版
 
 FAB-3000 M54、FAB-9000 M54、GBU-57 MOP。原创网格与贴图，公开照片仅作外形参考。
 
@@ -18,7 +18,7 @@ python art/heavy_bombs/build.py
 python -m http.server 8790 --bind 127.0.0.1 --directory art/heavy_bombs
 ```
 
-访问 http://127.0.0.1:8790/preview/?rev=reference-racks-4 。`check-preview.cjs` 使用本机 Playwright 和 Edge 检查资源/几何/截图，输出在 preview/；需要其他机器运行时调整脚本的依赖与浏览器路径。
+访问 http://127.0.0.1:8790/preview/?rev=existing-rack-5 。`check-preview.cjs` 使用本机 Playwright 和 Edge 检查资源/几何/截图，输出在 preview/；需要其他机器运行时调整脚本的依赖与浏览器路径。
 
 ## 来源与边界
 
@@ -36,3 +36,6 @@ python -m http.server 8790 --bind 127.0.0.1 --directory art/heavy_bombs
 第四版按用户新发的两张图片重建：GBU-57 改为等径尾段、长条主翼、灰橄榄涂装和蓝色展品条带；FAB-9000 改为截锥弹头、外扩肩环、浅灰弹身、长尾翼及窄尾环。三款都有独立空挂架、带弹组合和单独弹体，预览可切换；FAB-3000 单独弹体沿用已做版本。挂架是原创游戏外观，包含主梁、安装板、悬挂连接与两组支撑脚，并非现实承载机构的工程复原。
 
 `game_ready/` 已输出九份现有 `SamModels` 格式的 JSON/PNG，与 GLB/glTF 对照验证。坐标、挂点、状态切换注意事项见 [接入说明](game_ready/README.md)；`models/<弹体id>/mount.json` 记录挂架安装原点。运行 `python art/heavy_bombs/check-assets.py` 检查游戏导出与美术源坐标/UV/法线，以及组合模型一致性。此为准备接入的资源，尚未注册进游戏、未打包部署。
+
+
+第五版按用户纠正，撤下第四版新造挂架，改为导入模组现有 `custom/gua_jia_`、原 UV 和 `textures/block/gua_jia_.png`；三款适配保持挂架 1:1，仅平移位置。来源指纹写入 mount.json。后续实际接入沿用已有空架方块，不注册新空架。FAB-9000 再按新侧视图修改：缩短收尖弹头、延长尾段、加宽尾环。浏览器状态检查、游戏格式交叉检查，以及原挂架尺寸/贴图像素一致性通过；仍未注册进游戏。

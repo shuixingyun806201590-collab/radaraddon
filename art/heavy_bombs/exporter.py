@@ -37,7 +37,7 @@ def export(root,name,geometry,pivots,parent,clips,atlas):
     # Rigid parts and presentation clips remain separate for later game integration.
     gltf = {
         "asset":{"version":"2.0","generator":"radaraddon heavy bomb original pixel art",
-                 "copyright":"Newly authored radaraddon game-art geometry; no imported source mesh"},
+                 "copyright":"Original bomb artwork; rack variants reuse the repository rack geometry and texture"},
         "scene":0, "scenes":[{"nodes":[i for i,g in enumerate(groups) if parent[g] is None]}], "nodes":[], "meshes":[],
         "materials":[], "textures":[{"source":0,"sampler":0}],
         "samplers":[{"magFilter":9728,"minFilter":9728,"wrapS":33071,"wrapT":33071}],

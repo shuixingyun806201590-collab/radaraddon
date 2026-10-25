@@ -1,9 +1,10 @@
-"""Original exterior props, metres; restrained semi-realistic mod style, no copied meshes."""
+"""Original bomb exterior props in metres, with the existing mod rack imported unchanged."""
 from pathlib import Path
 import math, json, copy
 import numpy as np
 from PIL import Image, ImageDraw
 from exporter import export
+from existing_rack import append_rack
 
 ROOT=Path(__file__).resolve().parent
 PALETTES={
@@ -103,22 +104,13 @@ class Builder:
   mounts=([-1.22,.15] if self.name=='gbu57' else [-spec['length_m']*.16,spec['length_m']*.05])
   r=spec['body_diameter_m']/2
   self.parts=[]
-  beam_y=r+.43
-  mid=sum(mounts)/2;beam_length=mounts[1]-mounts[0]+.60
-  self.box([mid,beam_y,0],[beam_length,.22,.28],'dark','rack_beam')
-  self.box([mid,beam_y+.16,0],[.82,.10,.62],'metal','block_mount')
-  for x in mounts:
-   # The shoe surrounds the suspension eye and joins the main beam.
-   self.box([x,r+.22,0],[.25,.30,.18],'metal','release_shoes')
-   self.box([x,beam_y-.07,0],[.30,.12,.57],'dark','sway_braces')
-   for z in [-.20,.20]:
-    surface=math.sqrt(r*r-z*z)*.985
-    top=beam_y-.06
-    self.box([x,(top+surface+.03)/2,z],[.10,top-surface-.03,.075],'metal','sway_braces')
-    self.box([x,surface+.018,z],[.17,.045,.12],'dark','contact_pads')
+  mid=sum(mounts)/2
+  # Existing rack size and geometry are unchanged; only rigid placement adapts.
+  rack_height=r*.980785+.055
+  rack_source=append_rack(self,mid,rack_height)
   rack=copy.deepcopy(self.parts)
-  mount={'bomb_id':self.name,'purpose':'Original game rack, not a reconstruction of a real aircraft suspension system',
-   'art_axes':'metres; nose -X, top +Y','mount_block_anchor_m':[mid,beam_y+.21,0],
+  mount={'bomb_id':self.name,'purpose':'Reuse the existing radaraddon:rack, unchanged geometry and scale','rack_source':rack_source,
+   'art_axes':'metres; nose -X, top +Y','mount_block_anchor_m':[mid,rack_height+7/16,0],
    'bomb_origin_m':[0,0,0],'suspension_x_m':mounts,
    'release_visual_axis':[0,-1,0], 'states':{'empty':self.name+'_rack','loaded':self.name+'_loaded','projectile':self.name},
    'runtime_registration':'NOT_IMPLEMENTED','runtime_render_test':'NOT_RUN'}
@@ -194,16 +186,16 @@ def fab9000():
  # Independently authored from the user's museum photograph: truncation and shoulder
  # flange are silhouette features, not the FAB-3000's rounded nose copied at a new scale.
  L=5.05;r=.60;a=-L/2;z=L/2;b=Builder('fab9000','FAB-9000 M54')
- b.lathe([(a,.20),(a+.20,.41),(a+.76,.46)],'pale','nose')
+ b.lathe([(a,.055),(a+.065,.12),(a+.55,.27)],'pale','nose')
  # Broad sloping annular shoulder with a crisp front lip and narrowing aft step.
- b.lathe([(a+.76,.46),(a+.81,.685)],'pale','shoulder')
- b.ring(a+.81,a+.85,.685,.025,'pale','shoulder')
- b.lathe([(a+.85,.685),(a+1.09,.56),(a+1.26,r)],'pale','shoulder')
- b.lathe([(a+1.26,r),(a+1.34,r),(z-1.48,r),(z-1.32,.56)],'pale:body',label=True)
- b.lathe([(z-1.32,.56),(z-1.04,.46),(z-.66,.29),(z-.24,.15),(z-.08,.12)],'pale','tail')
+ b.lathe([(a+.55,.27),(a+.70,.60)],'pale','shoulder')
+ b.ring(a+.70,a+.75,.60,.025,'pale','shoulder')
+ b.lathe([(a+.75,.60),(a+1.02,.53),(a+1.24,r)],'pale','shoulder')
+ b.lathe([(a+1.24,r),(a+1.32,r),(z-1.78,r),(z-1.65,.57)],'pale:body',label=True)
+ b.lathe([(z-1.65,.57),(z-1.30,.48),(z-.68,.32),(z-.14,.25),(z-.04,.24)],'pale','tail')
  for ang in [math.pi/4,3*math.pi/4,5*math.pi/4,7*math.pi/4]:
-  b.fin([(z-1.31,.48),(z-.91,.66),(z,.66),(z,.12)],ang,.027,'pale','tail_fins')
- b.ring(z-.11,z,.66,.028,'pale','tail_ring')
+  b.fin([(z-1.64,.54),(z-.68,.64),(z,.64),(z,.24)],ang,.027,'pale','tail_fins')
+ b.ring(z-.65,z,.64,.028,'pale','tail_ring')
  for xx in [-L*.16,L*.05]:b.lug(xx,r*.924,'pale')
  return b.save({'length_m':L,'body_diameter_m':2*r,'dimension_status':'User photograph silhouette; public nominal body dimensions, shoulder wider than body'})
 

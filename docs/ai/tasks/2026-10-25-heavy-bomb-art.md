@@ -48,3 +48,12 @@ GBU-57：1160 三角面、7 网格，GLB/glTF/BBModel/PNG 齐全。预览控件�
 - `check-preview.cjs`：浏览器无资源或脚本错误，6 个可见模型无非法坐标/退化面/越界 UV，三款九次状态切换通过。人工查看两款重建弹体侧面/斜视与 FAB-3000 挂载截图。
 - 预览：localhost:8790/preview/?rev=reference-racks-4。单体/挂载/空架切换可用，下载链接随状态切换。
 - 后续：游戏注册、三处渲染入口、发射逻辑、方块碰撞、资源重载和实机仍待接入验证。未复制进 src/main/resources，未编译、未部署。真实质量任务仍未实现。
+
+
+## 第五版：沿用现有挂架（2026-10-25）
+
+用户明确不是新做挂架，而是使用模组已有挂架；并补充 FAB-9000 侧视图。本轮替换掉第四版原创挂架，读取 src/main/resources 中 custom/gua_jia_.json 与 textures/block/gua_jia_.png，完整导入 21 个 cuboid、旋转和逐面 UV，原图像素复制到组合图集。三种弹体只改变挂架平移，不改变挂架形状、比例、纹理。来源 SHA 与变换记录在各弹体 mount.json。
+
+FAB-9000 改为短收尖弹头、长尾锥和宽尾环；GBU-57 / FAB-3000 单独弹体几何未改。挂架 252 三角面，原尺寸约 2 格长。existing_rack.py 为导入器。check-assets 增加三份挂架刚性变换归一后完全一致、原纹理像素与源文件 SHA 检查；跨格式与浏览器九状态检查通过，已查看挂载截图。
+
+正式接入复用 radaraddon:rack，不能另外注册三种新空架。当前模型文件里的 _rack 仅是便于预览和组合的同模型适配导出。预览 localhost:8790/preview/?rev=existing-rack-5；尚未接入装填/发射流程、未打包部署。
