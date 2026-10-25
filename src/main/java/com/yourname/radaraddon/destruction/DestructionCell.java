@@ -12,6 +12,8 @@ final class DestructionCell {
     double dose;boolean committed,stale,kinetic;
     /** Holed by a warhead jet: the blast passes through it without attenuation. */
     boolean bored;
+    /** Inside the absolute radius: destroyed outright at commit, no CBC damage roll (DestructionMath.absoluteRadius). */
+    boolean absolute;
     DestructionCell(DamageCellRef ref,BlockState state,long revision,double hardness,List<AABB> shape,boolean fluid){this(ref,state,revision,hardness,shape,fluid,0);}
     DestructionCell(DamageCellRef ref,BlockState state,long revision,double hardness,List<AABB> shape,boolean fluid,double toughness){this.ref=ref;this.state=state;this.revision=revision;this.hardness=hardness;this.shape=shape;this.fluid=fluid;this.toughness=Double.isFinite(toughness)&&toughness>0?toughness:0;}
 }
