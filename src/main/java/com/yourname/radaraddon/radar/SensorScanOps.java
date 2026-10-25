@@ -125,6 +125,7 @@ public final class SensorScanOps {
             q.lookDown = ctx != null && (ctx.pitchDeg - ctx.elBelowDeg) < -2;
             q.maxRange = range;
             q.ownId = ctx != null ? ctx.ownShipId : 0;
+            if (ctx != null) q.ownIds = ctx.ownIds();
             q.seaLevel = ctx != null ? ctx.seaLevel : 63;
             q.worldTick = sl.getGameTime();
             q.worldSeed = sl.getSeed();
@@ -231,8 +232,10 @@ public final class SensorScanOps {
         List<AirborneRadarTarget> out = new ArrayList<>();
         if (frame == null) return out;
         boolean airJam = com.yourname.radaraddon.ew.GroundEwIndex.isAirJammed(sl, origin, ownShipId);
+        long[] own = OwnAirframe.members(sl, ownShipId);
         for (RadarSpan s : frame.spans) {
             if (!s.friend && !s.pdPass && s.pd < 0.28f) continue;
+            if (com.yourname.radaraddon.sensor.AirframeGraph.contains(own, s.shipId)) continue;
             Vec3 p = new Vec3(s.cx, s.cy, s.cz);
             boolean jammed = airJam || JammingRegistry.isJamming(sl, s.shipId, origin, jamRange);
             out.add(new AirborneRadarTarget(s.shipId, p, new Vec3(s.vx, s.vy, s.vz),
@@ -255,6 +258,7 @@ public final class SensorScanOps {
         q.elPattern = ctx.elPattern;
         q.maxRange = ctx.maxRange;
         q.ownId = ctx.ownShipId;
+        q.ownIds = ctx.ownIds();
         q.seaLevel = ctx.seaLevel;
         q.worldTick = sl.getGameTime();
         q.worldSeed = sl.getSeed();
@@ -275,14 +279,14 @@ public final class SensorScanOps {
         long gt = sl.getGameTime();
         long my = ctx.ownShipId;
         for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(sl, origin, range)) {
-            if (my != 0 && g.hostShipId() == my) continue;
+            if (ctx.isOwn(g.hostShipId())) continue;
             extra.add(SensorPlatform.ghost(g.id(), g.pos(), g.vel(), g.dx(), g.dy(), g.dz(), gt,
                     IffRegistry.isFriend(sl, my, g.hostShipId())));
         }
         for (var c : com.yourname.radaraddon.wingman.WingmanContactRegistry.inRange(sl, origin, range)) {
             if (c == null) continue;
             if (c.pos.distanceToSqr(origin) < 4.0) continue;
-            if (my != 0 && c.hostShipId == my) continue;
+            if (ctx.isOwn(c.hostShipId)) continue;
             extra.add(SensorPlatform.ghost(c.id, c.pos, c.vel, c.dx, c.dy, c.dz, gt,
                     IffRegistry.isFriend(sl, my, c.hostShipId)));
         }

@@ -71,7 +71,7 @@ public final class RadarKernelWork {
         int nBody = snap.bodies.length + extra.length;
         for (int bi = 0; bi < nBody; bi++) {
             SensorBody b = bi < snap.bodies.length ? snap.bodies[bi] : extra[bi - snap.bodies.length];
-            if (b == null || b.id == q.ownId) continue;
+            if (b == null || q.isOwn(b.id)) continue;
             boolean iffFriend = b.friend || (q.ownIff != 0 && b.iffCode != 0 && q.ownIff == b.iffCode);
             if (q.focusId != 0 && (q.mode == RadarQueryMode.STT || q.mode == RadarQueryMode.PITBULL)
                     && b.id != q.focusId) continue;

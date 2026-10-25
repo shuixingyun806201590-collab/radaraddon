@@ -21,6 +21,8 @@ public final class RadarQuery {
     public double gain = 28;
     public int rayBudget = 48;
     public long ownId;
+    /** 本机机体全部 id（主船 + 附属船），见 {@link AirframeGraph}。空时只排除 {@link #ownId}。 */
+    public long[] ownIds = AirframeGraph.NONE;
     public int seaLevel = 63;
     public long worldTick;
     public long worldSeed;
@@ -41,6 +43,10 @@ public final class RadarQuery {
     /** Nonzero when snapshot IFF is enabled; matches {@link SensorBody#iffCode}. */
     public int ownIff;
 
+    public boolean isOwn(long id) {
+        return id != 0L && (id == ownId || AirframeGraph.contains(ownIds, id));
+    }
+
     public RadarQuery copy() {
         RadarQuery q = new RadarQuery();
         q.dimKey = dimKey;
@@ -59,6 +65,7 @@ public final class RadarQuery {
         q.gain = gain;
         q.rayBudget = rayBudget;
         q.ownId = ownId;
+        q.ownIds = ownIds;
         q.seaLevel = seaLevel;
         q.worldTick = worldTick;
         q.worldSeed = worldSeed;

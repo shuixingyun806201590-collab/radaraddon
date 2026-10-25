@@ -489,7 +489,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             EwJamEval beam = EwJamEval.at(level, radarPos, Vec3.ZERO);
             for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, radarPos, SEARCH_RANGE, Double.NEGATIVE_INFINITY)) {
                 long id = ship.id();
-                if (id == myShipId || id <= 0) continue;
+                if (id <= 0 || ctx.isOwn(id)) continue;
                 Vec3 shipPos = ship.predictedPos(now);
                 if (!ctx.targetVisible(shipPos)) continue;
                 if (!ctx.inSector(shipPos)) continue;
@@ -503,9 +503,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                         isIffFriend(level, myShipId, id)));
             }
 
-            long myHost = myShipId;
             for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(level, radarPos, SEARCH_RANGE)) {
-                if (myHost != 0 && g.hostShipId() == myHost) continue;
+                if (ctx.isOwn(g.hostShipId())) continue;
                 if (!ctx.targetVisible(g.pos())) continue;
                 if (!ctx.inSector(g.pos())) continue;
                 if (!ctx.rfDetect(g.pos())) continue;
@@ -565,7 +564,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         List<AirborneRadarTarget> eo = new ArrayList<>();
         for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, origin, EO_FORCE_RANGE, Double.NEGATIVE_INFINITY)) {
             long id = ship.id();
-            if (id == myId || id <= 0) continue;
+            if (id <= 0 || ctx.isOwn(id)) continue;
             Vec3 p = ship.predictedPos(now);
             if (p == null) continue;
             double d = p.distanceTo(origin);
@@ -574,7 +573,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             eo.add(new AirborneRadarTarget(id, p, ship.vel() != null ? ship.vel() : Vec3.ZERO, d, false, false));
         }
         for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(level, origin, EO_FORCE_RANGE)) {
-            if (g.hostShipId() == myId) continue;
+            if (ctx.isOwn(g.hostShipId())) continue;
             double d = g.pos().distanceTo(origin);
             if (d > EO_FORCE_RANGE) continue;
             if (isIffFriend(level, myId, g.hostShipId())) continue;
@@ -632,7 +631,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         long myId = ctx.ownShipId;
         for (VsShipCache.CachedShip ship : VsShipCache.queryAround(sl, origin, SEARCH_RANGE, Double.NEGATIVE_INFINITY)) {
             long id = ship.id();
-            if (id == myId || id <= 0) continue;
+            if (id <= 0 || ctx.isOwn(id)) continue;
             if (!isIffFriend(sl, myId, id)) continue;
             if (!ctx.targetVisible(ship.pos())) continue;
             live.add(id);
@@ -640,7 +639,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                     ship.pos().distanceTo(origin), false, true));
         }
         for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(sl, origin, SEARCH_RANGE)) {
-            if (myId != 0 && g.hostShipId() == myId) continue;
+            if (ctx.isOwn(g.hostShipId())) continue;
             if (!isIffFriend(sl, myId, g.hostShipId())) continue;
             if (!ctx.targetVisible(g.pos())) continue;
             live.add(g.id());
@@ -751,6 +750,13 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
         while (it.hasNext()) {
             long shipId = it.next();
+            if (ctx.isOwn(shipId)) {
+                removeLockInternal(shipId);
+                it.remove();
+                changed = true;
+                publishLocks(level);
+                continue;
+            }
             Vec3 targetPos = null;
             Vec3 targetVel = Vec3.ZERO;
 
@@ -935,6 +941,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     // === TWS?????????????????===
     public boolean addCandidate(long shipId) {
         if (candidateShipIds.contains(shipId)) return false;
+        if (isOwnAirframe(shipId)) return false;
         int max = getMaxCandidates();
         if (candidateShipIds.size() >= max) {
             if (this.level instanceof ServerLevel sl) {
@@ -982,7 +989,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
     /** 武器官反喊：写入黄框候选，不改绿锁。 */
     public void offerWsoCue(long shipId) {
-        if (shipId == 0L) return;
+        if (shipId == 0L || isOwnAirframe(shipId)) return;
         boolean same = lastWsoCueId == shipId && candidateShipIds.contains(shipId);
         lastWsoCueId = shipId;
         if (lockedShipIds.contains(shipId)) return;
@@ -1016,7 +1023,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         List<Long> next = new ArrayList<>();
         if (ids != null) {
             for (long id : ids) {
-                if (id == 0 || next.contains(id)) continue;
+                if (id == 0 || next.contains(id) || isOwnAirframe(id)) continue;
                 next.add(id);
                 if (next.size() >= max) break;
             }
@@ -1073,6 +1080,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
     private void applyLock(long shipId, ServerLevel level, Player actor) {
         long own = ScanContext.ownShipId(level, worldPosition);
+        if (com.yourname.radaraddon.radar.OwnAirframe.isOwn(level, own, shipId)) return;
         if (com.yourname.radaraddon.ew.AiGroundEwIndex.tryJamLock(level, own, shipId, actor)) {
             return;
         }
@@ -1985,17 +1993,25 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             searchResults.addAll(hits);
         }
         candidateShipIds.clear();
+        searchResults.removeIf(t -> t == null || isOwnAirframe(t.shipId()));
         for (AirborneRadarTarget t : searchResults) {
-            if (t != null && t.shipId() != 0L && !t.iffFriend()) {
+            if (t.shipId() != 0L && !t.iffFriend()) {
                 candidateShipIds.add(t.shipId());
             }
         }
         setChanged();
     }
 
+    /** 主船或其襟翼/伺服附属船，见 {@link com.yourname.radaraddon.radar.OwnAirframe}。 */
+    private boolean isOwnAirframe(long shipId) {
+        if (shipId == 0L || !(level instanceof ServerLevel sl)) return false;
+        return com.yourname.radaraddon.radar.OwnAirframe.isOwn(sl, ScanContext.ownShipId(sl, worldPosition), shipId);
+    }
+
     public void forceLockId(long shipId) {
         if (shipId != 0L && level instanceof ServerLevel sl) {
             long own = ScanContext.ownShipId(sl, worldPosition);
+            if (com.yourname.radaraddon.radar.OwnAirframe.isOwn(sl, own, shipId)) return;
             if (com.yourname.radaraddon.ew.AiGroundEwIndex.tryJamLock(sl, own, shipId, null)) {
                 return;
             }
