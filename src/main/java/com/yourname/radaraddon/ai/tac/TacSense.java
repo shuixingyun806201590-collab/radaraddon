@@ -4,6 +4,7 @@ import com.yourname.radaraddon.ai.AiFeud;
 import com.yourname.radaraddon.ai.AiMissileTargeting;
 import com.yourname.radaraddon.ai.BvrAirPilot;
 import com.yourname.radaraddon.ai.BvrRadarGate;
+import com.yourname.radaraddon.campaign.CampaignChunks;
 import com.yourname.radaraddon.combat.IncomingMunitionFilter;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.compat.taov.TaovAllyIff;
@@ -41,7 +42,9 @@ public final class TacSense {
 
 	static double ground(ServerLevel l, double x, double z) {
 		BlockPos col = BlockPos.containing(x, 0, z);
-		if (!l.hasChunkAt(col)) return l.getSeaLevel();
+		// Spark 10-25: hasChunkAt passed a chunk still generating under AiFarKeep's tickets and getHeight parked the server thread
+		// until it was done (GaPilot -> own -> ground, 8% of the tick). CampaignChunks.loaded (getChunkNow) never waits.
+		if (!CampaignChunks.loaded(l, col)) return l.getSeaLevel();
 		return l.getHeight(Heightmap.Types.MOTION_BLOCKING, col.getX(), col.getZ());
 	}
 

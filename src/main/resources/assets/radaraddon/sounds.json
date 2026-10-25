@@ -1046,15 +1046,15 @@
     "subtitle": "subtitles.radaraddon.contest_node_empty"
   },
   "nuke_siren_start": {
-    "sounds": [{ "name": "radaraddon:nuke_siren_start", "stream": true }],
+    "sounds": [{ "name": "radaraddon:nuke_siren_start", "stream": true, "attenuation_distance": 1200 }],
     "subtitle": "subtitles.radaraddon.nuke_siren"
   },
   "nuke_siren_loop": {
-    "sounds": [{ "name": "radaraddon:nuke_siren_loop", "stream": true }],
+    "sounds": [{ "name": "radaraddon:nuke_siren_loop", "stream": true, "attenuation_distance": 1200 }],
     "subtitle": "subtitles.radaraddon.nuke_siren"
   },
   "nuke_siren_end": {
-    "sounds": [{ "name": "radaraddon:nuke_siren_end", "stream": true }],
+    "sounds": [{ "name": "radaraddon:nuke_siren_end", "stream": true, "attenuation_distance": 1200 }],
     "subtitle": "subtitles.radaraddon.nuke_siren"
   },
   "nuke_fall_tick": {

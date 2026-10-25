@@ -72,6 +72,7 @@
 - 本机不能跑、与本卡无关：test_acm_r2_mounted_guns（Windows 路径）、test_naval_gun_fixes（需进游戏）、test_munition_client_fx / test_rcws_world_aim（在基线 `d4c35ae5` 上同样失败）。
 - 运行待验：第 4 段游戏内 1–6 全部。
 - 预览：`docs/ai/previews/campaign-nuke-intercept.html`（警报音以 `__SIREN_B64__` 占位，发布版注入）。
+- 10-25 补修“据点周围听不到警报”：客户端可听距离 = max(音量,1) × sounds.json `attenuation_distance`（缺省 16 格），`registerFixed` 1500 只管服务端广播范围；塔在 270–335 m 外 → 三条警报加 `attenuation_distance: 1200`，音量源 WEATHER → AMBIENT。nuke_mission 测试 80/80（含塔距×2 断言）。运行待验：据点中心能听到 5 座塔，约 1 km 渐弱。
 
 ## 7 风险与未知
 - 远处核弹机在未加载区块只能虚拟飞行；1.5 km 内仍虚拟按已投弹处理（玩家在节点时它会在 spawnRange 内成真船）。

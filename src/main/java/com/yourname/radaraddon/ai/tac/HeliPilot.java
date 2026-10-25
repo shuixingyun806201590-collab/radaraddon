@@ -83,7 +83,7 @@ public final class HeliPilot {
 			posed = true;
 		}
 		TaovAirFlightBridge.tickHoverYaw(l, ship, TaovPilotOwner.PROGRAM, 0.0); // TAOV muted, our lease kept
-		if (ticks % 20 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship));
+		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		Vec3 own = vec(body.pos);
 		if (ticks % SCAN_EVERY == 1) {
 			seen = GaSense.scan(l, ship, shipId, own);
