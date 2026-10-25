@@ -31,12 +31,12 @@ public final class GaPilot {
 	/** The second AGM may lock a hull out to SECOND_MAX m (the first round leaves at most GaPlanner.AGM_MAX m from the nearer one). */
 	static final double REFILL_IDLE = 30, SECOND_CONE = Math.toRadians(60), SECOND_MAX = 900, CRUISE = 55, BLOCK_RANGE = 1000;
 	/**
-	 * JDAM toss loadout (GA-5, user 10-25 "这个炸弹会短暂跟踪目标"): two JDAMs a release, JDAM_GAP ticks apart, the second at another
-	 * target within JDAM_SECOND m of the first; each bomb's GPS point follows its target, led by the bomb's time to it at JDAM_LEAD_SPEED
-	 * m/s (JdamGpsSteer: 2.6 b/t), for JDAM_TRACK ticks, then stays where it was. Virtual, unlimited.
+	 * JDAM toss loadout (GA-5, user 10-25 "这个炸弹会短暂跟踪目标", "只需要投下一颗就够了"): one JDAM a release at the pass target; its GPS
+	 * point follows the target, led by the bomb's time to it at JDAM_LEAD_SPEED m/s (JdamGpsSteer: 2.6 b/t), for JDAM_TRACK ticks, then
+	 * stays where it was. Virtual, unlimited.
 	 */
-	static final int JDAM_GAP = 10, JDAM_TRACK = 60;
-	static final double JDAM_SECOND = 400, JDAM_LEAD_SPEED = 52;
+	static final int JDAM_TRACK = 60;
+	static final double JDAM_LEAD_SPEED = 52;
 
 	final long shipId;
 	final GaMemory memory = new GaMemory();
@@ -65,8 +65,7 @@ public final class GaPilot {
 	/** JDAM loadout (GaRoster.JDAM_BLUEPRINTS): no AGM, rockets or gun; bombs in the air still tracking. */
 	final boolean jdam;
 	final List<JdamTrack> bombs = new ArrayList<>();
-	long jdamNextAt = -1, jdamShots;
-	GaTarget jdamNext;
+	long jdamShots;
 
 	GaPilot(long shipId, boolean heavy, boolean jdam) {
 		this.shipId = shipId;
@@ -189,22 +188,7 @@ public final class GaPilot {
 				if (heavyLeft == 0) note(l, "S-25O 四发打完，" + (target == null ? "" : Math.round(target.dist) + " m"));
 			}
 		}
-		if (jdam && c.fireJdam && target != null) {
-			GaTarget other = null;
-			for (GaTarget g : seen) {
-				if (!g.same(target) && g.pos.distanceTo(target.pos) <= JDAM_SECOND && (other == null || g.pos.distanceTo(target.pos) < other.pos.distanceTo(target.pos))) other = g;
-			}
-			if (dropJdam(l, ship, target)) {
-				jdamNext = other != null ? other : target;
-				jdamNextAt = now + JDAM_GAP;
-				note(l, "抛投 JDAM，离目标 " + Math.round(target.dist) + " m，第二枚 → " + jdamNext.label());
-			}
-		}
-		if (jdamNextAt >= 0 && now >= jdamNextAt) {
-			jdamNextAt = -1;
-			GaTarget g = GaSense.now(l, jdamNext, own);
-			if (g != null) dropJdam(l, ship, g);
-		}
+		if (jdam && c.fireJdam && target != null && dropJdam(l, ship, target)) note(l, "抛投 JDAM → " + target.label() + "，" + Math.round(target.dist) + " m");
 		trackJdams(l);
 		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, new Vec3(c.gunAim.x, c.gunAim.y, c.gunAim.z));
 		else gun.rest();

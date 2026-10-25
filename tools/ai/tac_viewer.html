@@ -990,11 +990,10 @@ const GASIM = (() => {
     ga_jdam_moving: { label: "JDAM 抛投：6 m/s 的 VS 车", jdam: true, targets: () => [ship(150, 3200, 0, 6)] },
     ga_jdam_player: { label: "JDAM 抛投：地面玩家", jdam: true, targets: () => [player(200, 2800)] }
   };
-  // GaPilot (JDAM loadout): two per release JDAM_GAP ticks apart, the second at another target within JDAM_SECOND m of the first;
-  // the GPS point follows the target JDAM_TRACK ticks. JdamGpsSteer / Jdam2trailProcedure / AbstractArrow (b/t): steering from tick 11
+  // GaPilot (JDAM loadout): one per release at the pass target; the GPS point follows the target JDAM_TRACK ticks. JdamGpsSteer / Jdam2trailProcedure / AbstractArrow (b/t): steering from tick 11
   // at 2.6 toward the point raised min(12, 0.08 x horizontal), gravity .05 pre-added, inside 95 degrees, turn min(900 / angle, 6);
   // arrow drag .99 and gravity .05 a tick.
-  const JDAM_GAP = 10, JDAM_SECOND = 400, JDAM_TRACK = 60, JDAM_LEAD_SPEED = 52;
+  const JDAM_TRACK = 60, JDAM_LEAD_SPEED = 52;
   const JD = { SPEED: 2.6, G: 0.05, FOV: 95, ARM: 10, DRAG: 0.99, HIT: 8 };
 
   // height map: y = 0 plus the scene's blocks (TacSense.ground: MOTION_BLOCKING, buildings included)
@@ -1061,7 +1060,7 @@ const GASIM = (() => {
       heavy: 0, heavyHits: 0, heavyPass: [], heavyMaxR: 0, impacts: [],
       jdam: 0, jdamHits: 0, loftR: [], releaseClimb: [], releasePitch: [], passMin: [], backDown: [], jdamMiss: [] };
     const jdamOn = !!sc.jdam, bombs = [];
-    let bombNext = null, release = null;
+    let release = null;
     const heavyOn = !!sc.heavy, heavies = [];
     let heavyLeft = 0, lastHeavy = -99, heavyPhase = "PATROL";
     let lastMode = null, lastPhase = "PATROL", cur = null, agmLeft = AGM_ROUNDS, pending = null, lastRocket = -99, redLaunched = false, side = 1;
@@ -1134,17 +1133,14 @@ const GASIM = (() => {
         events.push({ t, kind: "shot", msg: "S-25O 第 " + (HEAVY_ROUNDS - heavyLeft) + " 发，" + Math.round(rNow) + " m" });
       }
       if (jdamOn && c.fireJdam && cur) {
-        // GaPilot: two JDAMs, the second JDAM_GAP ticks later at another target near the first, else the same
+        // GaPilot: one JDAM at the pass target
         const v = TAOV.noseOf(s);
         stats.releaseClimb.push(s.p[1] - mem.loftFrom); stats.releasePitch.push(Math.asin(Math.max(-1, Math.min(1, v[1]))) * 180 / Math.PI);
         const drop = g => { stats.jdam++; bombs.push({ p: add(s.p, [0, -3, 0]), v: scale(s.v, TICK), age: 0, g, gps: g.p.slice(), done: null }); };
         drop(cur);
-        const other = targets.filter(g => g !== cur && len(sub(g.p, cur.p)) <= JDAM_SECOND).sort((a, b) => len(sub(a.p, cur.p)) - len(sub(b.p, cur.p)))[0];
-        bombNext = { at: k + JDAM_GAP, g: other || cur };
         release = { t, g: cur, min: hlen(sub(cur.p, s.p)), back: null };
-        events.push({ t, kind: "shot", msg: "抛投 JDAM ×2，离目标 " + Math.round(hlen(sub(cur.p, s.p))) + " m，比拉起点高 " + Math.round(s.p[1] - mem.loftFrom) + " m" });
+        events.push({ t, kind: "shot", msg: "抛投 JDAM，离目标 " + Math.round(hlen(sub(cur.p, s.p))) + " m，比拉起点高 " + Math.round(s.p[1] - mem.loftFrom) + " m" });
       }
-      if (bombNext && k >= bombNext.at) { stats.jdam++; bombs.push({ p: add(s.p, [0, -3, 0]), v: scale(s.v, TICK), age: 0, g: bombNext.g, gps: bombNext.g.p.slice(), done: null }); bombNext = null; }
       if (release) {
         release.min = Math.min(release.min, hlen(sub(release.g.p, s.p)));
         if (release.back == null && mem.phase !== "UTURN" && Math.abs(s.p[1] - ground(s.p[0], s.p[2]) - GA.C.JDAM_AGL) < 50) release.back = t - release.t;

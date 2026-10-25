@@ -492,15 +492,15 @@ def run():
         for sc in ("ga_jdam_one", "ga_jdam_two", "ga_jdam_moving", "ga_jdam_player"):
             st = res[sc + "/0"]["stats"]
             full = len(st["releaseClimb"])
-            check(full >= 3 and st["jdam"] >= 2 * full - 2 and all(560 <= r_ <= 601 for r_ in st["loftR"]) and all(180 <= c_ <= 215 for c_ in st["releaseClimb"])
+            check(full >= 3 and st["jdam"] == full and all(560 <= r_ <= 601 for r_ in st["loftR"]) and all(180 <= c_ <= 215 for c_ in st["releaseClimb"])
                   and all(p_ >= 40 for p_ in st["releasePitch"]) and st["rockets"] == 0 and st["gunTime"] == 0 and st["agm"] == 0,
                   f"{sc}: {full} tosses, pull-up {', '.join(str(round(x)) for x in st['loftR'])} m out (600), release {', '.join(str(round(x)) for x in st['releaseClimb'])} m "
-                  f"higher at {', '.join(str(round(x)) for x in st['releasePitch'])} deg nose up, {st['jdam']} JDAMs (two a toss), nothing else fired")
+                  f"higher at {', '.join(str(round(x)) for x in st['releasePitch'])} deg nose up, {st['jdam']} JDAMs (one a toss, user \"只需要投下一颗就够了\"), nothing else fired")
             check(st["passMin"] and min(st["passMin"]) >= 200 and all(b_ <= 15 for b_ in st["backDown"]) and st["minClear"] > 30,
                   f"{sc}: never over the target (closest {min(st['passMin']):.0f} m after a release), back to 250 m in {', '.join(str(round(b_)) for b_ in st['backDown'])} s")
         hit = {sc: res[sc + "/0"]["stats"] for sc in ("ga_jdam_one", "ga_jdam_player", "ga_jdam_moving", "ga_jdam_two")}
         landed = {sc: s_["jdamHits"] + len(s_["jdamMiss"]) for sc, s_ in hit.items()}
-        check(all(hit[sc]["jdamHits"] >= 0.75 * landed[sc] and landed[sc] >= 4 for sc in ("ga_jdam_one", "ga_jdam_player")) and hit["ga_jdam_moving"]["jdamHits"] >= 2
+        check(all(hit[sc]["jdamHits"] >= 0.75 * landed[sc] and landed[sc] >= 2 for sc in ("ga_jdam_one", "ga_jdam_player")) and hit["ga_jdam_moving"]["jdamHits"] >= 2
               and hit["ga_jdam_two"]["jdamHits"] >= 2,
               "JDAM hits (GPS point led by time to target, tracked 3 s): " + ", ".join(f"{sc} {hit[sc]['jdamHits']}/{landed[sc]}" for sc in hit))
         lt = res["ga_one/0"]["stats"]
@@ -628,10 +628,11 @@ check('JDAM_BLUEPRINTS = Set.of("jh17-jdam", "noxes-jdam");' in ros and '"jh17-j
 check("new Jdam2TansheEntity(" in gw and "TaovHeBlast.JDAM2_POWER" in gw and "AirbornePgBoard.applyGps(bomb, aim)" in gw and 'nbt.putBoolean("radaraddon_gps_only", true);' in gw
       and "RackVsLaunch.tagBombDrop(bomb, sl, brain, null);" in gw and "PendingPgBind.onSpawned(bomb);" in gw,
       "JDAM: the AI's virtual Jdam2 (power, GPS coordinate mode, gps-only, flight budget), dropped from under the hull with our velocity (the toss)")
-check("JDAM_GAP = 10, JDAM_TRACK = 60;" in gp and "JDAM_SECOND = 400, JDAM_LEAD_SPEED = 52;" in gp and "g.pos.add(g.vel.scale(g.dist / JDAM_LEAD_SPEED))" in gp
+check("JDAM_TRACK = 60;" in gp and "JDAM_LEAD_SPEED = 52;" in gp and "g.pos.add(g.vel.scale(g.dist / JDAM_LEAD_SPEED))" in gp
+      and gp.count("dropJdam(l, ship,") == 1 and "JDAM_SECOND" not in gp
       and "now <= b.until" in gp and "p.gun = !jdam;" in gp and "p.agm = jdam ? 0 : agm;" in gp
-      and "const JDAM_GAP = 10, JDAM_SECOND = 400, JDAM_TRACK = 60, JDAM_LEAD_SPEED = 52;" in VIEWER.read_text(encoding="utf-8"),
-      "JDAM: two a release 10 ticks apart, GPS point follows the target (led) for 3 s then stays (\"短暂跟踪目标\"); no AGM / rockets / gun; viewer the same")
+      and "const JDAM_TRACK = 60, JDAM_LEAD_SPEED = 52;" in VIEWER.read_text(encoding="utf-8"),
+      "JDAM: one a release at the pass target, GPS point follows the target (led) for 3 s then stays (\"短暂跟踪目标\"); no AGM / rockets / gun; viewer the same")
 _jsrc = (ROOT / "src/main/java/com/yourname/radaraddon/guidance/JdamGpsSteer.java").read_text(encoding="utf-8")
 check("CMD_SPEED = 2.6;" in _jsrc and "ARROW_GRAVITY = 0.05;" in _jsrc and "FOV_DEG = 95.0;" in _jsrc and "Math.min(900.0 / Math.max(angle, 1.0), 6.0)" in _jsrc
       and "const JD = { SPEED: 2.6, G: 0.05, FOV: 95, ARM: 10, DRAG: 0.99, HIT: 8 };" in VIEWER.read_text(encoding="utf-8"),
