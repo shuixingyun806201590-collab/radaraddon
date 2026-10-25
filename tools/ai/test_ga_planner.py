@@ -467,17 +467,9 @@ check("gun.continuous(true);" in gp and "if (!continuous) {\n\t\t\tburstLeft--;"
       and "continuous(true)" not in (SRC / "ai/tac/TacPilot.java").read_text(encoding="utf-8")
       and "continuous(" not in (SRC / "ai/FighterAirPilot.java").read_text(encoding="utf-8"),
       "continuous strafe: no 3 s burst / 5 s cool-down for the ground-attack gun only (\"做成连续的扫射\")")
-air = (SRC / "combat/MunitionAirburst.java").read_text(encoding="utf-8")
-wds = (SRC / "destruction/WeaponDestructionService.java").read_text(encoding="utf-8")
-rkt = (SRC / "bread/entity/RocketstanshewuEntity.java").read_text(encoding="utf-8")
-check("if (launchShip > 0 && sameSalvo(e, launchShip)) return;" in air and "onBlast(sl, epicenter, radius, exploder, 0L);" in air
-      and "e.getPersistentData().getBoolean(NBT_GA_ROCKET)" in air and "Long launch=LAUNCH.get(job.request.id());" in wds
-      and "source,launch==null?0L:launch);" in wds and "MunitionAirburst.sameSalvo(target, com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(this))" in rkt
-      and "return super.canHitEntity(target);" in rkt,
-      "a ground-attack rocket's blast (or body) never sets off another from the same aircraft; other munitions unchanged (\"被其他火箭弹近炸打爆\")")
-check("putBoolean(MunitionAirburst.NBT_GA_ROCKET, true)" in gw
+check("LIGHT_MOTOR_CAP + (float) BreadMissileVsSafety.launchSpeedStackBpt(r)" in gw
       and gw.index("stampShipVelocityBeforeSpawn(r, sl, brain, false)") < gw.index("LIGHT_MOTOR_CAP + (float) BreadMissileVsSafety.launchSpeedStackBpt(r)"),
-      "ground-attack rockets: tagged, and their top speed adds ours after the launch stamp (stream ~14 m apart, not ~6 m)")
+      "ground-attack rockets: top speed adds ours after the launch stamp (stream ~14 m apart, not ~6 m); salvo exclusion is the general rule (test_munition_same_launcher)")
 _, flaps = __import__("jar_ai_blueprint").read_nbt((res / "ai_contraptions/default-jh17.nbt").read_bytes()) if (res / "ai_contraptions/default-jh17.nbt").exists() else (None, None)
 _, jbp = __import__("jar_ai_blueprint").read_nbt((res / "ai_schematics/default-jh17.nbt").read_bytes())
 ok = False

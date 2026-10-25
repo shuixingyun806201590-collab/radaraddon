@@ -52,16 +52,6 @@ public class RocketstanshewuEntity extends AbstractArrow implements ItemSupplier
 		this.pickup = Pickup.DISALLOWED;
 	}
 
-	/** A ground-attack AI rocket never hits another from the same salvo (MunitionAirburst.sameSalvo); everything else as before. */
-	@Override
-	protected boolean canHitEntity(net.minecraft.world.entity.Entity target) {
-		if (this.getPersistentData().getBoolean(com.yourname.radaraddon.combat.MunitionAirburst.NBT_GA_ROCKET)
-				&& com.yourname.radaraddon.combat.MunitionAirburst.sameSalvo(target, com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(this))) {
-			return false;
-		}
-		return super.canHitEntity(target);
-	}
-
 	@Override
 	public Packet<ClientGamePacketListener> getAddEntityPacket() {
 		return NetworkHooks.getEntitySpawningPacket(this);

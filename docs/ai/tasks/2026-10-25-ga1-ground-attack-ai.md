@@ -54,6 +54,7 @@
   - 机炮【根因】`AiNoseGun` 每次最多 3 s 点射、再 5 s 冷却；加实例开关 `continuous`，只在 GaPilot 打开；GA 机炮锥 4°→8°。
   - 舵面：`tools/ai/vmod_contraptions.py` 从 `JF-17_Block2.vschem` 提取 6 个 flap_contraption（332 方块对上 325，全部落在 compact_flap 上）。
   - `test_ga_planner` 83/83（对拍 747 局面；变异 `PULL_RANGE` 250 → FAIL）；回归全过；`test_legacy_blast_shield`、`test_munition_client_fx/farflight_runtime/g4_runtime` 在基线同样失败（与本轮无关）。运行待验。
+- Opus 10-25 第 4 轮（用户："玩家火箭巢的互炸也一起修了吧 而且不止这一个弹 几乎所有的弹都这样 都修了"）：GA 专用标记改为全体弹药同一条规则 `MunitionAirburst.sameLauncher`——同一发射船（`ShipDamageEvents.launchShipOf`：host/launch_ship），否则同一主人，的弹药互不引爆。覆盖：爆炸空爆（`WeaponDestructionService.secondary` 传船号+主人；Forge/CBC 爆炸从爆炸体读）、炮弹线段扫描、任意 Projectile 碰撞（新 `MixinProjectileSameLauncher`，canHitEntity）、我们的箭类互撞钩子、CBC 炮弹（反射）。别家的弹照旧能打爆。`test_munition_same_launcher` 15/15，`test_ga_planner` 82/82，弹药/破坏回归全过。运行待验：火箭巢连射、导弹齐射、炸弹串投不再互相引爆；敌方弹仍可被拦截。
 
 ## 7 风险与未知
 - 巡航按用户要求固定 55 m/s（拉开时 80 m/s）；jh17 的转速上限未实测，机动台用蓝图通用转速，一轮约 50 s。
