@@ -5,12 +5,16 @@ import com.yourname.radaraddon.MissileGuidanceSystem;
 import com.yourname.radaraddon.ai.BvrShotWindow;
 import com.yourname.radaraddon.airborne.PendingPgBind;
 import com.yourname.radaraddon.bread.cannon.RocketpodOps;
+import com.yourname.radaraddon.bread.entity.HighresistancebombtansheEntity;
+import com.yourname.radaraddon.bread.entity.Jdam2TansheEntity;
 import com.yourname.radaraddon.bread.entity.MissiletansheEntity;
 import com.yourname.radaraddon.bread.entity.RocketstanshewuEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.deadlystrike.DsLaunchContext;
+import com.yourname.radaraddon.fleet.FleetLaunch;
+import com.yourname.radaraddon.fleet.FleetRound;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
@@ -35,6 +39,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 final class GaWeapons {
 	private static final ResourceLocation ROCKET_SOUND = new ResourceLocation("radaraddon", "rocket_launcher");
 	private static final ResourceLocation AGM_SOUND = new ResourceLocation("radaraddon", "missile_launcher");
+	/** High-drag bombs hang this far either side of the centre line (GaPlanner's sim: BOMB_WING). */
+	static final double WING_OFF = 3.0;
 
 	private GaWeapons() {
 	}
@@ -107,12 +113,22 @@ final class GaWeapons {
 		}
 	}
 
-	/** One pod rocket at the aim point from beside the nose (side -1 / +1 alternates the wing). */
-	static boolean rocket(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 aim, int side) {
+	/**
+	 * One S-25O heavy rocket (jh17-s25) at the aim point from beside the nose: the fleet's own round and launch (FleetLaunch: entity,
+	 * muzzle speed, launch-ship stamp and inertia, fuze), so it flies S25OPhysics like a rack-launched one.
+	 */
+	static boolean heavy(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 aim, int side) {
 		if (own == null || aim == null) return false;
 		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
 		Vec3 dir = aim.subtract(own);
 		dir = dir.lengthSqr() < 1.0e-6 ? n : dir.normalize();
+		BlockPos brain = TacSense.brainPos(ship);
+		Projectile round = FleetLaunch.create(sl, FleetRound.S25O);
+		return brain != null && round != null && FleetLaunch.spawn(sl, round, brain, muzzle(sl, ship, own, n, side), dir);
+	}
+
+	/** Outside the hull beside the nose, side -1 / +1 a wing. */
+	private static Vec3 muzzle(ServerLevel sl, Object ship, Vec3 own, Vec3 n, int side) {
 		double along = 10.0;
 		AABB box = VS2ReflectionHelper.getShipAABB(ship);
 		if (box != null) along = Math.abs(n.x) * box.getXsize() * 0.5 + Math.abs(n.y) * box.getYsize() * 0.5 + Math.abs(n.z) * box.getZsize() * 0.5 + 6.0;
@@ -120,7 +136,71 @@ final class GaWeapons {
 		right = right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
 		Vec3 at = own.add(n.scale(along)).add(right.scale(2.5 * side));
 		Vec3 clear = VS2ReflectionHelper.ejectOutsideShipWorld(sl, at, n);
-		if (clear != null) at = clear.add(n);
+		return clear != null ? clear.add(n) : at;
+	}
+
+	/**
+	 * One virtual JDAM (GA-5): the AI JDAM the legacy fire gate's spawnJdam2 drops (Jdam2 entity, JDAM2 power, GPS coordinate mode, flight
+	 * budget, PendingPgBind), from under the hull with our velocity (RackVsLaunch.tagBombDrop without a rack: the launch-ship stamp
+	 * and inertia), so the toss throws it; JdamGpsSteer flies it to the GPS point (GaPilot moves the point while it tracks). Null when
+	 * nothing spawned.
+	 */
+	static Projectile jdam(ServerLevel sl, Object ship, Vec3 aim) {
+		BlockPos brain = TacSense.brainPos(ship);
+		Vec3 center = VS2ReflectionHelper.getShipPos(ship);
+		if (brain == null || center == null || aim == null) return null;
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		Vec3 at = new Vec3(center.x, (box == null ? center.y - 4 : box.minY) - 2.0, center.z);
+		try {
+			Projectile bomb = McreatorArrow.of(new Jdam2TansheEntity(MianbaosModernwarfareModEntities.JDAM_2_TANSHE.get(), sl), 20, 5);
+			bomb.setPos(at.x, at.y, at.z);
+			RackVsLaunch.tagBombDrop(bomb, sl, brain, null);
+			CompoundTag nbt = bomb.getPersistentData();
+			nbt.putBoolean("ai_controlled", true);
+			nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.JDAM2_POWER);
+			com.yourname.radaraddon.airborne.AirbornePgBoard.applyGps(bomb, aim);
+			nbt.putBoolean("radaraddon_gps_only", true);
+			if (!sl.addFreshEntity(bomb)) return null;
+			PendingPgBind.onSpawned(bomb);
+			return bomb;
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	/**
+	 * One virtual high-drag bomb (GA-6): the high-resistance bomb entity (its own blast, BombAero flies it as BombDrag.HIGH), from under
+	 * the wing, side -1 / +1 = left / right WING_OFF m off the centre line, with our velocity (RackVsLaunch.tagBombDrop without a rack).
+	 */
+	static boolean bomb(ServerLevel sl, Object ship, Vec3 nose, int side) {
+		BlockPos brain = TacSense.brainPos(ship);
+		Vec3 center = VS2ReflectionHelper.getShipPos(ship);
+		if (brain == null || center == null) return false;
+		Vec3 right = nose == null ? null : new Vec3(-nose.z, 0, nose.x);
+		right = right == null || right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		Vec3 at = center.add(right.scale(WING_OFF * side));
+		at = new Vec3(at.x, (box == null ? center.y - 4 : box.minY) - 2.0, at.z);
+		try {
+			Projectile bomb = McreatorArrow.of(new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHRESISTANCEBOMBTANSHE.get(), sl), 20, 5);
+			bomb.setPos(at.x, at.y, at.z);
+			RackVsLaunch.tagBombDrop(bomb, sl, brain, null);
+			CompoundTag nbt = bomb.getPersistentData();
+			nbt.putBoolean("ai_controlled", true);
+			nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.HIGHRES_POWER);
+			return sl.addFreshEntity(bomb);
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
+	/** One pod rocket at the aim point from beside the nose (side -1 / +1 alternates the wing). */
+	static boolean rocket(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 aim, int side) {
+		if (own == null || aim == null) return false;
+		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
+		Vec3 dir = aim.subtract(own);
+		dir = dir.lengthSqr() < 1.0e-6 ? n : dir.normalize();
+		Vec3 at = muzzle(sl, ship, own, n, side);
 		RocketstanshewuEntity r = new RocketstanshewuEntity(MianbaosModernwarfareModEntities.ROCKETSTANSHEWU.get(), sl);
 		r.setBaseDamage(16);
 		r.setKnockback(4);

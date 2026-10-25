@@ -273,5 +273,7 @@ check("COBRA_AIM_RANGE = 600, COBRA_AIM_MAX = Math.toRadians(150);" in ace and "
 d = (.3, .5, -.81); L = math.sqrt(sum(x * x for x in d)); d = tuple(x / L for x in d)
 qa_ = qmul(rot('y', math.atan2(d[0], d[2])), rot('x', -math.asin(d[1])))
 check(near(tr(qa_, (0, 0, 1)), d, 1e-9) and near(tr(qa_, (1, 0, 0))[1:2], (0,), 1e-9), "on-target attitude: nose on the point, wings level")
+check("broadcastSystemMessage" not in ace and "LINES" not in ace and "radio(" not in ace,
+      "FV-80 says nothing in chat (user 10-25 \"FV80 不要台词\"): no radio taunts; the campaign's own alert / shot-down notices stay in CampaignAce")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_ace {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

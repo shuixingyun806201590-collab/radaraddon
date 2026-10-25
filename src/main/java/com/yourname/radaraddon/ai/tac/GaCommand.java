@@ -8,9 +8,11 @@ public final class GaCommand {
 	public GaMode mode;
 	public TacV dir;
 	public double speed;
-	public boolean fireAgm, fireRockets, fireGun, flare;
-	/** Rocket and gun aim points (world) in a dive. */
-	public TacV rocketAim, gunAim;
+	public boolean fireAgm, fireRockets, fireGun, flare, fireHeavy, fireJdam, fireBomb;
+	/** Low-level bomb pass (GA-6): the speed is the boost (cruise + GaPlanner.BOOST_ADD); GaPilot plays the sonic boom and vapour. */
+	public boolean boost;
+	/** Rocket, gun and S-25O aim points (world) in a dive; the JDAMs' GPS point at the toss release. */
+	public TacV rocketAim, gunAim, heavyAim, jdamAim, bombAim;
 	public String why = "";
 
 	public GaCommand(GaMode mode, TacV dir, double speed, String why) {

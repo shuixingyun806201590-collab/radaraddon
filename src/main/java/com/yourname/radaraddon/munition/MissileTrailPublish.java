@@ -13,7 +13,8 @@ import java.util.*;
 
 /** Read-only exhaust samples from the existing index; no flight changes, tickets or proxy entities. */
 public final class MissileTrailPublish {
- public static final double VIEW=2000;
+ /** Trail send radius (blocks; user 10-25: 2000 -> 5000 m); the client draws to MissileTrailStyle.VIEW. */
+ public static final double VIEW=5000;
  private MissileTrailPublish(){}
  public static void tick(ServerLevel level){
   if(level==null||!VsPhysics.isLiveLevel(level)||level.getGameTime()%2!=0||level.players().isEmpty())return;

@@ -59,6 +59,7 @@ public final class TacDriver {
 	/** Why this hull may not be flown by TAC, or null when it may. */
 	public static String refusal(ServerLevel l, Object ship, long sid) {
 		if (GaRoster.flies(sid)) return "对地攻击 AI 在飞";
+		if (HeliRoster.flies(sid)) return "攻击直升机 AI 在飞";
 		return eligible(l, ship, sid);
 	}
 

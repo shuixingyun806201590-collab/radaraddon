@@ -13,7 +13,7 @@ public final class MissileSmokeBudget {
     public static final int NEWSMOKE2_LIFETIME = 134;
     public static final int MAX_PER_TICK = 256;
     public static final int MAX_RESERVED_ALIVE = 4096;
-    public static final double VIEW_BLOCKS = 2000.0;
+    public static final double VIEW_BLOCKS = 5000.0;
     private static final int WINDOW = 256;
     private static final int MAX_EMITTERS = 4096;
     private static final Map<Object, MissileSmokeEmitterState> EMITTERS = new HashMap<>();

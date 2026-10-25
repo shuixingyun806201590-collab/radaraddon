@@ -12,7 +12,10 @@ public enum GaMode {
 	ORBIT("盘旋找角度"),
 	SEPARATE("避撞"),
 	DEFEND_MISSILE("规避导弹"),
-	FLOOR("拉起");
+	FLOOR("拉起"),
+	/** JDAM loadout (GA-5): the toss pull-up, and the U-turn away after the release. */
+	LOFT("抛投拉起"),
+	UTURN("U 形转弯");
 
 	public final String label;
 
