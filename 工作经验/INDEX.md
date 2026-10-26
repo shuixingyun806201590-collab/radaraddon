@@ -43,7 +43,7 @@
 - 未验留卡，保留反例/版本。
 - 遵守AGENTS；经验≤3KiB，索引≤6KiB；归档留证。
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
-- `导弹打船不破坏 船坞坐标爆心 copycat外壳` → [船坐标破坏](lessons/destruction-ship-coords.md)
+- `打船不破坏 低伤害 船坞坐标 copycat` → [船坐标破坏](lessons/destruction-ship-coords.md)/[船体破坏](lessons/vs-weapon-damage.md)
 - `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归过，实机待验。
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。
 - `排雷索 长索去重` → [UR77](lessons/ur77-line-charge.md)

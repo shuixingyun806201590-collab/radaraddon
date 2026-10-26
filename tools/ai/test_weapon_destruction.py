@@ -590,43 +590,43 @@ public class DestructionTest {
   var earlier=new DestructionJob(new DestructionRequest(new UUID(41,1),null,null,1,new Vec3(0,0,0),Vec3.ZERO,WarheadDestructionProfile.he(10)),0);
   var later=new DestructionJob(new DestructionRequest(new UUID(41,2),null,null,2,new Vec3(5,0,0),Vec3.ZERO,WarheadDestructionProfile.he(10)),0);
   var queue=new ArrayDeque<DestructionJob>();queue.add(earlier);queue.add(later);
-  check(DestructionJob.heldBack(queue,later),"later overlapping job waits while earlier is still queued");
+  check(DestructionJob.heldBack(queue,later,1000),"later overlapping job waits while earlier is still queued");
   earlier.ray=12;
-  check(DestructionJob.heldBack(queue,later),"later still waits after earlier has started rays");
+  check(DestructionJob.heldBack(queue,later,1000),"later still waits after earlier has started rays");
   queue.remove(earlier);
-  check(!DestructionJob.heldBack(queue,later),"later runs after earlier leaves the queue");
+  check(!DestructionJob.heldBack(queue,later,1000),"later runs after earlier leaves the queue");
   later.ray=3;queue.addFirst(earlier);
-  check(!DestructionJob.heldBack(queue,later),"a later job that already started is not held");
+  check(!DestructionJob.heldBack(queue,later,1000),"a later job that already started is not held");
   var farJob=new DestructionJob(new DestructionRequest(new UUID(41,3),null,null,3,new Vec3(80,0,0),Vec3.ZERO,WarheadDestructionProfile.he(2)),0);
   var split=new ArrayDeque<DestructionJob>();split.add(earlier);split.add(farJob);
-  check(!DestructionJob.heldBack(split,farJob),"separated jobs do not wait");
+  check(!DestructionJob.heldBack(split,farJob,1000),"separated jobs do not wait");
   // EW-08 F1: arrival order, not queue order (a waiting job is moved to the tail). Real DestructionJob.heldBack.
   check(DestructionSchedule.started(1,-1,false)&&DestructionSchedule.started(0,0,false)&&DestructionSchedule.started(0,-1,true)&&!DestructionSchedule.started(0,-1,false),"f1 started = ray cursor, live ray or commit table");
   {var qa=new ArrayDeque<DestructionJob>();var a1=blastAt(51,0,0,0);var b1=blastAt(52,0,4,0);qa.add(a1);qa.add(b1);
-   check(DestructionJob.heldBack(qa,b1)&&!DestructionJob.heldBack(qa,a1),"f1-a same tick, overlapping: the one behind waits, the one ahead runs");}
+   check(DestructionJob.heldBack(qa,b1,1000)&&!DestructionJob.heldBack(qa,a1,1000),"f1-a same tick, overlapping: the one behind waits, the one ahead runs");}
   {var qb=new ArrayDeque<DestructionJob>();var a2=blastAt(53,0,0,0);var b2=blastAt(54,0,4,0);a2.ray=5;qb.add(b2);qb.add(a2);
-   check(DestructionJob.heldBack(qb,b2),"f1-b A started and moved behind B: B still waits");
-   check(!DestructionJob.heldBack(qb,a2),"f1-b the started A is never held");
+   check(DestructionJob.heldBack(qb,b2,1000),"f1-b A started and moved behind B: B still waits");
+   check(!DestructionJob.heldBack(qb,a2,1000),"f1-b the started A is never held");
    check(!heldBack93(qb,b2),"f1-b R1 demo: the 93fb45e rule (only jobs ahead in the queue) lets B through");}
   {var qc=new ArrayDeque<DestructionJob>();var a3=blastAt(55,0,0,0);var b3=blastAt(56,1,4,0);qc.add(b3);qc.add(a3);
-   check(DestructionJob.heldBack(qc,b3)&&!DestructionJob.heldBack(qc,a3),"f1-c A unstarted, one tick earlier, moved behind B: B waits, A runs");}
+   check(DestructionJob.heldBack(qc,b3,1000)&&!DestructionJob.heldBack(qc,a3,1000),"f1-c A unstarted, one tick earlier, moved behind B: B waits, A runs");}
   {var qd=new ArrayDeque<DestructionJob>();var cq4=blastAt(57,0,0,0);cq4.contact=true;cq4.ray=cq4.request.profile().rays();var b4=blastAt(58,1,1,0);qd.add(cq4);qd.add(b4);
    var cq5=blastAt(59,0,0,0);cq5.contact=true;qd.addFirst(blastAt(60,0,2,0));qd.add(cq5);
-   check(!DestructionJob.heldBack(qd,cq4)&&!DestructionJob.heldBack(qd,cq5),"f1-d a contact job is never held");
+   check(!DestructionJob.heldBack(qd,cq4,1000)&&!DestructionJob.heldBack(qd,cq5,1000),"f1-d a contact job is never held");
    var qd2=new ArrayDeque<DestructionJob>();qd2.add(cq4);qd2.add(b4);
-   check(!DestructionJob.heldBack(qd2,b4),"f1-d a contact job holds nobody");}
+   check(!DestructionJob.heldBack(qd2,b4,1000),"f1-d a contact job holds nobody");}
   {var qe=new ArrayDeque<DestructionJob>();var a6=blastAt(61,0,0,0);var b6=blastAt(62,1,80,0);a6.ray=9;qe.add(b6);qe.add(a6);
-   check(!DestructionJob.heldBack(qe,b6),"f1-e no overlap, no wait");}
+   check(!DestructionJob.heldBack(qe,b6,1000),"f1-e no overlap, no wait");}
   {java.util.Random rq=new java.util.Random(808);int progressed=0;
    for(int round=0;round<200;round++){
     var q=new ArrayDeque<DestructionJob>();int n=2+rq.nextInt(7);
     for(int i=0;i<n;i++){var x=new DestructionJob(new DestructionRequest(new UUID(70+round,i),null,null,i,new Vec3(rq.nextInt(30),0,rq.nextInt(30)),Vec3.ZERO,WarheadDestructionProfile.he(1+rq.nextInt(10))),rq.nextInt(3));q.add(x);}
     for(int m=0,moves=rq.nextInt(12);m<moves;m++){var x=new ArrayList<>(q).get(rq.nextInt(q.size()));q.remove(x);q.addLast(x);}
-    boolean free=false;for(var x:q)if(!x.started()&&!DestructionJob.heldBack(q,x))free=true;
+    boolean free=false;for(var x:q)if(!x.started()&&!DestructionJob.heldBack(q,x,1000))free=true;
     check(free,"f1-f unstarted queue "+round+" leaves at least one unstarted job free");
     // Same queue with some jobs started and some contacts: somebody can always step.
     for(var x:q){int r=rq.nextInt(4);if(r==0)x.ray=1+rq.nextInt(5);else if(r==1){x.contact=true;x.ray=x.request.profile().rays();}}
-    boolean any=false;for(var x:q)if(!DestructionJob.heldBack(q,x))any=true;
+    boolean any=false;for(var x:q)if(!DestructionJob.heldBack(q,x,1000))any=true;
     check(any,"f1-f mixed queue "+round+" leaves some job free");progressed++;
    }
    check(progressed==200,"f1-f 200 random queues");}
@@ -792,7 +792,7 @@ public class DestructionTest {
 }'''
 
 def network_contract():
-    """OP-01 item 9: the munition channel moved to protocol 7 and carries the backface effect as message 1."""
+    """Protocol 8 retains OP-01 backface as message 1 and adds missile trails as message 2."""
     import re
     net = (ROOT/'src/main/java/com/yourname/radaraddon/munition/runtime/net/MunitionNetwork.java').read_text(encoding='utf-8')
     assert re.search(r'String VERSION = "8";', net), 'munition protocol must be "8" (missile trail packet)'
@@ -802,7 +802,7 @@ def network_contract():
     assert len(re.findall(r'registerMessage\(', net)) == 3, 'exactly three munition messages'
     main_net = (ROOT/'src/main/java/com/yourname/radaraddon/network').glob('*.java')
     assert not any('BackfaceFxPacket' in p.read_text(encoding='utf-8') for p in main_net), 'main channel untouched'
-    print('PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket')
+    print('PASS munition network contract: protocol 8, messages 0=batch / 1=backface / 2=trail')
 
 def main():
     network_contract()
