@@ -79,7 +79,8 @@
 - `979b2070` 合并 OBS-02（版本号保持 integrate 的 0.1.2；deploy-log/发行卡为既成事实记录，无冲突照常并入）。
 - `7d3cae75` OBS-03 M0–M2 实现、测试、本卡、经验、交接。
 - `373aeba9` 合并期间前移的 integrate（`feec4b60`：VW-0 车轮、GP-1 吊舱）；仅交接/经验索引冲突，按“最近 3 条”保留 OBS-03/VW-0/GP-1 并压回 6 KiB 预算；与本卡源码无交集。
-- `integrate-20261014` 快进到 `373aeba9`（见下）。
+- `c67d1133` 再合并前移的 integrate（`5b23a887`：ECS-2）；同样只有交接冲突。为守 6 KiB 预算，把已完结的“常规冲击环”索引条移入 `legacy-index.md`（与 `feec4b60` 同做法），交接行改为“占observer等见卡”。
+- `integrate-20261014` 快进到本分支最终提交（见交付结果）。
 
 ### 编译（真实类型检查，非 reobfJar）
 - 临时 ForgeGradle 6 工程（forge 1.20.1-47.2.0、official 映射、JDK 17.0.21）取得编译类路径；`javac -sourcepath src/main/java` 只检查本分支相对 `feec4b60` 改动的 35 个 Java 文件（含 OBS-02 文件）。
@@ -93,7 +94,7 @@
 - `test_observer_replay_v3.py`：**1348** 项（含 v3 每个截断前缀；v1/v2 由 979b2070 版生产 ReplayIO 写出后再读）。
 - `test_observer_recorder.py`：**43** 项（v3、速度、消失事件、弹种只查 2 次、单帧增量=公式、200 弹 10 秒 <8 MiB）。
 - 其余观战：rig 83535、replay 261、tactical 46、map_layer 11、camera_path/collision/lifecycle/terrain/camera_math 通过；`test_weapon_cam.py` ALL PASS。
-- `test_observer_replay_pose.py` 需本机 Gradle 缓存 JOML 1.10.5，在本环境合并前后都失败（环境），非本卡引入。
+- `test_observer_replay_pose.py` 需 Gradle 缓存里的 JOML 1.10.5：全量对照时缓存为空，前后都失败（环境）；临时 ForgeGradle 工程下载 JOML 后在 `c67d1133` 上通过 **326**。
 - 旧代码上失败：把 4 个新/改测试拷到 `979b2070` 工作树运行，均退出 1（新类型/API 不存在即编译失败；weapon_chase 断言旧控制器不含 RIG）。
 
 ### 预期变化的旧断言（不是放宽）
@@ -109,6 +110,7 @@
 | 合并 OBS-02 `979b2070` | 75/236 | 失败集合同上（少了抖动那条）；新增 map_layer/tactical_replay 通过 |
 | integrate 新头 `feec4b60` | 73/236 | 交付前对照 |
 | 交付 `373aeba9` | 73/240 | 与 `feec4b60` **失败集合完全相同**；新增 4 个（map_layer、tactical_replay、replay_v3、weapon_chase）全过 |
+| 再合并 ECS-2 `c67d1133` | — | 只跑观战 14 组、weapon_cam、ECS/ECS-2 8 组：全过；类型检查同上（仅 CBC 噪声）。ECS-2 与本卡源码无交集 |
 
 ### 运行待验（游戏内，交整合卡）
 第 4 段第 9 条全部；另：专用服上 `EntityJoinLevelEvent` 归属、32 条列表刷新开销、跟弹时旁观者区块加载与 VS 船订阅。
