@@ -19,7 +19,6 @@
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触事件](lessons/munition-guidance-contact.md)；替身实机待验。
 - `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)；`AI弹早爆` → [AI近炸](lessons/ai-missile-fuze-hull.md)；`AI近距不开炮` → [机炮](lessons/ai-close-guns.md)；`红外弹弱` → [红外](lessons/ir-aam-weak.md)。
 - `spark CC广播` → [服务端性能](lessons/server-perf-patches.md)；`AI交界减速` → [地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船` → [vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向` → [静态壳](lessons/campaign-shell.md)；`Create 幽灵转速` → [传动](lessons/create-kinetics-guard.md)。实机待验。
-- `pfm No chunk exists` → [PFM邻读](lessons/pfm-worldgen-neighbor-read.md)。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测边界](lessons/munition-control-prediction.md)；G2替身过，滑翔弹实机未验。
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴` → [逻辑弹药边界](lessons/munition-runtime.md)；替身过游戏待验。
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3` → [EVENT一票与等待过期](lessons/munition-event-leases.md)；替身过，G1/G2待验。
@@ -47,3 +46,4 @@
 - `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归过，实机待验。
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [排队快照](lessons/vs-krunch-voxel-remove.md)，运行待验。
 - 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)。
+- `排雷索 长索去重` → [UR77](lessons/ur77-line-charge.md)

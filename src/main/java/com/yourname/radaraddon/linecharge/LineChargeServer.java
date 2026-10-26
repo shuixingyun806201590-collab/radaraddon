@@ -111,11 +111,11 @@ public final class LineChargeServer {
         viewers.retainAll(inRange);viewers.addAll(inRange);
         if(due){line.dirty=false;SENT.put(line.id,now);}
     }
+    /** Removal goes to everyone in the dimension: a player who walked out of range still holds the old snapshot. */
     private static void removed(ServerLevel level,UUID id){
-        Set<UUID> viewers=VIEWERS.remove(id);SENT.remove(id);
-        if(viewers==null||viewers.isEmpty())return;
+        VIEWERS.remove(id);SENT.remove(id);
         LineChargeSyncPacket packet=LineChargeSyncPacket.removal(id);
-        for(ServerPlayer p:level.players())if(viewers.contains(p.getUUID()))LineChargeNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->p),packet);
+        for(ServerPlayer p:level.players())LineChargeNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->p),packet);
     }
     /** A player who logs in or changes dimension gets every nearby snapshot again on the next range check. */
     private static void forget(UUID player){for(Set<UUID> v:VIEWERS.values())v.remove(player);}
