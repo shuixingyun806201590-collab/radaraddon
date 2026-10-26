@@ -37,3 +37,5 @@
 - （2026-10-26 自交接移出）10-25 Claude：机载自锁/AESA性能 [卡](../tasks/2026-10-25-airborne-radar-selflock-aesa.md)；替身过，未部署。
 - （2026-10-26 自交接移出）10-25：[WR-1](../tasks/2026-10-25-wrench-fleet-launchers.md)扳手调Fleet小发射架，待部署
 - （2026-10-26 自交接移出）10-26 Opus：HB-2/MF-1(AI近炸)/SP-1([互不删怪](../../../工作经验/lessons/taov-campaign-separation.md))/GUN-1(近距机炮)/IR-1(红外弹)待部署
+- （2026-10-26 自交接移出）10-26 Opus：[核弹锁节点3h](../../../工作经验/lessons/campaign-nuke-lock.md)原地修复，PAC/岸防锁3h，污染区3h；待验
+- （2026-10-26 自交接移出）10-26 Claude：[UR77-1](../tasks/2026-10-26-ur77-line-charge.md)排雷索 kind78/通道line_charge v1;整包编译/游戏待验

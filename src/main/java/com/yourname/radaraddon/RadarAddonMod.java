@@ -786,6 +786,22 @@ public class RadarAddonMod {
    public static final RegistryObject<MenuType<AirborneFcrMenu>> AIRBORNE_FCR_MENU = MENUS.register(
       "airborne_fcr", () -> IForgeMenuType.create((windowId, inv, data) -> new AirborneFcrMenu(windowId, data.readBlockPos()))
    );
+   // VW-0 标准车轮（新增 ID，无 NBT）：VS 物理线程悬挂 + 轮胎 + 驱动，见 docs/ai/tasks/2026-10-26-vs-wheels-plan.md
+   public static final RegistryObject<Block> STANDARD_WHEEL_BLOCK = BLOCKS.register(
+      "standard_wheel", () -> new com.yourname.radaraddon.vehicle.wheel.StandardWheelBlock(
+         Properties.of().mapColor(MapColor.COLOR_BLACK).strength(2.0F).sound(SoundType.METAL).noOcclusion()
+      )
+   );
+   public static final RegistryObject<Item> STANDARD_WHEEL_ITEM = ITEMS.register(
+      "standard_wheel", () -> new BlockItem((Block)STANDARD_WHEEL_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.StandardWheelBlockEntity>> STANDARD_WHEEL_BE = BLOCK_ENTITIES.register(
+      "standard_wheel",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.wheel.StandardWheelBlockEntity::new, new Block[]{(Block)STANDARD_WHEEL_BLOCK.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<Block> SEARCH_RADAR_BLOCK = BLOCKS.register(
       "search_radar", () -> new SearchRadarBlock(Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops())
    );

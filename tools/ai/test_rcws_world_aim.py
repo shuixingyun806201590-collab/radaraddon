@@ -49,6 +49,7 @@ REAL = [
     'rcws/RcwsBallistics.java',
     'rcws/RcwsRound.java',
     'rcws/RcwsRoundBook.java',
+    'rcws/RcwsPerf.java',
     'network/RcwsActionPacket.java',
     'vs2/WorldShipRayKind.java',
 ]
@@ -274,6 +275,8 @@ public class Sup<T> { private final T v; public Sup(T v){this.v=v;} public T get
 import net.minecraft.world.level.block.entity.BlockEntityType;
 public class RadarAddonMod {
  public static final Sup<BlockEntityType<?>> RCWS_BE=new Sup<>(new BlockEntityType<>());
+ public static final Log LOGGER=new Log();
+ public static class Log { public void info(String s){} }
 }
 ''',
     'com/yourname/radaraddon/IffRegistry.java': '''package com.yourname.radaraddon;
@@ -376,6 +379,21 @@ public final class RcwsRoundService {
   LAUNCHES.add(new Launch(dim,from,dir,mg,ownShip,owner));
   return true;
  }
+}
+''',
+    # GP-1: the heavy / pod cannon fires a real CBC round through GunPodCbc (no Minecraft entities here):
+    # the stand-in records where it flies in the same LAUNCHES list, without touching the round book.
+    'com/yourname/radaraddon/rcws/GunPodCbc.java': '''package com.yourname.radaraddon.rcws;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+public final class GunPodCbc {
+ public enum Result { FIRED, NO_ROUND, BLOCKED }
+ public static Result fire(ServerLevel level,Vec3 from,Vec3 dir,int belt,boolean prox,long ownShip,ServerPlayer owner){
+  RcwsRoundService.LAUNCHES.add(new RcwsRoundService.Launch(level.dimKey,from,dir.normalize(),false,ownShip,owner==null?null:owner.getUUID()));
+  return Result.FIRED;
+ }
+ public static Vec3 shipVelPerTick(Object ship,Vec3 at){return Vec3.ZERO;}
 }
 ''',
     'com/yourname/radaraddon/vs2/WorldShipRayHit.java': '''package com.yourname.radaraddon.vs2;
@@ -512,6 +530,11 @@ public class RcwsWorldAimChecks {
   static RcwsStationBlockEntity heavyAt(BlockPos pos,ServerLevel level){
     RcwsStationBlockEntity st=new RcwsStationBlockEntity(pos,new BlockState(new HeavyRcwsBlock()).with(MgRcwsBlock.FACING,Direction.NORTH));
     st.setLevel(level); ExistingBlockEntities.AT.put(pos,st); st.look(); // rest pose (ensureAimed) before reading yaw/pitch
+    return st;
+  }
+  static RcwsStationBlockEntity mgAt(BlockPos pos,ServerLevel level){
+    RcwsStationBlockEntity st=new RcwsStationBlockEntity(pos,new BlockState(new MgRcwsBlock()).with(MgRcwsBlock.FACING,Direction.NORTH));
+    st.setLevel(level); ExistingBlockEntities.AT.put(pos,st); st.look();
     return st;
   }
   static Vec3 eye(RcwsStationBlockEntity st,FakeShip s){return s.toWorld(RcwsMountPose.optic(st.getBlockPos(),st.getBlockState(),st.yaw(),st.pitch()));}
@@ -680,13 +703,13 @@ public class RcwsWorldAimChecks {
     check(angle(sight(st,B),new Vec3(-1,0,0))<0.01,"after unlock the world aim drives the gun again");
   }
 
-  // ---- shell store: per dimension, refuse when full, never drop a flying round ----
+  // ---- shell store: per dimension, refuse when full, never drop a flying round (MG; GP-1 cannon is CBC) ----
   static void refuseWhenFull(){
     reset();
     ServerLevel over=new ServerLevel("minecraft:overworld");
     ServerLevel nether=new ServerLevel("minecraft:the_nether");
     FakeShip B=ship(2,YARD_B,new Vec3(100,70,-50));
-    RcwsStationBlockEntity st=heavyAt(AT_B,over);
+    RcwsStationBlockEntity st=mgAt(AT_B,over);
     check(st.loadGun(100),"load");
     for(int i=1;i<=RcwsRoundBook.CAP;i++){
       check(RcwsRoundBook.occupy("minecraft:overworld",new RcwsRound(i,RcwsRound.CANNON,"minecraft:overworld",
@@ -701,10 +724,17 @@ public class RcwsWorldAimChecks {
     check(RcwsRoundService.LAUNCHES.isEmpty(),"full dimension: shot refused");
     check(RcwsRoundBook.count("minecraft:overworld")==RcwsRoundBook.CAP,"full dimension: still exactly CAP rounds");
     check(st.gunAmmo()==100,"refused shot keeps the ammo, ammo="+st.gunAmmo());
+    // GP-1: a heavy cannon on the same full dimension still fires (its CBC round is not a logical round).
+    RcwsStationBlockEntity heavy=heavyAt(new BlockPos(AT_B.getX(),AT_B.getY()+3,AT_B.getZ()),over);
+    check(heavy.loadGun(100),"load heavy");
+    heavy.fireGun(over,op);
+    check(RcwsRoundService.LAUNCHES.size()==1&&heavy.gunAmmo()==99,"full book: heavy cannon still fires a CBC round");
+    check(RcwsRoundBook.count("minecraft:overworld")==RcwsRoundBook.CAP,"heavy cannon never occupies the round book");
+    RcwsRoundService.LAUNCHES.clear();
     check(op.messages.stream().anyMatch(m->m.contains("弹道饱和")),"operator is told 弹道饱和");
     check(st.gunLeft()>0,"refused station waits before retrying");
     // Another dimension is a separate book.
-    RcwsStationBlockEntity st2=heavyAt(new BlockPos(10,64,10),nether);
+    RcwsStationBlockEntity st2=mgAt(new BlockPos(10,64,10),nether);
     check(st2.loadGun(100),"load nether");
     st2.fireGun(nether,op);
     check(RcwsRoundService.LAUNCHES.size()==1&&RcwsRoundBook.count("minecraft:the_nether")==1,"other dimension still fires");
