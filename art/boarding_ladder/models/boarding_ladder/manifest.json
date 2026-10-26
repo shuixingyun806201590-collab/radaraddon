@@ -1,0 +1,12 @@
+{
+  "name": "boarding_ladder",
+  "triangles": 1924,
+  "meshes": 25,
+  "groups": 25,
+  "animations": [
+    "extend",
+    "retract",
+    "rolling"
+  ],
+  "finite": true
+}
