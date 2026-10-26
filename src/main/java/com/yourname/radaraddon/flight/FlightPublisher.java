@@ -247,7 +247,7 @@ public final class FlightPublisher {
         s.coastDrag = profile.coastDrag();
         s.coastCap = s.powered ? 0.0 : MissileBurnout.coastSpeedCap(missile);
         s.turnEnergyLoss = profile.turnEnergyLoss();
-        s.structG = profile.structG(terminal);
+        s.structG = profile.structG(terminal) * MissileTuning.irGScale(missile);
         s.minControlSpeed = profile.minControlSpeed();
         s.maxTurnDegPerTick = profile.maxTurnDegPerTick();
         s.maxDiveAngleDeg = profile.maxDiveAngleDeg();

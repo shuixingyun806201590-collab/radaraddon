@@ -80,7 +80,8 @@ public final class IrSeekerFlight {
             t.remove("target_ship");t.remove("ai_target_ship");}
         if(AamDropSafe.inFreefall(m)||AamDropSafe.isDud(m)||m.tickCount<RAIL_TICKS)return true;
         AamKind kind=AamKind.fromEntity(m);
-        IrSeekerSpec spec=IrSeekerSpec.forMissile(kind,m.getClass().getName(),t.getBoolean("radaraddon_manpads"));
+        IrSeekerSpec spec=IrSeekerSpec.forMissile(kind,m.getClass().getName(),t.getBoolean("radaraddon_manpads"))
+                .trackScaled(com.yourname.radaraddon.flight.MissileTuning.get(m).speed());
         IrSeekerState s=IrSeekerStore.load(t);
         Vec3 pos=MunitionKinematics.worldPos(m),vel=MunitionKinematics.worldDelta(m);
         Vec3 body=vel.lengthSqr()>1e-8?vel.normalize():AamDropSafe.getLaunchDir(m);
@@ -98,15 +99,31 @@ public final class IrSeekerFlight {
             IrSeekerStep step=IrSeekerLogic.step(s,spec,pos,body,seen,dt,midcourse==null?null:midcourse.subtract(pos));
             s.outcome=step.outcome;s.aimDir=step.aimDir;s.aimRange=step.range;s.aimVel=step.aimVel;s.lastStep=now;
             if(step.outcome==IrSeekerStep.TRACK&&step.primary!=null&&!step.primary.decoy()){
+                s.trackPoint=pos.add(step.aimDir.scale(step.range));s.trackAt=now;
                 if(fuze(l,m,s,step.primary,pos,spec)){IrSeekerStore.save(t,s);return true;}
-            }else{s.minDist=Double.MAX_VALUE;s.minAt=null;}
+            }else if(step.outcome==IrSeekerStep.MEMORY){
+                // IR-1: a lock that slipped the gate keeps its fuze (closest approach so far) and keeps measuring the ship it tracked,
+                // and the head slews to where the target should be now, so it can reacquire.
+                Vec3 guess=memoryPoint(s,now);
+                if(guess!=null&&s.axis!=null&&guess.subtract(pos).lengthSqr()>1e-6){s.axis=IrSeekerLogic.rotateToward(s.axis,guess.subtract(pos).normalize(),spec.trackRateDegPerTick*dt);
+                    if(IrSeekerLogic.angleDeg(s.axis,body)>spec.gimbalDeg)s.axis=IrSeekerLogic.rotateToward(body,s.axis,spec.gimbalDeg);}
+                if(s.fuzeShip!=0&&fuzeShip(l,m,s,s.fuzeShip,pos,spec)){IrSeekerStore.save(t,s);return true;}
+            }else{s.minDist=Double.MAX_VALUE;s.minAt=null;s.fuzeShip=0;s.fuzePrev=null;s.fuzeShipAt=null;s.trackPoint=null;}
         }
         campaignContact(l,m,pos,vel);
         if(!m.isAlive()){return true;}
+        Vec3 memory=s.outcome==IrSeekerStep.MEMORY?memoryPoint(s,now):null;
         if(s.outcome==IrSeekerStep.TRACK&&s.aimRange>0)steer(l,m,pos,vel,pos.add(s.aimDir.scale(s.aimRange)).add(s.aimVel.scale((now-s.lastStep)/20.0)),s.aimVel);
+        else if(memory!=null)steer(l,m,pos,vel,memory,s.aimVel);   // IR-1: MEMORY keeps guiding on the extrapolated track (was: fly straight)
         else if(midcourse!=null)steer(l,m,pos,vel,midcourse,midcourseVel(l,t));
         else FlightPublisher.hold(m);
         IrSeekerStore.save(t,s);return true;
+    }
+
+    /** Last TRACK target point dead-reckoned to now (aimVel is blocks/second); null when there is none. */
+    private static Vec3 memoryPoint(IrSeekerState s,long now){
+        if(s.trackPoint==null||now<s.trackAt)return null;
+        return s.trackPoint.add(s.aimVel.scale((now-s.trackAt)/20.0));
     }
 
     /** 旧档在飞的红外弹 / 旧接口写了 target_ship：转成一次性初始指向。 */
@@ -149,8 +166,9 @@ public final class IrSeekerFlight {
 
     /** 近炸：主热源（非诱饵）进入引信半径，或已逼近后开始远离（掠过）即起爆。 */
     private static boolean fuze(ServerLevel l,Entity m,IrSeekerState s,IrHeatSource h,Vec3 pos,IrSeekerSpec spec){
-        if(!h.key.equals(s.fuzeKey)){s.fuzeKey=h.key;s.minDist=Double.MAX_VALUE;s.minAt=null;}
-        if(h.kind==IrHeatSource.SHIP)return fuzeShip(l,m,s,h,pos,spec);
+        if(!h.key.equals(s.fuzeKey)){s.fuzeKey=h.key;s.minDist=Double.MAX_VALUE;s.minAt=null;s.fuzePrev=null;s.fuzeShipAt=null;}
+        s.fuzeShip=h.kind==IrHeatSource.SHIP?h.shipId:0;
+        if(h.kind==IrHeatSource.SHIP)return fuzeShip(l,m,s,h.shipId,pos,spec);
         double d=surfaceDistance(l,h,pos);
         boolean pass=s.minDist<=spec.fuseRadius*3&&d>s.minDist+1.0;
         s.minDist=Math.min(s.minDist,d);
@@ -164,21 +182,54 @@ public final class IrSeekerFlight {
      * off the box, further off the blocks, beyond its 16-power warhead. Now: direct voxel contact, else the range to the real hull
      * (ShipHullRange) within the fuse radius; a pass only counts after coming within 1.6 fuse radii of the blocks, and the round then
      * goes off where it was closest.
+     * IR-1 (user 10-26 "红外弹很弱 老打不中"): seeker steps are 2 ticks apart, 26-33 blocks at 2.5x speed, so a 4-6 block pass often had
+     * no sample near the hull and flew through. The closest approach between the previous fuze sample and now is swept in the ship's
+     * frame (both endpoints relative to the ship centre at their own time) and measured to the hull, as the radar fuze does.
      */
-    private static boolean fuzeShip(ServerLevel l,Entity m,IrSeekerState s,IrHeatSource h,Vec3 pos,IrSeekerSpec spec){
-        if(com.yourname.radaraddon.vs2.ShipAimContact.placeAtDirectContact(l,m,h.shipId)){MissileGuidanceSystem.explodeNow(m,l);return true;}
-        double box=surfaceDistance(l,h,pos);
+    private static boolean fuzeShip(ServerLevel l,Entity m,IrSeekerState s,long shipId,Vec3 pos,IrSeekerSpec spec){
+        if(com.yourname.radaraddon.vs2.ShipAimContact.placeAtDirectContact(l,m,shipId)){MissileGuidanceSystem.explodeNow(m,l);return true;}
+        Object hull=VsPhysics.shipById(l,shipId);Vec3 shipNow=hull==null?null:VsPhysics.worldPos(hull);   // same centre ShipHullRange looks toward
+        Vec3 prev=s.fuzePrev,prevShip=s.fuzeShipAt;s.fuzePrev=pos;s.fuzeShipAt=shipNow;
+        if(prev!=null&&prevShip!=null&&shipNow!=null){
+            Vec3 at=sweptClosest(prev.subtract(prevShip),pos.subtract(shipNow));
+            if(at!=null){
+                Vec3 p=shipNow.add(at);
+                if(boxDistance(l,shipId,p)<=spec.fuseRadius*3){
+                    double d=com.yourname.radaraddon.vs2.ShipHullRange.toHull(l,shipId,p,spec.fuseRadius*4);
+                    if(d<s.minDist){s.minDist=d;s.minAt=p;}
+                    if(d<=spec.fuseRadius){m.setPos(p.x,p.y,p.z);MissileGuidanceSystem.explodeNow(m,l);return true;}
+                }
+            }
+        }
+        double box=boxDistance(l,shipId,pos);
         if(box>spec.fuseRadius*3){   // far from the hull's box: nothing to measure, unless a close pass happened between seeker steps
             if(s.minAt==null||s.minDist>spec.fuseRadius*1.6)return false;
             m.setPos(s.minAt.x,s.minAt.y,s.minAt.z);MissileGuidanceSystem.explodeNow(m,l);return true;
         }
-        double d=com.yourname.radaraddon.vs2.ShipHullRange.toHull(l,h.shipId,pos,box+spec.fuseRadius*4);
+        double d=com.yourname.radaraddon.vs2.ShipHullRange.toHull(l,shipId,pos,box+spec.fuseRadius*4);
         boolean pass=s.minDist<=spec.fuseRadius*1.6&&d>s.minDist+1.0&&s.minAt!=null;
         if(d<s.minDist){s.minDist=d;s.minAt=pos;}
         if(d<=spec.fuseRadius){MissileGuidanceSystem.explodeNow(m,l);return true;}
         if(!pass)return false;
         m.setPos(s.minAt.x,s.minAt.y,s.minAt.z);   // closest approach of the pass
         MissileGuidanceSystem.explodeNow(m,l);return true;
+    }
+    /**
+     * Closest point to the ship centre on the relative segment a -> b (ship frame), only when it lies strictly between the two
+     * samples (an endpoint is measured by the sample itself); null otherwise.
+     */
+    static Vec3 sweptClosest(Vec3 a,Vec3 b){
+        Vec3 ab=b.subtract(a);double len2=ab.lengthSqr();
+        if(len2<1e-6)return null;
+        double k=-a.dot(ab)/len2;
+        if(!(k>0.0&&k<1.0))return null;
+        return a.add(ab.scale(k));
+    }
+    private static double boxDistance(ServerLevel l,long shipId,Vec3 pos){
+        Object ship=VsPhysics.shipById(l,shipId);AABB box=ship==null?null:VsPhysics.worldBounds(ship);
+        if(box==null)return Double.MAX_VALUE;
+        double dx=Math.max(0,Math.max(box.minX-pos.x,pos.x-box.maxX)),dy=Math.max(0,Math.max(box.minY-pos.y,pos.y-box.maxY)),dz=Math.max(0,Math.max(box.minZ-pos.z,pos.z-box.maxZ));
+        return Math.sqrt(dx*dx+dy*dy+dz*dz);
     }
     private static double surfaceDistance(ServerLevel l,IrHeatSource h,Vec3 pos){
         AABB box=null;

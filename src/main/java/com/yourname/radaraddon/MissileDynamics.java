@@ -38,7 +38,8 @@ public final class MissileDynamics {
     public static double availableG(Entity missile, MissileFlightProfile profile, double speedBpt,
                                     boolean terminal, boolean ai) {
         if (profile == null) return 0.0;
-        double g = profile.structG(terminal) * controlAuthority(missile, profile, speedBpt);
+        double g = profile.structG(terminal) * controlAuthority(missile, profile, speedBpt)
+                * com.yourname.radaraddon.flight.MissileTuning.irGScale(missile);
         boolean aam = com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(missile).isAam();
         if (ai && aam) {
             g *= com.yourname.radaraddon.guidance.SeekerGLimit.AI_G_MUL;

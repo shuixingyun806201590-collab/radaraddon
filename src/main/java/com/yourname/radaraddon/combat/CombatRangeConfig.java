@@ -44,7 +44,8 @@ public final class CombatRangeConfig {
     @Deprecated
     public static final double VS_SHIP_VISUAL = 4000.0;
 
-    public static final float CLOSE_AAM_FLY = 1500f;
+    /** IR-1 (user 10-26 "射程太近"): 2500 from the launch point; a 900-block tail lock needs a ~1300+ block chase path. */
+    public static final float CLOSE_AAM_FLY = 2500f;
     public static final float CLOSE_AAM_LOCK = 600f;
 
     /** 舰载防空：红外弹 */

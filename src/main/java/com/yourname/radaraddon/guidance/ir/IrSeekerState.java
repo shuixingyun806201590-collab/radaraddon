@@ -18,4 +18,13 @@ public final class IrSeekerState {
     public String fuzeKey="";
     /** Where the missile was at minDist (a passing burst goes off there, not where the range started to open); null = none yet. */
     public Vec3 minAt;
+    /**
+     * IR-1 swept fuze: the ship the fuze measures against (kept through MEMORY), and where missile and ship centre were at the last
+     * fuze sample, so the closest approach between two seeker steps (26-33 blocks apart at 2.5x speed) is not lost.
+     */
+    public long fuzeShip;
+    public Vec3 fuzePrev,fuzeShipAt;
+    /** IR-1: the target point at the last TRACK step and its game tick; MEMORY flies and slews the head to its extrapolation. */
+    public Vec3 trackPoint;
+    public long trackAt;
 }

@@ -42,10 +42,10 @@ check("class ShipHullRange" in hr and hr.count("class ") == 1, "ShipHullRange is
 
 ir = rd("guidance/ir/IrSeekerFlight.java")
 fz = ir[ir.find("private static boolean fuzeShip("):]
-fz = fz[:fz.find("private static double surfaceDistance(")]
-check("if(h.kind==IrHeatSource.SHIP)return fuzeShip(l,m,s,h,pos,spec);" in ir, "IR fuze: ships go through fuzeShip")
-check("ShipAimContact.placeAtDirectContact(l,m,h.shipId)" in fz, "IR fuze: direct voxel contact bursts on the hull")
-check("ShipHullRange.toHull(l,h.shipId,pos," in fz and "if(d<=spec.fuseRadius)" in fz, "IR fuze: proximity measured to the real hull")
+fz = fz[:fz.find("static Vec3 sweptClosest(")]  # IR-1 added the swept closest approach after it
+check("if(h.kind==IrHeatSource.SHIP)return fuzeShip(l,m,s,h.shipId,pos,spec);" in ir, "IR fuze: ships go through fuzeShip")
+check("ShipAimContact.placeAtDirectContact(l,m,shipId)" in fz, "IR fuze: direct voxel contact bursts on the hull")
+check("ShipHullRange.toHull(l,shipId,pos," in fz and "if(d<=spec.fuseRadius)" in fz, "IR fuze: proximity measured to the real hull")
 check("s.minDist<=spec.fuseRadius*1.6" in fz and "spec.fuseRadius*3&&d>s.minDist" not in fz,
       "IR fuze on ships: a pass counts only after coming within 1.6 fuse radii of the blocks (was 3 radii of the AABB; people / campaign units keep the old rule)")
 check("m.setPos(s.minAt.x,s.minAt.y,s.minAt.z)" in fz, "IR fuze: a passing burst goes off at the closest point")
