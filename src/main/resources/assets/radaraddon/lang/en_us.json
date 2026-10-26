@@ -1663,6 +1663,7 @@
   "block.radaraddon.campaign_tor": "Tor SAM Vehicle",
   "block.radaraddon.campaign_gepard": "Gepard SPAAG",
   "block.radaraddon.campaign_t72": "T-72 Tank",
+  "block.radaraddon.campaign_smerch": "BM-30 Smerch MLRS",
   "item.radaraddon.s25o": "S-25-O Heavy Aerial Rocket",
   "block.radaraddon.o25_launcher": "O-25 Single Rocket Launcher",
   "entity.radaraddon.s25o_rocket": "S-25-O Rocket",

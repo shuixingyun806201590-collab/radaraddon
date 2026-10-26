@@ -165,7 +165,7 @@ check("@Mod.EventBusSubscriber" in pilots and "ServerStoppedEvent" in pilots, "f
 
 # ---- the mission ----
 check("if(s.wave==NukeMission.AT_WAVE){s.phase=CampaignSite.SIDE;nukeStart(l,d,s);" in front, "wave 4 held: the nuke mission instead of the bombing zones")
-check("s.phase=CampaignSite.SIDE;spawnSide(l,d,s);" in front, "other waves keep the bombing-zone side mission")
+check("if(s.sideKind==CampaignSite.RALLY)spawnSide(l,d,s);" in front and "CampaignMlrs.spawn(l,d,s,host(d,s),group(s))" in front, "other waves: the bombing-zone side mission or the MLRS battery (MLRS-1, user 10-26)")
 check("if(s.nukeState!=NukeMission.NONE){nukeSide(l,d,s);" in front, "side() hands the nuke mission to nukeSide")
 check("u.blueprint=NukeMission.BLUEPRINT;u.hp*=NukeMission.HP_SCALE;aim(d,u,s,anyHolder(l,d,s),\"REINFORCE\")" in front, "the bomber: jh17-nuke, tougher, committed to the site")
 check("pay(d,s,NukeMission.POOL,\"nuke\")" in front and "UUID.nameUUIDFromBytes((tag+\":\"" in front, "the reward pool has its own reward ids (not the wave's)")

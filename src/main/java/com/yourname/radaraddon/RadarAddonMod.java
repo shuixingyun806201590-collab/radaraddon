@@ -1050,10 +1050,12 @@ public class RadarAddonMod {
          com.yourname.radaraddon.campaign.CampaignKind.GEPARD, Properties.of().mapColor(MapColor.COLOR_GREEN).strength(5.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
    public static final RegistryObject<Block> CAMPAIGN_T72 = BLOCKS.register("campaign_t72", () -> new com.yourname.radaraddon.campaign.CampaignVehicleBlock(
          com.yourname.radaraddon.campaign.CampaignKind.T72, Properties.of().mapColor(MapColor.COLOR_GREEN).strength(5.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
+   public static final RegistryObject<Block> CAMPAIGN_SMERCH = BLOCKS.register("campaign_smerch", () -> new com.yourname.radaraddon.campaign.CampaignVehicleBlock(
+         com.yourname.radaraddon.campaign.CampaignKind.SMERCH, Properties.of().mapColor(MapColor.COLOR_GREEN).strength(5.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.campaign.CampaignVehicleBlockEntity>> CAMPAIGN_VEHICLE_BE = BLOCK_ENTITIES.register(
       "campaign_vehicle",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
-               com.yourname.radaraddon.campaign.CampaignVehicleBlockEntity::new, new Block[]{CAMPAIGN_TOR.get(), CAMPAIGN_GEPARD.get(), CAMPAIGN_T72.get()}
+               com.yourname.radaraddon.campaign.CampaignVehicleBlockEntity::new, new Block[]{CAMPAIGN_TOR.get(), CAMPAIGN_GEPARD.get(), CAMPAIGN_T72.get(), CAMPAIGN_SMERCH.get()}
             )
             .build(null)
    );

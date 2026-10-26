@@ -38,6 +38,11 @@ public final class CampaignSite {
     public UUID transport;public boolean transportEnd;public long hover;
     /** 支线：结束时刻、战区节点号（StrikeZone campaignNode）与位置、是否带道尔。 */
     public long sideEnd;public final List<int[]> side=new ArrayList<>();public final List<Vec3> sidePos=new ArrayList<>();
+    /** 支线种类（用户 10-26）：RALLY 轰炸敌方集结点（上面的战区），MLRS 摧毁敌方火箭炮（CampaignMlrs，龙卷风炮兵连的单位与位置）；下一次支线换另一种（可选存档键）。 */
+    public static final int RALLY=0,MLRS=1;
+    /** Most launchers read back for one battery (a bad save cannot grow the list; CampaignMlrs.BATTERY is below it). */
+    static final int MLRS_CAP=8;
+    public int sideKind;public final List<UUID> mlrs=new ArrayList<>();
     /** 支线失败次数与加出来的栏位。 */
     public int failures,airExtra,bomberExtra;
     /** 空中/轰炸机栏位（SiegeSlot）与每个机种的冷却结束时刻。 */
@@ -68,6 +73,7 @@ public final class CampaignSite {
         t.putInt("wave",wave);t.putInt("phase",phase);t.putLong("waveStart",waveStart);t.putLong("waveEnd",waveEnd);t.putBoolean("openSent",openSent);t.putBoolean("midSent",midSent);t.putBoolean("endSent",endSent);
         if(transport!=null)t.putUUID("transport",transport);t.putBoolean("transportEnd",transportEnd);t.putLong("hover",hover);t.putLong("sideEnd",sideEnd);
         ListTag sides=new ListTag();for(int i=0;i<side.size();i++){CompoundTag a=new CompoundTag();a.putInt("n",side.get(i)[0]);a.putInt("tor",side.get(i)[1]);CampaignUnit.vector(a,"p",sidePos.get(i));sides.add(a);}t.put("side",sides);
+        t.putInt("sideKind",sideKind);ListTag ml=new ListTag();for(int i=0;i<mlrs.size();i++){CompoundTag a=new CompoundTag();a.putUUID("u",mlrs.get(i));if(side.isEmpty()&&i<sidePos.size())CampaignUnit.vector(a,"p",sidePos.get(i));ml.add(a);}t.put("mlrs",ml);
         t.putInt("failures",failures);t.putInt("airExtra",airExtra);t.putInt("bomberExtra",bomberExtra);
         ListTag ss=new ListTag();for(SiegeSlot s:slots)ss.add(s.save());t.put("slots",ss);t.putLongArray("ready",ready);
         t.putInt("aceWave",aceWave);t.putInt("formation",formation);t.putLong("nextFormation",nextFormation);t.putBoolean("formationDropped",formationDropped);t.putLong("emptySince",emptySince);t.putLong("repairAt",repairAt);
@@ -81,6 +87,9 @@ public final class CampaignSite {
         s.wave=t.contains("wave",Tag.TAG_INT)?t.getInt("wave"):0;s.phase=t.getInt("phase");s.waveStart=t.getLong("waveStart");s.waveEnd=t.getLong("waveEnd");s.openSent=t.getBoolean("openSent");s.midSent=t.getBoolean("midSent");s.endSent=t.getBoolean("endSent");
         if(t.hasUUID("transport"))s.transport=t.getUUID("transport");s.transportEnd=t.getBoolean("transportEnd");s.hover=t.getLong("hover");s.sideEnd=t.getLong("sideEnd");
         for(Tag a:t.getList("side",Tag.TAG_COMPOUND)){CompoundTag c=(CompoundTag)a;if(s.side.size()<4){s.side.add(new int[]{c.getInt("n"),c.getInt("tor")});s.sidePos.add(CampaignUnit.vector(c,"p"));}}
+        s.sideKind=t.getInt("sideKind")==MLRS?MLRS:RALLY;
+        // MLRS: the launchers and their positions (sidePos, shown like the zones'); no zones then.
+        if(s.side.isEmpty())for(Tag a:t.getList("mlrs",Tag.TAG_COMPOUND)){CompoundTag c=(CompoundTag)a;if(c.hasUUID("u")&&s.mlrs.size()<MLRS_CAP){s.mlrs.add(c.getUUID("u"));s.sidePos.add(CampaignUnit.vector(c,"p"));}}
         s.failures=t.getInt("failures");s.airExtra=t.getInt("airExtra");s.bomberExtra=t.getInt("bomberExtra");
         for(Tag a:t.getList("slots",Tag.TAG_COMPOUND))if(s.slots.size()<16)s.slots.add(SiegeSlot.load((CompoundTag)a));
         long[] r=t.getLongArray("ready");for(int i=0;i<Math.min(r.length,s.ready.length);i++)s.ready[i]=r[i];

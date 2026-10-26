@@ -60,6 +60,7 @@ public final class CampaignKillHud {
             case TOR -> "敌方道尔防空车";
             case GEPARD -> "敌方猎豹防空车";
             case T72 -> "敌方坦克";
+            case SMERCH -> "敌方龙卷风火箭炮";
         };
     }
 

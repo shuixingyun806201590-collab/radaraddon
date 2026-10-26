@@ -18,7 +18,7 @@ public record CampaignKillPacket(byte kind, byte visual, boolean assist, int mon
             case BOMBER -> 1;
             case HELI -> 2;
             case SHIP -> battleship(u.blueprint) ? (byte) 5 : 3;
-            case T72, TOR, GEPARD -> 6;
+            case T72, TOR, GEPARD, SMERCH -> 6;
             default -> 4;
         };
     }

@@ -29,7 +29,7 @@ import java.util.UUID;
 public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEmitter {
     /** Gepard bursts of GEPARD_BURST ticks, then GEPARD_COOL; the rate is CampaignGepardGun.perTick (gepard_rpm). */
     static final int GEPARD_BURST = 30, GEPARD_COOL = 25;
-    static final float GEPARD_SLEW = 7f, T72_SLEW = 1.6f, TOR_SLEW = 4f, AIM_TOLERANCE = 3f;
+    static final float GEPARD_SLEW = 7f, T72_SLEW = 1.6f, TOR_SLEW = 4f, SMERCH_SLEW = 1.2f, AIM_TOLERANCE = 3f;
     static final int T72_RELOAD = 160;
     static final float T72_POWER = 2.5f;
     /** Muzzle heights above the root block (model space, blocks). */
@@ -99,6 +99,7 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
             CampaignKind k = kind();
             if (k == CampaignKind.TOR) torTick(l);
             else if (k == CampaignKind.GEPARD) gepardTick(l);
+            else if (k == CampaignKind.SMERCH) smerchTick(l);
             else t72Tick(l);
         }
         if (syncCool == 0 && (Math.abs(Mth.wrapDegrees(yaw - sentYaw)) > .8f || Math.abs(pitch - sentPitch) > .8f
@@ -132,6 +133,20 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
         CampaignSavedData d = CampaignSavedData.get(l);
         if (unit.hostile != null && d.clock - unit.lastSeen < 100 && unit.lastKnown != null) point(center().add(0, 3, 0), unit.lastKnown, TOR_SLEW);
         else slew(hullYaw(), 0, TOR_SLEW);
+    }
+
+    /** Smerch: the launcher turns to the point its salvo is laid on (CampaignMlrs keeps lastKnown/lastSeen), then back over the cab. */
+    private void smerchTick(ServerLevel l) {
+        CampaignSavedData d = CampaignSavedData.get(l);
+        if (d.clock - unit.lastSeen < CampaignMlrs.AIM_HOLD && unit.lastKnown != null && unit.lastKnown.lengthSqr() > 0) {
+            Vec3 to = unit.lastKnown.subtract(center());
+            slew((float) Math.toDegrees(Math.atan2(to.x, to.z)), 0, SMERCH_SLEW);
+        } else slew(hullYaw(), 0, SMERCH_SLEW);
+    }
+
+    /** CampaignMlrs: a round just left (muzzle flash for the renderer and the thermal picture). */
+    void fired(ServerLevel l) {
+        firedAt = l.getGameTime();
     }
 
     private void gepardTick(ServerLevel l) {
@@ -228,7 +243,7 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
         if (wreck()) return now - wreckAt < WRECK_HOT_TICKS ? 238 : 120;
         if (now - firedAt < 60) return 232;
         CampaignKind k = kind();
-        return k == CampaignKind.TOR ? 188 : k == CampaignKind.GEPARD ? 196 : 204;
+        return k == CampaignKind.TOR ? 188 : k == CampaignKind.GEPARD ? 196 : k == CampaignKind.SMERCH ? 200 : 204;
     }
 
     @Override
@@ -251,7 +266,7 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
 
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition).inflate(6, 0, 6).expandTowards(0, 6, 0);
+        return kind() == CampaignKind.SMERCH ? new AABB(worldPosition).inflate(8, 0, 8).expandTowards(0, 9, 0) : new AABB(worldPosition).inflate(6, 0, 6).expandTowards(0, 6, 0);
     }
 
     @Override
