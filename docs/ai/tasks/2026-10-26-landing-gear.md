@@ -108,4 +108,7 @@
 | 后三点式 | 三点着陆峰值 1.4 g；刹车 0.5 机头下俯 1.5°；偏航 5° 侧倾 1.6° |
 
 ## 附录 C 编译证据
-（见第 6 段）
+- 临时 ForgeGradle 6.0.54 工程（Forge 1.20.1-47.2.0、official 映射、JDK 17.0.21）：Create 0.5.1.j（+ 自带 Flywheel 0.6.11-13 / Registrate）、GeckoLib forge 4.7、VS `valkyrienskies-120-forge:2.3.0-beta.10` + core `1.1.0+cf6990a85d`，全部 `fg.deobf`。
+- 编译对象：`vehicle/wheel/*.java`（全部）、`vs2/VsWheelInducer.java`、`client/LandingGearRenderer.java`、`client/LandingGearGeoModel.java` 原样复制；`RadarAddonMod`（只留两个 BE 字段）、`VsPhysics`、`VS2ReflectionHelper`、`ReflectCache` 用同签名桩。
+- 结果：`gradle compileJava --offline` → BUILD SUCCESSFUL；仅 2 条 GeckoLib `getModelResource/getTextureResource` removal 警告（与现有 `EngineTelegraphGeoRenderer` 相同）。`RadarAddonMod.java`、`ClientSetup.java` 的新增注册行未在此编译（整包 `reobfJar` 交 Grok）。
+- GeckoLib 4.7 `GeoBlockRenderer.rotateBlock`（javap）：NORTH 不转、SOUTH 180、WEST 90、EAST 270（绕 Y）→ 模型 −Z = FACING，与本卡约定一致。
