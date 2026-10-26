@@ -13,7 +13,7 @@ package com.yourname.radaraddon.vehicle.wheel;
 public final class WheelGround {
 	public static final double SPACING = 0.25;
 	public static final double LOOKAHEAD_SECONDS = 0.15;
-	public static final double MAX_AHEAD = 4.0;
+	public static final double MAX_AHEAD = 8.0;
 	/** 两端各向外延伸的水平段长度。 */
 	private static final double END_EXTEND = 50.0;
 	private static final int BISECT_STEPS = 18;

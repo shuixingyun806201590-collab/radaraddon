@@ -1,6 +1,6 @@
 # VS 车轮：别的模组为什么弹跳/穿地/起飞，我们的悬挂怎么做
 
-- 状态：原型 + 离线仿真已过（109 项）；Gradle 编译待验、游戏待验（VW-1）
+- 状态：原型 + 离线仿真已过；VW-1 删掉座椅驾驶、改 Create 驱动 + 红石刹车/转向（[起落架](landing-gear.md)）；游戏待验
 - 适用范围：`vehicle/wheel/`、`vs2/VsWheelInducer`、`VsPhysics.wheelController`；VS 2.3.0-beta.10（core 1.1.0+cf6990a85d）；2026-10-26
 - 检索词：车轮 履带 起落架 悬挂 弹跳 穿地 起飞 Trackwork `ShipForcesInducer` `PoseVel` `setAttachment` 地形条带 台阶辅助
 - 来源：[VW-0 方案卡](../../docs/ai/tasks/2026-10-26-vs-wheels-plan.md)；`tools/ai/test_vs_wheel_sim.py`

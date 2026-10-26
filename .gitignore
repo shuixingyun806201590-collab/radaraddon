@@ -21,6 +21,7 @@
 !/tools/
 !/工作经验/
 !/.cursor/
+!/art/
 
 /tools/*
 !/tools/ai/
@@ -28,6 +29,10 @@
 
 /.cursor/*
 !/.cursor/rules/
+
+# Original art deliverables tracked on this line (other local art/reference folders stay local).
+/art/*
+!/art/landing_gear/
 
 **/.env
 **/mcp.json

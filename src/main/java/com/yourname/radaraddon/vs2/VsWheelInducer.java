@@ -1,8 +1,9 @@
 package com.yourname.radaraddon.vs2;
 
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
+import com.yourname.radaraddon.vehicle.wheel.WheelControlBus;
+import com.yourname.radaraddon.vehicle.wheel.WheelControls;
 import com.yourname.radaraddon.vehicle.wheel.WheelFrame;
-import com.yourname.radaraddon.vehicle.wheel.WheelInput;
 import com.yourname.radaraddon.vehicle.wheel.WheelSpec;
 import com.yourname.radaraddon.vehicle.wheel.WheelStepResult;
 import com.yourname.radaraddon.vehicle.wheel.WheelTuning;
@@ -22,14 +23,15 @@ import org.valkyrienskies.core.api.ships.ShipForcesInducer;
 import org.valkyrienskies.core.api.ships.properties.ShipTransform;
 
 /**
- * 车轮物理（VW-0）：一船一个，挂在 VS 物理线程，每个物理子步按当时位姿算全部车轮的力。顶层类。
+ * 车轮/起落架物理（VW-0/VW-1）：一船一个，挂在 VS 物理线程，每个物理子步按当时位姿算全部车轮的力。顶层类。
  * <p>
  * 只经 {@link VsPhysics#wheelController} 取得。用 {@code setAttachment}（不进存档）挂载：
  * VS 2.3 {@code ShipObjectServer.setAttachment} 放进非持久 attachedData 并加入 forceInducers；
  * 船卸载后消失，方块实体下一 tick 重新挂。
  * <p>
- * 线程：主线程写 {@link #putWheel}/{@link #setInput}（不可变快照）；物理线程只读快照，
- * 只写 {@link #lastState}/{@link #lastResult}（volatile，供主线程采样地形与诊断）。
+ * 线程：主线程写 {@link #putWheel}（不可变快照，含刹车/转向/收放/Create 驱动）；物理线程只读快照，
+ * 只写 {@link #lastState}/{@link #lastResult}/{@link #lastKeys}（volatile，供主线程采样地形、动画与诊断）。
+ * 红石汇总 {@link #bus()} 只在主线程用。我们不做驾驶：没有座椅/油门输入。
  * 船被 QoS / 手动冻结（static）时不施力（VS 也会丢弃 static 船上的力）。
  */
 public final class VsWheelInducer implements ShipForcesInducer {
@@ -38,11 +40,14 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	private final transient ConcurrentHashMap<Long, WheelSpec> wheels = new ConcurrentHashMap<>();
 	private final transient WheelVehicleSolver solver = new WheelVehicleSolver();
-	private transient volatile WheelInput input = WheelInput.NEUTRAL;
+	private final transient WheelControlBus bus = new WheelControlBus();
 	private transient volatile double massHint;
-	private transient volatile long inputTick = Long.MIN_VALUE;
+	private transient volatile long controlTick = Long.MIN_VALUE;
+	private transient volatile WheelControls controls = WheelControls.NONE;
 	private transient volatile WheelBodyState lastState;
 	private transient volatile WheelStepResult lastResult;
+	/** 与 {@link #lastResult} 各数组同序的轮子 key。 */
+	private transient volatile long[] lastKeys = new long[0];
 	private transient Vector3d prevPos;
 	private transient long prevNanos;
 
@@ -79,21 +84,39 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	public void putWheel(WheelSpec spec) { if (spec != null) wheels.put(spec.key(), spec); }
 
-	public void removeWheel(long key) { wheels.remove(key); }
+	public void removeWheel(long key) {
+		wheels.remove(key);
+		bus.remove(key);
+	}
 
 	public int wheelCount() { return wheels.size(); }
 
-	public void setInput(WheelInput in) { input = in == null ? WheelInput.NEUTRAL : in; }
+	public WheelControlBus bus() { return bus; }
 
-	public WheelInput input() { return input; }
+	/** 本 tick 全船红石汇总（每 tick 只算一次，所有轮子读同一份）。 */
+	public WheelControls controls(long gameTime) {
+		if (controlTick != gameTime) {
+			controlTick = gameTime;
+			controls = bus.resolve(gameTime);
+		}
+		return controls;
+	}
 
 	public void setMassHint(double mass) { if (mass > 0 && Double.isFinite(mass)) massHint = mass; }
 
-	/** 每个游戏 tick 只让一只轮子收集驾驶输入。 */
-	public boolean claimInputTick(long gameTime) {
-		if (inputTick == gameTime) return false;
-		inputTick = gameTime;
-		return true;
+	public double massHint() { return massHint; }
+
+	/** 地面防收锁：上一物理步有轮子承重。 */
+	public boolean weightOnWheels() {
+		WheelStepResult r = lastResult;
+		return r != null && r.contacts() > 0;
+	}
+
+	/** 上一物理步里这只轮子在结果数组中的下标；没有返回 −1。 */
+	public int indexOf(long key) {
+		long[] keys = lastKeys;
+		for (int i = 0; i < keys.length; i++) if (keys[i] == key) return i;
+		return -1;
 	}
 
 	@Nullable
@@ -115,7 +138,10 @@ public final class VsWheelInducer implements ShipForcesInducer {
 			lastState = state;
 			WheelSpec[] specs = wheels.values().toArray(new WheelSpec[0]);
 			java.util.Arrays.sort(specs, (a, b) -> Long.compare(a.key(), b.key()));
-			WheelStepResult r = solver.step(state, specs, input, WheelTuning.PHYS_DT, now);
+			WheelStepResult r = solver.step(state, specs, WheelTuning.PHYS_DT, now);
+			long[] keys = new long[specs.length];
+			for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
+			lastKeys = keys;
 			lastResult = r;
 			WheelVec f = r.force(), t = r.torque();
 			if (f.x != 0 || f.y != 0 || f.z != 0) physShip.applyInvariantForce(new Vector3d(f.x, f.y, f.z));

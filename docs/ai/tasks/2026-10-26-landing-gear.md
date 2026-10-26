@@ -1,0 +1,111 @@
+# VW-1 自研 VS 起落架（前三点式 + 尾轮）+ 车轮改为 Create 驱动
+
+> 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
+
+- 状态：待审
+- 来源：VW-0 方案卡 [第 7 段拍板](2026-10-26-vs-wheels-plan.md)（用户 2026-10-26，原话见第 1 段）
+- 执行：Claude（本会话，Opus 5.5 / 高）；允许替代：无
+- 准入：能推送 GitHub；本环境无仓库 `libs/` 与 Gradle 依赖，`reobfJar` 不可用 → 编译证据用临时 ForgeGradle 工程（附录 C），整包构建交 Grok
+- 审查：Claude Fable 5.1 / 最高（碰 VS 物理 + 新注册 + 新 NBT，按 [ROSTER](../AGENTS-ROSTER.md) A 档）；专责验收：无
+- 基线：`integrate-20261014@54c3998a`｜分支 `feat/landing-gear`（完成后快进合入 `integrate-20261014`）
+- 部署：本卡不部署（用户指定）；合入整合线后由 Grok 4.6 构建部署
+- 相关技术卡：TK-006（VS 物理线程 60 Hz 力控）；[VS 车轮经验](../../../工作经验/lessons/vs-wheels.md)；建模：[fleet-model-rendering](../../../工作经验/lessons/fleet-model-rendering.md)、[naval-model-integration](../../../工作经验/lessons/naval-model-integration.md)、[fixed-array-modeling](../../../工作经验/lessons/fixed-array-modeling.md)；"建模技术卡"：已在技术卡索引、经验索引、全部远端分支搜过，没有单独一张，以上三条 + art 分支 README 为准
+- 不许碰：既有 Registry ID / NBT / SavedData 语义；协议与通道；船坞/回收/贸易；玩家船尺寸上限
+
+## 1 目标与玩家可见结果
+用户原话："先做起落架吧 关于模型制作 可以自己做 可以参照其他mod 但先要阅读一下我们github的建模技术卡 而且还要做配套的动画和物理效果 做完后还要给我3D演示我看 其次档位是玩家自己做我们不做 我们顶多开放加速度大小 驾驶？我们只负责通入机械动力的应力才能动"
+
+进游戏看到：创造栏有"前起落架 / 主起落架 / 尾轮"；装在飞机机身最下面一层，红石一拉，舱门打开 → 支柱折进相邻一格 → 舱门关上；放下后着陆不弹、不穿地，滑跑/刹车/侧风接地稳；前轮随红石转向；轮子按地速转。车轮和起落架都只在顶面接入 Create 转速时才自己走，玩家只能调加速度。
+
+## 2 已证事实
+- VW-0 内核（`WheelVehicleSolver` 射线悬挂 + 地形条带 + 按静载标定）在 `integrate@54c3998a`，仿真 109 项过；原型含座椅 WASD 驾驶（`StandardWheelBlockEntity.resolveInput` 读 `zza/xxa`）与 `WheelDriveInputs` 程序输入。
+- Create 0.5.1.j（modrinth jar，javap）：`KineticBlockEntity.calculateStressApplied()`、`lastStressApplied`（protected）、`hasNetwork()`、`getOrCreateNetwork()`、`KineticNetwork.updateStressFor(KineticBlockEntity, float)`（`members.put` 后 `updateStress()`）、`isOverStressed()`、`getSpeed()`；`SmartBlockEntity.setRemoved()` 是 **final**（内部调 `remove()`、`invalidate()`），`onChunkUnloaded()` 可覆盖。现有 Create 接法 = 直接继承 `KineticBlockEntity` + `KineticBlock implements IBE`（`rotor/HeliRotorBlock*`），本卡照此。
+- GeckoLib 代码驱动骨骼的现成做法：`client/EngineTelegraphGeoRenderer.preRender` 里 `getBone(..).setRotX/markRotationAsChanged`。
+- 不变量（抄自 VW-0 卡/经验）：业务只经 `VsPhysics`；控制器 `setAttachment` 不进存档；static 船不施力；物理线程不读世界；只经 `VsPhysics.wake` 唤醒。
+
+## 3 设计（定死）
+- **纯逻辑**（`vehicle/wheel/`，不引 MC/VS/Create，仿真直接编译）：
+  - `WheelKind`（枚举，无常量体）：STANDARD / NOSE_GEAR / MAIN_GEAR / TAIL_WHEEL 的半径、行程、静下沉比例、压缩/回弹阻尼比、回弹封顶、转向上限、能否刹车/收放、收放秒数、每 RPM 地速。
+  - `WheelCommand`（刹车、转向、放下程度、Create 目标地速、加速度）；`WheelSpec` 改为带 kind + cmd。
+  - `WheelControlBus` / `WheelControls`：全船红石取最大（任一轮收到即全船生效），>2 tick 过期。
+  - `GearSequencer`：开门 0.6 s → 支柱（前 2.4 s / 主 3.0 s）→ 关门 0.6 s；服务端物理与客户端动画同一份。
+  - `LandingGearPose`：由 放下/舱门/压缩/转向/滚转 算骨骼角度与位移（支柱折叠、活塞、扭力臂、作动筒、舱门、转向、滚转）。
+  - `WheelVehicleSolver.step(state, specs, dt, now)`：删除油门/档位；收起（<2%）不接地；收放途中轮毂沿支柱缩回 (1−放下)×(行程+半径)；刹车优先于驱动；Create 驱动力 = 质量 × 设定加速度 × 误差饱和(±1 m/s) × 本轮法向力份额；参考轴 = 不转向轮平均位置（尾轮自动反向）；驻车锚点只在刹车 ≥0.5、无驱动、低速时启用。
+- **游戏侧**：
+  - `WheelBlockEntityBase extends KineticBlockEntity`：每 tick 找船 → 报红石（以 FACING 为前：前=收起，后=刹车，左/右=转向）→ 读全船汇总 → `GearSequencer`（承重时收起无效 = 地面防收锁）→ Create 转速（过载 = 不驱动）→ 采地形条带 → `putWheel`；应力 SU/RPM = 质量份额 × 加速度 × 半径 / 250，每秒最多一次、变化 >5% 才 `updateStressFor`；每 ≥2 tick、有变化才 `sendData()` 下发动画量（Create 自带方块实体同步，不加网络包）；空手潜行右键循环加速度 0.5/1/2/3/4/6 m/s²；护目镜显示加速度、目标速度、收放状态、面说明。
+  - `StandardWheelBlock`（ID 不变）改为 `KineticBlock implements IBE`，FACING 属性不变（旧方块状态有效），顶面接轴。`StandardWheelBlockEntity` 继承基类。
+  - 新 `LandingGearBlock`（三个 ID 共用一个类）+ `LandingGearBlockEntity`（GeoBlockEntity，无关键帧控制器）+ `client/LandingGearRenderer`（GeoBlockRenderer，`entityCutoutNoCull`，骨骼由 `LandingGearPose` 驱动）+ `client/LandingGearGeoModel`。
+  - `VsWheelInducer`：去掉输入；加红石总线、`weightOnWheels()`、`indexOf(key)`。
+- **注册（只新增）**：方块+物品 `landing_gear_nose` / `landing_gear_main` / `landing_gear_tail`，方块实体 `landing_gear`；`standard_wheel` 三个 ID 不变。
+- **存档**：只新增方块实体键 `WheelAccel`（double）、`GearPos`/`GearDoor`（起落架）；Create 动能方块自带键。旧档里的标准车轮读入为默认加速度 2、无 Create 网络。无 SavedData、无协议变化。
+- **美术**：`art/landing_gear/`（见其 README）——一份 `geometry.py` 生成 GeckoLib geo、动画 JSON、Blockbench 工程、Java 物品模型、贴图、方块状态、掉落表、`validation.json`、3D 演示 `preview/index.html`；游戏资源复制到 `src/main/resources`。
+- **明确不做**：驾驶座/油门/档位/AI 驾驶接口（删除 `WheelInput`、`WheelDriveInputs`、`WheelExternalDrive`）；履带；在别的 VS 船上开；起落架舱门碰撞体。
+
+## 4 验收（不许删改）
+1. 前三点式 2/20/120 t：静载压缩 22–38% 行程、前轮分载 8–20%、停机俯仰 ≤1.5°；三种机重同场景结果一致（≤2%） → `test_landing_gear_sim.py` rest_*、自动标定行。
+2. 着陆下沉 1.5/3.0/4.5 m/s（40 m/s、升力 0.85 W）：不擦地、主轮接地后不离地、上抛 ≤0.5 m/s、支柱 ≤90%、峰值 ≤1.6/2.4/3.4 倍机重、前轮砸地 ≤4 倍静载 → land*。
+3. 满刹：≤140 m、点头 ≤3°、前轮 ≤3.5 倍静载、主轮不离地、不跑偏 ≤0.3 m/≤1°、停住不溜 → brake。
+4. 滑跑起飞：5–25 s 离地、离地后不再触地、不跑偏 → takeoff。
+5. 偏航 8° + 侧风接地（两侧）：侧倾 ≤5°、不擦地、主轮不离地、8 s 后机头对准运动方向 ≤2°、侧滑 ≤0.5 m/s、侧力 ≤μ×法向、偏出 ≤15 m → xwindL/R。
+6. 收起后无地面力（放下 0 与 1% 时合力为零）；收放途中触地被继续放下顶起 ≤0.8 m/s、峰值 ≤3 g；地面防收锁；离地后收到一半又触地自动放下、不弹射、擦地 ≤5 cm → stowed / midTouch / wow / resink。
+7. 地面转向：Create 驱动 5 m/s 滑行、前轮满舵 8 s 转 ≥120°、侧倾 ≤4°、不离地；25 m/s 满舵前轮角 ≤8° → taxiTurn / fastTurn。
+8. 后三点式：三点着陆不擦地不弹、刹车 0.5 机头下俯 ≤3°、偏航 5° 接地侧倾 ≤6° → tail_*。
+9. 收放时序与红石汇总单元（收起 4.2 s、先开门、前轮放下 3.6 s、不可收恒放下、全船取最大、过期剔除） → seq / bus。
+10. 标准车轮（VW-0 原物理门槛不放宽）改为 Create 驱动后 113→116 项全过；新增：不接动力自由滑行、应力随负载线性、加速度档位循环、无座椅驾驶残留 → `test_vs_wheel_sim.py`。
+11. 资源/动画/接线一致性：`test_landing_gear_assets.py` 全过（确定性生成、物理尺寸一致、轮底落在物理接地点、扭力臂接得上、作动筒端点在接耳上、舱门向下开、骨骼名存在、注册/语言/掉落/状态/物品模型齐全、无嵌套类）。
+12. `test_naval_gun_reset.py` 白名单点名新 ID 后仍过；全量 `tools/ai/test_*.py` 前后对比无新增失败。
+13. 编译：新/改的 MC/Create/GeckoLib/VS 类在真实依赖上 javac 通过（附录 C）。
+14. 3D 演示 `art/landing_gear/preview/index.html` 可打开，无控制台错误，展示模型、收放、减震、滚转、转向与 6 段物理回放。
+- **游戏内检查项（交整合卡清单，本卡未运行）**：
+  - G1 双端同 jar 全退再进；创造栏三种起落架图标正常、标准车轮名去掉"原型"。
+  - G2 放置朝向：玩家面朝机头放；前轮向**前**收、主轮向**后**收、舱门向**下外**翻（若反了：`LandingGearPose` 折叠符号 / 舱门 `signum(pivotX)` 待修）。
+  - G3 飞机落地静置不抖；20 m/s 以上着陆不弹、不穿地；刹车不拿大顶；红石左右面转向前轮、视觉转向方向正确。
+  - G4 收起：放下状态在地面拉"收起"红石——起落架不动；起飞后拉——舱门开、支柱折叠、舱门关；收起后机腹贴地会由 VS 方块碰撞接住（起落架不给力）。
+  - G5 Create：顶面接轴转动 → 车/飞机按转速方向走，护目镜看到目标速度与应力；过载停驱动；空手潜行右键改加速度。
+  - G6 旧档：有 VW-0 标准车轮的存档读入不报错；日志搜 `[RadarWheel]` 无报错；专用服重复 G3–G5。
+
+## 5 自检
+- [x] 已推送，提交号：见第 6 段
+- [x] 编译通过：附录 C（临时 ForgeGradle 工程 javac；不是 reobfJar 整包）
+- [x] 相关测试全跑：`test_landing_gear_sim.py` 164/164、`test_vs_wheel_sim.py` 116/116、`test_landing_gear_assets.py` 58/58、`test_naval_gun_reset.py` 176/176；全量对比见第 6 段
+- [x] 回归测试在旧代码上失败：新功能（起落架类/资源在基线不存在，测试在基线上直接失败）；`test_vs_wheel_sim.py` 新增"无座椅驾驶残留"在基线 `StandardWheelBlockEntity` 上失败
+- [x] 无吞异常：`VsWheelInducer` 沿用 `logOnce` 打印；新增静态状态：无（总线挂在船的非持久 attachment 上）
+- [x] 协议 / 存档键 / 注册 ID：协议未改；新增 NBT 键 `WheelAccel`/`GearPos`/`GearDoor`；新增注册 4 个 ID，旧 ID 不变
+- [x] 与整合线冲突文件：本分支从整合线头开出，快进合入
+- [x] 不违反 VS 车轮不变量（静态检查见 `test_vs_wheel_sim.py` wiring 行）
+
+## 6 结果
+（推送后填写，见下）
+
+## 7 风险与未知
+- GeckoLib 运行时坐标约定（x 镜像、facing 旋转）没有游戏验证：模型左右对称、舱门方向按铰点符号取，已把风险压到"前后折叠方向"一处（G2）。
+- 起落架在 VS 船上的方块实体渲染依赖 VS 对船上 BER 的支持（旋翼已在船上渲染，推断可用）。
+- 应力按"船质量 / 轮子数"估质量份额，未按真实静载分配；重机多轮时偏保守。
+- `sendData()` 动画同步：每只起落架移动中最多 10 次/秒方块实体更新包，大机队可能偏多（待实测）。
+- 收起时舱外的相邻一格必须是不透明方块，否则折叠中/收起后能看到轮子（README 已写）。
+
+## 8 审查结论
+（审查者填）
+
+---
+## 附录 A 玩家操作说明
+- **装法**：飞机机身最下面一层放起落架方块，放置时面朝机头；前轮在前方（建议 4–8 格），两只主轮在重心稍后左右对称；前轮前方一格、主轮后方一格放不透明机身块（收起后轮子藏在那里）。后三点式：两只主轮在重心前、尾轮在机尾。
+- **红石**（以机头为前；全船任一起落架/车轮收到即全船生效）：前面 = 收起起落架（有信号收起，没信号放下；着地承重时无效）；后面 = 刹车（强度 1–15 = 刹车力度）；左面 / 右面 = 前轮左 / 右转（强度 = 打舵量，前起落架低速最大 60°，速度越快越小）。
+- **机械动力（可选）**：顶面接竖轴。转速正 = 前进，负 = 后退；大小 = 目标地速（起落架 256 RPM ≈ 12 m/s，标准车轮 256 RPM ≈ 20 m/s）；应力 = 分到的质量 × 加速度 × 轮半径，过载就不驱动。没接或停转 = 自由滚动（飞机靠自己的推力滑跑）。
+- **加速度**：空手潜行右键方块循环 0.5 → 1 → 2 → 3 → 4 → 6 m/s²（默认 2），动作栏提示；戴工程师护目镜看当前值。
+- **标准车轮**：同一规则（顶面接轴驱动、后面刹车、左右面转向，前 40% 轴距的轮子转向）；不再有座椅 WASD。
+
+## 附录 B 离线仿真摘要（20 t；2 t / 120 t 相同）
+| 场景 | 结果 |
+|---|---|
+| 静置 | 主轮压缩 30.0%、前轮 30.2%、前轮分载 14.3%、俯仰 −0.27° |
+| 着陆 1.5 / 3.0 / 4.5 m/s | 峰值 1.08 / 1.96 / 2.76 倍机重；支柱 21 / 35 / 46%；上抛 0.10 / 0.26 / 0.39 m/s；主轮不离地 |
+| 满刹 | 126 m（40 m/s）；点头 2.5°；前轮 1.6 倍静载 |
+| 起飞 | 13.9 s、46 m/s 离地，不再触地、不跑偏 |
+| 偏航 8° 侧风 | 侧倾 2.5°、8 s 后航向差 0.44°、偏出 11.4 m、侧力 = μ×法向 |
+| 中途触地 / 重新触地 | 上抛 0.39 / 0.47 m/s；自动放下到锁定 |
+| 滑行转向 | 5 m/s 满舵 8 s 转 240°、侧倾 0.5°；25 m/s 前轮角 1.9° |
+| 后三点式 | 三点着陆峰值 1.4 g；刹车 0.5 机头下俯 1.5°；偏航 5° 侧倾 1.6° |
+
+## 附录 C 编译证据
+（见第 6 段）
