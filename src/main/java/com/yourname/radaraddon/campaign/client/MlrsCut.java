@@ -22,7 +22,7 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  * <li>our drone's white-hot thermal from high off: the battery in its own smoke, the reticle slewing across, amber brackets locking
  * on all three launchers (TGT 01-03, TARGETS MARKED).</li>
  * </ol>
- * The trucks and rockets are flat cel-shaded meshes (the strike cut's style: a tube is one hull per section pair, a highlight where the
+ * The trucks and rockets are CutMesh flat cel-shaded meshes (the strike cut's style: a tube is one hull per section pair, a highlight where the
  * light falls, a warm rim; depth-sorted). Top-level class; no lambdas on the render path.
  */
 final class MlrsCut {
@@ -31,27 +31,22 @@ final class MlrsCut {
     /** The battery: x, z (m), heading (rad, from +z toward +x), first round (s), interval (s). */
     static final double[][] LAUNCHERS = {{4, 24, .95, .55, .2}, {-15.5, 61.6, .93, 3.9, .16}, {-2.9, -17.7, .97, 4.15, .15}};
     static final int CHASE = 3;   // which of the near launcher's rounds the camera rides with in shot 2
-    static final double[] LIGHT = unit(-.45, .3, .78);   // the afterglow, low in the west
+    static final double[] LIGHT = CutMesh.unit(-.45, .3, .78);   // the afterglow, low in the west
     static final double[] THERM_LIGHT = {0, 1, 0};
     static final int GRN = 0, GRND = 1, TYRE = 2, HUB = 3, GLASS = 4, TUBE = 5, MOUTH = 6, RK = 7, RKD = 8, LAMP = 9;
     static final int[][] NIGHT = {{0x0C100A, 0x2C3424}, {0x080A07, 0x1C2218}, {0x050606, 0x141616}, {0x10140C, 0x2A3020}, {0x06080A, 0x1C2834},
             {0x0A0E08, 0x262E1E}, {0x020202, 0x040404}, {0x3A3C34, 0xA8A690}, {0x1A1C18, 0x4C4E44}, {0x2A2618, 0x6A6448}};
     static final int[][] THERM = {{0x6A6E6E, 0x8E9292}, {0x7A7E7E, 0x9EA2A2}, {0x8A8E8E, 0xA8ACAC}, {0x9A9E9E, 0xBABEBE}, {0x4A4E4E, 0x5A5E5E},
             {0x9A9E9E, 0xC8CCCC}, {0xE8ECEC, 0xFFFFFF}, {0xD8DCDC, 0xFFFFFF}, {0xB8BCBC, 0xE0E4E4}, {0xC8CCCC, 0xFFFFFF}};
-    static final int RIM = 0xFFD0A0;
-    static final double[][] RZ = {{0, -1, 0}, {1, 0, 0}, {0, 0, 1}};   // a body of revolution along a, turned to lie along b (a wheel on its axle)
+        static final double[][] RZ = {{0, -1, 0}, {1, 0, 0}, {0, 0, 1}};   // a body of revolution along a, turned to lie along b (a wheel on its axle)
     static final double ELEV = Math.toRadians(50);   // the pack's elevation in the cut
     static final double[][] RP = {{Math.cos(ELEV), 0, -Math.sin(ELEV)}, {0, 1, 0}, {Math.sin(ELEV), 0, Math.cos(ELEV)}};
     static final double[] PIV = {-4.9, 0, 2.2};   // the pack's trunnions at the rear
     static final double[] ROWS = {.32, .74, 1.16}, COLS = {-.63, -.21, .21, .63};
     static final double PL = 7.8;   // the pack's length (m)
     static final int[][] ORDER = {{2, 0}, {2, 3}, {2, 1}, {2, 2}, {1, 0}, {1, 3}, {1, 1}, {1, 2}, {0, 0}, {0, 3}, {0, 1}, {0, 2}};   // top row first, outside in
-    static final MlrsPart[] SMERCH = smerch(), ROCKET = rocketMesh();
+    static final CutPart[] SMERCH = smerch(), ROCKET = rocketMesh();
     static final double F = ContestHud.ZONE_F;
-
-    // the frame being drawn (render thread only)
-    private static double[] cam;
-    private static double pcx, pcy;
 
     private MlrsCut() {}
 
@@ -64,9 +59,8 @@ final class MlrsCut {
         int shot = t < CUTS[0] ? 0 : t < CUTS[1] ? 1 : 2;
         boolean therm = shot == 2;
         float al = (float) ContestHud.flicker(t, D - .4, D);
-        cam = camAt(t);
-        pcx = cx;
-        pcy = mid;
+        double[] cam = camAt(t);
+        CutMesh.lens(cam, cx, mid);
         double fz = cam[5];
         double amp = shot == 1 ? .5 : .08;   // the chase rattles; every round kicks the picture, the near launcher's hardest
         if (shot == 0) for (int k = 0; k < 12; k++) { double a = t - LAUNCHERS[0][3] - k * LAUNCHERS[0][4]; if (a > 0 && a < .4) amp += 2.2 * Math.exp(-a / .07); }
@@ -84,7 +78,7 @@ final class MlrsCut {
         if (!therm) {
             // night falling: a last red band low in the west, deep blue above
             c.fill(ContestHud.rect(cx - 300, hz - 3000, 600, 3000), 0x05080F, 1f);
-            grad(c, cx - 300, hz - 200 * fz, 600, 200 * fz, new double[]{0, .6, .88, 1}, new int[]{0x05080F, 0x0E1426, 0x3A2234, 0xA8482A});
+            CutMesh.grad(c, cx - 300, hz - 200 * fz, 600, 200 * fz, new double[]{0, .6, .88, 1}, new int[]{0x05080F, 0x0E1426, 0x3A2234, 0xA8482A});
             for (int i = 0; i < 40; i++) {   // the first stars
                 double[] q = pr(cam[0] + (ContestHud.fHash(i + 40) - .5) * 20000, 800 + 4000 * ContestHud.fHash(i + 50), cam[2] + 9000);
                 if (q[2] > 0 && q[1] < hz - 30) c.fill(ThreatCanvas.circle(q[0], q[1], .5, .5), 0xC8D0E0, (float) (.5 * ContestHud.fHash(i + 60)));
@@ -97,7 +91,7 @@ final class MlrsCut {
                 prevT = qt;
                 prevB = qb;
             }
-            grad(c, cx - 300, hz, 600, 120 * fz, new double[]{0, .4, 1}, new int[]{0x1A1418, 0x0C0C0C, 0x060606});
+            CutMesh.grad(c, cx - 300, hz, 600, 120 * fz, new double[]{0, .4, 1}, new int[]{0x1A1418, 0x0C0C0C, 0x060606});
             c.fill(ContestHud.rect(cx - 300, hz + 120 * fz - .3, 600, 1200), 0x060606, 1f);
             if (shot == 1) for (int i = 0; i < 26; i++) field(c, i, 1400, 90, 200, 25, 40, 15, i % 3 == 0 ? 0x100F0E : i % 3 == 1 ? 0x141210 : 0x0A0A09);   // the fields far below
         } else {
@@ -117,7 +111,7 @@ final class MlrsCut {
             if (q[2] < 2) continue;
             double fl = flash(i, t), r = Math.min(600, (therm ? 14 : 45) * F * fz / q[2]);
             if (therm) { if (t > L[3]) soft(c, q[0], q[1], r, 0x8A8E8E, .6); }
-            else if (fl > .02) for (int k = 1; k <= 6; k++) disc(c, q[0], q[1], r * k / 6, 0xFFA046, (float) (.7 * fl / 6));
+            else if (fl > .02) for (int k = 1; k <= 6; k++) CutMesh.disc(c, q[0], q[1], r * k / 6, 0xFFA046, (float) (.7 * fl / 6));
         }
         if (!therm) for (int i = 0; i < 260; i++) {   // grass tufts, lit by the flashes
             double gx = (ContestHud.fHash(i + 700) - .5) * 160, gz = -40 + 160 * ContestHud.fHash(i + 800);
@@ -223,7 +217,7 @@ final class MlrsCut {
     private static void launcher(ThreatCanvas c, int i, double t, boolean therm, double fz) {
         double[] L = LAUNCHERS[i], fr = frame(i);
         double fl = flash(i, t);
-        mesh(c, new double[]{fr[0], fr[1], fr[2]}, new double[]{fr[3], fr[4], fr[5]}, new double[]{0, 1, 0}, SMERCH, therm ? THERM_LIGHT : LIGHT, therm ? THERM : lit(NIGHT, fl));
+        CutMesh.mesh(c, new double[]{fr[0], fr[1], fr[2]}, new double[]{fr[3], fr[4], fr[5]}, new double[]{0, 1, 0}, SMERCH, therm ? THERM_LIGHT : LIGHT, therm ? THERM : lit(NIGHT, fl), 0, 0);
         if (therm) {
             double[] e = local(i, 5.2, 0, 1.8), q = pr(e[0], e[1], e[2]);
             if (q[2] > 1) soft(c, q[0], q[1], 2.2 * F * fz / q[2], 0xFFFFFF, .8);   // the engine, white-hot
@@ -238,7 +232,7 @@ final class MlrsCut {
                 if (q[2] <= 1) continue;
                 double kz = F * fz / q[2];
                 soft(c, q[0], q[1], Math.min(36, 1.5 * kz), therm ? 0xFFFFFF : 0xFF8A30, .9 * e);
-                disc(c, q[0], q[1], Math.min(8, .45 * kz), 0xFFF6DC, (float) e);
+                CutMesh.disc(c, q[0], q[1], Math.min(8, .45 * kz), 0xFFF6DC, (float) e);
             }
         }
     }
@@ -270,19 +264,19 @@ final class MlrsCut {
         }
         if (qn[2] > 1.2 && Math.hypot(qn[0] - qt[0], qn[1] - qt[1]) > 12) {   // close enough to see it whole, lit by its own flame
             double[] up0 = Math.abs(d[1]) < .9 ? new double[]{0, 1, 0} : new double[]{1, 0, 0};
-            double[] sv = unit(d[1] * up0[2] - d[2] * up0[1], d[2] * up0[0] - d[0] * up0[2], d[0] * up0[1] - d[1] * up0[0]);
+            double[] sv = CutMesh.unit(d[1] * up0[2] - d[2] * up0[1], d[2] * up0[0] - d[0] * up0[2], d[0] * up0[1] - d[1] * up0[0]);
             double[] uv = {sv[1] * d[2] - sv[2] * d[1], sv[2] * d[0] - sv[0] * d[2], sv[0] * d[1] - sv[1] * d[0]};
-            double tx = cam[0] - nose[0], ty = cam[1] - nose[1], tz = cam[2] - nose[2], tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+            double tx = CutMesh.cam[0] - nose[0], ty = CutMesh.cam[1] - nose[1], tz = CutMesh.cam[2] - nose[2], tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
             double[] lr = {-.5 * d[0] + .85 * tx / tl, -.5 * d[1] + .85 * ty / tl, -.5 * d[2] + .85 * tz / tl};
-            mesh(c, nose, d, uv, ROCKET, therm ? THERM_LIGHT : lr, therm ? THERM : lit(NIGHT, .6));
+            CutMesh.mesh(c, nose, d, uv, ROCKET, therm ? THERM_LIGHT : lr, therm ? THERM : lit(NIGHT, .6), 0, 0);
         } else if (qn[2] > 1.2) c.line(qt[0], qt[1], qn[0], qn[1], Math.min(4, Math.max(.5, .3 * kz)), therm ? 0xFFFFFF : 0x3A3630, 1f);
-        disc(c, qt[0], qt[1], Math.min(4, Math.max(.8, .25 * kz)), 0xFFFAF0, 1f);
+        CutMesh.disc(c, qt[0], qt[1], Math.min(4, Math.max(.8, .25 * kz)), 0xFFFAF0, 1f);
     }
 
     /** The motor's flame: a tapered tongue out of the nozzle, flickering, white at the core. */
     private static void flame(ThreatCanvas c, double[] tail, double[] d, double t, int k, boolean therm) {
-        double tx = cam[0] - tail[0], ty = cam[1] - tail[1], tz = cam[2] - tail[2];
-        double[] sv = unit(d[1] * tz - d[2] * ty, d[2] * tx - d[0] * tz, d[0] * ty - d[1] * tx);
+        double tx = CutMesh.cam[0] - tail[0], ty = CutMesh.cam[1] - tail[1], tz = CutMesh.cam[2] - tail[2];
+        double[] sv = CutMesh.unit(d[1] * tz - d[2] * ty, d[2] * tx - d[0] * tz, d[0] * ty - d[1] * tx);
         double len0 = 13 + 2 * Math.sin(t * 37 + k);
         double[][] layers = {{len0, .75, therm ? 0xD8DCDC : 0xFF7A28, .55}, {len0 * .62, .42, therm ? 0xFFFFFF : 0xFFB050, .85}, {len0 * .3, .2, 0xFFF8E4, 1}};
         double[][] at = {{0, .5}, {.18, 1}, {.55, .6}, {1, 0}, {.55, -.6}, {.18, -1}, {0, -.5}};   // {along, across} as fractions of the layer's length and width
@@ -401,159 +395,7 @@ final class MlrsCut {
         return new double[]{x, y, z, Math.toDegrees(Math.atan2(dx, dz)), Math.toDegrees(Math.atan2(dyy, Math.hypot(dx, dz))) + Math.toDegrees(Math.atan(dy / (F * zoom))), zoom};
     }
 
-    private static double[] pr(double x, double y, double z) { return ContestHud.frontProj(cam, pcx, pcy, x, y, z); }
-
-    /* ---------------- the mesh painter ---------------- */
-
-    /**
-     * One body at P (nose f, up up) in the cut's flat style: each part's sections and tiles in one flat tone, a cel highlight where
-     * the light falls and the lens sees it, depth-sorted; the silhouette nudged toward the light in a warm rim under it.
-     */
-    static void mesh(ThreatCanvas c, double[] P, double[] f, double[] up, MlrsPart[] parts, double[] light, int[][] pal) {
-        double[] c0 = pr(P[0], P[1], P[2]);
-        if (c0[2] < 2) return;
-        double[] s = {f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]};
-        double kz = F * cam[5] / c0[2];
-        int nk = kz > 2.5 ? 16 : 10;
-        List<double[]> polys = new ArrayList<>();
-        List<double[]> keys = new ArrayList<>();   // {depth, colour}
-        for (MlrsPart pt : parts) {
-            int base = ContestHud.mix(pal[pt.col][0], pal[pt.col][1], .42), hi = pal[pt.col][1];
-            for (int side = pt.mir ? -1 : 1; side <= 1; side += 2) {
-                if (pt.tube != null) {
-                    int ns = pt.tube.length;
-                    double[][] wx = new double[ns][], nx = new double[ns][], sx = new double[ns][];   // per section: world points, normals, screen {x, y, depth}
-                    for (int i = 0; i < ns; i++) {
-                        double[] st = pt.tube[i];
-                        double bb = st.length > 4 ? st[4] : 0;
-                        wx[i] = new double[3 * nk];
-                        nx[i] = new double[3 * nk];
-                        sx[i] = new double[3 * nk];
-                        for (int k = 0; k < nk; k++) {
-                            double q = k * Math.PI * 2 / nk, cq = Math.cos(q), sq = Math.sin(q);
-                            double[] w = world(P, f, s, up, xf(pt, side, st[0], bb + st[1] * cq, st[3] + st[2] * sq, true));
-                            double[] n = dir(f, s, up, xf(pt, side, 0, cq / Math.max(.05, st[1]), sq / Math.max(.05, st[2]), false));
-                            double[] p = pr(w[0], w[1], w[2]);
-                            System.arraycopy(w, 0, wx[i], 3 * k, 3);
-                            System.arraycopy(n, 0, nx[i], 3 * k, 3);
-                            System.arraycopy(p, 0, sx[i], 3 * k, 3);
-                        }
-                    }
-                    double ds = 0;
-                    int dn = 0;
-                    List<double[]> body = new ArrayList<>(), lit = new ArrayList<>();
-                    for (int i = 0; i + 1 < ns; i++) {   // one hull per section pair; the whole body is one depth (no seams, nothing slips between)
-                        boolean near = false;
-                        for (int k = 0; k < nk && !near; k++) near = sx[i][3 * k + 2] < .8 || sx[i + 1][3 * k + 2] < .8;
-                        if (near) continue;
-                        double[] all = new double[4 * nk], hp = new double[4 * nk];
-                        int nh = 0;
-                        for (int r = 0; r < 2; r++) for (int k = 0; k < nk; k++) {
-                            double[] S = sx[i + r], N = nx[i + r], Wp = wx[i + r];
-                            all[2 * (r * nk + k)] = S[3 * k];
-                            all[2 * (r * nk + k) + 1] = S[3 * k + 1];
-                            ds += S[3 * k + 2];
-                            dn++;
-                            if (dot(N, 3 * k, light) > .2 && sees(N, 3 * k, Wp)) { hp[nh++] = S[3 * k]; hp[nh++] = S[3 * k + 1]; }
-                        }
-                        body.add(ContestHud.frontHull(all));
-                        if (nh >= 6) lit.add(ContestHud.frontHull(java.util.Arrays.copyOf(hp, nh)));
-                    }
-                    if (dn > 0) {
-                        double dep = ds / dn + pt.bias;
-                        for (double[] p : body) { polys.add(p); keys.add(new double[]{dep, base}); }
-                        for (double[] p : lit) { polys.add(p); keys.add(new double[]{dep - 1e-3, hi}); }
-                    }
-                    for (int end = 0; end < 2; end++) {   // an open tube mouth or a hub
-                        int cap = end == 0 ? pt.cap0 : pt.cap1, ri = end == 0 ? 0 : ns - 1;
-                        if (cap < 0) continue;
-                        double[] cn = dir(f, s, up, xf(pt, side, end == 0 ? 1 : -1, 0, 0, false));
-                        if (!sees(cn, 0, wx[ri])) continue;
-                        double[] ring = new double[2 * nk];
-                        double dep = 0;
-                        boolean near = false;
-                        for (int k = 0; k < nk; k++) { ring[2 * k] = sx[ri][3 * k]; ring[2 * k + 1] = sx[ri][3 * k + 1]; dep += sx[ri][3 * k + 2]; near |= sx[ri][3 * k + 2] < .8; }
-                        if (near) continue;
-                        polys.add(ring);
-                        keys.add(new double[]{dep / nk + pt.bias - 2e-3, pal[cap][0]});
-                    }
-                } else {
-                    double[][] gl = new double[4][], gw = new double[4][];
-                    double[] q = new double[8];
-                    double dep = 0;
-                    boolean near = false;
-                    for (int m = 0; m < 4; m++) {
-                        gl[m] = xf(pt, side, pt.flat[m][0], pt.flat[m][1], pt.flat[m][2], true);
-                        gw[m] = world(P, f, s, up, gl[m]);
-                        double[] p = pr(gw[m][0], gw[m][1], gw[m][2]);
-                        q[2 * m] = p[0];
-                        q[2 * m + 1] = p[1];
-                        dep += p[2];
-                        near |= p[2] < .8;
-                    }
-                    if (near) continue;
-                    double ax = gl[2][0] - gl[0][0], ay = gl[2][1] - gl[0][1], az = gl[2][2] - gl[0][2], bx = gl[3][0] - gl[1][0], by = gl[3][1] - gl[1][1], bz = gl[3][2] - gl[1][2];
-                    double[] nw = dir(f, s, up, new double[]{ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx});
-                    double[] ctr = {(gw[0][0] + gw[1][0] + gw[2][0] + gw[3][0]) / 4, (gw[0][1] + gw[1][1] + gw[2][1] + gw[3][1]) / 4, (gw[0][2] + gw[1][2] + gw[2][2] + gw[3][2]) / 4};
-                    if (!sees(nw, 0, ctr)) { nw[0] = -nw[0]; nw[1] = -nw[1]; nw[2] = -nw[2]; }   // a thin surface shows either face
-                    polys.add(q);
-                    keys.add(new double[]{dep / 4 + pt.bias, dot(nw, 0, light) > .2 ? hi : base});
-                }
-            }
-        }
-        int n = polys.size();
-        int[] idx = new int[n];
-        for (int i = 0; i < n; i++) {   // far to near (insertion sort: a few hundred tiles, no comparator class on the render path)
-            int j = i;
-            double di = keys.get(i)[0];
-            while (j > 0 && keys.get(idx[j - 1])[0] < di) { idx[j] = idx[j - 1]; j--; }
-            idx[j] = i;
-        }
-        double[] sp = pr(P[0] + light[0] * 4, P[1] + light[1] * 4, P[2] + light[2] * 4);
-        if (sp[2] > .8) {   // the rim: the whole silhouette nudged toward the light in a warm tone, under the body
-            double dx = sp[0] - c0[0], dy = sp[1] - c0[1], dl = Math.hypot(dx, dy), o = Math.min(1.6, Math.max(.4, .05 * kz));
-            if (dl < 1e-9) dl = 1;
-            c.push();
-            c.translate(dx / dl * o, dy / dl * o);
-            for (int i = 0; i < n; i++) c.fill(polys.get(idx[i]), RIM, .5f);
-            c.pop();
-        }
-        for (int i = 0; i < n; i++) c.fill(polys.get(idx[i]), (int) keys.get(idx[i])[1], 1f);
-    }
-
-    /** A part's point (or direction) in the body frame: turned and moved, then mirrored across b = 0. */
-    private static double[] xf(MlrsPart pt, int side, double a, double b, double cc, boolean point) {
-        double x = a, y = b, z = cc;
-        if (pt.r != null) {
-            double[][] R = pt.r;
-            x = R[0][0] * a + R[0][1] * b + R[0][2] * cc;
-            y = R[1][0] * a + R[1][1] * b + R[1][2] * cc;
-            z = R[2][0] * a + R[2][1] * b + R[2][2] * cc;
-        }
-        if (point) { x += pt.tr[0]; y += pt.tr[1]; z += pt.tr[2]; }
-        return new double[]{x, side * y, z};
-    }
-
-    private static double[] world(double[] P, double[] f, double[] s, double[] up, double[] v) {
-        return new double[]{P[0] + f[0] * v[0] + s[0] * v[1] + up[0] * v[2], P[1] + f[1] * v[0] + s[1] * v[1] + up[1] * v[2], P[2] + f[2] * v[0] + s[2] * v[1] + up[2] * v[2]};
-    }
-
-    private static double[] dir(double[] f, double[] s, double[] up, double[] v) {
-        return unit(f[0] * v[0] + s[0] * v[1] + up[0] * v[2], f[1] * v[0] + s[1] * v[1] + up[1] * v[2], f[2] * v[0] + s[2] * v[1] + up[2] * v[2]);
-    }
-
-    private static double dot(double[] n, int o, double[] v) { return n[o] * v[0] + n[o + 1] * v[1] + n[o + 2] * v[2]; }
-
-    /** The lens is on the side normal n (at n[o..]) faces, seen from the point w (at w[o..]). */
-    private static boolean sees(double[] n, int o, double[] w) {
-        return n[o] * (cam[0] - w[o]) + n[o + 1] * (cam[1] - w[o + 1]) + n[o + 2] * (cam[2] - w[o + 2]) > 0;
-    }
-
-    static double[] unit(double x, double y, double z) {
-        double l = Math.sqrt(x * x + y * y + z * z);
-        if (l < 1e-12) l = 1;
-        return new double[]{x / l, y / l, z / l};
-    }
+    private static double[] pr(double x, double y, double z) { return CutMesh.pr(x, y, z); }
 
     /** A palette lit orange by a launch flash. */
     static int[][] lit(int[][] base, double fl) {
@@ -568,32 +410,7 @@ final class MlrsCut {
     /** A soft-edged blob: five stacked discs. */
     private static void soft(ThreatCanvas c, double x, double y, double r, int col, double a) {
         if (a < .01 || r < .2) return;
-        for (int i = 0; i < 5; i++) disc(c, x, y, r * (1 - i * .17), col, (float) (a * .2));
-    }
-
-    /**
-     * A filled disc with more corners as it grows (the big smoke and ground light would show a 16-gon), as a fan of convex quads
-     * (centre and three rim points): ThreatCanvas splits those straight away, where a many-sided polygon goes through ear clipping -
-     * a few thousand smoke discs a frame.
-     */
-    private static void disc(ThreatCanvas c, double x, double y, double r, int col, float al) {
-        int n = r < 20 ? 16 : r < 80 ? 24 : 40;
-        double step = Math.PI * 2 / n;
-        for (int k = 0; k < n; k += 2) {
-            double a0 = k * step, a1 = a0 + step, a2 = a1 + step;
-            c.fill(new double[]{x, y, x + Math.cos(a0) * r, y + Math.sin(a0) * r, x + Math.cos(a1) * r, y + Math.sin(a1) * r, x + Math.cos(a2) * r, y + Math.sin(a2) * r}, col, al);
-        }
-    }
-
-    /** A vertical gradient through colour stops at the given fractions. */
-    private static void grad(ThreatCanvas c, double x, double y, double w, double h, double[] at, int[] cols) {
-        int rows = 24;
-        for (int r = 0; r < rows; r++) {
-            double v = (r + .5) / rows;
-            int k = 0;
-            while (k < at.length - 2 && v > at[k + 1]) k++;
-            c.fill(ContestHud.rect(x, y + h * r / rows, w, h / rows + .3), ContestHud.mix(cols[k], cols[k + 1], Math.max(0, Math.min(1, (v - at[k]) / (at[k + 1] - at[k])))), 1f);
-        }
+        for (int i = 0; i < 5; i++) CutMesh.disc(c, x, y, r * (1 - i * .17), col, (float) (a * .2));
     }
 
     /** Four corner ticks round a point. */
@@ -618,21 +435,21 @@ final class MlrsCut {
 
     /* ---------------- the meshes ---------------- */
 
-    private static void box(List<MlrsPart> l, double a0, double a1, double b0, double b1, double c0, double c1, int col, boolean mir, double[][] r, double[] tr) {
+    private static void box(List<CutPart> l, double a0, double a1, double b0, double b1, double c0, double c1, int col, boolean mir, double[][] r, double[] tr) {
         double[][][] faces = {
                 {{a0, b0, c1}, {a1, b0, c1}, {a1, b1, c1}, {a0, b1, c1}}, {{a0, b0, c0}, {a1, b0, c0}, {a1, b1, c0}, {a0, b1, c0}},
                 {{a1, b0, c0}, {a1, b1, c0}, {a1, b1, c1}, {a1, b0, c1}}, {{a0, b0, c0}, {a0, b1, c0}, {a0, b1, c1}, {a0, b0, c1}},
                 {{a0, b0, c0}, {a1, b0, c0}, {a1, b0, c1}, {a0, b0, c1}}, {{a0, b1, c0}, {a1, b1, c0}, {a1, b1, c1}, {a0, b1, c1}}};
-        for (double[][] fc : faces) l.add(new MlrsPart(null, fc, col, -1, -1, mir, r, tr, 0));
+        for (double[][] fc : faces) l.add(new CutPart(null, fc, col, -1, -1, mir, r, tr, 0));
     }
 
-    private static void flat(List<MlrsPart> l, double[][] pts, int col, boolean mir, double bias) { l.add(new MlrsPart(null, pts, col, -1, -1, mir, null, null, bias)); }
+    private static void flat(List<CutPart> l, double[][] pts, int col, boolean mir, double bias) { l.add(new CutPart(null, pts, col, -1, -1, mir, null, null, bias)); }
 
     /** The BM-30 on its MAZ-543M: a forward, b across, c up (m), the ground at c = 0. */
-    private static MlrsPart[] smerch() {
-        List<MlrsPart> l = new ArrayList<>();
+    private static CutPart[] smerch() {
+        List<CutPart> l = new ArrayList<>();
         for (double ax : new double[]{4.0, 2.3, -1.5, -3.2})   // eight big wheels
-            l.add(new MlrsPart(new double[][]{{.29, .3, .3, 0}, {.25, .74, .74, 0}, {.12, .79, .79, 0}, {-.12, .79, .79, 0}, {-.25, .74, .74, 0}, {-.29, .3, .3, 0}}, null, TYRE, HUB, -1, true, RZ, new double[]{ax, 1.3, .79}, 0));
+            l.add(new CutPart(new double[][]{{.29, .3, .3, 0}, {.25, .74, .74, 0}, {.12, .79, .79, 0}, {-.12, .79, .79, 0}, {-.25, .74, .74, 0}, {-.29, .3, .3, 0}}, null, TYRE, HUB, -1, true, RZ, new double[]{ax, 1.3, .79}, 0));
         box(l, -5.7, 4.7, -1.15, 1.15, 1.0, 1.45, GRND, false, null, null);   // the frame
         box(l, -4.2, -.6, 1.15, 1.62, 1.45, 1.58, GRN, true, null, null);   // the fenders
         box(l, 1.4, 4.8, 1.15, 1.62, 1.45, 1.58, GRN, true, null, null);
@@ -644,7 +461,7 @@ final class MlrsCut {
         flat(l, new double[][]{{4.55, 1.56, 2.2}, {5.45, 1.56, 2.2}, {5.45, 1.56, 2.8}, {4.55, 1.56, 2.8}}, GLASS, true, -.05);   // the side windows
         box(l, 4.3, 6.2, -.55, .55, 1.2, 2.3, GRN, false, null, null);   // the engine between them, its grille
         flat(l, new double[][]{{6.21, -.45, 1.35}, {6.21, .45, 1.35}, {6.21, .45, 2.1}, {6.21, -.45, 2.1}}, GRND, false, -.05);
-        l.add(new MlrsPart(new double[][]{{6.17, .14, .14, 1.45, 1.05}, {6.05, .14, .14, 1.45, 1.05}}, null, LAMP, -1, -1, true, null, null, 0));   // the headlamps
+        l.add(new CutPart(new double[][]{{6.17, .14, .14, 1.45, 1.05}, {6.05, .14, .14, 1.45, 1.05}}, null, LAMP, -1, -1, true, null, null, 0));   // the headlamps
         box(l, 6.15, 6.4, -1.5, 1.5, .85, 1.15, GRND, false, null, null);   // the bumper
         box(l, 2.6, 4.2, -1.15, 1.15, 1.45, 2.6, GRN, false, null, null);   // the crew box
         box(l, .2, 2.4, 1.15, 1.55, 1.45, 2.1, GRN, true, null, null);   // the side lockers
@@ -654,20 +471,20 @@ final class MlrsCut {
         box(l, -6.0, -5.35, .9, 1.45, 0, .08, GRND, true, null, null);
         box(l, 0, 7.7, .86, .93, .1, 1.45, GRND, true, RP, PIV);   // the pack's side plates
         for (double r : ROWS) for (double cc : COLS)   // the twelve tubes, open both ends
-            l.add(new MlrsPart(new double[][]{{PL, .2, .2, r, cc}, {0, .2, .2, r, cc}}, null, TUBE, MOUTH, MOUTH, false, RP, PIV, 0));
+            l.add(new CutPart(new double[][]{{PL, .2, .2, r, cc}, {0, .2, .2, r, cc}}, null, TUBE, MOUTH, MOUTH, false, RP, PIV, 0));
         for (double x : new double[]{1.4, 4.0, 6.6}) box(l, x, x + .28, -.95, .95, .05, 1.48, GRN, false, RP, PIV);   // the bands round them
-        return l.toArray(new MlrsPart[0]);
+        return l.toArray(new CutPart[0]);
     }
 
     /** A 9M55 in flight: 7.6 m, 300 mm, ogive nose, the four fins sprung out at the tail. */
-    private static MlrsPart[] rocketMesh() {
-        List<MlrsPart> l = new ArrayList<>();
-        l.add(new MlrsPart(new double[][]{{0, .02, .02, 0}, {-.35, .1, .1, 0}, {-.9, .15, .15, 0}, {-7.3, .15, .15, 0}, {-7.6, .13, .13, 0}}, null, RK, -1, MOUTH, false, null, null, 0));
-        l.add(new MlrsPart(new double[][]{{-.9, .155, .155, 0}, {-1.05, .155, .155, 0}}, null, RKD, -1, -1, false, null, null, 0));
-        l.add(new MlrsPart(new double[][]{{-6.6, .155, .155, 0}, {-6.75, .155, .155, 0}}, null, RKD, -1, -1, false, null, null, 0));
+    private static CutPart[] rocketMesh() {
+        List<CutPart> l = new ArrayList<>();
+        l.add(new CutPart(new double[][]{{0, .02, .02, 0}, {-.35, .1, .1, 0}, {-.9, .15, .15, 0}, {-7.3, .15, .15, 0}, {-7.6, .13, .13, 0}}, null, RK, -1, MOUTH, false, null, null, 0));
+        l.add(new CutPart(new double[][]{{-.9, .155, .155, 0}, {-1.05, .155, .155, 0}}, null, RKD, -1, -1, false, null, null, 0));
+        l.add(new CutPart(new double[][]{{-6.6, .155, .155, 0}, {-6.75, .155, .155, 0}}, null, RKD, -1, -1, false, null, null, 0));
         flat(l, new double[][]{{-6.9, .15, 0}, {-7.55, .15, 0}, {-7.6, .52, 0}, {-7.15, .52, 0}}, RKD, true, 0);
         flat(l, new double[][]{{-6.9, 0, .15}, {-7.55, 0, .15}, {-7.6, 0, .52}, {-7.15, 0, .52}}, RKD, false, 0);
         flat(l, new double[][]{{-6.9, 0, -.15}, {-7.55, 0, -.15}, {-7.6, 0, -.52}, {-7.15, 0, -.52}}, RKD, false, 0);
-        return l.toArray(new MlrsPart[0]);
+        return l.toArray(new CutPart[0]);
     }
 }
