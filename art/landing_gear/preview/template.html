@@ -78,6 +78,8 @@ footer { margin-top: 14px; }
         <option value="nose">前起落架（向前收，可转向）</option>
         <option value="tail">尾轮（后三点式，固定）</option>
         <option value="flat">半砖平收（折叠 + 转 90° 放平）</option>
+        <option value="tandem">重型串列双轮（苏-34 式，向前收）</option>
+        <option value="pod">重型侧边多轮（C-17 式，竖直升起）</option>
       </select>
       <div class="row">
         <button class="btn primary" id="gearBtn">收起</button>
@@ -129,7 +131,9 @@ function pose(kind, gear, door, comp, steer, spin, ext) {
   const leg = fold * Math.PI / 2 * (1 - ease(gear));
   const maxPx = C.MAX_VIS_COMP * p.travel * 16;
   const shrink = p.shrink * (1 - ease(gear));
-  const piston = Math.min(Math.min(Math.max(comp, 0) * 16, maxPx) + shrink, maxPx);
+  const compPx = Math.min(Math.max(comp, 0) * 16, maxPx);
+  const piston = p.lift ? 0 : Math.min(compPx + shrink, maxPx);
+  const lower = -16 * (p.ext_ok ? Math.min(3, Math.max(0, ext || 0)) : 0) + (p.lift ? shrink + compPx : 0);  // 侧边多轮：收起/压缩整套上升
   const hy = p.t_y - p.travel * 16, d0 = p.cyl_bottom + C.LINK_ABOVE_RING - (hy + C.LINK_ABOVE_HUB), L = p.link_len;
   const beta = Math.acos(Math.max(-1, Math.min(1, Math.max(0.5, d0 - piston) / (2 * L))));
   let act = 0, rod = 0;
@@ -141,7 +145,7 @@ function pose(kind, gear, door, comp, steer, spin, ext) {
   }
   const steerOn = ease((gear - 0.9) / 0.1);
   const twist = p.twist_deg * Math.PI / 180 * (1 - ease(gear));
-  return { leg, twist, ext: e, lower: -16 * e, piston, steer: (kind === "main" ? 0 : -steer * steerOn), wheel: -spin,
+  return { leg, twist, ext: e, lower, bogie: kind === "tandem" ? -leg : 0, piston, steer: (kind === "nose" || kind === "tail" ? -steer * steerOn : 0), wheel: -spin,
            door: p.door_dir * p.door_deg * Math.PI / 180 * ease(door),
            link_upper: -p.link_side * beta, link_lower: p.link_side * beta, actuator: act, actuator_rod: rod };
 }
@@ -159,7 +163,7 @@ function smoothComp(x, target, dt) {
   if (target < x) return Math.max(target, x - 1.5 * dt);
   return x + Math.min((target - x) * (1 - Math.pow(0.5, dt / 0.05)), 5.0 * dt);
 }
-const GEAR_SEC = { nose: 2.4, main: 3.0, tail: 0, flat: 2.6 };
+const GEAR_SEC = { nose: 2.4, main: 3.0, tail: 0, flat: 2.6, tandem: 3.4, pod: 3.6 };
 
 // ---------- 模型构建（GeckoLib 规则：bone = T(pos)·T(pivot)·Rz·Ry·Rx·T(−pivot)） ----------
 const loader = new THREE.TextureLoader();
@@ -219,7 +223,8 @@ function applyPose(gear, p) {
   set("piston", b => b.position.y += p.piston);
   set("steer", b => b.rotation.y = p.steer);
   set("collar", b => b.rotation.y = p.steer);
-  ["wheel", "wheel_l", "wheel_r"].forEach(n => set(n, b => b.rotation.x = p.wheel));
+  ["wheel", "wheel_l", "wheel_r", "wheel_1", "wheel_2", "wheel_3", "wheel_4", "wheel_5", "wheel_6"].forEach(n => set(n, b => b.rotation.x = p.wheel));
+  set("bogie", b => b.rotation.x = p.bogie);
   set("link_upper", b => b.rotation.x = p.link_upper);
   set("link_lower", b => b.rotation.x = p.link_lower);
   set("actuator", b => b.rotation.x = p.actuator);
@@ -255,7 +260,8 @@ function showKind(kind) {
   const fold = DATA.kinds[kind].params.fold;
   const hh = DATA.kinds[kind].params.slab ? 0.5 : 1;  // 半砖：相邻格也是下半砖（薄翼）
   benchCells = [];
-  for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+  const cells = DATA.kinds[kind].params.heavy ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1], [-1, 0], [1, 0]];  // 重型自带短舱
+  for (const [dx, dz] of cells) {
     const cell = new THREE.Mesh(new THREE.BoxGeometry(1, hh, 1), hullMat);
     cell.position.set(dx, hh / 2, dz); bench.add(cell);
     benchCells.push(cell);
@@ -270,7 +276,7 @@ function showKind(kind) {
   benchState.ext = +document.getElementById("ext").value / 10;
   benchState.gear = 1; benchState.door = p.retract ? 1 : 0; benchState.wantDown = true; benchState.comp = p.sag * p.travel;
   document.getElementById("gearBtn").disabled = !p.retract;
-  document.getElementById("steer").disabled = kind === "main";
+  document.getElementById("steer").disabled = !(kind === "nose" || kind === "tail");
   document.getElementById("comp").value = Math.round(p.sag * 100);
 }
 

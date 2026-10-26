@@ -1,6 +1,6 @@
 # 起落架（VW-1）美术资产
 
-前起落架、主起落架、尾轮、半砖平收主轮四种，原创几何与像素贴图（参考了常见军机/运输机起落架的外形结构：油气减震支柱、扭力臂、收放作动筒、双轮、红边舱门；没有使用任何第三方网格或贴图）。
+前起落架、主起落架、尾轮、半砖平收主轮、重型串列双轮（苏-34 式）、重型侧边多轮（C-17 式）六种，原创几何与像素贴图（参考了常见军机/运输机起落架的外形结构：油气减震支柱、扭力臂、收放作动筒、双轮、红边舱门；没有使用任何第三方网格或贴图）。
 任务卡：`docs/ai/tasks/2026-10-26-landing-gear.md`。
 
 ## 动手前读过的建模资料
@@ -15,7 +15,7 @@
 | `geometry.py` | 唯一几何源（MC 模型空间，像素）+ 程序化姿态公式（与 `LandingGearPose.java` 同式）+ 正向运动学 |
 | `texture.py` | 64×64 像素贴图（16 格材质，全不透明） |
 | `build.py` | 生成下面所有文件；`--check` 只核对（确定性、与仓库逐字节一致） |
-| `blockbench/landing_gear_{nose,main,tail,flat}.bbmodel` | 可编辑 Blockbench 工程（GeckoLib 动画模型格式），含演示动画：`gear_cycle` 收放、`oleo_compress` 减震、`wheel_roll` 滚转、`steer_sweep` 转向 |
+| `blockbench/landing_gear_{nose,main,tail,flat,tandem,pod}.bbmodel` | 可编辑 Blockbench 工程（GeckoLib 动画模型格式），含演示动画：`gear_cycle` 收放、`oleo_compress` 减震、`wheel_roll` 滚转、`steer_sweep` 转向 |
 | `assets/radaraddon/geo/*.geo.json` | 游戏用 GeckoLib 模型（同时复制到 `src/main/resources`） |
 | `assets/radaraddon/animations/landing_gear.animation.json` | 同上动画（游戏里不播放，骨骼由代码驱动；供导入/预览） |
 | `assets/radaraddon/textures/block/landing_gear.png` | 贴图 |
@@ -31,6 +31,7 @@
 - 收起：前轮向前、主轮向后折进**相邻一格**，折叠时支柱缩短 6 px（那格放不透明机身块就能遮住；放玻璃会看到轮子）。
 - 半砖平收（flat）：下半砖，铰点 y 4 px；向后折 90° 同时 `twist` 骨骼绕支柱轴转 90°，收起后机轮平躺在后方一格的半砖厚度里。
 - 支柱加长（前/主/半砖平收；半砖的撑杆 4.2 px、铰点在耳轴下 1.2 px，`lower` 是 `twist` 的父骨骼）：`ext` 撑杆（5.2 px 方管 + 加强筋 + 法兰，铰点在耳轴下 2.2 px）16 px 长、按格数沿 Y 缩放，`lower` 骨骼（筒、活塞、轮、扭力臂）下移 16 px/格；0..3 格。收起前先缩回 0 再折叠（`StrutExtender`），收好只占两格。
+- 重型：自带长短舱（`KINDS[*]["nacelle"]` 给 z 范围）与整条长门；串列 `bogie` 骨骼收放时反转保持水平；侧边多轮 `lower` 整套沿导轨（bay 里 part `guide`）上升（收起 + 压缩），机轮骨骼 `wheel_1..6`。物品图标缩一半。
 - 舱门：放下后保持打开（主轮门向下外翻 95°，前轮门向上内翻 90° 贴侧墙），收起后关上。作动筒推拉耳轴上朝收起方向伸出的杠杆。
 - 动画常识检查：`python art/landing_gear/animcheck.py`（穿模 / 关节脱开 / 单帧瞬移，含物理回放），`build.py --check` 不含它，测试 `test_landing_gear_assets.py` 含。
 - 左右对称；内外材质不同的板拆成两层；每个立方体东西两面同材质（GeckoLib x 镜像安全）。最薄 0.4 px，没有零厚度面。

@@ -1779,6 +1779,8 @@
   "block.radaraddon.landing_gear_main": "主起落架",
   "block.radaraddon.landing_gear_tail": "尾轮",
   "block.radaraddon.landing_gear_flat": "半砖平收起落架",
+  "block.radaraddon.landing_gear_tandem": "重型串列双轮主起落架",
+  "block.radaraddon.landing_gear_pod": "重型侧边多轮起落架",
   "radaraddon.wheel.accel_set": "车轮加速度：%s m/s²",
   "radaraddon.wheel.goggle.accel": "加速度 %s m/s²（空手潜行右键调）",
   "radaraddon.wheel.goggle.target": "Create 驱动目标 %s m/s",
