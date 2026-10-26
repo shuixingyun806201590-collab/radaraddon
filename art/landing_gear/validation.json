@@ -2,12 +2,12 @@
  "errors": [],
  "models": {
   "nose": {
-   "bones": 14,
-   "cubes": 55
+   "bones": 16,
+   "cubes": 56
   },
   "main": {
-   "bones": 12,
-   "cubes": 62
+   "bones": 14,
+   "cubes": 63
   },
   "tail": {
    "bones": 6,

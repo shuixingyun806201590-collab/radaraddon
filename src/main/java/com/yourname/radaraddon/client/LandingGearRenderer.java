@@ -29,9 +29,15 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 			@Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender,
 			float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
 		LandingGearPose p = LandingGearPose.of(be.kind(), be.renderGear(), be.renderDoor(),
-				be.renderCompression(partialTick), be.renderSteer(partialTick), be.renderSpin(partialTick));
+				be.renderCompression(partialTick), be.renderSteer(partialTick), be.renderSpin(partialTick),
+				be.renderExtension(partialTick));
 		rotX(model, "leg", p.legRotX);
 		rotY(model, "twist", p.twistRotY);
+		model.getBone("ext").ifPresent(bone -> {
+			bone.setScaleY((float) p.extScaleY);
+			bone.markScaleAsChanged();
+		});
+		posY(model, "lower", p.lowerPosY);
 		posY(model, "piston", p.pistonPosY);
 		rotY(model, "steer", p.steerRotY);
 		rotY(model, "collar", p.steerRotY);

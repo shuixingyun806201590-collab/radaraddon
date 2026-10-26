@@ -83,10 +83,11 @@ footer { margin-top: 14px; }
         <button class="btn primary" id="gearBtn">收起</button>
         <button class="btn" id="cycleBtn">循环演示</button>
       </div>
+      <div class="field"><label for="ext">支柱加长</label><input type="range" id="ext" min="0" max="30" value="0"><output id="extOut"></output></div>
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="30"><output id="compOut"></output></div>
       <div class="field"><label for="steer">前轮转向</label><input type="range" id="steer" min="-100" max="100" value="0"><output id="steerOut"></output></div>
       <div class="field"><label for="speed">地速</label><input type="range" id="speed" min="0" max="40" value="4"><output id="speedOut"></output></div>
-      <p class="note">收起：（舱门已开）支柱折叠并缩短 → 关舱门 0.6 s。放下：开舱门 0.6 s → 支柱放下，舱门保持打开（主轮门向下外翻，前轮门向上内翻贴侧墙）。没放到底时前轮回中。机轮着地时收起指令无效（地面防收锁）。</p>
+      <p class="note">支柱加长：前/主起落架可把机身多撑高 0–3 格（游戏里空手右键循环，液压 0.5 格/s）；加长后收起要往后/前多空 ext 格。收起：（舱门已开）支柱折叠并缩短 → 关舱门 0.6 s。放下：开舱门 0.6 s → 支柱放下，舱门保持打开（主轮门向下外翻，前轮门向上内翻贴侧墙）。没放到底时前轮回中。机轮着地时收起指令无效（地面防收锁）。</p>
     </section>
 
     <section class="group" id="replayPanel" hidden>
@@ -122,8 +123,9 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 
 // ---------- 姿态（与 LandingGearPose.java / geometry.py 同式） ----------
 const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-function pose(kind, gear, door, comp, steer, spin) {
+function pose(kind, gear, door, comp, steer, spin, ext) {
   const k = DATA.kinds[kind], p = k.params, fold = p.fold;
+  const e = p.ext_ok ? Math.min(3, Math.max(0, ext || 0)) : 0;  // 支柱加长（格）
   const leg = fold * Math.PI / 2 * (1 - ease(gear));
   const maxPx = C.MAX_VIS_COMP * p.travel * 16;
   const shrink = p.shrink * (1 - ease(gear));
@@ -139,7 +141,7 @@ function pose(kind, gear, door, comp, steer, spin) {
   }
   const steerOn = ease((gear - 0.9) / 0.1);
   const twist = p.twist_deg * Math.PI / 180 * (1 - ease(gear));
-  return { leg, twist, piston, steer: (kind === "main" ? 0 : -steer * steerOn), wheel: -spin,
+  return { leg, twist, ext: e, lower: -16 * e, piston, steer: (kind === "main" ? 0 : -steer * steerOn), wheel: -spin,
            door: p.door_dir * p.door_deg * Math.PI / 180 * ease(door),
            link_upper: -p.link_side * beta, link_lower: p.link_side * beta, actuator: act, actuator_rod: rod };
 }
@@ -212,6 +214,8 @@ function applyPose(gear, p) {
   for (const n in B) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
   set("leg", b => b.rotation.x = p.leg);
   set("twist", b => b.rotation.y = p.twist);
+  if (B.ext) B.ext.scale.y = Math.max(1e-4, p.ext);
+  set("lower", b => b.position.y += p.lower);
   set("piston", b => b.position.y += p.piston);
   set("steer", b => b.rotation.y = p.steer);
   set("collar", b => b.rotation.y = p.steer);
@@ -242,22 +246,30 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 const bench = new THREE.Group(); scene.add(bench);
 const hullMat = new THREE.MeshLambertMaterial({ color: 0x8f989d, transparent: true, opacity: 0.35, depthWrite: false });
 let shown = null;
-const benchState = { gear: 1, door: 1, comp: 0, wantDown: true, cycle: false, cycleT: 0 };
+const benchState = { gear: 1, door: 1, comp: 0, ext: 0, wantDown: true, cycle: false, cycleT: 0 };
+let benchGround = null, benchCells = [];
 function showKind(kind) {
   bench.clear();
   shown = buildGear(kind);
   bench.add(shown.root);
   const fold = DATA.kinds[kind].params.fold;
   const hh = DATA.kinds[kind].params.slab ? 0.5 : 1;  // 半砖：相邻格也是下半砖（薄翼）
-  for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+  benchCells = [];
+  for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0], [0, -2], [0, 2], [0, -3], [0, 3], [0, -4], [0, 4]]) {
     const cell = new THREE.Mesh(new THREE.BoxGeometry(1, hh, 1), hullMat);
     cell.position.set(dx, hh / 2, dz); bench.add(cell);
+    cell.userData.far = Math.abs(dz) >= 2 ? Math.abs(dz) - 1 : 0;  // 加长后收起要多占的格
+    cell.userData.side = Math.abs(dz) < 2 || Math.sign(dz) === -fold ? 0 : 1;   // 只在收起方向多加格
+    benchCells.push(cell);
   }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
   ground.rotation.x = -Math.PI / 2;
   const p = DATA.kinds[kind].params;
   ground.position.y = p.t_y / 16 - (p.travel * (1 - p.sag) + p.radius);
-  bench.add(ground);
+  bench.add(ground); benchGround = ground; ground.userData.y0 = ground.position.y;
+  document.getElementById("ext").disabled = !p.ext_ok;
+  if (!p.ext_ok) document.getElementById("ext").value = 0;
+  benchState.ext = +document.getElementById("ext").value / 10;
   benchState.gear = 1; benchState.door = p.retract ? 1 : 0; benchState.wantDown = true; benchState.comp = p.sag * p.travel;
   document.getElementById("gearBtn").disabled = !p.retract;
   document.getElementById("steer").disabled = kind === "main";
@@ -390,10 +402,16 @@ function updateBench(dt) {
   const want = document.getElementById("comp").value / 100 * p.travel * (benchState.gear >= 1 ? 1 : 0);
   benchState.comp = smoothComp(benchState.comp, want, dt);
   const comp = benchState.comp;
+  const extT = p.ext_ok ? document.getElementById("ext").value / 10 : 0;   // 液压 0.5 格/s（与游戏同速）
+  benchState.ext = extT > benchState.ext ? Math.min(extT, benchState.ext + 0.5 * dt) : Math.max(extT, benchState.ext - 0.5 * dt);
+  const ext = benchState.ext;
+  if (benchGround) benchGround.position.y = benchGround.userData.y0 - ext;
+  for (const c of benchCells) c.visible = c.userData.side === 0 && (c.userData.far === 0 || c.userData.far <= Math.ceil(ext - 1e-6));
   const steer = document.getElementById("steer").value / 100 * (kind === "nose" ? 60 : 30) * Math.PI / 180;
   const v = +document.getElementById("speed").value;
   shown.spin += v / p.radius * dt * (benchState.gear >= 1 ? 1 : 0);
-  applyPose(shown, pose(kind, benchState.gear, benchState.door, comp, steer, shown.spin));
+  applyPose(shown, pose(kind, benchState.gear, benchState.door, comp, steer, shown.spin, ext));
+  document.getElementById("extOut").textContent = ext.toFixed(1) + " 格";
   document.getElementById("compOut").textContent = (comp * 100).toFixed(0) + " cm";
   document.getElementById("steerOut").textContent = (Math.abs(steer) * 180 / Math.PI).toFixed(0) + "°" + (steer < 0 ? " 左" : steer > 0 ? " 右" : "");
   document.getElementById("speedOut").textContent = v + " m/s";
@@ -416,6 +434,10 @@ function setMode(m) {
 document.getElementById("tabModel").onclick = () => setMode("model");
 document.getElementById("tabReplay").onclick = () => setMode("replay");
 document.getElementById("kind").onchange = e => showKind(e.target.value);
+document.getElementById("ext").oninput = e => {   // 加长后镜头跟着往下、往外退，整根支柱都在画面里
+  const x = e.target.value / 10;
+  controls.target.set(0, -x / 2, 0); camera.position.set(2.6 + 0.9 * x, 0.9 - 0.2 * x, 3.4 + 1.1 * x);
+};
 document.getElementById("gearBtn").onclick = () => { benchState.cycle = false; benchState.wantDown = !benchState.wantDown; };
 document.getElementById("cycleBtn").onclick = () => { benchState.cycle = !benchState.cycle; benchState.cycleT = 0; };
 scenSel.onchange = e => loadScenario(e.target.value);

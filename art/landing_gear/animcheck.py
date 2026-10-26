@@ -58,6 +58,9 @@ def bone_frames(mdl, p):
         if name in ("door_l", "door_r"):
             rz = math.copysign(1.0, b["pivot"][0]) * p["door"]
         R = mm(mat_rz(rz), mm(mat_ry(ry), mat_rx(rx)))
+        sy = G.bone_scale_y(name, p)
+        if sy != 1.0:
+            R = mm(R, ((1, 0, 0), (0, sy, 0), (0, 0, 1)))
         piv = b["pivot"]
         rp = mv(R, piv)
         t = (piv[0] - rp[0], piv[1] - rp[1] + pos_y, piv[2] - rp[2])
@@ -88,8 +91,10 @@ def obbs(mdl, p):
         local = [local[j] + cp[j] for j in range(3)]
         centre = tuple(mv(R, local)[j] + t[j] for j in range(3))
         RR = mm(R, CR)
-        axes = tuple(tuple(RR[r][col] for r in range(3)) for col in range(3))
-        half = tuple(s / 2 for s in c["size"])
+        cols = [tuple(RR[r][col] for r in range(3)) for col in range(3)]
+        norms = [math.sqrt(sum(x * x for x in cvec)) for cvec in cols]
+        axes = tuple(tuple(x / max(n, 1e-12) for x in cvec) for cvec, n in zip(cols, norms))
+        half = tuple(c["size"][j] / 2 * norms[j] for j in range(3))
         res.append((i, centre, axes, half))
     return res
 
@@ -174,7 +179,7 @@ def check_frame(mdl, p, allowed):
     return clashes, floating
 
 
-def timeline(kind, fps=60):
+def timeline(kind, fps=60, ext=0.0):
     """游戏同式时序，按真实使用分段（大压缩与大转向不在同一时刻——着陆时速度高，转向被速度限到很小）：
     0–1.5 s 地面颠簸（压缩到 1.8 倍静载）→ 1.5 s 起飞离地并收起（3.0–3.4 s 中途反向）→ 7 s 放下 → 11 s 接地（压缩按 3 m/s 增长）、颠簸
     → 12.5 s 起滑行：静载 ±10%、转向满舵来回扫。产出 (t, pose 参数)。"""
@@ -203,7 +208,10 @@ def timeline(kind, fps=60):
             target = min(target, 3.0 * (t - 11.0))
         st.comp = G.smooth_toward(st.comp, target, dt)
         spin += (8.0 if on_ground else 0.0) / k["radius"] * dt
-        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin)))
+        e = ext
+        if ext < 0:  # 负数 = 加长随时间变：滑行段从 0 液压伸到 3 格（0.5 格/秒）再缩回
+            e = 0.0 if t < 12.5 else min(3.0, 0.5 * (t - 12.5)) if t < 14.5 else max(0.0, 1.0 - 0.5 * (t - 14.5))
+        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin, e)))
         t += dt
     return frames
 
@@ -259,10 +267,16 @@ def check_replays(path, problems, stats):
 def run(verbose=False, kinds=None):
     problems = []
     stats = {}
+    cases = []
     for kind in kinds or G.KINDS:
+        cases.append((kind, 0.0))
+        if G.ext_ok(kind):
+            cases += [(kind, 1.5), (kind, 3.0), (kind, -1.0)]  # 加长 1.5 / 3 格；-1 = 滑行中液压伸缩
+    for kind, ext in cases:
         mdl = G.build(kind)
         allowed = G.allowed_contacts(kind)
-        frames = timeline(kind)
+        frames = timeline(kind, ext=ext)
+        tag = kind if ext == 0 else f"{kind}+{'变' if ext < 0 else ext}"
         # 穿模/悬空：每 0.05 s（游戏 1 tick）取一帧
         worst = {}
         float_hits = {}
@@ -275,9 +289,9 @@ def run(verbose=False, kinds=None):
             for f in floating:
                 float_hits.setdefault(f, t)
         for (a, b), (dep, t) in sorted(worst.items(), key=lambda kv: -kv[1][0]):
-            problems.append(f"{kind}: 穿模 {a} × {b} 深 {dep:.2f} px @ t={t:.2f}s")
+            problems.append(f"{tag}: 穿模 {a} × {b} 深 {dep:.2f} px @ t={t:.2f}s")
         for f, t in float_hits.items():
-            problems.append(f"{kind}: 悬空 {f} @ t={t:.2f}s")
+            problems.append(f"{tag}: 悬空 {f} @ t={t:.2f}s")
         # 瞬移：逐帧顶点位移
         prev = None
         max_step = 0.0
@@ -293,11 +307,11 @@ def run(verbose=False, kinds=None):
                     jumps.append((t, step))
             prev = pts
         if jumps:
-            problems.append(f"{kind}: 瞬移 {len(jumps)} 帧，最大 {max(s for _, s in jumps):.2f} px/帧 @ t={jumps[0][0]:.2f}s（允许 {limit:.2f}）")
-        stats[kind] = {"frames": len(frames), "maxVertexStepPx": round(max_step, 3), "limitPx": round(limit, 3),
+            problems.append(f"{tag}: 瞬移 {len(jumps)} 帧，最大 {max(s for _, s in jumps):.2f} px/帧 @ t={jumps[0][0]:.2f}s（允许 {limit:.2f}）")
+        stats[tag] = {"frames": len(frames), "maxVertexStepPx": round(max_step, 3), "limitPx": round(limit, 3),
                        "clashPairs": len(worst), "floating": len(float_hits)}
         if verbose:
-            print(kind, stats[kind])
+            print(tag, stats[tag])
     return problems, stats
 
 

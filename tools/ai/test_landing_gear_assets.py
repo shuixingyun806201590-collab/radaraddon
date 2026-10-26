@@ -45,9 +45,10 @@ public class PoseParity {
     double[] gs = {0, 0.1, 0.35, 0.5, 0.93, 1};
     double[] cs = {0, 0.2, 0.45, 0.9};
     double[] ss = {-0.8, 0, 0.5};
-    for (WheelKind k : ks) for (double g : gs) for (double c : cs) for (double s : ss) {
-      LandingGearPose p = LandingGearPose.of(k, g, 0.7, c, s, 1.3);
-      System.out.println(k.id + " " + g + " " + c + " " + s + " " + p.legRotX + " " + p.twistRotY + " " + p.pistonPosY + " " + p.steerRotY + " "
+    double[] es = {0, 1.5, 3};
+    for (WheelKind k : ks) for (double g : gs) for (double c : cs) for (double s : ss) for (double e : es) {
+      LandingGearPose p = LandingGearPose.of(k, g, 0.7, c, s, 1.3, e);
+      System.out.println(k.id + " " + g + " " + c + " " + s + " " + e + " " + p.extScaleY + " " + p.lowerPosY + " " + p.legRotX + " " + p.twistRotY + " " + p.pistonPosY + " " + p.steerRotY + " "
         + p.wheelRotX + " " + p.doorAngle + " " + p.linkUpperRotX + " " + p.linkLowerRotX + " " + p.actuatorRotX + " " + p.actuatorRodPosY);
     }
   }
@@ -76,14 +77,15 @@ def java_pose_parity(G):
     rows = 0
     for line in out.split("\n"):
         f = line.split()
-        if len(f) != 14:
+        if len(f) != 17:
             continue
-        kind, g, c, st = f[0], float(f[1]), float(f[2]), float(f[3])
-        p = G.pose(kind, g, 0.7, c, st, 1.3)
-        for key, v in zip(keys, map(float, f[4:])):
+        kind, g, c, st, e = f[0], float(f[1]), float(f[2]), float(f[3]), float(f[4])
+        p = G.pose(kind, g, 0.7, c, st, 1.3, e)
+        worst = max(worst, abs(G.bone_scale_y("ext", p) - float(f[5])), abs(p["lower"] - float(f[6])))
+        for key, v in zip(keys, map(float, f[7:])):
             worst = max(worst, abs(p[key] - v))
         rows += 1
-    return rows == 4 * 6 * 4 * 3 and worst < 1e-9
+    return rows == 4 * 6 * 4 * 3 * 3 and worst < 1e-9
 
 
 def main():
@@ -115,9 +117,9 @@ def main():
     m = re.search(r'FLAT_GEAR\("flat",[^;]*?,\s*([\d.]+)\);', kind_src)
     check(m and abs(float(m.group(1)) * 16 - G.KINDS["flat"]["t_y"]) < 1e-9, "FLAT_GEAR anchorY × 16 == geometry t_y (half slab)")
     # Java 与 Python 姿态逐值一致（编译纯 Java 的 LandingGearPose + WheelKind 跑一遍网格）
-    check(java_pose_parity(G), "LandingGearPose.java == geometry.pose on a 4×6×4×3 grid (all bones incl. twist, |Δ| < 1e-9)")
+    check(java_pose_parity(G), "LandingGearPose.java == geometry.pose on a 4×6×4×3×3 grid (all bones incl. twist + strut extension, |Δ| < 1e-9)")
     html = (ART / "preview/index.html").read_text(encoding="utf-8")
-    check("function pose(" in html and "p.lever" in html and "p.twist_deg" in html and "k.actMin" in html and "smoothComp" in html,
+    check("function pose(" in html and "p.lever" in html and "p.twist_deg" in html and "k.actMin" in html and "smoothComp" in html and "B.ext.scale.y" in html and "p.lower" in html,
           "preview uses the same pose formula, sequencer and smoothing")
 
     # 3 正向运动学
@@ -135,6 +137,24 @@ def main():
             want = G.t_y(k) - (kk["travel"] - x) * G.PX
             worst = max(worst, abs(hub[1] - want), abs(hub[2]))
         check(worst < 1e-6, f"{k}: hub sits exactly (travel − x) below the anchor up to {G.MAX_VIS_COMP:.0%} compression (err {worst:.2e} px)")
+        if G.ext_ok(k):
+            # 支柱加长：轮心 = 挂点 − (ext + travel − x)（WheelVehicleSolver 的 root = anchor + strut·extension），收放途中沿折叠方向
+            err = 0.0
+            for e in (0.5, 1.0, 2.0, 3.0):
+                for x in (0.0, kk["sag"] * kk["travel"]):
+                    p = G.pose(k, 1.0, 1.0, x, 0.0, 0.7, e)
+                    hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
+                    err = max(err, abs(hub[1] - (G.t_y(k) - (e + kk["travel"] - x) * G.PX)), abs(hub[2]))
+                for g in (0.0, 0.5):
+                    p = G.pose(k, g, 1.0, 0.0, 0.0, 0.0, e)
+                    hub = G.world_point(mdl, "piston", [0.0, hy, 0.0], p)
+                    a = G.fold_angle(k, g)
+                    L = kk["travel"] * G.PX - G.shrink_px(k, g) + e * G.PX
+                    err = max(err, abs(hub[1] - (G.t_y(k) - L * math.cos(a))), abs(hub[2] + L * math.sin(a)))
+            check(err < 1e-6, f"{k}: extended strut puts the hub (ext + travel − x) below the anchor, also mid-fold (err {err:.2e} px)")
+            p = G.pose(k, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0)
+            hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
+            check(abs(hub[2]) + rpx * 1.083 <= 24.0 + 3 * G.PX, f"{k}: stowed 3-block strut needs ≤ 4 cells (|z| + r = {abs(hub[2]) + rpx * 1.083:.1f})")
         if kk["retract"]:
             # 收放途中：画面轮心 = 物理用的折叠角 + 缩短量（WheelVehicleSolver 同式）
             err = 0.0

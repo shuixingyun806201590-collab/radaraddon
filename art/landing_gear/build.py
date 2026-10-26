@@ -351,7 +351,7 @@ def preview_payload(models, png_b64, replays):
             uvs = {f: list(face_uv(c, f)) for f in G.FACES}
             cubes.append({"bone": c["bone"], "min": [r4(v) for v in c["min"]], "size": [r4(v) for v in c["size"]],
                           "rot": [r4(v) for v in c["rot"]], "pivot": [r4(v) for v in c["pivot"]], "uv": uvs})
-        data["kinds"][kind] = {"params": G.KINDS[kind], "bones": mdl.bones, "cubes": cubes,
+        data["kinds"][kind] = {"params": dict(G.KINDS[kind], ext_ok=G.ext_ok(kind)), "bones": mdl.bones, "cubes": cubes,
                                "actMin": r4(G.actuator_range(kind)[0]), "cycle": cycle_length(kind),
                                "upUntil": r4(0.5 + G.gear_seconds(kind) + G.DOOR_SECONDS + 1.0)}
     return data

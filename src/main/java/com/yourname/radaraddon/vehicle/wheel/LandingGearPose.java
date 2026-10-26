@@ -24,13 +24,16 @@ public final class LandingGearPose {
 	/** 收起时支柱缩短量 px（主轮/前轮），让机轮只占相邻一格。 */
 	public static final double SHRINK_PX = 6.0;
 
-	public final double legRotX, twistRotY, pistonPosY, steerRotY, wheelRotX, doorAngle;
+	public final double legRotX, twistRotY, extScaleY, lowerPosY, pistonPosY, steerRotY, wheelRotX, doorAngle;
 	public final double linkUpperRotX, linkLowerRotX, actuatorRotX, actuatorRodPosY;
 
-	private LandingGearPose(double legRotX, double twistRotY, double pistonPosY, double steerRotY, double wheelRotX,
-			double doorAngle, double linkUpperRotX, double linkLowerRotX, double actuatorRotX, double actuatorRodPosY) {
+	private LandingGearPose(double legRotX, double twistRotY, double extScaleY, double lowerPosY, double pistonPosY,
+			double steerRotY, double wheelRotX, double doorAngle, double linkUpperRotX, double linkLowerRotX,
+			double actuatorRotX, double actuatorRodPosY) {
 		this.legRotX = legRotX;
 		this.twistRotY = twistRotY;
+		this.extScaleY = extScaleY;
+		this.lowerPosY = lowerPosY;
 		this.pistonPosY = pistonPosY;
 		this.steerRotY = steerRotY;
 		this.wheelRotX = wheelRotX;
@@ -109,7 +112,19 @@ public final class LandingGearPose {
 	 * @param steer       转向 rad（右正）
 	 * @param spin        轮子滚转 rad（前滚为正）
 	 */
+	/** 能加长支柱的起落架（前/主）；尾轮固定、半砖平收收不下长支柱。 */
+	public static boolean extendable(WheelKind kind) {
+		return kind == WheelKind.NOSE_GEAR || kind == WheelKind.MAIN_GEAR;
+	}
+
 	public static LandingGearPose of(WheelKind kind, double gear, double door, double compression, double steer, double spin) {
+		return of(kind, gear, door, compression, steer, spin, 0.0);
+	}
+
+	/** @param extension 支柱加长（格 = m，0..3）：撑杆管按格数沿 Y 缩放，下面整套油气柱下移 16 px/格。 */
+	public static LandingGearPose of(WheelKind kind, double gear, double door, double compression, double steer, double spin,
+			double extension) {
+		double ext = extendable(kind) && Double.isFinite(extension) ? WheelTuning.clamp(extension, 0.0, WheelTuning.STRUT_EXT_MAX) : 0.0;
 		double fold = foldSign(kind);
 		double legRot = foldAngle(kind, gear);
 		double maxPx = MAX_VIS_COMP * kind.travel * PX;
@@ -135,8 +150,8 @@ public final class LandingGearPose {
 			actRot = Math.atan2(-vz, -vy);
 			rod = -(Math.hypot(vy, vz) - actuatorRange(kind)[0]);
 		}
-		return new LandingGearPose(legRot, twistAngle(kind, gear), piston, steerRot, wheelRot, doorAng, -side * beta, side * beta,
-				actRot, rod);
+		return new LandingGearPose(legRot, twistAngle(kind, gear), Math.max(1e-4, ext), -ext * PX, piston, steerRot, wheelRot,
+				doorAng, -side * beta, side * beta, actRot, rod);
 	}
 
 	/** 杠杆端（模型空间 y, z），随支柱转角绕 X 转。 */

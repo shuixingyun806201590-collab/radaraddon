@@ -30,6 +30,8 @@ public class GearSimProbe {
  static final double DT = 1.0 / 60.0;
  static final double GROUND = 63.0;
  static boolean FLAT_MAINS = false;
+ static double EXT = 0;  // 新建飞机的前/主支柱加长（m）
+ static double TRACK_HALF = 2.0;  // 主轮半轮距（m）：长支柱重心高，要配宽轮距
 
  // ---- 机体 ----
  double mass, ix, iy, iz;
@@ -52,6 +54,8 @@ public class GearSimProbe {
  double driveSpeed = Double.NaN, accel = 0;
  boolean seqActive = false; // true = 放下程度由 GearSequencer 按指令推进（含地面防收锁）
  double[] deployedOverride;
+ double ext = EXT, extTarget = -1;  // extTarget ≥ 0：按液压速度向它伸缩
+ double extFor(int i) { return LandingGearPose.extendable(kinds[i]) ? ext : 0.0; }
 
  // ---- 气动 ----
  double liftAtRef = 0, vRef = 40, thrust = 0, sideForce = 0, weathercock = 0, aeroDamp = 0.6;
@@ -76,7 +80,7 @@ public class GearSimProbe {
    anchors = new WheelVec[]{ new WheelVec(0.5, 64.5, 0.5 - 6), new WheelVec(-1.5, 64.25, 1.5), new WheelVec(2.5, 64.25, 1.5) };
   } else if (tricycle) {
    kinds = new WheelKind[]{ WheelKind.NOSE_GEAR, WheelKind.MAIN_GEAR, WheelKind.MAIN_GEAR };
-   anchors = new WheelVec[]{ new WheelVec(0.5, 64.5, 0.5 - 6), new WheelVec(-1.5, 64.5, 1.5), new WheelVec(2.5, 64.5, 1.5) };
+   anchors = new WheelVec[]{ new WheelVec(0.5, 64.5, 0.5 - 6), new WheelVec(0.5 - TRACK_HALF, 64.5, 1.5), new WheelVec(0.5 + TRACK_HALF, 64.5, 1.5) };
   } else {
    kinds = new WheelKind[]{ WheelKind.MAIN_GEAR, WheelKind.MAIN_GEAR, WheelKind.TAIL_WHEEL };
    anchors = new WheelVec[]{ new WheelVec(-1.5, 64.5, 0.5 - 1.0), new WheelVec(2.5, 64.5, 0.5 - 1.0), new WheelVec(0.5, 65.5, 0.5 + 7) };
@@ -98,7 +102,7 @@ public class GearSimProbe {
  void placeAbove(double h) {
   double hubStatic = 0;
   WheelKind m = kinds[1];
-  hubStatic = m.travel * (1 - m.sag) + m.radius;
+  hubStatic = m.travel * (1 - m.sag) + m.radius + extFor(1);
   // 主轮挂点世界高度 = 地面 + 轮毂静载伸出 + 半径；质心比挂点高 (comShip.y − anchor.y)
   pos = new WheelVec(0, GROUND + hubStatic + (comShip.y - anchors[1].y) + h, 0);
  }
@@ -125,7 +129,7 @@ public class GearSimProbe {
   WheelHeightProbe probe = (x, z, top, bottom) -> { double g = terrain.h(x, z); return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN; };
   for (int i = 0; i < anchors.length; i++) {
    WheelVec a = b.toWorld(anchors[i]);
-   WheelGround g = WheelGround.sample(probe, a, fwd, b.pointVelocity(a).dot(fwd), kinds[i].radius, kinds[i].travel, nanos());
+   WheelGround g = WheelGround.sample(probe, a, fwd, b.pointVelocity(a).dot(fwd), kinds[i].radius, kinds[i].travel + extFor(i), nanos());
    specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kinds[i], g, null, nanos());
   }
  }
@@ -144,10 +148,14 @@ public class GearSimProbe {
 
  void tick() {
   if (step % 3 == 0) { if (seqActive) controlTick(); refresh(); }
+  if (extTarget >= 0 && ext != extTarget) {
+   double d = WheelTuning.STRUT_EXT_SPEED * DT;
+   ext = extTarget > ext ? Math.min(extTarget, ext + d) : Math.max(extTarget, ext - d);
+  }
   for (int i = 0; i < specs.length; i++) {
    WheelSpec s = specs[i];
    specs[i] = new WheelSpec(s.key(), s.anchorShip(), s.forwardShip(), s.kind(), s.ground(),
-     new WheelCommand(brake, steerIn, deployed(i), driveSpeed, accel), s.refreshNanos());
+     new WheelCommand(brake, steerIn, deployed(i), driveSpeed, accel, extFor(i)), s.refreshNanos());
   }
   WheelBodyState b = state();
   WheelStepResult r = solver.step(b, specs, DT, nanos());
@@ -461,6 +469,62 @@ public class GearSimProbe {
    p.common("flatmid");
   }
   FLAT_MAINS = false;
+  // L 支柱加长 2 格（前+主）：静置、3.0/4.5 m/s 着陆、侧风、滑行转弯。重心高了 2 m，主轮距放宽到 8 m（半轮距 ≥ 重心离地高）
+  EXT = 2.0; TRACK_HALF = 4.0;
+  {
+   // 对照：窄轮距（4 m）+ 加长 2 格 → 侧风偏航接地会侧翻抬轮（只记录，不设门槛；说明为什么要宽轮距）
+   TRACK_HALF = 2.0;
+   GearSimProbe p = landing(20000, 2.0, 40, 8.0, 0.04, true, false);
+   p.run(8.0);
+   out("info_extnarrow", "roll", p.maxRoll); out("info_extnarrow", "mainLift", p.mainLift);
+   TRACK_HALF = 4.0;
+  }
+  {
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.placeAbove(0.2); p.refresh(); p.brake = 1;
+   p.run(3.0); p.measure = true; double vmax = 0;
+   for (int i = 0; i < 120; i++) { p.tick(); vmax = Math.max(vmax, p.vel.length() + p.omega.length()); }
+   out("extrest", "sagMain", p.last.compression()[1] / WheelKind.MAIN_GEAR.travel);
+   out("extrest", "pitch", p.rollPitchDeg()[1]);
+   out("extrest", "motion", vmax);
+   out("extrest", "bellyClear", p.pos.y - (p.comShip.y - 64.0) - GROUND);
+   p.common("extrest");
+  }
+  for (double sink : new double[]{3.0, 4.5}) {
+   GearSimProbe p = landing(20000, sink, 40, 0, 0, true, false);
+   p.run(6.0);
+   p.common("extland" + (int) Math.round(sink * 10));
+  }
+  {
+   GearSimProbe p = landing(20000, 2.0, 40, 8.0, 0.04, true, false);
+   p.run(8.0);
+   out("extxwind", "yawEnd", Math.abs(p.yawDeg() - p.trackDeg()));
+   p.common("extxwind");
+  }
+  {
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.placeAbove(0.05); p.refresh(); p.run(2.0);
+   p.measure = true; p.touchT = 0;
+   p.driveSpeed = 5; p.accel = 1.0; p.run(6.0);
+   p.steerIn = -1; p.run(8.0);
+   p.common("exttaxi");
+  }
+  // L' 停在地上把支柱 0 → 3 格（液压 0.5 m/s）再收回 0：平稳顶起/放低，不弹、不离地、机身不擦地
+  {
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.ext = 0;
+   p.placeAbove(0.05); p.refresh(); p.brake = 1; p.run(3.0);
+   double y0 = p.pos.y;
+   p.measure = true; p.touchT = 0; p.extTarget = 3.0;
+   p.run(8.0);
+   double rise = p.pos.y - y0, upMax = p.maxUpVel;
+   p.extTarget = 0.0; double sinkMax = 0;
+   for (int i = 0; i < 60 * 8; i++) { p.tick(); sinkMax = Math.max(sinkMax, -p.vel.y); }
+   out("jack", "rise", rise); out("jack", "upMax", upMax); out("jack", "sinkMax", sinkMax);
+   out("jack", "back", Math.abs(p.pos.y - y0));
+   p.common("jack");
+  }
+  EXT = 0; TRACK_HALF = 2.0;
   // J 时序/汇总单元
   {
    GearSequencer g = new GearSequencer();
@@ -561,6 +625,29 @@ GATES = [
     ("flatland", "strut", "<=", 0.9, "半砖平收：支柱不顶死"),
     ("flatmid", "gearEnd", ">=", 1.0, "半砖平收：收放中途触地继续放下到锁定"),
     ("flatmid", "upVel", "<=", 0.8, "半砖平收：中途触地不弹射"),
+    ("extrest", "sagMain", "range", (0.22, 0.38), "支柱加长 2 格：静载压缩不变（22%–38%）"),
+    ("extrest", "pitch", "range", (-1.5, 1.5), "支柱加长 2 格：停机俯仰 ≤1.5°"),
+    ("extrest", "motion", "<=", 0.02, "支柱加长 2 格：刹车停机不抖不溜"),
+    ("extrest", "bellyClear", "range", (2.5, 3.5), "支柱加长 2 格：机身离地多 2 m（约 3 m）"),
+    ("extrest", "pen", "<=", 0.0, "支柱加长：停机不擦地"),
+    ("extland", "pen", "<=", 0.0, "支柱加长 2 格：3.0 / 4.5 m/s 着陆不擦地"),
+    ("extland", "mainLift", "<=", 0, "支柱加长：着陆主轮不弹起"),
+    ("extland", "upVel", "<=", 0.5, "支柱加长：接地后上抛 ≤0.5 m/s"),
+    ("extland", "strut", "<=", 0.9, "支柱加长：减震不顶死"),
+    ("extland30", "gearG", "<=", 2.4, "支柱加长：3.0 m/s 峰值 ≤2.4 倍机重（行程不变）"),
+    ("extland", "roll", "<=", 0.5, "支柱加长：对称着陆不侧倾"),
+    ("extxwind", "roll", "<=", 5.0, "支柱加长 + 8 m 轮距：偏航 8° 侧风着陆侧倾 ≤5°"),
+    ("extxwind", "pen", "<=", 0.0, "支柱加长：侧风着陆翼尖不擦地"),
+    ("extxwind", "mainLift", "<=", 0, "支柱加长：侧风着陆主轮不离地"),
+    ("extxwind", "yawEnd", "<=", 2.0, "支柱加长：侧风着陆后机头对准运动方向"),
+    ("exttaxi", "roll", "<=", 4.0, "支柱加长：5 m/s 满舵滑行侧倾 ≤4°"),
+    ("exttaxi", "lift", "<=", 0, "支柱加长：滑行转弯不离地"),
+    ("jack", "rise", "range", (2.9, 3.1), "停在地上加长 3 格：机身平稳升高 3 m"),
+    ("jack", "upMax", "<=", 0.6, "顶起速度 ≤0.6 m/s（液压 0.5 m/s，不弹）"),
+    ("jack", "sinkMax", "<=", 0.6, "放低速度 ≤0.6 m/s（不掉）"),
+    ("jack", "back", "<=", 0.02, "收回 0 格后回到原高度"),
+    ("jack", "lift", "<=", 0, "顶起/放低时轮子不离地"),
+    ("jack", "pen", "<=", 0.0, "顶起/放低时机身不擦地"),
     ("seq", "upTime", "range", (4.1, 4.4), "收起全程 = 开门 0.6 + 收 3.0 + 关门 0.6 s"),
     ("seq", "doorMax", ">=", 1.0, "收放时舱门全开"),
     ("seq", "doorFirst", "<=", 0.0, "先开门再动支柱"),
