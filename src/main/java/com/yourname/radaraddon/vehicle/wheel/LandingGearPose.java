@@ -49,7 +49,7 @@ public final class LandingGearPose {
 	}
 
 	public static double linkLength(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? 7.5 : 7.0;
+		return kind == WheelKind.NOSE_GEAR ? 7.5 : kind == WheelKind.MAIN_GEAR ? 7.0 : 5.0;
 	}
 
 	/** 外筒下端 y（px）：保证最大显示压缩时轮轴座碰不到筒底环。 */

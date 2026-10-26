@@ -120,7 +120,7 @@
 
 ### 9.3 验证
 - `animcheck.py`：时序 3 种 × 990 帧 + 6 段回放（前/主各一）**0 穿模、0 脱开、0 瞬移**；最大单帧位移 0.72 px（限 1.4）；回放最大为限值的 65%。
-- `test_landing_gear_assets.py`（已把 animcheck 并入）：含 **Java `LandingGearPose` 与 Python 姿态逐值一致**（216 组、|Δ|<1e-9）、收放途中画面轮心 = 物理折叠几何、收起后轮子只占相邻一格、扭力臂/作动筒端点误差 <1e-6 px、舱门开向。
+- `test_landing_gear_assets.py` 64/64（已把 animcheck 并入）：含 **Java `LandingGearPose` 与 Python 姿态逐值一致**（216 组、|Δ|<1e-9）、收放途中画面轮心 = 物理折叠几何、收起后轮子只占相邻一格、扭力臂/作动筒端点误差 <1e-6 px、舱门开向。
 - `test_landing_gear_sim.py` 166/166（新增：放下后舱门保持开、客户端纠偏）；`test_vs_wheel_sim.py` 116/116。
 - 编译：临时 ForgeGradle 工程 javac 通过（同附录 C 方法）。
 - GeckoLib 4.7 字节码再核对：烘焙时骨骼铰点 x、X/Y 转角取反（dneg），与导出约定一致。
