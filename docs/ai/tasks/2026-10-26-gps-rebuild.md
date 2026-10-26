@@ -39,6 +39,7 @@ getOrCreate/prefetchLod同步解压且L0载入递归全图fold；逐次save虽�
 5. v8存储所有LOD的高度/来源及校验，保留v7读取。LOD只折叠最高质量那组，预测不能混入实测后冒用实测标签。未知高程保持哨兵；无人机自动高度拒绝未知值，EO显示`--`，预测高度有来源提示。旧GPS命令、注册名和选点坐标系保留。
 6. 全屏地图与部件新增比例尺、北向、坐标/来源/状态；战略桌按地图修订刷新。火控/FCR、WSO、ECS、舰炮、电台、无人机、标定器保持原地图接口。ECS只替换地形层，不扩大目标显示权限。回放同时支持v7/v8，标明预测底图及“非战时快照”。
 7. 新独立通道`radaraddon:gps_map`协议2：消息0/1种子、2/3公共地图。未改主通道编号及原GPS控制包。旧服务器缺少该可选通道时，保留有界本地测绘；想使用多人共享/种子预测，服务器也需同一新版jar。
+8. DH兼容补修：本机DistantHorizons 2.4.5的同步API缓存未命中会`getAsync(...).get()`等待磁盘/远程LOD；不能靠每拍6次计数消除卡顿。raw查询与softCache创建/清理由一个后台worker独占，最多8个任务/结果（包括未退出旧任务），10秒超时，主线程只取结果/着色。按完整维度ID严格匹配；空结果推进扫描，旧世界结果丢弃；运行期故障30秒退避、限频日志，可自动恢复。
 
 ### 边界、迁移与待验
 
@@ -54,8 +55,11 @@ getOrCreate/prefetchLod同步解压且L0载入递归全图fold；逐次save虽�
 - `test_gps_seed_preview.py`：94；`test_gps_seed_capture.py`：37；生成器隔离策略及协议/worker生命周期，Minecraft噪声本身为替身。
 - `test_gps_atlas.py`：136；实际文件IO及生产缓存/服务入口，远端已探索/未探索、多人共享、重启读取、限流、读写失败/背压、LOD/负坐标；Minecraft地表采样边界为替身。
 - `test_gps_shared_client.py`：48；完整块缓存回填、修订空回执、队列满恢复、旧请求/连接/维度拒收。
+- `test_gps_dh_worker.py`：44；`test_gps_dh.py`：29；真实worker/反射桥接，阻塞查询前台不等待、超时/容量/缓存独占清理、退避恢复及维度反例；恢复“返回第一个DH维度”会使反例失败。独立代理只读复核生命周期无剩余阻塞。
 - `test_worldmap_presentation.py`：44；`test_ecs_screen.py`：18；`test_observer_tactical_replay.py`：50；`test_observer_map_layer.py`：11。
 - GPS控制保留回归：`test_pod_gps_frame.py`13、`test_vls_gps_heading.py`10。
 - 反例：去掉修订刷新/LOD索引修正、请求token检查后相应测试失败；新增混合来源200+20→错误65和保存满换世界旧地图泄漏的生产入口反例后修复。跨代理只读复核发现后两项并返修，不把作者自测写成正式独立验收通过。
 - `compileJava --offline`通过；完整`reobfJar --offline`及sealCores、GitHub提交、实际替换记录待填写。
 - 文档预算检查：本轮经验2542字节、索引6111字节在预算内；工作树原有交接6151字节及`airborne-own-airframe.md`3095字节超出各自预算，属于未改的其他任务文件，未冒充全仓检查通过。
+
+DH证据：本机目标jar SHA256 `E29C5D6A47CE40EC174F96104AC3639605DE30E3811B39907DE7070FEB230CC2`。`DhApiTerrainDataRepo.getTerrainDataColumnArray`字节码调用`FullDataSourceProviderV2.getAsync().get()`；其自身asyncDebugMethod也用线程调用同方法。softCache.clear会关闭池化FullDataSource，必须与query在同一worker串行；API点字段独立final，可在客户端着色。`ClientLevelWrapper.getDimensionName`实际返回完整ResourceLocation。原始javap证据在工作树忽略文件`.tmp-dh-*-javap.txt`，未将第三方反编译代码上传。
