@@ -24,6 +24,9 @@ public enum SeekerArchetype {
     }
 
     public static SeekerArchetype ofRack(byte kind) {
+        // Fleet SAMs shared kind 5 (anti-ship) or 12 before FCR-W1; they are active-radar interceptors.
+        if (com.yourname.radaraddon.fleet.FleetRackKinds.isSam(kind)) return ARH_FAR;
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return switch (kind) {
             case 13, 16, 21 -> IR_DOGFIGHT;
             case 20 -> SARH_MID;
@@ -55,6 +58,7 @@ public enum SeekerArchetype {
 
     public static String labelRack(byte kind, int count) {
         String base = LaserPodRackScan.zhName(kind, count);
+        if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) return base; // own name, not the shared archetype
         SeekerArchetype a = ofRack(kind);
         if (a == OTHER || a.label.isEmpty()) return base;
         if (base != null && base.contains(a.label)) return base;

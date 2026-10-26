@@ -47,4 +47,12 @@ public class NavalHeShellBlock extends SimpleShellBlock<NavalHeShellProjectile> 
 	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
 		return this.getBlockEntityType().create(pos, state);
 	}
+
+	/** NG-P0/N4：外观照旧（沿朝向 2 格 / 加粗），碰撞收回 1 格，不再伸进装填路径或邻格。 */
+	@Override
+	public net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(net.minecraft.world.level.block.state.BlockState state,
+			net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+			net.minecraft.world.phys.shapes.CollisionContext context) {
+		return net.minecraft.world.phys.shapes.Shapes.block();
+	}
 }

@@ -33,8 +33,26 @@ public record MunitionLoadout(
 		return lifetimeTicks > 0 ? Math.max(8, lifetimeTicks) : FireControlSolver.MAX_FLIGHT_TICKS;
 	}
 
+	/** 巨炮（炮身或弹为巨炮）的探测结果，标签由 MunitionProbe 以 NAVAL 开头。 */
+	public boolean isNaval() {
+		return label != null && label.startsWith("NAVAL");
+	}
+
+	/**
+	 * 交给 FireControlSolver 的 quadratic 参数。CBC 非二次阻力 = drag×|v|（与速度成正比，CBC 5.8.2
+	 * {@code AbstractCannonProjectile.getDragForce}），而解算器 quadratic=false 是恒定减速、true 才是 drag×|v|。
+	 * 巨炮（NG-N5）按 CBC 实际模型映射；其他 CBC 调用方不在本卡范围，保持原样（见 E2 卡 B1 后续卡）。
+	 */
+	public boolean solverQuadratic() {
+		return isNaval() && !quadraticDrag ? true : quadraticDrag;
+	}
+
 	public int flightTicksNavalFc() {
 		int t = flightTicks();
+		if (isNaval()) {
+			// 24 格/tick + 新重力：同射程飞行时间翻倍（45° 满射程约 1510 tick）。
+			return Math.max(t, FireControlSolver.ABS_MAX_FLIGHT_TICKS);
+		}
 		if (label != null && label.startsWith("CBCMS")) {
 			return Math.max(t, FireControlPrediction.FC_DUAL_LIFE_TICKS);
 		}

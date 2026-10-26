@@ -7,6 +7,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock;
 import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlockEntity;
@@ -16,6 +18,7 @@ import rbasamoyai.createbigcannons.index.CBCBigCannonMaterials;
 
 /**
  * CBC 钢制大口径身管/药室，模型在 radaraddon 命名空间。顶层类，避免 Forge CNF。
+ * NG-P0/N4：外观盒照旧（模型不改），碰撞收回 1 格；模型外廓由截面 3×3 占位 {@link NavalCannonHullBlock} 承担。
  */
 public class NavalCannonTubeBlock extends BigCannonTubeBlock {
 
@@ -31,17 +34,17 @@ public class NavalCannonTubeBlock extends BigCannonTubeBlock {
 
 	public static NavalCannonTubeBlock barrel(BlockBehaviour.Properties properties) {
 		return new NavalCannonTubeBlock(properties, () -> CannonCastShape.VERY_SMALL,
-				NavalCannonShapes.BARREL, NavalCannonShapes.BARREL);
+				NavalCannonShapes.BARREL, Shapes.block());
 	}
 
 	public static NavalCannonTubeBlock builtUpBarrel(BlockBehaviour.Properties properties) {
 		return new NavalCannonTubeBlock(properties, () -> CannonCastShape.SMALL,
-				NavalCannonShapes.BUILT_UP_BARREL, NavalCannonShapes.BUILT_UP_BARREL);
+				NavalCannonShapes.BUILT_UP_BARREL, Shapes.block());
 	}
 
 	public static NavalCannonTubeBlock builtUpChamber(BlockBehaviour.Properties properties) {
 		return new NavalCannonTubeBlock(properties, () -> CannonCastShape.LARGE,
-				NavalCannonShapes.CHAMBER, NavalCannonShapes.CHAMBER);
+				NavalCannonShapes.CHAMBER, Shapes.block());
 	}
 
 	@Override
@@ -50,6 +53,35 @@ public class NavalCannonTubeBlock extends BigCannonTubeBlock {
 		if (!level.isClientSide && oldState.getBlock() != this) {
 			BigCannonBlock.onPlace(level, pos);
 			NavalCannonJoin.afterPlace(level, pos);
+			if (!isMoving) {
+				NavalHullOps.placeRing(level, pos, state);
+			}
+		}
+	}
+
+	/** NG-P0/N4：截面 3×3 放不下就拒绝放置并提示。 */
+	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		BlockState state = super.getStateForPlacement(context);
+		Direction.Axis axis = NavalHullOps.axisOf(state);
+		if (state == null || axis == null) {
+			return state;
+		}
+		BlockPos block = NavalHullOps.blocked(context.getLevel(), context.getClickedPos(), axis);
+		if (block != null) {
+			if (!context.getLevel().isClientSide()) {
+				NavalHullOps.tellBlocked(context.getPlayer(), block);
+			}
+			return null;
+		}
+		return state;
+	}
+
+	@Override
+	public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+		super.onRemove(state, level, pos, newState, isMoving);
+		if (!isMoving && !level.isClientSide() && newState.getBlock() != state.getBlock()) {
+			NavalHullOps.clearRing(level, pos, state);
 		}
 	}
 

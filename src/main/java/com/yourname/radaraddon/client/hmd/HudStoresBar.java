@@ -199,10 +199,11 @@ public final class HudStoresBar {
 
     private static int colorOf(StoresVisuals.Group g, float alpha) {
         if (!g.loaded()) return HmdSymbology.withAlpha(HmdSymbology.DIM, alpha);
-        if (g.kind() == 13 || g.kind() == 14 || g.kind() == 16 || g.kind() == 17 || g.kind() == 20) {
+        byte k = com.yourname.radaraddon.fleet.FleetRackKinds.base(g.kind());
+        if (k == 13 || k == 14 || k == 16 || k == 17 || k == 20) {
             return HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha);
         }
-        if (g.kind() == 15) return HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha);
+        if (k == 15) return HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha);
         return HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.85f);
     }
 }

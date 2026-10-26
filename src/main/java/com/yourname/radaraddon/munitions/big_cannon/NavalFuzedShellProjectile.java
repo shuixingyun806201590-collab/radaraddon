@@ -2,13 +2,14 @@ package com.yourname.radaraddon.munitions.big_cannon;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.Position;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.BlockHitResult;
+import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 import rbasamoyai.createbigcannons.CreateBigCannons;
 import rbasamoyai.createbigcannons.config.CBCConfigs;
 import rbasamoyai.createbigcannons.index.CBCMunitionPropertiesHandlers;
@@ -24,53 +25,14 @@ import rbasamoyai.createbigcannons.munitions.config.components.ExplosionProperti
 import javax.annotation.Nonnull;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 
 /**
  * 舰炮榴弹公共逻辑（CBC 同款引爆）。顶层类，禁止内部类。
  */
 public abstract class NavalFuzedShellProjectile extends FuzedBigCannonProjectile {
 
-	private static final MethodHandle CBC_DEFINE_SYNCHED_DATA;
-	private static final EntityDataAccessor<Integer> CBC_PROJECTILE_MASS;
-
-	static {
-		MethodHandle mh = null;
-		try {
-			Method m = rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile.class
-					.getDeclaredMethod("defineSynchedData");
-			m.setAccessible(true);
-			mh = MethodHandles.lookup().unreflectSpecial(m, NavalFuzedShellProjectile.class);
-		} catch (Throwable ignored) {
-			try {
-				Method m = rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile.class
-						.getDeclaredMethod("m_8097_");
-				m.setAccessible(true);
-				mh = MethodHandles.lookup().unreflectSpecial(m, NavalFuzedShellProjectile.class);
-			} catch (Throwable e) {
-				System.err.println("[雷达附属] 舰炮榴弹无法挂钩 AbstractCannonProjectile.defineSynchedData: " + e.getMessage());
-			}
-		}
-		CBC_DEFINE_SYNCHED_DATA = mh;
-
-		EntityDataAccessor<Integer> mass = null;
-		try {
-			for (Field f : rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile.class.getDeclaredFields()) {
-				if (Modifier.isStatic(f.getModifiers()) && f.getType() == EntityDataAccessor.class) {
-					f.setAccessible(true);
-					EntityDataAccessor<?> accessor = (EntityDataAccessor<?>) f.get(null);
-					if (accessor != null && accessor.getSerializer() == EntityDataSerializers.INT) {
-						mass = (EntityDataAccessor<Integer>) accessor;
-						break;
-					}
-				}
-			}
-		} catch (Exception ignored) {
-		}
-		CBC_PROJECTILE_MASS = mass;
-	}
+	private static final MethodHandle CBC_DEFINE_SYNCHED_DATA =
+			CbcSynchedData.hook(MethodHandles.lookup(), NavalFuzedShellProjectile.class, "舰炮榴弹");
 
 	protected NavalFuzedShellProjectile(EntityType<? extends FuzedBigCannonProjectile> type, Level level) {
 		super(type, level);
@@ -86,25 +48,31 @@ public abstract class NavalFuzedShellProjectile extends FuzedBigCannonProjectile
 
 	@Override
 	protected void defineSynchedData() {
-		if (CBC_DEFINE_SYNCHED_DATA != null) {
-			try {
-				CBC_DEFINE_SYNCHED_DATA.invoke(this);
-			} catch (Throwable e) {
-				throw new RuntimeException("Failed to call AbstractCannonProjectile.defineSynchedData", e);
-			}
-		} else if (CBC_PROJECTILE_MASS != null) {
-			try {
-				this.entityData.define(CBC_PROJECTILE_MASS, 0);
-			} catch (IllegalArgumentException ignored) {
-			}
+		CbcSynchedData.define(CBC_DEFINE_SYNCHED_DATA, this, this.entityData);
+	}
+
+	/** 终端效果档。HE 默认；AP 弹改舱内爆。核弹自己 override detonate，不走这里。 */
+	protected NavalWarheadKind warheadKind() {
+		return NavalWarheadKind.HE;
+	}
+
+	/** 唯一终端入口：{@link NavalWarhead}（方块破坏、实体伤害、AI 扣血、冲量各一次）。 */
+	@Override
+	protected void detonate(Position position) {
+		if (this.level() instanceof ServerLevel sl) {
+			NavalWarhead.detonate(sl, this, position, this.warheadKind());
 		}
 	}
 
+	/** 入水：水柱表现（NG-D2），其余照 CBC。 */
 	@Override
-	protected void detonate(Position position) {
-        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(this, com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(), new net.minecraft.world.phys.Vec3(position.x(),position.y(),position.z())), getAllProperties().explosion().explosivePower())) return;
-		com.yourname.radaraddon.destruction.WeaponDestruction.atStorage(
-                level(), this, position.x(), position.y(), position.z(), getAllProperties().explosion().explosivePower());
+	protected boolean onImpactFluid(ProjectileContext projectileContext, BlockState blockState,
+			net.minecraft.world.level.material.FluidState fluidState, net.minecraft.world.phys.Vec3 impactPos,
+			BlockHitResult fluidHitResult) {
+		if (!this.level().isClientSide()) {
+			com.yourname.radaraddon.cannon.naval.NavalGunFx.splash(this.level(), this, impactPos, fluidState, this instanceof NavalApShellProjectile);
+		}
+		return super.onImpactFluid(projectileContext, blockState, fluidState, impactPos, fluidHitResult);
 	}
 
 	@Override

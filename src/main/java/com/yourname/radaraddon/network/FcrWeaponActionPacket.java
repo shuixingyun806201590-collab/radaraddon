@@ -106,8 +106,10 @@ public class FcrWeaponActionPacket {
                 player.displayClientMessage(Component.literal("§eKh-38MT 需在光电吊舱里红外锁定后发射（进吊舱 → 热像 → F 锁定 → 开火）"), true);
                 return;
             }
-            boolean isArm = hit.kind() == 15;
-            boolean isAaLauncher = hit.kind() == 21;
+            // Fleet rounds carry their own kind (60..77); fire / lock rules follow the old kind they shared (FleetRackKinds.base).
+            byte baseKind = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind());
+            boolean isArm = baseKind == 15;
+            boolean isAaLauncher = baseKind == 21;
             boolean isOrdinance = LaserPodRackScan.isOrdinanceKind(hit.kind());
             boolean isRocket = LaserPodRackScan.isRocketKind(hit.kind());
             boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
@@ -222,7 +224,7 @@ public class FcrWeaponActionPacket {
                                 munition, fcr.getGuidanceMode(), targetId, bindGps);
                     }
                     ShipAimSelector.stampAim(sl, munition, targetId, null);
-                    if ((hit.kind() == 14 || hit.kind() == 17)
+                    if ((baseKind == 14 || baseKind == 17)
                             && range > com.yourname.radaraddon.combat.CombatRangeConfig.FAR_AAM_ACTIVE_AFTER) {
                         com.yourname.radaraddon.combat.MunitionFlightBudget.markFarActiveIns(munition);
                     }
@@ -230,12 +232,13 @@ public class FcrWeaponActionPacket {
                     final BlockPos rack = pkt.rackPos;
                     final long tid = targetId;
                     final byte kind = hit.kind();
+                    final byte lateBase = baseKind;
                     final double fireRange = range;
                     sl.getServer().tell(new net.minecraft.server.TickTask(sl.getServer().getTickCount() + 1, () -> {
                         Entity late = tagNearby(sl, rack, tid);
                         if (late != null) {
                             try {
-                                if ((kind == 14 || kind == 17) && fireRange > com.yourname.radaraddon.combat.CombatRangeConfig.FAR_AAM_ACTIVE_AFTER) {
+                                if ((lateBase == 14 || lateBase == 17) && fireRange > com.yourname.radaraddon.combat.CombatRangeConfig.FAR_AAM_ACTIVE_AFTER) {
                                     com.yourname.radaraddon.combat.MunitionFlightBudget.markFarActiveIns(late);
                                 }
                                 com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(late);
@@ -252,17 +255,21 @@ public class FcrWeaponActionPacket {
                 }
             }
             // 与 MissileGuidanceSystem FlightProfile 大致对齐的有效地速 (m/s ≈ blocks/tick * 20)
-            // Named fleet rounds share an old rack kind (15/17); their own range and speed decide the envelope.
+            // Named fleet rounds: their own range, speed and minimum safe range decide the envelope (FleetRackKinds, same as the heavy-SAM panel).
             com.yourname.radaraddon.fleet.FleetRound named = sl.getBlockEntity(pkt.rackPos)
                     instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity launcher ? launcher.kind().round : null;
             float speed = named != null && named.speed > 0 ? (float) (named.speed * 20.0) : missileCruiseSpeedMps(hit.kind());
-            float etaSec = (float) Math.max(1.2, Math.min(480.0, range / Math.max(8f, speed)));
+            float etaSec = named != null && named.speed > 0
+                    ? com.yourname.radaraddon.fleet.FleetRackKinds.etaSec(named.speed, range)
+                    : (float) Math.max(1.2, Math.min(480.0, range / Math.max(8f, speed)));
             if (hit.kind() == 8) etaSec *= 1.20f; // 攻顶弹道略长
             if (hit.kind() == 3 || hit.kind() == 4 || hit.kind() == 6 || LaserPodRackScan.isBombKind(hit.kind())) etaSec *= 1.15f;
             float maxR = named != null && named.range > 0 ? (float) named.range : weaponMaxRange(hit.kind(), sl, pkt.rackPos);
-            float minR = weaponMinRange(hit.kind());
+            float minR = com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(hit.kind())
+                    ? com.yourname.radaraddon.fleet.FleetRackKinds.minRange(hit.kind()) : weaponMinRange(hit.kind());
             // 明显超射程 / 安全距离内：TOI 仍播完，但结局直接判未命中
-            boolean preMiss = targetId != 0L && (range > maxR || (minR > 0 && range < minR));
+            boolean preMiss = targetId != 0L
+                    && com.yourname.radaraddon.fleet.FleetRackKinds.envelope(maxR, minR, range) != 0;
             long toiTarget = targetId != 0L ? targetId : -1L;
             int munId = munition != null ? munition.getId() : 0;
             UUID munUuid = munition != null ? munition.getUUID() : null;
@@ -301,6 +308,9 @@ public class FcrWeaponActionPacket {
 
     /** 有效巡航地速 m/s，对齐制导 maxSpeed≈blocks/tick */
     private static float missileCruiseSpeedMps(byte kind) {
+        if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) {
+            return (float) (com.yourname.radaraddon.fleet.FleetRackKinds.speedBpt(kind) * 20.0);
+        }
         return switch (kind) {
             case 5, 28 -> 48f;   // 巡航 / 核巡航
             case 12 -> (float) (com.yourname.radaraddon.combat.CombatRangeConfig.VLS_SAM_MAX_BPT * 20.0);
@@ -332,6 +342,9 @@ public class FcrWeaponActionPacket {
     }
 
     private static float weaponMaxRange(byte kind) {
+        if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) {
+            return com.yourname.radaraddon.fleet.FleetRackKinds.maxRange(kind);
+        }
         return switch (kind) {
             case 10 -> com.yourname.radaraddon.combat.CombatRangeConfig.VLS_HE_FLY;
             case 11 -> com.yourname.radaraddon.combat.CombatRangeConfig.VLS_CLUSTER_FLY;
@@ -395,10 +408,18 @@ public class FcrWeaponActionPacket {
             com.yourname.radaraddon.munition.MunitionLoadHud h = com.yourname.radaraddon.munition.MunitionLoad.hud(sl, s.pos(), s.kind(), s.count());
             entries.add(new FcrWeaponListEntry(s.pos(), key, s.loaded(), s.kind(),
                     h.armingPct(), h.ready(), h.tubes(), h.fuelPct(), h.fuelTgt(),
-                    com.yourname.radaraddon.aam.AamRackSettings.readCall(sl, s.pos())));
+                    com.yourname.radaraddon.aam.AamRackSettings.readCall(sl, s.pos()), cellState(sl, s)));
         }
         RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
                 new FcrWeaponListPacket(fcrPos, entries));
+    }
+
+    /** Heavy-SAM panel data (FCR-W1): the launcher's cells, launch sequence and the rounds the FCR still tracks from it. */
+    static com.yourname.radaraddon.fleet.FleetCellState cellState(ServerLevel sl, LaserPodRackScan.Slot s) {
+        if (!com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(s.kind())) return com.yourname.radaraddon.fleet.FleetCellState.NONE;
+        var launcher = com.yourname.radaraddon.munition.MunitionLoad.fleetAt(sl, s.pos());
+        return launcher != null ? launcher.cellState(FcrStrikeTracker.inFlight(sl, s.pos()))
+                : com.yourname.radaraddon.fleet.FleetCellState.NONE;
     }
 
     public static Entity tagNearby(ServerLevel sl, BlockPos rackPos, long targetShipId) {

@@ -492,7 +492,7 @@ final class NavalFcSlewBridgeInner {
         int maxT = load.flightTicksNavalFc();
         FireControlSolution sol = FireControlSolver.solveCbcOrMaxWarm(cp.asLong(),
                 s.muzzle, ownVelTick, s.target, s.targetVel,
-                load.charge(), load.gravity(), load.cd(), load.quadraticDrag(), maxT, board.highAngle);
+                load.charge(), load.gravity(), load.cd(), load.solverQuadratic(), maxT, board.highAngle);
         s.maxRange = sol.ok() && FireControlSolver.MAX_RANGE_HINT.equals(sol.failReason());
         Vec3 worldDir;
         if (sol.ok()) {

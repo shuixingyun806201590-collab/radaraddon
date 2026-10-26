@@ -34,9 +34,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-25 Claude：机载自锁/AESA性能 [卡](docs/ai/tasks/2026-10-25-airborne-radar-selflock-aesa.md)；替身过，未部署。
-- 10-25：[WR-1](docs/ai/tasks/2026-10-25-wrench-fleet-launchers.md)扳手调Fleet小发射架，待部署
 - 10-26 Opus：HB-2/MF-1(AI近炸)/SP-1([互不删怪](工作经验/lessons/taov-campaign-separation.md))/GUN-1(近距机炮)/IR-1(红外弹)待部署
+- 10-26 Claude：[FCR-W1](docs/ai/tasks/2026-10-26-fcr-weapon-split.md) 舰队弹自有kind+SM-6面板，协议365；编译/游戏待验
+- 10-26 NG：[巨炮重置](docs/ai/tasks/2026-10-26-naval-gun-reset.md)；新ID naval_cannon_hull,ext=6;待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

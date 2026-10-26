@@ -122,7 +122,8 @@ public class AirborneRackFirePacket {
                 player.displayClientMessage(Component.literal("§eKh-38MT 需在光电吊舱里红外锁定后发射（进吊舱 → 热像 → F 锁定 → 开火）"), true);
                 return;
             }
-            boolean isArm = hit.kind() == 15;
+            // Fleet rounds (60..77) fire by the rules of the old kind they shared (FleetRackKinds.base).
+            boolean isArm = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 15;
             // 飞行员导引头（HUD 选中反辐射挂架按 K）锁定的源：发射时导弹直接锁它
             com.yourname.radaraddon.guidance.ArmPilotLockState armLock = isArm
                     ? com.yourname.radaraddon.guidance.ArmPilotLock.lockFor(player, pkt.radarPos) : null;
@@ -292,7 +293,8 @@ public class AirborneRackFirePacket {
         }
     }
 
-    private static void bindGuidance(ServerLevel sl, BlockPos rackPos, long targetId, boolean isArm, byte kind) {
+    private static void bindGuidance(ServerLevel sl, BlockPos rackPos, long targetId, boolean isArm, byte rackKind) {
+        final byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(rackKind);
         if (isArm) {
             Entity munition = FcrWeaponActionPacket.tagArmNearby(sl, rackPos, targetId);
             if (munition == null) {

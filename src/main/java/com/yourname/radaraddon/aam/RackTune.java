@@ -16,6 +16,7 @@ public final class RackTune {
 	private RackTune() {}
 
 	public static boolean isBombKind(byte kind) {
+		kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
 		return LaserPodRackScan.isBombKind(kind) || kind == 5 || kind == 28 || kind == 29;
 	}
 

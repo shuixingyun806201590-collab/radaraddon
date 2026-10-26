@@ -76,8 +76,9 @@ for _ in range(300):
 check(ok, "sphere bounds hold every block of the child under any parent∘child rotation")
 
 # 3. gunner seat
-check('PROTOCOL = "5"' in ext and "TelGunnerActionPacket::handle" in ext and ext.split("TelGunnerActionPacket::handle")[1][:120].count("PLAY_TO_SERVER") == 1,
-      "ext channel protocol 5, gunner packet is C2S")
+# ext protocol pin: 5 (TelGunnerAction) -> 6 (NG-D2 NavalGunFx appended after it; gunner id unchanged)
+check('PROTOCOL = "6"' in ext and ext.index("TelGunnerActionPacket.class") < ext.index("NavalGunFxPacket.class") and "TelGunnerActionPacket::handle" in ext and ext.split("TelGunnerActionPacket::handle")[1][:120].count("PLAY_TO_SERVER") == 1,
+      "ext channel protocol 6 (gunner id unchanged), gunner packet is C2S")
 pkt = rd("network/TelGunnerActionPacket.java")
 check("BlockPos" not in pkt and "OrdinanceTelGunner.action(sender, pkt.action)" in pkt, "packet carries no position: the server only trusts the sender's vehicle")
 check("OrdinanceTelGunner.tick(this);" in be, "aim applied from the TEL server tick")

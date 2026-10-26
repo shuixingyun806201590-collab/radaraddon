@@ -128,7 +128,7 @@
         "game_test": "pending"
       },
       {
-        "source": "munitions/big_cannon/NavalBurst.java",
+        "source": "munitions/big_cannon/NavalWarhead.java",
         "source_migrated": true,
         "game_test": "pending"
       },

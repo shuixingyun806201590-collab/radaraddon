@@ -33,7 +33,7 @@ public final class StoresVisuals {
         }
     }
 
-    private static final ItemStack[] CACHE = new ItemStack[40];
+    private static final ItemStack[] CACHE = new ItemStack[128]; // 46..48 and fleet 60..77 fell back to the empty rack icon at 40
 
     private StoresVisuals() {}
 
@@ -99,7 +99,7 @@ public final class StoresVisuals {
         if (g.ammo() > 1) name = name + " x" + g.ammo();
         else if (g.racks() > 1 && !g.loaded()) name = name + " x" + g.racks();
         if (!g.loaded()) name = name + "  空";
-        else if ((g.kind() == 10 || g.kind() == 11 || g.kind() == 12) && g.fuelPct() < 100 && g.fuelPct() != 255) {
+        else if (com.yourname.radaraddon.munition.MunitionLoad.isVlsKind(g.kind()) && g.fuelPct() < 100 && g.fuelPct() != 255) {
             name = name + "  油" + g.fuelPct() + "%";
         } else if (g.kind() == 21) {
             name = name + "  待发 " + g.ready() + "/" + Math.max(1, g.tubes());
@@ -185,6 +185,9 @@ public final class StoresVisuals {
     @Nullable
     private static Item itemOf(byte kind) {
         try {
+            com.yourname.radaraddon.fleet.FleetRound fleet =
+                    com.yourname.radaraddon.fleet.FleetRound.byId(com.yourname.radaraddon.fleet.FleetRackKinds.roundId(kind));
+            if (fleet != null) return com.yourname.radaraddon.fleet.FleetRegistry.AMMO.get(fleet).get();
             return switch (kind) {
                 case 0, 1 -> MianbaosModernwarfareModItems.LASER_GUIDED_MISSILE.get();
                 case 2 -> MianbaosModernwarfareModItems.RACK.get();
