@@ -6,6 +6,8 @@ import java.util.List;
 public interface LineChargeWorld {
     /** Height of the first free cell above the ground near nearY, or NaN when that chunk is not loaded. */
     double ground(double x,double z,double nearY);
+    /** The same, the rope also lying on VS ships there except the one it was fired from (UR77-2). */
+    default double ground(double x,double z,double nearY,long skipShip){return ground(x,z,nearY);}
     /** Living entities, vehicles and naval mines in a box (loaded chunks only). */
     List<LineChargeTarget> targets(double minX,double minY,double minZ,double maxX,double maxY,double maxZ);
     void damage(LineChargeLine line,LineChargeTarget target,double amount);

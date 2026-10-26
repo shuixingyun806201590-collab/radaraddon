@@ -45,9 +45,9 @@ import java.util.UUID;
  * shulker lid lifts what sits on it), on both sides.</li>
  * <li>Click the ladder (treads, deck, rails): dock - it looks just ahead of the deck's front edge for a door sill or deck at
  * that level with headroom (the world or a VS ship, WorldShipRayClip) and sets the platform to it; with nothing in reach it steps up half a block (back to 1 after
- * 3). Sneak-click the ladder: down a quarter block. Click the cart: take hold and push it (it rolls ahead of you, facing
- * where you look, feet up, wheels turning); click again or walk off to let go. Sneak-click the cart: fold it back into
- * the item.</li>
+ * 3). Sneak-click the ladder: down a quarter block. Click the cart or the entrance tread on it: take hold and push it (it
+ * rolls ahead of you, facing where you look, feet up, wheels turning); while pushing, a click anywhere on it lets go, as
+ * does walking off. Sneak-click the cart: fold it back into the item. A held use key counts once (CLICK_GAP).</li>
  * </ul>
  * Synced: platform height, target height, rolling (vanilla entity data); position and heading by the vanilla tracker,
  * eased on the client. Saved: Height, Target. Top-level class.
@@ -65,6 +65,9 @@ public class BoardingLadderEntity extends Entity {
     private final BoardingLadderPart[] parts;
     private final AABB[] boxes;
     private UUID pusher;
+    /** The last click on this ladder (server, not saved): a held use key's repeats are ignored. */
+    private UUID lastClicker;
+    private long lastClick;
     // client: eased pose and the renderer's state
     private int lerpSteps;
     private double lerpX, lerpY, lerpZ, lerpYaw;
@@ -232,7 +235,18 @@ public class BoardingLadderEntity extends Entity {
     InteractionResult interactPart(BoardingLadderPart part, Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
-        boolean cart = part.kind == BoardingLadderGeometry.CART;
+        // A held use key repeats every 4 ticks: one action per press (BL-2, user 10-26 "松手右键判定有问题").
+        long now = level().getGameTime();
+        if (player.getUUID().equals(lastClicker) && now - lastClick < BoardingLadderGeometry.CLICK_GAP) { lastClick = now; return InteractionResult.CONSUME; }
+        lastClicker = player.getUUID();
+        lastClick = now;
+        // Whoever pushes it lets go with any click: from behind, the treads fill the view and used to take the click as a height step.
+        if (pusher != null && pusher.equals(player.getUUID())) {
+            letGo(player);
+            level().playSound(null, getX(), getY(), getZ(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, .5f, 1.2f);
+            return InteractionResult.CONSUME;
+        }
+        boolean cart = BoardingLadderGeometry.grip(part.index);
         if (cart && player.isShiftKeyDown()) fold(player);
         else if (cart) togglePush(player);
         else if (player.isShiftKeyDown()) {
@@ -253,7 +267,6 @@ public class BoardingLadderEntity extends Entity {
     }
 
     private void togglePush(Player player) {
-        if (pusher != null && pusher.equals(player.getUUID())) { letGo(player); return; }
         if (pusher != null) { tell(player, "已有人在推这架登机梯"); return; }
         if (occupied(player)) { tell(player, "梯上有人，不能推"); return; }
         pusher = player.getUUID();

@@ -12,8 +12,11 @@ public final class LineChargeGeometry {
     public static final double RANGE=200,CHARGE_START=25,HALF_WIDTH=4;
     /** First terrain probe ahead of the launcher's front face, then one probe per metre. */
     public static final double PROBE_START=1.5,PROBE_STEP=1;
-    /** Probes folded into one stored control point (199 probes -> 67 points, under MAX_POINTS). */
-    public static final int PROBES_PER_POINT=3,MAX_POINTS=96;
+    /**
+     * Probes folded into one stored control point: one per metre (UR77-2, user 10-26 "绳子很怪": three probes per point
+     * with the window's top as the rope height floated the rope over every dip). 199 probes + origin + end.
+     */
+    public static final int PROBES_PER_POINT=1,MAX_POINTS=208;
     /** The rope drapes over wire and walls up to two blocks; a rise of three or more blocks stops it there. */
     public static final int MAX_STEP_UP=2;
     /** Vertical band of the corridor around the rope (below / above). */
@@ -27,12 +30,31 @@ public final class LineChargeGeometry {
     public static final int RELEASE_TICKS=52,ARRIVE_TICKS=260,DETONATE_TICKS=360,SWEEP_TICKS=11,FX_TICKS=200;
     /** An unloaded chunk on the path is waited for this long, then the rope is cut where it was last verified. */
     public static final int UNKNOWN_WAIT_TICKS=1200;
-    /** Laid lead (0-25 m) stays visible this long after settlement, then the record is dropped. */
-    public static final int LINGER_TICKS=6000;
+    /** Laid lead (0-25 m) stays visible this long after settlement, then fades out over FADE_TICKS and the record is dropped. */
+    public static final int LINGER_TICKS=1200,FADE_TICKS=100;
+    /** Display flight: the rocket's arc rises to APEX_SHARE of the laid length (APEX_MIN..APEX_MAX m); paid-out rope sinks at ROPE_G m/s2
+     *  (low: the hose trails the rocket along its arc and settles after it, as on UR-77 footage; 7 made a short tail). */
+    public static final double APEX_SHARE=.14,APEX_MIN=5,APEX_MAX=28,ROPE_G=3.5;
     /** Corridor entity sweep is done in 16 m buckets along the rope. */
     public static final double BUCKET=16;
 
     public static double speedPerTick(){return RANGE/(ARRIVE_TICKS-RELEASE_TICKS);}
+    /** Highest point of the rocket's display arc over a flight of this length (m above the straight line). */
+    public static double apex(double length){return Math.max(APEX_MIN,Math.min(APEX_MAX,APEX_SHARE*Math.max(0,length)));}
+    /** The arc's height above the straight launch-to-landing line at a (a parabola: constant along-track speed, so ballistic in time). */
+    public static double arc(double a,double length){
+        if(!(length>0)||a<=0||a>=length)return 0;
+        double u=a/length;return 4*apex(length)*u*(1-u);
+    }
+    /** Slope of that arc (rise per metre). */
+    public static double arcSlope(double a,double length){
+        if(!(length>0))return 0;
+        double u=Math.max(0,Math.min(1,a/length));return 4*apex(length)*(1-2*u)/length;
+    }
+    /** Ticks after the fire command when the rocket passed a, i.e. when that bit of rope was paid out. */
+    public static double paidOut(double a){return RELEASE_TICKS+Math.max(0,a)/speedPerTick();}
+    /** How far a bit of rope paid out dt ticks ago has fallen since (m). */
+    public static double fallen(double dtTicks){double t=Math.max(0,dtTicks)/20;return .5*ROPE_G*t*t;}
     /** Laid rope length at an elapsed tick count, not yet limited by verified terrain. */
     public static double laid(double ticksSinceFire){return Math.max(0,Math.min(RANGE,(ticksSinceFire-RELEASE_TICKS)*speedPerTick()));}
     /** 40 at the rope, 15 at 4 blocks, linear; 0 outside. */

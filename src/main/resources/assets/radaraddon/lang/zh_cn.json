@@ -1789,6 +1789,6 @@
   "item.radaraddon.boarding_ladder": "战斗机登机梯",
   "entity.radaraddon.boarding_ladder": "战斗机登机梯",
   "item.radaraddon.boarding_ladder.tip1": "踏台 1～3 格；右键梯子自动对准舱门（够不着就升半格），潜行右键降 1/4 格",
-  "item.radaraddon.boarding_ladder.tip2": "右键底盘推着走，再右键松手",
+  "item.radaraddon.boarding_ladder.tip2": "右键底盘或后踏板推着走；推着时右键梯子任意处松手",
   "item.radaraddon.boarding_ladder.tip3": "潜行右键底盘收回成物品"
 }
