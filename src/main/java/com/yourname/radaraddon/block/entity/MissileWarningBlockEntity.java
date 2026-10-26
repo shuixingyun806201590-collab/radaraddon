@@ -4,7 +4,6 @@ import com.yourname.radaraddon.ActiveMissileIndex;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.aps.*;
 import com.yourname.radaraddon.combat.IncomingMunitionFilter;
-import com.yourname.radaraddon.firecontrol.FireControlShellTrace;
 import com.yourname.radaraddon.guidance.aam.MissDistance;
 import com.yourname.radaraddon.menu.MissileWarningMenu;
 import com.yourname.radaraddon.network.*;
@@ -25,7 +24,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
 
 /** ECS: physical radar measurements authorize every new engagement. */
@@ -47,8 +45,12 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
     public MissileWarningBlockEntity(BlockPos pos, BlockState state) {
         super(RadarAddonMod.MISSILE_WARNING_ENTITY.get(), pos, state);
     }
-    /** Scan cadence: idle, with tracks or threats nearby, and with an operator at the console. */
-    private static final int SCAN_IDLE = 40, SCAN_ACTIVE = 10, SCAN_MENU = 5;
+    /**
+     * Scan cadence: idle, and with tracks / threats nearby or an operator at the console.
+     * ECS-2 E0: threats scan every 5 ticks (was 10): a 2.5x missile crosses the 400 m VLS window in ~16 ticks.
+     * Launch authority ({@link EcsRadarMemory#FIRE_AGE}) stays at least two of these periods.
+     */
+    private static final int SCAN_IDLE = 40, SCAN_THREAT = 5;
     /** Skip heavy scans while the world settles after load (old ECS guard). */
     private static final int STARTUP_GUARD_TICKS = 100;
 
@@ -60,13 +62,10 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         if (ecs.powered && t % 20 == 0 && SensorIdlePower.tickIdle(sl, pos, ecs,
                 SensorIdlePower.isGuiOrWatch(sl, pos) || !ecs.missileTracks.isEmpty())) return;
         long p = pos.asLong();
-        // 5/10/40 share one phase, so each slower cadence is a subset of the faster one.
-        if (t % SCAN_MENU != Math.floorMod(p, SCAN_MENU)) return;
-        if (!ecs.hasMenuViewer(sl)) {
-            if (t % SCAN_ACTIVE != Math.floorMod(p, SCAN_ACTIVE)) return;
-            if (ecs.missileTracks.isEmpty() && t % SCAN_IDLE != Math.floorMod(p, SCAN_IDLE)
-                    && !ecs.threatsNearby(sl)) return;
-        }
+        // 5/40 share one phase, so the idle cadence is a subset of the threat cadence.
+        if (t % SCAN_THREAT != Math.floorMod(p, SCAN_THREAT)) return;
+        if (!ecs.hasMenuViewer(sl) && ecs.missileTracks.isEmpty()
+                && t % SCAN_IDLE != Math.floorMod(p, SCAN_IDLE) && !ecs.threatsNearby(sl)) return;
         // Age the engagement book even when the radar is down, so LOST rows and dead interceptors expire.
         ApsEngagementCoordinator.age(sl, pos);
         if (!ecs.powered || !SensorTickGate.shouldRun(sl, pos)) { ecs.stopObserving(sl); return; }
@@ -96,7 +95,8 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
     private void stopObserving(ServerLevel sl) {
         memory.clear(); missileTracks.clear(); lastScanHeading = Float.NaN;
         clearEmission(sl);
-        CiwsGunControl.dispatch(sl, worldPosition, ApsMode.OFF, List.of(), false);
+        // No radar is no ECS: hand the guns back to their own local search instead of holding them silent.
+        CiwsGunControl.release(sl, worldPosition);
     }
     /**
      * The emitter is the antenna, not the console: consoles sharing one antenna share one SEARCH entry.
@@ -142,14 +142,13 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
             Entity e = ActiveMissileIndex.resolve(sl, candidate.id());
             if (e == null || !e.isAlive() || ApsInterceptorGuidance.isInterceptor(e)) continue;
             if (IncomingMunitionFilter.ignoreForWarnAndAps(sl, ownId, ownPos, e)) continue;
-            boolean shell = FireControlShellTrace.isCiwsCannonShell(e);
-            if (!shell && !ApsInterceptorGuidance.isValidThreat(e)) continue;
+            // Registered munition table first, name fallback last; interceptors/debris never become tracks.
+            var verdict = com.yourname.radaraddon.ecs2.EcsThreatProbes.classify(e, false);
+            if (verdict.cls() == com.yourname.radaraddon.ecs2.EcsThreatClass.FRIENDLY) continue;
             probes++;
             Vec3 p = e.position();
             if (!EcsRadarVisibility.detects(ctx, p)) continue;
-            var key = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
-            String type = shell ? "SHELL" : classify(key == null ? "" : key.toString());
-            memory.observe(e.getUUID(), p, e.getDeltaMovement(), type, now);
+            memory.observe(e.getUUID(), p, e.getDeltaMovement(), verdict.cls().tag, now);
         }
         Vec3 ownVelocity = VsPhysics.pointVelocity(ownShip, ownPos).scale(1.0 / 20.0);
         var bounds = VsPhysics.worldBounds(ownShip);
@@ -193,13 +192,6 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
             case KILL, LOST -> 4;
             default -> 0;
         };
-    }
-    private static String classify(String key) {
-        String s = key.toLowerCase(Locale.ROOT);
-        if (s.contains("bomb") || s.contains("jdam")) return "PGM";
-        if (s.contains("cruise")) return "CM";
-        if (s.contains("agm")) return "AGM";
-        return "MSL";
     }
     private void syncToClients(ServerLevel sl) {
         // The frame is only read by an open ECS screen; chunk trackers never render it.

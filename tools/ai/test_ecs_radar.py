@@ -108,7 +108,9 @@ def tree():
  public static boolean tryEngage(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id,boolean force){launches++;return true;}
  public static void tickAuto(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,ApsMode m,Iterable<ApsThreatHint> h){autoHints=0;for(var x:h)autoHints++;}
  public static void clear(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){clears++;}}''')
- add('com.yourname.radaraddon.aps.CiwsGunControl','''public class CiwsGunControl {public static ApsMode last;public static int hints;
+ add('com.yourname.radaraddon.ecs2.EcsThreatProbes','''public class EcsThreatProbes {public static EcsThreatVerdict classify(net.minecraft.world.entity.Entity e,boolean f){return EcsThreatClassifier.classify(EcsThreatProbe.entity("agm_1tanshe","entity",null,false,f,false,false));}}''')
+ add('com.yourname.radaraddon.aps.CiwsGunControl','''public class CiwsGunControl {public static ApsMode last;public static int hints,releases;
+ public static void release(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){releases++;last=null;hints=0;}
  public static void dispatch(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,ApsMode mode,Iterable<ApsThreatHint> h,boolean vs){last=mode;hints=0;for(var x:h)hints++;}}''')
  add('net.minecraft.network.FriendlyByteBuf',r'''public class FriendlyByteBuf {
  private final java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();private java.nio.ByteBuffer in;
@@ -124,7 +126,7 @@ def tree():
  public void writeUtf(String s,int max){if(s.length()>max)throw new IllegalArgumentException();byte[] b=s.getBytes(java.nio.charset.StandardCharsets.UTF_8);writeVarInt(b.length);put(b);}
  public String readUtf(int max){int n=readVarInt();if(n<0||n>max*3)throw new IllegalArgumentException();byte[] b=new byte[n];in.get(b);String s=new String(b,java.nio.charset.StandardCharsets.UTF_8);if(s.length()>max)throw new IllegalArgumentException();return s;}
  }''')
- for rel in ['aps/EcsWeaponStock.java','aps/EcsSensorState.java','aps/EcsRadarContact.java','aps/EcsRadarMemory.java','aps/EcsRadarLink.java','aps/EcsRadarVisibility.java','aps/ApsMode.java','aps/ApsEngStatus.java','aps/ApsThreatHint.java','block/entity/MissileWarningBlockEntity.java','block/entity/MissileWarningTrack.java','network/MissileWarningDataPacket.java','guidance/aam/MissDistance.java','vs2/WorldShipRayTarget.java','vs2/WorldShipRayCheck.java','client/screen/EcsLayout.java']:
+ for rel in ['aps/EcsWeaponStock.java','aps/EcsSensorState.java','aps/EcsRadarContact.java','aps/EcsRadarMemory.java','aps/EcsRadarLink.java','aps/EcsRadarVisibility.java','aps/ApsMode.java','aps/ApsEngStatus.java','aps/ApsThreatHint.java','block/entity/MissileWarningBlockEntity.java','block/entity/MissileWarningTrack.java','network/MissileWarningDataPacket.java','guidance/aam/MissDistance.java','vs2/WorldShipRayTarget.java','vs2/WorldShipRayCheck.java','client/screen/EcsLayout.java','ecs2/EcsThreatClass.java','ecs2/EcsThreatVerdict.java','ecs2/EcsThreatProbe.java','ecs2/EcsThreatClassifier.java']:
   f[BASE+rel]=(ROOT/'src/main/java'/BASE/rel).read_text(encoding='utf-8-sig')
  return f
 
@@ -169,7 +171,7 @@ public class EcsHarness {
   check(ecs.getMissileTracks().get(0).pos()==measured&&ecs.getMissileTracks().get(0).ageTicks()==25,"actual console coasts without entity truth refresh");
   check(ApsEngagementCoordinator.autoHints==0&&CiwsGunControl.hints==0&&!ecs.engageThreat(id),"stale contact grants neither automatic nor manual fire");
   ScanContext.sector=true;scan(l,ecs,35);ant.feed=false;check(!ecs.engageThreat(id),"feed removed between scans blocks immediate manual launch");scan(l,ecs,40);
-  check(ecs.getMissileTracks().isEmpty()&&CiwsGunControl.last==ApsMode.OFF,"invalid radar clears tracks and CIWS assignment");ant.feed=true;
+  check(ecs.getMissileTracks().isEmpty()&&CiwsGunControl.last==null&&CiwsGunControl.releases>0,"invalid radar clears tracks and releases the CIWS to local autonomy (ECS-2 E0: never dispatch OFF)");ant.feed=true;
   scan(l,ecs,45);ecs.setPowered(false);check(!ecs.engageThreat(id)&&ecs.getMissileTracks().isEmpty(),"power off revokes authority");ecs.setPowered(true);scan(l,ecs,50);
   ecs.setApsMode(ApsMode.OFF);check(!ecs.engageThreat(id),"observe-only refuses manual fire");ecs.setApsMode(ApsMode.AUTO);
   ecs.setAntennaBind(null,false);check(!ecs.engageThreat(id)&&ecs.getMissileTracks().isEmpty(),"unbind immediate");
@@ -182,7 +184,7 @@ public class EcsHarness {
   ServerLevel q=new ServerLevel();var lone=new MissileWarningBlockEntity(BlockPos.ZERO,null);lone.setLevel(q);ActiveMissileIndex.entities.clear();
   int ag=ApsEngagementCoordinator.ages;scan(q,lone,5);check(ApsEngagementCoordinator.ages==ag,"no operator: no 5-tick scan");
   scan(q,lone,10);check(ApsEngagementCoordinator.ages==ag,"idle: no 10-tick scan");scan(q,lone,40);check(ApsEngagementCoordinator.ages==ag+1,"idle: 40-tick scan ages the book");
-  lone.setAntennaBind(dish,false);ActiveMissileIndex.any=true;scan(q,lone,50);check(ApsEngagementCoordinator.ages==ag+2,"threat nearby: 10-tick scan");ActiveMissileIndex.any=false;
+  lone.setAntennaBind(dish,false);ActiveMissileIndex.any=true;scan(q,lone,45);check(ApsEngagementCoordinator.ages==ag+2,"threat nearby: 5-tick scan (ECS-2 E0)");ActiveMissileIndex.any=false;
   RadarAddonNetwork.last=null;lone.forceSync();check(RadarAddonNetwork.last==null,"no menu viewer: full frame not sent");
   q.players.add(operator);lone.forceSync();check(RadarAddonNetwork.last!=null,"menu viewer receives the frame");q.players.clear();
   lone.setPowered(false);scan(q,lone,80);check(ApsEngagementCoordinator.ages==ag+3,"powered-off console still ages the book");lone.setPowered(true);

@@ -69,6 +69,14 @@ public final class ApsEngagementCoordinator {
         return old.getRemovalReason() == Entity.RemovalReason.UNLOADED_TO_CHUNK ? ICPT_UNKNOWN : ICPT_DEAD;
     }
 
+    /**
+     * 威胁按逻辑身份解析：战役弹与运行时虚拟弹不在 {@code level.getEntity} 里（ECS-2 E0：旧版能看见却永远 invalidThreat）。
+     * 拦截弹仍用 {@code level.getEntity}，它们是真实实体。
+     */
+    static Entity threatEntity(ServerLevel level, UUID threatId) {
+        return com.yourname.radaraddon.ActiveMissileIndex.resolve(level, threatId);
+    }
+
     private static boolean otherStationEngaged(ServerLevel level, BlockPos ecsPos, UUID threatId, long nowMs) {
         EcsEngageBook.Station by = EcsEngageBook.engagedBy(level.dimension().location().toString(), threatId, nowMs);
         return by != null && !by.equals(station(level, ecsPos));
@@ -96,7 +104,7 @@ public final class ApsEngagementCoordinator {
                 }
                 continue;
             }
-            Entity threat = level.getEntity(en.getKey());
+            Entity threat = threatEntity(level, en.getKey());
             if (threat == null || !threat.isAlive()) {
                 ApsEngStatus next = EcsEngageBook.absent(e.status());
                 if (next == null) {
@@ -130,7 +138,7 @@ public final class ApsEngagementCoordinator {
             ApsDiagLog.event(level, ecsPos, "ENGAGE", "FAIL null level/threat force=" + force);
             return false;
         }
-        Entity threat = level.getEntity(threatId);
+        Entity threat = threatEntity(level, threatId);
         if (threat != null) {
             long ownShipId = 0L;
             Vec3 ownPos = com.yourname.radaraddon.vs2.VsShipCache.getRadarWorldPos(level, ecsPos);
@@ -222,7 +230,7 @@ public final class ApsEngagementCoordinator {
                 skipEngaged++;
                 continue;
             }
-            Entity threatEnt = level.getEntity(t.threatId());
+            Entity threatEnt = threatEntity(level, t.threatId());
             if (threatEnt != null && !ApsInterceptorGuidance.isValidThreat(threatEnt)) {
                 continue;
             }

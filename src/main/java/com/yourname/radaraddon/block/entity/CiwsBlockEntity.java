@@ -102,6 +102,8 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
     private boolean engageHostileVs;
     private ApsMode ecsMode = ApsMode.AUTO;
     private int ecsBeat;
+    /** The current {@link #assigned} came from an ECS console (may be any indexed munition, not only missiles). */
+    private boolean ecsAssigned;
     private int fireAge;
     /** 起转+开火整段约 3.46s，过后再播连续开火，禁止重播起转。 */
     private static final int FIRE_START_HOLD = 66;
@@ -247,8 +249,31 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         this.ecsMode = mode == null ? ApsMode.OFF : mode;
         this.ecsBeat = 40;
         this.assigned = threatId;
+        this.ecsAssigned = threatId != null;
         if (threatId != null) assignedShipId = 0L;
         setChanged();
+    }
+
+    /** ECS 不再占这座炮：下一拍回到本地自主选目标（ECS-2 E0：未绑天线/雷达失效不得压哑近防炮）。 */
+    public void releaseEcs() {
+        if (ecsBeat == 0 && !ecsAssigned) return;
+        this.ecsBeat = 0;
+        if (ecsAssigned) this.assigned = null;
+        this.ecsAssigned = false;
+        setChanged();
+    }
+
+    /** ECS 是否正占着这座炮（武器面板显示）。 */
+    public boolean ecsHeld() {
+        return ecsBeat > 0;
+    }
+
+    public float yawDeg() {
+        return yawDeg;
+    }
+
+    public int magazineRounds() {
+        return magazineRounds;
     }
 
     public float yawRad(float partial) {
@@ -338,7 +363,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         boolean wantFire = false;
         lastDemand = 0;
         if (redstoneHold || !bus) {
-            assigned = null;
+            assigned = null; ecsAssigned = false;
             assignedShipId = 0L;
             lastDist10 = 0;
             if (++restHold >= REST_HOLD_TICKS) {
@@ -498,7 +523,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         if (assigned != null) {
             Entity e = com.yourname.radaraddon.ActiveMissileIndex.resolve(level, assigned);
             if (isUsableThreat(level, pos, e)) return e;
-            assigned = null;
+            assigned = null; ecsAssigned = false;
         }
         if (ecsBeat > 0) return null;
         Vec3 muzzle = muzzleWorld(level, pos);
@@ -525,7 +550,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
                 best = e;
             }
         }
-        if (best != null) assigned = best.getUUID();
+        if (best != null) { assigned = best.getUUID(); ecsAssigned = false; }
         return best;
     }
 
@@ -545,7 +570,9 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         Vec3 muzzle = muzzleWorld(level, pos);
         if (IncomingMunitionFilter.ignoreForWarnAndAps(level, shipId, muzzle, e)) return false;
         if (IncomingMunitionFilter.matchesMunitionIff(e, this.iffCode)) return false;
-        if (!ApsInterceptorGuidance.isValidThreat(e) && !FireControlShellTrace.isCiwsCannonShell(e)) {
+        boolean ecsMunition = ecsAssigned && e.getUUID().equals(assigned)
+                && com.yourname.radaraddon.combat.RwrScan.isMunition(e);
+        if (!ApsInterceptorGuidance.isValidThreat(e) && !FireControlShellTrace.isCiwsCannonShell(e) && !ecsMunition) {
             return false;
         }
         return e.position().distanceTo(muzzle) <= CombatRangeConfig.CIWS_RANGE + 8;
@@ -630,10 +657,12 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
                 SoundSource.BLOCKS, 2.4f, 1.15f);
         com.yourname.radaraddon.aps.ApsDiagLog.event(level, worldPosition, "FIRE",
                 "CIWS kill tgt=" + threat.getUUID() + " hits=" + hits);
+        com.yourname.radaraddon.ecs2.EcsHitReceipts.record(level.dimension().location().toString(), threat.getUUID(),
+                com.yourname.radaraddon.ecs2.EcsShooterKind.CIWS, 0, level.getGameTime());
         ActiveMissileIndex.remove(level, threat.getUUID());
         MissileChaseChunkSupport.notifyDestroyed(level, threat.getId());
         threat.discard();
-        assigned = null;
+        assigned = null; ecsAssigned = false;
         return true;
     }
 

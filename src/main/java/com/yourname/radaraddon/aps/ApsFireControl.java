@@ -162,7 +162,7 @@ public final class ApsFireControl {
             ApsDiagLog.event(level, ecsPos, "FIRE", "FAIL null args");
             return null;
         }
-        Entity threat = level.getEntity(threatId);
+        Entity threat = ApsEngagementCoordinator.threatEntity(level, threatId);
         if (!ApsInterceptorGuidance.isValidThreat(threat)) {
             ApsDiagLog.event(level, ecsPos, "FIRE", "FAIL invalidThreat id=" + shortUuid(threatId));
             return null;
