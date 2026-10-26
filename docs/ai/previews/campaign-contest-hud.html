@@ -260,7 +260,8 @@ const FRONT_OVER = [-14, 0, -.15];   // where it goes by: x, z (m; just off the 
 const FRONT_PASS = 2.95;   // when the lead goes by the lens (s)
 const FRONT_CAM = [[1.2, -1.25, -1.5], [.6, -.6, -.8], [0, .9, .3], [-1.1, 1.8, 1.2]];   // the camera's dolly as Bezier controls (m; ground at -1.6): low in the grass, craning up
 const FRONT_SMOKE = [[-150, 1700, .2], [-158, 2100, .55], [-145, 1500, .8], [-167, 2600, .35], [-139, 1900, .1]];   // the front's smoke columns: bearing (deg), range (m), phase
-const FRONT_WING = [[0, 0, 0, 0], [.45, 1.5, 26, 1.3], [.9, 3, 52, 2.4]];   // the three: lag behind the lead (s), climb (m), offset out to the left - away from the lens (m), phase
+const FRONT_WING = [[0, 0, 0, 0, 'hind'], [.45, 1.5, 26, 1.3, 'hind'], [.9, 3, 52, 2.4, 'hind'], [1.5, 6, 20, 3.1, 'hip']];   // three gunships and the transport trailing them: lag behind the lead (s), climb (m), offset out to the left - away from the lens (m), phase, type
+const FRONT_FLARES = [[0, 3.4], [1, 3.75], [2, 4.1], [0, 4.6], [3, 4.9], [1, 5.15]];   // flare salvoes: which helicopter, when (s); three pairs each, out to both sides
 let FRONT_SIG = null;
 function frontSigma(tau) {   // metres along the route from the pass at tau s from it: 64 m/s, easing to 58 as it goes over
   if (!FRONT_SIG) {
@@ -304,7 +305,7 @@ function frontPose(t, i) {   // position, nose, rotor axis, rotor phase - the at
   const ul = Math.hypot(...up) || 1; up = up.map((x, j) => x / ul + side[j] / sl * gust + fv[j] * bob);
   const ul2 = Math.hypot(...up) || 1; up = up.map(x => x / ul2);
   const dv = fv[0] * up[0] + fv[1] * up[1] + fv[2] * up[2], f0 = fv.map((x, j) => x - up[j] * dv), fl = Math.hypot(...f0) || 1;
-  return [P, f0.map(x => x / fl), up, ph];
+  return [P, f0.map(x => x / fl), up, ph, FRONT_WING[i][4]];
 }
 function frontCamAt(t) {   // the dolly (Bezier, eased) and where it looks: after the formation, lagging, whipping round as the lead goes by
   const u = ease(seg(t, 0, FRONT_D)), v = 1 - u, b = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
@@ -325,7 +326,7 @@ function frontLens(cx, cy, cam) {   // world metres to [screen x, screen y, dept
   };
 }
 const fHash = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-function frontHind(P, f, up, t, ph, pr, cam, haze) {   // a Mi-24 at P along f in true perspective, backlit by the dusk, hazed with distance
+function frontHind(P, f, up, t, ph, pr, cam, haze, kind) {   // a Mi-24 (or the Mi-8 'hip' following them) at P along f in true perspective, backlit by the dusk, hazed with distance
   const s = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]];
   const Wp = (a, b, c) => [P[0] + f[0] * a + s[0] * b + up[0] * c, P[1] + f[1] * a + s[1] * b + up[1] * c, P[2] + f[2] * a + s[2] * b + up[2] * c], W = (a, b, c) => pr(Wp(a, b, c));
   const c0 = W(0, 0, 0); if (c0[2] < 1) return;
@@ -338,18 +339,41 @@ function frontHind(P, f, up, t, ph, pr, cam, haze) {   // a Mi-24 at P along f i
     const rs = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, [rb, rc, cc] = prof(a); rs.push(ringPts(a, rb, rc, cc, bb)); }
     const o = []; for (let i = 0; i < n; i++) o.push(poly(hull2(rs[i].concat(rs[i + 1])).flat())); return o;
   };
+  const hip = kind === 'hip', RR = hip ? 10.6 : 8.6, TR = hip ? [-12.4, -.6, 2.7, 1.95] : [-9.6, -.55, 2.1, 1.9];   // main rotor radius; tail rotor a, b, c, radius
   const rotor = () => {   // five blades and the disc they blur into, the mast; ghosts trail each blade
-    const hub = [.4, 0, 2.5], disc = [];
-    for (let k = 0; k < 30; k++) { const q = k / 30 * Math.PI * 2, p = W(hub[0] + 8.6 * Math.cos(q), 8.6 * Math.sin(q), hub[2] + .35 * Math.cos(q)); disc.push(p[0], p[1]); }
+    const hub = hip ? [.2, 0, 3.1] : [.4, 0, 2.5], disc = [];
+    for (let k = 0; k < 30; k++) { const q = k / 30 * Math.PI * 2, p = W(hub[0] + RR * Math.cos(q), RR * Math.sin(q), hub[2] + .35 * Math.cos(q)); disc.push(p[0], p[1]); }
     fill(poly(disc), tone('#2a2426'), .14); stroke(poly(disc), .4, tone('#3a3034'), .22);
     const hp = W(...hub);
-    for (let k = 0; k < 5; k++) for (let g = 0; g < 4; g++) { const q = t * 20.5 + ph + k / 5 * Math.PI * 2 - g * .09, p = W(hub[0] + 8.6 * Math.cos(q), 8.6 * Math.sin(q), hub[2] + .35 * Math.cos(q)); line(hp[0], hp[1], p[0], p[1], Math.max(.4, .32 * kz), [.75, .32, .16, .07][g], tone('#151214')); }
+    for (let k = 0; k < 5; k++) for (let g = 0; g < 4; g++) { const q = t * (hip ? 18 : 20.5) + ph + k / 5 * Math.PI * 2 - g * .09, p = W(hub[0] + RR * Math.cos(q), RR * Math.sin(q), hub[2] + .35 * Math.cos(q)); line(hp[0], hp[1], p[0], p[1], Math.max(.4, .32 * kz), [.75, .32, .16, .07][g], tone('#151214')); }
     fill(circ(hp[0], hp[1], Math.max(.4, .3 * kz)), tone('#151214'), 1);
   };
-  const tailRotor = () => { const c = W(-9.6, -.55, 2.1), o = []; for (let k = 0; k < 16; k++) { const q = k / 16 * Math.PI * 2, p = W(-9.6 + 1.9 * Math.cos(q), -.55, 2.1 + 1.9 * Math.sin(q)); o.push(p[0], p[1]); } fill(poly(o), tone('#2a2426'), .18); for (let k = 0; k < 3; k++) { const q = t * 37 + k * 2.09, p = W(-9.6 + 1.9 * Math.cos(q), -.55, 2.1 + 1.9 * Math.sin(q)); line(c[0], c[1], p[0], p[1], Math.max(.3, .18 * kz), .6, tone('#151214')); } };
+  const tailRotor = () => { const [ta, tb, tc, tr] = TR, c = W(ta, tb, tc), o = []; for (let k = 0; k < 16; k++) { const q = k / 16 * Math.PI * 2, p = W(ta + tr * Math.cos(q), tb, tc + tr * Math.sin(q)); o.push(p[0], p[1]); } fill(poly(o), tone('#2a2426'), .18); for (let k = 0; k < 3; k++) { const q = t * 37 + k * 2.09, p = W(ta + tr * Math.cos(q), tb, tc + tr * Math.sin(q)); line(c[0], c[1], p[0], p[1], Math.max(.3, .18 * kz), .6, tone('#151214')); } };
   if (above) rotor();   // seen from above, the disc lies under the rest; from below, over it
   if (near > 0) tailRotor();
   const parts = [], add = (p, c) => parts.push([p, c]);
+  if (hip) {   // the Mi-8: a deep round cabin with a blunt glazed nose, the twin engines on top, fuel tanks along its sides, a long boom
+    const far = -near, cab = a => a > 5 ? [1.2 * Math.sqrt(Math.max(.06, 1 - Math.pow((a - 5) / 2.3, 2))), 1.3 * Math.sqrt(Math.max(.06, 1 - Math.pow((a - 5) / 2.6, 2))), -.1]
+      : a > -3 ? [1.2, 1.35, .1] : [1.2 - .14 * (-3 - a), 1.35 - .16 * (-3 - a), .1 + .2 * (-3 - a)];
+    for (const o of tube(2.6, -1.2, 2, () => [.44, .44, -.5], 1.45 * far)) add(o, '#2a2624');   // the far fuel tank
+    for (const o of tube(-5.2, 7.1, 16, cab)) add(o, '#2c2826');   // the cabin and nose
+    for (const o of tube(-5.2, 7.1, 16, a => { const [rb, rc, cc] = cab(a); return [rb * .9, rc * .5, cc + rc * .42]; })) add(o, '#3a3330');   // its upper flanks
+    for (const o of tube(-4.6, -12.8, 8, a => [Math.max(.26, .62 + .045 * (a + 4.6)), Math.max(.3, .7 + .05 * (a + 4.6)), .9 + .06 * (-4.6 - a)])) add(o, '#2a2624');   // the tail boom
+    add(flat([[-11.6, 0, 1.2], [-12.6, 0, 3.4], [-13.4, 0, 3.4], [-13, 0, 1.1]]), '#2a2624');   // the fin
+    for (const sb of [1, -1]) add(flat([[-10.4, .2 * sb, 1.3], [-10.8, 1.5 * sb, 1.3], [-11.3, 1.5 * sb, 1.3], [-11.1, .2 * sb, 1.3]]), '#2a2624');
+    for (const o of tube(4.2, -1.4, 4, a => [1.0, .55, 1.75 - (a < -.6 ? .15 * (-.6 - a) : 0)])) add(o, '#332e2b');   // the engine cowling
+    for (let i = 0; i <= 3; i++) { const a = 6.6 - i * .4; add(ring(a, .95 - .05 * i, .5, .55), '#3a4048'); }   // the glazed nose
+    for (const o of tube(2.6, -1.2, 2, () => [.44, .44, -.5], 1.45 * near)) add(o, '#332e2b');   // the near fuel tank
+    for (const a of [3.2, 1.6, 0, -1.6]) { const w = [W(a, 1.22 * near, .3), W(a + .55, 1.22 * near, .3), W(a + .55, 1.22 * near, .8), W(a, 1.22 * near, .8)]; add(poly(w.flatMap(q => [q[0], q[1]])), '#1c2228'); }   // the round-ish cabin windows
+    push(); ctx.translate(0, -Math.max(.4, .05 * kz)); for (const [p] of parts) fill(p, tone('#e08a50'), .35); pop();
+    for (const [p, c] of parts) fill(p, tone(c), 1);
+    for (const [a, b] of [[5, 0], [-1, 1.7], [-1, -1.7]]) { const q = W(a, b, -1.55); fill(circ(q[0], q[1], Math.max(.4, .38 * kz)), tone('#141113'), 1); }   // fixed wheels
+    for (const sb of [-1, 1]) { const e = W(-1.3, .55 * sb, 1.75); fill(circ(e[0], e[1], Math.max(.5, .4 * kz)), '#ff8a40', .22 * (1 - haze)); fill(circ(e[0], e[1], Math.max(.3, .2 * kz)), '#ffc070', .55 * (1 - haze)); }
+    if (Math.floor(t * 1.6 + ph) % 2 === 0) { const q = W(-2, 0, -1.4); fill(circ(q[0], q[1], Math.max(1.4, .55 * kz)), '#ff3a2a', .2); fill(circ(q[0], q[1], Math.max(.6, .2 * kz)), '#ff5a4a', .95); }
+    if (near < 0) tailRotor();
+    if (!above) rotor();
+    return;
+  }
   const wing = sb => [[1.6, .9 * sb, .15], [.1, 3.4 * sb, -.45], [-.9, 3.4 * sb, -.45], [-.6, .9 * sb, .15]];
   const pods = sb => [2.3 * sb, 3.05 * sb].flatMap(b => tube(1.3, -.8, 2, () => [.26, .26, -.85], b));
   const far = -near;
@@ -375,6 +399,26 @@ function frontHind(P, f, up, t, ph, pr, cam, haze) {   // a Mi-24 at P along f i
   if (Math.floor(t * 1.6 + ph) % 2 === 0) { const q = W(-1, 0, -1.1); fill(circ(q[0], q[1], Math.max(1.4, .55 * kz)), '#ff3a2a', .2); fill(circ(q[0], q[1], Math.max(.6, .2 * kz)), '#ff5a4a', .95); }   // the belly beacon
   if (near < 0) tailRotor();
   if (!above) rotor();
+}
+function frontFlares(t, pr, glow) {   // the salvoes: each flare kicked out sideways and back, dragging to a stop and sinking, a smoke trail behind it
+  for (const [i, t0] of FRONT_FLARES) for (let k = 0; k < 6; k++) {
+    const tr = t0 + .13 * Math.floor(k / 2), tau = t - tr; if (tau <= 0 || tau > 3) continue;
+    const sb = k % 2 ? 1 : -1, [P, f, up] = frontPose(tr, i), A = frontHeli(i, tr - .05), B = frontHeli(i, tr + .05);
+    const s = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]];
+    const p0 = [0, 1, 2].map(j => P[j] - f[j] * 2.5 - up[j] * .6 + s[j] * sb * .9), v0 = [0, 1, 2].map(j => (B[j] - A[j]) / .1 - f[j] * 8 + s[j] * sb * (16 + 4 * fHash(k + i * 7)) - up[j] * 3);
+    const at = u => { const e = (1 - Math.exp(-1.6 * u)) / 1.6; return [p0[0] + v0[0] * e, p0[1] + v0[1] * e - 2.4 * u * u, p0[2] + v0[2] * e]; };
+    const burn = Math.max(0, 1 - Math.max(0, tau - 2.1) / .9), fl = .75 + .25 * Math.sin(t * 47 + k * 2.3);
+    if (!glow) {   // the trail: thickening, greying, fading back toward the release
+      let prev = null;
+      for (let j = 0; j <= 12; j++) { const u = Math.max(0, tau - j * .09), q = pr(at(u)); if (q[2] < 12) { prev = null; continue; }   // right at the lens a trail would smear the frame
+        if (prev) line(prev[0], prev[1], q[0], q[1], Math.min(2.5, Math.max(.5, (.25 + .05 * j) * ZONE_F * FZ / q[2])), .35 * (1 - j / 13), '#d8c8b8');
+        prev = q; if (u === 0) break; }
+      continue;
+    }
+    const q = pr(at(tau)); if (q[2] < 3 || burn <= 0) continue;
+    const r = Math.min(2.2, Math.max(.7, .35 * ZONE_F * FZ / q[2]));
+    fill(circ(q[0], q[1], r * 5), '#ffb050', .16 * burn * fl); fill(circ(q[0], q[1], r * 2), '#ffd890', .45 * burn * fl); fill(circ(q[0], q[1], r), '#fffbe8', burn);
+  }
 }
 function drawFront() {
   const f = S.front; if (!f) return;
@@ -435,9 +479,11 @@ function drawFront() {
     if (i % 9 === 0) { if (q[2] > 5) fill(ell(q[0], q[1], .3 * k, .1 * k), '#1c1418', .9); }   // a stone
     else for (let b2 = -1; b2 <= 1; b2++) { const tip = pr([gx + b2 * .12 + bx * .5 + .04 * Math.sin(t * 2 + i), g + .35 * (1 - .7 * Math.hypot(bx, bz)), gz + bz * .5]); line(q[0] + b2 * .06 * k, q[1], tip[0], tip[1], Math.max(.3, .03 * k), .85, '#1a1216'); }
   }
-  // the three, far to near
-  const helis = [0, 1, 2].map(i => frontPose(t, i)).sort((a, b) => pr(b[0])[2] - pr(a[0])[2]);
-  for (const [P, fw, up, ph] of helis) { const d = pr(P)[2]; if (d > 1.5) frontHind(P, fw, up, t, ph, pr, cam, Math.min(.75, Math.max(0, (d - 60) / 500))); }
+  // the four, far to near; the flares' trails behind them, their burning heads over them
+  frontFlares(t, pr, false);
+  const helis = [0, 1, 2, 3].map(i => frontPose(t, i)).sort((a, b) => pr(b[0])[2] - pr(a[0])[2]);
+  for (const [P, fw, up, ph, kind] of helis) { const d = pr(P)[2]; if (d > 1.5) frontHind(P, fw, up, t, ph, pr, cam, Math.min(.75, Math.max(0, (d - 60) / 500)), kind); }
+  frontFlares(t, pr, true);
   // the tall grass right at the lens, framing the start and thrashing in the downwash
   for (let i = 0; i < (FZ > 1.2 ? 0 : 22); i++) {   // (not on the long lens: there they read as poles)
     const a = (-75 + 150 * fHash(i + 900)) * Math.PI / 180, r = 1.6 + 3 * fHash(i + 950), gx = Math.sin(a) * r, gz = Math.cos(a) * r, q = pr([gx, g, gz]); if (q[2] < .6) continue;
@@ -454,7 +500,7 @@ function drawFront() {
   K.alpha = 1;
   const brg = ((Math.atan2(lead[0], lead[2]) * 180 / Math.PI + 360) % 360).toFixed(0).padStart(3, '0');
   const rng = dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m';
-  const rows = [[cx - 188, y + 12, 'WAVE 01', t - .3, W], [cx - 188, y + 20, 'ROTARY  ×3', t - .5, HOS],
+  const rows = [[cx - 188, y + 12, 'WAVE 01', t - .3, W], [cx - 188, y + 20, 'ROTARY  ×4', t - .5, HOS],
     [cx + 104, y + 70, 'RANGE  ' + rng, t - .7, W2], [cx + 104, y + 78, 'BRG  ' + brg, t - .9, W2], [cx + 104, y + 86, 'FRONT  ADVANCING', t - 4.4, HOS]];
   for (const [lx, ly, str, tt, col] of rows) if (tt > 0) text(decode(str, tt, .3), lx + shx, ly + shy, 6, 600, col, al, 'left', true, 1.2);
   text(decode('ENEMY FRONTLINE ADVANCING', t - .25, .45), cx, y + 12, 6, 500, HOS, al, 'center', true, 1.6);
