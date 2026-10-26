@@ -276,6 +276,11 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         return magazineRounds;
     }
 
+    /** Bus above standby: the gun can track (ECS-2 weapon panel). */
+    public boolean powered() {
+        return energy.getEnergyStored() >= ENERGY_STANDBY;
+    }
+
     public float yawRad(float partial) {
         return Mth.DEG_TO_RAD * Mth.rotLerp(partial, prevRenderYaw, renderYaw);
     }

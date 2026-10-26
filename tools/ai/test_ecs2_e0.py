@@ -101,7 +101,8 @@ COORD_STUBS = {
  public static boolean isValidThreat(net.minecraft.world.entity.Entity e){return e!=null&&e.isAlive();}
  public static boolean isBallisticThreat(net.minecraft.world.entity.Entity e){return false;} }''',
     "com.yourname.radaraddon.aps.ApsFireControl": '''public class ApsFireControl {public static int fired;
- public static net.minecraft.world.entity.Entity fireAtThreat(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id){fired++;var e=new net.minecraft.world.entity.Entity();l.byId.put(e.getId(),e);return e;} }''',
+ public static net.minecraft.world.entity.Entity fireAtThreat(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id){return fireAtThreat(l,p,id,null);}
+ public static net.minecraft.world.entity.Entity fireAtThreat(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id,java.util.Set<net.minecraft.core.BlockPos> x){fired++;var e=new net.minecraft.world.entity.Entity();l.byId.put(e.getId(),e);return e;} }''',
     "com.yourname.radaraddon.aps.ApsDiagLog": '''public class ApsDiagLog {public static final java.util.List<String> lines=new java.util.ArrayList<>();
  public static void event(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,String c,String m){lines.add(c+" "+m);}
  public static boolean shouldWriteSummary(net.minecraft.core.BlockPos p,boolean f){return false;} }''',

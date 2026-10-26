@@ -5,6 +5,12 @@ from pathlib import Path
 import shutil, subprocess, tempfile, sys
 ROOT=Path(__file__).resolve().parents[2]
 BASE='com/yourname/radaraddon/'
+# Pure ECS-2 core compiled for real next to the console (planner, station, ledger, queue, frame/HUD codec).
+ECS2_PURE=['Ecs2Station','EcsWorld','EcsPlanner','EcsPlan','EcsPlanItem','EcsGunPolicy','EcsBudget','EcsDoctrine','EcsResponse',
+ 'EcsPriority','EcsWeaponsStatus','EcsShooterKind','EcsShooterState','EcsTrackView','EcsShotLedger','EcsShot','EcsShotState',
+ 'EcsConfirmQueue','EcsPending','EcsEventLog','EcsLogEntry','EcsLogCode','EcsFlash','EcsRejectReason','EcsRejectTally',
+ 'EcsHitReceipt','EcsRcwsJob','EcsGeometry','EcsAntennaOption','EcsAntennaPick','EcsFrameTrack','EcsFrameCard',
+ 'EcsFrameInterceptor','Ecs2Frame','Ecs2Hud','EcsHudThreat','Ecs2FramePacket','Ecs2HudPacket']
 
 def tree():
  f={}
@@ -24,7 +30,7 @@ def tree():
  public long asLong(){return ((long)getX<<32)^((long)getZ<<16)^getY;} public static BlockPos of(long v){return new BlockPos((int)(v>>32),(int)(v&65535),(int)((v>>16)&65535));}
  }''')
  add('net.minecraft.util.Mth','public class Mth {public static int floor(double v){return (int)Math.floor(v);}}')
- add('net.minecraft.world.phys.AABB','public class AABB {public double getXsize(){return 10;}public double getZsize(){return 10;}}')
+ add('net.minecraft.world.phys.AABB','public class AABB {public double getXsize(){return 10;}public double getZsize(){return 10;}public AABB inflate(double d){return this;}public boolean contains(net.minecraft.world.phys.Vec3 p){return true;}}')
  add('net.minecraft.world.level.Level','public class Level { public boolean isClientSide; public long time;public long getGameTime(){return time;} }')
  add('net.minecraft.server.level.ServerLevel','''public class ServerLevel extends net.minecraft.world.level.Level {
  public final java.util.Map<String,Boolean> missing=new java.util.HashMap<>(); public ServerLevel getChunkSource(){return this;}
@@ -46,10 +52,12 @@ def tree():
  public void putBoolean(String k,boolean v){m.put(k,v);} public boolean getBoolean(String k){return Boolean.TRUE.equals(m.get(k));}
  public void putInt(String k,int v){m.put(k,v);}public int getInt(String k){return ((Number)m.getOrDefault(k,0)).intValue();}
  public void putLong(String k,long v){m.put(k,v);}public long getLong(String k){return ((Number)m.getOrDefault(k,0L)).longValue();}
+ public void putIntArray(String k,int[] v){m.put(k,v.clone());}public int[] getIntArray(String k){Object o=m.get(k);return o instanceof int[] a?a.clone():new int[0];}
+ public void putLongArray(String k,long[] v){m.put(k,v.clone());}public long[] getLongArray(String k){Object o=m.get(k);return o instanceof long[] a?a.clone():new long[0];}
  }''')
  add('net.minecraft.network.chat.Component','public record Component(String value){public static Component translatable(String s){return new Component(s.contains("portableantimissile")?"反导导弹":s);}public static Component literal(String s){return new Component(s);} public String getString(){return value;}}')
  for name in ['net.minecraft.world.entity.player.Inventory','net.minecraft.world.entity.player.Player','net.minecraft.world.inventory.AbstractContainerMenu']:
-  add(name,'public class '+name.rsplit('.',1)[1]+' {}')
+  add(name,'public class '+name.rsplit('.',1)[1]+(' {public net.minecraft.world.phys.Vec3 position(){return net.minecraft.world.phys.Vec3.ZERO;}public void displayClientMessage(net.minecraft.network.chat.Component c,boolean b){}}' if name.endswith('.Player') else ' {}'))
  add('net.minecraft.world.MenuProvider','''public interface MenuProvider {net.minecraft.network.chat.Component getDisplayName(); net.minecraft.world.inventory.AbstractContainerMenu createMenu(int i,net.minecraft.world.entity.player.Inventory v,net.minecraft.world.entity.player.Player p);}''')
  add('net.minecraft.world.entity.Entity','''public class Entity {public java.util.UUID id=java.util.UUID.randomUUID();public net.minecraft.world.phys.Vec3 pos=new net.minecraft.world.phys.Vec3(100,70,0),vel=new net.minecraft.world.phys.Vec3(-1,0,0);public boolean alive=true;
  public boolean isAlive(){return alive;}public java.util.UUID getUUID(){return id;}public net.minecraft.world.phys.Vec3 position(){return pos;}public net.minecraft.world.phys.Vec3 getDeltaMovement(){return vel;}public Object getType(){return this;}}''')
@@ -63,7 +71,7 @@ def tree():
  public static void upsert(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,long sid,RadiatingEmitterKind k,boolean on,net.minecraft.core.BlockPos antenna){emitting=on;rf=antenna;}
  }''')
  add('com.yourname.radaraddon.menu.MissileWarningMenu','public class MissileWarningMenu extends net.minecraft.world.inventory.AbstractContainerMenu {private final net.minecraft.core.BlockPos pos;public MissileWarningMenu(int id,net.minecraft.core.BlockPos pos){this.pos=pos;}public net.minecraft.core.BlockPos getBlockPos(){return pos;}}')
- add('com.yourname.radaraddon.network.SafeClientDispatch','public class SafeClientDispatch {public static void run(String s,Class<?> c,Object o){}}')
+ add('com.yourname.radaraddon.network.SafeClientDispatch','public class SafeClientDispatch {public static void run(String s,Class<?> c,Object o){}public static void run(String h,String s,Class<?> c,Object o){}}')
  add('com.yourname.radaraddon.network.RadarAddonNetwork','''public class RadarAddonNetwork {public static MissileWarningDataPacket last;
  public static void sendToNearbyPlayers(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,Object o){if(o instanceof MissileWarningDataPacket m)last=m;}
  public static void sendToClient(net.minecraft.server.level.ServerPlayer sp,Object o){if(o instanceof MissileWarningDataPacket m)last=m;}}''')
@@ -108,6 +116,25 @@ def tree():
  public static boolean tryEngage(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id,boolean force){launches++;return true;}
  public static void tickAuto(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,ApsMode m,Iterable<ApsThreatHint> h){autoHints=0;for(var x:h)autoHints++;}
  public static void clear(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){clears++;}}''')
+ add('com.yourname.radaraddon.ecs2.EcsLiveWorld','''public class EcsLiveWorld implements EcsWorld {
+ public static int fired,releases,dispatched,lastTargets;public static java.util.List<EcsTrackView> seen=new java.util.ArrayList<>();
+ private final net.minecraft.server.level.ServerLevel l;private final net.minecraft.core.BlockPos p;
+ public EcsLiveWorld(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,boolean vs){this.l=l;this.p=p;}
+ public net.minecraft.server.level.ServerLevel level(){return l;}public void engageHostileVs(boolean b){}
+ public long now(){return l.getGameTime();}
+ public java.util.List<EcsShooterState> shooters(java.util.Set<Long> d){return java.util.List.of(new EcsShooterState(0,EcsShooterKind.VLS,1L,"VLS",0,70,0,8,8,0,0,100,true,0f,false,30,400,null));}
+ public boolean threatAlive(java.util.UUID id,long s){return true;}public boolean interceptorFlying(int id){return true;}
+ public EcsHitReceipt receipt(java.util.UUID id){return null;}public boolean engagedElsewhere(java.util.UUID id){return false;}
+ public int fire(EcsPlanItem i,EcsTrackView t,EcsShooterState s){fired++;com.yourname.radaraddon.aps.ApsEngagementCoordinator.launches++;return 7;}
+ public long expectedFlightTicks(EcsShooterState s,EcsTrackView t){return 100;}
+ public void guns(EcsGunPolicy pol,java.util.List<EcsTrackView> t){if(pol==EcsGunPolicy.RELEASE)com.yourname.radaraddon.aps.CiwsGunControl.release(l,p);else com.yourname.radaraddon.aps.CiwsGunControl.dispatch(l,p,com.yourname.radaraddon.aps.ApsMode.AUTO,t.stream().map(v->new com.yourname.radaraddon.aps.ApsThreatHint(v.id(),v.distance(),v.ttiSec(),v.closing(),new net.minecraft.world.phys.Vec3(v.x(),v.y(),v.z()))).toList(),false);}
+ public void rcws(EcsShooterState s,EcsTrackView t,int a){}public double vlsSpeedBpt(){return 7.9;}public double samSpeedBpt(){return 16;}
+ public double[] interceptorState(int id){return null;}public void diag(String c,String m){}}''')
+ add('com.yourname.radaraddon.ecs2.EcsAirContacts','public class EcsAirContacts {public static int observe(net.minecraft.server.level.ServerLevel l,com.yourname.radaraddon.radar.ScanContext c,long own,com.yourname.radaraddon.aps.EcsRadarMemory m,long now,int budget){return 0;}}')
+ add('com.yourname.radaraddon.ecs2.EcsAntennaScan','public class EcsAntennaScan {public static java.util.List<EcsAntennaOption> options(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos c,net.minecraft.core.BlockPos b){return java.util.List.of();}public static boolean bindRecommended(net.minecraft.server.level.ServerPlayer p,net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos c,net.minecraft.core.BlockPos b){return false;}}')
+ add('com.yourname.radaraddon.ecs2.EcsArmory','public class EcsArmory {public static void invalidate(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){}}')
+ add('com.yourname.radaraddon.ecs2.Ecs2Network','public class Ecs2Network {public static final String CLIENT_HOOKS="x";public static final java.util.List<Object> sent=new java.util.ArrayList<>();public static void sendToClient(net.minecraft.server.level.ServerPlayer p,Object o){sent.add(o);}}')
+ add('com.yourname.radaraddon.ecs2.Ecs2CommandPacket','public class Ecs2CommandPacket {public static final int SET_MODE=0,SET_DOCTRINE=1,PRESET=2,SAVE_CUSTOM=3,CONFIRM=4,VETO=5,REASSIGN=6,CONFIRM_ALL=7,ENGAGE=8,TOGGLE_SHOOTER=9,BIND_RECOMMENDED=10,RESET_STATS=11;public int op,arg;public java.util.UUID target;public long key;public int[] array=new int[0];}')
  add('com.yourname.radaraddon.ecs2.EcsThreatProbes','''public class EcsThreatProbes {public static EcsThreatVerdict classify(net.minecraft.world.entity.Entity e,boolean f){return EcsThreatClassifier.classify(EcsThreatProbe.entity("agm_1tanshe","entity",null,false,f,false,false));}}''')
  add('com.yourname.radaraddon.aps.CiwsGunControl','''public class CiwsGunControl {public static ApsMode last;public static int hints,releases;
  public static void release(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){releases++;last=null;hints=0;}
@@ -118,6 +145,7 @@ def tree():
  private void put(byte[] b){out.writeBytes(b);}public void writeByte(int b){out.write(b);}public byte readByte(){return in.get();}public int readUnsignedByte(){return readByte()&255;}
  public void writeBoolean(boolean b){writeByte(b?1:0);}public boolean readBoolean(){return readByte()!=0;}
  public void writeInt(int n){put(java.nio.ByteBuffer.allocate(4).putInt(n).array());}public int readInt(){return in.getInt();}
+ public void writeLong(long n){put(java.nio.ByteBuffer.allocate(8).putLong(n).array());}public long readLong(){return in.getLong();}
  public void writeDouble(double n){put(java.nio.ByteBuffer.allocate(8).putDouble(n).array());}public double readDouble(){return in.getDouble();}
  public void writeFloat(float n){put(java.nio.ByteBuffer.allocate(4).putFloat(n).array());}public float readFloat(){return in.getFloat();}
  public void writeVarInt(int n){while((n&~127)!=0){writeByte((n&127)|128);n>>>=7;}writeByte(n);}public int readVarInt(){int n=0;for(int i=0;i<5;i++){int b=readUnsignedByte();n|=(b&127)<<(7*i);if((b&128)==0)return n;}throw new IllegalArgumentException();}
@@ -126,7 +154,7 @@ def tree():
  public void writeUtf(String s,int max){if(s.length()>max)throw new IllegalArgumentException();byte[] b=s.getBytes(java.nio.charset.StandardCharsets.UTF_8);writeVarInt(b.length);put(b);}
  public String readUtf(int max){int n=readVarInt();if(n<0||n>max*3)throw new IllegalArgumentException();byte[] b=new byte[n];in.get(b);String s=new String(b,java.nio.charset.StandardCharsets.UTF_8);if(s.length()>max)throw new IllegalArgumentException();return s;}
  }''')
- for rel in ['aps/EcsWeaponStock.java','aps/EcsSensorState.java','aps/EcsRadarContact.java','aps/EcsRadarMemory.java','aps/EcsRadarLink.java','aps/EcsRadarVisibility.java','aps/ApsMode.java','aps/ApsEngStatus.java','aps/ApsThreatHint.java','block/entity/MissileWarningBlockEntity.java','block/entity/MissileWarningTrack.java','network/MissileWarningDataPacket.java','guidance/aam/MissDistance.java','vs2/WorldShipRayTarget.java','vs2/WorldShipRayCheck.java','client/screen/EcsLayout.java','ecs2/EcsThreatClass.java','ecs2/EcsThreatVerdict.java','ecs2/EcsThreatProbe.java','ecs2/EcsThreatClassifier.java']:
+ for rel in ['aps/EcsWeaponStock.java','aps/EcsSensorState.java','aps/EcsRadarContact.java','aps/EcsRadarMemory.java','aps/EcsRadarLink.java','aps/EcsRadarVisibility.java','aps/ApsMode.java','aps/ApsEngStatus.java','aps/ApsThreatHint.java','block/entity/MissileWarningBlockEntity.java','block/entity/MissileWarningTrack.java','network/MissileWarningDataPacket.java','guidance/aam/MissDistance.java','vs2/WorldShipRayTarget.java','vs2/WorldShipRayCheck.java','client/screen/EcsLayout.java','ecs2/EcsThreatClass.java','ecs2/EcsThreatVerdict.java','ecs2/EcsThreatProbe.java','ecs2/EcsThreatClassifier.java']+['ecs2/'+n+'.java' for n in ECS2_PURE]:
   f[BASE+rel]=(ROOT/'src/main/java'/BASE/rel).read_text(encoding='utf-8-sig')
  return f
 
@@ -164,12 +192,13 @@ public class EcsHarness {
   SensorRf.visible=false;check(!EcsRadarVisibility.detects(ctx,p),"RF gate");SensorRf.visible=true;
   MissileWarningBlockEntity ecs=new MissileWarningBlockEntity(BlockPos.ZERO,null);ecs.setLevel(l);Entity e=new Entity();e.id=id;ActiveMissileIndex.entities.add(e);
   scan(l,ecs,0);check(ActiveMissileIndex.queries==0&&ecs.getMissileTracks().isEmpty(),"unbound console never searches");check(!ecs.engageThreat(id),"forged UUID without radar refused");
-  ecs.setAntennaBind(dish,false);scan(l,ecs,5);check(ecs.getMissileTracks().size()==1&&ApsEngagementCoordinator.autoHints==1,"actual console measured observation reaches coordinator");
+  ecs.setApsMode(ApsMode.MANUAL);ecs.setAntennaBind(dish,false);scan(l,ecs,5);
+  check(ecs.getMissileTracks().size()==1&&ecs.ecs2().lastPlan()!=null&&ecs.ecs2().lastPlan().reasons().get(id)==com.yourname.radaraddon.ecs2.EcsRejectReason.MANUAL&&com.yourname.radaraddon.ecs2.EcsLiveWorld.fired==0,"actual console measured observation reaches the ECS-2 planner; manual mode holds it");
   check(com.yourname.radaraddon.guidance.RadiatingEmitterIndex.emitting&&dish.equals(com.yourname.radaraddon.guidance.RadiatingEmitterIndex.rf),"emission uses antenna block");
-  check(ecs.engageThreat(id),"manual known fresh target admitted");check(!ecs.engageThreat(UUID.randomUUID()),"unknown UUID refused with healthy radar");
+  check(ecs.engageThreat(id)&&com.yourname.radaraddon.ecs2.EcsLiveWorld.fired==1,"manual known fresh target admitted (one round)");check(!ecs.engageThreat(UUID.randomUUID()),"unknown UUID refused with healthy radar");
   Vec3 measured=ecs.getMissileTracks().get(0).pos();e.pos=new Vec3(200,80,0);ScanContext.sector=false;scan(l,ecs,30);
   check(ecs.getMissileTracks().get(0).pos()==measured&&ecs.getMissileTracks().get(0).ageTicks()==25,"actual console coasts without entity truth refresh");
-  check(ApsEngagementCoordinator.autoHints==0&&CiwsGunControl.hints==0&&!ecs.engageThreat(id),"stale contact grants neither automatic nor manual fire");
+  check(ecs.ecs2().lastPlan().reasons().get(id)==com.yourname.radaraddon.ecs2.EcsRejectReason.STALE&&CiwsGunControl.hints==0&&!ecs.engageThreat(id),"stale contact grants neither automatic nor manual fire nor a gun target");
   ScanContext.sector=true;scan(l,ecs,35);ant.feed=false;check(!ecs.engageThreat(id),"feed removed between scans blocks immediate manual launch");scan(l,ecs,40);
   check(ecs.getMissileTracks().isEmpty()&&CiwsGunControl.last==null&&CiwsGunControl.releases>0,"invalid radar clears tracks and releases the CIWS to local autonomy (ECS-2 E0: never dispatch OFF)");ant.feed=true;
   scan(l,ecs,45);ecs.setPowered(false);check(!ecs.engageThreat(id)&&ecs.getMissileTracks().isEmpty(),"power off revokes authority");ecs.setPowered(true);scan(l,ecs,50);
@@ -217,7 +246,9 @@ def run(files,main='EcsHarness'):
 if __name__=='__main__':
  files=tree();files['EcsHarness.java']=HARNESS
  result=run(files);print(result.stdout,result.stderr);assert result.returncode==0
- mutants=[('aps/EcsRadarMemory.java','age(c, now) <= FIRE_AGE','true','stale'),('block/entity/MissileWarningBlockEntity.java','if (!radar.active() || !memory.authorizes(id, sl.getGameTime())) return false;','if (!radar.active()) return false;','UUID'),('aps/EcsRadarVisibility.java','if (!loadedPath(ctx.level, start, target)) return false;','','unknown')]
+ # ECS-2: an unknown UUID has no track, so the planner cannot fire at it even without the console's own gate;
+ # the remaining fault injection removes the planner's freshness gate instead.
+ mutants=[('aps/EcsRadarMemory.java','age(c, now) <= FIRE_AGE','true','stale'),('ecs2/EcsPlanner.java','if (!t.authorized()) return EcsRejectReason.STALE;','','stale-plan'),('aps/EcsRadarVisibility.java','if (!loadedPath(ctx.level, start, target)) return false;','','unknown')]
  for rel,old,new,label in mutants:
   f=dict(files);assert old in f[BASE+rel];f[BASE+rel]=f[BASE+rel].replace(old,new);r=run(f)
   assert r.returncode!=0,(label,r.stdout)

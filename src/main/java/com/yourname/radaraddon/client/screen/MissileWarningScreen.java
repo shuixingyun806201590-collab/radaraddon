@@ -113,7 +113,7 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         tabMap.selected=page==0; tabTracks.selected=page==1; tabAnt.selected=ant;
         tabWeapons.selected=page==3;
         power.selected=lastPowered; power.setMessage(Component.literal(lastPowered?"已开机":"已关机"));
-        mode.setMessage(Component.literal(switch(ApsMode.fromOrdinal(lastApsMode)){case OFF -> "仅观察"; case SEMI -> "半自动"; case AUTO -> "全自动";}));
+        mode.setMessage(Component.literal(switch(ApsMode.fromOrdinal(lastApsMode)){case OFF -> "仅观察"; case SEMI -> "半自动"; case AUTO -> "全自动"; case MANUAL -> "手动";}));
         vs.setMessage(Component.literal(lastVsEngage?"对舰 开":"对舰 关")); vs.selected=lastVsEngage;
         engage.active=canEngage(); engage.visible=page<2;
         mapStyle.setMessage(Component.literal(terrain?"底图 开":"底图 关"));

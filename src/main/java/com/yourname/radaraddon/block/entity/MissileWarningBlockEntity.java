@@ -41,6 +41,10 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
     private int readyRounds, readyCells;
     /** Antenna position this console last registered as a SEARCH emitter (runtime only). */
     private BlockPos emitKey;
+    /** ECS-2: doctrine, semi-automatic queue, shot ledger and log (doctrine/custom/disabled saved as optional keys). */
+    private final com.yourname.radaraddon.ecs2.Ecs2Station ecs2 = new com.yourname.radaraddon.ecs2.Ecs2Station();
+    private com.yourname.radaraddon.ecs2.EcsLiveWorld liveWorld;
+    private int lastHudAlert;
 
     public MissileWarningBlockEntity(BlockPos pos, BlockState state) {
         super(RadarAddonMod.MISSILE_WARNING_ENTITY.get(), pos, state);
@@ -58,6 +62,9 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         if (!(level instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(sl)) return;
         if (sl.getServer() != null && sl.getServer().getTickCount() < STARTUP_GUARD_TICKS) return;
         long t = sl.getGameTime();
+        // RCWS assignments are serviced every tick between scans; the HUD goes out every 10 ticks.
+        if (ecs.powered) ecs.ecs2.tick(ecs.world(sl));
+        if (t % 10 == Math.floorMod(pos.asLong(), 10)) ecs.sendHud(sl);
         // Idle power checks its own 20-tick cadence; do not starve it with the phased scan cadence.
         if (ecs.powered && t % 20 == 0 && SensorIdlePower.tickIdle(sl, pos, ecs,
                 SensorIdlePower.isGuiOrWatch(sl, pos) || !ecs.missileTracks.isEmpty())) return;
@@ -89,6 +96,12 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         }
         return false;
     }
+    private com.yourname.radaraddon.ecs2.EcsLiveWorld world(ServerLevel sl) {
+        if (liveWorld == null || liveWorld.level() != sl) liveWorld = new com.yourname.radaraddon.ecs2.EcsLiveWorld(sl, worldPosition, engageHostileVs);
+        liveWorld.engageHostileVs(engageHostileVs);
+        return liveWorld;
+    }
+    public com.yourname.radaraddon.ecs2.Ecs2Station ecs2() { return ecs2; }
     private EcsRadarLink resolveRadar(ServerLevel sl) {
         return EcsRadarLink.resolve(sl, worldPosition, boundAntenna, powered, searchRadius, lastScanHeading);
     }
@@ -96,7 +109,7 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         memory.clear(); missileTracks.clear(); lastScanHeading = Float.NaN;
         clearEmission(sl);
         // No radar is no ECS: hand the guns back to their own local search instead of holding them silent.
-        CiwsGunControl.release(sl, worldPosition);
+        ecs2.noRadar(world(sl));
     }
     /**
      * The emitter is the antenna, not the console: consoles sharing one antenna share one SEARCH entry.
@@ -150,11 +163,14 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
             if (!EcsRadarVisibility.detects(ctx, p)) continue;
             memory.observe(e.getUUID(), p, e.getDeltaMovement(), verdict.cls().tag, now);
         }
+        // Hostile AI aircraft / drones: same beam, range, occlusion and RF gates; shares the probe budget.
+        probes += com.yourname.radaraddon.ecs2.EcsAirContacts.observe(sl, ctx, ownId, memory, now, EcsRadarMemory.CAP - probes);
         Vec3 ownVelocity = VsPhysics.pointVelocity(ownShip, ownPos).scale(1.0 / 20.0);
         var bounds = VsPhysics.worldBounds(ownShip);
         double ownHalf = bounds == null ? 40 : Math.max(bounds.getXsize(), bounds.getZsize()) * .55 + 16;
-        List<ApsThreatHint> hints = new ArrayList<>();
+        List<com.yourname.radaraddon.ecs2.EcsTrackView> views = new ArrayList<>();
         List<MissileWarningTrack> tracks = new ArrayList<>();
+        int protect = ecs2.doctrine().protectR;
         for (EcsRadarContact c : memory.snapshot(now)) {
             int age = EcsRadarMemory.age(c, now);
             // Coasting never dereferences or refreshes the entity position.
@@ -163,26 +179,95 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
             double tti = cpa.timeToCpaSec();
             Vec3 delta = ownPos.subtract(c.pos());
             double closingSpeed = delta.lengthSqr() > 1 ? c.velocity().subtract(ownVelocity).dot(delta.normalize()) : 0;
-            boolean inbound = cpa.closing() && Double.isFinite(cpa.missMeters()) && cpa.missMeters() <= ownHalf;
+            var cls = com.yourname.radaraddon.ecs2.EcsThreatClass.fromTag(c.type());
+            long shipId = com.yourname.radaraddon.ecs2.Ecs2Station.shipIdOf(c.id());
+            // Protected area: own hull, or the doctrine radius around this console (escort / fleet defence).
+            boolean inbound = cpa.closing() && Double.isFinite(cpa.missMeters()) && cpa.missMeters() <= Math.max(ownHalf, protect);
+            // Platforms do not dive into the hull: an approaching aircraft inside the defended zone counts as inbound.
+            if (cls.platform()) inbound = cpa.closing() || dist <= Math.max(protect, ecs2.doctrine().midR);
             byte eng = encodeEng(ApsEngagementCoordinator.statusOf(sl, worldPosition, c.id()));
             tracks.add(new MissileWarningTrack(c.id(), c.pos(), c.velocity(), dist, c.type(),
                     tti, cpa.closing(), (float) cpa.missMeters(), eng, age));
-            if (memory.authorizes(c.id(), now)) hints.add(new ApsThreatHint(c.id(), dist, tti,
-                    cpa.closing(), c.pos(), inbound, closingSpeed, cpa.missMeters()));
+            // Weapon fit is a type property of the measured contact, not its live position.
+            boolean vlsOk = false;
+            if (!cls.platform()) {
+                Entity threat = ActiveMissileIndex.resolve(sl, c.id());
+                vlsOk = threat != null && ApsInterceptorGuidance.isValidThreat(threat);
+            }
+            views.add(new com.yourname.radaraddon.ecs2.EcsTrackView(c.id(), cls,
+                    com.yourname.radaraddon.ecs2.EcsThreatClassifier.value(cls, false, inbound, tti, c.velocity().length()),
+                    dist, tti, inbound, cpa.closing(), cpa.missMeters(), closingSpeed, c.velocity().length(), age,
+                    memory.authorizes(c.id(), now), vlsOk, !cls.platform(), shipId,
+                    c.pos().x, c.pos().y, c.pos().z, c.velocity().x, c.velocity().y, c.velocity().z));
         }
-        ApsEngagementCoordinator.tickAuto(sl, worldPosition, apsMode, hints);
-        CiwsGunControl.dispatch(sl, worldPosition, apsMode, hints, engageHostileVs);
+        ecs2.scan(world(sl), apsMode, views, ownPos.x, ownPos.y, ownPos.z);
         tracks.sort(Comparator.comparingDouble((MissileWarningTrack t) -> t.ttiSec() < 0 ? Double.MAX_VALUE : t.ttiSec())
                 .thenComparingDouble(MissileWarningTrack::distance));
         missileTracks = tracks;
         syncToClients(sl);
     }
-    /** Knowing a UUID is not permission to launch. Recheck link health at request time. */
+    /**
+     * Knowing a UUID is not permission to launch. Recheck link health at request time, then hand one manual
+     * order to the ECS-2 plan, which still applies doctrine hold, zones, weapon fit and ammunition.
+     */
     public boolean engageThreat(UUID id) {
         if (!(level instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(sl) || !powered || apsMode == ApsMode.OFF) return false;
         radar = resolveRadar(sl);
         if (!radar.active() || !memory.authorizes(id, sl.getGameTime())) return false;
-        return ApsEngagementCoordinator.tryEngage(sl, worldPosition, id, true);
+        int before = ecs2.ledger().fired(id);
+        ecs2.manual(id, sl.getGameTime());
+        performScan(sl);
+        return ecs2.ledger().fired(id) > before;
+    }
+
+    /** ECS-2 operator command (already range / live-world checked by the packet). */
+    public void ecs2Command(ServerPlayer player, com.yourname.radaraddon.ecs2.Ecs2CommandPacket p) {
+        if (!(level instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(sl)) return;
+        long now = sl.getGameTime();
+        switch (p.op) {
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.SET_MODE -> { setApsMode(ApsMode.fromOrdinal(p.arg)); return; }
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.SET_DOCTRINE -> ecs2.setDoctrine(p.array, now);
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.PRESET -> ecs2.applyPreset(p.arg, now);
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.SAVE_CUSTOM -> ecs2.saveCustom(now);
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.CONFIRM -> ecs2.confirm(p.target, now);
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.VETO -> ecs2.veto(p.target, now);
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.REASSIGN -> ecs2.reassign(p.target, p.arg);
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.CONFIRM_ALL -> ecs2.confirmAll(now);
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.ENGAGE -> {
+                boolean ok = p.target != null && engageThreat(p.target);
+                player.displayClientMessage(Component.literal(ok ? "§aECS：已按手动指令发射"
+                        : "§eECS：未发射（看威胁梯上的原因：雷达/时效/准则/防区/弹药）"), true);
+                syncToClients(sl);
+                return;
+            }
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.TOGGLE_SHOOTER -> ecs2.toggleShooter(p.key);
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.BIND_RECOMMENDED -> {
+                boolean ok = com.yourname.radaraddon.ecs2.EcsAntennaScan.bindRecommended(player, sl, worldPosition, boundAntenna);
+                if (!ok) player.displayClientMessage(Component.literal("§eECS：附近没有可推荐的本舰天线（需组装天线并装馈源）"), true);
+                syncToClients(sl);
+                return;
+            }
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.RESET_STATS -> ecs2.ledger().resetStats();
+            default -> { return; }
+        }
+        setChanged();
+        syncToClients(sl);
+    }
+
+    /** HUD for players aboard (same ship, or near a shore console); one clear frame when the threats end. */
+    private void sendHud(ServerLevel sl) {
+        if (!powered) return;
+        var hud = ecs2.hud(sl.getGameTime());
+        if (hud.alert() == 0 && lastHudAlert == 0) return;
+        lastHudAlert = hud.alert();
+        Object ship = VsPhysics.shipAt(sl, worldPosition);
+        var bounds = VsPhysics.worldBounds(ship);
+        Vec3 own = VsShipCache.getRadarWorldPos(sl, worldPosition);
+        var pkt = new com.yourname.radaraddon.ecs2.Ecs2HudPacket(worldPosition, hud);
+        for (ServerPlayer p : sl.players()) {
+            boolean aboard = bounds != null ? bounds.inflate(4).contains(p.position()) : p.position().distanceToSqr(own) <= 48 * 48;
+            if (aboard) com.yourname.radaraddon.ecs2.Ecs2Network.sendToClient(p, pkt);
+        }
     }
     private static byte encodeEng(ApsEngStatus status) {
         return switch (status) {
@@ -210,6 +295,9 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
                 readyRounds, readyCells, powered, radar.state(), boundAntenna,
                 radar.antenna() == null ? "" : radar.antenna().effectiveCallsign(), origin, range, heading, weapons);
         for (ServerPlayer p : viewers) RadarAddonNetwork.sendToClient(p, pkt);
+        var frame = new com.yourname.radaraddon.ecs2.Ecs2FramePacket(worldPosition, ecs2.frame(world(sl), apsMode,
+                com.yourname.radaraddon.ecs2.EcsAntennaScan.options(sl, worldPosition, boundAntenna)));
+        for (ServerPlayer p : viewers) com.yourname.radaraddon.ecs2.Ecs2Network.sendToClient(p, frame);
     }
     public void setAntennaBind(BlockPos pos, boolean exclusive) {
         boundAntenna = pos == null ? null : pos.immutable();
@@ -254,6 +342,12 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         tag.putInt("apsMode", apsMode.ordinal()); tag.putBoolean("EngageVs", engageHostileVs);
         if (boundAntenna != null) tag.putLong("ecs_antenna", boundAntenna.asLong());
         tag.putBoolean("ecs_antenna_exclusive", antennaExclusive);
+        // ECS-2 optional keys: absent on old consoles (they load the standard preset).
+        tag.putIntArray("ecs2_doctrine", ecs2.doctrineArray());
+        int[] custom = ecs2.customArray();
+        if (custom != null) tag.putIntArray("ecs2_custom", custom);
+        long[] off = ecs2.disabledArray();
+        if (off.length > 0) tag.putLongArray("ecs2_off", off);
     }
     @Override public void load(CompoundTag tag) {
         super.load(tag);
@@ -265,12 +359,17 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         antennaExclusive = boundAntenna != null && tag.getBoolean("ecs_antenna_exclusive");
         memory.clear(); missileTracks.clear(); lastScanHeading = Float.NaN;
         radar = new EcsRadarLink(powered ? EcsSensorState.UNBOUND : EcsSensorState.OFF, null, null);
+        ecs2.load(tag.contains("ecs2_doctrine") ? tag.getIntArray("ecs2_doctrine") : null,
+                tag.contains("ecs2_custom") ? tag.getIntArray("ecs2_custom") : null,
+                tag.contains("ecs2_off") ? tag.getLongArray("ecs2_off") : null);
     }
     @Override public void setRemoved() {
         if (level instanceof ServerLevel sl) {
             if (VsPhysics.isLiveLevel(sl)) stopObserving(sl);
             else { memory.clear(); missileTracks.clear(); }
             ApsEngagementCoordinator.clear(sl, worldPosition);
+            com.yourname.radaraddon.ecs2.EcsArmory.invalidate(sl, worldPosition);
+            ecs2.clearRuntime();
         } else {
             memory.clear(); missileTracks.clear();
         }
