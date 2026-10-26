@@ -156,9 +156,12 @@ public final class LineChargeRun {
             if(used<0){
                 if(line.waitSince==0)line.waitSince=Math.max(1,now);
                 if(now-line.waitSince<=LineChargeGeometry.UNKNOWN_WAIT_TICKS)return;
-                line.skippedColumns++; // never loaded in time: left untouched, no forced load
+                // Never loaded in time: left untouched, no forced load. The wait is not restarted, so the rest of an
+                // unloaded stretch is skipped at once instead of waiting again column by column.
+                line.skippedColumns++;line.columnCursor++;
+                continue;
             }
-            budget.spendBlocks(Math.max(0,used));
+            budget.spendBlocks(used);
             line.waitSince=0;line.columnCursor++;
         }
         line.state=LineChargeLine.DONE;line.doneTick=now;line.dirty=true;

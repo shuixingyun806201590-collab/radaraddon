@@ -293,6 +293,15 @@ public class Ur77Harness {
     LineChargeLine ln=fire(wn,0);run(ln,wn,new LineChargeBudget(),0,6000);
     check(ln.cut==LineChargeLine.CUT_UNKNOWN&&ln.end<150&&ln.end>148,"never loaded: cut at the last verified metre ("+ln.end+"), no flat-ground guess");
 
+    // A stretch that unloads after the blast: the trench waits once, then skips the whole stretch (no hour-long stall).
+    World ws=world(0,0,1,0);
+    LineChargeLine lsk=fire(ws,0);LineChargeBudget bs=new LineChargeBudget();
+    long ts=0;for(;ts<4000;ts++){ws.tick(ts);bs.begin(ts);LineChargeRun.step(lsk,ws,bs,ts);if(lsk.state==LineChargeLine.SETTLING)break;}
+    ws.unknownFrom=100;long settleStart=ts;
+    for(;ts<settleStart+5000;ts++){ws.tick(ts);bs.begin(ts);LineChargeRun.step(lsk,ws,bs,ts);if(lsk.state==LineChargeLine.DONE)break;}
+    check(lsk.state==LineChargeLine.DONE&&ts-settleStart<LineChargeGeometry.UNKNOWN_WAIT_TICKS+60&&lsk.skippedColumns>700,
+        "unloaded trench stretch: one wait, then skipped ("+(ts-settleStart)+" ticks, "+lsk.skippedColumns+" columns)");
+
     // Shared budget: 3 lines fired the same tick queue their probes.
     World wb=world(0,0,1,0);LineChargeBudget bb=new LineChargeBudget();
     LineChargeLine[] ls={fire(wb,0),fire(wb,0),fire(wb,0)};
