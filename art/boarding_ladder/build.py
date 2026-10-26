@@ -23,6 +23,19 @@ def wheel(c,r,w,g,style):
 
 # Low rectangular rolling chassis, attached forks, four tyres and brake pedals.
 box([0,.375,0],[2.25,.25,1.25],'green:panel')
+# Inlay the entrance tread into the deck, instead of stacking two top faces at Y=.5.
+# Split only the original top plane and preserve its existing UV projection.
+deck_top=b.parts.pop(3)
+def deck_patch(x0,x1,z0,z1):
+ v=np.array([[x0,.5,z0],[x0,.5,z1],[x1,.5,z1],[x1,.5,z0]])
+ old=deck_top;v0=old['vertices'][0];eu=old['vertices'][1]-v0;ev=old['vertices'][3]-v0
+ u=(v-v0)@eu/(eu@eu);vv=(v-v0)@ev/(ev@ev)
+ uv0=old['uv'][0,0];uvu=old['uv'][0,1]-uv0;uvv=old['uv'][1,2]-uv0
+ uv=uv0+u[:,None]*uvu+vv[:,None]*uvv;faces=np.array([[0,1,2],[0,2,3]])
+ b.parts.append(dict(group='cart',tile=0,vertices=v,faces=faces,uv=uv[faces],normals=np.tile([0.,1.,0.],(4,1)),original=1))
+deck_patch(-.75,1.125,-.625,.625)
+deck_patch(-1.125,-.75,-.625,-.53125)
+deck_patch(-1.125,-.75,.53125,.625)
 box([.5,.53125,0],[.75,.0625,1.0],'gray:tread')
 for z in [-.65625,.65625]:box([0,.390625,z],[2.375,.09375,.0625],'dark')
 wheel_groups=[]
@@ -51,17 +64,18 @@ for i in range(1,9):
 # Housing captures the fixed lower sleeves, attached directly to chassis crossmember.
 for z in [-.53125,.53125]:
  beam([-1,.375,z],[-.75,.875,z],.25,.25,'green:panel')
-box([-.9375,.46875,0],[.375,.0625,1.0625],'gray:tread')
+# Same visible tread extent/texture as before; hidden embedded sides are unnecessary.
+b.face([[-1.125,.5,-.53125],[-1.125,.5,.53125],[-.75,.5,.53125],[-.75,.5,-.53125]],'gray:tread','cart')
 
-# Top landing follows stage 8, with square handrails and half-height side panels.
+# Open side handrails: yellow grips, slimmer uprights, one connecting midrail.
 xt=origin_x+.5*run_ratio
 box([xt+.1875,.90625,0],[.75,.125,1.125],'green:panel','stage_8')
 box([xt+.1875,.984375,0],[.6875,.03125,1.0],'gray:tread','stage_8')
 box([xt+.578125,.9375,0],[.03125,.125,1.125],'dark','stage_8')
 for z in [-.5,.5]:
- for x in [xt-.125,xt+.5]:beam([x,1.0,z],[x,1.6875,z],.125,.125,'green:panel','stage_8')
- beam([xt-.1875,1.75,z],[xt+.5625,1.75,z],.125,.125,'yellow:body','stage_8')
- box([xt+.1875,1.15625,z],[.5,.3125,.0625],'green:panel','stage_8')
+ for x in [xt-.125,xt+.5]:beam([x,1.0,z],[x,1.71875,z],.09375,.09375,'green:panel','stage_8')
+ beam([xt-.1875,1.765625,z],[xt+.5625,1.765625,z],.09375,.09375,'yellow:body','stage_8')
+ beam([xt-.078125,1.375,z],[xt+.453125,1.375,z],.0625,.0625,'green','stage_8')
 # Twin telescopic rear stays carry the raised platform down to the front chassis.
 for side in [-1,1]:
  z=side*.37;a=np.array([.96,.44,z]);end0=np.array([xt+.35,.91,z]);end1=end0+np.array([.92,2,0])
@@ -90,6 +104,6 @@ for g in wheel_groups:move.append((g,'rotation',move_times.tolist(),[[0,0,-.75*m
 for i in range(4):move.append(('foot_'+str(i),'translation',[0,6],[[0,.16,0],[0,.16,0]]))
 for (g,p),v in pose(1).items():move.append((g,p,[0,6],[v.tolist(),v.tolist()]))
 report=export(ROOT/'models','boarding_ladder',copy.deepcopy(b.parts),pivots,parents,[('extend',4,tracks),('retract',4,retract),('rolling',6,move)],b.image)
-report.update({'revision':2,'platform_height_blocks':[1,3],'style':'chunky Minecraft olive / gray / muted yellow, 16 texels per block','runtime':'NOT_IMPLEMENTED','axis':'X approach / Y up / Z width','collision':'NOT_IMPLEMENTED','notes':'Continuous 1-3 block landing height; eight chunky telescopic stages; moving demo uses retracted ladder with support feet raised.'})
+report.update({'revision':4,'platform_height_blocks':[1,3],'style':'chunky Minecraft olive / gray / muted yellow, 16 texels per block','runtime':'NOT_IMPLEMENTED','axis':'X approach / Y up / Z width','collision':'NOT_IMPLEMENTED','notes':'Continuous 1-3 block landing height; eight chunky telescopic stages; moving demo uses retracted ladder with support feet raised.'})
 (ROOT/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
 print(json.dumps(report,ensure_ascii=False,indent=2))
