@@ -242,64 +242,202 @@ function star(cx, cy, R) {
   for (let i = 0; i < 10; i++) { const r = i % 2 ? R * .42 : R, a = -Math.PI / 2 + i * Math.PI / 5; pts.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
   return poly(pts);
 }
-/* side-view attack helicopter, nose right, about 52 units long (frontline cut-in) */
+/* side-view attack helicopter, nose right, about 52 units long (the third wave's re-arm cut-in) */
 const SIDE_BODY = 'M-6 -2 C-6 -5 -2 -6.5 3 -6.5 L12 -6.5 C17 -6.5 21 -4.5 23 -1.5 C24 0.5 22.5 2 19 2.5 L-2 3 C-5 3 -6 1 -6 -2 Z';
 const SIDE_PARTS = ['M-5 -3.2 L-24 -4.6 L-24 -2.8 L-5 0 Z', 'M-23 -4.2 L-27 -10.5 L-24.6 -10.5 L-21.4 -4.4 Z', 'M2 0.5 L12 0.5 L12 2 L2 2 Z', 'M4 2 L11 2 L11 3.6 L4 3.6 Z', 'M5.4 -6.5 L6.6 -6.5 L6.6 -8.6 L5.4 -8.6 Z'];
-/** Side-view helicopter, nose +x, backlit: an orange rim on the upper edges, then the dark body. */
-function sideHeli(t, col, rim, al, phase) {
-  push(); ctx.translate(0, -.8);
-  for (const d of [SIDE_BODY, ...SIDE_PARTS]) fill(P(d), rim, al * .85);
-  pop();
-  for (const d of [SIDE_BODY, ...SIDE_PARTS]) fill(P(d), col, al);
-  const sk = new Path2D(); sk.moveTo(0, 3); sk.lineTo(-1, 6); sk.moveTo(14, 2.5); sk.lineTo(15, 6); sk.moveTo(-4, 6); sk.lineTo(19, 6);
-  ctx.globalAlpha = al * K.alpha; ctx.strokeStyle = col; ctx.lineWidth = .9; ctx.stroke(sk);
-  const L = 25 * (.3 + .7 * Math.abs(Math.cos(t * 31 + phase)));
-  ctx.lineWidth = .7; ctx.globalAlpha = al * .25 * K.alpha; ctx.beginPath(); ctx.moveTo(6 - 26, -8.9); ctx.lineTo(6 + 26, -8.9); ctx.stroke();
-  ctx.lineWidth = 1.1; ctx.globalAlpha = al * K.alpha; ctx.beginPath(); ctx.moveTo(6 - L, -8.9); ctx.lineTo(6 + L, -8.9); ctx.stroke();
-  ctx.globalAlpha = al * .35 * K.alpha; ctx.beginPath(); ctx.arc(-25, -6.6, 4, 0, Math.PI * 2); ctx.lineWidth = .5; ctx.stroke();
-}
-/* "敌方前线部队开始行动": an announcement, not a dogfight (user: first wave, low heat). A letterbox band over a dusk sky;
-   three helicopters fly past at three depths (far small and slow, near big and fast and close), bobbing and pitching gently,
-   the near one banking a little as it passes with a light jolt; the camera pushes in slowly, pans and drifts like handheld. */
-const FRONT_D = 4.6;
 const hillY = (k, amp, seed) => amp * (.55 * Math.abs(Math.sin(k * 1.7 + seed)) + .45 * (.5 + .5 * Math.sin(k * .6 + seed * 2)));
+/* "敌方前线部队开始行动" (first wave; user: an announcement, low heat - then: redo it with the contest-won cut's power and
+   camera work). Dusk, true perspective, one moving camera. It starts low in the grass looking right: three Mi-24s come
+   in nap-of-the-earth over the treeline, small and hazed. The camera cranes up as they close; the lead roars past a few
+   metres over the grass right in front of the lens - its rotor blurring over the frame, the grass flattened and dust
+   whipped up under it, the shot shaking with the blade slap - and the camera whips round after it. The three bank away
+   left, nose-down, toward the front line burning on the horizon under the setting sun, shrinking to silhouettes against
+   it ("WAVE 01", "ROTARY ×3", live range and bearing, "FRONT ADVANCING"). */
+const FRONT_D = 6.4, FRONT_SUN = [-38, 2.2];   // length (s); the sun's bearing and elevation (deg)
+const FRONT_ROUTE = [[260, 6, 360], [130, 5, 170], [42, 4.6, 58], [-4, 3.4, 25], [-54, 5, 58], [-160, 8, 190], [-320, 13, 380]];   // the lead's waypoints (m): in from the right, low past the lens, away left
+const FRONT_V = 72, FRONT_PASS = 2.95;   // its ground speed (m/s); when it passes the lens (s)
+const FRONT_WING = [[0, 0, 0, 0], [.42, 2.6, 16, 1.3], [.8, 5, 34, 2.4]];   // the three: lag behind the lead (s), climb, offset away from the lens (m), rotor phase
+const FRONT_CAM = [[1.2, -1.25, -1.5], [.6, -.6, -.8], [0, .9, .3], [-1.1, 1.8, 1.2]];   // the camera's dolly as Bezier controls (m; ground at -1.6): low in the grass, craning up
+const FRONT_SMOKE = [[-46, 1700, .2], [-41, 2100, .55], [-55, 1500, .8], [-36, 2600, .35], [-61, 1900, .1]];   // the front's smoke columns: bearing (deg), range (m), phase
+let FRONT_LUT = null, FZ = 1;   // FZ: the lens's zoom while the cut draws (sizes are ZONE_F * FZ / depth)
+function frontLut() {   // the route as a centripetal-ish Catmull-Rom, tabulated by arc length
+  if (FRONT_LUT) return FRONT_LUT;
+  const W = FRONT_ROUTE, pts = [];
+  for (let i = 0; i < W.length - 1; i++) {
+    const p0 = W[Math.max(0, i - 1)], p1 = W[i], p2 = W[i + 1], p3 = W[Math.min(W.length - 1, i + 2)];
+    for (let k = 0; k < 40; k++) { const u = k / 40, u2 = u * u, u3 = u2 * u; pts.push([0, 1, 2].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u3))); }
+  }
+  pts.push(W[W.length - 1].slice());
+  const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+  let best = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p[0], p[1] + 1.6, p[2]); if (d < bd) { bd = d; best = i; } });
+  return FRONT_LUT = { pts, s, pass: s[best] };
+}
+function frontAt(t) {   // the lead's position on its route at t (it passes the lens at FRONT_PASS), clamped to the ends
+  const L = frontLut(), d = Math.max(0, Math.min(L.s[L.s.length - 1], L.pass + (t - FRONT_PASS) * FRONT_V));
+  let lo = 0, hi = L.s.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L.s[m] <= d) lo = m; else hi = m; }
+  const k = (d - L.s[lo]) / Math.max(1e-6, L.s[hi] - L.s[lo]);
+  return [0, 1, 2].map(j => L.pts[lo][j] + (L.pts[hi][j] - L.pts[lo][j]) * k);
+}
+function frontPose(t, wing) {   // one helicopter: position, forward, up (banked into its turn, nose down), rotor phase
+  const [lag, climb, off, ph] = FRONT_WING[wing], tt = t - lag, P = frontAt(tt), a = frontAt(tt - .08), b = frontAt(tt + .08);
+  const f0 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l0 = Math.hypot(...f0) || 1, f = f0.map(x => x / l0);
+  const hor = Math.hypot(f[0], f[2]) || 1, out = [f[2] / hor, 0, -f[0] / hor];   // level, square to its track
+  const side = out[0] * P[0] + out[2] * P[2] > 0 ? 1 : -1;   // the wingmen sit on the side away from the lens
+  P[0] += out[0] * off * side; P[2] += out[2] * off * side; P[1] += climb + .6 * Math.sin(t * 1.3 + ph);
+  const a2 = frontAt(tt - .3), b2 = frontAt(tt + .3), turn = ((b2[0] - P[0]) * (P[2] - a2[2]) - (b2[2] - P[2]) * (P[0] - a2[0])) / 1200;
+  const bank = Math.max(-.6, Math.min(.6, turn * 6)), pitch = -.13 - .03 * Math.sin(t * 1.7 + ph);   // nose down to fly, rolled into the turn
+  const n = [-f[0] * f[1] / hor, hor, -f[2] * f[1] / hor], fp = [0, 1, 2].map(j => f[j] * Math.cos(pitch) + n[j] * Math.sin(pitch));
+  let up = [-fp[0] * fp[1] / hor, hor, -fp[2] * fp[1] / hor]; const lu = Math.hypot(...up) || 1; up = up.map(x => x / lu);
+  const s = [fp[1] * up[2] - fp[2] * up[1], fp[2] * up[0] - fp[0] * up[2], fp[0] * up[1] - fp[1] * up[0]];
+  up = [0, 1, 2].map(j => up[j] * Math.cos(bank) + s[j] * Math.sin(bank));
+  return [P, fp, up, ph];
+}
+function frontCamAt(t) {   // the dolly (Bezier, eased) and where it looks: after the formation, lagging, whipping round as the lead goes by
+  const u = ease(seg(t, 0, FRONT_D)), v = 1 - u, b = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
+  const c = [0, 1, 2].map(k => b.reduce((a, w, i) => a + w * FRONT_CAM[i][k], 0));
+  const lag = .5 - .42 * Math.exp(-Math.pow((t - FRONT_PASS) / .45, 2)), aim = frontAt(t - lag);   // a touch behind the lead keeps the three in frame; tight on it as it goes by
+  const yaw = Math.atan2(aim[0] - c[0], aim[2] - c[2]) * 180 / Math.PI;
+  const pitch = Math.atan2(aim[1] - c[1], Math.hypot(aim[0] - c[0], aim[2] - c[2])) * 180 / Math.PI;
+  const zoom = 1 + .7 * (1 - ease(seg(t, .2, 2.5))) + .3 * ease(seg(t, 3.8, FRONT_D));   // long lens on the far three, wide for the pass, closing in again as they go
+  const low = Math.atan(22 / (ZONE_F * zoom)) * 180 / Math.PI;   // aim so they sit below the title, the horizon low in the frame
+  const cap = Math.atan(34 / (ZONE_F * zoom)) * 180 / Math.PI + 16 * Math.exp(-Math.pow((t - FRONT_PASS) / .55, 2));   // keep the horizon in frame, except to look up at the lead going over
+  return [c[0], c[1], c[2], Math.max(-62, Math.min(48, yaw)), Math.max(.5, Math.min(cap, pitch + low)), zoom];
+}
+function frontLens(cx, cy, cam) {   // world metres to [screen x, screen y, depth]; the depth is not clamped (callers cull)
+  const F = ZONE_F * cam[5], cyw = Math.cos(cam[3] * Math.PI / 180), syw = Math.sin(cam[3] * Math.PI / 180), cp = Math.cos(cam[4] * Math.PI / 180), sp = Math.sin(cam[4] * Math.PI / 180);
+  return p => {
+    const dx = p[0] - cam[0], dy = p[1] - cam[1], dz = p[2] - cam[2], x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, y1 = dy * cp - z1 * sp, z2 = dy * sp + z1 * cp, zz = Math.max(z2, .3);
+    return [cx + F * x1 / zz, cy - F * y1 / zz, z2];
+  };
+}
+const fHash = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+function frontHind(P, f, up, t, ph, pr, cam, haze) {   // a Mi-24 at P along f in true perspective, backlit by the dusk, hazed with distance
+  const s = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]];
+  const Wp = (a, b, c) => [P[0] + f[0] * a + s[0] * b + up[0] * c, P[1] + f[1] * a + s[1] * b + up[1] * c, P[2] + f[2] * a + s[2] * b + up[2] * c], W = (a, b, c) => pr(Wp(a, b, c));
+  const c0 = W(0, 0, 0); if (c0[2] < 1) return;
+  const kz = ZONE_F * FZ / c0[2], near = Math.sign(s[0] * (cam[0] - P[0]) + s[1] * (cam[1] - P[1]) + s[2] * (cam[2] - P[2])) || 1;
+  const above = up[0] * (cam[0] - P[0]) + up[1] * (cam[1] - P[1]) + up[2] * (cam[2] - P[2]) > 0;
+  const tone = c => mixHex(c, '#6a4a52', haze), flat = pts => poly(pts.flatMap(([a, b, c]) => { const q = W(a, b, c); return [q[0], q[1]]; }));
+  const ringPts = (a, rb, rc, cc, bb = 0) => { const o = []; for (let k = 0; k < 14; k++) { const q = k / 14 * Math.PI * 2, p = W(a, bb + rb * Math.cos(q), cc + rc * Math.sin(q)); o.push([p[0], p[1]]); } return o; };
+  const ring = (a, rb, rc, cc, bb = 0) => poly(ringPts(a, rb, rc, cc, bb).flat());
+  const tube = (a0, a1, n, prof, bb = 0) => {   // the hull of each pair of neighbouring sections: a smooth body, no ring seams up close
+    const rs = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, [rb, rc, cc] = prof(a); rs.push(ringPts(a, rb, rc, cc, bb)); }
+    const o = []; for (let i = 0; i < n; i++) o.push(poly(hull2(rs[i].concat(rs[i + 1])).flat())); return o;
+  };
+  const rotor = () => {   // five blades and the disc they blur into, the mast; ghosts trail each blade
+    const hub = [.4, 0, 2.5], disc = [];
+    for (let k = 0; k < 30; k++) { const q = k / 30 * Math.PI * 2, p = W(hub[0] + 8.6 * Math.cos(q), 8.6 * Math.sin(q), hub[2] + .35 * Math.cos(q)); disc.push(p[0], p[1]); }
+    fill(poly(disc), tone('#2a2426'), .14); stroke(poly(disc), .4, tone('#3a3034'), .22);
+    const hp = W(...hub);
+    for (let k = 0; k < 5; k++) for (let g = 0; g < 4; g++) { const q = t * 20.5 + ph + k / 5 * Math.PI * 2 - g * .09, p = W(hub[0] + 8.6 * Math.cos(q), 8.6 * Math.sin(q), hub[2] + .35 * Math.cos(q)); line(hp[0], hp[1], p[0], p[1], Math.max(.4, .32 * kz), [.75, .32, .16, .07][g], tone('#151214')); }
+    fill(circ(hp[0], hp[1], Math.max(.4, .3 * kz)), tone('#151214'), 1);
+  };
+  const tailRotor = () => { const c = W(-9.6, -.55, 2.1), o = []; for (let k = 0; k < 16; k++) { const q = k / 16 * Math.PI * 2, p = W(-9.6 + 1.9 * Math.cos(q), -.55, 2.1 + 1.9 * Math.sin(q)); o.push(p[0], p[1]); } fill(poly(o), tone('#2a2426'), .18); for (let k = 0; k < 3; k++) { const q = t * 37 + k * 2.09, p = W(-9.6 + 1.9 * Math.cos(q), -.55, 2.1 + 1.9 * Math.sin(q)); line(c[0], c[1], p[0], p[1], Math.max(.3, .18 * kz), .6, tone('#151214')); } };
+  if (above) rotor();   // seen from above, the disc lies under the rest; from below, over it
+  if (near > 0) tailRotor();
+  const parts = [], add = (p, c) => parts.push([p, c]);
+  const wing = sb => [[1.6, .9 * sb, .15], [.1, 3.4 * sb, -.45], [-.9, 3.4 * sb, -.45], [-.6, .9 * sb, .15]];
+  const pods = sb => [2.3 * sb, 3.05 * sb].flatMap(b => tube(1.3, -.8, 2, () => [.26, .26, -.85], b));
+  const far = -near;
+  add(flat(wing(far)), '#25211f'); for (const o of pods(far)) add(o, '#1f1b1a');   // the far stub wing and its rocket pods
+  for (const o of tube(3.4, .2, 3, () => [.42, .42, 1.45], -.62 * near)) add(o, '#2c2826');   // the far engine
+  const fus = a => a > 6.6 ? [.55 * Math.sqrt(Math.max(.05, 1 - Math.pow((a - 6.6) / 2.1, 2))), .7 * Math.sqrt(Math.max(.05, 1 - Math.pow((a - 6.6) / 2.1, 2))), -.2]
+    : a > -1.6 ? [1.05, 1.15, 0] : a > -3.4 ? [1.05 - .32 * (-1.6 - a), 1.15 - .3 * (-1.6 - a), .1 * (-1.6 - a)] : [Math.max(.24, .48 - .045 * (-3.4 - a)), Math.max(.28, .6 - .05 * (-3.4 - a)), .18 + .04 * (-3.4 - a)];
+  for (const o of tube(-9.2, 8.6, 20, fus)) add(o, '#2a2624');   // the cabin, the tapering boom; the nose
+  for (const o of tube(-9.2, 8.6, 20, a => { const [rb, rc, cc] = fus(a); return [rb * .92, rc * .55, cc + rc * .4]; })) add(o, '#3a3330');   // its upper flanks catching the sky
+  const fin = [[-8.4, 0, .5], [-9.9, 0, 3.1], [-10.6, 0, 3.1], [-9.6, 0, .4]]; add(flat(fin), '#2a2624');
+  for (const sb of [1, -1]) add(flat([[-7.4, .2 * sb, .4], [-7.9, 1.6 * sb, .5], [-8.4, 1.6 * sb, .5], [-8.2, .2 * sb, .4]]), '#2a2624');   // the tailplane
+  for (const o of tube(1.8, -1.2, 2, () => [.75, .55, 1.25])) add(o, '#332e2b');   // the gearbox fairing
+  for (let i = 0; i <= 3; i++) { const a = 7.3 - i * .35; add(ring(a, .5 - .05 * i, .45, .55 - .05 * i), '#3a4048'); }   // the gunner's bubble
+  for (let i = 0; i <= 4; i++) { const a = 5.6 - i * .35; add(ring(a, .55, .5, 1.05), '#3a4048'); }   // the pilot's, stepped up behind
+  for (const o of tube(3.4, .2, 3, () => [.42, .42, 1.45], .62 * near)) add(o, '#332e2b');   // the near engine
+  add(flat(wing(near)), '#2c2826'); for (const o of pods(near)) add(o, '#24201e');   // the near stub wing and pods
+  push(); ctx.translate(0, -Math.max(.4, .05 * kz)); for (const [p] of parts) fill(p, tone('#e08a50'), .35); pop();   // the dusk on its upper edges
+  for (const [p, c] of parts) fill(p, tone(c), 1);
+  const turret = W(8.1, 0, -.75); fill(circ(turret[0], turret[1], Math.max(.4, .28 * kz)), tone('#141113'), 1);
+  for (const sb of [-1, 1]) {   // the engines' hot exhausts
+    const e = W(.1, .62 * sb, 1.45); fill(circ(e[0], e[1], Math.max(.5, .38 * kz)), '#ff8a40', .25 * (1 - haze)); fill(circ(e[0], e[1], Math.max(.3, .18 * kz)), '#ffc070', .6 * (1 - haze));
+  }
+  if (Math.floor(t * 1.6 + ph) % 2 === 0) { const q = W(-1, 0, -1.1); fill(circ(q[0], q[1], Math.max(1.4, .55 * kz)), '#ff3a2a', .2); fill(circ(q[0], q[1], Math.max(.6, .2 * kz)), '#ff5a4a', .95); }   // the belly beacon
+  if (near < 0) tailRotor();
+  if (!above) rotor();
+}
 function drawFront() {
   const f = S.front; if (!f) return;
   const t = sim - f.t0, D = FRONT_D; if (t > D) { S.front = null; return; }
-  const cx = GW / 2, bw = 390, bh = 64, y = 56, mid = y + bh / 2;
+  const cx = GW / 2, bw = 390, bh = 92, y = 56, mid = y + bh / 2, g = -LOST_CAM;
   const open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
   if (h < .5) return;
-  const al = flicker(t, D - .4, D);
-  const pan = 26 - 52 * seg(t, 0, D), zoom = 1.12 - .12 * ease(seg(t, 0, D));
-  // the near one passing right by the lens: the scene (not the text) buffets, peaking as it crosses the middle
-  const bell = Math.exp(-Math.pow((t - 2.3) / .55, 2));
-  const shx = 3.2 * bell * (Math.sin(t * 41) + .6 * Math.sin(t * 67 + 1.7)), shy = 2.4 * bell * (Math.sin(t * 47 + .5) + .6 * Math.sin(t * 59 + 2.3));
-  const roll = .6 * Math.sin(t * 1.3) + .9 * bell * Math.sin(t * 29 + .8), drift = .8 * Math.sin(t * 1.7);   // handheld + buffet
+  const al = flicker(t, D - .4, D), cam = frontCamAt(t), pr = frontLens(cx, mid, cam); FZ = cam[5];
+  const lead = frontAt(t), dist = Math.hypot(lead[0] - cam[0], lead[1] - cam[1], lead[2] - cam[2]);
+  const pass = Math.exp(-Math.pow((t - FRONT_PASS) / .32, 2)), slap = Math.pow(Math.abs(Math.sin(t * 27)), 6);   // the blade slap as it goes over
+  const amp = .1 + 1.8 * pass * (.45 + .55 * slap) + .25 * Math.exp(-Math.pow((t - FRONT_PASS - .35) / .5, 2));
+  const shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
   ctx.save(); ctx.beginPath(); ctx.rect(cx - bw / 2, top, bw, h); ctx.clip();
-  const gr = ctx.createLinearGradient(0, y, 0, y + bh);
-  gr.addColorStop(0, '#14090a'); gr.addColorStop(.55, '#4a1a0e'); gr.addColorStop(.85, '#9a4416'); gr.addColorStop(1, '#b8561a');
-  ctx.fillStyle = gr;
-  for (let i = 0; i < 64; i++) { const u = (i + .5) / 64, fa = Math.min(1, (1 - Math.abs(u * 2 - 1)) * 2.2); ctx.globalAlpha = .97 * fa * al; ctx.fillRect(cx - bw / 2 + bw * i / 64, y, bw / 64, bh); }
-  push(); ctx.translate(cx + shx, mid + shy + drift); ctx.rotate(roll * Math.PI / 180); ctx.scale(zoom + .03 * bell, zoom + .03 * bell); ctx.translate(-cx, -mid);
-  for (const [d, step, amp, col, a, seed] of [[.2, 22, 8, '#160a0a', .6, .3], [.5, 30, 12, '#070404', .8, 2.1]]) {
-    const k1 = Math.ceil(640 / step) + 2, X = k => cx - 320 + k * step + pan * d;
-    const p = new Path2D(); p.moveTo(X(-2), y + bh + 30);
-    for (let k = -2; k <= k1; k++) p.lineTo(X(k), y + bh - 2 - hillY(k, amp, seed));
-    p.lineTo(X(k1), y + bh + 30); p.closePath();
-    ctx.globalAlpha = a * al; ctx.fillStyle = col; ctx.fill(p);
+  K.alpha = al;
+  const roll = (2.5 - 4 * ease(seg(t, 1.6, 3.6)) + 1.2 * ease(seg(t, 3.6, D))) + .8 * pass * Math.sin(t * 23);   // leaning into the whip, then settling
+  push(); ctx.translate(cx + shx, mid + shy); ctx.rotate(roll * Math.PI / 180); ctx.translate(-cx, -mid);
+  // the dusk: the sky graded down to the horizon, the sun low on the left over the front, its glow
+  const fwd = [Math.sin(cam[3] * Math.PI / 180), Math.cos(cam[3] * Math.PI / 180)], hzS = pr([cam[0] + fwd[0] * 9000, g, cam[2] + fwd[1] * 9000])[1];
+  const sb = FRONT_SUN[0] * Math.PI / 180, sun = pr([cam[0] + Math.sin(sb) * 9000, g + Math.tan(FRONT_SUN[1] * Math.PI / 180) * 9000, cam[2] + Math.cos(sb) * 9000]);
+  const gr = ctx.createLinearGradient(0, hzS - 120, 0, hzS); gr.addColorStop(0, '#120c16'); gr.addColorStop(.5, '#3e1c22'); gr.addColorStop(.82, '#a2401c'); gr.addColorStop(1, '#e07028');
+  ctx.globalAlpha = al; ctx.fillStyle = gr; ctx.fillRect(cx - 270, hzS - 400, 540, 400); ctx.fillStyle = '#120c16'; ctx.fillRect(cx - 270, hzS - 700, 540, 310);
+  const sunUp = sun[2] > 0;
+  if (sunUp) { for (let k = 6; k >= 1; k--) fill(circ(sun[0], sun[1], 6 + k * 11), '#ff9a50', .07); fill(circ(sun[0], sun[1], 7.5), '#ffe0b0', 1); }
+  for (let k = 0; k < 7; k++) { const q = pr([Math.sin((-90 + k * 30) * Math.PI / 180) * 3000, g + 260 + 60 * fHash(k), Math.cos((-90 + k * 30) * Math.PI / 180) * 3000]); if (q[2] > 0) fill(ell(q[0], q[1], 60 + 30 * fHash(k + 9), 2.2), '#d0603a', .18); }   // streaks of lit cloud
+  // the far hills and the nearer treeline, both rings fixed in the world so the pan slides them past
+  for (const [R, base, amp2, n, col] of [[2800, 30, 40, 72, '#2a1820'], [700, 4, 10, 90, '#160e12']]) {
+    const ridge = [];
+    for (let k = 0; k <= n; k++) { const a = (-110 + 220 * k / n) * Math.PI / 180, ht = base + amp2 * (.5 * fHash(Math.round(k * 7 + R)) + .5 * Math.abs(Math.sin(k * .37 + R))) + (R < 1000 && k % 3 === 0 ? 5 * fHash(k) : 0), q = pr([Math.sin(a) * R, g + ht, Math.cos(a) * R]); if (q[2] > 0) ridge.push(q[0], q[1]); }
+    if (ridge.length > 4) { ridge.push(cx + 700, hzS + 60, cx - 700, hzS + 60); fill(poly(ridge), col, 1); }
   }
-  // [depth, height (fraction of the band), speed px/s, start x, colour, rim, alpha, phase]
-  const HELI3 = [[.36, .66, 52, -150, '#2a120c', '#a34a1c', .85, .4], [.7, .48, 105, -250, '#140806', '#d4682a', .95, 1.3], [2.8, .8, 330, -760, '#040202', '#ff8a3a', 1, 2.1]];
-  HELI3.forEach(([dep, fy, sp, x0, col, rim, a, ph], idx) => {
-    const hx = cx + x0 + sp * t + pan * dep;
-    const hy = y + bh * fy + Math.sin(t * 1.6 + ph) * 1.2 * dep - (idx === 1 ? 6 * ease(seg(t, 1, 4)) : 0);
-    const pitch = 4 + 2 * Math.sin(t * 1.9 + ph), bank = idx === 2 ? 1 - .12 * Math.sin(Math.PI * seg(t, 1.5, 3.1)) : 1;
-    push(); ctx.translate(hx, hy); ctx.rotate(pitch * Math.PI / 180); ctx.scale(dep, dep * bank);
-    sideHeli(sim, col, rim, a * al, ph);
-    pop();
-  });
+  // the front line: smoke columns lit from below where it burns, a gun flash now and then
+  for (const [brg, R, phs] of FRONT_SMOKE) {
+    const a = brg * Math.PI / 180, bx = Math.sin(a) * R, bz = Math.cos(a) * R, q0 = pr([bx, g + 20, bz]); if (q0[2] < 0) continue;
+    const kq = ZONE_F * FZ / q0[2];
+    fill(ell(q0[0], q0[1], 28 * kq, 6 * kq), '#ff7a30', .35 + .15 * Math.sin(t * 5 + phs * 9));
+    for (let k = 0; k < 26; k++) { const u = ((t * .04 + k / 26 + phs) % 1), j = fHash(k + phs * 50) - .5, q = pr([bx + 220 * u * u + 40 * j * u, g + 18 + 540 * Math.pow(u, 1.3), bz + 30 * j]); fill(circ(q[0], q[1], (34 + 100 * u) * kq), mixHex('#6a3226', '#1e1418', Math.min(1, u * 1.4)), .2 * (1 - u * .8)); }
+    const fl = Math.max(0, Math.sin(t * 2.3 + phs * 20)) ** 30; if (fl > .02) { fill(ell(q0[0], q0[1] + 2 * kq, 26 * kq, 9 * kq), '#ffb060', .35 * fl); fill(circ(q0[0], q0[1] + 2 * kq, Math.max(.6, 4 * kq)), '#fff0c0', fl); }   // a gun flash on the line
+  }
+  // the ground falling away from the horizon, the sun's light lying along it
+  const gg = ctx.createLinearGradient(0, hzS, 0, hzS + 90); gg.addColorStop(0, '#3a2224'); gg.addColorStop(1, '#100c0e');
+  ctx.globalAlpha = al; ctx.fillStyle = gg; ctx.fillRect(cx - 270, hzS, 540, 400);
+  if (sunUp) fill(ell(sun[0], hzS + 2, 160, 3), '#ff8a40', .2);
+  // the downwash: where the lead's rotor presses the grass flat and lifts the dust
+  const wash = [lead[0], g, lead[2]], wa = Math.max(0, 1 - (lead[1] - g - 4) / 12);
+  const blow = (x, z) => { const dx = x - wash[0], dz = z - wash[2], d = Math.hypot(dx, dz) + .5, k = wa * Math.max(0, 1 - d / 26); return [dx / d * k, dz / d * k]; };
+  if (wa > 0) for (let i = 0; i < 26; i++) {   // a ring of dust rolling out under it
+    const u = ((t * 1.3 + i / 26) % 1), ang = i * 2.4, r = 3 + 18 * u, q = pr([wash[0] + Math.cos(ang) * r, g + .4 + 1.6 * u, wash[2] + Math.sin(ang) * r]); if (q[2] < 1) continue;
+    fill(circ(q[0], q[1], (.9 + 3.4 * u) * ZONE_F * FZ / q[2]), u < .3 ? '#a06a4a' : '#6a4a3e', .3 * wa * (1 - u));
+  }
+  // the grass and stones around the lens: the parallax, and what the downwash flattens
+  for (let i = 0; i < 170; i++) {
+    const gx = (fHash(i) - .5) * 160, gz = (fHash(i + 400) - .5) * 160, q = pr([gx, g, gz]); if (q[2] < 1.2) continue;
+    const k = ZONE_F * FZ / q[2], [bx, bz] = blow(gx, gz);
+    if (i % 9 === 0) { if (q[2] > 5) fill(ell(q[0], q[1], .3 * k, .1 * k), '#1c1418', .9); }   // a stone
+    else for (let b2 = -1; b2 <= 1; b2++) { const tip = pr([gx + b2 * .12 + bx * .5 + .04 * Math.sin(t * 2 + i), g + .35 * (1 - .7 * Math.hypot(bx, bz)), gz + bz * .5]); line(q[0] + b2 * .06 * k, q[1], tip[0], tip[1], Math.max(.3, .03 * k), .85, '#1a1216'); }
+  }
+  // the three, far to near
+  const helis = [0, 1, 2].map(i => frontPose(t, i)).sort((a, b) => pr(b[0])[2] - pr(a[0])[2]);
+  for (const [P, fw, up, ph] of helis) { const d = pr(P)[2]; if (d > 1.5) frontHind(P, fw, up, t, ph, pr, cam, Math.min(.75, Math.max(0, (d - 60) / 500))); }
+  // the tall grass right at the lens, framing the start and thrashing in the downwash
+  for (let i = 0; i < 22; i++) {
+    const a = (-75 + 150 * fHash(i + 900)) * Math.PI / 180, r = 1.6 + 3 * fHash(i + 950), gx = Math.sin(a) * r, gz = Math.cos(a) * r, q = pr([gx, g, gz]); if (q[2] < .6) continue;
+    const [bx, bz] = blow(gx, gz), thr = wa * pass * Math.sin(t * 31 + i * 1.7) * .25, ht = .55 + .35 * fHash(i), lean = .18 * (fHash(i + 30) - .5);
+    const md = pr([gx + (bx * .5 + thr * .5 + lean * .4), g + ht * .55, gz + bz * .5]), tip = pr([gx + bx * 1.1 + thr + lean + .05 * Math.sin(t * 1.5 + i), g + ht * (1 - .5 * Math.hypot(bx, bz)), gz + bz * 1.1]);
+    const wd = Math.max(.35, .012 * ZONE_F * FZ / q[2]);
+    fill(poly([q[0] - wd, q[1], md[0] - wd * .6, md[1], tip[0], tip[1], md[0] + wd * .6, md[1], q[0] + wd, q[1]]), '#0e0a0c', .92);   // a tapered blade
+  }
   pop();
+  if (sunUp) { fill(ell(sun[0] + shx, sun[1] + shy, 170, 1.1), '#ffb070', .22); fill(ell(sun[0] + shx, sun[1] + shy, 70, .5), '#fff0d0', .3); }   // the sun's streak across the lens
+  fill(poly([cx - bw / 2, top, cx + bw / 2, top, cx + bw / 2, top + h, cx - bw / 2, top + h]), '#2a1410', .25 * pass);   // the rotor's shadow sweeping the lens
   ctx.globalAlpha = .07 * al; ctx.fillStyle = '#000'; for (let ly = top; ly < top + h; ly += 2) ctx.fillRect(cx - bw / 2, ly, bw, .7);   // scanlines
+  K.alpha = 1;
+  const brg = ((Math.atan2(lead[0], lead[2]) * 180 / Math.PI + 360) % 360).toFixed(0).padStart(3, '0');
+  const rng = dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m';
+  const rows = [[cx - 188, y + 12, 'WAVE 01', t - .3, W], [cx - 188, y + 20, 'ROTARY  ×3', t - .5, HOS],
+    [cx + 104, y + 70, 'RANGE  ' + rng, t - .7, W2], [cx + 104, y + 78, 'BRG  ' + brg, t - .9, W2], [cx + 104, y + 86, 'FRONT  ADVANCING', t - 4.4, HOS]];
+  for (const [lx, ly, str, tt, col] of rows) if (tt > 0) text(decode(str, tt, .3), lx + shx, ly + shy, 6, 600, col, al, 'left', true, 1.2);
   text(decode('ENEMY FRONTLINE ADVANCING', t - .25, .45), cx, y + 12, 6, 500, HOS, al, 'center', true, 1.6);
   text(decode('敌方前线部队开始行动', t - .35, .5), cx, y + 21, 14, 700, W, al, 'center');
   ctx.restore();
