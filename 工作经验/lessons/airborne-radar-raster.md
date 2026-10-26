@@ -15,6 +15,7 @@
 - 内核 `raw` 帧刷新航迹档，画面 = 航迹档（外推+记忆龄）；`shown`（显示场合并）只给包里的扫描场。
 - 锁定跟踪独立于玩家中心（`scrScanAngle` 永远是玩家的），4.5 s 没照到才拆锁；被动虚拟辐射源锁豁免。
 - 半主动弹用 EO 锁：`EoGuidanceSupport`（本机→目标光电跟踪，TTL 20 tick）作制导源，`AamSeekerLogic.isStillIlluminated(…, missile)` 认它；不发射频。
+- IFF（AR-2）：船码是权威，`ownIff` 在船上只读船码；面板 IFF 显示走画面包尾 `ownIff`（船坞方块收不到方块更新）；机载 C2S 包查 BE 要走 `ExistingBlockEntities.radarAction`，不能裸 `getBlockEntity`；服务端锁定拒友军。
 - 不要改机载控制台给所绑天线块的指令（天线块是共享方块）。
 - EO 锁 = 火控目标但不进“照射集合”：`EoHeadAimRules.radiated()` 给雷达登记/RWR/数据链/STT 聚焦，`fireControl()` 给导弹/火控。EO 锁只由服务端复核得到，不存档。
 
