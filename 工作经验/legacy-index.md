@@ -11,3 +11,4 @@
 - `ordinance_missile kind5 CORE ord_fuel` → 模块弹压测（未入树）；salvo 须盖 HE+油。
 - `xgetl 烟雾弹 邻船 蓝图方块` → 导弹船认船（未入树）；只认本船 schematic BE。
 - `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
+- `GPS 火控只剩地图 scissor depth GUI` → [界面状态泄漏](lessons/gui-state.md)。（10-26 自索引移入）

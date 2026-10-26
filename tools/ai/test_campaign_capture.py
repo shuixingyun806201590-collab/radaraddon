@@ -167,7 +167,7 @@ check("if (fake && aiPilotOverUnloaded(sl, entity)) return true;" in fcg and "\"
 heli_src = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignHeliSteer.java").read_text(encoding="utf-8")
 check("if(now-since<TURN_LIMIT)" in heli_src and "FLY_UNTIL.put(sid,now+FLY_ON)" in heli_src and "hover turn stalled" in heli_src, "a helicopter stuck turning on the spot flies on (TAOV turns it) instead of hovering in place for good")
 check("boolean none=owner(d,s)==null;" in front_src and "敌方已无可出动的节点" in front_src, "no intact node left anywhere: transports skipped and the wave is held at its end (no 00:00 forever)")
-check("static Vec3 entry(ServerLevel l,CampaignSite s)" in front_src and "ENTRY_R=2600" in front_src and front_src.count("entry(l,s)")>=3, "stronghold aircraft appear on a random bearing 2.6 km out (transport, slots, formation)")
+check("static Vec3 entry(ServerLevel l,CampaignSite s)" in front_src and "ENTRY_R=1500" in front_src and front_src.count("entry(l,s)")>=3, "stronghold aircraft appear on a random bearing 2.6 km out (transport, slots, formation)")
 intel_src = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignIntel.java").read_text(encoding="utf-8")
 check("if(ship==null&&(p.onGround()||p.isInWater()))return false;" in intel_src, "a player standing on a tree canopy is not 'in the air'")
 check("fileKey(keyClz, file)" in bundled_src and "loaded.put(named, alias)" in bundled_src, "bundled schematics also registered under their file-name key (default:rseji-AGM)")

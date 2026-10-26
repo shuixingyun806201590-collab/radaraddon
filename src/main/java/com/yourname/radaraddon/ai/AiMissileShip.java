@@ -174,7 +174,7 @@ public final class AiMissileShip {
 		if (vs == null) {
 			vs = VS2ReflectionHelper.getShipById(level, id);
 		}
-		AiFarKeep.touch(level, vs, id, hint);
+		AiFarKeep.touch(level, vs, id, hint, false); // a TAOV hull: tickets only, TAOV's own lifecycle (SP-1)
 		ServerPlayer smokePl = nearestHostilePlayer(level, id, origin);
 		double smokeH = smokePl == null ? -1.0 : hypot(origin, smokePl.position());
 		if (mem.smokeLong == 0 && mem.smokeCool == 0 && smokePl != null

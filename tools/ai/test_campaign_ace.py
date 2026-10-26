@@ -104,8 +104,10 @@ pilot = (ROOT / "src/main/java/com/yourname/radaraddon/ai/FighterAirPilot.java")
 contr = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiContraptions.java").read_text(encoding="utf-8")
 check("network.getAttachedData().get(TaovAISpawningUtils.AI_INFO)" in info and "strip(" not in contr and "e.discard();" not in contr,
       "the FV-80 is recognised by TAOV's live AI_INFO name; no flap stripping on reused hulls (reverted 10-25)")
-check("TaovAiBridge.pooled" not in rtb and "TaovAiBridge.pooled(myId)) return;" not in pilot and "everArmed" not in pilot and "virtualMag" not in pilot,
+check("TaovAiBridge.pooled(myId)) return;" not in pilot and "everArmed" not in pilot and "virtualMag" not in pilot,
       "user 10-25: my pool / armed / magazine guards on the shared fighter AI are reverted (noxes fired before them)")
+check("TaovAiBridge.pooled(shipId)" in rtb,
+      "user 10-26 (SP-1 \"我也不删你的怪\"): RTB refresh never retires a hull parked in TAOV's pool (10-25 log: 313/314 deleted)")
 nose = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiNoseGun.java").read_text(encoding="utf-8")
 check("if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;" in ace
       and ace.index("isShipInDimension(ship, l)) continue;") < ace.index("AceManeuver fig = tick(l, sid, ship, rival != null ? rival : nearestFoe(")

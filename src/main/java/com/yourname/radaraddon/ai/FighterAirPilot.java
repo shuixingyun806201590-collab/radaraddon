@@ -331,7 +331,7 @@ public final class FighterAirPilot {
 		}
 		tickCounter++;
 		if (tickCounter % 20 == 0) {
-			AiFarKeep.touch(sl, ship, myId, worldPosition);
+			AiFarKeep.touch(sl, ship, myId, worldPosition, false); // a TAOV aircraft: tickets only, TAOV's own lifecycle (SP-1)
 		}
 		if (!noseGunPulse) {
 			noseGun.rest();

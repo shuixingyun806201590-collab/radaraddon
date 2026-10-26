@@ -602,10 +602,11 @@ public final class CampaignFront {
     /**
      * Where a stronghold aircraft appears: a random bearing ENTRY_R from the site (user 10-24: "随机方向驶来，不用等太久，也有随机性").
      * They used to take off from the nearest intact node, often 5+ km away or across the map, and the first of them took minutes to arrive.
-     * Out past `materialize` (1800) so it is seen flying in, not popping up close; its home (RETURN, the hold axis) is this point.
+     * Its home (RETURN, the hold axis) is this point. 10-25 (user "争夺的刷新距离改近一点"): 2600 -> 1500, inside `materialize` (1800),
+     * so it is a real hull at once instead of flying the first 800 m as a virtual unit; still far past view range.
      */
     static Vec3 entry(ServerLevel l,CampaignSite s){double a=l.random.nextDouble()*Math.PI*2;return new Vec3(s.pos.x+Math.cos(a)*ENTRY_R,s.pos.y,s.pos.z+Math.sin(a)*ENTRY_R);}
-    static final double ENTRY_R=2600;
+    static final double ENTRY_R=1500;
     /** The node a stronghold aircraft belongs to (bookkeeping: faction, zone): the nearest intact one, else the site's own node. */
     static CampaignNode owner(CampaignSavedData d,CampaignSite s){CampaignNode n=source(d,s);return n!=null?n:d.nodes.get(s.node);}
     /** Compass word for where p lies from the site (north = -Z). */

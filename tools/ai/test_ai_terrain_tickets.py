@@ -60,6 +60,10 @@ public class ServerLevel extends Level { public long time; public final ServerCh
  @interface EventBusSubscriber { String modid() default ""; Bus bus() default Bus.FORGE; enum Bus { FORGE, MOD } } }""",
     "com/yourname/radaraddon/RadarAddonMod.java": """package com.yourname.radaraddon; public class RadarAddonMod { public static final String MOD_ID="radaraddon";
  public static final Log LOGGER=new Log(); public static class Log { public final java.util.List<String> lines=new java.util.ArrayList<>(); public void info(String s){lines.add(s);System.out.println("LOG "+s);} } }""",
+    "com/yourname/radaraddon/strike/BomberRaidOps.java": "package com.yourname.radaraddon.strike; public class BomberRaidOps { public static final String TEAM=\"radaraddon_raid\"; }",
+    "com/yourname/radaraddon/strike/StrikeInterceptOps.java": "package com.yourname.radaraddon.strike; public class StrikeInterceptOps { public static final String TEAM=\"radaraddon_strike\"; }",
+    "com/yourname/radaraddon/arena/ArenaSide.java": "package com.yourname.radaraddon.arena; public enum ArenaSide { NONE, BLUE, RED }",
+    "com/yourname/radaraddon/arena/ArenaTeamRegistry.java": "package com.yourname.radaraddon.arena; public class ArenaTeamRegistry { public static ArenaSide sideOfShipRaw(long id){return ArenaSide.NONE;} }",
     "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": """package com.yourname.radaraddon.vs2; import net.minecraft.world.level.Level; import net.minecraft.server.level.ServerLevel; import net.minecraft.world.phys.Vec3;
 public class VS2ReflectionHelper { public static int yardX=Integer.MAX_VALUE;
  public static boolean isLiveMinecraftLevel(Level l){return true;} public static Vec3 worldPosForFlightTicket(ServerLevel l,double x,double y,double z){return new Vec3(x,y,z);}
