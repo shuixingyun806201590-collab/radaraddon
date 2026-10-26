@@ -36,7 +36,7 @@ public class AirborneRadarDataPacket {
     /** 相控阵扫描俯仰中心。协议 339 起附在包尾。345 起紧跟 scanAuto。 */
     public float scrScanEl;
     public boolean scanAuto;
-    /** AR-1 包尾：扫描空域 / 锁定跟踪 / 光电头瞄 / 记忆龄（协议 366）。 */
+    /** AR-1 包尾：扫描空域 / 锁定跟踪 / 光电头瞄 / 记忆龄（协议 367）。 */
     public AirborneScanWire scan = AirborneScanWire.EMPTY;
     public final String channelShortName;
     public final List<Long> candidates;

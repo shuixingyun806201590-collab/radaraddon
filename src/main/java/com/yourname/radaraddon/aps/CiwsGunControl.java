@@ -38,7 +38,9 @@ public final class CiwsGunControl {
     }
 
     /**
-     * ECS 扫描后调用。AUTO：包线内自动分配；SEMI：末端恐慌才开火；OFF：占住炮位不让本地乱打。
+     * ECS 扫描后调用：把 ECS 测到、准则允许打的威胁分给炮位，其余炮位交回本地自主（近防炮始终自动）。
+     * 旧版 OFF / 未分配会 {@code notifyEcs(mode,null)} 占住炮位，未绑天线的老台因此把整船近防炮压哑（ECS-2 E0）。
+     * 只有准则“禁射”才用 {@link #hold} 占住炮位。
      */
     public static void dispatch(ServerLevel level, BlockPos ecsPos, ApsMode mode,
                                 Iterable<ApsThreatHint> threats,
@@ -52,7 +54,7 @@ public final class CiwsGunControl {
         }
 
         if (mode == ApsMode.OFF) {
-            for (CiwsBlockEntity g : guns) g.notifyEcs(mode, null);
+            for (CiwsBlockEntity g : guns) g.releaseEcs();
             return;
         }
 
@@ -95,18 +97,33 @@ public final class CiwsGunControl {
 
         for (CiwsBlockEntity g : guns) {
             if (!used.contains(g.getBlockPos())) {
-                g.notifyEcs(mode, null);
+                g.releaseEcs();
             }
         }
+    }
+
+    /** 雷达失效 / 未绑定 / 关机 / 拆台：交回本地自主，不占炮位。 */
+    public static void release(ServerLevel level, BlockPos ecsPos) {
+        if (level == null || ecsPos == null) return;
+        for (CiwsBlockEntity g : findGuns(level, ecsPos)) g.releaseEcs();
+    }
+
+    /** 准则“禁射”：明确占住炮位，本地也不开火。 */
+    public static void hold(ServerLevel level, BlockPos ecsPos) {
+        if (level == null || ecsPos == null) return;
+        for (CiwsBlockEntity g : findGuns(level, ecsPos)) g.notifyEcs(ApsMode.OFF, null);
+    }
+
+    /** ECS-2 武器面板：本台管辖的已加载近防炮（与分配同一来源、同一缓存）。 */
+    public static List<CiwsBlockEntity> guns(ServerLevel level, BlockPos ecsPos) {
+        if (level == null || ecsPos == null) return List.of();
+        return findGuns(level, ecsPos);
     }
 
     private static boolean inEnvelope(ApsThreatHint t, ApsMode mode) {
         double range = CombatRangeConfig.CIWS_RANGE;
         if (t.distance() > range) return false;
-        if (mode == ApsMode.SEMI) {
-            boolean panic = t.distance() < 90 || (t.ttiSec() >= 0 && t.ttiSec() < 3.5);
-            return t.inboundToSelf() && panic;
-        }
+        // 近防炮始终自动：SEMI/MANUAL 不再只在末端恐慌时开火（旧 SEMI 只认 <90 m 或 TTI<3.5 s）。
         return t.inboundToSelf() || (t.closing() && t.distance() < 120);
     }
 

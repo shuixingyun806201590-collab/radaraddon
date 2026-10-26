@@ -16,3 +16,4 @@
 - `pfm No chunk exists` → [PFM邻读](lessons/pfm-worldgen-neighbor-read.md)。（10-26 自索引移入）
 - `CNF NoClassDefFoundError FakeLevel getBlockEntity Already building Tesselator` → [运行边界](lessons/runtime-boundaries.md)；`错配BE KH38崩` → [换块](lessons/contraption-be-mismatch.md)。（10-26 自索引移入）
 - `log刷屏 VMod Copycats 蓝图预览 AssertionError` → [待修记录](../docs/ai/tasks/2026-10-12-stability-followup.md)；未验。（10-26 自索引移入）
+- 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)（10-26 自索引移入）。

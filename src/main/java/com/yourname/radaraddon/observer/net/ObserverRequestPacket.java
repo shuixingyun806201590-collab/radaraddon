@@ -6,14 +6,22 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
-/** Client supplies an action and roster ID only. Camera coordinates never control the server player's position. */
+/**
+ * Client supplies an action and roster ID (or, for FOLLOW_MUNITION, an entity ID) only. Camera coordinates never control
+ * the server player's position.
+ */
 public record ObserverRequestPacket(int action, long shipId) {
-    public static final int START = 0, STOP = 1, SELECT = 2, HEARTBEAT = 3;
+    public static final int START = 0, STOP = 1, SELECT = 2, HEARTBEAT = 3, FOLLOW_MUNITION = 4, UNFOLLOW = 5;
 
     public boolean valid() {
-        return action >= START && action <= HEARTBEAT && shipId >= 0
-                && (action != SELECT || shipId > 0);
+        return action >= START && action <= UNFOLLOW && shipId >= 0
+                && (action != SELECT || shipId > 0)
+                && (action != FOLLOW_MUNITION || (shipId > 0 && shipId <= Integer.MAX_VALUE))
+                && (action != UNFOLLOW || shipId == 0);
     }
+
+    /** FOLLOW_MUNITION carries the munition's entity ID in the ID field. */
+    public int entityId() { return action == FOLLOW_MUNITION ? (int) shipId : -1; }
 
     public static void encode(ObserverRequestPacket p, FriendlyByteBuf b) {
         if (!p.valid()) throw new IllegalArgumentException("Invalid observer request");

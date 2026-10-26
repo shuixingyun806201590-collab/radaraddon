@@ -576,6 +576,10 @@ public final class ApsInterceptorGuidance {
         if (bait != null) {
             bait.kill();
         } else if (target != null && !target.level().isClientSide) {
+            // ECS-2 hit receipt: the fuse fired on the real target (not a decoy). Disappearance alone never writes one.
+            com.yourname.radaraddon.ecs2.EcsHitReceipts.record(target.level().dimension().location().toString(),
+                    target.getUUID(), com.yourname.radaraddon.ecs2.EcsShooterKind.VLS, interceptor.getId(),
+                    target.level().getGameTime());
             if (target instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity om) {
                 om.detonate();
             } else {

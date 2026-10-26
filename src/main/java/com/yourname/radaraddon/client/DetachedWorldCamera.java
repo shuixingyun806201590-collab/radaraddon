@@ -1,11 +1,5 @@
 package com.yourname.radaraddon.client;
 
-import com.yourname.radaraddon.client.display.DesignatorFeedCapture;
-import com.yourname.radaraddon.client.display.FcrBarrelFeedCapture;
-import com.yourname.radaraddon.client.display.MissileChaseFeedCapture;
-import com.yourname.radaraddon.client.display.PeriscopeFeedCapture;
-import com.yourname.radaraddon.client.display.RcwsFeedCapture;
-import com.yourname.radaraddon.client.display.WingmanEoFeedCapture;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -20,15 +14,6 @@ public final class DetachedWorldCamera {
 	private DetachedWorldCamera() {}
 
 	public static boolean skipVsShipMountedCamera() {
-		if (com.yourname.radaraddon.client.observer.ObserverController.active()) return true;
-		if (LaserPodClientController.isActive()) return true;
-		if (MissileChaseCamController.isActive()) return true;
-		if (PeriscopeClientController.isActive && !PeriscopeClientController.isExiting()) return true;
-		if (RcwsFeedCapture.isCapturing()) return true;
-		if (DesignatorFeedCapture.isCapturing()) return true;
-		if (FcrBarrelFeedCapture.isCapturing()) return true;
-		if (WingmanEoFeedCapture.isCapturing()) return true;
-		if (PeriscopeFeedCapture.isCapturing()) return true;
-		return MissileChaseFeedCapture.isCapturing();
+		return CameraOwnership.detachedWorldCamera();
 	}
 }

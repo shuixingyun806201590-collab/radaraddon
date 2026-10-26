@@ -68,11 +68,33 @@ public final class ReplayIO {
             ReplayReadBudget budget = new ReplayReadBudget();
             if (in.readInt() != MAGIC) throw new IOException("不是 radaraddon 录像");
             int version = in.readInt();
-            if (version != ReplayLimits.VERSION) throw new IOException("不支持的录像版本 " + version);
+            if (version < 1 || version > ReplayLimits.VERSION) throw new IOException("不支持的录像版本 " + version);
             String dimension = string(in, 256, budget);
             long started = in.readLong();
             String reason = string(in, 1024, budget);
             if (!ReplayClip.SCOPE_NOTE.equals(string(in, 1024, budget))) throw new IOException("录像采样范围标记无效");
+            String mapKey = version >= 2 ? string(in, 256, budget) : "";
+            // v3: a shared kind palette and UUID table; frames refer to rows, so decoded frames share these objects.
+            List<String> kinds = new ArrayList<>();
+            List<UUID> munitionIds = new ArrayList<>();
+            List<String> munitionKinds = new ArrayList<>();
+            if (version >= 3) {
+                int kindCount = count(in, ReplayLimits.MAX_KINDS, "弹种");
+                Set<String> uniqueKinds = new HashSet<>();
+                for (int k = 0; k < kindCount; k++) {
+                    String kind = string(in, 256, budget);
+                    if (!uniqueKinds.add(kind)) throw new IOException("弹种调色板重复");
+                    kinds.add(kind);
+                }
+                int munitionCount = count(in, ReplayLimits.MAX_MUNITIONS, "弹药表");
+                Set<UUID> uniqueIds = new HashSet<>();
+                for (int m = 0; m < munitionCount; m++) {
+                    budget.add(ReplayLimits.MUNITION_BYTES);
+                    UUID id = new UUID(in.readLong(), in.readLong());
+                    if (!uniqueIds.add(id)) throw new IOException("弹药表编号重复");
+                    munitionIds.add(id); munitionKinds.add(kinds.get(index(in, kinds.size(), "弹种")));
+                }
+            }
             int bodyCount = count(in, ReplayLimits.MAX_BODIES, "载具");
             List<ReplayBody> bodies = new ArrayList<>(bodyCount);
             Set<Long> ids = new HashSet<>();
@@ -109,16 +131,30 @@ public final class ReplayIO {
                 List<ReplayPose> poses = new ArrayList<>(poseCount);
                 for (int p = 0; p < poseCount; p++) poses.add(new ReplayPose(in.readLong(), vector(in), vector(in), vector(in), vector(in)));
                 int shotCount = count(in, ReplayLimits.MAX_PROJECTILES, "弹药");
-                budget.add(shotCount * 176L);
+                budget.add(shotCount * (version >= 3 ? ReplayLimits.SHOT_BYTES : 176L));
                 List<ReplayProjectile> shots = new ArrayList<>(shotCount);
                 for (int p = 0; p < shotCount; p++) {
+                    if (version >= 3) {
+                        int row = index(in, munitionIds.size(), "弹药");
+                        shots.add(new ReplayProjectile(munitionIds.get(row), munitionKinds.get(row), vector(in), vector(in)));
+                        continue;
+                    }
                     UUID id = new UUID(in.readLong(), in.readLong());
                     shots.add(new ReplayProjectile(id, string(in, 256, budget), vector(in)));
                 }
-                frames.add(new ReplayFrame(time, poses, shots));
+                List<ReplayVanish> vanished = new ArrayList<>();
+                if (version >= 3) {
+                    int vanishCount = count(in, ReplayLimits.MAX_PROJECTILES, "消失事件");
+                    budget.add(vanishCount * ReplayLimits.VANISH_BYTES);
+                    for (int v = 0; v < vanishCount; v++) {
+                        int row = index(in, munitionIds.size(), "消失事件");
+                        vanished.add(new ReplayVanish(munitionIds.get(row), munitionKinds.get(row), vector(in)));
+                    }
+                }
+                frames.add(new ReplayFrame(time, poses, shots, vanished));
             }
             if (in.read() != -1) throw new IOException("录像末尾有多余数据"); // Also forces gzip CRC/trailer validation.
-            ReplayClip clip = new ReplayClip(version, dimension, started, reason, bodies, frames);
+            ReplayClip clip = new ReplayClip(version, dimension, started, reason, bodies, frames, mapKey);
             validate(clip);
             return clip;
         } catch (IllegalArgumentException | NullPointerException e) { throw new IOException("录像数据损坏", e); }
@@ -136,7 +172,24 @@ public final class ReplayIO {
             try (OutputStream raw = Files.newOutputStream(temp, StandardOpenOption.CREATE_NEW);
                  DataOutputStream out = new DataOutputStream(new GZIPOutputStream(raw))) {
                 out.writeInt(MAGIC); out.writeInt(clip.version()); string(out, clip.dimension());
-                out.writeLong(clip.startedAtEpochMs()); string(out, clip.stopReason()); string(out, clip.scopeNote()); out.writeInt(clip.bodies().size());
+                out.writeLong(clip.startedAtEpochMs()); string(out, clip.stopReason()); string(out, clip.scopeNote());
+                if (clip.version() >= 2) string(out, clip.mapKey());
+                List<String> kinds = new ArrayList<>();
+                Map<String, Integer> kindRows = new HashMap<>();
+                Map<UUID, Integer> rows = new LinkedHashMap<>();
+                if (clip.version() >= 3) {
+                    Map<UUID, String> table = munitionTable(clip);
+                    for (String kind : table.values()) if (kindRows.putIfAbsent(kind, kinds.size()) == null) kinds.add(kind);
+                    out.writeInt(kinds.size());
+                    for (String kind : kinds) string(out, kind);
+                    out.writeInt(table.size());
+                    for (Map.Entry<UUID, String> row : table.entrySet()) {
+                        rows.put(row.getKey(), rows.size());
+                        out.writeLong(row.getKey().getMostSignificantBits()); out.writeLong(row.getKey().getLeastSignificantBits());
+                        out.writeInt(kindRows.get(row.getValue()));
+                    }
+                }
+                out.writeInt(clip.bodies().size());
                 for (ReplayBody body : clip.bodies()) {
                     out.writeLong(body.id()); string(out, body.name());
                     out.writeDouble(body.sizeX()); out.writeDouble(body.sizeY()); out.writeDouble(body.sizeZ()); out.writeInt(body.facing());
@@ -150,7 +203,12 @@ public final class ReplayIO {
                     for (ReplayPose p : frame.poses()) { out.writeLong(p.id()); vector(out, p.position()); vector(out, p.axisX()); vector(out, p.axisY()); vector(out, p.axisZ()); }
                     out.writeInt(frame.projectiles().size());
                     for (ReplayProjectile p : frame.projectiles()) {
+                        if (clip.version() >= 3) { out.writeInt(rows.get(p.id())); vector(out, p.position()); vector(out, p.velocity()); continue; }
                         out.writeLong(p.id().getMostSignificantBits()); out.writeLong(p.id().getLeastSignificantBits()); string(out, p.kind()); vector(out, p.position());
+                    }
+                    if (clip.version() >= 3) {
+                        out.writeInt(frame.vanished().size());
+                        for (ReplayVanish v : frame.vanished()) { out.writeInt(rows.get(v.id())); vector(out, v.position()); }
                     }
                 }
             }
@@ -162,8 +220,11 @@ public final class ReplayIO {
 
     public static void validate(ReplayClip clip) throws IOException {
         try {
-            if (clip.version() != ReplayLimits.VERSION || clip.startedAtEpochMs() < 0) throw new IOException("录像版本/时间无效");
+            if (clip.version() < 1 || clip.version() > ReplayLimits.VERSION || clip.startedAtEpochMs() < 0) throw new IOException("录像版本/时间无效");
             ReplayReadBudget budget = new ReplayReadBudget();
+            text(clip.mapKey(), 256, budget);
+            if (!clip.mapKey().isEmpty() && (!clip.mapKey().matches("[\\p{L}\\p{N}_-]+") || clip.version() < 2))
+                throw new IOException("地图分组标记无效");
             text(clip.dimension(), 256, budget);
             if (!clip.dimension().matches("[a-z0-9_.-]+:[a-z0-9/._-]+")) throw new IOException("录像维度无效");
             text(clip.stopReason(), 1024, budget);
@@ -204,11 +265,40 @@ public final class ReplayIO {
                 for (ReplayProjectile p : frame.projectiles()) {
                     budget.add(176); text(p.kind(), 256, budget); vec(p.position(), ReplayLimits.MAX_WORLD_COORD);
                     if (p.id() == null || !shots.add(p.id())) throw new IOException("弹药编号重复或无效");
+                    if (clip.version() >= 3) vec(p.velocity(), ReplayLimits.MAX_SPEED);
+                    else if (p.velocity() != null) throw new IOException("旧版本录像不能保存弹药速度");
+                }
+                if (clip.version() < 3 && !frame.vanished().isEmpty()) throw new IOException("旧版本录像不能保存消失事件");
+                if (frame.vanished().size() > ReplayLimits.MAX_PROJECTILES) throw new IOException("单帧数量超过上限");
+                Set<UUID> gone = new HashSet<>();
+                for (ReplayVanish v : frame.vanished()) {
+                    budget.add(ReplayLimits.VANISH_BYTES); text(v.kind(), 256, budget); vec(v.position(), ReplayLimits.MAX_WORLD_COORD);
+                    if (v.id() == null || shots.contains(v.id()) || !gone.add(v.id())) throw new IOException("消失事件编号重复或无效");
                 }
             }
+            if (clip.version() >= 3) munitionTable(clip);
         } catch (IllegalArgumentException | NullPointerException e) { throw new IOException("录像数据损坏", e); }
     }
 
+    /** One kind per projectile UUID, first appearance order; bounded like the decoder. */
+    private static Map<UUID, String> munitionTable(ReplayClip clip) throws IOException {
+        Map<UUID, String> table = new LinkedHashMap<>();
+        Set<String> kinds = new HashSet<>();
+        for (ReplayFrame frame : clip.frames()) {
+            for (ReplayProjectile p : frame.projectiles()) row(table, kinds, p.id(), p.kind());
+            for (ReplayVanish v : frame.vanished()) row(table, kinds, v.id(), v.kind());
+        }
+        return table;
+    }
+    private static void row(Map<UUID, String> table, Set<String> kinds, UUID id, String kind) throws IOException {
+        String known = table.putIfAbsent(id, kind);
+        if (known != null && !known.equals(kind)) throw new IOException("同一弹药的种类不一致");
+        kinds.add(kind);
+        if (table.size() > ReplayLimits.MAX_MUNITIONS || kinds.size() > ReplayLimits.MAX_KINDS) throw new IOException("弹药表超过上限");
+    }
+    private static int index(DataInputStream in, int size, String what) throws IOException {
+        int n = in.readInt(); if (n < 0 || n >= size) throw new IOException(what + "索引越界"); return n;
+    }
     private static void size(double n) throws IOException { if (!Double.isFinite(n) || n <= 0 || n > 4096) throw new IOException("载具尺寸无效"); }
     private static void vec(ReplayVec3 p, double limit) throws IOException {
         if (p == null || !p.finite() || Math.abs(p.x()) > limit || Math.abs(p.y()) > limit || Math.abs(p.z()) > limit) throw new IOException("录像坐标无效");

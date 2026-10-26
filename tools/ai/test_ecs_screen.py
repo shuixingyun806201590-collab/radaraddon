@@ -28,14 +28,14 @@ def tree():
  public interface OnPress{void onPress(Button b);}public static final Object DEFAULT_NARRATION=new Object();
  protected int x,y,width,height;public boolean active=true,visible=true;protected net.minecraft.network.chat.Component message;private final OnPress action;
  public Button(int x,int y,int w,int h,net.minecraft.network.chat.Component m,OnPress a,Object n){this.x=x;this.y=y;width=w;height=h;message=m;action=a;}
- public int getX(){return x;}public int getY(){return y;}public int getWidth(){return width;}public net.minecraft.network.chat.Component getMessage(){return message;}public void setMessage(net.minecraft.network.chat.Component c){message=c;}public boolean isHoveredOrFocused(){return false;}
+ public int getX(){return x;}public int getY(){return y;}public int getWidth(){return width;}public void setX(int v){x=v;}public void setY(int v){y=v;}public void setWidth(int v){width=v;}public net.minecraft.network.chat.Component getMessage(){return message;}public void setMessage(net.minecraft.network.chat.Component c){message=c;}public boolean isHoveredOrFocused(){return false;}
  protected void renderWidget(net.minecraft.client.gui.GuiGraphics g,int mx,int my,float p){}public void render(net.minecraft.client.gui.GuiGraphics g,int mx,int my,float p){if(visible)renderWidget(g,mx,my,p);}
  public boolean click(double mx,double my){if(!active||!visible||mx<x||mx>=x+width||my<y||my>=y+height)return false;action.onPress(this);return true;}
  }''')
  add('net.minecraft.client.gui.components.EditBox','''public class EditBox {
  public boolean visible=true;private boolean focused;private String value="";private int max=8,x,y,w,h;private net.minecraft.client.gui.Font font;
  public EditBox(net.minecraft.client.gui.Font f,int x,int y,int w,int h,net.minecraft.network.chat.Component c){font=f;this.x=x;this.y=y;this.w=w;this.h=h;}
- public void setMaxLength(int n){max=n;}public String getValue(){return value;}public void setValue(String s){value=s.substring(0,Math.min(s.length(),max));}public void setFocused(boolean f){focused=f;}
+ public void setMaxLength(int n){max=n;}public String getValue(){return value;}public void setValue(String s){value=s.substring(0,Math.min(s.length(),max));}public void setFocused(boolean f){focused=f;}public boolean isFocused(){return focused;}
  public void render(net.minecraft.client.gui.GuiGraphics g){if(!visible)return;g.fill(x,y,x+w,y+h,0xFF07111A);g.drawString(font,value,x+4,y+5,0xFFDDFFFF,false);}
  }''')
  add('net.minecraft.client.gui.screens.inventory.AbstractContainerScreen','''public class AbstractContainerScreen<T> {
@@ -46,7 +46,7 @@ def tree():
  public void containerTick(){}public void renderBackground(net.minecraft.client.gui.GuiGraphics g){}public void onClose(){}public void removed(){}
  public void render(net.minecraft.client.gui.GuiGraphics g,int mx,int my,float pt){for(Object o:widgets){if(o instanceof net.minecraft.client.gui.components.Button b)b.render(g,mx,my,pt);if(o instanceof net.minecraft.client.gui.components.EditBox e)e.render(g);}}
  public boolean mouseClicked(double x,double y,int b){for(Object o:widgets)if(o instanceof net.minecraft.client.gui.components.Button a&&a.click(x,y))return true;return false;}
- public boolean mouseDragged(double x,double y,int b,double dx,double dy){return false;}public boolean mouseReleased(double x,double y,int b){return false;}public boolean mouseScrolled(double x,double y,double d){return false;}
+ public boolean keyPressed(int k,int s,int m){return false;}public boolean mouseDragged(double x,double y,int b,double dx,double dy){return false;}public boolean mouseReleased(double x,double y,int b){return false;}public boolean mouseScrolled(double x,double y,double d){return false;}
  protected void renderLabels(net.minecraft.client.gui.GuiGraphics g,int x,int y){}protected void renderBg(net.minecraft.client.gui.GuiGraphics g,float p,int x,int y){}
  }''')
  add('com.yourname.radaraddon.menu.MissileWarningMenu','public class MissileWarningMenu extends net.minecraft.world.inventory.AbstractContainerMenu {private final net.minecraft.core.BlockPos p;public MissileWarningMenu(int i,net.minecraft.core.BlockPos p){this.p=p;}public net.minecraft.core.BlockPos getBlockPos(){return p;}}')
@@ -61,13 +61,14 @@ def tree():
  add('com.yourname.radaraddon.network.AntennaDirectoryPacket','public class AntennaDirectoryPacket {public java.util.List<AntennaDirectoryRow> rows=java.util.List.of();public byte bindResult;public net.minecraft.core.BlockPos bound;public static String resultLabel(byte b){return b==1?"OK":"";}}')
  add('com.yourname.radaraddon.client.screen.AntennaBindUi','public class AntennaBindUi {public static void sendCallsign(net.minecraft.core.BlockPos p,String s,byte m){}}')
  add('com.yourname.radaraddon.client.screen.RadarGuiTheme','''public class RadarGuiTheme {public static void drawCircle(net.minecraft.client.gui.GuiGraphics g,int x,int y,int r,int c){g.g.setColor(new java.awt.Color(c,true));g.g.drawOval(x-r,y-r,2*r,2*r);}}''')
+ add('com.yourname.radaraddon.client.screen.RadarWorkstationUi','public class RadarWorkstationUi {public static final int MIL_PHOS=0xFF3CFF6A,MIL_PHOS_DIM=0xFF1A8038,MIL_AMBER=0xFFE8A830,MIL_BG=0xFF030806,MIL_PANEL=0xFF071210,MIL_TEXT=0xFFB8E8C0,MIL_MUTED=0xFF4A7058,MIL_WARN=0xFFFF6040,MIL_FRIEND=0xFF3D8BFF;}')
  add('com.yourname.radaraddon.client.ShaderPipelineCompat','public class ShaderPipelineCompat {public static void pushPipeline(){}public static void popPipeline(){}public static void restoreAfterGui(){}}')
  add('com.yourname.radaraddon.client.worldmap.WorldMapApi','public class WorldMapApi {public static void restoreGuiAfterBlit(){}}')
  add('com.yourname.radaraddon.client.worldmap.WorldMapEngine','public class WorldMapEngine {public static final WorldMapEngine INSTANCE=new WorldMapEngine();public boolean mapOpen;public void noteView(WorldMapView v,int w,int h){}public int heightAt(int x,int z){return 64;}}')
  add('com.yourname.radaraddon.client.worldmap.WorldMapCoords','public class WorldMapCoords {public static final int MAX_LOD=5,TILE=256;}')
  add('com.yourname.radaraddon.client.worldmap.WorldMapPainter','''public class WorldMapPainter {public static void draw(net.minecraft.client.gui.GuiGraphics g,int x,int y,int w,int h,WorldMapView v){g.fill(x,y,x+w,y+h,0xFF142E40);g.g.setColor(new java.awt.Color(0x36524B));g.g.fillPolygon(new int[]{x,x+w/3,x+w/4,x+w/2,x+w/3,x},new int[]{y,y,y+h/4,y+h/2,y+h,y+h},6);}}''')
  f['net/minecraft/util/Mth.java']=f['net/minecraft/util/Mth.java'].replace('public static int floor','public static double clamp(double a,double b,double c){return Math.max(b,Math.min(a,c));} public static int floor')
- for rel in ['client/screen/MissileWarningScreen.java','client/screen/EcsButton.java','client/worldmap/WorldMapView.java']:
+ for rel in ['client/screen/MissileWarningScreen.java','client/screen/EcsButton.java','client/worldmap/WorldMapView.java','client/screen/EcsUi.java','client/screen/EcsPpi.java','client/screen/EcsPpiView.java','client/screen/EcsHot.java','client/screen/EcsOption.java','client/ecs2/Ecs2ClientState.java']:
   f[base.BASE+rel]=(base.ROOT/'src/main/java'/base.BASE/rel).read_text(encoding='utf-8-sig')
  return f
 
@@ -80,25 +81,31 @@ public class EcsScreenHarness {
  static void set(Object o,String name,Object value)throws Exception{Field f=MissileWarningScreen.class.getDeclaredField(name);f.setAccessible(true);f.set(o,value);}
  static void init(MissileWarningScreen s)throws Exception{Method m=MissileWarningScreen.class.getDeclaredMethod("init");m.setAccessible(true);m.invoke(s);}
  static void page(MissileWarningScreen s,int p)throws Exception{Method m=MissileWarningScreen.class.getDeclaredMethod("changePage",int.class);m.setAccessible(true);m.invoke(s,p);}
- static void paint(MissileWarningScreen s,String name)throws Exception{GuiGraphics g=new GuiGraphics(s.width,s.height);s.render(g,-10,-10,0);check(g.depth()==0,"scissor restored");java.nio.file.Path path=java.nio.file.Path.of("docs/ai/assets/ecs",name+".png");java.nio.file.Files.createDirectories(path.getParent());javax.imageio.ImageIO.write(g.image,"png",path.toFile());}
+ // ECS-1 compatibility checks keep their PNGs out of docs (ECS-2 previews are written by test_ecs2_screen.py).
+ static final java.nio.file.Path OUT=java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),"ecs-screen-compat");
+ static void paint(MissileWarningScreen s,String name)throws Exception{GuiGraphics g=new GuiGraphics(s.width,s.height);s.render(g,-10,-10,0);check(g.depth()==0,"scissor restored");java.nio.file.Files.createDirectories(OUT);javax.imageio.ImageIO.write(g.image,"png",OUT.resolve(name+".png").toFile());}
  public static void main(String[] args)throws Exception{
   UUID a=new UUID(0,1),b=new UUID(0,2);var menu=new MissileWarningMenu(1,BlockPos.ZERO);var s=new MissileWarningScreen(menu,null,Component.literal("ECS"));s.width=854;s.height=480;init(s);
   paint(s,"unbound-render-fixture");
   var one=new MissileWarningTrack(a,new Vec3(180,80,-200),new Vec3(-2,0,1),280,"AGM",9,true,14,(byte)0,0);
   var two=new MissileWarningTrack(b,new Vec3(-200,90,100),new Vec3(1,0,-1),220,"CM",14,true,20,(byte)2,3);
   var three=new MissileWarningTrack(new UUID(0,3),new Vec3(300,110,250),new Vec3(-1,0,-1),390,"MSL",20,true,40,(byte)0,45);
-  s.receive(new MissileWarningDataPacket(BlockPos.ZERO,Vec3.ZERO,List.of(one,two,three),1000,2,8,4,true,EcsSensorState.ACTIVE,new BlockPos(4,64,4),"SEA-01",Vec3.ZERO,850,36,List.of(new EcsWeaponStock("radaraddon:portableantimissilemissile","item.radaraddon.portableantimissilemissile",12,8))));
-  EcsLayout l=EcsLayout.fit(s.width,s.height);s.mouseClicked(l.sideX()+10,l.bodyY()+21,0);
-  int sent=RadarAddonNetwork.sent.size();s.mouseClicked(l.sideX()+10,l.bodyY()+21,0);check(sent==RadarAddonNetwork.sent.size(),"second row click never fires");
-  check(a.equals(get(s,"selected")),"row selects UUID");paint(s,"wide-render-fixture");
-  s.receive(new MissileWarningDataPacket(BlockPos.ZERO,Vec3.ZERO,List.of(two,one,three),1000,2,8,4,true,EcsSensorState.ACTIVE,new BlockPos(4,64,4),"SEA-01",Vec3.ZERO,850,36,List.of(new EcsWeaponStock("radaraddon:portableantimissilemissile","item.radaraddon.portableantimissilemissile",12,8))));
+  var stock=List.of(new EcsWeaponStock("radaraddon:portableantimissilemissile","item.radaraddon.portableantimissilemissile",12,8));
+  s.receive(new MissileWarningDataPacket(BlockPos.ZERO,Vec3.ZERO,List.of(one,two,three),1000,2,8,4,true,EcsSensorState.ACTIVE,new BlockPos(4,64,4),"SEA-01",Vec3.ZERO,850,36,stock));
+  EcsLayout l=EcsLayout.fit(s.width,s.height);s.render(new GuiGraphics(854,480),-10,-10,0);
+  int rowX=l.sideX()+10,rowY=l.bodyY()+12;s.mouseClicked(rowX,rowY,0);
+  int sent=RadarAddonNetwork.sent.size();int sent2=com.yourname.radaraddon.ecs2.Ecs2Network.toServer.size();s.mouseClicked(rowX,rowY,0);
+  check(sent==RadarAddonNetwork.sent.size()&&sent2==com.yourname.radaraddon.ecs2.Ecs2Network.toServer.size(),"second ladder click never fires");
+  check(a.equals(get(s,"selected")),"ladder row selects UUID");paint(s,"wide-render-fixture");
+  s.receive(new MissileWarningDataPacket(BlockPos.ZERO,Vec3.ZERO,List.of(two,one,three),1000,2,8,4,true,EcsSensorState.ACTIVE,new BlockPos(4,64,4),"SEA-01",Vec3.ZERO,850,36,stock));
   check(a.equals(get(s,"selected")),"packet reorder preserves selection identity");
-  s.render(new GuiGraphics(854,480),-10,-10,0);s.mouseClicked(l.bodyX()+190,l.row2()+8,0);check(RadarAddonNetwork.sent.get(RadarAddonNetwork.sent.size()-1) instanceof MissileWarningEngagePacket,"explicit button fires");
-  set(s,"receivedNanos",System.nanoTime()-2_000_000_000L);s.render(new GuiGraphics(854,480),-10,-10,0);sent=RadarAddonNetwork.sent.size();s.mouseClicked(l.bodyX()+190,l.row2()+8,0);check(sent==RadarAddonNetwork.sent.size(),"stale connection disables fire");
+  s.render(new GuiGraphics(854,480),-10,-10,0);EcsButton engage=(EcsButton)get(s,"engage");s.mouseClicked(engage.getX()+4,engage.getY()+4,0);
+  check(RadarAddonNetwork.sent.get(RadarAddonNetwork.sent.size()-1) instanceof MissileWarningEngagePacket,"explicit engage key fires");
+  set(s,"receivedNanos",System.nanoTime()-2_000_000_000L);s.render(new GuiGraphics(854,480),-10,-10,0);sent=RadarAddonNetwork.sent.size();s.mouseClicked(engage.getX()+4,engage.getY()+4,0);check(sent==RadarAddonNetwork.sent.size(),"stale connection disables fire");
   set(s,"receivedNanos",System.nanoTime());
-  AntennaDirectoryPacket d=new AntennaDirectoryPacket();d.rows=List.of(new AntennaDirectoryRow(new BlockPos(4,64,4),"SEA-01",18,"旗舰",(byte)0,"ECS",true,true,false,false,true),new AntennaDirectoryRow(new BlockPos(5,64,4),"SEA-02",40,"护卫舰",(byte)0,"SR",false,false,false,true,true));d.bound=d.rows.get(0).pos();d.bindResult=1;s.updateAntennaDirectory(d);page(s,2);paint(s,"antenna-render-fixture");
-  for(int[] wh:new int[][]{{460,320},{320,240}}){s.width=wh[0];s.height=wh[1];init(s);page(s,0);paint(s,"compact-"+wh[0]+"-render-fixture");page(s,1);paint(s,"tracks-"+wh[0]+"-render-fixture");page(s,2);paint(s,"antenna-"+wh[0]+"-render-fixture");}
-  page(s,3);paint(s,"ammo-320-render-fixture");s.width=854;s.height=480;init(s);paint(s,"ammo-render-fixture");int before=RadarAddonNetwork.sent.size();for(int i=0;i<20;i++)s.containerTick();check(RadarAddonNetwork.sent.size()==before+1,"inventory refresh polls while open");
+  AntennaDirectoryPacket d=new AntennaDirectoryPacket();d.rows=List.of(new AntennaDirectoryRow(new BlockPos(4,64,4),"SEA-01",18,"旗舰",(byte)0,"ECS",true,true,false,false,true),new AntennaDirectoryRow(new BlockPos(5,64,4),"SEA-02",40,"护卫舰",(byte)0,"SR",false,false,false,true,true));d.bound=d.rows.get(0).pos();d.bindResult=1;s.updateAntennaDirectory(d);page(s,MissileWarningScreen.PAGE_ANTENNA);paint(s,"antenna-render-fixture");
+  for(int[] wh:new int[][]{{460,320},{320,240}}){s.width=wh[0];s.height=wh[1];init(s);for(int p=0;p<5;p++){page(s,p);paint(s,"compact-"+wh[0]+"-page"+p);}}
+  page(s,MissileWarningScreen.PAGE_WEAPONS);paint(s,"weapons-320");s.width=854;s.height=480;init(s);paint(s,"weapons-854");int before=RadarAddonNetwork.sent.size();for(int i=0;i<20;i++)s.containerTick();check(RadarAddonNetwork.sent.size()==before+1,"refresh polls while open");
   s.removed();check(!com.yourname.radaraddon.client.worldmap.WorldMapEngine.INSTANCE.mapOpen,"map lifecycle closes");
   System.out.println("PASS ECS Screen "+checks+" assertions; actual paint/input with AWT boundary fixture, not Minecraft screenshots");
  }

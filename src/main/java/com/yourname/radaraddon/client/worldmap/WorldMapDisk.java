@@ -146,7 +146,7 @@ final class WorldMapDisk {
         }
     }
 
-    private static String safe(String s) {
+    static String safe(String s) {
         StringBuilder b = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);

@@ -5,6 +5,7 @@ import com.yourname.radaraddon.client.*;
 import com.yourname.radaraddon.client.display.*;
 import com.yourname.radaraddon.client.observer.replay.ReplayRecorder;
 import com.yourname.radaraddon.entity.PeriscopeCameraEntity;
+import com.yourname.radaraddon.munitions.ChaseableMunitions;
 import com.yourname.radaraddon.observer.*;
 import com.yourname.radaraddon.observer.net.*;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -50,23 +51,34 @@ public final class ObserverController {
     private static float yaw, pitch, roll;
     private static String message = "";
     private static Object ship;
+    /** Munition the server anchor follows (0 = vehicle), the in-flight list, and the weapon view's own chase camera. */
+    private static int follow;
+    private static List<ObserverMunition> munitions = List.of();
+    private static final java.util.Set<Integer> seenMunitions = new java.util.HashSet<>();
+    private static boolean autoFollow, munitionsSeen;
+    private static final WeaponChaseRig weaponRig = new WeaponChaseRig();
+    private static ObserverView viewBeforeWeapon = ObserverView.CHASE;
+    private static Vec3 weaponEnd;
+    private static long weaponNs;
     static { ObserverClientBridge.install(ObserverController::accept); }
     private ObserverController() {}
 
     public static boolean active() { return watching; }
+    public static int followedMunition() { return follow; }
+    public static List<ObserverMunition> munitions() { return munitions; }
     public static List<ObserverTarget> targets() { return targets; }
     public static ObserverView view() { return view; }
     public static String viewName(ObserverView v) {
         return switch (v) {
             case CHASE -> "机尾跟随"; case WING_LEFT -> "左翼下"; case WING_RIGHT -> "右翼下";
             case FRONT -> "正面迎拍"; case SIDE_LEFT -> "左侧伴飞"; case SIDE_RIGHT -> "右侧伴飞";
-            case TOP -> "高位俯拍"; case ORBIT -> "环绕";
+            case TOP -> "高位俯拍"; case ORBIT -> "环绕"; case WEAPON -> "跟随弹药";
         };
     }
     public static void start() {
         if (watching || pending || MC.player == null || MC.level == null) return;
         if (lifecycle.awaitingStopAck()) { tell("正在结束上次观战，请稍候再进入"); return; }
-        if (conflict() || MC.player.isPassenger()) { tell("请先退出其他摄像机，并离开座椅"); return; }
+        if (CameraOwnership.observerBlocked() || MC.player.isPassenger()) { tell("请先退出其他摄像机，并离开座椅"); return; }
         if (!lifecycle.start()) return;
         pending = true; waiting = 0;
         ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.START, 0));
@@ -90,7 +102,7 @@ public final class ObserverController {
             ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.STOP, 0)); restore(); return;
         }
         if (!watching) {
-            if (MC.level == null || MC.player == null || conflict()) { stop(); return; }
+            if (MC.level == null || MC.player == null || CameraOwnership.observerBlocked()) { stop(); return; }
             previousEntity = MC.getCameraEntity(); previousType = MC.options.getCameraType(); level = MC.level;
             lens = new PeriscopeCameraEntity(level);
             lens.snapTo(MC.player.getEyePosition(), MC.player.getYRot(), MC.player.getXRot());
@@ -105,41 +117,78 @@ public final class ObserverController {
             for (int i = 0; i < targets.size(); i++) if (targets.get(i).shipId() == selected) { page = i / 9; break; }
         }
         page = Mth.clamp(page, 0, Math.max(0, (targets.size() - 1) / 9));
+        munitions = state.munitions();
+        if (follow != state.followEntityId()) {
+            if (state.followEntityId() != 0) {
+                if (view != ObserverView.WEAPON) viewBeforeWeapon = view;
+                view = ObserverView.WEAPON;
+            } else if (view == ObserverView.WEAPON) view = viewBeforeWeapon;
+            follow = state.followEntityId(); weaponRig.clearTrack(); weaponEnd = null; weaponNs = 0; resetMotion();
+        }
+        autoFollowLaunch();
         if (!state.message().isBlank()) tell(state.message());
+    }
+    /** Auto-follow: a round the watched vehicle has just launched takes the view; the server brings it back after the linger. */
+    private static void autoFollowLaunch() {
+        ObserverMunition launched = null;
+        for (ObserverMunition m : munitions) {
+            boolean fresh = seenMunitions.add(m.entityId());
+            if (fresh && munitionsSeen && launched == null && m.launcherShipId() == selected && selected > 0) launched = m;
+        }
+        seenMunitions.retainAll(munitions.stream().map(ObserverMunition::entityId).toList());
+        munitionsSeen = true;
+        if (autoFollow && follow == 0 && launched != null) followMunition(launched.entityId());
+    }
+    private static void followMunition(int entityId) {
+        if (entityId > 0) ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.FOLLOW_MUNITION, entityId));
+    }
+    private static void followNewest() {
+        if (munitions.isEmpty()) { tell("附近没有可跟随的在飞弹药"); return; }
+        followMunition(munitions.get(0).entityId());
+    }
+    private static void cycleMunition() {
+        if (munitions.isEmpty()) { tell("附近没有可跟随的在飞弹药"); return; }
+        int current = -1;
+        for (int i = 0; i < munitions.size(); i++) if (munitions.get(i).entityId() == follow) { current = i; break; }
+        followMunition(munitions.get(current < 0 ? 0 : (current + 1) % munitions.size()).entityId());
+    }
+    private static void unfollow() {
+        if (follow != 0) ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.UNFOLLOW, 0));
     }
     private static void restore() {
         if (watching) {
-            boolean owned = MC.getCameraEntity() == lens || (!conflict() && (MC.getCameraEntity() == MC.player || MC.getCameraEntity() == null));
+            boolean owned = MC.getCameraEntity() == lens || (!CameraOwnership.observerBlocked() && (MC.getCameraEntity() == MC.player || MC.getCameraEntity() == null));
             if (MC.getCameraEntity() == lens) MC.setCameraEntity(previousEntity != null && !previousEntity.isRemoved()
                     && previousEntity.level() == MC.level ? previousEntity : MC.player);
-            if (owned && !conflict() && previousType != null) MC.options.setCameraType(previousType);
+            if (owned && !CameraOwnership.observerBlocked() && previousType != null) MC.options.setCameraType(previousType);
         }
+        if (view == ObserverView.WEAPON) view = viewBeforeWeapon;
+        follow = 0; munitions = List.of(); seenMunitions.clear(); munitionsSeen = false; weaponRig.clearTrack(); weaponEnd = null; weaponNs = 0;
         watching = pending = false; targets = List.of(); selected = 0; lens = null; ship = null; level = null;
         previousEntity = null; previousType = null; waiting = ticks = page = 0; resetMotion();
         if (ReplayRecorder.isRecording()) saveRecording();
     }
     private static void resetMotion() { position = look = lastCenter = null; frameNs = 0; ship = null; cameraBlocked = false; basePitch = 0; }
-    private static boolean conflict() {
-        return LaserPodClientController.isActive() || MissileChaseCamController.isActive()
-                || PeriscopeClientController.isActive || CarrierTacticalController.active
-                || DesignatorRtsHudRenderer.rtsModeActive || RtsHudRenderer.rtsModeActive
-                || WingmanTacticalCam.active || CannonScopeClientController.isActive
-                || BatteryTelescopeClientController.isActive || ControlCraftCameraCompat.isLinked()
-                || NavalLandingPodCabinClient.inside();
-    }
-    private static boolean feed() {
-        return RcwsFeedCapture.isCapturing() || DesignatorFeedCapture.isCapturing() || FcrBarrelFeedCapture.isCapturing()
-                || WingmanEoFeedCapture.isCapturing() || PeriscopeFeedCapture.isCapturing() || MissileChaseFeedCapture.isCapturing();
-    }
+    private static boolean feed() { return CameraOwnership.feedCapturing(); }
+    private static boolean weaponView() { return view == ObserverView.WEAPON && follow != 0; }
     public static boolean captureMouse(double dx, double dy) {
         if (!watching) return false;
-        if (MC.screen == null) {
+        if (MC.screen == null && weaponView()) weaponRig.look(dx, dy, System.nanoTime());
+        else if (MC.screen == null) {
             orbit = ObserverRig.wrapDegrees(orbit + dx);
             elevation = ObserverCameraMath.pitchOffset(basePitch, elevation, dy);
         }
         return true;
     }
-    public static void chooseView(ObserverView next) { view = next; orbit = elevation = 0; }
+    /** 9 follows the newest round in flight; a vehicle preset while following a round goes back to the vehicle. */
+    public static void chooseView(ObserverView next) {
+        if (next == ObserverView.WEAPON) {
+            if (follow == 0) followNewest();
+            return;
+        }
+        if (follow != 0) { viewBeforeWeapon = next; unfollow(); return; }
+        view = next; orbit = elevation = 0;
+    }
     public static void choose(int index) {
         if (index >= 0 && index < targets.size())
             ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.SELECT, targets.get(index).shipId()));
@@ -180,10 +229,15 @@ public final class ObserverController {
         }
         if (pending && ++waiting > 100) { stop(); tell("服务器未响应观战请求"); }
         if (!watching) return;
-        if (MC.level != level || MC.player == null || !MC.player.isAlive() || conflict()) { stop(); return; }
+        if (MC.level != level || MC.player == null || !MC.player.isAlive() || CameraOwnership.observerBlocked()) { stop(); return; }
         if (++ticks % 20 == 0) ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.HEARTBEAT, 0));
         ship = VsPhysics.loadedShipById(level, selected);
-        if (ship == null) {
+        Entity round = follow != 0 ? level.getEntity(follow) : null;
+        if (follow != 0) {
+            // The server anchor rides the round; the vehicle left behind may unload here, which is not a lost target.
+            waiting = 0;
+            if (round != null) { MC.player.setPos(round.getX(), round.getY(), round.getZ()); MC.player.setDeltaMovement(Vec3.ZERO); }
+        } else if (ship == null) {
             if (++waiting == 80) tell("正在等待目标和周边区块同步…");
             if (waiting > 200) { stop(); tell("目标未能同步，已返回"); }
         } else {
@@ -199,6 +253,7 @@ public final class ObserverController {
     @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START || !watching || feed() || level != MC.level || lens == null) return;
         ObserverTarget target = targets.stream().filter(t -> t.shipId() == selected).findFirst().orElse(null);
+        if (weaponView()) { weaponFrame(event.renderTickTime); return; }
         if (target == null || ship == null) return;
         AABB bounds = VsPhysics.localBounds(ship);
         if (bounds == null) return;
@@ -286,10 +341,43 @@ public final class ObserverController {
         lens.snapTo(position, yaw, pitch);
         if (MC.getCameraEntity() != lens) MC.setCameraEntity(lens);
     }
+    /** Weapon view: the shared chase camera on the followed round; holds on its end point once it is gone. */
+    private static void weaponFrame(float partial) {
+        long now = System.nanoTime();
+        double dt = weaponNs == 0 ? 1.0 / 60 : Mth.clamp((now - weaponNs) * 1.0e-9, 0, .1); weaponNs = now;
+        if (MC.isPaused()) dt = 0;
+        Entity m = level.getEntity(follow);
+        if (ChaseableMunitions.isChaseable(m)) {
+            weaponEnd = null;
+            Vec3 p = m.getPosition(partial).add(0, m.getBbHeight() * 0.45, 0);
+            Vec3 step = m.position().subtract(m.xo, m.yo, m.zo), v = step;
+            if (v.lengthSqr() < 1.0e-6) v = m.getDeltaMovement();
+            if (v.lengthSqr() < 1.0e-6) v = m.getLookAngle();
+            if (!weaponRig.follow(now, dt, p, v, step.scale(20.0), Math.max(m.getBbWidth(), m.getBbHeight()), (from, to) -> {
+                Vec3 hit = ObserverTerrain.clip(level, from, to);
+                return hit == to ? null : hit;   // unknown/unloaded terrain is not a wall
+            })) return;
+        } else {
+            if (weaponEnd == null) weaponEnd = weaponRig.target();
+            if (weaponEnd == null) return;   // not synced yet: keep the last pose
+            weaponRig.linger(dt, weaponEnd, position != null ? position : weaponEnd);
+        }
+        position = weaponRig.camera(); look = weaponRig.lookAt();
+        if (position == null || look == null) return;
+        Vec3 d = look.subtract(position);
+        if (d.lengthSqr() > 1.0e-6) {
+            yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        }
+        roll = (float) ObserverRig.smoothAngle(roll, 0, dt, .12);
+        cameraBlocked = false;
+        lens.snapTo(position, yaw, pitch);
+        if (MC.getCameraEntity() != lens) MC.setCameraEntity(lens);
+    }
     @SubscribeEvent(priority = EventPriority.LOWEST) public static void camera(ViewportEvent.ComputeCameraAngles event) {
         if (!watching || position == null || feed()) return;
         event.setYaw(yaw); event.setPitch(pitch); event.setRoll(roll);
-        try { ObserverCameraAccess.position(event.getCamera(), position); }
+        try { CameraPositions.set(event.getCamera(), position); }
         catch (ReflectiveOperationException | RuntimeException e) {
             RadarAddonMod.LOGGER.error("[Observer] camera access failed", e); stop(); tell("观战相机不可用，已安全退出");
         }
@@ -311,13 +399,18 @@ public final class ObserverController {
         else if (key == GLFW.GLFW_KEY_RIGHT_BRACKET) page = Math.min(Math.max(0, (targets.size() - 1) / 9), page + 1);
         else if (key == GLFW.GLFW_KEY_R && ctrl) recording();
         else if (key == GLFW.GLFW_KEY_L && ctrl) letterbox = !letterbox;
-        else if (key == GLFW.GLFW_KEY_0) { orbit = elevation = 0; distance = 1; fov = ObserverRig.DEFAULT_FOV_DEGREES; }
+        else if (key == GLFW.GLFW_KEY_A && ctrl) { autoFollow = !autoFollow; tell(autoFollow ? "自动跟弹：开（所选载具发射即跟随）" : "自动跟弹：关"); }
+        else if (key == GLFW.GLFW_KEY_V && !ctrl) followNewest();
+        else if (key == GLFW.GLFW_KEY_TAB) cycleMunition();
+        else if (key == GLFW.GLFW_KEY_BACKSPACE) { if (follow != 0) unfollow(); }
+        else if (key == GLFW.GLFW_KEY_0) { orbit = elevation = 0; distance = 1; fov = ObserverRig.DEFAULT_FOV_DEGREES; weaponRig.resetView(); }
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST) public static void scroll(InputEvent.MouseScrollingEvent event) {
         if (!watching || MC.screen != null) return;
         event.setCanceled(true);
         if (net.minecraft.client.gui.screens.Screen.hasControlDown())
             fov = Mth.clamp(fov - event.getScrollDelta() * 3, ObserverRig.MIN_FOV_DEGREES, ObserverRig.MAX_FOV_DEGREES);
+        else if (weaponView()) weaponRig.zoom(event.getScrollDelta());
         else distance = Mth.clamp(distance * Math.pow(.9, event.getScrollDelta()), ObserverRig.MIN_DISTANCE_SCALE, ObserverRig.MAX_DISTANCE_SCALE);
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST) public static void mouseButton(InputEvent.MouseButton.Pre event) {
@@ -350,7 +443,7 @@ public final class ObserverController {
         int panelW = Math.min(300, w - 16), y = 10;
         g.fill(6, y - 4, panelW, y + 45, 0xBD0B1420);
         g.drawString(MC.font, "观战  /  " + (view.ordinal() + 1) + "  " + viewName(view), 12, y, 0xA9DBFF, false);
-        g.drawString(MC.font, "1–8 切换机位 · 左/右键切换载具", 12, y + 13, 0xDEE7F0, false);
+        g.drawString(MC.font, "1–8 机位 · 9 跟弹 · 左/右键切换载具", 12, y + 13, 0xDEE7F0, false);
         g.drawString(MC.font, "滚轮距离 · Ctrl+滚轮变焦 · F8退出", 12, y + 26, 0xB5C3D2, false);
         int count = Math.min(9, targets.size() - page * 9), rowY = h - 24 - Math.max(0, count) * 12;
         for (int i = 0; i < count; i++) {
@@ -362,8 +455,26 @@ public final class ObserverController {
         String footer = (page + 1) + "/" + Math.max(1, (targets.size() + 8) / 9)
                 + (ReplayRecorder.isRecording() ? "  ● REC  " + ReplayRecorder.status() : "  Ctrl+L 遮幅 · F1 隐藏界面");
         g.drawString(MC.font, MC.font.plainSubstrByWidth(footer, w - 20), 10, h - 18, 0xDDDDDD, false);
+        munitionPanel(g, w);
         if (waiting > 0) g.drawCenteredString(MC.font, "正在同步目标画面…", w / 2, h / 2, 0xFFFFFF);
         if (cameraBlocked) g.drawCenteredString(MC.font, "镜头受阻或超出已加载区域，可换方向或拉近", w / 2, 84, 0xFFC578);
         if (System.nanoTime() < messageUntil) g.drawCenteredString(MC.font, MC.font.plainSubstrByWidth(message, w - 30), w / 2, 68, 0xFFFFFF);
+    }
+    /** In-flight list from the server (launcher only when the server could tell). Spectators get no seeker/MITL control. */
+    private static void munitionPanel(GuiGraphics g, int w) {
+        int panelW = Math.min(196, w / 3), x = w - panelW - 6, y = 10, rows = Math.min(8, munitions.size());
+        g.fill(x - 4, y - 4, w - 6, y + 38 + rows * 11, 0xBD0B1420);
+        g.drawString(MC.font, "在飞弹药 " + munitions.size() + "  ·  自动跟弹 " + (autoFollow ? "开" : "关"), x, y, 0xA9DBFF, false);
+        g.drawString(MC.font, MC.font.plainSubstrByWidth("9/V 跟最新 · Tab 轮换 · 退格键回载具", panelW), x, y + 12, 0xB5C3D2, false);
+        g.drawString(MC.font, MC.font.plainSubstrByWidth("Ctrl+A 自动跟弹 · 滚轮距离", panelW), x, y + 23, 0xB5C3D2, false);
+        for (int i = 0; i < rows; i++) {
+            ObserverMunition m = munitions.get(i);
+            String from = "未知发射者";
+            for (ObserverTarget t : targets) if (m.launcherShipId() != 0 && t.shipId() == m.launcherShipId()) { from = t.name(); break; }
+            String row = (m.entityId() == follow ? "▶ " : "· ") + m.label() + " · " + from;
+            g.drawString(MC.font, MC.font.plainSubstrByWidth(row, panelW), x, y + 36 + i * 11, m.entityId() == follow ? 0x8DE4FF : 0xB8C6D1, false);
+        }
+        if (follow != 0 && weaponEnd != null)
+            g.drawCenteredString(MC.font, "弹药已消失，停留后返回载具", w / 2, 96, 0xFFC578);
     }
 }

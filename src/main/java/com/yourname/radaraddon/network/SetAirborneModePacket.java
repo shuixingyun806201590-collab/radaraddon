@@ -57,7 +57,7 @@ public class SetAirborneModePacket {
 
     /**
      * 1.5.0beta 只传方位。这里仍带俯仰，但模式改成一个字节，拖雷达图不会再把方块 Y 当成字符串长度。
-     * 协议 366（AR-1）：6/7 = 光电头瞄开/关；8 = 扫描空域，scrScanAngle/scrScanEl 当方位半宽/俯仰半高。
+     * 协议 367（AR-1）：6/7 = 光电头瞄开/关；8 = 扫描空域，scrScanAngle/scrScanEl 当方位半宽/俯仰半高。
      */
     private static int modeCode(String mode) {
         if (mode == null) return -1;

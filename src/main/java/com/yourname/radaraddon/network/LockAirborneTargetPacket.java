@@ -14,7 +14,7 @@ public class LockAirborneTargetPacket {
     public final BlockPos pos;
     public final long shipId;
     public final boolean quiet;
-    /** 协议 366（AR-1）：0 = 雷达锁，1 = 光电头瞄锁（不发射频、不进 RWR）。 */
+    /** 协议 367（AR-1）：0 = 雷达锁，1 = 光电头瞄锁（不发射频、不进 RWR）。 */
     public final int source;
     public static final int SOURCE_RADAR = 0;
     public static final int SOURCE_EO = 1;

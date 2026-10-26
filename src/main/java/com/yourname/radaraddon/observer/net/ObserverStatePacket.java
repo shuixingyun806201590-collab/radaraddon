@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.observer.net;
 
+import com.yourname.radaraddon.observer.ObserverMunition;
 import com.yourname.radaraddon.observer.ObserverTarget;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
@@ -9,12 +10,20 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** Bounded snapshot, never a stream of arbitrary shipyard coordinates. */
-public record ObserverStatePacket(boolean active, String message, long selectedId, List<ObserverTarget> targets, boolean stopAck) {
-    public static final int MAX_TARGETS = 128, MAX_MESSAGE = 160;
+/**
+ * Bounded snapshot, never a stream of arbitrary shipyard coordinates. followEntityId is the munition the server anchor
+ * follows (0 = the vehicle); munitions lists followable rounds in flight near the vehicle, newest first.
+ */
+public record ObserverStatePacket(boolean active, String message, long selectedId, List<ObserverTarget> targets, boolean stopAck,
+                                  int followEntityId, List<ObserverMunition> munitions) {
+    public static final int MAX_TARGETS = 128, MAX_MESSAGE = 160, MAX_MUNITIONS = 32;
 
     public ObserverStatePacket(boolean active, String message, long selectedId, List<ObserverTarget> targets) {
         this(active, message, selectedId, targets, false);
+    }
+
+    public ObserverStatePacket(boolean active, String message, long selectedId, List<ObserverTarget> targets, boolean stopAck) {
+        this(active, message, selectedId, targets, stopAck, 0, List.of());
     }
 
     public ObserverStatePacket {
@@ -28,6 +37,14 @@ public record ObserverStatePacket(boolean active, String message, long selectedI
             throw new IllegalArgumentException("Active observer target is absent from roster");
         if (!active && selectedId != 0) throw new IllegalArgumentException("Inactive observer has a selected target");
         if (stopAck && (active || !targets.isEmpty())) throw new IllegalArgumentException("Invalid observer STOP acknowledgement");
+        if (followEntityId < 0 || munitions == null || munitions.size() > MAX_MUNITIONS)
+            throw new IllegalArgumentException("Invalid observer munition state");
+        munitions = List.copyOf(munitions);
+        HashSet<Integer> rounds = new HashSet<>();
+        for (ObserverMunition m : munitions) if (m == null || !m.valid() || !rounds.add(m.entityId()))
+            throw new IllegalArgumentException("Invalid observer munition entry");
+        if (!active && (followEntityId != 0 || !munitions.isEmpty()))
+            throw new IllegalArgumentException("Inactive observer follows a munition");
     }
 
     public static void encode(ObserverStatePacket p, FriendlyByteBuf b) {
@@ -39,6 +56,10 @@ public record ObserverStatePacket(boolean active, String message, long selectedI
             b.writeDouble(t.halfWidth()); b.writeDouble(t.halfHeight()); b.writeDouble(t.halfLength());
             b.writeByte(t.facing());
         }
+        b.writeVarInt(p.followEntityId); b.writeVarInt(p.munitions.size());
+        for (ObserverMunition m : p.munitions) {
+            b.writeVarInt(m.entityId()); b.writeUtf(m.label(), ObserverMunition.MAX_LABEL); b.writeLong(m.launcherShipId());
+        }
     }
 
     public static ObserverStatePacket decode(FriendlyByteBuf b) {
@@ -49,8 +70,12 @@ public record ObserverStatePacket(boolean active, String message, long selectedI
             List<ObserverTarget> targets = new ArrayList<>(n);
             for (int i = 0; i < n; i++) targets.add(new ObserverTarget(b.readLong(), b.readUtf(ObserverTarget.MAX_NAME),
                     b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readUnsignedByte()));
+            int follow = b.readVarInt(), rounds = b.readVarInt();
+            if (rounds < 0 || rounds > MAX_MUNITIONS) throw new DecoderException("Observer munition list exceeds limit");
+            List<ObserverMunition> munitions = new ArrayList<>(rounds);
+            for (int i = 0; i < rounds; i++) munitions.add(new ObserverMunition(b.readVarInt(), b.readUtf(ObserverMunition.MAX_LABEL), b.readLong()));
             if (b.readableBytes() != 0) throw new DecoderException("Trailing observer state data");
-            return new ObserverStatePacket(active, message, selected, targets, stopAck);
+            return new ObserverStatePacket(active, message, selected, targets, stopAck, follow, munitions);
         } catch (IllegalArgumentException | IndexOutOfBoundsException ex) {
             throw new DecoderException("Malformed observer state", ex);
         }

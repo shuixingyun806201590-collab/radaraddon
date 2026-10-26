@@ -38,7 +38,7 @@
   - `tickLockFollow` 每 tick：锁被照到（或是被动虚拟航迹）刷新计时；`scanAuto`（AUTO）时扫描中心跟目标；超时 `unlock`。`scrScanAngle/scrScanEl` 永远是玩家中心（锁定不改它）。
   - 光电：`setEoAim`（无吊舱拒开并提示）、`lockEo`（服务端用玩家眼睛/视线复核距离、锥角、`WorldShipRayClip.clip` 视线（未加载区块当空气、不加载）、友方、本机件、吊舱）、`tickEoLock` 每 5 tick 从吊舱位置复核（不看准星锥）；EO 锁与雷达锁互斥（一个主目标）。`getLockedShipIds/getPrimaryLockedShipId` = `fireControl`（导弹/火控照旧取）；`publishLocks`/`applyRWR`/`publishLink`/STT 聚焦用 `radiated`（EO 锁不进）。
   - 存档：只加可选键 `scan_follow`/`scan_az_half`/`scan_el_half`/`eo_aim`；旧键语义不变（`scan_auto` 仍写“锁定跟踪开关”，`scan_manual_*` 写玩家中心给旧 jar）。旧档：没有 `scan_follow` → 跟踪开（旧 false 只是旧默认）；没有空域键 → 60/20；旧 jar 跟踪时改过 `scr_angle` 的，用 `scan_manual_*` 还原玩家中心。EO 锁不存档。
-- 网络（主通道 365 → **366**，不新增包）：`AirborneRadarDataPacket` 在 `scanAuto` 后追加顶层 `AirborneScanWire`（有效空域中心/大小、玩家空域、错峰、跟踪、头瞄、EO 锁 id、每个写出目标的记忆龄字节）；`SetAirborneModePacket` 新码 6/7 = `EO_AIM_ON/OFF`、8 = `VOL`（两个 float 当方位半宽/俯仰半高，非有限值丢弃）；`LockAirborneTargetPacket` 尾部加 1 字节 source（0 雷达 / 1 光电）。
+- 网络（主通道 365 → **367**（合并时 ECS-2 已占 366），不新增包）：`AirborneRadarDataPacket` 在 `scanAuto` 后追加顶层 `AirborneScanWire`（有效空域中心/大小、玩家空域、错峰、跟踪、头瞄、EO 锁 id、每个写出目标的记忆龄字节）；`SetAirborneModePacket` 新码 6/7 = `EO_AIM_ON/OFF`、8 = `VOL`（两个 float 当方位半宽/俯仰半高，非有限值丢弃）；`LockAirborneTargetPacket` 尾部加 1 字节 source（0 雷达 / 1 光电）。
 - 客户端：`KeyBindings` 新键 `HUD_SCAN_UP`(PgUp)/`HUD_SCAN_DOWN`(PgDn)/`HUD_SCAN_WIDTH`(Home)/`HUD_SCAN_HEIGHT`(End)/`HUD_HEAD_AIM`(`;`)+中英文 lang；`EoHeadAimClient`（`client/hmd`，顶层）吸附/闪烁/发包/画四角框与绿框；`AirborneHmdHud` 头瞄时用四角框代替十字、不画 HMS 门、EO 锁不画成雷达 TD 框；`HudRadarScope.drawRaster` 按本地游戏 tick 用同一张光栅表画扫描框和波束、记忆点渐隐、`AZ±/EL±` 可点、`HA ^ v` 按钮；`AirborneRadarScreen` 显示/点 `AZ±` `EL±`、同键调；`AirborneScopeMarks.eo` 改为“是否 EO 锁目标”。
 - 与 HMS 模式：**并存但不打架**——头瞄开着时它优先（准星、F、门都归头瞄），HMS 门不画；HMS 模式本身仍是雷达锁（会照射，原行为不变）。不合并的理由：HMS 是雷达近距格斗模式（有射频），头瞄是光电（无射频），火控/RWR 语义不同。
 - 明确不做：不改 `RadarAntennaBlockEntity`（无俯仰指令，避免改天线 NBT/同步）；不写 `ScanExposureRegistry`（机载原本不写）；不改内核；不改墙屏 PPI 画法（`AirbornePpiPainter` 只换 EO 判定）；不做 EO 锁的数据链共享。
@@ -54,7 +54,7 @@
 8. 旧档默认：无新键 → 60/20、跟踪开；新档 MAN 保留；越界值夹紧 →「old save…」。
 9. 新键默认不与本模组其他默认键冲突 →「[src] default … unique」。
 10. 全量 `tools/ai/test_*.py` 改前改后对比只允许预期变化。
-- 游戏内检查项（交整合卡清单）：AESA 战机 TWS，HUD 切 C 显示，看扫描框和波束走之字、PgUp/PgDn 框上下移、Home/End 框变宽变窄；一架目标在框边上约 2 s 闪一次、框外看不到；锁定后框缩小跟目标（TRK），目标钻到山后 4–5 s 掉锁、框回原处；机械碟战机同样能上下调；装吊舱按 `;`，准星变四角框，400 格内对准敌机方框吸附，F 闪烁后绿框 `EO LCK`，对方 RWR 不响，开火可用；没吊舱按 `;` 提示；进吊舱后 F 仍是吊舱锁定；双端同 jar 全退再进（协议 366）。
+- 游戏内检查项（交整合卡清单）：AESA 战机 TWS，HUD 切 C 显示，看扫描框和波束走之字、PgUp/PgDn 框上下移、Home/End 框变宽变窄；一架目标在框边上约 2 s 闪一次、框外看不到；锁定后框缩小跟目标（TRK），目标钻到山后 4–5 s 掉锁、框回原处；机械碟战机同样能上下调；装吊舱按 `;`，准星变四角框，400 格内对准敌机方框吸附，F 闪烁后绿框 `EO LCK`，对方 RWR 不响，开火可用；没吊舱按 `;` 提示；进吊舱后 F 仍是吊舱锁定；双端同 jar 全退再进（协议 367）。
 
 ## 5 自检（交付前逐条勾）
 - [ ] 已推送，提交号：见第 6 段
@@ -62,7 +62,7 @@
 - [x] 相关测试全跑，各自通过数；失败照实写（第 6 段）
 - [x] 回归测试在旧代码上失败：旧树没有 `radar/AirborneScanRaster.java` 等生产类，测试 `FileNotFoundError`；源码契约 `EO_FORCE_RANGE` 在旧树仍在
 - [x] 无吞异常（`performScan` 沿用原 `LOGGER.warn(..., t)`）；无新增静态状态（`EoHeadAimClient` 客户端静态在 `HeadTrackRenderer.deactivate` 清）
-- [x] 协议 / 存档键 / 注册 ID：协议 365→366；存档只加 4 个可选键；注册 ID 未改；包编号未改
+- [x] 协议 / 存档键 / 注册 ID：协议 365→367（ECS-2 已占 366）；存档只加 4 个可选键；注册 ID 未改；包编号未改
 - [ ] 与整合线冲突文件：见第 6 段
 - [x] 没有违反相关经验的不变量（本机排除仍走 `ctx.isOwn`/`ownIds`；EO 锁只来自服务端复核，失锁外推只用最后测量，读档不恢复锁）
 

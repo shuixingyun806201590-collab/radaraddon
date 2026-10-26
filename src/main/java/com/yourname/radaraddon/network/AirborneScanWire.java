@@ -6,7 +6,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import java.util.List;
 
 /**
- * AR-1 机载雷达画面包尾（协议 366 起，接在 scanAuto 后面）：扫描空域、锁定跟踪、光电头瞄、航迹记忆龄。
+ * AR-1 机载雷达画面包尾（协议 367 起，接在 scanAuto 后面）：扫描空域、锁定跟踪、光电头瞄、航迹记忆龄。
  * 独立顶层类：包解码路径不得用嵌套类型。客户端用同一份 {@link com.yourname.radaraddon.radar.AirborneScanRaster}
  * 按本地游戏 tick 画波束，不必每 tick 发包。
  */

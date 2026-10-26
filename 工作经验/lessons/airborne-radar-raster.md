@@ -1,7 +1,7 @@
 # 机载雷达光栅扫描 / 锁定跟踪 / 光电头瞄
 
 - 状态：纯逻辑+真实内核替身已验；**编译与游戏待验**（2026-10-26，AR-1）
-- 适用：`AirborneRadarBlockEntity`、`radar/AirborneScan*`、`EoHeadAimRules`、HUD `HudRadarScope`/`AirborneHmdHud`/`EoHeadAimClient`；协议 366 起
+- 适用：`AirborneRadarBlockEntity`、`radar/AirborneScan*`、`EoHeadAimRules`、HUD `HudRadarScope`/`AirborneHmdHud`/`EoHeadAimClient`；协议 367 起
 - 检索词：没有俯仰 上下扫描 一瞬间扫完 2秒 光栅 bar 记忆点 外推 锁定跟踪 脱锁回扫 500m 强制点亮 光电头瞄 四角框 EO LCK RWR
 - 来源：[任务卡](../../docs/ai/tasks/2026-10-26-airborne-radar-scan.md)
 
@@ -23,4 +23,4 @@
 
 ## 验证
 1. `python tools/ai/test_airborne_radar_scan.py`（407 项 Java 断言 + 22 项源码契约）。
-2. 游戏：见任务卡第 4 段游戏内检查项（双端同 jar，协议 366）。
+2. 游戏：见任务卡第 4 段游戏内检查项（双端同 jar，协议 367）。
