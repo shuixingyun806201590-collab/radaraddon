@@ -1284,6 +1284,7 @@ private boolean canFire() {
         if (LaserPodRackScan.isRocketKind(k)) return true;
         if (LaserPodRackScan.isDecoyKind(k)) return true;
         if (LaserPodRackScan.isDumbBombKind(k)) return true;
+        if (LaserPodRackScan.isLineChargeKind(k)) return true;
     }
     return false;
 }

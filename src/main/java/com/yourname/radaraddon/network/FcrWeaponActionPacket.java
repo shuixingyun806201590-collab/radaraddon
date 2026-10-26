@@ -112,6 +112,7 @@ public class FcrWeaponActionPacket {
             boolean isRocket = LaserPodRackScan.isRocketKind(hit.kind());
             boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
             boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
+            boolean isLineCharge = LaserPodRackScan.isLineChargeKind(hit.kind());
             boolean irAam = hit.kind() == 13 || hit.kind() == 16;
             long targetId = fcr.getLockedShipId();
             boolean permitted = player.containerMenu instanceof com.yourname.radaraddon.menu.TrackingRadarMenu menu
@@ -129,8 +130,8 @@ public class FcrWeaponActionPacket {
                 player.displayClientMessage(Component.literal("§c不在火控席"), true);
                 return;
             }
-            // 反辐射 / 舰载防空 / 火箭巢 / 热诱弹 / 非制导航弹 / 模块化弹：允许无锁定发射
-            if (targetId == 0L && !irAam && !isArm && !isAaLauncher && !isRocket && !isDecoy && !isDumb && !isOrdinance) {
+            // 反辐射 / 舰载防空 / 火箭巢 / 热诱弹 / 非制导航弹 / 模块化弹 / 排雷索：允许无锁定发射
+            if (targetId == 0L && !irAam && !isArm && !isAaLauncher && !isRocket && !isDecoy && !isDumb && !isOrdinance && !isLineCharge) {
                 player.displayClientMessage(Component.literal("§c请先锁定目标"), true);
                 return;
             }

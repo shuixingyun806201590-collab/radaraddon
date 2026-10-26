@@ -116,6 +116,11 @@ public final class MunitionLoad {
             return new MunitionLoadHud((byte) 100, (byte) Mth.clamp(ready, 0, 127), (byte) Mth.clamp(cap, 0, 127),
                     (byte) -1, (byte) -1);
         }
+        if (LaserPodRackScan.isLineChargeKind(kind)) {
+            // UR-77 bay: ready whenever loaded (no arming timer; LOADED is block state).
+            int ammo = Math.max(0, count);
+            return new MunitionLoadHud((byte) 100, (byte) (ammo > 0 ? 1 : 0), (byte) 1, (byte) -1, (byte) -1);
+        }
         if (LaserPodRackScan.isDecoyKind(kind)) {
             int ammo = Math.max(0, count);
             return new MunitionLoadHud((byte) 100, (byte) (ammo > 0 ? 1 : 0), (byte) 1, (byte) -1, (byte) -1);

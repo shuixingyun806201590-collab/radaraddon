@@ -132,7 +132,7 @@ import java.util.List;
  *       21=舰载防空发射器（红外 / 红外+雷达）
  *       22=核航弹 23=航空炸弹 24=集束 25=燃烧 26=中型航弹 27=高阻 28=核巡航 29=空炸弹复合挂架 30=滑翔炸弹
  *       31=火箭巢 32=中型火箭巢 33=光学制导导弹（MITL） 34=热诱弹 35=模块化弹道导弹
- *       36=毒气布雷 37=高爆布雷 38=燃烧布雷
+ *       36=毒气布雷 37=高爆布雷 38=燃烧布雷 78=UR-77 排雷索
  */
 public final class LaserPodRackScan {
 
@@ -154,6 +154,11 @@ public final class LaserPodRackScan {
     /** Vikhr laser ATGM in the APU-6 six-tube adapter (fleet launcher, 10-21). */
     public static final byte KIND_VIKHR = 47;
     public static final byte KIND_S25O = 48;
+    /**
+     * UR-77 line charge bay (UR77-1). 78: after FCR-W1's fleet codes 60-77 and DsWeaponSlot 50-52; fires straight
+     * ahead of the bay, no lock or target.
+     */
+    public static final byte KIND_LINE_CHARGE = 78;
     /** 旧名：反步兵。现为毒气。 */
     public static final byte KIND_AIRMINE_AP = KIND_AIRMINE_GAS;
     /** 旧名：反坦克。现为高爆。 */
@@ -235,6 +240,7 @@ public final class LaserPodRackScan {
                 case 45 -> "block.radaraddon.gasbombrack";
                 case KIND_VIKHR -> "block.radaraddon.vikhr_apu6";
                 case KIND_S25O -> "block.radaraddon.o25_launcher";
+                case KIND_LINE_CHARGE -> "block.radaraddon.ur77_launcher";
                 default -> "block.radaraddon.rack";
             };
         }
@@ -291,6 +297,7 @@ public final class LaserPodRackScan {
             case KIND_KH38MT -> "Kh-38MT 红外 AGM";
             case KIND_VIKHR -> "旋风 激光反坦克导弹";
             case KIND_S25O -> "S-25-O 重型火箭弹";
+            case KIND_LINE_CHARGE -> "UR-77 排雷索";
             default -> "激光制导导弹";
         };
     }
@@ -375,6 +382,11 @@ public final class LaserPodRackScan {
     /** 反坦克混装 / 车载发射器：光电 F 锁舰或 L 激光。 */
     public static boolean isAtgmDualKind(byte kind) {
         return kind == 9;
+    }
+
+    /** UR-77 排雷索：沿发射仓朝向向前 200 m，无锁、无目标，不进 GPS/PG。 */
+    public static boolean isLineChargeKind(byte kind) {
+        return kind == KIND_LINE_CHARGE;
     }
 
     /** 热诱弹发射器：无锁可喷，不进 GPS/PG。 */
@@ -676,6 +688,12 @@ public final class LaserPodRackScan {
             int count = Math.min(f.kind.cells, state.getValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO));
             return new Slot(p, count > 0, count, f.kind.round.rackKind());
         }
+        if (b instanceof com.yourname.radaraddon.linecharge.LineChargeLauncherBlock) {
+            // Root cell only, so the 2-block bay is listed once.
+            if (state.getValue(com.yourname.radaraddon.linecharge.LineChargeLauncherBlock.PART) != com.yourname.radaraddon.linecharge.LineChargePart.BACK) return null;
+            boolean loaded = state.getValue(com.yourname.radaraddon.linecharge.LineChargeLauncherBlock.LOADED);
+            return new Slot(p, loaded, loaded ? 1 : 0, KIND_LINE_CHARGE);
+        }
         if (OrdinanceKind.isSeekerBlock(b)) {
             if (lv == null && be != null) {
                 lv = be.getLevel();
@@ -908,6 +926,7 @@ public final class LaserPodRackScan {
         BlockEntity be = sl.getBlockEntity(rackPos);
         Block b = state.getBlock();
         if (b instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock && be instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet) return fleet.request(null, rackPos, rackPos);
+        if (b instanceof com.yourname.radaraddon.linecharge.LineChargeLauncherBlock) return com.yourname.radaraddon.linecharge.LineChargeLauncherBlock.fire(sl, rackPos, null);
         if (OrdinanceKind.isSeekerBlock(b)) {
             return OrdinanceLaunch.tryFire(sl, rackPos);
         }

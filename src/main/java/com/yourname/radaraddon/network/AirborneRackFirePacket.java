@@ -133,6 +133,7 @@ public class AirborneRackFirePacket {
             boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
             boolean isBomb = LaserPodRackScan.isBombKind(hit.kind());
             boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
+            boolean isLineCharge = LaserPodRackScan.isLineChargeKind(hit.kind());
             boolean isAgm = LaserPodRackScan.isAgmKind(hit.kind());
             boolean isOptical = LaserPodRackScan.isOpticalMitlKind(hit.kind());
             boolean isLaser = LaserPodRackScan.isLaserSeekerKind(hit.kind());
@@ -171,7 +172,7 @@ public class AirborneRackFirePacket {
                 targetId = pkt.seekerShipId;
             }
             boolean gpsCoordOk = fcr != null && fcr.hasGps() && gpsShip == 0L && gpsCapable;
-            if (targetId == 0L && !irAam && !isArm && !isAa && !isRocket && !isDecoy && !isOptical && !isDumb && !gpsCoordOk) {
+            if (targetId == 0L && !irAam && !isArm && !isAa && !isRocket && !isDecoy && !isOptical && !isDumb && !isLineCharge && !gpsCoordOk) {
                 player.displayClientMessage(Component.literal("§c请先锁定目标"), true);
                 return;
             }
