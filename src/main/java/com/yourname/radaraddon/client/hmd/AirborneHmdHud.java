@@ -74,9 +74,15 @@ public final class AirborneHmdHud {
         boolean locked = feed != null && (feed.primaryLockedId != 0 || !feed.lockedShipIds.isEmpty());
 
         int arm = Math.max(6, Math.round(14 * HudLayoutPrefs.cross()));
-        int prevCross = HmdSymbology.pushPhos(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.CROSS));
-        HmdSymbology.drawLosCross(g, cx, cy, arm, flashWhite, stt || locked, alpha);
-        HmdSymbology.PHOS = prevCross;
+        // AR-1: EO head-aim replaces the cross with a four-corner box (and owns F); the HMS gate is not drawn then.
+        boolean eoAim = EoHeadAimClient.active(feed);
+        if (eoAim) {
+            EoHeadAimClient.draw(g, font, mc, feed, cx, cy, sw, sh, alpha);
+        } else {
+            int prevCross = HmdSymbology.pushPhos(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.CROSS));
+            HmdSymbology.drawLosCross(g, cx, cy, arm, flashWhite, stt || locked, alpha);
+            HmdSymbology.PHOS = prevCross;
+        }
         HudLayoutEditor.record(HudLayoutPrefs.Piece.CROSS, cx - arm - 4, cy - arm - 4, arm * 2 + 8, arm * 2 + 8);
 
         if (rej < REJ_2) {
@@ -88,7 +94,7 @@ public final class AirborneHmdHud {
 
         boolean hms = modeOf(feed) == AirborneRadarBlockEntity.AirborneMode.HMS;
         int gate = hmsGateHalf();
-        if (hms || com.yourname.radaraddon.client.screen.HudScaleScreen.isOpen(mc)) {
+        if (!eoAim && (hms || com.yourname.radaraddon.client.screen.HudScaleScreen.isOpen(mc))) {
             long inGate = hms ? pickHmsShip(mc, radarPos, cx, cy, gate) : 0;
             int gcol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.HMSGATE),
                     alpha * (inGate != 0 ? 1f : 0.72f));
@@ -453,9 +459,25 @@ public final class AirborneHmdHud {
         long coneClosest = closestInCone(feed, camPos, look);
         int iffDrawn = 0;
 
+        long eoLock = feed.scan != null ? feed.scan.eoLockId : 0L;
         if (feed.targets != null) {
         for (AirborneRadarTarget t : feed.targets) {
             boolean isLocked = feed.lockedShipIds.contains(t.shipId()) || t.shipId() == feed.primaryLockedId;
+            if (eoLock != 0L && t.shipId() == eoLock) {
+                // The EO lock box is EoHeadAimClient's (green, "EO LCK"); keep it out of the radar TD boxes.
+                Vec3 pin = visorPin(mc, t.shipId(), t.pos(), t.vel(), feed.updatedAtMs);
+                if (pin != null) {
+                    AirborneHmdHudPos hp = projectHud(mc, pin, cx, cy, sw, sh);
+                    primary.x = hp.x;
+                    primary.y = hp.y;
+                    primary.onScreen = hp.onScreen;
+                    primary.locked = true;
+                    primary.dist = t.distance();
+                    primary.inAse = hp.onScreen && Math.hypot(hp.x - cx, hp.y - cy) <= aseRadius(t.distance());
+                }
+                seen.add(t.shipId());
+                continue;
+            }
             boolean isCue = HudRadarScope.isCue(t.shipId());
             boolean isSel = t.shipId() == HudRadarScope.selectedShipId;
             boolean friend = t.iffFriend();

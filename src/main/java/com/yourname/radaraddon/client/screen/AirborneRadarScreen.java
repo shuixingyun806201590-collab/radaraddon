@@ -75,10 +75,19 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     private int slewX;
     private int slewY;
     private int slewW;
+    /** AR-1 扫描空域（包尾）和面板上两个可点的字。 */
+    private float volAzHalf = com.yourname.radaraddon.radar.AirborneScanRaster.DEFAULT_AZ_HALF;
+    private float volElHalf = com.yourname.radaraddon.radar.AirborneScanRaster.DEFAULT_EL_HALF;
+    private int volAzX = -1;
+    private int volElX = -1;
+    private int volW;
+    private int volElW;
     public String channelShortName = "";
     public GuidanceMode guidanceMode = GuidanceMode.PROPORTIONAL;
     public boolean headTrackEnabled = false;
     public boolean hasLinkedLaserPod = false;
+    /** AR-1 光电头瞄锁（包尾）。 */
+    public long eoLockId = 0L;
     /** 这块面板刚收到的画面。方块坐标对不上时也接着画。 */
     private BlockPos pictureKey;
 
@@ -428,6 +437,14 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         slewW = this.font.width(slew) + 4;
         g.drawString(this.font, slew, slewX, slewY,
                 scanAuto ? RadarWorkstationUi.MIL_AMBER : RadarWorkstationUi.MIL_MUTED, false);
+        String az = String.format("AZ\u00B1%.0f", volAzHalf);
+        String el = String.format("EL\u00B1%.0f %+.0f", volElHalf, scrScanEl);
+        volW = this.font.width(az) + 4;
+        volElW = this.font.width(el) + 4;
+        volElX = slewX - volElW - 6;
+        volAzX = volElX - volW - 4;
+        g.drawString(this.font, az, volAzX, slewY, RadarWorkstationUi.MIL_MUTED, false);
+        g.drawString(this.font, el, volElX, slewY, RadarWorkstationUi.MIL_MUTED, false);
         if (format != Format.PPI) {
             RadarGuiTheme.drawSectionLabel(g, this.font,
                     format == Format.AZEL ? "B-SCOPE  AZ\u00B160  EL" : "ATTK  STT",
@@ -528,7 +545,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             int py = cy - (int) (el * (s / 2 - 8) / 30f);
             int mark = com.yourname.radaraddon.client.display.AirborneScopeMarks.kind(
                     t, primaryLockedId, lockedShipIds, false, candidates.contains(t.shipId()),
-                    com.yourname.radaraddon.client.display.AirborneScopeMarks.eo(hasLinkedLaserPod, t));
+                    com.yourname.radaraddon.client.display.AirborneScopeMarks.eo(eoLockId, t));
             if (mark == com.yourname.radaraddon.client.display.AirborneScopeMarks.SKIP) continue;
             int col = mark == com.yourname.radaraddon.client.display.AirborneScopeMarks.FRIEND
                     ? RadarWorkstationUi.MIL_FRIEND : RadarWorkstationUi.MIL_PHOS;
@@ -700,7 +717,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                 float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
                 int vc = (int) Math.round(AirborneHmdHud.closingMs(origin, ov, info.pos(), info.vel()));
                 String iff = info.iffFriend() ? "FND" : "UNK";
-                boolean eo = com.yourname.radaraddon.client.display.AirborneScopeMarks.eo(hasLinkedLaserPod, info);
+                boolean eo = com.yourname.radaraddon.client.display.AirborneScopeMarks.eo(eoLockId, info);
                 String st = lock ? "LCK" : (eo ? "EO" : (info.jammed() ? "JAM" : "CUE"));
                 text = String.format("%d %+04.0f %+03.0f %.1f %+d %.0f %s %s",
                         idx + 1, az, el, info.distance() / 1000.0, vc, info.pos().y - sea, iff, st);
@@ -804,6 +821,16 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (iff != null && iff.clickDigits(this, mx, my)) return true;
+        if (button == 0 && volAzX >= 0 && my >= slewY && my <= slewY + 12) {
+            if (mx >= volAzX && mx <= volAzX + volW) {
+                HudRadarScope.cycleVolume(menu.getBlockPos(), true);
+                return true;
+            }
+            if (mx >= volElX && mx <= volElX + volElW) {
+                HudRadarScope.cycleVolume(menu.getBlockPos(), false);
+                return true;
+            }
+        }
         if (button == 0 && slewW > 0 && mx >= slewX && mx <= slewX + slewW && my >= slewY && my <= slewY + 12) {
             boolean next = !scanAuto;
             scanAuto = next;
@@ -927,6 +954,20 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             }
             return true;
         }
+        if (!typing && (KeyBindings.HUD_SCAN_UP.matches(key, scan) || KeyBindings.HUD_SCAN_DOWN.matches(key, scan))) {
+            float step = KeyBindings.HUD_SCAN_UP.matches(key, scan) ? 5f : -5f;
+            scrScanEl = com.yourname.radaraddon.radar.AirborneScanRaster.clampCenterEl(scrScanEl + step);
+            HudRadarScope.slewScanEl(menu.getBlockPos(), step);
+            return true;
+        }
+        if (!typing && KeyBindings.HUD_SCAN_WIDTH.matches(key, scan)) {
+            HudRadarScope.cycleVolume(menu.getBlockPos(), true);
+            return true;
+        }
+        if (!typing && KeyBindings.HUD_SCAN_HEIGHT.matches(key, scan)) {
+            HudRadarScope.cycleVolume(menu.getBlockPos(), false);
+            return true;
+        }
         if (KeyBindings.HUD_STORE_PREV.matches(key, scan)) {
             cycleStores(-1);
             return true;
@@ -1034,6 +1075,11 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         }
         headTrackEnabled = f.headTrackEnabled;
         hasLinkedLaserPod = f.hasLinkedLaserPod;
+        eoLockId = f.scan != null ? f.scan.eoLockId : 0L;
+        if (f.scan != null) {
+            volAzHalf = f.scan.userAzHalf;
+            volElHalf = f.scan.userElHalf;
+        }
         targetPos = f.targetPos;
         targetVel = f.targetVel;
         targetDistance = f.targetDistance;

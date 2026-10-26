@@ -67,6 +67,44 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
+    /** AR-1：扫描空域中心上抬 / 下压（默认 PgUp / PgDn，原版与本模组都没占）。 */
+    public static final KeyMapping HUD_SCAN_UP = new KeyMapping(
+            "key.radaraddon.hud_scan_up",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_PAGE_UP,
+            "key.categories.radaraddon"
+    );
+
+    public static final KeyMapping HUD_SCAN_DOWN = new KeyMapping(
+            "key.radaraddon.hud_scan_down",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_PAGE_DOWN,
+            "key.categories.radaraddon"
+    );
+
+    /** AR-1：扫描方位宽度 / 俯仰高度循环（默认 Home / End）。 */
+    public static final KeyMapping HUD_SCAN_WIDTH = new KeyMapping(
+            "key.radaraddon.hud_scan_width",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_HOME,
+            "key.categories.radaraddon"
+    );
+
+    public static final KeyMapping HUD_SCAN_HEIGHT = new KeyMapping(
+            "key.radaraddon.hud_scan_height",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_END,
+            "key.categories.radaraddon"
+    );
+
+    /** AR-1：光电头瞄开关（默认 ;）。开着时准星变四角框，F 改为光电锁定。 */
+    public static final KeyMapping HUD_HEAD_AIM = new KeyMapping(
+            "key.radaraddon.hud_head_aim",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_SEMICOLON,
+            "key.categories.radaraddon"
+    );
+
     public static final KeyMapping HUD_FIRE = new KeyMapping(
             "key.radaraddon.hud_fire",
             InputConstants.Type.KEYSYM,
@@ -183,6 +221,11 @@ public class KeyBindings {
         event.register(HUD_RADAR_RANGE);
         event.register(HUD_SCAN_LEFT);
         event.register(HUD_SCAN_RIGHT);
+        event.register(HUD_SCAN_UP);
+        event.register(HUD_SCAN_DOWN);
+        event.register(HUD_SCAN_WIDTH);
+        event.register(HUD_SCAN_HEIGHT);
+        event.register(HUD_HEAD_AIM);
         event.register(HUD_FIRE);
         event.register(MANPADS_AIM);
         event.register(HUD_EW);

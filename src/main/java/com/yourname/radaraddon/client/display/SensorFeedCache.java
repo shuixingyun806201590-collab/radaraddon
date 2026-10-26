@@ -164,6 +164,8 @@ public final class SensorFeedCache {
         public float scrScanAngle;
         public float scrScanEl;
         public boolean scanAuto;
+        /** AR-1 包尾：扫描空域 / 锁定跟踪 / 光电头瞄（不为 null）。 */
+        public com.yourname.radaraddon.network.AirborneScanWire scan = com.yourname.radaraddon.network.AirborneScanWire.EMPTY;
         public double antennaAngle;
         public boolean burnThrough;
         public List<Long> candidates = new ArrayList<>();
@@ -416,6 +418,7 @@ public final class SensorFeedCache {
         f.scrScanAngle = pkt.scrScanAngle;
         f.scrScanEl = pkt.scrScanEl;
         f.scanAuto = pkt.scanAuto;
+        f.scan = pkt.scan != null ? pkt.scan : com.yourname.radaraddon.network.AirborneScanWire.EMPTY;
         f.antennaAngle = pkt.antennaAngle;
         f.burnThrough = pkt.burnThrough;
         f.candidates = new ArrayList<>(pkt.candidates != null ? pkt.candidates : List.of());

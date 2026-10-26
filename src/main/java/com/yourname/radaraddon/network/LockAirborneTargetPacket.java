@@ -14,27 +14,38 @@ public class LockAirborneTargetPacket {
     public final BlockPos pos;
     public final long shipId;
     public final boolean quiet;
+    /** 协议 367（AR-1）：0 = 雷达锁，1 = 光电头瞄锁（不发射频、不进 RWR）。 */
+    public final int source;
+    public static final int SOURCE_RADAR = 0;
+    public static final int SOURCE_EO = 1;
 
     public LockAirborneTargetPacket(BlockPos pos, long shipId) {
         this(pos, shipId, false);
     }
 
     public LockAirborneTargetPacket(BlockPos pos, long shipId, boolean quiet) {
+        this(pos, shipId, quiet, SOURCE_RADAR);
+    }
+
+    public LockAirborneTargetPacket(BlockPos pos, long shipId, boolean quiet, int source) {
         this.pos = pos;
         this.shipId = shipId;
         this.quiet = quiet;
+        this.source = source;
     }
 
     public static void encode(LockAirborneTargetPacket pkt, FriendlyByteBuf buf) {
         buf.writeBlockPos(pkt.pos);
         buf.writeLong(pkt.shipId);
         buf.writeBoolean(pkt.quiet);
+        buf.writeByte(pkt.source);
     }
 
     public static LockAirborneTargetPacket decode(FriendlyByteBuf buf) {
         try {
-            if (buf.readableBytes() < 17) return discarded();
-            return new LockAirborneTargetPacket(buf.readBlockPos(), buf.readLong(), buf.readBoolean());
+            if (buf.readableBytes() < 18) return discarded();
+            return new LockAirborneTargetPacket(buf.readBlockPos(), buf.readLong(), buf.readBoolean(),
+                    buf.readUnsignedByte());
         } catch (Throwable ignored) {
             return discarded();
         }
@@ -71,9 +82,19 @@ public class LockAirborneTargetPacket {
                 return;
             }
             if (be instanceof AirborneRadarBlockEntity radar) {
+                if (pkt.source == SOURCE_EO) {
+                    int code = radar.lockEo(pkt.shipId, world, sender);
+                    String msg = code < 0 ? "§7光电锁定解除" : com.yourname.radaraddon.radar.EoHeadAimRules.message(code);
+                    sender.displayClientMessage(Component.literal(msg), true);
+                    return;
+                }
                 if (pkt.shipId == 0) {
                     radar.unlockAll(sl);
+                    radar.clearEoLock(sl, null);
                     if (!pkt.quiet) sender.sendSystemMessage(Component.literal("§c机载雷达已解除全部锁定"));
+                } else if (pkt.shipId == radar.getEoLockId()) {
+                    radar.clearEoLock(sl, null);
+                    if (!pkt.quiet) sender.sendSystemMessage(Component.literal("§7光电锁定解除 #" + pkt.shipId));
                 } else {
                     if (radar.getLockedShipIds().contains(pkt.shipId)) {
                         radar.unlock(pkt.shipId, sl);

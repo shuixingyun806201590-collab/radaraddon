@@ -40,7 +40,7 @@ public final class AamSeekerLogic {
                 || com.yourname.radaraddon.AamDropSafe.suppressProximity(missile)) {
             long sid = contract != null ? contract.shipId()
                     : missile.getPersistentData().getLong("target_ship");
-            boolean illum = sid != 0 && isStillIlluminated(level, sid);
+            boolean illum = sid != 0 && isStillIlluminated(level, sid, missile);
             return illum ? AamSeekerResult.ok() : AamSeekerResult.okInertial(12.0);
         }
         Vec3 pos = com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile);
@@ -89,7 +89,7 @@ public final class AamSeekerLogic {
         double dist = pos.distanceTo(targetPos);
 
         // 数据链：ARH 远距 — 本机仍锁则更新准；脱锁则惯性 + 末段搜索膨胀
-        boolean illuminated = shipId != 0 && isStillIlluminated(level, shipId);
+        boolean illuminated = shipId != 0 && isStillIlluminated(level, shipId, missile);
         boolean arh = profile.kind() == AamKind.ARH_FOX3_FAR
                 || (profile.isRadar() && !profile.requiresIllumination());
         double searchInflate = 0;
@@ -270,6 +270,17 @@ public final class AamSeekerLogic {
         double elev = Math.sin(day * Math.PI * 2.0) * 0.85; // 正午最高
         double cp = Math.cos(elev);
         return new Vec3(-Math.sin(yaw) * cp, Math.sin(elev), Math.cos(yaw) * cp).normalize();
+    }
+
+    /**
+     * 这枚弹的目标仍有制导源：雷达照射，或（AR-1b）本机光电头瞄锁的光电跟踪 + 数据链
+     * （{@link com.yourname.radaraddon.guidance.EoGuidanceSupport}，不发射频）。
+     */
+    public static boolean isStillIlluminated(ServerLevel level, long shipId, @Nullable Entity missile) {
+        if (isStillIlluminated(level, shipId)) return true;
+        if (shipId == 0 || level == null || missile == null) return false;
+        return com.yourname.radaraddon.guidance.EoGuidanceSupport.supports(level.dimension().location().toString(),
+                shipId, com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(missile), level.getGameTime());
     }
 
     public static boolean isStillIlluminated(ServerLevel level, long shipId) {

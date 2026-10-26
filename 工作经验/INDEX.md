@@ -26,11 +26,11 @@
 - `虚拟弹无特效 烟预算超限 高度任务代次 ID冲突` → [特效与高度任务](lessons/munition-fx-height.md)；替身过游戏待验。
 - `机炮吊舱 开一炮卡一下 逻辑弹 CBC穿甲高爆 RcwsPerf` → [吊舱CBC弹](lessons/gun-pod-cbc.md)；替身过游戏待验。
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard` → [飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)。
-- `车轮 履带 起落架 收放 弹跳 穿地 Create驱动` → [VS车轮](lessons/vs-wheels.md)/[起落架](lessons/landing-gear.md)；仿真过，游戏待验。
+- `车轮 起落架 收放 弹跳 穿地` → [车轮](lessons/vs-wheels.md)/[起落架](lessons/landing-gear.md)；游戏待验。
 - `所有船消失 industry dropShips claim 维度` → [跨维度删船](lessons/ship-dimension.md)。
 - `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；末包已迁出，实机未验。
 - `武器栏合并 舰空绑垂发 rackKind` → [自有kind](lessons/fleet-rack-kinds.md)；待验
-- `机载雷达自锁 附属船 AESA看不到 近距串台` → [机载本机与探测距离](lessons/airborne-own-airframe.md)；替身过游戏待验。
+- `机载雷达自锁 附属船 AESA看不到 近距串台` → [本机与距离](lessons/airborne-own-airframe.md)；`光栅 跟踪 头瞄`→[AR-1](lessons/airborne-radar-raster.md)。
 - `激光挂架 无BE 离轴 MITL 白屏 镜头位置 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；画面待验。
 
 ## 旧笔记

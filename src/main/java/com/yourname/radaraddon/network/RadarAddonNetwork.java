@@ -18,7 +18,7 @@ import org.apache.logging.log4j.Logger;
 
 public class RadarAddonNetwork {
    private static final Logger LOGGER = LogManager.getLogger();
-	private static final String PROTOCOL_VERSION = "366"; // 366: ECS-2 ApsMode 3=MANUAL in the ECS mode/data packets (ECS-2 E1; new packets on channel radaraddon:ecs2)
+	private static final String PROTOCOL_VERSION = "367"; // 367: AR-1 airborne radar raster tail (AirborneScanWire), SetAirborneMode codes 6-8 (EO head-aim / scan volume), LockAirborneTarget source byte. 366: ECS-2 ApsMode 3=MANUAL in the ECS mode/data packets (ECS-2 E1; new packets on channel radaraddon:ecs2)
 	public static String protocol() { return PROTOCOL_VERSION; }
    public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
       new ResourceLocation("radaraddon", "main"), () -> PROTOCOL_VERSION, PROTOCOL_VERSION::equals, PROTOCOL_VERSION::equals

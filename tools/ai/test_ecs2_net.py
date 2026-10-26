@@ -68,14 +68,15 @@ def channel_contract():
     count = lambda s: len(re.findall(r"registerMessage\(", s))
     assert count(main) == count(old), ("main channel message count changed", count(main), count(old))
     pv = int(re.search(r'PROTOCOL_VERSION = "(\d+)"', main).group(1))
-    assert pv == 366, ("main protocol", pv)
+    # >= : ECS-2 needs its 366 bump; later tasks bump again (AR-1 went to 367 on the same main channel).
+    assert pv >= 366, ("main protocol", pv)
     ecs2 = (root / "src/main/java/com/yourname/radaraddon/ecs2/Ecs2Network.java").read_text(encoding="utf-8")
     assert 'VERSION = "1"' in ecs2 and '"ecs2"' in ecs2
     ids = re.findall(r"registerMessage\((\d+),", ecs2)
     assert ids == ["0", "1", "2"], ids
     mod = (root / "src/main/java/com/yourname/radaraddon/RadarAddonMod.java").read_text(encoding="utf-8")
     assert "ecs2.Ecs2Network.register()" in mod, "channel registered in common setup"
-    print(f"PASS channel contract: main messages {count(main)} (= {fx.OLD_REV}), main protocol 366, ecs2 v1 ids 0..2")
+    print(f"PASS channel contract: main messages {count(main)} (= {fx.OLD_REV}), main protocol {pv} (>= 366), ecs2 v1 ids 0..2")
 
 
 if __name__ == "__main__":
