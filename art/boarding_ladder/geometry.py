@@ -1,4 +1,4 @@
-"""Original bomb exterior props in metres, with the existing mod rack imported unchanged."""
+"""Original boarding-ladder geometry and directional pixel materials, 16 px/block."""
 from pathlib import Path
 import math, json, copy
 import numpy as np
@@ -8,11 +8,11 @@ from exporter import export
 
 ROOT=Path(__file__).resolve().parent
 PALETTES={
- 'green':['#576347','#394531','#73805b','#626f50'],
- 'gray':['#858b80','#515d56','#b0b6a5','#939c8b'],
- 'dark':['#3d443d','#303831','#515a4f','#464e43'],
- 'yellow':['#b99e4e','#a08a45','#cbb66a','#baa557'],
- 'metal':['#5b645e','#48534d','#79847b','#667269'],
+ 'green':['#586958','#35473e','#83917a','#a7af92'],
+ 'gray':['#778789','#4b5c61','#a0b1b0','#869695'],
+ 'dark':['#292f32','#1d2529','#414e51','#333e42'],
+ 'yellow':['#ab8d4d','#79613b','#cfb77a','#b89c5f'],
+ 'metal':['#66797d','#3e535b','#a0b2b3','#7e9598'],
  'olive':['#7b8070','#696f60','#929786','#818777'],
  'blue':['#487b91','#416d81','#6792a3','#58869a'],
  'pale':['#a2a69d','#898e85','#b4b8af','#a9ada3'],
@@ -31,16 +31,32 @@ class Builder:
   material=style.split(':')[0];c=PALETTES[material]
   patch=Image.new('RGBA',(w,h),c[0]);d=ImageDraw.Draw(patch)
   if ':panel' in style:
-   d.rectangle((0,0,w-1,h-1),outline=c[1])
-   if w>3 and h>3:
-    d.line((1,1,w-2,1),fill=c[2]);d.line((1,1,1,h-2),fill=c[3])
-   if w>8 and h>5:
-    for px in [2,w-3]:
-     for py in [2,h-3]:d.point((px,py),fill='#a1a38b')
+   # Quiet inset centre; four roles, not six bright outlined faces on every rod.
+   if min(w,h)>=5:
+    d.rectangle((0,0,w-1,h-1),outline=c[1])
+    d.line((1,1,w-2,1),fill=c[2]);d.line((1,1,1,h-2),fill=c[2])
+    d.line((1,h-2,w-2,h-2),fill=c[1])
+    if min(w,h)>=8:
+     for px,py in [(2,2),(w-3,h-3)]:d.point((px,py),fill=c[3])
+   else:
+    d.line((0,h-1,w-1,h-1),fill=c[1])
+  if ':rail' in style:
+   # A long strip receives one restrained edge; the cap stays plain.
+   if max(w,h)>=6 and min(w,h)>=4:
+    edge='#6e806c' if material=='green' else c[3]
+    if h>w:d.line((w-1,1,w-1,h-2),fill=edge)
+    else:d.line((1,0,w-2,0),fill=edge)
   if ':tread' in style:
-   d.rectangle((0,0,w-1,h-1),outline=c[1])
-   for yy in range(2,h-1,3):
-    for xx in range(2,w-1,4):d.line((xx,yy,min(w-2,xx+1),yy),fill=c[2])
+   # Thin steel perimeter around a dark, directional non-slip insert.
+   d.rectangle((0,0,w-1,h-1),fill='#56676b')
+   if min(w,h)>=4:
+    d.rectangle((1,1,w-2,h-2),fill='#303c40')
+    for yy in range(2,h-1,3):d.line((2,yy,w-3,yy),fill='#435256')
+    d.line((1,0,w-2,0),fill='#859795')
+  if ':badge' in style and w>=8 and h>=4:
+   d.rectangle((1,1,w-2,h-2),fill=c[1])
+   d.line((2,1,4,1),fill='#b59b60')
+   if w>=12:d.line((w-5,h-2,w-3,h-2),fill=c[2])
   if ':tire' in style:
    d.rectangle((0,0,w-1,h-1),outline=c[1])
    for xx in range(1,w,3):d.line((xx,0,xx,min(1,h-1)),fill=c[2])
@@ -77,4 +93,7 @@ class Builder:
   self.parts.append(dict(group=group,tile=0,vertices=v,faces=f,uv=uv[f],normals=vertex_normals,original=1))
  def box(self,c,s,style='green',group='body'):
   v=np.array([[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]])*np.array(s)/2+c
-  for f in [[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]]:self.face(v[f],style,group)
+  for i,f in enumerate([[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]]):
+   st=style
+   if ':tread' in style and i!=3:st='gray:rail'
+   self.face(v[f],st,group)
