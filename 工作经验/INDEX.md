@@ -2,6 +2,8 @@
 
 [模板](../docs/ai/templates/lesson.md) · [技术卡](tech/INDEX.md)
 
+- `不贴合MC Create Palettes 四阶外壳 登机梯 UV` → [像素材质](tech/TK-ART-001-minecraft-pixel-materials.md)；参考已记录，视觉待验。
+
 ## 高频定位
 - `观战/回放` → [录像](lessons/observer-replay-boundaries.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)。
 - 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；`支线战区炸不掉` → [战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机` → [互不删怪](lessons/taov-campaign-separation.md)；`核弹锁节点` → [3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
