@@ -27,7 +27,7 @@ RES = ROOT / "src/main/resources"
 ART_ASSETS = HERE / "assets/radaraddon"
 NS = uuid.UUID("6b1c3c52-2a4b-4c1e-9a7f-0d6a4f0e1a11")
 TEX = 64
-BLOCKS = {"nose": "landing_gear_nose", "main": "landing_gear_main", "tail": "landing_gear_tail"}
+BLOCKS = {"nose": "landing_gear_nose", "main": "landing_gear_main", "tail": "landing_gear_tail", "flat": "landing_gear_flat"}
 
 
 def uid(*parts):
@@ -290,7 +290,9 @@ def validate(models, img):
                      "actuator_rod", "wheel_l", "wheel_r"},
             "main": {"bay", "door_l", "door_r", "leg", "piston", "link_upper", "link_lower", "actuator", "actuator_rod",
                      "wheel_l", "wheel_r"},
-            "tail": {"bay", "leg", "piston", "steer", "wheel"}}
+            "tail": {"bay", "leg", "piston", "steer", "wheel"},
+            "flat": {"bay", "door_l", "door_r", "leg", "twist", "piston", "link_upper", "link_lower", "actuator",
+                     "actuator_rod", "wheel_l", "wheel_r"}}
     stats = {}
     for kind, mdl in models.items():
         names = [b["name"] for b in mdl.bones]
@@ -349,7 +351,7 @@ def preview_payload(models, png_b64, replays):
             uvs = {f: list(face_uv(c, f)) for f in G.FACES}
             cubes.append({"bone": c["bone"], "min": [r4(v) for v in c["min"]], "size": [r4(v) for v in c["size"]],
                           "rot": [r4(v) for v in c["rot"]], "pivot": [r4(v) for v in c["pivot"]], "uv": uvs})
-        data["kinds"][kind] = {"params": G.KINDS[kind], "bones": mdl.bones, "cubes": cubes,
+        data["kinds"][kind] = {"params": dict(G.KINDS[kind], ext_ok=G.ext_ok(kind)), "bones": mdl.bones, "cubes": cubes,
                                "actMin": r4(G.actuator_range(kind)[0]), "cycle": cycle_length(kind),
                                "upUntil": r4(0.5 + G.gear_seconds(kind) + G.DOOR_SECONDS + 1.0)}
     return data

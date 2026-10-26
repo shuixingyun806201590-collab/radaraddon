@@ -1706,6 +1706,7 @@
   "block.radaraddon.landing_gear_nose": "Nose Landing Gear",
   "block.radaraddon.landing_gear_main": "Main Landing Gear",
   "block.radaraddon.landing_gear_tail": "Tail Wheel",
+  "block.radaraddon.landing_gear_flat": "Low-Profile Landing Gear (half slab, folds flat)",
   "radaraddon.wheel.accel_set": "Wheel acceleration: %s m/s²",
   "radaraddon.wheel.goggle.accel": "Acceleration %s m/s² (sneak + empty hand to change)",
   "radaraddon.wheel.goggle.target": "Create drive target %s m/s",
@@ -1713,5 +1714,7 @@
   "radaraddon.wheel.goggle.gear_down": "Gear down and locked",
   "radaraddon.wheel.goggle.gear_up": "Gear up",
   "radaraddon.wheel.goggle.gear_moving": "Gear in transit",
-  "radaraddon.wheel.goggle.faces": "Redstone: front retract, back brake, left/right steer; shaft on top"
+  "radaraddon.wheel.ext_set": "Strut extension: +%s blocks",
+  "radaraddon.wheel.goggle.ext": "Strut extension +%s blocks (now %s), empty hand to change",
+  "radaraddon.wheel.goggle.faces": "Redstone: front retract, back brake, left/right steer; shaft on top. Empty hand: strut length, sneak: acceleration"
 }

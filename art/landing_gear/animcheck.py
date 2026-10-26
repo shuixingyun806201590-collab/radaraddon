@@ -58,6 +58,9 @@ def bone_frames(mdl, p):
         if name in ("door_l", "door_r"):
             rz = math.copysign(1.0, b["pivot"][0]) * p["door"]
         R = mm(mat_rz(rz), mm(mat_ry(ry), mat_rx(rx)))
+        sy = G.bone_scale_y(name, p)
+        if sy != 1.0:
+            R = mm(R, ((1, 0, 0), (0, sy, 0), (0, 0, 1)))
         piv = b["pivot"]
         rp = mv(R, piv)
         t = (piv[0] - rp[0], piv[1] - rp[1] + pos_y, piv[2] - rp[2])
@@ -88,8 +91,10 @@ def obbs(mdl, p):
         local = [local[j] + cp[j] for j in range(3)]
         centre = tuple(mv(R, local)[j] + t[j] for j in range(3))
         RR = mm(R, CR)
-        axes = tuple(tuple(RR[r][col] for r in range(3)) for col in range(3))
-        half = tuple(s / 2 for s in c["size"])
+        cols = [tuple(RR[r][col] for r in range(3)) for col in range(3)]
+        norms = [math.sqrt(sum(x * x for x in cvec)) for cvec in cols]
+        axes = tuple(tuple(x / max(n, 1e-12) for x in cvec) for cvec, n in zip(cols, norms))
+        half = tuple(c["size"][j] / 2 * norms[j] for j in range(3))
         res.append((i, centre, axes, half))
     return res
 
@@ -134,6 +139,7 @@ def check_frame(mdl, p, allowed):
     n = len(ob)
     # 粗筛：包围球
     rad = [math.sqrt(sum(h * h for h in o[3])) for o in ob]
+    collapsed = [G.bone_scale_y(c["bone"], p) < 1e-3 for c in mdl.cubes]
     adj = [[] for _ in range(n)]
     clashes = []
     for i in range(n):
@@ -143,6 +149,11 @@ def check_frame(mdl, p, allowed):
                 continue
             dep = sat_depth(ob[i], ob[j])
             pi, pj = part(mdl, i), part(mdl, j)
+            if collapsed[i] or collapsed[j]:  # 缩放到 1e-4 的加长段 = 不存在（只保留连通）
+                if dep > -TOUCH:
+                    adj[i].append(j)
+                    adj[j].append(i)
+                continue
             # 连接只认同一部件内部、或真实机构关节（ALLOWED）；碰到舱门/别的零件不算挂上
             if dep > -TOUCH and (pi == pj or frozenset((pi, pj)) in allowed):
                 adj[i].append(j)
@@ -174,7 +185,7 @@ def check_frame(mdl, p, allowed):
     return clashes, floating
 
 
-def timeline(kind, fps=60):
+def timeline(kind, fps=60, ext=0.0):
     """游戏同式时序，按真实使用分段（大压缩与大转向不在同一时刻——着陆时速度高，转向被速度限到很小）：
     0–1.5 s 地面颠簸（压缩到 1.8 倍静载）→ 1.5 s 起飞离地并收起（3.0–3.4 s 中途反向）→ 7 s 放下 → 11 s 接地（压缩按 3 m/s 增长）、颠簸
     → 12.5 s 起滑行：静载 ±10%、转向满舵来回扫。产出 (t, pose 参数)。"""
@@ -187,9 +198,12 @@ def timeline(kind, fps=60):
     frames = []
     total = 16.5
     steer_max = math.radians(60 if kind == "nose" else 30) if kind != "main" else 0.0
+    st.ext = max(ext, 0.0)  # 开始时已伸到设定格数
     while t <= total:
         want_down = not (1.5 <= t < 3.0 or 3.4 <= t < 7.0)  # 3.0–3.4 s 收到一半又改放下（反向）
-        G.seq_step(st, dt, want_down, gs if k["retract"] else 0.0)
+        tgt = ext if ext >= 0 else (3.0 if 12.5 <= t < 14.5 else 0.0)  # 负数 = 滑行中液压伸到 3 格再缩回
+        st.ext = G.ext_step(st.ext, dt, tgt if G.ext_ok(kind) else 0.0, want_down, st.gear)
+        G.seq_step(st, dt, G.ext_hold_down(st.ext, want_down), gs if k["retract"] else 0.0)
         steer = 0.0
         if t < 1.5 or 11.0 <= t < 12.5:
             target = sag * (1 + 0.8 * math.sin(2 * math.pi * t / 1.3) ** 2)
@@ -203,7 +217,7 @@ def timeline(kind, fps=60):
             target = min(target, 3.0 * (t - 11.0))
         st.comp = G.smooth_toward(st.comp, target, dt)
         spin += (8.0 if on_ground else 0.0) / k["radius"] * dt
-        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin)))
+        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin, st.ext)))
         t += dt
     return frames
 
@@ -256,13 +270,61 @@ def check_replays(path, problems, stats):
             stats[f"replay:{name}:{kind}"] = {"frames": len(seq), "maxStepVsLimit": round(worst, 3)}
 
 
+KNEE_UP = 1.5
+
+
+def stow_check(kind, ext, fps=60):
+    """加长 ext 格停在放下位，给收起指令 10 s：折叠时加长必须已是 0；收好后整套（舱体之外的件）只在本格 + 收起方向相邻一格里。"""
+    k = G.KINDS[kind]
+    mdl = G.build(kind)
+    st = G.SeqState(kind)
+    st.ext = ext
+    st.comp = 0.0
+    dt = 1.0 / fps
+    probs, t = [], 0.0
+    worst_ext = 0.0
+    while t < 10.0:
+        st.ext = G.ext_step(st.ext, dt, ext, False, st.gear)
+        G.seq_step(st, dt, G.ext_hold_down(st.ext, False), G.gear_seconds(kind))
+        if st.gear < 1.0:
+            worst_ext = max(worst_ext, st.ext)
+        t += dt
+    if worst_ext > 0:
+        probs.append(f"{kind}+{ext} 收起：折叠时加长还剩 {worst_ext:.2f} 格")
+    if st.gear > 0 or st.door > 0:
+        probs.append(f"{kind}+{ext} 收起：10 s 没收好（gear {st.gear:.2f}）")
+    p = G.pose(kind, st.gear, st.door, 0.0, 0.0, 0.0, st.ext)
+    zlo, zhi = (-24.0, 8.0) if k["fold"] > 0 else (-8.0, 24.0)
+    out = []
+    for i, o in enumerate(obbs(mdl, p)):
+        bone = mdl.cubes[i]["bone"]
+        if bone == "bay":
+            continue
+        # 扭力臂膝部收起时朝上（压缩 6 px 后张开），允许探进上方机身方块 ≤ KNEE_UP px（被不透明方块遮住）
+        ytop = 16.0 + (KNEE_UP if bone in ("link_upper", "link_lower") else 0.0)
+        out += [q for q in corners(o) if not (-8.0 - 1e-6 <= q[0] <= 8.0 + 1e-6 and -1e-6 <= q[1] <= ytop + 1e-6 and zlo - 1e-6 <= q[2] <= zhi + 1e-6)]
+    if out:
+        probs.append(f"{kind}+{ext} 收起后超出两格：{len(out)} 个顶点，例 {[round(v, 2) for v in out[0]]}")
+    return probs
+
+
 def run(verbose=False, kinds=None):
     problems = []
     stats = {}
+    cases = []
     for kind in kinds or G.KINDS:
+        cases.append((kind, 0.0))
+        if G.ext_ok(kind):
+            cases += [(kind, 1.5), (kind, 3.0), (kind, -1.0)]  # 加长 1.5 / 3 格；-1 = 滑行中液压伸缩
+    for kind in kinds or G.KINDS:
+        if G.ext_ok(kind):
+            for e in (0.0, 1.0, 3.0):
+                problems += stow_check(kind, e)
+    for kind, ext in cases:
         mdl = G.build(kind)
         allowed = G.allowed_contacts(kind)
-        frames = timeline(kind)
+        frames = timeline(kind, ext=ext)
+        tag = kind if ext == 0 else f"{kind}+{'变' if ext < 0 else ext}"
         # 穿模/悬空：每 0.05 s（游戏 1 tick）取一帧
         worst = {}
         float_hits = {}
@@ -275,9 +337,9 @@ def run(verbose=False, kinds=None):
             for f in floating:
                 float_hits.setdefault(f, t)
         for (a, b), (dep, t) in sorted(worst.items(), key=lambda kv: -kv[1][0]):
-            problems.append(f"{kind}: 穿模 {a} × {b} 深 {dep:.2f} px @ t={t:.2f}s")
+            problems.append(f"{tag}: 穿模 {a} × {b} 深 {dep:.2f} px @ t={t:.2f}s")
         for f, t in float_hits.items():
-            problems.append(f"{kind}: 悬空 {f} @ t={t:.2f}s")
+            problems.append(f"{tag}: 悬空 {f} @ t={t:.2f}s")
         # 瞬移：逐帧顶点位移
         prev = None
         max_step = 0.0
@@ -293,11 +355,11 @@ def run(verbose=False, kinds=None):
                     jumps.append((t, step))
             prev = pts
         if jumps:
-            problems.append(f"{kind}: 瞬移 {len(jumps)} 帧，最大 {max(s for _, s in jumps):.2f} px/帧 @ t={jumps[0][0]:.2f}s（允许 {limit:.2f}）")
-        stats[kind] = {"frames": len(frames), "maxVertexStepPx": round(max_step, 3), "limitPx": round(limit, 3),
+            problems.append(f"{tag}: 瞬移 {len(jumps)} 帧，最大 {max(s for _, s in jumps):.2f} px/帧 @ t={jumps[0][0]:.2f}s（允许 {limit:.2f}）")
+        stats[tag] = {"frames": len(frames), "maxVertexStepPx": round(max_step, 3), "limitPx": round(limit, 3),
                        "clashPairs": len(worst), "floating": len(float_hits)}
         if verbose:
-            print(kind, stats[kind])
+            print(tag, stats[tag])
     return problems, stats
 
 

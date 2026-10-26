@@ -95,7 +95,9 @@ public final class WheelVehicleSolver {
 			WheelVec strutLocal = new WheelVec(0, -1, 0).mul(Math.cos(alpha))
 					.add(s.forwardShip().normalize(fwdLocal).mul(Math.sin(alpha)));
 			WheelVec strut = alpha == 0 ? down : b.rot().apply(strutLocal).normalize(down);
-			WheelContact c = s.ground().contact(b.toWorld(s.anchorShip()), strut, travelEff[i], s.radius());
+			// 支柱加长：油气柱整体沿支柱再往外挪 extension（减震行程不变）
+			WheelVec root = b.toWorld(s.anchorShip()).addScaled(strut, s.cmd().extension());
+			WheelContact c = s.ground().contact(root, strut, travelEff[i], s.radius());
 			if (!c.hit()) continue;
 			contact[i] = c;
 			on[i] = true;

@@ -1770,6 +1770,7 @@
   "block.radaraddon.landing_gear_nose": "前起落架",
   "block.radaraddon.landing_gear_main": "主起落架",
   "block.radaraddon.landing_gear_tail": "尾轮",
+  "block.radaraddon.landing_gear_flat": "半砖平收起落架",
   "radaraddon.wheel.accel_set": "车轮加速度：%s m/s²",
   "radaraddon.wheel.goggle.accel": "加速度 %s m/s²（空手潜行右键调）",
   "radaraddon.wheel.goggle.target": "Create 驱动目标 %s m/s",
@@ -1777,5 +1778,7 @@
   "radaraddon.wheel.goggle.gear_down": "起落架放下锁定",
   "radaraddon.wheel.goggle.gear_up": "起落架已收起",
   "radaraddon.wheel.goggle.gear_moving": "起落架收放中",
-  "radaraddon.wheel.goggle.faces": "红石：前面收起、后面刹车、左右面转向；顶面接轴"
+  "radaraddon.wheel.ext_set": "支柱加长：+%s 格",
+  "radaraddon.wheel.goggle.ext": "支柱加长 +%s 格（当前 %s），空手右键调",
+  "radaraddon.wheel.goggle.faces": "红石：前面收起、后面刹车、左右面转向；顶面接轴。空手右键：支柱加长；潜行右键：加速度"
 }
