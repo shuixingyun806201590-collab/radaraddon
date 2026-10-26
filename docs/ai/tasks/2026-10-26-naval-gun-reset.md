@@ -16,3 +16,10 @@
 - `NavalCannonIds.isNavalProjectile` 改 instanceof（全仓原本无调用者，N5 钳速开始用）。
 - `munitions/big_cannon/CbcSynchedData`（新）：HE/AP/核基类、实心弹、登陆舱三份 `defineSynchedData` 反射复制合一。先挂 `AbstractBigCannonProjectile`（含 TRACER；旧 HE/AP 挂的是 `AbstractCannonProjectile`，漏了 TRACER），缺的键补齐；旧兜底找 INT 质量键是错的（CBC 质量是 FLOAT），已改。
 - 测试：`test_naval_gun_fixes.py` 给 ids 桩补三个弹类型（不删验收项），58 项过。
+
+## N2 单一终端入口
+- 新 `munitions/big_cannon/NavalWarhead` + 顶层枚举 `NavalWarheadKind`（HE 30 / AP_CABIN 18 / SHATTER 4）。删 `NavalBurst`；HE/AP 不再 override `detonate`，基类 `NavalFuzedShellProjectile.detonate` 统一走 NavalWarhead（原基类 `atStorage` 那条也收掉）；AP 碎裂走 SHATTER。
+- 每发只做一次：beginTerminal（领地/本舰否决）→ 演出+爆音 → `WeaponDestruction.withEntityDamage`（方块+实体各一次）→ `AiCombatMass.onPercent` 一次 → `splashNearbyShips(debitAi=false)` 一次。
+- **坑会不会变小**：旧 `NavalBurst.at` 先 `sphereBlast→highExplosive`，再 `withEntityDamage`，两次提交用的是同一个事件 id（`源UUID:main-blast`），服务第二次按重复丢弃 → 旧版实际只挖一次坑。所以单入口后坑体积不变，**HE power 30 不上调**，船域系数不动。真正删掉的是：目标船的双重冲量（`punchShip` + `splashNearbyShips` 各推一次，现只剩后者，目标船被推量约减半）、以及 sphereBlast 内重复的 TAOV 查船。
+- trace：`TaggedBlastTrace`（destruction，顶层、有界 256）；每发巨炮弹在破坏任务结束时必打一行 `[weapon-destruction] naval-HE <id> ... crater=<破坏格数> shipCrater=<船上格数> abs=<绝对区格数> dosed=… ticks=…`，地面炸出坑也打。`-Dradaraddon.navalWarheadTrace=true` 再加一行提交记录。`WeaponDestruction.mainBlastId` 把事件 id 公式收成一处。
+- 库存表 `weapon-destruction-inventory.json`：`NavalBurst.java` → `NavalWarhead.java`（54 入口不变）。

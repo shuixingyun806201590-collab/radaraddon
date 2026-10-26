@@ -124,7 +124,7 @@ public final class NavalApImpact {
 			Vec3 spallLoc = hitLoc.add(velDir.scale(2.0));
 			if (!level.isClientSide()) {
 				if (kind == NavalArmorHitKind.SHATTER && level instanceof ServerLevel sl) {
-					NavalBurst.shatter(sl, self, spallLoc);
+					NavalWarhead.detonate(sl, self, spallLoc, NavalWarheadKind.SHATTER);
 				} else {
 					ImpactExplosion explosion = new ImpactExplosion(level, self, self.indirectArtilleryFire(false),
 							spallLoc.x, spallLoc.y, spallLoc.z, 2.0F, Level.ExplosionInteraction.NONE);

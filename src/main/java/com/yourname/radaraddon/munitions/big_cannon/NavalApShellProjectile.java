@@ -1,8 +1,6 @@
 package com.yourname.radaraddon.munitions.big_cannon;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import net.minecraft.core.Position;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -42,9 +40,7 @@ public class NavalApShellProjectile extends NavalFuzedShellProjectile {
 	}
 
 	@Override
-	protected void detonate(Position position) {
-		if (this.level() instanceof ServerLevel sl) {
-			NavalBurst.apCabin(sl, this, position);
-		}
+	protected NavalWarheadKind warheadKind() {
+		return NavalWarheadKind.AP_CABIN;
 	}
 }

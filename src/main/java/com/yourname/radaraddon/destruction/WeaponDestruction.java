@@ -83,7 +83,7 @@ public final class WeaponDestruction {
         }
         if(!startChecked&&!allowStart(level,source,center,profile.power()))return false;
         UUID sourceId=source==null?null:source.getUUID();
-        UUID id=childEvent!=null?childEvent:sourceId==null?UUID.randomUUID():UUID.nameUUIDFromBytes((sourceId+":main-blast").getBytes(StandardCharsets.UTF_8));
+        UUID id=childEvent!=null?childEvent:sourceId==null?UUID.randomUUID():mainBlastId(sourceId);
         UUID owner=source instanceof Projectile projectile&&projectile.getOwner()!=null?projectile.getOwner().getUUID():null;
         long seed=DestructionMath.mix(id.getMostSignificantBits()^id.getLeastSignificantBits());
         WeaponDestructionService.rememberLaunch(id,com.yourname.radaraddon.combat.ShipDamageEvents.launchShipOf(source));
@@ -113,6 +113,10 @@ public final class WeaponDestruction {
         if(ship==null)return v;
         Vec3 w=com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,v,false);
         return w==null||w.lengthSqr()<1e-12?null:w.normalize();
+    }
+    /** The event id of a weapon's main blast; a second submit with it is a duplicate and ignored. */
+    public static UUID mainBlastId(UUID sourceId){
+        return UUID.nameUUIDFromBytes((sourceId+":main-blast").getBytes(StandardCharsets.UTF_8));
     }
     /** Call only after safe-drop/fuse checks. Protects all effects of a terminal event, not just blocks. */
     public static boolean beginTerminal(Entity source){

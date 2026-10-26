@@ -160,15 +160,75 @@ def n1():
     check(ok, 'N1 runtime: recoil dv = impulse / ship mass, calibrated 6 t -> 2.4, capped (' + out.strip()[-300:] + ')')
 
 
+# ---------------------------------------------------------------- N2
+def n2():
+    wh = src('munitions/big_cannon/NavalWarhead.java')
+    check('public final class NavalWarhead' in wh, 'N2: NavalWarhead is the naval terminal entry')
+    check(not (ROOT / JROOT / 'munitions/big_cannon/NavalBurst.java').exists() or OLD, 'N2: NavalBurst removed')
+    det = method(wh, 'public static boolean detonate(')
+    body = strip_code(det)
+    check(body.count('WeaponDestruction.withEntityDamage(') == 1, 'N2: one destruction+entity submission per shot')
+    for banned in ('highExplosive', 'sphereBlast', 'punchShip', 'atStorage', 'directed('):
+        check(banned not in body, 'N2: no second structural/impulse path (%s)' % banned)
+    check(body.count('AiCombatMass.onPercent(') == 1 and body.count('splashNearbyShips(') == 1,
+          'N2: AI debit once, ship impulse once')
+    check(body.index('beginTerminal') < body.index('withEntityDamage'), 'N2: own-ship / claim veto before any effect')
+    check('splashNearbyShips(level, source, at, kind.power, impulse, false)' in det, 'N2: splash does not debit AI a second time')
+    kind = src('munitions/big_cannon/NavalWarheadKind.java')
+    check(re.search(r'HE\(TaovHeBlast\.NAVAL_HE_POWER', kind) and 'NAVAL_HE_POWER = 30.0F' in src('munitions/TaovHeBlast.java'),
+          'N2: HE power stays 30')
+    check(re.search(r'AP_CABIN\(18\.0F', kind), 'N2/N3: AP cabin burst 18')
+    check(re.search(r'SHATTER\(4\.0F', kind), 'N2: shatter 4 (unchanged)')
+    for rel in ('NavalHeShellProjectile', 'NavalApShellProjectile', 'NavalApShotProjectile', 'NavalApImpact',
+                'NavalFuzedShellProjectile', 'NavalShellBreach'):
+        t = strip_code(src('munitions/big_cannon/%s.java' % rel))
+        check('WeaponDestruction.' not in t and 'sphereBlast' not in t and 'NavalBurst' not in t,
+              'N2: %s has no direct destruction submit' % rel)
+    for rel in ('NavalHeShellProjectile', 'NavalApShellProjectile'):
+        check('protected void detonate(' not in src('munitions/big_cannon/%s.java' % rel), 'N2: %s uses the base detonate' % rel)
+    base = method(src('munitions/big_cannon/NavalFuzedShellProjectile.java'), 'protected void detonate(Position position)')
+    check('NavalWarhead.detonate(sl, this, position, this.warheadKind())' in base, 'N2: base detonate -> NavalWarhead')
+    svc = src('destruction/WeaponDestructionService.java')
+    check('TaggedBlastTrace.take(r.id())' in svc, 'N2: crater trace emitted when the job finishes')
+    wd = src('destruction/WeaponDestruction.java')
+    check('mainBlastId(sourceId)' in wd and 'public static UUID mainBlastId' in wd, 'N2: one main-blast id formula')
+    tagged = src('destruction/TaggedBlastTrace.java')
+    harness = tagged.replace('package com.yourname.radaraddon.destruction;', '') + '''
+class TraceProbe { public static void main(String[] a){
+  java.util.UUID first=null;
+  for(int i=0;i<300;i++){java.util.UUID u=java.util.UUID.randomUUID(); if(i==0)first=u; TaggedBlastTrace.tag(u,"naval-HE");}
+  if(TaggedBlastTrace.take(first)!=null) throw new AssertionError("bounded: oldest aged out");
+  java.util.UUID u=java.util.UUID.randomUUID(); TaggedBlastTrace.tag(u,"naval-AP_CABIN");
+  if(!"naval-AP_CABIN".equals(TaggedBlastTrace.take(u))||TaggedBlastTrace.take(u)!=null) throw new AssertionError("take once");
+  String l=TaggedBlastTrace.line("naval-HE","abcd1234",1,2,3,30,412,380,96,700,5);
+  if(!l.contains("crater=412")||!l.contains("shipCrater=380")) throw new AssertionError(l);
+  System.out.println("trace ok");
+}}'''
+    ok, out = javac_run('trace', {'TaggedBlastTrace.java': harness}, 'TraceProbe')
+    check(ok, 'N2 runtime: crater trace tags are bounded and taken once (' + out.strip()[-200:] + ')')
+
+
 def main():
     sections = [n1]
-    for extra in ('n2', 'n3', 'n5', 'd2', 'd3', 'n4'):
+    for extra in ('n2', 'n3', 'n5', 'd2', 'd3', 'n4', 'e1e2'):
         fn = globals().get(extra)
         if fn:
             sections.append(fn)
+    if OLD:
+        # Every block must fail on the baseline on its own, not just the first one.
+        failed = []
+        for fn in sections:
+            try:
+                fn()
+                print('OLD %s: passed on baseline (contract does not lock the change!)' % fn.__name__)
+            except AssertionError as e:
+                failed.append(fn.__name__)
+                print('OLD %s: FAIL as required: %s' % (fn.__name__, str(e)[:160]))
+        print('baseline %s: %d/%d sections fail' % (BASELINE, len(failed), len(sections)))
+        sys.exit(1 if failed else 0)
     for fn in sections:
         fn()
-    print('naval gun reset: %d checks passed%s' % (len(PASSED), ' (OLD baseline!)' if OLD else ''))
+    print('naval gun reset: %d checks passed' % len(PASSED))
     print('NOT_RUN: in-game mixin weaving, CBC contraption assembly, VS physics, client rendering/sound')
 
 

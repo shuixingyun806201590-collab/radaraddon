@@ -2,6 +2,7 @@ package com.yourname.radaraddon.munitions.big_cannon;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.Position;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -48,11 +49,17 @@ public abstract class NavalFuzedShellProjectile extends FuzedBigCannonProjectile
 		CbcSynchedData.define(CBC_DEFINE_SYNCHED_DATA, this, this.entityData);
 	}
 
+	/** 终端效果档。HE 默认；AP 弹改舱内爆。核弹自己 override detonate，不走这里。 */
+	protected NavalWarheadKind warheadKind() {
+		return NavalWarheadKind.HE;
+	}
+
+	/** 唯一终端入口：{@link NavalWarhead}（方块破坏、实体伤害、AI 扣血、冲量各一次）。 */
 	@Override
 	protected void detonate(Position position) {
-        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(this, com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(), new net.minecraft.world.phys.Vec3(position.x(),position.y(),position.z())), getAllProperties().explosion().explosivePower())) return;
-		com.yourname.radaraddon.destruction.WeaponDestruction.atStorage(
-                level(), this, position.x(), position.y(), position.z(), getAllProperties().explosion().explosivePower());
+		if (this.level() instanceof ServerLevel sl) {
+			NavalWarhead.detonate(sl, this, position, this.warheadKind());
+		}
 	}
 
 	@Override

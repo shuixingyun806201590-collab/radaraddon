@@ -450,6 +450,10 @@ public final class WeaponDestructionService extends SavedData {
             peak,peakToughness,r.profile().penetration(),sub,job.bfFound?job.bfR:0,job.bfK,job.bfWhy);
         Vec3 inc=r.incident();
         line=DestructionTrace.withImpact(line,inc!=null,inc==null?0:inc.x,inc==null?0:inc.y,inc==null?0:inc.z,r.snapshot());
+        // Tagged blasts (naval warheads, NG-N2) always log their crater: broken cells = volume in blocks.
+        String tag=TaggedBlastTrace.take(r.id());
+        if(tag!=null)RadarAddonMod.LOGGER.info(TaggedBlastTrace.line(tag,r.id().toString().substring(0,8),c.x,c.y,c.z,
+            r.profile().power(),job.broken,job.shipBroken,job.absoluteCells,dosed,level.getGameTime()-job.createdTick));
         if(line==null)return;
         if(job.absoluteRadius>0)line+=String.format(java.util.Locale.ROOT," absR=%.1f abs=%d",job.absoluteRadius,job.absoluteCells);
         // An all-faint ground blast (no ship, nothing committed): at most one line a minute, like refusal().
