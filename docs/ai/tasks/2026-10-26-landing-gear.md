@@ -75,7 +75,12 @@
 - [x] 不违反 VS 车轮不变量（静态检查见 `test_vs_wheel_sim.py` wiring 行）
 
 ## 6 结果
-（推送后填写，见下）
+- 提交：`feat/landing-gear`（`441003b6` 实现、`0c1dd09f` 编译证据、本条结果提交），快进合入 `integrate-20261014`。
+- 编译通过：新/改 MC、Create、GeckoLib、VS 类真实依赖 javac 通过（附录 C）；`RadarAddonMod`/`ClientSetup` 注册行与整包 `reobfJar --offline`（含 sealCores）**未跑**（本环境无 `libs/`），交 Grok。
+- 测试通过：`test_landing_gear_sim.py` 164/164；`test_vs_wheel_sim.py` 116/116（VW-0 物理门槛未放宽，驾驶场景改为 Create 驱动/红石刹车）；`test_landing_gear_assets.py` 58/58；`test_naval_gun_reset.py` 176/176；`art/landing_gear/build.py --check` OK（不同 PYTHONHASHSEED 一致）。
+- 全量 `tools/ai/test_*.py`：基线 `54c3998a` 177 过 / 69 失败 → 本分支 181 过 / 67 失败（+2 新测试；`test_missile_tuning`、`test_observer_replay_pose` 由失败转通过，属环境因素：后者需要 Gradle 缓存里的 JOML，编译工程顺带下载了）；**无新增失败**。69 个基线失败多为 Windows JDK 路径/本机库缺失，与本卡无关。
+- 3D 演示：`art/landing_gear/preview/index.html`，Playwright（SwiftShader）打开无控制台错误，模型/收放/转向/回放截图核对。
+- 游戏：**运行待验**（第 4 段 G1–G6）。未部署（用户指定）。
 
 ## 7 风险与未知
 - GeckoLib 运行时坐标约定（x 镜像、facing 旋转）没有游戏验证：模型左右对称、舱门方向按铰点符号取，已把风险压到"前后折叠方向"一处（G2）。
