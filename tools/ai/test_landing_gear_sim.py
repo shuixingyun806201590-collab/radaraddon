@@ -54,7 +54,8 @@ public class GearSimProbe {
  double driveSpeed = Double.NaN, accel = 0;
  boolean seqActive = false; // true = 放下程度由 GearSequencer 按指令推进（含地面防收锁）
  double[] deployedOverride;
- double ext = EXT, extTarget = -1;  // extTarget ≥ 0：按液压速度向它伸缩
+ double ext = EXT, extTarget = -1;  // extTarget ≥ 0：按 StrutExtender（游戏同一规则）向它伸缩
+ StrutExtender extender;
  double extFor(int i) { return LandingGearPose.extendable(kinds[i]) ? ext : 0.0; }
 
  // ---- 气动 ----
@@ -134,10 +135,19 @@ public class GearSimProbe {
   }
  }
 
- void controlTick() {
-  // 主线程 20 Hz：收放时序（地面防收锁 = 有轮子承重时不收）
+ boolean wantDownNow() {
+  // 地面防收锁 = 有轮子承重时不收
   boolean wow = last != null && last.contacts() > 0;
-  for (int i = 0; i < seq.length; i++) seq[i].step(3 * DT, !retractCmd || wow, kinds[i].retractable ? kinds[i].gearSeconds : 0);
+  return !seqActive || !retractCmd || wow;
+ }
+
+ void controlTick() {
+  // 主线程 20 Hz：收放时序；加长段没缩完不折叠
+  boolean down = wantDownNow();
+  for (int i = 0; i < seq.length; i++) {
+   boolean d = extender != null && LandingGearPose.extendable(kinds[i]) ? extender.holdDown(down) : down;
+   seq[i].step(3 * DT, d, kinds[i].retractable ? kinds[i].gearSeconds : 0);
+  }
  }
 
  double[] rollPitchDeg() {
@@ -147,10 +157,11 @@ public class GearSimProbe {
  }
 
  void tick() {
+  if (extTarget >= 0 && extender == null) { extender = new StrutExtender(); extender.set(ext); }
   if (step % 3 == 0) { if (seqActive) controlTick(); refresh(); }
-  if (extTarget >= 0 && ext != extTarget) {
-   double d = WheelTuning.STRUT_EXT_SPEED * DT;
-   ext = extTarget > ext ? Math.min(extTarget, ext + d) : Math.max(extTarget, ext - d);
+  if (extTarget >= 0) {
+   extender.step(DT, extTarget, wantDownNow(), seq[1].gear());
+   ext = extender.now();
   }
   for (int i = 0; i < specs.length; i++) {
    WheelSpec s = specs[i];
@@ -524,6 +535,29 @@ public class GearSimProbe {
    out("jack", "back", Math.abs(p.pos.y - y0));
    p.common("jack");
   }
+  // L'' 加长 3 格起飞后收起：先缩回 0 再折叠（折叠时加长必须为 0），收好后再放下：放到底才重新伸到 3 格
+  {
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.ext = 3.0;
+   p.placeAbove(1.5); p.vel = new WheelVec(0, 0, -45); p.refresh(); p.seqActive = true; p.vRef = 45; p.liftAtRef = 1.02;
+   p.extTarget = 3.0; p.retractCmd = true;
+   double extWhileFolding = 0, tStow = -1, tt = 0;
+   while (tt < 12) {
+    p.tick(); tt += DT;
+    if (p.seq[1].gear() < 1.0) extWhileFolding = Math.max(extWhileFolding, p.ext);
+    if (tStow < 0 && p.seq[1].gear() == 0 && p.seq[1].door() == 0) tStow = tt;
+   }
+   p.retractCmd = false;
+   double extWhileDeploying = 0; tt = 0; double tFull = -1;
+   while (tt < 14) {
+    p.tick(); tt += DT;
+    if (p.seq[1].gear() < 1.0) extWhileDeploying = Math.max(extWhileDeploying, p.ext);
+    if (tFull < 0 && p.ext >= 3.0) tFull = tt;
+   }
+   out("extstow", "extFolding", Math.max(extWhileFolding, extWhileDeploying));
+   out("extstow", "stowTime", tStow);
+   out("extstow", "redeploy", tFull);
+  }
   EXT = 0; TRACK_HALF = 2.0;
   // J 时序/汇总单元
   {
@@ -648,6 +682,9 @@ GATES = [
     ("jack", "back", "<=", 0.02, "收回 0 格后回到原高度"),
     ("jack", "lift", "<=", 0, "顶起/放低时轮子不离地"),
     ("jack", "pen", "<=", 0.0, "顶起/放低时机身不擦地"),
+    ("extstow", "extFolding", "<=", 0.0, "加长 3 格收起：先缩回 0 才折叠，放下锁定后才重新伸长（收好只占两格）"),
+    ("extstow", "stowTime", "range", (5.5, 7.0), "加长 3 格收起全程 = 缩回 2 s + 开门 0.6 + 收 3.0 + 关门 0.6 s"),
+    ("extstow", "redeploy", "range", (9.0, 11.0), "放下（开门 0.6 + 放 3.0）后再伸 3 格（6 s）"),
     ("seq", "upTime", "range", (4.1, 4.4), "收起全程 = 开门 0.6 + 收 3.0 + 关门 0.6 s"),
     ("seq", "doorMax", ">=", 1.0, "收放时舱门全开"),
     ("seq", "doorFirst", "<=", 0.0, "先开门再动支柱"),
@@ -660,7 +697,7 @@ GATES = [
 ]
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
-        "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
+        "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "StrutExtender",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver"]
 
 

@@ -3,11 +3,11 @@
  "models": {
   "nose": {
    "bones": 16,
-   "cubes": 56
+   "cubes": 64
   },
   "main": {
    "bones": 14,
-   "cubes": 63
+   "cubes": 71
   },
   "tail": {
    "bones": 6,

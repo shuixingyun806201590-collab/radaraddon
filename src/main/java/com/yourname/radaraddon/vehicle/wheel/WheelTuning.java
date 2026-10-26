@@ -62,6 +62,8 @@ public final class WheelTuning {
 	/** 支柱加长：最多 3 格（m），液压伸缩速度 0.5 m/s（停在地上调长短会把飞机平稳顶起/放低，不弹）。 */
 	public static final double STRUT_EXT_MAX = 3.0;
 	public static final double STRUT_EXT_SPEED = 0.5;
+	/** 收起前加长段先缩回 0 的速度（m/s，空中无载）：3 格 2 s。 */
+	public static final double STRUT_STOW_SPEED = 1.5;
 	/** 起落架放下程度低于此值 = 收起，不再产生任何地面力。 */
 	public static final double STOWED_BELOW = 0.02;
 	/** 低于此速度且在刹车（≥0.5）、没有动力 → 驻车锚点。 */

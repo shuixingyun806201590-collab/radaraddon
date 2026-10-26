@@ -139,6 +139,7 @@ def check_frame(mdl, p, allowed):
     n = len(ob)
     # 粗筛：包围球
     rad = [math.sqrt(sum(h * h for h in o[3])) for o in ob]
+    collapsed = [G.bone_scale_y(c["bone"], p) < 1e-3 for c in mdl.cubes]
     adj = [[] for _ in range(n)]
     clashes = []
     for i in range(n):
@@ -148,6 +149,11 @@ def check_frame(mdl, p, allowed):
                 continue
             dep = sat_depth(ob[i], ob[j])
             pi, pj = part(mdl, i), part(mdl, j)
+            if collapsed[i] or collapsed[j]:  # 缩放到 1e-4 的加长段 = 不存在（只保留连通）
+                if dep > -TOUCH:
+                    adj[i].append(j)
+                    adj[j].append(i)
+                continue
             # 连接只认同一部件内部、或真实机构关节（ALLOWED）；碰到舱门/别的零件不算挂上
             if dep > -TOUCH and (pi == pj or frozenset((pi, pj)) in allowed):
                 adj[i].append(j)
@@ -192,9 +198,12 @@ def timeline(kind, fps=60, ext=0.0):
     frames = []
     total = 16.5
     steer_max = math.radians(60 if kind == "nose" else 30) if kind != "main" else 0.0
+    st.ext = max(ext, 0.0)  # 开始时已伸到设定格数
     while t <= total:
         want_down = not (1.5 <= t < 3.0 or 3.4 <= t < 7.0)  # 3.0–3.4 s 收到一半又改放下（反向）
-        G.seq_step(st, dt, want_down, gs if k["retract"] else 0.0)
+        tgt = ext if ext >= 0 else (3.0 if 12.5 <= t < 14.5 else 0.0)  # 负数 = 滑行中液压伸到 3 格再缩回
+        st.ext = G.ext_step(st.ext, dt, tgt if G.ext_ok(kind) else 0.0, want_down, st.gear)
+        G.seq_step(st, dt, G.ext_hold_down(st.ext, want_down), gs if k["retract"] else 0.0)
         steer = 0.0
         if t < 1.5 or 11.0 <= t < 12.5:
             target = sag * (1 + 0.8 * math.sin(2 * math.pi * t / 1.3) ** 2)
@@ -208,10 +217,7 @@ def timeline(kind, fps=60, ext=0.0):
             target = min(target, 3.0 * (t - 11.0))
         st.comp = G.smooth_toward(st.comp, target, dt)
         spin += (8.0 if on_ground else 0.0) / k["radius"] * dt
-        e = ext
-        if ext < 0:  # 负数 = 加长随时间变：滑行段从 0 液压伸到 3 格（0.5 格/秒）再缩回
-            e = 0.0 if t < 12.5 else min(3.0, 0.5 * (t - 12.5)) if t < 14.5 else max(0.0, 1.0 - 0.5 * (t - 14.5))
-        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin, e)))
+        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin, st.ext)))
         t += dt
     return frames
 
@@ -264,6 +270,44 @@ def check_replays(path, problems, stats):
             stats[f"replay:{name}:{kind}"] = {"frames": len(seq), "maxStepVsLimit": round(worst, 3)}
 
 
+KNEE_UP = 1.5
+
+
+def stow_check(kind, ext, fps=60):
+    """加长 ext 格停在放下位，给收起指令 10 s：折叠时加长必须已是 0；收好后整套（舱体之外的件）只在本格 + 收起方向相邻一格里。"""
+    k = G.KINDS[kind]
+    mdl = G.build(kind)
+    st = G.SeqState(kind)
+    st.ext = ext
+    st.comp = 0.0
+    dt = 1.0 / fps
+    probs, t = [], 0.0
+    worst_ext = 0.0
+    while t < 10.0:
+        st.ext = G.ext_step(st.ext, dt, ext, False, st.gear)
+        G.seq_step(st, dt, G.ext_hold_down(st.ext, False), G.gear_seconds(kind))
+        if st.gear < 1.0:
+            worst_ext = max(worst_ext, st.ext)
+        t += dt
+    if worst_ext > 0:
+        probs.append(f"{kind}+{ext} 收起：折叠时加长还剩 {worst_ext:.2f} 格")
+    if st.gear > 0 or st.door > 0:
+        probs.append(f"{kind}+{ext} 收起：10 s 没收好（gear {st.gear:.2f}）")
+    p = G.pose(kind, st.gear, st.door, 0.0, 0.0, 0.0, st.ext)
+    zlo, zhi = (-24.0, 8.0) if k["fold"] > 0 else (-8.0, 24.0)
+    out = []
+    for i, o in enumerate(obbs(mdl, p)):
+        bone = mdl.cubes[i]["bone"]
+        if bone == "bay":
+            continue
+        # 扭力臂膝部收起时朝上（压缩 6 px 后张开），允许探进上方机身方块 ≤ KNEE_UP px（被不透明方块遮住）
+        ytop = 16.0 + (KNEE_UP if bone in ("link_upper", "link_lower") else 0.0)
+        out += [q for q in corners(o) if not (-8.0 - 1e-6 <= q[0] <= 8.0 + 1e-6 and -1e-6 <= q[1] <= ytop + 1e-6 and zlo - 1e-6 <= q[2] <= zhi + 1e-6)]
+    if out:
+        probs.append(f"{kind}+{ext} 收起后超出两格：{len(out)} 个顶点，例 {[round(v, 2) for v in out[0]]}")
+    return probs
+
+
 def run(verbose=False, kinds=None):
     problems = []
     stats = {}
@@ -272,6 +316,10 @@ def run(verbose=False, kinds=None):
         cases.append((kind, 0.0))
         if G.ext_ok(kind):
             cases += [(kind, 1.5), (kind, 3.0), (kind, -1.0)]  # 加长 1.5 / 3 格；-1 = 滑行中液压伸缩
+    for kind in kinds or G.KINDS:
+        if G.ext_ok(kind):
+            for e in (0.0, 1.0, 3.0):
+                problems += stow_check(kind, e)
     for kind, ext in cases:
         mdl = G.build(kind)
         allowed = G.allowed_contacts(kind)

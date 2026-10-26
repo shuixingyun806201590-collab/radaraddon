@@ -118,6 +118,13 @@ def main():
     check(m and abs(float(m.group(1)) * 16 - G.KINDS["flat"]["t_y"]) < 1e-9, "FLAT_GEAR anchorY × 16 == geometry t_y (half slab)")
     # Java 与 Python 姿态逐值一致（编译纯 Java 的 LandingGearPose + WheelKind 跑一遍网格）
     check(java_pose_parity(G), "LandingGearPose.java == geometry.pose on a 4×6×4×3×3 grid (all bones incl. twist + strut extension, |Δ| < 1e-9)")
+    tun = (SRC / "vehicle/wheel/WheelTuning.java").read_text(encoding="utf-8")
+    for name, v in (("STRUT_EXT_SPEED", G.EXT_SPEED), ("STRUT_STOW_SPEED", G.EXT_STOW_SPEED)):
+        m = re.search(r"\b" + name + r"\s*=\s*([\d.]+)", tun)
+        check(m and abs(float(m.group(1)) - v) < 1e-9, f"WheelTuning.{name} == geometry.py ({v})")
+    be = (SRC / "vehicle/wheel/WheelBlockEntityBase.java").read_text(encoding="utf-8")
+    check("sequencer.step(TICK, ext.holdDown(down)" in be and "dispExtender.holdDown(wantDown)" in be,
+          "server + client sequencer wait for the extension to collapse before folding (StrutExtender.holdDown)")
     html = (ART / "preview/index.html").read_text(encoding="utf-8")
     check("function pose(" in html and "p.lever" in html and "p.twist_deg" in html and "k.actMin" in html and "smoothComp" in html and "B.ext.scale.y" in html and "p.lower" in html,
           "preview uses the same pose formula, sequencer and smoothing")
@@ -152,9 +159,10 @@ def main():
                     L = kk["travel"] * G.PX - G.shrink_px(k, g) + e * G.PX
                     err = max(err, abs(hub[1] - (G.t_y(k) - L * math.cos(a))), abs(hub[2] + L * math.sin(a)))
             check(err < 1e-6, f"{k}: extended strut puts the hub (ext + travel − x) below the anchor, also mid-fold (err {err:.2e} px)")
-            p = G.pose(k, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0)
-            hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
-            check(abs(hub[2]) + rpx * 1.083 <= 24.0 + 3 * G.PX, f"{k}: stowed 3-block strut needs ≤ 4 cells (|z| + r = {abs(hub[2]) + rpx * 1.083:.1f})")
+            sys.path.insert(0, str(ART))
+            import animcheck as _A
+            probs = [q for e in (1.0, 3.0) for q in _A.stow_check(k, e)]
+            check(not probs, f"{k}: retracting from 1/3-block extension collapses it first, stowed gear stays in 2 cells " + "; ".join(probs))
         if kk["retract"]:
             # 收放途中：画面轮心 = 物理用的折叠角 + 缩短量（WheelVehicleSolver 同式）
             err = 0.0
@@ -188,7 +196,7 @@ def main():
         # 扭力臂接得上
         if k != "tail":
             L = kk["link_len"]
-            lz = kk["link_side"] * G.LINK_Z
+            lz = kk["link_side"] * G.link_z(k)
             lt = G.link_top_y(k)
             gap = 0.0
             for frac in (0.0, 0.2, kk["sag"], 0.4, G.MAX_VIS_COMP):

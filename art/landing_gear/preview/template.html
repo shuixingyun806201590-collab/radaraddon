@@ -87,7 +87,7 @@ footer { margin-top: 14px; }
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="30"><output id="compOut"></output></div>
       <div class="field"><label for="steer">前轮转向</label><input type="range" id="steer" min="-100" max="100" value="0"><output id="steerOut"></output></div>
       <div class="field"><label for="speed">地速</label><input type="range" id="speed" min="0" max="40" value="4"><output id="speedOut"></output></div>
-      <p class="note">支柱加长：前/主起落架可把机身多撑高 0–3 格（游戏里空手右键循环，液压 0.5 格/s）；加长后收起要往后/前多空 ext 格。收起：（舱门已开）支柱折叠并缩短 → 关舱门 0.6 s。放下：开舱门 0.6 s → 支柱放下，舱门保持打开（主轮门向下外翻，前轮门向上内翻贴侧墙）。没放到底时前轮回中。机轮着地时收起指令无效（地面防收锁）。</p>
+      <p class="note">支柱加长：前/主起落架可把机身多撑高 0–3 格（游戏里空手右键循环，液压 0.5 格/s）。收起时先把加长段缩回（1.5 格/s）再折叠，收好永远只占本格 + 相邻一格；放下锁定后再伸回设定长度。收起：（舱门已开）支柱折叠并缩短 → 关舱门 0.6 s。放下：开舱门 0.6 s → 支柱放下，舱门保持打开（主轮门向下外翻，前轮门向上内翻贴侧墙）。没放到底时前轮回中。机轮着地时收起指令无效（地面防收锁）。</p>
     </section>
 
     <section class="group" id="replayPanel" hidden>
@@ -255,11 +255,9 @@ function showKind(kind) {
   const fold = DATA.kinds[kind].params.fold;
   const hh = DATA.kinds[kind].params.slab ? 0.5 : 1;  // 半砖：相邻格也是下半砖（薄翼）
   benchCells = [];
-  for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0], [0, -2], [0, 2], [0, -3], [0, 3], [0, -4], [0, 4]]) {
+  for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
     const cell = new THREE.Mesh(new THREE.BoxGeometry(1, hh, 1), hullMat);
     cell.position.set(dx, hh / 2, dz); bench.add(cell);
-    cell.userData.far = Math.abs(dz) >= 2 ? Math.abs(dz) - 1 : 0;  // 加长后收起要多占的格
-    cell.userData.side = Math.abs(dz) < 2 || Math.sign(dz) === -fold ? 0 : 1;   // 只在收起方向多加格
     benchCells.push(cell);
   }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
@@ -394,19 +392,22 @@ function updateBench(dt) {
   const kind = shown.kind, p = DATA.kinds[kind].params;
   if (benchState.cycle) {
     benchState.cycleT += dt;
-    const c = DATA.kinds[kind].cycle;
+    const xe = p.ext_ok ? document.getElementById("ext").value / 10 : 0;   // 加长时多出缩回 / 再伸长的时间
+    const c = DATA.kinds[kind].cycle + xe / 1.5 + xe / 0.5;
     if (benchState.cycleT > c) benchState.cycleT = 0;
-    benchState.wantDown = !(benchState.cycleT >= 0.5 && benchState.cycleT < DATA.kinds[kind].upUntil);
+    benchState.wantDown = !(benchState.cycleT >= 0.5 && benchState.cycleT < DATA.kinds[kind].upUntil + xe / 1.5);
   }
-  seqStep(benchState, dt, benchState.wantDown, p.retract ? GEAR_SEC[kind] : 0);
+  // 支柱加长（StrutExtender 同式）：放下锁定才伸到目标（0.5 格/s）；要收起先快缩回 0（1.5 格/s），缩完才折叠
+  const extT = p.ext_ok ? document.getElementById("ext").value / 10 : 0;
+  const goal = benchState.wantDown && benchState.gear >= 1 ? extT : 0;
+  const ed = (benchState.wantDown ? 0.5 : 1.5) * dt;
+  benchState.ext = goal > benchState.ext ? Math.min(goal, benchState.ext + ed) : Math.max(goal, benchState.ext - ed);
+  seqStep(benchState, dt, benchState.wantDown || benchState.ext > 0, p.retract ? GEAR_SEC[kind] : 0);
   const want = document.getElementById("comp").value / 100 * p.travel * (benchState.gear >= 1 ? 1 : 0);
   benchState.comp = smoothComp(benchState.comp, want, dt);
   const comp = benchState.comp;
-  const extT = p.ext_ok ? document.getElementById("ext").value / 10 : 0;   // 液压 0.5 格/s（与游戏同速）
-  benchState.ext = extT > benchState.ext ? Math.min(extT, benchState.ext + 0.5 * dt) : Math.max(extT, benchState.ext - 0.5 * dt);
   const ext = benchState.ext;
   if (benchGround) benchGround.position.y = benchGround.userData.y0 - ext;
-  for (const c of benchCells) c.visible = c.userData.side === 0 && (c.userData.far === 0 || c.userData.far <= Math.ceil(ext - 1e-6));
   const steer = document.getElementById("steer").value / 100 * (kind === "nose" ? 60 : 30) * Math.PI / 180;
   const v = +document.getElementById("speed").value;
   shown.spin += v / p.radius * dt * (benchState.gear >= 1 ? 1 : 0);

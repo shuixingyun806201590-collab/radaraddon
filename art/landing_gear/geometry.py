@@ -18,9 +18,11 @@ T_Y = 8.0
 #   ox：舱底开口半宽（舱门铰链所在 x）；shrink：收起时支柱缩短量 px（收进相邻一格不出第二格）
 KINDS = {
     "nose": {"radius": 0.35, "travel": 1.3, "sag": 0.30, "fold": 1.0, "link_side": -1.0, "link_len": 7.5, "retract": True,
-             "ox": 6.75, "shrink": 6.0, "cyl_bottom": 0.6, "door_dir": -1.0, "door_deg": 90.0},
+             "ox": 6.75, "shrink": 6.0, "cyl_bottom": 0.6, "door_dir": -1.0, "door_deg": 90.0,
+             "wheel_x": 4.0, "cyl_r": 1.9, "rod_r": 1.35, "link_z": 2.9},
     "main": {"radius": 0.45, "travel": 1.2, "sag": 0.30, "fold": -1.0, "link_side": 1.0, "link_len": 7.0, "retract": True,
-             "ox": 6.6, "shrink": 6.0, "cyl_bottom": 0.8, "door_dir": 1.0, "door_deg": 95.0},
+             "ox": 6.6, "shrink": 6.0, "cyl_bottom": 0.8, "door_dir": 1.0, "door_deg": 95.0,
+             "wheel_x": 4.3, "cyl_r": 2.2, "rod_r": 1.5, "link_z": 3.0},
     "tail": {"radius": 0.25, "travel": 1.1, "sag": 0.30, "fold": 0.0, "link_side": 1.0, "link_len": 5.0, "retract": False,
              "ox": 3.4, "shrink": 0.0, "cyl_bottom": 5.5, "door_dir": 1.0, "door_deg": 0.0},
     # 半砖平收主轮：方块只占下半格（铰点 y 4），支柱向后折 90° 同时绕自身轴转 90°，双轮平躺上下叠进半砖厚度
@@ -45,7 +47,14 @@ CYL_TOP = 12.1
 LINK_ABOVE_RING, LINK_ABOVE_HUB = 1.25, 0.0
 # 显示上减震最多压到行程的 50%（着陆峰值约 46%；再往上是限位块区，只在坠毁级冲击出现）
 MAX_VIS_COMP = 0.5
-LINK_Z = 2.2  # 扭力臂所在平面离支柱轴线的距离
+LINK_Z = 2.2  # 扭力臂所在平面离支柱轴线的距离（半砖；前/主见 KINDS link_z，外筒加粗后外移）
+# 加长段：撑杆铰点在耳轴下 EXT_DROP px（耳轴铰座伸到 2.12 px 半径，这以下才能加粗）；撑杆半宽 EXT_R，加强筋到 EXT_RIB
+EXT_DROP, EXT_R, EXT_RIB = 2.2, 2.6, 2.9
+NECK_R = 1.85  # 耳轴下的颈部（在铰座之间，< 1.9）
+
+
+def link_z(kind):
+    return KINDS[kind].get("link_z", LINK_Z)
 INSET = 0.25  # 舱体外壳内缩，避免和相邻机身方块的面 z-fighting
 
 # 材质 → 贴图格（64×64，4×4 格，每格 16×16）
@@ -254,37 +263,50 @@ def build(kind):
     mdl.box("leg", [-2.4, T_Y - 1.0, -1.0], [2.4, T_Y + 1.0, 1.0], strut)  # 耳轴（两端插进铰座）
     lz = -fold * LEVER
     mdl.box("leg", [-0.6, T_Y - 0.6, min(-fold * 1.75, lz - fold * 0.6)], [0.6, T_Y + 0.6, max(-fold * 1.75, lz - fold * 0.6)], mats("dark"))  # 收放杠杆
-    # 加长撑杆：一节 16 px 的管，按加长格数沿 Y 缩放（0 = 没有）；下面整套油气柱（lower）随之下移
-    mdl.bone("ext", "leg", [0, T_Y, 0])
-    mdl.box("ext", [-1.8, T_Y - 16.0, -1.8], [1.8, T_Y, 1.8], mats("strut"))  # 比外筒粗、比铰座间距细
+    # 颈部：耳轴下到加长段铰点（在铰座之间，细）
+    pe = T_Y - EXT_DROP
+    mdl.box("leg", [-NECK_R, pe, -NECK_R], [NECK_R, T_Y - 1.0, NECK_R], strut)
+    # 加长撑杆（主承力筒）：一节 16 px 的粗方管 + 四面加强筋，按加长格数沿 Y 缩放（0 = 没有）；下面整套油气柱（lower）随之下移
+    mdl.bone("ext", "leg", [0, pe, 0])
+    mdl.box("ext", [-EXT_R, pe - 16.0, -EXT_R], [EXT_R, pe, EXT_R], strut)
+    mdl.sym("ext", [EXT_R, pe - 16.0, -0.6], [EXT_RIB, pe, 0.6], mats("dark"))
+    for zs in (-1.0, 1.0):
+        mdl.box("ext", [-0.6, pe - 16.0, min(zs * EXT_R, zs * EXT_RIB)], [0.6, pe, max(zs * EXT_R, zs * EXT_RIB)], mats("dark"))
+    # 上下法兰（随加长缩放；不加长时没有——收起只在加长为 0 时发生，粗法兰不会扫到前轮舱门）
+    mdl.box("ext", [-EXT_RIB - 0.2, pe - 16.0, -EXT_RIB - 0.2], [EXT_RIB + 0.2, pe - 15.0, EXT_RIB + 0.2], mats("dark"))
+    mdl.box("ext", [-EXT_RIB - 0.2, pe - 1.0, -EXT_RIB - 0.2], [EXT_RIB + 0.2, pe, EXT_RIB + 0.2], mats("dark"))
+    cr, rr, lzk = k["cyl_r"], k["rod_r"], link_z(kind)
     mdl.bone("lower", "leg", [0, T_Y, 0])
-    mdl.box("lower", [-1.75, cb, -1.75], [1.75, CYL_TOP, 1.75], strut)  # 外筒
-    mdl.box("lower", [-2.0, cb - 0.5, -2.0], [2.0, cb + 0.5, 2.0], mats("dark"))  # 筒底环
+    # 外筒：下段粗（cyl_r，加长时插进撑杆下口），上段在铰座之间要细（1.75）
+    mdl.box("lower", [-cr, cb, -cr], [cr, pe, cr], strut)
+    mdl.box("lower", [-1.75, pe, -1.75], [1.75, CYL_TOP, 1.75], strut)
+    mdl.box("lower", [-cr - 0.3, cb - 0.5, -cr - 0.3], [cr + 0.3, cb + 0.5, cr + 0.3], mats("dark"))  # 筒底环
     mdl.box("lower", [-1.75, CYL_TOP, -1.75], [1.75, CYL_TOP + 0.4, 1.75], mats("dark"))  # 筒顶盖
     if kind == "main":
-        mdl.box("lower", [-0.4, cb + 0.5, -3.0], [0.4, 6.0, -1.75], mats("link"))  # 前撑板
-        mdl.box("lower", [-1.0, 3.0, 1.75], [1.0, 3.6, 2.15], mats("pipe"))  # 刹车油管卡箍（后侧）
+        mdl.box("lower", [-0.4, cb + 0.5, -cr - 1.25], [0.4, pe - 1.2, -cr], mats("link"))  # 前撑板
+        mdl.box("lower", [-1.0, 3.0, cr], [1.0, 3.6, cr + 0.4], mats("pipe"))  # 刹车油管卡箍（后侧）
         # 扭力臂上接耳（外筒侧面）
-        mdl.box("lower", [-0.5, lt - 0.5, min(side * 1.75, side * 2.65)], [0.5, lt + 0.5, max(side * 1.75, side * 2.65)], mats("dark"))
+        mdl.box("lower", [-0.5, lt - 0.5, min(side * cr, side * (lzk + 0.45))], [0.5, lt + 0.5, max(side * cr, side * (lzk + 0.45))], mats("dark"))
     # 活塞杆
     mdl.bone("piston", "lower", [0, hy, 0])
     rod_top = cb + 1.0  # 全伸长时仍插在外筒里 1 px；最大压缩时杆顶仍低于筒顶
-    mdl.box("piston", [-1.1, hy + 0.5, -1.1], [1.1, rod_top, 1.1], mats("chrome"))
-    lz = side * LINK_Z
+    mdl.box("piston", [-rr, hy + 0.5, -rr], [rr, rod_top, rr], mats("chrome"))
+    lz = side * lzk
+    wx = k["wheel_x"]
     if kind == "main":
-        mdl.box("piston", [-1.6, hy - 1.0, -1.6], [1.6, hy + 0.8, 1.6], strut)  # 轮轴座
-        mdl.box("piston", [-5.3, hy - 0.6, -0.6], [5.3, hy + 0.6, 0.6], mats("dark"))  # 轮轴
-        mdl.box("piston", [-0.5, hy - 0.5, min(side * 1.6, side * 2.65)], [0.5, hy + 0.5, max(side * 1.6, side * 2.65)], mats("dark"))  # 下接耳
+        mdl.box("piston", [-2.0, hy - 1.0, -2.0], [2.0, hy + 0.8, 2.0], strut)  # 轮轴座
+        mdl.box("piston", [-wx - 1.5, hy - 0.6, -0.6], [wx + 1.5, hy + 0.6, 0.6], mats("dark"))  # 轮轴
+        mdl.box("piston", [-0.5, hy - 0.5, min(side * 2.0, side * (lzk + 0.45))], [0.5, hy + 0.5, max(side * 2.0, side * (lzk + 0.45))], mats("dark"))  # 下接耳
         wheel_parent, low_parent, up_parent = "piston", "piston", "lower"
     else:
         # 前轮：转向套（随转向转）在外筒下端，带上接耳
         mdl.bone("collar", "lower", [0, lt, 0])
-        mdl.box("collar", [-2.1, lt - 0.5, -2.1], [2.1, lt + 0.5, 2.1], mats("stripe"))
-        mdl.box("collar", [-0.5, lt - 0.5, min(side * 2.1, side * 2.65)], [0.5, lt + 0.5, max(side * 2.1, side * 2.65)], mats("dark"))
+        mdl.box("collar", [-cr - 0.45, lt - 0.5, -cr - 0.45], [cr + 0.45, lt + 0.5, cr + 0.45], mats("stripe"))
+        mdl.box("collar", [-0.5, lt - 0.5, min(side * (cr + 0.45), side * (lzk + 0.45))], [0.5, lt + 0.5, max(side * (cr + 0.45), side * (lzk + 0.45))], mats("dark"))
         mdl.bone("steer", "piston", [0, hy, 0])
-        mdl.box("steer", [-1.5, hy - 0.8, -1.5], [1.5, hy + 0.8, 1.5], strut)
-        mdl.box("steer", [-4.5, hy - 0.5, -0.5], [4.5, hy + 0.5, 0.5], mats("dark"))  # 轮轴
-        mdl.box("steer", [-0.5, hy - 0.5, min(side * 1.5, side * 2.65)], [0.5, hy + 0.5, max(side * 1.5, side * 2.65)], mats("dark"))  # 下接耳
+        mdl.box("steer", [-1.8, hy - 0.8, -1.8], [1.8, hy + 0.8, 1.8], strut)
+        mdl.box("steer", [-wx - 1.0, hy - 0.5, -0.5], [wx + 1.0, hy + 0.5, 0.5], mats("dark"))  # 轮轴
+        mdl.box("steer", [-0.5, hy - 0.5, min(side * 1.8, side * (lzk + 0.45))], [0.5, hy + 0.5, max(side * 1.8, side * (lzk + 0.45))], mats("dark"))  # 下接耳
         wheel_parent, low_parent, up_parent = "steer", "steer", "collar"
     # 扭力臂
     mdl.bone("link_upper", up_parent, [0, lt, lz])
@@ -296,11 +318,11 @@ def build(kind):
     add_actuator(mdl, kind, 0.7, 0.35)
     # 机轮（在支柱外侧，最大压缩时也碰不到外筒）
     if kind == "main":
-        for name, cx in (("wheel_l", -3.8), ("wheel_r", 3.8)):
+        for name, cx in (("wheel_l", -wx), ("wheel_r", wx)):
             mdl.bone(name, wheel_parent, [cx, hy, 0])
             add_wheel(mdl, name, cx, hy, 2.4, r, 1 if cx > 0 else -1)
     else:
-        for name, cx in (("wheel_l", -3.5), ("wheel_r", 3.5)):
+        for name, cx in (("wheel_l", -wx), ("wheel_r", wx)):
             mdl.bone(name, wheel_parent, [cx, hy, 0])
             add_wheel(mdl, name, cx, hy, 1.8, r, 1 if cx > 0 else -1)
     return mdl
@@ -538,6 +560,19 @@ class SeqState:
 
 
 DOOR_SECONDS = 0.6
+EXT_SPEED, EXT_STOW_SPEED = 0.5, 1.5  # WheelTuning.STRUT_EXT_SPEED / STRUT_STOW_SPEED
+
+
+def ext_step(now, dt, target, want_down, gear):
+    """支柱加长（StrutExtender.step 同式）：放下锁定才伸到目标；要收起先快缩回 0。"""
+    goal = min(max(target, 0.0), 3.0) if want_down and gear >= 1.0 else 0.0
+    d = (EXT_SPEED if want_down else EXT_STOW_SPEED) * dt
+    return min(goal, now + d) if goal > now else max(goal, now - d)
+
+
+def ext_hold_down(now, want_down):
+    """StrutExtender.holdDown：加长段没缩完不许折叠。"""
+    return want_down or now > 0.0
 
 
 def seq_step(s, dt, want_down, gear_sec):

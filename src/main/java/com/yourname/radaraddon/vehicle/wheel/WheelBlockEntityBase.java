@@ -41,7 +41,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	protected double accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
 	/** 支柱加长：玩家设的目标格数（0..3）与液压限速后的当前值（m）。只有前/主起落架能加长。 */
 	protected int extTarget;
-	protected double extNow, dispExt, prevExt;
+	protected final StrutExtender ext = new StrutExtender(), dispExtender = new StrutExtender();
+	protected double prevExt;
 	private double sentExt;
 	protected final GearSequencer sequencer = new GearSequencer();
 	protected boolean wantDown = true;
@@ -94,7 +95,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		if (ship == null || id <= 0) {
 			unbind();
 			stepSequencer(kind, wantDownFromLocal(), true);
-			if (extMoving && Math.abs(extNow - sentExt) > 0.2) sendData();
+			if (extMoving && Math.abs(ext.now() - sentExt) > 0.2) sendData();
 			return;
 		}
 		if (id != boundShip) unbind();
@@ -133,7 +134,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 		double rpm = isOverStressed() ? 0.0 : getSpeed();
 		WheelCommand cmd = new WheelCommand(controls.brake(), controls.steer(), sequencer.gear(),
-				WheelTuning.driveSpeed(kind, rpm), accel, extNow);
+				WheelTuning.driveSpeed(kind, rpm), accel, ext.now());
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
 
@@ -143,7 +144,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			boolean idle = Math.abs(speedAlong) < 0.05 && !cmd.driving();
 			if (ground == null || !idle || ++idleTicks >= IDLE_RESAMPLE_TICKS) {
 				ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
-						kind.radius, kind.travel + extNow, System.nanoTime());
+						kind.radius, kind.travel + ext.now(), System.nanoTime());
 				idleTicks = 0;
 			}
 		}
@@ -152,14 +153,11 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		syncVisuals(ind, key);
 	}
 
-	/** 支柱加长按液压速度向目标靠（服务端）；返回是否还在动。 */
+	/** 支柱加长按液压速度向目标靠（服务端；要收起时先缩回 0，见 {@link StrutExtender}）；返回是否还在动。 */
 	private boolean stepExtension() {
-		double target = LandingGearPose.extendable(kind()) ? extTarget : 0.0;
-		if (extNow == target) return false;
-		double step = WheelTuning.STRUT_EXT_SPEED * TICK;
-		extNow = target > extNow ? Math.min(target, extNow + step) : Math.max(target, extNow - step);
-		setChanged();
-		return true;
+		boolean moving = ext.step(TICK, LandingGearPose.extendable(kind()) ? extTarget : 0.0, wantDown, sequencer.gear());
+		if (moving) setChanged();
+		return moving;
 	}
 
 	/** 不在船上（地面放着）：只按本方块前面的红石推进收放，方便摆放时看动画。 */
@@ -171,7 +169,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	private void stepSequencer(WheelKind kind, boolean down, boolean unbound) {
 		double before = sequencer.gear() + sequencer.door();
 		wantDown = down;
-		sequencer.step(TICK, down, kind.retractable ? kind.gearSeconds : 0.0);
+		sequencer.step(TICK, ext.holdDown(down), kind.retractable ? kind.gearSeconds : 0.0);  // 加长段缩完才折叠
 		if (sequencer.gear() + sequencer.door() != before) setChanged();
 		if (unbound && (sentWant != wantDown || Math.abs(sentGear - sequencer.gear()) > 0.2)) {
 			sentWant = wantDown;
@@ -221,7 +219,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		if (--syncCooldown > 0) return;
 		boolean changed = Math.abs(comp - sentComp) > 0.01 || Math.abs(steer - sentSteer) > 0.01
 				|| Math.abs(roll - sentRoll) > 0.3 || Math.abs(sequencer.gear() - sentGear) > 0.15 || sentWant != wantDown
-				|| Math.abs(extNow - sentExt) > 0.2;
+				|| Math.abs(ext.now() - sentExt) > 0.2;
 		if (!changed && ++heartbeat < SYNC_HEARTBEAT_TICKS) return;
 		heartbeat = 0;
 		syncCooldown = SYNC_MIN_TICKS;
@@ -230,7 +228,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		sentRoll = roll;
 		sentGear = sequencer.gear();
 		sentWant = wantDown;
-		sentExt = extNow;
+		sentExt = ext.now();
 		sendData();
 	}
 
@@ -241,15 +239,13 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 	private void clientTick() {
 		WheelKind kind = kind();
-		sequencer.step(TICK, wantDown, kind.retractable ? kind.gearSeconds : 0.0);
+		sequencer.step(TICK, dispExtender.holdDown(wantDown), kind.retractable ? kind.gearSeconds : 0.0);
 		prevComp = dispComp;
 		prevSteer = dispSteer;
 		prevSpin = spin;
-		prevExt = dispExt;
-		// 支柱加长：客户端按同一液压速度走向目标（同步包只纠偏）
-		double extGoal = LandingGearPose.extendable(kind) ? extTarget : 0.0;
-		double extStep = WheelTuning.STRUT_EXT_SPEED * TICK;
-		dispExt = extGoal > dispExt ? Math.min(extGoal, dispExt + extStep) : Math.max(extGoal, dispExt - extStep);
+		prevExt = dispExtender.now();
+		// 支柱加长：客户端按同一规则走（同步包只纠偏）
+		dispExtender.step(TICK, LandingGearPose.extendable(kind) ? extTarget : 0.0, wantDown, sequencer.gear());
 		double target = sequencer.gear() >= 1.0 ? visComp : 0.0;
 		if (target < dispComp) {
 			dispComp = Math.max(target, dispComp - VIS_EXTEND_SPEED * TICK);
@@ -282,7 +278,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	public double renderGear() { return sequencer.gear(); }
 
 	/** 渲染用：支柱加长（格，插值）。 */
-	public double renderExtension(float partial) { return prevExt + (dispExt - prevExt) * partial; }
+	public double renderExtension(float partial) { return prevExt + (dispExtender.now() - prevExt) * partial; }
 
 	public double renderDoor() { return sequencer.door(); }
 
@@ -325,7 +321,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		}
 		if (LandingGearPose.extendable(kind)) {
 			tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.wheel.goggle.ext",
-					extTarget, String.format(java.util.Locale.ROOT, "%.1f", extNow))));
+					extTarget, String.format(java.util.Locale.ROOT, "%.1f", ext.now()))));
 		}
 		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.wheel.goggle.faces")));
 		return true;
@@ -339,7 +335,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		tag.putDouble("WheelAccel", accel);
 		if (LandingGearPose.extendable(kind())) {
 			tag.putInt("StrutExt", extTarget);
-			tag.putDouble("StrutExtNow", extNow);
+			tag.putDouble("StrutExtNow", ext.now());
 		}
 		if (kind().retractable) {
 			tag.putDouble("GearPos", sequencer.gear());
@@ -364,9 +360,10 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		double en = tag.contains("StrutExtNow") ? tag.getDouble("StrutExtNow") : extTarget;
 		en = Double.isFinite(en) ? WheelTuning.clamp(en, 0.0, WheelTuning.STRUT_EXT_MAX) : extTarget;
 		if (!clientPacket) {
-			extNow = en;
-		} else if (!clientSynced || Math.abs(en - dispExt) > 0.5) {
-			dispExt = prevExt = en;  // 首包或差得多才对齐，平时客户端自己按液压速度走
+			ext.set(en);
+		} else if (!clientSynced || Math.abs(en - dispExtender.now()) > 0.5) {
+			dispExtender.set(en);
+			prevExt = dispExtender.now();  // 首包或差得多才对齐，平时客户端自己按液压速度走
 		}
 		if (tag.contains("GearPos")) {
 			double g = tag.getDouble("GearPos"), d = tag.contains("GearDoor") ? tag.getDouble("GearDoor") : 0.0;
