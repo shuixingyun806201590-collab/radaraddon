@@ -23,6 +23,7 @@ def tool(name):
 HARNESS = r'''
 package com.yourname.radaraddon.sensor;
 import com.yourname.radaraddon.radar.*;
+import com.yourname.radaraddon.guidance.EoGuidanceSupport;
 import java.util.*;
 public class AirborneRasterTest {
  static int n;static void check(boolean v,String m){n++;if(!v)throw new AssertionError(m);}
@@ -47,6 +48,13 @@ public class AirborneRasterTest {
   int small=AirborneScanRaster.frameTicks(20f,10f);
   check(small<full&&small>=AirborneScanRaster.MIN_FRAME_TICKS,"smaller volume faster, floored: "+small);
   check(AirborneScanRaster.frameTicks(10f,5f)==AirborneScanRaster.MIN_FRAME_TICKS,"floor 0.5 s");
+  // AR-1b query cadence: one kernel query every 10 ticks; a full frame is 4 queries (one per bar).
+  check(AirborneScanRaster.DWELL_TICKS==10,"query every 10 ticks");
+  int q=0;for(long t=0;t<full;t++)if(AirborneScanRaster.dwellStart(t))q++;
+  check(q==4,"full frame = 4 queries: "+q);
+  int qs=0;for(long t=0;t<small;t++)if(AirborneScanRaster.dwellStart(t))qs++;
+  check(qs==2,"+-20 x +-10 frame = 2 queries: "+qs);
+  for(long t=1;t<10;t++)check(!AirborneScanRaster.dwellStart(t),"no query between the 10-tick marks");
   check(AirborneScanRaster.frameTicks(60f,30f)>full,"taller volume slower");
   check(AirborneScanRaster.frameTicks(60f,20f)%AirborneScanRaster.DWELL_TICKS==0,"frame is whole dwells");
   // Every point of the volume is inside at least one dwell cell of one frame; no dwell sees the whole volume.
@@ -64,11 +72,15 @@ public class AirborneRasterTest {
   }
   float[] d0=AirborneScanRaster.dwell(0,60,20),d10=AirborneScanRaster.dwell(10,60,20);
   check(d0[2]>0&&d10[2]<d0[2],"bars step down: "+d0[2]+" -> "+d10[2]);
-  check(d0[0]<0&&AirborneScanRaster.dwell(8,60,20)[0]>0,"bar 0 sweeps left to right");
-  check(AirborneScanRaster.dwell(10,60,20)[0]>0&&AirborneScanRaster.dwell(18,60,20)[0]<0,"bar 1 sweeps back");
+  check(d0[1]>=60f,"a 10-tick query covers the whole bar the beam swept");
+  // The sweep line (client) still moves continuously inside a bar, zig-zag.
+  check(AirborneScanRaster.beamAt(0.5,60,20)[0]<-50&&AirborneScanRaster.beamAt(9.5,60,20)[0]>50,"bar 0 sweeps left to right");
+  check(AirborneScanRaster.beamAt(10.5,60,20)[0]>50&&AirborneScanRaster.beamAt(19.5,60,20)[0]<-50,"bar 1 sweeps back");
+  float prev=-999;boolean mono=true;for(double t=0;t<9.9;t+=0.25){float a2=AirborneScanRaster.beamAt(t,60,20)[0];if(a2<prev)mono=false;prev=a2;}
+  check(mono,"sweep line moves continuously (sub-tick)");
 
-  // 2. Real kernel: a fighter at az +40 el +12, 4 km. The dwell cell queries find it only when the beam is there.
-  SensorBody tgt=fighter(5,40,12,4000,0);
+  // 2. Real kernel: a fighter at az +40 el +16 (top bar), 4 km. The dwell cell queries find it only when the beam is there.
+  SensorBody tgt=fighter(5,40,16,4000,0);
   SensorBody other=fighter(6,-45,-15,3500,0);
   List<Long> seen=new ArrayList<>();int dwells=0;List<Long> lit=new ArrayList<>();
   for(long t=0;t<full;t++){
@@ -78,12 +90,13 @@ public class AirborneRasterTest {
    RadarSpan s=f.spanOf(5);
    // The kernel's pencil beam has a soft edge (beam shape), so "near the cell" is cell + 3 deg.
    float[] near=d.clone();near[1]+=3f;near[3]+=3f;
-   boolean in=AirborneScanRaster.covers(near,40,12);
+   boolean in=AirborneScanRaster.covers(near,40,16);
    if(s!=null&&s.pd>=0.28f){seen.add(t);check(in,"found only inside the beam cell (t="+t+")");}
    for(IlluminatePulse p:f.illuminates){if(p.targetId==5){lit.add(t);check(in,"RWR paint only when the beam passes (t="+t+")");}}
   }
   check(!seen.isEmpty(),"target found once per frame");
-  check(seen.size()<=3&&seen.size()<dwells/4,"not seen on every dwell: "+seen+" of "+dwells);
+  check(dwells==4,"4 queries per frame: "+dwells);
+  check(seen.size()==1,"found by exactly the one bar query that swept it: "+seen+" of "+dwells);
   check(!lit.isEmpty(),"target RWR painted once per frame (not dead)");
   check(lit.size()<dwells,"target RWR not lit on every dwell (not omni)");
   // Old behaviour for contrast: one full-volume query sees it at once.
@@ -153,6 +166,22 @@ public class AirborneRasterTest {
   check(EoHeadAimRules.radiated(List.of(3L),7L).equals(List.of(3L))&&EoHeadAimRules.fireControl(List.of(3L),7L).equals(List.of(3L)),"radar lock wins");
   check(EoHeadAimRules.fireControl(new ArrayList<>(),0L).isEmpty(),"no lock");
 
+  // 7b. AR-1b: a semi-active radar missile fired off the EO lock is guided by the EO track (pod + datalink).
+  EoGuidanceSupport.clear();
+  check(!EoGuidanceSupport.supports("ow",9L,100L,0),"no EO track: no support");
+  EoGuidanceSupport.publish("ow",9L,100L,50);
+  check(EoGuidanceSupport.supports("ow",9L,100L,60),"own SARH guided by the EO track");
+  check(EoGuidanceSupport.supports("ow",9L,0L,60),"launcher unknown: still supported");
+  check(!EoGuidanceSupport.supports("ow",9L,200L,60),"another aircraft's SARH cannot borrow it");
+  check(!EoGuidanceSupport.supports("nether",9L,100L,60),"other dimension");
+  check(!EoGuidanceSupport.supports("ow",8L,100L,60),"other target");
+  check(EoGuidanceSupport.supports("ow",9L,100L,50+EoGuidanceSupport.TTL_TICKS),"kept within TTL");
+  check(!EoGuidanceSupport.supports("ow",9L,100L,51+EoGuidanceSupport.TTL_TICKS),"EO lock gone: support expires (1 s)");
+  EoGuidanceSupport.publish("ow",9L,100L,200);EoGuidanceSupport.withdraw("ow",9L,100L);
+  check(!EoGuidanceSupport.supports("ow",9L,100L,201),"withdrawn on unlock");
+  // The EO track is not a radar emission: the radiated set (registry / RWR / datalink / STT) stays empty.
+  check(EoHeadAimRules.radiated(new ArrayList<>(),9L).isEmpty(),"target RWR: no lock / illumination from the EO track");
+
   // 8. Old saves: no AR-1 keys -> full volume, follow on.
   check(AirborneScanRaster.loadAzHalf(false,0f)==60f&&AirborneScanRaster.loadElHalf(false,0f)==20f,"old save: full volume");
   check(AirborneScanRaster.loadFollow(false,false),"old save scan_auto=false: lock-follow on");
@@ -216,6 +245,17 @@ def source_contracts():
     keys_body = body(htr, 'private static void tickRadarKeys(Minecraft mc) {')
     check('if (eoAim) com.yourname.radaraddon.client.hmd.EoHeadAimClient.press(mc, activeRadarPos);' in keys_body
           and keys_body.count('HudRadarScope.cueOrLock(mc, activeRadarPos);') == 1, '[src] F goes to EO only in head-aim')
+    # AR-1b: antenna-block commands are the pre-AR-1 ones (the shared antenna block is not changed by AR-1).
+    drive = body(be, 'public void driveAntenna(Level sl) {')
+    check('ant.commandSpin(RadarAntennaBlockEntity.PRI_AIRBORNE_TWS, worldPosition);' in drive
+          and 'ant.commandSector(RadarAntennaBlockEntity.PRI_AIRBORNE_SCR, scrScanAngle, (float) SCR_HALF_ANGLE, worldPosition);' in drive
+          and 'float hdg = scrScanAngle;' in drive, '[src] antenna commands unchanged from before AR-1')
+    seek = (SRC / 'guidance/aam/AamSeekerLogic.java').read_text(encoding='utf-8')
+    check('isStillIlluminated(level, shipId, missile)' in seek and 'EoGuidanceSupport.supports(' in seek,
+          '[src] SARH seeker accepts the EO track as its guidance source')
+    check('publishEoSupport(sl, own);' in body(be, 'private void tickEoLock(') and 'withdrawEoSupport(sl);' in be,
+          '[src] EO lock publishes / withdraws the SARH support')
+    check('EoGuidanceSupport' not in body(be, 'private void publishLocks('), '[src] EO support is not a radar lock')
     for lang in ('zh_cn', 'en_us'):
         text = (ROOT / f'src/main/resources/assets/radaraddon/lang/{lang}.json').read_text(encoding='utf-8')
         check('"key.radaraddon.hud_head_aim"' in text and '"key.radaraddon.hud_scan_up"' in text, f'[src] {lang} keys')
@@ -236,6 +276,8 @@ def main():
         for name in ('AirborneScanRaster', 'AirborneScanCue', 'AirborneTrackFile', 'AirborneTrackSlot',
                      'EoHeadAimRules'):
             shutil.copy(SRC / 'radar' / (name + '.java'), src / 'radar' / (name + '.java'))
+        (src / 'guidance').mkdir(parents=True)
+        shutil.copy(SRC / 'guidance/EoGuidanceSupport.java', src / 'guidance/EoGuidanceSupport.java')
         (src / 'sensor/AirborneRasterTest.java').write_text(HARNESS, encoding='utf-8')
         out = tmp / 'out'
         files = [str(p) for p in (tmp / 'src').rglob('*.java')]

@@ -786,7 +786,7 @@ public class RadarAddonMod {
    public static final RegistryObject<MenuType<AirborneFcrMenu>> AIRBORNE_FCR_MENU = MENUS.register(
       "airborne_fcr", () -> IForgeMenuType.create((windowId, inv, data) -> new AirborneFcrMenu(windowId, data.readBlockPos()))
    );
-   // VW-0 标准车轮（新增 ID，无 NBT）：VS 物理线程悬挂 + 轮胎 + 驱动，见 docs/ai/tasks/2026-10-26-vs-wheels-plan.md
+   // VW-0 标准车轮（ID 不变）：VS 物理线程悬挂 + 轮胎；VW-1 起为 Create 动能方块（转速驱动、红石刹车/转向），见 docs/ai/tasks/2026-10-26-landing-gear.md
    public static final RegistryObject<Block> STANDARD_WHEEL_BLOCK = BLOCKS.register(
       "standard_wheel", () -> new com.yourname.radaraddon.vehicle.wheel.StandardWheelBlock(
          Properties.of().mapColor(MapColor.COLOR_BLACK).strength(2.0F).sound(SoundType.METAL).noOcclusion()
@@ -799,6 +799,42 @@ public class RadarAddonMod {
       "standard_wheel",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.StandardWheelBlockEntity::new, new Block[]{(Block)STANDARD_WHEEL_BLOCK.get()}
+            )
+            .build(null)
+   );
+   // VW-1 起落架（新增 ID）：前/主/尾三种方块共用一个方块实体；Create 动能方块，见 docs/ai/tasks/2026-10-26-landing-gear.md
+   public static final RegistryObject<Block> LANDING_GEAR_NOSE_BLOCK = BLOCKS.register(
+      "landing_gear_nose", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.NOSE_GEAR
+      )
+   );
+   public static final RegistryObject<Block> LANDING_GEAR_MAIN_BLOCK = BLOCKS.register(
+      "landing_gear_main", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.MAIN_GEAR
+      )
+   );
+   public static final RegistryObject<Block> LANDING_GEAR_TAIL_BLOCK = BLOCKS.register(
+      "landing_gear_tail", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TAIL_WHEEL
+      )
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_NOSE_ITEM = ITEMS.register(
+      "landing_gear_nose", () -> new BlockItem((Block)LANDING_GEAR_NOSE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_MAIN_ITEM = ITEMS.register(
+      "landing_gear_main", () -> new BlockItem((Block)LANDING_GEAR_MAIN_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_TAIL_ITEM = ITEMS.register(
+      "landing_gear_tail", () -> new BlockItem((Block)LANDING_GEAR_TAIL_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity>> LANDING_GEAR_BE = BLOCK_ENTITIES.register(
+      "landing_gear",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity::new,
+               new Block[]{(Block)LANDING_GEAR_NOSE_BLOCK.get(), (Block)LANDING_GEAR_MAIN_BLOCK.get(), (Block)LANDING_GEAR_TAIL_BLOCK.get()}
             )
             .build(null)
    );

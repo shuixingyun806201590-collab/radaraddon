@@ -741,7 +741,7 @@ public class MissileGuidanceSystem {
                                 missile.getType().toShortString(), aamKind.name(),
                                 fmt(distNow),
                                 missile.getPersistentData().getInt("aam_out_cone"),
-                                AamSeekerLogic.isStillIlluminated(level, shipIdFinal),
+                                AamSeekerLogic.isStillIlluminated(level, shipIdFinal, missile),
                                 GuidanceMode.fromString(missile.getPersistentData()
                                         .getString("radaraddon_guidance")).shortLabel());
                     }

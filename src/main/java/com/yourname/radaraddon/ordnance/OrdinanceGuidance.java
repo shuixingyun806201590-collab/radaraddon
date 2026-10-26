@@ -75,7 +75,7 @@ public final class OrdinanceGuidance {
 		if (guide == OrdinanceKind.GUIDE_SARH) {
 			long sid = nbt.getLong("target_ship");
 			if (sid != 0L && missile.level() instanceof ServerLevel sl
-					&& !AamSeekerLogic.isStillIlluminated(sl, sid)) {
+					&& !AamSeekerLogic.isStillIlluminated(sl, sid, missile)) {
 				nbt.putBoolean(NBT_HOLD, true);
 			}
 		} else if (guide == OrdinanceKind.GUIDE_ARH) {

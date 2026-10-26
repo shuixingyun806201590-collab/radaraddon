@@ -855,13 +855,15 @@ public final class HudRadarScope {
                                    float alpha) {
         var w = feed.scan;
         float cAz = HmdSymbology.wrap180(w.volAzWorld - ownHdg);
-        long tick = mc.level != null ? mc.level.getGameTime() : 0L;
-        float[] d = AirborneScanRaster.dwell(tick + w.stagger, w.volAzHalf, w.volElHalf);
+        // Server queries every 10 ticks; the sweep line is interpolated per frame so it moves continuously.
+        double tick = (mc.level != null ? mc.level.getGameTime() : 0L) + mc.getFrameTime();
+        float[] beam = AirborneScanRaster.beamAt(tick + w.stagger, w.volAzHalf, w.volElHalf);
+        int bars = AirborneScanRaster.bars(w.volElHalf);
         int boxCol = HmdSymbology.withAlpha(w.following ? HmdSymbology.CUE : HmdSymbology.AMBER, alpha * 0.7f);
         int beamCol = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.85f);
         int x0 = azToX(L, cAz - w.volAzHalf, azHalf);
         int x1 = azToX(L, cAz + w.volAzHalf, azHalf);
-        int bx = azToX(L, cAz + d[7], azHalf);
+        int bx = azToX(L, cAz + beam[0], azHalf);
         if (viewMode == 0) {
             int y0 = elToY(L, w.volElWorld + w.volElHalf, elHalf);
             int y1 = elToY(L, w.volElWorld - w.volElHalf, elHalf);
@@ -869,9 +871,9 @@ public final class HudRadarScope {
             dashedH(g, x0, x1, y1, boxCol);
             dashedV(g, x0, y0, y1, boxCol);
             dashedV(g, x1, y0, y1, boxCol);
-            float barHalf = w.volElHalf / Math.max(1f, d[5]);
-            int by0 = elToY(L, w.volElWorld + d[2] + barHalf, elHalf);
-            int by1 = elToY(L, w.volElWorld + d[2] - barHalf, elHalf);
+            float barHalf = AirborneScanRaster.clampElHalf(w.volElHalf) / bars;
+            int by0 = elToY(L, w.volElWorld + beam[1] + barHalf, elHalf);
+            int by1 = elToY(L, w.volElWorld + beam[1] - barHalf, elHalf);
             g.fill(bx - 1, Math.min(by0, by1), bx + 2, Math.max(by0, by1) + 1, beamCol);
         } else {
             dashedV(g, x0, L.gy, L.gy + L.gh - 1, boxCol);
@@ -880,7 +882,7 @@ public final class HudRadarScope {
         }
         String vol = String.format("AZ±%.0f", w.userAzHalf);
         String vel = String.format("EL±%.0f", w.userElHalf);
-        String bar = String.format("B%d/%d%s", (int) d[4] + 1, (int) d[5], w.following ? " TRK" : "");
+        String bar = String.format("B%d/%d%s", (int) beam[2] + 1, bars, w.following ? " TRK" : "");
         int muted = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.6f);
         int tx = L.gx + 2;
         int ty = L.gy + 2;

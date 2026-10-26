@@ -1,9 +1,10 @@
-"""VW-0 标准车轮离线物理仿真（无 Minecraft / 无 VS）。
+"""VW-0/VW-1 标准车轮离线物理仿真（无 Minecraft / 无 VS）。
 
 编译生产代码 `vehicle/wheel/*`（纯 Java）+ 本文件内的 6 自由度刚体台架：
 - 物理 60 Hz 显式积分（与 VS 2.3 每子步收力后积分同形），地形条带 20 Hz 采样（与游戏主线程同频）；
 - 车体碰到地面时用罚函数接住，记"穿地深度"；
 - 场景：落地静置、起步/刹车、转弯/蛇行、过坎、楼梯坡爬坡/驻坡、3 m 跌落、20 m/s 过连续小坎，
+  驱动只来自 Create 转速（目标地速 + 加速度），刹车/转向来自红石（VW-1：删掉座椅 WASD 驾驶）；
   2 t / 10 t / 60 t 三种质量各跑一遍（自动标定后应同样不弹跳）。
 
 Run: python tools/ai/test_vs_wheel_sim.py [--jdk <JDK directory>] [--verbose]
@@ -25,7 +26,7 @@ public class WheelSimProbe {
  interface Terrain { double h(double x, double z); }
 
  static final double DT = 1.0 / 60.0;
- static final double R = WheelTuning.STD_RADIUS, TRAVEL = WheelTuning.STD_TRAVEL;
+ static final double R = WheelKind.STANDARD.radius, TRAVEL = WheelKind.STANDARD.travel;
 
  // ---- 车体 ----
  double mass, ix, iy, iz;
@@ -38,7 +39,10 @@ public class WheelSimProbe {
  WheelVehicleSolver solver = new WheelVehicleSolver();
  Terrain terrain;
  long step = 0;
- WheelInput input = WheelInput.NEUTRAL;
+ // Create 驱动（目标地速 m/s，NaN = 没接）+ 加速度；红石刹车 0..1 / 转向 −1..1
+ double driveSpeed = Double.NaN, accel = 0, brake = 0, steerIn = 0;
+ void drive(double v, double a) { driveSpeed = v; accel = a; brake = 0; }
+ void coast() { driveSpeed = Double.NaN; accel = 0; }
  WheelStepResult last;
  // 对照组：常见写法——脚下单点 20 Hz 刷新、固定刚度（按 10 t 调）、侧向/制动一步清零、无封顶
  boolean naive = false;
@@ -80,7 +84,8 @@ public class WheelSimProbe {
   for (int i = 0; i < anchors.length; i++) {
    WheelVec a = b.toWorld(anchors[i]);
    WheelGround g = WheelGround.sample(probe, a, fwd, b.pointVelocity(a).dot(fwd), R, TRAVEL, nanos());
-   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), R, TRAVEL, true, g, false, nanos());
+   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), WheelKind.STANDARD, g,
+     new WheelCommand(brake, steerIn, 1, driveSpeed, accel), nanos());
   }
  }
 
@@ -93,7 +98,9 @@ public class WheelSimProbe {
  void tick() {
   if (step % 3 == 0) refresh();
   WheelBodyState b = state();
-  WheelStepResult r = naive ? naiveStep(b) : solver.step(b, specs, input, DT, nanos());
+  if (!naive) for (int i = 0; i < specs.length; i++) { WheelSpec s = specs[i];
+   specs[i] = new WheelSpec(s.key(), s.anchorShip(), s.forwardShip(), s.kind(), s.ground(), new WheelCommand(brake, steerIn, 1, driveSpeed, accel), s.refreshNanos()); }
+  WheelStepResult r = naive ? naiveStep(b) : solver.step(b, specs, DT, nanos());
   last = r;
   WheelVec f = r.force(), t = r.torque();
   WheelVec contactF = f;
@@ -166,12 +173,12 @@ public class WheelSimProbe {
    WheelVec vc = b.pointVelocity(cp);
    double n = Math.max(0, k * x[i] - c * vc.y);
    double vl = vc.dot(fwd), vs = vc.dot(right);
-   double lon = input.throttle() > 0 ? mass * 4.0 * input.throttle() / 4 : (input.throttle() < 0 || Math.abs(vl) < 0.6 ? -me * vl / DT : 0);
+   double lon = !Double.isNaN(driveSpeed) && driveSpeed > vl ? mass * accel / 4 : (brake > 0 || Math.abs(vl) < 0.6 ? -me * vl / DT : 0);
    double lat = -me * vs / DT;
    WheelVec fi = new WheelVec(0, n, 0).add(fwd.mul(lon)).add(right.mul(lat));
    f = f.add(fi); t = t.add(cp.sub(b.com()).cross(fi));
   }
-  return new WheelStepResult(f, t, x, new double[4], new double[4], on, 0, 0, 0);
+  return new WheelStepResult(f, t, x, new double[4], new double[4], new double[4], on, 0, 0, 0);
  }
 
  void run(double seconds) { int n = (int) Math.round(seconds / DT); for (int i = 0; i < n; i++) tick(); }
@@ -224,14 +231,14 @@ public class WheelSimProbe {
    {
     WheelSimProbe p = new WheelSimProbe(m, 0, flat(), 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
     p.settle(); p.measure = true;
-    p.input = new WheelInput(1, 0, 0, false, "sim");
+    p.drive(WheelTuning.driveSpeed(WheelKind.STANDARD, 256), 4.0);
     double t15 = -1; double top = 0;
     for (int i = 0; i < 60 * 12; i++) { p.tick(); top = Math.max(top, p.speed()); if (t15 < 0 && p.speed() >= 15) t15 = i * DT; }
     out("accel_" + t, "t15", t15 < 0 ? 99 : t15); out("accel_" + t, "top", top);
     p.common("accel_" + t);
     WheelSimProbe b = p; b.maxPitchDeg = 0; b.liftoffs = 0; b.satSteps = 0; b.wheelSteps = 0; b.demand = 0; b.deliver = 0;
     double v0 = b.speed(); WheelVec start = b.pos;
-    b.input = new WheelInput(-1, 0, 0, false, "sim");
+    b.coast(); b.brake = 1; // 红石满刹，动力断开
     int guard = 0;
     while (b.speed() > 0.3 && guard++ < 60 * 20) b.tick();
     double dist = b.pos.sub(start).length();
@@ -243,7 +250,7 @@ public class WheelSimProbe {
     Terrain bump = (x, z) -> (z < -30 && z > -36) ? 63.5 : 63.0;
     WheelSimProbe p = new WheelSimProbe(m, 0, bump, 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
     p.settle(); p.vel = new WheelVec(0, 0, -10); p.measure = true;
-    p.input = new WheelInput(0.4, 0, 0, false, "sim");
+    p.drive(10, 2.0);
     p.run(5.0);
     out("bump_" + t, "vEnd", p.speed());
     p.common("bump_" + t);
@@ -255,7 +262,7 @@ public class WheelSimProbe {
     p.settle(); p.vel = new WheelVec(0, 0, -6); p.measure = true;
     double minV = 99;
     for (int i = 0; i < 60 * 6; i++) {
-     p.input = new WheelInput(WheelTuning.clamp((6 - p.speed()) * 0.5, -1, 1), 0, 0, false, "sim"); // 定速 6 m/s
+     p.drive(6, 4.0); // Create 定速 6 m/s
      p.tick(); if (-p.pos.z > 16 && -p.pos.z < 26) minV = Math.min(minV, p.speed()); }
     out("step1_" + t, "up", p.pos.y > 64.5 && -p.pos.z > 26 ? 1 : 0); out("step1_" + t, "minV", minV);
     p.common("step1_" + t);
@@ -264,7 +271,7 @@ public class WheelSimProbe {
    {
     WheelSimProbe p = new WheelSimProbe(m, 0, flat(), 63.0 + 0.5 + TRAVEL + 3.0 + 0.6);
     p.measure = true;
-    double restY = 63.0 + 0.5 + TRAVEL * (1 - WheelTuning.SAG_FRACTION) + 0.6;
+    double restY = 63.0 + 0.5 + TRAVEL * (1 - WheelKind.STANDARD.sag) + 0.6;
     boolean touched = false; double rebound = 0; int i = 0;
     for (; i < 60 * 6; i++) {
      p.tick();
@@ -280,7 +287,7 @@ public class WheelSimProbe {
    WheelSimProbe p = new WheelSimProbe(10000, 0, flat(), 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
    p.settle(); p.vel = new WheelVec(0, 0, -10); p.measure = true;
    double y0 = p.yaw(), turned = 0, prev = y0;
-   p.input = new WheelInput(0.3, 1, 0, false, "sim");
+   p.drive(10, 2.0); p.steerIn = 1;
    for (int i = 0; i < 360; i++) { p.tick(); double y = p.yaw(); double d = y - prev; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; turned += d; prev = y; }
    out("turn", "turned", Math.abs(turned)); out("turn", "latG", p.maxLatG);
    p.common("turn");
@@ -289,7 +296,8 @@ public class WheelSimProbe {
   {
    WheelSimProbe p = new WheelSimProbe(10000, 0, flat(), 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
    p.settle(); p.vel = new WheelVec(0, 0, -18); p.measure = true;
-   for (int k = 0; k < 6; k++) { p.input = new WheelInput(0.6, (k % 2 == 0) ? 1 : -1, 0, false, "sim"); p.run(1.2); }
+   p.drive(18, 2.0);
+   for (int k = 0; k < 6; k++) { p.steerIn = (k % 2 == 0) ? 1 : -1; p.run(1.2); }
    out("slalom", "vEnd", p.speed());
    p.common("slalom");
   }
@@ -298,7 +306,7 @@ public class WheelSimProbe {
    Terrain stairs = (x, z) -> { double d = -z - 8; if (d < 0) return 63.0; if (d >= 10) return 68.0; return 63.0 + 0.5 * Math.floor(d + 1); };
    WheelSimProbe p = new WheelSimProbe(10000, 0, stairs, 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
    p.settle(); p.vel = new WheelVec(0, 0, -5); p.measure = true;
-   p.input = new WheelInput(1, 0, 0, false, "sim");
+   p.drive(20, 6.0);
    double minV = 99; boolean crest = false;
    for (int i = 0; i < 60 * 12; i++) { p.tick(); double d = -p.pos.z - 8; if (d > 1 && d < 9) minV = Math.min(minV, p.speed()); if (d > 12) { crest = true; break; } }
    out("climb", "crest", crest ? 1 : 0); out("climb", "minV", minV);
@@ -309,6 +317,7 @@ public class WheelSimProbe {
    Terrain stairs = (x, z) -> 63.0 + 0.5 * Math.floor(-z + 1);
    WheelSimProbe p = new WheelSimProbe(10000, 0, stairs, 63.0 + 0.5 + 0.5 + TRAVEL * 0.65 + 0.6);
    p.qx = Math.sin(Math.atan(0.5) / 2); p.qw = Math.cos(Math.atan(0.5) / 2);
+   p.brake = 1; // 红石驻车（VW-1 不再自动驻车）
    p.run(3.0);
    WheelVec start = p.pos; p.measure = true;
    double vmax = 0;
@@ -322,7 +331,7 @@ public class WheelSimProbe {
                                if (d >= 130 && d < 134) return 63.0 + 0.125 * Math.floor(d - 129); if (d >= 134) return 63.5; return 63.0; };
    WheelSimProbe p = new WheelSimProbe(10000, 0, rough, 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
    p.settle(); p.vel = new WheelVec(0, 0, -20); p.measure = true;
-   p.input = new WheelInput(1, 0, 0, false, "sim");
+   p.drive(20, 4.0);
    p.run(8.0);
    out("highspeed", "vEnd", p.speed());
    p.common("highspeed");
@@ -345,14 +354,14 @@ public class WheelSimProbe {
    Terrain bump = (x, z) -> (z < -30 && z > -36) ? 63.5 : 63.0;
    WheelSimProbe p = new WheelSimProbe(10000, 0, bump, 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
    p.naive = true; p.settle(); p.vel = new WheelVec(0, 0, -10); p.measure = true;
-   p.input = new WheelInput(0.4, 0, 0, false, "sim"); p.run(5.0);
+   p.drive(10, 2.0); p.run(5.0);
    p.common("naive_bump");
   }
   {
    Terrain rough = (x, z) -> { double d = -z; if (d > 20 && d < 120 && ((int) Math.floor(d / 6)) % 2 == 0 && (d % 6) < 1.5) return 63.25; return 63.0; };
    WheelSimProbe p = new WheelSimProbe(10000, 0, rough, 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
    p.naive = true; p.settle(); p.vel = new WheelVec(0, 0, -20); p.measure = true;
-   p.input = new WheelInput(1, 0, 0, false, "sim"); p.run(6.0);
+   p.drive(20, 4.0); p.run(6.0);
    p.common("naive_highspeed");
   }
   {
@@ -378,13 +387,32 @@ public class WheelSimProbe {
   }
   // 输入清洗
   {
-   WheelInput in = new WheelInput(Double.NaN, 5, -1, false, null);
-   out("input", "sane", (in.throttle() == 0 && in.steer() == 1 && in.brake() == 0 && "none".equals(in.source())) ? 1 : 0);
+   WheelCommand in = new WheelCommand(Double.NaN, 5, -1, 3, -2);
+   WheelCommand in2 = new WheelCommand(0.5, 0, 1, Double.POSITIVE_INFINITY, 2);
+   out("input", "sane", (in.brake() == 0 && in.steer() == 1 && in.deployed() == 0 && !in.driving() && !in2.driving()
+     && Double.isNaN(WheelTuning.driveSpeed(WheelKind.STANDARD, 0)) && Math.abs(WheelTuning.driveSpeed(WheelKind.STANDARD, 256) - 20) < 1e-9) ? 1 : 0);
+  }
+  // 自由滚动（不接动力、不刹车）：平地 5 m/s 只靠滚阻慢慢停，不会自己驻车
+  {
+   WheelSimProbe p = new WheelSimProbe(10000, 0, flat(), 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
+   p.settle(); p.vel = new WheelVec(0, 0, -5); p.run(2.0);
+   out("coast", "v2s", p.speed());
+  }
+  // 应力：10 t 车 4 驱、2 m/s²、r 0.5 → 每轮 10 SU/RPM；按负载（质量份额 × 加速度）线性
+  {
+   out("stress", "std10t", WheelTuning.stressImpact(2500, 2.0, 0.5));
+   out("stress", "ratio", WheelTuning.stressImpact(5000, 4.0, 0.5) / WheelTuning.stressImpact(2500, 2.0, 0.5));
+   out("stress", "accelCycle", (WheelTuning.nextAccel(2.0) == 3.0 && WheelTuning.nextAccel(6.0) == 0.5) ? 1 : 0);
   }
   System.out.println("DONE");
  }
 }
 '''
+
+# 纯逻辑类（不引 MC/VS；仿真直接编译）
+PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
+        "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer",
+        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)
 GATES = [
@@ -431,7 +459,11 @@ GATES = [
     ("strip", "hub", "range", (0.499, 0.501), "平地轮毂距离 = 1.0−r"),
     ("strip", "ny", ">=", 0.999, "平地法线朝上"),
     ("strip", "missHit", "<=", 0, "无地形 = 腾空"),
-    ("input", "sane", ">=", 1, "非法输入被清洗"),
+    ("input", "sane", ">=", 1, "非法输入被清洗；0 RPM = 不驱动；256 RPM = 20 m/s"),
+    ("coast", "v2s", "range", (4.4, 4.95), "不接动力不刹车：5 m/s 滑 2 s 只掉滚阻（不自动驻车）"),
+    ("stress", "std10t", "range", (9.99, 10.01), "应力 10 t/4 轮/2 m/s² = 每轮 10 SU/RPM"),
+    ("stress", "ratio", "range", (3.99, 4.01), "应力随负载线性（质量份额×加速度）"),
+    ("stress", "accelCycle", ">=", 1, "加速度档位循环 0.5…6"),
 ]
 
 
@@ -469,29 +501,38 @@ def check(metrics):
 
 
 def static_checks(repo):
-    """接线不变量：不进存档、不存 NBT、业务只经 VsPhysics、资源齐全、只新增注册。"""
+    """接线不变量：控制器不进存档、只新增 NBT 键、业务只经 VsPhysics、无座椅驾驶、Create 驱动、资源齐全。"""
     src = repo / "src/main/java/com/yourname/radaraddon"
     res = repo / "src/main/resources"
     ind = (src / "vs2/VsWheelInducer.java").read_text(encoding="utf-8")
+    base = (src / "vehicle/wheel/WheelBlockEntityBase.java").read_text(encoding="utf-8")
     be = (src / "vehicle/wheel/StandardWheelBlockEntity.java").read_text(encoding="utf-8")
+    blk = (src / "vehicle/wheel/StandardWheelBlock.java").read_text(encoding="utf-8")
     vsp = (src / "vs2/VsPhysics.java").read_text(encoding="utf-8")
     mod = (src / "RadarAddonMod.java").read_text(encoding="utf-8")
     wheel_dir = src / "vehicle/wheel"
-    pure = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
-            "WheelGround", "WheelSpec", "WheelInput", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver",
-            "WheelDriveInputs"]
+    pure = PURE
+    driver_words = ("zza", "xxa", "getVehicle", "GunnerSeatOps", "WheelInput", "WheelDriveInputs", "throttle")
     checks = [
         ("inducer uses setAttachment (not saved)", "setAttachment(VsWheelInducer.class" in ind and "saveAttachment" not in ind),
         ("inducer skips static ships", "physShip.isStatic()" in ind and "setStatic" not in ind),
         ("inducer applies world-frame force+torque", "applyInvariantForce" in ind and "applyInvariantTorque" in ind),
         ("VsPhysics exposes wheelController", "wheelController(" in vsp),
-        ("BE has no NBT fields", "saveAdditional" not in be and "load(" not in be),
-        ("BE goes through VsPhysics only", "VSGameUtilsKt" not in be and "VS2ReflectionHelper" not in be and "VsPhysics.wheelController" in be),
-        ("BE checks live level", "VsPhysics.isLiveLevel(level)" in be),
-        ("BE skips gunner seats", "isGunnerVehicle" in be),
+        # VW-1：车轮是 Create 动能方块；只新增 WheelAccel（及起落架 GearPos/GearDoor）键，不改旧语义
+        ("wheel BE is a Create kinetic BE", "extends KineticBlockEntity" in base and "extends WheelBlockEntityBase" in be),
+        ("wheel NBT keys only new ones", all(k in base for k in ('"WheelAccel"', '"GearPos"', '"GearDoor"'))
+            and "saveAdditional" not in base),
+        ("BE goes through VsPhysics only", "VSGameUtilsKt" not in base and "VS2ReflectionHelper" not in base and "VsPhysics.wheelController" in base),
+        ("BE checks live level", "VsPhysics.isLiveLevel(level)" in base),
+        ("no seat/WASD driving left (VW-1)", not any(w in base + be + ind for w in driver_words)
+            and not (wheel_dir / "WheelInput.java").exists() and not (wheel_dir / "WheelDriveInputs.java").exists()),
+        ("drive only from Create speed + stress registered", "getSpeed()" in base and "isOverStressed()" in base
+            and "updateStressFor" in base and "calculateStressApplied" in base),
+        ("standard wheel block keeps FACING + shaft on top", "HorizontalDirectionalBlock.FACING" in blk and "face == Direction.UP" in blk),
         ("pure classes import no MC/VS", all("import net.minecraft" not in (wheel_dir / f"{n}.java").read_text(encoding="utf-8")
-                                              and "org.valkyrienskies" not in (wheel_dir / f"{n}.java").read_text(encoding="utf-8") for n in pure)),
-        ("registry adds standard_wheel block/item/BE", mod.count('"standard_wheel"') == 3),
+                                              and "org.valkyrienskies" not in (wheel_dir / f"{n}.java").read_text(encoding="utf-8")
+                                              and "simibubi" not in (wheel_dir / f"{n}.java").read_text(encoding="utf-8") for n in pure)),
+        ("registry keeps standard_wheel block/item/BE", mod.count('"standard_wheel"') == 3),
         ("blockstate", (res / "assets/radaraddon/blockstates/standard_wheel.json").is_file()),
         ("block model", (res / "assets/radaraddon/models/block/standard_wheel.json").is_file()),
         ("item model", (res / "assets/radaraddon/models/item/standard_wheel.json").is_file()),
@@ -516,8 +557,7 @@ def main():
         parser.error("No javac found; supply --jdk pointing to JDK 17 or newer")
     java = str(Path(javac).with_name("java" + suffix))
     root = Path(__file__).resolve().parents[2] / "src/main/java/com/yourname/radaraddon/vehicle/wheel"
-    names = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
-             "WheelGround", "WheelSpec", "WheelInput", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver"]
+    names = PURE
     files = [root / f"{n}.java" for n in names]
     with tempfile.TemporaryDirectory(prefix="radar-wheel-sim-") as folder:
         harness = Path(folder) / "WheelSimProbe.java"

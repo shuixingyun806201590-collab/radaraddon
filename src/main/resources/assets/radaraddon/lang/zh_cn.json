@@ -1765,5 +1765,16 @@
   "item.radaraddon.ur77_line_charge.help": "右键空发射仓装填 · 红石或火控武器栏发射 · 向前200米，25–200米装药段起爆，两侧各4格",
   "block.radaraddon.ur77_launcher.loaded": "排雷索已装填：红石信号或火控武器栏发射",
   "block.radaraddon.ur77_launcher.empty": "空仓：手持排雷索装药右键装填",
-  "block.radaraddon.standard_wheel": "标准车轮（原型）"
+  "block.radaraddon.standard_wheel": "标准车轮",
+  "block.radaraddon.landing_gear_nose": "前起落架",
+  "block.radaraddon.landing_gear_main": "主起落架",
+  "block.radaraddon.landing_gear_tail": "尾轮",
+  "radaraddon.wheel.accel_set": "车轮加速度：%s m/s²",
+  "radaraddon.wheel.goggle.accel": "加速度 %s m/s²（空手潜行右键调）",
+  "radaraddon.wheel.goggle.target": "Create 驱动目标 %s m/s",
+  "radaraddon.wheel.goggle.free": "未接机械动力：自由滚动",
+  "radaraddon.wheel.goggle.gear_down": "起落架放下锁定",
+  "radaraddon.wheel.goggle.gear_up": "起落架已收起",
+  "radaraddon.wheel.goggle.gear_moving": "起落架收放中",
+  "radaraddon.wheel.goggle.faces": "红石：前面收起、后面刹车、左右面转向；顶面接轴"
 }

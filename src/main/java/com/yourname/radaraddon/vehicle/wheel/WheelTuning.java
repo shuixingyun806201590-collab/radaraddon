@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
 /**
- * 标准车轮的手感参数与自动标定。顶层类，纯 Java。
+ * 车轮/起落架共用的手感参数与自动标定。顶层类，纯 Java。
  * <p>
  * 原则：玩家不调弹簧。刚度、阻尼都按"这只轮子分到的静载"现算，所以 2 吨和 60 吨的车静态下沉、
  * 固有频率、阻尼比都一样（约 1 Hz，压缩 0.35 / 回弹 0.75 临界）。所有上限都写成"几倍静载"，
@@ -14,16 +14,8 @@ public final class WheelTuning {
 	/** 物理子步名义时长（VS 2.3 默认 60 Hz）。只用于"不越过零点"限幅，真实步长更短时更保守。 */
 	public static final double PHYS_DT = 1.0 / 60.0;
 
-	// ---- 几何（标准车轮 = 1 格方块，轮毂在方块中心沿船体下方伸出） ----
-	public static final double STD_RADIUS = 0.5;
-	/** 行程 0.8：静载时车底离地约 0.5 m，4 m 轴距过 26.6° 半砖坡顶不托底。 */
-	public static final double STD_TRAVEL = 0.8;
-
 	// ---- 悬挂 ----
-	/** 静载下沉 = 行程 × 0.35 → 固有频率 √(g/0.21) ≈ 6.8 rad/s ≈ 1.1 Hz。 */
-	public static final double SAG_FRACTION = 0.35;
-	public static final double ZETA_COMPRESS = 0.35;
-	public static final double ZETA_REBOUND = 0.75;
+	// 静下沉比例、压缩/回弹阻尼比、回弹封顶按轮子种类给，见 WheelKind（标准车轮 0.35 / 0.35 / 0.75 / 1.5）。
 	/** 阻尼器只认这么快的压缩速度（m/s），防一帧巨力；8 m/s ≈ 3 m 跌落。 */
 	public static final double DAMPER_SPEED_CLAMP = 8.0;
 	/** 行程 75% 以后叠加 16 倍刚度的限位块（防穿地）。 */
@@ -32,8 +24,6 @@ public final class WheelTuning {
 	/** 单轮力上限：常态 4 倍静载，进入限位块 10 倍静载。 */
 	public static final double FORCE_CAP_STATIC = 4.0;
 	public static final double BUMP_CAP_STATIC = 10.0;
-	/** 回弹（伸长）时弹簧最多推 1.5 倍静载：压缩储能不许把车"弹射"起飞。 */
-	public static final double REBOUND_CAP_STATIC = 1.5;
 	/** 全车竖直合力上限：10 g（只在压缩段可能用到；回弹段已被单轮 1.5 倍静载封住）。 */
 	public static final double TOTAL_VERTICAL_CAP_G = 10.0;
 	/** 防侧倾杆刚度 = 0.5 × 该轮弹簧刚度。 */
@@ -58,30 +48,34 @@ public final class WheelTuning {
 	public static final double STEP_ASSIST_MAX = 1.0;
 	public static final double STEP_ASSIST_SLOPE = 0.6;
 
-	// ---- 驱动与操控 ----
-	public static final double ACCEL_MAX = 4.0;
-	public static final double POWER_PER_KG = 60.0;
-	public static final double VMAX_FORWARD = 20.0;
-	public static final double VMAX_REVERSE = 6.0;
-	public static final double REVERSE_ACCEL_SCALE = 0.6;
-	/** 低于此速度且无油门 → 自动驻车。 */
+	// ---- 驱动（只来自 Create 转速）与操控 ----
+	/** 玩家可调的加速度：可选档位（m/s²），默认 2。我们不做油门/档位，只开放这一个量。 */
+	public static final double[] DRIVE_ACCEL_STEPS = {0.5, 1.0, 2.0, 3.0, 4.0, 6.0};
+	public static final double DRIVE_ACCEL_DEFAULT = 2.0;
+	public static final double DRIVE_ACCEL_MAX = 6.0;
+	/** 目标速度附近 ±1 m/s 内驱动力线性收小（不越过目标、不来回抖）。 */
+	public static final double DRIVE_BAND = 1.0;
+	/** 应力：每 (SU/RPM) 对应的轮上扭矩 N·m。10 t 车 4 驱、2 m/s²、r 0.5 → 每轮约 10 SU/RPM。 */
+	public static final double TORQUE_PER_SU = 250.0;
+	public static final double STRESS_MIN = 0.5;
+	public static final double STRESS_MAX = 256.0;
+	/** 起落架放下程度低于此值 = 收起，不再产生任何地面力。 */
+	public static final double STOWED_BELOW = 0.02;
+	/** 低于此速度且在刹车（≥0.5）、没有动力 → 驻车锚点。 */
 	public static final double HOLD_SPEED = 0.6;
+	public static final double HOLD_BRAKE = 0.5;
 	/** 驻车锚点回拉角频率 rad/s（驻车时把车拉回停车点，消除坡上蠕动）。 */
 	public static final double HOLD_ANCHOR_OMEGA = 4.0;
 	/** 驻车锚点最多记 0.5 m，超过说明被推走了，换新锚点。 */
 	public static final double HOLD_ANCHOR_SLIP = 0.5;
-	public static final double STEER_MAX = Math.toRadians(35.0);
-	/** 键盘是开关量：方向盘 0.4 s 打满，油门 0.25 s 踩满（每秒变化量）。刹车不限。 */
+	/** 红石是开关量：转向 0.4 s 打满（每秒变化量）。 */
 	public static final double STEER_RATE = 2.5;
-	public static final double THROTTLE_RATE = 4.0;
-	/** 随速度收转角：稳态侧向加速度不超过 0.7 g。 */
-	public static final double STEER_LAT_ACCEL = 0.7 * G;
 	/** 断开的轮子（方块没再刷新）这么久后不再施力（纳秒）。 */
 	public static final long STALE_NANOS = 500_000_000L;
 
-	/** 弹簧刚度 N/m：静载 / 静下沉。 */
-	public static double springRate(double staticLoad, double travel) {
-		return staticLoad / Math.max(1e-3, SAG_FRACTION * travel);
+	/** 弹簧刚度 N/m：静载 / 静下沉（m，= 行程 × 该种类的下沉比例）。 */
+	public static double springRate(double staticLoad, double sagMeters) {
+		return staticLoad / Math.max(1e-3, sagMeters);
 	}
 
 	/** 阻尼系数 N·s/m：2ζ√(k·m)，m = 静载 / g。 */
@@ -94,23 +88,22 @@ public final class WheelTuning {
 		return Math.sin(PAC_C * Math.atan(PAC_B * slipAngle));
 	}
 
-	/** 速度敏感最大转角：低速 35°，高速按 L·a/v² 收窄。 */
-	public static double steerLimit(double wheelbase, double speed) {
-		double v2 = speed * speed;
-		if (v2 < 1e-6) return STEER_MAX;
-		return Math.min(STEER_MAX, Math.atan(wheelbase * STEER_LAT_ACCEL / v2));
+	/** Create 转速 → 目标地速 m/s；0 RPM / 非有限 = NaN（自由滚动）。 */
+	public static double driveSpeed(WheelKind kind, double rpm) {
+		if (!Double.isFinite(rpm) || Math.abs(rpm) < 0.5) return Double.NaN;
+		return rpm * kind.speedPerRpm;
 	}
 
-	/** 前进驱动加速度 m/s²（油门 0..1），恒功率 + 极速渐隐。 */
-	public static double forwardAccel(double throttle, double speedForward) {
-		double v = Math.max(1.0, Math.abs(speedForward));
-		double a = Math.min(ACCEL_MAX, POWER_PER_KG / v) * throttle;
-		return a * clamp01((VMAX_FORWARD - speedForward) / 3.0);
+	/** 下一档加速度（循环）。 */
+	public static double nextAccel(double current) {
+		for (double s : DRIVE_ACCEL_STEPS) if (s > current + 1e-6) return s;
+		return DRIVE_ACCEL_STEPS[0];
 	}
 
-	/** 倒车加速度 m/s²（负数，油门 0..1）。 */
-	public static double reverseAccel(double throttle, double speedForward) {
-		return -ACCEL_MAX * REVERSE_ACCEL_SCALE * throttle * clamp01((VMAX_REVERSE + speedForward) / 2.0);
+	/** 应力 SU/RPM：按该轮分到的质量 × 设定加速度 × 半径折成扭矩。 */
+	public static double stressImpact(double massShareKg, double accel, double radius) {
+		double torque = Math.max(0.0, massShareKg) * Math.max(0.0, accel) * Math.max(0.05, radius);
+		return clamp(torque / TORQUE_PER_SU, STRESS_MIN, STRESS_MAX);
 	}
 
 	public static double clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }

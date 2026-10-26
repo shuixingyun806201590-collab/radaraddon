@@ -5,8 +5,10 @@ package com.yourname.radaraddon.radar;
  * <p>
  * 扫描空域 = 方位 ±azHalf × 俯仰 ±elHalf（相对扫描中心）。俯仰切成若干条 bar，每条 bar 高 2×{@link #BAR_EL_HALF}；
  * 波束在一条 bar 上从一侧扫到另一侧，下一条 bar 反向（之字形），全部 bar 扫完 = 一帧。
- * 全空域（±60°×±20°，4 bar）一帧 {@link #FRAME_TICKS_FULL} tick（2 s）；空域越小越快（按方位宽度×bar 数比例），
- * 不低于 {@link #MIN_FRAME_TICKS}。每 {@link #DWELL_TICKS} tick 一次驻留：只查这段时间波束扫过的那一格。
+ * 全空域（±60°×±20°，4 bar）一帧 {@link #FRAME_TICKS_FULL} tick（2 s）；空域越小越快（按 bar 数，方位宽度只在
+ * 一条 bar 超过 {@link #DWELL_TICKS} 时起作用），不低于 {@link #MIN_FRAME_TICKS}。
+ * 每 {@link #DWELL_TICKS} tick 一次查询（AR-1b 用户定 10 tick）：查这 10 tick 里波束扫过的整条区域。
+ * 客户端用 {@link #beamAt} 按帧插值画连续移动的扫描线。
  */
 public final class AirborneScanRaster {
     /** 全空域一帧（tick）。 */
@@ -15,8 +17,8 @@ public final class AirborneScanRaster {
     public static final int FULL_BARS = 4;
     /** 再小的空域一帧也不快于这个（tick）。 */
     public static final int MIN_FRAME_TICKS = 10;
-    /** 一次驻留（一次内核查询）覆盖的 tick 数。 */
-    public static final int DWELL_TICKS = 2;
+    /** 一次驻留（一次内核查询）覆盖的 tick 数。AR-1b：10 tick（与原 AESA 刷新节拍相同）。 */
+    public static final int DWELL_TICKS = 10;
     /** 一条 bar 的半高（度）。 */
     public static final float BAR_EL_HALF = 5f;
     /** 驻留扇格在扫过的弧两侧各加的波束半宽（度），相邻驻留有重叠，扫不出缝。 */
@@ -112,6 +114,22 @@ public final class AirborneScanRaster {
         float elC = el - (2 * bar + 1) * barH;
         return new float[]{(a0 + a1) * 0.5f, Math.abs(a1 - a0) * 0.5f + BEAM_AZ_HALF,
                 elC, barH + BEAM_EL_PAD, bar, b, frame, aNow};
+    }
+
+    /** 连续时刻 t（tick，可带小数）波束中心相对扫描中心的 {方位, 俯仰, bar}。只给画扫描线用。 */
+    public static float[] beamAt(double t, float azHalf, float elHalf) {
+        float az = clampAzHalf(azHalf);
+        float el = clampElHalf(elHalf);
+        int b = bars(el);
+        int bt = barTicks(az, b);
+        int frame = bt * b;
+        double phase = t - Math.floor(t / frame) * frame;
+        int bar = Math.min(b - 1, (int) (phase / bt));
+        double s = Math.min(1.0, (phase - bar * (double) bt) / bt);
+        float a = (float) ((-1.0 + 2.0 * s) * az);
+        if ((bar & 1) == 1) a = -a;
+        float barH = el / b;
+        return new float[]{a, el - (2 * bar + 1) * barH, bar};
     }
 
     public static boolean covers(float[] dwell, float azOff, float elOff) {

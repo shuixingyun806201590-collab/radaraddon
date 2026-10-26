@@ -109,7 +109,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private AirborneMode mode = AirborneMode.TWS;
 
     private static final int SEARCH_RANGE = 8000;
-    /** STT 盯视刷新：AESA 0.5 s，机械 PD 1 s。TWS/SCR 走光栅扫描（{@link AirborneScanRaster}）。 */
+    /** STT 盯视刷新（原值）：AESA 0.5 s，绑普通雷达天线块 1 s。TWS/SCR 走光栅扫描（{@link AirborneScanRaster}，每 10 tick 一次查询）。 */
     private static final int AESA_SCAN_INTERVAL = 10;
     private static final int MECH_SCAN_INTERVAL = 20;
     private final List<AirborneRadarTarget> searchResults = new ArrayList<>();
@@ -175,6 +175,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private boolean scanAuto = true;
     /** 玩家动过扫描中心；没动过时方位跟机头/阵面。 */
     private boolean manualCueHeld = false;
+    /** 绑普通雷达天线块时，机载控制台给天线下的 SCR 扇扫半宽（AR-1 前原值，天线指令不变）。 */
+    private static final double SCR_HALF_ANGLE = 20.0;
 
     private int threatDirection = -1;
     private boolean isLocked = false;
@@ -298,7 +300,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             return;
         }
         if (mode == AirborneMode.STT) {
-            float hdg = getScrScanAngle();
+            float hdg = scrScanAngle;
             if (!lockedShipIds.isEmpty() && sl instanceof ServerLevel srv) {
                 Vec3 tp = getTargetWorldPos(srv, lockedShipIds.get(0));
                 if (tp != null) hdg = ant.headingToward(tp);
@@ -306,11 +308,13 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             ant.commandStare(RadarAntennaBlockEntity.PRI_AIRBORNE_STT, hdg, worldPosition);
             return;
         }
-        // AR-1: the dish sweeps the scan volume in azimuth (visual); the raster beam itself is simulated in
-        // rasterContext (bars in elevation, ~2 s a frame), so detection does not wait for the slow servo.
-        float center = Float.isNaN(volAzWorld) ? getScrScanAngle() : volAzWorld;
-        int pri = mode == AirborneMode.SCR ? RadarAntennaBlockEntity.PRI_AIRBORNE_SCR : RadarAntennaBlockEntity.PRI_AIRBORNE_TWS;
-        ant.commandSector(pri, center, Math.max(5f, volAzHalfEff), worldPosition);
+        // AR-1b: commands to the bound antenna block are exactly the pre-AR-1 ones (the antenna is a shared block;
+        // AR-1 must not change it). The raster beam is simulated in rasterContext only.
+        if (mode == AirborneMode.SCR) {
+            ant.commandSector(RadarAntennaBlockEntity.PRI_AIRBORNE_SCR, scrScanAngle, (float) SCR_HALF_ANGLE, worldPosition);
+        } else {
+            ant.commandSpin(RadarAntennaBlockEntity.PRI_AIRBORNE_TWS, worldPosition);
+        }
     }
 
     private void driveAesa(Level sl, AesaArrayBlockEntity aesa) {
@@ -619,7 +623,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
     /**
      * AR-1 光栅驻留：扫描空域（玩家设的，或锁定后钉在目标上的小空域）里这一 tick 的波束格。
-     * AESA 相对阵面电扫；机械天线相对机头逻辑模拟（碟只做方位扇扫的动画）。
+     * AESA 相对阵面电扫；绑普通雷达天线块（非 AESA）时相对机头在逻辑层模拟，天线块本身的指令不变。
      */
     private ScanContext rasterContext(ServerLevel level, ScanContext base, long now) {
         AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(level, worldPosition);
@@ -658,7 +662,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         return base.withBeam(beam, d[1], d[3]);
     }
 
-    /** 机头方向（世界）。机械天线的扫描空域相对它；不在船上时用玩家设的方位。 */
+    /** 机头方向（世界）。绑普通雷达天线块（非 AESA）时扫描空域相对它；不在船上时用玩家设的方位。 */
     private Vec3 noseDir(ServerLevel level) {
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
         Vec3 fwd = ship != null ? VS2ReflectionHelper.getShipForward(ship) : null;
@@ -753,6 +757,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         eoLockId = shipId;
         eoLosMiss = 0;
         eoLockPlayer = player.getUUID();
+        publishEoSupport(home, own);
         setChanged();
         syncToClients(home);
         return EoHeadAimRules.OK;
@@ -760,6 +765,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
     public void clearEoLock(ServerLevel sl, @Nullable String why) {
         if (eoLockId == 0L) return;
+        withdrawEoSupport(sl);
         eoLockId = 0L;
         eoLosMiss = 0;
         if (why != null && eoLockPlayer != null && sl.getServer() != null) {
@@ -769,6 +775,15 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         eoLockPlayer = null;
         setChanged();
         syncToClients(sl);
+    }
+
+    private void withdrawEoSupport(ServerLevel sl) {
+        if (eoLockId == 0L || sl == null) return;
+        String dim = sl.dimension().location().toString();
+        long own = ScanContext.ownShipId(sl, worldPosition);
+        long[] airframe = own != 0L ? com.yourname.radaraddon.radar.OwnAirframe.members(sl, own) : new long[]{0L};
+        if (airframe == null || airframe.length == 0) airframe = new long[]{own};
+        for (long ship : airframe) com.yourname.radaraddon.guidance.EoGuidanceSupport.withdraw(dim, eoLockId, ship);
     }
 
     /** 已上的光电锁：吊舱看得见就保持（不看准星锥），超距/遮挡太久/吊舱没了/变友方就拆。 */
@@ -785,6 +800,22 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (code != EoHeadAimRules.OK) {
             clearEoLock(sl, "§e光电锁定丢失" + (code == EoHeadAimRules.OUT_OF_RANGE ? "：超出 440 格"
                     : code == EoHeadAimRules.NO_LOS ? "：视线被遮挡" : ""));
+            return;
+        }
+        publishEoSupport(sl, own);
+    }
+
+    /**
+     * AR-1b：光电锁支援本机发射的半主动雷达弹（吊舱跟踪 + 数据链代替照射）。整架飞机（含附属船上的挂架）都登记；
+     * 不进雷达登记 / 照射索引，被锁目标 RWR 不报。
+     */
+    private void publishEoSupport(ServerLevel sl, long own) {
+        String dim = sl.dimension().location().toString();
+        long now = sl.getGameTime();
+        long[] airframe = own != 0L ? com.yourname.radaraddon.radar.OwnAirframe.members(sl, own) : new long[]{0L};
+        if (airframe == null || airframe.length == 0) airframe = new long[]{own};
+        for (long ship : airframe) {
+            com.yourname.radaraddon.guidance.EoGuidanceSupport.publish(dim, eoLockId, ship, now);
         }
     }
 
@@ -1345,6 +1376,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             missCounts.put(shipId, 0);
             lockSettles.put(shipId, SETTLE_DURATION);
             // One primary target: a radar lock replaces the EO head-aim lock.
+            if (eoLockId != 0L) withdrawEoSupport(level);
             eoLockId = 0L;
             eoLosMiss = 0;
             eoLockPlayer = null;
@@ -2131,6 +2163,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             if (!lockedShipIds.isEmpty() && level instanceof ServerLevel sl) {
                 unlockAll(sl);
             }
+            if (eoLockId != 0L && level instanceof ServerLevel esl) withdrawEoSupport(esl);
             eoLockId = 0L;
             trackFile.clear();
             scanCue.reset();

@@ -1,0 +1,429 @@
+<title>Landing Gear Bench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* 布局：上方标题条 + 主体（左 3D 视口，右控制/读数栏），窄屏改为上下堆叠 */
+:root {
+  --bg: #e9ecec; --panel: #f7f8f8; --fg: #1d2326; --muted: #5b666c; --line: #c9d0d3;
+  --accent: #2f6f9f; --accent-fg: #ffffff; --warn: #b8461f; --ok: #3f7d4a; --canvas: #d7dde0;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans Condensed", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15191b; --panel: #1d2326; --fg: #e3e8ea; --muted: #94a1a7; --line: #323b3f;
+  --accent: #6aa9d6; --accent-fg: #0d1416; --warn: #e07a52; --ok: #79b884; --canvas: #101416; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15191b; --panel: #1d2326; --fg: #e3e8ea; --muted: #94a1a7; --line: #323b3f;
+  --accent: #6aa9d6; --accent-fg: #0d1416; --warn: #e07a52; --ok: #79b884; --canvas: #101416; color-scheme: dark }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 20px; box-sizing: border-box; }
+* { box-sizing: border-box; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+h1 { font-family: var(--display); font-weight: 700; font-size: 1.55rem; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+.sub { color: var(--muted); font-size: .92rem; }
+nav { display: flex; gap: 4px; margin-left: auto; }
+nav button, .btn { font: 600 .9rem var(--body); border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+  padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+nav button[aria-pressed="true"], .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; margin-top: 12px; }
+@media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); } }
+.view { position: relative; background: var(--canvas); border: 1px solid var(--line); border-radius: 4px; min-height: 420px; height: 64vh; overflow: hidden; }
+.view canvas { display: block; width: 100%; height: 100%; }
+.hud { position: absolute; left: 10px; top: 10px; font: .8rem/1.5 var(--mono); background: var(--panel); color: var(--fg);
+  border: 1px solid var(--line); padding: 6px 9px; border-radius: 3px; font-variant-numeric: tabular-nums; pointer-events: none; opacity: .93; }
+.hud b { color: var(--accent); font-weight: 600; }
+aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.group { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+.label { font: 600 .74rem var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.field { display: grid; grid-template-columns: 76px minmax(0, 1fr) 58px; gap: 8px; align-items: center; font-size: .88rem; }
+.field output { font: .8rem var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+select { font: .9rem var(--body); padding: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 4px; width: 100%; }
+.note { font-size: .85rem; color: var(--muted); max-width: 65ch; }
+.chart { width: 100%; height: 120px; display: block; }
+table.read { width: 100%; border-collapse: collapse; font: .8rem var(--mono); font-variant-numeric: tabular-nums; }
+table.read td { padding: 2px 0; border-bottom: 1px solid var(--line); }
+table.read td:last-child { text-align: right; }
+.legend { display: flex; gap: 12px; font-size: .78rem; color: var(--muted); flex-wrap: wrap; }
+.sw { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; }
+footer { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<header>
+  <h1>起落架试验台</h1>
+  <span class="sub">radaraddon VW-1 · 前三点式 · 数据来自 tools/ai/test_landing_gear_sim.py</span>
+  <nav aria-label="视图">
+    <button id="tabModel" aria-pressed="true">模型与动画</button>
+    <button id="tabReplay" aria-pressed="false">物理回放</button>
+  </nav>
+</header>
+
+<main>
+  <div class="view" id="view">
+    <div class="hud" id="hud"></div>
+  </div>
+  <aside>
+    <section class="group" id="modelPanel">
+      <span class="label">起落架</span>
+      <select id="kind" aria-label="起落架种类">
+        <option value="main">主起落架（向后收）</option>
+        <option value="nose">前起落架（向前收，可转向）</option>
+        <option value="tail">尾轮（后三点式，固定）</option>
+      </select>
+      <div class="row">
+        <button class="btn primary" id="gearBtn">收起</button>
+        <button class="btn" id="cycleBtn">循环演示</button>
+      </div>
+      <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="30"><output id="compOut"></output></div>
+      <div class="field"><label for="steer">前轮转向</label><input type="range" id="steer" min="-100" max="100" value="0"><output id="steerOut"></output></div>
+      <div class="field"><label for="speed">地速</label><input type="range" id="speed" min="0" max="40" value="4"><output id="speedOut"></output></div>
+      <p class="note">收放顺序：开舱门 0.6 s → 支柱折叠 → 关舱门 0.6 s。机轮着地时收起指令无效（地面防收锁）。</p>
+    </section>
+
+    <section class="group" id="replayPanel" hidden>
+      <span class="label">场景</span>
+      <select id="scenario" aria-label="回放场景"></select>
+      <p class="note" id="scenarioNote"></p>
+      <div class="row">
+        <button class="btn primary" id="playBtn">暂停</button>
+        <select id="rate" aria-label="回放速度" style="width:auto">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+        </select>
+        <select id="cam" aria-label="镜头" style="width:auto">
+          <option value="side">侧面</option><option value="rear">后方</option><option value="gear">主轮特写</option>
+        </select>
+      </div>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="时间">
+      <span class="label">起落架竖直力 / 机重</span>
+      <canvas class="chart" id="chart" width="560" height="220"></canvas>
+      <div class="legend"><span><i class="sw" style="background:var(--accent)"></i>g</span><span><i class="sw" style="background:var(--warn)"></i>主轮压缩（÷行程）</span></div>
+      <table class="read" id="readout"></table>
+    </section>
+  </aside>
+</main>
+
+<footer class="note">模型为原创几何，GeckoLib 骨骼由代码按状态驱动；本页用同一套姿态公式（LandingGearPose）。物理回放是离线 60 Hz 仿真结果，游戏内表现以实机为准。拖动画面旋转视角，滚轮缩放。</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const DATA = /*__DATA__*/null;
+const C = DATA.consts;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------- 姿态（与 LandingGearPose.java / geometry.py 同式） ----------
+const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+function pose(kind, gear, door, comp, steer, spin) {
+  const k = DATA.kinds[kind], p = k.params, fold = p.fold;
+  const leg = fold * Math.PI / 2 * (1 - ease(gear));
+  const c = Math.min(Math.max(comp, 0), p.travel) * 16;
+  const hy = C.T_Y - p.travel * 16, d0 = C.LINK_TOP_Y - (hy + C.LINK_ABOVE_HUB), L = p.link_len;
+  const beta = Math.acos(Math.max(-1, Math.min(1, Math.max(0.5, d0 - c) / (2 * L))));
+  let act = 0, rod = 0;
+  if (fold !== 0) {
+    const ay = C.T_Y - C.ACT_ATTACH * Math.cos(leg), az = -C.ACT_ATTACH * Math.sin(leg);
+    const vy = ay - C.ACT_Y, vz = az + fold * C.ACT_Z;
+    act = Math.atan2(-vz, -vy); rod = -(Math.hypot(vy, vz) - k.actBase);
+  }
+  return { leg, piston: c, steer: (kind === "main" ? 0 : -steer), wheel: -spin, door: C.DOOR_OPEN_DEG * Math.PI / 180 * ease(door),
+           link_upper: -p.link_side * beta, link_lower: p.link_side * beta, actuator: act, actuator_rod: rod };
+}
+function seqStep(s, dt, wantDown, gearSec) {
+  if (gearSec <= 0) { s.gear = 1; s.door = 0; return; }
+  const target = wantDown ? 1 : 0;
+  if (s.gear !== target) {
+    if (s.door < 1) s.door = Math.min(1, s.door + dt / 0.6);
+    else s.gear = target > s.gear ? Math.min(target, s.gear + dt / gearSec) : Math.max(target, s.gear - dt / gearSec);
+  } else if (s.door > 0) s.door = Math.max(0, s.door - dt / 0.6);
+}
+const GEAR_SEC = { nose: 2.4, main: 3.0, tail: 0 };
+
+// ---------- 模型构建（GeckoLib 规则：bone = T(pos)·T(pivot)·Rz·Ry·Rx·T(−pivot)） ----------
+const loader = new THREE.TextureLoader();
+const atlas = loader.load(DATA.texture);
+atlas.magFilter = THREE.NearestFilter; atlas.minFilter = THREE.NearestFilter;
+const MAT = new THREE.MeshLambertMaterial({ map: atlas });
+const FACE_ORDER = ["east", "west", "up", "down", "south", "north"];
+function boxGeo(size, uv) {
+  const g = new THREE.BoxGeometry(size[0], size[1], size[2]);
+  const a = g.attributes.uv;
+  FACE_ORDER.forEach((f, i) => {
+    const [u, v, w, h] = uv[f];
+    const u0 = u / 64, u1 = (u + w) / 64, vt = 1 - v / 64, vb = 1 - (v + h) / 64;
+    const q = [[u0, vt], [u1, vt], [u0, vb], [u1, vb]];
+    for (let j = 0; j < 4; j++) a.setXY(i * 4 + j, q[j][0], q[j][1]);
+  });
+  a.needsUpdate = true;
+  return g;
+}
+function buildGear(kind) {
+  const k = DATA.kinds[kind];
+  const root = new THREE.Group(), bones = {};
+  for (const b of k.bones) {
+    const g = new THREE.Group(); g.rotation.order = "ZYX";
+    const pp = b.parent ? k.bones.find(x => x.name === b.parent).pivot : [0, 0, 0];
+    g.userData.base = new THREE.Vector3(b.pivot[0] - pp[0], b.pivot[1] - pp[1], b.pivot[2] - pp[2]);
+    g.userData.pivot = b.pivot;
+    g.position.copy(g.userData.base);
+    bones[b.name] = g;
+    (b.parent ? bones[b.parent] : root).add(g);
+  }
+  for (const c of k.cubes) {
+    const bone = bones[c.bone], pv = bone.userData.pivot;
+    const m = new THREE.Mesh(boxGeo(c.size, c.uv), MAT);
+    const ctr = [c.min[0] + c.size[0] / 2, c.min[1] + c.size[1] / 2, c.min[2] + c.size[2] / 2];
+    if (c.rot[0] || c.rot[1] || c.rot[2]) {
+      const holder = new THREE.Group(); holder.rotation.order = "ZYX";
+      holder.position.set(c.pivot[0] - pv[0], c.pivot[1] - pv[1], c.pivot[2] - pv[2]);
+      holder.rotation.set(c.rot[0] * Math.PI / 180, c.rot[1] * Math.PI / 180, c.rot[2] * Math.PI / 180);
+      m.position.set(ctr[0] - c.pivot[0], ctr[1] - c.pivot[1], ctr[2] - c.pivot[2]);
+      holder.add(m); bone.add(holder);
+    } else {
+      m.position.set(ctr[0] - pv[0], ctr[1] - pv[1], ctr[2] - pv[2]);
+      bone.add(m);
+    }
+  }
+  root.scale.setScalar(1 / 16);
+  return { kind, root, bones, spin: 0 };
+}
+function applyPose(gear, p) {
+  const B = gear.bones, set = (n, f) => { if (B[n]) f(B[n]); };
+  for (const n in B) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
+  set("leg", b => b.rotation.x = p.leg);
+  set("piston", b => b.position.y += p.piston);
+  set("steer", b => b.rotation.y = p.steer);
+  set("collar", b => b.rotation.y = p.steer);
+  ["wheel", "wheel_l", "wheel_r"].forEach(n => set(n, b => b.rotation.x = p.wheel));
+  set("link_upper", b => b.rotation.x = p.link_upper);
+  set("link_lower", b => b.rotation.x = p.link_lower);
+  set("actuator", b => b.rotation.x = p.actuator);
+  set("actuator_rod", b => b.position.y += p.actuator_rod);
+  ["door_l", "door_r"].forEach(n => set(n, b => b.rotation.z = Math.sign(b.userData.pivot[0]) * p.door));
+}
+
+// ---------- 场景 ----------
+const view = document.getElementById("view"), hud = document.getElementById("hud");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 3000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7072, 0.85));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(4, 9, 6); scene.add(sun);
+function themeColors() { scene.background = new THREE.Color(css("--canvas") || "#d7dde0"); }
+themeColors();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColors);
+
+// 模型视图：一格机身 + 前后相邻格（收起时轮子藏进去）
+const bench = new THREE.Group(); scene.add(bench);
+const hullMat = new THREE.MeshLambertMaterial({ color: 0x8f989d, transparent: true, opacity: 0.35, depthWrite: false });
+let shown = null;
+const benchState = { gear: 1, door: 0, wantDown: true, cycle: false, cycleT: 0 };
+function showKind(kind) {
+  bench.clear();
+  shown = buildGear(kind);
+  bench.add(shown.root);
+  const fold = DATA.kinds[kind].params.fold;
+  for (const dz of [-1, 1]) {
+    const cell = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hullMat);
+    cell.position.set(0, 0.5, dz); bench.add(cell);
+  }
+  for (const dx of [-1, 1]) {
+    const cell = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hullMat);
+    cell.position.set(dx, 0.5, 0); bench.add(cell);
+  }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
+  ground.rotation.x = -Math.PI / 2;
+  const p = DATA.kinds[kind].params;
+  ground.position.y = 0.5 - (p.travel * (1 - p.sag) + p.radius);
+  bench.add(ground);
+  benchState.gear = 1; benchState.door = 0; benchState.wantDown = true;
+  document.getElementById("gearBtn").disabled = !p.retract;
+  document.getElementById("steer").disabled = kind === "main";
+  document.getElementById("comp").value = Math.round(p.sag * 100);
+}
+
+// 回放视图：飞机 + 跑道
+const fly = new THREE.Group(); const plane = new THREE.Group(); fly.add(plane);
+const COM = [0.5, 65.0, 0.5];
+const ANCH = [["nose", [0.5, 64.5, -5.5]], ["main", [-1.5, 64.5, 1.5]], ["main", [2.5, 64.5, 1.5]]];
+const flyGears = [];
+(function buildPlane() {
+  const skin = new THREE.MeshLambertMaterial({ color: 0xb8bfc3 });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x5d666b });
+  const glass = new THREE.MeshLambertMaterial({ color: 0x2c4a5e });
+  const box = (x0, y0, z0, x1, y1, z1, m) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
+    b.position.set((x0 + x1) / 2 - COM[0], (y0 + y1) / 2 - COM[1], (z0 + z1) / 2 - COM[2]); plane.add(b);
+  };
+  // 机身底层留出起落架格（前轮 z −6..−5；主轮在两侧短舱）
+  box(-0.5, 64, -8, 1.5, 65, -6, skin); box(-0.5, 64, -5, 1.5, 65, 9, skin);
+  box(-0.5, 64, -6, 0, 65, -5, skin); box(1, 64, -6, 1.5, 65, -5, skin);
+  box(-0.5, 65, -8, 1.5, 66, 9, skin);
+  box(-0.5, 66, -7, 1.5, 66.6, -4.5, glass);
+  box(-6.5, 65, 0, 7.5, 65.3, 3, skin);             // 机翼
+  box(-2, 64, 2, -1, 65, 4, dark); box(2, 64, 2, 3, 65, 4, dark);   // 主轮短舱（收起的主轮藏这里）
+  box(-2, 64.95, 1, -1, 65, 2, dark); box(2, 64.95, 1, 3, 65, 2, dark);
+  box(-3, 65.6, 7.5, 4, 65.8, 9, skin); box(0.3, 66, 7, 0.7, 68.5, 9, skin);   // 尾翼
+  for (const [kind, a] of ANCH) {
+    const g = buildGear(kind);
+    g.root.position.set(a[0] - COM[0], a[1] - 0.5 - COM[1], a[2] - COM[2]);
+    plane.add(g.root); flyGears.push(g);
+  }
+})();
+const runway = (function () {
+  const cv = document.createElement("canvas"); cv.width = 64; cv.height = 256;
+  const x = cv.getContext("2d");
+  x.fillStyle = "#4b5053"; x.fillRect(0, 0, 64, 256);
+  x.fillStyle = "#e8e8e2"; x.fillRect(30, 0, 4, 120); x.fillRect(2, 0, 2, 256); x.fillRect(60, 0, 2, 256);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 30);
+  t.magFilter = THREE.NearestFilter;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 1200), new THREE.MeshLambertMaterial({ map: t }));
+  m.rotation.x = -Math.PI / 2; m.position.set(0.5, 63.0, -500);
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(600, 1400), new THREE.MeshLambertMaterial({ color: 0x5f7a4c }));
+  grass.rotation.x = -Math.PI / 2; grass.position.set(0.5, 62.98, -500);
+  const g = new THREE.Group(); g.add(grass); g.add(m); return g;
+})();
+fly.add(runway);
+
+// ---------- 回放 ----------
+const SCEN = {
+  landing: ["着陆：20 t，3 m/s 下沉", "40 m/s 接地，升力约 0.85 倍机重。主轮先着地，减震吸收冲击后不再离地。"],
+  brake: ["着陆后满刹", "接地 1 s 后主轮满刹、放扰流板。前轮不刹；看点头与前轮载荷。"],
+  takeoff: ["滑跑起飞", "推力 0.35 g，升力随速度平方增大，离地后不再触地。"],
+  crosswind: ["侧风偏航着陆", "机头偏 8° 接地并有持续侧风，无人修正；轮胎把侧滑止住，机头对准运动方向。"],
+  midtouch: ["放下途中触地", "起落架只放下一半时触地：继续放下把飞机平稳顶起，不弹射。"],
+  taxi: ["地面转向", "Create 驱动主轮 5 m/s 滑行，前轮左满舵 60°。"],
+};
+const scenSel = document.getElementById("scenario");
+for (const key of Object.keys(SCEN)) if (DATA.replays[key]) scenSel.add(new Option(SCEN[key][0], key));
+const R = { frames: null, i: 0, t: 0, t0: 0, t1: 1, playing: true, rate: 1, spins: [0, 0, 0] };
+function loadScenario(key) {
+  R.frames = DATA.replays[key]; R.t0 = R.frames[0][0]; R.t1 = R.frames[R.frames.length - 1][0];
+  R.t = R.t0; R.spins = [0, 0, 0]; R.lastIdx = 0;
+  document.getElementById("scenarioNote").textContent = SCEN[key][1];
+  drawChart();
+}
+function frameAt(t) {
+  const f = R.frames; let lo = 0, hi = f.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (f[mid][0] <= t) lo = mid; else hi = mid; }
+  return lo;
+}
+function drawChart() {
+  const cv = document.getElementById("chart"), x = cv.getContext("2d"), W = cv.width, H = cv.height;
+  x.clearRect(0, 0, W, H);
+  if (!R.frames) return;
+  const pad = 28, f = R.frames, gmax = Math.max(2.5, ...f.map(r => r[23]));
+  x.strokeStyle = css("--line"); x.fillStyle = css("--muted"); x.font = "18px " + css("--mono"); x.lineWidth = 1;
+  for (let g = 0; g <= gmax; g += 1) {
+    const y = H - pad - (H - 2 * pad) * g / gmax;
+    x.beginPath(); x.moveTo(pad, y); x.lineTo(W - 6, y); x.stroke(); x.fillText(g + "g", 0, y + 6);
+  }
+  const X = t => pad + (W - pad - 6) * (t - R.t0) / (R.t1 - R.t0);
+  const line = (col, fn) => { x.strokeStyle = col; x.lineWidth = 2.5; x.beginPath();
+    f.forEach((r, i) => { const y = H - pad - (H - 2 * pad) * fn(r) / gmax; i ? x.lineTo(X(r[0]), y) : x.moveTo(X(r[0]), y); }); x.stroke(); };
+  line(css("--warn"), r => r[13] / 1.2 * gmax);
+  line(css("--accent"), r => Math.max(0, r[23]));
+  const cx = X(R.t); x.strokeStyle = css("--fg"); x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, 6); x.lineTo(cx, H - pad); x.stroke();
+}
+const q = new THREE.Quaternion();
+function updateReplay(dt) {
+  if (!R.frames) return;
+  if (R.playing) { R.t += dt * R.rate; if (R.t > R.t1) R.t = R.t0, R.spins = [0, 0, 0]; }
+  const i = frameAt(R.t), r = R.frames[i], prev = R.frames[Math.max(0, i - 1)];
+  plane.position.set(r[1], r[2], r[3]);
+  q.set(r[4], r[5], r[6], r[7]); plane.quaternion.copy(q);
+  const fdt = Math.max(1e-3, r[0] - prev[0]);
+  flyGears.forEach((g, k) => {
+    const o = 8 + k * 5, rad = DATA.kinds[g.kind].params.radius;
+    if (i !== R.lastIdx) R.spins[k] += r[o + 2] / rad * (r[0] - R.frames[R.lastIdx][0]);
+    applyPose(g, pose(g.kind, r[o + 3], r[o + 4], r[o], r[o + 1], R.spins[k]));
+  });
+  R.lastIdx = i;
+  const vy = (r[2] - prev[2]) / fdt, vz = (r[3] - prev[3]) / fdt, vx = (r[1] - prev[1]) / fdt;
+  const camMode = document.getElementById("cam").value;
+  const tgt = new THREE.Vector3(r[1], r[2] - 0.5, r[3]);
+  const off = camMode === "rear" ? new THREE.Vector3(3, 3.5, 22) : camMode === "gear" ? new THREE.Vector3(-5, -0.2, 3.5) : new THREE.Vector3(-15, 2.5, 3);
+  camera.position.copy(tgt).add(off); controls.target.copy(tgt);
+  document.getElementById("scrub").value = Math.round(1000 * (R.t - R.t0) / (R.t1 - R.t0));
+  hud.innerHTML = `t <b>${(R.t - R.t0).toFixed(2)}</b> s<br>地速 <b>${Math.hypot(vx, vz).toFixed(1)}</b> m/s<br>竖直 <b>${vy.toFixed(2)}</b> m/s<br>起落架力 <b>${r[23].toFixed(2)}</b> g`;
+  const names = ["前轮", "左主轮", "右主轮"];
+  document.getElementById("readout").innerHTML = names.map((n, k) => {
+    const o = 8 + k * 5, tr = DATA.kinds[flyGears[k].kind].params.travel;
+    return `<tr><td>${n} 压缩</td><td>${(r[o] * 100).toFixed(0)} cm · ${(100 * r[o] / tr).toFixed(0)}%</td></tr>`;
+  }).join("") + `<tr><td>前轮转角</td><td>${(-r[9] * 180 / Math.PI).toFixed(1)}° 左</td></tr><tr><td>刹车</td><td>${(r[24] * 100).toFixed(0)}%</td></tr>`;
+  if (Math.floor(R.t * 10) !== R.lastChart) { R.lastChart = Math.floor(R.t * 10); drawChart(); }
+}
+
+// ---------- 模型视图更新 ----------
+function updateBench(dt) {
+  if (!shown) return;
+  const kind = shown.kind, p = DATA.kinds[kind].params;
+  if (benchState.cycle) {
+    benchState.cycleT += dt;
+    const c = DATA.kinds[kind].cycle;
+    if (benchState.cycleT > c) benchState.cycleT = 0;
+    benchState.wantDown = !(benchState.cycleT > 0.05 && benchState.cycleT < 4.6);
+  }
+  seqStep(benchState, dt, benchState.wantDown, p.retract ? GEAR_SEC[kind] : 0);
+  const comp = document.getElementById("comp").value / 100 * p.travel * (benchState.gear >= 1 ? 1 : 0);
+  const steer = document.getElementById("steer").value / 100 * (kind === "nose" ? 60 : 30) * Math.PI / 180;
+  const v = +document.getElementById("speed").value;
+  shown.spin += v / p.radius * dt * (benchState.gear >= 1 ? 1 : 0);
+  applyPose(shown, pose(kind, benchState.gear, benchState.door, comp, steer, shown.spin));
+  document.getElementById("compOut").textContent = (comp * 100).toFixed(0) + " cm";
+  document.getElementById("steerOut").textContent = (Math.abs(steer) * 180 / Math.PI).toFixed(0) + "°" + (steer < 0 ? " 左" : steer > 0 ? " 右" : "");
+  document.getElementById("speedOut").textContent = v + " m/s";
+  document.getElementById("gearBtn").textContent = benchState.wantDown ? "收起" : "放下";
+  hud.innerHTML = `放下程度 <b>${(benchState.gear * 100).toFixed(0)}%</b><br>舱门 <b>${(benchState.door * 100).toFixed(0)}%</b><br>行程 <b>${p.travel.toFixed(2)}</b> m · 轮径 <b>${(p.radius * 2).toFixed(2)}</b> m`;
+}
+
+// ---------- 交互 ----------
+let mode = "model";
+function setMode(m) {
+  mode = m;
+  document.getElementById("tabModel").setAttribute("aria-pressed", m === "model");
+  document.getElementById("tabReplay").setAttribute("aria-pressed", m === "replay");
+  document.getElementById("modelPanel").hidden = m !== "model";
+  document.getElementById("replayPanel").hidden = m !== "replay";
+  scene.remove(bench); scene.remove(fly);
+  if (m === "model") { scene.add(bench); camera.position.set(2.6, 0.9, 3.4); controls.target.set(0, 0.0, 0); controls.enabled = true; }
+  else { scene.add(fly); controls.enabled = false; drawChart(); }
+}
+document.getElementById("tabModel").onclick = () => setMode("model");
+document.getElementById("tabReplay").onclick = () => setMode("replay");
+document.getElementById("kind").onchange = e => showKind(e.target.value);
+document.getElementById("gearBtn").onclick = () => { benchState.cycle = false; benchState.wantDown = !benchState.wantDown; };
+document.getElementById("cycleBtn").onclick = () => { benchState.cycle = !benchState.cycle; benchState.cycleT = 0; };
+scenSel.onchange = e => loadScenario(e.target.value);
+document.getElementById("playBtn").onclick = e => { R.playing = !R.playing; e.target.textContent = R.playing ? "暂停" : "播放"; };
+document.getElementById("rate").onchange = e => R.rate = +e.target.value;
+document.getElementById("scrub").oninput = e => { R.t = R.t0 + (R.t1 - R.t0) * e.target.value / 1000; R.spins = [0, 0, 0]; R.lastIdx = frameAt(R.t); drawChart(); };
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+showKind("main");
+if (scenSel.options.length) loadScenario(scenSel.value);
+setMode(location.hash === "#replay" ? "replay" : "model");
+resize();
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (mode === "model") updateBench(dt); else updateReplay(dt);
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
