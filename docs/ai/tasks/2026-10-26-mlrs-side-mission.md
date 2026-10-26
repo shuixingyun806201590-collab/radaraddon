@@ -71,7 +71,7 @@
 - 未做：第二波空中打击群新版过场的 Java 移植（预览已认可，另开）。
 
 ## 7 风险与未知
-- 发射点区块用 `AmmoChunkLeases` 申请；火箭飞行区块靠 `WeaponFlightChunkSupport.pulse`。炮兵连离玩家 1.2–4 km，若服务器视距小，落点区块可能不跑实体：火箭会在寿命内停住或丢失，需实机看。
+- 飞行区块：已解决，不是风险（用户 10-26 指出）。弹是 `farrocketexplosiontanshe`，在 `chunkload_weapons` 标签里，`WeaponFlightChunkSupport` 出生即挂前瞻票（半径 4），卸块保留票；`fireCampaign` 另外 `pulse` 一次。发射点区块仍先用 `AmmoChunkLeases` 申请（实体要生在跑实体的区块）。测试 `test_contest_mlrs` 锁住这条链。
 - 3 辆车 × 12 发 × 每 40 s：服务器实体数短时 +12；未压测。
 - `CampaignBases` 用 7×7 地基放 12 m 长的车，地形起伏大时车头/车尾可能悬空或埋地（与 T-72/Tor 同一放置逻辑）。
 

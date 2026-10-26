@@ -283,6 +283,9 @@ public class MlrsHarness {
     check("CampaignMlrs.tick(l,d)" in (SRC / "campaign/CampaignRuntime.java").read_text(encoding="utf-8"), "the battery fires from the per-tick runtime")
     check("CampaignFront.holders(l, d, s)" in mlrs and "DISPERSION_PLAYER" in mlrs and "Math.sqrt(l.random.nextDouble())" in mlrs, "salvos aim at a player holding the node first, else the node; uniform scatter in the disc")
     check("FarRocketOps.fireCampaign(l, muzzle, v, true)" in mlrs and "MiluStrikeOps.NBT_NOGRIEF" in ops.split("public static boolean fireCampaign")[1][:3000], "bread arsenal far rocket (its own smoke, blast, sound), no block damage")
+    tag = (REPO / "src/main/resources/data/radaraddon/tags/entity_types/chunkload_weapons.json").read_text(encoding="utf-8")
+    check("case HE -> new FarrocketexplosiontansheEntity" in ops and '"radaraddon:farrocketexplosiontanshe"' in tag and "WeaponFlightChunkSupport.pulse(sl, rocket)" in ops.split("public static boolean fireCampaign")[1][:3000],
+          "the rounds are the bread HE far rocket, a chunkload weapon: WeaponFlightChunkSupport tickets carry it through unloaded chunks")
     check("ContestHud.mlrs(s.getList(\"side\",10).size(),sec(s.getLong(\"sideLeft\")))" in fhud and '"支线完成 · 敌方火箭炮营全部摧毁"' in fhud, "HUD: the cut-in on start, its own completion line")
 
     print("ALL PASS" if not FAILS else "FAILED: %d" % len(FAILS))
