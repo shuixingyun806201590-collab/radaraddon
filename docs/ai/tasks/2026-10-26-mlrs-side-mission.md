@@ -54,7 +54,7 @@
    - f 帧率：过场期间无明显掉帧。
 
 ## 5 自检
-- [x] 已推送，提交号：见第 6 段
+- [x] 已推送：`feat/contest-front-v2`，合入 `integrate-20261014`（提交号见交接）
 - [ ] 编译通过：**未用 MC 编译**。替身 javac 编译了 `MlrsCut`/`MlrsPart`（真源码）与 `CampaignMlrs.velocity`；其余服务端改动只做了人工 API 核对（粒子/声音注册名、`create`/`lockBallistic` 签名、导入）。须 Grok `reobfJar --offline`
 - [x] 相关测试：`test_contest_mlrs` 全过；第 4 段第 4 条六个回归全过
 - [ ] 回归测试在旧代码上失败：新功能，旧代码无 `MlrsCut`/`CampaignMlrs`（测试直接找不到类/方法而失败）
