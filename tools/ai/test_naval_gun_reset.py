@@ -368,6 +368,96 @@ public class NavalFcProbe {
     check(ok, 'N5 runtime: FireControlSolver with the naval mapping hits CBC-model impact points at 15/30/45 deg (' + out.strip()[-300:] + ')')
 
 
+# ---------------------------------------------------------------- D2
+def d2():
+    fx = strip_code(src('cannon/naval/NavalCannonFireFx.java'))
+    for banned in ('playSound', 'playNotifySound', 'SoundSource.WEATHER', 'ScreenShakePacket', 'camera_shake'):
+        check(banned not in fx, 'D2: server fire FX no longer does %s' % banned)
+    check('NavalGunFx.send(level, NavalGunFxKinds.FIRE' in fx, 'D2: one FX packet per shot')
+    cl = src('client/NavalGunFxClient.java')
+    snd = method(cl, 'private static void sound(')
+    check(snd.count('level.playLocalSound(') == 2 and 'SoundSource.BLOCKS' in snd and 'WEATHER' not in snd,
+          'D2: one layered fire sound (BLOCKS), one splash sound; no notify stacking')
+    fire = method(cl, 'private static void fire(')
+    check('soundDelayTicks(dist)' in fire and 'shakeFactor(dist)' in fire and fire.count('WHAT_SOUND') == 1,
+          'D2: sound + shake arrive at 340 m/s, once')
+    check('ClientRecoilHandler.triggerScreenShake' in cl and 'camera_shake' not in cl, 'D2: one shake system')
+    for name in ('smokeRing', 'waterDust', 'splash(', 'impact(', 'flash('):
+        check('private static void ' + name.rstrip('(') in cl, 'D2: client %s' % name.rstrip('('))
+    ext = src('network/ExtNetwork.java')
+    check('PROTOCOL = "6"' in ext and 'NavalGunFxPacket::encode' in ext, 'D2: FX packet on ext channel, protocol 5 -> 6')
+    main = src('network/RadarAddonNetwork.java')
+    check(main.count('INSTANCE.registerMessage(') == 251 and 'PROTOCOL_VERSION = "364"' in main,
+          'D2: main channel untouched (251/256, protocol 364)')
+    pkt = src('network/NavalGunFxPacket.java')
+    enc, dec = method(pkt, 'public static void encode'), method(pkt, 'public static NavalGunFxPacket decode')
+    check(enc.count('buf.write') == 9 and dec.count('buf.read') == 9, 'D2: packet encode/decode symmetric (9 fields)')
+    body = strip_code(pkt)
+    check(body.count('class ') == 1, 'D2: packet top-level, no nested types')
+    for rel in ('munitions/big_cannon/NavalFuzedShellProjectile.java', 'munitions/big_cannon/NavalApShotProjectile.java'):
+        check('NavalGunFx.splash(' in src(rel), 'D2: %s water splash' % rel)
+    check('NavalGunFx.send(level, kind == NavalWarheadKind.HE' in src('munitions/big_cannon/NavalWarhead.java'), 'D2: impact fireball/sparks')
+    kinds = src('cannon/naval/NavalGunFxKinds.java').replace('package com.yourname.radaraddon.cannon.naval;', '').replace('public final class', 'final class')
+    trail = src('munitions/big_cannon/NavalShellTrail.java')
+    tconst = constants(trail, ['MAX_STEPS', 'LIFE_SHORT', 'LIFE_LONG'])
+    harness = kinds + MTH + 'class TrailFns {\n' + tconst + '\n' + method(trail, 'public static int smokeSteps(') + '\n' + \
+        method(trail, 'public static int lifetime(') + '''
+}
+class FxProbe {
+  static void c(boolean b,String m){ if(!b) throw new AssertionError(m); }
+  public static void main(String[] a){
+    c(NavalGunFxKinds.shakeFactor(0)==1&&NavalGunFxKinds.shakeFactor(20)==1,"full shake within 20");
+    c(Math.abs(NavalGunFxKinds.shakeFactor(90)-0.5)<1e-9,"half at 90");
+    c(NavalGunFxKinds.shakeFactor(160)==0&&NavalGunFxKinds.shakeFactor(500)==0,"none from 160");
+    for(double d=20;d<160;d+=5)c(NavalGunFxKinds.shakeFactor(d+5)<NavalGunFxKinds.shakeFactor(d),"monotone");
+    c(NavalGunFxKinds.soundDelayTicks(340)==20&&NavalGunFxKinds.soundDelayTicks(17)==1&&NavalGunFxKinds.soundDelayTicks(0)==0,"340 m/s");
+    c(NavalGunFxKinds.soundLayer(50)==0&&NavalGunFxKinds.soundLayer(300)==1&&NavalGunFxKinds.soundLayer(1500)==2,"three layers");
+    c(NavalGunFxKinds.layerPitch(0)>NavalGunFxKinds.layerPitch(1)&&NavalGunFxKinds.layerPitch(1)>NavalGunFxKinds.layerPitch(2),"far is lower");
+    c(TrailFns.smokeSteps(48,false)<=12&&TrailFns.smokeSteps(24,false)==12&&TrailFns.smokeSteps(24,true)==6,"<=12/tick, far halved");
+    c(TrailFns.lifetime(false,false,19)<=120&&TrailFns.lifetime(false,true,19)<=60&&TrailFns.lifetime(true,false,0)==60,"life <=120, far halved");
+    System.out.println("fx ok");
+  }
+}'''
+    ok, out = javac_run('fx', {'FxProbe.java': harness}, 'FxProbe')
+    check(ok, 'D2 runtime: shake falloff 20->160, 340 m/s delay, 3 sound layers, trail <=12/tick life <=120 (' + out.strip()[-200:] + ')')
+
+
+# ---------------------------------------------------------------- D3
+def d3():
+    mx = src('mixin/cbc/MixinPitchOrientedRecoilAnim.java')
+    check(mx and 'com.yourname' not in strip_code(mx) and set(re.findall(r'Class\.forName\(\s*"([\w.]+)"', mx))
+          == {'com.yourname.radaraddon.cannon.naval.NavalCbcBridge'}, 'D3: recoil mixin reflects only the bridge')
+    check('priority = 1100' in mx and 'require = 0' in mx and 'at = @At("TAIL")' in mx and '5_000_000_000L' in mx,
+          'D3: applied after CBC applyLocalTransforms, optional, retried')
+    check('setPos' not in mx and 'stack.translate(' in mx, 'D3: render-only translate, entity untouched')
+    import json
+    cfg = json.loads(src('src/main/resources/mixins.radaraddon.json'))
+    check('cbc.MixinPitchOrientedRecoilAnim' in cfg['client'], 'D3: registered client-only')
+    check('NavalRecoilAnimState.offset(cannonEntity, partialTicks)' in src('cannon/naval/NavalCbcBridge.java'), 'D3: bridge exposes recoil')
+    for rel in ('client/NavalScrewBreechRenderer.java', 'client/NavalScrewBreechInstance.java'):
+        t = src(rel)
+        check('NavalRecoilAnim.breechAngle(offset)' in t and 'NavalRecoilAnim.breechWithdraw(offset)' in t and '360.0f' not in t,
+              'D3: %s turn-then-withdraw breech' % rel)
+    anim = src('cannon/naval/NavalRecoilAnim.java').replace('package com.yourname.radaraddon.cannon.naval;', '')
+    harness = anim + '''
+class AnimProbe {
+  static void c(boolean b,String m){ if(!b) throw new AssertionError(m); }
+  public static void main(String[] a){
+    c(NavalRecoilAnim.barrelOffset(0)==0,"starts at 0");
+    c(Math.abs(NavalRecoilAnim.barrelOffset(1.6)-0.6)<1e-9,"0.6 back at 0.08 s");
+    c(NavalRecoilAnim.barrelOffset(29.6)==0&&NavalRecoilAnim.barrelOffset(40)==0,"home after 1.48 s");
+    double prev=0.6; for(double t=1.6;t<=29.6;t+=0.5){double o=NavalRecoilAnim.barrelOffset(t);c(o<=prev+1e-12,"return monotone");prev=o;}
+    c(NavalRecoilAnim.barrelOffset(-1)==0&&NavalRecoilAnim.barrelOffset(Double.NaN)==0,"safe");
+    c(NavalRecoilAnim.breechWithdraw(0.3)==0&&NavalRecoilAnim.breechAngle(0.35)==75,"turn first");
+    c(Math.abs(NavalRecoilAnim.breechWithdraw(1)-0.5)<1e-12&&NavalRecoilAnim.breechAngle(1)==75,"then withdraw 0.5");
+    c(NavalRecoilAnim.breechAngle(0)==0&&NavalRecoilAnim.breechWithdraw(0)==0,"closed at 0");
+    System.out.println("anim ok");
+  }
+}'''
+    ok, out = javac_run('anim', {'NavalRecoilAnim.java': harness}, 'AnimProbe')
+    check(ok, 'D3 runtime: barrel 0.6 back in 0.08 s, home in 1.4 s; breech turn then withdraw (' + out.strip()[-200:] + ')')
+
+
 def main():
     sections = [n1]
     for extra in ('n2', 'n3', 'n5', 'd2', 'd3', 'n4', 'e1e2'):

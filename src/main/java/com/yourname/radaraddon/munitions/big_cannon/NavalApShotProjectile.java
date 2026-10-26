@@ -41,6 +41,17 @@ public class NavalApShotProjectile extends AbstractBigCannonProjectile {
 		CbcSynchedData.define(CBC_DEFINE_SYNCHED_DATA, this, this.entityData);
 	}
 
+	/** 入水：水柱表现（NG-D2），其余照 CBC。 */
+	@Override
+	protected boolean onImpactFluid(ProjectileContext projectileContext, BlockState blockState,
+			net.minecraft.world.level.material.FluidState fluidState, net.minecraft.world.phys.Vec3 impactPos,
+			BlockHitResult fluidHitResult) {
+		if (!this.level().isClientSide()) {
+			com.yourname.radaraddon.cannon.naval.NavalGunFx.splash(this.level(), this, impactPos, fluidState, true);
+		}
+		return super.onImpactFluid(projectileContext, blockState, fluidState, impactPos, fluidHitResult);
+	}
+
 	@Override
 	public BlockState getRenderedBlockState() {
 		return NavalFuzedShellProjectile.facingNorth(RadarAddonMod.NAVAL_AP_SHOT_BLOCK.get());

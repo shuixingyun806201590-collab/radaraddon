@@ -8,6 +8,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.BlockHitResult;
+import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 import rbasamoyai.createbigcannons.CreateBigCannons;
 import rbasamoyai.createbigcannons.config.CBCConfigs;
 import rbasamoyai.createbigcannons.index.CBCMunitionPropertiesHandlers;
@@ -60,6 +62,17 @@ public abstract class NavalFuzedShellProjectile extends FuzedBigCannonProjectile
 		if (this.level() instanceof ServerLevel sl) {
 			NavalWarhead.detonate(sl, this, position, this.warheadKind());
 		}
+	}
+
+	/** 入水：水柱表现（NG-D2），其余照 CBC。 */
+	@Override
+	protected boolean onImpactFluid(ProjectileContext projectileContext, BlockState blockState,
+			net.minecraft.world.level.material.FluidState fluidState, net.minecraft.world.phys.Vec3 impactPos,
+			BlockHitResult fluidHitResult) {
+		if (!this.level().isClientSide()) {
+			com.yourname.radaraddon.cannon.naval.NavalGunFx.splash(this.level(), this, impactPos, fluidState, this instanceof NavalApShellProjectile);
+		}
+		return super.onImpactFluid(projectileContext, blockState, fluidState, impactPos, fluidHitResult);
 	}
 
 	@Override

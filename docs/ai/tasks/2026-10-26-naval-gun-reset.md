@@ -47,3 +47,20 @@
 - **火控**：`MunitionProbe` 巨炮自有弹初速上限 = `NavalMuzzle.MAX_BPT`（与开火同一常量）。**发现**：`FireControlSolver` 的 `quadratic=false` 是恒定减速，`true` 才是 drag×|v|——与 CBC 实际模型错位一档（E2 卡 B1，已用 5.8.2 反编译坐实）。巨炮专属修法：`MunitionLoadout.solverQuadratic()`（NAVAL 标签且 CBC 线性 → 交 `true`），舰炮火控解算与弹道显示两处都改；其他 CBC 火控调用方不在本卡范围，列后续卡。`flightTicksNavalFc` 巨炮给 `ABS_MAX_FLIGHT_TICKS`，后者 1200→2400（45° 满射程要 1511 tick）。
 - 金基线 `tools/ai/golden/naval_gun/FireControlSolverBaseline.java.txt` 是解算器算法源码快照（逐位比对优化不改结果），本卡没改积分算法，只改调用参数与 tick 上限常量 → **基线不需要也不应重生成**，`test_firecontrol_solver.py` 原样通过（网格最大 1200 tick）。新弹道的回归改由 `test_naval_gun_reset.py` N5 锁：真解算器 + 新参数，在 15/30/45° 的 CBC 模型落点上低/高弹道都解出且最近距离 < 6 格；用旧映射（恒定阻力）会偏 50 格以上。
 - 注意：解算器高抛只搜 45–85°，正比阻力下 16°–45° 的"上支"它不选（选同落点的低伸弹道），旧行为，不改。
+
+## D2/D4 表现（与 D3 同一提交：开火包同时驱动炮管后坐）
+- 服务端只发一个包：`NavalGunFx` → `NavalGunFxPacket`（`radaraddon:ext`，**ext 协议 5→6**；主通道 251/256、协议 364 不动）。字段 byte kind, varint entity, double x/y/z, float dx/dy/dz, float power；船坞坐标在发包前换世界。开火发 2000 格内，落水/命中 640 格内。
+- 删除：服务端同一 ogg 播三遍（48、64 音量 + 32 格 `playNotifySound`）、WEATHER 类别、96 格一刀切 `ScreenShakePacket`(56/48) + 面包 `camera_shake`(100)。
+- 客户端 `NavalGunFxClient`（+ 顶层 record `NavalGunFxPending`）：
+  - 开火：炮口焰 3 tick（FLASH + 锥形 FLAME，1.0/0.6/0.3）、炮口前 3 格烟环（28 粒外扩）+ 大烟、炮口 8 格内有水面则贴水冲击尘（36 粒 CLOUD+SPLASH）；仅 640 格内画。
+  - 炮声：近（<128）/中（<640）/远三层只放一层，按 340 m/s（17 格/tick）延迟，类别 **BLOCKS**；没有新 ogg，近层原 `naval_cannon_fire` 音调 0.9、中层 0.7、远层 `naval_cannon_fire_far` 0.5。
+  - 抖屏：随声波到达，≤20 格满强度 56，线性到 160 格为 0，时长 ≤40 tick；只走 `ClientRecoilHandler` 一套。
+  - 近失落水（CBC `onImpactFluid` 首次入水、只认水）：HE 粗矮（半径 2.6、70 粒）、AP/实心细高（半径 0.9、45 粒），水声同样按距离延迟。
+  - 命中：HE 火球（FLAME+LAVA 48）、AP 舱内爆火球 30 + 火花、AP 碎裂/每次穿板火花（ELECTRIC_SPARK+CRIT）；WeaponSpectacle 原有爆炸演出不变。
+- 尾烟 `NavalShellTrail`：每 tick ≤12（原 ≤96）、寿命 SHORT 60 / 默认 100–119（原 280–330），镜头 96 格外个数与寿命减半。
+- **需要的新音效（规格，待美术/用户提供；现在用 pitch 区分）**：`naval_cannon_fire_near`（近 0–128 格：0.4 s 尖锐冲击 + 金属回响，峰值 −1 dBFS）、`naval_cannon_fire_mid`（128–640：去掉 4 kHz 以上的闷爆 + 0.8 s 尾音）、`naval_cannon_fire_far`（>640：200 Hz 以下低频滚雷 2–3 s）、`naval_shell_splash_large/small`（HE/AP 水柱 1.5 s）、`naval_shell_whistle`（可选，飞越 1 s 掠过声）。全部单声道 ogg 44.1 kHz。
+
+## D3 动画
+- 炮管后坐复进：`NavalRecoilAnim.barrelOffset`（0.08 s 后退 0.6 格、1.4 s 平滑复位）；客户端 `NavalRecoilAnimState` 记炮座实体 id 的开火 tick；新客户端 mixin `cbc.MixinPitchOrientedRecoilAnim`（priority 1100，在 CBC 自己的 `applyLocalTransforms` mixin 之后，TAIL，require=0）沿炮口反方向平移整个炮身 contraption，炮座方块不动；只反射 `NavalCbcBridge.barrelRecoil`，5 s 重试。不改实体坐标、不改模型文件。
+- 螺闩：`NavalScrewBreechRenderer` 与 Flywheel `NavalScrewBreechInstance` 同一曲线——开度前 35% 转 75°（断隔螺纹解锁），后 65% 沿轴退出 0.5 格；关闩倒放（原来是边转 360° 边退 0.25 格）。
+- 运行待验：Flywheel 开/关两种渲染路径、VS 船上炮（船坞坐标里渲染）、多炮同时开火。

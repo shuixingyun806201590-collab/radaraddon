@@ -2,6 +2,8 @@ package com.yourname.radaraddon.munitions.big_cannon;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.bread.procedures.AgmVsBlastHelper;
+import com.yourname.radaraddon.cannon.naval.NavalGunFx;
+import com.yourname.radaraddon.cannon.naval.NavalGunFxKinds;
 import com.yourname.radaraddon.destruction.BlastWorldPoint;
 import com.yourname.radaraddon.destruction.TaggedBlastTrace;
 import com.yourname.radaraddon.destruction.WeaponDestruction;
@@ -53,6 +55,9 @@ public final class NavalWarhead {
 			TaggedBlastTrace.tag(WeaponDestruction.mainBlastId(source.getUUID()), "naval-" + kind.name());
 		}
 		boolean submitted = WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, kind.power);
+		NavalGunFx.send(level, kind == NavalWarheadKind.HE ? NavalGunFxKinds.IMPACT_HE
+				: kind == NavalWarheadKind.AP_CABIN ? NavalGunFxKinds.IMPACT_AP : NavalGunFxKinds.SPARK_AP,
+				at, source != null ? source.getDeltaMovement() : null, kind.power);
 		if (kind.aiFraction > 0.0) {
 			AiCombatMass.onPercent(level, at.x, at.y, at.z, source,
 					AgmVsBlastHelper.targetShipId(source), kind.aiFraction);

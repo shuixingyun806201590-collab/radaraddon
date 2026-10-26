@@ -56,6 +56,13 @@ public final class NavalCbcBridge {
 		NavalCannonFireFx.onProjectileShot(level, poce, cannon, projectile, requested);
 	}
 
+	// ---- MixinPitchOrientedRecoilAnim（客户端渲染）
+
+	/** 炮管后坐复进量（格，沿炮口反方向）；不是巨炮或没开火为 0。 */
+	public static double barrelRecoil(@Nullable Entity cannonEntity, float partialTicks) {
+		return NavalRecoilAnimState.offset(cannonEntity, partialTicks);
+	}
+
 	// ---- MixinBigCannonNavalMunition
 
 	public static boolean isNavalMunition(@Nullable Block block) {

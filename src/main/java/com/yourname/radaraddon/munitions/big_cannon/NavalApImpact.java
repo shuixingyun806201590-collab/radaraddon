@@ -176,6 +176,10 @@ public final class NavalApImpact {
 	}
 
 	private static void onPenetrated(AbstractBigCannonProjectile self, Level level, Vec3 hitLoc, Vec3 velDir, int layers) {
+		if (level instanceof ServerLevel sl) {
+			com.yourname.radaraddon.cannon.naval.NavalGunFx.send(sl,
+					com.yourname.radaraddon.cannon.naval.NavalGunFxKinds.SPARK_AP, hitLoc, velDir, 1.0F);
+		}
 		if (self instanceof NavalApShotProjectile) {
 			onShotPenetrate(self, hitLoc);
 			return;
