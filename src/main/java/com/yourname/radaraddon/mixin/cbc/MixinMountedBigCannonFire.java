@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.mixin.cbc;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -16,25 +15,30 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContr
 import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
 
 /**
- * 织进 CBC 后禁止硬引用 radaraddon（CNF）。叠炮/巨炮走 ClassLoader 反射。
+ * 织进 CBC 后禁止硬引用 radaraddon（CNF）。叠炮/巨炮只反射 {@code NavalCbcBridge} 一个类；
+ * 解析失败（模组还没构造完等）5 秒后重试，期间按 CBC 原逻辑。
  */
 @Mixin(value = MountedBigCannonContraption.class, remap = false)
 public abstract class MixinMountedBigCannonFire {
 
 	@Unique
-	private static boolean radar$resolved;
+	private static volatile boolean radar$resolved;
 	@Unique
-	private static Method radar$push;
+	private static volatile long radar$retryAt;
 	@Unique
-	private static Method radar$pop;
+	private static volatile Method radar$push;
 	@Unique
-	private static Method radar$spread;
+	private static volatile Method radar$pop;
 	@Unique
-	private static Method radar$naval;
+	private static volatile Method radar$spread;
 	@Unique
-	private static Method radar$fx;
+	private static volatile Method radar$naval;
 	@Unique
-	private static Integer radar$safeStress;
+	private static volatile Method radar$muzzle;
+	@Unique
+	private static volatile Method radar$fx;
+	@Unique
+	private static volatile Integer radar$safeStress;
 
 	@Inject(method = "getMaxSafeCharges", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$navalSafeCharges(CallbackInfoReturnable<Integer> cir) {
@@ -94,6 +98,7 @@ public abstract class MixinMountedBigCannonFire {
 			PitchOrientedContraptionEntity poce
 	) {
 		float extra = 0.0f;
+		float muzzle = vel;
 		try {
 			radar$resolve();
 			if (radar$spread != null) {
@@ -102,12 +107,18 @@ public abstract class MixinMountedBigCannonFire {
 					extra = n.floatValue();
 				}
 			}
+			if (radar$muzzle != null) {
+				Object v = radar$muzzle.invoke(null, proj, vel);
+				if (v instanceof Number n && Float.isFinite(n.floatValue()) && n.floatValue() > 0.0f) {
+					muzzle = n.floatValue();
+				}
+			}
 		} catch (Throwable ignored) {
 		}
-		proj.shoot(x, y, z, vel, inacc + extra);
+		proj.shoot(x, y, z, muzzle, inacc + extra);
 		try {
 			if (radar$fx != null) {
-				radar$fx.invoke(null, sl, poce, (MountedBigCannonContraption) (Object) this, proj);
+				radar$fx.invoke(null, sl, poce, (MountedBigCannonContraption) (Object) this, proj, vel);
 			}
 		} catch (Throwable ignored) {
 		}
@@ -118,35 +129,26 @@ public abstract class MixinMountedBigCannonFire {
 		if (radar$resolved) {
 			return;
 		}
-		radar$resolved = true;
-		ClassLoader cl = radar$cl();
-		try {
-			Class<?> pen = Class.forName("com.yourname.radaraddon.cannon.CannonStackPenalty", true, cl);
-			radar$push = pen.getMethod("pushPoce", PitchOrientedContraptionEntity.class);
-			radar$pop = pen.getMethod("popPoce");
-			radar$spread = pen.getMethod("extraSpreadFromPoce", PitchOrientedContraptionEntity.class);
-		} catch (Throwable ignored) {
+		long now = System.nanoTime();
+		if (now < radar$retryAt) {
+			return;
 		}
+		radar$retryAt = now + 5_000_000_000L;
 		try {
+			Class<?> bridge = Class.forName("com.yourname.radaraddon.cannon.naval.NavalCbcBridge", true, radar$cl());
+			radar$push = bridge.getMethod("pushPoce", PitchOrientedContraptionEntity.class);
+			radar$pop = bridge.getMethod("popPoce");
+			radar$spread = bridge.getMethod("extraSpreadFromPoce", PitchOrientedContraptionEntity.class);
 			// 只有整门炮身全是巨炮方块才给巨炮安全药量；混装（CBC 钢管 + 巨炮闩）保持 CBC 原值。
-			radar$naval = Class.forName("com.yourname.radaraddon.cannon.naval.NavalCannonIds", true, cl)
-					.getMethod("isAllNavalCannon", MountedBigCannonContraption.class);
+			radar$naval = bridge.getMethod("isAllNavalCannon", MountedBigCannonContraption.class);
+			Object v = bridge.getMethod("maxSafeStress").invoke(null);
+			radar$safeStress = v instanceof Number n ? n.intValue() : null;
+			radar$muzzle = bridge.getMethod("muzzleVelocity", Entity.class, float.class);
+			radar$fx = bridge.getMethod("onProjectileShot", ServerLevel.class, PitchOrientedContraptionEntity.class,
+					MountedBigCannonContraption.class, Entity.class, float.class);
+			radar$resolved = radar$safeStress != null;
 		} catch (Throwable ignored) {
-		}
-		try {
-			Field f = Class.forName("com.yourname.radaraddon.cannon.naval.NavalCannonStrength", true, cl)
-					.getField("MAX_SAFE_STRESS");
-			Object v = f.get(null);
-			if (v instanceof Number n) {
-				radar$safeStress = n.intValue();
-			}
-		} catch (Throwable ignored) {
-		}
-		try {
-			radar$fx = Class.forName("com.yourname.radaraddon.cannon.naval.NavalCannonFireFx", true, cl)
-					.getMethod("onProjectileShot", ServerLevel.class, PitchOrientedContraptionEntity.class,
-							MountedBigCannonContraption.class, Entity.class);
-		} catch (Throwable ignored) {
+			radar$resolved = false;
 		}
 	}
 

@@ -16,7 +16,7 @@ import rbasamoyai.createbigcannons.cannons.CannonBehavior;
  * 螺闩开合、焊枪、{@code onPlace} 都会 {@code setConnectedFace(true)}。
  * 巨炮对面是非法闩时直接取消，避免 CBC 钢速射闩接到身管上。
  * <p>
- * 织进 CBC 后禁止硬引用 radaraddon（CNF）：{@code NavalCannonJoin}/{@code VS2ReflectionHelper} 走 ClassLoader 反射；
+ * 织进 CBC 后禁止硬引用 radaraddon（CNF）：只反射 {@code NavalCbcBridge}（与开火/装填 Mixin 同一个桥）；
  * 桥接失败或抛错一律按 CBC 原逻辑（不取消）。
  */
 @Mixin(value = CannonBehavior.class, remap = false)
@@ -94,10 +94,9 @@ public abstract class MixinCannonBehaviorNavalJoin {
 		Method allows = null;
 		Method live = null;
 		try {
-			allows = Class.forName("com.yourname.radaraddon.cannon.naval.NavalCannonJoin", true, cl)
-					.getMethod("allows", Block.class, Block.class);
-			live = Class.forName("com.yourname.radaraddon.vs2.VS2ReflectionHelper", true, cl)
-					.getMethod("isLiveMinecraftLevel", Level.class);
+			Class<?> bridge = Class.forName("com.yourname.radaraddon.cannon.naval.NavalCbcBridge", true, cl);
+			allows = bridge.getMethod("allowsJoin", Block.class, Block.class);
+			live = bridge.getMethod("isLiveLevel", Level.class);
 		} catch (Throwable ignored) {
 			allows = null;
 			live = null;

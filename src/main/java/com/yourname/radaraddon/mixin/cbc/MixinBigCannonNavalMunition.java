@@ -28,6 +28,9 @@ public abstract class MixinBigCannonNavalMunition {
 	@Unique
 	private static volatile boolean radar$navalLooked;
 
+	@Unique
+	private static volatile long radar$retryAt;
+
 	@Inject(method = "canLoadBlock", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$navalMunitionOnly(
 			StructureTemplate.StructureBlockInfo info,
@@ -81,21 +84,26 @@ public abstract class MixinBigCannonNavalMunition {
 		}
 	}
 
+	/** 只反射 {@code NavalCbcBridge}；解析失败 5 秒后重试，期间按 CBC 原逻辑（不拒绝装填）。 */
 	@Unique
 	private static Method radar$method(String name) {
 		if (!radar$navalLooked) {
-			radar$navalLooked = true;
-			try {
-				Class<?> ids = Class.forName(
-						"com.yourname.radaraddon.cannon.naval.NavalCannonIds",
-						true,
-						radar$cl()
-				);
-				radar$navalMunition = ids.getMethod("isNavalMunition", Block.class);
-				radar$navalBlock = ids.getMethod("isNavalBlock", Block.class);
-			} catch (Throwable ignored) {
-				radar$navalMunition = null;
-				radar$navalBlock = null;
+			long now = System.nanoTime();
+			if (now >= radar$retryAt) {
+				radar$retryAt = now + 5_000_000_000L;
+				try {
+					Class<?> bridge = Class.forName(
+							"com.yourname.radaraddon.cannon.naval.NavalCbcBridge",
+							true,
+							radar$cl()
+					);
+					radar$navalMunition = bridge.getMethod("isNavalMunition", Block.class);
+					radar$navalBlock = bridge.getMethod("isNavalBlock", Block.class);
+					radar$navalLooked = true;
+				} catch (Throwable ignored) {
+					radar$navalMunition = null;
+					radar$navalBlock = null;
+				}
 			}
 		}
 		if ("isNavalMunition".equals(name)) {

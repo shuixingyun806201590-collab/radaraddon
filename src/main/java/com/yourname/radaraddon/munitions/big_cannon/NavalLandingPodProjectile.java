@@ -21,7 +21,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.DismountHelper;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -42,9 +41,6 @@ import org.jetbrains.annotations.Nullable;
 import javax.annotation.Nonnull;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.UUID;
 
 /**
@@ -52,9 +48,8 @@ import java.util.UUID;
  */
 public class NavalLandingPodProjectile extends AbstractBigCannonProjectile {
 
-	private static final MethodHandle CBC_DEFINE_SYNCHED_DATA;
-	private static final EntityDataAccessor<Float> CBC_PROJECTILE_MASS;
-	private static final EntityDataAccessor<ItemStack> CBC_TRACER;
+	private static final MethodHandle CBC_DEFINE_SYNCHED_DATA =
+			CbcSynchedData.hook(MethodHandles.lookup(), NavalLandingPodProjectile.class, "登陆仓");
 	private static final EntityDataAccessor<Boolean> DATA_LANDED =
 			SynchedEntityData.defineId(NavalLandingPodProjectile.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Boolean> DATA_CRADLED =
@@ -80,62 +75,6 @@ public class NavalLandingPodProjectile extends AbstractBigCannonProjectile {
 	private int trackedContraptionId;
 	private BlockPos trackedCannon;
 
-	static {
-		MethodHandle mh = null;
-		Class<?>[] hosts = {
-				AbstractBigCannonProjectile.class,
-				rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile.class
-		};
-		String[] names = { "defineSynchedData", "m_8097_" };
-		outer:
-		for (Class<?> host : hosts) {
-			for (String name : names) {
-				try {
-					Method m = host.getDeclaredMethod(name);
-					m.setAccessible(true);
-					mh = MethodHandles.lookup().unreflectSpecial(m, NavalLandingPodProjectile.class);
-					break outer;
-				} catch (Throwable ignored) {
-				}
-			}
-		}
-		if (mh == null) {
-			System.err.println("[雷达附属] 登陆仓无法挂钩 AbstractBigCannonProjectile.defineSynchedData");
-		}
-		CBC_DEFINE_SYNCHED_DATA = mh;
-
-		EntityDataAccessor<Float> mass = null;
-		try {
-			for (Field f : rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile.class.getDeclaredFields()) {
-				if (Modifier.isStatic(f.getModifiers()) && f.getType() == EntityDataAccessor.class) {
-					f.setAccessible(true);
-					EntityDataAccessor<?> accessor = (EntityDataAccessor<?>) f.get(null);
-					if (accessor != null && accessor.getSerializer() == EntityDataSerializers.FLOAT) {
-						mass = (EntityDataAccessor<Float>) accessor;
-						break;
-					}
-				}
-			}
-		} catch (Exception ignored) {
-		}
-		CBC_PROJECTILE_MASS = mass;
-
-		EntityDataAccessor<ItemStack> tracer = null;
-		try {
-			for (Field f : AbstractBigCannonProjectile.class.getDeclaredFields()) {
-				if (Modifier.isStatic(f.getModifiers()) && f.getType() == EntityDataAccessor.class) {
-					f.setAccessible(true);
-					EntityDataAccessor<?> accessor = (EntityDataAccessor<?>) f.get(null);
-					if (accessor != null && accessor.getSerializer() == EntityDataSerializers.ITEM_STACK) {
-						tracer = (EntityDataAccessor<ItemStack>) accessor;
-						break;
-					}
-				}
-			}
-		} catch (Exception ignored) {
-		}
-		CBC_TRACER = tracer;
-	}
 
 	public NavalLandingPodProjectile(EntityType<? extends NavalLandingPodProjectile> type, Level level) {
 		super(type, level);
@@ -143,26 +82,7 @@ public class NavalLandingPodProjectile extends AbstractBigCannonProjectile {
 
 	@Override
 	protected void defineSynchedData() {
-		boolean parentOk = false;
-		if (CBC_DEFINE_SYNCHED_DATA != null) {
-			try {
-				CBC_DEFINE_SYNCHED_DATA.invoke(this);
-				parentOk = true;
-			} catch (Throwable ignored) {
-			}
-		}
-		if (!parentOk && CBC_PROJECTILE_MASS != null) {
-			try {
-				this.entityData.define(CBC_PROJECTILE_MASS, 0.0f);
-			} catch (IllegalArgumentException ignored) {
-			}
-		}
-		if (CBC_TRACER != null) {
-			try {
-				this.entityData.define(CBC_TRACER, ItemStack.EMPTY);
-			} catch (IllegalArgumentException ignored) {
-			}
-		}
+		CbcSynchedData.define(CBC_DEFINE_SYNCHED_DATA, this, this.entityData);
 		this.entityData.define(DATA_LANDED, false);
 		this.entityData.define(DATA_CRADLED, false);
 		this.entityData.define(DATA_PEN, (byte) 1);

@@ -1,0 +1,78 @@
+package com.yourname.radaraddon.cannon.naval;
+
+import com.yourname.radaraddon.cannon.CannonStackPenalty;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import org.jetbrains.annotations.Nullable;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+/**
+ * 织进 CBC 的三个巨炮 Mixin（开火 / 装填 / 接面）只反射这一个类。顶层类，禁止内部类型。
+ * <p>
+ * Mixin 侧只认类名字符串 {@value #NAME}，解析失败 5 秒后重试，期间按 CBC 原逻辑。
+ * 这里的方法签名就是协议：改名/改参数要同步改三个 Mixin 的 {@code getMethod}。
+ */
+public final class NavalCbcBridge {
+
+	public static final String NAME = "com.yourname.radaraddon.cannon.naval.NavalCbcBridge";
+
+	private NavalCbcBridge() {}
+
+	// ---- MixinMountedBigCannonFire
+
+	public static void pushPoce(@Nullable PitchOrientedContraptionEntity poce) {
+		CannonStackPenalty.pushPoce(poce);
+	}
+
+	public static void popPoce() {
+		CannonStackPenalty.popPoce();
+	}
+
+	public static float extraSpreadFromPoce(@Nullable PitchOrientedContraptionEntity poce) {
+		return CannonStackPenalty.extraSpreadFromPoce(poce);
+	}
+
+	/** 只有整门炮身全是巨炮方块才给巨炮安全药量；混装保持 CBC 原值。 */
+	public static boolean isAllNavalCannon(@Nullable MountedBigCannonContraption cannon) {
+		return NavalCannonIds.isAllNavalCannon(cannon);
+	}
+
+	public static int maxSafeStress() {
+		return NavalCannonStrength.MAX_SAFE_STRESS;
+	}
+
+	/** 出膛前：巨炮弹钳速，CBC 自身炮弹原样返回。 */
+	public static float muzzleVelocity(@Nullable Entity projectile, float requested) {
+		return requested;
+	}
+
+	/** 炮弹真正 shoot 之后：特效 / 声音 / 后坐。{@code requested} 是钳速前的装药速度（后坐按它算）。 */
+	public static void onProjectileShot(ServerLevel level, PitchOrientedContraptionEntity poce,
+			MountedBigCannonContraption cannon, @Nullable Entity projectile, float requested) {
+		NavalCannonFireFx.onProjectileShot(level, poce, cannon, projectile, requested);
+	}
+
+	// ---- MixinBigCannonNavalMunition
+
+	public static boolean isNavalMunition(@Nullable Block block) {
+		return NavalCannonIds.isNavalMunition(block);
+	}
+
+	public static boolean isNavalBlock(@Nullable Block block) {
+		return NavalCannonIds.isNavalBlock(block);
+	}
+
+	// ---- MixinCannonBehaviorNavalJoin
+
+	public static boolean allowsJoin(@Nullable Block here, @Nullable Block other) {
+		return NavalCannonJoin.allows(here, other);
+	}
+
+	public static boolean isLiveLevel(@Nullable Level level) {
+		return level != null && VS2ReflectionHelper.isLiveMinecraftLevel(level);
+	}
+}

@@ -92,11 +92,10 @@ public final class NavalCannonIds {
 		return (any ? KIND_ANY : 0) | (members > 0 && allNaval ? KIND_ALL : 0);
 	}
 
+	/** 巨炮自有炮弹（HE/AP/核/实心/登陆舱）。按类型判，不看类名字符串。 */
 	public static boolean isNavalProjectile(@Nullable Entity entity) {
-		if (entity == null) {
-			return false;
-		}
-		String n = entity.getClass().getSimpleName().toLowerCase();
-		return n.startsWith("naval") && (n.contains("shell") || n.contains("shot") || n.contains("landing") || n.contains("pod"));
+		return entity instanceof com.yourname.radaraddon.munitions.big_cannon.NavalFuzedShellProjectile
+				|| entity instanceof com.yourname.radaraddon.munitions.big_cannon.NavalApShotProjectile
+				|| entity instanceof com.yourname.radaraddon.munitions.big_cannon.NavalLandingPodProjectile;
 	}
 }

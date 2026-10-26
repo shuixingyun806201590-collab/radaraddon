@@ -30,6 +30,13 @@ public final class NavalCannonFireFx {
 
 	public static void onProjectileShot(ServerLevel level, PitchOrientedContraptionEntity poce,
 			MountedBigCannonContraption cannon, @Nullable Entity projectile) {
+		onProjectileShot(level, poce, cannon, projectile,
+				projectile != null ? (float) projectile.getDeltaMovement().length() : 6.0F);
+	}
+
+	/** @param chargeSpeed 钳速前的装药速度，后坐按它算。 */
+	public static void onProjectileShot(ServerLevel level, PitchOrientedContraptionEntity poce,
+			MountedBigCannonContraption cannon, @Nullable Entity projectile, float chargeSpeed) {
 		if (level == null || level.isClientSide() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
@@ -39,7 +46,7 @@ public final class NavalCannonFireFx {
 		Vec3 at = worldMuzzle(poce, projectile);
 		playFire(level, at);
 		shakeNear(level, at);
-		NavalCannonRecoil.apply(level, poce, projectile);
+		NavalCannonRecoil.apply(level, poce, projectile, chargeSpeed);
 	}
 
 	public static void playFire(ServerLevel level, Vec3 at) {
