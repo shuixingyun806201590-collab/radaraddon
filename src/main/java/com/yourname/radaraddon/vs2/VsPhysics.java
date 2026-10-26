@@ -90,15 +90,19 @@ public final class VsPhysics {
    public static Object loadedShipById(Level level, long id) {
       if (!isLiveLevel(level) || id <= 0) return null;
       Object ship = VS2ReflectionHelper.getLoadedShipById(level, id);
-      if (ship == null) return null;
-      // ShipWorld spans dimensions. Observer authorization must fail closed when either identity is unavailable.
+      return isShipInDimension(level, ship) ? ship : null;
+   }
+
+   /** ShipWorld spans dimensions. Destructive queries and observer access require a known matching identity. */
+   public static boolean isShipInDimension(Level level, @Nullable Object ship) {
+      if (!isLiveLevel(level) || ship == null) return false;
       try {
          Method claim = ReflectCache.publicMethod(ship.getClass(), "getChunkClaimDimension");
          Method current = ReflectCache.publicMethod(level.getClass(), "getDimensionId");
-         if (claim == null || current == null) return null;
+         if (claim == null || current == null) return false;
          Object a = claim.invoke(ship), b = current.invoke(level);
-         return a instanceof String && b instanceof String && a.equals(b) ? ship : null;
-      } catch (ReflectiveOperationException | RuntimeException unavailable) { return null; }
+         return a instanceof String && b instanceof String && a.equals(b);
+      } catch (ReflectiveOperationException | RuntimeException unavailable) { return false; }
    }
 
    public static String shipName(Object ship) { return ship == null ? "" : VS2ReflectionHelper.getShipSlug(ship); }

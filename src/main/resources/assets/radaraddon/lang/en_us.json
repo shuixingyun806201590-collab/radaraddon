@@ -1724,5 +1724,10 @@
   "radaraddon.wheel.goggle.gear_moving": "Gear in transit",
   "radaraddon.wheel.ext_set": "Strut extension: +%s blocks",
   "radaraddon.wheel.goggle.ext": "Strut extension +%s blocks (now %s), empty hand to change",
-  "radaraddon.wheel.goggle.faces": "Redstone: front retract, back brake, left/right steer; shaft on top. Empty hand: strut length, sneak: acceleration"
+  "radaraddon.wheel.goggle.faces": "Redstone: front retract, back brake, left/right steer; shaft on top. Empty hand: strut length, sneak: acceleration",
+  "item.radaraddon.boarding_ladder": "Aircraft Boarding Ladder",
+  "entity.radaraddon.boarding_ladder": "Aircraft Boarding Ladder",
+  "item.radaraddon.boarding_ladder.tip1": "Platform 1-3 blocks; right-click the ladder to dock at the door (or step up), sneak-click to lower",
+  "item.radaraddon.boarding_ladder.tip2": "Right-click the cart to push it, again to let go",
+  "item.radaraddon.boarding_ladder.tip3": "Sneak-right-click the cart to fold it back into the item"
 }
