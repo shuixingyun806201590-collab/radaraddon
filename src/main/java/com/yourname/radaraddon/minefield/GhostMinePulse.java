@@ -226,6 +226,11 @@ public final class GhostMinePulse {
         }
     }
 
+    /** Resend nearby players' ghost-mine list after another system removed mines (UR-77 line charge). */
+    public static void syncAround(ServerLevel sl, double x, double z) {
+        syncNear(sl, x, z);
+    }
+
     private static void syncNear(ServerLevel sl, double x, double z) {
         GhostMineSavedData data = GhostMineSavedData.get(sl);
         java.util.List<GhostMine> list = nearby(data, x, z, SYNC_RANGE_CHUNKS);
