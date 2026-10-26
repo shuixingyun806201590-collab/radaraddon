@@ -102,3 +102,8 @@
 - 新占位块要被 `isCannonStructure` 认成炮身，否则舱在炮口碰到占位块会就地落地，或被当成可破坏块。但不要把占位块塞进 `isNavalBlock`：`classify:85-89` 用它判断 KIND_ALL（安全药量），`MixinBigCannonNavalMunition:95` 也在用。
 - 建议新增 `NavalCannonIds.isNavalPlaceholder(Block)`，由 `isCannonStructure` 一并认。占位块不能有 `IBigCannonBlockEntity`：座舱锚点扫描只认这个接口（`Ops:584,676,728`）。
 - 占位块是世界方块还是装配体成员、是否伸到炮口外，待验。座舱乘员的移动已被 `MixinEntityLandingPodMove` 取消，占位块的碰撞箱不会把人挤下车。
+
+## 4 处理结果（NG 主会话，2026-10-26）
+- 已顺手修（编译待验、运行待验）：P1（L1+L2+L3，`calculateBlockPenetration` 逐层打/NO_DAMAGE/`toWorld`）、P2（L6 `onJoin` 加 `loadedFromDisk` 与 FakeLevel 判）、P3（L7 `podBe` 用 `ExistingBlockEntities.get`）。锁在 `test_naval_gun_reset.py` 的 e1e2 段。
+- 接口已落实：登陆舱随 `isNavalProjectile` 一并钳到 24 格/tick，`naval_landing_pod.json` 同步 −0.0129/0.006（30° 射程误差 <1%）；`isCannonStructure` 认占位 `NavalCannonHullBlock`（未塞进 `isNavalBlock`）；`NavalShellBreach.punchLayer(level,pos,face)` 旧签名保留给登陆舱，只接触破块、不爆。
+- 列后续卡（未做）：L4 座舱无锚点永不放人、L5 落地舱不跟船、L8 TUBE 相位死码、L10 拦截 /tp 与换维度、L11 绕过战役部件钩子、X1 `MixinAbstractBigCannonProjectile` 硬引用（应改走 `NavalCbcBridge` 式反射桥）；客户端 `rumble` 加上限（可选）。

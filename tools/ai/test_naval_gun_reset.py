@@ -25,7 +25,7 @@ PASSED = []
 
 
 def src(rel: str) -> str:
-    path = rel if rel.startswith('src/') or rel.startswith('tools/') else JROOT + rel
+    path = rel if rel.startswith(('src/', 'tools/', 'docs/')) else JROOT + rel
     if OLD:
         out = subprocess.run(['git', 'show', BASELINE + ':' + path], cwd=ROOT, capture_output=True, text=True,
                              encoding='utf-8')
@@ -539,6 +539,30 @@ public class HullProbe {
 }'''
     ok, out = javac_run('hull', {'HullProbe.java': harness}, 'HullProbe')
     check(ok, 'N4 runtime: 3x3 ring, unique owner along a 6-segment gun, 8 cells = owner break line (' + out.strip()[-200:] + ')')
+
+
+# ---------------------------------------------------------------- E1 / E2 small fixes
+def e1e2():
+    pod = src('munitions/big_cannon/NavalLandingPodProjectile.java')
+    pen = method(pod, 'protected AbstractCannonProjectile.ImpactResult calculateBlockPenetration(')
+    check('punchLayers(' not in pen and 'for (int i = 0; grief && i < layers; i++)' in pen and 'passesThrough' in pen,
+          'E1-L1: pod breaks layer by layer and stops at the last cleared cell')
+    check('GriefState.NO_DAMAGE' in pen, 'E1-L2: pod respects CBC NO_DAMAGE')
+    check('NavalLandingPodOps.toWorld(this.level(), Vec3.atCenterOf(dest))' in pen, 'E1-L3: pod lands in world coordinates')
+    ops = src('munitions/big_cannon/NavalLandingPodOps.java')
+    join = method(ops, 'public static void onJoin')
+    check('loadedFromDisk()' in join and 'isLiveMinecraftLevel' in join, 'E1-L6: reloaded pods never adopt; FakeLevel first')
+    check('getChunkAt(' not in method(ops, 'public static NavalLandingPodBlockEntity podBe('), 'E1-L7: podBe reads existing BEs only')
+    intel = src('navalfc/NavalFcWeaponIntel.java')
+    check('contains("he")' not in intel and 'isHeName(' in intel, 'E2-B4: "shell" no longer reads as HE')
+    for name, he in (('naval_he_shell', True), ('naval_ap_shell', False), ('naval_nuke_shell', False),
+                     ('createbigcannons:he_shell', True), ('naval_ap_shot', False)):
+        low = name.lower()
+        got = ('_he_' in low or low.startswith('he_') or ':he_' in low or ' he_' in low or low == 'he' or low.endswith('_he'))
+        check(got == he, 'E2-B4: %s -> HE=%s' % (name, he))
+    for card in ('docs/ai/tasks/2026-10-26-naval-gun-reset-e1-landing-pod-audit.md',
+                 'docs/ai/tasks/2026-10-26-naval-gun-reset-e2-naval-fc-audit.md'):
+        check(src(card), 'E1/E2: audit card ' + card.rsplit('/', 1)[1])
 
 
 def main():

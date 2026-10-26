@@ -58,7 +58,8 @@ public final class NavalFcWeaponIntel {
                 || low.contains("farrocketlaserguided");
         s.rangeM = envelopeM(load);
         if (naval) {
-            s.blastM = (low.contains("he") || lab.contains("榴")) ? 16f : 8f;
+            // NG-E2/B4："shell" 里也有 he，AP/核曾被当成榴弹。
+            s.blastM = (isHeName(low) || lab.contains("榴")) ? 16f : 8f;
         } else {
             s.blastM = rocket ? 12f : (cbcms ? 6f : 8f);
         }
@@ -96,7 +97,7 @@ public final class NavalFcWeaponIntel {
         if (wpn == ORDNANCE) return "弹道导弹";
         if (wpn == NAVAL) {
             if (sh.isEmpty() || sh.contains("空")) return "巨炮（空膛）";
-            if (sh.contains("he") || sh.contains("榴") || sh.contains("HE")) return "巨炮榴弹";
+            if (isHeName(sh.toLowerCase(java.util.Locale.ROOT)) || sh.contains("榴")) return "巨炮榴弹";
             if (sh.contains("shot") || sh.contains("实心")) return "巨炮实心弹";
             return "巨炮穿甲";
         }
@@ -172,5 +173,11 @@ public final class NavalFcWeaponIntel {
         boolean hi = board != null && board.highAngle;
         if (ordinanceSelected(board)) return hi ? "高空突防" : "低空突防";
         return hi ? "高抛" : "低伸";
+    }
+
+    /** he_shell / naval_he_shell / 带命名空间的 :he_ —— 不把 "shell" 里的 he 当成榴弹。 */
+    static boolean isHeName(String low) {
+        return low != null && (low.contains("_he_") || low.startsWith("he_") || low.contains(":he_") || low.contains(" he_")
+                || low.equals("he") || low.endsWith("_he"));
     }
 }

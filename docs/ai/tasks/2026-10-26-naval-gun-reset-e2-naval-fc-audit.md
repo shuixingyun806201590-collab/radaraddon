@@ -67,3 +67,9 @@
 - B1 的 CBC 阻力公式（必须用 javap 核实），以及维度 `gravity/dragMultiplier` 的取值。
 - CBC 大口径弹有无寿命：`readMaxAge` 对巨炮读到 0，飞 1500+ tick 是否会被丢弃未知。
 - 运行待验：新弹道下 4km 级目标的落点误差（看 firecontrol 日志的 SPAWN/IMPACT `vsLead`）。
+
+## 8 处理结果（NG 主会话，2026-10-26）
+- **B1 已坐实**：CBC 5.8.2 反编译 `AbstractCannonProjectile.getDragForce = min(drag×密度×|v|(二次再×|v|), |v|)`，阻力与速度成正比；解算器 `quadratic=false` 是恒定减速，错一档。本卡只修巨炮：`MunitionLoadout.solverQuadratic()`（NAVAL 且 CBC 线性 → 交 `true`，即 drag×|v|），舰炮火控解算与弹道显示两处都用它；15/30/45° 在 CBC 模型落点上低/高弹道都解出、最近距离 <6 格（`test_naval_gun_reset.py` N5）。**后续卡**：CampaignTankGun、CannonScope*、BallisticAssist、CcTurret 等其他 CBC 火控调用方同样偏，需另开卡并评估金基线。
+- B2/P1 已做（`flightTicksNavalFc` 巨炮给 `ABS_MAX_FLIGHT_TICKS`，后者 1200→2400）；B3/P2 已做（`MunitionProbe` 巨炮自有弹上限 = `NavalMuzzle.MAX_BPT`，与开火钳速同一常量；没在 `FireControlSolver` 里另加常量，因为金基线测试原样编译该文件）；B4/P3 已做（`isHeName`）；B7 已做（N1）。
+- 金基线不重生成：它是解算器算法的源码快照，本卡没改积分算法，`test_firecontrol_solver.py` 原样通过。
+- 留后续卡：B5 射程包络真空值、B6 MAX RNG 估算、旧任务 `Leg.shell` 别名（本卡未改弹种 id，不触发）。

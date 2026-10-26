@@ -686,12 +686,27 @@ public class NavalLandingPodProjectile extends AbstractBigCannonProjectile {
 			return new AbstractCannonProjectile.ImpactResult(
 					AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false);
 		}
+		// NG-E1 L1/L2/L3：逐层打，停在最后一个真打通的格（打不穿就停在命中面外一格）；
+		// NO_DAMAGE 不破块；命中别的 VS 船时换回世界坐标，失败退回命中点。
 		int layers = this.getPen();
 		Direction face = blockHitResult.getDirection();
-		NavalShellBreach.punchLayers(this.level(), blockHitResult.getBlockPos(), face, layers);
 		Direction inward = face.getOpposite();
-		BlockPos dest = blockHitResult.getBlockPos().relative(inward, Math.max(0, layers - 1));
-		this.setPos(dest.getX() + 0.5, dest.getY() + 0.5, dest.getZ() + 0.5);
+		BlockPos hit = blockHitResult.getBlockPos();
+		BlockPos dest = hit.relative(face);
+		boolean grief = projectileContext.griefState() != rbasamoyai.createbigcannons.config.CBCCfgMunitions.GriefState.NO_DAMAGE;
+		for (int i = 0; grief && i < layers; i++) {
+			BlockPos p = hit.relative(inward, i);
+			NavalShellBreach.punchLayer(this.level(), p, face);
+			if (!com.yourname.radaraddon.munitions.WeaponSolids.passesThrough(this.level().getBlockState(p))) {
+				break;
+			}
+			dest = p;
+		}
+		Vec3 landAt = NavalLandingPodOps.toWorld(this.level(), Vec3.atCenterOf(dest));
+		if (landAt == null) {
+			landAt = blockHitResult.getLocation();
+		}
+		this.setPos(landAt.x, landAt.y, landAt.z);
 		this.enterLanded();
 		return new AbstractCannonProjectile.ImpactResult(
 				AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false);
