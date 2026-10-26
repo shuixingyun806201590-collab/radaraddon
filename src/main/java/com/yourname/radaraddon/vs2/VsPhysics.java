@@ -331,6 +331,21 @@ public final class VsPhysics {
       applyTorque(ship, null, torque);
    }
 
+   /**
+    * 车轮物理控制器（VW-0）：物理线程逐子步施力，不进存档。非 LoadedServerShip 返回 null。
+    * 车轮/履带/起落架业务只经此取得，不另开反射。
+    */
+   @Nullable
+   public static VsWheelInducer wheelController(@Nullable Object ship) {
+      return VsWheelInducer.getOrCreate(ship);
+   }
+
+   /** 只查不建。 */
+   @Nullable
+   public static VsWheelInducer wheelControllerIfPresent(@Nullable Object ship) {
+      return VsWheelInducer.peek(ship);
+   }
+
    public static boolean applyDeltaV(@Nullable Object ship, Vec3 deltaV) {
       if (ship != null && deltaV != null) {
          wake(ship);

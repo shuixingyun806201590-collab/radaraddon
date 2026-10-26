@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "radaraddon:block/standard_wheel_top",
+    "front": "radaraddon:block/standard_wheel_front",
+    "side": "radaraddon:block/standard_wheel_side"
+  }
+}
