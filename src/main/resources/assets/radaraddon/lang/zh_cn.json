@@ -1785,5 +1785,10 @@
   "radaraddon.wheel.goggle.gear_moving": "起落架收放中",
   "radaraddon.wheel.ext_set": "支柱加长：+%s 格",
   "radaraddon.wheel.goggle.ext": "支柱加长 +%s 格（当前 %s），空手右键调",
-  "radaraddon.wheel.goggle.faces": "红石：前面收起、后面刹车、左右面转向；顶面接轴。空手右键：支柱加长；潜行右键：加速度"
+  "radaraddon.wheel.goggle.faces": "红石：前面收起、后面刹车、左右面转向；顶面接轴。空手右键：支柱加长；潜行右键：加速度",
+  "item.radaraddon.boarding_ladder": "战斗机登机梯",
+  "entity.radaraddon.boarding_ladder": "战斗机登机梯",
+  "item.radaraddon.boarding_ladder.tip1": "踏台 1～3 格；右键梯子自动对准舱门（够不着就升半格），潜行右键降 1/4 格",
+  "item.radaraddon.boarding_ladder.tip2": "右键底盘推着走，再右键松手",
+  "item.radaraddon.boarding_ladder.tip3": "潜行右键底盘收回成物品"
 }
