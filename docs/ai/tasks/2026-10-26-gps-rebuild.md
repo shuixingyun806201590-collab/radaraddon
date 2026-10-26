@@ -1,6 +1,6 @@
 # GPS-02：地图内核重构与旧设备适配
 
-用户要求：重做GPS性能、架构和显示；尽可能用地形种子生成底图，兼容原GPS设备。构建负责人：本会话GPT。基线：feat/cinematic-observer-20261025@091a2b95（含尚待退出替换的战术回放）；实施分支feat/gps-rebuild-20261026，源码提交待完成后填写。
+用户要求：重做GPS性能、架构和显示；尽可能用地形种子生成底图，兼容原GPS设备。构建负责人：本会话GPT。基线：feat/cinematic-observer-20261025@091a2b95（含战术回放）；源码：feat/gps-rebuild-20261026@38a74e70（GPS重构）+84a52f819e4e（DH兼容修复，最终发行源码）。
 
 ## 本轮必交与范围
 
@@ -28,7 +28,7 @@ getOrCreate/prefetchLod同步解压且L0载入递归全图fold；逐次save虽�
 
 ## 结果
 
-代码实现完成，最终回归/发行构建进行中；不等同游戏运行验收。
+代码、专项回归、发行构建与本机替换已完成；真实游戏/专服运行待验。
 
 ### 已实现的链路
 
@@ -59,7 +59,16 @@ getOrCreate/prefetchLod同步解压且L0载入递归全图fold；逐次save虽�
 - `test_worldmap_presentation.py`：44；`test_ecs_screen.py`：18；`test_observer_tactical_replay.py`：50；`test_observer_map_layer.py`：11。
 - GPS控制保留回归：`test_pod_gps_frame.py`13、`test_vls_gps_heading.py`10。
 - 反例：去掉修订刷新/LOD索引修正、请求token检查后相应测试失败；新增混合来源200+20→错误65和保存满换世界旧地图泄漏的生产入口反例后修复。跨代理只读复核发现后两项并返修，不把作者自测写成正式独立验收通过。
-- `compileJava --offline`通过；完整`reobfJar --offline`及sealCores、GitHub提交、实际替换记录待填写。
-- 文档预算检查：本轮经验2542字节、索引6111字节在预算内；工作树原有交接6151字节及`airborne-own-airframe.md`3095字节超出各自预算，属于未改的其他任务文件，未冒充全仓检查通过。
+- `compileJava --offline`及最终`reobfJar --offline`、sealCores通过。上述检查合计911项；另有跨代理6断言只读复核，不重复计入数量。发行日志`build/tasklogs/gps-release.txt`，最终12项构建任务、84条既有警告；未启动游戏冒充验收。
+- 文档预算检查：本轮经验2850字节、索引6111字节在预算内；工作树原有交接6151字节及`airborne-own-airframe.md`3095字节超出各自预算，属于未改的其他任务文件，未冒充全仓检查通过。
 
 DH证据：本机目标jar SHA256 `E29C5D6A47CE40EC174F96104AC3639605DE30E3811B39907DE7070FEB230CC2`。`DhApiTerrainDataRepo.getTerrainDataColumnArray`字节码调用`FullDataSourceProviderV2.getAsync().get()`；其自身asyncDebugMethod也用线程调用同方法。softCache.clear会关闭池化FullDataSource，必须与query在同一worker串行；API点字段独立final，可在客户端着色。`ClientLevelWrapper.getDimensionName`实际返回完整ResourceLocation。原始javap证据在工作树忽略文件`.tmp-dh-*-javap.txt`，未将第三方反编译代码上传。
+
+### 发行与实际安装
+
+- 源码已推GitHub分支`feat/gps-rebuild-20261026`，没有合并整合线；最终源码`84a52f819e4e`，版本0.1.3、dirty=false。
+- 最终jar：`build/libs/early-warning-0.1.3.jar`，68083810字节，SHA256 `EECEADC0AC3855F270DEBD4ADB1A0216363324D2F027562943F106D048B87E59`。CRC、版本/源码标识、语言JSON、GPS/共享/后台DH/回放类、三份封存载荷及明文Work类移除均已核。
+- 2026-10-26 17:08:48确认游戏已退出后，已原子替换海猴`mods/early-warning-0.1.3.jar`，并复核安装SHA相同。旧F5DED661包备份于海猴`radaraddon-backups/gps-20261026-170737/early-warning-0.1.3-before-gps-F5DED661.jar`。
+- 前轮待替换的回放包D04E0B45已由本包取代；本包同时包含前轮战术回放和既有导弹默认倍率。保留配置、存档与旧录像/地图；不需要重新入库。
+- 本机没有TAOV2 Sea Power/2.3c目录；专用服未同步。多人共享需要服务器安装同一新版包并重启；客户端新进游戏加载，不能仅凭版本名称0.1.3判断包一致。
+- 替换过程首次.NET File.Replace因PowerShell把null绑定成空路径而拒绝，旧包保持不变；重新核验旧包/备份/待安装三者指纹，使用NullString显式传null后成功。没有强杀进程、删除地图或动用户存档。
