@@ -31,6 +31,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 
 /**
  * Per-dimension in-flight rounds. Cap 512 refuses a new shot; it never deletes a flying round.
+ * Machine-gun rounds only since GP-1: the pod / heavy cannon fires real CBC rounds ({@link GunPodCbc}).
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class RcwsRoundService {
@@ -115,9 +116,13 @@ public final class RcwsRoundService {
 
     public static void tick(MinecraftServer server) {
         if (server == null) return;
+        long t0 = System.nanoTime();
+        int live = 0;
         for (ServerLevel level : server.getAllLevels()) {
+            live += RcwsRoundBook.count(dimOf(level));
             tickDim(level);
         }
+        if (live > 0) RcwsPerf.sample("server.roundTick", System.nanoTime() - t0, System.nanoTime(), RadarAddonMod.LOGGER::info);
     }
 
     private static void tickDim(ServerLevel level) {

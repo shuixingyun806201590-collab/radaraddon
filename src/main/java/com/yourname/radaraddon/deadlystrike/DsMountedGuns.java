@@ -110,10 +110,20 @@ public final class DsMountedGuns {
             Vec3 muzzle = station.worldMuzzle();
             if (muzzle == null) continue;
             Vec3 want = aim.subtract(muzzle);
-            double range = station.heavy() ? com.yourname.radaraddon.rcws.RcwsBallistics.CANNON.rangeBlocks()
+            double range = station.heavy() ? com.yourname.radaraddon.rcws.GunPodBallistics.RANGE
                     : com.yourname.radaraddon.rcws.RcwsBallistics.MG.rangeBlocks();
             if (want.lengthSqr() < 1 || want.lengthSqr() > range * range) continue;
             Vec3 dir = want.normalize();
+            if (station.heavy()) {
+                // GP-1: CBC rounds drop, drag and carry the hull's velocity; aim the barrel where they meet the point.
+                Vec3 own = com.yourname.radaraddon.rcws.GunPodCbc.shipVelPerTick(ship, muzzle);
+                var bore = com.yourname.radaraddon.rcws.GunPodBallistics.aim(
+                        new com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d(muzzle.x, muzzle.y, muzzle.z),
+                        new com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d(aim.x, aim.y, aim.z),
+                        new com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d(own.x, own.y, own.z));
+                if (bore == null) continue;
+                dir = new Vec3(bore.x(), bore.y(), bore.z());
+            }
             station.aimWorld(yard, (float)Math.toDegrees(Math.atan2(-dir.x, dir.z)),
                     (float)Math.toDegrees(Math.asin(-dir.y)), false);
             Vec3 actual = station.worldLook();
@@ -125,7 +135,7 @@ public final class DsMountedGuns {
             int before = station.gunAmmo();
             DsLaunchContext.begin(0L, false, host);
             try { station.fireGun(yard, null); } finally { DsLaunchContext.end(); }
-            // Stock is deducted only after RcwsRoundService admits the real logical round.
+            // Stock is deducted only once the round is admitted (MG logical round / GP-1 CBC cannon entity).
             fired += Math.max(0, before - station.gunAmmo());
         }
         return fired;

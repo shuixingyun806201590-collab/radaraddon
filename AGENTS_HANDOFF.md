@@ -35,8 +35,8 @@
 
 ## 最近结果（最多 3 条）
 - 10-26 Opus：[VW-0车轮](docs/ai/tasks/2026-10-26-vs-wheels-plan.md)方案+原型`standard_wheel`；仿真109过，编译/游戏待验，待拍板
+- 10-26 Claude：[GP-1](docs/ai/tasks/2026-10-26-gun-pod-cbc.md)吊舱/重炮改CBC AP/HE弹+[RcwsPerf];编译/游戏待验
 - 10-26 NG：[巨炮重置](docs/ai/tasks/2026-10-26-naval-gun-reset.md)；新ID naval_cannon_hull,ext=6;待验
-- 10-26 Claude：[UR77-1](docs/ai/tasks/2026-10-26-ur77-line-charge.md)排雷索 kind78/通道line_charge v1;整包编译/游戏待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
