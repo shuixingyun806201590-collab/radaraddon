@@ -93,32 +93,25 @@ def to_geo(mdl, kind):
 # ---------------- 演示用关键帧（Blockbench / GeckoLib 动画文件；运行时由代码驱动） ----------------
 
 def cycle_state(kind, t):
-    """收起→放下全程演示：0 s 放下静止 → 收起（门开/收/关）→ 停 1 s → 放下 → 停。"""
+    """收起→放下全程演示（与游戏同一时序 G.seq_step）：放下静置 0.5 s → 收起 → 停 1 s → 放下 → 停。"""
     k = G.KINDS[kind]
     if not k["retract"]:
         return 1.0, 0.0
-    gs = 2.4 if kind == "nose" else 3.0
-    dsec = 0.6
-    seq = [("door", 0, 1), ("gear", 1, 0), ("door", 1, 0), ("hold", 0, 0), ("door", 0, 1), ("gear", 0, 1), ("door", 1, 0)]
-    gear, door, tt = 1.0, 0.0, t
-    for what, a, b in seq:
-        dur = dsec if what == "door" else (gs if what == "gear" else 1.0)
-        f = min(1.0, max(0.0, tt / dur))
-        if what == "door":
-            door = a + (b - a) * f
-        elif what == "gear":
-            gear = a + (b - a) * f
-        if tt <= dur:
-            return gear, door
-        tt -= dur
-    return gear, door
+    gs = G.gear_seconds(kind)
+    up_until = 0.5 + gs + G.DOOR_SECONDS + 1.0
+    st = G.SeqState(kind)
+    dt, tt = 0.01, 0.0
+    while tt < t - 1e-9:
+        G.seq_step(st, min(dt, t - tt), not (0.5 <= tt < up_until), gs)
+        tt += dt
+    return st.gear, st.door
 
 
 def cycle_length(kind):
     if not G.KINDS[kind]["retract"]:
         return 2.0
-    gs = 2.4 if kind == "nose" else 3.0
-    return 0.6 * 4 + gs * 2 + 1.0
+    gs = G.gear_seconds(kind)
+    return 0.5 + (gs + G.DOOR_SECONDS) + 1.0 + (G.DOOR_SECONDS + gs) + 0.5
 
 
 def baked_animations(kind, geckolib_signs):
@@ -138,7 +131,7 @@ def baked_animations(kind, geckolib_signs):
             for name in names:
                 rx, ry, rz, py = G.bone_rot(name, p)
                 if name in ("door_l", "door_r"):
-                    rz = math.copysign(p["door"], pivots[name][0])
+                    rz = math.copysign(1.0, pivots[name][0]) * p["door"]
                 if rx or ry or rz:
                     bones.setdefault(name, {}).setdefault("rotation", {})[f"{t:.2f}"] = [
                         r4(sx * math.degrees(rx)), r4(sx * math.degrees(ry)), r4(math.degrees(rz))]
@@ -348,8 +341,8 @@ def validate(models, img):
 
 def preview_payload(models, png_b64, replays):
     data = {"texture": "data:image/png;base64," + png_b64, "kinds": {}, "replays": replays,
-            "consts": {"T_Y": G.T_Y, "ACT_Y": G.ACT_Y, "ACT_Z": G.ACT_Z, "ACT_ATTACH": G.ACT_ATTACH,
-                       "DOOR_OPEN_DEG": G.DOOR_OPEN_DEG, "LINK_TOP_Y": G.LINK_TOP_Y, "LINK_ABOVE_HUB": G.LINK_ABOVE_HUB}}
+            "consts": {"T_Y": G.T_Y, "ACT_Y": G.ACT_Y, "ACT_Z": G.ACT_Z, "LEVER": G.LEVER, "MAX_VIS_COMP": G.MAX_VIS_COMP,
+                       "LINK_ABOVE_RING": G.LINK_ABOVE_RING, "LINK_ABOVE_HUB": G.LINK_ABOVE_HUB}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:
@@ -357,7 +350,8 @@ def preview_payload(models, png_b64, replays):
             cubes.append({"bone": c["bone"], "min": [r4(v) for v in c["min"]], "size": [r4(v) for v in c["size"]],
                           "rot": [r4(v) for v in c["rot"]], "pivot": [r4(v) for v in c["pivot"]], "uv": uvs})
         data["kinds"][kind] = {"params": G.KINDS[kind], "bones": mdl.bones, "cubes": cubes,
-                               "actBase": r4(G.actuator_base_length(kind)), "cycle": cycle_length(kind)}
+                               "actMin": r4(G.actuator_range(kind)[0]), "cycle": cycle_length(kind),
+                               "upUntil": r4(0.5 + G.gear_seconds(kind) + G.DOOR_SECONDS + 1.0)}
     return data
 
 

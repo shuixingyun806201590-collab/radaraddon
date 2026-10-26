@@ -14,8 +14,9 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
 /**
- * 起落架渲染（VW-1）：全部骨骼由 {@link LandingGearPose} 按实时状态驱动——收放折叠、舱门、作动筒伸缩、
- * 减震支柱随压缩伸缩、扭力臂开合、前轮/尾轮转向、轮子按地速滚转。骨骼名见 {@code art/landing_gear/README.md}，改模型勿改骨骼名。
+ * 起落架渲染（VW-1）：全部骨骼由 {@link LandingGearPose} 按实时状态驱动——收放折叠（收起时支柱缩短）、舱门、
+ * 作动筒推拉杠杆、减震支柱随压缩伸缩、扭力臂开合、前轮/尾轮转向（没放到底时回中）、轮子按地速滚转。
+ * 骨骼名见 {@code art/landing_gear/README.md}，改模型勿改骨骼名；穿模/脱开/瞬移由 {@code art/landing_gear/animcheck.py} 守门。
  */
 public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity> {
 
@@ -67,7 +68,7 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 		});
 	}
 
-	/** 舱门铰链在外侧（x = ±4）：绕 Z 轴向下翻开，方向由铰点在哪一侧决定。 */
+	/** 舱门铰链在开口外侧（x = ±ox）：绕 Z 轴翻开；主轮向下外翻、前轮向上内翻（doorAngle 已带方向），左右由铰点在哪一侧决定。 */
 	private static void door(BakedGeoModel model, String name, double rad) {
 		model.getBone(name).ifPresent(bone -> {
 			bone.setRotZ((float) (Math.signum(bone.getPivotX()) * rad));

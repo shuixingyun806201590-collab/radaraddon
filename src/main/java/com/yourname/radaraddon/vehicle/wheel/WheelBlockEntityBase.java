@@ -53,6 +53,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	private int heartbeat;
 	private double sentComp, sentSteer, sentRoll, sentGear;
 	private boolean sentWant = true;
+	/** 客户端：是否已收到过一次服务端状态（第一次直接采用，之后只做平滑纠偏）。 */
+	private boolean clientSynced;
 
 	// ---- 客户端动画状态（服务端每 0.1 s 左右下发，客户端插值） ----
 	protected double visComp, visSteer, visRoll;
@@ -125,7 +127,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		double rpm = isOverStressed() ? 0.0 : getSpeed();
 		WheelCommand cmd = new WheelCommand(controls.brake(), controls.steer(), sequencer.gear(),
 				WheelTuning.driveSpeed(kind, rpm), accel);
-		if (cmd.driving() || sequencer.moving(wantDown) || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
+		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
+		if (cmd.driving() || gearMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
 
 		if (cmd.stowed()) {
 			ground = null;
@@ -214,13 +217,21 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 	// ---- 客户端 ----
 
+	/** 显示上减震最快伸长 / 压缩速度（m/s）：离地时不一帧弹回，着陆 4.5 m/s 下沉也跟得上（geometry.py 同式）。 */
+	private static final double VIS_EXTEND_SPEED = 1.5, VIS_COMPRESS_SPEED = 5.0;
+
 	private void clientTick() {
 		WheelKind kind = kind();
 		sequencer.step(TICK, wantDown, kind.retractable ? kind.gearSeconds : 0.0);
 		prevComp = dispComp;
 		prevSteer = dispSteer;
 		prevSpin = spin;
-		dispComp += (visComp - dispComp) * 0.5;
+		double target = sequencer.gear() >= 1.0 ? visComp : 0.0;
+		if (target < dispComp) {
+			dispComp = Math.max(target, dispComp - VIS_EXTEND_SPEED * TICK);
+		} else {
+			dispComp += Math.min((target - dispComp) * 0.5, VIS_COMPRESS_SPEED * TICK);
+		}
 		dispSteer += (visSteer - dispSteer) * 0.5;
 		if (visContact && sequencer.gear() >= 1.0) {
 			spinRate = visRoll / kind.radius;
@@ -306,10 +317,15 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 				: WheelTuning.DRIVE_ACCEL_DEFAULT;
 		if (tag.contains("GearPos")) {
 			double g = tag.getDouble("GearPos"), d = tag.contains("GearDoor") ? tag.getDouble("GearDoor") : 0.0;
-			// 客户端：差得多才跳，否则让本地时序自己走（动画不抖）
-			if (!clientPacket || Math.abs(g - sequencer.gear()) > 0.05) sequencer.set(g, d);
+			if (!clientPacket || !clientSynced) {
+				sequencer.set(g, d);
+			} else {
+				// 客户端本地时序与服务端同式同步推进；同步包只做平滑纠偏，不硬跳（原来差 0.05 就跳 = 瞬移）
+				sequencer.correctToward(g, d, 0.3);
+			}
 		}
 		if (clientPacket) {
+			clientSynced = true;
 			wantDown = !tag.contains("WantDown") || tag.getBoolean("WantDown");
 			visComp = tag.getFloat("VisComp");
 			visSteer = tag.getFloat("VisSteer");

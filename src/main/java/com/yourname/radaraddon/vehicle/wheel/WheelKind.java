@@ -17,7 +17,7 @@ public enum WheelKind {
 	/** 主起落架：不转向、主刹车；向后收起。 */
 	MAIN_GEAR("main", 0.45, 1.2, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 3.0, 12.0 / 256.0),
 	/** 尾轮（后三点式）：小轮、固定不收、随指令反向转向（尾轮在主轮后）。 */
-	TAIL_WHEEL("tail", 0.25, 0.8, 0.30, 0.55, 2.8, 1.1, 30.0, 0.3, true, false, false, 0.0, 12.0 / 256.0);
+	TAIL_WHEEL("tail", 0.25, 1.1, 0.30, 0.55, 2.8, 1.1, 30.0, 0.3, true, false, false, 0.0, 12.0 / 256.0);
 
 	public final String id;
 	public final double radius;

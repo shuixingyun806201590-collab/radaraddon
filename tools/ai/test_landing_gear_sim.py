@@ -83,7 +83,7 @@ public class GearSimProbe {
   hullPts = pts.toArray(new WheelVec[0]);
   specs = new WheelSpec[anchors.length];
   seq = new GearSequencer[anchors.length];
-  for (int i = 0; i < seq.length; i++) seq[i] = new GearSequencer();
+  for (int i = 0; i < seq.length; i++) seq[i] = GearSequencer.deployed(kinds[i].retractable);
   wasOn = new boolean[anchors.length];
   pos = new WheelVec(0, 70, 0);
   refresh();
@@ -439,8 +439,12 @@ public class GearSimProbe {
    out("seq", "upTime", tUp); out("seq", "doorMax", doorMax);
    GearSequencer h = new GearSequencer(0, 0);
    double t2 = 0, gearAtDoorOpen = -1;
-   while (t2 < 10 && !(h.gear() == 1 && h.door() == 0)) { h.step(0.05, true, 2.4); t2 += 0.05; if (gearAtDoorOpen < 0 && h.door() >= 1) gearAtDoorOpen = h.gear(); }
-   out("seq", "downTime", t2); out("seq", "doorFirst", gearAtDoorOpen);
+   while (t2 < 10 && !(h.gear() == 1 && h.door() == 1)) { h.step(0.05, true, 2.4); t2 += 0.05; if (gearAtDoorOpen < 0 && h.door() >= 1) gearAtDoorOpen = h.gear(); }
+   for (int i = 0; i < 40; i++) h.step(0.05, true, 2.4);
+   out("seq", "downTime", t2); out("seq", "doorFirst", gearAtDoorOpen); out("seq", "doorOpenDown", h.door());
+   GearSequencer q = new GearSequencer(0.5, 1.0); q.correctToward(0.55, 1.0, 0.3);
+   double nudged = q.gear(); q.correctToward(0.95, 1.0, 0.3);
+   out("seq", "nudge", (Math.abs(nudged - 0.515) < 1e-9 && q.gear() == 0.95) ? 1 : 0);
    GearSequencer f = new GearSequencer(0.3, 1); f.step(0.05, true, 0); out("seq", "fixedDown", f.gear());
    WheelControlBus bus = new WheelControlBus();
    bus.post(1, 100, 0, 15, 0, 0); bus.post(2, 100, 7, 3, 15, 0); bus.post(3, 97, 15, 15, 0, 15);
@@ -521,14 +525,16 @@ GATES = [
     ("seq", "upTime", "range", (4.1, 4.4), "收起全程 = 开门 0.6 + 收 3.0 + 关门 0.6 s"),
     ("seq", "doorMax", ">=", 1.0, "收放时舱门全开"),
     ("seq", "doorFirst", "<=", 0.0, "先开门再动支柱"),
-    ("seq", "downTime", "range", (3.5, 3.8), "前轮放下全程 3.6 s"),
+    ("seq", "downTime", "range", (2.95, 3.1), "前轮放下全程 3.0 s（开门 0.6 + 放 2.4）"),
+    ("seq", "doorOpenDown", ">=", 1.0, "放下后舱门保持打开（机轮压缩会顶进舱，关门必穿模）"),
+    ("seq", "nudge", ">=", 1, "客户端同步纠偏：小差平滑拉近 30%，大差（>0.25）才对齐"),
     ("seq", "fixedDown", ">=", 1.0, "不可收的轮子恒放下"),
     ("bus", "ok", ">=", 1, "全船红石取最大：任一收起=全收，刹车/左右转汇总"),
     ("bus", "stale", ">=", 1, "过期（>2 tick）报告不计入"),
 ]
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
-        "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer",
+        "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver"]
 
 

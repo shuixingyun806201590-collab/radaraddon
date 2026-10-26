@@ -2,9 +2,10 @@ package com.yourname.radaraddon.vehicle.wheel;
 
 /**
  * 起落架骨骼姿态（纯 Java，顶层类）：由"放下程度 / 舱门 / 减震压缩 / 转向 / 轮子滚转"算出每根骨骼的转角与位移。
- * 客户端渲染器（{@code client.LandingGearRenderer}）用它驱动 GeckoLib 骨骼；
- * {@code art/landing_gear/build.py} 与 3D 演示里有同式的 Python/JS 版本，{@code tools/ai/test_landing_gear_assets.py} 核对三者常量一致、
- * 且静载压缩时轮底正好落在物理接地点上。
+ * 客户端渲染器（{@code client.LandingGearRenderer}）用它驱动 GeckoLib 骨骼；物理（{@link WheelVehicleSolver}）用
+ * {@link #foldAngle}/{@link #shrinkMeters} 让收放途中的接地位置与画面一致。
+ * {@code art/landing_gear/geometry.py} 与 3D 演示里有同式的 Python/JS 版本；{@code tools/ai/test_landing_gear_assets.py}
+ * 核对三者常量一致，{@code art/landing_gear/animcheck.py} 逐帧查穿模 / 脱开 / 瞬移。
  * <p>
  * 坐标（模型空间，像素，16 px = 1 格）：原点在方块底面中心，y 向上，车头 = −Z。铰点 T = (0, 8, 0) = 方块中心 = 物理挂点。
  * 角度约定与 GeckoLib 运行时一致：绕 +X 转正角会把向下的支柱甩向 −Z（前）；绕 +Y 转正角 = 向左。
@@ -12,11 +13,14 @@ package com.yourname.radaraddon.vehicle.wheel;
 public final class LandingGearPose {
 	public static final double PX = 16.0;
 	public static final double TRUNNION_Y = 8.0;
-	/** 作动筒在舱顶的铰点 (y, |z|)，在收起方向一侧；支柱上的接点在铰点下方 6 px。 */
-	public static final double ACT_Y = 14.5, ACT_Z = 6.0, ACT_ATTACH = 6.0;
-	public static final double DOOR_OPEN_DEG = 95.0;
-	/** 扭力臂：上铰点在外筒下段（y = 2），下铰点在轮轴上方 1.5 px，两节等长。 */
-	public static final double LINK_TOP_Y = 2.0, LINK_ABOVE_HUB = 1.5;
+	/** 作动筒舱顶铰点 (ACT_Y, −fold×ACT_Z)；推拉耳轴上朝收起方向伸出的杠杆（长 LEVER px）。 */
+	public static final double ACT_Y = 14.0, ACT_Z = 6.2, LEVER = 4.0;
+	/** 扭力臂：上铰点在筒底环上方 LINK_ABOVE_RING px 的接耳，下铰点在轮轴高度。 */
+	public static final double LINK_ABOVE_RING = 1.25, LINK_ABOVE_HUB = 0.0;
+	/** 显示上减震最多压到行程的 50%（着陆峰值约 46%；再往上是限位块区）。 */
+	public static final double MAX_VIS_COMP = 0.5;
+	/** 收起时支柱缩短量 px（主轮/前轮），让机轮只占相邻一格。 */
+	public static final double SHRINK_PX = 6.0;
 
 	public final double legRotX, pistonPosY, steerRotY, wheelRotX, doorAngle;
 	public final double linkUpperRotX, linkLowerRotX, actuatorRotX, actuatorRodPosY;
@@ -45,12 +49,37 @@ public final class LandingGearPose {
 	}
 
 	public static double linkLength(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? 7.3 : 6.5;
+		return kind == WheelKind.NOSE_GEAR ? 7.5 : 7.0;
+	}
+
+	/** 外筒下端 y（px）：保证最大显示压缩时轮轴座碰不到筒底环。 */
+	public static double cylinderBottom(WheelKind kind) {
+		return kind == WheelKind.NOSE_GEAR ? 0.6 : kind == WheelKind.MAIN_GEAR ? 0.8 : 5.5;
+	}
+
+	/** 舱门：主轮向下外翻 95°（+1）；前轮向上内翻 90° 贴侧墙（−1，转向的前轮会扫到下翻的门）。 */
+	public static double doorSigned(WheelKind kind) {
+		return kind == WheelKind.NOSE_GEAR ? -Math.toRadians(90.0) : kind == WheelKind.MAIN_GEAR ? Math.toRadians(95.0) : 0.0;
 	}
 
 	public static double ease(double t) {
 		t = WheelTuning.clamp01(t);
 		return t * t * (3 - 2 * t);
+	}
+
+	/** 支柱折叠角 rad（0 = 放下竖直）。 */
+	public static double foldAngle(WheelKind kind, double gear) {
+		return foldSign(kind) * (Math.PI / 2) * (1.0 - ease(gear));
+	}
+
+	/** 收放途中支柱缩短量（m）。 */
+	public static double shrinkMeters(WheelKind kind, double gear) {
+		return kind.retractable ? SHRINK_PX * (1.0 - ease(gear)) / PX : 0.0;
+	}
+
+	/** 没放到底时前轮回中（回中凸轮），放下最后 10% 才放开转向。 */
+	public static double steerFactor(double gear) {
+		return ease((gear - 0.9) / 0.1);
 	}
 
 	/**
@@ -62,39 +91,57 @@ public final class LandingGearPose {
 	 */
 	public static LandingGearPose of(WheelKind kind, double gear, double door, double compression, double steer, double spin) {
 		double fold = foldSign(kind);
-		double legRot = fold * (Math.PI / 2) * (1.0 - ease(gear));
-		double comp = WheelTuning.clamp(Double.isFinite(compression) ? compression : 0.0, 0.0, kind.travel) * PX;
-		double steerRot = kind.steerable ? -(Double.isFinite(steer) ? steer : 0.0) : 0.0;
+		double legRot = foldAngle(kind, gear);
+		double maxPx = MAX_VIS_COMP * kind.travel * PX;
+		double comp = WheelTuning.clamp(Double.isFinite(compression) ? compression * PX : 0.0, 0.0, maxPx);
+		double piston = Math.min(comp + shrinkMeters(kind, gear) * PX, maxPx);
+		double steerRot = kind.steerable && kind.isGear() ? -(Double.isFinite(steer) ? steer : 0.0) * steerFactor(gear) : 0.0;
 		double wheelRot = -(Double.isFinite(spin) ? spin : 0.0);
-		double doorAng = Math.toRadians(DOOR_OPEN_DEG) * ease(door);
+		double doorAng = doorSigned(kind) * ease(door);
 
-		// 扭力臂：两铰点距离 d 随压缩变短，β = acos(d / 2L)
+		// 扭力臂：两铰点距离 d 随活塞上移变短，β = acos(d / 2L)
 		double hubY = TRUNNION_Y - kind.travel * PX;
-		double d0 = LINK_TOP_Y - (hubY + LINK_ABOVE_HUB);
+		double d0 = cylinderBottom(kind) + LINK_ABOVE_RING - (hubY + LINK_ABOVE_HUB);
 		double len = linkLength(kind);
-		double d = Math.max(0.5, d0 - comp);
+		double d = Math.max(0.5, d0 - piston);
 		double beta = Math.acos(WheelTuning.clamp(d / (2 * len), -1, 1));
 		double side = linkSide(kind);
 
-		// 作动筒：舱顶铰点 → 支柱接点，转角与伸长
+		// 作动筒：舱顶铰点 → 杠杆端，转角与伸长
 		double actRot = 0, rod = 0;
 		if (fold != 0) {
-			double ay = TRUNNION_Y - ACT_ATTACH * Math.cos(legRot), az = -ACT_ATTACH * Math.sin(legRot);
-			double py = ACT_Y, pz = -fold * ACT_Z;
-			double vy = ay - py, vz = az - pz;
-			double l = Math.hypot(vy, vz), l0 = actuatorBaseLength(kind);
+			double[] tip = leverTip(kind, legRot);
+			double vy = tip[0] - ACT_Y, vz = tip[1] + fold * ACT_Z;
 			actRot = Math.atan2(-vz, -vy);
-			rod = -(l - l0);
+			rod = -(Math.hypot(vy, vz) - actuatorRange(kind)[0]);
 		}
-		return new LandingGearPose(legRot, comp, steerRot, wheelRot, doorAng, -side * beta, side * beta, actRot, rod);
+		return new LandingGearPose(legRot, piston, steerRot, wheelRot, doorAng, -side * beta, side * beta, actRot, rod);
 	}
 
-	/** 作动筒最短长度（收起时）= 外筒长度。 */
-	public static double actuatorBaseLength(WheelKind kind) {
+	/** 杠杆端（模型空间 y, z），随支柱转角绕 X 转。 */
+	static double[] leverTip(WheelKind kind, double legRot) {
+		double lz = -foldSign(kind) * LEVER;
+		return new double[]{TRUNNION_Y - lz * Math.sin(legRot), lz * Math.cos(legRot)};
+	}
+
+	private static final double[] NOSE_RANGE = computeRange(WheelKind.NOSE_GEAR);
+	private static final double[] MAIN_RANGE = computeRange(WheelKind.MAIN_GEAR);
+
+	/** 作动筒在整个收放行程里的最短/最长长度（采样 900 份，与 geometry.py 同式；类加载时算好）。 */
+	public static double[] actuatorRange(WheelKind kind) {
+		return kind == WheelKind.NOSE_GEAR ? NOSE_RANGE.clone() : kind == WheelKind.MAIN_GEAR ? MAIN_RANGE.clone() : new double[]{0, 0};
+	}
+
+	private static double[] computeRange(WheelKind kind) {
 		double fold = foldSign(kind);
-		if (fold == 0) return 0;
-		double legRot = fold * Math.PI / 2;
-		double ay = TRUNNION_Y - ACT_ATTACH * Math.cos(legRot), az = -ACT_ATTACH * Math.sin(legRot);
-		return Math.hypot(ay - ACT_Y, az + fold * ACT_Z);
+		if (fold == 0) return new double[]{0, 0};
+		double lo = Double.POSITIVE_INFINITY, hi = 0;
+		for (int n = 0; n <= 900; n++) {
+			double[] tip = leverTip(kind, fold * (Math.PI / 2) * n / 900.0);
+			double l = Math.hypot(tip[0] - ACT_Y, tip[1] + fold * ACT_Z);
+			lo = Math.min(lo, l);
+			hi = Math.max(hi, l);
+		}
+		return new double[]{lo, hi};
 	}
 }
