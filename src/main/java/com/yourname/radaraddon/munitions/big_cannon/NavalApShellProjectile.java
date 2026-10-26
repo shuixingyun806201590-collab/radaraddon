@@ -23,10 +23,6 @@ public class NavalApShellProjectile extends NavalFuzedShellProjectile {
 	@Override
 	protected AbstractCannonProjectile.ImpactResult calculateBlockPenetration(
 			ProjectileContext projectileContext, BlockState state, BlockHitResult blockHitResult) {
-		if (NavalApImpact.tryMagazine(this, state, blockHitResult)) {
-			return new AbstractCannonProjectile.ImpactResult(
-					AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false);
-		}
 		AbstractCannonProjectile.ImpactResult raw = NavalApImpact.apply(
 				this,
 				this.getForces(this.position(), this.getDeltaMovement()),
@@ -37,6 +33,12 @@ public class NavalApShellProjectile extends NavalFuzedShellProjectile {
 				blockHitResult);
 		boolean extra = this.onImpact(blockHitResult, raw, projectileContext);
 		return new AbstractCannonProjectile.ImpactResult(raw.kinematics(), raw.shouldRemove() || extra);
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		NavalApImpact.tickFuse(this);
 	}
 
 	@Override

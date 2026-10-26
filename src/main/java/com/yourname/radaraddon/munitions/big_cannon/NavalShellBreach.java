@@ -10,4 +10,10 @@ public final class NavalShellBreach {
     public static void punchLayer(Level level,BlockPos center,Direction face){
         if(level instanceof ServerLevel server)com.yourname.radaraddon.munitions.BlastDestroyPass.breakSolid(server,center);
     }
+    /** NG-N3 AP layer: dose x{@code doseScale} (>=1, spare energy); true when the cell is now air. */
+    public static boolean punchLayer(Level level,BlockPos center,Direction face,double doseScale){
+        if(!(level instanceof ServerLevel server))return false;
+        com.yourname.radaraddon.munitions.BlastDestroyPass.breakSolid(server,center,doseScale);
+        return server.getBlockState(center).isAir();
+    }
 }

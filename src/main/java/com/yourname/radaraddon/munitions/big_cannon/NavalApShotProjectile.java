@@ -49,10 +49,6 @@ public class NavalApShotProjectile extends AbstractBigCannonProjectile {
 	@Override
 	protected AbstractCannonProjectile.ImpactResult calculateBlockPenetration(
 			ProjectileContext projectileContext, BlockState state, BlockHitResult blockHitResult) {
-		if (NavalApImpact.tryMagazine(this, state, blockHitResult)) {
-			return new AbstractCannonProjectile.ImpactResult(
-					AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false);
-		}
 		AbstractCannonProjectile.ImpactResult raw = NavalApImpact.apply(
 				this,
 				this.getForces(this.position(), this.getDeltaMovement()),

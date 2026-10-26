@@ -23,3 +23,10 @@
 - **坑会不会变小**：旧 `NavalBurst.at` 先 `sphereBlast→highExplosive`，再 `withEntityDamage`，两次提交用的是同一个事件 id（`源UUID:main-blast`），服务第二次按重复丢弃 → 旧版实际只挖一次坑。所以单入口后坑体积不变，**HE power 30 不上调**，船域系数不动。真正删掉的是：目标船的双重冲量（`punchShip` + `splashNearbyShips` 各推一次，现只剩后者，目标船被推量约减半）、以及 sphereBlast 内重复的 TAOV 查船。
 - trace：`TaggedBlastTrace`（destruction，顶层、有界 256）；每发巨炮弹在破坏任务结束时必打一行 `[weapon-destruction] naval-HE <id> ... crater=<破坏格数> shipCrater=<船上格数> abs=<绝对区格数> dosed=… ticks=…`，地面炸出坑也打。`-Dradaraddon.navalWarheadTrace=true` 再加一行提交记录。`WeaponDestruction.mainBlastId` 把事件 id 公式收成一处。
 - 库存表 `weapon-destruction-inventory.json`：`NavalBurst.java` → `NavalWarhead.java`（54 入口不变）。
+
+## N3 穿甲按剩余能量逐层判穿
+- 新 `NavalApEnergy`（纯函数）：整发预算 = 质量×落速×2×CBC 加成（×2 = 旧 48/新 24，抵消 N5 钳速后落速减半）；每层代价 = 韧性×(1+0.25×max(0,硬度−弹穿深))/max(0.25,cos 入射角)。
+- `NavalApImpact.apply` 重写：首次着靶记预算（可选 NBT `naval_ap_energy0/energy`）；够付 → 打掉这一层（剂量 ×剩余/代价，钳 1–4）、继续 PENETRATE、服务端速度 ×√(剩余/之前)；付不起 → 第一层且硬度超标判 SHATTER，否则 STOP。打不掉（保护/不可破坏/区块未就绪）也走 `stop()`：AP 弹已穿过 ≥1 层就地舱内爆，不再"塞子失败直接停死"。跳弹只在第一次着靶判（保留 forcePen 条件），跳后重记预算。
+- AP 弹穿过第一层：记世界坐标舱内爆点 = 穿透点 + 弹道方向×6 格（可选 NBT `naval_ap_fuse`），6 tick 倒计时兜底；`NavalApShellProjectile.tick` → `NavalApImpact.tickFuse` 越过爆点就在爆点起爆（只定爆心，不移动弹体）。旧版 6 tick×48 格/tick ≈ 288 格后才炸，弹早飞出船外 → 这是"穿甲没坑"的直接原因之一。
+- 舱内爆 power 10 → **18**（`NavalWarheadKind.AP_CABIN`；绝对破坏半径 2.2 → 4.0 格）；实心弹只穿不炸（只扣一次 AI 血）；删 `tryMagazine` 死代码。`BlastDestroyPass.breakSolid(level,pos,doseScale)` / `NavalShellBreach.punchLayer(...,doseScale)` 新重载，旧签名不变（HE/登陆舱照用）。
+- 替身（假设整合包装甲 T19/硬度 15、甲板 T1、AP 弹质量 6、穿深 6.5）：落速 22 正入射穿 10/16 层（2 层主装甲带 + 6 层甲板 + 2 层堡垒甲），落速 14 少穿，斜 53° 少穿。实际装甲值以整合包 CBC 数据为准 → 运行待验。

@@ -208,6 +208,59 @@ class TraceProbe { public static void main(String[] a){
     check(ok, 'N2 runtime: crater trace tags are bounded and taken once (' + out.strip()[-200:] + ')')
 
 
+# ---------------------------------------------------------------- N3
+def n3():
+    imp = src('munitions/big_cannon/NavalApImpact.java')
+    check('tryMagazine' not in imp and 'tryMagazine' not in src('munitions/big_cannon/NavalApShellProjectile.java')
+          and 'tryMagazine' not in src('munitions/big_cannon/NavalApShotProjectile.java'), 'N3: tryMagazine dead code removed')
+    app = method(imp, 'public static AbstractCannonProjectile.ImpactResult apply(')
+    check('NavalApEnergy.budget(' in app and 'NavalApEnergy.cost(' in app and 'NBT_ENERGY' in app,
+          'N3: per-shell energy budget, per-layer cost')
+    check('NavalShellBreach.punchLayer(level, pos, hit.getDirection(), scale)' in app, 'N3: spare energy scales the break dose')
+    plug = app[app.index('if (kind == NavalArmorHitKind.PLUG)'):app.index('if (kind == NavalArmorHitKind.RICOCHET)')]
+    check('self.setProjectileMass(0)' not in plug and 'return stop(' in plug, 'N3: an un-cleared plug stops via stop() (cabin burst), not a silent dead stop')
+    st = method(imp, 'private static AbstractCannonProjectile.ImpactResult stop(')
+    check('setExplosionCountdown(0)' in st and 'layers >= 1' in st, 'N3: AP shell stopped after a layer bursts in the cabin')
+    onp = method(imp, 'private static void onPenetrated(')
+    check('NavalApShotProjectile' in onp and 'onShotPenetrate' in onp and 'NBT_FUSE' in onp and 'DELAY_TICKS' in onp,
+          'N3: shot only penetrates; shell arms a cabin fuse point + 6 tick fallback')
+    check(re.search(r'DELAY_TICKS = 6;', imp), 'N3: delay stays 6 ticks')
+    fuse = method(imp, 'public static void tickFuse(')
+    check('NavalWarheadKind.AP_CABIN' in fuse and 'isClientSide' in fuse and 'setPos' not in fuse and 'moveTo' not in fuse,
+          'N3: fuse bursts at the recorded point without moving the shell')
+    check('NavalApImpact.tickFuse(this)' in src('munitions/big_cannon/NavalApShellProjectile.java'), 'N3: AP shell ticks its fuse')
+    check('NavalWarhead' not in strip_code(src('munitions/big_cannon/NavalApShotProjectile.java')), 'N3: solid shot never bursts')
+    energy = src('munitions/big_cannon/NavalApEnergy.java')
+    harness = energy.replace('package com.yourname.radaraddon.munitions.big_cannon;', '') + '''
+class ApProbe {
+  static void c(boolean b,String m){ if(!b) throw new AssertionError(m); }
+  // armour T19 / hardness 15 (pack CBC armour), deck plank T1 / hardness 1; AP shell mass 6, pen 6.5
+  static int layers(double speed,double inc,double[][] hull){
+    double e=NavalApEnergy.budget(6,speed,1e9,0); int n=0;
+    for(double[] b:hull){ double cost=NavalApEnergy.cost(b[0],b[1],6.5,inc); if(e<cost) break; e-=cost; n++; }
+    return n;
+  }
+  public static void main(String[] a){
+    double[] A={19,15}, W={1,1};
+    double[][] hull={A,A,W,W,W,W,W,W,A,A,A,A,A,A,A,A};
+    int near=layers(22,1.0,hull), far=layers(14,1.0,hull), oblique=layers(22,0.6,hull);
+    c(near>=4,"normal hit at 22 b/t gets through the 2-plate belt and the decks: "+near);
+    c(near<hull.length,"but not through the whole armoured citadel: "+near);
+    c(far<near && far>=2,"slower (long-range) shot penetrates less but still the belt: "+far);
+    c(oblique<near,"oblique costs more (1/cos): "+oblique);
+    double e=NavalApEnergy.budget(6,22,1e9,0), cost=NavalApEnergy.cost(19,15,6.5,1);
+    c(NavalApEnergy.doseScale(e,cost)>1.0 && NavalApEnergy.doseScale(e,cost)<=NavalApEnergy.MAX_DOSE_SCALE,"spare energy -> bigger dose");
+    c(NavalApEnergy.doseScale(cost,cost)==1.0,"just enough -> CBC dose");
+    c(Math.abs(NavalApEnergy.speedFactor(e/4,e)-0.5)<1e-12,"quarter energy -> half speed");
+    c(NavalApEnergy.budget(6,24,1e9,0)==NavalApEnergy.budget(6,48,1e9,0)/NavalApEnergy.VELOCITY_SCALE && NavalApEnergy.budget(6,24,1e9,0)==6*48,"x2: 24 b/t impact budgets like the old 48");
+    c(NavalApEnergy.budget(0,24,0,0)==0 && NavalApEnergy.cost(Double.NaN,Double.NaN,6.5,Double.NaN)>0,"degenerate inputs safe");
+    System.out.println("ap ok near="+near+" far="+far+" oblique="+oblique);
+  }
+}'''
+    ok, out = javac_run('ap', {'NavalApEnergy.java': harness}, 'ApProbe')
+    check(ok, 'N3 runtime: AP penetrates layer by layer on remaining energy (' + out.strip()[-200:] + ')')
+
+
 def main():
     sections = [n1]
     for extra in ('n2', 'n3', 'n5', 'd2', 'd3', 'n4', 'e1e2'):
