@@ -105,6 +105,14 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
+    /** VW-1：机载雷达 HUD 里收放起落架（默认 '）。本机全部起落架一起收/放，承重时地面防收锁。 */
+    public static final KeyMapping HUD_GEAR = new KeyMapping(
+            "key.radaraddon.hud_gear",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_APOSTROPHE,
+            "key.categories.radaraddon"
+    );
+
     public static final KeyMapping HUD_FIRE = new KeyMapping(
             "key.radaraddon.hud_fire",
             InputConstants.Type.KEYSYM,
@@ -226,6 +234,7 @@ public class KeyBindings {
         event.register(HUD_SCAN_WIDTH);
         event.register(HUD_SCAN_HEIGHT);
         event.register(HUD_HEAD_AIM);
+        event.register(HUD_GEAR);
         event.register(HUD_FIRE);
         event.register(MANPADS_AIM);
         event.register(HUD_EW);

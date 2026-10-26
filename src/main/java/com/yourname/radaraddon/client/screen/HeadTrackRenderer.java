@@ -227,6 +227,7 @@ public class HeadTrackRenderer {
             while (KeyBindings.HUD_STORE_PREV.consumeClick()) {}
             while (KeyBindings.HUD_STORE_NEXT.consumeClick()) {}
             while (KeyBindings.HUD_HEAD_AIM.consumeClick()) {}
+            while (KeyBindings.HUD_GEAR.consumeClick()) {}
             return;
         }
         if (activeFcrPos != null) {
@@ -381,6 +382,9 @@ public class HeadTrackRenderer {
         lockKeyHeld = lockDown;
         while (KeyBindings.HUD_HEAD_AIM.consumeClick()) {
             com.yourname.radaraddon.client.hmd.EoHeadAimClient.toggle(mc, activeRadarPos);
+        }
+        while (KeyBindings.HUD_GEAR.consumeClick()) {
+            com.yourname.radaraddon.client.hmd.HudGearClient.toggle(activeRadarPos);
         }
         while (KeyBindings.HUD_SCAN_UP.consumeClick()) {
             HudRadarScope.slewScanEl(activeRadarPos, 5f);

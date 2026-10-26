@@ -239,6 +239,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 	private void clientTick() {
 		WheelKind kind = kind();
+		if (kind.retractable) LandingGearClientIndex.add(this);  // 机载 HUD 起落架钮用
 		sequencer.step(TICK, dispExtender.holdDown(wantDown), kind.retractable ? kind.gearSeconds : 0.0);
 		prevComp = dispComp;
 		prevSteer = dispSteer;
@@ -281,6 +282,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	public double renderExtension(float partial) { return prevExt + (dispExtender.now() - prevExt) * partial; }
 
 	public double renderDoor() { return sequencer.door(); }
+
+	/** 起落架手柄方向（服务端汇总红石 + HUD 手柄 + 地面防收锁后的结果，客户端由同步包得到）。 */
+	public boolean leverDown() { return wantDown; }
 
 	// ---- 玩家调参：加速度；前/主起落架还能调支柱加长 ----
 
@@ -395,6 +399,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	@Override
 	public void invalidate() {
 		unbind();
+		if (level != null && level.isClientSide) LandingGearClientIndex.remove(this);
 		super.invalidate();
 	}
 

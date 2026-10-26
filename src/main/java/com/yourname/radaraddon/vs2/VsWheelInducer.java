@@ -44,6 +44,8 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	private transient volatile double massHint;
 	private transient volatile long controlTick = Long.MIN_VALUE;
 	private transient volatile WheelControls controls = WheelControls.NONE;
+	/** 机载雷达 HUD 的起落架手柄（true = 收起）；与红石"收起"取或。附件不存盘，重进世界回到放下。 */
+	private transient volatile boolean hudGearUp;
 	private transient volatile WheelBodyState lastState;
 	private transient volatile WheelStepResult lastResult;
 	/** 与 {@link #lastResult} 各数组同序的轮子 key。 */
@@ -97,10 +99,20 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	public WheelControls controls(long gameTime) {
 		if (controlTick != gameTime) {
 			controlTick = gameTime;
-			controls = bus.resolve(gameTime);
+			WheelControls c = bus.resolve(gameTime);
+			controls = hudGearUp && !c.retract() ? new WheelControls(true, c.brake(), c.steer()) : c;
 		}
 		return controls;
 	}
+
+	/** HUD 手柄切换（主线程），返回切换后是否为"收起"；下一 tick 生效。 */
+	public boolean toggleHudGearUp() {
+		hudGearUp = !hudGearUp;
+		controlTick = Long.MIN_VALUE;
+		return hudGearUp;
+	}
+
+	public boolean hudGearUp() { return hudGearUp; }
 
 	public void setMassHint(double mass) { if (mass > 0 && Double.isFinite(mass)) massHint = mass; }
 

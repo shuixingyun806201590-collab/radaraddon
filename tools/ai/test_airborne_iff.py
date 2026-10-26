@@ -54,7 +54,9 @@ check('buf.writeShort(Math.max(0, Math.min(9999, s.ownIff)));' in wire and 'int 
 cur = body(scr, 'private int currentIffCode() {')
 check('feed.scan.ownIff' in cur and cur.index('feed.scan.ownIff') < cur.index('getBlockEntity'),
       '2 panel prefers the picture over the stale client block copy')
-check('PROTOCOL_VERSION = "368"' in net, '2 main protocol bumped for the wire change (368)')
+import re
+_pv = re.search(r'PROTOCOL_VERSION = "(\d+)"', net)
+check(_pv is not None and int(_pv.group(1)) >= 368, '2 main protocol bumped for the wire change (>= 368; VW-1 went to 369)')
 own = body(be, 'private int ownIff(ServerLevel sl, long myShipId) {')
 check('if (myShipId != 0L) return IffRegistry.get(sl, myShipId);' in own and own.index('IffRegistry.get') < own.index('return iffCode'),
       '3 ship code is authoritative on a ship')

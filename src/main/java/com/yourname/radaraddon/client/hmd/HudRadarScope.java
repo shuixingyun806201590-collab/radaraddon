@@ -591,6 +591,12 @@ public final class HudRadarScope {
             bx = addBtn(g, font, L, bx, by, 14, "4", "RNG4", km == 4, mx, my, alpha);
             bx = addBtn(g, font, L, bx, by, 14, "8", "RNG8", km == 8, mx, my, alpha);
             addBtn(g, font, L, L.x + L.w - 26, by, 22, named ? "ULK" : "", "ULK", false, mx, my, alpha);
+            // VW-1：起落架钮（本机有可收放起落架才画；放在 ULK 左边，放不下就不画，按键 ' 照样能用）
+            int gear = HudGearClient.state(radarPos);
+            if (gear != com.yourname.radaraddon.vehicle.wheel.LandingGearClientIndex.NONE && L.x + L.w - 50 >= bx) {
+                addBtn(g, font, L, L.x + L.w - 50, by, 22, named ? HudGearClient.label(gear) : "", "GEAR",
+                        gear == com.yourname.radaraddon.vehicle.wheel.LandingGearClientIndex.DOWN, mx, my, alpha);
+            }
             by = L.y + L.h - 18;
             bx = L.x + 4;
             bx = addBtn(g, font, L, bx, by, 28, named ? "FIRE" : "", "FIRE", false, mx, my, alpha);
@@ -713,6 +719,10 @@ public final class HudRadarScope {
             }
             if ("VOL_EL".equals(h.id())) {
                 cycleVolume(radarPos, false);
+                return true;
+            }
+            if ("GEAR".equals(h.id())) {
+                HudGearClient.toggle(radarPos);
                 return true;
             }
             if ("HEAD_AIM".equals(h.id())) {
