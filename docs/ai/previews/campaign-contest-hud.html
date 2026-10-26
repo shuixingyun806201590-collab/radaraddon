@@ -253,45 +253,58 @@ const hillY = (k, amp, seed) => amp * (.55 * Math.abs(Math.sin(k * 1.7 + seed)) 
    whipped up under it, the shot shaking with the blade slap - and the camera whips round after it. The three bank away
    left, nose-down, toward the front line burning on the horizon under the setting sun, shrinking to silhouettes against
    it ("WAVE 01", "ROTARY ×3", live range and bearing, "FRONT ADVANCING"). */
-const FRONT_D = 6.4, FRONT_SUN = [-38, 2.2];   // length (s); the sun's bearing and elevation (deg)
-const FRONT_ROUTE = [[260, 6, 360], [130, 5, 170], [42, 4.6, 58], [-4, 3.4, 25], [-54, 5, 58], [-160, 8, 190], [-320, 13, 380]];   // the lead's waypoints (m): in from the right, low past the lens, away left
-const FRONT_V = 72, FRONT_PASS = 2.95;   // its ground speed (m/s); when it passes the lens (s)
-const FRONT_WING = [[0, 0, 0, 0], [.42, 2.6, 16, 1.3], [.8, 5, 34, 2.4]];   // the three: lag behind the lead (s), climb, offset away from the lens (m), rotor phase
+const FRONT_D = 6.4, FRONT_SUN = [-158, 2.2];   // length (s); the sun's bearing and elevation (deg)
+let FZ = 1;   // the lens's zoom while the cut draws (sizes are ZONE_F * FZ / depth)
+const FRONT_TURNS = [[-240, -120, -1 / 800], [-120, -20, 1 / 800], [40, 260, 1 / 700]];   // the route's curvature (1/m) from - to (m along it from the pass): weaving in, then easing left away
+const FRONT_OVER = [-14, 0, -.15];   // where it goes by: x, z (m; just off the lens's left shoulder) and its heading there (x per -z)
+const FRONT_PASS = 2.95;   // when the lead goes by the lens (s)
 const FRONT_CAM = [[1.2, -1.25, -1.5], [.6, -.6, -.8], [0, .9, .3], [-1.1, 1.8, 1.2]];   // the camera's dolly as Bezier controls (m; ground at -1.6): low in the grass, craning up
-const FRONT_SMOKE = [[-46, 1700, .2], [-41, 2100, .55], [-55, 1500, .8], [-36, 2600, .35], [-61, 1900, .1]];   // the front's smoke columns: bearing (deg), range (m), phase
-let FRONT_LUT = null, FZ = 1;   // FZ: the lens's zoom while the cut draws (sizes are ZONE_F * FZ / depth)
-function frontLut() {   // the route as a centripetal-ish Catmull-Rom, tabulated by arc length
-  if (FRONT_LUT) return FRONT_LUT;
-  const W = FRONT_ROUTE, pts = [];
-  for (let i = 0; i < W.length - 1; i++) {
-    const p0 = W[Math.max(0, i - 1)], p1 = W[i], p2 = W[i + 1], p3 = W[Math.min(W.length - 1, i + 2)];
-    for (let k = 0; k < 40; k++) { const u = k / 40, u2 = u * u, u3 = u2 * u; pts.push([0, 1, 2].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u3))); }
+const FRONT_SMOKE = [[-150, 1700, .2], [-158, 2100, .55], [-145, 1500, .8], [-167, 2600, .35], [-139, 1900, .1]];   // the front's smoke columns: bearing (deg), range (m), phase
+const FRONT_WING = [[0, 0, 0, 0], [.45, 1.5, 26, 1.3], [.9, 3, 52, 2.4]];   // the three: lag behind the lead (s), climb (m), offset out to the left - away from the lens (m), phase
+let FRONT_SIG = null;
+function frontSigma(tau) {   // metres along the route from the pass at tau s from it: 64 m/s, easing to 58 as it goes over
+  if (!FRONT_SIG) {
+    const v = u => 64 - 6 * Math.exp(-u * u / 2.5), tab = [0], h = 1 / 240;
+    for (let i = 1; i <= 2400; i++) { const u = -5 + i * h; tab.push(tab[i - 1] + v(u - h / 2) * h); }
+    const z = tab[1200]; FRONT_SIG = tab.map(x => x - z);
   }
-  pts.push(W[W.length - 1].slice());
-  const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
-  let best = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p[0], p[1] + 1.6, p[2]); if (d < bd) { bd = d; best = i; } });
-  const a = pts[Math.max(0, best - 1)], b = pts[Math.min(pts.length - 1, best + 1)], side = (b[2] - a[2]) * pts[best][0] - (b[0] - a[0]) * pts[best][2] > 0 ? 1 : -1;
-  return FRONT_LUT = { pts, s, pass: s[best], side };   // side: which side of the track is away from the lens where it passes; the wingmen keep to it all the way
+  const k = Math.max(0, Math.min(2399.999, (tau + 5) * 240)), i = Math.floor(k);
+  return FRONT_SIG[i] + (FRONT_SIG[i + 1] - FRONT_SIG[i]) * (k - i);
 }
-function frontAt(t) {   // the lead's position on its route at t (it passes the lens at FRONT_PASS), clamped to the ends
-  const L = frontLut(), d = Math.max(0, Math.min(L.s[L.s.length - 1], L.pass + (t - FRONT_PASS) * FRONT_V));
-  let lo = 0, hi = L.s.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L.s[m] <= d) lo = m; else hi = m; }
-  const k = (d - L.s[lo]) / Math.max(1e-6, L.s[hi] - L.s[lo]);
-  return [0, 1, 2].map(j => L.pts[lo][j] + (L.pts[hi][j] - L.pts[lo][j]) * k);
+let FRONT_TAB = null;
+function frontPath(sig) {   // the route at sig m from the pass: [x, z], its left normal, height over the ground
+  if (!FRONT_TAB) {   // integrate the heading through a curvature that eases in and out (no step: the wingmen inside the turn would jolt)
+    const ramp = x => { const u = Math.max(0, Math.min(1, x + .5)); return u * u * (3 - 2 * u); }, w = 80;
+    const k = q => FRONT_TURNS.reduce((a, [s0, s1, c]) => a + c * ramp((q - s0) / w) * ramp((s1 - q) / w), 0);
+    const N = 2000, hs = .5, xs = new Float64Array(2 * N + 1), zs = new Float64Array(2 * N + 1), hd = new Float64Array(2 * N + 1);
+    xs[N] = FRONT_OVER[0]; zs[N] = FRONT_OVER[1]; hd[N] = Math.atan2(1, FRONT_OVER[2]);   // through the pass, heading past the lens and on behind it
+    for (const dir of [1, -1]) for (let i = N; i !== N + dir * N; i += dir) {
+      const q = (i - N) * hs, m = q + dir * hs / 2, hh = hd[i] + dir * hs * k(m) / 2;
+      hd[i + dir] = hd[i] + dir * hs * k(m); xs[i + dir] = xs[i] + dir * hs * Math.cos(hh); zs[i + dir] = zs[i] - dir * hs * Math.sin(hh);
+    }
+    FRONT_TAB = { xs, zs, hd, N, hs };
+  }
+  const { xs, zs, hd, N, hs } = FRONT_TAB, f = Math.max(0, Math.min(2 * N - 1e-6, N + sig / hs)), i = Math.floor(f), u = f - i;
+  const p = [xs[i] + (xs[i + 1] - xs[i]) * u, zs[i] + (zs[i + 1] - zs[i]) * u], h = hd[i] + (hd[i + 1] - hd[i]) * u, d = [Math.cos(h), -Math.sin(h)];
+  const hgt = sig < 0 ? 8.5 - 4 * (1 - Math.exp(-sig * sig / 3600)) : 8.5 + .04 * sig * sig / (sig + 60);   // nap of the earth, hopping up over the lens, climbing away
+  return [p, [d[1], -d[0]], hgt];
 }
-function frontPose(t, wing) {   // one helicopter: position, forward, up (banked into its turn, nose down), rotor phase
-  const [lag, climb, off, ph] = FRONT_WING[wing], tt = t - lag, P = frontAt(tt), a = frontAt(tt - .08), b = frontAt(tt + .08);
-  const f0 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l0 = Math.hypot(...f0) || 1, f = f0.map(x => x / l0);
-  const hor = Math.hypot(f[0], f[2]) || 1, out = [f[2] / hor, 0, -f[0] / hor];   // level, square to its track
-  const side = frontLut().side;   // fixed for the whole cut: judging it per frame flipped it as the lead went by and the wingmen jumped across
-  P[0] += out[0] * off * side; P[2] += out[2] * off * side; P[1] += climb + .6 * Math.sin(t * 1.3 + ph);
-  const a2 = frontAt(tt - .3), b2 = frontAt(tt + .3), turn = ((b2[0] - P[0]) * (P[2] - a2[2]) - (b2[2] - P[2]) * (P[0] - a2[0])) / 1200;
-  const bank = Math.max(-.6, Math.min(.6, turn * 6)), pitch = -.13 - .03 * Math.sin(t * 1.7 + ph);   // nose down to fly, rolled into the turn
-  const n = [-f[0] * f[1] / hor, hor, -f[2] * f[1] / hor], fp = [0, 1, 2].map(j => f[j] * Math.cos(pitch) + n[j] * Math.sin(pitch));
-  let up = [-fp[0] * fp[1] / hor, hor, -fp[2] * fp[1] / hor]; const lu = Math.hypot(...up) || 1; up = up.map(x => x / lu);
-  const s = [fp[1] * up[2] - fp[2] * up[1], fp[2] * up[0] - fp[0] * up[2], fp[0] * up[1] - fp[1] * up[0]];
-  up = [0, 1, 2].map(j => up[j] * Math.cos(bank) + s[j] * Math.sin(bank));
-  return [P, fp, up, ph];
+function frontHeli(i, t) {   // helicopter i's position at t: its own route (the lead's, set inside the turn), so it flies its own line
+  const [lag, climb, off, ph] = FRONT_WING[i], [p, n, hgt] = frontPath(frontSigma(t - FRONT_PASS - lag));
+  return [p[0] + n[0] * off, -LOST_CAM + hgt + climb + .35 * Math.sin(t * 1.4 + ph), p[1] + n[1] * off];
+}
+function frontAt(t) { return frontHeli(0, t); }   // the lead
+function frontPose(t, i) {   // position, nose, rotor axis, rotor phase - the attitude follows from its motion: the rotor's pull is gravity plus its acceleration plus drag
+  const h = .45, P = frontHeli(i, t), A = frontHeli(i, t - h), B = frontHeli(i, t + h), ph = FRONT_WING[i][3];   // over ~1 s: a roll-in takes about that
+  const v = [0, 1, 2].map(j => (B[j] - A[j]) / (2 * h)), acc = [0, 1, 2].map(j => (B[j] - 2 * P[j] + A[j]) / (h * h));
+  const vl = Math.hypot(...v) || 1, fv = v.map(x => x / vl), along = fv[0] * acc[0] + fv[1] * acc[1] + fv[2] * acc[2], cut = Math.max(-2, Math.min(2, along)) - along;
+  let up = [0, 1, 2].map(j => acc[j] + fv[j] * cut + .025 * v[j] + (j === 1 ? 9.8 : 0));   // banks into the turn, noses down to run, flares to slow (a gentle surge at most)
+  const side = [fv[1] * up[2] - fv[2] * up[1], fv[2] * up[0] - fv[0] * up[2], fv[0] * up[1] - fv[1] * up[0]], sl = Math.hypot(...side) || 1;
+  const gust = .025 * Math.sin(t * 2.3 + ph * 3) + .015 * Math.sin(t * 5.1 + ph), bob = .02 * Math.sin(t * 1.9 + ph * 2);   // a little rough air
+  const ul = Math.hypot(...up) || 1; up = up.map((x, j) => x / ul + side[j] / sl * gust + fv[j] * bob);
+  const ul2 = Math.hypot(...up) || 1; up = up.map(x => x / ul2);
+  const dv = fv[0] * up[0] + fv[1] * up[1] + fv[2] * up[2], f0 = fv.map((x, j) => x - up[j] * dv), fl = Math.hypot(...f0) || 1;
+  return [P, f0.map(x => x / fl), up, ph];
 }
 function frontCamAt(t) {   // the dolly (Bezier, eased) and where it looks: after the formation, lagging, whipping round as the lead goes by
   const u = ease(seg(t, 0, FRONT_D)), v = 1 - u, b = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
@@ -301,8 +314,8 @@ function frontCamAt(t) {   // the dolly (Bezier, eased) and where it looks: afte
   const pitch = Math.atan2(aim[1] - c[1], Math.hypot(aim[0] - c[0], aim[2] - c[2])) * 180 / Math.PI;
   const zoom = 1 + .7 * (1 - ease(seg(t, .2, 2.5))) + .3 * ease(seg(t, 3.8, FRONT_D));   // long lens on the far three, wide for the pass, closing in again as they go
   const low = Math.atan(22 / (ZONE_F * zoom)) * 180 / Math.PI;   // aim so they sit below the title, the horizon low in the frame
-  const cap = Math.atan(34 / (ZONE_F * zoom)) * 180 / Math.PI + 16 * Math.exp(-Math.pow((t - FRONT_PASS) / .55, 2));   // keep the horizon in frame, except to look up at the lead going over
-  return [c[0], c[1], c[2], Math.max(-62, Math.min(48, yaw)), Math.max(.5, Math.min(cap, pitch + low)), zoom];
+  const cap = Math.atan(34 / (ZONE_F * zoom)) * 180 / Math.PI + 22 * Math.exp(-Math.pow((t - FRONT_PASS) / .8, 2));   // keep the horizon in frame, except to look up at the lead going over
+  return [c[0], c[1], c[2], yaw > 100 ? yaw - 360 : yaw, Math.max(.5, Math.min(cap, pitch + low)), zoom];   // the whip carries on round behind the lens: no wrap
 }
 function frontLens(cx, cy, cam) {   // world metres to [screen x, screen y, depth]; the depth is not clamped (callers cull)
   const F = ZONE_F * cam[5], cyw = Math.cos(cam[3] * Math.PI / 180), syw = Math.sin(cam[3] * Math.PI / 180), cp = Math.cos(cam[4] * Math.PI / 180), sp = Math.sin(cam[4] * Math.PI / 180);
@@ -381,15 +394,19 @@ function drawFront() {
   // the dusk: the sky graded down to the horizon, the sun low on the left over the front, its glow
   const fwd = [Math.sin(cam[3] * Math.PI / 180), Math.cos(cam[3] * Math.PI / 180)], hzS = pr([cam[0] + fwd[0] * 9000, g, cam[2] + fwd[1] * 9000])[1];
   const sb = FRONT_SUN[0] * Math.PI / 180, sun = pr([cam[0] + Math.sin(sb) * 9000, g + Math.tan(FRONT_SUN[1] * Math.PI / 180) * 9000, cam[2] + Math.cos(sb) * 9000]);
-  const gr = ctx.createLinearGradient(0, hzS - 120, 0, hzS); gr.addColorStop(0, '#120c16'); gr.addColorStop(.5, '#3e1c22'); gr.addColorStop(.82, '#a2401c'); gr.addColorStop(1, '#e07028');
-  ctx.globalAlpha = al; ctx.fillStyle = gr; ctx.fillRect(cx - 270, hzS - 400, 540, 400); ctx.fillStyle = '#120c16'; ctx.fillRect(cx - 270, hzS - 700, 540, 310);
+  const gr = ctx.createLinearGradient(0, hzS - 170, 0, hzS); gr.addColorStop(0, '#1c1222'); gr.addColorStop(.42, '#4a2230'); gr.addColorStop(.8, '#a8442a'); gr.addColorStop(1, '#e07028');
+  ctx.globalAlpha = al; ctx.fillStyle = gr; ctx.fillRect(cx - 270, hzS - 400, 540, 400); ctx.fillStyle = '#1c1222'; ctx.fillRect(cx - 270, hzS - 900, 540, 510);
   const sunUp = sun[2] > 0;
   if (sunUp) { for (let k = 6; k >= 1; k--) fill(circ(sun[0], sun[1], 6 + k * 11), '#ff9a50', .07); fill(circ(sun[0], sun[1], 7.5), '#ffe0b0', 1); }
-  for (let k = 0; k < 7; k++) { const q = pr([Math.sin((-90 + k * 30) * Math.PI / 180) * 3000, g + 260 + 60 * fHash(k), Math.cos((-90 + k * 30) * Math.PI / 180) * 3000]); if (q[2] > 0) fill(ell(q[0], q[1], 60 + 30 * fHash(k + 9), 2.2), '#d0603a', .18); }   // streaks of lit cloud
+  for (let k = 0; k < 12; k++) { const q = pr([Math.sin(k * 30 * Math.PI / 180) * 3000, g + 260 + 60 * fHash(k), Math.cos(k * 30 * Math.PI / 180) * 3000]); if (q[2] > 0) fill(ell(q[0], q[1], 60 + 30 * fHash(k + 9), 2.2), '#d0603a', .18); }   // streaks of lit cloud
+  for (let k = 0; k < 16; k++) {   // the cloud deck overhead, lit from under by the sunset: what the three go dark against when the lens looks up
+    const q = pr([(fHash(k + 70) - .5) * 1800, g + 380 + 220 * fHash(k + 80), (fHash(k + 90) - .5) * 1800]); if (q[2] < 50) continue;
+    const kq = ZONE_F * FZ / q[2]; fill(ell(q[0], q[1], 150 * kq, 34 * kq), k % 3 ? '#b0503a' : '#d07048', .28); fill(ell(q[0] + 30 * kq, q[1] - 6 * kq, 90 * kq, 16 * kq), '#e8905a', .16);
+  }
   // the far hills and the nearer treeline, both rings fixed in the world so the pan slides them past
-  for (const [R, base, amp2, n, col] of [[2800, 30, 40, 72, '#2a1820'], [700, 4, 10, 90, '#160e12']]) {
+  for (const [R, base, amp2, st, col] of [[2800, 30, 40, 3, '#2a1820'], [700, 4, 10, 2.4, '#160e12']]) {   // st: degrees between ridge points, fixed in the world
     const ridge = [];
-    for (let k = 0; k <= n; k++) { const a = (-110 + 220 * k / n) * Math.PI / 180, ht = base + amp2 * (.5 * fHash(Math.round(k * 7 + R)) + .5 * Math.abs(Math.sin(k * .37 + R))) + (R < 1000 && k % 3 === 0 ? 5 * fHash(k) : 0), q = pr([Math.sin(a) * R, g + ht, Math.cos(a) * R]); if (q[2] > 0) ridge.push(q[0], q[1]); }
+    for (let k = Math.floor((cam[3] - 100) / st); k <= Math.ceil((cam[3] + 100) / st); k++) { const a = k * st * Math.PI / 180, ht = base + amp2 * (.5 * fHash(Math.round(k * 7 + R)) + .5 * Math.abs(Math.sin(k * .37 + R))) + (R < 1000 && k % 3 === 0 ? 5 * fHash(k) : 0), q = pr([Math.sin(a) * R, g + ht, Math.cos(a) * R]); if (q[2] > 0) ridge.push(q[0], q[1]); }
     if (ridge.length > 4) { ridge.push(cx + 700, hzS + 60, cx - 700, hzS + 60); fill(poly(ridge), col, 1); }
   }
   // the front line: smoke columns lit from below where it burns, a gun flash now and then
@@ -409,11 +426,11 @@ function drawFront() {
   const blow = (x, z) => { const dx = x - wash[0], dz = z - wash[2], d = Math.hypot(dx, dz) + .5, k = wa * Math.max(0, 1 - d / 26); return [dx / d * k, dz / d * k]; };
   if (wa > 0) for (let i = 0; i < 26; i++) {   // a ring of dust rolling out under it
     const u = ((t * 1.3 + i / 26) % 1), ang = i * 2.4, r = 3 + 18 * u, q = pr([wash[0] + Math.cos(ang) * r, g + .4 + 1.6 * u, wash[2] + Math.sin(ang) * r]); if (q[2] < 1) continue;
-    fill(circ(q[0], q[1], (.9 + 3.4 * u) * ZONE_F * FZ / q[2]), u < .3 ? '#a06a4a' : '#6a4a3e', .3 * wa * (1 - u));
+    fill(ell(q[0], q[1], (1.4 + 4.5 * u) * ZONE_F * FZ / q[2], (.7 + 2 * u) * ZONE_F * FZ / q[2]), u < .3 ? '#a06a4a' : '#6a4a3e', .14 * wa * (1 - u));   // soft, flattened
   }
   // the grass and stones around the lens: the parallax, and what the downwash flattens
   for (let i = 0; i < 170; i++) {
-    const gx = (fHash(i) - .5) * 160, gz = (fHash(i + 400) - .5) * 160, q = pr([gx, g, gz]); if (q[2] < 1.2) continue;
+    const gx = (fHash(i) - .5) * 160, gz = (fHash(i + 400) - .5) * 160, q = pr([gx, g, gz]); if (q[2] < 9 * FZ) continue;   // nearer, the long lens blows a tuft up into a pole
     const k = ZONE_F * FZ / q[2], [bx, bz] = blow(gx, gz);
     if (i % 9 === 0) { if (q[2] > 5) fill(ell(q[0], q[1], .3 * k, .1 * k), '#1c1418', .9); }   // a stone
     else for (let b2 = -1; b2 <= 1; b2++) { const tip = pr([gx + b2 * .12 + bx * .5 + .04 * Math.sin(t * 2 + i), g + .35 * (1 - .7 * Math.hypot(bx, bz)), gz + bz * .5]); line(q[0] + b2 * .06 * k, q[1], tip[0], tip[1], Math.max(.3, .03 * k), .85, '#1a1216'); }
@@ -422,7 +439,7 @@ function drawFront() {
   const helis = [0, 1, 2].map(i => frontPose(t, i)).sort((a, b) => pr(b[0])[2] - pr(a[0])[2]);
   for (const [P, fw, up, ph] of helis) { const d = pr(P)[2]; if (d > 1.5) frontHind(P, fw, up, t, ph, pr, cam, Math.min(.75, Math.max(0, (d - 60) / 500))); }
   // the tall grass right at the lens, framing the start and thrashing in the downwash
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < (FZ > 1.2 ? 0 : 22); i++) {   // (not on the long lens: there they read as poles)
     const a = (-75 + 150 * fHash(i + 900)) * Math.PI / 180, r = 1.6 + 3 * fHash(i + 950), gx = Math.sin(a) * r, gz = Math.cos(a) * r, q = pr([gx, g, gz]); if (q[2] < .6) continue;
     const [bx, bz] = blow(gx, gz), thr = wa * pass * Math.sin(t * 31 + i * 1.7) * .25, ht = .55 + .35 * fHash(i), lean = .18 * (fHash(i + 30) - .5);
     const md = pr([gx + (bx * .5 + thr * .5 + lean * .4), g + ht * .55, gz + bz * .5]), tip = pr([gx + bx * 1.1 + thr + lean + .05 * Math.sin(t * 1.5 + i), g + ht * (1 - .5 * Math.hypot(bx, bz)), gz + bz * 1.1]);
