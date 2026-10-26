@@ -9,7 +9,7 @@
     "rolling"
   ],
   "finite": true,
-  "revision": 4,
+  "revision": 5,
   "platform_height_blocks": [
     1,
     3
@@ -18,5 +18,6 @@
   "runtime": "NOT_IMPLEMENTED",
   "axis": "X approach / Y up / Z width",
   "collision": "NOT_IMPLEMENTED",
-  "notes": "Continuous 1-3 block landing height; eight chunky telescopic stages; moving demo uses retracted ladder with support feet raised."
+  "notes": "Continuous 1-3 block landing height; eight chunky telescopic stages; moving demo uses retracted ladder with support feet raised.",
+  "texture_density": "16 px/block generally; dedicated rail upright/grip/inset tiles at 32 px/block"
 }

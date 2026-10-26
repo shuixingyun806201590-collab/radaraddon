@@ -23,13 +23,34 @@ class Builder:
   self.name=name;self.label=label;self.parts=[];self.image=Image.new('RGBA',(512,512),(0,0,0,0));self.draw=ImageDraw.Draw(self.image)
   self.x=2;self.y=2;self.row=0;self.regions={}
  def tile(self,style,w,h):
-  w=max(2,int(math.ceil(w*16)));h=max(2,int(math.ceil(h*16)));key=(style,w,h)
+  density=32 if style.split(':')[-1] in ('upright','grip','inset') else 16
+  w=max(2,int(math.ceil(w*density)));h=max(2,int(math.ceil(h*density)));key=(style,w,h)
   if key in self.regions:return self.regions[key]
   if self.x+w+2>512:self.x=2;self.y+=self.row+3;self.row=0
   assert self.y+h+2<512
   x,y=self.x,self.y;self.x+=w+3;self.row=max(h,self.row)
   material=style.split(':')[0];c=PALETTES[material]
   patch=Image.new('RGBA',(w,h),c[0]);d=ImageDraw.Draw(patch)
+  if ':upright' in style or ':grip' in style:
+   # Four pixels across the rail: enough room for paint, edge and recess.
+   # This replaces the old two-pixel panel outline that swallowed the base colour.
+   if h>=w:
+    d.line((0,0,0,h-1),fill=c[2]);d.line((w-1,0,w-1,h-1),fill=c[1])
+    if h>8:
+     d.line((1,1,w-2,1),fill=c[3]);d.line((1,h-3,w-2,h-3),fill=c[1])
+   else:
+    d.line((0,0,w-1,0),fill=c[2]);d.line((0,h-1,w-1,h-1),fill=c[1])
+    if w>8:
+     d.line((1,1,1,h-2),fill=c[3]);d.line((w-3,1,w-3,h-2),fill=c[1])
+   if ':grip' in style and w>=16 and h>=4:
+    d.line((w//3,1,w//3+2,1),fill='#d1bd7d')
+  if ':inset' in style:
+   if min(w,h)>=6:
+    d.rectangle((0,0,w-1,h-1),fill=c[1])
+    d.rectangle((1,1,w-2,h-2),fill=c[0])
+    d.line((1,1,w-2,1),fill=c[2]);d.line((1,1,1,h-2),fill=c[3])
+    d.rectangle((3,3,w-4,h-4),fill='#4b583e')
+    for px,py in [(2,2),(w-3,h-3)]:d.point((px,py),fill='#a0a382')
   if ':panel' in style:
    d.rectangle((0,0,w-1,h-1),outline=c[1])
    if w>3 and h>3:

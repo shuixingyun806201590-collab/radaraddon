@@ -67,15 +67,15 @@ for z in [-.53125,.53125]:
 # Same visible tread extent/texture as before; hidden embedded sides are unnecessary.
 b.face([[-1.125,.5,-.53125],[-1.125,.5,.53125],[-.75,.5,.53125],[-.75,.5,-.53125]],'gray:tread','cart')
 
-# Open side handrails: yellow grips, slimmer uprights, one connecting midrail.
+# Restore the original rail silhouette; only these rail materials use dedicated UV tiles.
 xt=origin_x+.5*run_ratio
 box([xt+.1875,.90625,0],[.75,.125,1.125],'green:panel','stage_8')
 box([xt+.1875,.984375,0],[.6875,.03125,1.0],'gray:tread','stage_8')
 box([xt+.578125,.9375,0],[.03125,.125,1.125],'dark','stage_8')
 for z in [-.5,.5]:
- for x in [xt-.125,xt+.5]:beam([x,1.0,z],[x,1.71875,z],.09375,.09375,'green:panel','stage_8')
- beam([xt-.1875,1.765625,z],[xt+.5625,1.765625,z],.09375,.09375,'yellow:body','stage_8')
- beam([xt-.078125,1.375,z],[xt+.453125,1.375,z],.0625,.0625,'green','stage_8')
+ for x in [xt-.125,xt+.5]:beam([x,1.0,z],[x,1.6875,z],.125,.125,'green:upright','stage_8')
+ beam([xt-.1875,1.75,z],[xt+.5625,1.75,z],.125,.125,'yellow:grip','stage_8')
+ box([xt+.1875,1.15625,z],[.5,.3125,.0625],'green:inset','stage_8')
 # Twin telescopic rear stays carry the raised platform down to the front chassis.
 for side in [-1,1]:
  z=side*.37;a=np.array([.96,.44,z]);end0=np.array([xt+.35,.91,z]);end1=end0+np.array([.92,2,0])
@@ -104,6 +104,6 @@ for g in wheel_groups:move.append((g,'rotation',move_times.tolist(),[[0,0,-.75*m
 for i in range(4):move.append(('foot_'+str(i),'translation',[0,6],[[0,.16,0],[0,.16,0]]))
 for (g,p),v in pose(1).items():move.append((g,p,[0,6],[v.tolist(),v.tolist()]))
 report=export(ROOT/'models','boarding_ladder',copy.deepcopy(b.parts),pivots,parents,[('extend',4,tracks),('retract',4,retract),('rolling',6,move)],b.image)
-report.update({'revision':4,'platform_height_blocks':[1,3],'style':'chunky Minecraft olive / gray / muted yellow, 16 texels per block','runtime':'NOT_IMPLEMENTED','axis':'X approach / Y up / Z width','collision':'NOT_IMPLEMENTED','notes':'Continuous 1-3 block landing height; eight chunky telescopic stages; moving demo uses retracted ladder with support feet raised.'})
+report.update({'revision':5,'platform_height_blocks':[1,3],'style':'chunky Minecraft olive / gray / muted yellow, 16 texels per block','runtime':'NOT_IMPLEMENTED','axis':'X approach / Y up / Z width','collision':'NOT_IMPLEMENTED','notes':'Continuous 1-3 block landing height; eight chunky telescopic stages; moving demo uses retracted ladder with support feet raised.'})
 (ROOT/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
 print(json.dumps(report,ensure_ascii=False,indent=2))
