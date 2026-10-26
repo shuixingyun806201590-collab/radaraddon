@@ -1,167 +1,109 @@
 package com.yourname.radaraddon.client.worldmap;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.yourname.radaraddon.gps.GpsTileData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
+import java.util.Arrays;
 
-/**
- * 一张 256² 贴图。L0 另存高度和 chunk 填充位；高层由 L0 折上去。
- */
+/** Main-thread mutable tile. Every LOD retains height and observation provenance; IO receives snapshots only. */
 public final class WorldMapTile {
-
-    public final int lod, rx, rz;
-    public final int[] argb = new int[WorldMapCoords.PIXELS];
-    @Nullable public final short[] height;
-    private final long[] chunkMask = new long[4];
-    private boolean gpuDirty = true;
-    private boolean diskDirty;
-    private boolean content;
-    private long lastUseMs;
+    public final int lod,rx,rz;
+    public final int[] argb=new int[WorldMapCoords.PIXELS];
+    public final short[] height=new short[WorldMapCoords.PIXELS];
+    public final byte[] quality=new byte[WorldMapCoords.PIXELS];
+    private final long[] chunkMask=new long[4];
+    private boolean gpuDirty=true,diskDirty;
+    private int knownPixels;
+    private long lastUseMs,revision;
     @Nullable private NativeImage image;
     @Nullable private DynamicTexture texture;
     @Nullable private ResourceLocation texId;
 
-    WorldMapTile(int lod, int rx, int rz) {
-        this.lod = lod;
-        this.rx = rx;
-        this.rz = rz;
-        this.height = lod == 0 ? new short[WorldMapCoords.PIXELS] : null;
-        java.util.Arrays.fill(argb, WorldMapSampler.BLANK);
-        if (this.height != null) java.util.Arrays.fill(this.height, (short) 64);
-        this.lastUseMs = System.currentTimeMillis();
+    WorldMapTile(int lod,int rx,int rz){
+        if(!GpsTileData.coordinates(lod,rx,rz))throw new IllegalArgumentException("GPS tile coordinates");
+        this.lod=lod;this.rx=rx;this.rz=rz;
+        Arrays.fill(argb,GpsTileData.BLANK);Arrays.fill(height,GpsTileData.UNKNOWN_HEIGHT);touch();
+    }
+    public static WorldMapTile fromData(GpsTileData data){WorldMapTile tile=new WorldMapTile(data.lod(),data.rx(),data.rz());tile.applyLoaded(data);return tile;}
+    public GpsTileData snapshot(){return new GpsTileData(lod,rx,rz,argb,height,quality,chunkMask);}
+    public long key(){return WorldMapCoords.key(lod,rx,rz);}
+    public void touch(){lastUseMs=System.currentTimeMillis();}
+    public long lastUseMs(){return lastUseMs;}
+    public long revision(){return revision;}
+    public boolean isDiskDirty(){return diskDirty;}
+    public void markDiskDirty(){diskDirty=true;gpuDirty=true;revision++;}
+    public void clearDiskDirty(){diskDirty=false;}
+    public void markGpuDirty(){gpuDirty=true;}
+    public boolean chunkFilled(int x,int z){int i=(z<<4)|x;return (chunkMask[i>>6]&(1L<<(i&63)))!=0;}
+    public void markChunkFilled(int x,int z){int i=(z<<4)|x;long bit=1L<<(i&63);if((chunkMask[i>>6]&bit)==0){chunkMask[i>>6]|=bit;diskDirty=true;revision++;}}
+    long[] chunkMask(){return chunkMask;}
+    void setChunkMask(long[] mask){System.arraycopy(mask,0,chunkMask,0,4);}
+    public int pixel(int x,int z){return argb[z*256+x];}
+    public int qualityAt(int x,int z){return quality[z*256+x];}
+    public void setPixel(int x,int z,int color,int y){setSample(z*256+x,color,y,GpsTileData.OBSERVED);}
+    public void setArgb(int i,int color){setReduced(i,color,height[i],GpsTileData.blank(color)?0:Math.max(1,quality[i]));}
+
+    /** A lower quality estimate can never replace an observed building or updated terrain. */
+    public boolean setSample(int i,int color,int y,int source){
+        if(source<quality[i])return false;
+        return setReduced(i,color,y,source);
+    }
+    /** Used by a parent LOD reducer; its quality describes all contributors, not a new observation. */
+    public boolean setReduced(int i,int color,int y,int source){
+        if(source<0||source>GpsTileData.OBSERVED)throw new IllegalArgumentException("GPS source quality");
+        if(GpsTileData.blank(color))source=0;
+        short elevation=source==0||y==GpsTileData.UNKNOWN_HEIGHT?GpsTileData.UNKNOWN_HEIGHT:(short)Math.max(Short.MIN_VALUE+1,Math.min(Short.MAX_VALUE,y));
+        if(source==0)color=GpsTileData.BLANK;
+        if(argb[i]==color&&height[i]==elevation&&quality[i]==source)return false;
+        if(quality[i]==0&&source>0)knownPixels++;else if(quality[i]>0&&source==0)knownPixels--;
+        argb[i]=color;height[i]=elevation;quality[i]=(byte)source;gpuDirty=true;diskDirty=true;revision++;return true;
     }
 
-    public long key() {
-        return WorldMapCoords.key(lod, rx, rz);
+    /** Late disk results cannot replace current equal-quality samples. Loading alone never dirties the disk. */
+    public void applyLoaded(GpsTileData data){
+        if(data.lod()!=lod||data.rx()!=rx||data.rz()!=rz)throw new IllegalArgumentException("GPS tile key mismatch");
+        boolean changed=false;
+        for(int i=0;i<argb.length;i++)if(data.quality()[i]>quality[i]){
+            if(quality[i]==0)knownPixels++;argb[i]=data.colors()[i];height[i]=data.heights()[i];quality[i]=data.quality()[i];changed=true;
+        }
+        for(int i=0;i<4;i++){long n=chunkMask[i]|data.chunkMask()[i];if(n!=chunkMask[i]){chunkMask[i]=n;changed=true;}}
+        if(changed){gpuDirty=true;revision++;}
     }
+    public boolean hasContent(){return knownPixels>0;}
+    void markHasContent(){knownPixels=0;for(int i=0;i<argb.length;i++)if(!GpsTileData.blank(argb[i])){if(quality[i]==0)quality[i]=GpsTileData.LEGACY;knownPixels++;}gpuDirty=true;revision++;}
 
-    public void touch() {
-        lastUseMs = System.currentTimeMillis();
-    }
-
-    public long lastUseMs() {
-        return lastUseMs;
-    }
-
-    public boolean isDiskDirty() {
-        return diskDirty;
-    }
-
-    public void markDiskDirty() {
-        diskDirty = true;
-        gpuDirty = true;
-    }
-
-    public void clearDiskDirty() {
-        diskDirty = false;
-    }
-
-    public boolean chunkFilled(int lcx, int lcz) {
-        int i = (lcz << 4) | lcx;
-        return (chunkMask[i >> 6] & (1L << (i & 63))) != 0;
-    }
-
-    public void markChunkFilled(int lcx, int lcz) {
-        int i = (lcz << 4) | lcx;
-        chunkMask[i >> 6] |= 1L << (i & 63);
-    }
-
-    long[] chunkMask() {
-        return chunkMask;
-    }
-
-    void setChunkMask(long[] src) {
-        System.arraycopy(src, 0, chunkMask, 0, 4);
-    }
-
-    public int pixel(int lx, int lz) {
-        return argb[lz * WorldMapCoords.TILE + lx];
-    }
-
-    public void setPixel(int lx, int lz, int color, int y) {
-        int i = lz * WorldMapCoords.TILE + lx;
-        // Re-sampling the same ground used to dirty the tile every pass: a GPU re-upload and a disk write for nothing.
-        if (argb[i] == color && (height == null || height[i] == (short) y)) return;
-        argb[i] = color;
-        if (height != null) height[i] = (short) y;
-        gpuDirty = true;
-        diskDirty = true;
-        if (!WorldMapSampler.isBlank(color)) content = true;
-    }
-
-    public void setArgb(int i, int color) {
-        if (argb[i] == color) return;
-        argb[i] = color;
-        gpuDirty = true;
-        diskDirty = true;
-        if (!WorldMapSampler.isBlank(color)) content = true;
-    }
-
-    public boolean hasContent() {
-        return content;
-    }
-
-    void markHasContent() {
-        content = true;
-    }
-
-    /** Tile uploads allowed per ~frame: a map panel full of new or changed tiles used to upload them all in one frame (HUD spikes). */
-    private static final int UPLOADS_PER_FRAME = 3;
-    private static long uploadWindowNs;
     private static int uploadsInWindow;
+    public static void beginFrame(){uploadsInWindow=0;}
+    private static boolean uploadAllowed(){return uploadsInWindow++<2;}
 
-    private static boolean uploadAllowed() {
-        long now = System.nanoTime();
-        if (now - uploadWindowNs > 12_000_000L) {
-            uploadWindowNs = now;
-            uploadsInWindow = 0;
+    @Nullable public ResourceLocation ensureGpu(){
+        touch();if(gpuDirty&&!uploadAllowed())return texture==null?null:texId;
+        if(texture==null){
+            image=new NativeImage(NativeImage.Format.RGBA,256,256,false);texture=new DynamicTexture(image);
+            texId=new ResourceLocation("radaraddon","worldmap/l"+lod+"/"+(rx<0?"n":"p")+Math.abs(rx)+"_"+(rz<0?"n":"p")+Math.abs(rz));
+            Minecraft.getInstance().getTextureManager().register(texId,texture);gpuDirty=true;
         }
-        return uploadsInWindow++ < UPLOADS_PER_FRAME;
+        if(gpuDirty){upload();gpuDirty=false;}return texId;
     }
-
-    /** Texture of this tile; null while it waits for its first upload (the painter falls back to finer tiles or leaves it blank). */
-    @Nullable
-    public ResourceLocation ensureGpu() {
-        touch();
-        if (gpuDirty && !uploadAllowed()) return texture == null ? null : texId;   // stale for a frame or two
-        if (texture == null) {
-            image = new NativeImage(NativeImage.Format.RGBA, WorldMapCoords.TILE, WorldMapCoords.TILE, false);
-            texture = new DynamicTexture(image);
-            String path = "worldmap/l" + lod + "/"
-                    + (rx < 0 ? "n" : "p") + Math.abs(rx) + "_"
-                    + (rz < 0 ? "n" : "p") + Math.abs(rz);
-            texId = new ResourceLocation("radaraddon", path);
-            Minecraft.getInstance().getTextureManager().register(texId, texture);
-            gpuDirty = true;
-        }
-        if (gpuDirty) {
-            upload();
-            gpuDirty = false;
-        }
-        return texId;
+    /** Relief is derived from immutable base colour on every upload, never multiplied back into stored pixels. */
+    public int displayColor(int i){
+        if(quality[i]==0||GpsTileData.blank(argb[i]))return 0;
+        int color=argb[i],y=height[i];if(y==GpsTileData.UNKNOWN_HEIGHT)return color;
+        int x=i&255,z=i>>>8;
+        int north=z>0&&quality[i-256]>0&&height[i-256]!=GpsTileData.UNKNOWN_HEIGHT?height[i-256]:y;
+        int west=x>0&&quality[i-1]>0&&height[i-1]!=GpsTileData.UNKNOWN_HEIGHT?height[i-1]:y;
+        double slope=((y-north)*.075+(y-west)*.035)/(1<<lod);
+        double factor=Math.max(.67,Math.min(1.12,.96+slope));
+        int r=Math.min(255,(int)(((color>>>16)&255)*factor)),g=Math.min(255,(int)(((color>>>8)&255)*factor)),b=Math.min(255,(int)((color&255)*factor));
+        return 0xff000000|(r<<16)|(g<<8)|b;
     }
-
-    private void upload() {
-        if (image == null) return;
-        int t = WorldMapCoords.TILE, i = 0;
-        for (int z = 0; z < t; z++) {
-            for (int x = 0; x < t; x++, i++) {
-                int c = argb[i];   // ARGB -> ABGR (NativeImage)
-                image.setPixelRGBA(x, z, (c & 0xFF00FF00) | ((c >>> 16) & 0xFF) | ((c & 0xFF) << 16));
-            }
-        }
+    private void upload(){
+        if(image==null)return;
+        for(int i=0;i<argb.length;i++){int color=displayColor(i);image.setPixelRGBA(i&255,i>>>8,(color&0xff00ff00)|((color>>>16)&255)|((color&255)<<16));}
         com.yourname.radaraddon.client.ShaderPipelineCompat.aroundTextureUpload(texture::upload);
     }
-
-    public void closeGpu() {
-        if (texId != null) {
-            Minecraft.getInstance().getTextureManager().release(texId);
-            texId = null;
-        }
-        texture = null;
-        image = null;
-        gpuDirty = true;
-    }
+    public void closeGpu(){if(texId!=null){Minecraft.getInstance().getTextureManager().release(texId);texId=null;}texture=null;image=null;gpuDirty=true;}
 }

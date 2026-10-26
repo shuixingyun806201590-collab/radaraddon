@@ -88,10 +88,10 @@ public class WorldMapScreen extends Screen {
     }
 
     private int mapTop() {
-        if (!missionGps) return 16;
+        if (!missionGps) return 34;
         int n = countGpsPylons();
         int rows = n <= 0 ? 1 : (n + gpsChipCols() - 1) / gpsChipCols();
-        return Math.max(28, 4 + rows * 26);
+        return Math.max(28, 4 + rows * 26) + 18;
     }
 
     private int gpsChipCols() {
@@ -179,7 +179,6 @@ public class WorldMapScreen extends Screen {
             g.disableScissor();
         }
         WorldMapApi.restoreGuiAfterBlit();
-        RenderSystem.disableScissor();
         cursorWorld = view.screenToWorld(mx, my, x, y, w, h);
         drawHud(g, mx, my);
         super.render(g, mx, my, pt);
@@ -373,42 +372,50 @@ public class WorldMapScreen extends Screen {
 
     private void drawHud(GuiGraphics g, int mx, int my) {
         int topH = mapTop();
-        g.fill(0, 0, this.width, topH, 0xEE050C08);
-        g.fill(0, this.height - 16, this.width, this.height, 0xEE050C08);
+        g.fill(0, 0, this.width, topH, 0xF0101B26);
+        g.fill(0, topH - 1, this.width, topH, 0xFF365361);
+        g.fill(0, this.height - 16, this.width, this.height, 0xF0101B26);
         String title = opsMap ? "OPS  MAP"
                 : (missionGps ? "WSO  PG MAP"
                 : (pickDesignator ? "VLS  GPS MAP"
-                : (pickGps ? "WSO  GPS MAP" : "WORLD MAP")));
-        g.drawString(this.font, title, 8, 4, RadarWorkstationUi.MIL_PHOS, false);
+                : (pickGps ? "WSO  GPS MAP" : "GPS  地形图")));
+        g.drawString(this.font, title, 8, 4, 0xFFE1EFF4, false);
+        int titleEnd = 16 + font.width(title);
         if (fcrPos != null) {
             SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(fcrPos);
             if (feed != null && (missionGps || pickGps)) {
-                String esm = feed.hasEsm ? ("ESM " + (feed.esmPlots != null ? feed.esmPlots.size() : 0))
-                        : "NO ESM";
-                int esmCol = feed.hasEsm ? RadarWorkstationUi.MIL_PHOS : RadarWorkstationUi.MIL_AMBER;
-                int esmX = missionGps ? Math.max(8, this.width / 2 - font.width(esm) / 2) : 8 + font.width(title) + 8;
-                g.drawString(this.font, esm, esmX, 4, esmCol, false);
+                String esm = feed.hasEsm ? ("ESM " + (feed.esmPlots != null ? feed.esmPlots.size() : 0)) : "NO ESM";
+                int esmX = missionGps ? 8 : titleEnd;
+                g.drawString(this.font, esm, esmX, missionGps ? 16 : 4,
+                        feed.hasEsm ? RadarWorkstationUi.MIL_PHOS : RadarWorkstationUi.MIL_AMBER, false);
+                if (!missionGps) titleEnd += font.width(esm) + 12;
             }
-        }
-        WorldMapEngine eng = WorldMapEngine.INSTANCE;
-        String scale = String.format("  %.0f m/px  LOD %d  TILE %d  SCAN %d",
-                1.0 / Math.max(1e-6, view.pxPerBlock), view.chooseLod(),
-                eng.residentTiles(), eng.sampledThisSession());
-        if (!missionGps) {
-            g.drawString(this.font, scale, 8 + font.width(title), 4, RadarWorkstationUi.MIL_MUTED, false);
         }
         chips.clear();
         if (missionGps) drawPylonChips(g);
+        String status = WorldMapEngine.INSTANCE.status();
+        int statusWidth = missionGps ? Math.min(148, width - 8) : Math.max(0, width - titleEnd - 8);
+        String shownStatus = font.plainSubstrByWidth(status, statusWidth);
+        g.drawString(font, shownStatus, width - 8 - font.width(shownStatus), 4, 0xFF87ABB9, false);
+
+        String location;
+        if (cursorWorld != null) {
+            int wx = net.minecraft.util.Mth.floor(cursorWorld.x), wz = net.minecraft.util.Mth.floor(cursorWorld.z);
+            location = String.format(java.util.Locale.ROOT, "X %d  Z %d  ·  %s", wx, wz, WorldMapApi.elevationAt(wx, wz));
+        } else {
+            location = "移动光标查看坐标与地形高度";
+        }
+        g.drawString(font, font.plainSubstrByWidth(location, Math.max(0, width - 52)), 8, topH - 13,
+                0xFFC3D9E2, false);
+        g.drawString(font, "N ↑", width - 34, topH - 13, 0xFF74DBEC, false);
+
         if (WorldMapShips.hoverSlug != null && !WorldMapShips.hoverSlug.isBlank()) {
-            String ship = (WorldMapSaClient.isFriend(WorldMapShips.hoverId) ? "FND " : "VS ")
+            String ship = (WorldMapSaClient.isFriend(WorldMapShips.hoverId) ? "友方 " : "载具 ")
                     + WorldMapShips.hoverSlug;
-            int col = WorldMapSaClient.isFriend(WorldMapShips.hoverId)
-                    ? com.yourname.radaraddon.client.hmd.HmdSymbology.FRIEND
-                    : RadarWorkstationUi.MIL_AMBER;
-            g.drawString(this.font, ship, this.width - 8 - font.width(ship), 4, col, false);
-        } else if (cursorWorld != null) {
-            String c = String.format("X %.0f  Z %.0f  Y %.0f", cursorWorld.x, cursorWorld.z, cursorWorld.y);
-            g.drawString(this.font, c, this.width - 8 - font.width(c), 4, RadarWorkstationUi.MIL_TEXT, false);
+            ship = font.plainSubstrByWidth(ship, Math.max(0, width - 28));
+            int sw = font.width(ship);
+            g.fill(8, topH + 7, sw + 20, topH + 23, 0xDA101B26);
+            g.drawString(font, ship, 14, topH + 11, RadarWorkstationUi.MIL_TEXT, false);
         }
         String hint = opsMap
                 ? Component.translatable("gui.radaraddon.worldmap.hint_ops").getString()
@@ -419,7 +426,13 @@ public class WorldMapScreen extends Screen {
                 : (pickGps
                 ? Component.translatable("gui.radaraddon.worldmap.hint_gps").getString()
                 : Component.translatable("gui.radaraddon.worldmap.hint").getString())));
-        g.drawString(this.font, hint, 8, this.height - 12, RadarWorkstationUi.MIL_MUTED, false);
+        boolean canDelete = (pickGps || missionGps) && (CrewBusClient.hasGps || AirborneMissionClient.anyMarkers());
+        String del = missionGps ? "DEL=UNDO" : "DEL=CLR";
+        int hintWidth = width - 16 - (canDelete ? font.width(del) + 12 : 0);
+        g.drawString(this.font, font.plainSubstrByWidth(hint, Math.max(0, hintWidth)), 8, this.height - 12,
+                0xFF87ABB9, false);
+        if (canDelete) g.drawString(font, del, width - 8 - font.width(del), height - 12,
+                RadarWorkstationUi.MIL_AMBER, false);
         if (opsMap) {
             String ops = String.format("AI %d%%  VANILLA %d%%  AUTO-I %s  AUTO-M %s  HOT %d",
                     com.yourname.radaraddon.client.ops.OpsMapClient.aiPct,
@@ -427,23 +440,20 @@ public class WorldMapScreen extends Screen {
                     com.yourname.radaraddon.client.ops.OpsMapClient.autoItems ? "ON" : "OFF",
                     com.yourname.radaraddon.client.ops.OpsMapClient.autoMobs ? "ON" : "OFF",
                     com.yourname.radaraddon.client.ops.OpsMapClient.hot.size());
-            g.drawString(this.font, ops, 8, this.height - 24, RadarWorkstationUi.MIL_AMBER, false);
+            g.drawString(font, font.plainSubstrByWidth(ops, Math.max(0, width - 140)), 8, height - 28,
+                    RadarWorkstationUi.MIL_AMBER, false);
         }
-        if ((pickGps || missionGps) && (CrewBusClient.hasGps || AirborneMissionClient.anyMarkers())) {
-            String del = missionGps ? "DEL=UNDO" : "DEL=CLR";
-            g.drawString(this.font, del, this.width - 8 - font.width(del),
-                    this.height - 12, RadarWorkstationUi.MIL_AMBER, false);
-        }
-        int barM = view.pxPerBlock >= 0.2 ? 200 : (view.pxPerBlock >= 0.05 ? 1000 : 4000);
+        double barM = com.yourname.radaraddon.client.worldmap.WorldMapPresentation.rulerMeters(view.pxPerBlock,
+                Math.min(112, width * .25));
         int barPx = (int) Math.round(barM * view.pxPerBlock);
-        int bx = this.width - 16 - barPx;
-        int by = this.height - 28;
-        if (barPx > 12 && bx > 80) {
-            g.fill(bx, by, bx + barPx, by + 2, RadarWorkstationUi.MIL_PHOS_DIM);
-            g.fill(bx, by - 2, bx + 1, by + 4, RadarWorkstationUi.MIL_PHOS);
-            g.fill(bx + barPx - 1, by - 2, bx + barPx, by + 4, RadarWorkstationUi.MIL_PHOS);
-            String lab = barM >= 1000 ? (barM / 1000) + " km" : barM + " m";
-            g.drawString(this.font, lab, bx, by - 10, RadarWorkstationUi.MIL_MUTED, false);
+        if (barPx >= 12) {
+            int bx = width - 16 - barPx, by = height - 28;
+            g.fill(bx - 5, by - 14, width - 10, by + 5, 0xDA101B26);
+            g.fill(bx, by, bx + barPx, by + 1, 0xFFA9C8D5);
+            g.fill(bx, by - 2, bx + 1, by + 3, 0xFFD5E9F2);
+            g.fill(bx + barPx - 1, by - 2, bx + barPx, by + 3, 0xFFD5E9F2);
+            g.drawString(font, com.yourname.radaraddon.client.worldmap.WorldMapPresentation.distance(barM),
+                    bx, by - 10, 0xFFA9C8D5, false);
         }
     }
 
@@ -484,7 +494,7 @@ public class WorldMapScreen extends Screen {
             }
         }
         if (i == 0) {
-            g.drawString(this.font, "NO GPS STORES", 96, 8, RadarWorkstationUi.MIL_AMBER, false);
+            g.drawString(this.font, "无 GPS 挂载", 96, 8, RadarWorkstationUi.MIL_AMBER, false);
         }
     }
 

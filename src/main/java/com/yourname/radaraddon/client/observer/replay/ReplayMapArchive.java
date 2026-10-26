@@ -3,7 +3,8 @@ package com.yourname.radaraddon.client.observer.replay;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
-import java.util.zip.InflaterInputStream;
+import com.yourname.radaraddon.gps.GpsTileCodec;
+import com.yourname.radaraddon.gps.GpsTileData;
 
 /** Read-only, bounded access to the existing GPS cache, usable after disconnecting from a world. */
 public final class ReplayMapArchive {
@@ -47,7 +48,7 @@ public final class ReplayMapArchive {
         double step=span/(SIDE-1),left=Math.floor((cx-span*.5)/step)*step,top=Math.floor((cz-span*.5)/step)*step;
         Map<String,Optional<ReplayGpsTile>> cache=new HashMap<>();
         int[] colors=new int[SIDE*SIDE];short[] heights=new short[colors.length];
-        boolean relief=true;int known=0,broken=0;
+        boolean relief=true;int known=0,broken=0,predicted=0,legacy=0;
         for(int z=0;z<SIDE;z++)for(int x=0;x<SIDE;x++) {
             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("地图读取已取消");
             int wx=(int)Math.floor(left+x*step),wz=(int)Math.floor(top+z*step),index=z*SIDE+x;
@@ -63,14 +64,18 @@ public final class ReplayMapArchive {
                 }
                 if(entry.isEmpty())continue;
                 ReplayGpsTile tile=entry.get();int pixel=(Math.floorMod(wz,width)>>level)*TILE+(Math.floorMod(wx,width)>>level);
-                int color=tile.colors()[pixel];if((color&0xffffff)==BLANK||(color>>>24)==0)continue;
+                int source=tile.quality()[pixel];
+                int color=tile.colors()[pixel];if(source==0||(color&0xffffff)==BLANK||(color>>>24)==0)continue;
                 colors[index]=color|0xff000000;known++;
-                if(tile.heights()!=null)heights[index]=tile.heights()[pixel];else relief=false;
+                if(source==GpsTileData.SEED)predicted++;else if(source==GpsTileData.LEGACY)legacy++;
+                if(tile.heights()!=null&&tile.heights()[pixel]!=Short.MIN_VALUE)heights[index]=tile.heights()[pixel];else relief=false;
                 break;
             }
         }
         if(!relief)Arrays.fill(heights,(short)64);
         String note=known==0?"此区域没有已绘制的GPS地图":relief?"GPS缓存地形（非战时快照）":"GPS平面底图（高度不全，参考面Y=64；非战时快照）";
+        if(predicted>0)note+=" · 含预测地形（不含玩家建筑）";
+        if(legacy>0)note+=" · 含历史地图，来源未核实";
         if(broken>0)note+=" · "+broken+"张缓存损坏已跳过";
         if(cache.size()>=MAX_TILES)note+=" · 地图读取预算已用满";
         return new ReplayMapPatch(left,top,step,SIDE,colors,heights,relief,known,note);
@@ -78,16 +83,11 @@ public final class ReplayMapArchive {
     private static ReplayGpsTile read(Path dir,int lod,int rx,int rz) throws IOException {
         Path file=dir.resolve("l"+lod+"_"+rx+"_"+rz+".bin");
         if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))return null;
-        if(Files.isSymbolicLink(file)||!file.toRealPath().getParent().equals(dir.toRealPath())||Files.size(file)>512*1024)throw new IOException("缓存文件越界或过大");
-        try(DataInputStream in=new DataInputStream(new InflaterInputStream(new BufferedInputStream(Files.newInputStream(file))))) {
-            if(in.readInt()!=0x5241574D||in.readUnsignedByte()!=7||in.readUnsignedByte()!=lod||in.readInt()!=rx||in.readInt()!=rz)
-                throw new IOException("GPS缓存格式/坐标不符");
-            for(int i=0;i<4;i++)in.readLong();
-            int[] colors=new int[TILE*TILE];for(int i=0;i<colors.length;i++)colors[i]=in.readInt();
-            short[] heights=lod==0?new short[colors.length]:null;
-            if(heights!=null)for(int i=0;i<heights.length;i++)heights[i]=in.readShort();
-            if(in.read()!=-1)throw new IOException("GPS缓存含额外数据");
-            return new ReplayGpsTile(colors,heights);
-        }
+        if(Files.isSymbolicLink(file)||!file.toRealPath().getParent().equals(dir.toRealPath()))throw new IOException("缓存文件越界");
+        var data=GpsTileCodec.read(file,lod,rx,rz);
+        if(data==null)return null;
+        int[] colors=data.colors().clone();
+        for(int i=0;i<colors.length;i++)if(data.quality()[i]==0)colors[i]=0;
+        return new ReplayGpsTile(colors,data.heights(),data.quality());
     }
 }

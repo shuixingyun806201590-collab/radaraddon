@@ -1,9 +1,7 @@
 package com.yourname.radaraddon.client.display;
 
-import com.yourname.radaraddon.client.worldmap.WorldMapCoords;
 import com.yourname.radaraddon.client.worldmap.WorldMapEngine;
 import com.yourname.radaraddon.client.worldmap.WorldMapShips;
-import com.yourname.radaraddon.client.worldmap.WorldMapTile;
 import com.yourname.radaraddon.client.worldmap.WorldMapView;
 import com.yourname.radaraddon.display.TacOsStratOrder;
 import com.yourname.radaraddon.display.TacOsStratShip;
@@ -31,7 +29,6 @@ public final class TacOsStratPainter {
     private static final int PHOS = 0xFF3CFF9A;
     private static final int PHOS_DIM = 0xAA2A8858;
     private static final int OWN = 0xFFE8FFE0;
-    private static final int SEA = 0xFF0A1820;
 
     private TacOsStratPainter() {}
 
@@ -127,87 +124,44 @@ public final class TacOsStratPainter {
         return 0L;
     }
 
-    private static int[] mapCache = new int[1];
-    private static int cacheW;
-    private static int cacheH;
-    private static long cacheKey = Long.MIN_VALUE;
+    private static final java.util.LinkedHashMap<WorldMapView, com.yourname.radaraddon.client.worldmap.WorldMapRaster> MAPS =
+            new java.util.LinkedHashMap<>(8, .75f, true);
+
+    private static com.yourname.radaraddon.client.worldmap.WorldMapRaster rasterFor(WorldMapView view) {
+        var cached = MAPS.get(view);
+        if (cached != null) return cached;
+        if (MAPS.size() >= 8) MAPS.remove(MAPS.keySet().iterator().next());
+        var created = new com.yourname.radaraddon.client.worldmap.WorldMapRaster();
+        MAPS.put(view, created);
+        return created;
+    }
 
     private static void paintMap(PixelCanvas c, int x, int y, int w, int h, WorldMapView view) {
         WorldMapEngine.INSTANCE.mapOpen = true;
         WorldMapEngine.INSTANCE.noteView(view, w, h);
-        long key = viewKey(view, w, h);
-        if (mapCache.length < w * h) mapCache = new int[w * h];
-        if (key != cacheKey || cacheW != w || cacheH != h) {
-            int lod = view.chooseLod();
-            int i = 0;
-            for (int py = 0; py < h; py++) {
-                for (int px = 0; px < w; px++) {
-                    double wx = view.camX + (px - w * 0.5) / view.pxPerBlock;
-                    double wz = view.camZ + (py - h * 0.5) / view.pxPerBlock;
-                    mapCache[i++] = sample(lod, Mth.floor(wx), Mth.floor(wz));
-                }
-            }
-            cacheKey = key;
-            cacheW = w;
-            cacheH = h;
-        }
-        int i = 0;
-        for (int py = 0; py < h; py++) {
-            for (int px = 0; px < w; px++) {
-                c.set(x + px, y + py, mapCache[i++]);
+        var raster = rasterFor(view);
+        raster.prepare(view, w, h);
+        for (int py = Math.max(0, -y); py < Math.min(h, c.size - y); py++) {
+            for (int px = Math.max(0, -x); px < Math.min(w, c.size - x); px++) {
+                c.set(x + px, y + py, raster.pixel(px, py));
             }
         }
-        if (view.pxPerBlock >= 0.12) {
-            int step = view.pxPerBlock >= 0.45 ? WorldMapCoords.TILE : WorldMapCoords.span(1);
-            int x0 = (int) Math.floor((view.camX - w * 0.5 / view.pxPerBlock) / step) * step;
-            int z0 = (int) Math.floor((view.camZ - h * 0.5 / view.pxPerBlock) / step) * step;
-            int x1 = (int) Math.ceil((view.camX + w * 0.5 / view.pxPerBlock) / step) * step;
-            int z1 = (int) Math.ceil((view.camZ + h * 0.5 / view.pxPerBlock) / step) * step;
-            for (int wx = x0; wx <= x1; wx += step) {
-                int sx = x + (int) Math.round((wx - view.camX) * view.pxPerBlock + w * 0.5);
-                if (sx < x || sx >= x + w) continue;
-                c.vLine(sx, y, y + h - 1, 0x14000000);
-            }
-            for (int wz = z0; wz <= z1; wz += step) {
-                int sy = y + (int) Math.round((wz - view.camZ) * view.pxPerBlock + h * 0.5);
-                if (sy < y || sy >= y + h) continue;
-                c.hLine(x, x + w - 1, sy, 0x14000000);
-            }
+        if (!view.valid()) return;
+        double step = com.yourname.radaraddon.client.worldmap.WorldMapPresentation.rulerMeters(view.pxPerBlock, 150);
+        if (step <= 0) return;
+        double left = view.camX - w * .5 / view.pxPerBlock;
+        double top = view.camZ - h * .5 / view.pxPerBlock;
+        double x0 = Math.ceil(left / step) * step, z0 = Math.ceil(top / step) * step;
+        for (int i = 0; i < 96; i++) {
+            int sx = x + (int) Math.round((x0 + i * step - view.camX) * view.pxPerBlock + w * .5);
+            if (sx >= x + w) break;
+            if (sx >= x) c.vLine(sx, y, y + h - 1, 0x14000000);
         }
-    }
-
-    private static long viewKey(WorldMapView view, int w, int h) {
-        long cx = Double.doubleToRawLongBits(Math.rint(view.camX * 4.0) * 0.25);
-        long cz = Double.doubleToRawLongBits(Math.rint(view.camZ * 4.0) * 0.25);
-        long pp = Double.doubleToRawLongBits(Math.rint(view.pxPerBlock * 200.0) / 200.0);
-        return cx * 31 + cz * 17 + pp + ((long) w << 20) + h;
-    }
-
-    private static int sample(int lod, int wx, int wz) {
-        int tx = WorldMapCoords.tile(wx, lod);
-        int tz = WorldMapCoords.tile(wz, lod);
-        WorldMapTile tile = WorldMapEngine.INSTANCE.peekResident(lod, tx, tz);
-        if (tile != null && tile.hasContent()) {
-            int col = tile.pixel(WorldMapCoords.pixel(wx, lod), WorldMapCoords.pixel(wz, lod));
-            if (lod == 0 && tile.height != null) {
-                int lx = WorldMapCoords.pixel(wx, 0);
-                int lz = WorldMapCoords.pixel(wz, 0);
-                int h0 = tile.height[lz * WorldMapCoords.TILE + lx];
-                int hn = lz > 0 ? tile.height[(lz - 1) * WorldMapCoords.TILE + lx] : h0;
-                int hw = lx > 0 ? tile.height[lz * WorldMapCoords.TILE + lx - 1] : h0;
-                float shade = Mth.clamp(1f + (h0 - hn) * 0.04f + (h0 - hw) * 0.022f, 0.62f, 1.28f);
-                int a = (col >>> 24) & 0xFF;
-                int r = Math.min(255, Math.max(0, (int) (((col >> 16) & 0xFF) * shade)));
-                int g = Math.min(255, Math.max(0, (int) (((col >> 8) & 0xFF) * shade)));
-                int b = Math.min(255, Math.max(0, (int) ((col & 0xFF) * shade)));
-                return (a << 24) | (r << 16) | (g << 8) | b;
-            }
-            return col;
+        for (int i = 0; i < 96; i++) {
+            int sy = y + (int) Math.round((z0 + i * step - view.camZ) * view.pxPerBlock + h * .5);
+            if (sy >= y + h) break;
+            if (sy >= y) c.hLine(x, x + w - 1, sy, 0x14000000);
         }
-        if (lod > 0) {
-            return sample(lod - 1, wx, wz);
-        }
-        return SEA;
     }
 
     private static void paintShips(PixelCanvas c, int x, int y, int w, int h,

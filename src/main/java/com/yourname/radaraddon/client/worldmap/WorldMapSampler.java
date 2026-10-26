@@ -39,7 +39,19 @@ final class WorldMapSampler {
             }
         }
         tile.markChunkFilled(lcx, lcz);
-        shadeRect(tile, ox, oz, 16, 16);
+        // Shading is derived at upload; never multiply a previously shaded cached colour again.
+    }
+
+    /** Incremental real-world sampling; no chunk loads, and a slow block cannot expand into a whole chunk loop. */
+    static int sampleRange(Level level,LevelChunk chunk,WorldMapTile tile,int start,int count,long deadline) {
+        int ox=Math.floorMod(chunk.getPos().x,16)*16,oz=Math.floorMod(chunk.getPos().z,16)*16;
+        BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();int[] height=new int[1];
+        int index=start,end=Math.min(256,start+Math.max(0,count));
+        while(index<end&&System.nanoTime()<deadline) {
+            int x=index&15,z=index>>4,color=sampleColumn(level,chunk,x,z,pos,height);
+            tile.setPixel(ox+x,oz+z,color,height[0]);index++;
+        }
+        return index;
     }
 
     /** 用已写入的高度给一块区域做北/西受光。argb 必须是未着色原色。 */

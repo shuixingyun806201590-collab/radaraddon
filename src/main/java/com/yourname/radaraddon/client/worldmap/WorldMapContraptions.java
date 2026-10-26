@@ -98,7 +98,7 @@ public final class WorldMapContraptions {
                 double oz = 0;
                 if (!onShip) {
                     Vec3 pos = ace.position();
-                    if (pos != null) {
+                    if (pos != null && WorldMapEngine.INSTANCE.heightKnownAt(Mth.floor(pos.x), Mth.floor(pos.z))) {
                         int gy = WorldMapEngine.INSTANCE.heightAt(Mth.floor(pos.x), Mth.floor(pos.z));
                         double alt = Mth.clamp(pos.y - gy, 0.8, 24.0);
                         ox = alt * 0.12;

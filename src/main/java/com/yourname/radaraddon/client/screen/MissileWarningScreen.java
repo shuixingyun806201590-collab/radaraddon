@@ -181,7 +181,8 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
     private void mapPanel(GuiGraphics g,int mx,int my) {
         int x=layout.bodyX(),y=layout.bodyY(),w=layout.mapW(),h=layout.bodyH();
         g.fill(x,y,x+w,y+h,PANEL);
-        text(g,"态势图 / 北向上",x+7,y+5,w-14,MUTED);
+        text(g,"态势图 / 北向上",x+7,y+5,terrain?w/2-12:w-14,MUTED);
+        if(terrain)text(g,WorldMapEngine.INSTANCE.status(),x+w/2,y+5,w/2-7,MUTED);
         int py=y+19,ph=h-34;
         if(!centered && received){map.center(lastReceivedRadarWorldPos.x,lastReceivedRadarWorldPos.z);map.pxPerBlock=Math.max(.008,Math.min(w,ph)/(2.2*lastReceivedRadius));centered=true;}
         if(follow && received) map.center(lastReceivedRadarWorldPos.x,lastReceivedRadarWorldPos.z);
