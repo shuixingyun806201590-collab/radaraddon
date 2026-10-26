@@ -133,6 +133,7 @@ import java.util.List;
  *       22=核航弹 23=航空炸弹 24=集束 25=燃烧 26=中型航弹 27=高阻 28=核巡航 29=空炸弹复合挂架 30=滑翔炸弹
  *       31=火箭巢 32=中型火箭巢 33=光学制导导弹（MITL） 34=热诱弹 35=模块化弹道导弹
  *       36=毒气布雷 37=高爆布雷 38=燃烧布雷
+ *       60–77=舰队目录弹各自的种类（{@link com.yourname.radaraddon.fleet.FleetRackKinds}；判定一律先 base() 回旧种类）
  */
 public final class LaserPodRackScan {
 
@@ -160,6 +161,7 @@ public final class LaserPodRackScan {
     public static final byte KIND_AIRMINE_AT = KIND_AIRMINE_HE;
 
     public static boolean isAirMineKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == KIND_AIRMINE_GAS || kind == KIND_AIRMINE_HE || kind == KIND_AIRMINE_FIRE;
     }
     public static final double FALLBACK_RADIUS = 96.0;
@@ -186,6 +188,8 @@ public final class LaserPodRackScan {
         }
 
         public String descriptionIdHint() {
+            String fleet = com.yourname.radaraddon.fleet.FleetRackKinds.nameKey(kind);
+            if (fleet != null) return fleet;
             return switch (kind) {
                 case 0 -> "block.radaraddon.laser_guided_missile_rack";
                 case 1 -> "block.radaraddon.mixedrack";
@@ -242,6 +246,8 @@ public final class LaserPodRackScan {
 
     /** 中文武器名（与 assets/.../zh_cn.json 一致） */
     public static String zhName(byte kind, int count) {
+        String fleet = com.yourname.radaraddon.fleet.FleetRackKinds.zhName(kind);
+        if (fleet != null) return count > 1 ? fleet + "×" + count : fleet;
         return switch (kind) {
             case 1 -> count > 0 ? "复合挂架×" + count : "复合挂架";
             case 2 -> "挂架";
@@ -296,16 +302,19 @@ public final class LaserPodRackScan {
     }
 
     public static boolean isJdamKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 3 || kind == 4;
     }
 
     /** 面包 2.5.0 滑翔炸弹：默认 GPS；开激光时走 {@link #isDualModeBombKind}。 */
     public static boolean isGlideKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 30;
     }
 
     /** 航弹 / 核航弹 / 激光制导炸弹 / 滑翔：机载 CCRP。激光导弹是 kind 0，不算航弹。 */
     public static boolean isBombKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 3 || kind == 4 || kind == 6
                 || kind == 22 || kind == 23 || kind == 24 || kind == 25 || kind == 26 || kind == 27
                 || kind == 30 || kind == KIND_LITTLE_BOMB || kind == KIND_GAS_BOMB || isAirMineKind(kind);
@@ -313,26 +322,31 @@ public final class LaserPodRackScan {
 
     /** 巡航导弹 / 核巡航：GPS 坐标或锁舰。 */
     public static boolean isCruiseKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 5 || kind == 28;
     }
 
     /** AGM 普通 / 攻顶 / 二型 / 混架。 */
     public static boolean isAgmKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == KIND_KH38MT || kind == KIND_VIKHR || kind == 7 || kind == 8 || kind == 9 || kind == 18 || kind == 19;
     }
 
     /** 光学制导导弹：人在回路（MITL），不走雷达寻的。 */
     public static boolean isOpticalMitlKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 33;
     }
 
     public static boolean isOpticalSeekerKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == KIND_KH38MT || kind == KIND_VIKHR || kind == 7 || kind == 8 || kind == 18 || kind == 19 || kind == 33 || kind == 9
                 || isLaserSeekerKind(kind) || isDualModeBombKind(kind);
     }
 
     /** Physical seeker capability, independent from whatever target the radar currently selected. */
     public static boolean supportsOpticalMode(byte kind, com.yourname.radaraddon.eo.WeaponSeekerMode mode) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (mode == null) return false;
         if (kind == KIND_KH38MT) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED;
         if (kind == 7 || kind == 8 || kind == 18 || kind == 19) return true;
@@ -346,11 +360,13 @@ public final class LaserPodRackScan {
     }
 
     public static boolean isArmKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 15;
     }
 
     /** 面包火箭巢：无制导，机载雷达/FCR/激光吊舱可无锁定直射。 */
     public static boolean isRocketKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == KIND_S25O || RocketpodOps.isRocketKind(kind)
                 || kind == KIND_FAR_ROCKET_HE
                 || kind == KIND_FAR_ROCKET_FIRE
@@ -363,27 +379,32 @@ public final class LaserPodRackScan {
      * 集束 / 燃烧 / 高阻 / 普通航弹 / 中型航弹。钻地弹是激光+GPS，见 {@link #isDualModeBombKind}。
      */
     public static boolean isDumbBombKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 23 || kind == 24 || kind == 25 || kind == 26 || kind == 27
                 || kind == KIND_LITTLE_BOMB || kind == KIND_GAS_BOMB || isAirMineKind(kind);
     }
 
     /** 复合制导航弹：GPS 坐标，开激光时改追光斑。JDAM-2（4）、钻地（6）、滑翔（30）。 */
     public static boolean isDualModeBombKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 4 || kind == 6 || kind == 30;
     }
 
     /** 反坦克混装 / 车载发射器：光电 F 锁舰或 L 激光。 */
     public static boolean isAtgmDualKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 9;
     }
 
     /** 热诱弹发射器：无锁可喷，不进 GPS/PG。 */
     public static boolean isDecoyKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 34;
     }
 
     /** GPS / 精确制导任务可绑定：JDAM/复合制导/钻地、核航弹、滑翔、巡航/核巡航、AGM、反辐射。非制导航弹见 {@link #isDumbBombKind}。 */
     public static boolean isPgWeaponKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (isDumbBombKind(kind)) return false;
         // Kh-38MT needs the pod's own infrared lock at release (FleetLauncherBlockEntity); a GPS leg can never fire it.
         if (kind == KIND_KH38MT) return false;
@@ -396,11 +417,13 @@ public final class LaserPodRackScan {
 
     /** 激光导弹 / 激光混挂 / 激光制导炸弹（jdam_1）。复合制导 kind 4/6/30 开激光时另走 {@link #isDualModeBombKind}。 */
     public static boolean isLaserSeekerKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == 0 || kind == 1 || kind == 3 || kind == KIND_FAR_ROCKET_GUIDED || kind == KIND_VIKHR;
     }
 
     /** AGM / 空空 / 垂发 / 反辐射等：雷达锁舰制导。 */
     public static boolean isRadarSeekerKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return switch (kind) {
             case 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 28, 35 -> true;
             default -> false;
@@ -408,6 +431,7 @@ public final class LaserPodRackScan {
     }
 
     public static boolean isOrdinanceKind(byte kind) {
+        kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return kind == KIND_ORDINANCE;
     }
 
@@ -1206,6 +1230,6 @@ public final class LaserPodRackScan {
             if (carried != null) st = carried;
         }
         return st != null && st.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
-                && f.kind.round.rackKind() == 5;
+                && com.yourname.radaraddon.fleet.FleetRackKinds.isFleetRadarKind(f.kind.round.rackKind());
     }
 }

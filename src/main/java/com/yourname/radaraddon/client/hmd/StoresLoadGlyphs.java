@@ -24,7 +24,9 @@ public final class StoresLoadGlyphs {
         int k = kind & 0xFF;
         boolean compact = h < 16 || w < 28;
         boolean showText = labels && !compact;
-        if (k == 21) {
+        // Fleet SAM batteries report ready rounds / cells (MunitionLoad.hud), not VLS fuel.
+        if (k == 21 || (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(k)
+                && com.yourname.radaraddon.fleet.FleetRackKinds.base(k) == 12)) {
             drawTubes(g, x, y, w, h, ready, Math.max(tubes, 1), alpha, compact);
             return;
         }

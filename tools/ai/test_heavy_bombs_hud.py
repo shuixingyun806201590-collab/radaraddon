@@ -11,6 +11,7 @@ Source contracts on the current tree; --old runs the same contracts on the commi
 Run: python tools/ai/test_heavy_bombs_hud.py [--old]
 """
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -45,7 +46,8 @@ fire = scan[scan.index("public static boolean fire(ServerLevel sl, BlockPos rack
 check("HeavyBombDrop.execute(sl, rackPos, hb.type)" in fire, "LaserPodRackScan.fire releases a heavy rack (the redstone path)")
 check("HeavyBombDrop.execute(sl, rackPos, hb.type)" in fire_direct, "LaserPodRackFire.fireDirect (fallback) releases it too")
 proto = rd("network/RadarAddonNetwork.java")
-check('PROTOCOL_VERSION = "364"' in proto, "no protocol bump (existing kinds reused)")
+check(int(re.search(r'PROTOCOL_VERSION = "(\d+)"', proto).group(1)) >= 364,
+      "no protocol bump for heavy bombs (existing kinds reused); later bumps (FCR-W1 365) are other features'")
 
 aero = rd("munition/BombAero.java")
 drag = aero[aero.index("public static BombDrag drag("):aero.index("public static boolean guided(")]

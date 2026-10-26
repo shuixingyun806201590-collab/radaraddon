@@ -50,6 +50,8 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  public FleetLauncherKind kind(){if(getBlockState().getBlock() instanceof FleetLauncherBlock b)lastKind=b.kind;return lastKind;}
  public int selected(){return selected;}
  public boolean busy(){return pendingCell>=0;}
+ /** FCR weapon row cell picture (FCR-W1): loaded cells, the cell in its launch sequence and its progress. */
+ public FleetCellState cellState(int inFlight){reconcile();return new FleetCellState(kind().cells,mask,pendingCell,busy()?FleetCellState.launchPct(kind().openTicks,remaining):-1,inFlight);}
  public int ammo(){reconcile();return Integer.bitCount(mask);}
  public int mask(){reconcile();return mask;}
  private void reconcile(){
@@ -110,7 +112,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   }
   if(kind().round.antiRadiation())FleetArmGuidance.prepare(arrow);
   if(getPersistentData().hasUUID("NavalLoader"))arrow.setOwner(sl.getPlayerByUUID(getPersistentData().getUUID("NavalLoader")));
-  if(kind().sam())SamRadarScope.bind(arrow);
+  if(kind().exactHandoff())SamRadarScope.bind(arrow);
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;
   launched[cell]=level.getGameTime();changed(ace,local);
   if(remaining==0){int before=mask;advance(ace,local,original);return mask!=before;}
@@ -173,7 +175,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   if(!FleetLaunch.spawn(sl,arrow,original,from,dir)){cancel(ace,local);return;}
   mask=FleetMagazine.commit(mask,pendingCell,true);selected=(pendingCell+1)%kind().cells;pendingCell=-1;pending=new CompoundTag();
   setCount(ace,local);
-  if(kind().sam())SamRadarLink.spawned(sl,arrow,original);
+  if(kind().exactHandoff())SamRadarLink.spawned(sl,arrow,original);
   if(kind().standardRack()&&kind()!=FleetLauncherKind.O25){
    BlockState empty=MountableWeaponRack.copyFacing(getBlockState(),com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState());
    if(ace!=null){ace.setBlock(local,new StructureBlockInfo(local,empty,null));com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(ace.getContraption(),ace.level(),local,empty,null);}

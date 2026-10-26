@@ -27,10 +27,18 @@ public final class AirbornePylonSnap {
     public final byte fuelPct;
     public final byte fuelTgt;
     public final String call;
+    /** Fleet launcher cells / launch sequence / tracked rounds (FCR-W1, main protocol 365); NONE for other racks. */
+    public final com.yourname.radaraddon.fleet.FleetCellState cells;
 
     public AirbornePylonSnap(byte kind, byte count, boolean loaded, BlockPos pos,
                              byte armingPct, byte readyCount, byte tubeMax, byte fuelPct, byte fuelTgt,
                              String call) {
+        this(kind, count, loaded, pos, armingPct, readyCount, tubeMax, fuelPct, fuelTgt, call, null);
+    }
+
+    public AirbornePylonSnap(byte kind, byte count, boolean loaded, BlockPos pos,
+                             byte armingPct, byte readyCount, byte tubeMax, byte fuelPct, byte fuelTgt,
+                             String call, com.yourname.radaraddon.fleet.FleetCellState cells) {
         this.kind = kind;
         this.count = count;
         this.loaded = loaded;
@@ -41,6 +49,7 @@ public final class AirbornePylonSnap {
         this.fuelPct = fuelPct;
         this.fuelTgt = fuelTgt;
         this.call = call == null ? "" : call;
+        this.cells = cells == null ? com.yourname.radaraddon.fleet.FleetCellState.NONE : cells;
     }
 
     public byte kind() { return kind; }
@@ -53,6 +62,7 @@ public final class AirbornePylonSnap {
     public byte fuelPct() { return fuelPct; }
     public byte fuelTgt() { return fuelTgt; }
     public String call() { return call == null ? "" : call; }
+    public com.yourname.radaraddon.fleet.FleetCellState cells() { return cells; }
 
     public static void write(FriendlyByteBuf buf, AirbornePylonSnap s) {
         if (buf == null || s == null || s.pos == null) {
@@ -68,6 +78,7 @@ public final class AirbornePylonSnap {
         buf.writeByte(s.fuelPct);
         buf.writeByte(s.fuelTgt);
         buf.writeUtf(capCall(s.call()), com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX);
+        FleetCellWire.write(buf, s.cells);
     }
 
     /** writeUtf(max) 超长会 EncoderException，把整份机载雷达包丢掉。 */
@@ -86,7 +97,7 @@ public final class AirbornePylonSnap {
     public static AirbornePylonSnap read(FriendlyByteBuf buf) {
         return new AirbornePylonSnap(buf.readByte(), buf.readByte(), buf.readBoolean(), buf.readBlockPos(),
                 buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(),
-                buf.readUtf(com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX));
+                buf.readUtf(com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX), FleetCellWire.read(buf));
     }
 
     public static void skip(FriendlyByteBuf buf) {
@@ -124,7 +135,8 @@ public final class AirbornePylonSnap {
                         h.tubes(),
                         h.fuelPct(),
                         h.fuelTgt(),
-                        level != null ? com.yourname.radaraddon.aam.AamRackSettings.readCallLoaded(level, s.pos()) : ""));
+                        level != null ? com.yourname.radaraddon.aam.AamRackSettings.readCallLoaded(level, s.pos()) : "",
+                        level instanceof net.minecraft.server.level.ServerLevel sl ? FcrWeaponActionPacket.cellState(sl, s) : null));
             } catch (Throwable ignored) {
                 // 一个挂架炸了不能把整份清单和雷达包一起丢掉
             }
@@ -137,6 +149,8 @@ public final class AirbornePylonSnap {
     }
 
     public String hudTag() {
+        String fleet = com.yourname.radaraddon.fleet.FleetRackKinds.tag(kind);
+        if (fleet != null) return fleet;
         return switch (kind) {
             case 0 -> "LGB";
             case 3 -> "JDM";
@@ -196,19 +210,23 @@ public final class AirbornePylonSnap {
     }
 
     public boolean aamFamily() {
+        byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
         return kind == 13 || kind == 14 || kind == 16 || kind == 17 || kind == 20;
     }
 
     public boolean irAam() {
+        byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
         return kind == 13 || kind == 16;
     }
 
     public boolean radarAam() {
+        byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
         return kind == 14 || kind == 17 || kind == 20;
     }
 
     public com.yourname.radaraddon.guidance.aam.AamKind aamKind() {
         if (irAam()) return com.yourname.radaraddon.guidance.aam.AamKind.IR_FOX2;
+        byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
         if (kind == 20) return com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1;
         if (kind == 14 || kind == 17) return com.yourname.radaraddon.guidance.aam.AamKind.ARH_FOX3_FAR;
         return com.yourname.radaraddon.guidance.aam.AamKind.NONE;
