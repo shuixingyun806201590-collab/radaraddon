@@ -47,7 +47,7 @@ public final class NavalCbcBridge {
 
 	/** 出膛前：巨炮弹钳速，CBC 自身炮弹原样返回。 */
 	public static float muzzleVelocity(@Nullable Entity projectile, float requested) {
-		return requested;
+		return NavalMuzzle.clamp(projectile, requested);
 	}
 
 	/** 炮弹真正 shoot 之后：特效 / 声音 / 后坐。{@code requested} 是钳速前的装药速度（后坐按它算）。 */

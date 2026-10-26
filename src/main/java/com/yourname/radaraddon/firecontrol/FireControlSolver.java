@@ -28,8 +28,8 @@ public final class FireControlSolver {
     public static final double DEFAULT_CD = 0.99;
 
     public static final int MAX_FLIGHT_TICKS = 400;
-    /** 远火箭等高抛弹道允许更长模拟（约 5000m / 高射界）。 */
-    public static final int ABS_MAX_FLIGHT_TICKS = 1200;
+    /** 远火箭等高抛弹道允许更长模拟；巨炮 24 格/tick 高抛约 1510 tick（NG-N5：1200→2400）。 */
+    public static final int ABS_MAX_FLIGHT_TICKS = 2400;
     private static final double HIT_RADIUS = 2.5;
     /** 热启动：在上一解 ±1° 内按细网格（0.25°）复核。 */
     static final double WARM_WINDOW_DEG = 1.0;

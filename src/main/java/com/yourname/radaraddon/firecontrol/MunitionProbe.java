@@ -354,6 +354,7 @@ public final class MunitionProbe {
         boolean quadratic = FireControlSolver.DEFAULT_QUADRATIC;
         boolean foundShell = false;
         boolean naval = com.yourname.radaraddon.cannon.naval.NavalCannonIds.isNavalContraption(big);
+        boolean navalShell = false;
         Vec3 muzzle = muzzleOf(big, poce);
 
         // 1) 优先读 presentBlockEntities（膛内行为）
@@ -373,6 +374,7 @@ public final class MunitionProbe {
                     quadratic = piece.quadratic();
                     if (com.yourname.radaraddon.cannon.naval.NavalCannonIds.isNavalMunition(blockOf(info))) {
                         naval = true;
+                        navalShell = true;
                     }
                 } else if (piece.power() > 0f) {
                     chargeSum += piece.power();
@@ -400,6 +402,7 @@ public final class MunitionProbe {
                         quadratic = piece.quadratic();
                         if (com.yourname.radaraddon.cannon.naval.NavalCannonIds.isNavalMunition(blockOf(info))) {
                             naval = true;
+                            navalShell = true;
                         }
                     } else if (!piece.shell() && piece.power() > 0f && needPowderFromBlocks) {
                         chargeSum += piece.power();
@@ -415,7 +418,9 @@ public final class MunitionProbe {
         if (!foundShell && chargeSum <= 0f) return null;
 
         double chargeRaw = chargeSum > 0 ? chargeSum : manualFallback;
-        double cap = naval ? FireControlSolver.MAX_MUZZLE : 24.0;
+        // NG-N5：巨炮自有弹出膛钳到 NavalMuzzle.MAX_BPT（24）；巨炮里装 CBC 弹不钳，仍按旧上限。
+        double cap = navalShell ? com.yourname.radaraddon.cannon.naval.NavalMuzzle.MAX_BPT
+                : naval ? FireControlSolver.MAX_MUZZLE : 24.0;
         double n = Math.max(0.5, Math.min(cap, chargeRaw));
         String label = String.format("%s药%.2f×%d %s g=%.3f drag=%.3f%s",
                 naval ? "NAVAL" : "CBC",

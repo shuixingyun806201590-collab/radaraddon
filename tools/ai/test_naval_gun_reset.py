@@ -261,6 +261,113 @@ class ApProbe {
     check(ok, 'N3 runtime: AP penetrates layer by layer on remaining energy (' + out.strip()[-200:] + ')')
 
 
+# ---------------------------------------------------------------- N5
+def cbc_range(v0, deg, g, d):
+    """CBC 5.8.2 AbstractCannonProjectile tick: F = -v^ * min(d*|v|, |v|) + g; pos += v + F/2; v += F."""
+    a = math.radians(deg)
+    vx, vy, x, y = v0 * math.cos(a), v0 * math.sin(a), 0.0, 0.0
+    for t in range(1, 40000):
+        v = math.hypot(vx, vy)
+        dr = min(d * v, v)
+        ax, ay = -vx / v * dr, -vy / v * dr + g
+        nx, ny = x + vx + 0.5 * ax, y + vy + 0.5 * ay
+        if ny < 0 and t > 1:
+            f = y / (y - ny)
+            return x + (nx - x) * f, t - 1 + f
+        x, y, vx, vy = nx, ny, vx + ax, vy + ay
+    return None
+
+
+def naval_json(name):
+    import json
+    return json.loads(src('src/main/resources/data/radaraddon/munition_properties/projectiles/%s.json' % name) or '{}')
+
+
+def n5():
+    mz = src('cannon/naval/NavalMuzzle.java')
+    check(re.search(r'MAX_BPT = 24\.0;', mz) and 'isNavalProjectile' in mz, 'N5: muzzle cap 24 b/t for naval projectiles only')
+    check('NavalMuzzle.clamp(projectile, requested)' in src('cannon/naval/NavalCbcBridge.java'), 'N5: bridge clamps')
+    fire = src('mixin/cbc/MixinMountedBigCannonFire.java')
+    red = method(fire, 'private void radaraddon$stackSpread(')
+    check('proj.shoot(x, y, z, muzzle, inacc + extra)' in red and 'proj, vel)' in red,
+          'N5: shoot with the clamped speed; recoil/FX get the charge speed')
+    old = {'ap': (-0.05, 0.01)}
+    for name in ('naval_ap_shell', 'naval_he_shell', 'naval_nuke_shell', 'naval_ap_shot'):
+        j = naval_json(name)
+        check(j.get('gravity') == -0.0129 and j.get('drag') == 0.005 and j.get('quadratic_drag') is False,
+              'N5: %s gravity -0.0129 drag 0.005' % name)
+    pod = naval_json('naval_landing_pod')
+    check(pod.get('gravity') == -0.0129 and pod.get('drag') == 0.006, 'N5: landing pod scaled the same (drag 0.012 -> 0.006)')
+    # calibration: max range preserved at 15/30/45 deg and overall
+    for deg in (15, 30, 45):
+        r0, t0 = cbc_range(48, deg, -0.05, 0.01)
+        r1, t1 = cbc_range(24, deg, -0.0129, 0.005)
+        check(abs(r1 / r0 - 1) < 0.005, 'N5: range at %d deg kept (%.0f -> %.0f blocks, flight %.0f -> %.0f t)' % (deg, r0, r1, t0, t1))
+    m0 = max(cbc_range(48, a, -0.05, 0.01)[0] for a in range(5, 60))
+    m1 = max(cbc_range(24, a, -0.0129, 0.005)[0] for a in range(5, 60))
+    check(abs(m1 / m0 - 1) < 0.005, 'N5: max range kept (%.0f -> %.0f)' % (m0, m1))
+    pr0 = cbc_range(48, 30, -0.05, 0.012)[0]
+    pr1 = cbc_range(24, 30, -0.0129, 0.006)[0]
+    check(abs(pr1 / pr0 - 1) < 0.01, 'N5: landing pod 30 deg range kept (%.0f -> %.0f)' % (pr0, pr1))
+    # tracking + tracer
+    mod = src('RadarAddonMod.java')
+    for name in ('naval_ap_shell', 'naval_he_shell', 'naval_nuke_shell', 'naval_ap_shot', 'naval_landing_pod'):
+        check('clientTrackingRange(32).build("%s")' % name in mod, 'N5: %s tracked 32 chunks' % name)
+    trail = src('munitions/big_cannon/NavalShellTrail.java')
+    check('ParticleTypes.END_ROD' in method(trail, 'private static void tracer(') and 'STREAK' in trail,
+          'N5: client tracer (glow head + streak)')
+    # fire control sync
+    probe = src('firecontrol/MunitionProbe.java')
+    check('navalShell ? com.yourname.radaraddon.cannon.naval.NavalMuzzle.MAX_BPT' in probe, 'N5: FC muzzle cap = firing clamp (one constant)')
+    load = src('firecontrol/MunitionLoadout.java')
+    check('public boolean solverQuadratic()' in load and 'ABS_MAX_FLIGHT_TICKS' in method(load, 'public int flightTicksNavalFc'),
+          'N5: naval FC maps CBC linear drag and simulates long flights')
+    check('load.solverQuadratic()' in src('navalfc/NavalFcSlewBridgeInner.java')
+          and 'load.solverQuadratic()' in src('navalfc/NavalFcPlotFxServer.java'), 'N5: naval solve + plotted arc use the same model')
+    check('ABS_MAX_FLIGHT_TICKS = 2400;' in src('firecontrol/FireControlSolver.java'), 'N5: solver tick ceiling 2400')
+    sys.path.insert(0, str(ROOT / 'tools/ai'))
+    import test_firecontrol_solver as fcs
+    files = {'net/minecraft/world/phys/Vec3.java': fcs.VEC3}
+    for name in ('FireControlSolver', 'FireControlSolution', 'FireControlSimHit', 'FireControlPitchResult',
+                 'FireControlWarmStart', 'FireControlWarmEntry'):
+        files['com/yourname/radaraddon/firecontrol/%s.java' % name] = src('firecontrol/%s.java' % name)
+    targets = []
+    for deg in (15, 30, 45):
+        r, t = cbc_range(24, deg, -0.0129, 0.005)
+        targets.append('{%f,%f,%d}' % (r, t, deg))
+    files['com/yourname/radaraddon/firecontrol/NavalFcProbe.java'] = '''package com.yourname.radaraddon.firecontrol;
+import net.minecraft.world.phys.Vec3;
+public class NavalFcProbe {
+  static void c(boolean b,String m){ if(!b) throw new AssertionError(m); }
+  /** Closest approach of the CBC 5.8.2 tick path (drag proportional to speed) to (tx,0,0); gun at origin. */
+  static double cbcMiss(double pitch,double tx){
+    double r=Math.toRadians(pitch),vx=24*Math.cos(r),vy=24*Math.sin(r),x=0,y=0,best=1e18;
+    for(int t=1;t<40000&&y>-200;t++){double v=Math.hypot(vx,vy),dr=Math.min(0.005*v,v),ax=-vx/v*dr,ay=-vy/v*dr-0.0129;
+      x+=vx+0.5*ax;y+=vy+0.5*ay;vx+=ax;vy+=ay;best=Math.min(best,Math.hypot(x-tx,y));}
+    return best;
+  }
+  public static void main(String[] a){
+    double[][] T={%s};
+    int solved=0;
+    for(double[] t:T){
+      for(boolean high:new boolean[]{false,true}){
+        FireControlSolution s=FireControlSolver.solveCbc(Vec3.ZERO,Vec3.ZERO,new Vec3(t[0],0,0),Vec3.ZERO,24,-0.0129,0.005,true,2400,high);
+        if(!s.ok())continue;
+        solved++;
+        double miss=cbcMiss(s.pitchDeg(),t[0]);
+        c(miss<6,"pitch "+s.pitchDeg()+(high?" (high)":"")+" passes "+miss+" from the target at "+t[0]);
+        FireControlSolution old=FireControlSolver.solveCbc(Vec3.ZERO,Vec3.ZERO,new Vec3(t[0],0,0),Vec3.ZERO,24,-0.0129,0.005,false,2400,high);
+        c(!old.ok()||cbcMiss(old.pitchDeg(),t[0])>50,"constant-drag model would miss ("+old.pitchDeg()+")");
+      }
+    }
+    c(solved>=4,"low and high solutions found: "+solved);
+    System.out.println("fc ok solved="+solved);
+  }
+}''' % ','.join(targets)
+    ok, out = javac_run('fc', files, 'com.yourname.radaraddon.firecontrol.NavalFcProbe')
+    check(ok, 'N5 runtime: FireControlSolver with the naval mapping hits CBC-model impact points at 15/30/45 deg (' + out.strip()[-300:] + ')')
+
+
 def main():
     sections = [n1]
     for extra in ('n2', 'n3', 'n5', 'd2', 'd3', 'n4', 'e1e2'):

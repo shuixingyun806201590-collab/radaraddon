@@ -453,7 +453,7 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<EntityType<NavalApShellProjectile>> NAVAL_AP_SHELL_ENTITY = ENTITIES.register(
       "naval_ap_shell",
-      () -> Builder.of(NavalApShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(16).build("naval_ap_shell")
+      () -> Builder.of(NavalApShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(32).build("naval_ap_shell")
    );
    public static final RegistryObject<Block> NAVAL_HE_SHELL_BLOCK = BLOCKS.register(
       "naval_he_shell", () -> new NavalHeShellBlock(Properties.of().mapColor(MapColor.COLOR_RED).strength(2.0F).sound(SoundType.METAL))
@@ -463,7 +463,7 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<EntityType<NavalHeShellProjectile>> NAVAL_HE_SHELL_ENTITY = ENTITIES.register(
       "naval_he_shell",
-      () -> Builder.of(NavalHeShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(16).build("naval_he_shell")
+      () -> Builder.of(NavalHeShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(32).build("naval_he_shell")
    );
    public static final RegistryObject<Block> NAVAL_NUKE_SHELL_BLOCK = BLOCKS.register(
       "naval_nuke_shell", () -> new NavalNukeShellBlock(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.0F).sound(SoundType.METAL))
@@ -473,7 +473,7 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<EntityType<NavalNukeShellProjectile>> NAVAL_NUKE_SHELL_ENTITY = ENTITIES.register(
       "naval_nuke_shell",
-      () -> Builder.of(NavalNukeShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(16).build("naval_nuke_shell")
+      () -> Builder.of(NavalNukeShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(32).build("naval_nuke_shell")
    );
    public static final RegistryObject<BlockEntityType<NavalFuzedBlockEntity>> NAVAL_FUZED_SHELL_BE = BLOCK_ENTITIES.register(
       "naval_fuzed_shell",
@@ -495,7 +495,7 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<EntityType<NavalApShotProjectile>> NAVAL_AP_SHOT_ENTITY = ENTITIES.register(
       "naval_ap_shot",
-      () -> Builder.of(NavalApShotProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(16).build("naval_ap_shot")
+      () -> Builder.of(NavalApShotProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(32).build("naval_ap_shot")
    );
    public static final RegistryObject<Block> NAVAL_LANDING_POD_BLOCK = BLOCKS.register(
       "naval_landing_pod", () -> new NavalLandingPodBlock(Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(2.0F).sound(SoundType.METAL)

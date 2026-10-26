@@ -49,7 +49,7 @@ public final class NavalFcPlotFxServer {
         double charge = load != null ? load.charge() : FireControlSolver.DEFAULT_CHARGE;
         double g = load != null ? load.gravity() : FireControlSolver.DEFAULT_GRAVITY;
         double drag = load != null ? load.cd() : FireControlSolver.DEFAULT_DRAG;
-        boolean q = load != null && load.quadraticDrag();
+        boolean q = load != null && load.solverQuadratic();
         int n = FireControlSolver.sampleArc(muzzle, gunVel, lead,
                 sol.yawDeg(), sol.pitchDeg(), charge, g, drag, q, maxTicks,
                 xs, ys, zs, NavalFcPlotArc.MAX_PTS);
