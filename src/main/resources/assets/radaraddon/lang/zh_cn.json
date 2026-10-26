@@ -1759,5 +1759,6 @@
   "item.radaraddon.ur77_line_charge": "排雷索装药",
   "item.radaraddon.ur77_line_charge.help": "右键空发射仓装填 · 红石或火控武器栏发射 · 向前200米，25–200米装药段起爆，两侧各4格",
   "block.radaraddon.ur77_launcher.loaded": "排雷索已装填：红石信号或火控武器栏发射",
-  "block.radaraddon.ur77_launcher.empty": "空仓：手持排雷索装药右键装填"
+  "block.radaraddon.ur77_launcher.empty": "空仓：手持排雷索装药右键装填",
+  "block.radaraddon.standard_wheel": "标准车轮（原型）"
 }
