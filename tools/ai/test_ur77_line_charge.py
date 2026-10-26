@@ -105,7 +105,7 @@ check("VsPhysics.pointToWorld(ship,exit,false)" in server and "VsPhysics.directi
       "ship launchers: socket and direction through VsPhysics, stored as world coordinates")
 check(everything.count("isLiveMinecraftLevel(") >= 2, "FakeLevel guard (isLiveMinecraftLevel) before any world logic")
 net = pkg["LineChargeNetwork"]
-check('new ResourceLocation("radaraddon","line_charge")' in net and 'VERSION="1"' in net, "own network channel line_charge v1")
+check('new ResourceLocation("radaraddon","line_charge")' in net and 'VERSION="2"' in net, "own network channel line_charge v2 (UR77-2: sync carries the fade tick, up to 208 points)")
 main_now = rd(SRC + "network/RadarAddonNetwork.java")
 main_base = subprocess.run(["git", "show", BASE + ":" + SRC + "network/RadarAddonNetwork.java"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
 check(main_now.count("registerMessage") == main_base.count("registerMessage") and "linecharge" not in main_now.lower(),
@@ -115,7 +115,29 @@ for name, text in pkg.items():
     body = re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
     nested = re.findall(r"\n[ \t]+(?:public|private |protected )?(?:static )?(?:final )?(?:class|record|enum|interface) \w+", body)
     check(not nested, name + ": no nested types " + str(nested))
-check("transient" in pkg["LineChargeLine"] and "MAX_POINTS=96" in pkg["LineChargeGeometry"], "<=96 control points per line")
+check("transient" in pkg["LineChargeLine"] and "PROBES_PER_POINT=1,MAX_POINTS=208" in pkg["LineChargeGeometry"], "one control point per metre, <=208 per line (fits the unsigned-byte count)")
+check("readUnsignedByte()" in pkg["LineChargeSyncPacket"] and "readUnsignedByte()" in pkg["LineChargeBlastPacket"] and 208 <= 255, "point count read unsigned in both packets")
+# UR77-2 (user 10-26): launcher mined -> rope goes; corridor trench per column on both sides; VS ships; rope look.
+sync = pkg["LineChargeSyncPacket"]
+check("b.writeLong(m.fadeTick)" in sync and "fade=b.readLong()" in sync, "sync packet carries the fade tick")
+nbt = pkg["LineChargeLineNbt"]
+check('putLong("launcher",l.launcher)' in nbt and 'putLong("fade",l.fadeTick)' in nbt and 'n.contains("launcher")' in nbt, "record saves its launcher and fade tick (old saves load without them)")
+block = pkg["LineChargeLauncherBlock"]
+check("public void onRemove(" in block and "LineChargeServer.launcherRemoved(sl,pos)" in block and "!s.is(next.getBlock())" in block
+      and "super.onRemove(" in block, "breaking the launcher's root cell orphans its ropes")
+check("line.launcher=back.asLong()" in server and "LineChargeRun.orphan(line,now)" in server, "fire records the launcher; removal orphans matching lines")
+col = code(adapter)
+check("COLUMN_DROP=6" in adapter and "g-COLUMN_DROP" in col and "for(int y=g-1;y>=g-3" not in col,
+      "each corridor column finds its own surface (6 below the rope's ground), not the rope's ground for all")
+check("ships(line,x,z,ropeY)" in col and "VS2ReflectionHelper.worldPosToShipyard(ship" in col and "id==line.launchShip" in col
+      and "WeaponDestructionService.damageCell(level,cell," in col and "SHIP_READS=6" in adapter, "VS ship cells in the corridor take the trench doses (not the launch ship)")
+check("WorldShipRayClip.clipShip(level,id," in col and "id==skipShip" in col, "rope rests on VS decks it crosses (launch ship skipped)")
+check("COLUMN_COST=18" in pkg["LineChargeRun"], "column budget covers surface search 8 + obstacles 2 + ground 2 + ship cells 6")
+cl = code(pkg["client/LineChargeClientLines"])
+check("segment(" not in cl and "HANG" not in cl and "ring(" in cl and "quads(" in cl, "rope is one seamless tube (shared rings), no hanging straight line")
+check("airY(" in code(pkg["client/LineChargeClientLine"]) and "rocketY(" in cl and "arcSlope(" in cl, "rocket flies the display arc, paid-out rope sinks from it")
+check("entityTranslucent(ROPE)" in cl and "l.alpha(now)" in cl, "fading rope drawn translucent")
+check(not re.search(r"->|new [A-Z]\w*\([^)]*\)\s*\{", re.sub(r"LineChargeClientLine::new", "", cl)), "LineChargeClientLines: no lambdas / anonymous classes")
 check("TERRAIN_PER_TICK=128,BLOCKS_PER_TICK=256" in pkg["LineChargeBudget"], "global budget 128 terrain probes / 256 block candidates per tick")
 fx = pkg["client/LineChargeFx"]
 check("MAX_FIREBALLS=360,MAX_FRAGS=540,MAX_RINGS=24" in fx and "JDAM_EXPLODE_NEAR" in fx and "JDAM_EXPLODE_FAR" in fx, "client FX global budget and one near + one far sound")
@@ -167,6 +189,7 @@ public class CompoundTag {
   public boolean hasUUID(String k){return m.get(k) instanceof long[] a&&a.length==3&&a[2]==-7;}
   public UUID getUUID(String k){long[] a=(long[])m.get(k);return new UUID(a[0],a[1]);}
   public void putLongArray(String k,long[] v){m.put(k,v.clone());} public long[] getLongArray(String k){Object o=m.get(k);return o instanceof long[] a&&!hasUUID(k)?a.clone():new long[0];}
+  public boolean contains(String k){return m.containsKey(k);} public void remove(String k){m.remove(k);}
   public CompoundTag copy(){CompoundTag c=new CompoundTag();for(var e:m.entrySet())c.m.put(e.getKey(),e.getValue() instanceof long[] a?a.clone():e.getValue());return c;}
 }
 '''
@@ -183,6 +206,7 @@ public class Ur77Harness {
     List<LineChargeTarget> ents=new ArrayList<>(),ships=new ArrayList<>(),ghosts=new ArrayList<>();
     Map<UUID,Integer> damaged=new HashMap<>();Map<UUID,Double> amount=new HashMap<>();Map<Long,Integer> punched=new HashMap<>();
     Set<Long> ghostCleared=new HashSet<>();Set<UUID> navalCleared=new HashSet<>();Map<Long,Integer> columns=new HashMap<>();
+    Set<Long> skips=new HashSet<>();
     int blasts,groundCalls,groundThisTick,maxGroundPerTick,readsThisTick,maxReadsPerTick;long lastTick=-1;
     double ox,oz,dx,dz;
     void tick(long t){if(t!=lastTick){lastTick=t;groundThisTick=0;readsThisTick=0;}now=t;}
@@ -193,6 +217,7 @@ public class Ur77Harness {
       if(a>=wallFrom&&a<=wallTo)return 64+wallHeight;
       return 64;
     }
+    public double ground(double x,double z,double nearY,long skip){skips.add(skip);return ground(x,z,nearY);}
     public List<LineChargeTarget> targets(double minX,double minY,double minZ,double maxX,double maxY,double maxZ){
       List<LineChargeTarget> out=new ArrayList<>();
       for(LineChargeTarget t:ents)if(t.x>=minX&&t.x<=maxX&&t.z>=minZ&&t.z<=maxZ&&t.y>=minY&&t.y<=maxY)out.add(t);
@@ -252,7 +277,10 @@ public class Ur77Harness {
       if(s0==LineChargeLine.READY&&l.state==LineChargeLine.DETONATING)blast=t;
       if(l.state==LineChargeLine.DONE)break;}
     check(l.state==LineChargeLine.DONE&&!l.truncated()&&l.end==200,"flat run ends DONE, 200 m, uncut");
-    check(l.points<=LineChargeGeometry.MAX_POINTS&&l.points>=60,"control points "+l.points+" <= 96");
+    check(l.points<=LineChargeGeometry.MAX_POINTS&&l.points>=200,"one control point per metre: "+l.points+" <= 208");
+    boolean flat=true;for(int i=0;i<l.points;i++)if(i>0&&l.py[i]!=64)flat=false;
+    check(flat,"flat ground: every stored rope height is the ground (no window top floating the rope)");
+    check(w.skips.size()==1&&w.skips.contains(43L),"terrain probes skip the launch ship ("+w.skips+")");
     check(ready==1000+LineChargeGeometry.ARRIVE_TICKS&&blast==1000+LineChargeGeometry.DETONATE_TICKS,"ready at 13 s ("+ready+"), blast at 18 s ("+blast+")");
     check(w.blasts==1,"one display event");
     check(!w.damaged.containsKey(new UUID(99,1)),"0-25 m lead does not detonate");
@@ -318,7 +346,8 @@ public class Ur77Harness {
     LineChargeLine back=LineChargeLineNbt.load(tag);
     check(back!=null&&back.bucketCursor==la.bucketCursor&&back.hitEntities.equals(la.hitEntities)&&back.points==la.points&&back.end==la.end,"save keeps cursor, dedupe set and points");
     // A restarted server: entities are back where they were, the cursor resumes.
-    for(tt=tt+1;tt<8000;tt++){wa.tick(tt);ba.begin(tt);LineChargeRun.step(back,wa,ba,tt);if(back.state==LineChargeLine.SETTLING&&back.columnCursor>2000)break;}
+    for(tt=tt+1;tt<8000;tt++){wa.tick(tt);ba.begin(tt);LineChargeRun.step(back,wa,ba,tt);if(back.state==LineChargeLine.SETTLING&&back.columnCursor>600||back.state==LineChargeLine.DONE)break;}
+    check(back.state==LineChargeLine.SETTLING,"second save really is mid-settlement (cursor "+back.columnCursor+")");
     net.minecraft.nbt.CompoundTag tag2=LineChargeLineNbt.save(back).copy();
     LineChargeLine back2=LineChargeLineNbt.load(tag2);
     // Replay the same tick after reload (crash before the next save would at most repeat from the cursor, not from zero).
@@ -326,8 +355,44 @@ public class Ur77Harness {
     check(before>0&&wa.damaged.values().stream().allMatch(v->v==1)&&wa.damaged.size()>=30,"save/load mid-blast: "+wa.damaged.size()+" targets, each hit once");
     check(wa.columns.values().stream().allMatch(v->v==1)&&back2.state==LineChargeLine.DONE&&wa.blasts==1,"save/load mid-settlement: columns once, one display event");
     check(LineChargeLineNbt.load(new net.minecraft.nbt.CompoundTag())==null,"unknown record dropped, not replayed");
-    // DONE records go after the linger time.
-    check(!LineChargeRun.step(back2,wa,ba,back2.doneTick+10)&&LineChargeRun.step(back2,wa,ba,back2.doneTick+LineChargeGeometry.LINGER_TICKS+1),"finished record dropped after the linger");
+    // DONE records fade out after the linger, then go.
+    long d0=back2.doneTick;
+    check(!LineChargeRun.step(back2,wa,ba,d0+10)&&back2.fadeTick==0,"finished record kept during the linger");
+    check(!LineChargeRun.step(back2,wa,ba,d0+LineChargeGeometry.LINGER_TICKS+1)&&back2.fadeTick==d0+LineChargeGeometry.LINGER_TICKS+1,"linger over: fade starts");
+    check(!LineChargeRun.step(back2,wa,ba,back2.fadeTick+LineChargeGeometry.FADE_TICKS)&&LineChargeRun.step(back2,wa,ba,back2.fadeTick+LineChargeGeometry.FADE_TICKS+1),"dropped after the fade");
+    check(LineChargeGeometry.LINGER_TICKS==1200&&LineChargeGeometry.FADE_TICKS==100,"laid lead lingers 60 s, fades over 5 s");
+
+    // Launcher mined (UR77-2): a laid, unfired rope is disarmed and fades; a running blast finishes; a spent rope fades now.
+    World wo=world(0,0,1,0);wo.ents.add(ent(wo,1,100,0,0));
+    LineChargeLine lo=fire(wo,0);lo.launcher=12345L;LineChargeBudget bo=new LineChargeBudget();
+    long to=0;for(;to<400;to++){wo.tick(to);bo.begin(to);LineChargeRun.step(lo,wo,bo,to);if(lo.state==LineChargeLine.READY)break;}
+    LineChargeRun.orphan(lo,to);
+    check(lo.state==LineChargeLine.ABORTED&&lo.fadeTick==to,"orphaned ready rope: disarmed, fading");
+    long gone=-1;for(long q=to+1;q<to+400;q++){wo.tick(q);bo.begin(q);if(LineChargeRun.step(lo,wo,bo,q)){gone=q;break;}}
+    check(wo.blasts==0&&wo.damaged.isEmpty()&&gone==to+LineChargeGeometry.FADE_TICKS+1,"orphaned rope never fires and is dropped after the fade ("+gone+")");
+    LineChargeLine lf=fire(wo,0);
+    LineChargeRun.orphan(lf,5);
+    check(lf.state==LineChargeLine.ABORTED&&lf.fadeTick==5,"orphaned in flight: disarmed");
+    World wd=world(0,0,1,0);LineChargeLine ld=fire(wd,0);LineChargeBudget bd=new LineChargeBudget();
+    long td=0;for(;td<1000;td++){wd.tick(td);bd.begin(td);LineChargeRun.step(ld,wd,bd,td);if(ld.state==LineChargeLine.DETONATING)break;}
+    LineChargeRun.orphan(ld,td);
+    check(ld.state==LineChargeLine.DETONATING&&ld.fadeTick==0,"orphaned mid-blast: the blast finishes");
+    run(ld,wd,bd,td+1,6000);
+    check(ld.state==LineChargeLine.DONE,"that blast settles");
+    LineChargeRun.orphan(ld,ld.doneTick+5);
+    check(ld.state==LineChargeLine.DONE&&ld.fadeTick==ld.doneTick+5,"orphaned spent rope fades now, not after the linger");
+    LineChargeLine lr=LineChargeLineNbt.load(LineChargeLineNbt.save(ld).copy());
+    check(lr!=null&&lr.launcher==ld.launcher&&lr.fadeTick==ld.fadeTick,"save keeps launcher and fade tick");
+    net.minecraft.nbt.CompoundTag old=LineChargeLineNbt.save(ld).copy();old.remove("launcher");old.remove("fade");
+    LineChargeLine lold=LineChargeLineNbt.load(old);
+    check(lold!=null&&lold.launcher==Long.MIN_VALUE&&lold.fadeTick==0,"a record from before UR77-2 loads with no launcher, not fading");
+
+    // Display flight (client): a parabola over the straight line, apex share of the flight, all rope down before the blast.
+    check(LineChargeGeometry.arc(0,200)==0&&LineChargeGeometry.arc(200,200)==0&&Math.abs(LineChargeGeometry.arc(100,200)-28)<1e-9,"200 m flight: apex 28 m at mid-way");
+    check(Math.abs(LineChargeGeometry.apex(60)-8.4)<1e-9&&LineChargeGeometry.apex(10)==5,"apex 14% of a cut flight, at least 5 m");
+    check(Math.abs(LineChargeGeometry.arcSlope(0,200)-.56)<1e-9&&Math.abs(LineChargeGeometry.arcSlope(200,200)+.56)<1e-9,"leaves climbing ~29 deg, lands as steep");
+    double late=0;for(double a=0;a<=200;a+=.5){double h=LineChargeGeometry.arc(a,200);late=Math.max(late,LineChargeGeometry.paidOut(a)+20*Math.sqrt(2*h/LineChargeGeometry.ROPE_G));}
+    check(late<LineChargeGeometry.DETONATE_TICKS-40,"every bit of rope is down "+(int)late+" ticks after firing, well before the blast at "+LineChargeGeometry.DETONATE_TICKS);
     System.out.println("harness pass="+pass+" fail="+fail);
     System.exit(fail==0?0:1);
   }

@@ -58,6 +58,9 @@ public class LadderHarness {
         o.append("],\"probe\":").append(a(BoardingLadderGeometry.probeHeights()));
         o.append(",\"dock\":[").append(BoardingLadderGeometry.dockHeight(2, 2.2)).append(',').append(BoardingLadderGeometry.dockHeight(2, 2.4)).append(',').append(BoardingLadderGeometry.dockHeight(3, 3.25)).append(',').append(BoardingLadderGeometry.dockHeight(1, .8)).append(']');
         o.append(",\"front\":[").append(BoardingLadderGeometry.frontX(1)).append(',').append(BoardingLadderGeometry.frontX(3)).append(']');
+        o.append(",\"grip\":[");
+        for (int i = -1; i <= BoardingLadderGeometry.CELLS; i++) { if (i > -1) o.append(','); o.append(BoardingLadderGeometry.grip(i)); }
+        o.append("],\"gap\":").append(BoardingLadderGeometry.CLICK_GAP);
         o.append(",\"cellsN\":").append(BoardingLadderGeometry.CELLS).append('}');
         System.out.println(o);
     }
@@ -207,6 +210,19 @@ def main():
     check('findField(ServerGamePacketListenerImpl.class, "f_9737_")' in ent and "if (e instanceof ServerPlayer sp) ground(sp);" in ent,
           "a player standing on the deck is grounded for the dedicated server's fly kick (aboveGroundTickCount, SRG f_9737_)")
     check('putFloat("Height"' in ent and 'putFloat("Target"' in ent, "saves Height and Target")
+    # ---- BL-2 (user 10-26 "松手右键判定有问题 总是和调节高度冲突") ----
+    cells1 = out["cells"]["0"]
+    grip = out["grip"]
+    check(grip[0] is False and grip[-1] is False and [i for i, g in enumerate(grip[1:-1]) if g] == list(range(19))
+          and all(c[6] == 0 for c in cells1[:15]) and all(c[6] == 1 and c[1] + c[5] < .6 for c in cells1[15:19]),
+          "grab cells = cart 0-14 + the entrance tread on it 15-18 (what a pusher behind it sees), not the treads above")
+    check(4 < out["gap"] <= 12, "held use key (repeats every 4 ticks) counts once: CLICK_GAP %d ticks" % out["gap"])
+    body = re.sub(r"/\*.*?\*/|//[^\n]*", "", ent, flags=re.S)
+    ip = body[body.index("InteractionResult interactPart("):body.index("private void togglePush(")]
+    gap_at, push_at, kind_at = ip.find("BoardingLadderGeometry.CLICK_GAP"), ip.find("pusher.equals(player.getUUID())"), ip.find("BoardingLadderGeometry.grip(part.index)")
+    check(0 < gap_at < push_at < kind_at and "letGo(player)" in ip[push_at:kind_at] and "part.kind == BoardingLadderGeometry.CART" not in ip,
+          "click order: repeat filter, then the pusher lets go from any part, then grab / height by cell")
+    check("pusher.equals(player.getUUID())" not in body[body.index("private void togglePush("):body.index("private void letGo(")], "togglePush only takes hold (letting go is handled first)")
     for name in ("BoardingLadderRenderer.java", "BoardingLadderGeometry.java", "BoardingLadderEntity.java", "BoardingLadderPart.java"):
         code = re.sub(r"/\*.*?\*/|//[^\n]*", "", src[name], flags=re.S)
         check("->" not in code and not re.search(r"new [\w.<>]+\([^)]*\)\s*\{", code), name + ": no lambdas or anonymous classes (tick/render path)")
