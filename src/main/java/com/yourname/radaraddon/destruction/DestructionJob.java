@@ -101,20 +101,32 @@ public final class DestructionJob {
      * EW-08 F1: overlapping blasts run in arrival order, whatever the queue order (a waiting job is moved to the
      * tail, so "ahead in the queue" is not "earlier"). A contact or started job is never held. Otherwise it waits
      * for every overlapping non-contact job that has started, was created in an earlier tick, or was created in
-     * the same tick and sits ahead of it in the queue. The earliest unstarted job is never held: no deadlock.
+     * the same tick and sits ahead of it in the queue. Future cook-off pulses do not reserve the blast area.
      */
-    static boolean heldBack(Collection<DestructionJob> queue,DestructionJob job){
+    static boolean heldBack(Collection<DestructionJob> queue,DestructionJob job,long now){
         if(job.contact||job.started())return false;
         double ar=job.request.profile().radius();Vec3 a=job.request.center();
         boolean ahead=true;
         for(DestructionJob x:queue){
             if(x==job){ahead=false;continue;}
-            if(x.contact)continue;
+            if(x.contact||x.notBeforeTick>now)continue;
             double br=x.request.profile().radius();Vec3 b=x.request.center();
             if(!DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))continue;
             if(x.started()||x.createdTick<job.createdTick||x.createdTick==job.createdTick&&ahead)return true;
         }
         return false;
+    }
+
+    /** Linear due-time selection only. Dependency checks run inside the service's time budget; blocked followers
+     * rotate to the tail there so the predecessor they need can enter a later active window. */
+    static List<DestructionJob> dueJobs(Collection<DestructionJob> queue,long now,int limit){
+        List<DestructionJob> out=new ArrayList<>();
+        if(limit<=0)return out;
+        for(var job:queue){
+            if(job.notBeforeTick>now)continue;
+            out.add(job);if(out.size()>=limit)break;
+        }
+        return out;
     }
 
     /** EW-08 F5: the open cell of a single-cell contact job (the pendingContacts key), else null. */

@@ -11,15 +11,16 @@ final class DestructionShipIndex {
     private long tick=Long.MIN_VALUE;
     private final ShipRayGrid grid=new ShipRayGrid();
     private List<Object> ships=List.of();
-    private List<Object> unknown=List.of();
     List<Object> query(ServerLevel level,AABB area){
         if(tick!=level.getGameTime()){
-            tick=level.getGameTime();ships=List.copyOf(VsPhysics.allShips(level));
-            List<AABB> boxes=new ArrayList<>(ships.size());unknown=new ArrayList<>();for(Object ship:ships){AABB box=VsPhysics.worldBounds(ship);boxes.add(box);if(box==null)unknown.add(ship);}grid.build(boxes);
+            tick=level.getGameTime();
+            // VS's ship world is shared by dimensions. A foreign claim must never become a blast domain here.
+            ships=VsPhysics.allShips(level).stream().filter(ship->VsPhysics.isShipInDimension(level,ship)).toList();
+            List<AABB> boxes=new ArrayList<>(ships.size());for(Object ship:ships)boxes.add(VsPhysics.worldBounds(ship));grid.build(boxes);
         }
         int count=grid.collect(area);List<Object> found=new ArrayList<>(count);
         // Ships without world bounds are unloaded or mid-delete; they cannot be at a blast that just happened.
-        for(int i=0;i<count;i++){Object ship=ships.get(grid.shipIndex(i));AABB box=VsPhysics.worldBounds(ship);if(box!=null&&box.intersects(area))found.add(ship);}
+        for(int i=0;i<count;i++){Object ship=ships.get(grid.shipIndex(i));AABB box=VsPhysics.worldBounds(ship);if(VsPhysics.isShipInDimension(level,ship)&&box!=null&&box.intersects(area))found.add(ship);}
         return found;
     }
 }

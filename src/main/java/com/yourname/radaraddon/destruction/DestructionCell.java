@@ -7,7 +7,8 @@ import net.minecraft.world.phys.AABB;
 /** Event snapshot and accumulated dose. No gameplay damage is applied while rays are solved. */
 final class DestructionCell {
     final DamageCellRef ref;final BlockState state;final long revision;final double hardness;final List<AABB> shape;final boolean fluid;
-    /** CBC toughness (break line = 10x). 0 = unknown: no armor shielding, old behaviour. */
+    /** Effective blast toughness (hulls scaled); CBC submission converts dose back to original material units.
+     * Break line = 10x here. 0 = unknown: no armor shielding, old behaviour. */
     final double toughness;
     double dose;boolean committed,stale,kinetic;
     /** Holed by a warhead jet: the blast passes through it without attenuation. */

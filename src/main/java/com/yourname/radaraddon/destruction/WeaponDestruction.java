@@ -27,12 +27,16 @@ public final class WeaponDestruction {
     }
     /** For entries whose old primary explosion was the only source of living damage. */
     public static boolean withEntityDamage(LevelAccessor world,Entity source,double x,double y,double z,double power){
+        return withEntityDamage(world,source,x,y,z,power,true);
+    }
+    /** Child events can preserve a parent's block veto without retaining its Entity/terminal UUID. */
+    public static boolean withEntityDamage(LevelAccessor world,Entity source,double x,double y,double z,double power,boolean blocksAllowed){
         if(!Double.isFinite(power)||power<=0)return false;
         if(WeaponFxGate.skipForeign(source)||source!=null&&TaovNukeStrike.isNuclearWarhead(source))return false;
         if(!(world instanceof ServerLevel server))return false;
         Vec3 at=worldCenter(server,new Vec3(x,y,z));
         if(at==null||!allowStart(server,source,at,power))return false;
-        submitChecked(world,source,at,Vec3.ZERO,WarheadDestructionProfile.he(power),null,true);
+        submitChecked(world,source,at,Vec3.ZERO,WarheadDestructionProfile.he(power),null,true,blocksAllowed);
         if(source!=null){
             if(source.getPersistentData().getBoolean("radaraddon_destruction_living"))return false;
             source.getPersistentData().putBoolean("radaraddon_destruction_living",true);
@@ -53,9 +57,12 @@ public final class WeaponDestruction {
         return submitChecked(world,source,center,direction,profile,childEvent,false);
     }
     private static boolean submitChecked(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,WarheadDestructionProfile profile,UUID childEvent,boolean startChecked){
+        return submitChecked(world,source,center,direction,profile,childEvent,startChecked,true);
+    }
+    private static boolean submitChecked(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,WarheadDestructionProfile profile,UUID childEvent,boolean startChecked,boolean inheritedBlocksAllowed){
         if(!(world instanceof ServerLevel level)||WeaponFxGate.skipForeign(source))return false;
         if(source!=null&&TaovNukeStrike.isNuclearWarhead(source))return false;
-        boolean blocksAllowed=source==null||com.yourname.radaraddon.radionet.MiluStrikeOps.mayBreak(source);
+        boolean blocksAllowed=inheritedBlocksAllowed&&(source==null||com.yourname.radaraddon.radionet.MiluStrikeOps.mayBreak(source));
         if(!Double.isFinite(center.x)||!Double.isFinite(center.y)||!Double.isFinite(center.z))return false;
         // FX-02: a collision snapshot gives the true hit face and the pre-impact velocity; without one, the old guess.
         ImpactSnapshot snap=source==null?null:ImpactSnapshots.take(source,level.getGameTime());
