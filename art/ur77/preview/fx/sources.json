@@ -1,0 +1,68 @@
+{
+  "source_commit": "32c638e3df56cb864d8f9c23c89373f15348ab76",
+  "source_branch": "integrate-20261014",
+  "copied_unchanged": true,
+  "assets": [
+    {
+      "source": "src/main/resources/assets/radaraddon/textures/particle/explosionlarge_atlas.png",
+      "file": "explosionlarge_atlas.png",
+      "sha256": "2a0f3905f58f6aff62f4faa6618a5d4dc2ebb91be045be0ae77675cd08e5be72",
+      "bytes": 2903
+    },
+    {
+      "source": "src/main/resources/assets/radaraddon/textures/particle/explosionsmall_atlas.png",
+      "file": "explosionsmall_atlas.png",
+      "sha256": "2a0f3905f58f6aff62f4faa6618a5d4dc2ebb91be045be0ae77675cd08e5be72",
+      "bytes": 2903
+    },
+    {
+      "source": "src/main/resources/assets/radaraddon/textures/particle/warium_shock_ring_1.png",
+      "file": "warium_shock_ring_1.png",
+      "sha256": "dd249817d60b9ccb49b3eed69944a64ba73b62a712c11a80bb75c074c313decd",
+      "bytes": 1335
+    },
+    {
+      "source": "src/main/resources/assets/radaraddon/textures/particle/warium_shock_ring_2.png",
+      "file": "warium_shock_ring_2.png",
+      "sha256": "13883df01ec39183f943fe7d873f7bc743dcb3ee1d5e70c2281694ffbf0cbd72",
+      "bytes": 1337
+    },
+    {
+      "source": "src/main/resources/assets/radaraddon/textures/particle/warium_shock_ring_3.png",
+      "file": "warium_shock_ring_3.png",
+      "sha256": "cae46b4b2f5a336c2d3f1608b48588d96a7330ecb86cc0c0d237997605ec061e",
+      "bytes": 1338
+    },
+    {
+      "source": "src/main/resources/assets/radaraddon/textures/particle/warium_shock_ring_4.png",
+      "file": "warium_shock_ring_4.png",
+      "sha256": "3c615cff1d0a20c706c8fab8d76ebad107407183b0d8a3e5a1b2fe1192c2287f",
+      "bytes": 1338
+    },
+    {
+      "source": "src/main/resources/assets/radaraddon/textures/particle/warium_frag.png",
+      "file": "warium_frag.png",
+      "sha256": "575ed1fedd9854ddd916b2ba669ebf92f9b23d1af52d5748cdd03626ee34a246",
+      "bytes": 95
+    },
+    {
+      "source": "src/main/resources/assets/radaraddon/sounds/jdam_explode_near.ogg",
+      "file": "jdam_explode_near.ogg",
+      "sha256": "ad351ddc74eb0ca168660643bed669493e69a66bf47776410a1d196041e4d884",
+      "bytes": 93068
+    },
+    {
+      "source": "src/main/resources/assets/radaraddon/sounds/jdam_explode_far.ogg",
+      "file": "jdam_explode_far.ogg",
+      "sha256": "7c183e5b3fe70498707981695e06b5288979c533362e9790c51af268df763e5b",
+      "bytes": 87400
+    }
+  ],
+  "runtime_reference": [
+    "client/NukeSpectacleRenderer.java",
+    "client/WariumBlastClient.java",
+    "bread/client/particle/ExplosionlargeParticle.java",
+    "bread/client/particle/ExplosionsmallParticle.java"
+  ],
+  "scope": "Same existing texture pixels and sound files; browser rendering and line-density timing are adapted. Not a Minecraft runtime capture."
+}

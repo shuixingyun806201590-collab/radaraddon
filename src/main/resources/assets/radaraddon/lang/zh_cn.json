@@ -1751,5 +1751,10 @@
   "entity.radaraddon.heavy_bomb": "重型航弹",
   "itemGroup.radaraddon.heavy_bombs": "重型航弹",
   "item.radaraddon.heavy_bomb.stats": "重 %s kg · 装药 %s kg · 威力 %s",
-  "item.radaraddon.heavy_bomb.load": "手持右键空挂架装弹；红石信号投放"
+  "item.radaraddon.heavy_bomb.load": "手持右键空挂架装弹；红石信号投放",
+  "block.radaraddon.ur77_launcher": "UR-77 排雷索发射仓",
+  "item.radaraddon.ur77_line_charge": "排雷索装药",
+  "item.radaraddon.ur77_line_charge.help": "右键空发射仓装填 · 红石或火控武器栏发射 · 向前200米，25–200米装药段起爆，两侧各4格",
+  "block.radaraddon.ur77_launcher.loaded": "排雷索已装填：红石信号或火控武器栏发射",
+  "block.radaraddon.ur77_launcher.empty": "空仓：手持排雷索装药右键装填"
 }

@@ -1687,5 +1687,10 @@
   "entity.radaraddon.heavy_bomb": "Heavy bomb",
   "itemGroup.radaraddon.heavy_bombs": "Heavy Bombs",
   "item.radaraddon.heavy_bomb.stats": "Mass %s kg · fill %s kg · power %s",
-  "item.radaraddon.heavy_bomb.load": "Right-click an empty rack to load; redstone drops it"
+  "item.radaraddon.heavy_bomb.load": "Right-click an empty rack to load; redstone drops it",
+  "block.radaraddon.ur77_launcher": "UR-77 Line Charge Bay",
+  "item.radaraddon.ur77_line_charge": "Line Charge Reload",
+  "item.radaraddon.ur77_line_charge.help": "Right-click an empty bay · fire by redstone or a fire-control weapon list · 200 m ahead, 25-200 m charged, 4 blocks each side",
+  "block.radaraddon.ur77_launcher.loaded": "Line charge loaded: fire by redstone or a fire-control weapon list",
+  "block.radaraddon.ur77_launcher.empty": "Empty bay: right-click with a line charge reload"
 }
