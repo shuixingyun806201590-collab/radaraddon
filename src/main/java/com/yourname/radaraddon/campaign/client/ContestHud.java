@@ -121,9 +121,26 @@ public final class ContestHud {
     /** Heat: edge glow depth (px), level-up pulse peak, steady heartbeat at level 4 / 5, callout top (px) and hold (s). */
     static final double HEAT_EDGE = 70, HEAT_PULSE = .4, HEAT_STEADY_4 = .06, HEAT_STEADY_5 = .1, CALLOUT_Y = 40, CALLOUT_HOLD = 2.1;
     static final int HEAT = 0xFF281E;
-    /** Frontline cut-in: band top, width, height (px) and length (s); sky colours top → horizon. */
-    static final double FRONT_Y = 56, FRONT_W = 390, FRONT_H = 64, FRONT_LEN = 4.6;
-    static final int[] FRONT_SKY = {0x14090A, 0x4A1A0E, 0x9A4416, 0xB8561A};
+    /** Frontline cut-in: band top, width, height (px) and length (s); the sun's bearing and elevation (deg); sky colours top → horizon, ground horizon → foot. */
+    static final double FRONT_Y = 56, FRONT_W = 390, FRONT_H = 92, FRONT_LEN = 6.4;
+    static final double[] FRONT_SUN = {-158, 2.2};
+    static final int[] FRONT_SKY = {0x1C1222, 0x2E1828, 0x4A2230, 0x7A3430, 0xA8442A, 0xE07028}, FRONT_GROUND = {0x3A2224, 0x100C0E};
+    /**
+     * The route (user 10-26: the flying looked like sliding models): curvature (1/m) from - to (m along it from the pass):
+     * weaving in, then easing left away; where it goes by the lens (x, z m; just off its left shoulder) and its heading
+     * there (x per -z); when it goes by (s). The helicopters' attitude comes from their own motion along it.
+     */
+    static final double[][] FRONT_TURNS = {{-240, -120, -1 / 800.0}, {-120, -20, 1 / 800.0}, {40, 260, 1 / 700.0}};
+    static final double[] FRONT_OVER = {-14, 0, -.15};
+    static final double FRONT_PASS = 2.95;
+    /** Three gunships and the Mi-8 trailing them: lag behind the lead (s), climb (m), offset out to the left - away from the lens (m), phase, type (0 Mi-24, 1 Mi-8). */
+    static final double[][] FRONT_WING = {{0, 0, 0, 0, 0}, {.45, 1.5, 26, 1.3, 0}, {.9, 3, 52, 2.4, 0}, {1.5, 6, 20, 3.1, 1}};
+    /** Flare salvoes (user: "如果他们还能打干扰弹"): which helicopter, when (s); three pairs each, out to both sides. */
+    static final double[][] FRONT_FLARES = {{0, 3.4}, {1, 3.75}, {2, 4.1}, {0, 4.6}, {3, 4.9}, {1, 5.15}};
+    /** The camera's dolly as Bezier controls (m; ground at -1.6): low in the grass, craning up. */
+    static final double[][] FRONT_CAM = {{1.2, -1.25, -1.5}, {.6, -.6, -.8}, {0, .9, .3}, {-1.1, 1.8, 1.2}};
+    /** The front's smoke columns behind the lens: bearing (deg), range (m), phase. */
+    static final double[][] FRONT_SMOKE = {{-150, 1700, .2}, {-158, 2100, .55}, {-145, 1500, .8}, {-167, 2600, .35}, {-139, 1900, .1}};
     /** Strike cut-in length (s) and sky colours top → cloud sea. */
     static final double STRIKE_LEN = 4.8;
     static final int[] STRIKE_SKY = {0x0E1724, 0x2C4560, 0x7B95AD, 0xA9BCCC};
@@ -745,45 +762,502 @@ public final class ContestHud {
         return (int) Math.ceil(y + 30);
     }
 
-    /** Frontline cut-in; returns its bottom edge while shown. */
+    /**
+     * Frontline cut-in (first wave; user 10-26: redo it with the contest-won cut's power and camera work, the flying must
+     * not look like sliding models, add flares and a transport). Dusk, true perspective, one moving camera: low in the
+     * grass on a long lens, three Mi-24s and a Mi-8 come in head-on weaving over the treeline; the lens widens and cranes
+     * up as the lead hops over it - rotor over the frame, grass flattened, the shot shaking with the blade slap - and whips
+     * round after them as they dump flares and bank away toward the front burning under the setting sun. Returns its
+     * bottom edge while shown.
+     */
     private static int frontCut(GuiGraphics g, Font font, double now, int w, float minPx) {
         double t = now - frontAt, D = FRONT_LEN;
         if (t < 0 || t > D) return 0;
-        double cx = w / 2.0, bw = FRONT_W, bh = FRONT_H, y = FRONT_Y, mid = y + bh / 2;
+        double cx = w / 2.0, bw = FRONT_W, bh = FRONT_H, y = FRONT_Y, mid = y + bh / 2, gnd = -LOST_CAM;
         double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
-        double pan = 26 - 52 * seg(t, 0, D), zoom = 1.12 - .12 * ease(seg(t, 0, D));
-        // the near one passing right by the lens: the scene (not the text) buffets, peaking as it crosses the middle
-        double bell = Math.exp(-Math.pow((t - 2.3) / .55, 2));
-        double shx = 3.2 * bell * (Math.sin(t * 41) + .6 * Math.sin(t * 67 + 1.7)), shy = 2.4 * bell * (Math.sin(t * 47 + .5) + .6 * Math.sin(t * 59 + 2.3));
-        double roll = .6 * Math.sin(t * 1.3) + .9 * bell * Math.sin(t * 29 + .8), drift = .8 * Math.sin(t * 1.7);   // handheld + buffet
+        double[] cam = frontCamAt(t), lead = frontHeli(0, t);
+        double dist = Math.sqrt(sq(lead[0] - cam[0]) + sq(lead[1] - cam[1]) + sq(lead[2] - cam[2]));
+        double pass = Math.exp(-sq((t - FRONT_PASS) / .32)), slap = Math.pow(Math.abs(Math.sin(t * 27)), 6);   // the blade slap as it goes over
+        double amp = .1 + 1.8 * pass * (.45 + .55 * slap) + .25 * Math.exp(-sq((t - FRONT_PASS - .35) / .5));
+        double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+        double roll = 2.5 - 4 * ease(seg(t, 1.6, 3.6)) + 1.2 * ease(seg(t, 3.6, D)) + .8 * pass * Math.sin(t * 23);   // leaning into the whip, then settling
+        double fz = cam[5];
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
         c.begin();
-        skyBand(c, cx, bw, y, bh, FRONT_SKY, al);   // dusk sky, fading at both ends
-        c.push();
-        c.translate(cx + shx, mid + shy + drift); c.rotate(roll); c.scale(zoom + .03 * bell); c.translate(-cx, -mid);   // camera: slow push-in
         c.alpha = al;
-        hills(c, cx, pan, y + bh, .2, 22, 8, .3, 0x160A0A, .6f);
-        hills(c, cx, pan, y + bh, .5, 30, 12, 2.1, 0x070404, .8f);
-        // {depth, height in the band, speed px/s, start x, alpha, phase}: far small and slow → near big, fast and close
-        double[][] helis = {{.36, .66, 52, -150, .85, .4}, {.7, .48, 105, -250, .95, 1.3}, {2.8, .8, 330, -760, 1, 2.1}};
-        int[] body = {0x2A120C, 0x140806, 0x040202}, rim = {0xA34A1C, 0xD4682A, 0xFF8A3A};
-        for (int k = 0; k < 3; k++) {
-            double[] hz = helis[k];
-            double dep = hz[0], hx = cx + hz[3] + hz[2] * t + pan * dep;
-            double hy = y + bh * hz[1] + Math.sin(t * 1.6 + hz[5]) * 1.2 * dep - (k == 1 ? 6 * ease(seg(t, 1, 4)) : 0);
-            double pitch = 4 + 2 * Math.sin(t * 1.9 + hz[5]), bank = k == 2 ? 1 - .12 * Math.sin(Math.PI * seg(t, 1.5, 3.1)) : 1;
-            c.push();
-            c.translate(hx, hy); c.rotate(pitch); c.scale(dep, dep * bank);
-            sideHeli(c, now, body[k], rim[k], (float) hz[4], hz[5]);
-            c.pop();
+        c.push();
+        c.translate(cx + shx, mid + shy); c.rotate(roll); c.translate(-cx, -mid);
+        // the dusk: the sky graded down to the horizon, the sun low over the front behind the lens, its glow
+        double yw = Math.toRadians(cam[3]);
+        double hzS = frontProj(cam, cx, mid, cam[0] + Math.sin(yw) * 9000, gnd, cam[2] + Math.cos(yw) * 9000)[1];
+        double sb = Math.toRadians(FRONT_SUN[0]);
+        double[] sun = frontProj(cam, cx, mid, cam[0] + Math.sin(sb) * 9000, gnd + Math.tan(Math.toRadians(FRONT_SUN[1])) * 9000, cam[2] + Math.cos(sb) * 9000);
+        c.fill(rect(cx - 270, hzS - 900, 540, 732), FRONT_SKY[0], .97f);
+        vgrad(c, cx - 270, hzS - 170, 540, 170, FRONT_SKY);
+        boolean sunUp = sun[2] > 0;
+        if (sunUp) {
+            for (int k = 6; k >= 1; k--) { double r = 6 + k * 11; c.fill(ThreatCanvas.circle(sun[0], sun[1], r, r), 0xFF9A50, .07f); }
+            c.fill(ThreatCanvas.circle(sun[0], sun[1], 7.5, 7.5), 0xFFE0B0, 1f);
+        }
+        for (int k = 0; k < 12; k++) {   // streaks of lit cloud
+            double a = Math.toRadians(k * 30);
+            double[] q = frontProj(cam, cx, mid, Math.sin(a) * 3000, gnd + 260 + 60 * fHash(k), Math.cos(a) * 3000);
+            if (q[2] > 0) c.fill(ThreatCanvas.circle(q[0], q[1], 60 + 30 * fHash(k + 9), 2.2), 0xD0603A, .18f);
+        }
+        for (int k = 0; k < 16; k++) {   // the cloud deck overhead, lit from under by the sunset: what they go dark against when the lens looks up
+            double[] q = frontProj(cam, cx, mid, (fHash(k + 70) - .5) * 1800, gnd + 380 + 220 * fHash(k + 80), (fHash(k + 90) - .5) * 1800);
+            if (q[2] < 50) continue;
+            double kq = ZONE_F * fz / q[2];
+            c.fill(ThreatCanvas.circle(q[0], q[1], 150 * kq, 34 * kq), k % 3 != 0 ? 0xB0503A : 0xD07048, .28f);
+            c.fill(ThreatCanvas.circle(q[0] + 30 * kq, q[1] - 6 * kq, 90 * kq, 16 * kq), 0xE8905A, .16f);
+        }
+        // the far hills and the nearer treeline, both rings fixed in the world so the pan slides them past
+        double[][] rings = {{2800, 30, 40, 3, 0x2A1820}, {700, 4, 10, 2.4, 0x160E12}};
+        for (double[] rg : rings) {
+            double R = rg[0], base = rg[1], amp2 = rg[2], st = rg[3];
+            int k0 = (int) Math.floor((cam[3] - 100) / st), k1 = (int) Math.ceil((cam[3] + 100) / st), n = 0;
+            double[] ridge = new double[2 * (k1 - k0 + 3)];
+            for (int k = k0; k <= k1; k++) {
+                double a = Math.toRadians(k * st), ht = base + amp2 * (.5 * fHash(Math.round(k * 7 + R)) + .5 * Math.abs(Math.sin(k * .37 + R))) + (R < 1000 && Math.floorMod(k, 3) == 0 ? 5 * fHash(k) : 0);
+                double[] q = frontProj(cam, cx, mid, Math.sin(a) * R, gnd + ht, Math.cos(a) * R);
+                if (q[2] > 0) { ridge[n++] = q[0]; ridge[n++] = q[1]; }
+            }
+            if (n > 4) { ridge[n++] = cx + 700; ridge[n++] = hzS + 60; ridge[n++] = cx - 700; ridge[n++] = hzS + 60; c.fill(java.util.Arrays.copyOf(ridge, n), (int) rg[4], 1f); }
+        }
+        // the front line: smoke columns lit from below where it burns, a gun flash now and then
+        for (double[] sm : FRONT_SMOKE) {
+            double a = Math.toRadians(sm[0]), bx = Math.sin(a) * sm[1], bz = Math.cos(a) * sm[1], phs = sm[2];
+            double[] q0 = frontProj(cam, cx, mid, bx, gnd + 20, bz);
+            if (q0[2] < 0) continue;
+            double kq = ZONE_F * fz / q0[2];
+            c.fill(ThreatCanvas.circle(q0[0], q0[1], 28 * kq, 6 * kq), 0xFF7A30, (float) (.35 + .15 * Math.sin(t * 5 + phs * 9)));
+            for (int k = 0; k < 26; k++) {
+                double u = (t * .04 + k / 26.0 + phs) % 1, j = fHash(k + phs * 50) - .5;
+                double[] q = frontProj(cam, cx, mid, bx + 220 * u * u + 40 * j * u, gnd + 18 + 540 * Math.pow(u, 1.3), bz + 30 * j);
+                double r = (34 + 100 * u) * kq;
+                c.fill(ThreatCanvas.circle(q[0], q[1], r, r), mix(0x6A3226, 0x1E1418, Math.min(1, u * 1.4)), (float) (.2 * (1 - u * .8)));
+            }
+            double fl = Math.pow(Math.max(0, Math.sin(t * 2.3 + phs * 20)), 30);
+            if (fl > .02) {
+                c.fill(ThreatCanvas.circle(q0[0], q0[1] + 2 * kq, 26 * kq, 9 * kq), 0xFFB060, (float) (.35 * fl));
+                double r = Math.max(.6, 4 * kq);
+                c.fill(ThreatCanvas.circle(q0[0], q0[1] + 2 * kq, r, r), 0xFFF0C0, (float) fl);
+            }
+        }
+        // the ground falling away from the horizon, the sun's light lying along it
+        vgrad(c, cx - 270, hzS, 540, 90, FRONT_GROUND);
+        c.fill(rect(cx - 270, hzS + 90, 540, 310), FRONT_GROUND[1], 1f);
+        if (sunUp) c.fill(ThreatCanvas.circle(sun[0], hzS + 2, 160, 3), 0xFF8A40, .2f);
+        // the downwash: where the lead's rotor presses the grass flat and lifts the dust
+        double wa = Math.max(0, 1 - (lead[1] - gnd - 4) / 12);
+        if (wa > 0) for (int i = 0; i < 26; i++) {   // a ring of dust rolling out under it
+            double u = (t * 1.3 + i / 26.0) % 1, ang = i * 2.4, r = 3 + 18 * u;
+            double[] q = frontProj(cam, cx, mid, lead[0] + Math.cos(ang) * r, gnd + .4 + 1.6 * u, lead[2] + Math.sin(ang) * r);
+            if (q[2] < 1) continue;
+            double kq = ZONE_F * fz / q[2];
+            c.fill(ThreatCanvas.circle(q[0], q[1], (1.4 + 4.5 * u) * kq, (.7 + 2 * u) * kq), u < .3 ? 0xA06A4A : 0x6A4A3E, (float) (.14 * wa * (1 - u)));
+        }
+        // the grass and stones around the lens: the parallax, and what the downwash flattens
+        for (int i = 0; i < 170; i++) {
+            double gx = (fHash(i) - .5) * 160, gz = (fHash(i + 400) - .5) * 160;
+            double[] q = frontProj(cam, cx, mid, gx, gnd, gz);
+            if (q[2] < 9 * fz) continue;   // nearer, the long lens blows a tuft up into a pole
+            double k = ZONE_F * fz / q[2], dx = gx - lead[0], dz = gz - lead[2], dd = Math.hypot(dx, dz) + .5, bk = wa * Math.max(0, 1 - dd / 26), bx = dx / dd * bk, bz = dz / dd * bk;
+            if (i % 9 == 0) c.fill(ThreatCanvas.circle(q[0], q[1], .3 * k, .1 * k), 0x1C1418, .9f);   // a stone
+            else for (int b2 = -1; b2 <= 1; b2++) {
+                double[] tip = frontProj(cam, cx, mid, gx + b2 * .12 + bx * .5 + .04 * Math.sin(t * 2 + i), gnd + .35 * (1 - .7 * Math.hypot(bx, bz)), gz + bz * .5);
+                c.line(q[0] + b2 * .06 * k, q[1], tip[0], tip[1], Math.max(.3, .03 * k), 0x1A1216, .85f);
+            }
+        }
+        // the four, far to near; the flares' trails behind them, their burning heads over them
+        frontFlares(c, t, cam, cx, mid, false);
+        double[][] helis = new double[4][];
+        for (int i = 0; i < 4; i++) helis[i] = frontPose(t, i);
+        for (int i = 1; i < 4; i++) for (int j = i; j > 0 && frontProj(cam, cx, mid, helis[j][0], helis[j][1], helis[j][2])[2] > frontProj(cam, cx, mid, helis[j - 1][0], helis[j - 1][1], helis[j - 1][2])[2]; j--) { double[] sw = helis[j]; helis[j] = helis[j - 1]; helis[j - 1] = sw; }
+        for (double[] hp : helis) {
+            double d = frontProj(cam, cx, mid, hp[0], hp[1], hp[2])[2];
+            if (d > 1.5) frontHind(c, hp, t, cam, cx, mid, Math.min(.75, Math.max(0, (d - 60) / 500)));
+        }
+        frontFlares(c, t, cam, cx, mid, true);
+        // the tall grass right at the lens, thrashing in the downwash (not on the long lens: there it reads as poles)
+        if (fz <= 1.2) for (int i = 0; i < 22; i++) {
+            double a = Math.toRadians(-75 + 150 * fHash(i + 900)), r = 1.6 + 3 * fHash(i + 950), gx = Math.sin(a) * r, gz = Math.cos(a) * r;
+            double[] q = frontProj(cam, cx, mid, gx, gnd, gz);
+            if (q[2] < .6) continue;
+            double dx = gx - lead[0], dz = gz - lead[2], dd = Math.hypot(dx, dz) + .5, bk = wa * Math.max(0, 1 - dd / 26), bx = dx / dd * bk, bz = dz / dd * bk;
+            double thr = wa * pass * Math.sin(t * 31 + i * 1.7) * .25, ht = .55 + .35 * fHash(i), lean = .18 * (fHash(i + 30) - .5);
+            double[] md = frontProj(cam, cx, mid, gx + bx * .5 + thr * .5 + lean * .4, gnd + ht * .55, gz + bz * .5);
+            double[] tip = frontProj(cam, cx, mid, gx + bx * 1.1 + thr + lean + .05 * Math.sin(t * 1.5 + i), gnd + ht * (1 - .5 * Math.hypot(bx, bz)), gz + bz * 1.1);
+            if (tip[1] < mid) continue;
+            double wd = Math.max(.35, .012 * ZONE_F * fz / q[2]);
+            c.fill(new double[]{q[0] - wd, q[1], md[0] - wd * .6, md[1], tip[0], tip[1], md[0] + wd * .6, md[1], q[0] + wd, q[1]}, 0x0E0A0C, .92f);   // a tapered blade
         }
         c.pop();
+        if (sunUp) {   // the sun's streak across the lens
+            c.fill(ThreatCanvas.circle(sun[0] + shx, sun[1] + shy, 170, 1.1), 0xFFB070, .22f);
+            c.fill(ThreatCanvas.circle(sun[0] + shx, sun[1] + shy, 70, .5), 0xFFF0D0, .3f);
+        }
+        c.fill(rect(cx - bw / 2, top, bw, h), 0x2A1410, (float) (.25 * pass));   // the rotor's shadow sweeping the lens
         c.end();
+        double brgD = (Math.toDegrees(Math.atan2(lead[0], lead[2])) + 360) % 360;
+        String brg = String.format(java.util.Locale.ROOT, "%03d", (int) Math.round(brgD) % 360);
+        String rng = dist >= 1000 ? String.format(java.util.Locale.ROOT, "%.1f km", dist / 1000) : Math.round(dist) + " m";
+        if (t > .3) text(g, font, decode("WAVE 01", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
+        if (t > .5) text(g, font, decode("ROTARY  ×4", t - .5, .3), cx - 188 + shx, y + 20 + shy, 6, HOS, al, 0, 1.2);
+        if (t > .7) text(g, font, decode("RANGE  " + rng, t - .7, .3), cx + 104 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
+        if (t > .9) text(g, font, decode("BRG  " + brg, t - .9, .3), cx + 104 + shx, y + 78 + shy, 6, W2, al, 0, 1.2);
+        if (t > 4.4) text(g, font, decode("FRONT  ADVANCING", t - 4.4, .3), cx + 104 + shx, y + 86 + shy, 6, HOS, al, 0, 1.2);
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "ENEMY FRONTLINE ADVANCING", "敌方前线部队开始行动");
         return (int) Math.ceil(y + bh);
+    }
+
+    private static double sq(double v) { return v * v; }
+
+    /** A repeatable 0..1 scatter for the cut's grass, clouds and ridges. */
+    private static double fHash(double k) { double s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+
+    /** The first-wave camera {x, y, z, yaw deg, pitch deg} to {screen x, screen y, depth}; the depth is not clamped (callers cull). cam[5] is the zoom. */
+    private static double[] frontProj(double[] cam, double cx, double cy, double x, double y, double z) {
+        double f = ZONE_F * cam[5], cyw = Math.cos(Math.toRadians(cam[3])), syw = Math.sin(Math.toRadians(cam[3])), cp = Math.cos(Math.toRadians(cam[4])), sp = Math.sin(Math.toRadians(cam[4]));
+        double dx = x - cam[0], dy = y - cam[1], dz = z - cam[2], x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, y1 = dy * cp - z1 * sp, z2 = dy * sp + z1 * cp, zz = Math.max(z2, .3);
+        return new double[]{cx + f * x1 / zz, cy - f * y1 / zz, z2};
+    }
+
+    /** The dolly (Bezier, eased) and where it looks: after the lead, lagging, tight on it as it goes over, the whip carrying on round behind the lens. */
+    private static double[] frontCamAt(double t) {
+        double u = ease(seg(t, 0, FRONT_LEN)), v = 1 - u;
+        double[] b = {v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u}, c = new double[3];
+        for (int k = 0; k < 3; k++) for (int i = 0; i < 4; i++) c[k] += b[i] * FRONT_CAM[i][k];
+        double lag = .5 - .42 * Math.exp(-sq((t - FRONT_PASS) / .45));
+        double[] aim = frontHeli(0, t - lag);
+        double yaw = Math.toDegrees(Math.atan2(aim[0] - c[0], aim[2] - c[2]));
+        double pitch = Math.toDegrees(Math.atan2(aim[1] - c[1], Math.hypot(aim[0] - c[0], aim[2] - c[2])));
+        double zoom = 1 + .7 * (1 - ease(seg(t, .2, 2.5))) + .3 * ease(seg(t, 3.8, FRONT_LEN));   // long lens on the far ones, wide for the pass, closing in again
+        double low = Math.toDegrees(Math.atan(22 / (ZONE_F * zoom)));   // aim so they sit below the title, the horizon low in the frame
+        double cap = Math.toDegrees(Math.atan(34 / (ZONE_F * zoom))) + 22 * Math.exp(-sq((t - FRONT_PASS) / .8));   // keep the horizon in frame, except to look up at the lead going over
+        return new double[]{c[0], c[1], c[2], yaw > 100 ? yaw - 360 : yaw, Math.max(.5, Math.min(cap, pitch + low)), zoom};
+    }
+
+    private static double[] frontSig, frontXs, frontZs, frontHd;
+
+    /** Metres along the route from the pass at tau s from it: 64 m/s, easing to 58 as it goes over. */
+    private static double frontSigma(double tau) {
+        if (frontSig == null) {
+            double[] tab = new double[2401];
+            double hs = 1 / 240.0;
+            for (int i = 1; i <= 2400; i++) { double uu = -5 + i * hs - hs / 2; tab[i] = tab[i - 1] + (64 - 6 * Math.exp(-uu * uu / 2.5)) * hs; }
+            double z = tab[1200];
+            for (int i = 0; i <= 2400; i++) tab[i] -= z;
+            frontSig = tab;
+        }
+        double k = Math.max(0, Math.min(2399.999, (tau + 5) * 240));
+        int i = (int) Math.floor(k);
+        return frontSig[i] + (frontSig[i + 1] - frontSig[i]) * (k - i);
+    }
+
+    private static double frontRamp(double x) { double u = Math.max(0, Math.min(1, x + .5)); return u * u * (3 - 2 * u); }
+
+    private static double frontCurv(double q) {
+        double k = 0;
+        for (double[] tn : FRONT_TURNS) k += tn[2] * frontRamp((q - tn[0]) / 80) * frontRamp((tn[1] - q) / 80);
+        return k;
+    }
+
+    /** The route at sig m from the pass: {x, z, left normal x, z, height over the ground}. The heading is integrated through a curvature that eases in and out (no step: the wingmen would jolt). */
+    private static double[] frontPath(double sig) {
+        int n = 2000;
+        double hs = .5;
+        if (frontXs == null) {
+            double[] xs = new double[2 * n + 1], zs = new double[2 * n + 1], hd = new double[2 * n + 1];
+            xs[n] = FRONT_OVER[0]; zs[n] = FRONT_OVER[1]; hd[n] = Math.atan2(1, FRONT_OVER[2]);
+            for (int dir = 1; dir >= -1; dir -= 2) for (int i = n; i != n + dir * n; i += dir) {
+                double q = (i - n) * hs, m = q + dir * hs / 2, kk = frontCurv(m), hh = hd[i] + dir * hs * kk / 2;
+                hd[i + dir] = hd[i] + dir * hs * kk; xs[i + dir] = xs[i] + dir * hs * Math.cos(hh); zs[i + dir] = zs[i] - dir * hs * Math.sin(hh);
+            }
+            frontXs = xs; frontZs = zs; frontHd = hd;
+        }
+        double f = Math.max(0, Math.min(2 * n - 1e-6, n + sig / hs));
+        int i = (int) Math.floor(f);
+        double u = f - i, x = frontXs[i] + (frontXs[i + 1] - frontXs[i]) * u, z = frontZs[i] + (frontZs[i + 1] - frontZs[i]) * u, h = frontHd[i] + (frontHd[i + 1] - frontHd[i]) * u;
+        double dx = Math.cos(h), dz = -Math.sin(h);
+        double hgt = 6 + 2.5 * Math.exp(-sig * sig / 3600) + .04 * ((sig + Math.hypot(sig, 80)) / 2 - 40);   // nap of the earth, hopping up over the lens, climbing away (smooth: a kink here jolted the wingmen)
+        return new double[]{x, z, dz, -dx, hgt};
+    }
+
+    /** Helicopter i's position at t: its own line (the lead's, set out to the left), so it flies its own way. */
+    private static double[] frontHeli(int i, double t) {
+        double[] wg = FRONT_WING[i], p = frontPath(frontSigma(t - FRONT_PASS - wg[0]));
+        return new double[]{p[0] + p[2] * wg[2], -LOST_CAM + p[4] + wg[1] + .35 * Math.sin(t * 1.4 + wg[3]), p[1] + p[3] * wg[2]};
+    }
+
+    /** {x, y, z, nose x, y, z, rotor axis x, y, z, phase, type}: the attitude follows from its motion - the rotor's pull is gravity plus its acceleration plus drag. */
+    private static double[] frontPose(double t, int i) {
+        double hh = .45, ph = FRONT_WING[i][3];
+        double[] p = frontHeli(i, t), a = frontHeli(i, t - hh), b = frontHeli(i, t + hh), v = new double[3], acc = new double[3];
+        for (int j = 0; j < 3; j++) { v[j] = (b[j] - a[j]) / (2 * hh); acc[j] = (b[j] - 2 * p[j] + a[j]) / (hh * hh); }
+        double vl = Math.max(1e-6, Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+        double[] fv = {v[0] / vl, v[1] / vl, v[2] / vl};
+        double along = fv[0] * acc[0] + fv[1] * acc[1] + fv[2] * acc[2], cut = Math.max(-2, Math.min(2, along)) - along;   // a gentle surge at most
+        double[] up = new double[3];
+        for (int j = 0; j < 3; j++) up[j] = acc[j] + fv[j] * cut + .025 * v[j] + (j == 1 ? 9.8 : 0);   // banks into the turn, noses down to run, flares to slow
+        double[] side = {fv[1] * up[2] - fv[2] * up[1], fv[2] * up[0] - fv[0] * up[2], fv[0] * up[1] - fv[1] * up[0]};
+        double sl = Math.max(1e-6, Math.sqrt(side[0] * side[0] + side[1] * side[1] + side[2] * side[2])), ul = Math.max(1e-6, Math.sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]));
+        double gust = .025 * Math.sin(t * 2.3 + ph * 3) + .015 * Math.sin(t * 5.1 + ph), bob = .02 * Math.sin(t * 1.9 + ph * 2);   // a little rough air
+        for (int j = 0; j < 3; j++) up[j] = up[j] / ul + side[j] / sl * gust + fv[j] * bob;
+        double ul2 = Math.max(1e-6, Math.sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]));
+        for (int j = 0; j < 3; j++) up[j] /= ul2;
+        double dv = fv[0] * up[0] + fv[1] * up[1] + fv[2] * up[2];
+        double[] f0 = {fv[0] - up[0] * dv, fv[1] - up[1] * dv, fv[2] - up[2] * dv};
+        double fl = Math.max(1e-6, Math.sqrt(f0[0] * f0[0] + f0[1] * f0[1] + f0[2] * f0[2]));
+        return new double[]{p[0], p[1], p[2], f0[0] / fl, f0[1] / fl, f0[2] / fl, up[0], up[1], up[2], ph, FRONT_WING[i][4]};
+    }
+
+    /** The salvoes: each flare kicked out sideways and back, dragging to a stop and sinking; the smoke trail behind it, or (glow) its burning head. */
+    private static void frontFlares(ThreatCanvas c, double t, double[] cam, double cx, double cy, boolean glow) {
+        for (double[] sv : FRONT_FLARES) for (int k = 0; k < 6; k++) {
+            int i = (int) sv[0];
+            double tr = sv[1] + .13 * (k / 2), tau = t - tr;
+            if (tau <= 0 || tau > 3) continue;
+            double sb = k % 2 == 1 ? 1 : -1;
+            double[] ps = frontPose(tr, i), a = frontHeli(i, tr - .05), b = frontHeli(i, tr + .05);
+            double[] f = {ps[3], ps[4], ps[5]}, up = {ps[6], ps[7], ps[8]}, s = {f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]};
+            double kick = 16 + 4 * fHash(k + i * 7);
+            double[] p0 = new double[3], v0 = new double[3];
+            for (int j = 0; j < 3; j++) { p0[j] = ps[j] - f[j] * 2.5 - up[j] * .6 + s[j] * sb * .9; v0[j] = (b[j] - a[j]) / .1 - f[j] * 8 + s[j] * sb * kick - up[j] * 3; }
+            if (!glow) {   // the trail: thickening, greying, fading back toward the release; right at the lens it would smear the frame
+                double[] prev = null;
+                for (int j = 0; j <= 12; j++) {
+                    double u = Math.max(0, tau - j * .09), e = (1 - Math.exp(-1.6 * u)) / 1.6;
+                    double[] q = frontProj(cam, cx, cy, p0[0] + v0[0] * e, p0[1] + v0[1] * e - 2.4 * u * u, p0[2] + v0[2] * e);
+                    if (q[2] < 12) { prev = null; continue; }
+                    if (prev != null) c.line(prev[0], prev[1], q[0], q[1], Math.min(2.5, Math.max(.5, (.25 + .05 * j) * ZONE_F * cam[5] / q[2])), 0xD8C8B8, (float) (.35 * (1 - j / 13.0)));
+                    prev = q;
+                    if (u == 0) break;
+                }
+                continue;
+            }
+            double e = (1 - Math.exp(-1.6 * tau)) / 1.6, burn = Math.max(0, 1 - Math.max(0, tau - 2.1) / .9), fl = .75 + .25 * Math.sin(t * 47 + k * 2.3);
+            double[] q = frontProj(cam, cx, cy, p0[0] + v0[0] * e, p0[1] + v0[1] * e - 2.4 * tau * tau, p0[2] + v0[2] * e);
+            if (q[2] < 3 || burn <= 0) continue;
+            double r = Math.min(2.2, Math.max(.7, .35 * ZONE_F * cam[5] / q[2]));
+            c.fill(ThreatCanvas.circle(q[0], q[1], r * 5, r * 5), 0xFFB050, (float) (.16 * burn * fl));
+            c.fill(ThreatCanvas.circle(q[0], q[1], r * 2, r * 2), 0xFFD890, (float) (.45 * burn * fl));
+            c.fill(ThreatCanvas.circle(q[0], q[1], r, r), 0xFFFBE8, (float) burn);
+        }
+    }
+
+    /** A point of the helicopter hp (frontPose) in its own frame (a along the nose, b to the side, c up), projected. */
+    private static double[] frontPt(double[] hp, double[] s, double a, double b, double cc, double[] cam, double cx, double cy) {
+        return frontProj(cam, cx, cy, hp[0] + hp[3] * a + s[0] * b + hp[6] * cc, hp[1] + hp[4] * a + s[1] * b + hp[7] * cc, hp[2] + hp[5] * a + s[2] * b + hp[8] * cc);
+    }
+
+    /** A section ring of the helicopter: 14 points {x0, y0, x1, y1, ...}. */
+    private static double[] frontRing(double[] hp, double[] s, double a, double rb, double rc, double cc, double bb, double[] cam, double cx, double cy) {
+        double[] o = new double[28];
+        for (int k = 0; k < 14; k++) {
+            double q = k / 14.0 * Math.PI * 2;
+            double[] p = frontPt(hp, s, a, bb + rb * Math.cos(q), cc + rc * Math.sin(q), cam, cx, cy);
+            o[2 * k] = p[0]; o[2 * k + 1] = p[1];
+        }
+        return o;
+    }
+
+    /** Convex hull (monotone chain) of points {x0, y0, x1, y1, ...}. */
+    private static double[] frontHull(double[] pts) {
+        int n = pts.length / 2;
+        int[] idx = new int[n];   // insertion sort by x, then y (a handful of points; no comparator class on the render path)
+        for (int i = 0; i < n; i++) {
+            int j = i;
+            while (j > 0 && (pts[2 * idx[j - 1]] > pts[2 * i] || pts[2 * idx[j - 1]] == pts[2 * i] && pts[2 * idx[j - 1] + 1] > pts[2 * i + 1])) { idx[j] = idx[j - 1]; j--; }
+            idx[j] = i;
+        }
+        int[] hull = new int[2 * n];
+        int m = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            int start = m;
+            for (int j = 0; j < n; j++) {
+                int v = idx[pass == 0 ? j : n - 1 - j];
+                while (m - start >= 2) {
+                    int o = hull[m - 2], a = hull[m - 1];
+                    double cr = (pts[2 * a] - pts[2 * o]) * (pts[2 * v + 1] - pts[2 * o + 1]) - (pts[2 * a + 1] - pts[2 * o + 1]) * (pts[2 * v] - pts[2 * o]);
+                    if (cr > 0) break;
+                    m--;
+                }
+                hull[m++] = v;
+            }
+            m--;   // the last point starts the other chain
+        }
+        double[] out = new double[2 * m];
+        for (int i = 0; i < m; i++) { out[2 * i] = pts[2 * hull[i]]; out[2 * i + 1] = pts[2 * hull[i] + 1]; }
+        return out;
+    }
+
+    /** The sections' radii {across, up, centre height} at a for tube profile id. */
+    private static double[] frontProf(int id, double a) {
+        switch (id) {
+            case 0: return new double[]{.26, .26, -.85};   // Mi-24 rocket pod
+            case 1: return new double[]{.42, .42, 1.45};   // Mi-24 engine
+            case 2: case 3: {   // Mi-24 cabin, boom, nose (3: its upper flanks)
+                double[] r;
+                if (a > 6.6) { double e = Math.sqrt(Math.max(.05, 1 - sq((a - 6.6) / 2.1))); r = new double[]{.55 * e, .7 * e, -.2}; }
+                else if (a > -1.6) r = new double[]{1.05, 1.15, 0};
+                else if (a > -3.4) r = new double[]{1.05 - .32 * (-1.6 - a), 1.15 - .3 * (-1.6 - a), .1 * (-1.6 - a)};
+                else r = new double[]{Math.max(.24, .48 - .045 * (-3.4 - a)), Math.max(.28, .6 - .05 * (-3.4 - a)), .18 + .04 * (-3.4 - a)};
+                return id == 2 ? r : new double[]{r[0] * .92, r[1] * .55, r[2] + r[1] * .4};
+            }
+            case 4: return new double[]{.75, .55, 1.25};   // Mi-24 gearbox fairing
+            case 5: return new double[]{.44, .44, -.5};   // Mi-8 fuel tank
+            case 6: case 7: {   // Mi-8 cabin and nose (7: its upper flanks)
+                double[] r;
+                if (a > 5) r = new double[]{1.2 * Math.sqrt(Math.max(.06, 1 - sq((a - 5) / 2.3))), 1.3 * Math.sqrt(Math.max(.06, 1 - sq((a - 5) / 2.6))), -.1};
+                else if (a > -3) r = new double[]{1.2, 1.35, .1};
+                else r = new double[]{1.2 - .14 * (-3 - a), 1.35 - .16 * (-3 - a), .1 + .2 * (-3 - a)};
+                return id == 6 ? r : new double[]{r[0] * .9, r[1] * .5, r[2] + r[1] * .42};
+            }
+            case 8: return new double[]{Math.max(.26, .62 + .045 * (a + 4.6)), Math.max(.3, .7 + .05 * (a + 4.6)), .9 + .06 * (-4.6 - a)};   // Mi-8 tail boom
+            default: return new double[]{1.0, .55, 1.75 - (a < -.6 ? .15 * (-.6 - a) : 0)};   // Mi-8 engine cowling
+        }
+    }
+
+    /** A tube along a from a0 to a1 in n sections: the hull of each pair of neighbouring rings (smooth up close, no ring seams). */
+    private static void frontTube(List<double[]> parts, List<Integer> cols, int col, int id, double a0, double a1, int n, double bb, double[] hp, double[] s, double[] cam, double cx, double cy) {
+        double[] prev = null;
+        for (int i = 0; i <= n; i++) {
+            double a = a0 + (a1 - a0) * i / n;
+            double[] pr = frontProf(id, a), ring = frontRing(hp, s, a, pr[0], pr[1], pr[2], bb, cam, cx, cy);
+            if (prev != null) {
+                double[] both = new double[prev.length + ring.length];
+                System.arraycopy(prev, 0, both, 0, prev.length); System.arraycopy(ring, 0, both, prev.length, ring.length);
+                parts.add(frontHull(both)); cols.add(col);
+            }
+            prev = ring;
+        }
+    }
+
+    private static double[] frontFlat(double[] hp, double[] s, double[][] local, double[] cam, double cx, double cy) {
+        double[] o = new double[2 * local.length];
+        for (int k = 0; k < local.length; k++) { double[] q = frontPt(hp, s, local[k][0], local[k][1], local[k][2], cam, cx, cy); o[2 * k] = q[0]; o[2 * k + 1] = q[1]; }
+        return o;
+    }
+
+    /**
+     * A Mi-24 (or the Mi-8 trailing them) in true perspective, backlit by the dusk and hazed with distance: the rotor disc
+     * and blades (under the rest seen from above, over it from below), the tail rotor on its side, the far stub wing and
+     * pods, engines, cabin and boom with its lit upper flanks, fin and tailplane, the stepped canopies, the near side; the
+     * dusk on the upper edges, the hot exhausts, the belly beacon.
+     */
+    private static void frontHind(ThreatCanvas c, double[] hp, double t, double[] cam, double cx, double cy, double haze) {
+        double[] s = {hp[4] * hp[8] - hp[5] * hp[7], hp[5] * hp[6] - hp[3] * hp[8], hp[3] * hp[7] - hp[4] * hp[6]};
+        double[] c0 = frontPt(hp, s, 0, 0, 0, cam, cx, cy);
+        if (c0[2] < 1) return;
+        double kz = ZONE_F * cam[5] / c0[2], ph = hp[9];
+        boolean hip = hp[10] > .5;
+        double near = Math.signum(s[0] * (cam[0] - hp[0]) + s[1] * (cam[1] - hp[1]) + s[2] * (cam[2] - hp[2]));
+        if (near == 0) near = 1;
+        boolean above = hp[6] * (cam[0] - hp[0]) + hp[7] * (cam[1] - hp[1]) + hp[8] * (cam[2] - hp[2]) > 0;
+        double far = -near, rr = hip ? 10.6 : 8.6;
+        double[] tr = hip ? new double[]{-12.4, -.6, 2.7, 1.95} : new double[]{-9.6, -.55, 2.1, 1.9}, hub = hip ? new double[]{.2, 0, 3.1} : new double[]{.4, 0, 2.5};
+        if (above) frontRotor(c, hp, s, hub, rr, hip ? 18 : 20.5, t, ph, kz, haze, cam, cx, cy);
+        if (near > 0) frontTailRotor(c, hp, s, tr, t, kz, haze, cam, cx, cy);
+        List<double[]> parts = new ArrayList<>();
+        List<Integer> cols = new ArrayList<>();
+        if (hip) {
+            frontTube(parts, cols, 0x2A2624, 5, 2.6, -1.2, 2, 1.45 * far, hp, s, cam, cx, cy);   // the far fuel tank
+            frontTube(parts, cols, 0x2C2826, 6, -5.2, 7.1, 16, 0, hp, s, cam, cx, cy);   // the cabin and nose
+            frontTube(parts, cols, 0x3A3330, 7, -5.2, 7.1, 16, 0, hp, s, cam, cx, cy);   // its upper flanks
+            frontTube(parts, cols, 0x2A2624, 8, -4.6, -12.8, 8, 0, hp, s, cam, cx, cy);   // the tail boom
+            parts.add(frontFlat(hp, s, new double[][]{{-11.6, 0, 1.2}, {-12.6, 0, 3.4}, {-13.4, 0, 3.4}, {-13, 0, 1.1}}, cam, cx, cy)); cols.add(0x2A2624);   // the fin
+            for (int sb = -1; sb <= 1; sb += 2) { parts.add(frontFlat(hp, s, new double[][]{{-10.4, .2 * sb, 1.3}, {-10.8, 1.5 * sb, 1.3}, {-11.3, 1.5 * sb, 1.3}, {-11.1, .2 * sb, 1.3}}, cam, cx, cy)); cols.add(0x2A2624); }
+            frontTube(parts, cols, 0x332E2B, 9, 4.2, -1.4, 4, 0, hp, s, cam, cx, cy);   // the engine cowling
+            for (int i = 0; i <= 3; i++) { double a = 6.6 - i * .4; parts.add(frontRing(hp, s, a, .95 - .05 * i, .5, .55, 0, cam, cx, cy)); cols.add(0x3A4048); }   // the glazed nose
+            frontTube(parts, cols, 0x332E2B, 5, 2.6, -1.2, 2, 1.45 * near, hp, s, cam, cx, cy);   // the near fuel tank
+            for (double a : new double[]{3.2, 1.6, 0, -1.6}) { parts.add(frontFlat(hp, s, new double[][]{{a, 1.22 * near, .3}, {a + .55, 1.22 * near, .3}, {a + .55, 1.22 * near, .8}, {a, 1.22 * near, .8}}, cam, cx, cy)); cols.add(0x1C2228); }   // cabin windows
+        } else {
+            double[][] wingF = {{1.6, .9 * far, .15}, {.1, 3.4 * far, -.45}, {-.9, 3.4 * far, -.45}, {-.6, .9 * far, .15}}, wingN = {{1.6, .9 * near, .15}, {.1, 3.4 * near, -.45}, {-.9, 3.4 * near, -.45}, {-.6, .9 * near, .15}};
+            parts.add(frontFlat(hp, s, wingF, cam, cx, cy)); cols.add(0x25211F);   // the far stub wing and its rocket pods
+            frontTube(parts, cols, 0x1F1B1A, 0, 1.3, -.8, 2, 2.3 * far, hp, s, cam, cx, cy);
+            frontTube(parts, cols, 0x1F1B1A, 0, 1.3, -.8, 2, 3.05 * far, hp, s, cam, cx, cy);
+            frontTube(parts, cols, 0x2C2826, 1, 3.4, .2, 3, -.62 * near, hp, s, cam, cx, cy);   // the far engine
+            frontTube(parts, cols, 0x2A2624, 2, -9.2, 8.6, 20, 0, hp, s, cam, cx, cy);   // the cabin, the tapering boom, the nose
+            frontTube(parts, cols, 0x3A3330, 3, -9.2, 8.6, 20, 0, hp, s, cam, cx, cy);   // its upper flanks catching the sky
+            parts.add(frontFlat(hp, s, new double[][]{{-8.4, 0, .5}, {-9.9, 0, 3.1}, {-10.6, 0, 3.1}, {-9.6, 0, .4}}, cam, cx, cy)); cols.add(0x2A2624);   // the fin
+            for (int sb = -1; sb <= 1; sb += 2) { parts.add(frontFlat(hp, s, new double[][]{{-7.4, .2 * sb, .4}, {-7.9, 1.6 * sb, .5}, {-8.4, 1.6 * sb, .5}, {-8.2, .2 * sb, .4}}, cam, cx, cy)); cols.add(0x2A2624); }   // the tailplane
+            frontTube(parts, cols, 0x332E2B, 4, 1.8, -1.2, 2, 0, hp, s, cam, cx, cy);   // the gearbox fairing
+            for (int i = 0; i <= 3; i++) { double a = 7.3 - i * .35; parts.add(frontRing(hp, s, a, .5 - .05 * i, .45, .55 - .05 * i, 0, cam, cx, cy)); cols.add(0x3A4048); }   // the gunner's bubble
+            for (int i = 0; i <= 4; i++) { double a = 5.6 - i * .35; parts.add(frontRing(hp, s, a, .55, .5, 1.05, 0, cam, cx, cy)); cols.add(0x3A4048); }   // the pilot's, stepped up behind
+            frontTube(parts, cols, 0x332E2B, 1, 3.4, .2, 3, .62 * near, hp, s, cam, cx, cy);   // the near engine
+            parts.add(frontFlat(hp, s, wingN, cam, cx, cy)); cols.add(0x2C2826);   // the near stub wing and pods
+            frontTube(parts, cols, 0x24201E, 0, 1.3, -.8, 2, 2.3 * near, hp, s, cam, cx, cy);
+            frontTube(parts, cols, 0x24201E, 0, 1.3, -.8, 2, 3.05 * near, hp, s, cam, cx, cy);
+        }
+        c.push(); c.translate(0, -Math.max(.4, .05 * kz));
+        for (double[] p : parts) c.fill(p, mix(0xE08A50, 0x6A4A52, haze), .35f);   // the dusk on its upper edges
+        c.pop();
+        for (int i = 0; i < parts.size(); i++) c.fill(parts.get(i), mix(cols.get(i), 0x6A4A52, haze), 1f);
+        if (hip) {
+            double[][] wheels = {{5, 0}, {-1, 1.7}, {-1, -1.7}};
+            for (double[] wh : wheels) { double[] q = frontPt(hp, s, wh[0], wh[1], -1.55, cam, cx, cy); double r = Math.max(.4, .38 * kz); c.fill(ThreatCanvas.circle(q[0], q[1], r, r), mix(0x141113, 0x6A4A52, haze), 1f); }   // fixed wheels
+        } else {
+            double[] q = frontPt(hp, s, 8.1, 0, -.75, cam, cx, cy);
+            double r = Math.max(.4, .28 * kz);
+            c.fill(ThreatCanvas.circle(q[0], q[1], r, r), mix(0x141113, 0x6A4A52, haze), 1f);   // the chin turret
+        }
+        for (int sb = -1; sb <= 1; sb += 2) {   // the engines' hot exhausts
+            double[] e = hip ? frontPt(hp, s, -1.3, .55 * sb, 1.75, cam, cx, cy) : frontPt(hp, s, .1, .62 * sb, 1.45, cam, cx, cy);
+            double r1 = Math.max(.5, .38 * kz), r2 = Math.max(.3, .18 * kz);
+            c.fill(ThreatCanvas.circle(e[0], e[1], r1, r1), 0xFF8A40, (float) (.25 * (1 - haze)));
+            c.fill(ThreatCanvas.circle(e[0], e[1], r2, r2), 0xFFC070, (float) (.6 * (1 - haze)));
+        }
+        if (Math.floorMod((int) Math.floor(t * 1.6 + ph), 2) == 0) {   // the belly beacon
+            double[] q = hip ? frontPt(hp, s, -2, 0, -1.4, cam, cx, cy) : frontPt(hp, s, -1, 0, -1.1, cam, cx, cy);
+            double r1 = Math.max(1.4, .55 * kz), r2 = Math.max(.6, .2 * kz);
+            c.fill(ThreatCanvas.circle(q[0], q[1], r1, r1), 0xFF3A2A, .2f);
+            c.fill(ThreatCanvas.circle(q[0], q[1], r2, r2), 0xFF5A4A, .95f);
+        }
+        if (near < 0) frontTailRotor(c, hp, s, tr, t, kz, haze, cam, cx, cy);
+        if (!above) frontRotor(c, hp, s, hub, rr, hip ? 18 : 20.5, t, ph, kz, haze, cam, cx, cy);
+    }
+
+    /** Five blades and the disc they blur into, the mast; ghosts trail each blade. */
+    private static void frontRotor(ThreatCanvas c, double[] hp, double[] s, double[] hub, double rr, double spin, double t, double ph, double kz, double haze, double[] cam, double cx, double cy) {
+        double[] disc = new double[60];
+        for (int k = 0; k < 30; k++) {
+            double q = k / 30.0 * Math.PI * 2;
+            double[] p = frontPt(hp, s, hub[0] + rr * Math.cos(q), rr * Math.sin(q), hub[2] + .35 * Math.cos(q), cam, cx, cy);
+            disc[2 * k] = p[0]; disc[2 * k + 1] = p[1];
+        }
+        c.fill(disc, mix(0x2A2426, 0x6A4A52, haze), .14f);
+        c.stroke(disc, true, .4, mix(0x3A3034, 0x6A4A52, haze), .22f);
+        double[] hq = frontPt(hp, s, hub[0], hub[1], hub[2], cam, cx, cy);
+        int bl = mix(0x151214, 0x6A4A52, haze);
+        float[] ghost = {.75f, .32f, .16f, .07f};
+        for (int k = 0; k < 5; k++) for (int gk = 0; gk < 4; gk++) {
+            double q = t * spin + ph + k / 5.0 * Math.PI * 2 - gk * .09;
+            double[] p = frontPt(hp, s, hub[0] + rr * Math.cos(q), rr * Math.sin(q), hub[2] + .35 * Math.cos(q), cam, cx, cy);
+            c.line(hq[0], hq[1], p[0], p[1], Math.max(.4, .32 * kz), bl, ghost[gk]);
+        }
+        double r = Math.max(.4, .3 * kz);
+        c.fill(ThreatCanvas.circle(hq[0], hq[1], r, r), bl, 1f);
+    }
+
+    /** The tail rotor {a, b, c, radius} on its side of the boom: a disc and three blades. */
+    private static void frontTailRotor(ThreatCanvas c, double[] hp, double[] s, double[] tr, double t, double kz, double haze, double[] cam, double cx, double cy) {
+        double[] o = new double[32];
+        for (int k = 0; k < 16; k++) {
+            double q = k / 16.0 * Math.PI * 2;
+            double[] p = frontPt(hp, s, tr[0] + tr[3] * Math.cos(q), tr[1], tr[2] + tr[3] * Math.sin(q), cam, cx, cy);
+            o[2 * k] = p[0]; o[2 * k + 1] = p[1];
+        }
+        c.fill(o, mix(0x2A2426, 0x6A4A52, haze), .18f);
+        double[] c0 = frontPt(hp, s, tr[0], tr[1], tr[2], cam, cx, cy);
+        for (int k = 0; k < 3; k++) {
+            double q = t * 37 + k * 2.09;
+            double[] p = frontPt(hp, s, tr[0] + tr[3] * Math.cos(q), tr[1], tr[2] + tr[3] * Math.sin(q), cam, cx, cy);
+            c.line(c0[0], c0[1], p[0], p[1], Math.max(.3, .18 * kz), mix(0x151214, 0x6A4A52, haze), .6f);
+        }
     }
 
     /** Strike cut-in; returns its bottom edge while shown. */
@@ -3375,18 +3849,6 @@ public final class ContestHud {
     }
 
     /** One hill layer across the band, shifted by the camera pan times depth d. */
-    static void hills(ThreatCanvas c, double cx, double pan, double base, double d, double step, double amp, double seed, int col, float al) {
-        int k1 = (int) Math.ceil(640 / step) + 2, n = k1 + 3;
-        double[] p = new double[2 * (n + 2)];
-        p[0] = cx - 320 - 2 * step + pan * d; p[1] = base + 30;
-        for (int k = -2; k <= k1; k++) {
-            int i = 2 * (k + 3);
-            p[i] = cx - 320 + k * step + pan * d;
-            p[i + 1] = base - 2 - amp * (.55 * Math.abs(Math.sin(k * 1.7 + seed)) + .45 * (.5 + .5 * Math.sin(k * .6 + seed * 2)));
-        }
-        p[2 * (n + 1)] = cx - 320 + k1 * step + pan * d; p[2 * (n + 1) + 1] = base + 30;
-        c.fill(p, col, al);
-    }
 
     static int sky(int[] pal, double v) {
         double p = v * (pal.length - 1);
@@ -3401,21 +3863,6 @@ public final class ContestHud {
         return (r << 16) | (g << 8) | bl;
     }
 
-    /** Side-view helicopter, nose +x, backlit: an orange rim on the upper edges, then the dark body; flickering rotor blur. */
-    private static void sideHeli(ThreatCanvas c, double t, int col, int rim, float al, double phase) {
-        c.push();
-        c.translate(0, -.8);
-        for (String d : SIDE_HELI) for (double[] part : ThreatPath.of(d).parts) c.fill(part, rim, al * .85f);
-        c.pop();
-        for (String d : SIDE_HELI) for (double[] part : ThreatPath.of(d).parts) c.fill(part, col, al);
-        c.line(0, 3, -1, 6, .9, col, al);
-        c.line(14, 2.5, 15, 6, .9, col, al);
-        c.line(-4, 6, 19, 6, .9, col, al);
-        double L = 25 * (.3 + .7 * Math.abs(Math.cos(t * 31 + phase)));
-        c.line(6 - 26, -8.9, 6 + 26, -8.9, .7, col, al * .25f);
-        c.line(6 - L, -8.9, 6 + L, -8.9, 1.1, col, al);
-        c.stroke(ThreatCanvas.circle(-25, -6.6, 4, 4), true, .5, col, al * .35f);
-    }
 
     /** H3. */
     private static void slots(GuiGraphics g, Font font, double now, int w, float minPx) {
