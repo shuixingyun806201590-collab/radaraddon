@@ -33,6 +33,8 @@ public final class CampaignNode {
     public boolean depot(){return type.equals("DEPOT");}
     /** 被核弹摧毁（CampaignNuke）：不成为据点、不就地修复或夺回；常规换址重建时清除。 */
     public boolean nuked;
+    /** 核打击锁定到这个时刻（用户 10-26）：节点原地留守，重型武器不修，见 CampaignNuke.holds/heavy。存档可选键 heavyLock。 */
+    public long heavyLockUntil;
     /** 据点失守后节点原址修复：到这个时刻前固定部件不受任何伤害（用户 10-23，CampaignCombat.damage）。 */
     public long invulnUntil;
     public boolean coastal(){return type.equals("COASTAL");}
@@ -42,10 +44,10 @@ public final class CampaignNode {
     public CompoundTag save(){CompoundTag t=new CompoundTag();t.putInt("id",id);t.putInt("faction",faction);t.putInt("reserve",reserve);CampaignUnit.vector(t,"p",pos);
         t.putBoolean("placing",placing);t.putBoolean("placed",placed);t.putBoolean("disabled",disabled);t.putLong("patrol",nextPatrol);t.putLong("recovery",recoverAt);t.putLong("battle",battleStart);t.putLong("combat",lastCombat);
         t.putLong("nextReinforcement",nextReinforcement);t.putLong("cooldown",cooldownUntil);t.putInt("budget",reinforcementBudget);t.putInt("dispatched",dispatched);if(inTransit!=null)t.putUUID("transit",inTransit);t.putString("diagnostic",diagnostic);
-        t.putString("type",type);t.putBoolean("nuked",nuked);t.putLong("invuln",invulnUntil);t.putInt("zone",zone);t.putLong("restock",nextRestock);if(strikeHostile!=null)t.putUUID("strikeHostile",strikeHostile);CampaignUnit.vector(t,"sp",strikePos);t.putLong("strikeSeen",strikeSeen);
+        t.putString("type",type);t.putBoolean("nuked",nuked);if(heavyLockUntil>0)t.putLong("heavyLock",heavyLockUntil);t.putLong("invuln",invulnUntil);t.putInt("zone",zone);t.putLong("restock",nextRestock);if(strikeHostile!=null)t.putUUID("strikeHostile",strikeHostile);CampaignUnit.vector(t,"sp",strikePos);t.putLong("strikeSeen",strikeSeen);
         ListTag bs=new ListTag();blocks.forEach((p,u)->{CompoundTag b=new CompoundTag();b.putLong("p",p.asLong());b.putUUID("u",u);bs.add(b);});t.put("blocks",bs);return t;}
     public static CampaignNode load(CompoundTag t){CampaignNode n=new CampaignNode();n.id=t.getInt("id");n.faction=t.getInt("faction");n.reserve=t.getInt("reserve");n.pos=CampaignUnit.vector(t,"p");
         n.placing=t.getBoolean("placing");n.placed=t.getBoolean("placed");n.disabled=t.getBoolean("disabled");n.nextPatrol=t.getLong("patrol");n.recoverAt=t.getLong("recovery");n.battleStart=t.getLong("battle");n.lastCombat=t.getLong("combat");n.nextReinforcement=t.getLong("nextReinforcement");n.cooldownUntil=t.getLong("cooldown");n.reinforcementBudget=t.getInt("budget");n.dispatched=t.getInt("dispatched");if(t.hasUUID("transit"))n.inTransit=t.getUUID("transit");n.diagnostic=t.getString("diagnostic");
-        n.type=t.contains("type")?t.getString("type"):"PAC";n.nuked=t.getBoolean("nuked");n.invulnUntil=t.getLong("invuln");n.zone=t.contains("zone")&&t.getInt("zone")!=-1?t.getInt("zone"):n.id/3;n.nextRestock=t.getLong("restock");if(t.hasUUID("strikeHostile"))n.strikeHostile=t.getUUID("strikeHostile");if(t.contains("spx"))n.strikePos=CampaignUnit.vector(t,"sp");n.strikeSeen=t.contains("strikeSeen")?t.getLong("strikeSeen"):-1;
+        n.type=t.contains("type")?t.getString("type"):"PAC";n.nuked=t.getBoolean("nuked");n.heavyLockUntil=t.getLong("heavyLock");n.invulnUntil=t.getLong("invuln");n.zone=t.contains("zone")&&t.getInt("zone")!=-1?t.getInt("zone"):n.id/3;n.nextRestock=t.getLong("restock");if(t.hasUUID("strikeHostile"))n.strikeHostile=t.getUUID("strikeHostile");if(t.contains("spx"))n.strikePos=CampaignUnit.vector(t,"sp");n.strikeSeen=t.contains("strikeSeen")?t.getLong("strikeSeen"):-1;
         for(Tag a:t.getList("blocks",Tag.TAG_COMPOUND)){CompoundTag b=(CompoundTag)a;n.blocks.put(BlockPos.of(b.getLong("p")),b.getUUID("u"));}if(n.id<0||n.id>=16||n.faction<0||n.faction>=4||n.reserve<0||n.dispatched<0||n.dispatched>2||n.reinforcementBudget < -1||n.reinforcementBudget>2||!Double.isFinite(n.pos.lengthSqr())||!validType(n.type)||n.zone<0||n.zone>=4||!Double.isFinite(n.strikePos.lengthSqr()))throw new IllegalArgumentException("Invalid campaign node");return n;}
 }

@@ -34,6 +34,7 @@ public final class CampaignRuntime {
     /** One campaign tick; each part's time is charged to CampaignBudget (slow ticks log where it went). */
     private static void run(ServerLevel l,CampaignSavedData d){
         d.clock++;
+        if(d.clock%20==0&&CampaignNuke.prune(d))d.setDirty(); // fallout zones last 3 h (user 10-26)
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.setEnabled(true);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.prepare(l);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.drain(l);
@@ -253,6 +254,8 @@ public final class CampaignRuntime {
         // PAC / coastal nodes (user 10-23): the node goes down - and a stronghold opens - only when its launchers AND its radar are gone.
         // A radar loss alone leaves it blind (CampaignBases holds fire) until the launchers are destroyed too or the radar is repaired.
         boolean weapons=(n.type.equals("PAC")||n.coastal())&&d.units.values().stream().anyMatch(u->u.node==n.id&&u.alive()&&(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM));
+        // Nuked (user 10-26): the node stays where it is while its light parts come back and its heavy launchers are locked - not written off.
+        boolean nukeHold=CampaignNuke.holds(d,n);if(nukeHold){weapons=true;any=true;}
         if(any&&eye!=null&&!eye.alive()&&!weapons){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
         if(!any){CampaignVehicles.abandon(l,d,n);n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
         if(n.battleStart<0&&d.clock%20==0){repairComponents(l,d,n);if(!n.strike())ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);} // strike nodes: their T-72 group
@@ -364,9 +367,9 @@ public final class CampaignRuntime {
         long componentWait=d.config.ticks("component_recovery"),vehicleWait=d.config.ticks("vehicle_recovery");
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||CampaignFront.sideVehicle(u))continue; // stronghold side-mission vehicles are never rebuilt
-            if(u.kind==CampaignKind.RADAR&&!(n.type.equals("PAC")||n.coastal()))continue; // a blind PAC/coastal node (launchers up) gets its radar back
+            if(u.kind==CampaignKind.RADAR&&!(n.type.equals("PAC")||n.coastal())&&!CampaignNuke.holds(d,n))continue; // a blind PAC/coastal node (launchers up) gets its radar back; so does a nuked node
             long wait=CampaignVehicles.vehicle(u.kind)?vehicleWait:componentWait; // node vehicles come back sooner (user 10-21)
-            if(n.nuked||CampaignNuke.ruined(d,u.pos.x,u.pos.z))continue; // fallout: nothing is repaired there
+            if(CampaignNuke.heavy(u.kind)&&(CampaignNuke.holds(d,n)||CampaignNuke.ruined(d,u.pos.x,u.pos.z)))continue; // nuked / fallout (user 10-26): no PAC or coastal launcher for 3 h; Tor, Gepard and the rest are repaired
             if(d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue; // lastHit = the killing blow; wreck blocks still in an unloaded chunk wait
             u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();
             CampaignUnit fresh=newUnit(d,n,u.kind,u.pos);fresh.skill=u.skill;CampaignScars.healAround(l,d,n,fresh); // fill its craters before the new pad is laid
