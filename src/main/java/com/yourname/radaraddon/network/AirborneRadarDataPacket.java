@@ -36,6 +36,8 @@ public class AirborneRadarDataPacket {
     /** 相控阵扫描俯仰中心。协议 339 起附在包尾。345 起紧跟 scanAuto。 */
     public float scrScanEl;
     public boolean scanAuto;
+    /** AR-1 包尾：扫描空域 / 锁定跟踪 / 光电头瞄 / 记忆龄（协议 366）。 */
+    public AirborneScanWire scan = AirborneScanWire.EMPTY;
     public final String channelShortName;
     public final List<Long> candidates;
     public final String guidanceMode;
@@ -250,6 +252,7 @@ public class AirborneRadarDataPacket {
                 raining, ducting, thunderNoise, ew);
         n.scrScanEl = scrScanEl;
         n.scanAuto = scanAuto;
+        n.scan = scan;
         return n;
     }
 
@@ -271,6 +274,7 @@ public class AirborneRadarDataPacket {
                 null, java.util.List.of(), aesa);
         n.scrScanEl = scrScanEl;
         n.scanAuto = scanAuto;
+        n.scan = scan;
         return n;
     }
 
@@ -324,6 +328,7 @@ public class AirborneRadarDataPacket {
                 budgetExhausted, lookDown, raining, ducting, thunderNoise, ew);
         n.scrScanEl = scrScanEl;
         n.scanAuto = scanAuto;
+        n.scan = scan;
         return n;
     }
 
@@ -523,6 +528,19 @@ public class AirborneRadarDataPacket {
         com.yourname.radaraddon.ew.EwPodSnap.write(buf, pkt.ew);
         buf.writeFloat(pkt.scrScanEl);
         buf.writeBoolean(pkt.scanAuto);
+        AirborneScanWire.write(buf, pkt.scan, writtenTargets(pkt.targets));
+    }
+
+    /** 正文实际写出的目标（同样的空位跳过和 96 条上限），记忆龄按这个顺序对齐。 */
+    private static List<AirborneRadarTarget> writtenTargets(List<AirborneRadarTarget> all) {
+        List<AirborneRadarTarget> out = new ArrayList<>();
+        if (all == null) return out;
+        for (AirborneRadarTarget t : all) {
+            if (t == null || t.pos() == null || t.vel() == null) continue;
+            out.add(t);
+            if (out.size() >= 96) break;
+        }
+        return out;
     }
 
     private static void writeEmptyTail(FriendlyByteBuf buf) {
@@ -531,6 +549,7 @@ public class AirborneRadarDataPacket {
         com.yourname.radaraddon.ew.EwPodSnap.write(buf, com.yourname.radaraddon.ew.EwPodSnap.EMPTY);
         buf.writeFloat(0f);
         buf.writeBoolean(false);
+        AirborneScanWire.write(buf, AirborneScanWire.EMPTY, java.util.List.of());
     }
 
     private static void noteEncode(Throwable t) {
@@ -675,6 +694,8 @@ public class AirborneRadarDataPacket {
         com.yourname.radaraddon.ew.EwPodSnap ew = com.yourname.radaraddon.ew.EwPodSnap.EMPTY;
         float scanEl = 0f;
         boolean scanAuto = false;
+        AirborneScanWire scanWire = AirborneScanWire.EMPTY;
+        int[] ages = new int[targets.size()];
         try {
             linkedPod = buf.readBoolean() ? buf.readBlockPos() : null;
             int pn = buf.readUnsignedByte();
@@ -693,6 +714,7 @@ public class AirborneRadarDataPacket {
                 ew = com.yourname.radaraddon.ew.EwPodSnap.read(buf);
                 scanEl = buf.readFloat();
                 if (buf.readableBytes() > 0) scanAuto = buf.readBoolean();
+                if (buf.readableBytes() > 0) scanWire = AirborneScanWire.read(buf, ages);
             }
         } catch (Throwable ignored) {
             // 挂架段坏了也要把已经读到的扫描画面交出去
@@ -703,6 +725,10 @@ public class AirborneRadarDataPacket {
                 field.raining, field.ducting, field.thunderNoise, ew);
         pkt.scrScanEl = scanEl;
         pkt.scanAuto = scanAuto;
+        pkt.scan = scanWire;
+        for (int i = 0; i < targets.size() && i < ages.length; i++) {
+            if (ages[i] > 0) targets.set(i, targets.get(i).withMemoryAge(ages[i]));
+        }
         return pkt;
     }
 

@@ -87,6 +87,15 @@ public final class SensorScanOps {
     }
 
     public static RadarFrame fillAirborne(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {
+        RadarFrame[] both = fillAirborneDwell(be, sl, ctx);
+        return both == null ? null : both[1];
+    }
+
+    /**
+     * AR-1：{raw, shown}。raw 只有这一次驻留波束照到的目标（光栅扫描按它刷新航迹档），
+     * shown 是合进显示场的画面（包里的扫描场仍用它）。
+     */
+    public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {
         if (!SensorCore.enabled() || be == null || sl == null || ctx == null) return null;
         Vec3 origin = ctx.origin;
         SensorPlatform.ingest(sl, origin, ctx.maxRange);
@@ -100,8 +109,9 @@ public final class SensorScanOps {
         RadarQuery q = queryFrom(ctx, sl, mode);
         q.maxRange = ctx.maxRange;
         q.overlay = overlays(sl, ctx, origin, ctx.maxRange);
-        if (mode == RadarQueryMode.STT && !be.getLockedShipIds().isEmpty()) {
-            q.focusId = be.getLockedShipIds().get(0);
+        // Radar locks only: an EO head-aim lock must never become an STT focus (it would illuminate the target).
+        if (mode == RadarQueryMode.STT && !be.getRadarLockedShipIds().isEmpty()) {
+            q.focusId = be.getRadarLockedShipIds().get(0);
         }
         fillJamFields(q, sl, ctx.ownShipId, origin, true, true);
         RadarFrame raw = SensorCore.query(q);
@@ -109,7 +119,7 @@ public final class SensorScanOps {
         RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime()); // C10-4 game ticks, not wall clock.
         be.setLastSensorFrame(shown);
         for (var p : raw.illuminates) SensorIlluminateIndex.publish(sl, p);
-        return shown;
+        return new RadarFrame[]{raw, shown};
     }
 
     public static Vec3 lockAim(ServerLevel sl, Vec3 radarPos, long shipId, Vec3 fallback, ScanContext ctx) {
