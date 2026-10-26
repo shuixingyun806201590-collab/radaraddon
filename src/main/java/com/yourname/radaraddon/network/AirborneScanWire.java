@@ -6,13 +6,13 @@ import net.minecraft.network.FriendlyByteBuf;
 import java.util.List;
 
 /**
- * AR-1 机载雷达画面包尾（协议 367 起，接在 scanAuto 后面）：扫描空域、锁定跟踪、光电头瞄、航迹记忆龄。
+ * AR-1 机载雷达画面包尾（协议 367 起，接在 scanAuto 后面；368 加本机 IFF）：扫描空域、锁定跟踪、光电头瞄、航迹记忆龄。
  * 独立顶层类：包解码路径不得用嵌套类型。客户端用同一份 {@link com.yourname.radaraddon.radar.AirborneScanRaster}
  * 按本地游戏 tick 画波束，不必每 tick 发包。
  */
 public final class AirborneScanWire {
     public static final AirborneScanWire EMPTY = new AirborneScanWire(Float.NaN, 0f, 60f, 20f, 60f, 20f,
-            0, false, false, 0L);
+            0, false, false, 0L, 0);
 
     /** 本次有效空域中心（世界方位 / 水平俯仰）；NaN = 还没有光栅扫描（STT/HMS/无天线）。 */
     public final float volAzWorld;
@@ -27,10 +27,12 @@ public final class AirborneScanWire {
     public final boolean following;
     public final boolean eoAim;
     public final long eoLockId;
+    /** AR-2（协议 368）：本机 IFF 船码。面板以前读客户端方块缓存，船坞方块不发方块更新，改完显示旧码。 */
+    public final int ownIff;
 
     public AirborneScanWire(float volAzWorld, float volElWorld, float volAzHalf, float volElHalf,
                             float userAzHalf, float userElHalf, int stagger, boolean following,
-                            boolean eoAim, long eoLockId) {
+                            boolean eoAim, long eoLockId, int ownIff) {
         this.volAzWorld = volAzWorld;
         this.volElWorld = volElWorld;
         this.volAzHalf = volAzHalf;
@@ -41,6 +43,7 @@ public final class AirborneScanWire {
         this.following = following;
         this.eoAim = eoAim;
         this.eoLockId = eoLockId;
+        this.ownIff = ownIff;
     }
 
     /** ages 与正文写出的目标一一对应（同样跳过空位置、同样 96 条上限）。 */
@@ -56,6 +59,7 @@ public final class AirborneScanWire {
         buf.writeBoolean(s.following);
         buf.writeBoolean(s.eoAim);
         buf.writeLong(s.eoLockId);
+        buf.writeShort(Math.max(0, Math.min(9999, s.ownIff)));
         int n = targets == null ? 0 : Math.min(96, targets.size());
         buf.writeByte(n);
         for (int i = 0; i < n; i++) {
@@ -75,11 +79,12 @@ public final class AirborneScanWire {
         boolean following = buf.readBoolean();
         boolean eoAim = buf.readBoolean();
         long eoLock = buf.readLong();
+        int ownIff = buf.readUnsignedShort();
         int n = buf.readUnsignedByte();
         for (int i = 0; i < n; i++) {
             int age = buf.readUnsignedByte();
             if (agesOut != null && i < agesOut.length) agesOut[i] = age;
         }
-        return new AirborneScanWire(az, el, ah, eh, uah, ueh, stagger, following, eoAim, eoLock);
+        return new AirborneScanWire(az, el, ah, eh, uah, ueh, stagger, following, eoAim, eoLock, ownIff);
     }
 }

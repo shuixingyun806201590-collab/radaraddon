@@ -84,6 +84,15 @@
 - 全量 `tools/ai/test_*.py`（AR-1b，单独串行跑）：失败 69 个，全部在 AR-1 前基线里也失败；比上一轮少的 6 个（`test_ai_legacy_restore`、`test_ew09_c10_old`、`test_far_trail_polish`、`test_kh38_network`、`test_krunch_lifetime`、`test_original_rotors`）是上一轮两套全量并行跑时的资源争用失败，与本卡无关；没有新失败。
 - 协议：AR-1b 没改任何包字段，主协议仍 367。编译仍未做；游戏待验同第 4 段（加：EO 锁发半主动弹命中、对方 RWR 无锁定/照射告警；绑普通天线块时天线照旧转）。
 
+### AR-2 机载雷达 IFF 检查（用户 10-26：「正好你再检查一下机载雷达的IFF有没有架构或者bug 有人反应这一块有bug」）
+架构：船码是唯一权威（N0 `IffRegistry`+`IffSavedData`，一船一码）；方块 `iff_code` 只是缓存，读档/每 80 tick `adopt`。机载雷达认友军 = 同码或 TAOV 友军；友军不经雷达波束、8 km 内全向上图（协同 IFF/数据链，设计如此）；内核快照按船码标 `friend`。查到并修了 4 处：
+1. **改码没生效（专服/船上）**：`SetIffCodePacket` 用 `sl.getBlockEntity(pkt.pos)` 裸查。机载面板在 VS 船上常用世界坐标作 key（`PICTURE_KEYS` 注释），查不到 BE 就**静默不写**。改为同其他机载包：`ExistingBlockEntities.radarAction` + `heldFor` 兜底 + `radarActionNear` 距离校验，船号取雷达方块自己的；查不到给提示。
+2. **改完面板跳回旧码**：面板每帧用客户端方块缓存的 `getIffCode()` 回填输入框；船坞方块（>10 万坐标）`broadcastBlock` 不发方块更新，缓存永远是旧值，按 SET 后框一失焦就变回旧码，看起来像没设上。本机船码改为随雷达画面包尾下发（`AirborneScanWire.ownIff`，**主协议 367→368**），面板优先用它。
+3. **敌我判定用旧码**：`ownIff` 以前方块缓存码优先，别的设备（搜索雷达/近防/电台）改了船码后，机载雷达最多 80 tick 仍按旧码认敌我，而内核快照已按新船码——同一目标在列表里时敌时友。改为在船上一律用船码。
+4. **能锁友军**：友军过滤只在客户端 HUD；服务端 `applyLock`/`forceLockId` 不拒友军（武器官移交、标辐射源、旧黄框、AI 路径都能锁同码船，导弹随后打友军），锁定后对方改成同码也不掉锁。服务端拒锁友军并提示，跟踪循环里变友军的锁拆掉。EO 头瞄锁本来就拒友军。
+- 未修、只记录：搜索/火控/近防/机载火控（`AirborneFcrBlockEntity`）走 `SetIffCodePacket` 时也是裸坐标查找，船上用世界坐标打开面板时可能同样静默失败；不在本卡范围，未改。
+- 测试：全量 test_*.py 串行 69 失败与上轮同一批、无新失败；`tools/ai/test_airborne_iff.py` 12 项源码契约（需要 MC/VS 类型，无游戏，**只是源码契约**），旧代码 11 项失败；`test_iff_registry.py` 仍过。编译未做；游戏待验：专服 VS 战机上打开机载雷达面板改 IFF→提示已绑定、框不跳回、同码友机显示 FND、对同码船 F 锁提示“友军不锁定”、锁住后把对方改成同码锁自动掉；搜索雷达改船码后机载雷达立即按新码认友军。双端同 jar（协议 368）。
+
 ## 7 风险与未知
 - **编译未验**：BE/包/HUD 改动没有任何 Gradle 编译；Grok 构建时先 `compileJava --offline`。
 - 绑普通雷达天线块（非 AESA）时，俯仰与光栅是机载控制台的逻辑模拟，天线块的转动动画（TWS 照旧 `commandSpin`）与模拟波束不同步。
