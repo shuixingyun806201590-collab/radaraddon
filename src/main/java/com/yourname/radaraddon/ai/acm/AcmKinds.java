@@ -43,7 +43,6 @@ public final class AcmKinds {
 
 	/** Rack kind (DsWeaponSlot.rackKind) to missile kind; NONE for non air-to-air racks. */
 	public static int ofRack(int rackKind) {
-		rackKind = com.yourname.radaraddon.fleet.FleetRackKinds.base(rackKind);
 		if (rackKind == 13 || rackKind == 16) return IR;
 		if (rackKind == 14 || rackKind == 17) return ARH_FAR;
 		if (rackKind == 20) return SARH;

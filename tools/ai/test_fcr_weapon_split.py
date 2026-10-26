@@ -195,7 +195,6 @@ public class FcrSplitProbe {
      && sNew.surfaceStrike()==sOld.surfaceStrike() && sNew.samLike()==sOld.samLike() && sNew.agm()==sOld.agm() && sNew.arm()==sOld.arm()
      && sNew.pgm()==sOld.pgm() && sNew.littleBomb()==sOld.littleBomb() && sNew.airMine()==sOld.airMine() && !sNew.torpedo() && !sNew.mineRail() && !sNew.smoke());
    check("DS slot "+k+" keeps its own kind", sNew.rackKind == k);
-   check("ACM missile kind "+k+" == "+bk, AcmKinds.ofRack(k) == AcmKinds.ofRack(bk));
    // fire-ready (loading state) parity over all hud bytes the server sends
    boolean same = true;
    for (int arm = 0; arm <= 100; arm += 25) for (int rdy = 0; rdy <= 2; rdy++) for (int fuel : new int[]{0, 50, 100, 255})
@@ -219,7 +218,7 @@ public class FcrSplitProbe {
   check("ARM codes fire without lock (base 15)", LaserPodRackScan.isArmKind(FleetRackKinds.KH58) && LaserPodRackScan.isArmKind(FleetRackKinds.LD10) && LaserPodRackScan.isArmKind(FleetRackKinds.KH31P));
   check("fleet AAMs are radar seekers / far AAM", LaserPodRackScan.isRadarSeekerKind(FleetRackKinds.AIM54)
     && new DsWeaponSlot(DsWeaponChannel.RACK, BlockPos.ZERO, FleetRackKinds.R37M, true, 1).farAam()
-    && AcmKinds.ofRack(FleetRackKinds.AIM260) == AcmKinds.ARH_FAR);
+    && AcmKinds.ofRack(FleetRackKinds.base(FleetRackKinds.AIM260)) == AcmKinds.ARH_FAR);
   check("land SAMs SAM-like for the AI", new DsWeaponSlot(DsWeaponChannel.RACK, BlockPos.ZERO, FleetRackKinds.PAC2, true, 1).samLike());
   check("fleet SAM busy (fuel byte 0) is not ready, like kind 12", !new MunitionLoadHud((byte)100,(byte)0,(byte)4,(byte)0,(byte)100).fireReady(FleetRackKinds.S400_48N6, true)
     && new MunitionLoadHud((byte)100,(byte)4,(byte)4,(byte)100,(byte)100).fireReady(FleetRackKinds.S400_48N6, true));
@@ -391,6 +390,9 @@ def contracts(tree):
     af = rd("client/screen/AirborneFcrScreen.java")
     check("if (selectedHeavySam() != null) drawHeavySam(g);" in af and "HeavySamPanel.draw(" in af, "airborne FCR draws the SM-6 panel")
     check("rangeLine(g, gx, gy, gw, gh, com.yourname.radaraddon.fleet.FleetRackKinds.maxRange(fleet.kind())" in af, "airborne B-scope range line")
+    acm = rd("ai/acm/AcmRacks.java")
+    check(acm.count("AcmKinds.ofRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.rackKind))") == 2,
+          "ACM rack -> missile kind on base kind (AcmKinds stays pure for the ACM tests)")
     ds = rd("deadlystrike/DsWeaponSlot.java")
     check(ds.count("int rackKind = base();") == 10, "every DS AI class predicate on base kind")
     sv = rd("client/hmd/StoresVisuals.java")
