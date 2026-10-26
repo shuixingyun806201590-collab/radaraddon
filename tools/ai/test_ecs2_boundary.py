@@ -154,7 +154,7 @@ def tree():
     for k, v in S.items():
         t.add(k, v)
     for rel in ["aps/ApsMode.java", "aps/ApsThreatHint.java", "aps/ApsCellStatus.java", "aps/EcsRadarMemory.java",
-                "aps/EcsRadarContact.java", "rcws/RcwsBallistics.java"]:
+                "aps/EcsRadarContact.java", "rcws/RcwsBallistics.java", "rcws/GunPodBallistics.java"]:
         t.real(rel)
     import test_ecs2_core as core
     for name in core.PURE + ["EcsHitReceipts"]:

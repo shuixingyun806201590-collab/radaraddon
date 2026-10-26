@@ -26,8 +26,9 @@ public final class EcsRcwsShooter implements EcsShooter {
         return s != null && !s.isRemoved() && !s.pod();
     }
 
+    /** Heavy station fires real CBC autocannon rounds (GP-1, 10 blocks/tick, 220 range); the MG keeps its logical round. */
     private RcwsBallistics.Spec spec() {
-        return station.heavy() ? RcwsBallistics.CANNON : RcwsBallistics.MG;
+        return station.heavy() ? com.yourname.radaraddon.rcws.GunPodBallistics.SPEC : RcwsBallistics.MG;
     }
 
     public static boolean operated(ServerLevel level, BlockPos pos) {
