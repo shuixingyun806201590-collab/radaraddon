@@ -558,6 +558,9 @@ public final class WorldMapEngine {
         tiles.clear();
     }
 
+    /** The existing GPS cache group, recorded without accessing files or changing the sampler. */
+    public static String replayMapKey(Minecraft mc) { return WorldMapDisk.safe(worldId(mc)); }
+
     static String worldId(Minecraft mc) {
         if (mc.getSingleplayerServer() != null) {
             return mc.getSingleplayerServer().getWorldData().getLevelName();

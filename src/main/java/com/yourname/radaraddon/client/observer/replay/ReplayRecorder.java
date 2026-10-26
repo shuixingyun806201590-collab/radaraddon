@@ -31,7 +31,7 @@ public final class ReplayRecorder {
     private static long firstTick, lastTick, lastModelTick, startedAt, estimatedBytes;
     private static int capturedBlocks, modelCursor;
     private static Path gameDir;
-    private static String dimension;
+    private static String dimension, mapKey;
     private static volatile String message = "未录制";
     private static volatile CompletableFuture<Path> save = CompletableFuture.completedFuture(null);
     private static volatile boolean savePending;
@@ -49,6 +49,7 @@ public final class ReplayRecorder {
         level = world; firstTick = world.getGameTime(); lastTick = firstTick - 2; lastModelTick = Long.MIN_VALUE;
         startedAt = System.currentTimeMillis(); gameDir = Minecraft.getInstance().gameDirectory.toPath();
         dimension = world.dimension().location().toString(); message = "录制中：仅客户端可见载具/弹药，最长 10 分钟";
+        mapKey = com.yourname.radaraddon.client.worldmap.WorldMapEngine.replayMapKey(Minecraft.getInstance());
         return true;
     }
 
@@ -142,7 +143,7 @@ public final class ReplayRecorder {
         if (level == null) return save;
         List<ReplayBody> bodies = new ArrayList<>();
         for (ReplayBodyCapture body : BODIES.values()) bodies.add(body.snapshot());
-        ReplayClip clip = new ReplayClip(ReplayLimits.VERSION, dimension, startedAt, reason, bodies, FRAMES);
+        ReplayClip clip = new ReplayClip(ReplayLimits.VERSION, dimension, startedAt, reason, bodies, FRAMES, mapKey);
         level = null; clearData();
         return submit(clip);
     }
