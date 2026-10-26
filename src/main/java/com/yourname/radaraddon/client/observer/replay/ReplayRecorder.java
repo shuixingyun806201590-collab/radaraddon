@@ -27,6 +27,11 @@ public final class ReplayRecorder {
     private static final Map<Long, ReplayBodyCapture> BODIES = new LinkedHashMap<>();
     private static final List<ReplayFrame> FRAMES = new ArrayList<>();
     private static final Map<BlockState, String> STATES = new HashMap<>();
+    /** Kind palette: one String per entity type (not a new String per shot per frame). */
+    private static final Map<Object, String> KINDS = new HashMap<>();
+    /** Projectiles of the previous sample (for disappearance events) and every UUID recorded so far (v3 table). */
+    private static final Map<UUID, ReplayProjectile> LAST_SHOTS = new HashMap<>();
+    private static final Set<UUID> MUNITIONS = new HashSet<>();
     private static ClientLevel level;
     private static long firstTick, lastTick, lastModelTick, startedAt, estimatedBytes;
     private static int capturedBlocks, modelCursor;
@@ -106,19 +111,38 @@ public final class ReplayRecorder {
                 poses.add(new ReplayPose(id, vec(p), vec(ax), vec(ay), vec(az)));
             }
             List<ReplayProjectile> shots = new ArrayList<>();
-            int inspected = 0;
+            Map<UUID, ReplayProjectile> present = new HashMap<>();
+            int inspected = 0, newMunitions = 0;
             for (Entity e : world.entitiesForRendering()) {
                 if (++inspected > 16_384) { finish("可见实体扫描达到预算，已保存此前录像"); return; }
                 if (!e.isAlive() || e.isRemoved() || !(e instanceof Projectile)) continue;
                 Vec3 p = e.position(); if (!worldPosition(p)) continue;
                 if (shots.size() == ReplayLimits.MAX_PROJECTILES) { finish("同屏弹药超过 256，已保存此前录像"); return; }
-                String kind = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
-                shots.add(new ReplayProjectile(e.getUUID(), kind, vec(p)));
+                String kind = KINDS.get(e.getType());
+                if (kind == null) {
+                    if (KINDS.size() >= ReplayLimits.MAX_KINDS) { finish("弹药种类达到 256，已保存此前录像"); return; }
+                    kind = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+                    KINDS.put(e.getType(), kind);
+                }
+                UUID id = e.getUUID();
+                if (!MUNITIONS.contains(id)) {
+                    if (MUNITIONS.size() + newMunitions >= ReplayLimits.MAX_MUNITIONS) { finish("累计弹药达到上限，已保存此前录像"); return; }
+                    newMunitions++;
+                }
+                ReplayProjectile shot = new ReplayProjectile(id, kind, vec(p), velocity(e));
+                if (present.putIfAbsent(id, shot) == null) shots.add(shot);
             }
-            long bytes = 256L + poses.size() * 320L + shots.size() * 800L;
+            List<ReplayVanish> vanished = new ArrayList<>();
+            for (ReplayProjectile last : LAST_SHOTS.values())   // only "no longer seen"; never a claimed hit
+                if (!present.containsKey(last.id()) && vanished.size() < ReplayLimits.MAX_PROJECTILES)
+                    vanished.add(new ReplayVanish(last.id(), last.kind(), last.position()));
+            long bytes = ReplayLimits.FRAME_BYTES + poses.size() * ReplayLimits.POSE_BYTES + shots.size() * ReplayLimits.SHOT_BYTES
+                    + vanished.size() * ReplayLimits.VANISH_BYTES + newMunitions * ReplayLimits.MUNITION_BYTES;
             if (estimatedBytes + bytes > ReplayLimits.MAX_MEMORY_BYTES) { finish("达到 96 MiB 录像内存预算，自动保存"); return; }
             estimatedBytes += bytes;
-            FRAMES.add(new ReplayFrame(millis, poses, shots));
+            for (ReplayProjectile shot : shots) MUNITIONS.add(shot.id());
+            LAST_SHOTS.clear(); LAST_SHOTS.putAll(present);
+            FRAMES.add(new ReplayFrame(millis, poses, shots, vanished));
             message = String.format(Locale.ROOT, "录制 %d:%02d · 载具 %d · 可见弹药 %d · 初始外观块 %d", millis / 60000, millis / 1000 % 60, poses.size(), shots.size(), capturedBlocks);
             if (millis == ReplayLimits.MAX_DURATION_MS) finish("达到 10 分钟录制上限，自动保存");
         } catch (RuntimeException e) {
@@ -166,7 +190,21 @@ public final class ReplayRecorder {
         return save;
     }
 
-    private static void clearData() { BODIES.clear(); FRAMES.clear(); STATES.clear(); capturedBlocks = 0; modelCursor = 0; estimatedBytes = 0; }
+    private static void clearData() {
+        BODIES.clear(); FRAMES.clear(); STATES.clear(); KINDS.clear(); LAST_SHOTS.clear(); MUNITIONS.clear();
+        capturedBlocks = 0; modelCursor = 0; estimatedBytes = 0;
+    }
+
+    /** Estimated retained heap of the recording so far (bytes), against MAX_MEMORY_BYTES. */
+    public static long estimatedBytes() { return estimatedBytes; }
+
+    /** Client tick-to-tick motion in blocks per second; a teleport-sized jump is stored as 0 (unknown), not guessed. */
+    private static ReplayVec3 velocity(Entity e) {
+        double x = (e.getX() - e.xo) * 20, y = (e.getY() - e.yo) * 20, z = (e.getZ() - e.zo) * 20;
+        boolean plausible = Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)
+                && Math.abs(x) <= ReplayLimits.MAX_SPEED && Math.abs(y) <= ReplayLimits.MAX_SPEED && Math.abs(z) <= ReplayLimits.MAX_SPEED;
+        return plausible ? new ReplayVec3(x, y, z) : new ReplayVec3(0, 0, 0);
+    }
 
     private static void captureModels(ClientLevel world) {
         if (BODIES.isEmpty()) return;

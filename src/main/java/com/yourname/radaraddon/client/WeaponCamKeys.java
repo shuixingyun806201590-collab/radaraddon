@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.eo.EoTgpClientConfig;
 import com.yourname.radaraddon.client.sonar.SonarHudController;
+import com.yourname.radaraddon.munitions.ChaseableMunitions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -41,7 +42,7 @@ public final class WeaponCamKeys {
         if (pendingId >= 0 && --pendingTicks <= 0) {   // auto-follow a launch once it has left the rail
             Entity w = mc.level.getEntity(pendingId);
             pendingId = -1;
-            if (w != null && MissileChaseCamController.isChaseable(w) && !MissileChaseCamController.isActive() && free(mc)) {
+            if (w != null && ChaseableMunitions.isChaseable(w) && !MissileChaseCamController.isActive() && free(mc)) {
                 MissileChaseCamController.enter(w);
             }
         }
@@ -87,13 +88,7 @@ public final class WeaponCamKeys {
 
     /** No other camera view is in charge (the head-track HUD and sonar are not cameras: flying needs them). */
     static boolean free(Minecraft mc) {
-        return mc.screen == null
-                && !com.yourname.radaraddon.client.observer.ObserverController.active()
-                && !LaserPodClientController.isActive()
-                && !DesignatorRtsHudRenderer.rtsModeActive
-                && !PeriscopeClientController.isActive
-                && !CannonScopeClientController.isActive
-                && !CarrierTacticalController.active;
+        return CameraOwnership.weaponCamFree(mc);
     }
 
     @SubscribeEvent
@@ -101,7 +96,7 @@ public final class WeaponCamKeys {
         if (!event.getLevel().isClientSide()) return;
         Minecraft mc = Minecraft.getInstance();
         Entity w = event.getEntity();
-        if (mc.player == null || !MissileChaseCamController.isChaseable(w)) return;
+        if (mc.player == null || !ChaseableMunitions.isChaseable(w)) return;
         boolean ownerKnown = w instanceof Projectile p && p.getOwner() != null;
         boolean mine = MitlFlightRoster.ownedByLocal(w) || (!ownerKnown && w.distanceToSqr(mc.player) < OWN_SPAWN_RANGE * OWN_SPAWN_RANGE);
         if (!mine) return;

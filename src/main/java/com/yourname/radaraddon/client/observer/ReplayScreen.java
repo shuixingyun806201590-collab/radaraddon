@@ -11,6 +11,7 @@ import com.yourname.radaraddon.client.observer.replay.*;
 import com.yourname.radaraddon.observer.ObserverPose;
 import com.yourname.radaraddon.observer.ObserverRig;
 import com.yourname.radaraddon.observer.ObserverView;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -34,8 +35,8 @@ import java.util.UUID;
 
 /** Standalone scene player: recorded poses and initial hulls only, with no live-world simulation. */
 public final class ReplayScreen extends Screen {
-    private static final String[] VIEW_NAMES={"追尾","左翼下","右翼下","正前","左侧","右侧","俯视","环绕"};
-    private static final String[] VIEW_SHORT={"尾","左翼","右翼","前","左侧","右侧","顶","环绕"};
+    private static final String[] VIEW_NAMES={"追尾","左翼下","右翼下","正前","左侧","右侧","俯视","环绕","跟随弹药"};
+    private static final String[] VIEW_SHORT={"尾","左翼","右翼","前","左侧","右侧","顶","环绕","跟弹"};
     private static final double[] SPEEDS={.25,.5,1,2,4};
     private static final BufferBuilder LINES=new BufferBuilder(65536);
     private final Screen parent;
@@ -54,9 +55,11 @@ public final class ReplayScreen extends Screen {
     private int trailSeconds=30;
     private double tacticalRadius=Double.NaN;
     private long measure;
-    private ObserverView view=ObserverView.ORBIT;
+    private ObserverView view=ObserverView.ORBIT, viewBeforeChase=ObserverView.ORBIT;
+    private final ReplayChase chase=new ReplayChase();
+    private int chaseState=ReplayChase.NONE;
     private ReplayScreenPose lastSelected;
-    private String renderFailure="";
+    private String renderFailure="", renderNotice="";
     private Button playButton;
 
     public ReplayScreen(Screen parent,ReplayClip clip) {
@@ -86,10 +89,10 @@ public final class ReplayScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal(SPEEDS[i]+"×"),b->{speedIndex=speed;lastNanos=System.nanoTime();})
                     .bounds(173+i*speedWidth,height-29,speedWidth-2,20).build());
         }
-        int buttonWidth=Math.max(18,(sceneWidth()-16)/8);
-        for(int i=0;i<8;i++) {
+        int buttonWidth=Math.max(18,(sceneWidth()-16)/9);
+        for(int i=0;i<9;i++) {
             final int preset=i;
-            addRenderableWidget(Button.builder(Component.literal((i+1)+(buttonWidth>=32?" "+VIEW_SHORT[i]:"")),b->view=ObserverView.values()[preset])
+            addRenderableWidget(Button.builder(Component.literal((i+1)+(buttonWidth>=32?" "+VIEW_SHORT[i]:"")),b->choosePreset(preset))
                     .bounds(12+i*buttonWidth,height-79,buttonWidth-2,18).build());
         }
         addRenderableWidget(Button.builder(Component.literal("上一组"),b->{page=Math.max(0,page-1);}).bounds(sceneWidth()+10,height-79,62,18).build());
@@ -105,6 +108,20 @@ public final class ReplayScreen extends Screen {
         playing=!playing; lastNanos=System.nanoTime();
         if(playButton!=null) playButton.setMessage(Component.literal(playing?"暂停":"播放"));
     }
+    /** 1–8 frame the selected vehicle (ending a munition follow); 9 follows the newest munition in flight. */
+    private void choosePreset(int index) {
+        if(index==ObserverView.WEAPON.ordinal()) { startChase(ReplayChase.newest(clip,clip.floorFrame((long)time)));return; }
+        if(chase.active())endChase();
+        view=ObserverView.values()[index];
+    }
+    private void startChase(UUID id) {
+        if(id==null) { renderNotice="此刻没有在飞弹药";return; }
+        if(!chase.follow(clip,id)) return;
+        if(view!=ObserverView.WEAPON)viewBeforeChase=view;
+        view=ObserverView.WEAPON;chaseState=ReplayChase.FOLLOWING;renderNotice="";
+    }
+    private void endChase() { chase.stop();chaseState=ReplayChase.NONE;if(view==ObserverView.WEAPON)view=viewBeforeChase; }
+    private void selectBody(long id) { for(int i=0;i<clip.bodies().size();i++)if(clip.bodies().get(i).id()==id){select(i);return;} }
     private void seek(double value) { time=Math.max(0,Math.min(clip.durationMillis(),value)); lastNanos=System.nanoTime(); lastSelected=null; }
     private void select(int index) {
         if(index>=0&&index<clip.bodies().size()) { selected=clip.bodies().get(index).id(); page=index/slots(); lastSelected=null;if(measure==selected)measure=0; }
@@ -149,6 +166,11 @@ public final class ReplayScreen extends Screen {
         g.fill(8,sceneTop(),sceneWidth(),sceneBottom(),0xff172433);
         markers.clear(); labels.clear();
         Map<Long,ReplayScreenPose> current=poses();
+        if(chase.active()) {
+            chaseState=chase.update(time,playing&&!timelineDrag?SPEEDS[speedIndex]:0,dt,now);
+            if(chaseState==ReplayChase.BEFORE)endChase();
+            else if(chaseState==ReplayChase.RETURN) { long launcher=chase.launcher();endChase();selectBody(launcher); }
+        }
         if(current.containsKey(selected)) lastSelected=current.get(selected);
         if(minecraft.level!=null) renderFailure="请先保存并返回标题画面，再打开历史回放。";
         if(renderFailure.isEmpty()&&lastSelected!=null&&minecraft.level==null) {
@@ -162,7 +184,13 @@ public final class ReplayScreen extends Screen {
         g.drawString(font,tactical?"战术态势回放":"载具电影回放",106,13,0xffdfecf9,false);
         g.drawString(font,clock(time)+" / "+clock(clip.durationMillis())+"  ·  "+SPEEDS[speedIndex]+"×",106,25,0xff81bdd4,false);
         if(!renderFailure.isEmpty()) g.drawCenteredString(font,renderFailure,sceneWidth()/2,sceneTop()+22,0xffffad83);
-        if(!current.containsKey(selected)) g.drawString(font,"当前目标在此时刻没有记录；请选择其他载具",16,sceneTop()+10,0xffffc273,false);
+        if(!current.containsKey(selected)&&!chase.active()) g.drawString(font,"当前目标在此时刻没有记录；请选择其他载具",16,sceneTop()+10,0xffffc273,false);
+        if(chase.active()) {
+            String phase=chaseState==ReplayChase.LINGER?"弹药已消失（原因未记录），停留后回发射载具"
+                    :chaseState==ReplayChase.HOLD?"弹药已消失；无法判定发射载具，停在终点":"跟随弹药："+chase.track().kind();
+            g.drawString(font,font.plainSubstrByWidth(phase,sceneWidth()-28),16,sceneTop()+16,0xff8de4ff,false);
+            g.drawString(font,font.plainSubstrByWidth("V 最新 · Tab 轮换 · 退格键或 1–8 退出 · 中键环视 · 滚轮距离",sceneWidth()-28),16,sceneTop()+28,0xff9aafc2,false);
+        } else if(!renderNotice.isEmpty()) g.drawString(font,renderNotice,16,sceneTop()+16,0xffffc273,false);
         if(time>=clip.durationMillis()) g.drawString(font,font.plainSubstrByWidth("录制终止："+clip.stopReason(),sceneWidth()-28),16,sceneTop()+24,0xffdab480,false);
         drawLabels(g,current);
         for(ReplayScreenMarker marker:markers) if(Math.hypot(mouseX-marker.x(),mouseY-marker.y())<8) {
@@ -245,6 +273,8 @@ public final class ReplayScreen extends Screen {
         if(!tactical){meshes.retainWanted(wanted);
             for(ReplayBody body:wanted) if(body!=null&&!meshes.ready(body.id())) { meshes.advance(body); break; }}
         Vector3d origin=lastSelected.position();
+        Vec3 chaseCamera=chase.active()?chase.camera():null,chaseLook=chase.active()?chase.lookAt():null;
+        if(chaseCamera!=null&&chaseLook!=null)origin=new Vector3d(chaseLook.x,chaseLook.y,chaseLook.z);
         Direction facing=Direction.from3DDataValue(focus.facing());
         Vector3f forward=lastSelected.axes().transform(new Vector3f(facing.getStepX(),facing.getStepY(),facing.getStepZ()));
         Vector3f up=lastSelected.axes().transform(new Vector3f(0,1,0));
@@ -255,7 +285,9 @@ public final class ReplayScreen extends Screen {
         ObserverPose camera=ObserverRig.solve(view,0,0,0,forward.x,forward.y,forward.z,up.x,up.y,up.z,
                 (alongX?focus.sizeZ()*sz:focus.sizeX()*sx)*.5,focus.sizeY()*sy*.5,(alongX?focus.sizeX()*sx:focus.sizeZ()*sz)*.5,
                 distanceScale,orbit,ObserverRig.DEFAULT_FOV_DEGREES);
-        if(view==ObserverView.ORBIT) {
+        if(chaseCamera!=null&&chaseLook!=null)   // origin is the chase look point; the munition stays in frame
+            camera=new ObserverPose(chaseCamera.x-origin.x,chaseCamera.y-origin.y,chaseCamera.z-origin.z,0,0,0,0);
+        else if(view==ObserverView.ORBIT) {
             if(playing&&!orbitDrag&&!tactical) orbit=ObserverRig.wrapDegrees(orbit+dt*8);
             double flat=Math.hypot(camera.x(),camera.z()),a=Math.toRadians(elevation);
             camera=new ObserverPose(camera.x()*Math.cos(a),flat*Math.sin(a),camera.z()*Math.cos(a),0,0,0,0);
@@ -331,6 +363,7 @@ public final class ReplayScreen extends Screen {
                 ReplayScreenPose measured=current.get(measure);
                 if(measured!=null&&current.containsKey(selected)){Vector3d end=new Vector3d(measured.position()).sub(origin);line(viewing,0,0,0,end.x,end.y,end.z,.45f,1,.65f,1);}
                 if(showShots)projectiles(viewing,combined,origin);
+                chaseMarker(viewing,origin,tactical?Math.max(4,cameraRange*.015):0);
                 BufferUploader.drawWithShader(LINES.end());
             } finally { if(LINES.building())LINES.end().release(); }
         }
@@ -366,6 +399,25 @@ public final class ReplayScreen extends Screen {
             line(viewing,at.x,at.y-radius,at.z,at.x,at.y+radius,at.z,1,green,.25f,1);
         }
     }
+    /** Followed munition: highlighted, a simple body along its recorded heading and its last 5 s of samples as a trail. */
+    private void chaseMarker(Matrix4f viewing,Vector3d origin,double minimum) {
+        ReplayMunitionTrack track=chase.track();if(track==null)return;
+        ReplayVec3 at=track.position(time),heading=track.velocity(time);
+        Vector3d p=new Vector3d(at.x()-origin.x,at.y()-origin.y,at.z()-origin.z);
+        double r=Math.max(minimum,Math.max(.6,p.length()*.004));
+        line(viewing,p.x-r,p.y,p.z,p.x+r,p.y,p.z,.55f,.95f,1,1);line(viewing,p.x,p.y-r,p.z,p.x,p.y+r,p.z,.55f,.95f,1,1);line(viewing,p.x,p.y,p.z-r,p.x,p.y,p.z+r,.55f,.95f,1,1);
+        double speed=Math.hypot(Math.hypot(heading.x(),heading.y()),heading.z());
+        if(speed>1e-6&&time<track.endTime()) {
+            double k=Math.max(1.5,r)/speed;
+            line(viewing,p.x-heading.x()*k,p.y-heading.y()*k,p.z-heading.z()*k,p.x+heading.x()*k,p.y+heading.y()*k,p.z+heading.z()*k,1,1,1,1);
+        }
+        ReplayVec3 previous=null;
+        for(ReplayVec3 s:track.samples(time-5000,Math.min(time,track.endTime()))) {
+            if(previous!=null&&ReplayTrailWindow.continuous(previous,s))line(viewing,previous.x()-origin.x,previous.y()-origin.y,previous.z()-origin.z,s.x()-origin.x,s.y()-origin.y,s.z()-origin.z,1,.82f,.45f,.85f);
+            previous=s;
+        }
+        if(previous!=null&&ReplayTrailWindow.continuous(previous,at))line(viewing,previous.x()-origin.x,previous.y()-origin.y,previous.z()-origin.z,p.x,p.y,p.z,1,.82f,.45f,.85f);
+    }
     private static void box(Matrix4f view,ReplayScreenPose pose,ReplayBody body,Vector3d origin) {
         Matrix4f model=new Matrix4f().translation((float)(pose.position().x-origin.x),(float)(pose.position().y-origin.y),(float)(pose.position().z-origin.z))
                 .mul(new Matrix4f(pose.axes()));
@@ -393,13 +445,15 @@ public final class ReplayScreen extends Screen {
             select(page*slots()+(int)((y-57)/18));return true;
         }
         if(insideScene(x,y)) {
+            if(button==0) for(ReplayScreenMarker marker:markers) if(Math.hypot(x-marker.x(),y-marker.y())<8) { startChase(marker.id());return true; }
             if(button==0||button==1) { cycleTarget(button==0?-1:1);return true; }
-            if(button==2) { orbitDrag=true;view=ObserverView.ORBIT;return true; }
+            if(button==2) { orbitDrag=true;if(!chase.active())view=ObserverView.ORBIT;return true; }
         }
         return super.mouseClicked(x,y,button);
     }
     @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy) {
         if(timelineDrag&&button==0) { timelineSeek(x);return true; }
+        if(orbitDrag&&button==2&&chase.active()) { chase.rig().look(dx*.45,dy*.35,System.nanoTime());return true; }
         if(orbitDrag&&button==2) { orbit=ObserverRig.wrapDegrees(orbit+dx*.45);elevation=Math.max(-ObserverCameraMath.MAX_PITCH,Math.min(ObserverCameraMath.MAX_PITCH,elevation+dy*.35));return true; }
         return super.mouseDragged(x,y,button,dx,dy);
     }
@@ -411,6 +465,7 @@ public final class ReplayScreen extends Screen {
     @Override public boolean mouseScrolled(double x,double y,double delta) {
         if(insideScene(x,y)) {
             if(hasControlDown()) fov=Math.max(ObserverRig.MIN_FOV_DEGREES,Math.min(ObserverRig.MAX_FOV_DEGREES,fov-delta*3));
+            else if(chase.active()&&!tactical)chase.rig().zoom(delta);
             else if(tactical)tacticalRadius=Math.max(20,Math.min(32768,(Double.isFinite(tacticalRadius)?tacticalRadius:180)*Math.pow(.88,delta)));
             else distanceScale=Math.max(ObserverRig.MIN_DISTANCE_SCALE,Math.min(ObserverRig.MAX_DISTANCE_SCALE,distanceScale*Math.pow(.88,delta)));
             return true;
@@ -418,12 +473,15 @@ public final class ReplayScreen extends Screen {
         return super.mouseScrolled(x,y,delta);
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
-        if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_8) {
-            view=ObserverView.values()[key-GLFW.GLFW_KEY_1];
+        if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_9) {
+            choosePreset(key-GLFW.GLFW_KEY_1);
             return true;
         }
+        if(key==GLFW.GLFW_KEY_V) { startChase(ReplayChase.newest(clip,clip.floorFrame((long)time)));return true; }
+        if(key==GLFW.GLFW_KEY_TAB) { startChase(ReplayChase.next(clip,clip.floorFrame((long)time),chase.id()));return true; }
+        if(key==GLFW.GLFW_KEY_BACKSPACE&&chase.active()) { endChase();return true; }
         if(key==GLFW.GLFW_KEY_SPACE) { togglePlay();return true; }
-        if(key==GLFW.GLFW_KEY_0) { distanceScale=1;tacticalRadius=Double.NaN;fov=ObserverRig.DEFAULT_FOV_DEGREES;orbit=0;elevation=35;return true; }
+        if(key==GLFW.GLFW_KEY_0) { chase.rig().resetView();distanceScale=1;tacticalRadius=Double.NaN;fov=ObserverRig.DEFAULT_FOV_DEGREES;orbit=0;elevation=35;return true; }
         if(key==GLFW.GLFW_KEY_M) {cycleMeasure();return true;}
         if(key==GLFW.GLFW_KEY_LEFT) { seek(time-5000);return true; }
         if(key==GLFW.GLFW_KEY_RIGHT) { seek(time+5000);return true; }

@@ -2,7 +2,8 @@ package com.yourname.radaraddon.client.observer.replay;
 
 /** Shared decoder/recorder bounds. Estimated retained heap is capped well below 256 MiB. */
 public final class ReplayLimits {
-    public static final int VERSION = 2;
+    /** 3: projectile kind palette and UUID table, per-projectile velocity, disappearance events. Reads 1–3. */
+    public static final int VERSION = 3;
     public static final int MAX_BODIES = 128;
     public static final int MAX_BLOCKS = 65_536;
     public static final int MAX_BLOCKS_PER_BODY = 16_384;
@@ -17,5 +18,10 @@ public final class ReplayLimits {
     public static final int SCAN_CELLS_PER_TICK = 2_048;
     public static final int GEOMETRY_SYNC_GRACE_TICKS = 100;
     public static final double MAX_WORLD_COORD = 30_000_000;
+    public static final int MAX_KINDS = 256;
+    public static final int MAX_MUNITIONS = 65_536;
+    public static final double MAX_SPEED = 20_000;
+    /** Retained heap per recorded item (object headers, references, ReplayVec3s); kind strings and UUIDs are shared. */
+    public static final long FRAME_BYTES = 160, POSE_BYTES = 224, SHOT_BYTES = 128, VANISH_BYTES = 88, MUNITION_BYTES = 192;
     private ReplayLimits() {}
 }

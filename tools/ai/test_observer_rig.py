@@ -46,7 +46,7 @@ public class ObserverRigChecks {
                 tx*rx+ty*ry+tz*rz,tx*ux+ty*uy+tz*uz,tx*fx+ty*fy+tz*fz};
     }
     public static void main(String[] args) {
-        check(ObserverView.values().length == 8, "eight presets");
+        check(ObserverView.values().length == 9 && ObserverView.WEAPON.ordinal() == 8, "eight vehicle presets plus WEAPON on key 9 (OBS-03)");
         for (ObserverView v : ObserverView.values()) {
             ObserverPose small=pose(v,2,.5,5), large=pose(v,20,5,50);
             finite(small); finite(large);

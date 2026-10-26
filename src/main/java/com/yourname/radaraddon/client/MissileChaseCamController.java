@@ -1,9 +1,6 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.entity.PeriscopeCameraEntity;
-import com.yourname.radaraddon.munitions.big_cannon.CannonMissileProjectile;
-import com.yourname.radaraddon.munitions.big_cannon.GuidedShellProjectile;
-import com.yourname.radaraddon.munitions.rocket.HeavyRocketProjectile;
 import com.yourname.radaraddon.network.MissileChaseCamPacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -19,7 +16,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -125,16 +121,14 @@ public final class MissileChaseCamController {
 
     /* ---- weapon camera (plain follow): the player stays the camera entity so its controls keep working ---- */
     private static final int LINGER_TICKS = 30;
-    private static final double FOLLOW_BACK = 11.0;
-    private static float orbitYaw, orbitPitch, followDist = 1f;
-    private static long orbitInputNs, followNs;
-    private static Vec3 chaseDir = new Vec3(0, 0, 1), followVel = Vec3.ZERO;
+    private static final WeaponChaseRig RIG = new WeaponChaseRig();
+    private static long followNs;
+    private static Vec3 followVel = Vec3.ZERO;
     private static long followLogNs;
     /** Smoothed point the weapon camera chases; measured gap between server poses (ns). */
-    private static Vec3 followPt;
     private static long poseGapNs = 100_000_000L;
     private static int followLogs;
-    @javax.annotation.Nullable private static Vec3 followCam, followTarget, lingerPos;
+    @javax.annotation.Nullable private static Vec3 lingerPos;
     private static int lingerTicks, goneTicks;
     private static boolean hasPrevServer;
     private static double serverPX, serverPY, serverPZ;
@@ -162,9 +156,7 @@ public final class MissileChaseCamController {
     /** Mouse look-around in the weapon camera (degrees, already scaled like Entity.turn). */
     public static void orbitMouse(double dYaw, double dPitch) {
         if (!isFollowView()) return;
-        orbitYaw += (float) dYaw;
-        orbitPitch = Mth.clamp(orbitPitch + (float) dPitch, -70f, 70f);
-        orbitInputNs = System.nanoTime();
+        RIG.look(dYaw, dPitch, System.nanoTime());
     }
 
     /** One of this player's weapons is in flight (nearby and owned, or still on the in-flight roster). */
@@ -311,9 +303,9 @@ public final class MissileChaseCamController {
             freezePitch = returnPitch;
             if (mitl) mc.player.setDeltaMovement(Vec3.ZERO);
         }
-        orbitYaw = orbitPitch = 0f;
-        followDist = 1f;
-        followCam = followTarget = lingerPos = followPt = null;
+        RIG.resetView();
+        RIG.clearTrack();
+        lingerPos = null;
         poseGapNs = 100_000_000L;
         followNs = 0L;
         followLogs = 0;
@@ -507,7 +499,8 @@ public final class MissileChaseCamController {
             mc.player.xRotO = returnPitch;
         }
         lingerTicks = 0;
-        followCam = followTarget = lingerPos = followPt = null;
+        RIG.clearTrack();
+        lingerPos = null;
         poseGapNs = 100_000_000L;
         sessionMitl = false;
         aimArmed = true;
@@ -582,7 +575,7 @@ public final class MissileChaseCamController {
         if (targetId != null) MitlFlightRoster.noteGone(targetId);
         RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(MissileChaseCamPacket.STOP, targetEntityId, camX, camY, camZ));
         lingerTicks = LINGER_TICKS;
-        lingerPos = followTarget != null ? followTarget : new Vec3(camX, camY, camZ);
+        lingerPos = RIG.target() != null ? RIG.target() : new Vec3(camX, camY, camZ);
         hasServerPose = false;
         targetEntityId = -1;
     }
@@ -656,30 +649,11 @@ public final class MissileChaseCamController {
     }
 
     public static boolean isChaseable(Entity e) {
-        if (e == null || !e.isAlive() || e.isRemoved()) return false;
-        if (e instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity om) {
-            byte g = om.getPersistentData().getByte(
-                    com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.NBT_GUIDE);
-            return g == (byte) com.yourname.radaraddon.ordnance.OrdinanceKind.GUIDE_LASER.ordinal();
-        }
-        if (e instanceof CannonMissileProjectile) return true;
-        if (e instanceof GuidedShellProjectile) return true;
-        if (e instanceof HeavyRocketProjectile) return true;
-        String n = e.getClass().getSimpleName().toLowerCase();
-        if (n.contains("missile") || n.contains("rocket") || n.contains("guided")
-                || n.contains("jdam") || n.contains("bomb") || n.contains("tanshe")
-                || n.contains("cruise") || n.contains("agm") || n.contains("arm")
-                || n.contains("penetrat") || n.contains("antitank")) {
-            return e instanceof Projectile || n.contains("tanshe");
-        }
-        return false;
+        return com.yourname.radaraddon.munitions.ChaseableMunitions.isChaseable(e);
     }
 
     public static String munitionLabel(Entity e) {
-        if (e instanceof CannonMissileProjectile) return "炮射导弹";
-        if (e instanceof GuidedShellProjectile) return "制导炮弹";
-        if (e instanceof HeavyRocketProjectile) return "重型火箭";
-        return e.getName().getString();
+        return com.yourname.radaraddon.munitions.ChaseableMunitions.munitionLabel(e);
     }
 
     private static final double CHASE_BACK = 14.0;
@@ -920,7 +894,7 @@ public final class MissileChaseCamController {
             }
         } else {
             // Weapon camera: a round that vanished close by (inside entity tracking) exploded; watch the blast.
-            if (isFollowView() && sawLiveMissile && followTarget != null && followTarget.distanceTo(mc.player.position()) < 160.0
+            if (isFollowView() && sawLiveMissile && RIG.target() != null && RIG.target().distanceTo(mc.player.position()) < 160.0
                     && ++goneTicks >= 3) {
                 beginLinger();
                 return;
@@ -1318,10 +1292,7 @@ public final class MissileChaseCamController {
         double dt = followNs == 0L ? 1.0 / 60.0 : Mth.clamp((now - followNs) / 1.0e9, 0.0, 0.1);
         followNs = now;
         if (lingerTicks > 0 && lingerPos != null) {   // hold, keep the blast centred, ease back a little
-            Vec3 cam = followCam != null ? followCam : new Vec3(camX, camY, camZ), away = cam.subtract(lingerPos);
-            if (away.lengthSqr() > 1.0e-4) cam = cam.add(away.normalize().scale(6.0 * dt));
-            followCam = cam;
-            setFollowPose(cam, lingerPos);
+            setFollowPose(RIG.linger(dt, lingerPos, new Vec3(camX, camY, camZ)), lingerPos);
             return;
         }
         Vec3 p = null, v = null, ps = null, pv = null, velS = Vec3.ZERO;
@@ -1359,13 +1330,6 @@ public final class MissileChaseCamController {
             if (pv.lengthSqr() > 1.0e-6) followVel = pv.scale(0.5);   // poses come every 2 ticks
         }
         String src = p == null ? "stale" : p == pc ? "client" : "server";
-        // The point the camera chases moves with the round's velocity and eases onto the measured position, so the 3-6 block
-        // client/server disagreement and pose arrival jitter glide instead of jumping. A stalled source holds it still.
-        if (p != null) {
-            if (followPt == null || followPt.distanceToSqr(p) > 400.0) followPt = p;
-            else { Vec3 ahead = followPt.add(velS.scale(dt)); followPt = ahead.add(p.subtract(ahead).scale(1.0 - Math.exp(-dt / 0.1))); }
-            p = followPt;
-        }
         if (now - followLogNs > 1_000_000_000L && followLogs < 15) {   // diagnostic for the next log (first 15 s of each follow session)
             followLogNs = now;
             followLogs++;
@@ -1374,40 +1338,15 @@ public final class MissileChaseCamController {
                     pc == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", pc.x, pc.y, pc.z),
                     ps == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", ps.x, ps.y, ps.z),
                     serverFresh, pc != null && ps != null ? String.format(java.util.Locale.ROOT, "%.1f", pc.distanceTo(ps)) : "-",
-                    followTarget == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", followTarget.x, followTarget.y, followTarget.z));
+                    RIG.target() == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", RIG.target().x, RIG.target().y, RIG.target().z));
         }
-        if (p == null) {
-            if (followTarget == null) return;
-            p = followTarget;
-            v = chaseDir;
-        }
-        followTarget = p;
-        if (v.lengthSqr() > 1.0e-8) {
-            Vec3 dir = v.normalize();
-            chaseDir = chaseDir.add(dir.subtract(chaseDir).scale(1.0 - Math.exp(-dt / 0.18)));
-            chaseDir = chaseDir.lengthSqr() < 1.0e-6 ? dir : chaseDir.normalize();
-        }
-        if (now - orbitInputNs > 1_000_000_000L) {   // hands off: swing back behind the round
-            float k = (float) Math.exp(-dt / 0.6);
-            orbitYaw *= k;
-            orbitPitch *= k;
-        }
-        float baseYaw = (float) (Mth.atan2(-chaseDir.x, chaseDir.z) * Mth.RAD_TO_DEG);
-        float basePitch = (float) (Mth.atan2(-chaseDir.y, Math.sqrt(chaseDir.x * chaseDir.x + chaseDir.z * chaseDir.z)) * Mth.RAD_TO_DEG);
-        Vec3 view = Vec3.directionFromRotation(Mth.clamp(basePitch + orbitPitch, -80f, 80f), baseYaw + orbitYaw);
         double size = m != null ? Math.max(m.getBbWidth(), m.getBbHeight()) : 1.0;
-        double dist = Math.max(FOLLOW_BACK, size * 6.0) * followDist;
-        Vec3 want = p.subtract(view.scale(dist)).add(0, dist * 0.14, 0);
-        if (mc.level != null && mc.player != null) {   // never through terrain
-            var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(p, want, net.minecraft.world.level.ClipContext.Block.VISUAL,
+        java.util.function.BinaryOperator<Vec3> clip = mc.level == null || mc.player == null ? null : (from, to) -> {   // never through terrain
+            var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.VISUAL,
                     net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
-            if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
-                Vec3 back = p.subtract(hit.getLocation());
-                want = back.lengthSqr() > 1.0e-6 ? hit.getLocation().add(back.normalize().scale(0.4)) : p;
-            }
-        }
-        followCam = followCam == null ? want : followCam.add(want.subtract(followCam).scale(1.0 - Math.exp(-dt / 0.05)));
-        setFollowPose(followCam, p.add(chaseDir.scale(4.0)));
+            return hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? hit.getLocation() : null;
+        };
+        if (RIG.follow(now, dt, p, v, velS, size, clip)) setFollowPose(RIG.camera(), RIG.lookAt());
     }
 
     private static void setFollowPose(Vec3 cam, Vec3 look) {
@@ -1434,38 +1373,25 @@ public final class MissileChaseCamController {
         com.yourname.radaraddon.client.hmd.HudWorldProjector.noteWorldFov(lastFovDeg);
     }
 
-    /** Camera.setPosition(DDD): SRG m_90584_ (VS 2.3 has no setPositionVS; the plain "setPosition" name only exists in dev). */
-    private static Method cameraSetPos;
-    private static boolean cameraSetPosResolved;
-
     private static void trySetPositionVS(net.minecraft.client.Camera camera, Vec3 tip) {
         if (camera == null || tip == null) return;
-        if (!cameraSetPosResolved) {
-            cameraSetPosResolved = true;
-            try {
-                cameraSetPos = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
-                        net.minecraft.client.Camera.class, "m_90584_", double.class, double.class, double.class);
-            } catch (Throwable t) {
-                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[WeaponCam] Camera.setPosition not found: {}", t.toString());
-            }
-        }
-        if (cameraSetPos != null) {
-            try {
-                cameraSetPos.invoke(camera, tip.x, tip.y, tip.z);
-                return;
-            } catch (Throwable ignored) {}
+        try {
+            CameraPositions.set(camera, tip);
+            return;
+        } catch (ReflectiveOperationException | RuntimeException primary) {
+            // Logged once by CameraPositions when unresolved; other runtimes may still expose a VS or dev name.
         }
         try {
             Method m = camera.getClass().getMethod("setPositionVS", Vec3.class);
             m.invoke(camera, tip);
             return;
-        } catch (Throwable ignored) {}
+        } catch (ReflectiveOperationException | RuntimeException ignored) {}
         try {
             var setPos = net.minecraft.client.Camera.class.getDeclaredMethod(
                     "setPosition", double.class, double.class, double.class);
             setPos.setAccessible(true);
             setPos.invoke(camera, tip.x, tip.y, tip.z);
-        } catch (Throwable ignored) {}
+        } catch (ReflectiveOperationException | RuntimeException ignored) {}
     }
 
     @SubscribeEvent
@@ -1536,6 +1462,7 @@ public final class MissileChaseCamController {
         if (MitlFlightRoster.size() > 1) MitlFlightRoster.drawStrip(g, mc.font, 8, 36, 0xFF00E8FF, 0xFF667788, targetId);
         StringBuilder info = new StringBuilder();
         info.append(String.format("速度 %.0f km/h   高度 %.0f m", lastSpeedKmh, lastAltM));
+        Vec3 followTarget = RIG.target();
         if (followTarget != null && mc.player != null) {
             info.append(String.format("   距本机 %.0f m", followTarget.distanceTo(mc.player.getEyePosition(partialTick))));
             double vy = -followVel.y * 20.0;   // m/s downward
@@ -1680,7 +1607,7 @@ public final class MissileChaseCamController {
         if (noSignalTicks > 0) return;
         if (event.getScrollDelta() == 0) return;
         if (isFollowView()) {   // weapon camera: scroll sets the chase distance, not the zoom
-            followDist = Mth.clamp((float) (followDist * Math.exp(-event.getScrollDelta() * 0.15)), 0.5f, 3f);
+            RIG.zoom(event.getScrollDelta());
             return;
         }
         eoZoom = Mth.clamp((float) (eoZoom * Math.exp(-event.getScrollDelta() * 0.22)), 0.05f, 1f);

@@ -59,7 +59,8 @@ public final class ObserverRig {
         double px, py, pz, tx = 0, ty = 0, tz = 0, roll = 0;
         if (view == null) view = ObserverView.CHASE;
         switch (view) {
-            case CHASE -> {
+            case CHASE, WEAPON -> {
+                // WEAPON frames a munition through WeaponChaseRig; framing a vehicle with it falls back to the chase.
                 // Follow the tail and belly in the vehicle's own axes, including dives
                 // and inverted flight. Position follows attitude; fixed roll is not a
                 // full horizon-stabilizing gimbal.

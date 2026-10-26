@@ -21,6 +21,10 @@ keys = rd("client/WeaponCamKeys.java")
 kb = rd("client/KeyBindings.java")
 cfg = rd("client/eo/EoTgpClientConfig.java")
 mouse = rd("client/eo/EoMouseInput.java")
+# OBS-03 M0: follow math moved to the shared WeaponChaseRig, camera ownership/position helpers to their own classes
+rig = rd("client/WeaponChaseRig.java")
+own = rd("client/CameraOwnership.java")
+campos = rd("client/CameraPositions.java")
 
 # key + options
 check('"key.radaraddon.weapon_cam"' in kb and "GLFW.GLFW_KEY_B" in kb.split("WEAPON_CAM")[1][:200] and "event.register(WEAPON_CAM);" in kb, "B key mapping registered (rebindable)")
@@ -30,15 +34,16 @@ for lang in ("en_us", "zh_cn"):
 check('define("autoFollow", false)' in cfg and "weaponCamAuto()" in cfg and "setWeaponCamAuto(" in cfg, "auto-follow is a client option, default off")
 check("Screen.hasShiftDown()" in keys and "setWeaponCamAuto(on)" in keys, "Shift+B toggles auto-follow")
 check("MissileChaseCamController.enterLatestOwn();" in keys and "if (MissileChaseCamController.isFollowView()) { MissileChaseCamController.exit(); takeOffLock(); return; }" in keys, "B follows the newest own weapon, B again returns")
-free = keys.split("static boolean free(Minecraft mc)")[1].split("}")[0]
+check("return CameraOwnership.weaponCamFree(mc);" in keys.split("static boolean free(Minecraft mc)")[1][:120], "B key uses the shared camera-ownership rule")
+free = own.split("public static boolean weaponCamFree(Minecraft mc)")[1].split("}")[0]
 check("HeadTrackRenderer" not in free and "SonarHudController" not in free, "radar HUD / sonar do not block the weapon camera (flying needs them, user 10-22)")
 check("!DesignatorRtsHudRenderer.rtsModeActive" in free and "!LaserPodClientController.isActive()" in free, "camera views (pod, designator RTS, periscope) still keep the key")
 check("if (lockView() && !MissileChaseCamController.hasOwnInFlight()) return;" in keys, "with the radar HUD up, B stays the lock until a weapon of yours is in flight")
 check(keys.count("takeOffLock();") >= 3 and "while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {}" in keys, "a B used by the weapon camera is taken off the radar lock (enter, exit, Shift+B)")
 check("priority = net.minecraftforge.eventbus.api.EventPriority.HIGH" in keys, "weapon camera key tick runs before the HUD lock tick")
-check('ObfuscationReflectionHelper.findMethod(\n                        net.minecraft.client.Camera.class, "m_90584_"' in cam, "camera position set through SRG m_90584_ (VS 2.3 has no setPositionVS; 'setPosition' is dev-only)")
+check('ObfuscationReflectionHelper.findMethod(Camera.class, "m_90584_"' in campos and "CameraPositions.set(camera, tip);" in cam, "camera position set through SRG m_90584_ (VS 2.3 has no setPositionVS; 'setPosition' is dev-only)")
 check("Mth.clamp((now - hdgPoseNs) / 1.0e9, 0.0, 0.25)" in cam and "poseGapNs * .7" in cam, "far rounds: dead-reckoned from the newest pose at the measured pose rate, at most 0.25 s ahead (user 10-22: 卡顿不丝滑)")
-check("followPt = ahead.add(p.subtract(ahead).scale(1.0 - Math.exp(-dt / 0.1)))" in cam and "followPt.distanceToSqr(p) > 400.0" in cam, "the chased point moves with the round and eases onto it (no 3-6 block jumps between client and server sources)")
+check("point = ahead.add(p.subtract(ahead).scale(1.0 - Math.exp(-dt / 0.1)))" in rig and "point.distanceToSqr(p) > 400.0" in rig and "RIG.follow(now, dt, p, v, velS, size, clip)" in cam, "the chased point moves with the round and eases onto it (no 3-6 block jumps between client and server sources)")
 check("EntityJoinLevelEvent" in keys and "event.getLevel().isClientSide()" in keys and "MitlFlightRoster.ownedByLocal(w)" in keys and "pendingTicks = 2;" in keys,
       "auto-follow: own launch on the client, entered once it left the rail")
 check("@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)" in keys and "public final class WeaponCamKeys" in keys, "top-level client event class")
@@ -51,14 +56,14 @@ upd = cam.split("private static void updateCamera()")[1][:500]
 check("if (isFollowView())" in upd and "mc.setCameraEntity(mc.player)" in upd, "player stays the camera entity (vanilla only applies input when the player is the camera)")
 check("if (mc.player != null && !wasFollow)" in cam, "returning from a follow does not snap the player's look back")
 fc = cam.split("private static void computeFollowCamera(float pt)")[1].split("private static void setFollowPose")[0]
-check("Math.exp(-dt / 0.18)" in fc and "Math.exp(-dt / 0.05)" in fc, "smoothed chase direction and camera (no hard snap)")
-check("now - orbitInputNs > 1_000_000_000L" in fc and "Math.exp(-dt / 0.6)" in fc, "look-around eases back astern after 1 s hands-off")
-check("ClipContext" in fc and "HitResult.Type.MISS" in fc, "camera never goes through terrain")
+check("Math.exp(-dt / 0.18)" in rig and "Math.exp(-dt / 0.05)" in rig, "smoothed chase direction and camera (no hard snap)")
+check("nowNs - orbitInputNs > 1_000_000_000L" in rig and "Math.exp(-dt / 0.6)" in rig and "RIG.look(dYaw, dPitch, System.nanoTime());" in cam, "look-around eases back astern after 1 s hands-off")
+check("ClipContext" in fc and "HitResult.Type.MISS" in fc and "Vec3 hit = clip.apply(p, want);" in rig, "camera never goes through terrain")
 check("m.getPosition(pt)" in fc and "hdgPoseNs) / 1.0e9" in fc, "per-frame motion: live entity by partial tick, far rounds dead-reckoned between server poses")
 check("if (isFollowView()) computeFollowCamera((float) event.getPartialTick());" in cam, "view computed every frame in ComputeCameraAngles")
 check("LINGER_TICKS = 30" in cam and "else if (isFollowView()) beginLinger();" in cam and "if (--lingerTicks <= 0) exit();" in cam, "dead round: watch the blast 1.5 s, then back to the player")
-check("followTarget.distanceTo(mc.player.position()) < 160.0" in cam and "++goneTicks >= 3" in cam, "a round that vanishes close by (no dead packet) also lingers")
-check("followDist = Mth.clamp(" in cam and "0.5f, 3f)" in cam, "scroll sets the chase distance")
+check("RIG.target().distanceTo(mc.player.position()) < 160.0" in cam and "++goneTicks >= 3" in cam, "a round that vanishes close by (no dead packet) also lingers")
+check("distance = Mth.clamp(" in rig and "0.5f, 3f)" in rig and "RIG.zoom(event.getScrollDelta());" in cam, "scroll sets the chase distance")
 check("VanillaGuiOverlay.CROSSHAIR.id()" in cam, "player crosshair hidden while following")
 hud = cam.split("private static void drawFollowHud")[1][:2600]
 check("速度" in hud and "高度" in hud and "距本机" in hud and "落地" in hud and "命中" in hud, "HUD: speed, altitude, range, time to ground, 命中 on the linger")

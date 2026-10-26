@@ -20,6 +20,13 @@ public final class ObserverSession {
     final ResourceKey<Level> watchDimension;
     long selectedId, lastHeartbeat, lastRoster;
     List<ObserverTarget> targets = List.of();
+    /** Munition follow (not persisted: a crash return still goes to the saved origin). 0 = following the vehicle. */
+    int followEntityId;
+    long followLostTick = -1, returnGraceUntil = Long.MIN_VALUE;
+    boolean launchSeen;
+    Vec3 followEnd;
+    ObserverTarget lastSelected;
+    List<ObserverMunition> munitions = List.of();
 
     ObserverSession(ServerPlayer p, long now) {
         originDimension = p.level().dimension(); watchDimension = originDimension;
