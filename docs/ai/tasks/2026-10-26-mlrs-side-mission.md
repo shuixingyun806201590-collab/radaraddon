@@ -37,8 +37,8 @@
 - **支线流程**（`CampaignFront`）：第 1 波守住时抛硬币选「集结点」或「火箭炮」，之后交替；火箭炮放不下就退回集结点。全毁完成，超时处罚（文案分开）；状态行「N 辆火箭炮」。
 - **存档**（`CampaignSite`，可选键，旧档缺省为集结点）：`sideKind`；`mlrs` 列表（`u` UUID，没有战区时带 `p` 位置），读档最多 8 条。
 - **快照/HUD**：快照加可选键 `sideKind`，火箭炮的炮车行沿用 `side` 列表（x, z, alive, hp）。`CampaignFrontHud`：开局 `ContestHud.mlrs(数量, 时限)`，支线卡标题与「龙卷风 k」行，完成文案。
-- **过场**：`MlrsCut`（顶层）+ `MlrsPart`（顶层，网格零件数据）照抄预览 `drawMlrs`：三镜头、平涂网格画师（管体按段对取凸包，受光高光，暖色描边，按深度排序）、烟团、火箭尾烟与火舌、热像标框；无 lambda / 匿名类；烟团圆盘拆成凸四边形扇面（`ThreatCanvas` 快速路径，不走耳切）。`ContestHud.mlrs` 排队、存活判断、分派、清除各一行。
-- **明确不做**：第二波「敌方空中打击群出动」过场的新版（预览已认可）还没移植到 Java，另开；炮兵连不机动、不还击玩家飞机；不改网络通道。
+- **过场**：`MlrsCut`（顶层）+ 共享画师 `CutMesh` 与零件数据 `CutPart`（顶层）照抄预览 `drawMlrs`：三镜头、平涂网格画师（管体按段对取凸包，受光高光，暖色描边，按深度排序）、烟团、火箭尾烟与火舌、热像标框；无 lambda / 匿名类；烟团圆盘拆成凸四边形扇面（`ThreatCanvas` 快速路径，不走耳切）。`ContestHud.mlrs` 排队、存活判断、分派、清除各一行。
+- **明确不做**：（第二波空中打击群新版过场已另行移植，见 [contest-hud 卡](2026-10-23-contest-hud.md) 第 46 条）；炮兵连不机动、不还击玩家飞机；不改网络通道。
 
 ## 4 验收（不许删改）
 1. 过场与预览一致 → `python tools/ai/test_contest_mlrs.py`：node 跑预览得出的金标准——三个镜头的相机 12 个时刻、火箭（机头、飞行时间、管口、轴向）、烟团——与 Java 差 < 1e-6；Smerch 与火箭零件数相同；60 Hz 全程只有有限坐标，平均每帧三角 < 6 万；镜头只在 6.6 s 内画、底边 148。
@@ -55,7 +55,7 @@
 
 ## 5 自检
 - [x] 已推送：`feat/contest-front-v2`，合入 `integrate-20261014`（提交号见交接）
-- [ ] 编译通过：**未用 MC 编译**。替身 javac 编译了 `MlrsCut`/`MlrsPart`（真源码）与 `CampaignMlrs.velocity`；其余服务端改动只做了人工 API 核对（粒子/声音注册名、`create`/`lockBallistic` 签名、导入）。须 Grok `reobfJar --offline`
+- [ ] 编译通过：**未用 MC 编译**。替身 javac 编译了 `MlrsCut`/`CutMesh`/`CutPart`（真源码）与 `CampaignMlrs.velocity`；其余服务端改动只做了人工 API 核对（粒子/声音注册名、`create`/`lockBallistic` 签名、导入）。须 Grok `reobfJar --offline`
 - [x] 相关测试：`test_contest_mlrs` 全过；第 4 段第 4 条六个回归全过
 - [ ] 回归测试在旧代码上失败：新功能，旧代码无 `MlrsCut`/`CampaignMlrs`（测试直接找不到类/方法而失败）
 - [x] 无吞异常；`MlrsCut` 只有每帧临时静态（相机），不跨存档
@@ -68,10 +68,10 @@
 - 测试（替身/源码）：`test_contest_mlrs` 全过（相机/火箭/烟团与预览差 ≤ 3e-11；弹道最大偏差 0.005 格；平均约 2 万三角/帧）；回归六个全过。按新支线更新的旧检查两条：`test_campaign_kill_hud`（坦克动画的 case 里加 SMERCH）、`test_campaign_nuke_mission`（"其他波次走集结点"改为"集结点或火箭炮"）。`CampaignSite` 读档上限改用自身常量 `MLRS_CAP`，不再引用 `CampaignMlrs`（核弹支线测试单独编译 `CampaignSite`）。
 - 编译：未用 MC 编译（第 5 段）。
 - 运行：全部待验（第 4 段第 5 条）。
-- 未做：第二波空中打击群新版过场的 Java 移植（预览已认可，另开）。
+- 第二波空中打击群新版过场：已移植（`StrikeCut`，见 contest-hud 卡第 46 条）；网格画师抽成 `CutMesh`/`CutPart`，本卡的 `MlrsPart` 改名 `CutPart`。
 
 ## 7 风险与未知
-- 发射点区块用 `AmmoChunkLeases` 申请；火箭飞行区块靠 `WeaponFlightChunkSupport.pulse`。炮兵连离玩家 1.2–4 km，若服务器视距小，落点区块可能不跑实体：火箭会在寿命内停住或丢失，需实机看。
+- 飞行区块：已解决，不是风险（用户 10-26 指出）。弹是 `farrocketexplosiontanshe`，在 `chunkload_weapons` 标签里，`WeaponFlightChunkSupport` 出生即挂前瞻票（半径 4），卸块保留票；`fireCampaign` 另外 `pulse` 一次。发射点区块仍先用 `AmmoChunkLeases` 申请（实体要生在跑实体的区块）。测试 `test_contest_mlrs` 锁住这条链。
 - 3 辆车 × 12 发 × 每 40 s：服务器实体数短时 +12；未压测。
 - `CampaignBases` 用 7×7 地基放 12 m 长的车，地形起伏大时车头/车尾可能悬空或埋地（与 T-72/Tor 同一放置逻辑）。
 

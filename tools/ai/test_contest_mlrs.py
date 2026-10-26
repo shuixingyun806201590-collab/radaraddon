@@ -122,15 +122,16 @@ def main():
     html = PREVIEW.read_text(encoding="utf-8")
     hud = (CLIENT / "ContestHud.java").read_text(encoding="utf-8")
     cut = (CLIENT / "MlrsCut.java").read_text(encoding="utf-8")
-    part = (CLIENT / "MlrsPart.java").read_text(encoding="utf-8")
+    part = (CLIENT / "CutPart.java").read_text(encoding="utf-8")
+    meshsrc = (CLIENT / "CutMesh.java").read_text(encoding="utf-8")
     mlrs = (SRC / "campaign/CampaignMlrs.java").read_text(encoding="utf-8")
     icons = (CLIENT / "ThreatIcons.java").read_text(encoding="utf-8")
 
     # ---- source contract: the cut-in ----
-    for name, s in (("MlrsCut", cut), ("MlrsPart", part), ("CampaignMlrs", mlrs)):
+    for name, s in (("MlrsCut", cut), ("CutPart", part), ("CutMesh", meshsrc), ("CampaignMlrs", mlrs)):
         code = re.sub(r"/\*.*?\*/|//[^\n]*", "", s, flags=re.S)
         check("->" not in code and not re.search(r"new [\w.<>]+\([^)]*\)\s*\{", code) and not re.search(r"\n    (?:static )?(?:final )?(?:class|record|enum|interface) ", code), name + ": no lambdas, anonymous or nested classes (render/tick path)")
-    check("final class MlrsPart" in part and "final class MlrsCut" in cut, "the cut and its part data are top-level classes")
+    check("final class CutPart" in part and "final class MlrsCut" in cut and "final class CutMesh" in meshsrc, "the cut, the shared mesh painter and its part data are top-level classes")
     check("public static void mlrs(int count, int limitSec) { mlrsAt = queue(0, MlrsCut.D);" in hud, "ContestHud.mlrs queues the cut behind whatever holds the band")
     check("now - mlrsAt > MlrsCut.D" in hud and "MlrsCut.draw(g, font, now - mlrsAt, w, minPx, mlrsCount, mlrsLimit)" in hud and "closedAt = mlrsAt = " in hud, "the cut is kept alive while shown, drawn, and reset on clear")
     check('"SIDE MISSION · DESTROY THE ENEMY MLRS", "支线任务 · 摧毁敌方火箭炮", ContestHud.AMB' in cut, "title and amber accent as the preview")
@@ -197,7 +198,8 @@ public class MlrsHarness {
         files["com/yourname/radaraddon/campaign/client/ThreatIcons.java"] = icons_stub
         files["com/yourname/radaraddon/campaign/client/MlrsHarness.java"] = harness
         files["com/yourname/radaraddon/campaign/client/MlrsCut.java"] = cut
-        files["com/yourname/radaraddon/campaign/client/MlrsPart.java"] = part
+        files["com/yourname/radaraddon/campaign/client/CutPart.java"] = part
+        files["com/yourname/radaraddon/campaign/client/CutMesh.java"] = meshsrc
         for rel, text in files.items():
             (work / "src" / rel).parent.mkdir(parents=True, exist_ok=True)
             (work / "src" / rel).write_text(text, encoding="utf-8")
@@ -283,6 +285,9 @@ public class MlrsHarness {
     check("CampaignMlrs.tick(l,d)" in (SRC / "campaign/CampaignRuntime.java").read_text(encoding="utf-8"), "the battery fires from the per-tick runtime")
     check("CampaignFront.holders(l, d, s)" in mlrs and "DISPERSION_PLAYER" in mlrs and "Math.sqrt(l.random.nextDouble())" in mlrs, "salvos aim at a player holding the node first, else the node; uniform scatter in the disc")
     check("FarRocketOps.fireCampaign(l, muzzle, v, true)" in mlrs and "MiluStrikeOps.NBT_NOGRIEF" in ops.split("public static boolean fireCampaign")[1][:3000], "bread arsenal far rocket (its own smoke, blast, sound), no block damage")
+    tag = (REPO / "src/main/resources/data/radaraddon/tags/entity_types/chunkload_weapons.json").read_text(encoding="utf-8")
+    check("case HE -> new FarrocketexplosiontansheEntity" in ops and '"radaraddon:farrocketexplosiontanshe"' in tag and "WeaponFlightChunkSupport.pulse(sl, rocket)" in ops.split("public static boolean fireCampaign")[1][:3000],
+          "the rounds are the bread HE far rocket, a chunkload weapon: WeaponFlightChunkSupport tickets carry it through unloaded chunks")
     check("ContestHud.mlrs(s.getList(\"side\",10).size(),sec(s.getLong(\"sideLeft\")))" in fhud and '"支线完成 · 敌方火箭炮营全部摧毁"' in fhud, "HUD: the cut-in on start, its own completion line")
 
     print("ALL PASS" if not FAILS else "FAILED: %d" % len(FAILS))
