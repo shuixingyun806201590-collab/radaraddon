@@ -119,11 +119,13 @@ public final class WorldMapShips {
         AABB yard = VS2ReflectionHelper.getShipyardAABB(ship);
         HullSnap hull = yard == null ? null : hullOf(mc.level, ship, yard);
         double ox = 0, oz = 0;
-        int gy = WorldMapEngine.INSTANCE.heightAt(Mth.floor(pos.x), Mth.floor(pos.z));
-        double alt = Mth.clamp(pos.y - gy, 1.2, 36.0);
-        double min = 2.2 / Math.max(view.pxPerBlock, 0.2);
-        ox = Math.max(min * 0.35, alt * 0.16);
-        oz = Math.max(min, alt * 0.42);
+        if (WorldMapEngine.INSTANCE.heightKnownAt(Mth.floor(pos.x), Mth.floor(pos.z))) {
+            int gy = WorldMapEngine.INSTANCE.heightAt(Mth.floor(pos.x), Mth.floor(pos.z));
+            double alt = Mth.clamp(pos.y - gy, 1.2, 36.0);
+            double min = 2.2 / Math.max(view.pxPerBlock, 0.2);
+            ox = Math.max(min * 0.35, alt * 0.16);
+            oz = Math.max(min, alt * 0.42);
+        }
         boolean solid = hull != null && hull.n >= 8;
         if (solid) {
             blitHull(c, ship, hull, view, x, y, w, h, ox, oz, selected);
@@ -276,7 +278,7 @@ public final class WorldMapShips {
         HullSnap hull = yard == null ? null : hullOf(level, ship, yard);
         boolean solid = hull != null && hull.n >= 8;
         double ox = 0, oz = 0;
-        if (pos != null) {
+        if (pos != null && WorldMapEngine.INSTANCE.heightKnownAt(Mth.floor(pos.x), Mth.floor(pos.z))) {
             int gy = WorldMapEngine.INSTANCE.heightAt(Mth.floor(pos.x), Mth.floor(pos.z));
             double alt = Mth.clamp(pos.y - gy, 1.2, 36.0);
             double min = 2.2 / Math.max(view.pxPerBlock, 0.2);

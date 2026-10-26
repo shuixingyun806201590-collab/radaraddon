@@ -91,6 +91,7 @@ def main():
         files.append(probe)
         files.append(PKG / "ReplayMapLayer.java")
         files.extend(p for p in (PKG / "replay").glob("*.java") if p.name not in {"ReplayRecorder.java", "ReplayBodyCapture.java"})
+        files.extend(SRC / "com/yourname/radaraddon/gps" / name for name in ["GpsTileCodec.java", "GpsTileData.java"])
         classes = work / "classes"
         classes.mkdir()
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, files)], check=True)

@@ -1,9 +1,11 @@
 # 修复经验索引
 
-历史≠已修；[模板](../docs/ai/templates/lesson.md)、[技术卡](tech/INDEX.md)。
+[模板](../docs/ai/templates/lesson.md) · [技术卡](tech/INDEX.md)
+
+- `不贴合MC 四阶外壳 UV` → [像素材质](tech/TK-ART-001-minecraft-pixel-materials.md)；视觉待验。
 
 ## 高频定位
-- `观战/回放` → [录像](lessons/observer-replay-boundaries.md)/[跟弹](lessons/observer-weapon-cam.md)。
+- `观战/回放` → [录像](lessons/observer-replay-boundaries.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)。
 - 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；`支线战区炸不掉` → [战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机` → [互不删怪](lessons/taov-campaign-separation.md)；`核弹锁节点` → [3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)。
@@ -35,14 +37,13 @@
 
 ## 旧笔记
 
-[历史入口](legacy-index.md)：世界tick、火控、飞行弹、远距、旧交接、未入树笔记。
+[历史入口](legacy-index.md)：tick/火控/飞行弹/远距/旧交接/未入树。
 
 ## 维护
-- 未验留卡，保留反例/版本；编译不等于运行。
-- 共用约束见AGENTS；经验≤3KiB、索引≤6KiB；归档保留证据。
-- `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；游戏待验。
-- `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；替身过游戏待验。
+- 未验留卡，保留反例/版本。
+- 遵守AGENTS；经验≤3KiB，索引≤6KiB；归档留证。
+- `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
 - `导弹打船不破坏 船坞坐标爆心 copycat外壳` → [船坐标破坏](lessons/destruction-ship-coords.md)
 - `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归过，实机待验。
-- Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [排队快照](lessons/vs-krunch-voxel-remove.md)，运行待验。
+- Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。
 - `排雷索 长索去重` → [UR77](lessons/ur77-line-charge.md)

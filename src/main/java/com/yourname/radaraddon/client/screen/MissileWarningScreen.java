@@ -306,6 +306,7 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
                 g.fill(px, py, px + ps, py + ps, 0xA0020805);
             }
             EcsPpi.draw(g, font, v, !(terrain && received));
+            if (terrain) EcsUi.text(g, font, WorldMapEngine.INSTANCE.status(), px + 3, py + ps - 11, ps - 6, EcsUi.MUTED);   // GPS-02: the map's source / loading state
         } finally { g.disableScissor(); WorldMapApi.restoreGuiAfterBlit(); }
         if (layout.side()) {
             ladder(g, layout.sideX(), layout.bodyY(), layout.sideW(), layout.ladderH());

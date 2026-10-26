@@ -9,25 +9,35 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
  * 软反射 Distant Horizons：读它已经生成的 LOD 柱（不加载原版 chunk）。
- * DH 自己用世界生成器在后台写 sqlite；我们只消费现成数据。
+ * DH's synchronous API can wait for its disk future. Raw reads and cache lifecycle
+ * therefore belong to one worker; wrapper selection and Minecraft colors stay here.
  */
 final class WorldMapDh {
 
     private static final String MOD = "distanthorizons";
+    private static final Logger LOGGER = LoggerFactory.getLogger("radaraddon-gps-dh");
+    private static final long RETRY_NANOS = 30_000_000_000L;
 
     private static boolean bound;
     private static boolean disabled;
     private static int failStreak;
+    private static long runtimeRetryAt, nextRuntimeLogAt;
 
     private static Object repo;
     private static Object worldProxy;
-    private static Object cache;
+    private static final WorldMapDhWorker WORKER = new WorldMapDhWorker();
+    private static WorldMapDhSource source;
+    private static ClientLevel activeLevel;
+    private static Object activeWrapper;
+    private static long epoch;
 
     private static Method mColumn;
     private static Method mWorldLoaded;
@@ -51,19 +61,21 @@ final class WorldMapDh {
 
     static boolean available() {
         if (disabled) return false;
+        if (runtimeRetryAt != 0 && System.nanoTime() - runtimeRetryAt < 0) return false;
         if (!ModList.get().isLoaded(MOD)) return false;
         bind();
-        return repo != null && worldProxy != null && mColumn != null;
+        return repo != null && worldProxy != null && mColumn != null && source != null;
     }
 
     static void onLogout() {
-        if (cache != null && mCacheClear != null) {
-            try {
-                mCacheClear.invoke(cache);
-            } catch (Throwable ignored) {
-            }
-        }
+        activeLevel = null;
+        activeWrapper = null;
+        WORKER.invalidate(++epoch);
         failStreak = 0;
+        runtimeRetryAt = nextRuntimeLogAt = 0;
+        lookupTick = Long.MIN_VALUE;
+        tickLookups = 0;
+        budgetSkip = false;
     }
 
     private static int tickLookups;
@@ -79,6 +91,11 @@ final class WorldMapDh {
     static int[] column(ClientLevel level, int wx, int wz) {
         budgetSkip = false;
         if (!available()) return null;
+        if (activeLevel != level) {
+            activeLevel = level;
+            activeWrapper = null;
+            WORKER.invalidate(++epoch);
+        }
         long gt = level.getGameTime();
         if (gt != lookupTick) {
             lookupTick = gt;
@@ -93,12 +110,24 @@ final class WorldMapDh {
             if (!(Boolean) mWorldLoaded.invoke(worldProxy)) return null;
             Object wrap = levelWrapper(level);
             if (wrap == null) return null;
-            Object result = mColumn.getParameterCount() >= 4
-                    ? mColumn.invoke(repo, wrap, wx, wz, cache)
-                    : mColumn.invoke(repo, wrap, wx, wz);
-            if (result == null || !fSuccess.getBoolean(result)) return null;
-            Object payload = fPayload.get(result);
-            if (!(payload instanceof Object[] col) || col.length == 0) return null;
+            if (activeWrapper != wrap) {
+                activeWrapper = wrap;
+                WORKER.invalidate(++epoch);
+            }
+            WorldMapDhResult result = WORKER.poll(epoch, wrap, wx, wz);
+            if (result == null) {
+                WORKER.submit(epoch, wrap, wx, wz, source);
+                // Retain this pixel until a complete result (including empty) arrives.
+                budgetSkip = true;
+                return null;
+            }
+            if (result.error() != null) {
+                runtimeFailure(result.error());
+                return null;
+            }
+            failStreak = 0;
+            Object[] col = result.points();
+            if (col == null || col.length == 0) return null;
             for (Object pt : col) {
                 if (pt == null) continue;
                 Object bsw = fBlock.get(pt);
@@ -110,9 +139,21 @@ final class WorldMapDh {
                 }
             }
             return null;
-        } catch (Throwable t) {
-            if (++failStreak > 12) disabled = true;
+        } catch (Exception | LinkageError problem) {
+            runtimeFailure(problem.toString());
             return null;
+        }
+    }
+
+    private static void runtimeFailure(String reason) {
+        long now = System.nanoTime();
+        if (++failStreak > 12) {
+            runtimeRetryAt = now + RETRY_NANOS;
+            failStreak = 0;
+        }
+        if (nextRuntimeLogAt == 0 || now - nextRuntimeLogAt >= 0) {
+            nextRuntimeLogAt = now + RETRY_NANOS;
+            LOGGER.warn("[GPS/DH] Terrain read failed; background reads retry automatically: {}", reason);
         }
     }
 
@@ -145,7 +186,7 @@ final class WorldMapDh {
             Method m = bsw.getClass().getMethod("getMapColor");
             Object c = m.invoke(bsw);
             if (c instanceof java.awt.Color awt) return awt.getRGB() & 0xFFFFFF;
-        } catch (Throwable ignored) {
+        } catch (Exception | LinkageError ignored) {
         }
         return 0;
     }
@@ -180,30 +221,27 @@ final class WorldMapDh {
     @Nullable
     private static Object levelWrapper(ClientLevel level) throws Exception {
         String want = level.dimension().location().toString();
-        String path = level.dimension().location().getPath();
-        Object best = null;
+        if (mDimName == null) return null;
         if (mAllLevels != null) {
             Object it = mAllLevels.invoke(worldProxy);
             if (it instanceof Iterable<?> list) {
                 for (Object w : list) {
-                    if (w == null || mDimName == null) continue;
+                    if (w == null) continue;
                     Object n = mDimName.invoke(w);
-                    if (!(n instanceof String name) || name.isEmpty()) continue;
-                    if (name.equals(want) || name.equals(path)
-                            || name.endsWith(":" + path) || name.contains(want)) {
-                        return w;
-                    }
-                    if (best == null) best = w;
+                    // DH's wrapper exposes the complete ResourceLocation. Path aliases are
+                    // ambiguous across namespaces and another dimension is never a fallback.
+                    if (want.equals(n)) return w;
                 }
             }
         }
-        if (best == null && mSingleLevel != null) {
+        if (mSingleLevel != null) {
             try {
-                best = mSingleLevel.invoke(worldProxy);
-            } catch (Throwable ignored) {
+                Object single = mSingleLevel.invoke(worldProxy);
+                if (single != null && want.equals(mDimName.invoke(single))) return single;
+            } catch (Exception | LinkageError ignored) {
             }
         }
-        return best;
+        return null;
     }
 
     private static void bind() {
@@ -253,19 +291,11 @@ final class WorldMapDh {
             fBlock = ptCl.getField("blockStateWrapper");
             fBiome = ptCl.getField("biomeWrapper");
 
-            if (mCreateCache != null) {
-                try {
-                    cache = mCreateCache.invoke(repo);
-                    if (cache != null) {
-                        mCacheClear = Class.forName(
-                                "com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataCache")
-                                .getMethod("clear");
-                    }
-                } catch (Throwable ignored) {
-                    cache = null;
-                }
-            }
-        } catch (Throwable t) {
+            if (mCreateCache != null) mCacheClear = Class.forName(
+                    "com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataCache")
+                    .getMethod("clear");
+            source = new WorldMapDhReflectionSource(repo, mColumn, mCreateCache, mCacheClear, fSuccess, fPayload);
+        } catch (Exception | LinkageError t) {
             disabled = true;
             repo = null;
             worldProxy = null;

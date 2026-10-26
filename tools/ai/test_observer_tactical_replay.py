@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "src/main/java/com/yourname/radaraddon/client/observer/replay"
 JAVA = r'''
 package com.yourname.radaraddon.client.observer.replay;
-import java.io.*;import java.nio.file.*;import java.util.*;import java.util.zip.*;
+import java.io.*;import java.nio.file.*;import java.util.*;import java.util.zip.*;import com.yourname.radaraddon.gps.*;
 public class TacticalProbe {
     static int checks;
     interface Job{void run()throws Exception;}
@@ -33,6 +33,12 @@ public class TacticalProbe {
         }return file;
     }
     static ReplayMapPatch load(Path game,String key,double x,double z)throws Exception{return ReplayMapArchive.load(game,key,"minecraft:overworld",x,z,256);}
+    static void tileV8(Path dir,int lod,int color,int height,byte source)throws Exception{
+        int[] c=new int[65536];short[] h=new short[65536];byte[] q=new byte[65536];
+        Arrays.fill(c,color);Arrays.fill(h,(short)height);Arrays.fill(q,source);
+        Path file=dir.resolve("l"+lod+"_0_0.bin");Files.deleteIfExists(file);
+        GpsTileCodec.write(file,new GpsTileData(lod,0,0,c,h,q,new long[4]));
+    }
     public static void main(String[] args)throws Exception{
         Path work=Path.of(args[0]);
         ReplayClip source=clip(List.of(f(100,0),f(200,10),gap(300),f(400,30),f(500,40)));
@@ -90,7 +96,7 @@ public class TacticalProbe {
         byte[] bytes=Files.readAllBytes(tile(gps,0,0,0,0xff557755,200,false));Files.write(corrupt,Arrays.copyOf(bytes,bytes.length-5));
         ok(load(game,"server",128,128).known()==0,"truncated deflate trailer rejected");
         Files.write(corrupt,new byte[]{1,2,3});ok(load(game,"server",128,128).known()==0,"short header rejected");
-        try(var raf=new RandomAccessFile(corrupt.toFile(),"rw")){raf.setLength(512*1024+1);}
+        try(var raf=new RandomAccessFile(corrupt.toFile(),"rw")){raf.setLength(GpsTileCodec.MAX_COMPRESSED_BYTES+1L);}
         ok(load(game,"server",128,128).known()==0,"oversized compressed tile rejected");
         Files.copy(tile(gps,0,1,0,0xff557755,200,false),corrupt,StandardCopyOption.REPLACE_EXISTING);
         ok(load(game,"server",128,128).colors()[centre]==0,"tile header coordinates must match path");
@@ -102,6 +108,18 @@ public class TacticalProbe {
         try{Files.createSymbolicLink(link,game.resolve("radaraddon/worldmap/server"));
             ok(!ReplayMapArchive.profiles(game,"minecraft:overworld").contains("linked"),"symlink profile excluded");
         }catch(FileSystemException|UnsupportedOperationException denied){System.out.println("SKIP symlink creation: OS denied; traversal covered");}
+        Path newer=dir(game,"schema8","minecraft:overworld");
+        tileV8(newer,1,0xff557733,143,GpsTileData.OBSERVED);
+        patch=load(game,"schema8",128,128);
+        ok(patch.relief()&&patch.heights()[centre]==143,"v8 coarse LOD preserves real heights");
+        ok(!patch.note().contains("预测"),"observed atlas not mislabeled as prediction");
+        tileV8(newer,0,0xff668844,92,GpsTileData.SEED);
+        patch=load(game,"schema8",128,128);
+        ok(patch.relief()&&patch.heights()[centre]==92&&patch.note().contains("预测地形"),"v8 seed provenance visibly marked");
+        ok(patch.note().contains("非战时")&&patch.note().contains("不含玩家建筑"),"historical replay preserves prediction limits");
+        Files.delete(newer.resolve("l1_0_0.bin"));
+        tileV8(newer,0,0xff668844,Short.MIN_VALUE,GpsTileData.UNKNOWN);
+        patch=load(game,"schema8",128,128);ok(patch.known()==0&&patch.colors()[centre]==0,"v8 quality zero remains transparent despite stored RGB");
         Thread.currentThread().interrupt();reject(()->load(game,"server",0,0),"cancelled load stops");Thread.interrupted();
         System.out.println("PASS: "+checks+" production tactical GPS/trails/version checks; game/GL NOT_RUN");
     }
@@ -121,6 +139,7 @@ def main():
         classes = work / "classes"
         classes.mkdir()
         production = [p for p in PKG.glob("*.java") if p.name not in excluded]
+        production.extend(ROOT / "src/main/java/com/yourname/radaraddon/gps" / name for name in ["GpsTileCodec.java", "GpsTileData.java"])
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, production), str(probe)], check=True)
         subprocess.run([str(java), "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.TacticalProbe", str(work)], check=True)
 
