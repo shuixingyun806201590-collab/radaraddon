@@ -571,11 +571,11 @@ function strkCamPos(t) {   // the lens: off the left vic's left wingman, then cr
    on afterburner; the wingman is already pulling into a barrel roll to the right as it comes into the frame, and rolls
    out into a climbing turn the other way - the two splitting off into the distance. A little turbulence on both. */
 const strkSmooth = x => x * x * (3 - 2 * x);
-function strkCtl(k, u) {   // jet k's controls u s after the pass: [bank (rad, + = left), pull (g), thrust (m/s2)]
-  const S = (a, b) => strkSmooth(seg(u, a, b)), buf = .025 * Math.sin(u * 7.3 + k * 2) + .015 * Math.sin(u * 13.1 + k);
-  if (!k) return [55 * Math.PI / 180 * S(.25, .85) + buf, 1 + 3.2 * S(.25, .85) - .6 * S(1.6, 2.4) + .1 * Math.sin(u * 9 + 1), 28 * S(0, .6)];
-  const r = seg(u, -.4, 1.0), roll = 2 * Math.PI * (r - Math.sin(2 * Math.PI * r) / (2 * Math.PI));   // the barrel roll: one turn to the right, rate 0 at both ends
-  return [-roll - 50 * Math.PI / 180 * S(.95, 1.5) + buf, 1 + 4 * S(-.5, -.25) - .8 * S(1.0, 1.5) + .1 * Math.sin(u * 8 + 2), 28 * S(0, .6)];
+function strkCtl(k, u) {   // jet k's controls u s after the pass: [bank (rad, + = left), pull (g), thrust (m/s2)] - every input eases in and out, and one move flows into the next without a pause
+  const S = (a, b) => strkSmooth(seg(u, a, b)), buf = .012 * Math.sin(u * 2.1 + k * 2);   // a slow, slight sway in the air, no twitching
+  if (!k) return [55 * Math.PI / 180 * S(.15, .9) + buf, 1 + 3.2 * S(.15, .9) - .6 * S(1.6, 2.6), 28 * S(0, .6)];
+  const r = seg(u, -.5, 1.2), roll = (2 * Math.PI + 50 * Math.PI / 180) * (r - Math.sin(2 * Math.PI * r) / (2 * Math.PI));   // the barrel roll right round and on into a 50-degree bank, in one movement: the roll rate rises and falls once, never stopping in between
+  return [-roll + buf, 1 + 4 * S(-.75, -.1) - 1 * S(1.0, 1.9), 28 * S(0, .6)];
 }
 let STRK_JETTAB = null;
 function strkJet(k, t) {   // jet k at t: [position (group frame, m), nose, wing-up, pull (g)] - straight and level before the sim starts, then from the sim's table
