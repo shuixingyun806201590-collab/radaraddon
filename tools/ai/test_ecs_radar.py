@@ -133,8 +133,13 @@ def tree():
  add('com.yourname.radaraddon.ecs2.EcsAirContacts','public class EcsAirContacts {public static int observe(net.minecraft.server.level.ServerLevel l,com.yourname.radaraddon.radar.ScanContext c,long own,com.yourname.radaraddon.aps.EcsRadarMemory m,long now,int budget){return 0;}}')
  add('com.yourname.radaraddon.ecs2.EcsAntennaScan','public class EcsAntennaScan {public static java.util.List<EcsAntennaOption> options(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos c,net.minecraft.core.BlockPos b){return java.util.List.of();}public static boolean bindRecommended(net.minecraft.server.level.ServerPlayer p,net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos c,net.minecraft.core.BlockPos b){return false;}}')
  add('com.yourname.radaraddon.ecs2.EcsArmory','public class EcsArmory {public static void invalidate(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){}}')
- add('com.yourname.radaraddon.ecs2.Ecs2Network','public class Ecs2Network {public static final String CLIENT_HOOKS="x";public static final java.util.List<Object> sent=new java.util.ArrayList<>();public static void sendToClient(net.minecraft.server.level.ServerPlayer p,Object o){sent.add(o);}}')
- add('com.yourname.radaraddon.ecs2.Ecs2CommandPacket','public class Ecs2CommandPacket {public static final int SET_MODE=0,SET_DOCTRINE=1,PRESET=2,SAVE_CUSTOM=3,CONFIRM=4,VETO=5,REASSIGN=6,CONFIRM_ALL=7,ENGAGE=8,TOGGLE_SHOOTER=9,BIND_RECOMMENDED=10,RESET_STATS=11;public int op,arg;public java.util.UUID target;public long key;public int[] array=new int[0];}')
+ add('com.yourname.radaraddon.ecs2.Ecs2Network','public class Ecs2Network {public static final String CLIENT_HOOKS="x";public static final java.util.List<Object> sent=new java.util.ArrayList<>(),toServer=new java.util.ArrayList<>();public static void sendToClient(net.minecraft.server.level.ServerPlayer p,Object o){sent.add(o);}public static void sendToServer(Object o){toServer.add(o);}}')
+ add('com.yourname.radaraddon.ecs2.Ecs2CommandPacket','''public class Ecs2CommandPacket {public static final int SET_MODE=0,SET_DOCTRINE=1,PRESET=2,SAVE_CUSTOM=3,CONFIRM=4,VETO=5,REASSIGN=6,CONFIRM_ALL=7,ENGAGE=8,TOGGLE_SHOOTER=9,BIND_RECOMMENDED=10,RESET_STATS=11;
+ public int op,arg;public java.util.UUID target;public long key;public int[] array=new int[0];public net.minecraft.core.BlockPos console;
+ public Ecs2CommandPacket(){}
+ public Ecs2CommandPacket(net.minecraft.core.BlockPos c,int op,java.util.UUID t,int arg,long key,int[] a){console=c;this.op=op;target=t;this.arg=arg;this.key=key;array=a==null?new int[0]:a.clone();}
+ public static Ecs2CommandPacket simple(net.minecraft.core.BlockPos c,int op){return new Ecs2CommandPacket(c,op,null,0,0L,null);}
+ public static Ecs2CommandPacket target(net.minecraft.core.BlockPos c,int op,java.util.UUID id,int arg){return new Ecs2CommandPacket(c,op,id,arg,0L,null);}}''')
  add('com.yourname.radaraddon.ecs2.EcsThreatProbes','''public class EcsThreatProbes {public static EcsThreatVerdict classify(net.minecraft.world.entity.Entity e,boolean f){return EcsThreatClassifier.classify(EcsThreatProbe.entity("agm_1tanshe","entity",null,false,f,false,false));}}''')
  add('com.yourname.radaraddon.aps.CiwsGunControl','''public class CiwsGunControl {public static ApsMode last;public static int hints,releases;
  public static void release(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){releases++;last=null;hints=0;}
@@ -227,7 +232,7 @@ public class EcsHarness {
   invalid=bytes.clone();invalid[40]=(byte)255;rejected(invalid,"invalid state");
   // Header fields have fixed lengths except the four-byte callsign and single-byte counts.
   int countOffset=40+1+1+8+1+4+24+8;invalid=bytes.clone();invalid[countOffset]=65;rejected(invalid,"oversized list");
-  for(int[] wh:new int[][]{{320,240},{460,320},{640,360},{854,480},{1229,771},{1920,1080}}){var a=EcsLayout.fit(wh[0],wh[1]);check(a.x()>=0&&a.y()>=0&&a.x()+a.w()<=wh[0]&&a.y()+a.h()<=wh[1],"layout contained");check(a.bodyY()+a.bodyH()<=a.row1()&&a.row2()+20<=a.y()+a.h(),"body never overlaps controls");}
+  for(int[] wh:new int[][]{{320,240},{460,320},{640,360},{854,480},{1229,771},{1920,1080}}){var a=EcsLayout.fit(wh[0],wh[1]);check(a.x()>=0&&a.y()>=0&&a.x()+a.w()<=wh[0]&&a.y()+a.h()<=wh[1],"layout contained");check(a.bodyY()+a.bodyH()<=a.row1()&&a.row2()+EcsLayout.KEY_H<=a.y()+a.h(),"body never overlaps controls (ECS-2 14 px soft keys)");}
   System.out.println("PASS ECS "+checks+" assertions (actual console, memory, link, visibility, codec, layout; game boundaries are fixtures)");
  }
 }
