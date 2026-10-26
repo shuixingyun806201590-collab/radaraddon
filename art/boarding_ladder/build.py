@@ -46,11 +46,11 @@ for i in range(1,9):
  g=group('stage_'+str(i));y=.5+i*rise0;x=origin_x+(y-.5)*run_ratio
  w=1.0625-i*.015625;size=.21875-i*.0078125
  for z in [-w/2,w/2]:
-  beam([x-.375*run_ratio,y-.375,z],[x,y,z],size,size,'green:rail',g)
+  beam([x-.375*run_ratio,y-.375,z],[x,y,z],size,size,'green:panel',g)
  if i<8:box([x-.0625,y-.03125,0],[.3125,.0625,w],'gray:tread',g)
 # Housing captures the fixed lower sleeves, attached directly to chassis crossmember.
 for z in [-.53125,.53125]:
- beam([-1,.375,z],[-.75,.875,z],.25,.25,'green:rail')
+ beam([-1,.375,z],[-.75,.875,z],.25,.25,'green:panel')
 box([-.9375,.46875,0],[.375,.0625,1.0625],'gray:tread')
 
 # Top landing follows stage 8, with square handrails and half-height side panels.
@@ -59,16 +59,16 @@ box([xt+.1875,.90625,0],[.75,.125,1.125],'green:panel','stage_8')
 box([xt+.1875,.984375,0],[.6875,.03125,1.0],'gray:tread','stage_8')
 box([xt+.578125,.9375,0],[.03125,.125,1.125],'dark','stage_8')
 for z in [-.5,.5]:
- for x in [xt-.125,xt+.5]:beam([x,1.0,z],[x,1.6875,z],.125,.125,'green:rail','stage_8')
- beam([xt-.1875,1.75,z],[xt+.5625,1.75,z],.125,.125,'green:rail','stage_8')
- box([xt+.1875,1.15625,z],[.5,.3125,.0625],'green:badge','stage_8')
+ for x in [xt-.125,xt+.5]:beam([x,1.0,z],[x,1.6875,z],.125,.125,'green:panel','stage_8')
+ beam([xt-.1875,1.75,z],[xt+.5625,1.75,z],.125,.125,'yellow:body','stage_8')
+ box([xt+.1875,1.15625,z],[.5,.3125,.0625],'green:panel','stage_8')
 # Twin telescopic rear stays carry the raised platform down to the front chassis.
 for side in [-1,1]:
  z=side*.37;a=np.array([.96,.44,z]);end0=np.array([xt+.35,.91,z]);end1=end0+np.array([.92,2,0])
  group('stay_'+str(side),a)
- beam(a,a+[0,.94,0],.21875,.21875,'green:rail','stay_'+str(side))
+ beam(a,a+[0,.94,0],.21875,.21875,'green:panel','stay_'+str(side))
  group('stay_mid_'+str(side),a,parent='stay_'+str(side))
- beam(a,a+[0,.94,0],.171875,.171875,'metal:rail','stay_mid_'+str(side))
+ beam(a,a+[0,.94,0],.171875,.171875,'metal:body','stay_mid_'+str(side))
  group('stay_inner_'+str(side),a,parent='stay_'+str(side))
  beam(a,a+[0,.94,0],.125,.125,'gray','stay_inner_'+str(side))
 
@@ -90,6 +90,6 @@ for g in wheel_groups:move.append((g,'rotation',move_times.tolist(),[[0,0,-.75*m
 for i in range(4):move.append(('foot_'+str(i),'translation',[0,6],[[0,.16,0],[0,.16,0]]))
 for (g,p),v in pose(1).items():move.append((g,p,[0,6],[v.tolist(),v.tolist()]))
 report=export(ROOT/'models','boarding_ladder',copy.deepcopy(b.parts),pivots,parents,[('extend',4,tracks),('retract',4,retract),('rolling',6,move)],b.image)
-report.update({'revision':3,'platform_height_blocks':[1,3],'style':'restrained four-tone gray-green casing / cool steel / dark directional treads, 16 texels per block','runtime':'NOT_IMPLEMENTED','axis':'X approach / Y up / Z width','collision':'NOT_IMPLEMENTED','notes':'Continuous 1-3 block landing height; eight chunky telescopic stages; moving demo uses retracted ladder with support feet raised.'})
+report.update({'revision':2,'platform_height_blocks':[1,3],'style':'chunky Minecraft olive / gray / muted yellow, 16 texels per block','runtime':'NOT_IMPLEMENTED','axis':'X approach / Y up / Z width','collision':'NOT_IMPLEMENTED','notes':'Continuous 1-3 block landing height; eight chunky telescopic stages; moving demo uses retracted ladder with support feet raised.'})
 (ROOT/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
 print(json.dumps(report,ensure_ascii=False,indent=2))

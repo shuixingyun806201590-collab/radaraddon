@@ -9,12 +9,12 @@
     "rolling"
   ],
   "finite": true,
-  "revision": 3,
+  "revision": 2,
   "platform_height_blocks": [
     1,
     3
   ],
-  "style": "restrained four-tone gray-green casing / cool steel / dark directional treads, 16 texels per block",
+  "style": "chunky Minecraft olive / gray / muted yellow, 16 texels per block",
   "runtime": "NOT_IMPLEMENTED",
   "axis": "X approach / Y up / Z width",
   "collision": "NOT_IMPLEMENTED",
