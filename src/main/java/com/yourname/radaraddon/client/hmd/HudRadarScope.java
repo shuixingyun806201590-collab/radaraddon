@@ -596,6 +596,10 @@ public final class HudRadarScope {
             if (gear != com.yourname.radaraddon.vehicle.wheel.LandingGearClientIndex.NONE && L.x + L.w - 50 >= bx) {
                 addBtn(g, font, L, L.x + L.w - 50, by, 22, named ? HudGearClient.label(gear) : "", "GEAR",
                         gear == com.yourname.radaraddon.vehicle.wheel.LandingGearClientIndex.DOWN, mx, my, alpha);
+                if (L.x + L.w - 74 >= bx) {  // 刹车钮：亮 = 刹车中 / PRK = 停机刹车；点一下切换停机刹车
+                    addBtn(g, font, L, L.x + L.w - 74, by, 22, named ? HudGearClient.brakeLabel() : "", "BRAKE",
+                            HudGearClient.brakeOn(), mx, my, alpha);
+                }
             }
             by = L.y + L.h - 18;
             bx = L.x + 4;
@@ -723,6 +727,10 @@ public final class HudRadarScope {
             }
             if ("GEAR".equals(h.id())) {
                 HudGearClient.toggle(radarPos);
+                return true;
+            }
+            if ("BRAKE".equals(h.id())) {
+                HudGearClient.togglePark(radarPos);
                 return true;
             }
             if ("HEAD_AIM".equals(h.id())) {

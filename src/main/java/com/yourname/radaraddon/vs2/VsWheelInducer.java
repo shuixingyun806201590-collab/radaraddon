@@ -46,6 +46,10 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	private transient volatile WheelControls controls = WheelControls.NONE;
 	/** 机载雷达 HUD 的起落架手柄（true = 收起）；与红石"收起"取或。附件不存盘，重进世界回到放下。 */
 	private transient volatile boolean hudGearUp;
+	/** HUD 刹车：按住期间客户端每 10 tick 续一次，到期（{@link #HUD_BRAKE_HOLD_TICKS} 没续）自动松开；停机刹车是锁存。 */
+	public static final long HUD_BRAKE_HOLD_TICKS = 20;
+	private transient volatile long hudBrakeUntil = Long.MIN_VALUE;
+	private transient volatile boolean hudPark;
 	private transient volatile WheelBodyState lastState;
 	private transient volatile WheelStepResult lastResult;
 	/** 与 {@link #lastResult} 各数组同序的轮子 key。 */
@@ -100,7 +104,9 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		if (controlTick != gameTime) {
 			controlTick = gameTime;
 			WheelControls c = bus.resolve(gameTime);
-			controls = hudGearUp && !c.retract() ? new WheelControls(true, c.brake(), c.steer()) : c;
+			boolean hudBrake = hudPark || gameTime <= hudBrakeUntil;
+			controls = (hudGearUp && !c.retract()) || (hudBrake && c.brake() < 1.0)
+					? new WheelControls(c.retract() || hudGearUp, hudBrake ? 1.0 : c.brake(), c.steer()) : c;
 		}
 		return controls;
 	}
@@ -113,6 +119,19 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	}
 
 	public boolean hudGearUp() { return hudGearUp; }
+
+	/** HUD 刹车按住（续期）/ 松开（主线程）。 */
+	public void hudBrake(boolean on, long gameTime) {
+		hudBrakeUntil = on ? gameTime + HUD_BRAKE_HOLD_TICKS : Long.MIN_VALUE;
+		controlTick = Long.MIN_VALUE;
+	}
+
+	/** HUD 停机刹车切换，返回切换后是否锁上。 */
+	public boolean toggleHudPark() {
+		hudPark = !hudPark;
+		controlTick = Long.MIN_VALUE;
+		return hudPark;
+	}
 
 	public void setMassHint(double mass) { if (mass > 0 && Double.isFinite(mass)) massHint = mass; }
 
