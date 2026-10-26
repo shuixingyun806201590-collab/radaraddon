@@ -99,7 +99,8 @@ public class NavalLandingPodProjectile extends AbstractBigCannonProjectile {
 			return false;
 		}
 		Block block = state.getBlock();
-		return block instanceof BigCannonBlock || NavalCannonIds.isNavalBlock(block);
+		return block instanceof BigCannonBlock || NavalCannonIds.isNavalBlock(block)
+				|| block instanceof com.yourname.radaraddon.cannon.naval.NavalCannonHullBlock;
 	}
 
 	public boolean isLanded() {

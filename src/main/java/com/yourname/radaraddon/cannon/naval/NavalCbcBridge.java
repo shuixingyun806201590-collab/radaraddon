@@ -2,6 +2,7 @@ package com.yourname.radaraddon.cannon.naval;
 
 import com.yourname.radaraddon.cannon.CannonStackPenalty;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -54,6 +55,14 @@ public final class NavalCbcBridge {
 	public static void onProjectileShot(ServerLevel level, PitchOrientedContraptionEntity poce,
 			MountedBigCannonContraption cannon, @Nullable Entity projectile, float requested) {
 		NavalCannonFireFx.onProjectileShot(level, poce, cannon, projectile, requested);
+		if (poce != null && NavalCannonIds.isNavalContraption(cannon)) {
+			NavalHullOps.checkLegacy(level, cannon, poce.blockPosition());
+		}
+	}
+
+	/** CBC {@code assemble} 成功返回后：把巨炮炮段的 3×3 占位补进 contraption（NG-P0/N4）。 */
+	public static void addHulls(MountedBigCannonContraption cannon, Level level, BlockPos anchor) {
+		NavalHullOps.addHulls(cannon, level, anchor);
 	}
 
 	// ---- MixinPitchOrientedRecoilAnim（客户端渲染）

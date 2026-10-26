@@ -1751,5 +1751,8 @@
   "entity.radaraddon.heavy_bomb": "重型航弹",
   "itemGroup.radaraddon.heavy_bombs": "重型航弹",
   "item.radaraddon.heavy_bomb.stats": "重 %s kg · 装药 %s kg · 威力 %s",
-  "item.radaraddon.heavy_bomb.load": "手持右键空挂架装弹；红石信号投放"
+  "item.radaraddon.heavy_bomb.load": "手持右键空挂架装弹；红石信号投放",
+  "block.radaraddon.naval_cannon_hull": "巨炮炮身（占位）",
+  "message.radaraddon.naval_hull.blocked": "巨炮需要 3×3 截面空间：%s %s %s 被占用",
+  "message.radaraddon.naval_hull.thin": "这门巨炮是旧版细杆，处于兼容模式（碰撞只有 1 格粗）。清出炮身四周空间后重新拆装炮座即可补全。"
 }

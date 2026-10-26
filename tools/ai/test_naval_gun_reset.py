@@ -458,6 +458,89 @@ class AnimProbe {
     check(ok, 'D3 runtime: barrel 0.6 back in 0.08 s, home in 1.4 s; breech turn then withdraw (' + out.strip()[-200:] + ')')
 
 
+# ---------------------------------------------------------------- P0 + N4
+def registry_ids(text):
+    return set(re.findall(r'(?:BLOCKS|ITEMS|ENTITIES|BLOCK_ENTITIES)\.register\(\s*"([a-z0-9_]+)"', text))
+
+
+def n4():
+    hull = src('cannon/naval/NavalCannonHullBlock.java')
+    check('RenderShape.INVISIBLE' in hull and 'return Shapes.empty();' in method(hull, 'public VoxelShape getShape(')
+          and 'return Shapes.block();' in method(hull, 'public VoxelShape getCollisionShape('),
+          'N4: hull invisible, unselectable, full collision')
+    check('isMoving' in method(hull, 'public void onRemove(') and 'NavalHullOps.onHullBroken' in hull,
+          'N4: hull broken (not moved) damages its owner')
+    check('class ' not in strip_code(hull).split('public class NavalCannonHullBlock', 1)[1], 'N4: hull block has no nested types')
+    mod = src('RadarAddonMod.java')
+    new_ids = registry_ids(mod)
+    old_ids = registry_ids(subprocess.run(['git', 'show', BASELINE + ':' + JROOT + 'RadarAddonMod.java'], cwd=ROOT,
+                                          capture_output=True, text=True, encoding='utf-8').stdout)
+    check(old_ids and old_ids <= new_ids and new_ids - old_ids == {'naval_cannon_hull'},
+          'N4: only one new registry id (naval_cannon_hull); every old id kept (%d)' % len(old_ids))
+    check('noLootTable()' in mod[mod.index('"naval_cannon_hull"'):mod.index('"naval_cannon_hull"') + 600], 'N4: hull drops nothing')
+    for f in ('src/main/resources/assets/radaraddon/blockstates/naval_cannon_hull.json',
+              'src/main/resources/assets/radaraddon/models/block/naval_cannon_hull.json'):
+        check(src(f), 'N4: asset %s' % f.rsplit('/', 1)[1])
+    import json
+    for lang in ('zh_cn', 'en_us'):
+        d = json.loads(src('src/main/resources/assets/radaraddon/lang/%s.json' % lang))
+        check(all(k in d for k in ('block.radaraddon.naval_cannon_hull', 'message.radaraddon.naval_hull.blocked',
+                                   'message.radaraddon.naval_hull.thin')), 'N4: %s lang keys' % lang)
+    tube = src('cannon/naval/NavalCannonTubeBlock.java')
+    check(tube.count('Shapes.block());') == 3, 'N4: tube/chamber collision back to 1 block (visual kept)')
+    breech = src('cannon/naval/NavalScrewBreechBlock.java')
+    check('return Shapes.block();' in method(breech, 'public VoxelShape getCollisionShape('), 'N4: breech collision 1 block')
+    for rel, t in (('tube', tube), ('breech', breech)):
+        gp = method(t, 'public BlockState getStateForPlacement(')
+        check('NavalHullOps.blocked(' in gp and 'return null;' in gp and 'tellBlocked' in gp, 'N4: %s refuses placement without 3x3 room' % rel)
+        op = method(t, 'public void onPlace(')
+        check('if (!isMoving)' in op and 'NavalHullOps.placeRing' in op, 'N4: %s lays its ring (not when moved by a contraption)' % rel)
+        rm = method(t, 'public void onRemove(')
+        check('!isMoving' in rm and 'NavalHullOps.clearRing' in rm and 'super.onRemove' in rm, 'N4: %s removal clears its ring' % rel)
+    for fn in ('NavalHeShellBlock', 'NavalApShellBlock', 'NavalNukeShellBlock', 'NavalApShotBlock', 'NavalPowderChargeBlock'):
+        check('Shapes.block()' in method(src('munitions/big_cannon/%s.java' % fn), 'getCollisionShape('),
+              'N4: %s collision 1 block' % fn)
+    fire = src('mixin/cbc/MixinMountedBigCannonFire.java')
+    hk = method(fire, 'private void radaraddon$navalHulls(')
+    check('@Inject(method = "assemble", at = @At("RETURN")' in fire and 'radar$hulls.invoke' in hk
+          and 'getMethod("addHulls", MountedBigCannonContraption.class, Level.class, BlockPos.class)' in fire,
+          'N4: hulls joined to the CBC contraption after assemble (bridge)')
+    ops = src('cannon/naval/NavalHullOps.java')
+    ah = method(ops, 'public static void addHulls(')
+    check('blocks.put(l, new StructureTemplate.StructureBlockInfo(l, s, null))' in ah and 'inflateBounds' in ah
+          and 'noteThin' in ah, 'N4: addHulls backfills, joins, widens bounds, notes thin mode')
+    check('THIN_NOTIFIED.add(' in method(ops, 'private static void noteThin('), 'N4: thin-mode notice once')
+    check('NavalHullOps.checkLegacy' in src('cannon/naval/NavalCbcBridge.java'), 'N4: legacy mounted cannon noticed on fire')
+    check('NavalCannonHullBlock' in method(src('munitions/big_cannon/NavalLandingPodProjectile.java'),
+                                           'private static boolean isCannonStructure('), 'N4: landing pod ignores hull as cannon structure')
+    geo = src('cannon/naval/NavalHullGeometry.java').replace('package com.yourname.radaraddon.cannon.naval;', '').replace('public final class', 'final class')
+    harness = geo + '''
+public class HullProbe {
+  static void c(boolean b,String m){ if(!b) throw new AssertionError(m); }
+  public static void main(String[] a){
+    for(int axis=0;axis<3;axis++){
+      int[][] r=NavalHullGeometry.ring(axis); c(r.length==8,"8 cells");
+      java.util.Set<String> seen=new java.util.HashSet<>();
+      for(int[] o:r){ c(o[axis]==0,"perpendicular to the bore"); c(NavalHullGeometry.inRing(o[0],o[1],o[2],axis),"inRing");
+        c(seen.add(o[0]+","+o[1]+","+o[2]),"distinct"); }
+      // a 6-segment gun along the axis: every hull cell has exactly one owner segment
+      java.util.Map<String,Integer> owners=new java.util.HashMap<>();
+      for(int k=0;k<6;k++) for(int[] o:r){ int[] p={o[0],o[1],o[2]}; p[axis]+=k; owners.merge(p[0]+","+p[1]+","+p[2],1,Integer::sum); }
+      for(var e:owners.entrySet()){ String[] q=e.getKey().split(","); int cnt=0;
+        for(int k=0;k<6;k++){ int[] d={Integer.parseInt(q[0]),Integer.parseInt(q[1]),Integer.parseInt(q[2])}; d[axis]-=k;
+          if(NavalHullGeometry.inRing(d[0],d[1],d[2],axis))cnt++; }
+        c(cnt==1,"unique owner for "+e.getKey()); }
+      c(!NavalHullGeometry.inRing(axis==0?1:0,axis==1?1:0,axis==2?1:0,axis),"bore neighbour is not hull");
+    }
+    for(double t:new double[]{0.5,3,12,19,50}){int d=NavalHullGeometry.ownerDamage(t);
+      c(d*8>=10*t && d*8<10*t+8,"8 hull cells = owner break line for T"+t);}
+    System.out.println("hull ok");
+  }
+}'''
+    ok, out = javac_run('hull', {'HullProbe.java': harness}, 'HullProbe')
+    check(ok, 'N4 runtime: 3x3 ring, unique owner along a 6-segment gun, 8 cells = owner break line (' + out.strip()[-200:] + ')')
+
+
 def main():
     sections = [n1]
     for extra in ('n2', 'n3', 'n5', 'd2', 'd3', 'n4', 'e1e2'):

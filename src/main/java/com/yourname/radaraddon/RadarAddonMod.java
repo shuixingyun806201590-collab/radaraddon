@@ -422,6 +422,12 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> NAVAL_SCREW_BREECH_ITEM = ITEMS.register(
       "naval_screw_breech", () -> new BigCannonBlockItem<>((NavalScrewBreechBlock) NAVAL_SCREW_BREECH_BLOCK.get(), new Item.Properties())
    );
+   /** NG-P0/N4：巨炮 3×3 截面不可见占位（新 ID，无物品、无掉落）。 */
+   public static final RegistryObject<Block> NAVAL_CANNON_HULL_BLOCK = BLOCKS.register(
+      "naval_cannon_hull", () -> new com.yourname.radaraddon.cannon.naval.NavalCannonHullBlock(
+            Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).sound(SoundType.NETHERITE_BLOCK)
+                  .noOcclusion().noLootTable().isViewBlocking((st, lv, ps) -> false).isSuffocating((st, lv, ps) -> false))
+   );
    public static final RegistryObject<BlockEntityType<BigCannonBlockEntity>> NAVAL_CANNON_BE = BLOCK_ENTITIES.register(
       "naval_cannon",
       () -> {

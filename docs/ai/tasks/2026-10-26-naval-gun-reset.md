@@ -64,3 +64,12 @@
 - 炮管后坐复进：`NavalRecoilAnim.barrelOffset`（0.08 s 后退 0.6 格、1.4 s 平滑复位）；客户端 `NavalRecoilAnimState` 记炮座实体 id 的开火 tick；新客户端 mixin `cbc.MixinPitchOrientedRecoilAnim`（priority 1100，在 CBC 自己的 `applyLocalTransforms` mixin 之后，TAIL，require=0）沿炮口反方向平移整个炮身 contraption，炮座方块不动；只反射 `NavalCbcBridge.barrelRecoil`，5 s 重试。不改实体坐标、不改模型文件。
 - 螺闩：`NavalScrewBreechRenderer` 与 Flywheel `NavalScrewBreechInstance` 同一曲线——开度前 35% 转 75°（断隔螺纹解锁），后 65% 沿轴退出 0.5 格；关闩倒放（原来是边转 360° 边退 0.25 格）。
 - 运行待验：Flywheel 开/关两种渲染路径、VS 船上炮（船坞坐标里渲染）、多炮同时开火。
+
+## P0 + N4 真多方块（**游戏待验**）
+- **P0 结论（CBC 5.8.2 反编译 `MountedBigCannonContraption.assemble/collectCannonBlocks`，整合包是 5.8.3edited，差异待验）**：CBC 组装只沿炮轴收一条线的 `BigCannonBlock`（`isConnectedToCannon` 要求相邻炮方块互连），不走 Create 的 `searchMovedStructure`，胶水/附着方块一律不带；bounds 按炮长 1 格粗建。但收进 `getBlocks()` 的方块 Create 会照常整体移出世界、随实体俯仰/回转、按方块碰撞形状给实体碰撞、拆炮座时按旋转放回。→ **方案可行**：在 `assemble` 返回后把占位格塞进 `getBlocks()` 并把 bounds 外扩 1 格（无需"虚拟碰撞体"备选方案）。`fireShot`/装填/药量判定都沿炮轴按 `presentBlockEntities` 走，不读占位格。
+- 新方块 `radaraddon:naval_cannon_hull`（**唯一新增注册 ID**；无物品、`noLootTable`、无状态属性）：不可见（INVISIBLE、轮廓空、不可选中），整格碰撞 → 玩家/实体/炮弹/VS 体素都按 3×3 炮身算；主人 = 截面内相邻、炮轴与偏移垂直的巨炮炮段（无属性，contraption 旋转后仍唯一）。被炸掉（非移动、非自清）给主人炮段 CBC 累伤 ⌈10×韧性/8⌉，8 格全掉 = 主人到破坏线。玩家拆不到占位（不可选中），拆主人炮段连带清环。
+- 身管/叠层身管/药室/螺闩：外观盒不变（模型、贴图不改），碰撞收回 1 格；`getStateForPlacement` 截面 8 格有挡路方块就拒绝并提示 `message.radaraddon.naval_hull.blocked`（CBC 炮座等 `createbigcannons:` 方块豁免：既不铺也不拒）；落地（非移动）自动铺环；被拆（非移动）清自己的环。
+- 组装：`MixinMountedBigCannonFire` 新注入 `assemble` RETURN → `NavalCbcBridge.addHulls` → `NavalHullOps.addHulls`：已有占位直接收进；**老存档没占位的炮在首次组装时就地补铺再收进**；被别的方块占着的格跳过，进"细杆兼容模式"并对 32 格内玩家提示一次（`message.radaraddon.naval_hull.thin`）。读档前就装在炮座上的老炮：开火时检查 contraption 里没有占位 → 同样提示一次，重新拆装炮座即补全。
+- 炮弹/药包：**不铺 1×2 占位**（偏离卡面）——它们要被装填器沿炮轴推进炮膛，炮轴前方多一个占位会挡住装填；只把碰撞收回 1 格（外观仍是 2 格长/加粗）。
+- 登陆舱 `isCannonStructure` 认占位（离膛不把炮身当障碍）。
+- 运行待验清单：炮座上组装/拆装（含 90° 回转后拆）、俯仰时占位跟转、实体站上/撞上炮身、HE/AP 打占位后主人炮段裂纹→破坏、VS 船上组装（船坞坐标）、老存档细杆提示、CBC 5.8.3edited 的 `assemble` 签名与 `Contraption.bounds` 字段名。

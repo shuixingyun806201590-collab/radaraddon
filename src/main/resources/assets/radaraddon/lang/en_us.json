@@ -1687,5 +1687,8 @@
   "entity.radaraddon.heavy_bomb": "Heavy bomb",
   "itemGroup.radaraddon.heavy_bombs": "Heavy Bombs",
   "item.radaraddon.heavy_bomb.stats": "Mass %s kg · fill %s kg · power %s",
-  "item.radaraddon.heavy_bomb.load": "Right-click an empty rack to load; redstone drops it"
+  "item.radaraddon.heavy_bomb.load": "Right-click an empty rack to load; redstone drops it",
+  "block.radaraddon.naval_cannon_hull": "Naval Gun Hull (placeholder)",
+  "message.radaraddon.naval_hull.blocked": "The naval gun needs a 3x3 cross-section: %s %s %s is occupied",
+  "message.radaraddon.naval_hull.thin": "This naval gun is an old thin-barrel build running in compatibility mode (1-block collision). Clear the space around the barrel and re-assemble the mount to complete it."
 }

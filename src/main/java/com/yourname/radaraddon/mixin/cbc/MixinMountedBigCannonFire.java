@@ -1,8 +1,10 @@
 package com.yourname.radaraddon.mixin.cbc;
 
 import java.lang.reflect.Method;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -39,6 +41,23 @@ public abstract class MixinMountedBigCannonFire {
 	private static volatile Method radar$fx;
 	@Unique
 	private static volatile Integer radar$safeStress;
+	@Unique
+	private static volatile Method radar$hulls;
+
+	/** NG-P0/N4：CBC 只收炮轴上的一条线；成功组装后把巨炮截面占位补进 contraption（随俯仰/回转）。 */
+	@Inject(method = "assemble", at = @At("RETURN"), remap = false, require = 0)
+	private void radaraddon$navalHulls(Level level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+		if (!Boolean.TRUE.equals(cir.getReturnValue())) {
+			return;
+		}
+		try {
+			radar$resolve();
+			if (radar$hulls != null) {
+				radar$hulls.invoke(null, (MountedBigCannonContraption) (Object) this, level, pos);
+			}
+		} catch (Throwable ignored) {
+		}
+	}
 
 	@Inject(method = "getMaxSafeCharges", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$navalSafeCharges(CallbackInfoReturnable<Integer> cir) {
@@ -146,6 +165,7 @@ public abstract class MixinMountedBigCannonFire {
 			radar$muzzle = bridge.getMethod("muzzleVelocity", Entity.class, float.class);
 			radar$fx = bridge.getMethod("onProjectileShot", ServerLevel.class, PitchOrientedContraptionEntity.class,
 					MountedBigCannonContraption.class, Entity.class, float.class);
+			radar$hulls = bridge.getMethod("addHulls", MountedBigCannonContraption.class, Level.class, BlockPos.class);
 			radar$resolved = radar$safeStress != null;
 		} catch (Throwable ignored) {
 			radar$resolved = false;
