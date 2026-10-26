@@ -30,11 +30,11 @@
 - 尺寸与物理一致：前轮半径 0.35 / 行程 1.3，主轮 0.45 / 1.2，尾轮 0.25 / 1.1（`WheelKind`）。放下时轮心在挂点下方 (行程 − 压缩)，测试会核对轮底落在物理接地点上。
 - 收起：前轮向前、主轮向后折进**相邻一格**，折叠时支柱缩短 6 px（那格放不透明机身块就能遮住；放玻璃会看到轮子）。
 - 半砖平收（flat）：下半砖，铰点 y 4 px；向后折 90° 同时 `twist` 骨骼绕支柱轴转 90°，收起后机轮平躺在后方一格的半砖厚度里。
-- 支柱加长（前/主）：`ext` 撑杆（5.2 px 方管 + 加强筋 + 法兰，铰点在耳轴下 2.2 px）16 px 长、按格数沿 Y 缩放，`lower` 骨骼（筒、活塞、轮、扭力臂）下移 16 px/格；0..3 格。收起前先缩回 0 再折叠（`StrutExtender`），收好只占两格。
+- 支柱加长（前/主/半砖平收；半砖的撑杆 4.2 px、铰点在耳轴下 1.2 px，`lower` 是 `twist` 的父骨骼）：`ext` 撑杆（5.2 px 方管 + 加强筋 + 法兰，铰点在耳轴下 2.2 px）16 px 长、按格数沿 Y 缩放，`lower` 骨骼（筒、活塞、轮、扭力臂）下移 16 px/格；0..3 格。收起前先缩回 0 再折叠（`StrutExtender`），收好只占两格。
 - 舱门：放下后保持打开（主轮门向下外翻 95°，前轮门向上内翻 90° 贴侧墙），收起后关上。作动筒推拉耳轴上朝收起方向伸出的杠杆。
 - 动画常识检查：`python art/landing_gear/animcheck.py`（穿模 / 关节脱开 / 单帧瞬移，含物理回放），`build.py --check` 不含它，测试 `test_landing_gear_assets.py` 含。
 - 左右对称；内外材质不同的板拆成两层；每个立方体东西两面同材质（GeckoLib x 镜像安全）。最薄 0.4 px，没有零厚度面。
-- 骨骼名是代码契约：`bay`、`door_l`/`door_r`、`leg`、`collar`、`piston`、`steer`、`link_upper`/`link_lower`、`actuator`/`actuator_rod`、`wheel`/`wheel_l`/`wheel_r`；半砖另有 `twist`，前/主另有 `ext`、`lower`。
+- 骨骼名是代码契约：`bay`、`door_l`/`door_r`、`leg`、`collar`、`piston`、`steer`、`link_upper`/`link_lower`、`actuator`/`actuator_rod`、`wheel`/`wheel_l`/`wheel_r`；半砖另有 `twist`；前/主/半砖另有 `ext`、`lower`。
 - 渲染用 `entityCutoutNoCull`；贴图由 GeckoLib 直接绑定，不进方块图集。
 
 ## 重建

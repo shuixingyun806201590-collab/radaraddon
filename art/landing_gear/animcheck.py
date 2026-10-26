@@ -301,7 +301,7 @@ def stow_check(kind, ext, fps=60):
         if bone == "bay":
             continue
         # 扭力臂膝部收起时朝上（压缩 6 px 后张开），允许探进上方机身方块 ≤ KNEE_UP px（被不透明方块遮住）
-        ytop = 16.0 + (KNEE_UP if bone in ("link_upper", "link_lower") else 0.0)
+        ytop = (8.0 if k.get("slab") else 16.0) + (KNEE_UP if bone in ("link_upper", "link_lower") else 0.0)
         out += [q for q in corners(o) if not (-8.0 - 1e-6 <= q[0] <= 8.0 + 1e-6 and -1e-6 <= q[1] <= ytop + 1e-6 and zlo - 1e-6 <= q[2] <= zhi + 1e-6)]
     if out:
         probs.append(f"{kind}+{ext} 收起后超出两格：{len(out)} 个顶点，例 {[round(v, 2) for v in out[0]]}")

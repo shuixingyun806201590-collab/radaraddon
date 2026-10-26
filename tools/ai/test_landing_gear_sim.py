@@ -479,6 +479,32 @@ public class GearSimProbe {
    out("flatmid", "gearEnd", Math.min(p.seq[1].gear(), p.seq[2].gear()));
    p.common("flatmid");
   }
+  // K' 半砖平收 + 前起落架都加长 2 格：静置、4.5 m/s 着陆；停在地上 0 → 3 格顶起
+  EXT = 2.0;
+  {
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.placeAbove(0.2); p.refresh(); p.brake = 1;
+   p.run(3.0); p.measure = true;
+   for (int i = 0; i < 120; i++) p.tick();
+   out("flatextrest", "sagMain", p.last.compression()[1] / WheelKind.FLAT_GEAR.travel);
+   out("flatextrest", "bellyClear", p.pos.y - (p.comShip.y - 64.0) - GROUND);
+   p.common("flatextrest");
+  }
+  {
+   GearSimProbe p = landing(20000, 4.5, 40, 0, 0, true, false);
+   p.run(6.0);
+   p.common("flatextland45");
+  }
+  EXT = 0;
+  {
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.placeAbove(0.05); p.refresh(); p.brake = 1; p.run(3.0);
+   double y0 = p.pos.y;
+   p.measure = true; p.touchT = 0; p.extTarget = 3.0;
+   p.run(8.0);
+   out("flatjack", "rise", p.pos.y - y0); out("flatjack", "upMax", p.maxUpVel);
+   p.common("flatjack");
+  }
   FLAT_MAINS = false;
   // L 支柱加长 2 格（前+主）：静置、3.0/4.5 m/s 着陆、侧风、滑行转弯。重心高了 2 m，主轮距放宽到 8 m（半轮距 ≥ 重心离地高）
   EXT = 2.0; TRACK_HALF = 4.0;
@@ -685,6 +711,16 @@ GATES = [
     ("extstow", "extFolding", "<=", 0.0, "加长 3 格收起：先缩回 0 才折叠，放下锁定后才重新伸长（收好只占两格）"),
     ("extstow", "stowTime", "range", (5.5, 7.0), "加长 3 格收起全程 = 缩回 2 s + 开门 0.6 + 收 3.0 + 关门 0.6 s"),
     ("extstow", "redeploy", "range", (9.0, 11.0), "放下（开门 0.6 + 放 3.0）后再伸 3 格（6 s）"),
+    ("flatextrest", "sagMain", "range", (0.22, 0.38), "半砖平收加长 2 格：静载压缩不变"),
+    ("flatextrest", "bellyClear", "range", (1.9, 3.3), "半砖平收加长 2 格：机身离地多约 2 m"),
+    ("flatextrest", "pen", "<=", 0.0, "半砖平收加长：停机不擦地"),
+    ("flatextland45", "pen", "<=", 0.0, "半砖平收加长 2 格：4.5 m/s 着陆不擦地"),
+    ("flatextland45", "mainLift", "<=", 0, "半砖平收加长：着陆主轮不弹起"),
+    ("flatextland45", "upVel", "<=", 0.5, "半砖平收加长：接地后上抛 ≤0.5 m/s"),
+    ("flatextland45", "strut", "<=", 0.9, "半砖平收加长：减震不顶死"),
+    ("flatjack", "rise", "range", (2.85, 3.1), "半砖平收停在地上加长 3 格：平稳升高约 3 m"),
+    ("flatjack", "upMax", "<=", 0.6, "半砖平收顶起速度 ≤0.6 m/s（不弹）"),
+    ("flatjack", "lift", "<=", 0, "半砖平收顶起时轮子不离地"),
     ("seq", "upTime", "range", (4.1, 4.4), "收起全程 = 开门 0.6 + 收 3.0 + 关门 0.6 s"),
     ("seq", "doorMax", ">=", 1.0, "收放时舱门全开"),
     ("seq", "doorFirst", "<=", 0.0, "先开门再动支柱"),

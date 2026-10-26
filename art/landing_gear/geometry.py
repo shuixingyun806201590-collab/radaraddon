@@ -382,7 +382,19 @@ def build_flat(kind):
     mdl.box("leg", [-2.4, T - 0.9, -0.9], [2.4, T + 0.9, 0.9], strut)  # 耳轴
     lz = -fold * k["lever"]
     mdl.box("leg", [-0.5, T - 0.5, min(-fold * 0.9, lz - fold * 0.5)], [0.5, T + 0.5, max(-fold * 0.9, lz - fold * 0.5)], mats("dark"))  # 收放杠杆
-    mdl.bone("twist", "leg", [0, T, 0])  # 绕支柱轴转 90°（P-40 式）
+    # 加长段（R4）：铰点在耳轴下 1.2 px（不加长时缩没了；只在放下锁定时伸出，不折叠，所以可以比铰座间距粗）
+    pe = T - 1.2  # 正好在铰座下沿（放下时不碰铰座；最大压缩时轮顶在撑杆下口之下）
+    mdl.box("leg", [-rc + 0.05, pe, -rc + 0.05], [rc - 0.05, T - 0.9, rc - 0.05], strut)  # 颈部（比外筒细一点，不加长时藏在筒里）
+    er, eb = 2.1, 2.4
+    mdl.bone("ext", "leg", [0, pe, 0])
+    mdl.box("ext", [-er, pe - 16.0, -er], [er, pe, er], strut)
+    mdl.sym("ext", [er, pe - 16.0, -0.5], [eb, pe, 0.5], mats("dark"))
+    for zs in (-1.0, 1.0):
+        mdl.box("ext", [-0.5, pe - 16.0, min(zs * er, zs * eb)], [0.5, pe, max(zs * er, zs * eb)], mats("dark"))
+    mdl.box("ext", [-eb - 0.2, pe - 16.0, -eb - 0.2], [eb + 0.2, pe - 15.0, eb + 0.2], mats("dark"))
+    mdl.box("ext", [-eb - 0.2, pe - 1.0, -eb - 0.2], [eb + 0.2, pe, eb + 0.2], mats("dark"))
+    mdl.bone("lower", "leg", [0, T, 0])  # 加长时整套油气柱（含可转的下半支柱）沿支柱下移
+    mdl.bone("twist", "lower", [0, T, 0])  # 绕支柱轴转 90°（P-40 式）
     mdl.box("twist", [-rc, cb, -rc], [rc, ct, rc], strut)  # 外筒
     mdl.box("twist", [-rc - 0.2, cb - 0.4, -rc - 0.2], [rc + 0.2, cb + 0.4, rc + 0.2], mats("dark"))  # 筒底环
     mdl.box("twist", [-rc, ct, -rc], [rc, ct + 0.3, rc], mats("dark"))  # 筒顶盖
@@ -448,8 +460,8 @@ def steer_factor(gear):
 
 
 def ext_ok(kind):
-    """哪些起落架能加长支柱（前/主；尾轮固定、半砖平收收不下长支柱）。"""
-    return kind in ("nose", "main")
+    """哪些起落架能加长支柱（前/主/半砖平收；收起前先缩回 0）；尾轮固定。"""
+    return kind in ("nose", "main", "flat")
 
 
 def pose(kind, gear, door, compression, steer, spin, ext=0.0):
@@ -611,7 +623,7 @@ def allowed_contacts(kind):
              ("leg_mount", "bay"), ("act_mount", "bay"), ("door_frame", "bay"),  # 舱体内部件互相连接
              ("twist", "leg"), ("twist", "piston"), ("link_upper", "twist"),  # 半砖平收：可转下半支柱
              ("ext", "leg"), ("ext", "lower"), ("lower", "leg"), ("lower", "piston"), ("link_upper", "lower"),
-             ("collar", "lower"), ("ext", "piston")]  # 加长撑杆是空心管：活塞杆压缩时可伸进去
+             ("collar", "lower"), ("ext", "piston"), ("twist", "ext")]  # 加长撑杆是空心管：活塞杆压缩时可伸进去
     for w in ("wheel", "wheel_l", "wheel_r"):
         pairs += [(w, "piston"), (w, "steer")]
     return {frozenset(p) for p in pairs}
@@ -635,7 +647,7 @@ def required_joints(kind):
     if kind == "tail":
         j += [("steer", "piston"), ("wheel", "steer")]
     if kind == "flat":
-        j = [("leg", "leg_mount"), ("twist", "leg"), ("piston", "twist"), ("link_upper", "twist"), ("link_lower", "piston"),
+        j = [("leg", "leg_mount"), ("ext", "leg"), ("twist", "ext"), ("piston", "twist"), ("link_upper", "twist"), ("link_lower", "piston"),
              ("link_upper", "link_lower"), ("wheel_l", "piston"), ("wheel_r", "piston")]
     if KINDS[kind]["fold"] != 0:
         j += [("actuator", "act_mount"), ("actuator", "actuator_rod"), ("actuator_rod", "leg"),

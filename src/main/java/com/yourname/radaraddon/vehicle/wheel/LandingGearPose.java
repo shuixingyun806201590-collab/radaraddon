@@ -112,9 +112,9 @@ public final class LandingGearPose {
 	 * @param steer       转向 rad（右正）
 	 * @param spin        轮子滚转 rad（前滚为正）
 	 */
-	/** 能加长支柱的起落架（前/主）；尾轮固定、半砖平收收不下长支柱。 */
+	/** 能加长支柱的起落架（前/主/半砖平收；收起前先缩回 0，见 {@link StrutExtender}）；尾轮固定。 */
 	public static boolean extendable(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR || kind == WheelKind.MAIN_GEAR;
+		return kind == WheelKind.NOSE_GEAR || kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR;
 	}
 
 	public static LandingGearPose of(WheelKind kind, double gear, double door, double compression, double steer, double spin) {
