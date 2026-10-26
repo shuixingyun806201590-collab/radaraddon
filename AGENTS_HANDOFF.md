@@ -34,9 +34,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 10-26 Claude：[MLRS-1](docs/ai/tasks/2026-10-26-mlrs-side-mission.md)龙卷风支线/齐射/过场,替身过,待编译
 - 10-26 Claude：[AR-1/1b](docs/ai/tasks/2026-10-26-airborne-radar-scan.md)机载雷达光栅/跟踪/头瞄/EO半主动+IFF修4处,协议368,待审
 - 10-26 Claude：[OBS-03](docs/ai/tasks/2026-10-26-observer-weapon-cam.md)跟弹,通道v2/录像v3;占observer等见卡;GPT审
-- 10-26 Claude：[VW-1起落架](docs/ai/tasks/2026-10-26-landing-gear.md)前主尾+半砖+加长0-3格;仿真过,游戏待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

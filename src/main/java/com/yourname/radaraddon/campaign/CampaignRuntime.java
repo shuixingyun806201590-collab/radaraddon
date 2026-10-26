@@ -52,6 +52,7 @@ public final class CampaignRuntime {
         t=CampaignBudget.mark(CampaignBudget.ANIMATE,t);
         CampaignWreck.tick(l,d); // shot-down aircraft spiral down before they are removed
         t=CampaignBudget.mark(CampaignBudget.WRECK,t);
+        CampaignMlrs.tick(l,d); // the MLRS side mission's batteries ripple their salvos round by round
         if(d.clock%20!=0)return;
         if(d.nodes.values().stream().filter(n->!n.depot()).count()<12)createNode(l,d);
         if(d.clock%200==0)rebalance(l,d);

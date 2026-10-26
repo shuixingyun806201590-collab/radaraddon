@@ -18,7 +18,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/resources/assets/radaraddon/vehicle_models"
-IDS = ["tor", "gepard", "t72", "tor_wreck", "gepard_wreck", "t72_wreck"]
+IDS = ["tor", "gepard", "t72", "tor_wreck", "gepard_wreck", "t72_wreck", "smerch", "smerch_wreck"]
 # grid cell in blocks: lod1 from 24 blocks, lod2 from 64 (CampaignVehicleRenderer.LOD1 / LOD2)
 CELLS = {"lod1": 0.16, "lod2": 0.42}
 VERT = np.dtype([("x", "<i2"), ("y", "<i2"), ("z", "<i2"), ("u", "<u2"), ("v", "<u2"),

@@ -575,6 +575,46 @@ public final class FarRocketOps {
 						+ " life=" + LIFE_TICKS);
 	}
 
+	/**
+	 * 战役火箭炮（CampaignMlrs，BM-30 龙卷风）出管一发：本模组远程火箭（高爆弹头），给定管口与出膛速度（格/tick，已解好弹道）。
+	 * 发射火光、烟和声音都用面包军火库自己的（SPARK / MORTARFIRESMOKE / FAR_ROCKETS_LAUNCH）；noGrief 时爆炸不破坏方块（同据点轰炸机编队）。
+	 * 不挂舰载、不加角散布（落点散布由调用方给）。返回是否进了世界。
+	 */
+	public static boolean fireCampaign(ServerLevel sl, Vec3 muzzle, Vec3 velocity, boolean noGrief) {
+		if (sl == null || muzzle == null || velocity == null || velocity.lengthSqr() < 1.0E-8) {
+			return false;
+		}
+		Vec3 dir = velocity.normalize();
+		sl.sendParticles(MianbaosModernwarfareModParticleTypes.SPARK.get(), muzzle.x, muzzle.y, muzzle.z, 4, 0.4, 0.4, 0.4, 0.1);
+		sl.sendParticles(MianbaosModernwarfareModParticleTypes.MORTARFIRESMOKE.get(), muzzle.x, muzzle.y, muzzle.z, 3, 0.6, 0.6, 0.6, 0.02);
+		Vec3 back = muzzle.subtract(dir.scale(8.0));
+		sl.sendParticles(MianbaosModernwarfareModParticleTypes.FIRESURPPORTSMOKE_1.get(), back.x, back.y, back.z, 4, 1.2, 0.6, 1.2, 0.03);
+		sl.playSound(null, BlockPos.containing(muzzle.x, muzzle.y, muzzle.z), MianbaosModernwarfareModSounds.FAR_ROCKETS_LAUNCH.get(),
+				SoundSource.NEUTRAL, 8.0F, (float) Mth.nextDouble(sl.random, 0.7, 0.95));
+		AbstractArrow rocket = create(sl, Kind.HE);
+		if (rocket == null) {
+			return false;
+		}
+		rocket.setBaseDamage(20);
+		rocket.setKnockback(5);
+		rocket.setSilent(true);
+		rocket.setNoGravity(true);
+		rocket.setPos(muzzle.x, muzzle.y, muzzle.z);
+		rocket.shoot(dir.x, dir.y, dir.z, (float) velocity.length(), 0.0F);
+		AamDropSafe.setLaunchDir(rocket, dir);
+		BreadMissileVsSafety.alignLookToDir(rocket, dir, true);
+		BreadMissileVsSafety.snapOldTransform(rocket);
+		if (noGrief) {
+			rocket.getPersistentData().putBoolean(com.yourname.radaraddon.radionet.MiluStrikeOps.NBT_NOGRIEF, true);
+		}
+		lockBallistic(rocket);
+		if (!sl.addFreshEntity(rocket)) {
+			return false;
+		}
+		com.yourname.radaraddon.WeaponFlightChunkSupport.pulse(sl, rocket);
+		return true;
+	}
+
 	/** 绕瞄准轴高斯偏转后再归一化，保证 |v| 不变。 */
 	static Vec3 scatterDir(Vec3 dir, RandomSource rng, double sigmaDeg) {
 		if (dir == null || rng == null || !(sigmaDeg > 0.0)) {

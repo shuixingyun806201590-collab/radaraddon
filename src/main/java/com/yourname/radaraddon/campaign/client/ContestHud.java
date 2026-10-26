@@ -336,7 +336,8 @@ public final class ContestHud {
     /** The moving camera (contest-won cut-in): on while that cut draws, its position (m) and yaw / pitch (rad); zoneProj and the launchers' faces go by it. */
     private static boolean camOn;
     private static double camX, camY, camZ, camYaw, camPitch;
-    private static int budgetAir = 1, budgetBmr = 1, wonReward = 15000, zoneCount = 3, zoneLimit = 480;
+    private static int budgetAir = 1, budgetBmr = 1, wonReward = 15000, zoneCount = 3, zoneLimit = 480, mlrsCount = 3, mlrsLimit = 480;
+    private static double mlrsAt = -99;
     private static double wonAt = -99, shipAt = -99, lostAt = -99, zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     /** The wave's end transport is out: the clock shows --:-- instead of sitting on 00:00 until it is shot down or drops. */
@@ -429,6 +430,9 @@ public final class ContestHud {
     /** "支线任务 · 摧毁敌方导弹舰" cut-in (a side mission: sink the enemy's missile cruiser). */
     public static void missileShip() { shipAt = queue(0, SHIP_LEN); }
 
+    /** "支线任务 · 摧毁敌方火箭炮" cut-in (MLRS-1, MlrsCut): count launchers in the battery, limitSec the mission's clock. */
+    public static void mlrs(int count, int limitSec) { mlrsAt = queue(0, MlrsCut.D); mlrsCount = count; mlrsLimit = limitSec; }
+
     /** "争夺胜利 · 据点已占领" cut-in (the contest won: the site taken, our flag up). */
     public static void won() { won(15000); }
 
@@ -510,7 +514,7 @@ public final class ContestHud {
 
     public static void clear() {
         active = false;
-        closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = zoneAt = lostAt = shipAt = wonAt = busyUntil = -99;
+        closedAt = mlrsAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = zoneAt = lostAt = shipAt = wonAt = busyUntil = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
         ContestVoice.clear();
         endOut = false;
@@ -546,7 +550,7 @@ public final class ContestHud {
 
     private static void draw(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - bannerAt > BANNER_OUT + .35 && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN && now - shipAt > SHIP_LEN && now - wonAt > WON_LEN && !ContestVoice.showing(now)) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - bannerAt > BANNER_OUT + .35 && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN && now - shipAt > SHIP_LEN && now - mlrsAt > MlrsCut.D && now - wonAt > WON_LEN && !ContestVoice.showing(now)) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -568,6 +572,7 @@ public final class ContestHud {
         bottom = Math.max(bottom, zoneCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, lostCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, shipCut(g, font, now, w, minPx));
+        bottom = Math.max(bottom, MlrsCut.draw(g, font, now - mlrsAt, w, minPx, mlrsCount, mlrsLimit));
         bottom = Math.max(bottom, wonCut(g, font, now, w, minPx));
         comms(g, font, now, h, minPx);
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
@@ -917,10 +922,10 @@ public final class ContestHud {
     private static double sq(double v) { return v * v; }
 
     /** A repeatable 0..1 scatter for the cut's grass, clouds and ridges. */
-    private static double fHash(double k) { double s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+    static double fHash(double k) { double s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
     /** The first-wave camera {x, y, z, yaw deg, pitch deg} to {screen x, screen y, depth}; the depth is not clamped (callers cull). cam[5] is the zoom. */
-    private static double[] frontProj(double[] cam, double cx, double cy, double x, double y, double z) {
+    static double[] frontProj(double[] cam, double cx, double cy, double x, double y, double z) {
         double f = ZONE_F * cam[5], cyw = Math.cos(Math.toRadians(cam[3])), syw = Math.sin(Math.toRadians(cam[3])), cp = Math.cos(Math.toRadians(cam[4])), sp = Math.sin(Math.toRadians(cam[4]));
         double dx = x - cam[0], dy = y - cam[1], dz = z - cam[2], x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, y1 = dy * cp - z1 * sp, z2 = dy * sp + z1 * cp, zz = Math.max(z2, .3);
         return new double[]{cx + f * x1 / zz, cy - f * y1 / zz, z2};
@@ -1066,7 +1071,7 @@ public final class ContestHud {
     }
 
     /** Convex hull (monotone chain) of points {x0, y0, x1, y1, ...}. */
-    private static double[] frontHull(double[] pts) {
+    static double[] frontHull(double[] pts) {
         int n = pts.length / 2;
         int[] idx = new int[n];   // insertion sort by x, then y (a handful of points; no comparator class on the render path)
         for (int i = 0; i < n; i++) {

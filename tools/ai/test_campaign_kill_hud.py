@@ -136,7 +136,7 @@ def main():
     net = rd("CampaignNetwork.java")
     check('VERSION="10"' in net and "registerMessage(2,CampaignKillPacket.class" in net and "sendKill(" in net, "campaign channel v10 registers the kill packet as message 2")
     pk = rd("CampaignKillPacket.java")
-    check("case T72, TOR, GEPARD -> 6;" in pk and "TANK = 6, COUNT = 7" in rd("client/KillFx.java"), "tracked turret vehicles use the tank animation (user 10-22)")
+    check("case T72, TOR, GEPARD, SMERCH -> 6;" in pk and "TANK = 6, COUNT = 7" in rd("client/KillFx.java"), "tracked turret vehicles (and the Smerch, MLRS-1) use the tank animation (user 10-22)")
     feed = rd("KillFeed.java")
     ev = (SRC.parent / "combat/ShipDamageEvents.java").read_text(encoding="utf-8")
     ws = (SRC.parent / "destruction/WeaponDestructionService.java").read_text(encoding="utf-8")

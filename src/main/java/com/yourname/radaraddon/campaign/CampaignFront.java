@@ -376,9 +376,16 @@ public final class CampaignFront {
         }
         if(s.wave==NukeMission.AT_WAVE){s.phase=CampaignSite.SIDE;nukeStart(l,d,s);d.setDirty();
             all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。§c§l支线：敌方核弹机来袭！§r§c在 JH-17 抛投核弹前将其击落，否则据点遭核打击、本次争夺失败。");return;}
-        s.phase=CampaignSite.SIDE;spawnSide(l,d,s);s.sideEnd=d.clock+(s.side.isEmpty()?CampaignSiege.sideBreak(s):CampaignSiege.sideTicks(s));d.setDirty();
-        all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。"+(s.side.isEmpty()?"":"§e支线：据点周边出现 "+s.side.size()+" 个敌方轰炸战区，"
-            +span(CampaignSiege.sideTicks(s))+"内全部摧毁，否则下一波敌人更多。"));
+        // Side missions take turns (user 10-26: the rally point, then "摧毁敌方火箭炮"); the first one at a site is a coin toss. No battery spot: the rally point.
+        s.phase=CampaignSite.SIDE;boolean mlrs=s.wave==1?new Random(CampaignRuntime.mix(l.getSeed()^s.id^d.clock)).nextBoolean():s.sideKind!=CampaignSite.MLRS;
+        s.sideKind=mlrs&&CampaignMlrs.spawn(l,d,s,host(d,s),group(s))?CampaignSite.MLRS:CampaignSite.RALLY;
+        if(s.sideKind==CampaignSite.RALLY)spawnSide(l,d,s);
+        boolean any=s.sideKind==CampaignSite.MLRS?!s.mlrs.isEmpty():!s.side.isEmpty();
+        s.sideEnd=d.clock+(any?CampaignSiege.sideTicks(s):CampaignSiege.sideBreak(s));d.setDirty();
+        all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。"+(!any?"":s.sideKind==CampaignSite.MLRS
+            ?"§c支线：敌方火箭炮营在据点"+bearing(s,s.sidePos.get(0))+"方约 "+Math.round(flat(s.sidePos.get(0),s.pos)/100)/10.0+" km 处展开（"+s.mlrs.size()+" 辆 BM-30 龙卷风），会定时齐射轰炸节点，"
+              +span(CampaignSiege.sideTicks(s))+"内全部摧毁，否则下一波敌人更多。"
+            :"§e支线：据点周边出现 "+s.side.size()+" 个敌方轰炸战区，"+span(CampaignSiege.sideTicks(s))+"内全部摧毁，否则下一波敌人更多。"));
     }
     private static void pay(CampaignSavedData d,CampaignSite s,int pool){pay(d,s,pool,"siege");}
     private static void pay(CampaignSavedData d,CampaignSite s,int pool,String tag){
@@ -416,7 +423,12 @@ public final class CampaignFront {
     // ---------------- 支线 ----------------
     private static void side(ServerLevel l,CampaignSavedData d,CampaignSite s){
         if(s.nukeState!=NukeMission.NONE){nukeSide(l,d,s);if(s.phase==CampaignSite.SIDE&&s.nukeState==NukeMission.DONE&&d.clock>=s.sideEnd)startWave(l,d,s,s.wave+1);return;}
-        if(!s.side.isEmpty()){
+        if(s.sideKind==CampaignSite.MLRS&&!s.mlrs.isEmpty()){
+            if(CampaignMlrs.alive(d,s)==0){s.mlrs.clear();s.sidePos.clear();s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideBreak(s));d.setDirty();
+                all(l,"§a[战役] 支线完成：敌方火箭炮营全部摧毁！第 "+(s.wave+1)+" 波 "+Math.max(1,(s.sideEnd-d.clock)/20)+" 秒后开始。");}
+            else if(d.clock>=s.sideEnd)penalize(l,d,s);
+        }
+        else if(!s.side.isEmpty()){
             boolean left=false;for(int[] z:s.side)if(StrikeZoneOps.campaignZoneAlive(l,z[0])){left=true;break;}
             if(!left){s.side.clear();s.sidePos.clear();s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideBreak(s));d.setDirty();
                 all(l,"§a[战役] 支线完成：轰炸战区全部摧毁！第 "+(s.wave+1)+" 波 "+Math.max(1,(s.sideEnd-d.clock)/20)+" 秒后开始。");}
@@ -430,7 +442,7 @@ public final class CampaignFront {
         else if(l.random.nextBoolean()){s.airExtra=Math.min(8,s.airExtra+1);what="空中栏位 +1";}
         else{s.bomberExtra=Math.min(8,s.bomberExtra+1);what="轰炸机栏位 +1";}
         s.lastPenalty=what;d.setDirty();
-        all(l,"§c[战役] 支线失败：轰炸战区没有全部摧毁。下一波 "+what+"，轰炸机编队 3 架、投弹延长 7 分钟。");
+        all(l,"§c[战役] 支线失败："+(s.sideKind==CampaignSite.MLRS?"敌方火箭炮营没有全部摧毁":"轰炸战区没有全部摧毁")+"。下一波 "+what+"，轰炸机编队 3 架、投弹延长 7 分钟。");
     }
     /** 2–3 个轰炸战区：在本控制区内、离据点 1200–4000 格的陆地；第一个配道尔，其余配猎豹（挂在最近的有雷达节点上，CampaignBases 按车自己的位置布置）。 */
     private static void spawnSide(ServerLevel l,CampaignSavedData d,CampaignSite s){
@@ -454,7 +466,7 @@ public final class CampaignFront {
     }
     /** 支线结束：没打掉的战区撤掉（不给奖励），支线防空车原地报废。 */
     private static void clearSide(ServerLevel l,CampaignSavedData d,CampaignSite s){
-        for(int[] z:s.side)StrikeZoneOps.endCampaignZone(l,z[0]);s.side.clear();s.sidePos.clear();
+        for(int[] z:s.side)StrikeZoneOps.endCampaignZone(l,z[0]);s.side.clear();s.sidePos.clear();s.mlrs.clear();
         for(CampaignUnit u:new ArrayList<>(d.units.values()))if(sideVehicle(u)&&u.group==group(s)&&u.alive()){u.hp=0;CampaignBases.destroy(l,d,u);}
         d.setDirty();
     }
@@ -630,7 +642,7 @@ public final class CampaignFront {
             if(s.state==CampaignSite.QUEUED)b.append("§7排队中");
             else if(s.state==CampaignSite.CAPTURED)b.append("§a已占领");
             else if(s.phase==CampaignSite.REPAIR)b.append("§c失守，节点 ").append(duration(Math.max(0,s.repairAt-d.clock))).append(" 后修复");
-            else if(s.phase==CampaignSite.SIDE)b.append("§e第 ").append(s.wave).append(" 波已守住 · 支线剩 ").append(s.side.size()).append(" 个战区 · ").append(duration(Math.max(0,s.sideEnd-d.clock)));
+            else if(s.phase==CampaignSite.SIDE)b.append("§e第 ").append(s.wave).append(" 波已守住 · 支线剩 ").append(s.sideKind==CampaignSite.MLRS?CampaignMlrs.alive(d,s)+" 辆火箭炮":s.side.size()+" 个战区").append(" · ").append(duration(Math.max(0,s.sideEnd-d.clock)));
             else b.append("§c第 ").append(s.wave).append("/").append(CampaignSiege.WAVES).append(" 波 · 结尾运输机 ").append(s.endSent?"已出动":duration(Math.max(0,s.waveEnd-d.clock)))
                 .append(" · 栏位 空").append(CampaignSiege.airCap(s)).append("/炸").append(CampaignSiege.bomberCap(s)).append(s.transport!=null?" · 运输机在途":"").append(s.formation!=0?" · 编队在空":"");
             if(s.fast)b.append(" §d[快速测试]");}
