@@ -12,6 +12,7 @@ public class LandingGearGeoModel extends GeoModel<LandingGearBlockEntity> {
 	public static final ResourceLocation NOSE = new ResourceLocation("radaraddon", "geo/landing_gear_nose.geo.json");
 	public static final ResourceLocation MAIN = new ResourceLocation("radaraddon", "geo/landing_gear_main.geo.json");
 	public static final ResourceLocation TAIL = new ResourceLocation("radaraddon", "geo/landing_gear_tail.geo.json");
+	public static final ResourceLocation FLAT = new ResourceLocation("radaraddon", "geo/landing_gear_flat.geo.json");
 	public static final ResourceLocation TEXTURE = new ResourceLocation("radaraddon", "textures/block/landing_gear.png");
 	public static final ResourceLocation ANIM = new ResourceLocation("radaraddon", "animations/landing_gear.animation.json");
 
@@ -20,6 +21,7 @@ public class LandingGearGeoModel extends GeoModel<LandingGearBlockEntity> {
 		return switch (be.kind().id) {
 			case "nose" -> NOSE;
 			case "tail" -> TAIL;
+			case "flat" -> FLAT;
 			default -> MAIN;
 		};
 	}

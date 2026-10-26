@@ -12,6 +12,10 @@
   "tail": {
    "bones": 6,
    "cubes": 37
+  },
+  "flat": {
+   "bones": 13,
+   "cubes": 49
   }
  },
  "texture": {

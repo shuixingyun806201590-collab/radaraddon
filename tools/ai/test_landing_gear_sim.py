@@ -29,6 +29,7 @@ public class GearSimProbe {
 
  static final double DT = 1.0 / 60.0;
  static final double GROUND = 63.0;
+ static boolean FLAT_MAINS = false;
 
  // ---- 机体 ----
  double mass, ix, iy, iz;
@@ -69,7 +70,11 @@ public class GearSimProbe {
   this.mass = mass;
   ix = mass / 12 * (2 * 2 + 16 * 16); iy = mass / 12 * (0.4 * 14 * 14 + 16 * 16); iz = mass / 12 * (0.4 * 14 * 14 + 2 * 2);
   comShip = new WheelVec(0.5, 65.0, 0.5 + comShift); // 车头 = −Z
-  if (tricycle) {
+  if (tricycle && FLAT_MAINS) {
+   // 半砖平收主轮装在薄翼（下半砖）下：挂点在半砖中心 y 64.25
+   kinds = new WheelKind[]{ WheelKind.NOSE_GEAR, WheelKind.FLAT_GEAR, WheelKind.FLAT_GEAR };
+   anchors = new WheelVec[]{ new WheelVec(0.5, 64.5, 0.5 - 6), new WheelVec(-1.5, 64.25, 1.5), new WheelVec(2.5, 64.25, 1.5) };
+  } else if (tricycle) {
    kinds = new WheelKind[]{ WheelKind.NOSE_GEAR, WheelKind.MAIN_GEAR, WheelKind.MAIN_GEAR };
    anchors = new WheelVec[]{ new WheelVec(0.5, 64.5, 0.5 - 6), new WheelVec(-1.5, 64.5, 1.5), new WheelVec(2.5, 64.5, 1.5) };
   } else {
@@ -209,10 +214,10 @@ public class GearSimProbe {
    double[] sl = solver.staticLoads();
    for (int i = 0; i < specs.length; i++) {
     boolean on = r.compression()[i] > 0 || r.normalLoad()[i] > 0;
-    if (touchT >= 0 && wasOn[i] && !on) { liftAfterTouch++; if (kinds[i] == WheelKind.MAIN_GEAR) mainLift++; }
+    if (touchT >= 0 && wasOn[i] && !on) { liftAfterTouch++; if (kinds[i] == WheelKind.MAIN_GEAR || kinds[i] == WheelKind.FLAT_GEAR) mainLift++; }
     wasOn[i] = on;
     maxStrutX = Math.max(maxStrutX, r.compression()[i] / kinds[i].travel);
-    if (kinds[i] != WheelKind.MAIN_GEAR && sl.length > i && sl[i] > 0) nosePeak = Math.max(nosePeak, r.normalLoad()[i] / sl[i]);
+    if (kinds[i] != WheelKind.MAIN_GEAR && kinds[i] != WheelKind.FLAT_GEAR && sl.length > i && sl[i] > 0) nosePeak = Math.max(nosePeak, r.normalLoad()[i] / sl[i]);
    }
   } else {
    for (int i = 0; i < specs.length; i++) wasOn[i] = r.compression()[i] > 0;
@@ -431,6 +436,31 @@ public class GearSimProbe {
    out("tail_xwind", "yawEnd", Math.abs(p.yawDeg() - p.trackDeg()));
    p.common("tail_xwind");
   }
+  // K 半砖平收主轮（装在薄翼下）：静置 + 3.0 / 4.5 m/s 下沉着陆 + 收放中途触地
+  FLAT_MAINS = true;
+  {
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.placeAbove(0.2); p.refresh(); p.brake = 1;
+   p.run(3.0); p.measure = true;
+   for (int i = 0; i < 120; i++) p.tick();
+   out("flatrest", "sagMain", p.last.compression()[1] / WheelKind.FLAT_GEAR.travel);
+   out("flatrest", "pitch", p.rollPitchDeg()[1]);
+   p.common("flatrest");
+  }
+  for (double sink : new double[]{3.0, 4.5}) {
+   GearSimProbe p = landing(20000, sink, 40, 0, 0, true, false);
+   p.run(6.0);
+   p.common("flatland" + (int) Math.round(sink * 10));
+  }
+  {
+   GearSimProbe p = landing(20000, 1.5, 40, 0, 0, true, false);
+   p.seqActive = true; p.retractCmd = false;
+   for (int i = 0; i < 3; i++) p.seq[i].set(0.5, 1.0);
+   p.run(8.0);
+   out("flatmid", "gearEnd", Math.min(p.seq[1].gear(), p.seq[2].gear()));
+   p.common("flatmid");
+  }
+  FLAT_MAINS = false;
   // J 时序/汇总单元
   {
    GearSequencer g = new GearSequencer();
@@ -522,6 +552,15 @@ GATES = [
     ("tail_brake", "mainLift", "<=", 0, "后三点式刹车主轮不离地"),
     ("tail_xwind", "roll", "<=", 6.0, "后三点式偏航 5° 着陆侧倾 ≤6°"),
     ("tail_xwind", "pen", "<=", 0.0, "后三点式偏航着陆翼尖不擦地"),
+    ("flatrest", "sagMain", "range", (0.22, 0.38), "半砖平收：静载压缩 22%–38%（按机重自动标定）"),
+    ("flatrest", "pitch", "range", (-1.5, 1.5), "半砖平收主轮 + 前起落架：停机俯仰 ≤1.5°"),
+    ("flatrest", "pen", "<=", 0.0, "半砖平收：停机不擦地"),
+    ("flatland", "pen", "<=", 0.0, "半砖平收：3.0 / 4.5 m/s 着陆不擦地"),
+    ("flatland", "mainLift", "<=", 0, "半砖平收：着陆主轮不弹起"),
+    ("flatland", "upVel", "<=", 0.5, "半砖平收：接地后上抛 ≤0.5 m/s"),
+    ("flatland", "strut", "<=", 0.9, "半砖平收：支柱不顶死"),
+    ("flatmid", "gearEnd", ">=", 1.0, "半砖平收：收放中途触地继续放下到锁定"),
+    ("flatmid", "upVel", "<=", 0.8, "半砖平收：中途触地不弹射"),
     ("seq", "upTime", "range", (4.1, 4.4), "收起全程 = 开门 0.6 + 收 3.0 + 关门 0.6 s"),
     ("seq", "doorMax", ">=", 1.0, "收放时舱门全开"),
     ("seq", "doorFirst", "<=", 0.0, "先开门再动支柱"),

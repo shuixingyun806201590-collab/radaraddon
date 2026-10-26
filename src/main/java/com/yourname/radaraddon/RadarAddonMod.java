@@ -821,6 +821,12 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.TAIL_WHEEL
       )
    );
+   public static final RegistryObject<Block> LANDING_GEAR_FLAT_BLOCK = BLOCKS.register(
+      "landing_gear_flat", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.FLAT_GEAR
+      )
+   );
    public static final RegistryObject<Item> LANDING_GEAR_NOSE_ITEM = ITEMS.register(
       "landing_gear_nose", () -> new BlockItem((Block)LANDING_GEAR_NOSE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
@@ -830,11 +836,15 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> LANDING_GEAR_TAIL_ITEM = ITEMS.register(
       "landing_gear_tail", () -> new BlockItem((Block)LANDING_GEAR_TAIL_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> LANDING_GEAR_FLAT_ITEM = ITEMS.register(
+      "landing_gear_flat", () -> new BlockItem((Block)LANDING_GEAR_FLAT_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity>> LANDING_GEAR_BE = BLOCK_ENTITIES.register(
       "landing_gear",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity::new,
-               new Block[]{(Block)LANDING_GEAR_NOSE_BLOCK.get(), (Block)LANDING_GEAR_MAIN_BLOCK.get(), (Block)LANDING_GEAR_TAIL_BLOCK.get()}
+               new Block[]{(Block)LANDING_GEAR_NOSE_BLOCK.get(), (Block)LANDING_GEAR_MAIN_BLOCK.get(), (Block)LANDING_GEAR_TAIL_BLOCK.get(),
+                  (Block)LANDING_GEAR_FLAT_BLOCK.get()}
             )
             .build(null)
    );

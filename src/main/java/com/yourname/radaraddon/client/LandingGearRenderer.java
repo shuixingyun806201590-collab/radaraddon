@@ -31,6 +31,7 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 		LandingGearPose p = LandingGearPose.of(be.kind(), be.renderGear(), be.renderDoor(),
 				be.renderCompression(partialTick), be.renderSteer(partialTick), be.renderSpin(partialTick));
 		rotX(model, "leg", p.legRotX);
+		rotY(model, "twist", p.twistRotY);
 		posY(model, "piston", p.pistonPosY);
 		rotY(model, "steer", p.steerRotY);
 		rotY(model, "collar", p.steerRotY);

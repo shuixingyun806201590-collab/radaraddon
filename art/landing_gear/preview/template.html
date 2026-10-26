@@ -77,6 +77,7 @@ footer { margin-top: 14px; }
         <option value="main">主起落架（向后收）</option>
         <option value="nose">前起落架（向前收，可转向）</option>
         <option value="tail">尾轮（后三点式，固定）</option>
+        <option value="flat">半砖平收（折叠 + 转 90° 放平）</option>
       </select>
       <div class="row">
         <button class="btn primary" id="gearBtn">收起</button>
@@ -127,17 +128,18 @@ function pose(kind, gear, door, comp, steer, spin) {
   const maxPx = C.MAX_VIS_COMP * p.travel * 16;
   const shrink = p.shrink * (1 - ease(gear));
   const piston = Math.min(Math.min(Math.max(comp, 0) * 16, maxPx) + shrink, maxPx);
-  const hy = C.T_Y - p.travel * 16, d0 = p.cyl_bottom + C.LINK_ABOVE_RING - (hy + C.LINK_ABOVE_HUB), L = p.link_len;
+  const hy = p.t_y - p.travel * 16, d0 = p.cyl_bottom + C.LINK_ABOVE_RING - (hy + C.LINK_ABOVE_HUB), L = p.link_len;
   const beta = Math.acos(Math.max(-1, Math.min(1, Math.max(0.5, d0 - piston) / (2 * L))));
   let act = 0, rod = 0;
   if (fold !== 0) {
-    const lz = -fold * C.LEVER;
-    const ty = C.T_Y - lz * Math.sin(leg), tz = lz * Math.cos(leg);
-    const vy = ty - C.ACT_Y, vz = tz + fold * C.ACT_Z;
+    const lz = -fold * p.lever;
+    const ty = p.t_y - lz * Math.sin(leg), tz = lz * Math.cos(leg);
+    const vy = ty - p.act_y, vz = tz + fold * p.act_z;
     act = Math.atan2(-vz, -vy); rod = -(Math.hypot(vy, vz) - k.actMin);
   }
   const steerOn = ease((gear - 0.9) / 0.1);
-  return { leg, piston, steer: (kind === "main" ? 0 : -steer * steerOn), wheel: -spin,
+  const twist = p.twist_deg * Math.PI / 180 * (1 - ease(gear));
+  return { leg, twist, piston, steer: (kind === "main" ? 0 : -steer * steerOn), wheel: -spin,
            door: p.door_dir * p.door_deg * Math.PI / 180 * ease(door),
            link_upper: -p.link_side * beta, link_lower: p.link_side * beta, actuator: act, actuator_rod: rod };
 }
@@ -155,7 +157,7 @@ function smoothComp(x, target, dt) {
   if (target < x) return Math.max(target, x - 1.5 * dt);
   return x + Math.min((target - x) * (1 - Math.pow(0.5, dt / 0.05)), 5.0 * dt);
 }
-const GEAR_SEC = { nose: 2.4, main: 3.0, tail: 0 };
+const GEAR_SEC = { nose: 2.4, main: 3.0, tail: 0, flat: 2.6 };
 
 // ---------- 模型构建（GeckoLib 规则：bone = T(pos)·T(pivot)·Rz·Ry·Rx·T(−pivot)） ----------
 const loader = new THREE.TextureLoader();
@@ -209,6 +211,7 @@ function applyPose(gear, p) {
   const B = gear.bones, set = (n, f) => { if (B[n]) f(B[n]); };
   for (const n in B) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
   set("leg", b => b.rotation.x = p.leg);
+  set("twist", b => b.rotation.y = p.twist);
   set("piston", b => b.position.y += p.piston);
   set("steer", b => b.rotation.y = p.steer);
   set("collar", b => b.rotation.y = p.steer);
@@ -245,18 +248,15 @@ function showKind(kind) {
   shown = buildGear(kind);
   bench.add(shown.root);
   const fold = DATA.kinds[kind].params.fold;
-  for (const dz of [-1, 1]) {
-    const cell = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hullMat);
-    cell.position.set(0, 0.5, dz); bench.add(cell);
-  }
-  for (const dx of [-1, 1]) {
-    const cell = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hullMat);
-    cell.position.set(dx, 0.5, 0); bench.add(cell);
+  const hh = DATA.kinds[kind].params.slab ? 0.5 : 1;  // 半砖：相邻格也是下半砖（薄翼）
+  for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+    const cell = new THREE.Mesh(new THREE.BoxGeometry(1, hh, 1), hullMat);
+    cell.position.set(dx, hh / 2, dz); bench.add(cell);
   }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
   ground.rotation.x = -Math.PI / 2;
   const p = DATA.kinds[kind].params;
-  ground.position.y = 0.5 - (p.travel * (1 - p.sag) + p.radius);
+  ground.position.y = p.t_y / 16 - (p.travel * (1 - p.sag) + p.radius);
   bench.add(ground);
   benchState.gear = 1; benchState.door = p.retract ? 1 : 0; benchState.wantDown = true; benchState.comp = p.sag * p.travel;
   document.getElementById("gearBtn").disabled = !p.retract;

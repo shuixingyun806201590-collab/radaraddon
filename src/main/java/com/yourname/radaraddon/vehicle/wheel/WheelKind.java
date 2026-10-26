@@ -11,13 +11,18 @@ package com.yourname.radaraddon.vehicle.wheel;
  */
 public enum WheelKind {
 	/** VW-0 标准车轮：0.5 m 轮、0.8 m 行程；前 40% 轴距的轮子转向；全部可刹；256 RPM ≈ 20 m/s。 */
-	STANDARD("standard", 0.5, 0.8, 0.35, 0.35, 0.75, 1.5, 35.0, 0.7, true, true, false, 0.0, 20.0 / 256.0),
+	STANDARD("standard", 0.5, 0.8, 0.35, 0.35, 0.75, 1.5, 35.0, 0.7, true, true, false, 0.0, 20.0 / 256.0, 0.5),
 	/** 前起落架：可转向（低速 60°，随速度收到侧向 0.3 g）、不刹车；向前收起。 */
-	NOSE_GEAR("nose", 0.35, 1.3, 0.30, 0.55, 2.8, 1.1, 60.0, 0.3, true, false, true, 2.4, 12.0 / 256.0),
+	NOSE_GEAR("nose", 0.35, 1.3, 0.30, 0.55, 2.8, 1.1, 60.0, 0.3, true, false, true, 2.4, 12.0 / 256.0, 0.5),
 	/** 主起落架：不转向、主刹车；向后收起。 */
-	MAIN_GEAR("main", 0.45, 1.2, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 3.0, 12.0 / 256.0),
+	MAIN_GEAR("main", 0.45, 1.2, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 3.0, 12.0 / 256.0, 0.5),
 	/** 尾轮（后三点式）：小轮、固定不收、随指令反向转向（尾轮在主轮后）。 */
-	TAIL_WHEEL("tail", 0.25, 1.1, 0.30, 0.55, 2.8, 1.1, 30.0, 0.3, true, false, false, 0.0, 12.0 / 256.0);
+	TAIL_WHEEL("tail", 0.25, 1.1, 0.30, 0.55, 2.8, 1.1, 30.0, 0.3, true, false, false, 0.0, 12.0 / 256.0, 0.5),
+	/**
+	 * 半砖平收主轮（薄翼用）：方块只占下半格，挂点在半砖中心；支柱向后折 90° 同时绕自身轴转 90°，
+	 * 双轮平躺上下叠进半砖厚度（P-40 / F4U 式）。主刹车、不转向。
+	 */
+	FLAT_GEAR("flat", 0.3, 0.8, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 2.6, 12.0 / 256.0, 0.25);
 
 	public final String id;
 	public final double radius;
@@ -38,10 +43,12 @@ public enum WheelKind {
 	public final double gearSeconds;
 	/** Create 每 1 RPM 对应的目标地速 m/s（内含减速比）。 */
 	public final double speedPerRpm;
+	/** 挂点（铰点）在方块里的高度（格）：整格 0.5，半砖 0.25。 */
+	public final double anchorY;
 
 	WheelKind(String id, double radius, double travel, double sag, double zetaCompress, double zetaRebound,
 			double reboundCap, double steerMaxDeg, double steerLatAccelG, boolean steerable, boolean brakeable,
-			boolean retractable, double gearSeconds, double speedPerRpm) {
+			boolean retractable, double gearSeconds, double speedPerRpm, double anchorY) {
 		this.id = id;
 		this.radius = radius;
 		this.travel = travel;
@@ -56,6 +63,7 @@ public enum WheelKind {
 		this.retractable = retractable;
 		this.gearSeconds = gearSeconds;
 		this.speedPerRpm = speedPerRpm;
+		this.anchorY = anchorY;
 	}
 
 	public boolean isGear() { return this != STANDARD; }

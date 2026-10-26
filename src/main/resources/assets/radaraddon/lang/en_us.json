@@ -1705,6 +1705,7 @@
   "block.radaraddon.landing_gear_nose": "Nose Landing Gear",
   "block.radaraddon.landing_gear_main": "Main Landing Gear",
   "block.radaraddon.landing_gear_tail": "Tail Wheel",
+  "block.radaraddon.landing_gear_flat": "Low-Profile Landing Gear (half slab, folds flat)",
   "radaraddon.wheel.accel_set": "Wheel acceleration: %s m/s²",
   "radaraddon.wheel.goggle.accel": "Acceleration %s m/s² (sneak + empty hand to change)",
   "radaraddon.wheel.goggle.target": "Create drive target %s m/s",

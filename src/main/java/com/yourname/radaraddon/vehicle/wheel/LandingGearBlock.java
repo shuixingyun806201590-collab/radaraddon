@@ -27,7 +27,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * 起落架方块（VW-1 新 ID：{@code landing_gear_nose} / {@code landing_gear_main} / {@code landing_gear_tail}）。顶层类。
+ * 起落架方块（VW-1 新 ID：{@code landing_gear_nose} / {@code landing_gear_main} / {@code landing_gear_tail} /
+ * {@code landing_gear_flat}（半砖平收，只占下半格））。顶层类。
  * <p>
  * 装法：作为机身最下面一层的一格，FACING = 机头方向（放置时玩家面朝方向）；支柱从本格中心向下伸出，
  * 收起时前轮向前、主轮向后折进相邻一格（那格放不透明机身块即可遮住）。方块本身是满格（机身蒙皮）。
@@ -35,6 +36,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class LandingGearBlock extends KineticBlock implements IBE<LandingGearBlockEntity> {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+	/** 半砖平收起落架只占下半格。 */
+	private static final VoxelShape LOWER_SLAB = Block.box(0, 0, 0, 16, 8, 16);
 
 	private final WheelKind kind;
 
@@ -90,7 +93,7 @@ public class LandingGearBlock extends KineticBlock implements IBE<LandingGearBlo
 
 	@Override
 	public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-		return Shapes.block();
+		return kind == WheelKind.FLAT_GEAR ? LOWER_SLAB : Shapes.block();
 	}
 
 	@Override

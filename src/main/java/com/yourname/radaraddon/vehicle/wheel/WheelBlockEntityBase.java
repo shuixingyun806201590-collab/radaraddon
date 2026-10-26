@@ -108,7 +108,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		stepSequencer(kind, !controls.retract() || ind.weightOnWheels(), false);
 
 		WheelVec forward = new WheelVec(facing.getStepX(), 0, facing.getStepZ());
-		WheelVec anchorShip = new WheelVec(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
+		WheelVec anchorShip = new WheelVec(worldPosition.getX() + 0.5, worldPosition.getY() + kind.anchorY, worldPosition.getZ() + 0.5);
 		WheelBodyState pose = ind.lastState();
 		WheelVec anchor, heading;
 		double speedAlong = 0;

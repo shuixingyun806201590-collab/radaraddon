@@ -12,9 +12,11 @@ package com.yourname.radaraddon.vehicle.wheel;
  */
 public final class LandingGearPose {
 	public static final double PX = 16.0;
+	/** 整格起落架的铰点高度；半砖平收是 4（{@link #trunnionY}）。 */
 	public static final double TRUNNION_Y = 8.0;
-	/** 作动筒舱顶铰点 (ACT_Y, −fold×ACT_Z)；推拉耳轴上朝收起方向伸出的杠杆（长 LEVER px）。 */
+	/** 整格起落架：作动筒舱顶铰点 (ACT_Y, −fold×ACT_Z)，推拉耳轴上朝收起方向伸出的杠杆（长 LEVER px）。半砖见 FLAT_*。 */
 	public static final double ACT_Y = 14.0, ACT_Z = 6.2, LEVER = 4.0;
+	public static final double FLAT_ACT_Y = 6.25, FLAT_ACT_Z = 6.0, FLAT_LEVER = 2.25, FLAT_TWIST_DEG = 90.0;
 	/** 扭力臂：上铰点在筒底环上方 LINK_ABOVE_RING px 的接耳，下铰点在轮轴高度。 */
 	public static final double LINK_ABOVE_RING = 1.25, LINK_ABOVE_HUB = 0.0;
 	/** 显示上减震最多压到行程的 50%（着陆峰值约 46%；再往上是限位块区）。 */
@@ -22,12 +24,13 @@ public final class LandingGearPose {
 	/** 收起时支柱缩短量 px（主轮/前轮），让机轮只占相邻一格。 */
 	public static final double SHRINK_PX = 6.0;
 
-	public final double legRotX, pistonPosY, steerRotY, wheelRotX, doorAngle;
+	public final double legRotX, twistRotY, pistonPosY, steerRotY, wheelRotX, doorAngle;
 	public final double linkUpperRotX, linkLowerRotX, actuatorRotX, actuatorRodPosY;
 
-	private LandingGearPose(double legRotX, double pistonPosY, double steerRotY, double wheelRotX, double doorAngle,
-			double linkUpperRotX, double linkLowerRotX, double actuatorRotX, double actuatorRodPosY) {
+	private LandingGearPose(double legRotX, double twistRotY, double pistonPosY, double steerRotY, double wheelRotX,
+			double doorAngle, double linkUpperRotX, double linkLowerRotX, double actuatorRotX, double actuatorRodPosY) {
 		this.legRotX = legRotX;
+		this.twistRotY = twistRotY;
 		this.pistonPosY = pistonPosY;
 		this.steerRotY = steerRotY;
 		this.wheelRotX = wheelRotX;
@@ -40,8 +43,19 @@ public final class LandingGearPose {
 
 	/** 前轮向前收（+1），主轮向后收（−1），尾轮不收（0）。 */
 	public static double foldSign(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? 1.0 : kind == WheelKind.MAIN_GEAR ? -1.0 : 0.0;
+		return kind == WheelKind.NOSE_GEAR ? 1.0 : (kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR) ? -1.0 : 0.0;
 	}
+
+	/** 铰点高度 px（= 物理挂点）。 */
+	public static double trunnionY(WheelKind kind) {
+		return kind.anchorY * PX;
+	}
+
+	static double actY(WheelKind kind) { return kind == WheelKind.FLAT_GEAR ? FLAT_ACT_Y : ACT_Y; }
+
+	static double actZ(WheelKind kind) { return kind == WheelKind.FLAT_GEAR ? FLAT_ACT_Z : ACT_Z; }
+
+	static double lever(WheelKind kind) { return kind == WheelKind.FLAT_GEAR ? FLAT_LEVER : LEVER; }
 
 	/** 扭力臂在支柱哪一侧（z 正负）：前轮在前、主轮在后。 */
 	public static double linkSide(WheelKind kind) {
@@ -49,17 +63,18 @@ public final class LandingGearPose {
 	}
 
 	public static double linkLength(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? 7.5 : kind == WheelKind.MAIN_GEAR ? 7.0 : 5.0;
+		return kind == WheelKind.NOSE_GEAR ? 7.5 : kind == WheelKind.MAIN_GEAR ? 7.0 : 5.0;  // 尾轮无扭力臂；半砖 5.0
 	}
 
 	/** 外筒下端 y（px）：保证最大显示压缩时轮轴座碰不到筒底环。 */
 	public static double cylinderBottom(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? 0.6 : kind == WheelKind.MAIN_GEAR ? 0.8 : 5.5;
+		return kind == WheelKind.NOSE_GEAR ? 0.6 : kind == WheelKind.MAIN_GEAR ? 0.8 : kind == WheelKind.FLAT_GEAR ? -1.5 : 5.5;
 	}
 
 	/** 舱门：主轮向下外翻 95°（+1）；前轮向上内翻 90° 贴侧墙（−1，转向的前轮会扫到下翻的门）。 */
 	public static double doorSigned(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? -Math.toRadians(90.0) : kind == WheelKind.MAIN_GEAR ? Math.toRadians(95.0) : 0.0;
+		return kind == WheelKind.NOSE_GEAR ? -Math.toRadians(90.0)
+				: (kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR) ? Math.toRadians(95.0) : 0.0;
 	}
 
 	public static double ease(double t) {
@@ -72,9 +87,14 @@ public final class LandingGearPose {
 		return foldSign(kind) * (Math.PI / 2) * (1.0 - ease(gear));
 	}
 
-	/** 收放途中支柱缩短量（m）。 */
+	/** 收放途中支柱缩短量（m）；半砖平收靠转平，不缩短。 */
 	public static double shrinkMeters(WheelKind kind, double gear) {
-		return kind.retractable ? SHRINK_PX * (1.0 - ease(gear)) / PX : 0.0;
+		return kind.retractable && kind != WheelKind.FLAT_GEAR ? SHRINK_PX * (1.0 - ease(gear)) / PX : 0.0;
+	}
+
+	/** 半砖平收：下半支柱绕自身轴转的角度 rad（放下 0 → 收起 90°）。 */
+	public static double twistAngle(WheelKind kind, double gear) {
+		return kind == WheelKind.FLAT_GEAR ? Math.toRadians(FLAT_TWIST_DEG) * (1.0 - ease(gear)) : 0.0;
 	}
 
 	/** 没放到底时前轮回中（回中凸轮），放下最后 10% 才放开转向。 */
@@ -100,7 +120,7 @@ public final class LandingGearPose {
 		double doorAng = doorSigned(kind) * ease(door);
 
 		// 扭力臂：两铰点距离 d 随活塞上移变短，β = acos(d / 2L)
-		double hubY = TRUNNION_Y - kind.travel * PX;
+		double hubY = trunnionY(kind) - kind.travel * PX;
 		double d0 = cylinderBottom(kind) + LINK_ABOVE_RING - (hubY + LINK_ABOVE_HUB);
 		double len = linkLength(kind);
 		double d = Math.max(0.5, d0 - piston);
@@ -111,25 +131,28 @@ public final class LandingGearPose {
 		double actRot = 0, rod = 0;
 		if (fold != 0) {
 			double[] tip = leverTip(kind, legRot);
-			double vy = tip[0] - ACT_Y, vz = tip[1] + fold * ACT_Z;
+			double vy = tip[0] - actY(kind), vz = tip[1] + fold * actZ(kind);
 			actRot = Math.atan2(-vz, -vy);
 			rod = -(Math.hypot(vy, vz) - actuatorRange(kind)[0]);
 		}
-		return new LandingGearPose(legRot, piston, steerRot, wheelRot, doorAng, -side * beta, side * beta, actRot, rod);
+		return new LandingGearPose(legRot, twistAngle(kind, gear), piston, steerRot, wheelRot, doorAng, -side * beta, side * beta,
+				actRot, rod);
 	}
 
 	/** 杠杆端（模型空间 y, z），随支柱转角绕 X 转。 */
 	static double[] leverTip(WheelKind kind, double legRot) {
-		double lz = -foldSign(kind) * LEVER;
-		return new double[]{TRUNNION_Y - lz * Math.sin(legRot), lz * Math.cos(legRot)};
+		double lz = -foldSign(kind) * lever(kind);
+		return new double[]{trunnionY(kind) - lz * Math.sin(legRot), lz * Math.cos(legRot)};
 	}
 
 	private static final double[] NOSE_RANGE = computeRange(WheelKind.NOSE_GEAR);
 	private static final double[] MAIN_RANGE = computeRange(WheelKind.MAIN_GEAR);
+	private static final double[] FLAT_RANGE = computeRange(WheelKind.FLAT_GEAR);
 
 	/** 作动筒在整个收放行程里的最短/最长长度（采样 900 份，与 geometry.py 同式；类加载时算好）。 */
 	public static double[] actuatorRange(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? NOSE_RANGE.clone() : kind == WheelKind.MAIN_GEAR ? MAIN_RANGE.clone() : new double[]{0, 0};
+		return kind == WheelKind.NOSE_GEAR ? NOSE_RANGE.clone() : kind == WheelKind.MAIN_GEAR ? MAIN_RANGE.clone()
+				: kind == WheelKind.FLAT_GEAR ? FLAT_RANGE.clone() : new double[]{0, 0};
 	}
 
 	private static double[] computeRange(WheelKind kind) {
@@ -138,7 +161,7 @@ public final class LandingGearPose {
 		double lo = Double.POSITIVE_INFINITY, hi = 0;
 		for (int n = 0; n <= 900; n++) {
 			double[] tip = leverTip(kind, fold * (Math.PI / 2) * n / 900.0);
-			double l = Math.hypot(tip[0] - ACT_Y, tip[1] + fold * ACT_Z);
+			double l = Math.hypot(tip[0] - actY(kind), tip[1] + fold * actZ(kind));
 			lo = Math.min(lo, l);
 			hi = Math.max(hi, l);
 		}

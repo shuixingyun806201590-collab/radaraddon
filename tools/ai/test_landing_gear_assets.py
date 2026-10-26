@@ -41,13 +41,13 @@ POSE_HARNESS = r"""
 package com.yourname.radaraddon.vehicle.wheel;
 public class PoseParity {
   public static void main(String[] a) {
-    WheelKind[] ks = {WheelKind.NOSE_GEAR, WheelKind.MAIN_GEAR, WheelKind.TAIL_WHEEL};
+    WheelKind[] ks = {WheelKind.NOSE_GEAR, WheelKind.MAIN_GEAR, WheelKind.TAIL_WHEEL, WheelKind.FLAT_GEAR};
     double[] gs = {0, 0.1, 0.35, 0.5, 0.93, 1};
     double[] cs = {0, 0.2, 0.45, 0.9};
     double[] ss = {-0.8, 0, 0.5};
     for (WheelKind k : ks) for (double g : gs) for (double c : cs) for (double s : ss) {
       LandingGearPose p = LandingGearPose.of(k, g, 0.7, c, s, 1.3);
-      System.out.println(k.id + " " + g + " " + c + " " + s + " " + p.legRotX + " " + p.pistonPosY + " " + p.steerRotY + " "
+      System.out.println(k.id + " " + g + " " + c + " " + s + " " + p.legRotX + " " + p.twistRotY + " " + p.pistonPosY + " " + p.steerRotY + " "
         + p.wheelRotX + " " + p.doorAngle + " " + p.linkUpperRotX + " " + p.linkLowerRotX + " " + p.actuatorRotX + " " + p.actuatorRodPosY);
     }
   }
@@ -71,19 +71,19 @@ def java_pose_parity(G):
                        check=True, capture_output=True)
         out = subprocess.run([str(Path(javac).with_name("java")), "-cp", d, "com.yourname.radaraddon.vehicle.wheel.PoseParity"],
                              check=True, capture_output=True, text=True).stdout
-    keys = ["leg", "piston", "steer", "wheel", "door", "link_upper", "link_lower", "actuator", "actuator_rod"]
+    keys = ["leg", "twist", "piston", "steer", "wheel", "door", "link_upper", "link_lower", "actuator", "actuator_rod"]
     worst = 0.0
     rows = 0
     for line in out.split("\n"):
         f = line.split()
-        if len(f) != 13:
+        if len(f) != 14:
             continue
         kind, g, c, st = f[0], float(f[1]), float(f[2]), float(f[3])
         p = G.pose(kind, g, 0.7, c, st, 1.3)
         for key, v in zip(keys, map(float, f[4:])):
             worst = max(worst, abs(p[key] - v))
         rows += 1
-    return rows == 3 * 6 * 4 * 3 and worst < 1e-9
+    return rows == 4 * 6 * 4 * 3 and worst < 1e-9
 
 
 def main():
@@ -96,7 +96,7 @@ def main():
 
     # 2 物理尺寸一致
     kind_src = (SRC / "vehicle/wheel/WheelKind.java").read_text(encoding="utf-8")
-    ids = {"nose": "NOSE_GEAR", "main": "MAIN_GEAR", "tail": "TAIL_WHEEL"}
+    ids = {"nose": "NOSE_GEAR", "main": "MAIN_GEAR", "tail": "TAIL_WHEEL", "flat": "FLAT_GEAR"}
     for k, enum in ids.items():
         m = re.search(enum + r'\("' + k + r'",\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),', kind_src)
         ok = m and abs(float(m.group(1)) - G.KINDS[k]["radius"]) < 1e-9 and abs(float(m.group(2)) - G.KINDS[k]["travel"]) < 1e-9 \
@@ -105,14 +105,19 @@ def main():
     pose_src = (SRC / "vehicle/wheel/LandingGearPose.java").read_text(encoding="utf-8")
     for name, val_ in (("ACT_Y", G.ACT_Y), ("ACT_Z", G.ACT_Z), ("LEVER", G.LEVER), ("TRUNNION_Y", G.T_Y),
                        ("LINK_ABOVE_RING", G.LINK_ABOVE_RING), ("LINK_ABOVE_HUB", G.LINK_ABOVE_HUB),
-                       ("MAX_VIS_COMP", G.MAX_VIS_COMP), ("SHRINK_PX", G.KINDS["main"]["shrink"])):
+                       ("MAX_VIS_COMP", G.MAX_VIS_COMP), ("SHRINK_PX", G.KINDS["main"]["shrink"]),
+                       ("FLAT_ACT_Y", G.KINDS["flat"]["act_y"]), ("FLAT_ACT_Z", G.KINDS["flat"]["act_z"]),
+                       ("FLAT_LEVER", G.KINDS["flat"]["lever"]), ("FLAT_TWIST_DEG", G.KINDS["flat"]["twist_deg"])):
         m = re.search(r"\b" + name + r"\s*=\s*(-?[\d.]+)", pose_src)
         check(m and abs(float(m.group(1)) - val_) < 1e-9, f"LandingGearPose.{name} == geometry.py ({val_})")
-    check(G.KINDS["nose"]["shrink"] == G.KINDS["main"]["shrink"] and G.KINDS["tail"]["shrink"] == 0, "shrink: nose = main, tail 0")
+    check(G.KINDS["nose"]["shrink"] == G.KINDS["main"]["shrink"] and G.KINDS["tail"]["shrink"] == 0 == G.KINDS["flat"]["shrink"],
+          "shrink: nose = main, tail/flat 0")
+    m = re.search(r'FLAT_GEAR\("flat",[^;]*?,\s*([\d.]+)\);', kind_src)
+    check(m and abs(float(m.group(1)) * 16 - G.KINDS["flat"]["t_y"]) < 1e-9, "FLAT_GEAR anchorY × 16 == geometry t_y (half slab)")
     # Java 与 Python 姿态逐值一致（编译纯 Java 的 LandingGearPose + WheelKind 跑一遍网格）
-    check(java_pose_parity(G), "LandingGearPose.java == geometry.pose on a 3×6×4×3 grid (all bones, |Δ| < 1e-9)")
+    check(java_pose_parity(G), "LandingGearPose.java == geometry.pose on a 4×6×4×3 grid (all bones incl. twist, |Δ| < 1e-9)")
     html = (ART / "preview/index.html").read_text(encoding="utf-8")
-    check("function pose(" in html and "C.LEVER" in html and "k.actMin" in html and "smoothComp" in html,
+    check("function pose(" in html and "p.lever" in html and "p.twist_deg" in html and "k.actMin" in html and "smoothComp" in html,
           "preview uses the same pose formula, sequencer and smoothing")
 
     # 3 正向运动学
@@ -127,7 +132,7 @@ def main():
             x = frac * kk["travel"]
             p = G.pose(k, 1.0, 1.0, x, 0.0, 0.7)
             hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
-            want = G.T_Y - (kk["travel"] - x) * G.PX
+            want = G.t_y(k) - (kk["travel"] - x) * G.PX
             worst = max(worst, abs(hub[1] - want), abs(hub[2]))
         check(worst < 1e-6, f"{k}: hub sits exactly (travel − x) below the anchor up to {G.MAX_VIS_COMP:.0%} compression (err {worst:.2e} px)")
         if kk["retract"]:
@@ -135,17 +140,31 @@ def main():
             err = 0.0
             for g in (0.0, 0.2, 0.5, 0.8, 1.0):
                 p = G.pose(k, g, 1.0, 0.0, 0.0, 0.0)
-                hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
+                hub = G.world_point(mdl, "piston", [0.0, hy, 0.0], p)  # 轮轴中心（在支柱轴线上；半砖转 90° 时轮心会离轴）
                 a = G.fold_angle(k, g)
                 ext = kk["travel"] * G.PX - G.shrink_px(k, g)
-                want = (G.T_Y - ext * math.cos(a), -ext * math.sin(a))
+                want = (G.t_y(k) - ext * math.cos(a), -ext * math.sin(a))
                 err = max(err, abs(hub[1] - want[0]), abs(hub[2] - want[1]))
             check(err < 1e-6, f"{k}: in-transit hub = fold angle + shrink used by the physics (err {err:.2e} px)")
             p = G.pose(k, 0.0, 0.0, 0.0, 0.0, 0.0)
             hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
-            check(hub[1] - rpx >= 0.0, f"{k}: stowed wheel above block bottom (lowest y {hub[1] - rpx:.2f} px)")
+            if not kk["slab"]:  # 半砖平收：机轮平躺，下面单独核对
+                check(hub[1] - rpx >= 0.0, f"{k}: stowed wheel above block bottom (lowest y {hub[1] - rpx:.2f} px)")
             check(abs(hub[2]) + rpx * 1.083 <= 24.0, f"{k}: stowed wheel stays inside the first neighbour cell (|z| + r = {abs(hub[2]) + rpx * 1.083:.1f} ≤ 24)")
             check((hub[2] < 0) == (kk["fold"] > 0), f"{k}: folds {'forward (−Z)' if kk['fold'] > 0 else 'aft (+Z)'}")
+            if kk["slab"]:
+                # 半砖平收：收起后两轮轴竖直（平躺），整个机轮在半砖厚度里，且在相邻一格
+                import animcheck as _A
+                ob = _A.obbs(mdl, p)
+                pts = [pt for i, c in enumerate(mdl.cubes) if c["bone"] in ("wheel_l", "wheel_r") for pt in _A.corners(ob[i])]
+                ys = [q[1] for q in pts]
+                zs = [q[2] for q in pts]
+                check(min(ys) >= G.INSET + 0.5 - 1e-6 and max(ys) <= 8 - G.INSET - 0.75 + 1e-6,
+                      f"{k}: stowed wheels lie flat inside the half slab (y {min(ys):.2f}..{max(ys):.2f})")
+                check(min(zs) >= 8.0 - 1e-6 and max(zs) <= 24.0, f"{k}: stowed wheels fully in the next cell (z {min(zs):.1f}..{max(zs):.1f})")
+                axle = G.world_point(mdl, "wheel_r", [1.0, hy, 0.0], p)
+                c0 = G.world_point(mdl, "wheel_r", [0.0, hy, 0.0], p)
+                check(abs(abs(axle[1] - c0[1]) - 1.0) < 1e-6, f"{k}: stowed axle is vertical (twist 90° + fold 90°)")
         # 扭力臂接得上
         if k != "tail":
             L = kk["link_len"]
@@ -162,12 +181,12 @@ def main():
         # 作动筒端点 = 杠杆端
         if kk["fold"] != 0:
             lmin = G.actuator_range(k)[0]
-            pz = -kk["fold"] * G.ACT_Z
+            pz = -kk["fold"] * kk["act_z"]
             err = 0.0
             for g in (0.0, 0.25, 0.5, 0.75, 1.0):
                 p = G.pose(k, g, 1.0, 0.0, 0.0, 0.0)
-                rod_tip = G.world_point(mdl, "actuator_rod", [0.0, G.ACT_Y - lmin, pz], p)
-                lever = G.world_point(mdl, "leg", [0.0, G.T_Y, -kk["fold"] * G.LEVER], p)
+                rod_tip = G.world_point(mdl, "actuator_rod", [0.0, kk["act_y"] - lmin, pz], p)
+                lever = G.world_point(mdl, "leg", [0.0, G.t_y(k), -kk["fold"] * kk["lever"]], p)
                 err = max(err, math.dist(rod_tip, lever))
             check(err < 1e-6, f"{k}: actuator rod end stays on the lever tip through the fold (err {err:.2e} px)")
         # 舱门：主轮向下外翻、前轮向上内翻
@@ -208,7 +227,7 @@ def main():
 
     # 5 注册 / 资源 / 语言
     mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
-    for b in ("landing_gear_nose", "landing_gear_main", "landing_gear_tail"):
+    for b in ("landing_gear_nose", "landing_gear_main", "landing_gear_tail", "landing_gear_flat"):
         check(mod.count(f'"{b}"') == 2, f"{b}: block + item registered")
         check((RES / f"assets/radaraddon/blockstates/{b}.json").is_file(), f"{b}: blockstate")
         check((RES / f"assets/radaraddon/models/item/{b}.json").is_file(), f"{b}: item model")
