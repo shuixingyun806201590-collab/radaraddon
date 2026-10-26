@@ -61,6 +61,9 @@
 ## 6 结果（执行者填）
 - 做了：第 3 段全部。改动已有测试 3 处钉死旧文本的断言（`test_new_fleet_weapons`/`test_heavy_bombs_hud` 协议号改为 ≥364；`test_pod_gps_frame` 由 `rackKind() == 5` 改为等价的 `FleetRackKinds.isFleetRadarKind(...)`，语义由新测试证明）。
 - 测试：`test_fcr_weapon_split.py` 93 项（probe 668 断言）全过；`--old` 5aea2d02：24 过 48 败（预期失败）。变异：去掉 isArmKind 的 base() → 4 条失败。全量结果见下。
+- 首轮全量发现 9 个回归（ACM 测试单独编译 AcmKinds、fleet_flight 单独编译 FleetRound、launcher_entity_mismatch 钉 samAt 原文）：AcmKinds 保持纯类、改在 AcmRacks 归一；samAt 恢复原文；fleet_flight 编译清单加 FleetRackKinds。
+- 全量：基线 5aea2d02 231 个 156 过；本分支 232 个 157 过，失败集合与基线完全相同（75 个均为基线既有失败，多为缺 MC/外部依赖）。
+- 提交：`5e286522`（实现）、`a1800ee5`（回归修复）；integrate-20261014 无新提交，无需合并，快进推送。
 - 编译：编译待验；运行：游戏待验（第 4 段游戏内检查项）。
 
 ## 7 风险与未知
