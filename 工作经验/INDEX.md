@@ -6,7 +6,7 @@
 - `观战/回放` → [录像](lessons/observer-replay-boundaries.md)/[跟弹](lessons/observer-weapon-cam.md)。
 - 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；`支线战区炸不掉` → [战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机` → [互不删怪](lessons/taov-campaign-separation.md)；`核弹锁节点` → [3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
-- `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)。
+- `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)。
 - `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备` → [R2武器事实](lessons/ds-weapon-facts.md)；替身过，整层/游戏待验。
 - `远距尾烟 硬色带 余烟` → [尾烟柔边](lessons/missile-far-trail.md)。
 - `模型透明/缺面 负缩放 悬盖 开翼 挂架 多方块 红石不发射 锁定坠地 垂发不转弯 翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；替身过游戏待验。
@@ -45,5 +45,4 @@
 - `导弹打船不破坏 船坞坐标爆心 copycat外壳` → [船坐标破坏](lessons/destruction-ship-coords.md)
 - `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归过，实机待验。
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [排队快照](lessons/vs-krunch-voxel-remove.md)，运行待验。
-- 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)。
 - `排雷索 长索去重` → [UR77](lessons/ur77-line-charge.md)
