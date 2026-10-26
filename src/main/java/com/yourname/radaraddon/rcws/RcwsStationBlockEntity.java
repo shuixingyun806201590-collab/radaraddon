@@ -83,6 +83,12 @@ public class RcwsStationBlockEntity extends BlockEntity {
     private float netYaw;
     private float netPitch;
     private int netSeq;
+    /** GP-1 belt position (AP / HE alternate). Transient: a reload or restart starts on AP. */
+    private int belt;
+    /** Client only: the station's own ship velocity at the muzzle, blocks/tick, from the update tag (Ovx..). */
+    private double ownVx;
+    private double ownVy;
+    private double ownVz;
 
     public RcwsStationBlockEntity(BlockPos pos, BlockState state) {
         this(RadarAddonMod.RCWS_BE.get(), pos, state);
@@ -337,6 +343,18 @@ public class RcwsStationBlockEntity extends BlockEntity {
         return new Vec3(lockVx, lockVy, lockVz);
     }
 
+    /** Client: own ship velocity at the muzzle (blocks/tick) the cannon round inherits; HUD lead uses it. */
+    public Vec3 ownVel() {
+        return new Vec3(ownVx, ownVy, ownVz);
+    }
+
+    /** Server: own ship velocity at the muzzle now, blocks/tick (zero on the ground). */
+    Vec3 ownVelNow(ServerLevel level) {
+        Object ship = stationShip(level);
+        Vec3 at = ship == null ? null : stationMuzzle(level);
+        return GunPodCbc.shipVelPerTick(ship, at);
+    }
+
     void sampleLockVel(ServerLevel level) {
         if (level == null || lockShip <= 0L) {
             lockPrev = false;
@@ -452,13 +470,7 @@ public class RcwsStationBlockEntity extends BlockEntity {
             nextGun = now + 10L;
             return;
         }
-        if (!RcwsRoundService.canAccept(level)) {
-            if (owner != null) {
-                owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e弹道饱和"), true);
-            }
-            nextGun = now + 10L;
-            return;
-        }
+        long perfT0 = System.nanoTime();
         if (cannon) {
             if (gunAmmo <= 0) {
                 if (owner != null) {
@@ -468,17 +480,26 @@ public class RcwsStationBlockEntity extends BlockEntity {
                 nextGun = now + 10L;
                 return;
             }
+            // GP-1: a real CBC autocannon round (AP / HE belt), not a logical RcwsRoundService round.
+            GunPodCbc.Result shot = GunPodCbc.fire(level, from, dir, belt, prox, ownShip(level), owner);
+            if (shot != GunPodCbc.Result.FIRED) {
+                if (owner != null) {
+                    owner.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                            shot == GunPodCbc.Result.BLOCKED ? "§e炮线被本机机体挡住" : "§e找不到 CBC 机炮弹"), true);
+                }
+                nextGun = now + 10L;
+                return;
+            }
             gunAmmo--;
-            if (!RcwsRoundService.launch(level, from, dir, false, prox, ownShip(level),
-                    owner == null ? null : owner.getUUID(), getBlockPos().asLong())) {
-                gunAmmo++;
+            belt++;
+        } else {
+            if (!RcwsRoundService.canAccept(level)) {
                 if (owner != null) {
                     owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e弹道饱和"), true);
                 }
                 nextGun = now + 10L;
                 return;
             }
-        } else {
             if (gunAmmo <= 0) {
                 if (owner != null) {
                     owner.displayClientMessage(net.minecraft.network.chat.Component.literal(
@@ -512,6 +533,8 @@ public class RcwsStationBlockEntity extends BlockEntity {
         nextGun = now + (cannon ? CANNON_INTERVAL : MG_INTERVAL);
         setChanged();
         sync();
+        RcwsPerf.sample(cannon ? "server.cannonShot" : "server.mgShot", System.nanoTime() - perfT0,
+                System.nanoTime(), RadarAddonMod.LOGGER::info);
     }
 
     public void fireHeat(ServerLevel level, @Nullable ServerPlayer owner) {
@@ -700,6 +723,12 @@ public class RcwsStationBlockEntity extends BlockEntity {
         tag.putDouble("Lvx", lockVx);
         tag.putDouble("Lvy", lockVy);
         tag.putDouble("Lvz", lockVz);
+        if (heavy() && level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
+            Vec3 own = ownVelNow(sl);
+            tag.putDouble("Ovx", own.x);
+            tag.putDouble("Ovy", own.y);
+            tag.putDouble("Ovz", own.z);
+        }
         return tag;
     }
 
@@ -740,6 +769,11 @@ public class RcwsStationBlockEntity extends BlockEntity {
             lockVx = tag.getDouble("Lvx");
             lockVy = tag.getDouble("Lvy");
             lockVz = tag.getDouble("Lvz");
+        }
+        if (tag.contains("Ovx")) {
+            ownVx = tag.getDouble("Ovx");
+            ownVy = tag.getDouble("Ovy");
+            ownVz = tag.getDouble("Ovz");
         }
         netYaw = yaw;
         netPitch = pitch;
