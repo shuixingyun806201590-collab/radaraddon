@@ -13,7 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * 体素/LOD 外围：<b>以本局运行中学到的基线为主</b>，不假设单人/多人绝对值。
+ * 体素负载观察：以本局学习的基线为主，不自动修改碰撞 LOD。
+ * VS 的 lodDetail 是接触细节预算，不是可任意抬高的粗糙级别：降低会触发旧版大船互卡，
+ * 提高会增加求解开销；0 的语义取决于原生库版本，不能照搬新版的禁用 LOD 建议。
  * <p>
  * 单人常态可能 6–7k，多人服可能完全不同——因此：
  * <ul>
@@ -33,11 +35,7 @@ public final class PhysicsVoxelGovernor {
     /** 本局学习的常态体素（不持久化：单人/多人各自重学） */
     private static volatile double baselineVoxels = -1;
     private static volatile int baselineSamples;
-    private static volatile int baseLod = -1;
-    private static volatile int appliedLod = -1;
-    private static volatile boolean bumped;
     private static volatile String lastNote = "";
-    private static volatile long lastActionGt = -1;
 
     /** WARN 时：比基线高多少算异常（相对，SP/MP 通用） */
     private static volatile int warnAboveBaseline = 1500;
@@ -63,16 +61,7 @@ public final class PhysicsVoxelGovernor {
         ensureLoaded();
         enabled = v;
         saveCfg();
-        if (!v) {
-            try {
-                var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-                long gt = server == null ? 0 : server.overworld().getGameTime();
-                restoreLod(gt, "手动关闭体素LOD");
-            } catch (Throwable ignored) {
-                restoreLod(0, "手动关闭体素LOD");
-            }
-        }
-        lastNote = v ? "体素LOD：开" : "体素LOD：关";
+        lastNote = v ? "体素观测：开（保持碰撞精度）" : "体素观测：关";
     }
 
     public static double baselineVoxels() { return baselineVoxels; }
@@ -127,10 +116,7 @@ public final class PhysicsVoxelGovernor {
     public static void tick(long gameTime, MinecraftServer server) {
         ensureLoaded();
         if (server == null) return;
-        if (!enabled) {
-            if (bumped) restoreLod(gameTime, "体素LOD关→恢复lod");
-            return;
-        }
+        if (!enabled) return;
         if (PhysScoreRunner.busy() && !PhysScoreRunner.optsAllowed()) return;
 
         try {
@@ -153,132 +139,18 @@ public final class PhysicsVoxelGovernor {
             }
         }
 
-        if (!enabled || !PhysicsLoadGovernor.isExtremeMode() || !VSPhysicsSoftTuner.isEnabled()) {
-            if (bumped) restoreLod(gameTime, "极致/软调档/LOD关→恢复lod");
-            return;
-        }
+        if (!PhysicsLoadGovernor.isExtremeMode() || !VSPhysicsSoftTuner.isEnabled()) return;
 
         PhysicsLoad load = PhysicsLoadGovernor.rawLoad();
         boolean haveBase = baselineVoxels > 0 && baselineSamples >= 40;
         boolean aboveWarn = haveBase && lastVoxelChunks > baselineVoxels + warnAboveBaseline;
         boolean spike = lastVoxelChunks >= effectiveAbsoluteSpike();
-        // CRITICAL 始终允许抬 lod（跟体素绝对值无关）
+        // 只观察压力；不得把用户的 4096/0 改成旧算法的 16。
         boolean pressure = load == PhysicsLoad.CRITICAL
                 || (load == PhysicsLoad.WARN && (aboveWarn || spike))
                 || spike;
 
-        if (pressure) {
-            bumpLod(gameTime);
-        } else if (load == PhysicsLoad.OK && bumped) {
-            if (lastActionGt >= 0 && gameTime - lastActionGt < 100) return;
-            restoreLod(gameTime, "负载恢复→lod基线");
-        }
-    }
-
-    private static void bumpLod(long gt) {
-        if (lastActionGt >= 0 && gt - lastActionGt < 40) return;
-        Object phys = physicsConfig();
-        if (phys == null) return;
-        try {
-            Integer cur = readLod(phys);
-            if (cur == null) {
-                lastNote = "无 lodDetail API，跳过";
-                return;
-            }
-            if (!bumped) baseLod = cur;
-            int target = Math.min(16, Math.max(cur + 2, (baseLod > 0 ? baseLod : cur) + 4));
-            if (appliedLod == target) return;
-            if (!writeLod(phys, target)) return;
-            appliedLod = target;
-            bumped = true;
-            lastActionGt = gt;
-            lastNote = String.format("lod %d→%d (体素=%d 基线≈%.0f n=%d 暴涨线=%d)",
-                    baseLod, target, lastVoxelChunks, baselineVoxels, baselineSamples,
-                    effectiveAbsoluteSpike());
-            LOGGER.info("[RadarAddon][VoxelGov] {}", lastNote);
-        } catch (Throwable t) {
-            lastNote = "lod bump失败:" + t.getClass().getSimpleName();
-        }
-    }
-
-    private static void restoreLod(long gt, String why) {
-        if (!bumped || baseLod < 0) {
-            bumped = false;
-            return;
-        }
-        Object phys = physicsConfig();
-        if (phys == null) return;
-        try {
-            writeLod(phys, baseLod);
-            lastNote = why + " lod=" + baseLod;
-            LOGGER.info("[RadarAddon][VoxelGov] {}", lastNote);
-        } catch (Throwable ignored) {}
-        bumped = false;
-        appliedLod = baseLod;
-        lastActionGt = gt;
-    }
-
-    private static Integer readLod(Object phys) {
-        for (String m : new String[]{"getLodDetail", "getShipLod", "getLod"}) {
-            try {
-                Object v = phys.getClass().getMethod(m).invoke(phys);
-                if (v instanceof Number n) return n.intValue();
-            } catch (Throwable ignored) {}
-        }
-        for (String f : new String[]{"lodDetail", "shipLod", "lod"}) {
-            try {
-                var field = phys.getClass().getField(f);
-                Object v = field.get(phys);
-                if (v instanceof Number n) return n.intValue();
-            } catch (Throwable ignored) {}
-        }
-        return null;
-    }
-
-    private static boolean writeLod(Object phys, int value) {
-        for (String m : new String[]{"setLodDetail", "setShipLod", "setLod"}) {
-            try {
-                phys.getClass().getMethod(m, int.class).invoke(phys, value);
-                return true;
-            } catch (Throwable ignored) {}
-        }
-        for (String f : new String[]{"lodDetail", "shipLod", "lod"}) {
-            try {
-                var field = phys.getClass().getField(f);
-                field.setInt(phys, value);
-                return true;
-            } catch (Throwable ignored) {}
-        }
-        return false;
-    }
-
-    private static Object physicsConfig() {
-        try {
-            Class<?> cfg = Class.forName("org.valkyrienskies.core.impl.config.VSCoreConfig");
-            Object instance = null;
-            try {
-                instance = cfg.getField("INSTANCE").get(null);
-            } catch (NoSuchFieldException ignored) {}
-            Object server = null;
-            if (instance != null) {
-                try {
-                    server = instance.getClass().getField("SERVER").get(instance);
-                } catch (NoSuchFieldException e) {
-                    try {
-                        server = cfg.getMethod("getSERVER").invoke(instance);
-                    } catch (Throwable ignored) {}
-                }
-            }
-            if (server == null) {
-                try {
-                    server = cfg.getField("SERVER").get(null);
-                } catch (Throwable ignored) {}
-            }
-            if (server == null) return null;
-            return server.getClass().getMethod("getPhysics").invoke(server);
-        } catch (Throwable t) {
-            return null;
-        }
+        lastNote = pressure ? "体素压力高；保持碰撞LOD，避免大船互卡" : "体素负载正常；保持碰撞LOD";
     }
 
     private static void loadCfg() {
