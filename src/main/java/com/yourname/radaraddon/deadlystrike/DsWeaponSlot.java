@@ -26,38 +26,51 @@ public final class DsWeaponSlot {
 		this.loaded = loaded && ammunition != 0;
 	}
 
+	/** Fleet rounds keep their own kind here (60..77, names on the DS console); the AI rules use the old kind they shared. */
+	private int base() {
+		return com.yourname.radaraddon.fleet.FleetRackKinds.base(rackKind);
+	}
+
 	public boolean airToAir() {
+		int rackKind = base();
 		return rackKind == 13 || rackKind == 14 || rackKind == 16 || rackKind == 17 || rackKind == 20;
 	}
 
 	public boolean closeAam() {
+		int rackKind = base();
 		return rackKind == 13 || rackKind == 16;
 	}
 
 	public boolean farAam() {
+		int rackKind = base();
 		return rackKind == 14 || rackKind == 17 || rackKind == 20;
 	}
 
-    public boolean surfaceStrike() { return rackKind == 10 || rackKind == 11; }
+    public boolean surfaceStrike() { int rackKind = base(); return rackKind == 10 || rackKind == 11; }
 
 	public boolean samLike() {
+		int rackKind = base();
 		return rackKind == 10 || rackKind == 11 || rackKind == 12 || rackKind == 21;
 	}
 
 	public boolean littleBomb() {
+		int rackKind = base();
 		return rackKind == 44;
 	}
 
 	public boolean agm() {
 		// 46 = Kh-38MT: imaging (infrared) AGM, fired through the optical AI launch like the other AGMs.
+		int rackKind = base();
 		return rackKind == 7 || rackKind == 8 || rackKind == 9 || rackKind == 18 || rackKind == 19 || rackKind == 46;
 	}
 
 	public boolean arm() {
+		int rackKind = base();
 		return rackKind == 15;
 	}
 
 	public boolean pgm() {
+		int rackKind = base();
 		return rackKind == 0 || rackKind == 1 || rackKind == 3 || rackKind == 4 || rackKind == 5 || rackKind == 6
 				|| rackKind == 28 || rackKind == 30 || rackKind == 33;
 	}
@@ -67,6 +80,7 @@ public final class DsWeaponSlot {
 	}
 
 	public boolean airMine() {
+		int rackKind = base();
 		return rackKind == 36 || rackKind == 37 || rackKind == 38;
 	}
 

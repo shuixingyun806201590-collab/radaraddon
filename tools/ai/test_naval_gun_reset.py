@@ -387,8 +387,8 @@ def d2():
     ext = src('network/ExtNetwork.java')
     check('PROTOCOL = "6"' in ext and 'NavalGunFxPacket::encode' in ext, 'D2: FX packet on ext channel, protocol 5 -> 6')
     main = src('network/RadarAddonNetwork.java')
-    check(main.count('INSTANCE.registerMessage(') == 251 and 'PROTOCOL_VERSION = "364"' in main,
-          'D2: main channel untouched (251/256, protocol 364)')
+    check('NavalGunFx' not in main and main.count('INSTANCE.registerMessage(') <= 256,
+          'D2: FX packet not on the main channel (main stays under 256)')
     pkt = src('network/NavalGunFxPacket.java')
     enc, dec = method(pkt, 'public static void encode'), method(pkt, 'public static NavalGunFxPacket decode')
     check(enc.count('buf.write') == 9 and dec.count('buf.read') == 9, 'D2: packet encode/decode symmetric (9 fields)')

@@ -228,6 +228,15 @@ public final class MunitionLoad {
         return be instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity sam&&sam.intact()&&sam.kind().sam()?sam:null; // intact: a launcher entity left under another block crashed the pod tick (KH38, 10-25)
     }
 
+    /** Any intact fleet launcher at a world or structure rack position (FCR weapon row cell picture, FCR-W1). */
+    @Nullable
+    public static com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleetAt(LevelAccessor level,BlockPos pos){
+        if(!(level instanceof Level lv)||pos==null||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(lv))return null;
+        BlockEntity be=ExistingBlockEntities.get(lv,pos);
+        if(!(be instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity))be=ContraptionRackAccess.blockEntityAt(lv,pos);
+        return be instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity f&&f.intact()?f:null; // intact: a launcher entity left under another block crashed the pod tick (KH38, 10-25)
+    }
+
     public static void onInserted(LevelAccessor level, BlockPos pos) {
         if(samAt(level,pos)!=null)return; // Sealed SAM rounds carry their own fuel; no legacy VLS filling stage.
         if (level == null || pos == null || (level instanceof Level lv && lv.isClientSide)) return;

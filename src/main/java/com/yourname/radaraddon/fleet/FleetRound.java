@@ -49,11 +49,19 @@ public enum FleetRound {
     public boolean meshModel(){return this==KH35U||this==KH32||this==VIKHR||this==S25O;}
     public double span(){return switch(this){case HARPOON->.92;case SPIKE->.65;case ONIKS->1.7;case TERMIT->2.4;case SM6->1.08;case ESSM->.61;case MK62->.35;case KH38MT->1.14;case LD10->.72;case KH58->1.17;case KH31P->.914;case AIM54->.92;case AIM260->.4905914;case R37M->1.02;case S400_40N6->1.4;case S400_48N6->1.4;case S400_9M96E2->.9;case PAC2->.99;case PAC3_MSE->.68;case KH35U->.91;case KH32->2.06;case VIKHR->.43;case S25O->1.17;};}
     public double halfLength(){return switch(this){case HARPOON->2.375;case SPIKE->.85;case ONIKS->4.3;case TERMIT,SM6->3.275;case ESSM->1.83;case MK62->1.1;case KH38MT->Kh38Mount.HALF_LENGTH;case LD10->1.965;case KH58->2.4;case KH31P->2.35;case AIM54->1.98;case AIM260->1.825;case R37M->2.03;case S400_40N6->3.9;case S400_48N6->3.65;case S400_9M96E2->2.65;case PAC2->2.65;case PAC3_MSE->2.5;case KH35U->1.95;case KH32->3.6;case VIKHR->1.3;case S25O->1.88;};}
-    public byte rackKind() { return (byte)(this==S25O?48:sam()?12:antiRadiation()?15:airToAir()?17:this==KH38MT?46:this==VIKHR?47:this==MK62?1:this==SPIKE?33:5); }
+    /** Own kind per round (FleetRackKinds, FCR-W1); rounds without one keep their legacy kind. */
+    public byte rackKind() { byte own=FleetRackKinds.ofRound(id); return own!=0?own:legacyRackKind(); }
+    /** Pre-split kind; FleetRackKinds.base(rackKind()) equals it for every round. */
+    public byte legacyRackKind() { return (byte)(this==S25O?48:sam()?12:antiRadiation()?15:airToAir()?17:this==KH38MT?46:this==VIKHR?47:this==MK62?1:this==SPIKE?33:5); }
     public MissileFlightProfile profile() {
         return new MissileFlightProfile(airDefense()?10:this==VIKHR?9:this==KH38MT?7:this==SPIKE?6:4,thrust,speed,.8,75,false,false,
             boost,burn,1.25,.9995,.994,.012,airDefense()?140:this==SPIKE?110:85,airDefense()?160:this==SPIKE?135:110,.4,
             FlightAeroCoeff.balance(thrust,speed),.003);
+    }
+    public static FleetRound byId(String id) {
+        if (id == null) return null;
+        for (FleetRound r : values()) if (r.id.equals(id)) return r;
+        return null;
     }
     public static FleetRound of(Entity e) {
         if(e instanceof FleetCruisemissileEntity f)return f.round();

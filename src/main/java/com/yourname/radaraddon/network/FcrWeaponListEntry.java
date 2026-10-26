@@ -9,7 +9,11 @@ import net.minecraft.core.BlockPos;
  */
 public record FcrWeaponListEntry(BlockPos rackPos, String label, boolean loaded, byte kind,
                                  byte armingPct, byte readyCount, byte tubeMax, byte fuelPct, byte fuelTgt,
-                                 String call) {
+                                 String call, com.yourname.radaraddon.fleet.FleetCellState cells) {
+    public FcrWeaponListEntry {
+        if (cells == null) cells = com.yourname.radaraddon.fleet.FleetCellState.NONE;
+    }
+
     public boolean fireReady() {
         return new MunitionLoadHud(armingPct, readyCount, tubeMax, fuelPct, fuelTgt).fireReady(kind, loaded);
     }

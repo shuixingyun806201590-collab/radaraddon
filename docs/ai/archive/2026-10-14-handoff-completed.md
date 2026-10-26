@@ -35,3 +35,4 @@
 - 写卡 / Claude Opus（10-15）：EW-01…EW-14 + R6 已拆卡；W3/UI-002 待作者改卡。
 
 - （2026-10-26 自交接移出）10-25 Claude：机载自锁/AESA性能 [卡](../tasks/2026-10-25-airborne-radar-selflock-aesa.md)；替身过，未部署。
+- （2026-10-26 自交接移出）10-25：[WR-1](../tasks/2026-10-25-wrench-fleet-launchers.md)扳手调Fleet小发射架，待部署

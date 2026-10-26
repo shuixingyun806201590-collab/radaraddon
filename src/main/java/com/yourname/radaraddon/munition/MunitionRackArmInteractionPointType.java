@@ -35,7 +35,9 @@ public class MunitionRackArmInteractionPointType extends ArmInteractionPointType
     }
 
     private static boolean isArmSlot(LaserPodRackScan.Slot slot) {
-        return slot != null && slot.kind() != 10 && slot.kind() != 11 && slot.kind() != 12;
+        if (slot == null) return false;
+        byte k = com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind());
+        return k != 10 && k != 11 && k != 12;
     }
 
     private static final class Point extends ArmInteractionPoint {

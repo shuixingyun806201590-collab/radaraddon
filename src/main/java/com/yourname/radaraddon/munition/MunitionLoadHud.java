@@ -44,7 +44,7 @@ public final class MunitionLoadHud {
 
     public boolean fireReady(byte kind, boolean loaded) {
         if (!loaded) return false;
-        int k = kind & 0xFF;
+        int k = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind & 0xFF);
         if (k == 21) return (ready & 0xFF) >= 1;
         if (k == 10 || k == 11 || k == 12) {
             int f = fuelPct & 0xFF;
