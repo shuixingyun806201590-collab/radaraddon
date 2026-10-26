@@ -60,11 +60,31 @@ check(pkt.index("radarActionNear") < i_handle, "GEAR handled after the radar acc
 
 net = read("network/RadarAddonNetwork.java")
 pv = int(re.search(r'PROTOCOL_VERSION = "(\d+)"', net).group(1))
-check(pv >= 369, f"main protocol bumped for the new mode code ({pv} >= 369)")
+check(pv >= 370, f"main protocol bumped for the new mode codes ({pv} >= 370)")
+check('case "BRAKE" -> 10;' in pkt and 'case 10 -> "BRAKE";' in pkt and 'case "PARK" -> 11;' in pkt and 'case 11 -> "PARK";' in pkt,
+      "SetAirborneModePacket codes 10 = BRAKE, 11 = PARK both ways")
+check("HudGearLever.brake(sender, radar, pkt.scrScanAngle > 0.5f)" in pkt and "HudGearLever.park(sender, radar)" in pkt,
+      "server handler: brake hold/release and parking toggle")
+
+# brake key: hold = full brake with a 1 s server lease, double-tap = parking brake
+check(re.search(r'HUD_BRAKE\s*=\s*new KeyMapping\(\s*"key\.radaraddon\.hud_brake",\s*InputConstants\.Type\.KEYSYM,\s*GLFW\.GLFW_KEY_GRAVE_ACCENT', kb) is not None
+      and "event.register(HUD_BRAKE);" in kb, "KeyBindings.HUD_BRAKE defaults to ` and is registered")
+g_uses = sum(len(re.findall(r"GLFW_KEY_GRAVE_ACCENT\b", code(f.read_text(encoding="utf-8")))) for f in SRC.rglob("*.java"))
+check(g_uses == 1, f"` is not a default of any other radaraddon key ({g_uses} use)")
+check("HudGearClient.tickBrake(activeRadarPos, brakePresses, KeyBindings.HUD_BRAKE.isDown())" in body,
+      "tickRadarKeys feeds the brake key (presses + held)")
+check("HUD_BRAKE.consumeClick()" in swallow and "HudGearClient.releaseBrake()" in swallow,
+      "camera views drain the brake key and release a held brake")
+hgc = read("client/hmd/HudGearClient.java")
+lease = int(re.search(r"HUD_BRAKE_HOLD_TICKS = (\d+)", read("vs2/VsWheelInducer.java")).group(1))
+resend = int(re.search(r"BRAKE_RESEND_TICKS = (\d+)", hgc).group(1))
+check(resend * 2 <= lease, f"held brake resent every {resend} ticks, server lease {lease} ticks (a lost HUD releases within 1 s)")
+check('"BRAKE", 0f' in hgc and "DOUBLE_TAP_MS" in hgc, "release sends an explicit off; double-tap toggles parking")
 
 ind = read("vs2/VsWheelInducer.java")
-check("hudGearUp && !c.retract() ? new WheelControls(true, c.brake(), c.steer()) : c" in ind,
-      "HUD lever ORed with the redstone retract (brake / steer untouched)")
+check("new WheelControls(c.retract() || hudGearUp, hudBrake ? 1.0 : c.brake(), c.steer())" in ind
+      and "boolean hudBrake = hudPark || gameTime <= hudBrakeUntil;" in ind,
+      "HUD lever ORed with the redstone retract; HUD brake = max(redstone brake, full) while held / parked; steer untouched")
 check("controlTick = Long.MIN_VALUE;" in ind[ind.index("toggleHudGearUp"):], "toggle takes effect on the next tick")
 be = read("vehicle/wheel/WheelBlockEntityBase.java")
 check("stepSequencer(kind, !controls.retract() || ind.weightOnWheels(), false);" in be,
@@ -79,8 +99,9 @@ for f in ("vehicle/wheel/HudGearLever.java", "vehicle/wheel/LandingGearClientInd
 
 for lang in ("en_us", "zh_cn"):
     d = json.loads((RES / f"lang/{lang}.json").read_text(encoding="utf-8"))
-    keys = ["key.radaraddon.hud_gear"] + [f"radaraddon.gear.hud_{k}" for k in ("up", "down", "wow", "none")]
-    check(all(k in d for k in keys), f"lang {lang}: key + 4 action-bar messages")
+    keys = ["key.radaraddon.hud_gear", "key.radaraddon.hud_brake", "radaraddon.gear.park_on", "radaraddon.gear.park_off"] \
+        + [f"radaraddon.gear.hud_{k}" for k in ("up", "down", "wow", "none")]
+    check(all(k in d for k in keys), f"lang {lang}: gear/brake keys + action-bar messages")
 
 print("FAILED %d" % len(fails) if fails else "landing gear HUD: all checks passed")
 sys.exit(1 if fails else 0)

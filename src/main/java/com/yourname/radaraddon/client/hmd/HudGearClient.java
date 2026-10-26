@@ -18,6 +18,61 @@ public final class HudGearClient {
 		RadarAddonNetwork.INSTANCE.sendToServer(new SetAirborneModePacket(radarPos, "GEAR", 0f, 0f, true));
 	}
 
+	private static final long DOUBLE_TAP_MS = 350L;
+	private static final int BRAKE_RESEND_TICKS = 10;
+	private static BlockPos brakePos;
+	private static boolean braking, parked;
+	private static int brakeResend;
+	private static long lastPressMs;
+
+	/**
+	 * 刹车键（每客户端 tick，HUD 在用时）：按住 = 满刹（按下立刻发、按住每 10 tick 续一次，服务端 20 tick 没续自动松开），
+	 * 松开发一次松开；350 ms 内连按两下 = 停机刹车切换。
+	 */
+	public static void tickBrake(BlockPos radarPos, int presses, boolean down) {
+		if (radarPos == null) return;
+		for (int i = 0; i < presses; i++) {
+			long now = System.currentTimeMillis();
+			if (now - lastPressMs <= DOUBLE_TAP_MS) {
+				togglePark(radarPos);
+				lastPressMs = 0L;
+			} else {
+				lastPressMs = now;
+			}
+		}
+		if (down) {
+			if (!braking || --brakeResend <= 0 || !radarPos.equals(brakePos)) {
+				send(radarPos, "BRAKE", 1f);
+				brakeResend = BRAKE_RESEND_TICKS;
+			}
+			braking = true;
+			brakePos = radarPos;
+		} else if (braking) {
+			releaseBrake();
+		}
+	}
+
+	/** 离开 HUD / 进镜头视角时松开（服务端到期也会松开）。 */
+	public static void releaseBrake() {
+		if (braking && brakePos != null) send(brakePos, "BRAKE", 0f);
+		braking = false;
+	}
+
+	public static void togglePark(BlockPos radarPos) {
+		if (radarPos == null) return;
+		parked = !parked;
+		send(radarPos, "PARK", 0f);
+	}
+
+	/** HUD 刹车钮文字：PRK 停机刹车 / BRK 按住刹车中 / 否则 BRK（暗）。 */
+	public static boolean brakeOn() { return braking || parked; }
+
+	public static String brakeLabel() { return parked ? "PRK" : "BRK"; }
+
+	private static void send(BlockPos pos, String mode, float arg) {
+		RadarAddonNetwork.INSTANCE.sendToServer(new SetAirborneModePacket(pos, mode, arg, 0f, true));
+	}
+
 	public static int state(BlockPos radarPos) {
 		Minecraft mc = Minecraft.getInstance();
 		return LandingGearClientIndex.state(mc.level, radarPos);
