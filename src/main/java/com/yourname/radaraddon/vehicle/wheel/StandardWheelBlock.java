@@ -71,6 +71,11 @@ public class StandardWheelBlock extends KineticBlock implements IBE<StandardWhee
 	}
 
 	@Override
+	public StandardWheelBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new StandardWheelBlockEntity(pos, state);
+	}
+
+	@Override
 	public Class<StandardWheelBlockEntity> getBlockEntityClass() {
 		return StandardWheelBlockEntity.class;
 	}
