@@ -10,9 +10,9 @@
 """
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
+from test_munition_terrain import java_tools
 
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "src/main/java/com/yourname/radaraddon"
@@ -225,7 +225,7 @@ def harness(name, fields, code):
 
 
 def main():
-    javac, java = shutil.which("javac"), shutil.which("java")
+    javac, java = java_tools()
     old = subprocess.run(["git", "-C", str(ROOT), "show", f"{OLD_COMMIT}:{CONTROLLER}"], check=True, capture_output=True).stdout.decode("utf-8")
     new = (ROOT / CONTROLLER).read_text(encoding="utf-8")
     assert "WeaponChaseRig" not in old and "RIG.follow(" in new, "old/new controllers are the pre/post refactor versions"

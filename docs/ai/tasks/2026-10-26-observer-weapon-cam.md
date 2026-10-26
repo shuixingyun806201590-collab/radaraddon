@@ -65,17 +65,53 @@
 9. 游戏内（交整合卡，运行待验）：观战按 9/V/Tab/退格/Ctrl+A；远距导弹全程可跟且录像航迹完整；终点停留与回船；回放点十字跟弹、2 秒回载具；B 键武器视角手感无变化；Oculus/BSL 下画面。
 
 ## 5 自检
-- [ ] 已推送，提交号：见第 6 段
-- [ ] 编译：见第 6 段（项目 compileJava 不可用，改用真实 MC/Forge 类 + sourcepath 类型检查）
-- [ ] 相关测试全跑，各自通过数见第 6 段
-- [ ] 回归测试在旧代码上失败：见第 6 段
+- [x] 已推送，提交号：见第 6 段
+- [x] 编译：项目 compileJava 不可用（缺 `libs/` 本地依赖），改用真实 MC/Forge 47.2.0 类 + sourcepath 类型检查，见第 6 段
+- [x] 相关测试全跑，各自通过数见第 6 段
+- [x] 回归测试在旧代码上失败：见第 6 段（新类型/API 在旧树不存在，编译即失败）
 - [x] 无吞异常：CameraPositions 解析失败带堆栈记录并上抛；武器视角回退链 catch 收窄为 `ReflectiveOperationException | RuntimeException`
 - [x] 新静态状态清理：`LAUNCHES` 无会话时/停服清空；客户端跟弹状态在 `restore()` 清空
 - [x] 协议：观战通道 1→2（独立通道）；主通道/存档键/注册 ID 未改；录像格式 v2→v3（读兼容）
-- [ ] 与整合线冲突：见第 6 段
+- [x] 与整合线冲突：见第 6 段
 
 ## 6 结果（执行者填）
-（交付时填写）
+### 提交
+- `979b2070` 合并 OBS-02（版本号保持 integrate 的 0.1.2；deploy-log/发行卡为既成事实记录，无冲突照常并入）。
+- `7d3cae75` OBS-03 M0–M2 实现、测试、本卡、经验、交接。
+- `373aeba9` 合并期间前移的 integrate（`feec4b60`：VW-0 车轮、GP-1 吊舱）；仅交接/经验索引冲突，按“最近 3 条”保留 OBS-03/VW-0/GP-1 并压回 6 KiB 预算；与本卡源码无交集。
+- `integrate-20261014` 快进到 `373aeba9`（见下）。
+
+### 编译（真实类型检查，非 reobfJar）
+- 临时 ForgeGradle 6 工程（forge 1.20.1-47.2.0、official 映射、JDK 17.0.21）取得编译类路径；`javac -sourcepath src/main/java` 只检查本分支相对 `feec4b60` 改动的 35 个 Java 文件（含 OBS-02 文件）。
+- 结果：除 `ChaseableMunitions` 6 条 `instanceof` 外 0 错误；这 6 条是 CBC 父类缺失（`libs/` 不在仓库），合并基线同一代码在旧 `MissileChaseCamController` 同样报出，属环境噪声。另外 5 个包声明与目录不符的旧文件（如 `client/screen/RtsHudRenderer.java` 声明 `package ...client`）需显式加入才能解析。
+- 有效性：往 `ObserverController` 故意放回已删的 `conflict()` 调用，检查立即报 2 错。
+- **未做**：项目 `compileJava/reobfJar/sealCores`（需本机 `libs/`），交 Grok 构建时首次完整编译。
+
+### 测试（本机 Linux/JDK 21）
+- `test_observer_weapon_chase.py`：位级等价 **4682 值/520 帧**（旧控制器方法原文 vs 新 rig）；对 rig 做 9 处变异全部失败（clip 回拉 0.4、chaseDir 0.18、回正 0.6、环视延时 1s、抬高 0.14、停留后退 6/s、跳变阈值 400→1000、收敛 0.1、速度外推）；400→401 这种贴边变异测不出（场景无恰好 20 格的跳变），已说明。回放跟弹 **622** 项。
+- `test_observer_network.py`：**983** 项（原有 + v2 编解码/截断/上限 + 服务端跟弹/停留/回船/发射归属）。
+- `test_observer_replay_v3.py`：**1348** 项（含 v3 每个截断前缀；v1/v2 由 979b2070 版生产 ReplayIO 写出后再读）。
+- `test_observer_recorder.py`：**43** 项（v3、速度、消失事件、弹种只查 2 次、单帧增量=公式、200 弹 10 秒 <8 MiB）。
+- 其余观战：rig 83535、replay 261、tactical 46、map_layer 11、camera_path/collision/lifecycle/terrain/camera_math 通过；`test_weapon_cam.py` ALL PASS。
+- `test_observer_replay_pose.py` 需本机 Gradle 缓存 JOML 1.10.5，在本环境合并前后都失败（环境），非本卡引入。
+- 旧代码上失败：把 4 个新/改测试拷到 `979b2070` 工作树运行，均退出 1（新类型/API 不存在即编译失败；weapon_chase 断言旧控制器不含 RIG）。
+
+### 预期变化的旧断言（不是放宽）
+- 网络：动作 4 现为 FOLLOW_MUNITION，“非法动作”样例由 4 改 6，往返循环覆盖 0–5。
+- rig：预设数 8→9（WEAPON=8）。
+- recorder：新录像版本 2→3。
+- weapon_cam（grep 型）：被搬走的字符串改到 `WeaponChaseRig/CameraOwnership/CameraPositions` 里检查，同时断言控制器确实调用它们；行为由上面的等价测试锁住。
+
+### 全量回归（合并前/后，`tools/ai/test_*.py`，按退出码计）
+| 树 | 失败/总数 | 说明 |
+|---|---|---|
+| integrate `ddd81f49`（开工基线） | 76/234 | 环境类失败（缺 Gradle 缓存 jar 等）；`test_munition_terrain` 在该树上 3 次跑 1 次失败（抖动） |
+| 合并 OBS-02 `979b2070` | 75/236 | 失败集合同上（少了抖动那条）；新增 map_layer/tactical_replay 通过 |
+| integrate 新头 `feec4b60` | 73/236 | 交付前对照 |
+| 交付 `373aeba9` | 73/240 | 与 `feec4b60` **失败集合完全相同**；新增 4 个（map_layer、tactical_replay、replay_v3、weapon_chase）全过 |
+
+### 运行待验（游戏内，交整合卡）
+第 4 段第 9 条全部；另：专用服上 `EntityJoinLevelEvent` 归属、32 条列表刷新开销、跟弹时旁观者区块加载与 VS 船订阅。
 
 ## 7 风险与未知
 - 服务端发射归属只在有观战会话时记录；会话开始前已在飞的弹不进列表（可在飞行中途用 Tab 也看不到）。

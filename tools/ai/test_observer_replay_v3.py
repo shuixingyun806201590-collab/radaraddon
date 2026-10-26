@@ -4,9 +4,9 @@ Compiles the production codec. Old-format compatibility uses the v2-era producti
 979b2070) to write real v1/v2 files, then the current code reads them. No Minecraft or world.
 """
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
+from test_munition_terrain import java_tools
 
 ROOT = Path(__file__).resolve().parents[2]
 REL = "src/main/java/com/yourname/radaraddon/client/observer/replay"
@@ -109,7 +109,7 @@ def run(cmd):
 
 
 def main():
-    javac, java = shutil.which("javac"), shutil.which("java")
+    javac, java = java_tools()
     with tempfile.TemporaryDirectory(prefix="observer-replay-v3-") as temp:
         work = Path(temp)
         old_src = work / "old"
