@@ -2,7 +2,7 @@
 
 [模板](../docs/ai/templates/lesson.md) · [技术卡](tech/INDEX.md)
 
-- `不贴合MC Create Palettes 四阶外壳 登机梯 UV` → [像素材质](tech/TK-ART-001-minecraft-pixel-materials.md)；参考已记录，视觉待验。
+- `不贴合MC 四阶外壳 UV` → [像素材质](tech/TK-ART-001-minecraft-pixel-materials.md)；视觉待验。
 
 ## 高频定位
 - `观战/回放` → [录像](lessons/observer-replay-boundaries.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)。
@@ -43,7 +43,6 @@
 - 未验留卡，保留反例/版本。
 - 遵守AGENTS；经验≤3KiB，索引≤6KiB；归档留证。
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
-- `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；替身过，游戏待验。
 - `导弹打船不破坏 船坞坐标爆心 copycat外壳` → [船坐标破坏](lessons/destruction-ship-coords.md)
 - `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归过，实机待验。
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。

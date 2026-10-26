@@ -46,3 +46,10 @@
    弹头画面：发射后小窗/全屏都应朝前看。V：有飞行中的弹时按 V 应接管它（人在回路改向、重锁）。
 9. 吊舱稳像/跟踪：载机转弯爬升时准星停在地面点上不漂（状态区显示 STB）；F 一下就能锁准星旁的移动船，不用连按；目标转向、被打掉一块仍保持跟踪，遮挡 3 s 内恢复自动续上；对准地面点飞越其正上方，画面不旋转、准星不甩，越过后画面缓慢回正。
 10. G6（C9）：[基准卡](2026-10-14-cr-g6-ai-benchmark.md) 的击杀/损失比、同目标平均追击架数、交战时长、MSPT；打到 AI 船后 `/radar_diag shipdamage <id>` 应有攻击者与数量。
+
+## 合入 GPT 分支（2026-10-26，Claude）
+- 背景：本机海猴 10-26 两次部署（17:10 GPS、21:42 VS 碰撞，`0.1.3`）都从 GPT 自己的 `fix/vs-collision-lod-20261026` 打包，不含整合线 94 个提交（ECS-2、UR-77、舰炮、FCR-W1、GP-1、起落架、火箭炮支线、新过场等）；整合线也缺 GPT 的 GPS-02 与 VS 碰撞修补。用户 10-26 让 Claude 合并。
+- 合入 `fix/vs-collision-lod-20261026@4722ce01`（含 `feat/gps-rebuild-20261026`）。冲突两处：`MissileWarningScreen` 取 ECS-2 版本，把 GPT 的地图状态行移到 PPI 底部；`工作经验/INDEX.md` 两边条目合并。GPS 用独立通道 `GpsMapNetwork`，主通道编号未动。
+- `docs/art-palette-20261026` 只摘 `c89c821f`（TK-ART-001 像素材质卡 + 参考图）；该分支其余是旧文档提交，未合。索引超预算，`吊舱稳像` 条目移入 legacy-index。
+- 已跑：ECS/ECS-2 10 组、GPS 8 组、回放/地图层、VS 碰撞配置/LOD、worldmap、吊舱/VLS GPS、争夺 HUD 4 组全过；ECS 测试重写的截图已还原。未用 MC 编译。
+- 下一步：Grok 从 `integrate-20261014` `reobfJar --offline`（含 sealCores）构建部署；本机 VS 配置 `lodDetail=65536` 已由 GPT 改好，不随 jar 变化。双端同 jar 全退再进。
