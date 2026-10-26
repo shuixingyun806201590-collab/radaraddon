@@ -4,6 +4,8 @@
 新重要修复按 [模板](../docs/ai/templates/lesson.md) 写入 `lessons/`，本页只加一行关键词+结论+链接。重复问题更新原条目。
 重大/疑难/反复问题先查 [技术卡索引](tech/INDEX.md)（不变量与无效试法在那里）。
 
+- `不贴合MC Create Palettes 四阶外壳 登机梯 UV` → [像素材质](tech/TK-ART-001-minecraft-pixel-materials.md)；参考已记录，视觉待验。
+
 ## 高频定位
 - `整合线 合并后编不过 文本无冲突 删方法 改签名 IffRegistry.set` → [语义合并断点](lessons/semantic-merge-break.md)；合并后扫被删/改签名方法的调用方。
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-13源码/替身通过，游戏与性能待验。
