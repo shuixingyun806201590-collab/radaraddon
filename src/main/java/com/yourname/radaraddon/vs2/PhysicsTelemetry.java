@@ -308,13 +308,13 @@ public final class PhysicsTelemetry {
             advice.add("组装载具后再采样；空世界也可能刷 physics frame queue 日志（已知噪声）");
         } else if (st.physTps >= 0 && st.physTps < 30) {
             verdict = String.format(Locale.ROOT, "物理线程 TPS 过低 (%.0f，目标≈60)", st.physTps);
-            advice.add("物理线程过载：减船/休眠停泊/提高 lodDetail；看顶栏 PhysTPS");
+            advice.add("物理线程过载：减少活动船/休眠停泊；提高 lodDetail 会增加开销");
             advice.add("检查日志 Too many physics/game frames");
         } else if (pipeline || threadBlocked) {
             verdict = "疑似物理管线过载/卡死（曾运动船集体冻结）";
             advice.add("优先处理舰队页 HIGH/CRITICAL（非停泊）船");
             advice.add("检查日志 Too many physics/game frames");
-            advice.add("可试提高 lodDetail，或 solver=JACOBI；配合 Spark");
+            advice.add("先用 Spark 分清过载与碰撞互卡，勿用提高 lodDetail 解决过载");
         } else if (nan > 0) {
             verdict = "发现 NaN 姿态/速度 — 已自动冻结隔离，建议删除重建";
             advice.add("非法船已 static；舰队页选中 NAN 船 → 审核删除");
@@ -428,12 +428,12 @@ public final class PhysicsTelemetry {
         k.add("【软调档·同步】synchronizePhysics=true 缓解帧队列警告(#323/#473)，不保证涨PhysTPS；与主线程更耦合");
         k.add("【推力铁律】休眠只 setStatic；禁止 FROZEN 拦 GameTickForce/控制学力；禁止冻船周期性清速度");
         k.add("【非法隔离】仅 NaN/Inf 进 INVALID 拦力；查船失败≠非法；误标后姿态正常自动解除");
-        k.add("【侵入开关】诊断台「开关」页可关全部自动侵入：极致/休眠/软调档/提权/绑核/同步物理/体素LOD/24h回收/7天离线入库/市场3天/回收站过期/清扫；「全部关闭」一键停");
+        k.add("【侵入开关】诊断台「开关」页可关全部自动侵入：极致/休眠/软调档/提权/绑核/同步物理/体素观测/24h回收/7天离线入库/市场3天/回收站过期/清扫；「全部关闭」一键停");
         k.add("【默认】极致/自动休眠默认关（单人=专用服一致）；诊断台可开；开了也近玩家/有人必解冻");
         k.add("【危急收尾】CRITICAL 连续~1.5s：forceCalm FAR/PARK 无人船（仅 static）；近玩家/有人跳过；/vsphys calm");
         k.add("【跑分】" + PhysScoreRunner.PROTOCOL + " 真服逐档：巡航/混合/互撞/究极+回升曲线(≥45/≥55s)；A/B；cert JSON");
         k.add("【跑分·第三方】/vsphys score solo → 开mod再solo → diff");
-        k.add("【体素/LOD】按本局学基线（不假设单人/多人绝对值）；相对基线偏高才动作；phys_voxel.json");
+        k.add("【体素观测】按本局学负载基线；不自动修改碰撞LOD，避免大船互卡；phys_voxel.json保留旧键");
         k.add("【对比】/vsphys bench：轻量A/B；权威请用 score");
         k.add("【对比·注意】空载满帧会得出「持平」；请在多船活动时测。测试后恢复你原来的极致/软调档/休眠开关");
         k.add("【社区·set-static】远船休眠=反射 setStatic；static 失败不记 FROZEN；上船/施力自动解冻");
@@ -463,7 +463,7 @@ public final class PhysicsTelemetry {
         k.add("【标签 HUGE】质量/体积过大；CLOSE=大船碰撞盒贴近(#605)");
         k.add("【风险】CRIT>HIGH>MED>LOW；休眠/停泊船风险会被压低");
         k.add("【帧队列】Too many physics/game frames = 物理线程过慢或已崩（#473/#909/#1175）");
-        k.add("【大船互卡】两艘大船 hitbox 靠近会一起失去响应（#605）→ 提高 lodDetail 或拆船");
+        k.add("【大船互卡】VS2.3 碰撞预算不足可互卡（#605）；提高 lodDetail 会增加开销，该版不要设0");
         k.add("【巨 AABB】Collision box too big 刷屏伴随 TPS 崩（#1063）→ 删异常船");
         k.add("【LOD】卡世界高度/碰撞盒大于船体 → Wiki: 提高 VS LOD");
         k.add("【版本】1.20.1+Create0.5.1j → VS2 beta.10；beta.12 需 Create 6.0.7+");

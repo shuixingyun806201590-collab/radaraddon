@@ -65,6 +65,7 @@ public final class WorldMapApi {
 
     public static void paint(GuiGraphics g, int x, int y, int w, int h, WorldMapView view, int mx, int my,
                              @Nullable LongPredicate vsShips) {
+        if (w <= 0 || h <= 0 || view == null || !view.valid()) return;
         RenderSystem.disableDepthTest();
         com.yourname.radaraddon.client.ShaderPipelineCompat.pushPipeline();
         try {
@@ -105,5 +106,20 @@ public final class WorldMapApi {
 
     public static int heightAt(int wx, int wz) {
         return WorldMapEngine.INSTANCE.heightAt(wx, wz);
+    }
+
+    /** heightAt retains the legacy fallback; new altitude labels must consult this first. */
+    public static boolean heightKnownAt(int wx, int wz) {
+        return WorldMapEngine.INSTANCE.heightKnownAt(wx, wz);
+    }
+
+    public static int qualityAt(int wx, int wz) {
+        return WorldMapEngine.INSTANCE.qualityAt(wx, wz);
+    }
+
+    public static String elevationAt(int wx, int wz) {
+        WorldMapEngine engine = WorldMapEngine.INSTANCE;
+        return WorldMapPresentation.elevation(engine.heightAt(wx, wz), engine.heightKnownAt(wx, wz),
+                engine.qualityAt(wx, wz));
     }
 }

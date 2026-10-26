@@ -12,16 +12,20 @@ public final class WorldMapView {
     public double pxPerBlock = 0.5;
 
     public void center(double x, double z) {
-        camX = x;
-        camZ = z;
+        if (Double.isFinite(x) && Double.isFinite(z)) {
+            camX = x;
+            camZ = z;
+        }
     }
 
     public void panPixels(double dx, double dy) {
+        if (!valid() || !Double.isFinite(dx) || !Double.isFinite(dy)) return;
         camX -= dx / pxPerBlock;
         camZ -= dy / pxPerBlock;
     }
 
     public void zoomAt(double mx, double my, int mapX, int mapY, int mapW, int mapH, double factor) {
+        if (!valid() || !Double.isFinite(factor) || factor <= 0) return;
         Vec3 before = screenToWorld(mx, my, mapX, mapY, mapW, mapH);
         pxPerBlock = Mth.clamp(pxPerBlock * factor, 0.008, 8.0);
         if (before == null) return;
@@ -39,7 +43,26 @@ public final class WorldMapView {
         return lod;
     }
 
+    /** A very large panel must not turn one render into hundreds of tile lookups. */
+    public int chooseLod(int width, int height) {
+        int lod = chooseLod();
+        while (lod < WorldMapCoords.MAX_LOD) {
+            double pixels = WorldMapCoords.span(lod) * pxPerBlock;
+            double tiles = (Math.ceil(Math.max(0, width) / pixels) + 1)
+                    * (Math.ceil(Math.max(0, height) / pixels) + 1);
+            if (tiles <= 48) break;
+            lod++;
+        }
+        return lod;
+    }
+
+    public boolean valid() {
+        return Double.isFinite(camX) && Double.isFinite(camZ)
+                && Double.isFinite(pxPerBlock) && pxPerBlock > 0;
+    }
+
     public Vec3 screenToWorld(double mx, double my, int mapX, int mapY, int mapW, int mapH) {
+        if (!valid() || !Double.isFinite(mx) || !Double.isFinite(my) || mapW <= 0 || mapH <= 0) return null;
         if (mx < mapX || my < mapY || mx >= mapX + mapW || my >= mapY + mapH) return null;
         double wx = camX + (mx - (mapX + mapW * 0.5)) / pxPerBlock;
         double wz = camZ + (my - (mapY + mapH * 0.5)) / pxPerBlock;

@@ -1,95 +1,85 @@
 package com.yourname.radaraddon.client.worldmap;
 
+import com.yourname.radaraddon.gps.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.Holder;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BiomeTags;
-import net.minecraft.util.Mth;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.Climate;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.RandomState;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.network.Connection;
+import java.util.*;
 
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.atomic.AtomicInteger;
+/** Client bridge for server-owned base terrain. All methods run on the client thread. */
+public final class WorldMapPreview {
+    private static final ArrayDeque<GpsMapSample> READY=new ArrayDeque<>();
+    private static final Map<GpsMapTileKey,Long> PENDING=new HashMap<>();
+    private static final LinkedHashMap<GpsMapTileKey,WorldMapPreviewCache> COMPLETE=new LinkedHashMap<>(32,.75f,true);
+    private static ClientLevel owner;
+    private static Connection connection;
+    private static String dimension="";
+    private static long session=System.nanoTime(),cooldownUntil;
+    private static boolean unavailable;
+    private static String status="种子底图：等待服务器";
+    private WorldMapPreview(){}
 
-/**
- * 单人：像 DH 一样问 {@code ChunkGenerator.getBaseHeight}，不加载模拟区块。
- * 只填 DH 还没有 LOD 的格子；联机无集成服时跳过。
- */
-final class WorldMapPreview {
-
-    static final ConcurrentLinkedQueue<Pending> QUEUE = new ConcurrentLinkedQueue<>();
-    private static final AtomicInteger INFLIGHT = new AtomicInteger();
-    private static boolean disabled;
-
-    private WorldMapPreview() {}
-
-    static void onLogout() {
-        QUEUE.clear();
-        INFLIGHT.set(0);
+    public static void onLogout(){owner=null;connection=null;dimension="";session++;cooldownUntil=0;unavailable=false;READY.clear();PENDING.clear();COMPLETE.clear();status="种子底图：等待服务器";}
+    public static String status(){return status;}
+    public static boolean unavailable(){return unavailable;}
+    public static GpsMapSample poll(){if(!currentOwner()){onLogout();return null;}return READY.pollFirst();}
+    private static boolean currentOwner(){Minecraft mc=Minecraft.getInstance();return owner!=null&&mc.level==owner&&mc.getConnection()!=null
+            &&mc.getConnection().getConnection()==connection&&dimension.equals(owner.dimension().location().toString());}
+    public static void tick(Minecraft mc,ClientLevel level){
+        Connection current=mc.getConnection()==null?null:mc.getConnection().getConnection();
+        if(level==null||mc.level!=level||current==null){if(owner!=null)onLogout();return;}
+        String dim=level.dimension().location().toString();
+        if(level!=owner||connection!=current||!dimension.equals(dim)){onLogout();owner=level;connection=current;dimension=dim;}
+        if(!GpsMapNetwork.present(current)){unavailable=true;status="种子底图：服务器不支持；使用实际探测地图";return;}
+        long now=System.nanoTime();if(unavailable&&now>=cooldownUntil)unavailable=false;
+        boolean expired=PENDING.entrySet().removeIf(e->now-e.getValue()>15_000_000_000L);
+        if(expired){status="种子底图：服务器响应超时，稍后重试";cooldownUntil=now+2_000_000_000L;}
     }
-
-    static void request(Minecraft mc, ClientLevel cl, int wx, int wz, int step) {
-        if (disabled) return;
-        if (INFLIGHT.get() >= 48 || QUEUE.size() >= 96) return;
-        MinecraftServer server = mc.getSingleplayerServer();
-        if (server == null) return;
-        ServerLevel sl = server.getLevel(cl.dimension());
-        if (sl == null) return;
-        INFLIGHT.incrementAndGet();
-        server.execute(() -> {
-            try {
-                int[] col = compute(sl, wx, wz);
-                if (col != null) QUEUE.add(new Pending(wx, wz, step, col[0], col[1]));
-            } catch (Throwable t) {
-                disabled = true;
-            } finally {
-                INFLIGHT.decrementAndGet();
-            }
-        });
+    /** True means accepted/already queued; false is backpressure or unavailable, so callers may retry. */
+    public static boolean request(Minecraft mc,ClientLevel level,int wx,int wz,int step){
+        tick(mc,level);if(level==null||owner!=level||!GpsMapRules.step(step))return false;
+        if(mc.getConnection()==null||!GpsMapNetwork.present(mc.getConnection().getConnection())){unavailable=true;status="种子底图：服务器不支持；使用实际探测地图";return false;}
+        int x=GpsMapRules.origin(wx,step),z=GpsMapRules.origin(wz,step);
+        if(!GpsMapRules.tile(x,z,step))return false;
+        GpsMapTileKey key=new GpsMapTileKey(x,z,step);
+        long now=System.nanoTime();
+        if(PENDING.containsKey(key))return true;
+        WorldMapPreviewCache cached=COMPLETE.get(key);
+        if(cached!=null)return replay(cached,now);
+        if(now<cooldownUntil||PENDING.size()>=GpsMapRules.MAX_CLIENT_PENDING||READY.size()>768)return false;
+        unavailable=false;PENDING.put(key,now);
+        try{GpsMapNetwork.send(new GpsMapRequestPacket(session,x,z,step));}
+        catch(RuntimeException disconnected){PENDING.remove(key);status="种子底图：连接不可用，稍后重试";cooldownUntil=now+2_000_000_000L;return false;}
+        status="种子底图：后台生成（预测地形）";return true;
     }
-
-    @Nullable
-    private static int[] compute(ServerLevel sl, int wx, int wz) {
-        var src = sl.getChunkSource();
-        var gen = src.getGenerator();
-        RandomState rs = src.randomState();
-        int y = gen.getBaseHeight(wx, wz, Heightmap.Types.WORLD_SURFACE_WG, sl, rs);
-        int min = sl.getMinBuildHeight();
-        int max = sl.getMaxBuildHeight();
-        y = Mth.clamp(y, min + 1, max - 1);
-        Climate.Sampler sampler = rs.sampler();
-        Holder<Biome> h = gen.getBiomeSource().getNoiseBiome(wx >> 2, y >> 2, wz >> 2, sampler);
-        Biome biome = h.value();
-        int sea = sl.getSeaLevel();
-        boolean wet = y <= sea && (h.is(BiomeTags.IS_OCEAN) || h.is(BiomeTags.IS_RIVER)
-                || h.is(BiomeTags.IS_BEACH));
-        int rgb;
-        if (wet) {
-            float t = Mth.clamp((sea - y) / 14f, 0f, 1f);
-            rgb = WorldMapSampler.mixRgb(biome.getWaterColor(), 0x1A3A58, 0.18f + 0.35f * t);
-        } else {
-            rgb = biome.getGrassColor(wx, wz);
-            int dirt = 0x8A7A5A;
-            if (y > sea + 88) rgb = WorldMapSampler.mixRgb(rgb, 0xE8EEF2, 0.35f);
-            else if (y < sea + 3) rgb = WorldMapSampler.mixRgb(rgb, dirt, 0.22f);
+    /** Invoked through SafeClientDispatch; dedicated servers never load this class. */
+    public static void accept(GpsMapResponsePacket reply){
+        Minecraft mc=Minecraft.getInstance();
+        if(!currentOwner()||reply.session()!=session||!reply.dimension().equals(dimension))return;
+        GpsMapTileKey key=reply.key();if(PENDING.remove(key)==null)return;
+        long now=System.nanoTime();
+        if(reply.status()!=GpsMapRules.OK){
+            unavailable=reply.status()==GpsMapRules.UNSUPPORTED||reply.status()==GpsMapRules.FAILED;
+            status=switch(reply.status()){
+                case GpsMapRules.UNSUPPORTED->"种子底图：此世界生成器未适配；使用实际探测地图";
+                case GpsMapRules.BUSY->"种子底图：服务器忙，稍后重试";
+                case GpsMapRules.OUTSIDE->"种子底图：超出玩家周边64km预览范围";
+                default->"种子底图：此维度生成失败；使用实际探测地图";
+            };
+            cooldownUntil=now+(reply.status()==GpsMapRules.BUSY?2_000_000_000L:60_000_000_000L);return;
         }
-        return new int[]{0xFF000000 | rgb, y};
+        WorldMapPreviewCache cached=new WorldMapPreviewCache(reply);
+        COMPLETE.put(key,cached);while(COMPLETE.size()>256)COMPLETE.remove(COMPLETE.keySet().iterator().next());
+        unavailable=false;
+        replay(cached,now);
     }
-
-    static final class Pending {
-        final int wx, wz, step, argb, y;
-
-        Pending(int wx, int wz, int step, int argb, int y) {
-            this.wx = wx;
-            this.wz = wz;
-            this.step = step;
-            this.argb = argb;
-            this.y = y;
-        }
+    private static boolean replay(WorldMapPreviewCache cached,long now){
+        if(cached.queuedAt!=0&&now-cached.queuedAt<1_000_000_000L)return true;
+        if(READY.size()+GpsMapRules.SAMPLES>1024){status="种子底图：显示队列已满，稍后重试";return false;}
+        GpsMapResponsePacket reply=cached.response;
+        for(int i=0;i<GpsMapRules.SAMPLES;i++)READY.addLast(new GpsMapSample(reply.x()+(i%8)*reply.step(),reply.z()+(i/8)*reply.step(),reply.step(),reply.colors()[i],reply.heights()[i]));
+        cached.queuedAt=now;
+        status="种子底图：预测地形；实际探测优先覆盖";
+        return true;
     }
 }
