@@ -17,7 +17,7 @@
 - `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；故障注入过，游戏未验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；替身过，实机待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触事件](lessons/munition-guidance-contact.md)；替身过，实机待验。
-- `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)；`AI弹早爆` → [AI近炸](lessons/ai-missile-fuze-hull.md)。
+- `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)；`AI弹早爆` → [AI近炸](lessons/ai-missile-fuze-hull.md)；`AI近距不开炮` → [机炮](lessons/ai-close-guns.md)。
 - `spark CC广播` → [服务端性能](lessons/server-perf-patches.md)；`AI交界减速` → [地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船` → [vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向` → [静态壳](lessons/campaign-shell.md)；`Create 幽灵转速` → [传动](lessons/create-kinetics-guard.md)。实机待验。
 - `pfm No chunk exists` → [PFM邻读](lessons/pfm-worldgen-neighbor-read.md)。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测边界](lessons/munition-control-prediction.md)；G2替身过，滑翔弹实机未验。
@@ -43,7 +43,6 @@
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
 - `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；替身过，游戏待验。
 - `导弹打船不破坏 船坞坐标爆心 copycat外壳` → [船坐标破坏](lessons/destruction-ship-coords.md)
-- 舰载模型落地/整合缺类 → [接入](lessons/naval-model-integration.md)、[目录](lessons/fleet-catalog-runtime.md)、[水雷轨道与旋翼](lessons/fleet-visual-rework.md)。
 - `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归过，实机待验。
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [排队快照](lessons/vs-krunch-voxel-remove.md)，运行待验。
 - 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)。

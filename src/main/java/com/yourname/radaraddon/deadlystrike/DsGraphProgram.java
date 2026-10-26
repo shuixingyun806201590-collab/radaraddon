@@ -472,7 +472,7 @@ public final class DsGraphProgram implements DsProgram {
 		nodes.add(new DsGraphNode(40, DsNodeKind.GOTO, 1940, 8, 24, -1));
 		nodes.add(new DsGraphNode(28, DsNodeKind.IF_RANGE_GT, 1400, 160, 29, 50, 0, 0, 800.0f));
 		nodes.add(new DsGraphNode(29, DsNodeKind.FACE, 1580, 152, -1, -1));
-		nodes.add(new DsGraphNode(50, DsNodeKind.IF_RANGE_LT, 1400, 248, 31, 70, 0, 0, 85.0f));
+		nodes.add(new DsGraphNode(50, DsNodeKind.IF_RANGE_LT, 1400, 248, 31, 70, 0, 0, 25.0f)); // GUN-1: break only to avoid collision (FighterAirPilot.GUN_BREAK)
 		nodes.add(new DsGraphNode(31, DsNodeKind.SEPARATE, 1580, 240, -1, -1));
 		nodes.add(new DsGraphNode(70, DsNodeKind.IF_RANGE_LT, 1400, 336, 71, 51, 0, 0, 450.0f));
 		nodes.add(new DsGraphNode(71, DsNodeKind.IF_NOSE, 1400, 424, 72, 34, 0, 0, 85.0f));
@@ -516,7 +516,7 @@ public final class DsGraphProgram implements DsProgram {
 		nodes.add(new DsGraphNode(40, DsNodeKind.GOTO, 1940, 8, 24, -1));
 		nodes.add(new DsGraphNode(28, DsNodeKind.IF_RANGE_GT, 1400, 160, 29, 50, 0, 0, 2200.0f));
 		nodes.add(new DsGraphNode(29, DsNodeKind.FACE, 1580, 152, -1, -1));
-		nodes.add(new DsGraphNode(50, DsNodeKind.IF_RANGE_LT, 1400, 248, 31, 70, 0, 0, 85.0f));
+		nodes.add(new DsGraphNode(50, DsNodeKind.IF_RANGE_LT, 1400, 248, 31, 70, 0, 0, 25.0f)); // GUN-1: break only to avoid collision (FighterAirPilot.GUN_BREAK)
 		nodes.add(new DsGraphNode(31, DsNodeKind.SEPARATE, 1580, 240, -1, -1));
 		nodes.add(new DsGraphNode(70, DsNodeKind.IF_RANGE_LT, 1400, 336, 71, 82, 0, 0, 450.0f));
 		nodes.add(new DsGraphNode(71, DsNodeKind.IF_NOSE, 1400, 424, 72, 34, 0, 0, 85.0f));

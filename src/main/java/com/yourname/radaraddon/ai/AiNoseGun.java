@@ -150,11 +150,22 @@ public final class AiNoseGun {
     private long ammoAt = Long.MIN_VALUE;
     private boolean ammoCached;
 
+	/** GUN-1: why the last fireLearned refused with the nose on target (null when it fired or the nose was off): the pilot logs it. */
+	private String lastHold;
+
+	public String lastHold() {
+		return lastHold;
+	}
+
 	/** Shared by legacy and V2 pilots: derive real range, lead, alignment and weapon availability. */
 	public int fireLearned(DsLearnLease lease, ServerLevel sl, Object ship, long myId,
 			Vec3 target, Vec3 velocity, double minDot) {
-		if (sl == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)
-				|| !DsLearnPilot.owns(lease, sl, myId)) return -1;
+		lastHold = null;
+		if (sl == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return -1;
+		if (!DsLearnPilot.owns(lease, sl, myId)) {
+			lastHold = "learn lease not owned";
+			return -1;
+		}
 		Vec3 own = VS2ReflectionHelper.getRawPositionInWorld(ship);
 		if (own == null) own = VS2ReflectionHelper.getShipPos(ship);
 		Vec3 aim = firingAim(own, target, velocity);
@@ -166,10 +177,16 @@ public final class AiNoseGun {
 				&& nose.normalize().dot(aim.subtract(own).normalize()) >= need;
 		double range = finite(own) && finite(target) ? own.distanceTo(target) : Double.NaN;
 		double lead = aim == null ? Double.NaN : own.distanceTo(aim) / MUZZLE_MPS;
+		boolean ammo = ammoAvailable(sl, ship);
 		// B1 is a weapon gate; threat/closing maneuvers remain owned by the existing pilot.
-		return DsLearnPilot.nose(lease, sl.getGameTime(), target == null, false, true, aligned,
-				ammoAvailable(sl, ship), range, lead,
+		int spawned = DsLearnPilot.nose(lease, sl.getGameTime(), target == null, false, true, aligned,
+				ammo, range, lead,
 				() -> fireCounted(sl, ship, myId, aim.x, aim.y, aim.z, minDot));
+		if (spawned < 0 && aligned) {
+			lastHold = !ammo ? (virtual ? "no CBC autocannon rounds registered" : "no drivable mount / ammunition")
+					: String.format(java.util.Locale.ROOT, "learn rule held (range %.0f m, lead %.2f s)", range, lead);
+		}
+		return spawned;
 	}
 
 	private static boolean finite(Vec3 v) {
