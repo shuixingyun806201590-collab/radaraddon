@@ -8,8 +8,8 @@ from exporter import export
 
 ROOT=Path(__file__).resolve().parent
 PALETTES={
- 'green':['#454f39','#3b4533','#5b654c','#4f5942'],
- 'gray':['#747d75','#626c65','#8b9389','#7b857a'],
+ 'green':['#576347','#394531','#73805b','#626f50'],
+ 'gray':['#858b80','#515d56','#b0b6a5','#939c8b'],
  'dark':['#3d443d','#303831','#515a4f','#464e43'],
  'yellow':['#b99e4e','#a08a45','#cbb66a','#baa557'],
  'metal':['#5b645e','#48534d','#79847b','#667269'],
@@ -30,6 +30,20 @@ class Builder:
   x,y=self.x,self.y;self.x+=w+3;self.row=max(h,self.row)
   material=style.split(':')[0];c=PALETTES[material]
   patch=Image.new('RGBA',(w,h),c[0]);d=ImageDraw.Draw(patch)
+  if ':panel' in style:
+   d.rectangle((0,0,w-1,h-1),outline=c[1])
+   if w>3 and h>3:
+    d.line((1,1,w-2,1),fill=c[2]);d.line((1,1,1,h-2),fill=c[3])
+   if w>8 and h>5:
+    for px in [2,w-3]:
+     for py in [2,h-3]:d.point((px,py),fill='#a1a38b')
+  if ':tread' in style:
+   d.rectangle((0,0,w-1,h-1),outline=c[1])
+   for yy in range(2,h-1,3):
+    for xx in range(2,w-1,4):d.line((xx,yy,min(w-2,xx+1),yy),fill=c[2])
+  if ':tire' in style:
+   d.rectangle((0,0,w-1,h-1),outline=c[1])
+   for xx in range(1,w,3):d.line((xx,0,xx,min(1,h-1)),fill=c[2])
   if ':body' in style:
    for xx in [2,w-3]:
     d.line((xx,1,xx,h-2),fill=c[1]);d.point((min(xx+1,w-1),1),fill=c[3])

@@ -1,8 +1,8 @@
 {
   "name": "boarding_ladder",
-  "triangles": 1924,
-  "meshes": 25,
-  "groups": 25,
+  "triangles": 1016,
+  "meshes": 23,
+  "groups": 23,
   "animations": [
     "extend",
     "retract",

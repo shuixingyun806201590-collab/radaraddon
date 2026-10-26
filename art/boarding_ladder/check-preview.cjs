@@ -6,9 +6,9 @@ const {chromium}=require('C:/Users/3k9s/.cache/codex-runtimes/codex-primary-runt
  const checks=await page.evaluate(()=>{
   let poses=0,tris=0,bad=0;
   model.traverse(n=>{if(n.isMesh){const p=n.geometry.attributes.position,norm=n.geometry.attributes.normal;tris+=p.count/3;for(let i=0;i<p.count;i+=3){const a=new T.Vector3().fromBufferAttribute(p,i),b=new T.Vector3().fromBufferAttribute(p,i+1),c=new T.Vector3().fromBufferAttribute(p,i+2);const cross=b.sub(a).cross(c.sub(a));if(!Number.isFinite(cross.length())||cross.length()<1e-9||cross.dot(new T.Vector3().fromBufferAttribute(norm,i))<=0)bad++}}});
-  for(let h=1;h<3.001;h+=.1){setHeight(h);model.updateMatrixWorld(true);const top=model.getObjectByName('stage_10');if(Math.abs(top.position.y+1-h)>.003)throw Error('Landing height');
-   let previous=.52;for(let i=1;i<=10;i++){let y=.52+i*.048+model.getObjectByName('stage_'+i).position.y;if(y-previous>.29||y-previous<.045)throw Error('Sleeve overlap');previous=y;}
-   for(const s of [-1,1]){const end=model.getObjectByName('stay_inner_'+s).localToWorld(new T.Vector3(0,.94,0));const expect=new T.Vector3(-.78+.48*.46+.35+(h-1)*.46,h-.09,s*.37);if(end.distanceTo(expect)>.004)throw Error('Rear stay connection');}poses++;
+  for(let h=1;h<3.001;h+=.1){setHeight(h);model.updateMatrixWorld(true);const top=model.getObjectByName('stage_8');if(Math.abs(top.position.y+1-h)>.003)throw Error('Landing height');
+   let previous=.5;for(let i=1;i<=8;i++){let y=.5+i*.0625+model.getObjectByName('stage_'+i).position.y;if(y-previous>.375||y-previous<.060)throw Error('Sleeve overlap');previous=y;}
+   for(const s of [-1,1]){const end=model.getObjectByName('stay_inner_'+s).localToWorld(new T.Vector3(0,.94,0));const expect=new T.Vector3(-.875+.5*.5+.35+(h-1)*.5,h-.09,s*.37);if(end.distanceTo(expect)>.004)throw Error('Rear stay connection');}poses++;
   }
   if(bad)throw Error('Invalid geometry '+bad);return {poses,triangles:tris,invalidTriangles:bad,clips:gltf.animations.map(c=>c.name)};
  });

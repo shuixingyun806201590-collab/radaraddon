@@ -1,21 +1,22 @@
 {
   "name": "boarding_ladder",
-  "triangles": 1924,
-  "meshes": 25,
-  "groups": 25,
+  "triangles": 1016,
+  "meshes": 23,
+  "groups": 23,
   "animations": [
     "extend",
     "retract",
     "rolling"
   ],
   "finite": true,
+  "revision": 2,
   "platform_height_blocks": [
     1,
     3
   ],
-  "style": "original olive / gray / yellow, 16 texels per block",
+  "style": "chunky Minecraft olive / gray / muted yellow, 16 texels per block",
   "runtime": "NOT_IMPLEMENTED",
   "axis": "X approach / Y up / Z width",
   "collision": "NOT_IMPLEMENTED",
-  "notes": "Continuous 1-3 block landing height; ten telescopic stages; moving demo uses retracted ladder with support feet raised."
+  "notes": "Continuous 1-3 block landing height; eight chunky telescopic stages; moving demo uses retracted ladder with support feet raised."
 }
