@@ -1007,6 +1007,10 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     }
 
     private int currentIffCode() {
+        // AR-2: the radar picture carries the ship's IFF code; the client block copy of a shipyard radar never
+        // gets a block update and showed the old code after SET.
+        var feed = com.yourname.radaraddon.client.display.SensorFeedCache.getAirborne(menu.getBlockPos());
+        if (feed != null && feed.fromRadar && feed.scan != null && feed.updatedAtMs > 0) return feed.scan.ownIff;
         if (minecraft != null && minecraft.level != null) {
             var be = minecraft.level.getBlockEntity(menu.getBlockPos());
             if (be instanceof AirborneRadarBlockEntity air) return air.getIffCode();

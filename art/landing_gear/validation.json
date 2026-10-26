@@ -7,11 +7,11 @@
   },
   "main": {
    "bones": 12,
-   "cubes": 58
+   "cubes": 62
   },
   "tail": {
    "bones": 6,
-   "cubes": 40
+   "cubes": 37
   }
  },
  "texture": {

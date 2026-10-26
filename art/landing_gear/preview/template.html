@@ -85,7 +85,7 @@ footer { margin-top: 14px; }
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="30"><output id="compOut"></output></div>
       <div class="field"><label for="steer">前轮转向</label><input type="range" id="steer" min="-100" max="100" value="0"><output id="steerOut"></output></div>
       <div class="field"><label for="speed">地速</label><input type="range" id="speed" min="0" max="40" value="4"><output id="speedOut"></output></div>
-      <p class="note">收放顺序：开舱门 0.6 s → 支柱折叠 → 关舱门 0.6 s。机轮着地时收起指令无效（地面防收锁）。</p>
+      <p class="note">收起：（舱门已开）支柱折叠并缩短 → 关舱门 0.6 s。放下：开舱门 0.6 s → 支柱放下，舱门保持打开（主轮门向下外翻，前轮门向上内翻贴侧墙）。没放到底时前轮回中。机轮着地时收起指令无效（地面防收锁）。</p>
     </section>
 
     <section class="group" id="replayPanel" hidden>
@@ -124,16 +124,21 @@ const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t);
 function pose(kind, gear, door, comp, steer, spin) {
   const k = DATA.kinds[kind], p = k.params, fold = p.fold;
   const leg = fold * Math.PI / 2 * (1 - ease(gear));
-  const c = Math.min(Math.max(comp, 0), p.travel) * 16;
-  const hy = C.T_Y - p.travel * 16, d0 = C.LINK_TOP_Y - (hy + C.LINK_ABOVE_HUB), L = p.link_len;
-  const beta = Math.acos(Math.max(-1, Math.min(1, Math.max(0.5, d0 - c) / (2 * L))));
+  const maxPx = C.MAX_VIS_COMP * p.travel * 16;
+  const shrink = p.shrink * (1 - ease(gear));
+  const piston = Math.min(Math.min(Math.max(comp, 0) * 16, maxPx) + shrink, maxPx);
+  const hy = C.T_Y - p.travel * 16, d0 = p.cyl_bottom + C.LINK_ABOVE_RING - (hy + C.LINK_ABOVE_HUB), L = p.link_len;
+  const beta = Math.acos(Math.max(-1, Math.min(1, Math.max(0.5, d0 - piston) / (2 * L))));
   let act = 0, rod = 0;
   if (fold !== 0) {
-    const ay = C.T_Y - C.ACT_ATTACH * Math.cos(leg), az = -C.ACT_ATTACH * Math.sin(leg);
-    const vy = ay - C.ACT_Y, vz = az + fold * C.ACT_Z;
-    act = Math.atan2(-vz, -vy); rod = -(Math.hypot(vy, vz) - k.actBase);
+    const lz = -fold * C.LEVER;
+    const ty = C.T_Y - lz * Math.sin(leg), tz = lz * Math.cos(leg);
+    const vy = ty - C.ACT_Y, vz = tz + fold * C.ACT_Z;
+    act = Math.atan2(-vz, -vy); rod = -(Math.hypot(vy, vz) - k.actMin);
   }
-  return { leg, piston: c, steer: (kind === "main" ? 0 : -steer), wheel: -spin, door: C.DOOR_OPEN_DEG * Math.PI / 180 * ease(door),
+  const steerOn = ease((gear - 0.9) / 0.1);
+  return { leg, piston, steer: (kind === "main" ? 0 : -steer * steerOn), wheel: -spin,
+           door: p.door_dir * p.door_deg * Math.PI / 180 * ease(door),
            link_upper: -p.link_side * beta, link_lower: p.link_side * beta, actuator: act, actuator_rod: rod };
 }
 function seqStep(s, dt, wantDown, gearSec) {
@@ -142,7 +147,13 @@ function seqStep(s, dt, wantDown, gearSec) {
   if (s.gear !== target) {
     if (s.door < 1) s.door = Math.min(1, s.door + dt / 0.6);
     else s.gear = target > s.gear ? Math.min(target, s.gear + dt / gearSec) : Math.max(target, s.gear - dt / gearSec);
-  } else if (s.door > 0) s.door = Math.max(0, s.door - dt / 0.6);
+  } else if (wantDown) s.door = Math.min(1, s.door + dt / 0.6);   // 放下后舱门保持打开
+  else s.door = Math.max(0, s.door - dt / 0.6);
+}
+// 显示用减震平滑（与游戏客户端同式）：伸长 ≤1.5 m/s，压缩 ≤5 m/s
+function smoothComp(x, target, dt) {
+  if (target < x) return Math.max(target, x - 1.5 * dt);
+  return x + Math.min((target - x) * (1 - Math.pow(0.5, dt / 0.05)), 5.0 * dt);
 }
 const GEAR_SEC = { nose: 2.4, main: 3.0, tail: 0 };
 
@@ -228,7 +239,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 const bench = new THREE.Group(); scene.add(bench);
 const hullMat = new THREE.MeshLambertMaterial({ color: 0x8f989d, transparent: true, opacity: 0.35, depthWrite: false });
 let shown = null;
-const benchState = { gear: 1, door: 0, wantDown: true, cycle: false, cycleT: 0 };
+const benchState = { gear: 1, door: 1, comp: 0, wantDown: true, cycle: false, cycleT: 0 };
 function showKind(kind) {
   bench.clear();
   shown = buildGear(kind);
@@ -247,7 +258,7 @@ function showKind(kind) {
   const p = DATA.kinds[kind].params;
   ground.position.y = 0.5 - (p.travel * (1 - p.sag) + p.radius);
   bench.add(ground);
-  benchState.gear = 1; benchState.door = 0; benchState.wantDown = true;
+  benchState.gear = 1; benchState.door = p.retract ? 1 : 0; benchState.wantDown = true; benchState.comp = p.sag * p.travel;
   document.getElementById("gearBtn").disabled = !p.retract;
   document.getElementById("steer").disabled = kind === "main";
   document.getElementById("comp").value = Math.round(p.sag * 100);
@@ -373,10 +384,12 @@ function updateBench(dt) {
     benchState.cycleT += dt;
     const c = DATA.kinds[kind].cycle;
     if (benchState.cycleT > c) benchState.cycleT = 0;
-    benchState.wantDown = !(benchState.cycleT > 0.05 && benchState.cycleT < 4.6);
+    benchState.wantDown = !(benchState.cycleT >= 0.5 && benchState.cycleT < DATA.kinds[kind].upUntil);
   }
   seqStep(benchState, dt, benchState.wantDown, p.retract ? GEAR_SEC[kind] : 0);
-  const comp = document.getElementById("comp").value / 100 * p.travel * (benchState.gear >= 1 ? 1 : 0);
+  const want = document.getElementById("comp").value / 100 * p.travel * (benchState.gear >= 1 ? 1 : 0);
+  benchState.comp = smoothComp(benchState.comp, want, dt);
+  const comp = benchState.comp;
   const steer = document.getElementById("steer").value / 100 * (kind === "nose" ? 60 : 30) * Math.PI / 180;
   const v = +document.getElementById("speed").value;
   shown.spin += v / p.radius * dt * (benchState.gear >= 1 ? 1 : 0);

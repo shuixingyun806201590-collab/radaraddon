@@ -21,13 +21,16 @@
 | `assets/radaraddon/textures/block/landing_gear.png` | 贴图 |
 | `assets/radaraddon/models/item/*.json` | 物品图标（Java 方块模型，放下静载姿态，只用合法旋转） |
 | `validation.json` | 校验结果 |
+| `animcheck.py` | 动画常识检查（穿模、关节脱开、瞬移），按游戏时序与物理回放逐帧 |
 | `preview/index.html` | 自包含 3D 演示（Three.js r128）：模型与收放/减震/转向/滚转动画 + 离线物理仿真回放 |
 | `preview/template.html`、`preview/replays.json` | 演示模板与回放数据（`python tools/ai/test_landing_gear_sim.py --dump art/landing_gear/preview/replays.json`） |
 
 ## 约定（改模型必须遵守）
 - 16 px = 1 格；原点 = 方块底面中心；车头 = −Z；铰点 T = (0, 8, 0) = 方块中心 = 物理挂点。
-- 尺寸与物理一致：前轮半径 0.35 / 行程 1.3，主轮 0.45 / 1.2，尾轮 0.25 / 0.8（`WheelKind`）。放下时轮心在挂点下方 (行程 − 压缩)，测试会核对轮底落在物理接地点上。
-- 收起：前轮向前、主轮向后折进**相邻一格**（那格放不透明机身块就能遮住；放玻璃会看到轮子）。
+- 尺寸与物理一致：前轮半径 0.35 / 行程 1.3，主轮 0.45 / 1.2，尾轮 0.25 / 1.1（`WheelKind`）。放下时轮心在挂点下方 (行程 − 压缩)，测试会核对轮底落在物理接地点上。
+- 收起：前轮向前、主轮向后折进**相邻一格**，折叠时支柱缩短 6 px（那格放不透明机身块就能遮住；放玻璃会看到轮子）。
+- 舱门：放下后保持打开（主轮门向下外翻 95°，前轮门向上内翻 90° 贴侧墙），收起后关上。作动筒推拉耳轴上朝收起方向伸出的杠杆。
+- 动画常识检查：`python art/landing_gear/animcheck.py`（穿模 / 关节脱开 / 单帧瞬移，含物理回放），`build.py --check` 不含它，测试 `test_landing_gear_assets.py` 含。
 - 左右对称；内外材质不同的板拆成两层；每个立方体东西两面同材质（GeckoLib x 镜像安全）。最薄 0.4 px，没有零厚度面。
 - 骨骼名是代码契约：`bay`、`door_l`/`door_r`、`leg`、`collar`、`piston`、`steer`、`link_upper`/`link_lower`、`actuator`/`actuator_rod`、`wheel`/`wheel_l`/`wheel_r`。
 - 渲染用 `entityCutoutNoCull`；贴图由 GeckoLib 直接绑定，不进方块图集。

@@ -853,9 +853,13 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         broadcastBlock(sl);
     }
 
+    /**
+     * 本机 IFF 码。AR-2：在船上时一律以船码为准（N0「一船一码」，雷达/近防/电台任一处改的都是它）；
+     * 以前方块缓存码优先，别的设备改了船码后这里最多 80 tick 还按旧码认敌我，内核快照却已按新船码。
+     */
     private int ownIff(ServerLevel sl, long myShipId) {
-        if (iffCode != 0) return iffCode;
-        return IffRegistry.get(sl, myShipId);
+        if (myShipId != 0L) return IffRegistry.get(sl, myShipId);
+        return iffCode;
     }
 
     private boolean isIffFriend(ServerLevel sl, long myShipId, long otherId) {
@@ -998,7 +1002,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
         while (it.hasNext()) {
             long shipId = it.next();
-            if (ctx.isOwn(shipId)) {
+            if (ctx.isOwn(shipId) || isIffFriend(level, ctx.ownShipId, shipId)) {
+                // AR-2: a locked ship that is (now) a friend — codes changed, or it joined the TAOV side — drops.
                 removeLockInternal(shipId);
                 it.remove();
                 changed = true;
@@ -1361,6 +1366,14 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private void applyLock(long shipId, ServerLevel level, Player actor, boolean radarGate) {
         long own = ScanContext.ownShipId(level, worldPosition);
         if (com.yourname.radaraddon.radar.OwnAirframe.isOwn(level, own, shipId)) return;
+        // AR-2: friends are never locked here (HUD filters them client-side only; WSO handoff, mark-source,
+        // stale cues and AI paths reached this with a same-code ship and missiles then flew at a friend).
+        if (isIffFriend(level, own, shipId)) {
+            if (actor instanceof ServerPlayer sp) {
+                sp.displayClientMessage(Component.literal("§e友军（IFF 同码），不锁定"), true);
+            }
+            return;
+        }
         if (com.yourname.radaraddon.ew.AiGroundEwIndex.tryJamLock(level, own, shipId, actor)) {
             return;
         }
@@ -1967,7 +1980,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         boolean raster = powered && mode != AirborneMode.STT && mode != AirborneMode.HMS;
         pkt.scan = new com.yourname.radaraddon.network.AirborneScanWire(
                 raster ? volAzWorld : Float.NaN, volElWorld, volAzHalfEff, volElHalfEff,
-                scanAzHalf, scanElHalf, rasterStagger(), scanCue.following(), eoAim, eoLockId);
+                scanAzHalf, scanElHalf, rasterStagger(), scanCue.following(), eoAim, eoLockId,
+                this.level instanceof ServerLevel own ? ownIff(own, ScanContext.ownShipId(own, worldPosition)) : iffCode);
         return pkt;
     }
 
@@ -2229,6 +2243,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (shipId != 0L && level instanceof ServerLevel sl) {
             long own = ScanContext.ownShipId(sl, worldPosition);
             if (com.yourname.radaraddon.radar.OwnAirframe.isOwn(sl, own, shipId)) return;
+            if (isIffFriend(sl, own, shipId)) return;
             if (com.yourname.radaraddon.ew.AiGroundEwIndex.tryJamLock(sl, own, shipId, null)) {
                 return;
             }

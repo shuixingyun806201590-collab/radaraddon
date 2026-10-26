@@ -37,6 +37,55 @@ def load_geometry():
     return mod
 
 
+POSE_HARNESS = r"""
+package com.yourname.radaraddon.vehicle.wheel;
+public class PoseParity {
+  public static void main(String[] a) {
+    WheelKind[] ks = {WheelKind.NOSE_GEAR, WheelKind.MAIN_GEAR, WheelKind.TAIL_WHEEL};
+    double[] gs = {0, 0.1, 0.35, 0.5, 0.93, 1};
+    double[] cs = {0, 0.2, 0.45, 0.9};
+    double[] ss = {-0.8, 0, 0.5};
+    for (WheelKind k : ks) for (double g : gs) for (double c : cs) for (double s : ss) {
+      LandingGearPose p = LandingGearPose.of(k, g, 0.7, c, s, 1.3);
+      System.out.println(k.id + " " + g + " " + c + " " + s + " " + p.legRotX + " " + p.pistonPosY + " " + p.steerRotY + " "
+        + p.wheelRotX + " " + p.doorAngle + " " + p.linkUpperRotX + " " + p.linkLowerRotX + " " + p.actuatorRotX + " " + p.actuatorRodPosY);
+    }
+  }
+}
+"""
+
+
+def java_pose_parity(G):
+    import shutil
+    import tempfile
+    javac = shutil.which("javac")
+    if not javac:
+        return False
+    wheel = SRC / "vehicle/wheel"
+    names = ["WheelKind", "WheelTuning", "LandingGearPose", "WheelVec", "WheelFrame", "WheelLoadSplit", "WheelContact",
+             "WheelHeightProbe", "WheelGround", "WheelCommand", "WheelSpec", "WheelBodyState", "WheelStepResult"]
+    with tempfile.TemporaryDirectory(prefix="lg-pose-") as d:
+        h = Path(d) / "PoseParity.java"
+        h.write_text(POSE_HARNESS, encoding="utf-8")
+        subprocess.run([javac, "-encoding", "UTF-8", "-d", d, *[str(wheel / f"{n}.java") for n in names], str(h)],
+                       check=True, capture_output=True)
+        out = subprocess.run([str(Path(javac).with_name("java")), "-cp", d, "com.yourname.radaraddon.vehicle.wheel.PoseParity"],
+                             check=True, capture_output=True, text=True).stdout
+    keys = ["leg", "piston", "steer", "wheel", "door", "link_upper", "link_lower", "actuator", "actuator_rod"]
+    worst = 0.0
+    rows = 0
+    for line in out.split("\n"):
+        f = line.split()
+        if len(f) != 13:
+            continue
+        kind, g, c, st = f[0], float(f[1]), float(f[2]), float(f[3])
+        p = G.pose(kind, g, 0.7, c, st, 1.3)
+        for key, v in zip(keys, map(float, f[4:])):
+            worst = max(worst, abs(p[key] - v))
+        rows += 1
+    return rows == 3 * 6 * 4 * 3 and worst < 1e-9
+
+
 def main():
     G = load_geometry()
     # 1 生成确定、无校验错误
@@ -54,14 +103,17 @@ def main():
             and abs(float(m.group(3)) - G.KINDS[k]["sag"]) < 1e-9
         check(ok, f"WheelKind.{enum} radius/travel/sag == geometry.py")
     pose_src = (SRC / "vehicle/wheel/LandingGearPose.java").read_text(encoding="utf-8")
-    for name, val_ in (("ACT_Y", G.ACT_Y), ("ACT_Z", G.ACT_Z), ("ACT_ATTACH", G.ACT_ATTACH), ("DOOR_OPEN_DEG", G.DOOR_OPEN_DEG),
-                       ("TRUNNION_Y", G.T_Y), ("LINK_TOP_Y", G.LINK_TOP_Y), ("LINK_ABOVE_HUB", G.LINK_ABOVE_HUB)):
-        m = re.search(name + r"\s*=\s*(-?[\d.]+)", pose_src)
+    for name, val_ in (("ACT_Y", G.ACT_Y), ("ACT_Z", G.ACT_Z), ("LEVER", G.LEVER), ("TRUNNION_Y", G.T_Y),
+                       ("LINK_ABOVE_RING", G.LINK_ABOVE_RING), ("LINK_ABOVE_HUB", G.LINK_ABOVE_HUB),
+                       ("MAX_VIS_COMP", G.MAX_VIS_COMP), ("SHRINK_PX", G.KINDS["main"]["shrink"])):
+        m = re.search(r"\b" + name + r"\s*=\s*(-?[\d.]+)", pose_src)
         check(m and abs(float(m.group(1)) - val_) < 1e-9, f"LandingGearPose.{name} == geometry.py ({val_})")
-    check(f"NOSE_GEAR ? {G.KINDS['nose']['link_len']} : {G.KINDS['main']['link_len']}" in pose_src,
-          "link lengths match")
+    check(G.KINDS["nose"]["shrink"] == G.KINDS["main"]["shrink"] and G.KINDS["tail"]["shrink"] == 0, "shrink: nose = main, tail 0")
+    # Java 与 Python 姿态逐值一致（编译纯 Java 的 LandingGearPose + WheelKind 跑一遍网格）
+    check(java_pose_parity(G), "LandingGearPose.java == geometry.pose on a 3×6×4×3 grid (all bones, |Δ| < 1e-9)")
     html = (ART / "preview/index.html").read_text(encoding="utf-8")
-    check("function pose(" in html and "C.DOOR_OPEN_DEG" in html and "k.actBase" in html, "preview uses the same pose formula + constants")
+    check("function pose(" in html and "C.LEVER" in html and "k.actMin" in html and "smoothComp" in html,
+          "preview uses the same pose formula, sequencer and smoothing")
 
     # 3 正向运动学
     for k in G.KINDS:
@@ -69,55 +121,78 @@ def main():
         kk = G.KINDS[k]
         hy, rpx = G.hub_y(k), G.r_px(k)
         wheel = "wheel" if k == "tail" else "wheel_r"
-        cx = 0.0 if k == "tail" else (3.6 if k == "main" else 2.5)
+        cx = next(b["pivot"][0] for b in mdl.bones if b["name"] == wheel)
         worst = 0.0
-        for frac in (0.0, kk["sag"], 0.5, 0.74):
+        for frac in (0.0, kk["sag"], 0.4, G.MAX_VIS_COMP):
             x = frac * kk["travel"]
-            p = G.pose(k, 1.0, 0.0, x, 0.0, 0.7)
+            p = G.pose(k, 1.0, 1.0, x, 0.0, 0.7)
             hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
             want = G.T_Y - (kk["travel"] - x) * G.PX
             worst = max(worst, abs(hub[1] - want), abs(hub[2]))
-        check(worst < 1e-6, f"{k}: hub sits exactly (travel − x) below the anchor for all compressions (err {worst:.2e} px)")
+        check(worst < 1e-6, f"{k}: hub sits exactly (travel − x) below the anchor up to {G.MAX_VIS_COMP:.0%} compression (err {worst:.2e} px)")
         if kk["retract"]:
+            # 收放途中：画面轮心 = 物理用的折叠角 + 缩短量（WheelVehicleSolver 同式）
+            err = 0.0
+            for g in (0.0, 0.2, 0.5, 0.8, 1.0):
+                p = G.pose(k, g, 1.0, 0.0, 0.0, 0.0)
+                hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
+                a = G.fold_angle(k, g)
+                ext = kk["travel"] * G.PX - G.shrink_px(k, g)
+                want = (G.T_Y - ext * math.cos(a), -ext * math.sin(a))
+                err = max(err, abs(hub[1] - want[0]), abs(hub[2] - want[1]))
+            check(err < 1e-6, f"{k}: in-transit hub = fold angle + shrink used by the physics (err {err:.2e} px)")
             p = G.pose(k, 0.0, 0.0, 0.0, 0.0, 0.0)
             hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
             check(hub[1] - rpx >= 0.0, f"{k}: stowed wheel above block bottom (lowest y {hub[1] - rpx:.2f} px)")
-            check(abs(hub[2]) - rpx >= 8.0 - 1e-6 or (hub[2] * kk['fold'] < 0 and abs(hub[2]) > 8.0),
-                  f"{k}: stowed wheel folds into the {'front' if kk['fold'] > 0 else 'rear'} neighbour cell (z {hub[2]:.1f})")
+            check(abs(hub[2]) + rpx * 1.083 <= 24.0, f"{k}: stowed wheel stays inside the first neighbour cell (|z| + r = {abs(hub[2]) + rpx * 1.083:.1f} ≤ 24)")
             check((hub[2] < 0) == (kk["fold"] > 0), f"{k}: folds {'forward (−Z)' if kk['fold'] > 0 else 'aft (+Z)'}")
         # 扭力臂接得上
         if k != "tail":
             L = kk["link_len"]
-            lz = kk["link_side"] * 2.0
+            lz = kk["link_side"] * G.LINK_Z
+            lt = G.link_top_y(k)
             gap = 0.0
-            for frac in (0.0, 0.2, kk["sag"], 0.45, 0.55):
-                p = G.pose(k, 1.0, 0.0, frac * kk["travel"], 0.3 if k == "nose" else 0.0, 0.0)
-                up = "link_upper"
-                tip_u = G.world_point(mdl, up, [0.0, G.LINK_TOP_Y - L, lz], p)
-                ly = hy + G.LINK_ABOVE_HUB
-                tip_l = G.world_point(mdl, "link_lower", [0.0, ly + L, lz], p)
-                gap = max(gap, math.dist(tip_u, tip_l))
-            check(gap < 1e-6, f"{k}: torque links meet at every compression/steer (gap {gap:.2e} px)")
-        # 作动筒端点 = 支柱接耳
+            for frac in (0.0, 0.2, kk["sag"], 0.4, G.MAX_VIS_COMP):
+                for g in (1.0, 0.5, 0.0):
+                    p = G.pose(k, g, 1.0, frac * kk["travel"], 0.6 if k == "nose" else 0.0, 0.0)
+                    tip_u = G.world_point(mdl, "link_upper", [0.0, lt - L, lz], p)
+                    tip_l = G.world_point(mdl, "link_lower", [0.0, hy + G.LINK_ABOVE_HUB + L, lz], p)
+                    gap = max(gap, math.dist(tip_u, tip_l))
+            check(gap < 1e-6, f"{k}: torque links meet at every compression/steer/fold (gap {gap:.2e} px)")
+        # 作动筒端点 = 杠杆端
         if kk["fold"] != 0:
-            l0 = G.actuator_base_length(k)
-            az = -kk["fold"] * G.ACT_Z
+            lmin = G.actuator_range(k)[0]
+            pz = -kk["fold"] * G.ACT_Z
             err = 0.0
             for g in (0.0, 0.25, 0.5, 0.75, 1.0):
                 p = G.pose(k, g, 1.0, 0.0, 0.0, 0.0)
-                rod_tip = G.world_point(mdl, "actuator_rod", [0.0, G.ACT_Y - l0, az], p)
-                lug = G.world_point(mdl, "leg", [0.0, G.T_Y - G.ACT_ATTACH, 0.0], p)
-                err = max(err, math.dist(rod_tip, lug))
-            check(err < 1e-6, f"{k}: actuator rod end stays on the leg lug through the fold (err {err:.2e} px)")
-        # 舱门向下翻开（不翻进舱里）
+                rod_tip = G.world_point(mdl, "actuator_rod", [0.0, G.ACT_Y - lmin, pz], p)
+                lever = G.world_point(mdl, "leg", [0.0, G.T_Y, -kk["fold"] * G.LEVER], p)
+                err = max(err, math.dist(rod_tip, lever))
+            check(err < 1e-6, f"{k}: actuator rod end stays on the lever tip through the fold (err {err:.2e} px)")
+        # 舱门：主轮向下外翻、前轮向上内翻
         if kk["retract"]:
             p = G.pose(k, 1.0, 1.0, 0.0, 0.0, 0.0)
             ok = True
             for name in ("door_l", "door_r"):
                 b = next(b for b in mdl.bones if b["name"] == name)
                 free_edge = G.world_point(mdl, name, [0.0, G.INSET + 0.25, b["pivot"][2]], p)
-                ok &= free_edge[1] < b["pivot"][1] - 3.0
-            check(ok, f"{k}: doors swing down/outward when open")
+                ok &= (free_edge[1] < b["pivot"][1] - 3.0) if kk["door_dir"] > 0 else (free_edge[1] > b["pivot"][1] + 3.0)
+                ok &= abs(free_edge[0]) >= kk["ox"] - 0.3  # 门打开后贴着开口边，让出中间
+            check(ok, f"{k}: doors open {'down/outward' if kk['door_dir'] > 0 else 'up/inward against the side walls'}")
+
+    # 3b 动画常识：穿模 / 脱开 / 瞬移（时序 + 6 段物理回放）
+    sys.path.insert(0, str(ART))
+    import animcheck  # noqa: E402
+    probs, stats = animcheck.run()
+    rp = ART / "preview/replays.json"
+    check(rp.is_file(), "preview replays present")
+    if rp.is_file():
+        animcheck.check_replays(rp, probs, stats)
+    for pr in probs[:20]:
+        print("  ", pr)
+    check(not probs, f"animcheck: no clipping / detached joints / teleports ({len(probs)} problems; "
+          + ", ".join(f"{k} step {v.get('maxVertexStepPx', v.get('maxStepVsLimit'))}" for k, v in sorted(stats.items())[:3]) + ")")
 
     # 4 渲染器骨骼名存在
     rnd = (SRC / "client/LandingGearRenderer.java").read_text(encoding="utf-8")

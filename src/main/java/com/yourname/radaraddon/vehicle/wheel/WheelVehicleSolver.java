@@ -15,7 +15,7 @@ package com.yourname.radaraddon.vehicle.wheel;
  *   <li>只推不拉；回弹时最多推 {@link WheelKind#reboundCap} 倍静载；单轮 4 倍、限位 10 倍、全车 10 g 封顶；</li>
  *   <li>摩擦一个子步内不越过零点（含重力分量）→ 静止、驻坡不抖不溜；</li>
  *   <li>转角随速度收窄 + 阿克曼 + 侧向力作用点抬高 + 防倾杆 → 不翻车；</li>
- *   <li>起落架收起（放下程度 &lt; 2%）不产生任何地面力；收放途中按支柱实际伸出量接地。</li>
+ *   <li>起落架收起（放下程度 &lt; 2%）不产生任何地面力；收放途中按支柱实际折叠角与缩短量接地（与画面同一几何）。</li>
  * </ul>
  */
 public final class WheelVehicleSolver {
@@ -80,21 +80,27 @@ public final class WheelVehicleSolver {
 		// ---- 接地与悬挂 ----
 		WheelContact[] contact = new WheelContact[n];
 		double[] x = new double[n], xdot = new double[n], spring = new double[n], roll = new double[n];
+		double[] travelEff = new double[n], strutCos = new double[n];
 		boolean[] on = new boolean[n];
 		int contacts = 0;
 		for (int i = 0; i < n; i++) {
 			WheelSpec s = specs[i];
 			contact[i] = WheelContact.MISS;
 			if (!bearing[i] || s.ground() == null || nowNanos - s.refreshNanos() > WheelTuning.STALE_NANOS) continue;
-			// 收放途中：轮毂沿支柱往机身里缩 (1 − 放下程度) × (行程 + 半径)
-			double lift = (1.0 - s.cmd().deployed()) * (s.travel() + s.radius());
-			WheelVec anchor = b.toWorld(s.anchorShip()).addScaled(up, lift);
-			WheelContact c = s.ground().contact(anchor, down, s.travel(), s.radius());
+			// 收放途中：支柱绕挂点折叠并缩短，与画面（LandingGearPose）同一几何；放下锁定时 α = 0、不缩短
+			double gear = s.cmd().deployed();
+			double alpha = LandingGearPose.foldAngle(s.kind(), gear);
+			travelEff[i] = s.travel() - LandingGearPose.shrinkMeters(s.kind(), gear);
+			strutCos[i] = Math.cos(alpha);
+			WheelVec strutLocal = new WheelVec(0, -1, 0).mul(Math.cos(alpha))
+					.add(s.forwardShip().normalize(fwdLocal).mul(Math.sin(alpha)));
+			WheelVec strut = alpha == 0 ? down : b.rot().apply(strutLocal).normalize(down);
+			WheelContact c = s.ground().contact(b.toWorld(s.anchorShip()), strut, travelEff[i], s.radius());
 			if (!c.hit()) continue;
 			contact[i] = c;
 			on[i] = true;
 			contacts++;
-			x[i] = Math.max(0.0, s.travel() - c.hubDistance());
+			x[i] = Math.max(0.0, travelEff[i] - c.hubDistance());
 			xdot[i] = -b.pointVelocity(c.point()).dot(c.normal());
 		}
 		if (contacts == 0) {
@@ -109,13 +115,14 @@ public final class WheelVehicleSolver {
 			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound);
 			double v = WheelTuning.clamp(xdot[i], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
 			double f = kk * x[i] + c * v;
-			double bumpAt = WheelTuning.BUMP_START * s.travel();
+			double bumpAt = WheelTuning.BUMP_START * travelEff[i];
 			if (x[i] > bumpAt) f += WheelTuning.BUMP_GAIN * kk * (x[i] - bumpAt);
 			int j = partner(specs, i, n, on);
 			if (j >= 0) f += WheelTuning.ANTI_ROLL * kk * (x[i] - x[j]);
 			if (xdot[i] < 0) f = Math.min(f, k.reboundCap * w);
 			double cap = (x[i] > bumpAt ? WheelTuning.BUMP_CAP_STATIC : WheelTuning.FORCE_CAP_STATIC) * w;
-			spring[i] = WheelTuning.clamp(f, 0.0, cap);
+			// 支柱斜着（收放途中）时只有轴向分量顶得住
+			spring[i] = WheelTuning.clamp(f, 0.0, cap) * Math.max(0.0, strutCos[i]);
 		}
 		double vertical = 0;
 		for (int i = 0; i < n; i++) if (on[i]) vertical += spring[i] * contact[i].normal().dot(up);
