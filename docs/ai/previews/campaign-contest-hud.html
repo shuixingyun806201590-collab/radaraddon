@@ -270,7 +270,8 @@ function frontLut() {   // the route as a centripetal-ish Catmull-Rom, tabulated
   pts.push(W[W.length - 1].slice());
   const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
   let best = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p[0], p[1] + 1.6, p[2]); if (d < bd) { bd = d; best = i; } });
-  return FRONT_LUT = { pts, s, pass: s[best] };
+  const a = pts[Math.max(0, best - 1)], b = pts[Math.min(pts.length - 1, best + 1)], side = (b[2] - a[2]) * pts[best][0] - (b[0] - a[0]) * pts[best][2] > 0 ? 1 : -1;
+  return FRONT_LUT = { pts, s, pass: s[best], side };   // side: which side of the track is away from the lens where it passes; the wingmen keep to it all the way
 }
 function frontAt(t) {   // the lead's position on its route at t (it passes the lens at FRONT_PASS), clamped to the ends
   const L = frontLut(), d = Math.max(0, Math.min(L.s[L.s.length - 1], L.pass + (t - FRONT_PASS) * FRONT_V));
@@ -282,7 +283,7 @@ function frontPose(t, wing) {   // one helicopter: position, forward, up (banked
   const [lag, climb, off, ph] = FRONT_WING[wing], tt = t - lag, P = frontAt(tt), a = frontAt(tt - .08), b = frontAt(tt + .08);
   const f0 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l0 = Math.hypot(...f0) || 1, f = f0.map(x => x / l0);
   const hor = Math.hypot(f[0], f[2]) || 1, out = [f[2] / hor, 0, -f[0] / hor];   // level, square to its track
-  const side = out[0] * P[0] + out[2] * P[2] > 0 ? 1 : -1;   // the wingmen sit on the side away from the lens
+  const side = frontLut().side;   // fixed for the whole cut: judging it per frame flipped it as the lead went by and the wingmen jumped across
   P[0] += out[0] * off * side; P[2] += out[2] * off * side; P[1] += climb + .6 * Math.sin(t * 1.3 + ph);
   const a2 = frontAt(tt - .3), b2 = frontAt(tt + .3), turn = ((b2[0] - P[0]) * (P[2] - a2[2]) - (b2[2] - P[2]) * (P[0] - a2[0])) / 1200;
   const bank = Math.max(-.6, Math.min(.6, turn * 6)), pitch = -.13 - .03 * Math.sin(t * 1.7 + ph);   // nose down to fly, rolled into the turn
@@ -425,6 +426,7 @@ function drawFront() {
     const a = (-75 + 150 * fHash(i + 900)) * Math.PI / 180, r = 1.6 + 3 * fHash(i + 950), gx = Math.sin(a) * r, gz = Math.cos(a) * r, q = pr([gx, g, gz]); if (q[2] < .6) continue;
     const [bx, bz] = blow(gx, gz), thr = wa * pass * Math.sin(t * 31 + i * 1.7) * .25, ht = .55 + .35 * fHash(i), lean = .18 * (fHash(i + 30) - .5);
     const md = pr([gx + (bx * .5 + thr * .5 + lean * .4), g + ht * .55, gz + bz * .5]), tip = pr([gx + bx * 1.1 + thr + lean + .05 * Math.sin(t * 1.5 + i), g + ht * (1 - .5 * Math.hypot(bx, bz)), gz + bz * 1.1]);
+    if (tip[1] < mid) continue;   // the long lens blows a blade right at the lens up into a pole; leave those out
     const wd = Math.max(.35, .012 * ZONE_F * FZ / q[2]);
     fill(poly([q[0] - wd, q[1], md[0] - wd * .6, md[1], tip[0], tip[1], md[0] + wd * .6, md[1], q[0] + wd, q[1]]), '#0e0a0c', .92);   // a tapered blade
   }
