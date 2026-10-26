@@ -25,7 +25,7 @@ public final class AcmRacks {
 			DsLoadout load = DsLoadoutScan.of(sl, myId);
 			for (DsWeaponSlot slot : load.slots) {
 				if (slot == null || slot.channel != DsWeaponChannel.RACK || !slot.loaded || !slot.airToAir()) continue;
-				int k = AcmKinds.ofRack(slot.rackKind);
+				int k = AcmKinds.ofRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.rackKind));
 				if (k != AcmKinds.NONE) counts[k]++;
 			}
 		}
@@ -40,7 +40,7 @@ public final class AcmRacks {
 		DsEngagePolicy policy = DsPolicyStore.policy(myId);
 		for (DsWeaponSlot slot : load.slots) {
 			if (slot == null || slot.channel != DsWeaponChannel.RACK || !slot.loaded || !slot.airToAir()) continue;
-			if (AcmKinds.ofRack(slot.rackKind) != kind) continue;
+			if (AcmKinds.ofRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.rackKind)) != kind) continue;
 			// hostShipId = myId: the missile carries radaraddon_host_ship (kill attribution, own-missile filters).
 			if (DsFireGate.fireSlot(sl, slot, targetShipId, policy, true, myId)) {
 				DsLoadoutScan.invalidate(myId);

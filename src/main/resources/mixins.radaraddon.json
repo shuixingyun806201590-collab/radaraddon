@@ -136,6 +136,7 @@
         "MixinBlockEntityRackVisualShift"
     ],
     "client": [
+        "cbc.MixinPitchOrientedRecoilAnim",
         "client.MixinMouseHandlerEo",
         "client.MixinLocalPlayerContraptionLadder",
         "client.MixinGameRendererThermal",

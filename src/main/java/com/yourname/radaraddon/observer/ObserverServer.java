@@ -3,6 +3,7 @@ package com.yourname.radaraddon.observer;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.compat.ControlCraftCameras;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
+import com.yourname.radaraddon.munitions.ChaseableMunitions;
 import com.yourname.radaraddon.observer.net.ObserverNetwork;
 import com.yourname.radaraddon.observer.net.ObserverRequestPacket;
 import com.yourname.radaraddon.observer.net.ObserverStatePacket;
@@ -11,10 +12,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -37,7 +41,11 @@ public final class ObserverServer {
     private static final Map<UUID, ObserverSession> SESSIONS = new HashMap<>();
     private static final Map<UUID, Long> REQUEST_TICKS = new HashMap<>();
     private static final HashSet<UUID> STOP_ACK_DUE = new HashSet<>();
+    /** Munitions first seen while someone observes: entity ID -> dimension and judged launcher. */
+    private static final Map<Integer, ObserverLaunch> LAUNCHES = new HashMap<>();
     private static final int HEARTBEAT_TIMEOUT = 100;
+    static final double FOLLOW_RANGE = 8192, LAUNCH_INFLATE = 8;
+    static final int FOLLOW_LINGER_TICKS = 60, RETURN_GRACE_TICKS = 100, MAX_LAUNCHES = 1024;
     private ObserverServer() {}
 
     /** Network handler calls this on the server main thread. STOP is always allowed and never rate-limited. */
@@ -67,14 +75,42 @@ public final class ObserverServer {
         } else if (session != null && request.action() == ObserverRequestPacket.HEARTBEAT) {
             session.lastHeartbeat = now;
         } else if (session != null && request.action() == ObserverRequestPacket.SELECT) {
-            boolean listed = session.targets.stream().anyMatch(t -> t.shipId() == request.shipId());
-            if (!listed) { send(player, session, "该载具不在观战清单中"); return; }
+            ObserverTarget listed = session.targets.stream().filter(t -> t.shipId() == request.shipId()).findFirst().orElse(null);
+            if (listed == null) { send(player, session, "该载具不在观战清单中"); return; }
             Object ship = VsPhysics.loadedShipById(player.serverLevel(), request.shipId());
             if (ship == null) { stop(player, "目标已卸载或删除，已退出观战", true); return; }
-            session.selectedId = request.shipId(); session.lastHeartbeat = now;
+            session.selectedId = request.shipId(); session.lastSelected = listed; session.lastHeartbeat = now; clearFollow(session);
             send(player, session, "已切换观战载具");
             if (!follow(player, ship, true)) stop(player, "目标位置不可用，已退出观战", true);
+        } else if (session != null && request.action() == ObserverRequestPacket.FOLLOW_MUNITION) {
+            session.lastHeartbeat = now;
+            Entity munition = player.serverLevel().getEntity(request.entityId());
+            String rejected = followRejection(player, session, munition);
+            if (rejected != null) { send(player, session, rejected); return; }
+            session.followEntityId = munition.getId(); session.followLostTick = -1; session.followEnd = munition.position();
+            if (LAUNCHES.size() < MAX_LAUNCHES) LAUNCHES.putIfAbsent(munition.getId(), new ObserverLaunch(player.serverLevel().dimension(), 0));
+            anchor(player, munition.position(), true);
+            session.munitions = munitions(player.serverLevel(), session);
+            send(player, session, "跟随弹药：" + label(munition));
+        } else if (session != null && request.action() == ObserverRequestPacket.UNFOLLOW) {
+            session.lastHeartbeat = now;
+            if (session.followEntityId == 0) { send(player, session, "当前未跟随弹药"); return; }
+            if (!returnToVehicle(player, session, now)) stop(player, "目标已卸载或删除，已退出观战", true);
         }
+    }
+
+    /** Server-side checks for a client's follow request; null = accepted. The client only names an entity ID. */
+    private static String followRejection(ServerPlayer player, ObserverSession session, Entity munition) {
+        if (munition == null) return "弹药不存在或已消失";
+        if (munition.level() != player.serverLevel()) return "弹药不在当前维度";
+        if (!ChaseableMunitions.isChaseable(munition)) return "该对象不是可跟随的弹药";
+        Vec3 at = munition.position();
+        if (!anchorable(at)) return "弹药位置不可用";
+        Object ship = VsPhysics.loadedShipById(player.serverLevel(), session.selectedId);
+        Vec3 from = ship == null ? null : VsPhysics.worldPos(ship);
+        if (from == null) from = player.position();
+        if (at.distanceToSqr(from) > FOLLOW_RANGE * FOLLOW_RANGE) return "弹药距观战载具超过 8192 格";
+        return null;
     }
 
     private static void start(ServerPlayer player, long requested, long now) {
@@ -102,7 +138,7 @@ public final class ObserverServer {
         if (selected == null) { deny(player, "当前维度没有可观战的已加载载具"); return; }
         Object ship = VsPhysics.loadedShipById(player.serverLevel(), selected.shipId());
         if (ship == null) { deny(player, "目标已卸载，请重试"); return; }
-        session.selectedId = selected.shipId(); session.save(player);
+        session.selectedId = selected.shipId(); session.lastSelected = selected; session.save(player);
         SESSIONS.put(player.getUUID(), session);
         ControlCraftCameras.resetServer(player.getUUID());
         player.setCamera(player);
@@ -129,41 +165,186 @@ public final class ObserverServer {
                 stop(player, "观战连接超时，已返回", true); continue;
             }
             Object ship = VsPhysics.loadedShipById(player.serverLevel(), session.selectedId);
-            if (ship == null || !follow(player, ship, false)) {
+            if (session.followEntityId != 0) {
+                if (!followMunition(player, session, now)) { stop(player, "目标已卸载或删除，已退出观战", true); continue; }
+            } else if (ship == null ? now >= session.returnGraceUntil : !follow(player, ship, false)) {
+                // After a munition follow the vehicle may still be streaming back in around the returned anchor.
                 stop(player, "目标已卸载或删除，已退出观战", true); continue;
             }
             if (now - session.lastRoster >= 20) {
                 session.lastRoster = now;
                 session.targets = roster(player.serverLevel(), player.position(), session.selectedId);
                 if (session.targets.stream().noneMatch(t -> t.shipId() == session.selectedId)) {
-                    stop(player, "目标位置不可用，已退出观战", true); continue;
+                    // A vehicle left behind while following a munition may unload; keep its last entry until it is back.
+                    boolean away = session.followEntityId != 0 || now < session.returnGraceUntil;
+                    if (!away || session.lastSelected == null) { stop(player, "目标位置不可用，已退出观战", true); continue; }
+                    session.targets = withEntry(session.targets, session.lastSelected);
                 }
+                for (ObserverTarget t : session.targets) if (t.shipId() == session.selectedId) session.lastSelected = t;
+                session.munitions = munitions(player.serverLevel(), session);
+                session.launchSeen = false;
+                send(player, session, "");
+            } else if (session.launchSeen) {
+                session.launchSeen = false;
+                session.munitions = munitions(player.serverLevel(), session);
                 send(player, session, "");
             }
         }
+        if (now % 20 == 0) pruneLaunches(server);
+    }
+
+    /** Anchor rides the munition; once it is gone hold at the end point, then go back to the selected vehicle. */
+    private static boolean followMunition(ServerPlayer player, ObserverSession session, long now) {
+        Entity munition = session.followLostTick < 0 ? player.serverLevel().getEntity(session.followEntityId) : null;
+        if (munition != null && munition.level() == player.serverLevel() && ChaseableMunitions.isChaseable(munition)
+                && anchorable(munition.position())) {
+            session.followEnd = munition.position();
+            anchor(player, session.followEnd, false);
+            return true;
+        }
+        if (session.followLostTick < 0) session.followLostTick = now;   // vanished: no cause is claimed
+        if (now - session.followLostTick < FOLLOW_LINGER_TICKS) return true;
+        return returnToVehicle(player, session, now);
+    }
+
+    private static boolean returnToVehicle(ServerPlayer player, ObserverSession session, long now) {
+        clearFollow(session);
+        session.returnGraceUntil = now + RETURN_GRACE_TICKS;
+        Object ship = VsPhysics.loadedShipById(player.serverLevel(), session.selectedId);
+        if (ship != null) {
+            if (!follow(player, ship, true)) return false;
+        } else if (session.lastSelected != null && anchorable(new Vec3(session.lastSelected.x(), session.lastSelected.y(), session.lastSelected.z()))) {
+            anchor(player, new Vec3(session.lastSelected.x(), session.lastSelected.y() + 16, session.lastSelected.z()), true);
+        } else return false;
+        send(player, session, "已返回观战载具");
+        return true;
+    }
+
+    private static void clearFollow(ObserverSession session) {
+        session.followEntityId = 0; session.followLostTick = -1; session.followEnd = null;
+    }
+
+    private static List<ObserverTarget> withEntry(List<ObserverTarget> roster, ObserverTarget kept) {
+        List<ObserverTarget> out = new ArrayList<>(roster);
+        if (out.size() >= ObserverStatePacket.MAX_TARGETS) out.remove(out.size() - 1);
+        out.add(kept);
+        out.sort(Comparator.comparingLong(ObserverTarget::shipId));
+        return List.copyOf(out);
     }
 
     /** Actual player position is a server-selected subscription anchor; client cinema framing is independent. */
     private static boolean follow(ServerPlayer player, Object ship, boolean selectionChanged) {
         Vec3 at = VsPhysics.worldPos(ship);
-        if (at == null || !ObserverTarget.finite(at.x, at.y, at.z)
-                || Math.abs(at.x) >= 29_999_000 || Math.abs(at.z) >= 29_999_000) return false;
+        if (!anchorable(at)) return false;
+        anchor(player, new Vec3(at.x, at.y + 16, at.z), selectionChanged);
+        return true;
+    }
+
+    private static boolean anchorable(Vec3 at) {
+        return at != null && ObserverTarget.finite(at.x, at.y, at.z)
+                && Math.abs(at.x) < 29_999_000 && Math.abs(at.z) < 29_999_000;
+    }
+
+    /** Moves only the approved observer. A jump (new target) is one teleport; tracking never makes teleport handshakes. */
+    private static void anchor(ServerPlayer player, Vec3 at, boolean jump) {
         player.setCamera(player);
         player.setDeltaMovement(Vec3.ZERO);
         player.fallDistance = 0;
-        if (selectionChanged) {
-            player.teleportTo(at.x, at.y + 16, at.z);
+        if (jump) {
+            player.teleportTo(at.x, at.y, at.z);
         } else {
             // ServerPlayer.teleportTo increments an acknowledgement ID and sends a position packet each time.
             // Continuous tracking must not create 20 teleport handshakes/s. The independent client camera also
             // makes vanilla LocalPlayer.sendPosition skip body movement packets (isControlledCamera == false).
-            player.setPos(at.x, at.y + 16, at.z);
+            player.setPos(at.x, at.y, at.z);
             player.connection.resetPosition();
         }
         // Updates entity trackers, cache centre, existing terrain and VS subscriptions from the authoritative anchor.
         // With spectatorsGenerateChunks=false vanilla only sends already-ticking chunks; we keep that rule intact.
         player.serverLevel().getChunkSource().move(player);
-        return true;
+    }
+
+    /** Followable rounds near the watched vehicle, newest first; the followed one is always listed while it flies. */
+    private static List<ObserverMunition> munitions(ServerLevel level, ObserverSession session) {
+        Object ship = VsPhysics.loadedShipById(level, session.selectedId);
+        Vec3 near = ship == null ? null : VsPhysics.worldPos(ship);
+        if (near == null && session.lastSelected != null) near = new Vec3(session.lastSelected.x(), session.lastSelected.y(), session.lastSelected.z());
+        List<Entity> found = new ArrayList<>();
+        Entity followed = null;
+        for (Map.Entry<Integer, ObserverLaunch> launch : LAUNCHES.entrySet()) {
+            if (!launch.getValue().dimension().equals(level.dimension())) continue;
+            Entity e = level.getEntity(launch.getKey());
+            if (!ChaseableMunitions.isChaseable(e) || !anchorable(e.position())) continue;
+            if (e.getId() == session.followEntityId) followed = e;
+            else if (near != null && e.position().distanceToSqr(near) <= FOLLOW_RANGE * FOLLOW_RANGE) found.add(e);
+        }
+        if (followed == null && session.followEntityId != 0) {
+            Entity e = level.getEntity(session.followEntityId);
+            if (ChaseableMunitions.isChaseable(e) && anchorable(e.position())) followed = e;
+        }
+        if (followed != null) found.add(followed);
+        found.sort(Comparator.comparingInt((Entity e) -> e.tickCount).thenComparingInt(Entity::getId));
+        if (found.size() > ObserverStatePacket.MAX_MUNITIONS) {
+            boolean kept = found.subList(0, ObserverStatePacket.MAX_MUNITIONS).contains(followed);
+            found = new ArrayList<>(found.subList(0, ObserverStatePacket.MAX_MUNITIONS));
+            if (followed != null && !kept) found.set(found.size() - 1, followed);
+        }
+        List<ObserverMunition> out = new ArrayList<>();
+        for (Entity e : found) {
+            ObserverMunition m = new ObserverMunition(e.getId(), label(e), LAUNCHES.containsKey(e.getId()) ? LAUNCHES.get(e.getId()).launcherShipId() : 0);
+            if (m.valid()) out.add(m);
+        }
+        return List.copyOf(out);
+    }
+
+    private static String label(Entity e) {
+        String name = ChaseableMunitions.munitionLabel(e);
+        name = name == null ? "" : name.replaceAll("[\\p{Cntrl}§]", "");
+        if (name.isBlank()) name = "弹药";
+        return name.length() > ObserverMunition.MAX_LABEL ? name.substring(0, ObserverMunition.MAX_LABEL) : name;
+    }
+
+    /**
+     * Launcher of a munition as it first appears: the one watched vehicle whose world box (+8 blocks) holds its owner, else
+     * its spawn point. No match or several matches stay 0 — never attributed by guess.
+     */
+    static long launcher(ServerLevel level, Entity munition) {
+        java.util.LinkedHashSet<Long> watched = new java.util.LinkedHashSet<>();
+        for (ObserverSession s : SESSIONS.values()) if (s.watchDimension.equals(level.dimension())) for (ObserverTarget t : s.targets) watched.add(t.shipId());
+        Entity owner = munition instanceof Projectile p ? p.getOwner() : null;
+        long byOwner = owner == null ? 0 : containing(level, watched, owner.position());
+        return byOwner > 0 ? byOwner : containing(level, watched, munition.position());
+    }
+
+    private static long containing(ServerLevel level, Iterable<Long> ships, Vec3 at) {
+        long found = 0;
+        for (long id : ships) {
+            AABB box = VsPhysics.worldBounds(VsPhysics.loadedShipById(level, id));
+            if (box == null || !box.inflate(LAUNCH_INFLATE).contains(at)) continue;
+            if (found != 0) return 0;
+            found = id;
+        }
+        return found;
+    }
+
+    @SubscribeEvent public static void onJoin(EntityJoinLevelEvent event) {
+        if (SESSIONS.isEmpty() || !(event.getLevel() instanceof ServerLevel level)) return;
+        Entity e = event.getEntity();
+        if (LAUNCHES.size() >= MAX_LAUNCHES || LAUNCHES.containsKey(e.getId()) || !ChaseableMunitions.isChaseable(e)) return;
+        // A round reloaded from disk did not just leave a launcher: its origin is unknown.
+        long launcher = event.loadedFromDisk() ? 0 : launcher(level, e);
+        LAUNCHES.put(e.getId(), new ObserverLaunch(level.dimension(), launcher));
+        // Observers of the launching vehicle hear about it on the next tick (auto-follow), not at the next roster second.
+        if (launcher > 0) for (ObserverSession s : SESSIONS.values())
+            if (s.selectedId == launcher && s.watchDimension.equals(level.dimension())) s.launchSeen = true;
+    }
+
+    private static void pruneLaunches(MinecraftServer server) {
+        if (SESSIONS.isEmpty()) { LAUNCHES.clear(); return; }
+        LAUNCHES.entrySet().removeIf(entry -> {
+            ServerLevel level = server.getLevel(entry.getValue().dimension());
+            return level == null || !ChaseableMunitions.isChaseable(level.getEntity(entry.getKey()));
+        });
     }
 
     /** Metadata only, once per second while watching. No enumeration of block entities or forced chunk loads. */
@@ -215,7 +396,7 @@ public final class ObserverServer {
         ObserverNetwork.send(p, new ObserverStatePacket(false, message, 0, List.of()));
     }
     private static void send(ServerPlayer p, ObserverSession s, String message) {
-        ObserverNetwork.send(p, new ObserverStatePacket(true, message, s.selectedId, s.targets));
+        ObserverNetwork.send(p, new ObserverStatePacket(true, message, s.selectedId, s.targets, false, s.followEntityId, s.munitions));
     }
 
     private static void stop(ServerPlayer p, String message, boolean notify) {
@@ -281,7 +462,7 @@ public final class ObserverServer {
     }
     @SubscribeEvent public static void onStopping(ServerStoppingEvent event) {
         for (ServerPlayer p : List.copyOf(event.getServer().getPlayerList().getPlayers())) stop(p, "", false);
-        SESSIONS.clear(); REQUEST_TICKS.clear(); STOP_ACK_DUE.clear();
+        SESSIONS.clear(); REQUEST_TICKS.clear(); STOP_ACK_DUE.clear(); LAUNCHES.clear();
     }
-    @SubscribeEvent public static void onStopped(ServerStoppedEvent event) { SESSIONS.clear(); REQUEST_TICKS.clear(); STOP_ACK_DUE.clear(); }
+    @SubscribeEvent public static void onStopped(ServerStoppedEvent event) { SESSIONS.clear(); REQUEST_TICKS.clear(); STOP_ACK_DUE.clear(); LAUNCHES.clear(); }
 }

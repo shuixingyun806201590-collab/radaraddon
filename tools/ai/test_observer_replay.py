@@ -116,7 +116,7 @@ def main():
     if not javac.exists():
         javac = shutil.which("javac")
         java = shutil.which("java")
-    names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO"]
+    names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayVanish", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO"]
     with tempfile.TemporaryDirectory(prefix="observer-replay-") as temp:
         work = Path(temp)
         probe = work / "ReplayProbe.java"

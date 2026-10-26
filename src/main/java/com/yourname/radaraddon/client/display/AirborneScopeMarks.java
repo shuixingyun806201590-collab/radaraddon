@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.client.display;
 
 import com.yourname.radaraddon.block.entity.AirborneMissileTrack;
-import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
 import com.yourname.radaraddon.client.hmd.AirborneHmdHud;
 import com.yourname.radaraddon.client.hmd.HmdSymbology;
@@ -39,10 +38,9 @@ public final class AirborneScopeMarks {
         return BAR;
     }
 
-    /** 本机有光电吊舱且目标在光电锁定距离内。服务端同条件把目标强制放进搜索结果。 */
-    public static boolean eo(boolean hasPod, AirborneRadarTarget t) {
-        return hasPod && t != null && t.shipId() != 0L && !t.iffFriend()
-                && t.distance() <= AirborneRadarBlockEntity.EO_FORCE_RANGE;
+    /** AR-1：光电头瞄锁定的目标（旧的“吊舱 500 格内强制点亮”已删除）。 */
+    public static boolean eo(long eoLockId, AirborneRadarTarget t) {
+        return eoLockId != 0L && t != null && t.shipId() == eoLockId;
     }
 
     public static int kind(AirborneRadarTarget t, long primary, List<Long> locked,

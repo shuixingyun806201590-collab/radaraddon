@@ -1,0 +1,148 @@
+"""Exercise production GPS decoder, trail timeline and v1/v2 replay compatibility without GL."""
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+PKG = ROOT / "src/main/java/com/yourname/radaraddon/client/observer/replay"
+JAVA = r'''
+package com.yourname.radaraddon.client.observer.replay;
+import java.io.*;import java.nio.file.*;import java.util.*;import java.util.zip.*;import com.yourname.radaraddon.gps.*;
+public class TacticalProbe {
+    static int checks;
+    interface Job{void run()throws Exception;}
+    static void ok(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
+    static void reject(Job r,String s)throws Exception{checks++;try{r.run();}catch(IOException e){return;}throw new AssertionError(s);}
+    static ReplayVec3 v(double x){return new ReplayVec3(x,100,0);}
+    static ReplayPose p(long id,double x){return new ReplayPose(id,v(x),new ReplayVec3(1,0,0),new ReplayVec3(0,1,0),new ReplayVec3(0,0,1));}
+    static ReplayProjectile shot(double x){return new ReplayProjectile(new UUID(1,2),"test:shot",v(x));}
+    static ReplayFrame f(long t,double x){return new ReplayFrame(t,List.of(p(1,x)),List.of(shot(x+5)));}
+    static ReplayFrame gap(long t){return new ReplayFrame(t,List.of(),List.of());}
+    static ReplayClip clip(List<ReplayFrame> frames){return new ReplayClip(2,"minecraft:overworld",1,"stop",List.of(new ReplayBody(1,"plane",4,2,8,2,v(0),List.of(),false,"unknown")),frames,"海猴_服务器");}
+    static Path dir(Path game,String key,String dim)throws Exception{Path d=game.resolve("radaraddon/worldmap").resolve(key).resolve(ReplayMapArchive.segment(dim));Files.createDirectories(d);return d;}
+    static Path tile(Path dir,int lod,int rx,int rz,int color,int height,boolean extra)throws Exception{
+        Path file=dir.resolve("l"+lod+"_"+rx+"_"+rz+".bin");
+        try(var out=new DataOutputStream(new DeflaterOutputStream(Files.newOutputStream(file)))){
+            out.writeInt(0x5241574D);out.writeByte(7);out.writeByte(lod);out.writeInt(rx);out.writeInt(rz);
+            for(int i=0;i<4;i++)out.writeLong(-1L);
+            for(int i=0;i<65536;i++)out.writeInt(color);
+            if(lod==0)for(int i=0;i<65536;i++)out.writeShort(height);
+            if(extra)out.writeByte(1);
+        }return file;
+    }
+    static ReplayMapPatch load(Path game,String key,double x,double z)throws Exception{return ReplayMapArchive.load(game,key,"minecraft:overworld",x,z,256);}
+    static void tileV8(Path dir,int lod,int color,int height,byte source)throws Exception{
+        int[] c=new int[65536];short[] h=new short[65536];byte[] q=new byte[65536];
+        Arrays.fill(c,color);Arrays.fill(h,(short)height);Arrays.fill(q,source);
+        Path file=dir.resolve("l"+lod+"_0_0.bin");Files.deleteIfExists(file);
+        GpsTileCodec.write(file,new GpsTileData(lod,0,0,c,h,q,new long[4]));
+    }
+    public static void main(String[] args)throws Exception{
+        Path work=Path.of(args[0]);
+        ReplayClip source=clip(List.of(f(100,0),f(200,10),gap(300),f(400,30),f(500,40)));
+        Path disk=work.resolve("v2.rarpl");ReplayIO.write(disk,source);
+        ok(ReplayIO.read(disk).equals(source),"v2 preserves GPS group and observations");
+        ReplayClip v1=new ReplayClip(1,source.dimension(),1,"stop",source.bodies(),source.frames());
+        disk=work.resolve("v1.rarpl");ReplayIO.write(disk,v1);ok(ReplayIO.read(disk).mapKey().isEmpty(),"old v1 has no invented world identity");
+        for(String key:List.of("../outside","C:/secret","a\\b","x".repeat(257)))
+            reject(()->ReplayIO.validate(new ReplayClip(2,source.dimension(),1,"",List.of(),List.of(),key)),"unsafe metadata key");
+        reject(()->ReplayIO.validate(new ReplayClip(1,source.dimension(),1,"",List.of(),List.of(),"server")),"v1 cannot silently lose key");
+        ReplayTrailWindow trails=new ReplayTrailWindow();
+        ok(trails.update(source,0,30).isEmpty(),"no pre-spawn trail");
+        ok(trails.update(source,100,30).isEmpty(),"first sample has no made-up segment");
+        ok(trails.update(source,200,30).size()==2,"body plus projectile adjacent samples");
+        var all=trails.update(source,500,30);ok(all.size()==4,"absence breaks both object and projectile trajectories");
+        ok(all.stream().noneMatch(s->s.from().x()==10&&s.to().x()==30),"no false line across missing observation");
+        ok(trails.update(source,200,30).stream().allMatch(s->s.timeMillis()<=200),"seek backward removes future");
+        ok(trails.update(source,200,30)==trails.update(source,250,30),"within sampled frame reuses bounded cache");
+        ok(ReplayTrailWindow.speed(source,1,1)==100,"speed from real sample time and world positions");
+        ok(Double.isNaN(ReplayTrailWindow.speed(source,3,1)),"unknown speed after gap");
+        ok(Double.isNaN(ReplayTrailWindow.speed(source,0,1)),"first frame unknown speed");
+        var teleport=clip(List.of(f(0,0),f(100,1000)));
+        ok(new ReplayTrailWindow().update(teleport,100,30).isEmpty(),"teleport is not a flight trail");
+        ok(Double.isNaN(ReplayTrailWindow.speed(teleport,1,1)),"teleport speed unknown");
+        var longgap=clip(List.of(f(0,0),f(1000,1)));
+        ok(new ReplayTrailWindow().update(longgap,1000,30).isEmpty(),"large time discontinuity not bridged");
+        List<ReplayFrame> dense=new ArrayList<>();
+        for(int t=0;t<=300;t++){List<ReplayPose> poses=new ArrayList<>();for(int id=1;id<=128;id++)poses.add(p(id,t));dense.add(new ReplayFrame(t*100,poses,List.of()));}
+        ok(new ReplayTrailWindow().update(clip(dense),30000,30).size()<=ReplayTrailWindow.MAX_SEGMENTS,"dense trail budget");
+        trails=new ReplayTrailWindow();trails.update(clip(dense),30000,30);ok(trails.capped(),"budget truncation visible");
+        Path game=work.resolve("game");Path gps=dir(game,"server","minecraft:overworld");
+        dir(game,"netherOnly","minecraft:the_nether");dir(game,"other","minecraft:overworld");
+        ok(ReplayMapArchive.profiles(game,"minecraft:overworld").equals(List.of("other","server")),"dimension-filtered sorted profiles");
+        ok(ReplayMapArchive.segment("地址:25565").equals("地址_25565"),"same GPS directory sanitizer");
+        tile(gps,0,-1,-1,0xff408020,87,false);
+        var patch=load(game,"server",-128,-128);
+        int centre=64*129+64;
+        ok(patch.x()==-256&&patch.z()==-256&&patch.step()==2,"negative world coordinates floor correctly");
+        ok(patch.colors()[centre]==0xff408020&&patch.heights()[centre]==87&&patch.relief(),"negative tile world placement and terrain elevation");
+        ok(patch.colors()[128]==0,"missing neighbour transparent rather than invented terrain");
+        ok(patch.note().contains("非战时"),"cached terrain not historical terrain claim");
+        ok(load(game,"other",-128,-128).known()==0,"never borrow another server map");
+        tile(gps,1,0,0,0xff889922,0,false);
+        patch=load(game,"server",128,128);
+        ok(!patch.relief()&&patch.heights()[centre]==64&&patch.note().contains("平面"),"LOD without height is explicitly flat");
+        tile(gps,0,0,0,0xff557755,200,false);
+        patch=load(game,"server",128,128);
+        ok(!patch.relief()&&patch.heights()[centre]==64,"mixed elevation availability flattens entire patch");
+        Files.delete(gps.resolve("l1_0_0.bin"));
+        patch=load(game,"server",128,128);ok(patch.relief()&&patch.heights()[centre]==200,"complete L0 uses saved elevation");
+        tile(gps,0,0,0,0xff05080c,200,false);
+        ok(load(game,"server",128,128).known()==0,"GPS blank color stays unknown");
+        Path corrupt=tile(gps,0,0,0,0xff557755,200,true);
+        ok(load(game,"server",128,128).note().contains("损坏"),"extra inflated bytes rejected");
+        byte[] bytes=Files.readAllBytes(tile(gps,0,0,0,0xff557755,200,false));Files.write(corrupt,Arrays.copyOf(bytes,bytes.length-5));
+        ok(load(game,"server",128,128).known()==0,"truncated deflate trailer rejected");
+        Files.write(corrupt,new byte[]{1,2,3});ok(load(game,"server",128,128).known()==0,"short header rejected");
+        try(var raf=new RandomAccessFile(corrupt.toFile(),"rw")){raf.setLength(GpsTileCodec.MAX_COMPRESSED_BYTES+1L);}
+        ok(load(game,"server",128,128).known()==0,"oversized compressed tile rejected");
+        Files.copy(tile(gps,0,1,0,0xff557755,200,false),corrupt,StandardCopyOption.REPLACE_EXISTING);
+        ok(load(game,"server",128,128).colors()[centre]==0,"tile header coordinates must match path");
+        for(String key:List.of("../outside","server/../other","C:\\secret"))reject(()->load(game,key,0,0),"path traversal");
+        reject(()->ReplayMapArchive.load(game,"server","bad dimension",0,0,256),"invalid dimension");
+        reject(()->ReplayMapArchive.load(game,"server","minecraft:overworld",Double.NaN,0,256),"nonfinite focus");
+        reject(()->ReplayMapArchive.load(game,"server","minecraft:overworld",0,0,65536),"oversized map window");
+        Path link=game.resolve("radaraddon/worldmap/linked");
+        try{Files.createSymbolicLink(link,game.resolve("radaraddon/worldmap/server"));
+            ok(!ReplayMapArchive.profiles(game,"minecraft:overworld").contains("linked"),"symlink profile excluded");
+        }catch(FileSystemException|UnsupportedOperationException denied){System.out.println("SKIP symlink creation: OS denied; traversal covered");}
+        Path newer=dir(game,"schema8","minecraft:overworld");
+        tileV8(newer,1,0xff557733,143,GpsTileData.OBSERVED);
+        patch=load(game,"schema8",128,128);
+        ok(patch.relief()&&patch.heights()[centre]==143,"v8 coarse LOD preserves real heights");
+        ok(!patch.note().contains("预测"),"observed atlas not mislabeled as prediction");
+        tileV8(newer,0,0xff668844,92,GpsTileData.SEED);
+        patch=load(game,"schema8",128,128);
+        ok(patch.relief()&&patch.heights()[centre]==92&&patch.note().contains("预测地形"),"v8 seed provenance visibly marked");
+        ok(patch.note().contains("非战时")&&patch.note().contains("不含玩家建筑"),"historical replay preserves prediction limits");
+        Files.delete(newer.resolve("l1_0_0.bin"));
+        tileV8(newer,0,0xff668844,Short.MIN_VALUE,GpsTileData.UNKNOWN);
+        patch=load(game,"schema8",128,128);ok(patch.known()==0&&patch.colors()[centre]==0,"v8 quality zero remains transparent despite stored RGB");
+        Thread.currentThread().interrupt();reject(()->load(game,"server",0,0),"cancelled load stops");Thread.interrupted();
+        System.out.println("PASS: "+checks+" production tactical GPS/trails/version checks; game/GL NOT_RUN");
+    }
+}'''
+
+
+def main():
+    home = Path(os.environ.get("JAVA_HOME", "C:/Program Files/BellSoft/LibericaJDK-17"))
+    javac, java = home / "bin/javac.exe", home / "bin/java.exe"
+    if not javac.exists():
+        javac, java = shutil.which("javac"), shutil.which("java")
+    excluded = {"ReplayRecorder.java", "ReplayBodyCapture.java"}
+    with tempfile.TemporaryDirectory(prefix="observer-tactical-") as temp:
+        work = Path(temp)
+        probe = work / "TacticalProbe.java"
+        probe.write_text(JAVA, encoding="utf-8")
+        classes = work / "classes"
+        classes.mkdir()
+        production = [p for p in PKG.glob("*.java") if p.name not in excluded]
+        production.extend(ROOT / "src/main/java/com/yourname/radaraddon/gps" / name for name in ["GpsTileCodec.java", "GpsTileData.java"])
+        subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, production), str(probe)], check=True)
+        subprocess.run([str(java), "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.TacticalProbe", str(work)], check=True)
+
+
+if __name__ == "__main__":
+    main()

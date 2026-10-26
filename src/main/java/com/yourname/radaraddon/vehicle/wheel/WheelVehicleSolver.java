@@ -1,0 +1,316 @@
+package com.yourname.radaraddon.vehicle.wheel;
+
+/**
+ * 一辆车 / 一架飞机（一艘 VS 船）的车轮与起落架物理：每个物理子步给出作用在质心上的合力与合力矩。顶层类，纯 Java。
+ * <p>
+ * 只在物理线程调用（一船一实例，非线程安全）。游戏里由 {@code vs2.VsWheelInducer} 调用，
+ * 离线仿真 {@code tools/ai/test_vs_wheel_sim.py}、{@code tools/ai/test_landing_gear_sim.py} 调用同一份代码。
+ * <p>
+ * 我们不做驾驶：没有油门/档位/座椅输入。力只来自三处——悬挂（接地）、轮胎（滚阻/侧向/刹车）、
+ * Create 转速驱动（目标地速 + 玩家设定的加速度）；收放/刹车/转向由红石给出（{@link WheelCommand}）。
+ * <p>
+ * 稳定性要点：
+ * <ul>
+ *   <li>刚度/阻尼按每轮静载自动标定（{@link WheelLoadSplit}），不同质量手感一致；</li>
+ *   <li>只推不拉；回弹时最多推 {@link WheelKind#reboundCap} 倍静载；单轮 4 倍、限位 10 倍、全车 10 g 封顶；</li>
+ *   <li>摩擦一个子步内不越过零点（含重力分量）→ 静止、驻坡不抖不溜；</li>
+ *   <li>转角随速度收窄 + 阿克曼 + 侧向力作用点抬高 + 防倾杆 → 不翻车；</li>
+ *   <li>起落架收起（放下程度 &lt; 2%）不产生任何地面力；收放途中按支柱实际折叠角与缩短量接地（与画面同一几何）。</li>
+ * </ul>
+ */
+public final class WheelVehicleSolver {
+	private long loadKey = Long.MIN_VALUE;
+	private double[] staticLoads = new double[0];
+	private double[] longs = new double[0];
+	private double[] lats = new double[0];
+	/** 驻车锚点（质心世界坐标）；不驻车时为 null。 */
+	private WheelVec holdAnchor;
+	/** 平滑后的转向（红石开关量 → 连续）。 */
+	private double steerState;
+
+	public WheelStepResult step(WheelBodyState b, WheelSpec[] specs, double dt, long nowNanos) {
+		int n = specs == null ? 0 : specs.length;
+		if (n == 0 || b == null || !(b.mass() > 0) || !b.vel().finite() || !b.omega().finite()) {
+			return WheelStepResult.empty(n);
+		}
+		if (!(dt > 0)) dt = WheelTuning.PHYS_DT;
+		double mass = b.mass();
+		WheelVec up = b.rot().apply(WheelVec.UP).normalize(WheelVec.UP);
+		WheelVec down = up.mul(-1);
+		WheelVec fwdLocal = specs[0].forwardShip().normalize(new WheelVec(0, 0, -1));
+		WheelVec rightLocal = fwdLocal.cross(WheelVec.UP).normalize(new WheelVec(1, 0, 0));
+		WheelVec fwdW = b.rot().apply(fwdLocal);
+		double gravityTop = -WheelTuning.G;
+
+		boolean[] bearing = new boolean[n];
+		for (int i = 0; i < n; i++) bearing[i] = !specs[i].cmd().stowed();
+		ensureLoads(specs, bearing, b.comShip(), fwdLocal, rightLocal, mass);
+
+		// ---- 转向几何（参考轴 = 不转向轮的平均纵向位置；尾轮在参考轴后 → 自动反向） ----
+		double vF = b.vel().dot(fwdW);
+		boolean[] steers = steerableMask(specs, bearing);
+		double ref = 0, refN = 0, minLong = Double.POSITIVE_INFINITY;
+		for (int i = 0; i < n; i++) {
+			if (!bearing[i]) continue;
+			minLong = Math.min(minLong, longs[i]);
+			if (!steers[i]) { ref += longs[i]; refN++; }
+		}
+		ref = refN > 0 ? ref / refN : minLong;
+		double arm = 0, steerCmd = 0;
+		WheelKind lead = null;
+		for (int i = 0; i < n; i++) {
+			if (!steers[i]) continue;
+			double d = Math.abs(longs[i] - ref);
+			if (d > arm) { arm = d; lead = specs[i].kind(); steerCmd = specs[i].cmd().steer(); }
+		}
+		steerState = slew(steerState, lead == null ? 0.0 : steerCmd, WheelTuning.STEER_RATE * dt);
+		double delta = lead != null && arm >= 0.75 ? steerState * lead.steerLimit(arm, Math.abs(vF)) : 0.0;
+		double[] steer = new double[n];
+		if (Math.abs(delta) > 1e-4) {
+			double sgn = Math.signum(delta);
+			double turnRadius = arm / Math.tan(Math.abs(delta));
+			for (int i = 0; i < n; i++) {
+				if (!steers[i]) continue;
+				double a = sgn * Math.atan((longs[i] - ref) / Math.max(0.3, turnRadius - sgn * lats[i]));
+				double lim = specs[i].kind().steerMaxRad;
+				steer[i] = WheelTuning.clamp(a, -lim, lim);
+			}
+		}
+
+		// ---- 接地与悬挂 ----
+		WheelContact[] contact = new WheelContact[n];
+		double[] x = new double[n], xdot = new double[n], spring = new double[n], roll = new double[n];
+		double[] travelEff = new double[n], strutCos = new double[n];
+		boolean[] on = new boolean[n];
+		int contacts = 0;
+		for (int i = 0; i < n; i++) {
+			WheelSpec s = specs[i];
+			contact[i] = WheelContact.MISS;
+			if (!bearing[i] || s.ground() == null || nowNanos - s.refreshNanos() > WheelTuning.STALE_NANOS) continue;
+			// 收放途中：支柱绕挂点折叠并缩短，与画面（LandingGearPose）同一几何；放下锁定时 α = 0、不缩短
+			double gear = s.cmd().deployed();
+			double alpha = LandingGearPose.foldAngle(s.kind(), gear);
+			travelEff[i] = s.travel() - LandingGearPose.shrinkMeters(s.kind(), gear);
+			strutCos[i] = Math.cos(alpha);
+			WheelVec strutLocal = new WheelVec(0, -1, 0).mul(Math.cos(alpha))
+					.add(s.forwardShip().normalize(fwdLocal).mul(Math.sin(alpha)));
+			WheelVec strut = alpha == 0 ? down : b.rot().apply(strutLocal).normalize(down);
+			// 支柱加长：油气柱整体沿支柱再往外挪 extension（减震行程不变）
+			WheelVec root = b.toWorld(s.anchorShip()).addScaled(strut, s.cmd().extension());
+			WheelContact c = s.ground().contact(root, strut, travelEff[i], s.radius());
+			if (!c.hit()) continue;
+			contact[i] = c;
+			on[i] = true;
+			contacts++;
+			x[i] = Math.max(0.0, travelEff[i] - c.hubDistance());
+			xdot[i] = -b.pointVelocity(c.point()).dot(c.normal());
+		}
+		if (contacts == 0) {
+			return new WheelStepResult(WheelVec.ZERO, WheelVec.ZERO, x, new double[n], steer, roll, 0, 0, 0, 0);
+		}
+		for (int i = 0; i < n; i++) {
+			if (!on[i]) continue;
+			WheelSpec s = specs[i];
+			WheelKind k = s.kind();
+			double w = staticLoads[i];
+			double kk = WheelTuning.springRate(w, k.sag * s.travel());
+			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound);
+			double v = WheelTuning.clamp(xdot[i], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
+			double f = kk * x[i] + c * v;
+			double bumpAt = WheelTuning.BUMP_START * travelEff[i];
+			if (x[i] > bumpAt) f += WheelTuning.BUMP_GAIN * kk * (x[i] - bumpAt);
+			int j = partner(specs, i, n, on);
+			if (j >= 0) f += WheelTuning.ANTI_ROLL * kk * (x[i] - x[j]);
+			if (xdot[i] < 0) f = Math.min(f, k.reboundCap * w);
+			double cap = (x[i] > bumpAt ? WheelTuning.BUMP_CAP_STATIC : WheelTuning.FORCE_CAP_STATIC) * w;
+			// 支柱斜着（收放途中）时只有轴向分量顶得住
+			spring[i] = WheelTuning.clamp(f, 0.0, cap) * Math.max(0.0, strutCos[i]);
+		}
+		double vertical = 0;
+		for (int i = 0; i < n; i++) if (on[i]) vertical += spring[i] * contact[i].normal().dot(up);
+		double vCap = WheelTuning.TOTAL_VERTICAL_CAP_G * mass * WheelTuning.G;
+		if (vertical > vCap) {
+			double scale = vCap / vertical;
+			for (int i = 0; i < n; i++) spring[i] *= scale;
+		}
+
+		// ---- 刹车 / 驱动意图 ----
+		boolean anyBrake = false, anyDrive = false;
+		double drivenLoad = 0;
+		for (int i = 0; i < n; i++) {
+			if (!on[i]) continue;
+			WheelCommand cmd = specs[i].cmd();
+			if (specs[i].kind().brakeable && cmd.brake() >= WheelTuning.HOLD_BRAKE) anyBrake = true;
+			if (driveActive(specs[i])) {
+				anyDrive = true;
+				drivenLoad += spring[i];
+			}
+		}
+		boolean hold = anyBrake && !anyDrive && Math.abs(vF) < WheelTuning.HOLD_SPEED;
+		if (!hold) {
+			holdAnchor = null;
+		} else if (holdAnchor == null || b.com().sub(holdAnchor).length() > WheelTuning.HOLD_ANCHOR_SLIP) {
+			holdAnchor = b.com();
+		}
+		WheelVec holdOffset = hold ? b.com().sub(holdAnchor) : WheelVec.ZERO;
+		double kp = WheelTuning.HOLD_ANCHOR_OMEGA * WheelTuning.HOLD_ANCHOR_OMEGA;
+		double me = mass / contacts;
+
+		// ---- 轮胎 ----
+		WheelVec force = WheelVec.ZERO, torque = WheelVec.ZERO;
+		int saturated = 0;
+		double demand = 0, deliver = 0;
+		for (int i = 0; i < n; i++) {
+			if (!on[i]) continue;
+			WheelSpec s = specs[i];
+			WheelCommand cmd = s.cmd();
+			WheelContact c = contact[i];
+			WheelVec nrm = c.normal();
+			double load = spring[i];
+			WheelVec fl = s.forwardShip().normalize(fwdLocal);
+			WheelVec rl = fl.cross(WheelVec.UP).normalize(rightLocal);
+			WheelVec heading = b.rot().apply(fl.mul(Math.cos(steer[i])).add(rl.mul(Math.sin(steer[i]))));
+			WheelVec fP = heading.reject(nrm).normalize(fwdW);
+			WheelVec sP = fP.cross(nrm).normalize(WheelVec.ZERO);
+			WheelVec vc = b.pointVelocity(c.point());
+			double vl = vc.dot(fP), vs = vc.dot(sP);
+			roll[i] = vl;
+			double gl = gravityTop * WheelVec.UP.dot(fP), gs = gravityTop * WheelVec.UP.dot(sP);
+			double grip = WheelTuning.MU * load;
+			double ko = WheelTuning.NO_OVERSHOOT / dt;
+
+			// 侧向：简化 Pacejka；驻车时按"本步停住含重力"求，摩擦圆封顶
+			double stopLat = -me * (vs * ko + gs + (hold ? kp * holdOffset.dot(sP) : 0));
+			double lat;
+			if (hold) {
+				lat = WheelTuning.clamp(stopLat, -grip, grip);
+			} else {
+				double alpha = Math.atan2(vs, Math.max(Math.abs(vl), WheelTuning.LOW_SPEED));
+				lat = -grip * WheelTuning.pacejka(alpha);
+				if (Math.signum(lat) == Math.signum(stopLat) && Math.abs(lat) > Math.abs(stopLat)) lat = stopLat;
+			}
+
+			// 纵向：刹车优先于驱动；刹车/滚阻都不越零（含重力）；驱动按法向力分配
+			double brake = s.kind().brakeable ? cmd.brake() : 0.0;
+			double drive = 0, brk = 0, rr = 0;
+			if (brake > 0) {
+				double stopLong = -me * (vl * ko + gl + (hold ? kp * holdOffset.dot(fP) : 0));
+				brk = WheelTuning.clamp(stopLong, -brake * grip, brake * grip);
+			} else if (driveActive(s) && drivenLoad > 0) {
+				double err = WheelTuning.clamp((cmd.driveSpeed() - vl) / WheelTuning.DRIVE_BAND, -1, 1);
+				drive = mass * cmd.driveAccel() * err * load / drivenLoad;
+			} else if (Math.abs(vl) > 0.05) {
+				rr = -Math.signum(vl) * Math.min(WheelTuning.ROLLING * load, me * Math.abs(vl) * ko);
+			}
+			double lon = drive + brk + rr;
+			double want = Math.abs(drive) + Math.abs(brk);
+			demand += want;
+			double mag = Math.hypot(lon, lat);
+			double scale = 1.0;
+			if (mag > grip && mag > 0) {
+				scale = grip / mag;
+				lon *= scale;
+				lat *= scale;
+				saturated++;
+			}
+			deliver += want * scale;
+
+			WheelVec fn = nrm.mul(load);
+			WheelVec ft = fP.mul(lon).add(sP.mul(lat));
+			WheelVec r = c.point().sub(b.com());
+			double height = Math.max(0.0, -r.dot(up));
+			WheelVec lifted = r.addScaled(up, WheelTuning.ROLL_LIFT * height);
+			force = force.add(fn).add(ft);
+			torque = torque.add(r.cross(fn)).add(lifted.cross(ft));
+		}
+		if (!force.finite() || !torque.finite()) return WheelStepResult.empty(n);
+		return new WheelStepResult(force, torque, x, spring, steer, roll, contacts, saturated, demand, deliver);
+	}
+
+	private static boolean driveActive(WheelSpec s) {
+		WheelCommand cmd = s.cmd();
+		return cmd.driving() && !(s.kind().brakeable && cmd.brake() > 0);
+	}
+
+	/**
+	 * 哪些轮子转向：前/尾起落架按种类；标准车轮只转前 40% 轴距内的（与 VW-0 相同）。
+	 */
+	private boolean[] steerableMask(WheelSpec[] specs, boolean[] bearing) {
+		int n = specs.length;
+		boolean[] m = new boolean[n];
+		double rear = Double.POSITIVE_INFINITY, front = Double.NEGATIVE_INFINITY;
+		for (int i = 0; i < n; i++) {
+			if (!bearing[i] || specs[i].kind() != WheelKind.STANDARD) continue;
+			rear = Math.min(rear, longs[i]);
+			front = Math.max(front, longs[i]);
+		}
+		double base = front - rear;
+		for (int i = 0; i < n; i++) {
+			if (!bearing[i]) continue;
+			WheelKind k = specs[i].kind();
+			if (k == WheelKind.STANDARD) {
+				m[i] = base >= 0.75 && longs[i] - rear >= 0.6 * base;
+			} else {
+				m[i] = k.steerable;
+			}
+		}
+		return m;
+	}
+
+	private static double slew(double from, double to, double maxStep) {
+		double d = to - from;
+		return Math.abs(d) <= maxStep ? to : from + Math.copySign(maxStep, d);
+	}
+
+	/** 同种类、同轴另一侧最近的接地轮子（防倾杆）；没有返回 −1。 */
+	private int partner(WheelSpec[] specs, int i, int n, boolean[] on) {
+		int best = -1;
+		double bestD = 0.6;
+		for (int j = 0; j < n; j++) {
+			if (j == i || !on[j] || specs[j].kind() != specs[i].kind() || lats[i] * lats[j] >= 0) continue;
+			double d = Math.abs(longs[i] - longs[j]);
+			if (d < bestD) {
+				bestD = d;
+				best = j;
+			}
+		}
+		return best;
+	}
+
+	private void ensureLoads(WheelSpec[] specs, boolean[] bearing, WheelVec comShip, WheelVec fwd, WheelVec right,
+			double mass) {
+		int n = specs.length;
+		long key = 1469598103934665603L ^ n;
+		double[] lo = new double[n], la = new double[n];
+		int m = 0;
+		for (int i = 0; i < n; i++) {
+			WheelVec r = specs[i].anchorShip().sub(comShip);
+			lo[i] = r.dot(fwd);
+			la[i] = r.dot(right);
+			key = key * 1099511628211L ^ specs[i].key();
+			if (bearing[i]) {
+				m++;
+				key = key * 31 + 7;
+			}
+		}
+		// 质心或质量变化超过 5 cm / 2% 才重算
+		key = key * 31 + Math.round(comShip.x * 20) * 1_000_003L + Math.round(comShip.y * 20) * 7919L + Math.round(comShip.z * 20);
+		key = key * 31 + Math.round(Math.log(Math.max(1.0, mass)) * 50);
+		longs = lo;
+		lats = la;
+		if (key == loadKey && staticLoads.length == n) return;
+		loadKey = key;
+		double[] sl = new double[m], sa = new double[m];
+		for (int i = 0, k = 0; i < n; i++) {
+			if (!bearing[i]) continue;
+			sl[k] = lo[i];
+			sa[k++] = la[i];
+		}
+		double[] w = WheelLoadSplit.split(sl, sa, mass * WheelTuning.G);
+		staticLoads = new double[n];
+		for (int i = 0, k = 0; i < n; i++) if (bearing[i]) staticLoads[i] = w[k++];
+	}
+
+	/** 诊断/仿真用：当前各轮静载（N）。 */
+	public double[] staticLoads() { return staticLoads.clone(); }
+}

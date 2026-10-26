@@ -23,6 +23,15 @@ public final class IrSeekerSpec {
     /** 舰载红外/雷达双模防空（portableantiairmissile_2）：作用距离更远、抗干扰更好，雷达只负责中制导把光轴带过去。 */
     public static final IrSeekerSpec DUAL=new IrSeekerSpec(10,3,45,2.0,2400,.30,.45,6,.25,12);
 
+    /**
+     * IR-1: line-of-sight rates grow with the missile's speed; under /radarmissile speed k (world default 2.5 since 10-25) the head
+     * tracks k times faster, so the endgame does not drop into MEMORY. k <= 1 keeps the authored spec.
+     */
+    public IrSeekerSpec trackScaled(double k){
+        if(!(k>1.0)||!Double.isFinite(k))return this;
+        return new IrSeekerSpec(searchHalfDeg,gateHalfDeg,gimbalDeg,trackRateDegPerTick*k,range,frontAspect,ccm,fuseRadius,lockApparent,memoryTicks);
+    }
+
     /** 按弹种选导引头：双模弹 DUAL，其余按弹体。 */
     public static IrSeekerSpec forMissile(com.yourname.radaraddon.guidance.aam.AamKind kind,String className,boolean manpads){
         if(kind==com.yourname.radaraddon.guidance.aam.AamKind.AA_IR_RADAR)return DUAL;

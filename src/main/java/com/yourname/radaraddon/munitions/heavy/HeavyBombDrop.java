@@ -48,7 +48,8 @@ public final class HeavyBombDrop {
         emptyRack(level, rackPos, pd);
     }
 
-    /** Back to radaraddon:rack with the same facing; the rack's Forge data (tune, nudge) stays. */
+    /** Back to radaraddon:rack with the same facing. The plain rack has no BE, so the merge below is a no-op; the wrench tune survives
+     *  anyway (RackTune keeps it in RackTuneStorage by position). */
     static void emptyRack(Level level, BlockPos pos, CompoundTag forgeData) {
         BlockState from = level.getBlockState(pos);
         BlockState to = MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState();

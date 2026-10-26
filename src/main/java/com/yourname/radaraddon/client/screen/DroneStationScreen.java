@@ -360,6 +360,13 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 			g.drawString(this.font, "NO AESA  需 radaraddon:aesa_array", mapX + 6, mapY + 6,
 					RadarGuiTheme.C_MUTED, false);
 		}
+		Vec3 mapHit = mapView.screenToWorld(mx, my, mapX, mapY, mapW, mapH);
+		if (mapHit != null && mapH > 48) {
+			String elevation = WorldMapApi.elevationAt(Mth.floor(mapHit.x), Mth.floor(mapHit.z));
+			g.fill(mapX + 3, mapY + mapH - 15, mapX + mapW - 3, mapY + mapH - 2, 0xCF101B26);
+			g.drawString(font, font.plainSubstrByWidth(elevation, Math.max(0, mapW - 12)),
+					mapX + 6, mapY + mapH - 12, RadarGuiTheme.C_MUTED, false);
+		}
 	}
 
 	@Override
@@ -481,7 +488,7 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 			Vec3 at = orderPoint(hit);
 			if (at == null) return true;
 			eoFocus = false;
-			hint(String.format("盘旋 %.0f,%.0f", at.x, at.z));
+			hint(orderHint(String.format("盘旋 %.0f,%.0f", at.x, at.z), at));
 			RadarAddonNetwork.INSTANCE.sendToServer(
 					new WingmanTacticalClickPacket(menu.getBlockPos(), at.x, at.y, at.z, false));
 			return true;
@@ -509,13 +516,13 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 		if (at == null) return true;
 		if (hasShiftDown()) {
 			eoFocus = false;
-			hint(String.format("前出 %.0f,%.0f", at.x, at.z));
+			hint(orderHint(String.format("前出 %.0f,%.0f", at.x, at.z), at));
 			RadarAddonNetwork.INSTANCE.sendToServer(
 					new WingmanTacticalClickPacket(menu.getBlockPos(), at.x, at.y, at.z, true));
 			return true;
 		}
 		eoFocus = false;
-		hint(String.format("前往 %.0f,%.0f", at.x, at.z));
+		hint(orderHint(String.format("前往 %.0f,%.0f", at.x, at.z), at));
 		RadarAddonNetwork.INSTANCE.sendToServer(SetGpsAimPacket.point(menu.getBlockPos(), at));
 		return true;
 	}
@@ -566,9 +573,21 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 		if (hit == null) return null;
 		double y = cmdAlt();
 		if (Double.isNaN(y)) {
-			y = WorldMapApi.heightAt(Mth.floor(hit.x), Mth.floor(hit.z)) + 12.0;
+			int wx = Mth.floor(hit.x), wz = Mth.floor(hit.z);
+			if (!WorldMapApi.heightKnownAt(wx, wz)) {
+				hint("地高未知，请填写飞行高度");
+				return null;
+			}
+			y = WorldMapApi.heightAt(wx, wz) + 12.0;
 		}
 		return new Vec3(hit.x, y, hit.z);
+	}
+
+	private String orderHint(String message, Vec3 point) {
+		if (!Double.isNaN(cmdAlt())) return message;
+		int quality = WorldMapApi.qualityAt(Mth.floor(point.x), Mth.floor(point.z));
+		return quality == 2 ? message + " · 预测地高，请留足余量"
+				: quality < 4 ? message + " · 参考地高" : message;
 	}
 
 	private void layoutMap() {

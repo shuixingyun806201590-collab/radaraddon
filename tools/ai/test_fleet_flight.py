@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parents[2]
 SRC=ROOT/'src/main/java/com/yourname/radaraddon'
 tree=ast.parse((ROOT/'tools/ai/probe_flight_kernel.py').read_text(encoding='utf-8'))
 names=next(ast.literal_eval(n.value) for n in ast.walk(tree) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='names' for t in n.targets))
-names += ['MissileFlightProfile.java','fleet/FleetRound.java','fleet/S25OPhysics.java','fleet/FleetLaunchCourse.java','fleet/FleetAimCommand.java','fleet/SpikeAttackPath.java','guidance/SurfacePass.java','guidance/SurfacePassSnap.java','fleet/FleetTerrainCourse.java','fleet/FleetTerrainSampler.java','fleet/FleetTerrainResult.java','guidance/ProportionalNav.java','guidance/ProportionalNavCmd.java']
+names += ['MissileFlightProfile.java','fleet/FleetRound.java','fleet/FleetRackKinds.java','fleet/S25OPhysics.java','fleet/FleetLaunchCourse.java','fleet/FleetAimCommand.java','fleet/SpikeAttackPath.java','guidance/SurfacePass.java','guidance/SurfacePassSnap.java','fleet/FleetTerrainCourse.java','fleet/FleetTerrainSampler.java','fleet/FleetTerrainResult.java','guidance/ProportionalNav.java','guidance/ProportionalNavCmd.java']
 STUBS={
  "com/yourname/radaraddon/fleet/Kh38Mount.java":"package com.yourname.radaraddon.fleet;public class Kh38Mount{public static final double HALF_LENGTH=2.1;}",
  'org/jetbrains/annotations/Nullable.java':'package org.jetbrains.annotations; public @interface Nullable {}',

@@ -37,7 +37,8 @@ public final class BombAero {
     /** Drag class of a bomb on this flight model; null for anything else. */
     public static BombDrag drag(Entity e) {
         if (e instanceof Jdam1tansheEntity || e instanceof Jdam2TansheEntity || e instanceof EarthpenetratorbombtansheEntity
-                || e instanceof NuclearbombtansheEntity) return BombDrag.LOW;
+                || e instanceof NuclearbombtansheEntity
+                || e instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombEntity) return BombDrag.LOW; // HB-2: was missing (no drag at all)
         if (e instanceof HighresistancebombtansheEntity) return BombDrag.HIGH;
         if (e instanceof BombtansheEntity || e instanceof MediumBombtansheEntity || e instanceof LittlebombEntity
                 || e instanceof Littlebomb2Entity || e instanceof ClusterbombtansheEntity || e instanceof FireBombtansheEntity
@@ -47,7 +48,8 @@ public final class BombAero {
 
     /** Tail-kit guided: their guidance writes a velocity, which becomes a fin-limited turn. */
     public static boolean guided(Entity e) {
-        return e instanceof Jdam1tansheEntity || e instanceof Jdam2TansheEntity || e instanceof EarthpenetratorbombtansheEntity;
+        return e instanceof Jdam1tansheEntity || e instanceof Jdam2TansheEntity || e instanceof EarthpenetratorbombtansheEntity
+                || e instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombEntity h && h.kind().guided; // GBU-57
     }
 
     /**

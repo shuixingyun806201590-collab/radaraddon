@@ -41,6 +41,8 @@ public enum FleetLauncherKind {
  FleetLauncherKind(String id,FleetRound r,int cells,int open){this.id=id;round=r;this.cells=cells;openTicks=open;}
  public boolean sam(){return round.sam();}
  public boolean coldSam(){return sam()&&!id.startsWith("patriot");}
+ /** Delayed launch handed to the FCR by the exact projectile (SamRadarLink), never by searching near the rack: land SAMs and SM-6 (FCR-W1). */
+ public boolean exactHandoff(){return sam()||round==FleetRound.SM6;}
  public boolean ejectsCap(){return this==ONIKS_TUBE||this==ONIKS_TWIN;}
  public boolean standardRack(){return round.newRackRound()||round.meshModel()||this==HARPOON_RACK||this==MK62_RACK||this==KH38MT_RACK;}
  public static FleetLauncherKind ordinaryRack(FleetRound r){if(r==FleetRound.S25O)return null;for(var k:values())if(k.standardRack()&&k.round==r)return k;return null;}

@@ -16,7 +16,6 @@ import java.lang.reflect.Method;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -52,6 +51,9 @@ public final class AiFarKeep {
 	private static final ConcurrentHashMap<Long, double[]> LAST = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, ChunkPos> TICKETS = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Integer> DIM = new ConcurrentHashMap<>();
+	/** Hulls our own pilots flew lately (game tick of the last touch); see owned(). */
+	private static final ConcurrentHashMap<Long, Long> CLAIMED = new ConcurrentHashMap<>();
+	static final long CLAIM_TICKS = 200;
 	/**
 	 * Physics terrain (10-25: AI aircraft slowed or stopped at the edge of loaded chunks). VS only loads terrain for chunks that are a
 	 * key of the ticket map, and the follow / lead tickets above key only their centre chunk: one radius-1 ticket per chunk from
@@ -101,7 +103,7 @@ public final class AiFarKeep {
 			long id = idObj instanceof Number n ? n.longValue() : 0L;
 			if (id == 0L) return false;
 			String name = "";
-			String type = "";
+			String team = "";
 			try {
 				Method aiNet = be.getClass().getMethod("aiNetwork");
 				Object opt = aiNet.invoke(be);
@@ -113,12 +115,10 @@ public final class AiFarKeep {
 							.getField("AI_INFO").get(null);
 					Object bb = attached.getClass().getMethod("get", addrClz).invoke(attached, addr);
 					if (bb != null) {
-						Field nf = bb.getClass().getField("name");
-						Field tf = bb.getClass().getField("type");
-						Object nv = nf.get(bb);
-						Object tv = tf.get(bb);
+						Object nv = bb.getClass().getField("name").get(bb);
+						Object tv = bb.getClass().getField("team").get(bb);
 						name = nv == null ? "" : String.valueOf(nv);
-						type = tv == null ? "" : String.valueOf(tv);
+						team = tv == null ? "" : String.valueOf(tv);
 					}
 				}
 			} catch (Throwable ignored) {
@@ -128,7 +128,9 @@ public final class AiFarKeep {
 			com.yourname.radaraddon.campaign.AcePilot.note(lvl, id, name); // a /cai-spawned ace (FV-80) flies the ace figures too
 			AiContraptions.ensure(lvl, id, name); // moving parts the TAOV blueprint cannot hold (FV-80 control surfaces)
 			boolean campaign = lvl instanceof ServerLevel csl && com.yourname.radaraddon.campaign.CampaignBodies.member(csl, id);
-			if (!campaign && !isAir(name, type) && !isMissileShip(name)) {
+			// SP-1 (user 10-26 "你不删我的怪我也不删你的怪"): only our own hulls get the long expire range and no-player reset. The name match
+			// that used to cover every TAOV aircraft made TAOV's wild AI immortal: they piled up to its 12-AI cap and natural spawning stopped.
+			if (!campaign && !owned(id, team, lvl)) {
 				return false;
 			}
 			apply(be);
@@ -159,7 +161,16 @@ public final class AiFarKeep {
 		}
 	}
 
+	/** A hull one of our own systems flies (tactical / ground-attack / helicopter AI, bench): keeps it from TAOV's expiry. */
 	public static void touch(ServerLevel sl, Object ship, long myId, net.minecraft.core.BlockPos brainPos) {
+		touch(sl, ship, myId, brainPos, true);
+	}
+
+	/**
+	 * ours=false (the legacy fighter brain and missile-ship brain inside TAOV's own aircraft): chunk tickets only; the hull keeps TAOV's
+	 * own lifecycle unless it is a campaign unit (SP-1).
+	 */
+	public static void touch(ServerLevel sl, Object ship, long myId, net.minecraft.core.BlockPos brainPos, boolean ours) {
 		if (sl == null || myId == 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
 		if (pos == null && brainPos != null) {
@@ -167,7 +178,20 @@ public final class AiFarKeep {
 		}
 		if (pos == null) return;
 		pulse(sl, myId, pos.x, pos.y, pos.z);
-		bumpManagers(ship);
+		if (ours) {
+			if (CLAIMED.size() > 4096) CLAIMED.clear();
+			CLAIMED.put(myId, sl.getGameTime());
+		}
+		if (ours || com.yourname.radaraddon.campaign.CampaignBodies.member(sl, myId)) bumpManagers(ship);
+	}
+
+	/** Ours: a raid / strike / bench team tag, an arena side, or touched by one of our pilots in the last CLAIM_TICKS. */
+	static boolean owned(long id, String team, Object lvl) {
+		if (team != null && (team.equals(com.yourname.radaraddon.strike.BomberRaidOps.TEAM)
+				|| team.equals(com.yourname.radaraddon.strike.StrikeInterceptOps.TEAM) || team.startsWith("bench_"))) return true;
+		if (com.yourname.radaraddon.arena.ArenaTeamRegistry.sideOfShipRaw(id) != com.yourname.radaraddon.arena.ArenaSide.NONE) return true;
+		Long at = CLAIMED.get(id);
+		return at != null && lvl instanceof ServerLevel sl && sl.getGameTime() - at <= CLAIM_TICKS;
 	}
 
 	public static void pulse(ServerLevel sl, long shipId, double x, double y, double z) {
@@ -281,19 +305,6 @@ public final class AiFarKeep {
 			} catch (Throwable ignored) {
 			}
 		}
-	}
-
-	private static boolean isAir(String name, String type) {
-		String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
-		String t = type == null ? "" : type.toLowerCase(Locale.ROOT);
-		if (t.contains("aircraft")) return true;
-		return n.contains("noxes") || n.contains("fox") || n.contains("bvr")
-				|| n.contains("il-28") || n.contains("il28") || n.contains("ye28")
-				|| n.contains("rseji") || n.contains("rseaji") || n.contains("heli");
-	}
-
-	private static boolean isMissileShip(String name) {
-		return com.yourname.radaraddon.deadlystrike.DsMissileShipAirframe.named(name);
 	}
 
 	private static void apply(Object be) {

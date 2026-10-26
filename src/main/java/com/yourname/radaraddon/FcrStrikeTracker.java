@@ -249,6 +249,16 @@ public final class FcrStrikeTracker {
                 pack(p, remain, true, (byte) -1, -1f, -1f, -1f, progress));
     }
 
+    /** Rounds from this rack the FCR still follows (not yet settled hit / miss): the heavy-SAM panel's "在飞" count. */
+    public static int inFlight(ServerLevel sl, BlockPos rackPos) {
+        if (PENDING.isEmpty() || sl == null || rackPos == null) return 0;
+        int n = 0;
+        for (Pending p : PENDING.values()) {
+            if (p != null && p.level == sl && rackPos.equals(p.rackPos)) n++;
+        }
+        return n;
+    }
+
     public static Set<Integer> activeMunitionIds() {
         if (PENDING.isEmpty()) return Set.of();
         Set<Integer> ids = new HashSet<>();

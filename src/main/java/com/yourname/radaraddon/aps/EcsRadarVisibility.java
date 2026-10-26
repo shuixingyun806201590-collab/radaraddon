@@ -13,6 +13,14 @@ public final class EcsRadarVisibility {
     private EcsRadarVisibility() {}
 
     public static boolean detects(ScanContext ctx, Vec3 target) {
+        return detects(ctx, target, Long.MIN_VALUE);
+    }
+
+    /**
+     * ECS-2 air platforms: the measured point is on a VS ship, so that ship's own hull is the echo, not an obstacle.
+     * @param targetShip ship id excluded from the occlusion ray, or {@code Long.MIN_VALUE} for none
+     */
+    public static boolean detects(ScanContext ctx, Vec3 target, long targetShip) {
         if (ctx == null || !EcsRadarMemory.finite(target) || !ctx.inRange(target)
                 || !ctx.targetVisible(target) || !ctx.inSector(target)) return false;
         Vec3 ray = target.subtract(ctx.origin);
@@ -21,8 +29,11 @@ public final class EcsRadarVisibility {
         Vec3 start = ctx.origin.add(ray.normalize().scale(.6));
         if (!loadedPath(ctx.level, start, target)) return false;
         ArrayList<WorldShipRayTarget> ships = new ArrayList<>();
-        for (Object ship : VsPhysics.rayShips(ctx.level, start, target))
-            ships.add(new WorldShipRayTarget(ship, VsPhysics.shipId(ship), VsPhysics.worldBounds(ship)));
+        for (Object ship : VsPhysics.rayShips(ctx.level, start, target)) {
+            long id = VsPhysics.shipId(ship);
+            if (id == targetShip) continue;
+            ships.add(new WorldShipRayTarget(ship, id, VsPhysics.worldBounds(ship)));
+        }
         WorldShipRayCheck hit = WorldShipRayClip.clipMunition(ctx.level, start, target, Long.MIN_VALUE, ships);
         if (!hit.complete() || !hit.hit().miss()) return false;
         return SensorRf.detect(ctx.level, ctx.origin, target, SensorRf.lambdaGhz(ctx.freqGhz));

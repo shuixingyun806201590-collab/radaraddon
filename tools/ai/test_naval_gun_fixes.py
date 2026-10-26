@@ -325,6 +325,10 @@ for _m in ('NavalPowderChargeBlock', 'NavalApShellBlock', 'NavalHeShellBlock', '
            'NavalLandingPodBlock', 'NavalApShotBlock'):
     IDS_STUBS['com/yourname/radaraddon/munitions/big_cannon/%s.java' % _m] = \
         'package com.yourname.radaraddon.munitions.big_cannon; public class %s extends net.minecraft.world.level.block.Block {}' % _m
+# NG-N1: isNavalProjectile is type based now; the three projectile types only need to exist.
+for _m in ('NavalFuzedShellProjectile', 'NavalApShotProjectile', 'NavalLandingPodProjectile'):
+    IDS_STUBS['com/yourname/radaraddon/munitions/big_cannon/%s.java' % _m] = \
+        'package com.yourname.radaraddon.munitions.big_cannon; public abstract class %s extends net.minecraft.world.entity.Entity {}' % _m
 
 IDS_HARNESS = r'''
 package com.yourname.radaraddon.cannon.naval;

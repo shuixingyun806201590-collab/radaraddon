@@ -55,7 +55,11 @@ public class SetAirborneModePacket {
         }
     }
 
-    /** 1.5.0beta 只传方位。这里仍带俯仰，但模式改成一个字节，拖雷达图不会再把方块 Y 当成字符串长度。 */
+    /**
+     * 1.5.0beta 只传方位。这里仍带俯仰，但模式改成一个字节，拖雷达图不会再把方块 Y 当成字符串长度。
+     * 协议 367（AR-1）：6/7 = 光电头瞄开/关；8 = 扫描空域，scrScanAngle/scrScanEl 当方位半宽/俯仰半高。
+     * 协议 369（VW-1）：9 = 起落架手柄切换（本雷达所在船，见 HudGearLever），两个 float 忽略。
+     */
     private static int modeCode(String mode) {
         if (mode == null) return -1;
         return switch (mode) {
@@ -65,6 +69,10 @@ public class SetAirborneModePacket {
             case "HMS" -> 3;
             case "SCAN_AUTO" -> 4;
             case "SCAN_MAN" -> 5;
+            case "EO_AIM_ON" -> 6;
+            case "EO_AIM_OFF" -> 7;
+            case "VOL" -> 8;
+            case "GEAR" -> 9;
             default -> -1;
         };
     }
@@ -77,6 +85,10 @@ public class SetAirborneModePacket {
             case 3 -> "HMS";
             case 4 -> "SCAN_AUTO";
             case 5 -> "SCAN_MAN";
+            case 6 -> "EO_AIM_ON";
+            case 7 -> "EO_AIM_OFF";
+            case 8 -> "VOL";
+            case 9 -> "GEAR";
             default -> "";
         };
     }
@@ -109,9 +121,28 @@ public class SetAirborneModePacket {
                         radar.setScanAuto("SCAN_AUTO".equals(pkt.mode), sl);
                         return;
                     }
+                    if ("EO_AIM_ON".equals(pkt.mode) || "EO_AIM_OFF".equals(pkt.mode)) {
+                        radar.setEoAim("EO_AIM_ON".equals(pkt.mode), sl, sender);
+                        return;
+                    }
+                    if ("GEAR".equals(pkt.mode)) {
+                        com.yourname.radaraddon.vehicle.wheel.HudGearLever.toggle(sender, radar);
+                        return;
+                    }
+                    if ("VOL".equals(pkt.mode)) {
+                        if (Float.isFinite(pkt.scrScanAngle) && Float.isFinite(pkt.scrScanEl)) {
+                            radar.setScanVolume(pkt.scrScanAngle, pkt.scrScanEl, sl);
+                        }
+                        return;
+                    }
+                    if (!Float.isFinite(pkt.scrScanAngle) || !Float.isFinite(pkt.scrScanEl)) return;
                     AirborneRadarBlockEntity.AirborneMode m = AirborneRadarBlockEntity.AirborneMode.parse(pkt.mode);
                     radar.setMode(m, sl);
-                    radar.setScrScan(pkt.scrScanAngle, pkt.scrScanEl, sl);
+                    // Mode buttons resend the current centre; only a real slew marks the centre as the player's.
+                    boolean slewed = Math.abs(com.yourname.radaraddon.radar.ScanContext.normalizeAngle(
+                            pkt.scrScanAngle - radar.getScrScanAngle())) > 0.05
+                            || Math.abs(pkt.scrScanEl - radar.getScrScanEl()) > 0.05f;
+                    if (slewed) radar.setScrScan(pkt.scrScanAngle, pkt.scrScanEl, sl);
                     if (!pkt.quiet) {
                         sender.sendSystemMessage(Component.literal("§a机载雷达已切换至 " + m.name() + " 模式"));
                     }

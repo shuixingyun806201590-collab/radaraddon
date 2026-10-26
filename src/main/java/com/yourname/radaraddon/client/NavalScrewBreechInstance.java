@@ -7,6 +7,7 @@ import com.jozufozu.flywheel.core.materials.oriented.OrientedData;
 import com.mojang.math.Axis;
 import com.simibubi.create.content.kinetics.base.HalfShaftInstance;
 import com.simibubi.create.foundation.utility.AnimationTickHolder;
+import com.yourname.radaraddon.cannon.naval.NavalRecoilAnim;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.joml.Quaternionf;
@@ -42,9 +43,11 @@ public class NavalScrewBreechInstance extends HalfShaftInstance<ScrewBreechBlock
 		if (this.screwLock == null || this.facing == null) {
 			return;
 		}
+		// NG-D3：开闩先转（断隔螺纹解锁）再沿轴退出；关闩倒放。只动渲染，不改模型文件。
 		float offset = this.breech.getRenderedBlockOffset(AnimationTickHolder.getPartialTicks());
-		float nudge = offset * 0.25f;
-		float angle = offset * (this.facing.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 360.0f : -360.0f);
+		float nudge = (float) NavalRecoilAnim.breechWithdraw(offset);
+		float angle = (float) NavalRecoilAnim.breechAngle(offset)
+				* (this.facing.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1.0f : -1.0f);
 		Vector3f axis = this.facing.step();
 		Vector3f shift = new Vector3f(axis).mul(nudge);
 		Quaternionf rot = Axis.of(axis).rotationDegrees(angle);

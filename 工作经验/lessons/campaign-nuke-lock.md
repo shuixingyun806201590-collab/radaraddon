@@ -1,0 +1,21 @@
+# 核弹打战役节点：原地修复，重型武器锁 3 小时
+
+- 状态：已改（NK-1），源码契约过；游戏内待验
+- 适用范围：`campaign/CampaignNuke|CampaignRuntime|CampaignNode|CampaignSavedData`；2026-10-26
+- 检索词：`nuked` `heavyLockUntil` `LOCK_TICKS` `ruins` `ruinUntil` `repairComponents` `scuttle`
+- 来源：用户 10-26 “玩家使用核弹炸了后3个小时内节点重型武器比如PAC恢复不了 但道尔和猎豹这种还是可以修复”
+
+## 原来
+核心 300 格内节点全毁并标 `nuked`：不就地修复、不成据点，随后整体换址重建；600 格核污染区永久禁止修复/建点/开据点。
+
+## 现在
+- `CampaignNuke.strike` 改为给节点设 `heavyLockUntil = clock + LOCK_TICKS`（3 h 战役时钟），节点留在原地；`holds()` 期间 `updateNode` 不 scuttle、不判失守（不换址、不开据点）。
+- `repairComponents`：只有 `heavy()`（PAC-2/PAC-3/ASM）在锁定期或污染区内跳过；雷达对任何类型的被核节点都补（原来只补 PAC/岸防）；道尔、猎豹、T-72、近防、指挥、补给照常按 component/vehicle_recovery 补。
+- 污染区带到期时刻 `ruinUntil`（存档键 `until`，旧档读档起算 3 h），`prune()` 每秒清理。
+- 据点被核打仍按原规则毁掉（`destroyByNuke` + 其节点 `nuked`）。
+
+## 注意
+战役时钟只在有玩家在线、未暂停时走，“3 小时”是在线游戏时间。节点在锁定期全毁也不会开据点；到期后若仍全毁按常规失守。
+
+## 验证
+`python tools/ai/test_campaign_nuke.py`（30 项）及 component_repair/capture/vehicles/nuke_mission/ciws。游戏内：核打 PAC 节点 → 15 分钟后雷达等轻型件回来、10 分钟后道尔/猎豹回来，3 小时内 PAC 不回；3 小时后污染区消失、PAC 补回。

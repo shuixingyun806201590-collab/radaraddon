@@ -38,7 +38,7 @@ public final class CampaignVehicles {
     static final double TOR_LAUNCH_Y = 5.8, TOR_LAUNCH_SPEED = .9;
 
     public static boolean vehicle(CampaignKind k) {
-        return k == CampaignKind.TOR || k == CampaignKind.GEPARD || k == CampaignKind.T72;
+        return k == CampaignKind.TOR || k == CampaignKind.GEPARD || k == CampaignKind.T72 || k == CampaignKind.SMERCH;
     }
 
     /** Parked heading, fixed per unit (CampaignBases.state must return the same state every time). */
@@ -118,7 +118,7 @@ public final class CampaignVehicles {
 
     /** Salvage from a mined wreck: emerald cheques (9 per stack item), never the vehicle itself. */
     static int salvage(CampaignKind k, double base) {
-        return (int) Math.round(base * (k == CampaignKind.TOR ? 2 : k == CampaignKind.GEPARD ? 1.5 : 1));
+        return (int) Math.round(base * (k == CampaignKind.SMERCH ? 2.5 : k == CampaignKind.TOR ? 2 : k == CampaignKind.GEPARD ? 1.5 : 1));
     }
 
     /** Tor fire control, once per second from CampaignBases.tick (the node radar is up). */

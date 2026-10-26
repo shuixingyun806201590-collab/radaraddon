@@ -171,6 +171,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.HeliRotorGeoRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.ENGINE_TELEGRAPH_ENTITY.get(),
                 com.yourname.radaraddon.client.EngineTelegraphGeoRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.LANDING_GEAR_BE.get(),
+                com.yourname.radaraddon.client.LandingGearRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.AESA_ARRAY_ENTITY.get(),
                 com.yourname.radaraddon.client.AesaArrayGeoRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.STEERING_GEAR_ENTITY.get(),

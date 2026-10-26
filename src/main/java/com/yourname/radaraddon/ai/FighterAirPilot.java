@@ -110,8 +110,14 @@ public final class FighterAirPilot {
 	public static final double FOX2_MIN = 85.0;
 	public static final double FOX2_PREF = 450.0;
 	public static final double FOX2_MAX = 800.0;
-	public static final double FOX2_PASS_OUT = 800.0;
 	public static final int FOX2_PER_PASS = 2;
+	/**
+	 * GUN-1 (user 10-26 "近距离不会使用机炮"): inside the nose gun's reach the fighter turns in and shoots instead of running.
+	 * Below GUN_BREAK it still breaks off (collision); an IR pass extends only to FOX2_PREF (was 800 m) before re-engaging.
+	 */
+	public static final double GUN_BREAK = 25.0;
+	/** Default program (no graph): closing with the target inside ~45° of the nose presses in to guns instead of extending at EXTEND_IN. */
+	public static final double GUN_PRESS_NOSE = 0.7;
 	/** 通场约 18°（与 BvrShotWindow 同），狗斗再严一点。 */
 	public static final double FOX2_NOSE = 0.95;
 	public static final double FOX2_NOSE_NEAR = 0.96;
@@ -331,7 +337,7 @@ public final class FighterAirPilot {
 		}
 		tickCounter++;
 		if (tickCounter % 20 == 0) {
-			AiFarKeep.touch(sl, ship, myId, worldPosition);
+			AiFarKeep.touch(sl, ship, myId, worldPosition, false); // a TAOV aircraft: tickets only, TAOV's own lifecycle (SP-1)
 		}
 		if (!noseGunPulse) {
 			noseGun.rest();
@@ -374,6 +380,12 @@ public final class FighterAirPilot {
 		}
 		refreshAim(sl);
 		weaponsVirtual(virtual);
+		if (!virtual && !mountedGuns(sl, ship)) {
+			// GUN-1: a campaign hull keeps its physical missiles, but with no mount DsMountedGuns can drive (noxes' CBC fixed gun)
+			// it fires the spawned CBC AP+flak rounds non-campaign aircraft use instead of never firing.
+			noseGun.virtual(true);
+			tailGun.virtual(true);
+		}
 		refreshGraph(sl, worldPosition, myId);
         if (!legacyWeapons) refreshPhysicalStock(sl, myId);
 		if (graphHeli) {
@@ -389,7 +401,9 @@ public final class FighterAirPilot {
 		refreshGate(sl, worldPosition);
 		noteClosure(sl, worldPosition);
 		boolean gun = false;
-		if (roundsLeft <= 0) {
+		// GUN-1: out of missiles is not out of rounds - a dry fighter still guns a target inside nose-gun reach.
+		if (roundsLeft <= 0 && (phase == FighterAirPhase.NOTCH || targetShipId == 0L
+				|| horiz(sl, worldPosition) > AiNoseGun.FIRE_HORIZ)) {
 			phase = FighterAirPhase.DRY;
 			move = FighterManeuver.SEPARATE;
 		} else if (phase != FighterAirPhase.NOTCH && targetShipId != 0L) {
@@ -401,7 +415,7 @@ public final class FighterAirPilot {
 				farArm = 0;
 				lockTicks = 0;
 			}
-			if (h <= GUN_RANGE) {
+			if (h <= AiNoseGun.FIRE_HORIZ) {
 				gun = true;
 				extendLeft = 0;
 				tailExtend = false;
@@ -444,7 +458,7 @@ public final class FighterAirPilot {
 				if (!tailExtend && tailLeft <= 0) {
 					if (extendLeft > 0) {
 						if (h >= EXTEND_OUT) extendLeft = 0;
-					} else if (h < EXTEND_IN) {
+					} else if (h < EXTEND_IN && horizNose(ship, own) < GUN_PRESS_NOSE) {
 						extendLeft = 1;
 						phase = FighterAirPhase.COMMIT;
 						lockTicks = 0;
@@ -508,6 +522,11 @@ public final class FighterAirPilot {
 		} else if (graphFox2) {
 			tickFox2(sl, worldPosition, myId);
 		}
+		if (gun && !graphDriven && ship != null && phase != FighterAirPhase.NOTCH
+				&& horiz(sl, worldPosition) >= GUN_BREAK) {
+			// GUN-1: STRAFE flies 55° off the bearing for RCWS turrets; the nose gun needs the nose on the target (graph FIRE_GUN's BFM).
+			gunToward(sl, ship, worldPosition);
+		}
 		drive(sl, ship, worldPosition);
 		if (graphDriven && graphKind == DsIntentKind.RTB) {
 			com.yourname.radaraddon.deadlystrike.DsRtbWhy.note(sl, myId, ship, roundsLeft, graphBvr ? "bvr" : graphFox2 ? "fox2" : "air");
@@ -531,7 +550,7 @@ public final class FighterAirPilot {
 			if ((tickCounter & 3) == 0) pulse(sl, worldPosition, myId);
 			return;
 		}
-		if (roundsLeft <= 0) {
+		if (roundsLeft <= 0 && !gun) {
 			TacticalOrder dry = TacticalWing.assess(sl, myId, roundsLeft, lastHoriz);
 			if (dry == TacticalOrder.DISENGAGE || dry == TacticalOrder.REGROUP) {
 				TacticalWing.release(sl, myId);
@@ -554,6 +573,11 @@ public final class FighterAirPilot {
 			if (tickCounter % 10 == 0) {
 				AABB yard = ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship);
 				AiGunStrafe.fire(sl, yard, new Vec3(tx, ty, tz));
+			}
+			// GUN-1: the strafe above drives RCWS stations only; the nose gun (noxes etc.) fires through the same gate as graph pilots.
+			if (ship != null && targetShipId != 0L) {
+				double gh = horiz(sl, worldPosition);
+				if (gh <= AiNoseGun.FIRE_HORIZ) pulseNoseGun(sl, ship, myId, AiNoseGun.fireDot(gh));
 			}
 			if ((tickCounter & 3) == 0) pulse(sl, worldPosition, myId);
 			return;
@@ -1637,6 +1661,22 @@ public final class FighterAirPilot {
 		legacyWeapons = on;
 		noseGun.virtual(on);
 		tailGun.virtual(on);
+	}
+
+	private static final long MOUNT_RECHECK_TICKS = 100L;
+	private Object mountShip;
+	private long mountAt = Long.MIN_VALUE;
+	private boolean mountCached;
+
+	/** DsMountedGuns.guns scans the hull's block entities; asked every tick, refreshed every 100. */
+	private boolean mountedGuns(ServerLevel sl, Object ship) {
+		long now = sl.getGameTime();
+		if (ship != mountShip || now < mountAt || now - mountAt >= MOUNT_RECHECK_TICKS) {
+			mountCached = ship != null && com.yourname.radaraddon.deadlystrike.DsMountedGuns.guns(sl, ship) > 0;
+			mountShip = ship;
+			mountAt = now;
+		}
+		return mountCached;
 	}
 
 	private void refreshPhysicalStock(ServerLevel level, long host) {
@@ -2804,12 +2844,16 @@ public final class FighterAirPilot {
 			foxNearRolled = false;
 			foxNearPassed = false;
 			graphKind = DsIntentKind.FACE;
+		} else if (range < GUN_BREAK) {
+			graphKind = DsIntentKind.SEPARATE;
+		} else if (range <= AiNoseGun.FIRE_HORIZ) {
+			graphKind = DsIntentKind.FIRE_GUN;
 		} else if (foxPass) {
-			if (range > FOX2_PASS_OUT) {
+			if (range > FOX2_PREF) {
 				foxPass = false;
 				foxPassShots = 0;
 				foxNearRolled = false;
-			foxNearPassed = false;
+				foxNearPassed = false;
 				graphKind = DsIntentKind.FACE;
 			} else {
 				graphKind = DsIntentKind.SEPARATE;
@@ -2817,16 +2861,8 @@ public final class FighterAirPilot {
 		} else if (foxPassShots >= FOX2_PER_PASS) {
 			foxPass = true;
 			graphKind = DsIntentKind.SEPARATE;
-		} else if (range < FOX2_MIN) {
-			foxPass = true;
-			graphKind = DsIntentKind.SEPARATE;
-		} else if (roundsLeft > 0 && range < FOX2_PREF && !foxSeenStandoff) {
-			foxPass = true;
-			graphKind = DsIntentKind.SEPARATE;
 		} else if (range >= FOX2_PREF && graphKind == DsIntentKind.FIRE_GUN) {
 			graphKind = DsIntentKind.FACE;
-		} else if (range < 25.0) {
-			graphKind = DsIntentKind.SEPARATE;
 		}
 		// #region agent log
 		if (bench && (tickCounter % 40) == 0) {
@@ -2879,6 +2915,10 @@ public final class FighterAirPilot {
 			foxPass = false;
 			foxPassShots = 0;
 			graphKind = DsIntentKind.FACE;
+		} else if (range < GUN_BREAK) {
+			graphKind = DsIntentKind.SEPARATE;
+		} else if (range <= AiNoseGun.FIRE_HORIZ) {
+			graphKind = DsIntentKind.FIRE_GUN;
 		} else if (bvrPass && farLeft > 0) {
 			if (range > BVR_FAR_MAX - 1.0) {
 				bvrPass = false;
@@ -2893,24 +2933,19 @@ public final class FighterAirPilot {
 		} else if (farLeft > 0 && range < BVR_FAR_PREF && !bvrSeenStandoff) {
 			graphKind = DsIntentKind.SEPARATE;
 		} else if (foxPass) {
-			if (range > FOX2_PASS_OUT) {
+			if (range > FOX2_PREF) {
 				foxPass = false;
 				foxPassShots = 0;
 				graphKind = DsIntentKind.FACE;
 			} else {
 				graphKind = DsIntentKind.SEPARATE;
 			}
-		} else if (range < FOX2_MIN) {
-			foxPass = true;
-			graphKind = DsIntentKind.SEPARATE;
 		} else if (farLeft > 0 && range >= BVR_FAR_MIN && graphKind == DsIntentKind.FIRE_GUN) {
 			graphKind = DsIntentKind.FACE;
 		} else if (farLeft <= 0 && graphKind == DsIntentKind.FIRE_FAR) {
 			graphKind = DsIntentKind.FACE;
 		} else if (foxLeft <= 0 && graphKind == DsIntentKind.FIRE_CLOSE && range >= FOX2_PREF) {
 			graphKind = DsIntentKind.FIRE_GUN;
-		} else if (range < 25.0) {
-			graphKind = DsIntentKind.SEPARATE;
 		}
 		bvrLockOn = farLeft > 0 && range >= BVR_FAR_MIN && range <= BVR_FAR_MAX
 				&& graphKind != DsIntentKind.SEPARATE && graphKind != DsIntentKind.FIRE_GUN
@@ -3140,23 +3175,46 @@ public final class FighterAirPilot {
 		if (target != null && DsContactKind.ship(tgtKind)) target = new Vec3(target.x, tgtHullY, target.z);
 		Object him = VS2ReflectionHelper.getLoadedShipById(sl, targetShipId);
 		Vec3 velocity = him == null ? null : VS2ReflectionHelper.getShipVelocity(him);
-		int spawned = noseGun.fireLearned(learnLease(sl, myId), sl, ship, myId, target, velocity, minDot);
+		DsLearnLease lease = learnLease(sl, myId);
+		int spawned = noseGun.fireLearned(lease, sl, ship, myId, target, velocity, minDot);
 		if (spawned >= 0) {
 			noseGunPulse = true;
+		} else if (lease != null && noseGun.lastHold() != null) {
+			gunWhy(sl, myId, noseGun.lastHold());
 		}
 	}
 
+	/**
+	 * GUN-1: the lease gates every nose-gun shot. It used to be attached once and kept: when another module (shot receipts, decision
+	 * audit, joint tasks, queued weapons) had attached this hull first, or ShipLostEvent retired it, or the brain saw a new hull id,
+	 * fireLearned refused every shot for the rest of the hull's life. Now an existing lease is adopted, a retired one is dropped and
+	 * re-attached, and a new hull id gets its own lease.
+	 */
 	private DsLearnLease learnLease(ServerLevel sl, long myId) {
-		if (learnRemoved || sl == null) return null;
+		if (learnRemoved || sl == null || myId <= 0L) return null;
 		if (learnLevel != null && (learnLevel != sl || learnShipId != myId)) {
 			DsLearnPilot.retire(learnLease, learnLevel.getGameTime());
-			learnRemoved = true;
-			return null;
+			learnLease = null;
 		}
 		learnLevel = sl;
 		learnShipId = myId;
-		if (learnLease == null) learnLease = DsLearnPilot.attach(sl, myId, sl.getGameTime());
+		if (learnLease != null && !DsLearnPilot.owns(learnLease, sl, myId)) learnLease = null;
+		if (learnLease == null) {
+			DsLearnLease held = DsLearnPilot.lease(sl, myId);
+			learnLease = held != null ? held : DsLearnPilot.attach(sl, myId, sl.getGameTime());
+			if (learnLease == null) gunWhy(sl, myId, "no learn lease");
+		}
 		return learnLease;
+	}
+
+	private long gunWhyAt = Long.MIN_VALUE;
+
+	/** Why the nose gun did not fire, at most once per 10 s per aircraft (latest.log, [AiGun]). */
+	private void gunWhy(ServerLevel sl, long myId, String why) {
+		long now = sl.getGameTime();
+		if (now >= gunWhyAt && now - gunWhyAt < 200L) return;
+		gunWhyAt = now;
+		com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[AiGun] ship={} hold: {} virtual={}", myId, why, legacyWeapons);
 	}
 
 	private void applyGraphFire(ServerLevel sl, Object ship, BlockPos worldPosition, long myId) {

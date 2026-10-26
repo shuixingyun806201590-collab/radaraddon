@@ -356,6 +356,8 @@ public final class MissileBurnout {
         CompoundTag t = e.getPersistentData();
         if (t.getLong("target_ship") != 0L || t.getLong("ai_target_ship") != 0L) return true;
         if (t.getBoolean("radaraddon_guided")) return true;
+        // IR-1: IrSeekerFlight.cue() drops target_ship by design; a locked IR seeker still has a target (no 8 s aimless coast).
+        if (com.yourname.radaraddon.guidance.ir.IrSeekerStore.locked(t)) return true;
         if (t.getBoolean("坐标模式") || t.getBoolean("radaraddon_gps_only")) return true;
         if (t.contains("target_x") && t.contains("target_z")) {
             double tx = t.getDouble("target_x");

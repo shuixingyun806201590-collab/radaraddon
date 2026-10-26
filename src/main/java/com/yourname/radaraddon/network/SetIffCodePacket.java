@@ -37,9 +37,35 @@ public class SetIffCodePacket {
         ctx.get().enqueueWork(() -> {
             var sender = ctx.get().getSender();
             if (sender == null || !(sender.level() instanceof ServerLevel sl)) return;
+            BlockEntity be = sl.getBlockEntity(pkt.pos);
+            if (be == null || be instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity) {
+                // AR-2: an airborne radar panel on a VS ship often keys the menu by a world position, not the
+                // shipyard block; the raw lookup found nothing and the code silently went nowhere. Resolve it the
+                // way the other airborne radar packets do (menu / picture / head-track fallbacks).
+                BlockEntity air = be != null ? be
+                        : com.yourname.radaraddon.world.ExistingBlockEntities.radarAction(sender, pkt.pos);
+                if (!(air instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity)) {
+                    air = com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity.heldFor(sender.getUUID());
+                }
+                if (air instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity radar
+                        && radar.getLevel() instanceof ServerLevel yard) {
+                    if (!com.yourname.radaraddon.world.ExistingBlockEntities.radarActionNear(sender, pkt.pos, radar)) {
+                        return;
+                    }
+                    long sid = com.yourname.radaraddon.radar.ScanContext.ownShipId(yard, radar.getBlockPos());
+                    radar.setIffCode(pkt.code, sid, sender);
+                    sender.sendSystemMessage(Component.literal(pkt.code == 0 ? "§eIFF 已清除"
+                            : sid == 0L ? String.format("§aIFF %04d 已写入雷达（上船后自动绑本舰）", pkt.code)
+                            : String.format("§aIFF 已绑定 %04d（双方同码=友军）", pkt.code)));
+                    return;
+                }
+                if (be == null) {
+                    sender.sendSystemMessage(Component.literal("§c没找到这块雷达，IFF 未写入（请重新打开面板）"));
+                    return;
+                }
+            }
             boolean near = NetworkGuards.allowSensorC2S(sender, pkt.pos);
             if (!SensorC2SGate.allow(near, near)) return;
-            BlockEntity be = sl.getBlockEntity(pkt.pos);
             long shipId = 0L;
             if (VS2ReflectionHelper.isVS2Present()) {
                 Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pkt.pos);
@@ -49,8 +75,6 @@ public class SetIffCodePacket {
                 search.setIffCode(pkt.code, shipId);
             } else if (be instanceof TrackingRadarBlockEntity track) {
                 track.setIffCode(pkt.code, shipId);
-            } else if (be instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity air) {
-                air.setIffCode(pkt.code, shipId);
             } else if (be instanceof com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity fcr) {
                 RadioStationPublish.bindFcrIff(sl, fcr, pkt.code);
             } else if (be instanceof com.yourname.radaraddon.block.entity.CiwsBlockEntity ciws) {

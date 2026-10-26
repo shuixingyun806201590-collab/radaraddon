@@ -23,11 +23,11 @@ public final class SamRadarLink {
   if(target!=0)com.yourname.radaraddon.vs2.ShipAimSelector.stampAim(level,arrow,target,null);
   Vec3 radar=VsShipCache.getBlockWorldPos(level,fcr);
   Vec3 aim=VsShipCache.get(level,target).map(c->c.pos()).orElse(arrow.position());
-  double range=radar.distanceTo(aim);float speed=(float)(round.speed*20),eta=(float)Math.max(1.2,range/Math.max(8,speed));
+  double range=radar.distanceTo(aim);float speed=(float)(round.speed*20),eta=FleetRackKinds.etaSec(round.speed,range);
   String label=FleetRegistry.AMMO.get(round).get().getDescription().getString();
   Vec3 rel=arrow.position().subtract(radar),v=arrow.getDeltaMovement().scale(20);
   RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(()->player),new FcrStrikeStatusPacket(fcr,target,label,eta,true,(byte)-1,-1,-1,-1,0,arrow.getId(),(float)rel.x,(float)rel.y,(float)rel.z,(float)v.x,(float)v.z));
-  if(target!=0)FcrStrikeTracker.schedule(level,player,fcr,target,label,Math.max(80,(int)(eta*44)),arrow.getId(),range,(float)round.range,0,speed,rack,arrow.getUUID());
+  if(target!=0)FcrStrikeTracker.schedule(level,player,fcr,target,label,Math.max(80,(int)(eta*44)),arrow.getId(),range,(float)round.range,FleetRackKinds.minRange(round.rackKind()),speed,rack,arrow.getUUID());
   // Context is one-shot. The missile's frozen target and regular guidance remain.
   n.remove("SamFcrPlayer");n.remove("SamFcrPos");
  }

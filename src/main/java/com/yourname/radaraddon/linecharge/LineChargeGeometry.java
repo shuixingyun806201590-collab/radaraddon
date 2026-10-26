@@ -1,0 +1,78 @@
+package com.yourname.radaraddon.linecharge;
+
+/**
+ * UR-77 line charge numbers and corridor math (user 2026-10-26). No Minecraft types: tools/ai/test_ur77_line_charge.py
+ * compiles this with javac. Gameplay values, not real device data.
+ *
+ * The rope runs straight in plan view from the launcher centre along the launcher's facing; "a" is the horizontal
+ * distance along that line. 0-25 m is the uncharged tow lead, 25 m to the laid end is charged.
+ */
+public final class LineChargeGeometry {
+    private LineChargeGeometry(){}
+    public static final double RANGE=200,CHARGE_START=25,HALF_WIDTH=4;
+    /** First terrain probe ahead of the launcher's front face, then one probe per metre. */
+    public static final double PROBE_START=1.5,PROBE_STEP=1;
+    /** Probes folded into one stored control point (199 probes -> 67 points, under MAX_POINTS). */
+    public static final int PROBES_PER_POINT=3,MAX_POINTS=96;
+    /** The rope drapes over wire and walls up to two blocks; a rise of three or more blocks stops it there. */
+    public static final int MAX_STEP_UP=2;
+    /** Vertical band of the corridor around the rope (below / above). */
+    public static final double BELOW=3,ABOVE=5;
+    public static final double DAMAGE_CENTER=40,DAMAGE_EDGE=15;
+    /** One HE impulse per VS ship, TaovHeBlast.splashNearbyShips scale. */
+    public static final float SHIP_POWER=8;
+    /** Destruction-service dose for the ground layer and for obstacles standing on it (walls, wire). */
+    public static final double SURFACE_DOSE=60,OBSTACLE_DOSE=120;
+    /** Timeline in ticks from the fire command (art: raise 0-2.2 s, rocket 2.6 s, end at 200 m 13 s, blast 18-18.55 s). */
+    public static final int RELEASE_TICKS=52,ARRIVE_TICKS=260,DETONATE_TICKS=360,SWEEP_TICKS=11,FX_TICKS=200;
+    /** An unloaded chunk on the path is waited for this long, then the rope is cut where it was last verified. */
+    public static final int UNKNOWN_WAIT_TICKS=1200;
+    /** Laid lead (0-25 m) stays visible this long after settlement, then the record is dropped. */
+    public static final int LINGER_TICKS=6000;
+    /** Corridor entity sweep is done in 16 m buckets along the rope. */
+    public static final double BUCKET=16;
+
+    public static double speedPerTick(){return RANGE/(ARRIVE_TICKS-RELEASE_TICKS);}
+    /** Laid rope length at an elapsed tick count, not yet limited by verified terrain. */
+    public static double laid(double ticksSinceFire){return Math.max(0,Math.min(RANGE,(ticksSinceFire-RELEASE_TICKS)*speedPerTick()));}
+    /** 40 at the rope, 15 at 4 blocks, linear; 0 outside. */
+    public static double damage(double lateral){
+        if(!(lateral>=0)||lateral>HALF_WIDTH)return 0;
+        return DAMAGE_CENTER-(DAMAGE_CENTER-DAMAGE_EDGE)*lateral/HALF_WIDTH;
+    }
+    /** A rise past MAX_STEP_UP between neighbouring probes is a wall the rope cannot cross. */
+    public static boolean blocked(double previousGround,double ground){return ground-previousGround>MAX_STEP_UP+1e-6;}
+    /** Along-track distance of a world point from the origin. */
+    public static double along(double ox,double oz,double dx,double dz,double x,double z){return (x-ox)*dx+(z-oz)*dz;}
+    /** Horizontal distance of a world point from the rope's line. */
+    public static double lateral(double ox,double oz,double dx,double dz,double x,double z){return Math.abs((x-ox)*-dz+(z-oz)*dx);}
+    /** Detonation front at a tick after the blast: 25 m to the end over SWEEP_TICKS. */
+    public static double front(double ticksSinceBlast,double end){
+        if(ticksSinceBlast<0)return CHARGE_START-1e-6;
+        return CHARGE_START+(end-CHARGE_START)*Math.min(1,ticksSinceBlast/SWEEP_TICKS);
+    }
+    /** Linear interpolation of y over sorted a[0..n). */
+    public static double interpolate(double[] a,double[] y,int n,double at){
+        if(n<=0)return Double.NaN;
+        if(at<=a[0])return y[0];
+        for(int i=1;i<n;i++)if(at<=a[i]){double f=(at-a[i-1])/Math.max(1e-9,a[i]-a[i-1]);return y[i-1]+(y[i]-y[i-1])*f;}
+        return y[n-1];
+    }
+    /**
+     * Along-track distance of the charged rope point closest to a box, or NaN when the box is farther than HALF_WIDTH
+     * from the charged rope. Sampled every metre along the charged length (no gaps wider than the corridor).
+     */
+    public static double nearestToBox(LineChargeLine line,double minX,double minY,double minZ,double maxX,double maxY,double maxZ){
+        double end=line.end;if(end<CHARGE_START)return Double.NaN;
+        double best=Double.MAX_VALUE,bestA=Double.NaN;
+        for(double a=CHARGE_START;a<=end+1e-9;a=Math.min(end,a+1)){
+            double x=line.ox+line.dx*a,z=line.oz+line.dz*a,y=line.ropeY(a);
+            double cx=Math.max(minX,Math.min(maxX,x)),cy=Math.max(minY,Math.min(maxY,y)),cz=Math.max(minZ,Math.min(maxZ,z));
+            double h=Math.hypot(cx-x,cz-z),v=cy-y;
+            // Same band as entities: horizontal corridor and BELOW/ABOVE around the rope.
+            if(h<=HALF_WIDTH&&v>=-BELOW&&v<=ABOVE&&h<best){best=h;bestA=a;}
+            if(a>=end)break;
+        }
+        return bestA;
+    }
+}

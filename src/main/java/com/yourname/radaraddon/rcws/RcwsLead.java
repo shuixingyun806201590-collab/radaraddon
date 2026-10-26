@@ -5,12 +5,12 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 光电锁定提前量。战争雷霆地面光电是：锁定框留在目标现在的位置，
  * 沿速度方向画飞行线，飞行时间后的相遇点画空心圆，炮手把十字套到圆上。
- * 这里的机炮弹是匀速直线，没有下坠，所以圆就在速度线上。
+ * 匀速直线、无下坠的近似；GP-1 起机炮弹是 CBC 实弹，HUD 和 AI 用 {@link GunPodBallistics#lead}。
  */
 public final class RcwsLead {
 
     /** 和炮弹每 tick 位移一致，单位米/秒。 */
-    public static final double CANNON_MPS = RcwsShellFlight.SPEED * 20.0;
+    public static final double CANNON_MPS = GunPodBallistics.SPEED * 20.0;
 
     private RcwsLead() {}
 

@@ -370,7 +370,8 @@ public class AirborneFcrScreen extends AbstractContainerScreen<AirborneFcrMenu> 
 
         drawPpi(g);
         drawSms(g, mx, my);
-        drawMission(g, mx, my);
+        if (selectedHeavySam() != null) drawHeavySam(g);
+        else drawMission(g, mx, my);
         drawArmPanel(g, mx, my);
         drawTracks(g, mx, my);
         drawStores(g, mx, my);
@@ -435,6 +436,54 @@ public class AirborneFcrScreen extends AbstractContainerScreen<AirborneFcrMenu> 
         WsoArScope.paintGui(g, this.font, ppiX + 2, ppiY + 2, ppiSize - 4, ppiH - 4,
                 targets, cues, slaveLock, wsoCue, selId,
                 origin, ownHdg, rangeMeters, paired, hasGps, gps);
+        AirbornePylonSnap fleet = selectedPylonSnap();
+        if (fleet != null && com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(fleet.kind())) {
+            // B-scope range lines for the selected fleet round's own max / minimum safe range (FCR-W1); same grid as paintGui.
+            int gx = ppiX + 2 + 22, gy = ppiY + 2 + 16;
+            int gw = Math.max(24, ppiSize - 4 - 28), gh = Math.max(24, ppiH - 4 - 28);
+            rangeLine(g, gx, gy, gw, gh, com.yourname.radaraddon.fleet.FleetRackKinds.maxRange(fleet.kind()),
+                    WsoTheme.AMBER, com.yourname.radaraddon.fleet.FleetRackKinds.tag(fleet.kind()));
+            rangeLine(g, gx, gy, gw, gh, com.yourname.radaraddon.fleet.FleetRackKinds.minRange(fleet.kind()),
+                    WsoTheme.MUTED, "MIN");
+        }
+    }
+
+    private void rangeLine(GuiGraphics g, int gx, int gy, int gw, int gh, double range, int col, String lab) {
+        if (!(range > 0) || range >= rangeMeters) return;
+        int y = gy + gh - (int) Math.round(range / rangeMeters * gh);
+        for (int x = gx; x < gx + gw; x += 4) g.fill(x, y, Math.min(gx + gw, x + 2), y + 1, col);
+        if (lab != null) g.drawString(this.font, lab, gx + gw - this.font.width(lab) - 1, y - 9, col, false);
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private AirbornePylonSnap selectedPylonSnap() {
+        if (pylons.isEmpty() || selectedStore < 0 || selectedStore >= pylons.size()) return null;
+        return pylons.get(selectedStore);
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private AirbornePylonSnap selectedHeavySam() {
+        AirbornePylonSnap p = selectedPylonSnap();
+        return p != null && com.yourname.radaraddon.fleet.FleetRackKinds.isHeavyNavalSam(p.kind()) ? p : null;
+    }
+
+    /** Heavy ship-to-air (SM-6) panel in the strike slot while that round is selected (FCR-W1). */
+    private void drawHeavySam(GuiGraphics g) {
+        mHits.clear();
+        AirbornePylonSnap p = selectedHeavySam();
+        if (p == null) return;
+        String tag = com.yourname.radaraddon.fleet.FleetRackKinds.tag(p.kind());
+        WsoTheme.drawSection(g, this.font, "SAM  " + (tag != null ? tag : ""), ccrpX, ccrpY - 12, ccrpW);
+        WsoTheme.drawMpd(g, this.font, ccrpX, ccrpY, ccrpW, ccrpH, "");
+        long tid = slaveLock != 0L ? slaveLock
+                : selectedTrack >= 0 && selectedTrack < targets.size() ? targets.get(selectedTrack).shipId() : 0L;
+        double range = Double.NaN;
+        for (AirborneRadarTarget t : targets) {
+            if (t != null && t.shipId() == tid && tid != 0L) range = t.distance();
+        }
+        HeavySamPanel.draw(g, this.font, ccrpX + 6, ccrpY + 6, ccrpW - 12, ccrpH - 10,
+                com.yourname.radaraddon.fleet.HeavySamReadout.of(p.kind(), p.cells(), range, slaveLock != 0L),
+                p.cells(), WsoTheme.TEXT, WsoTheme.AMBER, WsoTheme.MUTED, 0xFFFFC44A, 0xFF3CFF6A);
     }
 
     private void drawSms(GuiGraphics g, int mx, int my) {

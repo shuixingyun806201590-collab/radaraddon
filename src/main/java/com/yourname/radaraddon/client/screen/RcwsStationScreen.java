@@ -15,6 +15,7 @@ import com.yourname.radaraddon.client.rcws.RcwsStationKind;
 import com.yourname.radaraddon.client.rcws.RcwsText;
 import com.yourname.radaraddon.network.RcwsActionPacket;
 import com.yourname.radaraddon.network.RcwsNetwork;
+import com.yourname.radaraddon.rcws.GunPodBallistics;
 import com.yourname.radaraddon.rcws.RcwsBallistics;
 import com.yourname.radaraddon.rcws.RcwsStationBlockEntity;
 import com.yourname.radaraddon.rcws.RcwsStationMenu;
@@ -529,10 +530,30 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         super.removed();
     }
 
+    // GP-1 [RcwsPerf]: frame time in the 0.5 s after a shot (the station's ammo count dropped) vs other frames.
+    private long perfLastFrame;
+    private long perfShotAt = Long.MIN_VALUE;
+    private int perfAmmo = -1;
+
+    private void perfFrame() {
+        long now = System.nanoTime();
+        RcwsStationBlockEntity station = station();
+        int ammo = station == null ? -1 : station.gunAmmo();
+        if (perfAmmo >= 0 && ammo >= 0 && ammo < perfAmmo) perfShotAt = now;
+        perfAmmo = ammo;
+        if (perfLastFrame != 0L) {
+            boolean afterShot = perfShotAt != Long.MIN_VALUE && now - perfShotAt < 500_000_000L;
+            com.yourname.radaraddon.rcws.RcwsPerf.sample(afterShot ? "client.frameAfterShot" : "client.frame",
+                    now - perfLastFrame, now, com.yourname.radaraddon.RadarAddonMod.LOGGER::info);
+        }
+        perfLastFrame = now;
+    }
+
     // ---- drawing -----------------------------------------------------------------------------------
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
+        perfFrame();
         g.fill(0, 0, this.width, this.height, 0xCC05080A);
         super.render(g, mx, my, partial);
     }
@@ -672,7 +693,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         RcwsHudPaint.vLine(g, cx, cy - up, cy - gap, c);
         RcwsHudPaint.vLine(g, cx, cy + gap, cy + down, c);
         if (!vis(RcwsElement.RANGE_MARKS)) return;
-        RcwsBallistics.Spec spec = heavy ? RcwsBallistics.CANNON : RcwsBallistics.MG;
+        RcwsBallistics.Spec spec = heavy ? GunPodBallistics.SPEC : RcwsBallistics.MG;
         for (int i = 0; i < 3; i++) {
             int ty = cy + down + RcwsFeel.rangeMarkOffset(i, spec.gravity(), spec.speedMps(),
                     RcwsFeel.fovDeg(fovStep), h);
@@ -713,7 +734,28 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         RcwsHudPaint.centered(g, font, RcwsText.track(VS2ReflectionHelper.getShipSlug(ship), vel.length()),
                 tgt[0], tgt[1] - hh - 11, RcwsHudPaint.SYM);
         if (!vis(RcwsElement.LEAD)) return;
-        RcwsBallistics.Spec spec = heavy ? RcwsBallistics.CANNON : RcwsBallistics.MG;
+        if (heavy) {
+            // GP-1: the CBC round's own model (drag, drop, inherited ship velocity), the one GunPodCbc spawns with.
+            Vec3 own = station.ownVel();
+            GunPodBallistics.Solution sol = GunPodBallistics.lead(
+                    new RcwsBallistics.Vec3d(muzzle.x, muzzle.y, muzzle.z),
+                    new RcwsBallistics.Vec3d(target.x, target.y, target.z),
+                    new RcwsBallistics.Vec3d(vel.x / 20.0, vel.y / 20.0, vel.z / 20.0),
+                    new RcwsBallistics.Vec3d(own.x, own.y, own.z));
+            if (sol == null) {
+                RcwsHudPaint.text(g, font, RcwsText.noSolution(true), tgt[0] + hw + 4, tgt[1] - 4, RcwsHudPaint.CAUTION);
+                return;
+            }
+            double reach = target.distanceTo(muzzle);
+            Vec3 bore = muzzle.add(sol.dir().x() * reach, sol.dir().y() * reach, sol.dir().z() * reach);
+            int[] pipAt = projectSight(eye, forward, bore);
+            if (pipAt != null) {
+                ring(g, pipAt[0], pipAt[1], 6, RcwsHudPaint.SYM);
+                RcwsHudPaint.text(g, font, "LEAD", pipAt[0] + 8, pipAt[1] - 10, RcwsHudPaint.SYM_DIM);
+            }
+            return;
+        }
+        RcwsBallistics.Spec spec = RcwsBallistics.MG;
         RcwsBallistics.Intercept lead = RcwsBallistics.lead(
                 new RcwsBallistics.Vec3d(muzzle.x, muzzle.y, muzzle.z),
                 new RcwsBallistics.Vec3d(target.x, target.y, target.z),

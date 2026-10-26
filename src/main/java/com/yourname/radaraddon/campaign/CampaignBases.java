@@ -291,7 +291,9 @@ public final class CampaignBases {
     }
     static boolean wet(ServerLevel l,BlockPos p){return !l.getFluidState(p).isEmpty()||l.getBlockState(p).is(net.minecraft.tags.BlockTags.ICE);}
     /** 部件水平半宽：Patriot 发射架结构最远 6 格（随朝向旋转），其余按 7×7 地基半宽 3。地基/结构之间至少隔一格。 */
-    static int extent(CampaignKind k){return k==CampaignKind.PAC2||k==CampaignKind.PAC3?6:k==CampaignKind.RADAR||CampaignVehicles.vehicle(k)?4:3;}
+    static int extent(CampaignKind k){return k==CampaignKind.PAC2||k==CampaignKind.PAC3||k==CampaignKind.SMERCH?7:k==CampaignKind.RADAR||CampaignVehicles.vehicle(k)?4:3;} // the Smerch is 12.3 long, parked any way round
+    /** Cleared pad radius round a component (the radar's array, the long Smerch: 8). */
+    static int padRadius(CampaignKind k){return k==CampaignKind.RADAR||k==CampaignKind.SMERCH?8:6;}
     private static boolean overlaps(BlockPos r,CampaignKind kind,Map<CampaignUnit,BlockPos> roots){
         for(var e:roots.entrySet()){BlockPos o=e.getValue();if(Math.max(Math.abs(o.getX()-r.getX()),Math.abs(o.getZ()-r.getZ()))<=extent(kind)+extent(e.getKey().kind))return true;}
         return false;
@@ -311,7 +313,7 @@ public final class CampaignBases {
         if(partial)for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!only.contains(u)&&n.blocks.containsValue(u.id))taken.put(u,BlockPos.containing(u.pos));
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&(!partial||only.contains(u))&&(partial||!CampaignVehicles.vehicle(u.kind))){
             BlockState state=state(u);if(state==null){n.diagnostic="missing_registered_component";return;}
-            int radius=u.kind==CampaignKind.RADAR?8:6;BlockPos col=BlockPos.containing(u.pos);
+            int radius=padRadius(u.kind);BlockPos col=BlockPos.containing(u.pos);
             for(int x=-radius;x<=radius+15;x+=16)for(int z=-radius;z<=radius+15;z+=16){BlockPos c=col.offset(Math.min(x,radius),0,Math.min(z,radius));
                 if(!CampaignChunks.loaded(l,c)){com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(c),com.yourname.radaraddon.munition.terrain.LeasePurpose.PREPARATION,3);n.diagnostic="site_chunks_not_ready";return;}}
             // A lake or a house on the planned column no longer blocks the whole node (new worlds stayed on site_water, 10-19):
@@ -335,7 +337,7 @@ public final class CampaignBases {
         // Pass 2: clear vegetation/terrain above the pads, lay a stone-brick foundation under each 7x7 pad, re-seat the units.
         BlockState foundation=Blocks.STONE_BRICKS.defaultBlockState(),air=Blocks.AIR.defaultBlockState();
         // All clearing first, then all foundations: one pad's clearing must not undercut a neighbour's foundation.
-        for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();int radius=u.kind==CampaignKind.RADAR?8:6;
+        for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();int radius=padRadius(u.kind);
             for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))if(!n.blocks.containsKey(p)&&!l.getBlockState(p).isAir()){CampaignScars.notePrior(l,n.id,p,l.getBlockState(p));l.setBlock(p,air,2);}}
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();
             for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)for(int dy=1;dy<=FOUNDATION_DEPTH;dy++){BlockPos f=root.offset(x,-dy,z);if(l.getBlockState(f).isSolidRender(l,f))break;CampaignScars.notePrior(l,n.id,f,l.getBlockState(f));l.setBlock(f,foundation,2);CampaignScars.notePlaced(l,n.id,f,foundation);}
@@ -375,7 +377,7 @@ public final class CampaignBases {
         case COMMAND->Blocks.LODESTONE.defaultBlockState();case SUPPLY->Blocks.IRON_BLOCK.defaultBlockState();
         case ENGINEER->Blocks.SMITHING_TABLE.defaultBlockState();
         case CIWS->com.yourname.radaraddon.RadarAddonMod.AI_CIWS_BLOCK.get().defaultBlockState().setValue(com.yourname.radaraddon.block.AiCiwsBlock.FACING,Direction.SOUTH);
-        case TOR->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_TOR.get(),u);case GEPARD->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_GEPARD.get(),u);case T72->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_T72.get(),u);
+        case TOR->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_TOR.get(),u);case GEPARD->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_GEPARD.get(),u);case T72->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_T72.get(),u);case SMERCH->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_SMERCH.get(),u);
         default->null;};}
     private static BlockState vehicle(net.minecraft.world.level.block.Block b,CampaignUnit u){return b.defaultBlockState().setValue(CampaignVehicleBlock.FACING,CampaignVehicles.facing(u)).setValue(CampaignVehicleBlock.WRECK,false);}
     public static void destroy(ServerLevel l,CampaignSavedData d,CampaignUnit u){CampaignNode n=d.nodes.get(u.node);if(n==null)return;

@@ -77,13 +77,22 @@ public final class CampaignBodies {
         // on the ledger flush. Settle them first so the kill counts instead of the unit going back to virtual at full health (log 10-22).
         if(CampaignRuntime.unit(l,id)!=null){DISCARDING.add(id);try{com.yourname.radaraddon.combat.ShipDamageEvents.flush(l);}finally{DISCARDING.remove(id);}}
         CampaignUnit u=CampaignRuntime.unit(l,id);var d=CampaignSavedData.get(l);
-        if(u==null||u.shipId!=id||!u.alive()||!u.kind.mobile()||d.clock-u.lastHit<=QUIET_TICKS)return false;
+        if(u==null||u.shipId!=id||!u.kind.mobile())return false;
+        if(!u.alive()||d.clock-u.lastHit<=QUIET_TICKS){release(l,id);return false;} // shot down: the hull goes back to TAOV clean
+        // SP-1 (user 10-26 "你不删我的怪我也不删你的怪"): TAOV's own battle-end sweep, /cai resets and its surrender / return items take back
+        // every isInBattle AI in reach, ours included. A live, healthy campaign hull is kept. The deferred pool reset at server start
+        // still goes through: blocking it in 10-19 (b0ee944a) left already-pooled hulls holding live slots (441ff95a).
+        String caller=taovCaller();
+        if(u.live()&&TAOV_SWEEPS.stream().anyMatch(caller::contains)){
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} ({}): TAOV wanted hull {} back ({}); kept",u.id,u.blueprint,id,caller);
+            return true;}
         POOLED.add(id);
+        release(l,id);
         if(u.kind!=CampaignKind.SHIP)u.pos=new Vec3(u.pos.x,Math.max(u.pos.y,l.getSeaLevel()+180),u.pos.z); // a pooled hull sits underground
         else u.pos=new Vec3(u.pos.x,l.getSeaLevel(),u.pos.z);
         String why=TAOV_DESTROY.remove(id);
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} ({} {}): TAOV pooled hull {} ({}; via {}); unit back to virtual",
-                u.id,u.blueprint,u.task,id,why==null?"no TAOV destruction message":why,taovCaller());
+                u.id,u.blueprint,u.task,id,why==null?"no TAOV destruction message":why,caller);
         revert(l,d,u);u.diagnostic="taov_pooled";u.spawnFails++;u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails));
         // A formation bomber or the stronghold transport pooled in flight vanished in front of the player and, inside SPAWN_MIN_AIR, could not
         // come back: the formation flew on with an invisible member (user 10-24 "轰炸机编队有时候会被TAOV刷掉"). It is rebuilt where it was
@@ -91,6 +100,34 @@ public final class CampaignBodies {
         if(mustBeReal(d,u)){if(REPOOL.size()>256)REPOOL.clear();int n=REPOOL.merge(u.id,1,Integer::sum);
             if(n<=REPOOL_FAST){u.spawnRetryAt=d.clock+REPOOL_DELAY;com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {}: formation/transport rebuilt in {} ticks ({}/{})",u.id,REPOOL_DELAY,n,REPOOL_FAST);}}
         return false;
+    }
+    /** TAOV callers (simple class.method, as taovCaller writes them) that sweep AI hulls and must leave live campaign hulls alone. */
+    static final List<String> TAOV_SWEEPS=List.of("TaovBattleUtils.","AIServerCommands.","AIPool.resetEnemy","AIPool.resetAlive","InstrumentOfSurrenderItem.","ShipReturnTipItem.");
+    /**
+     * A hull TAOV took back is no longer ours (SP-1): drop what we hung on it (DeadlyStrike program, far-keep tickets) and give back TAOV's
+     * own slug, so a wild AI TAOV later spawns on it is not flown, sent home and deleted as a campaign unit (log 10-25, ships 313/314).
+     */
+    static void release(ServerLevel l,long id){
+        if(id<=0)return;
+        com.yourname.radaraddon.deadlystrike.DsHooks.clear(id);com.yourname.radaraddon.ai.AiFarKeep.release(l,id);
+        if(VsPhysics.shipById(l,id) instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&vs.getSlug()!=null&&vs.getSlug().startsWith("ai_campaign_"))vs.setSlug("ai_"+id);
+    }
+    /**
+     * SP-1: TAOV's natural spawner caps (ShipGenerator: 12 free AI in the world, a few within 1600 blocks Manhattan of a player) do not count
+     * campaign hulls, so the campaign never stops TAOV spawning its own. Both are called by reflection from MixinTaovAiSpawnBoost.
+     */
+    public static List<Long> taovFreeAiWithoutCampaign(List<Long> free){
+        var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();ServerLevel l=server==null?null:server.overworld();
+        if(l==null||free==null||free.isEmpty()||!CampaignRuntime.enabled(l))return free;
+        Set<Long> ours=new HashSet<>();for(CampaignUnit u:CampaignSavedData.get(l).units.values())if(u.shipId>0)ours.add(u.shipId);
+        if(ours.isEmpty())return free;List<Long> out=new ArrayList<>(free.size());for(Long id:free)if(id!=null&&!ours.contains(id))out.add(id);return out;
+    }
+    public static int campaignHullsAround(ServerLevel level,double x,double z){
+        if(level==null||level!=level.getServer().overworld()||!CampaignRuntime.enabled(level))return 0;
+        int n=0;for(CampaignUnit u:CampaignSavedData.get(level).units.values()){if(u.shipId<=0||!u.alive())continue;
+            Object ship=VsPhysics.shipById(level,u.shipId);Vec3 p=ship==null?null:VsPhysics.worldPos(ship);
+            if(p!=null&&Math.abs(p.x-x)+Math.abs(p.z-z)<1600.0)n++;}
+        return n;
     }
     public static boolean member(ServerLevel l,long ship){return ship>0&&CampaignRuntime.unit(l,ship)!=null;}
     public static boolean permits(ServerLevel l,long ship,long target){
@@ -292,9 +329,12 @@ public final class CampaignBodies {
     static String slug(CampaignUnit u){String b=u.blueprint;int c=b.indexOf(':');return "ai_campaign_"+u.id+"_"+(c<0?b:b.substring(c+1));}
     private static boolean matches(org.valkyrienskies.core.api.ships.ServerShip ship,CampaignUnit u){
         if(POOLED.contains(ship.getId()))return false;
-        String slug=ship.getSlug();if(slug!=null&&(slug.equals("ai_campaign_"+u.id)||slug.startsWith("ai_campaign_"+u.id+"_")))return true;
-        var network=ship.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);if(network==null)return false;var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
-        return info!=null&&("campaign_"+u.faction+"_"+u.id).equals(info.team);
+        var network=ship.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);var info=network==null?null:network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+        if(info!=null&&("campaign_"+u.faction+"_"+u.id).equals(info.team))return true;
+        // Our slug alone (AI_INFO is not saved, so after a restart that is all a hull has) only while nobody else's team is on it: a wild
+        // AI TAOV spawned on a hull we used carries its own team (SP-1, not adopted or deleted by us).
+        String slug=ship.getSlug();boolean ours=slug!=null&&(slug.equals("ai_campaign_"+u.id)||slug.startsWith("ai_campaign_"+u.id+"_"));
+        return ours&&(info==null||info.team==null||info.team.isEmpty()||info.team.startsWith("campaign_"));
     }
     /** True when the unit was returned to the virtual layer. A vanished ship needs a confirmed ABSENT from the VS ship table. */
     private static boolean missing(ServerLevel l,CampaignSavedData d,CampaignUnit u){

@@ -1,0 +1,48 @@
+{
+ "errors": [],
+ "models": {
+  "nose": {
+   "bones": 16,
+   "cubes": 64
+  },
+  "main": {
+   "bones": 14,
+   "cubes": 71
+  },
+  "tail": {
+   "bones": 6,
+   "cubes": 37
+  },
+  "flat": {
+   "bones": 15,
+   "cubes": 57
+  }
+ },
+ "texture": {
+  "size": [
+   64,
+   64
+  ],
+  "opaque": true,
+  "sha256": "c1fd1ce4537bd5a91a5f456bacaafcf914fc1ea77584dbf91ba93801b3309cc0"
+ },
+ "checks": [
+  "正体积",
+  "UV 在 64×64 内",
+  "六面都有 UV",
+  "东西两面同材质（镜像安全）",
+  "立方体旋转合法（单轴 0/±22.5/±45）",
+  "Java 坐标 −16..32",
+  "左右对称",
+  "骨骼齐全且父子有效",
+  "贴图全不透明"
+ ],
+ "replays": [
+  "brake",
+  "crosswind",
+  "landing",
+  "midtouch",
+  "takeoff",
+  "taxi"
+ ]
+}

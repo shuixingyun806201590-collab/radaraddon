@@ -11,3 +11,11 @@
 - `ordinance_missile kind5 CORE ord_fuel` → 模块弹压测（未入树）；salvo 须盖 HE+油。
 - `xgetl 烟雾弹 邻船 蓝图方块` → 导弹船认船（未入树）；只认本船 schematic BE。
 - `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
+- `GPS 火控只剩地图 scissor depth GUI` → [界面状态泄漏](lessons/gui-state.md)。（10-26 自索引移入）
+- 舰载模型落地/整合缺类 → [接入](lessons/naval-model-integration.md)、[目录](lessons/fleet-catalog-runtime.md)、[水雷轨道与旋翼](lessons/fleet-visual-rework.md)。（10-26 自索引移入）
+- `pfm No chunk exists` → [PFM邻读](lessons/pfm-worldgen-neighbor-read.md)。（10-26 自索引移入）
+- `CNF NoClassDefFoundError FakeLevel getBlockEntity Already building Tesselator` → [运行边界](lessons/runtime-boundaries.md)；`错配BE KH38崩` → [换块](lessons/contraption-be-mismatch.md)。（10-26 自索引移入）
+- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → [待修记录](../docs/ai/tasks/2026-10-12-stability-followup.md)；未验。（10-26 自索引移入）
+- 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)（10-26 自索引移入）。
+- `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；替身过，游戏待验。（10-26 自索引移入）
+- `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归过，实机待验。（10-26 自索引移入）

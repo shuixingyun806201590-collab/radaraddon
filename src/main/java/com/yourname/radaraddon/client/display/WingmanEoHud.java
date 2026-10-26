@@ -149,10 +149,13 @@ public final class WingmanEoHud {
 		}
 
 		if (pose) {
-			int hat = Math.max(0, Math.round(alt) - WorldMapApi.heightAt(Mth.floor(acX), Mth.floor(acZ)));
+			int groundX = Mth.floor(acX), groundZ = Mth.floor(acZ);
+			boolean groundKnown = WorldMapApi.heightKnownAt(groundX, groundZ);
+			int hat = groundKnown ? Math.max(0, Math.round(alt) - WorldMapApi.heightAt(groundX, groundZ)) : 0;
 			String ac1 = "ACFT";
 			String ac2 = String.format("X %.0f  Z %.0f", (double) acX, (double) acZ);
-			String ac3 = "HAT " + hat;
+			String ac3 = !groundKnown ? "HAT --" : "HAT " + hat
+					+ (WorldMapApi.qualityAt(groundX, groundZ) < 4 ? " ~" : "");
 			String ac4 = battLine(menu);
 			int rx = x + w - 6;
 			int ry = compact ? y + 20 : y + 22;

@@ -11,6 +11,7 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class WorldMapClient {
+    private static long lastFailure;
 
     private WorldMapClient() {}
 
@@ -18,12 +19,12 @@ public final class WorldMapClient {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null) return;
-        if (mc.getConnection() == null) return;
         try {
             WorldMapEngine.INSTANCE.tick(mc);
-        } catch (Throwable ignored) {
+        } catch (RuntimeException | LinkageError failure) {
+            report(failure);
         }
+        if (mc.level == null || mc.player == null || mc.getConnection() == null) return;
         while (KeyBindings.WORLD_MAP.consumeClick()) {
             if (mc.screen instanceof com.yourname.radaraddon.client.screen.WorldMapScreen map) {
                 map.onClose();
@@ -43,7 +44,23 @@ public final class WorldMapClient {
             WorldMapContraptions.clear();
             WorldMapWingmen.clear();
             WorldMapSaClient.clear();
-        } catch (Throwable ignored) {
+        } catch (RuntimeException | LinkageError failure) {
+            report(failure);
         }
+    }
+
+    @SubscribeEvent public static void onRenderTick(TickEvent.RenderTickEvent event) {
+        if(event.phase==TickEvent.Phase.START)WorldMapTile.beginFrame();
+    }
+    @SubscribeEvent public static void onApplicationClose(net.minecraftforge.event.GameShuttingDownEvent event) {
+        try {
+            if(!WorldMapEngine.INSTANCE.finishSaving(3000))
+                RadarAddonMod.LOGGER.warn("[GPS] Shutdown save deadline reached; some recent map samples may not be on disk");
+        } catch(RuntimeException|LinkageError failure){report(failure);}
+    }
+    private static void report(Throwable failure) {
+        WorldMapEngine.INSTANCE.reportFailure();
+        long now=System.nanoTime();
+        if(lastFailure==0||now-lastFailure>30_000_000_000L){lastFailure=now;RadarAddonMod.LOGGER.warn("[GPS] Map update failed; cached data retained",failure);}
     }
 }

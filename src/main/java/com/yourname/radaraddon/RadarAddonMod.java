@@ -422,6 +422,12 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> NAVAL_SCREW_BREECH_ITEM = ITEMS.register(
       "naval_screw_breech", () -> new BigCannonBlockItem<>((NavalScrewBreechBlock) NAVAL_SCREW_BREECH_BLOCK.get(), new Item.Properties())
    );
+   /** NG-P0/N4：巨炮 3×3 截面不可见占位（新 ID，无物品、无掉落）。 */
+   public static final RegistryObject<Block> NAVAL_CANNON_HULL_BLOCK = BLOCKS.register(
+      "naval_cannon_hull", () -> new com.yourname.radaraddon.cannon.naval.NavalCannonHullBlock(
+            Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).sound(SoundType.NETHERITE_BLOCK)
+                  .noOcclusion().noLootTable().isViewBlocking((st, lv, ps) -> false).isSuffocating((st, lv, ps) -> false))
+   );
    public static final RegistryObject<BlockEntityType<BigCannonBlockEntity>> NAVAL_CANNON_BE = BLOCK_ENTITIES.register(
       "naval_cannon",
       () -> {
@@ -453,7 +459,7 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<EntityType<NavalApShellProjectile>> NAVAL_AP_SHELL_ENTITY = ENTITIES.register(
       "naval_ap_shell",
-      () -> Builder.of(NavalApShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(16).build("naval_ap_shell")
+      () -> Builder.of(NavalApShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(32).build("naval_ap_shell")
    );
    public static final RegistryObject<Block> NAVAL_HE_SHELL_BLOCK = BLOCKS.register(
       "naval_he_shell", () -> new NavalHeShellBlock(Properties.of().mapColor(MapColor.COLOR_RED).strength(2.0F).sound(SoundType.METAL))
@@ -463,7 +469,7 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<EntityType<NavalHeShellProjectile>> NAVAL_HE_SHELL_ENTITY = ENTITIES.register(
       "naval_he_shell",
-      () -> Builder.of(NavalHeShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(16).build("naval_he_shell")
+      () -> Builder.of(NavalHeShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(32).build("naval_he_shell")
    );
    public static final RegistryObject<Block> NAVAL_NUKE_SHELL_BLOCK = BLOCKS.register(
       "naval_nuke_shell", () -> new NavalNukeShellBlock(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.0F).sound(SoundType.METAL))
@@ -473,7 +479,7 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<EntityType<NavalNukeShellProjectile>> NAVAL_NUKE_SHELL_ENTITY = ENTITIES.register(
       "naval_nuke_shell",
-      () -> Builder.of(NavalNukeShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(16).build("naval_nuke_shell")
+      () -> Builder.of(NavalNukeShellProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(32).build("naval_nuke_shell")
    );
    public static final RegistryObject<BlockEntityType<NavalFuzedBlockEntity>> NAVAL_FUZED_SHELL_BE = BLOCK_ENTITIES.register(
       "naval_fuzed_shell",
@@ -495,7 +501,7 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<EntityType<NavalApShotProjectile>> NAVAL_AP_SHOT_ENTITY = ENTITIES.register(
       "naval_ap_shot",
-      () -> Builder.of(NavalApShotProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(16).build("naval_ap_shot")
+      () -> Builder.of(NavalApShotProjectile::new, MobCategory.MISC).sized(0.8F, 0.8F).fireImmune().updateInterval(1).clientTrackingRange(32).build("naval_ap_shot")
    );
    public static final RegistryObject<Block> NAVAL_LANDING_POD_BLOCK = BLOCKS.register(
       "naval_landing_pod", () -> new NavalLandingPodBlock(Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(2.0F).sound(SoundType.METAL)
@@ -780,6 +786,68 @@ public class RadarAddonMod {
    public static final RegistryObject<MenuType<AirborneFcrMenu>> AIRBORNE_FCR_MENU = MENUS.register(
       "airborne_fcr", () -> IForgeMenuType.create((windowId, inv, data) -> new AirborneFcrMenu(windowId, data.readBlockPos()))
    );
+   // VW-0 标准车轮（ID 不变）：VS 物理线程悬挂 + 轮胎；VW-1 起为 Create 动能方块（转速驱动、红石刹车/转向），见 docs/ai/tasks/2026-10-26-landing-gear.md
+   public static final RegistryObject<Block> STANDARD_WHEEL_BLOCK = BLOCKS.register(
+      "standard_wheel", () -> new com.yourname.radaraddon.vehicle.wheel.StandardWheelBlock(
+         Properties.of().mapColor(MapColor.COLOR_BLACK).strength(2.0F).sound(SoundType.METAL).noOcclusion()
+      )
+   );
+   public static final RegistryObject<Item> STANDARD_WHEEL_ITEM = ITEMS.register(
+      "standard_wheel", () -> new BlockItem((Block)STANDARD_WHEEL_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.StandardWheelBlockEntity>> STANDARD_WHEEL_BE = BLOCK_ENTITIES.register(
+      "standard_wheel",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.wheel.StandardWheelBlockEntity::new, new Block[]{(Block)STANDARD_WHEEL_BLOCK.get()}
+            )
+            .build(null)
+   );
+   // VW-1 起落架（新增 ID）：前/主/尾三种方块共用一个方块实体；Create 动能方块，见 docs/ai/tasks/2026-10-26-landing-gear.md
+   public static final RegistryObject<Block> LANDING_GEAR_NOSE_BLOCK = BLOCKS.register(
+      "landing_gear_nose", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.NOSE_GEAR
+      )
+   );
+   public static final RegistryObject<Block> LANDING_GEAR_MAIN_BLOCK = BLOCKS.register(
+      "landing_gear_main", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.MAIN_GEAR
+      )
+   );
+   public static final RegistryObject<Block> LANDING_GEAR_TAIL_BLOCK = BLOCKS.register(
+      "landing_gear_tail", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TAIL_WHEEL
+      )
+   );
+   public static final RegistryObject<Block> LANDING_GEAR_FLAT_BLOCK = BLOCKS.register(
+      "landing_gear_flat", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.FLAT_GEAR
+      )
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_NOSE_ITEM = ITEMS.register(
+      "landing_gear_nose", () -> new BlockItem((Block)LANDING_GEAR_NOSE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_MAIN_ITEM = ITEMS.register(
+      "landing_gear_main", () -> new BlockItem((Block)LANDING_GEAR_MAIN_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_TAIL_ITEM = ITEMS.register(
+      "landing_gear_tail", () -> new BlockItem((Block)LANDING_GEAR_TAIL_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_FLAT_ITEM = ITEMS.register(
+      "landing_gear_flat", () -> new BlockItem((Block)LANDING_GEAR_FLAT_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity>> LANDING_GEAR_BE = BLOCK_ENTITIES.register(
+      "landing_gear",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity::new,
+               new Block[]{(Block)LANDING_GEAR_NOSE_BLOCK.get(), (Block)LANDING_GEAR_MAIN_BLOCK.get(), (Block)LANDING_GEAR_TAIL_BLOCK.get(),
+                  (Block)LANDING_GEAR_FLAT_BLOCK.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<Block> SEARCH_RADAR_BLOCK = BLOCKS.register(
       "search_radar", () -> new SearchRadarBlock(Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops())
    );
@@ -992,10 +1060,12 @@ public class RadarAddonMod {
          com.yourname.radaraddon.campaign.CampaignKind.GEPARD, Properties.of().mapColor(MapColor.COLOR_GREEN).strength(5.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
    public static final RegistryObject<Block> CAMPAIGN_T72 = BLOCKS.register("campaign_t72", () -> new com.yourname.radaraddon.campaign.CampaignVehicleBlock(
          com.yourname.radaraddon.campaign.CampaignKind.T72, Properties.of().mapColor(MapColor.COLOR_GREEN).strength(5.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
+   public static final RegistryObject<Block> CAMPAIGN_SMERCH = BLOCKS.register("campaign_smerch", () -> new com.yourname.radaraddon.campaign.CampaignVehicleBlock(
+         com.yourname.radaraddon.campaign.CampaignKind.SMERCH, Properties.of().mapColor(MapColor.COLOR_GREEN).strength(5.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.campaign.CampaignVehicleBlockEntity>> CAMPAIGN_VEHICLE_BE = BLOCK_ENTITIES.register(
       "campaign_vehicle",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
-               com.yourname.radaraddon.campaign.CampaignVehicleBlockEntity::new, new Block[]{CAMPAIGN_TOR.get(), CAMPAIGN_GEPARD.get(), CAMPAIGN_T72.get()}
+               com.yourname.radaraddon.campaign.CampaignVehicleBlockEntity::new, new Block[]{CAMPAIGN_TOR.get(), CAMPAIGN_GEPARD.get(), CAMPAIGN_T72.get(), CAMPAIGN_SMERCH.get()}
             )
             .build(null)
    );
@@ -1703,6 +1773,8 @@ public class RadarAddonMod {
       com.yourname.radaraddon.campaign.CampaignNetwork.init();
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
+      com.yourname.radaraddon.linecharge.LineChargeRegistry.register(bus);
+      com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
       com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);
@@ -1741,6 +1813,7 @@ public class RadarAddonMod {
                   RadarAddonNetwork.register();
                   com.yourname.radaraddon.network.RcwsNetwork.register();
                   com.yourname.radaraddon.network.ExtNetwork.register();
+                  com.yourname.radaraddon.ecs2.Ecs2Network.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
                   com.yourname.radaraddon.observer.net.ObserverNetwork.register();
                   com.yourname.radaraddon.eo.net.EoNetwork.register();

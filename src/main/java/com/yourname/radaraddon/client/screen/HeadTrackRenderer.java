@@ -78,6 +78,7 @@ public class HeadTrackRenderer {
     public static void deactivate() {
         releaseAltCursor(Minecraft.getInstance(), true);
         activeRadarPos = null;
+        com.yourname.radaraddon.client.hmd.EoHeadAimClient.reset();
         clearCache();
         closeHudMap();
         com.yourname.radaraddon.client.hmd.AamWarmupClient.reset();
@@ -225,6 +226,8 @@ public class HeadTrackRenderer {
             while (KeyBindings.HUD_CUE_LOCK.consumeClick()) {}
             while (KeyBindings.HUD_STORE_PREV.consumeClick()) {}
             while (KeyBindings.HUD_STORE_NEXT.consumeClick()) {}
+            while (KeyBindings.HUD_HEAD_AIM.consumeClick()) {}
+            while (KeyBindings.HUD_GEAR.consumeClick()) {}
             return;
         }
         if (activeFcrPos != null) {
@@ -368,11 +371,33 @@ public class HeadTrackRenderer {
         boolean lockDown = KeyBindings.HEADTRACK_LOCK.isDown();
         while (KeyBindings.HUD_CUE_LOCK.consumeClick()) presses++;
         lockDown |= KeyBindings.HUD_CUE_LOCK.isDown();
+        // AR-1: with EO head-aim on, F is the EO lock (only reached with no screen / camera open, see onClientTick).
+        com.yourname.radaraddon.client.hmd.EoHeadAimClient.tick(mc, activeRadarPos);
+        boolean eoAim = com.yourname.radaraddon.client.hmd.EoHeadAimClient.active(SensorFeedCache.getAirborne(activeRadarPos));
         if (presses > 0 && !lockKeyHeld) {
             flashTicks = 8;
-            HudRadarScope.cueOrLock(mc, activeRadarPos);
+            if (eoAim) com.yourname.radaraddon.client.hmd.EoHeadAimClient.press(mc, activeRadarPos);
+            else HudRadarScope.cueOrLock(mc, activeRadarPos);
         }
         lockKeyHeld = lockDown;
+        while (KeyBindings.HUD_HEAD_AIM.consumeClick()) {
+            com.yourname.radaraddon.client.hmd.EoHeadAimClient.toggle(mc, activeRadarPos);
+        }
+        while (KeyBindings.HUD_GEAR.consumeClick()) {
+            com.yourname.radaraddon.client.hmd.HudGearClient.toggle(activeRadarPos);
+        }
+        while (KeyBindings.HUD_SCAN_UP.consumeClick()) {
+            HudRadarScope.slewScanEl(activeRadarPos, 5f);
+        }
+        while (KeyBindings.HUD_SCAN_DOWN.consumeClick()) {
+            HudRadarScope.slewScanEl(activeRadarPos, -5f);
+        }
+        while (KeyBindings.HUD_SCAN_WIDTH.consumeClick()) {
+            HudRadarScope.cycleVolume(activeRadarPos, true);
+        }
+        while (KeyBindings.HUD_SCAN_HEIGHT.consumeClick()) {
+            HudRadarScope.cycleVolume(activeRadarPos, false);
+        }
         while (KeyBindings.HUD_RADAR_MODE.consumeClick()) {
             if (com.yourname.radaraddon.client.LaserPointerClient.isLasingHeld()) continue;
             HudRadarScope.cycleMode(activeRadarPos);

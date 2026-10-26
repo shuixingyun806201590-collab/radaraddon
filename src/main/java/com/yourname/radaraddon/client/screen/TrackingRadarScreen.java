@@ -856,6 +856,18 @@ private void drawSituationPpi(GuiGraphics g) {
         RadarWorkstationUi.drawJamSnow(g, this.font, x, y, SA_SIZE);
     }
 
+    FcrWeaponListEntry fleetSel = selectedFleetRound();
+    if (fleetSel != null && dispR > 1) {
+        // Own max / minimum-safe range of the selected fleet round (FCR-W1).
+        int cx = x + SA_SIZE / 2;
+        int cy = y + SA_SIZE / 2;
+        double scale = (SA_SIZE / 2.0 - 2) / dispR;
+        HeavySamPanel.ring(g, cx, cy, com.yourname.radaraddon.fleet.FleetRackKinds.maxRange(fleetSel.kind()) * scale,
+                x, y, x + SA_SIZE, y + SA_SIZE, 0xC03CFF6A);
+        HeavySamPanel.ring(g, cx, cy, com.yourname.radaraddon.fleet.FleetRackKinds.minRange(fleetSel.kind()) * scale,
+                x, y, x + SA_SIZE, y + SA_SIZE, 0xC0FFB000);
+    }
+
     if (!lockGlow.isEmpty() && dispR > 1) {
         int cx = x + SA_SIZE / 2;
         int cy = y + SA_SIZE / 2;
@@ -1193,7 +1205,18 @@ private void drawWeaponsMid(GuiGraphics g) {
     }
 
     int oy = wy + bodyH + 4;
-    if (opticH > 0) {
+    FcrWeaponListEntry heavySam = selectedHeavySam();
+    if (opticH > 0 && heavySam != null) {
+        FcrBarrelFeedCapture.clear();
+        String tag = com.yourname.radaraddon.fleet.FleetRackKinds.tag(heavySam.kind());
+        RadarWorkstationUi.drawGroupBox(g, this.font, wx - 2, oy, ww + 4, opticH + 2, tag != null ? tag : "SAM");
+        g.fill(wx, oy + 8, wx + ww, oy + opticH, 0xFF040A06);
+        HeavySamPanel.draw(g, this.font, wx + 3, oy + 11, ww - 6, opticH - 12,
+                com.yourname.radaraddon.fleet.HeavySamReadout.of(heavySam.kind(), heavySam.cells(),
+                        lockedShipId != 0 && targetDistance > 1 ? targetDistance : Double.NaN, lockedShipId != 0),
+                heavySam.cells(), C_TEXT, C_GREEN, RadarWorkstationUi.MIL_MUTED, RadarWorkstationUi.MIL_AMBER, C_GREEN);
+        oy += opticH + 4;
+    } else if (opticH > 0) {
         RadarWorkstationUi.drawGroupBox(g, this.font, wx - 2, oy, ww + 4, opticH + 2, "OPTIC");
         g.fill(wx, oy + 8, wx + ww, oy + opticH, 0xFF040A06);
         drawBarrelOptic(g, wx + 2, oy + 10, ww - 4, opticH - 12);
@@ -1235,9 +1258,26 @@ private TrackingRadarMidLayout midLayout() {
     int opticH = 0;
     if (showOptic) {
         opticH = Math.max(72, Math.min(118, avail * 38 / 100));
+    } else if (selectedHeavySam() != null) {
+        // Heavy ship-to-air panel takes the optic slot (FCR-W1); the weapon list keeps at least 56 px.
+        opticH = Math.max(40, Math.min(HeavySamPanel.PREFERRED_H, avail - 56 - 4));
     }
     int bodyH = Math.max(56, avail - opticH - (opticH > 0 ? 4 : 0));
     return new TrackingRadarMidLayout(wx, wy, ww, bodyH, opticH, toiH);
+}
+
+/** Selected row when it is the heavy ship-to-air round (SM-6), else null. */
+private FcrWeaponListEntry selectedHeavySam() {
+    if (selectedWeapon < 0 || selectedWeapon >= weapons.size()) return null;
+    FcrWeaponListEntry e = weapons.get(selectedWeapon);
+    return e != null && com.yourname.radaraddon.fleet.FleetRackKinds.isHeavyNavalSam(e.kind()) ? e : null;
+}
+
+/** Selected row when it is any fleet-catalog round (own range ring on the situation display). */
+private FcrWeaponListEntry selectedFleetRound() {
+    if (selectedWeapon < 0 || selectedWeapon >= weapons.size()) return null;
+    FcrWeaponListEntry e = weapons.get(selectedWeapon);
+    return e != null && com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(e.kind()) ? e : null;
 }
 
 private boolean selectedBarrelEligible() {
@@ -1279,11 +1319,12 @@ private boolean canFire() {
         FcrWeaponListEntry e = weapons.get(selectedWeapon);
         if (e == null || !e.loaded() || !e.fireReady()) return false;
         byte k = e.kind();
-        if (k == 15 || k == 21) return true;
+        if (com.yourname.radaraddon.fleet.FleetRackKinds.base(k) == 15 || k == 21) return true;
         if (LaserPodRackScan.isOrdinanceKind(k)) return true;
         if (LaserPodRackScan.isRocketKind(k)) return true;
         if (LaserPodRackScan.isDecoyKind(k)) return true;
         if (LaserPodRackScan.isDumbBombKind(k)) return true;
+        if (LaserPodRackScan.isLineChargeKind(k)) return true;
     }
     return false;
 }

@@ -13,6 +13,16 @@ public final class DestructionMath {
      */
     public static final double HULL_TOUGHNESS_SCALE=.2;
     /**
+     * Blast sampling uses effective hull toughness, but CBC's accumulator always reads the material's original
+     * toughness again. Convert the dose back to CBC units at that boundary, otherwise a jet that paid 10T for
+     * a hole leaves the actual hull intact. Kinetic/contact inputs already use CBC units; terrain is unscaled.
+     */
+    public static int cbcDamage(double dose,boolean hullBlast){
+        if(Double.isNaN(dose)||dose<=0)return 0;
+        double nativeDose=hullBlast?dose/HULL_TOUGHNESS_SCALE:dose;
+        return (int)Math.min(Integer.MAX_VALUE/4,Math.floor(nativeDose));
+    }
+    /**
      * Per-block blast attenuation from toughness, not from CBC's ricochet hardness alone: a cannon pack can raise
      * hardness for shells and silently make blasts stop at the first block. CBC hardness still counts, capped.
      */

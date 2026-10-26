@@ -288,7 +288,7 @@ public final class ScanContext {
         boolean stt = be.getMode() == AirborneRadarBlockEntity.AirborneMode.STT;
         if (stt) {
             Vec3 beam = bore;
-            long lock = be.getPrimaryLockedShipId();
+            long lock = be.getPrimaryRadarLockId();
             if (lock != 0L) {
                 var opt = VsShipCache.get(level, lock);
                 if (opt.isPresent()) {
@@ -372,7 +372,7 @@ public final class ScanContext {
         boolean stt = be.getMode() == AirborneRadarBlockEntity.AirborneMode.STT;
         if (stt) {
             Vec3 beam = dish ? ant.viewVectorWorld() : headingToDir(be.getScrScanAngle());
-            long lock = be.getPrimaryLockedShipId();
+            long lock = be.getPrimaryRadarLockId();
             if (lock != 0L) {
                 var opt = VsShipCache.get(level, lock);
                 if (opt.isPresent()) {
@@ -402,6 +402,26 @@ public final class ScanContext {
                 half, maxR, beam,
                 dish, dish, true, antPos, feedOk, aperture, physHalf,
                 be.peekLastScanHeading(), AIR_TWS_EL_UP, AIR_TWS_EL_DOWN, RadarQuery.EL_PENCIL), ant, freqGhz, aEff));
+    }
+
+    /**
+     * AR-1 光栅驻留：同一部雷达（原点、射频、本机 id 不变），波束换成这一格的方向和半宽。
+     * 扇格是瞬时一格，不是转盘扫过的弧。
+     */
+    public ScanContext withBeam(Vec3 beam, double halfAzDeg, double halfElDeg) {
+        Vec3 b = beam == null || beam.lengthSqr() < 1e-12 ? beamDir : beam.normalize();
+        ScanContext c = new ScanContext(level, radarBlock, origin, ownShipId, seaLevel, band, headingOf(b),
+                halfAzDeg, maxRange, b, physicalAntenna, dishBound, false, antennaBlock, feedOk, aperture,
+                physicalHalfDeg, Float.NaN, halfElDeg, halfElDeg, RadarQuery.EL_PENCIL);
+        c.freqGhz = freqGhz;
+        c.apertureEff = apertureEff;
+        c.feedHpbw = feedHpbw;
+        c.apW = apW;
+        c.apH = apH;
+        c.procGain = procGain;
+        c.multiPrf = multiPrf;
+        c.ownIds = ownIds;
+        return c;
     }
 
     private static ScanContext mechPd(ScanContext ctx) {

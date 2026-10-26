@@ -41,6 +41,11 @@ public final class DsRtbRefresh {
 		if (level == null || shipId <= 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return false;
 		}
+		// Never retire a hull parked in TAOV's pool (SP-1, user 10-26 "我也不删你的怪"; 10-25 log: pooled 313 / 314 were deleted, emptying the
+		// pool TAOV and /cai spawn from). Restored from 94de5195, which the 10-24 legacy-AI restore had taken out with the rest.
+		if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId)) {
+			return false;
+		}
         // V2 uses the returned ship from its own copy. The command path cannot name that ship.
         if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(shipId)) {
             return DsRtbExchange.start(level, shipId, worldPos, ship);

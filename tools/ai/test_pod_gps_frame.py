@@ -57,7 +57,8 @@ check(near_round((3568.4, 86.2, -3434.5), round_at, 8.0) == (3568.4, 86.2, -3434
 # pod list
 check(POD.count("cachedRacks.removeIf(r -> LaserPodRackScan.isFleetRadarRound(sl, r.pos()));") == 2, "both rack lists filtered")
 fr = SCAN.split("public static boolean isFleetRadarRound(")[1].split("\n    }\n")[0]
-check("f.kind.round.rackKind() == 5" in fr and "ContraptionRackAccess.stateAt(sl, p)" in fr, "kind-5 fleet rounds, world and structure racks")
+# FCR-W1: fleet rounds report their own kind; isFleetRadarKind == "base kind 5" (tools/ai/test_fcr_weapon_split.py)
+check("FleetRackKinds.isFleetRadarKind(f.kind.round.rackKind())" in fr and "ContraptionRackAccess.stateAt(sl, p)" in fr, "kind-5 fleet rounds, world and structure racks")
 
 # structure racks
 ins = CRA.split("ace.setBlock(local, new StructureBlockInfo(local, next, nbt));")[1][:400]

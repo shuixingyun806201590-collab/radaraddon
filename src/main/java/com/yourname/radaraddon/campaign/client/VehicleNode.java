@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * One pivot of a vehicle mesh (tools/ai/import_gltf_vehicle.py). Vertices are model space (blocks, front +Z, up +Y);
- * the node only rotates about its pivot p. Triangles are emitted as quads with the last vertex repeated.
+ * the node only rotates about its pivot p (rigged art also moves: VehiclePose(names, moves)). Triangles are emitted as quads with the last vertex repeated.
  * Top-level class: drawn every frame by the block-entity renderer.
  */
 public final class VehicleNode {
@@ -55,10 +55,13 @@ public final class VehicleNode {
     void draw(PoseStack p, VertexConsumer out, int light, int overlay, VehiclePose pose) {
         if (pose.hidden(name)) return;
         float yaw = pose.yaw(name), pitch = pose.pitch(name), recoil = pose.recoil(name);
-        boolean moved = yaw != 0 || pitch != 0 || recoil != 0;
+        int rig = pose.move(name);
+        boolean moved = yaw != 0 || pitch != 0 || recoil != 0 || rig >= 0;
         if (moved) {
             p.pushPose();
+            if (rig >= 0) p.translate(pose.moves[4 * rig], pose.moves[4 * rig + 1], pose.moves[4 * rig + 2]);
             p.translate(px, py, pz);
+            if (rig >= 0 && pose.moves[4 * rig + 3] != 0) p.mulPose(Axis.ZP.rotationDegrees(pose.moves[4 * rig + 3]));
             if (yaw != 0) p.mulPose(Axis.YP.rotationDegrees(yaw));
             if (pitch != 0) p.mulPose(Axis.XP.rotationDegrees(-pitch));
             if (recoil != 0) p.translate(0, 0, -recoil); // along the bore (model front is +Z)

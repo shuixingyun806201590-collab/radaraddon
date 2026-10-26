@@ -122,7 +122,8 @@ public class AirborneRackFirePacket {
                 player.displayClientMessage(Component.literal("§eKh-38MT 需在光电吊舱里红外锁定后发射（进吊舱 → 热像 → F 锁定 → 开火）"), true);
                 return;
             }
-            boolean isArm = hit.kind() == 15;
+            // Fleet rounds (60..77) fire by the rules of the old kind they shared (FleetRackKinds.base).
+            boolean isArm = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 15;
             // 飞行员导引头（HUD 选中反辐射挂架按 K）锁定的源：发射时导弹直接锁它
             com.yourname.radaraddon.guidance.ArmPilotLockState armLock = isArm
                     ? com.yourname.radaraddon.guidance.ArmPilotLock.lockFor(player, pkt.radarPos) : null;
@@ -133,6 +134,7 @@ public class AirborneRackFirePacket {
             boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
             boolean isBomb = LaserPodRackScan.isBombKind(hit.kind());
             boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
+            boolean isLineCharge = LaserPodRackScan.isLineChargeKind(hit.kind());
             boolean isAgm = LaserPodRackScan.isAgmKind(hit.kind());
             boolean isOptical = LaserPodRackScan.isOpticalMitlKind(hit.kind());
             boolean isLaser = LaserPodRackScan.isLaserSeekerKind(hit.kind());
@@ -171,7 +173,7 @@ public class AirborneRackFirePacket {
                 targetId = pkt.seekerShipId;
             }
             boolean gpsCoordOk = fcr != null && fcr.hasGps() && gpsShip == 0L && gpsCapable;
-            if (targetId == 0L && !irAam && !isArm && !isAa && !isRocket && !isDecoy && !isOptical && !isDumb && !gpsCoordOk) {
+            if (targetId == 0L && !irAam && !isArm && !isAa && !isRocket && !isDecoy && !isOptical && !isDumb && !isLineCharge && !gpsCoordOk) {
                 player.displayClientMessage(Component.literal("§c请先锁定目标"), true);
                 return;
             }
@@ -291,7 +293,8 @@ public class AirborneRackFirePacket {
         }
     }
 
-    private static void bindGuidance(ServerLevel sl, BlockPos rackPos, long targetId, boolean isArm, byte kind) {
+    private static void bindGuidance(ServerLevel sl, BlockPos rackPos, long targetId, boolean isArm, byte rackKind) {
+        final byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(rackKind);
         if (isArm) {
             Entity munition = FcrWeaponActionPacket.tagArmNearby(sl, rackPos, targetId);
             if (munition == null) {

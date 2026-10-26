@@ -23,6 +23,12 @@ import java.util.List;
 public final class TacPilot {
 	static final int FAR_ROUNDS = 4, CLOSE_ROUNDS = 4, LOG_KEEP = 24;
 	static final double REFILL_IDLE = 30;
+	/**
+	 * MF-1: while a radar missile flies, the launcher keeps a TRACK illumination on its target (as FighterAirPilot does through
+	 * AiLockWarnServer). Without it AamSeekerLogic flew the FOX3 inertially with an 18-58 block aim jitter into the terminal phase, so it
+	 * overshot or burned out short of the player's hull.
+	 */
+	static final long GUIDE_TICKS = 40 * 20;
 
 	final long shipId;
 	final TacMemory memory = new TacMemory();
@@ -36,6 +42,7 @@ public final class TacPilot {
 	TacCommand lastCmd;
 	boolean steering;
 	long shotsFar, shotsClose, gunRounds, flares;
+	long guideTarget, guideUntil = -1;
 
 	TacPilot(long shipId) {
 		this.shipId = shipId;
@@ -81,6 +88,8 @@ public final class TacPilot {
 			if (c.fireFar && far > 0 && TacWeapons.missile(l, ship, shipId, targetId, own, nose, tp, false)) {
 				far--;
 				shotsFar++;
+				guideTarget = targetId;
+				guideUntil = l.getGameTime() + GUIDE_TICKS;
 				note(l, "发射雷达弹 → 船" + targetId + "，" + Math.round(own.distanceTo(tp)) + " m，剩 " + far);
 			}
 			if (c.fireClose && close > 0 && TacWeapons.missile(l, ship, shipId, targetId, own, nose, tp, true)) {
@@ -88,6 +97,11 @@ public final class TacPilot {
 				shotsClose++;
 				note(l, "发射红外弹 → 船" + targetId + "，" + Math.round(own.distanceTo(tp)) + " m，剩 " + close);
 			}
+		}
+		if (p.hasTarget && targetId == guideTarget && l.getGameTime() < guideUntil && ticks % 10 == 0) {
+			Vec3 to = new Vec3(p.tpos.x - p.pos.x, 0, p.tpos.z - p.pos.z);
+			com.yourname.radaraddon.radar.SensorIlluminateIndex.publish(l, guideTarget, shipId,
+					com.yourname.radaraddon.sensor.IlluminateKind.TRACK, Math.toDegrees(Math.atan2(to.z, to.x)), 1f);
 		}
 		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, new Vec3(c.gunAim.x, c.gunAim.y, c.gunAim.z));
 		else gun.rest();

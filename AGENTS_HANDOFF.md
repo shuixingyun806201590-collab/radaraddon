@@ -34,9 +34,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-25 Claude：机载自锁/AESA性能 [卡](docs/ai/tasks/2026-10-25-airborne-radar-selflock-aesa.md)；替身过，未部署。
-- 10-25：[WR-1](docs/ai/tasks/2026-10-25-wrench-fleet-launchers.md)扳手调Fleet小发射架，待部署
-- 10-25 Opus：[FIN-1](docs/ai/tasks/2026-10-25-fin1-nuke-clock-command-cleanup.md)核弹钟+删测试指令待部署；地形票已部署
+- 10-26 Claude：[MLRS-1](docs/ai/tasks/2026-10-26-mlrs-side-mission.md),[BL-1](docs/ai/tasks/2026-10-26-boarding-ladder.md)
+- 10-26 Claude：[AR-1/1b](docs/ai/tasks/2026-10-26-airborne-radar-scan.md)机载雷达光栅/跟踪/头瞄/EO半主动+IFF修4处,协议368,待审
+- 10-26 Claude：[OBS-03](docs/ai/tasks/2026-10-26-observer-weapon-cam.md)跟弹,通道v2/录像v3;占observer等见卡;GPT审
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

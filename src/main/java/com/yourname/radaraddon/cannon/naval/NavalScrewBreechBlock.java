@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -36,6 +37,12 @@ public class NavalScrewBreechBlock extends ScrewBreechBlock {
 		return SHAPES.get(state.getValue(FACING));
 	}
 
+	/** NG-P0/N4：碰撞 1 格，外廓由占位承担。 */
+	@Override
+	public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return Shapes.block();
+	}
+
 	@Override
 	public PushReaction getPistonPushReaction(BlockState state) {
 		return PushReaction.NORMAL;
@@ -52,6 +59,35 @@ public class NavalScrewBreechBlock extends ScrewBreechBlock {
 		if (!level.isClientSide && oldState.getBlock() != this) {
 			BigCannonBlock.onPlace(level, pos);
 			NavalCannonJoin.afterPlace(level, pos);
+			if (!isMoving) {
+				NavalHullOps.placeRing(level, pos, state);
+			}
+		}
+	}
+
+	/** NG-P0/N4：截面 3×3 放不下就拒绝放置并提示。 */
+	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		BlockState state = super.getStateForPlacement(context);
+		Direction.Axis axis = NavalHullOps.axisOf(state);
+		if (state == null || axis == null) {
+			return state;
+		}
+		BlockPos block = NavalHullOps.blocked(context.getLevel(), context.getClickedPos(), axis);
+		if (block != null) {
+			if (!context.getLevel().isClientSide()) {
+				NavalHullOps.tellBlocked(context.getPlayer(), block);
+			}
+			return null;
+		}
+		return state;
+	}
+
+	@Override
+	public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+		super.onRemove(state, level, pos, newState, isMoving);
+		if (!isMoving && !level.isClientSide() && newState.getBlock() != state.getBlock()) {
+			NavalHullOps.clearRing(level, pos, state);
 		}
 	}
 

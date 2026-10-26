@@ -50,10 +50,11 @@ public final class CampaignFrontHud {
                 // The voice: the wave's own line ("战局烈度升级（下一波）" was said when the last wave was held); after a failed side mission
                 // its "第二波或支线失败" line already said wave 2.
                 if(!(failed&&wave==2))ContestVoice.say(wave>=5?ContestVoice.WAVE5:wave==4?ContestVoice.WAVE4:wave==3?ContestVoice.WAVE3:ContestVoice.WAVE2);}}
-            if(ph==1&&wph==0){show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.contains("nk")?" · 支线：拦截敌方核弹机":s.getList("side",10).isEmpty()?"":" · 支线开始"),s.contains("nk")?0xffff5a4a:0xff7ee07e,t,100);
+            if(ph==1&&wph==0){show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.contains("nk")?" · 支线：拦截敌方核弹机":s.getList("side",10).isEmpty()?"":mlrs(s)?" · 支线：摧毁敌方火箭炮":" · 支线开始"),s.contains("nk")?0xffff5a4a:0xff7ee07e,t,100);
                 if(hud)ContestVoice.say(ContestVoice.LEVEL_UP); // a wave held: "战局烈度升级（下一波）" (user 10-24: after a round, not at the next wave's start)
-                if(hud&&!s.getList("side",10).isEmpty())ContestHud.warZone(s.getList("side",10).size(),sec(s.getLong("sideLeft")));} // the rally point = the side mission's air-defence zones
-            if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty()){show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);if(hud)ContestHud.setback();}
+                if(hud&&!s.getList("side",10).isEmpty()){if(mlrs(s))ContestHud.mlrs(s.getList("side",10).size(),sec(s.getLong("sideLeft"))); // the Smerch battery (user 10-26)
+                    else ContestHud.warZone(s.getList("side",10).size(),sec(s.getLong("sideLeft")));}} // the rally point = the side mission's air-defence zones
+            if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty()){show(mlrs(was)?"支线完成 · 敌方火箭炮营全部摧毁":"支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);if(hud)ContestHud.setback();}
             if(s.getLong("waveLeft")>was.getLong("waveLeft")+40&&was.getLong("waveLeft")>=0){show("编队投弹成功 · 本波 +"+time(s.getLong("extend")),0xffff5a4a,t,50);extendFlashUntil=t+40;
                 if(hud){ContestHud.extend(sec(s.getLong("extend")));ContestHud.raid();}} // H5: the bombers over the site
             if(hud&&ph==0&&s.getLong("emptyLeft")>=0&&was.getLong("emptyLeft")<0)ContestVoice.say(ContestVoice.NODE_EMPTY); // nobody left in the node: the grace countdown starts
@@ -183,13 +184,17 @@ public final class CampaignFrontHud {
             else if(next>0){double f=1-Math.min(1,next/(20*360.0));g.fill(bx+1,y+11-(int)(10*f),bx+12,y+11,0x6658b7ff);}}
         if(next>0&&flying.size()<cap)g.drawString(font,time(next),cx+Math.min(cap,6)*15+2,y+3,0xff8a9aa5,false);
     }
-    /** H8：支线任务卡（倒计时 + 每个战区：道尔标注、距离、已摧毁打勾）。 */
+    /** The side mission in the snapshot is the MLRS battery (sideKind 1, CampaignMlrs), not the rally point's zones. */
+    static boolean mlrs(CompoundTag s){return s.getInt("sideKind")==1;}
+    /** H8：支线任务卡（倒计时 + 每个战区/每辆火箭炮：道尔标注、距离、已摧毁打勾）。 */
     private static void sideCard(GuiGraphics g,Font font,CompoundTag s,int w,int h,double px,double pz,long elapsed){
         if(s.getInt("phase")!=1||s.getList("side",10).isEmpty())return;
         int x=w-150,y=h/3,n=s.getList("side",10).size();g.fill(x-4,y-4,w-4,y+16+n*11,0xb80b1218);
-        g.drawString(font,"§e支线 · 摧毁轰炸战区  §f"+time(Math.max(0,s.getLong("sideLeft")-elapsed)),x,y,0xffffffff,false);int ly=y+13;
+        boolean mlrs=mlrs(s);
+        g.drawString(font,(mlrs?"§c支线 · 摧毁敌方火箭炮  §f":"§e支线 · 摧毁轰炸战区  §f")+time(Math.max(0,s.getLong("sideLeft")-elapsed)),x,y,0xffffffff,false);int ly=y+13;
         int k=0;for(Tag a:s.getList("side",10)){CompoundTag r=(CompoundTag)a;boolean done=!r.getBoolean("alive");double dist=Math.hypot(px-r.getDouble("x"),pz-r.getDouble("z"));k++;
-            g.drawString(font,(done?"§a✔ ":"§c□ ")+"战区 "+k+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)),x,ly,0xffffffff,false);ly+=11;}
+            float hp=r.contains("hp")?r.getFloat("hp"):-1f; // 10-25: hits now show as the zone's HP going down
+            g.drawString(font,(done?"§a✔ ":"§c□ ")+(mlrs?"龙卷风 ":"战区 ")+k+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)+(hp>=0?"  §6"+Math.round(hp*100)+"%":"")),x,ly,0xffffffff,false);ly+=11;}
     }
     /** H6 运输机悬停投放环、H7 节点无人警告、W5 失守后的修复/无敌提示。 */
     private static void centre(GuiGraphics g,Font font,CompoundTag s,int w,int h,long t,long elapsed,double px,double pz){

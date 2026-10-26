@@ -32,7 +32,8 @@ public abstract class MixinAIPoolArenaKeep {
 
     @Inject(method = "discard", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$blockArenaDiscard(long id, CallbackInfo ci) {
-        // Campaign hulls: CampaignBodies.blocksPoolDiscard returns the unit to the virtual layer (never blocks; blocking left pooled hulls holding live slots).
+        // Campaign hulls: CampaignBodies.blocksPoolDiscard keeps a live campaign hull from TAOV's sweeps (battle end, /cai resets, surrender /
+        // return items; SP-1) and otherwise returns the unit to the virtual layer (the server-start pool reset is never blocked).
         try {
             if (!radarCampaign$resolved) {
                 radarCampaign$resolved = true;

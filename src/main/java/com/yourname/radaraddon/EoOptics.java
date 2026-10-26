@@ -83,6 +83,7 @@ public final class EoOptics {
         if (LaserPodRackScan.isDecoyKind(kind)) return true;
         if (LaserPodRackScan.isDumbBombKind(kind)) return true;
         if (LaserPodRackScan.isOrdinanceKind(kind)) return true;
+        if (LaserPodRackScan.isLineChargeKind(kind)) return true;
         if (LaserPodRackScan.isAtgmDualKind(kind)) return lasing || lockedShipId != 0L;
         if (LaserPodRackScan.isRadarSeekerKind(kind)) return lockedShipId != 0L;
         if (LaserPodRackScan.isDualModeBombKind(kind)) return lasing || isGpsCoordKind(kind);

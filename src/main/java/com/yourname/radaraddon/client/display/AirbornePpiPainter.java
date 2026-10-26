@@ -171,7 +171,7 @@ public final class AirbornePpiPainter {
             }
 
             boolean selected = t.shipId() == SensorDisplayClientInteract.selectedShipId;
-            boolean eo = AirborneScopeMarks.eo(f.hasLinkedLaserPod, t);
+            boolean eo = AirborneScopeMarks.eo(f.scan.eoLockId, t);
             int mark = AirborneScopeMarks.kind(t, f.primaryLockedId, f.lockedShipIds, selected, false, eo);
             if (mark == AirborneScopeMarks.SKIP) continue;
             int col = mark == AirborneScopeMarks.FRIEND ? C_FRIEND : C_LOCKED;
@@ -376,7 +376,7 @@ public final class AirbornePpiPainter {
             float disp = (float) Math.toDegrees(Math.atan2(dy, dx));
             if (Math.abs(PpiFx.wrapDeg(disp - nose)) > fovHalf + 1f) continue;
             boolean selected = t.shipId() == SensorDisplayClientInteract.selectedShipId;
-            boolean eo = AirborneScopeMarks.eo(f.hasLinkedLaserPod, t);
+            boolean eo = AirborneScopeMarks.eo(f.scan.eoLockId, t);
             int mark = AirborneScopeMarks.kind(t, f.primaryLockedId, f.lockedShipIds, selected, false, eo);
             if (mark == AirborneScopeMarks.SKIP) continue;
             contactN++;

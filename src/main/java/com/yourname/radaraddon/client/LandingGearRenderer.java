@@ -1,0 +1,101 @@
+package com.yourname.radaraddon.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity;
+import com.yourname.radaraddon.vehicle.wheel.LandingGearPose;
+import javax.annotation.Nullable;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.resources.ResourceLocation;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
+
+/**
+ * 起落架渲染（VW-1）：全部骨骼由 {@link LandingGearPose} 按实时状态驱动——收放折叠（收起时支柱缩短）、舱门、
+ * 作动筒推拉杠杆、减震支柱随压缩伸缩、扭力臂开合、前轮/尾轮转向（没放到底时回中）、轮子按地速滚转。
+ * 骨骼名见 {@code art/landing_gear/README.md}，改模型勿改骨骼名；穿模/脱开/瞬移由 {@code art/landing_gear/animcheck.py} 守门。
+ */
+public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity> {
+
+	public LandingGearRenderer(BlockEntityRendererProvider.Context ctx) {
+		super(new LandingGearGeoModel());
+	}
+
+	@Override
+	public void preRender(PoseStack poseStack, LandingGearBlockEntity be, BakedGeoModel model,
+			@Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender,
+			float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+		LandingGearPose p = LandingGearPose.of(be.kind(), be.renderGear(), be.renderDoor(),
+				be.renderCompression(partialTick), be.renderSteer(partialTick), be.renderSpin(partialTick),
+				be.renderExtension(partialTick));
+		rotX(model, "leg", p.legRotX);
+		rotY(model, "twist", p.twistRotY);
+		model.getBone("ext").ifPresent(bone -> {
+			bone.setScaleY((float) p.extScaleY);
+			bone.markScaleAsChanged();
+		});
+		posY(model, "lower", p.lowerPosY);
+		posY(model, "piston", p.pistonPosY);
+		rotY(model, "steer", p.steerRotY);
+		rotY(model, "collar", p.steerRotY);
+		rotX(model, "wheel", p.wheelRotX);
+		rotX(model, "wheel_l", p.wheelRotX);
+		rotX(model, "wheel_r", p.wheelRotX);
+		rotX(model, "link_upper", p.linkUpperRotX);
+		rotX(model, "link_lower", p.linkLowerRotX);
+		rotX(model, "actuator", p.actuatorRotX);
+		posY(model, "actuator_rod", p.actuatorRodPosY);
+		door(model, "door_l", p.doorAngle);
+		door(model, "door_r", p.doorAngle);
+		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
+				packedLight, packedOverlay, red, green, blue, alpha);
+	}
+
+	private static void rotX(BakedGeoModel model, String name, double rad) {
+		model.getBone(name).ifPresent(bone -> {
+			bone.setRotX((float) rad);
+			bone.markRotationAsChanged();
+		});
+	}
+
+	private static void rotY(BakedGeoModel model, String name, double rad) {
+		model.getBone(name).ifPresent(bone -> {
+			bone.setRotY((float) rad);
+			bone.markRotationAsChanged();
+		});
+	}
+
+	private static void posY(BakedGeoModel model, String name, double px) {
+		model.getBone(name).ifPresent(bone -> {
+			bone.setPosY((float) px);
+			bone.markPositionAsChanged();
+		});
+	}
+
+	/** 舱门铰链在开口外侧（x = ±ox）：绕 Z 轴翻开；主轮向下外翻、前轮向上内翻（doorAngle 已带方向），左右由铰点在哪一侧决定。 */
+	private static void door(BakedGeoModel model, String name, double rad) {
+		model.getBone(name).ifPresent(bone -> {
+			bone.setRotZ((float) (Math.signum(bone.getPivotX()) * rad));
+			bone.markRotationAsChanged();
+		});
+	}
+
+	@Override
+	public RenderType getRenderType(LandingGearBlockEntity animatable, ResourceLocation texture,
+			@Nullable MultiBufferSource bufferSource, float partialTick) {
+		return RenderType.entityCutoutNoCull(getTextureLocation(animatable));
+	}
+
+	@Override
+	public boolean shouldRenderOffScreen(LandingGearBlockEntity be) {
+		return true;
+	}
+
+	@Override
+	public int getViewDistance() {
+		return 128;
+	}
+}

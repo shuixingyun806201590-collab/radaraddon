@@ -64,7 +64,13 @@ public final class CampaignSiegeView {
         // Side mission.
         a.putLong("sideLeft",s.phase==CampaignSite.SIDE?Math.max(0,s.sideEnd-now):-1);
         ListTag side=new ListTag();for(int i=0;i<s.side.size();i++){CompoundTag r=new CompoundTag();r.putDouble("x",s.sidePos.get(i).x);r.putDouble("z",s.sidePos.get(i).z);r.putBoolean("tor",s.side.get(i)[1]==1);
-            r.putBoolean("alive",com.yourname.radaraddon.strike.StrikeZoneOps.campaignZoneAlive(l,s.side.get(i)[0]));side.add(r);}a.put("side",side);
+            r.putBoolean("alive",com.yourname.radaraddon.strike.StrikeZoneOps.campaignZoneAlive(l,s.side.get(i)[0]));
+            r.putFloat("hp",com.yourname.radaraddon.strike.StrikeZoneOps.campaignZoneHp(l,s.side.get(i)[0]));side.add(r);}a.put("side",side); // hp 0..1 (optional key: older clients ignore it)
+        // The MLRS side mission (CampaignMlrs): the launchers in the same rows (alive, hp), sideKind 1 (optional key: older clients show them as zones).
+        a.putInt("sideKind",s.sideKind);
+        if(s.side.isEmpty())for(int i=0;i<s.mlrs.size()&&i<s.sidePos.size();i++){CampaignUnit u=d.units.get(s.mlrs.get(i));CompoundTag r=new CompoundTag();
+            r.putDouble("x",s.sidePos.get(i).x);r.putDouble("z",s.sidePos.get(i).z);r.putBoolean("tor",false);boolean up=u!=null&&u.alive();r.putBoolean("alive",up);
+            r.putFloat("hp",up?(float)Math.max(0,Math.min(1,u.hp/u.kind.hp)):0f);side.add(r);}
         return a;
     }
 }

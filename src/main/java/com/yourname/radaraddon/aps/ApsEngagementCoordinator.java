@@ -69,6 +69,14 @@ public final class ApsEngagementCoordinator {
         return old.getRemovalReason() == Entity.RemovalReason.UNLOADED_TO_CHUNK ? ICPT_UNKNOWN : ICPT_DEAD;
     }
 
+    /**
+     * 威胁按逻辑身份解析：战役弹与运行时虚拟弹不在 {@code level.getEntity} 里（ECS-2 E0：旧版能看见却永远 invalidThreat）。
+     * 拦截弹仍用 {@code level.getEntity}，它们是真实实体。
+     */
+    static Entity threatEntity(ServerLevel level, UUID threatId) {
+        return com.yourname.radaraddon.ActiveMissileIndex.resolve(level, threatId);
+    }
+
     private static boolean otherStationEngaged(ServerLevel level, BlockPos ecsPos, UUID threatId, long nowMs) {
         EcsEngageBook.Station by = EcsEngageBook.engagedBy(level.dimension().location().toString(), threatId, nowMs);
         return by != null && !by.equals(station(level, ecsPos));
@@ -96,7 +104,7 @@ public final class ApsEngagementCoordinator {
                 }
                 continue;
             }
-            Entity threat = level.getEntity(en.getKey());
+            Entity threat = threatEntity(level, en.getKey());
             if (threat == null || !threat.isAlive()) {
                 ApsEngStatus next = EcsEngageBook.absent(e.status());
                 if (next == null) {
@@ -130,7 +138,7 @@ public final class ApsEngagementCoordinator {
             ApsDiagLog.event(level, ecsPos, "ENGAGE", "FAIL null level/threat force=" + force);
             return false;
         }
-        Entity threat = level.getEntity(threatId);
+        Entity threat = threatEntity(level, threatId);
         if (threat != null) {
             long ownShipId = 0L;
             Vec3 ownPos = com.yourname.radaraddon.vs2.VsShipCache.getRadarWorldPos(level, ecsPos);
@@ -195,6 +203,53 @@ public final class ApsEngagementCoordinator {
         return true;
     }
 
+    /**
+     * ECS-2 VLS launch: same validity / IFF / in-flight cap as {@link #tryEngage}, but a salvo or a
+     * shoot-look-shoot follow-up may add a round while the book row is LAUNCHED (the ECS-2 ledger counts rounds).
+     */
+    public static Entity launchVls(ServerLevel level, BlockPos ecsPos, UUID threatId, java.util.Set<BlockPos> excluded) {
+        if (level == null || ecsPos == null || threatId == null) return null;
+        Entity threat = threatEntity(level, threatId);
+        if (threat == null || !ApsInterceptorGuidance.isValidThreat(threat)) {
+            ApsDiagLog.event(level, ecsPos, "ENGAGE", "FAIL ecs2 invalidThreat id=" + shortId(threatId));
+            return null;
+        }
+        Object ownShip = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(level, ecsPos);
+        long ownShipId = ownShip == null ? 0L : com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ownShip);
+        Vec3 ownPos = com.yourname.radaraddon.vs2.VsShipCache.getRadarWorldPos(level, ecsPos);
+        if (com.yourname.radaraddon.combat.IncomingMunitionFilter.ignoreForWarnAndAps(level, ownShipId, ownPos, threat)) {
+            ApsDiagLog.event(level, ecsPos, "ENGAGE", "FAIL ecs2 iffOwnOrFriend id=" + shortId(threatId));
+            return null;
+        }
+        Map<UUID, ApsEngagement> map = view(level, ecsPos);
+        int inflight = 0;
+        for (ApsEngagement e : map.values()) {
+            if (e.status() == ApsEngStatus.LAUNCHED || e.status() == ApsEngStatus.ASSIGNED) inflight++;
+        }
+        if (inflight >= MAX_INFLIGHT && !map.containsKey(threatId)) {
+            ApsDiagLog.event(level, ecsPos, "ENGAGE", "FAIL ecs2 maxInflight id=" + shortId(threatId));
+            return null;
+        }
+        Entity arrow = ApsFireControl.fireAtThreat(level, ecsPos, threatId, excluded);
+        if (arrow == null) return null;
+        long nowMs = System.currentTimeMillis();
+        INTERCEPTORS.put(arrow.getId(), new WeakReference<>(arrow));
+        map.put(threatId, new ApsEngagement(threatId, ApsEngStatus.LAUNCHED, arrow.getId(), nowMs));
+        ApsDiagLog.event(level, ecsPos, "ENGAGE", "FIRE ecs2 id=" + shortId(threatId) + " icptEnt=" + arrow.getId());
+        return arrow;
+    }
+
+    /** Interceptor still flying; an unloaded one counts as flying (the ECS-2 ledger bounds it by time). */
+    public static boolean interceptorFlying(ServerLevel level, int entityId) {
+        if (level == null || entityId <= 0) return false;
+        return interceptorState(level, entityId) != ICPT_DEAD;
+    }
+
+    /** True when another console of this dimension has a live interceptor on the threat. */
+    public static boolean engagedElsewhere(ServerLevel level, BlockPos ecsPos, UUID threatId) {
+        return level != null && ecsPos != null && otherStationEngaged(level, ecsPos, threatId, System.currentTimeMillis());
+    }
+
     public static void tickAuto(ServerLevel level, BlockPos ecsPos, ApsMode mode,
                                 Iterable<ApsThreatHint> threats) {
         age(level, ecsPos);
@@ -222,7 +277,7 @@ public final class ApsEngagementCoordinator {
                 skipEngaged++;
                 continue;
             }
-            Entity threatEnt = level.getEntity(t.threatId());
+            Entity threatEnt = threatEntity(level, t.threatId());
             if (threatEnt != null && !ApsInterceptorGuidance.isValidThreat(threatEnt)) {
                 continue;
             }

@@ -98,6 +98,10 @@ public final class LaserPodRackFire {
             EarthpenetratorBombrackgoProcedure.execute(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ());
             return true;
         }
+        if (b instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombRackBlock hb) {
+            com.yourname.radaraddon.munitions.heavy.HeavyBombDrop.execute(sl, rackPos, hb.type); // same drop as the redstone path
+            return true;
+        }
         if (b == MianbaosModernwarfareModBlocks.NUCLEARBOMBRACK.get() || b instanceof NuclearbombrackBlock) {
             com.yourname.radaraddon.bread.procedures.Nuclear_bomb_rack_dropProcedure.execute(
                     sl, rackPos.getX(), rackPos.getY(), rackPos.getZ(), true);

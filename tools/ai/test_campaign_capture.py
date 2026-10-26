@@ -86,7 +86,7 @@ public class SiteProbe { static int n; static void ok(boolean b,String s){n++;if
   ok(w1==240*20&&w3==(240-30)*20,"FOX2 4 min, -15 s per wave, stacked");
   w.wave=1;ok(CampaignSiege.cooldown(w,2)==180*20&&CampaignSiege.cooldown(w,1)==360*20&&CampaignSiege.cooldown(w,4)==180*20&&CampaignSiege.cooldown(w,7)==360*20,"heli gun 3 min, FOX3 6, bomb 3, JDAM 6");
   w.airExtra=1;w.bomberExtra=1;ok(CampaignSiege.airCap(w)==3&&CampaignSiege.bomberCap(w)==2,"failed side mission adds slots");
-  ok(CampaignSiege.waveTicks(w)==24000&&CampaignSiege.hoverTicks(w)==600&&CampaignSiege.sideTicks(w)==9600&&CampaignSiege.repairTicks(w)==6000&&CampaignSiege.invulnTicks(w)==12000,"20 min waves, 30 s hover, 8 min side, 5 min repair, 10 min invulnerable");
+  ok(CampaignSiege.waveTicks(w)==14400&&CampaignSiege.hoverTicks(w)==600&&CampaignSiege.sideTicks(w)==9600&&CampaignSiege.repairTicks(w)==6000&&CampaignSiege.invulnTicks(w)==12000,"12 min waves, 30 s hover, 8 min side, 5 min repair, 10 min invulnerable");
   w.failures=0;long e0=CampaignSiege.extendTicks(w);w.failures=1;ok(e0==6000&&CampaignSiege.extendTicks(w)==8400,"formation drop extends 5 min (7 after a failed side mission)");
   System.out.println("SITE "+n+" checks");
  } }""",
@@ -167,7 +167,7 @@ check("if (fake && aiPilotOverUnloaded(sl, entity)) return true;" in fcg and "\"
 heli_src = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignHeliSteer.java").read_text(encoding="utf-8")
 check("if(now-since<TURN_LIMIT)" in heli_src and "FLY_UNTIL.put(sid,now+FLY_ON)" in heli_src and "hover turn stalled" in heli_src, "a helicopter stuck turning on the spot flies on (TAOV turns it) instead of hovering in place for good")
 check("boolean none=owner(d,s)==null;" in front_src and "敌方已无可出动的节点" in front_src, "no intact node left anywhere: transports skipped and the wave is held at its end (no 00:00 forever)")
-check("static Vec3 entry(ServerLevel l,CampaignSite s)" in front_src and "ENTRY_R=2600" in front_src and front_src.count("entry(l,s)")>=3, "stronghold aircraft appear on a random bearing 2.6 km out (transport, slots, formation)")
+check("static Vec3 entry(ServerLevel l,CampaignSite s)" in front_src and "ENTRY_R=1500" in front_src and front_src.count("entry(l,s)")>=3, "stronghold aircraft appear on a random bearing 2.6 km out (transport, slots, formation)")
 intel_src = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignIntel.java").read_text(encoding="utf-8")
 check("if(ship==null&&(p.onGround()||p.isInWater()))return false;" in intel_src, "a player standing on a tree canopy is not 'in the air'")
 check("fileKey(keyClz, file)" in bundled_src and "loaded.put(named, alias)" in bundled_src, "bundled schematics also registered under their file-name key (default:rseji-AGM)")

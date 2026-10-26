@@ -316,7 +316,7 @@ public class PhysDiagScreen extends Screen {
                 left + 110, top + 76, 98, 16, Component.literal("同步物理"),
                 b -> sendSw(PhysDiagActionPacket.Action.TOGGLE_SYNC_PHYS)));
         btnSwVoxel = addRenderableWidget(new RadarGuiTheme.StyledButton(
-                left + 212, top + 76, 98, 16, Component.literal("体素LOD"),
+                left + 212, top + 76, 98, 16, Component.literal("体素观测"),
                 b -> sendSw(PhysDiagActionPacket.Action.TOGGLE_VOXEL_LOD)));
         btnSwRem = addRenderableWidget(new RadarGuiTheme.StyledButton(
                 left + 314, top + 76, 98, 16, Component.literal("排障告警"),
@@ -598,7 +598,7 @@ public class PhysDiagScreen extends Screen {
         setSw(btnSwBoost, switches, snap != null && snap.boostPriority(), "提权");
         setSw(btnSwAff, switches, snap != null && snap.boostAffinity(), "绑核");
         setSw(btnSwSync, switches, snap != null && snap.syncPhys(), "同步物理");
-        setSw(btnSwVoxel, switches, snap != null && snap.voxelLod(), "体素LOD");
+        setSw(btnSwVoxel, switches, snap != null && snap.voxelLod(), "体素观测");
         setSw(btnSwRem, switches, snap != null && snap.autoRemediation(), "排障");
         setSw(btnSw24h, switches, snap != null && snap.autoReclaim24h(), "24h回收");
         setSw(btnSw7d, switches, snap != null && snap.autoReclaimOwner7d(), "7天离线");

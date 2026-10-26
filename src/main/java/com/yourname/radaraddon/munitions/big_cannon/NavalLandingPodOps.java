@@ -221,7 +221,7 @@ public final class NavalLandingPodOps {
 			return null;
 		}
 		if (ExistingBlockEntities.blockState(level, pos).getBlock() instanceof NavalLandingPodBlock) {
-			BlockEntity be = level.getChunkAt(pos).getBlockEntity(pos);
+			BlockEntity be = ExistingBlockEntities.get(level, pos);
 			if (be instanceof NavalLandingPodBlockEntity pod) {
 				return pod;
 			}
@@ -807,7 +807,9 @@ public final class NavalLandingPodOps {
 
 	@SubscribeEvent
 	public static void onJoin(EntityJoinLevelEvent event) {
-		if (event.getLevel().isClientSide()) {
+		// NG-E1 L6：区块重载的舱不再抢座舱乘员；FakeLevel 先判。
+		if (event.getLevel().isClientSide() || event.loadedFromDisk()
+				|| !VS2ReflectionHelper.isLiveMinecraftLevel(event.getLevel())) {
 			return;
 		}
 		Entity e = event.getEntity();

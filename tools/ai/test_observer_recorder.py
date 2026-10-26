@@ -10,6 +10,7 @@ JAVA_ROOT = ROOT / "src/main/java"
 PKG = JAVA_ROOT / "com/yourname/radaraddon/client/observer/replay"
 
 STUBS = {
+"com/yourname/radaraddon/client/worldmap/WorldMapEngine.java": '''package com.yourname.radaraddon.client.worldmap; public class WorldMapEngine {public static String replayMapKey(net.minecraft.client.Minecraft mc){return "server_测试";}}''',
 "com/yourname/radaraddon/RadarAddonMod.java": '''package com.yourname.radaraddon; public class RadarAddonMod { public static final Log LOGGER=new Log(); public static class Log { public void warn(String s,Throwable t) {} } }''',
 "net/minecraft/world/phys/Vec3.java": '''package net.minecraft.world.phys;
 public class Vec3 { public final double x,y,z; public Vec3(double a,double b,double c){x=a;y=b;z=c;}
@@ -26,8 +27,8 @@ public class LevelChunk { public boolean air=true;private final BlockState empty
 "net/minecraft/nbt/NbtUtils.java": '''package net.minecraft.nbt; import net.minecraft.world.level.block.state.BlockState; public class NbtUtils { public static String writeBlockState(BlockState b){return "{Name:\\"minecraft:iron_block\\"}".replace("\\\\", "");} }''',
 "net/minecraft/resources/ResourceLocation.java": '''package net.minecraft.resources; public record ResourceLocation(String text) {public String toString(){return text;}}''',
 "net/minecraft/network/chat/Component.java": '''package net.minecraft.network.chat; public record Component(String text){public static Component literal(String text){return new Component(text);}}''',
-"net/minecraft/core/registries/BuiltInRegistries.java": '''package net.minecraft.core.registries; import net.minecraft.resources.ResourceLocation; public class BuiltInRegistries { public static final Registry ENTITY_TYPE=new Registry(); public static class Registry { public ResourceLocation getKey(Object t){return new ResourceLocation("test:missile");}}}''',
-"net/minecraft/world/entity/Entity.java": '''package net.minecraft.world.entity; import java.util.UUID;import net.minecraft.world.phys.Vec3;public class Entity{ public Vec3 pos=new Vec3(1,80,3);private final UUID id=UUID.randomUUID(); public boolean isAlive(){return true;}public boolean isRemoved(){return false;}public Vec3 position(){return pos;}public UUID getUUID(){return id;}public Object getType(){return this;} }''',
+"net/minecraft/core/registries/BuiltInRegistries.java": '''package net.minecraft.core.registries; import net.minecraft.resources.ResourceLocation; public class BuiltInRegistries { public static final Registry ENTITY_TYPE=new Registry(); public static class Registry { public int lookups; public ResourceLocation getKey(Object t){lookups++;return new ResourceLocation(t instanceof String s?s:"test:missile");}}}''',
+"net/minecraft/world/entity/Entity.java": '''package net.minecraft.world.entity; import java.util.UUID;import net.minecraft.world.phys.Vec3;public class Entity{ public Vec3 pos=new Vec3(1,80,3);public double xo=1,yo=80,zo=3;public boolean alive=true;public Object type=this;private final UUID id=UUID.randomUUID(); public boolean isAlive(){return alive;}public boolean isRemoved(){return false;}public Vec3 position(){return pos;}public double getX(){return pos.x;}public double getY(){return pos.y;}public double getZ(){return pos.z;}public void move(double x,double y,double z){xo=pos.x;yo=pos.y;zo=pos.z;pos=new Vec3(x,y,z);}public UUID getUUID(){return id;}public Object getType(){return type;} }''',
 "net/minecraft/world/entity/projectile/Projectile.java": '''package net.minecraft.world.entity.projectile; public class Projectile extends net.minecraft.world.entity.Entity {}''',
 "net/minecraft/client/multiplayer/ClientLevel.java": '''package net.minecraft.client.multiplayer;
 import java.util.*;import net.minecraft.world.entity.Entity;import net.minecraft.world.level.chunk.LevelChunk;import net.minecraft.core.BlockPos;import net.minecraft.resources.ResourceLocation;
@@ -70,6 +71,7 @@ public class RecorderProbe {
         Path root=Path.of(args[0]);
         ClientLevel w=world(root,"empty");ok(ReplayRecorder.start(w),"start empty");ReplayClip empty=finish();
         ok(empty.frames().isEmpty()&&empty.bodies().isEmpty(),"immediate stop saves honest empty clip");
+        ok(empty.version()==3&&empty.mapKey().equals("server_测试"),"new recorder writes v3 and keeps the GPS group metadata");
         ok(empty.scopeNote().contains("Projectile")&&empty.scopeNote().contains("不含"),"persisted limited recording scope");
 
         w=world(root,"switch");ship(new AABB(28000000,10,28000000,28000002,12,28000002));
@@ -119,6 +121,29 @@ public class RecorderProbe {
         ok(anchored.bodies().get(0).blocks().size()==8&&anchored.bodies().get(0).appearanceComplete(),"initial loaded model stored independently");
         ok(anchored.bodies().get(0).blocks().get(0).state().contains("Name")&&!anchored.bodies().get(0).blocks().get(0).state().contains("Items"),"only block state persisted");
         ok(anchored.frames().get(0).projectiles().size()==1,"only visible Projectile instances recorded");
+
+        // v3: kind palette, shared UUIDs, velocity, disappearance events, and the per-item memory estimate (OBS-03 finding 4)
+        w=world(root,"v3");ship(new AABB(28000000,10,28000000,28000002,12,28000002));
+        List<Projectile> rounds=new ArrayList<>();
+        for(int i=0;i<200;i++){Projectile p=new Projectile();p.type="test:missile";p.pos=new Vec3(10+i,90,20);p.xo=10+i-2;p.yo=90;p.zo=20;rounds.add(p);w.entities.add(p);}
+        Projectile odd=new Projectile();odd.type="test:shell";odd.pos=new Vec3(5,70,5);odd.xo=5;odd.yo=70;odd.zo=5;w.entities.add(odd);
+        ok(ReplayRecorder.start(w),"start v3 sample");net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.lookups=0;
+        ReplayRecorder.captureTick(w,TARGET);long first=ReplayRecorder.estimatedBytes();
+        for(Projectile p:rounds)p.move(p.pos.x+3,p.pos.y,p.pos.z);odd.alive=false;
+        w.time=2;ReplayRecorder.captureTick(w,TARGET);long second=ReplayRecorder.estimatedBytes()-first;
+        ok(second==ReplayLimits.FRAME_BYTES+ReplayLimits.POSE_BYTES+200*ReplayLimits.SHOT_BYTES+ReplayLimits.VANISH_BYTES,"second sample costs frame+pose+shots+one vanish, no new munition rows");
+        ok(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.lookups==2,"kind looked up once per entity type, not per shot per frame");
+        for(int t=4;t<=200;t+=2){for(Projectile p:rounds)p.move(p.pos.x+3,p.pos.y,p.pos.z);w.time=t;ReplayRecorder.captureTick(w,TARGET);}
+        ok(ReplayRecorder.isRecording(),"200 rounds on screen for 10 s stay far below the 96 MiB budget (the old 800 B/shot estimate stopped such a clip after about 2 minutes)");
+        ok(ReplayRecorder.estimatedBytes()<8L*1024*1024,"estimate for 100 samples x 200 rounds stays under 8 MiB: "+ReplayRecorder.estimatedBytes());
+        ReplayClip v3=finish();
+        ok(v3.version()==3&&v3.frames().size()==101,"v3 clip saved");
+        ReplayProjectile a=v3.frames().get(0).projectiles().get(0),b=v3.frames().get(1).projectiles().get(0);
+        ok(a.kind()==b.kind()&&a.id()==b.id(),"decoded frames share one kind String and one UUID per munition");
+        ok(a.velocity().equals(new ReplayVec3(40,0,0))&&b.velocity().equals(new ReplayVec3(60,0,0)),"velocity is the client tick motion in blocks/s");
+        ok(v3.frames().get(1).vanished().size()==1&&v3.frames().get(1).vanished().get(0).kind().equals("test:shell")
+                &&v3.frames().get(1).vanished().get(0).position().equals(new ReplayVec3(5,70,5)),"vanished round recorded once at its last seen position");
+        ok(v3.frames().get(2).vanished().isEmpty(),"a vanish event is not repeated");
         System.out.println("PASS: "+checks+" production recorder lifecycle/budget/anchor checks (Minecraft/VS boundary fakes; real game NOT_RUN)");
     }
 }
@@ -142,7 +167,7 @@ def main():
         probe.write_text(PROBE, encoding="utf-8")
         classes = work / "classes"
         classes.mkdir()
-        names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO", "ReplayBodyCapture", "ReplayRecorder"]
+        names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayVanish", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO", "ReplayBodyCapture", "ReplayRecorder"]
         production = [PKG / (n + ".java") for n in names]
         production.append(JAVA_ROOT / "com/yourname/radaraddon/observer/ObserverTarget.java")
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, files + production + [probe])], check=True)

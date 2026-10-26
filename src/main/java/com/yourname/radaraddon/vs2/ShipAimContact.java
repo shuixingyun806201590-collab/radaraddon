@@ -116,7 +116,7 @@ public final class ShipAimContact {
         }
         if (missile == null) return false;
         String name = missile.getClass().getName().toLowerCase();
-        return name.contains("earthpenetrator") || name.contains("highresistance")
+        return name.contains("earthpenetrator") || name.contains("heavybombentity") || name.contains("highresistance")
                 || name.contains("antitank") || name.contains("armor_pierc")
                 || name.contains("armorpierc");
     }

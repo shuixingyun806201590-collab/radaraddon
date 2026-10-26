@@ -403,8 +403,8 @@ public class PhysDiagActionPacket {
                     boolean next = !com.yourname.radaraddon.vs2.PhysicsVoxelGovernor.isEnabled();
                     com.yourname.radaraddon.vs2.PhysicsVoxelGovernor.setEnabled(next);
                     player.displayClientMessage(Component.literal(next
-                            ? "§a体素LOD自动抬档：开（仍需极致+软调档）"
-                            : "§e体素LOD自动抬档：关（已尝试恢复基线）"), false);
+                            ? "§a体素负载观测：开（保持碰撞精度，不再自动修改LOD）"
+                            : "§e体素负载观测：关（碰撞精度不变）"), false);
                     sync(player, sl);
                 }
                 case INVASIVE_ALL_OFF -> {

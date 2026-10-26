@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.mixin.taov;
 
+import com.verr1.taov.unstable.management.AIPool;
+import com.verr1.taov.util.TaovAISpawningUtils;
 import com.verr1.taov.workers.ShipGenerator;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -8,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.lang.reflect.Method;
+import java.util.List;
 
 /**
  * TAOV 刷怪只加频，不降低。缩短 generationGap / 降低 playersPerAI。
@@ -47,6 +52,50 @@ public abstract class MixinTaovAiSpawnBoost {
 		} catch (Throwable ignored) {
 		}
 		return base;
+	}
+
+	/**
+	 * SP-1 (user 10-26 "两套独立运行"): the 12-AI world cap must not count the campaign's hulls (CampaignBodies.taovFreeAiWithoutCampaign);
+	 * any reflection failure leaves TAOV's own list.
+	 */
+	@Redirect(method = "onServerTick",
+			at = @At(value = "INVOKE", target = "Lcom/verr1/taov/unstable/management/AIPool;listFreeAI()Ljava/util/List;"),
+			remap = false, require = 0)
+	private static List<Long> radaraddon$freeAiNotCampaign(AIPool pool) {
+		List<Long> base = pool.listFreeAI();
+		try {
+			if (radar$freeM == null) radar$freeM = radar$campaign().getMethod("taovFreeAiWithoutCampaign", List.class);
+			Object r = radar$freeM.invoke(null, base);
+			if (r instanceof List<?> l) {
+				@SuppressWarnings("unchecked") List<Long> out = (List<Long>) l;
+				return out;
+			}
+		} catch (Throwable ignored) {
+		}
+		return base;
+	}
+
+	/** SP-1: the per-player "AI around" caps (1600 blocks Manhattan) do not count campaign hulls (CampaignBodies.campaignHullsAround). */
+	@Redirect(method = {"commonGeneration", "bomberGeneration", "battleGeneration"},
+			at = @At(value = "INVOKE", target = "Lcom/verr1/taov/util/TaovAISpawningUtils;getAIShipsAroundCount(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)I"),
+			remap = false, require = 0)
+	private static int radaraddon$aroundNotCampaign(ServerLevel level, Vec3 playerPos) {
+		int base = TaovAISpawningUtils.getAIShipsAroundCount(level, playerPos);
+		try {
+			if (radar$aroundM == null) radar$aroundM = radar$campaign().getMethod("campaignHullsAround", ServerLevel.class, double.class, double.class);
+			Object r = radar$aroundM.invoke(null, level, playerPos.x, playerPos.z);
+			if (r instanceof Integer n) return Math.max(0, base - n);
+		} catch (Throwable ignored) {
+		}
+		return base;
+	}
+
+	@Unique
+	private static Method radar$freeM, radar$aroundM;
+
+	@Unique
+	private static Class<?> radar$campaign() throws Exception {
+		return Class.forName("com.yourname.radaraddon.campaign.CampaignBodies", true, radar$cl());
 	}
 
 	@Unique

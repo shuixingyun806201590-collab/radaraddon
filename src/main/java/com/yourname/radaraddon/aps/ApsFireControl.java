@@ -158,11 +158,16 @@ public final class ApsFireControl {
     }
 
     public static Entity fireAtThreat(ServerLevel level, BlockPos ecsPos, UUID threatId) {
+        return fireAtThreat(level, ecsPos, threatId, null);
+    }
+
+    /** @param excluded VLS heads the ECS-2 operator switched off (never chosen), or null */
+    public static Entity fireAtThreat(ServerLevel level, BlockPos ecsPos, UUID threatId, java.util.Set<BlockPos> excluded) {
         if (level == null || threatId == null) {
             ApsDiagLog.event(level, ecsPos, "FIRE", "FAIL null args");
             return null;
         }
-        Entity threat = level.getEntity(threatId);
+        Entity threat = ApsEngagementCoordinator.threatEntity(level, threatId);
         if (!ApsInterceptorGuidance.isValidThreat(threat)) {
             ApsDiagLog.event(level, ecsPos, "FIRE", "FAIL invalidThreat id=" + shortUuid(threatId));
             return null;
@@ -178,6 +183,7 @@ public final class ApsFireControl {
         int cellsEmpty = 0;
         int cellsNoBe = 0;
         for (ApsCellStatus c : cells) {
+            if (excluded != null && excluded.contains(c.pos())) continue;
             if (c.cooldown() > 0) { cellsCd++; continue; }
             if (c.readyRounds() <= 0) { cellsEmpty++; continue; }
             BlockEntity be = level.getBlockEntity(c.pos());

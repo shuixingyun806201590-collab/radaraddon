@@ -13,14 +13,26 @@ public final class AirborneRadarTarget {
     public final double distance;
     public final boolean jammed;
     public final boolean iffFriend;
+    /** AR-1：距上次被波束照到的 tick（0 = 这次刚照到；越大越是外推的记忆点）。 */
+    public final int memoryAge;
 
     public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed, boolean iffFriend) {
+        this(shipId, pos, vel, distance, jammed, iffFriend, 0);
+    }
+
+    public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed, boolean iffFriend,
+                               int memoryAge) {
         this.shipId = shipId;
         this.pos = pos;
         this.vel = vel;
         this.distance = distance;
         this.jammed = jammed;
         this.iffFriend = iffFriend;
+        this.memoryAge = Math.max(0, memoryAge);
+    }
+
+    public AirborneRadarTarget withMemoryAge(int age) {
+        return age == memoryAge ? this : new AirborneRadarTarget(shipId, pos, vel, distance, jammed, iffFriend, age);
     }
 
     public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed) {
@@ -33,4 +45,5 @@ public final class AirborneRadarTarget {
     public double distance() { return distance; }
     public boolean jammed() { return jammed; }
     public boolean iffFriend() { return iffFriend; }
+    public int memoryAge() { return memoryAge; }
 }

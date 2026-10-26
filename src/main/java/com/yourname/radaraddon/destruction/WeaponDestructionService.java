@@ -189,6 +189,7 @@ public final class WeaponDestructionService extends SavedData {
                 if(over||VsPhysics.allShips(level).stream().noneMatch(s->VsPhysics.shipId(s)==id)){if(over)job.droppedShips.add(id);iterator.remove();continue;}
                 unknown++;return false;
             }
+            if(!VsPhysics.isShipInDimension(level,ship)){job.droppedShips.add(id);iterator.remove();continue;}
             AABB bounds=VsPhysics.worldBounds(ship);
             if(bounds==null){if(over){job.droppedShips.add(id);iterator.remove();continue;}unknown++;return false;}
             if(bounds.intersects(new AABB(job.request.center(),job.request.center()).inflate(job.request.profile().radius()))){
@@ -312,12 +313,12 @@ public final class WeaponDestructionService extends SavedData {
         Vec3 world=Vec3.atCenterOf(pos);
         if(cell.ref.shipId()!=0){
             Object ship=VsPhysics.shipAt(level,pos);
-            if(VsPhysics.shipId(ship)!=cell.ref.shipId()){stale++;return true;}
+            if(VsPhysics.shipId(ship)!=cell.ref.shipId()||!VsPhysics.isShipInDimension(level,ship)){stale++;return true;}
             world=VsPhysics.pointToWorld(ship,world,false);if(world==null)return false;
         }
         if(!MiluStrikeOps.mayBreakAt(root,world)||StrikeZoneOps.protectsBlocks(root,world.x,world.z)
             ||cell.state.getDestroySpeed(level,pos)<0||cell.fluid||!cell.absolute&&cell.dose<1)return true;
-        int added=(int)Math.min(Integer.MAX_VALUE/4,Math.floor(cell.dose));
+        int added=DestructionMath.cbcDamage(cell.dose,cell.ref.shipId()!=0&&!cell.kinetic);
         WeaponFxGate.enterBlockFx();DestructionParticleBudget.enter();
         try{
             // Absolute zone: destroyed outright, no CBC health roll (and no magazine HP absorb on the CBC path).
@@ -389,7 +390,7 @@ public final class WeaponDestructionService extends SavedData {
         long start=System.nanoTime();List<ServerLevel> levels=new ArrayList<>();
         for(ServerLevel level:event.getServer().getAllLevels())if(VsPhysics.isLiveLevel(level)){get(level);levels.add(level);}
         List<DestructionJob> active=new ArrayList<>();Map<DestructionJob,ServerLevel> owners=new IdentityHashMap<>();
-        for(var level:levels){int count=0;for(var job:get(level).jobs){if(job.notBeforeTick>level.getGameTime())continue;if(count++>=ACTIVE_PER_DIMENSION)break;active.add(job);owners.put(job,level);}}
+        for(var level:levels)for(var job:DestructionJob.dueJobs(get(level).jobs,level.getGameTime(),ACTIVE_PER_DIMENSION)){active.add(job);owners.put(job,level);}
         Set<DestructionJob> blocked=Collections.newSetFromMap(new IdentityHashMap<>());
         int visits=0,commits=0;long budget=DestructionMath.budgetNanos(tickStartNanos==0?-1:start-tickStartNanos);
         while(!active.isEmpty()&&visits<MAX_VISITS&&commits<MAX_COMMITS&&System.nanoTime()-start<budget){
@@ -397,7 +398,11 @@ public final class WeaponDestructionService extends SavedData {
             if(blocked.size()>=active.size())break;
             if(blocked.contains(job))continue;
             var level=owners.get(job);var service=get(level);
-            if(DestructionJob.heldBack(service.jobs,job)){blocked.add(job);continue;}
+            if(DestructionJob.heldBack(service.jobs,job,level.getGameTime())){
+                // Do not reselect the same eight followers forever while their predecessor sits ninth.
+                // Rotate only the waiter; event age still governs overlap ordering in heldBack().
+                blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);service.setDirty();continue;
+            }
             long waits=job.waits;
             int before=job.commit;
             boolean done;
@@ -450,6 +455,10 @@ public final class WeaponDestructionService extends SavedData {
             peak,peakToughness,r.profile().penetration(),sub,job.bfFound?job.bfR:0,job.bfK,job.bfWhy);
         Vec3 inc=r.incident();
         line=DestructionTrace.withImpact(line,inc!=null,inc==null?0:inc.x,inc==null?0:inc.y,inc==null?0:inc.z,r.snapshot());
+        // Tagged blasts (naval warheads, NG-N2) always log their crater: broken cells = volume in blocks.
+        String tag=TaggedBlastTrace.take(r.id());
+        if(tag!=null)RadarAddonMod.LOGGER.info(TaggedBlastTrace.line(tag,r.id().toString().substring(0,8),c.x,c.y,c.z,
+            r.profile().power(),job.broken,job.shipBroken,job.absoluteCells,dosed,level.getGameTime()-job.createdTick));
         if(line==null)return;
         if(job.absoluteRadius>0)line+=String.format(java.util.Locale.ROOT," absR=%.1f abs=%d",job.absoluteRadius,job.absoluteCells);
         // An all-faint ground blast (no ship, nothing committed): at most one line a minute, like refusal().

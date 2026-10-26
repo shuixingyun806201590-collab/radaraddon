@@ -1,4 +1,7 @@
-"""Nukes vs the campaign (10-20): nodes at ground zero die, strongholds are destroyed, the fallout zone is never rebuilt/repaired/captured.
+"""Nukes vs the campaign (10-20): nodes at ground zero die, strongholds are destroyed.
+User 10-26 ("核弹炸了后3个小时内节点重型武器比如PAC恢复不了 但道尔和猎豹这种还是可以修复"): the nuked node stays where it is and repairs its
+light parts (radar, command, supply, CIWS, Tor, Gepard, T-72); PAC-2/PAC-3 and coastal launchers stay down for 3 hours; the fallout zone
+lasts 3 hours instead of forever.
 
 Source contracts only (the strike itself needs a running server with TAOV's nuke procedure).
 Run: python tools/ai/test_campaign_nuke.py
@@ -39,7 +42,10 @@ check("catch (Throwable t)" in taov.split("CampaignNuke.strike")[1][:200], "a ca
 
 # 2. nodes at ground zero: every fixed component dies with credit, node marked nuked
 check("NODE_RADIUS=300" in nuke and "KILL_RADIUS=200" in nuke and "DAMAGE_RADIUS=400" in nuke and "SITE_RADIUS=400" in nuke and "RUIN_RADIUS=600" in nuke, "radii")
-check("n.nuked=true;" in nuke and "!u.kind.mobile()&&u.alive()){CampaignCollision.commit(l,receipt(event,u),u,u.hp,owner)" in nuke, "whole node destroyed through the reward path")
+check("n.heavyLockUntil=Math.max(n.heavyLockUntil,d.clock+LOCK_TICKS);nodes++;" in nuke and "!u.kind.mobile()&&u.alive()){CampaignCollision.commit(l,receipt(event,u),u,u.hp,owner)" in nuke, "whole node destroyed through the reward path, then held under the 3 h heavy lock")
+check("public static final long LOCK_TICKS=3L*60*60*20;" in nuke, "lock and fallout last 3 hours (campaign clock)")
+check("public static boolean heavy(CampaignKind k){return k==CampaignKind.PAC2||k==CampaignKind.PAC3||k==CampaignKind.ASM;}" in nuke,
+      "heavy = PAC-2, PAC-3 and coastal launchers (Tor/Gepard/CIWS/radar/command/supply are light)")
 check("double s=Math.max(.25,Math.min(2,scale))" in nuke, "AI nuke scale is clamped")
 check("UUID.nameUUIDFromBytes((event+\":nuke:\"+u.id)" in nuke, "one receipt per unit and blast (no double settlement)")
 # 3. other units: kill radius + linear fall-off, live hulls near ground zero left to TAOV's sink
@@ -52,13 +58,23 @@ check("recall(l,d,s)" in dbn and "clearSide(l,d,s)" in dbn and "close(d,s)" in d
 # 5. fallout: no stronghold, no in-place rebuild/repair, no siting
 check("n.nuked||holdsNode(d,n.id)" in front and "CampaignNuke.ruined(d,n.pos.x,n.pos.z))return;" in front, "a nuked node never becomes a stronghold")
 check("!n.nuked&&!CampaignNuke.ruined(d,s.pos.x,s.pos.z)){CampaignRuntime.reset" in front, "a lost stronghold never rebuilds a nuked node in place")
-check("if(n.nuked||CampaignNuke.ruined(d,u.pos.x,u.pos.z))continue;" in rt, "components in fallout are not repaired")
+check("if(CampaignNuke.heavy(u.kind)&&(CampaignNuke.holds(d,n)||CampaignNuke.ruined(d,u.pos.x,u.pos.z)))continue;" in rt
+      and "if(n.nuked||CampaignNuke.ruined(d,u.pos.x,u.pos.z))continue;" not in rt, "only heavy launchers wait out the lock / fallout; light parts are repaired")
+check("&&!CampaignNuke.holds(d,n))continue; // a blind PAC/coastal node" in rt, "a nuked node of any type gets its radar back")
+check("boolean nukeHold=CampaignNuke.holds(d,n);if(nukeHold){weapons=true;any=true;}" in rt
+      and rt.index("nukeHold=CampaignNuke.holds") < rt.index("if(any&&eye!=null&&!eye.alive()&&!weapons){scuttle") < rt.index("if(!any){CampaignVehicles.abandon"),
+      "during the lock the node is neither scuttled nor written off (no relocation, no stronghold)")
+check("if(d.clock%20==0&&CampaignNuke.prune(d))d.setDirty();" in rt and "d.ruinUntil.get(i)<=d.clock" in nuke, "fallout zones expire")
+check('if(heavyLockUntil>0)t.putLong("heavyLock",heavyLockUntil);' in node and 'n.heavyLockUntil=t.getLong("heavyLock");' in node, "heavy lock survives save/load (optional key)")
+check('x.putLong("until",ruinUntil.get(i))' in data and 'contains("until")?((CompoundTag)a).getLong("until"):d.clock+CampaignNuke.LOCK_TICKS' in data,
+      "fallout expiry survives save/load; old permanent zones get 3 h from load")
+check("if(d.ruins.size()>=MAX_RUINS){d.ruins.remove(0);d.ruinUntil.remove(0);}" in nuke and "d.ruinUntil.add(d.clock+LOCK_TICKS);" in nuke, "ruins and expiries stay aligned")
 check("||CampaignNuke.ruined(d,x,z))continue;" in rt and "||CampaignNuke.ruined(d,x,z)||CampaignTerrain.protectedArea" in rt, "rebuild / relocation never picks a fallout site")
 check("n.nuked=false;" in rt.split("static void reset")[1], "a node rebuilt elsewhere is clean again")
 # 6. persistence
 check('t.putBoolean("nuked",nuked)' in node and 'n.nuked=t.getBoolean("nuked")' in node, "nuked survives save/load")
 check('t.put("ruins",fallout)' in data and "r.y>0&&d.ruins.size()<CampaignNuke.MAX_RUINS" in data, "fallout zones survive save/load (bounded)")
-check("if(d.ruins.size()>=MAX_RUINS)d.ruins.remove(0);" in nuke, "fallout list is bounded")
+check("if(d.ruins.size()>=MAX_RUINS){" in nuke, "fallout list is bounded")
 # 7. map
 check('data.put("ruins",fallout)' in rd("CampaignIntel.java"), "snapshot carries fallout zones")
 cli = rd("client/CampaignClient.java")
