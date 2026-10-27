@@ -34,9 +34,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 10-27 Claude：[SB-02/OBS-06](docs/ai/tasks/2026-10-27-sb02-obs06-boom-camera.md)音爆100m/s+观战不抽,待验
 - 10-27 Claude：[OBS-05](docs/ai/tasks/2026-10-27-obs05-replay-feed.md)回放服务器补录+视角+全屏,观战协议3,待验
 - 10-27 Claude：[SH-1](docs/ai/tasks/2026-10-27-sh1-ship-ai.md)舰船AI+[SH-2](docs/ai/tasks/2026-10-27-sh2-ship-ai-core.md)
-- 10-27 Claude：[EM-1](docs/ai/tasks/2026-10-27-emals-deck.md);[AG-1](docs/ai/tasks/2026-10-27-arresting-gear.md)阻拦索+透镜7×3,协议2,待审
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

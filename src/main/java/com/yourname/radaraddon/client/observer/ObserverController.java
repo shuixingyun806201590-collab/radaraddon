@@ -269,10 +269,21 @@ public final class ObserverController {
         if (ReplayRecorder.isRecording()) ReplayRecorder.captureTick(level, targets);
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { lifecycle.disconnected(); restore(); }
+    /** Weapon view only: a round's partial-tick position is final here. The vehicle camera waits for VS (vehicleFrame). */
     @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START || !watching || feed() || level != MC.level || lens == null) return;
+        if (weaponView()) weaponFrame(event.renderTickTime);
+    }
+    /**
+     * Vehicle camera for this frame (OBS-06; user 10-27 "VS机体速度太快的话 视角看飞机就会来回抽搐卡顿"). VS moves every ship's
+     * render transform to this frame's partial tick at the head of GameRenderer.render (VS MixinGameRenderer.preRender), which
+     * runs after RenderTickEvent START. Solved at START the camera framed last frame's hull while the hull was drawn at this
+     * frame's: the hull sat off by speed x frame time, a gap that changes every frame (twitching). ComputeCameraAngles fires
+     * inside renderLevel, after that update, so camera and hull use the same transform.
+     */
+    private static void vehicleFrame() {
+        if (feed() || level != MC.level || lens == null || weaponView()) return;
         ObserverTarget target = targets.stream().filter(t -> t.shipId() == selected).findFirst().orElse(null);
-        if (weaponView()) { weaponFrame(event.renderTickTime); return; }
         if (target == null || ship == null) return;
         AABB bounds = VsPhysics.localBounds(ship);
         if (bounds == null) return;
@@ -394,7 +405,9 @@ public final class ObserverController {
         if (MC.getCameraEntity() != lens) MC.setCameraEntity(lens);
     }
     @SubscribeEvent(priority = EventPriority.LOWEST) public static void camera(ViewportEvent.ComputeCameraAngles event) {
-        if (!watching || position == null || feed()) return;
+        if (!watching || feed()) return;
+        vehicleFrame();   // OBS-06: after VS set this frame's ship render transforms
+        if (!watching || position == null) return;
         event.setYaw(yaw); event.setPitch(pitch); event.setRoll(roll);
         try { CameraPositions.set(event.getCamera(), position); }
         catch (ReflectiveOperationException | RuntimeException e) {

@@ -9,6 +9,12 @@ package com.yourname.radaraddon.client;
  * P at a(te) = te + |P - A(te)| / c. Where a(te) has a minimum, sound from neighbouring emission times piles up and
  * arrives together: that is the shock (there the body's speed toward P equals c, i.e. P lies on the Mach cone). Only
  * minima inside a supersonic stretch count; a subsonic body has no minimum (its sound arrives in order).
+ *
+ * SB-02 (user 10-27 "只要有那个音爆云效果你就响"): c is the game-scale speed of sound (SonicBoomClient, 100 m/s), and a body
+ * whose transonic vapour cloud shows booms at that moment too ({@link #barrier}), once per BARRIER_GAP_S, whether or not its cone
+ * later sweeps the listener; a cone boom of the same pass is then quiet ({@link #quietUntil}). "Supersonic" at a sample is the
+ * path speed over the WINDOW samples either side: client positions of fast bodies arrive with packet jitter (a missed update
+ * reads as a stop, the next as double speed), and one slow sample used to void the whole stretch.
  */
 public final class SonicBoomTrack {
     /** 20 s of samples at 20 Hz: listeners up to ~6.8 km from the path still get their boom. */
@@ -20,6 +26,16 @@ public final class SonicBoomTrack {
     /** A minimum is only confirmed WINDOW samples later; a listener right on the path has already been reached by
      *  then. Arrivals up to this much before the check still play (late by at most that). */
     static final double LATE_S = 0.25;
+    /** speed() is the median of this many step speeds (0.25 s at 20 Hz). */
+    static final int SPEED_SAMPLES = 5;
+    /** Vapour-onset booms of one body: at most one per this many seconds (the cloud flickers at the edge of its band). */
+    static final double BARRIER_GAP_S = 6;
+    /** A vapour-onset boom is heard after distance / c, at most this late (it belongs with the cloud the player sees). */
+    static final double MAX_BARRIER_DELAY_S = 3;
+    /** Cone booms of the same body arriving within this long after a vapour-onset boom are the same pass. */
+    static final double QUIET_S = 3;
+    /** Mach used for the loudness of a vapour-onset boom (the cloud shows just below Mach 1, where the rule gives zero). */
+    public static final double BARRIER_MACH = 1.2;
 
     private final double[] t = new double[CAP], x = new double[CAP], y = new double[CAP], z = new double[CAP], v = new double[CAP];
     private int head, count;
@@ -28,6 +44,10 @@ public final class SonicBoomTrack {
     /** Body length in metres (blocks): bigger bodies make louder, longer N-waves. */
     public double length = 10;
     long seen;
+    /** Cone booms arriving before this (seconds) are skipped: a vapour-onset boom of the same pass was just heard. */
+    double quietUntil = Double.NEGATIVE_INFINITY;
+    private boolean cloud;
+    private double lastBarrier = Double.NEGATIVE_INFINITY;
 
     /** Appends a sample; speed comes from the previous sample (m/s). Samples must be in time order. */
     public void add(double time, double px, double py, double pz) {
@@ -61,8 +81,18 @@ public final class SonicBoomTrack {
         return true;
     }
 
-    /** Latest speed, m/s. */
-    public double speed() { return count == 0 ? 0 : v[index(count - 1)]; }
+    /**
+     * Recent speed, m/s: the median of the last SPEED_SAMPLES step speeds. A missed position update reads as one stop and one
+     * double step; the median rides through it, so the vapour cloud does not flicker.
+     */
+    public double speed() {
+        int n = Math.min(count, SPEED_SAMPLES);
+        if (n == 0) return 0;
+        double[] w = new double[n];
+        for (int k = 0; k < n; k++) w[k] = v[index(count - 1 - k)];
+        java.util.Arrays.sort(w);
+        return n % 2 == 1 ? w[n / 2] : (w[n / 2 - 1] + w[n / 2]) / 2;
+    }
 
     private int index(int k) { return (head + k) % CAP; }
 
@@ -81,20 +111,43 @@ public final class SonicBoomTrack {
         double[] best = null;
         for (int k = WINDOW; k < count - WINDOW; k++) {
             int i = index(k);
-            if (v[i] <= c || a[k] <= from - LATE_S || a[k] > to || t[i] <= lastBoomEmit + SAME_SHOCK_S) continue;
-            boolean min = true, supersonic = true;
-            for (int j = k - WINDOW; j <= k + WINDOW && min; j++) {
-                if (j == k) continue;
-                if (a[j] < a[k]) min = false;
-                if (v[index(j)] <= c) supersonic = false;
-            }
-            if (!min || !supersonic) continue;
+            if (a[k] <= from - LATE_S || a[k] > to || a[k] < quietUntil || t[i] <= lastBoomEmit + SAME_SHOCK_S) continue;
+            double speed = pathSpeed(k);
+            if (!(speed > c)) continue;
+            boolean min = true;
+            for (int j = k - WINDOW; j <= k + WINDOW && min; j++) if (j != k && a[j] < a[k]) min = false;
+            if (!min) continue;
             double dx = px - x[i], dy = py - y[i], dz = pz - z[i];
-            best = new double[]{t[i], a[k], v[i] / c, Math.sqrt(dx * dx + dy * dy + dz * dz), x[i], y[i], z[i]};
+            best = new double[]{t[i], a[k], speed / c, Math.sqrt(dx * dx + dy * dy + dz * dz), x[i], y[i], z[i]};
             break;
         }
         if (best != null) lastBoomEmit = best[0];
         return best;
+    }
+
+    /** Speed over the WINDOW samples either side of sample k (straight-line path / time), m/s. */
+    private double pathSpeed(int k) {
+        int lo = index(k - WINDOW), hi = index(k + WINDOW);
+        double dt = t[hi] - t[lo];
+        if (!(dt > 1e-4)) return 0;
+        double dx = x[hi] - x[lo], dy = y[hi] - y[lo], dz = z[hi] - z[lo];
+        return Math.sqrt(dx * dx + dy * dy + dz * dz) / dt;
+    }
+
+    /**
+     * The vapour cloud is showing ({@code showing}) at time {@code now}: true on its onset (rising edge), at most once per
+     * BARRIER_GAP_S. The caller then plays a boom for this body (SB-02 game rule).
+     */
+    public boolean barrier(double now, boolean showing) {
+        boolean onset = showing && !cloud && now - lastBarrier >= BARRIER_GAP_S;
+        cloud = showing;
+        if (onset) lastBarrier = now;
+        return onset;
+    }
+
+    /** When a vapour-onset boom from {@code distance} away is heard, seconds after the onset. */
+    public static double barrierDelay(double distance, double c) {
+        return Math.max(0, Math.min(MAX_BARRIER_DELAY_S, distance / c));
     }
 
     /**

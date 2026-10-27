@@ -1726,6 +1726,24 @@ public class VS2ReflectionHelper {
         return readPositionInWorld(ship);
     }
 
+    /**
+     * {@code transform.positionInWorld} of the ship's tick transform, never the client render transform (which VS moves to
+     * each frame's partial tick). For per-tick speed sampling (SonicBoomClient): render positions sampled on the tick clock
+     * read frame-to-frame jitter as speed noise.
+     */
+    public static Vec3 getTickPositionInWorld(Object ship) {
+        if (!isVS2Present() || ship == null || m_getTransform == null || m_getPositionInWorld == null) return null;
+        try {
+            Object transform = m_getTransform.invoke(ship);
+            Object vec = transform == null ? null : m_getPositionInWorld.invoke(transform);
+            if (vec == null) return null;
+            double x = vecCoord(vec, "x"), y = vecCoord(vec, "y"), z = vecCoord(vec, "z");
+            return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z) ? new Vec3(x, y, z) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static Vec3 readPositionInWorld(Object ship) {
         if (m_getPositionInWorld == null) return null;
         try {
