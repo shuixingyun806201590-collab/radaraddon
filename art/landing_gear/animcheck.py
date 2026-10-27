@@ -199,6 +199,7 @@ def timeline(kind, fps=60, ext=0.0):
     total = 16.5
     steer_max = math.radians(60 if kind == "nose" else 30) if kind != "main" else 0.0
     st.ext = max(ext, 0.0)  # 开始时已伸到设定格数
+    bar = 0.0
     while t <= total:
         want_down = not (1.5 <= t < 3.0 or 3.4 <= t < 7.0)  # 3.0–3.4 s 收到一半又改放下（反向）
         tgt = ext if ext >= 0 else (3.0 if 12.5 <= t < 14.5 else 0.0)  # 负数 = 滑行中液压伸到 3 格再缩回
@@ -217,7 +218,10 @@ def timeline(kind, fps=60, ext=0.0):
             target = min(target, 3.0 * (t - 11.0))
         st.comp = G.smooth_toward(st.comp, target, dt)
         spin += (8.0 if on_ground else 0.0) / k["radius"] * dt
-        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin, st.ext)))
+        # EM-1 弹射杆：12–15 s 挂上弹射器（放下，0.6 s 放到位；同时滑行颠簸、满舵扫、液压伸缩都在跑），之后收起
+        bar_tgt = 1.0 if kind == "nose" and 12.0 <= t < 15.0 else 0.0
+        bar = min(bar_tgt, bar + dt / G.LB_SECONDS) if bar_tgt > bar else max(bar_tgt, bar - dt / G.LB_SECONDS)
+        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin, st.ext, bar)))
         t += dt
     return frames
 
@@ -271,6 +275,7 @@ def check_replays(path, problems, stats):
 
 
 KNEE_UP = 1.5
+POST_UP = 3.1
 
 
 def stow_check(kind, ext, fps=60):
@@ -295,6 +300,8 @@ def stow_check(kind, ext, fps=60):
         probs.append(f"{kind}+{ext} 收起：10 s 没收好（gear {st.gear:.2f}）")
     p = G.pose(kind, st.gear, st.door, 0.0, 0.0, 0.0, st.ext)
     zlo, zhi = (-24.0, 8.0) if k["fold"] > 0 else (-8.0, 24.0)
+    if k["heavy"]:
+        zlo, zhi = k["nacelle"]  # 重型：在自带的短舱里
     out = []
     for i, o in enumerate(obbs(mdl, p)):
         bone = mdl.cubes[i]["bone"]
@@ -302,6 +309,8 @@ def stow_check(kind, ext, fps=60):
             continue
         # 扭力臂膝部收起时朝上（压缩 6 px 后张开），允许探进上方机身方块 ≤ KNEE_UP px（被不透明方块遮住）
         ytop = (8.0 if k.get("slab") else 16.0) + (KNEE_UP if bone in ("link_upper", "link_lower") else 0.0)
+        if k["lift"] and bone == "lower":
+            ytop += POST_UP  # 侧边多轮：收起时导轨立柱顶从舱顶孔探进上一格机身
         out += [q for q in corners(o) if not (-8.0 - 1e-6 <= q[0] <= 8.0 + 1e-6 and -1e-6 <= q[1] <= ytop + 1e-6 and zlo - 1e-6 <= q[2] <= zhi + 1e-6)]
     if out:
         probs.append(f"{kind}+{ext} 收起后超出两格：{len(out)} 个顶点，例 {[round(v, 2) for v in out[0]]}")

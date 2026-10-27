@@ -48,7 +48,7 @@ def javac():
 MODES = ["PATROL", "APPROACH", "DIVE", "EGRESS", "ORBIT", "SEPARATE", "DEFEND_MISSILE", "FLOOR", "LOFT", "UTURN", "TOSS"]
 PIC = ["t", "px", "py", "pz", "vx", "vy", "vz", "nx", "ny", "nz", "agl", "aglAhead", "cruise", "hasTarget", "tx", "ty", "tz", "tvx", "tvy", "tvz",
        "hasAgm", "ax", "ay", "az", "agm", "gun", "hasThreat", "mx", "my", "mz", "mvx", "mvy", "mvz",
-       "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap", "aglNear", "blocked", "breakSide", "light", "heavy", "jdam", "bomb", "bombs", "nuke", "nukes"]
+       "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap", "aglNear", "blocked", "breakSide", "light", "heavy", "jdam", "bomb", "bombs", "nuke", "nukes", "hold"]
 MEM = ["mode", "phase", "modeSince", "phaseSince", "lastAgm", "lastFlare", "lastTarget", "passHeading", "attackBearing", "orbitSide",
        "anchorSet", "anx", "any", "anz", "passes", "agmPass", "sideBreak", "diveBearing", "loftFrom", "uturnSide"]
 
@@ -150,13 +150,15 @@ def random_case(rng):
             pic[PIC.index("tx"):PIC.index("tz") + 1] = [h[0] * rr + rng.uniform(-40, 40), 0, h[2] * rr + rng.uniform(-40, 40)]
             pic[PIC.index("hasTarget")] = 1
             mem[7] = hd
+    # GF-1 formation hold on about one picture in seven (its own stream: the earlier fields stay as they were)
+    pic.append(1 if random.Random(int(pic[0] * 1e6)).random() < 0.15 else 0)
     return pic, mem
 
 
 DIVE_NOSE = unitv([0, -300, 700])
 BASE = dict(t=100, px=0, py=500, pz=0, vx=0, vy=0, vz=48, nx=0, ny=0, nz=1, agl=500, aglAhead=500, cruise=48, hasTarget=1, tx=0, ty=0, tz=3000,
             tvx=0, tvy=0, tvz=0, hasAgm=1, ax=0, ay=0, az=3000, agm=8, gun=1, hasThreat=0, mx=0, my=0, mz=0, mvx=0, mvy=0, mvz=0,
-            hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30, aglNear=500, blocked=0, breakSide=1, light=1, heavy=0, jdam=0, bomb=0, bombs=0, nuke=0, nukes=0)
+            hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30, aglNear=500, blocked=0, breakSide=1, light=1, heavy=0, jdam=0, bomb=0, bombs=0, nuke=0, nukes=0, hold=0)
 BMEM = dict(mode=0, phase=0, modeSince=-1e9, phaseSince=-1e9, lastAgm=-1e9, lastFlare=-1e9, lastTarget=-1e9, passHeading=0, attackBearing=0,
             orbitSide=1, anchorSet=1, anx=0, any=500, anz=0, passes=0, agmPass=-1, sideBreak=0, diveBearing=0, loftFrom=0, uturnSide=1)
 P = MODES.index
@@ -399,6 +401,21 @@ TARGETED = [
     ("ground: pull up, the dive ends", dict(DIVE, agl=20, aglAhead=20), dict(phase=P("DIVE")), lambda c: c["mode"] == "FLOOR" and c["mem"]["phase"] == "EGRESS"),
     ("no target: patrol, the pass is dropped", dict(hasTarget=0, hasAgm=0), dict(phase=P("ORBIT")), lambda c: c["mode"] == "PATROL" and c["mem"]["phase"] == "PATROL"),
     ("parked hull 25 m ahead: separate", dict(hasNear=1, ny2=500, nz2=55, vz=20), {}, lambda c: c["mode"] == "SEPARATE"),
+    # GF-1 formation hold (user 10-27 "在远距离组成编队队形后才来攻击玩家")
+    ("hold: the approach stops 2.5 km out and orbits, no dive", dict(tz=2400, hasAgm=0, hold=1), dict(phase=P("APPROACH")),
+     lambda c: c["mode"] == "ORBIT" and c["mem"]["phase"] == "ORBIT"),
+    ("hold: no dive from patrol with the target 1.2 km ahead", dict(tz=1200, hasAgm=0, hold=1), {}, lambda c: c["mode"] == "ORBIT" and c["mem"]["phase"] == "ORBIT"),
+    ("hold: the orbit runs at 2.5 km (pulls out from 1.1 km)", dict(px=1100, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0, hold=1),
+     dict(phase=P("ORBIT"), phaseSince=99, attackBearing=3), lambda c: c["mode"] == "ORBIT" and c["dir"][0] > 0.2),
+    ("hold: no turn-in at the new angle or after 40 s", dict(px=2500, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0, hold=1),
+     dict(phase=P("ORBIT"), phaseSince=50, attackBearing=math.pi / 2), lambda c: c["mode"] == "ORBIT" and c["mem"]["phase"] == "ORBIT"),
+    ("hold lifted 2.5 km out: approach first (the pass starts 1.5 km out as ever)", dict(px=2500, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0),
+     dict(phase=P("ORBIT"), phaseSince=50, attackBearing=math.pi / 2), lambda c: c["mode"] == "APPROACH" and c["mem"]["phase"] == "APPROACH" and c["dir"][0] < -0.9),
+    ("hold lifted 1.7 km out (a JDAM orbit): turns straight in", dict(JD, px=1700, pz=0, tx=0, tz=0, py=250, agl=250, aglAhead=250, aglNear=250, vx=0, vz=48),
+     dict(phase=P("ORBIT"), phaseSince=50, attackBearing=math.pi / 2), lambda c: c["mode"] == "DIVE" and c["mem"]["phase"] == "DIVE"),
+    ("hold never touches a running dive", dive_at(380, hold=1), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and c["fireRockets"]),
+    ("hold: bomb loadout holds at 2.5 km too", dict(BM, py=250, agl=250, aglAhead=250, aglNear=250, vz=48, tz=2400, hold=1), dict(phase=P("APPROACH")),
+     lambda c: c["mode"] == "ORBIT" and not c["boost"]),
     ("turning keeps full caps", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, vx=0, vz=40, nx=0, nz=1, hasAgm=0),
      dict(phase=P("ORBIT"), phaseSince=90, attackBearing=math.pi / 2), lambda c: c["speed"] <= 40 / 0.75 + 1e-9),
 ]
@@ -429,7 +446,7 @@ public class GaHarness {
    p.hasAgm=d[k++]!=0; p.apos=new TacV(d[k++],d[k++],d[k++]); p.agm=(int)d[k++]; p.gun=d[k++]!=0; p.hasThreat=d[k++]!=0;
    p.mpos=new TacV(d[k++],d[k++],d[k++]); p.mvel=new TacV(d[k++],d[k++],d[k++]);
    p.hasNear=d[k++]!=0; p.npos=new TacV(d[k++],d[k++],d[k++]); p.nvel=new TacV(d[k++],d[k++],d[k++]); p.nearGap=d[k++];
-   p.aglNear=d[k++]; p.blocked=d[k++]!=0; p.breakSide=(int)d[k++]; p.light=d[k++]!=0; p.heavy=(int)d[k++]; p.jdam=d[k++]!=0; p.bomb=d[k++]!=0; p.bombs=(int)d[k++]; p.nuke=d[k++]!=0; p.nukes=(int)d[k++];
+   p.aglNear=d[k++]; p.blocked=d[k++]!=0; p.breakSide=(int)d[k++]; p.light=d[k++]!=0; p.heavy=(int)d[k++]; p.jdam=d[k++]!=0; p.bomb=d[k++]!=0; p.bombs=(int)d[k++]; p.nuke=d[k++]!=0; p.nukes=(int)d[k++]; p.hold=d[k++]!=0;
    GaMemory m=new GaMemory(); m.mode=GaMode.values()[(int)d[k++]]; m.phase=GaMode.values()[(int)d[k++]]; m.modeSince=d[k++]; m.phaseSince=d[k++];
    m.lastAgm=d[k++]; m.lastFlare=d[k++]; m.lastTarget=d[k++]; m.passHeading=d[k++]; m.attackBearing=d[k++]; m.orbitSide=(int)d[k++];
    boolean an=d[k++]!=0; TacV a=new TacV(d[k++],d[k++],d[k++]); m.anchor=an?a:null; m.passes=(int)d[k++]; m.agmPass=(int)d[k++]; m.sideBreak=d[k++]!=0; m.diveBearing=d[k++];
@@ -467,7 +484,7 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
   p.hasAgm = d[k++] !== 0; p.apos = [d[k++], d[k++], d[k++]]; p.agm = d[k++]; p.gun = d[k++] !== 0; p.hasThreat = d[k++] !== 0;
   p.mpos = [d[k++], d[k++], d[k++]]; p.mvel = [d[k++], d[k++], d[k++]];
   p.hasNear = d[k++] !== 0; p.npos = [d[k++], d[k++], d[k++]]; p.nvel = [d[k++], d[k++], d[k++]]; p.nearGap = d[k++];
-  p.aglNear = d[k++]; p.blocked = d[k++] !== 0; p.breakSide = d[k++]; p.light = d[k++] !== 0; p.heavy = d[k++]; p.jdam = d[k++] !== 0; p.bomb = d[k++] !== 0; p.bombs = d[k++]; p.nuke = d[k++] !== 0; p.nukes = d[k++];
+  p.aglNear = d[k++]; p.blocked = d[k++] !== 0; p.breakSide = d[k++]; p.light = d[k++] !== 0; p.heavy = d[k++]; p.jdam = d[k++] !== 0; p.bomb = d[k++] !== 0; p.bombs = d[k++]; p.nuke = d[k++] !== 0; p.nukes = d[k++]; p.hold = d[k++] !== 0;
   const m = GA.newMemory(); m.mode = MODES[d[k++]]; m.phase = MODES[d[k++]]; m.modeSince = d[k++]; m.phaseSince = d[k++];
   m.lastAgm = d[k++]; m.lastFlare = d[k++]; m.lastTarget = d[k++]; m.passHeading = d[k++]; m.attackBearing = d[k++]; m.orbitSide = d[k++];
   const an = d[k++] !== 0; const a = [d[k++], d[k++], d[k++]]; m.anchor = an ? a : null; m.passes = d[k++]; m.agmPass = d[k++]; m.sideBreak = d[k++] !== 0; m.diveBearing = d[k++];

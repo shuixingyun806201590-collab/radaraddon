@@ -8,7 +8,7 @@ import java.util.UUID;
 public final class LineChargeClientLine {
     final UUID id;
     double ox,oy,oz,dx,dz;
-    long fireTick,detonateTick;
+    long fireTick,detonateTick,fadeTick;
     int state;
     double probedTo,end;
     double[] a=new double[0],y=new double[0];
@@ -22,6 +22,27 @@ public final class LineChargeClientLine {
     double ropeY(double at){double v=LineChargeGeometry.interpolate(a,y,a.length,at);return Double.isNaN(v)?oy:v;}
     double x(double at){return ox+dx*at;}
     double z(double at){return oz+dz*at;}
+    /** 1 while shown, falling to 0 over FADE_TICKS once it fades out (launcher broken, linger over). */
+    float alpha(double now){
+        if(fadeTick<=0)return 1f;
+        return (float)Math.max(0,Math.min(1,1-(now-fadeTick)/LineChargeGeometry.FADE_TICKS));
+    }
+    /** Length the rocket flies (its landing point): the laid end (200 m until a cut shortens it). */
+    double flight(){return Math.max(1,end);}
+    /** Height of the rocket's display arc over a: the straight line from the launcher exit to the landing point, plus the arc. */
+    double rocketY(double at){
+        double len=flight();
+        return oy+(ropeY(len)-oy)*Math.min(1,at/len)+LineChargeGeometry.arc(at,len);
+    }
+    /**
+     * Where the rope is at a while it is still in the air (deploying, or landed and settling): each bit left the rocket where
+     * the rocket was when it passed a and has been falling since, until it lies on the ground (UR77-2, user 10-26
+     * "飞行抛物线有问题 绳子很怪"). The first metre stays on the launcher's exit.
+     */
+    double airY(double at,double now,double rest){
+        double y=Math.max(rest,rocketY(at)-LineChargeGeometry.fallen(now-fireTick-LineChargeGeometry.paidOut(at)));
+        return at<1?oy+(y-oy)*Math.max(0,at):y;
+    }
     /** How far the rope is laid at a (partial) game time. */
     double head(double now){
         if(state==LineChargeLine.DEPLOYING)return Math.min(LineChargeGeometry.laid(now-fireTick),probedTo);

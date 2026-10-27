@@ -6,7 +6,10 @@
 - 来源：[UR77-1 卡](../../docs/ai/tasks/2026-10-26-ur77-line-charge.md)；`tools/ai/test_ur77_line_charge.py`
 
 ## 事实与根因
-- 200 m 索不能做成 200 个实体或逐点 `WeaponSpectacle.broadcast`：后者经 `WariumBlastFx.trigger` 带伤害/击退，45 个视觉点会叠 45 次伤害。做法：服务端一条 SavedData 记录（≤96 点、游标、去重集合）+ 一次纯显示包。
+- 200 m 索不能做成 200 个实体或逐点 `WeaponSpectacle.broadcast`：后者经 `WariumBlastFx.trigger` 带伤害/击退，45 个视觉点会叠 45 次伤害。做法：服务端一条 SavedData 记录（≤208 点、游标、去重集合）+ 一次纯显示包。
+- 每点高度别取窗口最大值（UR77-2）：3 个探测合 1 点取最高 → 低洼处索浮空。每米一点；包内点数 >127 时必须 `readUnsignedByte`。
+- 走廊破坏别用中心线的地面（UR77-2"只炸一边"）：坡地低侧在固定扫描窗下面，高侧被切槽。每列自己找地表再给剂量。
+- 持久记录要记"发射器"（UR77-2"挖掉方块索还在"）：根格 `onRemove` 解除/淡出；显示记录要有淡出 tick，不能只靠超时删。
 - 实测缺陷（已修）：结算遇未加载列“等待 60 s 后跳过”若每列重置等待，一整段未加载区块会逐列各等 60 s（替身：5000 tick 只跳 4 列）。等待只在成功读到一列时重置。
 
 ## 修复与无效尝试
@@ -15,7 +18,7 @@
 - 新弹种码先查 FCR-W1 的 `FleetRackKinds`（60–77）与 `DsWeaponSlot`（50–52）；谓词先 `FleetRackKinds.base()`。
 
 ## 下次如何验证
-1. `python tools/ai/test_ur77_line_charge.py`（74 项）与 `--old`（须失败）。
+1. `python tools/ai/test_ur77_line_charge.py`（87 项）与 `--old`（须失败）。
 2. 进游戏：平地 200 m、3 格墙截断、未加载远端、存档于起爆中重进，确认同一生物只掉一次血。
 3. 多索同爆看粒子上限与帧率；专用服双端同 jar。
 

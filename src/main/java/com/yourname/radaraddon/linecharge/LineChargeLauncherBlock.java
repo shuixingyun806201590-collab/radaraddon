@@ -80,6 +80,11 @@ public class LineChargeLauncherBlock extends HorizontalDirectionalBlock implemen
         }
         return super.updateShape(s,dir,n,level,pos,np);
     }
+    /** The root cell going away (mined, blown up, replaced) takes its rope with it: disarmed, or fading out (UR77-2). */
+    @Override public void onRemove(BlockState s,Level level,BlockPos pos,BlockState next,boolean moving){
+        if(!s.is(next.getBlock())&&level instanceof ServerLevel sl&&s.getValue(PART)==LineChargePart.BACK)LineChargeServer.launcherRemoved(sl,pos);
+        super.onRemove(s,level,pos,next,moving);
+    }
     /** Breaking the front cell breaks the root too, so the root's loot (launcher, charge if loaded) drops once. */
     @Override public void playerWillDestroy(Level level,BlockPos pos,BlockState s,Player player){
         if(!level.isClientSide&&s.getValue(PART)==LineChargePart.FRONT){

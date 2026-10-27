@@ -141,6 +141,7 @@ public final class AiMissileShip {
 		long id = ship.id();
         if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)) return;
         if (com.yourname.radaraddon.deadlystrike.DsJointTasks.owns(level, id)) return;
+        if (com.yourname.radaraddon.ai.ship.ShipDriver.flies(id)) return; // SH-1: the ship AI fires its own virtual rounds
         if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) {
 			return;
 		}

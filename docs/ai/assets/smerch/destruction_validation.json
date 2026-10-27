@@ -1,0 +1,17 @@
+{
+  "animated_cubes": 1048,
+  "wreck_cubes": 498,
+  "clips": [
+    "destroy",
+    "wreck_burning",
+    "wreck_cold",
+    "reset_intact"
+  ],
+  "minecraft_tested": false,
+  "blockbench_gui_tested": false,
+  "settled_debris_min_y_blocks": {
+    "debris_wheel": 0.020000000000000018,
+    "debris_roof": 0.020000000000000018,
+    "debris_mirror": 0.020000000000000462
+  }
+}

@@ -38,8 +38,8 @@ public final class LineChargeClientLines {
     static final ResourceLocation ROPE=new ResourceLocation("radaraddon","textures/ur77/rope.png");
     private static final MultiBufferSource.BufferSource BUFFERS=MultiBufferSource.immediate(new BufferBuilder(65536));
     private static final Map<UUID,LineChargeClientLine> LINES=new LinkedHashMap<>();
-    /** Square rope section half size, and the hanging span behind the flying rocket. */
-    private static final double HALF=.06,HANG=12,PIECE=16,FAR=400;
+    /** Square rope section half size, the culling piece length, draw distance. */
+    private static final double HALF=.06,PIECE=16,FAR=400;
     /** Frustum of the last rendered frame, for the blast's 16 m piece culling (render thread only). */
     private static Frustum lastFrustum;
     private LineChargeClientLines(){}
@@ -49,7 +49,7 @@ public final class LineChargeClientLines {
         if(m.remove){LINES.remove(m.id);return;}
         LineChargeClientLine l=LINES.computeIfAbsent(m.id,LineChargeClientLine::new);
         l.set(m.ox,m.oy,m.oz,m.dx,m.dz,m.a,m.y);
-        l.fireTick=m.fireTick;l.detonateTick=m.detonateTick;l.state=m.state;l.probedTo=m.probedTo;l.end=m.end;
+        l.fireTick=m.fireTick;l.detonateTick=m.detonateTick;l.fadeTick=m.fadeTick;l.state=m.state;l.probedTo=m.probedTo;l.end=m.end;
     }
     static void blast(LineChargeBlastPacket m){
         LineChargeClientLine l=LINES.computeIfAbsent(m.id,LineChargeClientLine::new);
@@ -74,73 +74,94 @@ public final class LineChargeClientLines {
         Frustum frustum=e.getFrustum();
         for(LineChargeClientLine l:LINES.values()){
             if(now-l.fireTick<LineChargeGeometry.RELEASE_TICKS||l.a.length==0)continue;
+            float alpha=l.alpha(now);
+            if(alpha<=0)continue;
             double head=l.head(now),front=l.front(now);
             // In flight until it reaches the verified end (a rope waiting on an unloaded chunk rests at that point).
             boolean flying=l.state==LineChargeLine.DEPLOYING&&head<l.probedTo-1e-6;
-            double hop=flying?7*Math.sin(Math.PI*Math.min(1,head/LineChargeGeometry.RANGE)):0;
-            double laid=hop>.5?Math.max(0,head-HANG):head;
+            boolean air=l.state<=LineChargeLine.READY;   // paid-out rope still falling into place
             // Uncharged lead (kept after the blast) and the charged rope ahead of the detonation front.
-            rope(l,pose,cam,frustum,0,Math.min(laid,LineChargeGeometry.CHARGE_START));
-            if(laid>LineChargeGeometry.CHARGE_START)rope(l,pose,cam,frustum,Math.max(LineChargeGeometry.CHARGE_START,front),laid);
-            if(front>=head)continue;
-            Vec3 tip=new Vec3(l.x(head),l.ropeY(head)+hop+.15,l.z(head));
-            if(hop>.5){Vec3 tail=new Vec3(l.x(laid),l.ropeY(laid)+.08,l.z(laid));segment(pose,cam,tail,tip,0,light(mc,tip));}
-            if(tip.distanceToSqr(cam)<FAR*FAR)rocket(pose,cam,l,tip,hop,head,(float)((now-l.fireTick)/20f),flying,light(mc,tip));
+            rope(l,pose,cam,frustum,0,Math.min(head,LineChargeGeometry.CHARGE_START),now,air,alpha);
+            if(head>LineChargeGeometry.CHARGE_START)rope(l,pose,cam,frustum,Math.max(LineChargeGeometry.CHARGE_START,front),head,now,air,alpha);
+            if(front>=head||alpha<1)continue;
+            Vec3 tip=new Vec3(l.x(head),flying?l.rocketY(head)+.15:l.ropeY(head)+.15,l.z(head));
+            if(tip.distanceToSqr(cam)<FAR*FAR){
+                double len=l.flight(),slope=flying?LineChargeGeometry.arcSlope(head,len)+(l.ropeY(len)-l.oy)/len:0;
+                rocket(pose,cam,l,tip,slope,(float)((now-l.fireTick)/20f),flying,light(mc,tip));
+            }
         }
         BUFFERS.endBatch();
     }
     private static int light(Minecraft mc,Vec3 p){return LevelRenderer.getLightColor(mc.level,BlockPos.containing(p));}
 
-    /** Rope from a0 to a1 along the laid path, in 16 m pieces with their own frustum boxes and distance steps. */
-    private static void rope(LineChargeClientLine l,PoseStack pose,Vec3 cam,Frustum frustum,double a0,double a1){
+    /** Rope point at a: lying on the ground, or (air) where its fall has got to. */
+    private static Vec3 at(LineChargeClientLine l,double a,double now,boolean air){
+        double rest=l.ropeY(a)+HALF;
+        return new Vec3(l.x(a),air?l.airY(a,now,rest):rest,l.z(a));
+    }
+
+    /**
+     * Rope from a0 to a1 as one seamless square tube (UR77-2: each span used to be its own box, so every bend showed a
+     * gap): consecutive rings share their corners, each ring square to the rope's local direction. 16 m pieces with
+     * their own frustum boxes and distance steps.
+     */
+    private static void rope(LineChargeClientLine l,PoseStack pose,Vec3 cam,Frustum frustum,double a0,double a1,double now,boolean air,float alpha){
         if(a1<=a0)return;
         var mc=Minecraft.getInstance();
+        VertexConsumer out=BUFFERS.getBuffer(alpha<1?RenderType.entityTranslucent(ROPE):RenderType.entityCutoutNoCull(ROPE));
+        Vec3 side=new Vec3(-l.dz,0,l.dx).scale(HALF);
         for(double p0=a0;p0<a1;){
             double p1=Math.min(a1,(Math.floor(p0/PIECE)+1)*PIECE);
-            Vec3 s=new Vec3(l.x(p0),l.ropeY(p0),l.z(p0)),t=new Vec3(l.x(p1),l.ropeY(p1),l.z(p1));
-            AABB box=new AABB(s,t).inflate(.5);
+            Vec3 s=at(l,p0,now,air),t=at(l,p1,now,air),m=at(l,(p0+p1)/2,now,air);
+            AABB box=new AABB(s,t).minmax(new AABB(m,m)).inflate(.5);
             double d=Math.sqrt(box.distanceToSqr(cam));
             if(d<FAR&&(frustum==null||frustum.isVisible(box))){
-                double step=d<48?1:d<128?2:4;
-                int light=light(mc,s.add(t).scale(.5));
-                for(double a=p0;a<p1-1e-6;a+=step){
+                double step=d<48?.5:d<128?2:4;
+                int light=light(mc,m);
+                Vec3 prev=at(l,Math.max(a0,p0-step),now,air),cur=s;
+                Vec3[] ring=ring(prev,cur,at(l,Math.min(a1,p0+step),now,air),side);
+                for(double a=p0;a<p1-1e-6;){
                     double b=Math.min(p1,a+step);
-                    segment(pose,cam,new Vec3(l.x(a),l.ropeY(a)+.08,l.z(a)),new Vec3(l.x(b),l.ropeY(b)+.08,l.z(b)),a,light);
+                    Vec3 next=at(l,b,now,air),after=at(l,Math.min(a1,b+step),now,air);
+                    Vec3[] r2=ring(cur,next,after,side);
+                    quads(out,pose.last(),cam,ring,r2,a,b,light,alpha);
+                    ring=r2;cur=next;a=b;
                 }
             }
             p0=p1;
         }
     }
-    /** One square-section rope span; v follows arc length (rope.png repeats every 2 m). */
-    private static void segment(PoseStack pose,Vec3 cam,Vec3 from,Vec3 to,double arc,int light){
-        Vec3 d=to.subtract(from);double len=d.length();
-        if(len<1e-4)return;
-        Vec3 t=d.scale(1/len);
-        Vec3 side=t.cross(new Vec3(0,1,0));
-        if(side.lengthSqr()<1e-6)side=new Vec3(1,0,0);
-        side=side.normalize().scale(HALF);
-        Vec3 up=side.cross(t).normalize().scale(HALF);
-        VertexConsumer out=BUFFERS.getBuffer(RenderType.entityCutoutNoCull(ROPE));
-        var last=pose.last();
-        float v0=(float)(arc*.5),v1=(float)((arc+len)*.5);
-        Vec3 a=from.subtract(cam),b=to.subtract(cam);
-        Vec3[] corners={up.add(side),up.subtract(side),up.scale(-1).subtract(side),up.scale(-1).add(side)};
+    /** The four corners round p, square to the direction from before to after (side stays horizontal across the rope). */
+    private static Vec3[] ring(Vec3 before,Vec3 p,Vec3 after,Vec3 side){
+        Vec3 t=after.subtract(before);
+        if(t.lengthSqr()<1e-10)t=new Vec3(-side.z,0,side.x);
+        Vec3 up=t.cross(side);
+        if(up.lengthSqr()<1e-12)up=new Vec3(0,1,0);
+        up=up.normalize().scale(HALF);
+        if(up.y<0)up=up.scale(-1);
+        return new Vec3[]{p.add(up).add(side),p.add(up).subtract(side),p.subtract(up).subtract(side),p.subtract(up).add(side)};
+    }
+    /** Four faces between two rings; v follows arc length (rope.png repeats every 2 m). */
+    private static void quads(VertexConsumer out,PoseStack.Pose last,Vec3 cam,Vec3[] r0,Vec3[] r1,double a,double b,int light,float alpha){
+        float v0=(float)(a*.5),v1=(float)(b*.5);
         for(int f=0;f<4;f++){
-            Vec3 c0=corners[f],c1=corners[(f+1)%4],n=c0.add(c1).normalize();
-            vertex(out,last,a.add(c0),0,v0,light,n);vertex(out,last,a.add(c1),1,v0,light,n);
-            vertex(out,last,b.add(c1),1,v1,light,n);vertex(out,last,b.add(c0),0,v1,light,n);
+            int g=(f+1)%4;
+            Vec3 n=r0[f].add(r0[g]).add(r1[f]).add(r1[g]).scale(.25).subtract(r0[0].add(r0[2]).scale(.5));
+            if(n.lengthSqr()<1e-12)n=new Vec3(0,1,0);
+            n=n.normalize();
+            vertex(out,last,r0[f].subtract(cam),0,v0,light,n,alpha);vertex(out,last,r0[g].subtract(cam),1,v0,light,n,alpha);
+            vertex(out,last,r1[g].subtract(cam),1,v1,light,n,alpha);vertex(out,last,r1[f].subtract(cam),0,v1,light,n,alpha);
         }
     }
-    private static void vertex(VertexConsumer out,PoseStack.Pose last,Vec3 p,float u,float v,int light,Vec3 n){
-        out.vertex(last.pose(),(float)p.x,(float)p.y,(float)p.z).color(1f,1f,1f,1f).uv(u,v).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+    private static void vertex(VertexConsumer out,PoseStack.Pose last,Vec3 p,float u,float v,int light,Vec3 n,float alpha){
+        out.vertex(last.pose(),(float)p.x,(float)p.y,(float)p.z).color(1f,1f,1f,alpha).uv(u,v).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
             .normal(last.normal(),(float)n.x,(float)n.y,(float)n.z).endVertex();
     }
-    private static void rocket(PoseStack pose,Vec3 cam,LineChargeClientLine l,Vec3 tip,double hop,double head,float seconds,boolean flying,int light){
+    private static void rocket(PoseStack pose,Vec3 cam,LineChargeClientLine l,Vec3 tip,double slope,float seconds,boolean flying,int light){
         pose.pushPose();
         pose.translate(tip.x-cam.x,tip.y-cam.y,tip.z-cam.z);
         pose.mulPose(Axis.YP.rotation((float)Math.atan2(-l.dx,-l.dz)));
-        // Climb / dive along the hop arc (nose -Z pitched about X).
-        double slope=flying?7*Math.PI/LineChargeGeometry.RANGE*Math.cos(Math.PI*Math.min(1,head/LineChargeGeometry.RANGE)):0;
+        // Nose along the arc: climbing, then over the top and down onto the landing point (nose -Z pitched about X).
         pose.mulPose(Axis.XP.rotation((float)Math.atan(slope)));
         Ur77Model.rocket(pose,BUFFERS,light,OverlayTexture.NO_OVERLAY,flying?seconds:-1);
         pose.popPose();

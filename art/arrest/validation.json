@@ -1,0 +1,89 @@
+{
+ "errors": [],
+ "models": {
+  "arrest_sheave": {
+   "elements": 7
+  },
+  "tailhook": {
+   "elements": 6
+  },
+  "tailhook_root": {
+   "elements": 2
+  },
+  "tailhook_arm": {
+   "elements": 1
+  },
+  "tailhook_head": {
+   "elements": 3
+  },
+  "landing_lens": {
+   "elements": 3
+  },
+  "checks": {
+   "cableY": 17.6,
+   "pivot": [
+    8.0,
+    13.0,
+    4.0
+   ],
+   "tip": [
+    8.0,
+    5.6,
+    2.4
+   ],
+   "tipBelowLowestCornerPx": 0.0,
+   "armHighestPx": 14.6971,
+   "tailhookBounds": [
+    [
+     4.9,
+     11.4,
+     1.0
+    ],
+    [
+     11.1,
+     16.0,
+     9.0
+    ]
+   ],
+   "lensDatumRow": 8
+  }
+ },
+ "texture": {
+  "size": [
+   128,
+   64
+  ],
+  "opaque": true,
+  "sha256": "476bac3f11608c7cb9bf4f1c70f1c741f05e7c9a7d5986e29643767c747e174e"
+ },
+ "checks": [
+  "Java 坐标 −16..32",
+  "方块模型只有导缆器 / 耳片出方块",
+  "导缆器高出甲板 ≤ 0.2 m",
+  "旋转合法",
+  "最薄 0.2 px",
+  "UV 在贴图格内",
+  "滑轮座顶面齐平甲板、钢索出口 = 北面中心甲板上 WIRE_HEIGHT、钢索夹在辊子和压板之间",
+  "尾钩只剩铰座（安装板贴机腹，不是整块）",
+  "铰销中心 = 物理铰点",
+  "耳片不碰铰接眼",
+  "钩臂 0..最大下垂角不碰安装板、收起时在机腹下",
+  "钩头最低点 = 物理钩尖（臂角 0..最大下垂角逐度）",
+  "透镜灯面在中心前 7/16、灯座都在灯面上、基准灯与正中格同高",
+  "贴图全不透明"
+ ],
+ "replays": [
+  "bolter",
+  "center",
+  "foul",
+  "foulFirst",
+  "heavy",
+  "land",
+  "offset",
+  "overspeed",
+  "sea",
+  "skip",
+  "thrust",
+  "thrustHold"
+ ]
+}

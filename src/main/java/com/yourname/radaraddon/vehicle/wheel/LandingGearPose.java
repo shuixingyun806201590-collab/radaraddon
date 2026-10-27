@@ -23,17 +23,30 @@ public final class LandingGearPose {
 	public static final double MAX_VIS_COMP = 0.5;
 	/** 收起时支柱缩短量 px（主轮/前轮），让机轮只占相邻一格。 */
 	public static final double SHRINK_PX = 6.0;
+	/** 串列双轮收起时缩 10.8 px（转向架与支柱平行、两轮躺在支柱旁进前一格）；侧边多轮收起 = 整套上升 POD_LIFT_PX。 */
+	public static final double TANDEM_SHRINK_PX = 10.8, POD_LIFT_PX = 17.5;
+	/** 串列双轮：缩短在折叠的前 60% 里做完（先缩后折，转向架不向前多甩出短舱）。 */
+	public static final double TANDEM_SHRINK_LEAD = 0.6;
+	/**
+	 * EM-1 弹射杆（前起落架骨骼 {@code launch_bar}）：臂长 / 铰点在轮轴下多少 px / 铰点在轮轴前多少 px（取负 = 模型 −Z）/
+	 * 臂端外伸挂头的半厚 / 放下后挂头最低棱离甲板 px。与 art/landing_gear/geometry.py 的 LB_LEN / LB_DROP / LB_ZC / LB_HEAD / LB_SEAT 一致。
+	 */
+	public static final double LAUNCH_BAR_LEN = 7.0, LAUNCH_BAR_DROP = 1.0, LAUNCH_BAR_ZC = -3.0;
+	public static final double LAUNCH_BAR_HEAD = 0.6, LAUNCH_BAR_SEAT = 0.1;
+	/** 机体与甲板平行时的放下转角（geometry.py LB_DEPLOY）。 */
+	public static final double LAUNCH_BAR_DEPLOY = launchBarSeated(0.0);
 
-	public final double legRotX, twistRotY, extScaleY, lowerPosY, pistonPosY, steerRotY, wheelRotX, doorAngle;
+	public final double legRotX, twistRotY, extScaleY, lowerPosY, bogieRotX, pistonPosY, steerRotY, wheelRotX, doorAngle;
 	public final double linkUpperRotX, linkLowerRotX, actuatorRotX, actuatorRodPosY;
 
-	private LandingGearPose(double legRotX, double twistRotY, double extScaleY, double lowerPosY, double pistonPosY,
+	private LandingGearPose(double legRotX, double twistRotY, double extScaleY, double lowerPosY, double bogieRotX, double pistonPosY,
 			double steerRotY, double wheelRotX, double doorAngle, double linkUpperRotX, double linkLowerRotX,
 			double actuatorRotX, double actuatorRodPosY) {
 		this.legRotX = legRotX;
 		this.twistRotY = twistRotY;
 		this.extScaleY = extScaleY;
 		this.lowerPosY = lowerPosY;
+		this.bogieRotX = bogieRotX;
 		this.pistonPosY = pistonPosY;
 		this.steerRotY = steerRotY;
 		this.wheelRotX = wheelRotX;
@@ -46,7 +59,8 @@ public final class LandingGearPose {
 
 	/** 前轮向前收（+1），主轮向后收（−1），尾轮不收（0）。 */
 	public static double foldSign(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? 1.0 : (kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR) ? -1.0 : 0.0;
+		return kind == WheelKind.NOSE_GEAR || kind == WheelKind.TANDEM_GEAR ? 1.0
+				: (kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR) ? -1.0 : 0.0;
 	}
 
 	/** 铰点高度 px（= 物理挂点）。 */
@@ -66,18 +80,49 @@ public final class LandingGearPose {
 	}
 
 	public static double linkLength(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? 7.5 : kind == WheelKind.MAIN_GEAR ? 7.0 : 5.0;  // 尾轮无扭力臂；半砖 5.0
+		return kind == WheelKind.NOSE_GEAR || kind == WheelKind.TANDEM_GEAR ? 7.5 : kind == WheelKind.MAIN_GEAR ? 7.0 : 5.0;  // 尾轮/串列/侧边无扭力臂；半砖 5.0
 	}
 
 	/** 外筒下端 y（px）：保证最大显示压缩时轮轴座碰不到筒底环。 */
 	public static double cylinderBottom(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR ? 0.6 : kind == WheelKind.MAIN_GEAR ? 0.8 : kind == WheelKind.FLAT_GEAR ? -1.5 : 5.5;
+		return kind == WheelKind.NOSE_GEAR ? 0.6 : kind == WheelKind.MAIN_GEAR ? 0.8 : kind == WheelKind.FLAT_GEAR ? -1.5
+				: kind == WheelKind.TANDEM_GEAR ? -0.1 : kind == WheelKind.POD_GEAR ? -8.0 : 5.5;
 	}
 
 	/** 舱门：主轮向下外翻 95°（+1）；前轮向上内翻 90° 贴侧墙（−1，转向的前轮会扫到下翻的门）。 */
 	public static double doorSigned(WheelKind kind) {
 		return kind == WheelKind.NOSE_GEAR ? -Math.toRadians(90.0)
-				: (kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR) ? Math.toRadians(95.0) : 0.0;
+				: (kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR || kind == WheelKind.TANDEM_GEAR
+						|| kind == WheelKind.POD_GEAR) ? Math.toRadians(95.0) : 0.0;
+	}
+
+	/** 弹射杆骨骼绕 X 转角 rad（bar 0 收起朝上 .. 1 放下挂梭车；机体与甲板平行）。 */
+	public static double launchBarRotX(double bar) {
+		return launchBarRotX(bar, 0.0);
+	}
+
+	/** 同上，放下角按机体相对甲板的低头角 rad 修正（挂头一直坐在梭车前、甲板上方 {@link #LAUNCH_BAR_SEAT}）。 */
+	public static double launchBarRotX(double bar, double pitchDown) {
+		return -launchBarSeated(pitchDown) * ease(bar);
+	}
+
+	/**
+	 * 真实弹射杆是铰在前起落架上的，挂头由梭车托着：机体相对甲板俯仰时杆子自己转。前轮压在甲板上 → 轮轴离甲板恒为轮半径；
+	 * 铰点 (轮轴前 −ZC, 轮轴下 DROP) 随机体转 pitchDown（低头为正，rad）；求挂头最低棱（杆端下沿）正好在甲板上方 SEAT 的
+	 * 放下角（相对机体）。geometry.py {@code lb_seated} 同式。
+	 */
+	public static double launchBarSeated(double pitchDown) {
+		double r = WheelKind.NOSE_GEAR.radius * PX, fwd = -LAUNCH_BAR_ZC;
+		double pivotH = r - LAUNCH_BAR_DROP * Math.cos(pitchDown) - fwd * Math.sin(pitchDown);
+		double c = (LAUNCH_BAR_SEAT - pivotH) / Math.hypot(LAUNCH_BAR_LEN, LAUNCH_BAR_HEAD);
+		return Math.acos(Math.max(-1.0, Math.min(1.0, c))) - Math.atan2(LAUNCH_BAR_HEAD, LAUNCH_BAR_LEN) - pitchDown;
+	}
+
+	/** 放下坐稳时挂头中心在轮轴前多少 m（沿甲板量；梭车画面按它锁到挂头后面）。 */
+	public static double launchBarTipAhead(double pitchDown) {
+		double fwd = -LAUNCH_BAR_ZC, a = LAUNCH_BAR_LEN - 0.3;  // 挂头沿杆占末端 0.6 px，取中心
+		double phiDeck = launchBarSeated(pitchDown) + pitchDown;
+		return (fwd * Math.cos(pitchDown) - LAUNCH_BAR_DROP * Math.sin(pitchDown) + a * Math.sin(phiDeck)) / PX;
 	}
 
 	public static double ease(double t) {
@@ -90,9 +135,24 @@ public final class LandingGearPose {
 		return foldSign(kind) * (Math.PI / 2) * (1.0 - ease(gear));
 	}
 
-	/** 收放途中支柱缩短量（m）；半砖平收靠转平，不缩短。 */
+	/** 收起时的缩短量 px（满收）：前/主 6、串列 2、侧边多轮 = 整套上升量；半砖平收靠转平，不缩短。 */
+	public static double shrinkPx(WheelKind kind) {
+		if (kind == WheelKind.NOSE_GEAR || kind == WheelKind.MAIN_GEAR) return SHRINK_PX;
+		if (kind == WheelKind.TANDEM_GEAR) return TANDEM_SHRINK_PX;
+		if (kind == WheelKind.POD_GEAR) return POD_LIFT_PX;
+		return 0.0;
+	}
+
+	/** 侧边多轮：收起与减震压缩都让整套沿导轨上升（lower 骨骼），没有可见活塞。 */
+	public static boolean lifts(WheelKind kind) {
+		return kind == WheelKind.POD_GEAR;
+	}
+
+	/** 收放途中支柱缩短量（m）；物理按它缩短接地行程（侧边多轮即上升量）。 */
 	public static double shrinkMeters(WheelKind kind, double gear) {
-		return kind.retractable && kind != WheelKind.FLAT_GEAR ? SHRINK_PX * (1.0 - ease(gear)) / PX : 0.0;
+		if (!kind.retractable) return 0.0;
+		double lead = kind == WheelKind.TANDEM_GEAR ? TANDEM_SHRINK_LEAD : 1.0;
+		return shrinkPx(kind) * Math.min(1.0, (1.0 - ease(gear)) / lead) / PX;
 	}
 
 	/** 半砖平收：下半支柱绕自身轴转的角度 rad（放下 0 → 收起 90°）。 */
@@ -114,7 +174,8 @@ public final class LandingGearPose {
 	 */
 	/** 能加长支柱的起落架（前/主/半砖平收；收起前先缩回 0，见 {@link StrutExtender}）；尾轮固定。 */
 	public static boolean extendable(WheelKind kind) {
-		return kind == WheelKind.NOSE_GEAR || kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR;
+		return kind == WheelKind.NOSE_GEAR || kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR
+				|| kind == WheelKind.TANDEM_GEAR;
 	}
 
 	public static LandingGearPose of(WheelKind kind, double gear, double door, double compression, double steer, double spin) {
@@ -129,7 +190,9 @@ public final class LandingGearPose {
 		double legRot = foldAngle(kind, gear);
 		double maxPx = MAX_VIS_COMP * kind.travel * PX;
 		double comp = WheelTuning.clamp(Double.isFinite(compression) ? compression * PX : 0.0, 0.0, maxPx);
-		double piston = Math.min(comp + shrinkMeters(kind, gear) * PX, maxPx);
+		boolean lift = lifts(kind);
+		double piston = lift ? 0.0 : Math.min(comp + shrinkMeters(kind, gear) * PX, maxPx);
+		double lower = -ext * PX + (lift ? shrinkMeters(kind, gear) * PX + comp : 0.0);
 		double steerRot = kind.steerable && kind.isGear() ? -(Double.isFinite(steer) ? steer : 0.0) * steerFactor(gear) : 0.0;
 		double wheelRot = -(Double.isFinite(spin) ? spin : 0.0);
 		double doorAng = doorSigned(kind) * ease(door);
@@ -150,7 +213,8 @@ public final class LandingGearPose {
 			actRot = Math.atan2(-vz, -vy);
 			rod = -(Math.hypot(vy, vz) - actuatorRange(kind)[0]);
 		}
-		return new LandingGearPose(legRot, twistAngle(kind, gear), Math.max(1e-4, ext), -ext * PX, piston, steerRot, wheelRot,
+		double bogie = kind == WheelKind.TANDEM_GEAR ? -legRot : 0.0;  // 转向架反转：收放全程保持水平
+		return new LandingGearPose(legRot, twistAngle(kind, gear), Math.max(1e-4, ext), lower, bogie, piston, steerRot, wheelRot,
 				doorAng, -side * beta, side * beta, actRot, rod);
 	}
 
@@ -163,11 +227,13 @@ public final class LandingGearPose {
 	private static final double[] NOSE_RANGE = computeRange(WheelKind.NOSE_GEAR);
 	private static final double[] MAIN_RANGE = computeRange(WheelKind.MAIN_GEAR);
 	private static final double[] FLAT_RANGE = computeRange(WheelKind.FLAT_GEAR);
+	private static final double[] TANDEM_RANGE = computeRange(WheelKind.TANDEM_GEAR);
 
 	/** 作动筒在整个收放行程里的最短/最长长度（采样 900 份，与 geometry.py 同式；类加载时算好）。 */
 	public static double[] actuatorRange(WheelKind kind) {
 		return kind == WheelKind.NOSE_GEAR ? NOSE_RANGE.clone() : kind == WheelKind.MAIN_GEAR ? MAIN_RANGE.clone()
-				: kind == WheelKind.FLAT_GEAR ? FLAT_RANGE.clone() : new double[]{0, 0};
+				: kind == WheelKind.FLAT_GEAR ? FLAT_RANGE.clone() : kind == WheelKind.TANDEM_GEAR ? TANDEM_RANGE.clone()
+				: new double[]{0, 0};
 	}
 
 	private static double[] computeRange(WheelKind kind) {

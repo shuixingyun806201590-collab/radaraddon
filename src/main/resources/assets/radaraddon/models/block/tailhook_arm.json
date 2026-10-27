@@ -1,0 +1,79 @@
+{
+ "parent": "block/block",
+ "textures": {
+  "t": "radaraddon:block/arrest",
+  "particle": "radaraddon:block/arrest"
+ },
+ "elements": [
+  {
+   "from": [
+    7.1,
+    7.1,
+    0.0
+   ],
+   "to": [
+    8.9,
+    8.9,
+    16.0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      10.8875,
+      1.775,
+      11.1125,
+      2.225
+     ],
+     "texture": "#t",
+     "cullface": "north"
+    },
+    "south": {
+     "uv": [
+      10.8875,
+      1.775,
+      11.1125,
+      2.225
+     ],
+     "texture": "#t",
+     "cullface": "south"
+    },
+    "east": {
+     "uv": [
+      10.0,
+      1.775,
+      12.0,
+      2.225
+     ],
+     "texture": "#t"
+    },
+    "west": {
+     "uv": [
+      10.0,
+      1.775,
+      12.0,
+      2.225
+     ],
+     "texture": "#t"
+    },
+    "up": {
+     "uv": [
+      10.8875,
+      0.0,
+      11.1125,
+      4.0
+     ],
+     "texture": "#t"
+    },
+    "down": {
+     "uv": [
+      10.8875,
+      0.0,
+      11.1125,
+      4.0
+     ],
+     "texture": "#t"
+    }
+   }
+  }
+ ]
+}

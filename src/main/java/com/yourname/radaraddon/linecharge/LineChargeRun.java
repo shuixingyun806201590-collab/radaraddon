@@ -11,6 +11,7 @@ public final class LineChargeRun {
 
     /** @return true when the record can be dropped. */
     public static boolean step(LineChargeLine line,LineChargeWorld world,LineChargeBudget budget,long now){
+        if(line.fadeTick>0)return now-line.fadeTick>LineChargeGeometry.FADE_TICKS;   // fading out: nothing more happens, then it is dropped
         switch(line.state){
             case LineChargeLine.DEPLOYING -> deploy(line,world,budget,now);
             case LineChargeLine.READY -> {
@@ -21,7 +22,7 @@ public final class LineChargeRun {
             }
             case LineChargeLine.DETONATING -> detonate(line,world,budget,now);
             case LineChargeLine.SETTLING -> settle(line,world,budget,now);
-            default -> {return now-line.doneTick>LineChargeGeometry.LINGER_TICKS;}
+            default -> {if(now-line.doneTick>LineChargeGeometry.LINGER_TICKS){line.fadeTick=now;line.dirty=true;}}
         }
         return false;
     }
@@ -36,7 +37,7 @@ public final class LineChargeRun {
                 double a=nextProbe(line);
                 if(a>LineChargeGeometry.RANGE+1e-9){finishProbing(line);break;}
                 if(!budget.takeTerrain())break;
-                double g=world.ground(line.x(a),line.z(a),line.lastGround);
+                double g=world.ground(line.x(a),line.z(a),line.lastGround,line.launchShip);
                 if(Double.isNaN(g)){
                     // Unknown chunk: wait for it, never assume flat ground or force-load the path.
                     if(line.waitSince==0)line.waitSince=Math.max(1,now);
@@ -58,6 +59,15 @@ public final class LineChargeRun {
         line.flush();
         line.addPoint(LineChargeGeometry.RANGE,line.lastGround,line.lastGround);
         line.end=LineChargeGeometry.RANGE;line.probed=true;line.dirty=true;
+    }
+    /**
+     * Its launcher was broken (UR77-2, user 10-26 "发射方块挖掘后这个线还在"): a rope not yet fired off is disarmed, and a laid or
+     * spent rope fades out now. A blast already running finishes and then fades after the usual linger.
+     */
+    public static void orphan(LineChargeLine line,long now){
+        if(line.fadeTick>0||line.state==LineChargeLine.DETONATING||line.state==LineChargeLine.SETTLING)return;
+        if(line.state<LineChargeLine.DETONATING){line.state=LineChargeLine.ABORTED;line.doneTick=now;}
+        line.fadeTick=Math.max(1,now);line.dirty=true;
     }
     /** Stop where the rope was last verified (a wall, or a chunk that never loaded); the charged part still fires. */
     static void cut(LineChargeLine line,int reason){
@@ -139,8 +149,8 @@ public final class LineChargeRun {
         return a;
     }
 
-    /** Worst case block reads of one column (scan window plus obstacles); a column starts only when this fits. */
-    public static final int COLUMN_COST=8;
+    /** Worst case block reads of one column (surface search 8, obstacles 2, ground layer 2, ships' cells 6); a column starts only when this fits. */
+    public static final int COLUMN_COST=18;
 
     static void settle(LineChargeLine line,LineChargeWorld world,LineChargeBudget budget,long now){
         long[] box=columnBox(line);

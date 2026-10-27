@@ -40,3 +40,5 @@
 - （2026-10-26 自交接移出）10-26 Opus：[核弹锁节点3h](../../../工作经验/lessons/campaign-nuke-lock.md)原地修复，PAC/岸防锁3h，污染区3h；待验
 - （2026-10-26 自交接移出）10-26 Claude：[UR77-1](../tasks/2026-10-26-ur77-line-charge.md)排雷索 kind78/通道line_charge v1;整包编译/游戏待验
 - （2026-10-26 自交接移出）10-26 NG：[巨炮重置](../tasks/2026-10-26-naval-gun-reset.md)；新ID naval_cannon_hull,ext=6;待验
+- （2026-10-26 自交接移出）10-26 Claude：[MLRS-1](../tasks/2026-10-26-mlrs-side-mission.md)摧毁火箭炮支线+过场;整包/游戏待验
+- （2026-10-27 自交接移出）10-26 Claude：[BL-1/2](../tasks/2026-10-26-boarding-ladder.md)登机梯（松手右键修复）;整包/游戏待验

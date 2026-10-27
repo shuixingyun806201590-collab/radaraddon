@@ -59,6 +59,8 @@ public class SetAirborneModePacket {
      * 1.5.0beta 只传方位。这里仍带俯仰，但模式改成一个字节，拖雷达图不会再把方块 Y 当成字符串长度。
      * 协议 367（AR-1）：6/7 = 光电头瞄开/关；8 = 扫描空域，scrScanAngle/scrScanEl 当方位半宽/俯仰半高。
      * 协议 369（VW-1）：9 = 起落架手柄切换（本雷达所在船，见 HudGearLever），两个 float 忽略。
+     * 协议 370（VW-1）：10 = 机轮刹车（scrScanAngle &gt; 0.5 按住续期 / 否则松开），11 = 停机刹车切换。
+     * 协议 371（EM-1）：12 = 弹射键（本雷达所在飞机挂着的弹射器发令，见 CatapultHud），两个 float 忽略。
      */
     private static int modeCode(String mode) {
         if (mode == null) return -1;
@@ -73,6 +75,9 @@ public class SetAirborneModePacket {
             case "EO_AIM_OFF" -> 7;
             case "VOL" -> 8;
             case "GEAR" -> 9;
+            case "BRAKE" -> 10;
+            case "PARK" -> 11;
+            case "CAT" -> 12;
             default -> -1;
         };
     }
@@ -89,6 +94,9 @@ public class SetAirborneModePacket {
             case 7 -> "EO_AIM_OFF";
             case 8 -> "VOL";
             case 9 -> "GEAR";
+            case 10 -> "BRAKE";
+            case 11 -> "PARK";
+            case 12 -> "CAT";
             default -> "";
         };
     }
@@ -127,6 +135,18 @@ public class SetAirborneModePacket {
                     }
                     if ("GEAR".equals(pkt.mode)) {
                         com.yourname.radaraddon.vehicle.wheel.HudGearLever.toggle(sender, radar);
+                        return;
+                    }
+                    if ("BRAKE".equals(pkt.mode)) {
+                        com.yourname.radaraddon.vehicle.wheel.HudGearLever.brake(sender, radar, pkt.scrScanAngle > 0.5f);
+                        return;
+                    }
+                    if ("PARK".equals(pkt.mode)) {
+                        com.yourname.radaraddon.vehicle.wheel.HudGearLever.park(sender, radar);
+                        return;
+                    }
+                    if ("CAT".equals(pkt.mode)) {
+                        com.yourname.radaraddon.vehicle.catapult.CatapultHud.fire(sender, radar);
                         return;
                     }
                     if ("VOL".equals(pkt.mode)) {

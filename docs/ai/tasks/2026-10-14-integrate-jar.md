@@ -54,3 +54,16 @@
 - 已跑：ECS/ECS-2 10 组、GPS 8 组、回放/地图层、VS 碰撞配置/LOD、worldmap、吊舱/VLS GPS、争夺 HUD 4 组全过；ECS 测试重写的截图已还原。未用 MC 编译。
 - 下一步：Grok 从 `integrate-20261014` `reobfJar --offline`（含 sealCores）构建部署；本机 VS 配置 `lodDetail=65536` 已由 GPT 改好，不随 jar 变化。双端同 jar 全退再进。
 - 10-26 续：合入 GPT `fix/vs-weapon-damage-20261026@fa99a4e1`（船体破坏结算单位 ×5 还原 CBC 原始单位、殉爆未到期不再拖住正常命中、队列饥饿、异维度船、集束子爆坐标与禁破坏继承；GPT 已从自己分支部署 `4762FCF0`，同样不含整合线）。冲突仅经验索引（两条船体破坏经验合成一行）。`WeaponDestruction`/`Service`/`VsPhysics` 两边改动互不重叠，签名与调用核对过。GPT 新测试的替身编译补上整合线的 `TaggedBlastTrace`；`test_naval_gun_reset` 的后续卡 ID 白名单补 `campaign_smerch`（MLRS-1 漏加）。破坏 9 组、VS 6 组、舰炮/UR-77/战役/起落架/争夺/ECS-2/GPS 回归过；`test_legacy_blast_shield`（FarMissileexplode 无 hurt）在合并前的整合线上已失败，未动。
+
+## 合入 10-26 晚 / 10-27 上午各分支（2026-10-27，Claude）
+- 用户 10-27："整合一下上午和昨天的更新 包括你写的还有GPT写的提交"。整合线此前已含 Claude 10-26/27 全部功能分支（ECS-2、AR-1/2、起落架、EM-1 弹射、AG-1 阻拦索、GF-1、UR77-2、SH-1/SH-2 舰船 AI 等）。
+- 本次合入：
+  - GPT `release/0.1.3-20261025@2c305da5`：版本号 0.1.2→**0.1.3**（用户要求的发布号）；`LandingGearBlock`/`StandardWheelBlock` 给 Create 依赖补方块实体工厂（构建修复）；两份测试夹具对齐；部署记录。破坏修复 `78a1e31e` 内容整合线已有。
+  - GPT `fix/vs-weapon-damage-20261026@fa99a4e1`（文档；`deploy-log` 冲突取整合线，已含该条与 0.1.3 部署行）。
+  - GPT `art/boarding-ladder-20261026@0d3d1995`：登机梯美术源与预览（`art/`、卡），**未接入游戏资源**。
+  - GPT `art/smerch-models-20261026`：只摘 `0bbc4b59`、`aeaebeb1`（火箭炮车模型/动画/毁伤美术源，`art/`、`docs/ai/assets/smerch/`）。该分支基于 `main`，直接合会把 10-25 PR #9 的旧版机载雷达代码带进来（整合线已有其改写版并经 AR-1/AR-2 演进，冲突 9 个文件），故不合 `main`。
+  - 用户 `art/fab-minecraft-textures@f5291056`：FAB-3000/FAB-9000 像素贴图（游戏内 `textures/sam/fab3000.png`、`fab9000.png` 换图）。
+- 不合：Codex `port/1.21.1-sable`（1.21.1 NeoForge 迁移预研，另一条线）；`docs/art-palette-20261026` 的像素材质卡整合线已有（再摘只会重复索引）。
+- `test_rcws_world_aim` 主通道协议夹具 369→371（整合线现值；合并前就是旧值 357，失败）。
+- 已跑：舰船 AI 141、对地编队 28、对地 198、战役占领 113、核弹任务 81、持杆租约 15、旧 AI 恢复 37、登机梯、观察者武器追踪 622、RCWS 世界瞄准，全过。未用 MC 编译（本机无 VS/TAOV/CBC jar）。
+- 下一步：Grok 从 `integrate-20261014` `reobfJar --offline`（含 sealCores）构建 `early-warning-0.1.3.jar` 部署；有新方块 `ship_ai_core` 与协议 371，双端同 jar 全退再进。

@@ -21,6 +21,10 @@ public final class LineChargeLine {
     /** Ship the charge was fired from (never hit by its own charge); 0 = ground. */
     public long launchShip;
     public UUID owner;
+    /** Root cell of the launcher that fired it (BlockPos.asLong, shipyard cell on a ship); Long.MIN_VALUE unknown. */
+    public long launcher=Long.MIN_VALUE;
+    /** When the rope started fading out (launcher broken, or the linger after the blast ran out); 0 = not fading. */
+    public long fadeTick;
     public int state=DEPLOYING;
     public int cut=CUT_NONE;
     /** Verified laid length; final length once deploying ends. */

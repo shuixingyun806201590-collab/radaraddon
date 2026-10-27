@@ -354,6 +354,12 @@ public final class ShipQosManager {
                 && reason != FreezeReason.INVALID) {
             return false;
         }
+        // EM-1：起落架压在别的船甲板上（或挂在弹射器上）的两艘船不自动冻结——冻住一边、另一边照开会把飞机甩掉
+        if (DeckRegistry.linked(id)
+                && reason != FreezeReason.MANUAL
+                && reason != FreezeReason.INVALID) {
+            return false;
+        }
         try {
             // Already static and not by us (player station, VMod, a hold): nothing to freeze, and recording it would
             // make a later unfreeze clear someone else's flag. INVALID still records it to block forces.

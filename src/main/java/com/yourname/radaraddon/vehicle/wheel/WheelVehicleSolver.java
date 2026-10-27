@@ -23,12 +23,23 @@ public final class WheelVehicleSolver {
 	private double[] staticLoads = new double[0];
 	private double[] longs = new double[0];
 	private double[] lats = new double[0];
-	/** 驻车锚点（质心世界坐标）；不驻车时为 null。 */
+	/** 驻车锚点（质心坐标：世界地面 = 世界系；站在甲板船上 = 该船船坞坐标，随甲板一起动）；不驻车时为 null。 */
 	private WheelVec holdAnchor;
+	/** 锚点所在的甲板船 id（0 = 世界）。 */
+	private long holdDeck;
 	/** 平滑后的转向（红石开关量 → 连续）。 */
 	private double steerState;
 
 	public WheelStepResult step(WheelBodyState b, WheelSpec[] specs, double dt, long nowNanos) {
+		return step(b, specs, null, dt, nowNanos);
+	}
+
+	/**
+	 * EM-1 双体接触：{@code decks[i]} 是第 i 只轮子所站甲板船的当前快照（null = 世界地面）。该轮地形条带在甲板船坞坐标里，
+	 * 接地在甲板本地求再变回世界；压缩速度、轮胎滑移、刹车/驻车、驱动、轮速全部按"相对甲板"；驻车锚点记在甲板本地。
+	 * 甲板船受的反作用力 = −{@link WheelStepResult#wheelForce()}（作用在 {@link WheelStepResult#wheelPoint()}），由调用方施加。
+	 */
+	public WheelStepResult step(WheelBodyState b, WheelSpec[] specs, WheelBodyState[] decks, double dt, long nowNanos) {
 		int n = specs == null ? 0 : specs.length;
 		if (n == 0 || b == null || !(b.mass() > 0) || !b.vel().finite() || !b.omega().finite()) {
 			return WheelStepResult.empty(n);
@@ -46,8 +57,21 @@ public final class WheelVehicleSolver {
 		for (int i = 0; i < n; i++) bearing[i] = !specs[i].cmd().stowed();
 		ensureLoads(specs, bearing, b.comShip(), fwdLocal, rightLocal, mass);
 
+		// ---- 地面参考系：车身下第一只放下的轮子站在哪艘甲板船上（全在世界地面 = null） ----
+		WheelBodyState[] deckOf = new WheelBodyState[n];
+		WheelBodyState refDeck = null;
+		long refDeckId = 0;
+		for (int i = 0; i < n; i++) {
+			deckOf[i] = decks != null && i < decks.length && specs[i].deckId() > 0 ? decks[i] : null;
+			if (refDeck == null && bearing[i] && deckOf[i] != null) {
+				refDeck = deckOf[i];
+				refDeckId = specs[i].deckId();
+			}
+		}
+		WheelVec refVel = refDeck == null ? WheelVec.ZERO : refDeck.pointVelocity(b.com());
+
 		// ---- 转向几何（参考轴 = 不转向轮的平均纵向位置；尾轮在参考轴后 → 自动反向） ----
-		double vF = b.vel().dot(fwdW);
+		double vF = b.vel().sub(refVel).dot(fwdW);
 		boolean[] steers = steerableMask(specs, bearing);
 		double ref = 0, refN = 0, minLong = Double.POSITIVE_INFINITY;
 		for (int i = 0; i < n; i++) {
@@ -81,12 +105,14 @@ public final class WheelVehicleSolver {
 		WheelContact[] contact = new WheelContact[n];
 		double[] x = new double[n], xdot = new double[n], spring = new double[n], roll = new double[n];
 		double[] travelEff = new double[n], strutCos = new double[n];
+		WheelVec[] groundVel = new WheelVec[n];
 		boolean[] on = new boolean[n];
 		int contacts = 0;
 		for (int i = 0; i < n; i++) {
 			WheelSpec s = specs[i];
 			contact[i] = WheelContact.MISS;
 			if (!bearing[i] || s.ground() == null || nowNanos - s.refreshNanos() > WheelTuning.STALE_NANOS) continue;
+			if (s.deckId() > 0 && deckOf[i] == null) continue;  // 条带在甲板船坞坐标里，没有甲板快照就不能用
 			// 收放途中：支柱绕挂点折叠并缩短，与画面（LandingGearPose）同一几何；放下锁定时 α = 0、不缩短
 			double gear = s.cmd().deployed();
 			double alpha = LandingGearPose.foldAngle(s.kind(), gear);
@@ -97,13 +123,24 @@ public final class WheelVehicleSolver {
 			WheelVec strut = alpha == 0 ? down : b.rot().apply(strutLocal).normalize(down);
 			// 支柱加长：油气柱整体沿支柱再往外挪 extension（减震行程不变）
 			WheelVec root = b.toWorld(s.anchorShip()).addScaled(strut, s.cmd().extension());
-			WheelContact c = s.ground().contact(root, strut, travelEff[i], s.radius());
+			WheelBodyState dk = deckOf[i];
+			WheelContact c;
+			if (dk == null) {
+				c = s.ground().contact(root, strut, travelEff[i], s.radius());
+			} else {
+				// 甲板船：条带在其船坞坐标 → 挂点/支柱转到甲板本地求接地，再把接地点与法线转回世界
+				WheelContact cl = s.ground().contact(dk.toShip(root), dk.dirToShip(strut).normalize(WheelVec.UP.mul(-1)),
+						travelEff[i], s.radius());
+				c = cl.hit() ? new WheelContact(true, cl.hubDistance(), dk.dirToWorld(cl.normal()).normalize(up), dk.toWorld(cl.point()))
+						: cl;
+			}
 			if (!c.hit()) continue;
 			contact[i] = c;
 			on[i] = true;
 			contacts++;
+			groundVel[i] = dk == null ? WheelVec.ZERO : dk.pointVelocity(c.point());
 			x[i] = Math.max(0.0, travelEff[i] - c.hubDistance());
-			xdot[i] = -b.pointVelocity(c.point()).dot(c.normal());
+			xdot[i] = -b.pointVelocity(c.point()).sub(groundVel[i]).dot(c.normal());
 		}
 		if (contacts == 0) {
 			return new WheelStepResult(WheelVec.ZERO, WheelVec.ZERO, x, new double[n], steer, roll, 0, 0, 0, 0);
@@ -147,17 +184,22 @@ public final class WheelVehicleSolver {
 			}
 		}
 		boolean hold = anyBrake && !anyDrive && Math.abs(vF) < WheelTuning.HOLD_SPEED;
+		// 驻车锚点：世界地面记世界坐标；甲板船上记甲板本地坐标（甲板转弯、摇摆时锚跟着走）
+		WheelVec comRef = refDeck == null ? b.com() : refDeck.toShip(b.com());
 		if (!hold) {
 			holdAnchor = null;
-		} else if (holdAnchor == null || b.com().sub(holdAnchor).length() > WheelTuning.HOLD_ANCHOR_SLIP) {
-			holdAnchor = b.com();
+		} else if (holdAnchor == null || holdDeck != refDeckId || comRef.sub(holdAnchor).length() > WheelTuning.HOLD_ANCHOR_SLIP) {
+			holdAnchor = comRef;
+			holdDeck = refDeckId;
 		}
-		WheelVec holdOffset = hold ? b.com().sub(holdAnchor) : WheelVec.ZERO;
+		WheelVec holdOffset = !hold ? WheelVec.ZERO
+				: refDeck == null ? b.com().sub(holdAnchor) : b.com().sub(refDeck.toWorld(holdAnchor));
 		double kp = WheelTuning.HOLD_ANCHOR_OMEGA * WheelTuning.HOLD_ANCHOR_OMEGA;
 		double me = mass / contacts;
 
 		// ---- 轮胎 ----
 		WheelVec force = WheelVec.ZERO, torque = WheelVec.ZERO;
+		WheelVec[] wheelForce = WheelStepResult.zeros(n), wheelPoint = WheelStepResult.zeros(n);
 		int saturated = 0;
 		double demand = 0, deliver = 0;
 		for (int i = 0; i < n; i++) {
@@ -172,7 +214,7 @@ public final class WheelVehicleSolver {
 			WheelVec heading = b.rot().apply(fl.mul(Math.cos(steer[i])).add(rl.mul(Math.sin(steer[i]))));
 			WheelVec fP = heading.reject(nrm).normalize(fwdW);
 			WheelVec sP = fP.cross(nrm).normalize(WheelVec.ZERO);
-			WheelVec vc = b.pointVelocity(c.point());
+			WheelVec vc = b.pointVelocity(c.point()).sub(groundVel[i]);  // 相对地面（甲板）
 			double vl = vc.dot(fP), vs = vc.dot(sP);
 			roll[i] = vl;
 			double gl = gravityTop * WheelVec.UP.dot(fP), gs = gravityTop * WheelVec.UP.dot(sP);
@@ -222,9 +264,12 @@ public final class WheelVehicleSolver {
 			WheelVec lifted = r.addScaled(up, WheelTuning.ROLL_LIFT * height);
 			force = force.add(fn).add(ft);
 			torque = torque.add(r.cross(fn)).add(lifted.cross(ft));
+			wheelForce[i] = fn.add(ft);
+			wheelPoint[i] = c.point();
 		}
 		if (!force.finite() || !torque.finite()) return WheelStepResult.empty(n);
-		return new WheelStepResult(force, torque, x, spring, steer, roll, contacts, saturated, demand, deliver);
+		return new WheelStepResult(force, torque, x, spring, steer, roll, contacts, saturated, demand, deliver,
+				wheelForce, wheelPoint);
 	}
 
 	private static boolean driveActive(WheelSpec s) {

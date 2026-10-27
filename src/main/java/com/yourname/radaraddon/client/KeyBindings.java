@@ -113,6 +113,30 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
+    /** VW-1：机载雷达 HUD 机轮刹车（默认 `）：按住满刹，双击锁停机刹车。 */
+    public static final KeyMapping HUD_BRAKE = new KeyMapping(
+            "key.radaraddon.hud_brake",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_GRAVE_ACCENT,
+            "key.categories.radaraddon"
+    );
+
+    /** EM-1：机载雷达 HUD 弹射键（默认 \）：前轮停在弹射器挂钩区里 = 立即挂钩，已挂上 = 弹射（弹射器照做预检）。 */
+    public static final KeyMapping HUD_CATAPULT = new KeyMapping(
+            "key.radaraddon.hud_catapult",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_BACKSLASH,
+            "key.categories.radaraddon"
+    );
+
+    /** AG-1：机载雷达 HUD 尾钩手柄（默认 -）：放下 / 收起本机尾钩（与尾钩方块的红石取或）。 */
+    public static final KeyMapping HUD_TAILHOOK = new KeyMapping(
+            "key.radaraddon.hud_tailhook",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_MINUS,
+            "key.categories.radaraddon"
+    );
+
     public static final KeyMapping HUD_FIRE = new KeyMapping(
             "key.radaraddon.hud_fire",
             InputConstants.Type.KEYSYM,
@@ -235,6 +259,9 @@ public class KeyBindings {
         event.register(HUD_SCAN_HEIGHT);
         event.register(HUD_HEAD_AIM);
         event.register(HUD_GEAR);
+        event.register(HUD_BRAKE);
+        event.register(HUD_CATAPULT);
+        event.register(HUD_TAILHOOK);
         event.register(HUD_FIRE);
         event.register(MANPADS_AIM);
         event.register(HUD_EW);

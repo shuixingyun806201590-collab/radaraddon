@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.ai.AiInfoName;
+import com.yourname.radaraddon.ai.ship.ShipDriver;
+import com.yourname.radaraddon.ai.ship.ShipLoadout;
 import com.yourname.radaraddon.ai.tac.GaDriver;
 import com.yourname.radaraddon.ai.tac.GaRoster;
 import com.yourname.radaraddon.ai.tac.HeliDriver;
@@ -25,6 +27,9 @@ import java.util.Map;
  * it flown, and hands it back (release first: a helicopter leaves its static pose) when the campaign sends it home (RETURN), when it is
  * falling, or when it goes shell; CampaignBodies does not steer a hull while {@link #flies}.</li>
  * <li>{@link #release} also before a teardown (virtualize) and before the wreck (CampaignCombat).</li>
+ * <li>SH-1 (user 10-27 "只做只接管战役里面的船"): every live campaign SHIP is sailed by ShipDriver (the new ship AI) for as long as it is
+ * alive, not a shell, not falling and the campaign not paused; its stronghold is its home, its reach SHIP_RANGE, and the campaign's RETURN
+ * only tells the AI to sail home (the hull stays flown: TAOV's navigator would wander off again).</li>
  * <li>Targets ({@link #legalShip} / {@link #legalPlayer}, GaSense / HeliSense): only players who are not exempt and their VS vehicles,
  * within RANGE of the stronghold; never the campaign's own units.</li>
  * <li>Their virtual rounds pass the campaign's launch gate (CampaignEvents.joined) and spend no campaign ammunition.</li>
@@ -35,15 +40,21 @@ import java.util.Map;
 public final class CampaignAiPilots {
     /** The stronghold's reach for these pilots' targets (CampaignFront.ROLE_RANGE). */
     static final double RANGE=CampaignFront.ROLE_RANGE;
+    /** SH-1: a warship's reach round its home (its anti-ship missiles fly 7 km). */
+    static final double SHIP_RANGE=6000;
     /** Ship id -> the stronghold centre it fights over. */
     private static final Map<Long,Vec3> FLOWN=new HashMap<>();
+    /** Ship id -> its reach when not RANGE (warships). */
+    private static final Map<Long,Double> REACH=new HashMap<>();
+    /** Ship id -> its fleet key when not its centre (warships: their node and side, spawned apart round it). */
+    private static final Map<Long,String> ZONES=new HashMap<>();
 
     private CampaignAiPilots(){}
 
     public static synchronized boolean flies(long sid){return sid>0&&FLOWN.containsKey(sid);}
 
     /** The AI flying this campaign hull sees a target of its own (CampaignFront.slots keeps the no-target timer off). */
-    public static boolean hasTarget(long sid){return flies(sid)&&(GaDriver.hasTarget(sid)||HeliDriver.hasTarget(sid));}
+    public static boolean hasTarget(long sid){return flies(sid)&&(GaDriver.hasTarget(sid)||HeliDriver.hasTarget(sid)||ShipDriver.hasTarget(sid));}
 
     /** The stronghold a unit flies for when the campaign wants the new AI on it: a new-AI slot type, or the nuke mission's bomber. */
     static CampaignSite site(CampaignSavedData d,CampaignUnit u){
@@ -56,6 +67,7 @@ public final class CampaignAiPilots {
     }
 
     static void tick(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){
+        if(u.kind==CampaignKind.SHIP){ship(l,d,u,ship);return;}
         long sid=u.shipId;CampaignSite s=site(d,u);
         boolean nuke=s!=null&&u.id.equals(s.nukeUnit);
         // the nuke bomber is flown until GaDriver has let it go (its run done); the slot types until the campaign sends them home
@@ -71,35 +83,55 @@ public final class CampaignAiPilots {
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} {} flown by the {} AI (ship {})",u.contact,u.blueprint,u.kind==CampaignKind.HELI?"attack-helicopter":"ground-attack",sid);
     }
 
+    /** SH-1: a live campaign warship is sailed by the ship AI; RETURN sends it home (recall), it is handed back only when the campaign is done with it. */
+    static void ship(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){
+        long sid=u.shipId;
+        boolean want=u.alive()&&!u.shell&&!CampaignWreck.falling(u)&&!d.paused;
+        if(flies(sid)){if(!want)release(l,sid,ship,"战役交还");else ShipDriver.campaign(sid,u.kind.hp>0?u.hp/u.kind.hp:1,u.task.equals("RETURN"));return;}
+        if(!want)return;
+        String name=AiInfoName.of(ship);if(name==null||name.isBlank())name=bare(u.blueprint);
+        String no=ShipDriver.adopt(l,sid,ShipLoadout.of(name),u.home,u.contact);
+        if(no!=null){u.diagnostic="ship_ai:"+no;return;}
+        synchronized(CampaignAiPilots.class){FLOWN.put(sid,u.home);REACH.put(sid,SHIP_RANGE);ZONES.put(sid,"fleet:"+u.faction+":"+u.node);}
+        ShipDriver.campaign(sid,u.kind.hp>0?u.hp/u.kind.hp:1,u.task.equals("RETURN"));
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} {} sailed by the ship AI (ship {})",u.contact,u.blueprint,sid);
+    }
+
+    /**
+     * The control zone a flown hull fights for, as a key (GF-1: only aircraft of the same zone form a flight, GaDriver.flights), or null for a
+     * hull the campaign does not fly.
+     */
+    public static synchronized String zone(long sid){Vec3 c=FLOWN.get(sid);if(c==null)return null;String z=ZONES.get(sid);return z!=null?z:"site:"+Math.round(c.x)+","+Math.round(c.z);}
+
     /** Hand the hull back to the campaign (and physics). Safe to call for a hull nobody flies. */
     public static void release(ServerLevel l,long sid,Object ship,String why){
-        boolean had;synchronized(CampaignAiPilots.class){had=FLOWN.remove(sid)!=null;}
+        boolean had;synchronized(CampaignAiPilots.class){had=FLOWN.remove(sid)!=null;REACH.remove(sid);ZONES.remove(sid);}
         if(!had)return;
         if(ship==null)ship=VsPhysics.shipById(l,sid);
-        GaDriver.disown(l,sid,ship,why);HeliDriver.disown(l,sid,ship,why);
+        GaDriver.disown(l,sid,ship,why);HeliDriver.disown(l,sid,ship,why);ShipDriver.disown(l,sid,ship,why);
     }
 
     /** GaDriver let an adopted hull go by itself (the nuke run done): no longer flown, the campaign steers it from here. */
-    public static synchronized void letGo(long sid){FLOWN.remove(sid);}
+    public static synchronized void letGo(long sid){FLOWN.remove(sid);REACH.remove(sid);ZONES.remove(sid);}
 
     /** A VS hull this campaign pilot may attack: a non-exempt player's vehicle within RANGE of its stronghold. */
     public static boolean legalShip(ServerLevel l,long sid,long target){
-        Vec3 c;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);}if(c==null||target<=0)return false;
+        Vec3 c;double reach;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);}if(c==null||target<=0)return false;
         CampaignSavedData d=CampaignSavedData.get(l);
         for(ServerPlayer p:l.players())if(!CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==target)
-            return CampaignFront.flat(p.position(),c)<=RANGE;
+            return CampaignFront.flat(p.position(),c)<=reach;
         return false;
     }
 
     /** A player on foot this campaign pilot may attack: not exempt, within RANGE of its stronghold. */
     public static boolean legalPlayer(ServerLevel l,long sid,ServerPlayer p){
-        Vec3 c;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);}if(c==null||p==null)return false;
+        Vec3 c;double reach;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);}if(c==null||p==null)return false;
         CampaignSavedData d=CampaignSavedData.get(l);
-        return !CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==0&&CampaignFront.flat(p.position(),c)<=RANGE;
+        return !CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==0&&CampaignFront.flat(p.position(),c)<=reach;
     }
 
     /** Server stop / campaign reset: nothing is flown any more (the drivers hand their own hulls back on stop). */
-    public static synchronized void clear(){FLOWN.clear();}
+    public static synchronized void clear(){FLOWN.clear();REACH.clear();ZONES.clear();}
     @SubscribeEvent public static void stopped(ServerStoppedEvent e){clear();}
 
     private static String bare(String blueprint){if(blueprint==null)return "";int c=blueprint.indexOf(':');return c<0?blueprint:blueprint.substring(c+1);}
