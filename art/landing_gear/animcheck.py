@@ -199,6 +199,7 @@ def timeline(kind, fps=60, ext=0.0):
     total = 16.5
     steer_max = math.radians(60 if kind == "nose" else 30) if kind != "main" else 0.0
     st.ext = max(ext, 0.0)  # 开始时已伸到设定格数
+    bar = 0.0
     while t <= total:
         want_down = not (1.5 <= t < 3.0 or 3.4 <= t < 7.0)  # 3.0–3.4 s 收到一半又改放下（反向）
         tgt = ext if ext >= 0 else (3.0 if 12.5 <= t < 14.5 else 0.0)  # 负数 = 滑行中液压伸到 3 格再缩回
@@ -217,7 +218,10 @@ def timeline(kind, fps=60, ext=0.0):
             target = min(target, 3.0 * (t - 11.0))
         st.comp = G.smooth_toward(st.comp, target, dt)
         spin += (8.0 if on_ground else 0.0) / k["radius"] * dt
-        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin, st.ext)))
+        # EM-1 弹射杆：12–15 s 挂上弹射器（放下，0.6 s 放到位；同时滑行颠簸、满舵扫、液压伸缩都在跑），之后收起
+        bar_tgt = 1.0 if kind == "nose" and 12.0 <= t < 15.0 else 0.0
+        bar = min(bar_tgt, bar + dt / G.LB_SECONDS) if bar_tgt > bar else max(bar_tgt, bar - dt / G.LB_SECONDS)
+        frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin, st.ext, bar)))
         t += dt
     return frames
 

@@ -71,6 +71,15 @@ NECK_R = 1.85  # 耳轴下的颈部（在铰座之间，< 1.9）
 
 def link_z(kind):
     return KINDS[kind].get("link_z", LINK_Z)
+
+
+# EM-1 弹射杆（只有前起落架）：轮轴前下方的叉形杆，两臂跨在下扭力臂接耳两侧（x LB_X0..LB_X1），臂长 LB_LEN，
+# 铰点在轮轴下 LB_DROP、支柱前 LB_ZC。收起 = 贴支柱前面朝上；放下 = 绕 X 转 LB_DEPLOY，臂端落到甲板（静载）挂梭车。
+# 与 vehicle/wheel/LandingGearPose.LAUNCH_BAR_DEPLOY 一致（tools/ai/test_emals_assets.py 核对）。
+LB_X0, LB_X1, LB_PAD = 1.3, 1.9, 2.4
+LB_LEN, LB_DROP, LB_ZC, LB_T = 7.0, 1.5, -3.0, 0.8
+LB_DEPLOY = math.pi / 2 + math.asin((KINDS["nose"]["radius"] * 16.0 - LB_DROP) / LB_LEN)
+LB_SECONDS = 0.6  # 放下 / 收起用时（WheelBlockEntityBase.LAUNCH_BAR_SECONDS）
 INSET = 0.25  # 舱体外壳内缩，避免和相邻机身方块的面 z-fighting
 
 # 材质 → 贴图格（64×64，4×4 格，每格 16×16）
@@ -333,6 +342,7 @@ def build(kind):
         mdl.box("steer", [-1.8, hy - 0.8, -1.8], [1.8, hy + 0.8, 1.8], strut)
         mdl.box("steer", [-wx - 1.0, hy - 0.5, -0.5], [wx + 1.0, hy + 0.5, 0.5], mats("dark"), part="axle")  # 轮轴
         mdl.box("steer", [-0.5, hy - 0.5, min(side * 1.8, side * (lzk + 0.45))], [0.5, hy + 0.5, max(side * 1.8, side * (lzk + 0.45))], mats("dark"))  # 下接耳
+        add_launch_bar(mdl, hy)
         wheel_parent, low_parent, up_parent = "steer", "steer", "collar"
     # 扭力臂
     mdl.bone("link_upper", up_parent, [0, lt, lz])
@@ -352,6 +362,17 @@ def build(kind):
             mdl.bone(name, wheel_parent, [cx, hy, 0])
             add_wheel(mdl, name, cx, hy, 1.8, r, 1 if cx > 0 else -1)
     return mdl
+
+
+def add_launch_bar(mdl, hy):
+    """前起落架弹射杆：转向叉前面两块铰座（lb_mount，夹在下扭力臂接耳和杆臂之间）+ 两条杆臂 + 臂端外伸的挂头。
+    骨骼 launch_bar（父 steer，绕 X 转）；静止姿态 = 收起朝上。"""
+    lb_y = hy - LB_DROP
+    z0, z1 = LB_ZC - LB_T / 2, LB_ZC + LB_T / 2
+    mdl.sym("steer", [0.7, lb_y - 0.6, z0 - 0.0], [LB_X0, hy + 0.5, -1.8], mats("dark"), part="lb_mount")
+    mdl.bone("launch_bar", "steer", [0, lb_y, LB_ZC])
+    mdl.sym("launch_bar", [LB_X0, lb_y - 0.4, z0], [LB_X1, lb_y + LB_LEN - 0.6, z1], mats("stripe"))
+    mdl.sym("launch_bar", [LB_X0, lb_y + LB_LEN - 0.6, z0 - 0.2], [LB_PAD, lb_y + LB_LEN, z1 + 0.2], mats("dark"))  # 挂头
 
 
 def add_actuator(mdl, kind, body_r, rod_r, x0=0.0):
@@ -642,8 +663,8 @@ def ext_ok(kind):
     return kind in ("nose", "main", "flat", "tandem")
 
 
-def pose(kind, gear, door, compression, steer, spin, ext=0.0):
-    """ext：支柱加长（格，0..3）。"""
+def pose(kind, gear, door, compression, steer, spin, ext=0.0, bar=0.0):
+    """ext：支柱加长（格，0..3）；bar：弹射杆放下程度 0..1（只有前起落架）。"""
     k = KINDS[kind]
     ext = min(max(ext, 0.0), 3.0) if ext_ok(kind) else 0.0
     fold = k["fold"]
@@ -668,7 +689,8 @@ def pose(kind, gear, door, compression, steer, spin, ext=0.0):
     twist = math.radians(k["twist_deg"]) * (1 - ease(gear))
     bogie = -leg if kind == "tandem" else 0.0  # 转向架反转：收放全程保持水平
     return {"leg": leg, "twist": twist, "ext": ext, "lower": lower, "bogie": bogie, "piston": piston, "steer": steer_rot, "wheel": -spin, "door": k["door_dir"] * math.radians(k["door_deg"]) * ease(door),
-            "link_upper": -side * beta, "link_lower": side * beta, "actuator": act, "actuator_rod": rod}
+            "link_upper": -side * beta, "link_lower": side * beta, "actuator": act, "actuator_rod": rod,
+            "launch_bar": -LB_DEPLOY * ease(bar) if kind == "nose" else 0.0}
 
 
 # ---------------- 正向运动学（测试：静载时轮底落在物理接地点） ----------------
@@ -711,6 +733,8 @@ def bone_rot(name, p):
         rx = p.get("bogie", 0.0)
     elif name in ("link_upper", "link_lower", "actuator"):
         rx = p[name]
+    elif name == "launch_bar":
+        rx = p.get("launch_bar", 0.0)
     elif name == "actuator_rod":
         pos_y = p["actuator_rod"]
     return rx, ry, rz, pos_y
@@ -809,7 +833,8 @@ def allowed_contacts(kind):
              ("leg_mount", "bay"), ("act_mount", "bay"), ("door_frame", "bay"),  # 舱体内部件互相连接
              ("twist", "leg"), ("twist", "piston"), ("link_upper", "twist"),  # 半砖平收：可转下半支柱
              ("ext", "leg"), ("ext", "lower"), ("lower", "leg"), ("lower", "piston"), ("link_upper", "lower"),
-             ("collar", "lower"), ("ext", "piston"), ("twist", "ext")]  # 加长撑杆是空心管：活塞杆压缩时可伸进去
+             ("collar", "lower"), ("ext", "piston"), ("twist", "ext"),  # 加长撑杆是空心管：活塞杆压缩时可伸进去
+             ("lb_mount", "steer"), ("launch_bar", "lb_mount")]  # 弹射杆铰座焊在转向叉上，杆臂绕铰座转
     pairs += [("bogie", "piston"), ("lower", "guide"), ("guide", "bay"),
               ("axle", "piston"), ("axle", "steer"), ("axle", "bogie"), ("axle", "lower")]
     for w in WHEEL_BONES:
@@ -831,7 +856,8 @@ def required_joints(kind):
               ("axle", "piston"), ("wheel_l", "axle"), ("wheel_r", "axle")]
     if kind == "nose":
         j += [("collar", "lower"), ("link_upper", "collar"), ("link_lower", "steer"), ("link_upper", "link_lower"),
-              ("steer", "piston"), ("axle", "steer"), ("wheel_l", "axle"), ("wheel_r", "axle")]
+              ("steer", "piston"), ("axle", "steer"), ("wheel_l", "axle"), ("wheel_r", "axle"),
+              ("lb_mount", "steer"), ("launch_bar", "lb_mount")]
     if kind == "tail":
         j += [("steer", "piston"), ("axle", "steer"), ("wheel", "axle")]
     if kind == "tandem":

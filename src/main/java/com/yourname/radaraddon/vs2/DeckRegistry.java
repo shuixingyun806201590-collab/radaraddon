@@ -72,4 +72,11 @@ public final class DeckRegistry {
 		REACTIONS.remove(shipId);
 		LINKED.remove(shipId);
 	}
+
+	/** 关服清空（单人换存档时船 id 会重复，残留的反作用力不能施给新船）。 */
+	public static void clear() {
+		SNAPSHOTS.clear();
+		REACTIONS.clear();
+		LINKED.clear();
+	}
 }

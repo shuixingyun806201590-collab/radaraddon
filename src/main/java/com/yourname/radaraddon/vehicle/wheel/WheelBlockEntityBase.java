@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
+import com.yourname.radaraddon.vs2.CatapultHookCandidate;
+import com.yourname.radaraddon.vs2.CatapultHookIndex;
+import com.yourname.radaraddon.vs2.CatapultLinks;
 import com.yourname.radaraddon.vs2.DeckGroundSampler;
 import com.yourname.radaraddon.vs2.DeckSample;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -65,6 +69,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	private boolean sentWant = true;
 	/** 客户端：是否已收到过一次服务端状态（第一次直接采用，之后只做平滑纠偏）。 */
 	private boolean clientSynced;
+	/** EM-1 P2：前起落架挂在弹射器上（弹射杆放下）；服务端判定，同步给客户端做动画。 */
+	private boolean catBar;
+	private double barNow, prevBar;
 
 	// ---- 客户端动画状态（服务端每 0.1 s 左右下发，客户端插值） ----
 	protected double visComp, visSteer, visRoll;
@@ -168,8 +175,29 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			if (deckId > 0) VsPhysics.wake(ship);  // 甲板在动：飞机不能睡
 		}
 		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground, cmd, System.nanoTime(), deckId));
+		if (kind == WheelKind.NOSE_GEAR) offerCatapult(ind, id, key, anchorShip, cmd, gameTime);
 		refreshStress(ind);
 		syncVisuals(ind, key);
+	}
+
+	/**
+	 * EM-1 P2：前起落架放下且承重 → 登记为可挂钩（键 = 脚下甲板船，世界地面按维度）；挂点 = 前轮轮轴（船坞坐标）。
+	 * 同时把"本轮挂在弹射器上"同步给客户端放下弹射杆。
+	 */
+	private void offerCatapult(VsWheelInducer ind, long aircraftId, long key, WheelVec anchorShip, WheelCommand cmd, long gameTime) {
+		CatapultLink link = CatapultLinks.get(aircraftId);
+		boolean bar = link != null && link.noseKey() == key && link.engaged();
+		if (bar != catBar) {
+			catBar = bar;
+			sendData();
+		}
+		if (cmd.stowed() || sequencer.gear() < 1.0) return;
+		WheelStepResult r = ind.lastResult();
+		int i = ind.indexOf(key);
+		if (r == null || i < 0 || i >= r.normalLoad().length || i >= r.compression().length || !(r.normalLoad()[i] > 0)) return;
+		WheelVec hook = anchorShip.add(new WheelVec(0, -(kind().travel + ext.now() - r.compression()[i]), 0));
+		long deckKey = deckId > 0 ? deckId : CatapultHookIndex.worldKey(level);
+		CatapultHookIndex.offer(deckKey, new CatapultHookCandidate(aircraftId, key, hook, ind, gameTime));
 	}
 
 	/** 支柱加长按液压速度向目标靠（服务端；要收起时先缩回 0，见 {@link StrutExtender}）；返回是否还在动。 */
@@ -253,6 +281,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 	// ---- 客户端 ----
 
+	/** 弹射杆放下 / 收起用时 s（只影响画面）。 */
+	private static final double LAUNCH_BAR_SECONDS = 0.6;
+
 	/** 显示上减震最快伸长 / 压缩速度（m/s）：离地时不一帧弹回，着陆 4.5 m/s 下沉也跟得上（geometry.py 同式）。 */
 	private static final double VIS_EXTEND_SPEED = 1.5, VIS_COMPRESS_SPEED = 5.0;
 
@@ -280,6 +311,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			spinRate *= sequencer.gear() < 1.0 ? 0.6 : 0.97;
 		}
 		spin += spinRate * TICK;
+		prevBar = barNow;
+		barNow = catBar ? Math.min(1.0, barNow + TICK / LAUNCH_BAR_SECONDS) : Math.max(0.0, barNow - TICK / LAUNCH_BAR_SECONDS);
 		if (Math.abs(spin) > 1e4) {
 			spin %= Math.PI * 2;
 			prevSpin = spin;
@@ -301,6 +334,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	public double renderExtension(float partial) { return prevExt + (dispExtender.now() - prevExt) * partial; }
 
 	public double renderDoor() { return sequencer.door(); }
+
+	/** 渲染用：弹射杆放下程度 0（收起贴支柱）..1（放下挂在梭车上）。 */
+	public double renderLaunchBar(float partial) { return prevBar + (barNow - prevBar) * partial; }
 
 	/** 起落架手柄方向（服务端汇总红石 + HUD 手柄 + 地面防收锁后的结果，客户端由同步包得到）。 */
 	public boolean leverDown() { return wantDown; }
@@ -370,6 +406,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			tag.putFloat("VisSteer", (float) visSteer);
 			tag.putFloat("VisRoll", (float) visRoll);
 			tag.putBoolean("VisContact", visContact);
+			tag.putBoolean("CatBar", catBar);
 		}
 	}
 
@@ -404,6 +441,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			visSteer = tag.getFloat("VisSteer");
 			visRoll = tag.getFloat("VisRoll");
 			visContact = tag.getBoolean("VisContact");
+			catBar = tag.getBoolean("CatBar");
 		}
 	}
 

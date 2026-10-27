@@ -27,6 +27,13 @@ public final class LandingGearPose {
 	public static final double TANDEM_SHRINK_PX = 10.8, POD_LIFT_PX = 17.5;
 	/** 串列双轮：缩短在折叠的前 60% 里做完（先缩后折，转向架不向前多甩出短舱）。 */
 	public static final double TANDEM_SHRINK_LEAD = 0.6;
+	/**
+	 * EM-1 弹射杆（前起落架骨骼 {@code launch_bar}）：臂长 / 铰点在轮轴下多少 px；放下转角 = 90° + asin((轮半径 − 铰点下沉) / 臂长)，
+	 * 臂端正好落到静载时的地面（梭车）。与 art/landing_gear/geometry.py 的 LB_LEN / LB_DROP / LB_DEPLOY 一致。
+	 */
+	public static final double LAUNCH_BAR_LEN = 7.0, LAUNCH_BAR_DROP = 1.5;
+	public static final double LAUNCH_BAR_DEPLOY = Math.PI / 2
+			+ Math.asin((WheelKind.NOSE_GEAR.radius * PX - LAUNCH_BAR_DROP) / LAUNCH_BAR_LEN);
 
 	public final double legRotX, twistRotY, extScaleY, lowerPosY, bogieRotX, pistonPosY, steerRotY, wheelRotX, doorAngle;
 	public final double linkUpperRotX, linkLowerRotX, actuatorRotX, actuatorRodPosY;
@@ -86,6 +93,11 @@ public final class LandingGearPose {
 		return kind == WheelKind.NOSE_GEAR ? -Math.toRadians(90.0)
 				: (kind == WheelKind.MAIN_GEAR || kind == WheelKind.FLAT_GEAR || kind == WheelKind.TANDEM_GEAR
 						|| kind == WheelKind.POD_GEAR) ? Math.toRadians(95.0) : 0.0;
+	}
+
+	/** 弹射杆骨骼绕 X 转角 rad（bar 0 收起朝上 .. 1 放下挂梭车）。 */
+	public static double launchBarRotX(double bar) {
+		return -LAUNCH_BAR_DEPLOY * ease(bar);
 	}
 
 	public static double ease(double t) {

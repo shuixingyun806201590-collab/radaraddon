@@ -36,12 +36,17 @@ public final class CatapultTuning {
 	/**
 	 * 弹射杆长度 m：从前轮挂点斜向下连到甲板槽里的梭车。拖曳力沿杆方向，竖直分量 = 拖曳 × tanθ（sinθ = 挂点高 / 杆长）
 	 * 把前轮压在甲板上，抵消"挂点低于重心"产生的抬头力矩；夹角上限 {@link #LAUNCH_BAR_MAX_DEG}。
+	 * 0.6 m 时前轮（轮轴高 0.35 m）夹角约 36°，与前起落架模型放下的弹射杆一致（LandingGearPose.LAUNCH_BAR_DEPLOY）。
 	 */
-	public static final double LAUNCH_BAR_LENGTH = 1.0, LAUNCH_BAR_MAX_DEG = 45.0;
+	public static final double LAUNCH_BAR_LENGTH = 0.6, LAUNCH_BAR_MAX_DEG = 45.0;
 	/** 前轮离开甲板超过这么久 s 中止（弹射杆脱出）。 */
 	public static final double ABORT_AIRBORNE = 0.15;
 	/** 挂钩条件：前轮离起点 ≤ m、离中线 ≤ m、相对甲板速度 ≤ m/s。 */
 	public static final double HOOK_RANGE = 1.5, HOOK_LATERAL = 0.6, HOOK_SPEED = 2.0;
+	/** 在挂钩区里停够这么久 s 才挂（对正停稳 = 进入弹射位；只是慢慢滑过起点不会被挂住）。 */
+	public static final double HOOK_DWELL_SECONDS = 1.0;
+	/** 梭车中心在前轮轮轴前多少 m（弹射杆放下后挂头落进梭车后部夹爪；只影响画面，art/emals/build.py 核对）。 */
+	public static final double SHUTTLE_REACH = 0.70;
 	/** 梭车回位速度 m/s；末端制动减速度 m/s²（只影响画面）。 */
 	public static final double RETRACT_SPEED = 4.0, SHUTTLE_BRAKE_DECEL = 900.0;
 	/** 末速档位 m/s。 */

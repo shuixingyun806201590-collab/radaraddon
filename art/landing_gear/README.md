@@ -36,6 +36,7 @@
 - 动画常识检查：`python art/landing_gear/animcheck.py`（穿模 / 关节脱开 / 单帧瞬移，含物理回放），`build.py --check` 不含它，测试 `test_landing_gear_assets.py` 含。
 - 左右对称；内外材质不同的板拆成两层；每个立方体东西两面同材质（GeckoLib x 镜像安全）。最薄 0.4 px，没有零厚度面。
 - 骨骼名是代码契约：`bay`、`door_l`/`door_r`、`leg`、`collar`、`piston`、`steer`、`link_upper`/`link_lower`、`actuator`/`actuator_rod`、`wheel`/`wheel_l`/`wheel_r`；半砖另有 `twist`；前/主/半砖另有 `ext`、`lower`。
+- 前起落架弹射杆（EM-1）：`launch_bar`（父 `steer`），两臂跨在下扭力臂接耳两侧、铰座 part `lb_mount`；收起贴支柱前面朝上，挂上弹射器时绕 X 转 `LB_DEPLOY`（臂端落到静载地面、挂头进梭车夹爪），0.6 s 放到位；animcheck 在 12–15 s 段放下并与满舵、液压伸缩、颠簸叠加检查。
 - 渲染用 `entityCutoutNoCull`；贴图由 GeckoLib 直接绑定，不进方块图集。
 
 ## 重建

@@ -600,6 +600,10 @@ public final class HudRadarScope {
                     addBtn(g, font, L, L.x + L.w - 74, by, 22, named ? HudGearClient.brakeLabel() : "", "BRAKE",
                             HudGearClient.brakeOn(), mx, my, alpha);
                 }
+                // EM-1 P2：前轮挂在弹射器上才画 CAT 钮（点 = 发令；按键 \ 照样能用）
+                if (L.x + L.w - 98 >= bx && HudGearClient.catapultHooked(radarPos)) {
+                    addBtn(g, font, L, L.x + L.w - 98, by, 22, named ? "CAT" : "", "CAT", true, mx, my, alpha);
+                }
             }
             by = L.y + L.h - 18;
             bx = L.x + 4;
@@ -731,6 +735,10 @@ public final class HudRadarScope {
             }
             if ("BRAKE".equals(h.id())) {
                 HudGearClient.togglePark(radarPos);
+                return true;
+            }
+            if ("CAT".equals(h.id())) {
+                HudGearClient.catapult(radarPos);
                 return true;
             }
             if ("HEAD_AIM".equals(h.id())) {

@@ -5,7 +5,7 @@
 - 弹射器状态机：挂钩 → 牵制杆 → 张紧 → 闭环恒拖曳力 → 行程末端脱钩 → 梭车制动回位；
 - 预检：储能 / 过载 / 推力不够就拒绝（不做冷弹射）；中止：偏出 / 前轮离甲板 / 甲板丢失。
 场景：20 / 30 / 45 t、末速 60–67 m/s、行程 37–87 m；航母 15 m/s + 纵摇 ±2°；牵制杆额定内 / 超额；三类拒绝；提前离地中止；梭车回位。
-用法：python tools/ai/test_emals_sim.py [--verbose] [--jdk PATH]
+用法：python tools/ai/test_emals_sim.py [--verbose] [--jdk PATH] [--dump art/emals/preview/replays.json]
 """
 import argparse
 import os
@@ -31,6 +31,9 @@ public class EmalsSimProbe extends DeckSimProbe {
  boolean forceAfterAbort = false;
  boolean aborted = false;
  double noseMin = 9;
+ double lastTowG;
+ static boolean DUMP = false;
+ StringBuilder rec;
 
  EmalsSimProbe(double m) {
   super(m);
@@ -44,6 +47,7 @@ public class EmalsSimProbe extends DeckSimProbe {
   boolean nose = r != null && r.compression().length > 0 && r.compression()[0] > 0;
   if (cat.phase() == CatapultPhase.STROKE && r != null) noseMin = Math.min(noseMin, r.compression()[0]);
   CatapultOutput o = cat.step(b, d, nose, DT);
+  lastTowG = o.force().dot(d.dirToWorld(new WheelVec(0, 0, -1))) / (mass * WheelTuning.G);
   if (!o.event().isEmpty()) {
    events.add(o.event());
    if (o.event().startsWith("ABORT")) aborted = true;
@@ -76,20 +80,40 @@ public class EmalsSimProbe extends DeckSimProbe {
   return Math.toDegrees(Math.atan2(-f.x, -f.z));
  }
 
+ /** 回放采样（--dump，30 Hz）：[t, 阶段, s, v, 拖曳 g, 横偏, 前轮压缩, 机身质心甲板本地 x y z, 相对甲板俯仰°, 甲板俯仰°, 梭车 s]。 */
+ void sample(double tt) {
+  if (rec == null || step % 2 != 0) return;
+  WheelVec rl = relLocal();
+  WheelVec f = deck().dirToShip(frame(q).apply(new WheelVec(0, 0, -1)));
+  double dp = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, frame(cq).apply(new WheelVec(0, 0, -1)).y))));
+  double comp = last != null && last.compression().length > 0 ? last.compression()[0] : 0;
+  if (rec.length() > 1) rec.append(',');
+  rec.append(String.format(java.util.Locale.ROOT, "[%.3f,%d,%.3f,%.3f,%.3f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f]", tt,
+    cat.phase().ordinal(), cat.lastS(), cat.lastSpeed(), lastTowG, cat.lastLateral(), comp, rl.x, rl.y, rl.z,
+    Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, f.y)))), dp, cat.shuttleS()));
+ }
+
  /** 一次完整弹射。 */
  static void launch(String name, double mass, double vEnd, double trackLen, double U, double pitchDeg, double thrustW) {
   EmalsSimProbe p = setup(mass, trackLen, U, pitchDeg);
   boolean hooked = p.cat.tryHook(p.state(), p.deck(), p.hook);
   p.thrustW = thrustW;
   p.vRef = vEnd + U + 8; p.liftAtRef = 1.0;   // 末端升力 < 机重：飞机在行程内不离地
-  p.run(1.0);
+  if (DUMP) p.rec = new StringBuilder("[");
+  for (int i = 0; i < 60; i++) { p.tick(); p.sample(-1.0 + i * DT); }
   double yaw0 = yawRelDeg(p);
   p.brake = 0;
   CatapultPreflight pre = p.cat.fire(vEnd, CatapultTuning.MAX_STORES * CatapultTuning.STORE_J);
   double maxYaw = 0, t = 0;
   while (t < 8 && p.cat.phase() != CatapultPhase.RETRACT && p.cat.phase() != CatapultPhase.READY) {
    p.tick(); t += DT;
+   p.sample(t);
    maxYaw = Math.max(maxYaw, Math.abs(yawRelDeg(p) - yaw0));
+  }
+  if (p.rec != null) {
+   for (int i = 0; i < 45; i++) { p.tick(); p.sample(t + (i + 1) * DT); }
+   p.rec.append(']');
+   System.out.println("R " + name + " " + trackLen + " " + vEnd + " " + mass + " " + p.rec);
   }
   out(name, "hooked", hooked ? 1 : 0);
   out(name, "preOk", pre.ok() ? 1 : 0);
@@ -106,6 +130,7 @@ public class EmalsSimProbe extends DeckSimProbe {
   out(name, "abortKind", p.events.contains("ABORT_AIRBORNE") ? 1 : p.events.contains("ABORT_LATERAL") ? 2 : p.events.contains("ABORT_DECK") ? 3 : 0);
   out(name, "noseLoadMin", p.noseMin);
   out(name, "launchTime", t);
+  if (p.rec != null) return;  // 回放模式只要轨迹
   // 梭车回位：回位前不能再挂钩
   boolean rehookEarly = p.cat.tryHook(p.state(), p.deck(), p.hook);
   double tr = 0;
@@ -116,6 +141,16 @@ public class EmalsSimProbe extends DeckSimProbe {
  }
 
  public static void main(String[] args) {
+  if (args.length > 0 && "dump".equals(args[0])) {
+   DUMP = true;
+   launch("l20", 20000, 60, 40, 0, 0, 0.4);
+   launch("l45", 45000, 67, 90, 0, 0, 0.4);
+   launch("sea30", 30000, 60, 60, 15, 2.0, 0.4);
+   offX = 0.4; rollDeg = 3.0;
+   launch("offset", 30000, 60, 60, 15, 2.0, 0.4);
+   System.out.println("DONE");
+   return;
+  }
   launch("l20", 20000, 60, 40, 0, 0, 0.4);
   launch("l30", 30000, 60, 60, 0, 0, 0.4);
   launch("l45", 45000, 67, 90, 0, 0, 0.4);
@@ -181,6 +216,30 @@ public class EmalsSimProbe extends DeckSimProbe {
    CatapultOutput o = c.step(p.state(), null, true, DT);
    out("abortDeck", "aborted", "ABORT_DECK".equals(o.event()) && o.force().length() == 0 ? 1 : 0);
   }
+  // 跨线程外壳 CatapultLink：物理线程停了 → HOOKED 脱钩（UNHOOK_STALE）；行程中轨道断了 → abort 停力（ABORT_DECK）
+  {
+   EmalsSimProbe p = setup(20000, 60, 0, 0);
+   CatapultLink l = new CatapultLink(new CatapultShot(new WheelVec(0, DECK_Y, 40), new WheelVec(0, 0, -1), WheelVec.UP, 57), 7);
+   boolean hooked = l.tryHook(11, 22, p.state(), p.deck(), p.hook, 0L);
+   CatapultOutput o1 = l.stepPhysics(p.state(), p.deck(), true, DT, 100_000_000L);
+   l.stepMain(0.05, 300_000_000L, 0.5);
+   boolean stillHooked = l.phase() == CatapultPhase.HOOKED;
+   l.stepMain(0.05, 700_000_000L, 0.5);
+   out("link", "hooked", hooked && o1 != null && l.aircraftId() == 11 && l.noseKey() == 22 ? 1 : 0);
+   out("link", "staleUnhook", stillHooked && l.phase() == CatapultPhase.READY && "UNHOOK_STALE".equals(l.pollEvent()) ? 1 : 0);
+   l.tryHook(11, 22, p.state(), p.deck(), p.hook, 800_000_000L);
+   CatapultPreflight pre = l.fire(55, 4 * CatapultTuning.STORE_J);
+   for (int i = 0; i < 40; i++) l.stepPhysics(p.state(), p.deck(), true, DT, 800_000_000L + i * 16_000_000L);
+   CatapultPhase before = l.phase();
+   l.abort();
+   boolean aborted = "ABORT_DECK".equals(l.pollEvent()) && l.phase() == CatapultPhase.RETRACT;
+   out("link", "abort", pre.ok() && before == CatapultPhase.STROKE && aborted && l.stepPhysics(p.state(), p.deck(), true, DT, 2_000_000_000L) == null ? 1 : 0);
+   l.requestFire();
+   out("link", "fireReq", l.consumeFireRequest() && !l.consumeFireRequest() ? 1 : 0);
+   // 回位：主线程推进梭车，回到 READY
+   for (int i = 0; i < 400 && l.phase() != CatapultPhase.READY; i++) l.stepMain(0.05, 3_000_000_000L, 0.5);
+   out("link", "retract", l.phase() == CatapultPhase.READY ? 1 : 0);
+  }
   // 挂钩条件：偏离中线 1 m 挂不上
   {
    EmalsSimProbe p = new EmalsSimProbe(20000);
@@ -234,9 +293,14 @@ GATES += [
     ("abortAir", "forceAfter", "<=", 0, "中止后不再施力"),
     ("abortDeck", "aborted", ">=", 1, "甲板快照丢失 → 立即中止、零推力"),
     ("hookOff", "hooked", "<=", 0, "前轮偏离中线 1 m（> 0.6）挂不上"),
+    ("link", "hooked", ">=", 1, "跨线程外壳：主线程挂钩，物理线程推进"),
+    ("link", "staleUnhook", ">=", 1, "跨线程外壳：物理线程停 0.5 s 以上 → 脱钩并报 UNHOOK_STALE"),
+    ("link", "abort", ">=", 1, "跨线程外壳：行程中 abort → ABORT_DECK、之后物理线程不再出力"),
+    ("link", "fireReq", ">=", 1, "跨线程外壳：HUD 发令请求取一次就清"),
+    ("link", "retract", ">=", 1, "跨线程外壳：中止后主线程推进梭车回到 READY"),
 ]
 
-PURE_CATAPULT = ["CatapultTuning", "CatapultPreflight", "CatapultPhase", "CatapultOutput", "CatapultShot"]
+PURE_CATAPULT = ["CatapultTuning", "CatapultPreflight", "CatapultPhase", "CatapultOutput", "CatapultShot", "CatapultStatus", "CatapultLink"]
 
 
 def source_contracts():
@@ -256,6 +320,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--jdk")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--dump", help="把代表性弹射回放写成 JSON（art/emals/build.py 生成 3D 演示用）")
     args = ap.parse_args()
     javac, java = DECK.find_java(args.jdk or os.environ.get("JAVA_HOME"))
     if not javac:
@@ -267,6 +332,17 @@ def main():
         (Path(d) / "EmalsSimProbe.java").write_text(SOURCE, encoding="utf-8")
         subprocess.run([javac, "-encoding", "UTF-8", "-d", d, *map(str, files), str(Path(d) / "DeckSimProbe.java"),
                         str(Path(d) / "EmalsSimProbe.java")], check=True)
+        if args.dump:
+            dump = subprocess.run([java, "-cp", d, "com.yourname.radaraddon.vehicle.wheel.EmalsSimProbe", "dump"],
+                                  check=True, capture_output=True, text=True).stdout
+            import json
+            reps = {}
+            for line in dump.splitlines():
+                if line.startswith("R "):
+                    _, name, track, vend, mass, data = line.split(" ", 5)
+                    reps[name] = {"track": float(track), "vEnd": float(vend), "mass": float(mass), "samples": json.loads(data)}
+            Path(args.dump).write_text(json.dumps(reps, separators=(",", ":")) + "\n", encoding="utf-8")
+            print(f"wrote {args.dump}: {', '.join(sorted(reps))}")
         out = subprocess.run([java, "-cp", d, "com.yourname.radaraddon.vehicle.wheel.EmalsSimProbe"],
                              check=True, capture_output=True, text=True).stdout
     if "DONE" not in out:

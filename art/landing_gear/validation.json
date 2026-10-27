@@ -2,8 +2,8 @@
  "errors": [],
  "models": {
   "nose": {
-   "bones": 16,
-   "cubes": 64
+   "bones": 17,
+   "cubes": 70
   },
   "main": {
    "bones": 14,

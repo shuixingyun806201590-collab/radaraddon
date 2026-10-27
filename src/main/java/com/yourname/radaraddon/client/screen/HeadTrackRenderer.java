@@ -229,6 +229,7 @@ public class HeadTrackRenderer {
             while (KeyBindings.HUD_HEAD_AIM.consumeClick()) {}
             while (KeyBindings.HUD_GEAR.consumeClick()) {}
             while (KeyBindings.HUD_BRAKE.consumeClick()) {}
+            while (KeyBindings.HUD_CATAPULT.consumeClick()) {}
             com.yourname.radaraddon.client.hmd.HudGearClient.releaseBrake();
             return;
         }
@@ -387,6 +388,9 @@ public class HeadTrackRenderer {
         }
         while (KeyBindings.HUD_GEAR.consumeClick()) {
             com.yourname.radaraddon.client.hmd.HudGearClient.toggle(activeRadarPos);
+        }
+        while (KeyBindings.HUD_CATAPULT.consumeClick()) {
+            com.yourname.radaraddon.client.hmd.HudGearClient.catapult(activeRadarPos);
         }
         int brakePresses = 0;
         while (KeyBindings.HUD_BRAKE.consumeClick()) brakePresses++;

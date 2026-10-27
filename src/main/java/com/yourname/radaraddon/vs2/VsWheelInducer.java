@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.vs2;
 
+import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
+import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
 import com.yourname.radaraddon.vehicle.wheel.WheelControlBus;
 import com.yourname.radaraddon.vehicle.wheel.WheelControls;
@@ -194,11 +196,44 @@ public final class VsWheelInducer implements ShipForcesInducer {
 			lastKeys = keys;
 			lastResult = r;
 			WheelVec f = r.force(), t = r.torque();
+			// EM-1 P2：挂在弹射器上 → 弹射杆力（加在前轮挂点），等大反向给轨道所在船
+			CatapultLink cat = CatapultLinks.get(shipId);
+			if (cat != null) {
+				WheelVec[] ct = catapult(cat, state, specs, r, now);
+				if (ct != null) {
+					f = f.add(ct[0]);
+					t = t.add(ct[1]);
+				}
+			}
 			if (f.x != 0 || f.y != 0 || f.z != 0) physShip.applyInvariantForce(new Vector3d(f.x, f.y, f.z));
 			if (t.x != 0 || t.y != 0 || t.z != 0) physShip.applyInvariantTorque(new Vector3d(t.x, t.y, t.z));
 		} catch (Throwable t) {
 			logOnce("applyForces", t);
 		}
+	}
+
+	/**
+	 * 弹射器一步：前轮是否压在甲板上取本步求解结果；轨道在船上就用该船本步快照（过期 → 传 null，行程中中止），
+	 * 在陆上用世界恒等快照。返回 {力, 对本船质心的力矩}（世界系）；没有力返回 null。
+	 */
+	@Nullable
+	private WheelVec[] catapult(CatapultLink cat, WheelBodyState state, WheelSpec[] specs, WheelStepResult r, long now) {
+		boolean nose = false;
+		for (int i = 0; i < specs.length && i < r.compression().length; i++) {
+			if (specs[i].key() == cat.noseKey()) {
+				nose = r.compression()[i] > 0;
+				break;
+			}
+		}
+		long deckId = cat.deckId();
+		WheelBodyState deck = deckId > 0 ? DeckRegistry.snapshot(deckId, now) : CatapultLink.WORLD_DECK;
+		CatapultOutput o = cat.stepPhysics(state, deck, nose, WheelTuning.PHYS_DT, now);
+		if (o == null) return null;
+		if (deckId > 0) DeckRegistry.link(shipId, deckId, now);  // 挂着就算接触：QoS 不单独冻住任一边
+		WheelVec force = o.force();
+		if (!force.finite() || (force.x == 0 && force.y == 0 && force.z == 0)) return null;
+		if (deckId > 0) DeckRegistry.addReaction(deckId, force.mul(-1), o.point());
+		return new WheelVec[]{force, o.point().sub(state.com()).cross(force)};
 	}
 
 	@Nullable

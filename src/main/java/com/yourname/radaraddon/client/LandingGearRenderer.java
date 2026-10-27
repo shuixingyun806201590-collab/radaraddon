@@ -49,6 +49,7 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 		posY(model, "actuator_rod", p.actuatorRodPosY);
 		door(model, "door_l", p.doorAngle);
 		door(model, "door_r", p.doorAngle);
+		rotX(model, "launch_bar", LandingGearPose.launchBarRotX(be.renderLaunchBar(partialTick)));  // EM-1：只有前起落架有这根骨骼
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
 				packedLight, packedOverlay, red, green, blue, alpha);
 	}

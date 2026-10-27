@@ -53,6 +53,9 @@ public final class CatapultShot {
 	public CatapultPhase phase() { return phase; }
 	public double stroke() { return stroke; }
 	public double shuttleS() { return shuttleS; }
+	public double shuttleV() { return shuttleV; }
+	public double accel() { return accel; }
+	public double mass() { return mass; }
 	public double energyUsedJ() { return energyJ; }
 	public double peakForce() { return peakForce; }
 	public double meanForce() { return sumTime > 0 ? sumForce / sumTime : 0; }
@@ -67,14 +70,20 @@ public final class CatapultShot {
 	public double alongOf(WheelVec hookLocal) { return hookLocal.sub(startLocal).dot(dirLocal); }
 	public double lateralOf(WheelVec hookLocal) { return hookLocal.sub(startLocal).dot(rightLocal); }
 
+	/** 挂点是否在挂钩区里（离起点 / 中线够近、相对甲板够慢）；不改状态。 */
+	public boolean inHookZone(WheelBodyState air, WheelBodyState deck, WheelVec hookShipPoint) {
+		if (air == null || deck == null || hookShipPoint == null) return false;
+		WheelVec hw = air.toWorld(hookShipPoint), hl = deck.toShip(hw);
+		double vrel = air.pointVelocity(hw).sub(deck.pointVelocity(hw)).length();
+		return Math.abs(alongOf(hl)) <= CatapultTuning.HOOK_RANGE && Math.abs(lateralOf(hl)) <= CatapultTuning.HOOK_LATERAL
+				&& vrel <= CatapultTuning.HOOK_SPEED;
+	}
+
 	/** READY 时尝试挂钩；成功返回 true。 */
 	public boolean tryHook(WheelBodyState air, WheelBodyState deck, WheelVec hookShipPoint) {
-		if (phase != CatapultPhase.READY || air == null || deck == null || hookShipPoint == null) return false;
+		if (phase != CatapultPhase.READY || !inHookZone(air, deck, hookShipPoint)) return false;
 		WheelVec hw = air.toWorld(hookShipPoint), hl = deck.toShip(hw);
-		double along = alongOf(hl), lat = lateralOf(hl);
-		double vrel = air.pointVelocity(hw).sub(deck.pointVelocity(hw)).length();
-		if (Math.abs(along) > CatapultTuning.HOOK_RANGE || Math.abs(lat) > CatapultTuning.HOOK_LATERAL
-				|| vrel > CatapultTuning.HOOK_SPEED) return false;
+		double along = alongOf(hl);
 		hookShip = hookShipPoint;
 		mass = air.mass();
 		holdS = along;
@@ -125,7 +134,7 @@ public final class CatapultShot {
 			return new CatapultOutput(WheelVec.ZERO, WheelVec.ZERO, phase, "");
 		}
 		if (air == null || deck == null || hookShip == null) {
-			String ev = phase == CatapultPhase.STROKE ? "ABORT_DECK" : "";
+			String ev = phase == CatapultPhase.STROKE || phase == CatapultPhase.TENSION ? "ABORT_DECK" : "";
 			abortToRetract();
 			return new CatapultOutput(WheelVec.ZERO, WheelVec.ZERO, phase, ev);
 		}

@@ -18,6 +18,16 @@ public final class HudGearClient {
 		RadarAddonNetwork.INSTANCE.sendToServer(new SetAirborneModePacket(radarPos, "GEAR", 0f, 0f, true));
 	}
 
+	/** EM-1 P2：弹射键（默认 \）/ HUD 上的 CAT 钮 → 发 "CAT"，服务端让本机挂着的弹射器发令（预检照做）。 */
+	public static void catapult(BlockPos radarPos) {
+		if (radarPos == null) return;
+		RadarAddonNetwork.INSTANCE.sendToServer(new SetAirborneModePacket(radarPos, "CAT", 0f, 0f, true));
+	}
+
+	public static boolean catapultHooked(BlockPos radarPos) {
+		return LandingGearClientIndex.catapultHooked(Minecraft.getInstance().level, radarPos);
+	}
+
 	private static final long DOUBLE_TAP_MS = 350L;
 	private static final int BRAKE_RESEND_TICKS = 10;
 	private static BlockPos brakePos;

@@ -39,4 +39,15 @@ public final class LandingGearClientIndex {
 		if (up == n) return UP;
 		return wantDown * 2 >= n ? MOVING_DOWN : MOVING_UP;
 	}
+
+	/** EM-1 P2：雷达控制台所在飞机的前起落架是否挂在弹射器上（弹射杆放下）。 */
+	public static boolean catapultHooked(Level level, BlockPos radarPos) {
+		if (level == null || radarPos == null) return false;
+		for (WheelBlockEntityBase be : GEARS) {
+			if (be.isRemoved() || be.getLevel() != level || be.kind() != WheelKind.NOSE_GEAR) continue;
+			if (be.getBlockPos().distSqr(radarPos) > SAME_SHIP_RANGE * SAME_SHIP_RANGE) continue;
+			if (be.renderLaunchBar(1f) > 0.5) return true;
+		}
+		return false;
+	}
 }
