@@ -38,6 +38,8 @@ import com.yourname.radaraddon.munition.BombDrag;
  * when it would fall back onto the target's lead point (BombBallistics, low drag); then out the way we came, boosted, for good (GaPilot
  * removes the hull once clear). Neither a missile nor anything else breaks off the loop but the ground; before it, a missile or the ground
  * turns the run in round (the nuke kept for another go).
+ * <p>Formation (GF-1): GaPicture.hold keeps any pass from starting (PATROL / APPROACH / ORBIT never turn into DIVE) and moves the orbit
+ * out to HOLD_RANGE; a pass already running is not touched.
  * <p>AGM (user: "两颗AGM", "600m的时候就打AGM"): from the current nose whatever the phase, at the pass target if it is a VS hull on the
  * ground / sea, else the nearest one, AGM_MIN..AGM_MAX m out inside AGM_CONE, one salvo per pass, AGM_GAP s apart at least. Speed: the same band and full-turn-cap rule as
  * TacPlanner.guard.
@@ -91,6 +93,15 @@ public final class GaPlanner {
 			NUKE_TOSS_MAX = 8, NUKE_TOF = 22;
 	static final double UTURN_DESCEND = 0.3, JDAM_HOLD_K = 0.004, UTURN_TOL = 20 * DEG, UTURN_MAX = 25, JDAM_EXTEND = 1500, JDAM_ORBIT = 1500;
 	static final double MIN_CLEAR = 40, SEP_LEAD = 1.0;
+	/**
+	 * Formation assembly (GF-1, user 10-27 "在远距离组成编队队形后才来攻击玩家"): with GaPicture.hold no pass begins; the approach stops and
+	 * the orbit runs at HOLD_RANGE m from the target until the hold is lifted.
+	 */
+	static final double HOLD_RANGE = 2500;
+	/** Turned in from beyond DIVE_START x HOLD_APPROACH (only after a hold): approach first (a dive from 2.5 km out was too shallow to shoot). */
+	static final double HOLD_APPROACH = 1.2;
+	/** Holding, the orbit is flown HOLD_SLOW m/s under cruise so the wingmen catch up. */
+	static final double HOLD_SLOW = 10;
 	static final double SPEED_MAX_ADD = 25, SPEED_MIN_K = 0.55, TURN_ANGLE = 20 * DEG;
 
 	public static GaCommand plan(GaPicture p, GaMemory m) {
@@ -201,12 +212,12 @@ public final class GaPlanner {
 		// 5 a new target: start a pass
 		if (m.phase == GaMode.PATROL) {
 			if (rh > ORBIT_RADIUS * 1.5) setPhase(m, GaMode.APPROACH, p.t);
-			else if (rh < DIVE_START && offNose < BAD_ANGLE && p.agl > 2 * PULL_FLOOR) startDive(p, m, bearing);
+			else if (!p.hold && rh < DIVE_START && offNose < BAD_ANGLE && p.agl > 2 * PULL_FLOOR) startDive(p, m, bearing);
 			else startOrbit(p, m, bearing);
 		}
 		if (m.phase == GaMode.APPROACH) {
-			if (rh < DIVE_START) {
-				if (offNose < BAD_ANGLE) startDive(p, m, bearing);
+			if (rh < (p.hold ? HOLD_RANGE : DIVE_START)) {
+				if (!p.hold && offNose < BAD_ANGLE) startDive(p, m, bearing);
 				else startOrbit(p, m, bearing);
 			} else {
 				TacV d = relH.unit().add(new TacV(0, p.jdam || p.bomb || p.nuke ? jdamHold(p.agl) : hold(p.agl, APPROACH_AGL), 0)).unit();
@@ -268,7 +279,8 @@ public final class GaPlanner {
 		}
 		if (p.bomb && m.phase == GaMode.DIVE) {
 			boolean missed = rh > 1 && rh < MISS_RANGE && offNose > MISSED;
-			if (p.bombs <= 0 || missed) endPass(p, m, nose, false);
+			// none left ends the pass, but not on the tick it starts (a turn-in from the approach is planned before GaPilot loads the six)
+			if (p.bombs <= 0 && p.t > m.phaseSince || missed) endPass(p, m, nose, false);
 			else {
 				double[] imp = impact(p, BombDrag.HIGH.k0);
 				TacV aim = imp == null ? p.tpos : p.tpos.add(p.tvel.scale(imp[2] / 20.0));
@@ -370,14 +382,20 @@ public final class GaPlanner {
 		}
 		// ORBIT: round the target until the bearing comes to the new attack angle, then turn in
 		boolean low = p.jdam || p.bomb || p.nuke;
-		double since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = low ? JDAM_ORBIT : ORBIT_RADIUS;
-		if (since >= ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < TURN_IN_TOL || since > ORBIT_MAX)) {
+		double since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = p.hold ? HOLD_RANGE : low ? JDAM_ORBIT : ORBIT_RADIUS;
+		if (!p.hold && since >= ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < TURN_IN_TOL || since > ORBIT_MAX)) {
+			// let go from the formation hold, far out: approach first, the pass starts DIVE_START m out as ever
+			if (rh > DIVE_START * HOLD_APPROACH) {
+				setPhase(m, GaMode.APPROACH, p.t);
+				return new GaCommand(GaMode.APPROACH, relH.unit().add(new TacV(0, low ? jdamHold(p.agl) : hold(p.agl, APPROACH_AGL), 0)).unit(), cruise + APPROACH_ADD,
+						"编队集结完毕，进场 " + Math.round(rh) + " m");
+			}
 			startDive(p, m, bearing);
 			return new GaCommand(GaMode.DIVE, relH.unit().add(new TacV(0, low ? jdamHold(p.agl) : -0.2, 0)).unit(), cruise, "找到角度，转入攻击");
 		}
 		TacV tangent = new TacV(out.z, 0, -out.x).scale(m.orbitSide);
 		TacV dirH = tangent.add(out.scale((radius - rh) / radius)).unit();
-		return new GaCommand(GaMode.ORBIT, dirH.add(new TacV(0, low ? jdamHold(p.agl) : hold(p.agl, ORBIT_AGL), 0)).unit(), cruise,
+		return new GaCommand(GaMode.ORBIT, dirH.add(new TacV(0, low ? jdamHold(p.agl) : hold(p.agl, ORBIT_AGL), 0)).unit(), p.hold ? cruise - HOLD_SLOW : cruise,
 				"盘旋 " + Math.round(rh) + " m，离进入角还差 " + Math.round(Math.abs(diff) / DEG) + "°");
 	}
 

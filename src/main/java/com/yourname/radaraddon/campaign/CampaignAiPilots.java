@@ -71,6 +71,12 @@ public final class CampaignAiPilots {
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} {} flown by the {} AI (ship {})",u.contact,u.blueprint,u.kind==CampaignKind.HELI?"attack-helicopter":"ground-attack",sid);
     }
 
+    /**
+     * The control zone a flown hull fights for, as a key (GF-1: only aircraft of the same zone form a flight, GaDriver.flights), or null for a
+     * hull the campaign does not fly.
+     */
+    public static synchronized String zone(long sid){Vec3 c=FLOWN.get(sid);return c==null?null:"site:"+Math.round(c.x)+","+Math.round(c.z);}
+
     /** Hand the hull back to the campaign (and physics). Safe to call for a hull nobody flies. */
     public static void release(ServerLevel l,long sid,Object ship,String why){
         boolean had;synchronized(CampaignAiPilots.class){had=FLOWN.remove(sid)!=null;}
