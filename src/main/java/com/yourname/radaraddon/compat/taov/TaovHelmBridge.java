@@ -11,7 +11,7 @@ import java.util.function.Consumer;
  * Takes a TAOV warship's helm for the ship AI (SH-1): writes thrust (target forward speed, m/s) and pivot (target yaw rate, rad/s) to every
  * {@code ai_helm} of the hull and mutes its {@code naval_navigator} (AINavalBlockEntity: every AI tick its tickHelm() writes the same two
  * numbers, so it must stop). Reflection through the hull's AIBlockNetwork, no TAOV types at compile time (decompiled 0.7.21: AIHelmBlockEntity
- * setThrust / setPivot / frontLocal / leftLocal / actualDrive / actualPivot; TaovAIBase setShouldAITick / shouldAITick).
+ * setThrust / setPivot / frontLocal / actualDrive / actualPivot; TaovAIBase setShouldAITick / shouldAITick).
  * <p>The S0 rules of {@link TaovAirFlightBridge} (TK-006): write first, mute only once a helm took the numbers (else TAOV keeps steering and
  * the refusal is logged); one stick per hull through {@link TaovPilotAuthority}; the first takeover records whether the navigator ran
  * (TaovFlightSnapshot.airTicking holds it here) and the release puts that back. A navigator that never ran gets the helm zeroed instead (no
@@ -26,7 +26,7 @@ public final class TaovHelmBridge {
 	private static final String V3DC = "org.joml.Vector3dc";
 
 	private static boolean resolved, present;
-	private static Method networkGet, forEachObject, setThrust, setPivot, frontLocal, leftLocal, actualDrive, actualPivot;
+	private static Method networkGet, forEachObject, setThrust, setPivot, frontLocal, actualDrive, actualPivot;
 	private static Method navalMute, navalTicking, vx, vy, vz;
 	private static Class<?> navalClz, helmClz;
 
@@ -59,18 +59,17 @@ public final class TaovHelmBridge {
 	}
 
 	/**
-	 * The first helm's {front x, y, z, up x, y, z, smoothed thrust, smoothed pivot} (ship-local unit vectors; NaN where a getter is missing),
-	 * or null without TAOV / network / helm. Up is the helm's pivot axis: a positive pivot turns the hull positively about it.
+	 * The first helm's {front x, y, z (ship-local unit vector), smoothed thrust, smoothed pivot} (NaN where a getter is missing), or null without
+	 * TAOV / network / helm. The pivot turns the hull about the ship's +Y whatever way the helm faces (AIHelmForceInducer).
 	 */
 	public static double[] probe(ServerLevel level, Object ship) {
 		if (!ensure() || level == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
 		Object net = rawNetwork(ship);
 		if (net == null) return null;
-		TaovHelmProbe p = new TaovHelmProbe(frontLocal, leftLocal, actualDrive, actualPivot, vx, vy, vz);
+		TaovHelmProbe p = new TaovHelmProbe(frontLocal, actualDrive, actualPivot, vx, vy, vz);
 		visit(net, helmClz, p);
 		if (p.front == null) return null;
-		double[] up = p.up == null ? new double[]{Double.NaN, Double.NaN, Double.NaN} : p.up;
-		return new double[]{p.front[0], p.front[1], p.front[2], up[0], up[1], up[2], p.drive, p.pivot};
+		return new double[]{p.front[0], p.front[1], p.front[2], p.drive, p.pivot};
 	}
 
 	/** Ends {@code owner}'s lease (anyone else holding the hull: refused, nothing undone) and gives the hull back to TAOV. */
@@ -153,7 +152,6 @@ public final class TaovHelmBridge {
 			setThrust = helmClz.getMethod("setThrust", double.class);
 			setPivot = helmClz.getMethod("setPivot", double.class);
 			frontLocal = helmClz.getMethod("frontLocal");
-			leftLocal = optional(helmClz, "leftLocal");
 			actualDrive = optional(helmClz, "actualDrive");
 			actualPivot = optional(helmClz, "actualPivot");
 			Class<?> v3dc = Class.forName(V3DC);

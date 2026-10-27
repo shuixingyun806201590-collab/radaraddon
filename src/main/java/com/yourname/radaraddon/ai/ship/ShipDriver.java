@@ -3,7 +3,6 @@ package com.yourname.radaraddon.ai.ship;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignAiPilots;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
-import com.yourname.radaraddon.compat.taov.TaovHelmBridge;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.server.MinecraftServer;
@@ -82,12 +81,12 @@ public final class ShipDriver {
 		if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) return "船未加载或不在本维度";
 		if (DOWN.contains(sid)) return "舵机已失效（重启前不再接管）";
 		if (OFF.contains(sid)) return "已用指令关闭";
-		if (TaovHelmBridge.probe(l, ship) == null) return "船上没有 TAOV 舵机（ai_helm）";
+		if (ShipHelm.bow(l, ship, sid) == null) return "船上没有舵机（ship_ai_core 或 TAOV ai_helm）";
 		ShipPilot p = new ShipPilot(sid, loadout, home, source);
 		p.note(l.getGameTime(), "接管");
 		PILOTS.put(sid, p);
 		WORLD.put(sid, TaovAirFlightBridge.worldKey(l));
-		RadarAddonMod.LOGGER.info("Ship AI takes campaign ship {}", sid);
+		RadarAddonMod.LOGGER.info("Ship AI takes campaign ship {} ({})", sid, ShipHelm.core(l, sid) ? "ship_ai_core" : "TAOV ai_helm");
 		return null;
 	}
 
@@ -180,5 +179,6 @@ public final class ShipDriver {
 		DOWN.clear();
 		OFF.clear();
 		ShipDepth.clear();
+		com.yourname.radaraddon.ai.ship.core.ShipCores.clear();
 	}
 }

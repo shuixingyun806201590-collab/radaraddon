@@ -22,6 +22,11 @@ public final class ShipLoadout {
 	public double samGap = 3, samMax = 4500;
 	/** Handling: top speed and cruise (m/s), the largest pivot command (rad/s). */
 	public double maxSpeed = 12, cruise = 9, maxPivot = 0.35;
+	/**
+	 * Helm smoothing (TAOV HelmControlProperty cruise rates / limits): how fast thrust and pivot commands come in. xgetl's saved helm:
+	 * cruise_max_acc 1.5, cruise_max_omega 1.2 (the ship AI core uses the same numbers).
+	 */
+	public double accRate = 0.22, maxAcc = 1.5, angRate = 5, maxAngAcc = 1.2;
 	/** Fleet round (FleetRound name) of the anti-ship and surface-to-air missiles. */
 	public String asmRound = "KH35U", samRound = "ESSM";
 

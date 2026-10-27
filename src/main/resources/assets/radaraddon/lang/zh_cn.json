@@ -1864,5 +1864,7 @@
   "radaraddon.emals.ui.speed_up": "V+",
   "radaraddon.emals.ui.bind": "绑定轨道",
   "radaraddon.emals.ui.unbind": "解除绑定",
-  "radaraddon.emals.ui.no_track": "没有控制中的弹射轨道"
+  "radaraddon.emals.ui.no_track": "没有控制中的弹射轨道",
+  "block.radaraddon.ship_ai_core": "舰船 AI 核心",
+  "block.radaraddon.ship_ai_core.tooltip": "仅用于战役 AI 蓝图：一个方块代替 TAOV 舰船导航脑和舵机，箭头朝向船头"
 }

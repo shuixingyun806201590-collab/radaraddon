@@ -1800,5 +1800,7 @@
   "radaraddon.emals.ui.speed_up": "V+",
   "radaraddon.emals.ui.bind": "Bind track",
   "radaraddon.emals.ui.unbind": "Unbind",
-  "radaraddon.emals.ui.no_track": "No catapult track under control"
+  "radaraddon.emals.ui.no_track": "No catapult track under control",
+  "block.radaraddon.ship_ai_core": "Ship AI Core",
+  "block.radaraddon.ship_ai_core.tooltip": "Campaign AI blueprints only: one block replaces the TAOV naval navigator and helm; the arrow faces the bow"
 }

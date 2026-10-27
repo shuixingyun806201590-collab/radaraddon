@@ -1,8 +1,6 @@
 package com.yourname.radaraddon.ai.ship;
 
 import com.yourname.radaraddon.ai.tac.TacV;
-import com.yourname.radaraddon.compat.taov.TaovHelmBridge;
-import com.yourname.radaraddon.compat.taov.TaovPilotOwner;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
@@ -20,9 +18,9 @@ import java.util.List;
  * <ul>
  * <li>Steering: a route goal is sailed straight at for now (SH-NAV's route planning replaces this), slowing in to it; a formation slot is
  * held at the lead's course and speed once within SLOT_HOLD m. What comes out goes through the shoal guard (ShipShoal, every GUARD_EVERY
- * ticks) and ShipHelmControl to the helm (TaovHelmBridge, owner SHIP).</li>
- * <li>Pivot sign: from the helm's pivot axis in the world (up = front x left: a positive pivot turns positively about it, so heading
- * rises when the axis points up), then checked on the water: SIGN_SAMPLES turning ticks mostly against the command flip it (logged).</li>
+ * ticks) and ShipHelmControl to the helm (ShipHelm: the hull's ship_ai_core, else TAOV's ai_helm).</li>
+ * <li>Pivot sign: the helm turns about the ship's +Y (AIHelmForceInducer), so heading rises with the pivot while that axis points up in
+ * the world; then checked on the water: SIGN_SAMPLES turning ticks mostly against the command flip it (logged).</li>
  * <li>A hull whose helm cannot be written for DEAD_TICKS (shot off, TAOV gone) is let go ({@link #dead}).</li>
  * </ul>
  * Server thread. Top-level class.
@@ -51,7 +49,7 @@ public final class ShipPilot {
 	/** Own state of the last tick. */
 	Vec3 pos;
 	double heading = Double.NaN, speed, yawRate;
-	double[] frontLocal, upLocal;
+	double[] frontLocal;
 	int pivotSign = 1;
 	private boolean signFlipped;
 	private int signScore, signSamples;
@@ -80,19 +78,19 @@ public final class ShipPilot {
 		Vec3 v = VsPhysics.pointVelocity(ship, p);
 		if (v == null) v = Vec3.ZERO;
 		if (frontLocal == null || now - probedAt >= PROBE_EVERY) {
-			double[] probe = TaovHelmBridge.probe(l, ship);
+			double[] bow = ShipHelm.bow(l, ship, sid);
 			probedAt = now;
-			if (probe == null) {
+			if (bow == null) {
+				frontLocal = null;
 				if (++refusals >= DEAD_TICKS) dead = true;
 				return;
 			}
-			frontLocal = new double[]{probe[0], probe[1], probe[2]};
-			upLocal = Double.isNaN(probe[3]) ? null : new double[]{probe[3], probe[4], probe[5]};
+			frontLocal = bow;
 		}
 		Vec3 fwd = VS2ReflectionHelper.transformDirectionToWorld(ship, new Vec3(frontLocal[0], frontLocal[1], frontLocal[2]));
 		if (fwd == null || fwd.x * fwd.x + fwd.z * fwd.z < 1.0e-6) return;
-		if (!signFlipped && upLocal != null) {
-			Vec3 up = VS2ReflectionHelper.transformDirectionToWorld(ship, new Vec3(upLocal[0], upLocal[1], upLocal[2]));
+		if (!signFlipped) {
+			Vec3 up = VS2ReflectionHelper.transformDirectionToWorld(ship, new Vec3(0, 1, 0));
 			if (up != null && Math.abs(up.y) > 0.5) pivotSign = up.y > 0 ? 1 : -1;
 		}
 		double h = Math.atan2(fwd.x, fwd.z);
@@ -132,7 +130,7 @@ public final class ShipPilot {
 		thrust = helm[0];
 		pivot = helm[1] * pivotSign;
 		calibrate(now, helm[1]);
-		if (!TaovHelmBridge.drive(l, ship, TaovPilotOwner.SHIP, thrust, pivot)) {
+		if (!ShipHelm.drive(l, ship, sid, frontLocal, thrust, pivot, loadout)) {
 			if (++refusals >= DEAD_TICKS) dead = true;
 			return;
 		}
@@ -214,7 +212,7 @@ public final class ShipPilot {
 	}
 
 	void release(ServerLevel l, Object ship, String why) {
-		if (ship != null) TaovHelmBridge.release(l, ship, TaovPilotOwner.SHIP);
+		if (ship != null) ShipHelm.release(l, ship);
 		note(l.getGameTime(), "交还：" + why);
 	}
 
