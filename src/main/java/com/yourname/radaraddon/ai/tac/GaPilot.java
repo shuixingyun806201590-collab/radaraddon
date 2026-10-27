@@ -63,6 +63,11 @@ public final class GaPilot {
 	static final double NUKE_GONE = 3000, NUKE_GONE_T = 90;
 
 	final long shipId;
+	/** GaRoster loadout (GaFlight.family), and this aircraft's place in a formation (GF-1: GaDriver fills it every tick; inRun / joinedPass are its own). */
+	final int loadout;
+	final GaWing flight = new GaWing();
+	/** Wingman: its lead's target (the formation attacks one target, each on its lane), or null. */
+	GaTarget leadTarget;
 	final GaMemory memory = new GaMemory();
 	final AiNoseGun gun = new AiNoseGun();
 	final ArrayDeque<String> log = new ArrayDeque<>();
@@ -109,6 +114,7 @@ public final class GaPilot {
 
 	GaPilot(long shipId, int loadout) {
 		this.shipId = shipId;
+		this.loadout = loadout;
 		this.heavy = loadout == GaRoster.S25;
 		this.jdam = loadout == GaRoster.JDAM;
 		this.bomb = loadout == GaRoster.BOMB;
@@ -201,7 +207,7 @@ public final class GaPilot {
 		p.nvel = tp.nvel;
 		p.nearGap = tp.nearGap;
 		GaMode was = memory.mode;
-		GaCommand c = GaPlanner.plan(p, memory);
+		GaCommand c = GaFlight.plan(p, memory, flight);
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM, c.dir.x, c.dir.y, c.dir.z, c.speed);
 		if (c.fireAgm && agm > 0 && agmT != null) {
@@ -286,6 +292,15 @@ public final class GaPilot {
 	 * takes VS hulls only, or its fixed point when it has one.
 	 */
 	private void pick(ServerLevel l, Vec3 own) {
+		if (flight.role == GaWing.WING && leadTarget != null && fixed == null) {
+			// a wingman attacks its lead's target (GF-1), still checked against the world now
+			GaTarget t = GaSense.now(l, leadTarget, own);
+			if (t != null) {
+				if (!t.same(target)) note(l, "随长机攻击 " + t.label() + "，" + Math.round(t.dist) + " m");
+				target = t;
+				return;
+			}
+		}
 		if (fixed != null) {
 			if (target == null) note(l, "攻击目标 " + fixed.label());
 			target = GaSense.now(l, fixed, own);
@@ -315,10 +330,13 @@ public final class GaPilot {
 	}
 
 	private boolean dropJdam(ServerLevel l, Object ship, GaTarget t) {
-		var bomb = GaWeapons.jdam(l, ship, t.pos);
+		// a wingman's JDAM goes to its lane beside the target (GF-1: the flight's bombs land side by side)
+		TacV lane = GaFlight.laneOffset(flight);
+		Vec3 off = new Vec3(lane.x, lane.y, lane.z);
+		var bomb = GaWeapons.jdam(l, ship, t.pos.add(off));
 		if (bomb == null) return false;
 		jdamShots++;
-		if (bombs.size() < 16) bombs.add(new JdamTrack(bomb, t, l.getGameTime() + JDAM_TRACK));
+		if (bombs.size() < 16) bombs.add(new JdamTrack(bomb, t, l.getGameTime() + JDAM_TRACK, off));
 		return true;
 	}
 
@@ -369,7 +387,7 @@ public final class GaPilot {
 			b.target = g;
 			Vec3 bp = b.bomb.position(), bv = b.bomb.getDeltaMovement();
 			double lead = Math.hypot(g.pos.x - bp.x, g.pos.z - bp.z) / Math.max(JDAM_LEAD_MIN, Math.hypot(bv.x, bv.z) * 20.0);
-			com.yourname.radaraddon.airborne.AirbornePgBoard.applyGps(b.bomb, g.pos.add(g.vel.scale(lead)));
+			com.yourname.radaraddon.airborne.AirbornePgBoard.applyGps(b.bomb, g.pos.add(g.vel.scale(lead)).add(b.offset));
 		}
 	}
 
@@ -408,6 +426,10 @@ public final class GaPilot {
 				+ (bomb ? "，高阻弹本轮剩 " + bombsLeft + "/" + BOMB_ROUNDS + (boosting ? "，加速中" : "") : "") + "；累计 AGM " + shotsAgm
 				+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? " 高阻弹 " + bombShots + " 音爆 " + booms
 				: nuke ? " 核弹 " + (1 - nukesLeft) + (burstAt != null ? "（已爆）" : "") : " 火箭 " + rockets) + " 炮弹 " + gunRounds + " 干扰 " + flares);
+		if (flight.role != GaWing.SOLO)
+			out.add("  编队：" + (flight.role == GaWing.LEAD ? "长机" : flight.rank + " 号僚机") + "，共 " + flight.size + " 架" + (flight.role == GaWing.LEAD
+					? (flight.hold ? "，集结中（等僚机就位）" : GaFlight.inRun(memory.phase) ? "，带队攻击" : "") : flight.inRun ? "，跟随攻击（航线偏 "
+					+ Math.round(GaFlight.lane(flight.rank, flight.family)) + " m）" : "，保持队形"));
 		for (String s : log) out.add("  " + s);
 		return out;
 	}

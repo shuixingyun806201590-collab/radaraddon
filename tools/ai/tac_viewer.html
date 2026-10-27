@@ -667,9 +667,9 @@ const GA = (() => {
     JDAM_RUN_AGL: 100, BOMB_AGL: 80, BOMB_GATE: 60, BOMB_LEVEL: 4, STICK_STEP: 10, BOOST_ADD: 45, BOMB_DROP: 3, BOMB_STICK: 6, BALLISTIC_TICKS: 600,
     NUKE_AGL: 100, NUKE_PULL: 30, NUKE_ABEAM: 200, NUKE_LEAD: 60 * DEG, NUKE_RELEASE_MIN: 90 * DEG, NUKE_RELEASE_MAX: 135 * DEG, NUKE_TOSS_MAX: 8, NUKE_TOF: 22,
     UTURN_DESCEND: 0.3, JDAM_HOLD_K: 0.004, UTURN_TOL: 20 * DEG, UTURN_MAX: 25, JDAM_EXTEND: 1500, JDAM_ORBIT: 1500,
-    MIN_CLEAR: 40, SEP_LEAD: 1.0, SPEED_MAX_ADD: 25, SPEED_MIN_K: 0.55, TURN_ANGLE: 20 * DEG };
+    MIN_CLEAR: 40, SEP_LEAD: 1.0, HOLD_RANGE: 2500, HOLD_APPROACH: 1.2, HOLD_SLOW: 10, SPEED_MAX_ADD: 25, SPEED_MIN_K: 0.55, TURN_ANGLE: 20 * DEG };
   const LABEL = { PATROL: "巡逻", APPROACH: "进场", DIVE: "俯冲攻击", EGRESS: "飞越脱离", ORBIT: "盘旋找角度", SEPARATE: "避撞",
-    DEFEND_MISSILE: "规避导弹", FLOOR: "拉起", LOFT: "抛投拉起", UTURN: "U 形转弯", TOSS: "过肩抛投" };
+    DEFEND_MISSILE: "规避导弹", FLOOR: "拉起", LOFT: "抛投拉起", UTURN: "U 形转弯", TOSS: "过肩抛投", FORM: "编队跟随" };
   const ZERO = [0, 0, 0], UP = [0, 1, 0];
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -766,12 +766,12 @@ const GA = (() => {
     const bearing = Math.atan2(-relH[0], -relH[2]);
     if (m.phase === "PATROL") {
       if (rh > C.ORBIT_RADIUS * 1.5) setPhase(m, "APPROACH", p.t);
-      else if (rh < C.DIVE_START && offNose < C.BAD_ANGLE && p.agl > 2 * C.PULL_FLOOR) startDive(p, m, bearing);
+      else if (!p.hold && rh < C.DIVE_START && offNose < C.BAD_ANGLE && p.agl > 2 * C.PULL_FLOOR) startDive(p, m, bearing);
       else startOrbit(p, m, bearing);
     }
     if (m.phase === "APPROACH") {
-      if (rh < C.DIVE_START) {
-        if (offNose < C.BAD_ANGLE) startDive(p, m, bearing);
+      if (rh < (p.hold ? C.HOLD_RANGE : C.DIVE_START)) {
+        if (!p.hold && offNose < C.BAD_ANGLE) startDive(p, m, bearing);
         else startOrbit(p, m, bearing);
       } else {
         const d = unit(add(unit(relH), [0, p.jdam || p.bomb || p.nuke ? jdamHold(p.agl) : hold(p.agl, C.APPROACH_AGL), 0]));
@@ -825,7 +825,7 @@ const GA = (() => {
     }
     if (p.bomb && m.phase === "DIVE") {
       const missed = rh > 1 && rh < C.MISS_RANGE && offNose > C.MISSED;
-      if (p.bombs <= 0 || missed) endPass(p, m, nose, false);
+      if (p.bombs <= 0 && p.t > m.phaseSince || missed) endPass(p, m, nose, false);
       else {
         const imp = impact(p, BB.HIGH);
         const aim = imp == null ? p.tpos : add(p.tpos, scale(p.tvel, imp[2] / 20));
@@ -911,14 +911,18 @@ const GA = (() => {
       }
     }
     const low = p.jdam || p.bomb || p.nuke;
-    const since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = low ? C.JDAM_ORBIT : C.ORBIT_RADIUS;
-    if (since >= C.ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < C.TURN_IN_TOL || since > C.ORBIT_MAX)) {
+    const since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = p.hold ? C.HOLD_RANGE : low ? C.JDAM_ORBIT : C.ORBIT_RADIUS;
+    if (!p.hold && since >= C.ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < C.TURN_IN_TOL || since > C.ORBIT_MAX)) {
+      if (rh > C.DIVE_START * C.HOLD_APPROACH) {
+        setPhase(m, "APPROACH", p.t);
+        return cmd("APPROACH", unit(add(unit(relH), [0, low ? jdamHold(p.agl) : hold(p.agl, C.APPROACH_AGL), 0])), cruise + C.APPROACH_ADD, "编队集结完毕，进场 " + round(rh) + " m");
+      }
       startDive(p, m, bearing);
       return cmd("DIVE", unit(add(unit(relH), [0, low ? jdamHold(p.agl) : -0.2, 0])), cruise, "找到角度，转入攻击");
     }
     const tangent = scale([out[2], 0, -out[0]], m.orbitSide);
     const dirH = unit(add(tangent, scale(out, (radius - rh) / radius)));
-    return cmd("ORBIT", unit(add(dirH, [0, low ? jdamHold(p.agl) : hold(p.agl, C.ORBIT_AGL), 0])), cruise,
+    return cmd("ORBIT", unit(add(dirH, [0, low ? jdamHold(p.agl) : hold(p.agl, C.ORBIT_AGL), 0])), p.hold ? cruise - C.HOLD_SLOW : cruise,
       "盘旋 " + round(rh) + " m，离进入角还差 " + round(Math.abs(diff) / DEG) + "°");
   }
 
@@ -1063,7 +1067,7 @@ const GA = (() => {
     return c;
   }
 
-  return { C, LABEL, plan, newMemory, rocketLead, rocketLaunch, heavyLead, areaOffset, BB, bbStep, bbImpact, bbSteer, density };
+  return { C, LABEL, plan, newMemory, rocketLead, rocketLaunch, heavyLead, areaOffset, BB, bbStep, bbImpact, bbSteer, density, startDive, guard, cruiseOf, jdamHold };
 })();
 // END ga_planner
 // BEGIN ga_sim
@@ -1444,6 +1448,382 @@ const GASIM = (() => {
   return { run, SCENES, AGM_ROUNDS, SALVO_GAP, ROCKET_EVERY, CRUISE, HEAVY_ROUNDS };
 })();
 // END ga_sim
+// BEGIN ga_flight
+// Ground-attack formations (GF-1), line for line the same as src/main/java/com/yourname/radaraddon/ai/tac/GaFlight.java and
+// GaFlightBook.java (uses GA.plan / startDive / guard from the block above); tools/ai/test_ga_flight.py runs both and compares.
+const GAF = (() => {
+  const C = { SLOT_BACK: 60, FORM_TOL: 150, REJOIN: 800, REJOIN_LEAD: 5, KEEP_LOOK: 200, KEEP_K: 0.2, KEEP_SLOW: 15, KEEP_FAST: 20, KEEP_CLIMB: 0.3, KEEP_DY: 150,
+    LANE_DIVE: 20, TRAIL_DIVE: 250, LANE_BOMB: 30, TRAIL_BOMB: 120, LANE_JDAM: 30, TRAIL_JDAM: 300, NEAR_KEEP: 200, JOIN_SLACK: 60, TRIM_K: 0.25, TRIM_MAX: 12, ASSEMBLE_MAX: 90,
+    JOIN_RANGE: 1500, BREAK_RANGE: 3000, BREAK_TIME: 30, MAX: 4 };
+  const NONE = 0, DIVE = 1, BOMB = 2, JDAM = 3, SOLO = 0, LEAD = 1, WING = 2;
+  // GaRoster loadouts
+  const POD = 0, S25 = 1, LJDAM = 2, LBOMB = 3, NUKE = 4;
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const len = a => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+  const unit = a => { const l = len(a); return l < 1e-9 ? [0, 0, 0] : scale(a, 1 / l); };
+  const flat = a => [a[0], 0, a[2]];
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  const family = loadout => loadout === POD || loadout === S25 ? DIVE : loadout === LBOMB ? BOMB : loadout === LJDAM ? JDAM : NONE;
+  const side = rank => rank % 2 === 1 ? 1 : -1, row = rank => Math.floor((rank + 1) / 2);
+  const lane = (rank, fam) => fam === JDAM ? rank * C.LANE_JDAM : side(rank) * row(rank) * (fam === DIVE ? C.LANE_DIVE : C.LANE_BOMB);
+  const slotSide = (rank, fam) => fam === JDAM ? 1 : side(rank);
+  const trail = (rank, fam) => rank * (fam === DIVE ? C.TRAIL_DIVE : fam === BOMB ? C.TRAIL_BOMB : C.TRAIL_JDAM);
+  const inRun = ph => ph === "DIVE" || ph === "LOFT" || ph === "TOSS";
+  const busy = ph => inRun(ph) || ph === "UTURN" || ph === "EGRESS";
+  function axis(lpos, lvel, hasTarget, tpos) {
+    let a = hasTarget ? unit(flat(sub(tpos, lpos))) : [0, 0, 0];
+    if (len(a) < 0.5) a = unit(flat(lvel));
+    return len(a) < 0.5 ? [0, 0, 1] : a;
+  }
+  function slot(lpos, ax, rank, fam) {
+    const right = [ax[2], 0, -ax[0]];
+    return sub(add(lpos, scale(right, lane(rank, fam))), scale(ax, Math.max(row(rank) * C.SLOT_BACK, trail(rank, fam))));
+  }
+  const inSlot = (pos, lpos, ax, rank, fam) => len(sub(pos, slot(lpos, ax, rank, fam))) <= C.FORM_TOL;
+  const runDir = b => [-Math.sin(b), 0, -Math.cos(b)];
+  const newWing = () => ({ role: SOLO, rank: 0, size: 1, family: NONE, hold: false, lpos: [0, 0, 0], lvel: [0, 0, 0], leadRun: false, runBearing: 0, leadPass: 0, inRun: false, joinedPass: -1 });
+  const cmd = (mode, dir, speed, why) => ({ mode, dir, speed, fireAgm: false, fireRockets: false, fireGun: false, flare: false, fireHeavy: false, fireJdam: false,
+    fireBomb: false, fireNuke: false, boost: false, rocketAim: null, gunAim: null, heavyAim: null, jdamAim: null, bombAim: null, nukeAim: null, why });
+
+  function plan(p, m, w) {
+    if (w.role === LEAD) {
+      p.hold = w.hold;
+      if (w.family === JDAM && w.size > 1 && !busy(m.phase)) m.uturnSide = -1;
+      return GA.plan(p, m);
+    }
+    if (w.role !== WING) return GA.plan(p, m);
+    if (w.inRun && (m.phase === "ORBIT" || m.phase === "PATROL" || m.phase === "APPROACH")) w.inRun = false;
+    const f = runDir(w.runBearing), right = [f[2], 0, -f[0]];
+    const placed = dot(sub(w.lpos, p.pos), f) >= trail(w.rank, w.family) - C.JOIN_SLACK;
+    if (w.inRun || w.leadRun && p.hasTarget && !inRun(m.phase) && w.joinedPass !== w.leadPass && placed) {
+      p.tpos = add(p.tpos, scale(right, lane(w.rank, w.family)));
+      p.hold = false;
+      if (!w.inRun) {
+        const relH = flat(sub(p.tpos, p.pos));
+        GA.startDive(p, m, Math.atan2(-relH[0], -relH[2]));
+        m.uturnSide = -slotSide(w.rank, w.family);
+        w.inRun = true;
+        w.joinedPass = w.leadPass;
+        const low = p.jdam || p.bomb || p.nuke;
+        const c = GA.guard(p, cmd("DIVE", unit(add(unit(relH), [0, low ? GA.jdamHold(p.agl) : -0.2, 0])), GA.cruiseOf(p),
+          "随长机转入攻击，" + w.rank + " 号僚机航线偏 " + Math.round(lane(w.rank, w.family)) + " m"));
+        if (m.mode !== c.mode) { m.mode = c.mode; m.modeSince = p.t; }
+        if (p.hasTarget) m.lastTarget = p.t;
+        return c;
+      }
+      const c = GA.plan(p, m);
+      if (w.leadRun && c.mode === m.phase && inRun(m.phase)) {
+        const along = dot(sub(w.lpos, p.pos), f) - trail(w.rank, w.family), cruise = GA.cruiseOf(p);
+        c.speed = clamp(c.speed + clamp(C.TRIM_K * along, -C.TRIM_MAX, C.TRIM_MAX), Math.max(25, cruise * GA.C.SPEED_MIN_K), cruise + (c.boost ? GA.C.BOOST_ADD : GA.C.SPEED_MAX_ADD));
+      }
+      return c;
+    }
+    p.hold = true;
+    p.hasAgm = false;
+    const was = m.mode, wasSince = m.modeSince;
+    const base = GA.plan(p, m);
+    if (base.mode === "FLOOR" || base.mode === "DEFEND_MISSILE" || base.mode === "SEPARATE") return base;
+    const c = keep(p, w);
+    c.flare = base.flare;
+    m.mode = was; m.modeSince = wasSince;
+    if (m.mode !== "FORM") { m.mode = "FORM"; m.modeSince = p.t; }
+    return c;
+  }
+
+  function noClosing(v, to, hv) {
+    const d = len(to);
+    if (d >= C.NEAR_KEEP || d <= 1) return v;
+    const u = scale(to, 1 / d), closing = dot(sub(v, hv), u);
+    return closing > 0 ? sub(v, scale(u, closing)) : v;
+  }
+  function keep(p, w) {
+    const sl = slot(w.lpos, axis(w.lpos, w.lvel, p.hasTarget, p.tpos), w.rank, w.family);
+    let lh = unit(flat(w.lvel));
+    if (len(lh) < 0.5) lh = unit(flat(p.nose));
+    if (len(lh) < 0.5) lh = [0, 0, 1];
+    const to = sub(sl, p.pos), toH = flat(to);
+    const cruise = GA.cruiseOf(p), lspeed = len(w.lvel), d = len(toH);
+    let dirH, speed;
+    if (d > C.REJOIN) {
+      const close = Math.max(10, cruise + GA.C.SPEED_MAX_ADD - lspeed);
+      dirH = unit(flat(sub(add(sl, scale(flat(w.lvel), Math.min(d / close, C.REJOIN_LEAD))), p.pos)));
+      speed = cruise + GA.C.SPEED_MAX_ADD;
+    } else {
+      dirH = unit(add(scale(lh, C.KEEP_LOOK), toH));
+      speed = lspeed + clamp(C.KEEP_K * dot(toH, lh), -C.KEEP_SLOW, C.KEEP_FAST);
+    }
+    if (len(dirH) < 0.5) dirH = lh;
+    let v = scale(dirH, speed);
+    v = noClosing(v, flat(sub(w.lpos, p.pos)), flat(w.lvel));
+    if (p.hasNear) v = noClosing(v, flat(sub(p.npos, p.pos)), flat(p.nvel));
+    if (len(v) > 1) { dirH = unit(v); speed = len(v); }
+    const vy = clamp(to[1] / C.KEEP_DY, -C.KEEP_CLIMB, C.KEEP_CLIMB);
+    const c = cmd("FORM", unit(add(dirH, [0, vy, 0])), speed, "编队 " + w.rank + " 号僚机，距槽位 " + Math.round(len(to)) + " m");
+    return GA.guard(p, c);
+  }
+
+  // GaFlightBook (Map keeps insertion order as LinkedHashMap does)
+  const newBook = () => ({ flights: new Map(), assemble: new Map(), far: new Map(), ready: new Map() });
+  function leadOf(b, id) { for (const [lead, f] of b.flights) if (f.includes(id)) return lead; return 0; }
+  function rankOf(b, id) { for (const f of b.flights.values()) { const i = f.indexOf(id); if (i >= 0) return i; } return -1; }
+  function update(b, t, now) {
+    const by = new Map();
+    for (const m of now) by.set(m.id, m);
+    const next = new Map();
+    for (const [oldLead, members] of b.flights) {
+      const left = [];
+      for (const id of members) {
+        const m = by.get(id);
+        if (m == null || m.family === NONE) continue;
+        if (left.length) {
+          const lead = by.get(left[0]);
+          if (m.family !== lead.family || m.zone !== lead.zone) continue;
+          if (len(sub(m.pos, lead.pos)) > C.BREAK_RANGE) {
+            const since = b.far.get(id);
+            if (since == null) b.far.set(id, t);
+            else if (t - since >= C.BREAK_TIME) { b.far.delete(id); continue; }
+          } else b.far.delete(id);
+        } else b.far.delete(id);
+        left.push(id);
+      }
+      const wasReady = b.ready.has(oldLead);
+      b.ready.delete(oldLead);
+      if (left.length < 2) { for (const id of left) b.far.delete(id); b.assemble.delete(oldLead); continue; }
+      const lead = left[0];
+      const since = b.assemble.has(oldLead) ? b.assemble.get(oldLead) : t;
+      b.assemble.delete(oldLead);
+      const same = lead === oldLead && left.length === members.length;
+      b.assemble.set(lead, same ? since : t);
+      if (same && wasReady) b.ready.set(lead, true);
+      next.set(lead, left);
+    }
+    b.flights = next;
+    const alone = [];
+    for (const m of now) {
+      if (m.family === NONE || !m.free || leadOf(b, m.id) !== 0) continue;
+      let at = alone.length;
+      while (at > 0 && alone[at - 1].id > m.id) at--;
+      alone.splice(at, 0, m);
+    }
+    for (const s of alone) {
+      if (leadOf(b, s.id) !== 0) continue;
+      let bestLead = 0, best = C.JOIN_RANGE;
+      for (const [lid, f] of b.flights) {
+        const lead = by.get(lid);
+        if (lead == null || !lead.free || f.length >= C.MAX || lead.family !== s.family || lead.zone !== s.zone) continue;
+        const d = len(sub(lead.pos, s.pos));
+        if (d <= best) { best = d; bestLead = lead.id; }
+      }
+      if (bestLead !== 0) { b.flights.get(bestLead).push(s.id); b.assemble.set(bestLead, t); b.ready.delete(bestLead); continue; }
+      let mate = null;
+      best = C.JOIN_RANGE;
+      for (const o of alone) {
+        if (o.id === s.id || leadOf(b, o.id) !== 0 || o.family !== s.family || o.zone !== s.zone) continue;
+        const d = len(sub(o.pos, s.pos));
+        if (d <= best) { best = d; mate = o; }
+      }
+      if (mate == null) continue;
+      const f = [Math.min(s.id, mate.id), Math.max(s.id, mate.id)];
+      b.flights.set(f[0], f);
+      b.assemble.set(f[0], t);
+    }
+  }
+  const assembleSince = (b, lead) => b.assemble.has(lead) ? b.assemble.get(lead) : 0;
+  function assembled(b, lead, t) { if (!b.flights.has(lead)) return; b.assemble.set(lead, t); b.ready.delete(lead); }
+  function markReady(b, lead) { if (b.flights.has(lead)) b.ready.set(lead, true); }
+  const ready = (b, lead) => b.ready.has(lead);
+
+  return { C, NONE, DIVE, BOMB, JDAM, SOLO, LEAD, WING, POD, S25, LJDAM, LBOMB, NUKE, family, lane, trail, inRun, busy, axis, slot, inSlot, newWing, plan, keep,
+    newBook, update, leadOf, rankOf, assembleSince, assembled, markReady, ready };
+})();
+// END ga_flight
+// BEGIN ga_flight_sim
+// Formation closed loop (GF-1): several ground-attack jets flown by TAOV's law, each steered by GAF.plan every tick with the glue GaDriver
+// uses: GaFlightBook every second over the live jets (free = not mid-pass), the lead's hold while its wingmen are out of their slots (at
+// most ASSEMBLE_MAX s since the last run or member change), wingmen get the lead's position, velocity, run state, dive bearing and target.
+// Flat ground (y = 0). Weapons as GASIM: pod rockets straight at about our speed + ROCKET_SPEED (the S-25O jet fires pod rockets here),
+// high-drag bombs and JDAMs on BombBallistics (JDAMs unguided here: only where the formation puts them is measured). hasNear = the
+// nearest other jet within TacSense.NEAR_RANGE, radii summed NEAR_GAP.
+const GAFSIM = (() => {
+  const TICK = TAOV.TICK, STEPS = Math.round(TAOV.TICK / TAOV.PHYS);
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const len = a => Math.sqrt(dot(a, a)), unit = a => { const l = len(a); return l < 1e-9 ? [0, 0, 0] : scale(a, 1 / l); }, hlen = a => Math.hypot(a[0], a[2]);
+  const CRUISE = 55, ROCKET_EVERY = 3, BOMB_STICK = 6, BOMB_WING = 3, NEAR_RANGE = 250, NEAR_GAP = 28, BOOK_EVERY = 20;
+  const ship = (x, z) => ({ kind: "ship", p: [x, 3, z], v: [0, 0, 0] });
+  const player = (x, z) => ({ kind: "player", p: [x, 1, z], v: [0, 0, 0] });
+  const L = GAF;
+  // jets: [loadout, x, y, z, heading deg]; kill: [jet index, t]; missile: [jet index, t]; join: [jet index, t] = the jet only appears at t
+  const SCENES = {
+    fl_bomb3: { label: "高阻弹三机：集结后错位横队通场，炸成轰炸面", targets: () => [ship(100, 7000)],
+      jets: [[L.LBOMB, 0, 250, 0, 0], [L.LBOMB, 700, 260, -500, 10], [L.LBOMB, -900, 240, -300, -15]] },
+    fl_dive2: { label: "jh17 + jh17-s25：同一大类两机，火箭弹打击面并排", targets: () => [player(150, 6500)],
+      jets: [[L.POD, 0, 500, 0, 0], [L.S25, 600, 480, -700, 20]] },
+    fl_join: { label: "单机先打一轮，另一架同类赶来后组队再打", targets: () => [ship(0, 3000)],
+      jets: [[L.POD, 0, 500, 0, 0], [L.POD, 5200, 500, 3000, -90]] },
+    fl_lost: { label: "高阻弹三机：集结中长机被击落，2 号接任长机", targets: () => [ship(100, 7000)], kill: [0, 25],
+      jets: [[L.LBOMB, 0, 250, 0, 0], [L.LBOMB, 700, 260, -500, 10], [L.LBOMB, -900, 240, -300, -15]] },
+    fl_missile: { label: "高阻弹两机：僚机遇导弹规避后归队", targets: () => [ship(100, 7000)], missile: [1, 20],
+      jets: [[L.LBOMB, 0, 250, 0, 0], [L.LBOMB, 700, 260, -500, 10]] },
+    fl_mixed: { label: "不同大类（高阻弹 + 火箭弹）不组队", targets: () => [ship(100, 6000)],
+      jets: [[L.LBOMB, 0, 250, 0, 0], [L.POD, 500, 500, -200, 0]] },
+    fl_jdam2: { label: "JDAM 两机：错位抛投、向外 U 形转弯", targets: () => [ship(100, 6500)],
+      jets: [[L.LJDAM, 0, 250, 0, 0], [L.LJDAM, 600, 260, -600, 10]] }
+  };
+  function picture(t, j, tgt, near, threat) {
+    const pos = j.s.p, vel = j.s.v, agl = pos[1];
+    let ahead = agl;
+    for (let k = 1; k <= GA.C.FLOOR_LOOK; k++) ahead = Math.min(ahead, pos[1] + vel[1] * k);
+    let aglNear = agl;
+    for (let x = 0.5; x <= GA.C.DIVE_LOOK + 1e-9; x += 0.5) aglNear = Math.min(aglNear, pos[1] + vel[1] * x);
+    const bomb = j.loadout === L.LBOMB, jdam = j.loadout === L.LJDAM;
+    return { t, pos: pos.slice(), vel: vel.slice(), nose: TAOV.noseOf(j.s), agl, aglAhead: ahead, aglNear, cruise: CRUISE,
+      hasTarget: !!tgt, tpos: tgt ? tgt.p.slice() : [0, 0, 0], tvel: tgt ? tgt.v.slice() : [0, 0, 0],
+      hasAgm: false, apos: [0, 0, 0], agm: 0, gun: !bomb && !jdam, blocked: false, breakSide: 1,
+      light: !bomb && !jdam, heavy: 0, jdam, bomb, bombs: bomb ? j.bombLeft : 0, nuke: false, nukes: 0, hold: false,
+      hasThreat: !!threat, mpos: threat ? threat.p.slice() : [0, 0, 0], mvel: threat ? threat.v.slice() : [0, 0, 0],
+      hasNear: !!near, npos: near ? near.s.p.slice() : [0, 0, 0], nvel: near ? near.s.v.slice() : [0, 0, 0], nearGap: NEAR_GAP };
+  }
+  function run(o) {
+    o = Object.assign({ scene: "fl_bomb3", seconds: 240 }, o || {});
+    const sc = SCENES[o.scene] || SCENES.fl_bomb3, targets = sc.targets();
+    const book = L.newBook();
+    const jets = sc.jets.map((d, i) => {
+      const h = d[4] * Math.PI / 180, dir = [Math.sin(h), 0, Math.cos(h)];
+      return { id: i + 1, loadout: d[0], family: L.family(d[0]), s: TAOV.newState({ pos: [d[1], d[2], d[3]], vel: scale(dir, CRUISE), nose: dir }),
+        kn: TAOV.params(TAOV.TUNES.blueprint), mem: GA.newMemory(), wing: L.newWing(), alive: true, cur: null, bombLeft: BOMB_STICK, lastPhase: "PATROL",
+        lastRocket: -99, side: 1, trace: [], modes: [], lastMode: null };
+    });
+    const frames = [], events = [], shots = [], missiles = [];
+    const stats = { minClear: Infinity, minSep: Infinity, nan: false, flights: [], holdLift: [], runs: [], rockets: 0, bombs: 0, jdams: 0, impacts: [],
+      soloPasses: 0, flightPasses: 0, defended: [], formAfter: [], lead: [], releases: [] };
+    let runFrame = null;
+    for (let k = 0; k <= Math.round(o.seconds / TICK); k++) {
+      const t = k * TICK;
+      if (sc.kill && t >= sc.kill[1] && jets[sc.kill[0]].alive) { jets[sc.kill[0]].alive = false; events.push({ t, kind: "hit", msg: (sc.kill[0] + 1) + " 号机被击落" }); }
+      const live = jets.filter(j => j.alive);
+      if (k % BOOK_EVERY === 0) {
+        L.update(book, t, live.map(j => ({ id: j.id, family: j.family, zone: "z", pos: j.s.p.slice(), free: !L.busy(j.mem.phase) })));
+        stats.flights.push({ t, flights: [...book.flights.values()].map(f => f.slice()) });
+      }
+      const byId = id => jets.find(j => j.id === id && j.alive);
+      // targets: the lead / a lone jet picks the nearest, held through a pass; a wingman takes its lead's
+      for (const j of live) {
+        const lead = L.leadOf(book, j.id);
+        if (lead !== 0 && lead !== j.id && byId(lead) && byId(lead).cur) { j.cur = byId(lead).cur; continue; }
+        if (!j.cur || !L.busy(j.mem.phase)) j.cur = targets.slice().sort((a, b) => len(sub(a.p, j.s.p)) - len(sub(b.p, j.s.p)))[0] || null;
+      }
+      // the formation state each jet flies with (GaDriver.wing)
+      for (const j of live) {
+        const w = j.wing, lead = L.leadOf(book, j.id);
+        w.family = j.family;
+        if (lead === 0) { w.role = L.SOLO; w.rank = 0; w.size = 1; w.hold = false; w.leadRun = false; w.inRun = false; continue; }
+        const members = book.flights.get(lead).filter(id => byId(id));
+        w.size = members.length; w.rank = L.rankOf(book, j.id);
+        if (lead === j.id) {
+          w.role = L.LEAD;
+          const running = L.inRun(j.mem.phase);
+          if (running) L.assembled(book, lead, t);
+          let formed = true;
+          for (const id of members) {
+            if (id === j.id) continue;
+            const o2 = byId(id);
+            if (!L.inSlot(o2.s.p, j.s.p, L.axis(j.s.p, j.s.v, !!j.cur, j.cur ? j.cur.p : [0, 0, 0]), L.rankOf(book, id), j.family) || o2.wing.inRun) formed = false;
+          }
+          const was = w.hold;
+          if (formed && !running && members.length > 1) L.markReady(book, lead);
+          w.hold = members.length > 1 && !running && !L.ready(book, lead) && t - L.assembleSince(book, lead) < L.C.ASSEMBLE_MAX;
+          if (was && !w.hold && !running) { stats.holdLift.push({ t, formed, members: members.length }); events.push({ t, kind: "mode", msg: "编队" + (formed ? "集结完毕" : "等待超时") + "，" + members.length + " 机转入攻击" }); }
+        } else {
+          const ld = byId(lead);
+          w.role = L.WING; w.lpos = ld.s.p.slice(); w.lvel = ld.s.v.slice(); w.leadRun = L.inRun(ld.mem.phase); w.runBearing = ld.mem.diveBearing; w.leadPass = ld.mem.passes;
+        }
+      }
+      for (const j of live) {
+        let near = null, nd = NEAR_RANGE;
+        for (const o2 of live) if (o2 !== j) { const d = len(sub(o2.s.p, j.s.p)); if (d < nd) { nd = d; near = o2; } stats.minSep = Math.min(stats.minSep, d); }
+        const threat = missiles.find(m => !m.done && m.target === j);
+        const p = picture(t, j, j.cur, near, threat);
+        const before = j.mem.phase;
+        const c = L.plan(p, j.mem, j.wing);
+        if (before !== "DIVE" && j.mem.phase === "DIVE" && j.cur) {
+          const flight = L.leadOf(book, j.id);
+          stats.runs.push({ t, id: j.id, role: j.wing.role, rank: j.wing.rank, size: j.wing.size, r: hlen(sub(j.cur.p, j.s.p)) });
+          if (j.wing.role === L.LEAD || j.wing.role === L.SOLO) {
+            const f = unit([j.cur.p[0] - j.s.p[0], 0, j.cur.p[2] - j.s.p[2]]);
+            runFrame = { g: j.cur, f, x: [f[2], 0, -f[0]], t, lead: j.id, size: j.wing.size };
+            if (j.wing.role === L.SOLO) stats.soloPasses++; else stats.flightPasses++;
+          }
+          void flight;
+        }
+        if (c.mode === "DEFEND_MISSILE" && (!j.modes.length || j.modes[j.modes.length - 1].mode !== "DEFEND_MISSILE")) stats.defended.push({ t, id: j.id });
+        if (c.mode !== j.lastMode) { j.modes.push({ t, mode: c.mode }); j.lastMode = c.mode; }
+        if (j.mem.phase === "DIVE" && j.lastPhase !== "DIVE") j.bombLeft = BOMB_STICK;
+        j.lastPhase = j.mem.phase;
+        j.kn.ideal_speed = c.speed; TAOV.command(j.s, j.kn, c.dir, c.speed);
+        const nose = TAOV.noseOf(j.s);
+        const frame = runFrame && j.cur === runFrame.g ? runFrame : null;
+        if (c.fireRockets && k - j.lastRocket >= ROCKET_EVERY) {
+          j.lastRocket = k; j.side = -j.side; stats.rockets++;
+          const dir = unit(sub(c.rocketAim, j.s.p));
+          shots.push({ kind: "rocket", id: j.id, p: add(j.s.p, scale(nose, 8)), v: scale(unit(add(j.s.v, scale(dir, GA.C.ROCKET_MUZZLE))), len(j.s.v) + GA.C.ROCKET_SPEED), born: t, frame });
+        }
+        if (c.fireBomb && j.bombLeft > 0) {
+          j.bombLeft--; j.side = -j.side; stats.bombs++;
+          const vh = unit([j.s.v[0], 0, j.s.v[2]]), right = [-vh[2], 0, vh[0]];
+          shots.push({ kind: "high", id: j.id, p: add(add(j.s.p, [0, -3, 0]), scale(right, BOMB_WING * j.side)), v: scale(j.s.v, TICK), born: t, frame });
+          stats.releases.push({ t, id: j.id });
+        }
+        if (c.fireJdam && j.cur) {
+          stats.jdams++;
+          shots.push({ kind: "jdam", id: j.id, p: add(j.s.p, [0, -3, 0]), v: scale(j.s.v, TICK), born: t, frame });
+          stats.releases.push({ t, id: j.id });
+        }
+        j.trace.push(j.s.p.slice());
+      }
+      if (sc.missile && Math.abs(t - sc.missile[1]) < TICK / 2) {
+        const j = jets[sc.missile[0]];
+        if (j.alive) { missiles.push({ target: j, p: add(j.s.p, [1400, 150, 1400]), v: [-150, -10, -150], born: t, done: null }); events.push({ t, kind: "enemy", msg: "来袭导弹 → " + j.id + " 号机" }); }
+      }
+      for (const m of missiles) {
+        if (m.done) continue;
+        const r = sub(m.target.s.p, m.p), d = len(r);
+        m.v = scale(unit(add(scale(unit(m.v), 280), scale(unit(r), 120))), 300);
+        m.p = add(m.p, scale(m.v, TICK));
+        if (d < 8 || t - m.born > 12) m.done = d < 8 ? "hit" : "miss";
+      }
+      for (const b of shots) {
+        if (b.done) continue;
+        if (b.kind === "rocket") {
+          b.p = add(b.p, scale(b.v, TICK));
+          if (b.p[1] < 0 || t - b.born > 12) { b.done = true; if (b.frame) { const d = sub(b.p, b.frame.g.p); stats.impacts.push({ kind: b.kind, id: b.id, along: dot(d, b.frame.f), across: dot(d, b.frame.x), lead: b.frame.lead }); } }
+        } else {
+          const k0 = b.kind === "high" ? GA.BB.HIGH : GA.BB.LOW;
+          const moved = b.v.slice();
+          b.p = add(b.p, moved);
+          b.v = moved.slice(); GA.bbStep(b.v, b.p[1], k0);
+          if (b.p[1] < 0 || t - b.born > 60) {
+            b.done = true;
+            if (b.frame) { const d = sub(b.p, b.frame.g.p); stats.impacts.push({ kind: b.kind, id: b.id, along: dot(d, b.frame.f), across: dot(d, b.frame.x), lead: b.frame.lead }); }
+            for (const j of live) stats.minBombSelf = Math.min(stats.minBombSelf ?? Infinity, len(sub(b.p, j.s.p)));
+          }
+        }
+      }
+      for (const j of live) {
+        if (!j.s.p.every(Number.isFinite)) stats.nan = true;
+        stats.minClear = Math.min(stats.minClear, j.s.p[1]);
+      }
+      frames.push({ t, jets: jets.map(j => ({ id: j.id, alive: j.alive, p: j.s.p.slice(), nose: TAOV.noseOf(j.s), mode: j.lastMode, role: j.wing.role, rank: j.wing.rank, why: "" })),
+        shots: shots.filter(b => !b.done).map(b => b.p.slice()), missiles: missiles.filter(m => !m.done).map(m => m.p.slice()) });
+      for (const j of live) for (let i = 0; i < STEPS; i++) TAOV.physicsStep(j.s, j.kn);
+    }
+    stats.formAfter = jets.map(j => ({ id: j.id, modes: j.modes }));
+    return { frames, events, stats, targets, jets: jets.map(j => ({ id: j.id, loadout: j.loadout, alive: j.alive, modes: j.modes })), opts: o };
+  }
+  return { run, SCENES };
+})();
+// END ga_flight_sim
 // BEGIN heli_planner
 // The attack-helicopter AI (HA-1), line for line the same as src/main/java/com/yourname/radaraddon/ai/tac/HeliBody.java and
 // HeliPlanner.java (uses TAC.gunLead and GA.rocketLead / rocketLaunch / areaOffset from the blocks above); tools/ai/test_heli_planner.py

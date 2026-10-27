@@ -33,7 +33,6 @@
 - `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；末包已迁出，实机未验。
 - `武器栏合并 舰空绑垂发 rackKind` → [自有kind](lessons/fleet-rack-kinds.md)；待验
 - `机载雷达自锁 附属船 AESA看不到 近距串台` → [本机与距离](lessons/airborne-own-airframe.md)；`光栅 跟踪 头瞄`→[AR-1](lessons/airborne-radar-raster.md)。
-- `激光挂架 无BE 离轴 MITL 白屏 镜头位置 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；画面待验。
 
 ## 旧笔记
 
@@ -47,3 +46,4 @@
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。
 - `排雷索 长索去重` → [UR77](lessons/ur77-line-charge.md)
 - `站在实体上 登机梯 PartEntity 飞行踢出` → [可站立实体](lessons/standable-entity-parts.md)
+- `对地机编队 僚机 集结 轰炸面 SEPARATE抖` → [编队](lessons/ga-formation.md)

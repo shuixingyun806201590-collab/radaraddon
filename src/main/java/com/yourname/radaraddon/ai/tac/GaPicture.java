@@ -43,4 +43,9 @@ public final class GaPicture {
 	public boolean hasNear;
 	public TacV npos = TacV.ZERO, nvel = TacV.ZERO;
 	public double nearGap = 30;
+	/**
+	 * Formation not ready (GF-1, GaFlight): no pass begins; the aircraft orbits out at GaPlanner.HOLD_RANGE until its wingmen are in their
+	 * slots (a lead), or never starts one of its own (a wingman: the lead's run starts it).
+	 */
+	public boolean hold;
 }
