@@ -1,10 +1,10 @@
 # OBS-04 录像过早结束与 GPS 后台缺图
 
-- 状态：独立复核通过，构建中。
+- 状态：独立复核/回归/构建通过，海猴已部署；实机待验。
 - 来源：用户 2026-10-27 实测 Ctrl+R 录制 2–3 秒自动停止、地图只有零星块；OBS-03 后续缺陷。
 - 执行/构建负责人：当前 GPT 会话；计时、GPS 分别由独立子任务实现，第三子任务只读复核。
 - 基线：origin/release/0.1.3-20261025@eeb715a4（含 2fe5560f 发行代码和上一轮 967e9c4a 回放修复）。
-- 分支：fix/replay-recording-map-20261027；源码提交：待提交。
+- 分支：fix/replay-recording-map-20261027；源码提交：6a3aaee62403。
 - 范围：ReplayRecorder、WorldMapEngine、录制/地图来源提示与相关测试。不改存档、旧录像、实际地图缓存、弹药/物理/协议。
 - 部署：沿用现有授权，构建封存通过并确认游戏完全退出后覆盖海猴；不自动关闭游戏。
 - 前卡：[OBS-03](2026-10-27-replay-polish.md)；经验：[回放质量](../../../工作经验/lessons/replay-quality.md)。
@@ -43,7 +43,13 @@
 - diff --check 通过。workspace check 的发行基线已有交接/索引及其他经验预算超限，修复本次经验条目预算，不声称全库检查通过。
 
 ## 6 发布结果
-待构建、推送与安全退出。
+- reobfJar --offline 完整成功（2分钟），sealCores 执行；CRC全部通过、f/r/p封存有效、三个Work.class均不存在。
+- jar: early-warning-0.1.3.jar，69,420,196字节；commit=6a3aaee62403，dirty=false。
+- SHA256: 86EA7967A02F178368E84C4F6D09D0914E157293181909DBFCAE8CB16FECFCB4。
+- 2026-10-27 17:55，确认游戏进程已退出；备份旧5D35F35C后临时文件校验、原子替换海猴mods/early-warning-0.1.3.jar，再核hash一致。
+- 备份：海猴/radaraddon-backups/replay-recording-map-d4dc9a81d1264904895d5fc7e40b3642/；部署细节build/tasklogs/replay-recording-map-deployment.json。
+- 保留最新发行2fe5560f全部改动，协议/存档格式不变。仅海猴已替换，专用服未同步。重开客户端生效，无需重新入库；旧录像仍可读取、旧短片时长不能补回。
+- GitHub目标分支fix/replay-recording-map-20261027；源码6a3aaee6，文档提交见分支历史。
 
 ## 7 限制
 旧短片未录入的时间不能恢复；底图需要后台逐步积累。未探索、未适配种子生成器或服务器没有提供的数据仍显示未知，种子预测不包含玩家建筑。实际游戏长录制、GL和光影仍待验。
