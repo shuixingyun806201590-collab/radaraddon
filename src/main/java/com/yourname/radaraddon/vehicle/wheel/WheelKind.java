@@ -24,10 +24,10 @@ public enum WheelKind {
 	 */
 	FLAT_GEAR("flat", 0.3, 0.8, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 2.6, 12.0 / 256.0, 0.25),
 	/**
-	 * 重型串列双轮主起落架（苏-34 式）：粗支柱 + 前后两轮的转向架；向前收，转向架反转保持水平，收进自带的长短舱
-	 * （本格 + 前 2 格 + 后 1 格要留空）。主刹车、不转向、可加长。
+	 * 重型串列主起落架（苏-34 式）：粗支柱 + 转向架，支柱两侧各前后串列两轮；向前收，先缩短后折叠、转向架反转保持水平，
+	 * 与支柱平行躺进前一格（短舱 = 本格 + 前 1 格，前方 1 格要留空）。铰点 / 挂点前移 1.5 px。主刹车、不转向、可加长。
 	 */
-	TANDEM_GEAR("tandem", 0.35, 1.3, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 3.4, 12.0 / 256.0, 0.5),
+	TANDEM_GEAR("tandem", 0.28, 1.4, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 3.4, 12.0 / 256.0, 0.5, 1.5 / 16.0),
 	/**
 	 * 重型侧边多轮（C-17 式）：横梁上 3 排 × 2 个小轮，整套沿竖直导轨升进 3 格长的侧面整流罩（前后各留 1 格空）。
 	 * 挂点在方块下 1/4，静载时轮底与前起落架同高。主刹车、不转向、不加长。
@@ -55,10 +55,20 @@ public enum WheelKind {
 	public final double speedPerRpm;
 	/** 挂点（铰点）在方块里的高度（格）：整格 0.5，半砖 0.25。 */
 	public final double anchorY;
+	/** 挂点（铰点）沿车头方向的偏移（格）：模型里整套支柱也前移同样多。 */
+	public final double anchorFwd;
 
 	WheelKind(String id, double radius, double travel, double sag, double zetaCompress, double zetaRebound,
 			double reboundCap, double steerMaxDeg, double steerLatAccelG, boolean steerable, boolean brakeable,
 			boolean retractable, double gearSeconds, double speedPerRpm, double anchorY) {
+		this(id, radius, travel, sag, zetaCompress, zetaRebound, reboundCap, steerMaxDeg, steerLatAccelG, steerable, brakeable,
+				retractable, gearSeconds, speedPerRpm, anchorY, 0.0);
+	}
+
+	WheelKind(String id, double radius, double travel, double sag, double zetaCompress, double zetaRebound,
+			double reboundCap, double steerMaxDeg, double steerLatAccelG, boolean steerable, boolean brakeable,
+			boolean retractable, double gearSeconds, double speedPerRpm, double anchorY, double anchorFwd) {
+		this.anchorFwd = anchorFwd;
 		this.id = id;
 		this.radius = radius;
 		this.travel = travel;

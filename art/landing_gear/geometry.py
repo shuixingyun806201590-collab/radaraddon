@@ -29,16 +29,17 @@ KINDS = {
     "flat": {"radius": 0.3, "travel": 0.8, "sag": 0.30, "fold": -1.0, "link_side": 1.0, "link_len": 5.0, "retract": True,
              "ox": 6.0, "shrink": 0.0, "cyl_bottom": -1.5, "door_dir": 1.0, "door_deg": 95.0,
              "t_y": 4.0, "act_y": 6.25, "act_z": 6.0, "lever": 2.25, "cyl_top": 5.6, "twist_deg": 90.0, "slab": True},
-    # 重型串列双轮主起落架（苏-34 式）：一根粗支柱 + 前后两轮的转向架；向前收，收放时转向架反转保持水平，
-    # 收好平躺在前方两格的短舱里。短舱 = 本格 + 前 2 格 + 后 1 格（大压缩时后轮顶进后一格）。
-    "tandem": {"radius": 0.35, "travel": 1.3, "sag": 0.30, "fold": 1.0, "link_side": 1.0, "link_len": 7.5, "retract": True,
-               "ox": 4.0, "shrink": 2.0, "cyl_bottom": 0.7, "door_dir": 1.0, "door_deg": 95.0,
-               "cyl_r": 2.1, "rod_r": 1.45, "wheel_z": 8.0, "wheel_w": 3.4, "nacelle": (-40.0, 24.0), "heavy": True},
+    # 重型串列主起落架（苏-34 式）：粗支柱 + 转向架，支柱两侧各前后串列两轮（2×2）；向前收，收放时转向架反转保持水平，
+    # 收好时与支柱平行、两侧的轮子夹着支柱躺在前一格里。短舱 = 本格 + 前 1 格（2 格）。
+    "tandem": {"radius": 0.28, "travel": 1.4, "sag": 0.30, "fold": 1.0, "link_side": 1.0, "link_len": 7.5, "retract": True,
+               "ox": 6.5, "shrink": 11.2, "cyl_bottom": -0.1, "door_dir": 1.0, "door_deg": 95.0,
+               "cyl_r": 2.1, "rod_r": 1.45, "wheel_x": 4.2, "wheel_z": 5.25, "wheel_w": 2.2, "nacelle": (-24.0, 8.0), "heavy": True,
+               "anchor_z": -1.5, "shrink_lead": 0.6},
     # 重型侧边多轮（C-17 式）：横梁上 3 排 × 2 个小轮；整套沿竖直导轨升进 3 格长的侧面整流罩（本格 + 前后各 1 格）。
     # 挂点在方块下 1/4（t_y 4）——静载时轮底和前起落架同高。shrink = 收起时整套上升量 px。
     "pod": {"radius": 0.26, "travel": 1.0, "sag": 0.30, "fold": 0.0, "link_side": 1.0, "link_len": 5.0, "retract": True,
             "ox": 5.2, "shrink": 17.5, "cyl_bottom": -8.0, "door_dir": 1.0, "door_deg": 95.0, "t_y": 4.0,
-            "wheel_x": 3.0, "wheel_w": 2.2, "axles": (-9.0, 0.0, 9.0), "nacelle": (-24.0, 24.0), "heavy": True, "lift": True},
+            "wheel_x": 3.0, "wheel_w": 2.2, "axles": (-10.0, 0.0, 10.0), "nacelle": (-24.0, 24.0), "heavy": True, "lift": True},
 }
 for _k in KINDS.values():  # 整格起落架的默认值
     _k.setdefault("t_y", 8.0)
@@ -50,6 +51,8 @@ for _k in KINDS.values():  # 整格起落架的默认值
     _k.setdefault("slab", False)
     _k.setdefault("heavy", False)
     _k.setdefault("lift", False)
+    _k.setdefault("anchor_z", 0.0)
+    _k.setdefault("shrink_lead", 1.0)  # 缩短在折叠的前 lead 比例里做完（串列 0.6：先缩后折，转向架不向前多甩）  # 铰点（= 物理挂点）在方块里沿车头方向的偏移 px（−Z 为前）
 # 收放作动筒：舱顶铰点 (ACT_Y, −fold×ACT_Z)，推拉耳轴上朝收起方向伸出的杠杆（长 LEVER px）
 ACT_Y, ACT_Z, LEVER = 14.0, 6.2, 4.0
 # 舱门：主轮向下外翻 95°（主轮不转向）；前轮向上内翻 90° 贴侧墙（转向的前轮和扭力臂会扫到下翻的门）
@@ -271,9 +274,9 @@ def build(kind):
         # 活塞杆：叉冠 → 外筒；最大压缩时杆顶不出舱顶
         mdl.box("piston", [-0.8, crown + 0.5, -0.8], [0.8, cyl_bot + 0.5, 0.8], mats("chrome"))
         mdl.bone("steer", "piston", [0, hy, 0])
-        mdl.sym("steer", [1.3, hy - 0.4, -0.6], [1.8, crown + 1.0, 0.6], strut)  # 叉腿
+        mdl.sym("steer", [1.55, hy - 0.4, -0.6], [2.05, crown + 1.0, 0.6], strut)  # 叉腿（在轮毂盖外侧）
         mdl.box("steer", [-1.8, crown, -0.9], [1.8, crown + 1.0, 0.9], strut)  # 叉冠
-        mdl.box("steer", [-1.9, hy - 0.4, -0.4], [1.9, hy + 0.4, 0.4], mats("dark"))  # 轮轴
+        mdl.box("steer", [-2.05, hy - 0.4, -0.4], [2.05, hy + 0.4, 0.4], mats("dark"), part="axle")  # 轮轴
         mdl.bone("wheel", "steer", [0, hy, 0])
         add_wheel(mdl, "wheel", 0.0, hy, 2.0, r, 1)
         return mdl
@@ -315,7 +318,7 @@ def build(kind):
     wx = k["wheel_x"]
     if kind == "main":
         mdl.box("piston", [-2.0, hy - 1.0, -2.0], [2.0, hy + 0.8, 2.0], strut)  # 轮轴座
-        mdl.box("piston", [-wx - 1.5, hy - 0.6, -0.6], [wx + 1.5, hy + 0.6, 0.6], mats("dark"))  # 轮轴
+        mdl.box("piston", [-wx - 1.5, hy - 0.6, -0.6], [wx + 1.5, hy + 0.6, 0.6], mats("dark"), part="axle")  # 轮轴
         mdl.box("piston", [-0.5, hy - 0.5, min(side * 2.0, side * (lzk + 0.45))], [0.5, hy + 0.5, max(side * 2.0, side * (lzk + 0.45))], mats("dark"))  # 下接耳
         wheel_parent, low_parent, up_parent = "piston", "piston", "lower"
     else:
@@ -325,7 +328,7 @@ def build(kind):
         mdl.box("collar", [-0.5, lt - 0.5, min(side * (cr + 0.45), side * (lzk + 0.45))], [0.5, lt + 0.5, max(side * (cr + 0.45), side * (lzk + 0.45))], mats("dark"))
         mdl.bone("steer", "piston", [0, hy, 0])
         mdl.box("steer", [-1.8, hy - 0.8, -1.8], [1.8, hy + 0.8, 1.8], strut)
-        mdl.box("steer", [-wx - 1.0, hy - 0.5, -0.5], [wx + 1.0, hy + 0.5, 0.5], mats("dark"))  # 轮轴
+        mdl.box("steer", [-wx - 1.0, hy - 0.5, -0.5], [wx + 1.0, hy + 0.5, 0.5], mats("dark"), part="axle")  # 轮轴
         mdl.box("steer", [-0.5, hy - 0.5, min(side * 1.8, side * (lzk + 0.45))], [0.5, hy + 0.5, max(side * 1.8, side * (lzk + 0.45))], mats("dark"))  # 下接耳
         wheel_parent, low_parent, up_parent = "steer", "steer", "collar"
     # 扭力臂
@@ -422,7 +425,7 @@ def build_flat(kind):
     mdl.bone("piston", "twist", [0, hy, 0])
     mdl.box("piston", [-0.9, hy + 0.3, -0.9], [0.9, cb + 0.6, 0.9], mats("chrome"))  # 最大压缩时杆顶仍低于筒顶
     mdl.box("piston", [-1.3, hy - 0.8, -1.3], [1.3, hy + 0.4, 1.3], strut)  # 轮轴座
-    mdl.box("piston", [-3.2, hy - 0.45, -0.45], [3.2, hy + 0.45, 0.45], mats("dark"))  # 轮轴
+    mdl.box("piston", [-3.0, hy - 0.45, -0.45], [3.0, hy + 0.45, 0.45], mats("dark"), part="axle")  # 轮轴（端头与轮外侧平齐）
     lz2 = side * LINK_Z
     mdl.box("piston", [-0.45, hy - 0.45, min(side * 1.3, side * 2.45)], [0.45, hy + 0.45, max(side * 1.3, side * 2.45)], mats("dark"))  # 下接耳
     mdl.bone("link_upper", "twist", [0, lt, lz2])
@@ -497,12 +500,13 @@ def build_tandem(kind):
     top_in = add_nacelle(mdl, kind)
     i = 8 - INSET - 0.25
     fold = k["fold"]
-    # 铰座 + 横撑 + 作动筒支座（同整格起落架）
+    first = len(mdl.cubes)  # 从这里起的件（铰座、支柱、作动筒……）整体前移 anchor_z
+    # 铰座 + 横撑（抬高到收起的轮子之上）+ 作动筒支座
     mdl.sym("bay", [1.9, T_Y - 1.2, -1.5], [2.5, T_Y + 1.5, 1.5], mats("dark"), part="leg_mount")
-    mdl.sym("bay", [1.9, T_Y + 1.5, -1.0], [i - 0.5, T_Y + 2.3, 1.0], mats("dark"))
+    mdl.sym("bay", [1.9, T_Y + 1.5, -1.0], [2.5, 13.2, 1.0], mats("dark"), part="leg_mount")
+    mdl.sym("bay", [2.5, 13.2, -1.0], [i - 0.5, 14.0, 1.0], mats("dark"))
     pz = -fold * k["act_z"]
     mdl.box("bay", [-1.0, k["act_y"] - 0.6, pz - 0.6], [1.0, top_in, pz + 0.6], mats("dark"), part="act_mount")
-    add_doors(mdl, kind)
     hy, r = hub_y(kind), r_px(kind)
     strut = mats("strut")
     cb, cr, rr = k["cyl_bottom"], k["cyl_r"], k["rod_r"]
@@ -521,17 +525,32 @@ def build_tandem(kind):
     mdl.bone("piston", "lower", [0, hy, 0])
     mdl.box("piston", [-rr, hy + 0.9, -rr], [rr, cb + 1.0, rr], mats("chrome"))  # 活塞杆
     mdl.box("piston", [-1.9, hy + 0.6, -1.9], [1.9, hy + 2.2, 1.9], strut)  # 转向架铰座
-    # 转向架：纵梁 + 两根轮轴 + 前后两轮（单轮居中，两侧轮毂盖）
-    wz, ww = k["wheel_z"], k["wheel_w"]
+    # 转向架：铰座下的横管（转轴）+ 两侧纵梁（在油气筒与轮子之间）+ 纵梁往外伸的短轮轴（part axle）+ 两侧各前后两轮。
+    # 中间不走梁、不穿轴：收起时转向架与支柱平行，支柱正好夹在两侧纵梁之间。
+    wx, wz, ww = k["wheel_x"], k["wheel_z"], k["wheel_w"]
+    bi, bo = 2.5, 3.0  # 纵梁内/外 x
     mdl.bone("bogie", "piston", [0, hy, 0])
-    mdl.box("bogie", [-0.9, hy - 0.9, -wz - 1.0], [0.9, hy + 0.6, wz + 1.0], strut)
-    mdl.sym("bogie", [0.9, hy - 1.2, -1.2], [1.6, hy + 0.6, 1.2], mats("dark"))  # 铰耳（夹着铰座下的轴）
+    mdl.box("bogie", [-bo, hy - 0.8, -0.8], [bo, hy + 0.7, 0.8], strut)  # 横管（顶进铰座 0.1 px）
+    mdl.sym("bogie", [bi, hy - 0.9, -wz - 0.9], [bo, hy + 0.6, wz + 0.9], strut)  # 纵梁
     for zc in (-wz, wz):
-        mdl.box("bogie", [-ww / 2 - 0.6, hy - 0.45, zc - 0.45], [ww / 2 + 0.6, hy + 0.45, zc + 0.45], mats("dark"))
+        mdl.sym("bogie", [bo, hy - 0.45, zc - 0.45], [wx + ww / 2 + 0.25, hy + 0.45, zc + 0.45], mats("dark"), part="axle")
     add_actuator(mdl, kind, 0.7, 0.35)
-    for name, zc in (("wheel_1", -wz), ("wheel_2", wz)):
-        mdl.bone(name, "bogie", [0, hy, zc])
-        add_wheel(mdl, name, 0.0, hy, ww, r, 1, cz=zc)
+    n = 0
+    for zc in (-wz, wz):
+        for cx in (-wx, wx):
+            n += 1
+            name = f"wheel_{n}"
+            mdl.bone(name, "bogie", [cx, hy, zc])
+            add_wheel(mdl, name, cx, hy, ww, r, 1 if cx > 0 else -1, cz=zc)
+    # 整套（铰座、支柱、作动筒）前移 anchor_z：短舱只占本格 + 前一格，后轮压缩时不顶后端墙
+    za = k["anchor_z"]
+    for c in mdl.cubes[first:]:
+        c["min"][2] += za
+        c["pivot"][2] += za
+    for b in mdl.bones:
+        if b["name"] not in ("root", "bay"):
+            b["pivot"][2] += za
+    add_doors(mdl, kind)
     return mdl
 
 
@@ -546,10 +565,10 @@ def build_pod(kind):
     hy, r = hub_y(kind), r_px(kind)
     guide = mats("dark")
     y0, y1 = INSET + 0.8, top_in  # 导轨套底在关着的舱门之上
-    mdl.sym("bay", [gi, y0, -go], [go, y1, go], guide, part="guide")
+    # 前后两条导轨（夹着立柱的 ±z 面）；左右不封，中间那根轮轴升起时从两条导轨之间过
     for zs in (-1.0, 1.0):
         mdl.box("bay", [-gi, y0, min(zs * gi, zs * go)], [gi, y1, max(zs * gi, zs * go)], guide, part="guide")
-    mdl.sym("bay", [go, y1 - 1.2, -0.8], [8 - INSET - 0.75, y1, 0.8], guide)  # 导轨套顶到侧墙的横撑
+        mdl.sym("bay", [gi, y1 - 1.2, min(zs * gi, zs * go)], [8 - INSET - 0.75, y1, max(zs * gi, zs * go)], guide)  # 导轨顶到侧墙的横撑
     add_doors(mdl, kind)
     strut = mats("strut")
     top = y0 + 0.5  # 放下时立柱顶插在导轨套里 0.5 px
@@ -561,7 +580,7 @@ def build_pod(kind):
     wx, ww = k["wheel_x"], k["wheel_w"]
     n = 0
     for zc in ax:
-        mdl.box("lower", [-wx - ww / 2 - 0.4, hy - 0.45, zc - 0.45], [wx + ww / 2 + 0.4, hy + 0.45, zc + 0.45], mats("dark"))
+        mdl.box("lower", [-wx - ww / 2 - 0.25, hy - 0.45, zc - 0.45], [wx + ww / 2 + 0.25, hy + 0.45, zc + 0.45], mats("dark"), part="axle")
         for cx in (-wx, wx):
             n += 1
             name = f"wheel_{n}"
@@ -604,7 +623,8 @@ def fold_angle(kind, gear):
 
 
 def shrink_px(kind, gear):
-    return KINDS[kind]["shrink"] * (1 - ease(gear))
+    k = KINDS[kind]
+    return k["shrink"] * min(1.0, (1 - ease(gear)) / k["shrink_lead"])
 
 
 def steer_factor(gear):
@@ -785,9 +805,10 @@ def allowed_contacts(kind):
              ("twist", "leg"), ("twist", "piston"), ("link_upper", "twist"),  # 半砖平收：可转下半支柱
              ("ext", "leg"), ("ext", "lower"), ("lower", "leg"), ("lower", "piston"), ("link_upper", "lower"),
              ("collar", "lower"), ("ext", "piston"), ("twist", "ext")]  # 加长撑杆是空心管：活塞杆压缩时可伸进去
-    pairs += [("bogie", "piston"), ("lower", "guide"), ("guide", "bay")]
+    pairs += [("bogie", "piston"), ("lower", "guide"), ("guide", "bay"),
+              ("axle", "piston"), ("axle", "steer"), ("axle", "bogie"), ("axle", "lower")]
     for w in WHEEL_BONES:
-        pairs += [(w, "piston"), (w, "steer"), (w, "bogie"), (w, "lower")]
+        pairs += [(w, "axle")]  # 轮子只许套在自己的轮轴上：碰梁 / 叉 / 轴座 / 支柱都算穿模
     return {frozenset(p) for p in pairs}
 
 
@@ -802,20 +823,20 @@ def required_joints(kind):
         j = [("leg", "leg_mount"), ("ext", "leg"), ("lower", "ext"), ("piston", "lower")]
     if kind == "main":
         j += [("link_upper", "lower"), ("link_lower", "piston"), ("link_upper", "link_lower"),
-              ("wheel_l", "piston"), ("wheel_r", "piston")]
+              ("axle", "piston"), ("wheel_l", "axle"), ("wheel_r", "axle")]
     if kind == "nose":
         j += [("collar", "lower"), ("link_upper", "collar"), ("link_lower", "steer"), ("link_upper", "link_lower"),
-              ("steer", "piston"), ("wheel_l", "steer"), ("wheel_r", "steer")]
+              ("steer", "piston"), ("axle", "steer"), ("wheel_l", "axle"), ("wheel_r", "axle")]
     if kind == "tail":
-        j += [("steer", "piston"), ("wheel", "steer")]
+        j += [("steer", "piston"), ("axle", "steer"), ("wheel", "axle")]
     if kind == "tandem":
         j = [("leg", "leg_mount"), ("ext", "leg"), ("lower", "ext"), ("piston", "lower"), ("bogie", "piston"),
-             ("wheel_1", "bogie"), ("wheel_2", "bogie")]
+             ("axle", "bogie")] + [(f"wheel_{n}", "axle") for n in range(1, 5)]
     if kind == "pod":
-        j = [("lower", "guide")] + [(f"wheel_{n}", "lower") for n in range(1, 7)]
+        j = [("lower", "guide"), ("axle", "lower")] + [(f"wheel_{n}", "axle") for n in range(1, 7)]
     if kind == "flat":
         j = [("leg", "leg_mount"), ("ext", "leg"), ("twist", "ext"), ("piston", "twist"), ("link_upper", "twist"), ("link_lower", "piston"),
-             ("link_upper", "link_lower"), ("wheel_l", "piston"), ("wheel_r", "piston")]
+             ("link_upper", "link_lower"), ("axle", "piston"), ("wheel_l", "axle"), ("wheel_r", "axle")]
     if KINDS[kind]["fold"] != 0:
         j += [("actuator", "act_mount"), ("actuator", "actuator_rod"), ("actuator_rod", "leg")]
     if KINDS[kind]["retract"]:

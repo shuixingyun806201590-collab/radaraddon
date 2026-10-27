@@ -130,7 +130,7 @@ function pose(kind, gear, door, comp, steer, spin, ext) {
   const e = p.ext_ok ? Math.min(3, Math.max(0, ext || 0)) : 0;  // 支柱加长（格）
   const leg = fold * Math.PI / 2 * (1 - ease(gear));
   const maxPx = C.MAX_VIS_COMP * p.travel * 16;
-  const shrink = p.shrink * (1 - ease(gear));
+  const shrink = p.shrink * Math.min(1, (1 - ease(gear)) / p.shrink_lead);
   const compPx = Math.min(Math.max(comp, 0) * 16, maxPx);
   const piston = p.lift ? 0 : Math.min(compPx + shrink, maxPx);
   const lower = -16 * (p.ext_ok ? Math.min(3, Math.max(0, ext || 0)) : 0) + (p.lift ? shrink + compPx : 0);  // 侧边多轮：收起/压缩整套上升

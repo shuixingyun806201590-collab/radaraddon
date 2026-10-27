@@ -23,8 +23,10 @@ public final class LandingGearPose {
 	public static final double MAX_VIS_COMP = 0.5;
 	/** 收起时支柱缩短量 px（主轮/前轮），让机轮只占相邻一格。 */
 	public static final double SHRINK_PX = 6.0;
-	/** 串列双轮收起时只缩 2 px（转向架要躺进前方短舱，支柱不能太短）；侧边多轮收起 = 整套上升 POD_LIFT_PX。 */
-	public static final double TANDEM_SHRINK_PX = 2.0, POD_LIFT_PX = 17.5;
+	/** 串列双轮收起时缩 11.2 px（转向架与支柱平行躺进前一格）；侧边多轮收起 = 整套上升 POD_LIFT_PX。 */
+	public static final double TANDEM_SHRINK_PX = 11.2, POD_LIFT_PX = 17.5;
+	/** 串列双轮：缩短在折叠的前 60% 里做完（先缩后折，转向架不向前多甩出短舱）。 */
+	public static final double TANDEM_SHRINK_LEAD = 0.6;
 
 	public final double legRotX, twistRotY, extScaleY, lowerPosY, bogieRotX, pistonPosY, steerRotY, wheelRotX, doorAngle;
 	public final double linkUpperRotX, linkLowerRotX, actuatorRotX, actuatorRodPosY;
@@ -76,7 +78,7 @@ public final class LandingGearPose {
 	/** 外筒下端 y（px）：保证最大显示压缩时轮轴座碰不到筒底环。 */
 	public static double cylinderBottom(WheelKind kind) {
 		return kind == WheelKind.NOSE_GEAR ? 0.6 : kind == WheelKind.MAIN_GEAR ? 0.8 : kind == WheelKind.FLAT_GEAR ? -1.5
-				: kind == WheelKind.TANDEM_GEAR ? 0.7 : kind == WheelKind.POD_GEAR ? -8.0 : 5.5;
+				: kind == WheelKind.TANDEM_GEAR ? -0.1 : kind == WheelKind.POD_GEAR ? -8.0 : 5.5;
 	}
 
 	/** 舱门：主轮向下外翻 95°（+1）；前轮向上内翻 90° 贴侧墙（−1，转向的前轮会扫到下翻的门）。 */
@@ -111,7 +113,9 @@ public final class LandingGearPose {
 
 	/** 收放途中支柱缩短量（m）；物理按它缩短接地行程（侧边多轮即上升量）。 */
 	public static double shrinkMeters(WheelKind kind, double gear) {
-		return kind.retractable ? shrinkPx(kind) * (1.0 - ease(gear)) / PX : 0.0;
+		if (!kind.retractable) return 0.0;
+		double lead = kind == WheelKind.TANDEM_GEAR ? TANDEM_SHRINK_LEAD : 1.0;
+		return shrinkPx(kind) * Math.min(1.0, (1.0 - ease(gear)) / lead) / PX;
 	}
 
 	/** 半砖平收：下半支柱绕自身轴转的角度 rad（放下 0 → 收起 90°）。 */

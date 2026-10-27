@@ -100,6 +100,7 @@ public class GearSimProbe {
   for (int k = -8; k <= 8; k++) { double z = 0.5 + k; double y = 64.0 + Math.max(0, k - 3) * 0.25; pts.add(new WheelVec(-0.5, y, z)); pts.add(new WheelVec(1.5, y, z)); }
   pts.add(new WheelVec(0.5 - 7, 64.5, 1.0)); pts.add(new WheelVec(0.5 + 7, 64.5, 1.0));
   hullPts = pts.toArray(new WheelVec[0]);
+  for (int i = 0; i < anchors.length; i++) anchors[i] = anchors[i].addScaled(new WheelVec(0, 0, -1), kinds[i].anchorFwd);  // 挂点前移（串列）
   specs = new WheelSpec[anchors.length];
   seq = new GearSequencer[anchors.length];
   for (int i = 0; i < seq.length; i++) seq[i] = GearSequencer.deployed(kinds[i].retractable);

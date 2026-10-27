@@ -118,8 +118,11 @@ def main():
     m = re.search(r'FLAT_GEAR\("flat",[^;]*?,\s*([\d.]+)\);', kind_src)
     check(m and abs(float(m.group(1)) * 16 - G.KINDS["flat"]["t_y"]) < 1e-9, "FLAT_GEAR anchorY × 16 == geometry t_y (half slab)")
     for enum, k in (("TANDEM_GEAR", "tandem"), ("POD_GEAR", "pod")):
-        m = re.search(enum + r'\("' + k + r'",[^;]*?,\s*([\d.]+)\)[,;]', kind_src)
-        check(m and abs(float(m.group(1)) * 16 - G.KINDS[k]["t_y"]) < 1e-9, f"{enum} anchorY × 16 == geometry t_y")
+        m = re.search(enum + r'\("' + k + r'"((?:,\s*[^,()]+){14})(?:,\s*([\d.]+)\s*/\s*16\.0)?\)[,;]', kind_src)
+        args = [a.strip() for a in m.group(1).split(",")[1:]] if m else []
+        fwd = float(m.group(2)) if m and m.group(2) else 0.0
+        check(m and abs(float(args[-1]) * 16 - G.KINDS[k]["t_y"]) < 1e-9 and abs(fwd + G.KINDS[k]["anchor_z"]) < 1e-9,
+              f"{enum} anchorY × 16 == geometry t_y and anchorFwd × 16 == −anchor_z")
     # Java 与 Python 姿态逐值一致（编译纯 Java 的 LandingGearPose + WheelKind 跑一遍网格）
     check(java_pose_parity(G), "LandingGearPose.java == geometry.pose on a 6×6×4×3×3 grid (all bones incl. twist, bogie, lift + strut extension, |Δ| < 1e-9)")
     tun = (SRC / "vehicle/wheel/WheelTuning.java").read_text(encoding="utf-8")
@@ -141,13 +144,14 @@ def main():
         # 轮轴中心：串列 = 转向架铰点（两轮轴同高），侧边多轮 = 横梁中点（三根轮轴同高）
         wheel = "wheel" if k == "tail" else "bogie" if k == "tandem" else "lower" if k == "pod" else "wheel_r"
         cx = next(b["pivot"][0] for b in mdl.bones if b["name"] == wheel) if wheel.startswith("wheel") else 0.0
+        za = kk["anchor_z"]  # 铰点 / 物理挂点沿 z 的偏移（串列前移）
         worst = 0.0
         for frac in (0.0, kk["sag"], 0.4, G.MAX_VIS_COMP):
             x = frac * kk["travel"]
             p = G.pose(k, 1.0, 1.0, x, 0.0, 0.7)
-            hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
+            hub = G.world_point(mdl, wheel, [cx, hy, za], p)
             want = G.t_y(k) - (kk["travel"] - x) * G.PX
-            worst = max(worst, abs(hub[1] - want), abs(hub[2]))
+            worst = max(worst, abs(hub[1] - want), abs(hub[2] - za))
         check(worst < 1e-6, f"{k}: hub sits exactly (travel − x) below the anchor up to {G.MAX_VIS_COMP:.0%} compression (err {worst:.2e} px)")
         if G.ext_ok(k):
             # 支柱加长：轮心 = 挂点 − (ext + travel − x)（WheelVehicleSolver 的 root = anchor + strut·extension），收放途中沿折叠方向
@@ -155,14 +159,14 @@ def main():
             for e in (0.5, 1.0, 2.0, 3.0):
                 for x in (0.0, kk["sag"] * kk["travel"]):
                     p = G.pose(k, 1.0, 1.0, x, 0.0, 0.7, e)
-                    hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
-                    err = max(err, abs(hub[1] - (G.t_y(k) - (e + kk["travel"] - x) * G.PX)), abs(hub[2]))
+                    hub = G.world_point(mdl, wheel, [cx, hy, za], p)
+                    err = max(err, abs(hub[1] - (G.t_y(k) - (e + kk["travel"] - x) * G.PX)), abs(hub[2] - za))
                 for g in (0.0, 0.5):
                     p = G.pose(k, g, 1.0, 0.0, 0.0, 0.0, e)
-                    hub = G.world_point(mdl, "piston", [0.0, hy, 0.0], p)
+                    hub = G.world_point(mdl, "piston", [0.0, hy, za], p)
                     a = G.fold_angle(k, g)
                     L = kk["travel"] * G.PX - G.shrink_px(k, g) + e * G.PX
-                    err = max(err, abs(hub[1] - (G.t_y(k) - L * math.cos(a))), abs(hub[2] + L * math.sin(a)))
+                    err = max(err, abs(hub[1] - (G.t_y(k) - L * math.cos(a))), abs(hub[2] - za + L * math.sin(a)))
             check(err < 1e-6, f"{k}: extended strut puts the hub (ext + travel − x) below the anchor, also mid-fold (err {err:.2e} px)")
             sys.path.insert(0, str(ART))
             import animcheck as _A
@@ -173,14 +177,14 @@ def main():
             err = 0.0
             for g in (0.0, 0.2, 0.5, 0.8, 1.0):
                 p = G.pose(k, g, 1.0, 0.0, 0.0, 0.0)
-                hub = G.world_point(mdl, "lower" if kk["lift"] else "piston", [0.0, hy, 0.0], p)  # 轮轴中心（在支柱轴线上；半砖转 90° 时轮心会离轴）
+                hub = G.world_point(mdl, "lower" if kk["lift"] else "piston", [0.0, hy, za], p)  # 轮轴中心（在支柱轴线上；半砖转 90° 时轮心会离轴）
                 a = G.fold_angle(k, g)
                 ext = kk["travel"] * G.PX - G.shrink_px(k, g)
-                want = (G.t_y(k) - ext * math.cos(a), -ext * math.sin(a))
+                want = (G.t_y(k) - ext * math.cos(a), za - ext * math.sin(a))
                 err = max(err, abs(hub[1] - want[0]), abs(hub[2] - want[1]))
             check(err < 1e-6, f"{k}: in-transit hub = fold angle + shrink used by the physics (err {err:.2e} px)")
             p = G.pose(k, 0.0, 0.0, 0.0, 0.0, 0.0)
-            hub = G.world_point(mdl, wheel, [cx, hy, 0.0], p)
+            hub = G.world_point(mdl, wheel, [cx, hy, za], p)
             if kk["heavy"]:
                 # 重型：收好后整套在自带短舱里（串列另核对转向架水平、向前收）
                 sys.path.insert(0, str(ART))
@@ -188,11 +192,12 @@ def main():
                 probs = _A.stow_check(k, 0.0)
                 check(not probs, f"{k}: stowed gear inside its own nacelle z {kk['nacelle']} " + "; ".join(probs))
                 if k == "tandem":
-                    a = G.world_point(mdl, "wheel_1", [0.0, hy, -kk["wheel_z"]], p)
-                    b2 = G.world_point(mdl, "wheel_2", [0.0, hy, kk["wheel_z"]], p)
+                    wx, wz = kk["wheel_x"], kk["wheel_z"]
+                    a = G.world_point(mdl, "wheel_2", [wx, hy, za - wz], p)  # 前右轮
+                    b2 = G.world_point(mdl, "wheel_4", [wx, hy, za + wz], p)  # 后右轮
                     check(abs(a[1] - b2[1]) < 1e-6 and a[2] < b2[2] < 0, f"{k}: stowed bogie level, folded forward (axles y {a[1]:.2f}/{b2[1]:.2f})")
-                    lvl = max(abs(G.world_point(mdl, "wheel_1", [0.0, hy, -kk["wheel_z"]], G.pose(k, g, 1, 0, 0, 0))[1]
-                                  - G.world_point(mdl, "wheel_2", [0.0, hy, kk["wheel_z"]], G.pose(k, g, 1, 0, 0, 0))[1]) for g in (0.2, 0.5, 0.8))
+                    lvl = max(abs(G.world_point(mdl, "wheel_2", [wx, hy, za - wz], G.pose(k, g, 1, 0, 0, 0))[1]
+                                  - G.world_point(mdl, "wheel_4", [wx, hy, za + wz], G.pose(k, g, 1, 0, 0, 0))[1]) for g in (0.2, 0.5, 0.8))
                     check(lvl < 1e-6, f"{k}: bogie stays level through the fold (Δy {lvl:.1e} px)")
                 else:
                     check(abs(hub[2]) < 1e-6 and hub[1] - rpx * 1.083 >= G.INSET + 0.5 - 1e-6,
@@ -235,8 +240,8 @@ def main():
             err = 0.0
             for g in (0.0, 0.25, 0.5, 0.75, 1.0):
                 p = G.pose(k, g, 1.0, 0.0, 0.0, 0.0)
-                rod_tip = G.world_point(mdl, "actuator_rod", [0.0, kk["act_y"] - lmin, pz], p)
-                lever = G.world_point(mdl, "leg", [0.0, G.t_y(k), -kk["fold"] * kk["lever"]], p)
+                rod_tip = G.world_point(mdl, "actuator_rod", [0.0, kk["act_y"] - lmin, pz + za], p)
+                lever = G.world_point(mdl, "leg", [0.0, G.t_y(k), za - kk["fold"] * kk["lever"]], p)
                 err = max(err, math.dist(rod_tip, lever))
             check(err < 1e-6, f"{k}: actuator rod end stays on the lever tip through the fold (err {err:.2e} px)")
         # 舱门：主轮向下外翻、前轮向上内翻

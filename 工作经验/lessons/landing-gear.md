@@ -24,7 +24,7 @@
 - 撑杆用骨骼 Y 缩放：FK/animcheck/网页都要支持 scale；缩到 1e-4 的骨骼按"不存在"查穿模。
 - 收起占位靠时序保证（先缩回再折叠，`StrutExtender`），不靠模型；前轮舱门内翻会扫到耳轴下 >2.3 px 粗的件。
 
-- 重型：长转向架一格放不下→自带短舱，转向架反转保持水平。刹车门槛按 v² 估。
+- 重型：转向架反转保持水平；收起时与支柱平行，单排居中轮必撞支柱→2×2 夹着支柱。检查器别整体放行"轮 × 梁"，轮子只许碰轴。
 
 ## 下次如何验证
 `python tools/ai/test_landing_gear_sim.py --verbose`、`python tools/ai/test_landing_gear_assets.py`、`python art/landing_gear/build.py --check`；游戏内按任务卡第 4 段游戏检查项（双端同 jar、专用服）。
