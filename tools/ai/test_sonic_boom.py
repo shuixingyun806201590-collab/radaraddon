@@ -10,6 +10,10 @@ Compiles the real SonicBoomTrack (no game types) and flies scripted paths past a
 - accelerating through Mach 1 while flying away from the listener: no boom (the old rule boomed);
 - a missile passing at Mach 2.5 cracks; loudness falls with distance and rises with size; vapour only near Mach 1.
 Static checks cover the client wiring and the removal of the server afterburner boom.
+
+SB-02 (user 10-27: no boom ever heard): game-scale Mach 1 = 100 m/s; a craft whose vapour cloud shows booms (barrier, once per
+6 s, heard after distance / c capped at 3 s, the cone boom of that pass then quiet); a supersonic pass whose client positions
+miss updates (stall, then double step) still booms once (the old all-seven-samples-supersonic rule gave none).
 """
 import math
 import pathlib
@@ -63,6 +67,20 @@ public class BoomHarness {
       SonicBoomTrack.loudness(1.4,15,100),SonicBoomTrack.loudness(1.4,15,1000),SonicBoomTrack.loudness(1.4,60,1000),SonicBoomTrack.loudness(0.95,15,100));
     System.out.printf("VAP_085 %.2f%nVAP_099 %.2f%nVAP_120 %.2f%nVAP_HIGH %.2f%nVAP_DRY %.2f%n",
       SonicBoomTrack.vapour(0.85,1,0),SonicBoomTrack.vapour(0.99,1,0),SonicBoomTrack.vapour(1.2,1,0),SonicBoomTrack.vapour(0.99,1,4000),SonicBoomTrack.vapour(0.99,0.55,0));
+    // SB-02: game Mach 1 = 100 m/s. Jittery client positions: every 4th update missed (stall), the next one catches up.
+    double g=100, gv=1.3*g;
+    var jit=fly(t->{ int n=(int)Math.round(t*20); int seen=(n%4==3)?n-1:n; return new double[]{-2000+gv*seen/20.0,60,0}; },0,40,obs,g,15);
+    System.out.println("JITTER_N "+jit.size());
+    SonicBoomTrack sp=new SonicBoomTrack(); for(int n=0;n<40;n++){ int seen=(n%4==3)?n-1:n; sp.add(n/20.0,gv*seen/20.0,60,0); }
+    System.out.printf("JITTER_SPEED %.1f%n",sp.speed());
+    // barrier: rising edge once, 6 s gap, again after the gap; delay distance / c capped at 3 s
+    SonicBoomTrack b=new SonicBoomTrack(); int edges=0; for(int n=0;n<200;n++){ double t=n/20.0; boolean on=(n>=10&&n<30)||(n>=40&&n<60)||(n>=170&&n<190); if(b.barrier(t,on))edges++; }
+    System.out.println("BARRIER_N "+edges);
+    System.out.printf("DELAY_150 %.2f%nDELAY_900 %.2f%n",SonicBoomTrack.barrierDelay(150,g),SonicBoomTrack.barrierDelay(900,g));
+    // quiet window: a cone boom of the same pass after a barrier boom is skipped; the next pass is heard
+    SonicBoomTrack q=new SonicBoomTrack(); q.length=15; q.quietUntil=1e9; int quiet=0, prev2=0;
+    for(int n=0;n<=480;n++){ double t=n/20.0; q.add(t,-2000+gv*t,60,0); if(q.boom(0,0,0,(n-1)/20.0,t,g)!=null)quiet++; }
+    System.out.println("QUIET_N "+quiet);
   }
 }
 """
@@ -121,12 +139,24 @@ def main():
           "loudness falls with distance, rises with body size, zero when subsonic")
     check(val("VAP_085") == 0 and val("VAP_120") == 0 and val("VAP_099") > 0.9 and val("VAP_HIGH") < val("VAP_099") and val("VAP_DRY") < val("VAP_099"),
           "vapour cone only near Mach 1, thinner high up and in dry air")
+    check(val("JITTER_N") == 1, "Mach 1.3 pass with every 4th client update missed still booms once (path speed over the window)")
+    check(abs(val("JITTER_SPEED") - 130) < 15, "recent speed (median of 5 steps) rides through a missed update (cloud does not flicker)")
+    check(val("BARRIER_N") == 2, "vapour onset booms once, not again within 6 s, again on a later onset")
+    check(abs(val("DELAY_150") - 1.5) < 1e-9 and abs(val("DELAY_900") - 3.0) < 1e-9, "vapour boom heard after distance / c, at most 3 s")
+    check(val("QUIET_N") == 0, "a cone boom of the same pass is quiet after a vapour-onset boom")
     rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
     cl = rd("client/SonicBoomClient.java")
     check("if (id != rideId) listen(" in cl, "the pilot of a craft does not hear its own boom")
     check("rounds(mc.level, cam, now, from)" in cl and "RadarAddonMod.MOD_ID.equals(key.getNamespace())" in cl, "this mod's supersonic rounds boom too")
     check("WARIUM_SHOCK_RING" not in cl, "no explosion-style shock ring at the nose (a shock is invisible)")
-    check("tail.dueTick = tick + SonicBoomTrack.crackGapTicks(t.length)" in cl, "double crack (N-wave head and tail shock)")
+    check("queue(tick + SonicBoomTrack.crackGapTicks(t.length)" in cl, "double crack (N-wave head and tail shock)")
+    check("DEFAULT_SOUND_MPS = 100.0" in cl, "game-scale speed of sound 100 m/s (user 10-27)")
+    check("if (t.barrier(now, cloud > 0)) barrier(level, t, id == rideId, cam, pos, now);" in cl, "every craft showing the vapour cloud booms, the pilot included")
+    check("ChaseableMunitions.isChaseable(e)" in cl, "rounds: missiles/rockets/guided shells/bombs only, no bullets")
+    check("double now = tick / 20.0" in cl and "getTickPositionInWorld(ship)" in cl, "tick clock with the ship's tick transform for speed")
+    check("catch (Throwable ignored)" not in cl and "[SonicBoom] client tick failed" in cl, "a failing tick is logged, not swallowed")
+    check("rateOk()" in cl, "new booms rate-capped")
+    check("SoundSource.BLOCKS" in cl and "SoundSource.WEATHER" not in cl, "booms on the explosions' volume slider, not weather (rain)")
     check(not (SRC / "ai/AiSonicBoom.java").exists() and "AiSonicBoom" not in rd("ai/FighterAirPilot.java"),
           "server boom on afterburner light-up removed (AI hulls are VS craft and boom through the client like any other)")
     check(not (ROOT / "src/main/java/com/yourname/radaraddon/client/SonicBoomCommands.java").exists(), "/sonicboom tuning knob removed (10-25 cleanup); the default speed of sound stays")

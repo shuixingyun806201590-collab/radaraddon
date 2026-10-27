@@ -6,7 +6,7 @@
 
 ## 高频定位
 - `Create SRG render final newBlockEntity` → [构建入口](lessons/create-srg-render-build.md)；编译过，游戏待验。
-- [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)
+- [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)；`观战抽搐 音爆不响` → [VS帧时序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)
 - 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；`支线战区炸不掉` → [战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机` → [互不删怪](lessons/taov-campaign-separation.md)；`核弹锁节点` → [3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)。
@@ -45,4 +45,3 @@
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
 - `打船不破坏 低伤害 船坞坐标 copycat` → [船坐标破坏](lessons/destruction-ship-coords.md)/[船体破坏](lessons/vs-weapon-damage.md)
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。
-- `对地机编队 僚机 集结 SEPARATE抖` → [编队](lessons/ga-formation.md)；`舰船 侧舷 舵机pivot 舰队 寻路` → [舰船AI](lessons/ship-ai.md)/[寻路](lessons/ship-nav.md)
