@@ -78,13 +78,13 @@ footer { margin-top: 14px; }
       <span class="label">尾钩与钢索</span>
       <div class="row">
         <button class="btn primary" id="hookBtn">放下尾钩</button>
-        <button class="btn" id="passBtn" aria-pressed="false">飞机滑过钢索</button>
+        <button class="btn" id="passBtn" aria-pressed="false">着舰演示</button>
       </div>
       <div class="field"><label for="runout">拉出长度</label><input type="range" id="runout" min="0" max="3" value="1"><output id="runoutOut"></output></div>
       <span class="label">菲涅尔透镜</span>
       <div class="field"><label for="glideErr">偏离下滑道</label><input type="range" id="glideErr" min="-1.5" max="1.5" step="0.05" value="0"><output id="glideOut"></output></div>
       <div class="row"><button class="btn" id="foulBtn" aria-pressed="false">甲板未就绪</button></div>
-      <p class="note">滑轮座（阻拦机）整块、顶面与甲板齐平：两个面对面放、相距 8–64 格就是一根索，钢索从导缆器辊子上伸出，架在每 2.5 m 一个的黄色弓形支架上，离甲板 0.1 m。尾钩装在机腹：铰点在方块底面下 1 px，钩臂 1–4 m（空手右键换），红石或机载 HUD 尾钩键（-）放下；钩头最低点就是物理判钩、贴甲板、回弹用的那一点。钩尖扫过钢索的竖直面、低于索高 3 cm 内、相对速度 ≥ 10 m/s 才算钩住，钢索变成 A→钩尖→B 的 V 字。透镜朝向来机：琥珀色光球对齐绿色基准灯 = 在下滑道上，偏高光球往上、偏低往下、最下两格红色 = 太低；甲板上有索没就绪时两侧红色复飞灯闪。</p>
+      <p class="note">滑轮座（阻拦机）整块、顶面与甲板齐平：两个面对面放、相距 8–64 格就是一根索，钢索从导缆器辊子上伸出，架在每 2.5 m 一个的黄色弓形支架上，离甲板 0.1 m。尾钩只有铰座（安装板 + 双耳片 + 铰销），装在机腹下面一格、吊在上方机身上，没有碰撞箱；钩臂 1–4 m（空手右键换），红石或机载 HUD 尾钩键（-）放下，停住后阻拦机判定可以脱钩（回拉走完、飞机不再往前顶），钢索掉出、尾钩自动收起；钩头最低点就是物理判钩、贴甲板、回弹用的那一点。钩尖扫过钢索的竖直面、低于索高 3 cm 内、相对速度 ≥ 10 m/s 才算钩住，钢索变成 A→钩尖→B 的 V 字。透镜朝向来机：琥珀色光球对齐绿色基准灯 = 在下滑道上，偏高光球往上、偏低往下、最下两格红色 = 太低；甲板上有索没就绪时两侧红色复飞灯闪。</p>
       <div class="hudmock" id="hudmock" aria-label="机载雷达 HUD 尾钩钮示意"></div>
     </section>
 
@@ -128,6 +128,7 @@ const G = 9.81, CMD_G = 3.85, AIM = 0.98;
 const maxSpeed = L => Math.sqrt(2 * CMD_G * G * L * AIM);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const D2R = Math.PI / 180;
+const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
 // ---------- 贴图 ----------
 const img = new Image();
@@ -211,9 +212,10 @@ function contactAngle(piv, L, deckY) {
   for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (hookTip(piv, L, m).y > deckY) lo = m; else hi = m; }
   return lo;
 }
-// 钩臂 + 钩头（渲染器同式：平移到铰点 → 绕 X 转臂角，臂段 partial 放在 (−0.5, −0.5, i)）
+// 钩臂根部 + 臂段 + 钩头（渲染器同式：平移到铰点 → 绕 X 转臂角，partial 放在 (−0.5, −0.5, i)）
 function hookArm(L) {
   const g = new THREE.Group();
+  const r = blockModel("tailhook_root"); r.position.set(-0.5, -0.5, 0); g.add(r);
   for (let i = 0; i < L; i++) { const s = blockModel("tailhook_arm"); s.position.set(-0.5, -0.5, i); g.add(s); }
   const h = blockModel("tailhook_head"); h.position.set(-0.5, -0.5, L); g.add(h);
   return g;
@@ -303,20 +305,21 @@ for (let x = -9; x <= 8; x++) for (let z = -7; z <= 9; z++) {
 }
 const mWire = wireRig(modelRoot, -6, 6, 0.5, 1);
 const mLens = lens(modelRoot, -9, 1, -3);
-// 机尾段：几块机身 + 尾钩方块（朝北 = 机头），整体可沿 −Z 滑过钢索
+// 机尾段：一排机身方块（机腹 y = TAIL_Y + 1），尾钩铰座吊在机腹下面一格（朝北 = 机头），整体可沿 −Z 滑过钢索
 const tail = new THREE.Group(); modelRoot.add(tail);
-const TAIL_Y = 2.3, HOOK_Z = 3, ARM_L = 2;
+const TAIL_Y = 1.6, HOOK_Z = 3, ARM_L = 2;
 tail.add(placed("tailhook", 0, TAIL_Y, HOOK_Z, 0));
-[1, 2, 4, 5, 6].forEach(z => box(tail, 1, 1, 1, 0.5, TAIL_Y + 0.5, z + 0.5, matHull));
-box(tail, 0.12, 1.6, 2.2, 0.5, TAIL_Y + 1.8, 5.8, matHull);
-const mPivot = new THREE.Vector3(0.5, TAIL_Y - K.pivotBelow, HOOK_Z + 0.5 - K.pivotFwd);
+[1, 2, 3, 4, 5, 6].forEach(z => box(tail, 1, 1, 1, 0.5, TAIL_Y + 1.5, z + 0.5, matHull));
+box(tail, 0.12, 1.6, 2.2, 0.5, TAIL_Y + 2.8, 5.8, matHull);
+const mPivot = new THREE.Vector3(0.5, TAIL_Y + K.pivotY, HOOK_Z + 0.5 - K.pivotFwd);
 const mArm = hookArm(ARM_L); mArm.position.copy(mPivot); tail.add(mArm);
 let hookDown = false, theta = 0, passing = false, passT = 0, engagedM = false;
+let cycleU = 0, cycleHook = false, released = -1, dropV = null;
 const runIn = document.getElementById("runout"), runOut = document.getElementById("runoutOut");
 const glideIn = document.getElementById("glideErr"), glideOut = document.getElementById("glideOut"), hudmock = document.getElementById("hudmock");
 let foul = false;
 document.getElementById("hookBtn").onclick = e => { hookDown = !hookDown; e.target.textContent = hookDown ? "收起尾钩" : "放下尾钩"; };
-document.getElementById("passBtn").onclick = e => { passing = !passing; passT = 0; e.target.setAttribute("aria-pressed", String(passing)); };
+document.getElementById("passBtn").onclick = e => { passing = !passing; passT = 0; cycleU = 3; e.target.setAttribute("aria-pressed", String(passing)); };
 document.getElementById("foulBtn").onclick = e => { foul = !foul; e.target.setAttribute("aria-pressed", String(foul)); };
 
 // ---------- 拦阻回放页：甲板本地坐标（甲板顶 y 0，宽 30 m，飞机从 +Z 往 −Z） ----------
@@ -336,13 +339,13 @@ function buildReplayScene(rep) {
   if (!aircraft) {
     aircraft = new THREE.Group();
     box(aircraft, 1.8, 1.9, 11.5, 0, -0.05, -2.25, matHull);         // 机身（机腹 = 质心下 1 m）
-    box(aircraft, 1.2, 1.2, 6, 0, 0.3, 6.5, matHull);                 // 尾段（机腹抬到尾钩方块）
+    box(aircraft, 1.2, 1.1125, 6, 0, 0.34375, 6.5, matHull);          // 尾段：机腹 = 尾钩铰座方块顶面
     box(aircraft, 1.2, 0.9, 2.2, 0, 0.2, -9.1, matDark);              // 机头
     box(aircraft, 13, 0.18, 4.0, 0, -0.2, 1.2, matHull);              // 主翼
     box(aircraft, 6, 0.15, 2, 0, 0.5, 8.4, matHull);                  // 平尾
     box(aircraft, 0.2, 2.4, 2.2, -0.6, 1.9, 7.6, matHull); box(aircraft, 0.2, 2.4, 2.2, 0.6, 1.9, 7.6, matHull);
     box(aircraft, 1.0, 0.5, 2.5, 0, 1.0, -5.4, new THREE.MeshLambertMaterial({ color: 0x3a6a8f, transparent: true, opacity: 0.8 }));
-    const hb = blockModel("tailhook"); hb.position.set(R_PIVOT.x - 0.5, R_PIVOT.y + K.pivotBelow, R_PIVOT.z + K.pivotFwd - 0.5); aircraft.add(hb);
+    const hb = blockModel("tailhook"); hb.position.set(R_PIVOT.x - 0.5, R_PIVOT.y - K.pivotY, R_PIVOT.z + K.pivotFwd - 0.5); aircraft.add(hb);
     rArm = hookArm(2); rArm.position.copy(R_PIVOT); aircraft.add(rArm);
     aircraft.userData.gear = [[0, -6], [-2, 1], [2, 1]].map(([x, z]) => {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 16), matTyre); w.rotation.z = Math.PI / 2;
@@ -359,15 +362,16 @@ function buildReplayScene(rep) {
 }
 
 // ---------- 回放数据 ----------
-const ORDER = ["center", "sea", "offset", "heavy", "thrust", "skip", "bolter", "foul", "overspeed", "land"];
-const NAMES = { center: "正中着舰", sea: "航行 + 纵横摇", offset: "偏中线 4 m + 偏航 3°", heavy: "重载 30 t", thrust: "钩住后满推力",
+const ORDER = ["center", "sea", "offset", "heavy", "thrust", "thrustHold", "skip", "bolter", "foul", "overspeed", "land"];
+const NAMES = { center: "正中着舰", sea: "航行 + 纵横摇", offset: "偏中线 4 m + 偏航 3°", heavy: "重载 30 t", thrust: "满推力，停住 3 s 后收油门", thrustHold: "一直顶满推力",
   skip: "硬着舰跳索", bolter: "拉平飘过（BOLTER）", foul: "甲板未就绪", overspeed: "超速崩断", land: "陆上阻拦索", foulFirst: "甲板未就绪（第一架）" };
 const NOTES = {
-  center: "20 t、相对甲板 65 m/s、下沉 2.5 m/s 正中着舰：钩尖扫过 1 号索的竖直面就算钩住。阻拦机按剩余拉出距离闭环算需要的减速度（AAG 的思路），拉出 59.6 m 停住，质心峰值 3.85 g；停住后回拉约 0.4 m 松钩，索按 6 m/s 收回。",
+  center: "20 t、相对甲板 65 m/s、下沉 2.5 m/s 正中着舰：钩尖扫过 1 号索的竖直面就算钩住。阻拦机按剩余拉出距离闭环算需要的减速度（AAG 的思路），拉出 59.6 m 停住，质心峰值 3.85 g。停住后回拉约 0.3 m；阻拦机检测到回拉走完、飞机不再往前顶，1.8 s 时松索，钢索从钩里掉出，尾钩自动收起（约 1 s），钢索边退边升回原位（6 m/s）。",
   sea: "航母 15 m/s 迎风航行 + 纵摇 ±2° + 横摇 ±3°：钩住 2 号索，停在 58.9 m、离中线 0.28 m。全部按相对甲板计算。",
   offset: "偏中线 4 m + 偏航 3°：V 字两段不等长，钢索合力的横向分量始终指向中线；停住时离中线 3.4 m、偏航 0.07°，不打转、不出甲板。",
   heavy: "30 t、70 m/s、拉出 80 m 档：峰值 3.3 g，停在 78.5 m。",
-  thrust: "钩住那一刻推满油门（0.6 倍机重，防 BOLTER 的标准动作）：阻拦机用扰动观测器把推力一起吸收，仍停在 61 m；尾钩载荷 4.4 g = 减速 3.85 g + 推力。",
+  thrust: "钩住那一刻推满油门（0.6 倍机重，防 BOLTER 的标准动作）：阻拦机用扰动观测器把推力一起吸收，仍停在 61 m；尾钩载荷 4.4 g = 减速 3.85 g + 推力。停住后还顶着油门，阻拦机就一直拉住不松；停住 3 s 后收油门，0.7 s 后自动脱钩、收钩。",
+  thrustHold: "停住后一直顶满油门不收：阻拦机一直拉住，保持到上限 10 s 才松索（不会无限挂着），飞机随即往前冲——游戏里应在停住后收油门。",
   skip: "硬着舰（下沉 4 m/s）：钩头砸甲板后回弹 0.14 m，从 1 号索上面越过（HIGH），钩住 2 号索。",
   bolter: "拉平飘过：钩尖离甲板约 1 m 飞过全部四根索，没钩住，报 BOLTER（原因：钩头太高），HUD 的尾钩钮闪 BOLT。",
   foul: "甲板未就绪：第一架松脱后 1 号索还在收回，第二架马上着舰，越过收回中的 1 号索不判钩（FOUL），钩住 2 号索。此时透镜复飞灯在闪。",
@@ -443,8 +447,8 @@ function setTab(replay) {
   if (replay) { if (!rep) loadScenario(scenSel.value || Object.keys(DATA.replays)[0]); cam.onchange(); }
   else {   // 窄屏（竖长视口）把镜头拉远，整根索都在画面里
     const k = Math.max(1, 1.25 * view.clientHeight / Math.max(1, view.clientWidth));
-    controls.target.set(-0.5, 1.2, 1.5);
-    camera.position.set(-0.5 + 7.5 * k, 1.2 + 4.3 * k, 1.5 + 7.5 * k);
+    controls.target.set(-0.5, 1.2, -0.5);
+    camera.position.set(-0.5 + 8 * k, 1.2 + 4.6 * k, -0.5 + 8 * k);
   }
 }
 tabM.onclick = () => setTab(false); tabR.onclick = () => setTab(true);
@@ -466,28 +470,46 @@ function frame(now) {
   if (modelRoot.visible) {
     const L = K.runouts[+runIn.value];
     runOut.textContent = `${L} m`;
-    // 机尾段滑过钢索：z 从 +3 到 −6 循环；尾钩放下时钩尖越过索面即钩住，V 字顶点跟钩尖
+    // 机尾段着舰演示（一轮 3 个单位）：放着钩 → 钩住 → 拉停 → 回拉 → 阻拦机判定脱钩、钢索掉出 → 尾钩自动收起 → 钢索收回；
+    // 收着钩 → 直接滑过去（不判钩）。示意动画，真实时间和力看"拦阻回放"
     if (passing && !reduced) passT += dt * 0.35; else if (!passing) passT = 0;
-    const off = passing ? 3 - (passT % 1) * 9 : 0;
+    const u = passing ? passT % 3 : 0;
+    if (u < cycleU) { cycleHook = hookDown; engagedM = false; released = -1; dropV = null; }
+    cycleU = u;
+    let off = 0, stage = "";
+    if (passing && cycleHook) {
+      const k = Math.min(1, u);
+      off = u < 1 ? 1 - 7.5 * (1 - (1 - k) * (1 - k)) : u < 1.3 ? -6.5 + 0.3 * ease((u - 1) / 0.3) : -6.2;
+      stage = u < 1 ? (engagedM ? "拉出中" : "进场") : u < 1.3 ? "停住 · 回拉" : "已脱钩 · 尾钩自动收起 · 钢索收回";
+    } else if (passing) {
+      off = Math.max(-8, 1 - 9 * u);
+      stage = "尾钩收着：滑过钢索不判钩";
+    }
     tail.position.z = off;
     const piv = mPivot.clone().add(new THREE.Vector3(0, 0, off));
     const contact = contactAngle(piv, ARM_L, 1 + 0.0);
-    const want = hookDown ? Math.min(K.hookMaxDeg * D2R, contact) : 0;
-    theta += Math.sign(want - theta) * Math.min(Math.abs(want - theta), dt * 1.5);
+    const autoUp = passing && cycleHook && u >= 1.3;
+    const down = passing ? cycleHook && !autoUp : hookDown;
+    const want = down ? Math.min(K.hookMaxDeg * D2R, contact) : 0;
+    theta += Math.sign(want - theta) * Math.min(Math.abs(want - theta), dt * (down ? 1.5 : 0.7));
     theta = Math.min(theta, contact);
     mArm.rotation.x = theta;
     const tip = hookTip(piv, ARM_L, theta);
-    if (!passing || off > 2.9) engagedM = false;
-    if (passing && hookDown && tip.y - 1 <= K.wireH + 0.03 && tip.z < mWire.z) engagedM = true;
-    mWire.set(engagedM ? tip : null, false);
+    if (passing && cycleHook && u < 1 && !engagedM && tip.y - 1 <= K.wireH + 0.03 && tip.z < mWire.z) engagedM = true;
+    if (engagedM && autoUp && released < 0) { released = u; dropV = tip.clone(); }
+    if (engagedM && released < 0) mWire.set(tip, false);
+    else if (dropV && u < 2.3) {
+      const f = ease((u - released) / (2.3 - released)), line = new THREE.Vector3(dropV.x, mWire.wy, mWire.z);
+      mWire.set(dropV.clone().lerp(line, f), false);
+    } else mWire.set(null, false);
     const err = +glideIn.value;
     glideOut.textContent = (err > 0 ? "+" : "") + err.toFixed(2) + "°";
     const c = Math.floor(LZ.cells / 2) + Math.round(err / K.cellDeg);
     mLens.setCell(c >= LZ.cells ? -1 : Math.max(0, c));
     mLens.setFoul(foul, clock);
-    hudChips(engagedM ? "TRAP" : "HOOK", true);
+    hudChips(engagedM && released < 0 ? "TRAP" : "HOOK", true);
     const cellTxt = c >= LZ.cells ? "光球出上沿（太高）" : c < LZ.red ? "红球（太低）" : c === Math.floor(LZ.cells / 2) ? "光球对齐基准灯" : c > Math.floor(LZ.cells / 2) ? "光球偏高" : "光球偏低";
-    hud.innerHTML = `<b>AG-1</b> 跨距 12 格（示意）· 拉出 ${L} m · 最大接索 ${maxSpeed(L).toFixed(1)} m/s<br>尾钩 ${hookDown ? "放下" : "收起"} · 臂角 ${(theta / D2R).toFixed(1)}° · 钩尖离甲板 ${(tip.y - 1).toFixed(2)} m${engagedM ? " · <b>钩住</b>" : ""}<br>透镜 ${cellTxt}${foul ? " · 复飞灯闪" : ""}`;
+    hud.innerHTML = `<b>AG-1</b> 跨距 12 格（示意）· 拉出 ${L} m · 最大接索 ${maxSpeed(L).toFixed(1)} m/s<br>尾钩 ${down ? "放下" : "收起"} · 臂角 ${(theta / D2R).toFixed(1)}° · 钩尖离甲板 ${(tip.y - 1).toFixed(2)} m${stage ? " · <b>" + stage + "</b>" : ""}<br>透镜 ${cellTxt}${foul ? " · 复飞灯闪" : ""}`;
   } else if (rep) {
     if (playing) { tNow += dt * parseFloat(rate.value); if (tNow > t1 + 1) tNow = t0; }
     scrub.value = Math.round(1000 * (Math.min(tNow, t1) - t0) / (t1 - t0));

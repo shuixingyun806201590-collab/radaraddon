@@ -24,17 +24,23 @@ import net.minecraft.world.phys.Vec3;
  * 尾钩方块实体（AG-1，新 ID {@code radaraddon:tailhook}）。顶层类。
  * <p>
  * 服务端每 tick：把尾钩（铰点 / 朝后 / 朝下 / 臂长 / 放下与否）放进飞机的车轮 inducer（{@link VsWheelInducer#putHook}，没有车轮的飞机也挂），
- * 读回物理线程的臂角、钩住与否、事件（BOLTER 提示飞行员），同步给客户端画钩臂与 HUD。钩住时飞机保持唤醒。
+ * 读回物理线程的臂角、钩住与否、事件（BOLTER 提示飞行员；CLEAR = 阻拦机判定脱钩、钢索掉出 → 自动收钩：HUD 手柄由 inducer 清掉，
+ * 红石放下在这里锁住直到红石断开一次），同步给客户端画钩臂与 HUD。钩住、放下、收回途中飞机保持唤醒；物理线程不推进时
+ * （飞机被冻结）收钩动画由主线程按液压速度接着走。
  * 新 NBT：{@code HookArm}（臂长 m）；其余为客户端同步字段。
  */
 public class TailhookBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
 	private static final double PILOT_RADIUS = 32.0;
+	/** 物理线程这么久没更新臂角就算停了（飞机被冻结 / 静态），收钩动画由主线程接着走。 */
+	private static final long PHYS_STALE_NANOS = 300_000_000L;
 
 	private int armLen = ArrestTuning.DEFAULT_ARM;
 	// ---- 服务端 ----
 	@Nullable
 	private VsWheelInducer bound;
 	private float sentTheta = -1;
+	/** 自动收钩后红石仍是高电平：锁住不放下，红石断开一次再接通才放下。 */
+	private boolean redstoneHeldUp;
 	// ---- 同步 ----
 	private boolean lowered, engaged;
 	private float theta, tipHeight = Float.NaN;
@@ -83,6 +89,7 @@ public class TailhookBlockEntity extends SmartBlockEntity implements IHaveGoggle
 		if (!VsPhysics.isLiveLevel(level)) return;
 		Object ship = VsPhysics.shipAt(level, worldPosition);
 		boolean signal = level.hasNeighborSignal(worldPosition);
+		if (!signal) redstoneHeldUp = false;
 		if (ship == null) {
 			unbind();
 			syncIf(signal, signal ? (float) Math.toRadians(ArrestTuning.HOOK_MAX_DEG) : 0f, false, Float.NaN);
@@ -93,20 +100,26 @@ public class TailhookBlockEntity extends SmartBlockEntity implements IHaveGoggle
 		if (ind != bound) unbind();
 		bound = ind;
 		long key = worldPosition.asLong();
-		boolean low = signal || ind.hudHookDown();
+		boolean low = (signal && !redstoneHeldUp) || ind.hudHookDown();
 		ind.putHook(new TailhookSpec(key, pivotShip(), aftShip(), downShip(), armLen, low, CatapultHookIndex.worldKey(level)));
 		double[] st = ind.hookState(key);
 		boolean eng = st != null && st[2] > 0;
-		float th = st == null ? theta : (float) st[0];
+		boolean fresh = st != null && st.length > 3 && System.nanoTime() - (long) st[3] < PHYS_STALE_NANOS;
+		// 物理线程停了：收钩照液压速度走（放下不动——没有物理就不知道甲板在哪，免得钩子穿进甲板）
+		float th = fresh ? (float) st[0] : low ? theta : Math.max(0f, theta - (float) (ArrestTuning.HOOK_RETRACT_RATE / 20.0));
 		float tipH = st == null ? Float.NaN : (float) st[1];
 		String ev = ind.pollHookEvent(key);
 		if (ev != null) {
 			lastEvent = ev;
 			eventTick = level.getGameTime();
-			if (ev.startsWith("BOLTER")) notifyPilot(ev);
+			if (ev.startsWith("BOLTER")) notifyPilot(boltMessage(ev));
+			if ("CLEAR".equals(ev)) {
+				if (signal) redstoneHeldUp = true;
+				notifyPilot(Component.translatable("radaraddon.arrest.clear"));
+			}
 			sentTheta = -1;
 		}
-		if (eng || low) VsPhysics.wake(ship);
+		if (eng || low || th > 1e-3f) VsPhysics.wake(ship);
 		syncIf(low, th, eng, tipH);
 	}
 
@@ -121,10 +134,13 @@ public class TailhookBlockEntity extends SmartBlockEntity implements IHaveGoggle
 		sendData();
 	}
 
-	private void notifyPilot(String ev) {
+	private static Component boltMessage(String ev) {
 		String reason = ev.length() > 7 ? ev.substring(7).toLowerCase(Locale.ROOT) : "";
-		Component msg = Component.translatable("radaraddon.arrest.bolter",
+		return Component.translatable("radaraddon.arrest.bolter",
 				Component.translatable("radaraddon.arrest.reason." + (reason.isEmpty() ? "high" : reason)));
+	}
+
+	private void notifyPilot(Component msg) {
 		Vec3 c = Vec3.atCenterOf(worldPosition);
 		Object ship = VsPhysics.shipAt(level, worldPosition);
 		if (ship != null) {
@@ -144,10 +160,10 @@ public class TailhookBlockEntity extends SmartBlockEntity implements IHaveGoggle
 		player.displayClientMessage(Component.translatable("radaraddon.arrest.arm_set", armLen, fmt(reach())), true);
 	}
 
-	/** 放下到最大角时钩尖在铰点下多深 m（臂垂直分量 + 钩头）。 */
+	/** 放下到最大角时钩尖在机腹（铰座安装面 = 方块顶面）下多深 m（铰座 + 臂垂直分量 + 钩头）。 */
 	public double reach() {
 		double m = Math.toRadians(ArrestTuning.HOOK_MAX_DEG);
-		return (armLen + ArrestTuning.HEAD_EXT) * Math.sin(m) + ArrestTuning.HEAD_DROP * Math.cos(m) + ArrestTuning.PIVOT_BELOW;
+		return (1.0 - ArrestTuning.PIVOT_Y) + (armLen + ArrestTuning.HEAD_EXT) * Math.sin(m) + ArrestTuning.HEAD_DROP * Math.cos(m);
 	}
 
 	private void unbind() {

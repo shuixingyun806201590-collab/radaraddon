@@ -23,6 +23,11 @@ public final class RadarPartialModels {
     public static final PartialModel EMALS_SHUTTLE = new PartialModel(EMALS_SHUTTLE_RL);
 
     /** AG-1：尾钩钩臂（1 m 一段，臂长几米画几段）与钩头，由 art/arrest/build.py 生成。 */
+    public static final ResourceLocation TAILHOOK_ROOT_RL =
+            new ResourceLocation("radaraddon", "block/tailhook_root");
+
+    public static final PartialModel TAILHOOK_ROOT = new PartialModel(TAILHOOK_ROOT_RL);
+
     public static final ResourceLocation TAILHOOK_ARM_RL =
             new ResourceLocation("radaraddon", "block/tailhook_arm");
 

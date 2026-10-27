@@ -62,6 +62,7 @@ public class ClientSetup {
         event.register(RadarPartialModels.RADAR_TOP_RL);
         event.register(RadarPartialModels.NAVAL_SCREW_LOCK_RL);
         event.register(RadarPartialModels.EMALS_SHUTTLE_RL);
+        event.register(RadarPartialModels.TAILHOOK_ROOT_RL);
         event.register(RadarPartialModels.TAILHOOK_ARM_RL);
         event.register(RadarPartialModels.TAILHOOK_HEAD_RL);
     }

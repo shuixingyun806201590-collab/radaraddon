@@ -15,7 +15,10 @@ import com.yourname.radaraddon.vehicle.wheel.WheelVec;
  *   <li>RUNOUT：钢索 A→钩尖→B 成 V 字，两段张力 T 相等，飞机受 T·(ûA + ûB)（钩尖），甲板在 A、B 受等大反向的两份。
  *       阻拦机按"剩余拉出刚好停住"给减速度 a = v²/(2(L − s))（≤ 4 g），T = m·a / （ûA + ûB 沿甲板的分量），夹在张力上限；
  *       开头斜升。发动机推力这类扰动由制导律自己吃掉（越推剩余越短 → a 加大）。拉到 1.2 L 还在动 → 钢索崩断（PARTED）。</li>
- *   <li>HOLD：停住后弹簧阻尼保持、回拉一点（松钩）；SLACK：张力降到零 → 松脱 → RETRACT（钢索收回）→ READY。</li>
+ *   <li>HOLD：停住后弹簧阻尼保持、回拉一点（松钩）；<b>自动脱钩判定</b>：回拉走完、飞机不再往前走（往后溜不算）满
+ *       {@link ArrestTuning#REST_SECONDS}、钢索拉住它的力小于 {@link ArrestTuning#RELEASE_PUSH_G} 倍机重（没在推油门往前顶）→
+ *       SLACK：张力降到零 → 钢索从钩里掉出（RELEASE，尾钩随后自动收起）→ RETRACT（钢索收回）→ READY。一直顶油门就一直拉住，
+ *       最多 {@link ArrestTuning#HOLD_MAX_SECONDS}；飞行员自己收钩则停住后立即松脱。</li>
  * </ol>
  */
 public final class ArrestShot {
@@ -25,7 +28,7 @@ public final class ArrestShot {
 	private boolean armed = true;
 	private ArrestPhase phase = ArrestPhase.READY;
 	// 本次拦阻
-	private double dir = 1, mass, v0, offset, t, s, v, tension, peakG, peakT, sStop, holdT, slackT, slackFrom;
+	private double dir = 1, mass, v0, offset, t, s, v, tension, peakG, peakT, sStop, holdT, restT, slackT, slackFrom;
 	private double aMeas, pullF, other, vPrev = Double.NaN, peakLoad, lastPeakLoad;  // 实测减速度 / 钢索拉力（同滤波）、其它力 N  // 实测减速度（滤波）、推力补偿（m/s²）、上一步速度
 	private WheelVec hookLocal;
 	// 松脱后收回 / 崩断换索
@@ -169,6 +172,7 @@ public final class ArrestShot {
 				phase = ArrestPhase.HOLD;
 				sStop = s;
 				holdT = 0;
+				restT = 0;
 				lastV0 = v0;
 				lastRunout = s;
 				lastPeakG = peakG;
@@ -206,7 +210,12 @@ public final class ArrestShot {
 			double w = ArrestTuning.HOLD_OMEGA;
 			double fAlong = mass * (w * w * (s - (sStop - back)) + 2.0 * ArrestTuning.HOLD_ZETA * w * v);
 			T = ArrestTuning.clamp(fAlong / pull, 0.0, ArrestTuning.MAX_TENSION);
-			if (holdT >= ArrestTuning.HOLD_SECONDS) {
+			// 自动脱钩判定：回拉走完 + 不再往前走满 REST_SECONDS（被回拉后往后溜不算，钢索只能拉不能推）+ 钢索拉力（滤波）小
+			// = 飞行员已收油门；或保持到上限
+			boolean rolled = holdT >= ArrestTuning.ROLLBACK_DELAY + ArrestTuning.ROLLBACK_SECONDS;
+			restT = rolled && v < ArrestTuning.STOP_SPEED ? restT + dt : 0.0;
+			boolean pushing = pullF > ArrestTuning.RELEASE_PUSH_G * ArrestTuning.G * mass;
+			if ((restT >= ArrestTuning.REST_SECONDS && !pushing) || holdT >= ArrestTuning.HOLD_MAX_SECONDS) {
 				phase = ArrestPhase.SLACK;
 				slackT = 0;
 				slackFrom = T;
@@ -264,13 +273,13 @@ public final class ArrestShot {
 	public double partLeft() { return partLeft; }
 
 	/**
-	 * 钢索 V 字顶点（甲板本地）：钩住时 = 钩尖；收回中 = 从松脱处沿 along 退回索线；其余 null（直线 / 断了）。
+	 * 钢索 V 字顶点（甲板本地）：钩住时 = 钩尖；收回中 = 从松脱处（钩尖，贴着甲板）沿 along 退回索线、同时升回钢索高；
+	 * 其余 null（直线 / 断了）。
 	 */
 	public WheelVec vertex() {
 		if (engaged()) return hookLocal;
 		if (phase == ArrestPhase.RETRACT && dropLocal != null && retractTotal > 1e-6) {
-			WheelVec d = dropLocal.sub(a);
-			WheelVec onLine = a.add(across.mul(d.dot(across))).add(new WheelVec(0, d.y, 0));
+			WheelVec onLine = a.add(across.mul(dropLocal.sub(a).dot(across)));
 			return onLine.add(dropLocal.sub(onLine).mul(retractLeft / retractTotal));
 		}
 		return null;

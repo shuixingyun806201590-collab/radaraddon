@@ -304,8 +304,7 @@ public class ArrestSheaveBlockEntity extends SmartBlockEntity implements IHaveGo
 		double left = Math.max(0.0, retractLeft - ArrestTuning.RETRACT_SPEED * (ticksSinceSync + partial) * TICK);
 		WheelVec a = ArrestWireGeom.endA(worldPosition, facing());
 		WheelVec across = new WheelVec(facing().getStepX(), 0, facing().getStepZ());
-		WheelVec d = v.sub(a);
-		WheelVec onLine = a.add(across.mul(d.dot(across))).add(new WheelVec(0, d.y, 0));
+		WheelVec onLine = a.add(across.mul(v.sub(a).dot(across)));   // 索线上、钢索高（与 ArrestShot.vertex 同式：边退边升回）
 		return onLine.add(v.sub(onLine).mul(left / retractLeft));
 	}
 

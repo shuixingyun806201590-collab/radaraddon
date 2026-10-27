@@ -5,8 +5,9 @@
   python art/arrest/build.py            # 生成 art/arrest/ 下全部资产 + 演示，并复制游戏资源到 src/main/resources
   python art/arrest/build.py --check    # 只核对：重新生成到内存，与仓库里的文件逐字节比较
 演示的拦阻回放来自离线仿真：python tools/ai/test_arrest_sim.py --dump art/arrest/preview/replays.json
-坐标：Java 方块模型空间（0..16 px = 1 格）。滑轮座：模型北面（−Z）= 钢索伸出方向；尾钩：北 = 机头，partial 臂轴沿 +Z、
-过 (8, 8)；透镜：北面 = 灯面（迎着来机）。方块状态按 FACING 转 y。依赖：Pillow。
+坐标：Java 方块模型空间（0..16 px = 1 格）。滑轮座：模型北面（−Z）= 钢索伸出方向；尾钩：北 = 机头，只有铰座（安装板 + 双耳片 +
+铰销，吊在方块顶面，装在机腹下面一格），钩臂根部 / 臂段 / 钩头是 partial，臂轴沿 +Z、过 (8, 8)；透镜：北面 = 灯面（迎着来机）。
+方块状态按 FACING 转 y。依赖：Pillow。
 """
 import argparse
 import base64
@@ -34,9 +35,13 @@ FACING_Y = {"north": 0, "east": 90, "south": 180, "west": 270}
 WIRE_HEIGHT = 0.10          # ArrestTuning.WIRE_HEIGHT：钢索中心在甲板上方 m
 CABLE_HALF = 0.035          # ArrestSheaveRenderer.CABLE_HALF：钢索半粗 m
 HEAD_EXT, HEAD_DROP = 0.15, 0.15                 # ArrestTuning：钩尖沿臂再伸 / 垂直臂向下 m
-PIVOT_BELOW, PIVOT_FWD = 1 / 16, 4 / 16          # ArrestTuning：铰点在方块底面下 / 向机头前移 m
+PIVOT_Y, PIVOT_FWD = 13 / 16, 4 / 16             # ArrestTuning：铰点离方块底面 / 向机头前移 m
 HOOK_MAX_DEG = 50.0                              # ArrestTuning.HOOK_MAX_DEG
-ARM_HALF = 0.75                                  # 钩臂方截面半宽 px
+ARM_HALF = 0.9                                   # 钩臂方截面半宽 px（约 11 cm 粗）
+ARM_SEGMENTS_CHECK = 1                           # 摆动检查里钩头放在第几米（最短臂 1 m 时钩头离安装板最近）
+EYE_HALF = (1.4, 1.2, 1.2)                       # 钩臂根部铰接眼（套在铰销上）半宽 x / 半高 y / 半长 z px
+LUG_GAP = 0.2                                    # 耳片内侧离铰接眼 px
+PLATE_Y0 = 15.0                                  # 安装板下表面（板厚 1 px，上表面 = 方块顶面 = 机腹）
 RUNOUTS = (40, 60, 80, 100)                      # ArrestTuning.RUNOUTS
 GLIDE_DEGS = (3.0, 3.5, 4.0)                     # ArrestTuning.GLIDE_DEGS
 LENS_CELL_DEG = 0.25                             # ArrestTuning.LENS_CELL_DEG
@@ -44,7 +49,7 @@ LENS_FACE_Z = 1.0                                # 透镜灯箱正面（模型 z
 
 CABLE_Y = 16 + WIRE_HEIGHT * 16                  # 钢索中心高 px（滑轮座顶面 = 甲板 = y 16）
 CABLE_R = CABLE_HALF * 16
-PIVOT = (8.0, -PIVOT_BELOW * 16, 8.0 - PIVOT_FWD * 16)   # 尾钩方块模型里的铰点 px
+PIVOT = (8.0, PIVOT_Y * 16, 8.0 - PIVOT_FWD * 16)        # 尾钩方块模型里的铰点 px
 TIP = (8.0, 8.0 - HEAD_DROP * 16, HEAD_EXT * 16)          # 钩头 partial 里的钩尖 px（臂端 = (8, 8, 0)）
 
 
@@ -85,14 +90,32 @@ def sheave():
     return m
 
 
+def lug_x():
+    """两片耳片的 x 范围（夹着钩臂根部铰接眼，内侧留 LUG_GAP）。"""
+    e = EYE_HALF[0]
+    return ((8 - e - LUG_GAP - 1.0, 8 - e - LUG_GAP), (8 + e + LUG_GAP, 8 + e + LUG_GAP + 1.0))
+
+
 def tailhook():
-    """尾钩座：机身里的一块（机身蒙皮 + 底面钩臂收纳槽），底面下一对耳片夹着铰销（铰点 = PIVOT）。"""
+    """尾钩铰座（只有铰链部分）：吊在方块顶面（= 上方机身的机腹）的安装板 + 两片带加强筋的耳片 + 铰销（中心 = PIVOT）。
+    整块其余是空的：装在机腹下面一格，钩臂收起时贴着机腹朝后。"""
     m = Model("tailhook")
-    m.box([0, 0, 0], [16, 16, 16], m_all("hull", down="hull_well"), part="body")
     px, py, pz = PIVOT
-    for x0 in (6.0, 9.0):
-        m.box([x0, py - 1.0, pz - 1.5], [x0 + 1.0, 0, pz + 1.5], m_all("steel", up=None), part="lug")
-    m.box([5.6, py - 0.4, pz - 0.4], [10.4, py + 0.4, pz + 0.4], m_all("steel"), part="pin")
+    m.box([5.0, PLATE_Y0, 1.0], [11.0, 16, 9.0], m_all("steel"), part="plate")
+    for (x0, x1) in lug_x():
+        m.box([x0, PLATE_Y0 - 1.0, pz - 2.4], [x1, PLATE_Y0, pz + 2.4], m_all("fairlead", up=None), part="gusset")
+        m.box([x0, py - 1.6, pz - 1.6], [x1, PLATE_Y0 - 1.0, pz + 1.6], m_all("fairlead", up=None), part="lug")
+    (l0, _), (_, l1) = lug_x()
+    m.box([l0 - 0.5, py - 0.4, pz - 0.4], [l1 + 0.5, py + 0.4, pz + 0.4], m_all("sheave"), part="pin")
+    return m
+
+
+def tailhook_root():
+    """钩臂根部 partial（铰点 = (8, 8, 0)，臂轴沿 +Z）：套在铰销上的铰接眼 + 过渡到臂身的锥段。只画一次（第 0 段）。"""
+    m = Model("tailhook_root")
+    ex, ey, ez = EYE_HALF
+    m.box([8 - ex, 8 - ey, -ez], [8 + ex, 8 + ey, ez], m_all("steel"), part="eye")
+    m.box([8 - ARM_HALF - 0.2, 8 - ARM_HALF - 0.2, ez], [8 + ARM_HALF + 0.2, 8 + ARM_HALF + 0.2, ez + 2.0], m_all("steel"), part="taper")
     return m
 
 
@@ -104,12 +127,27 @@ def tailhook_arm():
 
 
 def tailhook_head():
-    """钩头 partial（臂端 = (8, 8, 0)）：套在臂端的钩身 + 下面的钩爪；钩爪后下棱 = 钩尖（TIP，物理同一点），
-    钩爪前面到钩身下沿是喉口（钢索沿臂下滑进来卡在钩爪前）。"""
+    """钩头 partial（臂端 = (8, 8, 0)，臂轴沿 +Z）：J 形钩点——套在臂端的套筒 → 往下弯的钩跟（后端）→ 朝前伸的钩趾。
+    钩趾上面、套筒下面是朝前的喉口（钢索沿臂下滑进来，卡在钩跟前）；钩跟后下棱 = 钩尖（TIP，物理同一点，贴甲板 / 回弹 / 判钩）。"""
     m = Model("tailhook_head")
     tx, ty, tz = TIP
-    m.box([6.75, ty + 0.8, -1.6], [9.25, 8 + ARM_HALF, tz], m_all("hook_point"), part="shank")
-    m.box([7.0, ty, 0.4], [9.0, ty + 0.8, tz], m_all("hook_point"), part="claw")
+    m.box([6.9, 6.9, -2.0], [9.1, 9.1, 0.6], m_all("steel"), part="sleeve")
+    m.box([6.6, ty, 0.6], [9.4, 8.6, tz], m_all("hook_point"), part="heel")
+    m.box([6.9, ty, -1.0], [9.1, ty + 0.6, 0.6], m_all("hook_point"), part="toe")
+    return m
+
+
+def tailhook_item():
+    """物品栏图标：铰座 + 放下 45° 的 1 m 钩臂（根部 + 臂段 + 钩头，绕铰点转，合法单轴 45°）。"""
+    m = Model("tailhook_item")
+    m.els = [dict(e) for e in tailhook().els]
+    px, py, pz = PIVOT
+    rot = ("x", 45.0, [px, py, pz])
+    for name, dz in (("tailhook_root", 0.0), ("tailhook_arm", 0.0), ("tailhook_head", 16.0)):
+        for e in globals()[name]().els:
+            lo = [e["from"][0], e["from"][1] + py - 8, e["from"][2] + pz + dz]
+            hi = [e["to"][0], e["to"][1] + py - 8, e["to"][2] + pz + dz]
+            m.box(lo, hi, e["mats"], rot=rot, part="item_" + e["part"])
     return m
 
 
@@ -123,8 +161,14 @@ def landing_lens():
 
 
 def all_models():
-    return {"arrest_sheave": sheave(), "tailhook": tailhook(), "tailhook_arm": tailhook_arm(), "tailhook_head": tailhook_head(),
-            "landing_lens": landing_lens()}
+    return {"arrest_sheave": sheave(), "tailhook": tailhook(), "tailhook_root": tailhook_root(), "tailhook_arm": tailhook_arm(),
+            "tailhook_head": tailhook_head(), "landing_lens": landing_lens()}
+
+
+def tailhook_bounds():
+    """尾钩铰座模型的包围盒 px（Java 选择框 TailhookBlock.SHAPE 要罩住它；tools/ai/test_arrest_assets.py 核对）。"""
+    els = tailhook().els
+    return ([min(e["from"][i] for e in els) for i in range(3)], [max(e["to"][i] for e in els) for i in range(3)])
 
 
 # ---------------- 导出 ----------------
@@ -234,7 +278,7 @@ def validate(models, img):
                         errs.append(f"{name}: uv outside tile")
         stats[name] = {"elements": len(mdl.els)}
     # 方块模型只许规定的部件出方块：滑轮座导缆器在甲板上（≤ 0.2 m）、尾钩耳片在机腹下
-    allowed = {"arrest_sheave": ("cheek", "roller", "keeper", "cable"), "tailhook": ("lug", "pin"), "landing_lens": ()}
+    allowed = {"arrest_sheave": ("cheek", "roller", "keeper", "cable"), "tailhook": (), "landing_lens": ()}
     for name, parts in allowed.items():
         for el in models[name].els:
             out = min(el["from"]) < 0 or max(el["to"]) > 16
@@ -255,18 +299,36 @@ def validate(models, img):
     keeper = [e for e in sh if e["part"] == "keeper"][0]
     if not (roller["to"][1] <= CABLE_Y - CABLE_R + 1e-6 and keeper["from"][1] >= CABLE_Y + CABLE_R - 1e-6):
         errs.append("arrest_sheave: cable not between roller and keeper")
-    # 尾钩座：铰销中心 = 铰点；耳片夹住钩臂（不碰）；收起的钩臂贴机腹但不进方块
+    # 尾钩铰座：只剩铰链（安装板贴方块顶面 = 机腹，其余空着）；铰销中心 = 铰点；耳片夹住铰接眼（不碰）
     th = models["tailhook"].els
+    plate = [e for e in th if e["part"] == "plate"][0]
+    if plate["to"][1] != 16 or plate["from"][1] != PLATE_Y0:
+        errs.append("tailhook: mount plate not flush with the block top (belly)")
+    lo, hi = tailhook_bounds()
+    if lo[1] < PIVOT[1] - 3.0:
+        errs.append(f"tailhook: fitting hangs {16 - lo[1]:.1f} px below the belly (want hinge only)")
     pin = [e for e in th if e["part"] == "pin"][0]
     pc = tuple((pin["from"][i] + pin["to"][i]) / 2 for i in range(3))
     if any(abs(pc[i] - PIVOT[i]) > 1e-6 for i in range(3)):
         errs.append(f"tailhook: pin centre {pc} != pivot {PIVOT}")
-    lugs = sorted([e for e in th if e["part"] == "lug"], key=lambda e: e["from"][0])
-    if not (lugs[0]["to"][0] <= 8 - ARM_HALF - 0.2 and lugs[1]["from"][0] >= 8 + ARM_HALF + 0.2):
-        errs.append("tailhook: lugs do not clear the arm")
-    head_top = max(e["to"][1] for e in models["tailhook_head"].els)
-    if PIVOT[1] + (head_top - 8) > -0.2 or PIVOT[1] + ARM_HALF > -0.2:
-        errs.append("tailhook: stowed arm / head touches the hull bottom")
+    lugs = sorted([e for e in th if e["part"] in ("lug", "gusset")], key=lambda e: e["from"][0])
+    eye = [e for e in models["tailhook_root"].els if e["part"] == "eye"][0]
+    inner_l = max(e["to"][0] for e in lugs if e["to"][0] <= 8)
+    inner_r = min(e["from"][0] for e in lugs if e["from"][0] >= 8)
+    if not (inner_l <= eye["from"][0] - 0.2 + 1e-9 and inner_r >= eye["to"][0] + 0.2 - 1e-9):
+        errs.append("tailhook: lugs do not clear the arm eye")
+    # 钩臂（根部 + 第一段 + 钩头）绕铰点 0..最大下垂角：任何角点都不碰安装板（≤ 板下 0.2 px）；收起时整根臂 / 钩头在机腹下
+    swing = 0.0
+    for k in range(0, int(HOOK_MAX_DEG) + 1):
+        a = math.radians(k)
+        for name in ("tailhook_root", "tailhook_arm", "tailhook_head"):
+            for e in models[name].els:
+                for y in (e["from"][1], e["to"][1]):
+                    for z in (e["from"][2], e["to"][2]):
+                        zz = z + (16.0 * ARM_SEGMENTS_CHECK if name == "tailhook_head" else 0.0)
+                        swing = max(swing, PIVOT[1] + (y - 8) * math.cos(a) - zz * math.sin(a))
+    if swing > PLATE_Y0 - 0.2 + 1e-9:
+        errs.append(f"tailhook: arm reaches y {swing:.2f} px, into the mount plate (bottom {PLATE_Y0})")
     arm = models["tailhook_arm"].els[0]
     if (arm["from"][0] + arm["to"][0]) / 2 != 8 or (arm["from"][1] + arm["to"][1]) / 2 != 8 or arm["to"][2] - arm["from"][2] != 16:
         errs.append("tailhook_arm: axis not through (8, 8) along +Z, 16 px per segment")
@@ -294,7 +356,8 @@ def validate(models, img):
     if mid_row != datum_row:
         errs.append("landing_lens: datum lights not level with the centre cell")
     stats["checks"] = {"cableY": r4(CABLE_Y), "pivot": [r4(v) for v in PIVOT], "tip": [r4(v) for v in TIP],
-                       "tipBelowLowestCornerPx": r4(-worst), "lensDatumRow": datum_row}
+                       "tipBelowLowestCornerPx": r4(-worst), "armHighestPx": r4(swing), "tailhookBounds": [[r4(v) for v in lo], [r4(v) for v in hi]],
+                       "lensDatumRow": datum_row}
     return errs, stats
 
 
@@ -303,7 +366,7 @@ def validate(models, img):
 def preview_payload(models, png_b64, replays):
     data = {"texture": "data:image/png;base64," + png_b64, "tex": [W, H, COLS, ROWS], "tiles": TILES, "replays": replays, "models": {},
             "consts": {"wireH": WIRE_HEIGHT, "cableHalf": CABLE_HALF, "headExt": HEAD_EXT, "headDrop": HEAD_DROP,
-                       "pivotBelow": PIVOT_BELOW, "pivotFwd": PIVOT_FWD, "hookMaxDeg": HOOK_MAX_DEG, "runouts": list(RUNOUTS),
+                       "pivotY": PIVOT_Y, "pivotFwd": PIVOT_FWD, "hookMaxDeg": HOOK_MAX_DEG, "runouts": list(RUNOUTS),
                        "glides": list(GLIDE_DEGS), "cellDeg": LENS_CELL_DEG,
                        "lens": {"cellHalfW": T.LENS_CELL_HALF_W, "cellY0": T.LENS_CELL_Y0, "cellH": T.LENS_CELL_H, "cells": T.LENS_CELLS,
                                 "red": T.LENS_RED_CELLS, "datumY": T.LENS_DATUM_Y, "datumH": list(T.LENS_DATUM_H),
@@ -330,8 +393,9 @@ def outputs():
     files["assets/radaraddon/textures/block/arrest.png"] = png
     for name, mdl in models.items():
         put_json(f"assets/radaraddon/models/block/{name}.json", to_json_model(mdl))
-    for block in ("arrest_sheave", "tailhook", "landing_lens"):
+    for block in ("arrest_sheave", "landing_lens"):
         put_json(f"assets/radaraddon/models/item/{block}.json", {"parent": f"radaraddon:block/{block}"})
+    put_json("assets/radaraddon/models/item/tailhook.json", to_json_model(tailhook_item(), item=True))
     for block, state in blockstates().items():
         put_json(f"assets/radaraddon/blockstates/{block}.json", state)
         put_json(f"data/radaraddon/loot_tables/blocks/{block}.json", loot(block))
@@ -344,7 +408,8 @@ def outputs():
               "texture": {"size": [W, H], "opaque": "texture not fully opaque" not in errs, "sha256": hashlib.sha256(png).hexdigest()},
               "checks": ["Java 坐标 −16..32", "方块模型只有导缆器 / 耳片出方块", "导缆器高出甲板 ≤ 0.2 m", "旋转合法", "最薄 0.2 px",
                          "UV 在贴图格内", "滑轮座顶面齐平甲板、钢索出口 = 北面中心甲板上 WIRE_HEIGHT、钢索夹在辊子和压板之间",
-                         "铰销中心 = 物理铰点", "耳片不碰钩臂", "收起的钩臂 / 钩头不碰机腹",
+                         "尾钩只剩铰座（安装板贴机腹，不是整块）", "铰销中心 = 物理铰点", "耳片不碰铰接眼",
+                         "钩臂 0..最大下垂角不碰安装板、收起时在机腹下",
                          "钩头最低点 = 物理钩尖（臂角 0..最大下垂角逐度）", "透镜灯面在中心前 7/16、灯座都在灯面上、基准灯与正中格同高",
                          "贴图全不透明"],
               "replays": sorted(replays)}

@@ -11,9 +11,9 @@ import com.yourname.radaraddon.vehicle.wheel.WheelVec;
 public final class TailhookGeom {
 	private TailhookGeom() {}
 
-	/** 铰点（船坞坐标）：方块 (bx, by, bz) 底面中心下 1 px、沿机头方向 fwd 前移 4 px。 */
+	/** 铰点（船坞坐标）：方块 (bx, by, bz) 底面上 {@link ArrestTuning#PIVOT_Y}（铰座吊在方块顶上）、沿机头方向 fwd 前移 4 px。 */
 	public static WheelVec pivot(int bx, int by, int bz, WheelVec fwd) {
-		return new WheelVec(bx + 0.5, by - ArrestTuning.PIVOT_BELOW, bz + 0.5).addScaled(fwd, ArrestTuning.PIVOT_FWD);
+		return new WheelVec(bx + 0.5, by + ArrestTuning.PIVOT_Y, bz + 0.5).addScaled(fwd, ArrestTuning.PIVOT_FWD);
 	}
 
 	/** 臂方向（单位）。 */

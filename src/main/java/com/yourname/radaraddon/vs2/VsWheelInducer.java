@@ -171,7 +171,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	public int hookCount() { return hooks.size(); }
 
-	/** 尾钩上一物理步的 {臂角 rad, 钩尖离甲板面 m, 钩住 1/0}；没有返回 null。 */
+	/** 尾钩上一物理步的 {臂角 rad, 钩尖离甲板面 m, 钩住 1/0, 该步 System.nanoTime}；没有返回 null。 */
 	@Nullable
 	public double[] hookState(long key) { return hookState.get(key); }
 
@@ -298,9 +298,10 @@ public final class VsWheelInducer implements ShipForcesInducer {
 					l -> l.deckId() > 0 ? DeckRegistry.snapshot(l.deckId(), now) : (l.worldKey() == wk ? ArrestLink.WORLD_DECK : null),
 					WheelTuning.PHYS_DT, now);
 			ArrestLink eng = rt.engaged();
-			hookState.put(key, new double[]{rt.theta(), rt.tipHeight(), eng != null ? 1 : 0});
+			hookState.put(key, new double[]{rt.theta(), rt.tipHeight(), eng != null ? 1 : 0, now});
 			String ev = rt.pollEvent();
 			if (!ev.isEmpty()) hookEvents.put(key, ev);
+			if ("CLEAR".equals(ev)) hudHookDown = false;   // 钢索掉出钩 → 自动收钩（红石放下由方块实体锁住）
 			if (eng != null && eng.deckId() > 0) DeckRegistry.link(shipId, eng.deckId(), now);  // 钩着就算接触：QoS 不单独冻住任一边
 			if (o == null || !o.hasForce() || !o.force().finite()) continue;
 			ArrestLink src = eng != null ? eng : ArrestRegistry.engagedFor(shipId);

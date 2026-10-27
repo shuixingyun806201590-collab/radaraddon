@@ -905,7 +905,7 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<Block> TAILHOOK_BLOCK = BLOCKS.register(
       "tailhook", () -> new com.yourname.radaraddon.vehicle.arrest.TailhookBlock(
-         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.5F, 6.0F).sound(SoundType.METAL)
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.5F, 6.0F).sound(SoundType.METAL).noOcclusion()
       )
    );
    public static final RegistryObject<Block> LANDING_LENS_BLOCK = BLOCKS.register(

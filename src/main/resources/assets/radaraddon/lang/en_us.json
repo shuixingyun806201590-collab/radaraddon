@@ -1834,14 +1834,14 @@
   "radaraddon.arrest.reason.high": "hook too high (skip / floated)",
   "radaraddon.arrest.reason.slow": "too slow (taxiing over)",
   "radaraddon.arrest.bolter": "BOLTER! No wire (%s) - power up and go around",
-  "radaraddon.arrest.arm_set": "Hook arm %s m (tip reaches %s m below the pivot)",
+  "radaraddon.arrest.arm_set": "Hook arm %s m (tip reaches %s m below the belly)",
   "radaraddon.arrest.hook.title": "Tailhook",
-  "radaraddon.arrest.hook.arm": "Arm %s m, tip reaches %s m below the pivot",
+  "radaraddon.arrest.hook.arm": "Arm %s m, tip reaches %s m below the belly",
   "radaraddon.arrest.hook.engaged": "Wire engaged",
   "radaraddon.arrest.hook.down": "Down",
   "radaraddon.arrest.hook.up": "Up",
   "radaraddon.arrest.hook.tip": "Hook tip %s m above deck",
-  "radaraddon.arrest.hook.help": "Redstone / HMD tailhook key (-) lowers it; empty-hand right-click changes arm length",
+  "radaraddon.arrest.hook.help": "Mount it one block under the belly (the hinge hangs from the hull above), facing the nose; redstone / HMD tailhook key (-) lowers it, it raises itself after the wire drops clear; empty-hand right-click changes arm length",
   "radaraddon.arrest.lens.title": "Fresnel Landing Lens",
   "radaraddon.arrest.lens.glide": "Glide slope %s°",
   "radaraddon.arrest.lens.foul": "Foul deck: %s / %s wires ready (wave-off lights flashing)",
@@ -1850,5 +1850,6 @@
   "radaraddon.arrest.lens.glide_set": "Glide slope %s°",
   "radaraddon.arrest.hud_none": "No tailhook on this aircraft",
   "radaraddon.arrest.hud_down": "Hook down",
-  "radaraddon.arrest.hud_up": "Hook up"
+  "radaraddon.arrest.hud_up": "Hook up",
+  "radaraddon.arrest.clear": "Wire clear: hook disengaged and raised automatically"
 }

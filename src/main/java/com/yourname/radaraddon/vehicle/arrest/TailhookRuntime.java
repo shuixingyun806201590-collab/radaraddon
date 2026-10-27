@@ -10,11 +10,12 @@ import java.util.function.Function;
  * 一只尾钩在物理线程上的运行态（纯 Java，顶层类）：飞机的车轮 inducer 每个物理步调一次 {@link #step}；离线仿真同一份。
  * <ol>
  *   <li>钩臂贴甲板：取钩着的那根索、否则铰点所在"附近阻拦索的甲板面"，算钩尖贴甲板的臂角，推进 {@link TailhookArm}；</li>
- *   <li>已钩住：{@link ArrestLink#stepPhysics} 出力（尾钩收起 → 停住后松脱）；</li>
+ *   <li>已钩住：{@link ArrestLink#stepPhysics} 出力（尾钩收起 → 停住后松脱）；阻拦机判定可以脱钩、钢索从钩里掉出
+ *       （RELEASE）→ 事件 CLEAR：要求收起尾钩（inducer 清 HUD 放下手柄、方块实体锁住红石放下），钩臂按液压速度收回；</li>
  *   <li>没钩住：对每根阻拦索做连续扫掠判钩（钩尖本步与上步在该甲板本地的连线跨过钢索），70 m/s 每步 1.2 m 也不漏；
  *       越过钢索没钩上、{@link ArrestTuning#BOLTER_SECONDS} 内也没钩上别的 → BOLTER（带原因）。</li>
  * </ol>
- * 事件（CATCH / TRAP / PARTED / RELEASE / BOLTER_原因 …）用 {@link #pollEvent} 取一次就清。
+ * 事件（CATCH / TRAP / PARTED / CLEAR / ABORT_* / BOLTER_原因 …）用 {@link #pollEvent} 取一次就清。
  */
 public final class TailhookRuntime {
 	private final TailhookArm arm = new TailhookArm();
@@ -90,7 +91,7 @@ public final class TailhookRuntime {
 		if (eng != null) {
 			if (!spec.lowered()) eng.hookRaised();
 			ArrestOutput o = eng.stepPhysics(air, rideDeck, tipShip, dt, nanos);
-			if (o != null && !o.event().isEmpty()) event = o.event();
+			if (o != null && !o.event().isEmpty()) event = "RELEASE".equals(o.event()) ? "CLEAR" : o.event();
 			lastPull = o != null && o.hasForce() ? o.force() : null;
 			if (!eng.engaged()) {
 				engaged = null;

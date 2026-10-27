@@ -7,6 +7,7 @@
   钢索半粗（ArrestSheaveRenderer ↔ build.py），贴图格号（ArrestQuads ↔ texture.py），透镜灯位（LandingLensRenderer ↔ texture.py）；
 - 注册：三个新 ID（arrest_sheave / tailhook / landing_lens）方块 + 物品 + 方块实体，渲染器与 partial 登记；
 - VS 补丁：尾钩在飞机车轮 inducer 的物理线程里跑（没有车轮也跑），反力两点给甲板船，钩着算接触（QoS）；
+- R1：尾钩方块只剩铰座（无碰撞、不遮挡、选择框只罩铰座），钩臂根部 / 臂段 / 钩头是 partial；自动脱钩按检测、脱钩后自动收钩；
 - 弹射器通道协议 2（HUD_HOOK = 4）、HUD 尾钩键 / 钮；Java 里用到的 radaraddon.arrest.* 语言键 en_us / zh_cn 都有；
 - 新类都是单一顶层类型、无匿名类、无 switch。
 用法：python tools/ai/test_arrest_assets.py [--verbose]
@@ -70,7 +71,7 @@ def main():
     T = load(ROOT / "art/arrest/texture.py", "arrest_texture")
 
     tun = src("vehicle/arrest/ArrestTuning.java")
-    pairs = (("WIRE_HEIGHT", B.WIRE_HEIGHT), ("HEAD_EXT", B.HEAD_EXT), ("HEAD_DROP", B.HEAD_DROP), ("PIVOT_BELOW", B.PIVOT_BELOW),
+    pairs = (("WIRE_HEIGHT", B.WIRE_HEIGHT), ("HEAD_EXT", B.HEAD_EXT), ("HEAD_DROP", B.HEAD_DROP), ("PIVOT_Y", B.PIVOT_Y),
              ("PIVOT_FWD", B.PIVOT_FWD), ("HOOK_MAX_DEG", B.HOOK_MAX_DEG), ("LENS_CELL_DEG", B.LENS_CELL_DEG),
              ("LENS_CELLS", T.LENS_CELLS), ("LENS_RED_CELLS", T.LENS_RED_CELLS))
     bad = [n for n, v in pairs if not close(const(tun, n), v)]
@@ -102,8 +103,25 @@ def main():
         check((RES / f"assets/radaraddon/blockstates/{blk}.json").is_file() and (RES / f"assets/radaraddon/models/block/{blk}.json").is_file()
               and (RES / f"assets/radaraddon/models/item/{blk}.json").is_file()
               and (RES / f"data/radaraddon/loot_tables/blocks/{blk}.json").is_file(), f"{blk}：方块状态 + 模型 + 物品模型 + 掉落表")
-    check(all((RES / f"assets/radaraddon/models/block/{p}.json").is_file() for p in ("tailhook_arm", "tailhook_head"))
-          and (RES / "assets/radaraddon/textures/block/arrest.png").is_file(), "partial 模型 tailhook_arm / tailhook_head + 贴图 arrest.png")
+    check(all((RES / f"assets/radaraddon/models/block/{p}.json").is_file() for p in ("tailhook_root", "tailhook_arm", "tailhook_head"))
+          and (RES / "assets/radaraddon/textures/block/arrest.png").is_file(), "partial 模型 tailhook_root / arm / head + 贴图 arrest.png")
+    # R1（用户 10-27"尾钩不要一个方块加钩子，只剩钩子和铰链"）：方块只有铰座，钩臂 / 钩头全是 partial；物品图标带放下的钩臂
+    parts = {e["part"] for e in B.tailhook().els}
+    check(parts == {"plate", "gusset", "lug", "pin"}, f"尾钩方块模型只有铰座（安装板 / 耳片 / 铰销），没有整块机身 {sorted(parts)}")
+    item = json.loads((RES / "assets/radaraddon/models/item/tailhook.json").read_text(encoding="utf-8"))
+    check(any(e.get("rotation", {}).get("angle") == 45.0 for e in item["elements"]), "尾钩物品图标：铰座 + 放下 45° 的钩臂")
+    tb = src("vehicle/arrest/TailhookBlock.java")
+    m = re.search(r"SHAPE_N\s*=\s*Block\.box\(([^)]*)\)", tb)
+    box = [float(v) for v in m.group(1).split(",")] if m else []
+    lo, hi = B.tailhook_bounds()
+    check(len(box) == 6 and all(box[i] <= lo[i] + 1e-9 and box[i + 3] >= hi[i] - 1e-9 for i in range(3))
+          and (box[4] - box[1]) <= 6, f"尾钩选择框只罩铰座（{box}）且罩住模型 {lo}..{hi}")
+    check("public VoxelShape getCollisionShape" in tb and "return Shapes.empty();" in tb and "getOcclusionShape" in tb,
+          "尾钩没有碰撞箱（不顶甲板、不挡车轮探地）、不遮挡邻块")
+    mod_t = src("RadarAddonMod.java")
+    seg = mod_t[mod_t.index('"tailhook", () -> new'):mod_t.index('"tailhook", () -> new') + 260]
+    check(".noOcclusion()" in seg, "尾钩方块注册 noOcclusion（上方机身的底面不被剔掉）")
+    check("by + ArrestTuning.PIVOT_Y" in src("vehicle/arrest/TailhookGeom.java"), "物理铰点 = 方块底面上 PIVOT_Y（铰座吊在机腹）")
 
     mod = src("RadarAddonMod.java")
     for blk in ("arrest_sheave", "tailhook", "landing_lens"):
@@ -113,12 +131,15 @@ def main():
     gate = (ROOT / "tools/ai/test_naval_gun_reset.py").read_text(encoding="utf-8")
     check(all(f"'{b}'" in gate for b in ("arrest_sheave", "tailhook", "landing_lens")), "新 ID 已登记到 test_naval_gun_reset 白名单")
     cs = src("client/screen/ClientSetup.java")
-    check("RadarPartialModels.TAILHOOK_ARM_RL" in cs and "RadarPartialModels.TAILHOOK_HEAD_RL" in cs, "钩臂 / 钩头 partial 在 RegisterAdditional 登记")
+    check("RadarPartialModels.TAILHOOK_ROOT_RL" in cs and "RadarPartialModels.TAILHOOK_ARM_RL" in cs and "RadarPartialModels.TAILHOOK_HEAD_RL" in cs,
+          "钩臂根部 / 臂段 / 钩头 partial 在 RegisterAdditional 登记")
     check(all(f"{n}::new" in cs for n in ("ArrestSheaveRenderer", "TailhookRenderer", "LandingLensRenderer")), "三个渲染器登记")
     pm = src("client/RadarPartialModels.java")
-    check('"block/tailhook_arm"' in pm and '"block/tailhook_head"' in pm, "partial 资源名 block/tailhook_arm / block/tailhook_head")
+    check('"block/tailhook_root"' in pm and '"block/tailhook_arm"' in pm and '"block/tailhook_head"' in pm,
+          "partial 资源名 block/tailhook_root / arm / head")
     th = src("client/TailhookRenderer.java")
     check("be.pivotShip()" in th and "Axis.XP.rotation((float) be.renderTheta(pt))" in th and "ms.translate(-0.5, -0.5, i)" in th
+          and "RadarPartialModels.TAILHOOK_ROOT" in th
           and "ms.translate(-0.5, -0.5, be.armLen())" in th, "钩臂渲染：平移到物理铰点 → 绕 X 转臂角，臂段 / 钩头位置与 build.py 一致")
     check("TailhookGeom.tip(pivotShip(), aftShip(), downShip(), armLen, renderTheta(partial))" in src("vehicle/arrest/TailhookBlockEntity.java"),
           "画面钩尖 = TailhookGeom.tip（物理同式）")
@@ -150,6 +171,18 @@ def main():
     check('"HOOK"' in scope and "HudGearClient.tailhookLabel(" in scope, "HUD 尾钩钮（HOOK / TRAP / BOLT）")
     tbe = src("vehicle/arrest/TailhookBlockEntity.java")
     check("ind.hudHookDown()" in tbe and "hasNeighborSignal" in tbe, "尾钩：红石或 HUD 手柄放下")
+    # R1（用户 10-27"回收动画和自动脱钩检测"）：阻拦机判定脱钩 → CLEAR → 自动收钩；收钩动画在物理停了时由主线程接着走
+    shot = strip(src("vehicle/arrest/ArrestShot.java"))
+    check("ArrestTuning.REST_SECONDS" in shot and "ArrestTuning.RELEASE_PUSH_G" in shot and "ArrestTuning.HOLD_MAX_SECONDS" in shot
+          and "HOLD_SECONDS)" not in shot, "自动脱钩按检测：回拉走完 + 不再往前走 + 钢索拉力小（收了油门），保持有上限（不是固定计时）")
+    rtm = strip(src("vehicle/arrest/TailhookRuntime.java"))
+    check('"RELEASE".equals(o.event()) ? "CLEAR"' in rtm, "钢索掉出钩 → 尾钩运行态发 CLEAR")
+    check('if ("CLEAR".equals(ev)) hudHookDown = false;' in ind, "inducer 收到 CLEAR 清 HUD 放下手柄（自动收钩）")
+    check("redstoneHeldUp = true" in tbe and "(signal && !redstoneHeldUp)" in tbe and "if (!signal) redstoneHeldUp = false;" in tbe,
+          "红石放下的尾钩：CLEAR 后锁住收起，红石断开一次再接通才放下")
+    check("PHYS_STALE_NANOS" in tbe and "ArrestTuning.HOOK_RETRACT_RATE / 20.0" in tbe and "th > 1e-3f" in tbe,
+          "收钩动画：收回途中保持唤醒；物理线程停了由主线程按液压速度接着收")
+    check("ArrestTuning.PIVOT_Y" in tbe, "护目镜钩尖深度按新铰点（机腹下）算")
 
     java = "\n".join(p.read_text(encoding="utf-8") for p in sorted((J / "vehicle/arrest").glob("*.java")))
     java += src("vehicle/catapult/CatapultHud.java")

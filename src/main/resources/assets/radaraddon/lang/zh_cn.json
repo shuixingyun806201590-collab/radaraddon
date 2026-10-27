@@ -1898,14 +1898,14 @@
   "radaraddon.arrest.reason.high": "钩头太高（弹跳 / 拉平飘过）",
   "radaraddon.arrest.reason.slow": "速度太低（滑行压过）",
   "radaraddon.arrest.bolter": "BOLTER！没钩住（%s）——加力复飞",
-  "radaraddon.arrest.arm_set": "钩臂 %s m（放到底钩尖在铰点下 %s m）",
+  "radaraddon.arrest.arm_set": "钩臂 %s m（放到底钩尖在机腹下 %s m）",
   "radaraddon.arrest.hook.title": "尾钩",
-  "radaraddon.arrest.hook.arm": "钩臂 %s m，放到底钩尖在铰点下 %s m",
+  "radaraddon.arrest.hook.arm": "钩臂 %s m，放到底钩尖在机腹下 %s m",
   "radaraddon.arrest.hook.engaged": "已钩住阻拦索",
   "radaraddon.arrest.hook.down": "放下",
   "radaraddon.arrest.hook.up": "收起",
   "radaraddon.arrest.hook.tip": "钩尖离甲板 %s m",
-  "radaraddon.arrest.hook.help": "红石信号 / 机载 HUD 尾钩键（-）放下；空手右键换钩臂长度",
+  "radaraddon.arrest.hook.help": "装在机腹下面一格（铰座吊在上方机身上），朝向 = 机头；红石 / 机载 HUD 尾钩键（-）放下，脱钩后自动收起；空手右键换钩臂长度",
   "radaraddon.arrest.lens.title": "菲涅尔着舰透镜",
   "radaraddon.arrest.lens.glide": "下滑角 %s°",
   "radaraddon.arrest.lens.foul": "甲板未就绪：%s / %s 根索就绪（复飞灯闪）",
@@ -1914,5 +1914,6 @@
   "radaraddon.arrest.lens.glide_set": "下滑角 %s°",
   "radaraddon.arrest.hud_none": "本机没有尾钩",
   "radaraddon.arrest.hud_down": "尾钩放下",
-  "radaraddon.arrest.hud_up": "尾钩收起"
+  "radaraddon.arrest.hud_up": "尾钩收起",
+  "radaraddon.arrest.clear": "已脱钩：钢索从钩里掉出，尾钩自动收起"
 }

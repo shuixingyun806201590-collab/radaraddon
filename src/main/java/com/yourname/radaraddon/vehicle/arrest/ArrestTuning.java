@@ -35,10 +35,15 @@ public final class ArrestTuning {
 	public static final double DECEL_FILTER_SECONDS = 0.1, BIAS_MAX_G = 1.2;
 	/** 沿甲板相对速度低于这个 m/s 算停住。 */
 	public static final double STOP_SPEED = 0.3;
-	/** 停住后保持：弹簧阻尼固有频率 rad/s、阻尼比；延时 s 后用 s 回拉 m；保持总时长 s；松索用时 s。 */
+	/** 停住后保持：弹簧阻尼固有频率 rad/s、阻尼比；延时 s 后用 s 回拉 m；松索用时 s。 */
 	public static final double HOLD_OMEGA = 3.0, HOLD_ZETA = 1.0;
 	public static final double ROLLBACK_DELAY = 0.3, ROLLBACK_SECONDS = 0.8, ROLLBACK = 0.6;
-	public static final double HOLD_SECONDS = 1.5, SLACK_SECONDS = 0.4;
+	public static final double SLACK_SECONDS = 0.4;
+	/**
+	 * 自动脱钩判定：回拉走完后飞机不再往前走（沿拦阻方向 &lt; {@link #STOP_SPEED}，被回拉后往后溜不算）满这么久 s，且钢索拉住它的力（滤波）小于这么多倍机重
+	 * （飞行员已收油门，不再往前顶）→ 松索 → 钢索从钩里掉出 → 尾钩自动收起。一直顶着油门就一直拉住，最多保持这么久 s 后照样松。
+	 */
+	public static final double REST_SECONDS = 0.3, RELEASE_PUSH_G = 0.15, HOLD_MAX_SECONDS = 10.0;
 	/** 钢索收回速度 m/s；崩断后换索 s。 */
 	public static final double RETRACT_SPEED = 6.0, PART_RESET_SECONDS = 20.0;
 	/** 越过钢索没钩上、这么久 s 内也没钩上别的 → BOLTER；钩尖越过钢索时离甲板高于这个 m 不算着舰（不报原因）。 */
@@ -50,10 +55,10 @@ public final class ArrestTuning {
 	public static final int MIN_ARM = 1, MAX_ARM = 4, DEFAULT_ARM = 2;
 	/** 钩头：沿臂伸出臂端 m、垂直臂向下 m（钩头最低点 = 钩尖：判钩、钢索挂点、贴甲板都用它）。 */
 	public static final double HEAD_EXT = 0.15, HEAD_DROP = 0.15;
-	/** 铰点：方块底面中心下 1 px、向前 4 px（方块本地）。 */
-	public static final double PIVOT_BELOW = 1.0 / 16.0, PIVOT_FWD = 4.0 / 16.0;
-	/** 放下：弹簧阻尼（固有频率 rad/s、阻尼比）把臂压向最大角；收起：液压 rad/s；撞甲板回弹系数。 */
-	public static final double HOOK_OMEGA = 7.0, HOOK_ZETA = 0.5, HOOK_RETRACT_RATE = 1.5, HOOK_RESTITUTION = 0.4;
+	/** 铰点（方块本地）：尾钩挂在机腹下一格、铰座贴着上面的机身，铰点离方块底面 13 px、从中心向机头 4 px。 */
+	public static final double PIVOT_Y = 13.0 / 16.0, PIVOT_FWD = 4.0 / 16.0;
+	/** 放下：弹簧阻尼（固有频率 rad/s、阻尼比）把臂压向最大角；收起：液压 rad/s（50° 约 1.2 s）；撞甲板回弹系数。 */
+	public static final double HOOK_OMEGA = 7.0, HOOK_ZETA = 0.5, HOOK_RETRACT_RATE = 0.7, HOOK_RESTITUTION = 0.4;
 	/** 钩住后钢索合力超过这么多倍机重时钩臂顺钢索（二力杆）；更小时（松索）回到放下弹簧阻尼。 */
 	public static final double ARM_PIN_LOAD_G = 0.05;
 	/** 钩臂角超过这个 °才判钩（收着 / 正在收的钩不判）。 */

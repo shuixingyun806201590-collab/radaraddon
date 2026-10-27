@@ -38,6 +38,10 @@ public class ArrestSimProbe extends DeckSimProbe {
  int caughtWire = 0;
  boolean ended = false;
  double thrustOnCatch = 0;   // 钩住那一刻飞行员推满油门（防 BOLTER）
+ double throttleBackAfter = -1;   // 停住后这么多 s 收油门（< 0 一直顶着）
+ double trapT = -1, releaseT = -1, throttleT = -1, clearT = -1, stowT = -1, releaseVertexH = 9;
+ boolean releasedWhilePushing = false;
+ int catches = 0;
  static boolean DUMP = false;
  StringBuilder rec;
 
@@ -67,15 +71,27 @@ public class ArrestSimProbe extends DeckSimProbe {
   ArrestOutput o = hook.step(1, spec, b, links, l -> dk, DT, nanos());
   String e = hook.pollEvent();
   if (!e.isEmpty()) events.add(e);
+  if ("CLEAR".equals(e)) {
+   // 游戏里 inducer 清 HUD 放下手柄、方块实体锁红石：尾钩自动收起
+   spec = new TailhookSpec(spec.key(), spec.pivot(), spec.aft(), spec.down(), spec.armLen(), false, spec.worldKey());
+   clearT = t;
+  }
+  if (clearT >= 0 && stowT < 0 && hook.theta() < 1e-3) stowT = t - clearT;
+  if (throttleBackAfter >= 0 && trapT >= 0 && throttleT < 0 && t - trapT >= throttleBackAfter) {
+   thrustW = 0;
+   throttleT = t;
+  }
   for (ArrestLink l : links) {
    l.stepMain(DT, nanos(), 0.5);
    for (String ev = l.pollEvent(); ev != null; ev = l.pollEvent()) {
     events.add(ev + "#" + l.wireNo());
     if ("CATCH".equals(ev)) {
+     catches++;
      caughtWire = l.wireNo();
      if (thrustOnCatch > 0) thrustW = thrustOnCatch;
     }
     if ("TRAP".equals(ev)) {
+     trapT = t;
      ArrestStatus st = l.status();
      trapS = st.lastRunout();
      WheelVec tipL = dk.toShip(b.toWorld(hook.tipShip()));
@@ -83,6 +99,12 @@ public class ArrestSimProbe extends DeckSimProbe {
      trapComLat = dk.toShip(pos).x;   // 甲板中线 x = 0
      trapYaw = yawRelDeg(this);
      holdStartS = st.lastRunout();
+    }
+    if ("RELEASE".equals(ev)) {
+     releaseT = t;
+     WheelVec vv = l.status().vertex();
+     releaseVertexH = vv == null ? 9 : vv.y - DECK_Y;
+     if (thrustW > 0) releasedWhilePushing = true;
     }
     if ("RELEASE".equals(ev) || "PARTED".equals(ev) || ev.startsWith("ABORT")) ended = true;
    }
@@ -172,7 +194,7 @@ public class ArrestSimProbe extends DeckSimProbe {
   double tt = 0;
   while (tt < secs && !p.ended) { p.tick(); tt += DT; }
   double after = 0;
-  while (after < 1.0) { p.tick(); after += DT; }
+  while (after < 2.0) { p.tick(); after += DT; }
   if (p.rec != null) {
    for (int i = 0; i < 120; i++) p.tick();
    p.rec.append(']');
@@ -202,6 +224,13 @@ public class ArrestSimProbe extends DeckSimProbe {
   out(name, "rollback", Double.isNaN(p.holdStartS) || p.minSAfterTrap > 1e8 ? 0 : p.holdStartS - p.minSAfterTrap);
   out(name, "noseComp", p.noseMax / WheelKind.NOSE_GEAR.travel);
   out(name, "forceAfterEnd", p.forceAfterEnd);
+  out(name, "releaseAfterStop", p.trapT < 0 || p.releaseT < 0 ? -1 : p.releaseT - p.trapT);
+  out(name, "releaseAfterThrottle", p.throttleT < 0 || p.releaseT < 0 ? -1 : p.releaseT - p.throttleT);
+  out(name, "releasedWhilePushing", p.releasedWhilePushing ? 1 : 0);
+  out(name, "clear", p.clearT >= 0 ? 1 : 0);
+  out(name, "hookStow", p.stowT);
+  out(name, "catches", p.catches);
+  out(name, "vertexStartH", p.releaseVertexH);
   System.out.println("E " + name + " " + String.join(",", p.events));
   return p;
  }
@@ -210,7 +239,26 @@ public class ArrestSimProbe extends DeckSimProbe {
   boolean dump = args.length > 0 && "dump".equals(args[0]);
   DUMP = dump;
   // 1 正中：20 t、相对 65 m/s、下沉 2.5 m/s、抬头 3°、拉出 60 m
-  { ArrestSimProbe p = approach(20000, 0, 65, 2.5, 1.6, 3.0, 0, 0); p.wires(75, 4, 60); trap("center", p, 60, 12); }
+  {
+   ArrestSimProbe p = approach(20000, 0, 65, 2.5, 1.6, 3.0, 0, 0);
+   p.wires(75, 4, 60);
+   trap("center", p, 60, 12);
+   // 收回：按 6 m/s 回到 READY；钢索顶点从钩尖（贴甲板）边退边升回钢索高
+   if (!DUMP && p.caughtWire > 0) {
+    ArrestLink lw = p.links.get(p.caughtWire - 1);
+    double left = lw.status().retractLeft(), tr = 0;
+    WheelVec vLast = lw.status().vertex();
+    while (lw.phase() != ArrestPhase.READY && tr < 40) {
+     WheelVec vv = lw.status().vertex();
+     if (vv != null) vLast = vv;
+     lw.stepMain(DT, 0, 0.5);
+     tr += DT;
+    }
+    out("center", "retractTime", tr);
+    out("center", "retractExpect", left / ArrestTuning.RETRACT_SPEED);
+    out("center", "vertexEndErr", vLast == null ? 9 : Math.abs(vLast.y - (DECK_Y + ArrestTuning.WIRE_HEIGHT)));
+   }
+  }
   // 2 航母 15 m/s + 纵摇 ±2° + 横摇 ±3°
   { ArrestSimProbe p = approach(20000, 15, 65, 2.5, 1.6, 3.0, 0, 0); p.pitchAmp = Math.toRadians(2); p.rollAmp = Math.toRadians(3); p.wires(75, 4, 60); trap("sea", p, 60, 12); }
   // 3 偏中线 4 m + 偏航 3°
@@ -219,7 +267,9 @@ public class ArrestSimProbe extends DeckSimProbe {
   { ArrestSimProbe p = approach(30000, 0, 70, 2.5, 1.6, 3.0, 0, 0); p.wires(75, 4, 80); trap("heavy", p, 80, 12); }
   { ArrestSimProbe p = approach(30000, 0, 90, 2.5, 1.6, 3.0, 0, 0); p.wires(75, 4, 40); trap("overspeed", p, 40, 12); }
   // 5 着舰后满推力 0.6 W
-  { ArrestSimProbe p = approach(20000, 0, 65, 2.5, 1.6, 3.0, 0, 0); p.thrustOnCatch = 0.6; p.wires(75, 4, 60); trap("thrust", p, 60, 12); }
+  { ArrestSimProbe p = approach(20000, 0, 65, 2.5, 1.6, 3.0, 0, 0); p.thrustOnCatch = 0.6; p.throttleBackAfter = 3.0; p.wires(75, 4, 60); trap("thrust", p, 60, 12); }
+  // 5b 停住后一直顶着满推力：阻拦机一直拉住，到保持上限才松
+  { ArrestSimProbe p = approach(20000, 0, 65, 2.5, 1.6, 3.0, 0, 0); p.thrustOnCatch = 0.6; p.wires(75, 4, 60); trap("thrustHold", p, 60, 16); }
   // 6 硬着舰（下沉 4 m/s）：先空跑量出钩尖第一次碰甲板的位置，把 1 号索放在它后面 2 m（钩头还弹在空中），2 号再后 12 m
   {
    ArrestSimProbe dry = approach(20000, 0, 65, 4.0, 1.6, 3.0, 0, 0);
@@ -259,12 +309,6 @@ public class ArrestSimProbe extends DeckSimProbe {
    out("foul", "retractingBefore", before == ArrestPhase.RETRACT ? 1 : 0);
    out("foul", "otherWire", b.caughtWire > 0 && b.caughtWire != w ? 1 : 0);
    out("foul", "foulNoted", w > 0 && a.links.get(w - 1).status().lastReason().equals("FOUL") ? 1 : 0);
-   // 收回：按 6 m/s 回到 READY
-   ArrestLink lw = a.links.get(w - 1);
-   double left = lw.status().retractLeft(), tr = 0;
-   while (lw.phase() != ArrestPhase.READY && tr < 40) { lw.stepMain(DT, 0, 0.5); tr += DT; }
-   out("foul", "retractTime", tr);
-   out("foul", "retractExpect", left / ArrestTuning.RETRACT_SPEED);
   }
   // 9 滑行（Create 驱动 5 m/s）压过钢索：不挂，原因 SLOW
   {
@@ -341,6 +385,17 @@ GATES += [
     ("overspeed", "trapped", "<=", 0, "超速：没有假装停住"),
     ("overspeed", "forceAfterEnd", "<=", 0, "超速：崩断后零力"),
     ("overspeed", "peakG", "<=", 4.0, "超速：崩断前也不超过 4 g"),
+    ("center", "releaseAfterStop", "range", (1.4, 3.0), "自动脱钩：停住 → 回拉走完 → 静止 0.3 s → 松索 → 钢索掉出（约 1.8 s）"),
+    ("center", "clear", ">=", 1, "自动脱钩后发 CLEAR（要求收钩）"),
+    ("center", "hookStow", "range", (0.5, 1.6), "脱钩后尾钩自动收起，按液压速度约 1.2 s 收好（收钩动画）"),
+    ("center", "catches", "range", (1, 1), "脱钩后不会再钩一次"),
+    ("thrust", "releasedWhilePushing", "<=", 0, "停住后飞行员还顶着油门：阻拦机一直拉住，不松"),
+    ("thrust", "releaseAfterThrottle", "range", (0.2, 2.0), "收油门后才自动脱钩（≤ 2 s）"),
+    ("thrust", "clear", ">=", 1, "收油门脱钩后尾钩自动收起"),
+    ("thrustHold", "releaseAfterStop", "range", (10.0, 10.8), "一直顶满油门：保持到上限 10 s 才松（不无限挂着）"),
+    ("thrustHold", "holdCreep", "<=", 0.7, "一直顶满油门：保持期间被推着前移 ≤ 0.7 m"),
+    ("center", "vertexStartH", "<=", 0.05, "钢索从钩里掉出时顶点在钩尖处（贴着甲板），收回中边退边升"),
+    ("center", "vertexEndErr", "<=", 0.01, "收回结束时钢索顶点正好回到钢索高（不跳）"),
     ("thrust", "trapped", ">=", 1, "着舰后满推力 0.6 W：仍停住"),
     ("thrust", "runoutErr", "<=", 0.05, "着舰后满推力 0.6 W：停在拉出长度 + 5% 内"),
     ("thrust", "holdCreep", "<=", 0.5, "着舰后满推力 0.6 W：保持阶段被推着前移 ≤ 0.5 m"),
@@ -356,7 +411,7 @@ GATES += [
     ("foul", "foulNoted", ">=", 1, "第二架越过收回中的索：不判钩，原因 FOUL"),
     ("foul", "otherWire", ">=", 1, "第二架钩住另一根 READY 的索"),
     ("foul", "trapped", ">=", 1, "第二架停住"),
-    ("foul", "retractTime", "<=", 1e9, "收回用时（记录）"),
+    ("center", "retractTime", "<=", 1e9, "收回用时（记录）"),
     ("taxi", "crossed", ">=", 1, "滑行 5 m/s 压过钢索（场景有效）"),
     ("taxi", "caught", "<=", 0, "滑行 < 10 m/s：不挂"),
     ("taxi", "slowNoted", ">=", 1, "滑行：原因 SLOW"),
@@ -388,7 +443,7 @@ def source_contracts():
 
 def extra_gates(metrics):
     out = []
-    f = metrics.get("foul", {})
+    f = metrics.get("center", {})
     rt, re_ = f.get("retractTime"), f.get("retractExpect")
     out.append((rt is not None and re_ is not None and abs(rt - re_) <= 0.1, f"收回按 {6} m/s：用时 ≈ 剩余距离 / 速度"))
     return out
