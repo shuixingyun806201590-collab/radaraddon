@@ -299,6 +299,26 @@ public final class TaovAiBridge {
         return POOLED.contains(shipId);
     }
 
+    /**
+     * Ship ids parked in TAOV's pool right now (read fresh, not the 1 s cache of {@link #pooled}: a hull a spawn took a moment ago must
+     * not still look free). Empty when TAOV is unavailable. Server thread (CampaignBodies.reclaimHulls).
+     */
+    public static java.util.Set<Long> availableNow() {
+        ensure();
+        if (!present) return java.util.Collections.emptySet();
+        try {
+            Object manager = managerField.get(null);
+            @SuppressWarnings("unchecked")
+            List<Long> avail = manager == null ? null : (List<Long>) listAvailableAI.invoke(manager);
+            if (avail == null || avail.isEmpty()) return java.util.Collections.emptySet();
+            java.util.Set<Long> out = new java.util.HashSet<>();
+            for (Long id : avail) if (id != null) out.add(id);
+            return out;
+        } catch (Throwable t) {
+            return java.util.Collections.emptySet();
+        }
+    }
+
     /** Pooled (ready) hulls in this dimension, or -1 when TAOV is unavailable (CampaignPoolWarm). */
     public static int availableInDimension(ServerLevel level) {
         ensure();

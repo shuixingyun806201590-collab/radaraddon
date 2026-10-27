@@ -58,7 +58,9 @@ public class Level {
  public boolean destroyBlock(BlockPos p,boolean drop){if(blocks.remove(p.asLong())!=null){destroyed++;return true;}return false;}
  public net.minecraft.resources.ResourceKey<Level> dimension(){return net.minecraft.resources.ResourceKey.create(null,new net.minecraft.resources.ResourceLocation("test:world"));}
  public long getGameTime(){return tick;}public ChunkSource getChunkSource(){return new ChunkSource();}
- public class ChunkSource {public Object getChunkNow(int x,int z){return loaded?this:null;}}
+ /** Chunk keys (x<<32|z) that read as unloaded even while {@code loaded} is true. */
+ public final Set<Long> unloaded=new HashSet<>();
+ public class ChunkSource {public Object getChunkNow(int x,int z){return loaded&&!unloaded.contains((long)x<<32|z&0xffffffffL)?this:null;}}
 }''',
 'net/minecraft/server/MinecraftServer.java': '''package net.minecraft.server;
 public class MinecraftServer {public net.minecraft.server.level.ServerLevel level;public boolean isSameThread(){return true;}
@@ -84,7 +86,7 @@ public class ExplosionEvent {public static class Start {public Start(Object l,Ob
 'net/minecraftforge/common/MinecraftForge.java': '''package net.minecraftforge.common;
 public class MinecraftForge {public static final Bus EVENT_BUS=new Bus();public static class Bus {public boolean filter;public boolean post(Object e){if(filter&&e instanceof net.minecraftforge.event.level.ExplosionEvent.Detonate d)d.explosion.getToBlow().clear();return false;}}}''',
 'com/yourname/radaraddon/RadarAddonMod.java': '''package com.yourname.radaraddon;
-public class RadarAddonMod {public static final String MOD_ID="radaraddon";public static final Logger LOGGER=new Logger();public static class Logger {public void info(String s){}public void warn(String s,Object...a){}}}''',
+public class RadarAddonMod {public static final String MOD_ID="radaraddon";public static final Logger LOGGER=new Logger();public static class Logger {public final java.util.List<String> infos=new java.util.ArrayList<>();public void info(String s){infos.add(s);}public void warn(String s,Object...a){}}}''',
 'com/yourname/radaraddon/munitions/WeaponFxGate.java': '''package com.yourname.radaraddon.munitions;
 public class WeaponFxGate {public static int depth;public static void enterBlockFx(){depth++;}public static void leaveBlockFx(){depth--;}}''',
 'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;
@@ -107,7 +109,7 @@ final class DestructionShipIndex {java.util.List<Object> query(net.minecraft.ser
 'com/yourname/radaraddon/destruction/BackfaceEffect.java': '''package com.yourname.radaraddon.destruction;public class BackfaceEffect {static void fire(Object l,Object j){}}''',
 'com/yourname/radaraddon/destruction/DestructionParticleBudget.java': '''package com.yourname.radaraddon.destruction;public class DestructionParticleBudget {static void enter(){}static void leave(){}}''',
 'com/yourname/radaraddon/munition/terrain/LeasePurpose.java': 'package com.yourname.radaraddon.munition.terrain;public enum LeasePurpose {EVENT}',
-'com/yourname/radaraddon/munition/terrain/AmmoChunkLeases.java': '''package com.yourname.radaraddon.munition.terrain;public class AmmoChunkLeases {public static void request(Object l,Object id,Object pos,LeasePurpose p){}public static void release(Object l,Object id,LeasePurpose p){}}''',
+'com/yourname/radaraddon/munition/terrain/AmmoChunkLeases.java': '''package com.yourname.radaraddon.munition.terrain;public class AmmoChunkLeases {public static final java.util.Set<Object> held=new java.util.HashSet<>();public static void request(Object l,Object id,Object pos,LeasePurpose p){held.add(id);}public static void release(Object l,Object id,LeasePurpose p){held.remove(id);}}''',
 'com/yourname/radaraddon/radionet/MiluStrikeOps.java': '''package com.yourname.radaraddon.radionet;
 public class MiluStrikeOps {public static boolean allow=true;public static double lastX;public static boolean mayBreakAt(Object l,net.minecraft.world.phys.Vec3 p){lastX=p.x;return allow;}}''',
 'com/yourname/radaraddon/strike/StrikeZoneOps.java': '''package com.yourname.radaraddon.strike;
@@ -198,7 +200,7 @@ public class CommitTest {
 }'''
 
 
-def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=None, args=()):
+def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=None, args=(), old_rev='4722ce01'):
     with tempfile.TemporaryDirectory(prefix='destruction-commit-') as tmp:
         root = Path(tmp)
         files = dict(STUBS)
@@ -206,7 +208,7 @@ def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=Non
         for name in ACTUAL:
             source = (ROOT/'src/main/java'/PKG/(name+'.java')).read_text(encoding='utf-8')
             if old and name in ('WeaponDestructionService', 'DestructionJob'):
-                source = subprocess.run(['git','show','4722ce01:src/main/java/'+PKG.as_posix()+'/'+name+'.java'],
+                source = subprocess.run(['git','show',old_rev+':src/main/java/'+PKG.as_posix()+'/'+name+'.java'],
                     cwd=ROOT,capture_output=True,text=True,encoding='utf-8',check=True).stdout
             files[(PKG/(name+'.java')).as_posix()] = source
         files[(PKG/(class_name+'.java')).as_posix()] = harness

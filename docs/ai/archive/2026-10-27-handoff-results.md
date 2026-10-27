@@ -7,3 +7,4 @@
 - 10-27 滚出（被 OBS-05 / SB-02 顶掉，补记）：- 10-27 Claude：[EM-1](../tasks/2026-10-27-emals-deck.md);[AG-1](../tasks/2026-10-27-arresting-gear.md)阻拦索+透镜7×3,协议2,待审
 - 10-27 滚出（被 VW-2 顶掉）：- 10-27 Claude：[OBS-05](../tasks/2026-10-27-obs05-replay-feed.md)回放服务器补录+视角+全屏,观战协议3,待验
 - 10-27 滚出（被 PERF-1 顶掉）：- 10-27 Claude：[SB-02/OBS-06](../tasks/2026-10-27-sb02-obs06-boom-camera.md)音爆100m/s+观战不抽,待验
+- 10-27 滚出（被 CZ-2/BLAST-2 顶掉）：- 10-27 Claude：[BL-3/MS-1](../tasks/2026-10-27-bl3-ms1-ladder-shipyard.md)登机梯回弹+副本刷物品,待验

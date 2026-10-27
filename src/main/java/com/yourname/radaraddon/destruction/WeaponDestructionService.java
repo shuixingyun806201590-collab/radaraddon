@@ -390,9 +390,12 @@ public final class WeaponDestructionService extends SavedData {
         long start=System.nanoTime();List<ServerLevel> levels=new ArrayList<>();
         for(ServerLevel level:event.getServer().getAllLevels())if(VsPhysics.isLiveLevel(level)){get(level);levels.add(level);}
         List<DestructionJob> active=new ArrayList<>();Map<DestructionJob,ServerLevel> owners=new IdentityHashMap<>();
-        for(var level:levels)for(var job:DestructionJob.dueJobs(get(level).jobs,level.getGameTime(),ACTIVE_PER_DIMENSION)){active.add(job);owners.put(job,level);}
+        long late=0;
+        for(var level:levels){expire(level,get(level),levels);long now=level.getGameTime();
+            for(var job:DestructionJob.dueJobs(get(level).jobs,now,ACTIVE_PER_DIMENSION)){active.add(job);owners.put(job,level);if(!job.contact)late=Math.max(late,now-Math.max(job.createdTick,job.notBeforeTick));}}
         Set<DestructionJob> blocked=Collections.newSetFromMap(new IdentityHashMap<>());
-        int visits=0,commits=0;long budget=DestructionMath.budgetNanos(tickStartNanos==0?-1:start-tickStartNanos);
+        // BLAST-2: a lagging tick leaves the 2 ms floor, which spread one salvo over minutes; a late queue gets more (DestructionSchedule.catchUp).
+        int visits=0,commits=0;long budget=DestructionSchedule.catchUp(DestructionMath.budgetNanos(tickStartNanos==0?-1:start-tickStartNanos),late);
         while(!active.isEmpty()&&visits<MAX_VISITS&&commits<MAX_COMMITS&&System.nanoTime()-start<budget){
             int index=Math.floorMod(roundRobin++,active.size());var job=active.get(index);
             if(blocked.size()>=active.size())break;
@@ -418,7 +421,8 @@ public final class WeaponDestructionService extends SavedData {
             }
             visits++;if(job.commit>before)commits++;
             if(job.bfFire){job.bfFire=false;BackfaceEffect.fire(level,job);}
-            service.setDirty();if(job.waits>waits){blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);}
+            service.setDirty();if(job.waits>waits){if(job.stalledSince<0)job.stalledSince=level.getGameTime();blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);}
+            else job.stalledSince=-1;
             if(done){
                 if(!job.contact)trace(level,job);
                 reportBlocks(level,job);
@@ -433,6 +437,23 @@ public final class WeaponDestructionService extends SavedData {
         }
         long elapsed=System.nanoTime()-start;
         for(var level:levels){var service=get(level);service.lastNanos=elapsed;service.maxNanos=Math.max(service.maxNanos,elapsed);service.lastVisits=visits;service.lastCommits=commits;if(visits>0){service.timings[service.timingCursor++%512]=elapsed;service.timingCount=Math.min(512,service.timingCount+1);}}
+    }
+
+    /**
+     * BLAST-2: blasts still queued STALE_TICKS after they went off are dropped (one line per batch). Contact jobs (fire, CIWS) are small
+     * and never stale this way. Ship blocks a dropped job already broke are still reported; its chunk leases go back at once.
+     */
+    private static void expire(ServerLevel level,WeaponDestructionService service,List<ServerLevel> levels){
+        long now=level.getGameTime();int n=0;long oldest=0;
+        for(var it=service.jobs.iterator();it.hasNext();){
+            var job=it.next();if(job.contact||!DestructionSchedule.stale(now,Math.max(job.createdTick,job.notBeforeTick)))continue;
+            it.remove();reportBlocks(level,job);INDEX.remove(job);service.remember(job.request.id());
+            for(var l:levels)AmmoChunkLeases.release(l,job.request.id(),LeasePurpose.EVENT);
+            n++;oldest=Math.max(oldest,now-job.createdTick);
+        }
+        if(n==0)return;
+        service.setDirty();
+        RadarAddonMod.LOGGER.info(String.format(Locale.ROOT,"[weapon-destruction] dropped %d blast(s) still queued over %d ticks after they went off (oldest %d ticks)",n,DestructionSchedule.STALE_TICKS,oldest));
     }
 
     /** One line when a blast reached a ship or broke nothing it dosed; see DestructionTrace. */
