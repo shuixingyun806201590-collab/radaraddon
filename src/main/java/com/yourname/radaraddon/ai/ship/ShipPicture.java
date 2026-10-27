@@ -29,4 +29,6 @@ public final class ShipPicture {
 	/** Fleet: a wingman holds this slot point (ShipNavFormation) when it is not fighting; the lead's target is its target. */
 	public boolean wing;
 	public TacV slot = TacV.ZERO;
+	/** Fleet: wingmen following this hull (a lead patrols a wider circle so the wedge is not wrung round tight turns). */
+	public int followers;
 }

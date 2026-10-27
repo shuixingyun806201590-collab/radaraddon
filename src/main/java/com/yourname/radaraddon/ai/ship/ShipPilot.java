@@ -16,8 +16,8 @@ import java.util.List;
  * One warship flown by the ship AI (SH-1). Every tick: its own state from the hull (position, velocity, heading from the ai_helm facing,
  * yaw rate), the targets (ShipSense every SCAN_EVERY ticks, followed every tick), the tactics (ShipPlanner), the steering and the weapons.
  * <ul>
- * <li>Steering: a route goal is sailed straight at for now (SH-NAV's route planning replaces this), slowing in to it; a formation slot is
- * held at the lead's course and speed once within SLOT_HOLD m. What comes out goes through the shoal guard (ShipShoal, every GUARD_EVERY
+ * <li>Steering: ShipSteer (a route goal straight on for now, SH-NAV's route planning replaces it; a formation slot at the lead's course
+ * and speed). What comes out goes through the shoal guard (ShipShoal, every GUARD_EVERY
  * ticks) and ShipHelmControl to the helm (ShipHelm: the hull's ship_ai_core, else TAOV's ai_helm).</li>
  * <li>Pivot sign: the helm turns about the ship's +Y (AIHelmForceInducer), so heading rises with the pivot while that axis points up in
  * the world; then checked on the water: SIGN_SAMPLES turning ticks mostly against the command flip it (logged).</li>
@@ -28,8 +28,7 @@ import java.util.List;
 public final class ShipPilot {
 	static final long SCAN_EVERY = 10, GUARD_EVERY = 5, PROBE_EVERY = 200;
 	static final int DEAD_TICKS = 40, SIGN_SAMPLES = 60, SIGN_FLIP = 30, LOG_KEEP = 12;
-	/** Within this of its slot a wingman takes the lead's course and speed; it gains SLOT_GAIN m/s per metre short of the slot. */
-	static final double SCAN_REACH = 8000, SLOT_HOLD = 80, SLOT_GAIN = 0.02, ARRIVE = 12, MIN_ROUTE_SPEED = 2;
+	static final double SCAN_REACH = 8000;
 
 	public final long sid;
 	public final ShipLoadout loadout;
@@ -45,7 +44,7 @@ public final class ShipPilot {
 	int asm, sam;
 	/** Fleet (ShipDriver.fleets): the lead this hull follows (null = it leads or sails alone) and its slot number. */
 	ShipPilot lead;
-	int slotIndex;
+	int slotIndex, followers;
 	/** Own state of the last tick. */
 	Vec3 pos;
 	double heading = Double.NaN, speed, yawRate;
@@ -119,7 +118,7 @@ public final class ShipPilot {
 		cmd = ShipPlanner.plan(pic, mem, loadout);
 		if (cmd.mode != was) note(now, cmd.mode.label + "：" + cmd.why);
 
-		double[] want = want();
+		double[] want = ShipSteer.want(cmd, pic.pos, pic.wing ? lead.heading : Double.NaN, lead == null ? 0 : lead.speed, loadout);
 		if (guard == null || now - guardAt >= GUARD_EVERY) {
 			guard = ShipShoal.filter(l, p, radius, want[0], want[1]);
 			guardAt = now;
@@ -157,20 +156,9 @@ public final class ShipPilot {
 		pic.apos = air == null ? TacV.ZERO : tv(air.pos);
 		pic.asm = asm;
 		pic.sam = sam;
+		pic.followers = followers;
 		pic.wing = lead != null && lead.pos != null && !Double.isNaN(lead.heading);
 		pic.slot = pic.wing ? ShipFleet.slot(tv(lead.pos), lead.heading, slotIndex) : TacV.ZERO;
-	}
-
-	/** {heading, speed} the command wants before the shoal guard. */
-	private double[] want() {
-		if (!cmd.route) return new double[]{cmd.heading, cmd.speed};
-		double dist = cmd.goal.sub(pic.pos).flat().len();
-		if (cmd.mode == ShipMode.FORM && lead != null) {
-			double ahead = cmd.goal.sub(pic.pos).flat().dot(new TacV(Math.sin(lead.heading), 0, Math.cos(lead.heading)));
-			if (dist < SLOT_HOLD) return new double[]{lead.heading, clamp(lead.speed + ahead * SLOT_GAIN * 5, 0, loadout.maxSpeed)};
-			return new double[]{cmd.heading, clamp(lead.speed + dist * SLOT_GAIN + 1, MIN_ROUTE_SPEED, loadout.maxSpeed)};
-		}
-		return new double[]{cmd.heading, Math.min(cmd.speed, MIN_ROUTE_SPEED + dist / ARRIVE)};
 	}
 
 	private void fire(ServerLevel l, Object ship, long now, Vec3 v) {
@@ -247,10 +235,6 @@ public final class ShipPilot {
 
 	static TacV tv(Vec3 v) {
 		return v == null ? TacV.ZERO : new TacV(v.x, v.y, v.z);
-	}
-
-	static double clamp(double v, double lo, double hi) {
-		return v < lo ? lo : v > hi ? hi : v;
 	}
 
 	static BlockPos rack(Object ship) {

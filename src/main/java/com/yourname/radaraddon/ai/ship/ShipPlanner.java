@@ -9,7 +9,8 @@ import com.yourname.radaraddon.ai.tac.TacV;
  * heading and speed to hold now (BROADSIDE, OPEN: through the navigation's safety guard).
  * <ul>
  * <li>RETREAT (first): hit points under RETREAT_HP (for good) or recalled by the campaign: home at top speed, still shooting back.</li>
- * <li>No target: a wingman sails to its formation slot (FORM), else PATROL round home on a PATROL_R circle, a point PATROL_STEP ahead.</li>
+ * <li>No target: a wingman sails to its formation slot (FORM), else PATROL round home on a PATROL_R circle (PATROL_R_FLEET when it leads
+ * wingmen), points the same PATROL_STEP x PATROL_R metres apart.</li>
  * <li>Target beyond the band x CLOSE_FACTOR: CLOSE to a point the middle of the band short of where the target will be (led by up to
  * LEAD_MAX s), at top speed.</li>
  * <li>Otherwise beam-on. A target moving faster than SIDE_VEL: keep station abeam of its course, the band middle out on the side we are on
@@ -25,7 +26,7 @@ public final class ShipPlanner {
 	}
 
 	static final double DEG = Math.PI / 180;
-	static final double RETREAT_HP = 0.35, PATROL_R = 400, PATROL_STEP = 0.6, PATROL_REACH = 150, CLOSE_FACTOR = 1.3, LEAD_MAX = 60;
+	static final double RETREAT_HP = 0.35, PATROL_R = 400, PATROL_R_FLEET = 1200, PATROL_STEP = 0.6, PATROL_REACH = 150, CLOSE_FACTOR = 1.3, LEAD_MAX = 60;
 	/** Beam-on: the range error closes / opens at RANGE_K per metre of cruise speed, at most RANGE_MAX of it; never slower than MIN_SPEED. */
 	static final double RANGE_K = 1.0 / 300, RANGE_MAX = 0.8, MIN_SPEED = 3, SIDE_VEL = 2, STATION_K = 0.02, PATROL_SLOW = 0.7, HOME_REACH = 300;
 
@@ -64,10 +65,11 @@ public final class ShipPlanner {
 	}
 
 	static ShipCommand patrol(ShipPicture p, ShipMemory m, ShipLoadout l) {
-		TacV goal = p.home.add(new TacV(Math.sin(m.patrolAngle) * PATROL_R, 0, Math.cos(m.patrolAngle) * PATROL_R));
+		double rad = p.followers > 0 ? PATROL_R_FLEET : PATROL_R, step = PATROL_STEP * PATROL_R / rad;
+		TacV goal = p.home.add(new TacV(Math.sin(m.patrolAngle) * rad, 0, Math.cos(m.patrolAngle) * rad));
 		if (goal.sub(p.pos).flat().len() < PATROL_REACH) {
-			m.patrolAngle = wrap(m.patrolAngle + PATROL_STEP);
-			goal = p.home.add(new TacV(Math.sin(m.patrolAngle) * PATROL_R, 0, Math.cos(m.patrolAngle) * PATROL_R));
+			m.patrolAngle = wrap(m.patrolAngle + step);
+			goal = p.home.add(new TacV(Math.sin(m.patrolAngle) * rad, 0, Math.cos(m.patrolAngle) * rad));
 		}
 		ShipCommand c = new ShipCommand(ShipMode.PATROL, "无目标，据点附近巡航");
 		c.route = true;

@@ -46,4 +46,4 @@
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。
 - `排雷索 长索去重` → [UR77](lessons/ur77-line-charge.md)
 - `站在实体上 登机梯 PartEntity 飞行踢出` → [可站立实体](lessons/standable-entity-parts.md)
-- `对地机编队 僚机 集结 轰炸面 SEPARATE抖` → [编队](lessons/ga-formation.md)
+- `对地机编队 僚机 集结 SEPARATE抖` → [编队](lessons/ga-formation.md)；`舰船 侧舷 舵机pivot 舰队` → [舰船AI](lessons/ship-ai.md)

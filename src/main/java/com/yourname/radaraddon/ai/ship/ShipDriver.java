@@ -144,6 +144,7 @@ public final class ShipDriver {
 			ShipPilot p = row.getValue();
 			p.lead = null;
 			p.slotIndex = 0;
+			p.followers = 0;
 			if (!world.equals(WORLD.get(row.getKey()))) continue;
 			String zone = CampaignAiPilots.zone(row.getKey());
 			if (zone == null || p.mem.retreating || p.recall) continue;
@@ -159,6 +160,7 @@ public final class ShipDriver {
 			for (int i = 1; i < list.size() && i < ShipFleet.MAX; i++) {
 				list.get(i).lead = lead;
 				list.get(i).slotIndex = i;
+				lead.followers++;
 			}
 		}
 	}
