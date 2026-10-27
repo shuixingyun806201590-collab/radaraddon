@@ -103,6 +103,11 @@ public class LandingGearBlock extends KineticBlock implements IBE<LandingGearBlo
 	}
 
 	@Override
+	public LandingGearBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new LandingGearBlockEntity(pos, state);
+	}
+
+	@Override
 	public Class<LandingGearBlockEntity> getBlockEntityClass() {
 		return LandingGearBlockEntity.class;
 	}
