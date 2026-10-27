@@ -61,7 +61,7 @@ public final class V3Probe {
     static void pack(Path p,byte[] d)throws Exception{Files.deleteIfExists(p);try(var out=new GZIPOutputStream(Files.newOutputStream(p))){out.write(d);}}
     public static void main(String[] a)throws Exception{
         Path dir=Path.of(a[0]);
-        ok(ReplayLimits.VERSION==3,"current replay version is 3");
+        ok(ReplayLimits.VERSION>=3,"v3 remains within supported replay versions");
         ReplayClip source=v3(sample());Path file=dir.resolve("v3.rarpl");ReplayIO.write(file,source);ReplayClip read=ReplayIO.read(file);
         ok(source.equals(read),"v3 round trip: velocities, vanish events, kinds, UUIDs");
         ReplayProjectile a0=read.frames().get(0).projectiles().get(0),a2=read.frames().get(2).projectiles().get(0),c2=read.frames().get(2).projectiles().get(1);
@@ -128,7 +128,7 @@ def main():
         classes = work / "classes"
         classes.mkdir()
         sources = [PACKAGE / f"{n}.java" for n in NEW_NAMES] + [PACKAGE / "ReplayMunitionTrack.java", PACKAGE / "ReplayTrailWindow.java",
-                                                                 PACKAGE / "ReplayTrailSegment.java"]
+                                                                 PACKAGE / "ReplayTrailSegment.java", PACKAGE / "ReplayTrailFade.java"]
         run([javac, "-encoding", "UTF-8", "-d", str(classes), *map(str, sources), str(probe)])
         run([java, "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.V3Probe", str(work)])
 

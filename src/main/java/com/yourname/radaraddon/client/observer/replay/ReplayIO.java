@@ -114,7 +114,19 @@ public final class ReplayIO {
                 List<ReplayBlock> model = new ArrayList<>(blocks);
                 for (int b = 0; b < blocks; b++) {
                     budget.add(80);
-                    model.add(new ReplayBlock(in.readInt(), in.readInt(), in.readInt(), string(in, 1024, budget)));
+                    int x = in.readInt(), y = in.readInt(), z = in.readInt();
+                    String state = string(in, 1024, budget);
+                    Map<String, String> materials = new LinkedHashMap<>();
+                    if (version >= 4) {
+                        int materialCount = count(in, ReplayLimits.MAX_MATERIALS_PER_BLOCK, "伪装材质");
+                        budget.add(materialCount * 96L + (materialCount == 0 ? 0 : 80));
+                        for (int m = 0; m < materialCount; m++) {
+                            String key = string(in, ReplayLimits.MAX_MATERIAL_KEY_BYTES, budget);
+                            String value = string(in, ReplayLimits.MAX_MATERIAL_STATE_BYTES, budget);
+                            if (materials.putIfAbsent(key, value) != null) throw new IOException("伪装部件重复");
+                        }
+                    }
+                    model.add(new ReplayBlock(x, y, z, state, materials));
                 }
                 bodies.add(new ReplayBody(id, name, sx, sy, sz, facing, origin, model, complete, note));
             }
@@ -195,7 +207,15 @@ public final class ReplayIO {
                     out.writeDouble(body.sizeX()); out.writeDouble(body.sizeY()); out.writeDouble(body.sizeZ()); out.writeInt(body.facing());
                     vector(out, body.originOffset()); out.writeBoolean(body.appearanceComplete()); string(out, body.appearanceNote());
                     out.writeInt(body.blocks().size());
-                    for (ReplayBlock b : body.blocks()) { out.writeInt(b.x()); out.writeInt(b.y()); out.writeInt(b.z()); string(out, b.state()); }
+                    for (ReplayBlock b : body.blocks()) {
+                        out.writeInt(b.x()); out.writeInt(b.y()); out.writeInt(b.z()); string(out, b.state());
+                        if (clip.version() >= 4) {
+                            out.writeInt(b.materials().size());
+                            for (var material : new java.util.TreeMap<>(b.materials()).entrySet()) {
+                                string(out, material.getKey()); string(out, material.getValue());
+                            }
+                        }
+                    }
                 }
                 out.writeInt(clip.frames().size());
                 for (ReplayFrame frame : clip.frames()) {
@@ -241,6 +261,15 @@ public final class ReplayIO {
                 Set<String> positions = new HashSet<>();
                 for (ReplayBlock b : body.blocks()) {
                     budget.add(80); text(b.state(), 1024, budget);
+                    if (b.materials().size() > ReplayLimits.MAX_MATERIALS_PER_BLOCK || (clip.version() < 4 && !b.materials().isEmpty()))
+                        throw new IOException("外观材质数量/版本无效");
+                    budget.add(b.materials().size() * 96L + (b.materials().isEmpty() ? 0 : 80));
+                    for (var material : b.materials().entrySet()) {
+                        text(material.getKey(), ReplayLimits.MAX_MATERIAL_KEY_BYTES, budget);
+                        text(material.getValue(), ReplayLimits.MAX_MATERIAL_STATE_BYTES, budget);
+                        if (material.getKey().isEmpty() || !material.getKey().matches("[a-zA-Z0-9_.:/-]+") || material.getValue().isBlank())
+                            throw new IOException("外观材质部件无效");
+                    }
                     if (b.x() < 0 || b.y() < 0 || b.z() < 0 || b.x() > 4096 || b.y() > 4096 || b.z() > 4096
                             || !positions.add(b.x() + "/" + b.y() + "/" + b.z())) throw new IOException("外观块坐标重复或无效");
                 }

@@ -34,7 +34,7 @@ public final class ReplayRecorder {
     private static final Set<UUID> MUNITIONS = new HashSet<>();
     private static ClientLevel level;
     private static long firstTick, lastTick, lastModelTick, startedAt, estimatedBytes;
-    private static int capturedBlocks, modelCursor;
+    private static int capturedBlocks, modelCursor, materialCursor;
     private static Path gameDir;
     private static String dimension, mapKey;
     private static volatile String message = "未录制";
@@ -192,7 +192,7 @@ public final class ReplayRecorder {
 
     private static void clearData() {
         BODIES.clear(); FRAMES.clear(); STATES.clear(); KINDS.clear(); LAST_SHOTS.clear(); MUNITIONS.clear();
-        capturedBlocks = 0; modelCursor = 0; estimatedBytes = 0;
+        capturedBlocks = 0; modelCursor = materialCursor = 0; estimatedBytes = 0;
     }
 
     /** Estimated retained heap of the recording so far (bytes), against MAX_MEMORY_BYTES. */
@@ -208,6 +208,7 @@ public final class ReplayRecorder {
 
     private static void captureModels(ClientLevel world) {
         if (BODIES.isEmpty()) return;
+        capturePendingMaterials(world);
         List<ReplayBodyCapture> pending = new ArrayList<>();
         for (ReplayBodyCapture b : BODIES.values()) if (!b.done()) pending.add(b);
         if (pending.isEmpty()) return;
@@ -247,12 +248,55 @@ public final class ReplayRecorder {
                     if (encoded.getBytes(StandardCharsets.UTF_8).length > 1024) { body.error = "方块状态超过编码上限"; break; }
                     if (STATES.size() < 4096) STATES.put(state, encoded);
                 }
-                body.blocks.add(new ReplayBlock(x, y, z, encoded)); capturedBlocks++;
-                estimatedBytes += 160L + encoded.length() * 4L;
+                Map<String, String> materials = ReplayAppearanceCapture.isCopycat(state)
+                        ? ReplayAppearanceCapture.capture(state, chunk.getBlockEntities().get(pos)) : Map.of();
+                long materialBytes = ReplayAppearanceCapture.retainedBytes(materials);
+                if (estimatedBytes + materialBytes + 160L + encoded.length() * 4L > ReplayLimits.MAX_MEMORY_BYTES) {
+                    body.capped = true; body.error = "外观材质内存预算已满"; break;
+                }
+                if (materials.isEmpty() && ReplayAppearanceCapture.isCopycat(state)) {
+                    body.materialRetries.add(body.blocks.size()); body.missingMaterials++;
+                    body.materialRetryUntil = world.getGameTime() + ReplayLimits.GEOMETRY_SYNC_GRACE_TICKS;
+                }
+                body.blocks.add(new ReplayBlock(x, y, z, encoded, materials)); capturedBlocks++;
+                estimatedBytes += 160L + encoded.length() * 4L + materialBytes;
                 if (body.blocks.size() >= ReplayLimits.MAX_BLOCKS_PER_BODY) body.capped = true;
             }
             if (body.done() || waiting) { pending.remove(index % pending.size()); if (pending.isEmpty()) break; }
             else index++;
+        }
+    }
+
+    /** Block states can arrive before their BE material update. Retry only already captured shells, with a fixed budget. */
+    private static void capturePendingMaterials(ClientLevel world) {
+        int budget = 64;
+        long deadline = System.nanoTime() + 1_000_000;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        List<ReplayBodyCapture> bodies = new ArrayList<>(BODIES.values());
+        int start = Math.floorMod(materialCursor++, bodies.size());
+        for (int offset = 0; offset < bodies.size(); offset++) {
+            ReplayBodyCapture body = bodies.get((start + offset) % bodies.size());
+            if (world.getGameTime() > body.materialRetryUntil) { body.materialRetries.clear(); continue; }
+            int pending = Math.min(16, body.materialRetries.size());
+            while (pending-- > 0 && budget-- > 0) {
+                int index = body.materialRetries.removeFirst();
+                ReplayBlock cell = body.blocks.get(index);
+                pos.set(body.minX + cell.x(), body.minY + cell.y(), body.minZ + cell.z());
+                LevelChunk chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+                BlockState current = chunk == null ? null : chunk.getBlockState(pos);
+                // Do not apply paint from a later replacement block to the recorded shell.
+                if (current != null && !cell.state().equals(NbtUtils.writeBlockState(current).toString())) continue;
+                Map<String, String> materials = current == null ? Map.of()
+                        : ReplayAppearanceCapture.capture(current, chunk.getBlockEntities().get(pos));
+                long bytes = ReplayAppearanceCapture.retainedBytes(materials);
+                if (materials.isEmpty() || estimatedBytes + bytes > ReplayLimits.MAX_MEMORY_BYTES) body.materialRetries.addLast(index);
+                else {
+                    body.blocks.set(index, new ReplayBlock(cell.x(), cell.y(), cell.z(), cell.state(), materials));
+                    estimatedBytes += bytes; body.missingMaterials--;
+                }
+                if (System.nanoTime() >= deadline) return;
+            }
+            if (budget <= 0) return;
         }
     }
 
