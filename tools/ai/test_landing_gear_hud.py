@@ -66,20 +66,26 @@ check('case "BRAKE" -> 10;' in pkt and 'case 10 -> "BRAKE";' in pkt and 'case "P
 check("HudGearLever.brake(sender, radar, pkt.scrScanAngle > 0.5f)" in pkt and "HudGearLever.park(sender, radar)" in pkt,
       "server handler: brake hold/release and parking toggle")
 
-# brake key: hold = full brake with a 1 s server lease, double-tap = parking brake
+# brake key: hold = full brake with a 1 s server lease; parking brake on its own key (user 10-27 "锁车得额外多个键"; double-tap dropped)
 check(re.search(r'HUD_BRAKE\s*=\s*new KeyMapping\(\s*"key\.radaraddon\.hud_brake",\s*InputConstants\.Type\.KEYSYM,\s*GLFW\.GLFW_KEY_GRAVE_ACCENT', kb) is not None
       and "event.register(HUD_BRAKE);" in kb, "KeyBindings.HUD_BRAKE defaults to ` and is registered")
 g_uses = sum(len(re.findall(r"GLFW_KEY_GRAVE_ACCENT\b", code(f.read_text(encoding="utf-8")))) for f in SRC.rglob("*.java"))
 check(g_uses == 1, f"` is not a default of any other radaraddon key ({g_uses} use)")
-check("HudGearClient.tickBrake(activeRadarPos, brakePresses, KeyBindings.HUD_BRAKE.isDown())" in body,
-      "tickRadarKeys feeds the brake key (presses + held)")
-check("HUD_BRAKE.consumeClick()" in swallow and "HudGearClient.releaseBrake()" in swallow,
-      "camera views drain the brake key and release a held brake")
+check("HudGearClient.tickBrake(activeRadarPos, KeyBindings.HUD_BRAKE.isDown())" in body,
+      "tickRadarKeys feeds the brake key (held)")
+check(re.search(r'HUD_PARK_BRAKE\s*=\s*new KeyMapping\(\s*"key\.radaraddon\.hud_park_brake",\s*InputConstants\.Type\.KEYSYM,\s*GLFW\.GLFW_KEY_EQUAL', kb) is not None
+      and "event.register(HUD_PARK_BRAKE);" in kb, "KeyBindings.HUD_PARK_BRAKE defaults to = and is registered")
+e_uses = sum(len(re.findall(r"GLFW_KEY_EQUAL\b", code(f.read_text(encoding="utf-8")))) for f in SRC.rglob("*.java") if "Screen" not in f.name)
+check(e_uses == 1, f"= is not a default of any other radaraddon key ({e_uses} use outside screens)")
+check("while (KeyBindings.HUD_PARK_BRAKE.consumeClick()) {\n            com.yourname.radaraddon.client.hmd.HudGearClient.togglePark(activeRadarPos);" in body,
+      "tickRadarKeys: each park-key press toggles the parking brake")
+check("HUD_BRAKE.consumeClick()" in swallow and "HUD_PARK_BRAKE.consumeClick()" in swallow and "HudGearClient.releaseBrake()" in swallow,
+      "camera views drain the brake / park keys and release a held brake")
 hgc = read("client/hmd/HudGearClient.java")
 lease = int(re.search(r"HUD_BRAKE_HOLD_TICKS = (\d+)", read("vs2/VsWheelInducer.java")).group(1))
 resend = int(re.search(r"BRAKE_RESEND_TICKS = (\d+)", hgc).group(1))
 check(resend * 2 <= lease, f"held brake resent every {resend} ticks, server lease {lease} ticks (a lost HUD releases within 1 s)")
-check('"BRAKE", 0f' in hgc and "DOUBLE_TAP_MS" in hgc, "release sends an explicit off; double-tap toggles parking")
+check('"BRAKE", 0f' in hgc and "DOUBLE_TAP_MS" not in hgc and '"PARK", 0f' in hgc, "release sends an explicit off; no double-tap; PARK toggles parking")
 
 ind = read("vs2/VsWheelInducer.java")
 check("new WheelControls(c.retract() || hudGearUp, hudBrake ? 1.0 : c.brake(), c.steer())" in ind
@@ -99,7 +105,7 @@ for f in ("vehicle/wheel/HudGearLever.java", "vehicle/wheel/LandingGearClientInd
 
 for lang in ("en_us", "zh_cn"):
     d = json.loads((RES / f"lang/{lang}.json").read_text(encoding="utf-8"))
-    keys = ["key.radaraddon.hud_gear", "key.radaraddon.hud_brake", "radaraddon.gear.park_on", "radaraddon.gear.park_off"] \
+    keys = ["key.radaraddon.hud_gear", "key.radaraddon.hud_brake", "key.radaraddon.hud_park_brake", "radaraddon.gear.park_on", "radaraddon.gear.park_off"] \
         + [f"radaraddon.gear.hud_{k}" for k in ("up", "down", "wow", "none")]
     check(all(k in d for k in keys), f"lang {lang}: gear/brake keys + action-bar messages")
 

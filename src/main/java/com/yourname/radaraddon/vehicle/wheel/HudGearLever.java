@@ -34,7 +34,7 @@ public final class HudGearLever {
 		if (ind != null && radar.getLevel() != null) ind.hudBrake(on, radar.getLevel().getGameTime());
 	}
 
-	/** HUD 停机刹车（双击刹车键 / 点 BRK 钮）：锁存满刹，再切一次解除。 */
+	/** HUD 停机刹车（停机刹车键，默认 = / 点 BRK 钮）：锁存满刹，再切一次解除。 */
 	public static void park(ServerPlayer player, BlockEntity radar) {
 		VsWheelInducer ind = inducer(radar);
 		if (player == null) return;
