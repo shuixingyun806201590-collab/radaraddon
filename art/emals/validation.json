@@ -42,6 +42,12 @@
     "minClearancePx": 0.0341,
     "at": "launch_bar×pusher pitch -6° yaw -6° lat -0.030 m bar 1.0"
    },
+   "clashBigNose": {
+    "poses": 315,
+    "minClearancePx": 0.0332,
+    "at": "launch_bar×pusher pitch -6° yaw -6° lat -0.030 m bar 1.0"
+   },
+   "barHeadMatchPx": 0.018,
    "envelope": {
     "lateralM": 0.03,
     "yawDeg": 6.0,

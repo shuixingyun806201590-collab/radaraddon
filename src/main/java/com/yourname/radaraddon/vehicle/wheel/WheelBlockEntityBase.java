@@ -153,7 +153,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		double rpm = isOverStressed() ? 0.0 : getSpeed();
 		// EM-1 R2：前轮挂上弹射器后转向锁中（真机放下弹射杆即断开前轮转向），横向只由导向把弹射杆挂头拉到中线
 		double steerCmd = controls.steer();
-		CatapultLink held = kind == WheelKind.NOSE_GEAR ? CatapultLinks.get(id) : null;
+		CatapultLink held = kind.hasLaunchBar() ? CatapultLinks.get(id) : null;
 		if (held != null && held.noseKey() == key && held.engaged()) steerCmd = 0.0;
 		WheelCommand cmd = new WheelCommand(controls.brake(), steerCmd, sequencer.gear(),
 				WheelTuning.driveSpeed(kind, rpm), accel, ext.now());
@@ -185,7 +185,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			if (deckId > 0) VsPhysics.wake(ship);  // 甲板在动：飞机不能睡
 		}
 		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground, cmd, System.nanoTime(), deckId));
-		if (kind == WheelKind.NOSE_GEAR) offerCatapult(ind, id, key, anchorShip, forward, cmd, gameTime);
+		if (kind.hasLaunchBar()) offerCatapult(ind, id, key, anchorShip, forward, cmd, gameTime);
 		refreshStress(ind);
 		syncVisuals(ind, key);
 	}
@@ -221,7 +221,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		WheelStepResult r = ind.lastResult();
 		int i = ind.indexOf(key);
 		if (r == null || i < 0 || i >= r.normalLoad().length || i >= r.compression().length || !(r.normalLoad()[i] > 0)) return;
-		WheelVec hook = anchorShip.add(new WheelVec(0, -(kind().travel + ext.now() - r.compression()[i]), 0));
+		// VW-2：大轮前起落架的挂点虚拟到标准前轮的轮轴高度（弹射杆铰点离甲板同高），弹射物理与标准前轮相同
+		WheelVec hook = anchorShip.add(new WheelVec(0, -(kind().travel + ext.now() - r.compression()[i] + kind().launchBarHubDrop()), 0));
 		long deckKey = deckId > 0 ? deckId : CatapultHookIndex.worldKey(level);
 		CatapultHookIndex.offer(deckKey, new CatapultHookCandidate(aircraftId, key, hook, forward, ind, gameTime));
 	}

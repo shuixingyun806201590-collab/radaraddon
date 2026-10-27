@@ -839,6 +839,25 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.POD_GEAR
       )
    );
+   // VW-2 大轮起落架三件套（新增 ID）：摇臂减震、向前半埋收起；见 docs/ai/tasks/2026-10-27-big-wheel-gear.md
+   public static final RegistryObject<Block> LANDING_GEAR_NOSE_BIG_BLOCK = BLOCKS.register(
+      "landing_gear_nose_big", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.NOSE_BIG
+      )
+   );
+   public static final RegistryObject<Block> LANDING_GEAR_MAIN_BIG_BLOCK = BLOCKS.register(
+      "landing_gear_main_big", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.MAIN_BIG
+      )
+   );
+   public static final RegistryObject<Block> LANDING_GEAR_TAIL_BIG_BLOCK = BLOCKS.register(
+      "landing_gear_tail_big", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TAIL_BIG
+      )
+   );
    public static final RegistryObject<Item> LANDING_GEAR_NOSE_ITEM = ITEMS.register(
       "landing_gear_nose", () -> new BlockItem((Block)LANDING_GEAR_NOSE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
@@ -857,12 +876,22 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> LANDING_GEAR_POD_ITEM = ITEMS.register(
       "landing_gear_pod", () -> new BlockItem((Block)LANDING_GEAR_POD_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> LANDING_GEAR_NOSE_BIG_ITEM = ITEMS.register(
+      "landing_gear_nose_big", () -> new BlockItem((Block)LANDING_GEAR_NOSE_BIG_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_MAIN_BIG_ITEM = ITEMS.register(
+      "landing_gear_main_big", () -> new BlockItem((Block)LANDING_GEAR_MAIN_BIG_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_TAIL_BIG_ITEM = ITEMS.register(
+      "landing_gear_tail_big", () -> new BlockItem((Block)LANDING_GEAR_TAIL_BIG_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity>> LANDING_GEAR_BE = BLOCK_ENTITIES.register(
       "landing_gear",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity::new,
                new Block[]{(Block)LANDING_GEAR_NOSE_BLOCK.get(), (Block)LANDING_GEAR_MAIN_BLOCK.get(), (Block)LANDING_GEAR_TAIL_BLOCK.get(),
-                  (Block)LANDING_GEAR_FLAT_BLOCK.get(), (Block)LANDING_GEAR_TANDEM_BLOCK.get(), (Block)LANDING_GEAR_POD_BLOCK.get()}
+                  (Block)LANDING_GEAR_FLAT_BLOCK.get(), (Block)LANDING_GEAR_TANDEM_BLOCK.get(), (Block)LANDING_GEAR_POD_BLOCK.get(),
+                  (Block)LANDING_GEAR_NOSE_BIG_BLOCK.get(), (Block)LANDING_GEAR_MAIN_BIG_BLOCK.get(), (Block)LANDING_GEAR_TAIL_BIG_BLOCK.get()}
             )
             .build(null)
    );

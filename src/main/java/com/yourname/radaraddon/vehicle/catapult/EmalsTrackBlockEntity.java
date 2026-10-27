@@ -473,14 +473,14 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 	private double lockedS(float partial) {
 		if (hookedNose == 0L || level == null) return Double.NaN;
 		BlockPos np = BlockPos.of(hookedNose);
-		if (!(level.getBlockEntity(np) instanceof WheelBlockEntityBase w) || w.kind() != WheelKind.NOSE_GEAR) return Double.NaN;
+		if (!(level.getBlockEntity(np) instanceof WheelBlockEntityBase w) || !w.kind().hasLaunchBar()) return Double.NaN;
 		Object air = VsPhysics.shipAt(level, np);
 		if (air == null) return Double.NaN;
 		Direction nf = w.getBlockState().getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
 		WheelKind k = w.kind();
 		Vec3 fwdShip = new Vec3(nf.getStepX(), 0, nf.getStepZ());
 		Vec3 axle = new Vec3(np.getX() + 0.5, np.getY() + k.anchorY, np.getZ() + 0.5).add(fwdShip.scale(k.anchorFwd))
-				.subtract(0, k.travel + w.renderExtension(partial) - w.renderCompression(partial), 0);
+				.subtract(0, k.travel + w.renderExtension(partial) - w.renderCompression(partial) + k.launchBarHubDrop(), 0);  // 挂点（大轮前起落架虚拟到标准轮轴高）
 		Vec3 axW = VsPhysics.pointToWorld(air, axle, true), fwW = VsPhysics.directionToWorld(air, fwdShip, true);
 		if (axW == null || fwW == null) return Double.NaN;
 		Object deck = VsPhysics.shipAt(level, worldPosition);
@@ -495,7 +495,7 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		Vec3 flat = new Vec3(fwL.x, 0, fwL.z);
 		double pitchDown = -Math.asin(Math.max(-0.5, Math.min(0.5, fwL.y)));
 		double flatAlong = flat.lengthSqr() < 1e-9 ? 1.0 : flat.normalize().dot(dir);
-		double tip = axL.subtract(start).dot(dir) + LandingGearPose.launchBarTipAhead(pitchDown) * flatAlong;
+		double tip = axL.subtract(start).dot(dir) + LandingGearPose.launchBarTipAhead(k, pitchDown) * flatAlong;
 		return tip - CatapultTuning.LAUNCH_BAR_TIP_AHEAD;
 	}
 

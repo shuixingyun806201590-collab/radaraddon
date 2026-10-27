@@ -1,7 +1,7 @@
 # 起落架（VW-1）美术资产
 
-前起落架、主起落架、尾轮、半砖平收主轮、重型串列双轮（苏-34 式）、重型侧边多轮（C-17 式）六种，原创几何与像素贴图（参考了常见军机/运输机起落架的外形结构：油气减震支柱、扭力臂、收放作动筒、双轮、红边舱门；没有使用任何第三方网格或贴图）。
-任务卡：`docs/ai/tasks/2026-10-26-landing-gear.md`。
+前起落架、主起落架、尾轮、半砖平收主轮、重型串列双轮（苏-34 式）、重型侧边多轮（C-17 式）六种，加 VW-2 大轮三件套（大轮前起落架 / 大轮主起落架 / 大轮尾轮，摇臂减震）共九种，原创几何与像素贴图（参考了常见军机/运输机起落架的外形结构：油气减震支柱、扭力臂、收放作动筒、双轮、红边舱门；没有使用任何第三方网格或贴图）。
+任务卡：`docs/ai/tasks/2026-10-26-landing-gear.md`；大轮三件套 `docs/ai/tasks/2026-10-27-big-wheel-gear.md`。
 
 ## 动手前读过的建模资料
 - integrate：`工作经验/lessons/fleet-model-rendering.md`（`entityCutoutNoCull`、正缩放、小件剔除距离）、`naval-model-integration.md`（导出器要校验坐标/UV、用真实依赖编译）、`fixed-array-modeling.md`（模型/动画/物理同一变换、BB 动画 X/Y 符号、图集登记）。
@@ -15,7 +15,7 @@
 | `geometry.py` | 唯一几何源（MC 模型空间，像素）+ 程序化姿态公式（与 `LandingGearPose.java` 同式）+ 正向运动学 |
 | `texture.py` | 64×64 像素贴图（16 格材质，全不透明） |
 | `build.py` | 生成下面所有文件；`--check` 只核对（确定性、与仓库逐字节一致） |
-| `blockbench/landing_gear_{nose,main,tail,flat,tandem,pod}.bbmodel` | 可编辑 Blockbench 工程（GeckoLib 动画模型格式），含演示动画：`gear_cycle` 收放、`oleo_compress` 减震、`wheel_roll` 滚转、`steer_sweep` 转向 |
+| `blockbench/landing_gear_{nose,main,tail,flat,tandem,pod,nose_big,main_big,tail_big}.bbmodel` | 可编辑 Blockbench 工程（GeckoLib 动画模型格式），含演示动画：`gear_cycle` 收放、`oleo_compress` 减震、`wheel_roll` 滚转、`steer_sweep` 转向 |
 | `assets/radaraddon/geo/*.geo.json` | 游戏用 GeckoLib 模型（同时复制到 `src/main/resources`） |
 | `assets/radaraddon/animations/landing_gear.animation.json` | 同上动画（游戏里不播放，骨骼由代码驱动；供导入/预览） |
 | `assets/radaraddon/textures/block/landing_gear.png` | 贴图 |
@@ -37,6 +37,14 @@
 - 左右对称；内外材质不同的板拆成两层；每个立方体东西两面同材质（GeckoLib x 镜像安全）。最薄 0.4 px，没有零厚度面。
 - 骨骼名是代码契约：`bay`、`door_l`/`door_r`、`leg`、`collar`、`piston`、`steer`、`link_upper`/`link_lower`、`actuator`/`actuator_rod`、`wheel`/`wheel_l`/`wheel_r`；半砖另有 `twist`；前/主/半砖另有 `ext`、`lower`。
 - 前起落架弹射杆（EM-1）：`launch_bar`（父 `steer`），两臂跨在下扭力臂接耳两侧、铰座 part `lb_mount`；收起贴支柱前面朝上，挂头对正坐进梭车时绕 X 转到 `lb_seated(俯仰)`（挂头最低棱停在甲板上方 `LB_SEAT`、落在梭车推块前面；放下角随机体相对甲板俯仰修正，静载 = `LB_DEPLOY`），0.6 s 放到位；两臂之间不能加横梁（减震压缩时转向套接耳 / 上扭力臂会扫过）；animcheck 在 12–15 s 段放下并与满舵、液压伸缩、颠簸叠加检查。
+- VW-2 大轮三件套（`KINDS[*]["big"]`，`build_big`）：轮径 前 1.1 / 主 1.4 / 尾 0.9 m；挂点（耳轴）在方块底上 3.5 px。
+  - 支柱前倾：竖直段到弯折点 K，再 45° 前下到摇臂铰点 P（合法立方体转角）。
+  - 摇臂 `arm` 向后拖到轮轴，静载水平、轮轴正在挂点下方；压缩时摇臂上摆，轮轴竖直位移与物理一致，前后偏差 La(1 − cos θ)。
+  - 机轮反转摇臂角，只按滚转转。主 / 尾的油气减震器 `shock` / `shock_rod` 在摇臂那一层（外侧是支柱侧板）；前轮是扭簧筒，双轮中间留给弹射杆。
+  - 收起：向前折 90°，同时摇臂上翻 `shrink` px。机轮进前一格，下半露在机腹外（半埋），任意滚转角下轮顶 ≤ 16 px。舱门只盖支柱那段（`door_z`），前轮门窄（`door_w`），内翻时不扫到低处的支柱。
+  - 收放作动筒推朝上的杠杆，铰在舱顶后方（`lever_up`）。
+  - 弹射杆挂在轮轴上保持水平的吊架 `yoke` 上，铰点离甲板与标准前轮同高（`lb_drop`）；`art/emals/build.py` 对两种前起落架都做对正包络扫描，并核对挂头位置相同。
+  - 物品图标缩到 3/4。
 - 渲染用 `entityCutoutNoCull`；贴图由 GeckoLib 直接绑定，不进方块图集。
 
 ## 重建

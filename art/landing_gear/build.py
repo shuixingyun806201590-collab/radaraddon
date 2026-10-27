@@ -29,7 +29,8 @@ ART_ASSETS = HERE / "assets/radaraddon"
 NS = uuid.UUID("6b1c3c52-2a4b-4c1e-9a7f-0d6a4f0e1a11")
 TEX = 64
 BLOCKS = {"nose": "landing_gear_nose", "main": "landing_gear_main", "tail": "landing_gear_tail", "flat": "landing_gear_flat",
-          "tandem": "landing_gear_tandem", "pod": "landing_gear_pod"}
+          "tandem": "landing_gear_tandem", "pod": "landing_gear_pod",
+          "nose_big": "landing_gear_nose_big", "main_big": "landing_gear_main_big", "tail_big": "landing_gear_tail_big"}
 
 
 def uid(*parts):
@@ -151,8 +152,9 @@ def baked_animations(kind, geckolib_signs):
     sag = k["sag"] * k["travel"]
     out["oleo_compress"] = (2.0, bake(2.0, lambda t: G.pose(kind, 1, 0, sag * (1 + 1.6 * math.sin(math.pi * t / 2.0) ** 2), 0, 0)))
     out["wheel_roll"] = (2.0, bake(2.0, lambda t: G.pose(kind, 1, 0, sag, 0, math.pi * t)))
-    if kind in ("nose", "tail"):
-        out["steer_sweep"] = (4.0, bake(4.0, lambda t: G.pose(kind, 1, 0, sag, math.radians(50 if kind == "nose" else 25) * math.sin(math.pi * t / 2), 0)))
+    if kind in G.STEER_KINDS:
+        deg = 50 if kind in G.LB_KINDS else 25
+        out["steer_sweep"] = (4.0, bake(4.0, lambda t: G.pose(kind, 1, 0, sag, math.radians(deg) * math.sin(math.pi * t / 2), 0)))
     return out
 
 
@@ -232,7 +234,7 @@ def to_item_model(mdl, kind):
     bones = {b["name"]: b for b in mdl.bones}
     elements = []
     for c in mdl.cubes:
-        if c["bone"] in ("link_upper", "link_lower", "actuator", "actuator_rod"):
+        if c["bone"] in ("link_upper", "link_lower", "actuator", "actuator_rod", "shock", "shock_rod"):
             continue  # 任意角度的小件不进物品图标
         # 只做平移（静载下活塞上移），旋转只保留立方体自带的 ±45°
         dy = 0.0
@@ -243,8 +245,8 @@ def to_item_model(mdl, kind):
             if b["name"] == "lower":
                 dy += p["lower"]
             b = bones.get(b["parent"]) if b["parent"] else None
-        # 重型（带长短舱）整体缩到一半，才放得进 Java 方块模型的 −16..32
-        sc = 0.5 if k["heavy"] else 1.0
+        # 重型（带长短舱）整体缩到一半、大轮缩到 3/4，才放得进 Java 方块模型的 −16..32
+        sc = 0.5 if k["heavy"] else 0.75 if k["big"] else 1.0
         q = lambda v: r4(8 + (v - 8) * sc)
         frm = [q(c["min"][0] + 8), q(c["min"][1] + dy), q(c["min"][2] + 8)]
         to = [q(c["min"][0] + c["size"][0] + 8), q(c["min"][1] + c["size"][1] + dy), q(c["min"][2] + c["size"][2] + 8)]
@@ -302,7 +304,11 @@ def validate(models, img):
                      "actuator_rod", "wheel_l", "wheel_r", "ext", "lower"},
             "tandem": {"bay", "door_l", "door_r", "leg", "ext", "lower", "piston", "bogie", "actuator", "actuator_rod",
                        "wheel_1", "wheel_2"},
-            "pod": {"bay", "door_l", "door_r", "lower", "wheel_1", "wheel_2", "wheel_3", "wheel_4", "wheel_5", "wheel_6"}}
+            "pod": {"bay", "door_l", "door_r", "lower", "wheel_1", "wheel_2", "wheel_3", "wheel_4", "wheel_5", "wheel_6"},
+            "nose_big": {"bay", "door_l", "door_r", "leg", "ext", "lower", "steer", "arm", "yoke", "launch_bar", "wheel_l", "wheel_r",
+                         "actuator", "actuator_rod"},
+            "main_big": {"bay", "door_l", "door_r", "leg", "ext", "lower", "arm", "wheel", "shock", "shock_rod", "actuator", "actuator_rod"},
+            "tail_big": {"bay", "leg", "steer", "arm", "wheel", "shock", "shock_rod"}}
     stats = {}
     for kind, mdl in models.items():
         names = [b["name"] for b in mdl.bones]
@@ -362,7 +368,8 @@ def preview_payload(models, png_b64, replays):
             cubes.append({"bone": c["bone"], "min": [r4(v) for v in c["min"]], "size": [r4(v) for v in c["size"]],
                           "rot": [r4(v) for v in c["rot"]], "pivot": [r4(v) for v in c["pivot"]], "uv": uvs})
         data["kinds"][kind] = {"params": dict(G.KINDS[kind], ext_ok=G.ext_ok(kind)), "bones": mdl.bones, "cubes": cubes,
-                               "actMin": r4(G.actuator_range(kind)[0]), "cycle": cycle_length(kind),
+                               "actMin": r4(G.actuator_range(kind)[0]), "actMountZ": G.act_mount_z(kind),
+                               "shockMin": G.shock_range(kind)[0], "cycle": cycle_length(kind),
                                "upUntil": r4(0.5 + G.gear_seconds(kind) + G.DOOR_SECONDS + 1.0)}
     return data
 

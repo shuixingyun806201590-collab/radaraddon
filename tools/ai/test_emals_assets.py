@@ -131,8 +131,9 @@ def main():
     check('"ALIGN"' in shot and "seatReady()" in shot and "tipShip()" in shot, "R2：横向导向量弹射杆挂头；没坐稳发令拒绝 ALIGN")
     brain_r2 = src("vehicle/catapult/EmalsTrackBlockEntity.java")
     check("lockedS(partial)" in brain_r2 and "VsPhysics.pointToWorld(air, axle, true)" in brain_r2
-          and "LandingGearPose.launchBarTipAhead(pitchDown)" in brain_r2 and '"HookedNose"' in brain_r2,
-          "R2：梭车画面锁到被挂前起落架画面上的挂头（VS 渲染变换）")
+          and "LandingGearPose.launchBarTipAhead(k, pitchDown)" in brain_r2 and '"HookedNose"' in brain_r2
+          and "k.launchBarHubDrop()" in brain_r2 and "w.kind().hasLaunchBar()" in brain_r2,
+          "R2：梭车画面锁到被挂前起落架画面上的挂头（VS 渲染变换；VW-2 大轮前起落架按虚拟挂点）")
 
     pkt = src("network/SetAirborneModePacket.java")
     check('case "CAT" -> 12;' in pkt and 'case 12 -> "CAT";' in pkt and "CatapultHud.fire(sender, radar)" in pkt, "HUD 弹射键：码 12 双向 + 服务端处理")

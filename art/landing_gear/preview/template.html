@@ -80,6 +80,9 @@ footer { margin-top: 14px; }
         <option value="flat">半砖平收（折叠 + 转 90° 放平）</option>
         <option value="tandem">重型串列双轮（苏-34 式，向前收）</option>
         <option value="pod">重型侧边多轮（C-17 式，竖直升起）</option>
+        <option value="main_big">大轮主起落架（摇臂，向前半埋收起）</option>
+        <option value="nose_big">大轮前起落架（摇臂双轮，弹射杆，向前收）</option>
+        <option value="tail_big">大轮尾轮（摇臂，固定）</option>
       </select>
       <div class="row">
         <button class="btn primary" id="gearBtn">收起</button>
@@ -138,17 +141,29 @@ function pose(kind, gear, door, comp, steer, spin, ext) {
   const beta = Math.acos(Math.max(-1, Math.min(1, Math.max(0.5, d0 - piston) / (2 * L))));
   let act = 0, rod = 0;
   if (fold !== 0) {
-    const lz = -fold * p.lever;
-    const ty = p.t_y - lz * Math.sin(leg), tz = lz * Math.cos(leg);
-    const vy = ty - p.act_y, vz = tz + fold * p.act_z;
+    const ly = p.lever_up ? p.lever : 0, lz = p.lever_up ? 0 : -fold * p.lever;   // 大轮：杠杆朝上，作动筒铰在舱顶后方
+    const ty = p.t_y + ly * Math.cos(leg) - lz * Math.sin(leg), tz = ly * Math.sin(leg) + lz * Math.cos(leg);
+    const vy = ty - p.act_y, vz = tz - k.actMountZ;
     act = Math.atan2(-vz, -vy); rod = -(Math.hypot(vy, vz) - k.actMin);
   }
   const steerOn = ease((gear - 0.9) / 0.1);
   const twist = p.twist_deg * Math.PI / 180 * (1 - ease(gear));
-  return { leg, twist, ext: e, lower, bogie: kind === "tandem" ? -leg : 0, piston, steer: (kind === "nose" || kind === "tail" ? -steer * steerOn : 0), wheel: -spin,
+  // VW-2 摇臂式：活塞位移换成摇臂转角（sin θ = (静载压缩 − 压缩) / 臂长），减震器跟着转、伸缩，机轮反转摇臂角
+  let arm = 0, shock = 0, shockRod = 0, lu = -p.link_side * beta, ll = p.link_side * beta, pis = piston;
+  if (p.arm > 0) {
+    arm = Math.asin(Math.max(-1, Math.min(1, (p.sag * p.travel * 16 - piston) / p.arm)));
+    if (p.shock) {
+      const ys = p.t_y - p.travel * 16 * (1 - p.sag), [uy, uz, da] = p.shock;
+      const vy = ys - da * Math.sin(arm) - uy, vz = -p.arm + da * Math.cos(arm) - uz;
+      shock = Math.atan2(-vz, -vy); shockRod = -(Math.hypot(vy, vz) - k.shockMin);
+    }
+    pis = 0; lu = 0; ll = 0;
+  }
+  return { leg, twist, ext: e, lower, bogie: kind === "tandem" ? -leg : 0, piston: pis, steer: (STEER_KINDS.includes(kind) ? -steer * steerOn : 0), wheel: -spin - arm,
            door: p.door_dir * p.door_deg * Math.PI / 180 * ease(door),
-           link_upper: -p.link_side * beta, link_lower: p.link_side * beta, actuator: act, actuator_rod: rod };
+           link_upper: lu, link_lower: ll, actuator: act, actuator_rod: rod, arm, yoke: -arm, shock, shock_rod: shockRod };
 }
+const STEER_KINDS = ["nose", "tail", "nose_big", "tail_big"];
 function seqStep(s, dt, wantDown, gearSec) {
   if (gearSec <= 0) { s.gear = 1; s.door = 0; return; }
   const target = wantDown ? 1 : 0;
@@ -163,7 +178,7 @@ function smoothComp(x, target, dt) {
   if (target < x) return Math.max(target, x - 1.5 * dt);
   return x + Math.min((target - x) * (1 - Math.pow(0.5, dt / 0.05)), 5.0 * dt);
 }
-const GEAR_SEC = { nose: 2.4, main: 3.0, tail: 0, flat: 2.6, tandem: 3.4, pod: 3.6 };
+const GEAR_SEC = { nose: 2.4, main: 3.0, tail: 0, flat: 2.6, tandem: 3.4, pod: 3.6, nose_big: 2.4, main_big: 3.0, tail_big: 0 };
 
 // ---------- 模型构建（GeckoLib 规则：bone = T(pos)·T(pivot)·Rz·Ry·Rx·T(−pivot)） ----------
 const loader = new THREE.TextureLoader();
@@ -229,6 +244,10 @@ function applyPose(gear, p) {
   set("link_lower", b => b.rotation.x = p.link_lower);
   set("actuator", b => b.rotation.x = p.actuator);
   set("actuator_rod", b => b.position.y += p.actuator_rod);
+  set("arm", b => b.rotation.x = p.arm);
+  set("yoke", b => b.rotation.x = p.yoke);
+  set("shock", b => b.rotation.x = p.shock);
+  set("shock_rod", b => b.position.y += p.shock_rod);
   ["door_l", "door_r"].forEach(n => set(n, b => b.rotation.z = Math.sign(b.userData.pivot[0]) * p.door));
 }
 
@@ -276,7 +295,7 @@ function showKind(kind) {
   benchState.ext = +document.getElementById("ext").value / 10;
   benchState.gear = 1; benchState.door = p.retract ? 1 : 0; benchState.wantDown = true; benchState.comp = p.sag * p.travel;
   document.getElementById("gearBtn").disabled = !p.retract;
-  document.getElementById("steer").disabled = !(kind === "nose" || kind === "tail");
+  document.getElementById("steer").disabled = !STEER_KINDS.includes(kind);
   document.getElementById("comp").value = Math.round(p.sag * 100);
 }
 
@@ -414,7 +433,7 @@ function updateBench(dt) {
   const comp = benchState.comp;
   const ext = benchState.ext;
   if (benchGround) benchGround.position.y = benchGround.userData.y0 - ext;
-  const steer = document.getElementById("steer").value / 100 * (kind === "nose" ? 60 : 30) * Math.PI / 180;
+  const steer = document.getElementById("steer").value / 100 * (kind === "nose" || kind === "nose_big" ? 60 : 30) * Math.PI / 180;
   const v = +document.getElementById("speed").value;
   shown.spin += v / p.radius * dt * (benchState.gear >= 1 ? 1 : 0);
   applyPose(shown, pose(kind, benchState.gear, benchState.door, comp, steer, shown.spin, ext));
