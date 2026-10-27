@@ -74,11 +74,29 @@ def link_z(kind):
 
 
 # EM-1 弹射杆（只有前起落架）：轮轴前下方的叉形杆，两臂跨在下扭力臂接耳两侧（x LB_X0..LB_X1），臂长 LB_LEN，
-# 铰点在轮轴下 LB_DROP、支柱前 LB_ZC。收起 = 贴支柱前面朝上；放下 = 绕 X 转 LB_DEPLOY，臂端落到甲板（静载）挂梭车。
-# 与 vehicle/wheel/LandingGearPose.LAUNCH_BAR_DEPLOY 一致（tools/ai/test_emals_assets.py 核对）。
+# 铰点在轮轴下 LB_DROP、支柱前 LB_ZC；臂端挂头向外伸到 x ±LB_PAD（半厚 LB_HEAD），梭车推块从后面顶挂头。
+# 收起 = 贴支柱前面朝上；放下 = 绕 X 转 LB_DEPLOY：挂头最低棱停在甲板上方 LB_SEAT（静载；轮轴离甲板恒为轮半径），
+# 不切进甲板槽两侧的甲板板。与 vehicle/wheel/LandingGearPose.LAUNCH_BAR_DEPLOY 一致（tools/ai/test_emals_assets.py 核对）。
 LB_X0, LB_X1, LB_PAD = 1.3, 1.9, 2.4
-LB_LEN, LB_DROP, LB_ZC, LB_T = 7.0, 1.5, -3.0, 0.8
-LB_DEPLOY = math.pi / 2 + math.asin((KINDS["nose"]["radius"] * 16.0 - LB_DROP) / LB_LEN)
+LB_LEN, LB_DROP, LB_ZC, LB_T = 7.0, 1.0, -3.0, 0.8
+LB_HEAD, LB_SEAT = LB_T / 2 + 0.2, 0.1
+
+
+def lb_seated(pitch_down=0.0):
+    """挂头坐稳（最低棱在甲板上方 LB_SEAT）时弹射杆相对机体的放下角 rad；pitch_down = 机体相对甲板低头角 rad。
+    前轮压在甲板上 → 轮轴离甲板恒为轮半径，铰点随机体转。LandingGearPose.launchBarSeated 同式。"""
+    piv_h = KINDS["nose"]["radius"] * 16.0 - LB_DROP * math.cos(pitch_down) + LB_ZC * math.sin(pitch_down)
+    c = max(-1.0, min(1.0, (LB_SEAT - piv_h) / math.hypot(LB_LEN, LB_HEAD)))
+    return math.acos(c) - math.atan2(LB_HEAD, LB_LEN) - pitch_down
+
+
+def lb_tip_ahead_px(pitch_down=0.0):
+    """坐稳时挂头中心在轮轴前多少 px（沿甲板）。LandingGearPose.launchBarTipAhead 同式（那边是 m）。"""
+    phi = lb_seated(pitch_down) + pitch_down
+    return -LB_ZC * math.cos(pitch_down) - LB_DROP * math.sin(pitch_down) + (LB_LEN - 0.3) * math.sin(phi)
+
+
+LB_DEPLOY = lb_seated(0.0)
 LB_SECONDS = 0.6  # 放下 / 收起用时（WheelBlockEntityBase.LAUNCH_BAR_SECONDS）
 INSET = 0.25  # 舱体外壳内缩，避免和相邻机身方块的面 z-fighting
 
@@ -365,14 +383,15 @@ def build(kind):
 
 
 def add_launch_bar(mdl, hy):
-    """前起落架弹射杆：转向叉前面两块铰座（lb_mount，夹在下扭力臂接耳和杆臂之间）+ 两条杆臂 + 臂端外伸的挂头。
+    """前起落架弹射杆：转向叉前面两块铰座（lb_mount，夹在下扭力臂接耳和杆臂之间）+ 两条杆臂 + 臂端向外伸的挂头。
+    两臂之间不能加横梁：减震压缩时转向套接耳和上扭力臂会扫过收起杆端这一整片（R2 逐格扫描过）。
     骨骼 launch_bar（父 steer，绕 X 转）；静止姿态 = 收起朝上。"""
     lb_y = hy - LB_DROP
     z0, z1 = LB_ZC - LB_T / 2, LB_ZC + LB_T / 2
     mdl.sym("steer", [0.7, lb_y - 0.6, z0 - 0.0], [LB_X0, hy + 0.5, -1.8], mats("dark"), part="lb_mount")
     mdl.bone("launch_bar", "steer", [0, lb_y, LB_ZC])
     mdl.sym("launch_bar", [LB_X0, lb_y - 0.4, z0], [LB_X1, lb_y + LB_LEN - 0.6, z1], mats("stripe"))
-    mdl.sym("launch_bar", [LB_X0, lb_y + LB_LEN - 0.6, z0 - 0.2], [LB_PAD, lb_y + LB_LEN, z1 + 0.2], mats("dark"))  # 挂头
+    mdl.sym("launch_bar", [LB_X0, lb_y + LB_LEN - 0.6, LB_ZC - LB_HEAD], [LB_PAD, lb_y + LB_LEN, LB_ZC + LB_HEAD], mats("dark"))  # 挂头
 
 
 def add_actuator(mdl, kind, body_r, rod_r, x0=0.0):
@@ -663,8 +682,8 @@ def ext_ok(kind):
     return kind in ("nose", "main", "flat", "tandem")
 
 
-def pose(kind, gear, door, compression, steer, spin, ext=0.0, bar=0.0):
-    """ext：支柱加长（格，0..3）；bar：弹射杆放下程度 0..1（只有前起落架）。"""
+def pose(kind, gear, door, compression, steer, spin, ext=0.0, bar=0.0, bar_pitch=0.0):
+    """ext：支柱加长（格，0..3）；bar：弹射杆放下程度 0..1（只有前起落架）；bar_pitch：机体相对甲板低头角 rad（弹射杆随之修正）。"""
     k = KINDS[kind]
     ext = min(max(ext, 0.0), 3.0) if ext_ok(kind) else 0.0
     fold = k["fold"]
@@ -690,7 +709,7 @@ def pose(kind, gear, door, compression, steer, spin, ext=0.0, bar=0.0):
     bogie = -leg if kind == "tandem" else 0.0  # 转向架反转：收放全程保持水平
     return {"leg": leg, "twist": twist, "ext": ext, "lower": lower, "bogie": bogie, "piston": piston, "steer": steer_rot, "wheel": -spin, "door": k["door_dir"] * math.radians(k["door_deg"]) * ease(door),
             "link_upper": -side * beta, "link_lower": side * beta, "actuator": act, "actuator_rod": rod,
-            "launch_bar": -LB_DEPLOY * ease(bar) if kind == "nose" else 0.0}
+            "launch_bar": -lb_seated(bar_pitch) * ease(bar) if kind == "nose" else 0.0}
 
 
 # ---------------- 正向运动学（测试：静载时轮底落在物理接地点） ----------------

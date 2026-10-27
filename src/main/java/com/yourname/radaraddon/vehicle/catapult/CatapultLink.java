@@ -58,6 +58,33 @@ public final class CatapultLink {
 		return p == CatapultPhase.HOOKED || p == CatapultPhase.TENSION || p == CatapultPhase.STROKE;
 	}
 
+	/** 弹射杆挂头已对正、坐进梭车（HOOKED 时弹射杆这才放下；张紧 / 行程中恒为 true）。 */
+	public boolean seated() {
+		synchronized (shot) {
+			return shot.seated();
+		}
+	}
+
+	/** 已连续对正够久，可以发令。 */
+	public boolean seatReady() {
+		synchronized (shot) {
+			return shot.seatReady();
+		}
+	}
+
+	/** 最近一步挂头离中线 m 与机头偏航 °（提示玩家"未对正"用）。 */
+	public double lateral() {
+		synchronized (shot) {
+			return shot.lastLateral();
+		}
+	}
+
+	public double yawDeg() {
+		synchronized (shot) {
+			return shot.lastYawDeg();
+		}
+	}
+
 	public CatapultStatus status() {
 		synchronized (shot) {
 			return new CatapultStatus(shot.phase(), shot.shuttleS(), shot.shuttleV(), shot.accel(), shot.energyUsedJ(),
@@ -76,10 +103,11 @@ public final class CatapultLink {
 		}
 	}
 
-	/** 主线程：READY 时尝试挂钩。 */
-	public boolean tryHook(long aircraft, long nose, WheelBodyState air, WheelBodyState deck, WheelVec hookShip, long nanos) {
+	/** 主线程：READY 时尝试挂钩（forwardShip = 飞机船体系机头方向，量偏航用）。 */
+	public boolean tryHook(long aircraft, long nose, WheelBodyState air, WheelBodyState deck, WheelVec hookShip, WheelVec forwardShip,
+			long nanos) {
 		synchronized (shot) {
-			if (!shot.tryHook(air, deck, hookShip)) return false;
+			if (!shot.tryHook(air, deck, hookShip, forwardShip)) return false;
 			aircraftId = aircraft;
 			noseKey = nose;
 			lastPhysNanos = nanos;

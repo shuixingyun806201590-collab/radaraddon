@@ -9,10 +9,12 @@ import com.yourname.radaraddon.vehicle.wheel.WheelVec;
  * 轨道定义在<b>甲板船的船坞坐标</b>里（起点、方向、上），所以航母直航 / 转弯 / 纵摇时轨道跟着甲板走；
  * 所有位置与速度按"相对甲板"算。力加在飞机的弹射杆挂点（前起落架轮轴附近），甲板船受等大反向的力（同一点）。
  * <ol>
- *   <li>READY：梭车在起点。前轮挂点在起点 {@link CatapultTuning#HOOK_RANGE} 内、离中线 {@link CatapultTuning#HOOK_LATERAL} 内、
+ *   <li>READY：梭车在起点。前轮挂点在起点前 {@link CatapultTuning#HOOK_RANGE} / 后 {@link CatapultTuning#HOOK_BEHIND} 内、离中线 {@link CatapultTuning#HOOK_LATERAL} 内、
  *       相对速度 &lt; {@link CatapultTuning#HOOK_SPEED} → HOOKED。</li>
- *   <li>HOOKED：牵制杆（弹簧阻尼）把挂点锁在挂上时的位置；横向导向保持中线；推力超过额定（1.5 倍机重）→ 提前脱开。</li>
- *   <li>{@link #fire}：预检通过 → TENSION（推力斜升 {@link CatapultTuning#TENSION_SECONDS}）→ STROKE（牵制杆释放）。</li>
+ *   <li>HOOKED：牵制杆（弹簧阻尼）把挂点锁在挂上时的位置；横向导向把<b>弹射杆挂头</b>拉到中线；推力超过额定（1.5 倍机重）→ 提前脱开。
+ *       挂头离中线 ≤ {@link CatapultTuning#ALIGN_LATERAL}、偏航 ≤ {@link CatapultTuning#ALIGN_YAW_DEG} 才算坐进梭车（弹射杆放下）。</li>
+ *   <li>{@link #fire}：连续对正 {@link CatapultTuning#SEAT_SECONDS} 且预检通过 → TENSION（推力斜升 {@link CatapultTuning#TENSION_SECONDS}）
+ *       → STROKE（牵制杆释放）；没坐稳拒绝 "ALIGN"。</li>
  *   <li>STROKE：参考速度 v(s) = √(v0² + 2as)，F = m(a + kv(v参 − v相对)) 夹在 [0, F_max]——恒拖曳力，自动吃掉发动机推力和滚阻；
  *       行程末端脱钩（RELEASE）；偏出 1 m / 前轮离甲板 0.15 s / 甲板快照丢失 → 中止。</li>
  *   <li>RETRACT：梭车在制动段刹停后以 {@link CatapultTuning#RETRACT_SPEED} 回到起点 → READY。</li>
@@ -23,6 +25,7 @@ public final class CatapultShot {
 	private final double stroke;
 	private CatapultPhase phase = CatapultPhase.READY;
 	private WheelVec hookShip;        // 飞机船体系挂点
+	private WheelVec forwardShip = new WheelVec(0, 0, -1);  // 飞机船体系机头方向（前起落架朝向）
 	private double mass;
 	private double holdS;            // 牵制杆锁定位置（沿轨道）
 	private double accel, vEnd;
@@ -34,7 +37,7 @@ public final class CatapultShot {
 	private double thrustFF;        // 发令时牵制杆测得的前推（发动机推力 + 甲板坡度），作行程前馈
 	// 统计（本次弹射）
 	private double energyJ, peakForce, sumForce, sumTime, releaseSpeed = Double.NaN, lastS, lastV, lastLateral;
-	private double maxLateral;
+	private double maxLateral, maxYaw, lastYaw, alignedFor;
 
 	/**
 	 * @param startLocal 轨道起点（甲板船坞坐标，甲板顶面高度）
@@ -62,8 +65,19 @@ public final class CatapultShot {
 	public double releaseSpeed() { return releaseSpeed; }
 	public double lastS() { return lastS; }
 	public double lastSpeed() { return lastV; }
+	/** 最近一步弹射杆挂头离中线 m（右正）。 */
 	public double lastLateral() { return lastLateral; }
 	public double maxLateral() { return maxLateral; }
+	/** 本次行程中机头相对轨道最大偏航 °（绝对值）。 */
+	public double maxYawDeg() { return maxYaw; }
+	/** 最近一步机头相对轨道偏航 °（右正）。 */
+	public double lastYawDeg() { return lastYaw; }
+	/** HOOKED：挂头已对正（弹射杆放下坐进梭车）；张紧 / 行程中恒为 true。 */
+	public boolean seated() {
+		return phase == CatapultPhase.TENSION || phase == CatapultPhase.STROKE || (phase == CatapultPhase.HOOKED && alignedFor > 0);
+	}
+	/** HOOKED：已连续对正够久，可以发令。 */
+	public boolean seatReady() { return phase == CatapultPhase.HOOKED && alignedFor >= CatapultTuning.SEAT_SECONDS; }
 	public WheelVec hookShip() { return hookShip; }
 
 	/** 挂点（甲板本地）离起点多远、离中线多远：给挂钩判定用。 */
@@ -75,33 +89,59 @@ public final class CatapultShot {
 		if (air == null || deck == null || hookShipPoint == null) return false;
 		WheelVec hw = air.toWorld(hookShipPoint), hl = deck.toShip(hw);
 		double vrel = air.pointVelocity(hw).sub(deck.pointVelocity(hw)).length();
-		return Math.abs(alongOf(hl)) <= CatapultTuning.HOOK_RANGE && Math.abs(lateralOf(hl)) <= CatapultTuning.HOOK_LATERAL
-				&& vrel <= CatapultTuning.HOOK_SPEED;
+		double along = alongOf(hl);
+		return along >= -CatapultTuning.HOOK_BEHIND && along <= CatapultTuning.HOOK_RANGE
+				&& Math.abs(lateralOf(hl)) <= CatapultTuning.HOOK_LATERAL && vrel <= CatapultTuning.HOOK_SPEED;
 	}
 
-	/** READY 时尝试挂钩；成功返回 true。 */
-	public boolean tryHook(WheelBodyState air, WheelBodyState deck, WheelVec hookShipPoint) {
+	/**
+	 * READY 时尝试挂钩；成功返回 true。
+	 *
+	 * @param forwardShipDir 飞机船体系机头方向（前起落架朝向；null = −Z）
+	 */
+	public boolean tryHook(WheelBodyState air, WheelBodyState deck, WheelVec hookShipPoint, WheelVec forwardShipDir) {
 		if (phase != CatapultPhase.READY || !inHookZone(air, deck, hookShipPoint)) return false;
 		WheelVec hw = air.toWorld(hookShipPoint), hl = deck.toShip(hw);
 		double along = alongOf(hl);
 		hookShip = hookShipPoint;
+		forwardShip = forwardShipDir == null ? new WheelVec(0, 0, -1) : forwardShipDir.normalize(new WheelVec(0, 0, -1));
 		mass = air.mass();
 		holdS = along;
 		holdLoad = 0;
+		alignedFor = 0;
+		measureAlign(air, deck);
 		phase = CatapultPhase.HOOKED;
 		t = 0;
 		return true;
 	}
 
+	/** 弹射杆挂头（飞机船体系）：挂点（轮轴）沿机头方向前移 {@link CatapultTuning#LAUNCH_BAR_TIP_AHEAD}。 */
+	private WheelVec tipShip() {
+		return hookShip.addScaled(forwardShip, CatapultTuning.LAUNCH_BAR_TIP_AHEAD);
+	}
+
+	/** 量挂头离中线（lastLateral）与机头偏航（lastYaw）；不改状态机。 */
+	private void measureAlign(WheelBodyState air, WheelBodyState deck) {
+		lastLateral = lateralOf(deck.toShip(air.toWorld(tipShip())));
+		WheelVec f = deck.dirToShip(air.dirToWorld(forwardShip));
+		lastYaw = Math.toDegrees(Math.atan2(f.dot(rightLocal), f.dot(dirLocal)));
+	}
+
+	private boolean aligned() {
+		return Math.abs(lastLateral) <= CatapultTuning.ALIGN_LATERAL && Math.abs(lastYaw) <= CatapultTuning.ALIGN_YAW_DEG;
+	}
+
 	/** 脱钩但不弹射（滑走 / 取消）。 */
 	public void unhook() {
 		if (phase == CatapultPhase.HOOKED) phase = CatapultPhase.READY;
+		alignedFor = 0;
 	}
 
-	/** 发令：HOOKED 且预检通过才进入 TENSION。返回预检结果（ok=false 时状态不变）。 */
+	/** 发令：HOOKED、预检通过、弹射杆已坐稳（{@link #seatReady}）才进入 TENSION。返回预检结果（ok=false 时状态不变）。 */
 	public CatapultPreflight fire(double vEndTarget) {
 		CatapultPreflight p = CatapultPreflight.check(mass, 0.0, vEndTarget, stroke - Math.max(0, holdS));
 		if (phase != CatapultPhase.HOOKED || !p.ok()) return p;
+		if (!seatReady()) return new CatapultPreflight(false, "ALIGN", p.requiredJ(), p.accel(), p.force(), p.feasibleSpeed());
 		accel = p.accel();
 		vEnd = vEndTarget;
 		phase = CatapultPhase.TENSION;
@@ -111,6 +151,7 @@ public final class CatapultShot {
 		sumForce = 0;
 		sumTime = 0;
 		maxLateral = 0;
+		maxYaw = 0;
 		errInt = 0;
 		airborne = 0;
 		thrustFF = Math.max(0.0, -holdLoad);
@@ -138,11 +179,15 @@ public final class CatapultShot {
 		WheelVec dirW = deck.dirToWorld(dirLocal).normalize(new WheelVec(0, 0, -1));
 		WheelVec rightW = deck.dirToWorld(rightLocal).normalize(new WheelVec(1, 0, 0));
 		WheelVec vrel = air.pointVelocity(hw).sub(deck.pointVelocity(hw));
-		double s = alongOf(hl), lat = lateralOf(hl), v = vrel.dot(dirW), vLat = vrel.dot(rightW);
+		double s = alongOf(hl), v = vrel.dot(dirW);
+		// 横向量的是弹射杆挂头（梭车 / 导槽托住的那一点），力仍加在挂点（弹射杆铰在前起落架上）
+		WheelVec tw = air.toWorld(tipShip());
+		measureAlign(air, deck);
+		double lat = lastLateral, vLat = air.pointVelocity(tw).sub(deck.pointVelocity(tw)).dot(rightW);
 		lastS = s;
 		lastV = v;
-		lastLateral = lat;
-		// 横向导向（梭车夹住弹射杆）
+		if (phase == CatapultPhase.HOOKED) alignedFor = aligned() ? alignedFor + dt : 0.0;
+		// 横向导向
 		double kg = mass * CatapultTuning.GUIDE_OMEGA * CatapultTuning.GUIDE_OMEGA;
 		double cg = 2 * CatapultTuning.GUIDE_ZETA * CatapultTuning.GUIDE_OMEGA * mass;
 		double guide = -kg * lat - cg * vLat;
@@ -188,6 +233,7 @@ public final class CatapultShot {
 			tow = CatapultTuning.clamp(tow, 0.0, CatapultTuning.MAX_FORCE);
 			airborne = noseOnDeck ? 0.0 : airborne + dt;
 			maxLateral = Math.max(maxLateral, Math.abs(lat));
+			maxYaw = Math.max(maxYaw, Math.abs(lastYaw));
 			if (s + 0.5 * v * dt >= stroke) {  // 行程末端（从轨道起点量；取离末端最近的一步脱钩）
 				event = "RELEASE";
 				releaseSpeed = v;

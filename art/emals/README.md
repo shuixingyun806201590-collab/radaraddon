@@ -3,10 +3,12 @@
 弹射轨道段（起点 / 中段 / 末端）、弹射控制台、梭车（partial），原创几何与像素贴图；前起落架的弹射杆在
 `art/landing_gear/`（骨骼 `launch_bar`）。任务卡：`docs/ai/tasks/2026-10-27-emals-deck.md`。
 R1（用户 10-27）：储能飞轮方块太抽象，去掉了（电源不设上限）；弹射器本体在轨道起点段，控制台是绑定式遥控面板。
+R2（用户 10-27，弹射杆和梭车穿模）：改成真实啮合——挂头落在梭车推块**前面**，梭车从后面顶；推块是贴着杆臂下沿的低阶梯楔。
 
 ## 参考的公开资料（只取结构与数量级，不取任何图像）
 - 福特级 EMALS：直线感应电机约 91 m，45 t 加速到约 67 m/s（130 节），闭环保持恒定拖曳力，效率约 90%（[Wikipedia](https://en.wikipedia.org/wiki/Electromagnetic_Aircraft_Launch_System)、GA 资料页）。
-- 甲板上可见的是槽（梭车在槽里跑）、槽边中线灯、起点的牵制杆座与挂钩线、末端制动区；弹射杆从前起落架斜向下伸到梭车的夹爪，
+- 甲板上可见的是槽（梭车在槽里跑）、槽边中线灯、起点的牵制杆座与挂钩线、末端制动区；弹射杆从前起落架斜向下伸，
+  挂头越过梭车落在推块（spreader）前面，行程末端梭车刹停、挂头自己脱出、弹簧把杆收起（专利 US3155345）；
   牵制杆按预设载荷释放（RRHB，专利 US4101099）。
 - 画法按 [TK-ART-001](../../工作经验/tech/TK-ART-001-minecraft-pixel-materials.md)：每种材质自己的色阶，大面安静，功能件承担对比。
 
@@ -25,5 +27,10 @@ R1（用户 10-27）：储能飞轮方块太抽象，去掉了（电源不设上
 
 ## 约定（改模型必须遵守）
 - Java 方块模型空间 0..16 px = 1 格；模型正面 / 弹射方向 = 北（−Z），方块状态按 FACING 转 y；只用合法旋转（单轴 0/±22.5/±45）。
-- 梭车中心在前轮轮轴前 `SHUTTLE_REACH_M`（= `CatapultTuning.SHUTTLE_REACH`），弹射杆挂头必须落在梭车后部夹爪里（横向 + 纵向都校验）。
+- 梭车中心在前轮轮轴前 `SHUTTLE_REACH_M`（= `CatapultTuning.SHUTTLE_REACH`，静载正对）；推块前面离挂头后棱 `PUSH_GAP`；
+  推块各级顶面 = 该级前缘处杆臂下沿 − `PUSH_MARGIN`（由 `push_steps()` 从弹射杆几何算，改杆就自动跟）。
+- 不穿模校验（`clash_scan`）：对正包络（挂头横偏 ±`ALIGN_LATERAL_M`、偏航 ±`ALIGN_YAW_DEG`、俯仰 ±`CLASH_PITCH_DEG`）×
+  弹射杆放下 0..1，前起落架全部块 × 梭车、挂头 × 槽两侧甲板板做 OBB 分离轴检查；包络与 `CatapultTuning.ALIGN_*` 相同（资源契约测试核对）。
+  梭车画面在游戏里锁到画面上的挂头（`EmalsTrackBlockEntity.lockedS`），所以按挂头为基准摆梭车。
+- 挂钩最靠后（轮轴在起点后 `HOOK_BEHIND_M`）时梭车车架后端仍在起点段槽里。
 - 物理侧的弹射杆夹角（`CatapultTuning.LAUNCH_BAR_LENGTH`）与模型放下角一致（`tools/ai/test_emals_assets.py` 核对）。

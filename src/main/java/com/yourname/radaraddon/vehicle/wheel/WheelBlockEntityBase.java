@@ -72,9 +72,11 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** EM-1：前起落架挂在弹射器上（弹射杆放下）；服务端判定，同步给客户端做动画。 */
 	private boolean catBar;
 	/** EM-1 R1：给机载雷达 HUD 的弹射器状态（{@link #CAT_NONE} …）与设定末速 m/s（服务端判定，同步给客户端）。 */
-	public static final int CAT_NONE = 0, CAT_ZONE = 1, CAT_HOOKED = 2, CAT_LAUNCH = 3;
+	public static final int CAT_NONE = 0, CAT_ZONE = 1, CAT_ALIGN = 2, CAT_HOOKED = 3, CAT_LAUNCH = 4;
 	private int catState;
 	private int catSpeed;
+	/** 弹射器所在甲板船 id（0 = 世界 / 不在弹射器上）：客户端按它算机体相对甲板俯仰。 */
+	private long catDeck;
 	private double barNow, prevBar;
 
 	// ---- 客户端动画状态（服务端每 0.1 s 左右下发，客户端插值） ----
@@ -149,7 +151,11 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		}
 
 		double rpm = isOverStressed() ? 0.0 : getSpeed();
-		WheelCommand cmd = new WheelCommand(controls.brake(), controls.steer(), sequencer.gear(),
+		// EM-1 R2：前轮挂上弹射器后转向锁中（真机放下弹射杆即断开前轮转向），横向只由导向把弹射杆挂头拉到中线
+		double steerCmd = controls.steer();
+		CatapultLink held = kind == WheelKind.NOSE_GEAR ? CatapultLinks.get(id) : null;
+		if (held != null && held.noseKey() == key && held.engaged()) steerCmd = 0.0;
+		WheelCommand cmd = new WheelCommand(controls.brake(), steerCmd, sequencer.gear(),
 				WheelTuning.driveSpeed(kind, rpm), accel, ext.now());
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
@@ -179,26 +185,36 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			if (deckId > 0) VsPhysics.wake(ship);  // 甲板在动：飞机不能睡
 		}
 		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground, cmd, System.nanoTime(), deckId));
-		if (kind == WheelKind.NOSE_GEAR) offerCatapult(ind, id, key, anchorShip, cmd, gameTime);
+		if (kind == WheelKind.NOSE_GEAR) offerCatapult(ind, id, key, anchorShip, forward, cmd, gameTime);
 		refreshStress(ind);
 		syncVisuals(ind, key);
 	}
 
 	/**
 	 * EM-1：前起落架放下且承重 → 登记为可挂钩（键 = 脚下甲板船，世界地面按维度）；挂点 = 前轮轮轴（船坞坐标）。
-	 * 同时把弹射器状态同步给客户端：弹射杆放下（挂上后）与 HUD 钮（在挂钩区 / 已挂上 / 弹射中 + 设定末速）。
+	 * 同时把弹射器状态同步给客户端：弹射杆放下（R2：挂上且挂头对正、坐进梭车后才放）、甲板船（画面上按机体相对甲板俯仰修正
+	 * 弹射杆放下角）与 HUD 钮（在挂钩区 / 对正中 / 可弹射 / 弹射中 + 设定末速）。
 	 */
-	private void offerCatapult(VsWheelInducer ind, long aircraftId, long key, WheelVec anchorShip, WheelCommand cmd, long gameTime) {
+	private void offerCatapult(VsWheelInducer ind, long aircraftId, long key, WheelVec anchorShip, WheelVec forward, WheelCommand cmd,
+			long gameTime) {
 		CatapultLink link = CatapultLinks.get(aircraftId);
-		boolean bar = link != null && link.noseKey() == key && link.engaged();
-		CatapultLink shown = bar ? link : CatapultLinks.zone(aircraftId, gameTime);
-		int state = bar ? (link.phase() == com.yourname.radaraddon.vehicle.catapult.CatapultPhase.HOOKED ? CAT_HOOKED : CAT_LAUNCH)
-				: shown != null ? CAT_ZONE : CAT_NONE;
+		boolean engaged = link != null && link.noseKey() == key && link.engaged();
+		boolean bar = engaged && link.seated();
+		CatapultLink shown = engaged ? link : CatapultLinks.zone(aircraftId, gameTime);
+		int state = CAT_NONE;
+		if (engaged) {
+			state = link.phase() != com.yourname.radaraddon.vehicle.catapult.CatapultPhase.HOOKED ? CAT_LAUNCH
+					: link.seatReady() ? CAT_HOOKED : CAT_ALIGN;
+		} else if (shown != null) {
+			state = CAT_ZONE;
+		}
 		int speed = shown == null ? 0 : (int) Math.round(shown.endSpeed());
-		if (bar != catBar || state != catState || speed != catSpeed) {
+		long deck = shown == null ? 0 : shown.deckId();
+		if (bar != catBar || state != catState || speed != catSpeed || deck != catDeck) {
 			catBar = bar;
 			catState = state;
 			catSpeed = speed;
+			catDeck = deck;
 			sendData();
 		}
 		if (cmd.stowed() || sequencer.gear() < 1.0) return;
@@ -207,7 +223,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		if (r == null || i < 0 || i >= r.normalLoad().length || i >= r.compression().length || !(r.normalLoad()[i] > 0)) return;
 		WheelVec hook = anchorShip.add(new WheelVec(0, -(kind().travel + ext.now() - r.compression()[i]), 0));
 		long deckKey = deckId > 0 ? deckId : CatapultHookIndex.worldKey(level);
-		CatapultHookIndex.offer(deckKey, new CatapultHookCandidate(aircraftId, key, hook, ind, gameTime));
+		CatapultHookIndex.offer(deckKey, new CatapultHookCandidate(aircraftId, key, hook, forward, ind, gameTime));
 	}
 
 	/** 支柱加长按液压速度向目标靠（服务端；要收起时先缩回 0，见 {@link StrutExtender}）；返回是否还在动。 */
@@ -353,6 +369,24 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** 渲染用：弹射杆放下程度 0（收起贴支柱）..1（放下挂在梭车上）。 */
 	public double renderLaunchBar(float partial) { return prevBar + (barNow - prevBar) * partial; }
 
+	/**
+	 * 渲染用（EM-1 R2）：机体相对弹射器甲板的低头角 rad（抬头为负）。弹射杆是铰接的、挂头由梭车托着，放下角按它修正
+	 * （{@link LandingGearPose#launchBarRotX(double, double)}），挂头一直坐在推块前、甲板上方。用 VS 渲染变换；读不到时按 0。
+	 */
+	public double renderBarPitch() {
+		if ((barNow <= 0 && prevBar <= 0) || level == null) return 0.0;
+		Object ship = VsPhysics.shipAt(level, worldPosition);
+		if (ship == null) return 0.0;
+		Direction f = getBlockState().getValue(HorizontalDirectionalBlock.FACING);
+		Vec3 fw = VsPhysics.directionToWorld(ship, new Vec3(f.getStepX(), 0, f.getStepZ()), true);
+		Object deck = catDeck > 0 ? VsPhysics.shipById(level, catDeck) : null;
+		Vec3 up = deck == null ? null : VsPhysics.directionToWorld(deck, new Vec3(0, 1, 0), true);
+		if (up == null) up = new Vec3(0, 1, 0);
+		if (fw == null || fw.lengthSqr() < 1e-9 || up.lengthSqr() < 1e-9) return 0.0;
+		double s = fw.normalize().dot(up.normalize());
+		return -Math.asin(Math.max(-0.5, Math.min(0.5, s)));
+	}
+
 	/** 起落架手柄方向（服务端汇总红石 + HUD 手柄 + 地面防收锁后的结果，客户端由同步包得到）。 */
 	public boolean leverDown() { return wantDown; }
 
@@ -424,6 +458,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			tag.putBoolean("CatBar", catBar);
 			tag.putByte("CatState", (byte) catState);
 			tag.putShort("CatSpeed", (short) catSpeed);
+			tag.putLong("CatDeck", catDeck);
 		}
 	}
 
@@ -461,6 +496,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			catBar = tag.getBoolean("CatBar");
 			catState = tag.getByte("CatState");
 			catSpeed = tag.getShort("CatSpeed");
+			catDeck = tag.getLong("CatDeck");
 		}
 	}
 

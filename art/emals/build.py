@@ -23,7 +23,8 @@ from texture import COLS, H, ROWS, TILES, W, paint  # noqa: E402
 ROOT = HERE.parents[1]
 RES = ROOT / "src/main/resources"
 sys.path.insert(0, str(ROOT / "art/landing_gear"))
-import geometry as LG  # noqa: E402  前起落架弹射杆尺寸（挂头要落进梭车的夹爪）
+import geometry as LG  # noqa: E402  前起落架弹射杆尺寸（挂头落在梭车推块前面）
+import animcheck as AC  # noqa: E402  OBB / 分离轴（前起落架动画检查同一套）
 
 TEX = "radaraddon:block/emals"
 FACES = ("north", "south", "east", "west", "up", "down")
@@ -33,14 +34,45 @@ FACING_Y = {"north": 0, "east": 90, "south": 180, "west": 270}
 # ---- 关键尺寸（px；与 Java 渲染 / 物理对应的写在这里，测试核对） ----
 SLOT_X0, SLOT_X1, SLOT_FLOOR = 6.0, 10.0, 12.0       # 甲板槽：宽 4 px（0.25 m），深 4 px
 RAIL_W = 0.75                                        # 槽底两侧导轨
-SHUTTLE_Z0, SHUTTLE_Z1 = 3.0, 13.0                   # 梭车车体长 10 px，中心在方块中心（渲染按梭车中心放）
-JAW_X0, JAW_X1 = 5.5, 6.75                           # 梭车后部夹爪（左；右侧镜像）：接弹射杆挂头
-SHUTTLE_REACH_M = 0.70                               # 梭车中心在前轮轮轴前多少 m（CatapultTuning.SHUTTLE_REACH）
+SHUTTLE_Z0, SHUTTLE_Z1 = 4.5, 11.5                   # 梭车车架（槽里）长 7 px，中心在方块中心（渲染按梭车中心放）
+SHUTTLE_REACH_M = 0.40                               # 梭车中心在前轮轮轴前多少 m（静载、机体平行甲板；CatapultTuning.SHUTTLE_REACH）
+# R2 推块（spreader）：弹射杆挂头落在推块**前面**，梭车从后面顶着挂头走；行程末端梭车刹停，挂头自己向前脱出、弹射杆被弹簧收起
+# （真实 C-13 / EMALS 同理：飞机滑过梭车，弹射杆越过推块落到它前面）。推块是贴着杆臂下沿的阶梯楔：全宽、但整块低于杆臂，
+# 靠高度间隙而不是横向间隙避让，所以飞机横向偏一点、偏航几度都不会穿模（validate 里按对正包络逐姿态核对）。
+PUSH_GAP = 0.3                                       # px：推块前面离挂头后棱
+PUSH_HW = 2.4                                         # 推块 / 底板半宽（= 挂头外伸 LB_PAD，罩住槽口 ±2）
+SHOE_TOP = 0.3                                        # 底板高 px
+PUSH_STEPS = (0.45, 0.6, 0.75)                        # 阶梯各级长 px（从前往后）
+PUSH_MARGIN = 0.3                                     # px：每级顶面低于它前缘处杆臂下沿这么多（偏航 / 俯仰时杆臂下沿会移）
+# 对正包络（CatapultTuning.ALIGN_LATERAL / ALIGN_YAW_DEG）：挂头中心离中线 ≤ 0.03 m、机头偏航 ≤ 6°；机体相对甲板俯仰 ±6°。
+ALIGN_LATERAL_M, ALIGN_YAW_DEG, CLASH_PITCH_DEG = 0.03, 6.0, 6.0
+HOOK_BEHIND_M = 0.10                                  # 前轮轮轴最多在起点后多少 m 挂钩（CatapultTuning.HOOK_BEHIND）：梭车车架仍在起点段槽里
+CLASH_MARGIN = 0.01                                   # px：包络里任何姿态都要分开这么多
 
 
-def bar_tip_ahead_px():
-    """前起落架弹射杆放下后挂头中心在轮轴前多少 px（铰点前移 + 臂长水平分量）。"""
-    return -LG.LB_ZC + LG.LB_LEN * math.cos(LG.LB_DEPLOY - math.pi / 2)
+def bar_tip_ahead_px(pitch_down=0.0):
+    """前起落架弹射杆放下坐稳后挂头中心在轮轴前多少 px（沿甲板）。"""
+    return LG.lb_tip_ahead_px(pitch_down)
+
+
+def _bar_point(a, c):
+    """静载坐稳（机体平行甲板）时杆上一点：沿杆 a、垂直杆 c（px，相对铰点；c 负 = 放下后的下 / 后侧）→ (轮轴前 px, 甲板上 px)。"""
+    phi = LG.LB_DEPLOY
+    ahead = -LG.LB_ZC + a * math.sin(phi) - c * math.cos(phi)
+    up = LG.KINDS["nose"]["radius"] * 16.0 - LG.LB_DROP + a * math.cos(phi) + c * math.sin(phi)
+    return ahead, up
+
+
+def tip_aft_corner_px():
+    """挂头后下棱（最靠后）在挂头中心后多少 px：推块前面放在它后面 PUSH_GAP。"""
+    return bar_tip_ahead_px() - _bar_point(LG.LB_LEN - 0.6, -LG.LB_HEAD)[0]
+
+
+def arm_bottom_px(ahead):
+    """杆臂下沿在轮轴前 ahead px 处离甲板多高（静载坐稳）。"""
+    a0, a1 = -0.4, LG.LB_LEN - 0.6
+    (z0, y0), (z1, y1) = _bar_point(a0, -LG.LB_T / 2), _bar_point(a1, -LG.LB_T / 2)
+    return y1 + (ahead - z1) * (y0 - y1) / (z0 - z1)
 
 
 def oct_bars(r):
@@ -112,17 +144,34 @@ def controller():
     return m
 
 
+def shuttle_front_z():
+    """推块前面的模型 Z（模型朝北，Z 小 = 靠前）：挂头中心在梭车中心前 (挂头前伸 − 梭车前伸)，再往后挂头后棱 + 间隙。"""
+    return 8.0 - (bar_tip_ahead_px() - SHUTTLE_REACH_M * 16) + tip_aft_corner_px() + PUSH_GAP
+
+
+def push_steps():
+    """推块阶梯 [(z0, z1, 顶高)]（模型 Z；顶高 = 该级前缘处杆臂下沿 − PUSH_MARGIN）。"""
+    out, z = [], shuttle_front_z()
+    for L in PUSH_STEPS:
+        ahead = SHUTTLE_REACH_M * 16 + (8.0 - z)  # 模型 Z → 轮轴前 px
+        out.append((z, z + L, round(arm_bottom_px(ahead) - PUSH_MARGIN, 3)))
+        z += L
+    return out
+
+
 def shuttle():
-    """梭车（partial，朝北；y 0 = 甲板顶面，车体中心在方块中心）：槽里的车架 + 颈 + 甲板上的牵引头 + 后部夹爪（夹住弹射杆挂头）。"""
+    """梭车（partial，朝北；y 0 = 甲板顶面，车架中心在方块中心）：槽里的车架 + 罩住槽口的底板 + 贴着杆臂下沿的阶梯推块
+    （前面顶弹射杆挂头）。"""
     m = Model("emals_shuttle")
     depth = 16 - SLOT_FLOOR
+    steps = push_steps()
+    zf, zb = steps[0][0], steps[-1][1]
     m.box([SLOT_X0 + RAIL_W + 0.05, -depth + 0.25, SHUTTLE_Z0], [SLOT_X1 - RAIL_W - 0.05, 0, SHUTTLE_Z1],
           m_all("shuttle_dark"), part="carriage")
-    m.box([7.25, 0, 5], [8.75, 0.75, 11], m_all("shuttle_dark"), part="neck")
-    m.box([5.5, 0.75, 4.5], [10.5, 2.0, 11], m_all("shuttle"), part="head")
-    m.box([6.25, 0.75, 3.25], [9.75, 1.5, 4.5], m_all("shuttle"), part="nose")
-    m.box([JAW_X0, 2.0, 9.5], [JAW_X1, 3.25, 11.5], m_all("shuttle_dark"), part="jaw")
-    m.box([16 - JAW_X1, 2.0, 9.5], [16 - JAW_X0, 3.25, 11.5], m_all("shuttle_dark"), part="jaw")
+    m.box([8 - PUSH_HW, 0, zf], [8 + PUSH_HW, SHOE_TOP, zb + 1.0], m_all("shuttle_dark"), part="shoe")
+    for k, (z0, z1, top) in enumerate(steps):
+        m.box([8 - PUSH_HW, SHOE_TOP, z0], [8 + PUSH_HW, top, z1],
+              m_all("shuttle", north="hazard" if k == 0 else "shuttle"), part="pusher")
     return m
 
 
@@ -206,6 +255,99 @@ def loot(block):
 
 # ---------------- 校验 ----------------
 
+def _mm(A, B):
+    return tuple(tuple(sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)) for i in range(3))
+
+
+def _mv(A, v):
+    return tuple(sum(A[i][k] * v[k] for k in range(3)) for i in range(3))
+
+
+def _rot_x_pitch(pd):
+    """机体相对甲板低头 pd rad：前方（−z）的点往下。"""
+    c, s = math.cos(pd), math.sin(pd)
+    return ((1, 0, 0), (0, c, s), (0, -s, c))
+
+
+def _rot_y(a):
+    c, s = math.cos(a), math.sin(a)
+    return ((c, 0, s), (0, 1, 0), (-s, 0, c))
+
+
+_NOSE = None
+
+
+def nose_in_deck_frame(pitch, yaw, lat_px, bar):
+    """前起落架（静载、转向回中）各块 OBB 换到甲板系：原点 = 轨道中线上、挂头中心正下方的甲板点（x 右、y 上、z 前为负）。
+    机体相对甲板低头 pitch（弹射杆按 lb_seated 修正）→ 绕挂头偏航 yaw → 挂头离中线 lat_px。前轮压在甲板上（轮轴离甲板 = 轮半径）。"""
+    global _NOSE
+    if _NOSE is None:
+        _NOSE = LG.build("nose")
+    k = LG.KINDS["nose"]
+    p = LG.pose("nose", 1.0, 1.0, k["sag"] * k["travel"], 0.0, 0.0, 0.0, bar, bar_pitch=pitch)
+    wl = [b for b in _NOSE.bones if b["name"] == "wheel_l"][0]
+    ax = LG.world_point(_NOSE, "wheel_l", wl["pivot"], p)
+    ax = (0.0, ax[1], ax[2])
+    Rp, Ry = _rot_x_pitch(pitch), _rot_y(yaw)
+    R = _mm(Ry, Rp)
+    tip = LG.lb_tip_ahead_px(pitch)
+    out = []
+    for (i, c, axes, half) in AC.obbs(_NOSE, p):
+        q = _mv(Rp, tuple(c[j] - ax[j] for j in range(3)))
+        q = (q[0], q[1] + LG.r_px("nose"), q[2] + tip)
+        q = _mv(Ry, q)
+        out.append((i, (q[0] + lat_px, q[1], q[2]), tuple(_mv(R, a) for a in axes), half))
+    return out
+
+
+def shuttle_in_deck_frame(mdl):
+    """梭车各块（不转的盒子）换到同一甲板系：渲染把梭车中心放在挂头中心后 (挂头静载前伸 − 梭车前伸)。"""
+    back = bar_tip_ahead_px() - SHUTTLE_REACH_M * 16
+    out = []
+    for i, e in enumerate(mdl.els):
+        lo, hi = e["from"], e["to"]
+        c = ((lo[0] + hi[0]) / 2 - 8, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2 - 8 + back)
+        out.append((i, c, ((1, 0, 0), (0, 1, 0), (0, 0, 1)), tuple((hi[j] - lo[j]) / 2 for j in range(3))))
+    return out
+
+
+DECK_PLATES = [(100, (s * 16.0, -2.0, 0.0), ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (14.0, 2.0, 40.0)) for s in (-1, 1)]  # 槽两侧 |x| ≥ 2
+
+
+def _aabb(o):
+    _, c, ax, h = o
+    return [tuple(c[j] - sum(abs(ax[k][j]) * h[k] for k in range(3)) for j in range(3)),
+            tuple(c[j] + sum(abs(ax[k][j]) * h[k] for k in range(3)) for j in range(3))]
+
+
+def clash_scan(shuttle_mdl):
+    """对正包络（横偏 ±ALIGN_LATERAL、偏航 ±ALIGN_YAW、俯仰 ±CLASH_PITCH）× 弹射杆放下全过程：返回 (最大穿入深度, 姿态), 姿态数。"""
+    sh = shuttle_in_deck_frame(shuttle_mdl)
+    sh_box = [_aabb(o) for o in sh]
+    lat = ALIGN_LATERAL_M * 16
+    worst, n = (-1e9, ""), 0
+    pitches = [math.radians(d) for d in (-CLASH_PITCH_DEG, -CLASH_PITCH_DEG / 2, 0.0, CLASH_PITCH_DEG / 2, CLASH_PITCH_DEG)]
+    for pd in pitches:
+        for yw in (math.radians(-ALIGN_YAW_DEG), 0.0, math.radians(ALIGN_YAW_DEG)):
+            for lx in (-lat, 0.0, lat):
+                for bar in (0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0):
+                    n += 1
+                    nose = nose_in_deck_frame(pd, yw, lx, bar)
+                    for o in nose:
+                        lo, hi = _aabb(o)
+                        is_bar = _NOSE.cubes[o[0]]["bone"] == "launch_bar"
+                        others = list(zip(sh, sh_box)) + ([(d, _aabb(d)) for d in DECK_PLATES] if is_bar else [])
+                        for s, (slo, shi) in others:
+                            if any(lo[j] > shi[j] + 0.5 or slo[j] > hi[j] + 0.5 for j in range(3)):
+                                continue
+                            d = AC.sat_depth(o, s)
+                            if d > worst[0]:
+                                part = _NOSE.cubes[o[0]].get("part") or _NOSE.cubes[o[0]]["bone"]
+                                what = "deck" if s[0] == 100 else shuttle_mdl.els[s[0]]["part"]
+                                worst = (d, f"{part}×{what} pitch {math.degrees(pd):.0f}° yaw {math.degrees(yw):.0f}° lat {lx / 16:.3f} m bar {bar}")
+    return worst, n
+
+
 def validate(models, img):
     errs = []
     if img.size != (W, H):
@@ -237,22 +379,29 @@ def validate(models, img):
         decks = [e for e in models[f"emals_track_{part}"].els if e["part"] == "deck"]
         if not decks or any(e["to"][1] != 16 for e in decks):
             errs.append(f"track {part}: deck top not flush at y 16")
-    # 梭车：车架在槽里、两条导轨之间，牵引头在甲板上；后部夹爪罩住弹射杆挂头（前起落架模型的 LB_X1..LB_PAD）
-    sh = {e["part"]: e for e in models["emals_shuttle"].els}
-    car = sh["carriage"]
+    # 梭车：车架在槽里、两条导轨之间；推块和底板在甲板上
+    sh = models["emals_shuttle"].els
+    car = [e for e in sh if e["part"] == "carriage"][0]
     if not (car["from"][0] >= SLOT_X0 + RAIL_W and car["to"][0] <= SLOT_X1 - RAIL_W and car["from"][1] >= -(16 - SLOT_FLOOR)):
         errs.append("shuttle carriage does not fit between the slot rails")
-    if sh["head"]["from"][1] < 0:
-        errs.append("shuttle head below deck")
-    pad_lo, pad_hi = 8 - LG.LB_PAD, 8 - LG.LB_X1
-    if not (JAW_X0 <= pad_lo and pad_hi <= JAW_X1):
-        errs.append(f"shuttle jaws {JAW_X0}..{JAW_X1} do not cover launch-bar pads {pad_lo}..{pad_hi}")
-    # 纵向：梭车中心在轮轴前 SHUTTLE_REACH，挂头（轮轴前 bar_tip_ahead_px）要落在夹爪 z 范围里（模型朝北，z 大 = 靠后）
-    tip_z = 8 + SHUTTLE_REACH_M * 16 - bar_tip_ahead_px()
-    jaw = sh["jaw"]
-    if not (jaw["from"][2] <= tip_z <= jaw["to"][2]):
-        errs.append(f"launch-bar tip z {tip_z:.2f} px not inside shuttle jaws {jaw['from'][2]}..{jaw['to'][2]}")
-    stats["checks"] = {"launchBarPads": [r4(pad_lo), r4(pad_hi)], "jaws": [JAW_X0, JAW_X1], "barTipZ": r4(tip_z)}
+    if any(e["from"][1] < 0 for e in sh if e["part"] != "carriage"):
+        errs.append("shuttle pusher / shoe below deck")
+    # 挂钩最靠后（轮轴在起点后 HOOK_BEHIND）时梭车车架后端仍在起点段槽里（起点段后端封槽 1 px）
+    rear_px = (SHUTTLE_REACH_M - HOOK_BEHIND_M) * 16 - (SHUTTLE_Z1 - 8.0)
+    if rear_px < 1.0:
+        errs.append(f"shuttle carriage leaves the start slot when hooked {HOOK_BEHIND_M} m behind the start ({rear_px:.2f} px)")
+    # 挂头必须落在推块前面、贴得够近（看得出是推块在顶它）：静载正对时间隙 = PUSH_GAP
+    gap = shuttle_front_z() - (8.0 - (bar_tip_ahead_px() - SHUTTLE_REACH_M * 16) + tip_aft_corner_px())
+    if not (0.1 <= gap <= 0.3):
+        errs.append(f"pusher front {gap:.3f} px behind the launch-bar head (want 0.1..0.3)")
+    # 对正包络里逐姿态做 OBB 分离轴检查：前起落架（弹射杆 0..1 放下）× 梭车，弹射杆 × 甲板板
+    worst, cfgs = clash_scan(models["emals_shuttle"])
+    if worst[0] > -CLASH_MARGIN:
+        errs.append(f"launch bar / nose gear clips shuttle or deck: depth {worst[0]:.3f} px at {worst[1]}")
+    stats["checks"] = {"barTipAheadPx": r4(bar_tip_ahead_px()), "pushGapPx": r4(gap),
+                       "pushSteps": [[r4(v) for v in s] for s in push_steps()], "carriageRearAtHookBehindPx": r4(rear_px),
+                       "clash": {"poses": cfgs, "minClearancePx": r4(-worst[0]), "at": worst[1]},
+                       "envelope": {"lateralM": ALIGN_LATERAL_M, "yawDeg": ALIGN_YAW_DEG, "pitchDeg": CLASH_PITCH_DEG}}
     return errs, stats
 
 
@@ -264,7 +413,9 @@ def preview_payload(models, png_b64, replays):
     data = {"texture": "data:image/png;base64," + png_b64, "tex": [W, H, COLS, ROWS], "tiles": TILES, "replays": replays,
             "models": {}, "nose": {"bones": nose.bones, "cubes": lg_cubes, "lbDeploy": LG.LB_DEPLOY,
                                    "hubY": LG.hub_y("nose"), "radius": LG.KINDS["nose"]["radius"], "sag": LG.KINDS["nose"]["sag"],
-                                   "travel": LG.KINDS["nose"]["travel"]},
+                                   "travel": LG.KINDS["nose"]["travel"],
+                                   "lb": {"len": LG.LB_LEN, "drop": LG.LB_DROP, "zc": LG.LB_ZC, "head": LG.LB_HEAD, "seat": LG.LB_SEAT,
+                                          "tip0": bar_tip_ahead_px() / 16}},
             "consts": {"slot": [SLOT_X0, SLOT_X1, SLOT_FLOOR], "reach": SHUTTLE_REACH_M}}
     k = LG.KINDS["nose"]
     data["nose"]["link"] = {"d0": LG.link_top_y("nose") - (LG.hub_y("nose") + LG.LINK_ABOVE_HUB), "len": k["link_len"],
@@ -304,7 +455,9 @@ def outputs():
     report = {"errors": errs, "models": stats,
               "texture": {"size": [W, H], "opaque": "texture not fully opaque" not in errs, "sha256": hashlib.sha256(png).hexdigest()},
               "checks": ["Java 坐标 −16..32", "整块模型不出方块", "旋转合法（单轴 0/±22.5/±45）", "最薄 0.2 px", "UV 在贴图格内",
-                         "轨道顶面齐平 y 16", "梭车车架在槽里两导轨之间", "梭车夹爪罩住弹射杆挂头（横向 + 纵向）",
+                         "轨道顶面齐平 y 16", "梭车车架在槽里两导轨之间", "推块紧贴弹射杆挂头后面（间隙 0.1–0.3 px）",
+                         "对正包络（横偏 / 偏航 / 俯仰）× 弹射杆放下全过程：前起落架不碰梭车、挂头不碰甲板（OBB 分离轴）",
+                         "挂钩最靠后时梭车车架仍在起点段槽里",
                          "贴图全不透明"],
               "replays": sorted(replays)}
     put_json("validation.json", report)

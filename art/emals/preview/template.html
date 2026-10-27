@@ -81,7 +81,7 @@ footer { margin-top: 14px; }
         <button class="btn" id="shuttleBtn">梭车往返</button>
       </div>
       <div class="field"><label for="speed">末速档</label><input type="range" id="speed" min="0" max="4" value="2"><output id="speedOut"></output></div>
-      <p class="note">轨道段整块、顶面与甲板齐平：中央 0.25 m 宽的槽里是梭车，槽底两侧导轨，槽边白色虚线和嵌入式琥珀色中线灯；起点段画挂钩线和牵制杆座（弹射器本体就在起点段里），末端段是黄黑制动区，槽里有制动缓冲块。弹射控制台（斜面操作台、速度剖面显示屏、三色状态灯）是遥控面板：放在舰岛或甲板任意处，界面点"绑定轨道"再空手右键轨道（母舰已组装也行）。飞行员在机载雷达 HUD 上直接操作：前轮停进挂钩区出现 HOOK / V60 钮（键 \ = 挂钩），挂上后变 LNCH / V60 / UNH（键 \ = 弹射）。前起落架的弹射杆挂上后放下，挂头落进梭车后部夹爪。</p>
+      <p class="note">轨道段整块、顶面与甲板齐平：中央 0.25 m 宽的槽里是梭车，槽底两侧导轨，槽边白色虚线和嵌入式琥珀色中线灯；起点段画挂钩线和牵制杆座（弹射器本体就在起点段里），末端段是黄黑制动区，槽里有制动缓冲块。弹射控制台（斜面操作台、速度剖面显示屏、三色状态灯）是遥控面板：放在舰岛或甲板任意处，界面点"绑定轨道"再空手右键轨道（母舰已组装也行）。飞行员在机载雷达 HUD 上直接操作：前轮停进挂钩区出现 HOOK / V60 钮（键 \ = 挂钩），挂上后先是 ALGN（导向把弹射杆挂头拉到中线、前轮转向锁中），弹射杆坐进梭车后变 LNCH / V60 / UNH（键 \ = 弹射）。弹射杆挂头落在梭车推块<b>前面</b>，梭车从后面顶着它走；行程末端梭车刹停，挂头自己向前脱出（与真实 C-13 / EMALS 相同）。推块是贴着杆臂下沿的低阶梯楔：靠高度避让杆臂，横偏 ±3 cm、偏航 ±6°、俯仰 ±6° 内逐姿态核对不穿模。</p>
       <div class="hudmock" id="hudmock" aria-label="机载雷达 HUD 弹射钮示意"></div>
     </section>
 
@@ -209,7 +209,17 @@ function noseGear() {
   root.scale.setScalar(1 / 16);
   return { root, bones, spin: 0, bar: 0 };
 }
-function poseNose(g, compM, bar) {
+// 弹射杆铰接、挂头由梭车托着：放下角按机体相对甲板低头角 pd 修正，挂头最低棱停在甲板上方 seat（LandingGearPose.launchBarSeated 同式）
+function lbSeated(pd) {
+  const L = DATA.nose.lb, piv = DATA.nose.radius * 16 - L.drop * Math.cos(pd) + L.zc * Math.sin(pd);
+  const c = Math.max(-1, Math.min(1, (L.seat - piv) / Math.hypot(L.len, L.head)));
+  return Math.acos(c) - Math.atan2(L.head, L.len) - pd;
+}
+function lbTipAhead(pd) {   // 挂头中心在轮轴前多少 m（沿甲板）
+  const L = DATA.nose.lb, phi = lbSeated(pd) + pd;
+  return (-L.zc * Math.cos(pd) - L.drop * Math.sin(pd) + (L.len - 0.3) * Math.sin(phi)) / 16;
+}
+function poseNose(g, compM, bar, pd = 0) {
   const N = DATA.nose, B = g.bones, P = N.link;
   for (const n in B) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
   const piston = Math.min(Math.max(compM, 0) * 16, 0.5 * N.travel * 16);
@@ -219,7 +229,7 @@ function poseNose(g, compM, bar) {
   if (B.link_upper) B.link_upper.rotation.x = -P.side * beta;
   if (B.link_lower) B.link_lower.rotation.x = P.side * beta;
   ["wheel_l", "wheel_r"].forEach(n => { if (B[n]) B[n].rotation.x = -g.spin; });
-  if (B.launch_bar) B.launch_bar.rotation.x = -N.lbDeploy * ease(bar);
+  if (B.launch_bar) B.launch_bar.rotation.x = -lbSeated(pd) * ease(bar);
   ["door_l", "door_r"].forEach(n => { if (B[n]) B[n].rotation.z = Math.sign(B[n].userData.pivot[0]) * P.door; });
 }
 
@@ -320,7 +330,7 @@ const NOTES = {
   l20: "20 t，轨道 40 格（行程 37 m），末速 60 m/s：约 4.9 g，最短最猛的一档。",
   l45: "45 t，轨道 90 格（行程 87 m），末速 67 m/s（约 130 节）：公开资料里福特级 EMALS 的设计点，约 2.7 s。",
   sea30: "航母 15 m/s 迎风航行 + 纵摇 ±2°：30 t、60 m/s。速度、行程都按相对甲板计算。",
-  offset: "前轮偏中线 0.4 m 挂钩 + 甲板横摇 ±3°（叠加航行和纵摇）：导向把弹射杆拉回中线。",
+  offset: "前轮偏中线 0.4 m 挂钩 + 甲板横摇 ±3°（叠加航行和纵摇）：弹射杆先收着，导向把挂头拉到中线（飞机绕主轮转约 3°），对正后弹射杆落座、0.6 s 后才能发令；行程中挂头偏离 < 1 cm。",
 };
 const scenSel = document.getElementById("scenario");
 Object.keys(DATA.replays).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = k; scenSel.appendChild(o); });
@@ -396,13 +406,14 @@ function frame(now) {
     if (shuttleRun) shuttleT += dt;
     const s = shuttleRun ? (TRACK_N - 1.5) * (0.5 - 0.5 * Math.cos(shuttleT * 0.8)) : 0;
     shuttleM.position.z = -(s + REACH);
-    const hooked = barTarget > 0;
-    const key = hooked + "/" + v;
+    const hooked = barTarget > 0, seated = hooked && noseM.bar >= 1;
+    const key = hooked + "/" + seated + "/" + v;
     if (key !== hudKey) {
       hudKey = key;
-      hudmock.innerHTML = hooked ? `<span class="on">LNCH</span><span>V${v}</span><span>UNH</span>` : `<span>HOOK</span><span>V${v}</span>`;
+      hudmock.innerHTML = seated ? `<span class="on">LNCH</span><span>V${v}</span><span>UNH</span>`
+        : hooked ? `<span>ALGN</span><span>V${v}</span><span>UNH</span>` : `<span>HOOK</span><span>V${v}</span>`;
     }
-    hud.innerHTML = `<b>EM-1</b> 轨道 ${TRACK_N} 格（示意）<br>${hooked ? "已挂钩：键 \\ = 弹射" : "停进挂钩区：键 \\ = 挂钩"}<br>末速 ${v} m/s · 电源不设上限`;
+    hud.innerHTML = `<b>EM-1</b> 轨道 ${TRACK_N} 格（示意）<br>${seated ? "弹射杆坐进梭车：键 \\ = 弹射" : hooked ? "已挂钩：导向对正、弹射杆落座中" : "停进挂钩区：键 \\ = 挂钩"}<br>末速 ${v} m/s · 电源不设上限`;
   } else if (rep) {
     if (playing) { tNow += dt * parseFloat(rate.value); if (tNow > t1) tNow = t0; }
     scrub.value = Math.round(1000 * (tNow - t0) / (t1 - t0));
@@ -410,17 +421,22 @@ function frame(now) {
     const ph = PHASES[s[1]];
     deckGroup.rotation.x = s[11] * Math.PI / 180;
     aircraft.position.set(s[7], s[8] - DECK_Y, s[9]);
+    aircraft.rotation.order = "YXZ";
+    aircraft.rotation.y = (s[13] || 0) * Math.PI / 180;
     aircraft.rotation.x = s[10] * Math.PI / 180;
+    const pd = -s[10] * Math.PI / 180;
     if (tNow > S[S.length - 1][0]) aircraft.position.z -= (tNow - S[S.length - 1][0]) * (s[3] + 2);
     noseR.spin += (s[3] / DATA.nose.radius) * dt * parseFloat(rate.value) * (playing ? 1 : 0);
-    const engaged = s[1] >= 1 && s[1] <= 3;
-    noseR.bar += Math.sign((engaged ? 1 : 0) - noseR.bar) * Math.min(Math.abs((engaged ? 1 : 0) - noseR.bar), dt * parseFloat(rate.value) / 0.6);
-    poseNose(noseR, s[6], noseR.bar);
-    let sh = s[12];
+    const engaged = s[1] >= 1 && s[1] <= 3, seated = engaged && (s.length < 15 || s[14] >= 0.5 || s[1] >= 2);
+    noseR.bar += Math.sign((seated ? 1 : 0) - noseR.bar) * Math.min(Math.abs((seated ? 1 : 0) - noseR.bar), dt * parseFloat(rate.value) / 0.6);
+    poseNose(noseR, s[6], noseR.bar, pd);
+    // 梭车锁到弹射杆挂头（游戏里锁到画面上的挂头，同式）：挂点行程 + 挂头前伸随俯仰 / 偏航的变化
+    let sh = engaged ? s[12] + lbTipAhead(pd) * Math.cos((s[13] || 0) * Math.PI / 180) - DATA.nose.lb.tip0 : s[12];
     if (!isNaN(relT) && tNow >= relT) sh = Math.max(0, relS - 4 * Math.max(0, tNow - relT - 0.1));
     shuttleR.position.set(0, 0.5, START_Z - sh - REACH);
     const kn = s[3] * 1.944;
-    hud.innerHTML = `<b>${PHASE_ZH[ph] || ph}</b>  t ${s[0].toFixed(2)} s<br>行程 ${s[2].toFixed(1)} / ${(rep.track - 3).toFixed(0)} m<br>速度 ${s[3].toFixed(1)} m/s（${kn.toFixed(0)} 节）<br>拖曳 ${s[4].toFixed(2)} g　横偏 ${(s[5] * 100).toFixed(1)} cm`;
+    const align = ph === "HOOKED" ? (seated ? " · 弹射杆坐稳" : " · 导向对正中") : "";
+    hud.innerHTML = `<b>${PHASE_ZH[ph] || ph}${align}</b>  t ${s[0].toFixed(2)} s<br>行程 ${s[2].toFixed(1)} / ${(rep.track - 3).toFixed(0)} m<br>速度 ${s[3].toFixed(1)} m/s（${kn.toFixed(0)} 节）<br>拖曳 ${s[4].toFixed(2)} g　挂头横偏 ${(s[5] * 100).toFixed(1)} cm　偏航 ${(s[13] || 0).toFixed(1)}°`;
     document.getElementById("readout").innerHTML =
       `<tr><td>飞机质量</td><td>${(rep.mass / 1000).toFixed(0)} t</td></tr><tr><td>设定末速</td><td>${rep.vEnd} m/s</td></tr>` +
       `<tr><td>轨道 / 行程</td><td>${rep.track} / ${rep.track - 3} m</td></tr><tr><td>前轮压缩</td><td>${(s[6] * 100).toFixed(0)} cm</td></tr>` +

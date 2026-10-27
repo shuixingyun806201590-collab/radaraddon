@@ -51,6 +51,7 @@ public final class HudGearClient {
 
 	public static String catapultLabel(int state) {
 		if (state == WheelBlockEntityBase.CAT_ZONE) return "HOOK";
+		if (state == WheelBlockEntityBase.CAT_ALIGN) return (System.currentTimeMillis() / 400L) % 2L == 0L ? "ALGN" : "....";  // 对正 / 落杆中
 		if (state == WheelBlockEntityBase.CAT_HOOKED) return "LNCH";
 		return (System.currentTimeMillis() / 250L) % 2L == 0L ? "CAT" : ">>>";
 	}

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """EM-1 电磁弹射器：资源 / 注册 / 渲染 / 通道 / 语言的静态契约（不进游戏）。
 
-- art/emals/build.py --check：模型、贴图、方块状态、掉落表与仓库逐字节一致，几何校验（梭车在槽里、夹爪罩住弹射杆挂头）无错；
-- 数值同源：梭车前伸（Java ↔ build.py）、弹射杆臂长 / 铰点下沉（LandingGearPose ↔ geometry.py）、物理杆长与模型夹角一致；
+- art/emals/build.py --check：模型、贴图、方块状态、掉落表与仓库逐字节一致，几何校验（梭车在槽里、推块紧贴挂头后面、
+  对正包络 × 弹射杆放下全过程 OBB 不穿模）无错；
+- 数值同源：梭车前伸、对正包络、挂钩最靠后（Java ↔ build.py）、弹射杆尺寸 / 落座高度（LandingGearPose ↔ geometry.py）、
+  物理杆长与模型夹角一致；
+- R2（用户 10-27"弹射杆和梭车穿模、怎么保证对准"）：挂上后前轮转向锁中；弹射杆坐稳（挂头对正）才放下、才能发令（ALIGN）；
+  弹射杆放下角按机体相对甲板俯仰修正；梭车画面锁到被挂前起落架画面上的挂头；
 - R1（用户 10-27）：没有储能飞轮（注册 / 资源 / 代码都清掉）；弹射器本体在轨道起点段（只有起点段带方块实体）；
   控制台绑定（绝对坐标 + 相对偏移、只读已加载格子、距离上限）与界面；独立通道 radaraddon:catapult；HUD 挂钩 / 弹射 / 换档 / 脱钩；
 - 前起落架 geo 里有 launch_bar 骨骼（父 steer）；主通道码 12 "CAT" 仍在（协议 371）；
@@ -54,8 +58,13 @@ def main():
     tuning = src("vehicle/catapult/CatapultTuning.java")
     pose = src("vehicle/wheel/LandingGearPose.java")
     check(abs(const(tuning, "SHUTTLE_REACH") - B.SHUTTLE_REACH_M) < 1e-9, "梭车前伸：CatapultTuning.SHUTTLE_REACH == build.py")
-    check(abs(const(pose, "LAUNCH_BAR_LEN") - LG.LB_LEN) < 1e-9 and abs(const(pose, "LAUNCH_BAR_DROP") - LG.LB_DROP) < 1e-9,
-          "弹射杆臂长 / 铰点下沉：LandingGearPose == geometry.py")
+    check(all(abs(const(pose, j) - v) < 1e-9 for j, v in (("LAUNCH_BAR_LEN", LG.LB_LEN), ("LAUNCH_BAR_DROP", LG.LB_DROP),
+                                                           ("LAUNCH_BAR_ZC", LG.LB_ZC), ("LAUNCH_BAR_HEAD", LG.LB_HEAD),
+                                                           ("LAUNCH_BAR_SEAT", LG.LB_SEAT))),
+          "弹射杆臂长 / 铰点下沉 / 铰点前移 / 挂头半厚 / 落座高度：LandingGearPose == geometry.py")
+    check(abs(const(tuning, "ALIGN_LATERAL") - B.ALIGN_LATERAL_M) < 1e-9 and abs(const(tuning, "ALIGN_YAW_DEG") - B.ALIGN_YAW_DEG) < 1e-9
+          and abs(const(tuning, "HOOK_BEHIND") - B.HOOK_BEHIND_M) < 1e-9 and abs(const(tuning, "SEAT_SECONDS") - LG.LB_SECONDS) < 1e-9,
+          "对正包络 / 挂钩最靠后 / 落座用时：CatapultTuning == build.py / geometry.py（梭车不穿模就是在这个包络里核对的）")
     phys = math.degrees(math.asin(LG.KINDS["nose"]["radius"] / const(tuning, "LAUNCH_BAR_LENGTH")))
     vis = math.degrees(LG.LB_DEPLOY) - 90.0
     check(abs(phys - vis) < 1.5, f"物理弹射杆夹角 {phys:.1f}° 与模型放下夹角 {vis:.1f}° 一致（≤ 1.5°）")
@@ -109,7 +118,20 @@ def main():
     geo = json.loads((RES / "assets/radaraddon/geo/landing_gear_nose.geo.json").read_text(encoding="utf-8"))
     bones = {b["name"]: b for b in geo["minecraft:geometry"][0]["bones"]}
     check("launch_bar" in bones and bones["launch_bar"].get("parent") == "steer", "前起落架 geo：launch_bar 骨骼（父 steer）")
-    check('rotX(model, "launch_bar", LandingGearPose.launchBarRotX(' in src("client/LandingGearRenderer.java"), "渲染器驱动 launch_bar")
+    lgr = src("client/LandingGearRenderer.java")
+    check('rotX(model, "launch_bar", LandingGearPose.launchBarRotX(' in lgr and "be.renderBarPitch()" in lgr,
+          "渲染器驱动 launch_bar，放下角按机体相对甲板俯仰修正")
+    wbe = src("vehicle/wheel/WheelBlockEntityBase.java")
+    check("held.engaged()) steerCmd = 0.0" in wbe and "new WheelCommand(controls.brake(), steerCmd," in wbe,
+          "R2：前轮挂上弹射器后转向锁中")
+    check("boolean bar = engaged && link.seated();" in wbe and "CAT_ALIGN" in wbe and '"CatDeck"' in wbe,
+          "R2：弹射杆挂头对正坐进梭车才放下；HUD 有对正中状态；同步甲板船给画面算俯仰")
+    shot = strip(src("vehicle/catapult/CatapultShot.java"))
+    check('"ALIGN"' in shot and "seatReady()" in shot and "tipShip()" in shot, "R2：横向导向量弹射杆挂头；没坐稳发令拒绝 ALIGN")
+    brain_r2 = src("vehicle/catapult/EmalsTrackBlockEntity.java")
+    check("lockedS(partial)" in brain_r2 and "VsPhysics.pointToWorld(air, axle, true)" in brain_r2
+          and "LandingGearPose.launchBarTipAhead(pitchDown)" in brain_r2 and '"HookedNose"' in brain_r2,
+          "R2：梭车画面锁到被挂前起落架画面上的挂头（VS 渲染变换）")
 
     pkt = src("network/SetAirborneModePacket.java")
     check('case "CAT" -> 12;' in pkt and 'case 12 -> "CAT";' in pkt and "CatapultHud.fire(sender, radar)" in pkt, "HUD 弹射键：码 12 双向 + 服务端处理")
@@ -119,8 +141,8 @@ def main():
 
     java = "\n".join(p.read_text(encoding="utf-8") for p in sorted((J / "vehicle/catapult").glob("*.java")))
     keys = set(re.findall(r'"(radaraddon\.emals\.[a-z_.]+[a-z_])"', java))
-    keys |= {f"radaraddon.emals.refused.{r}" for r in ("mass", "stroke", "accel", "force")}
-    keys |= {f"radaraddon.emals.reason.{r}" for r in ("ok", "mass", "stroke", "accel", "force")}
+    keys |= {f"radaraddon.emals.refused.{r}" for r in ("mass", "stroke", "accel", "force", "align")}
+    keys |= {f"radaraddon.emals.reason.{r}" for r in ("ok", "mass", "stroke", "accel", "force", "align")}
     keys |= {f"radaraddon.emals.event.{e}" for e in ("abort_lateral", "abort_airborne", "abort_deck", "holdback_slip", "unhook_stale")}
     keys |= {f"radaraddon.emals.phase.{p}" for p in ("ready", "hooked", "tension", "stroke", "retract")}
     keys |= {f"block.radaraddon.{b}" for b in ("emals_track", "emals_controller")} | {"key.radaraddon.hud_catapult"}

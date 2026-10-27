@@ -49,7 +49,9 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 		posY(model, "actuator_rod", p.actuatorRodPosY);
 		door(model, "door_l", p.doorAngle);
 		door(model, "door_r", p.doorAngle);
-		rotX(model, "launch_bar", LandingGearPose.launchBarRotX(be.renderLaunchBar(partialTick)));  // EM-1：只有前起落架有这根骨骼
+		// EM-1：只有前起落架有这根骨骼；放下角按机体相对甲板俯仰修正（R2：挂头一直坐在梭车推块前、甲板上方）
+		double bar = be.renderLaunchBar(partialTick);
+		rotX(model, "launch_bar", LandingGearPose.launchBarRotX(bar, bar > 0 ? be.renderBarPitch() : 0.0));
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
 				packedLight, packedOverlay, red, green, blue, alpha);
 	}

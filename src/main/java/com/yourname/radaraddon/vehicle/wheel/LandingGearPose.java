@@ -28,12 +28,13 @@ public final class LandingGearPose {
 	/** 串列双轮：缩短在折叠的前 60% 里做完（先缩后折，转向架不向前多甩出短舱）。 */
 	public static final double TANDEM_SHRINK_LEAD = 0.6;
 	/**
-	 * EM-1 弹射杆（前起落架骨骼 {@code launch_bar}）：臂长 / 铰点在轮轴下多少 px；放下转角 = 90° + asin((轮半径 − 铰点下沉) / 臂长)，
-	 * 臂端正好落到静载时的地面（梭车）。与 art/landing_gear/geometry.py 的 LB_LEN / LB_DROP / LB_DEPLOY 一致。
+	 * EM-1 弹射杆（前起落架骨骼 {@code launch_bar}）：臂长 / 铰点在轮轴下多少 px / 铰点在轮轴前多少 px（取负 = 模型 −Z）/
+	 * 臂端外伸挂头的半厚 / 放下后挂头最低棱离甲板 px。与 art/landing_gear/geometry.py 的 LB_LEN / LB_DROP / LB_ZC / LB_HEAD / LB_SEAT 一致。
 	 */
-	public static final double LAUNCH_BAR_LEN = 7.0, LAUNCH_BAR_DROP = 1.5;
-	public static final double LAUNCH_BAR_DEPLOY = Math.PI / 2
-			+ Math.asin((WheelKind.NOSE_GEAR.radius * PX - LAUNCH_BAR_DROP) / LAUNCH_BAR_LEN);
+	public static final double LAUNCH_BAR_LEN = 7.0, LAUNCH_BAR_DROP = 1.0, LAUNCH_BAR_ZC = -3.0;
+	public static final double LAUNCH_BAR_HEAD = 0.6, LAUNCH_BAR_SEAT = 0.1;
+	/** 机体与甲板平行时的放下转角（geometry.py LB_DEPLOY）。 */
+	public static final double LAUNCH_BAR_DEPLOY = launchBarSeated(0.0);
 
 	public final double legRotX, twistRotY, extScaleY, lowerPosY, bogieRotX, pistonPosY, steerRotY, wheelRotX, doorAngle;
 	public final double linkUpperRotX, linkLowerRotX, actuatorRotX, actuatorRodPosY;
@@ -95,9 +96,33 @@ public final class LandingGearPose {
 						|| kind == WheelKind.POD_GEAR) ? Math.toRadians(95.0) : 0.0;
 	}
 
-	/** 弹射杆骨骼绕 X 转角 rad（bar 0 收起朝上 .. 1 放下挂梭车）。 */
+	/** 弹射杆骨骼绕 X 转角 rad（bar 0 收起朝上 .. 1 放下挂梭车；机体与甲板平行）。 */
 	public static double launchBarRotX(double bar) {
-		return -LAUNCH_BAR_DEPLOY * ease(bar);
+		return launchBarRotX(bar, 0.0);
+	}
+
+	/** 同上，放下角按机体相对甲板的低头角 rad 修正（挂头一直坐在梭车前、甲板上方 {@link #LAUNCH_BAR_SEAT}）。 */
+	public static double launchBarRotX(double bar, double pitchDown) {
+		return -launchBarSeated(pitchDown) * ease(bar);
+	}
+
+	/**
+	 * 真实弹射杆是铰在前起落架上的，挂头由梭车托着：机体相对甲板俯仰时杆子自己转。前轮压在甲板上 → 轮轴离甲板恒为轮半径；
+	 * 铰点 (轮轴前 −ZC, 轮轴下 DROP) 随机体转 pitchDown（低头为正，rad）；求挂头最低棱（杆端下沿）正好在甲板上方 SEAT 的
+	 * 放下角（相对机体）。geometry.py {@code lb_seated} 同式。
+	 */
+	public static double launchBarSeated(double pitchDown) {
+		double r = WheelKind.NOSE_GEAR.radius * PX, fwd = -LAUNCH_BAR_ZC;
+		double pivotH = r - LAUNCH_BAR_DROP * Math.cos(pitchDown) - fwd * Math.sin(pitchDown);
+		double c = (LAUNCH_BAR_SEAT - pivotH) / Math.hypot(LAUNCH_BAR_LEN, LAUNCH_BAR_HEAD);
+		return Math.acos(Math.max(-1.0, Math.min(1.0, c))) - Math.atan2(LAUNCH_BAR_HEAD, LAUNCH_BAR_LEN) - pitchDown;
+	}
+
+	/** 放下坐稳时挂头中心在轮轴前多少 m（沿甲板量；梭车画面按它锁到挂头后面）。 */
+	public static double launchBarTipAhead(double pitchDown) {
+		double fwd = -LAUNCH_BAR_ZC, a = LAUNCH_BAR_LEN - 0.3;  // 挂头沿杆占末端 0.6 px，取中心
+		double phiDeck = launchBarSeated(pitchDown) + pitchDown;
+		return (fwd * Math.cos(pitchDown) - LAUNCH_BAR_DROP * Math.sin(pitchDown) + a * Math.sin(phiDeck)) / PX;
 	}
 
 	public static double ease(double t) {

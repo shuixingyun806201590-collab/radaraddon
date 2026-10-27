@@ -4,7 +4,10 @@ import com.simibubi.create.content.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vehicle.wheel.LandingGearPose;
+import com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
+import com.yourname.radaraddon.vehicle.wheel.WheelKind;
 import com.yourname.radaraddon.vehicle.wheel.WheelVec;
 import com.yourname.radaraddon.vs2.CatapultHookCandidate;
 import com.yourname.radaraddon.vs2.CatapultHookIndex;
@@ -66,12 +69,17 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 	private float shuttleS, shuttleV, accel;
 	private int trackLen;
 	private long deckShip;
+	/** 挂着的前起落架方块（飞机船坞坐标 BlockPos.asLong，0 = 没挂）：客户端梭车画面锁到它的弹射杆挂头。 */
+	private long hookedNose;
 	private float hookedMassT;
 	private String preReason = "";
 	private float preFeasible = Float.NaN;
 	private float lastRelease = Float.NaN, lastPeakG, lastP2m, lastEnergyMJ;
-	// ---- 客户端外推 ----
+	// ---- 客户端外推 / 梭车画面（只在渲染线程用） ----
 	private int ticksSinceSync;
+	private double shownS, shownV;
+	private long shownNanos;
+	private boolean lockLive;
 
 	public EmalsTrackBlockEntity(BlockPos pos, BlockState state) {
 		super(RadarAddonMod.EMALS_TRACK_BE.get(), pos, state);
@@ -144,7 +152,7 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		}
 		if (l.consumeFireRequest()) fire(l);
 		if (l.engaged()) VsPhysics.wakeById(l.aircraftId());
-		if (l.phase() == CatapultPhase.HOOKED && gt % 10 == 0) previewPreflight(l);
+		if (l.phase() == CatapultPhase.HOOKED && gt % 5 == 0) previewPreflight(l);
 		sync(gt);
 	}
 
@@ -224,7 +232,7 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 			return;
 		}
 		CatapultHookCandidate c = zone.get(pick);
-		if (!l.tryHook(c.aircraftId(), c.noseKey(), zoneAir.get(pick), deck, c.hookShip(), now)) return;
+		if (!l.tryHook(c.aircraftId(), c.noseKey(), zoneAir.get(pick), deck, c.hookShip(), c.forwardShip(), now)) return;
 		if (!CatapultLinks.attach(c.aircraftId(), l)) {
 			l.unhook();
 			return;
@@ -247,6 +255,10 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		if (p.ok()) {
 			inShot = true;
 			notifyNear(Component.translatable("radaraddon.emals.fire", fmt(endSpeed()), fmt(p.requiredJ() / 1e6), fmt(p.accel() / CatapultTuning.G)));
+		} else if ("ALIGN".equals(p.reason())) {
+			// R2：弹射杆挂头还没对正 / 还在落座：报出偏多少（导向会继续拉，坐稳后再发令）
+			notifyNear(Component.translatable("radaraddon.emals.refused.align", fmt(Math.abs(l.lateral()) * 100.0), fmt(Math.abs(l.yawDeg())),
+					fmt(CatapultTuning.ALIGN_LATERAL * 100.0), fmt(CatapultTuning.ALIGN_YAW_DEG)));
 		} else {
 			notifyNear(Component.translatable("radaraddon.emals.refused." + p.reason().toLowerCase(Locale.ROOT), fmt(p.feasibleSpeed())));
 		}
@@ -271,7 +283,9 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		CatapultStatus s = l.status();
 		CatapultPreflight p = CatapultPreflight.check(s.mass(), 0.0, endSpeed(), l.stroke());
 		hookedMassT = (float) (s.mass() / 1000.0);
-		preReason = p.reason();
+		String reason = p.ok() && !l.seatReady() ? "ALIGN" : p.reason();
+		if (!reason.equals(preReason)) lastPhaseSent = -1;  // 对正 → 可弹射：马上同步给护目镜 / 控制台
+		preReason = reason;
 		preFeasible = (float) p.feasibleSpeed();
 	}
 
@@ -322,7 +336,9 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		// 张紧 / 行程每 tick 同步（≤ 3 s）；回位是匀速，客户端外推，半秒校一次
 		boolean moving = s != null && (s.phase() == CatapultPhase.TENSION || s.phase() == CatapultPhase.STROKE
 				|| (s.phase() == CatapultPhase.RETRACT && gt % 10 == 0));
-		if (!moving && ph == lastPhaseSent && ++heartbeat < HEARTBEAT_TICKS) return;
+		long nose = l != null && l.engaged() ? l.noseKey() : 0L;
+		if (!moving && ph == lastPhaseSent && nose == hookedNose && ++heartbeat < HEARTBEAT_TICKS) return;
+		hookedNose = nose;
 		heartbeat = 0;
 		lastPhaseSent = ph;
 		phaseOrd = ph;
@@ -344,6 +360,7 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		tag.putFloat("Accel", accel);
 		tag.putInt("TrackLen", trackLen);
 		tag.putLong("DeckShip", deckShip);
+		tag.putLong("HookedNose", hookedNose);
 		tag.putFloat("HookedMassT", hookedMassT);
 		tag.putString("PreReason", preReason);
 		tag.putFloat("PreFeasible", preFeasible);
@@ -367,6 +384,7 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		trackLen = tag.getInt("TrackLen");
 		if (oldLen != trackLen) invalidateRenderBoundingBox();
 		deckShip = tag.getLong("DeckShip");
+		hookedNose = tag.getLong("HookedNose");
 		hookedMassT = tag.getFloat("HookedMassT");
 		preReason = tag.getString("PreReason");
 		preFeasible = tag.getFloat("PreFeasible");
@@ -406,8 +424,83 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 
 	public float lastEnergyMJ() { return lastEnergyMJ; }
 
-	/** 渲染用：梭车（挂点）离起点 m（按同步值外推：行程中按 v + a·t，回位按回位速度）。 */
+	/**
+	 * 渲染用（R2）：梭车（挂点）离起点 m。挂上后（含张紧、行程）锁到被挂前起落架<b>画面上</b>的弹射杆挂头（{@link #lockedS}），
+	 * 跟飞机用同一套 VS 渲染变换，所以服务端 / 客户端插值差多少都不会让梭车跑到挂头前面或后面；刚挂上时梭车以
+	 * {@link #ADVANCE_SPEED} 迎上去。锁结束（脱钩）后从最后的位置和速度刹停、再以回位速度退回起点——飞机继续向前，
+	 * 挂头自己脱出推块。读不到飞机画面时退回同步值外推。
+	 */
 	public double renderShuttleS(float partial) {
+		long now = System.nanoTime();
+		double dt = shownNanos == 0L ? 0.0 : Math.min(0.25, (now - shownNanos) * 1e-9);
+		shownNanos = now;
+		CatapultPhase ph = phase();
+		boolean engaged = ph == CatapultPhase.HOOKED || ph == CatapultPhase.TENSION || ph == CatapultPhase.STROKE;
+		double locked = engaged ? lockedS(partial) : Double.NaN;
+		if (Double.isFinite(locked)) {
+			if (!lockLive && ph == CatapultPhase.HOOKED && Math.abs(locked - shownS) > ADVANCE_SPEED * Math.max(dt, 1e-3)) {
+				shownS += Math.copySign(ADVANCE_SPEED * dt, locked - shownS);  // 梭车迎向弹射杆
+				shownV = 0;
+			} else {
+				if (dt > 1e-4) shownV = (locked - shownS) / dt;
+				shownS = locked;
+				lockLive = true;
+			}
+		} else if (!engaged && (lockLive || shownV > 0 || shownS > 0)) {
+			lockLive = false;
+			if (shownV > 0) {
+				shownV = Math.max(0.0, shownV - CatapultTuning.SHUTTLE_BRAKE_DECEL * dt);
+				shownS += shownV * dt;
+			} else {
+				shownS = Math.max(0.0, shownS - CatapultTuning.RETRACT_SPEED * dt);
+			}
+		} else {
+			lockLive = false;
+			shownS = syncedShuttleS(partial);
+			shownV = ph == CatapultPhase.STROKE ? shuttleV : 0.0;
+		}
+		return CatapultTuning.clamp(shownS, -CatapultTuning.HOOK_BEHIND, Math.max(0, trackLen - 1.0 - CatapultTuning.SHUTTLE_REACH));
+	}
+
+	/** 刚挂上时梭车迎向弹射杆的速度 m/s（只影响画面）。 */
+	private static final double ADVANCE_SPEED = 2.0;
+
+	/**
+	 * 被挂前起落架画面上的弹射杆挂头离起点多远，再减去静载挂头前伸 = 梭车该放的"挂点"行程 m（渲染器再加 {@link CatapultTuning#SHUTTLE_REACH}）。
+	 * 轮轴 = 前起落架挂点下移（行程 + 加长 − 画面压缩）；挂头前伸按机体相对甲板俯仰（{@link LandingGearPose#launchBarTipAhead}），
+	 * 方向按机头在甲板面内的投影。读不到（飞机没加载 / 不是前起落架）返回 NaN。
+	 */
+	private double lockedS(float partial) {
+		if (hookedNose == 0L || level == null) return Double.NaN;
+		BlockPos np = BlockPos.of(hookedNose);
+		if (!(level.getBlockEntity(np) instanceof WheelBlockEntityBase w) || w.kind() != WheelKind.NOSE_GEAR) return Double.NaN;
+		Object air = VsPhysics.shipAt(level, np);
+		if (air == null) return Double.NaN;
+		Direction nf = w.getBlockState().getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
+		WheelKind k = w.kind();
+		Vec3 fwdShip = new Vec3(nf.getStepX(), 0, nf.getStepZ());
+		Vec3 axle = new Vec3(np.getX() + 0.5, np.getY() + k.anchorY, np.getZ() + 0.5).add(fwdShip.scale(k.anchorFwd))
+				.subtract(0, k.travel + w.renderExtension(partial) - w.renderCompression(partial), 0);
+		Vec3 axW = VsPhysics.pointToWorld(air, axle, true), fwW = VsPhysics.directionToWorld(air, fwdShip, true);
+		if (axW == null || fwW == null) return Double.NaN;
+		Object deck = VsPhysics.shipAt(level, worldPosition);
+		Vec3 axL = deck == null ? axW : VsPhysics.pointToLocal(deck, axW, true);
+		Vec3 fwL = deck == null ? fwW : VsPhysics.directionToLocal(deck, fwW, true);
+		if (axL == null || fwL == null || fwL.lengthSqr() < 1e-9) return Double.NaN;
+		fwL = fwL.normalize();
+		Direction f = facing();
+		Vec3 dir = new Vec3(f.getStepX(), 0, f.getStepZ());
+		Vec3 start = new Vec3(worldPosition.getX() + 0.5 - f.getStepX() * 0.5, worldPosition.getY() + 1.0,
+				worldPosition.getZ() + 0.5 - f.getStepZ() * 0.5);
+		Vec3 flat = new Vec3(fwL.x, 0, fwL.z);
+		double pitchDown = -Math.asin(Math.max(-0.5, Math.min(0.5, fwL.y)));
+		double flatAlong = flat.lengthSqr() < 1e-9 ? 1.0 : flat.normalize().dot(dir);
+		double tip = axL.subtract(start).dot(dir) + LandingGearPose.launchBarTipAhead(pitchDown) * flatAlong;
+		return tip - CatapultTuning.LAUNCH_BAR_TIP_AHEAD;
+	}
+
+	/** 同步值外推（读不到飞机画面时）：行程中按 v + a·t，回位按回位速度。 */
+	private double syncedShuttleS(float partial) {
 		double t = (ticksSinceSync + partial) * TICK;
 		double s = shuttleS;
 		CatapultPhase ph = phase();
@@ -418,7 +511,7 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		} else if (ph == CatapultPhase.READY) {
 			s = 0;
 		}
-		return CatapultTuning.clamp(s, 0.0, Math.max(0, trackLen - 1.0 - CatapultTuning.SHUTTLE_REACH));
+		return s;
 	}
 
 	@Override
@@ -438,7 +531,9 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		out.add(Component.translatable("radaraddon.emals.goggle.phase",
 				Component.translatable("radaraddon.emals.phase." + phase().name().toLowerCase(Locale.ROOT))));
 		out.add(Component.translatable("radaraddon.emals.goggle.speed", fmt(endSpeed())));
-		if (phase() == CatapultPhase.HOOKED && hookedMassT > 0 && !preReason.isEmpty()) {
+		if (phase() == CatapultPhase.HOOKED && hookedMassT > 0 && "ALIGN".equals(preReason)) {
+			out.add(Component.translatable("radaraddon.emals.goggle.pre_align", fmt(hookedMassT)));
+		} else if (phase() == CatapultPhase.HOOKED && hookedMassT > 0 && !preReason.isEmpty()) {
 			out.add(Component.translatable("OK".equals(preReason) ? "radaraddon.emals.goggle.pre_ok" : "radaraddon.emals.goggle.pre_bad",
 					fmt(hookedMassT), Component.translatable("radaraddon.emals.reason." + preReason.toLowerCase(Locale.ROOT)),
 					fmt(preFeasible)));

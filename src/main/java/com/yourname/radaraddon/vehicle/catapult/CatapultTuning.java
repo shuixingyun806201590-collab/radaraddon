@@ -27,8 +27,19 @@ public final class CatapultTuning {
 	public static final double KV = 6.0, KI = 6.0, KI_LIMIT = 3.0;
 	/** 牵制杆（RRHB）：把前轮锁在起点的弹簧固有频率 rad/s 与阻尼比；额定释放力 = 机重 × 倍数。 */
 	public static final double HOLDBACK_OMEGA = 8.0, HOLDBACK_ZETA = 1.0, HOLDBACK_RATING_W = 1.5;
-	/** 横向导向（梭车夹住弹射杆）：固有频率与阻尼比；偏出这么多 m 中止。 */
-	public static final double GUIDE_OMEGA = 5.0, GUIDE_ZETA = 1.0, ABORT_LATERAL = 1.0;
+	/** 横向导向（梭车 / 甲板导槽托住弹射杆挂头）：固有频率与阻尼比；挂头偏出这么多 m 中止。 */
+	public static final double GUIDE_OMEGA = 8.0, GUIDE_ZETA = 1.0, ABORT_LATERAL = 1.0;
+	/**
+	 * 弹射杆挂头中心在前轮轮轴前多少 m（静载、机体平行甲板）。横向导向与对正判定量的是这一点（梭车托住的是挂头，不是轮轴）：
+	 * 偏中线挂上后，导向把挂头拉到中线，飞机绕主轮转一点偏航，轮轴留在中线一侧——和真实"弹射杆被导槽拨正"一样。
+	 */
+	public static final double LAUNCH_BAR_TIP_AHEAD = com.yourname.radaraddon.vehicle.wheel.LandingGearPose.launchBarTipAhead(0.0);
+	/**
+	 * R2 对正：挂头离中线 ≤ {@link #ALIGN_LATERAL} m 且机头相对轨道偏航 ≤ {@link #ALIGN_YAW_DEG}° 才算坐进梭车，这时弹射杆才放下；
+	 * 连续对正 {@link #SEAT_SECONDS}（= 弹射杆放下用时）后才允许发令，否则拒绝 "ALIGN"。art/emals/build.py 在这个包络
+	 * （再加俯仰 ±6°）里逐姿态核对弹射杆 / 前起落架不碰梭车推块和甲板。
+	 */
+	public static final double ALIGN_LATERAL = 0.03, ALIGN_YAW_DEG = 6.0, SEAT_SECONDS = 0.6;
 	/**
 	 * 弹射杆长度 m：从前轮挂点斜向下连到甲板槽里的梭车。拖曳力沿杆方向，竖直分量 = 拖曳 × tanθ（sinθ = 挂点高 / 杆长）
 	 * 把前轮压在甲板上，抵消"挂点低于重心"产生的抬头力矩；夹角上限 {@link #LAUNCH_BAR_MAX_DEG}。
@@ -37,12 +48,15 @@ public final class CatapultTuning {
 	public static final double LAUNCH_BAR_LENGTH = 0.6, LAUNCH_BAR_MAX_DEG = 45.0;
 	/** 前轮离开甲板超过这么久 s 中止（弹射杆脱出）。 */
 	public static final double ABORT_AIRBORNE = 0.15;
-	/** 挂钩条件：前轮离起点 ≤ m、离中线 ≤ m、相对甲板速度 ≤ m/s。 */
-	public static final double HOOK_RANGE = 1.5, HOOK_LATERAL = 0.6, HOOK_SPEED = 2.0;
+	/**
+	 * 挂钩条件：前轮轮轴在起点前 ≤ HOOK_RANGE m、起点后 ≤ HOOK_BEHIND m（梭车停在起点段，不能再往后退：再后弹射杆够不着推块）、
+	 * 离中线 ≤ HOOK_LATERAL m、相对甲板速度 ≤ HOOK_SPEED m/s。art/emals/build.py 核对 HOOK_BEHIND 时梭车车架仍在起点段槽里。
+	 */
+	public static final double HOOK_RANGE = 1.5, HOOK_BEHIND = 0.10, HOOK_LATERAL = 0.6, HOOK_SPEED = 2.0;
 	/** 在挂钩区里停够这么久 s 才挂（对正停稳 = 进入弹射位；只是慢慢滑过起点不会被挂住）。 */
 	public static final double HOOK_DWELL_SECONDS = 1.0;
-	/** 梭车中心在前轮轮轴前多少 m（弹射杆放下后挂头落进梭车后部夹爪；只影响画面，art/emals/build.py 核对）。 */
-	public static final double SHUTTLE_REACH = 0.70;
+	/** 梭车中心在前轮轮轴前多少 m（静载正对时；弹射杆挂头落在梭车推块前面；只影响画面，art/emals/build.py 核对）。 */
+	public static final double SHUTTLE_REACH = 0.40;
 	/** 梭车回位速度 m/s；末端制动减速度 m/s²（只影响画面）。 */
 	public static final double RETRACT_SPEED = 4.0, SHUTTLE_BRAKE_DECEL = 900.0;
 	/** 末速档位 m/s；默认档下标。 */
