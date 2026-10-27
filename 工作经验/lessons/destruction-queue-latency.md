@@ -1,25 +1,27 @@
-# 爆炸破坏晚到：存档旧任务、卡住的前任、卡顿预算
+# 爆炸破坏晚到几分钟：调度问题，不是算力问题
 
 - 状态：编译通过、替身测试通过（含旧代码反例）；游戏待验
-- 适用：WeaponDestructionService / DestructionJob（EW-08 F1 到达顺序）；latest.log 10-27 14:02-14:23
-- 检索词：`炸了5分钟才坏` `ticks=` `heldBack` `waits` `Can't keep up` `budgetNanos` `radaraddon_weapon_destruction_v1`
+- 适用：WeaponDestructionService / DestructionJob / AmmoChunkLeases；latest.log 10-27、spark w3zWH1LOrx；卡 BLAST-3
+- 检索词：`炸了5分钟才坏` `ticks=` `heldBack` `rays=128` `OWNER_TTL` `ACTIVE_PER_DIMENSION` `radaraddon_weapon_destruction_v1`
 
 ## 事实
-1. 破坏任务存进 SavedData，重启后接着跑。日志 68 条 `ticks=`（结算时距爆炸的 tick）有 30 条超过 24000，最大 2817670。
-2. 这些旧任务的格子在远处未加载块：每 tick 要 EVENT 区块租约，一直 waits。
-3. F1：重叠区内已开始或更早的任务挡住新任务。旧任务永远等，同一节点的新爆炸就永远排在后面。
-4. 卡顿时 `budgetNanos`=45ms−本 tick 已用，夹到 2..15ms。日志最多落后 34 秒，每 tick 只给 2ms，一轮齐射摊到几分钟。
+1. 旧窗口取队首 8 个；等区块、被 F1 挡的任务转队尾，新爆炸要等整队转完（N/8 tick）。2000 积压时齐射 2514 tick，服务每 tick 只用 0.05 ms。
+2. 租约 40 tick 不续就过期，等区块的任务却要一圈才回来；队列 >320 时区块刚加载就卸载，任务永远完不成，跨存档积压（日志 `ticks=` 到 280 万）。
+3. 转队尾还会打乱同 tick 重叠爆炸的先后：结果≠按到达顺序逐个做。
+4. `heldBack` 每次扫全队列（spark：破坏时间的 58%）；等区块每步重新申请租约，每次 VS 反射。
+5. 积压让每个新爆炸降到 128 射线。
 
-## 修法（BLAST-2）
-- `stale`：爆炸（或殉爆脉冲到期）后 24000 tick 仍排队的非接触任务丢弃。已碎船块照常上报，租约立刻归还，id 记入去重，日志一行 `dropped N blast(s)`。
-- `stalledSince`（瞬态）：步进等待时记首次等待 tick，有进展回 -1。卡住超过 `HOLD_TICKS`=200（10 秒）的旧任务不再挡重叠的新任务。
-- `catchUp`：最早到期任务迟到 ≥100 tick 时，预算至少 2ms×(1+迟到/100)，上限 10ms，不低于原预算。
+## 修法（BLAST-3，不改结果）
+- 队列不转队尾；`enqueue` 记 `seq`，F1 用 32 格网格（随机队列与 `heldBack` 逐个一致）。
+- 等地形区块即停车，不再步进；所有租约每 20 tick 续到任务做完；读档任务最多 16 个同时持租。
+- 本局任务优先，读档任务补空；被挡的挂到持有者上，持有者走了才再看；读档任务挡住本局任务时立即提升。
+- 续租同一租约跳过船坞反射；停车/读档任务不算进降射线的积压。
 
 ## 不要做
-- 不要去掉 F1：10 秒内的等待仍要挡，防止新旧爆炸交错提交同一块。
-- 过期不要只看 `createdTick`：殉爆脉冲的 `notBeforeTick` 可在未来，取两者较大者。
-- 预算不要拉满：卡顿服要留时间给其它系统。
+- 不要丢旧任务、放松 F1、加预算（BLAST-2 这么做过，用户否决：牺牲效果、加卡）。
+- 不要只在步进时续租：一圈比 TTL 长就永远做不完。
+- 不要让读档任务和本局任务公平轮转而不做优先级继承：节点上的旧任务会一直挡新爆炸。
 
 ## 验证
-- `tools/ai/test_weapon_destruction_queue.py`：stale/stalled 两场景在 347a3357 上失败（永远挡住），新代码 52 项通过。
-- 游戏：重启后若存档有旧任务，日志一行 `dropped N blast(s)`；新爆炸几 tick 内落地。
+- `test_weapon_destruction_backlog.py`：latency 37-51 对 2514 tick；exact 等于逐个做；drain 380 tick 对永远；inversion 去掉继承 923 tick。
+- 游戏：新爆炸 `ticks=` 几十到几百、`rays=` 按半径；旧任务后台做完后不再出现。

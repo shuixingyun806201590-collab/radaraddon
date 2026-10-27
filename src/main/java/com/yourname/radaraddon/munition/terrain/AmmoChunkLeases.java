@@ -59,6 +59,15 @@ public final class AmmoChunkLeases {
         if (level == null || owner == null || chunk == null || purpose == null) return false;
         AmmoTerrainProvider.requireThread(level);
         AmmoLeaseDimension dim = LEVELS.computeIfAbsent(level, unused -> new AmmoLeaseDimension());
+        // BLAST-3: renewing a lease that already passed the checks below for at least this radius. The shipyard test (VS reflection,
+        // spark w3zWH1LOrx: 0.11 % of the server thread from waiting blasts alone) only grows with the radius, so its answer stands.
+        AmmoLeaseKey known = new AmmoLeaseKey(chunk.toLong(), purpose);
+        AmmoChunkLease renewing = dim.leases.get(known);
+        if (renewing != null && Math.max(1, ticketRadius) <= renewing.ticketRadius) {
+            renewing.owners.put(owner, level.getGameTime() + OWNER_TTL);
+            dim.byOwner.computeIfAbsent(owner, unused -> new HashSet<>()).add(known);
+            return true;
+        }
         if (Math.abs((long) chunk.x) > 1_875_000 || Math.abs((long) chunk.z) > 1_875_000
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
                 || VS2ReflectionHelper.chunkRegionTouchesShipyard(level, chunk.x, chunk.z, Math.max(purpose.radius, ticketRadius))) {

@@ -32,7 +32,7 @@ import java.util.*;
 public final class WeaponDestructionService extends SavedData {
     private static final Map<ServerLevel,WeaponDestructionService> LIVE=new IdentityHashMap<>();
     private static final String KEY="radaraddon_weapon_destruction_v1";
-    private static final int MAX_VISITS=131072,MAX_COMMITS=2048,ACTIVE_PER_DIMENSION=8;
+    private static final int MAX_VISITS=131072,MAX_COMMITS=2048,ACTIVE_PER_DIMENSION=8,WAKE_LOOKS=64;
     /**
      * Wall-clock share per server tick: what is left of 45 ms in this tick, 2..15 ms (DestructionMath.budgetNanos).
      * A fixed 4 ms spread one bomb's crater over about three seconds. 0 = no tick start seen yet.
@@ -55,6 +55,15 @@ public final class WeaponDestructionService extends SavedData {
     long submitted,finished,duplicates,unknown,applied,absolute,stale,lastNanos,maxNanos,lastVisits,lastCommits,maxDelay;
     private final Map<String,ServerLevel> levelCache=new HashMap<>();
     private CompoundTag foreign;
+    /**
+     * BLAST-3 scheduling (transient): F1 hold index, this tick's runnable jobs of this session (fresh) and from the save (old), held
+     * jobs whose holder left the queue this tick (wake), arrival counter, pick positions, active slots, and jobs from the save holding leases.
+     */
+    private final DestructionHoldIndex hold=new DestructionHoldIndex();
+    private final List<DestructionJob> fresh=new ArrayList<>(),old=new ArrayList<>();
+    private final PriorityQueue<DestructionJob> wake=new PriorityQueue<>((a,b)->Long.compare(a.seq,b.seq));
+    private long nextSeq;
+    private int listed,freshCursor,oldCursor,freshSlots,oldSlots,leasing;
 
     public static WeaponDestructionService get(ServerLevel level){
         return LIVE.computeIfAbsent(level,l->l.getDataStorage().computeIfAbsent(n->load(n,l),WeaponDestructionService::new,KEY));
@@ -71,7 +80,7 @@ public final class WeaponDestructionService extends SavedData {
                 new WarheadDestructionProfile(Math.min(40,Math.max(1,power)),blastRadius,DestructionSchedule.raysForRadius(blastRadius),0));
             var job=new DestructionJob(request,level.getGameTime());
             job.deferredCookoff=new DamageCellRef(level.dimension().location().toString(),ship==null?0:VsPhysics.shipId(ship),localOrigin.asLong());
-            job.notBeforeTick=level.getGameTime()+1L+i*gap;service.jobs.add(job);service.submitted++;service.setDirty();
+            job.notBeforeTick=level.getGameTime()+1L+i*gap;service.enqueue(job);service.submitted++;service.setDirty();
         }
     }
 
@@ -104,7 +113,7 @@ public final class WeaponDestructionService extends SavedData {
             INDEX.remove(job);
             return level.getBlockState(pos).isAir();
         }
-        service.jobs.add(job);service.pendingContacts.put(key,job);service.submitted++;service.setDirty();return true;
+        service.enqueue(job);service.pendingContacts.put(key,job);service.submitted++;service.setDirty();return true;
     }
 
     public boolean submit(ServerLevel level,DestructionRequest request){
@@ -128,13 +137,16 @@ public final class WeaponDestructionService extends SavedData {
         job.secondaryPending=true;job.notBeforeTick=level.getGameTime()+1;
         if(!allowed()||!blocksAllowed){
             refusal(level,request,!allowed()?"CBC damageRestriction forbids explosive block damage":"no-grief / strike-zone protection at the weapon");
-            job.ray=request.profile().rays();jobs.add(job);submitted++;setDirty();return true;
+            job.ray=request.profile().rays();enqueue(job);submitted++;setDirty();return true;
         }
         captureShips(level,job);
         // Every weapon blast submitted here gets the absolute zone (cook-offs and contacts build their jobs elsewhere).
         job.armAbsolute(DestructionMath.absoluteRadius(request.profile().power()));
-        jobs.add(job);submitted++;setDirty();return true;
+        enqueue(job);submitted++;setDirty();return true;
     }
+
+    /** BLAST-3: every job enters the queue here, in arrival order, and is listed in the F1 hold index. */
+    void enqueue(DestructionJob job){job.seq=nextSeq++;jobs.add(job);hold.add(job);listed++;}
 
     private void captureShips(ServerLevel level,DestructionJob job){
         var request=job.request;
@@ -162,6 +174,7 @@ public final class WeaponDestructionService extends SavedData {
             center=VsPhysics.pointToWorld(ship,center,false);if(center==null){unknown++;return false;}
         }
         var old=job.request;job.request=new DestructionRequest(old.id(),old.source(),old.owner(),old.seed(),center,old.direction(),old.profile(),old.incident(),old.snapshot());
+        hold.add(job); // BLAST-3: it now holds overlapping blasts around its real centre
         job.domains.add(DestructionDomain.terrain(level,center));job.deferredCookoff=null;
         if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,job.request,center)))){job.ray=old.profile().rays();return true;}
         job.secondaryPending=true;
@@ -271,8 +284,138 @@ public final class WeaponDestructionService extends SavedData {
     private boolean ready(ServerLevel level,DestructionJob job,long shipId,BlockPos pos){
         if(level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)!=null)return true;
         unknown++;
-        if(shipId==0)AmmoChunkLeases.request(level,job.request.id(),new ChunkPos(pos),LeasePurpose.EVENT);
+        if(shipId==0){
+            // BLAST-3: the job parks on this chunk. One already leasing adds it; one from the save waits for a lease slot.
+            long chunk=ChunkPos.asLong(pos.getX()>>4,pos.getZ()>>4);
+            job.park(level.dimension().location().toString(),chunk);
+            if(!job.leased.isEmpty()||!job.background||leasing<DestructionSchedule.MAX_LEASING_JOBS){
+                if(leaseChunk(level,job,chunk,level.getGameTime())&&job.background)leasing++;
+            }
+        }
         return false;
+    }
+
+    /** EVENT lease on one chunk for this job, renewed with the rest of its leases. True when it is the job's first. */
+    private static boolean leaseChunk(ServerLevel level,DestructionJob job,long chunk,long now){
+        if(!AmmoChunkLeases.request(level,job.request.id(),new ChunkPos(chunk),LeasePurpose.EVENT))return false;
+        boolean first=job.lease(level.dimension().location().toString(),chunk);
+        if(first)job.leaseRenew=now+DestructionSchedule.LEASE_RENEW_TICKS;
+        return first;
+    }
+
+    /** Every chunk the job leases, renewed before AmmoChunkLeases.OWNER_TTL runs out, until the job finishes. */
+    private void renew(ServerLevel root,DestructionJob job,long now){
+        job.leaseRenew=now+DestructionSchedule.LEASE_RENEW_TICKS;
+        for(var entry:job.leased.entrySet()){
+            ServerLevel level=dimension(root,entry.getKey());if(level==null)continue;
+            for(long chunk:entry.getValue())AmmoChunkLeases.request(level,job.request.id(),new ChunkPos(chunk),LeasePurpose.EVENT);
+        }
+    }
+
+    /** Still waiting: its chunk is not loaded. An unknown dimension unparks it (the step waits as it always did). */
+    private boolean stillParked(ServerLevel root,DestructionJob job){
+        ServerLevel level=dimension(root,job.parkedDim);
+        if(level!=null&&level.getChunkSource().getChunkNow(ChunkPos.getX(job.parkedChunk),ChunkPos.getZ(job.parkedChunk))==null)return true;
+        job.unpark();return false;
+    }
+
+    /**
+     * BLAST-3: this tick's runnable jobs, in arrival order, split into this session's (fresh) and the save's (old). Not runnable: due
+     * later, or parked on a chunk that is still not loaded (a step would only renew its lease and wait again; a parked job from the save
+     * is looked at every PARK_POLL ticks, staggered). Every leasing job's leases are renewed here, not only when it is stepped; parked
+     * jobs without one get a lease (from the save: up to MAX_LEASING_JOBS at once, in queue order).
+     */
+    private void plan(ServerLevel level){
+        long now=level.getGameTime();
+        int before=leasing;
+        if(jobs.size()!=listed){
+            // The queue was edited without enqueue (tests do): its order is the arrival order, the hold index is listed again.
+            hold.clear();long i=0;for(var job:jobs){job.seq=i++;hold.add(job);}nextSeq=i;listed=jobs.size();
+        }
+        fresh.clear();old.clear();wake.clear();freshCursor=0;oldCursor=0;freshSlots=0;oldSlots=0;leasing=0;
+        List<DestructionJob> unleased=null;
+        for(var job:jobs){
+            if(!job.leased.isEmpty()){if(job.background)leasing++;if(now>=job.leaseRenew)renew(level,job,now);}
+            if(job.notBeforeTick>now)continue;
+            if(job.parked()){
+                boolean look=!job.background||((now+job.seq)&(DestructionSchedule.PARK_POLL-1))==0;
+                if(!look||stillParked(level,job)){
+                    // From the save, only while last tick left a lease slot (the rest wait their turn).
+                    if(job.leased.isEmpty()&&now>=job.leaseRenew&&(!job.background||before<DestructionSchedule.MAX_LEASING_JOBS)){if(unleased==null)unleased=new ArrayList<>();unleased.add(job);}
+                    continue;
+                }
+            }
+            (job.background?old:fresh).add(job);
+        }
+        if(unleased!=null)for(var job:unleased){
+            if(job.background&&leasing>=DestructionSchedule.MAX_LEASING_JOBS)continue;
+            job.leaseRenew=now+DestructionSchedule.LEASE_RENEW_TICKS; // a refused request is retried at this pace
+            ServerLevel l=dimension(level,job.parkedDim);
+            if(l!=null&&leaseChunk(l,job,job.parkedChunk,now)&&job.background)leasing++;
+        }
+    }
+
+    /**
+     * Fills free slots: this session's jobs in arrival order, then the save's. Each is looked at once a tick; one F1 holds is hung on
+     * its holder and looked at again (wake, in arrival order, at most WAKE_LOOKS per fill) only when that holder leaves the queue: 2197
+     * blasts on one spot cost one pass a tick, not one per settled blast. A job that waited this tick (benched) stays out until the next.
+     */
+    private void refill(ServerLevel level,long now,List<DestructionJob> activeFresh,List<DestructionJob> activeOld,Map<DestructionJob,ServerLevel> owners){
+        int looks=0;
+        while(freshSlots<ACTIVE_PER_DIMENSION){
+            DestructionJob job;
+            if(!wake.isEmpty()&&looks<WAKE_LOOKS){job=wake.poll();looks++;}
+            else if(freshCursor<fresh.size())job=fresh.get(freshCursor++);
+            else break;
+            if(job.running||job.gone||job.benched==now||job.parked())continue;
+            var holder=hold.holder(job,now);
+            if(holder!=null){holder.waiter(job,now);if(holder.background)promote(level,now,holder,activeFresh,owners);continue;}
+            job.running=true;activeFresh.add(job);owners.put(job,level);freshSlots++;
+        }
+        while(oldSlots<ACTIVE_PER_DIMENSION&&oldCursor<old.size()){
+            var job=old.get(oldCursor++);
+            if(job.running||job.gone||job.benched==now||job.parked()||hold.held(job,now))continue;
+            job.running=true;activeOld.add(job);owners.put(job,level);oldSlots++;
+        }
+    }
+
+    /** Its waiters are looked at again (refill): the hold they waited on is gone. */
+    private void left(DestructionJob job,long now){
+        if(job.waitTick==now&&job.waiters!=null)wake.addAll(job.waiters);
+        job.waiters=null;
+    }
+
+    /**
+     * A job of this session waits (F1) on {@code x} from the save: follow x's own holders to the one that can go and run it as urgent
+     * in this session's slots, leasing its chunk past MAX_LEASING_JOBS if it is parked. Without this a stale blast on the node being
+     * fought over ran only when nothing of this session could, and held the new hits on that node as long. Once per job a tick.
+     */
+    private void promote(ServerLevel level,long now,DestructionJob x,List<DestructionJob> activeFresh,Map<DestructionJob,ServerLevel> owners){
+        for(int depth=0;;depth++){
+            if(x.promoted==now)return;
+            x.promoted=now;
+            var next=hold.holder(x,now);
+            if(next==null)break;
+            if(depth==15)return;
+            x=next;
+        }
+        if(!x.background||x.running||x.gone||x.benched==now)return;
+        if(x.parked()){
+            if(x.leased.isEmpty()&&now>=x.leaseRenew){
+                x.leaseRenew=now+DestructionSchedule.LEASE_RENEW_TICKS;
+                ServerLevel l=dimension(level,x.parkedDim);
+                if(l!=null&&leaseChunk(l,x,x.parkedChunk,now))leasing++;
+            }
+            if(stillParked(level,x))return;
+        }
+        x.running=true;x.urgent=true;activeFresh.add(x);owners.put(x,level);freshSlots++;
+    }
+
+    private void retire(ServerLevel level,long now,List<DestructionJob> pool,int index,List<DestructionJob> activeFresh,List<DestructionJob> activeOld,Map<DestructionJob,ServerLevel> owners){
+        var job=pool.remove(index);job.running=false;
+        if(job.urgent||!job.background)freshSlots--;else oldSlots--;
+        job.urgent=false;
+        refill(level,now,activeFresh,activeOld,owners);
     }
 
     boolean filterEvents(ServerLevel root,DestructionJob job){
@@ -389,23 +532,19 @@ public final class WeaponDestructionService extends SavedData {
         if(event.phase!=TickEvent.Phase.END)return;
         long start=System.nanoTime();List<ServerLevel> levels=new ArrayList<>();
         for(ServerLevel level:event.getServer().getAllLevels())if(VsPhysics.isLiveLevel(level)){get(level);levels.add(level);}
-        List<DestructionJob> active=new ArrayList<>();Map<DestructionJob,ServerLevel> owners=new IdentityHashMap<>();
-        long late=0;
-        for(var level:levels){expire(level,get(level),levels);long now=level.getGameTime();
-            for(var job:DestructionJob.dueJobs(get(level).jobs,now,ACTIVE_PER_DIMENSION)){active.add(job);owners.put(job,level);if(!job.contact)late=Math.max(late,now-Math.max(job.createdTick,job.notBeforeTick));}}
-        Set<DestructionJob> blocked=Collections.newSetFromMap(new IdentityHashMap<>());
-        // BLAST-2: a lagging tick leaves the 2 ms floor, which spread one salvo over minutes; a late queue gets more (DestructionSchedule.catchUp).
-        int visits=0,commits=0;long budget=DestructionSchedule.catchUp(DestructionMath.budgetNanos(tickStartNanos==0?-1:start-tickStartNanos),late);
-        while(!active.isEmpty()&&visits<MAX_VISITS&&commits<MAX_COMMITS&&System.nanoTime()-start<budget){
-            int index=Math.floorMod(roundRobin++,active.size());var job=active.get(index);
-            if(blocked.size()>=active.size())break;
-            if(blocked.contains(job))continue;
-            var level=owners.get(job);var service=get(level);
-            if(DestructionJob.heldBack(service.jobs,job,level.getGameTime())){
-                // Do not reselect the same eight followers forever while their predecessor sits ninth.
-                // Rotate only the waiter; event age still governs overlap ordering in heldBack().
-                blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);service.setDirty();continue;
-            }
+        // BLAST-3: per dimension up to ACTIVE_PER_DIMENSION runnable jobs of this session and as many from the save; a slot freed by a
+        // finished or waiting job is filled at once. The save's jobs are stepped only while no job of this session is. The queue keeps
+        // arrival order (nothing rotates to the tail); jobs F1 holds back and jobs parked on unloaded chunks never take a slot.
+        List<DestructionJob> activeFresh=new ArrayList<>(),activeOld=new ArrayList<>();Map<DestructionJob,ServerLevel> owners=new IdentityHashMap<>();
+        for(var level:levels){var service=get(level);service.plan(level);service.refill(level,level.getGameTime(),activeFresh,activeOld,owners);}
+        int visits=0,commits=0;long budget=DestructionMath.budgetNanos(tickStartNanos==0?-1:start-tickStartNanos);
+        while(visits<MAX_VISITS&&commits<MAX_COMMITS&&System.nanoTime()-start<budget){
+            List<DestructionJob> pool=!activeFresh.isEmpty()?activeFresh:activeOld;
+            if(pool.isEmpty())break;
+            int index=Math.floorMod(roundRobin++,pool.size());var job=pool.get(index);
+            var level=owners.get(job);var service=get(level);long now=level.getGameTime();
+            // Picked jobs are not held, and no other picked job can come to hold them this tick; checked again all the same.
+            if(service.hold.held(job,now)){service.retire(level,now,pool,index,activeFresh,activeOld,owners);continue;}
             long waits=job.waits;
             int before=job.commit;
             boolean done;
@@ -413,47 +552,31 @@ public final class WeaponDestructionService extends SavedData {
             catch(Exception t){
                 // One broken job must not stop every other blast this tick. Ship blocks it already broke still count.
                 reportBlocks(level,job);
-                INDEX.drop(job,service.jobs,service.pendingContacts);
+                INDEX.drop(job,service.jobs,service.pendingContacts);service.hold.remove(job);service.listed--;job.gone=true;service.left(job,now);
                 if(!job.contact)service.remember(job.request.id());
                 RadarAddonMod.LOGGER.warn("破坏任务失败 id="+job.request.id(),t);
                 for(var l:levels)AmmoChunkLeases.release(l,job.request.id(),LeasePurpose.EVENT);
-                service.setDirty();active.remove(index);blocked.remove(job);continue;
+                service.setDirty();service.retire(level,now,pool,index,activeFresh,activeOld,owners);continue;
             }
             visits++;if(job.commit>before)commits++;
             if(job.bfFire){job.bfFire=false;BackfaceEffect.fire(level,job);}
-            service.setDirty();if(job.waits>waits){if(job.stalledSince<0)job.stalledSince=level.getGameTime();blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);}
-            else job.stalledSince=-1;
+            service.setDirty();
             if(done){
                 if(!job.contact)trace(level,job);
                 reportBlocks(level,job);
                 INDEX.remove(job);
-                service.jobs.remove(job);service.finished++;
+                service.jobs.remove(job);service.hold.remove(job);service.listed--;service.finished++;job.gone=true;service.left(job,now);
                 // Contact ids are random and never deduplicated; keeping them would evict terminal/nuke ids.
                 if(job.contact)service.pendingContacts.values().remove(job);else service.remember(job.request.id());
                 service.maxDelay=Math.max(service.maxDelay,level.getGameTime()-job.createdTick);
                 for(var l:levels)AmmoChunkLeases.release(l,job.request.id(),LeasePurpose.EVENT);
-                active.remove(index);blocked.remove(job);
-            }
+                service.retire(level,now,pool,index,activeFresh,activeOld,owners);
+            }else if(job.waits>waits){job.benched=now;service.retire(level,now,pool,index,activeFresh,activeOld,owners);} // next tick (on an unloaded terrain chunk it parks)
         }
+        for(var job:activeFresh){job.running=false;job.urgent=false;}
+        for(var job:activeOld)job.running=false;
         long elapsed=System.nanoTime()-start;
         for(var level:levels){var service=get(level);service.lastNanos=elapsed;service.maxNanos=Math.max(service.maxNanos,elapsed);service.lastVisits=visits;service.lastCommits=commits;if(visits>0){service.timings[service.timingCursor++%512]=elapsed;service.timingCount=Math.min(512,service.timingCount+1);}}
-    }
-
-    /**
-     * BLAST-2: blasts still queued STALE_TICKS after they went off are dropped (one line per batch). Contact jobs (fire, CIWS) are small
-     * and never stale this way. Ship blocks a dropped job already broke are still reported; its chunk leases go back at once.
-     */
-    private static void expire(ServerLevel level,WeaponDestructionService service,List<ServerLevel> levels){
-        long now=level.getGameTime();int n=0;long oldest=0;
-        for(var it=service.jobs.iterator();it.hasNext();){
-            var job=it.next();if(job.contact||!DestructionSchedule.stale(now,Math.max(job.createdTick,job.notBeforeTick)))continue;
-            it.remove();reportBlocks(level,job);INDEX.remove(job);service.remember(job.request.id());
-            for(var l:levels)AmmoChunkLeases.release(l,job.request.id(),LeasePurpose.EVENT);
-            n++;oldest=Math.max(oldest,now-job.createdTick);
-        }
-        if(n==0)return;
-        service.setDirty();
-        RadarAddonMod.LOGGER.info(String.format(Locale.ROOT,"[weapon-destruction] dropped %d blast(s) still queued over %d ticks after they went off (oldest %d ticks)",n,DestructionSchedule.STALE_TICKS,oldest));
     }
 
     /** One line when a blast reached a ship or broke nothing it dosed; see DestructionTrace. */
@@ -551,7 +674,7 @@ public final class WeaponDestructionService extends SavedData {
         }
         var service=new WeaponDestructionService();
         for(Tag a:n.getList("jobs",Tag.TAG_COMPOUND)){
-            var job=DestructionJob.load((CompoundTag)a,level);service.jobs.add(job);
+            var job=DestructionJob.load((CompoundTag)a,level);job.background=true;service.enqueue(job);
             var key=job.contactKey();if(key!=null)service.pendingContacts.put(key,job);
         }
         if(schema==1){

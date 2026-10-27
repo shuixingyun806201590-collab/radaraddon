@@ -94,6 +94,13 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                         'release all");\n'
                         ' check(AmmoChunkLeases.eventTicketRadius(96)==6,"blast 96 is one ticket of radius 6");\n'
                         ' ServerLevel idx=new ServerLevel();UUID ownerA=UUID.randomUUID(),ownerB=UUID.randomUUID();for(int i=0;i<80;i++)AmmoChunkLeases.request(idx,ownerB,new ChunkPos(i,2),LeasePurpose.COLLISION);AmmoChunkLeases.request(idx,ownerA,new ChunkPos(0,0),LeasePurpose.EVENT);AmmoChunkLeases.release(idx,ownerA,LeasePurpose.COLLISION);check(AmmoChunkLeases.lastRetainWalks()==0,"collision release skips owners without collision keys");AmmoChunkLeases.request(idx,ownerA,new ChunkPos(3,3),LeasePurpose.COLLISION);AmmoChunkLeases.release(idx,ownerA,LeasePurpose.COLLISION);check(AmmoChunkLeases.lastRetainWalks()<=2,"indexed collision release walks owner keys not the table");AmmoChunkLeases.clear(idx);\n'
+                        ' ServerLevel renew=new ServerLevel();UUID job=UUID.randomUUID();com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyardCalls=0;'
+                        'check(AmmoChunkLeases.request(renew,job,new ChunkPos(5,5),LeasePurpose.EVENT)&&com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyardCalls==1,"BLAST-3: a new lease runs the shipyard check");'
+                        'for(int i=0;i<5;i++)AmmoChunkLeases.request(renew,job,new ChunkPos(5,5),LeasePurpose.EVENT);check(com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyardCalls==1,"BLAST-3: renewing the same lease skips the VS shipyard reflection");'
+                        'AmmoChunkLeases.request(renew,UUID.randomUUID(),new ChunkPos(5,5),LeasePurpose.EVENT);check(com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyardCalls==1&&AmmoChunkLeases.pending(renew)==1,"BLAST-3: a second owner joins the checked lease");'
+                        'AmmoChunkLeases.request(renew,job,new ChunkPos(5,5),LeasePurpose.EVENT,4);check(com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyardCalls==2,"BLAST-3: a wider radius is checked again");'
+                        'com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyard=true;check(!AmmoChunkLeases.request(renew,job,new ChunkPos(9,9),LeasePurpose.EVENT),"BLAST-3: a chunk touching the shipyard is still refused");'
+                        'com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyard=false;AmmoChunkLeases.clear(renew);\n'
                         ' AmmoChunkLeases.clearAll();BaseHeightHarness.run();System.out.println("PASS "+cases+" '
                         'terrain/lease assertions; stubbed Minecraft/Forge, not an integration '
                         'test");\n'
@@ -110,7 +117,8 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                                                          'isLiveMinecraftLevel(ServerLevel '
                                                          'l){return true;} public static boolean '
                                                          'chunkRegionTouchesShipyard(ServerLevel '
-                                                         'l,int x,int z,int r){return false;}}',
+                                                         'l,int x,int z,int r){shipyardCalls++;return shipyard;} '
+                                                         'public static int shipyardCalls; public static boolean shipyard;}',
  'com/yourname/radaraddon/vs2/WorldShipRayClip.java': 'package com.yourname.radaraddon.vs2; import '
                                                       'net.minecraft.world.phys.Vec3; import '
                                                       'net.minecraft.server.level.ServerLevel; '
