@@ -9,3 +9,4 @@
 - 10-27 滚出（被 PERF-1 顶掉）：- 10-27 Claude：[SB-02/OBS-06](../tasks/2026-10-27-sb02-obs06-boom-camera.md)音爆100m/s+观战不抽,待验
 - 10-27 滚出（被 EM-1 R4 顶掉）：- 10-27 Claude：[BL-3/MS-1](../tasks/2026-10-27-bl3-ms1-ladder-shipyard.md)登机梯回弹+副本刷物品,待验
 - 10-27 滚出（被 CZ-2/BLAST-2 顶掉）：- 10-27 Claude：[PERF-1](../tasks/2026-10-27-perf1-chunk-index.md)区块全表扫描/c2me toDrop/CBC同步加载,待验
+- 10-27 滚出（被 VW-3 顶掉，同卡续写）：- 10-27 Claude：[VW-2](../tasks/2026-10-27-big-wheel-gear.md)大轮起落架三件套(摇臂/半埋/弹射杆),待审
