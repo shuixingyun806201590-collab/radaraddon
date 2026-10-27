@@ -202,7 +202,7 @@ public final class ObserverController {
     public static void recording() {
         if (ReplayRecorder.isRecording()) { saveRecording(); return; }
         if (!watching || MC.level == null) { tell("请先进入实时观战再开始录像"); return; }
-        tell(ReplayRecorder.start(MC.level) ? "录像开始：记录已同步载具与弹药" : ReplayRecorder.status());
+        tell(ReplayRecorder.start(MC.level) ? "录像开始：再按 Ctrl+R 停止并保存；最长 10 分钟" : ReplayRecorder.status());
     }
     private static void saveRecording() {
         ReplayRecorder.stop().whenComplete((path, error) -> MC.execute(() -> {
@@ -453,7 +453,7 @@ public final class ObserverController {
             g.drawString(MC.font, MC.font.plainSubstrByWidth(s, 194), 11, rowY, c, false); rowY += 12;
         }
         String footer = (page + 1) + "/" + Math.max(1, (targets.size() + 8) / 9)
-                + (ReplayRecorder.isRecording() ? "  ● REC  " + ReplayRecorder.status() : "  Ctrl+L 遮幅 · F1 隐藏界面");
+                + (ReplayRecorder.isRecording() ? "  Ctrl+R 停止并保存 · ● REC  " + ReplayRecorder.status() : "  Ctrl+R 开始录制 · Ctrl+L 遮幅 · F1 隐藏界面");
         g.drawString(MC.font, MC.font.plainSubstrByWidth(footer, w - 20), 10, h - 18, 0xDDDDDD, false);
         munitionPanel(g, w);
         if (waiting > 0) g.drawCenteredString(MC.font, "正在同步目标画面…", w / 2, h / 2, 0xFFFFFF);

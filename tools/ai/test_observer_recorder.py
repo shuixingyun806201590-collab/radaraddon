@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -10,9 +11,13 @@ JAVA_ROOT = ROOT / "src/main/java"
 PKG = JAVA_ROOT / "com/yourname/radaraddon/client/observer/replay"
 
 STUBS = {
+"net/minecraftforge/api/distmarker/Dist.java": "package net.minecraftforge.api.distmarker;public enum Dist{CLIENT,DEDICATED_SERVER}",
+"net/minecraftforge/event/TickEvent.java": "package net.minecraftforge.event;public class TickEvent{public enum Phase{START,END}public static class ClientTickEvent{public final Phase phase;public ClientTickEvent(Phase p){phase=p;}}}",
+"net/minecraftforge/eventbus/api/SubscribeEvent.java": "package net.minecraftforge.eventbus.api;@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) public @interface SubscribeEvent{}",
+"net/minecraftforge/fml/common/Mod.java": "package net.minecraftforge.fml.common;public @interface Mod{@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) public @interface EventBusSubscriber{String modid();net.minecraftforge.api.distmarker.Dist[] value();Bus bus();enum Bus{FORGE,MOD}}}",
 "net/minecraft/world/level/block/entity/BlockEntity.java": "package net.minecraft.world.level.block.entity;public class BlockEntity {}",
 "com/yourname/radaraddon/client/worldmap/WorldMapEngine.java": '''package com.yourname.radaraddon.client.worldmap; public class WorldMapEngine {public static String replayMapKey(net.minecraft.client.Minecraft mc){return "server_测试";}}''',
-"com/yourname/radaraddon/RadarAddonMod.java": '''package com.yourname.radaraddon; public class RadarAddonMod { public static final Log LOGGER=new Log(); public static class Log { public void warn(String s,Throwable t) {} } }''',
+"com/yourname/radaraddon/RadarAddonMod.java": '''package com.yourname.radaraddon; public class RadarAddonMod { public static final String MOD_ID="radaraddon"; public static final Log LOGGER=new Log(); public static class Log { public void warn(String s,Throwable t) {} } }''',
 "net/minecraft/world/phys/Vec3.java": '''package net.minecraft.world.phys;
 public class Vec3 { public final double x,y,z; public Vec3(double a,double b,double c){x=a;y=b;z=c;}
 public Vec3 add(double a,double b,double c){return new Vec3(x+a,y+b,z+c);} public Vec3 subtract(Vec3 p){return new Vec3(x-p.x,y-p.y,z-p.z);}
@@ -42,7 +47,7 @@ public LevelChunk getChunkNow(int x,int z){reads++;return available?chunk:null;}
 }''',
 "net/minecraft/client/Minecraft.java": '''package net.minecraft.client;
 import java.io.File;import java.util.*;import net.minecraft.network.chat.Component;
-public class Minecraft {private static final Minecraft INSTANCE=new Minecraft();public File gameDirectory; public Player player;public final Queue<Runnable> queued=new java.util.concurrent.ConcurrentLinkedQueue<>();
+public class Minecraft {private static final Minecraft INSTANCE=new Minecraft();public File gameDirectory; public Player player;public boolean paused;public boolean isPaused(){return paused;}public final Queue<Runnable> queued=new java.util.concurrent.ConcurrentLinkedQueue<>();
 public static Minecraft getInstance(){return INSTANCE;}public void execute(Runnable r){queued.add(r);}public void drain(){Runnable r;while((r=queued.poll())!=null)r.run();}
 public static class Player{public void displayClientMessage(Component c,boolean b){}}}''',
 "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": '''package com.yourname.radaraddon.vs2;import net.minecraft.client.multiplayer.ClientLevel;public class VS2ReflectionHelper {public static boolean isShipInDimension(Object s,ClientLevel l){return true;}}''',
@@ -65,8 +70,23 @@ public class RecorderProbe {
     static int checks; static final Minecraft mc=Minecraft.getInstance();
     static final List<ObserverTarget> TARGET=List.of(new ObserverTarget(7,"飞机",100,80,200,4,2,8,2));
     static void ok(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
-    static ClientLevel world(Path root,String name){mc.drain();mc.gameDirectory=root.resolve(name).toFile();VsPhysics.SHIPS.clear();return new ClientLevel();}
+    static ClientLevel world(Path root,String name){mc.drain();mc.paused=false;mc.gameDirectory=root.resolve(name).toFile();VsPhysics.SHIPS.clear();return new ClientLevel();}
     static VsPhysics.Ship ship(AABB b){var s=new VsPhysics.Ship(7,b);VsPhysics.SHIPS.add(s);return s;}
+    static final Map<ClientLevel,Long> simulatedTicks=new IdentityHashMap<>();
+    // Existing fixtures use w.time as a schedule; emit the production START/END hooks, not a fake recorder clock.
+    static void sample(ClientLevel w,List<ObserverTarget> targets){
+        long previous=simulatedTicks.getOrDefault(w,w.time-1);
+        for(long t=previous+1;t<=w.time;t++){
+            ReplayRecorder.recordingClock(new net.minecraftforge.event.TickEvent.ClientTickEvent(net.minecraftforge.event.TickEvent.Phase.START));
+            ReplayRecorder.recordingClock(new net.minecraftforge.event.TickEvent.ClientTickEvent(net.minecraftforge.event.TickEvent.Phase.END));
+        }
+        simulatedTicks.put(w,w.time);ReplayRecorder.captureTick(w,targets);
+    }
+    static void actualTick(ClientLevel w,List<ObserverTarget> targets){
+        ReplayRecorder.recordingClock(new net.minecraftforge.event.TickEvent.ClientTickEvent(net.minecraftforge.event.TickEvent.Phase.START));
+        ReplayRecorder.recordingClock(new net.minecraftforge.event.TickEvent.ClientTickEvent(net.minecraftforge.event.TickEvent.Phase.END));
+        ReplayRecorder.captureTick(w,targets);
+    }
     static ReplayClip finish()throws Exception{Path file=ReplayRecorder.stop().get(5,TimeUnit.SECONDS);mc.drain();return ReplayIO.read(file);}
     public static class Painted extends net.minecraft.world.level.block.entity.BlockEntity { public Storage getMaterialItemStorage(){return new Storage();}public String saveWithFullMetadata(){throw new AssertionError("must not serialize inventory secret");} }
     public static class Storage { public Map<String,net.minecraft.world.level.block.state.BlockState> getMaterialMap(){return Map.of("upper",new net.minecraft.world.level.block.state.BlockState(false),"lower",new net.minecraft.world.level.block.state.BlockState(false));} }
@@ -78,9 +98,9 @@ public class RecorderProbe {
         ok(empty.scopeNote().contains("Projectile")&&empty.scopeNote().contains("不含"),"persisted limited recording scope");
 
         w=world(root,"switch");ship(new AABB(28000000,10,28000000,28000002,12,28000002));
-        ok(ReplayRecorder.start(w),"start switch");ReplayRecorder.captureTick(w,TARGET);
-        ReplayRecorder.captureTick(new ClientLevel(),TARGET);var once=ReplayRecorder.lastSave();
-        ReplayRecorder.captureTick(new ClientLevel(),TARGET);ok(ReplayRecorder.lastSave()==once,"world switch flushes exactly once");
+        ok(ReplayRecorder.start(w),"start switch");sample(w,TARGET);
+        sample(new ClientLevel(),TARGET);var once=ReplayRecorder.lastSave();
+        sample(new ClientLevel(),TARGET);ok(ReplayRecorder.lastSave()==once,"world switch flushes exactly once");
         Path switched=once.get(5,TimeUnit.SECONDS);mc.drain();ReplayClip switchedClip=ReplayIO.read(switched);
         ok(!ReplayRecorder.isRecording()&&switchedClip.frames().size()==1,"world switch stops and saves current sample");
         ok(switchedClip.stopReason().contains("世界"),"world switch reason visible");
@@ -90,35 +110,35 @@ public class RecorderProbe {
         mc.drain();ok(ReplayRecorder.start(w),"new start allowed after completion receipt");finish();
 
         w=world(root,"duration");ship(new AABB(0,10,0,2,12,2));ok(ReplayRecorder.start(w),"start duration");
-        ReplayRecorder.captureTick(w,TARGET);w.time=12001;ReplayRecorder.captureTick(w,TARGET);
+        sample(w,TARGET);w.time=12001;sample(w,TARGET);
         var capped=ReplayRecorder.lastSave();ok(!ReplayRecorder.isRecording(),"duration auto stop");
-        w.time=12003;ReplayRecorder.captureTick(w,TARGET);ok(ReplayRecorder.lastSave()==capped,"no later frames/second flush after cap");
+        w.time=12003;sample(w,TARGET);ok(ReplayRecorder.lastSave()==capped,"no later frames/second flush after cap");
         ReplayClip cappedClip=ReplayIO.read(capped.get(5,TimeUnit.SECONDS));mc.drain();
         ok(cappedClip.frames().size()==1&&cappedClip.stopReason().contains("10 分钟"),"auto stop preserves prior frames and reason");
 
         w=world(root,"budget");ship(new AABB(28000000,10,28000000,28000050,12,28000050));ok(ReplayRecorder.start(w),"start geometry budget");
-        ReplayRecorder.captureTick(w,TARGET);w.time=1;ReplayRecorder.captureTick(w,TARGET);
+        sample(w,TARGET);w.time=1;sample(w,TARGET);
         ok(w.chunks.reads==ReplayLimits.SCAN_CELLS_PER_TICK,"geometry scans at most tick budget");
-        long reads=w.chunks.reads;ReplayRecorder.captureTick(w,TARGET);ok(w.chunks.reads==reads,"sample skip cannot scan same tick twice");
-        w.time=2;ReplayRecorder.captureTick(w,TARGET);ok(w.chunks.reads-reads<=ReplayLimits.SCAN_CELLS_PER_TICK,"next tick bounded");finish();
+        long reads=w.chunks.reads;sample(w,TARGET);ok(w.chunks.reads==reads,"sample skip cannot scan same tick twice");
+        w.time=2;sample(w,TARGET);ok(w.chunks.reads-reads<=ReplayLimits.SCAN_CELLS_PER_TICK,"next tick bounded");finish();
 
         w=world(root,"missing");w.chunks.available=false;ship(new AABB(28000000,10,28000000,28000002,12,28000002));ok(ReplayRecorder.start(w),"start missing geometry");
-        ReplayRecorder.captureTick(w,TARGET);w.time=1;ReplayRecorder.captureTick(w,TARGET);w.time=102;ReplayRecorder.captureTick(w,TARGET);ReplayClip missing=finish();
+        sample(w,TARGET);w.time=1;sample(w,TARGET);w.time=102;sample(w,TARGET);ReplayClip missing=finish();
         ok(w.chunks.loads==0,"never loads missing chunks");
         ok(!missing.bodies().get(0).appearanceComplete()&&missing.bodies().get(0).appearanceNote().contains("未加载格 8"),"missing cells explicitly incomplete");
 
         w=world(root,"late-chunks");w.chunks.available=false;ship(new AABB(28000000,10,28000000,28000002,12,28000002));ok(ReplayRecorder.start(w),"start delayed hull stream");
-        ReplayRecorder.captureTick(w,TARGET);w.time=1;ReplayRecorder.captureTick(w,TARGET);ok(w.chunks.reads==1,"missing column waits without burning full scan budget");
-        w.chunks.available=true;w.chunks.chunk.air=false;w.time=2;ReplayRecorder.captureTick(w,TARGET);ReplayClip late=finish();
+        sample(w,TARGET);w.time=1;sample(w,TARGET);ok(w.chunks.reads==1,"missing column waits without burning full scan budget");
+        w.chunks.available=true;w.chunks.chunk.air=false;w.time=2;sample(w,TARGET);ReplayClip late=finish();
         ok(late.bodies().get(0).appearanceComplete()&&late.bodies().get(0).blocks().size()==8,"late synced hull recovered within grace window");
 
         w=world(root,"not-loaded");ship(new AABB(0,10,0,2,12,2)).loaded=false;ok(ReplayRecorder.start(w),"start unloaded directory entry");
-        ReplayRecorder.captureTick(w,TARGET);ReplayClip notLoaded=finish();ok(notLoaded.bodies().isEmpty()&&notLoaded.frames().get(0).poses().isEmpty(),"directory entry is not recorded as a visible loaded ship");
+        sample(w,TARGET);ReplayClip notLoaded=finish();ok(notLoaded.bodies().isEmpty()&&notLoaded.frames().get(0).poses().isEmpty(),"directory entry is not recorded as a visible loaded ship");
 
         w=world(root,"anchor");var s=ship(new AABB(28000000,10,28000000,28000002,12,28000002));w.chunks.chunk.air=false;
         w.entities.add(new Entity());w.entities.add(new Projectile());ok(ReplayRecorder.start(w),"start frozen anchor");
-        ReplayRecorder.captureTick(w,TARGET);s.bounds=new AABB(28000100,10,28000000,28000102,12,28000002);
-        w.time=1;ReplayRecorder.captureTick(w,TARGET);w.time=2;ReplayRecorder.captureTick(w,TARGET);ReplayClip anchored=finish();
+        sample(w,TARGET);s.bounds=new AABB(28000100,10,28000000,28000102,12,28000002);
+        w.time=1;sample(w,TARGET);w.time=2;sample(w,TARGET);ReplayClip anchored=finish();
         ok(anchored.frames().get(0).poses().get(0).position().equals(anchored.frames().get(1).poses().get(0).position()),"changing local bounds does not shift frozen model anchor");
         ok(anchored.bodies().get(0).originOffset().equals(new ReplayVec3(-1,-1,-1)),"model min-block offset is relative to initial centre");
         ok(anchored.bodies().get(0).blocks().size()==8&&anchored.bodies().get(0).appearanceComplete(),"initial loaded model stored independently");
@@ -127,24 +147,24 @@ public class RecorderProbe {
 
         w=world(root,"copyfox-delayed");ship(new AABB(28000000,10,28000000,28000001,11,28000001));
         w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";
-        ok(ReplayRecorder.start(w),"start copyfox recording");ReplayRecorder.captureTick(w,TARGET);w.time=1;ReplayRecorder.captureTick(w,TARGET);
-        w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000000,10,28000000),new Painted());w.time=2;ReplayRecorder.captureTick(w,TARGET);
+        ok(ReplayRecorder.start(w),"start copyfox recording");sample(w,TARGET);w.time=1;sample(w,TARGET);
+        w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000000,10,28000000),new Painted());w.time=2;sample(w,TARGET);
         ReplayClip painted=finish();ReplayBlock paintedCell=painted.bodies().get(0).blocks().get(0);
         ok(paintedCell.materials().size()==2&&paintedCell.materials().containsKey("upper"),"real recorder retries delayed Copyfox BE and preserves named parts");
         ok(painted.bodies().get(0).appearanceComplete(),"late materials close the appearance gap");
         ok(!paintedCell.materials().toString().contains("secret"),"recorder never saves inventory or arbitrary BE NBT");
         w=world(root,"copyfox-missing");ship(new AABB(28000000,10,28000000,28000001,11,28000001));w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";
-        ok(ReplayRecorder.start(w),"start missing paint");ReplayRecorder.captureTick(w,TARGET);w.time=1;ReplayRecorder.captureTick(w,TARGET);w.time=102;ReplayRecorder.captureTick(w,TARGET);
+        ok(ReplayRecorder.start(w),"start missing paint");sample(w,TARGET);w.time=1;sample(w,TARGET);w.time=102;sample(w,TARGET);
         ReplayClip unpainted=finish();ok(!unpainted.bodies().get(0).appearanceComplete()&&unpainted.bodies().get(0).appearanceNote().contains("伪装材质未同步 1"),"missing paint is an explicit fallback after bounded retry");
 
         w=world(root,"copyfox-replaced");ship(new AABB(28000000,10,28000000,28000001,11,28000001));w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";
-        ok(ReplayRecorder.start(w),"start replacement material race");ReplayRecorder.captureTick(w,TARGET);w.time=1;ReplayRecorder.captureTick(w,TARGET);
-        w.chunks.chunk.solid.id="copycats:copycat_byte";w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000000,10,28000000),new Painted());w.time=2;ReplayRecorder.captureTick(w,TARGET);
+        ok(ReplayRecorder.start(w),"start replacement material race");sample(w,TARGET);w.time=1;sample(w,TARGET);
+        w.chunks.chunk.solid.id="copycats:copycat_byte";w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000000,10,28000000),new Painted());w.time=2;sample(w,TARGET);
         ReplayClip replaced=finish();ok(replaced.bodies().get(0).blocks().get(0).materials().isEmpty()&&!replaced.bodies().get(0).appearanceComplete(),"replacement block material never grafted to frozen original shell");
         w=world(root,"material-fairness");ship(new AABB(28000000,10,28000000,28000008,11,28000008));VsPhysics.SHIPS.add(new VsPhysics.Ship(8,new AABB(28000010,10,28000000,28000011,11,28000001)));
         w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";var pair=List.of(TARGET.get(0),new ObserverTarget(8,"第二架",100,80,200,1,1,1,2));
-        ok(ReplayRecorder.start(w),"start material retry fairness");ReplayRecorder.captureTick(w,pair);w.time=1;ReplayRecorder.captureTick(w,pair);
-        w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000010,10,28000000),new Painted());w.time=2;ReplayRecorder.captureTick(w,pair);
+        ok(ReplayRecorder.start(w),"start material retry fairness");sample(w,pair);w.time=1;sample(w,pair);
+        w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000010,10,28000000),new Painted());w.time=2;sample(w,pair);
         ReplayClip fair=finish();ok(!fair.bodies().get(0).appearanceComplete()&&!fair.bodies().get(1).blocks().get(0).materials().isEmpty(),"64 missing first-body materials do not starve second body's ready material");
 
         // v3: kind palette, shared UUIDs, velocity, disappearance events, and the per-item memory estimate (OBS-03 finding 4)
@@ -153,12 +173,12 @@ public class RecorderProbe {
         for(int i=0;i<200;i++){Projectile p=new Projectile();p.type="test:missile";p.pos=new Vec3(10+i,90,20);p.xo=10+i-2;p.yo=90;p.zo=20;rounds.add(p);w.entities.add(p);}
         Projectile odd=new Projectile();odd.type="test:shell";odd.pos=new Vec3(5,70,5);odd.xo=5;odd.yo=70;odd.zo=5;w.entities.add(odd);
         ok(ReplayRecorder.start(w),"start v3 sample");net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.lookups=0;
-        ReplayRecorder.captureTick(w,TARGET);long first=ReplayRecorder.estimatedBytes();
+        sample(w,TARGET);long first=ReplayRecorder.estimatedBytes();
         for(Projectile p:rounds)p.move(p.pos.x+3,p.pos.y,p.pos.z);odd.alive=false;
-        w.time=2;ReplayRecorder.captureTick(w,TARGET);long second=ReplayRecorder.estimatedBytes()-first;
+        w.time=2;sample(w,TARGET);long second=ReplayRecorder.estimatedBytes()-first;
         ok(second==ReplayLimits.FRAME_BYTES+ReplayLimits.POSE_BYTES+200*ReplayLimits.SHOT_BYTES+ReplayLimits.VANISH_BYTES,"second sample costs frame+pose+shots+one vanish, no new munition rows");
         ok(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.lookups==2,"kind looked up once per entity type, not per shot per frame");
-        for(int t=4;t<=200;t+=2){for(Projectile p:rounds)p.move(p.pos.x+3,p.pos.y,p.pos.z);w.time=t;ReplayRecorder.captureTick(w,TARGET);}
+        for(int t=4;t<=200;t+=2){for(Projectile p:rounds)p.move(p.pos.x+3,p.pos.y,p.pos.z);w.time=t;sample(w,TARGET);}
         ok(ReplayRecorder.isRecording(),"200 rounds on screen for 10 s stay far below the 96 MiB budget (the old 800 B/shot estimate stopped such a clip after about 2 minutes)");
         ok(ReplayRecorder.estimatedBytes()<8L*1024*1024,"estimate for 100 samples x 200 rounds stays under 8 MiB: "+ReplayRecorder.estimatedBytes());
         ReplayClip v3=finish();
@@ -169,7 +189,61 @@ public class RecorderProbe {
         ok(v3.frames().get(1).vanished().size()==1&&v3.frames().get(1).vanished().get(0).kind().equals("test:shell")
                 &&v3.frames().get(1).vanished().get(0).position().equals(new ReplayVec3(5,70,5)),"vanished round recorded once at its last seen position");
         ok(v3.frames().get(2).vanished().isEmpty(),"a vanish event is not repeated");
-        System.out.println("PASS: "+checks+" production recorder lifecycle/budget/anchor checks (Minecraft/VS boundary fakes; real game NOT_RUN)");
+        var registration=ReplayRecorder.class.getAnnotation(net.minecraftforge.fml.common.Mod.EventBusSubscriber.class);
+        ok(registration!=null&&registration.modid().equals("radaraddon")&&registration.value().length==1
+            &&registration.value()[0]==net.minecraftforge.api.distmarker.Dist.CLIENT
+            &&registration.bus()==net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus.FORGE,"recorder clock is actually registered on the client Forge bus");
+        ok(ReplayRecorder.class.getMethod("recordingClock",net.minecraftforge.event.TickEvent.ClientTickEvent.class)
+            .isAnnotationPresent(net.minecraftforge.eventbus.api.SubscribeEvent.class),"clock method is subscribed");
+
+        // Actual START/END sequence. A server time correction is independent of client callbacks.
+        w=world(root,"clock-corrections");w.time=1000;ship(new AABB(0,10,0,2,12,2));ok(ReplayRecorder.start(w),"start clock correction probe");
+        for(int t=0;t<=160;t++){
+            w.time=t<45?1000+t:t<80?970+t:Long.MAX_VALUE-t;
+            actualTick(w,TARGET);
+            ReplayRecorder.captureTick(w,TARGET); // a second caller in the same callback must be harmless
+        }
+        ok(ReplayRecorder.isRecording(),"backward server correction and huge forward correction cannot stop recording");
+        ReplayClip corrected=finish();
+        ok(corrected.frames().size()==81&&corrected.durationMillis()==8000,"8 seconds of client ticks stay 8 seconds despite server clock corrections");
+        for(int i=0;i<corrected.frames().size();i++)ok(corrected.frames().get(i).timeMillis()==i*100L,"frames strictly monotonic after clock corrections "+i);
+
+        w=world(root,"clock-pause");ship(new AABB(0,10,0,2,12,2));ok(ReplayRecorder.start(w),"start pause probe");
+        ReplayRecorder.captureTick(w,TARGET);ok(ReplayRecorder.durationMillis()==0&&w.chunks.reads==0,"capture before first START does no work");
+        actualTick(w,TARGET);actualTick(w,TARGET);actualTick(w,TARGET);
+        long beforePauseReads=w.chunks.reads;long beforePauseBytes=ReplayRecorder.estimatedBytes();
+        mc.paused=true;
+        for(int t=0;t<200;t++){w.time-=500;actualTick(w,TARGET);}
+        ok(ReplayRecorder.isRecording()&&ReplayRecorder.durationMillis()==100,"paused callbacks and time corrections add no replay time");
+        ok(w.chunks.reads==beforePauseReads&&ReplayRecorder.estimatedBytes()==beforePauseBytes,"pause does not sample geometry or allocate frames");
+        mc.paused=false;actualTick(w,TARGET);actualTick(w,TARGET);ReplayClip resumed=finish();
+        ok(resumed.frames().size()==3&&resumed.durationMillis()==200,"resume advances without a pause-sized gap");
+
+        w=world(root,"clock-cap");ok(ReplayRecorder.start(w),"start real tick cap");
+        for(int t=0;t<=12000;t++){w.time=12000-t;actualTick(w,List.of());}
+        ok(!ReplayRecorder.isRecording(),"10 minute limit still stops even while world time always runs backward");
+        ReplayClip clockCap=ReplayIO.read(ReplayRecorder.lastSave().get(5,TimeUnit.SECONDS));mc.drain();
+        ok(clockCap.frames().size()==6001&&clockCap.durationMillis()==600000&&clockCap.stopReason().contains("10 分钟"),"real callback cap saves all 6001 bounded samples with reason");
+
+        w=world(root,"clock-chunk-grace");w.chunks.available=false;ship(new AABB(0,10,0,2,12,2));ok(ReplayRecorder.start(w),"start corrected chunk grace");
+        for(int t=0;t<=102;t++){w.time=-t;actualTick(w,TARGET);}
+        ReplayClip expiredChunks=finish();
+        ok(!expiredChunks.bodies().get(0).appearanceComplete()&&expiredChunks.bodies().get(0).appearanceNote().contains("未加载格 8"),"geometry grace expires on monotonic recording ticks after world-time rollback");
+
+        w=world(root,"clock-material-grace");ship(new AABB(28000000,10,28000000,28000001,11,28000001));
+        w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";ok(ReplayRecorder.start(w),"start corrected material grace");
+        for(int t=0;t<=102;t++){w.time=-1000-t;actualTick(w,TARGET);}
+        w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000000,10,28000000),new Painted());actualTick(w,TARGET);
+        ReplayClip expiredMaterials=finish();
+        ok(expiredMaterials.bodies().get(0).blocks().get(0).materials().isEmpty()&&!expiredMaterials.bodies().get(0).appearanceComplete(),"late material cannot evade grace expiry through backward server time");
+
+        w=world(root,"clock-material-forward");ship(new AABB(28000000,10,28000000,28000001,11,28000001));
+        w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";ok(ReplayRecorder.start(w),"start forward material grace");
+        actualTick(w,TARGET);actualTick(w,TARGET);w.time=Long.MAX_VALUE;
+        w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000000,10,28000000),new Painted());actualTick(w,TARGET);
+        ReplayClip forwardMaterials=finish();
+        ok(forwardMaterials.bodies().get(0).appearanceComplete()&&!forwardMaterials.bodies().get(0).blocks().get(0).materials().isEmpty(),"forward server correction cannot prematurely expire material retry");
+        System.out.println("PASS: "+checks+" production recorder lifecycle/budget/anchor/clock checks (Minecraft/VS/Forge boundary fakes; real game NOT_RUN)");
     }
 }
 '''
@@ -197,6 +271,28 @@ def main():
         production.append(JAVA_ROOT / "com/yourname/radaraddon/observer/ObserverTarget.java")
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, files + production + [probe])], check=True)
         subprocess.run([str(java), "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.RecorderProbe", str(work)], check=True)
+        if "--mutations" in sys.argv:
+            original = (PKG / "ReplayRecorder.java").read_text(encoding="utf-8")
+            mutations = {
+                "restore-world-time-stop": original.replace("long tick = recordingTick;", 'long tick = world.getGameTime();\n        if (tick < lastTick) { finish("world clock rollback"); return; }'),
+                "count-paused-starts": original.replace(" && !Minecraft.getInstance().isPaused()) recordingTick++", ") recordingTick++"),
+                "count-both-event-phases": original.replace("event.phase == TickEvent.Phase.START && ", ""),
+                "chunk-grace-on-world-time": original.replace("body.missingSinceTick = recordingTick", "body.missingSinceTick = world.getGameTime()").replace("recordingTick - body.missingSinceTick", "world.getGameTime() - body.missingSinceTick"),
+                "material-grace-on-world-time": original.replace("body.materialRetryUntil = recordingTick +", "body.materialRetryUntil = world.getGameTime() +").replace("if (recordingTick > body.materialRetryUntil)", "if (world.getGameTime() > body.materialRetryUntil)"),
+            }
+            for name, source in mutations.items():
+                assert source != original, name
+                mutant = work / name / "ReplayRecorder.java"
+                mutant.parent.mkdir()
+                mutant.write_text(source, encoding="utf-8")
+                subprocess.run([str(javac), "-encoding", "UTF-8", "-cp", str(classes), "-d", str(classes), str(mutant)], check=True)
+                result = subprocess.run([str(java), "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.RecorderProbe", str(work / name)], capture_output=True, text=True, encoding="utf-8")
+                if result.returncode == 0:
+                    raise AssertionError("mutation survived: " + name)
+                failure = next((line for line in result.stderr.splitlines() if "AssertionError:" in line), result.stderr.splitlines()[0])
+                if "AssertionError:" not in failure:
+                    raise AssertionError("mutation failed for an unrelated reason: " + failure)
+                print("EXPECTED FAIL:", name, failure)
 
 
 if __name__ == "__main__":

@@ -16,6 +16,9 @@ public final class WorldMapEngine {
     private static final int MAX_TILES=128,MAX_VIEWS=8,MAX_RETIRED=256;
     private final LinkedHashMap<Long,WorldMapTile> tiles=new LinkedHashMap<>(128,.75f,true);
     private final LinkedHashMap<WorldMapView,WorldMapViewport> views=new LinkedHashMap<>();
+    /** A map panel is not required to keep the local copy of the shared terrain up to date. */
+    private final WorldMapView surveyView=new WorldMapView();
+    private final WorldMapViewport survey=new WorldMapViewport();
     private final LinkedHashMap<Long,WorldMapFoldJob> folds=new LinkedHashMap<>();
     private final Set<Long> loading=new HashSet<>();
     private final LinkedHashMap<Long,Long> unavailable=new LinkedHashMap<>(),sampledChunks=new LinkedHashMap<>();
@@ -24,7 +27,7 @@ public final class WorldMapEngine {
     private String worldKey="",dimKey="",warning="";private Path dir;
     private ClientLevel activeLevel;private long epoch,ticks,revision;
     private boolean suspended;
-    private int sampled,scan,viewCursor,chunkX,chunkZ,column;private WorldMapTile sampling,foldSource;
+    private int sampled,scan,scanCenterX=Integer.MIN_VALUE,scanCenterZ,scanRadius,viewCursor,requestCursor,chunkX,chunkZ,column;private WorldMapTile sampling,foldSource;
     private com.yourname.radaraddon.gps.GpsMapSample deferredPreview;
     private GpsAtlasSample deferredShared;
     /** Legacy flags remain supported; active panel leases determine actual work priority. */
@@ -49,16 +52,33 @@ public final class WorldMapEngine {
         if(retired.size()>=MAX_TILES){warning="正在保存先前世界的地图";return;}
         WorldMapViewport view=nextView();if(view!=null)prefetch(view,6);
         long until=System.nanoTime()+(view==null?650_000:1_500_000);
-        // A shared server already surveys the world. Only refine visible local textures;
-        // legacy servers retain the bounded client survey fallback.
-        if(WorldMapSharedAtlas.unavailable()?(view!=null||ticks%4==0):(view!=null&&ticks%4==0))sampleLoaded(mc,view,until);
+        // Always retain a low-power survey of already loaded client chunks. The server's
+        // shared atlas does not write this client's replay cache on its own.
+        if(ticks%4==0||view!=null&&WorldMapSharedAtlas.unavailable())sampleLoaded(mc,view,until);
         drainShared(512);drainPreview(64);foldIncrementally(1024,System.nanoTime()+600_000);
-        if(view!=null){requestShared(mc,view);sampleDistant(mc,view);}
+        // Seed requests refill at four per second. A foreground panel keeps priority;
+        // otherwise continue fetching a 1km window around the player (also moved by
+        // live observation). This does not load/generate world chunks.
+        if(ticks%5==0){
+            // This cursor advances only on request slots. Reusing the every-tick cursor
+            // would serve the same panel forever when exactly five panels are open.
+            WorldMapViewport demand=viewAt(requestCursor++);
+            if(demand==null){
+                var center=mc.player.chunkPosition();
+                surveyView.center(center.x*16.0+8,center.z*16.0+8);
+                survey.update(surveyView,512,512,ticks);demand=survey;
+                prefetch(demand,2);
+            }
+            requestShared(mc,demand);sampleDistant(mc,demand);
+        }
         if(ticks%20==0)flushSome(2);
         trim();hudPanel=false;
     }
     private WorldMapViewport nextView() {
-        if(views.isEmpty())return null;int target=Math.floorMod(viewCursor++,views.size()),i=0;
+        return viewAt(viewCursor++);
+    }
+    private WorldMapViewport viewAt(int cursor) {
+        if(views.isEmpty())return null;int target=Math.floorMod(cursor,views.size()),i=0;
         for(WorldMapViewport view:views.values())if(i++==target)return view;return null;
     }
     public void noteView(WorldMapView view,int w,int h) {
@@ -126,9 +146,14 @@ public final class WorldMapEngine {
             int radius=Mth.clamp(mc.options.renderDistance().get(),2,24);
             int midX=mc.player.chunkPosition().x,midZ=mc.player.chunkPosition().z;
             if(view!=null){midX=Mth.floor((view.left+view.right)*.5)>>4;midZ=Mth.floor((view.top+view.bottom)*.5)>>4;radius=16;}
+            if(midX!=scanCenterX||midZ!=scanCenterZ||radius!=scanRadius){
+                scan=0;scanCenterX=midX;scanCenterZ=midZ;scanRadius=radius;
+            }
             int width=radius*2+1;
             for(int attempt=0;attempt<16&&System.nanoTime()<until;attempt++) {
-                int at=Math.floorMod(scan++,width*width),cx=midX+at%width-radius,cz=midZ+at/width-radius;
+                int at=Math.floorMod(scan++,width*width);
+                int cx=midX+WorldMapViewport.centred(at%width,width)-radius;
+                int cz=midZ+WorldMapViewport.centred(at/width,width)-radius;
                 long ck=((long)cx<<32)^(cz&0xffffffffL);Long last=sampledChunks.get(ck);
                 if(last!=null&&ticks-last<400)continue;
                 LevelChunk chunk=level.getChunkSource().getChunkNow(cx,cz);if(chunk==null||chunk.isEmpty())continue;
@@ -303,7 +328,8 @@ public final class WorldMapEngine {
             tile.closeGpu();if(tile.isDiskDirty()&&dir!=null)retired.add(new WorldMapRetiredTile(dir,tile));
         }
         tiles.clear();folds.clear();loading.clear();diskChecked.clear();unavailable.clear();sampledChunks.clear();views.clear();
-        sampling=null;deferredPreview=null;deferredShared=null;scan=0;sampled=0;warning="";revision++;return true;
+        survey.initialized=false;
+        sampling=null;deferredPreview=null;deferredShared=null;scan=0;scanCenterX=Integer.MIN_VALUE;sampled=0;warning="";revision++;return true;
     }
     public void onLogout() {
         if(!suspended){suspended=true;revision++;}

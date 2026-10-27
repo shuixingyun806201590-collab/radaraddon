@@ -16,6 +16,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +27,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 /** Local visual recorder. All world reads stay on the client thread; only immutable data reaches disk IO. */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ReplayRecorder {
     private static final Map<Long, ReplayBodyCapture> BODIES = new LinkedHashMap<>();
     private static final List<ReplayFrame> FRAMES = new ArrayList<>();
@@ -33,7 +38,7 @@ public final class ReplayRecorder {
     private static final Map<UUID, ReplayProjectile> LAST_SHOTS = new HashMap<>();
     private static final Set<UUID> MUNITIONS = new HashSet<>();
     private static ClientLevel level;
-    private static long firstTick, lastTick, lastModelTick, startedAt, estimatedBytes;
+    private static long recordingTick, lastTick, lastModelTick, startedAt, estimatedBytes;
     private static int capturedBlocks, modelCursor, materialCursor;
     private static Path gameDir;
     private static String dimension, mapKey;
@@ -51,7 +56,7 @@ public final class ReplayRecorder {
             return false;
         }
         clearData();
-        level = world; firstTick = world.getGameTime(); lastTick = firstTick - 2; lastModelTick = Long.MIN_VALUE;
+        level = world; recordingTick = -1; lastTick = -2; lastModelTick = Long.MIN_VALUE;
         startedAt = System.currentTimeMillis(); gameDir = Minecraft.getInstance().gameDirectory.toPath();
         dimension = world.dimension().location().toString(); message = "录制中：仅客户端可见载具/弹药，最长 10 分钟";
         mapKey = com.yourname.radaraddon.client.worldmap.WorldMapEngine.replayMapKey(Minecraft.getInstance());
@@ -63,12 +68,19 @@ public final class ReplayRecorder {
     public static CompletableFuture<Path> lastSave() { return save; }
     public static long durationMillis() { return FRAMES.isEmpty() ? 0 : FRAMES.get(FRAMES.size() - 1).timeMillis(); }
 
+    /** Server time packets may move ClientLevel.gameTime backwards, even during normal play.
+     * Count simulation callbacks instead: START advances once, the controller captures at END.
+     * Paused single-player time and duplicate capture calls cannot advance the recording. */
+    @SubscribeEvent public static void recordingClock(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.START && level != null && !Minecraft.getInstance().isPaused()) recordingTick++;
+    }
+
     /** Caller may invoke every client tick. Sampling is capped at 10 Hz and never changes simulation state. */
     public static void captureTick(ClientLevel world, List<ObserverTarget> visible) {
         if (level == null) return;
         if (world != level || !VsPhysics.isLiveLevel(world)) { finish("世界已切换/离开，自动保存"); return; }
-        long tick = world.getGameTime();
-        if (tick < lastTick) { finish("世界时间回退，自动保存"); return; }
+        if (Minecraft.getInstance().isPaused() || recordingTick < 0) return;
+        long tick = recordingTick;
         if (tick == lastTick) return;
         // Geometry is incrementally sampled at most once per tick, even if two callers share this API.
         try {
@@ -78,7 +90,7 @@ public final class ReplayRecorder {
             finish("外观采样异常，已保存此前数据：" + e.getClass().getSimpleName()); return;
         }
         if (tick - lastTick < 2) return;
-        long millis = (tick - firstTick) * 50L;
+        long millis = tick * 50L;
         if (millis > ReplayLimits.MAX_DURATION_MS || FRAMES.size() >= ReplayLimits.MAX_FRAMES) { finish("达到 10 分钟录制上限，自动保存"); return; }
         lastTick = tick;
         try {
@@ -230,8 +242,8 @@ public final class ReplayRecorder {
                 pos.set(body.minX + x, body.minY + y, body.minZ + z);
                 LevelChunk chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
                 if (chunk == null) {
-                    if (body.missingSinceTick == Long.MIN_VALUE) body.missingSinceTick = world.getGameTime();
-                    if (world.getGameTime() - body.missingSinceTick < ReplayLimits.GEOMETRY_SYNC_GRACE_TICKS) {
+                    if (body.missingSinceTick == Long.MIN_VALUE) body.missingSinceTick = recordingTick;
+                    if (recordingTick - body.missingSinceTick < ReplayLimits.GEOMETRY_SYNC_GRACE_TICKS) {
                         // Streaming the remote ship often trails its pose. Do not permanently skip that hull yet.
                         body.waitingForChunks = true; waiting = true; break;
                     }
@@ -256,7 +268,7 @@ public final class ReplayRecorder {
                 }
                 if (materials.isEmpty() && ReplayAppearanceCapture.isCopycat(state)) {
                     body.materialRetries.add(body.blocks.size()); body.missingMaterials++;
-                    body.materialRetryUntil = world.getGameTime() + ReplayLimits.GEOMETRY_SYNC_GRACE_TICKS;
+                    body.materialRetryUntil = recordingTick + ReplayLimits.GEOMETRY_SYNC_GRACE_TICKS;
                 }
                 body.blocks.add(new ReplayBlock(x, y, z, encoded, materials)); capturedBlocks++;
                 estimatedBytes += 160L + encoded.length() * 4L + materialBytes;
@@ -276,7 +288,7 @@ public final class ReplayRecorder {
         int start = Math.floorMod(materialCursor++, bodies.size());
         for (int offset = 0; offset < bodies.size(); offset++) {
             ReplayBodyCapture body = bodies.get((start + offset) % bodies.size());
-            if (world.getGameTime() > body.materialRetryUntil) { body.materialRetries.clear(); continue; }
+            if (recordingTick > body.materialRetryUntil) { body.materialRetries.clear(); continue; }
             int pending = Math.min(16, body.materialRetries.size());
             while (pending-- > 0 && budget-- > 0) {
                 int index = body.materialRetries.removeFirst();

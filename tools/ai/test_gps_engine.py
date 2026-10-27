@@ -25,7 +25,7 @@ public static class Chunks{public int reads;public final Map<Long,LevelChunk> lo
 public class Minecraft{private static final Minecraft INSTANCE=new Minecraft();public ClientLevel level;public Server localServer;public Player player=new Player();public final Options options=new Options();public final ServerData current=new ServerData();
 public static Minecraft getInstance(){return INSTANCE;}public TextureManager getTextureManager(){return new TextureManager();}public Server getSingleplayerServer(){return localServer;}public ServerData getCurrentServer(){return current;}
 public static class ServerData{public String ip="test-server";}public static class Server{public final java.nio.file.Path root;public final String name;public Server(java.nio.file.Path root,String name){this.root=root;this.name=name;}public Data getWorldData(){return new Data(name);}public java.nio.file.Path getWorldPath(net.minecraft.world.level.storage.LevelResource resource){return root;}}public record Data(String name){public String getLevelName(){return name;}}
-public static class Player{public int x,z;public ChunkPos chunkPosition(){return new ChunkPos(x,z);}}public static class Options{public Value renderDistance(){return new Value();}}public static class Value{public int get(){return 2;}}
+public static class Player{public int x,z;public ChunkPos chunkPosition(){return new ChunkPos(x,z);}}public static class Options{public Value renderDistance(){return new Value();}}public static class Value{public static int distance=2;public int get(){return distance;}}
 public static class TextureManager{public void register(ResourceLocation id,DynamicTexture tex){}public void release(ResourceLocation id){}}}''',
 'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;import net.minecraft.client.multiplayer.ClientLevel;public class VsPhysics{public static boolean isLiveLevel(ClientLevel level){return level!=null&&level.live;}}''',
 'com/yourname/radaraddon/client/worldmap/WorldMapDisk.java': '''package com.yourname.radaraddon.client.worldmap;import java.nio.file.*;import java.util.*;
@@ -40,9 +40,9 @@ static void reset(){ready.clear();requested.clear();saved.clear();acceptsLoads=a
 ''',
 'com/yourname/radaraddon/client/worldmap/WorldMapDh.java': '''package com.yourname.radaraddon.client.worldmap;import java.util.*;import net.minecraft.client.multiplayer.ClientLevel;class WorldMapDh{static final Set<String> visited=new HashSet<>();static boolean enabled;static int[] column(ClientLevel level,int wx,int wz){visited.add(wx+":"+wz);return enabled?new int[]{0xff558877,91}:null;}static boolean budgetSkip(){return false;}static void onLogout(){}}''',
 'com/yourname/radaraddon/client/worldmap/WorldMapPreview.java': '''package com.yourname.radaraddon.client.worldmap;import java.util.*;import net.minecraft.client.Minecraft;import net.minecraft.client.multiplayer.ClientLevel;import com.yourname.radaraddon.gps.GpsMapSample;
-class WorldMapPreview{static boolean enabled=true;static final Queue<GpsMapSample> points=new ArrayDeque<>();static final Set<String> requests=new HashSet<>();static void tick(Minecraft mc,ClientLevel l){}static void onLogout(){points.clear();}static GpsMapSample poll(){return points.poll();}static boolean request(Minecraft mc,ClientLevel level,int x,int z,int step){if(enabled)requests.add(x+":"+z+":"+step);return enabled;}static boolean unavailable(){return !enabled;}static String status(){return "stub seed";}}''',
+class WorldMapPreview{static int requestCalls;static boolean enabled=true;static final Queue<GpsMapSample> points=new ArrayDeque<>();static final Set<String> requests=new HashSet<>();static void tick(Minecraft mc,ClientLevel l){}static void onLogout(){points.clear();}static GpsMapSample poll(){return points.poll();}static boolean request(Minecraft mc,ClientLevel level,int x,int z,int step){requestCalls++;if(enabled)requests.add(x+":"+z+":"+step);return enabled;}static boolean unavailable(){return !enabled;}static String status(){return "stub seed";}}''',
 'com/yourname/radaraddon/client/worldmap/WorldMapSharedAtlas.java': '''package com.yourname.radaraddon.client.worldmap;import java.util.*;import net.minecraft.client.Minecraft;import net.minecraft.client.multiplayer.ClientLevel;
-class WorldMapSharedAtlas{static boolean unavailable=true;static final Queue<GpsAtlasSample> points=new ArrayDeque<>();static final Set<String> requests=new HashSet<>();static void tick(Minecraft mc,ClientLevel level){}static void onLogout(){points.clear();}static GpsAtlasSample poll(){return points.poll();}static boolean request(Minecraft mc,ClientLevel level,int x,int z,int step){requests.add(x+":"+z+":"+step);return true;}static boolean unavailable(){return unavailable;}static String status(){return "stub atlas";}}''',
+class WorldMapSharedAtlas{static int requestCalls;static boolean unavailable=true;static final Queue<GpsAtlasSample> points=new ArrayDeque<>();static final Set<String> requests=new HashSet<>();static void tick(Minecraft mc,ClientLevel level){}static void onLogout(){points.clear();}static GpsAtlasSample poll(){return points.poll();}static boolean request(Minecraft mc,ClientLevel level,int x,int z,int step){requestCalls++;requests.add(x+":"+z+":"+step);return true;}static boolean unavailable(){return unavailable;}static String status(){return "stub atlas";}}''',
 'com/yourname/radaraddon/client/worldmap/WorldMapSampler.java': '''package com.yourname.radaraddon.client.worldmap;import net.minecraft.client.multiplayer.ClientLevel;import net.minecraft.world.level.chunk.LevelChunk;
 class WorldMapSampler{static int sampled;static int sampleRange(ClientLevel level,LevelChunk chunk,WorldMapTile tile,int start,int budget,long until){int end=Math.min(256,start+budget);for(int n=start;n<end;n++){tile.setSample((Math.floorMod(chunk.z,16)*16+(n>>4))*256+Math.floorMod(chunk.x,16)*16+(n&15),0xff669944,77,4);sampled++;}return end;}}''',
 })
@@ -55,7 +55,7 @@ public class GpsEngineProbe{
  static Object field(Object object,String name)throws Exception{Field f=object.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(object);}
  static void field(Object object,String name,Object value)throws Exception{Field f=object.getClass().getDeclaredField(name);f.setAccessible(true);f.set(object,value);}
  static Object call(Object object,String name,Class<?>[] types,Object... args)throws Exception{Method m=object.getClass().getDeclaredMethod(name,types);m.setAccessible(true);return m.invoke(object,args);}
- static WorldMapEngine engine()throws Exception{WorldMapDisk.reset();WorldMapPreview.points.clear();WorldMapPreview.requests.clear();WorldMapPreview.enabled=true;WorldMapSharedAtlas.points.clear();WorldMapSharedAtlas.requests.clear();WorldMapSharedAtlas.unavailable=true;WorldMapDh.enabled=false;WorldMapDh.visited.clear();WorldMapSampler.sampled=0;Constructor<WorldMapEngine> c=WorldMapEngine.class.getDeclaredConstructor();c.setAccessible(true);var e=c.newInstance();mc.level=new ClientLevel("overworld");mc.localServer=null;mc.player=new Minecraft.Player();mc.current.ip="server-a";e.tick(mc);return e;}
+ static WorldMapEngine engine()throws Exception{WorldMapDisk.reset();WorldMapPreview.points.clear();WorldMapPreview.requests.clear();WorldMapPreview.requestCalls=0;WorldMapPreview.enabled=true;WorldMapSharedAtlas.points.clear();WorldMapSharedAtlas.requests.clear();WorldMapSharedAtlas.requestCalls=0;WorldMapSharedAtlas.unavailable=true;WorldMapDh.enabled=false;WorldMapDh.visited.clear();WorldMapSampler.sampled=0;Minecraft.Value.distance=2;Constructor<WorldMapEngine> c=WorldMapEngine.class.getDeclaredConstructor();c.setAccessible(true);var e=c.newInstance();mc.level=new ClientLevel("overworld");mc.localServer=null;mc.player=new Minecraft.Player();mc.current.ip="server-a";e.tick(mc);return e;}
  static GpsTileData data(int lod,int rx,int rz,int color,int height,int quality,boolean full){int[] co=new int[65536];Arrays.fill(co,GpsTileData.BLANK);short[] h=new short[65536];Arrays.fill(h,GpsTileData.UNKNOWN_HEIGHT);byte[] q=new byte[65536];for(int i=0;i<(full?65536:1);i++){co[i]=color;h[i]=(short)height;q[i]=(byte)quality;}return new GpsTileData(lod,rx,rz,co,h,q,new long[4]);}
  static Path dir(WorldMapEngine e)throws Exception{return (Path)field(e,"dir");}
  static long epoch(WorldMapEngine e)throws Exception{return (long)field(e,"epoch");}
@@ -109,8 +109,8 @@ public class GpsEngineProbe{
   ok(WorldMapDh.visited.size()==64&&far.dhCursor==0&&far.farCursor==1,"DH fallback samples entire 8x8 patch before advancing");
   ok(e.heightAt(256,256)==91&&e.heightAt(480,480)==91&&e.qualityAt(480,480)==3,"DH patch contains both first and last columns at native LOD");
   e=engine();mc.level.chunks.add(-2,-2);
-  for(int i=0;i<4;i++){int before=WorldMapSampler.sampled;call(e,"sampleLoaded",new Class[]{Minecraft.class,WorldMapViewport.class,long.class},mc,null,Long.MAX_VALUE);ok(WorldMapSampler.sampled-before<=64,"loaded chunk per-call column budget");}
-  ok(WorldMapSampler.sampled==256&&e.sampledThisSession()==1&&e.heightAt(-32,-32)==77,"loaded chunk completes across four calls without forced loading");
+  for(int i=0;i<5;i++){int before=WorldMapSampler.sampled;call(e,"sampleLoaded",new Class[]{Minecraft.class,WorldMapViewport.class,long.class},mc,null,Long.MAX_VALUE);ok(WorldMapSampler.sampled-before<=64,"loaded chunk per-call column budget");}
+  ok(WorldMapSampler.sampled==256&&e.sampledThisSession()==1&&e.heightAt(-32,-32)==77,"loaded chunk completes in bounded calls without forced loading");
   long steadyRevision=e.revision();((Map<?,?>)field(e,"sampledChunks")).clear();field(e,"scan",0);
   for(int i=0;i<4;i++)call(e,"sampleLoaded",new Class[]{Minecraft.class,WorldMapViewport.class,long.class},mc,null,Long.MAX_VALUE);
   ok(e.revision()==steadyRevision,"unchanged observed resampling does not invalidate every map canvas");
@@ -152,6 +152,54 @@ public class GpsEngineProbe{
   weakChild.setSample(0,0xffaa6600,200,4);for(int index:new int[]{1,256,257})weakChild.setSample(index,0xff223344,20,2);
   call(e,"dirty",new Class[]{WorldMapTile.class,int.class,int.class,int.class,int.class},weakChild,0,0,2,2);fold(e,256);
   ok(strongParent.height[0]==200&&strongParent.quality[0]==4&&strongParent.argb[0]==0xffaa6600,"mixed child predictions cannot contaminate already observed parent height or color");
+  // Regression: with the shared channel present, a player who never opens a GPS panel
+  // must still produce an on-disk replay map. Before this fix all four counters stay zero.
+  e=engine();WorldMapSharedAtlas.unavailable=false;Minecraft.Value.distance=24;mc.level.chunks.add(0,0);
+  for(int i=0;i<3;i++)e.tick(mc); // Initial engine tick was tick 1; tick 4 is first passive survey slot.
+  ok(WorldMapSampler.sampled==64&&mc.level.chunks.reads<=2,"first passive tick samples the centre immediately even with radius 24");
+  for(int i=0;i<12;i++)e.tick(mc);
+  ok(WorldMapSampler.sampled==256&&e.heightKnownAt(0,0),"only loaded centre chunk completes instead of waiting behind 2400 outer slots");
+  mc.player.x=100;mc.player.z=-100;mc.level.chunks.add(100,-100);int beforeMoved=WorldMapSampler.sampled;
+  for(int i=0;i<4;i++)e.tick(mc);
+  ok(WorldMapSampler.sampled==beforeMoved+64&&e.heightKnownAt(1600,-1600),"moving observer starts with the new centre instead of stale distant scan cursor");
+  e=engine();WorldMapSharedAtlas.unavailable=false;mc.level.chunks.add(0,0);
+  for(int i=0;i<160;i++)e.tick(mc);
+  ok(((Map<?,?>)field(e,"views")).isEmpty(),"passive survey needs no GUI/view lease");
+  ok(WorldMapSampler.sampled>=256&&e.heightKnownAt(0,0),"shared-enabled ordinary play still samples loaded terrain for replay");
+  ok(!WorldMapSharedAtlas.requests.isEmpty(),"no-panel shared client actually requests the server atlas");
+  ok(!WorldMapPreview.requests.isEmpty(),"no-panel seed preview fills base terrain without opening GPS");
+  String passiveDirectory=dir(e).toString();
+  ok(!WorldMapDisk.saved.isEmpty()&&WorldMapDisk.saved.stream().allMatch(s->s.startsWith(passiveDirectory)),"passive observed terrain is saved under its current replay map identity");
+  ok(WorldMapSharedAtlas.requestCalls<=32&&WorldMapPreview.requestCalls<=32,"passive requests at most four per second per channel");
+  WorldMapSharedAtlas.points.add(new GpsAtlasSample(100,100,1,0xffbb6600,120,4));
+  WorldMapPreview.points.add(new GpsMapSample(600,600,8,0xff338877,90));
+  for(int i=0;i<40;i++)e.tick(mc);
+  ok(e.heightAt(100,100)==120&&e.qualityAt(100,100)==4,"background shared response is applied without a panel");
+  ok(e.heightAt(600,600)==90&&e.qualityAt(600,600)==2,"background prediction is applied with prediction quality preserved");
+  int passiveRequests=WorldMapSharedAtlas.requestCalls,passiveReads=mc.level.chunks.reads;mc.level.live=false;
+  for(int i=0;i<10;i++)e.tick(mc);
+  ok(passiveRequests==WorldMapSharedAtlas.requestCalls&&passiveReads==mc.level.chunks.reads,"passive survey never reads fake levels or requests their terrain");
+  mc.level=null;for(int i=0;i<10;i++)e.tick(mc);
+  ok(passiveRequests==WorldMapSharedAtlas.requestCalls,"offline replay/title ticks do not create survey requests");
+  ok(!((WorldMapViewport)field(e,"survey")).initialized,"logout resets passive scan progress");
+  e=engine();WorldMapSharedAtlas.unavailable=false;var foreground=view(10000,10000);
+  for(int i=0;i<100;i++){e.noteView(foreground,256,256);e.tick(mc);}
+  ok(!((WorldMapViewport)field(e,"survey")).initialized,"visible GPS panel retains request priority over background survey");
+  ok(WorldMapSharedAtlas.requests.stream().allMatch(s->Integer.parseInt(s.split(":")[0])>8000),"foreground requests are not silently replaced by player-centred survey");
+  ok(WorldMapPreview.requestCalls<=20&&WorldMapSharedAtlas.requestCalls<=20,"foreground network requests respect server refill instead of cycling BUSY");
+  for(int i=0;i<20;i++)e.tick(mc);
+  ok(((WorldMapViewport)field(e,"survey")).initialized,"background survey resumes after the final panel lease expires");
+  mc.player.x=200;mc.player.z=-200;for(int i=0;i<5;i++)e.tick(mc);
+  WorldMapViewport movedSurvey=(WorldMapViewport)field(e,"survey");
+  ok(Math.abs((movedSurvey.left+movedSurvey.right)*.5-3208)<.01&&Math.abs((movedSurvey.top+movedSurvey.bottom)*.5+3192)<.01,"passive window follows player/observer relocation");
+  e=engine();WorldMapSharedAtlas.unavailable=false;WorldMapView[] fivePanels=new WorldMapView[5];
+  for(int i=0;i<5;i++)fivePanels[i]=view(10000+i*5000,10000);
+  for(int i=0;i<50;i++){for(var panel:fivePanels)e.noteView(panel,64,64);e.tick(mc);}
+  for(int i=0;i<5;i++){
+   int center=10000+i*5000;
+   ok(WorldMapSharedAtlas.requests.stream().anyMatch(s->Math.abs(Integer.parseInt(s.split(":")[0])-center)<512),"five-tick request pacing fairly serves panel "+i);
+  }
+  ok(WorldMapSharedAtlas.requestCalls<=10&&WorldMapPreview.requestCalls<=10,"multiple panels share the same bounded network budget");
   e=engine();mc.level.live=false;int reads=mc.level.chunks.reads;e.noteView(view(0,0),64,64);e.tick(mc);
   ok(mc.level.chunks.reads==reads,"fake level never sampled");
   e=engine();Path saveRoot=Path.of(args[0]);mc.localServer=new Minecraft.Server(saveRoot.resolve("save-a"),"Same World");e.tick(mc);String firstMap=WorldMapEngine.replayMapKey(mc);Path firstDirectory=dir(e);

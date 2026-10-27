@@ -33,12 +33,13 @@ final class ReplayMapLayer implements AutoCloseable {
         this.game=game;dimension=clip.dimension();preferred=clip.mapKey();
         catalog=io.submit(()->ReplayMapArchive.profiles(game,dimension));
     }
-    String label(){return choice<0?"地图：无":"地图："+(choice+1)+"/"+profiles.size();}
+    String label(){return choice<0?"地图：关闭":"地图："+(choice+1)+"/"+profiles.size();}
     String status(){return status;}
     boolean enabled(){return choice>=0;}
     void cycle() {
         pollCatalog();
-        if(profiles.isEmpty()){status="此维度没有GPS地图缓存；先进入世界让GPS绘图";return;}
+        if(catalog!=null){status="正在读取GPS地图目录，请稍候";return;}
+        if(profiles.isEmpty()){status="尚无GPS底图：先进入原世界让后台绘图，退出后再打开录像";return;}
         choice=choice<0?0:choice+1;if(choice>=profiles.size())choice=-1;
         generation++;requestedX=Double.NaN;clearGeometry();
         status=choice<0?"GPS底图关闭":sourceNote()+" · 正在读取";
@@ -49,6 +50,8 @@ final class ReplayMapLayer implements AutoCloseable {
             List<String> found=new ArrayList<>(catalog.get());
             if(found.remove(preferred))found.add(0,preferred);
             profiles=List.copyOf(found);
+            if(choice<0)status=profiles.contains(preferred)?"GPS底图关闭 · 可选择此录像同源地图"
+                    :"尚无此录像同源底图：先进入原世界让后台绘图，退出后再打开录像";
         } catch(Exception e){status="GPS目录读取失败："+cause(e);}
         catalog=null;
     }
@@ -133,7 +136,11 @@ final class ReplayMapLayer implements AutoCloseable {
     }
     private void clearBuild(){if(building!=null&&BUILDER.building())BUILDER.end().release();building=null;if(stagingImage!=null){stagingImage.close();stagingImage=null;}}
     private void clearGeometry(){clearBuild();patch=null;if(mesh!=null){mesh.close();mesh=null;}if(texture!=null){texture.close();texture=null;}}
-    private String sourceNote(){return !preferred.isEmpty()&&!profiles.get(choice).equals(preferred)?"与录像来源不同，仅作参考 · "+profiles.get(choice):"地图："+profiles.get(choice);}
+    private String sourceNote(){
+        if(preferred.isEmpty())return "历史录像来源未知，仅作参考";
+        if(profiles.get(choice).equals(preferred))return "录像同源GPS底图";
+        return profiles.contains(preferred)?"与录像来源不同，仅作参考":"此录像尚无同源底图，当前为其他世界参考图";
+    }
     private static String cause(Exception e){Throwable t=e;while(t.getCause()!=null)t=t.getCause();return t.getMessage()==null?t.getClass().getSimpleName():t.getMessage();}
     @Override public void close(){
         if(closed)return;closed=true;generation++;

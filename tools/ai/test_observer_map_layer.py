@@ -83,6 +83,11 @@ public class MapLayerProbe{
   closing.cycle();closing.update(0,0,180);closing.close();
   ok(closingIo.awaitTermination(2,TimeUnit.SECONDS),"close interrupts worker and drops queued map load without waiting on UI");
   ok(NativeImage.live==0&&DynamicTexture.live==0&&BufferBuilder.live==0,"closing pending IO allocates no late GPU resources");
+  var unknown=new ReplayClip(4,"minecraft:overworld",1,"",List.of(),List.of(),"new_world_identity");
+  var missing=new ReplayMapLayer(Path.of(a[0]),unknown);((Future<?>)field(missing,"catalog")).get(5,TimeUnit.SECONDS);
+  missing.update(0,0,180);ok(missing.status().contains("尚无此录像同源底图"),"absent matching cache explains how to create it instead of implying still loading");
+  missing.cycle();ok(missing.status().contains("其他世界参考图"),"old same-dimension cache is never described as this recording's map");
+  missing.close();
   System.out.println("PASS: "+checks+" production map worker/stale-result/bake/resource checks (GPU doubles; real GL NOT_RUN)");
  }
 }'''

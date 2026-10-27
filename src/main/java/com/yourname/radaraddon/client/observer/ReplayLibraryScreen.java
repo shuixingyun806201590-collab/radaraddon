@@ -50,7 +50,7 @@ public final class ReplayLibraryScreen extends Screen {
             if(token!=request || minecraft.screen!=this) return;
             busy=false;
             if(failure!=null) status="读取失败："+message(failure);
-            else { files=result; page=0; status=files.isEmpty()?"尚无录像：进入观战后按录制键，再停止并保存。":"共 "+files.size()+" 份本地录像"; }
+            else { files=result; page=0; status=files.isEmpty()?"尚无录像：观战中 Ctrl+R 开始，再按 Ctrl+R 停止并保存。":"共 "+files.size()+" 份本地录像"; }
             rebuildWidgets();
         }));
     }
