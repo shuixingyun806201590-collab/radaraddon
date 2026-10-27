@@ -219,7 +219,7 @@ function lbTipAhead(pd) {   // 挂头中心在轮轴前多少 m（沿甲板）
   const L = DATA.nose.lb, phi = lbSeated(pd) + pd;
   return (-L.zc * Math.cos(pd) - L.drop * Math.sin(pd) + (L.len - 0.3) * Math.sin(phi)) / 16;
 }
-function poseNose(g, compM, bar, pd = 0) {
+function poseNose(g, compM, bar, pd = 0, steerY = 0) {
   const N = DATA.nose, B = g.bones, P = N.link;
   for (const n in B) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
   const piston = Math.min(Math.max(compM, 0) * 16, 0.5 * N.travel * 16);
@@ -230,6 +230,7 @@ function poseNose(g, compM, bar, pd = 0) {
   if (B.link_lower) B.link_lower.rotation.x = P.side * beta;
   ["wheel_l", "wheel_r"].forEach(n => { if (B[n]) B[n].rotation.x = -g.spin; });
   if (B.launch_bar) B.launch_bar.rotation.x = -lbSeated(pd) * ease(bar);
+  if (B.steer) B.steer.rotation.y = steerY;   // R4：挂上后前轮随动，转向叉 / 机轮 / 弹射杆顺着轨道
   ["door_l", "door_r"].forEach(n => { if (B[n]) B[n].rotation.z = Math.sign(B[n].userData.pivot[0]) * P.door; });
 }
 
@@ -331,6 +332,7 @@ const NOTES = {
   l45: "45 t，轨道 90 格（行程 87 m），末速 67 m/s（约 130 节）：公开资料里福特级 EMALS 的设计点，约 2.7 s。",
   sea30: "航母 15 m/s 迎风航行 + 纵摇 ±2°：30 t、60 m/s。速度、行程都按相对甲板计算。",
   offset: "前轮偏中线 0.4 m 挂钩 + 甲板横摇 ±3°（叠加航行和纵摇）：弹射杆先收着，导向把挂头拉到中线（飞机绕主轮转约 3°），对正后弹射杆落座、0.6 s 后才能发令；行程中挂头偏离 < 1 cm。",
+  wide: "R4 没对准也能弹：前轮偏中线 0.9 m、机头歪 12° 停进挂钩区（航母航行 + 纵摇）。挂上后前轮随动、轮子和弹射杆顺着轨道，导向把挂头拉到中线（机头被带到约 19°），坐稳就能发令；行程里飞机像被拖的挂车一样自己摆正，脱钩时偏航 < 0.5°。",
 };
 const scenSel = document.getElementById("scenario");
 Object.keys(DATA.replays).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = k; scenSel.appendChild(o); });
@@ -429,9 +431,9 @@ function frame(now) {
     noseR.spin += (s[3] / DATA.nose.radius) * dt * parseFloat(rate.value) * (playing ? 1 : 0);
     const engaged = s[1] >= 1 && s[1] <= 3, seated = engaged && (s.length < 15 || s[14] >= 0.5 || s[1] >= 2);
     noseR.bar += Math.sign((seated ? 1 : 0) - noseR.bar) * Math.min(Math.abs((seated ? 1 : 0) - noseR.bar), dt * parseFloat(rate.value) / 0.6);
-    poseNose(noseR, s[6], noseR.bar, pd);
-    // 梭车锁到弹射杆挂头（游戏里锁到画面上的挂头，同式）：挂点行程 + 挂头前伸随俯仰 / 偏航的变化
-    let sh = engaged ? s[12] + lbTipAhead(pd) * Math.cos((s[13] || 0) * Math.PI / 180) - DATA.nose.lb.tip0 : s[12];
+    // R4：挂上后前轮随动（转角 = −机头偏航），弹射杆顺着轨道；梭车锁到弹射杆挂头（游戏里锁到画面上的挂头，同式）
+    poseNose(noseR, s[6], noseR.bar, pd, engaged ? -(s[13] || 0) * Math.PI / 180 : 0);
+    let sh = engaged ? s[12] + lbTipAhead(pd) - DATA.nose.lb.tip0 : s[12];
     if (!isNaN(relT) && tNow >= relT) sh = Math.max(0, relS - 4 * Math.max(0, tNow - relT - 0.1));
     shuttleR.position.set(0, 0.5, START_Z - sh - REACH);
     const kn = s[3] * 1.944;

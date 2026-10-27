@@ -103,7 +103,7 @@ def link_z(kind):
 # 不切进甲板槽两侧的甲板板。与 vehicle/wheel/LandingGearPose.LAUNCH_BAR_DEPLOY 一致（tools/ai/test_emals_assets.py 核对）。
 LB_X0, LB_X1, LB_PAD = 1.3, 1.9, 2.4
 LB_LEN, LB_DROP, LB_ZC, LB_T = 7.0, 1.0, -3.0, 0.8
-LB_HEAD, LB_SEAT = LB_T / 2 + 0.2, 0.1
+LB_HEAD, LB_SEAT = LB_T / 2 + 0.2, 0.25
 
 
 def lb_hub_drop_px(kind="nose"):

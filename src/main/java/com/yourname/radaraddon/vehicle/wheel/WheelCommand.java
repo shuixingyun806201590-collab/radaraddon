@@ -12,13 +12,19 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param driveSpeed Create 给的目标地速 m/s（沿车头，正 = 前进）；NaN = 没接动力 / 停转 / 过载 → 自由滚动
  * @param driveAccel 玩家设定的加速度 m/s²（只在有 driveSpeed 时用）
  * @param extension  支柱加长 m（0..{@link WheelTuning#STRUT_EXT_MAX}，玩家设定、液压限速伸缩）：轮子整体再往下伸这么多
+ * @param caster     EM-1 R4：前轮挂在弹射器上时自由随动（真机放下弹射杆即断开前轮转向）：轮子没有侧向力、转角 = 这个值 rad
+ *                   （右正，= 机头相对轨道偏航取反，轮子和弹射杆顺着轨道）；NaN = 正常转向
  */
 public record WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel,
-		double extension) {
+		double extension, double caster) {
 	public static final WheelCommand FREE = new WheelCommand(0, 0, 1, Double.NaN, 0, 0);
 
 	public WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel) {
 		this(brake, steer, deployed, driveSpeed, driveAccel, 0.0);
+	}
+
+	public WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel, double extension) {
+		this(brake, steer, deployed, driveSpeed, driveAccel, extension, Double.NaN);
 	}
 
 	public WheelCommand {
@@ -28,9 +34,13 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 		deployed = Double.isFinite(deployed) ? WheelTuning.clamp01(deployed) : 1.0;
 		driveAccel = Double.isFinite(driveAccel) ? WheelTuning.clamp(driveAccel, 0, WheelTuning.DRIVE_ACCEL_MAX) : 0.0;
 		if (!Double.isFinite(driveSpeed) || driveAccel <= 0) driveSpeed = Double.NaN;
+		caster = Double.isFinite(caster) ? WheelTuning.clamp(caster, -Math.PI / 2, Math.PI / 2) : Double.NaN;
 	}
 
 	public boolean driving() { return !Double.isNaN(driveSpeed); }
+
+	/** 自由随动（挂在弹射器上的前轮）：没有侧向力，转角 = {@link #caster}。 */
+	public boolean castering() { return !Double.isNaN(caster); }
 
 	public boolean stowed() { return deployed < WheelTuning.STOWED_BELOW; }
 }

@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  *   <li>主线程（轨道起点段方块实体 = 弹射器本体）：挂钩 {@link #tryHook}、发令 {@link #fire}、READY / RETRACT 时推进梭车 {@link #stepMain}；
  *       机载雷达 HUD 与弹射控制台的操作只置请求位（{@link #requestHook} / {@link #requestFire} / {@link #requestUnhook} /
  *       {@link #requestSpeedStep}），由弹射器本体下一 tick 取走执行；</li>
- *   <li>物理线程（飞机的车轮 inducer）：挂钩后 {@link #stepPhysics} 每个物理步算弹射力，事件（RELEASE / FLYOFF / ABORT_* / HOLDBACK_SLIP）
+ *   <li>物理线程（飞机的车轮 inducer）：挂钩后 {@link #stepPhysics} 每个物理步算弹射力，事件（RELEASE / FLYOFF / ABORT_* / HOLDBACK_SLIP / UNHOOK_LIFT）
  *       进队列，主线程 {@link #pollEvent} 取走提示玩家、扣储能。</li>
  * </ul>
  * 挂钩后物理线程超过 {@code staleSeconds} 没推进（飞机卸载 / 被冻结 / 前起落架拆了）→ 主线程脱钩或中止，梭车回位。
@@ -26,6 +26,8 @@ public final class CatapultLink {
 	private final long deckId;
 	private volatile long aircraftId, noseKey;
 	private volatile long lastPhysNanos;
+	/** HOOKED 时前起落架连续没登记多久 s（主线程）。 */
+	private double missing;
 	/** 操作请求（HUD / 控制台置位，弹射器本体主线程取走）。hookFor：要挂的飞机（0 = 挂钩区里任意一架，−1 = 没有请求）。 */
 	private volatile boolean fireRequested, unhookRequested;
 	private volatile long hookFor = -1;
@@ -111,6 +113,7 @@ public final class CatapultLink {
 			aircraftId = aircraft;
 			noseKey = nose;
 			lastPhysNanos = nanos;
+			missing = 0;
 			events.clear();
 			return true;
 		}
@@ -171,6 +174,24 @@ public final class CatapultLink {
 			}
 			CatapultOutput o = shot.step(null, null, false, dt);
 			if (!o.event().isEmpty()) events.add(o.event());
+		}
+	}
+
+	/**
+	 * 主线程每 tick：HOOKED 时被挂的前起落架这 tick 还登记着吗（收了 / 拆了 / 飞机滑走 / 甲板采样闪断）。
+	 * 连续 {@link CatapultTuning#HOOK_LOST_SECONDS} 没登记才脱钩（R4：原来 2 tick 就脱，有人驾驶时一颠就掉），返回 true。
+	 */
+	public boolean notePresence(boolean present, double dt) {
+		synchronized (shot) {
+			if (shot.phase() != CatapultPhase.HOOKED || present) {
+				missing = 0;
+				return false;
+			}
+			missing += dt;
+			if (missing < CatapultTuning.HOOK_LOST_SECONDS) return false;
+			missing = 0;
+			shot.unhook();
+			return true;
 		}
 	}
 

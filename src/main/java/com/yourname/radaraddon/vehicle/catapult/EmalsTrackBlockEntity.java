@@ -146,8 +146,9 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		phase = l.phase();
 		if (phase == CatapultPhase.READY) {
 			tryHook(l, deckKey, shipId, gt, now, hookReq);
-		} else if (phase == CatapultPhase.HOOKED && !CatapultHookIndex.present(deckKey, l.aircraftId(), l.noseKey(), gt)) {
-			l.unhook();  // 前起落架收了 / 拆了 / 飞机滑走了
+		} else if (phase == CatapultPhase.HOOKED
+				&& l.notePresence(CatapultHookIndex.present(deckKey, l.aircraftId(), l.noseKey(), gt), TICK)) {
+			// 前起落架收了 / 拆了 / 飞机滑走了：连续 1 s 没登记才脱（R4：甲板采样闪断、一颠不算）
 			notifyNear(Component.translatable("radaraddon.emals.unhooked"));
 		}
 		if (l.consumeFireRequest()) fire(l);
@@ -468,7 +469,8 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 	/**
 	 * 被挂前起落架画面上的弹射杆挂头离起点多远，再减去静载挂头前伸 = 梭车该放的"挂点"行程 m（渲染器再加 {@link CatapultTuning#SHUTTLE_REACH}）。
 	 * 轮轴 = 前起落架挂点下移（行程 + 加长 − 画面压缩）；挂头前伸按机体相对甲板俯仰（{@link LandingGearPose#launchBarTipAhead}），
-	 * 方向按机头在甲板面内的投影。读不到（飞机没加载 / 不是前起落架）返回 NaN。
+	 * 方向按<b>弹射杆</b>在甲板面内的投影（杆装在转向叉上：机头方向再转画面转角；R4 挂上后前轮随动，杆顺着轨道）。
+	 * 读不到（飞机没加载 / 不是前起落架）返回 NaN。
 	 */
 	private double lockedS(float partial) {
 		if (hookedNose == 0L || level == null) return Double.NaN;
@@ -481,18 +483,22 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 		Vec3 fwdShip = new Vec3(nf.getStepX(), 0, nf.getStepZ());
 		Vec3 axle = new Vec3(np.getX() + 0.5, np.getY() + k.anchorY, np.getZ() + 0.5).add(fwdShip.scale(k.anchorFwd))
 				.subtract(0, k.travel + w.renderExtension(partial) - w.renderCompression(partial) + k.launchBarHubDrop(), 0);  // 挂点（大轮前起落架虚拟到标准轮轴高）
+		double st = w.renderSteer(partial);
+		Vec3 barShip = fwdShip.scale(Math.cos(st)).add(new Vec3(-fwdShip.z, 0, fwdShip.x).scale(Math.sin(st)));  // 右正（同 WheelVehicleSolver）
 		Vec3 axW = VsPhysics.pointToWorld(air, axle, true), fwW = VsPhysics.directionToWorld(air, fwdShip, true);
-		if (axW == null || fwW == null) return Double.NaN;
+		Vec3 barW = VsPhysics.directionToWorld(air, barShip, true);
+		if (axW == null || fwW == null || barW == null) return Double.NaN;
 		Object deck = VsPhysics.shipAt(level, worldPosition);
 		Vec3 axL = deck == null ? axW : VsPhysics.pointToLocal(deck, axW, true);
 		Vec3 fwL = deck == null ? fwW : VsPhysics.directionToLocal(deck, fwW, true);
-		if (axL == null || fwL == null || fwL.lengthSqr() < 1e-9) return Double.NaN;
+		Vec3 barL = deck == null ? barW : VsPhysics.directionToLocal(deck, barW, true);
+		if (axL == null || fwL == null || barL == null || fwL.lengthSqr() < 1e-9) return Double.NaN;
 		fwL = fwL.normalize();
 		Direction f = facing();
 		Vec3 dir = new Vec3(f.getStepX(), 0, f.getStepZ());
 		Vec3 start = new Vec3(worldPosition.getX() + 0.5 - f.getStepX() * 0.5, worldPosition.getY() + 1.0,
 				worldPosition.getZ() + 0.5 - f.getStepZ() * 0.5);
-		Vec3 flat = new Vec3(fwL.x, 0, fwL.z);
+		Vec3 flat = new Vec3(barL.x, 0, barL.z);
 		double pitchDown = -Math.asin(Math.max(-0.5, Math.min(0.5, fwL.y)));
 		double flatAlong = flat.lengthSqr() < 1e-9 ? 1.0 : flat.normalize().dot(dir);
 		double tip = axL.subtract(start).dot(dir) + LandingGearPose.launchBarTipAhead(k, pitchDown) * flatAlong;

@@ -32,7 +32,7 @@ public final class LandingGearPose {
 	 * 臂端外伸挂头的半厚 / 放下后挂头最低棱离甲板 px。与 art/landing_gear/geometry.py 的 LB_LEN / LB_DROP / LB_ZC / LB_HEAD / LB_SEAT 一致。
 	 */
 	public static final double LAUNCH_BAR_LEN = 7.0, LAUNCH_BAR_DROP = 1.0, LAUNCH_BAR_ZC = -3.0;
-	public static final double LAUNCH_BAR_HEAD = 0.6, LAUNCH_BAR_SEAT = 0.1;
+	public static final double LAUNCH_BAR_HEAD = 0.6, LAUNCH_BAR_SEAT = 0.25;
 	/** 机体与甲板平行时的放下转角（geometry.py LB_DEPLOY）。 */
 	public static final double LAUNCH_BAR_DEPLOY = launchBarSeated(0.0);
 	/**

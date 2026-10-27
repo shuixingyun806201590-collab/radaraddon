@@ -151,12 +151,16 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		}
 
 		double rpm = isOverStressed() ? 0.0 : getSpeed();
-		// EM-1 R2：前轮挂上弹射器后转向锁中（真机放下弹射杆即断开前轮转向），横向只由导向把弹射杆挂头拉到中线
-		double steerCmd = controls.steer();
+		// EM-1 R2/R4：前轮挂上弹射器后断开转向（真机放下弹射杆即断开前轮转向）、自由随动：轮子和弹射杆顺着轨道（转角 = −机头偏航），
+		// 没有侧向力，横向只由导向把弹射杆挂头拉到中线；机身歪着也能坐进梭车，行程中飞机自己摆正
+		double steerCmd = controls.steer(), caster = Double.NaN;
 		CatapultLink held = kind.hasLaunchBar() ? CatapultLinks.get(id) : null;
-		if (held != null && held.noseKey() == key && held.engaged()) steerCmd = 0.0;
+		if (held != null && held.noseKey() == key && held.engaged()) {
+			steerCmd = 0.0;
+			caster = -Math.toRadians(held.yawDeg());
+		}
 		WheelCommand cmd = new WheelCommand(controls.brake(), steerCmd, sequencer.gear(),
-				WheelTuning.driveSpeed(kind, rpm), accel, ext.now());
+				WheelTuning.driveSpeed(kind, rpm), accel, ext.now(), caster);
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
 
@@ -191,7 +195,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	}
 
 	/**
-	 * EM-1：前起落架放下且承重 → 登记为可挂钩（键 = 脚下甲板船，世界地面按维度）；挂点 = 前轮轮轴（船坞坐标）。
+	 * EM-1：前起落架放下锁定 → 登记为可挂钩（键 = 脚下甲板船，世界地面按维度）；挂点 = 前轮轮轴（船坞坐标）。
+	 * R4：不再要求本 tick 承重（有人驾驶时机头一颠就掉登记、2 tick 后脱钩）；离甲板多高由弹射器按杆长判（{@code CatapultShot.inHookZone}）。
 	 * 同时把弹射器状态同步给客户端：弹射杆放下（R2：挂上且挂头对正、坐进梭车后才放）、甲板船（画面上按机体相对甲板俯仰修正
 	 * 弹射杆放下角）与 HUD 钮（在挂钩区 / 对正中 / 可弹射 / 弹射中 + 设定末速）。
 	 */
@@ -220,7 +225,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		if (cmd.stowed() || sequencer.gear() < 1.0) return;
 		WheelStepResult r = ind.lastResult();
 		int i = ind.indexOf(key);
-		if (r == null || i < 0 || i >= r.normalLoad().length || i >= r.compression().length || !(r.normalLoad()[i] > 0)) return;
+		if (r == null || i < 0 || i >= r.compression().length) return;
 		// VW-2：大轮前起落架的挂点虚拟到标准前轮的轮轴高度（弹射杆铰点离甲板同高），弹射物理与标准前轮相同
 		WheelVec hook = anchorShip.add(new WheelVec(0, -(kind().travel + ext.now() - r.compression()[i] + kind().launchBarHubDrop()), 0));
 		long deckKey = deckId > 0 ? deckId : CatapultHookIndex.worldKey(level);

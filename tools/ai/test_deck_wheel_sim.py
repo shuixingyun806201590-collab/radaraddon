@@ -147,9 +147,12 @@ public class DeckSimProbe {
   }
  }
 
+ /** 第 i 只起落架本步的控制量（弹射仿真覆盖：挂上后前轮随动）。 */
+ WheelCommand cmdFor(int i) { return new WheelCommand(brake, steerIn, 1, driveSpeed, accelCmd); }
+
  void tick() {
   if (step % 3 == 0) refresh();
-  for (int i = 0; i < 3; i++) specs[i] = specs[i].withCmd(new WheelCommand(brake, steerIn, 1, driveSpeed, accelCmd));
+  for (int i = 0; i < 3; i++) specs[i] = specs[i].withCmd(cmdFor(i));
   WheelBodyState b = state(), d = deck();
   WheelBodyState[] decks = { d, d, d };
   WheelStepResult r = solver.step(b, specs, decks, DT, nanos());
