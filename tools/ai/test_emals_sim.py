@@ -5,8 +5,10 @@
 - 弹射器状态机：挂钩 → 牵制杆 → 张紧 → 闭环恒拖曳力 → 行程末端脱钩 → 梭车制动回位；
 - 预检：储能 / 过载 / 推力不够就拒绝（不做冷弹射）；中止：偏出 / 前轮离甲板 / 甲板丢失。
 场景：20 / 30 / 45 t、末速 60–67 m/s、行程 37–87 m；航母 15 m/s + 纵摇 ±2°；牵制杆额定内 / 超额；三类拒绝；提前离地中止；梭车回位；
-HUD / 控制台请求位（挂钩 / 弹射 / 脱钩 / 换档）；末速设得过高、行程内已能飞起 → 主起落架离甲板后提前脱钩（不再把机头按着往下扎）；R2 对正：挂头导向、坐稳前拒绝 ALIGN、偏中线 0.4 m 拉正、机头歪 10° 永不放行，
-起落架画面弹射杆放下角 Java == geometry.py。
+HUD / 控制台请求位（挂钩 / 弹射 / 脱钩 / 换档）；末速设得过高、行程内已能飞起 → 主起落架离甲板后提前脱钩（不再把机头按着往下扎）；R2 对正：挂头导向、坐稳前拒绝 ALIGN、偏中线 0.4 m 拉正、机头歪 25° 永不放行，
+起落架画面弹射杆放下角 Java == geometry.py；
+R4（用户"飞机驾驶员不可能完全做到对准跑道……经常容易脱钩直接飞出去"）：挂上后前轮随动、对正包络 20° / 5 cm、挂钩区离中线 1 m、
+偏 0.9 m + 歪 12° / 歪 18° 都能弹且行程中自己摆正；行程中机头被拽起不中止；推满油门 2.5 倍机重不脱；没登记 / 杆够不着 1 s 才脱钩。
 用法：python tools/ai/test_emals_sim.py [--verbose] [--jdk PATH] [--dump art/emals/preview/replays.json]
 """
 import argparse
@@ -35,7 +37,13 @@ public class EmalsSimProbe extends DeckSimProbe {
  double noseMin = 9;
  double lastTowG;
  double relQ = Double.NaN, relT = -1, minPitchAfter = 99;   // 脱钩那一步机体俯仰角速度°/s（相对甲板，抬头正）；脱钩后 1.5 s 内最低俯仰°
+ double relYaw = Double.NaN;                                   // 脱钩那一步机头相对轨道偏航°
+ double noseOff, noseOffMax, hookHMax;                         // 行程中前轮连续离甲板（压缩量 0）最长 s；挂点离甲板最高 m
+ double bumpT;                                                 // 已加的机头上抬扰动时长 s
+ double steerErr;                                              // 挂着时前轮转角 + 机头偏航（随动误差）最大 °
  static boolean DUMP = false;
+ static boolean CASTER = true;                                 // R4：挂上后前轮随动（false = R2 的锁中）
+ static double bumpAtS = -1, bumpW = 0, bumpSecs = 0;           // 行程中到 s 处在挂点加向上 bumpW 倍机重、持续 bumpSecs（模拟驾驶员带杆 / 甲板颠簸）
  StringBuilder rec;
 
  EmalsSimProbe(double m) {
@@ -53,10 +61,29 @@ public class EmalsSimProbe extends DeckSimProbe {
   refresh();
  }
 
+ boolean engaged() {
+  CatapultPhase ph = cat == null ? CatapultPhase.READY : cat.phase();
+  return ph == CatapultPhase.HOOKED || ph == CatapultPhase.TENSION || ph == CatapultPhase.STROKE;
+ }
+
+ /** 游戏 WheelBlockEntityBase 同式：挂上后前轮转向指令清零、随动角 = −机头偏航。 */
+ @Override
+ WheelCommand cmdFor(int i) {
+  if (i != 0 || !engaged()) return super.cmdFor(i);
+  return new WheelCommand(brake, 0, 1, driveSpeed, accelCmd, 0, CASTER ? -Math.toRadians(cat.lastYawDeg()) : Double.NaN);
+ }
+
  @Override
  WheelVec[] external(WheelBodyState b, WheelBodyState d, WheelStepResult r) {
   if (cat == null) return null;
   boolean nose = r != null && r.compression().length > 0 && r.compression()[0] > 0;
+  if (cat.phase() == CatapultPhase.HOOKED && r != null && r.steerAngle().length > 0)
+   steerErr = Math.max(steerErr, Math.abs(Math.toDegrees(r.steerAngle()[0]) + (CASTER ? cat.lastYawDeg() : 0)));
+  if (cat.phase() == CatapultPhase.STROKE) {
+   noseOff = nose ? 0 : noseOff + DT;
+   noseOffMax = Math.max(noseOffMax, noseOff);
+   hookHMax = Math.max(hookHMax, cat.heightOf(d.toShip(b.toWorld(hook))));
+  }
   // 主起落架还吃力 = 还在甲板上（看承重不看压缩量；游戏 VsWheelInducer.catapult 同式）
   boolean mains = r == null || r.normalLoad().length < 3
     || r.normalLoad()[1] + r.normalLoad()[2] > CatapultTuning.FLYOFF_LOAD_W * mass * WheelTuning.G;
@@ -66,12 +93,17 @@ public class EmalsSimProbe extends DeckSimProbe {
   if (!o.event().isEmpty()) {
    events.add(o.event());
    if (o.event().startsWith("ABORT")) aborted = true;
-   if ("RELEASE".equals(o.event()) || "FLYOFF".equals(o.event())) { relQ = pitchRateDeg(); relT = t; }
+   if ("RELEASE".equals(o.event()) || "FLYOFF".equals(o.event())) { relQ = pitchRateDeg(); relT = t; relYaw = Math.abs(yawRelDeg(this)); }
   }
   if (relT >= 0 && t - relT <= 1.5) minPitchAfter = Math.min(minPitchAfter, pitchDeg());
   boolean any = o.force().length() > 0;
   if (aborted && any) forceAfterAbort = true;
-  return any ? new WheelVec[]{ o.force(), o.point() } : null;
+  WheelVec f = o.force();
+  if (cat.phase() == CatapultPhase.STROKE && bumpAtS >= 0 && cat.lastS() >= bumpAtS && bumpT < bumpSecs) {
+   bumpT += DT;
+   f = f.add(d.dirToWorld(WheelVec.UP).mul(bumpW * mass * WheelTuning.G));
+  }
+  return f.length() > 0 ? new WheelVec[]{ f, b.toWorld(hook) } : null;
  }
 
  static void out(String s, String k, double v) { System.out.println("M " + s + " " + k + " " + v); }
@@ -154,11 +186,14 @@ public class EmalsSimProbe extends DeckSimProbe {
   double yaw0 = yawRelDeg(p);
   p.brake = 0;
   CatapultPreflight pre = p.cat.fire(vEnd);
-  double maxYaw = 0, t = 0;
+  double maxYaw = 0, t = 0, yawRate = 0, prevYaw = yawRelDeg(p);
   while (t < 8 && p.cat.phase() != CatapultPhase.RETRACT && p.cat.phase() != CatapultPhase.READY) {
    p.tick(); t += DT;
    p.sample(t);
-   maxYaw = Math.max(maxYaw, Math.abs(yawRelDeg(p) - yaw0));
+   double y = yawRelDeg(p);
+   maxYaw = Math.max(maxYaw, Math.abs(y - yaw0));
+   yawRate = Math.max(yawRate, Math.abs(y - prevYaw) / DT);
+   prevYaw = y;
   }
   if (p.rec != null) {
    for (int i = 0; i < 45; i++) { p.tick(); p.sample(t + (i + 1) * DT); }
@@ -185,6 +220,11 @@ public class EmalsSimProbe extends DeckSimProbe {
   out(name, "minPitchAfter", p.minPitchAfter);
   out(name, "relSpeedFrac", p.cat.releaseSpeed() / vEnd);
   out(name, "launchTime", t);
+  out(name, "relYaw", Double.isNaN(p.relYaw) ? 99 : p.relYaw);
+  out(name, "noseOffMax", p.noseOffMax);
+  out(name, "hookHMax", p.hookHMax);
+  out(name, "yawRate", yawRate);
+  out(name, "steerErr", p.steerErr);
   if (p.rec != null) return;  // 回放模式只要轨迹
   // 梭车回位：回位前不能再挂钩
   boolean rehookEarly = p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd);
@@ -203,6 +243,8 @@ public class EmalsSimProbe extends DeckSimProbe {
    launch("sea30", 30000, 60, 60, 15, 2.0, 0.4);
    offX = 0.4; rollDeg = 3.0;
    launch("offset", 30000, 60, 60, 15, 2.0, 0.4);
+   offX = 0.9; rollDeg = 0; yawDeg = 12;
+   launch("wide", 30000, 60, 60, 15, 2.0, 0.4);
    System.out.println("DONE");
    return;
   }
@@ -215,6 +257,20 @@ public class EmalsSimProbe extends DeckSimProbe {
   offX = 0.4; rollDeg = 3.0;
   launch("offset", 30000, 60, 60, 15, 2.0, 0.4);
   offX = 0; rollDeg = 0;
+  // R4 用户"飞机驾驶员不可能完全做到对准跑道"：前轮离中线 0.9 m + 机头歪 12°（两种组合）停进挂钩区、带刹车，航母 15 m/s + 纵摇 ±2°；
+  // 前轮随动、导向把挂头拉到中线，坐稳发令，行程中飞机像挂车一样自己摆正
+  offX = 0.9; yawDeg = 12;
+  launch("wide", 30000, 60, 60, 15, 2.0, 0.4);
+  offX = -0.9;
+  launch("wideB", 30000, 60, 60, 15, 2.0, 0.4);
+  offX = 0; yawDeg = 18;
+  launch("yaw18", 45000, 67, 90, 0, 0, 0.4);
+  yawDeg = 0;
+  // 行程中（约 40% 末速）机头被向上拽 2.1 倍机重 0.4 s（驾驶员带杆 / 颠簸）：前轮离甲板 0.2 s 以上、弹射杆仍够得着梭车。
+  // R2 规则（前轮压缩量为零 0.15 s）这里就中止，飞机带着四成速度冲出去；R4 不中止
+  bumpAtS = 10; bumpW = 2.1; bumpSecs = 0.4;
+  launch("bump", 30000, 60, 60, 0, 0, 0.4);
+  bumpAtS = -1;
   // 2026-10-27 用户"弹射到最后好像把飞机猛的往地上勾"：末速设得远高于这架飞机的起飞速度（末端升力 3 / 4 倍机重）。
   // 主起落架先离甲板、弹射杆还把机头按着 → 绕前轮低头；离舰判定（主起落架不吃力 0.05 s）提前脱钩
   liftAtEnd = 4.0; vRefOff = 0;
@@ -222,8 +278,8 @@ public class EmalsSimProbe extends DeckSimProbe {
   liftAtEnd = 3.0;
   launch("flyoff30", 30000, 60, 60, 0, 0, 0.4);
   liftAtEnd = 1.0; vRefOff = 8;
-  // 机头歪 10°（> 对正 6°）挂上：导向拉不正偏航 → 一直不放行（ALIGN），挂着不出推力
-  yawDeg = 10;
+  // 机头歪 25°（> 对正 20°）挂上：一直不放行（ALIGN），挂着不出推力
+  yawDeg = 25;
   {
    EmalsSimProbe p = setup(30000, 60, 0, 0);
    boolean hooked = p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd);
@@ -244,7 +300,17 @@ public class EmalsSimProbe extends DeckSimProbe {
    out("pose", "tip" + (k + 1), LandingGearPose.launchBarTipAhead(Math.toRadians(3.0 * k)));
   }
   out("pose", "tipConst", CatapultTuning.LAUNCH_BAR_TIP_AHEAD);
-  // 牵制杆：额定内（推力 0.9 W）不动；超额定（1.6 W）提前脱开
+  // 牵制杆：推力 0.9 W 不动；R4 等发令时推满油门 2.5 W 仍挂着（R2 超 1.5 W 就脱开）；超打滑门限 3.2 W 才提前脱开
+  {
+   EmalsSimProbe p = setup(20000, 60, 0, 0);
+   p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd);
+   p.brake = 0; p.thrustW = 2.5;
+   p.run(0.5);
+   double s0 = p.cat.lastS();
+   p.run(2.5);
+   out("hold25", "still", p.cat.phase() == CatapultPhase.HOOKED && !p.events.contains("HOLDBACK_SLIP") ? 1 : 0);
+   out("hold25", "drift", Math.abs(p.cat.lastS() - s0));
+  }
   {
    EmalsSimProbe p = setup(20000, 60, 0, 0);
    p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd);
@@ -258,7 +324,7 @@ public class EmalsSimProbe extends DeckSimProbe {
   {
    EmalsSimProbe p = setup(20000, 60, 0, 0);
    p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd);
-   p.brake = 0; p.thrustW = 1.6;
+   p.brake = 0; p.thrustW = 3.2;
    p.run(3.0);
    out("holdSlip", "slip", p.events.contains("HOLDBACK_SLIP") ? 1 : 0);
   }
@@ -326,6 +392,17 @@ public class EmalsSimProbe extends DeckSimProbe {
    out("link", "abort", pre.ok() && before == CatapultPhase.STROKE && aborted && l.stepPhysics(p.state(), p.deck(), true, DT, 2_000_000_000L) == null ? 1 : 0);
    l.requestFire();
    out("link", "fireReq", l.consumeFireRequest() && !l.consumeFireRequest() ? 1 : 0);
+   // R4：挂着时前起落架没登记（甲板采样闪断 / 一颠）0.5 s 不脱钩，连续 1 s 才脱钩
+   {
+    CatapultLink m = new CatapultLink(new CatapultShot(new WheelVec(0, DECK_Y, 40), new WheelVec(0, 0, -1), WheelVec.UP, 57), 7);
+    m.tryHook(11, 22, p.state(), p.deck(), p.hook, p.fwd, 0L);
+    boolean lost = false;
+    for (int i = 0; i < 10; i++) lost |= m.notePresence(false, 0.05);
+    boolean keep = !lost && m.phase() == CatapultPhase.HOOKED;
+    m.notePresence(true, 0.05);
+    for (int i = 0; i < 21 && !lost; i++) lost = m.notePresence(false, 0.05);
+    out("link", "presenceGrace", keep && lost && m.phase() == CatapultPhase.READY ? 1 : 0);
+   }
    // HUD / 控制台的其它请求位：挂钩（指定飞机 / 任意）、脱钩、换档累加，取一次就清
    l.requestHook(11);
    boolean hk = l.consumeHookRequest() == 11 && l.consumeHookRequest() == -1;
@@ -341,14 +418,36 @@ public class EmalsSimProbe extends DeckSimProbe {
    for (int i = 0; i < 400 && l.phase() != CatapultPhase.READY; i++) l.stepMain(0.05, 3_000_000_000L, 0.5);
    out("link", "retract", l.phase() == CatapultPhase.READY ? 1 : 0);
   }
-  // 挂钩条件：偏离中线 1 m 挂不上
-  {
+  // 挂钩条件：偏离中线 1.3 m 挂不上；0.95 m 挂得上（R4 放宽到 1 m）
+  for (double off : new double[]{ 1.3, 0.95 }) {
    EmalsSimProbe p = new EmalsSimProbe(20000);
    p.cat = new CatapultShot(new WheelVec(0, DECK_Y, 40), new WheelVec(0, 0, -1), WheelVec.UP, 57);
    p.brake = 1;
-   p.placeOnDeck(1.0, 40 + 6, 0.05, WheelVec.ZERO, 0);
+   p.placeOnDeck(off, 40 + 6, 0.05, WheelVec.ZERO, 0);
    p.run(1.5);
-   out("hookOff", "hooked", p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd) ? 1 : 0);
+   out(off > 1 ? "hookOff" : "hookWide", "hooked", p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd) ? 1 : 0);
+  }
+  // R4 挂钩不再要求前轮承重，改看挂点离甲板高度：前轮离甲板 0.2 m（机头被带起）仍在挂钩区；高 1 m（不在这层甲板上）不在
+  for (double h : new double[]{ 0.2, 1.0 }) {
+   EmalsSimProbe p = new EmalsSimProbe(20000);
+   p.cat = new CatapultShot(new WheelVec(0, DECK_Y, 40), new WheelVec(0, 0, -1), WheelVec.UP, 57);
+   p.placeOnDeck(0, 40 + 6 - 0.3, h, WheelVec.ZERO, 0);
+   out(h < 0.5 ? "hookLifted" : "hookHigh", "zone", p.cat.inHookZone(p.state(), p.deck(), p.hook) ? 1 : 0);
+   out(h < 0.5 ? "hookLifted" : "hookHigh", "height", p.cat.heightOf(p.deck().toShip(p.state().toWorld(p.hook))));
+  }
+  // R4 挂着等发令时机头被拉起、弹射杆够不着梭车：0.5 s 不脱钩，连续 1 s 才脱钩（UNHOOK_LIFT）
+  {
+   EmalsSimProbe p = setup(20000, 60, 0, 0), q = new EmalsSimProbe(20000);
+   q.placeOnDeck(0, 40 + 6 - 0.3, 1.0, WheelVec.ZERO, 0);
+   CatapultShot c = new CatapultShot(new WheelVec(0, DECK_Y, 40), new WheelVec(0, 0, -1), WheelVec.UP, 57);
+   c.tryHook(p.state(), p.deck(), p.hook, p.fwd);
+   for (int i = 0; i < 30; i++) c.step(q.state(), q.deck(), false, DT);
+   boolean held = c.phase() == CatapultPhase.HOOKED;
+   c.step(p.state(), p.deck(), true, DT);
+   String ev = "";
+   for (int i = 0; i < 70 && ev.isEmpty(); i++) ev = c.step(q.state(), q.deck(), false, DT).event();
+   out("liftHook", "short", held ? 1 : 0);
+   out("liftHook", "unhook", "UNHOOK_LIFT".equals(ev) && c.phase() == CatapultPhase.READY ? 1 : 0);
   }
   // 前轮停在起点后 0.3 m（> HOOK_BEHIND）：梭车不能再往后退，弹射杆够不着推块 → 挂不上
   {
@@ -376,7 +475,8 @@ for s, label in (("l20", "20 t / 60 m/s / 轨道 40"), ("l30", "30 t / 60 m/s / 
         (s, "p2m", "<=", 1.10, f"{label}：峰均比 ≤ 1.10（恒拖曳力）"),
         (s, "peakTowG", "<=", 5.0, f"{label}：拖曳峰值 ≤ 5 g"),
         (s, "energyRatio", "<=", 1.05, f"{label}：实际用能 ≤ 预检能量 × 1.05"),
-        (s, "lateral", "<=", 0.03, f"{label}：行程中弹射杆挂头离中线 ≤ 0.03 m（梭车画面核对过的对正包络）"),
+        (s, "lateral", "<=", 0.03, f"{label}：行程中弹射杆挂头离中线 ≤ 0.03 m"),
+        (s, "steerErr", "<=", 0.5, f"{label}：挂着时前轮随动，转角 = −机头偏航（误差 ≤ 0.5°）"),
         (s, "yaw", "<=", 2.0, f"{label}：机头相对甲板偏转 ≤ 2°"),
         (s, "earlyAlign", ">=", 1, f"{label}：挂上立刻发令 → 拒绝 ALIGN（弹射杆还在落），仍挂着"),
         (s, "seatTime", "<=", 1.05, f"{label}：正对挂上 → 0.6 s 坐稳，1 s 内可发令"),
@@ -384,6 +484,27 @@ for s, label in (("l20", "20 t / 60 m/s / 轨道 40"), ("l30", "30 t / 60 m/s / 
         (s, "flyoff", "<=", 0, f"{label}：正常弹射不会提前脱钩（主起落架一直吃力）"),
         (s, "relQ", ">=", -2.0, f"{label}：脱钩那一刻不低头（俯仰角速度 ≥ −2°/s）"),
     ]
+for s, label in (("wide", "前轮偏中线 0.9 m + 机头歪 12°（同向）+ 航母 15 m/s"),
+                 ("wideB", "前轮偏中线 0.9 m + 机头歪 12°（反向）+ 航母 15 m/s"),
+                 ("yaw18", "机头歪 18°、45 t / 67 m/s")):
+    GATES += [
+        (s, "hooked", ">=", 1, f"R4 {label}：挂得上"),
+        (s, "seatTime", "<=", 3.0, f"R4 {label}：3 s 内坐稳可发令（R2 偏航 > 6° 永不放行）"),
+        (s, "fireYaw", "<=", 20.0, f"R4 {label}：发令时机头偏航在对正包络 20° 内"),
+        (s, "preOk", ">=", 1, f"R4 {label}：预检通过"),
+        (s, "released", ">=", 1, f"R4 {label}：行程末端脱钩"),
+        (s, "aborts", "<=", 0, f"R4 {label}：无中止"),
+        (s, "endErr", "<=", 0.02, f"R4 {label}：末速误差 ≤ 2%"),
+        (s, "p2m", "<=", 1.10, f"R4 {label}：峰均比 ≤ 1.10"),
+        (s, "relYaw", "<=", 2.0, f"R4 {label}：飞机在行程里像挂车一样摆正，脱钩时偏航 ≤ 2°"),
+        (s, "lateral", "<=", 0.08, f"R4 {label}：行程中挂头离中线 ≤ 0.08 m（art/emals 穿模扫描的横偏包络）"),
+        (s, "steerErr", "<=", 0.5, f"R4 {label}：挂着时前轮随动（转角 = −机头偏航，弹射杆顺着轨道）"),
+        (s, "yawRate", "<=", 30.0, f"R4 {label}：行程中偏航角速度 ≤ 30°/s（画面随动约滞后 0.2 s → 残差 ≤ 6°，art/emals 扫描包络）"),
+    ]
+GATES += [
+    ("wide", "hookLateral", ">=", 0.85, "R4 场景有效：挂上时挂头确实偏 0.85 m 以上（R2 挂钩区只到 0.6 m）"),
+    ("wide", "fireYaw", ">=", 12.0, "R4 场景有效：导向拉正挂头后机头偏航更大（> 12°，R2 的 6° 包络放不下）"),
+]
 GATES += [
     ("flyoff", "flyoff", ">=", 1, "末端升力 4 倍机重（末速设得过高）：主起落架离甲板后提前脱钩（FLYOFF）"),
     ("flyoff", "relSpeedFrac", ">=", 0.7, "提前脱钩时速度已到设定末速的 70% 以上（飞得起来）"),
@@ -402,19 +523,24 @@ GATES += [
     ("offset", "hookLateral", ">=", 0.3, "偏中线 0.4 m：挂上时挂头确实偏（场景有效）"),
     ("offset", "seatTime", "<=", 3.0, "偏中线 0.4 m + 横摇 ±3°：导向 3 s 内把挂头拉到中线 ±0.03 m、弹射杆坐稳"),
     ("offset", "fireLateral", "<=", 0.03, "偏中线 0.4 m：发令时挂头离中线 ≤ 0.03 m"),
-    ("offset", "fireYaw", "<=", 6.0, "偏中线 0.4 m：发令时机头偏航 ≤ 6°（飞机绕主轮转了一点，轮轴留在一侧）"),
-    ("offset", "lateral", "<=", 0.03, "偏中线 0.4 m + 横摇 ±3°：行程中挂头离中线 ≤ 0.03 m（对正包络）"),
-    ("offset", "strokeYaw", "<=", 6.0, "偏中线 0.4 m + 横摇 ±3°：行程中机头偏航 ≤ 6°（对正包络）"),
+    ("offset", "fireYaw", "<=", 6.0, "偏中线 0.4 m：发令时机头偏航 ≤ 6°（飞机绕主轮转了一点）"),
+    ("offset", "lateral", "<=", 0.03, "偏中线 0.4 m + 横摇 ±3°：行程中挂头离中线 ≤ 0.03 m"),
+    ("offset", "strokeYaw", "<=", 6.0, "偏中线 0.4 m + 横摇 ±3°：行程中机头偏航 ≤ 6°"),
     ("offset", "endLateral", "<=", 0.01, "偏中线 0.4 m + 横摇 ±3°：脱钩时挂头在中线（≤ 0.01 m）"),
-    ("crooked", "hooked", ">=", 1, "机头歪 10° 进挂钩区：能挂上（挂钩区只看前轮位置）"),
-    ("crooked", "refused", ">=", 1, "机头歪 10°（> 6°）：导向拉不正偏航 → 一直不落杆、发令拒绝 ALIGN"),
-    ("crooked", "yaw", ">=", 6.0, "机头歪 10°：偏航仍超对正包络（场景有效）"),
-    ("crooked", "drift", "<=", 0.05, "机头歪 10°：被拒后仍挂着、不出推力（3 s 前移 ≤ 0.05 m）"),
+    ("crooked", "hooked", ">=", 1, "机头歪 25° 进挂钩区：能挂上（挂钩区只看前轮位置）"),
+    ("crooked", "refused", ">=", 1, "机头歪 25°（> 20°）：一直不落杆、发令拒绝 ALIGN"),
+    ("crooked", "yaw", ">=", 20.0, "机头歪 25°：偏航仍超对正包络（场景有效）"),
+    ("crooked", "drift", "<=", 0.05, "机头歪 25°：被拒后仍挂着、不出推力（3 s 前移 ≤ 0.05 m）"),
     ("l45", "launchTime", "range", (2.0, 3.5), "45 t / 67 m/s / 87 m 行程：弹射历时 2–3.5 s（公开资料 2–3 s）"),
+    ("bump", "noseOffMax", ">=", 0.15, "行程中机头被拽起：前轮连续离甲板 ≥ 0.15 s（R2 会在这里中止；场景有效）"),
+    ("bump", "aborts", "<=", 0, "R4：前轮离甲板但弹射杆够得着 → 不中止"),
+    ("bump", "relSpeedFrac", ">=", 0.7, "R4：机头被拽起后仍弹到末速七成以上才脱钩（R2 在约四成速度中止）"),
     ("l20", "retractTime", "<=", 40 / 4.0 + 1.5, "梭车制动后 4 m/s 回位"),
     ("hold", "drift", "<=", 0.05, "牵制杆：挂钩后发动机推力 0.9 倍机重，3 s 前移 ≤ 0.05 m"),
     ("hold", "still", ">=", 1, "牵制杆：额定内保持挂钩"),
-    ("holdSlip", "slip", ">=", 1, "牵制杆：推力 1.6 倍机重（超额定 1.5）→ 提前脱开并报出"),
+    ("hold25", "still", ">=", 1, "R4 牵制杆：等发令时猛推油门到 2.5 倍机重仍挂着（R2 超 1.5 倍就脱开、飞机自己冲出去）"),
+    ("hold25", "drift", "<=", 0.1, "R4 牵制杆：2.5 倍机重推力下 0.5 s 后不再前移（≤ 0.1 m）"),
+    ("holdSlip", "slip", ">=", 1, "牵制杆：推力 3.2 倍机重（超打滑门限 3）→ 提前脱开并报出"),
     ("refuseAccel", "refused", ">=", 1, "预检：45 t 在 37 m 行程要到 80 m/s（> 5 g）→ 拒绝"),
     ("refuseAccel", "feasible", "range", (40, 70), "拒绝时给出可行末速"),
     ("refuseAccel", "feasibleCheck", "<=", 1e-9, "拒绝时的可行末速正好是过载 / 推力上限在这段行程里能给的（v² = 2·a上限·行程）"),
@@ -422,13 +548,19 @@ GATES += [
     ("refuseShort", "refused", ">=", 1, "预检：轨道太短（行程 4 m）→ 拒绝"),
     ("energy", "formula", "<=", 1e-9, "用电记录：½mv²/η（R1 去掉储能方块后电源不设上限，只记录）"),
     ("refuseForce", "refused", ">=", 1, "预检：80 t 要 1.9 MN 以上（超推力余量）→ 拒绝"),
-    ("abortAir", "aborted", ">=", 1, "行程中前轮离甲板 > 0.15 s → 中止"),
+    ("abortAir", "aborted", ">=", 1, "行程中整机被抬离甲板（挂点抬高超过杆长 > 0.15 s）→ 中止"),
     ("abortAir", "forceAfter", "<=", 0, "中止后不再施力"),
     ("abortDeck", "aborted", ">=", 1, "甲板快照丢失 → 立即中止、零推力"),
-    ("hookOff", "hooked", "<=", 0, "前轮偏离中线 1 m（> 0.6）挂不上"),
+    ("hookOff", "hooked", "<=", 0, "前轮偏离中线 1.3 m（> 1）挂不上"),
+    ("hookWide", "hooked", ">=", 1, "R4：前轮偏离中线 0.95 m 挂得上（R2 只到 0.6 m）"),
+    ("hookLifted", "zone", ">=", 1, "R4：前轮离甲板 0.2 m（机头被带起、不承重）仍在挂钩区（R2 要求前轮承重）"),
+    ("hookHigh", "zone", "<=", 0, "R4：挂点离甲板 1.4 m（高过杆长，如下层机库）不在挂钩区"),
+    ("liftHook", "short", ">=", 1, "R4：挂着时机头被拉起、杆够不着 0.5 s → 仍挂着"),
+    ("liftHook", "unhook", ">=", 1, "R4：杆够不着连续 1 s → 脱钩并报 UNHOOK_LIFT"),
     ("hookBehind", "hooked", "<=", 0, "前轮在起点后 0.3 m（> 0.1，梭车退不到）挂不上"),
     ("link", "hooked", ">=", 1, "跨线程外壳：主线程挂钩，物理线程推进"),
     ("link", "staleUnhook", ">=", 1, "跨线程外壳：物理线程停 0.5 s 以上 → 脱钩并报 UNHOOK_STALE"),
+    ("link", "presenceGrace", ">=", 1, "R4 跨线程外壳：前起落架没登记 0.5 s 仍挂着，连续 1 s 才脱钩（R2 2 tick 就脱）"),
     ("link", "abort", ">=", 1, "跨线程外壳：行程中 abort → ABORT_DECK、之后物理线程不再出力"),
     ("link", "fireReq", ">=", 1, "跨线程外壳：HUD 发令请求取一次就清"),
     ("link", "requests", ">=", 1, "跨线程外壳：HUD / 控制台挂钩（指定 / 任意）、脱钩、换档请求取一次就清，末速设定可读"),

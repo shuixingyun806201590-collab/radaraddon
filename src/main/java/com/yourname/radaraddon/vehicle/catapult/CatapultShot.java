@@ -10,14 +10,16 @@ import com.yourname.radaraddon.vehicle.wheel.WheelVec;
  * 所有位置与速度按"相对甲板"算。力加在飞机的弹射杆挂点（前起落架轮轴附近），甲板船受等大反向的力（同一点）。
  * <ol>
  *   <li>READY：梭车在起点。前轮挂点在起点前 {@link CatapultTuning#HOOK_RANGE} / 后 {@link CatapultTuning#HOOK_BEHIND} 内、离中线 {@link CatapultTuning#HOOK_LATERAL} 内、
- *       相对速度 &lt; {@link CatapultTuning#HOOK_SPEED} → HOOKED。</li>
- *   <li>HOOKED：牵制杆（弹簧阻尼）把挂点锁在挂上时的位置；横向导向把<b>弹射杆挂头</b>拉到中线；推力超过额定（1.5 倍机重）→ 提前脱开。
+ *       离甲板不超过杆长、相对速度 &lt; {@link CatapultTuning#HOOK_SPEED} → HOOKED。</li>
+ *   <li>HOOKED：前轮自由随动（R4），前轮和弹射杆顺着轨道；牵制杆（弹簧阻尼）把挂点锁在挂上时的位置；横向导向把<b>弹射杆挂头</b>
+ *       （= 挂点，杆顺着轨道）拉到中线；推力超过 {@link CatapultTuning#HOLDBACK_SLIP_W} 倍机重 → 提前脱开；挂点高过杆长
+ *       {@link CatapultTuning#HOOK_LOST_SECONDS} → 脱钩（UNHOOK_LIFT）。
  *       挂头离中线 ≤ {@link CatapultTuning#ALIGN_LATERAL}、偏航 ≤ {@link CatapultTuning#ALIGN_YAW_DEG} 才算坐进梭车（弹射杆放下）。</li>
  *   <li>{@link #fire}：连续对正 {@link CatapultTuning#SEAT_SECONDS} 且预检通过 → TENSION（推力斜升 {@link CatapultTuning#TENSION_SECONDS}）
  *       → STROKE（牵制杆释放）；没坐稳拒绝 "ALIGN"。</li>
  *   <li>STROKE：参考速度 v(s) = √(v0² + 2as)，F = m(a + kv(v参 − v相对)) 夹在 [0, F_max]——恒拖曳力，自动吃掉发动机推力和滚阻；
  *       行程末端脱钩（RELEASE）；主起落架已离开甲板（飞机已飞起，{@link CatapultTuning#FLYOFF_SECONDS}）→ 提前脱钩（FLYOFF）；
- *       偏出 1 m / 前轮离甲板 0.15 s / 甲板快照丢失 → 中止。</li>
+ *       偏出 1 m / 挂点高过杆长 0.15 s / 甲板快照丢失 → 中止。</li>
  *   <li>RETRACT：梭车在制动段刹停后以 {@link CatapultTuning#RETRACT_SPEED} 回到起点 → READY。</li>
  * </ol>
  */
@@ -29,6 +31,7 @@ public final class CatapultShot {
 	private WheelVec forwardShip = new WheelVec(0, 0, -1);  // 飞机船体系机头方向（前起落架朝向）
 	private double mass;
 	private double holdS;            // 牵制杆锁定位置（沿轨道）
+	private double hookH0;           // 挂上时挂点离甲板高（静载轮轴 ≈ 轮半径）
 	private double accel, vEnd;
 	private double t;                // 本阶段计时
 	private double airborne, mainsOff;
@@ -87,15 +90,18 @@ public final class CatapultShot {
 	/** 挂点（甲板本地）离起点多远、离中线多远：给挂钩判定用。 */
 	public double alongOf(WheelVec hookLocal) { return hookLocal.sub(startLocal).dot(dirLocal); }
 	public double lateralOf(WheelVec hookLocal) { return hookLocal.sub(startLocal).dot(rightLocal); }
+	/** 挂点离甲板（轨道顶面）多高 m。 */
+	public double heightOf(WheelVec hookLocal) { return hookLocal.sub(startLocal).dot(upLocal); }
 
-	/** 挂点是否在挂钩区里（离起点 / 中线够近、相对甲板够慢）；不改状态。 */
+	/** 挂点是否在挂钩区里（离起点 / 中线够近、弹射杆够得着甲板、相对甲板够慢）；不改状态。 */
 	public boolean inHookZone(WheelBodyState air, WheelBodyState deck, WheelVec hookShipPoint) {
 		if (air == null || deck == null || hookShipPoint == null) return false;
 		WheelVec hw = air.toWorld(hookShipPoint), hl = deck.toShip(hw);
 		double vrel = air.pointVelocity(hw).sub(deck.pointVelocity(hw)).length();
-		double along = alongOf(hl);
+		double along = alongOf(hl), h = heightOf(hl);
 		return along >= -CatapultTuning.HOOK_BEHIND && along <= CatapultTuning.HOOK_RANGE
-				&& Math.abs(lateralOf(hl)) <= CatapultTuning.HOOK_LATERAL && vrel <= CatapultTuning.HOOK_SPEED;
+				&& Math.abs(lateralOf(hl)) <= CatapultTuning.HOOK_LATERAL && h >= 0.0 && h <= CatapultTuning.LAUNCH_BAR_LENGTH
+				&& vrel <= CatapultTuning.HOOK_SPEED;
 	}
 
 	/**
@@ -111,22 +117,22 @@ public final class CatapultShot {
 		forwardShip = forwardShipDir == null ? new WheelVec(0, 0, -1) : forwardShipDir.normalize(new WheelVec(0, 0, -1));
 		mass = air.mass();
 		holdS = along;
+		hookH0 = heightOf(hl);
 		holdLoad = 0;
 		alignedFor = 0;
+		airborne = 0;
 		measureAlign(air, deck);
 		phase = CatapultPhase.HOOKED;
 		t = 0;
 		return true;
 	}
 
-	/** 弹射杆挂头（飞机船体系）：挂点（轮轴）沿机头方向前移 {@link CatapultTuning#LAUNCH_BAR_TIP_AHEAD}。 */
-	private WheelVec tipShip() {
-		return hookShip.addScaled(forwardShip, CatapultTuning.LAUNCH_BAR_TIP_AHEAD);
-	}
-
-	/** 量挂头离中线（lastLateral）与机头偏航（lastYaw）；不改状态机。 */
+	/**
+	 * 量挂头离中线（lastLateral）与机头偏航（lastYaw）；不改状态机。R4：挂上后前轮随动、弹射杆顺着轨道，挂头在挂点正前方
+	 * {@link CatapultTuning#LAUNCH_BAR_TIP_AHEAD}（沿轨道），离中线 = 挂点离中线，与机身偏航无关。
+	 */
 	private void measureAlign(WheelBodyState air, WheelBodyState deck) {
-		lastLateral = lateralOf(deck.toShip(air.toWorld(tipShip())));
+		lastLateral = lateralOf(deck.toShip(air.toWorld(hookShip)));
 		WheelVec f = deck.dirToShip(air.dirToWorld(forwardShip));
 		lastYaw = Math.toDegrees(Math.atan2(f.dot(rightLocal), f.dot(dirLocal)));
 	}
@@ -173,7 +179,7 @@ public final class CatapultShot {
 	/**
 	 * 一个物理步。{@code deck} 为 null（甲板快照丢失）时：行程中中止，其余状态只推进梭车。
 	 *
-	 * @param noseOnDeck  前起落架本步是否压在甲板上
+	 * @param noseOnDeck  前起落架本步是否压在甲板上（压着就一定够得着；离开甲板时再看挂点高度是否超过杆长）
 	 * @param mainsOnDeck 前起落架以外的起落架本步是否还有压在地面 / 甲板上的（全离开 = 飞机已飞起）
 	 */
 	public CatapultOutput step(WheelBodyState air, WheelBodyState deck, boolean noseOnDeck, boolean mainsOnDeck, double dt) {
@@ -192,29 +198,44 @@ public final class CatapultShot {
 		WheelVec rightW = deck.dirToWorld(rightLocal).normalize(new WheelVec(1, 0, 0));
 		WheelVec vrel = air.pointVelocity(hw).sub(deck.pointVelocity(hw));
 		double s = alongOf(hl), v = vrel.dot(dirW);
-		// 横向量的是弹射杆挂头（梭车 / 导槽托住的那一点），力仍加在挂点（弹射杆铰在前起落架上）
-		WheelVec tw = air.toWorld(tipShip());
+		// 横向量的是弹射杆挂头（梭车 / 导槽托住的那一点）；前轮随动、杆顺着轨道 → 与挂点同一条纵线，力加在挂点
 		measureAlign(air, deck);
-		double lat = lastLateral, vLat = air.pointVelocity(tw).sub(deck.pointVelocity(tw)).dot(rightW);
+		double lat = lastLateral, vLat = vrel.dot(rightW);
+		// 挂点与机体固连（挂上时的静载轮轴）：前轮离地后支柱伸长、真轮轴比它低一个静压缩量（约 0.4 m），所以按"比挂上时抬高多少"判，
+		// 抬高超过杆长 ≈ 前轮离甲板 0.2 m 以上、真轮轴高过杆长，弹射杆够不着梭车
+		boolean reach = noseOnDeck || heightOf(hl) - hookH0 <= CatapultTuning.LAUNCH_BAR_LENGTH;
 		lastS = s;
 		lastV = v;
 		if (phase == CatapultPhase.HOOKED) alignedFor = aligned() ? alignedFor + dt : 0.0;
-		// 横向导向
+		// 横向导向（封顶：离中线 1 m 挂上时不一下拽出几倍机重的侧向力）
 		double kg = mass * CatapultTuning.GUIDE_OMEGA * CatapultTuning.GUIDE_OMEGA;
 		double cg = 2 * CatapultTuning.GUIDE_ZETA * CatapultTuning.GUIDE_OMEGA * mass;
-		double guide = -kg * lat - cg * vLat;
+		double guideMax = CatapultTuning.GUIDE_MAX_W * mass * CatapultTuning.G;
+		double guide = CatapultTuning.clamp(-kg * lat - cg * vLat, -guideMax, guideMax);
 		double tow = 0, hold = 0;
 		String event = "";
+		if (phase == CatapultPhase.HOOKED) {
+			// 等发令时机头被拉起、弹射杆够不着梭车（飞机离地）：一段时间后脱钩；颠一下不算
+			airborne = reach ? 0.0 : airborne + dt;
+			if (airborne >= CatapultTuning.HOOK_LOST_SECONDS) {
+				phase = CatapultPhase.READY;
+				hookShip = null;
+				alignedFor = 0;
+				return new CatapultOutput(WheelVec.ZERO, hw, phase, "UNHOOK_LIFT");
+			}
+		}
 		boolean holdActive = phase == CatapultPhase.HOOKED || phase == CatapultPhase.TENSION;
 		if (holdActive) {
 			double kh = mass * CatapultTuning.HOLDBACK_OMEGA * CatapultTuning.HOLDBACK_OMEGA;
 			double ch = 2 * CatapultTuning.HOLDBACK_ZETA * CatapultTuning.HOLDBACK_OMEGA * mass;
 			hold = -kh * (s - holdS) - ch * v;
 		}
-		// 牵制杆额定释放载荷（RRHB 预设值）
+		// 牵制杆额定释放载荷（RRHB 预设值）；挂着等发令时按更高的打滑门限（玩家会先推满油门）
 		double rating = CatapultTuning.HOLDBACK_RATING_W * mass * CatapultTuning.G;
 		if (phase == CatapultPhase.HOOKED) holdLoad = hold;
-		if (phase == CatapultPhase.HOOKED && -hold > rating) {
+		// 打滑看牵制杆伸长（静载）不看瞬时力：猛推油门时临界阻尼弹簧的瞬时力会冲高 13%，玩家不该因此掉钩
+		if (phase == CatapultPhase.HOOKED && holdActive && mass * CatapultTuning.HOLDBACK_OMEGA * CatapultTuning.HOLDBACK_OMEGA * (s - holdS)
+				> CatapultTuning.HOLDBACK_SLIP_W * mass * CatapultTuning.G) {
 			// 还没发令，单靠发动机推力就顶开了牵制杆 → 提前脱开，回到 READY
 			event = "HOLDBACK_SLIP";
 			phase = CatapultPhase.READY;
@@ -243,7 +264,7 @@ public final class CatapultShot {
 			errInt = CatapultTuning.clamp(errInt + err * dt, -CatapultTuning.KI_LIMIT, CatapultTuning.KI_LIMIT);
 			tow = mass * (accel + CatapultTuning.KV * err + CatapultTuning.KI * errInt) - thrustFF;
 			tow = CatapultTuning.clamp(tow, 0.0, CatapultTuning.MAX_FORCE);
-			airborne = noseOnDeck ? 0.0 : airborne + dt;
+			airborne = reach ? 0.0 : airborne + dt;
 			mainsOff = mainsOnDeck ? 0.0 : mainsOff + dt;
 			maxLateral = Math.max(maxLateral, Math.abs(lat));
 			maxYaw = Math.max(maxYaw, Math.abs(lastYaw));

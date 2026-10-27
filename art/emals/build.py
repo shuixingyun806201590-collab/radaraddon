@@ -39,13 +39,16 @@ SHUTTLE_REACH_M = 0.40                               # 梭车中心在前轮轮�
 # R2 推块（spreader）：弹射杆挂头落在推块**前面**，梭车从后面顶着挂头走；行程末端梭车刹停，挂头自己向前脱出、弹射杆被弹簧收起
 # （真实 C-13 / EMALS 同理：飞机滑过梭车，弹射杆越过推块落到它前面）。推块是贴着杆臂下沿的阶梯楔：全宽、但整块低于杆臂，
 # 靠高度间隙而不是横向间隙避让，所以飞机横向偏一点、偏航几度都不会穿模（validate 里按对正包络逐姿态核对）。
-PUSH_GAP = 0.3                                       # px：推块前面离挂头后棱
+PUSH_GAP = 0.35                                      # px：推块前面离挂头后棱（R4 0.3 → 0.35：随动残差 6° 时挂头外伸角向后摆 2.4·sin6°）
 PUSH_HW = 2.4                                         # 推块 / 底板半宽（= 挂头外伸 LB_PAD，罩住槽口 ±2）
 SHOE_TOP = 0.3                                        # 底板高 px
 PUSH_STEPS = (0.45, 0.6, 0.75)                        # 阶梯各级长 px（从前往后）
-PUSH_MARGIN = 0.3                                     # px：每级顶面低于它前缘处杆臂下沿这么多（偏航 / 俯仰时杆臂下沿会移）
-# 对正包络（CatapultTuning.ALIGN_LATERAL / ALIGN_YAW_DEG）：挂头中心离中线 ≤ 0.03 m、机头偏航 ≤ 6°；机体相对甲板俯仰 ±6°。
-ALIGN_LATERAL_M, ALIGN_YAW_DEG, CLASH_PITCH_DEG = 0.03, 6.0, 6.0
+PUSH_MARGIN = 0.4                                     # px：每级顶面低于它前缘处杆臂下沿这么多（偏航 / 俯仰时杆臂下沿会移；R4 随动转角 × 俯仰让杆略侧倾）
+# 对正包络（CatapultTuning.ALIGN_LATERAL / ALIGN_YAW_DEG）：挂头中心离中线 ≤ 0.05 m、机头偏航 ≤ 20°；机体相对甲板俯仰 ±6°。
+# R4：挂上后前轮随动（转角 = −机头偏航），弹射杆顺着轨道，机身偏航只转支柱上半截；杆相对轨道只剩画面随动残差
+# （同步 + 插值约 0.2 s × 行程中偏航角速度 ≤ 30°/s，test_emals_sim 核对）。行程中挂头横偏 ≤ CLASH_LATERAL_M（仿真最大 0.051 m）。
+ALIGN_LATERAL_M, ALIGN_YAW_DEG, CLASH_PITCH_DEG = 0.05, 20.0, 6.0
+CASTER_RESID_DEG, CLASH_LATERAL_M = 6.0, 0.08
 HOOK_BEHIND_M = 0.10                                  # 前轮轮轴最多在起点后多少 m 挂钩（CatapultTuning.HOOK_BEHIND）：梭车车架仍在起点段槽里
 CLASH_MARGIN = 0.01                                   # px：包络里任何姿态都要分开这么多
 
@@ -284,12 +287,13 @@ def _nose_model(kind):
     return _NOSE[kind]
 
 
-def _nose_pose(kind, pitch, bar):
+def _nose_pose(kind, pitch, bar, steer=0.0):
+    """静载前起落架姿态 + 轮轴（两轮轴心中点 = 转向轴上，转向不动它）。steer：转向角 rad（右正，同物理）。"""
     mdl = _nose_model(kind)
     k = LG.KINDS[kind]
-    p = LG.pose(kind, 1.0, 1.0, k["sag"] * k["travel"], 0.0, 0.0, 0.0, bar, bar_pitch=pitch)
-    wl = [b for b in mdl.bones if b["name"] == "wheel_l"][0]
-    ax = LG.world_point(mdl, "wheel_l", wl["pivot"], p)
+    p = LG.pose(kind, 1.0, 1.0, k["sag"] * k["travel"], steer, 0.0, 0.0, bar, bar_pitch=pitch)
+    pts = [LG.world_point(mdl, b["name"], b["pivot"], p) for b in mdl.bones if b["name"] in ("wheel_l", "wheel_r")]
+    ax = tuple(sum(q[j] for q in pts) / len(pts) for j in range(3))
     return mdl, p, (0.0, ax[1], ax[2])
 
 
@@ -304,20 +308,21 @@ def bar_head_deck(kind, pitch):
     return -(q[2] - hd * math.sin(pitch)), q[1] + hd * math.cos(pitch)
 
 
-def nose_in_deck_frame(pitch, yaw, lat_px, bar, kind="nose"):
-    """前起落架（静载、转向回中）各块 OBB 换到甲板系：原点 = 轨道中线上、挂头中心正下方的甲板点（x 右、y 上、z 前为负）。
-    机体相对甲板低头 pitch（弹射杆按 lb_seated 修正）→ 绕挂头偏航 yaw → 挂头离中线 lat_px。前轮压在甲板上（轮轴离甲板 = 轮半径）。
-    挂头在（虚拟）挂点前 lb_tip_ahead；虚拟挂点在轮轴沿机体向下 lb_hub_drop 处（大轮前起落架）。"""
-    mdl, p, ax = _nose_pose(kind, pitch, bar)
+def nose_in_deck_frame(pitch, yaw, lat_px, bar, kind="nose", resid=0.0):
+    """前起落架（静载）各块 OBB 换到甲板系：原点 = 轨道中线上、梭车锁定的挂头位置下方的甲板点（x 右、y 上、z 前为负）。
+    机体相对甲板低头 pitch（弹射杆按 lb_seated 修正）、绕轮轴偏航 yaw（_rot_y 正 = 向左）；R4 前轮随动：转向角 = yaw + resid，
+    转向叉 / 机轮 / 弹射杆相对轨道只偏 resid（画面随动残差）。轮轴（= 物理挂点所在纵线）离中线 lat_px。前轮压在甲板上（轮轴离甲板 = 轮半径）。
+    挂头在（虚拟）挂点前 lb_tip_ahead（沿杆方向，梭车按它在轨道上的投影锁定：EmalsTrackBlockEntity.lockedS）；
+    虚拟挂点在轮轴沿机体向下 lb_hub_drop 处（大轮前起落架）。"""
+    mdl, p, ax = _nose_pose(kind, pitch, bar, yaw + resid)
     Rp, Ry = _rot_x_pitch(pitch), _rot_y(yaw)
     R = _mm(Ry, Rp)
-    shift = LG.lb_tip_ahead_px(pitch, kind) - LG.lb_hub_drop_px(kind) * math.sin(pitch)
+    shift = LG.lb_tip_ahead_px(pitch, kind) * math.cos(resid) - LG.lb_hub_drop_px(kind) * math.sin(pitch)
     out = []
     for (i, c, axes, half) in AC.obbs(mdl, p):
         q = _mv(Rp, tuple(c[j] - ax[j] for j in range(3)))
-        q = (q[0], q[1] + LG.r_px(kind), q[2] + shift)
-        q = _mv(Ry, q)
-        out.append((i, (q[0] + lat_px, q[1], q[2]), tuple(_mv(R, a) for a in axes), half))
+        q = _mv(Ry, (q[0], q[1] + LG.r_px(kind), q[2]))
+        out.append((i, (q[0] + lat_px, q[1], q[2] + shift), tuple(_mv(R, a) for a in axes), half))
     return out
 
 
@@ -342,23 +347,28 @@ def _aabb(o):
 
 
 def clash_scan(shuttle_mdl, kind="nose"):
-    """对正包络（横偏 ±ALIGN_LATERAL、偏航 ±ALIGN_YAW、俯仰 ±CLASH_PITCH）× 弹射杆放下全过程：返回 (最大穿入深度, 姿态), 姿态数。"""
+    """对正包络（机身偏航 ±ALIGN_YAW × 随动残差 ±CASTER_RESID、挂头横偏 ±CLASH_LATERAL、俯仰 ±CLASH_PITCH）× 弹射杆放下全过程：
+    返回 (最大穿入深度, 姿态), 姿态数。"""
     mdl = _nose_model(kind)
     sh = shuttle_in_deck_frame(shuttle_mdl)
     sh_box = [_aabb(o) for o in sh]
-    lat = ALIGN_LATERAL_M * 16
+    lat = CLASH_LATERAL_M * 16
     worst, n = (-1e9, ""), 0
     pitches = [math.radians(d) for d in (-CLASH_PITCH_DEG, -CLASH_PITCH_DEG / 2, 0.0, CLASH_PITCH_DEG / 2, CLASH_PITCH_DEG)]
+    resids = [math.radians(d) for d in (-CASTER_RESID_DEG, 0.0, CASTER_RESID_DEG)]
     for pd in pitches:
-        for yw in (math.radians(-ALIGN_YAW_DEG), 0.0, math.radians(ALIGN_YAW_DEG)):
+      for yw in (math.radians(-ALIGN_YAW_DEG), 0.0, math.radians(ALIGN_YAW_DEG)):
+        for rs in resids:
             for lx in (-lat, 0.0, lat):
                 for bar in (0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0):
                     n += 1
-                    nose = nose_in_deck_frame(pd, yw, lx, bar, kind)
+                    nose = nose_in_deck_frame(pd, yw, lx, bar, kind, rs)
                     for o in nose:
                         lo, hi = _aabb(o)
                         is_bar = mdl.cubes[o[0]]["bone"] == "launch_bar"
-                        others = list(zip(sh, sh_box)) + ([(d, _aabb(d)) for d in DECK_PLATES] if is_bar else [])
+                        # 槽里的车架顶面齐甲板：机轮压过槽口和压在甲板上一样（八角轮俯仰时棱角会略低于甲板面），只查弹射杆
+                        others = [(d, b) for d, b in zip(sh, sh_box) if is_bar or shuttle_mdl.els[d[0]]["part"] != "carriage"]
+                        others += [(d, _aabb(d)) for d in DECK_PLATES] if is_bar else []
                         for s, (slo, shi) in others:
                             if any(lo[j] > shi[j] + 0.5 or slo[j] > hi[j] + 0.5 for j in range(3)):
                                 continue
@@ -366,7 +376,8 @@ def clash_scan(shuttle_mdl, kind="nose"):
                             if d > worst[0]:
                                 part = mdl.cubes[o[0]].get("part") or mdl.cubes[o[0]]["bone"]
                                 what = "deck" if s[0] == 100 else shuttle_mdl.els[s[0]]["part"]
-                                worst = (d, f"{part}×{what} pitch {math.degrees(pd):.0f}° yaw {math.degrees(yw):.0f}° lat {lx / 16:.3f} m bar {bar}")
+                                worst = (d, f"{part}×{what} pitch {math.degrees(pd):.0f}° yaw {math.degrees(yw):.0f}° "
+                                            f"resid {math.degrees(rs):.0f}° lat {lx / 16:.3f} m bar {bar}")
     return worst, n
 
 
@@ -414,8 +425,8 @@ def validate(models, img):
         errs.append(f"shuttle carriage leaves the start slot when hooked {HOOK_BEHIND_M} m behind the start ({rear_px:.2f} px)")
     # 挂头必须落在推块前面、贴得够近（看得出是推块在顶它）：静载正对时间隙 = PUSH_GAP
     gap = shuttle_front_z() - (8.0 - (bar_tip_ahead_px() - SHUTTLE_REACH_M * 16) + tip_aft_corner_px())
-    if not (0.1 <= gap <= 0.3):
-        errs.append(f"pusher front {gap:.3f} px behind the launch-bar head (want 0.1..0.3)")
+    if not (0.1 <= gap <= 0.35):
+        errs.append(f"pusher front {gap:.3f} px behind the launch-bar head (want 0.1..0.35)")
     # 对正包络里逐姿态做 OBB 分离轴检查：两种前起落架（弹射杆 0..1 放下）× 梭车，弹射杆 × 甲板板
     worst, cfgs = clash_scan(models["emals_shuttle"])
     if worst[0] > -CLASH_MARGIN:
@@ -438,7 +449,8 @@ def validate(models, img):
                        "clash": {"poses": cfgs, "minClearancePx": r4(-worst[0]), "at": worst[1]},
                        "clashBigNose": {"poses": cfgs, "minClearancePx": r4(-worst_big[0]), "at": worst_big[1]},
                        "barHeadMatchPx": r4(head_err),
-                       "envelope": {"lateralM": ALIGN_LATERAL_M, "yawDeg": ALIGN_YAW_DEG, "pitchDeg": CLASH_PITCH_DEG}}
+                       "envelope": {"lateralM": ALIGN_LATERAL_M, "yawDeg": ALIGN_YAW_DEG, "pitchDeg": CLASH_PITCH_DEG,
+                                    "casterResidDeg": CASTER_RESID_DEG, "strokeLateralM": CLASH_LATERAL_M}}
     return errs, stats
 
 

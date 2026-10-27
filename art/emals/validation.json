@@ -17,41 +17,43 @@
    "elements": 5
   },
   "checks": {
-   "barTipAheadPx": 8.493,
-   "pushGapPx": 0.3,
+   "barTipAheadPx": 8.5963,
+   "pushGapPx": 0.35,
    "pushSteps": [
     [
-     6.7965,
-     7.2465,
-     0.597
+     6.7341,
+     7.1841,
+     0.65
     ],
     [
-     7.2465,
-     7.8465,
-     0.911
+     7.1841,
+     7.7841,
+     0.946
     ],
     [
-     7.8465,
-     8.5965,
-     1.33
+     7.7841,
+     8.5341,
+     1.341
     ]
    ],
    "carriageRearAtHookBehindPx": 1.3,
    "clash": {
-    "poses": 315,
-    "minClearancePx": 0.0341,
-    "at": "launch_bar×pusher pitch -6° yaw -6° lat -0.030 m bar 1.0"
+    "poses": 945,
+    "minClearancePx": 0.0507,
+    "at": "launch_bar×pusher pitch -6° yaw -20° resid 6° lat -0.080 m bar 1.0"
    },
    "clashBigNose": {
-    "poses": 315,
-    "minClearancePx": 0.0332,
-    "at": "launch_bar×pusher pitch -6° yaw -6° lat -0.030 m bar 1.0"
+    "poses": 945,
+    "minClearancePx": 0.0294,
+    "at": "launch_bar×pusher pitch -6° yaw -20° resid 6° lat -0.080 m bar 1.0"
    },
-   "barHeadMatchPx": 0.018,
+   "barHeadMatchPx": 0.0179,
    "envelope": {
-    "lateralM": 0.03,
-    "yawDeg": 6.0,
-    "pitchDeg": 6.0
+    "lateralM": 0.05,
+    "yawDeg": 20.0,
+    "pitchDeg": 6.0,
+    "casterResidDeg": 6.0,
+    "strokeLateralM": 0.08
    }
   }
  },
@@ -80,6 +82,7 @@
   "l20",
   "l45",
   "offset",
-  "sea30"
+  "sea30",
+  "wide"
  ]
 }

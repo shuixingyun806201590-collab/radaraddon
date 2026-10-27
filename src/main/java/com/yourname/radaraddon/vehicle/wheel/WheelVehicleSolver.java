@@ -100,6 +100,12 @@ public final class WheelVehicleSolver {
 				steer[i] = WheelTuning.clamp(a, -lim, lim);
 			}
 		}
+		// EM-1 R4：挂在弹射器上的前轮自由随动，轮子和弹射杆顺着轨道（转角由主线程按机头偏航给出）
+		for (int i = 0; i < n; i++) {
+			if (!steers[i] || !specs[i].cmd().castering()) continue;
+			double lim = specs[i].kind().steerMaxRad;
+			steer[i] = WheelTuning.clamp(specs[i].cmd().caster(), -lim, lim);
+		}
 
 		// ---- 接地与悬挂 ----
 		WheelContact[] contact = new WheelContact[n];
@@ -231,6 +237,7 @@ public final class WheelVehicleSolver {
 				lat = -grip * WheelTuning.pacejka(alpha);
 				if (Math.signum(lat) == Math.signum(stopLat) && Math.abs(lat) > Math.abs(stopLat)) lat = stopLat;
 			}
+			if (cmd.castering()) lat = 0.0;  // 随动轮：横向只由弹射器导向托住
 
 			// 纵向：刹车优先于驱动；刹车/滚阻都不越零（含重力）；驱动按法向力分配
 			double brake = s.kind().brakeable ? cmd.brake() : 0.0;
