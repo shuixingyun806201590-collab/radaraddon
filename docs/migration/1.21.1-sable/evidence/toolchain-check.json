@@ -7,6 +7,6 @@
   "gradleUrl": "https://services.gradle.org/distributions/gradle-9.2.1-bin.zip",
   "gradleSha256": "72f44c9f8ebcb1af43838f45ee5c4aa9c5444898b3468ab3f4af7b6076c5bc3f",
   "globalEnvironmentChanged": false,
-  "compileStatus": "BLOCKED_BEFORE_DEPENDENCY_RESOLUTION",
-  "reason": "JDK UnixDomainSockets.connect0: Invalid argument: connect"
+  "compileStatus": "PASS_NEOFORGE_API_PROBE",
+  "reason": "Process-only absent jdk.net.unixdomain.tmpdir triggers verified JDK PipeImpl TCP fallback; original AF_UNIX connect failure remains"
 }

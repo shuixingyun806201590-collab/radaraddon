@@ -1,3 +1,11 @@
+## 2026-10-27 update: process-only Selector compatibility verified
+
+The original failure below is retained as historical evidence. The actual installed JDK src.zip confirms that PipeImpl.createListener catches an IOException from an AF_UNIX listener bind and falls back to TCP loopback; a later AF_UNIX connect failure does not take that fallback.
+
+A bounded test set jdk.net.unixdomain.tmpdir to an ABSENT child of this authorized task directory, toolchains/absent-uds-fallback-probe. The directory was checked absent and never created. Both default WEPollSelectorProvider and WindowsSelectorProvider now pass Pipe.open and Selector.open (evidence/selector-fallback-*.txt). This is an implementation-dependent compatibility measure for this task, not an OS/AF_UNIX repair. The explicit AF_UNIX failure remains valid. No firewall, ACL, registry, global Java configuration or security policy changed.
+
+probes/sable-api/compile.ps1 accepts explicit local tool/cache paths and the absent socket directory, applies JAVA_TOOL_OPTIONS only to its process/children, and restores previous environment values in finally. Do not persist this option globally. If the path starts existing or the JDK implementation changes, revalidate rather than deleting it automatically.
+
 # D0 构建阻塞定位与受限验证
 
 ## 可复现结论
@@ -28,3 +36,11 @@ diagnostics/UnixSocketProbe.java进一步证明：在专属短ASCII路径bind成
 不需要用户安装更多模组或修改安全设置。可继续只读检查JDK/Windows官方已知问题，或由执行环境维护者用本最小复现确认AF_UNIX支持。如果此主机仍无法提供正常Selector，需可运行JDK21/Gradle的另一构建环境；使用同一提交与校验后的工具链。未授权新环境/远程执行时不自行转移仓库或凭证。
 
 现有数据/主线/部署不受影响。后续第一验收仍是完整compileJava成功，再做真实客户端/专用服切片。
+
+### 2026-10-27 D0 third verification: real NeoForge API compile PASS
+
+- Both Selector providers passed with the bounded, process-only absent-path fallback described in BUILD-BLOCKER.md. No system configuration changed; explicit AF_UNIX remains failed.
+- Real Gradle9.2.1 / ModDevGradle2.0.148 / JDK21.0.12.1 / MC1.21.1 / NeoForge21.1.228 completed artifact generation, mappings, patches and compilation. Sable2.0.6 and Companion1.6.0 common compileOnly artifacts resolved. BUILD SUCCESSFUL in 9m32s; two tasks executed. Full log: evidence/neoforge-api-compile-pass.txt.
+- SableApiProbe compiled unchanged against actual APIs: containing sublevel/UUID, logical pose position transform, sublevel-aware distance, valid RigidBodyHandle and linear impulse call. No stub or production feature removal.
+- This is a compile-only signature check, not a registered/playable mod or full runtime dependency resolution. Create/Aeronautics runtime, native physics, client/server startup, units/thread safety, nested coordinates, saves, radar-lock-missile and full production source remain NOT RUN.
+- Next: resolve and lock the runtime graph, add an isolated registered NeoForge smoke-test mod and dedicated-server load check, then validate UUID/coordinate round trips before gameplay slices. Four months remains a target, not a completion guarantee.

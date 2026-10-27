@@ -34,3 +34,11 @@
 - P7 性能/多人/断线/长时/存档恢复与缺陷收敛：15–25人日。到此M3=100–180。
 
 关键路径：JDK与可解析依赖 → NeoForge启动 → Sable身份/坐标/物理时序 → 雷达与命中 → AI控制和船体存取 → 跨模块双端稳定性。每完成一个阶段重新估算剩余量。未检查的兼容包和旧存档转换都单独显示为风险，不能静默删功能。
+
+### 2026-10-27 D0 third verification: real NeoForge API compile PASS
+
+- Both Selector providers passed with the bounded, process-only absent-path fallback described in BUILD-BLOCKER.md. No system configuration changed; explicit AF_UNIX remains failed.
+- Real Gradle9.2.1 / ModDevGradle2.0.148 / JDK21.0.12.1 / MC1.21.1 / NeoForge21.1.228 completed artifact generation, mappings, patches and compilation. Sable2.0.6 and Companion1.6.0 common compileOnly artifacts resolved. BUILD SUCCESSFUL in 9m32s; two tasks executed. Full log: evidence/neoforge-api-compile-pass.txt.
+- SableApiProbe compiled unchanged against actual APIs: containing sublevel/UUID, logical pose position transform, sublevel-aware distance, valid RigidBodyHandle and linear impulse call. No stub or production feature removal.
+- This is a compile-only signature check, not a registered/playable mod or full runtime dependency resolution. Create/Aeronautics runtime, native physics, client/server startup, units/thread safety, nested coordinates, saves, radar-lock-missile and full production source remain NOT RUN.
+- Next: resolve and lock the runtime graph, add an isolated registered NeoForge smoke-test mod and dedicated-server load check, then validate UUID/coordinate round trips before gameplay slices. Four months remains a target, not a completion guarantee.

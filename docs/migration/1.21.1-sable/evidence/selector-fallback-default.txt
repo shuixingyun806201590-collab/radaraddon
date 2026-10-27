@@ -1,0 +1,5 @@
+java=21.0.12.1+1-LTS
+os=Windows 11 10.0
+provider=sun.nio.ch.WEPollSelectorProvider
+Pipe.open=PASS
+Selector.open=PASS sun.nio.ch.WEPollSelectorImpl

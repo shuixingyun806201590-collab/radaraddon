@@ -29,3 +29,13 @@
 - JDK-only最小复现：普通Pipe PASS；默认及Windows两个Selector均FAIL；显式短ASCII地址AF_UNIX bind成功但connect报Invalid argument。故障独立于Gradle/NeoForge/Sable，底层具体原因仍待环境维护者核实，见BUILD-BLOCKER.md。
 - 两个真实官方Sable/Companion jar已下载并按官方.sha256校验；IdentityApiProbe经javac编译、javap检视PASS。只覆盖UUID/name/runtimeID/isRemoved四个二进制签名，不覆盖MC坐标/施力、NeoForge构建或运行。
 - 提供可重复的compile-identity.ps1；没有安装stub、修改系统网络或关闭安全控制。官方MDK当前9.2.1/插件2.0.148配对已核实；插件仓库8.14.5为后续候选，并非把版本变化当AF_UNIX修复。
+
+### 2026-10-27 D0 third verification: real NeoForge API compile PASS
+
+- Both Selector providers passed with the bounded, process-only absent-path fallback described in BUILD-BLOCKER.md. No system configuration changed; explicit AF_UNIX remains failed.
+- Real Gradle9.2.1 / ModDevGradle2.0.148 / JDK21.0.12.1 / MC1.21.1 / NeoForge21.1.228 completed artifact generation, mappings, patches and compilation. Sable2.0.6 and Companion1.6.0 common compileOnly artifacts resolved. BUILD SUCCESSFUL in 9m32s; two tasks executed. Full log: evidence/neoforge-api-compile-pass.txt.
+- SableApiProbe compiled unchanged against actual APIs: containing sublevel/UUID, logical pose position transform, sublevel-aware distance, valid RigidBodyHandle and linear impulse call. No stub or production feature removal.
+- This is a compile-only signature check, not a registered/playable mod or full runtime dependency resolution. Create/Aeronautics runtime, native physics, client/server startup, units/thread safety, nested coordinates, saves, radar-lock-missile and full production source remain NOT RUN.
+- Next: resolve and lock the runtime graph, add an isolated registered NeoForge smoke-test mod and dedicated-server load check, then validate UUID/coordinate round trips before gameplay slices. Four months remains a target, not a completion guarantee.
+
+- Reproducible compile.ps1 runner verification: BUILD SUCCESSFUL in 56s, two tasks UP-TO-DATE; this validates the runner, not a second fresh compilation. See evidence/runner-check-pass.txt.
