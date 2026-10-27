@@ -6,6 +6,7 @@ import com.yourname.radaraddon.vehicle.arrest.TailhookRuntime;
 import com.yourname.radaraddon.vehicle.arrest.TailhookSpec;
 import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
 import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
+import com.yourname.radaraddon.vehicle.catapult.CatapultTuning;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
 import com.yourname.radaraddon.vehicle.wheel.WheelControlBus;
 import com.yourname.radaraddon.vehicle.wheel.WheelControls;
@@ -323,15 +324,21 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	@Nullable
 	private WheelVec[] catapult(CatapultLink cat, WheelBodyState state, WheelSpec[] specs, WheelStepResult r, long now) {
 		boolean nose = false;
+		int others = 0;
+		double mainLoad = 0;
 		for (int i = 0; i < specs.length && i < r.compression().length; i++) {
 			if (specs[i].key() == cat.noseKey()) {
 				nose = r.compression()[i] > 0;
-				break;
+			} else {
+				others++;
+				if (i < r.normalLoad().length) mainLoad += Math.max(0.0, r.normalLoad()[i]);
 			}
 		}
+		// 主起落架还吃力 = 还在甲板上（看承重，不看压缩量）；只有前轮（没有别的起落架）就不做离舰判定
+		boolean mains = others == 0 || mainLoad > CatapultTuning.FLYOFF_LOAD_W * state.mass() * CatapultTuning.G;
 		long deckId = cat.deckId();
 		WheelBodyState deck = deckId > 0 ? DeckRegistry.snapshot(deckId, now) : CatapultLink.WORLD_DECK;
-		CatapultOutput o = cat.stepPhysics(state, deck, nose, WheelTuning.PHYS_DT, now);
+		CatapultOutput o = cat.stepPhysics(state, deck, nose, mains, WheelTuning.PHYS_DT, now);
 		if (o == null) return null;
 		if (deckId > 0) DeckRegistry.link(shipId, deckId, now);  // 挂着就算接触：QoS 不单独冻住任一边
 		WheelVec force = o.force();

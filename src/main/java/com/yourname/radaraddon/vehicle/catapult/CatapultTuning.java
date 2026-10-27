@@ -49,6 +49,17 @@ public final class CatapultTuning {
 	/** 前轮离开甲板超过这么久 s 中止（弹射杆脱出）。 */
 	public static final double ABORT_AIRBORNE = 0.15;
 	/**
+	 * 离舰判定（2026-10-27 用户"弹射到最后好像把飞机猛的往地上勾"）：行程中主起落架全部离开甲板满 {@link #FLYOFF_SECONDS}、
+	 * 相对甲板速度已到设定末速的 {@link #FLYOFF_SPEED_FRACTION} → 飞机已经飞起来了，按行程末端一样脱钩（事件 FLYOFF）。
+	 * 不然弹射杆还把机头按在甲板上、升力把机身抬起，飞机绕前轮低头，离舰时机头朝下扎。
+	 */
+	public static final double FLYOFF_SECONDS = 0.05, FLYOFF_SPEED_FRACTION = 0.7;
+	/**
+	 * 主起落架合计承重低于这么多倍机重就算"离开甲板"。看承重不看压缩量：升力把机身抬起时减震支柱还在慢慢伸长，
+	 * 压缩量不为零、轮子其实已经不吃力了。
+	 */
+	public static final double FLYOFF_LOAD_W = 0.03;
+	/**
 	 * 挂钩条件：前轮轮轴在起点前 ≤ HOOK_RANGE m、起点后 ≤ HOOK_BEHIND m（梭车停在起点段，不能再往后退：再后弹射杆够不着推块）、
 	 * 离中线 ≤ HOOK_LATERAL m、相对甲板速度 ≤ HOOK_SPEED m/s。art/emals/build.py 核对 HOOK_BEHIND 时梭车车架仍在起点段槽里。
 	 */

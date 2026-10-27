@@ -5,7 +5,7 @@
 - 弹射器状态机：挂钩 → 牵制杆 → 张紧 → 闭环恒拖曳力 → 行程末端脱钩 → 梭车制动回位；
 - 预检：储能 / 过载 / 推力不够就拒绝（不做冷弹射）；中止：偏出 / 前轮离甲板 / 甲板丢失。
 场景：20 / 30 / 45 t、末速 60–67 m/s、行程 37–87 m；航母 15 m/s + 纵摇 ±2°；牵制杆额定内 / 超额；三类拒绝；提前离地中止；梭车回位；
-HUD / 控制台请求位（挂钩 / 弹射 / 脱钩 / 换档）；R2 对正：挂头导向、坐稳前拒绝 ALIGN、偏中线 0.4 m 拉正、机头歪 10° 永不放行，
+HUD / 控制台请求位（挂钩 / 弹射 / 脱钩 / 换档）；末速设得过高、行程内已能飞起 → 主起落架离甲板后提前脱钩（不再把机头按着往下扎）；R2 对正：挂头导向、坐稳前拒绝 ALIGN、偏中线 0.4 m 拉正、机头歪 10° 永不放行，
 起落架画面弹射杆放下角 Java == geometry.py。
 用法：python tools/ai/test_emals_sim.py [--verbose] [--jdk PATH] [--dump art/emals/preview/replays.json]
 """
@@ -34,6 +34,7 @@ public class EmalsSimProbe extends DeckSimProbe {
  boolean aborted = false;
  double noseMin = 9;
  double lastTowG;
+ double relQ = Double.NaN, relT = -1, minPitchAfter = 99;   // 脱钩那一步机体俯仰角速度°/s（相对甲板，抬头正）；脱钩后 1.5 s 内最低俯仰°
  static boolean DUMP = false;
  StringBuilder rec;
 
@@ -56,13 +57,18 @@ public class EmalsSimProbe extends DeckSimProbe {
  WheelVec[] external(WheelBodyState b, WheelBodyState d, WheelStepResult r) {
   if (cat == null) return null;
   boolean nose = r != null && r.compression().length > 0 && r.compression()[0] > 0;
+  // 主起落架还吃力 = 还在甲板上（看承重不看压缩量；游戏 VsWheelInducer.catapult 同式）
+  boolean mains = r == null || r.normalLoad().length < 3
+    || r.normalLoad()[1] + r.normalLoad()[2] > CatapultTuning.FLYOFF_LOAD_W * mass * WheelTuning.G;
   if (cat.phase() == CatapultPhase.STROKE && r != null) noseMin = Math.min(noseMin, r.compression()[0]);
-  CatapultOutput o = cat.step(b, d, nose, DT);
+  CatapultOutput o = cat.step(b, d, nose, mains, DT);
   lastTowG = o.force().dot(d.dirToWorld(new WheelVec(0, 0, -1))) / (mass * WheelTuning.G);
   if (!o.event().isEmpty()) {
    events.add(o.event());
    if (o.event().startsWith("ABORT")) aborted = true;
+   if ("RELEASE".equals(o.event()) || "FLYOFF".equals(o.event())) { relQ = pitchRateDeg(); relT = t; }
   }
+  if (relT >= 0 && t - relT <= 1.5) minPitchAfter = Math.min(minPitchAfter, pitchDeg());
   boolean any = o.force().length() > 0;
   if (aborted && any) forceAfterAbort = true;
   return any ? new WheelVec[]{ o.force(), o.point() } : null;
@@ -70,8 +76,16 @@ public class EmalsSimProbe extends DeckSimProbe {
 
  static void out(String s, String k, double v) { System.out.println("M " + s + " " + k + " " + v); }
 
+ /** 机体相对甲板俯仰°（抬头正）与俯仰角速度°/s。 */
+ double pitchDeg() {
+  WheelVec f = deck().dirToShip(frame(q).apply(new WheelVec(0, 0, -1)));
+  return Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, f.y))));
+ }
+ double pitchRateDeg() { return Math.toDegrees(frame(q).unapply(omega.sub(cOmega)).x); }
+
  /** 摆到轨道起点（前轮挂点对准起点），刹车落稳，挂钩。 */
  static double offX = 0, rollDeg = 0, yawDeg = 0;   // 偏心挂钩 / 甲板横摇 / 机头偏航（鲁棒性场景）
+ static double liftAtEnd = 1.0, vRefOff = 8;          // 升力：空速 = 末速 + vRefOff 时 = liftAtEnd 倍机重（默认末端升力 < 机重）
 
  static EmalsSimProbe setup(double mass, double trackLen, double U, double pitchDeg) {
   EmalsSimProbe p = new EmalsSimProbe(mass);
@@ -123,7 +137,7 @@ public class EmalsSimProbe extends DeckSimProbe {
   EmalsSimProbe p = setup(mass, trackLen, U, pitchDeg);
   boolean hooked = p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd);
   p.thrustW = thrustW;
-  p.vRef = vEnd + U + 8; p.liftAtRef = 1.0;   // 末端升力 < 机重：飞机在行程内不离地
+  p.vRef = vEnd + U + vRefOff; p.liftAtRef = liftAtEnd;   // 默认末端升力 < 机重：飞机在行程内不离地
   if (DUMP) p.rec = new StringBuilder("[");
   // 挂上立刻发令：弹射杆还没坐进梭车 → 拒绝 ALIGN，状态不变
   CatapultPreflight early = p.cat.fire(vEnd);
@@ -166,6 +180,10 @@ public class EmalsSimProbe extends DeckSimProbe {
   // 诊断：1 = 前轮离甲板，2 = 偏出中线，3 = 甲板丢失
   out(name, "abortKind", p.events.contains("ABORT_AIRBORNE") ? 1 : p.events.contains("ABORT_LATERAL") ? 2 : p.events.contains("ABORT_DECK") ? 3 : 0);
   out(name, "noseLoadMin", p.noseMin);
+  out(name, "flyoff", p.events.contains("FLYOFF") ? 1 : 0);
+  out(name, "relQ", Double.isNaN(p.relQ) ? -99 : p.relQ);
+  out(name, "minPitchAfter", p.minPitchAfter);
+  out(name, "relSpeedFrac", p.cat.releaseSpeed() / vEnd);
   out(name, "launchTime", t);
   if (p.rec != null) return;  // 回放模式只要轨迹
   // 梭车回位：回位前不能再挂钩
@@ -197,6 +215,13 @@ public class EmalsSimProbe extends DeckSimProbe {
   offX = 0.4; rollDeg = 3.0;
   launch("offset", 30000, 60, 60, 15, 2.0, 0.4);
   offX = 0; rollDeg = 0;
+  // 2026-10-27 用户"弹射到最后好像把飞机猛的往地上勾"：末速设得远高于这架飞机的起飞速度（末端升力 3 / 4 倍机重）。
+  // 主起落架先离甲板、弹射杆还把机头按着 → 绕前轮低头；离舰判定（主起落架不吃力 0.05 s）提前脱钩
+  liftAtEnd = 4.0; vRefOff = 0;
+  launch("flyoff", 20000, 60, 40, 0, 0, 0.4);
+  liftAtEnd = 3.0;
+  launch("flyoff30", 30000, 60, 60, 0, 0, 0.4);
+  liftAtEnd = 1.0; vRefOff = 8;
   // 机头歪 10°（> 对正 6°）挂上：导向拉不正偏航 → 一直不放行（ALIGN），挂着不出推力
   yawDeg = 10;
   {
@@ -356,8 +381,19 @@ for s, label in (("l20", "20 t / 60 m/s / 轨道 40"), ("l30", "30 t / 60 m/s / 
         (s, "earlyAlign", ">=", 1, f"{label}：挂上立刻发令 → 拒绝 ALIGN（弹射杆还在落），仍挂着"),
         (s, "seatTime", "<=", 1.05, f"{label}：正对挂上 → 0.6 s 坐稳，1 s 内可发令"),
         (s, "rehookEarly", "<=", 0, f"{label}：梭车回位前不能再挂钩"),
+        (s, "flyoff", "<=", 0, f"{label}：正常弹射不会提前脱钩（主起落架一直吃力）"),
+        (s, "relQ", ">=", -2.0, f"{label}：脱钩那一刻不低头（俯仰角速度 ≥ −2°/s）"),
     ]
 GATES += [
+    ("flyoff", "flyoff", ">=", 1, "末端升力 4 倍机重（末速设得过高）：主起落架离甲板后提前脱钩（FLYOFF）"),
+    ("flyoff", "relSpeedFrac", ">=", 0.7, "提前脱钩时速度已到设定末速的 70% 以上（飞得起来）"),
+    ("flyoff", "relQ", ">=", -6.0, "提前脱钩：离舰时低头角速度 ≥ −6°/s（不脱钩时 −18°/s，往下扎）"),
+    ("flyoff", "minPitchAfter", ">=", -1.5, "提前脱钩：离舰后 1.5 s 内机头最低 ≥ −1.5°（不脱钩时 −2.5° 且还在往下转）"),
+    ("flyoff", "aborts", "<=", 0, "提前脱钩：不算中止"),
+    ("flyoff30", "flyoff", ">=", 1, "30 t、末端升力 3 倍机重：提前脱钩"),
+    ("flyoff30", "relQ", ">=", -6.0, "30 t：离舰时低头角速度 ≥ −6°/s（不脱钩时 −15°/s）"),
+    ("flyoff30", "minPitchAfter", ">=", -1.5, "30 t：离舰后机头最低 ≥ −1.5°（不脱钩时 −3.9°）"),
+    ("offset", "flyoff", "<=", 0, "偏中线 + 横摇：不会提前脱钩"),
     ("offset", "hooked", ">=", 1, "偏中线 0.4 m + 横摇 ±3°：仍能挂上"),
     ("offset", "released", ">=", 1, "偏中线 0.4 m + 横摇 ±3°：行程末端脱钩"),
     ("offset", "aborts", "<=", 0, "偏中线 0.4 m + 横摇 ±3°：无中止"),

@@ -16,7 +16,8 @@ import com.yourname.radaraddon.vehicle.wheel.WheelVec;
  *   <li>{@link #fire}：连续对正 {@link CatapultTuning#SEAT_SECONDS} 且预检通过 → TENSION（推力斜升 {@link CatapultTuning#TENSION_SECONDS}）
  *       → STROKE（牵制杆释放）；没坐稳拒绝 "ALIGN"。</li>
  *   <li>STROKE：参考速度 v(s) = √(v0² + 2as)，F = m(a + kv(v参 − v相对)) 夹在 [0, F_max]——恒拖曳力，自动吃掉发动机推力和滚阻；
- *       行程末端脱钩（RELEASE）；偏出 1 m / 前轮离甲板 0.15 s / 甲板快照丢失 → 中止。</li>
+ *       行程末端脱钩（RELEASE）；主起落架已离开甲板（飞机已飞起，{@link CatapultTuning#FLYOFF_SECONDS}）→ 提前脱钩（FLYOFF）；
+ *       偏出 1 m / 前轮离甲板 0.15 s / 甲板快照丢失 → 中止。</li>
  *   <li>RETRACT：梭车在制动段刹停后以 {@link CatapultTuning#RETRACT_SPEED} 回到起点 → READY。</li>
  * </ol>
  */
@@ -30,7 +31,8 @@ public final class CatapultShot {
 	private double holdS;            // 牵制杆锁定位置（沿轨道）
 	private double accel, vEnd;
 	private double t;                // 本阶段计时
-	private double airborne;
+	private double airborne, mainsOff;
+	private boolean flewOff;
 	private double shuttleS, shuttleV;
 	private double errInt;          // 速度误差积分
 	private double holdLoad;        // HOOKED 时牵制杆载荷（N，负 = 向后拉住飞机）
@@ -63,6 +65,8 @@ public final class CatapultShot {
 	public double peakForce() { return peakForce; }
 	public double meanForce() { return sumTime > 0 ? sumForce / sumTime : 0; }
 	public double releaseSpeed() { return releaseSpeed; }
+	/** 本次是主起落架离甲板后提前脱钩的（FLYOFF）。 */
+	public boolean flewOff() { return flewOff; }
 	public double lastS() { return lastS; }
 	public double lastSpeed() { return lastV; }
 	/** 最近一步弹射杆挂头离中线 m（右正）。 */
@@ -154,17 +158,25 @@ public final class CatapultShot {
 		maxYaw = 0;
 		errInt = 0;
 		airborne = 0;
+		mainsOff = 0;
+		flewOff = false;
 		thrustFF = Math.max(0.0, -holdLoad);
 		releaseSpeed = Double.NaN;
 		return p;
 	}
 
+	/** 同 {@link #step(WheelBodyState, WheelBodyState, boolean, boolean, double)}，主起落架当作一直压在甲板上（不做离舰判定）。 */
+	public CatapultOutput step(WheelBodyState air, WheelBodyState deck, boolean noseOnDeck, double dt) {
+		return step(air, deck, noseOnDeck, true, dt);
+	}
+
 	/**
 	 * 一个物理步。{@code deck} 为 null（甲板快照丢失）时：行程中中止，其余状态只推进梭车。
 	 *
-	 * @param noseOnDeck 前起落架本步是否压在甲板上
+	 * @param noseOnDeck  前起落架本步是否压在甲板上
+	 * @param mainsOnDeck 前起落架以外的起落架本步是否还有压在地面 / 甲板上的（全离开 = 飞机已飞起）
 	 */
-	public CatapultOutput step(WheelBodyState air, WheelBodyState deck, boolean noseOnDeck, double dt) {
+	public CatapultOutput step(WheelBodyState air, WheelBodyState deck, boolean noseOnDeck, boolean mainsOnDeck, double dt) {
 		if (!(dt > 0)) dt = 1.0 / 60.0;
 		if (phase == CatapultPhase.READY || phase == CatapultPhase.RETRACT) {
 			stepShuttle(dt);
@@ -232,10 +244,14 @@ public final class CatapultShot {
 			tow = mass * (accel + CatapultTuning.KV * err + CatapultTuning.KI * errInt) - thrustFF;
 			tow = CatapultTuning.clamp(tow, 0.0, CatapultTuning.MAX_FORCE);
 			airborne = noseOnDeck ? 0.0 : airborne + dt;
+			mainsOff = mainsOnDeck ? 0.0 : mainsOff + dt;
 			maxLateral = Math.max(maxLateral, Math.abs(lat));
 			maxYaw = Math.max(maxYaw, Math.abs(lastYaw));
-			if (s + 0.5 * v * dt >= stroke) {  // 行程末端（从轨道起点量；取离末端最近的一步脱钩）
-				event = "RELEASE";
+			// 主起落架已离甲板、速度够：飞机飞起来了，别再用弹射杆把机头按住（会绕前轮低头往下扎）
+			boolean flyoff = mainsOff >= CatapultTuning.FLYOFF_SECONDS && v >= CatapultTuning.FLYOFF_SPEED_FRACTION * vEnd;
+			if (s + 0.5 * v * dt >= stroke || flyoff) {  // 行程末端（从轨道起点量；取离末端最近的一步脱钩）
+				flewOff = flyoff && s + 0.5 * v * dt < stroke;
+				event = flewOff ? "FLYOFF" : "RELEASE";
 				releaseSpeed = v;
 				shuttleS = s;
 				shuttleV = v;

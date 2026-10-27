@@ -302,9 +302,9 @@ public class EmalsTrackBlockEntity extends SmartBlockEntity implements IHaveGogg
 
 	private void drainEvents(CatapultLink l) {
 		for (String ev = l.pollEvent(); ev != null; ev = l.pollEvent()) {
-			if ("RELEASE".equals(ev)) {
+			if ("RELEASE".equals(ev) || "FLYOFF".equals(ev)) {
 				CatapultStatus s = l.status();
-				notifyNear(Component.translatable("radaraddon.emals.release", fmt(s.releaseSpeed()),
+				notifyNear(Component.translatable("RELEASE".equals(ev) ? "radaraddon.emals.release" : "radaraddon.emals.flyoff", fmt(s.releaseSpeed()),
 						fmt(s.mass() > 0 ? s.peakForce() / (s.mass() * CatapultTuning.G) : 0)));
 			} else if (!ev.isEmpty()) {
 				notifyNear(Component.translatable("radaraddon.emals.event." + ev.toLowerCase(Locale.ROOT)));

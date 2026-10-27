@@ -1740,6 +1740,7 @@
   "radaraddon.emals.unhooked": "Catapult unhooked",
   "radaraddon.emals.fire": "Catapult launch: %s m/s, %s MJ, %s g",
   "radaraddon.emals.release": "Released at %s m/s relative to the deck, peak %s g",
+  "radaraddon.emals.flyoff": "Flew off: main gear left the deck, released early at %s m/s relative to the deck, peak %s g",
   "radaraddon.emals.event.abort_lateral": "Launch aborted: launch bar drifted off the centreline",
   "radaraddon.emals.event.abort_airborne": "Launch aborted: nose gear left the deck",
   "radaraddon.emals.event.abort_deck": "Launch aborted: lost the deck (ship unloaded or frozen)",

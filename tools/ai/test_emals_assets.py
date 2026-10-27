@@ -9,6 +9,7 @@
   弹射杆放下角按机体相对甲板俯仰修正；梭车画面锁到被挂前起落架画面上的挂头；
 - R1（用户 10-27）：没有储能飞轮（注册 / 资源 / 代码都清掉）；弹射器本体在轨道起点段（只有起点段带方块实体）；
   控制台绑定（绝对坐标 + 相对偏移、只读已加载格子、距离上限）与界面；独立通道 radaraddon:catapult；HUD 挂钩 / 弹射 / 换档 / 脱钩；
+- 离舰判定（10-27 用户"弹射到最后好像把飞机猛的往地上勾"）：inducer 按主起落架承重判断离甲板，提前脱钩 FLYOFF 有提示；
 - 前起落架 geo 里有 launch_bar 骨骼（父 steer）；主通道码 12 "CAT" 仍在（协议 371）；
 - Java 里用到的 radaraddon.emals.* 语言键（含按枚举拼出来的）en_us / zh_cn 都有；新类都是单一顶层类型、无匿名类、无 switch。
 用法：python tools/ai/test_emals_assets.py [--verbose]
@@ -168,6 +169,10 @@ def main():
     ind = src("vs2/VsWheelInducer.java")
     check("CatapultLinks.get(shipId)" in ind and "DeckRegistry.addReaction(deckId, force.mul(-1), o.point())" in ind
           and "DeckRegistry.link(shipId, deckId, now)" in ind, "飞机 inducer：弹射力在物理线程算，反力给轨道所在船，挂着就算接触（QoS）")
+    check("mainLoad > CatapultTuning.FLYOFF_LOAD_W * state.mass() * CatapultTuning.G" in ind
+          and "cat.stepPhysics(state, deck, nose, mains," in ind,
+          "离舰判定：飞机 inducer 按主起落架承重（不是压缩量）判断主轮是否离开甲板，传给弹射器")
+    check('"FLYOFF".equals(ev)' in src("vehicle/catapult/EmalsTrackBlockEntity.java"), "提前脱钩（FLYOFF）有提示")
     brain = src("vehicle/catapult/EmalsTrackBlockEntity.java")
     check("VsPhysics.deckController(ship)" in brain and "VsPhysics.wakeById(l.aircraftId())" in brain and "CatapultLinks.offerZone(" in brain,
           "弹射器本体：轨道所在船发布甲板快照；挂着的飞机保持唤醒；挂钩区登记给 HUD")

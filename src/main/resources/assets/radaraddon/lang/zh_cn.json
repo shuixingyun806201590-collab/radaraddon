@@ -1804,6 +1804,7 @@
   "radaraddon.emals.unhooked": "弹射器已脱钩",
   "radaraddon.emals.fire": "弹射：末速 %s m/s，耗能 %s MJ，%s g",
   "radaraddon.emals.release": "脱钩：相对甲板 %s m/s，峰值 %s g",
+  "radaraddon.emals.flyoff": "离舰：主起落架已离开甲板，提前脱钩（相对甲板 %s m/s，峰值 %s g）",
   "radaraddon.emals.event.abort_lateral": "弹射中止：弹射杆偏离中线",
   "radaraddon.emals.event.abort_airborne": "弹射中止：前轮离开甲板",
   "radaraddon.emals.event.abort_deck": "弹射中止：甲板丢失（船卸载或被冻结）",

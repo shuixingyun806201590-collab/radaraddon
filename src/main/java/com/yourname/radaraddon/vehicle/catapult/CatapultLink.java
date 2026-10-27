@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  *   <li>主线程（轨道起点段方块实体 = 弹射器本体）：挂钩 {@link #tryHook}、发令 {@link #fire}、READY / RETRACT 时推进梭车 {@link #stepMain}；
  *       机载雷达 HUD 与弹射控制台的操作只置请求位（{@link #requestHook} / {@link #requestFire} / {@link #requestUnhook} /
  *       {@link #requestSpeedStep}），由弹射器本体下一 tick 取走执行；</li>
- *   <li>物理线程（飞机的车轮 inducer）：挂钩后 {@link #stepPhysics} 每个物理步算弹射力，事件（RELEASE / ABORT_* / HOLDBACK_SLIP）
+ *   <li>物理线程（飞机的车轮 inducer）：挂钩后 {@link #stepPhysics} 每个物理步算弹射力，事件（RELEASE / FLYOFF / ABORT_* / HOLDBACK_SLIP）
  *       进队列，主线程 {@link #pollEvent} 取走提示玩家、扣储能。</li>
  * </ul>
  * 挂钩后物理线程超过 {@code staleSeconds} 没推进（飞机卸载 / 被冻结 / 前起落架拆了）→ 主线程脱钩或中止，梭车回位。
@@ -136,11 +136,17 @@ public final class CatapultLink {
 	 * @param deck 甲板快照；甲板船快照过期时传 null → 行程中立即中止
 	 */
 	public CatapultOutput stepPhysics(WheelBodyState air, WheelBodyState deck, boolean noseOnDeck, double dt, long nanos) {
+		return stepPhysics(air, deck, noseOnDeck, true, dt, nanos);
+	}
+
+	/** 物理线程每步；{@code mainsOnDeck} = 前轮以外还有起落架压在甲板上（全离开 = 飞机已飞起 → 提前脱钩 FLYOFF）。 */
+	public CatapultOutput stepPhysics(WheelBodyState air, WheelBodyState deck, boolean noseOnDeck, boolean mainsOnDeck, double dt,
+			long nanos) {
 		synchronized (shot) {
 			CatapultPhase p = shot.phase();
 			if (p == CatapultPhase.READY || p == CatapultPhase.RETRACT) return null;
 			lastPhysNanos = nanos;
-			CatapultOutput o = shot.step(air, deck, noseOnDeck, dt);
+			CatapultOutput o = shot.step(air, deck, noseOnDeck, mainsOnDeck, dt);
 			if (!o.event().isEmpty()) events.add(o.event());
 			return o;
 		}
