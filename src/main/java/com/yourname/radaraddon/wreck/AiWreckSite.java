@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.BlockPos;
 
 /** 一堆海底残骸。顶层类，不嵌进 tick。 */
 public final class AiWreckSite {
@@ -28,9 +29,19 @@ public final class AiWreckSite {
 	public final LongOpenHashSet inside = new LongOpenHashSet();
 	public final LongOpenHashSet lamps = new LongOpenHashSet();
 	public final Long2IntOpenHashMap index = new Long2IntOpenHashMap();
+	/**
+	 * Chunk bounds of every cell ever added (PERF-1, spark w3zWH1LOrx: onChunkLoad walked every cell of every expired site on each
+	 * chunk load, 1.4 % of the server). Only grows, so a chunk outside it holds no cell. Not saved: load re-adds every cell.
+	 */
+	private int minCx = Integer.MAX_VALUE, minCz = Integer.MAX_VALUE, maxCx = Integer.MIN_VALUE, maxCz = Integer.MIN_VALUE;
 
 	public AiWreckSite() {
 		index.defaultReturnValue(-1);
+	}
+
+	/** False when no cell of this site can be in chunk (cx, cz). */
+	public boolean mayTouchChunk(int cx, int cz) {
+		return cx >= minCx && cx <= maxCx && cz >= minCz && cz <= maxCz;
 	}
 
 	public void add(long packed, int stateId, boolean crate, boolean insideCrate) {
@@ -49,6 +60,11 @@ public final class AiWreckSite {
 		}
 		index.put(packed, pos.size());
 		pos.add(packed);
+		int cx = BlockPos.getX(packed) >> 4, cz = BlockPos.getZ(packed) >> 4;
+		if (cx < minCx) minCx = cx;
+		if (cx > maxCx) maxCx = cx;
+		if (cz < minCz) minCz = cz;
+		if (cz > maxCz) maxCz = cz;
 		state.add(stateId);
 		prior.add(priorState);
 		if (crate) crates.add(packed);

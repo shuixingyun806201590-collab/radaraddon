@@ -128,7 +128,7 @@ public final class AiWreckOps {
 			for (int s = data.sites.size() - 1; s >= 0; s--) {
 				AiWreckSite site = data.sites.get(s);
 				if (!dim.equals(site.dim) || now < site.expireGameTime) continue;
-				if (clearChunk(chunk, site, cx, cz, SWEEP_PER_TICK)) dirty = true;
+				if (site.mayTouchChunk(cx, cz) && clearChunk(chunk, site, cx, cz, SWEEP_PER_TICK)) dirty = true;
 				if (site.pos.isEmpty() && !site.placing) {
 					data.sites.remove(s);
 					dirty = true;
@@ -452,7 +452,7 @@ public final class AiWreckOps {
 	/** 只用这次加载到的区块。禁止 Level.getBlockState，那会在加载回调里同步等下一个区块。 */
 	private static boolean clearChunk(LevelChunk chunk, AiWreckSite site, int cx, int cz, int budget) {
 		boolean dirty = false;
-		LongOpenHashSet cols = new LongOpenHashSet();
+		LongOpenHashSet cols = null;
 		for (int i = site.pos.size() - 1; i >= 0 && budget > 0; i--) {
 			long packed = site.pos.getLong(i);
 			int x = BlockPos.getX(packed);
@@ -461,9 +461,10 @@ public final class AiWreckOps {
 			budget--;
 			if (!eraseLoaded(chunk, site, i)) continue;
 			dirty = true;
+			if (cols == null) cols = new LongOpenHashSet();
 			cols.add(AiWreckClear.columnKey(x, z));
 		}
-		if (!cols.isEmpty()) AiWreckClear.floodLoaded(chunk, cols);
+		if (cols != null) AiWreckClear.floodLoaded(chunk, cols);
 		return dirty;
 	}
 

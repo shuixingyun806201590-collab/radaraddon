@@ -46,6 +46,12 @@ public final class AiFarKeep {
 			80
 	);
 	static final double LEAD_TICKS = 40, LEAD_MAX = 256, TELEPORT = 600;
+	/**
+	 * Follow / lead tickets stay put while their point is within this many chunks of the ticket (PERF-1). Moving a radius-3
+	 * ticket by one chunk re-levels about 400 chunk holders (its 14-chunk reach); a fighter crossed a chunk every few ticks.
+	 * Radius 3 still keeps 2 loaded chunks round the hull and the lead point; VS terrain keys are the terrain tickets, unchanged.
+	 */
+	static final int SLACK = 1;
 	private static final ConcurrentHashMap<Long, ChunkPos> LEADS = new ConcurrentHashMap<>();
 	/** {x, z, game time} of the last pulse per ship (velocity for the lead ticket). */
 	private static final ConcurrentHashMap<Long, double[]> LAST = new ConcurrentHashMap<>();
@@ -207,10 +213,12 @@ public final class AiFarKeep {
 		int cx = Mth.floor(x) >> 4;
 		int cz = Mth.floor(z) >> 4;
 		if (VS2ReflectionHelper.chunkRegionTouchesShipyard(sl, cx, cz, RADIUS)) return;
-		ChunkPos next = new ChunkPos(cx, cz);
+		ChunkPos here = new ChunkPos(cx, cz);
+		ChunkPos next = here;
 		ChunkPos old = TICKETS.get(shipId);
 		int dimKey = System.identityHashCode(sl.dimension());
 		Integer oldDim = DIM.get(shipId);
+		if (old != null && oldDim != null && oldDim == dimKey && near(old, here, SLACK)) next = old;
 		if (old != null && (oldDim == null || oldDim != dimKey || old.x != next.x || old.z != next.z)) {
 			try {
 				sl.getChunkSource().removeRegionTicket(TICKET, old, RADIUS, old, true);
@@ -223,8 +231,13 @@ public final class AiFarKeep {
 			DIM.put(shipId, dimKey);
 		} catch (Throwable ignored) {
 		}
-		lead(sl, shipId, x, z, next);
+		lead(sl, shipId, x, z, here);
 		terrain(sl, shipId, x, z);
+	}
+
+	/** Chebyshev distance between two chunks at most d. */
+	static boolean near(ChunkPos a, ChunkPos b, int d) {
+		return Math.abs(a.x - b.x) <= d && Math.abs(a.z - b.z) <= d;
 	}
 
 	/** Moves the lead ticket to where the hull will be LEAD_TICKS from now (velocity from the last two pulses). */
@@ -243,7 +256,9 @@ public final class AiFarKeep {
 		ChunkPos next = new ChunkPos(Mth.floor(x + ax) >> 4, Mth.floor(z + az) >> 4);
 		if (Math.max(Math.abs(next.x - here.x), Math.abs(next.z - here.z)) <= 2
 				|| VS2ReflectionHelper.chunkRegionTouchesShipyard(sl, next.x, next.z, RADIUS)) { dropLead(sl, shipId); return; }
-		if (!next.equals(LEADS.get(shipId))) dropLead(sl, shipId); // re-adding the same ticket only refreshes its 80-tick lifespan
+		ChunkPos held = LEADS.get(shipId);
+		if (held != null && near(held, next, SLACK)) next = held; // within a chunk of the ticket: keep it (see SLACK)
+		if (!next.equals(held)) dropLead(sl, shipId); // re-adding the same ticket only refreshes its 80-tick lifespan
 		try {
 			sl.getChunkSource().addRegionTicket(LEAD_TICKET, next, RADIUS, next, true);
 			LEADS.put(shipId, next);
