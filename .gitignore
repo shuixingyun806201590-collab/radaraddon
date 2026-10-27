@@ -22,6 +22,11 @@
 !/工作经验/
 !/.cursor/
 !/art/
+!/probes/
+
+# Independent migration probes; generated artifacts stay local.
+/probes/**/build/
+/probes/**/.gradle/
 
 /tools/*
 !/tools/ai/

@@ -14,3 +14,12 @@
 - 无权限/自动审批拒绝。沙箱网络不可直连GitHub，获工具升级执行后独立clone/fetch成功。第一次全量克隆已中止；没有不确定的远程写操作。
 - 后续：解决隔离工具链和依赖解析；按NEXT执行。推送/读回结果将在最终交付记录提交SHA，不能预记PASS。
 - 用户追加四个月问题：已在README记录为争取目标、非硬保证；两周技术试验用更小真实API切片验证吞吐，第5/10工作日重新估算，不删功能冒充全量。
+
+### D0 后续：获授权隔离工具链与真实API试验
+
+- 用户批准独立JDK21安装后，安装官方Adoptium Temurin21.0.12.1+1与官方Gradle9.2.1，均先核对SHA256；java/javac版本命令成功。只写任务toolchains目录及专属临时目录，未改全局Java/游戏配置。URL与hash见evidence/toolchain-check.json。
+- 六份官方Maven POM读取HTTP200，JSON摘要与原文已保存；许可证与物理控制/加载票API映射补充到DEPENDENCIES。元数据检查不等于依赖解析。
+- 新增probes/sable-api独立签名试验：MC/NeoForge真实映射，Sable/Companion真实compileOnly依赖；没有stub，不纳入生产源码，无可玩mod产物。
+- compileJava尝试FAIL/BLOCKED：Gradle9.2.1启动连接出现Unable to establish loopback connection，根异常UnixDomainSockets.connect0 Invalid argument: connect。未到Java编译与依赖解析阶段。
+- 已试常规--no-daemon、清空org.gradle.jvmargs、短java.io.tmpdir；查随JDK源码后再试精确jdk.net.unixdomain.tmpdir属性，仍同一失败。没有权限拒绝；根因未确认，不改防火墙或全局网络，不重复无证据试法。代表堆栈evidence/gradle-loopback-failure.txt。
+- 下一步：单独复现JDK Selector/Pipe与Unix socket，定位Windows执行环境问题；若需另一执行环境，保持相同源码与校验后工具链。依赖解析、compileJava、客户端/专用服启动均未通过。

@@ -1,0 +1,146 @@
+[
+  {
+    "url": "https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable/sable-common-1.21.1/2.0.6/sable-common-1.21.1-2.0.6.pom",
+    "status": 200,
+    "group": "dev.ryanhcode.sable",
+    "artifact": "sable-common-1.21.1",
+    "version": "2.0.6",
+    "licenses": [],
+    "dependencies": [
+      "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0",
+      "org.apache.maven:maven-artifact:3.8.5",
+      "foundry.veil:veil-common-1.21.1:4.3.2",
+      "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:21.1.3"
+    ]
+  },
+  {
+    "url": "https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable/sable-neoforge-1.21.1/2.0.6/sable-neoforge-1.21.1-2.0.6.pom",
+    "status": 200,
+    "group": "dev.ryanhcode.sable",
+    "artifact": "sable-neoforge-1.21.1",
+    "version": "2.0.6",
+    "licenses": [],
+    "dependencies": [
+      "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:[1.6.0,)",
+      "foundry.veil:veil-neoforge-1.21.1:4.3.2",
+      "com.simibubi.create:create-1.21.1:6.0.10-280",
+      "net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1",
+      "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.6",
+      "com.tterrag.registrate:Registrate:MC1.21-1.3.0+67",
+      "dev.ryanhcode.sable:sable-sable_rapier-1.21.1:2.0.6"
+    ]
+  },
+  {
+    "url": "https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable-companion/sable-companion-common-1.21.1/1.6.0/sable-companion-common-1.21.1-1.6.0.pom",
+    "status": 200,
+    "group": "dev.ryanhcode.sable-companion",
+    "artifact": "sable-companion-common-1.21.1",
+    "version": "1.6.0",
+    "licenses": [],
+    "dependencies": []
+  },
+  {
+    "url": "https://maven.createmod.net/com/simibubi/create/create-1.21.1/6.0.10-280/create-1.21.1-6.0.10-280.pom",
+    "status": 200,
+    "group": "com.simibubi.create",
+    "artifact": "create-1.21.1",
+    "version": "6.0.10-280",
+    "licenses": [],
+    "dependencies": [
+      "com.tterrag.registrate:Registrate:MC1.21-1.3.0+67",
+      "net.createmod.ponder:ponder-neoforge:[1.0.82+mc1.21.1,)",
+      "mezz.jei:jei-1.21.1-neoforge:19.21.0.247",
+      "maven.modrinth:farmers-delight:1.21.1-1.2.9",
+      "dev.ftb.mods:ftb-chunks-neoforge:2101.1.1",
+      "dev.ftb.mods:ftb-teams-neoforge:2101.1.0",
+      "dev.ftb.mods:ftb-library-neoforge:2101.1.3",
+      "maven.modrinth:journeymap:1.21.1-6.0.0-beta.54+neoforge",
+      "info.journeymap:journeymap-api-neoforge:2.0.0-1.21.1-20260205.200232-15",
+      "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:[1.0.6,2.0)",
+      "dev.engine-room.vanillin:vanillin-neoforge-1.21.1:1.1.3-41",
+      "top.theillusivec4.curios:curios-neoforge:9.2.2+1.21.1",
+      "cc.tweaked:cc-tweaked-1.21.1-forge:1.116.1",
+      "dev.architectury:architectury-neoforge:13d.0.8"
+    ]
+  },
+  {
+    "url": "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.228/neoforge-21.1.228.pom",
+    "status": 200,
+    "group": "net.neoforged",
+    "artifact": "neoforge",
+    "version": "21.1.228",
+    "licenses": [
+      "LGPL 2.1"
+    ],
+    "dependencies": [
+      "net.neoforged:neoform:1.21.1-20240808.144430",
+      "net.neoforged.fancymodloader:loader:4.0.42",
+      "net.neoforged.fancymodloader:earlydisplay:4.0.42",
+      "net.neoforged:accesstransformers:10.0.1",
+      "net.neoforged:bus:8.0.5",
+      "net.neoforged:coremods:7.0.3",
+      "cpw.mods:modlauncher:11.0.5",
+      "net.neoforged:mergetool:2.0.0",
+      "com.electronwill.night-config:core:3.8.3",
+      "com.electronwill.night-config:toml:3.8.3",
+      "org.apache.maven:maven-artifact:3.8.5",
+      "net.jodah:typetools:0.6.3",
+      "net.minecrell:terminalconsoleappender:1.3.0",
+      "net.fabricmc:sponge-mixin:0.15.2+mixin.0.8.7",
+      "org.openjdk.nashorn:nashorn-core:15.4",
+      "net.neoforged:JarJarSelector:0.4.1",
+      "org.apache.commons:commons-lang3:3.14.0",
+      "net.neoforged:JarJarMetadata:0.4.1",
+      "cpw.mods:securejarhandler:3.0.8",
+      "org.ow2.asm:asm:9.8",
+      "org.ow2.asm:asm-commons:9.8",
+      "org.ow2.asm:asm-tree:9.8",
+      "org.ow2.asm:asm-util:9.8",
+      "org.ow2.asm:asm-analysis:9.8",
+      "cpw.mods:bootstraplauncher:2.0.2",
+      "net.neoforged:JarJarFileSystems:0.4.1",
+      "io.github.llamalad7:mixinextras-neoforge:0.5.3",
+      "net.neoforged.fancymodloader:junit-fml:4.0.42"
+    ]
+  },
+  {
+    "url": "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.247/neoforge-21.1.247.pom",
+    "status": 200,
+    "group": "net.neoforged",
+    "artifact": "neoforge",
+    "version": "21.1.247",
+    "licenses": [
+      "LGPL 2.1"
+    ],
+    "dependencies": [
+      "net.neoforged:neoform:1.21.1-20240808.144430",
+      "net.neoforged.fancymodloader:loader:4.0.43",
+      "net.neoforged.fancymodloader:earlydisplay:4.0.43",
+      "net.neoforged:accesstransformers:10.0.1",
+      "net.neoforged:bus:8.0.5",
+      "net.neoforged:coremods:7.0.3",
+      "cpw.mods:modlauncher:11.0.5",
+      "net.neoforged:mergetool:2.0.0",
+      "com.electronwill.night-config:core:3.8.3",
+      "com.electronwill.night-config:toml:3.8.3",
+      "org.apache.maven:maven-artifact:3.8.5",
+      "net.jodah:typetools:0.6.3",
+      "net.minecrell:terminalconsoleappender:1.3.0",
+      "net.fabricmc:sponge-mixin:0.15.2+mixin.0.8.7",
+      "org.openjdk.nashorn:nashorn-core:15.4",
+      "net.neoforged:JarJarSelector:0.4.1",
+      "org.apache.commons:commons-lang3:3.14.0",
+      "net.neoforged:JarJarMetadata:0.4.1",
+      "cpw.mods:securejarhandler:3.0.8",
+      "org.ow2.asm:asm:9.10.1",
+      "org.ow2.asm:asm-commons:9.10.1",
+      "org.ow2.asm:asm-tree:9.10.1",
+      "org.ow2.asm:asm-util:9.10.1",
+      "org.ow2.asm:asm-analysis:9.10.1",
+      "cpw.mods:bootstraplauncher:2.0.2",
+      "net.neoforged:JarJarFileSystems:0.4.1",
+      "io.github.llamalad7:mixinextras-neoforge:0.5.3",
+      "net.neoforged.fancymodloader:junit-fml:4.0.43"
+    ]
+  }
+]

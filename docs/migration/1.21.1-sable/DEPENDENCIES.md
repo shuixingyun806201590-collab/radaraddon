@@ -2,6 +2,28 @@
 
 核实日期2026-10-27。页面列出平台/版本只代表存在候选发布，尚不等于精确jar可解析或与本项目兼容。未来锁定文件必须记录版本、来源URL、SHA256、许可证、双端用途和实测结果。不要复制引擎或Aeronautics资源。
 
+## D0 后续：官方POM已读回，构建仍阻塞
+
+此前web读取Maven失败已由直接官方HTTPS文本请求补证：evidence/maven-pom-checks.json及六份原始POM均记录HTTP200。Sable/Companion metadata分别列release 2.0.6 / 1.6.0。这是元数据可获取证据，尚非jar下载校验、Gradle依赖解析或兼容性结论。
+
+建议第一编译切片固定 NeoForge 21.1.228、Sable common 2.0.6、Companion common 1.6.0；与Sable源码所用版本一致。完整运行切片另核实NeoForge21.1.247（Aeronautics当前源码采用）、Create6.0.10-280、Flywheel1.0.6、Ponder1.0.82、Registrate MC1.21-1.3.0+67、Veil4.3.2。两个NeoForge版本的POM都已读取；不能未测就认定可互换。
+
+Sable NeoForge2.0.6的POM包含Companion [1.6.0,)、Veil4.3.2、Create6.0.10-280、Ponder1.0.82+mc1.21.1、Flywheel1.0.6、Registrate与sable-sable_rapier-1.21.1:2.0.6。common编译包不等于完整NeoForge/原生物理运行包。
+
+Create POM包含多项第三方依赖与版本区间，下一步须检查Gradle module metadata/variant、optional/scope及官方开发配置，不能把POM每项直接当整合包必装。Aeronautics gradle.properties源码核实为1.3.2、NeoForge21.1.247、sable_version=2.0.4-37、运行范围[2.0.0,3.0.0)；该构建坐标与Sable正式release不同，尚不锁定为可下载发行包。
+
+许可证已读官方LICENSE：Sable PolyForm Shield1.0.0；Companion MIT；Create/Aeronautics代码MIT、各自指定assets目录ARR；NeoForge POM列LGPL2.1。仅外部引用，未复制引擎或资源。
+
+### TAOV / ControlCraft能力映射补证
+
+- 唯一持杆/交还/超时/队伍/蓝图池：现有业务契约保留，Sable没有已核实的等价TAOV高层AI接口，需自有控制器和身份账本。
+- 物理tick：已读BlockEntitySubLevelActor.sable$physicsTick(ServerSubLevel,RigidBodyHandle,double)及SablePrePhysicsTickEvent，timeStep以秒计；事件注册与跨线程命令桥待验证。
+- 冲量/后坐力：已读RigidBodyHandle.of、isValid、applyLinearImpulse、applyTorqueImpulse、applyLinearAndAngularImpulse；速度读取提供全局m/s与rad/s。源码注释中冲量/力单位表述存在歧义，必须沿实现和真实量测核对，不能直接搬VS比例。
+- 加载生命周期：ServerSubLevelContainer提供getAllSubLevels、addForceLoadTicket/removeForceLoadTicket、带SubLevelRemovalReason的removeSubLevel；UUID加载票需要所有者和回收测试。
+- 船坞/蓝图恢复、冻结/唤醒、TAOV舵面/发动机控制、ControlCraft连接图：尚未核实完整替代，保持BLOCKED，不用删除功能或假实现填空。
+
+独立签名试验位于probes/sable-api，使用真实common依赖且不注册为mod。当前编译在Gradle daemon socket初始化失败，尚未进入依赖解析。最新工具链状态见DAILY，以下初审表保留历史状态。
+
 |依赖|当前代码事实|1.21.1目标/证据|状态|
 |---|---|---|---|
 |MC/Forge/Java|1.20.1/47.2.0/17|MC1.21.1 + NeoForge + Java21|未搭建；JDK阻塞|
