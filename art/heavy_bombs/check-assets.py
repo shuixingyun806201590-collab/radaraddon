@@ -62,7 +62,10 @@ for spec in json.loads((ROOT/'manifest.json').read_text(encoding='utf8')):
     assert mount['mount_block_anchor_m']==spec['mount_block_anchor_m']
     source=mount['rack_source'];assert source['scale']==1 and source['elements']==21
     assets=ROOT.parents[1]/'src/main/resources/assets/radaraddon'
-    assert hashlib.sha256((assets/'models/custom/gua_jia_.json').read_bytes()).hexdigest()==source['model_sha256']
+    # Source hash was recorded on Windows; Git checkouts may normalize newlines.
+    source_bytes=(assets/'models/custom/gua_jia_.json').read_bytes().replace(b'\r\n',b'\n')
+    assert source['model_sha256'] in {hashlib.sha256(v).hexdigest() for v in
+                                    (source_bytes,source_bytes.replace(b'\n',b'\r\n'))}
     texture=assets/'textures/block/gua_jia_.png'
     assert hashlib.sha256(texture.read_bytes()).hexdigest()==source['texture_sha256']
     original=Image.open(texture).convert('RGBA');packed=Image.open(ROOT/'models'/spec['variants']['empty']/'palette.png')
