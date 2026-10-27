@@ -3,7 +3,7 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import com.simibubi.create.foundation.render.CachedBufferer;
 import com.yourname.radaraddon.vehicle.arrest.TailhookBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.WheelVec;
@@ -22,12 +22,13 @@ import net.minecraft.world.level.block.state.BlockState;
  * （钩头最低点 = 钩尖，与物理 {@link com.yourname.radaraddon.vehicle.arrest.TailhookGeom#tip} 同一点）。
  * 姿态：平移到铰点 → 绕 Y 转到"朝后" → 绕 X 转臂角（同步的物理臂角，插值）。
  */
-public class TailhookRenderer extends SafeBlockEntityRenderer<TailhookBlockEntity> {
+public class TailhookRenderer implements BlockEntityRenderer<TailhookBlockEntity> {
 
 	public TailhookRenderer(BlockEntityRendererProvider.Context ctx) {}
 
 	@Override
-	protected void renderSafe(TailhookBlockEntity be, float pt, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
+	public void render(TailhookBlockEntity be, float pt, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
+		if (!be.hasLevel() || be.getBlockState().getBlock() == net.minecraft.world.level.block.Blocks.AIR) return;
 		if (be.getLevel() == null) return;
 		BlockPos pos = be.getBlockPos();
 		BlockState state = be.getBlockState();

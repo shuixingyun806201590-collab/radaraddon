@@ -95,6 +95,11 @@ public class EmalsControllerBlock extends Block implements IBE<EmalsControllerBl
 	}
 
 	@Override
+	public EmalsControllerBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new EmalsControllerBlockEntity(pos, state);
+	}
+
+	@Override
 	public Class<EmalsControllerBlockEntity> getBlockEntityClass() {
 		return EmalsControllerBlockEntity.class;
 	}

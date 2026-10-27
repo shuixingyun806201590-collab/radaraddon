@@ -95,6 +95,11 @@ public class TailhookBlock extends Block implements IBE<TailhookBlockEntity> {
 	}
 
 	@Override
+	public TailhookBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new TailhookBlockEntity(pos, state);
+	}
+
+	@Override
 	public Class<TailhookBlockEntity> getBlockEntityClass() {
 		return TailhookBlockEntity.class;
 	}
