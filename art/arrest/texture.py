@@ -2,7 +2,7 @@
 
 配色参照航母飞行甲板（深灰防滑涂层、黄黑警示）、阻拦索（涂油钢丝绳）、尾钩（舰载机浅灰机身、钩臂钢件、磨亮的钩头）
 与菲涅尔透镜（黑色灯箱，琥珀 / 红色竖排光格、绿色基准灯、红色复飞灯）；画法按 TK-ART-001。没有拷贝任何第三方贴图。
-透镜灯座位置与 Java 渲染器 LandingLensRenderer 的灯位常量一致（tools/ai/test_arrest_assets.py 核对）。
+透镜（多方块）的灯座是模型里的小方块（贴 lamp_* 三格），位置由 build.py 按 LensLayout 生成。
 """
 import random
 
@@ -14,12 +14,8 @@ W, H = COLS * 16, ROWS * 16
 TILES = {
     "deck": 0, "steel": 1, "sheave": 2, "cable": 3, "support": 4, "hook_arm": 5, "hook_point": 6, "hull": 7,
     "hull_well": 8, "lens_frame": 9, "lens_face": 10, "light": 11, "deck_sheave": 12, "hazard": 13, "fairlead": 14,
+    "lamp_amber": 15, "lamp_red": 16, "lamp_green": 17,
 }
-
-# 透镜正面灯位（px；横 h：−8..8 向右为正，竖 y：0..16），= LandingLensRenderer 常量
-LENS_CELL_HALF_W, LENS_CELL_Y0, LENS_CELL_H, LENS_CELLS, LENS_RED_CELLS = 2.0, 3.0, 1.0, 9, 2
-LENS_DATUM_Y, LENS_DATUM_H = 7.5, (3.5, 5.5)
-LENS_WAVE_H0, LENS_WAVE_H1, LENS_WAVE_Y0, LENS_WAVE_Y1 = 5.0, 7.0, 9.0, 13.0
 
 C = {
     "deck": (70, 74, 80), "deck_d": (62, 65, 70), "deck_grit": (84, 88, 94),
@@ -45,27 +41,6 @@ C = {
 def tile_origin(name):
     i = TILES[name]
     return (i % COLS) * 16, (i // COLS) * 16
-
-
-def lens_pixels():
-    """透镜正面（模型朝北，灯箱正面 x 1..15、y 2..16）不亮灯座占的贴图像素 {(列, 行): 颜色名}。
-    北面 UV：列 u = 16 − x（迎面看从左到右 = h + 8），行 v = 16 − y。"""
-    out = {}
-
-    def rect(h0, h1, y0, y1, col):
-        for c in range(int(round(8 + h0)), int(round(8 + h1))):
-            for r in range(int(round(16 - y1)), int(round(16 - y0))):
-                out[(c, r)] = col
-
-    for k in range(LENS_CELLS):
-        y0 = LENS_CELL_Y0 + k * LENS_CELL_H
-        rect(-LENS_CELL_HALF_W, LENS_CELL_HALF_W, y0, y0 + LENS_CELL_H, "red_off" if k < LENS_RED_CELLS else "amber_off")
-    for h in LENS_DATUM_H:
-        rect(-h - 0.5, -h + 0.5, LENS_DATUM_Y - 0.5, LENS_DATUM_Y + 0.5, "green_off")
-        rect(h - 0.5, h + 0.5, LENS_DATUM_Y - 0.5, LENS_DATUM_Y + 0.5, "green_off")
-    rect(-LENS_WAVE_H1, -LENS_WAVE_H0, LENS_WAVE_Y0, LENS_WAVE_Y1, "red_off")
-    rect(LENS_WAVE_H0, LENS_WAVE_H1, LENS_WAVE_Y0, LENS_WAVE_Y1, "red_off")
-    return out
 
 
 def paint():
@@ -175,12 +150,12 @@ def paint():
     bevel(x, y, "frame_l", "frame_d")
     for (i, j) in ((2, 2), (13, 2), (2, 13), (13, 13)):
         px(x + i, y + j, "frame_l")
+    # 透镜光格背板：深色玻璃，竖向菲涅尔细纹
     x, y = fill("lens_face", "face")
-    for (c, r), col in sorted(lens_pixels().items()):
-        px(x + c, y + r, col)
-    for k in range(LENS_CELLS):  # 光格之间的黑隔条（竖排的上下分界不画，像素已一格一行，隔条画在左右）
-        r = int(round(16 - LENS_CELL_Y0 - (k + 1) * LENS_CELL_H))
-        px(x + 5, y + r, "sep")
-        px(x + 10, y + r, "sep")
+    for i in range(1, 16, 3):
+        d.line([(x + i, y), (x + i, y + 15)], fill=C["sep"] + (255,))
+    # 不亮的灯（灯座方块的灯罩）：琥珀 / 红 / 绿，整格均匀，灯座多大都取得到同样的颜色
+    for name, col in (("lamp_amber", "amber_off"), ("lamp_red", "red_off"), ("lamp_green", "green_off")):
+        fill(name, col)
     x, y = fill("light", "white")
     return img

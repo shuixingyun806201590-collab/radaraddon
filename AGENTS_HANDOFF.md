@@ -35,7 +35,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-27 Claude：[SH-1](docs/ai/tasks/2026-10-27-sh1-ship-ai.md)舰船AI+[SH-2](docs/ai/tasks/2026-10-27-sh2-ship-ai-core.md)
-- 10-27 Claude：[EM-1](docs/ai/tasks/2026-10-27-emals-deck.md);[AG-1](docs/ai/tasks/2026-10-27-arresting-gear.md)阻拦索,通道协议2,待审
+- 10-27 Claude：[EM-1](docs/ai/tasks/2026-10-27-emals-deck.md);[AG-1](docs/ai/tasks/2026-10-27-arresting-gear.md)阻拦索+透镜7×3,协议2,待审
 - 10-27 Claude：[GF-1](docs/ai/tasks/2026-10-27-gf1-ground-attack-formation.md),[UR77-2](docs/ai/tasks/2026-10-26-ur77-line-charge.md)
 
 ## 去哪里查

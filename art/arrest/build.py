@@ -45,7 +45,15 @@ PLATE_Y0 = 15.0                                  # 安装板下表面（板厚 1
 RUNOUTS = (40, 60, 80, 100)                      # ArrestTuning.RUNOUTS
 GLIDE_DEGS = (3.0, 3.5, 4.0)                     # ArrestTuning.GLIDE_DEGS
 LENS_CELL_DEG = 0.25                             # ArrestTuning.LENS_CELL_DEG
-LENS_FACE_Z = 1.0                                # 透镜灯箱正面（模型 z；方块形状 1..15）
+# 菲涅尔透镜多方块（= Java LensLayout，tools/ai/test_arrest_assets.py 核对）：部件格 {右, 上}，下标 = 方块状态 part
+LENS_CELLS_RU = ((0, 0), (0, 1), (0, 2), (-1, 1), (1, 1), (-1, 2), (1, 2), (-2, 1), (2, 1), (-3, 1), (3, 1))
+LENS_CELL_HALF_W, LENS_CELL_Y0, LENS_CELL_H, LENS_FACE_Z = 5.0, 14.0, 3.0, 1.0   # 光球竖排（结构像素）
+LENS_DATUM_Y, LENS_DATUM_HALF, LENS_ARM_FACE_Z = 27.5, 2.5, 3.0
+LENS_DATUM_X = (16, 24, 32, 40, 48)
+LENS_WAVE_X, LENS_WAVE_HALF, LENS_WAVE_FACE_Z = 10.0, 1.75, 2.0
+LENS_WAVE_Y = (35, 39, 43)
+LENS_N_CELLS, LENS_RED_CELLS = 9, 2                # ArrestTuning.LENS_CELLS / LENS_RED_CELLS
+SOCKET = 0.4                                       # 灯座（不亮的灯罩）凸出灯箱面 px
 
 CABLE_Y = 16 + WIRE_HEIGHT * 16                  # 钢索中心高 px（滑轮座顶面 = 甲板 = y 16）
 CABLE_R = CABLE_HALF * 16
@@ -151,18 +159,117 @@ def tailhook_item():
     return m
 
 
-def landing_lens():
-    """菲涅尔透镜：底座 + 灯箱（北面 = 灯面，不亮的灯座画在贴图上，亮灯由渲染器画）+ 灯面上方遮光檐。"""
-    m = Model("landing_lens")
-    m.box([2, 0, 2], [14, 2, 14], m_all("steel"), part="base")
-    m.box([1, 2, LENS_FACE_Z], [15, 16, 15], m_all("lens_frame", north="lens_face"), part="housing")
-    m.box([1, 14.5, 0], [15, 15, LENS_FACE_Z], m_all("lens_frame"), part="hood")
+def lens_structure():
+    """菲涅尔透镜整体（结构像素：x 向右 = 迎面看的右手，0 = 根格中线；y 向上，0 = 根格底面；z = 离正面深度，0 = 方块正面）。
+    返回 [(lo, hi, mats, part)]，mats 用模型朝向的面名（north = 正面）。左右对称件按 ±x 各一份。"""
+    els = []
+
+    def add(lo, hi, mats, part):
+        els.append((list(lo), list(hi), mats, part))
+
+    def both(x0, x1, y0, y1, z0, z1, mats, part):
+        add([x0, y0, z0], [x1, y1, z1], mats, part)
+        add([-x1, y0, z0], [-x0, y1, z1], mats, part)
+
+    # 底座：底板 + 立柱 + 稳定平台
+    add([-7, 0, 2], [7, 2, 14], m_all("steel"), "pedestal")
+    add([-4, 2, 4], [4, 9, 12], m_all("steel"), "pedestal")
+    add([-6, 9, 3], [6, 12, 13], m_all("steel", up=None), "pedestal")
+    # 透镜灯箱（两格高）+ 光格背板 + 遮光檐
+    add([-7, 12, 1.8], [7, 46, 14], m_all("lens_frame"), "lens_box")
+    add([-LENS_CELL_HALF_W - 0.5, LENS_CELL_Y0 - 0.5, 1.4], [LENS_CELL_HALF_W + 0.5, LENS_CELL_Y0 + LENS_N_CELLS * LENS_CELL_H + 0.5, 1.8],
+        m_all("lens_face", south=None), "lens_window")
+    add([-8, 46, 0], [8, 47, 13], m_all("lens_frame"), "hood")
+    # 光格灯座（最下两格红）：每格之间留 0.4 px 黑缝
+    for k in range(LENS_N_CELLS):
+        y0 = LENS_CELL_Y0 + k * LENS_CELL_H
+        mat = "lamp_red" if k < LENS_RED_CELLS else "lamp_amber"
+        add([-LENS_CELL_HALF_W, y0 + 0.2, LENS_FACE_Z], [LENS_CELL_HALF_W, y0 + LENS_CELL_H - 0.2, LENS_FACE_Z + SOCKET],
+            m_all(mat, south=None), "lamp_cell")
+    # 复飞灯竖排（灯箱两侧上方）
+    both(7, 13, 32, 46, LENS_WAVE_FACE_Z + SOCKET, 11, m_all("lens_frame"), "wave_box")
+    for y in LENS_WAVE_Y:
+        both(LENS_WAVE_X - LENS_WAVE_HALF, LENS_WAVE_X + LENS_WAVE_HALF, y - LENS_WAVE_HALF, y + LENS_WAVE_HALF,
+             LENS_WAVE_FACE_Z, LENS_WAVE_FACE_Z + SOCKET, m_all("lamp_red", south=None), "lamp_wave")
+    # 基准灯臂：灯箱两侧各一条三格长的灯排 + 下弦杆 + 竖撑 + 端板
+    both(7, 52, LENS_DATUM_Y - 3.5, LENS_DATUM_Y + 3.5, LENS_ARM_FACE_Z + SOCKET, 10, m_all("lens_frame"), "arm")
+    both(13, 52, 20, 21.5, 5, 9, m_all("steel"), "truss")
+    for x in (23.5, 39.5):
+        both(x, x + 1.5, 21.5, LENS_DATUM_Y - 3.5, 5.5, 8.5, m_all("steel", up=None, down=None), "truss")
+    both(52, 53, 20, LENS_DATUM_Y + 3.5, 4, 10, m_all("lens_frame"), "arm_end")
+    for x in LENS_DATUM_X:
+        both(x - LENS_DATUM_HALF, x + LENS_DATUM_HALF, LENS_DATUM_Y - LENS_DATUM_HALF, LENS_DATUM_Y + LENS_DATUM_HALF,
+             LENS_ARM_FACE_Z, LENS_ARM_FACE_Z + SOCKET, m_all("lamp_green", south=None), "lamp_datum")
+    return els
+
+
+def lens_cell_of(right, up):
+    """部件格在结构像素里的范围：x [16·右 − 8, 16·右 + 8]，y [16·上, 16·上 + 16]。"""
+    return (16 * right - 8, 16 * right + 8), (16 * up, 16 * up + 16)
+
+
+def to_cell_local(x, y, right, up):
+    """结构像素 → 该格模型坐标（模型朝北：向右 = −x，所以 x 取镜像）。"""
+    return 8 - (x - 16 * right), y - 16 * up
+
+
+def lens_part(part):
+    """第 part 格的方块模型：把整体几何裁到这一格；裁开的切面（整体在那边还连着）不出面。"""
+    right, up = LENS_CELLS_RU[part]
+    (cx0, cx1), (cy0, cy1) = lens_cell_of(right, up)
+    m = Model(f"landing_lens_{part}")
+    for lo, hi, mats, name in lens_structure():
+        x0, x1 = max(lo[0], cx0), min(hi[0], cx1)
+        y0, y1 = max(lo[1], cy0), min(hi[1], cy1)
+        if x1 - x0 <= 1e-9 or y1 - y0 <= 1e-9:
+            continue
+        mm = dict(mats)
+        # 结构 x 向右 = 模型 −x：结构左边界（x0）在模型的东面，右边界在西面
+        if x0 > lo[0] + 1e-9:
+            mm["east"] = None
+        if x1 < hi[0] - 1e-9:
+            mm["west"] = None
+        if y0 > lo[1] + 1e-9:
+            mm["down"] = None
+        if y1 < hi[1] - 1e-9:
+            mm["up"] = None
+        lx1, ly0 = to_cell_local(x0, y0, right, up)
+        lx0, ly1 = to_cell_local(x1, y1, right, up)
+        m.box([lx0, ly0, lo[2]], [lx1, ly1, hi[2]], mm, part=name)
     return m
+
+
+def lens_item():
+    """物品栏图标：整座透镜缩到 1/4（灯座最薄也留 0.25 px）。"""
+    m = Model("landing_lens_item")
+    for lo, hi, mats, name in lens_structure():
+        x0, x1 = 8 - hi[0] / 4, 8 - lo[0] / 4
+        y0, y1 = 2 + lo[1] / 4, 2 + hi[1] / 4
+        z0, z1 = 6 + lo[2] / 4, 6 + hi[2] / 4
+        if z1 - z0 < 0.25:
+            z1 = z0 + 0.25
+        if y1 - y0 < 0.25:
+            y1 = y0 + 0.25
+        if x1 - x0 < 0.25:
+            x1 = x0 + 0.25
+        m.box([x0, y0, z0], [x1, y1, z1], dict(mats), part=name)
+    return m
+
+
+def lens_part_bounds():
+    """每格模型包围盒（模型朝北、格本地 px）：Java LensLayout.SHAPES 要与它一致（选择 / 碰撞框）。"""
+    out = []
+    for i in range(len(LENS_CELLS_RU)):
+        els = lens_part(i).els
+        lo = [min(e["from"][k] for e in els) for k in range(3)]
+        hi = [max(e["to"][k] for e in els) for k in range(3)]
+        out.append((lo, hi))
+    return out
 
 
 def all_models():
     return {"arrest_sheave": sheave(), "tailhook": tailhook(), "tailhook_root": tailhook_root(), "tailhook_arm": tailhook_arm(),
-            "tailhook_head": tailhook_head(), "landing_lens": landing_lens()}
+            "tailhook_head": tailhook_head(), **{f"landing_lens_{i}": lens_part(i) for i in range(len(LENS_CELLS_RU))}}
 
 
 def tailhook_bounds():
@@ -222,7 +329,15 @@ def to_json_model(mdl, item=False):
 
 def blockstates():
     out = {}
-    for block in ("arrest_sheave", "tailhook", "landing_lens"):
+    lens = {"variants": {}}
+    for f, y in FACING_Y.items():
+        for i in range(len(LENS_CELLS_RU)):
+            v = {"model": f"radaraddon:block/landing_lens_{i}"}
+            if y:
+                v["y"] = y
+            lens["variants"][f"facing={f},part={i}"] = v
+    out["landing_lens"] = lens
+    for block in ("arrest_sheave", "tailhook"):
         st = {"variants": {}}
         for f, y in FACING_Y.items():
             v = {"model": f"radaraddon:block/{block}"}
@@ -234,9 +349,11 @@ def blockstates():
 
 
 def loot(block):
+    conds = [{"condition": "minecraft:survives_explosion"}]
+    if block == "landing_lens":   # 多方块：只有根格掉落（同原版门只认下半），拆其他格时根格跟着拆并掉落
+        conds.append({"condition": "minecraft:block_state_property", "block": "radaraddon:landing_lens", "properties": {"part": "0"}})
     return {"type": "minecraft:block", "pools": [{"rolls": 1, "bonus_rolls": 0.0,
-            "entries": [{"type": "minecraft:item", "name": f"radaraddon:{block}"}],
-            "conditions": [{"condition": "minecraft:survives_explosion"}]}]}
+            "entries": [{"type": "minecraft:item", "name": f"radaraddon:{block}"}], "conditions": conds}]}
 
 
 # ---------------- 校验 ----------------
@@ -278,7 +395,8 @@ def validate(models, img):
                         errs.append(f"{name}: uv outside tile")
         stats[name] = {"elements": len(mdl.els)}
     # 方块模型只许规定的部件出方块：滑轮座导缆器在甲板上（≤ 0.2 m）、尾钩耳片在机腹下
-    allowed = {"arrest_sheave": ("cheek", "roller", "keeper", "cable"), "tailhook": (), "landing_lens": ()}
+    allowed = {"arrest_sheave": ("cheek", "roller", "keeper", "cable"), "tailhook": (),
+               **{f"landing_lens_{i}": () for i in range(len(LENS_CELLS_RU))}}
     for name, parts in allowed.items():
         for el in models[name].els:
             out = min(el["from"]) < 0 or max(el["to"]) > 16
@@ -341,23 +459,27 @@ def validate(models, img):
         worst = max(worst, tip_h(t) - low)
     if worst > 1e-6:
         errs.append(f"tailhook_head: a corner hangs {worst:.4f} px below the physics tip")
-    # 透镜：灯面在方块中心前 7/16（渲染器 FACE_OUT）；灯座都在灯面上
-    hous = [e for e in models["landing_lens"].els if e["part"] == "housing"][0]
-    if hous["from"][2] != LENS_FACE_Z or abs((8 - LENS_FACE_Z) / 16 - 7 / 16) > 1e-9:
-        errs.append("landing_lens: lamp face not 7/16 in front of the block centre")
-    face_u = (16 - hous["to"][0], 16 - hous["from"][0])
-    face_v = (16 - hous["to"][1], 16 - hous["from"][1])
-    for (c, r) in T.lens_pixels():
-        if not (face_u[0] <= c < face_u[1] and face_v[0] <= r < face_v[1]):
-            errs.append(f"landing_lens: lamp pixel ({c},{r}) off the face")
-            break
-    mid_row = int(round(16 - (T.LENS_CELL_Y0 + (T.LENS_CELLS // 2 + 1) * T.LENS_CELL_H)))
-    datum_row = int(round(16 - T.LENS_DATUM_Y - 0.5))
-    if mid_row != datum_row:
+    # 透镜多方块：每个部件格都有东西、整体没有落在部件格外的部分（裁开后体积守恒）；光心 = 正中光格中心 = 基准灯高；
+    # 灯座面就在渲染器画灯的那一层（LENS_FACE_Z / ARM_FACE_Z / WAVE_FACE_Z）
+    vol = lambda lo, hi: (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])  # noqa: E731
+    whole = sum(vol(lo, hi) for lo, hi, _, _ in lens_structure())
+    sliced = 0.0
+    for i in range(len(LENS_CELLS_RU)):
+        els = models[f"landing_lens_{i}"].els
+        if not els:
+            errs.append(f"landing_lens_{i}: empty part cell")
+        sliced += sum(vol(e["from"], e["to"]) for e in els)
+    if abs(whole - sliced) > 1e-6:
+        errs.append(f"landing_lens: {whole - sliced:.3f} px³ of the structure falls outside the part cells")
+    if abs(LENS_CELL_Y0 + (LENS_N_CELLS / 2) * LENS_CELL_H - LENS_DATUM_Y) > 1e-9:
         errs.append("landing_lens: datum lights not level with the centre cell")
+    faces = {"lamp_cell": LENS_FACE_Z, "lamp_datum": LENS_ARM_FACE_Z, "lamp_wave": LENS_WAVE_FACE_Z}
+    for lo, hi, _, name in lens_structure():
+        if name in faces and abs(lo[2] - faces[name]) > 1e-9:
+            errs.append(f"landing_lens: {name} socket face z {lo[2]} != lamp plane {faces[name]}")
     stats["checks"] = {"cableY": r4(CABLE_Y), "pivot": [r4(v) for v in PIVOT], "tip": [r4(v) for v in TIP],
                        "tipBelowLowestCornerPx": r4(-worst), "armHighestPx": r4(swing), "tailhookBounds": [[r4(v) for v in lo], [r4(v) for v in hi]],
-                       "lensDatumRow": datum_row}
+                       "lensParts": len(LENS_CELLS_RU), "lensPartBounds": [[[r4(v) for v in b0], [r4(v) for v in b1]] for b0, b1 in lens_part_bounds()]}
     return errs, stats
 
 
@@ -368,9 +490,10 @@ def preview_payload(models, png_b64, replays):
             "consts": {"wireH": WIRE_HEIGHT, "cableHalf": CABLE_HALF, "headExt": HEAD_EXT, "headDrop": HEAD_DROP,
                        "pivotY": PIVOT_Y, "pivotFwd": PIVOT_FWD, "hookMaxDeg": HOOK_MAX_DEG, "runouts": list(RUNOUTS),
                        "glides": list(GLIDE_DEGS), "cellDeg": LENS_CELL_DEG,
-                       "lens": {"cellHalfW": T.LENS_CELL_HALF_W, "cellY0": T.LENS_CELL_Y0, "cellH": T.LENS_CELL_H, "cells": T.LENS_CELLS,
-                                "red": T.LENS_RED_CELLS, "datumY": T.LENS_DATUM_Y, "datumH": list(T.LENS_DATUM_H),
-                                "wave": [T.LENS_WAVE_H0, T.LENS_WAVE_H1, T.LENS_WAVE_Y0, T.LENS_WAVE_Y1]}}}
+                       "lens": {"cells": [list(c) for c in LENS_CELLS_RU], "cellHalfW": LENS_CELL_HALF_W, "cellY0": LENS_CELL_Y0,
+                                "cellH": LENS_CELL_H, "n": LENS_N_CELLS, "red": LENS_RED_CELLS, "faceZ": LENS_FACE_Z,
+                                "datumY": LENS_DATUM_Y, "datumHalf": LENS_DATUM_HALF, "datumX": list(LENS_DATUM_X), "armZ": LENS_ARM_FACE_Z,
+                                "waveX": LENS_WAVE_X, "waveHalf": LENS_WAVE_HALF, "waveY": list(LENS_WAVE_Y), "waveZ": LENS_WAVE_FACE_Z}}}
     for name, mdl in models.items():
         data["models"][name] = [{"from": e["from"], "to": e["to"], "rot": e["rot"],
                                  "uv": {f: (list(face_px(e, f)), e["mats"][f]) for f in FACES if e["mats"].get(f)}} for e in mdl.els]
@@ -393,8 +516,14 @@ def outputs():
     files["assets/radaraddon/textures/block/arrest.png"] = png
     for name, mdl in models.items():
         put_json(f"assets/radaraddon/models/block/{name}.json", to_json_model(mdl))
-    for block in ("arrest_sheave", "landing_lens"):
-        put_json(f"assets/radaraddon/models/item/{block}.json", {"parent": f"radaraddon:block/{block}"})
+    put_json("assets/radaraddon/models/item/arrest_sheave.json", {"parent": "radaraddon:block/arrest_sheave"})
+    item = to_json_model(lens_item(), item=True)
+    item["display"] = {"gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [0.42, 0.42, 0.42]},
+                       "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.25, 0.25, 0.25]},
+                       "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]},
+                       "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.3, 0.3, 0.3]},
+                       "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 0, 0], "scale": [0.3, 0.3, 0.3]}}
+    put_json("assets/radaraddon/models/item/landing_lens.json", item)
     put_json("assets/radaraddon/models/item/tailhook.json", to_json_model(tailhook_item(), item=True))
     for block, state in blockstates().items():
         put_json(f"assets/radaraddon/blockstates/{block}.json", state)
@@ -410,7 +539,7 @@ def outputs():
                          "UV 在贴图格内", "滑轮座顶面齐平甲板、钢索出口 = 北面中心甲板上 WIRE_HEIGHT、钢索夹在辊子和压板之间",
                          "尾钩只剩铰座（安装板贴机腹，不是整块）", "铰销中心 = 物理铰点", "耳片不碰铰接眼",
                          "钩臂 0..最大下垂角不碰安装板、收起时在机腹下",
-                         "钩头最低点 = 物理钩尖（臂角 0..最大下垂角逐度）", "透镜灯面在中心前 7/16、灯座都在灯面上、基准灯与正中格同高",
+                         "钩头最低点 = 物理钩尖（臂角 0..最大下垂角逐度）", "透镜多方块 11 格：每格有件、整体没有落在部件格外、灯座面 = 渲染灯面、基准灯与正中光格同高",
                          "贴图全不透明"],
               "replays": sorted(replays)}
     put_json("validation.json", report)

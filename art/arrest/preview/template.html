@@ -246,24 +246,47 @@ function wireRig(parent, xA, xB, z, deckY) {
   return rig;
 }
 
-// ---------- 菲涅尔透镜：灯箱模型 + 亮灯方片（LandingLensRenderer 同一套灯位） ----------
+// ---------- 菲涅尔透镜（多方块 7 × 3）：11 个部件模型 + 亮灯方片和光晕（LandingLensRenderer / LensLayout 同一套灯位） ----------
 const lampMat = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
+const haloMat = c => new THREE.MeshBasicMaterial({ color: c, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 const AMBER = lampMat(0xffa820), RED = lampMat(0xff2a1a), GREEN = lampMat(0x3cff4a);
-function lens(parent, x, y, z) {   // 朝南（+Z，迎着从 +Z 来的飞机），方块角 (x, y, z)
-  parent.add(placed("landing_lens", x, y, z, 180));
-  const g = new THREE.Group(); g.position.set(x + 0.5, y, z + 0.5 + 7 / 16 + 0.01); parent.add(g);
-  const lamp = (h0, h1, y0, y1, mat) => {   // 迎面看：右手 = +X
-    const m = new THREE.Mesh(new THREE.PlaneGeometry((h1 - h0) / 16, (y1 - y0) / 16), mat);
-    m.position.set((h0 + h1) / 32, (y0 + y1) / 32, 0); g.add(m); return m;
+const HALO = new Map([[AMBER, haloMat(0xffa820)], [RED, haloMat(0xff2a1a)], [GREEN, haloMat(0x3cff4a)]]);
+const HALO_PX = 5, HALO_ALPHA = 120 / 255;
+// 光晕（渲染器同式）：灯片四周一圈梯形，灯边亮度 HALO_ALPHA → 外沿 0（叠加混合，顶点色 × 材质色），只有正面（+Z）
+function haloGeo(hw, hh) {
+  const ow = hw + HALO_PX, oh = hh + HALO_PX, s = 1 / 16;
+  const pos = [-hw, -hh, hw, -hh, hw, hh, -hw, hh, -ow, -oh, ow, -oh, ow, oh, -ow, oh].map(v => v * s);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 1, 2, 3, 4, 5, 6, 7].flatMap(i => [pos[2 * i], pos[2 * i + 1], 0]), 3));
+  const a = HALO_ALPHA;
+  geo.setAttribute("color", new THREE.Float32BufferAttribute([a, a, a, a, a, a, a, a, a, a, a, a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
+  const idx = [];
+  for (let k = 0; k < 4; k++) { const k1 = (k + 1) % 4; idx.push(4 + k, 4 + k1, k1, 4 + k, k1, k); }
+  geo.setIndex(idx);
+  return geo;
+}
+function lens(parent, x, y, z) {   // 朝南（+Z，迎着从 +Z 来的飞机）；根格 = 中间底座，方块角 (x, y, z)；朝南时迎面右手 = +X
+  LZ.cells.forEach(([r, u], i) => parent.add(placed("landing_lens_" + i, x + r, y + u, z, 180)));
+  const g = new THREE.Group(); g.position.set(x + 0.5, y, z + 0.5); parent.add(g);
+  const lamp = (cx, cy, hw, hh, zFace, mat) => {   // 结构像素：cx 向右、cy 向上、灯面深 zFace（同 LandingLensRenderer.local）
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * hw / 16, 2 * hh / 16), mat);
+    m.position.set(cx / 16, cy / 16, (8 - zFace) / 16 + 0.01);
+    const h = new THREE.Mesh(haloGeo(hw, hh), HALO.get(mat)); h.position.z = 0.005; m.add(h);
+    g.add(m); return m;
   };
-  LZ.datumH.forEach(h => { lamp(-h - 0.5, -h + 0.5, LZ.datumY - 0.5, LZ.datumY + 0.5, GREEN); lamp(h - 0.5, h + 0.5, LZ.datumY - 0.5, LZ.datumY + 0.5, GREEN); });
-  const [w0, w1, wy0, wy1] = LZ.wave;
-  const wave = [lamp(-w1, -w0, wy0, wy1, RED), lamp(w0, w1, wy0, wy1, RED)];
-  const ball = lamp(-LZ.cellHalfW, LZ.cellHalfW, LZ.cellY0, LZ.cellY0 + LZ.cellH, AMBER);
-  const origin = new THREE.Vector3(x + 0.5, y + LZ.datumY / 16, z + 0.5 + 7 / 16 + 0.01);
+  LZ.datumX.forEach(dx => [-dx, dx].forEach(s => lamp(s, LZ.datumY, LZ.datumHalf, LZ.datumHalf, LZ.armZ, GREEN)));
+  const wave = [];
+  LZ.waveY.forEach(wy => [-LZ.waveX, LZ.waveX].forEach(s => wave.push(lamp(s, wy, LZ.waveHalf, LZ.waveHalf, LZ.waveZ, RED))));
+  const ball = lamp(0, LZ.cellY0 + LZ.cellH / 2, LZ.cellHalfW, LZ.cellH / 2 - 0.2, LZ.faceZ, AMBER);
+  const origin = new THREE.Vector3(x + 0.5, y + LZ.datumY / 16, z + 0.5 + (8 - LZ.faceZ) / 16 + 0.01);
   return {
     origin,
-    setCell(c) { ball.visible = c >= 0; if (c >= 0) { ball.position.y = (LZ.cellY0 + (c + 0.5) * LZ.cellH) / 16; ball.material = c < LZ.red ? RED : AMBER; } },
+    setCell(c) {
+      ball.visible = c >= 0;
+      if (c < 0) return;
+      ball.position.y = (LZ.cellY0 + (c + 0.5) * LZ.cellH) / 16;
+      ball.material = c < LZ.red ? RED : AMBER; ball.children[0].material = HALO.get(ball.material);
+    },
     setFoul(f, t) { const on = f && (reduced || Math.floor(t * 4) % 2 === 0); wave.forEach(w => { w.visible = on; }); },
   };
 }
@@ -272,8 +295,8 @@ function lensCell(along, up, lateral, glide) {
   if (along <= 1e-6) return -1;
   if (Math.atan2(Math.abs(lateral), along) / D2R > 25) return -1;
   const elev = Math.atan2(up, Math.hypot(along, lateral)) / D2R;
-  const c = Math.floor(LZ.cells / 2) + Math.round((elev - glide) / K.cellDeg);
-  return c >= LZ.cells ? -1 : Math.max(0, c);
+  const c = Math.floor(LZ.n / 2) + Math.round((elev - glide) / K.cellDeg);
+  return c >= LZ.n ? -1 : Math.max(0, c);
 }
 
 // ---------- 场景 ----------
@@ -298,13 +321,13 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeBg);
 
 // ---------- 设备模型页：甲板 y 1，钢索横跨 x −6..6 于 z 0.5；机尾段在索后方 ----------
 const modelRoot = new THREE.Group(); scene.add(modelRoot);
-for (let x = -9; x <= 8; x++) for (let z = -7; z <= 9; z++) {
+for (let x = -13; x <= 8; x++) for (let z = -7; z <= 9; z++) {
   if (z === 0 && (x === -7 || x === 6)) continue;
   const tile = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: deckTex }));
   tile.rotation.x = -Math.PI / 2; tile.position.set(x + 0.5, 1, z + 0.5); modelRoot.add(tile);
 }
 const mWire = wireRig(modelRoot, -6, 6, 0.5, 1);
-const mLens = lens(modelRoot, -9, 1, -3);
+const mLens = lens(modelRoot, -10, 1, -3);
 // 机尾段：一排机身方块（机腹 y = TAIL_Y + 1），尾钩铰座吊在机腹下面一格（朝北 = 机头），整体可沿 −Z 滑过钢索
 const tail = new THREE.Group(); modelRoot.add(tail);
 const TAIL_Y = 1.6, HOOK_Z = 3, ARM_L = 2;
@@ -331,7 +354,7 @@ function buildReplayScene(rep) {
     deckTex.repeat.set(30, 260);
     deckPlane = new THREE.Mesh(new THREE.PlaneGeometry(30, 260), new THREE.MeshLambertMaterial({ map: deckTex }));
     deckPlane.rotation.x = -Math.PI / 2; deckPlane.position.set(0, -0.002, 0); replayRoot.add(deckPlane);
-    rLens = lens(replayRoot, -14, 0, 56.5);
+    rLens = lens(replayRoot, -11, 0, 56.5);
   }
   if (wireGroup) replayRoot.remove(wireGroup);
   wireGroup = new THREE.Group(); replayRoot.add(wireGroup);
@@ -504,11 +527,11 @@ function frame(now) {
     } else mWire.set(null, false);
     const err = +glideIn.value;
     glideOut.textContent = (err > 0 ? "+" : "") + err.toFixed(2) + "°";
-    const c = Math.floor(LZ.cells / 2) + Math.round(err / K.cellDeg);
-    mLens.setCell(c >= LZ.cells ? -1 : Math.max(0, c));
+    const c = Math.floor(LZ.n / 2) + Math.round(err / K.cellDeg);
+    mLens.setCell(c >= LZ.n ? -1 : Math.max(0, c));
     mLens.setFoul(foul, clock);
     hudChips(engagedM && released < 0 ? "TRAP" : "HOOK", true);
-    const cellTxt = c >= LZ.cells ? "光球出上沿（太高）" : c < LZ.red ? "红球（太低）" : c === Math.floor(LZ.cells / 2) ? "光球对齐基准灯" : c > Math.floor(LZ.cells / 2) ? "光球偏高" : "光球偏低";
+    const cellTxt = c >= LZ.n ? "光球出上沿（太高）" : c < LZ.red ? "红球（太低）" : c === Math.floor(LZ.n / 2) ? "光球对齐基准灯" : c > Math.floor(LZ.n / 2) ? "光球偏高" : "光球偏低";
     hud.innerHTML = `<b>AG-1</b> 跨距 12 格（示意）· 拉出 ${L} m · 最大接索 ${maxSpeed(L).toFixed(1)} m/s<br>尾钩 ${down ? "放下" : "收起"} · 臂角 ${(theta / D2R).toFixed(1)}° · 钩尖离甲板 ${(tip.y - 1).toFixed(2)} m${stage ? " · <b>" + stage + "</b>" : ""}<br>透镜 ${cellTxt}${foul ? " · 复飞灯闪" : ""}`;
   } else if (rep) {
     if (playing) { tNow += dt * parseFloat(rate.value); if (tNow > t1 + 1) tNow = t0; }

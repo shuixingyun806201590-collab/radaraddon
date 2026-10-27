@@ -4,7 +4,9 @@
 - art/arrest/build.py --check：模型、贴图、方块状态、掉落表与仓库逐字节一致，几何校验无错（钢索出口 = ArrestWireGeom.endA、
   铰销中心 = 物理铰点、钩头最低点 = 物理钩尖、透镜灯位在灯面上）；
 - 数值同源：钢索高 / 钩头尺寸 / 铰点 / 最大下垂角 / 拉出档 / 下滑角档 / 透镜格（ArrestTuning ↔ build.py / texture.py），
-  钢索半粗（ArrestSheaveRenderer ↔ build.py），贴图格号（ArrestQuads ↔ texture.py），透镜灯位（LandingLensRenderer ↔ texture.py）；
+  钢索半粗（ArrestSheaveRenderer ↔ build.py），贴图格号（ArrestQuads ↔ texture.py）；
+- 透镜多方块（用户 10-27"单方块太小看不见"）：部件格 / 各格选择框 / 灯位 LensLayout ↔ build.py，渲染器灯位全取 LensLayout，
+  方块状态 4 朝向 × 11 部件，只有根格有方块实体和掉落，放不下不放，拆一格整组下一 tick 拆，旧版单格只往空气格补齐；
 - 注册：三个新 ID（arrest_sheave / tailhook / landing_lens）方块 + 物品 + 方块实体，渲染器与 partial 登记；
 - VS 补丁：尾钩在飞机车轮 inducer 的物理线程里跑（没有车轮也跑），反力两点给甲板船，钩着算接触（QoS）；
 - R1：尾钩方块只剩铰座（无碰撞、不遮挡、选择框只罩铰座），钩臂根部 / 臂段 / 钩头是 partial；自动脱钩按检测、脱钩后自动收钩；
@@ -73,9 +75,9 @@ def main():
     tun = src("vehicle/arrest/ArrestTuning.java")
     pairs = (("WIRE_HEIGHT", B.WIRE_HEIGHT), ("HEAD_EXT", B.HEAD_EXT), ("HEAD_DROP", B.HEAD_DROP), ("PIVOT_Y", B.PIVOT_Y),
              ("PIVOT_FWD", B.PIVOT_FWD), ("HOOK_MAX_DEG", B.HOOK_MAX_DEG), ("LENS_CELL_DEG", B.LENS_CELL_DEG),
-             ("LENS_CELLS", T.LENS_CELLS), ("LENS_RED_CELLS", T.LENS_RED_CELLS))
+             ("LENS_CELLS", B.LENS_N_CELLS), ("LENS_RED_CELLS", B.LENS_RED_CELLS))
     bad = [n for n, v in pairs if not close(const(tun, n), v)]
-    check(not bad, f"钢索高 / 钩头伸出与下垂 / 铰点 / 最大下垂角 / 透镜格：ArrestTuning == build.py / texture.py {bad}")
+    check(not bad, f"钢索高 / 钩头伸出与下垂 / 铰点 / 最大下垂角 / 透镜格：ArrestTuning == build.py {bad}")
     check(arr(tun, "RUNOUTS") == tuple(float(v) for v in B.RUNOUTS) and arr(tun, "GLIDE_DEGS") == tuple(B.GLIDE_DEGS),
           "拉出档 / 下滑角档：ArrestTuning == build.py")
     sr = src("client/ArrestSheaveRenderer.java")
@@ -85,24 +87,66 @@ def main():
           and const(aq, "TILE_CABLE") == T.TILES["cable"] and const(aq, "TILE_SUPPORT") == T.TILES["support"]
           and const(aq, "TILE_LIGHT") == T.TILES["light"] and 'new ResourceLocation("radaraddon", "block/arrest")' in aq
           and B.TEX == "radaraddon:block/arrest", "贴图尺寸 / 格号（钢索、支架、灯片）：ArrestQuads == texture.py")
-    lr = src("client/LandingLensRenderer.java")
-    check(close(const(lr, "CELL_HALF_W"), T.LENS_CELL_HALF_W) and close(const(lr, "CELL_Y0"), T.LENS_CELL_Y0)
-          and close(const(lr, "CELL_H"), T.LENS_CELL_H) and close(const(lr, "DATUM_Y"), T.LENS_DATUM_Y)
-          and arr(lr, "DATUM_H") == tuple(T.LENS_DATUM_H) and close(const(lr, "WAVE_H0"), T.LENS_WAVE_H0)
-          and close(const(lr, "WAVE_H1"), T.LENS_WAVE_H1) and close(const(lr, "WAVE_Y0"), T.LENS_WAVE_Y0)
-          and close(const(lr, "WAVE_Y1"), T.LENS_WAVE_Y1), "透镜灯位：LandingLensRenderer == texture.py（亮灯盖在不亮的灯座上）")
-    check("7.0 / 16.0 + 0.01" in lr and close((8 - B.LENS_FACE_Z) / 16, 7 / 16), "透镜灯片贴在灯箱正面前 1 cm（模型灯面 z 1 = 中心前 7/16）")
+    # 透镜多方块：LensLayout（方块 / 渲染器）↔ build.py（模型切块）
+    lay = strip(src("vehicle/arrest/LensLayout.java"))
+    m = re.search(r"\bCELLS\s*=\s*\{(.*?)\};", lay, re.S)
+    cells = tuple(tuple(int(v) for v in c.split(",")) for c in re.findall(r"\{\s*(-?\d+\s*,\s*-?\d+)\s*\}", m.group(1))) if m else ()
+    check(cells == tuple(B.LENS_CELLS_RU) and len(cells) == 11, f"透镜部件格：LensLayout.CELLS == build.py LENS_CELLS_RU（{len(cells)} 格，宽 7 高 3）")
+    m = re.search(r"\bSHAPES\s*=\s*\{(.*?)\};", lay, re.S)
+    shapes = [tuple(float(v) for v in c.split(",")) for c in re.findall(r"\{([-0-9., ]+)\}", m.group(1))] if m else []
+    bounds = [tuple(lo) + tuple(hi) for lo, hi in B.lens_part_bounds()]
+    check(len(shapes) == len(bounds) and all(close(a, b) for sh, bb in zip(shapes, bounds) for a, b in zip(sh, bb)),
+          "透镜各格选择框：LensLayout.SHAPES == build.py 各格模型包围盒")
+    # 镜像（结构方块 / 蓝图翻转）只换成对称部件：要求布局左右对称（右 r ↔ −r 那格的模型包围盒正好左右翻转；模型朝北时右手 = −x）
+    mir = {c: cells.index((-c[0], c[1])) for c in cells if (-c[0], c[1]) in cells}
+    check(len(mir) == len(cells) and all(close(shapes[mir[c]][0], 16 - shapes[i][3]) and close(shapes[mir[c]][3], 16 - shapes[i][0])
+                                         and shapes[mir[c]][1:3] == shapes[i][1:3] and shapes[mir[c]][4:] == shapes[i][4:]
+                                         for i, c in enumerate(cells)), "透镜布局左右对称（镜像换对称部件即正确）")
+    lamps = (("CELL_HALF_W", B.LENS_CELL_HALF_W), ("CELL_Y0", B.LENS_CELL_Y0), ("CELL_H", B.LENS_CELL_H), ("LENS_FACE_Z", B.LENS_FACE_Z),
+             ("DATUM_Y", B.LENS_DATUM_Y), ("DATUM_HALF", B.LENS_DATUM_HALF), ("ARM_FACE_Z", B.LENS_ARM_FACE_Z),
+             ("WAVE_X", B.LENS_WAVE_X), ("WAVE_HALF", B.LENS_WAVE_HALF), ("WAVE_FACE_Z", B.LENS_WAVE_FACE_Z))
+    bad = [n for n, v in lamps if not close(const(lay, n), v)]
+    check(not bad and arr(lay, "DATUM_X") == tuple(float(v) for v in B.LENS_DATUM_X) and arr(lay, "WAVE_Y") == tuple(float(v) for v in B.LENS_WAVE_Y),
+          f"透镜灯位：LensLayout == build.py（亮灯盖在模型的灯座上）{bad}")
+    lr = strip(src("client/LandingLensRenderer.java"))
+    check(all(f"LensLayout.{n}" in lr for n in ("CELL_HALF_W", "CELL_Y0", "CELL_H", "LENS_FACE_Z", "DATUM_X", "DATUM_Y", "DATUM_HALF",
+                                                 "ARM_FACE_Z", "WAVE_X", "WAVE_Y", "WAVE_HALF", "WAVE_FACE_Z")), "透镜渲染器灯位全部取自 LensLayout")
+    check("(8.0 - zFace) / 16.0 + LAMP_OUT" in lr and "LAMP_OUT = 0.01" in lr, "灯片贴在灯座正面前 1 cm（灯面深 z → 中心前 (8 − z)/16）")
+    check("RenderType.lightning()" in lr and "argb, HALO_ALPHA)" in lr and "argb, 0)" in lr, "光晕：叠加混合，灯边 → 外沿渐隐、只画正面")
+    check("return 384;" in lr and "shouldRenderOffScreen" in lr, "透镜远距离可见（视距 384，根格出画也画）")
+    lb = strip(src("vehicle/arrest/LandingLensBlock.java"))
+    lbe = strip(src("vehicle/arrest/LandingLensBlockEntity.java"))
+    check('IntegerProperty.create("part", 0, LensLayout.PARTS - 1)' in lb
+          and "state.getValue(PART) == 0 ? new LandingLensBlockEntity(pos, state) : null" in lb, "透镜多方块：part 属性，只有根格有方块实体")
+    check("canBeReplaced(ctx)" in lb and '"radaraddon.arrest.lens.no_room"' in lb and "isWithinBounds(p)" in lb,
+          "放置前检查所有部件格可替换，放不下不放并提示（不清别人的方块）")
+    check("level.scheduleTick(p, this, 2)" in lb and "level.destroyBlock(pos, state.getValue(PART) == 0)" in lb
+          and "level.scheduleTick(pos, this, 20)" in lb, "拆任一格：其余格下一 tick 自检拆除（装配同 tick 搬完不拆散；未加载格稍后再查），只有根格掉落")
+    loot = json.loads((RES / "data/radaraddon/loot_tables/blocks/landing_lens.json").read_text(encoding="utf-8"))
+    check(any(c.get("condition") == "minecraft:block_state_property" and c.get("properties") == {"part": "0"}
+              for c in loot["pools"][0]["conditions"]), "透镜掉落表只认根格（爆炸 / 连带拆除不多掉）")
+    check("player.isCreative()" in lb and "PushReaction.BLOCK" in lb, "创造模式拆不掉落；活塞推不动（不留孤立部件）")
+    check("getBlockState(p).isAir()" in lb and "block.completeLegacy(" in lbe and 'putBoolean("LensBuilt", built)' in lbe
+          and "be.markBuilt()" in lb, "旧版单格透镜自动补齐：只放进空气格；新放的直接记为已建好")
+    check("LensLayout.mirrored(" in lb and "get2DDataValue()" in lb and "rootOf(pos, state)" in lb, "镜像换对称部件；形状按朝向转；右键任一格找根格")
     geom = src("vehicle/arrest/ArrestWireGeom.java")
     check("ArrestTuning.WIRE_HEIGHT" in geom, "钢索端点高度用 ArrestTuning.WIRE_HEIGHT（模型出口按同一值核对）")
 
     states = B.blockstates()
+    n_parts = len(B.LENS_CELLS_RU)
+    lens_vars = states.get("landing_lens", {}).get("variants", {})
     check(set(states) == {"arrest_sheave", "tailhook", "landing_lens"}
-          and all(len(st["variants"]) == 4 and all(f"facing={f}" in st["variants"] for f in B.FACING_Y) for st in states.values()),
-          "方块状态：三个方块各 4 朝向")
+          and all(len(states[b]["variants"]) == 4 and all(f"facing={f}" in states[b]["variants"] for f in B.FACING_Y) for b in ("arrest_sheave", "tailhook"))
+          and len(lens_vars) == 4 * n_parts
+          and all(lens_vars.get(f"facing={f},part={i}", {}).get("model") == f"radaraddon:block/landing_lens_{i}" for f in B.FACING_Y for i in range(n_parts)),
+          "方块状态：阻拦机 / 尾钩各 4 朝向；透镜 4 朝向 × 11 部件（各用自己那块模型）")
     for blk in ("arrest_sheave", "tailhook", "landing_lens"):
-        check((RES / f"assets/radaraddon/blockstates/{blk}.json").is_file() and (RES / f"assets/radaraddon/models/block/{blk}.json").is_file()
+        models = [blk] if blk != "landing_lens" else [f"landing_lens_{i}" for i in range(n_parts)]
+        check((RES / f"assets/radaraddon/blockstates/{blk}.json").is_file()
+              and all((RES / f"assets/radaraddon/models/block/{mdl}.json").is_file() for mdl in models)
               and (RES / f"assets/radaraddon/models/item/{blk}.json").is_file()
               and (RES / f"data/radaraddon/loot_tables/blocks/{blk}.json").is_file(), f"{blk}：方块状态 + 模型 + 物品模型 + 掉落表")
+    check(not (RES / "assets/radaraddon/models/block/landing_lens.json").exists(), "旧的单格透镜模型已删（不留没人引用的资源）")
     check(all((RES / f"assets/radaraddon/models/block/{p}.json").is_file() for p in ("tailhook_root", "tailhook_arm", "tailhook_head"))
           and (RES / "assets/radaraddon/textures/block/arrest.png").is_file(), "partial 模型 tailhook_root / arm / head + 贴图 arrest.png")
     # R1（用户 10-27"尾钩不要一个方块加钩子，只剩钩子和铰链"）：方块只有铰座，钩臂 / 钩头全是 partial；物品图标带放下的钩臂
