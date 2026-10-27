@@ -240,7 +240,7 @@ def main():
         probe = work / 'GpsEngineProbe.java'
         probe.write_text(PROBE, encoding='utf8')
         files.append(probe)
-        files += [WM / (name+'.java') for name in ['WorldMapEngine', 'WorldMapViewport', 'WorldMapFoldJob', 'WorldMapRetiredTile', 'WorldMapCoords', 'WorldMapView', 'WorldMapTile', 'WorldMapLoadResult', 'GpsAtlasSample']]
+        files += [WM / (name+'.java') for name in ['WorldMapEngine', 'WorldMapViewport', 'WorldMapFoldJob', 'WorldMapRetiredTile', 'WorldMapCoords', 'WorldMapView', 'WorldMapTile', 'WorldMapLoadResult', 'GpsAtlasSample', 'WorldMapSurveyFocus']]
         files += [GPS / (name+'.java') for name in ['GpsTileData', 'GpsTerrainReducer', 'GpsMapSample']]
         classes = work / 'classes'
         classes.mkdir()

@@ -121,7 +121,7 @@ def main():
         probe.write_text(PROBE, encoding="utf8")
         files.append(probe)
         files.append(PKG / "ReplayMapLayer.java")
-        files.extend(p for p in (PKG / "replay").glob("*.java") if p.name not in {"ReplayRecorder.java", "ReplayBodyCapture.java", "ReplayAppearanceCapture.java"})
+        files.extend(p for p in (PKG / "replay").glob("*.java") if p.name not in {"ReplayRecorder.java", "ReplayBodyCapture.java", "ReplayAppearanceCapture.java", "ReplayFeed.java"})
         files.extend(SRC / "com/yourname/radaraddon/gps" / name for name in ["GpsTileCodec.java", "GpsTileData.java"])
         classes = work / "classes"
         classes.mkdir()

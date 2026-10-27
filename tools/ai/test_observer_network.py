@@ -2,6 +2,7 @@
 
 Channel v2 (OBS-03): FOLLOW_MUNITION/UNFOLLOW requests, follow ID and bounded in-flight list in the state, server
 follow validation, anchor riding the munition, end-point linger and return, launcher attribution.
+Channel v3 (OBS-05): RECORD_ON/RECORD_OFF session flag, the replay feed packet codec and bounds.
 
 Does not claim live chunk subscriptions, shader compatibility, or native VS runtime validation.
 """
@@ -84,12 +85,51 @@ public class ObserverChecks {
  static ObserverStatePacket state(ServerPlayer p){return ObserverNetwork.sent.get(p.id);}
  static void request(ServerPlayer p,int action,long id){p.server.tick+=2;ObserverServer.request(p,new ObserverRequestPacket(action,id));}
  static void tick(MinecraftServer s){s.tick++;ObserverServer.onTick(new TickEvent.ServerTickEvent(s));}
+ static ObserverFeedShip hull(long id,double x){return new ObserverFeedShip(id,-5,-2,-10,5,2,10,x,64,-30,1,0,0,0,1,0,0,0,1);}
+ static ObserverFeedShot shot(String kind,double x){return new ObserverFeedShot(UUID.randomUUID(),kind,x,70,5,300,-2,0);}
+ static int count(byte[] hay,byte[] needle){int n=0;outer:for(int i=0;i+needle.length<=hay.length;i++){for(int j=0;j<needle.length;j++)if(hay[i+j]!=needle[j])continue outer;n++;}return n;}
+ static void feedCodec(){
+  var feed=new ObserverFeedPacket(List.of(hull(5,100),hull(9,-4000)),List.of(shot("radaraddon:decoy_flare",1),shot("test:missile",2),shot("radaraddon:decoy_chaff",3),shot("test:missile",4)));
+  var fb=new FriendlyByteBuf();ObserverFeedPacket.encode(feed,fb);byte[] bytes=fb.bytes();
+  check(ObserverFeedPacket.decode(new FriendlyByteBuf(bytes)).equals(feed),"feed roundtrip (hull pose basis, rounds, decoys)");
+  check(count(bytes,"test:missile".getBytes(java.nio.charset.StandardCharsets.UTF_8))==1,"kind palette: a repeated type id is written once");
+  for(int n=0;n<bytes.length;n++){final int k=n;rejects(()->ObserverFeedPacket.decode(new FriendlyByteBuf(Arrays.copyOf(bytes,k))),"truncated feed");}
+  try{ObserverFeedPacket.decode(new FriendlyByteBuf(Arrays.copyOf(bytes,bytes.length-3)));throw new AssertionError("short feed");}catch(io.netty.handler.codec.DecoderException ok){cases++;}
+  rejects(()->ObserverFeedPacket.decode(new FriendlyByteBuf(Arrays.copyOf(bytes,bytes.length+1))),"trailing feed byte");
+  var empty=new FriendlyByteBuf();ObserverFeedPacket.encode(new ObserverFeedPacket(List.of(),List.of()),empty);check(ObserverFeedPacket.decode(new FriendlyByteBuf(empty.bytes())).ships().isEmpty()&&empty.bytes().length==3,"empty feed is three bytes");
+  List<ObserverFeedShip> hulls=new ArrayList<>();for(int i=1;i<=128;i++)hulls.add(hull(i,i*30));
+  List<ObserverFeedShot> rounds=new ArrayList<>();for(int i=0;i<256;i++)rounds.add(shot("test:kind_"+(i%64),i));
+  var max=new ObserverFeedPacket(hulls,rounds);var mb=new FriendlyByteBuf();ObserverFeedPacket.encode(max,mb);var back=ObserverFeedPacket.decode(new FriendlyByteBuf(mb.bytes()));
+  check(back.ships().size()==128&&back.shots().size()==256&&back.equals(max),"128 hulls, 256 rounds, 64 kinds roundtrip");
+  check(mb.bytes().length<64*1024,"a full feed stays under 64 KiB ("+mb.bytes().length+" bytes)");
+  List<ObserverFeedShip> moreHulls=new ArrayList<>(hulls);moreHulls.add(hull(129,0));rejects(()->new ObserverFeedPacket(moreHulls,List.of()),"129 hulls denied");
+  List<ObserverFeedShot> moreRounds=new ArrayList<>(rounds);moreRounds.add(shot("test:kind_0",0));rejects(()->new ObserverFeedPacket(List.of(),moreRounds),"257 rounds denied");
+  List<ObserverFeedShot> kinds=new ArrayList<>();for(int i=0;i<65;i++)kinds.add(shot("test:kind_"+i,i));rejects(()->new ObserverFeedPacket(List.of(),kinds),"65 kinds denied");
+  rejects(()->new ObserverFeedPacket(List.of(hull(5,0),hull(5,9)),List.of()),"duplicate hull id denied");
+  var twin=shot("test:missile",0);rejects(()->new ObserverFeedPacket(List.of(),List.of(twin,twin)),"duplicate round id denied");
+  check(!new ObserverFeedShip(5,-5,-2,-10,5,2,10,Double.NaN,64,0,1,0,0,0,1,0,0,0,1).valid(),"NaN hull position invalid");
+  check(!new ObserverFeedShip(5,-5000,-2,-10,5,2,10,0,64,0,1,0,0,0,1,0,0,0,1).valid(),"hull wider than 4096 invalid");
+  check(!new ObserverFeedShip(5,-5,-2,-10,5,2,10,0,64,0,0,0,0,0,1,0,0,0,1).valid(),"zero axis invalid");
+  check(!new ObserverFeedShip(0,-5,-2,-10,5,2,10,0,64,0,1,0,0,0,1,0,0,0,1).valid(),"ship id 0 invalid");
+  check(!new ObserverFeedShot(UUID.randomUUID(),"",0,0,0,0,0,0).valid()&&!new ObserverFeedShot(UUID.randomUUID(),"x".repeat(129),0,0,0,0,0,0).valid()&&!new ObserverFeedShot(UUID.randomUUID(),"a:b",4e7,0,0,0,0,0).valid(),"empty/long kind and far round invalid");
+  check(ObserverFeedShot.decoy("radaraddon:decoy_both")&&!ObserverFeedShot.decoy("radaraddon:missile")&&!ObserverFeedShot.decoy(null),"decoy kinds by prefix");
+  {FriendlyByteBuf w=new FriendlyByteBuf();w.writeVarInt(129);rejects(()->ObserverFeedPacket.decode(new FriendlyByteBuf(w.bytes())),"wire hull count bounded before allocation");}
+  {FriendlyByteBuf w=new FriendlyByteBuf();w.writeVarInt(0);w.writeVarInt(65);rejects(()->ObserverFeedPacket.decode(new FriendlyByteBuf(w.bytes())),"wire kind count bounded");}
+  {FriendlyByteBuf w=new FriendlyByteBuf();w.writeVarInt(0);w.writeVarInt(0);w.writeVarInt(257);rejects(()->ObserverFeedPacket.decode(new FriendlyByteBuf(w.bytes())),"wire round count bounded");}
+  {FriendlyByteBuf w=new FriendlyByteBuf();w.writeVarInt(0);w.writeVarInt(1);w.writeUtf("a:b",128);w.writeVarInt(1);w.writeLong(1);w.writeLong(2);w.writeVarInt(1);for(int i=0;i<3;i++)w.writeDouble(0);for(int i=0;i<3;i++)w.writeFloat(0);
+   rejects(()->ObserverFeedPacket.decode(new FriendlyByteBuf(w.bytes())),"wire kind index outside the palette");}
+  {FriendlyByteBuf w=new FriendlyByteBuf();w.writeVarInt(1);w.writeLong(5);for(int i=0;i<6;i++)w.writeDouble(i<3?0:-1);for(int i=0;i<3;i++)w.writeDouble(0);for(int i=0;i<9;i++)w.writeFloat(1);w.writeVarInt(0);w.writeVarInt(0);
+   rejects(()->ObserverFeedPacket.decode(new FriendlyByteBuf(w.bytes())),"wire inverted hull bounds rejected");}
+ }
  public static void main(String[] args){
-  for(int action=0;action<6;action++) {var p=new ObserverRequestPacket(action,action==2?7:action==4?9:0);var b=new FriendlyByteBuf();ObserverRequestPacket.encode(p,b);check(ObserverRequestPacket.decode(new FriendlyByteBuf(b.bytes())).equals(p),"request roundtrip");for(int n=0;n<9;n++){final int k=n;rejects(()->ObserverRequestPacket.decode(new FriendlyByteBuf(Arrays.copyOf(b.bytes(),k))),"short request rejected");}}
-  for(int action:new int[]{-1,6,255})rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(action,1),new FriendlyByteBuf()),"bad action");
+  for(int action=0;action<8;action++) {var p=new ObserverRequestPacket(action,action==2?7:action==4?9:0);var b=new FriendlyByteBuf();ObserverRequestPacket.encode(p,b);check(ObserverRequestPacket.decode(new FriendlyByteBuf(b.bytes())).equals(p),"request roundtrip");for(int n=0;n<9;n++){final int k=n;rejects(()->ObserverRequestPacket.decode(new FriendlyByteBuf(Arrays.copyOf(b.bytes(),k))),"short request rejected");}}
+  for(int action:new int[]{-1,8,255})rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(action,1),new FriendlyByteBuf()),"bad action");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(2,0),new FriendlyByteBuf()),"select zero");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(0,-1),new FriendlyByteBuf()),"negative id");
-  FriendlyByteBuf badRequest=new FriendlyByteBuf();badRequest.writeByte(6);badRequest.writeLong(9);rejects(()->ObserverRequestPacket.decode(new FriendlyByteBuf(badRequest.bytes())),"wire invalid action");
+  FriendlyByteBuf badRequest=new FriendlyByteBuf();badRequest.writeByte(8);badRequest.writeLong(0);rejects(()->ObserverRequestPacket.decode(new FriendlyByteBuf(badRequest.bytes())),"wire invalid action");
+  rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(ObserverRequestPacket.RECORD_ON,3),new FriendlyByteBuf()),"RECORD_ON carries no id");
+  {FriendlyByteBuf wire=new FriendlyByteBuf();wire.writeByte(7);wire.writeLong(5);rejects(()->ObserverRequestPacket.decode(new FriendlyByteBuf(wire.bytes())),"wire RECORD_OFF with id rejected");}
+  feedCodec();
   FriendlyByteBuf negativeId=new FriendlyByteBuf();negativeId.writeByte(0);negativeId.writeLong(-7);rejects(()->ObserverRequestPacket.decode(new FriendlyByteBuf(negativeId.bytes())),"wire negative id");
   var packet=new ObserverStatePacket(true,"开始",7,List.of(target(7)));var encoded=new FriendlyByteBuf();ObserverStatePacket.encode(packet,encoded);
   check(ObserverStatePacket.decode(new FriendlyByteBuf(encoded.bytes())).equals(packet),"state roundtrip");
@@ -134,7 +174,7 @@ public class ObserverChecks {
   ObserverServer.request(respawn,new ObserverRequestPacket(0,0));check(!state(respawn).active()&&!state(respawn).stopAck(),"rate-limited new START rejected explicitly");ObserverServer.request(respawn,new ObserverRequestPacket(1,0));check(state(respawn).stopAck(),"cancel rate-limited START cannot strand awaitingStopAck");
 
   // ---- channel v2: munition follow ----
-  check(ObserverNetwork.VERSION_UNDER_TEST.equals("2"),"observer channel version bumped to 2");
+  check(ObserverNetwork.VERSION_UNDER_TEST.equals("3"),"observer channel version bumped to 3 (OBS-05 feed)");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(4,0),new FriendlyByteBuf()),"follow needs an entity id");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(4,1L+Integer.MAX_VALUE),new FriendlyByteBuf()),"follow id must be an int entity id");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(5,3),new FriendlyByteBuf()),"unfollow carries no id");
@@ -205,7 +245,17 @@ public class ObserverChecks {
   check(capped.stream().anyMatch(m->m.entityId()==salvo.get(39).getId()),"followed (oldest) round kept in a full list");
   check(capped.get(0).entityId()==second.getId()||capped.get(0).entityId()==own.getId()||capped.stream().mapToInt(ObserverMunition::entityId).distinct().count()==32,"unique ids");
   boolean newestFirst=true;for(int i=1;i<capped.size()-1;i++){var a=w2.getEntity(capped.get(i-1).entityId());var b=w2.getEntity(capped.get(i).entityId());if(a.tickCount>b.tickCount)newestFirst=false;}check(newestFirst,"list is newest first (smallest age)");
+  check(ObserverServer.recordingObservers(s2).isEmpty(),"no feed before RECORD_ON");
+  ObserverServer.request(obs,new ObserverRequestPacket(ObserverRequestPacket.RECORD_ON,0));check(ObserverServer.recordingObservers(s2).equals(List.of(obs)),"RECORD_ON marks the session (feed starts)");
+  for(int i=0;i<5;i++)ObserverServer.request(obs,new ObserverRequestPacket(ObserverRequestPacket.RECORD_ON,0));check(ObserverServer.recordingObservers(s2).size()==1,"heartbeat resends never hit the rate limit or duplicate");
+  check(ObserverServer.launchedIn(w2).contains(salvo.get(0).getId())&&ObserverServer.launchedIn(w2).contains(second.getId()),"launches of this dimension listed for the feed");
+  check(ObserverServer.launchedIn(new ServerLevel(new MinecraftServer(),"minecraft:the_nether")).isEmpty(),"another dimension has none of them");
+  ServerPlayer outsider=new ServerPlayer(w2);outsider.op=false;ObserverServer.request(outsider,new ObserverRequestPacket(ObserverRequestPacket.RECORD_ON,0));
+  check(!ObserverServer.recordingObservers(s2).contains(outsider),"RECORD_ON without a session never starts one or a feed");
+  ObserverServer.request(obs,new ObserverRequestPacket(ObserverRequestPacket.RECORD_OFF,0));check(ObserverServer.recordingObservers(s2).isEmpty(),"RECORD_OFF stops the feed");
+  ObserverServer.request(obs,new ObserverRequestPacket(ObserverRequestPacket.RECORD_ON,0));
   request(obs,1,0);check(state(obs).stopAck()&&obs.gameMode.mode==GameType.CREATIVE,"STOP while following restores normally");
+  check(ObserverServer.recordingObservers(s2).isEmpty(),"ending the session ends its feed");
   System.out.println("PASS "+cases+" observer codec and production server lifecycle checks; API doubles, live VS/shaders pending");
  }
 }
@@ -217,7 +267,8 @@ def main():
     files += [ROOT / 'munitions/ChaseableMunitions.java']
     version = re.search(r'public static final String VERSION = "(\d+)";', (ROOT / 'observer/net/ObserverNetwork.java').read_text(encoding='utf-8')).group(1)
     S['com/yourname/radaraddon/observer/net/ObserverNetwork.java'] = S['com/yourname/radaraddon/observer/net/ObserverNetwork.java'].replace('REAL_VERSION', '"' + version + '"')
-    files += [ROOT / 'observer/net' / f'{n}.java' for n in ('ObserverRequestPacket', 'ObserverStatePacket', 'ObserverClientBridge')]
+    files += [ROOT / 'observer/net' / f'{n}.java' for n in ('ObserverRequestPacket', 'ObserverStatePacket', 'ObserverClientBridge', 'ObserverFeedPacket')]
+    files += [ROOT / 'observer' / f'{n}.java' for n in ('ObserverFeedShip', 'ObserverFeedShot')]
     javac, java = java_tools()
     with tempfile.TemporaryDirectory(prefix='observer-checks-') as folder:
         work = Path(folder)

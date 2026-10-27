@@ -58,6 +58,21 @@ public class ReplayTrailFadeChecks {
         List<ReplayTrailSegment> hidden=window.update(source,10000,0);
         check(shots(hidden)==60&&hidden.size()==60,"vehicle off still supplies finite projectile history");
         check(!window.capped(),"turning off vehicle trail does not report a fake truncation");
+        // OBS-05 decoys: own colour per type and the DECOY body id, so the player hides them with its own toggle
+        List<ReplayFrame> decoyFrames=new ArrayList<>();
+        for(int i=0;i<=10;i++)decoyFrames.add(new ReplayFrame(i*100,List.of(),List.of(new ReplayProjectile(new UUID(5,1),"radaraddon:decoy_flare",v(i)),
+                new ReplayProjectile(new UUID(5,2),"radaraddon:decoy_chaff",new ReplayVec3(i,90,0)),new ReplayProjectile(new UUID(5,3),"radaraddon:decoy_both",new ReplayVec3(i,80,0)),
+                new ReplayProjectile(new UUID(5,4),"test:missile",new ReplayVec3(i,70,0)))));
+        List<ReplayTrailSegment> decoys=new ReplayTrailWindow().update(clip(decoyFrames),1000,30);
+        check(decoys.size()==40&&decoys.stream().allMatch(ReplayTrailSegment::projectile),"decoy and munition trails are both projectile segments");
+        check(decoys.stream().filter(d->d.from().y()==100).allMatch(d->d.bodyId()==ReplayTrailWindow.DECOY&&d.color()==ReplayDecoys.FLARE_COLOR),"flare trail: decoy id, flare colour");
+        check(decoys.stream().filter(d->d.from().y()==90).allMatch(d->d.bodyId()==ReplayTrailWindow.DECOY&&d.color()==ReplayDecoys.CHAFF_COLOR),"chaff trail: decoy id, chaff colour");
+        check(decoys.stream().filter(d->d.from().y()==80).allMatch(d->d.bodyId()==ReplayTrailWindow.DECOY&&d.color()==ReplayDecoys.BOTH_COLOR),"combined decoy trail colour");
+        check(decoys.stream().filter(d->d.from().y()==70).allMatch(d->d.bodyId()==0&&d.color()==ReplayDecoys.MUNITION_COLOR),"munition trail unchanged (id 0, munition orange)");
+        check(ReplayDecoys.is("radaraddon:decoy_flare")&&!ReplayDecoys.is("radaraddon:missile")&&!ReplayDecoys.is(null),"decoy kinds by prefix");
+        check(ReplayDecoys.flare("radaraddon:decoy_flare")&&!ReplayDecoys.chaff("radaraddon:decoy_flare")&&ReplayDecoys.chaff("radaraddon:decoy_chaff")&&!ReplayDecoys.flare("test:flare"),"flare / chaff split");
+        check(ReplayDecoys.label("radaraddon:decoy_flare").equals("热诱饵弹")&&ReplayDecoys.label("radaraddon:decoy_chaff").equals("箔条")
+                &&ReplayDecoys.label("radaraddon:decoy_both").contains("红外")&&ReplayDecoys.label("test:missile").equals("test:missile"),"hover labels");
         List<ReplayTrailSegment> shortVehicles=window.update(source,10000,5);
         check(shortVehicles.size()-shots(shortVehicles)==50,"vehicle and projectile cutoffs use separate windows");
         check(window.update(source,5000,30).stream().allMatch(s->s.timeMillis()<=5000),"seeking backward drops future trajectories");
@@ -88,7 +103,7 @@ public class ReplayTrailFadeChecks {
 
 def main():
     javac, java = java_tools()
-    names = ["ReplayVec3", "ReplayTrailSegment", "ReplayTrailFade", "ReplayTrailWindow", "ReplayClip",
+    names = ["ReplayVec3", "ReplayTrailSegment", "ReplayTrailFade", "ReplayTrailWindow", "ReplayDecoys", "ReplayClip",
              "ReplayFrame", "ReplayPose", "ReplayProjectile", "ReplayVanish", "ReplayBody", "ReplayBlock"]
     with tempfile.TemporaryDirectory(prefix="observer-trail-fade-") as tmp:
         work = Path(tmp)

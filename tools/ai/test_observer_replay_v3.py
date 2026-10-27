@@ -128,7 +128,7 @@ def main():
         classes = work / "classes"
         classes.mkdir()
         sources = [PACKAGE / f"{n}.java" for n in NEW_NAMES] + [PACKAGE / "ReplayMunitionTrack.java", PACKAGE / "ReplayTrailWindow.java",
-                                                                 PACKAGE / "ReplayTrailSegment.java", PACKAGE / "ReplayTrailFade.java"]
+                                                                 PACKAGE / "ReplayTrailSegment.java", PACKAGE / "ReplayTrailFade.java", PACKAGE / "ReplayDecoys.java"]
         run([javac, "-encoding", "UTF-8", "-d", str(classes), *map(str, sources), str(probe)])
         run([java, "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.V3Probe", str(work)])
 

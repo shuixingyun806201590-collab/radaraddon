@@ -5,6 +5,8 @@ import java.util.*;
 /** Bounded rolling trail cache; recompute on a sampled frame/seek, not every render frame. */
 public final class ReplayTrailWindow {
     public static final int MAX_SEGMENTS=8192, MAX_VISITS=250_000;
+    /** bodyId of a decoy's trail segment (OBS-05; a munition's is 0): the player hides them with its decoy toggle. */
+    public static final long DECOY=-1;
     private static final int[] PALETTE={0x62C8F5,0xFFA36B,0xB29BFF,0x80D9B0,0xED99C2,0xE4CA78};
     private List<ReplayTrailSegment> segments=List.of();
     private int cachedFrame=-2,cachedSeconds;private boolean capped;
@@ -34,7 +36,7 @@ public final class ReplayTrailWindow {
             for(ReplayProjectile p:f.projectiles()) {
                 if(++visits>MAX_VISITS||result.size()>=MAX_SEGMENTS){capped=true;break;}
                 ReplayVec3 next=nextShots.get(p.id());
-                if(nextTime>shotOldest&&adjacent&&continuous(p.position(),next))result.add(new ReplayTrailSegment(p.position(),next,nextTime,0,true,0xFFB174));
+                if(nextTime>shotOldest&&adjacent&&continuous(p.position(),next))result.add(new ReplayTrailSegment(p.position(),next,nextTime,ReplayDecoys.is(p.kind())?DECOY:0,true,ReplayDecoys.color(p.kind())));
                 shots.put(p.id(),p.position());
             }
             if(capped)break;

@@ -42,8 +42,9 @@ public class ReplayScreenInputProbe extends ScreenBoundary {
     ObserverView view=ObserverView.ORBIT,viewBeforeChase=ObserverView.ORBIT;
     ButtonBoundary freeButton=new ButtonBoundary();
     double lastCameraRange=180,time=1000,distanceScale=1,tacticalRadius=180,fov=62,orbit,elevation=35;
-    boolean showLabels=true,timelineDrag,orbitDrag;
-    int chaseState,page,toggles,seeks,measureCycles;
+    boolean showLabels=true,timelineDrag,orbitDrag,fullscreen,closed;
+    int chaseState,page,toggles,seeks,measureCycles,rebuilds;
+    void rebuildWidgets(){rebuilds++;}
     long selected=1,measure;Object lastSelected;
     String renderNotice="";
     void togglePlay(){toggles++;}
@@ -114,10 +115,18 @@ SUFFIX = r'''
         s.press(GLFW.GLFW_KEY_W);s.press(GLFW.GLFW_KEY_0);
         check(!s.freeCamera.active()&&s.distanceScale==1&&s.fov==ObserverRig.DEFAULT_FOV_DEGREES,"0 exits free camera and resets follow framing");
         s=fresh();s.lastWorldCamera=null;s.press(GLFW.GLFW_KEY_W);check(!s.freeCamera.active(),"cannot enter with no rendered camera");
+        s=fresh();s.press(GLFW.GLFW_KEY_W);s.press(GLFW.GLFW_KEY_Z);
+        check(s.fullscreen&&s.rebuilds==1&&!s.heldKeys.contains(GLFW.GLFW_KEY_W),"Z enters fullscreen, rebuilds the widgets and drops held movement");
+        s.keyPressed(GLFW.GLFW_KEY_Z,0,0);s.keyPressed(GLFW.GLFW_KEY_Z,0,0);check(s.fullscreen&&s.rebuilds==1,"holding Z (key repeat) cannot flicker fullscreen");
+        s.moveCamera(.1);check(s.heldKeys.contains(GLFW.GLFW_KEY_Z),"Z still physically held stays held across the poll");
+        s.release(GLFW.GLFW_KEY_Z);s.press(GLFW.GLFW_KEY_ESCAPE);check(!s.fullscreen&&!s.superClosed&&s.rebuilds==2,"Esc in fullscreen only leaves fullscreen");
+        s.keyPressed(GLFW.GLFW_KEY_ESCAPE,0,0);check(!s.superClosed,"holding Esc after leaving fullscreen does not close the replay");
+        s.release(GLFW.GLFW_KEY_ESCAPE);s.press(GLFW.GLFW_KEY_ESCAPE);check(s.superClosed,"a new Esc press closes the replay as before");
+        s=fresh();s.press(GLFW.GLFW_KEY_Z);s.release(GLFW.GLFW_KEY_Z);s.press(GLFW.GLFW_KEY_Z);check(!s.fullscreen&&s.rebuilds==2,"a second Z press leaves fullscreen");
         System.out.println("PASS "+checks+" production Screen input seam checks; widgets/GLFW boundaries stubbed; game/GL NOT_RUN");
     }
 }
-class ScreenBoundary { public boolean keyPressed(int key,int scan,int modifiers){return false;}public boolean keyReleased(int key,int scan,int modifiers){return false;} }
+class ScreenBoundary { boolean superClosed; public boolean keyPressed(int key,int scan,int modifiers){if(key==GLFW.GLFW_KEY_ESCAPE)superClosed=true;return false;}public boolean keyReleased(int key,int scan,int modifiers){return false;} }
 class MinecraftBoundary { WindowBoundary getWindow(){return new WindowBoundary();} }
 class WindowBoundary { long getWindow(){return 1;} }
 class ButtonBoundary { void setMessage(Component value){} }
@@ -141,6 +150,7 @@ class GLFW {
     static final int GLFW_KEY_W=87,GLFW_KEY_S=83,GLFW_KEY_A=65,GLFW_KEY_D=68,GLFW_KEY_F=70,GLFW_KEY_H=72,GLFW_KEY_V=86,GLFW_KEY_M=77;
     static final int GLFW_KEY_0=48,GLFW_KEY_1=49,GLFW_KEY_3=51,GLFW_KEY_9=57;
     static final int GLFW_KEY_LEFT_SHIFT=340,GLFW_KEY_RIGHT_SHIFT=344,GLFW_KEY_LEFT_CONTROL=341,GLFW_KEY_RIGHT_CONTROL=345;
+    static final int GLFW_KEY_ESCAPE=256,GLFW_KEY_Z=90;
     static final int GLFW_KEY_TAB=258,GLFW_KEY_BACKSPACE=259,GLFW_KEY_SPACE=32,GLFW_KEY_LEFT=263,GLFW_KEY_RIGHT=262,GLFW_KEY_LEFT_BRACKET=91,GLFW_KEY_RIGHT_BRACKET=93;
     static int glfwGetWindowAttrib(long window,int attribute){return focus?1:0;}
     static int glfwGetKey(long window,int key){return down.contains(key)?1:0;}
@@ -151,7 +161,7 @@ class GLFW {
 def main():
     javac, java = java_tools()
     source = (JAVA / "client/observer/ReplayScreen.java").read_text(encoding="utf-8")
-    names = ["choosePreset", "startChase", "endChase", "enterFree", "leaveFree", "toggleFree", "clearInput", "select", "cycleTarget",
+    names = ["choosePreset", "startChase", "endChase", "enterFree", "leaveFree", "toggleFree", "clearInput", "toggleFullscreen", "select", "cycleTarget",
              "held", "moveKey", "heightKey", "moveCamera", "keyPressed", "keyReleased"]
     production = [JAVA / "client/observer/ReplayFreeCamera.java",
                   *[JAVA / f"observer/{name}.java" for name in ["ObserverPose", "ObserverView", "ObserverRig"]]]

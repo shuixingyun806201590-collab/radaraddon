@@ -19,6 +19,8 @@ public final class WorldMapEngine {
     /** A map panel is not required to keep the local copy of the shared terrain up to date. */
     private final WorldMapView surveyView=new WorldMapView();
     private final WorldMapViewport survey=new WorldMapViewport();
+    /** OBS-05: background survey slots alternate between the player and the recorded hulls (cursor over them). */
+    private int surveySlot,surveyHull;
     private final LinkedHashMap<Long,WorldMapFoldJob> folds=new LinkedHashMap<>();
     private final Set<Long> loading=new HashSet<>();
     private final LinkedHashMap<Long,Long> unavailable=new LinkedHashMap<>(),sampledChunks=new LinkedHashMap<>();
@@ -65,7 +67,11 @@ public final class WorldMapEngine {
             WorldMapViewport demand=viewAt(requestCursor++);
             if(demand==null){
                 var center=mc.player.chunkPosition();
-                surveyView.center(center.x*16.0+8,center.z*16.0+8);
+                // OBS-05: while a replay records, every other slot surveys round one of the recorded hulls (round robin), so
+                // the battle's map is fetched where the vehicles fly, not only round the observer
+                double[] hull=(surveySlot++&1)==0?WorldMapSurveyFocus.point(surveyHull++):null;
+                if(hull!=null)surveyView.center(hull[0],hull[1]);
+                else surveyView.center(center.x*16.0+8,center.z*16.0+8);
                 survey.update(surveyView,512,512,ticks);demand=survey;
                 prefetch(demand,2);
             }

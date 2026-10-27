@@ -60,6 +60,13 @@ public final class ObserverServer {
             if (acknowledge) ObserverNetwork.send(player, new ObserverStatePacket(false, "已退出观战", 0, List.of(), true));
             return;
         }
+        if (request.action() == ObserverRequestPacket.RECORD_ON || request.action() == ObserverRequestPacket.RECORD_OFF) {
+            // A flag on an existing session only (never starts one), so it bypasses the request rate limit like STOP:
+            // the client resends RECORD_ON with its heartbeat and a dropped one must not stop the feed.
+            ObserverSession session = SESSIONS.get(id);
+            if (session != null) session.recordFeed = request.action() == ObserverRequestPacket.RECORD_ON;
+            return;
+        }
         long now = player.server.getTickCount();
         boolean newStart = request.action() == ObserverRequestPacket.START && STOP_ACK_DUE.add(id);
         Long previous = REQUEST_TICKS.get(id);
@@ -262,6 +269,27 @@ public final class ObserverServer {
         // Updates entity trackers, cache centre, existing terrain and VS subscriptions from the authoritative anchor.
         // With spectatorsGenerateChunks=false vanilla only sends already-ticking chunks; we keep that rule intact.
         player.serverLevel().getChunkSource().move(player);
+    }
+
+    /**
+     * OBS-05: the players whose clients record (session open, RECORD_ON), for ObserverFeedServer. A copy; the feed never touches the
+     * session itself.
+     */
+    public static List<ServerPlayer> recordingObservers(MinecraftServer server) {
+        List<ServerPlayer> out = new ArrayList<>();
+        for (Map.Entry<UUID, ObserverSession> e : SESSIONS.entrySet()) {
+            if (!e.getValue().recordFeed) continue;
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p != null && p.isAlive() && !p.isRemoved() && p.level().dimension().equals(e.getValue().watchDimension)) out.add(p);
+        }
+        return out;
+    }
+
+    /** OBS-05: entity IDs of the munitions seen launched in this dimension while someone observes (ObserverFeedServer's rounds). */
+    public static List<Integer> launchedIn(ServerLevel level) {
+        List<Integer> out = new ArrayList<>();
+        for (Map.Entry<Integer, ObserverLaunch> e : LAUNCHES.entrySet()) if (e.getValue().dimension().equals(level.dimension())) out.add(e.getKey());
+        return out;
     }
 
     /** Followable rounds near the watched vehicle, newest first; the followed one is always listed while it flies. */

@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client.observer.replay;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.observer.ObserverFeedShip;
+import com.yourname.radaraddon.observer.ObserverFeedShot;
 import com.yourname.radaraddon.observer.ObserverTarget;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -26,7 +28,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-/** Local visual recorder. All world reads stay on the client thread; only immutable data reaches disk IO. */
+/**
+ * Local visual recorder. All world reads stay on the client thread; only immutable data reaches disk IO.
+ * <p>OBS-05 (user 10-27: vehicles vanished for stretches, missile trails ended once the round left the player): hulls and rounds this
+ * client has not loaded come from the server's replay feed (ReplayFeed, ObserverFeedServer: hull pose and bounds, munitions, the
+ * entity-less decoys); the client's own data wins where both exist. A full frame no longer ends the recording: past MAX_BODIES hulls or
+ * MAX_PROJECTILES rounds the rest of that frame is left out (client rounds first, then feed rounds, then decoys). Appearance sampling
+ * waits while a hull is not loaded here instead of writing its whole box off as missing.
+ */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ReplayRecorder {
     private static final Map<Long, ReplayBodyCapture> BODIES = new LinkedHashMap<>();
@@ -58,7 +67,7 @@ public final class ReplayRecorder {
         clearData();
         level = world; recordingTick = -1; lastTick = -2; lastModelTick = Long.MIN_VALUE;
         startedAt = System.currentTimeMillis(); gameDir = Minecraft.getInstance().gameDirectory.toPath();
-        dimension = world.dimension().location().toString(); message = "录制中：仅客户端可见载具/弹药，最长 10 分钟";
+        dimension = world.dimension().location().toString(); message = "录制中：本机可见 + 服务器补录的远处载具/弹药/干扰物，最长 10 分钟";
         mapKey = com.yourname.radaraddon.client.worldmap.WorldMapEngine.replayMapKey(Minecraft.getInstance());
         return true;
     }
@@ -96,53 +105,86 @@ public final class ReplayRecorder {
         try {
             Map<Long, ObserverTarget> wanted = new LinkedHashMap<>();
             if (visible != null) for (ObserverTarget target : visible) {
+                if (wanted.size() >= ReplayLimits.MAX_BODIES) break;   // a full roster leaves the rest out; the recording goes on
                 if (target != null && target.valid()) wanted.putIfAbsent(target.shipId(), target);
-                if (wanted.size() > ReplayLimits.MAX_BODIES) { finish("同屏载具超过 128，已保存此前录像"); return; }
             }
+            Map<Long, ObserverFeedShip> far = ReplayFeed.ships();
             List<ReplayPose> poses = new ArrayList<>();
+            List<double[]> survey = new ArrayList<>();
             for (ObserverTarget target : wanted.values()) {
                 long id = target.shipId();
                 Object ship = VsPhysics.loadedShipById(world, id);
-                if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, world)) continue;
+                boolean local = ship != null && VS2ReflectionHelper.isShipInDimension(ship, world);
+                ObserverFeedShip fed = local ? null : far.get(id);
+                if (!local && fed == null) continue;
                 ReplayBodyCapture body = BODIES.get(id);
                 if (body == null) {
-                    if (BODIES.size() == ReplayLimits.MAX_BODIES) { finish("累计载具达到 128，自动保存"); return; }
-                    AABB bounds = VsPhysics.localBounds(ship);
+                    if (BODIES.size() >= ReplayLimits.MAX_BODIES) continue;
+                    AABB bounds = local ? VsPhysics.localBounds(ship) : new AABB(fed.minX(), fed.minY(), fed.minZ(), fed.maxX(), fed.maxY(), fed.maxZ());
                     if (!validBounds(bounds)) continue;
                     body = new ReplayBodyCapture(target, bounds);
                     BODIES.put(id, body); estimatedBytes += 2048;
                 }
-                Vec3 p = VsPhysics.pointToWorld(ship, body.anchor, true);
-                Vec3 x = VsPhysics.pointToWorld(ship, body.anchor.add(1, 0, 0), true);
-                Vec3 y = VsPhysics.pointToWorld(ship, body.anchor.add(0, 1, 0), true);
-                Vec3 z = VsPhysics.pointToWorld(ship, body.anchor.add(0, 0, 1), true);
-                if (!worldPosition(p) || !finite(x) || !finite(y) || !finite(z)) continue;
-                Vec3 ax = x.subtract(p), ay = y.subtract(p), az = z.subtract(p);
+                Vec3 p, ax, ay, az;
+                if (local) {
+                    p = VsPhysics.pointToWorld(ship, body.anchor, true);
+                    Vec3 x = VsPhysics.pointToWorld(ship, body.anchor.add(1, 0, 0), true);
+                    Vec3 y = VsPhysics.pointToWorld(ship, body.anchor.add(0, 1, 0), true);
+                    Vec3 z = VsPhysics.pointToWorld(ship, body.anchor.add(0, 0, 1), true);
+                    if (!worldPosition(p) || !finite(x) || !finite(y) || !finite(z)) continue;
+                    ax = x.subtract(p); ay = y.subtract(p); az = z.subtract(p);
+                } else {
+                    // the server's pose of the bounds' centre, moved to this body's anchor along the hull's own axes
+                    ax = new Vec3(fed.xx(), fed.xy(), fed.xz()); ay = new Vec3(fed.yx(), fed.yy(), fed.yz()); az = new Vec3(fed.zx(), fed.zy(), fed.zz());
+                    double dx = body.anchor.x - (fed.minX() + fed.maxX()) * .5, dy = body.anchor.y - (fed.minY() + fed.maxY()) * .5, dz = body.anchor.z - (fed.minZ() + fed.maxZ()) * .5;
+                    p = new Vec3(fed.cx() + ax.x * dx + ay.x * dy + az.x * dz, fed.cy() + ax.y * dx + ay.y * dy + az.y * dz, fed.cz() + ax.z * dx + ay.z * dy + az.z * dz);
+                    if (!worldPosition(p)) continue;
+                }
                 double det = ax.dot(ay.cross(az));
                 if (!Double.isFinite(det) || det < 1e-9 || ax.lengthSqr() > 10000 || ay.lengthSqr() > 10000 || az.lengthSqr() > 10000) continue;
                 poses.add(new ReplayPose(id, vec(p), vec(ax), vec(ay), vec(az)));
+                survey.add(new double[]{p.x, p.z});
             }
+            com.yourname.radaraddon.client.worldmap.WorldMapSurveyFocus.set(survey);   // the map's background survey visits them
             List<ReplayProjectile> shots = new ArrayList<>();
             Map<UUID, ReplayProjectile> present = new HashMap<>();
             int inspected = 0, newMunitions = 0;
             for (Entity e : world.entitiesForRendering()) {
-                if (++inspected > 16_384) { finish("可见实体扫描达到预算，已保存此前录像"); return; }
+                // a crowded client (thousands of items/mobs) leaves the rest of this frame's scan out; the recording goes on
+                if (++inspected > 16_384 || shots.size() >= ReplayLimits.MAX_PROJECTILES) break;
                 if (!e.isAlive() || e.isRemoved() || !(e instanceof Projectile)) continue;
                 Vec3 p = e.position(); if (!worldPosition(p)) continue;
-                if (shots.size() == ReplayLimits.MAX_PROJECTILES) { finish("同屏弹药超过 256，已保存此前录像"); return; }
                 String kind = KINDS.get(e.getType());
                 if (kind == null) {
-                    if (KINDS.size() >= ReplayLimits.MAX_KINDS) { finish("弹药种类达到 256，已保存此前录像"); return; }
+                    if (KINDS.size() >= ReplayLimits.MAX_KINDS) continue;
                     kind = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
                     KINDS.put(e.getType(), kind);
                 }
                 UUID id = e.getUUID();
                 if (!MUNITIONS.contains(id)) {
-                    if (MUNITIONS.size() + newMunitions >= ReplayLimits.MAX_MUNITIONS) { finish("累计弹药达到上限，已保存此前录像"); return; }
+                    if (MUNITIONS.size() + newMunitions >= ReplayLimits.MAX_MUNITIONS) continue;
                     newMunitions++;
                 }
                 ReplayProjectile shot = new ReplayProjectile(id, kind, vec(p), velocity(e));
                 if (present.putIfAbsent(id, shot) == null) shots.add(shot);
+            }
+            // OBS-05: rounds past this client's entity tracking and the entity-less decoys, from the server (client data wins)
+            for (ObserverFeedShot f : ReplayFeed.shots()) {
+                if (shots.size() >= ReplayLimits.MAX_PROJECTILES) break;
+                if (present.containsKey(f.id())) continue;
+                Vec3 p = new Vec3(f.x(), f.y(), f.z()); if (!worldPosition(p)) continue;
+                String kind = KINDS.get(f.kind());
+                if (kind == null) {
+                    if (KINDS.size() >= ReplayLimits.MAX_KINDS) continue;
+                    kind = f.kind();
+                    KINDS.put(kind, kind);
+                }
+                if (!MUNITIONS.contains(f.id())) {
+                    if (MUNITIONS.size() + newMunitions >= ReplayLimits.MAX_MUNITIONS) continue;
+                    newMunitions++;
+                }
+                ReplayProjectile shot = new ReplayProjectile(f.id(), kind, vec(p), plausible(f.vx(), f.vy(), f.vz()));
+                present.put(f.id(), shot); shots.add(shot);
             }
             List<ReplayVanish> vanished = new ArrayList<>();
             for (ReplayProjectile last : LAST_SHOTS.values())   // only "no longer seen"; never a claimed hit
@@ -155,7 +197,8 @@ public final class ReplayRecorder {
             for (ReplayProjectile shot : shots) MUNITIONS.add(shot.id());
             LAST_SHOTS.clear(); LAST_SHOTS.putAll(present);
             FRAMES.add(new ReplayFrame(millis, poses, shots, vanished));
-            message = String.format(Locale.ROOT, "录制 %d:%02d · 载具 %d · 可见弹药 %d · 初始外观块 %d", millis / 60000, millis / 1000 % 60, poses.size(), shots.size(), capturedBlocks);
+            message = String.format(Locale.ROOT, "录制 %d:%02d · 载具 %d · 弹药/干扰物 %d · 初始外观块 %d%s", millis / 60000, millis / 1000 % 60, poses.size(), shots.size(), capturedBlocks,
+                    ReplayFeed.fresh() ? " · 服务器补录" : " · 仅本机可见");
             if (millis == ReplayLimits.MAX_DURATION_MS) finish("达到 10 分钟录制上限，自动保存");
         } catch (RuntimeException e) {
             RadarAddonMod.LOGGER.warn("[ObserverReplay] capture stopped", e);
@@ -203,12 +246,19 @@ public final class ReplayRecorder {
     }
 
     private static void clearData() {
+        com.yourname.radaraddon.client.worldmap.WorldMapSurveyFocus.set(List.of());
         BODIES.clear(); FRAMES.clear(); STATES.clear(); KINDS.clear(); LAST_SHOTS.clear(); MUNITIONS.clear();
         capturedBlocks = 0; modelCursor = materialCursor = 0; estimatedBytes = 0;
     }
 
     /** Estimated retained heap of the recording so far (bytes), against MAX_MEMORY_BYTES. */
     public static long estimatedBytes() { return estimatedBytes; }
+
+    private static ReplayVec3 plausible(double x, double y, double z) {
+        boolean ok = Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)
+                && Math.abs(x) <= ReplayLimits.MAX_SPEED && Math.abs(y) <= ReplayLimits.MAX_SPEED && Math.abs(z) <= ReplayLimits.MAX_SPEED;
+        return ok ? new ReplayVec3(x, y, z) : new ReplayVec3(0, 0, 0);
+    }
 
     /** Client tick-to-tick motion in blocks per second; a teleport-sized jump is stored as 0 (unknown), not guessed. */
     private static ReplayVec3 velocity(Entity e) {
@@ -222,7 +272,9 @@ public final class ReplayRecorder {
         if (BODIES.isEmpty()) return;
         capturePendingMaterials(world);
         List<ReplayBodyCapture> pending = new ArrayList<>();
-        for (ReplayBodyCapture b : BODIES.values()) if (!b.done()) pending.add(b);
+        // OBS-05: a hull known only from the server feed has no blocks here yet; wait for it to come into range instead of
+        // stepping through its whole box and recording every cell as missing
+        for (ReplayBodyCapture b : BODIES.values()) if (!b.done() && VsPhysics.loadedShipById(world, b.id) != null) pending.add(b);
         if (pending.isEmpty()) return;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int spent = 0, index = Math.floorMod(modelCursor++, pending.size());

@@ -11,13 +11,15 @@ import java.util.function.Supplier;
  * the server player's position.
  */
 public record ObserverRequestPacket(int action, long shipId) {
-    public static final int START = 0, STOP = 1, SELECT = 2, HEARTBEAT = 3, FOLLOW_MUNITION = 4, UNFOLLOW = 5;
+    /** RECORD_ON / RECORD_OFF (channel v3, OBS-05): the observer's client is recording; the server streams the replay feed while on. */
+    public static final int START = 0, STOP = 1, SELECT = 2, HEARTBEAT = 3, FOLLOW_MUNITION = 4, UNFOLLOW = 5, RECORD_ON = 6, RECORD_OFF = 7;
 
     public boolean valid() {
-        return action >= START && action <= UNFOLLOW && shipId >= 0
+        return action >= START && action <= RECORD_OFF && shipId >= 0
                 && (action != SELECT || shipId > 0)
                 && (action != FOLLOW_MUNITION || (shipId > 0 && shipId <= Integer.MAX_VALUE))
-                && (action != UNFOLLOW || shipId == 0);
+                && (action != UNFOLLOW || shipId == 0)
+                && (action < RECORD_ON || shipId == 0);
     }
 
     /** FOLLOW_MUNITION carries the munition's entity ID in the ID field. */

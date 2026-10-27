@@ -158,7 +158,7 @@ def main():
     javac, java = home / "bin/javac.exe", home / "bin/java.exe"
     if not javac.exists():
         javac, java = shutil.which("javac"), shutil.which("java")
-    excluded = {"ReplayRecorder.java", "ReplayBodyCapture.java", "ReplayAppearanceCapture.java"}
+    excluded = {"ReplayRecorder.java", "ReplayBodyCapture.java", "ReplayAppearanceCapture.java", "ReplayFeed.java"}
     with tempfile.TemporaryDirectory(prefix="observer-tactical-") as temp:
         work = Path(temp)
         probe = work / "TacticalProbe.java"

@@ -88,7 +88,8 @@ public final class ReplayChase {
     private static List<UUID> flying(ReplayClip clip, int frameIndex) {
         List<UUID> out = new ArrayList<>();
         if (frameIndex < 0 || frameIndex >= clip.frames().size()) return out;
-        for (ReplayProjectile p : clip.frames().get(frameIndex).projectiles()) out.add(p.id());
+        // decoys (OBS-05) are drawn but never followed as munitions
+        for (ReplayProjectile p : clip.frames().get(frameIndex).projectiles()) if (!ReplayDecoys.is(p.kind())) out.add(p.id());
         return out;
     }
 

@@ -60,7 +60,12 @@ public final class ObserverController {
     private static ObserverView viewBeforeWeapon = ObserverView.CHASE;
     private static Vec3 weaponEnd;
     private static long weaponNs;
-    static { ObserverClientBridge.install(ObserverController::accept); }
+    /** OBS-05: RECORD_ON was sent for the current recording (RECORD_OFF goes once it ends, however it ends). */
+    private static boolean feedOn;
+    static {
+        ObserverClientBridge.install(ObserverController::accept);
+        ObserverClientBridge.installFeed(ObserverController::acceptFeed);   // OBS-05 replay feed
+    }
     private ObserverController() {}
 
     public static boolean active() { return watching; }
@@ -202,9 +207,18 @@ public final class ObserverController {
     public static void recording() {
         if (ReplayRecorder.isRecording()) { saveRecording(); return; }
         if (!watching || MC.level == null) { tell("请先进入实时观战再开始录像"); return; }
-        tell(ReplayRecorder.start(MC.level) ? "录像开始：再按 Ctrl+R 停止并保存；最长 10 分钟" : ReplayRecorder.status());
+        boolean started = ReplayRecorder.start(MC.level);
+        // OBS-05: the server streams the hulls, rounds and decoys this client has not loaded while it records
+        if (started) { com.yourname.radaraddon.client.observer.replay.ReplayFeed.clear(); ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.RECORD_ON, 0)); feedOn = true; }
+        tell(started ? "录像开始：再按 Ctrl+R 停止并保存；最长 10 分钟（远处载具/弹药/干扰物由服务器补录）" : ReplayRecorder.status());
+    }
+    private static void acceptFeed(com.yourname.radaraddon.observer.net.ObserverFeedPacket packet) {
+        com.yourname.radaraddon.client.observer.replay.ReplayFeed.accept(packet.ships(), packet.shots());
     }
     private static void saveRecording() {
+        if (watching && feedOn) ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.RECORD_OFF, 0));
+        feedOn = false;
+        com.yourname.radaraddon.client.observer.replay.ReplayFeed.clear();
         ReplayRecorder.stop().whenComplete((path, error) -> MC.execute(() -> {
             if (error != null) { RadarAddonMod.LOGGER.error("[Observer] replay save failed", error); tell("录像保存失败，请查看日志"); }
             else if (path != null) tell("录像已保存：" + path.getFileName());
@@ -230,7 +244,12 @@ public final class ObserverController {
         if (pending && ++waiting > 100) { stop(); tell("服务器未响应观战请求"); }
         if (!watching) return;
         if (MC.level != level || MC.player == null || !MC.player.isAlive() || CameraOwnership.observerBlocked()) { stop(); return; }
-        if (++ticks % 20 == 0) ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.HEARTBEAT, 0));
+        if (++ticks % 20 == 0) {
+            ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.HEARTBEAT, 0));
+            // resent each second while recording: a dropped RECORD_ON (or a server restart of the session) must not end the feed
+            if (ReplayRecorder.isRecording()) ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.RECORD_ON, 0));
+            else if (feedOn) { ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.RECORD_OFF, 0)); feedOn = false; }   // the recorder stopped by itself
+        }
         ship = VsPhysics.loadedShipById(level, selected);
         Entity round = follow != 0 ? level.getEntity(follow) : null;
         if (follow != 0) {

@@ -27,6 +27,8 @@ public final class ObserverSession {
     Vec3 followEnd;
     ObserverTarget lastSelected;
     List<ObserverMunition> munitions = List.of();
+    /** OBS-05: the observer's client records; ObserverFeedServer streams the replay feed to it while this is set. */
+    boolean recordFeed;
 
     ObserverSession(ServerPlayer p, long now) {
         originDimension = p.level().dimension(); watchDimension = originDimension;

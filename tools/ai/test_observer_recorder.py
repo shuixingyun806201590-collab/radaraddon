@@ -243,6 +243,49 @@ public class RecorderProbe {
         w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000000,10,28000000),new Painted());actualTick(w,TARGET);
         ReplayClip forwardMaterials=finish();
         ok(forwardMaterials.bodies().get(0).appearanceComplete()&&!forwardMaterials.bodies().get(0).blocks().get(0).materials().isEmpty(),"forward server correction cannot prematurely expire material retry");
+        // OBS-05: hulls and rounds past this client's tracking come from the server feed (decoys too); the client's own data wins
+        w=world(root,"feed");ReplayFeed.clear();ship(new AABB(28000000,10,28000000,28000002,12,28000002));w.chunks.chunk.air=false;
+        var feedTargets=List.of(TARGET.get(0),new com.yourname.radaraddon.observer.ObserverTarget(9,"远船",500,70,-300,4,2,6,1));
+        var farHull=new com.yourname.radaraddon.observer.ObserverFeedShip(9,28001000,10,28001000,28001004,12,28001006,500,70,-300,0,0,-1,0,1,0,1,0,0);
+        var ghost7=new com.yourname.radaraddon.observer.ObserverFeedShip(7,28000000,10,28000000,28000002,12,28000002,-900,10,-900,1,0,0,0,1,0,0,0,1);
+        Projectile seen=new Projectile();seen.type="test:missile";seen.pos=new Vec3(1,90,1);seen.xo=1;seen.yo=90;seen.zo=1;w.entities.add(seen);
+        var dup=new com.yourname.radaraddon.observer.ObserverFeedShot(seen.getUUID(),"test:missile",999,999,999,0,0,0);
+        var cruise=new com.yourname.radaraddon.observer.ObserverFeedShot(UUID.randomUUID(),"radaraddon:cruise",3000,120,-900,250,0,0);
+        var flare=new com.yourname.radaraddon.observer.ObserverFeedShot(UUID.randomUUID(),"radaraddon:decoy_flare",510,80,-300,0,-2,0);
+        var wild=new com.yourname.radaraddon.observer.ObserverFeedShot(UUID.randomUUID(),"radaraddon:decoy_chaff",520,80,-300,30000,0,0);
+        ReplayFeed.accept(List.of(farHull,ghost7),List.of(dup,cruise,flare,wild));
+        ok(ReplayRecorder.start(w),"start feed recording");sample(w,feedTargets);
+        double[] focus=com.yourname.radaraddon.client.worldmap.WorldMapSurveyFocus.point(1);
+        ok(focus!=null&&focus[0]==500&&focus[1]==-300,"recorded far hull is posted to the GPS background survey");
+        var grown=new com.yourname.radaraddon.observer.ObserverFeedShip(9,28000998,10,28001000,28001004,12,28001006,500,70,-300,0,0,-1,0,1,0,1,0,0);
+        ReplayFeed.accept(List.of(grown),List.of(cruise));w.time=2;sample(w,feedTargets);
+        ReplayFeed.clear();w.time=4;sample(w,feedTargets);
+        ok(ReplayRecorder.isRecording(),"feed going stale never stops the recording");
+        ReplayClip fed=finish();
+        ok(fed.frames().size()==3&&fed.bodies().size()==2,"far hull from the feed becomes a replay body");
+        ReplayPose near0=null,far0=null;for(ReplayPose q:fed.frames().get(0).poses()){if(q.id()==7)near0=q;if(q.id()==9)far0=q;}
+        ok(near0!=null&&near0.position().x()>0,"a hull this client has loaded uses its own render pose, not the feed's");
+        ok(far0!=null&&far0.position().equals(new ReplayVec3(500,70,-300))&&far0.axisX().equals(new ReplayVec3(0,0,-1))&&far0.axisZ().equals(new ReplayVec3(1,0,0)),"far hull pose and axes from the feed: "+far0);
+        ReplayPose far1=null;for(ReplayPose q:fed.frames().get(1).poses())if(q.id()==9)far1=q;
+        ok(far1!=null&&far1.position().equals(new ReplayVec3(500,70,-301)),"grown shipyard box: the frozen anchor moves along the hull's own x axis (world -Z)");
+        ok(fed.frames().get(2).poses().size()==1,"stale feed: the far hull drops out instead of freezing");
+        var shots0=fed.frames().get(0).projectiles();
+        ok(shots0.size()==4,"client round + far round + two decoys, the server copy of the client's round merged: "+shots0.size());
+        ReplayProjectile mine=null,fl=null,ch=null;for(ReplayProjectile q:shots0){if(q.id().equals(seen.getUUID()))mine=q;if(q.id().equals(flare.id()))fl=q;if(q.id().equals(wild.id()))ch=q;}
+        ok(mine!=null&&mine.position().equals(new ReplayVec3(1,90,1)),"client data wins over the feed for the same UUID");
+        ok(fl!=null&&fl.kind().equals("radaraddon:decoy_flare")&&ReplayDecoys.is(fl.kind())&&fl.velocity().equals(new ReplayVec3(0,-2,0)),"flare decoy recorded with its kind and velocity");
+        ok(ch!=null&&ch.velocity().equals(new ReplayVec3(0,0,0)),"implausible feed velocity is zeroed, the position kept");
+        ok(fed.frames().get(1).vanished().stream().anyMatch(v->v.id().equals(flare.id())),"a decoy that burns out is a vanish event, not a hit");
+        ReplayBody farBody=null;for(ReplayBody bd:fed.bodies())if(bd.id()==9)farBody=bd;
+        ok(farBody!=null&&farBody.blocks().isEmpty()&&!farBody.appearanceComplete(),"far hull never loaded here: no geometry scanned, appearance honestly incomplete");
+        ok(com.yourname.radaraddon.client.worldmap.WorldMapSurveyFocus.point(0)==null,"stopping clears the survey focus");
+
+        // a roster beyond MAX_BODIES is trimmed, not a reason to stop (the old recorder ended the clip)
+        w=world(root,"roster");ship(new AABB(0,10,0,2,12,2));List<com.yourname.radaraddon.observer.ObserverTarget> crowd=new ArrayList<>(TARGET);
+        for(int i=0;i<ReplayLimits.MAX_BODIES+20;i++)crowd.add(new com.yourname.radaraddon.observer.ObserverTarget(1000+i,"船"+i,100,80,200,4,2,8,2));
+        ok(ReplayRecorder.start(w),"start crowded roster");sample(w,crowd);w.time=2;sample(w,crowd);
+        ok(ReplayRecorder.isRecording(),"a crowded roster keeps recording");ReplayClip crowded=finish();ok(crowded.frames().size()==2,"crowded frames kept");
+
         System.out.println("PASS: "+checks+" production recorder lifecycle/budget/anchor/clock checks (Minecraft/VS/Forge boundary fakes; real game NOT_RUN)");
     }
 }
@@ -266,9 +309,11 @@ def main():
         probe.write_text(PROBE, encoding="utf-8")
         classes = work / "classes"
         classes.mkdir()
-        names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayVanish", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO", "ReplayBodyCapture", "ReplayAppearanceCapture", "ReplayRecorder"]
+        names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayVanish", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO", "ReplayBodyCapture", "ReplayAppearanceCapture", "ReplayFeed", "ReplayDecoys", "ReplayRecorder"]
         production = [PKG / (n + ".java") for n in names]
         production.append(JAVA_ROOT / "com/yourname/radaraddon/observer/ObserverTarget.java")
+        production += [JAVA_ROOT / "com/yourname/radaraddon/observer" / n for n in ("ObserverFeedShip.java", "ObserverFeedShot.java")]
+        production.append(JAVA_ROOT / "com/yourname/radaraddon/client/worldmap/WorldMapSurveyFocus.java")
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, files + production + [probe])], check=True)
         subprocess.run([str(java), "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.RecorderProbe", str(work)], check=True)
         if "--mutations" in sys.argv:
