@@ -16,6 +16,9 @@ final class ReplayBodyCapture {
     final double sizeX, sizeY, sizeZ;
     final long totalCells;
     final List<ReplayBlock> blocks = new ArrayList<>();
+    final java.util.ArrayDeque<Integer> materialRetries = new java.util.ArrayDeque<>();
+    long materialRetryUntil;
+    int missingMaterials;
     long cursor;
     long missingCells;
     long missingSinceTick = Long.MIN_VALUE;
@@ -35,9 +38,10 @@ final class ReplayBodyCapture {
     boolean done() { return !error.isEmpty() || cursor >= Math.min(totalCells, ReplayLimits.MAX_SCAN_CELLS) || blocks.size() >= ReplayLimits.MAX_BLOCKS_PER_BODY; }
 
     ReplayBody snapshot() {
-        boolean complete = cursor >= totalCells && missingCells == 0 && !capped && error.isEmpty();
+        boolean complete = cursor >= totalCells && missingCells == 0 && missingMaterials == 0 && !capped && error.isEmpty();
         String note = "初始外观分批采样；不含方块破坏、方块实体动画和物品内容";
         if (missingCells > 0) note += "；未加载格 " + missingCells;
+        if (missingMaterials > 0) note += "；伪装材质未同步 " + missingMaterials + " 格，回放仅显示默认外形";
         if (waitingForChunks) note += "；区块仍在同步，未采区域保留为缺口";
         if (capped || blocks.size() >= ReplayLimits.MAX_BLOCKS_PER_BODY) note += "；外观预算截断";
         if (cursor < Math.min(totalCells, ReplayLimits.MAX_SCAN_CELLS)) note += "；停止时外观尚未采完";

@@ -75,10 +75,10 @@ public class TacticalProbe {
         ok(ReplayMapArchive.segment("地址:25565").equals("地址_25565"),"same GPS directory sanitizer");
         tile(gps,0,-1,-1,0xff408020,87,false);
         var patch=load(game,"server",-128,-128);
-        int centre=64*129+64;
-        ok(patch.x()==-256&&patch.z()==-256&&patch.step()==2,"negative world coordinates floor correctly");
-        ok(patch.colors()[centre]==0xff408020&&patch.heights()[centre]==87&&patch.relief(),"negative tile world placement and terrain elevation");
-        ok(patch.colors()[128]==0,"missing neighbour transparent rather than invented terrain");
+        int centre=(ReplayMapArchive.SIDE/2)*ReplayMapArchive.SIDE+ReplayMapArchive.SIDE/2;
+        ok(patch.x()==-256&&patch.z()==-256&&patch.step()==.5,"negative world coordinates floor correctly");
+        ok(patch.colors()[centre]==0xff408020&&patch.heights()[centre]==64&&!patch.relief(),"negative tile world placement; unknown edge explicitly flattens map");
+        ok(patch.colors()[ReplayMapArchive.SIDE-1]==0,"missing neighbour transparent rather than invented terrain");
         ok(patch.note().contains("非战时"),"cached terrain not historical terrain claim");
         ok(load(game,"other",-128,-128).known()==0,"never borrow another server map");
         tile(gps,1,0,0,0xff889922,0,false);
@@ -88,7 +88,7 @@ public class TacticalProbe {
         patch=load(game,"server",128,128);
         ok(!patch.relief()&&patch.heights()[centre]==64,"mixed elevation availability flattens entire patch");
         Files.delete(gps.resolve("l1_0_0.bin"));
-        patch=load(game,"server",128,128);ok(patch.relief()&&patch.heights()[centre]==200,"complete L0 uses saved elevation");
+        patch=load(game,"server",128,128);ok(!patch.relief()&&patch.heights()[centre]==64,"known mountain and unknown edge never create a fictitious slope");
         tile(gps,0,0,0,0xff05080c,200,false);
         ok(load(game,"server",128,128).known()==0,"GPS blank color stays unknown");
         Path corrupt=tile(gps,0,0,0,0xff557755,200,true);
@@ -120,6 +120,33 @@ public class TacticalProbe {
         Files.delete(newer.resolve("l1_0_0.bin"));
         tileV8(newer,0,0xff668844,Short.MIN_VALUE,GpsTileData.UNKNOWN);
         patch=load(game,"schema8",128,128);ok(patch.known()==0&&patch.colors()[centre]==0,"v8 quality zero remains transparent despite stored RGB");
+        Path sparse=dir(game,"sparse","minecraft:overworld");
+        for(int z=0;z<=6;z++)for(int x=0;x<=6;x++)if((x+z)%2==0)tile(sparse,0,x,z,0xff306090,88,false);
+        var sparsePatch=ReplayMapArchive.load(game,"sparse","minecraft:overworld",768,768,1536);
+        int expected=0;
+        for(int z=0;z<sparsePatch.side();z++)for(int x=0;x<sparsePatch.side();x++) {
+            int wx=(int)(sparsePatch.x()+x*sparsePatch.step()),wz=(int)(sparsePatch.z()+z*sparsePatch.step());
+            if((Math.floorDiv(wx,256)+Math.floorDiv(wz,256))%2==0)expected++;
+        }
+        ok(sparsePatch.known()==expected,"missing fallback files do not exhaust decoded tile budget or erase south/east coverage");
+        ok(sparsePatch.note().contains("灰网格")&&sparsePatch.note().contains("覆盖"),"unknown coverage explicitly described");
+        Path pixels=dir(game,"pixels","minecraft:overworld");
+        int[] c=new int[65536];short[] h=new short[65536];byte[] q=new byte[65536];
+        Arrays.fill(h,Short.MIN_VALUE);c[17+31*256]=0xffc03060;h[17+31*256]=73;q[17+31*256]=GpsTileData.OBSERVED;
+        GpsTileCodec.write(pixels.resolve("l0_0_0.bin"),new GpsTileData(0,0,0,c,h,q,new long[4]));
+        var pixelsPatch=ReplayMapArchive.load(game,"pixels","minecraft:overworld",256,256,512);
+        ok(pixelsPatch.step()==1&&pixelsPatch.colors()[17+31*pixelsPatch.side()]==0xffc03060,"one-block detail retained at 512-block view");
+        ok(pixelsPatch.displayColor(17,31)==0xffc03060,"isolated known pixel survives unknown neighbours without blending");
+        ok(pixelsPatch.colors()[18+31*pixelsPatch.side()]==0&&(pixelsPatch.displayColor(18,31)>>>24)==255,"unknown grid is display-only, raw map stays unknown");
+        ok(pixelsPatch.displayColor(16,32)!=pixelsPatch.displayColor(18,31),"unknown area grid has visible pattern rather than black void");
+        ReplayMapCache reusable=new ReplayMapCache();var first=reusable.read(pixels,0,0,0);
+        ok(first==reusable.read(pixels,0,0,0),"unchanged tile reused without another decoder allocation");
+        var pixelFile=pixels.resolve("l0_0_0.bin");var stamp=Files.getLastModifiedTime(pixelFile);
+        c[17+31*256]=0xff30c060;Files.delete(pixelFile);
+        GpsTileCodec.write(pixelFile,new GpsTileData(0,0,0,c,h,q,new long[4]));
+        Files.setLastModifiedTime(pixelFile,java.nio.file.attribute.FileTime.fromMillis(stamp.toMillis()+1000));
+        ok(reusable.read(pixels,0,0,0)!=first&&reusable.read(pixels,0,0,0).colors()[17+31*256]==0xff30c060,"replaced cache file invalidates reusable decoded tile");
+        reusable.clear();ok(reusable.read(pixels,0,0,0)!=first,"decoded cache can be released");
         Thread.currentThread().interrupt();reject(()->load(game,"server",0,0),"cancelled load stops");Thread.interrupted();
         System.out.println("PASS: "+checks+" production tactical GPS/trails/version checks; game/GL NOT_RUN");
     }
@@ -131,7 +158,7 @@ def main():
     javac, java = home / "bin/javac.exe", home / "bin/java.exe"
     if not javac.exists():
         javac, java = shutil.which("javac"), shutil.which("java")
-    excluded = {"ReplayRecorder.java", "ReplayBodyCapture.java"}
+    excluded = {"ReplayRecorder.java", "ReplayBodyCapture.java", "ReplayAppearanceCapture.java"}
     with tempfile.TemporaryDirectory(prefix="observer-tactical-") as temp:
         work = Path(temp)
         probe = work / "TacticalProbe.java"

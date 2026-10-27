@@ -245,7 +245,7 @@ def main():
         (work / "ReplayChaseCheck.java").write_text(REPLAY_PROBE, encoding="utf-8")
         replay = JAVA / "client/observer/replay"
         production = [JAVA / "client/WeaponChaseRig.java", JAVA / "client/observer/ReplayChase.java"]
-        production += [p for p in replay.glob("*.java") if p.name not in {"ReplayRecorder.java", "ReplayBodyCapture.java"}]
+        production += [p for p in replay.glob("*.java") if p.name not in {"ReplayRecorder.java", "ReplayBodyCapture.java", "ReplayAppearanceCapture.java"}]
         production += [JAVA / "gps/GpsTileCodec.java", JAVA / "gps/GpsTileData.java"]
         classes = work / "classes"
         classes.mkdir()

@@ -10,6 +10,7 @@ JAVA_ROOT = ROOT / "src/main/java"
 PKG = JAVA_ROOT / "com/yourname/radaraddon/client/observer/replay"
 
 STUBS = {
+"net/minecraft/world/level/block/entity/BlockEntity.java": "package net.minecraft.world.level.block.entity;public class BlockEntity {}",
 "com/yourname/radaraddon/client/worldmap/WorldMapEngine.java": '''package com.yourname.radaraddon.client.worldmap; public class WorldMapEngine {public static String replayMapKey(net.minecraft.client.Minecraft mc){return "server_测试";}}''',
 "com/yourname/radaraddon/RadarAddonMod.java": '''package com.yourname.radaraddon; public class RadarAddonMod { public static final Log LOGGER=new Log(); public static class Log { public void warn(String s,Throwable t) {} } }''',
 "net/minecraft/world/phys/Vec3.java": '''package net.minecraft.world.phys;
@@ -20,14 +21,14 @@ public double dot(Vec3 p){return x*p.x+y*p.y+z*p.z;} public Vec3 cross(Vec3 p){r
 public class AABB { public final double minX,minY,minZ,maxX,maxY,maxZ; public AABB(double x,double y,double z,double a,double b,double c){minX=x;minY=y;minZ=z;maxX=a;maxY=b;maxZ=c;}
 public double getXsize(){return maxX-minX;}public double getYsize(){return maxY-minY;}public double getZsize(){return maxZ-minZ;}
 public Vec3 getCenter(){return new Vec3((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2);} }''',
-"net/minecraft/core/BlockPos.java": '''package net.minecraft.core; public class BlockPos { protected int x,y,z; public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}public static class MutableBlockPos extends BlockPos {public void set(int a,int b,int c){x=a;y=b;z=c;}} }''',
-"net/minecraft/world/level/block/state/BlockState.java": '''package net.minecraft.world.level.block.state; public class BlockState {public final boolean air;public BlockState(boolean a){air=a;}public boolean isAir(){return air;} }''',
+"net/minecraft/core/BlockPos.java": '''package net.minecraft.core; public class BlockPos { protected int x,y,z; public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}public BlockPos(){}public BlockPos(int a,int b,int c){x=a;y=b;z=c;}public int hashCode(){return java.util.Objects.hash(x,y,z);}public boolean equals(Object o){return o instanceof BlockPos p&&x==p.x&&y==p.y&&z==p.z;}public static class MutableBlockPos extends BlockPos {public void set(int a,int b,int c){x=a;y=b;z=c;}} }''',
+"net/minecraft/world/level/block/state/BlockState.java": '''package net.minecraft.world.level.block.state; public class BlockState {public final boolean air;public BlockState(boolean a){air=a;}public String id="minecraft:iron_block";public Object getBlock(){return id;}public boolean isAir(){return air;} }''',
 "net/minecraft/world/level/chunk/LevelChunk.java": '''package net.minecraft.world.level.chunk; import net.minecraft.core.BlockPos; import net.minecraft.world.level.block.state.BlockState;
-public class LevelChunk { public boolean air=true;private final BlockState empty=new BlockState(true),solid=new BlockState(false);public BlockState getBlockState(BlockPos p){return air?empty:solid;} }''',
-"net/minecraft/nbt/NbtUtils.java": '''package net.minecraft.nbt; import net.minecraft.world.level.block.state.BlockState; public class NbtUtils { public static String writeBlockState(BlockState b){return "{Name:\\"minecraft:iron_block\\"}".replace("\\\\", "");} }''',
-"net/minecraft/resources/ResourceLocation.java": '''package net.minecraft.resources; public record ResourceLocation(String text) {public String toString(){return text;}}''',
+public class LevelChunk { public boolean air=true;public final BlockState empty=new BlockState(true),solid=new BlockState(false);public final java.util.Map<BlockPos,net.minecraft.world.level.block.entity.BlockEntity> bes=new java.util.HashMap<>();public java.util.Map<BlockPos,net.minecraft.world.level.block.entity.BlockEntity> getBlockEntities(){return bes;}public BlockState getBlockState(BlockPos p){return air?empty:solid;} }''',
+"net/minecraft/nbt/NbtUtils.java": r'''package net.minecraft.nbt; import net.minecraft.world.level.block.state.BlockState; public class NbtUtils { public static String writeBlockState(BlockState b){return "{Name:\""+b.id+"\"}";} }''',
+"net/minecraft/resources/ResourceLocation.java": '''package net.minecraft.resources; public record ResourceLocation(String text) {public String toString(){return text;}public String getNamespace(){return text.split(":")[0];}public String getPath(){return text.split(":")[1];}}''',
 "net/minecraft/network/chat/Component.java": '''package net.minecraft.network.chat; public record Component(String text){public static Component literal(String text){return new Component(text);}}''',
-"net/minecraft/core/registries/BuiltInRegistries.java": '''package net.minecraft.core.registries; import net.minecraft.resources.ResourceLocation; public class BuiltInRegistries { public static final Registry ENTITY_TYPE=new Registry(); public static class Registry { public int lookups; public ResourceLocation getKey(Object t){lookups++;return new ResourceLocation(t instanceof String s?s:"test:missile");}}}''',
+"net/minecraft/core/registries/BuiltInRegistries.java": '''package net.minecraft.core.registries; import net.minecraft.resources.ResourceLocation; public class BuiltInRegistries { public static final Registry ENTITY_TYPE=new Registry(), BLOCK=new Registry(); public static class Registry { public int lookups; public ResourceLocation getKey(Object t){lookups++;return new ResourceLocation(t instanceof String s?s:"test:missile");}}}''',
 "net/minecraft/world/entity/Entity.java": '''package net.minecraft.world.entity; import java.util.UUID;import net.minecraft.world.phys.Vec3;public class Entity{ public Vec3 pos=new Vec3(1,80,3);public double xo=1,yo=80,zo=3;public boolean alive=true;public Object type=this;private final UUID id=UUID.randomUUID(); public boolean isAlive(){return alive;}public boolean isRemoved(){return false;}public Vec3 position(){return pos;}public double getX(){return pos.x;}public double getY(){return pos.y;}public double getZ(){return pos.z;}public void move(double x,double y,double z){xo=pos.x;yo=pos.y;zo=pos.z;pos=new Vec3(x,y,z);}public UUID getUUID(){return id;}public Object getType(){return type;} }''',
 "net/minecraft/world/entity/projectile/Projectile.java": '''package net.minecraft.world.entity.projectile; public class Projectile extends net.minecraft.world.entity.Entity {}''',
 "net/minecraft/client/multiplayer/ClientLevel.java": '''package net.minecraft.client.multiplayer;
@@ -67,11 +68,13 @@ public class RecorderProbe {
     static ClientLevel world(Path root,String name){mc.drain();mc.gameDirectory=root.resolve(name).toFile();VsPhysics.SHIPS.clear();return new ClientLevel();}
     static VsPhysics.Ship ship(AABB b){var s=new VsPhysics.Ship(7,b);VsPhysics.SHIPS.add(s);return s;}
     static ReplayClip finish()throws Exception{Path file=ReplayRecorder.stop().get(5,TimeUnit.SECONDS);mc.drain();return ReplayIO.read(file);}
+    public static class Painted extends net.minecraft.world.level.block.entity.BlockEntity { public Storage getMaterialItemStorage(){return new Storage();}public String saveWithFullMetadata(){throw new AssertionError("must not serialize inventory secret");} }
+    public static class Storage { public Map<String,net.minecraft.world.level.block.state.BlockState> getMaterialMap(){return Map.of("upper",new net.minecraft.world.level.block.state.BlockState(false),"lower",new net.minecraft.world.level.block.state.BlockState(false));} }
     public static void main(String[] args)throws Exception{
         Path root=Path.of(args[0]);
         ClientLevel w=world(root,"empty");ok(ReplayRecorder.start(w),"start empty");ReplayClip empty=finish();
         ok(empty.frames().isEmpty()&&empty.bodies().isEmpty(),"immediate stop saves honest empty clip");
-        ok(empty.version()==3&&empty.mapKey().equals("server_测试"),"new recorder writes v3 and keeps the GPS group metadata");
+        ok(empty.version()==4&&empty.mapKey().equals("server_测试"),"new recorder writes v4 and keeps the GPS group metadata");
         ok(empty.scopeNote().contains("Projectile")&&empty.scopeNote().contains("不含"),"persisted limited recording scope");
 
         w=world(root,"switch");ship(new AABB(28000000,10,28000000,28000002,12,28000002));
@@ -122,6 +125,28 @@ public class RecorderProbe {
         ok(anchored.bodies().get(0).blocks().get(0).state().contains("Name")&&!anchored.bodies().get(0).blocks().get(0).state().contains("Items"),"only block state persisted");
         ok(anchored.frames().get(0).projectiles().size()==1,"only visible Projectile instances recorded");
 
+        w=world(root,"copyfox-delayed");ship(new AABB(28000000,10,28000000,28000001,11,28000001));
+        w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";
+        ok(ReplayRecorder.start(w),"start copyfox recording");ReplayRecorder.captureTick(w,TARGET);w.time=1;ReplayRecorder.captureTick(w,TARGET);
+        w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000000,10,28000000),new Painted());w.time=2;ReplayRecorder.captureTick(w,TARGET);
+        ReplayClip painted=finish();ReplayBlock paintedCell=painted.bodies().get(0).blocks().get(0);
+        ok(paintedCell.materials().size()==2&&paintedCell.materials().containsKey("upper"),"real recorder retries delayed Copyfox BE and preserves named parts");
+        ok(painted.bodies().get(0).appearanceComplete(),"late materials close the appearance gap");
+        ok(!paintedCell.materials().toString().contains("secret"),"recorder never saves inventory or arbitrary BE NBT");
+        w=world(root,"copyfox-missing");ship(new AABB(28000000,10,28000000,28000001,11,28000001));w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";
+        ok(ReplayRecorder.start(w),"start missing paint");ReplayRecorder.captureTick(w,TARGET);w.time=1;ReplayRecorder.captureTick(w,TARGET);w.time=102;ReplayRecorder.captureTick(w,TARGET);
+        ReplayClip unpainted=finish();ok(!unpainted.bodies().get(0).appearanceComplete()&&unpainted.bodies().get(0).appearanceNote().contains("伪装材质未同步 1"),"missing paint is an explicit fallback after bounded retry");
+
+        w=world(root,"copyfox-replaced");ship(new AABB(28000000,10,28000000,28000001,11,28000001));w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";
+        ok(ReplayRecorder.start(w),"start replacement material race");ReplayRecorder.captureTick(w,TARGET);w.time=1;ReplayRecorder.captureTick(w,TARGET);
+        w.chunks.chunk.solid.id="copycats:copycat_byte";w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000000,10,28000000),new Painted());w.time=2;ReplayRecorder.captureTick(w,TARGET);
+        ReplayClip replaced=finish();ok(replaced.bodies().get(0).blocks().get(0).materials().isEmpty()&&!replaced.bodies().get(0).appearanceComplete(),"replacement block material never grafted to frozen original shell");
+        w=world(root,"material-fairness");ship(new AABB(28000000,10,28000000,28000008,11,28000008));VsPhysics.SHIPS.add(new VsPhysics.Ship(8,new AABB(28000010,10,28000000,28000011,11,28000001)));
+        w.chunks.chunk.air=false;w.chunks.chunk.solid.id="copyfoxies:copycat_slope";var pair=List.of(TARGET.get(0),new ObserverTarget(8,"第二架",100,80,200,1,1,1,2));
+        ok(ReplayRecorder.start(w),"start material retry fairness");ReplayRecorder.captureTick(w,pair);w.time=1;ReplayRecorder.captureTick(w,pair);
+        w.chunks.chunk.bes.put(new net.minecraft.core.BlockPos(28000010,10,28000000),new Painted());w.time=2;ReplayRecorder.captureTick(w,pair);
+        ReplayClip fair=finish();ok(!fair.bodies().get(0).appearanceComplete()&&!fair.bodies().get(1).blocks().get(0).materials().isEmpty(),"64 missing first-body materials do not starve second body's ready material");
+
         // v3: kind palette, shared UUIDs, velocity, disappearance events, and the per-item memory estimate (OBS-03 finding 4)
         w=world(root,"v3");ship(new AABB(28000000,10,28000000,28000002,12,28000002));
         List<Projectile> rounds=new ArrayList<>();
@@ -137,7 +162,7 @@ public class RecorderProbe {
         ok(ReplayRecorder.isRecording(),"200 rounds on screen for 10 s stay far below the 96 MiB budget (the old 800 B/shot estimate stopped such a clip after about 2 minutes)");
         ok(ReplayRecorder.estimatedBytes()<8L*1024*1024,"estimate for 100 samples x 200 rounds stays under 8 MiB: "+ReplayRecorder.estimatedBytes());
         ReplayClip v3=finish();
-        ok(v3.version()==3&&v3.frames().size()==101,"v3 clip saved");
+        ok(v3.version()==4&&v3.frames().size()==101,"v4 clip retains the v3 munition fields");
         ReplayProjectile a=v3.frames().get(0).projectiles().get(0),b=v3.frames().get(1).projectiles().get(0);
         ok(a.kind()==b.kind()&&a.id()==b.id(),"decoded frames share one kind String and one UUID per munition");
         ok(a.velocity().equals(new ReplayVec3(40,0,0))&&b.velocity().equals(new ReplayVec3(60,0,0)),"velocity is the client tick motion in blocks/s");
@@ -167,7 +192,7 @@ def main():
         probe.write_text(PROBE, encoding="utf-8")
         classes = work / "classes"
         classes.mkdir()
-        names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayVanish", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO", "ReplayBodyCapture", "ReplayRecorder"]
+        names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayVanish", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO", "ReplayBodyCapture", "ReplayAppearanceCapture", "ReplayRecorder"]
         production = [PKG / (n + ".java") for n in names]
         production.append(JAVA_ROOT / "com/yourname/radaraddon/observer/ObserverTarget.java")
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, files + production + [probe])], check=True)

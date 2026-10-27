@@ -103,6 +103,25 @@ public final class ReplayProbe {
         rejects(()->ReplayIO.validate(new ReplayClip(1,"minecraft:overworld",1,"",manyBodies,List.of())),"body count cap");
         rejects(()->ReplayIO.validate(new ReplayClip(1,"bad dimension",1,"",List.of(),List.of())),"bad dimension syntax");
         rejects(()->ReplayIO.validate(new ReplayClip(1,"test:world",1,"x".repeat(1025),List.of(),List.of())),"long metadata");
+        Map<String,String> paints=new LinkedHashMap<>(); paints.put("top", "{Name:\"minecraft:oak_log\",Properties:{axis:\"x\"}}"); paints.put("bottom", "{Name:\"minecraft:red_concrete\"}");
+        ReplayBlock painted=new ReplayBlock(0,0,0,"{Name:\"copyfoxies:copycat_slope\"}",paints);
+        paints.clear();ok(painted.materials().size()==2,"material snapshot copied immutably");
+        ReplayBody paintedBody=new ReplayBody(7,"paint",2,2,2,2,v(0,0,0),List.of(painted),true,"");
+        ReplayClip v4=new ReplayClip(4,"minecraft:overworld",1,"",List.of(paintedBody),List.of());
+        Path paintFile=dir.resolve("paint-v4.rarpl");ReplayIO.write(paintFile,v4);ok(v4.equals(ReplayIO.read(paintFile)),"v4 material state properties and part names roundtrip");
+        rejects(()->ReplayIO.validate(new ReplayClip(3,"minecraft:overworld",1,"",List.of(paintedBody),List.of())),"v3 cannot silently discard visual materials");
+        Map<String,String> hugeMaterials=new HashMap<>();for(int i=0;i<33;i++)hugeMaterials.put("part"+i,"state");
+        for(Map<String,String> invalidMaterials:List.of(hugeMaterials,Map.of("bad key","state"),Map.of("x".repeat(65),"state"),Map.of("part","x".repeat(1025)),Map.of("part",""))) {
+            var invalidBody=new ReplayBody(7,"paint",2,2,2,2,v(0,0,0),List.of(new ReplayBlock(0,0,0,"s",invalidMaterials)),true,"");
+            rejects(()->ReplayIO.validate(new ReplayClip(4,"minecraft:overworld",1,"",List.of(invalidBody),List.of())),"bounded material map rejects "+invalidMaterials.size());
+        }
+        byte[] paintBytes=unpack(paintFile);Path truncatedPaint=dir.resolve("truncated-paint.rarpl");pack(truncatedPaint,Arrays.copyOf(paintBytes,paintBytes.length-7));rejects(()->ReplayIO.read(truncatedPaint),"truncated material recording");
+        // Locate the material count directly after the first cell state, then prove the reader caps before allocation.
+        var parsed=new DataInputStream(new ByteArrayInputStream(paintBytes));parsed.readInt();parsed.readInt();
+        for(int i=0;i<1;i++)parsed.skipNBytes(parsed.readInt());parsed.readLong();
+        for(int i=0;i<3;i++)parsed.skipNBytes(parsed.readInt());parsed.readInt();parsed.readInt();parsed.readInt();parsed.readLong();parsed.skipNBytes(parsed.readInt());
+        parsed.skipNBytes(24+4+24+1);parsed.skipNBytes(parsed.readInt());parsed.readInt();parsed.skipNBytes(12);parsed.skipNBytes(parsed.readInt());
+        int materialCountAt=paintBytes.length-parsed.available();byte[] badCount=paintBytes.clone();intAt(badCount,materialCountAt,33);Path badMaterials=dir.resolve("bad-material-count.rarpl");pack(badMaterials,badCount);rejects(()->ReplayIO.read(badMaterials),"reader rejects 33 materials before allocating");
         System.out.println("PASS: " + checks + " replay codec/seek/bounds/atomic IO checks (production Java; game capture/render NOT_RUN)");
     }
 }

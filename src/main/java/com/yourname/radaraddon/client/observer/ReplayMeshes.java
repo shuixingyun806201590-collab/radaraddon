@@ -7,14 +7,11 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.observer.replay.ReplayBlock;
 import com.yourname.radaraddon.client.observer.replay.ReplayBody;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
@@ -46,7 +43,7 @@ public final class ReplayMeshes implements AutoCloseable {
     private final Map<String, BlockState> palette = new HashMap<>();
     private final PoseStack bakePose = new PoseStack();
     private ReplayBody building;
-    private int cursor, skipped, generation = resourceGeneration;
+    private int cursor, skipped, approximated, generation = resourceGeneration;
     private long bytes;
     private long vertices;
     private long focusId=Long.MIN_VALUE;
@@ -83,7 +80,7 @@ public final class ReplayMeshes implements AutoCloseable {
         LIVE.add(this);
         if (body == null || cache.containsKey(body.id())) return;
         if (building == null || building.id() != body.id()) {
-            cancelBuild(); building = body; cursor = skipped = 0; vertices = 0;
+            cancelBuild(); building = body; cursor = skipped = approximated = 0; vertices = 0;
         }
         long deadline = System.nanoTime() + 3_000_000;
         int count = 0;
@@ -112,13 +109,12 @@ public final class ReplayMeshes implements AutoCloseable {
                     if(palette.size()>=4096)palette.clear();
                     palette.put(cell.state(), state);
                 }
-                // Dynamic block-entity renderers require a live world and are deliberately not invented.
-                if (state.isAir() || state.getRenderShape() != RenderShape.MODEL) skipped++;
+                if (!ReplayAppearanceRenderer.renderable(state)) skipped++;
                 else {
                     long before=vertices;
-                    Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
-                            state, bakePose, source, 0xF000F0, OverlayTexture.NO_OVERLAY);
+                    boolean approximate = ReplayAppearanceRenderer.render(state, cell, bakePose, source, palette);
                     if(vertices==before)skipped++;
+                    else if (approximate) approximated++;
                 }
             } catch (ReplayMeshesBudget limit) {
                 skipped+=Math.max(1,body.blocks().size()-cursor+1);cursor=body.blocks().size();
@@ -173,7 +169,7 @@ public final class ReplayMeshes implements AutoCloseable {
             if(bytes+builtBytes>GPU_BUDGET) {
                 for(ReplayMeshesPart part:parts)part.close();parts.clear();builtBytes=0;skipped++;
             }
-            cache.put(building.id(), new ReplayMeshesBody(java.util.List.copyOf(parts), skipped, builtBytes));
+            cache.put(building.id(), new ReplayMeshesBody(java.util.List.copyOf(parts), skipped, builtBytes, approximated));
             bytes += builtBytes; building = null; written.clear();consumers.clear();
         } catch (RuntimeException failure) {
             for (ReplayMeshesPart part : parts) part.close();
@@ -189,8 +185,12 @@ public final class ReplayMeshes implements AutoCloseable {
     }
     public String note(long id) {
         ReplayMeshesBody body = cache.get(id);
-        if (body != null) return body.skipped() == 0 ? "" : body.parts().isEmpty()
-                ? "模型/内存限制：仅显示轮廓" : "部分外观无法重建（" + body.skipped() + "）";
+        if (body != null) {
+            String missing = body.skipped() == 0 ? "" : body.parts().isEmpty()
+                    ? "模型/内存限制：仅显示轮廓" : "部分外观无法重建（" + body.skipped() + "）";
+            return body.approximate() == 0 ? missing : missing + (missing.isEmpty() ? "" : "；")
+                    + "伪装材质缺失或模组未安装：" + body.approximate() + "格使用默认外形";
+        }
         if (building != null && building.id() == id) return "正在准备外观 " + cursor + "/" + building.blocks().size();
         return "外观未加载；轮廓仅表示尺寸";
     }
