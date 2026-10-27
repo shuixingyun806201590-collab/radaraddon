@@ -48,21 +48,36 @@ public record EmalsTrackGeom(BlockPos start, Direction facing, int length) {
 		return d.getY() == 0 && side == 0 && along >= 0 && along < length;
 	}
 
-	/** 控制台贴着的轨道：六个邻格里找第一段，向后走到起点、向前数到末端；没有返回 null。 */
+	/** 从起点段向前数到末端；{@code start} 不是轨道返回 null。 */
 	@Nullable
-	public static EmalsTrackGeom scan(BlockGetter level, BlockPos controller) {
+	public static EmalsTrackGeom fromStart(BlockGetter level, BlockPos start) {
+		BlockState s = level.getBlockState(start);
+		if (!(s.getBlock() instanceof EmalsTrackBlock)) return null;
+		Direction facing = s.getValue(EmalsTrackBlock.FACING);
+		int n = 1;
+		while (n < SCAN_LIMIT && EmalsTrackBlock.sameTrack(level.getBlockState(start.relative(facing, n)), facing)) n++;
+		return new EmalsTrackGeom(start.immutable(), facing, n);
+	}
+
+	/** 轨道任一段 → 它的起点段（沿 FACING 反方向走到头）；不是轨道返回 null。 */
+	@Nullable
+	public static BlockPos startOf(BlockGetter level, BlockPos any) {
+		BlockState s = level.getBlockState(any);
+		if (!(s.getBlock() instanceof EmalsTrackBlock)) return null;
+		Direction facing = s.getValue(EmalsTrackBlock.FACING);
+		BlockPos start = any;
+		for (int i = 0; i < SCAN_LIMIT && EmalsTrackBlock.sameTrack(level.getBlockState(start.relative(facing.getOpposite())), facing); i++) {
+			start = start.relative(facing.getOpposite());
+		}
+		return start.immutable();
+	}
+
+	/** 控制台没绑定时：六个邻格里第一段轨道的起点段；没有返回 null。 */
+	@Nullable
+	public static BlockPos adjacentStart(BlockGetter level, BlockPos controller) {
 		for (Direction d : Direction.values()) {
-			BlockPos p = controller.relative(d);
-			BlockState s = level.getBlockState(p);
-			if (!(s.getBlock() instanceof EmalsTrackBlock)) continue;
-			Direction facing = s.getValue(EmalsTrackBlock.FACING);
-			BlockPos start = p;
-			for (int i = 0; i < SCAN_LIMIT && EmalsTrackBlock.sameTrack(level.getBlockState(start.relative(facing.getOpposite())), facing); i++) {
-				start = start.relative(facing.getOpposite());
-			}
-			int n = 1;
-			while (n < SCAN_LIMIT && EmalsTrackBlock.sameTrack(level.getBlockState(start.relative(facing, n)), facing)) n++;
-			return new EmalsTrackGeom(start.immutable(), facing, n);
+			BlockPos p = startOf(level, controller.relative(d));
+			if (p != null) return p;
 		}
 		return null;
 	}

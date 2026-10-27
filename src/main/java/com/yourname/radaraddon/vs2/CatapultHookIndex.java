@@ -11,7 +11,7 @@ import net.minecraft.world.level.Level;
  * EM-1 P2：按"脚下是哪块甲板"分组的可挂钩前起落架（主线程专用，顶层类）。
  * <p>
  * 前起落架站在船上时键 = 甲板船 id（全局唯一）；站在世界地面上时键 = {@link #worldKey}（按维度，负数）。
- * 控制台只查自己那块甲板的候选，不扫全世界的船。2 tick 没续登记的候选视为离开。
+ * 弹射器本体只查自己那块甲板的候选，不扫全世界的船。2 tick 没续登记的候选视为离开。
  */
 public final class CatapultHookIndex {
 	private static final long FRESH_TICKS = 2;

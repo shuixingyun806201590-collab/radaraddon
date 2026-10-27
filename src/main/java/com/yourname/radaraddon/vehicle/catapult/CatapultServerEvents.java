@@ -7,7 +7,7 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** 关服清掉 EM-1 的静态表：挂钩索引、飞机关联、甲板快照 / 反作用力（不跨存档残留 inducer 引用、不撞船 id）。顶层类。 */
+/** 关服清掉 EM-1 的静态表：挂钩索引、飞机关联、甲板快照 / 反作用力、控制台绑定模式（不跨存档残留 inducer 引用、不撞船 id）。顶层类。 */
 @Mod.EventBusSubscriber(modid = com.yourname.radaraddon.RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CatapultServerEvents {
 	private CatapultServerEvents() {}
@@ -17,5 +17,6 @@ public final class CatapultServerEvents {
 		CatapultHookIndex.clear();
 		CatapultLinks.clear();
 		DeckRegistry.clear();
+		EmalsBindMode.clear();
 	}
 }

@@ -4,7 +4,8 @@
 复用 `test_deck_wheel_sim.py` 的两体模型（甲板船运动、起落架相对甲板、反作用力），外加：
 - 弹射器状态机：挂钩 → 牵制杆 → 张紧 → 闭环恒拖曳力 → 行程末端脱钩 → 梭车制动回位；
 - 预检：储能 / 过载 / 推力不够就拒绝（不做冷弹射）；中止：偏出 / 前轮离甲板 / 甲板丢失。
-场景：20 / 30 / 45 t、末速 60–67 m/s、行程 37–87 m；航母 15 m/s + 纵摇 ±2°；牵制杆额定内 / 超额；三类拒绝；提前离地中止；梭车回位。
+场景：20 / 30 / 45 t、末速 60–67 m/s、行程 37–87 m；航母 15 m/s + 纵摇 ±2°；牵制杆额定内 / 超额；三类拒绝；提前离地中止；梭车回位；
+HUD / 控制台请求位（挂钩 / 弹射 / 脱钩 / 换档）。
 用法：python tools/ai/test_emals_sim.py [--verbose] [--jdk PATH] [--dump art/emals/preview/replays.json]
 """
 import argparse
@@ -103,7 +104,7 @@ public class EmalsSimProbe extends DeckSimProbe {
   for (int i = 0; i < 60; i++) { p.tick(); p.sample(-1.0 + i * DT); }
   double yaw0 = yawRelDeg(p);
   p.brake = 0;
-  CatapultPreflight pre = p.cat.fire(vEnd, CatapultTuning.MAX_STORES * CatapultTuning.STORE_J);
+  CatapultPreflight pre = p.cat.fire(vEnd);
   double maxYaw = 0, t = 0;
   while (t < 8 && p.cat.phase() != CatapultPhase.RETRACT && p.cat.phase() != CatapultPhase.READY) {
    p.tick(); t += DT;
@@ -180,20 +181,23 @@ public class EmalsSimProbe extends DeckSimProbe {
   }
   // 预检拒绝
   {
-   CatapultPreflight a = CatapultPreflight.check(45000, 0, 80, 37, 4 * CatapultTuning.STORE_J);
+   CatapultPreflight a = CatapultPreflight.check(45000, 0, 80, 37);
    out("refuseAccel", "refused", !a.ok() && "ACCEL".equals(a.reason()) ? 1 : 0);
    out("refuseAccel", "feasible", a.feasibleSpeed());
-   CatapultPreflight e = CatapultPreflight.check(30000, 0, 60, 57, 30e6);
-   out("refuseEnergy", "refused", !e.ok() && "ENERGY".equals(e.reason()) ? 1 : 0);
-   out("refuseEnergy", "feasible", e.feasibleSpeed());
-   out("refuseEnergy", "feasibleCheck", Math.abs(0.5 * 30000 * e.feasibleSpeed() * e.feasibleSpeed() / CatapultTuning.EFFICIENCY - 30e6) / 30e6);
-   CatapultPreflight f = CatapultPreflight.check(80000, 0, 50, 27, 4 * CatapultTuning.STORE_J);
+   // 可行末速正好是过载 / 推力上限在这段行程里能给的：v² = 2·a上限·行程
+   double aMax = Math.min(CatapultTuning.MAX_ACCEL_G * CatapultTuning.G, CatapultTuning.FORCE_MARGIN * CatapultTuning.MAX_FORCE / 45000);
+   out("refuseAccel", "feasibleCheck", Math.abs(a.feasibleSpeed() * a.feasibleSpeed() - 2 * aMax * 37) / (2 * aMax * 37));
+   CatapultPreflight sh = CatapultPreflight.check(20000, 0, 60, 4);
+   out("refuseShort", "refused", !sh.ok() && "STROKE".equals(sh.reason()) ? 1 : 0);
+   CatapultPreflight ok = CatapultPreflight.check(30000, 0, 60, 57);
+   out("energy", "formula", ok.ok() ? Math.abs(ok.requiredJ() - 0.5 * 30000 * 60 * 60 / CatapultTuning.EFFICIENCY) / ok.requiredJ() : 1);
+   CatapultPreflight f = CatapultPreflight.check(80000, 0, 50, 27);
    out("refuseForce", "refused", !f.ok() && "FORCE".equals(f.reason()) ? 1 : 0);
    // 拒绝时状态不变（仍挂着，没有推力）
    EmalsSimProbe p = setup(30000, 60, 0, 0);
    p.cat.tryHook(p.state(), p.deck(), p.hook);
-   CatapultPreflight r = p.cat.fire(60, 30e6);
-   out("refuseEnergy", "stillHooked", !r.ok() && p.cat.phase() == CatapultPhase.HOOKED ? 1 : 0);
+   CatapultPreflight r = p.cat.fire(80);   // 57 m 行程到 80 m/s 要 5.7 g
+   out("refuseAccel", "stillHooked", !r.ok() && "ACCEL".equals(r.reason()) && p.cat.phase() == CatapultPhase.HOOKED ? 1 : 0);
   }
   // 提前离地 → 中止，之后不再有推力
   {
@@ -201,7 +205,7 @@ public class EmalsSimProbe extends DeckSimProbe {
    p.cat.tryHook(p.state(), p.deck(), p.hook);
    p.vRef = 25; p.liftAtRef = 4.0;   // 升力远超机重 + 弹射杆下压：整机被抬离甲板
    p.brake = 0;
-   p.cat.fire(60, 4 * CatapultTuning.STORE_J);
+   p.cat.fire(60);
    p.run(5.0);
    out("abortAir", "aborted", p.events.contains("ABORT_AIRBORNE") ? 1 : 0);
    out("abortAir", "forceAfter", p.forceAfterAbort ? 1 : 0);
@@ -211,7 +215,7 @@ public class EmalsSimProbe extends DeckSimProbe {
    CatapultShot c = new CatapultShot(new WheelVec(0, DECK_Y, 40), new WheelVec(0, 0, -1), WheelVec.UP, 57);
    EmalsSimProbe p = setup(20000, 60, 0, 0);
    c.tryHook(p.state(), p.deck(), p.hook);
-   c.fire(55, 4 * CatapultTuning.STORE_J);
+   c.fire(55);
    for (int i = 0; i < 30; i++) c.step(p.state(), p.deck(), true, DT);
    CatapultOutput o = c.step(p.state(), null, true, DT);
    out("abortDeck", "aborted", "ABORT_DECK".equals(o.event()) && o.force().length() == 0 ? 1 : 0);
@@ -228,7 +232,7 @@ public class EmalsSimProbe extends DeckSimProbe {
    out("link", "hooked", hooked && o1 != null && l.aircraftId() == 11 && l.noseKey() == 22 ? 1 : 0);
    out("link", "staleUnhook", stillHooked && l.phase() == CatapultPhase.READY && "UNHOOK_STALE".equals(l.pollEvent()) ? 1 : 0);
    l.tryHook(11, 22, p.state(), p.deck(), p.hook, 800_000_000L);
-   CatapultPreflight pre = l.fire(55, 4 * CatapultTuning.STORE_J);
+   CatapultPreflight pre = l.fire(55);
    for (int i = 0; i < 40; i++) l.stepPhysics(p.state(), p.deck(), true, DT, 800_000_000L + i * 16_000_000L);
    CatapultPhase before = l.phase();
    l.abort();
@@ -236,6 +240,17 @@ public class EmalsSimProbe extends DeckSimProbe {
    out("link", "abort", pre.ok() && before == CatapultPhase.STROKE && aborted && l.stepPhysics(p.state(), p.deck(), true, DT, 2_000_000_000L) == null ? 1 : 0);
    l.requestFire();
    out("link", "fireReq", l.consumeFireRequest() && !l.consumeFireRequest() ? 1 : 0);
+   // HUD / 控制台的其它请求位：挂钩（指定飞机 / 任意）、脱钩、换档累加，取一次就清
+   l.requestHook(11);
+   boolean hk = l.consumeHookRequest() == 11 && l.consumeHookRequest() == -1;
+   l.requestHook(0);
+   hk &= l.consumeHookRequest() == 0;
+   l.requestUnhook();
+   boolean uh = l.consumeUnhookRequest() && !l.consumeUnhookRequest();
+   l.requestSpeedStep(1); l.requestSpeedStep(1); l.requestSpeedStep(-1);
+   boolean sp = l.consumeSpeedSteps() == 1 && l.consumeSpeedSteps() == 0;
+   l.setEndSpeed(70);
+   out("link", "requests", hk && uh && sp && l.endSpeed() == 70 ? 1 : 0);
    // 回位：主线程推进梭车，回到 READY
    for (int i = 0; i < 400 && l.phase() != CatapultPhase.READY; i++) l.stepMain(0.05, 3_000_000_000L, 0.5);
    out("link", "retract", l.phase() == CatapultPhase.READY ? 1 : 0);
@@ -285,9 +300,10 @@ GATES += [
     ("holdSlip", "slip", ">=", 1, "牵制杆：推力 1.6 倍机重（超额定 1.5）→ 提前脱开并报出"),
     ("refuseAccel", "refused", ">=", 1, "预检：45 t 在 37 m 行程要到 80 m/s（> 5 g）→ 拒绝"),
     ("refuseAccel", "feasible", "range", (40, 70), "拒绝时给出可行末速"),
-    ("refuseEnergy", "refused", ">=", 1, "预检：储能 30 MJ 不够 30 t 到 60 m/s → 拒绝（不冷弹射）"),
-    ("refuseEnergy", "feasibleCheck", "<=", 1e-9, "储能不足时的可行末速正好用完储能（½mv²/η = E）"),
-    ("refuseEnergy", "stillHooked", ">=", 1, "拒绝时状态不变：仍挂着、没有推力"),
+    ("refuseAccel", "feasibleCheck", "<=", 1e-9, "拒绝时的可行末速正好是过载 / 推力上限在这段行程里能给的（v² = 2·a上限·行程）"),
+    ("refuseAccel", "stillHooked", ">=", 1, "拒绝时状态不变：仍挂着、没有推力（不冷弹射）"),
+    ("refuseShort", "refused", ">=", 1, "预检：轨道太短（行程 4 m）→ 拒绝"),
+    ("energy", "formula", "<=", 1e-9, "用电记录：½mv²/η（R1 去掉储能方块后电源不设上限，只记录）"),
     ("refuseForce", "refused", ">=", 1, "预检：80 t 要 1.9 MN 以上（超推力余量）→ 拒绝"),
     ("abortAir", "aborted", ">=", 1, "行程中前轮离甲板 > 0.15 s → 中止"),
     ("abortAir", "forceAfter", "<=", 0, "中止后不再施力"),
@@ -297,6 +313,7 @@ GATES += [
     ("link", "staleUnhook", ">=", 1, "跨线程外壳：物理线程停 0.5 s 以上 → 脱钩并报 UNHOOK_STALE"),
     ("link", "abort", ">=", 1, "跨线程外壳：行程中 abort → ABORT_DECK、之后物理线程不再出力"),
     ("link", "fireReq", ">=", 1, "跨线程外壳：HUD 发令请求取一次就清"),
+    ("link", "requests", ">=", 1, "跨线程外壳：HUD / 控制台挂钩（指定 / 任意）、脱钩、换档请求取一次就清，末速设定可读"),
     ("link", "retract", ">=", 1, "跨线程外壳：中止后主线程推进梭车回到 READY"),
 ]
 

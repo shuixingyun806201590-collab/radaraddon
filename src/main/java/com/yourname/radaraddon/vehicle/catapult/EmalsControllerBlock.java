@@ -23,12 +23,15 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 /**
  * 电磁弹射控制台（EM-1 P2 新 ID {@code emals_controller}）。顶层类。
  * <p>
- * 贴着任一弹射轨道段；储能飞轮贴着它（或贴着已接上的飞轮）。红石上升沿 = 发令（飞行员也可在机载雷达 HUD 按弹射键）。
- * 空手右键 = 循环末速档位；空手潜行右键 = 脱钩（取消）。护目镜看储能、预检、上次弹射数据。
+ * 弹射器的遥控面板：右键打开界面（挂钩 / 弹射 / 脱钩 / 末速 / 绑定轨道）；红石上升沿 = 弹射。
+ * 绑定母舰上已组装的弹射轨道：界面点"绑定轨道"，再空手右键那条轨道的任一段；没绑定时用贴着的轨道。
+ * 飞行员也能在机载雷达 HUD 上直接操作同一台弹射器。护目镜看绑定、状态、预检、上次弹射数据。
  */
 public class EmalsControllerBlock extends Block implements IBE<EmalsControllerBlockEntity> {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -64,22 +67,16 @@ public class EmalsControllerBlock extends Block implements IBE<EmalsControllerBl
 		boolean powered = level.hasNeighborSignal(pos);
 		if (powered == state.getValue(POWERED)) return;
 		level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
-		if (powered) withBlockEntityDo(level, pos, EmalsControllerBlockEntity::requestFire);  // 上升沿发令
+		if (powered) withBlockEntityDo(level, pos, EmalsControllerBlockEntity::redstoneFire);  // 上升沿弹射
 	}
 
 	@Override
 	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
 			BlockHitResult hit) {
-		if (!player.getItemInHand(hand).isEmpty()) return InteractionResult.PASS;
-		if (level.isClientSide) return InteractionResult.SUCCESS;
-		return onBlockEntityUse(level, pos, be -> {
-			if (player.isShiftKeyDown()) {
-				be.cancel(player);
-			} else {
-				be.cycleSpeed(player);
-			}
-			return InteractionResult.SUCCESS;
-		});
+		if (level.isClientSide) {
+			DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.yourname.radaraddon.client.EmalsClientHooks.openConsole(pos));
+		}
+		return InteractionResult.sidedSuccess(level.isClientSide);
 	}
 
 	@Override

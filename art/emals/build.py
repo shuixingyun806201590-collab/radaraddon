@@ -1,5 +1,5 @@
-"""电磁弹射器（EM-1 P2）美术资源生成：一份几何 → Java 方块模型（轨道起点 / 中段 / 末端、控制台、储能飞轮）、
-两个 partial（梭车、飞轮转子）、物品模型、方块状态、掉落表、贴图、校验报告、3D 演示网页。确定性输出（同输入同字节）。
+"""电磁弹射器（EM-1）美术资源生成：一份几何 → Java 方块模型（轨道起点 / 中段 / 末端、控制台）、
+梭车 partial、物品模型、方块状态、掉落表、贴图、校验报告、3D 演示网页。（R1 用户去掉了储能飞轮方块。）确定性输出（同输入同字节）。
 
 用法（仓库根目录）：
   python art/emals/build.py            # 生成 art/emals/ 下全部资产 + 演示，并复制游戏资源到 src/main/resources
@@ -35,8 +35,6 @@ SLOT_X0, SLOT_X1, SLOT_FLOOR = 6.0, 10.0, 12.0       # 甲板槽：宽 4 px（0.
 RAIL_W = 0.75                                        # 槽底两侧导轨
 SHUTTLE_Z0, SHUTTLE_Z1 = 3.0, 13.0                   # 梭车车体长 10 px，中心在方块中心（渲染按梭车中心放）
 JAW_X0, JAW_X1 = 5.5, 6.75                           # 梭车后部夹爪（左；右侧镜像）：接弹射杆挂头
-ROTOR_R, ROTOR_Z0, ROTOR_Z1 = 6.25, 5.5, 10.5        # 飞轮转子
-CAGE_IN = 2.25                                       # 防护笼立柱内角（离方块边）
 SHUTTLE_REACH_M = 0.70                               # 梭车中心在前轮轮轴前多少 m（CatapultTuning.SHUTTLE_REACH）
 
 
@@ -114,32 +112,6 @@ def controller():
     return m
 
 
-def storage(with_rotor=False):
-    """储能飞轮（轴沿 Z）：两端方形端板 + 八角轴承座 + 四角黄色防护笼；中间露出转子（partial，渲染器转）。"""
-    m = Model("emals_storage")
-    for z0, z1 in ((0, 2.5), (13.5, 16)):
-        inner = "south" if z0 == 0 else "north"
-        m.box([0.5, 0.5, z0], [15.5, 15.5, z1], m_all("endplate", **{inner: "housing"}), part="endplate")
-    for z0, z1 in ((2.5, 4.5), (11.5, 13.5)):
-        m.octagon("z", (8, 8), 3.5, z0, z1, m_all("housing"), part="bearing")
-    for cx in (0.75, 16 - CAGE_IN):
-        for cy in (0.75, 16 - CAGE_IN):
-            m.box([cx, cy, 2.5], [cx + 1.5, cy + 1.5, 13.5], m_all("cage", north=None, south=None), part="cage")
-    if with_rotor:
-        for e in rotor().els:
-            m.els.append(e)
-    return m
-
-
-def rotor():
-    """转子（partial，轴沿 Z，绕方块中心转）：盘 R 6.25、厚 5 px，端面 8 扇区铜 / 钢交替，外缘永磁体；轮毂贯通到轴承座。"""
-    m = Model("emals_rotor")
-    m.octagon("z", (8, 8), ROTOR_R, ROTOR_Z0, ROTOR_Z1, m_all("rotor_rim", north="rotor", south="rotor"), part="disk")
-    m.octagon("z", (8, 8), 2.5, 4.5, ROTOR_Z0, m_all("hub"), part="hub")
-    m.octagon("z", (8, 8), 2.5, ROTOR_Z1, 11.5, m_all("hub"), part="hub")
-    return m
-
-
 def shuttle():
     """梭车（partial，朝北；y 0 = 甲板顶面，车体中心在方块中心）：槽里的车架 + 颈 + 甲板上的牵引头 + 后部夹爪（夹住弹射杆挂头）。"""
     m = Model("emals_shuttle")
@@ -156,7 +128,7 @@ def shuttle():
 
 def all_models():
     return {"emals_track_start": track("start"), "emals_track_mid": track("mid"), "emals_track_end": track("end"),
-            "emals_controller": controller(), "emals_storage": storage(), "emals_rotor": rotor(), "emals_shuttle": shuttle()}
+            "emals_controller": controller(), "emals_shuttle": shuttle()}
 
 
 # ---------------- 导出 ----------------
@@ -223,10 +195,7 @@ def blockstates():
             if y:
                 v["y"] = y
             ctrl["variants"][f"facing={f},powered={pw}"] = v
-    store = {"variants": {"axis=z": {"model": "radaraddon:block/emals_storage"},
-                          "axis=x": {"model": "radaraddon:block/emals_storage", "y": 90},
-                          "axis=y": {"model": "radaraddon:block/emals_storage", "x": 90}}}
-    return {"emals_track": track, "emals_controller": ctrl, "emals_storage": store}
+    return {"emals_track": track, "emals_controller": ctrl}
 
 
 def loot(block):
@@ -258,7 +227,7 @@ def validate(models, img):
                     if not (0 <= u0 <= u1 <= 16 and 0 <= v0 <= v1 <= 16):
                         errs.append(f"{name}: uv outside tile")
         stats[name] = {"elements": len(mdl.els)}
-    full = ("emals_track_start", "emals_track_mid", "emals_track_end", "emals_controller", "emals_storage")
+    full = ("emals_track_start", "emals_track_mid", "emals_track_end", "emals_controller")
     for name in full:
         for el in models[name].els:
             if el["rot"] is None and (min(el["from"]) < 0 or max(el["to"]) > 16):
@@ -283,16 +252,7 @@ def validate(models, img):
     jaw = sh["jaw"]
     if not (jaw["from"][2] <= tip_z <= jaw["to"][2]):
         errs.append(f"launch-bar tip z {tip_z:.2f} px not inside shuttle jaws {jaw['from'][2]}..{jaw['to'][2]}")
-    # 飞轮：转子八角外接圆在防护笼立柱内角之内、轴向在两轴承座之间
-    vert = ROTOR_R / math.cos(math.pi / 8)
-    if vert >= math.hypot(8 - CAGE_IN, 8 - CAGE_IN):
-        errs.append("rotor sweeps into the cage posts")
-    if not (4.5 <= ROTOR_Z0 < ROTOR_Z1 <= 11.5):
-        errs.append("rotor overlaps the bearing housings")
-    if 8 + vert > 15.5:
-        errs.append("rotor sticks out of the end plates' footprint")
-    stats["checks"] = {"rotorVertexPx": r4(vert), "cagePostPx": r4(math.hypot(8 - CAGE_IN, 8 - CAGE_IN)),
-                       "launchBarPads": [r4(pad_lo), r4(pad_hi)], "jaws": [JAW_X0, JAW_X1], "barTipZ": r4(tip_z)}
+    stats["checks"] = {"launchBarPads": [r4(pad_lo), r4(pad_hi)], "jaws": [JAW_X0, JAW_X1], "barTipZ": r4(tip_z)}
     return errs, stats
 
 
@@ -305,7 +265,7 @@ def preview_payload(models, png_b64, replays):
             "models": {}, "nose": {"bones": nose.bones, "cubes": lg_cubes, "lbDeploy": LG.LB_DEPLOY,
                                    "hubY": LG.hub_y("nose"), "radius": LG.KINDS["nose"]["radius"], "sag": LG.KINDS["nose"]["sag"],
                                    "travel": LG.KINDS["nose"]["travel"]},
-            "consts": {"slot": [SLOT_X0, SLOT_X1, SLOT_FLOOR], "rotorZ": [ROTOR_Z0, ROTOR_Z1], "reach": SHUTTLE_REACH_M}}
+            "consts": {"slot": [SLOT_X0, SLOT_X1, SLOT_FLOOR], "reach": SHUTTLE_REACH_M}}
     k = LG.KINDS["nose"]
     data["nose"]["link"] = {"d0": LG.link_top_y("nose") - (LG.hub_y("nose") + LG.LINK_ABOVE_HUB), "len": k["link_len"],
                             "side": k["link_side"], "door": k["door_dir"] * math.radians(k["door_deg"])}
@@ -333,7 +293,6 @@ def outputs():
         put_json(f"assets/radaraddon/models/block/{name}.json", to_json_model(mdl))
     put_json("assets/radaraddon/models/item/emals_track.json", {"parent": "radaraddon:block/emals_track_start"})
     put_json("assets/radaraddon/models/item/emals_controller.json", {"parent": "radaraddon:block/emals_controller"})
-    put_json("assets/radaraddon/models/item/emals_storage.json", to_json_model(storage(with_rotor=True), item=True))
     for block, state in blockstates().items():
         put_json(f"assets/radaraddon/blockstates/{block}.json", state)
         put_json(f"data/radaraddon/loot_tables/blocks/{block}.json", loot(block))
@@ -345,7 +304,7 @@ def outputs():
     report = {"errors": errs, "models": stats,
               "texture": {"size": [W, H], "opaque": "texture not fully opaque" not in errs, "sha256": hashlib.sha256(png).hexdigest()},
               "checks": ["Java 坐标 −16..32", "整块模型不出方块", "旋转合法（单轴 0/±22.5/±45）", "最薄 0.2 px", "UV 在贴图格内",
-                         "轨道顶面齐平 y 16", "梭车车架在槽里两导轨之间", "梭车夹爪罩住弹射杆挂头（横向 + 纵向）", "转子不扫到防护笼 / 轴承座",
+                         "轨道顶面齐平 y 16", "梭车车架在槽里两导轨之间", "梭车夹爪罩住弹射杆挂头（横向 + 纵向）",
                          "贴图全不透明"],
               "replays": sorted(replays)}
     put_json("validation.json", report)

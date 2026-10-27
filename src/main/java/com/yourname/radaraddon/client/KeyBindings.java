@@ -121,7 +121,7 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
-    /** EM-1 P2：机载雷达 HUD 弹射键（默认 \）：前轮挂在弹射器上时让弹射器发令（控制台照做预检）。 */
+    /** EM-1：机载雷达 HUD 弹射键（默认 \）：前轮停在弹射器挂钩区里 = 立即挂钩，已挂上 = 弹射（弹射器照做预检）。 */
     public static final KeyMapping HUD_CATAPULT = new KeyMapping(
             "key.radaraddon.hud_catapult",
             InputConstants.Type.KEYSYM,

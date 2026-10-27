@@ -8,7 +8,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 /**
  * 一条弹射器的跨线程外壳（顶层类，纯 Java）。{@link CatapultShot} 不是线程安全的，全部调用经本类加锁：
  * <ul>
- *   <li>主线程（控制台方块实体）：挂钩 {@link #tryHook}、发令 {@link #fire}、READY / RETRACT 时推进梭车 {@link #stepMain}；</li>
+ *   <li>主线程（轨道起点段方块实体 = 弹射器本体）：挂钩 {@link #tryHook}、发令 {@link #fire}、READY / RETRACT 时推进梭车 {@link #stepMain}；
+ *       机载雷达 HUD 与弹射控制台的操作只置请求位（{@link #requestHook} / {@link #requestFire} / {@link #requestUnhook} /
+ *       {@link #requestSpeedStep}），由弹射器本体下一 tick 取走执行；</li>
  *   <li>物理线程（飞机的车轮 inducer）：挂钩后 {@link #stepPhysics} 每个物理步算弹射力，事件（RELEASE / ABORT_* / HOLDBACK_SLIP）
  *       进队列，主线程 {@link #pollEvent} 取走提示玩家、扣储能。</li>
  * </ul>
@@ -24,8 +26,12 @@ public final class CatapultLink {
 	private final long deckId;
 	private volatile long aircraftId, noseKey;
 	private volatile long lastPhysNanos;
-	/** 飞行员 HUD 弹射键（任意线程置位，控制台主线程取走）。 */
-	private volatile boolean fireRequested;
+	/** 操作请求（HUD / 控制台置位，弹射器本体主线程取走）。hookFor：要挂的飞机（0 = 挂钩区里任意一架，−1 = 没有请求）。 */
+	private volatile boolean fireRequested, unhookRequested;
+	private volatile long hookFor = -1;
+	private final java.util.concurrent.atomic.AtomicInteger speedSteps = new java.util.concurrent.atomic.AtomicInteger();
+	/** 设定末速 m/s（弹射器本体写，HUD 同步读）。 */
+	private volatile double endSpeed = CatapultTuning.END_SPEEDS[CatapultTuning.DEFAULT_SPEED_INDEX];
 	private final ConcurrentLinkedQueue<String> events = new ConcurrentLinkedQueue<>();
 
 	public CatapultLink(CatapultShot shot, long deckId) {
@@ -34,6 +40,8 @@ public final class CatapultLink {
 	}
 
 	public long deckId() { return deckId; }
+	public double endSpeed() { return endSpeed; }
+	public void setEndSpeed(double v) { if (Double.isFinite(v) && v > 0) endSpeed = v; }
 	public long aircraftId() { return aircraftId; }
 	public long noseKey() { return noseKey; }
 	public double stroke() { return shot.stroke(); }
@@ -81,9 +89,9 @@ public final class CatapultLink {
 	}
 
 	/** 主线程：发令（预检不过时状态不变）。 */
-	public CatapultPreflight fire(double vEnd, double energyJ) {
+	public CatapultPreflight fire(double vEnd) {
 		synchronized (shot) {
-			return shot.fire(vEnd, energyJ);
+			return shot.fire(vEnd);
 		}
 	}
 
@@ -147,12 +155,35 @@ public final class CatapultLink {
 
 	public void requestFire() { fireRequested = true; }
 
-	/** 取走 HUD 发令请求（取一次就清）。 */
+	/** 取走发令请求（取一次就清）。 */
 	public boolean consumeFireRequest() {
 		boolean r = fireRequested;
 		fireRequested = false;
 		return r;
 	}
+
+	/** 请求立即挂钩（不等停稳计时）：aircraft = 指定飞机船 id，0 = 挂钩区里任意一架。 */
+	public void requestHook(long aircraft) { hookFor = Math.max(0, aircraft); }
+
+	/** 取走挂钩请求；没有返回 −1。 */
+	public long consumeHookRequest() {
+		long r = hookFor;
+		hookFor = -1;
+		return r;
+	}
+
+	public void requestUnhook() { unhookRequested = true; }
+
+	public boolean consumeUnhookRequest() {
+		boolean r = unhookRequested;
+		unhookRequested = false;
+		return r;
+	}
+
+	/** 末速换档请求（+1 / −1，可累加）。 */
+	public void requestSpeedStep(int step) { speedSteps.addAndGet(step); }
+
+	public int consumeSpeedSteps() { return speedSteps.getAndSet(0); }
 
 	/** 主线程取一个事件；没有返回 null。 */
 	public String pollEvent() { return events.poll(); }

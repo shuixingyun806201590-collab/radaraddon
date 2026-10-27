@@ -98,13 +98,9 @@ public final class CatapultShot {
 		if (phase == CatapultPhase.HOOKED) phase = CatapultPhase.READY;
 	}
 
-	/**
-	 * 发令：HOOKED 且预检通过才进入 TENSION。返回预检结果（ok=false 时状态不变）。
-	 *
-	 * @param energyJ 当前可用储能
-	 */
-	public CatapultPreflight fire(double vEndTarget, double energyJ) {
-		CatapultPreflight p = CatapultPreflight.check(mass, 0.0, vEndTarget, stroke - Math.max(0, holdS), energyJ);
+	/** 发令：HOOKED 且预检通过才进入 TENSION。返回预检结果（ok=false 时状态不变）。 */
+	public CatapultPreflight fire(double vEndTarget) {
+		CatapultPreflight p = CatapultPreflight.check(mass, 0.0, vEndTarget, stroke - Math.max(0, holdS));
 		if (phase != CatapultPhase.HOOKED || !p.ok()) return p;
 		accel = p.accel();
 		vEnd = vEndTarget;

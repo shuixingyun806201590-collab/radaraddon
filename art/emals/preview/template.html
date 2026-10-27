@@ -48,6 +48,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 select { font: .9rem var(--body); padding: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 4px; width: 100%; }
 .note { font-size: .85rem; color: var(--muted); max-width: 65ch; margin: 0; }
 .chart { width: 100%; height: 120px; display: block; }
+/* 机载雷达 HUD 的弹射钮行（示意，配色取 HUD 磷光绿，两种主题下都在深色底上） */
+.hudmock { display: flex; gap: 4px; justify-content: flex-end; padding: 8px; background: #030806; border-radius: 3px; font: 600 .78rem var(--mono); }
+.hudmock span { padding: 2px 6px; color: #3cff6a; background: rgba(2, 8, 16, .6); border: 1px solid #1a8038; }
+.hudmock span.on { color: #041208; background: #3cff6a; }
 table.read { width: 100%; border-collapse: collapse; font: .8rem var(--mono); font-variant-numeric: tabular-nums; }
 table.read td { padding: 2px 0; border-bottom: 1px solid var(--line); }
 table.read td:last-child { text-align: right; }
@@ -58,7 +62,7 @@ footer { margin-top: 14px; }
 
 <header>
   <h1>电磁弹射器试验台</h1>
-  <span class="sub">radaraddon EM-1 · 直线电机轨道 + 储能飞轮 + 梭车 · 数据来自 tools/ai/test_emals_sim.py</span>
+  <span class="sub">radaraddon EM-1 · 直线电机轨道 + 梭车 + 弹射控制台 + HUD 操作 · 数据来自 tools/ai/test_emals_sim.py</span>
   <nav aria-label="视图">
     <button id="tabModel" aria-pressed="true">设备模型</button>
     <button id="tabReplay" aria-pressed="false">弹射回放</button>
@@ -76,8 +80,9 @@ footer { margin-top: 14px; }
         <button class="btn primary" id="barBtn">放下弹射杆</button>
         <button class="btn" id="shuttleBtn">梭车往返</button>
       </div>
-      <div class="field"><label for="energy">储能</label><input type="range" id="energy" min="0" max="100" value="80"><output id="energyOut"></output></div>
-      <p class="note">轨道段整块、顶面与甲板齐平：中央 0.25 m 宽的槽里是梭车，槽底两侧导轨，槽边白色虚线和嵌入式琥珀色中线灯；起点段画挂钩线和牵制杆座，末端段是黄黑制动区，槽里有制动缓冲块。甲板下：弹射控制台（斜面操作台、速度剖面显示屏、三色状态灯）贴着任一轨道段，储能飞轮（盘式交流发电机，Create 转速充能）贴着控制台串成一排，最多 4 台。飞轮转子转速 ∝ √储能。前起落架的弹射杆挂上后放下，挂头落进梭车后部夹爪。</p>
+      <div class="field"><label for="speed">末速档</label><input type="range" id="speed" min="0" max="4" value="2"><output id="speedOut"></output></div>
+      <p class="note">轨道段整块、顶面与甲板齐平：中央 0.25 m 宽的槽里是梭车，槽底两侧导轨，槽边白色虚线和嵌入式琥珀色中线灯；起点段画挂钩线和牵制杆座（弹射器本体就在起点段里），末端段是黄黑制动区，槽里有制动缓冲块。弹射控制台（斜面操作台、速度剖面显示屏、三色状态灯）是遥控面板：放在舰岛或甲板任意处，界面点"绑定轨道"再空手右键轨道（母舰已组装也行）。飞行员在机载雷达 HUD 上直接操作：前轮停进挂钩区出现 HOOK / V60 钮（键 \ = 挂钩），挂上后变 LNCH / V60 / UNH（键 \ = 弹射）。前起落架的弹射杆挂上后放下，挂头落进梭车后部夹爪。</p>
+      <div class="hudmock" id="hudmock" aria-label="机载雷达 HUD 弹射钮示意"></div>
     </section>
 
     <section class="group" id="replayPanel" hidden>
@@ -245,17 +250,18 @@ for (let k = 0; k < TRACK_N; k++) {
   const name = k === 0 ? "emals_track_start" : k === TRACK_N - 1 ? "emals_track_end" : "emals_track_mid";
   modelRoot.add(placed(name, 0, 0, -k - 1));
 }
-for (let x = -3; x <= 3; x++) for (let z = -TRACK_N - 1; z <= 1; z++) {
+for (let x = -3; x <= 5; x++) for (let z = -TRACK_N - 1; z <= 1; z++) {
   if (x === 0 && z < 0 && z >= -TRACK_N) continue;
-  if (x >= 1 && z >= -3 && z <= -1) continue;   // 甲板开口：看甲板下的设备
   const tile = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: deckTex }));
   tile.rotation.x = -Math.PI / 2; tile.position.set(x + 0.5, 1, z + 0.5); modelRoot.add(tile);
 }
-modelRoot.add(placed("emals_controller", 1, 0, -2, 90));      // 贴着轨道段侧面，操作面朝东
-const rotors = [];
-for (let i = 0; i < 4; i++) {
-  modelRoot.add(placed("emals_storage", 2 + i, 0, -2, 90));    // 轴沿 X 串成一排
-  const r = placed("emals_rotor", 2 + i, 0, -2, 90); modelRoot.add(r); rotors.push(r.children[0]);
+// 控制台站在甲板上离轨道几格（绑定，不用贴着），操作面朝西对着轨道；虚线 = 绑定关系
+modelRoot.add(placed("emals_controller", 4, 1, -3, 270));
+{
+  const pts = [new THREE.Vector3(4.5, 1.6, -2.5), new THREE.Vector3(0.5, 1.05, -0.5)];
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineDashedMaterial({ color: 0x3cff6a, dashSize: 0.18, gapSize: 0.12 }));
+  line.computeLineDistances(); modelRoot.add(line);
 }
 const shuttleM = placed("emals_shuttle", 0, 1, -1); modelRoot.add(shuttleM);
 const noseM = noseGear();   // 模型原点 = 方块底面中心，铰点在其上 0.5；静载时轮底落在甲板（y 1）上，轮轴在轨道起点（z 0）
@@ -264,7 +270,8 @@ modelRoot.add(noseM.root);
 let barTarget = 0, shuttleRun = false, shuttleT = 0;
 document.getElementById("barBtn").onclick = e => { barTarget = barTarget ? 0 : 1; e.target.textContent = barTarget ? "收起弹射杆" : "放下弹射杆"; };
 document.getElementById("shuttleBtn").onclick = () => { shuttleRun = !shuttleRun; };
-const energy = document.getElementById("energy"), energyOut = document.getElementById("energyOut");
+const speedIn = document.getElementById("speed"), speedOut = document.getElementById("speedOut"), hudmock = document.getElementById("hudmock");
+const END_SPEEDS = [40, 50, 60, 70, 80];
 
 // ---------- 弹射回放页 ----------
 const replayRoot = new THREE.Group(); replayRoot.visible = false; scene.add(replayRoot);
@@ -379,19 +386,23 @@ scrub.oninput = () => { tNow = t0 + (t1 - t0) * scrub.value / 1000; playing = fa
 setTab(false);
 
 // ---------- 主循环 ----------
-let last = performance.now(), rotorAng = 0, camFollow = new THREE.Vector3();
+let last = performance.now(), camFollow = new THREE.Vector3(), hudKey = "";
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (modelRoot.visible) {
     noseM.bar += Math.sign(barTarget - noseM.bar) * Math.min(Math.abs(barTarget - noseM.bar), dt / 0.6);
     poseNose(noseM, DATA.nose.travel * DATA.nose.sag, noseM.bar);
-    const E = energy.value / 100; energyOut.textContent = (E * 121).toFixed(0) + " MJ";
-    rotorAng += Math.sqrt(E) * 3 * 2 * Math.PI * dt;
-    rotors.forEach(r => { r.rotation.x = -rotorAng; });
+    const v = END_SPEEDS[+speedIn.value]; speedOut.textContent = v + " m/s";
     if (shuttleRun) shuttleT += dt;
     const s = shuttleRun ? (TRACK_N - 1.5) * (0.5 - 0.5 * Math.cos(shuttleT * 0.8)) : 0;
     shuttleM.position.z = -(s + REACH);
-    hud.innerHTML = `<b>EM-1</b> 轨道 ${TRACK_N} 格（示意）<br>储能 ${(E * 4 * 121).toFixed(0)} / 484 MJ（4 台）<br>转子 ${(Math.sqrt(E) * 6400).toFixed(0)} rpm`;
+    const hooked = barTarget > 0;
+    const key = hooked + "/" + v;
+    if (key !== hudKey) {
+      hudKey = key;
+      hudmock.innerHTML = hooked ? `<span class="on">LNCH</span><span>V${v}</span><span>UNH</span>` : `<span>HOOK</span><span>V${v}</span>`;
+    }
+    hud.innerHTML = `<b>EM-1</b> 轨道 ${TRACK_N} 格（示意）<br>${hooked ? "已挂钩：键 \\ = 弹射" : "停进挂钩区：键 \\ = 挂钩"}<br>末速 ${v} m/s · 电源不设上限`;
   } else if (rep) {
     if (playing) { tNow += dt * parseFloat(rate.value); if (tNow > t1) tNow = t0; }
     scrub.value = Math.round(1000 * (tNow - t0) / (t1 - t0));

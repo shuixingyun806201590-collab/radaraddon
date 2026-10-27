@@ -40,14 +40,20 @@ public final class LandingGearClientIndex {
 		return wantDown * 2 >= n ? MOVING_DOWN : MOVING_UP;
 	}
 
-	/** EM-1 P2：雷达控制台所在飞机的前起落架是否挂在弹射器上（弹射杆放下）。 */
-	public static boolean catapultHooked(Level level, BlockPos radarPos) {
-		if (level == null || radarPos == null) return false;
+	/**
+	 * EM-1：雷达控制台所在飞机的弹射器状态（HUD 钮用）：返回 {状态 CAT_*, 设定末速 m/s}；本机前起落架不在任何弹射器上返回 {0, 0}。
+	 */
+	public static int[] catapult(Level level, BlockPos radarPos) {
+		int[] best = {WheelBlockEntityBase.CAT_NONE, 0};
+		if (level == null || radarPos == null) return best;
 		for (WheelBlockEntityBase be : GEARS) {
 			if (be.isRemoved() || be.getLevel() != level || be.kind() != WheelKind.NOSE_GEAR) continue;
 			if (be.getBlockPos().distSqr(radarPos) > SAME_SHIP_RANGE * SAME_SHIP_RANGE) continue;
-			if (be.renderLaunchBar(1f) > 0.5) return true;
+			if (be.catapultState() > best[0]) {
+				best[0] = be.catapultState();
+				best[1] = be.catapultSpeed();
+			}
 		}
-		return false;
+		return best;
 	}
 }

@@ -4,76 +4,42 @@ import com.simibubi.create.content.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
-import com.yourname.radaraddon.vehicle.wheel.WheelVec;
-import com.yourname.radaraddon.vs2.CatapultHookCandidate;
-import com.yourname.radaraddon.vs2.CatapultHookIndex;
-import com.yourname.radaraddon.vs2.CatapultLinks;
-import com.yourname.radaraddon.vs2.DeckRegistry;
 import com.yourname.radaraddon.vs2.VsPhysics;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 弹射控制台方块实体（EM-1 P2，新 ID {@code radaraddon:emals_controller}）。顶层类，主线程。
+ * 弹射控制台方块实体（EM-1 P2，新 ID {@code radaraddon:emals_controller}）：弹射器的**遥控面板**。顶层类，主线程。
  * <p>
- * 每 tick：认轨道（{@link EmalsTrackGeom}，1 s 一次或甲板变了）→ 推进梭车 / 看门狗（{@link CatapultLink#stepMain}）→
- * 取物理线程事件提示玩家 → READY 时在本甲板的候选前起落架里挂钩（{@link CatapultHookIndex}）→ HOOKED 时响应发令
- * （红石上升沿 / HUD 弹射键）做预检、挂钩飞机保持唤醒 → 弹射结束按实际用能扣储能飞轮。
- * 力只在物理线程算（飞机的车轮 inducer，见 {@link CatapultLinks}）。
- * 新 NBT 键：{@code EmalsSpeed}（末速档下标）；其余为客户端同步字段。
+ * 弹射器本体在轨道起点段（{@link EmalsTrackBlockEntity}）。控制台绑定一条轨道后就能远程挂钩 / 弹射 / 脱钩 / 换末速
+ * （界面按钮、红石上升沿 = 弹射）。绑定：界面点"绑定轨道"，30 s 内空手右键任一轨道段（母舰已组装也行，点到的是船坞坐标）；
+ * 没绑定时自动用贴着的那条轨道。绑定同时记绝对坐标和相对控制台的偏移：控制台和轨道一起组装上船后，绝对坐标失效就用偏移找回。
+ * 新 NBT 键：{@code EmalsBound}、{@code EmalsTrack}（起点段绝对坐标）、{@code EmalsTrackRel}（相对偏移）；
+ * 客户端同步 {@code ResolvedStart} / {@code BindState} 给界面。
  */
 public class EmalsControllerBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
-	private static final double TICK = 0.05;
-	/** 挂钩后物理线程这么久没推进 → 脱钩 / 中止。 */
-	private static final double STALE_SECONDS = 0.5;
-	private static final double NOTIFY_RADIUS = 48.0;
-	private static final int DEFAULT_SPEED = 2;
-	private static final int HEARTBEAT_TICKS = 40;
+	/** 控制台到绑定轨道的最大距离（世界系，m）：超了算失效（防止跨半个世界遥控）。 */
+	public static final double MAX_BIND_DISTANCE = 512.0;
+	public static final int BIND_NONE = 0, BIND_OK = 1, BIND_LOST = 2, BIND_ADJACENT = 3;
 
-	private int speedIdx = DEFAULT_SPEED;
-	// ---- 服务端运行态（不存盘：重进世界梭车回到起点、没挂钩） ----
+	private boolean bound;
 	@Nullable
-	private EmalsTrackGeom geom;
+	private BlockPos boundAbs;
 	@Nullable
-	private CatapultLink link;
-	private long deckId = -1;
-	private boolean fireRequest;
-	private long hookedAircraft;
-	private boolean inShot;
-	/** 正在挂钩区里停稳计时的飞机（0 = 没有）与开始时刻。 */
-	private long dwellAircraft;
-	private long dwellSince;
-	private int heartbeat;
-	private int lastPhaseSent = -1;
-	// ---- 同步给客户端（渲染 / 护目镜） ----
-	private int phaseOrd;
-	private float shuttleS, shuttleV, accel;
+	private BlockPos boundRel;
+	// ---- 同步给客户端 ----
 	@Nullable
-	private BlockPos trackStart;
-	private Direction trackFacing = Direction.NORTH;
-	private int trackLen;
-	private float storedMJ;
-	private int stores;
-	private float hookedMassT;
-	private String preReason = "";
-	private float preFeasible = Float.NaN;
-	private float lastRelease = Float.NaN, lastPeakG, lastP2m, lastEnergyMJ;
-	// ---- 客户端外推 ----
-	private int ticksSinceSync;
+	private BlockPos resolvedStart;
+	private int bindState = BIND_NONE;
 
 	public EmalsControllerBlockEntity(BlockPos pos, BlockState state) {
 		super(RadarAddonMod.EMALS_CONTROLLER_BE.get(), pos, state);
@@ -82,410 +48,187 @@ public class EmalsControllerBlockEntity extends SmartBlockEntity implements IHav
 	@Override
 	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {}
 
-	public double endSpeed() { return CatapultTuning.END_SPEEDS[speedIdx]; }
-
-	/** 红石上升沿（主线程）：下一 tick 处理。 */
-	public void requestFire() { fireRequest = true; }
-
 	@Override
 	public void tick() {
 		super.tick();
+		if (level == null || level.isClientSide || level.getGameTime() % 20 != 0) return;
+		resolve();  // 1 s 一次核对绑定（轨道拆了 / 出了范围），变了才同步
+	}
+
+	// ---- 绑定 ----
+
+	/** 绑定（服务端，轨道段点击时调用）：记绝对坐标与相对偏移，提示玩家。 */
+	public void bindTo(BlockPos start, Player player) {
 		if (level == null) return;
-		if (level.isClientSide) {
-			ticksSinceSync++;
+		if (worldDistance(start) > MAX_BIND_DISTANCE) {
+			player.displayClientMessage(Component.translatable("radaraddon.emals.bind_far", (int) MAX_BIND_DISTANCE), true);
 			return;
 		}
-		if (!VsPhysics.isLiveLevel(level)) return;
-		long gt = level.getGameTime(), now = System.nanoTime();
-		Object ship = VsPhysics.shipAt(level, worldPosition);
-		long shipId = ship == null ? 0 : Math.max(0, VsPhysics.shipId(ship));
-		if (ship != null) VsPhysics.deckController(ship);  // 轨道所在船发布甲板快照、接收弹射反力
-		if (geom == null || gt % 20 == 0 || shipId != deckId) rescan(shipId);
-		CatapultLink l = link;
-		if (l == null) {
-			consumeFireRequest(null);
-			sync(gt);
-			return;
-		}
-		l.stepMain(TICK, now, STALE_SECONDS);
-		drainEvents(l);
-		if (hookedAircraft != 0 && !l.engaged()) {
-			CatapultLinks.detach(hookedAircraft, l);
-			hookedAircraft = 0;
-		}
-		CatapultPhase phase = l.phase();
-		if (inShot && (phase == CatapultPhase.READY || phase == CatapultPhase.RETRACT)) finishShot(l);
-		long deckKey = shipId > 0 ? shipId : CatapultHookIndex.worldKey(level);
-		if (phase == CatapultPhase.READY) {
-			tryHook(l, deckKey, shipId, gt, now);
-		} else if (phase == CatapultPhase.HOOKED && !CatapultHookIndex.present(deckKey, l.aircraftId(), l.noseKey(), gt)) {
-			l.unhook();  // 前起落架收了 / 拆了 / 飞机滑走了
-			notifyNear(Component.translatable("radaraddon.emals.unhooked"));
-		}
-		consumeFireRequest(l);
-		if (l.engaged()) VsPhysics.wakeById(l.aircraftId());
-		if (l.phase() == CatapultPhase.HOOKED && gt % 10 == 0) previewPreflight(l);
-		sync(gt);
-	}
-
-	// ---- 轨道 ----
-
-	private void rescan(long shipId) {
-		EmalsTrackGeom g = EmalsTrackGeom.scan(level, worldPosition);
-		if (g != null && g.equals(geom) && shipId == deckId) return;
-		CatapultLink old = link;
-		if (old != null) {
-			if (old.engaged()) {
-				old.abort();
-				drainEvents(old);
-				if (inShot) finishShot(old);
-				notifyNear(Component.translatable("radaraddon.emals.track_changed"));
-			}
-			if (hookedAircraft != 0) CatapultLinks.detach(hookedAircraft, old);
-		}
-		hookedAircraft = 0;
-		inShot = false;
-		geom = g;
-		deckId = shipId;
-		link = g != null && g.valid()
-				? new CatapultLink(new CatapultShot(g.startLocal(), g.dirLocal(), WheelVec.UP, g.stroke()), shipId) : null;
-		trackStart = g == null ? null : g.start();
-		trackFacing = g == null ? Direction.NORTH : g.facing();
-		trackLen = g == null ? 0 : g.length();
-		lastPhaseSent = -1;
-	}
-
-	// ---- 挂钩 / 发令 ----
-
-	private void tryHook(CatapultLink l, long deckKey, long shipId, long gt, long now) {
-		List<CatapultHookCandidate> cands = CatapultHookIndex.on(deckKey, gt);
-		if (cands.isEmpty()) {
-			dwellAircraft = 0;
-			return;
-		}
-		WheelBodyState deck = shipId > 0 ? DeckRegistry.snapshot(shipId, now) : CatapultLink.WORLD_DECK;
-		if (deck == null) return;  // 甲板船还没发布快照（刚挂上 inducer）：下一 tick 再试
-		boolean dwelling = false;
-		for (CatapultHookCandidate c : cands) {
-			WheelBodyState air = c.inducer().lastState();
-			if (air == null || c.aircraftId() == shipId || CatapultLinks.get(c.aircraftId()) != null) continue;
-			if (!l.inHookZone(air, deck, c.hookShip())) continue;
-			// 停稳 HOOK_DWELL_SECONDS 才挂：慢慢滑过起点的飞机不会被牵制杆拽住
-			if (dwellAircraft != c.aircraftId()) {
-				dwellAircraft = c.aircraftId();
-				dwellSince = gt;
-			}
-			dwelling = true;
-			if ((gt - dwellSince) * TICK < CatapultTuning.HOOK_DWELL_SECONDS) return;
-			if (!l.tryHook(c.aircraftId(), c.noseKey(), air, deck, c.hookShip(), now)) continue;
-			if (!CatapultLinks.attach(c.aircraftId(), l)) {
-				l.unhook();
-				continue;
-			}
-			hookedAircraft = c.aircraftId();
-			dwellAircraft = 0;
-			previewPreflight(l);
-			notifyNear(Component.translatable("radaraddon.emals.hooked", fmt(l.status().mass() / 1000.0), fmt(endSpeed())));
-			return;
-		}
-		if (!dwelling) dwellAircraft = 0;
-	}
-
-	private void consumeFireRequest(@Nullable CatapultLink l) {
-		boolean want = fireRequest | (l != null && l.consumeFireRequest());
-		fireRequest = false;
-		if (!want) return;
-		if (l == null) {
-			notifyNear(Component.translatable(geom == null ? "radaraddon.emals.no_track" : "radaraddon.emals.bad_track",
-					CatapultTuning.MIN_TRACK, CatapultTuning.MAX_TRACK));
-			return;
-		}
-		CatapultPhase phase = l.phase();
-		if (phase != CatapultPhase.HOOKED) {
-			notifyNear(Component.translatable(phase == CatapultPhase.READY ? "radaraddon.emals.not_hooked" : "radaraddon.emals.busy"));
-			return;
-		}
-		List<EmalsStorageBlockEntity> st = storages();
-		double energy = 0;
-		for (EmalsStorageBlockEntity s : st) energy += s.energy();
-		CatapultPreflight p = l.fire(endSpeed(), energy);
-		preReason = p.reason();
-		preFeasible = (float) p.feasibleSpeed();
-		if (p.ok()) {
-			inShot = true;
-			notifyNear(Component.translatable("radaraddon.emals.fire", fmt(endSpeed()), fmt(p.requiredJ() / 1e6), fmt(p.accel() / CatapultTuning.G)));
-		} else {
-			notifyNear(Component.translatable("radaraddon.emals.refused." + p.reason().toLowerCase(Locale.ROOT), fmt(p.feasibleSpeed())));
-		}
-		lastPhaseSent = -1;
-	}
-
-	/** HOOKED 时按当前末速档 / 储能预演预检，给护目镜看（不发令）。 */
-	private void previewPreflight(CatapultLink l) {
-		CatapultStatus s = l.status();
-		double energy = 0;
-		for (EmalsStorageBlockEntity st : storages()) energy += st.energy();
-		CatapultPreflight p = CatapultPreflight.check(s.mass(), 0.0, endSpeed(), l.stroke(), energy);
-		hookedMassT = (float) (s.mass() / 1000.0);
-		preReason = p.reason();
-		preFeasible = (float) p.feasibleSpeed();
-	}
-
-	/** 弹射结束（脱钩 / 中止）：按实际用能依次扣储能飞轮，记下本次数据。 */
-	private void finishShot(CatapultLink l) {
-		inShot = false;
-		CatapultStatus s = l.status();
-		double need = s.energyJ();
-		for (EmalsStorageBlockEntity st : storages()) {
-			if (need <= 0) break;
-			need -= st.drain(need);
-		}
-		lastEnergyMJ = (float) (s.energyJ() / 1e6);
-		lastRelease = (float) s.releaseSpeed();
-		lastPeakG = s.mass() > 0 ? (float) (s.peakForce() / (s.mass() * CatapultTuning.G)) : 0f;
-		lastP2m = s.meanForce() > 0 ? (float) (s.peakForce() / s.meanForce()) : 0f;
-		lastPhaseSent = -1;
-	}
-
-	private void drainEvents(CatapultLink l) {
-		for (String ev = l.pollEvent(); ev != null; ev = l.pollEvent()) {
-			if ("RELEASE".equals(ev)) {
-				CatapultStatus s = l.status();
-				notifyNear(Component.translatable("radaraddon.emals.release", fmt(s.releaseSpeed()),
-						fmt(s.mass() > 0 ? s.peakForce() / (s.mass() * CatapultTuning.G) : 0)));
-			} else if (!ev.isEmpty()) {
-				notifyNear(Component.translatable("radaraddon.emals.event." + ev.toLowerCase(Locale.ROOT)));
-			}
-		}
-	}
-
-	// ---- 玩家 ----
-
-	public void cycleSpeed(Player player) {
-		speedIdx = (speedIdx + 1) % CatapultTuning.END_SPEEDS.length;
+		bound = true;
+		boundAbs = start.immutable();
+		boundRel = start.subtract(worldPosition);
 		setChanged();
-		if (link != null && link.phase() == CatapultPhase.HOOKED) previewPreflight(link);
-		lastPhaseSent = -1;
-		player.displayClientMessage(Component.translatable("radaraddon.emals.speed_set", fmt(endSpeed())), true);
+		resolve();
+		EmalsTrackGeom g = EmalsTrackGeom.fromStart(level, start);
+		long ship = VsPhysics.shipId(VsPhysics.shipAt(level, start));
+		player.displayClientMessage(Component.translatable(ship > 0 ? "radaraddon.emals.bound_ship" : "radaraddon.emals.bound_world",
+				g == null ? 0 : g.length(), ship), true);
 	}
 
-	public void cancel(Player player) {
-		CatapultLink l = link;
-		if (l != null && l.phase() == CatapultPhase.HOOKED) {
-			l.unhook();
-			player.displayClientMessage(Component.translatable("radaraddon.emals.unhooked"), true);
+	public void unbind(Player player) {
+		bound = false;
+		boundAbs = null;
+		boundRel = null;
+		setChanged();
+		resolve();
+		player.displayClientMessage(Component.translatable("radaraddon.emals.unbound"), true);
+	}
+
+	/** 服务端：当前控制的弹射器本体（绑定的 → 偏移找回的 → 贴着的）；没有返回 null。只读已加载的格子。 */
+	@Nullable
+	public EmalsTrackBlockEntity track() {
+		if (level == null) return null;
+		BlockPos start = null;
+		int state;
+		if (bound) {
+			start = startIfLoaded(boundAbs);
+			if (start == null && boundRel != null) start = startIfLoaded(worldPosition.offset(boundRel));
+			if (start != null && worldDistance(start) > MAX_BIND_DISTANCE) start = null;
+			state = start == null ? BIND_LOST : BIND_OK;
 		} else {
-			player.displayClientMessage(Component.translatable("radaraddon.emals.not_hooked"), true);
+			start = EmalsTrackGeom.adjacentStart(level, worldPosition);
+			state = start == null ? BIND_NONE : BIND_ADJACENT;
 		}
+		if (state != bindState || !java.util.Objects.equals(start, resolvedStart)) {
+			bindState = state;
+			resolvedStart = start;
+			sendData();
+		}
+		BlockEntity be = start == null ? null : level.getBlockEntity(start);
+		return be instanceof EmalsTrackBlockEntity t ? t : null;
 	}
 
-	private void notifyNear(Component msg) {
-		Vec3 c = Vec3.atCenterOf(worldPosition);
-		Object ship = VsPhysics.shipAt(level, worldPosition);
-		if (ship != null) {
-			Vec3 w = VsPhysics.pointToWorld(ship, c, false);
-			if (w != null) c = w;
-		}
-		for (Player p : level.players()) {
-			if (p.distanceToSqr(c) <= NOTIFY_RADIUS * NOTIFY_RADIUS) p.displayClientMessage(msg, true);
-		}
+	private void resolve() { track(); }
+
+	@Nullable
+	private BlockPos startIfLoaded(@Nullable BlockPos p) {
+		if (p == null || !level.isLoaded(p)) return null;
+		BlockPos s = EmalsTrackGeom.startOf(level, p);
+		return s != null && level.isLoaded(s) ? s : null;
 	}
 
-	/** 贴着控制台的储能飞轮，以及贴着它们的飞轮（广度优先，最多 {@link CatapultTuning#MAX_STORES} 台）。 */
-	private List<EmalsStorageBlockEntity> storages() {
-		List<EmalsStorageBlockEntity> out = new ArrayList<>();
-		if (level == null) return out;
-		ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-		Set<BlockPos> seen = new HashSet<>();
-		queue.add(worldPosition);
-		seen.add(worldPosition);
-		while (!queue.isEmpty() && out.size() < CatapultTuning.MAX_STORES) {
-			BlockPos p = queue.poll();
-			for (Direction d : Direction.values()) {
-				BlockPos n = p.relative(d);
-				if (!seen.add(n)) continue;
-				if (level.getBlockEntity(n) instanceof EmalsStorageBlockEntity s && !s.isRemoved()) {
-					out.add(s);
-					queue.add(n);
-					if (out.size() >= CatapultTuning.MAX_STORES) break;
-				}
+	/** 控制台与某个方块的世界系距离（两者可能在不同的船上 / 世界里）。 */
+	private double worldDistance(BlockPos other) {
+		Vec3 a = worldPoint(level, worldPosition), b = worldPoint(level, other);
+		return a.distanceTo(b);
+	}
+
+	static Vec3 worldPoint(Level level, BlockPos pos) {
+		Vec3 c = Vec3.atCenterOf(pos);
+		Object ship = VsPhysics.shipAt(level, pos);
+		if (ship == null) return c;
+		Vec3 w = VsPhysics.pointToWorld(ship, c, false);
+		return w != null ? w : c;
+	}
+
+	// ---- 操作（服务端：界面按钮经 CatapultActionPacket，红石上升沿） ----
+
+	public static final int ACT_HOOK = 1, ACT_FIRE = 2, ACT_UNHOOK = 3, ACT_SPEED_UP = 4, ACT_SPEED_DOWN = 5,
+			ACT_BIND = 6, ACT_UNBIND = 7;
+
+	/** 执行一个面板操作；轨道无效 / 没绑定时提示操作者。 */
+	public void act(int action, @Nullable Player player) {
+		if (level == null) return;
+		if (action == ACT_BIND) {
+			if (player != null) {
+				EmalsBindMode.start(player.getUUID(), level.dimension(), worldPosition, level.getGameTime());
+				player.displayClientMessage(Component.translatable("radaraddon.emals.bind_hint", EmalsBindMode.WINDOW_TICKS / 20), true);
 			}
+			return;
 		}
-		return out;
+		if (action == ACT_UNBIND) {
+			if (player != null) unbind(player);
+			return;
+		}
+		EmalsTrackBlockEntity t = track();
+		CatapultLink l = t == null ? null : t.link();
+		if (l == null) {
+			if (player != null) player.displayClientMessage(Component.translatable(bindState == BIND_LOST
+					? "radaraddon.emals.bind_lost" : t == null ? "radaraddon.emals.no_track" : "radaraddon.emals.bad_track",
+					CatapultTuning.MIN_TRACK, CatapultTuning.MAX_TRACK), true);
+			return;
+		}
+		if (player != null) t.addListener(player);
+		if (action == ACT_HOOK) l.requestHook(0);
+		else if (action == ACT_FIRE) l.requestFire();
+		else if (action == ACT_UNHOOK) l.requestUnhook();
+		else if (action == ACT_SPEED_UP) l.requestSpeedStep(1);
+		else if (action == ACT_SPEED_DOWN) l.requestSpeedStep(-1);
 	}
 
-	// ---- 同步 ----
+	/** 红石上升沿（主线程）：弹射。 */
+	public void redstoneFire() { act(ACT_FIRE, null); }
 
-	private void sync(long gt) {
-		CatapultLink l = link;
-		CatapultStatus s = l == null ? null : l.status();
-		int ph = s == null ? CatapultPhase.READY.ordinal() : s.phase().ordinal();
-		// 张紧 / 行程每 tick 同步（≤ 3 s）；回位是匀速，客户端外推，半秒校一次
-		boolean moving = s != null && (s.phase() == CatapultPhase.TENSION || s.phase() == CatapultPhase.STROKE
-				|| (s.phase() == CatapultPhase.RETRACT && gt % 10 == 0));
-		if (gt % 10 == 0) {
-			List<EmalsStorageBlockEntity> st = storages();
-			double e = 0;
-			for (EmalsStorageBlockEntity x : st) e += x.energy();
-			float mj = (float) (e / 1e6);
-			if (Math.abs(mj - storedMJ) > 0.5f || st.size() != stores) lastPhaseSent = -1;
-			storedMJ = mj;
-			stores = st.size();
-		}
-		if (!moving && ph == lastPhaseSent && ++heartbeat < HEARTBEAT_TICKS) return;
-		heartbeat = 0;
-		lastPhaseSent = ph;
-		phaseOrd = ph;
-		shuttleS = s == null ? 0f : (float) s.shuttleS();
-		shuttleV = s == null ? 0f : (float) s.shuttleV();
-		accel = s == null ? 0f : (float) s.accel();
-		sendData();
-	}
+	// ---- 同步 / 存取 ----
 
 	@Override
 	protected void write(CompoundTag tag, boolean clientPacket) {
 		super.write(tag, clientPacket);
-		tag.putInt("EmalsSpeed", speedIdx);
+		tag.putBoolean("EmalsBound", bound);
+		if (boundAbs != null) tag.putLong("EmalsTrack", boundAbs.asLong());
+		if (boundRel != null) tag.putLong("EmalsTrackRel", boundRel.asLong());
 		if (!clientPacket) return;
-		tag.putInt("Phase", phaseOrd);
-		tag.putFloat("ShuttleS", shuttleS);
-		tag.putFloat("ShuttleV", shuttleV);
-		tag.putFloat("Accel", accel);
-		if (trackStart != null) {
-			tag.putLong("TrackStart", trackStart.asLong());
-			tag.putInt("TrackFacing", trackFacing.get3DDataValue());
-			tag.putInt("TrackLen", trackLen);
-		}
-		tag.putFloat("StoredMJ", storedMJ);
-		tag.putInt("Stores", stores);
-		tag.putFloat("HookedMassT", hookedMassT);
-		tag.putString("PreReason", preReason);
-		tag.putFloat("PreFeasible", preFeasible);
-		tag.putFloat("LastRelease", lastRelease);
-		tag.putFloat("LastPeakG", lastPeakG);
-		tag.putFloat("LastP2m", lastP2m);
-		tag.putFloat("LastEnergyMJ", lastEnergyMJ);
+		if (resolvedStart != null) tag.putLong("ResolvedStart", resolvedStart.asLong());
+		tag.putInt("BindState", bindState);
 	}
 
 	@Override
 	protected void read(CompoundTag tag, boolean clientPacket) {
 		super.read(tag, clientPacket);
-		speedIdx = tag.contains("EmalsSpeed") ? Math.max(0, Math.min(CatapultTuning.END_SPEEDS.length - 1, tag.getInt("EmalsSpeed")))
-				: DEFAULT_SPEED;
+		bound = tag.getBoolean("EmalsBound");
+		boundAbs = tag.contains("EmalsTrack") ? BlockPos.of(tag.getLong("EmalsTrack")) : null;
+		boundRel = tag.contains("EmalsTrackRel") ? BlockPos.of(tag.getLong("EmalsTrackRel")) : null;
 		if (!clientPacket) return;
-		phaseOrd = Math.max(0, Math.min(CatapultPhase.values().length - 1, tag.getInt("Phase")));
-		shuttleS = tag.getFloat("ShuttleS");
-		shuttleV = tag.getFloat("ShuttleV");
-		accel = tag.getFloat("Accel");
-		BlockPos oldStart = trackStart;
-		int oldLen = trackLen;
-		Direction oldFacing = trackFacing;
-		if (tag.contains("TrackStart")) {
-			trackStart = BlockPos.of(tag.getLong("TrackStart"));
-			trackFacing = Direction.from3DDataValue(tag.getInt("TrackFacing"));
-			trackLen = tag.getInt("TrackLen");
-		} else {
-			trackStart = null;
-			trackLen = 0;
-		}
-		if (!java.util.Objects.equals(oldStart, trackStart) || oldLen != trackLen || oldFacing != trackFacing) invalidateRenderBoundingBox();
-		storedMJ = tag.getFloat("StoredMJ");
-		stores = tag.getInt("Stores");
-		hookedMassT = tag.getFloat("HookedMassT");
-		preReason = tag.getString("PreReason");
-		preFeasible = tag.getFloat("PreFeasible");
-		lastRelease = tag.getFloat("LastRelease");
-		lastPeakG = tag.getFloat("LastPeakG");
-		lastP2m = tag.getFloat("LastP2m");
-		lastEnergyMJ = tag.getFloat("LastEnergyMJ");
-		ticksSinceSync = 0;
+		resolvedStart = tag.contains("ResolvedStart") ? BlockPos.of(tag.getLong("ResolvedStart")) : null;
+		bindState = tag.getInt("BindState");
 	}
 
-	// ---- 客户端渲染 ----
+	// ---- 客户端（界面 / 护目镜） ----
 
 	@Nullable
-	public BlockPos trackStart() { return trackStart; }
+	public BlockPos resolvedStart() { return resolvedStart; }
 
-	public Direction trackFacing() { return trackFacing; }
+	public int bindState() { return bindState; }
 
-	public int trackLength() { return trackLen; }
+	/** 客户端：控制的弹射器本体（轨道所在区块在客户端加载着才有）。 */
+	@Nullable
+	public EmalsTrackBlockEntity clientTrack() {
+		if (level == null || resolvedStart == null || !level.isLoaded(resolvedStart)) return null;
+		BlockEntity be = level.getBlockEntity(resolvedStart);
+		return be instanceof EmalsTrackBlockEntity t ? t : null;
+	}
 
-	public CatapultPhase phase() { return CatapultPhase.values()[phaseOrd]; }
-
-	/** 渲染用：梭车离起点 m（按同步值外推：行程中按 v + a·t，回位按回位速度）。 */
-	public double renderShuttleS(float partial) {
-		double t = (ticksSinceSync + partial) * TICK;
-		double s = shuttleS;
-		CatapultPhase ph = phase();
-		if (ph == CatapultPhase.STROKE) {
-			s += shuttleV * t + 0.5 * accel * t * t;
-		} else if (ph == CatapultPhase.RETRACT && shuttleV <= 0) {
-			s -= CatapultTuning.RETRACT_SPEED * t;  // 制动段刹停只要几厘米，画面上直接从停点回位
-		} else if (ph == CatapultPhase.READY) {
-			s = 0;
+	/** 绑定状态一行（界面 / 护目镜）。 */
+	public Component bindLine() {
+		EmalsTrackBlockEntity t = clientTrack();
+		long ship = t == null ? 0 : t.deckShip();
+		if (bindState == BIND_OK) {
+			return ship > 0 ? Component.translatable("radaraddon.emals.bind.ship", ship) : Component.translatable("radaraddon.emals.bind.world");
 		}
-		return CatapultTuning.clamp(s, 0.0, Math.max(0, trackLen - 1.0 - CatapultTuning.SHUTTLE_REACH));
+		if (bindState == BIND_ADJACENT) return Component.translatable("radaraddon.emals.bind.adjacent");
+		if (bindState == BIND_LOST) return Component.translatable("radaraddon.emals.bind.lost");
+		return Component.translatable("radaraddon.emals.bind.none");
 	}
-
-	@Override
-	protected AABB createRenderBoundingBox() {
-		AABB box = new AABB(worldPosition).inflate(1);
-		if (trackStart == null || trackLen <= 0) return box;
-		BlockPos end = trackStart.relative(trackFacing, trackLen - 1);
-		return box.minmax(new AABB(trackStart).minmax(new AABB(end)).inflate(1));
-	}
-
-	// ---- 护目镜 ----
 
 	@Override
 	public boolean addToGoggleTooltip(List<Component> tooltip, boolean sneaking) {
-		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.emals.goggle.title")));
-		if (trackStart == null) {
-			tooltip.add(line(Component.translatable("radaraddon.emals.goggle.no_track")));
-		} else if (trackLen < CatapultTuning.MIN_TRACK || trackLen > CatapultTuning.MAX_TRACK) {
-			tooltip.add(line(Component.translatable("radaraddon.emals.goggle.bad_track", trackLen,
-					CatapultTuning.MIN_TRACK, CatapultTuning.MAX_TRACK)));
-		} else {
-			tooltip.add(line(Component.translatable("radaraddon.emals.goggle.track", trackLen,
-					fmt(trackLen - CatapultTuning.BRAKE_ZONE))));
-		}
-		tooltip.add(line(Component.translatable("radaraddon.emals.goggle.phase",
-				Component.translatable("radaraddon.emals.phase." + phase().name().toLowerCase(Locale.ROOT)))));
-		tooltip.add(line(Component.translatable("radaraddon.emals.goggle.speed", fmt(endSpeed()))));
-		tooltip.add(line(Component.translatable("radaraddon.emals.goggle.stores", fmt(storedMJ), stores,
-				fmt(stores * CatapultTuning.STORE_J / 1e6))));
-		if (phase() == CatapultPhase.HOOKED && hookedMassT > 0) {
-			tooltip.add(line(Component.translatable("OK".equals(preReason) ? "radaraddon.emals.goggle.pre_ok" : "radaraddon.emals.goggle.pre_bad",
-					fmt(hookedMassT), Component.translatable("radaraddon.emals.reason." + preReason.toLowerCase(Locale.ROOT)),
-					fmt(preFeasible))));
-		}
-		if (Float.isFinite(lastRelease) || lastEnergyMJ > 0) {
-			tooltip.add(line(Component.translatable("radaraddon.emals.goggle.last",
-					Float.isFinite(lastRelease) ? fmt(lastRelease) : "-", fmt(lastPeakG), fmt(lastP2m), fmt(lastEnergyMJ))));
-		}
-		tooltip.add(line(Component.translatable("radaraddon.emals.goggle.help")));
+		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.emals.goggle.console")));
+		List<Component> lines = new ArrayList<>();
+		lines.add(bindLine());
+		EmalsTrackBlockEntity t = clientTrack();
+		if (t != null) t.appendStatus(lines);
+		lines.add(Component.translatable("radaraddon.emals.goggle.console_help"));
+		for (Component c : lines) tooltip.add(Component.literal("    ").append(c));
 		return true;
-	}
-
-	private static Component line(Component c) {
-		return Component.literal("    ").append(c);
-	}
-
-	private static String fmt(double v) {
-		if (!Double.isFinite(v)) return "-";
-		return String.format(Locale.ROOT, Math.abs(v) >= 100 ? "%.0f" : Math.abs(v) >= 10 ? "%.1f" : "%.2f", v);
-	}
-
-	// ---- 生命周期 ----
-
-	@Override
-	public void invalidate() {
-		CatapultLink l = link;
-		if (l != null && level != null && !level.isClientSide) {
-			l.abort();
-			if (hookedAircraft != 0) CatapultLinks.detach(hookedAircraft, l);
-			hookedAircraft = 0;
-		}
-		super.invalidate();
 	}
 }

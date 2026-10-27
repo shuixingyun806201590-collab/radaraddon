@@ -1,6 +1,6 @@
 # 甲板双体接触与电磁弹射：张紧误脱、前轮被拖离甲板、末速偏差
 
-- 状态：离线两体仿真 40 项 + 弹射仿真 89 项 + 资源契约 49 项通过；改动文件全源码 javac 0 错；游戏待验（EM-1）
+- 状态：离线两体仿真 40 项 + 弹射仿真 91 项 + 资源契约 62 项通过；改动文件全源码 javac 0 错；游戏待验（EM-1）
 - 适用范围：`vs2/Deck*`、`VsDeckInducer`、`VsWheelInducer`、`vehicle/catapult/`、`art/emals/`；VS 2.3.0-beta.10、Create 0.5.1.j；2026-10-27
 - 检索词：航母 甲板 船上的船 相对速度 反作用力 弹射 EMALS 牵制杆 弹射杆 梭车 储能飞轮 冷弹射 峰均比
 - 来源：[EM-1 任务卡](../../docs/ai/tasks/2026-10-27-emals-deck.md)；`tools/ai/test_deck_wheel_sim.py`、`test_emals_sim.py`、`test_emals_assets.py`
@@ -14,6 +14,7 @@
 ## 修复与无效尝试
 - 有效：额定检查只在 HOOKED；张紧到额定即释放并按剩余行程重算加速度；PI 闭环 + 牵制杆测得的前推作前馈（峰均比 1.03，末速误差 0.2%）；脱钩取离末端最近的一步（s + v·dt/2）。
 - 无效：张紧阶段也做额定检查（全部弹射 0.1 s 内被取消）；只加积分（峰均比仍 1.11）。
+- R1：控制台可绑定别处（另一艘船）的轨道后，**梭车不能再由控制台的 BER 画**（VS 按方块所在船的变换画 BER，画到别的船坐标系会错位）→ 弹射器本体放在轨道起点段方块实体，梭车在轨道自己的船里画；只给起点段建 BE：`newBlockEntity` 按状态返回 null，`onRemove` 在起点段变中段时撤掉。
 
 ## 下次如何验证
 `python tools/ai/test_emals_sim.py --verbose`、`test_deck_wheel_sim.py`、`test_emals_assets.py`、`python art/emals/build.py --check`、`python art/landing_gear/animcheck.py`；游戏内按任务卡第 6 段待验清单（双端同 jar）。

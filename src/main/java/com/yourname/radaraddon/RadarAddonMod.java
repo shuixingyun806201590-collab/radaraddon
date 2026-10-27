@@ -866,7 +866,7 @@ public class RadarAddonMod {
             )
             .build(null)
    );
-   // EM-1 P2 电磁弹射器（新增 ID）：轨道段 / 控制台 / 储能飞轮，见 docs/ai/tasks/2026-10-27-emals-deck.md
+   // EM-1 电磁弹射器（新增 ID）：轨道段（起点段带方块实体 = 弹射器本体）/ 控制台（遥控面板），见 docs/ai/tasks/2026-10-27-emals-deck.md
    public static final RegistryObject<Block> EMALS_TRACK_BLOCK = BLOCKS.register(
       "emals_track", () -> new com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlock(
          Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F, 6.0F).sound(SoundType.METAL)
@@ -877,19 +877,11 @@ public class RadarAddonMod {
          Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.5F).sound(SoundType.METAL).noOcclusion()
       )
    );
-   public static final RegistryObject<Block> EMALS_STORAGE_BLOCK = BLOCKS.register(
-      "emals_storage", () -> new com.yourname.radaraddon.vehicle.catapult.EmalsStorageBlock(
-         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F, 6.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
-      )
-   );
    public static final RegistryObject<Item> EMALS_TRACK_ITEM = ITEMS.register(
       "emals_track", () -> new BlockItem((Block)EMALS_TRACK_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
    public static final RegistryObject<Item> EMALS_CONTROLLER_ITEM = ITEMS.register(
       "emals_controller", () -> new BlockItem((Block)EMALS_CONTROLLER_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
-   );
-   public static final RegistryObject<Item> EMALS_STORAGE_ITEM = ITEMS.register(
-      "emals_storage", () -> new BlockItem((Block)EMALS_STORAGE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.catapult.EmalsControllerBlockEntity>> EMALS_CONTROLLER_BE = BLOCK_ENTITIES.register(
       "emals_controller",
@@ -898,10 +890,10 @@ public class RadarAddonMod {
             )
             .build(null)
    );
-   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.catapult.EmalsStorageBlockEntity>> EMALS_STORAGE_BE = BLOCK_ENTITIES.register(
-      "emals_storage",
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlockEntity>> EMALS_TRACK_BE = BLOCK_ENTITIES.register(
+      "emals_track",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
-               com.yourname.radaraddon.vehicle.catapult.EmalsStorageBlockEntity::new, new Block[]{(Block)EMALS_STORAGE_BLOCK.get()}
+               com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlockEntity::new, new Block[]{(Block)EMALS_TRACK_BLOCK.get()}
             )
             .build(null)
    );
@@ -1870,6 +1862,7 @@ public class RadarAddonMod {
                   RadarAddonNetwork.register();
                   com.yourname.radaraddon.network.RcwsNetwork.register();
                   com.yourname.radaraddon.network.ExtNetwork.register();
+                  com.yourname.radaraddon.network.CatapultNetwork.register();
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
                   com.yourname.radaraddon.observer.net.ObserverNetwork.register();

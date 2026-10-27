@@ -13,18 +13,10 @@
   "emals_controller": {
    "elements": 7
   },
-  "emals_storage": {
-   "elements": 14
-  },
-  "emals_rotor": {
-   "elements": 12
-  },
   "emals_shuttle": {
    "elements": 6
   },
   "checks": {
-   "rotorVertexPx": 6.765,
-   "cagePostPx": 8.1317,
    "launchBarPads": [
     5.6,
     6.1
@@ -42,7 +34,7 @@
    64
   ],
   "opaque": true,
-  "sha256": "80d24c50ab078553daf880cd5c08eed912a64bccc5c420aae1faf39079ef0497"
+  "sha256": "7ef63858cbdff966c1739906ca8d31e53ed7bcf2dd96684b1e25237a777ac0b3"
  },
  "checks": [
   "Java 坐标 −16..32",
@@ -53,7 +45,6 @@
   "轨道顶面齐平 y 16",
   "梭车车架在槽里两导轨之间",
   "梭车夹爪罩住弹射杆挂头（横向 + 纵向）",
-  "转子不扫到防护笼 / 轴承座",
   "贴图全不透明"
  ],
  "replays": [

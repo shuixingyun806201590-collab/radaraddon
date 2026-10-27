@@ -69,8 +69,12 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	private boolean sentWant = true;
 	/** 客户端：是否已收到过一次服务端状态（第一次直接采用，之后只做平滑纠偏）。 */
 	private boolean clientSynced;
-	/** EM-1 P2：前起落架挂在弹射器上（弹射杆放下）；服务端判定，同步给客户端做动画。 */
+	/** EM-1：前起落架挂在弹射器上（弹射杆放下）；服务端判定，同步给客户端做动画。 */
 	private boolean catBar;
+	/** EM-1 R1：给机载雷达 HUD 的弹射器状态（{@link #CAT_NONE} …）与设定末速 m/s（服务端判定，同步给客户端）。 */
+	public static final int CAT_NONE = 0, CAT_ZONE = 1, CAT_HOOKED = 2, CAT_LAUNCH = 3;
+	private int catState;
+	private int catSpeed;
 	private double barNow, prevBar;
 
 	// ---- 客户端动画状态（服务端每 0.1 s 左右下发，客户端插值） ----
@@ -181,14 +185,20 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	}
 
 	/**
-	 * EM-1 P2：前起落架放下且承重 → 登记为可挂钩（键 = 脚下甲板船，世界地面按维度）；挂点 = 前轮轮轴（船坞坐标）。
-	 * 同时把"本轮挂在弹射器上"同步给客户端放下弹射杆。
+	 * EM-1：前起落架放下且承重 → 登记为可挂钩（键 = 脚下甲板船，世界地面按维度）；挂点 = 前轮轮轴（船坞坐标）。
+	 * 同时把弹射器状态同步给客户端：弹射杆放下（挂上后）与 HUD 钮（在挂钩区 / 已挂上 / 弹射中 + 设定末速）。
 	 */
 	private void offerCatapult(VsWheelInducer ind, long aircraftId, long key, WheelVec anchorShip, WheelCommand cmd, long gameTime) {
 		CatapultLink link = CatapultLinks.get(aircraftId);
 		boolean bar = link != null && link.noseKey() == key && link.engaged();
-		if (bar != catBar) {
+		CatapultLink shown = bar ? link : CatapultLinks.zone(aircraftId, gameTime);
+		int state = bar ? (link.phase() == com.yourname.radaraddon.vehicle.catapult.CatapultPhase.HOOKED ? CAT_HOOKED : CAT_LAUNCH)
+				: shown != null ? CAT_ZONE : CAT_NONE;
+		int speed = shown == null ? 0 : (int) Math.round(shown.endSpeed());
+		if (bar != catBar || state != catState || speed != catSpeed) {
 			catBar = bar;
+			catState = state;
+			catSpeed = speed;
 			sendData();
 		}
 		if (cmd.stowed() || sequencer.gear() < 1.0) return;
@@ -335,6 +345,11 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 	public double renderDoor() { return sequencer.door(); }
 
+	/** HUD 用：弹射器状态（CAT_*）与设定末速 m/s。 */
+	public int catapultState() { return catState; }
+
+	public int catapultSpeed() { return catSpeed; }
+
 	/** 渲染用：弹射杆放下程度 0（收起贴支柱）..1（放下挂在梭车上）。 */
 	public double renderLaunchBar(float partial) { return prevBar + (barNow - prevBar) * partial; }
 
@@ -407,6 +422,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			tag.putFloat("VisRoll", (float) visRoll);
 			tag.putBoolean("VisContact", visContact);
 			tag.putBoolean("CatBar", catBar);
+			tag.putByte("CatState", (byte) catState);
+			tag.putShort("CatSpeed", (short) catSpeed);
 		}
 	}
 
@@ -442,6 +459,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			visRoll = tag.getFloat("VisRoll");
 			visContact = tag.getBoolean("VisContact");
 			catBar = tag.getBoolean("CatBar");
+			catState = tag.getByte("CatState");
+			catSpeed = tag.getShort("CatSpeed");
 		}
 	}
 

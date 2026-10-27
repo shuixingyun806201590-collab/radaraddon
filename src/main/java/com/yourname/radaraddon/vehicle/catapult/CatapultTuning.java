@@ -3,17 +3,13 @@ package com.yourname.radaraddon.vehicle.catapult;
 /**
  * EM-1 电磁弹射器（EMALS）参数。顶层类，纯 Java。
  * <p>
- * 参考公开资料：福特级 EMALS 直线感应电机约 91 m，可把 45 t 飞机加速到约 67 m/s（130 节）；每台盘式交流发电机储能
- * 最多 121 MJ、四台；约 45 s 充满；闭环保持恒定拖曳力；设计效率约 90%。游戏里 1 格 = 1 m，轨道长度由玩家铺设。
+ * 参考公开资料：福特级 EMALS 直线感应电机约 91 m，可把 45 t 飞机加速到约 67 m/s（130 节）；闭环保持恒定拖曳力；
+ * 设计效率约 90%。游戏里 1 格 = 1 m，轨道长度由玩家铺设；电源不设上限（R1 用户去掉了储能方块），用电只作记录。
  */
 public final class CatapultTuning {
 	private CatapultTuning() {}
 
 	public static final double G = 9.81;
-	/** 每台储能飞轮（盘式交流发电机）的容量 J。 */
-	public static final double STORE_J = 121.0e6;
-	/** 一条弹射器最多接几台储能飞轮。 */
-	public static final int MAX_STORES = 4;
 	/** 电能 → 机械能效率（直线感应电机 + 变频）。 */
 	public static final double EFFICIENCY = 0.90;
 	/** 直线电机最大推力 N。 */
@@ -49,12 +45,9 @@ public final class CatapultTuning {
 	public static final double SHUTTLE_REACH = 0.70;
 	/** 梭车回位速度 m/s；末端制动减速度 m/s²（只影响画面）。 */
 	public static final double RETRACT_SPEED = 4.0, SHUTTLE_BRAKE_DECEL = 900.0;
-	/** 末速档位 m/s。 */
+	/** 末速档位 m/s；默认档下标。 */
 	public static final double[] END_SPEEDS = {40, 50, 60, 70, 80};
-	/** 储能飞轮满能量时的转速 rpm（只用于显示 / 画面）。 */
-	public static final double STORE_FULL_RPM = 6400.0;
-	/** 充能：Create 应力 SU × 这个系数 = 充能功率 W（与车轮 TORQUE_PER_SU 同一换算）。 */
-	public static final double WATTS_PER_SU = 250.0;
+	public static final int DEFAULT_SPEED_INDEX = 2;
 
 	public static double clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
 }

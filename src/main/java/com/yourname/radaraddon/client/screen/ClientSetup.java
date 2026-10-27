@@ -62,7 +62,6 @@ public class ClientSetup {
         event.register(RadarPartialModels.RADAR_TOP_RL);
         event.register(RadarPartialModels.NAVAL_SCREW_LOCK_RL);
         event.register(RadarPartialModels.EMALS_SHUTTLE_RL);
-        event.register(RadarPartialModels.EMALS_ROTOR_RL);
     }
 
     @SubscribeEvent
@@ -175,10 +174,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.EngineTelegraphGeoRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.LANDING_GEAR_BE.get(),
                 com.yourname.radaraddon.client.LandingGearRenderer::new);
-        event.registerBlockEntityRenderer(RadarAddonMod.EMALS_CONTROLLER_BE.get(),
-                com.yourname.radaraddon.client.EmalsControllerRenderer::new);
-        event.registerBlockEntityRenderer(RadarAddonMod.EMALS_STORAGE_BE.get(),
-                com.yourname.radaraddon.client.EmalsStorageRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.EMALS_TRACK_BE.get(),
+                com.yourname.radaraddon.client.EmalsTrackRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.AESA_ARRAY_ENTITY.get(),
                 com.yourname.radaraddon.client.AesaArrayGeoRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.STEERING_GEAR_ENTITY.get(),
@@ -322,11 +319,6 @@ public class ClientSetup {
             com.jozufozu.flywheel.backend.instancing.InstancedRenderRegistry
                     .configure(RadarAddonMod.NAVAL_SCREW_BREECH_BE.get())
                     .factory(com.yourname.radaraddon.client.NavalScrewBreechInstance::new)
-                    .apply();
-            // EM-1 P2：储能飞轮的贯通轴走 Create 实例化（转子由 EmalsStorageRenderer 画）
-            com.jozufozu.flywheel.backend.instancing.InstancedRenderRegistry
-                    .configure(RadarAddonMod.EMALS_STORAGE_BE.get())
-                    .factory(com.simibubi.create.content.kinetics.base.ShaftInstance::new)
                     .apply();
         });
 

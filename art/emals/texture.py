@@ -1,6 +1,6 @@
 """电磁弹射器原创像素贴图：128×64，8×4 格材质，每格 16×16（1 模型像素 = 1 贴图像素），全不透明。
 
-配色参照航母飞行甲板（深灰防滑涂层、白色虚线、黄黑警示）与舰船机电设备（铜绕组、海军灰机壳）；
+配色参照航母飞行甲板（深灰防滑涂层、白色虚线、黄黑警示）与舰船机电设备（铜绕组、海军灰机壳、控制台）；
 画法按 TK-ART-001：每种材质自己的色阶，大面安静、边角与功能件承担对比，纹理方向表达材质。没有拷贝任何第三方贴图。
 """
 import math
@@ -14,8 +14,7 @@ W, H = COLS * 16, ROWS * 16
 TILES = {
     "deck": 0, "deck_track": 1, "deck_start": 2, "deck_end": 3, "slot": 4, "rail": 5, "stator": 6, "casing": 7,
     "hazard": 8, "brake": 9, "panel": 10, "screen": 11, "lamp": 12, "cabinet": 13, "vent": 14, "knob": 15,
-    "housing": 16, "endplate": 17, "fins": 18, "cage": 19, "rotor": 20, "rotor_rim": 21, "hub": 22, "shuttle": 23,
-    "shuttle_dark": 24, "grease": 25,
+    "shuttle": 23, "shuttle_dark": 24, "grease": 25,  # 16–22 空（R1 去掉了储能飞轮的材质）
 }
 
 C = {
@@ -38,10 +37,6 @@ C = {
     "panel": (54, 60, 68), "panel_d": (40, 44, 50), "panel_l": (72, 80, 90),
     "scr": (16, 34, 26), "scr_l": (110, 230, 140), "scr_m": (48, 132, 76), "bezel": (34, 38, 44),
     "g_on": (90, 230, 110), "a_on": (250, 180, 50), "r_on": (236, 64, 54), "off": (60, 62, 66),
-    # 储能飞轮
-    "house": (78, 92, 104), "house_d": (60, 72, 82), "house_l": (100, 114, 126),
-    "fin": (52, 58, 64), "fin_l": (76, 84, 92),
-    "rotor_cu": (190, 120, 64), "rotor_st": (150, 156, 162), "rotor_d": (96, 100, 106), "magnet": (52, 54, 60),
     # 梭车：安全黄 + 油污
     "shut": (228, 184, 36), "shut_d": (176, 138, 24), "shut_l": (246, 214, 96), "grease": (62, 56, 44),
 }
@@ -203,46 +198,6 @@ def paint():
     d.ellipse((x + 3, y + 3, x + 12, y + 12), fill=C["rail_d"] + (255,))
     d.ellipse((x + 5, y + 5, x + 10, y + 10), fill=C["rail"] + (255,))
     rect(x + 7, y + 3, x + 8, y + 7, "black")
-    # ---- 储能飞轮 ----
-    x, y = fill("housing", "house")
-    bevel(x, y, "house_l", "house_d")
-    for k in range(8):  # 螺栓圈
-        a = k * math.pi / 4
-        px(x + int(round(7.5 + 5.5 * math.cos(a))), y + int(round(7.5 + 5.5 * math.sin(a))), "rivet")
-    d.ellipse((x + 5, y + 5, x + 10, y + 10), fill=C["house_d"] + (255,))
-    x, y = fill("endplate", "fin")
-    bevel(x, y, "fin_l", "black")
-    for (i, j) in ((2, 2), (13, 2), (2, 13), (13, 13), (7, 1), (1, 7), (14, 8), (8, 14)):
-        px(x + i, y + j, "rail_d")
-    x, y = fill("fins", "fin")
-    for i in range(0, 16, 2):
-        d.line([(x + i, y), (x + i, y + 15)], fill=C["fin_l"] + (255,))
-    x, y = fill("cage", "yellow")  # 防护笼：黄色（转动件警示）
-    for j in range(16):
-        if j % 4 == 0:
-            d.line([(x, y + j), (x + 15, y + j)], fill=C["paint_y_d"] + (255,))
-    # 转子端面：8 个扇区铜 / 钢交替（转起来看得出），外圈永磁体，内圈轮毂
-    x, y = fill("rotor", "rotor_st")
-    for j in range(16):
-        for i in range(16):
-            dx, dy = i - 7.5, j - 7.5
-            r = math.hypot(dx, dy)
-            sector = int(((math.atan2(dy, dx) + math.pi) / (2 * math.pi)) * 8) % 8
-            if r > 6.6:
-                col = "magnet" if (sector % 2 == 0) else "rotor_d"
-            elif r > 2.4:
-                col = "rotor_cu" if sector % 2 == 0 else "rotor_st"
-            else:
-                col = "rotor_d"
-            px(x + i, y + j, col)
-    x, y = fill("rotor_rim", "magnet")
-    for i in range(0, 16, 4):
-        rect(x + i, y + 1, x + i + 1, y + 14, "rotor_st")
-    d.line([(x, y), (x + 15, y)], fill=C["rotor_d"] + (255,))
-    d.line([(x, y + 15), (x + 15, y + 15)], fill=C["rotor_d"] + (255,))
-    x, y = fill("hub", "rotor_d")
-    d.ellipse((x + 4, y + 4, x + 11, y + 11), fill=C["rail"] + (255,))
-    d.ellipse((x + 6, y + 6, x + 9, y + 9), fill=C["rotor_d"] + (255,))
     # ---- 梭车 ----
     x, y = fill("shuttle", "shut")
     bevel(x, y, "shut_l", "shut_d")
