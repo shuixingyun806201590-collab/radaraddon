@@ -1915,5 +1915,7 @@
   "radaraddon.arrest.hud_none": "本机没有尾钩",
   "radaraddon.arrest.hud_down": "尾钩放下",
   "radaraddon.arrest.hud_up": "尾钩收起",
-  "radaraddon.arrest.clear": "已脱钩：钢索从钩里掉出，尾钩自动收起"
+  "radaraddon.arrest.clear": "已脱钩：钢索从钩里掉出，尾钩自动收起",
+  "block.radaraddon.ship_ai_core": "舰船 AI 核心",
+  "block.radaraddon.ship_ai_core.tooltip": "仅用于战役 AI 蓝图：一个方块代替 TAOV 舰船导航脑和舵机，箭头朝向船头"
 }

@@ -1851,5 +1851,7 @@
   "radaraddon.arrest.hud_none": "No tailhook on this aircraft",
   "radaraddon.arrest.hud_down": "Hook down",
   "radaraddon.arrest.hud_up": "Hook up",
-  "radaraddon.arrest.clear": "Wire clear: hook disengaged and raised automatically"
+  "radaraddon.arrest.clear": "Wire clear: hook disengaged and raised automatically",
+  "block.radaraddon.ship_ai_core": "Ship AI Core",
+  "block.radaraddon.ship_ai_core.tooltip": "Campaign AI blueprints only: one block replaces the TAOV naval navigator and helm; the arrow faces the bow"
 }

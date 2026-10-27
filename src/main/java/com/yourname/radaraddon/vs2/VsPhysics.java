@@ -356,6 +356,18 @@ public final class VsPhysics {
       return VsDeckInducer.getOrCreate(ship);
    }
 
+   /** SH-2：舰船 AI 一体核心的舵机物理（VsHelmInducer，物理线程）；舰船 AI 只经此取得。 */
+   @Nullable
+   public static VsHelmInducer helmController(@Nullable Object ship) {
+      return VsHelmInducer.getOrCreate(ship);
+   }
+
+   /** 只查不建。 */
+   @Nullable
+   public static VsHelmInducer helmControllerIfPresent(@Nullable Object ship) {
+      return VsHelmInducer.peek(ship);
+   }
+
    public static boolean applyDeltaV(@Nullable Object ship, Vec3 deltaV) {
       if (ship != null && deltaV != null) {
          wake(ship);

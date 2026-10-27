@@ -117,6 +117,12 @@ public final class CampaignTerrain {
         int floor=c!=null?c.getHeight(Heightmap.Types.OCEAN_FLOOR,ix&15,iz&15)+1:genHeight(l,ix,iz,Heightmap.Types.OCEAN_FLOOR_WG);
         return floor<=l.getSeaLevel()-depth;
     }
+    /** SH-1 ship AI: the first free y above the sea floor (loaded heightmap; else the generator when {@code probe}, memoised), NaN when unknown. */
+    public static double seaFloor(ServerLevel l,int x,int z,boolean probe){
+        var c=l.getChunkSource().getChunkNow(x>>4,z>>4);
+        if(c!=null)return c.getHeight(Heightmap.Types.OCEAN_FLOOR,x&15,z&15)+1;
+        return probe?genHeight(l,x,z,Heightmap.Types.OCEAN_FLOOR_WG):Double.NaN;
+    }
     public static boolean spawnShip(ServerLevel l,CampaignSavedData d,CampaignNode n){
         // Bug fix (10-19): only loaded chunks were checked, so ships almost never spawned away from players. Use the generator noise probe instead.
         for(double radius:new double[]{1800,2600,3400})for(int i=0;i<16;i++){double a=i*Math.PI/8;Vec3 p=n.pos.add(Math.cos(a)*radius,0,Math.sin(a)*radius);

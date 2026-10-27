@@ -539,7 +539,9 @@ def wiring():
     check("book.markReady(lead)" in gd and "book.assembled(lead, t)" in gd and "GaFlight.ASSEMBLE_MAX" in gd and "w.leadPass = lp.memory.passes;" in gd
           and "p.leadTarget = lp.target;" in gd and "p.fixed != null" in gd,
           "GaDriver: lead holds until its wingmen are in their slots (or 90 s), wingmen get the lead's state and target; a nuke on a fixed point stays out")
-    check('public static synchronized String zone(long sid){Vec3 c=FLOWN.get(sid);return c==null?null:"site:"' in cap,
+    # SH-1: warships keep their own fleet key (ZONES, set only by CampaignAiPilots.ship); aircraft still fall back to their stronghold centre
+    check('public static synchronized String zone(long sid){Vec3 c=FLOWN.get(sid);if(c==null)return null;String z=ZONES.get(sid);return z!=null?z:"site:"' in cap
+          and cap.count("ZONES.put(") == 1 and "ZONES.put(sid,\"fleet:\"" in cap[cap.index("static void ship("):],
           "CampaignAiPilots.zone: the stronghold a campaign hull flies for (only the same control zone teams up)")
     for name in ("GaFlight.java", "GaFlightBook.java", "GaWing.java", "GaFlightMember.java"):
         code = re.sub(r"/\*.*?\*/|//[^\n]*", "", (SRC / "ai/tac" / name).read_text(encoding="utf-8"), flags=re.S)

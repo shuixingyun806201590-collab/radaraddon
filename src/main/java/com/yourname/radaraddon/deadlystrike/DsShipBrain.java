@@ -64,6 +64,9 @@ public final class DsShipBrain {
         if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)) return;
 		SensorAiLease.grant(id, level.getGameTime());
 		SensorIdlePower.wakeAiShip(level, id);
+		// SH-1: a campaign warship sailed by the ship AI fights with its virtual weapons; the deadlystrike program, the xgetl script
+		// (DsXgetlBind) and DsSurfaceDriver's world force would fight its helm
+		if (com.yourname.radaraddon.ai.ship.ShipDriver.flies(id)) return;
 		DsLoadout load = DsLoadoutScan.of(level, id);
 		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
 			return;
