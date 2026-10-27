@@ -12,6 +12,8 @@ import subprocess
 import tempfile
 
 SOURCE = r'''package com.yourname.radaraddon.flight;
+import com.yourname.radaraddon.guidance.AamPass;
+import com.yourname.radaraddon.guidance.AamPassSnap;
 import com.yourname.radaraddon.guidance.AamRecover;
 import com.yourname.radaraddon.guidance.SurfacePass;
 import com.yourname.radaraddon.guidance.SurfacePassSnap;
@@ -59,6 +61,17 @@ public class AeroProbe {
   FlightSample ai=base(); ai.ai=true; ai.desiredZ=1; ai.desiredX=0;
   FlightSample pl=base(); pl.desiredZ=1; pl.desiredX=0;
   check("ai command is weaker", Math.abs(yaw(fly(ai)))<Math.abs(yaw(fly(pl)))-0.05);
+  FlightSample aiG=role(false); aiG.ai=true;
+  FlightSample plG=role(false);
+  double gAi=FlightKernelWork.availableG(aiG, 80, 5);
+  double gPl=FlightKernelWork.availableG(plG, 80, 5);
+  check("ai factor applies once", Math.abs(gAi-gPl*0.32)<1.0e-6 && gAi<gPl);
+  FlightSample small=base(); small.desiredX=Math.cos(Math.toRadians(2)); small.desiredZ=Math.sin(Math.toRadians(2));
+  small.bodyX=1; small.maxAoADeg=20;
+  FlightSample wide=base(); wide.desiredX=Math.cos(Math.toRadians(20)); wide.desiredZ=Math.sin(Math.toRadians(20));
+  wide.bodyX=1; wide.maxAoADeg=20;
+  System.out.printf(java.util.Locale.ROOT, "aoa yaw small=%.4f wide=%.4f%n", yaw(fly(small)), yaw(fly(wide)));
+  check("small aoa turns less than a wide command", Math.abs(yaw(fly(small)))<Math.abs(yaw(fly(wide)))-0.01);
  }
  static void continuity() {
   FlightSample a=base(); a.desiredX=Math.cos(Math.toRadians(0.49)); a.desiredZ=Math.sin(Math.toRadians(0.49));
@@ -141,6 +154,7 @@ public class AeroProbe {
   Body m=new Body(); m.y=80; m.vx=cruise(kind); m.bx=1;
   double tx=tx0, tz=tz0, tvx=1.1, tvz=0;
   SurfacePassSnap snap=new SurfacePassSnap();
+  AamPassSnap aamSnap=new AamPassSnap();
   boolean separated=false;
   int aft=0;
   for (int t=0;t<220;t++) {
@@ -158,9 +172,11 @@ public class AeroProbe {
    probe.vx=m.vx; probe.vy=m.vy; probe.vz=m.vz; probe.py=m.y;
    double lat=FlightKernelWork.availableG(probe, m.y, sp);
    if (kind==0) SurfacePass.advance(snap, t, t, false, true, 7L, dist, relativeOpening, sp, lat);
+   if (kind!=0) AamPass.advance(aamSnap, t, t, false, true, 8L, dist, relativeOpening);
    boolean allow=true;
    if (gate) {
     if (kind==0) allow=snap.phase!=SurfacePassSnap.MISSED;
+    else if (aamSnap.phase==AamPassSnap.MISSED) allow=false;
     else {
      // Player medium-AAM/SAM fixtures: match markOvershoot's persistent loss of this target.
      // AI IR's explicit exemption is not represented by these fixtures.
@@ -261,6 +277,14 @@ public class AeroProbe {
   check("aam and sam matrix has valid first misses", aam[1]==12 && sam[1]==12);
   // Keep the proposed total-contact limit; diagnostic geometry must not exempt failed samples.
   check("aam and sam second contacts stay rare", aam[0]<=2 && sam[0]<=2);
+  AamPassSnap switched=new AamPassSnap();
+  switched.phase=AamPassSnap.MISSED; switched.targetId=8L; switched.minDist=10; switched.recede=4; switched.stamp=5;
+  AamPass.advance(switched, 5, 40, false, true, 9L, 30, 0);
+  check("a reachable new target can be intercepted after a miss", switched.phase!=AamPassSnap.MISSED && switched.targetId==9L && switched.minDist==30 && switched.recede==0);
+  AamPassSnap sameTick=new AamPassSnap();
+  sameTick.targetId=8L; sameTick.minDist=20; sameTick.recede=3; sameTick.stamp=6;
+  AamPass.advance(sameTick, 6, 40, false, true, 9L, 200, Math.toRadians(140));
+  check("a same-tick target change clears the old pass", sameTick.targetId==9L && sameTick.recede==0 && sameTick.phase!=AamPassSnap.MISSED);
   check("ungated baseline still reintercepts", open[0]>0 && open[1]==12);
   System.out.printf(java.util.Locale.ROOT,
    "second contacts aam=%d (aft history=%d, large turn=%d) sam=%d (aft history=%d, large turn=%d)%n",
@@ -336,9 +360,94 @@ public class AeroProbe {
   check("old bank write is rejected", !FlightStepGuard.accept(0, 0, 3, 8));
   System.out.println("aamValid="+aam[1]+" aamSecond="+aam[0]+" aamAftHistory="+aam[4]+" agmEarly="+agm[2]);
  }
+ static void closeMissile() {
+  MunitionProfile v1=MunitionProfile.prototypeCloseMissileV1();
+  MunitionProfile v2=MunitionProfile.prototypeCloseMissile();
+  check("close missile profile is version 2", v2.version==2 && v1.version==1);
+  double q=0.5*1.225*132*132;
+  double v1Lift=q*v1.referenceArea*v1.maxLiftCoefficient/12;
+  double v2Lift=q*v2.referenceArea*v2.maxLiftCoefficient/12;
+  double v2Drag=q*v2.referenceArea*v2.zeroLiftDragCoefficient;
+  System.out.printf(java.util.Locale.ROOT, "close lift v1=%.2f v2=%.2f drag=%.2f%n", v1Lift, v2Lift, v2Drag);
+  check("version 2 lift is above the rocket copy", v2Lift>80 && v1Lift<5);
+  check("version 2 zero-lift drag still matches sustain thrust", Math.abs(v2Drag-38.42)<0.2);
+  double lat=track(v2);
+  double old=track(v1);
+  System.out.printf(java.util.Locale.ROOT, "close track lateral v1=%.2f v2=%.2f%n", old, lat);
+  check("version 2 track develops lateral speed", lat>25 && lat>old*4);
+  survey();
+ }
+ static void survey() {
+  double[] speeds={40, 132, 200};
+  double[] densities={1.225, 0.70};
+  int[] phases={MunitionState.ENGINE_SUSTAIN, MunitionState.ENGINE_COAST};
+  double[] fuels={2, 0};
+  int[] signs={1, -1};
+  for (double speed : speeds) for (double density : densities) for (int phase : phases)
+   for (double fuel : fuels) for (int sign : signs) {
+    if (phase==MunitionState.ENGINE_COAST && fuel>0) continue;
+    if (phase==MunitionState.ENGINE_SUSTAIN && fuel<=0) continue;
+    ShotRow row=runRow(MunitionProfile.prototypeCloseMissile(), speed, density, phase, fuel, sign, 40);
+    System.out.printf(java.util.Locale.ROOT,
+     "close row v0=%.1f dens=%.3f phase=%d fuel=%.1f sign=%d lat=%.2f vend=%.2f loss=%.2f lift=%.2f induced=%.2f drag0=%.2f cross=%.2f thrust=%.2f g=%.2f valid=%s%n",
+     speed, density, phase, fuel, sign, row.lat, row.end, row.loss, row.lift, row.induced, row.drag0, row.cross, row.thrust, row.gravity, row.valid);
+    check("close row stays finite", row.valid && Double.isFinite(row.end));
+    if (phase==MunitionState.ENGINE_COAST) check("coast turn does not add speed", row.end<=speed+0.05);
+    if (sign>0) check("positive command gains +X", row.vx>0.0);
+    else check("negative command gains -X", row.vx<0.0);
+   }
+  ShotRow slow=runRow(MunitionProfile.prototypeCloseMissile(), 8, 1.225, MunitionState.ENGINE_COAST, 0, 1, 20);
+  System.out.printf(java.util.Locale.ROOT, "close cold lat=%.3f vend=%.3f%n", slow.lat, slow.end);
+  check("cold low speed stays slow", slow.valid && slow.end<12);
+ }
+ static final class ShotRow {
+  double lat, end, loss, lift, induced, drag0, cross, thrust, gravity, vx;
+  boolean valid;
+ }
+ static ShotRow runRow(MunitionProfile profile, double speed, double density, int phase, double fuel, int sign, int ticks) {
+  ShotRow row=new ShotRow();
+  MunitionState state=new MunitionState();
+  state.velocityZ=speed; state.quaternionW=1; state.fuelMassKg=fuel;
+  state.massKg=profile.dryMassKg+fuel;
+  state.enginePhase=phase; state.elapsedSeconds=1; state.engineElapsedSeconds=phase==MunitionState.ENGINE_COAST?20:2;
+  FlightCommand command=new FlightCommand();
+  command.guidance.set(sign, 0, 0, true, Math.PI, 30);
+  EnvironmentSnapshot env=new EnvironmentSnapshot();
+  env.gravityY=0; env.densityKgPerBlock3=density;
+  FlightStepResult out=new FlightStepResult();
+  FlightScratch scratch=new FlightScratch();
+  row.valid=true;
+  for (int i=0;i<ticks;i++) {
+   FlightKernelWork.step(profile, state, command, env, out, scratch);
+   if (!out.valid) { row.valid=false; break; }
+   state.copyFrom(out.nextState);
+  }
+  row.vx=state.velocityX; row.lat=Math.hypot(state.velocityX, state.velocityY); row.end=Math.hypot(state.velocityX, Math.hypot(state.velocityY, state.velocityZ));
+  row.loss=speed-row.end; row.lift=scratch.diagLiftN; row.induced=scratch.diagInducedN; row.drag0=scratch.diagZeroDragN;
+  row.cross=scratch.diagCrossflowN; row.thrust=scratch.diagThrustN; row.gravity=env.gravityY;
+  return row;
+ }
+ static double track(MunitionProfile profile) {
+  MunitionState state=new MunitionState();
+  state.velocityZ=132; state.quaternionW=1; state.fuelMassKg=2; state.massKg=12;
+  state.enginePhase=MunitionState.ENGINE_SUSTAIN; state.elapsedSeconds=1; state.engineElapsedSeconds=2;
+  FlightCommand command=new FlightCommand();
+  command.guidance.set(1, 0, 0, true, Math.PI, 30);
+  EnvironmentSnapshot env=new EnvironmentSnapshot();
+  env.gravityY=0;
+  FlightStepResult out=new FlightStepResult();
+  FlightScratch scratch=new FlightScratch();
+  for (int i=0;i<40;i++) {
+   FlightKernelWork.step(profile, state, command, env, out, scratch);
+   if (!out.valid) return -1;
+   state.copyFrom(out.nextState);
+  }
+  return Math.hypot(state.velocityX, state.velocityY);
+ }
  public static void main(String[] args) {
   units();
   continuity();
+  closeMissile();
   gates();
   if (fails!=0) { System.out.println("FAILED "+fails); System.exit(1); }
   System.out.println("ALL PASSED");
@@ -366,6 +475,7 @@ def main():
         "flight/FlightAssemblyInput.java", "flight/FlightAssemblyModule.java", "flight/FlightAssemblyEngine.java",
         "flight/EnvironmentSnapshot.java", "flight/FlightStepResult.java", "flight/FlightScratch.java",
         "guidance/SurfacePassSnap.java", "guidance/SurfacePass.java", "guidance/AamRecover.java",
+        "guidance/AamPassSnap.java", "guidance/AamPass.java",
     ]
     files = [root / name for name in names]
     for file in files:

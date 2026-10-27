@@ -972,8 +972,7 @@ public final class LaserPodRackScan {
                 || b instanceof CloseMissile1rackBlock
                 || b == MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK.get()
                 || b instanceof CloseMissile2rackBlock) {
-            CloseMissile1rackgoProcedure.execute(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ());
-            return true;
+            return CloseMissile1rackgoProcedure.execute(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ());
         }
         if (b == MianbaosModernwarfareModBlocks.FAR_MISSILE_1RACK.get()
                 || b instanceof FarMissile1rackBlock

@@ -6,7 +6,7 @@
 - `eo-tgp-g1-g6` / Grok：[占用](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) G1–G6 已构建三包，运行待验。不占 `RadarAddonNetwork`/`ShipYardOps`。不抢 G4/C8/C9。
 - GPT：[破坏候选版/待验](docs/ai/tasks/2026-10-13-weapon-destruction.md)：三包1BC157C8已备份部署；保留Cursor C3/H1/H2；3093回归/54入口源码过，游戏、压力及剩余架构缺口未过。D:/5其他工作不合并。
 - Claude修破坏5项(未构建)；Grok实测:[卡](docs/ai/tasks/2026-10-13-weapon-destruction-grok-test.md)
-- `ds-ai-workbench-v2` / Grok待实施、GPT代码验收：[工坊](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)；[学习脑/联合AI](docs/ai/tasks/2026-10-13-ds-learning-brain-grok.md)。设计就绪，64项检查；[机动/IR修复](docs/ai/tasks/2026-10-14-missile-authority-ir-grok.md)待Grok实施。未实现、训练或部署。
+- `ds-ai-workbench-v2` / Grok待实施、GPT代码验收：[工坊](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)；[学习脑/联合AI](docs/ai/tasks/2026-10-13-ds-learning-brain-grok.md)。设计就绪，64项检查；[机动/IR返修](docs/ai/tasks/2026-10-14-missile-authority-ir-rework.md) R1–R6已改，主354，未部署。
 - `agm-complete-20261013` / 总范围未完：[AGM总交接](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。A11未迁移，实机未验。
 - `munition-terrain-perf-20261013` / P1已交：[区块卡](docs/ai/tasks/2026-10-13-munition-terrain-perf-grok.md)。无性能采样，不能标达成。
 - `missile-aero-20261013` / GPT补齐T1/T2：[返修卡](docs/ai/tasks/2026-10-13-missile-aero-gpt-review.md)。仅静态检查，未运行新探针。

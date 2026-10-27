@@ -37,7 +37,18 @@ public final class AamWarmupClient {
     private static boolean irMode;
     private static byte lastKind;
     private static BlockPos lastSeat;
+    private static BlockPos lastRack;
     private static long lockShipId;
+    private static long serverShip;
+    private static int serverCode = -1;
+    private static long serverTick = Long.MIN_VALUE;
+    private static BlockPos serverRack;
+    private static int serverSeq;
+    private static int serverSession;
+    private static String serverDetail = "";
+    private static long rejectTick = Long.MIN_VALUE;
+    private static int observeSeq;
+    private static int sessionEpoch;
     private static long dingedShip;
     private static int acquireTicks;
     private static int loseTicks;
@@ -57,11 +68,53 @@ public final class AamWarmupClient {
     }
 
     public static boolean isLocked() {
-        return warm && lockShipId != 0L;
+        return AamFireGate.isLocked(warm, irMode, lockShipId, serverCode, serverShip, serverTick, lastLockTick,
+                rackKey(serverRack), rackKey(lastRack), serverSession, sessionEpoch);
     }
 
     public static long fireShipId() {
-        return isLocked() ? lockShipId : 0L;
+        return AamFireGate.fireShipId(irMode, isLocked(), lockShipId, serverShip);
+    }
+
+    public static void acceptServer(long ship, int code, BlockPos rack, int seq, int session) {
+        acceptServer(ship, code, rack, seq, session, "");
+    }
+
+    public static void acceptServer(long ship, int code, BlockPos rack, int seq, int session, String detail) {
+        if (!warm) return;
+        if (!AamFireGate.ackAcceptable(session, sessionEpoch, rackKey(rack), rackKey(lastRack),
+                seq, observeSeq, serverSeq)) {
+            rejectTick = lastLockTick;
+            return;
+        }
+        serverDetail = detail == null ? "" : detail;
+        serverShip = ship;
+        serverCode = code;
+        serverTick = lastLockTick;
+        serverRack = rack == null ? null : rack.immutable();
+        serverSeq = seq;
+        serverSession = session;
+    }
+
+    private static void clearServerAck() {
+        serverShip = 0L;
+        serverCode = -1;
+        serverTick = Long.MIN_VALUE;
+        serverRack = null;
+        serverSeq = 0;
+        serverSession = 0;
+        serverDetail = "";
+        rejectTick = Long.MIN_VALUE;
+    }
+
+    private static void beginSession() {
+        sessionEpoch = AamFireGate.nextSeq(sessionEpoch);
+        observeSeq = 0;
+        clearServerAck();
+    }
+
+    private static long rackKey(BlockPos pos) {
+        return pos == null ? 0L : pos.asLong();
     }
 
     public static void reset() {
@@ -69,7 +122,9 @@ public final class AamWarmupClient {
         irMode = false;
         lastKind = 0;
         lastSeat = null;
+        lastRack = null;
         lockShipId = 0L;
+        beginSession();
         dingedShip = 0L;
         acquireTicks = 0;
         loseTicks = 0;
@@ -96,7 +151,9 @@ public final class AamWarmupClient {
         lastSeat = seat == null ? null : seat.immutable();
         lastKind = pylon.kind();
         irMode = pylon.irAam();
+        lastRack = pylon.pos() == null ? null : pylon.pos().immutable();
         lockShipId = 0L;
+        beginSession();
         dingedShip = 0L;
         acquireTicks = 0;
         loseTicks = 0;
@@ -130,16 +187,14 @@ public final class AamWarmupClient {
      * 空格边沿：未开圈则打开；已锁则发射；未锁则关圈。
      */
     public static int spaceAction() {
-        if (!warm) return 1;
-        if (lockShipId != 0L) return 2;
-        return 3;
+        return AamFireGate.spaceAction(warm, isLocked());
     }
 
     /**
      * @deprecated 用 {@link #pollSpaceEdge} + {@link #spaceAction}
      */
     public static boolean consumeFirePress(Minecraft mc) {
-        return pollSpaceEdge(mc) && warm && lockShipId != 0L;
+        return pollSpaceEdge(mc) && isLocked();
     }
 
     @SubscribeEvent
@@ -180,8 +235,13 @@ public final class AamWarmupClient {
             dingedShip = 0L;
             acquireTicks = 0;
             loseTicks = 0;
+            beginSession();
         }
         irMode = pylon.irAam();
+        if (pylon.pos() != null && (lastRack == null || !lastRack.equals(pylon.pos()))) {
+            lastRack = pylon.pos().immutable();
+            beginSession();
+        }
         if (lastSeat == null || seat == null || lastSeat.asLong() != seat.asLong()) {
             lastSeat = seat == null ? null : seat.immutable();
         }
@@ -221,6 +281,13 @@ public final class AamWarmupClient {
                 }
             }
             applyLock(mc, cand);
+            if (irMode && pylon.pos() != null) {
+                observeSeq = AamFireGate.nextSeq(observeSeq);
+                com.yourname.radaraddon.network.RadarAddonNetwork.INSTANCE.sendToServer(
+                        new com.yourname.radaraddon.network.SetHudCuesPacket(
+                                seat, java.util.List.of(), true, pylon.pos(), cand, radarLok(feed),
+                                observeSeq, sessionEpoch));
+            }
         }
 
         AamProfile prof = tickProf != null ? tickProf : AamProfile.of(pylon.aamKind());
@@ -260,7 +327,7 @@ public final class AamWarmupClient {
             }
         }
 
-        boolean locked = lockShipId != 0L;
+        boolean locked = isLocked();
         int col = HmdSymbology.withAlpha(locked ? HmdSymbology.MISSILE : (irMode ? 0xFFE8F0F8 : HmdSymbology.PHOS), alpha);
         if (!draw) return;
 
@@ -268,14 +335,19 @@ public final class AamWarmupClient {
         drawCardinals(g, lcx, lcy, largeR, col);
         HmdSymbology.drawHudRing(g, scx, scy, smallR, col);
 
-        String lab = locked ? "LOCK" : (irMode ? "IR RDY" : "SLV");
+        boolean cue = irMode && (lockShipId != 0L || radarLok(feed) != 0L);
+        String lab = locked ? "LOCK" : (cue
+                ? (serverCode == com.yourname.radaraddon.guidance.aam.IrCaptureRules.WARMUP ? "捕获中" : "CUE")
+                : (irMode ? "IR RDY" : "SLV"));
         HmdSymbology.textCentered(g, font, lab, scx, scy - smallR - 10, col);
         if (locked) {
             HmdSymbology.textCentered(g, font, "SPC FIRE", scx, scy + smallR + 4,
                     HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
         } else if (irMode) {
-            HmdSymbology.textCentered(g, font, "GATE", scx, scy + smallR + 4,
-                    HmdSymbology.withAlpha(col, 0.7f));
+            // Server's reason, not a fixed "GATE": the pilot (and a bug report) can see which check refuses.
+            String why = AamFireGate.reason(serverCode, serverTick, rejectTick, lastLockTick, serverDetail);
+            HmdSymbology.textCentered(g, font, why, scx, scy + smallR + 4,
+                    HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
         }
     }
 
@@ -287,11 +359,11 @@ public final class AamWarmupClient {
         AamProfile prof = tickProf;
         int largeR = prof != null ? coneRadiusPx(prof.railHalfConeDeg(), sh) : Math.max(48, sh / 4);
         int smallR = tickSmallR > 0 ? tickSmallR : Math.max(12, largeR / 3);
-        int col = HmdSymbology.withAlpha(lockShipId != 0L ? HmdSymbology.MISSILE : HmdSymbology.PHOS, alpha);
+        int col = HmdSymbology.withAlpha(isLocked() ? HmdSymbology.MISSILE : HmdSymbology.PHOS, alpha);
         HmdSymbology.drawHudRing(g, cx, cy, largeR, col);
         drawCardinals(g, cx, cy, largeR, col);
         HmdSymbology.drawHudRing(g, cx, cy, smallR, col);
-        HmdSymbology.textCentered(g, font, lockShipId != 0L ? "LOCK" : "RDY", cx, cy - smallR - 10, col);
+        HmdSymbology.textCentered(g, font, isLocked() ? "LOCK" : "CUE", cx, cy - smallR - 10, col);
     }
 
     private static void applyLock(Minecraft mc, long cand) {

@@ -75,7 +75,10 @@ public final class MunitionCodec {
                     new Vec3(t.getDouble("cx1"),t.getDouble("cy1"),t.getDouble("cz1")),null);
             }
         }
-        if (!r.profile.id.equals(t.getString("profile")) || r.profile.version != t.getInt("profileVersion")) return null;
+        int savedProfile = t.getInt("profileVersion");
+        boolean closeV1 = "radaraddon:prototype_close_missile".equals(r.profile.id)
+                && r.profile.version == 2 && savedProfile == 1;
+        if (!r.profile.id.equals(t.getString("profile")) || (r.profile.version != savedProfile && !closeV1)) return null;
         long generation=t.getLong("generation");
         if(generation<1 || generation==Long.MAX_VALUE)return null;
         r.generation = generation + 1;

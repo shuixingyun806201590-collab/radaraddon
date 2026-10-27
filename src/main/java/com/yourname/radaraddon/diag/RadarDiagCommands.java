@@ -21,7 +21,11 @@ public final class RadarDiagCommands {
         d.register(Commands.literal("radardiag")
                 .requires(s -> s.hasPermission(2))
                 .then(Commands.literal("pack").executes(ctx -> pack(ctx.getSource(), false)))
-                .then(Commands.literal("profile").executes(ctx -> pack(ctx.getSource(), true))));
+                .then(Commands.literal("profile").executes(ctx -> pack(ctx.getSource(), true)))
+                .then(Commands.literal("irtrace")
+                        .then(Commands.literal("on").executes(ctx -> irTrace(ctx.getSource(), true)))
+                        .then(Commands.literal("off").executes(ctx -> irTrace(ctx.getSource(), false)))
+                        .executes(ctx -> irDump(ctx.getSource()))));
     }
 
     private static int pack(CommandSourceStack source, boolean profile) {
@@ -39,6 +43,18 @@ public final class RadarDiagCommands {
             source.sendSuccess(() -> Component.literal("§a正在打包，完成后送到本机 radaraddon/inbox。"), false);
         }
         RadarDiagPack.request(player, source.getServer(), profile);
+        return 1;
+    }
+
+    private static int irTrace(CommandSourceStack source, boolean on) {
+        com.yourname.radaraddon.guidance.aam.IrShotTrace.setEnabled(on);
+        source.sendSuccess(() -> Component.literal(on ? "§a红外追踪开" : "§e红外追踪关"), false);
+        return 1;
+    }
+
+    private static int irDump(CommandSourceStack source) {
+        String text = com.yourname.radaraddon.guidance.aam.IrShotTrace.dump();
+        source.sendSuccess(() -> Component.literal(text.isEmpty() ? "§e没有红外追踪" : text), false);
         return 1;
     }
 }

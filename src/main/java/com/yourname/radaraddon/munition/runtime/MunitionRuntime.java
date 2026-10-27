@@ -156,6 +156,16 @@ public final class MunitionRuntime {
                 r.guidanceObserved=true;
             }
             FlightKernel.step(r.profile,r.state,r.command,r.environment,r.result,r.scratch);
+            if (r.representation != null && now % 20L == 0L) {
+                long irShot = r.representation.getPersistentData().getLong(
+                        com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT);
+                if (irShot != 0L) {
+                    com.yourname.radaraddon.guidance.aam.IrShotTrace.note(irShot, "physics",
+                            "lift=" + r.scratch.diagLiftN + " thrust=" + r.scratch.diagThrustN
+                                    + " drag=" + r.scratch.diagZeroDragN + " induced=" + r.scratch.diagInducedN
+                                    + " cross=" + r.scratch.diagCrossflowN);
+                }
+            }
             physics+=System.nanoTime()-pt;
             if(!r.result.valid) { metrics.invalidSteps++; r.waitingTerrain=true; continue; }
             long ct=System.nanoTime();
@@ -353,6 +363,7 @@ public final class MunitionRuntime {
             Entity target=r.impactEntity==null?null:level.getEntity(r.impactEntity);
             r.definition.impact().commit(level,r.representation,p,target!=null&&target.isAlive()?target:null);
             metrics.impacts++;
+            com.yourname.radaraddon.guidance.aam.IrShotTrace.noteEntity(r.representation, "result", "impact");
         } finally {
             r.committing=false; cleanup(r);
         }
@@ -363,7 +374,14 @@ public final class MunitionRuntime {
         AmmoChunkLeases.release(level,r.id,LeasePurpose.EVENT);
         RepresentationAdapter.apply(r.representation,r);
     }
-    private void terminate(MunitionRecord r) { if(r.terminated)return; r.terminated=true; cleanup(r); }
+    private void terminate(MunitionRecord r) {
+        if (r.terminated) return;
+        if (r.representation != null) {
+            com.yourname.radaraddon.guidance.aam.IrShotTrace.noteEntity(r.representation, "result", "terminate");
+        }
+        r.terminated = true;
+        cleanup(r);
+    }
     private void cleanup(MunitionRecord r) {
         CloseMissileCommand.forget(r.id);
         ActiveMissileIndex.remove(level,r.id); AmmoChunkLeases.release(level,r.id);
