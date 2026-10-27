@@ -26,11 +26,17 @@ public final class DestructionJob {
     // Ships confirmed deleted during this event; their cells read as empty/stale. Rechecked after reload.
     final Set<Long> goneShips=new HashSet<>();
     long createdTick, waits, notBeforeTick;
+    // waits value when the current pending ship first lacked bounds/transform. Transient: a reload restarts the timeout.
+    long shipWaitFrom=-1;
+    // Service-generated random event id: never resubmitted, so it is not kept in the bounded completed set.
+    boolean randomId;
     private final double[] directionBuffer = new double[3];
     private Vec3 worldDirection,localDirection;
     // Integer DDA cursor. Never re-derive the cell from origin+dir*t: at VS shipyard
     // coordinates (~2.8e7) that rounding stalls on a face. Transient; a reload restarts the ray.
     private int cellX,cellY,cellZ,cellSteps,cellLimit;
+    // Ray parameter past which this ray's energy is provably exhausted (DestructionMath.reach). Transient.
+    private double reach;
 
     DestructionJob(DestructionRequest request,long tick){this.request=request;createdTick=tick;}
 
@@ -61,8 +67,7 @@ public final class DestructionJob {
         Vec3 direction=worldDirection;
         if(domain>=domains.size()){
             hits.sort(Comparator.comparingDouble(DestructionRayHit::entry));
-            double factor=1+request.profile().directional()*direction.dot(request.direction().normalize());
-            double energy=request.profile().power()*factor,previous=0;
+            double energy=initialEnergy(direction),previous=0;
             for(var hit:hits){
                 double travel=Math.max(0,hit.entry()-previous);
                 energy=Math.max(0,energy-travel*.65);
@@ -84,13 +89,14 @@ public final class DestructionJob {
         if(t<0){
             double[] interval=interval(frame.origin,dir,frame.bounds,0,request.profile().radius());
             if(interval==null){domain++;localDirection=null;return false;}
-            t=interval[0];end=interval[1];
+            t=interval[0];end=interval[1];reach=DestructionMath.reach(initialEnergy(direction));
             BlockPos start=BlockPos.containing(frame.origin.add(dir.scale(t+1e-7)));
             cellX=start.getX();cellY=start.getY();cellZ=start.getZ();cellSteps=0;
             // A segment of length L crosses at most |dx|+|dy|+|dz|+3 <= sqrt(3)L+3 cells.
             cellLimit=(int)Math.ceil((end-t)*1.75)+4;
         }
-        if(t>=end-1e-8||cellSteps>cellLimit){domain++;t=-1;localDirection=null;return false;}
+        // Cells entered at or beyond reach can only add hits the reduction breaks on before depositing.
+        if(t>=end-1e-8||t>=reach||cellSteps>cellLimit){domain++;t=-1;localDirection=null;return false;}
         BlockPos pos=new BlockPos(cellX,cellY,cellZ);
         double bx=DestructionMath.nextBoundary(frame.origin.x,dir.x,cellX),by=DestructionMath.nextBoundary(frame.origin.y,dir.y,cellY),
             bz=DestructionMath.nextBoundary(frame.origin.z,dir.z,cellZ);
@@ -109,6 +115,11 @@ public final class DestructionJob {
         t=next;cellSteps++;
         if(axis==0)cellX+=dir.x>0?1:-1;else if(axis==1)cellY+=dir.y>0?1:-1;else cellZ+=dir.z>0?1:-1;
         return false;
+    }
+
+    private double initialEnergy(Vec3 direction){
+        double factor=1+request.profile().directional()*direction.dot(request.direction().normalize());
+        return request.profile().power()*factor;
     }
 
     private double distanceSquared(DestructionCell cell){
@@ -141,7 +152,7 @@ public final class DestructionJob {
         n.putLong("seed",r.seed());DestructionDomain.put(n,"center",r.center());DestructionDomain.put(n,"direction",r.direction());
         n.putDouble("power",p.power());n.putDouble("radius",p.radius());n.putInt("rays",p.rays());n.putDouble("directional",p.directional());
         n.putInt("ray",ray);n.putBoolean("filtered",eventsFiltered);n.putLong("created",createdTick);n.putLong("waits",waits);n.putLong("notBefore",notBeforeTick);
-        n.putBoolean("secondary",secondaryPending);n.putBoolean("contact",contact);
+        n.putBoolean("secondary",secondaryPending);n.putBoolean("contact",contact);n.putBoolean("randomId",randomId);
         if(deferredCookoff!=null){n.putString("cookoffDim",deferredCookoff.dimension());n.putLong("cookoffShip",deferredCookoff.shipId());n.putLong("cookoffPos",deferredCookoff.position());}
         ListTag ds=new ListTag();for(var d:domains)ds.add(d.save());n.put("domains",ds);
         ListTag ps=new ListTag();for(long id:pendingShips){CompoundTag a=new CompoundTag();a.putLong("id",id);ps.add(a);}n.put("pendingShips",ps);
@@ -161,7 +172,7 @@ public final class DestructionJob {
         var profile=new WarheadDestructionProfile(n.getDouble("power"),n.getDouble("radius"),n.getInt("rays"),n.getDouble("directional"));
         var request=new DestructionRequest(n.getUUID("id"),n.hasUUID("source")?n.getUUID("source"):null,n.hasUUID("owner")?n.getUUID("owner"):null,n.getLong("seed"),DestructionDomain.get(n,"center"),DestructionDomain.get(n,"direction"),profile);
         var job=new DestructionJob(request,n.getLong("created"));job.ray=n.getInt("ray");job.eventsFiltered=n.getBoolean("filtered");job.waits=n.getLong("waits");job.notBeforeTick=n.getLong("notBefore");
-        job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");
+        job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");job.randomId=n.getBoolean("randomId");
         if(n.contains("cookoffDim"))job.deferredCookoff=new DamageCellRef(n.getString("cookoffDim"),n.getLong("cookoffShip"),n.getLong("cookoffPos"));
         for(Tag a:n.getList("domains",Tag.TAG_COMPOUND))job.domains.add(DestructionDomain.load((CompoundTag)a));
         for(Tag a:n.getList("pendingShips",Tag.TAG_COMPOUND))job.pendingShips.add(((CompoundTag)a).getLong("id"));

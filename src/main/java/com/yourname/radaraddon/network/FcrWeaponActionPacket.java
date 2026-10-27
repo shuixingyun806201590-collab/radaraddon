@@ -53,6 +53,10 @@ public class FcrWeaponActionPacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player == null || !(player.level() instanceof ServerLevel sl)) return;
+            // 须开着这台火控的界面或人在旁边，不能远程发射任意火控挂架
+            boolean menuThis = player.containerMenu instanceof com.yourname.radaraddon.menu.TrackingRadarMenu m
+                    && pkt.fcrPos.equals(m.getBlockPos());
+            if (!menuThis && !NetworkGuards.requireNearBlock(player, pkt.fcrPos)) return;
             BlockEntity be = sl.getBlockEntity(pkt.fcrPos);
             if (pkt.action == 2) {
                 openFueler(sl, player, pkt.fcrPos);

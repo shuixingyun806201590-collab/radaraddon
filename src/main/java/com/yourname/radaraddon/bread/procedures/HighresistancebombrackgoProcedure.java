@@ -57,6 +57,7 @@ public class HighresistancebombrackgoProcedure {
 			if (_blockEntity != null) {
 				_blockEntity.getPersistentData().putDouble("\u53D1\u5C04", 0);
 				_blockEntity.getPersistentData().putBoolean("loaded", false);
+				_blockEntity.setChanged();
 			}
 			if (world instanceof Level _level)
 				_level.sendBlockUpdated(rackPos, _bs, _bs, 3);

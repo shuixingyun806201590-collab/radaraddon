@@ -102,6 +102,16 @@ public final class AesaBeamRenderer {
 
     private static List<AesaArrayBlockEntity> HUNT_CACHE = List.of();
     private static int huntCacheTick = Integer.MIN_VALUE;
+    /** HUNT_CACHE 所属 level；换维/换档后旧 BE 立即作废，不等 5 tick */
+    private static Level huntCacheLevel;
+
+    /** 断线/退档：丢掉旧 ClientLevel 的 BE 引用。 */
+    public static void forgetAll() {
+        HUNT_CACHE = List.of();
+        huntCacheTick = Integer.MIN_VALUE;
+        huntCacheLevel = null;
+        PLACE_GUIDE_UNTIL.clear();
+    }
 
     /**
      * 没拿 AESA、没打开机载 GUI、没刚放下、没准星对着阵面时不要扫。
@@ -130,7 +140,8 @@ public final class AesaBeamRenderer {
         if (!hunt) return out;
 
         int gt = (int) level.getGameTime();
-        if (Math.abs(gt - huntCacheTick) >= 5) {
+        if (level != huntCacheLevel || Math.abs(gt - huntCacheTick) >= 5) {
+            huntCacheLevel = level;
             huntCacheTick = gt;
             HUNT_CACHE = scanHunt(mc);
         }

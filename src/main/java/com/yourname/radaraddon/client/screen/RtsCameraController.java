@@ -43,6 +43,8 @@ public class RtsCameraController {
     private static boolean isShiftDown = false;
     private static boolean wasLeftDown = false;
     private static boolean wasRightDown = false;
+    /** RenderTick 每帧触发：同一 tick 只发一次相机包 */
+    private static int lastCamSendTick = Integer.MIN_VALUE;
 
     public static void enterRtsMode(double px, double py, double pz, float pyaw) {
         if (mc.player == null || mc.level == null) return;
@@ -92,6 +94,23 @@ public class RtsCameraController {
 
         RtsHudRenderer.clearSquadronData();
         wasEscDown = false;
+    }
+
+    /** 断线/退档：只清本地状态，不发包（重连后不能再每帧 setPos 劫持玩家）。 */
+    public static void resetForDisconnect() {
+        if (RtsHudRenderer.rtsModeActive) {
+            RtsHudRenderer.rtsModeActive = false;
+            if (mc.player != null) {
+                mc.player.getPersistentData().putBoolean("rts_mode", false);
+                mc.setCameraEntity(mc.player);
+            }
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            RtsHudRenderer.clearSquadronData();
+        }
+        wasEscDown = false;
+        wasLeftDown = false;
+        wasRightDown = false;
+        lastCamSendTick = Integer.MIN_VALUE;
     }
 
     // ── 事件 ──
@@ -189,7 +208,9 @@ public class RtsCameraController {
         mc.player.yRotO = camYaw; mc.player.xRotO = camPitch;
         mc.player.yHeadRot = camYaw; mc.player.yHeadRotO = camYaw;
 
-        if (mc.player.tickCount % 4 == 0) {
+        int tick = mc.player.tickCount;
+        if (tick % 4 == 0 && tick != lastCamSendTick) {
+            lastCamSendTick = tick;
             RadarAddonNetwork.sendToServer(new RtsCameraMovePacket(camX, camY, camZ, camYaw, camPitch));
         }
     }

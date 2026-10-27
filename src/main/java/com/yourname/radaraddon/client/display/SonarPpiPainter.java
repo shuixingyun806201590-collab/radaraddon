@@ -55,6 +55,11 @@ public final class SonarPpiPainter {
 
     private SonarPpiPainter() {}
 
+    /** 断线/退档：BlockPos 键在新存档无意义，全部丢弃。 */
+    public static void clearAll() {
+        ANIM.clear();
+    }
+
     public static AnimState anim(BlockPos source) {
         return ANIM.computeIfAbsent(source.immutable(), k -> new AnimState());
     }

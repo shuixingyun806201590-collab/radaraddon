@@ -35,7 +35,15 @@ public final class ShipYardOps {
         FMT.setTimeZone(TimeZone.getDefault());
     }
 
+    /** 本次运行内删船失败/捕获失败的船：自动回收跳过，避免每 10 秒重复捕获、追加备份。停服清空。 */
+    private static final Set<Long> RECLAIM_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private ShipYardOps() {}
+
+    /** 服务端停止时清空运行期状态（船 ID 只在本世界有效）。 */
+    public static void clearRuntime() {
+        RECLAIM_FAILED.clear();
+    }
 
     public static String formatTime(long ms) {
         synchronized (FMT) {
@@ -284,6 +292,30 @@ public final class ShipYardOps {
         }
     }
 
+    /** 任一玩家保管库（含市场挂牌中的记录）是否仍有该保管记录。 */
+    private static boolean anyVaultHolds(ShipYardSavedData data, UUID storageId) {
+        if (data == null || storageId == null) return false;
+        for (PlayerYardProfile p : data.profiles.values()) {
+            if (p != null && p.findVault(storageId) != null) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 保单船离开世界（入库/进回收站）或被解绑：newStorageId 非空时改链到新保管记录，
+     * 否则只脱钩；之后需重新出库才可能理赔。
+     */
+    private static void insuranceShipStored(ShipYardSavedData data, long shipId, UUID newStorageId) {
+        if (data == null || shipId <= 0) return;
+        for (PlayerYardProfile p : data.profiles.values()) {
+            HullInsurancePolicy pol = p == null ? null : p.insurance;
+            if (pol == null || pol.liveShipId != shipId) continue;
+            if (newStorageId != null) pol.sourceStorageId = newStorageId;
+            pol.liveShipId = 0;
+            data.setDirty();
+        }
+    }
+
     private static boolean shipExistsAnywhere(MinecraftServer server, long shipId) {
         if (server == null || shipId <= 0) return false;
         for (ServerLevel level : server.getAllLevels()) {
@@ -419,11 +451,24 @@ public final class ShipYardOps {
         boolean unclaimedTooFar = false;
         double maxD2 = ShipYardConfig.CLAIM_MAX_HORIZONTAL_BLOCKS
                 * ShipYardConfig.CLAIM_MAX_HORIZONTAL_BLOCKS;
+        long now = System.currentTimeMillis();
+        boolean op = player.hasPermissions(2);
+        Set<Long> ccCompanions = null;
         for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
             if (isAiOrSystemShip(ship)) continue;
             if (data.worldClaims.containsKey(id)) continue;
+            // 与自动回收同口径：豁免船、TAOV 注册船、控制学附属船都不算无主船
+            if (data.isShipReclaimProtected(id, now)) continue;
+            if (isPlayerBoundShip(data, id)) continue;
+            if (!op && com.yourname.radaraddon.blueprint.BlueprintTaovShipRegistry.isHarborRegistered(player.server, id)) {
+                continue;
+            }
+            if (ccCompanions == null) {
+                ccCompanions = BlueprintControlCraft.collectAllReferencedCompanionIds(player.server);
+            }
+            if (ccCompanions.contains(id)) continue;
             Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
             if (pos == null) continue;
             double dx = player.getX() - pos.x;
@@ -479,6 +524,8 @@ public final class ShipYardOps {
         }
         data.worldClaims.remove(id);
         prof.removeBound(id);
+        // 船还在世界上却解绑：保单脱钩（防止解绑/放弃后再理赔多一艘）；船已毁则保留可理赔
+        if (shipExistsAnywhere(player.server, id)) insuranceShipStored(data, id, null);
         audit(prof, "解绑", "#" + id + (abandonToUnclaimed ? "（放弃回收）" : ""),
                 player.getGameProfile().getName());
         data.setDirty();
@@ -675,6 +722,12 @@ public final class ShipYardOps {
 
             BlueprintControlCraft.deleteCompanionShips(level, bp.companions);
             if (!VS2ShipOps.deleteShip(level, ship)) {
+                if (shipExistsAnywhere(player.server, shipId)) {
+                    // 原船仍在：写备份就是复制一艘
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.error(
+                            "[ShipYard] store: delete ship #{} failed, original still exists; no backup written", shipId);
+                    return "§c删除原船失败，船仍在世界中，未入库（详见服务端日志）";
+                }
                 StoredShipRecord backup = new StoredShipRecord(UUID.randomUUID(), vaultOwner, bp.name + "·删船失败备份", bp);
                 vault.vault.add(backup);
                 data.setDirty();
@@ -688,6 +741,7 @@ public final class ShipYardOps {
 
         StoredShipRecord rec = new StoredShipRecord(UUID.randomUUID(), vaultOwner, bp.name, bp);
         vault.vault.add(rec);
+        insuranceShipStored(data, shipId, rec.storageId);
         data.worldClaims.remove(shipId);
         data.unclaimedSeenSince.remove(shipId);
         vault.removeBound(shipId);
@@ -773,6 +827,10 @@ public final class ShipYardOps {
         }
 
         long newId = VS2ReflectionHelper.getShipId(ship);
+        HullInsurancePolicy insured = vault.insurance;
+        if (insured != null && sid.equals(insured.sourceStorageId)) {
+            insured.liveShipId = newId;
+        }
         String name = rec.displayName;
         if ((name == null || name.isBlank()) && rec.blueprint != null) name = rec.blueprint.name;
         if (name != null && !name.isBlank()) {
@@ -1069,6 +1127,8 @@ public final class ShipYardOps {
         pol.expiresAtMs = now + ShipYardConfig.INSURE_DURATION_MS;
         pol.claimsLeft = ShipYardConfig.INSURE_CLAIMS;
         pol.blueprint = frozen;
+        pol.sourceStorageId = rec.storageId;
+        pol.liveShipId = 0;
         prof.insurance = pol;
         audit(prof, "投保", pol.shipName + " · " + pol.blocks + "块 · " + price + "支票",
                 player.getGameProfile().getName());
@@ -1093,18 +1153,31 @@ public final class ShipYardOps {
         if (!player.hasPermissions(2) && prof.onCooldown(now)) {
             return "§c出库冷却中，剩余 " + (prof.cooldownLeftMs(now) / 1000) + " 秒（理赔共用）";
         }
+        // 保单只认投保的那条保管记录及其出库后的船，不再拿「第一艘绑定船」当残骸
+        if (pol.sourceStorageId == null) {
+            return "§c旧版保单未记录投保船，无法理赔（到期后请重新投保）";
+        }
+        if (anyVaultHolds(data, pol.sourceStorageId)) {
+            return "§c投保的船仍在保管库（或市场挂牌）中，出库后损毁才能理赔";
+        }
+        long wreckId = pol.liveShipId;
+        if (wreckId <= 0) {
+            return "§c投保的船未从保管库出库，或已入库/回收/解绑/过户，无法理赔";
+        }
         ServerLevel wreckLevel = null;
         Object wreck = null;
-        long wreckId = prof.primaryBoundId();
-        if (wreckId != 0) {
-            VS2ShipOps.LocatedShip loc = VS2ShipOps.findOnServer(player.server, wreckId);
-            if (loc != null) {
-                wreckLevel = loc.level;
-                wreck = loc.ship;
+        VS2ShipOps.LocatedShip wreckLoc = VS2ShipOps.findOnServer(player.server, wreckId);
+        if (wreckLoc != null) {
+            UUID wreckClaim = data.worldClaims.get(wreckId);
+            if (!prof.isBound(wreckId) || (wreckClaim != null && !wreckClaim.equals(player.getUUID()))) {
+                return "§c投保的船 #" + wreckId + " 仍在世界中但已不归你绑定，无法理赔";
             }
-            if (wreck == null) {
-                return "§c当前绑定残骸未加载。请靠近船上或等区块加载后再理赔（避免凭空多一艘）";
-            }
+            wreckLevel = wreckLoc.level;
+            wreck = wreckLoc.ship;
+        }
+        boolean wreckBound = prof.isBound(wreckId);
+        if (!wreckBound && !prof.canBindMore()) {
+            return "§c世界绑定已满，请先入库或解绑一艘再理赔";
         }
         ServerLevel level = player.serverLevel();
         BlockPos origin = FullShipIO.originAbovePlayer(player.position(), pol.blueprint, level);
@@ -1122,10 +1195,13 @@ public final class ShipYardOps {
         }
         data.worldClaims.put(newId, player.getUUID());
         data.unclaimedSeenSince.remove(newId);
-        if (wreckId != 0 && wreckId != newId) {
-            prof.replaceBound(wreckId, newId);
-            data.worldClaims.remove(wreckId);
+        if (wreckId != newId) {
+            UUID oldClaim = data.worldClaims.get(wreckId);
+            if (oldClaim != null && oldClaim.equals(player.getUUID())) data.worldClaims.remove(wreckId);
             data.unclaimedSeenSince.remove(wreckId);
+        }
+        if (wreckBound && wreckId != newId) {
+            prof.replaceBound(wreckId, newId);
         } else {
             prof.addBound(newId);
         }
@@ -1253,13 +1329,23 @@ public final class ShipYardOps {
         try {
             bp = FullShipIO.captureKeepItems(level, ship, slug == null ? ("#" + id) : slug);
             if (bp == null) {
-                // 捕获失败：不删船，避免无备份丢失
+                // 捕获失败：不删船，避免无备份丢失；本次运行不再重试，免得一直占回收名额
+                RECLAIM_FAILED.add(id);
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.error(
+                        "[ShipYard] offline reclaim: capture failed ship #{}; skipped until restart", id);
                 return;
             }
             Vec3 lastPos = VS2ReflectionHelper.getShipPos(ship);
             BlueprintControlCraft.deleteCompanionShips(level, bp.companions);
             if (!VS2ShipOps.deleteShip(level, ship)) {
-                // 删失败：蓝图进回收站备份
+                RECLAIM_FAILED.add(id);
+                if (shipExistsAnywhere(server, id)) {
+                    // 原船仍在：不写备份（否则每 10 秒复制一艘）
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.error(
+                            "[ShipYard] offline reclaim: delete ship #{} failed, original still exists; no backup", id);
+                    return;
+                }
+                // 删失败且原船已不在：蓝图进回收站备份
                 UnclaimedShipRecord backup = new UnclaimedShipRecord(UUID.randomUUID(), bp,
                         reason + " · 删船失败备份");
                 backup.formerOwnerId = ownerId;
@@ -1277,8 +1363,10 @@ public final class ShipYardOps {
                 String name = bp.name == null || bp.name.isBlank() ? ("#" + id) : bp.name;
                 StoredShipRecord rec = new StoredShipRecord(UUID.randomUUID(), ownerId, name, bp);
                 vault.vault.add(rec);
+                insuranceShipStored(data, id, rec.storageId);
                 audit(vault, "离线入库", name + "（" + reason + "）", null);
             } else {
+                insuranceShipStored(data, id, null);
                 UnclaimedShipRecord u = new UnclaimedShipRecord(UUID.randomUUID(), bp,
                         reason + " · 保管库已满");
                 u.formerOwnerId = ownerId;
@@ -1338,7 +1426,13 @@ public final class ShipYardOps {
             Vec3 lastPos = VS2ReflectionHelper.getShipPos(ship);
             u.setLastPos(lastPos, level.dimension());
             BlueprintControlCraft.deleteCompanionShips(level, bp.companions);
-            if (!VS2ShipOps.deleteShip(level, ship)) return;
+            if (!VS2ShipOps.deleteShip(level, ship)) {
+                RECLAIM_FAILED.add(id);
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.error(
+                        "[ShipYard] reclaim: delete ship #{} failed; skipped until restart", id);
+                return;
+            }
+            insuranceShipStored(data, id, null);
             com.yourname.radaraddon.blueprint.BlueprintTaovShipRegistry.remove(level, id);
             data.worldClaims.remove(id);
             data.unclaimedSeenSince.remove(id);
@@ -1497,6 +1591,7 @@ public final class ShipYardOps {
                 if (worldReclaims >= MAX_WORLD_RECLAIMS) break outer;
                 long id = VS2ReflectionHelper.getShipId(ship);
                 if (id <= 0) continue;
+                if (RECLAIM_FAILED.contains(id)) continue;
                 if (isAiOrSystemShip(ship)) {
                     // 永不计时、永不回收
                     if (data.unclaimedSeenSince.remove(id) != null) dirty = true;

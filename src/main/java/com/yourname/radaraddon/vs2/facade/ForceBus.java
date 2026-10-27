@@ -2,6 +2,7 @@ package com.yourname.radaraddon.vs2.facade;
 
 import com.yourname.radaraddon.vs2.PhysicsLoadGovernor;
 import com.yourname.radaraddon.vs2.RadarShipForceInducer;
+import com.yourname.radaraddon.vs2.ReflectCache;
 import com.yourname.radaraddon.vs2.ShipForceLedger;
 import com.yourname.radaraddon.vs2.ShipQosManager;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -80,6 +81,10 @@ public final class ForceBus {
       if (scale != 1.0) {
          force = force.scale(scale);
       }
+      // 手动冻结 / 外部静态锁：小力也不能经施力器/物理线程把 static 清掉
+      if (!ShipQosManager.mayClearStatic(shipId)) {
+         return;
+      }
       if (s != null) {
          ShipQosManager.unsetStaticForControl(s);
       }
@@ -140,6 +145,9 @@ public final class ForceBus {
       if (scale != 1.0) {
          torque = torque.scale(scale);
       }
+      if (!ShipQosManager.mayClearStatic(shipId)) {
+         return;
+      }
       clearStaticFlags(handle);
       if (s != null) {
          ShipQosManager.unsetStaticForControl(s);
@@ -175,16 +183,20 @@ public final class ForceBus {
       if (ship != null) {
          try {
             if (VsVersion.hasGameTickForceApplier()) {
-               ClassLoader cl = ship.getClass().getClassLoader();
-               Class<?> gtfClass = Class.forName("org.valkyrienskies.mod.common.util.GameTickForceApplier", true, cl);
+               Class<?> gtfClass = ReflectCache.classVia(ship.getClass(), "org.valkyrienskies.mod.common.util.GameTickForceApplier");
+               if (gtfClass == null) {
+                  throw new ClassNotFoundException("org.valkyrienskies.mod.common.util.GameTickForceApplier");
+               }
 
-               for (Method m : ship.getClass().getMethods()) {
-                  if ("getAttachment".equals(m.getName()) && m.getParameterCount() == 1) {
-                     Object gtf = m.invoke(ship, gtfClass);
-                     if (gtf != null) {
-                        gtf.getClass().getMethod("setStatic", boolean.class).invoke(gtf, value);
+               Method m = ReflectCache.firstPublicMethod(ship.getClass(), "getAttachment", 1);
+               if (m != null) {
+                  Object gtf = m.invoke(ship, gtfClass);
+                  if (gtf != null) {
+                     Method set = ReflectCache.publicMethod(gtf.getClass(), "setStatic", boolean.class);
+                     if (set == null) {
+                        throw new NoSuchMethodException(gtf.getClass().getName() + ".setStatic(boolean)");
                      }
-                     break;
+                     set.invoke(gtf, value);
                   }
                }
             }
@@ -193,7 +205,11 @@ public final class ForceBus {
                Object gtpa = resolveGtpaForShip(ship);
                long id = VS2ReflectionHelper.getShipId(ship);
                if (gtpa != null && id > 0L) {
-                  gtpa.getClass().getMethod("setStatic", long.class, boolean.class).invoke(gtpa, id, value);
+                  Method set = ReflectCache.publicMethod(gtpa.getClass(), "setStatic", long.class, boolean.class);
+                  if (set == null) {
+                     throw new NoSuchMethodException(gtpa.getClass().getName() + ".setStatic(long,boolean)");
+                  }
+                  set.invoke(gtpa, id, value);
                }
             }
          } catch (Throwable var9) {
@@ -231,11 +247,18 @@ public final class ForceBus {
 
    private static void clearStaticFlags(@Nullable Object handle) {
       if (handle != null) {
-         try {
-            handle.getClass().getMethod("setStatic", boolean.class).invoke(handle, false);
-         } catch (Throwable var4) {
+         Method set = ReflectCache.publicMethod(handle.getClass(), "setStatic", boolean.class);
+         if (set != null) {
             try {
-               handle.getClass().getMethod("setToBeStatic", boolean.class).invoke(handle, false);
+               set.invoke(handle, false);
+               return;
+            } catch (Throwable var4) {
+            }
+         }
+         Method toBe = ReflectCache.publicMethod(handle.getClass(), "setToBeStatic", boolean.class);
+         if (toBe != null) {
+            try {
+               toBe.invoke(handle, false);
             } catch (Throwable var3) {
             }
          }

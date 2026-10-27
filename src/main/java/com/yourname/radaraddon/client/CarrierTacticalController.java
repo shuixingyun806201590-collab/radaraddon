@@ -53,6 +53,8 @@ public final class CarrierTacticalController {
     /** 退出后延迟抓鼠，避免按住的点击变成对方块交互 */
     private static boolean pendingGrabMouse;
     private static int exitGuardTicks;
+    /** RenderTick 每帧触发：同一 tick 只发一次相机心跳 */
+    private static int lastCamSendTick = Integer.MIN_VALUE;
 
     private CarrierTacticalController() {}
 
@@ -132,6 +134,27 @@ public final class CarrierTacticalController {
         wasRightDown = true;
         carrierPos = null;
         enterFade = 0;
+    }
+
+    /** 断线/退档：只清本地状态，不发包（连接已断，重连后不能再劫持相机）。 */
+    public static void resetForDisconnect() {
+        if (active) {
+            active = false;
+            CarrierTacticalHud.onExit();
+            if (mc.player != null) {
+                mc.player.getPersistentData().putBoolean("carrier_rts_mode", false);
+                mc.setCameraEntity(mc.player);
+            }
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        }
+        pendingGrabMouse = false;
+        exitGuardTicks = 0;
+        wasEscDown = false;
+        wasLeftDown = false;
+        wasRightDown = false;
+        carrierPos = null;
+        enterFade = 0;
+        lastCamSendTick = Integer.MIN_VALUE;
     }
 
     /** 退出冷却中忽略服务端再次下发的进入包 */
@@ -283,7 +306,9 @@ public final class CarrierTacticalController {
         if (event.phase != TickEvent.Phase.START || !active || mc.player == null) return;
         // 仅客户端挪视角实体；服务端玩家钉在甲板（见 CameraMovePacket）
         applyPlayerCam(false);
-        if (mc.player.tickCount % 10 == 0) {
+        int tick = mc.player.tickCount;
+        if (tick % 10 == 0 && tick != lastCamSendTick) {
+            lastCamSendTick = tick;
             RadarAddonNetwork.INSTANCE.sendToServer(
                     new CarrierTacticalCameraMovePacket(camX, camY, camZ, camYaw, camPitch));
         }

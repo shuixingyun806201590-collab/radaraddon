@@ -32,6 +32,8 @@ import org.joml.Matrix4f;
 public final class WingmanWorldMarks {
 
 	private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("wingmanMarks", 16384);
+	/** 标签自有批次：endBatch() 只冲自己的字，不提前冲掉原版全局 bufferSource 里其它待画批次 */
+	private static final MultiBufferSource.BufferSource LABELS = MultiBufferSource.immediate(new BufferBuilder(2048));
 	private static final double VIEW = 220.0;
 
 	private WingmanWorldMarks() {}
@@ -87,6 +89,7 @@ public final class WingmanWorldMarks {
 			pose.popPose();
 			RenderSystem.depthMask(true);
 			RenderSystem.enableCull();
+			RenderSystem.disableBlend();
 			MESH.exit();
 		}
 		drawLabels(mc, event, cam);
@@ -95,7 +98,7 @@ public final class WingmanWorldMarks {
 	private static void drawLabels(Minecraft mc, RenderLevelStageEvent event, Vec3 cam) {
 		if (mc.font == null || mc.level == null || mc.player == null) return;
 		PoseStack pose = event.getPoseStack();
-		MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+		MultiBufferSource.BufferSource buffers = LABELS;
 		int drawn = 0;
 		for (LoyalWingmanEntity wm : mc.level.getEntitiesOfClass(LoyalWingmanEntity.class,
 				mc.player.getBoundingBox().inflate(VIEW), e -> e != null && e.isAlive())) {

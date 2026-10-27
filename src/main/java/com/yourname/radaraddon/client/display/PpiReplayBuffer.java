@@ -146,6 +146,14 @@ public final class PpiReplayBuffer {
         setReplaying(active);
     }
 
+    /** 断线/退档：BlockPos 键在新存档无意义，全部丢弃并退出回放。 */
+    public static void clearAll() {
+        FRAMES.clear();
+        LAST_CAPTURE.clear();
+        replaying = false;
+        scrubPos = 1f;
+    }
+
     public static boolean isReplaying() {
         return replaying;
     }

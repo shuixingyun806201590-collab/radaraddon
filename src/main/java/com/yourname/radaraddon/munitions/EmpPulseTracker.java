@@ -31,6 +31,7 @@ public final class EmpPulseTracker {
     private static final List<Pulse> PULSES = new ArrayList<>();
 
     private static Class<?> taovHelmClass;
+    private static boolean fallbackScanLogged;
     private static Class<?> taovContextClass;
     private static Method mMaxThrust;
     private static Method mSetMaxThrust;
@@ -131,34 +132,33 @@ public final class EmpPulseTracker {
             return;
         }
 
-        // 索引尚未建立时退回一次范围扫描（随后 START 的 helm fix 会填索引）
+        // 索引尚未建立时退回一次已加载区块扫描（随后 START 的 helm fix 会填索引）；
+        // 与 helm fix 共用全扫节流，空图不会每 tick 全扫
+        if (!com.yourname.radaraddon.vs2.TaovHelmIndex.shouldFullScan(level)) return;
+        List<BlockPos> found = new ArrayList<>();
+        boolean ok;
         try {
-            Object chunkSource = level.getClass().getMethod("getChunkSource").invoke(level);
-            Object chunkMap = chunkSource.getClass().getDeclaredField("chunkMap").get(chunkSource);
-            @SuppressWarnings("unchecked")
-            java.util.Map<?, ?> visibleChunkMap =
-                    (java.util.Map<?, ?>) chunkMap.getClass().getDeclaredField("visibleChunkMap").get(chunkMap);
-
-            List<BlockPos> found = new ArrayList<>();
-            for (Object holder : visibleChunkMap.values()) {
-                Object chunk = holder.getClass().getMethod("getFullChunk").invoke(holder);
-                if (chunk == null) continue;
-                @SuppressWarnings("unchecked")
-                java.util.Map<?, ?> blockEntities =
-                        (java.util.Map<?, ?>) chunk.getClass().getMethod("getBlockEntities").invoke(chunk);
-                for (Object raw : blockEntities.values()) {
-                    if (!(raw instanceof BlockEntity be)) continue;
-                    if (!taovHelmClass.isInstance(be)) continue;
+            ok = com.yourname.radaraddon.vs2.LoadedChunkScan.forEachLoadedChunk(level, chunk -> {
+                for (BlockEntity be : new ArrayList<>(chunk.getBlockEntities().values())) {
+                    if (be == null || !taovHelmClass.isInstance(be)) continue;
                     BlockPos pos = be.getBlockPos();
                     found.add(pos.immutable());
                     if (!isHelmInPulse(level, pos, center, rSq, hitShips)) continue;
                     crippleOneHelm(be);
                 }
+            });
+        } catch (Throwable t) {
+            ok = false;
+            if (!fallbackScanLogged) {
+                fallbackScanLogged = true;
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[EMP] helm fallback scan failed", t);
             }
-            if (!found.isEmpty()) {
-                com.yourname.radaraddon.vs2.TaovHelmIndex.replaceAll(level, found);
-            }
-        } catch (Throwable ignored) {}
+        }
+        if (ok) {
+            com.yourname.radaraddon.vs2.TaovHelmIndex.replaceAll(level, found);
+        } else {
+            com.yourname.radaraddon.vs2.TaovHelmIndex.markFullScan(level);
+        }
     }
 
     private static boolean isHelmInPulse(ServerLevel level, BlockPos pos, Vec3 center, double rSq, Set<Long> hitShips) {

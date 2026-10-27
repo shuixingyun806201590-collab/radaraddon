@@ -73,6 +73,14 @@ public final class BlueprintTransferPacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer sender = ctx.get().getSender();
             if (sender != null) {
+                if (!com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.mayUse(sender)) {
+                    // 分片不逐条提示，开始/结束/支付时提示一次
+                    if (pkt.kind != Kind.UPLOAD_CHUNK) {
+                        sender.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                                com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.DENY), false);
+                    }
+                    return;
+                }
                 try {
                     switch (pkt.kind) {
                         case UPLOAD_BEGIN -> BlueprintImportOps.beginUpload(

@@ -35,6 +35,12 @@ public final class WingmanRackIndex {
 		forget(STATIONS, level, pos);
 	}
 
+	/** 关服：船 id / 坐标不能带进下一个存档 */
+	public static void clearAll() {
+		RACKS.clear();
+		STATIONS.clear();
+	}
+
 	public static List<BlockPos> racksOnShip(ServerLevel level, long shipId) {
 		return list(RACKS, level, shipId, true);
 	}

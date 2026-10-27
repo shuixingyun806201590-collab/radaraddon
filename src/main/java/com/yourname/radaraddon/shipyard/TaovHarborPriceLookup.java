@@ -38,14 +38,14 @@ public final class TaovHarborPriceLookup {
         public final ResourceLocation id;
         public final int count;
         public final int unit;
-        public final int total;
+        public final long total;
         public final String source;
 
         QuoteLine(ResourceLocation id, int count, int unit, String source) {
             this.id = id;
             this.count = count;
             this.unit = unit;
-            this.total = unit * count;
+            this.total = (long) unit * (long) count;
             this.source = source;
         }
     }
@@ -85,7 +85,7 @@ public final class TaovHarborPriceLookup {
                     ? BuiltInRegistries.ITEM.getKey(item) : id;
             if (liveAvg == null && itemId != null) liveAvg = live.get(itemId);
             if (liveAvg != null && liveAvg.n > 0) {
-                unit = Math.max(1, liveAvg.sum / liveAvg.n);
+                unit = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, liveAvg.sum / liveAvg.n));
                 src = "港口现价";
             }
             if (unit < 0) {
@@ -112,6 +112,10 @@ public final class TaovHarborPriceLookup {
             }
             unit = Math.max(1, unit);
             QuoteLine line = new QuoteLine(id, count, unit, src);
+            if (line.total > Integer.MAX_VALUE / 4) {
+                rejects.add("总价溢出 " + id);
+                break;
+            }
             lines.add(line);
             sum += line.total;
             if (sum > Integer.MAX_VALUE / 4) {
@@ -268,7 +272,7 @@ public final class TaovHarborPriceLookup {
     }
 
     private static final class IntAvg {
-        int sum;
+        long sum;
         int n;
         void add(int v) {
             sum += v;

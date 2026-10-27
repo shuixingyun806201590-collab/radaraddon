@@ -14,7 +14,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 public final class WorldTechOps {
@@ -405,18 +407,23 @@ public final class WorldTechOps {
 
     private static boolean takeRecipe(ServerPlayer player, TechCatalog.Recipe rec, int qty) {
         qty = Math.max(1, qty);
+        // 同一物品可能在配方里出现多行：先合并再校验/扣除，否则逐行校验会放过总量不足
+        Map<Item, Long> needs = new LinkedHashMap<>();
         for (TechCatalog.Cost c : rec.inputs()) {
             Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(c.itemId()));
-            int need = Math.max(1, c.count()) * qty;
-            if (item == null || player.getInventory().countItem(item) < need) return false;
+            if (item == null) return false;
+            needs.merge(item, (long) Math.max(1, c.count()) * qty, Long::sum);
         }
-        for (TechCatalog.Cost c : rec.inputs()) {
-            Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(c.itemId()));
-            int left = Math.max(1, c.count()) * qty;
+        for (Map.Entry<Item, Long> e : needs.entrySet()) {
+            if (player.getInventory().countItem(e.getKey()) < e.getValue()) return false;
+        }
+        for (Map.Entry<Item, Long> e : needs.entrySet()) {
+            Item item = e.getKey();
+            long left = e.getValue();
             for (int i = 0; i < player.getInventory().getContainerSize() && left > 0; i++) {
                 ItemStack st = player.getInventory().getItem(i);
                 if (st.isEmpty() || st.getItem() != item) continue;
-                int n = Math.min(left, st.getCount());
+                int n = (int) Math.min(left, st.getCount());
                 st.shrink(n);
                 left -= n;
             }

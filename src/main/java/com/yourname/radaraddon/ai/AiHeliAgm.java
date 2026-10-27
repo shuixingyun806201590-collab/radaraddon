@@ -168,7 +168,7 @@ public final class AiHeliAgm {
 			nbt.putBoolean("radaraddon_gps_only", true);
 			nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.AGM1_POWER);
 			nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
-			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
+			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0F", false);
 			nbt.putDouble("target_x", tx);
 			nbt.putDouble("target_y", ty);
 			nbt.putDouble("target_z", tz);

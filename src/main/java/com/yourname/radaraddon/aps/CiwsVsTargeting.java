@@ -140,9 +140,17 @@ public final class CiwsVsTargeting {
             } finally {
                 WeaponFxGate.leaveBlockFx();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            long now = System.currentTimeMillis();
+            if (now >= nextHitFailLogMs) {
+                nextHitFailLogMs = now + 10_000L;
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.error(
+                        "CIWS hull damage could not be queued at {} on ship {}; further failures muted 10s", hull, shipId, t);
+            }
         }
     }
+
+    private static long nextHitFailLogMs;
 
     @Nullable
     private static BlockPos findHullBlock(ServerLevel level, Object ship, Vec3 worldHit) {

@@ -201,24 +201,17 @@ public final class TaovHelmPenaltyFix {
 
     private static void rescanTaovHelms(ServerLevel level) {
         List<BlockPos> found = new ArrayList<>();
-        try {
-            Object chunkSource = level.getClass().getMethod("getChunkSource").invoke(level);
-            Object chunkMap = chunkSource.getClass().getDeclaredField("chunkMap").get(chunkSource);
-            Map<?, ?> visibleChunkMap =
-                    (Map<?, ?>) chunkMap.getClass().getDeclaredField("visibleChunkMap").get(chunkMap);
-
-            for (Object holder : visibleChunkMap.values()) {
-                Object chunk = holder.getClass().getMethod("getFullChunk").invoke(holder);
-                if (chunk == null) continue;
-                Map<?, ?> blockEntities =
-                        (Map<?, ?>) chunk.getClass().getMethod("getBlockEntities").invoke(chunk);
-                for (Object raw : blockEntities.values()) {
-                    if (!(raw instanceof BlockEntity be)) continue;
-                    if (!taovHelmClass.isInstance(be)) continue;
-                    found.add(be.getBlockPos().immutable());
-                }
+        boolean ok = LoadedChunkScan.forEachLoadedChunk(level, chunk -> {
+            for (BlockEntity be : chunk.getBlockEntities().values()) {
+                if (be == null || !taovHelmClass.isInstance(be)) continue;
+                found.add(be.getBlockPos().immutable());
             }
-        } catch (Exception ignored) {}
-        TaovHelmIndex.replaceAll(level, found);
+        });
+        if (ok) {
+            TaovHelmIndex.replaceAll(level, found);
+        } else {
+            // 扫描失败（已记日志）：保留旧索引，只推迟下次全扫，不再用空表覆盖
+            TaovHelmIndex.markFullScan(level);
+        }
     }
 }

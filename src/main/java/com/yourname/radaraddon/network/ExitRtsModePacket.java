@@ -8,7 +8,7 @@ import java.util.function.Supplier;
 /**
  * 退出RTS模式包（客户端→服务端）
  *
- * 携带返回位置，服务端执行teleport确保玩家回到正确位置
+ * 携带返回位置（仅保留线格式；服务端按进入时记下的返回点 teleport）
  *
  * 放置路径: src/main/java/com/yourname/radaraddon/network/ExitRtsModePacket.java
  */
@@ -46,14 +46,8 @@ public class ExitRtsModePacket {
             var player = ctx.get().getSender();
             if (player == null) return;
 
-            // 清除RTS标记
-            player.getPersistentData().putBoolean("rts_mode", false);
-
-            // 服务端强制传送玩家到返回位置（关键修复）
-            // 这覆盖掉之前RtsCameraMovePacket同步的天空位置
-            player.teleportTo(pkt.returnX, pkt.returnY, pkt.returnZ);
-            player.setYRot(pkt.returnYaw);
-            player.setXRot(pkt.returnPitch);
+            // 忽略客户端传来的返回坐标：只在 RTS 会话中，按进入时服务端记下的点传送
+            AirStrikeRtsSession.end(player);
         });
         ctx.get().setPacketHandled(true);
     }

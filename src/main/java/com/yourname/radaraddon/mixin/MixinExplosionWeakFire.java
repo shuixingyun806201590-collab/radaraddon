@@ -20,7 +20,9 @@ import java.util.Optional;
 @Mixin(ExplosionDamageCalculator.class)
 public class MixinExplosionWeakFire {
 
-	@Inject(method = "getBlockExplosionResistance", at = @At("RETURN"), cancellable = true, remap = false, require = 0)
+	// 无 refmap：同其它原版目标的 Mixin，Mojmap 名 + SRG 名并列（生产 jar 只有 SRG 名；只写 Mojmap 名时在生产静默失效）。
+	// m_6617_ 未对照 1.20.1 映射表核实；不匹配时 require = 0 仍只是不生效，与修改前一致。
+	@Inject(method = {"getBlockExplosionResistance", "m_6617_"}, at = @At("RETURN"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$weakFireBlast(
 			Explosion explosion,
 			BlockGetter world,

@@ -82,6 +82,11 @@ public class MianbaosModernwarfareMod {
 		}
 	}
 
+	/** 服务器停止时清空：队列里的任务捕获了旧存档的 ServerLevel，不能带进下一个单人世界。 */
+	public static void clearServerWork() {
+		workQueue.clear();
+	}
+
 	@SubscribeEvent
 	public void tick(TickEvent.ServerTickEvent event) {
 		if (event.phase == TickEvent.Phase.END) {

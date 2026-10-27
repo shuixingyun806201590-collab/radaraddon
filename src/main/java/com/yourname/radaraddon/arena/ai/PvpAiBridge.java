@@ -113,6 +113,11 @@ public final class PvpAiBridge {
         CONTROLLERS.clear();
     }
 
+    /** 关服：只丢控制器，不按 VS id 删船（id 会在另一个存档复用） */
+    public static void clearControllers() {
+        CONTROLLERS.clear();
+    }
+
     private static void fail(String[] errOut, String msg) {
         if (errOut != null && errOut.length > 0) errOut[0] = msg;
     }

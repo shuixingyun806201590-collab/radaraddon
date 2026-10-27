@@ -47,6 +47,14 @@ public class RecycleBinActionPacket {
                             "{\"action\":\"" + pkt.action + "\"}");
                     return;
                 }
+                // 回收站平时对普通玩家开放；管理员关闭 /myship 时，放出/删除同样禁用
+                if ((pkt.action == Action.DEPLOY || pkt.action == Action.DELETE)
+                        && !com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.mayUse(player)) {
+                    player.displayClientMessage(Component.literal(
+                            com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.DENY), false);
+                    sync(player);
+                    return;
+                }
                 if (pkt.action == Action.DEPLOY) {
                     com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.log(
                             "E",

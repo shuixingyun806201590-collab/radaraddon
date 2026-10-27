@@ -41,6 +41,12 @@ public final class TacOsStratIndex {
 
     private TacOsStratIndex() {}
 
+    /** 服务端停服（单机退档）：静态表跨存档残留，全部丢弃。见 {@link TacOsServerStopReset}。 */
+    public static void clearAll() {
+        ORDERS.clear();
+        VIEW.clear();
+    }
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;

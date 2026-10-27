@@ -7,17 +7,26 @@ import com.yourname.radaraddon.vs2.ShipQosManager;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.yourname.radaraddon.vs2.PhysicsLoad;
 
+import java.lang.reflect.Method;
+
 /**
  * 控制学施力：削峰 + 每船施力账本 + Java 侧纳秒采样。
  */
 @Mixin(value = PhysShipWrapper.class, remap = false)
 public abstract class MixinPhysShipWrapperForceScale {
+
+    /** 物理线程热路径：getId 只解析一次（不再每次施力 getMethod 2~3 次）。 */
+    @Unique
+    private static volatile Method radar$getId;
+    @Unique
+    private static volatile boolean radar$noGetId;
 
     @Inject(method = "applyInvariantForce", at = @At("HEAD"), remap = false)
     private void radar$forceHead(Vector3dc force, CallbackInfo ci) {
@@ -100,8 +109,19 @@ public abstract class MixinPhysShipWrapperForceScale {
     }
 
     private long shipId() {
+        if (radar$noGetId) return 0L;
         try {
-            Object id = this.getClass().getMethod("getId").invoke(this);
+            Method m = radar$getId;
+            if (m == null || !m.getDeclaringClass().isInstance(this)) {
+                try {
+                    m = this.getClass().getMethod("getId");
+                } catch (NoSuchMethodException e) {
+                    radar$noGetId = true;
+                    return 0L;
+                }
+                radar$getId = m;
+            }
+            Object id = m.invoke(this);
             if (id instanceof Number n) return n.longValue();
         } catch (Throwable ignored) {}
         return 0L;
@@ -114,7 +134,8 @@ public abstract class MixinPhysShipWrapperForceScale {
             return new Vector3d();
         }
         long id = shipId();
-        // 控制学推力同样唤醒自动冻船，避免「推进器转、船不动」
+        // 控制学推力同样唤醒自动冻船，避免「推进器转、船不动」。
+        // 这里在 VS 物理线程：ensureAwakeForControl 只排队，服务端 tick 再真正解冻/清 static
         if (id > 0 && v.lengthSquared() > 1.0) {
             ShipQosManager.ensureAwakeForControl(id);
         }
