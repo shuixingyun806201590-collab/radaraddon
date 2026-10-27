@@ -601,6 +601,12 @@ public final class HudRadarScope {
                             HudGearClient.brakeOn(), mx, my, alpha);
                 }
             }
+            // AG-1：尾钩钮（本机有尾钩才画；刹车钮左边，放不下就不画，按键 - 照样能用）：亮 = 放下；TRAP = 钩住；BOLT 闪 = 没钩上
+            com.yourname.radaraddon.vehicle.arrest.TailhookBlockEntity hook = HudGearClient.tailhookOf(radarPos);
+            if (hook != null && L.x + L.w - 98 >= bx) {
+                addBtn(g, font, L, L.x + L.w - 98, by, 22, named ? HudGearClient.tailhookLabel(hook) : "", "HOOK",
+                        hook.lowered() || hook.engaged(), mx, my, alpha);
+            }
             // EM-1：本机前轮在弹射器挂钩区里 / 已挂上时，按钮行上方多一行弹射器操作（右对齐）：
             // HOOK（挂钩）/ ALGN（对正、弹射杆落座中）/ LNCH（弹射）主钮 = 按键 \，V60 末速换档，UNH 脱钩
             int[] cat = HudGearClient.catapultState(radarPos);
@@ -754,6 +760,10 @@ public final class HudRadarScope {
             }
             if ("CAT".equals(h.id())) {
                 HudGearClient.catapult(radarPos);
+                return true;
+            }
+            if ("HOOK".equals(h.id())) {
+                HudGearClient.tailhook(radarPos);
                 return true;
             }
             if ("CAT_SPD".equals(h.id())) {

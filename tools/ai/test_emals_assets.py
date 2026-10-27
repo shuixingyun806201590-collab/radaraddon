@@ -102,8 +102,8 @@ def main():
     check("boundRel" in con and "startIfLoaded(worldPosition.offset(boundRel))" in con and "level.isLoaded(p)" in con
           and "MAX_BIND_DISTANCE" in con, "控制台：绝对坐标 + 相对偏移双重绑定、只读已加载格子、距离上限")
     net = src("network/CatapultNetwork.java")
-    check('new ResourceLocation("radaraddon", "catapult")' in net and 'PROTOCOL = "1"' in net and "PLAY_TO_SERVER" in net
-          and "CatapultNetwork.register();" in mod, "独立弹射器通道 radaraddon:catapult 协议 1（不占主通道）")
+    check('new ResourceLocation("radaraddon", "catapult")' in net and 'PROTOCOL = "2"' in net and "PLAY_TO_SERVER" in net
+          and "CatapultNetwork.register();" in mod, "独立弹射器通道 radaraddon:catapult 协议 2（AG-1 加 HUD 尾钩动作；不占主通道）")
     ap = src("network/CatapultActionPacket.java")
     check("requireNearBlock(sender, pkt.pos, CONSOLE_RANGE)" in ap and "radarActionNear(sender, pkt.pos, be)" in ap,
           "操作包：控制台须在 8 m 内；HUD 走机载雷达同一套查找 / 就近判定")

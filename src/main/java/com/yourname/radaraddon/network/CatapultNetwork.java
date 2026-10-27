@@ -8,9 +8,10 @@ import net.minecraftforge.network.simple.SimpleChannel;
 /**
  * EM-1 弹射器独立通道 {@code radaraddon:catapult}（主通道已满 256 包，新功能走独立通道）。
  * 协议 1：{@link CatapultActionPacket}（C2S，控制台界面 / 机载雷达 HUD 的弹射器操作）。改包字段 / 编号 / 语义要升协议。
+ * 协议 2（AG-1）：HUD 动作新增 {@code HUD_HOOK = 4}（放下 / 收起本机尾钩）；包结构不变。
  */
 public final class CatapultNetwork {
-	private static final String PROTOCOL = "1";
+	private static final String PROTOCOL = "2";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "catapult"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 	private static boolean ready;

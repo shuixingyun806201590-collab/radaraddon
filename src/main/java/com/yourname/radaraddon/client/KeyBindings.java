@@ -129,6 +129,14 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
+    /** AG-1：机载雷达 HUD 尾钩手柄（默认 -）：放下 / 收起本机尾钩（与尾钩方块的红石取或）。 */
+    public static final KeyMapping HUD_TAILHOOK = new KeyMapping(
+            "key.radaraddon.hud_tailhook",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_MINUS,
+            "key.categories.radaraddon"
+    );
+
     public static final KeyMapping HUD_FIRE = new KeyMapping(
             "key.radaraddon.hud_fire",
             InputConstants.Type.KEYSYM,
@@ -253,6 +261,7 @@ public class KeyBindings {
         event.register(HUD_GEAR);
         event.register(HUD_BRAKE);
         event.register(HUD_CATAPULT);
+        event.register(HUD_TAILHOOK);
         event.register(HUD_FIRE);
         event.register(MANPADS_AIM);
         event.register(HUD_EW);

@@ -12,11 +12,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.network.NetworkEvent;
 
 /**
- * C2S（弹射器通道协议 1）：弹射器操作。
+ * C2S（弹射器通道协议 2）：弹射器 / 尾钩操作。
  * <ul>
  *   <li>{@link #SOURCE_CONSOLE}：pos = 控制台方块；action = {@link EmalsControllerBlockEntity} 的 ACT_*；玩家须在控制台 8 m 内（船上按世界坐标）。</li>
  *   <li>{@link #SOURCE_HUD}：pos = 机载雷达控制台；action = {@link CatapultHud} 的 HUD_*；操作的是这台雷达所在飞机挂着 / 停在挂钩区里的弹射器，
- *       雷达查找与"在旁边"判定同 {@code SetAirborneModePacket}。</li>
+ *       雷达查找与"在旁边"判定同 {@code SetAirborneModePacket}；{@code HUD_HOOK}（协议 2）= 放下 / 收起本机尾钩。</li>
  * </ul>
  */
 public final class CatapultActionPacket {

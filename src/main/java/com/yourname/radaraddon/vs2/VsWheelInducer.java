@@ -1,5 +1,9 @@
 package com.yourname.radaraddon.vs2;
 
+import com.yourname.radaraddon.vehicle.arrest.ArrestLink;
+import com.yourname.radaraddon.vehicle.arrest.ArrestOutput;
+import com.yourname.radaraddon.vehicle.arrest.TailhookRuntime;
+import com.yourname.radaraddon.vehicle.arrest.TailhookSpec;
 import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
 import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
@@ -12,6 +16,8 @@ import com.yourname.radaraddon.vehicle.wheel.WheelTuning;
 import com.yourname.radaraddon.vehicle.wheel.WheelVec;
 import com.yourname.radaraddon.vehicle.wheel.WheelVehicleSolver;
 import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -35,6 +41,9 @@ import org.valkyrienskies.core.api.ships.properties.ShipTransform;
  * 只写 {@link #lastState}/{@link #lastResult}/{@link #lastKeys}（volatile，供主线程采样地形、动画与诊断）。
  * 红石汇总 {@link #bus()} 只在主线程用。我们不做驾驶：没有座椅/油门输入。
  * 船被 QoS / 手动冻结（static）时不施力（VS 也会丢弃 static 船上的力）。
+ * <p>
+ * AG-1：同一个附件也跑尾钩（主线程 {@link #putHook}）：钩臂动力学、对全部阻拦索的连续扫掠判钩、钩住后的拦阻力
+ * （{@link TailhookRuntime}）；拦阻反力分两点（两个滑轮座）给甲板船。没有车轮、只有尾钩的飞机也跑。
  */
 public final class VsWheelInducer implements ShipForcesInducer {
 	private static final Map<Class<?>, Method[]> KINEMATICS = new ConcurrentHashMap<>();
@@ -60,6 +69,16 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	private transient long prevNanos;
 	/** 本船 id（EM-1：反作用力 / QoS 关联要知道"谁站在谁上面"）。 */
 	private transient volatile long shipId;
+	// ---- AG-1 尾钩 ----
+	private final transient ConcurrentHashMap<Long, TailhookSpec> hooks = new ConcurrentHashMap<>();
+	/** 物理线程独占：每只尾钩的运行态。 */
+	private final transient HashMap<Long, TailhookRuntime> hookRuntime = new HashMap<>();
+	/** 物理线程写、主线程读：尾钩 key → {臂角 rad, 钩尖离甲板面 m（NaN = 不在阻拦索甲板面上）, 钩住 1/0}。 */
+	private final transient ConcurrentHashMap<Long, double[]> hookState = new ConcurrentHashMap<>();
+	/** 物理线程写、主线程取：尾钩 key → 最近事件（CATCH / TRAP / PARTED / RELEASE / BOLTER_原因 …）。 */
+	private final transient ConcurrentHashMap<Long, String> hookEvents = new ConcurrentHashMap<>();
+	/** 机载雷达 HUD 的尾钩手柄（true = 放下）；与尾钩方块的红石取或。附件不存盘，重进世界回到收起。 */
+	private transient volatile boolean hudHookDown;
 
 	public VsWheelInducer() {}
 
@@ -140,6 +159,34 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	public void setMassHint(double mass) { if (mass > 0 && Double.isFinite(mass)) massHint = mass; }
 
+	// ---- AG-1 尾钩（主线程） ----
+
+	public void putHook(TailhookSpec spec) { if (spec != null) hooks.put(spec.key(), spec); }
+
+	public void removeHook(long key) {
+		hooks.remove(key);
+		hookState.remove(key);
+		hookEvents.remove(key);
+	}
+
+	public int hookCount() { return hooks.size(); }
+
+	/** 尾钩上一物理步的 {臂角 rad, 钩尖离甲板面 m, 钩住 1/0}；没有返回 null。 */
+	@Nullable
+	public double[] hookState(long key) { return hookState.get(key); }
+
+	/** 取走尾钩最近事件（取一次就清）；没有返回 null。 */
+	@Nullable
+	public String pollHookEvent(long key) { return hookEvents.remove(key); }
+
+	/** HUD 尾钩手柄切换（主线程），返回切换后是否"放下"。 */
+	public boolean toggleHudHookDown() {
+		hudHookDown = !hudHookDown;
+		return hudHookDown;
+	}
+
+	public boolean hudHookDown() { return hudHookDown; }
+
 	public double massHint() { return massHint; }
 
 	/** 地面防收锁：上一物理步有轮子承重。 */
@@ -165,44 +212,25 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	@Override
 	public void applyForces(PhysShip physShip) {
-		if (physShip == null || wheels.isEmpty()) return;
+		if (physShip == null || (wheels.isEmpty() && hooks.isEmpty())) return;
 		try {
 			if (physShip.isStatic()) return;
 			long now = System.nanoTime();
 			WheelBodyState state = readState(physShip, now);
 			if (state == null) return;
 			lastState = state;
-			WheelSpec[] specs = wheels.values().toArray(new WheelSpec[0]);
-			java.util.Arrays.sort(specs, (a, b) -> Long.compare(a.key(), b.key()));
-			// EM-1：站在别的船甲板上的轮子取该船本物理步的快照（没有 / 过期 → 该轮本步不接地）
-			WheelBodyState[] decks = null;
-			for (int i = 0; i < specs.length; i++) {
-				if (specs[i].deckId() <= 0) continue;
-				if (decks == null) decks = new WheelBodyState[specs.length];
-				decks[i] = DeckRegistry.snapshot(specs[i].deckId(), now);
+			WheelVec f = WheelVec.ZERO, t = WheelVec.ZERO;
+			if (!wheels.isEmpty()) {
+				WheelVec[] wt = wheelsAndCatapult(state, now);
+				f = wt[0];
+				t = wt[1];
 			}
-			WheelStepResult r = solver.step(state, specs, decks, WheelTuning.PHYS_DT, now);
-			if (decks != null) {
-				// 反作用力：甲板船受 −轮力（作用在接地点），由它自己的 VsDeckInducer 施加
-				for (int i = 0; i < specs.length; i++) {
-					WheelVec wf = r.wheelForce()[i];
-					if (decks[i] == null || (wf.x == 0 && wf.y == 0 && wf.z == 0)) continue;
-					DeckRegistry.addReaction(specs[i].deckId(), wf.mul(-1), r.wheelPoint()[i]);
-					DeckRegistry.link(shipId, specs[i].deckId(), now);
-				}
-			}
-			long[] keys = new long[specs.length];
-			for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
-			lastKeys = keys;
-			lastResult = r;
-			WheelVec f = r.force(), t = r.torque();
-			// EM-1 P2：挂在弹射器上 → 弹射杆力（加在前轮挂点），等大反向给轨道所在船
-			CatapultLink cat = CatapultLinks.get(shipId);
-			if (cat != null) {
-				WheelVec[] ct = catapult(cat, state, specs, r, now);
-				if (ct != null) {
-					f = f.add(ct[0]);
-					t = t.add(ct[1]);
+			// AG-1：尾钩（判钩 / 拦阻力），反力分两点给甲板船
+			if (!hooks.isEmpty()) {
+				WheelVec[] at = arrest(state, now);
+				if (at != null) {
+					f = f.add(at[0]);
+					t = t.add(at[1]);
 				}
 			}
 			if (f.x != 0 || f.y != 0 || f.z != 0) physShip.applyInvariantForce(new Vector3d(f.x, f.y, f.z));
@@ -210,6 +238,81 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		} catch (Throwable t) {
 			logOnce("applyForces", t);
 		}
+	}
+
+	/** 车轮 + 弹射器一步；返回 {力, 对本船质心的力矩}（世界系）。 */
+	private WheelVec[] wheelsAndCatapult(WheelBodyState state, long now) {
+		WheelSpec[] specs = wheels.values().toArray(new WheelSpec[0]);
+		java.util.Arrays.sort(specs, (a, b) -> Long.compare(a.key(), b.key()));
+		// EM-1：站在别的船甲板上的轮子取该船本物理步的快照（没有 / 过期 → 该轮本步不接地）
+		WheelBodyState[] decks = null;
+		for (int i = 0; i < specs.length; i++) {
+			if (specs[i].deckId() <= 0) continue;
+			if (decks == null) decks = new WheelBodyState[specs.length];
+			decks[i] = DeckRegistry.snapshot(specs[i].deckId(), now);
+		}
+		WheelStepResult r = solver.step(state, specs, decks, WheelTuning.PHYS_DT, now);
+		if (decks != null) {
+			// 反作用力：甲板船受 −轮力（作用在接地点），由它自己的 VsDeckInducer 施加
+			for (int i = 0; i < specs.length; i++) {
+				WheelVec wf = r.wheelForce()[i];
+				if (decks[i] == null || (wf.x == 0 && wf.y == 0 && wf.z == 0)) continue;
+				DeckRegistry.addReaction(specs[i].deckId(), wf.mul(-1), r.wheelPoint()[i]);
+				DeckRegistry.link(shipId, specs[i].deckId(), now);
+			}
+		}
+		long[] keys = new long[specs.length];
+		for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
+		lastKeys = keys;
+		lastResult = r;
+		WheelVec f = r.force(), t = r.torque();
+		// EM-1 P2：挂在弹射器上 → 弹射杆力（加在前轮挂点），等大反向给轨道所在船
+		CatapultLink cat = CatapultLinks.get(shipId);
+		if (cat != null) {
+			WheelVec[] ct = catapult(cat, state, specs, r, now);
+			if (ct != null) {
+				f = f.add(ct[0]);
+				t = t.add(ct[1]);
+			}
+		}
+		return new WheelVec[]{f, t};
+	}
+
+	/**
+	 * AG-1 尾钩一步（每只尾钩一个 {@link TailhookRuntime}）：阻拦索在船上用该船本步快照（过期 → null：没钩住不判、钩住中零力松脱），
+	 * 在陆上只和同维度的世界甲板配对。钩住就算接触（QoS 关联）；拦阻反力两点（滑轮座）给甲板船。返回 {力, 力矩}；没有力返回 null。
+	 */
+	@Nullable
+	private WheelVec[] arrest(WheelBodyState state, long now) {
+		List<ArrestLink> links = ArrestRegistry.all();
+		hookRuntime.keySet().removeIf(k -> !hooks.containsKey(k));
+		WheelVec f = WheelVec.ZERO, t = WheelVec.ZERO;
+		Long[] keys = hooks.keySet().toArray(new Long[0]);
+		java.util.Arrays.sort(keys);
+		for (Long key : keys) {
+			TailhookSpec spec = hooks.get(key);
+			if (spec == null) continue;
+			TailhookRuntime rt = hookRuntime.computeIfAbsent(key, k -> new TailhookRuntime());
+			long wk = spec.worldKey();
+			ArrestOutput o = rt.step(shipId, spec, state, links,
+					l -> l.deckId() > 0 ? DeckRegistry.snapshot(l.deckId(), now) : (l.worldKey() == wk ? ArrestLink.WORLD_DECK : null),
+					WheelTuning.PHYS_DT, now);
+			ArrestLink eng = rt.engaged();
+			hookState.put(key, new double[]{rt.theta(), rt.tipHeight(), eng != null ? 1 : 0});
+			String ev = rt.pollEvent();
+			if (!ev.isEmpty()) hookEvents.put(key, ev);
+			if (eng != null && eng.deckId() > 0) DeckRegistry.link(shipId, eng.deckId(), now);  // 钩着就算接触：QoS 不单独冻住任一边
+			if (o == null || !o.hasForce() || !o.force().finite()) continue;
+			ArrestLink src = eng != null ? eng : ArrestRegistry.engagedFor(shipId);
+			long deckId = src == null ? 0 : src.deckId();
+			if (deckId > 0) {
+				DeckRegistry.addReaction(deckId, o.reactA(), o.pointA());
+				DeckRegistry.addReaction(deckId, o.reactB(), o.pointB());
+			}
+			f = f.add(o.force());
+			t = t.add(o.point().sub(state.com()).cross(o.force()));
+		}
+		return f.x == 0 && f.y == 0 && f.z == 0 ? null : new WheelVec[]{f, t};
 	}
 
 	/**

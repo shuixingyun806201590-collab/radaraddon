@@ -62,6 +62,8 @@ public class ClientSetup {
         event.register(RadarPartialModels.RADAR_TOP_RL);
         event.register(RadarPartialModels.NAVAL_SCREW_LOCK_RL);
         event.register(RadarPartialModels.EMALS_SHUTTLE_RL);
+        event.register(RadarPartialModels.TAILHOOK_ARM_RL);
+        event.register(RadarPartialModels.TAILHOOK_HEAD_RL);
     }
 
     @SubscribeEvent
@@ -176,6 +178,12 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.LandingGearRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.EMALS_TRACK_BE.get(),
                 com.yourname.radaraddon.client.EmalsTrackRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.ARREST_SHEAVE_BE.get(),
+                com.yourname.radaraddon.client.ArrestSheaveRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.TAILHOOK_BE.get(),
+                com.yourname.radaraddon.client.TailhookRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.LANDING_LENS_BE.get(),
+                com.yourname.radaraddon.client.LandingLensRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.AESA_ARRAY_ENTITY.get(),
                 com.yourname.radaraddon.client.AesaArrayGeoRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.STEERING_GEAR_ENTITY.get(),

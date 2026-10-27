@@ -11,12 +11,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * <ul>
  *   <li>{@link #HUD_MAIN}（弹射键 {@code \} / HOOK·LNCH 钮）：在挂钩区里 → 立即挂钩；已挂上 → 弹射（照做预检）；</li>
  *   <li>{@link #HUD_SPEED}（末速钮）：末速换下一档（循环）；</li>
- *   <li>{@link #HUD_UNHOOK}（UNH 钮）：脱钩。</li>
+ *   <li>{@link #HUD_UNHOOK}（UNH 钮）：脱钩；</li>
+ *   <li>{@link #HUD_HOOK}（AG-1 尾钩键 {@code -} / HOOK 钮）：放下 / 收起本机尾钩（飞机车轮 inducer 上的 HUD 手柄）。</li>
  * </ul>
  * 只置请求位，弹射器本体下一 tick 执行并提示。顶层类。
  */
 public final class CatapultHud {
-	public static final int HUD_MAIN = 1, HUD_SPEED = 2, HUD_UNHOOK = 3;
+	public static final int HUD_MAIN = 1, HUD_SPEED = 2, HUD_UNHOOK = 3, HUD_HOOK = 4;
 
 	private CatapultHud() {}
 
@@ -27,7 +28,18 @@ public final class CatapultHud {
 
 	public static void action(ServerPlayer player, BlockEntity radar, int action) {
 		if (player == null || radar == null || radar.getLevel() == null) return;
-		long id = VsPhysics.shipId(VsPhysics.shipAt(radar.getLevel(), radar.getBlockPos()));
+		Object ship = VsPhysics.shipAt(radar.getLevel(), radar.getBlockPos());
+		long id = VsPhysics.shipId(ship);
+		if (action == HUD_HOOK) {
+			com.yourname.radaraddon.vs2.VsWheelInducer ind = VsPhysics.wheelControllerIfPresent(ship);
+			if (ind == null || ind.hookCount() == 0) {
+				player.displayClientMessage(Component.translatable("radaraddon.arrest.hud_none"), true);
+				return;
+			}
+			boolean down = ind.toggleHudHookDown();
+			player.displayClientMessage(Component.translatable(down ? "radaraddon.arrest.hud_down" : "radaraddon.arrest.hud_up"), true);
+			return;
+		}
 		CatapultLink hooked = CatapultLinks.get(id);
 		CatapultLink l = hooked != null ? hooked : CatapultLinks.zone(id, radar.getLevel().getGameTime());
 		if (l == null) {

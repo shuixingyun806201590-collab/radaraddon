@@ -897,6 +897,52 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   // AG-1 舰载阻拦索（新增 ID）：滑轮座（主机带方块实体 = 阻拦机）/ 尾钩 / 菲涅尔透镜，见 docs/ai/tasks/2026-10-27-arresting-gear.md
+   public static final RegistryObject<Block> ARREST_SHEAVE_BLOCK = BLOCKS.register(
+      "arrest_sheave", () -> new com.yourname.radaraddon.vehicle.arrest.ArrestSheaveBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F, 6.0F).sound(SoundType.METAL)
+      )
+   );
+   public static final RegistryObject<Block> TAILHOOK_BLOCK = BLOCKS.register(
+      "tailhook", () -> new com.yourname.radaraddon.vehicle.arrest.TailhookBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.5F, 6.0F).sound(SoundType.METAL)
+      )
+   );
+   public static final RegistryObject<Block> LANDING_LENS_BLOCK = BLOCKS.register(
+      "landing_lens", () -> new com.yourname.radaraddon.vehicle.arrest.LandingLensBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion()
+      )
+   );
+   public static final RegistryObject<Item> ARREST_SHEAVE_ITEM = ITEMS.register(
+      "arrest_sheave", () -> new BlockItem((Block)ARREST_SHEAVE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TAILHOOK_ITEM = ITEMS.register(
+      "tailhook", () -> new BlockItem((Block)TAILHOOK_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> LANDING_LENS_ITEM = ITEMS.register(
+      "landing_lens", () -> new BlockItem((Block)LANDING_LENS_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.arrest.ArrestSheaveBlockEntity>> ARREST_SHEAVE_BE = BLOCK_ENTITIES.register(
+      "arrest_sheave",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.arrest.ArrestSheaveBlockEntity::new, new Block[]{(Block)ARREST_SHEAVE_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.arrest.TailhookBlockEntity>> TAILHOOK_BE = BLOCK_ENTITIES.register(
+      "tailhook",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.arrest.TailhookBlockEntity::new, new Block[]{(Block)TAILHOOK_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.arrest.LandingLensBlockEntity>> LANDING_LENS_BE = BLOCK_ENTITIES.register(
+      "landing_lens",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.arrest.LandingLensBlockEntity::new, new Block[]{(Block)LANDING_LENS_BLOCK.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<Block> SEARCH_RADAR_BLOCK = BLOCKS.register(
       "search_radar", () -> new SearchRadarBlock(Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops())
    );

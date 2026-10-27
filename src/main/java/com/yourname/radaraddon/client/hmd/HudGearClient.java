@@ -39,6 +39,27 @@ public final class HudGearClient {
 		sendCatapult(radarPos, CatapultHud.HUD_UNHOOK);
 	}
 
+	/** AG-1：尾钩键（默认 -）/ HUD 的 HOOK 钮：放下 / 收起本机尾钩。 */
+	public static void tailhook(BlockPos radarPos) {
+		sendCatapult(radarPos, CatapultHud.HUD_HOOK);
+	}
+
+	/** 本机尾钩（没有返回 null）。 */
+	public static com.yourname.radaraddon.vehicle.arrest.TailhookBlockEntity tailhookOf(BlockPos radarPos) {
+		return com.yourname.radaraddon.vehicle.arrest.TailhookClientIndex.forRadar(Minecraft.getInstance().level, radarPos);
+	}
+
+	/** 尾钩钮：HOOK（亮 = 放下）/ TRAP（钩住）/ BOLT 闪（4 s 内没钩上，复飞）。 */
+	public static String tailhookLabel(com.yourname.radaraddon.vehicle.arrest.TailhookBlockEntity hook) {
+		if (hook == null) return "";
+		if (hook.engaged()) return "TRAP";
+		net.minecraft.world.level.Level level = hook.getLevel();
+		if (level != null && level.getGameTime() - hook.eventTick() < 80 && hook.lastEvent().startsWith("BOLTER")) {
+			return (System.currentTimeMillis() / 300L) % 2L == 0L ? "BOLT" : "";
+		}
+		return "HOOK";
+	}
+
 	private static void sendCatapult(BlockPos radarPos, int action) {
 		if (radarPos == null) return;
 		CatapultNetwork.sendToServer(new CatapultActionPacket(radarPos, CatapultActionPacket.SOURCE_HUD, action));

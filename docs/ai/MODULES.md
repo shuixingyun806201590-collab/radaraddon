@@ -11,7 +11,7 @@
 - 船坞/蓝图/回收：`shipyard/ blueprint/ recycle/`；`ShipYardOps`、`FullShipIO`、`VS2ShipOps`。读边界约定中的存档/交易要求。
 - 界面/世界图：`client/`；`ShipYardScreen`、`AirborneFcrScreen`、`WorldMapEngine`。读 GUI 状态恢复经验，客户端类不得进入专用服路径。
 - 物理/船坐标/查询：`vs2/ rotor/`；`VsPhysics`、`VS2ReflectionHelper`、`WorldShipRayClip`；必须读 [VS 物理规则](../../.cursor/rules/vs-physics.mdc)。
-- 车轮/起落架/甲板双体/弹射器：`vehicle/wheel/ vehicle/catapult/`、`vs2/VsWheelInducer` `VsDeckInducer` `DeckRegistry` `CatapultLinks`；美术 `art/landing_gear/ art/emals/`；先读[甲板弹射经验](../../工作经验/lessons/emals-deck.md)。
+- 车轮/起落架/甲板双体/弹射器/阻拦索：`vehicle/wheel/ vehicle/catapult/ vehicle/arrest/`、`vs2/VsWheelInducer` `VsDeckInducer` `DeckRegistry` `CatapultLinks` `ArrestRegistry`；美术 `art/landing_gear/ art/emals/ art/arrest/`；先读[甲板弹射](../../工作经验/lessons/emals-deck.md)/[阻拦索](../../工作经验/lessons/arresting-gear.md)经验。
 - 网络：`network/`，以及模块独立 channel；改包必须读 [网络经验](../../工作经验/lessons/network-capacity.md)，查实际通道协议与注册顺序。
 - 外部兼容/Mixin：`compat/ mixin/`；先读 [运行边界经验](../../工作经验/lessons/runtime-boundaries.md)，再查对应外部 jar 版本。
 - 经济/贸易/任务：先 `rg -n "route_board|CompanyHall|TradeBridge" src/main/java`；旧设计按需读 [经济设计](../cold-war-economy-design.md)。

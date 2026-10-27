@@ -34,9 +34,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-27 Claude：[EM-1](docs/ai/tasks/2026-10-27-emals-deck.md)双体+弹射R1/R2杆不穿模+挂头对正,协议371,待审
+- 10-27 Claude：[EM-1](docs/ai/tasks/2026-10-27-emals-deck.md);[AG-1](docs/ai/tasks/2026-10-27-arresting-gear.md)阻拦索尾钩透镜,通道协议2,待审
 - 10-26 Claude：[BL-2](docs/ai/tasks/2026-10-26-boarding-ladder.md),[UR77-2](docs/ai/tasks/2026-10-26-ur77-line-charge.md)
-- 10-26 Claude：[AR-1/1b](docs/ai/tasks/2026-10-26-airborne-radar-scan.md)机载雷达光栅/跟踪/头瞄/EO半主动+IFF修4处,协议368,待审
+- 10-26 Claude：[AR-1/1b](docs/ai/tasks/2026-10-26-airborne-radar-scan.md)机载雷达光栅/跟踪/头瞄/EO+IFF,协议368,待审
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
