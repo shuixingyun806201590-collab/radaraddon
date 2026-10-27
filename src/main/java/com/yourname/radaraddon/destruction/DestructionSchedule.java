@@ -51,6 +51,37 @@ public final class DestructionSchedule {
 		return now - created > SHIP_WAIT_TICKS;
 	}
 
+	/**
+	 * BLAST-2 (user 10-27 "要等5分钟才能等到破坏造成伤害"; latest.log 14:02-14:23): blasts queued in earlier sessions came out of the save and
+	 * were applied 750k-2.8M ticks after they went off, asking chunk leases far away and holding newer blasts on the same node back by age.
+	 * A blast still queued this long after it went off is dropped.
+	 */
+	public static final long STALE_TICKS = 24_000L;
+	/** BLAST-2: an older overlapping blast stuck this long (waiting, no progress) no longer holds a newer one back. */
+	public static final long HOLD_TICKS = 200L;
+	/** BLAST-2: the queue runs late once its oldest due blast has waited this long; the tick budget then rises in steps. */
+	public static final long LATE_TICKS = 100L;
+	public static final long CATCH_UP_MAX_NANOS = 10_000_000L;
+
+	public static boolean stale(long now, long created) {
+		return now - created > STALE_TICKS;
+	}
+
+	/** An older blast that has been stuck since {@code stalledSince} (or -1: making progress) still holds newer ones back. */
+	public static boolean holds(long now, long stalledSince) {
+		return stalledSince < 0 || now - stalledSince <= HOLD_TICKS;
+	}
+
+	/**
+	 * The tick budget while the queue runs late: at least 2 ms more per LATE_TICKS the oldest due blast has waited, up to
+	 * CATCH_UP_MAX_NANOS (the 2 ms floor of a lagging tick spread one salvo over minutes); never below {@code base}.
+	 */
+	public static long catchUp(long base, long lateTicks) {
+		if (lateTicks < LATE_TICKS) return base;
+		long floor = Math.min(CATCH_UP_MAX_NANOS, 2_000_000L * (1 + lateTicks / LATE_TICKS));
+		return Math.max(base, floor);
+	}
+
 	/** Longest a ray can still carry energy, including the directional boost. */
 	public static double maxRayTravel(double power, double directional) {
 		double gain = 1.0 + Math.min(1.0, Math.abs(directional));

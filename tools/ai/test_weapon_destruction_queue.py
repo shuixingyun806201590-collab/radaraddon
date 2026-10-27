@@ -127,12 +127,81 @@ public class QueueTest {
   check(queue.iterators==1&&queue.visited==2197,"all-future selection is one linear pass");
   queue.iterators=queue.visited=0;check(((List<?>)selector.invoke(null,queue,700L,0)).isEmpty()&&queue.visited==0,"zero active allowance does not scan the queue");
  }
+ /** BLAST-2: read through reflection so the old Job (no such field) still compiles; MIN_VALUE when absent. */
+ static long stalledSince(DestructionJob j){
+  try{var f=DestructionJob.class.getDeclaredField("stalledSince");f.setAccessible(true);return f.getLong(j);}
+  catch(ReflectiveOperationException e){return Long.MIN_VALUE;}
+ }
+ static long chunk(int cx){return (long)cx<<32;}
+ /** heldBack(queue,job,now) through reflection: 4722ce01's Job (old-mode runs) has a two-argument heldBack. */
+ static boolean held(Collection<DestructionJob> q,DestructionJob j,long now){
+  try{var m=DestructionJob.class.getDeclaredMethod("heldBack",Collection.class,DestructionJob.class,long.class);m.setAccessible(true);return (Boolean)m.invoke(null,q,j,now);}
+  catch(ReflectiveOperationException e){throw new AssertionError("heldBack(queue,job,now)",e);}
+ }
+ /** A job centred at x whose ray phase is done and whose one commit cell sits at cellX. */
+ static DestructionJob preparedAt(int x,int cellX,long created){
+  level.blocks.put(pos(cellX).asLong(),new BlockState(false));var j=fresh(x,created,0);
+  var c=service.sample(level,j,j.domains.get(0),pos(cellX));c.absolute=true;
+  j.ray=j.request.profile().rays();j.absolutePending=false;j.secondaryPending=false;return j;
+ }
+ /** BLAST-2 (latest.log 14:02-14:23): a blast left in the save from a day ago waits on an unloaded chunk next door and holds a fresh hit on the same spot
+  * (profile radius 1: both centres at x=0; the old job's only cell is at x=-40, chunk -3, which the new hit never touches). */
+ static void stale(){
+  scene();com.yourname.radaraddon.RadarAddonMod.LOGGER.infos.clear();com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.held.clear();
+  var old=preparedAt(0,-40,0);service.jobs.add(old);level.unloaded.add(chunk(-3));
+  var pulse=pulse(400,0,29990);service.jobs.add(pulse);
+  level.blocks.put(pos(0).asLong(),new BlockState(false));var hit=fresh(0,30000,30000);service.jobs.add(hit);
+  long done=finishBy(hit,30001,30020);
+  check(done<=30020,"stale blast queued 30000 ticks ago must not hold a new hit (old service holds it forever)");
+  check(level.getBlockState(pos(0)).isAir(),"new hit commits its destruction");
+  check(!service.jobs.contains(old)&&level.blocks.containsKey(pos(-40).asLong()),"stale job leaves the queue without breaking its unloaded block");
+  check(!com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.held.contains(old.request.id()),"stale job's chunk lease goes back");
+  check(com.yourname.radaraddon.RadarAddonMod.LOGGER.infos.stream().filter(s->s.contains("dropped 1 blast")).count()==1,"one log line for the dropped batch");
+  check(!service.jobs.contains(pulse)&&MunitionAirburst.centers.contains(400.5),"a pulse due 11 ticks ago is not stale: it fires");
+  level.unloaded.clear();tick(30030);
+  check(level.blocks.containsKey(pos(-40).asLong()),"dropped job never comes back when its chunk loads");
+ }
+ /** BLAST-2: an older overlapping blast stuck on an unloaded chunk holds a newer hit for HOLD_TICKS, then lets it run. */
+ static void stalled(){
+  scene();var old=preparedAt(0,-40,100);service.jobs.add(old);level.unloaded.add(chunk(-3));
+  level.blocks.put(pos(0).asLong(),new BlockState(false));var hit=fresh(0,110,0);service.jobs.add(hit);
+  long hold=DestructionSchedule.HOLD_TICKS;
+  for(long t=120;t<=120+hold;t++)tick(t);
+  check(service.jobs.contains(hit)&&!hit.started(),"a briefly stuck older overlap still holds the newer hit (arrival order)");
+  long done=finishBy(hit,121+hold,140+hold);
+  check(done<=140+hold,"stuck older blast must stop holding a newer hit after HOLD_TICKS (old service holds it forever)");
+  check(level.getBlockState(pos(0)).isAir(),"released hit commits its destruction");
+  check(stalledSince(old)==120,"stalledSince marks the first waiting tick and is not refreshed by later waits");
+  check(stalledSince(hit)==-1,"a job that never waited is not stalled");
+  level.unloaded.clear();long oldDone=finishBy(old,141+hold,160+hold);
+  check(oldDone<=160+hold&&!level.blocks.containsKey(pos(-40).asLong())&&level.destroyed==2,"stuck job resumes when its chunk loads and commits once");
+  // Pure rule: progress (-1) or a stall within HOLD_TICKS holds; longer does not.
+  var a=prepared(40,100,0);var b=fresh(40,110,0);var q=List.of(a,b);
+  check(held(q,b,500),"progressing older overlap holds");
+  try{var f=DestructionJob.class.getDeclaredField("stalledSince");f.setAccessible(true);
+   f.setLong(a,500-hold);check(held(q,b,500),"stall of exactly HOLD_TICKS still holds");
+   f.setLong(a,499-hold);check(!held(q,b,500),"stall over HOLD_TICKS releases");
+   f.setLong(a,-1);check(held(q,b,500),"progress resets the hold");
+  }catch(ReflectiveOperationException e){throw new AssertionError("no stalledSince field",e);}
+ }
+ static void schedule(){
+  long ms=1_000_000L;
+  check(DestructionSchedule.catchUp(5*ms,50)==5*ms,"on time: budget unchanged");
+  check(DestructionSchedule.catchUp(2*ms,100)==4*ms,"100 ticks late: 4 ms");
+  check(DestructionSchedule.catchUp(2*ms,450)==10*ms,"450 ticks late: 10 ms");
+  check(DestructionSchedule.catchUp(2*ms,100_000)==DestructionSchedule.CATCH_UP_MAX_NANOS,"capped at 10 ms");
+  check(DestructionSchedule.catchUp(15*ms,100_000)==15*ms,"never below the normal budget");
+  check(!DestructionSchedule.stale(24_000,0)&&DestructionSchedule.stale(24_001,0),"stale after 20 game minutes");
+  check(DestructionSchedule.holds(999,-1)&&DestructionSchedule.holds(300,100)&&!DestructionSchedule.holds(301,100),"hold window");
+ }
  public static void main(String[]args)throws Exception{
   // Warm class initialization outside the bounded scenarios; clocks remain real.
   scene();for(int i=0;i<4;i++)tick(i);
   if(args.length==0||args[0].equals("future"))future();
   if(args.length==0||args[0].equals("starvation"))starvation();
-  if(args.length==0){dueOrder();limit();selectionCost();}
+  if(args.length==0||args[0].equals("stale"))stale();
+  if(args.length==0||args[0].equals("stalled"))stalled();
+  if(args.length==0){dueOrder();limit();selectionCost();schedule();}
   System.out.println("PASS "+checks+" actual Service.tick queue assertions (world/CBC/VS fixtures)");
  }
 }'''
@@ -146,3 +215,9 @@ if __name__ == '__main__':
         result=execute(old=True,harness=HARNESS,class_name='QueueTest',extra_stubs=FIXTURES,args=[mode])
         assert result.returncode!=0 and reason in result.stderr,result.stdout+result.stderr
         print('Old Service + Job counterexample CONFIRMED: '+mode)
+    # BLAST-2: the service and job before the stale/stalled rules (PERF-1 head).
+    for mode, reason in [('stale','stale blast queued 30000 ticks ago must not hold'),
+                         ('stalled','stuck older blast must stop holding')]:
+        result=execute(old=True,old_rev='347a3357',harness=HARNESS,class_name='QueueTest',extra_stubs=FIXTURES,args=[mode])
+        assert result.returncode!=0 and reason in result.stderr,result.stdout+result.stderr
+        print('Pre-BLAST-2 Service + Job counterexample CONFIRMED: '+mode)
