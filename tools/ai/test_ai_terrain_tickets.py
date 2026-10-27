@@ -10,6 +10,9 @@ out of the players' view everything round it was missing in physics.
    runs and the chunk 150 m ahead is not keyed.
 2. Source contracts: the terrain ticket type expires, the new pilots touch every 5 ticks, the campaign pulses every 5 ticks,
    TacSense.ground never waits for a chunk (spark 10-25: GaPilot -> own -> ground parked the server thread, 8% of the tick).
+3. PERF-1 (10-27): the follow / lead tickets stay put while their point is within one chunk (each move re-levels ~400 holders).
+   A 100 m/s fighter is compared with the pre-PERF-1 AiFarKeep (d80e5dcd): at most 60 % of its ticket moves, every pulse still
+   within one chunk of the hull / lead point.
 Run: python tools/ai/test_ai_terrain_tickets.py [--old]
 """
 from pathlib import Path
@@ -46,9 +49,10 @@ public class TicketType<T> { public final String name; public final long timeout
  public static <T> TicketType<T> create(String n,Comparator<T> c,int t){return new TicketType<>(n,t);} }""",
     "net/minecraft/server/level/ServerChunkCache.java": """package net.minecraft.server.level; import java.util.*; import net.minecraft.world.level.ChunkPos;
 public class ServerChunkCache { public final Map<String,Long> held=new HashMap<>(); final Map<String,Long> timeout=new HashMap<>(); public long now;
+ /** new ticket keys per type name (a ticket moved or first placed) */ public final Map<String,Integer> fresh=new HashMap<>();
  /** vanilla: re-adding the same ticket refreshes it; a ticket older than its type's timeout is purged */
  public void purge(){held.entrySet().removeIf(e->timeout.get(e.getKey())>0&&now-e.getValue()>timeout.get(e.getKey()));}
- public <T> void addRegionTicket(TicketType<T> t,ChunkPos p,int r,T v,boolean f){purge();String k=t.name+" "+p.x+" "+p.z+" "+r;held.put(k,now);timeout.put(k,t.timeout);}
+ public <T> void addRegionTicket(TicketType<T> t,ChunkPos p,int r,T v,boolean f){purge();String k=t.name+" "+p.x+" "+p.z+" "+r;if(!held.containsKey(k))fresh.merge(t.name,1,Integer::sum);held.put(k,now);timeout.put(k,t.timeout);}
  public <T> void removeRegionTicket(TicketType<T> t,ChunkPos p,int r,T v,boolean f){held.remove(t.name+" "+p.x+" "+p.z+" "+r);} }""",
     "net/minecraft/server/level/ServerLevel.java": """package net.minecraft.server.level; import java.util.*; import net.minecraft.world.level.Level;
 public class ServerLevel extends Level { public long time; public final ServerChunkCache cache=new ServerChunkCache(); public int tickingBelowX=Integer.MAX_VALUE; final Object dim=new Object();
@@ -106,6 +110,15 @@ public class TerrainProbe {
   for(int t=0;t<=20;t+=5){y.time=t;AiFarKeep.pulse(y,4L,t*10.0,100,0);}
   boolean clear=keyed(y).stream().allMatch(s->Integer.parseInt(s.split(",")[0])<20); VS2ReflectionHelper.yardX=Integer.MAX_VALUE;
   System.out.println("YARD clear="+clear+" terrain="+terrain(y));
+  // 8. PERF-1: ticket moves of a 100 m/s fighter flying east-north-east for 400 ticks, pulsed every 5 ticks
+  ServerLevel m=new ServerLevel(); boolean followNear=true, leadNear=true; int leads=0;
+  for(int t=0;t<=400;t+=5){m.time=t;double mx=t*5.0,mz=t*1.5;AiFarKeep.pulse(m,7L,mx,150,mz);
+   int hx=(int)Math.floor(mx)>>4,hz=(int)Math.floor(mz)>>4,lx=(int)Math.floor(mx+5.0*40)>>4,lz=(int)Math.floor(mz+1.5*40)>>4;
+   for(String key:m.cache.held.keySet()){String[] w=key.split(" ");int kx=Integer.parseInt(w[1]),kz=Integer.parseInt(w[2]);
+    if(w[0].equals("radaraddon_ai_air"))followNear&=Math.abs(kx-hx)<=1&&Math.abs(kz-hz)<=1;
+    if(w[0].equals("radaraddon_ai_air_lead")){leads++;leadNear&=t<10||(Math.abs(kx-lx)<=1&&Math.abs(kz-lz)<=1);}}}
+  System.out.println("MOVES follow="+m.cache.fresh.getOrDefault("radaraddon_ai_air",0)+" lead="+m.cache.fresh.getOrDefault("radaraddon_ai_air_lead",0)
+   +" followNear="+followNear+" leadNear="+leadNear+" leadSeen="+(leads>0));
   // 7. release drops the hull's current tickets at once; chunks it passed expire on their own (60 ticks)
   AiFarKeep.release(l,1L); long now=l.cache.held.values().stream().filter(v->v==40L).count();
   l.time=101;l.getChunkSource().purge(); System.out.println("RELEASE now="+now+" later="+l.cache.held.size());
@@ -164,6 +177,20 @@ else:
         check(field(out, "BUDGET", "nearFirst") == "true", "under the budget every hull keeps its near chunks")
         check(field(out, "YARD", "clear") == "true" and field(out, "YARD", "terrain") != "0", "no terrain ticket on shipyard chunks, the rest kept")
         check(field(out, "RELEASE", "now") == "0" and field(out, "RELEASE", "later") == "0", "release drops the follow, lead and terrain tickets; the rest expire")
+        check(field(out, "MOVES", "followNear") == "true", "PERF-1: the follow ticket stays within one chunk of the hull at every pulse")
+        check(field(out, "MOVES", "leadNear") == "true" and field(out, "MOVES", "leadSeen") == "true",
+              "PERF-1: the lead ticket stays within one chunk of the lead point at every pulse")
+        base = subprocess.run(["git", "show", "d80e5dcd:src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java"], cwd=ROOT,
+                              capture_output=True, text=True).stdout
+        before = run(base, (SRC / "ai/AiTerrainChunks.java").read_text(encoding="utf-8")) if base else None
+        if before is not None and not before.startswith("COMPILE"):
+            f0, l0 = int(field(before, "MOVES", "follow") or 0), int(field(before, "MOVES", "lead") or 0)
+            f1, l1 = int(field(out, "MOVES", "follow") or 0), int(field(out, "MOVES", "lead") or 0)
+            print(f"MOVES before follow={f0} lead={l0} -> after follow={f1} lead={l1}")
+            check(f0 > 0 and l0 > 0 and f1 <= 0.6 * f0 and l1 <= 0.6 * l0,
+                  "PERF-1: follow and lead tickets move at most 60 % as often as before (d80e5dcd)")
+        else:
+            check(False, "pre-PERF-1 AiFarKeep (d80e5dcd) runs for the move comparison")
 
     fk = (SRC / "ai/AiFarKeep.java").read_text(encoding="utf-8")
     check('"radaraddon_ai_air_terrain"' in fk and "\t\t\t60\n" in fk, "terrain ticket type has a 60-tick lifespan (expires on its own)")

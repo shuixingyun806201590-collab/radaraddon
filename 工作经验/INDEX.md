@@ -6,7 +6,7 @@
 
 ## 高频定位
 - `Create SRG render final newBlockEntity` → [构建入口](lessons/create-srg-render-build.md)；编译过，游戏待验。
-- [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)；`观战抽搐 音爆不响` → [VS帧时序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)
+- [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)；`观战抽搐 音爆不响` → [帧序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)
 - 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；`支线战区炸不掉` → [战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机` → [互不删怪](lessons/taov-campaign-separation.md)；`核弹锁节点` → [3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)。
@@ -17,12 +17,12 @@
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电与发射](lessons/eo-observation-authority.md)；替身回归，实机待验。
 - `导弹过靶 AGM回追 关车悬停` → [气动能量](lessons/missile-aero-energy.md)。
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射` → [部署与传输](lessons/ds-workbench-deployment.md)；生产接缝已修，V2缺口未放行。
-- `副本刷物品 HeldItem` → [剥物品](lessons/shipyard-copy-strip.md)
+- `副本刷物品` → [剥物品](lessons/shipyard-copy-strip.md)
 - `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；故障注入过，游戏未验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；替身实机待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触](lessons/munition-guidance-contact.md)；替身实机待验。
 - `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)；`AI弹早爆` → [AI近炸](lessons/ai-missile-fuze-hull.md)；`AI近距不开炮` → [机炮](lessons/ai-close-guns.md)；`红外弹弱` → [红外](lessons/ir-aam-weak.md)。
-- `spark CC广播` → [服务端性能](lessons/server-perf-patches.md)；`AI交界减速` → [地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船` → [vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向` → [静态壳](lessons/campaign-shell.md)；`Create 幽灵转速` → [传动](lessons/create-kinetics-guard.md)。实机待验。
+- `spark CC广播 getNow toDrop` → [性能](lessons/server-perf-patches.md)/[区块](lessons/chunk-holder-scans.md)；`AI交界减速` → [地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船` → [vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向` → [静态壳](lessons/campaign-shell.md)；`Create 幽灵转速` → [传动](lessons/create-kinetics-guard.md)。实机待验。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测](lessons/munition-control-prediction.md)；G2替身过，滑翔弹实机未验。
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴` → [逻辑弹药边界](lessons/munition-runtime.md)；替身过游戏待验。
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3` → [EVENT一票与等待过期](lessons/munition-event-leases.md)；替身过，G1/G2待验。
@@ -43,6 +43,6 @@
 ## 维护
 - 未验留卡，保留反例/版本。
 - 遵守AGENTS；经验≤3KiB，索引≤6KiB；归档留证。
-- `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
+- `吊舱手感 甩鼠标丢输入 跟踪跳动 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；游戏待验。
 - `打船不破坏 低伤害 船坞坐标 copycat` → [船坐标破坏](lessons/destruction-ship-coords.md)/[船体破坏](lessons/vs-weapon-damage.md)
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。

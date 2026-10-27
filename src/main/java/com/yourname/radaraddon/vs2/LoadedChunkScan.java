@@ -1,8 +1,8 @@
 package com.yourname.radaraddon.vs2;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.world.ChunkHolderIndex;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
-import it.unimi.dsi.fastutil.longs.LongIterator;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -10,6 +10,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 
+import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.function.Consumer;
@@ -22,6 +23,7 @@ import java.util.function.Consumer;
  * 这里先按 SRG 名经 {@link ObfuscationReflectionHelper} 取，再校验「非 static、volatile、Long2ObjectMap」；
  * 名字对不上时按同样特征在 ChunkMap 字段里结构匹配（visibleChunkMap 是唯一的 volatile Long2ObjectMap）。
  * 只用 map 的 key（ChunkPos long）+ {@code getChunkNow}，不依赖 ChunkHolder 的成员名。
+ * PERF-1：{@link ChunkHolderIndex} 自检通过后改走它的已加载块坐标，不再逐个问票外圈的未加载 holder。
  */
 public final class LoadedChunkScan {
 
@@ -37,24 +39,27 @@ public final class LoadedChunkScan {
     /** 仅服务端线程调用。返回是否成功遍历（失败已记一次日志）。 */
     public static boolean forEachLoadedChunk(ServerLevel level, Consumer<LevelChunk> consumer) {
         if (level == null || consumer == null) return false;
-        Field f = resolve();
-        if (f == null) return false;
-        Long2ObjectMap<?> map;
-        try {
-            ChunkMap chunkMap = level.getChunkSource().chunkMap;
-            map = (Long2ObjectMap<?>) f.get(chunkMap);
-        } catch (Throwable t) {
-            logOnce("read visibleChunkMap failed", t);
-            return false;
-        }
-        if (map == null) return true;
-        // visibleChunkMap 在主线程按「整表替换」发布，迭代快照即可；先拷 key 防止 consumer 触发重入修改
-        long[] keys;
-        try {
-            keys = map.keySet().toLongArray();
-        } catch (Throwable t) {
-            logOnce("copy visibleChunkMap keys failed", t);
-            return false;
+        ChunkMap chunkMap = level.getChunkSource().chunkMap;
+        // PERF-1：只走已加载块的索引（拷贝）。全表大半是票外圈的未加载 holder，逐个 getChunkNow 都是 null。
+        long[] keys = ChunkHolderIndex.loadedPositions(chunkMap);
+        if (keys == null) {
+            Field f = resolve();
+            if (f == null) return false;
+            Long2ObjectMap<?> map;
+            try {
+                map = (Long2ObjectMap<?>) f.get(chunkMap);
+            } catch (Throwable t) {
+                logOnce("read visibleChunkMap failed", t);
+                return false;
+            }
+            if (map == null) return true;
+            // visibleChunkMap 在主线程按「整表替换」发布，迭代快照即可；先拷 key 防止 consumer 触发重入修改
+            try {
+                keys = map.keySet().toLongArray();
+            } catch (Throwable t) {
+                logOnce("copy visibleChunkMap keys failed", t);
+                return false;
+            }
         }
         for (long key : keys) {
             ChunkAccess now = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
@@ -63,6 +68,19 @@ public final class LoadedChunkScan {
             }
         }
         return true;
+    }
+
+    /** ChunkMap.visibleChunkMap, or null (failure logged once). Read only: it is swapped whole on promotion, never edited in place. */
+    @Nullable
+    public static Long2ObjectMap<?> visibleMap(ChunkMap chunkMap) {
+        Field f = resolve();
+        if (f == null || chunkMap == null) return null;
+        try {
+            return (Long2ObjectMap<?>) f.get(chunkMap);
+        } catch (Throwable t) {
+            logOnce("read visibleChunkMap failed", t);
+            return null;
+        }
     }
 
     private static Field resolve() {
