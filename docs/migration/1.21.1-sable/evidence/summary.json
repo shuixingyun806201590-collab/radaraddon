@@ -1,0 +1,13 @@
+{
+  "method": "UTF-8 Java files under src/main/java; split LF length includes trailing empty segment. Regex counts are candidate files, not semantic coverage.",
+  "files": 4362,
+  "lines": 585517.0,
+  "bytes": 27114265.0,
+  "vsImport": 17,
+  "vsAny": 766,
+  "forge": 1379,
+  "create": 131,
+  "taov": 424,
+  "network": 391,
+  "save": 541
+}

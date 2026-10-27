@@ -1,0 +1,15 @@
+# 每日记录
+
+## 2026-10-27 — D0 审计与计划
+
+- 基线 integrate-20261014@1b30ba26e4fa826d6dfe56c902b44a606cc9692f；独立克隆radaraddon-port，分支port/1.21.1-sable。
+- 已完成：远程main/integration/release核实；tip差异、全量Java规模和候选耦合统计；重点阅读物理/船坞/网络/测试代码；官方Sable/Companion接口核实；工期、矩阵、验收和下一步落盘。
+- 统计脚本运行成功：4362文件、585517文本段、VS候选766；输出CSV/JSON，属于静态盘点验证。
+- git状态初始干净；没有修改游戏源码、既有工作树、部署jar、存档、主线。
+- 环境验证 FAIL：radaraddon-port/gradlew.bat --version 输出 JAVA_HOME is not set and no java command could be found in PATH。未进行compileJava/reobfJar/NeoForge编译。
+- BLOCKED：当前执行环境没有找到可调用JDK/Python，工程libs本地jar未随源码提供；首轮Maven POM web读取失败，不能据此断言artifact不存在。
+- Java只读复核：JAVA_HOME为空，项目gradle.properties未指定工具链路径；检查Program Files下Java/Eclipse Adoptium/Microsoft/Zulu、用户.jdks、.gradle/jdks、官方.minecraft/runtime、PrismLauncher/java、PollyMC/java及Local/Programs，未找到java.exe。这不是对整机任意自定义目录的穷尽证明。下一次需提供可用JDK21路径；若需新安装，另行确认，今天没有安装或修改全局环境。
+- 辅助验证PASS：inventory总计与summary一致，迁移Markdown内部链接均存在，git diff --check通过。这不替代Python workspace.py或游戏构建。
+- NOT_RUN：272个历史测试脚本、客户端、专用服、性能、真实Sable物理、存档/回放兼容、workspace.py check（Python不可调用）。
+- 无权限/自动审批拒绝。沙箱网络不可直连GitHub，获工具升级执行后独立clone/fetch成功。第一次全量克隆已中止；没有不确定的远程写操作。
+- 后续：解决隔离工具链和依赖解析；按NEXT执行。推送/读回结果将在最终交付记录提交SHA，不能预记PASS。
