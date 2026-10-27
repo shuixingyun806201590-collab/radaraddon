@@ -20,8 +20,10 @@ public final class ShipLoadout {
 	/** Surface-to-air missiles at player aircraft: rounds a sortie, seconds between rounds, reach (m). */
 	public int samRounds = 8;
 	public double samGap = 3, samMax = 4500;
-	/** Handling: top speed and cruise (m/s), the largest pivot command (rad/s). */
-	public double maxSpeed = 12, cruise = 9, maxPivot = 0.35;
+	/** Handling: top speed and cruise (m/s), the largest pivot command (rad/s; SH-NAV plans its bends with it: 0.3 = 83 m radius). */
+	public double maxSpeed = 12, cruise = 9, maxPivot = 0.3;
+	/** Draft (m): the least water depth the navigation sails over (xgetl 8; CampaignTerrain.SHIP_DEPTH 12 is what a spawn point needs). */
+	public double draft = 8;
 	/**
 	 * Helm smoothing (TAOV HelmControlProperty cruise rates / limits): how fast thrust and pivot commands come in. xgetl's saved helm:
 	 * cruise_max_acc 1.5, cruise_max_omega 1.2 (the ship AI core uses the same numbers).
