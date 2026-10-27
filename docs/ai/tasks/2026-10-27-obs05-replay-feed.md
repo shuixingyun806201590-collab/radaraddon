@@ -80,7 +80,20 @@
 ## 6 结果
 - 编译通过（Forge 类路径 javac，见第 5 段）；回归测试通过；**游戏未验**。
 - 测试数：network 1542、recorder 171、tactical_view 774（新）、screen_input 39、trail_fade 108、replay_v3 1348、tactical_replay 60、map_layer 21、weapon_chase 4682+622、gps_engine 206，其余 observer/GPS 测试原数通过。全量 `tools/ai/test_*.py` 结果见下。
-- 旧代码反例（临时变异后重跑，均按预期失败，随后恢复）：见下“变异演示”。
+- 全量 `tools/ai/test_*.py` 285 个：67 个失败，全部在 10-26 基线失败清单内（ACM r2/r3、ds_*、build_identity 等，与本卡无关）。`test_munition_terrain` 在全量里失败一次（当时同机在跑变异演示），单独重跑 173 项通过。新增测试全部通过。
+- 变异演示（在独立 worktree 里把行为改回旧代码，跑对应测试，11/11 按预期失败）：
+  - 录像忽略 Feed → recorder「recorded far hull is posted to the GPS background survey」；
+  - 名单超限结束录像 → 「a crowded roster keeps recording」；
+  - 不合并 Feed 弹 → 「client round + far round + two decoys…: 1」；
+  - 远船用框中心不移锚点 → 「grown shipyard box…」；
+  - 世界固定机位 → tactical_view「1 tail…」；
+  - 左右互换 → 「5 left side…」；
+  - Z 切换不保留按键 → screen_input「holding Z… cannot flicker」；
+  - 去掉全屏 Esc → 「Esc in fullscreen only leaves fullscreen」；
+  - 干扰轨迹当弹药 → trail_fade「flare trail…」；
+  - 忽略 RECORD_ON → network「RECORD_ON marks the session」；
+  - 去掉尾字节检查 → 「trailing feed byte」。
+- 提交：`e88ad009`（主体）、`059f797e`（服务端改用直接 shipToWorld），以及本卡结果提交；已合入 `integrate-20261014`（快进）。
 
 ## 7 风险与未知
 - 补录带宽：满载一包约 33 KiB（128 船 + 256 弹），10 Hz，只发给正在录像的观战者（旁观/OP）。实际一般只有十几艘船、几十发弹。
