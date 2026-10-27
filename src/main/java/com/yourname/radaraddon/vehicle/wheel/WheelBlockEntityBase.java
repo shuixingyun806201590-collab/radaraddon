@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.yourname.radaraddon.vs2.DeckGroundSampler;
+import com.yourname.radaraddon.vs2.DeckSample;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
 import java.util.List;
@@ -52,6 +54,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	private long boundShip;
 	@Nullable
 	private WheelGround ground;
+	/** EM-1：地形条带所在的甲板船（0 = 世界地面）。 */
+	private long deckId;
 	private int idleTicks;
 	private float stressImpact = (float) WheelTuning.STRESS_MIN;
 	private int stressCooldown;
@@ -141,15 +145,29 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 		if (cmd.stowed()) {
 			ground = null;
+			deckId = 0;
 		} else {
-			boolean idle = Math.abs(speedAlong) < 0.05 && !cmd.driving();
+			// 站在别的船甲板上（EM-1）：甲板一直在动，每 tick 在甲板船坞坐标里重采；世界地面静止时按旧规则省采样
+			boolean idle = deckId == 0 && Math.abs(speedAlong) < 0.05 && !cmd.driving();
 			if (ground == null || !idle || ++idleTicks >= IDLE_RESAMPLE_TICKS) {
-				ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
-						kind.radius, kind.travel + ext.now(), System.nanoTime());
+				long now = System.nanoTime();
+				WheelVec down = pose != null ? pose.rot().apply(new WheelVec(0, -1, 0)) : new WheelVec(0, -1, 0);
+				WheelVec ownVel = pose != null ? pose.pointVelocity(anchor) : WheelVec.ZERO;
+				DeckSample deck = DeckGroundSampler.sample(level, id, anchor, heading, down, ownVel,
+						kind.radius, kind.travel + ext.now(), now);
+				if (deck != null) {
+					ground = deck.ground();
+					deckId = deck.deckId();
+				} else {
+					ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
+							kind.radius, kind.travel + ext.now(), now);
+					deckId = 0;
+				}
 				idleTicks = 0;
 			}
+			if (deckId > 0) VsPhysics.wake(ship);  // 甲板在动：飞机不能睡
 		}
-		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground, cmd, System.nanoTime()));
+		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground, cmd, System.nanoTime(), deckId));
 		refreshStress(ind);
 		syncVisuals(ind, key);
 	}

@@ -10,13 +10,26 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param ground       脚下地形条带（可为 null = 尚未采样）
  * @param cmd          刹车/转向/收放/Create 驱动
  * @param refreshNanos 最近一次刷新时间
+ * @param deckId       地形条带所在的"甲板船" id（EM-1）：0 = 世界地面（条带为世界系）；&gt; 0 = 站在这艘船上，
+ *                     条带在那艘船的船坞坐标里，物理线程用该船快照把接地变换到世界并按相对速度算
  */
 public record WheelSpec(long key, WheelVec anchorShip, WheelVec forwardShip, WheelKind kind, WheelGround ground,
-		WheelCommand cmd, long refreshNanos) {
+		WheelCommand cmd, long refreshNanos, long deckId) {
 
 	public WheelSpec {
 		if (kind == null) kind = WheelKind.STANDARD;
 		if (cmd == null) cmd = WheelCommand.FREE;
+		if (deckId < 0) deckId = 0;
+	}
+
+	public WheelSpec(long key, WheelVec anchorShip, WheelVec forwardShip, WheelKind kind, WheelGround ground,
+			WheelCommand cmd, long refreshNanos) {
+		this(key, anchorShip, forwardShip, kind, ground, cmd, refreshNanos, 0L);
+	}
+
+	/** 同一只轮子换一份控制量（甲板 id、地形条带不变）。 */
+	public WheelSpec withCmd(WheelCommand next) {
+		return new WheelSpec(key, anchorShip, forwardShip, kind, ground, next, refreshNanos, deckId);
 	}
 
 	public double radius() { return kind.radius; }

@@ -56,6 +56,8 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	private transient volatile long[] lastKeys = new long[0];
 	private transient Vector3d prevPos;
 	private transient long prevNanos;
+	/** 本船 id（EM-1：反作用力 / QoS 关联要知道"谁站在谁上面"）。 */
+	private transient volatile long shipId;
 
 	public VsWheelInducer() {}
 
@@ -67,6 +69,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 			VsWheelInducer existing = s.getAttachment(VsWheelInducer.class);
 			if (existing != null) return existing;
 			VsWheelInducer created = new VsWheelInducer();
+			created.shipId = VsPhysics.shipId(ship);
 			s.setAttachment(VsWheelInducer.class, created);
 			return created;
 		} catch (Throwable t) {
@@ -169,7 +172,23 @@ public final class VsWheelInducer implements ShipForcesInducer {
 			lastState = state;
 			WheelSpec[] specs = wheels.values().toArray(new WheelSpec[0]);
 			java.util.Arrays.sort(specs, (a, b) -> Long.compare(a.key(), b.key()));
-			WheelStepResult r = solver.step(state, specs, WheelTuning.PHYS_DT, now);
+			// EM-1：站在别的船甲板上的轮子取该船本物理步的快照（没有 / 过期 → 该轮本步不接地）
+			WheelBodyState[] decks = null;
+			for (int i = 0; i < specs.length; i++) {
+				if (specs[i].deckId() <= 0) continue;
+				if (decks == null) decks = new WheelBodyState[specs.length];
+				decks[i] = DeckRegistry.snapshot(specs[i].deckId(), now);
+			}
+			WheelStepResult r = solver.step(state, specs, decks, WheelTuning.PHYS_DT, now);
+			if (decks != null) {
+				// 反作用力：甲板船受 −轮力（作用在接地点），由它自己的 VsDeckInducer 施加
+				for (int i = 0; i < specs.length; i++) {
+					WheelVec wf = r.wheelForce()[i];
+					if (decks[i] == null || (wf.x == 0 && wf.y == 0 && wf.z == 0)) continue;
+					DeckRegistry.addReaction(specs[i].deckId(), wf.mul(-1), r.wheelPoint()[i]);
+					DeckRegistry.link(shipId, specs[i].deckId(), now);
+				}
+			}
 			long[] keys = new long[specs.length];
 			for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
 			lastKeys = keys;
@@ -212,7 +231,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	/** VS 2.3 {@code PhysShipImpl.getPoseVel()} → {@code getVel()/getOmega()}；接口未导出，反射并缓存。 */
 	@Nullable
-	private static Vector3dc[] kinematics(PhysShip physShip) {
+	static Vector3dc[] kinematics(PhysShip physShip) {
 		Method[] m = KINEMATICS.computeIfAbsent(physShip.getClass(), VsWheelInducer::resolveKinematics);
 		if (m.length < 3) return null;
 		try {
@@ -237,6 +256,11 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	}
 
 	private double mass(PhysShip physShip) {
+		return massOf(physShip, massHint);
+	}
+
+	/** VS 2.3 {@code PhysShipImpl.getInertia().getShipMass()}（反射）；读不到用 fallback。 */
+	static double massOf(PhysShip physShip, double fallback) {
 		try {
 			Method inertia = ReflectCache.publicMethod(physShip.getClass(), "getInertia");
 			Object in = inertia == null ? null : inertia.invoke(physShip);
@@ -245,7 +269,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 			if (m instanceof Number n && n.doubleValue() > 0) return n.doubleValue();
 		} catch (ReflectiveOperationException | RuntimeException ignored) {
 		}
-		return massHint;
+		return fallback;
 	}
 
 	private static void logOnce(String where, Throwable t) {
