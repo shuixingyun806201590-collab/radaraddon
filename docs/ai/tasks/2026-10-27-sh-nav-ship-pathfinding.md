@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的接口与边界已定，照着做；内部算法由你按第 3 段要求自行设计（这是本卡的难点，也是派给 A 档的原因）。第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：待执行
+- 状态：待审（执行完成，未推送，待主会话合并）
 - 来源：用户 10-27 "关于船的ai 目前taov的船ai很愚蠢基本什么都不会 需要你来做新的ai船控制系统"；拍板："只做只接管战役里面的船 后续会给蓝图"、"全部虚空弹"、战术选"选目标+保持距离侧舷对敌 / 舰队编队 / 避陆地浅水+受损撤退"，并追加："还有自动寻路系统 从A点到B点 怎么规避地形规划航线 避免搁浅和撞船 而且还是要保持编队状态 所以比较难 你可以新开个高级点或者思考强度更高的agent去做"
 - 执行：Claude Fable 5.1 / 最高（A 档：新系统架构、难题；用户点名"高级点、思考强度更高"）；允许替代：无
 - 准入：能读本仓库与 `origin/research/taov-controlcraft-ai-20261025`（TAOV 0.7.21 反编译）；JDK 17、python3 可用
@@ -63,9 +63,37 @@
 4. 交付物：本卡第 5、6、7 段已填；一张 PNG（存到 `docs/ai/assets/ship_nav/`）画出 a、c、g 的地形、航线与船迹。
 
 ## 5 自检（执行者填）
+- [ ] 已推送：**未推送**（按指令不推、不开 PR；主会话从 worktree 分支合并）。分支 `worktree-agent-aa7e90390bc7c4885`，基线 `feat/contest-front-v2@97bc99c9`，本卡随代码同一提交。
+- [x] 编译通过：`javac --release 17 -encoding UTF-8 -proc:none ai/ship/nav/*.java ShipHelmModel.java TacV.java`（测试内执行）→ 无 error/warning；JDK 21 本机，目标 17。
+- [x] 相关测试全跑：`python tools/ai/test_ship_nav.py` → `test_ship_nav: pass=28 fail=0`（a–j 每项各 1–4 条断言、变异 2 条、源码约束 5 条、PNG 1 条）。
+- [x] 回归在旧代码上失败：基线无 `ai/ship/nav/`，测试第 2 步编译即 FAIL；敏感性靠 4.2 变异证明（见第 6 段）。
+- [x] 无吞异常（无 try/catch）；无静态状态（全部实例：预算 1/服、海图 1/世界、跟线器 1/船；`ShipNavMap.clear()` 供卸载世界调用）。
+- [x] 协议 / 存档键 / 注册 ID：未改。
+- [x] 与整合线冲突：`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突（只新增文件）。
+- [x] 技术卡不变量：索引无寻路同类；未碰 TK-006 飞控相关文件。
+- 手动变异（测试内自动跑，开关 `--mutate=terrain` / `--mutate=ship`）：地形五项余量（规划余量、守卫地形余量、前视 60 m、海图点余量、吃水余量）清零 → d 暗礁场景船体压进浅水 1.3 m，FAIL；接触前视时间与舰船余量清零 → f 对遇中心距比半径和少 36.7 m，FAIL。
 
 ## 6 结果（执行者填）
+做了：`src/main/java/com/yourname/radaraddon/ai/ship/nav/` 23 个顶层类（纯 Java 17，无 MC/Forge/VS import，无 lambda/匿名类/方法引用，无随机）；`tools/ai/test_ship_nav.py`（内嵌 Java 闭环台架 + 合成地形 + 独立 4 m 网格 Dijkstra 参考路线）；`docs/ai/assets/ship_nav/ship_nav_scenarios.png`（a、c、g 的地形/航线/船迹）；经验 `工作经验/lessons/ship-nav.md`（索引未登记，属共享文件，请主会话加一行）。
+- 海图 `ShipNavMap`：8 m 格、16×16 块（256 次查询=半 tick 预算），每格 1 个采样，按吃水分层 `ShipNavLayer`；精确欧氏距离变换（5×5 块光环，上限 256 m）得每格"到最近不可航采样的距离"；未知/未采 = 障碍；点查询再减 10 m（格中心偏差 + 岸线落在采样之间）；5 min 重查、含 NaN 的块 10 s 重查，重查期间旧数据照用。
+- 规划 `ShipNavPlanner`/`ShipNavSearch`：分步 A*（八连通、octile 启发 ×1.1、贴边 3 格内加价 ≤25%、250k 扩展与 0.75·距离+2 km 圆盒上限），周围未采样时让出本 tick；起点在余量带内→24 格内最近可航格，终点陆上/浅水→48 格内最近可航格（FOUND），不可达→离目标最近的已扩展格（PARTIAL），起点附近无水→NO_PATH。`ShipNavSmoother`：拉直 + 按 `hull.turnRadius()`（巡航速度下 25/pivot）圆角，圆角切进余量带时沿角平分线向外推角（≤12 格），实在不行再收紧；每段走廊半宽 = 段上最小点净距。
+- 跟线 `ShipNavFollower`：纯追踪（前视 max(20 m, 2.5 s·v)，弧上内切约 1 m，实测横向误差 ≤ 5.7 m）；速度规划 = min(巡航, 上限, 前方曲率限速经 0.45 m/s² 刹车曲线, 终点 0 m/s)；replan 触发：航线前方 300 m 内失去净距 / 偏离走廊 80 m / 45 s 无进展。
+- 守卫 `ShipNavGuard`：对候选（航向偏置或平行偏移 × 速度系数 × 停船）用 `ShipNavTrack` 按 helm 推力平滑 + 稳态偏航率预测 0.5 s 步，地形查"停船距离+60 m"，他船按匀速外推 40 s（让路）/20 s（直航船）/25 s（编队）；规则：对遇各向对方相反侧让（正前方取右），交叉右侧让路船向右从船尾过，追越/静止船向远离侧；候选阶梯 15…120°（战术）或 20…130 m（跟线）；滞回 3 s 保持 + 安全 2 s 才解除；全不安全取"最远才违规"候选；海图未采样只减速不转向。
+- 编队 `ShipNavFormation`：序号定侧（奇右偶左）、定级；λ∈[0,1] 混合楔形（横 60 m·级，后 40 m·级）与纵队（后 90 m·序号），同一 λ 下各舰在各自车道单调移动，不交叉；λ 由海图现探的窗口（纵队尾 … 前方 600 m）宽度决定，速率 1/30 s；旗舰建议速 0.85 巡航，展开中 0.7，随舰落后 >150/350 m 时 0.6/0.35。
+- 预算 `ShipNavBudget`：1/服，`beginTick()` 每 tick 首先调用；所有采样只在 `map.service(budget)` 内发生，按调用顺序先到先得；统计平均/最大。
+- 测试通过（合成地形，xgetl 半径 20 m/吃水 8/巡航 10/pivot 0.3）：a 3959 m = 1.010×参考 3918 m，船体外最小净距 19.6 m，434 s 到达，规划 91 tick（4.6 s）；b 净距 16.9 m，240 s；c 0 个采样进湾，276 s；d 净距 16.0 m；e 未碰未知区，263 s；f 对遇最小间隙 65.5 m、203/214 s 到达，交叉 53.4 m、212/214 s；g 开阔水域随舰到站误差中位数 0.0 m，入峡前 57 s 已成纵队、峡内横向 ≤3.3 m，出峡后 87 s 恢复楔形，最小船距 21.7 m，无搁浅；h 冲岸停在浅水前 32 m，冲静止船留 38 m，安全航向偏差 0.0°；j 两次运行 591991 字节逐字节相同。
+- 实测预算（i：4 船同时规划 7.8–8.0 km，群岛 7×5 km）：地形查询平均 508 / 最大 512 每 tick（卡上限 512，采样是瓶颈），扩展平均 23 / 最大 682（上限 4000），4 条全部 FOUND 用 311 tick（15.6 s），共 158k 查询、617 块、1105 次距离变换；单船 4 km 群岛航线规划 91 tick；航行中地形查询平均 0.4–2.4/tick（重查与船周围补采）。
+- 游戏接法（SH-1）：`ShipNavBudget budget = new ShipNavBudget(512, 4000)`（每 tick 先 `beginTick()`）；每世界 `new ShipNavMap(depthSource, seaLevel)`，卸载时 `clear()`；每蓝图 `ShipNavHull.xgetl(radius)` 调 draft/cruise/pivotMax/reverse/margin；`ShipNavSearch s = ShipNavPlanner.plan(map, hull, sx, sz, gx, gz)`，每 tick `s.step(budget)` 到 `s.done()`，`s.route()`；每船 `new ShipNavFollower(hull)`，`setRoute(route)`，每 tick `follow(state, contacts, map, budget, speedCap)` → `thrust/pivot` 直接给 helm，`replan` 则重规划，`arrived()` 到站；随舰 `new ShipNavFormation(route, n, escortRadius, cruise)`，每 tick `update(flag.progress(), flagSpeed, escX, escZ, 0.05, map, budget)` 后随舰 `seek(state, form.slot(i), …)`，旗舰 speedCap 用 `form.suggestedSpeed`；交战 `follower.guard.filter(state, wantHeading, wantSpeed, contacts, map, budget, cmd)`；contacts 为 800 m 内其它船的 `ShipNavContact`（id 稳定唯一）。
+- 没做：游戏侧接线（本卡范围外）；运行待验：真实 VS 船体与 `ShipHelmModel` 的差异（舵效符号、侧滑、与岸碰撞）、`floorY` 在已加载/生成器探针两种实现下的单次成本。
 
 ## 7 风险与未知（执行者填）
+- `ShipHelmModel` 本身未见错误；但它给出的事实决定了设计：20 m/s 以下转弯半径 = 25/pivot 与航速无关（减速不缩半径），全倒车停船约 34 m。真船若有更大滞后/侧滑，跟线横向误差会超过 5.7 m，`hull.margin`（10 m）与守卫地形余量（3 m）要按实测加大；SH-1 若仍用 pivot 0.12，半径 208 m，群岛航线圆角会频繁"收紧"（第 6 段 Smoother 的兜底），建议 0.3。
+- 规划延迟由地形采样决定：512 次/tick 时单船 4 km 群岛约 4.6 s，4 船 8 km 约 16 s；战役里若 `floorY` 对已加载区块很便宜，可把上限调到 2048 以上（预算字段可改），生成器探针则不宜。规划期间跟线器给 `thrust 0`（"no route"），船原地等。
+- 窄水道两船对遇（宽 120 m 不够两船各带 35 m 余量并行）未测：两船会减速→停→按"不比现在更近"规则互相挪开，可能很慢；建议战役别把敌对航线塞进同一水道，或后续加"水道优先权"规则。
+- 他船按匀速外推 40 s：玩家船突然转向撞来无法保证；`trapped` 兜底只是"最晚违规"候选。编队成员间余量 20 m，实测最小间隙 21.7 m，贴着限值；更大蓝图要同步加大 `spacing`/`columnSpacing`。
+- 未知区策略：NaN 一律当障碍并每 10 s 重查；远处虚拟单位只靠生成器探针时若探针也 NaN，航线会绕开或 PARTIAL，游戏侧应在区块加载后重规划（`replan` 不会因此自动触发）。
+- 海图内存约 3 KB/块 + 1 KB/吃水层，6×6 km 约 7 MB/世界；只在 `clear()` 时释放。多个不同吃水的蓝图会各自算一层距离变换（CPU 而非查询）。
+- 5 艘随舰的全楔需要 215 m 半宽，群岛里多数时间是半展开（λ<1）或纵队；纵队长 450 m，出峡后展开要先等队尾，`形成/恢复` 用时随艘数线性增加。
+- 守卫的战术模式按直线预测：战术层在贴岸处下"保持航向"会被反复改出小角度，属设计内，但贴岸作战会显得犹豫。
 
 ## 8 审查结论（主会话填）
