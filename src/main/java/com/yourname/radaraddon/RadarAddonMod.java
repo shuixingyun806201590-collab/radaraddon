@@ -827,6 +827,18 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.FLAT_GEAR
       )
    );
+   public static final RegistryObject<Block> LANDING_GEAR_TANDEM_BLOCK = BLOCKS.register(
+      "landing_gear_tandem", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.5F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TANDEM_GEAR
+      )
+   );
+   public static final RegistryObject<Block> LANDING_GEAR_POD_BLOCK = BLOCKS.register(
+      "landing_gear_pod", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.5F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.POD_GEAR
+      )
+   );
    public static final RegistryObject<Item> LANDING_GEAR_NOSE_ITEM = ITEMS.register(
       "landing_gear_nose", () -> new BlockItem((Block)LANDING_GEAR_NOSE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
@@ -839,12 +851,49 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> LANDING_GEAR_FLAT_ITEM = ITEMS.register(
       "landing_gear_flat", () -> new BlockItem((Block)LANDING_GEAR_FLAT_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> LANDING_GEAR_TANDEM_ITEM = ITEMS.register(
+      "landing_gear_tandem", () -> new BlockItem((Block)LANDING_GEAR_TANDEM_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> LANDING_GEAR_POD_ITEM = ITEMS.register(
+      "landing_gear_pod", () -> new BlockItem((Block)LANDING_GEAR_POD_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity>> LANDING_GEAR_BE = BLOCK_ENTITIES.register(
       "landing_gear",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity::new,
                new Block[]{(Block)LANDING_GEAR_NOSE_BLOCK.get(), (Block)LANDING_GEAR_MAIN_BLOCK.get(), (Block)LANDING_GEAR_TAIL_BLOCK.get(),
-                  (Block)LANDING_GEAR_FLAT_BLOCK.get()}
+                  (Block)LANDING_GEAR_FLAT_BLOCK.get(), (Block)LANDING_GEAR_TANDEM_BLOCK.get(), (Block)LANDING_GEAR_POD_BLOCK.get()}
+            )
+            .build(null)
+   );
+   // EM-1 电磁弹射器（新增 ID）：轨道段（起点段带方块实体 = 弹射器本体）/ 控制台（遥控面板），见 docs/ai/tasks/2026-10-27-emals-deck.md
+   public static final RegistryObject<Block> EMALS_TRACK_BLOCK = BLOCKS.register(
+      "emals_track", () -> new com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F, 6.0F).sound(SoundType.METAL)
+      )
+   );
+   public static final RegistryObject<Block> EMALS_CONTROLLER_BLOCK = BLOCKS.register(
+      "emals_controller", () -> new com.yourname.radaraddon.vehicle.catapult.EmalsControllerBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.5F).sound(SoundType.METAL).noOcclusion()
+      )
+   );
+   public static final RegistryObject<Item> EMALS_TRACK_ITEM = ITEMS.register(
+      "emals_track", () -> new BlockItem((Block)EMALS_TRACK_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> EMALS_CONTROLLER_ITEM = ITEMS.register(
+      "emals_controller", () -> new BlockItem((Block)EMALS_CONTROLLER_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.catapult.EmalsControllerBlockEntity>> EMALS_CONTROLLER_BE = BLOCK_ENTITIES.register(
+      "emals_controller",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.catapult.EmalsControllerBlockEntity::new, new Block[]{(Block)EMALS_CONTROLLER_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlockEntity>> EMALS_TRACK_BE = BLOCK_ENTITIES.register(
+      "emals_track",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlockEntity::new, new Block[]{(Block)EMALS_TRACK_BLOCK.get()}
             )
             .build(null)
    );
@@ -1813,6 +1862,7 @@ public class RadarAddonMod {
                   RadarAddonNetwork.register();
                   com.yourname.radaraddon.network.RcwsNetwork.register();
                   com.yourname.radaraddon.network.ExtNetwork.register();
+                  com.yourname.radaraddon.network.CatapultNetwork.register();
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
                   com.yourname.radaraddon.observer.net.ObserverNetwork.register();

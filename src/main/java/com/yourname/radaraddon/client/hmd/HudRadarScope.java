@@ -601,6 +601,25 @@ public final class HudRadarScope {
                             HudGearClient.brakeOn(), mx, my, alpha);
                 }
             }
+            // EM-1：本机前轮在弹射器挂钩区里 / 已挂上时，按钮行上方多一行弹射器操作（右对齐）：
+            // HOOK（挂钩）/ ALGN（对正、弹射杆落座中）/ LNCH（弹射）主钮 = 按键 \，V60 末速换档，UNH 脱钩
+            int[] cat = HudGearClient.catapultState(radarPos);
+            if (cat[0] != com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase.CAT_NONE) {
+                int catY = by - 16;
+                int catX = L.x + L.w - 26;
+                boolean hooked = cat[0] == com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase.CAT_HOOKED
+                        || cat[0] == com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase.CAT_ALIGN;
+                if (hooked) {
+                    addBtn(g, font, L, catX, catY, 22, named ? "UNH" : "", "CAT_UNH", false, mx, my, alpha);
+                    catX -= 32;
+                } else {
+                    catX -= 6;
+                }
+                addBtn(g, font, L, catX, catY, 28, named ? "V" + cat[1] : "", "CAT_SPD", false, mx, my, alpha);
+                catX -= 32;
+                addBtn(g, font, L, catX, catY, 30, named ? HudGearClient.catapultLabel(cat[0]) : "", "CAT",
+                        cat[0] >= com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase.CAT_HOOKED, mx, my, alpha);
+            }
             by = L.y + L.h - 18;
             bx = L.x + 4;
             bx = addBtn(g, font, L, bx, by, 28, named ? "FIRE" : "", "FIRE", false, mx, my, alpha);
@@ -731,6 +750,18 @@ public final class HudRadarScope {
             }
             if ("BRAKE".equals(h.id())) {
                 HudGearClient.togglePark(radarPos);
+                return true;
+            }
+            if ("CAT".equals(h.id())) {
+                HudGearClient.catapult(radarPos);
+                return true;
+            }
+            if ("CAT_SPD".equals(h.id())) {
+                HudGearClient.catapultSpeed(radarPos);
+                return true;
+            }
+            if ("CAT_UNH".equals(h.id())) {
+                HudGearClient.catapultUnhook(radarPos);
                 return true;
             }
             if ("HEAD_AIM".equals(h.id())) {

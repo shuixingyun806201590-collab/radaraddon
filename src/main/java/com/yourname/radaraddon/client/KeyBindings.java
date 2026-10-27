@@ -121,6 +121,14 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
+    /** EM-1：机载雷达 HUD 弹射键（默认 \）：前轮停在弹射器挂钩区里 = 立即挂钩，已挂上 = 弹射（弹射器照做预检）。 */
+    public static final KeyMapping HUD_CATAPULT = new KeyMapping(
+            "key.radaraddon.hud_catapult",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_BACKSLASH,
+            "key.categories.radaraddon"
+    );
+
     public static final KeyMapping HUD_FIRE = new KeyMapping(
             "key.radaraddon.hud_fire",
             InputConstants.Type.KEYSYM,
@@ -244,6 +252,7 @@ public class KeyBindings {
         event.register(HUD_HEAD_AIM);
         event.register(HUD_GEAR);
         event.register(HUD_BRAKE);
+        event.register(HUD_CATAPULT);
         event.register(HUD_FIRE);
         event.register(MANPADS_AIM);
         event.register(HUD_EW);

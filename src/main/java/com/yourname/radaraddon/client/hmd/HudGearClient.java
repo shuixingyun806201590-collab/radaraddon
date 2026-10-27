@@ -1,8 +1,12 @@
 package com.yourname.radaraddon.client.hmd;
 
+import com.yourname.radaraddon.network.CatapultActionPacket;
+import com.yourname.radaraddon.network.CatapultNetwork;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.SetAirborneModePacket;
+import com.yourname.radaraddon.vehicle.catapult.CatapultHud;
 import com.yourname.radaraddon.vehicle.wheel.LandingGearClientIndex;
+import com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
@@ -16,6 +20,40 @@ public final class HudGearClient {
 	public static void toggle(BlockPos radarPos) {
 		if (radarPos == null) return;
 		RadarAddonNetwork.INSTANCE.sendToServer(new SetAirborneModePacket(radarPos, "GEAR", 0f, 0f, true));
+	}
+
+	/**
+	 * EM-1：弹射键（默认 \）/ HUD 的 HOOK·LNCH 钮 → 弹射器通道发"主操作"：前轮在挂钩区里 = 立即挂钩，已挂上 = 弹射（服务端照做预检）。
+	 */
+	public static void catapult(BlockPos radarPos) {
+		sendCatapult(radarPos, CatapultHud.HUD_MAIN);
+	}
+
+	/** HUD 的 V 钮：末速换下一档（循环）。 */
+	public static void catapultSpeed(BlockPos radarPos) {
+		sendCatapult(radarPos, CatapultHud.HUD_SPEED);
+	}
+
+	/** HUD 的 UNH 钮：脱钩。 */
+	public static void catapultUnhook(BlockPos radarPos) {
+		sendCatapult(radarPos, CatapultHud.HUD_UNHOOK);
+	}
+
+	private static void sendCatapult(BlockPos radarPos, int action) {
+		if (radarPos == null) return;
+		CatapultNetwork.sendToServer(new CatapultActionPacket(radarPos, CatapultActionPacket.SOURCE_HUD, action));
+	}
+
+	/** 本机弹射器状态 {CAT_*, 设定末速 m/s}（本机前起落架同步来的）。 */
+	public static int[] catapultState(BlockPos radarPos) {
+		return LandingGearClientIndex.catapult(Minecraft.getInstance().level, radarPos);
+	}
+
+	public static String catapultLabel(int state) {
+		if (state == WheelBlockEntityBase.CAT_ZONE) return "HOOK";
+		if (state == WheelBlockEntityBase.CAT_ALIGN) return (System.currentTimeMillis() / 400L) % 2L == 0L ? "ALGN" : "....";  // 对正 / 落杆中
+		if (state == WheelBlockEntityBase.CAT_HOOKED) return "LNCH";
+		return (System.currentTimeMillis() / 250L) % 2L == 0L ? "CAT" : ">>>";
 	}
 
 	private static final long DOUBLE_TAP_MS = 350L;

@@ -350,6 +350,12 @@ public final class VsPhysics {
       return VsWheelInducer.peek(ship);
    }
 
+   /** EM-1：让这艘船发布甲板快照、接收反作用力（弹射器轨道所在船 / 有飞机站上来的船）。 */
+   @Nullable
+   public static VsDeckInducer deckController(@Nullable Object ship) {
+      return VsDeckInducer.getOrCreate(ship);
+   }
+
    public static boolean applyDeltaV(@Nullable Object ship, Vec3 deltaV) {
       if (ship != null && deltaV != null) {
          wake(ship);

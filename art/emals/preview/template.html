@@ -1,0 +1,459 @@
+<title>EMALS Bench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* 布局：标题条 + 主体（左 3D 视口，右控制/读数栏），窄屏上下堆叠 */
+:root {
+  --bg: #e9ecec; --panel: #f7f8f8; --fg: #1d2326; --muted: #5b666c; --line: #c9d0d3;
+  --accent: #2f6f9f; --accent-fg: #ffffff; --warn: #b8461f; --ok: #3f7d4a; --canvas: #cfd6da;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans Condensed", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15191b; --panel: #1d2326; --fg: #e3e8ea; --muted: #94a1a7; --line: #323b3f;
+  --accent: #6aa9d6; --accent-fg: #0d1416; --warn: #e07a52; --ok: #79b884; --canvas: #101416; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15191b; --panel: #1d2326; --fg: #e3e8ea; --muted: #94a1a7; --line: #323b3f;
+  --accent: #6aa9d6; --accent-fg: #0d1416; --warn: #e07a52; --ok: #79b884; --canvas: #101416; color-scheme: dark }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 20px; box-sizing: border-box; }
+* { box-sizing: border-box; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+h1 { font-family: var(--display); font-weight: 700; font-size: 1.55rem; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+.sub { color: var(--muted); font-size: .92rem; }
+nav { display: flex; gap: 4px; margin-left: auto; }
+nav button, .btn { font: 600 .9rem var(--body); border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+  padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+nav button[aria-pressed="true"], .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; margin-top: 12px; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+.view { position: relative; background: var(--canvas); border: 1px solid var(--line); border-radius: 4px; min-height: 420px; height: 64vh; overflow: hidden; }
+.view canvas { display: block; width: 100%; height: 100%; }
+.hud { position: absolute; left: 10px; top: 10px; font: .8rem/1.5 var(--mono); background: var(--panel); color: var(--fg);
+  border: 1px solid var(--line); padding: 6px 9px; border-radius: 3px; font-variant-numeric: tabular-nums; pointer-events: none; opacity: .93; }
+.hud b { color: var(--accent); font-weight: 600; }
+aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.group { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+.label { font: 600 .74rem var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.field { display: grid; grid-template-columns: 76px minmax(0, 1fr) 62px; gap: 8px; align-items: center; font-size: .88rem; }
+.field output { font: .8rem var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+select { font: .9rem var(--body); padding: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 4px; width: 100%; }
+.note { font-size: .85rem; color: var(--muted); max-width: 65ch; margin: 0; }
+.chart { width: 100%; height: 120px; display: block; }
+/* 机载雷达 HUD 的弹射钮行（示意，配色取 HUD 磷光绿，两种主题下都在深色底上） */
+.hudmock { display: flex; gap: 4px; justify-content: flex-end; padding: 8px; background: #030806; border-radius: 3px; font: 600 .78rem var(--mono); }
+.hudmock span { padding: 2px 6px; color: #3cff6a; background: rgba(2, 8, 16, .6); border: 1px solid #1a8038; }
+.hudmock span.on { color: #041208; background: #3cff6a; }
+table.read { width: 100%; border-collapse: collapse; font: .8rem var(--mono); font-variant-numeric: tabular-nums; }
+table.read td { padding: 2px 0; border-bottom: 1px solid var(--line); }
+table.read td:last-child { text-align: right; }
+.legend { display: flex; gap: 12px; font-size: .78rem; color: var(--muted); flex-wrap: wrap; }
+.sw { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; }
+footer { margin-top: 14px; }
+</style>
+
+<header>
+  <h1>电磁弹射器试验台</h1>
+  <span class="sub">radaraddon EM-1 · 直线电机轨道 + 梭车 + 弹射控制台 + HUD 操作 · 数据来自 tools/ai/test_emals_sim.py</span>
+  <nav aria-label="视图">
+    <button id="tabModel" aria-pressed="true">设备模型</button>
+    <button id="tabReplay" aria-pressed="false">弹射回放</button>
+  </nav>
+</header>
+
+<main>
+  <div class="view" id="view">
+    <div class="hud" id="hud"></div>
+  </div>
+  <aside>
+    <section class="group" id="modelPanel">
+      <span class="label">设备</span>
+      <div class="row">
+        <button class="btn primary" id="barBtn">放下弹射杆</button>
+        <button class="btn" id="shuttleBtn">梭车往返</button>
+      </div>
+      <div class="field"><label for="speed">末速档</label><input type="range" id="speed" min="0" max="4" value="2"><output id="speedOut"></output></div>
+      <p class="note">轨道段整块、顶面与甲板齐平：中央 0.25 m 宽的槽里是梭车，槽底两侧导轨，槽边白色虚线和嵌入式琥珀色中线灯；起点段画挂钩线和牵制杆座（弹射器本体就在起点段里），末端段是黄黑制动区，槽里有制动缓冲块。弹射控制台（斜面操作台、速度剖面显示屏、三色状态灯）是遥控面板：放在舰岛或甲板任意处，界面点"绑定轨道"再空手右键轨道（母舰已组装也行）。飞行员在机载雷达 HUD 上直接操作：前轮停进挂钩区出现 HOOK / V60 钮（键 \ = 挂钩），挂上后先是 ALGN（导向把弹射杆挂头拉到中线、前轮转向锁中），弹射杆坐进梭车后变 LNCH / V60 / UNH（键 \ = 弹射）。弹射杆挂头落在梭车推块<b>前面</b>，梭车从后面顶着它走；行程末端梭车刹停，挂头自己向前脱出（与真实 C-13 / EMALS 相同）。推块是贴着杆臂下沿的低阶梯楔：靠高度避让杆臂，横偏 ±3 cm、偏航 ±6°、俯仰 ±6° 内逐姿态核对不穿模。</p>
+      <div class="hudmock" id="hudmock" aria-label="机载雷达 HUD 弹射钮示意"></div>
+    </section>
+
+    <section class="group" id="replayPanel" hidden>
+      <span class="label">场景</span>
+      <select id="scenario" aria-label="回放场景"></select>
+      <p class="note" id="scenarioNote"></p>
+      <div class="row">
+        <button class="btn primary" id="playBtn">暂停</button>
+        <select id="rate" aria-label="回放速度" style="width:auto">
+          <option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option>
+        </select>
+        <select id="cam" aria-label="镜头" style="width:auto">
+          <option value="side">侧面跟随</option><option value="rear">后方跟随</option><option value="gear">前轮特写</option><option value="deck">甲板全景</option>
+        </select>
+      </div>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="时间">
+      <span class="label">相对甲板速度 m/s</span>
+      <canvas class="chart" id="chartV" width="600" height="220"></canvas>
+      <div class="legend"><span><i class="sw" style="background:var(--accent)"></i>v 相对甲板</span><span><i class="sw" style="background:var(--muted)"></i>设定末速</span></div>
+      <span class="label">拖曳力 / 机重</span>
+      <canvas class="chart" id="chartF" width="600" height="220"></canvas>
+      <div class="legend"><span><i class="sw" style="background:var(--ok)"></i>拖曳 g</span><span><i class="sw" style="background:var(--warn)"></i>5 g 上限</span></div>
+      <table class="read" id="readout"></table>
+    </section>
+  </aside>
+</main>
+
+<footer class="note">模型为原创几何（Java 方块模型 + 起落架 GeckoLib 几何），本页按同一份元素数据搭建。回放是离线 60 Hz 两体仿真（飞机 ↔ 航母甲板，弹射器状态机与游戏同一份 Java 代码），游戏内表现以实机为准。拖动画面旋转视角，滚轮缩放。</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const DATA = /*__DATA__*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const [TW, TH, COLS] = DATA.tex;
+const PHASES = ["READY", "HOOKED", "TENSION", "STROKE", "RETRACT"];
+const PHASE_ZH = { READY: "待命", HOOKED: "已挂钩", TENSION: "张紧", STROKE: "弹射行程", RETRACT: "梭车回位" };
+const REACH = DATA.consts.reach;   // 梭车中心在前轮轮轴前多少 m（CatapultTuning.SHUTTLE_REACH）
+const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+
+// ---------- 贴图 ----------
+const img = new Image();
+img.src = DATA.texture;
+const atlas = new THREE.Texture(img);
+atlas.magFilter = THREE.NearestFilter; atlas.minFilter = THREE.NearestFilter; atlas.generateMipmaps = false;
+img.onload = () => { atlas.needsUpdate = true; deckTex.needsUpdate = true; buildDeckTile(); };
+const deckCanvas = document.createElement("canvas"); deckCanvas.width = 16; deckCanvas.height = 16;
+const deckTex = new THREE.CanvasTexture(deckCanvas);
+deckTex.magFilter = THREE.NearestFilter; deckTex.minFilter = THREE.LinearMipmapLinearFilter;   // 远处甲板不出摩尔纹
+deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping;
+function buildDeckTile() {
+  const i = DATA.tiles.deck, g = deckCanvas.getContext("2d");
+  g.drawImage(img, (i % COLS) * 16, Math.floor(i / COLS) * 16, 16, 16, 0, 0, 16, 16);
+  deckTex.needsUpdate = true;
+}
+const matTex = new THREE.MeshLambertMaterial({ map: atlas });
+const matHide = new THREE.MeshBasicMaterial({ visible: false });
+
+// ---------- Java 方块模型 → three.js（1 格 = 1 单位，原点 = 方块角） ----------
+const FACE_ORDER = ["east", "west", "up", "down", "south", "north"];   // BoxGeometry 面顺序 +x −x +y −y +z −z
+function elementMesh(e) {
+  const sx = (e.to[0] - e.from[0]) / 16, sy = (e.to[1] - e.from[1]) / 16, sz = (e.to[2] - e.from[2]) / 16;
+  const geo = new THREE.BoxGeometry(sx, sy, sz);
+  const uv = geo.attributes.uv;
+  geo.clearGroups();
+  FACE_ORDER.forEach((f, fi) => {
+    const d = e.uv[f];
+    geo.addGroup(fi * 6, 6, d ? 0 : 1);
+    if (!d) return;
+    const [u0, v0, u1, v1] = d[0], t = DATA.tiles[d[1]], tx = (t % COLS) * 16, ty = Math.floor(t / COLS) * 16;
+    const U0 = (tx + u0) / TW, U1 = (tx + u1) / TW, V0 = 1 - (ty + v0) / TH, V1 = 1 - (ty + v1) / TH;
+    const q = [[U0, V0], [U1, V0], [U0, V1], [U1, V1]];   // 每面 4 顶点：左上 右上 左下 右下
+    for (let k = 0; k < 4; k++) uv.setXY(fi * 4 + k, q[k][0], q[k][1]);
+  });
+  uv.needsUpdate = true;
+  const mesh = new THREE.Mesh(geo, [matTex, matHide]);
+  const cx = (e.from[0] + e.to[0]) / 32, cy = (e.from[1] + e.to[1]) / 32, cz = (e.from[2] + e.to[2]) / 32;
+  if (!e.rot) { mesh.position.set(cx, cy, cz); return mesh; }
+  const [ax, ang, org] = e.rot, pivot = new THREE.Group();
+  pivot.position.set(org[0] / 16, org[1] / 16, org[2] / 16);
+  mesh.position.set(cx - org[0] / 16, cy - org[1] / 16, cz - org[2] / 16);
+  pivot.rotation[ax] = ang * Math.PI / 180;
+  pivot.add(mesh);
+  return pivot;
+}
+function blockModel(name) {
+  const g = new THREE.Group();
+  DATA.models[name].forEach(e => g.add(elementMesh(e)));
+  return g;
+}
+// 方块中心旋转（方块状态 y / x）
+function placed(name, x, y, z, rotY = 0, rotX = 0) {
+  const outer = new THREE.Group(), inner = blockModel(name), mid = new THREE.Group();
+  inner.position.set(-0.5, -0.5, -0.5); mid.add(inner);
+  mid.rotation.order = "YXZ"; mid.rotation.y = -rotY * Math.PI / 180; mid.rotation.x = -rotX * Math.PI / 180;
+  outer.add(mid); outer.position.set(x + 0.5, y + 0.5, z + 0.5);
+  return outer;
+}
+
+// ---------- 前起落架（起落架 GeckoLib 几何，纯色） ----------
+const BONE_COL = { wheel_l: 0x2a2b2e, wheel_r: 0x2a2b2e, launch_bar: 0xd8b02c, bay: 0x7d878e, door_l: 0x8f989e, door_r: 0x8f989e };
+function noseGear() {
+  const N = DATA.nose, bones = {}, root = new THREE.Group();
+  for (const b of N.bones) {
+    const g = new THREE.Group(); g.userData.pivot = b.pivot; bones[b.name] = g;
+    const par = b.parent ? bones[b.parent] : null, pp = par ? par.userData.pivot : [0, 0, 0];
+    g.position.set(b.pivot[0] - pp[0], b.pivot[1] - pp[1], b.pivot[2] - pp[2]);
+    g.userData.base = g.position.clone();
+    (par || root).add(g);
+  }
+  for (const c of N.cubes) {
+    const col = BONE_COL[c.bone] || (c.bone === "piston" ? 0xd9e0e5 : 0xb9bfc4);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(c.size[0], c.size[1], c.size[2]), new THREE.MeshLambertMaterial({ color: col }));
+    const bone = bones[c.bone], pv = bone.userData.pivot;
+    const ctr = [c.min[0] + c.size[0] / 2, c.min[1] + c.size[1] / 2, c.min[2] + c.size[2] / 2];
+    if (c.rot.some(v => v)) {
+      const h = new THREE.Group(); h.position.set(c.pivot[0] - pv[0], c.pivot[1] - pv[1], c.pivot[2] - pv[2]);
+      h.rotation.set(c.rot[0] * Math.PI / 180, c.rot[1] * Math.PI / 180, c.rot[2] * Math.PI / 180);
+      mesh.position.set(ctr[0] - c.pivot[0], ctr[1] - c.pivot[1], ctr[2] - c.pivot[2]); h.add(mesh); bone.add(h);
+    } else {
+      mesh.position.set(ctr[0] - pv[0], ctr[1] - pv[1], ctr[2] - pv[2]); bone.add(mesh);
+    }
+  }
+  root.scale.setScalar(1 / 16);
+  return { root, bones, spin: 0, bar: 0 };
+}
+// 弹射杆铰接、挂头由梭车托着：放下角按机体相对甲板低头角 pd 修正，挂头最低棱停在甲板上方 seat（LandingGearPose.launchBarSeated 同式）
+function lbSeated(pd) {
+  const L = DATA.nose.lb, piv = DATA.nose.radius * 16 - L.drop * Math.cos(pd) + L.zc * Math.sin(pd);
+  const c = Math.max(-1, Math.min(1, (L.seat - piv) / Math.hypot(L.len, L.head)));
+  return Math.acos(c) - Math.atan2(L.head, L.len) - pd;
+}
+function lbTipAhead(pd) {   // 挂头中心在轮轴前多少 m（沿甲板）
+  const L = DATA.nose.lb, phi = lbSeated(pd) + pd;
+  return (-L.zc * Math.cos(pd) - L.drop * Math.sin(pd) + (L.len - 0.3) * Math.sin(phi)) / 16;
+}
+function poseNose(g, compM, bar, pd = 0) {
+  const N = DATA.nose, B = g.bones, P = N.link;
+  for (const n in B) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
+  const piston = Math.min(Math.max(compM, 0) * 16, 0.5 * N.travel * 16);
+  if (B.piston) B.piston.position.y += piston;
+  if (B.ext) B.ext.scale.y = 1e-4;
+  const beta = Math.acos(Math.max(-1, Math.min(1, Math.max(0.5, P.d0 - piston) / (2 * P.len))));
+  if (B.link_upper) B.link_upper.rotation.x = -P.side * beta;
+  if (B.link_lower) B.link_lower.rotation.x = P.side * beta;
+  ["wheel_l", "wheel_r"].forEach(n => { if (B[n]) B[n].rotation.x = -g.spin; });
+  if (B.launch_bar) B.launch_bar.rotation.x = -lbSeated(pd) * ease(bar);
+  ["door_l", "door_r"].forEach(n => { if (B[n]) B[n].rotation.z = Math.sign(B[n].userData.pivot[0]) * P.door; });
+}
+
+// ---------- 场景 ----------
+const view = document.getElementById("view"), hud = document.getElementById("hud");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 3000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7072, 0.85));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(6, 12, 4); scene.add(sun);
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+function themeBg() { scene.background = new THREE.Color(css("--canvas") || "#cfd6da"); }
+themeBg();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeBg);
+
+// ---------- 设备模型页 ----------
+const modelRoot = new THREE.Group(); scene.add(modelRoot);
+const TRACK_N = 8;
+for (let k = 0; k < TRACK_N; k++) {
+  const name = k === 0 ? "emals_track_start" : k === TRACK_N - 1 ? "emals_track_end" : "emals_track_mid";
+  modelRoot.add(placed(name, 0, 0, -k - 1));
+}
+for (let x = -3; x <= 5; x++) for (let z = -TRACK_N - 1; z <= 1; z++) {
+  if (x === 0 && z < 0 && z >= -TRACK_N) continue;
+  const tile = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: deckTex }));
+  tile.rotation.x = -Math.PI / 2; tile.position.set(x + 0.5, 1, z + 0.5); modelRoot.add(tile);
+}
+// 控制台站在甲板上离轨道几格（绑定，不用贴着），操作面朝西对着轨道；虚线 = 绑定关系
+modelRoot.add(placed("emals_controller", 4, 1, -3, 270));
+{
+  const pts = [new THREE.Vector3(4.5, 1.6, -2.5), new THREE.Vector3(0.5, 1.05, -0.5)];
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineDashedMaterial({ color: 0x3cff6a, dashSize: 0.18, gapSize: 0.12 }));
+  line.computeLineDistances(); modelRoot.add(line);
+}
+const shuttleM = placed("emals_shuttle", 0, 1, -1); modelRoot.add(shuttleM);
+const noseM = noseGear();   // 模型原点 = 方块底面中心，铰点在其上 0.5；静载时轮底落在甲板（y 1）上，轮轴在轨道起点（z 0）
+noseM.root.position.set(0.5, 1 - 0.5 + DATA.nose.travel * (1 - DATA.nose.sag) + DATA.nose.radius, 0.0);
+modelRoot.add(noseM.root);
+let barTarget = 0, shuttleRun = false, shuttleT = 0;
+document.getElementById("barBtn").onclick = e => { barTarget = barTarget ? 0 : 1; e.target.textContent = barTarget ? "收起弹射杆" : "放下弹射杆"; };
+document.getElementById("shuttleBtn").onclick = () => { shuttleRun = !shuttleRun; };
+const speedIn = document.getElementById("speed"), speedOut = document.getElementById("speedOut"), hudmock = document.getElementById("hudmock");
+const END_SPEEDS = [40, 50, 60, 70, 80];
+
+// ---------- 弹射回放页 ----------
+const replayRoot = new THREE.Group(); replayRoot.visible = false; scene.add(replayRoot);
+const deckGroup = new THREE.Group(); replayRoot.add(deckGroup);
+let trackGroup = null, shuttleR = null, aircraft = null, noseR = null, deckPlane = null;
+const DECK_Y = 64, START_Z = 40;
+function buildReplayScene(rep) {
+  if (trackGroup) deckGroup.remove(trackGroup);
+  trackGroup = new THREE.Group(); deckGroup.add(trackGroup);
+  const n = Math.round(rep.track);
+  for (let k = 0; k < n; k++) {
+    const name = k === 0 ? "emals_track_start" : k === n - 1 ? "emals_track_end" : "emals_track_mid";
+    trackGroup.add(placed(name, -0.5, -1, START_Z - DECK_Y * 0 - k - 1));
+  }
+  if (!deckPlane) {
+    const geo = new THREE.PlaneGeometry(30, 260);
+    const mat = new THREE.MeshLambertMaterial({ map: deckTex });
+    deckTex.repeat.set(30, 260);
+    deckPlane = new THREE.Mesh(geo, mat); deckPlane.rotation.x = -Math.PI / 2; deckPlane.position.set(0, -0.002, 0);
+    deckGroup.add(deckPlane);
+  }
+  if (!shuttleR) { shuttleR = placed("emals_shuttle", -0.5, 0, 0); deckGroup.add(shuttleR); }
+  if (!aircraft) {
+    aircraft = new THREE.Group();
+    const grey = new THREE.MeshLambertMaterial({ color: 0x7e8a94 }), dark = new THREE.MeshLambertMaterial({ color: 0x4d565d });
+    const box = (sx, sy, sz, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); b.position.set(x, y, z); aircraft.add(b); };
+    box(2, 2, 15, 0, 0, 0.2, grey);               // 机身（底面 = 起落架舱方块底面）
+    box(1.3, 0.9, 2.2, 0, 0.25, -8.4, dark);      // 机头
+    box(14, 0.18, 4.2, 0, -0.05, 1.8, grey);      // 主翼
+    box(6, 0.15, 2, 0, 0.4, 7.2, grey);           // 平尾
+    box(0.2, 2.6, 2.4, -0.7, 1.8, 6.6, grey); box(0.2, 2.6, 2.4, 0.7, 1.8, 6.6, grey);   // 双垂尾
+    box(1.1, 0.5, 2.5, 0, 1.05, -5.4, new THREE.MeshLambertMaterial({ color: 0x3a6a8f, transparent: true, opacity: 0.8 }));  // 座舱
+    noseR = noseGear(); noseR.root.position.set(0, -0.5 - 0.5, -6); aircraft.add(noseR.root);
+    for (const x of [-2, 2]) {   // 主轮（简化）：轮心在挂点下 行程 × (1 − 静下沉)
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 16), new THREE.MeshLambertMaterial({ color: 0x2a2b2e }));
+      w.rotation.z = Math.PI / 2; w.position.set(x, -0.5 - 1.2 * 0.7, 1); aircraft.add(w);
+      const s = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, 0.2), new THREE.MeshLambertMaterial({ color: 0xb9bfc4 }));
+      s.position.set(x, -0.5 - 0.4, 1); aircraft.add(s);
+    }
+    deckGroup.add(aircraft);
+  }
+}
+
+// ---------- 回放数据 ----------
+const NOTES = {
+  l20: "20 t，轨道 40 格（行程 37 m），末速 60 m/s：约 4.9 g，最短最猛的一档。",
+  l45: "45 t，轨道 90 格（行程 87 m），末速 67 m/s（约 130 节）：公开资料里福特级 EMALS 的设计点，约 2.7 s。",
+  sea30: "航母 15 m/s 迎风航行 + 纵摇 ±2°：30 t、60 m/s。速度、行程都按相对甲板计算。",
+  offset: "前轮偏中线 0.4 m 挂钩 + 甲板横摇 ±3°（叠加航行和纵摇）：弹射杆先收着，导向把挂头拉到中线（飞机绕主轮转约 3°），对正后弹射杆落座、0.6 s 后才能发令；行程中挂头偏离 < 1 cm。",
+};
+const scenSel = document.getElementById("scenario");
+Object.keys(DATA.replays).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = k; scenSel.appendChild(o); });
+let rep = null, S = null, t0 = 0, t1 = 1, tNow = 0, playing = true, relT = NaN, relS = 0;
+function loadScenario(k) {
+  rep = DATA.replays[k]; S = rep.samples;
+  t0 = S[0][0]; t1 = S[S.length - 1][0] + 4; tNow = t0;
+  const r = S.find(x => x[1] === 4); relT = r ? r[0] : NaN; relS = r ? r[12] : 0;
+  document.getElementById("scenarioNote").textContent = NOTES[k] || "";
+  buildReplayScene(rep); drawCharts();
+}
+scenSel.onchange = () => loadScenario(scenSel.value);
+function sampleAt(t) {
+  if (!S) return null;
+  if (t <= S[0][0]) return S[0];
+  if (t >= S[S.length - 1][0]) return S[S.length - 1];
+  let lo = 0, hi = S.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m][0] <= t) lo = m; else hi = m; }
+  const a = S[lo], b = S[hi], f = (t - a[0]) / (b[0] - a[0]);
+  return a.map((v, i) => i === 1 ? a[1] : v + (b[i] - v) * f);
+}
+
+// ---------- 图表 ----------
+function chart(id, key, ylim, refs, color) {
+  const cv = document.getElementById(id), g = cv.getContext("2d"), W = cv.width, H = cv.height, pad = 28;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = css("--line"); g.lineWidth = 1; g.font = "18px " + css("--mono"); g.fillStyle = css("--muted");
+  for (let k = 0; k <= 4; k++) { const y = pad + (H - 2 * pad) * k / 4; g.beginPath(); g.moveTo(pad, y); g.lineTo(W - 8, y); g.stroke(); }
+  g.fillText(String(ylim), 2, pad + 6); g.fillText("0", 2, H - pad + 6);
+  const X = t => pad + (W - pad - 8) * (t - t0) / (t1 - 4 - t0), Y = v => H - pad - (H - 2 * pad) * v / ylim;
+  refs.forEach(([v, c]) => { g.strokeStyle = css(c); g.setLineDash([8, 6]); g.beginPath(); g.moveTo(pad, Y(v)); g.lineTo(W - 8, Y(v)); g.stroke(); g.setLineDash([]); });
+  g.strokeStyle = css(color); g.lineWidth = 3; g.beginPath();
+  S.forEach((s, i) => { const v = Math.max(0, s[key]); i ? g.lineTo(X(s[0]), Y(v)) : g.moveTo(X(s[0]), Y(v)); });
+  g.stroke();
+  cv.dataset.x0 = pad;
+}
+function drawCharts() {
+  chart("chartV", 3, 80, [[rep.vEnd, "--muted"]], "--accent");
+  chart("chartF", 4, 6, [[5, "--warn"]], "--ok");
+}
+function cursor() {
+  ["chartV", "chartF"].forEach(id => {
+    const cv = document.getElementById(id), g = cv.getContext("2d"), W = cv.width, H = cv.height, pad = 28;
+    const x = pad + (W - pad - 8) * Math.min(1, (tNow - t0) / (t1 - 4 - t0));
+    g.save(); g.globalCompositeOperation = "source-over"; g.restore();
+    cv.style.background = `linear-gradient(90deg, transparent ${x / W * 100 - 0.2}%, ${css("--fg")} ${x / W * 100 - 0.2}%, ${css("--fg")} ${x / W * 100 + 0.2}%, transparent ${x / W * 100 + 0.2}%)`;
+  });
+}
+
+// ---------- 交互 ----------
+const tabM = document.getElementById("tabModel"), tabR = document.getElementById("tabReplay");
+function setTab(replay) {
+  tabM.setAttribute("aria-pressed", String(!replay)); tabR.setAttribute("aria-pressed", String(replay));
+  document.getElementById("modelPanel").hidden = replay; document.getElementById("replayPanel").hidden = !replay;
+  modelRoot.visible = !replay; replayRoot.visible = replay;
+  if (replay) { if (!rep) loadScenario(scenSel.value || Object.keys(DATA.replays)[0]); }
+  else { camera.position.set(6, 5, 4); controls.target.set(0.5, 0.6, -3); }
+}
+tabM.onclick = () => setTab(false); tabR.onclick = () => setTab(true);
+const playBtn = document.getElementById("playBtn"), rate = document.getElementById("rate"), scrub = document.getElementById("scrub"), cam = document.getElementById("cam");
+playBtn.onclick = () => { playing = !playing; playBtn.textContent = playing ? "暂停" : "播放"; };
+scrub.oninput = () => { tNow = t0 + (t1 - t0) * scrub.value / 1000; playing = false; playBtn.textContent = "播放"; };
+setTab(false);
+
+// ---------- 主循环 ----------
+let last = performance.now(), camFollow = new THREE.Vector3(), hudKey = "";
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (modelRoot.visible) {
+    noseM.bar += Math.sign(barTarget - noseM.bar) * Math.min(Math.abs(barTarget - noseM.bar), dt / 0.6);
+    poseNose(noseM, DATA.nose.travel * DATA.nose.sag, noseM.bar);
+    const v = END_SPEEDS[+speedIn.value]; speedOut.textContent = v + " m/s";
+    if (shuttleRun) shuttleT += dt;
+    const s = shuttleRun ? (TRACK_N - 1.5) * (0.5 - 0.5 * Math.cos(shuttleT * 0.8)) : 0;
+    shuttleM.position.z = -(s + REACH);
+    const hooked = barTarget > 0, seated = hooked && noseM.bar >= 1;
+    const key = hooked + "/" + seated + "/" + v;
+    if (key !== hudKey) {
+      hudKey = key;
+      hudmock.innerHTML = seated ? `<span class="on">LNCH</span><span>V${v}</span><span>UNH</span>`
+        : hooked ? `<span>ALGN</span><span>V${v}</span><span>UNH</span>` : `<span>HOOK</span><span>V${v}</span>`;
+    }
+    hud.innerHTML = `<b>EM-1</b> 轨道 ${TRACK_N} 格（示意）<br>${seated ? "弹射杆坐进梭车：键 \\ = 弹射" : hooked ? "已挂钩：导向对正、弹射杆落座中" : "停进挂钩区：键 \\ = 挂钩"}<br>末速 ${v} m/s · 电源不设上限`;
+  } else if (rep) {
+    if (playing) { tNow += dt * parseFloat(rate.value); if (tNow > t1) tNow = t0; }
+    scrub.value = Math.round(1000 * (tNow - t0) / (t1 - t0));
+    const s = sampleAt(Math.min(tNow, S[S.length - 1][0]));
+    const ph = PHASES[s[1]];
+    deckGroup.rotation.x = s[11] * Math.PI / 180;
+    aircraft.position.set(s[7], s[8] - DECK_Y, s[9]);
+    aircraft.rotation.order = "YXZ";
+    aircraft.rotation.y = (s[13] || 0) * Math.PI / 180;
+    aircraft.rotation.x = s[10] * Math.PI / 180;
+    const pd = -s[10] * Math.PI / 180;
+    if (tNow > S[S.length - 1][0]) aircraft.position.z -= (tNow - S[S.length - 1][0]) * (s[3] + 2);
+    noseR.spin += (s[3] / DATA.nose.radius) * dt * parseFloat(rate.value) * (playing ? 1 : 0);
+    const engaged = s[1] >= 1 && s[1] <= 3, seated = engaged && (s.length < 15 || s[14] >= 0.5 || s[1] >= 2);
+    noseR.bar += Math.sign((seated ? 1 : 0) - noseR.bar) * Math.min(Math.abs((seated ? 1 : 0) - noseR.bar), dt * parseFloat(rate.value) / 0.6);
+    poseNose(noseR, s[6], noseR.bar, pd);
+    // 梭车锁到弹射杆挂头（游戏里锁到画面上的挂头，同式）：挂点行程 + 挂头前伸随俯仰 / 偏航的变化
+    let sh = engaged ? s[12] + lbTipAhead(pd) * Math.cos((s[13] || 0) * Math.PI / 180) - DATA.nose.lb.tip0 : s[12];
+    if (!isNaN(relT) && tNow >= relT) sh = Math.max(0, relS - 4 * Math.max(0, tNow - relT - 0.1));
+    shuttleR.position.set(0, 0.5, START_Z - sh - REACH);
+    const kn = s[3] * 1.944;
+    const align = ph === "HOOKED" ? (seated ? " · 弹射杆坐稳" : " · 导向对正中") : "";
+    hud.innerHTML = `<b>${PHASE_ZH[ph] || ph}${align}</b>  t ${s[0].toFixed(2)} s<br>行程 ${s[2].toFixed(1)} / ${(rep.track - 3).toFixed(0)} m<br>速度 ${s[3].toFixed(1)} m/s（${kn.toFixed(0)} 节）<br>拖曳 ${s[4].toFixed(2)} g　挂头横偏 ${(s[5] * 100).toFixed(1)} cm　偏航 ${(s[13] || 0).toFixed(1)}°`;
+    document.getElementById("readout").innerHTML =
+      `<tr><td>飞机质量</td><td>${(rep.mass / 1000).toFixed(0)} t</td></tr><tr><td>设定末速</td><td>${rep.vEnd} m/s</td></tr>` +
+      `<tr><td>轨道 / 行程</td><td>${rep.track} / ${rep.track - 3} m</td></tr><tr><td>前轮压缩</td><td>${(s[6] * 100).toFixed(0)} cm</td></tr>` +
+      `<tr><td>甲板纵摇</td><td>${s[11].toFixed(2)}°</td></tr>`;
+    cursor();
+    const ap = aircraft.position.clone().applyMatrix4(deckGroup.matrixWorld);
+    camFollow.lerp(ap, 0.2);
+    const mode = cam.value;
+    if (mode === "side") { camera.position.set(camFollow.x + 22, camFollow.y + 6, camFollow.z + 6); controls.target.copy(camFollow); }
+    else if (mode === "rear") { camera.position.set(camFollow.x + 3, camFollow.y + 5, camFollow.z + 26); controls.target.copy(camFollow); }
+    else if (mode === "gear") { camera.position.set(camFollow.x + 3.2, camFollow.y - 0.4, camFollow.z - 8.5); controls.target.set(camFollow.x, camFollow.y - 1.2, camFollow.z - 6.5); }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+cam.onchange = () => { if (cam.value === "deck") { camera.position.set(40, 30, 60); controls.target.set(0, 0, -10); } };
+resize();
+requestAnimationFrame(frame);
+</script>

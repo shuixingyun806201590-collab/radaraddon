@@ -37,4 +37,11 @@ public class LandingGearBlockEntity extends WheelBlockEntityBase implements GeoB
 	public AnimatableInstanceCache getAnimatableInstanceCache() {
 		return cache;
 	}
+
+	/** 渲染剔除框：加长 3 格 + 行程向下伸，重型短舱前后各伸 2.5 格。 */
+	@Override
+	public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+		BlockPos p = getBlockPos();
+		return new net.minecraft.world.phys.AABB(p.getX() - 3, p.getY() - 6, p.getZ() - 3, p.getX() + 4, p.getY() + 2, p.getZ() + 4);
+	}
 }

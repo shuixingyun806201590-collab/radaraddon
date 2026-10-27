@@ -1,6 +1,12 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
+import com.yourname.radaraddon.vs2.CatapultHookCandidate;
+import com.yourname.radaraddon.vs2.CatapultHookIndex;
+import com.yourname.radaraddon.vs2.CatapultLinks;
+import com.yourname.radaraddon.vs2.DeckGroundSampler;
+import com.yourname.radaraddon.vs2.DeckSample;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
 import java.util.List;
@@ -52,6 +58,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	private long boundShip;
 	@Nullable
 	private WheelGround ground;
+	/** EM-1：地形条带所在的甲板船（0 = 世界地面）。 */
+	private long deckId;
 	private int idleTicks;
 	private float stressImpact = (float) WheelTuning.STRESS_MIN;
 	private int stressCooldown;
@@ -61,6 +69,15 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	private boolean sentWant = true;
 	/** 客户端：是否已收到过一次服务端状态（第一次直接采用，之后只做平滑纠偏）。 */
 	private boolean clientSynced;
+	/** EM-1：前起落架挂在弹射器上（弹射杆放下）；服务端判定，同步给客户端做动画。 */
+	private boolean catBar;
+	/** EM-1 R1：给机载雷达 HUD 的弹射器状态（{@link #CAT_NONE} …）与设定末速 m/s（服务端判定，同步给客户端）。 */
+	public static final int CAT_NONE = 0, CAT_ZONE = 1, CAT_ALIGN = 2, CAT_HOOKED = 3, CAT_LAUNCH = 4;
+	private int catState;
+	private int catSpeed;
+	/** 弹射器所在甲板船 id（0 = 世界 / 不在弹射器上）：客户端按它算机体相对甲板俯仰。 */
+	private long catDeck;
+	private double barNow, prevBar;
 
 	// ---- 客户端动画状态（服务端每 0.1 s 左右下发，客户端插值） ----
 	protected double visComp, visSteer, visRoll;
@@ -116,7 +133,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		stepSequencer(kind, !controls.retract() || ind.weightOnWheels(), false);
 
 		WheelVec forward = new WheelVec(facing.getStepX(), 0, facing.getStepZ());
-		WheelVec anchorShip = new WheelVec(worldPosition.getX() + 0.5, worldPosition.getY() + kind.anchorY, worldPosition.getZ() + 0.5);
+		WheelVec anchorShip = new WheelVec(worldPosition.getX() + 0.5, worldPosition.getY() + kind.anchorY, worldPosition.getZ() + 0.5)
+				.addScaled(forward, kind.anchorFwd);
 		WheelBodyState pose = ind.lastState();
 		WheelVec anchor, heading;
 		double speedAlong = 0;
@@ -133,24 +151,79 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		}
 
 		double rpm = isOverStressed() ? 0.0 : getSpeed();
-		WheelCommand cmd = new WheelCommand(controls.brake(), controls.steer(), sequencer.gear(),
+		// EM-1 R2：前轮挂上弹射器后转向锁中（真机放下弹射杆即断开前轮转向），横向只由导向把弹射杆挂头拉到中线
+		double steerCmd = controls.steer();
+		CatapultLink held = kind == WheelKind.NOSE_GEAR ? CatapultLinks.get(id) : null;
+		if (held != null && held.noseKey() == key && held.engaged()) steerCmd = 0.0;
+		WheelCommand cmd = new WheelCommand(controls.brake(), steerCmd, sequencer.gear(),
 				WheelTuning.driveSpeed(kind, rpm), accel, ext.now());
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
 
 		if (cmd.stowed()) {
 			ground = null;
+			deckId = 0;
 		} else {
-			boolean idle = Math.abs(speedAlong) < 0.05 && !cmd.driving();
+			// 站在别的船甲板上（EM-1）：甲板一直在动，每 tick 在甲板船坞坐标里重采；世界地面静止时按旧规则省采样
+			boolean idle = deckId == 0 && Math.abs(speedAlong) < 0.05 && !cmd.driving();
 			if (ground == null || !idle || ++idleTicks >= IDLE_RESAMPLE_TICKS) {
-				ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
-						kind.radius, kind.travel + ext.now(), System.nanoTime());
+				long now = System.nanoTime();
+				WheelVec down = pose != null ? pose.rot().apply(new WheelVec(0, -1, 0)) : new WheelVec(0, -1, 0);
+				WheelVec ownVel = pose != null ? pose.pointVelocity(anchor) : WheelVec.ZERO;
+				DeckSample deck = DeckGroundSampler.sample(level, id, anchor, heading, down, ownVel,
+						kind.radius, kind.travel + ext.now(), now);
+				if (deck != null) {
+					ground = deck.ground();
+					deckId = deck.deckId();
+				} else {
+					ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
+							kind.radius, kind.travel + ext.now(), now);
+					deckId = 0;
+				}
 				idleTicks = 0;
 			}
+			if (deckId > 0) VsPhysics.wake(ship);  // 甲板在动：飞机不能睡
 		}
-		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground, cmd, System.nanoTime()));
+		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground, cmd, System.nanoTime(), deckId));
+		if (kind == WheelKind.NOSE_GEAR) offerCatapult(ind, id, key, anchorShip, forward, cmd, gameTime);
 		refreshStress(ind);
 		syncVisuals(ind, key);
+	}
+
+	/**
+	 * EM-1：前起落架放下且承重 → 登记为可挂钩（键 = 脚下甲板船，世界地面按维度）；挂点 = 前轮轮轴（船坞坐标）。
+	 * 同时把弹射器状态同步给客户端：弹射杆放下（R2：挂上且挂头对正、坐进梭车后才放）、甲板船（画面上按机体相对甲板俯仰修正
+	 * 弹射杆放下角）与 HUD 钮（在挂钩区 / 对正中 / 可弹射 / 弹射中 + 设定末速）。
+	 */
+	private void offerCatapult(VsWheelInducer ind, long aircraftId, long key, WheelVec anchorShip, WheelVec forward, WheelCommand cmd,
+			long gameTime) {
+		CatapultLink link = CatapultLinks.get(aircraftId);
+		boolean engaged = link != null && link.noseKey() == key && link.engaged();
+		boolean bar = engaged && link.seated();
+		CatapultLink shown = engaged ? link : CatapultLinks.zone(aircraftId, gameTime);
+		int state = CAT_NONE;
+		if (engaged) {
+			state = link.phase() != com.yourname.radaraddon.vehicle.catapult.CatapultPhase.HOOKED ? CAT_LAUNCH
+					: link.seatReady() ? CAT_HOOKED : CAT_ALIGN;
+		} else if (shown != null) {
+			state = CAT_ZONE;
+		}
+		int speed = shown == null ? 0 : (int) Math.round(shown.endSpeed());
+		long deck = shown == null ? 0 : shown.deckId();
+		if (bar != catBar || state != catState || speed != catSpeed || deck != catDeck) {
+			catBar = bar;
+			catState = state;
+			catSpeed = speed;
+			catDeck = deck;
+			sendData();
+		}
+		if (cmd.stowed() || sequencer.gear() < 1.0) return;
+		WheelStepResult r = ind.lastResult();
+		int i = ind.indexOf(key);
+		if (r == null || i < 0 || i >= r.normalLoad().length || i >= r.compression().length || !(r.normalLoad()[i] > 0)) return;
+		WheelVec hook = anchorShip.add(new WheelVec(0, -(kind().travel + ext.now() - r.compression()[i]), 0));
+		long deckKey = deckId > 0 ? deckId : CatapultHookIndex.worldKey(level);
+		CatapultHookIndex.offer(deckKey, new CatapultHookCandidate(aircraftId, key, hook, forward, ind, gameTime));
 	}
 
 	/** 支柱加长按液压速度向目标靠（服务端；要收起时先缩回 0，见 {@link StrutExtender}）；返回是否还在动。 */
@@ -234,6 +307,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 	// ---- 客户端 ----
 
+	/** 弹射杆放下 / 收起用时 s（只影响画面）。 */
+	private static final double LAUNCH_BAR_SECONDS = 0.6;
+
 	/** 显示上减震最快伸长 / 压缩速度（m/s）：离地时不一帧弹回，着陆 4.5 m/s 下沉也跟得上（geometry.py 同式）。 */
 	private static final double VIS_EXTEND_SPEED = 1.5, VIS_COMPRESS_SPEED = 5.0;
 
@@ -261,6 +337,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			spinRate *= sequencer.gear() < 1.0 ? 0.6 : 0.97;
 		}
 		spin += spinRate * TICK;
+		prevBar = barNow;
+		barNow = catBar ? Math.min(1.0, barNow + TICK / LAUNCH_BAR_SECONDS) : Math.max(0.0, barNow - TICK / LAUNCH_BAR_SECONDS);
 		if (Math.abs(spin) > 1e4) {
 			spin %= Math.PI * 2;
 			prevSpin = spin;
@@ -282,6 +360,32 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	public double renderExtension(float partial) { return prevExt + (dispExtender.now() - prevExt) * partial; }
 
 	public double renderDoor() { return sequencer.door(); }
+
+	/** HUD 用：弹射器状态（CAT_*）与设定末速 m/s。 */
+	public int catapultState() { return catState; }
+
+	public int catapultSpeed() { return catSpeed; }
+
+	/** 渲染用：弹射杆放下程度 0（收起贴支柱）..1（放下挂在梭车上）。 */
+	public double renderLaunchBar(float partial) { return prevBar + (barNow - prevBar) * partial; }
+
+	/**
+	 * 渲染用（EM-1 R2）：机体相对弹射器甲板的低头角 rad（抬头为负）。弹射杆是铰接的、挂头由梭车托着，放下角按它修正
+	 * （{@link LandingGearPose#launchBarRotX(double, double)}），挂头一直坐在推块前、甲板上方。用 VS 渲染变换；读不到时按 0。
+	 */
+	public double renderBarPitch() {
+		if ((barNow <= 0 && prevBar <= 0) || level == null) return 0.0;
+		Object ship = VsPhysics.shipAt(level, worldPosition);
+		if (ship == null) return 0.0;
+		Direction f = getBlockState().getValue(HorizontalDirectionalBlock.FACING);
+		Vec3 fw = VsPhysics.directionToWorld(ship, new Vec3(f.getStepX(), 0, f.getStepZ()), true);
+		Object deck = catDeck > 0 ? VsPhysics.shipById(level, catDeck) : null;
+		Vec3 up = deck == null ? null : VsPhysics.directionToWorld(deck, new Vec3(0, 1, 0), true);
+		if (up == null) up = new Vec3(0, 1, 0);
+		if (fw == null || fw.lengthSqr() < 1e-9 || up.lengthSqr() < 1e-9) return 0.0;
+		double s = fw.normalize().dot(up.normalize());
+		return -Math.asin(Math.max(-0.5, Math.min(0.5, s)));
+	}
 
 	/** 起落架手柄方向（服务端汇总红石 + HUD 手柄 + 地面防收锁后的结果，客户端由同步包得到）。 */
 	public boolean leverDown() { return wantDown; }
@@ -351,6 +455,10 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			tag.putFloat("VisSteer", (float) visSteer);
 			tag.putFloat("VisRoll", (float) visRoll);
 			tag.putBoolean("VisContact", visContact);
+			tag.putBoolean("CatBar", catBar);
+			tag.putByte("CatState", (byte) catState);
+			tag.putShort("CatSpeed", (short) catSpeed);
+			tag.putLong("CatDeck", catDeck);
 		}
 	}
 
@@ -385,6 +493,10 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			visSteer = tag.getFloat("VisSteer");
 			visRoll = tag.getFloat("VisRoll");
 			visContact = tag.getBoolean("VisContact");
+			catBar = tag.getBoolean("CatBar");
+			catState = tag.getByte("CatState");
+			catSpeed = tag.getShort("CatSpeed");
+			catDeck = tag.getLong("CatDeck");
 		}
 	}
 

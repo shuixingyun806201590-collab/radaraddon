@@ -33,6 +33,7 @@
 # Original art deliverables tracked on this line (other local art/reference folders stay local).
 /art/*
 !/art/landing_gear/
+!/art/emals/
 
 **/.env
 **/mcp.json
