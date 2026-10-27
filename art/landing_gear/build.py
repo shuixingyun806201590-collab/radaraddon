@@ -275,9 +275,12 @@ def to_item_model(mdl, kind):
 
 
 def blockstate(kind):
+    """渲染全靠方块实体；方块状态只给粒子模型。半砖平收起落架（VW-3）多一个 half（上半 / 下半装法）。"""
     v = {}
+    halves = ("bottom", "top") if G.KINDS[kind]["slab"] else (None,)
     for f in ("north", "east", "south", "west"):
-        v[f"facing={f}"] = {"model": "radaraddon:block/landing_gear_particle"}
+        for h in halves:
+            v[f"facing={f}" + (f",half={h}" if h else "")] = {"model": "radaraddon:block/landing_gear_particle"}
     return {"variants": v}
 
 

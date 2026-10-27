@@ -67,7 +67,7 @@ public class StandardWheelBlock extends KineticBlock implements IBE<StandardWhee
 	@Override
 	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
 			BlockHitResult hit) {
-		return WheelBlockUse.cycleAccel(level, pos, player, hand);
+		return WheelBlockUse.cycleAccel(level, pos, player, hand, hit);
 	}
 
 	@Override

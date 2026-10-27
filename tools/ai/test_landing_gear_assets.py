@@ -365,11 +365,35 @@ def main():
         keys = set(re.findall(r'"(radaraddon\.wheel\.[a-z_.]+)"', (SRC / "vehicle/wheel/WheelBlockEntityBase.java").read_text(encoding="utf-8")))
         check(keys and keys <= set(data), f"wheel UI lang keys present ({lang})")
 
+    # 5b VW-3（用户 10-27）：大轮支柱加粗；支柱加长精确到 0.1 格；半砖起落架上 / 下半两种装法
+    def strut_depth(kind, bone, rotated):
+        cubes = [c for c in G.build(kind).cubes if c["bone"] == bone and (abs(c["rot"][0]) > 1e-9) == rotated and c["mats"] == G.mats("strut")]
+        return max((c["size"][2] for c in cubes), default=0.0)
+    for kind, bone, rot, need in (("main_big", "lower", True, 4.0), ("tail_big", "steer", True, 3.5), ("nose_big", "steer", False, 3.6),
+                                  ("nose_big", "steer", True, 3.6)):
+        d = strut_depth(kind, bone, rot)
+        check(d >= need, f"VW-3 {kind}: {'45° beam' if rot else 'vertical strut'} {d:.1f} px deep (≥ {need}; VW-2 was 1.6–2.4)")
+    bs = json.loads((RES / "assets/radaraddon/blockstates/landing_gear_flat.json").read_text(encoding="utf-8"))["variants"]
+    check(len(bs) == 8 and all(f"facing={f},half={h}" in bs for f in ("north", "east", "south", "west") for h in ("bottom", "top")),
+          "VW-3 landing_gear_flat blockstate: 4 facings × half bottom/top")
+    flat = (SRC / "vehicle/wheel/FlatLandingGearBlock.java").read_text(encoding="utf-8")
+    check("new com.yourname.radaraddon.vehicle.wheel.FlatLandingGearBlock(" in mod and "setValue(HALF, Half.BOTTOM)" in flat
+          and "builder.add(HALF)" in flat and "Block.box(0, 8, 0, 16, 16, 16)" in flat and "face == Direction.UP || y <= 0.5" in flat,
+          "VW-3 half-slab gear: same ID, half property (old saves default to bottom), slab-style placement, upper/lower shapes")
+    rnd2 = (SRC / "client/LandingGearRenderer.java").read_text(encoding="utf-8")
+    check("kind.anchorY + FlatLandingGearBlock.offsetY(getBlockState())" in wb
+          and 'posY(model, "root", FlatLandingGearBlock.offsetY(be.getBlockState()) * 16.0)' in rnd2,
+          "VW-3 upper-half gear: physics anchor and model both move up half a block")
+    use = (SRC / "vehicle/wheel/WheelBlockUse.java").read_text(encoding="utf-8")
+    check('tag.putInt("StrutExtTenths", extTenths)' in wb and 'tag.putInt("StrutExt", Math.round(extTenths / 10.0f))' in wb
+          and 'tag.getInt("StrutExt") * 10' in wb and "extTenths / 10.0" in wb and "stepExtension(player, lowerHalf(level, pos, hit) ? 1 : -1)" in use,
+          "VW-3 strut extension in 0.1-block steps (lower half +0.1 / upper half −0.1); new NBT key, old whole-block key still written / read")
+
     # 6 顶层类：新增/改动的 Java 文件无嵌套类、匿名类
     files = ["vehicle/wheel/" + n + ".java" for n in (
         "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "WheelSpec",
         "WheelStepResult", "WheelVehicleSolver", "WheelBlockEntityBase", "StandardWheelBlockEntity", "LandingGearBlockEntity",
-        "StandardWheelBlock", "LandingGearBlock", "WheelBlockUse")] + ["client/LandingGearRenderer.java", "client/LandingGearGeoModel.java",
+        "StandardWheelBlock", "LandingGearBlock", "FlatLandingGearBlock", "WheelBlockUse")] + ["client/LandingGearRenderer.java", "client/LandingGearGeoModel.java",
                                                                        "vs2/VsWheelInducer.java"]
     bad = []
     for f in files:

@@ -822,9 +822,8 @@ public class RadarAddonMod {
       )
    );
    public static final RegistryObject<Block> LANDING_GEAR_FLAT_BLOCK = BLOCKS.register(
-      "landing_gear_flat", () -> new com.yourname.radaraddon.vehicle.wheel.LandingGearBlock(
-         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
-         com.yourname.radaraddon.vehicle.wheel.WheelKind.FLAT_GEAR
+      "landing_gear_flat", () -> new com.yourname.radaraddon.vehicle.wheel.FlatLandingGearBlock(
+         Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion()
       )
    );
    public static final RegistryObject<Block> LANDING_GEAR_TANDEM_BLOCK = BLOCKS.register(

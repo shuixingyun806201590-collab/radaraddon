@@ -1,15 +1,27 @@
 {
  "variants": {
-  "facing=north": {
+  "facing=north,half=bottom": {
    "model": "radaraddon:block/landing_gear_particle"
   },
-  "facing=east": {
+  "facing=north,half=top": {
    "model": "radaraddon:block/landing_gear_particle"
   },
-  "facing=south": {
+  "facing=east,half=bottom": {
    "model": "radaraddon:block/landing_gear_particle"
   },
-  "facing=west": {
+  "facing=east,half=top": {
+   "model": "radaraddon:block/landing_gear_particle"
+  },
+  "facing=south,half=bottom": {
+   "model": "radaraddon:block/landing_gear_particle"
+  },
+  "facing=south,half=top": {
+   "model": "radaraddon:block/landing_gear_particle"
+  },
+  "facing=west,half=bottom": {
+   "model": "radaraddon:block/landing_gear_particle"
+  },
+  "facing=west,half=top": {
    "model": "radaraddon:block/landing_gear_particle"
   }
  }

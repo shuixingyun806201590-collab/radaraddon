@@ -78,6 +78,7 @@ footer { margin-top: 14px; }
         <option value="nose">前起落架（向前收，可转向）</option>
         <option value="tail">尾轮（后三点式，固定）</option>
         <option value="flat">半砖平收（折叠 + 转 90° 放平）</option>
+        <option value="flat_top">半砖平收 · 上半砖装法</option>
         <option value="tandem">重型串列双轮（苏-34 式，向前收）</option>
         <option value="pod">重型侧边多轮（C-17 式，竖直升起）</option>
         <option value="main_big">大轮主起落架（摇臂，向前半埋收起）</option>
@@ -272,23 +273,26 @@ const hullMat = new THREE.MeshLambertMaterial({ color: 0x8f989d, transparent: tr
 let shown = null;
 const benchState = { gear: 1, door: 1, comp: 0, ext: 0, wantDown: true, cycle: false, cycleT: 0 };
 let benchGround = null, benchCells = [];
-function showKind(kind) {
+function showKind(sel) {
   bench.clear();
+  // VW-3：半砖平收起落架可以装在上半格（方块状态 half=top）：整套与物理挂点上移半格，相邻格也是上半砖
+  const top = sel === "flat_top", kind = top ? "flat" : sel, lift = top ? 0.5 : 0;
   shown = buildGear(kind);
+  shown.root.position.y = lift;
   bench.add(shown.root);
   const fold = DATA.kinds[kind].params.fold;
-  const hh = DATA.kinds[kind].params.slab ? 0.5 : 1;  // 半砖：相邻格也是下半砖（薄翼）
+  const hh = DATA.kinds[kind].params.slab ? 0.5 : 1;  // 半砖：相邻格也是同一半的半砖（薄翼）
   benchCells = [];
   const cells = DATA.kinds[kind].params.heavy ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1], [-1, 0], [1, 0]];  // 重型自带短舱
   for (const [dx, dz] of cells) {
     const cell = new THREE.Mesh(new THREE.BoxGeometry(1, hh, 1), hullMat);
-    cell.position.set(dx, hh / 2, dz); bench.add(cell);
+    cell.position.set(dx, lift + hh / 2, dz); bench.add(cell);
     benchCells.push(cell);
   }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
   ground.rotation.x = -Math.PI / 2;
   const p = DATA.kinds[kind].params;
-  ground.position.y = p.t_y / 16 - (p.travel * (1 - p.sag) + p.radius);
+  ground.position.y = lift + p.t_y / 16 - (p.travel * (1 - p.sag) + p.radius);
   bench.add(ground); benchGround = ground; ground.userData.y0 = ground.position.y;
   document.getElementById("ext").disabled = !p.ext_ok;
   if (!p.ext_ok) document.getElementById("ext").value = 0;

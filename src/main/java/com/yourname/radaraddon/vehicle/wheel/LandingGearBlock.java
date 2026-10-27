@@ -28,18 +28,16 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * 起落架方块（VW-1 新 ID：{@code landing_gear_nose} / {@code landing_gear_main} / {@code landing_gear_tail} /
- * {@code landing_gear_flat}（半砖平收，只占下半格）；VW-2 加 {@code landing_gear_nose_big} / {@code landing_gear_main_big} /
+ * {@code landing_gear_flat}（半砖平收，只占半格：VW-3 起上 / 下半两种装法，见 {@link FlatLandingGearBlock}）；VW-2 加 {@code landing_gear_nose_big} / {@code landing_gear_main_big} /
  * {@code landing_gear_tail_big}（大轮摇臂式，向前半埋收起））。顶层类。
  * <p>
  * 装法：作为机身最下面一层的一格，FACING = 机头方向（放置时玩家面朝方向）；支柱从本格中心向下伸出，
  * 收起时前轮向前、主轮向后折进相邻一格（那格放不透明机身块即可遮住）。方块本身是满格（机身蒙皮）。
- * 顶面可选接 Create 轴（机械动力滑行）；红石：前面 = 收起，后面 = 刹车，左/右面 = 转向。空手潜行右键 = 调加速度。
+ * 顶面可选接 Create 轴（机械动力滑行）；红石：前面 = 收起，后面 = 刹车，左/右面 = 转向。空手潜行右键 = 调加速度；
+ * 空手右键 = 支柱加长（VW-3：点方块下半 +0.1 格、上半 −0.1 格）。
  */
 public class LandingGearBlock extends KineticBlock implements IBE<LandingGearBlockEntity> {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
-	/** 半砖平收起落架只占下半格。 */
-	private static final VoxelShape LOWER_SLAB = Block.box(0, 0, 0, 16, 8, 16);
-
 	private final WheelKind kind;
 
 	public LandingGearBlock(Properties properties, WheelKind kind) {
@@ -94,13 +92,13 @@ public class LandingGearBlock extends KineticBlock implements IBE<LandingGearBlo
 
 	@Override
 	public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-		return kind == WheelKind.FLAT_GEAR ? LOWER_SLAB : Shapes.block();
+		return Shapes.block();  // 半砖平收起落架见 FlatLandingGearBlock
 	}
 
 	@Override
 	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
 			BlockHitResult hit) {
-		return WheelBlockUse.cycleAccel(level, pos, player, hand);
+		return WheelBlockUse.cycleAccel(level, pos, player, hand, hit);
 	}
 
 	@Override
