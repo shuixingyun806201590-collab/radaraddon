@@ -1,5 +1,13 @@
 # FAB-3000 / FAB-9000 / GBU-57 外观模型
 
+## 2026-10-27：FAB 两款贴图 MC 风格化
+
+- 用户本轮要求优先：GPT 更新 FAB3000 / FAB9000 为块状像素明暗，分别保留灰绿和浅灰底色。基线 `feat/heavy-bombs-ingame-20261025`，交付分支 `art/fab-minecraft-textures`。
+- 仅更新两款贴图及关联 GLB/BBModel/暂存图集；游戏网格 JSON、UV、尺寸、挂架原贴图和 GBU-57 不变。生成来源及重建方式见 `art/heavy_bombs/textures/README.md`。
+- 九套跨格式资源检查通过，heavy_bombs 87 项检查通过。检查脚本兼容源挂架文件的 LF/CRLF 哈希（历史来源为 Windows）；不忽略内容差异。
+- 浏览器资源/脚本错误 0、非法顶点/退化面/越界 UV 0，九种状态及灰模切换通过；已人工查看两款斜视截图。截图在 `art/heavy_bombs/preview/fab3000-hero.png` 与 `fab9000-hero.png`。
+- 未构建 jar、未部署、未进游戏；本轮是美术资源交付，游戏光照效果仍待实机确认。
+
 - 执行/构建负责人：GPT；独立审查：待定。
 - 源码基线：art/heavy-bombs-20261025 / 9699d2fe。
 - 范围：art/heavy_bombs；原创游戏美术、三套挂架、可编辑工程、游戏网格格式暂存和本地预览。不改伤害、弹道、注册或部署。
