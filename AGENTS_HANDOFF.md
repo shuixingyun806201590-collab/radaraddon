@@ -34,8 +34,8 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 10-27 Claude：[CZ-2/BLAST-2](docs/ai/tasks/2026-10-27-cz2-blast2-hull-owner-destruction-queue.md)一船两单位+爆炸晚到,待验
 - 10-27 Claude：[EM-1 R4](docs/ai/tasks/2026-10-27-emals-deck.md)弹射前轮随动/包络20°/不轻易脱钩,待验
-- 10-27 Claude：[PERF-1](docs/ai/tasks/2026-10-27-perf1-chunk-index.md)区块全表扫描/c2me toDrop/CBC同步加载,待验
 - 10-27 Claude：[VW-2](docs/ai/tasks/2026-10-27-big-wheel-gear.md)大轮起落架三件套(摇臂/半埋/弹射杆),待审
 
 ## 去哪里查

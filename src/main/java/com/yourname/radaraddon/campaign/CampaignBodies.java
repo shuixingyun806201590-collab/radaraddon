@@ -222,6 +222,7 @@ public final class CampaignBodies {
     }
     public static long focus(ServerLevel l,long ship){CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null||u.hostile==null)return 0;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);return p!=null&&p.serverLevel()==l?CampaignIntel.playerShip(p):0;}
     public static void schedule(ServerLevel l,CampaignSavedData d){
+        reclaimHulls(l,d);
         // Physics budget (live_limit): shells are static and do not count (CampaignShell, shell_limit of their own).
         int live=CampaignShell.physics(d);
         // Live slots go to bombers attacking a player ship (or raiding) first (user 10-19), then everything else in saved order.
@@ -347,11 +348,51 @@ public final class CampaignBodies {
         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} lost ship {} while {}; returning to virtual",u.id,u.shipId,u.representation);
         revert(l,d,u);return true;
     }
-    /** Back to the virtual layer at the last known pose. hp/ammo/fuel stay on the unit. */
-    private static void revert(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+    /** Back to the virtual layer at the last known pose. hp/ammo/fuel stay on the unit. ownHull=false: another unit flies that hull now (its velocity stays). */
+    private static void revert(ServerLevel l,CampaignSavedData d,CampaignUnit u,boolean ownHull){
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l,u.id);
-        if(u.shipId>0)com.yourname.radaraddon.vs2.KinematicShipVelocity.remove(u.shipId);u.shell=false;
+        if(u.shipId>0&&ownHull)com.yourname.radaraddon.vs2.KinematicShipVelocity.remove(u.shipId);u.shell=false;
         u.shipId=0;d.shipsChanged();u.representation="VIRTUAL";u.generation++;u.farSince=-1;u.missingSince=-1;u.pausedHeld=false;u.diagnostic="";d.setDirty();
+    }
+    private static void revert(ServerLevel l,CampaignSavedData d,CampaignUnit u){revert(l,d,u,true);}
+    /**
+     * CZ-2 (user 10-27 "控制区…刷出错误类型的ai…战斗机能空投物资…是直升机的逻辑"; latest.log 14:02-14:12): one hull, two campaign units. The ch53-2
+     * transport still held ship 689 after the restart although TAOV had it parked in its pool; TAOV built a jh17 (14:03:32), later a
+     * noxes-FOX2 (14:09:53) on 689, and the transport flew that fighter as a helicopter over the stronghold until its pallet went down, while
+     * the fighter's own pilot was released and re-taken every tick ("Ground-attack AI takes campaign ship 689" each tick). Now a unit never
+     * keeps a hull TAOV lists as free, and one hull has one unit: the one its slug names (bind sets it), else the first met. A dead unit only
+     * forgets such a hull (its cleanup would delete the hull from under the new owner). The rule itself is CampaignHullClaims.judge.
+     */
+    static void reclaimHulls(ServerLevel l,CampaignSavedData d){
+        Set<Long> parked=com.yourname.radaraddon.arena.TaovAiBridge.availableNow();
+        List<CampaignUnit> units=new ArrayList<>(d.units.values());int n=units.size();
+        long[] ship=new long[n];boolean[] alive=new boolean[n],real=new boolean[n],slugged=new boolean[n];
+        for(int i=0;i<n;i++){CampaignUnit u=units.get(i);ship[i]=u.shipId;alive[i]=u.alive();real[i]=!u.representation.equals("VIRTUAL");
+            slugged[i]=u.shipId>0&&alive[i]&&real[i]&&!parked.contains(u.shipId)&&slugged(l,u.shipId,u);}
+        int[] verdict=CampaignHullClaims.judge(ship,alive,real,slugged,parked);
+        for(int i=0;i<n;i++){CampaignUnit u=units.get(i);
+            if(verdict[i]==CampaignHullClaims.LOSE_POOLED)lose(l,d,u,"parked in TAOV's pool",true);
+            else if(verdict[i]==CampaignHullClaims.LOSE_TAKEN)lose(l,d,u,"flown by unit "+keeper(units,verdict,u.shipId),false);
+            else if(verdict[i]==CampaignHullClaims.FORGET){
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} (down) forgets ship {}: {}",u.contact,u.shipId,parked.contains(u.shipId)?"parked in TAOV's pool":"flown by unit "+keeper(units,verdict,u.shipId));
+                u.shipId=0;d.shipsChanged();d.setDirty();}
+        }
+    }
+    /** Contact of the live real unit that keeps hull id (a loser's shipId is already 0 once lose() ran). */
+    private static String keeper(List<CampaignUnit> units,int[] verdict,long id){
+        for(int i=0;i<units.size();i++){CampaignUnit k=units.get(i);if(verdict[i]==CampaignHullClaims.KEEP&&k.shipId==id&&k.alive()&&!k.representation.equals("VIRTUAL"))return String.valueOf(k.contact);}
+        return "?";
+    }
+    /** The hull's slug is this unit's (bind wrote it). */
+    private static boolean slugged(ServerLevel l,long id,CampaignUnit u){
+        return VsPhysics.shipById(l,id) instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&slug(u).equals(vs.getSlug());
+    }
+    /** The unit loses a hull that is not its (TAOV's pool, or another unit's): no teardown, back to virtual, rebuilt soon on its own hull. */
+    private static void lose(ServerLevel l,CampaignSavedData d,CampaignUnit u,String why,boolean pooled){
+        long id=u.shipId;
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} ({} {}) no longer holds ship {} ({}); back to virtual",u.contact,u.blueprint,u.task,id,why);
+        if(pooled){POOLED.add(id);CampaignAiPilots.release(l,id,null,"TAOV池");release(l,id);}
+        revert(l,d,u,pooled);u.diagnostic="hull_lost";u.spawnRetryAt=d.clock+REPOOL_DELAY;
     }
     /** Admin recovery: removes any bound or orphaned campaign hull and forces the unit virtual. Returns "" on success, else a reason. */
     public static String reconcile(ServerLevel l,CampaignSavedData d,CampaignUnit u){
@@ -447,6 +488,9 @@ public final class CampaignBodies {
     }
     private static boolean bind(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){
         u.shipId=VsPhysics.shipId(ship);d.shipsChanged();POOLED.remove(u.shipId); // TAOV may hand a pooled hull back out for a new spawn
+        // CZ-2: TAOV built this unit on the hull, so whoever else still thinks it holds the hull lets go now (see reclaimHulls).
+        for(CampaignUnit x:new ArrayList<>(d.units.values()))if(x!=u&&x.shipId==u.shipId){
+            if(x.alive()&&!x.representation.equals("VIRTUAL"))lose(l,d,x,"TAOV built unit "+u.contact+" on it",false);else{x.shipId=0;d.shipsChanged();}}
         if(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs){
             var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));

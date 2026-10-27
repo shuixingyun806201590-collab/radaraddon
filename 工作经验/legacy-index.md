@@ -23,3 +23,4 @@
 - `排雷索 长索去重` → [UR77](lessons/ur77-line-charge.md)
 - `站在实体上 登机梯 PartEntity 飞行踢出` → [可站立实体](lessons/standable-entity-parts.md)
 - `对地机编队 僚机 集结 SEPARATE抖` → [编队](lessons/ga-formation.md)；`舰船 侧舷 舵机pivot 舰队 寻路` → [舰船AI](lessons/ship-ai.md)/[寻路](lessons/ship-nav.md)（10-27 自索引移入）
+- `AI弹早爆` → [AI近炸](lessons/ai-missile-fuze-hull.md)；`AI近距不开炮` → [机炮](lessons/ai-close-guns.md)；`红外弹弱` → [红外](lessons/ir-aam-weak.md)（10-27 自索引移入）

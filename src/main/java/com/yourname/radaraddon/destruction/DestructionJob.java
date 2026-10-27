@@ -76,6 +76,8 @@ public final class DestructionJob {
     final Set<Long> goneShips=new HashSet<>();
     final Map<Long,Integer> appliedBlocks=new HashMap<>();
     long createdTick, waits, notBeforeTick;
+    /** BLAST-2: game tick since which every step has waited, or -1 while it makes progress (transient). */
+    long stalledSince=-1;
     /** Item drops spawned by this blast; transient, a reload only allows a few more. */
     int drops;
     /** Blast trace only (DestructionTrace); transient. */
@@ -112,6 +114,7 @@ public final class DestructionJob {
             if(x.contact||x.notBeforeTick>now)continue;
             double br=x.request.profile().radius();Vec3 b=x.request.center();
             if(!DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))continue;
+            if(!DestructionSchedule.holds(now,x.stalledSince))continue; // BLAST-2: stuck on a chunk or ship for 10 s, it no longer blocks the area
             if(x.started()||x.createdTick<job.createdTick||x.createdTick==job.createdTick&&ahead)return true;
         }
         return false;
