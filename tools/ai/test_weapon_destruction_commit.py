@@ -13,7 +13,7 @@ PKG = Path('com/yourname/radaraddon/destruction')
 ACTUAL = ['WeaponDestructionService', 'DestructionJob', 'DestructionCell', 'DestructionCellIndex',
           'DamageCellRef', 'DestructionDomain', 'DestructionRequest', 'DestructionMath',
           'DestructionSchedule', 'DestructionTrace', 'DestructionDrops', 'DestructionExplosion',
-          'DestructionRayHit', 'WarheadDestructionProfile', 'BackfaceMath', 'TaggedBlastTrace']
+          'DestructionRayHit', 'WarheadDestructionProfile', 'BackfaceMath', 'TaggedBlastTrace', 'DestructionHoldIndex']
 
 STUBS = dict(BASE)
 STUBS.pop(str(PKG / 'WeaponDestructionService.java').replace('\\', '/'))
@@ -27,7 +27,12 @@ public class Registries {public static final Object BLOCK=new Object(),DIMENSION
 'net/minecraft/world/level/saveddata/SavedData.java': '''package net.minecraft.world.level.saveddata;
 public abstract class SavedData {public void setDirty(){} public abstract net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag t);}''',
 'net/minecraft/world/level/ChunkPos.java': '''package net.minecraft.world.level;
-public class ChunkPos {public ChunkPos(net.minecraft.core.BlockPos p){}}''',
+public class ChunkPos {public final int x,z;public ChunkPos(int x,int z){this.x=x;this.z=z;}
+ public ChunkPos(net.minecraft.core.BlockPos p){this(p.getX()>>4,p.getZ()>>4);}public ChunkPos(long l){this(getX(l),getZ(l));}
+ public long toLong(){return asLong(x,z);}public static long asLong(int x,int z){return (long)x&0xffffffffL|((long)z&0xffffffffL)<<32;}
+ public static int getX(long l){return (int)(l&0xffffffffL);}public static int getZ(long l){return (int)(l>>>32&0xffffffffL);}}''',
+'net/minecraft/server/level/ServerPlayer.java': '''package net.minecraft.server.level;
+public class ServerPlayer extends net.minecraft.world.entity.Entity {public final double x,z;public ServerPlayer(double x,double z){this.x=x;this.z=z;}public double getX(){return x;}public double getZ(){return z;}}''',
 'net/minecraft/world/entity/Entity.java': 'package net.minecraft.world.entity; public class Entity {}',
 'net/minecraft/world/level/Explosion.java': '''package net.minecraft.world.level;
 public class Explosion {public enum BlockInteraction {DESTROY} private final java.util.List<net.minecraft.core.BlockPos> blocks=new java.util.ArrayList<>();
@@ -71,6 +76,7 @@ public class ServerLevel extends net.minecraft.world.level.Level {
  private final net.minecraft.server.MinecraftServer server=new net.minecraft.server.MinecraftServer();public ServerLevel(){server.level=this;}
  public net.minecraft.server.MinecraftServer getServer(){return server;}public net.minecraft.world.entity.Entity getEntity(java.util.UUID u){return null;}
  public ServerLevel registryAccess(){return this;}public Object lookupOrThrow(Object r){return r;}
+ public final java.util.List<ServerPlayer> players=new java.util.ArrayList<>();public java.util.List<ServerPlayer> players(){return players;}
  public Storage getDataStorage(){return new Storage();}public static class Storage {public <T>T computeIfAbsent(java.util.function.Function<net.minecraft.nbt.CompoundTag,T> f,java.util.function.Supplier<T> s,String k){return s.get();}}
 }''',
 'net/minecraftforge/eventbus/api/EventPriority.java': 'package net.minecraftforge.eventbus.api; public enum EventPriority {HIGHEST,NORMAL}',
@@ -109,7 +115,7 @@ final class DestructionShipIndex {java.util.List<Object> query(net.minecraft.ser
 'com/yourname/radaraddon/destruction/BackfaceEffect.java': '''package com.yourname.radaraddon.destruction;public class BackfaceEffect {static void fire(Object l,Object j){}}''',
 'com/yourname/radaraddon/destruction/DestructionParticleBudget.java': '''package com.yourname.radaraddon.destruction;public class DestructionParticleBudget {static void enter(){}static void leave(){}}''',
 'com/yourname/radaraddon/munition/terrain/LeasePurpose.java': 'package com.yourname.radaraddon.munition.terrain;public enum LeasePurpose {EVENT}',
-'com/yourname/radaraddon/munition/terrain/AmmoChunkLeases.java': '''package com.yourname.radaraddon.munition.terrain;public class AmmoChunkLeases {public static final java.util.Set<Object> held=new java.util.HashSet<>();public static void request(Object l,Object id,Object pos,LeasePurpose p){held.add(id);}public static void release(Object l,Object id,LeasePurpose p){held.remove(id);}}''',
+'com/yourname/radaraddon/munition/terrain/AmmoChunkLeases.java': '''package com.yourname.radaraddon.munition.terrain;public class AmmoChunkLeases {public static final java.util.Set<Object> held=new java.util.HashSet<>();public static boolean request(Object l,Object id,Object pos,LeasePurpose p){held.add(id);return true;}public static void release(Object l,Object id,LeasePurpose p){held.remove(id);}}''',
 'com/yourname/radaraddon/radionet/MiluStrikeOps.java': '''package com.yourname.radaraddon.radionet;
 public class MiluStrikeOps {public static boolean allow=true;public static double lastX;public static boolean mayBreakAt(Object l,net.minecraft.world.phys.Vec3 p){lastX=p.x;return allow;}}''',
 'com/yourname/radaraddon/strike/StrikeZoneOps.java': '''package com.yourname.radaraddon.strike;
@@ -206,6 +212,8 @@ def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=Non
         files = dict(STUBS)
         files.update(extra_stubs or {})
         for name in ACTUAL:
+            if old and name == 'DestructionHoldIndex':
+                continue  # BLAST-3 class; the old Service and Job predate it
             source = (ROOT/'src/main/java'/PKG/(name+'.java')).read_text(encoding='utf-8')
             if old and name in ('WeaponDestructionService', 'DestructionJob'):
                 source = subprocess.run(['git','show',old_rev+':src/main/java/'+PKG.as_posix()+'/'+name+'.java'],

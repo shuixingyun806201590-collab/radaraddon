@@ -76,8 +76,24 @@ public final class DestructionJob {
     final Set<Long> goneShips=new HashSet<>();
     final Map<Long,Integer> appliedBlocks=new HashMap<>();
     long createdTick, waits, notBeforeTick;
-    /** BLAST-2: game tick since which every step has waited, or -1 while it makes progress (transient). */
-    long stalledSince=-1;
+    /**
+     * BLAST-3 scheduling, all transient. seq: arrival order (the queue keeps it, nothing rotates to the tail). gridKeys: the hold-index
+     * cells it is listed in. gone: left the queue. running: holds an active slot. benched: the tick its step last waited. background:
+     * came out of the save; it runs only while no job of this session can, unless one of this session waits on it (urgent: it then
+     * takes one of their slots). parked*: the terrain chunk its last step waited on; it is
+     * not stepped again until that chunk is loaded (a step would only renew the lease and wait). leased: chunks it holds EVENT leases
+     * on (dimension -> ChunkPos longs), all renewed every LEASE_RENEW_TICKS until it finishes.
+     */
+    long seq;
+    long[] gridKeys;
+    boolean gone,running,background,urgent;
+    long benched=Long.MIN_VALUE;
+    /** BLAST-3, this tick only (stamped): jobs of this session found held by this one, woken when it leaves the queue; promote() done. */
+    List<DestructionJob> waiters;
+    long waitTick=Long.MIN_VALUE,promoted=Long.MIN_VALUE;
+    String parkedDim;
+    long parkedChunk,leaseRenew;
+    final Map<String,Set<Long>> leased=new HashMap<>();
     /** Item drops spawned by this blast; transient, a reload only allows a few more. */
     int drops;
     /** Blast trace only (DestructionTrace); transient. */
@@ -114,30 +130,40 @@ public final class DestructionJob {
             if(x.contact||x.notBeforeTick>now)continue;
             double br=x.request.profile().radius();Vec3 b=x.request.center();
             if(!DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))continue;
-            if(!DestructionSchedule.holds(now,x.stalledSince))continue; // BLAST-2: stuck on a chunk or ship for 10 s, it no longer blocks the area
             if(x.started()||x.createdTick<job.createdTick||x.createdTick==job.createdTick&&ahead)return true;
         }
         return false;
     }
 
-    /** Linear due-time selection only. Dependency checks run inside the service's time budget; blocked followers
-     * rotate to the tail there so the predecessor they need can enter a later active window. */
-    static List<DestructionJob> dueJobs(Collection<DestructionJob> queue,long now,int limit){
-        List<DestructionJob> out=new ArrayList<>();
-        if(limit<=0)return out;
-        for(var job:queue){
-            if(job.notBeforeTick>now)continue;
-            out.add(job);if(out.size()>=limit)break;
-        }
-        return out;
+    /**
+     * BLAST-3: the rule of {@link #heldBack} for one queued holder x; DestructionHoldIndex finds the candidates. "Ahead in the queue"
+     * is the earlier arrival: the queue keeps arrival order.
+     */
+    static boolean holds(DestructionJob x,DestructionJob job,long now){
+        if(x==job||x.gone||x.contact||x.notBeforeTick>now)return false;
+        double ar=job.request.profile().radius(),br=x.request.profile().radius();Vec3 a=job.request.center(),b=x.request.center();
+        if(!DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))return false;
+        return x.started()||x.createdTick<job.createdTick||x.createdTick==job.createdTick&&x.seq<job.seq;
     }
+
+    /** BLAST-3: waiting on terrain chunk {@code chunk} of {@code dim}; the scheduler leaves it alone until that chunk is loaded. */
+    void park(String dim,long chunk){parkedDim=dim;parkedChunk=chunk;}
+    void unpark(){parkedDim=null;}
+    boolean parked(){return parkedDim!=null;}
+    void waiter(DestructionJob job,long now){if(waitTick!=now){waitTick=now;waiters=new ArrayList<>(4);}waiters.add(job);}
+    /** True when this is the job's first leased chunk. */
+    boolean lease(String dim,long chunk){boolean first=leased.isEmpty();leased.computeIfAbsent(dim,k->new HashSet<>()).add(chunk);return first;}
 
     /** EW-08 F5: the open cell of a single-cell contact job (the pendingContacts key), else null. */
     DamageCellRef contactKey(){return contact&&cells.size()==1?cells.keySet().iterator().next():null;}
 
-    /** EW-08 F4: blasts waiting in the queue. Contact jobs (one per burning or struck cell) are not a backlog. */
+    /**
+     * EW-08 F4: blasts waiting in the queue. Contact jobs (one per burning or struck cell) are not a backlog, nor (BLAST-3) jobs parked
+     * on an unloaded chunk or left from the save: they never run ahead of a new blast, and 2000 of them (latest.log 10-27) cut every
+     * new blast to the 128-ray floor.
+     */
     static int blastBacklog(Collection<DestructionJob> queue){
-        int n=0;for(var x:queue)if(!x.contact)n++;return n;
+        int n=0;for(var x:queue)if(!x.contact&&!x.parked()&&!x.background)n++;return n;
     }
 
     /**
