@@ -343,7 +343,7 @@ def validate(models, img):
             xs = sorted(xs)
             if xs != sorted(-x for x in xs):
                 asym += 1
-        if asym:
+        if asym and kind != "tandem":  # 串列双轮按设计不对称（支柱在轮子一侧）
             errs.append(f"{kind}: {asym} asymmetric cube groups")
         stats[kind] = {"bones": len(mdl.bones), "cubes": len(mdl.cubes)}
     return errs, stats

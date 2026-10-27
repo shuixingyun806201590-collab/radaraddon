@@ -192,12 +192,13 @@ def main():
                 probs = _A.stow_check(k, 0.0)
                 check(not probs, f"{k}: stowed gear inside its own nacelle z {kk['nacelle']} " + "; ".join(probs))
                 if k == "tandem":
-                    wx, wz = kk["wheel_x"], kk["wheel_z"]
-                    a = G.world_point(mdl, "wheel_2", [wx, hy, za - wz], p)  # 前右轮
-                    b2 = G.world_point(mdl, "wheel_4", [wx, hy, za + wz], p)  # 后右轮
+                    wz = kk["wheel_z"]
+                    a = G.world_point(mdl, "wheel_1", [0.0, hy, za - wz], p)  # 前轮
+                    b2 = G.world_point(mdl, "wheel_2", [0.0, hy, za + wz], p)  # 后轮
                     check(abs(a[1] - b2[1]) < 1e-6 and a[2] < b2[2] < 0, f"{k}: stowed bogie level, folded forward (axles y {a[1]:.2f}/{b2[1]:.2f})")
-                    lvl = max(abs(G.world_point(mdl, "wheel_2", [wx, hy, za - wz], G.pose(k, g, 1, 0, 0, 0))[1]
-                                  - G.world_point(mdl, "wheel_4", [wx, hy, za + wz], G.pose(k, g, 1, 0, 0, 0))[1]) for g in (0.2, 0.5, 0.8))
+                    lvl = max(abs(G.world_point(mdl, "wheel_1", [0.0, hy, za - wz], G.pose(k, g, 1, 0, 0, 0))[1]
+                                  - G.world_point(mdl, "wheel_2", [0.0, hy, za + wz], G.pose(k, g, 1, 0, 0, 0))[1]) for g in (0.2, 0.5, 0.8))
+                    check(len([b for b in mdl.bones if b["name"].startswith("wheel_")]) == 2, f"{k}: exactly two wheels (in tandem)")
                     check(lvl < 1e-6, f"{k}: bogie stays level through the fold (Δy {lvl:.1e} px)")
                 else:
                     check(abs(hub[2]) < 1e-6 and hub[1] - rpx * 1.083 >= G.INSET + 0.5 - 1e-6,

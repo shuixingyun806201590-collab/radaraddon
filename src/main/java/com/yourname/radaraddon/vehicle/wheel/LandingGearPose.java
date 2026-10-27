@@ -23,8 +23,8 @@ public final class LandingGearPose {
 	public static final double MAX_VIS_COMP = 0.5;
 	/** 收起时支柱缩短量 px（主轮/前轮），让机轮只占相邻一格。 */
 	public static final double SHRINK_PX = 6.0;
-	/** 串列双轮收起时缩 11.2 px（转向架与支柱平行躺进前一格）；侧边多轮收起 = 整套上升 POD_LIFT_PX。 */
-	public static final double TANDEM_SHRINK_PX = 11.2, POD_LIFT_PX = 17.5;
+	/** 串列双轮收起时缩 10.8 px（转向架与支柱平行、两轮躺在支柱旁进前一格）；侧边多轮收起 = 整套上升 POD_LIFT_PX。 */
+	public static final double TANDEM_SHRINK_PX = 10.8, POD_LIFT_PX = 17.5;
 	/** 串列双轮：缩短在折叠的前 60% 里做完（先缩后折，转向架不向前多甩出短舱）。 */
 	public static final double TANDEM_SHRINK_LEAD = 0.6;
 
