@@ -45,4 +45,4 @@
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
 - `打船不破坏 低伤害 船坞坐标 copycat` → [船坐标破坏](lessons/destruction-ship-coords.md)/[船体破坏](lessons/vs-weapon-damage.md)
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。
-- `对地机编队 僚机 集结 SEPARATE抖` → [编队](lessons/ga-formation.md)；`舰船 侧舷 舵机pivot 舰队` → [舰船AI](lessons/ship-ai.md)
+- `对地机编队 僚机 集结 SEPARATE抖` → [编队](lessons/ga-formation.md)；`舰船 侧舷 舵机pivot 舰队 寻路` → [舰船AI](lessons/ship-ai.md)/[寻路](lessons/ship-nav.md)

@@ -7,14 +7,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Water depth for the ship AI (SH-1): sea level minus the first free y above the sea floor, from the loaded heightmap
+ * Water depth for the ship AI's chart (SH-1, ShipDepthChart): sea level minus the first free y above the sea floor, from the loaded heightmap
  * (CampaignTerrain.seaFloor: OCEAN_FLOOR) or, off the loaded chunks, the world generator (OCEAN_FLOOR_WG: natural terrain, no player
  * building). Generator answers are kept per CELL-block cell for good (noise heights never change); at most PROBES_PER_TICK new probes a
  * tick over every ship, the rest answer NaN (unknown) and are asked again later. Server thread. Top-level class.
  */
 public final class ShipDepth {
-	/** xgetl's draft (m): the least depth a hull may sail over (CampaignTerrain.SHIP_DEPTH 12 is what a spawn point needs). */
-	public static final int DRAFT = 8;
 	static final int CELL = 8, PROBES_PER_TICK = 24, CACHE_MAX = 100_000;
 	private static final Map<Long, Double> GEN = new HashMap<>();
 	private static long tick = -1;

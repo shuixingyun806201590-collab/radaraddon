@@ -32,7 +32,8 @@ import java.util.TreeMap;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ShipDriver {
 	static final long FLEET_EVERY = 20;
-	private static final Map<Long, ShipPilot> PILOTS = new HashMap<>();
+	/** Sorted by ship id: a flagship (the lowest id of its fleet) sails before its wingmen, so their stations are this tick's. */
+	private static final Map<Long, ShipPilot> PILOTS = new TreeMap<>();
 	private static final Map<Long, String> WORLD = new HashMap<>();
 	private static final Set<Long> DOWN = new HashSet<>();
 	private static final Set<Long> OFF = new HashSet<>();
@@ -145,6 +146,8 @@ public final class ShipDriver {
 			p.lead = null;
 			p.slotIndex = 0;
 			p.followers = 0;
+			p.wings.clear();
+			p.fleet = null;
 			if (!world.equals(WORLD.get(row.getKey()))) continue;
 			String zone = CampaignAiPilots.zone(row.getKey());
 			if (zone == null || p.mem.retreating || p.recall) continue;
@@ -157,9 +160,15 @@ public final class ShipDriver {
 		}
 		for (List<ShipPilot> list : zones.values()) {
 			ShipPilot lead = list.get(0);
+			List<Long> ids = new ArrayList<>();
+			for (int i = 0; i < list.size() && i < ShipFleet.MAX; i++) ids.add(list.get(i).sid);
+			lead.fleet = ids;
 			for (int i = 1; i < list.size() && i < ShipFleet.MAX; i++) {
-				list.get(i).lead = lead;
-				list.get(i).slotIndex = i;
+				ShipPilot w = list.get(i);
+				w.lead = lead;
+				w.slotIndex = i;
+				w.fleet = ids;
+				lead.wings.add(w);
 				lead.followers++;
 			}
 		}

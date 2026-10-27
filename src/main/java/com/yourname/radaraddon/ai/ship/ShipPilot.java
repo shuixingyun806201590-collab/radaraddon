@@ -1,5 +1,11 @@
 package com.yourname.radaraddon.ai.ship;
 
+import com.yourname.radaraddon.ai.ship.nav.ShipNavCommand;
+import com.yourname.radaraddon.ai.ship.nav.ShipNavContact;
+import com.yourname.radaraddon.ai.ship.nav.ShipNavFormation;
+import com.yourname.radaraddon.ai.ship.nav.ShipNavMap;
+import com.yourname.radaraddon.ai.ship.nav.ShipNavSlot;
+import com.yourname.radaraddon.ai.ship.nav.ShipNavState;
 import com.yourname.radaraddon.ai.tac.TacV;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -16,9 +22,10 @@ import java.util.List;
  * One warship flown by the ship AI (SH-1). Every tick: its own state from the hull (position, velocity, heading from the ai_helm facing,
  * yaw rate), the targets (ShipSense every SCAN_EVERY ticks, followed every tick), the tactics (ShipPlanner), the steering and the weapons.
  * <ul>
- * <li>Steering: ShipSteer (a route goal straight on for now, SH-NAV's route planning replaces it; a formation slot at the lead's course
- * and speed). What comes out goes through the shoal guard (ShipShoal, every GUARD_EVERY
- * ticks) and ShipHelmControl to the helm (ShipHelm: the hull's ship_ai_core, else TAOV's ai_helm).</li>
+ * <li>Steering: ShipNavDrive (SH-NAV: A* routes round land and shoals, the follower and the guard's rules for land and other ships, the
+ * fleet's formation along the flagship's route, folding to a column in narrow water) straight to the helm (ShipHelm: the hull's
+ * ship_ai_core, else TAOV's ai_helm). A wingman without the flagship's formation (the flagship fighting or not on a route) holds the
+ * ShipFleet wedge slot at the flagship's course and speed.</li>
  * <li>Pivot sign: the helm turns about the ship's +Y (AIHelmForceInducer), so heading rises with the pivot while that axis points up in
  * the world; then checked on the water: SIGN_SAMPLES turning ticks mostly against the command flip it (logged).</li>
  * <li>A hull whose helm cannot be written for DEAD_TICKS (shot off, TAOV gone) is let go ({@link #dead}).</li>
@@ -26,7 +33,7 @@ import java.util.List;
  * Server thread. Top-level class.
  */
 public final class ShipPilot {
-	static final long SCAN_EVERY = 10, GUARD_EVERY = 5, PROBE_EVERY = 200;
+	static final long SCAN_EVERY = 10, PROBE_EVERY = 200;
 	static final int DEAD_TICKS = 40, SIGN_SAMPLES = 60, SIGN_FLIP = 30, LOG_KEEP = 12;
 	static final double SCAN_REACH = 8000;
 
@@ -45,6 +52,13 @@ public final class ShipPilot {
 	/** Fleet (ShipDriver.fleets): the lead this hull follows (null = it leads or sails alone) and its slot number. */
 	ShipPilot lead;
 	int slotIndex, followers;
+	/** As flagship: its wingmen in slot order; every member: the fleet's ship ids (the guard's smaller member margins). */
+	final List<ShipPilot> wings = new ArrayList<>();
+	List<Long> fleet;
+	/** SH-NAV navigation of this hull (made on the first tick, when the hull's size is known). */
+	ShipNavDrive nav;
+	private final ShipNavState state = new ShipNavState();
+	private final ShipNavSlot freeSlot = new ShipNavSlot();
 	/** Own state of the last tick. */
 	Vec3 pos;
 	double heading = Double.NaN, speed, yawRate;
@@ -53,8 +67,6 @@ public final class ShipPilot {
 	private boolean signFlipped;
 	private int signScore, signSamples;
 	private long probedAt = Long.MIN_VALUE;
-	double[] guard;
-	private long guardAt = Long.MIN_VALUE;
 	public double thrust, pivot;
 	public String steer = "", gunWhy = "";
 	int refusals;
@@ -113,22 +125,26 @@ public final class ShipPilot {
 
 		AABB yard = VS2ReflectionHelper.getShipyardAABB(ship);
 		double radius = yard == null ? 20 : Math.max(yard.getXsize(), yard.getZsize()) / 2;
-		fill(now, radius);
+		if (nav == null) nav = new ShipNavDrive(ShipNavDrive.hull(loadout, radius));
+		nav.hull.radius = radius;
+		ShipNavSlot slot = slot();
+		fill(now, radius, slot);
 		ShipMode was = mem.mode;
 		cmd = ShipPlanner.plan(pic, mem, loadout);
 		if (cmd.mode != was) note(now, cmd.mode.label + "：" + cmd.why);
 
-		double[] want = ShipSteer.want(cmd, pic.pos, pic.wing ? lead.heading : Double.NaN, lead == null ? 0 : lead.speed, loadout);
-		if (guard == null || now - guardAt >= GUARD_EVERY) {
-			guard = ShipShoal.filter(l, p, radius, want[0], want[1]);
-			guardAt = now;
-			steer = guard[3] > 0 ? "前方浅水/陆地，倒车" : guard[2] != 0 ? "避浅水，偏 " + Math.round(Math.toDegrees(guard[2])) + "°" : "";
-		}
-		double gh = want[0] + guard[2], gs = guard[3] > 0 ? guard[1] : Math.min(want[1], Math.max(guard[1], want[1] * 0.4));
-		double[] helm = ShipHelmControl.command(heading, speed, gh, gs, loadout.maxPivot);
-		thrust = helm[0];
-		pivot = helm[1] * pivotSign;
-		calibrate(now, helm[1]);
+		ShipNavMap map = ShipNav.map(l);
+		List<ShipNavContact> contacts = ShipNav.contacts(l, sid, p.x, p.z, fleet);
+		state.set(p.x, p.z, heading, speed, yawRate);
+		ShipNavFormation form = nav.formation;
+		double cap = form != null && !wings.isEmpty() ? form.suggestedSpeed : Double.POSITIVE_INFINITY;
+		ShipNavCommand nc = nav.drive(cmd, state, contacts, map, ShipNav.BUDGET, slot, cap);
+		steer = nav.why;
+		thrust = nc.thrust;
+		pivot = nc.pivot * pivotSign;
+		calibrate(now, nc.pivot);
+		if (!wings.isEmpty()) leadFleet(map);
+		else nav.formation = null;
 		if (!ShipHelm.drive(l, ship, sid, frontLocal, thrust, pivot, loadout)) {
 			if (++refusals >= DEAD_TICKS) dead = true;
 			return;
@@ -137,8 +153,39 @@ public final class ShipPilot {
 		fire(l, ship, now, v);
 	}
 
+	/**
+	 * A wingman's station: the flagship's formation slot when it keeps one (sailing a route), else the ShipFleet wedge slot at the
+	 * flagship's course and speed; null for a flagship or a lone hull.
+	 */
+	private ShipNavSlot slot() {
+		if (lead == null || lead.pos == null || Double.isNaN(lead.heading)) return null;
+		ShipNavFormation f = lead.nav == null ? null : lead.nav.formation;
+		if (f != null && slotIndex >= 1 && slotIndex <= f.count) return f.slot(slotIndex);
+		TacV s = ShipFleet.slot(tv(lead.pos), lead.heading, slotIndex);
+		freeSlot.index = slotIndex;
+		freeSlot.x = s.x;
+		freeSlot.z = s.z;
+		freeSlot.heading = lead.heading;
+		freeSlot.speed = Math.max(0, lead.speed);
+		return freeSlot;
+	}
+
+	/** As flagship on a route: the escorts' stations along it (ShipNavFormation), from their positions this tick. */
+	private void leadFleet(ShipNavMap map) {
+		int n = Math.min(5, wings.size());
+		double[] xs = new double[n], zs = new double[n];
+		double er = 0;
+		for (int i = 0; i < n; i++) {
+			ShipPilot w = wings.get(i);
+			xs[i] = w.pos == null ? pos.x : w.pos.x;
+			zs[i] = w.pos == null ? pos.z : w.pos.z;
+			er = Math.max(er, w.nav == null ? 20 : w.nav.hull.radius);
+		}
+		nav.lead(n, er, speed, xs, zs, map, ShipNav.BUDGET);
+	}
+
 	/** The ShipPicture of this tick (seconds, the ShipPlanner frame). */
-	private void fill(long now, double radius) {
+	private void fill(long now, double radius, ShipNavSlot slot) {
 		pic.t = now / 20.0;
 		pic.pos = tv(pos);
 		pic.heading = heading;
@@ -157,8 +204,8 @@ public final class ShipPilot {
 		pic.asm = asm;
 		pic.sam = sam;
 		pic.followers = followers;
-		pic.wing = lead != null && lead.pos != null && !Double.isNaN(lead.heading);
-		pic.slot = pic.wing ? ShipFleet.slot(tv(lead.pos), lead.heading, slotIndex) : TacV.ZERO;
+		pic.wing = slot != null;
+		pic.slot = slot == null ? TacV.ZERO : new TacV(slot.x, pos.y, slot.z);
 	}
 
 	private void fire(ServerLevel l, Object ship, long now, Vec3 v) {
