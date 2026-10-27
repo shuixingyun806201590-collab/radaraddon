@@ -85,6 +85,13 @@ public final class BoardingLadderGeometry {
         return new double[]{x + a * cs + c * sn, y + b, z - a * sn + c * cs};
     }
 
+    /** Cells 0-18 (cart and the entrance tread on it): a click there grabs or folds the ladder, not a height step. */
+    public static final int GRIP_CELLS = 15 + 4;
+    /** Ticks a player's further clicks on the same ladder are ignored (the use key repeats every 4 ticks while held). */
+    public static final int CLICK_GAP = 8;
+
+    public static boolean grip(int cell) { return cell >= 0 && cell < GRIP_CELLS; }
+
     /** The next height a plain click asks for: up by half a block, back to the bottom after the top. */
     public static double nextStep(double target) {
         double next = Math.floor(target * 2 + 1e-6) / 2 + .5;

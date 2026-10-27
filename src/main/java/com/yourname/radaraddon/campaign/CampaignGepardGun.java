@@ -68,7 +68,7 @@ public final class CampaignGepardGun {
      * Hold fire while a campaign-side hull is near the line of fire (past the muzzle, short of the aim plus the
      * proximity-fuze reach): the flak would burst on it and AP rounds go on past a miss.
      */
-    static boolean friendlyInLine(ServerLevel l, Vec3 muzzle, Vec3 aim, long target) {
+    public static boolean friendlyInLine(ServerLevel l, Vec3 muzzle, Vec3 aim, long target) {
         Vec3 d = aim.subtract(muzzle);
         double len = d.length();
         if (len < 1.0e-3) return false;
@@ -88,7 +88,7 @@ public final class CampaignGepardGun {
     static final double LINE_CLEAR = 10.0, LINE_PAST = 60.0;
 
     /** Muzzle flash, smoke and the shot sound (this mod's assets). */
-    static void effects(ServerLevel l, Vec3 m, Vec3 dir) {
+    public static void effects(ServerLevel l, Vec3 m, Vec3 dir) {
         var fire = MianbaosModernwarfareModParticleTypes.MORTARFIRE.get();
         var spark = MianbaosModernwarfareModParticleTypes.SPARK.get();
         var smoke = MianbaosModernwarfareModParticleTypes.AUTOCANNONTRAILSMOKE.get();

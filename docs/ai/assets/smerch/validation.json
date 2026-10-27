@@ -1,0 +1,49 @@
+{
+  "model": "smerch",
+  "cubes": 498,
+  "groups": 54,
+  "tubes": 12,
+  "wheels": 8,
+  "texture": [
+    512,
+    512
+  ],
+  "opaque_palette": 21,
+  "texels_per_block": 16,
+  "maximum_uv_rounding_pixels": 0.48083,
+  "maximum_actuator_endpoint_gap_blocks": 8.42e-05,
+  "carrier_static_during_launcher_animation": true,
+  "animations": [
+    "deploy",
+    "stow",
+    "aim",
+    "showcase",
+    "wheel_roll",
+    "steering",
+    "remove_transport_covers"
+  ],
+  "exported_files_reloaded": true,
+  "blockbench_gui_tested": false,
+  "minecraft_tested": false,
+  "bounds_blocks": [
+    [
+      -1.75,
+      0.0,
+      -6.1
+    ],
+    [
+      1.92,
+      4.52,
+      6.23
+    ]
+  ],
+  "launch_animation": {
+    "projectiles": 12,
+    "independent_fire_clips": 12,
+    "salvo_rounds": 12,
+    "carrier_static": true,
+    "other_projectiles_static_in_single_fire": true,
+    "preview_effects": "Crossed pixel cards; replace with runtime particles",
+    "trajectory": "Display translation only; no ballistic or damage simulation"
+  }
+}

@@ -29,6 +29,7 @@ public final class LineChargeLineNbt {
         n.putLongArray("hit",hit);
         long[] ships=new long[l.hitShips.size()];i=0;for(long s:l.hitShips)ships[i++]=s;
         n.putLongArray("hitShips",ships);
+        n.putLong("launcher",l.launcher);n.putLong("fade",l.fadeTick);   // UR77-2, optional
         return n;
     }
 
@@ -55,6 +56,7 @@ public final class LineChargeLineNbt {
         long[] hit=n.getLongArray("hit");
         for(int i=0;i+1<hit.length;i+=2)l.hitEntities.add(new UUID(hit[i],hit[i+1]));
         for(long s:n.getLongArray("hitShips"))l.hitShips.add(s);
+        l.launcher=n.contains("launcher")?n.getLong("launcher"):Long.MIN_VALUE;l.fadeTick=n.getLong("fade");
         l.dirty=true;
         return l;
     }

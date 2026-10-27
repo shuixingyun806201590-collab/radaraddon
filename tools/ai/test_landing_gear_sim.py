@@ -30,6 +30,7 @@ public class GearSimProbe {
  static final double DT = 1.0 / 60.0;
  static final double GROUND = 63.0;
  static boolean FLAT_MAINS = false;
+ static int HEAVY = 0;  // 1 = 串列双轮主起落架（苏-34 式），2 = 4 个侧边多轮（C-17 式，两侧各 2 个）
  static double EXT = 0;  // 新建飞机的前/主支柱加长（m）
  static double TRACK_HALF = 2.0;  // 主轮半轮距（m）：长支柱重心高，要配宽轮距
 
@@ -75,7 +76,15 @@ public class GearSimProbe {
   this.mass = mass;
   ix = mass / 12 * (2 * 2 + 16 * 16); iy = mass / 12 * (0.4 * 14 * 14 + 16 * 16); iz = mass / 12 * (0.4 * 14 * 14 + 2 * 2);
   comShip = new WheelVec(0.5, 65.0, 0.5 + comShift); // 车头 = −Z
-  if (tricycle && FLAT_MAINS) {
+  if (tricycle && HEAVY == 1) {
+   kinds = new WheelKind[]{ WheelKind.NOSE_GEAR, WheelKind.TANDEM_GEAR, WheelKind.TANDEM_GEAR };
+   anchors = new WheelVec[]{ new WheelVec(0.5, 64.5, 0.5 - 6), new WheelVec(0.5 - TRACK_HALF, 64.5, 1.5), new WheelVec(0.5 + TRACK_HALF, 64.5, 1.5) };
+  } else if (tricycle && HEAVY == 2) {
+   // 侧边整流罩在机身外（x −2.5 / 3.5），每侧前后两个（各占 3 格长：z 0.5 与 3.5）；挂点在方块下 1/4
+   kinds = new WheelKind[]{ WheelKind.NOSE_GEAR, WheelKind.POD_GEAR, WheelKind.POD_GEAR, WheelKind.POD_GEAR, WheelKind.POD_GEAR };
+   anchors = new WheelVec[]{ new WheelVec(0.5, 64.5, 0.5 - 6), new WheelVec(-2.5, 64.25, 0.5), new WheelVec(3.5, 64.25, 0.5),
+     new WheelVec(-2.5, 64.25, 3.5), new WheelVec(3.5, 64.25, 3.5) };
+  } else if (tricycle && FLAT_MAINS) {
    // 半砖平收主轮装在薄翼（下半砖）下：挂点在半砖中心 y 64.25
    kinds = new WheelKind[]{ WheelKind.NOSE_GEAR, WheelKind.FLAT_GEAR, WheelKind.FLAT_GEAR };
    anchors = new WheelVec[]{ new WheelVec(0.5, 64.5, 0.5 - 6), new WheelVec(-1.5, 64.25, 1.5), new WheelVec(2.5, 64.25, 1.5) };
@@ -91,6 +100,7 @@ public class GearSimProbe {
   for (int k = -8; k <= 8; k++) { double z = 0.5 + k; double y = 64.0 + Math.max(0, k - 3) * 0.25; pts.add(new WheelVec(-0.5, y, z)); pts.add(new WheelVec(1.5, y, z)); }
   pts.add(new WheelVec(0.5 - 7, 64.5, 1.0)); pts.add(new WheelVec(0.5 + 7, 64.5, 1.0));
   hullPts = pts.toArray(new WheelVec[0]);
+  for (int i = 0; i < anchors.length; i++) anchors[i] = anchors[i].addScaled(new WheelVec(0, 0, -1), kinds[i].anchorFwd);  // 挂点前移（串列）
   specs = new WheelSpec[anchors.length];
   seq = new GearSequencer[anchors.length];
   for (int i = 0; i < seq.length; i++) seq[i] = GearSequencer.deployed(kinds[i].retractable);
@@ -585,6 +595,58 @@ public class GearSimProbe {
    out("extstow", "redeploy", tFull);
   }
   EXT = 0; TRACK_HALF = 2.0;
+  // M 重型：苏-34 式（40 t，串列双轮主起落架）与 C-17 式（120 t，4 个侧边多轮）
+  for (int h = 1; h <= 2; h++) {
+   HEAVY = h;
+   double m = h == 1 ? 40000 : 120000;
+   String tg = h == 1 ? "su34" : "c17";
+   {
+    GearSimProbe p = new GearSimProbe(m, true, 0);
+    p.placeAbove(0.2); p.refresh(); p.brake = 1;
+    p.run(3.0); p.measure = true; double vmax = 0;
+    for (int i = 0; i < 120; i++) { p.tick(); vmax = Math.max(vmax, p.vel.length() + p.omega.length()); }
+    double[] sl = p.solver.staticLoads();
+    out(tg + "rest", "noseShare", sl[0] / (m * WheelTuning.G));
+    double sag = 0;
+    for (int i = 1; i < p.kinds.length; i++) sag = Math.max(sag, p.last.compression()[i] / p.kinds[i].travel);
+    out(tg + "rest", "sagMain", sag);
+    out(tg + "rest", "pitch", p.rollPitchDeg()[1]);
+    out(tg + "rest", "motion", vmax);
+    p.common(tg + "rest");
+   }
+   for (double sink : new double[]{3.0, 4.5}) {
+    GearSimProbe p = landing(m, sink, h == 1 ? 70 : 60, 0, 0, true, false);
+    p.run(6.0);
+    p.common(tg + "land" + (int) Math.round(sink * 10));
+   }
+   {
+    GearSimProbe p = landing(m, 2.0, 60, 0, 0, true, false);
+    p.run(1.0);
+    WheelVec start = p.pos; double tt = 0;
+    p.brake = 1; p.liftAtRef = 0.3; p.minPitch = 99; p.maxPitch = -99; p.nosePeak = 0;
+    while (p.speed() > 0.3 && tt < 60) { p.tick(); tt += DT; }
+    out(tg + "brake", "dist", p.pos.sub(start).length());
+    out(tg + "brake", "lateral", Math.abs(p.pos.x));
+    p.common(tg + "brake");
+   }
+   {
+    GearSimProbe p = landing(m, 2.0, 60, 8.0, 0.04, true, false);
+    p.run(8.0);
+    out(tg + "xwind", "yawEnd", Math.abs(p.yawDeg() - p.trackDeg()));
+    p.common(tg + "xwind");
+   }
+   {
+    GearSimProbe p = landing(m, 1.5, 60, 0, 0, true, false);
+    p.seqActive = true; p.retractCmd = false;
+    for (int i = 0; i < p.seq.length; i++) p.seq[i].set(0.5, 1.0);
+    p.run(8.0);
+    double ge = 1;
+    for (int i = 0; i < p.seq.length; i++) ge = Math.min(ge, p.seq[i].gear());
+    out(tg + "mid", "gearEnd", ge);
+    p.common(tg + "mid");
+   }
+  }
+  HEAVY = 0;
   // J 时序/汇总单元
   {
    GearSequencer g = new GearSequencer();
@@ -721,6 +783,44 @@ GATES = [
     ("flatjack", "rise", "range", (2.85, 3.1), "半砖平收停在地上加长 3 格：平稳升高约 3 m"),
     ("flatjack", "upMax", "<=", 0.6, "半砖平收顶起速度 ≤0.6 m/s（不弹）"),
     ("flatjack", "lift", "<=", 0, "半砖平收顶起时轮子不离地"),
+    ("su34rest", "noseShare", "range", (0.06, 0.25), "苏-34 式：前轮分载 6%–25%"),
+    ("c17rest", "noseShare", "range", (0.04, 0.25), "C-17 式：前轮分载 4%–25%（4 个侧边多轮分担）"),
+    ("su34rest", "sagMain", "range", (0.22, 0.38), "苏-34 式：串列主轮静载压缩 22%–38%（自动标定）"),
+    ("c17rest", "sagMain", "range", (0.22, 0.40), "C-17 式：侧边多轮静载压缩 22%–40%（4 个超静定，最重那个）"),
+    ("su34rest", "pitch", "range", (-1.5, 1.5), "苏-34 式：停机俯仰 ≤1.5°"),
+    ("c17rest", "pitch", "range", (-1.5, 1.5), "C-17 式：停机俯仰 ≤1.5°（挂点下 1/4，轮底与前轮同高）"),
+    ("su34rest", "motion", "<=", 0.02, "苏-34 式：刹车停机不抖不溜"),
+    ("c17rest", "motion", "<=", 0.02, "C-17 式：刹车停机不抖不溜"),
+    ("su34rest", "pen", "<=", 0.0, "苏-34 式：停机不擦地"),
+    ("c17rest", "pen", "<=", 0.0, "C-17 式：停机不擦地"),
+    ("su34land", "pen", "<=", 0.0, "苏-34 式：3.0 / 4.5 m/s 着陆不擦地"),
+    ("c17land", "pen", "<=", 0.0, "C-17 式：3.0 / 4.5 m/s 着陆不擦地"),
+    ("su34land", "mainLift", "<=", 0, "苏-34 式：着陆主轮不弹起"),
+    ("c17land", "mainLift", "<=", 0, "C-17 式：着陆主轮不弹起"),
+    ("su34land", "upVel", "<=", 0.5, "苏-34 式：接地后上抛 ≤0.5 m/s"),
+    ("c17land", "upVel", "<=", 0.5, "C-17 式：接地后上抛 ≤0.5 m/s"),
+    ("su34land", "strut", "<=", 0.9, "苏-34 式：减震不顶死"),
+    ("c17land", "strut", "<=", 0.9, "C-17 式：减震不顶死"),
+    ("su34land45", "gearG", "<=", 3.4, "苏-34 式：4.5 m/s 峰值 ≤3.4 倍机重"),
+    ("c17land45", "gearG", "<=", 3.4, "C-17 式：4.5 m/s 峰值 ≤3.4 倍机重"),
+    ("su34brake", "dist", "<=", 300.0, "苏-34 式：60 m/s 满刹 ≤300 m（平均减速 ≥0.6 g，同 20 t 基准）"),
+    ("c17brake", "dist", "<=", 300.0, "C-17 式：60 m/s 满刹 ≤300 m（平均减速 ≥0.6 g，同 20 t 基准）"),
+    ("su34brake", "mainLift", "<=", 0, "苏-34 式：刹车主轮不离地"),
+    ("c17brake", "mainLift", "<=", 0, "C-17 式：刹车主轮不离地"),
+    ("su34brake", "pitchMin", ">=", -3.0, "苏-34 式：刹车点头 ≤3°"),
+    ("c17brake", "pitchMin", ">=", -3.0, "C-17 式：刹车点头 ≤3°"),
+    ("su34brake", "lateral", "<=", 0.3, "苏-34 式：刹车不跑偏"),
+    ("c17brake", "lateral", "<=", 0.3, "C-17 式：刹车不跑偏"),
+    ("su34xwind", "roll", "<=", 5.0, "苏-34 式：偏航 8° 侧风着陆侧倾 ≤5°"),
+    ("c17xwind", "roll", "<=", 5.0, "C-17 式：偏航 8° 侧风着陆侧倾 ≤5°"),
+    ("su34xwind", "mainLift", "<=", 0, "苏-34 式：侧风着陆主轮不离地"),
+    ("c17xwind", "mainLift", "<=", 0, "C-17 式：侧风着陆主轮不离地"),
+    ("su34xwind", "yawEnd", "<=", 2.0, "苏-34 式：侧风着陆后机头对准运动方向"),
+    ("c17xwind", "yawEnd", "<=", 2.0, "C-17 式：侧风着陆后机头对准运动方向"),
+    ("su34mid", "gearEnd", ">=", 1.0, "苏-34 式：收放途中触地继续放下到锁定"),
+    ("c17mid", "gearEnd", ">=", 1.0, "C-17 式：升降途中触地继续放下到锁定"),
+    ("su34mid", "upVel", "<=", 0.8, "苏-34 式：中途触地不弹射"),
+    ("c17mid", "upVel", "<=", 0.8, "C-17 式：中途触地不弹射"),
     ("seq", "upTime", "range", (4.1, 4.4), "收起全程 = 开门 0.6 + 收 3.0 + 关门 0.6 s"),
     ("seq", "doorMax", ">=", 1.0, "收放时舱门全开"),
     ("seq", "doorFirst", "<=", 0.0, "先开门再动支柱"),

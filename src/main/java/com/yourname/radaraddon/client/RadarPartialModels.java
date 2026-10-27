@@ -16,6 +16,28 @@ public final class RadarPartialModels {
 
     public static final PartialModel NAVAL_SCREW_LOCK = new PartialModel(NAVAL_SCREW_LOCK_RL);
 
+    /** EM-1：弹射器梭车（甲板槽里露出的牵引头），由 art/emals/build.py 生成。 */
+    public static final ResourceLocation EMALS_SHUTTLE_RL =
+            new ResourceLocation("radaraddon", "block/emals_shuttle");
+
+    public static final PartialModel EMALS_SHUTTLE = new PartialModel(EMALS_SHUTTLE_RL);
+
+    /** AG-1：尾钩钩臂（1 m 一段，臂长几米画几段）与钩头，由 art/arrest/build.py 生成。 */
+    public static final ResourceLocation TAILHOOK_ROOT_RL =
+            new ResourceLocation("radaraddon", "block/tailhook_root");
+
+    public static final PartialModel TAILHOOK_ROOT = new PartialModel(TAILHOOK_ROOT_RL);
+
+    public static final ResourceLocation TAILHOOK_ARM_RL =
+            new ResourceLocation("radaraddon", "block/tailhook_arm");
+
+    public static final PartialModel TAILHOOK_ARM = new PartialModel(TAILHOOK_ARM_RL);
+
+    public static final ResourceLocation TAILHOOK_HEAD_RL =
+            new ResourceLocation("radaraddon", "block/tailhook_head");
+
+    public static final PartialModel TAILHOOK_HEAD = new PartialModel(TAILHOOK_HEAD_RL);
+
     private RadarPartialModels() {}
 
     public static void ensure() {

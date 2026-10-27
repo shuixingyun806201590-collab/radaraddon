@@ -41,18 +41,23 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 		posY(model, "piston", p.pistonPosY);
 		rotY(model, "steer", p.steerRotY);
 		rotY(model, "collar", p.steerRotY);
-		rotX(model, "wheel", p.wheelRotX);
-		rotX(model, "wheel_l", p.wheelRotX);
-		rotX(model, "wheel_r", p.wheelRotX);
+		rotX(model, "bogie", p.bogieRotX);
+		for (String w : WHEEL_BONES) rotX(model, w, p.wheelRotX);
 		rotX(model, "link_upper", p.linkUpperRotX);
 		rotX(model, "link_lower", p.linkLowerRotX);
 		rotX(model, "actuator", p.actuatorRotX);
 		posY(model, "actuator_rod", p.actuatorRodPosY);
 		door(model, "door_l", p.doorAngle);
 		door(model, "door_r", p.doorAngle);
+		// EM-1：只有前起落架有这根骨骼；放下角按机体相对甲板俯仰修正（R2：挂头一直坐在梭车推块前、甲板上方）
+		double bar = be.renderLaunchBar(partialTick);
+		rotX(model, "launch_bar", LandingGearPose.launchBarRotX(bar, bar > 0 ? be.renderBarPitch() : 0.0));
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
 				packedLight, packedOverlay, red, green, blue, alpha);
 	}
+
+	/** 机轮骨骼（前/主/尾/半砖用 wheel / wheel_l / wheel_r；串列、侧边多轮用 wheel_1..6）。 */
+	private static final String[] WHEEL_BONES = {"wheel", "wheel_l", "wheel_r", "wheel_1", "wheel_2", "wheel_3", "wheel_4", "wheel_5", "wheel_6"};
 
 	private static void rotX(BakedGeoModel model, String name, double rad) {
 		model.getBone(name).ifPresent(bone -> {

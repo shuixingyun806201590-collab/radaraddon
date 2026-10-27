@@ -2,8 +2,8 @@
  "errors": [],
  "models": {
   "nose": {
-   "bones": 16,
-   "cubes": 64
+   "bones": 17,
+   "cubes": 70
   },
   "main": {
    "bones": 14,
@@ -16,6 +16,14 @@
   "flat": {
    "bones": 15,
    "cubes": 57
+  },
+  "tandem": {
+   "bones": 13,
+   "cubes": 69
+  },
+  "pod": {
+   "bones": 11,
+   "cubes": 90
   }
  },
  "texture": {

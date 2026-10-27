@@ -55,11 +55,19 @@ public final class LineChargeServer {
         }
         if(Math.hypot(dir.x,dir.z)<.3)return false; // launcher tipped too far to lay a rope along the ground
         LineChargeLine line=LineChargeLine.create(UUID.randomUUID(),level.dimension().location().toString(),level.getGameTime(),exit.x,exit.y,exit.z,dir.x,dir.z,Math.floor(base.y+1e-6));
-        line.launchShip=shipId;line.owner=owner;
+        line.launchShip=shipId;line.owner=owner;line.launcher=back.asLong();
         if(!LineChargeSavedData.get(level).add(line))return false;
         RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,"[line-charge] fired %s at %.1f %.1f %.1f dir %.2f %.2f ship=%d",
             line.id,line.ox,line.oy,line.oz,line.dx,line.dz,shipId));
         return true;
+    }
+
+    /** A launcher's root cell went away: its ropes are disarmed or fade out (LineChargeRun.orphan). */
+    public static void launcherRemoved(ServerLevel level,BlockPos back){
+        if(!VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
+        LineChargeSavedData data=LineChargeSavedData.get(level);
+        long key=back.asLong(),now=level.getGameTime();
+        for(LineChargeLine line:data.all())if(line.launcher==key){LineChargeRun.orphan(line,now);data.setDirty();}
     }
 
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event){

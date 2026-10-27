@@ -17,7 +17,9 @@ public enum GaMode {
 	LOFT("抛投拉起"),
 	UTURN("U 形转弯"),
 	/** Nuke loadout (GA-7): the over-the-shoulder loop over the target, the bomb let go past the vertical. */
-	TOSS("过肩抛投");
+	TOSS("过肩抛投"),
+	/** Formation (GF-1, GaFlight): a wingman holding its slot on the lead (or flying back to it). */
+	FORM("编队跟随");
 
 	public final String label;
 

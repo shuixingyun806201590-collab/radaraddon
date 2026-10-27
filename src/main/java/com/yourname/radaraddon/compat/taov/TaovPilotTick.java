@@ -28,7 +28,10 @@ public final class TaovPilotTick {
 		String world = TaovAirFlightBridge.worldKey(l);
 		for (TaovPilotLease lease : TaovPilotAuthority.expired(world, now)) {
 			Object ship = VS2ReflectionHelper.getLoadedShipById(l, lease.shipId);
-			if (ship != null) TaovAirFlightBridge.restoreExpired(l, ship, lease);
+			if (ship == null) continue;
+			// SH-1: a warship's helm goes back to its naval navigator, an aircraft's flight to ai_air
+			if (lease.owner == TaovPilotOwner.SHIP) TaovHelmBridge.restoreExpired(l, ship, lease);
+			else TaovAirFlightBridge.restoreExpired(l, ship, lease);
 		}
 		if (now % GONE_EVERY != 0) return;
 		for (TaovPilotLease lease : TaovPilotAuthority.leases(world)) {

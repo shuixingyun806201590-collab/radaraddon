@@ -104,6 +104,12 @@ class Builder:
   for dx in [-.07,.07]:self.box([x+dx,r+.035,0],[.045,.15,.07],style,'fittings')
   self.box([x,r+.105,0],[.185,.045,.07],style,'fittings')
  def save(self,spec):
+  # Finished MC albedo atlases retain the existing pixel coordinates and gutters.
+  # Apply before importing the rack so its original texture stays untouched.
+  override=ROOT/'textures'/f'{self.name}.png'
+  if self.name in ('fab3000','fab9000') and override.exists():
+   self.image=Image.open(override).convert('RGBA')
+   assert self.image.size==(512,512)
   # Preserve original faces for separated body/rack/loaded exports; exporter merges in-place.
   body=copy.deepcopy(self.parts)
   report=self.publish(self.name,spec,body)

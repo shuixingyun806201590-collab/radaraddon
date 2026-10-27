@@ -12,6 +12,8 @@
 - 升降时站在上面的人：按格的位移 `move(MoverType.SHULKER, d)`，双端都做（同潜影贝盖子）。
 - **飞行踢出**：`noBlocksAround` 只看方块，站在离地实体上 4 s 会被未开 allow-flight 的专用服踢。站立时清零 `ServerGamePacketListenerImpl.aboveGroundTickCount`（SRG `f_9737_`，`ObfuscationReflectionHelper`）。
 
+- **交互分区**（BL-2）：按住使用键每 4 tick 重发一次实体交互 → 切换类操作要按玩家去抖（8 tick）。多部件实体推着走时，玩家视线先碰到离自己最近的部件，"松手"不能只认某一种部件：推行者点任意部件都松手。
+
 ## 无效/不选
 - 方块平台：挡 VS 飞机；VS 小船：与飞机互撞、改高度要重组。
 

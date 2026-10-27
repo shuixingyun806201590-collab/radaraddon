@@ -596,6 +596,35 @@ public final class HudRadarScope {
             if (gear != com.yourname.radaraddon.vehicle.wheel.LandingGearClientIndex.NONE && L.x + L.w - 50 >= bx) {
                 addBtn(g, font, L, L.x + L.w - 50, by, 22, named ? HudGearClient.label(gear) : "", "GEAR",
                         gear == com.yourname.radaraddon.vehicle.wheel.LandingGearClientIndex.DOWN, mx, my, alpha);
+                if (L.x + L.w - 74 >= bx) {  // 刹车钮：亮 = 刹车中 / PRK = 停机刹车；点一下切换停机刹车
+                    addBtn(g, font, L, L.x + L.w - 74, by, 22, named ? HudGearClient.brakeLabel() : "", "BRAKE",
+                            HudGearClient.brakeOn(), mx, my, alpha);
+                }
+            }
+            // AG-1：尾钩钮（本机有尾钩才画；刹车钮左边，放不下就不画，按键 - 照样能用）：亮 = 放下；TRAP = 钩住；BOLT 闪 = 没钩上
+            com.yourname.radaraddon.vehicle.arrest.TailhookBlockEntity hook = HudGearClient.tailhookOf(radarPos);
+            if (hook != null && L.x + L.w - 98 >= bx) {
+                addBtn(g, font, L, L.x + L.w - 98, by, 22, named ? HudGearClient.tailhookLabel(hook) : "", "HOOK",
+                        hook.lowered() || hook.engaged(), mx, my, alpha);
+            }
+            // EM-1：本机前轮在弹射器挂钩区里 / 已挂上时，按钮行上方多一行弹射器操作（右对齐）：
+            // HOOK（挂钩）/ ALGN（对正、弹射杆落座中）/ LNCH（弹射）主钮 = 按键 \，V60 末速换档，UNH 脱钩
+            int[] cat = HudGearClient.catapultState(radarPos);
+            if (cat[0] != com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase.CAT_NONE) {
+                int catY = by - 16;
+                int catX = L.x + L.w - 26;
+                boolean hooked = cat[0] == com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase.CAT_HOOKED
+                        || cat[0] == com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase.CAT_ALIGN;
+                if (hooked) {
+                    addBtn(g, font, L, catX, catY, 22, named ? "UNH" : "", "CAT_UNH", false, mx, my, alpha);
+                    catX -= 32;
+                } else {
+                    catX -= 6;
+                }
+                addBtn(g, font, L, catX, catY, 28, named ? "V" + cat[1] : "", "CAT_SPD", false, mx, my, alpha);
+                catX -= 32;
+                addBtn(g, font, L, catX, catY, 30, named ? HudGearClient.catapultLabel(cat[0]) : "", "CAT",
+                        cat[0] >= com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase.CAT_HOOKED, mx, my, alpha);
             }
             by = L.y + L.h - 18;
             bx = L.x + 4;
@@ -723,6 +752,26 @@ public final class HudRadarScope {
             }
             if ("GEAR".equals(h.id())) {
                 HudGearClient.toggle(radarPos);
+                return true;
+            }
+            if ("BRAKE".equals(h.id())) {
+                HudGearClient.togglePark(radarPos);
+                return true;
+            }
+            if ("CAT".equals(h.id())) {
+                HudGearClient.catapult(radarPos);
+                return true;
+            }
+            if ("HOOK".equals(h.id())) {
+                HudGearClient.tailhook(radarPos);
+                return true;
+            }
+            if ("CAT_SPD".equals(h.id())) {
+                HudGearClient.catapultSpeed(radarPos);
+                return true;
+            }
+            if ("CAT_UNH".equals(h.id())) {
+                HudGearClient.catapultUnhook(radarPos);
                 return true;
             }
             if ("HEAD_AIM".equals(h.id())) {

@@ -26,7 +26,8 @@ import java.util.Set;
  * and never taken again ({@code SPENT}); {@link #nukeAt} gives one a fixed strike point (a campaign node's centre).
  * Campaign hulls (CZ-1): never taken by the scan; {@link #adopt} takes one for CampaignAiPilots (the stronghold's new attack types and the
  * nuke mission's bomber), {@link #disown} hands it back; an adopted nuke ship that has let go is handed back, not removed (the campaign
- * removes its own hulls). Top-level class.
+ * removes its own hulls). Formations (GF-1): {@link #flights} sorts the pilots into flights (GaFlightBook) and gives each its GaWing.
+ * Top-level class.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class GaDriver {
@@ -37,6 +38,9 @@ public final class GaDriver {
 	private static final Set<Long> SPENT = new HashSet<>();
 	/** Campaign hulls taken by {@link #adopt}: the scan leaves them alone, CampaignAiPilots hands them back. */
 	private static final Set<Long> ADOPTED = new HashSet<>();
+	/** Formations (GF-1), one book per world; re-sorted every FLIGHT_EVERY ticks, the wing states every tick. */
+	private static final Map<String, GaFlightBook> BOOKS = new HashMap<>();
+	static final long FLIGHT_EVERY = 20;
 
 	private GaDriver() {
 	}
@@ -48,6 +52,7 @@ public final class GaDriver {
 		if (!GaRoster.anyWanted() && PILOTS.isEmpty()) return;
 		String world = TaovAirFlightBridge.worldKey(l);
 		if (l.getGameTime() % SCAN == 0) enrol(l, world);
+		flights(l, world);
 		for (Iterator<Map.Entry<Long, GaPilot>> it = PILOTS.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<Long, GaPilot> row = it.next();
 			long sid = row.getKey();
@@ -80,6 +85,78 @@ public final class GaDriver {
 				RadarAddonMod.LOGGER.info("Ground-attack AI: nuke run done, ship {} removed", sid);
 			}
 		}
+	}
+
+	/**
+	 * Formations (GF-1, user 10-27 "ai机会主动寻找当前控制区里面附近1500格内为大类的飞机组成攻击编队"): every FLIGHT_EVERY ticks the world's
+	 * book is updated over its pilots (family by loadout, zone = the campaign stronghold a hull flies for, else this world; free = not mid-pass);
+	 * every tick each pilot gets its GaWing: a lead holds (GaPicture.hold) until its wingmen are in their slots (GaFlight.inSlot, then
+	 * GaFlightBook.markReady) or GaFlight.ASSEMBLE_MAX s have passed, its assembly clock restarting while it is in a run; a wingman gets its
+	 * lead's position, velocity, run state, dive bearing, pass count and target. Positions are each pilot's last picture (one tick old).
+	 */
+	static void flights(ServerLevel l, String world) {
+		GaFlightBook book = BOOKS.get(world);
+		if (book == null) BOOKS.put(world, book = new GaFlightBook());
+		double t = l.getGameTime() / 20.0;
+		if (l.getGameTime() % FLIGHT_EVERY == 0) {
+			java.util.List<GaFlightMember> now = new java.util.ArrayList<>();
+			for (Map.Entry<Long, GaPilot> row : PILOTS.entrySet()) {
+				GaPilot p = row.getValue();
+				if (!world.equals(WORLD.get(row.getKey())) || p.last == null || p.fixed != null) continue;
+				String zone = CampaignAiPilots.zone(row.getKey());
+				now.add(new GaFlightMember(row.getKey(), GaFlight.family(p.loadout), zone == null ? "free" : zone, p.last.pos, !GaFlight.busy(p.memory.phase)));
+			}
+			book.update(t, now);
+		}
+		for (Map.Entry<Long, GaPilot> row : PILOTS.entrySet()) {
+			if (!world.equals(WORLD.get(row.getKey()))) continue;
+			GaPilot p = row.getValue();
+			GaWing w = p.flight;
+			long lead = book.leadOf(row.getKey());
+			GaPilot lp = lead == 0 ? null : PILOTS.get(lead);
+			w.family = GaFlight.family(p.loadout);
+			if (lp == null || lp.last == null || p.last == null) {
+				w.role = GaWing.SOLO;
+				w.rank = 0;
+				w.size = 1;
+				w.hold = false;
+				w.leadRun = false;
+				w.inRun = false;
+				p.leadTarget = null;
+				continue;
+			}
+			java.util.List<Long> members = book.members(lead);
+			w.size = members.size();
+			w.rank = book.rankOf(row.getKey());
+			if (lead == row.getKey()) {
+				w.role = GaWing.LEAD;
+				p.leadTarget = null;
+				boolean running = GaFlight.inRun(p.memory.phase);
+				if (running) book.assembled(lead, t);
+				TacV axis = GaFlight.axis(p.last.pos, p.last.vel, p.target != null, p.target == null ? TacV.ZERO : TacSense.v(p.target.pos));
+				boolean formed = true;
+				for (long id : members) {
+					GaPilot o = PILOTS.get(id);
+					if (id == lead || o == null) continue;
+					if (o.last == null || o.flight.inRun || !GaFlight.inSlot(o.last.pos, p.last.pos, axis, book.rankOf(id), w.family)) formed = false;
+				}
+				if (formed && !running) book.markReady(lead);
+				w.hold = w.size > 1 && !running && !book.ready(lead) && t - book.assembleSince(lead) < GaFlight.ASSEMBLE_MAX;
+			} else {
+				w.role = GaWing.WING;
+				w.lpos = lp.last.pos;
+				w.lvel = lp.last.vel;
+				w.leadRun = GaFlight.inRun(lp.memory.phase);
+				w.runBearing = lp.memory.diveBearing;
+				w.leadPass = lp.memory.passes;
+				p.leadTarget = lp.target;
+			}
+		}
+	}
+
+	/** The formation book of a world (commands), or null. */
+	static GaFlightBook book(String world) {
+		return BOOKS.get(world);
 	}
 
 	/**
@@ -204,6 +281,7 @@ public final class GaDriver {
 		WORLD.clear();
 		SPENT.clear();
 		ADOPTED.clear();
+		BOOKS.clear();
 		GaRoster.reset();
 	}
 }

@@ -27,4 +27,27 @@ public final class HudGearLever {
 				: ind.weightOnWheels() ? "radaraddon.gear.hud_wow" : "radaraddon.gear.hud_up";
 		player.displayClientMessage(Component.translatable(key), true);
 	}
+
+	/** HUD 刹车：on = 按住（续期 1 s），off = 松开。不提示（按住时每 0.5 s 一包）。 */
+	public static void brake(ServerPlayer player, BlockEntity radar, boolean on) {
+		VsWheelInducer ind = inducer(radar);
+		if (ind != null && radar.getLevel() != null) ind.hudBrake(on, radar.getLevel().getGameTime());
+	}
+
+	/** HUD 停机刹车（双击刹车键 / 点 BRK 钮）：锁存满刹，再切一次解除。 */
+	public static void park(ServerPlayer player, BlockEntity radar) {
+		VsWheelInducer ind = inducer(radar);
+		if (player == null) return;
+		if (ind == null) {
+			player.displayClientMessage(Component.translatable("radaraddon.gear.hud_none"), true);
+			return;
+		}
+		player.displayClientMessage(Component.translatable(ind.toggleHudPark() ? "radaraddon.gear.park_on" : "radaraddon.gear.park_off"), true);
+	}
+
+	private static VsWheelInducer inducer(BlockEntity radar) {
+		if (radar == null || radar.getLevel() == null) return null;
+		VsWheelInducer ind = VsPhysics.wheelControllerIfPresent(VsPhysics.shipAt(radar.getLevel(), radar.getBlockPos()));
+		return ind != null && ind.wheelCount() > 0 ? ind : null;
+	}
 }
