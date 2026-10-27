@@ -81,15 +81,19 @@ public final class ObserverFeedServer {
         return out;
     }
 
-    /** The recorder's pose basis on the server: the bounds' centre and the unit steps along the local axes, in the world. */
+    /**
+     * The recorder's pose basis on the server: the bounds' centre and the unit steps along the local axes, in the world. A server ship
+     * has no render transform, so pointToWorld(..., true) is its physics shipToWorld matrix, one transform per point (the false path
+     * inverts worldPosToShipyard four times per point).
+     */
     static ObserverFeedShip ship(Object ship) {
         AABB b = VsPhysics.localBounds(ship);
         if (b == null) return null;
         Vec3 c = b.getCenter();
-        Vec3 p = VsPhysics.pointToWorld(ship, c, false);
-        Vec3 x = VsPhysics.pointToWorld(ship, c.add(1, 0, 0), false);
-        Vec3 y = VsPhysics.pointToWorld(ship, c.add(0, 1, 0), false);
-        Vec3 z = VsPhysics.pointToWorld(ship, c.add(0, 0, 1), false);
+        Vec3 p = VsPhysics.pointToWorld(ship, c, true);
+        Vec3 x = VsPhysics.pointToWorld(ship, c.add(1, 0, 0), true);
+        Vec3 y = VsPhysics.pointToWorld(ship, c.add(0, 1, 0), true);
+        Vec3 z = VsPhysics.pointToWorld(ship, c.add(0, 0, 1), true);
         if (p == null || x == null || y == null || z == null) return null;
         x = x.subtract(p);
         y = y.subtract(p);
