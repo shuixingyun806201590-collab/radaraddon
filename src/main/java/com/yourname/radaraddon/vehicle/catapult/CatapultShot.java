@@ -1,0 +1,242 @@
+package com.yourname.radaraddon.vehicle.catapult;
+
+import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
+import com.yourname.radaraddon.vehicle.wheel.WheelVec;
+
+/**
+ * 一条电磁弹射器的状态机 + 物理（纯 Java，顶层类，物理线程调用；离线仿真 {@code tools/ai/test_emals_sim.py} 用同一份）。
+ * <p>
+ * 轨道定义在<b>甲板船的船坞坐标</b>里（起点、方向、上），所以航母直航 / 转弯 / 纵摇时轨道跟着甲板走；
+ * 所有位置与速度按"相对甲板"算。力加在飞机的弹射杆挂点（前起落架轮轴附近），甲板船受等大反向的力（同一点）。
+ * <ol>
+ *   <li>READY：梭车在起点。前轮挂点在起点 {@link CatapultTuning#HOOK_RANGE} 内、离中线 {@link CatapultTuning#HOOK_LATERAL} 内、
+ *       相对速度 &lt; {@link CatapultTuning#HOOK_SPEED} → HOOKED。</li>
+ *   <li>HOOKED：牵制杆（弹簧阻尼）把挂点锁在挂上时的位置；横向导向保持中线；推力超过额定（1.5 倍机重）→ 提前脱开。</li>
+ *   <li>{@link #fire}：预检通过 → TENSION（推力斜升 {@link CatapultTuning#TENSION_SECONDS}）→ STROKE（牵制杆释放）。</li>
+ *   <li>STROKE：参考速度 v(s) = √(v0² + 2as)，F = m(a + kv(v参 − v相对)) 夹在 [0, F_max]——恒拖曳力，自动吃掉发动机推力和滚阻；
+ *       行程末端脱钩（RELEASE）；偏出 1 m / 前轮离甲板 0.15 s / 甲板快照丢失 → 中止。</li>
+ *   <li>RETRACT：梭车在制动段刹停后以 {@link CatapultTuning#RETRACT_SPEED} 回到起点 → READY。</li>
+ * </ol>
+ */
+public final class CatapultShot {
+	private final WheelVec startLocal, dirLocal, upLocal, rightLocal;
+	private final double stroke;
+	private CatapultPhase phase = CatapultPhase.READY;
+	private WheelVec hookShip;        // 飞机船体系挂点
+	private double mass;
+	private double holdS;            // 牵制杆锁定位置（沿轨道）
+	private double accel, vEnd;
+	private double t;                // 本阶段计时
+	private double airborne;
+	private double shuttleS, shuttleV;
+	private double errInt;          // 速度误差积分
+	private double holdLoad;        // HOOKED 时牵制杆载荷（N，负 = 向后拉住飞机）
+	private double thrustFF;        // 发令时牵制杆测得的前推（发动机推力 + 甲板坡度），作行程前馈
+	// 统计（本次弹射）
+	private double energyJ, peakForce, sumForce, sumTime, releaseSpeed = Double.NaN, lastS, lastV, lastLateral;
+	private double maxLateral;
+
+	/**
+	 * @param startLocal 轨道起点（甲板船坞坐标，甲板顶面高度）
+	 * @param dirLocal   弹射方向（甲板船坞坐标，单位）
+	 * @param upLocal    甲板"上"（甲板船坞坐标）
+	 * @param stroke     行程 m（轨道长度 − 制动段）
+	 */
+	public CatapultShot(WheelVec startLocal, WheelVec dirLocal, WheelVec upLocal, double stroke) {
+		this.startLocal = startLocal;
+		this.dirLocal = dirLocal.normalize(new WheelVec(0, 0, -1));
+		this.upLocal = upLocal.normalize(WheelVec.UP);
+		this.rightLocal = this.dirLocal.cross(this.upLocal).normalize(new WheelVec(1, 0, 0));
+		this.stroke = Math.max(1.0, stroke);
+	}
+
+	public CatapultPhase phase() { return phase; }
+	public double stroke() { return stroke; }
+	public double shuttleS() { return shuttleS; }
+	public double energyUsedJ() { return energyJ; }
+	public double peakForce() { return peakForce; }
+	public double meanForce() { return sumTime > 0 ? sumForce / sumTime : 0; }
+	public double releaseSpeed() { return releaseSpeed; }
+	public double lastS() { return lastS; }
+	public double lastSpeed() { return lastV; }
+	public double lastLateral() { return lastLateral; }
+	public double maxLateral() { return maxLateral; }
+	public WheelVec hookShip() { return hookShip; }
+
+	/** 挂点（甲板本地）离起点多远、离中线多远：给挂钩判定用。 */
+	public double alongOf(WheelVec hookLocal) { return hookLocal.sub(startLocal).dot(dirLocal); }
+	public double lateralOf(WheelVec hookLocal) { return hookLocal.sub(startLocal).dot(rightLocal); }
+
+	/** READY 时尝试挂钩；成功返回 true。 */
+	public boolean tryHook(WheelBodyState air, WheelBodyState deck, WheelVec hookShipPoint) {
+		if (phase != CatapultPhase.READY || air == null || deck == null || hookShipPoint == null) return false;
+		WheelVec hw = air.toWorld(hookShipPoint), hl = deck.toShip(hw);
+		double along = alongOf(hl), lat = lateralOf(hl);
+		double vrel = air.pointVelocity(hw).sub(deck.pointVelocity(hw)).length();
+		if (Math.abs(along) > CatapultTuning.HOOK_RANGE || Math.abs(lat) > CatapultTuning.HOOK_LATERAL
+				|| vrel > CatapultTuning.HOOK_SPEED) return false;
+		hookShip = hookShipPoint;
+		mass = air.mass();
+		holdS = along;
+		holdLoad = 0;
+		phase = CatapultPhase.HOOKED;
+		t = 0;
+		return true;
+	}
+
+	/** 脱钩但不弹射（滑走 / 取消）。 */
+	public void unhook() {
+		if (phase == CatapultPhase.HOOKED) phase = CatapultPhase.READY;
+	}
+
+	/**
+	 * 发令：HOOKED 且预检通过才进入 TENSION。返回预检结果（ok=false 时状态不变）。
+	 *
+	 * @param energyJ 当前可用储能
+	 */
+	public CatapultPreflight fire(double vEndTarget, double energyJ) {
+		CatapultPreflight p = CatapultPreflight.check(mass, 0.0, vEndTarget, stroke - Math.max(0, holdS), energyJ);
+		if (phase != CatapultPhase.HOOKED || !p.ok()) return p;
+		accel = p.accel();
+		vEnd = vEndTarget;
+		phase = CatapultPhase.TENSION;
+		t = 0;
+		energyJ = 0;
+		peakForce = 0;
+		sumForce = 0;
+		sumTime = 0;
+		maxLateral = 0;
+		errInt = 0;
+		airborne = 0;
+		thrustFF = Math.max(0.0, -holdLoad);
+		releaseSpeed = Double.NaN;
+		return p;
+	}
+
+	/**
+	 * 一个物理步。{@code deck} 为 null（甲板快照丢失）时：行程中中止，其余状态只推进梭车。
+	 *
+	 * @param noseOnDeck 前起落架本步是否压在甲板上
+	 */
+	public CatapultOutput step(WheelBodyState air, WheelBodyState deck, boolean noseOnDeck, double dt) {
+		if (!(dt > 0)) dt = 1.0 / 60.0;
+		if (phase == CatapultPhase.READY || phase == CatapultPhase.RETRACT) {
+			stepShuttle(dt);
+			return new CatapultOutput(WheelVec.ZERO, WheelVec.ZERO, phase, "");
+		}
+		if (air == null || deck == null || hookShip == null) {
+			String ev = phase == CatapultPhase.STROKE ? "ABORT_DECK" : "";
+			abortToRetract();
+			return new CatapultOutput(WheelVec.ZERO, WheelVec.ZERO, phase, ev);
+		}
+		WheelVec hw = air.toWorld(hookShip), hl = deck.toShip(hw);
+		WheelVec dirW = deck.dirToWorld(dirLocal).normalize(new WheelVec(0, 0, -1));
+		WheelVec rightW = deck.dirToWorld(rightLocal).normalize(new WheelVec(1, 0, 0));
+		WheelVec vrel = air.pointVelocity(hw).sub(deck.pointVelocity(hw));
+		double s = alongOf(hl), lat = lateralOf(hl), v = vrel.dot(dirW), vLat = vrel.dot(rightW);
+		lastS = s;
+		lastV = v;
+		lastLateral = lat;
+		// 横向导向（梭车夹住弹射杆）
+		double kg = mass * CatapultTuning.GUIDE_OMEGA * CatapultTuning.GUIDE_OMEGA;
+		double cg = 2 * CatapultTuning.GUIDE_ZETA * CatapultTuning.GUIDE_OMEGA * mass;
+		double guide = -kg * lat - cg * vLat;
+		double tow = 0, hold = 0;
+		String event = "";
+		boolean holdActive = phase == CatapultPhase.HOOKED || phase == CatapultPhase.TENSION;
+		if (holdActive) {
+			double kh = mass * CatapultTuning.HOLDBACK_OMEGA * CatapultTuning.HOLDBACK_OMEGA;
+			double ch = 2 * CatapultTuning.HOLDBACK_ZETA * CatapultTuning.HOLDBACK_OMEGA * mass;
+			hold = -kh * (s - holdS) - ch * v;
+		}
+		// 牵制杆额定释放载荷（RRHB 预设值）
+		double rating = CatapultTuning.HOLDBACK_RATING_W * mass * CatapultTuning.G;
+		if (phase == CatapultPhase.HOOKED) holdLoad = hold;
+		if (phase == CatapultPhase.HOOKED && -hold > rating) {
+			// 还没发令，单靠发动机推力就顶开了牵制杆 → 提前脱开，回到 READY
+			event = "HOLDBACK_SLIP";
+			phase = CatapultPhase.READY;
+			hookShip = null;
+			return new CatapultOutput(WheelVec.ZERO, hw, phase, event);
+		}
+		if (phase == CatapultPhase.TENSION) {
+			t += dt;
+			double ramp = CatapultTuning.clamp(t / CatapultTuning.TENSION_SECONDS, 0, 1);
+			tow = ramp * mass * accel;
+			// 拖曳斜升把牵制杆拉到额定载荷即按设计释放；轻载弹射拉不到额定就在斜升结束时释放
+			if (-hold > rating || t >= CatapultTuning.TENSION_SECONDS) {
+				phase = CatapultPhase.STROKE;
+				hold = 0;
+				t = 0;
+				holdS = s;
+				// 释放点比挂钩点靠前一点：按剩余行程重算加速度，末速度仍对准目标
+				double left = stroke - s;
+				if (left > 0.5) accel = vEnd * vEnd / (2.0 * left);
+			}
+		}
+		if (phase == CatapultPhase.STROKE) {
+			t += dt;
+			double ds = Math.max(0.0, s - holdS);
+			double vRef = Math.sqrt(2.0 * accel * ds), err = vRef - v;
+			errInt = CatapultTuning.clamp(errInt + err * dt, -CatapultTuning.KI_LIMIT, CatapultTuning.KI_LIMIT);
+			tow = mass * (accel + CatapultTuning.KV * err + CatapultTuning.KI * errInt) - thrustFF;
+			tow = CatapultTuning.clamp(tow, 0.0, CatapultTuning.MAX_FORCE);
+			airborne = noseOnDeck ? 0.0 : airborne + dt;
+			maxLateral = Math.max(maxLateral, Math.abs(lat));
+			if (s + 0.5 * v * dt >= stroke) {  // 行程末端（从轨道起点量；取离末端最近的一步脱钩）
+				event = "RELEASE";
+				releaseSpeed = v;
+				shuttleS = s;
+				shuttleV = v;
+				phase = CatapultPhase.RETRACT;
+				hookShip = null;
+				return new CatapultOutput(WheelVec.ZERO, hw, phase, event);
+			}
+			if (Math.abs(lat) > CatapultTuning.ABORT_LATERAL) event = "ABORT_LATERAL";
+			else if (airborne > CatapultTuning.ABORT_AIRBORNE) event = "ABORT_AIRBORNE";
+			if (!event.isEmpty()) {
+				abortToRetract();
+				return new CatapultOutput(WheelVec.ZERO, hw, phase, event);
+			}
+			energyJ += tow * Math.max(0.0, v) * dt / CatapultTuning.EFFICIENCY;
+			peakForce = Math.max(peakForce, tow);
+			sumForce += tow * dt;
+			sumTime += dt;
+		}
+		shuttleS = s;
+		shuttleV = v;
+		// 拖曳沿弹射杆（挂点 → 梭车，斜向下）：沿轨道分量 = tow，另加向下分量 tow·tanθ；竖直分量不做功
+		WheelVec upW = deck.dirToWorld(upLocal).normalize(WheelVec.UP);
+		double press = tow > 0 ? tow * launchBarTan(hl.sub(startLocal).dot(upLocal)) : 0.0;
+		WheelVec f = dirW.mul(tow + hold).add(rightW.mul(guide)).sub(upW.mul(press));
+		return new CatapultOutput(f, hw, phase, event);
+	}
+
+	/** 弹射杆夹角 tanθ：sinθ = 挂点离甲板高 / 杆长，夹在 [0, 上限]。 */
+	static double launchBarTan(double hookHeight) {
+		double sin = CatapultTuning.clamp(hookHeight / CatapultTuning.LAUNCH_BAR_LENGTH, 0.0,
+				Math.sin(Math.toRadians(CatapultTuning.LAUNCH_BAR_MAX_DEG)));
+		return sin / Math.sqrt(1.0 - sin * sin);
+	}
+
+	private void abortToRetract() {
+		phase = CatapultPhase.RETRACT;
+		hookShip = null;
+	}
+
+	/** 梭车：末端制动（大减速）→ 以回位速度回到起点 → READY。 */
+	private void stepShuttle(double dt) {
+		if (phase != CatapultPhase.RETRACT) {
+			shuttleS = 0;
+			shuttleV = 0;
+			return;
+		}
+		if (shuttleV > 0) {
+			shuttleV = Math.max(0.0, shuttleV - CatapultTuning.SHUTTLE_BRAKE_DECEL * dt);
+			shuttleS += shuttleV * dt;
+			return;
+		}
+		shuttleS = Math.max(0.0, shuttleS - CatapultTuning.RETRACT_SPEED * dt);
+		if (shuttleS <= 0) phase = CatapultPhase.READY;
+	}
+}

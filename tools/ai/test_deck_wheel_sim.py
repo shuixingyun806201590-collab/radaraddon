@@ -53,7 +53,7 @@ public class DeckSimProbe {
  WheelVehicleSolver solver = new WheelVehicleSolver();
  WheelStepResult last;
  double brake = 0, steerIn = 0, driveSpeed = Double.NaN, accelCmd = 0;
- double liftAtRef = 0, vRef = 40;
+ double liftAtRef = 0, vRef = 40, thrustW = 0;
  long step = 0;
  double t = 0;
 
@@ -184,13 +184,19 @@ public class DeckSimProbe {
    f = f.add(hf); tq = tq.add(p.sub(pos).cross(hf));
    cf = cf.sub(hf); ct = ct.add(p.sub(cPos).cross(hf.mul(-1)));
   }
+  // 外力挂点（弹射器等）：飞机受 ex[0]（作用在 ex[1]），甲板船受反力
+  WheelVec[] ex = external(b, d, r);
+  if (ex != null) {
+   f = f.add(ex[0]); tq = tq.add(ex[1].sub(pos).cross(ex[0]));
+   cf = cf.sub(ex[0]); ct = ct.add(ex[1].sub(cPos).cross(ex[0].mul(-1)));
+  }
   cForce = cf; cTorque = ct;
-  // 气动：升力 ∝ 空速²（无风，空速 = 绝对前向速度），角速度阻尼
+  // 气动：升力 ∝ 空速²（无风，空速 = 绝对前向速度），发动机推力沿机头，角速度阻尼
   WheelFrame m = frame(q);
   WheelVec fwd = m.apply(new WheelVec(0, 0, -1));
   double vf = vel.dot(fwd);
   double qq = Math.min(1.5, vf * vf / (vRef * vRef));
-  WheelVec aero = new WheelVec(0, liftAtRef * mass * WheelTuning.G * qq, 0);
+  WheelVec aero = new WheelVec(0, liftAtRef * mass * WheelTuning.G * qq, 0).addScaled(fwd, thrustW * mass * WheelTuning.G);
   WheelVec relOm = omega.sub(cOmega);
   tq = tq.add(relOm.mul(-0.6 * mass * 20));
   WheelVec total = f.add(aero).add(new WheelVec(0, -mass * WheelTuning.G, 0));
@@ -245,6 +251,9 @@ public class DeckSimProbe {
    for (int i = 0; i < 3; i++) wasOn[i] = r.compression()[i] > 0;
   }
  }
+
+ /** 子类挂外力：返回 {力, 作用点}（世界系）或 null。 */
+ WheelVec[] external(WheelBodyState b, WheelBodyState d, WheelStepResult r) { return null; }
 
  void run(double s) { int n = (int) Math.round(s / DT); for (int i = 0; i < n; i++) tick(); }
 
