@@ -1,0 +1,21 @@
+requested=C:\Users\ZHUANZ~1\AppData\Local\Temp\sable-jvm\diagnostic-socket-2
+reported=C:\Users\ZHUANZ~1\AppData\Local\Temp\sable-jvm\diagnostic-socket-2
+same=true
+java.net.SocketException: Invalid argument: connect
+	at java.base/sun.nio.ch.UnixDomainSockets.connect0(Native Method)
+	at java.base/sun.nio.ch.UnixDomainSockets.connect(UnixDomainSockets.java:154)
+	at java.base/sun.nio.ch.UnixDomainSockets.connect(UnixDomainSockets.java:150)
+	at java.base/sun.nio.ch.SocketChannelImpl.connect(SocketChannelImpl.java:878)
+	at UnixSocketProbe.main(UnixSocketProbe.java:20)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at jdk.compiler/com.sun.tools.javac.launcher.Main.execute(Main.java:484)
+	at jdk.compiler/com.sun.tools.javac.launcher.Main.run(Main.java:208)
+	at jdk.compiler/com.sun.tools.javac.launcher.Main.main(Main.java:135)
+Socket cleanup failed: java.nio.file.FileSystemException: C:\Users\ZHUANZ~1\AppData\Local\Temp\sable-jvm\diagnostic-socket-2: 系统无法访问此文件。
+Exception in thread "main" java.net.SocketException: Invalid argument: connect
+	at java.base/sun.nio.ch.UnixDomainSockets.connect0(Native Method)
+	at java.base/sun.nio.ch.UnixDomainSockets.connect(UnixDomainSockets.java:154)
+	at java.base/sun.nio.ch.UnixDomainSockets.connect(UnixDomainSockets.java:150)
+	at java.base/sun.nio.ch.SocketChannelImpl.connect(SocketChannelImpl.java:878)
+	at UnixSocketProbe.main(UnixSocketProbe.java:20)

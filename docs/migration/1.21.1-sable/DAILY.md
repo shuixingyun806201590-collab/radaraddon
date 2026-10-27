@@ -23,3 +23,9 @@
 - compileJava尝试FAIL/BLOCKED：Gradle9.2.1启动连接出现Unable to establish loopback connection，根异常UnixDomainSockets.connect0 Invalid argument: connect。未到Java编译与依赖解析阶段。
 - 已试常规--no-daemon、清空org.gradle.jvmargs、短java.io.tmpdir；查随JDK源码后再试精确jdk.net.unixdomain.tmpdir属性，仍同一失败。没有权限拒绝；根因未确认，不改防火墙或全局网络，不重复无证据试法。代表堆栈evidence/gradle-loopback-failure.txt。
 - 下一步：单独复现JDK Selector/Pipe与Unix socket，定位Windows执行环境问题；若需另一执行环境，保持相同源码与校验后工具链。依赖解析、compileJava、客户端/专用服启动均未通过。
+
+### D0 第二次后续：阻塞缩小与受限编译PASS
+
+- JDK-only最小复现：普通Pipe PASS；默认及Windows两个Selector均FAIL；显式短ASCII地址AF_UNIX bind成功但connect报Invalid argument。故障独立于Gradle/NeoForge/Sable，底层具体原因仍待环境维护者核实，见BUILD-BLOCKER.md。
+- 两个真实官方Sable/Companion jar已下载并按官方.sha256校验；IdentityApiProbe经javac编译、javap检视PASS。只覆盖UUID/name/runtimeID/isRemoved四个二进制签名，不覆盖MC坐标/施力、NeoForge构建或运行。
+- 提供可重复的compile-identity.ps1；没有安装stub、修改系统网络或关闭安全控制。官方MDK当前9.2.1/插件2.0.148配对已核实；插件仓库8.14.5为后续候选，并非把版本变化当AF_UNIX修复。

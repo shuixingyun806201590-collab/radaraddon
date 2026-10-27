@@ -1,0 +1,14 @@
+[
+  {
+    "url": "https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable/sable-common-1.21.1/2.0.6/sable-common-1.21.1-2.0.6.jar",
+    "sha256": "1f186af8267c162ea5a707a7e50fb6d08f7704cbab5f88c0edcbd20a1d0be568",
+    "size": 1761828,
+    "verified": true
+  },
+  {
+    "url": "https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable-companion/sable-companion-common-1.21.1/1.6.0/sable-companion-common-1.21.1-1.6.0.jar",
+    "sha256": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+    "size": 35444,
+    "verified": true
+  }
+]

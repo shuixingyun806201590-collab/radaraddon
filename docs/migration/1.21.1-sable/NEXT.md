@@ -13,3 +13,5 @@
 下一次优先交付：可解析依赖锁定文件 + JDK环境证据 + 真实API最小编译结果（若失败保存首个错误），而非批量改包名。
 
 D0后续状态：JDK21/Gradle已获授权隔离安装，校验与版本检查通过；六份POM已读。当前首要阻塞改为Gradle本地Unix socket初始化失败，见DAILY与evidence/gradle-loopback-failure.txt。probes/sable-api已提供真实签名试验，但未编译通过。先定位这一环境错误，再执行上面的依赖解析与运行切片；不要重复安装JDK或误报“仍缺Java”。
+
+D0第二次后续：见[构建阻塞与受限验证](BUILD-BLOCKER.md)。JDK-only已复现AF_UNIX连接错误；独立IdentityApiProbe（真实artifact、四个身份/生命周期签名）javac通过。完整SableApiProbe/NeoForge构建仍未通过，两者不可混称。先由环境侧解决Selector支持或取得另一个已授权构建环境，再继续完整构建。
