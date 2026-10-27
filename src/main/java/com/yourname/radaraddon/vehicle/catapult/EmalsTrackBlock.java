@@ -79,7 +79,7 @@ public class EmalsTrackBlock extends Block implements IBE<EmalsTrackBlockEntity>
 	@Nullable
 	@Override
 	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-		return state.getValue(PART) == EmalsTrackPart.START ? IBE.super.newBlockEntity(pos, state) : null;
+		return state.getValue(PART) == EmalsTrackPart.START ? new EmalsTrackBlockEntity(pos, state) : null;
 	}
 
 	/** 起点段变成中段 / 末端（后面又接了一段）或被拆掉：撤掉弹射器本体（invalidate 里中止、脱钩）。 */

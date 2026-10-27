@@ -78,6 +78,11 @@ public class LandingLensBlock extends Block implements IBE<LandingLensBlockEntit
 	}
 
 	@Override
+	public LandingLensBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new LandingLensBlockEntity(pos, state);
+	}
+
+	@Override
 	public Class<LandingLensBlockEntity> getBlockEntityClass() {
 		return LandingLensBlockEntity.class;
 	}

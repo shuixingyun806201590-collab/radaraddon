@@ -5,6 +5,7 @@
 - `不贴合MC 四阶外壳 UV` → [像素材质](tech/TK-ART-001-minecraft-pixel-materials.md)；视觉待验。
 
 ## 高频定位
+- `Create SRG render final newBlockEntity` → [构建入口](lessons/create-srg-render-build.md)；编译过，游戏待验。
 - `观战/回放` → [录像](lessons/observer-replay-boundaries.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)。
 - 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；`支线战区炸不掉` → [战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机` → [互不删怪](lessons/taov-campaign-separation.md)；`核弹锁节点` → [3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
@@ -44,6 +45,4 @@
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
 - `打船不破坏 低伤害 船坞坐标 copycat` → [船坐标破坏](lessons/destruction-ship-coords.md)/[船体破坏](lessons/vs-weapon-damage.md)
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。
-- `排雷索 长索去重` → [UR77](lessons/ur77-line-charge.md)
-- `站在实体上 登机梯 PartEntity 飞行踢出` → [可站立实体](lessons/standable-entity-parts.md)
 - `对地机编队 僚机 集结 SEPARATE抖` → [编队](lessons/ga-formation.md)；`舰船 侧舷 舵机pivot 舰队` → [舰船AI](lessons/ship-ai.md)

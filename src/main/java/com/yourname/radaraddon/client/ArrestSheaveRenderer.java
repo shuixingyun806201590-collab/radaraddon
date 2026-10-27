@@ -2,7 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import com.yourname.radaraddon.vehicle.arrest.ArrestPhase;
 import com.yourname.radaraddon.vehicle.arrest.ArrestSheaveBlockEntity;
 import com.yourname.radaraddon.vehicle.arrest.ArrestTuning;
@@ -29,14 +29,15 @@ import net.minecraft.world.phys.Vec3;
  *   <li>收回：V 字顶点按收回速度退回索线；崩断：两端各剩一截耷拉在甲板上。</li>
  * </ul>
  */
-public class ArrestSheaveRenderer extends SafeBlockEntityRenderer<ArrestSheaveBlockEntity> {
+public class ArrestSheaveRenderer implements BlockEntityRenderer<ArrestSheaveBlockEntity> {
 	private static final double CABLE_HALF = 0.035, SUPPORT_SPACING = 2.5;
 	private static final int CABLE_COLOR = 0xFFFFFFFF;
 
 	public ArrestSheaveRenderer(BlockEntityRendererProvider.Context ctx) {}
 
 	@Override
-	protected void renderSafe(ArrestSheaveBlockEntity be, float pt, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
+	public void render(ArrestSheaveBlockEntity be, float pt, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
+		if (!be.hasLevel() || be.getBlockState().getBlock() == net.minecraft.world.level.block.Blocks.AIR) return;
 		Level level = be.getLevel();
 		if (level == null || !be.validWire()) return;
 		BlockPos pos = be.getBlockPos();

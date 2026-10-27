@@ -51,7 +51,7 @@ public class ArrestSheaveBlock extends Block implements IBE<ArrestSheaveBlockEnt
 	@Nullable
 	@Override
 	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-		return ArrestWireGeom.isMaster(state.getValue(FACING)) ? IBE.super.newBlockEntity(pos, state) : null;
+		return ArrestWireGeom.isMaster(state.getValue(FACING)) ? new ArrestSheaveBlockEntity(pos, state) : null;
 	}
 
 	@Override

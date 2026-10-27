@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import com.simibubi.create.foundation.render.CachedBufferer;
 import com.yourname.radaraddon.vehicle.catapult.CatapultTuning;
 import com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlock;
@@ -21,13 +21,14 @@ import net.minecraft.world.level.block.state.BlockState;
  * partial {@code block/emals_shuttle}（模型朝北、y 0 = 甲板顶面）；位置 = 起点 + 弹射方向 ×（挂点行程 + 挂头前伸），
  * 行程按同步值外推（{@link EmalsTrackBlockEntity#renderShuttleS}）。轨道段本体是普通方块模型。顶层类。
  */
-public class EmalsTrackRenderer extends SafeBlockEntityRenderer<EmalsTrackBlockEntity> {
+public class EmalsTrackRenderer implements BlockEntityRenderer<EmalsTrackBlockEntity> {
 
 	public EmalsTrackRenderer(BlockEntityRendererProvider.Context ctx) {}
 
 	@Override
-	protected void renderSafe(EmalsTrackBlockEntity be, float partialTicks, PoseStack ms, MultiBufferSource buffer,
+	public void render(EmalsTrackBlockEntity be, float partialTicks, PoseStack ms, MultiBufferSource buffer,
 			int light, int overlay) {
+		if (!be.hasLevel() || be.getBlockState().getBlock() == net.minecraft.world.level.block.Blocks.AIR) return;
 		BlockState state = be.getBlockState();
 		if (be.getLevel() == null || !(state.getBlock() instanceof EmalsTrackBlock)
 				|| state.getValue(EmalsTrackBlock.PART) != EmalsTrackPart.START || be.trackLength() <= 0) return;

@@ -2,7 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import com.yourname.radaraddon.vehicle.arrest.LandingLensBlockEntity;
 import com.yourname.radaraddon.vehicle.arrest.LensBall;
 import com.yourname.radaraddon.vehicle.arrest.TailhookBlockEntity;
@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  * 灯位按正面像素（横 h：−8..8，向右为正；竖 y：0..16）定义，与 {@code art/arrest/texture.py} 的灯座一致（tools/ai/test_arrest_assets.py 核对）。
  */
-public class LandingLensRenderer extends SafeBlockEntityRenderer<LandingLensBlockEntity> {
+public class LandingLensRenderer implements BlockEntityRenderer<LandingLensBlockEntity> {
 	/** 光球竖排：横 −CELL_HALF_W..CELL_HALF_W，竖 CELL_Y0 起每格 CELL_H。 */
 	public static final double CELL_HALF_W = 2.0, CELL_Y0 = 3.0, CELL_H = 1.0;
 	/** 基准灯：光心高度 = 正中格中心；两侧灯中心 |h|，宽 / 高各 1 px。 */
@@ -45,7 +45,8 @@ public class LandingLensRenderer extends SafeBlockEntityRenderer<LandingLensBloc
 	public LandingLensRenderer(BlockEntityRendererProvider.Context ctx) {}
 
 	@Override
-	protected void renderSafe(LandingLensBlockEntity be, float pt, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
+	public void render(LandingLensBlockEntity be, float pt, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
+		if (!be.hasLevel() || be.getBlockState().getBlock() == net.minecraft.world.level.block.Blocks.AIR) return;
 		Level level = be.getLevel();
 		if (level == null) return;
 		Direction f = be.facing();
