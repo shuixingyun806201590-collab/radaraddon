@@ -47,7 +47,7 @@ public final class LandingGearClientIndex {
 		int[] best = {WheelBlockEntityBase.CAT_NONE, 0};
 		if (level == null || radarPos == null) return best;
 		for (WheelBlockEntityBase be : GEARS) {
-			if (be.isRemoved() || be.getLevel() != level || be.kind() != WheelKind.NOSE_GEAR) continue;
+			if (be.isRemoved() || be.getLevel() != level || !be.kind().hasLaunchBar()) continue;
 			if (be.getBlockPos().distSqr(radarPos) > SAME_SHIP_RANGE * SAME_SHIP_RANGE) continue;
 			if (be.catapultState() > best[0]) {
 				best[0] = be.catapultState();

@@ -3,3 +3,5 @@
 交接只留最近 3 条结果；滚出的条目原文记在这里，状态以各任务卡为准。
 
 - 10-27 滚出（被 EM-1 顶掉）：- 10-26 Claude：[OBS-03](../tasks/2026-10-26-observer-weapon-cam.md)跟弹,通道v2/录像v3;占observer等见卡;GPT审
+- 10-27 滚出（被 VW-2 顶掉）：- 10-27 Claude：[SH-1](../tasks/2026-10-27-sh1-ship-ai.md)舰船AI+[SH-2](../tasks/2026-10-27-sh2-ship-ai-core.md)
+- 10-27 滚出（被 OBS-05 / SB-02 顶掉，补记）：- 10-27 Claude：[EM-1](../tasks/2026-10-27-emals-deck.md);[AG-1](../tasks/2026-10-27-arresting-gear.md)阻拦索+透镜7×3,协议2,待审

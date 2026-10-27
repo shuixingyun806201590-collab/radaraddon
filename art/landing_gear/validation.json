@@ -24,6 +24,18 @@
   "pod": {
    "bones": 11,
    "cubes": 90
+  },
+  "nose_big": {
+   "bones": 15,
+   "cubes": 61
+  },
+  "main_big": {
+   "bones": 13,
+   "cubes": 69
+  },
+  "tail_big": {
+   "bones": 8,
+   "cubes": 46
   }
  },
  "texture": {

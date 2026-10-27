@@ -31,6 +31,8 @@ public class GearSimProbe {
  static final double GROUND = 63.0;
  static boolean FLAT_MAINS = false;
  static int HEAVY = 0;  // 1 = 串列双轮主起落架（苏-34 式），2 = 4 个侧边多轮（C-17 式，两侧各 2 个）
+ static boolean BIG = false;  // VW-2 大轮三件套（摇臂式）：前三点 = 大轮前 + 2 大轮主；后三点 = 2 大轮主 + 大轮尾
+ static final double BIG_ANCHOR = 3.5 / 16.0;  // 大轮挂点在方块底上 3.5 px（WheelKind.*_BIG anchorY）
  static double EXT = 0;  // 新建飞机的前/主支柱加长（m）
  static double TRACK_HALF = 2.0;  // 主轮半轮距（m）：长支柱重心高，要配宽轮距
 
@@ -76,7 +78,15 @@ public class GearSimProbe {
   this.mass = mass;
   ix = mass / 12 * (2 * 2 + 16 * 16); iy = mass / 12 * (0.4 * 14 * 14 + 16 * 16); iz = mass / 12 * (0.4 * 14 * 14 + 2 * 2);
   comShip = new WheelVec(0.5, 65.0, 0.5 + comShift); // 车头 = −Z
-  if (tricycle && HEAVY == 1) {
+  if (tricycle && BIG) {
+   kinds = new WheelKind[]{ WheelKind.NOSE_BIG, WheelKind.MAIN_BIG, WheelKind.MAIN_BIG };
+   anchors = new WheelVec[]{ new WheelVec(0.5, 64 + BIG_ANCHOR, 0.5 - 6), new WheelVec(0.5 - TRACK_HALF, 64 + BIG_ANCHOR, 1.5),
+     new WheelVec(0.5 + TRACK_HALF, 64 + BIG_ANCHOR, 1.5) };
+  } else if (!tricycle && BIG) {
+   kinds = new WheelKind[]{ WheelKind.MAIN_BIG, WheelKind.MAIN_BIG, WheelKind.TAIL_BIG };
+   anchors = new WheelVec[]{ new WheelVec(-1.5, 64 + BIG_ANCHOR, 0.5 - 1.0), new WheelVec(2.5, 64 + BIG_ANCHOR, 0.5 - 1.0),
+     new WheelVec(0.5, 65 + BIG_ANCHOR, 0.5 + 7) };
+  } else if (tricycle && HEAVY == 1) {
    kinds = new WheelKind[]{ WheelKind.NOSE_GEAR, WheelKind.TANDEM_GEAR, WheelKind.TANDEM_GEAR };
    anchors = new WheelVec[]{ new WheelVec(0.5, 64.5, 0.5 - 6), new WheelVec(0.5 - TRACK_HALF, 64.5, 1.5), new WheelVec(0.5 + TRACK_HALF, 64.5, 1.5) };
   } else if (tricycle && HEAVY == 2) {
@@ -243,10 +253,10 @@ public class GearSimProbe {
    double[] sl = solver.staticLoads();
    for (int i = 0; i < specs.length; i++) {
     boolean on = r.compression()[i] > 0 || r.normalLoad()[i] > 0;
-    if (touchT >= 0 && wasOn[i] && !on) { liftAfterTouch++; if (kinds[i] == WheelKind.MAIN_GEAR || kinds[i] == WheelKind.FLAT_GEAR) mainLift++; }
+    if (touchT >= 0 && wasOn[i] && !on) { liftAfterTouch++; if (kinds[i] == WheelKind.MAIN_GEAR || kinds[i] == WheelKind.FLAT_GEAR || kinds[i] == WheelKind.MAIN_BIG) mainLift++; }
     wasOn[i] = on;
     maxStrutX = Math.max(maxStrutX, r.compression()[i] / kinds[i].travel);
-    if (kinds[i] != WheelKind.MAIN_GEAR && kinds[i] != WheelKind.FLAT_GEAR && sl.length > i && sl[i] > 0) nosePeak = Math.max(nosePeak, r.normalLoad()[i] / sl[i]);
+    if (kinds[i] != WheelKind.MAIN_GEAR && kinds[i] != WheelKind.FLAT_GEAR && kinds[i] != WheelKind.MAIN_BIG && sl.length > i && sl[i] > 0) nosePeak = Math.max(nosePeak, r.normalLoad()[i] / sl[i]);
    }
   } else {
    for (int i = 0; i < specs.length; i++) wasOn[i] = r.compression()[i] > 0;
@@ -647,6 +657,68 @@ public class GearSimProbe {
    }
   }
   HEAVY = 0;
+  // N VW-2 大轮三件套（摇臂式）：前三点 20 t（停机 / 3.0、4.5 m/s 着陆 / 满刹 / 侧风 / 收放中途触地）+ 后三点（三点着陆 / 刹车 / 偏航）
+  BIG = true; TRACK_HALF = 2.5;  // 大轮站得高（重心离地 2.3 m）：主轮轮距 5 m（半轮距 ≥ 重心离地高，见起落架经验）
+  {
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.placeAbove(0.2); p.refresh(); p.brake = 1;
+   p.run(3.0); p.measure = true; double vmax = 0;
+   for (int i = 0; i < 120; i++) { p.tick(); vmax = Math.max(vmax, p.vel.length() + p.omega.length()); }
+   double[] sl = p.solver.staticLoads();
+   out("bigrest", "noseShare", sl[0] / (20000 * WheelTuning.G));
+   out("bigrest", "sagMain", p.last.compression()[1] / p.kinds[1].travel);
+   out("bigrest", "sagNose", p.last.compression()[0] / p.kinds[0].travel);
+   out("bigrest", "pitch", p.rollPitchDeg()[1]);
+   out("bigrest", "motion", vmax);
+   p.common("bigrest");
+  }
+  for (double sink : new double[]{3.0, 4.5}) {
+   GearSimProbe p = landing(20000, sink, 40, 0, 0, true, false);
+   p.run(6.0);
+   p.common("bigland" + (int) Math.round(sink * 10));
+  }
+  {
+   GearSimProbe p = landing(20000, 2.0, 40, 0, 0, true, false);
+   p.run(1.0);
+   WheelVec start = p.pos; double tt = 0;
+   p.brake = 1; p.liftAtRef = 0.3; p.minPitch = 99; p.maxPitch = -99; p.nosePeak = 0;
+   while (p.speed() > 0.3 && tt < 40) { p.tick(); tt += DT; }
+   out("bigbrake", "dist", p.pos.sub(start).length());
+   out("bigbrake", "lateral", Math.abs(p.pos.x));
+   p.common("bigbrake");
+  }
+  {
+   GearSimProbe p = landing(20000, 2.0, 40, 8.0, 0.04, true, false);
+   p.run(8.0);
+   out("bigxwind", "yawEnd", Math.abs(p.yawDeg() - p.trackDeg()));
+   p.common("bigxwind");
+  }
+  {
+   GearSimProbe p = landing(20000, 1.5, 40, 0, 0, true, false);
+   p.seqActive = true; p.retractCmd = false;
+   for (int i = 0; i < p.seq.length; i++) p.seq[i].set(0.5, 1.0);
+   p.run(8.0);
+   double ge = 1;
+   for (int i = 0; i < p.seq.length; i++) ge = Math.min(ge, p.seq[i].gear());
+   out("bigmid", "gearEnd", ge);
+   p.common("bigmid");
+  }
+  {
+   GearSimProbe p = landing(20000, 2.0, 30, 0, 0, false, false);
+   p.run(4.0);
+   p.common("bigtd_land");
+   double pitch0 = p.rollPitchDeg()[1];
+   p.brake = 0.5; p.liftAtRef = 0.2; p.minPitch = 99; p.maxPitch = -99;
+   p.run(6.0);
+   out("bigtd_brake", "pitchDrop", pitch0 - p.minPitch);
+   out("bigtd_brake", "mainLift", p.mainLift);
+  }
+  {
+   GearSimProbe p = landing(20000, 2.0, 30, 5.0, 0, false, false);
+   p.run(8.0);
+   p.common("bigtd_xwind");
+  }
+  BIG = false; TRACK_HALF = 2.0;
   // J 时序/汇总单元
   {
    GearSequencer g = new GearSequencer();
@@ -817,6 +889,36 @@ GATES = [
     ("c17xwind", "mainLift", "<=", 0, "C-17 式：侧风着陆主轮不离地"),
     ("su34xwind", "yawEnd", "<=", 2.0, "苏-34 式：侧风着陆后机头对准运动方向"),
     ("c17xwind", "yawEnd", "<=", 2.0, "C-17 式：侧风着陆后机头对准运动方向"),
+    ("bigrest", "noseShare", "range", (0.08, 0.20), "大轮前三点：前轮分到 8%–20% 机重"),
+    ("bigrest", "sagMain", "range", (0.22, 0.38), "大轮主起落架静载压缩 22%–38%（自动标定）"),
+    ("bigrest", "sagNose", "range", (0.22, 0.38), "大轮前起落架静载压缩 22%–38%"),
+    ("bigrest", "pitch", "range", (-1.5, 1.5), "大轮前三点：停机俯仰 ≤1.5°（前 / 主静载轮底同高）"),
+    ("bigrest", "motion", "<=", 0.02, "大轮：刹车停机不抖不溜"),
+    ("bigrest", "pen", "<=", 0.0, "大轮：停机不擦地"),
+    ("bigland", "pen", "<=", 0.0, "大轮：3.0 / 4.5 m/s 着陆不擦地"),
+    ("bigland", "mainLift", "<=", 0, "大轮：着陆主轮不弹起"),
+    ("bigland", "upVel", "<=", 0.5, "大轮：接地后上抛 ≤0.5 m/s"),
+    ("bigland", "strut", "<=", 0.9, "大轮：减震不顶死"),
+    ("bigland30", "gearG", "<=", 2.4, "大轮：3.0 m/s 峰值 ≤2.4 倍机重"),
+    ("bigland45", "gearG", "<=", 3.4, "大轮：4.5 m/s 峰值 ≤3.4 倍机重"),
+    ("bigland", "nosePeak", "<=", 4.0, "大轮：前轮砸地峰值 ≤4 倍其静载"),
+    ("bigland", "pitchMin", ">=", -1.5, "大轮：着陆后不低头砸前轮"),
+    ("bigbrake", "dist", "<=", 140.0, "大轮：40 m/s 满刹 ≤140 m"),
+    ("bigbrake", "mainLift", "<=", 0, "大轮：刹车主轮不离地"),
+    ("bigbrake", "pitchMin", ">=", -3.5, "大轮：刹车点头 ≤3.5°（站高 0.5 m、重心离地 2.3 m，载荷前移多；VW-2 卡第 4 段修改申请）"),
+    ("bigbrake", "lateral", "<=", 0.3, "大轮：刹车不跑偏"),
+    ("bigxwind", "roll", "<=", 5.0, "大轮：偏航 8° 侧风着陆侧倾 ≤5°"),
+    ("bigxwind", "mainLift", "<=", 0, "大轮：侧风着陆主轮不离地"),
+    ("bigxwind", "yawEnd", "<=", 2.0, "大轮：侧风着陆后机头对准运动方向"),
+    ("bigxwind", "pen", "<=", 0.0, "大轮：侧风着陆不擦地"),
+    ("bigmid", "gearEnd", ">=", 1.0, "大轮：收放途中触地继续放下到锁定"),
+    ("bigmid", "upVel", "<=", 0.8, "大轮：中途触地不弹射"),
+    ("bigtd_land", "pen", "<=", 0.0, "大轮后三点：三点着陆不擦地"),
+    ("bigtd_land", "mainLift", "<=", 0, "大轮后三点：着陆主轮不弹起"),
+    ("bigtd_brake", "pitchDrop", "<=", 3.0, "大轮后三点：刹车 0.5 不拿大顶（机头下俯 ≤3°）"),
+    ("bigtd_brake", "mainLift", "<=", 0, "大轮后三点：刹车主轮不离地"),
+    ("bigtd_xwind", "roll", "<=", 6.0, "大轮后三点：偏航 5° 着陆侧倾 ≤6°"),
+    ("bigtd_xwind", "pen", "<=", 0.0, "大轮后三点：偏航着陆翼尖不擦地"),
     ("su34mid", "gearEnd", ">=", 1.0, "苏-34 式：收放途中触地继续放下到锁定"),
     ("c17mid", "gearEnd", ">=", 1.0, "C-17 式：升降途中触地继续放下到锁定"),
     ("su34mid", "upVel", "<=", 0.8, "苏-34 式：中途触地不弹射"),

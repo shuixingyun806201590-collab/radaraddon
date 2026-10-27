@@ -32,7 +32,16 @@ public enum WheelKind {
 	 * 重型侧边多轮（C-17 式）：横梁上 3 排 × 2 个小轮，整套沿竖直导轨升进 3 格长的侧面整流罩（前后各留 1 格空）。
 	 * 挂点在方块下 1/4，静载时轮底与前起落架同高。主刹车、不转向、不加长。
 	 */
-	POD_GEAR("pod", 0.26, 1.0, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 3.6, 12.0 / 256.0, 0.25);
+	POD_GEAR("pod", 0.26, 1.0, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 3.6, 12.0 / 256.0, 0.25),
+	/**
+	 * VW-2 大轮前起落架：0.55 m 双轮、摇臂减震（前倾支柱下端铰一根向后拖的摇臂）；转向 / 不刹 / 收放时序同前起落架，带弹射杆。
+	 * 挂点在方块底上 3.5 px，向前折 90° 收起，轮子下半露在机腹外（半埋式）。手感参数同 {@link #NOSE_GEAR}。
+	 */
+	NOSE_BIG("nose_big", 0.55, 1.41, 0.30, 0.55, 2.8, 1.1, 60.0, 0.3, true, false, true, 2.4, 12.0 / 256.0, 3.5 / 16.0),
+	/** VW-2 大轮主起落架：0.70 m 宽胎单轮（直径 1.4 格）、摇臂减震；主刹车、不转向；向前折 90° 半埋收起。手感同 {@link #MAIN_GEAR}。 */
+	MAIN_BIG("main_big", 0.70, 1.20, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 3.0, 12.0 / 256.0, 3.5 / 16.0),
+	/** VW-2 大轮尾轮：0.45 m 单轮、摇臂减震；固定不收、随指令反向转向。手感同 {@link #TAIL_WHEEL}。 */
+	TAIL_BIG("tail_big", 0.45, 1.15, 0.30, 0.55, 2.8, 1.1, 30.0, 0.3, true, false, false, 0.0, 12.0 / 256.0, 3.5 / 16.0);
 
 	public final String id;
 	public final double radius;
@@ -87,6 +96,15 @@ public enum WheelKind {
 	}
 
 	public boolean isGear() { return this != STANDARD; }
+
+	/** 带 EM-1 弹射杆、能挂电磁弹射器的前起落架。 */
+	public boolean hasLaunchBar() { return this == NOSE_GEAR || this == NOSE_BIG; }
+
+	/**
+	 * 报给弹射器的挂点比轮轴低多少 m：大轮前起落架虚拟到标准前轮的轮轴高度（弹射杆铰点离甲板同高），
+	 * 弹射物理（挂头前伸、下压角、对正）与标准前轮完全相同。
+	 */
+	public double launchBarHubDrop() { return hasLaunchBar() ? radius - NOSE_GEAR.radius : 0.0; }
 
 	/** 速度敏感最大转角：低速 steerMax，高速按 L·a/v² 收窄。 */
 	public double steerLimit(double wheelbase, double speed) {

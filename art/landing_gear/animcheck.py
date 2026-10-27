@@ -197,7 +197,7 @@ def timeline(kind, fps=60, ext=0.0):
     spin = 0.0
     frames = []
     total = 16.5
-    steer_max = math.radians(60 if kind == "nose" else 30) if kind != "main" else 0.0
+    steer_max = math.radians(60 if kind in G.LB_KINDS else 30) if kind in G.STEER_KINDS else 0.0
     st.ext = max(ext, 0.0)  # 开始时已伸到设定格数
     bar = 0.0
     while t <= total:
@@ -219,7 +219,7 @@ def timeline(kind, fps=60, ext=0.0):
         st.comp = G.smooth_toward(st.comp, target, dt)
         spin += (8.0 if on_ground else 0.0) / k["radius"] * dt
         # EM-1 弹射杆：12–15 s 挂上弹射器（放下，0.6 s 放到位；同时滑行颠簸、满舵扫、液压伸缩都在跑），之后收起
-        bar_tgt = 1.0 if kind == "nose" and 12.0 <= t < 15.0 else 0.0
+        bar_tgt = 1.0 if kind in G.LB_KINDS and 12.0 <= t < 15.0 else 0.0
         bar = min(bar_tgt, bar + dt / G.LB_SECONDS) if bar_tgt > bar else max(bar_tgt, bar - dt / G.LB_SECONDS)
         frames.append((t, G.pose(kind, st.gear, st.door, st.comp, steer, spin, st.ext, bar)))
         t += dt
@@ -278,6 +278,18 @@ KNEE_UP = 1.5
 POST_UP = 3.1
 
 
+def semi_px(kind):
+    """大轮半埋：收好后机轮露出机腹的设计量 px（= 半径 − 收好时轮轴离方块底面高度）。"""
+    k = G.KINDS[kind]
+    if not k["big"] or not k["retract"]:
+        return 0.0
+    mdl = G.build(kind)
+    name = "wheel" if any(b["name"] == "wheel" for b in mdl.bones) else "wheel_r"
+    piv = next(b["pivot"] for b in mdl.bones if b["name"] == name)
+    hub = G.world_point(mdl, name, piv, G.pose(kind, 0.0, 0.0, 0.0, 0.0, 0.0))
+    return G.r_px(kind) - hub[1]
+
+
 def stow_check(kind, ext, fps=60):
     """加长 ext 格停在放下位，给收起指令 10 s：折叠时加长必须已是 0；收好后整套（舱体之外的件）只在本格 + 收起方向相邻一格里。"""
     k = G.KINDS[kind]
@@ -302,6 +314,7 @@ def stow_check(kind, ext, fps=60):
     zlo, zhi = (-24.0, 8.0) if k["fold"] > 0 else (-8.0, 24.0)
     if k["heavy"]:
         zlo, zhi = k["nacelle"]  # 重型：在自带的短舱里
+    semi = semi_px(kind) + 0.1 if k["big"] else 0.0
     out = []
     for i, o in enumerate(obbs(mdl, p)):
         bone = mdl.cubes[i]["bone"]
@@ -311,7 +324,8 @@ def stow_check(kind, ext, fps=60):
         ytop = (8.0 if k.get("slab") else 16.0) + (KNEE_UP if bone in ("link_upper", "link_lower") else 0.0)
         if k["lift"] and bone == "lower":
             ytop += POST_UP  # 侧边多轮：收起时导轨立柱顶从舱顶孔探进上一格机身
-        out += [q for q in corners(o) if not (-8.0 - 1e-6 <= q[0] <= 8.0 + 1e-6 and -1e-6 <= q[1] <= ytop + 1e-6 and zlo - 1e-6 <= q[2] <= zhi + 1e-6)]
+        ybot = -semi if bone in G.WHEEL_BONES else 0.0  # 大轮半埋：只有机轮可以露出机腹（不超过设计露出量）
+        out += [q for q in corners(o) if not (-8.0 - 1e-6 <= q[0] <= 8.0 + 1e-6 and ybot - 1e-6 <= q[1] <= ytop + 1e-6 and zlo - 1e-6 <= q[2] <= zhi + 1e-6)]
     if out:
         probs.append(f"{kind}+{ext} 收起后超出两格：{len(out)} 个顶点，例 {[round(v, 2) for v in out[0]]}")
     return probs

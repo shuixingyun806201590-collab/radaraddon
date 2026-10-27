@@ -477,7 +477,7 @@ def n4():
                                           capture_output=True, text=True, encoding='utf-8').stdout)
     # IDs added by later cards on the integrate line (each listed by name, so anything unexpected still fails).
     later_cards = {'standard_wheel',  # VW-0 docs/ai/tasks/2026-10-26-vs-wheels-plan.md
-                   'landing_gear_nose', 'landing_gear_main', 'landing_gear_tail', 'landing_gear_flat', 'landing_gear_tandem', 'landing_gear_pod', 'landing_gear',  # VW-1 docs/ai/tasks/2026-10-26-landing-gear.md
+                   'landing_gear_nose', 'landing_gear_main', 'landing_gear_tail', 'landing_gear_flat', 'landing_gear_tandem', 'landing_gear_pod', 'landing_gear_nose_big', 'landing_gear_main_big', 'landing_gear_tail_big', 'landing_gear',  # VW-1 docs/ai/tasks/2026-10-26-landing-gear.md
                    'campaign_smerch',  # MLRS-1 docs/ai/tasks/2026-10-26-mlrs-side-mission.md
                    'emals_track', 'emals_controller',  # EM-1 docs/ai/tasks/2026-10-27-emals-deck.md
                    'arrest_sheave', 'tailhook', 'landing_lens'}  # AG-1 docs/ai/tasks/2026-10-27-arresting-gear.md

@@ -274,27 +274,48 @@ def _rot_y(a):
     return ((c, 0, s), (0, 1, 0), (-s, 0, c))
 
 
-_NOSE = None
+_NOSE = {}
+NOSE_KINDS = tuple(LG.LB_KINDS)  # 带弹射杆的前起落架：标准前轮、VW-2 大轮前起落架
 
 
-def nose_in_deck_frame(pitch, yaw, lat_px, bar):
+def _nose_model(kind):
+    if kind not in _NOSE:
+        _NOSE[kind] = LG.build(kind)
+    return _NOSE[kind]
+
+
+def _nose_pose(kind, pitch, bar):
+    mdl = _nose_model(kind)
+    k = LG.KINDS[kind]
+    p = LG.pose(kind, 1.0, 1.0, k["sag"] * k["travel"], 0.0, 0.0, 0.0, bar, bar_pitch=pitch)
+    wl = [b for b in mdl.bones if b["name"] == "wheel_l"][0]
+    ax = LG.world_point(mdl, "wheel_l", wl["pivot"], p)
+    return mdl, p, (0.0, ax[1], ax[2])
+
+
+def bar_head_deck(kind, pitch):
+    """模型里弹射杆放下坐稳后挂头中心相对（虚拟）挂点的 (沿甲板前伸 px, 离挂点高 px)；虚拟挂点 = 轮轴沿机体向下
+    lb_hub_drop（大轮前起落架；标准前轮 = 轮轴）。两种前起落架必须一样（弹射物理只认挂点）。"""
+    mdl, p, ax = _nose_pose(kind, pitch, 1.0)
+    lbb = next(b for b in mdl.bones if b["name"] == "launch_bar")
+    head = LG.world_point(mdl, "launch_bar", [0.0, lbb["pivot"][1] + LG.LB_LEN - 0.3, lbb["pivot"][2]], p)
+    q = _mv(_rot_x_pitch(pitch), (0.0, head[1] - ax[1], head[2] - ax[2]))
+    hd = LG.lb_hub_drop_px(kind)
+    return -(q[2] - hd * math.sin(pitch)), q[1] + hd * math.cos(pitch)
+
+
+def nose_in_deck_frame(pitch, yaw, lat_px, bar, kind="nose"):
     """前起落架（静载、转向回中）各块 OBB 换到甲板系：原点 = 轨道中线上、挂头中心正下方的甲板点（x 右、y 上、z 前为负）。
-    机体相对甲板低头 pitch（弹射杆按 lb_seated 修正）→ 绕挂头偏航 yaw → 挂头离中线 lat_px。前轮压在甲板上（轮轴离甲板 = 轮半径）。"""
-    global _NOSE
-    if _NOSE is None:
-        _NOSE = LG.build("nose")
-    k = LG.KINDS["nose"]
-    p = LG.pose("nose", 1.0, 1.0, k["sag"] * k["travel"], 0.0, 0.0, 0.0, bar, bar_pitch=pitch)
-    wl = [b for b in _NOSE.bones if b["name"] == "wheel_l"][0]
-    ax = LG.world_point(_NOSE, "wheel_l", wl["pivot"], p)
-    ax = (0.0, ax[1], ax[2])
+    机体相对甲板低头 pitch（弹射杆按 lb_seated 修正）→ 绕挂头偏航 yaw → 挂头离中线 lat_px。前轮压在甲板上（轮轴离甲板 = 轮半径）。
+    挂头在（虚拟）挂点前 lb_tip_ahead；虚拟挂点在轮轴沿机体向下 lb_hub_drop 处（大轮前起落架）。"""
+    mdl, p, ax = _nose_pose(kind, pitch, bar)
     Rp, Ry = _rot_x_pitch(pitch), _rot_y(yaw)
     R = _mm(Ry, Rp)
-    tip = LG.lb_tip_ahead_px(pitch)
+    shift = LG.lb_tip_ahead_px(pitch, kind) - LG.lb_hub_drop_px(kind) * math.sin(pitch)
     out = []
-    for (i, c, axes, half) in AC.obbs(_NOSE, p):
+    for (i, c, axes, half) in AC.obbs(mdl, p):
         q = _mv(Rp, tuple(c[j] - ax[j] for j in range(3)))
-        q = (q[0], q[1] + LG.r_px("nose"), q[2] + tip)
+        q = (q[0], q[1] + LG.r_px(kind), q[2] + shift)
         q = _mv(Ry, q)
         out.append((i, (q[0] + lat_px, q[1], q[2]), tuple(_mv(R, a) for a in axes), half))
     return out
@@ -320,8 +341,9 @@ def _aabb(o):
             tuple(c[j] + sum(abs(ax[k][j]) * h[k] for k in range(3)) for j in range(3))]
 
 
-def clash_scan(shuttle_mdl):
+def clash_scan(shuttle_mdl, kind="nose"):
     """对正包络（横偏 ±ALIGN_LATERAL、偏航 ±ALIGN_YAW、俯仰 ±CLASH_PITCH）× 弹射杆放下全过程：返回 (最大穿入深度, 姿态), 姿态数。"""
+    mdl = _nose_model(kind)
     sh = shuttle_in_deck_frame(shuttle_mdl)
     sh_box = [_aabb(o) for o in sh]
     lat = ALIGN_LATERAL_M * 16
@@ -332,17 +354,17 @@ def clash_scan(shuttle_mdl):
             for lx in (-lat, 0.0, lat):
                 for bar in (0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0):
                     n += 1
-                    nose = nose_in_deck_frame(pd, yw, lx, bar)
+                    nose = nose_in_deck_frame(pd, yw, lx, bar, kind)
                     for o in nose:
                         lo, hi = _aabb(o)
-                        is_bar = _NOSE.cubes[o[0]]["bone"] == "launch_bar"
+                        is_bar = mdl.cubes[o[0]]["bone"] == "launch_bar"
                         others = list(zip(sh, sh_box)) + ([(d, _aabb(d)) for d in DECK_PLATES] if is_bar else [])
                         for s, (slo, shi) in others:
                             if any(lo[j] > shi[j] + 0.5 or slo[j] > hi[j] + 0.5 for j in range(3)):
                                 continue
                             d = AC.sat_depth(o, s)
                             if d > worst[0]:
-                                part = _NOSE.cubes[o[0]].get("part") or _NOSE.cubes[o[0]]["bone"]
+                                part = mdl.cubes[o[0]].get("part") or mdl.cubes[o[0]]["bone"]
                                 what = "deck" if s[0] == 100 else shuttle_mdl.els[s[0]]["part"]
                                 worst = (d, f"{part}×{what} pitch {math.degrees(pd):.0f}° yaw {math.degrees(yw):.0f}° lat {lx / 16:.3f} m bar {bar}")
     return worst, n
@@ -394,13 +416,28 @@ def validate(models, img):
     gap = shuttle_front_z() - (8.0 - (bar_tip_ahead_px() - SHUTTLE_REACH_M * 16) + tip_aft_corner_px())
     if not (0.1 <= gap <= 0.3):
         errs.append(f"pusher front {gap:.3f} px behind the launch-bar head (want 0.1..0.3)")
-    # 对正包络里逐姿态做 OBB 分离轴检查：前起落架（弹射杆 0..1 放下）× 梭车，弹射杆 × 甲板板
+    # 对正包络里逐姿态做 OBB 分离轴检查：两种前起落架（弹射杆 0..1 放下）× 梭车，弹射杆 × 甲板板
     worst, cfgs = clash_scan(models["emals_shuttle"])
     if worst[0] > -CLASH_MARGIN:
         errs.append(f"launch bar / nose gear clips shuttle or deck: depth {worst[0]:.3f} px at {worst[1]}")
+    worst_big, _ = clash_scan(models["emals_shuttle"], "nose_big")
+    if worst_big[0] > -CLASH_MARGIN:
+        errs.append(f"launch bar / big nose gear clips shuttle or deck: depth {worst_big[0]:.3f} px at {worst_big[1]}")
+    # VW-2：大轮前起落架的挂头相对虚拟挂点 = 标准前轮（模型实测，不只是公式），弹射物理与梭车画面不用分种类
+    head_err = 0.0
+    for d in (-CLASH_PITCH_DEG, -CLASH_PITCH_DEG / 2, 0.0, CLASH_PITCH_DEG / 2, CLASH_PITCH_DEG):
+        heads = {kk: bar_head_deck(kk, math.radians(d)) for kk in NOSE_KINDS}
+        ref = heads["nose"]
+        head_err = max(head_err, abs(ref[0] - LG.lb_tip_ahead_px(math.radians(d))),
+                       *(abs(h[j] - ref[j]) for h in heads.values() for j in range(2)))
+    # 俯仰 ±6° 时虚拟挂点比标准轮轴高 hd·(1 − cos p) ≈ 0.02 px（机体系下移、甲板系不完全竖直），挂头前伸差同量级（约 1 mm）
+    if head_err > 0.05:
+        errs.append(f"launch-bar head differs between nose gears / formula by {head_err:.3f} px")
     stats["checks"] = {"barTipAheadPx": r4(bar_tip_ahead_px()), "pushGapPx": r4(gap),
                        "pushSteps": [[r4(v) for v in s] for s in push_steps()], "carriageRearAtHookBehindPx": r4(rear_px),
                        "clash": {"poses": cfgs, "minClearancePx": r4(-worst[0]), "at": worst[1]},
+                       "clashBigNose": {"poses": cfgs, "minClearancePx": r4(-worst_big[0]), "at": worst_big[1]},
+                       "barHeadMatchPx": r4(head_err),
                        "envelope": {"lateralM": ALIGN_LATERAL_M, "yawDeg": ALIGN_YAW_DEG, "pitchDeg": CLASH_PITCH_DEG}}
     return errs, stats
 
