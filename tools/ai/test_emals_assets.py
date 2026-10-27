@@ -95,7 +95,7 @@ def main():
     check("RadarPartialModels.EMALS_SHUTTLE_RL" in cs and "EMALS_ROTOR" not in cs, "梭车 partial 在 RegisterAdditional 登记")
     check("EmalsTrackRenderer::new" in cs and "EMALS_TRACK_BE.get()" in cs, "梭车由轨道起点段渲染（在轨道自己的船坐标系里）")
     tb = src("vehicle/catapult/EmalsTrackBlock.java")
-    check("state.getValue(PART) == EmalsTrackPart.START ? IBE.super.newBlockEntity(pos, state) : null" in tb
+    check("state.getValue(PART) == EmalsTrackPart.START ? new EmalsTrackBlockEntity(pos, state) : null" in tb
           and "level.removeBlockEntity(pos)" in tb, "只有起点段带方块实体；起点段变中段 / 拆掉时撤掉")
     check("EmalsBindMode.take(" in tb and "console.bindTo(start, player)" in tb, "绑定：控制台绑定模式下空手右键任一轨道段")
     con = src("vehicle/catapult/EmalsControllerBlockEntity.java")

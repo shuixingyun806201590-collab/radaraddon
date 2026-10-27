@@ -5,6 +5,7 @@
 - `不贴合MC 四阶外壳 UV` → [像素材质](tech/TK-ART-001-minecraft-pixel-materials.md)；视觉待验。
 
 ## 高频定位
+- `Create SRG render final newBlockEntity` → [构建入口](lessons/create-srg-render-build.md)；编译过，游戏待验。
 - `观战/回放` → [录像](lessons/observer-replay-boundaries.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)。
 - 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；`支线战区炸不掉` → [战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机` → [互不删怪](lessons/taov-campaign-separation.md)；`核弹锁节点` → [3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
