@@ -113,11 +113,19 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
-    /** VW-1：机载雷达 HUD 机轮刹车（默认 `）：按住满刹，双击锁停机刹车。 */
+    /** VW-1：机载雷达 HUD 机轮刹车（默认 `）：按住满刹，松开即松。 */
     public static final KeyMapping HUD_BRAKE = new KeyMapping(
             "key.radaraddon.hud_brake",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_GRAVE_ACCENT,
+            "key.categories.radaraddon"
+    );
+
+    /** 用户 10-27 "锁车得额外多个键"：机载雷达 HUD 停机刹车（默认 =）：按一下锁上，再按松开（原来的双击 ` 已取消，免得点刹误锁）。 */
+    public static final KeyMapping HUD_PARK_BRAKE = new KeyMapping(
+            "key.radaraddon.hud_park_brake",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_EQUAL,
             "key.categories.radaraddon"
     );
 
@@ -260,6 +268,7 @@ public class KeyBindings {
         event.register(HUD_HEAD_AIM);
         event.register(HUD_GEAR);
         event.register(HUD_BRAKE);
+        event.register(HUD_PARK_BRAKE);
         event.register(HUD_CATAPULT);
         event.register(HUD_TAILHOOK);
         event.register(HUD_FIRE);

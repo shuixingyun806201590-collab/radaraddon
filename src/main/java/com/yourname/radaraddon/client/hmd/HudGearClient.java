@@ -77,28 +77,17 @@ public final class HudGearClient {
 		return (System.currentTimeMillis() / 250L) % 2L == 0L ? "CAT" : ">>>";
 	}
 
-	private static final long DOUBLE_TAP_MS = 350L;
 	private static final int BRAKE_RESEND_TICKS = 10;
 	private static BlockPos brakePos;
 	private static boolean braking, parked;
 	private static int brakeResend;
-	private static long lastPressMs;
 
 	/**
 	 * 刹车键（每客户端 tick，HUD 在用时）：按住 = 满刹（按下立刻发、按住每 10 tick 续一次，服务端 20 tick 没续自动松开），
-	 * 松开发一次松开；350 ms 内连按两下 = 停机刹车切换。
+	 * 松开发一次松开。停机刹车是单独的键（KeyBindings.HUD_PARK_BRAKE → {@link #togglePark}，用户 10-27），不再双击。
 	 */
-	public static void tickBrake(BlockPos radarPos, int presses, boolean down) {
+	public static void tickBrake(BlockPos radarPos, boolean down) {
 		if (radarPos == null) return;
-		for (int i = 0; i < presses; i++) {
-			long now = System.currentTimeMillis();
-			if (now - lastPressMs <= DOUBLE_TAP_MS) {
-				togglePark(radarPos);
-				lastPressMs = 0L;
-			} else {
-				lastPressMs = now;
-			}
-		}
 		if (down) {
 			if (!braking || --brakeResend <= 0 || !radarPos.equals(brakePos)) {
 				send(radarPos, "BRAKE", 1f);

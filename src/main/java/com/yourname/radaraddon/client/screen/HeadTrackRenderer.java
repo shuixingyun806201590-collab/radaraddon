@@ -229,6 +229,7 @@ public class HeadTrackRenderer {
             while (KeyBindings.HUD_HEAD_AIM.consumeClick()) {}
             while (KeyBindings.HUD_GEAR.consumeClick()) {}
             while (KeyBindings.HUD_BRAKE.consumeClick()) {}
+            while (KeyBindings.HUD_PARK_BRAKE.consumeClick()) {}
             while (KeyBindings.HUD_CATAPULT.consumeClick()) {}
             while (KeyBindings.HUD_TAILHOOK.consumeClick()) {}
             com.yourname.radaraddon.client.hmd.HudGearClient.releaseBrake();
@@ -396,9 +397,11 @@ public class HeadTrackRenderer {
         while (KeyBindings.HUD_TAILHOOK.consumeClick()) {
             com.yourname.radaraddon.client.hmd.HudGearClient.tailhook(activeRadarPos);
         }
-        int brakePresses = 0;
-        while (KeyBindings.HUD_BRAKE.consumeClick()) brakePresses++;
-        com.yourname.radaraddon.client.hmd.HudGearClient.tickBrake(activeRadarPos, brakePresses, KeyBindings.HUD_BRAKE.isDown());
+        while (KeyBindings.HUD_BRAKE.consumeClick()) {}
+        com.yourname.radaraddon.client.hmd.HudGearClient.tickBrake(activeRadarPos, KeyBindings.HUD_BRAKE.isDown());
+        while (KeyBindings.HUD_PARK_BRAKE.consumeClick()) {
+            com.yourname.radaraddon.client.hmd.HudGearClient.togglePark(activeRadarPos);
+        }
         while (KeyBindings.HUD_SCAN_UP.consumeClick()) {
             HudRadarScope.slewScanEl(activeRadarPos, 5f);
         }
