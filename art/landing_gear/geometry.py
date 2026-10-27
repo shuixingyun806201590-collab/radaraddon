@@ -734,22 +734,23 @@ def build_big(kind):
         mdl.box("bay", [-1.0, k["act_y"] - 0.6, mz - 0.6], [1.0, top_in, mz + 0.6], dark, part="act_mount")
         mdl.bone("leg", "bay", [0, T, 0])
         mdl.box("leg", [-2.4, T - 0.9, -0.9], [2.4, T + 0.9, 0.9], strut)  # 耳轴
-        mdl.box("leg", [-1.2, pe, -1.2], [1.2, T - 0.9, 1.2], strut)  # 支柱上段
+        mdl.box("leg", [-1.8, pe, -1.8], [1.8, T - 0.9, 1.8], strut)  # 支柱上段（VW-3 加粗 2.4 → 3.6 px）
         mdl.box("leg", [-0.6, T + 0.9, -0.6], [0.6, T + k["lever"] + 0.6, 0.6], dark)  # 收放杠杆（朝上）
         mdl.bone("ext", "leg", [0, pe, 0])
-        mdl.box("ext", [-1.5, pe - 16.0, -1.5], [1.5, pe, 1.5], strut)
-        mdl.box("ext", [-1.8, pe - 16.0, -1.8], [1.8, pe - 15.0, 1.8], dark)
+        mdl.box("ext", [-2.0, pe - 16.0, -2.0], [2.0, pe, 2.0], strut)
+        mdl.box("ext", [-2.3, pe - 16.0, -2.3], [2.3, pe - 15.0, 2.3], dark)
         mdl.bone("lower", "leg", [0, T, 0])
-        mdl.box("lower", [-1.8, pe - 1.5, -1.8], [1.8, pe, 1.8], mats("stripe"))  # 转向套
+        mdl.box("lower", [-2.4, pe - 1.5, -2.4], [2.4, pe, 2.4], mats("stripe"))  # 转向套
         mdl.bone("steer", "lower", [0, pe, 0])
-        mdl.box("steer", [-1.2, ky, -1.2], [1.2, pe - 1.5, 1.2], strut)  # 竖直段
-        mdl.box("steer", [-0.6, ky - L45 - 0.6, -0.9], [0.6, ky + 1.2, 0.9], strut, rot=(45.0, 0, 0), pivot=[0, ky, 0])  # 45° 段（刀形）
+        mdl.box("steer", [-1.9, ky, -1.9], [1.9, pe - 1.5, 1.9], strut)  # 竖直段（VW-3 加粗 2.4 → 3.8 px）
+        # 45° 段（刀形：两片摇臂夹着它，x 只能 ±0.6；VW-3 截面加深 1.8 → 3.0 px）
+        mdl.box("steer", [-0.6, ky - L45 - 0.6, -1.9], [0.6, ky + 1.9, 1.9], strut, rot=(45.0, 0, 0), pivot=[0, ky, 0])
         for a in (0.0, 45.0):  # 扭簧筒（八角）
-            mdl.box("steer", [-0.6, ys - 1.4, pz - 0.58], [0.6, ys + 1.4, pz + 0.58], dark, rot=(a, 0, 0), pivot=[0, ys, pz])
-            mdl.box("steer", [-0.6, ys - 0.58, pz - 1.4], [0.6, ys + 0.58, pz + 1.4], dark, rot=(a, 0, 0), pivot=[0, ys, pz])
+            mdl.box("steer", [-0.6, ys - 1.9, pz - 0.79], [0.6, ys + 1.9, pz + 0.79], dark, rot=(a, 0, 0), pivot=[0, ys, pz])
+            mdl.box("steer", [-0.6, ys - 0.79, pz - 1.9], [0.6, ys + 0.79, pz + 1.9], dark, rot=(a, 0, 0), pivot=[0, ys, pz])
         parent = "steer"
         mdl.bone("arm", parent, [0, ys, pz])
-        mdl.sym("arm", [0.65, ys - 0.7, pz - 0.9], [1.25, ys + 0.7, 0.7], mats("link"))  # 摇臂（两片夹着刀形支柱）
+        mdl.sym("arm", [0.65, ys - 1.0, pz - 1.0], [1.25, ys + 1.0, 0.8], mats("link"))  # 摇臂（两片夹着刀形支柱）
         mdl.box("arm", [-1.25, ys - 0.5, pz - 0.5], [1.25, ys + 0.5, pz + 0.5], dark)  # 铰销
         mdl.box("arm", [-6.0, ys - 0.5, -0.5], [6.0, ys + 0.5, 0.5], dark, part="axle")
         # 弹射杆吊架：挂在轮轴上、反转摇臂角保持水平；铰点在轮轴下 lb_drop、前 −LB_ZC（离甲板与标准前轮同高）
@@ -769,7 +770,9 @@ def build_big(kind):
         add_doors(mdl, kind)
         return mdl
     # 主 / 尾：两侧侧板
-    x0, x1 = (4.9, 5.9) if kind == "main_big" else (3.4, 4.4)        # 支柱侧板
+    # 支柱侧板（主轮夹在摇臂层 4.0..4.8 与放下的舱门加强筋 x 6.05 之间，只能加深；尾轮 VW-3 加厚 1.0 → 1.4 px）
+    x0, x1 = (4.9, 5.9) if kind == "main_big" else (3.4, 4.8)
+    hz = 2.2 if kind == "main_big" else 1.8                           # 侧板截面半深（VW-3 0.8 → 2.2 / 1.8）
     a0, a1 = (4.0, 4.8) if kind == "main_big" else (2.5, 3.3)        # 摇臂 / 减震器所在的那一层
     if kind == "main_big":
         mdl.sym("bay", [6.4, T - 1.4, -1.4], [i - w, T + 1.4, 1.4], dark, part="leg_mount")  # 耳轴座（侧墙上）
@@ -777,37 +780,37 @@ def build_big(kind):
         mdl.sym("bay", [4.7, k["act_y"] - 0.6, mz - 0.7], [6.1, top_in, mz + 0.7], dark, part="act_mount")
         mdl.bone("leg", "bay", [0, T, 0])
         mdl.sym("leg", [x1, T - 0.9, -0.9], [6.9, T + 0.9, 0.9], dark)  # 耳轴销
-        mdl.sym("leg", [x0, pe, -0.8], [x1, T + 1.0, 0.8], strut)  # 侧板上段
+        mdl.sym("leg", [x0, pe, -hz], [x1, T + 1.0, hz], strut)  # 侧板上段
         mdl.sym("leg", [x0 + 0.2, T + 1.0, -0.6], [x1 - 0.2, T + k["lever"] + 0.6, 0.6], dark)  # 收放杠杆（朝上）
         mdl.bone("ext", "leg", [0, pe, 0])
-        mdl.sym("ext", [x0, pe - 16.0, -1.0], [x1 + 0.1, pe, 1.0], strut)
-        mdl.sym("ext", [x0 - 0.05, pe - 16.0, -1.2], [x1 + 0.3, pe - 15.0, 1.2], dark)  # 下法兰（内侧不探进减震器那一层）
+        mdl.sym("ext", [x0, pe - 16.0, -hz - 0.2], [x1, pe, hz + 0.2], strut)
+        mdl.sym("ext", [x0 - 0.05, pe - 16.0, -hz - 0.4], [x1 + 0.1, pe - 15.0, hz + 0.4], dark)  # 下法兰（内侧不探进减震器那一层、外侧不碰舱门筋）
         mdl.bone("lower", "leg", [0, T, 0])
         top = pe
         parent = "lower"
     else:  # 尾轮：舱顶轴承 + 主销（leg，不动）→ 叉冠与侧板（steer，转向）
-        mdl.box("bay", [-1.8, top_in - 1.5, -1.8], [1.8, top_in, 1.8], dark, part="leg_mount")
+        mdl.box("bay", [-2.2, top_in - 1.5, -2.2], [2.2, top_in, 2.2], dark, part="leg_mount")
         mdl.bone("leg", "bay", [0, T, 0])
-        mdl.box("leg", [-1.0, T - 0.5, -1.0], [1.0, top_in - 1.5, 1.0], strut)  # 主销
+        mdl.box("leg", [-1.4, T - 0.5, -1.4], [1.4, top_in - 1.5, 1.4], strut)  # 主销
         mdl.bone("steer", "leg", [0, T, 0])
-        mdl.box("steer", [-x1, T - 1.0, -1.2], [x1, T, 1.2], strut)  # 叉冠（主销下端插进来）
-        top = T - 1.0
+        mdl.box("steer", [-x1, T - 1.2, -hz - 0.3], [x1, T, hz + 0.3], strut)  # 叉冠（主销下端插进来）
+        top = T - 1.2
         parent = "steer"
     cx = (x0 + x1) / 2
-    mdl.sym(parent, [x0, ky, -0.8], [x1, top, 0.8], strut)  # 竖直段
-    mdl.sym(parent, [x0, ky - L45 - 0.6, -0.8], [x1, ky + 0.8, 0.8], strut, rot=(45.0, 0, 0), pivot=[cx, ky, 0])  # 45° 段
-    mdl.sym(parent, [x0, ys - 1.2, pz - 1.2], [x1, ys + 1.2, pz + 1.2], dark)  # 摇臂铰座
+    mdl.sym(parent, [x0, ky, -hz], [x1, top, hz], strut)  # 竖直段
+    mdl.sym(parent, [x0, ky - L45 - 0.6, -hz], [x1, ky + hz, hz], strut, rot=(45.0, 0, 0), pivot=[cx, ky, 0])  # 45° 段
+    mdl.sym(parent, [x0, ys - hz - 0.3, pz - hz - 0.3], [x1, ys + hz + 0.3, pz + hz + 0.3], dark)  # 摇臂铰座
     uy, uz, da = k["shock"]
     mdl.sym(parent, [a0, uy - 0.5, uz - 0.5], [x1, uy + 0.5, uz + 0.5], dark)  # 减震器上铰销
     mdl.bone("arm", parent, [0, ys, pz])
-    mdl.sym("arm", [a0, ys - 0.8, pz - 0.8], [a1, ys + 0.8, 0.8], mats("link"))  # 摇臂
+    mdl.sym("arm", [a0, ys - 1.1, pz - 1.1], [a1, ys + 1.1, 1.0], mats("link"))  # 摇臂（VW-3 1.6 → 2.2 px 高）
     mdl.sym("arm", [a0 - 0.1, ys - 0.6, pz - 0.6], [x0 + 0.1, ys + 0.6, pz + 0.6], dark)  # 铰销
     mdl.box("arm", [-a1, ys - 0.6, -0.6], [a1, ys + 0.6, 0.6], dark, part="axle")
     mdl.bone("wheel", "arm", [0, ys, 0])
     add_wheel(mdl, "wheel", 0.0, ys, k["wheel_w"], r, 1)
     # 油气减震器：上铰点 U → 摇臂上离铰点 da 的下铰点；外筒从 U 朝下（姿态里整体转到指向下铰点），杆随长度伸缩
     lmin, lmax = shock_range(kind)
-    lb = lmin - 2.8  # 压到底时外筒下端离摇臂还有距离（减震器约 30° 斜着靠近摇臂，外筒截面宽）
+    lb = lmin - 3.2  # 压到底时外筒下端离摇臂还有距离（减震器约 30° 斜着靠近摇臂，外筒截面宽；VW-3 摇臂加高后 2.8 → 3.2）
     lr = lmax - lb + 0.6
     mdl.bone("shock", parent, [0, uy, uz])
     mdl.sym("shock", [a0, uy - lb, uz - 0.55], [a1, uy + 0.5, uz + 0.55], dark)

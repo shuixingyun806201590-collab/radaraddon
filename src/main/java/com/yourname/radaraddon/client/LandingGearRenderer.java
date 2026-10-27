@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yourname.radaraddon.vehicle.wheel.FlatLandingGearBlock;
 import com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.LandingGearPose;
 import javax.annotation.Nullable;
@@ -31,6 +32,7 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 		LandingGearPose p = LandingGearPose.of(be.kind(), be.renderGear(), be.renderDoor(),
 				be.renderCompression(partialTick), be.renderSteer(partialTick), be.renderSpin(partialTick),
 				be.renderExtension(partialTick));
+		posY(model, "root", FlatLandingGearBlock.offsetY(be.getBlockState()) * 16.0);  // VW-3 半砖起落架上半装法：整套上移 8 px
 		rotX(model, "leg", p.legRotX);
 		rotY(model, "twist", p.twistRotY);
 		model.getBone("ext").ifPresent(bone -> {
