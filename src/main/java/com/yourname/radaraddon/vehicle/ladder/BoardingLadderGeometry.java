@@ -85,6 +85,33 @@ public final class BoardingLadderGeometry {
         return new double[]{x + a * cs + c * sn, y + b, z - a * sn + c * cs};
     }
 
+    /**
+     * The ladder's yaw as the client receives it (BL-3; user 10-27 "稍微蹭到两侧就会让视角抽搐 或者玩家位置回弹"): entity
+     * packets carry yaw as a byte, floor(yaw * 256 / 360). The server re-checks every player move against its own cells
+     * (ServerGamePacketListenerImpl.isPlayerCollidingWithAnythingNew, 1e-5 tolerance) and pulls the player back on any
+     * new overlap; with the server at, say, 37.3 degrees and the client at 36.56, the cells sat up to ~0.01 block apart, so
+     * brushing a tread or rail edge, or stepping onto the next tread, rubber-banded the player. The server keeps the yaw on
+     * this grid (in [-180, 180), one byte) so both sides build the very same boxes.
+     */
+    public static float netYaw(float yaw) {
+        float w = yaw % 360f;
+        if (w >= 180f) w -= 360f;
+        if (w < -180f) w += 360f;
+        int k = Math.round(w * 256f / 360f);
+        if (k >= 128) k -= 256;
+        return k * 360f / 256f;
+    }
+
+    /**
+     * A position on the 1/4096-block grid the entity move packets decode to (VecDeltaCodec: round(v * 4096) / 4096): the
+     * server keeps the ladder there so the client's decoded position equals it exactly (BL-3, see netYaw). Up rounds up
+     * (y: never into the surface the ladder stands on).
+     */
+    public static double netPos(double v, boolean up) {
+        if (!Double.isFinite(v)) return v;
+        return (up ? Math.ceil(v * 4096 - 1e-6) : Math.round(v * 4096)) / 4096.0;
+    }
+
     /** Cells 0-18 (cart and the entrance tread on it): a click there grabs or folds the ladder, not a height step. */
     public static final int GRIP_CELLS = 15 + 4;
     /** Ticks a player's further clicks on the same ladder are ignored (the use key repeats every 4 ticks while held). */

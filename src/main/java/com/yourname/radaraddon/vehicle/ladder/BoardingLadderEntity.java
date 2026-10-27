@@ -151,10 +151,27 @@ public class BoardingLadderEntity extends Entity {
         move(MoverType.SELF, new Vec3(vx, vy, vz));
         setDeltaMovement(vx, onGround() ? 0 : vy, vz);
         entityData.set(ROLLING, pusher != null);
+        snapToNet();
+    }
+
+    /**
+     * Keeps the pose on what the client decodes from the entity packets (BoardingLadderGeometry.netYaw / netPos, BL-3), so the
+     * collision cells are identical on both sides and the server's move check never sees an edge the client did not.
+     */
+    void snapToNet() {
+        float yaw = BoardingLadderGeometry.netYaw(getYRot());
+        if (yaw != getYRot()) setYRot(yaw);
+        double x = BoardingLadderGeometry.netPos(getX(), false), y = BoardingLadderGeometry.netPos(getY(), true), z = BoardingLadderGeometry.netPos(getZ(), false);
+        if (x != getX() || y != getY() || z != getZ()) setPos(x, y, z);
     }
 
     private void clientMove() {
-        if (lerpSteps > 0) {
+        if (lerpSteps == 1) {
+            // the last step lands exactly on the server pose (a + (b - a) need not equal b): the cells must match it (BL-3)
+            setPos(lerpX, lerpY, lerpZ);
+            setYRot((float) lerpYaw);
+            lerpSteps = 0;
+        } else if (lerpSteps > 1) {
             setPos(getX() + (lerpX - getX()) / lerpSteps, getY() + (lerpY - getY()) / lerpSteps, getZ() + (lerpZ - getZ()) / lerpSteps);
             setYRot(getYRot() + (float) Mth.wrapDegrees(lerpYaw - getYRot()) / lerpSteps);
             lerpSteps--;

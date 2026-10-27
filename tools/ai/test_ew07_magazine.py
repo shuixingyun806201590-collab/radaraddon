@@ -49,7 +49,7 @@ import java.lang.annotation.*;
 public @interface Nullable {}
 ''',
     'net/minecraft/nbt/Tag.java': '''package net.minecraft.nbt;
-public interface Tag { int TAG_BYTE=1; int TAG_INT=3; int TAG_LIST=9; int TAG_COMPOUND=10; }
+public interface Tag { int TAG_BYTE=1; int TAG_INT=3; int TAG_STRING=8; int TAG_LIST=9; int TAG_COMPOUND=10; int TAG_ANY_NUMERIC=99; }
 ''',
     'net/minecraft/nbt/ListTag.java': '''package net.minecraft.nbt;
 import java.util.*;
@@ -83,6 +83,8 @@ public class CompoundTag implements Tag {
     if(type==TAG_LIST) return v instanceof ListTag;
     if(type==TAG_COMPOUND) return v instanceof CompoundTag;
     if(type==TAG_INT) return v instanceof Integer;
+    if(type==TAG_STRING) return v instanceof String;
+    if(type==TAG_ANY_NUMERIC) return v instanceof Number;
     return v!=null;
   }
   public void remove(String k){ m.remove(k); }
@@ -93,6 +95,9 @@ public class CompoundTag implements Tag {
     Object v=m.get(k);
     if(v instanceof CompoundTag) return TAG_COMPOUND;
     if(v instanceof ListTag) return TAG_LIST;
+    if(v instanceof String) return TAG_STRING;
+    if(v instanceof Integer) return TAG_INT;
+    if(v instanceof Byte) return TAG_BYTE;
     return 0;
   }
 }
@@ -533,6 +538,61 @@ public final class Ew07MagazineChecks {
         CompoundTag oddOut=BlueprintInventoryStrip.strippedCopy(odd);
         req(!oddOut.contains("Rack2"), "unnamed handler stripped by shape");
         req(oddOut.contains("Config") && oddOut.getCompound("Config").getInt("Size")==3, "Size without Items kept");
+        // MS-1 (player report 10-27): a stored mechanical arm's HeldItem came back in every paid copy
+        CompoundTag arm=new CompoundTag();
+        arm.put("HeldItem", stack("minecraft:diamond_block", 64));
+        arm.put("InteractionPoints", new net.minecraft.nbt.ListTag());
+        arm.putString("Phase", "SEARCH_INPUTS");
+        CompoundTag armOut=BlueprintInventoryStrip.strippedCopy(arm);
+        req(!armOut.contains("HeldItem") && "SEARCH_INPUTS".equals(armOut.getString("Phase")) && armOut.contains("InteractionPoints"), "arm HeldItem stripped, arm setup kept");
+        // any stack shape under any key, any depth, and in lists: chute Item, lectern Book (in a sub-tag), unknown mods
+        CompoundTag misc=new CompoundTag();
+        misc.put("Item", stack("minecraft:netherite_block", 1));
+        CompoundTag inner=new CompoundTag();
+        inner.put("Mystery", stack("othermod:gold", 9));
+        inner.putInt("Speed", 7);
+        misc.put("Machine", inner);
+        net.minecraft.nbt.ListTag buffer=new net.minecraft.nbt.ListTag();
+        buffer.add(stack("minecraft:emerald", 64));
+        CompoundTag notStack=new CompoundTag();
+        notStack.putString("id", "create:point");
+        notStack.putInt("Mode", 2);
+        buffer.add(notStack);
+        misc.put("Queue", buffer);
+        CompoundTag miscOut=BlueprintInventoryStrip.strippedCopy(misc);
+        req(!miscOut.contains("Item"), "top-level stack (chute, copycat consumed block) stripped");
+        req(!miscOut.getCompound("Machine").contains("Mystery") && miscOut.getCompound("Machine").getInt("Speed")==7, "nested stack stripped, sibling config kept");
+        req(miscOut.getList("Queue",10).size()==1 && miscOut.getList("Queue",10).getCompound(0).getInt("Mode")==2, "stacks dropped from lists, non-stack entries kept");
+        // depot: HeldItem is a transported stack wrapping the item; deployer overflow; lectern; jukebox; a flag of the same name stays
+        CompoundTag depot=new CompoundTag();
+        CompoundTag held=new CompoundTag();
+        held.put("Item", stack("minecraft:diamond", 3));
+        held.putInt("BeltPosition", 1);
+        depot.put("HeldItem", held);
+        depot.put("OutputBuffer", buffer);
+        depot.put("Book", stack("minecraft:written_book", 1));
+        depot.put("RecordItem", stack("minecraft:music_disc_cat", 1));
+        depot.putBoolean("Overflow", true);
+        CompoundTag depotOut=BlueprintInventoryStrip.strippedCopy(depot);
+        req(!depotOut.contains("HeldItem") && !depotOut.contains("OutputBuffer") && !depotOut.contains("Book") && !depotOut.contains("RecordItem"), "holder wrappers dropped whole");
+        req(depotOut.getBoolean("Overflow"), "a plain flag named like a holder is kept");
+        // ghost config: Create filter (not a real filter item) and redstone-link frequencies stay
+        CompoundTag funnel=new CompoundTag();
+        funnel.put("Filter", stack("minecraft:iron_ingot", 1));
+        funnel.put("FrequencyFirst", stack("minecraft:red_dye", 1));
+        funnel.put("FrequencyLast", stack("minecraft:blue_dye", 1));
+        CompoundTag funnelOut=BlueprintInventoryStrip.strippedCopy(funnel);
+        req(funnelOut.contains("Filter") && funnelOut.contains("FrequencyFirst") && funnelOut.contains("FrequencyLast"), "ghost filter and link frequencies kept");
+        CompoundTag real=new CompoundTag();
+        real.put("Filter", stack("create:attribute_filter", 1));
+        req(!BlueprintInventoryStrip.strippedCopy(real).contains("Filter"), "a real (consumed) filter item in the slot is stripped");
+    }
+
+    static CompoundTag stack(String id, int count){
+        CompoundTag c=new CompoundTag();
+        c.putString("id", id);
+        c.putByte("Count", (byte) count);
+        return c;
     }
 
     static CompoundTag handler(int size){

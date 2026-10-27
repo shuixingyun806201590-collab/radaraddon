@@ -26,7 +26,9 @@ public class BoardingLadderItem extends Item {
         BoardingLadderEntity ladder = BoardingLadderRegistry.LADDER.get().create(sl);
         if (ladder == null) return InteractionResult.FAIL;
         float yaw = ctx.getPlayer() == null ? 0 : ctx.getPlayer().getYRot();
-        ladder.moveTo(at.x, at.y, at.z, yaw, 0);
+        // on the packets' grid from the first add packet on, so client and server cells match (BL-3)
+        ladder.moveTo(BoardingLadderGeometry.netPos(at.x, false), BoardingLadderGeometry.netPos(at.y, true), BoardingLadderGeometry.netPos(at.z, false),
+                BoardingLadderGeometry.netYaw(yaw), 0);
         if (!sl.noCollision(ladder, ladder.getBoundingBox())) return InteractionResult.FAIL;
         sl.addFreshEntity(ladder);
         sl.gameEvent(ctx.getPlayer(), GameEvent.ENTITY_PLACE, at);

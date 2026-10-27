@@ -61,7 +61,33 @@ public class LadderHarness {
         o.append(",\"grip\":[");
         for (int i = -1; i <= BoardingLadderGeometry.CELLS; i++) { if (i > -1) o.append(','); o.append(BoardingLadderGeometry.grip(i)); }
         o.append("],\"gap\":").append(BoardingLadderGeometry.CLICK_GAP);
-        o.append(",\"cellsN\":").append(BoardingLadderGeometry.CELLS).append('}');
+        o.append(",\"cellsN\":").append(BoardingLadderGeometry.CELLS);
+        // BL-3: the server's cells against the client's, after the vanilla wire (yaw byte floor(y*256/360) -> b*360/256;
+        // position VecDeltaCodec round(v*4096)/4096), with and without the server keeping its pose on that grid
+        java.util.Random r = new java.util.Random(27);
+        double worstNet = 0, worstRaw = 0;
+        for (int n = 0; n < 4000; n++) {
+            float yaw = (float) (r.nextDouble() * 720 - 360);
+            double px = r.nextDouble() * 60000 - 30000, py = 60 + r.nextDouble() * 40, pz = r.nextDouble() * 60000 - 30000, h = 1 + r.nextDouble() * 2;
+            double[][] c = BoardingLadderGeometry.cells(h);
+            for (int mode = 0; mode < 2; mode++) {
+                float ys = mode == 0 ? BoardingLadderGeometry.netYaw(yaw) : yaw;
+                double xs = mode == 0 ? BoardingLadderGeometry.netPos(px, false) : px, yS = mode == 0 ? BoardingLadderGeometry.netPos(py, true) : py,
+                        zs = mode == 0 ? BoardingLadderGeometry.netPos(pz, false) : pz;
+                float yc = (float) (((byte) (int) Math.floor(ys * 256.0F / 360.0F)) * 360) / 256.0F;
+                double xc = Math.round(xs * 4096.0) / 4096.0, ycY = Math.round(yS * 4096.0) / 4096.0, zc = Math.round(zs * 4096.0) / 4096.0;
+                for (double[] cc : c) {
+                    double[] a = BoardingLadderGeometry.worldBox(cc, xs, yS, zs, ys), b = BoardingLadderGeometry.worldBox(cc, xc, ycY, zc, yc);
+                    for (int k = 0; k < 6; k++) {
+                        double d = Math.abs(a[k] - b[k]);
+                        if (mode == 0) worstNet = Math.max(worstNet, d); else worstRaw = Math.max(worstRaw, d);
+                    }
+                }
+            }
+        }
+        o.append(",\"netWorst\":").append(worstNet).append(",\"rawWorst\":").append(worstRaw);
+        o.append(",\"netYaw\":[").append(BoardingLadderGeometry.netYaw(37.3f)).append(',').append(BoardingLadderGeometry.netYaw(179.9f)).append(',').append(BoardingLadderGeometry.netYaw(-540f)).append(']');
+        o.append(",\"netUp\":[").append(BoardingLadderGeometry.netPos(64.0, true)).append(',').append(BoardingLadderGeometry.netPos(64.00001, true)).append(']').append('}');
         System.out.println(o);
     }
 }
@@ -197,6 +223,13 @@ def main():
     check(abs(dock[0] - 2.2) < 1e-9 and math.isnan(dock[1]) and dock[2] == 3 and dock[3] == 1, "a sill docks only near its candidate; one a little above 3 (or below 1) docks at the end")
     check(abs(out["front"][0] + .0625) < 1e-9 and abs(out["front"][1] - .9375) < 1e-9, "the deck's front edge runs forward 1 block as it rises 2")
 
+    # ---- BL-3 (user 10-27 "稍微蹭到两侧就会让视角抽搐 或者玩家位置回弹"): server and client cells identical ----
+    check(out["netWorst"] == 0.0, "pose kept on the wire grid: client cells equal the server's exactly (4000 random poses)")
+    check(out["rawWorst"] > 1e-3, "old: a free yaw/position leaves the cells up to %.4f block apart (> the 1e-5 move-check tolerance)" % out["rawWorst"])
+    ny = out["netYaw"]
+    check(abs(ny[0] - 37.96875) < 1e-6 and ny[1] == -180.0 and ny[2] == -180.0, "yaw snaps to 1/256 turns in [-180, 180) (one byte on the wire)")
+    check(out["netUp"][0] == 64.0 and out["netUp"][1] > 64.00001 and out["netUp"][1] - 64 < 1 / 4096 + 1e-12, "y rounds up onto the grid (never into the ground)")
+
     # ---- 5. wiring ----
     src = {p.name: p.read_text(encoding="utf-8") for p in PKG.rglob("*.java")}
     ent, part, geo, rnd = src["BoardingLadderEntity.java"], src["BoardingLadderPart.java"], src["BoardingLadderGeometry.java"], src["BoardingLadderRenderer.java"]
@@ -210,6 +243,12 @@ def main():
     check('findField(ServerGamePacketListenerImpl.class, "f_9737_")' in ent and "if (e instanceof ServerPlayer sp) ground(sp);" in ent,
           "a player standing on the deck is grounded for the dedicated server's fly kick (aboveGroundTickCount, SRG f_9737_)")
     check('putFloat("Height"' in ent and 'putFloat("Target"' in ent, "saves Height and Target")
+    sm = ent[ent.index("private void serverMove()"):ent.index("void snapToNet()")]
+    check(sm.rstrip().endswith("snapToNet();\n    }") or "snapToNet();\n    }" in sm, "the server snaps its pose to the wire grid after every move")
+    item = src["BoardingLadderItem.java"]
+    check("BoardingLadderGeometry.netYaw(yaw)" in item and "BoardingLadderGeometry.netPos(at.x, false)" in item, "placement starts on the grid (the add packet carries it)")
+    cm = ent[ent.index("private void clientMove()"):ent.index("public void lerpTo(")]
+    check("if (lerpSteps == 1)" in cm and "setPos(lerpX, lerpY, lerpZ);" in cm and "setYRot((float) lerpYaw);" in cm, "the client's last lerp step lands exactly on the server pose")
     # ---- BL-2 (user 10-26 "松手右键判定有问题 总是和调节高度冲突") ----
     cells1 = out["cells"]["0"]
     grip = out["grip"]
