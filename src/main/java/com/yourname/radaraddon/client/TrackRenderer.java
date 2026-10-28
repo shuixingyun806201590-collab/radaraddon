@@ -59,7 +59,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		boolean back = s.hasProperty(TrackBlock.BACK) && s.getValue(TrackBlock.BACK);
 		double dist = be.renderDistance(partialTick);
 		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), dist, be.rightSide(), front, back, be.endDy(), be.endDz(),
-				skirt(s));
+				skirt(s), be.renderHydro(partialTick));
 		bone(model, "road", p.roadPosY, 0.0, p.roadRotX, !p.road);
 		bone(model, "idler", p.idlerPosY, p.idlerPosZ, p.idlerRotX, p.type != TrackPose.FRONT_END);
 		bone(model, "sprocket", p.sprocketPosY, p.sprocketPosZ, p.sprocketRotX, p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
@@ -106,7 +106,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		boolean skirtF = false;
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
-			us[i] = TrackPose.susp(kind, c == null ? kind.sag * kind.travel : c.renderCompression(partial));
+			us[i] = c == null ? 0.0 : TrackPose.lift(kind, c.renderCompression(partial), c.renderHydro(partial));
 			cellLight[i] = c == null || c.getLevel() == null ? ownLight : LevelRenderer.getLightColor(c.getLevel(), c.getBlockPos());
 			if (i == 0 && c != null) {
 				dyF = c.endDy();

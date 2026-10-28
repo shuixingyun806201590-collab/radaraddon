@@ -3,6 +3,7 @@ package com.yourname.radaraddon.vehicle.wheel;
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -41,6 +42,15 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	private int rowCells = 1;
 	/** 本格端轮偏移 px（车头格 = 诱导轮，车尾格 = 主动轮；中间格 / 单独一格存着不用）。 */
 	private int endDy, endDz;
+	/**
+	 * TR-3 液气悬挂：升高目标 / 当前 m（服务端按通道键推，交给物理当支柱伸出量；客户端画面跟同步值平滑），
+	 * 各通道响应（0 不跟 / 1 升键升 / −1 升键降；新 NBT 键 {@code TrackHydro*}）。
+	 */
+	private double hydroTarget, hydroNow, hydroSent, hydroShown, hydroShownPrev;
+	private final byte[] hydroCh = new byte[TrackHydroControl.CHANNELS];
+	private long hydroResetSeen = Long.MIN_VALUE;
+	private boolean hydroResetInit;
+	private static final double HYDRO_TICK = 0.05;
 
 	public TrackBlockEntity(BlockPos pos, BlockState state) {
 		super(RadarAddonMod.TRACK_BE.get(), pos, state);
@@ -168,6 +178,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		super.write(tag, clientPacket);
 		tag.putInt("TrackEndDy", endDy);
 		tag.putInt("TrackEndDz", endDz);
+		tag.putDouble("TrackHydroTarget", hydroTarget);
+		tag.putDouble("TrackHydroNow", hydroNow);
+		tag.putByteArray("TrackHydroCh", hydroCh.clone());
 	}
 
 	@Override
@@ -175,21 +188,104 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		super.read(tag, clientPacket);
 		endDy = TrackPose.clampDy(tag.getInt("TrackEndDy"));
 		endDz = TrackPose.clampDz(tag.getInt("TrackEndDz"));
+		hydroTarget = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroTarget"));
+		hydroNow = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroNow"));
+		byte[] ch = tag.getByteArray("TrackHydroCh");
+		for (int c = 0; c < hydroCh.length; c++) hydroCh[c] = c < ch.length ? (byte) Math.max(-1, Math.min(1, ch[c])) : 0;
+		if (!clientPacket) hydroShown = hydroShownPrev = hydroNow;
 	}
 
 	@Override
 	public void tick() {
 		super.tick();
-		if (level != null && level.isClientSide) com.yourname.radaraddon.client.TrackEffects.tick(this);
+		if (level == null) return;
+		if (level.isClientSide) {
+			hydroShownPrev = hydroShown;
+			hydroShown = approach(hydroShown, hydroNow, TrackPose.HYDRO_SPEED * HYDRO_TICK);
+			com.yourname.radaraddon.client.TrackEffects.tick(this);
+		} else {
+			stepHydro();
+		}
+	}
+
+	// ---- TR-3 液气悬挂 ----
+
+	@Override
+	protected double extensionNow() {
+		return hydroNow;
+	}
+
+	/** 服务端每 tick：按本船按着的通道键与本格响应推升高目标（复位键归零），当前值按液压速度跟过去。 */
+	private void stepHydro() {
+		long ship = boundShipId();
+		if (ship > 0) {
+			long stamp = TrackHydroControl.resetStamp(ship);
+			if (!hydroResetInit) {
+				hydroResetSeen = stamp;
+				hydroResetInit = true;
+			} else if (stamp > hydroResetSeen) {
+				hydroResetSeen = stamp;
+				hydroTarget = 0.0;
+			}
+			int mask = TrackHydroControl.mask(ship, level.getGameTime()), dir = 0;
+			for (int c = 0; c < TrackHydroControl.CHANNELS; c++) dir += hydroCh[c] * TrackHydroControl.direction(mask, c);
+			if (dir != 0) hydroTarget = TrackPose.clampHydro(kind, hydroTarget + Math.signum(dir) * TrackPose.HYDRO_SPEED * HYDRO_TICK);
+		}
+		if (hydroNow == hydroTarget) return;
+		hydroNow = approach(hydroNow, hydroTarget, TrackPose.HYDRO_SPEED * HYDRO_TICK);
+		setChanged();
+		if (ship > 0) VsPhysics.wakeById(ship);
+		if (Math.abs(hydroNow - hydroSent) > 0.03 || hydroNow == hydroTarget) {
+			hydroSent = hydroNow;
+			sendData();
+		}
+	}
+
+	private static double approach(double from, double to, double step) {
+		return Math.abs(to - from) <= step ? to : from + Math.copySign(step, to - from);
+	}
+
+	/** 本格对通道 c 的响应：0 不跟 / 1 升键升 / −1 升键降。 */
+	public int hydroChannel(int c) {
+		return c >= 0 && c < hydroCh.length ? hydroCh[c] : 0;
+	}
+
+	/** 服务端：设本格对通道 c 的响应（夹到 −1..1）。 */
+	public void setHydroChannel(int c, int v) {
+		if (c < 0 || c >= hydroCh.length) return;
+		byte nv = (byte) Math.max(-1, Math.min(1, v));
+		if (hydroCh[c] == nv) return;
+		hydroCh[c] = nv;
+		setChanged();
+		sendData();
+	}
+
+	public double hydroNow() {
+		return hydroNow;
+	}
+
+	public double hydroTarget() {
+		return hydroTarget;
+	}
+
+	/** 服务端：直接设升高目标（界面"归零"）。 */
+	public void setHydroTarget(double v) {
+		hydroTarget = TrackPose.clampHydro(kind, v);
+		setChanged();
+	}
+
+	/** 渲染用：液气升高 m（客户端平滑、插值）。 */
+	public double renderHydro(float partial) {
+		return hydroShownPrev + (hydroShown - hydroShownPrev) * partial;
 	}
 
 	// ---- 客户端特效用（client.TrackEffects） ----
 
-	/** 接地点（船坞坐标；按画面减震）：轮心 = 挂点下 (行程 − 压缩)，再下一个接地半径。 */
+	/** 接地点（船坞坐标；按画面减震）：轮心 = 挂点下 (行程 − 压缩) + 液气升高，再下一个接地半径。 */
 	public WheelVec contactShip() {
 		Direction f = getBlockState().getValue(TrackBlock.FACING);
 		WheelVec a = anchorShip(kind, new WheelVec(f.getStepX(), 0, f.getStepZ()));
-		return new WheelVec(a.x, a.y - (kind.travel - dispComp) - kind.radius, a.z);
+		return new WheelVec(a.x, a.y - (kind.travel - dispComp) - kind.radius - hydroShown, a.z);
 	}
 
 	/** 服务端最近一次说本格接地。 */

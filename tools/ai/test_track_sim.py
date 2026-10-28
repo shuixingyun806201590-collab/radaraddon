@@ -65,7 +65,7 @@ public class TrackSimProbe {
   for (int i = 0; i < 2 * N; i++) {
    if (last == null || !(last.compression()[i] > 0)) continue;
    double comp = kind.sag * TRAVEL + TrackPose.susp(kind, last.compression()[i]) / 16.0;
-   WheelVec hub = b.toWorld(anchors[i]).addScaled(up, -(TRAVEL - comp));
+   WheelVec hub = b.toWorld(anchors[i]).addScaled(up, -(TRAVEL - comp + (hydro == null ? 0.0 : TrackPose.clampHydro(kind, hydro[i]))));
    double[] sh = TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
    if (sh == null) sh = new double[]{0, 0, R};
    int k = sh.length / 3;
@@ -143,7 +143,9 @@ public class TrackSimProbe {
   return WheelTuning.driveSpeed(kind, rpm * sign);
  }
 
- WheelCommand cmd(int i) { return new WheelCommand(brake, 0, 1, driveSpeed(rightSide[i] ? rpmR : rpmL), accel); }
+ /** TR-3 液气悬挂：每格升高 m（同 TrackBlockEntity.extensionNow：交给物理当支柱伸出量）。 */
+ double[] hydro;
+ WheelCommand cmd(int i) { return new WheelCommand(brake, 0, 1, driveSpeed(rightSide[i] ? rpmR : rpmL), accel, hydro == null ? 0.0 : hydro[i]); }
 
  void refresh() {
   WheelBodyState b = state();
@@ -155,7 +157,8 @@ public class TrackSimProbe {
    double along = b.pointVelocity(a).dot(fwd);
    // TR-3：同 TrackBlockEntity.withShoe / groundReach：整格平段 + 端格的诱导轮 / 主动轮（按预设外形）
    double[] sh = noShoe ? null : TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
-   WheelGround g = WheelGround.sample(probe, a, fwd, along, TrackPose.shoeReach(kind, sh), TRAVEL, nanos(), along >= 0 ? climbF : climbR, !noShoe);
+   double ext = hydro == null ? 0.0 : hydro[i];
+   WheelGround g = WheelGround.sample(probe, a, fwd, along, TrackPose.shoeReach(kind, sh), TRAVEL + ext, nanos(), along >= 0 ? climbF : climbR, !noShoe);
    specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g.withShoe(sh), cmd(i), nanos());
   }
  }
@@ -540,6 +543,23 @@ public class TrackSimProbe {
      out("ramp30_" + t, "top", top ? 1 : 0); out("ramp30_" + t, "minV", minV);
      p.common("ramp30_" + t);
     }
+    // TR-3 P 液气悬挂：平地静置后整车升到最高 → 车身升高 = 最大升高；只升前半 → 抬头；全程不抖、履带不穿地
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
+     p.run(3.0);
+     double y0 = p.pos.y, hmax = TrackPose.hydroMax(kind);
+     p.hydro = new double[2 * NC];
+     java.util.Arrays.fill(p.hydro, hmax);
+     p.run(4.0);
+     double rise = p.pos.y - y0, pen = p.beltPen(), motion = 0;
+     for (int i = 0; i < 120; i++) { p.tick(); motion = Math.max(motion, p.vel.length() + p.omega.length()); pen = Math.max(pen, p.beltPen()); }
+     out("hydro_" + t, "riseErr", Math.abs(rise - hmax)); out("hydro_" + t, "motion", motion);
+     for (int i = 0; i < 2 * NC; i++) p.hydro[i] = (i % NC) < NC / 2 ? hmax : 0.0;
+     p.run(4.0);
+     double expect = Math.toDegrees(Math.atan(hmax / (NC / 2.0)));
+     out("hydro_" + t, "pitchRatio", p.rollPitchDeg()[1] / expect);
+     out("hydro_" + t, "beltPen", Math.max(pen, p.beltPen()));
+    }
     // TR-2 K 跨沟：1.5 格宽、4 格深（车身比沟长，一冲而过不栽头）
     {
      Terrain gap = (x, z) -> (z < -12 && z > -13.5) ? 59.0 : 63.0;
@@ -700,6 +720,10 @@ GATES = [
     ("pit_", "upVel", "<=", 3.0, "TR-3 爬坑竖直速度 ≤3 m/s"),
     ("ramp30_", "top", ">=", 1, "TR-3 默认加速度爬上 30° 光滑坡（5 m 高）"),
     ("ramp30_", "minV", ">=", 1.0, "TR-3 30° 坡上最低速度 ≥1 m/s（目标 3 m/s）"),
+    ("hydro_", "riseErr", "<=", 0.02, "TR-3 液气：整车升到最高，车身升高 = 最大升高 ±2 cm"),
+    ("hydro_", "motion", "<=", 0.01, "TR-3 液气：升起后静置不抖"),
+    ("hydro_", "pitchRatio", "range", (0.6, 1.4), "TR-3 液气：只升前半 → 抬头，角度 = 几何估算 ±40%"),
+    ("hydro_", "beltPen", "<=", 0.03, "TR-3 液气：升降中画面履带不穿地"),
     ("climb_", "crest", ">=", 1, "26.6° 楼梯坡爬上坡顶"),
     ("climb_", "minV", ">=", 1.0, "爬坡最低速度 ≥1 m/s"),
     ("hold_", "drift", "<=", 0.05, "驻坡 5 s 溜车 ≤5 cm"),

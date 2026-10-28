@@ -20,6 +20,8 @@ public final class TrackPose {
 	public static final double CLIMB_GAIN = 0.9, CLIMB_MAX = 2.0;
 	/** TR-3 下段履带平段半长 px：每格的接地圆在格中心 ±7.5 px，整格平着压地（格界只剩 1 px 过渡），与物理接地外形 {@link #shoe} 同一几何。 */
 	public static final double FLAT_HALF = 7.5;
+	/** TR-3 液气悬挂升降速度 m/s（按住键时每格的升高量按这个速度变）。 */
+	public static final double HYDRO_SPEED = 0.2;
 	/** 连接器远端离履带板中心 px（端轮弧上翘起的角，算挡泥板间隙用）。 */
 	private static final double CONN_FAR = 2.75;
 
@@ -124,11 +126,25 @@ public final class TrackPose {
 		return FENDER_Y - 0.05 - HUB_Y - Math.sqrt(h * h + CONN_FAR * CONN_FAR);
 	}
 
+	/** 本格轮心画面相对静载位上移 px = 减震（{@link #susp}）− 液气升高 × 16。 */
+	public static double lift(WheelKind kind, double compression, double hydro) {
+		return susp(kind, compression) - clampHydro(kind, hydro) * 16.0;
+	}
+
 	/** 减震 px = (压缩 − 静载压缩) × 16，夹在 −静载 .. {@link #suspMax}。 */
 	public static double susp(WheelKind kind, double compression) {
 		double sc = kind.sag * kind.travel;
 		double c = Double.isFinite(compression) ? compression : sc;
 		return Math.max(-sc * 16.0, Math.min(suspMax(kind), (c - sc) * 16.0));
+	}
+
+	/** TR-3 液气悬挂最大升高 m（轮心相对车身再往下伸，车身升高）：轻 6 px、重 8 px。只升不降到原高度以下（扭杆 / 挡泥板留不出空间）。 */
+	public static double hydroMax(WheelKind kind) {
+		return (heavy(kind) ? 8.0 : 6.0) / 16.0;
+	}
+
+	public static double clampHydro(WheelKind kind, double h) {
+		return Double.isFinite(h) ? Math.max(0.0, Math.min(hydroMax(kind), h)) : 0.0;
 	}
 
 	/** front / back：前 / 后一格是同一条履带（方块状态）。 */
@@ -238,8 +254,14 @@ public final class TrackPose {
 	 */
 	public static TrackPose of(WheelKind kind, double compression, double distance, boolean right, boolean front, boolean back,
 			int dy, int dz, boolean skirt) {
+		return of(kind, compression, distance, right, front, back, dy, dz, skirt, 0.0);
+	}
+
+	/** 同上；{@code hydro} = 本格液气悬挂升高 m（轮心相对车身往下伸：负重轮 / 端轮一起往下画，{@link #lift}）。 */
+	public static TrackPose of(WheelKind kind, double compression, double distance, boolean right, boolean front, boolean back,
+			int dy, int dz, boolean skirt, double hydro) {
 		int type = cellType(front, back);
-		double u = susp(kind, compression);
+		double u = lift(kind, compression, hydro);
 		double d16 = (Double.isFinite(distance) ? distance : 0.0) * 16.0;
 		double sign = right ? -1.0 : 1.0, mz = right ? 1.0 : -1.0;
 		boolean single = type == SINGLE;
