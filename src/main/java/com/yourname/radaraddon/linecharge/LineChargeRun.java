@@ -35,7 +35,7 @@ public final class LineChargeRun {
         if(!line.probed){
             while(true){
                 double a=nextProbe(line);
-                if(a>LineChargeGeometry.RANGE+1e-9){finishProbing(line);break;}
+                if(a>line.range+1e-9){finishProbing(line);break;}
                 if(!budget.takeTerrain())break;
                 double g=world.ground(line.x(a),line.z(a),line.lastGround,line.launchShip);
                 if(Double.isNaN(g)){
@@ -57,8 +57,18 @@ public final class LineChargeRun {
     }
     private static void finishProbing(LineChargeLine line){
         line.flush();
-        line.addPoint(LineChargeGeometry.RANGE,line.lastGround,line.lastGround);
-        line.end=LineChargeGeometry.RANGE;line.probed=true;line.dirty=true;
+        line.addPoint(line.range,line.lastGround,line.lastGround);
+        line.end=line.range;line.probed=true;line.dirty=true;
+    }
+    /**
+     * UR77-3 (user 10-28 "绳索…悬停在空中…当vs实体走开后"): the ship carried the bay away, so the rope's first point (it was the
+     * bay's exit, in world coordinates) drops to the ground under it. False (try again later) when that ground is unknown.
+     */
+    public static boolean detach(LineChargeLine line,double ground){
+        if(line.detached)return true;
+        if(!Double.isFinite(ground)||line.points==0)return false;
+        line.py[0]=ground;line.pg[0]=ground;line.detached=true;line.dirty=true;
+        return true;
     }
     /**
      * Its launcher was broken (UR77-2, user 10-26 "发射方块挖掘后这个线还在"): a rope not yet fired off is disarmed, and a laid or

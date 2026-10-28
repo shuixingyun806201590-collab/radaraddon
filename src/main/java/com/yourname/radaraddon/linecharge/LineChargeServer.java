@@ -38,28 +38,61 @@ public final class LineChargeServer {
     private static int rotate;
     private LineChargeServer(){}
 
+    /** Rope exit of a bay whose root cell is back (its own cell coordinates: shipyard on a ship). */
+    static Vec3 exitOf(BlockPos back,Direction facing){
+        return Vec3.atBottomCenterOf(back).add(facing.getStepX()*.5,EXIT_Y,facing.getStepZ()*.5);
+    }
+
     /**
-     * Fire from a launcher's root block. The world origin and direction are taken once here (VS ship launchers through
-     * VsPhysics); after the rocket leaves, the rope lives in world coordinates. False when it cannot be fired.
+     * Fire from a launcher's root block. The world origin and launch axis are taken once here (VS ship launchers through
+     * VsPhysics); after the rocket leaves, the rope lives in world coordinates. UR77-3: the axis is the bay's own (forward,
+     * NOMINAL_CLIMB up), tilted with its ship; its world elevation sets the climb and the ballistic range, its plan direction
+     * the rope's line. False when it cannot be fired.
      */
     public static boolean fire(ServerLevel level,BlockPos back,Direction facing,UUID owner){
         if(!VS2ReflectionHelper.isLiveMinecraftLevel(level))return false;
         Vec3 base=Vec3.atBottomCenterOf(back).add(facing.getStepX()*.5,0,facing.getStepZ()*.5);
-        Vec3 exit=base.add(0,EXIT_Y,0),dir=new Vec3(facing.getStepX(),0,facing.getStepZ());
+        Vec3 exit=exitOf(back,facing);
+        double up=LineChargeGeometry.NOMINAL_CLIMB;
+        Vec3 axis=new Vec3(facing.getStepX(),up,facing.getStepZ());
         long shipId=0;
         Object ship=VsPhysics.shipAt(level,back);
         if(ship!=null){
-            Vec3 w=VsPhysics.pointToWorld(ship,exit,false),b=VsPhysics.pointToWorld(ship,base,false),d=VsPhysics.directionToWorld(ship,dir,false);
+            Vec3 w=VsPhysics.pointToWorld(ship,exit,false),b=VsPhysics.pointToWorld(ship,base,false),d=VsPhysics.directionToWorld(ship,axis,false);
             if(w==null||b==null||d==null)return false;
-            exit=w;base=b;dir=d;shipId=VsPhysics.shipId(ship);
+            exit=w;base=b;axis=d;shipId=VsPhysics.shipId(ship);
         }
-        if(Math.hypot(dir.x,dir.z)<.3)return false; // launcher tipped too far to lay a rope along the ground
-        LineChargeLine line=LineChargeLine.create(UUID.randomUUID(),level.dimension().location().toString(),level.getGameTime(),exit.x,exit.y,exit.z,dir.x,dir.z,Math.floor(base.y+1e-6));
-        line.launchShip=shipId;line.owner=owner;line.launcher=back.asLong();
+        double plan=Math.hypot(axis.x,axis.z),len=axis.length();
+        if(!(len>1e-9)||plan/len<.3)return false; // launcher tipped too far (over ~72 deg) to lay a rope along the ground
+        double climb=axis.y/plan;
+        double ground=new LineChargeLevelWorld(level).ground(exit.x,exit.z,exit.y,shipId);
+        double range=LineChargeGeometry.range(climb,exit.y-(Double.isFinite(ground)?ground:Math.floor(base.y+1e-6)));
+        LineChargeLine line=LineChargeLine.create(UUID.randomUUID(),level.dimension().location().toString(),level.getGameTime(),exit.x,exit.y,exit.z,axis.x,axis.z,Math.floor(base.y+1e-6));
+        line.launchShip=shipId;line.owner=owner;line.launcher=back.asLong();line.climb=climb;line.range=range;
         if(!LineChargeSavedData.get(level).add(line))return false;
-        RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,"[line-charge] fired %s at %.1f %.1f %.1f dir %.2f %.2f ship=%d",
-            line.id,line.ox,line.oy,line.oz,line.dx,line.dz,shipId));
+        RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,"[line-charge] fired %s at %.1f %.1f %.1f dir %.2f %.2f climb %.2f range %.0f ship=%d",
+            line.id,line.ox,line.oy,line.oz,line.dx,line.dz,climb,range,shipId));
         return true;
+    }
+
+    /**
+     * UR77-3: a ship-launched rope stays on its bay while the bay is where it fired from; once the ship has carried it more than
+     * DETACH_DISTANCE away (or the ship or the bay's chunk is gone), the rope's first point drops to the ground under it.
+     * Never loads a chunk to look.
+     */
+    static void tether(ServerLevel level,LineChargeLevelWorld world,LineChargeLine line){
+        Vec3 exit=null;
+        Object ship=VsPhysics.shipById(level,line.launchShip);
+        if(ship!=null&&line.launcher!=Long.MIN_VALUE){
+            BlockPos back=BlockPos.of(line.launcher);
+            if(level.getChunkSource().getChunkNow(back.getX()>>4,back.getZ()>>4)!=null){
+                var s=level.getBlockState(back);
+                if(s.getBlock() instanceof LineChargeLauncherBlock)exit=VsPhysics.pointToWorld(ship,exitOf(back,s.getValue(LineChargeLauncherBlock.FACING)),false);
+            }
+        }
+        double d=LineChargeGeometry.DETACH_DISTANCE;
+        if(exit!=null&&exit.distanceToSqr(line.ox,line.oy,line.oz)<=d*d)return;
+        LineChargeRun.detach(line,world.ground(line.ox,line.oz,line.oy,line.launchShip));
     }
 
     /** A launcher's root cell went away: its ropes are disarmed or fade out (LineChargeRun.orphan). */
@@ -86,6 +119,14 @@ public final class LineChargeServer {
             long now=level.getGameTime();
             for(int k=0;k<n;k++){
                 LineChargeLine line=lines.get((start+k)%n);
+                if(line.launchShip!=0&&!line.detached&&line.fadeTick==0&&(now+k)%5==0){
+                    try{tether(level,world,line);}
+                    catch(RuntimeException ex){
+                        // The rope itself is fine; without a usable ship transform it is let go of where it lies.
+                        RadarAddonMod.LOGGER.warn("[line-charge] {} could not follow ship {}, dropped off it",line.id,line.launchShip,ex);
+                        line.detached=true;line.dirty=true;
+                    }
+                }
                 boolean drop;
                 try{drop=LineChargeRun.step(line,world,BUDGET,now);}
                 catch(RuntimeException ex){

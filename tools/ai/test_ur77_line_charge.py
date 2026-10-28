@@ -1,4 +1,4 @@
-"""UR77-1 (user 2026-10-26): the UR-77 line charge bay in game.
+"""UR77-1 (user 2026-10-26): the UR-77 line charge bay in game. UR77-3 (10-28): tilted ships, rope dropping off a ship.
 
 Checks
 1. Source contracts: rack kind 78 is unique (not 0-48, DsWeaponSlot 50-52, FCR-W1 fleet 60-77 when present), fire-control
@@ -101,11 +101,19 @@ check("BreadMineBoom.forceDetonate" in adapter and "GhostMinePulse.syncAround" i
 check("AiCombatMass.onBurst(level,x,y,z,LineChargeGeometry.SHIP_POWER,null,ship.id)" in adapter and "TaovHeBlast.punchShip(level,ship.id,dir,TaovHeBlast.AGM1_IMPULSE)" in adapter,
       "VS ship: one AI burst + one HE impulse at power 8")
 server = pkg["LineChargeServer"]
-check("VsPhysics.pointToWorld(ship,exit,false)" in server and "VsPhysics.directionToWorld(ship,dir,false)" in server and "VSGameUtils" not in everything,
-      "ship launchers: socket and direction through VsPhysics, stored as world coordinates")
+check("VsPhysics.pointToWorld(ship,exit,false)" in server and "VsPhysics.directionToWorld(ship,axis,false)" in server and "VSGameUtils" not in everything,
+      "ship launchers: socket and launch axis through VsPhysics, stored as world coordinates")
+# UR77-3 (user 10-28): tilted ships launch along the bay's own axis; the rope drops off a ship that moved away.
+check("new Vec3(facing.getStepX(),up,facing.getStepZ())" in server and "double climb=axis.y/plan;" in server
+      and "LineChargeGeometry.range(climb," in server and "line.climb=climb;line.range=range;" in server,
+      "fire: launch axis = bay forward + NOMINAL_CLIMB up, tilted with the ship; climb and ballistic range stored")
+check("static void tether(" in server and "VsPhysics.shipById(level,line.launchShip)" in server and "getChunkNow(back.getX()>>4,back.getZ()>>4)" in server
+      and "LineChargeRun.detach(line,world.ground(line.ox,line.oz,line.oy,line.launchShip))" in server and "line.launchShip!=0&&!line.detached" in server,
+      "ship-launched rope follows its bay's position and drops off once the bay moved away (loaded chunks only)")
 check(everything.count("isLiveMinecraftLevel(") >= 2, "FakeLevel guard (isLiveMinecraftLevel) before any world logic")
 net = pkg["LineChargeNetwork"]
-check('new ResourceLocation("radaraddon","line_charge")' in net and 'VERSION="2"' in net, "own network channel line_charge v2 (UR77-2: sync carries the fade tick, up to 208 points)")
+check('new ResourceLocation("radaraddon","line_charge")' in net and 'VERSION="3"' in net, "own network channel line_charge v3 (UR77-3: sync carries the launch climb)")
+check("b.writeFloat(m.climb)" in pkg["LineChargeSyncPacket"] and "climb=b.readFloat()" in pkg["LineChargeSyncPacket"], "sync packet carries the climb")
 main_now = rd(SRC + "network/RadarAddonNetwork.java")
 main_base = subprocess.run(["git", "show", BASE + ":" + SRC + "network/RadarAddonNetwork.java"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
 check(main_now.count("registerMessage") == main_base.count("registerMessage") and "linecharge" not in main_now.lower(),
@@ -135,7 +143,10 @@ check("WorldShipRayClip.clipShip(level,id," in col and "id==skipShip" in col, "r
 check("COLUMN_COST=18" in pkg["LineChargeRun"], "column budget covers surface search 8 + obstacles 2 + ground 2 + ship cells 6")
 cl = code(pkg["client/LineChargeClientLines"])
 check("segment(" not in cl and "HANG" not in cl and "ring(" in cl and "quads(" in cl, "rope is one seamless tube (shared rings), no hanging straight line")
-check("airY(" in code(pkg["client/LineChargeClientLine"]) and "rocketY(" in cl and "arcSlope(" in cl, "rocket flies the display arc, paid-out rope sinks from it")
+ccl = code(pkg["client/LineChargeClientLine"])
+check("airY(" in ccl and "rocketY(" in cl and "flightSlope(" in cl and "LineChargeGeometry.flight(at,len,ropeY(len)-oy,climb)" in ccl,
+      "rocket flies the display flight at the line's own climb, paid-out rope sinks from it")
+check("double start=ropeY(0);" in ccl, "rope's first metre runs from its first point (on the ground once dropped off a ship)")
 check("entityTranslucent(ROPE)" in cl and "l.alpha(now)" in cl, "fading rope drawn translucent")
 check(not re.search(r"->|new [A-Z]\w*\([^)]*\)\s*\{", re.sub(r"LineChargeClientLine::new", "", cl)), "LineChargeClientLines: no lambdas / anonymous classes")
 check("TERRAIN_PER_TICK=128,BLOCKS_PER_TICK=256" in pkg["LineChargeBudget"], "global budget 128 terrain probes / 256 block candidates per tick")
@@ -387,12 +398,46 @@ public class Ur77Harness {
     LineChargeLine lold=LineChargeLineNbt.load(old);
     check(lold!=null&&lold.launcher==Long.MIN_VALUE&&lold.fadeTick==0,"a record from before UR77-2 loads with no launcher, not fading");
 
-    // Display flight (client): a parabola over the straight line, apex share of the flight, all rope down before the blast.
-    check(LineChargeGeometry.arc(0,200)==0&&LineChargeGeometry.arc(200,200)==0&&Math.abs(LineChargeGeometry.arc(100,200)-28)<1e-9,"200 m flight: apex 28 m at mid-way");
-    check(Math.abs(LineChargeGeometry.apex(60)-8.4)<1e-9&&LineChargeGeometry.apex(10)==5,"apex 14% of a cut flight, at least 5 m");
-    check(Math.abs(LineChargeGeometry.arcSlope(0,200)-.56)<1e-9&&Math.abs(LineChargeGeometry.arcSlope(200,200)+.56)<1e-9,"leaves climbing ~29 deg, lands as steep");
-    double late=0;for(double a=0;a<=200;a+=.5){double h=LineChargeGeometry.arc(a,200);late=Math.max(late,LineChargeGeometry.paidOut(a)+20*Math.sqrt(2*h/LineChargeGeometry.ROPE_G));}
+    // Display flight (client): leaves at the line's climb, comes down onto the landing point, all rope down before the blast.
+    double c0=LineChargeGeometry.NOMINAL_CLIMB,dy0=-.9,top=0,topA=0;
+    for(double a=0;a<=200;a+=.25){double h=LineChargeGeometry.flight(a,200,dy0,c0);if(h>top){top=h;topA=a;}}
+    check(Math.abs(c0-.56)<1e-12&&Math.abs(top-28)<.6&&Math.abs(topA-100)<2,"level 200 m flight: apex ~28 m at mid-way (UR77-2 shape kept): "+top+" at "+topA);
+    check(LineChargeGeometry.flight(0,200,dy0,c0)==0&&Math.abs(LineChargeGeometry.flight(200,200,dy0,c0)-dy0)<1e-9,"flight starts at the exit and lands on the landing point");
+    check(Math.abs(LineChargeGeometry.flightSlope(0,200,dy0,c0)-c0)<1e-12&&LineChargeGeometry.flightSlope(200,200,dy0,c0)<-.5,"leaves at the launch climb (~29 deg), lands steep");
+    double late=0;for(double a=0;a<=200;a+=.5){double h=LineChargeGeometry.flight(a,200,dy0,c0)-dy0*a/200;late=Math.max(late,LineChargeGeometry.paidOut(a)+20*Math.sqrt(2*Math.max(0,h)/LineChargeGeometry.ROPE_G));}
     check(late<LineChargeGeometry.DETONATE_TICKS-40,"every bit of rope is down "+(int)late+" ticks after firing, well before the blast at "+LineChargeGeometry.DETONATE_TICKS);
+    double steep=Math.tan(Math.toRadians(45));
+    check(LineChargeGeometry.flight(30,60,-3,steep)>LineChargeGeometry.flight(30,60,-3,c0),"a steeper launch flies a higher arc");
+
+    // UR77-3: launch angle follows the bay's tilt (user 10-28). Ballistic range, capped by the 200 m hose.
+    double e0=Math.atan(c0);
+    check(LineChargeGeometry.range(c0,.9)==200&&LineChargeGeometry.range(c0,0)==200,"level bay on the ground: 200 m, as before");
+    double nose15=LineChargeGeometry.range(Math.tan(e0-Math.toRadians(15)),2);
+    check(nose15>100&&nose15<140,"ship nose 15 deg down: the rocket lands short ("+nose15+" m)");
+    check(LineChargeGeometry.range(Math.tan(e0+Math.toRadians(15)),2)==200,"nose 15 deg up: still 200 m (the hose)");
+    check(LineChargeGeometry.range(Math.tan(Math.toRadians(70)),0)<160,"bay tipped back to 70 deg: short, steep shot ("+LineChargeGeometry.range(Math.tan(Math.toRadians(70)),0)+")");
+    check(LineChargeGeometry.range(0,1)<LineChargeGeometry.CHARGE_START,"level rocket from 1 m: lands inside the 25 m lead");
+    check(LineChargeGeometry.range(Math.tan(e0-Math.toRadians(15)),50)==200&&LineChargeGeometry.range(Math.tan(e0-Math.toRadians(15)),30)>nose15,"nose down from high up: the height carries it further (200 m from 50 m)");
+    World wr=world(0,0,1,0);LineChargeLine lrg=fire(wr,0);lrg.range=nose15;lrg.climb=Math.tan(e0-Math.toRadians(15));
+    wr.ents.add(ent(wr,1,90,0,0));wr.ents.add(ent(wr,2,nose15+20,0,0));
+    run(lrg,wr,new LineChargeBudget(),0,4000);
+    check(lrg.state==LineChargeLine.DONE&&!lrg.truncated()&&Math.abs(lrg.end-nose15)<1e-9&&Math.abs(lrg.pa[lrg.points-1]-nose15)<1e-9,"short range: rope laid to it, uncut ("+lrg.end+")");
+    check(wr.damaged.containsKey(new UUID(99,1))&&!wr.damaged.containsKey(new UUID(99,2)),"short range: corridor ends there");
+    World wsr=world(0,0,1,0);LineChargeLine lsr=fire(wsr,0);lsr.range=LineChargeGeometry.range(0,1);
+    run(lsr,wsr,new LineChargeBudget(),0,4000);
+    check(lsr.state==LineChargeLine.ABORTED&&wsr.blasts==0,"range inside the lead: nothing fires");
+
+    // UR77-3: rope dropped off a ship that moved away (user 10-28 "绳索…悬停在空中…当vs实体走开后").
+    World wt=world(0,0,1,0);LineChargeLine lt=LineChargeLine.create(new UUID(3,3),"minecraft:overworld",0,0,70.9,0,1,0,70);lt.launchShip=9;
+    run(lt,wt,new LineChargeBudget(),0,300);
+    check(lt.py[0]==70.9&&!lt.detached,"rope starts on the bay's exit (deck, 70.9) while attached");
+    check(!LineChargeRun.detach(lt,Double.NaN)&&!lt.detached&&lt.py[0]==70.9,"ground under it unknown: stays, tried again later");
+    check(LineChargeRun.detach(lt,64)&&lt.detached&&lt.py[0]==64&&lt.pg[0]==64&&lt.dirty,"dropped off: first point on the ground (64), snapshot due");
+    LineChargeLine ltb=LineChargeLineNbt.load(LineChargeLineNbt.save(lt).copy());
+    check(ltb!=null&&ltb.detached&&ltb.py[0]==64&&ltb.climb==lt.climb&&ltb.range==lt.range,"save keeps detached, climb and range");
+    net.minecraft.nbt.CompoundTag pre3=LineChargeLineNbt.save(lt).copy();pre3.remove("climb");pre3.remove("range");pre3.remove("detached");
+    LineChargeLine l3old=LineChargeLineNbt.load(pre3);
+    check(l3old!=null&&l3old.climb==LineChargeGeometry.NOMINAL_CLIMB&&l3old.range==LineChargeGeometry.RANGE&&!l3old.detached,"a record from before UR77-3 loads level, 200 m, attached");
     System.out.println("harness pass="+pass+" fail="+fail);
     System.exit(fail==0?0:1);
   }

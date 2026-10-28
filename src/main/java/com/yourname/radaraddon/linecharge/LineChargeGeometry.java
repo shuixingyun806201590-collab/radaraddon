@@ -32,25 +32,49 @@ public final class LineChargeGeometry {
     public static final int UNKNOWN_WAIT_TICKS=1200;
     /** Laid lead (0-25 m) stays visible this long after settlement, then fades out over FADE_TICKS and the record is dropped. */
     public static final int LINGER_TICKS=1200,FADE_TICKS=100;
-    /** Display flight: the rocket's arc rises to APEX_SHARE of the laid length (APEX_MIN..APEX_MAX m); paid-out rope sinks at ROPE_G m/s2
+    /** Display flight: a level 200 m flight peaks at APEX_SHARE of its length (28 m, UR77-2); paid-out rope sinks at ROPE_G m/s2
      *  (low: the hose trails the rocket along its arc and settles after it, as on UR-77 footage; 7 made a short tail). */
-    public static final double APEX_SHARE=.14,APEX_MIN=5,APEX_MAX=28,ROPE_G=3.5;
+    public static final double APEX_SHARE=.14,ROPE_G=3.5;
     /** Corridor entity sweep is done in 16 m buckets along the rope. */
     public static final double BUCKET=16;
+    /**
+     * UR77-3 (user 10-28 "VS实体带有角度的时候他还是按照地面的发射角度"): the bay launches along its own axis, NOMINAL_CLIMB
+     * (rise per metre, ~29 deg: the arc a level 200 m flight always had) above its deck; on a tilted ship that axis tilts with it.
+     * The rocket flies a ballistic path whose level, ground-launched range is exactly RANGE (BALLISTIC = v^2/g); the hose stops
+     * it at RANGE however far it could fly.
+     */
+    public static final double NOMINAL_CLIMB=4*APEX_SHARE;
+    public static final double BALLISTIC=RANGE/Math.sin(2*Math.atan(NOMINAL_CLIMB));
+    /** A rope launched off a ship stays on its bay until the bay has moved this far, then drops off it (UR77-3). */
+    public static final double DETACH_DISTANCE=1;
+
+    /**
+     * Laid length of a rocket leaving at climb (tan of its elevation) from height metres above the ground it lands on: the
+     * ballistic range, at most RANGE (the hose). Nose-down launches land short; under CHARGE_START nothing is laid to fire.
+     */
+    public static double range(double climb,double height){
+        if(!Double.isFinite(climb))return 0;
+        double c=1/Math.sqrt(1+climb*climb),s=climb*c,h=Math.max(0,height);
+        double r=BALLISTIC*c*(s+Math.sqrt(s*s+2*h/BALLISTIC));
+        return r>=RANGE-1e-6?RANGE:Math.max(0,r);
+    }
+    /**
+     * Display flight height above the launch exit at a: it leaves at climb and comes down onto the landing point drop metres
+     * below the exit (dy=-drop) after length metres; a parabola, never sagging below its launch line's curve (k >= 0).
+     */
+    public static double flight(double a,double length,double dy,double climb){
+        if(!(length>0))return 0;
+        double u=Math.max(0,Math.min(length,a));
+        return u*climb-curve(length,dy,climb)*u*u;
+    }
+    /** Slope (rise per metre) of that flight at a. */
+    public static double flightSlope(double a,double length,double dy,double climb){
+        if(!(length>0))return 0;
+        return climb-2*curve(length,dy,climb)*Math.max(0,Math.min(length,a));
+    }
+    private static double curve(double length,double dy,double climb){return Math.max(0,(length*climb-dy)/(length*length));}
 
     public static double speedPerTick(){return RANGE/(ARRIVE_TICKS-RELEASE_TICKS);}
-    /** Highest point of the rocket's display arc over a flight of this length (m above the straight line). */
-    public static double apex(double length){return Math.max(APEX_MIN,Math.min(APEX_MAX,APEX_SHARE*Math.max(0,length)));}
-    /** The arc's height above the straight launch-to-landing line at a (a parabola: constant along-track speed, so ballistic in time). */
-    public static double arc(double a,double length){
-        if(!(length>0)||a<=0||a>=length)return 0;
-        double u=a/length;return 4*apex(length)*u*(1-u);
-    }
-    /** Slope of that arc (rise per metre). */
-    public static double arcSlope(double a,double length){
-        if(!(length>0))return 0;
-        double u=Math.max(0,Math.min(1,a/length));return 4*apex(length)*(1-2*u)/length;
-    }
     /** Ticks after the fire command when the rocket passed a, i.e. when that bit of rope was paid out. */
     public static double paidOut(double a){return RELEASE_TICKS+Math.max(0,a)/speedPerTick();}
     /** How far a bit of rope paid out dt ticks ago has fallen since (m). */

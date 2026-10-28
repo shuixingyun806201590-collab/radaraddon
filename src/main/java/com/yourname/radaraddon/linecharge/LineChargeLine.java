@@ -20,6 +20,13 @@ public final class LineChargeLine {
     public double ox,oy,oz,dx,dz;
     /** Ship the charge was fired from (never hit by its own charge); 0 = ground. */
     public long launchShip;
+    /**
+     * UR77-3: the rocket's launch climb (tan of its world elevation: the bay's axis, tilted with its ship) and the length it can
+     * lay (ballistic range, at most RANGE). Saves from before UR77-3 load with NOMINAL_CLIMB and RANGE.
+     */
+    public double climb=LineChargeGeometry.NOMINAL_CLIMB,range=LineChargeGeometry.RANGE;
+    /** UR77-3: the ship-launched rope has dropped off its bay (the ship moved away); its first point lies on the ground. */
+    public boolean detached;
     public UUID owner;
     /** Root cell of the launcher that fired it (BlockPos.asLong, shipyard cell on a ship); Long.MIN_VALUE unknown. */
     public long launcher=Long.MIN_VALUE;

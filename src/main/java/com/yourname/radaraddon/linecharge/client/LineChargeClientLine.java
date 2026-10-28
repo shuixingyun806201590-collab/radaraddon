@@ -11,6 +11,8 @@ public final class LineChargeClientLine {
     long fireTick,detonateTick,fadeTick;
     int state;
     double probedTo,end;
+    /** UR77-3: launch climb (tan of the rocket's world elevation); the old fixed arc's until a snapshot says otherwise. */
+    double climb=LineChargeGeometry.NOMINAL_CLIMB;
     double[] a=new double[0],y=new double[0];
     LineChargeClientLine(UUID id){this.id=id;}
     void set(double ox,double oy,double oz,double dx,double dz,float[] a,float[] y){
@@ -29,10 +31,13 @@ public final class LineChargeClientLine {
     }
     /** Length the rocket flies (its landing point): the laid end (200 m until a cut shortens it). */
     double flight(){return Math.max(1,end);}
-    /** Height of the rocket's display arc over a: the straight line from the launcher exit to the landing point, plus the arc. */
+    /**
+     * Height of the rocket's display flight over a (UR77-3): it leaves the bay's exit at the bay's own climb (tilted with its ship)
+     * and comes down onto the landing point.
+     */
     double rocketY(double at){
         double len=flight();
-        return oy+(ropeY(len)-oy)*Math.min(1,at/len)+LineChargeGeometry.arc(at,len);
+        return oy+LineChargeGeometry.flight(at,len,ropeY(len)-oy,climb);
     }
     /**
      * Where the rope is at a while it is still in the air (deploying, or landed and settling): each bit left the rocket where
@@ -41,7 +46,9 @@ public final class LineChargeClientLine {
      */
     double airY(double at,double now,double rest){
         double y=Math.max(rest,rocketY(at)-LineChargeGeometry.fallen(now-fireTick-LineChargeGeometry.paidOut(at)));
-        return at<1?oy+(y-oy)*Math.max(0,at):y;
+        // The first metre runs from the rope's start: the bay's exit, or the ground once the rope has dropped off a ship (UR77-3).
+        double start=ropeY(0);
+        return at<1?start+(y-start)*Math.max(0,at):y;
     }
     /** How far the rope is laid at a (partial) game time. */
     double head(double now){

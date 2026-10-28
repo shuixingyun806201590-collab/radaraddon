@@ -49,7 +49,7 @@ public final class LineChargeClientLines {
         if(m.remove){LINES.remove(m.id);return;}
         LineChargeClientLine l=LINES.computeIfAbsent(m.id,LineChargeClientLine::new);
         l.set(m.ox,m.oy,m.oz,m.dx,m.dz,m.a,m.y);
-        l.fireTick=m.fireTick;l.detonateTick=m.detonateTick;l.fadeTick=m.fadeTick;l.state=m.state;l.probedTo=m.probedTo;l.end=m.end;
+        l.fireTick=m.fireTick;l.detonateTick=m.detonateTick;l.fadeTick=m.fadeTick;l.state=m.state;l.probedTo=m.probedTo;l.end=m.end;l.climb=m.climb;
     }
     static void blast(LineChargeBlastPacket m){
         LineChargeClientLine l=LINES.computeIfAbsent(m.id,LineChargeClientLine::new);
@@ -86,7 +86,7 @@ public final class LineChargeClientLines {
             if(front>=head||alpha<1)continue;
             Vec3 tip=new Vec3(l.x(head),flying?l.rocketY(head)+.15:l.ropeY(head)+.15,l.z(head));
             if(tip.distanceToSqr(cam)<FAR*FAR){
-                double len=l.flight(),slope=flying?LineChargeGeometry.arcSlope(head,len)+(l.ropeY(len)-l.oy)/len:0;
+                double len=l.flight(),slope=flying?LineChargeGeometry.flightSlope(head,len,l.ropeY(len)-l.oy,l.climb):0;
                 rocket(pose,cam,l,tip,slope,(float)((now-l.fireTick)/20f),flying,light(mc,tip));
             }
         }
