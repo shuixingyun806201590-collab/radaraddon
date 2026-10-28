@@ -1,0 +1,44 @@
+{
+ "errors": [],
+ "models": {
+  "small": {
+   "cubes": 56,
+   "bones": 6
+  },
+  "medium": {
+   "cubes": 56,
+   "bones": 6
+  },
+  "large": {
+   "cubes": 56,
+   "bones": 6
+  }
+ },
+ "texture": {
+  "size": [
+   128,
+   128
+  ],
+  "opaque": true,
+  "sha256": "17226f31d50f1d31d478270495ce1adc540f5d93e0133d3316053e9956bc9bff"
+ },
+ "checks": [
+  "正体积",
+  "UV 在 128×128 内",
+  "六面都有 UV",
+  "立方体旋转合法（单轴 X，0/±22.5/±45）",
+  "Java 坐标 −16..32",
+  "骨骼齐全且父子有效",
+  "贴图全不透明"
+ ],
+ "replays": [
+  "drive_tire_l",
+  "drive_tire_m",
+  "drive_tire_s",
+  "step_tire_l",
+  "step_tire_m",
+  "turn_tire_l",
+  "turn_tire_m",
+  "turn_tire_s"
+ ]
+}

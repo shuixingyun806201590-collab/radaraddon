@@ -285,14 +285,14 @@ public final class WheelVehicleSolver {
 	}
 
 	/**
-	 * 哪些轮子转向：前/尾起落架按种类；标准车轮只转前 40% 轴距内的（与 VW-0 相同）。
+	 * 哪些轮子转向：前/尾起落架按种类；地面车轮（标准车轮、CT-1 汽车轮胎）只转前 40% 轴距内的（与 VW-0 相同，两类一起算轴距）。
 	 */
 	private boolean[] steerableMask(WheelSpec[] specs, boolean[] bearing) {
 		int n = specs.length;
 		boolean[] m = new boolean[n];
 		double rear = Double.POSITIVE_INFINITY, front = Double.NEGATIVE_INFINITY;
 		for (int i = 0; i < n; i++) {
-			if (!bearing[i] || specs[i].kind() != WheelKind.STANDARD) continue;
+			if (!bearing[i] || !specs[i].kind().frontSteer()) continue;
 			rear = Math.min(rear, longs[i]);
 			front = Math.max(front, longs[i]);
 		}
@@ -300,7 +300,7 @@ public final class WheelVehicleSolver {
 		for (int i = 0; i < n; i++) {
 			if (!bearing[i]) continue;
 			WheelKind k = specs[i].kind();
-			if (k == WheelKind.STANDARD) {
+			if (k.frontSteer()) {
 				m[i] = base >= 0.75 && longs[i] - rear >= 0.6 * base;
 			} else {
 				m[i] = k.steerable;

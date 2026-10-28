@@ -127,17 +127,13 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		BlockState state = getBlockState();
 		Direction facing = state.getValue(HorizontalDirectionalBlock.FACING);
 		long key = worldPosition.asLong();
-		ind.bus().post(key, gameTime, signal(facing), signal(facing.getOpposite()),
-				signal(facing.getCounterClockWise()), signal(facing.getClockWise()));
+		postControls(ind.bus(), key, gameTime, facing);
 		WheelControls controls = ind.controls(gameTime);
 		// 地面防收锁：有轮子承重时收起指令不执行（收到一半又触地也会放下）
 		stepSequencer(kind, !controls.retract() || ind.weightOnWheels(), false);
 
 		WheelVec forward = new WheelVec(facing.getStepX(), 0, facing.getStepZ());
-		// VW-3：半砖平收起落架装在上半格时整套上移半格
-		WheelVec anchorShip = new WheelVec(worldPosition.getX() + 0.5,
-				worldPosition.getY() + kind.anchorY + FlatLandingGearBlock.offsetY(getBlockState()), worldPosition.getZ() + 0.5)
-				.addScaled(forward, kind.anchorFwd);
+		WheelVec anchorShip = anchorShip(kind, forward);
 		WheelBodyState pose = ind.lastState();
 		WheelVec anchor, heading;
 		double speedAlong = 0;
@@ -153,7 +149,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			heading = new WheelVec(h.x, h.y, h.z);
 		}
 
-		double rpm = isOverStressed() ? 0.0 : getSpeed();
+		double rpm = isOverStressed() ? 0.0 : getSpeed() * driveSign();
 		// EM-1 R2/R4：前轮挂上弹射器后断开转向（真机放下弹射杆即断开前轮转向）、自由随动：轮子和弹射杆顺着轨道（转角 = −机头偏航），
 		// 没有侧向力，横向只由导向把弹射杆挂头拉到中线；机身歪着也能坐进梭车，行程中飞机自己摆正
 		double steerCmd = controls.steer(), caster = Double.NaN;
@@ -260,8 +256,34 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		}
 	}
 
+	/**
+	 * 减震挂点（船坞坐标）：方块中心高度按种类（{@link WheelKind#anchorY}），沿车头偏 {@link WheelKind#anchorFwd}。
+	 * VW-3：半砖平收起落架装在上半格时整套上移半格；CT-1 汽车轮胎覆盖为外侧轮心（{@link CarTireMount}）。
+	 */
+	protected WheelVec anchorShip(WheelKind kind, WheelVec forward) {
+		return new WheelVec(worldPosition.getX() + 0.5,
+				worldPosition.getY() + kind.anchorY + FlatLandingGearBlock.offsetY(getBlockState()), worldPosition.getZ() + 0.5)
+				.addScaled(forward, kind.anchorFwd);
+	}
+
+	/** Create 正转速对应车头方向的符号：竖轴驱动的车轮 / 起落架 = +1；CT-1 汽车轮胎按真实滚动方向（{@link CarTireMount#driveSign}）。 */
+	protected double driveSign() {
+		return 1.0;
+	}
+
+	/** 向全船汇总报本 tick 的红石（以车头 FACING 为前）：前面 = 收起，后面 = 刹车，左 / 右面 = 转向。CT-1 汽车轮胎覆盖。 */
+	protected void postControls(WheelControlBus bus, long key, long gameTime, Direction facing) {
+		bus.post(key, gameTime, signal(facing), signal(facing.getOpposite()),
+				signal(facing.getCounterClockWise()), signal(facing.getClockWise()));
+	}
+
+	/** 护目镜最后一行（接法说明）的翻译键。 */
+	protected String facesKey() {
+		return "radaraddon.wheel.goggle.faces";
+	}
+
 	/** 本方块 {@code side} 面上收到的红石强度（原版 getSignal 约定）。 */
-	private int signal(Direction side) {
+	protected int signal(Direction side) {
 		return level == null ? 0 : level.getSignal(worldPosition.relative(side), side);
 	}
 
@@ -435,7 +457,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		WheelKind kind = kind();
 		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.wheel.goggle.accel",
 				String.format(java.util.Locale.ROOT, "%.1f", accel))));
-		double v = WheelTuning.driveSpeed(kind, isOverStressed() ? 0 : getSpeed());
+		double v = WheelTuning.driveSpeed(kind, isOverStressed() ? 0 : getSpeed() * driveSign());
 		tooltip.add(Component.literal("    ").append(Double.isNaN(v)
 				? Component.translatable("radaraddon.wheel.goggle.free")
 				: Component.translatable("radaraddon.wheel.goggle.target", String.format(java.util.Locale.ROOT, "%.1f", v))));
@@ -448,7 +470,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.wheel.goggle.ext",
 					extText(), String.format(java.util.Locale.ROOT, "%.1f", ext.now()))));
 		}
-		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.wheel.goggle.faces")));
+		tooltip.add(Component.literal("    ").append(Component.translatable(facesKey())));
 		return true;
 	}
 

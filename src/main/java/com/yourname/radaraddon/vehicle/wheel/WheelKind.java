@@ -41,7 +41,19 @@ public enum WheelKind {
 	/** VW-2 大轮主起落架：0.70 m 宽胎单轮（直径 1.4 格）、摇臂减震；主刹车、不转向；向前折 90° 半埋收起。手感同 {@link #MAIN_GEAR}。 */
 	MAIN_BIG("main_big", 0.70, 1.20, 0.30, 0.55, 2.8, 1.1, 0.0, 0.0, false, true, true, 3.0, 12.0 / 256.0, 3.5 / 16.0),
 	/** VW-2 大轮尾轮：0.45 m 单轮、摇臂减震；固定不收、随指令反向转向。手感同 {@link #TAIL_WHEEL}。 */
-	TAIL_BIG("tail_big", 0.45, 1.15, 0.30, 0.55, 2.8, 1.1, 30.0, 0.3, true, false, false, 0.0, 12.0 / 256.0, 3.5 / 16.0);
+	TAIL_BIG("tail_big", 0.45, 1.15, 0.30, 0.55, 2.8, 1.1, 30.0, 0.3, true, false, false, 0.0, 12.0 / 256.0, 3.5 / 16.0),
+	/**
+	 * CT-1 汽车轮胎（小，r 0.75 格 = 12 px）：方块是一格 Create 机壳驱动单元，轮胎挂在外侧（轮心外移 {@link #anchorSide}），内侧面接传动杆；
+	 * 直驱（轮子转速 = 轴转速，speedPerRpm = 2πr/60）；挂点高使静载轮心正在方块中心（与传动杆同高）。手感同 {@link #STANDARD}。
+	 */
+	TIRE_SMALL("tire_s", 0.75, 0.50, 0.35, 0.35, 0.75, 1.5, 35.0, 0.7, true, true, false, 0.0, 2.0 * Math.PI * 0.75 / 60.0,
+			0.5 + 0.65 * 0.50, 0.0, 16.0 / 16.0),
+	/** CT-1 汽车轮胎（中 r 1.0），同 {@link #TIRE_SMALL}。 */
+	TIRE_MEDIUM("tire_m", 1.00, 0.60, 0.35, 0.35, 0.75, 1.5, 35.0, 0.7, true, true, false, 0.0, 2.0 * Math.PI * 1.00 / 60.0,
+			0.5 + 0.65 * 0.60, 0.0, 18.0 / 16.0),
+	/** CT-1 汽车轮胎（大 r 1.5，卡车）：满舵 30°，同 {@link #TIRE_SMALL}。 */
+	TIRE_LARGE("tire_l", 1.50, 0.70, 0.35, 0.35, 0.75, 1.5, 30.0, 0.7, true, true, false, 0.0, 2.0 * Math.PI * 1.50 / 60.0,
+			0.5 + 0.65 * 0.70, 0.0, 20.0 / 16.0);
 
 	public final String id;
 	public final double radius;
@@ -66,6 +78,8 @@ public enum WheelKind {
 	public final double anchorY;
 	/** 挂点（铰点）沿车头方向的偏移（格）：模型里整套支柱也前移同样多。 */
 	public final double anchorFwd;
+	/** CT-1 汽车轮胎：轮心（= 挂点）向外侧偏移（格）；其他种类 0。 */
+	public final double anchorSide;
 
 	WheelKind(String id, double radius, double travel, double sag, double zetaCompress, double zetaRebound,
 			double reboundCap, double steerMaxDeg, double steerLatAccelG, boolean steerable, boolean brakeable,
@@ -77,7 +91,15 @@ public enum WheelKind {
 	WheelKind(String id, double radius, double travel, double sag, double zetaCompress, double zetaRebound,
 			double reboundCap, double steerMaxDeg, double steerLatAccelG, boolean steerable, boolean brakeable,
 			boolean retractable, double gearSeconds, double speedPerRpm, double anchorY, double anchorFwd) {
+		this(id, radius, travel, sag, zetaCompress, zetaRebound, reboundCap, steerMaxDeg, steerLatAccelG, steerable, brakeable,
+				retractable, gearSeconds, speedPerRpm, anchorY, anchorFwd, 0.0);
+	}
+
+	WheelKind(String id, double radius, double travel, double sag, double zetaCompress, double zetaRebound,
+			double reboundCap, double steerMaxDeg, double steerLatAccelG, boolean steerable, boolean brakeable,
+			boolean retractable, double gearSeconds, double speedPerRpm, double anchorY, double anchorFwd, double anchorSide) {
 		this.anchorFwd = anchorFwd;
+		this.anchorSide = anchorSide;
 		this.id = id;
 		this.radius = radius;
 		this.travel = travel;
@@ -95,7 +117,13 @@ public enum WheelKind {
 		this.anchorY = anchorY;
 	}
 
-	public boolean isGear() { return this != STANDARD; }
+	public boolean isGear() { return this != STANDARD && !isTire(); }
+
+	/** CT-1 汽车轮胎（三种尺寸）。 */
+	public boolean isTire() { return this == TIRE_SMALL || this == TIRE_MEDIUM || this == TIRE_LARGE; }
+
+	/** 地面车辆的轮子（标准车轮 + 汽车轮胎）：按"前 40% 轴距"判定是否转向（{@code WheelVehicleSolver.steerableMask}）。 */
+	public boolean frontSteer() { return this == STANDARD || isTire(); }
 
 	/** 带 EM-1 弹射杆、能挂电磁弹射器的前起落架。 */
 	public boolean hasLaunchBar() { return this == NOSE_GEAR || this == NOSE_BIG; }
