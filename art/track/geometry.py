@@ -111,9 +111,16 @@ def discs(kind):
 
 
 def susp_max(kind):
-    """减震画面上限 px：0.75 行程，且负重轮顶不碰上段履带（重型压到最底那 0.4 px 画面不再上移）。"""
+    """减震画面上限 px：TR-3 = 整个物理行程（原来 0.75 行程，压到底时画面比物理低、陷进障碍）；负重轮顶上的履带顶到挡泥板时截住
+    （road_fender_max：只有重型压到最底那 1.8 px）。"""
     k = KINDS[kind]
-    return min((0.75 * k["travel"] - static_comp(kind)) * PX, k["top_y"] - belt(kind) / 2.0 - road_r(kind) - HUB_Y - 0.05)
+    return min((k["travel"] - static_comp(kind)) * PX, road_fender_max(kind))
+
+
+def road_fender_max(kind):
+    """负重轮往上顶到它上面那段履带（外表面 + 连接器在弧上翘起的角，同 fender_dy_max）离挡泥板 0.05 px 时的减震 px。"""
+    h = contact_r(kind) + belt(kind) / 2.0 + 0.25
+    return FENDER_Y - 0.05 - HUB_Y - math.sqrt(h * h + CONN[1] * CONN[1])
 
 
 def susp_px(kind, compression):
@@ -181,31 +188,60 @@ def end_wheel_r(kind, front):
 
 
 def end_road(kind, front, dy, dz):
-    """端格也画负重轮（接地圆从格界挪到格中心）：端轮挪开到各档减震下都碰不到本格负重轮（留 0.3 px）。默认位置不画（R2 外形）。"""
-    cy = (idler_y(kind) if front else sprocket_y(kind)) + dy
-    lo, hi = HUB_Y - static_comp(kind) * PX, HUB_Y + susp_max(kind)
-    near = min(max(cy, lo), hi)
-    ey = cy - near
+    """端格也画负重轮（端格接地外形多一个格中心的圆）：端轮挪开到碰不到本格负重轮（留 0.3 px）。TR-3 起端轮与负重轮同挂本格扭杆、
+    一起上下，只看相对位置。默认位置不画（R2 外形）。"""
+    ey = (idler_y(kind) if front else sprocket_y(kind)) + dy - HUB_Y
     return math.sqrt(float(dz) * dz + ey * ey) >= road_r(kind) + end_wheel_r(kind, front) + 0.3
 
 
-def row_circles(kind, us, front_off=(0, 0), rear_off=(0, 0)):
+FLAT_HALF = 7.5    # TR-3 每格接地圆在格中心 ±7.5 px：整格下段履带平着压地，与物理接地外形（TrackPose.shoe）同一组圆
+
+
+def end_lift(kind, dy, u, skirt):
+    """TR-3 端轮随本格减震上下多少 px：装着挡泥板时往上顶到 fender_dy_max 为止（端格压得很深时画面比物理低 ≤ 1 px），往下不限。"""
+    return min(u, max(0.0, fender_dy_max(kind) - dy)) if skirt else u
+
+
+def shoe(kind, ctype, dy, dz):
+    """TR-3 物理接地外形 [(s, y, r)]（m，相对本格轮心，s 正 = 车头，按 s 从后到前）；TrackPose.shoe 同式。单独一格 → None（圆轮）。"""
+    if ctype == SINGLE:
+        return None
+    r, l = KINDS[kind]["radius"], FLAT_HALF / PX
+    if ctype == MID:
+        return [(-l, 0.0, r), (l, 0.0, r)]
+    front = ctype == FRONT_END
+    ey = ((idler_y(kind) if front else sprocket_y(kind)) + dy - HUB_Y) / PX
+    er = ((KINDS[kind]["idler_rho"] if front else sprocket_rho(kind)) + belt(kind) / 2.0) / PX
+    es = (dz if front else -dz) / PX
+    road = end_road(kind, front, dy, dz)
+    if front:
+        return [(-l, 0.0, r)] + ([(0.0, 0.0, r)] if road else []) + [(es, ey, er)]
+    return [(es, ey, er)] + ([(0.0, 0.0, r)] if road else []) + [(l, 0.0, r)]
+
+
+def row_circles(kind, us, front_off=(0, 0), rear_off=(0, 0), lifts=None):
     """整排履带要包住的圆 [(z, y, ρ, 角色)]（右侧坐标：排尾格中心 z 0，车头格 z −16(n−1)，车头 −z）。us[i]：第 i 格（0 = 车头）减震 px。
-    一格：主动轮一整圈。多格：车头格 = 诱导轮（+ 可调 dy / dz）+ 接地圆；中间格 = 负重轮接地圆；车尾格 = 接地圆 + 主动轮（+ 可调）。
-    接地圆半径 = 接地半径 − 半个履带厚；端格的接地圆默认在靠里的格界、不画轮子（R1/R2 的下段斜包），端轮挪开后（end_road）
-    移到格中心并画负重轮。"""
+    一格：主动轮一整圈。多格（从车头到车尾）：诱导轮（+ 可调 dy / dz，随车头格上下）、车头格（[格中心] + 靠里格界）、
+    中间格（格中心 ±7.5 px 两个）、车尾格（靠里格界 + [格中心]）、主动轮（随车尾格上下）。接地圆半径 = 接地半径 − 半个履带厚；
+    端轮挪开后（end_road）端格多一个格中心的圆并画负重轮。lifts = (车头端轮, 车尾端轮) 上下 px（end_lift），默认 = 两端格减震。"""
     n = len(us)
     if n == 1:
         return [(0.0, single_centre(kind, us[0]), sprocket_rho(kind), "sprocket")]
-    rr = contact_r(kind)
+    rr, h = contact_r(kind), FLAT_HALF
     zc = [-16.0 * (n - 1 - i) for i in range(n)]
     (dyf, dzf), (dyr, dzr) = front_off, rear_off
+    lf, lr = lifts if lifts is not None else (us[0], us[n - 1])
     rf, rb = end_road(kind, True, dyf, dzf), end_road(kind, False, dyr, dzr)
-    out = [(zc[0] - dzf, idler_y(kind) + dyf, KINDS[kind]["idler_rho"], "idler"),
-           (zc[0] + (0.0 if rf else 8.0), HUB_Y + us[0], rr, "road" if rf else "contact")]
-    out += [(zc[i], HUB_Y + us[i], rr, "road") for i in range(1, n - 1)]
-    out += [(zc[n - 1] - (0.0 if rb else 8.0), HUB_Y + us[n - 1], rr, "road" if rb else "contact"),
-            (zc[n - 1] + dzr, sprocket_y(kind) + dyr, sprocket_rho(kind), "sprocket")]
+    out = [(zc[0] - dzf, idler_y(kind) + dyf + lf, KINDS[kind]["idler_rho"], "idler")]
+    for i in range(n):
+        y = HUB_Y + us[i]
+        if i == 0:
+            out += ([(zc[i], y, rr, "road")] if rf else []) + [(zc[i] + h, y, rr, "contact")]
+        elif i == n - 1:
+            out += [(zc[i] - h, y, rr, "contact")] + ([(zc[i], y, rr, "road")] if rb else [])
+        else:
+            out += [(zc[i] - h, y, rr, "contact"), (zc[i] + h, y, rr, "contact")]
+    out.append((zc[n - 1] + dzr, sprocket_y(kind) + dyr + lr, sprocket_rho(kind), "sprocket"))
     return out
 
 
@@ -336,10 +372,10 @@ def link_angle(ty, tz):
     return math.atan2(-ty, tz)
 
 
-def loop_links(kind, us, front_off=(0, 0), rear_off=(0, 0), d=0.0, count=None):
+def loop_links(kind, us, front_off=(0, 0), rear_off=(0, 0), d=0.0, count=None, lifts=None):
     """整排的履带板 [(y, z, rotX)]（右侧坐标，相对排尾格）。d：行驶距离 m（前进为正，下段相对车身向 +z 走）。"""
     n = len(us)
-    lp = loop(row_circles(kind, us, front_off, rear_off))
+    lp = loop(row_circles(kind, us, front_off, rear_off, lifts))
     if count is None:
         count = link_count(kind, n, front_off, rear_off)
     ref = loop_ref(lp, -8.0 * (n - 1)) if n > 1 else 0.0
@@ -360,9 +396,9 @@ def link_rest(kind):
     return y_b0(kind), 0.0
 
 
-def pose(kind, compression, distance, right=True, front=True, back=True, off=(0, 0)):
-    """渲染器同式：本格轮子骨骼 (posY, posZ, rotX, 显示)。off = 本格端轮 (dy, dz)（车头格 = 诱导轮、车尾格 = 主动轮）。
-    履带板不在这里：整排由排尾格按 loop_links 画（link_pose）。"""
+def pose(kind, compression, distance, right=True, front=True, back=True, off=(0, 0), skirt=False):
+    """渲染器同式：本格轮子骨骼 (posY, posZ, rotX, 显示)。off = 本格端轮 (dy, dz)（车头格 = 诱导轮、车尾格 = 主动轮）；
+    TR-3 端轮随本格减震上下（end_lift，skirt = 装着挡泥板）。履带板不在这里：整排由排尾格按 loop_links 画（link_pose）。"""
     k = KINDS[kind]
     ctype = cell_type(front, back)
     u = susp_px(kind, compression)
@@ -372,10 +408,11 @@ def pose(kind, compression, distance, right=True, front=True, back=True, off=(0,
     dy, dz = off
     single = ctype == SINGLE
     road = ctype == MID or (ctype in (FRONT_END, REAR_END) and end_road(kind, ctype == FRONT_END, dy, dz))
+    lift = end_lift(kind, dy, u, skirt)
     return {"type": ctype, "u": u,
             "road": (u, 0.0, sign * d16 / road_r(kind), road),
-            "idler": (float(dy), REST_Z - mz * dz, sign * d16 / (k["idler_rho"] - belt(kind) / 2.0), ctype == FRONT_END),
-            "sprocket": ((single_centre(kind, u) - sprocket_y(kind)) if single else float(dy), -REST_Z + (0.0 if single else mz * dz),
+            "idler": (dy + lift, REST_Z - mz * dz, sign * d16 / (k["idler_rho"] - belt(kind) / 2.0), ctype == FRONT_END),
+            "sprocket": ((single_centre(kind, u) - sprocket_y(kind)) if single else dy + lift, -REST_Z + (0.0 if single else mz * dz),
                          sign * d16 / sprocket_rho(kind), ctype in (REAR_END, SINGLE)),
             "link": (0.0, 0.0, 0.0, False)}
 

@@ -146,6 +146,23 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return TrackPose.climbBlocks(kind, fwd, dy);
 	}
 
+	/** TR-3 本格的物理接地外形：整格下段平段 + 端格的诱导轮 / 主动轮（含扳手偏移）；与画面环带同一组圆。 */
+	public double[] shoe() {
+		BlockState s = getBlockState();
+		if (!(s.getBlock() instanceof TrackBlock)) return null;
+		return TrackPose.shoe(kind, TrackPose.cellType(s.getValue(TrackBlock.FRONT), s.getValue(TrackBlock.BACK)), endDy, endDz);
+	}
+
+	@Override
+	protected double groundReach() {
+		return TrackPose.shoeReach(kind, shoe());
+	}
+
+	@Override
+	protected WheelGround withShoe(WheelGround g) {
+		return g.withShoe(shoe());
+	}
+
 	@Override
 	protected void write(CompoundTag tag, boolean clientPacket) {
 		super.write(tag, clientPacket);

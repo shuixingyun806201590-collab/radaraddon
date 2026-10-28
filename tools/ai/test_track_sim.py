@@ -53,6 +53,38 @@ public class TrackSimProbe {
  /** TR-2：车体碰地按方块（墙面水平推开，原来一律竖直顶起）；越障 / 过沟演示用，原有场景不变。 */
  boolean boxHull = false;
  int lockSteps = 0, slideSteps = 0;
+ /** TR-3 对照：不挂接地外形（一格一个格中心小圆，改前的接地）。 */
+ static boolean noShoe = false;
+ /** 第 i 格的种类（每侧 z 0 = 车头格）。 */
+ int cellType(int i) { int k = i % N; return N == 1 ? TrackPose.SINGLE : k == 0 ? TrackPose.FRONT_END : k == N - 1 ? TrackPose.REAR_END : TrackPose.MID; }
+ /** TR-3 画面履带穿进地形多深（m）：按画面减震（TrackPose.susp 夹住）放轮心，沿本格接地外形（TrackPose.shoe，同画面环带的圆）逐个插值圆查 5 点。 */
+ double beltPen() {
+  WheelBodyState b = state(); double worst = 0;
+  WheelVec up = b.rot().apply(new WheelVec(0, 1, 0)), f = b.rot().apply(new WheelVec(0, 0, -1));
+  int[] pr = TrackPose.presets(kind)[shape];
+  for (int i = 0; i < 2 * N; i++) {
+   if (last == null || !(last.compression()[i] > 0)) continue;
+   double comp = kind.sag * TRAVEL + TrackPose.susp(kind, last.compression()[i]) / 16.0;
+   WheelVec hub = b.toWorld(anchors[i]).addScaled(up, -(TRAVEL - comp));
+   double[] sh = TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
+   if (sh == null) sh = new double[]{0, 0, R};
+   int k = sh.length / 3;
+   for (int a = 0; a < k; a++) {
+    int c = Math.min(k - 1, a + 1);
+    for (int q = 0; q <= 8; q++) {
+     double u = q / 8.0, ss = sh[3 * a] + (sh[3 * c] - sh[3 * a]) * u, yy = sh[3 * a + 1] + (sh[3 * c + 1] - sh[3 * a + 1]) * u;
+     double rr = sh[3 * a + 2] + (sh[3 * c + 2] - sh[3 * a + 2]) * u;
+     WheelVec ctr = hub.addScaled(f, ss).addScaled(up, yy);
+     for (int e = -2; e <= 2; e++) {
+      double dx = rr * e / 3.0, dy = Math.sqrt(rr * rr - dx * dx);
+      WheelVec p = ctr.addScaled(f, dx).addScaled(up, -dy);
+      worst = Math.max(worst, terrain.h(p.x, p.z) - p.y);
+     }
+    }
+   }
+  }
+  return worst;
+ }
  /** 回放用：预设外形序号（0 默认 / 1 前伸 / 2 马克，TrackPose.presets）与地形参数。 */
  int shape = 0;
  double terrainParam = 0;
@@ -117,11 +149,14 @@ public class TrackSimProbe {
   WheelBodyState b = state();
   WheelVec fwd = b.rot().apply(new WheelVec(0, 0, -1));
   WheelHeightProbe probe = (x, z, top, bottom) -> { double g = terrain.h(x, z); return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN; };
+  int[] pr = TrackPose.presets(kind)[shape];
   for (int i = 0; i < 2 * N; i++) {
    WheelVec a = b.toWorld(anchors[i]);
    double along = b.pointVelocity(a).dot(fwd);
-   WheelGround g = WheelGround.sample(probe, a, fwd, along, R, TRAVEL, nanos(), along >= 0 ? climbF : climbR);
-   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g, cmd(i), nanos());
+   // TR-3：同 TrackBlockEntity.withShoe / groundReach：整格平段 + 端格的诱导轮 / 主动轮（按预设外形）
+   double[] sh = noShoe ? null : TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
+   WheelGround g = WheelGround.sample(probe, a, fwd, along, TrackPose.shoeReach(kind, sh), TRAVEL, nanos(), along >= 0 ? climbF : climbR, !noShoe);
+   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g.withShoe(sh), cmd(i), nanos());
   }
  }
 
@@ -459,6 +494,52 @@ public class TrackSimProbe {
      p.common(sc);
      if (p.rec != null) dump((sh == 0 ? "ditchD_" : "ditchM_") + kind.id, p, (sh == 0 ? "默认构型" : "马克菱形") + " 2.5 m/s 开进 1.5 格深的宽沟再爬对面沟壁", "ditch");
     }
+    // TR-3 L 过路肩：0.375 m 高、0.5 m 长的坎（边缘落在格界附近也一样），2 m/s，默认加速度：画面履带下段不穿进坎里
+    {
+     Terrain kerb = (x, z) -> (z < -10.25 && z > -10.75) ? 63.375 : 63.0;
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, kerb, 0.0);
+     p.run(1.0); p.measure = true;
+     p.rpmL = p.rpmR = p.rpmFor(2); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     double pen = 0;
+     for (int i = 0; i < 60 * 10; i++) { p.tick(); pen = Math.max(pen, p.beltPen()); }
+     out("kerb_" + t, "beltPen", pen); out("kerb_" + t, "past", -p.pos.z - NC / 2.0 > 11.5 ? 1 : 0);
+     p.common("kerb_" + t);
+    }
+    // TR-3 M 停在 1 格台阶前、默认加速度（2 m/s²）起步开上去（原来按设定加速度封顶，31° 虚拟坡要 5.2 m/s² 才停得住）
+    {
+     Terrain stepT = (x, z) -> z < -NC / 2.0 - 1.5 ? 64.0 : 63.0;
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, stepT, 0.0);
+     p.run(1.0); p.measure = true;
+     p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     p.run(15.0);
+     out("step1d_" + t, "up", -p.pos.z > NC + 2 && p.pos.y > 64.0 ? 1 : 0);
+     out("step1d_" + t, "beltPen", p.beltPen());
+     p.common("step1d_" + t);
+    }
+    // TR-3 N 坑里爬出（用户截图）：1 格深的坑、出口两级 1 格台阶，默认加速度
+    {
+     double s1 = -NC / 2.0 - 1.5, s2 = s1 - NC - 1;
+     Terrain pit = (x, z) -> z < s2 ? 64.0 : z < s1 ? 63.0 : 62.0;
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, pit, -1.0);
+     p.boxHull = true;
+     p.run(2.0); p.measure = true;
+     p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     p.run(25.0);
+     out("pit_" + t, "out", -p.pos.z > -s2 + NC / 2.0 + 1 && p.pos.y > 65.0 ? 1 : 0);
+     p.common("pit_" + t);
+    }
+    // TR-3 O 30° 光滑坡（5 m 高），默认加速度从坡脚起爬
+    {
+     double z0 = -NC / 2.0 - 1.0, tan = Math.tan(Math.toRadians(30));
+     Terrain ramp = (x, z) -> { double d = z0 - z; return d <= 0 ? 63.0 : 63.0 + Math.min(5.0, d * tan); };
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, ramp, 0.0);
+     p.run(1.0); p.measure = true;
+     p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     double minV = 99; boolean top = false;
+     for (int i = 0; i < 60 * 25; i++) { p.tick(); double d = z0 - p.pos.z - NC / 2.0; if (d > 2 && d < 7) minV = Math.min(minV, p.speed()); if (p.pos.y > 68.5) { top = true; break; } }
+     out("ramp30_" + t, "top", top ? 1 : 0); out("ramp30_" + t, "minV", minV);
+     p.common("ramp30_" + t);
+    }
     // TR-2 K 跨沟：1.5 格宽、4 格深（车身比沟长，一冲而过不栽头）
     {
      Terrain gap = (x, z) -> (z < -12 && z > -13.5) ? 59.0 : 63.0;
@@ -491,8 +572,9 @@ public class TrackSimProbe {
    TrackPose s1 = TrackPose.of(kind, kind.travel, 0, true, true, true);
    TrackPose s2 = TrackPose.of(kind, 0, 0, true, true, true);
    out("pose_" + kind.id, "static", Math.abs(s0.roadPosY));
-   out("pose_" + kind.id, "clampTop", Math.abs(s1.roadPosY - TrackPose.suspMax(kind))
-     + (TrackPose.suspMax(kind) <= (0.75 - kind.sag) * kind.travel * 16 + 1e-12 ? 0 : 1));
+   // TR-3 取代 TR-1 的"≤ 0.75 行程"：画面 = 整个物理行程，只在负重轮顶上的履带顶到挡泥板时截住（TR-3 卡第 4 段变更）
+   double topTr3 = Math.min((1 - kind.sag) * kind.travel * 16, TrackPose.roadFenderMax(kind));
+   out("pose_" + kind.id, "clampTop", Math.abs(s1.roadPosY - TrackPose.suspMax(kind)) + Math.abs(TrackPose.suspMax(kind) - topTr3));
    out("pose_" + kind.id, "droop", Math.abs(s2.roadPosY + kind.sag * kind.travel * 16));
    // 主动轮节圆 = 主动轮半径 × 16（直驱口径与画面一致）
    out("pose_" + kind.id, "sprocketPitch", Math.abs(TrackPose.sprocketRho(kind) - kind.driveRadius * 16));
@@ -609,6 +691,15 @@ GATES = [
     ("ditchM_", "upVel", "<=", 3.0, "爬沟竖直速度 ≤3 m/s"),
     ("gap_", "crossed", ">=", 1, "TR-2 4 m/s 跨过 1.5 格宽的深沟"),
     ("gap_", "pitch", "<=", 15.0, "跨沟点头 ≤15°"),
+    ("kerb_", "beltPen", "<=", 0.05, "TR-3 过 0.375 m 坎：画面履带穿进坎里 ≤5 cm（改前约 32 cm：一格一个小圆，格界处整块穿进去；重型画面在挡泥板处截住多 1–2 cm）"),
+    ("kerb_", "past", ">=", 1, "TR-3 默认加速度开过 0.375 m 坎"),
+    ("step1d_", "up", ">=", 1, "TR-3 停在 1 格台阶前、默认加速度 2 m/s² 起步开上去"),
+    ("step1d_", "beltPen", "<=", 0.03, "TR-3 上台阶后画面履带不穿地"),
+    ("step1d_", "upVel", "<=", 3.0, "TR-3 上台阶竖直速度 ≤3 m/s"),
+    ("pit_", "out", ">=", 1, "TR-3 默认加速度从 1 格深的坑经两级台阶爬出（用户截图场景）"),
+    ("pit_", "upVel", "<=", 3.0, "TR-3 爬坑竖直速度 ≤3 m/s"),
+    ("ramp30_", "top", ">=", 1, "TR-3 默认加速度爬上 30° 光滑坡（5 m 高）"),
+    ("ramp30_", "minV", ">=", 1.0, "TR-3 30° 坡上最低速度 ≥1 m/s（目标 3 m/s）"),
     ("climb_", "crest", ">=", 1, "26.6° 楼梯坡爬上坡顶"),
     ("climb_", "minV", ">=", 1.0, "爬坡最低速度 ≥1 m/s"),
     ("hold_", "drift", "<=", 0.05, "驻坡 5 s 溜车 ≤5 cm"),
@@ -624,7 +715,7 @@ GATES = [
     ("kind_", "flags", ">=", 1, "履带：不转向、可刹、不收、不按前轴转向、不算起落架 / 轮胎"),
     ("kind_", "latGrip", "range", (0.6, 0.6), "履带侧向抓地系数 0.6"),
     ("pose_", "static", "<=", 1e-12, "静载画面：减震居中"),
-    ("pose_", "clampTop", "<=", 1e-12, "压缩到底：夹在画面上限（≤ 0.75 行程，负重轮不碰上段履带）"),
+    ("pose_", "clampTop", "<=", 1e-12, "压缩到底：夹在画面上限（TR-3 起 = 整个物理行程，履带顶到挡泥板处截住；原 ≤ 0.75 行程会陷进障碍）"),
     ("pose_", "sprocketPitch", "<=", 1e-12, "主动轮节圆半径 = driveRadius（齿数 × 节距 / 2π）"),
     ("pose_", "droop", "<=", 1e-12, "离地：下垂 = 静载压缩"),
     ("others", "unchanged", "<=", 0.0, "其他种类 latGrip = 1、driveRadius = radius（原式不变）"),

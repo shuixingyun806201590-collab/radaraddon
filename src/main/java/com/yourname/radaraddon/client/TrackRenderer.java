@@ -58,7 +58,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		boolean front = s.hasProperty(TrackBlock.FRONT) && s.getValue(TrackBlock.FRONT);
 		boolean back = s.hasProperty(TrackBlock.BACK) && s.getValue(TrackBlock.BACK);
 		double dist = be.renderDistance(partialTick);
-		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), dist, be.rightSide(), front, back, be.endDy(), be.endDz());
+		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), dist, be.rightSide(), front, back, be.endDy(), be.endDz(),
+				skirt(s));
 		bone(model, "road", p.roadPosY, 0.0, p.roadRotX, !p.road);
 		bone(model, "idler", p.idlerPosY, p.idlerPosZ, p.idlerRotX, p.type != TrackPose.FRONT_END);
 		bone(model, "sprocket", p.sprocketPosY, p.sprocketPosZ, p.sprocketRotX, p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
@@ -102,6 +103,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		double[] us = new double[n];
 		if (cellLight.length < n) cellLight = new int[n];
 		int dyF = 0, dzF = 0;
+		boolean skirtF = false;
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
 			us[i] = TrackPose.susp(kind, c == null ? kind.sag * kind.travel : c.renderCompression(partial));
@@ -109,10 +111,13 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			if (i == 0 && c != null) {
 				dyF = c.endDy();
 				dzF = c.endDz();
+				skirtF = skirt(c.getBlockState());
 			}
 		}
 		int dyR = be.endDy(), dzR = be.endDz();
-		TrackLoop loop = TrackLoop.of(kind, us, dyF, dzF, dyR, dzR);
+		// TR-3 端轮随本格减震上下（与本格 preRender 的 TrackPose 同一个 endLift），环带与轮子画在同一处
+		TrackLoop loop = TrackLoop.of(kind, us, dyF, dzF, dyR, dzR, TrackPose.endLift(kind, dyF, us[0], skirtF),
+				TrackPose.endLift(kind, dyR, us[n - 1], skirt(be.getBlockState())));
 		int count = TrackLoop.linkCount(kind, n, dyF, dzF, dyR, dzR);
 		if (linkY.length < count) {
 			linkY = new double[count];
@@ -150,6 +155,10 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, linkLight[k],
 					packedOverlay, red, green, blue, alpha);
 		}
+	}
+
+	private static boolean skirt(BlockState s) {
+		return s.hasProperty(TrackBlock.SKIRT) && s.getValue(TrackBlock.SKIRT);
 	}
 
 	/** posY / posZ（px，GeckoLib posZ 不取反）+ rotX（模型空间右手）+ 显隐。 */

@@ -53,6 +53,8 @@ public final class WheelTuning {
 	 * 或物理步长调大时起作用。
 	 */
 	public static final double SPRING_DT_CAP = 1.0, DAMP_DT_CAP = 1.0, BUMP_DT_CAP = 2.0;
+	/** TR-3 履带爬坡补力只算"能爬的面"：接地法线与竖直夹角 ≤ 60°（cos 60° = 0.5）；更陡的是墙面，不补。 */
+	public static final double TRACK_CLIMB_NORMAL_UP = 0.5;
 	/** TR-2 履带急刹：满刹（红石 15）且一步停不住 = 履带抱死在地上滑，纵向只剩动摩擦（静摩擦 × 0.85），画面履带停转。 */
 	public static final double TRACK_KINETIC = 0.85;
 	/** 抱死滑行判定的最低地速 m/s（更慢时照原式停车 / 驻车）。 */

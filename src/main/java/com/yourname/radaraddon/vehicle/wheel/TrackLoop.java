@@ -8,7 +8,9 @@ package com.yourname.radaraddon.vehicle.wheel;
  * <ul>
  *   <li>一格：主动轮一整圈；</li>
  *   <li>多格：车头格 = 诱导轮（+ 扳手 dy / dz）+ 接地圆，中间格 = 负重轮接地圆，车尾格 = 接地圆 + 主动轮（+ 扳手）；
- *       接地圆半径 = 接地半径 − 半个履带厚；端格的接地圆默认在靠里的格界（不画轮子），端轮挪开后（{@link TrackPose#endRoad}）在格中心。</li>
+ *       接地圆半径 = 接地半径 − 半个履带厚。TR-3：每格的接地圆在格中心 ±{@link TrackPose#FLAT_HALF}（整格下段平着压地，
+ *       与物理接地外形 {@link TrackPose#shoe} 同一组圆）；端格只有靠里那个，端轮挪开后（{@link TrackPose#endRoad}）再加格中心一个；
+ *       端轮随本格减震上下（{@link TrackPose#endLift}）。</li>
  * </ul>
  * 环带逆时针（z 向右、y 向上：下段沿 +z = 前进时履带相对车身的走向），包裹法从最低点出发，每次取外公切线转角最小的下一个圆。
  * 履带板块数按静载环长 / 节距取整（{@link #linkCount}，减震变化时不变、节距微伸缩）；相位从下段经过排中线处量起，前进 d 米整圈转 16d px。
@@ -46,7 +48,13 @@ public final class TrackLoop {
 	 */
 	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR) {
 		int n = Math.max(1, us.length);
-		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR);
+		return of(kind, us, dyF, dzF, dyR, dzR, us.length > 0 ? us[0] : 0.0, us.length > 0 ? us[n - 1] : 0.0);
+	}
+
+	/** 同上，两端端轮随本格上下多少 px 另给（{@link TrackPose#endLift}：装着挡泥板时顶到挡泥板为止）。 */
+	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR) {
+		int n = Math.max(1, us.length);
+		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR);
 		return wrap(n, c[0], c[1], c[2]);
 	}
 
@@ -57,35 +65,46 @@ public final class TrackLoop {
 	}
 
 	/** 环带要包住的圆 {z[], y[], ρ[]}（geometry.row_circles 同序）。 */
-	static double[][] circles(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR) {
+	static double[][] circles(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR) {
 		int n = us.length;
 		if (n <= 1) {
 			double u = n == 1 ? us[0] : 0.0;
 			return new double[][]{{0.0}, {TrackPose.singleCentre(kind, u)}, {TrackPose.sprocketRho(kind)}};
 		}
-		double rr = TrackPose.contactR(kind);
+		double rr = TrackPose.contactR(kind), h = TrackPose.FLAT_HALF;
 		boolean rf = TrackPose.endRoad(kind, true, dyF, dzF), rb = TrackPose.endRoad(kind, false, dyR, dzR);
-		int m = n + 2;
+		int m = 2 * n + (rf ? 1 : 0) + (rb ? 1 : 0);
 		double[] z = new double[m], y = new double[m], r = new double[m];
 		double zFront = -16.0 * (n - 1);
-		z[0] = zFront - dzF;
-		y[0] = TrackPose.idlerY(kind) + dyF;
-		r[0] = TrackPose.idlerRho(kind);
-		z[1] = zFront + (rf ? 0.0 : 8.0);
-		y[1] = TrackPose.HUB_Y + us[0];
-		r[1] = rr;
-		for (int i = 1; i < n - 1; i++) {
-			z[i + 1] = -16.0 * (n - 1 - i);
-			y[i + 1] = TrackPose.HUB_Y + us[i];
-			r[i + 1] = rr;
+		int k = 0;
+		// 从车头到车尾：诱导轮、车头格（[格中心] + 靠里格界）、中间格（前后两个）、车尾格（靠里格界 + [格中心]）、主动轮
+		z[k] = zFront - dzF;
+		y[k] = TrackPose.idlerY(kind) + dyF + liftF;
+		r[k++] = TrackPose.idlerRho(kind);
+		for (int i = 0; i < n; i++) {
+			double zc = -16.0 * (n - 1 - i), yc = TrackPose.HUB_Y + us[i];
+			if (i == 0) {
+				if (rf) k = put(z, y, r, k, zc, yc, rr);
+				k = put(z, y, r, k, zc + h, yc, rr);
+			} else if (i == n - 1) {
+				k = put(z, y, r, k, zc - h, yc, rr);
+				if (rb) k = put(z, y, r, k, zc, yc, rr);
+			} else {
+				k = put(z, y, r, k, zc - h, yc, rr);
+				k = put(z, y, r, k, zc + h, yc, rr);
+			}
 		}
-		z[n] = -(rb ? 0.0 : 8.0);
-		y[n] = TrackPose.HUB_Y + us[n - 1];
-		r[n] = rr;
-		z[n + 1] = dzR;
-		y[n + 1] = TrackPose.sprocketY(kind) + dyR;
-		r[n + 1] = TrackPose.sprocketRho(kind);
+		z[k] = dzR;
+		y[k] = TrackPose.sprocketY(kind) + dyR + liftR;
+		r[k] = TrackPose.sprocketRho(kind);
 		return new double[][]{z, y, r};
+	}
+
+	private static int put(double[] z, double[] y, double[] r, int k, double zv, double yv, double rv) {
+		z[k] = zv;
+		y[k] = yv;
+		r[k] = rv;
+		return k + 1;
 	}
 
 	private static double wrapAngle(double a) {
