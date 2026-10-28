@@ -121,6 +121,8 @@
         "perf.MixinChunkMapHolderIndex",
         "perf.MixinChunkHolderIndex",
         "perf.MixinChunkMapDistanceDrop",
+        "perf.MixinDistanceManagerCensus",
+        "perf.MixinChunkMapCensus",
         "cbc.MixinPartialBlockDamageUnloaded",
         "MixinLevelGuardEntityTick",
         "MixinMinecraftServerActivityGate",

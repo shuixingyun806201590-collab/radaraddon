@@ -2256,11 +2256,15 @@ public class VS2ReflectionHelper {
     }
 
     /** VS2 Ship.getSlug() / getName，失败则返回空串 */
+    private static final String[] SLUG_METHODS = {"getSlug", "getName", "getIdAsString"};
+
     public static String getShipSlug(Object ship) {
         if (!isVS2Present() || ship == null) return "";
-        for (String method : new String[]{"getSlug", "getName", "getIdAsString"}) {
+        for (String method : SLUG_METHODS) {
             try {
-                Object r = ship.getClass().getMethod(method).invoke(ship);
+                Method m = ReflectCache.publicMethod(ship.getClass(), method); // cached, misses too (no exception per call)
+                if (m == null) continue;
+                Object r = m.invoke(ship);
                 if (r != null) {
                     String s = r.toString();
                     if (!s.isBlank()) return s;
@@ -2343,6 +2347,11 @@ public class VS2ReflectionHelper {
         return fallbackWorld;
     }
 
+    /**
+     * Lookups through {@link ReflectCache} (misses cached too): VS 2.3 ships have neither method, and the uncached getMethod threw
+     * NoSuchMethodException on every call (spark w3zWH1LOrx: 0.16 % of the server thread from CIWS ray clips). Same answers: a
+     * missing getShipyard or one that throws falls back to getShipyardLevel, as the exception did before.
+     */
     public static ServerLevel getShipyardLevel(Object ship) {
         if (!isVS2Present() || ship == null) return null;
         try {
@@ -2350,16 +2359,19 @@ public class VS2ReflectionHelper {
                 Object r = m_getShipyard.invoke(ship);
                 if (r instanceof ServerLevel sl) return sl;
             }
-            Method m = ship.getClass().getMethod("getShipyard");
+            Method m = ReflectCache.publicMethod(ship.getClass(), "getShipyard");
+            if (m != null) {
+                Object r = m.invoke(ship);
+                return r instanceof ServerLevel sl ? sl : null;
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            Method m = ReflectCache.publicMethod(ship.getClass(), "getShipyardLevel");
+            if (m == null) return null;
             Object r = m.invoke(ship);
             if (r instanceof ServerLevel sl) return sl;
-        } catch (Exception e) {
-            try {
-                Method m = ship.getClass().getMethod("getShipyardLevel");
-                Object r = m.invoke(ship);
-                if (r instanceof ServerLevel sl) return sl;
-            } catch (Exception ignored) {}
-        }
+        } catch (Exception ignored) {}
         return null;
     }
 

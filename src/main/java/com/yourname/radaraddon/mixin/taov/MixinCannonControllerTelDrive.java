@@ -151,12 +151,25 @@ public abstract class MixinCannonControllerTelDrive {
 		}
 	}
 
+	/**
+	 * Bridge methods found once (spark w3zWH1LOrx: Class.forName + getMethod + ModList on every tickRotation of every TAOV
+	 * controller, 0.09 % of the server thread). Only a found method is kept: a failed lookup is tried again next call, as before.
+	 */
+	@Unique
+	private static volatile Method radar$scopeFn;
+	@Unique
+	private static volatile Method radar$secondaryFn;
+
 	private static boolean radar$scopeClaimed(Level level, BlockPos pos) {
 		try {
-			ClassLoader cl = radar$cl();
-			Class<?> br = Class.forName("com.yourname.radaraddon.cannon.ScopeTaovBridge", true, cl);
-			Object claimed = br.getMethod("isControllerClaimed", Level.class, BlockPos.class)
-					.invoke(null, level, pos);
+			Method fn = radar$scopeFn;
+			if (fn == null) {
+				ClassLoader cl = radar$cl();
+				Class<?> br = Class.forName("com.yourname.radaraddon.cannon.ScopeTaovBridge", true, cl);
+				fn = br.getMethod("isControllerClaimed", Level.class, BlockPos.class);
+				radar$scopeFn = fn;
+			}
+			Object claimed = fn.invoke(null, level, pos);
 			return Boolean.TRUE.equals(claimed);
 		} catch (Throwable ignored) {
 			return false;
@@ -195,10 +208,14 @@ public abstract class MixinCannonControllerTelDrive {
 			return false;
 		}
 		try {
-			ClassLoader cl = radar$cl();
-			Class<?> ops = Class.forName("com.yourname.radaraddon.ordnance.OrdinanceTelNestOps", true, cl);
-			Object v = ops.getMethod("isSecondaryTel", Level.class, BlockPos.class)
-					.invoke(null, be.getLevel(), be.getBlockPos());
+			Method fn = radar$secondaryFn;
+			if (fn == null) {
+				ClassLoader cl = radar$cl();
+				Class<?> ops = Class.forName("com.yourname.radaraddon.ordnance.OrdinanceTelNestOps", true, cl);
+				fn = ops.getMethod("isSecondaryTel", Level.class, BlockPos.class);
+				radar$secondaryFn = fn;
+			}
+			Object v = fn.invoke(null, be.getLevel(), be.getBlockPos());
 			return Boolean.TRUE.equals(v);
 		} catch (Throwable ignored) {
 			return false;
