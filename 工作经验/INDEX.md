@@ -20,7 +20,7 @@
 - `jh17 打不准 落点70格` → [对地瞄准](lessons/ga-aim.md)；替身过待验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；替身实机待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触](lessons/munition-guidance-contact.md)；替身实机待验。
-- `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)。
+- `旋翼别人看不转 扬尘不一致` → [旋翼同步](lessons/rotor-sync.md)；待验。
 - `spark CC广播 getNow toDrop 票普查 存档` → [性能](lessons/server-perf-patches.md)/[区块](lessons/chunk-holder-scans.md)/[普查](lessons/chunk-ticket-census.md)；`AI交界减速` → [地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船` → [vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向` → [静态壳](lessons/campaign-shell.md)；`Create 幽灵转速` → [传动](lessons/create-kinetics-guard.md)。实机待验。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测](lessons/munition-control-prediction.md)；G2替身过，滑翔弹实机未验。
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴` → [逻辑弹药边界](lessons/munition-runtime.md)；替身过待验。

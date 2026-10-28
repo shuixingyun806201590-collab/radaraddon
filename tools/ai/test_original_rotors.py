@@ -46,9 +46,30 @@ for family,n in VARIANTS:
  check(anim['animations']['1']['bones']['Blades']['scale']==[1,1,1],'runtime real-blade animation')
  check('Propeller' not in anim['animations']['1']['bones'],'no competing animation spin')
  # Confirm the old nonvisual control/physics code is byte-identical to the pre-task commit.
-for name in ['rotor/HeliRotorBlock.java','rotor/HeliRotorBlockEntity.java','rotor/RotorRegistry.java','rotor/RotorThrustApi.java','rotor/HeliAttitudeBus.java']:
+for name in ['rotor/HeliRotorBlock.java','rotor/RotorRegistry.java','rotor/RotorThrustApi.java','rotor/HeliAttitudeBus.java']:
  rel='src/main/java/com/yourname/radaraddon/'+name
  old=subprocess.check_output(['git','show','b50211a0:'+rel],cwd=ROOT).replace(b'\r\n',b'\n')
  now=(ROOT/rel).read_bytes().replace(b'\r\n',b'\n')
  check(old==now,'unchanged mechanics '+name)
+# RS-1 (10-28) changed the block entity's client sync / dust / blade-angle code on purpose; its thrust, force, torque,
+# command and save code must still match the pre-task commit byte for byte.
+rel='src/main/java/com/yourname/radaraddon/rotor/HeliRotorBlockEntity.java'
+old=subprocess.check_output(['git','show','b50211a0:'+rel],cwd=ROOT).decode('utf8').replace('\r\n','\n')
+now=(ROOT/rel).read_text(encoding='utf8').replace('\r\n','\n')
+def part(src,start,end):
+ i=src.index(start);return src[i:src.index(end,i)]
+for start,end in [('    public double maxThrustNewtons()','    public double getCommandedThrust()'),
+                  ('    public double kineticFactor()','    public float getIntegrity()'),
+                  ('    public void setCommandedThrust(double newtons)','    private void syncContainerData()'),
+                  ('        int analog = analogCommand();','        double k = kineticFactor()'),
+                  ('        shipRefresh++;','        syncContainerData();\n        if (syncCooldown-- <= 0) {\n            syncCooldown = 12;\n            sendData();\n        }\n    }\n\n    /**'),
+                  ('    private int analogCommand()','    @Override\n    protected void write('),
+                  ('    @Override\n    protected void write(','    @Override\n    public void registerControllers(')]:
+ o=part(old,start,end)
+ if start=='        shipRefresh++;':
+  o=o[:o.index('        dustCooldown--;')]
+ elif start=='    private int analogCommand()':
+  o=o[:o.index('    private static void spawnDust(')]
+ check(o.rstrip()==part(now,start,end).rstrip(),
+       'unchanged mechanics HeliRotorBlockEntity: '+start.strip()[:40])
 print(f'PASS {checks} original-rotor geometry/UV/animation/icon and unchanged-mechanics checks; game NOT_RUN')

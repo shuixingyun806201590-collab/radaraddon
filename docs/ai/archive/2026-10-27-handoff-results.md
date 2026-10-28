@@ -16,3 +16,4 @@
 - 10-28 滚出（被 TR-1 顶掉）：- 10-28 Claude：[ZF-1](../tasks/2026-10-28-zf1-model-zfighting.md)全mod模型贴图闪烁清零,待验
 - 10-28 滚出（被 PERF-2 顶掉）：- 10-28 Claude：[CZ-3](../tasks/2026-10-28-cz3-ai-chunk-census.md)区块票普查+反射缓存,已合,待验
 - 10-28 滚出（被 FF-1 顶掉，交接超 6 KiB）：- 10-28 Claude：[JH-1](../tasks/2026-10-28-jh1-ga-aim.md)jh17按真弹道瞄+[CZ-3](../tasks/2026-10-28-cz3-ai-chunk-census.md)区块票普查,待验
+- 10-28 滚出（被 RS-1 顶掉，交接超预算）：- 10-28 Claude：[VW-4](../tasks/2026-10-28-vw4-wheel-jitter.md)小车蹦;[TR-3](../tasks/2026-10-28-tracks-tr3.md)履带穿模/爬坡/液气;[EM-1 R6](../tasks/2026-10-27-emals-deck.md)弹射机头下掉,待验
