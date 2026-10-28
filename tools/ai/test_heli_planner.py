@@ -473,7 +473,7 @@ check("if (!SEEN.getOrDefault(world, Set.of()).contains(sid)) continue;" in hd a
 check('DEFAULT_BLUEPRINTS = List.of("rseji", "rsagm", "rseji-agm", "rseji-aa", "rseji-rk");' in hr and "ch53" not in hr.split("DEFAULT_BLUEPRINTS = ")[1].split(";")[0]
       and '"rseji-aa", HeliPlanner.KIND_AA, "rseji-rk", HeliPlanner.KIND_RK' in hr, "on by default for rseji / rsAGM / rseji-aa / rseji-rk, not the ch53 transports")
 hw = hp[hp.index("private void fire("):hp.index("void release(")]
-check("GaWeapons.agm(" in hp and "TacWeapons.missile(l, ship, shipId, air.shipId, own, nose, air.pos, true)" in hw and "GaWeapons.rocket(" in hw
+check("HeliWeapons.agm(" in hp and "TacWeapons.missile(l, ship, shipId, air.shipId, own, nose, air.pos, true)" in hw and "GaWeapons.rocket(" in hw
       and "TacWeapons.gun(gun, l, ship, shipId, vec(c.gunAim))" in hw and "gun.continuous(true);" in hp
       and not any(x in hp for x in ("DsFireGate", "DsMountedGuns", "RocketpodOps.fire(", "AiHeliGun", "AiHeliAgm")),
       "virtual weapons only: AGM (the helicopters' own virtual round), FOX2, pod rockets, nose gun; never racks, pods or mounted guns")

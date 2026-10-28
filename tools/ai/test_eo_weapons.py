@@ -106,6 +106,13 @@ stub(P+'fleet/FleetRound', '''public enum FleetRound {KH38MT;public static Fleet
 stub(P+'fleet/SpikeTvguidedEntity', '''public class SpikeTvguidedEntity extends net.minecraft.world.entity.Entity {public SpikeTvguidedEntity(net.minecraft.server.level.ServerLevel l){super(l);}}''')
 stub(P+'fleet/FleetRadarGuidance', '''public class FleetRadarGuidance {public static net.minecraft.world.phys.Vec3 direction(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 v){return p.subtract(e.position()).normalize();}}''')
 
+
+# HA-2 uses the real ownership/observation adapter. Its numerical controller has a separate production-kernel test.
+stub(P+'bread/entity/MissiletansheEntity', '''public class MissiletansheEntity extends net.minecraft.world.entity.Entity {public MissiletansheEntity(net.minecraft.server.level.ServerLevel l){super(l);}}''')
+stub(P+'MissileDynamics', '''public class MissileDynamics {public static double availableG(net.minecraft.world.entity.Entity e,MissileFlightProfile p,double speed,boolean terminal,boolean ai){return 120;}}''')
+stub(P+'flight/MunitionKinematics', '''public class MunitionKinematics {public static net.minecraft.world.phys.Vec3 worldPos(net.minecraft.world.entity.Entity e){return e.position();}public static net.minecraft.world.phys.Vec3 worldDelta(net.minecraft.world.entity.Entity e){return e.getDeltaMovement();}}''')
+stub(P+'ai/tac/TacSense', '''public class TacSense {public static TacV v(net.minecraft.world.phys.Vec3 v){return new TacV(v.x,v.y,v.z);}}''')
+stub(P+'ai/tac/HeliAgmAim', '''public class HeliAgmAim {public static TacV direction(TacV p,TacV v,TacV target,TacV tv,double g){return target.sub(p).unit();}}''')
 HARNESS = r'''package com.yourname.radaraddon.eo;
 import java.util.*;import net.minecraft.nbt.*;import net.minecraft.core.*;import net.minecraft.world.phys.*;import net.minecraft.server.level.*;import net.minecraft.world.entity.*;import net.minecraft.world.level.block.entity.*;import com.yourname.radaraddon.flight.*;
 public class EoWeaponChecks {
@@ -113,6 +120,17 @@ public class EoWeaponChecks {
  static WeaponLaunchContext context(ServerLevel l,WeaponSeekerMode mode,UUID op,UUID source){return new WeaponLaunchContext(op,new BlockPos(1,2,3),mode,OpticalTargetRef.world(l.dimension().location(),new Vec3(0,0,100)),new Vec3(0,0,100),Vec3.ZERO,l.time,source,1688,1);}
  static Entity launch(ServerLevel l,BlockPos rack,WeaponLaunchContext c){Entity e=new Entity(l);return OpticalWeaponService.fireUsing(l,rack,c,()->{OpticalWeaponService.bindBeforeSpawn(e,rack);check(OpticalWeaponService.owns(e),"contract exists before Join");return l.addFreshEntity(e);});}
  public static void main(String[] args){
+  var hl=new ServerLevel();
+  var he=new com.yourname.radaraddon.bread.entity.MissiletansheEntity(hl);
+  if(com.yourname.radaraddon.ai.tac.HeliAgmGuidance.owns(he))throw new AssertionError("player missile hijacked");
+  he.n.putBoolean("ai_controlled",true);he.n.putLong("radaraddon_host_ship",1);
+  if(com.yourname.radaraddon.ai.tac.HeliAgmGuidance.owns(he))throw new AssertionError("legacy GA missile hijacked");
+  var hn=new net.minecraft.nbt.CompoundTag();hn.putString("mode","VISIBLE");he.n.put(OpticalWeaponService.NBT_CONTEXT,hn);
+  if(!com.yourname.radaraddon.ai.tac.HeliAgmGuidance.owns(he))throw new AssertionError("heli optical owner missed");
+  hn.putString("mode","TV");
+  if(com.yourname.radaraddon.ai.tac.HeliAgmGuidance.owns(he))throw new AssertionError("TV missile hijacked");
+  System.out.println("PASS HA-2 ownership 4 checks");
+
   ServerLevel l=new ServerLevel();BlockPos rack=new BlockPos(1,2,3),other=new BlockPos(2,3,4);UUID op=UUID.randomUUID(),source=UUID.randomUUID();
   l.blocks.put(rack,new BlockEntity());l.blocks.put(other,new BlockEntity());
   for(WeaponSeekerMode mode:WeaponSeekerMode.values()){
@@ -261,7 +279,7 @@ def main():
         for name, text in S.items():
             path=out/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text,encoding='utf-8')
         harness=out/(P+'eo/EoWeaponChecks.java');harness.write_text(HARNESS,encoding='utf-8')
-        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'flight/FlightGuidance.java')]
+        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'flight/FlightGuidance.java'),JAVA/(P+'ai/tac/HeliAgmGuidance.java'),JAVA/(P+'ai/tac/TacV.java')]
         subprocess.run([javac,'-encoding','UTF-8','-d',str(out/'classes'),*map(str,files),*map(str,out.rglob('*.java'))],check=True)
         subprocess.run([java,'-cp',str(out/'classes'),'com.yourname.radaraddon.eo.EoWeaponChecks'],check=True)
     # Wiring assertions supplement, and do not replace, executable behavior above.

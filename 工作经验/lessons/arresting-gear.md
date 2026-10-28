@@ -13,7 +13,7 @@
 - 判钩容差 12 cm 时钩头回弹还在钩喉内，永远钩跳不出来。
 - 偏中线钩住：跨距 30 m、拉出 60 m 时 V 字横向分量很弱，停住仍偏 3.4 m（真实也靠飞行员对中线）。
 
-## 修复与无效尝试
+## 修复与反例
 - 有效：剩余距离下限 0.05 m、目标 0.98 L、指令 3.85 g（留 4 g 余量）；扰动观测器 other = m·a实测 − 钢索拉力（同 0.1 s 滤波），T = (m·a要 − other)/沿甲板分量；载荷 > 0.05 W 时臂角钉在钢索方向上；判钩容差 3 cm、钩头回弹系数 0.4；判钩用本步与上步钩尖连线扫过索面（70 m/s 每步 1.2 m 不漏）。
 - 画面：钢索 V 顶点锁到画面上的钩尖（VS 渲染变换）；回放 / 载荷计算要用物理步里的顶点，采样的钩尖晚一步，会算出假 4.3 g 尖峰。
 - 透镜按世界水平算下滑道（惯性稳定），不跟甲板纵摇。
@@ -22,8 +22,8 @@
 - R2 透镜多方块：每格都掉落则爆炸多掉 → 掉落表限根格，缺格时根格自检拆除才掉；硬边光晕像白框 → 渐隐、只画正面。
 - 无效：积分项（饱和后超调）、带抗饱和的积分（仍冲断）；偏中线门限 ≤ 1 m（物理上做不到，卡上申请改为 ≤ 偏中线 + 0.5 m 且横向力始终指向中线）。
 
-## 下次如何验证
+## 验证
 `python tools/ai/test_arrest_sim.py --verbose`、`test_arrest_assets.py`、`python art/arrest/build.py --check`；EM-1 / P1 仿真不变；游戏内按任务卡第 6 / 9 / 10 段待验。
 
-## 定位入口
+## 定位
 `ArrestShot.tryCatch / step`、`TailhookRuntime.step`、`TailhookArm.step`、`VsWheelInducer.arrest`、`ArrestSheaveRenderer.lockedVertex`、`LensBall.cell`。

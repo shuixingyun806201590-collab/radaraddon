@@ -11,7 +11,7 @@
 - TR-3：一格只有格中心一个小圆 → 格界 0.4 m 高的方块角直接穿进履带；0.25 m 采样线性插值把方块竖边变斜边，平段在边上陷 0.1 m；
   画面减震封顶 0.75 行程又陷 7–10 cm。驱动合力按设定加速度封顶，默认 2 m/s² 上不了 1 格台阶（31° 虚拟坡要 5.2）。1 层雪碰撞为空，印画到雪底下。
 
-## 修复与无效尝试
+## 修复与反例
 - 有效：履带格按 μ × 载荷 × 速度差跟目标地速，合力再按加速度封顶 + 坡度阻力（重力沿车头 + 能爬的面上法向后推，墙面不算）。
 - 有效（TR-2）：整排圆求凸包环带，排尾格把 `link` 骨骼在 `renderRecursively` 里重复画；Python / Java / JS 同式，用 `sqrt` 不用 `hypot`。
 - 有效（TR-3）：`WheelGround.withShoe` 接地外形（每格 ±7.5 px 两圆 + 端轮，插值圆 = 凸包），画面环带同一组圆；只对可爬落差膨胀采样一个间距。
@@ -20,8 +20,8 @@
   船体固定的扭杆枢轴（液气 + 减震 11 px 里露出环带），臂长过半格（相邻格叠）。
 - 放弃：3 格宽 1.75 深沟当越障演示（取决于车长）；重型端轮往里收（会碰）→ dz 下限 0。
 
-## 下次如何验证
+## 验证
 `test_track_sim.py --verbose`（297 门，`kerb/step1d/pit/ramp30` 为 TR-3）、`test_track_assets.py`、`art/track/animcheck.py`（约 100 s）；改求解器 / WheelGround 后跑全部车轮类仿真。游戏内按 TR-3 卡第 6 段。
 
-## 定位入口
+## 定位
 `TrackPose.shoe/endLift/suspMax`、`TrackLoop`、`WheelGround.contact(…forward…)`、`WheelVehicleSolver.trackDrive`、`TrackRenderer.layoutLoop`、`TrackEffects.mark/surface`、`art/track/geometry.py`。

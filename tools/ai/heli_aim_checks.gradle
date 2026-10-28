@@ -1,0 +1,12 @@
+// Generate the actual Forge compile classpath without changing project dependencies.
+allprojects {
+    afterEvaluate {
+        tasks.register('heliAimClasspath') {
+            doLast {
+                def target = new File(project.projectDir, 'build/tasklogs/heli-classpath.txt')
+                target.parentFile.mkdirs()
+                target.text = sourceSets.main.compileClasspath.asPath
+            }
+        }
+    }
+}
