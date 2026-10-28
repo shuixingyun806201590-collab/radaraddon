@@ -275,6 +275,18 @@ public final class WeaponDestructionService extends SavedData {
         INDEX.add(domain.dimension,pos.asLong(),cell,this);return cell;
     }
 
+    /**
+     * BLAST-5: the cell's 16^3 section is loaded and holds no block but air (LevelChunkSection.hasOnlyAir: no non-air block in it).
+     * Never asks for a lease; a section not loaded is left to sample(), which waits for it.
+     */
+    boolean emptySection(ServerLevel root,DestructionDomain domain,int x,int y,int z){
+        ServerLevel level=domain.bound!=null?domain.bound:dimension(root,domain.dimension);
+        if(level==null||level.isOutsideBuildHeight(y))return false;
+        domain.bound=level;
+        net.minecraft.world.level.chunk.LevelChunk chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
+        return chunk!=null&&chunk.getSection(level.getSectionIndex(y)).hasOnlyAir();
+    }
+
     /** The cell's chunk is loaded right now; never asks for a lease (absolute zone: loaded chunks only). */
     boolean loadedNow(ServerLevel root,DestructionDomain domain,BlockPos pos){
         ServerLevel level=domain.bound!=null?domain.bound:dimension(root,domain.dimension);

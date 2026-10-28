@@ -7,13 +7,13 @@
 ## 高频定位
 - `Create SRG render final newBlockEntity` → [构建入口](lessons/create-srg-render-build.md)；编译过，游戏待验。
 - [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)；`观战抽搐 音爆不响` → [帧序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)
-- 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；`支线战区炸不掉` → [战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位 战斗机空投`→[互不删怪](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`核弹锁节点` → [3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
+- 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；`支线战区炸不掉` → [战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删怪](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`核弹锁节点` → [3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)。
 - `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备` → [R2武器事实](lessons/ds-weapon-facts.md)；替身过，整层/游戏待验。
 - `远距尾烟 硬色带 余烟` → [尾烟柔边](lessons/missile-far-trail.md)
-- `模型透明/缺面 负缩放 悬盖 开翼 挂架 多方块 红石不发射 锁定坠地 垂发不转弯 翻转 黑影` → [模型渲染占位](lessons/fleet-model-rendering.md)；替身过游戏待验。`贴图闪`→[共面](lessons/zfight.md)
-- `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档` → [破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)；`炸了5分钟才坏 rays=128`→[调度](lessons/destruction-queue-latency.md)
+- `模型透明/缺面 负缩放 悬盖 开翼 挂架 多方块 红石不发射 锁定坠地 垂发不转弯 翻转 黑影` → [模型渲染占位](lessons/fleet-model-rendering.md)；替身过游戏待验。→[贴图闪](lessons/zfight.md)
+- `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档` → [破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)；`炸了5分钟才坏 rays=128`→[调度](lessons/destruction-queue-latency.md)/[射线](lessons/blast-rays.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电与发射](lessons/eo-observation-authority.md)；替身回归，实机待验。
 - `导弹过靶 AGM回追 关车悬停` → [气动能量](lessons/missile-aero-energy.md)。
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射` → [部署与传输](lessons/ds-workbench-deployment.md)；生产接缝已修，V2缺口未放行。
@@ -30,7 +30,7 @@
 - `虚拟弹无特效 烟预算超限 高度任务代次 ID冲突` → [特效与高度任务](lessons/munition-fx-height.md)；替身过游戏待验。
 - `机炮吊舱 开一炮卡一下 逻辑弹 CBC穿甲高爆 RcwsPerf` → [吊舱CBC弹](lessons/gun-pod-cbc.md)；替身过游戏待验。
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard` → [飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)。
-- `车轮 起落架 甲板 弹射 阻拦索` → [车轮](lessons/vs-wheels.md)/[起落架](lessons/landing-gear.md)/[弹射](lessons/emals-deck.md)/[阻拦](lessons/arresting-gear.md)
+- `车轮 起落架 甲板 弹射 阻拦索`→[车轮](lessons/vs-wheels.md)/[起落架](lessons/landing-gear.md)/[弹射](lessons/emals-deck.md)/[阻拦](lessons/arresting-gear.md)
 - `所有船消失 industry dropShips claim 维度` → [跨维度删船](lessons/ship-dimension.md)。
 - `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；末包已迁出，实机未验。
 - `武器栏合并 舰空绑垂发 rackKind` → [自有kind](lessons/fleet-rack-kinds.md)；待验

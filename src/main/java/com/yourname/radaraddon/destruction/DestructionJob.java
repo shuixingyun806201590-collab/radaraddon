@@ -104,6 +104,23 @@ public final class DestructionJob {
     // Integer DDA cursor. Never re-derive the cell from origin+dir*t: at VS shipyard
     // coordinates (~2.8e7) that rounding stalls on a face. Transient; a reload restarts the ray.
     private int cellX,cellY,cellZ,cellSteps,cellLimit;
+    /**
+     * BLAST-5 blast-ray cursor, transient: the open ray walks every domain at once (one DDA per domain, cells taken in entry order,
+     * ties to the lower domain: the stable sort of the hits it replaces), so its energy is known as it goes and it stops where the
+     * energy does. Its doses wait in rayCells/rayDose until it ends: a checkpoint or reload mid-ray never holds half a ray.
+     */
+    private boolean rayOpen;
+    private double rayEnergy,rayPrevious;
+    private int[] rx,ry,rz,rSteps,rLimit;
+    private double[] rt,rEnd;
+    private Vec3[] rDir;
+    private boolean[] rLive;
+    private final List<DestructionCell> rayCells=new ArrayList<>();
+    private double[] rayDose=new double[32];
+    /** Voxels of the blast rays per step: one step was one voxel, and the scheduler's own work per step cost as much as the voxel. */
+    static final int RAY_CELLS=256;
+    /** Sampled cells of the absolute zone, or core cells, per step (one before BLAST-5; same cells, same order). */
+    static final int PHASE_CELLS=64;
 
     DestructionJob(DestructionRequest request,long tick){
         this.request=request;createdTick=tick;
@@ -178,18 +195,13 @@ public final class DestructionJob {
         absolutePending=absoluteRadius>0;absoluteIndex=0;absoluteCells=0;absoluteOffsets=null;
     }
 
-    /** One voxel visit, one ray reduction, or one commit. No unbounded world scan in a step. */
+    /** A few cells of a phase (at most RAY_CELLS voxels of the rays), one jet voxel, or one commit. No unbounded world scan in a step. */
     boolean step(WeaponDestructionService service,ServerLevel level){
         if(deferredCookoff!=null&&!service.prepareCookoff(level,this)){waits++;return false;}
         if(!pendingShips.isEmpty()&&!service.resolveDomains(level,this)){waits++;return false;}
         if(secondaryPending){secondaryPending=false;service.secondary(level,this);return false;}
         if(ray>=request.profile().rays()) {
-            if(commits==null){
-                commits=new ArrayList<>();
-                for(var cell:cells.values())if((cell.absolute||DestructionMath.worthCommit(cell.dose,cell.toughness,cell.kinetic))&&!cell.state.isAir())commits.add(cell);
-                commits.sort(Comparator.comparingDouble(this::distanceSquared)
-                    .thenComparingLong(c->DestructionMath.mix(c.ref.position()^request.seed()^c.ref.shipId())));
-            }
+            if(commits==null)commits=commitTable();
             if(!eventsFiltered){if(!service.filterEvents(level,this)){waits++;return false;}eventsFiltered=true;return false;}
             if(commit<commits.size()){
                 var cell=commits.get(commit);
@@ -200,48 +212,20 @@ public final class DestructionJob {
         }
         if(absolutePending&&!absolute(service,level))return false;
         if(corePending&&!core(service,level))return false;
-        if(!jetPending&&bfPending&&!backface(service,level))return false;
-        if(worldDirection==null){
-            if(jetPending)worldDirection=request.direction().normalize();
-            else{
-                DestructionMath.direction(ray,request.profile().rays(),request.seed(),directionBuffer);
-                worldDirection=new Vec3(directionBuffer[0],directionBuffer[1],directionBuffer[2]);
-            }
-        }
-        Vec3 direction=worldDirection;
-        if(domain>=domains.size()&&jetPending){
+        // The step ends with the backface phase: a checkpoint between them is still a full snapshot (bfWhy, bfSoft).
+        if(!jetPending&&bfPending){backface(service,level);return false;}
+        if(!jetPending){blastRays(service,level);return false;}
+        if(worldDirection==null)worldDirection=request.direction().normalize();
+        if(domain>=domains.size()){
             hits.sort(Comparator.comparingDouble(DestructionRayHit::entry));
             bore();
             hits.clear();jetPending=false;domain=0;t=-1;worldDirection=null;localDirection=null;return false;
         }
-        if(domain>=domains.size()){
-            hits.sort(Comparator.comparingDouble(DestructionRayHit::entry));
-            double factor=1+request.profile().directional()*direction.dot(request.direction().normalize());
-            double energy=request.profile().power()*factor,previous=0;
-            for(var hit:hits){
-                double travel=Math.max(0,hit.entry()-previous);
-                energy=Math.max(0,energy-travel*.65);
-                if(energy<=0)break;
-                var cell=hit.cell();
-                if(!cell.fluid){
-                    Vec3 p=direction.scale(hit.entry());
-                    double dose=DestructionMath.deposition(energy,cell.hardness,hit.entry(),hit.length(),request.profile().rays());
-                    cell.dose+=DestructionMath.capRay(dose*DestructionMath.noise(p.x,p.y,p.z,request.seed()),cell.toughness,request.profile().power());
-                }
-                previous=Math.max(previous,hit.entry()+hit.length());
-                if(cell.bored)continue; // the jet's hole: the blast goes through it
-                double before=energy;
-                energy=DestructionMath.remaining(energy,0,cell.hardness,hit.length());
-                if(!cell.fluid&&DestructionMath.holds(before,cell.hardness,cell.toughness))
-                    energy=Math.max(0,energy-DestructionMath.SHIELD*cell.toughness*hit.length());
-            }
-            hits.clear();ray++;domain=0;t=-1;worldDirection=null;localDirection=null;return false;
-        }
         var frame=domains.get(domain);
-        if(localDirection==null)localDirection=frame.vector(direction);
+        if(localDirection==null)localDirection=frame.vector(worldDirection);
         Vec3 dir=localDirection;
         if(t<0){
-            double[] interval=interval(frame.origin,dir,frame.bounds,0,jetPending?Math.min(JET_RANGE,request.profile().radius()):request.profile().radius());
+            double[] interval=interval(frame.origin,dir,frame.bounds,0,Math.min(JET_RANGE,request.profile().radius()));
             if(interval==null){domain++;localDirection=null;return false;}
             t=interval[0];end=interval[1];
             BlockPos start=BlockPos.containing(frame.origin.add(dir.scale(t+1e-7)));
@@ -249,9 +233,7 @@ public final class DestructionJob {
             // A segment of length L crosses at most |dx|+|dy|+|dz|+3 <= sqrt(3)L+3 cells.
             cellLimit=(int)Math.ceil((end-t)*1.75)+4;
         }
-        // C4: past this a ray has no energy left, even through every cell the core and jet holed. The jet itself is
-        // capped by JET_RANGE and its own budget, never by blast energy.
-        if(!jetPending&&t>=DestructionSchedule.maxRayTravel(request.profile().power(),request.profile().directional())+boredReach){domain++;t=-1;localDirection=null;return false;}
+        // The jet is capped by JET_RANGE and its own budget, never by blast energy.
         if(t>=end-1e-8||cellSteps>cellLimit){domain++;t=-1;localDirection=null;return false;}
         BlockPos pos=new BlockPos(cellX,cellY,cellZ);
         double bx=DestructionMath.nextBoundary(frame.origin.x,dir.x,cellX),by=DestructionMath.nextBoundary(frame.origin.y,dir.y,cellY),
@@ -277,7 +259,7 @@ public final class DestructionJob {
     private boolean absolute(WeaponDestructionService service,ServerLevel level){
         double r=absoluteRadius;
         if(absoluteOffsets==null)absoluteOffsets=DestructionMath.coreOffsets(r);
-        int per=absoluteOffsets.size(),total=per*domains.size();
+        int per=absoluteOffsets.size(),total=per*domains.size(),budget=PHASE_CELLS;
         while(absoluteIndex<total&&absoluteCells<DestructionMath.ABSOLUTE_MAX_CELLS){
             var frame=domains.get(absoluteIndex/per);int[] o=absoluteOffsets.get(absoluteIndex%per);
             BlockPos pos=BlockPos.containing(frame.origin).offset(o[0],o[1],o[2]);
@@ -291,36 +273,39 @@ public final class DestructionJob {
                 cell.absolute=true;cell.bored=true;absoluteCells++;
                 boredReach=Math.max(boredReach,Math.sqrt(d2)+BORED_CELL_REACH);
             }
-            return false;
+            if(--budget==0)return false;
         }
         absolutePending=false;return true;
     }
 
-    /** One core cell per step; true once every domain's core is settled. Air, fluids and unbreakables are left. */
+    /** Up to PHASE_CELLS core cells per step; true once every domain's core is settled. Air, fluids and unbreakables are left. */
     private boolean core(WeaponDestructionService service,ServerLevel level){
         double r=DestructionMath.coreRadius(request.profile().power());
         if(coreOffsets==null)coreOffsets=DestructionMath.coreOffsets(r);
         int per=coreOffsets.size(),total=per*domains.size();
-        if(coreIndex>=total){corePending=false;return true;}
-        var frame=domains.get(coreIndex/per);int[] o=coreOffsets.get(coreIndex%per);
-        BlockPos pos=BlockPos.containing(frame.origin).offset(o[0],o[1],o[2]);
-        Vec3 centre=Vec3.atCenterOf(pos);
-        if(centre.subtract(frame.origin).lengthSqr()>r*r||frame.bounds!=null&&!frame.bounds.inflate(1).contains(centre)){coreIndex++;return false;}
-        DestructionCell cell=service.sample(level,this,frame,pos);
-        if(cell==null){waits++;return false;}
-        if(!cell.absolute&&!cell.shape.isEmpty()&&!cell.fluid&&!cell.state.isAir()&&cell.hardness<Double.MAX_VALUE){
-            double d=Math.sqrt(centre.subtract(frame.origin).lengthSqr());
-            // FX-02: the shot line is the projectile's real travel (incident), never the cone/jet direction, which
-            // can point at a target ship's centre. Unknown incident: look back towards the impact point.
-            Vec3 shot=request.incident()==null||request.incident().lengthSqr()<1e-12?null:frame.vector(request.incident().normalize());
-            // Shot line known: walk back against it for up to r. Otherwise look back towards the impact point.
-            Vec3 back=shot!=null?shot.scale(-1):(d<1e-6?null:frame.origin.subtract(centre).scale(1/d));
-            double front=back==null?0:armourInFront(service,level,frame,centre,back,shot!=null?r:d);
-            if(Double.isNaN(front)){waits++;return false;}
-            cell.dose+=DestructionMath.coreLayerDose(request.profile().power(),d,r,front,cell.toughness);
-            if(cell.dose>0&&cell.dose>=10*cell.toughness){cell.bored=true;boredReach=Math.max(boredReach,d+BORED_CELL_REACH);}
+        for(int budget=PHASE_CELLS;budget>0;budget--){
+            if(coreIndex>=total){corePending=false;return true;}
+            var frame=domains.get(coreIndex/per);int[] o=coreOffsets.get(coreIndex%per);
+            BlockPos pos=BlockPos.containing(frame.origin).offset(o[0],o[1],o[2]);
+            Vec3 centre=Vec3.atCenterOf(pos);
+            if(centre.subtract(frame.origin).lengthSqr()>r*r||frame.bounds!=null&&!frame.bounds.inflate(1).contains(centre)){coreIndex++;continue;}
+            DestructionCell cell=service.sample(level,this,frame,pos);
+            if(cell==null){waits++;return false;}
+            if(!cell.absolute&&!cell.shape.isEmpty()&&!cell.fluid&&!cell.state.isAir()&&cell.hardness<Double.MAX_VALUE){
+                double d=Math.sqrt(centre.subtract(frame.origin).lengthSqr());
+                // FX-02: the shot line is the projectile's real travel (incident), never the cone/jet direction, which
+                // can point at a target ship's centre. Unknown incident: look back towards the impact point.
+                Vec3 shot=request.incident()==null||request.incident().lengthSqr()<1e-12?null:frame.vector(request.incident().normalize());
+                // Shot line known: walk back against it for up to r. Otherwise look back towards the impact point.
+                Vec3 back=shot!=null?shot.scale(-1):(d<1e-6?null:frame.origin.subtract(centre).scale(1/d));
+                double front=back==null?0:armourInFront(service,level,frame,centre,back,shot!=null?r:d);
+                if(Double.isNaN(front)){waits++;return false;}
+                cell.dose+=DestructionMath.coreLayerDose(request.profile().power(),d,r,front,cell.toughness);
+                if(cell.dose>0&&cell.dose>=10*cell.toughness){cell.bored=true;boredReach=Math.max(boredReach,d+BORED_CELL_REACH);}
+            }
+            coreIndex++;
         }
-        coreIndex++;return false;
+        return false;
     }
 
     /**
@@ -434,6 +419,113 @@ public final class DestructionJob {
         return 0;
     }
 
+    /**
+     * BLAST-5: the blast rays, up to RAY_CELLS voxels per step. The rule is the per-voxel walk's (hits in entry order lose .65 per
+     * block of air between them; a solid takes its dose, then attenuates and shields; a bored cell costs nothing; a domain's walk ends
+     * at the radius, the ship box, the C4 travel cut or its cell limit), and so is every dose. What changed: the cells past the point
+     * where a ray has no energy left are no longer read. They took no dose, but each was sampled, kept and waited on (a ray into the
+     * ground used to walk the whole radius through solid rock).
+     */
+    private void blastRays(WeaponDestructionService service,ServerLevel level){
+        var p=request.profile();
+        double cut=DestructionSchedule.maxRayTravel(p.power(),p.directional());
+        int budget=RAY_CELLS;
+        while(ray<p.rays()){
+            if(!rayOpen)openRay();
+            while(true){
+                int d=-1;double at=Double.POSITIVE_INFINITY;
+                for(int i=0;i<rLive.length;i++)if(rLive[i]&&rt[i]<at){at=rt[i];d=i;}
+                // Nothing left to walk, or the air before the next cell takes what energy is left (the cells further on take none).
+                if(d<0||rayEnergy-Math.max(0,at-rayPrevious)*.65<=0)break;
+                if(budget--<=0)return;
+                // C4: past this a ray has no energy left, even through every cell the core and jet holed.
+                if(at>=cut+boredReach||at>=rEnd[d]-1e-8||rSteps[d]>rLimit[d]){rLive[d]=false;continue;}
+                var frame=domains.get(d);Vec3 dir=rDir[d];
+                double bx=DestructionMath.nextBoundary(frame.origin.x,dir.x,rx[d]),by=DestructionMath.nextBoundary(frame.origin.y,dir.y,ry[d]),
+                    bz=DestructionMath.nextBoundary(frame.origin.z,dir.z,rz[d]);
+                int axis=bx<=by&&bx<=bz?0:by<=bz?1:2;
+                // Rounding may put a face at or behind t; the cell still advances, so progress is guaranteed.
+                double next=Math.max(at,Math.min(rEnd[d],Math.min(bx,Math.min(by,bz))));
+                boolean air=knownAir(service,level,frame,rx[d],ry[d],rz[d]);
+                DestructionCell cell=air?null:service.sample(level,this,frame,new BlockPos(rx[d],ry[d],rz[d]));
+                if(!air&&cell==null){waits++;return;}
+                // Whole cell, as vanilla explosions do: CBC removes a block whole, and VS hulls are mostly copycat layers and
+                // slices. Clipping rays to those thin shapes gave the hull a fraction of the dose and let the blast pass
+                // through it into the full blocks behind (interior parts broke, the hull stayed whole).
+                if(cell!=null&&!cell.shape.isEmpty()&&next>at){
+                    if(cell.bored)boredReach=Math.max(boredReach,next);
+                    hit(cell,at,next-at);
+                }
+                rt[d]=next;rSteps[d]++;
+                if(axis==0)rx[d]+=dir.x>0?1:-1;else if(axis==1)ry[d]+=dir.y>0?1:-1;else rz[d]+=dir.z>0?1:-1;
+                if(rayEnergy<=0)break;
+            }
+            for(int i=0;i<rayCells.size();i++)rayCells.get(i).dose+=rayDose[i];
+            rayCells.clear();rayOpen=false;ray++;t=-1;worldDirection=null;
+        }
+    }
+
+    private void openRay(){
+        var p=request.profile();int n=domains.size();
+        DestructionMath.direction(ray,p.rays(),request.seed(),directionBuffer);
+        worldDirection=new Vec3(directionBuffer[0],directionBuffer[1],directionBuffer[2]);
+        rayEnergy=p.power()*(1+p.directional()*worldDirection.dot(request.direction().normalize()));rayPrevious=0;
+        if(rLive==null||rLive.length!=n){rx=new int[n];ry=new int[n];rz=new int[n];rSteps=new int[n];rLimit=new int[n];rt=new double[n];rEnd=new double[n];rDir=new Vec3[n];rLive=new boolean[n];}
+        for(int d=0;d<n;d++){
+            var frame=domains.get(d);Vec3 dir=frame.vector(worldDirection);rDir[d]=dir;
+            double[] interval=interval(frame.origin,dir,frame.bounds,0,p.radius());
+            rLive[d]=interval!=null;
+            if(interval==null)continue;
+            rt[d]=interval[0];rEnd[d]=interval[1];
+            BlockPos start=BlockPos.containing(frame.origin.add(dir.scale(rt[d]+1e-7)));
+            rx[d]=start.getX();ry[d]=start.getY();rz[d]=start.getZ();rSteps[d]=0;
+            // A segment of length L crosses at most |dx|+|dy|+|dz|+3 <= sqrt(3)L+3 cells.
+            rLimit[d]=(int)Math.ceil((rEnd[d]-rt[d])*1.75)+4;
+        }
+        rayCells.clear();rayOpen=true;t=0;
+    }
+
+    /** One hit of the open ray, in entry order: the air gap before it, its dose (held until the ray ends), then its attenuation. */
+    private void hit(DestructionCell cell,double entry,double length){
+        var p=request.profile();
+        rayEnergy=Math.max(0,rayEnergy-Math.max(0,entry-rayPrevious)*.65);
+        if(rayEnergy<=0)return;
+        if(!cell.fluid){
+            Vec3 at=worldDirection.scale(entry);
+            double dose=DestructionMath.deposition(rayEnergy,cell.hardness,entry,length,p.rays());
+            double v=DestructionMath.capRay(dose*DestructionMath.noise(at.x,at.y,at.z,request.seed()),cell.toughness,p.power());
+            if(v!=0){
+                int i=rayCells.size();
+                if(i==rayDose.length)rayDose=Arrays.copyOf(rayDose,i*2);
+                rayCells.add(cell);rayDose[i]=v;
+            }
+        }
+        rayPrevious=Math.max(rayPrevious,entry+length);
+        if(cell.bored)return; // the jet's hole: the blast goes through it
+        double before=rayEnergy;
+        rayEnergy=DestructionMath.remaining(rayEnergy,0,cell.hardness,length);
+        if(!cell.fluid&&DestructionMath.holds(before,cell.hardness,cell.toughness))
+            rayEnergy=Math.max(0,rayEnergy-DestructionMath.SHIELD*cell.toughness*length);
+    }
+
+    /**
+     * The cells to commit, nearest the blast first, ties in a fixed hashed order. Each cell's distance is worked out once (it was
+     * worked out again in every comparison: up to 12.7 ms in one step, card BLAST-3 §7); the stable sort keeps the order identical.
+     */
+    private List<DestructionCell> commitTable(){
+        List<DestructionCell> table=new ArrayList<>();
+        for(var cell:cells.values())if((cell.absolute||DestructionMath.worthCommit(cell.dose,cell.toughness,cell.kinetic))&&!cell.state.isAir())table.add(cell);
+        int m=table.size();double[] d2=new double[m];long[] tie=new long[m];Integer[] order=new Integer[m];
+        for(int i=0;i<m;i++){
+            var c=table.get(i);order[i]=i;d2[i]=distanceSquared(c);
+            tie[i]=DestructionMath.mix(c.ref.position()^request.seed()^c.ref.shipId());
+        }
+        Arrays.sort(order,(a,b)->{int c=Double.compare(d2[a],d2[b]);return c!=0?c:Long.compare(tie[a],tie[b]);});
+        List<DestructionCell> sorted=new ArrayList<>(m);
+        for(int i:order)sorted.add(table.get(i));
+        return sorted;
+    }
+
     /** Jet pass over the sorted hits of one line: hole what the budget pays for, scar the cell where it stops. */
     private void bore(){
         double budget=request.profile().penetration();
@@ -459,8 +551,42 @@ public final class DestructionJob {
         return new DamageCellRef(frame.dimension,frame.shipId,new BlockPos(pos.getX()>>4,pos.getY()>>4,pos.getZ()>>4).asLong());
     }
     private static int offset(BlockPos p){return ((p.getY()&15)<<8)|((p.getZ()&15)<<4)|(p.getX()&15);}
-    boolean wasAir(DestructionDomain frame,BlockPos pos){var bits=airSections.get(section(frame,pos));return bits!=null&&bits.get(offset(pos));}
-    void rememberAir(DestructionDomain frame,BlockPos pos){airSections.computeIfAbsent(section(frame,pos),k->new BitSet(4096)).set(offset(pos));}
+    boolean wasAir(DestructionDomain frame,BlockPos pos){var bits=airBits(frame,pos.getX(),pos.getY(),pos.getZ(),false);return bits!=null&&bits.get(offset(pos));}
+    void rememberAir(DestructionDomain frame,BlockPos pos){airBits(frame,pos.getX(),pos.getY(),pos.getZ(),true).set(offset(pos));}
+
+    /**
+     * BLAST-5: the air bitset of the cell's 16^3 section, through a one-section memo: a ray stays in one section for many cells in a
+     * row, and every cell used to build a section key and probe the map. airSections stays the record (snapshots save it).
+     */
+    private BitSet airBits(DestructionDomain frame,int x,int y,int z,boolean create){
+        int sx=x>>4,sy=y>>4,sz=z>>4;
+        if(frame!=airFrame||sx!=airX||sy!=airY||sz!=airZ){
+            airMemo=airSections.get(new DamageCellRef(frame.dimension,frame.shipId,new BlockPos(sx,sy,sz).asLong()));
+            airFrame=frame;airX=sx;airY=sy;airZ=sz;airAsked=false;
+        }
+        if(create&&airMemo==null)airMemo=airSections.computeIfAbsent(new DamageCellRef(frame.dimension,frame.shipId,new BlockPos(sx,sy,sz).asLong()),k->new BitSet(4096));
+        return airMemo;
+    }
+    private DestructionDomain airFrame;
+    private int airX,airY,airZ;
+    private BitSet airMemo;
+    /** The service was asked whether the memo's section is all air since the memo moved there (asked once per entry). */
+    private boolean airAsked;
+
+    /**
+     * BLAST-5: the cell is air in this event's record, or its whole section is loaded and holds no block but air, which is then
+     * recorded for every cell of it (as if each had been sampled now). A ray crosses open sky without reading a cell; Lithium skips
+     * explosion air the same way. The ray still steps every cell (cell limit, C4 cut and energy as before).
+     */
+    private boolean knownAir(WeaponDestructionService service,ServerLevel level,DestructionDomain frame,int x,int y,int z){
+        BitSet bits=airBits(frame,x,y,z,false);
+        if(bits!=null&&bits.get(((y&15)<<8)|((z&15)<<4)|(x&15)))return true;
+        if(airAsked)return false;
+        airAsked=true;
+        if(!service.emptySection(level,frame,x,y,z))return false;
+        airBits(frame,x,y,z,true).set(0,4096);
+        return true;
+    }
     void noteBlock(long shipId){if(shipId>0)appliedBlocks.merge(shipId,1,Integer::sum);}
 
     static double[] interval(Vec3 o,Vec3 v,AABB b,double lo,double hi){

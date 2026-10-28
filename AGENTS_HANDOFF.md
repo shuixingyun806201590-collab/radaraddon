@@ -34,9 +34,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-27 Claude：[VW-2/VW-3](docs/ai/tasks/2026-10-27-big-wheel-gear.md)大轮支柱加粗+加长0.1格+半砖上下半,待验
-- 10-27 Claude：CZ-2船主+[BLAST-3](docs/ai/tasks/2026-10-27-blast3-exact-destruction-scheduler.md)爆炸调度(卡内链CZ-2),待验
-- 10-27 Claude：[EM-1 R4](docs/ai/tasks/2026-10-27-emals-deck.md)弹射前轮随动/包络20°/不轻易脱钩,待验
+- 10-28 Claude：[ZF-1](docs/ai/tasks/2026-10-28-zf1-model-zfighting.md)全mod模型贴图闪烁清零(900文件),待验
+- 10-28 Claude：CZ-2船主+[BLAST-3/5](docs/ai/tasks/2026-10-28-blast5-fast-rays.md)爆炸调度+射线提速(卡内链),待验
+- 10-28 Claude：[EM-1 R4/R5](docs/ai/tasks/2026-10-27-emals-deck.md)前轮随动+推力上限20MN,待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

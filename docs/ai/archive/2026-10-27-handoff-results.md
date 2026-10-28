@@ -10,3 +10,4 @@
 - 10-27 滚出（被 EM-1 R4 顶掉）：- 10-27 Claude：[BL-3/MS-1](../tasks/2026-10-27-bl3-ms1-ladder-shipyard.md)登机梯回弹+副本刷物品,待验
 - 10-27 滚出（被 CZ-2/BLAST-2 顶掉）：- 10-27 Claude：[PERF-1](../tasks/2026-10-27-perf1-chunk-index.md)区块全表扫描/c2me toDrop/CBC同步加载,待验
 - 10-27 滚出（被 VW-3 顶掉，同卡续写）：- 10-27 Claude：[VW-2](../tasks/2026-10-27-big-wheel-gear.md)大轮起落架三件套(摇臂/半埋/弹射杆),待审
+- 10-28 滚出（被 ZF-1 顶掉）：- 10-27 Claude：[VW-2/VW-3](../tasks/2026-10-27-big-wheel-gear.md)大轮支柱加粗+加长0.1格+半砖上下半,待验
