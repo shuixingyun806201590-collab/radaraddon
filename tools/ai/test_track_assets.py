@@ -163,8 +163,8 @@ def kinematics(G):
         # 多边形：负重轮外接圆 = 负重轮半径（不压进履带板）
         road = [c for c in mdl.cubes if c["part"] == "road"]
         rr = G.road_r(kind)
-        check(len(road) == 16 and all(abs(max(c["size"][1], c["size"][2]) / 2 / math.cos(math.pi / 16) - rr) < 1e-9 for c in road),
-              f"{kind}: 双负重轮各 16 边形（共 16 块），外接圆 = 负重轮半径 {rr:g} px")
+        check(len(road) == 8 and all(abs(max(c["size"][1], c["size"][2]) / 2 / math.cos(math.pi / 8) - rr) < 1e-9 for c in road),
+              f"{kind}: 双负重轮各 8 边形（共 8 块，R2 粗块风格），外接圆 = 负重轮半径 {rr:g} px")
         check(all(c["rot"][0] in (0.0, 22.5, -22.5, 45.0, -45.0) for c in mdl.cubes if c["item"]) and not any(c["rot"][1] or c["rot"][2] for c in mdl.cubes),
               f"{kind}: 只绕 X 转；物品模型用到的块只用 0 / ±22.5 / ±45°")
         bones = {bb["name"] for bb in mdl.bones}
@@ -225,8 +225,8 @@ def resources(G):
     check('"track_h".equals(be.kind().id)' in geo_model, "TrackGeoModel 按 kind id 选重型 geo")
     png = RES / "assets/radaraddon/textures/block/track.png"
     from PIL import Image
-    check(Image.open(png).size == (G.TEX, G.TEX), f"贴图 {G.TEX}×{G.TEX}（每模型像素 4 个贴图像素）")
-    check("entityCutoutNoCull" in rend, "渲染用 cutout（轮毂贴花透明部分不画）")
+    im = Image.open(png).convert("RGBA")
+    check(im.size == (G.TEX, G.TEX) and im.getchannel("A").getextrema()[0] == 255, f"贴图 {G.TEX}×{G.TEX}（每模型像素 1 个贴图像素）、全不透明")
 
 
 def wiring():

@@ -55,7 +55,7 @@ footer { margin-top: 14px; }
 
 <header>
   <h1>履带试验台</h1>
-  <span class="sub">radaraddon TR-1 R1 · 仿 M1 艾布拉姆斯 · 模块式（一格一个接地点）· 轻型 / 重型 · Create 传动杆驱动 · 两侧转速差转向</span>
+  <span class="sub">radaraddon TR-1 R2 · 外形仿 M1 艾布拉姆斯 · 像素风参照“迷彩面包现代战争” · 轻型 / 重型 · Create 传动杆驱动 · 两侧转速差转向</span>
   <nav aria-label="视图">
     <button id="tabModel" aria-pressed="true">模型与动画</button>
     <button id="tabReplay" aria-pressed="false">整车仿真回放</button>
@@ -108,7 +108,7 @@ footer { margin-top: 14px; }
   </aside>
 </main>
 
-<footer class="note">模型为原创几何与贴图（外形参考 M1 艾布拉姆斯的行走机构：双负重轮、抬高的诱导轮与后置主动轮、侧裙）。GeckoLib 骨骼由代码按状态驱动，本页用同一套姿态公式（TrackPose）。整车回放是离线 60 Hz 仿真（tools/ai/test_track_sim.py），游戏内表现以实机为准。拖动画面旋转视角，滚轮缩放。</footer>
+<footer class="note">模型为原创几何与贴图（外形参考 M1 艾布拉姆斯的行走机构；像素风格参照“迷彩面包现代战争”模组的装甲部件，未使用其贴图）。GeckoLib 骨骼由代码按状态驱动，本页用同一套姿态公式（TrackPose）。整车回放是离线 60 Hz 仿真（tools/ai/test_track_sim.py），游戏内表现以实机为准。拖动画面旋转视角，滚轮缩放。</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -179,7 +179,7 @@ function pose(kind, comp, d, right, front, back) {
 // ---------- 贴图 ----------
 const loader = new THREE.TextureLoader();
 const atlas = loader.load(DATA.texture);
-atlas.magFilter = THREE.NearestFilter; atlas.minFilter = THREE.LinearMipmapLinearFilter;
+atlas.magFilter = THREE.NearestFilter; atlas.minFilter = THREE.NearestFilter;
 const MAT = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide });
 const SHAFT_MAT = new THREE.MeshLambertMaterial({ color: 0x9ea3a0 });
 const SHAFT_DARK = new THREE.MeshLambertMaterial({ color: 0x5f6461 });
