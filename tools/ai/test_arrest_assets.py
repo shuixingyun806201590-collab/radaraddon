@@ -193,7 +193,7 @@ def main():
           "透镜光球：按本机尾钩仰角选格，下滑道按世界水平算（惯性稳定）")
 
     ind = strip(src("vs2/VsWheelInducer.java"))
-    check("wheels.isEmpty() && hooks.isEmpty()" in ind and "arrest(state, now)" in ind, "VS 补丁：只有尾钩没有车轮的飞机也跑物理")
+    check("wheels.isEmpty() && hooks.isEmpty()" in ind and "arrest(state, now, dt)" in ind, "VS 补丁：只有尾钩没有车轮的飞机也跑物理")
     check("DeckRegistry.addReaction(deckId, o.reactA(), o.pointA())" in ind and "DeckRegistry.addReaction(deckId, o.reactB(), o.pointB())" in ind,
           "VS 补丁：拦阻反力分两点（两个滑轮座）给甲板船")
     check("DeckRegistry.link(shipId, eng.deckId(), now)" in ind, "VS 补丁：钩着就算接触（QoS 不单独冻住任一边）")
