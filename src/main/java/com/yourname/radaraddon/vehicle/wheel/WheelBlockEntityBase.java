@@ -159,7 +159,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			caster = -Math.toRadians(held.yawDeg());
 		}
 		WheelCommand cmd = new WheelCommand(controls.brake(), steerCmd, sequencer.gear(),
-				WheelTuning.driveSpeed(kind, rpm), accel, ext.now(), caster);
+				WheelTuning.driveSpeed(kind, rpm), accel, extensionNow(), caster);
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
 
@@ -174,13 +174,13 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 				WheelVec down = pose != null ? pose.rot().apply(new WheelVec(0, -1, 0)) : new WheelVec(0, -1, 0);
 				WheelVec ownVel = pose != null ? pose.pointVelocity(anchor) : WheelVec.ZERO;
 				DeckSample deck = DeckGroundSampler.sample(level, id, anchor, heading, down, ownVel,
-						groundReach(), kind.travel + ext.now(), now);
+						groundReach(), kind.travel + extensionNow(), now);
 				if (deck != null) {
 					ground = deck.ground();
 					deckId = deck.deckId();
 				} else {
 					ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
-							groundReach(), kind.travel + ext.now(), now, stepAssistMax(speedAlong), kind.isTrack());
+							groundReach(), kind.travel + extensionNow(), now, stepAssistMax(speedAlong), kind.isTrack());
 					deckId = 0;
 				}
 				idleTicks = 0;
@@ -264,6 +264,16 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return new WheelVec(worldPosition.getX() + 0.5,
 				worldPosition.getY() + kind.anchorY + FlatLandingGearBlock.offsetY(getBlockState()), worldPosition.getZ() + 0.5)
 				.addScaled(forward, kind.anchorFwd);
+	}
+
+	/** 支柱沿船体向下再伸出多少 m（交给物理的 {@link WheelCommand#extension}）：默认起落架加长；TR-3 履带格 = 液气悬挂升高量。 */
+	protected double extensionNow() {
+		return ext.now();
+	}
+
+	/** 本格当前挂在哪艘船上（服务端；0 = 不在船上）。 */
+	protected long boundShipId() {
+		return boundShip;
 	}
 
 	/** TR-3 地形条带沿车头两头至少采多远（m）：默认轮半径；履带格按接地外形（{@link TrackPose#shoeReach}）。 */

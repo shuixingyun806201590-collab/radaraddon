@@ -364,6 +364,28 @@ def wiring():
           "台阶辅助高度可按轮子覆盖，默认仍是 STEP_ASSIST_MAX（其他轮子不变）")
     ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     check("!/art/track/" in ignore, ".gitignore 放行 art/track/")
+    # TR-3 液气悬挂 / 悬挂界面：独立通道、新 NBT 键、按键与界面文字两种语言齐全、顶层类
+    hydro = (WHEEL / "TrackHydroControl.java").read_text(encoding="utf-8")
+    net = (SRC / "network/TrackNetwork.java").read_text(encoding="utf-8")
+    keys = (SRC / "client/TrackHydroKeys.java").read_text(encoding="utf-8")
+    scr = (SRC / "client/screen/TrackConfigScreen.java").read_text(encoding="utf-8")
+    mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
+    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "1"' in net and net.count("registerMessage(") == 2
+          and "TrackNetwork.register();" in mod, "液气 / 界面走独立通道 radaraddon:track 协议 1（2 个 C2S 包），主通道不动")
+    check('putDouble("TrackHydroTarget"' in be and 'putDouble("TrackHydroNow"' in be and 'putByteArray("TrackHydroCh"' in be
+          and "protected double extensionNow()" in be and "protected double extensionNow()" in base,
+          "液气升高：新 NBT 键 TrackHydro*，交给物理当支柱伸出量（起落架默认仍是加长）")
+    check("public static long shipOf(" in hydro and "HOLD_TICKS" in hydro and "gameTime - h[1] > HOLD_TICKS" in hydro, "按键按车记、几 tick 收不到算松开")
+    lang = {n: json.loads((RES / f"assets/radaraddon/lang/{n}.json").read_text(encoding="utf-8")) for n in ("zh_cn", "en_us")}
+    need = set(re.findall(r'"((?:key|radaraddon)\.[a-z0-9_.]*track[a-z0-9_.]*)"', keys + scr))
+    need |= {f"key.radaraddon.track_hydro_{c}_{d}" for c in range(1, 5) for d in ("up", "down")}
+    miss = [f"{n}:{k}" for n, d in lang.items() for k in sorted(need) if not k.endswith((".", "_")) and k not in d]
+    check(not miss, f"液气按键 / 悬挂界面文字两种语言齐全（{len(need)} 项）" + (f"：缺 {miss[:6]}" if miss else ""))
+    for name, path in (("TrackHydroControl", WHEEL / "TrackHydroControl.java"), ("TrackConfigScreen", SRC / "client/screen/TrackConfigScreen.java"),
+                       ("TrackHydroKeys", SRC / "client/TrackHydroKeys.java"), ("TrackHydroClient", SRC / "client/TrackHydroClient.java"),
+                       ("TrackConfigPacket", SRC / "network/TrackConfigPacket.java"), ("TrackHydroPacket", SRC / "network/TrackHydroPacket.java")):
+        body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", path.read_text(encoding="utf-8"), flags=re.S)
+        check(body.count("class ") == 1 and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body), f"{name}: 只有一个顶层类、无匿名类")
 
 
 def main():
