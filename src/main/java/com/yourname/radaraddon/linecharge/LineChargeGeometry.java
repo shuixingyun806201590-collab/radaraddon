@@ -26,8 +26,11 @@ public final class LineChargeGeometry {
     public static final float SHIP_POWER=8;
     /** Destruction-service dose for the ground layer and for obstacles standing on it (walls, wire). */
     public static final double SURFACE_DOSE=60,OBSTACLE_DOSE=120;
-    /** Timeline in ticks from the fire command (art: raise 0-2.2 s, rocket 2.6 s, end at 200 m 13 s, blast 18-18.55 s). */
-    public static final int RELEASE_TICKS=52,ARRIVE_TICKS=260,DETONATE_TICKS=360,SWEEP_TICKS=11,FX_TICKS=200;
+    /**
+     * Timeline in ticks from the fire command (art: raise 0-2.2 s, motor lit 2.5 s and the rocket slides up its rails, off them
+     * at 2.6 s, end at 200 m 13 s, blast 18-18.55 s).
+     */
+    public static final int IGNITE_TICKS=50,RELEASE_TICKS=52,ARRIVE_TICKS=260,DETONATE_TICKS=360,SWEEP_TICKS=11,FX_TICKS=200;
     /** An unloaded chunk on the path is waited for this long, then the rope is cut where it was last verified. */
     public static final int UNKNOWN_WAIT_TICKS=1200;
     /** Laid lead (0-25 m) stays visible this long after settlement, then fades out over FADE_TICKS and the record is dropped. */
@@ -74,13 +77,34 @@ public final class LineChargeGeometry {
     }
     private static double curve(double length,double dy,double climb){return Math.max(0,(length*climb-dy)/(length*length));}
 
-    public static double speedPerTick(){return RANGE/(ARRIVE_TICKS-RELEASE_TICKS);}
-    /** Ticks after the fire command when the rocket passed a, i.e. when that bit of rope was paid out. */
-    public static double paidOut(double a){return RELEASE_TICKS+Math.max(0,a)/speedPerTick();}
+    /**
+     * UR77-4 flight speed (user 10-28 "重置一下发射动画和飞行动画"): off the rails at LAUNCH_SPEED of its top speed, at top speed
+     * within about a second (BOOST: share of the flight time), then slowing as the hose drags (DRAG: speed lost by the end).
+     * Same start (2.6 s) and arrival (13 s) as the old constant 19 m/s: ~15 m/s off the rails, ~27 m/s top, ~11 m/s at the end.
+     */
+    public static final double LAUNCH_SPEED=.55,BOOST=.03,DRAG=.6;
+    /** Distance flown by share u of the flight time, unscaled: integral of (1-(1-LAUNCH_SPEED)e^(-u/BOOST))(1-DRAG u). */
+    private static double flown(double u){
+        double b=BOOST,e=Math.exp(-u/b);
+        return u-DRAG*u*u/2-(1-LAUNCH_SPEED)*(b*(1-e)-DRAG*(b*b-b*e*(u+b)));
+    }
+    private static final double FLOWN=flown(1);
+    /** Ticks after the fire command when the rocket passed a, i.e. when that bit of rope was paid out (inverse of laid). */
+    public static double paidOut(double a){
+        if(!(a>0))return RELEASE_TICKS;
+        if(a>=RANGE)return ARRIVE_TICKS;
+        double lo=0,hi=1,want=a/RANGE*FLOWN;
+        for(int i=0;i<40;i++){double m=(lo+hi)*.5;if(flown(m)<want)lo=m;else hi=m;}
+        return RELEASE_TICKS+(ARRIVE_TICKS-RELEASE_TICKS)*(lo+hi)*.5;
+    }
     /** How far a bit of rope paid out dt ticks ago has fallen since (m). */
     public static double fallen(double dtTicks){double t=Math.max(0,dtTicks)/20;return .5*ROPE_G*t*t;}
     /** Laid rope length at an elapsed tick count, not yet limited by verified terrain. */
-    public static double laid(double ticksSinceFire){return Math.max(0,Math.min(RANGE,(ticksSinceFire-RELEASE_TICKS)*speedPerTick()));}
+    public static double laid(double ticksSinceFire){
+        double u=(ticksSinceFire-RELEASE_TICKS)/(ARRIVE_TICKS-RELEASE_TICKS);
+        if(!(u>0))return 0;
+        return u>=1?RANGE:Math.min(RANGE,RANGE*flown(u)/FLOWN);
+    }
     /** 40 at the rope, 15 at 4 blocks, linear; 0 outside. */
     public static double damage(double lateral){
         if(!(lateral>=0)||lateral>HALF_WIDTH)return 0;

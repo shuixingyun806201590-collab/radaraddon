@@ -1,4 +1,5 @@
 """UR77-1 (user 2026-10-26): the UR-77 line charge bay in game. UR77-3 (10-28): tilted ships, rope dropping off a ship.
+UR77-4 (10-28): launch / flight animation reset (bay to launch elevation, rail run, speed profile), launch sounds and trail.
 
 Checks
 1. Source contracts: rack kind 78 is unique (not 0-48, DsWeaponSlot 50-52, FCR-W1 fleet 60-77 when present), fire-control
@@ -79,7 +80,8 @@ for name in ("LineChargeGeometry", "LineChargeLine", "LineChargeBudget", "LineCh
              "LineChargePart", "LineChargeRegistry", "LineChargeLauncherItem", "LineChargeAmmoItem"):
     pkg[name] = rd(LC + name + ".java")
 for name in ("Ur77Model", "Ur77Node", "LineChargeLauncherRenderer", "LineChargeClientLines", "LineChargeClientLine", "LineChargeFx",
-             "LineChargeFxEvent", "LineChargeClientHooks", "LineChargeClient", "LineChargeItemRenderer", "LineChargeItemExtension"):
+             "LineChargeFxEvent", "LineChargeClientHooks", "LineChargeClient", "LineChargeItemRenderer", "LineChargeItemExtension",
+             "LineChargeLaunchFx", "LineChargeRocketSound"):
     pkg["client/" + name] = rd(LC + "client/" + name + ".java")
 check(all(pkg.values()), "all line-charge classes present")
 everything = "\n".join(pkg.values())
@@ -173,6 +175,42 @@ if chassis:
     check(min(xs) >= -.5 and max(xs) <= .5 and min(ys) >= 0 and max(ys) <= 1 and min(zs) >= -1 and max(zs) <= 1, "chassis inside 1 x 1 x 2, front -Z")
 raise_end = [n["raise"]["r"][-1][0] for n in nodes if "r" in n.get("raise", {})]
 check(raise_end and all(abs(t - 2.2) < 1e-3 for t in raise_end), "raise_launcher ends at 2.2 s")
+
+# UR77-4 (user 10-28 "重置一下发射动画和飞行动画 它现在没发射音效"): the bay stops at the launch elevation, the rocket runs up
+# its rails from ignition and leaves them with its tail on the rope exit, so the flight carries on from the bay's pose.
+import math
+rk = [n for n in nodes if n["name"] == "rocket"]
+m_exit = re.search(r"EXIT_Y=([0-9.]+);", pkg["LineChargeServer"])
+m_climb = re.search(r"APEX_SHARE=([0-9.]+)", pkg["LineChargeGeometry"])
+if rk and m_exit and m_climb and "NOMINAL_CLIMB=4*APEX_SHARE" in pkg["LineChargeGeometry"]:
+    rr, rt = rk[0]["raise"]["r"], rk[0]["raise"]["t"]
+    want = math.atan(4 * float(m_climb.group(1)))
+    def pitch(k): return 2 * math.atan2(k[1], k[4])
+    i = next(i for i in range(1, len(rr)) if pitch(rr[i]) >= want)
+    f = (want - pitch(rr[i - 1])) / (pitch(rr[i]) - pitch(rr[i - 1]))
+    py = rt[i - 1][2] + (rt[i][2] - rt[i - 1][2]) * f; pz = rt[i - 1][3] + (rt[i][3] - rt[i - 1][3]) * f
+    axis_y = py + pz * math.tan(want)   # rails' axis over the footprint centre
+    check(abs(float(m_exit.group(1)) - axis_y) < .01, "rope exit on the raised rails' axis (%.3f vs %.3f): the tail leaves the rails there" % (float(m_exit.group(1)), axis_y))
+    tail_z = max(v for qq in rk[0]["q"] for v in qq[2::8])
+    check(abs(tail_z - .75) < 1e-6, "rocket tail 0.75 behind its origin (hose tied there)")
+else:
+    check(False, "rocket node / EXIT_Y / NOMINAL_CLIMB found")
+um, un, ul, ur, uf = (pkg["client/Ur77Model"], pkg["client/Ur77Node"], pkg["client/LineChargeClientLines"],
+                      pkg["client/LineChargeLauncherRenderer"], pkg["client/LineChargeLaunchFx"])
+check("2*Math.atan2(q[0],q[3])>=want" in um and "return launchRaise*u*(2-u);" in um and "raise(seconds)" in um and "Math.min(seconds,RAISE_SECONDS)" not in um,
+      "bay raises only to the launch elevation, easing to a stop (art track goes on to 40 deg)")
+check("if(this==slider&&slide!=0)p.translate(0,0,-slide);" in un and "LineChargeGeometry.IGNITE_TICKS" in um and "slide*Math.min(1,f*f)" in um,
+      "rocket runs up its rails from ignition to release, accelerating")
+check("IGNITE_TICKS=50,RELEASE_TICKS=52" in pkg["LineChargeGeometry"], "motor lit 2.5 s (exhaust flash keys), off the rails 2.6 s")
+check("pose.translate(0,0,-Ur77Model.tail());" in ul and "l.rocketY(head)+.15" not in ul, "flying rocket drawn with its tail on the hose's end")
+check("LineChargeLaunchFx.tick(LINES.values());" in ul and "LineChargeLaunchFx.clear();" in ul, "launch FX ticked with the lines, cleared on leave / unload")
+check("MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get()" in uf and "new LineChargeRocketSound(l,motor,rear)" in uf
+      and "since<=LineChargeGeometry.IGNITE_TICKS+LATE" in uf, "launch sound at ignition (late joiners hear nothing), motor roar follows the rocket")
+check("extends AbstractTickableSoundInstance" in pkg["client/LineChargeRocketSound"] and "LineChargeClientLines.live(line)" in pkg["client/LineChargeRocketSound"]
+      and "stop();" in pkg["client/LineChargeRocketSound"], "motor sound: top-level tickable, stops when its line is gone")
+check("MAX_SMOKE=480" in uf and "smoke+n>=MAX_SMOKE" in uf and "ROCKETMISSILETRAIL_3" in uf and "NEWSMOKE_2" in uf,
+      "flight: tail flame + smoke trail (S-25 particles) under one global budget")
+check("level.addParticle(" in uf and "sendParticles" not in uf and "ServerLevel" not in uf, "launch FX are client-side display only")
 for rel in ("assets/radaraddon/blockstates/ur77_launcher.json", "assets/radaraddon/models/item/ur77_launcher.json",
             "assets/radaraddon/models/item/ur77_line_charge.json", "assets/radaraddon/textures/ur77/palette.png",
             "assets/radaraddon/textures/ur77/rope.png", "data/radaraddon/loot_tables/blocks/ur77_launcher.json",
@@ -260,6 +298,14 @@ public class Ur77Harness {
     check(LineChargeGeometry.damage(0)==40&&LineChargeGeometry.damage(4)==15&&LineChargeGeometry.damage(2)==27.5&&LineChargeGeometry.damage(4.01)==0,"40 at the rope, 15 at 4 blocks, 0 beyond");
     check(LineChargeGeometry.HALF_WIDTH*2==8&&LineChargeGeometry.CHARGE_START==25&&LineChargeGeometry.RANGE==200,"corridor 8 wide, 25-200 m");
     check(Math.abs(LineChargeGeometry.laid(260)-200)<1e-9&&LineChargeGeometry.laid(52)==0,"rocket out at 2.6 s, rope end at 200 m at 13 s");
+    // UR77-4 flight speed: off the rails at ~15 m/s, ~27 m/s top within a second, slowing to ~11 m/s as the hose drags.
+    double v0=(LineChargeGeometry.laid(53)-LineChargeGeometry.laid(52))*20,vTop=0,vEnd=(LineChargeGeometry.laid(260)-LineChargeGeometry.laid(259))*20,prev=0;
+    boolean mono=true;double inv=0;
+    for(int t=52;t<=260;t++){double s=LineChargeGeometry.laid(t);if(s<prev-1e-12)mono=false;if(t>52)vTop=Math.max(vTop,(s-prev)*20);prev=s;
+        inv=Math.max(inv,Math.abs(LineChargeGeometry.paidOut(s)-t));}
+    check(v0>12&&v0<19&&vTop>24&&vTop<31&&vEnd>8&&vEnd<14,String.format("launch %.1f m/s, top %.1f, landing %.1f",v0,vTop,vEnd));
+    check(mono&&inv<1e-6,"laid rises steadily; paidOut is its inverse (rope falls from where the rocket was): "+inv);
+    check(LineChargeGeometry.paidOut(0)==52&&LineChargeGeometry.paidOut(200)==260&&LineChargeGeometry.paidOut(300)==260,"paidOut ends at release and arrival");
 
     // Full flat run, diagonal direction.
     World w=world(1000.3,-500.7,1,1);

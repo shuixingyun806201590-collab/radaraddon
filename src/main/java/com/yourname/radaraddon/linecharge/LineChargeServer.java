@@ -26,8 +26,12 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 /** Drives every line charge once per server tick under one shared LineChargeBudget, and keeps clients in sync. */
 @Mod.EventBusSubscriber(modid=RadarAddonMod.MOD_ID)
 public final class LineChargeServer {
-    /** Rope exit height above the launcher's base (top of the raised cover). */
-    public static final double EXIT_Y=.9;
+    /**
+     * Rope exit height above the launcher's base, over the footprint centre: on the raised rails' axis (UR77-4), so the
+     * rocket's tail leaves the rails exactly there and the flight carries on from the bay's pose (tools/ai/test_ur77_line_charge.py
+     * checks it against assets/radaraddon/ur77/ur77.json).
+     */
+    public static final double EXIT_Y=1.33;
     /** Players this close (horizontally) to a rope's middle get its snapshots. */
     static final double SYNC_RANGE=400;
     private static final LineChargeBudget BUDGET=new LineChargeBudget();

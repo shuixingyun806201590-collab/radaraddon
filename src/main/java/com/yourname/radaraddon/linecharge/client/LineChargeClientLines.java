@@ -40,10 +40,14 @@ public final class LineChargeClientLines {
     private static final Map<UUID,LineChargeClientLine> LINES=new LinkedHashMap<>();
     /** Square rope section half size, the culling piece length, draw distance. */
     private static final double HALF=.06,PIECE=16,FAR=400;
+    /** Rocket body radius (a landed rocket lies on the ground). */
+    private static final double ROCKET_R=.09;
     /** Frustum of the last rendered frame, for the blast's 16 m piece culling (render thread only). */
     private static Frustum lastFrustum;
     private LineChargeClientLines(){}
     static boolean visible(AABB box){return lastFrustum==null||lastFrustum.isVisible(box);}
+    /** Still the shown record for its id (a removed or replaced line stops its sound). */
+    static boolean live(LineChargeClientLine l){return LINES.get(l.id)==l;}
 
     static void sync(LineChargeSyncPacket m){
         if(m.remove){LINES.remove(m.id);return;}
@@ -58,9 +62,13 @@ public final class LineChargeClientLines {
         if(l.state<LineChargeLine.DETONATING)l.state=LineChargeLine.DETONATING;
         LineChargeFx.start(m);
     }
-    @SubscribeEvent public static void loggingOut(ClientPlayerNetworkEvent.LoggingOut e){LINES.clear();LineChargeFx.clear();lastFrustum=null;}
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel().isClientSide()){LINES.clear();LineChargeFx.clear();}}
-    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){if(e.phase==TickEvent.Phase.END)LineChargeFx.tick();}
+    @SubscribeEvent public static void loggingOut(ClientPlayerNetworkEvent.LoggingOut e){LINES.clear();LineChargeFx.clear();LineChargeLaunchFx.clear();lastFrustum=null;}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel().isClientSide()){LINES.clear();LineChargeFx.clear();LineChargeLaunchFx.clear();}}
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END)return;
+        LineChargeLaunchFx.tick(LINES.values());
+        LineChargeFx.tick();
+    }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
@@ -84,10 +92,11 @@ public final class LineChargeClientLines {
             rope(l,pose,cam,frustum,0,Math.min(head,LineChargeGeometry.CHARGE_START),now,air,alpha);
             if(head>LineChargeGeometry.CHARGE_START)rope(l,pose,cam,frustum,Math.max(LineChargeGeometry.CHARGE_START,front),head,now,air,alpha);
             if(front>=head||alpha<1)continue;
-            Vec3 tip=new Vec3(l.x(head),flying?l.rocketY(head)+.15:l.ropeY(head)+.15,l.z(head));
-            if(tip.distanceToSqr(cam)<FAR*FAR){
+            // The hose is tied to the rocket's tail: in flight on the display arc (from the exit, where it left the rails), landed on the rope's end.
+            Vec3 tail=new Vec3(l.x(head),flying?l.rocketY(head):l.ropeY(head)+ROCKET_R,l.z(head));
+            if(tail.distanceToSqr(cam)<FAR*FAR){
                 double len=l.flight(),slope=flying?LineChargeGeometry.flightSlope(head,len,l.ropeY(len)-l.oy,l.climb):0;
-                rocket(pose,cam,l,tip,slope,(float)((now-l.fireTick)/20f),flying,light(mc,tip));
+                rocket(pose,cam,l,tail,slope,(float)((now-l.fireTick)/20f),flying,light(mc,tail));
             }
         }
         BUFFERS.endBatch();
@@ -157,12 +166,13 @@ public final class LineChargeClientLines {
         out.vertex(last.pose(),(float)p.x,(float)p.y,(float)p.z).color(1f,1f,1f,alpha).uv(u,v).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
             .normal(last.normal(),(float)n.x,(float)n.y,(float)n.z).endVertex();
     }
-    private static void rocket(PoseStack pose,Vec3 cam,LineChargeClientLine l,Vec3 tip,double slope,float seconds,boolean flying,int light){
+    private static void rocket(PoseStack pose,Vec3 cam,LineChargeClientLine l,Vec3 tail,double slope,float seconds,boolean flying,int light){
         pose.pushPose();
-        pose.translate(tip.x-cam.x,tip.y-cam.y,tip.z-cam.z);
+        pose.translate(tail.x-cam.x,tail.y-cam.y,tail.z-cam.z);
         pose.mulPose(Axis.YP.rotation((float)Math.atan2(-l.dx,-l.dz)));
         // Nose along the arc: climbing, then over the top and down onto the landing point (nose -Z pitched about X).
         pose.mulPose(Axis.XP.rotation((float)Math.atan(slope)));
+        pose.translate(0,0,-Ur77Model.tail());   // model origin is the rocket's middle; its tail sits on the hose's end
         Ur77Model.rocket(pose,BUFFERS,light,OverlayTexture.NO_OVERLAY,flying?seconds:-1);
         pose.popPose();
     }

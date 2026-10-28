@@ -14,6 +14,9 @@ public final class LineChargeClientLine {
     /** UR77-3: launch climb (tan of the rocket's world elevation); the old fixed arc's until a snapshot says otherwise. */
     double climb=LineChargeGeometry.NOMINAL_CLIMB;
     double[] a=new double[0],y=new double[0];
+    /** UR77-4 launch effects (LineChargeLaunchFx): ignition played, smoke trail laid up to trailTo (NaN = not started). */
+    boolean ignited;
+    double trailTo=Double.NaN;
     LineChargeClientLine(UUID id){this.id=id;}
     void set(double ox,double oy,double oz,double dx,double dz,float[] a,float[] y){
         this.ox=ox;this.oy=oy;this.oz=oz;
@@ -50,6 +53,12 @@ public final class LineChargeClientLine {
         double start=ropeY(0);
         return at<1?start+(y-start)*Math.max(0,at):y;
     }
+    /** Still flying at a (partial) game time: off the rails and short of its landing / last verified point. */
+    boolean flying(double now){
+        return state==LineChargeLine.DEPLOYING&&now-fireTick>=LineChargeGeometry.RELEASE_TICKS&&head(now)<probedTo-1e-6;
+    }
+    /** Rail direction (unit, world): the line's plan direction raised by its launch climb. */
+    double[] rail(){double c=1/Math.sqrt(1+climb*climb);return new double[]{dx*c,climb*c,dz*c};}
     /** How far the rope is laid at a (partial) game time. */
     double head(double now){
         if(state==LineChargeLine.DEPLOYING)return Math.min(LineChargeGeometry.laid(now-fireTick),probedTo);

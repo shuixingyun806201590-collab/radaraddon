@@ -10,7 +10,10 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 
-/** Draws the bay from the root cell: stowed, raising (0-2.2 s), the rocket leaving at 2.6 s, then the empty raised bay. */
+/**
+ * Draws the bay from the root cell: stowed, raising to the launch elevation (0-2.2 s), motor lit and the rocket running up its
+ * rails (2.5 s), off them at 2.6 s (LineChargeClientLines flies it from there), then the empty raised bay.
+ */
 public class LineChargeLauncherRenderer implements BlockEntityRenderer<LineChargeLauncherBlockEntity> {
     public LineChargeLauncherRenderer(BlockEntityRendererProvider.Context ctx){}
     @Override public void render(LineChargeLauncherBlockEntity be,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){
