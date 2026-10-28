@@ -17,7 +17,9 @@ import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * noxes / noxes2 / noxes-FOX2 / noxes-FOX2-2 / noxes-FOX3 / noxes-FOX3-2 对打：按蓝图名互认为敌，不走同队 IFF。顶层类，勿写内部类型。
+ * noxes 全系（noxes / noxes2 / noxes-FOX2[-2] / noxes-FOX3[-2]）的蓝图名识别（机型、挂载、接触分类）。
+ * 敌对只认 /radar_ai feud（{@link com.yourname.radaraddon.ai.AiFeud}）：按蓝图名互认为敌会让同队 AI 互射（用户 10-28：
+ * 同属海盗的 FOX-2 打 FOX-3），已删，见 docs/ai/tasks/2026-10-28-ff1-ai-friendly-fire.md。顶层类，勿写内部类型。
  */
 public final class DsNoxesSpar {
 
@@ -28,37 +30,13 @@ public final class DsNoxesSpar {
 	private DsNoxesSpar() {
 	}
 
+	/** Two ships the pilots must treat as enemies past same-team IFF: only a live /radar_ai feud pair. Never by blueprint name. */
 	public static boolean rivals(ServerLevel sl, long a, long b) {
 		if (sl == null || a == 0L || b == 0L || a == b) {
 			return false;
 		}
 		if (com.yourname.radaraddon.ai.AiFeud.active(sl, a, b)) return true; // /radar_ai feud (user 10-25)
-		return rivals(label(sl, a), label(sl, b));
-	}
-
-	public static boolean rivals(String a, String b) {
-		if (!named(a) || !named(b)) {
-			return false;
-		}
-		boolean hit;
-		if (fox2(a) && fox2(b)) {
-			hit = fox2Two(a) != fox2Two(b);
-		} else if (bvr(a) && bvr(b)) {
-			hit = bvrTwo(a) != bvrTwo(b);
-		} else {
-			hit = (one(a) && two(b)) || (two(a) && one(b))
-					|| (fox2(a) && !fox2(b)) || (fox2(b) && !fox2(a))
-					|| (bvr(a) && !bvr(b)) || (bvr(b) && !bvr(a));
-		}
-		// #region agent log
-		if ((fox2(a) && fox2(b)) || (bvr(a) && bvr(b))) {
-			dbg("F1", "DsNoxesSpar.rivals", hit ? "pair" : "same-variant",
-					"{\"a\":\"" + esc(a) + "\",\"b\":\"" + esc(b) + "\",\"hit\":" + hit
-							+ ",\"a2\":" + (fox2(a) ? fox2Two(a) : bvrTwo(a))
-							+ ",\"b2\":" + (fox2(b) ? fox2Two(b) : bvrTwo(b)) + "}");
-		}
-		// #endregion
-		return hit;
+		return false; // same-team noxes variants are not rivals by name (FF-1, user 10-28)
 	}
 
 	public static boolean one(String raw) {

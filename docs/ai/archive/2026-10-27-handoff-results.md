@@ -14,3 +14,4 @@
 - 10-28 滚出（被 CT-1/JH-1/CZ-3 顶掉）：- 10-28 Claude：[EM-1 R4/R5](../tasks/2026-10-27-emals-deck.md)前轮随动+推力上限20MN,待验
 - 10-28 滚出（被 JH-1 顶掉）：- 10-28 Claude：[BLAST-3/5/6](../tasks/2026-10-28-blast6-batched-breaks.md)爆炸提速+[UR77-3/4](../tasks/2026-10-26-ur77-line-charge.md)排雷索船上/动画音效,待验
 - 10-28 滚出（被 TR-1 顶掉）：- 10-28 Claude：[ZF-1](../tasks/2026-10-28-zf1-model-zfighting.md)全mod模型贴图闪烁清零,待验
+- 10-28 滚出（被 FF-1 顶掉，交接超 6 KiB）：- 10-28 Claude：[JH-1](../tasks/2026-10-28-jh1-ga-aim.md)jh17按真弹道瞄+[CZ-3](../tasks/2026-10-28-cz3-ai-chunk-census.md)区块票普查,待验
