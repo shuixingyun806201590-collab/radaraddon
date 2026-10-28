@@ -36,6 +36,7 @@
 !/art/emals/
 !/art/arrest/
 !/art/car_tire/
+!/art/track/
 
 **/.env
 **/mcp.json

@@ -287,12 +287,12 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return level == null ? 0 : level.getSignal(worldPosition.relative(side), side);
 	}
 
-	/** 应力 = 该轮分到的质量 × 设定加速度 × 半径（折成 SU/RPM），每秒最多更新一次、变化 &gt;5% 才通知网络。 */
+	/** 应力 = 该轮分到的质量 × 设定加速度 × 驱动半径（履带 = 主动轮，其他 = 轮半径；折成 SU/RPM），每秒最多更新一次、变化 &gt;5% 才通知网络。 */
 	private void refreshStress(VsWheelInducer ind) {
 		if (--stressCooldown > 0) return;
 		stressCooldown = STRESS_REFRESH_TICKS;
 		double share = ind.massHint() / Math.max(1, ind.wheelCount());
-		float next = (float) WheelTuning.stressImpact(share, accel, kind().radius);
+		float next = (float) WheelTuning.stressImpact(share, accel, kind().driveRadius);
 		if (Math.abs(next - stressImpact) <= 0.05f * Math.max(stressImpact, 1e-3f)) return;
 		stressImpact = next;
 		lastStressApplied = next;

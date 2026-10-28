@@ -930,6 +930,33 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   // TR-1 履带（新增 ID）：模块式，一格一个负重轮，同朝向同侧排成一排自动连成履带，内侧接传动杆（整排共用转速）；见 docs/ai/tasks/2026-10-28-tracks.md
+   public static final RegistryObject<Block> TRACK_LIGHT_BLOCK = BLOCKS.register(
+      "track_light", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.5F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_LIGHT
+      )
+   );
+   public static final RegistryObject<Block> TRACK_HEAVY_BLOCK = BLOCKS.register(
+      "track_heavy", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY
+      )
+   );
+   public static final RegistryObject<Item> TRACK_LIGHT_ITEM = ITEMS.register(
+      "track_light", () -> new BlockItem((Block)TRACK_LIGHT_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_HEAVY_ITEM = ITEMS.register(
+      "track_heavy", () -> new BlockItem((Block)TRACK_HEAVY_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity>> TRACK_BE = BLOCK_ENTITIES.register(
+      "track",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity::new,
+               new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get()}
+            )
+            .build(null)
+   );
    // EM-1 电磁弹射器（新增 ID）：轨道段（起点段带方块实体 = 弹射器本体）/ 控制台（遥控面板），见 docs/ai/tasks/2026-10-27-emals-deck.md
    public static final RegistryObject<Block> EMALS_TRACK_BLOCK = BLOCKS.register(
       "emals_track", () -> new com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlock(

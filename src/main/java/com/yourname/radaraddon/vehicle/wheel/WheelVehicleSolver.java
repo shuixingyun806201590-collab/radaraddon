@@ -202,6 +202,7 @@ public final class WheelVehicleSolver {
 				: refDeck == null ? b.com().sub(holdAnchor) : b.com().sub(refDeck.toWorld(holdAnchor));
 		double kp = WheelTuning.HOLD_ANCHOR_OMEGA * WheelTuning.HOLD_ANCHOR_OMEGA;
 		double me = mass / contacts;
+		double[] trackDrive = trackDrive(b, specs, contact, on, spring, steer, groundVel, fwdLocal, rightLocal, fwdW, mass, drivenLoad);
 
 		// ---- 轮胎 ----
 		WheelVec force = WheelVec.ZERO, torque = WheelVec.ZERO;
@@ -225,16 +226,18 @@ public final class WheelVehicleSolver {
 			roll[i] = vl;
 			double gl = gravityTop * WheelVec.UP.dot(fP), gs = gravityTop * WheelVec.UP.dot(sP);
 			double grip = WheelTuning.MU * load;
+			double latGrip = s.kind().latGrip;
+			double gripLat = grip * latGrip;  // TR-1：履带侧向抓地小（滑移转向），摩擦圆变椭圆；其他种类 latGrip = 1（原式）
 			double ko = WheelTuning.NO_OVERSHOOT / dt;
 
 			// 侧向：简化 Pacejka；驻车时按"本步停住含重力"求，摩擦圆封顶
 			double stopLat = -me * (vs * ko + gs + (hold ? kp * holdOffset.dot(sP) : 0));
 			double lat;
 			if (hold) {
-				lat = WheelTuning.clamp(stopLat, -grip, grip);
+				lat = WheelTuning.clamp(stopLat, -gripLat, gripLat);
 			} else {
 				double alpha = Math.atan2(vs, Math.max(Math.abs(vl), WheelTuning.LOW_SPEED));
-				lat = -grip * WheelTuning.pacejka(alpha);
+				lat = -gripLat * WheelTuning.pacejka(alpha);
 				if (Math.signum(lat) == Math.signum(stopLat) && Math.abs(lat) > Math.abs(stopLat)) lat = stopLat;
 			}
 			if (cmd.castering()) lat = 0.0;  // 随动轮：横向只由弹射器导向托住
@@ -245,6 +248,8 @@ public final class WheelVehicleSolver {
 			if (brake > 0) {
 				double stopLong = -me * (vl * ko + gl + (hold ? kp * holdOffset.dot(fP) : 0));
 				brk = WheelTuning.clamp(stopLong, -brake * grip, brake * grip);
+			} else if (trackDrive != null && !Double.isNaN(trackDrive[i])) {
+				drive = trackDrive[i];
 			} else if (driveActive(s) && drivenLoad > 0) {
 				double err = WheelTuning.clamp((cmd.driveSpeed() - vl) / WheelTuning.DRIVE_BAND, -1, 1);
 				drive = mass * cmd.driveAccel() * err * load / drivenLoad;
@@ -254,7 +259,7 @@ public final class WheelVehicleSolver {
 			double lon = drive + brk + rr;
 			double want = Math.abs(drive) + Math.abs(brk);
 			demand += want;
-			double mag = Math.hypot(lon, lat);
+			double mag = latGrip == 1.0 || !(grip > 0) ? Math.hypot(lon, lat) : grip * Math.hypot(lon / grip, lat / gripLat);
 			double scale = 1.0;
 			if (mag > grip && mag > 0) {
 				scale = grip / mag;
@@ -277,6 +282,41 @@ public final class WheelVehicleSolver {
 		if (!force.finite() || !torque.finite()) return WheelStepResult.empty(n);
 		return new WheelStepResult(force, torque, x, spring, steer, roll, contacts, saturated, demand, deliver,
 				wheelForce, wheelPoint);
+	}
+
+	/**
+	 * TR-1 履带驱动：每格按抓地力跟自己的目标地速（μ × 载荷 × 速度差 / 带宽，夹在 ±μ × 载荷），两侧转速不同时偏航力矩够大，
+	 * 滑移转向 / 原地转向转得动；所有履带格的纵向合力再按玩家设的加速度封顶（超出部分按载荷比例从各格扣掉，差速部分不受影响），
+	 * 所以直线起步与车轮手感相同。没有履带在驱动 → null；不是在驱动的履带格 → NaN（照原式）。
+	 */
+	private static double[] trackDrive(WheelBodyState b, WheelSpec[] specs, WheelContact[] contact, boolean[] on, double[] spring,
+			double[] steer, WheelVec[] groundVel, WheelVec fwdLocal, WheelVec rightLocal, WheelVec fwdW, double mass, double drivenLoad) {
+		int n = specs.length;
+		double[] out = null;
+		double sum = 0, cap = 0, load = 0;
+		for (int i = 0; i < n; i++) {
+			WheelSpec s = specs[i];
+			if (!on[i] || !s.kind().isTrack() || !driveActive(s) || !(drivenLoad > 0)) continue;
+			if (out == null) {
+				out = new double[n];
+				java.util.Arrays.fill(out, Double.NaN);
+			}
+			WheelVec fl = s.forwardShip().normalize(fwdLocal);
+			WheelVec rl = fl.cross(WheelVec.UP).normalize(rightLocal);
+			WheelVec heading = b.rot().apply(fl.mul(Math.cos(steer[i])).add(rl.mul(Math.sin(steer[i]))));
+			WheelVec fP = heading.reject(contact[i].normal()).normalize(fwdW);
+			double vl = b.pointVelocity(contact[i].point()).sub(groundVel[i]).dot(fP);
+			double err = WheelTuning.clamp((s.cmd().driveSpeed() - vl) / WheelTuning.DRIVE_BAND, -1, 1);
+			out[i] = WheelTuning.MU * spring[i] * err;
+			sum += out[i];
+			cap += mass * s.cmd().driveAccel() * spring[i] / drivenLoad;
+			load += spring[i];
+		}
+		if (out != null && Math.abs(sum) > cap && load > 0) {
+			double excess = sum - Math.copySign(cap, sum);
+			for (int i = 0; i < n; i++) if (!Double.isNaN(out[i])) out[i] -= excess * spring[i] / load;
+		}
+		return out;
 	}
 
 	private static boolean driveActive(WheelSpec s) {

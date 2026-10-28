@@ -1,0 +1,675 @@
+"""TR-1 履带离线物理仿真（无 Minecraft / 无 VS）。
+
+编译生产代码 `vehicle/wheel/*` 的纯 Java 类（含 CarTireMount / TrackPose / WheelVehicleSolver）+ 本文件内的 6 自由度刚体台架
+（同 test_car_tire_sim）：
+- 车身 = 方块网格：左右两侧各一排履带格（车头 −Z，同侧同朝向连成一条），每格一个接地点，挂点由 CarTireMount.anchor 给出；
+- 驱动只来自 Create 转速：同一侧整排共用一根轴的转速（方块实体沿排传播，比 1），按 CarTireMount.driveSign 折成目标地速（直驱，
+  主动轮半径）；两侧转速不同 = 转弯（不转向）；刹车来自红石（顶面 / 内侧面）；
+- 轻 / 重 × 两种车重：静置、起步到 RPM 目标速 + 满刹、倒车、直线跑偏、两侧转速差转弯、原地转向、过坎、1 格台阶、楼梯坡、
+  驻坡、跌落、停车抖动；外加 Create 方向一致性（4 朝向 × 左右：画面端轮角速度 = 传动杆角速度；下段履带板相对车身向后）与应力。
+
+Run: python tools/ai/test_track_sim.py [--jdk <JDK directory>] [--verbose] [--dump <replays.json>]
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+SOURCE = r'''
+package com.yourname.radaraddon.vehicle.wheel;
+
+import java.util.*;
+
+public class TrackSimProbe {
+ interface Terrain { double h(double x, double z); }
+
+ static final double DT = 1.0 / 60.0;
+ static final double BY = 64.0;  // 履带格那一行方块的 y（船坞坐标）
+
+ final WheelKind kind;
+ final double R, TRAVEL;
+ final int W, N;  // 车宽（格，含两侧履带）、每侧格数
+ double mass, ix, iy, iz;
+ WheelVec pos, vel = WheelVec.ZERO, omega = WheelVec.ZERO;
+ double qx = 0, qy = 0, qz = 0, qw = 1;
+ WheelVec comShip;
+ WheelSpec[] specs;
+ WheelVec[] anchors;
+ boolean[] rightSide;
+ WheelVec[] hullPts;
+ WheelVehicleSolver solver = new WheelVehicleSolver();
+ Terrain terrain;
+ long step = 0;
+ double rpmL = 0, rpmR = 0, accel = 0, brake = 0;  // 两侧各一根轴
+ WheelStepResult last;
+ double[] spin;
+ List<double[]> rec = null;
+ int recEvery = 3;
+
+ double maxPen = 0, peakAccelG = 0, maxUpVel = 0, maxRollDeg = 0, maxPitchDeg = 0, maxLatG = 0;
+ double airtime = 0, maxAirtime = 0, satSteps = 0, wheelSteps = 0;
+ int liftoffs = 0;
+ boolean[] wasOn;
+ boolean measure = false;
+
+ /** 左侧履带在 x = 0、右侧在 x = W − 1，各 N 格（z 0..N−1，车头 −Z）。 */
+ TrackSimProbe(WheelKind kind, double mass, int width, int cells, Terrain terrain, double drop) {
+  this.kind = kind; R = kind.radius; TRAVEL = kind.travel; W = width; N = cells;
+  this.mass = mass; this.terrain = terrain;
+  double w = width, h = 1.6, l = cells;
+  ix = mass / 12 * (h * h + l * l); iy = mass / 12 * (w * w + l * l); iz = mass / 12 * (w * w + h * h);
+  comShip = new WheelVec(width / 2.0, BY + 0.9, cells / 2.0);
+  WheelVec left = new WheelVec(-1, 0, 0), right = new WheelVec(1, 0, 0);
+  anchors = new WheelVec[2 * N];
+  rightSide = new boolean[2 * N];
+  for (int k = 0; k < N; k++) {
+   anchors[k] = CarTireMount.anchor(0, (int) BY, k, left, kind);
+   anchors[N + k] = CarTireMount.anchor(width - 1, (int) BY, k, right, kind);
+   rightSide[N + k] = true;
+  }
+  List<WheelVec> pts = new ArrayList<>();
+  for (int i = 0; i <= width; i++) for (int k = 0; k <= cells; k++) pts.add(new WheelVec(i, BY, k));
+  hullPts = pts.toArray(new WheelVec[0]);
+  // 静载接地点离地 = drop：静载轮心船坞 y = BY + HUB/16（方块底上 2 px），接地点再下 R
+  double hub = kind.anchorY - CarTireMount.staticHubDrop(kind);
+  pos = new WheelVec(0, 63.0 + drop + R - hub - BY + comShip.y, 0);
+  specs = new WheelSpec[2 * N];
+  wasOn = new boolean[2 * N];
+  spin = new double[2 * N];
+  refresh();
+ }
+
+ WheelFrame rot() { return WheelFrame.fromQuaternion(qx, qy, qz, qw); }
+ WheelBodyState state() { return new WheelBodyState(pos, comShip, rot(), vel, omega, mass); }
+ long nanos() { return Math.round(step * DT * 1e9); }
+
+ /** 方块实体同式：转速 × driveSign（转轴 +X、车头 −Z）→ 目标地速；两侧同一个符号（同一根横轴两端同转速 = 直行）。 */
+ double driveSpeed(double rpm) {
+  double sign = CarTireMount.driveSign(new WheelVec(1, 0, 0), new WheelVec(0, 0, -1));
+  return WheelTuning.driveSpeed(kind, rpm * sign);
+ }
+
+ WheelCommand cmd(int i) { return new WheelCommand(brake, 0, 1, driveSpeed(rightSide[i] ? rpmR : rpmL), accel); }
+
+ void refresh() {
+  WheelBodyState b = state();
+  WheelVec fwd = b.rot().apply(new WheelVec(0, 0, -1));
+  WheelHeightProbe probe = (x, z, top, bottom) -> { double g = terrain.h(x, z); return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN; };
+  for (int i = 0; i < 2 * N; i++) {
+   WheelVec a = b.toWorld(anchors[i]);
+   WheelGround g = WheelGround.sample(probe, a, fwd, b.pointVelocity(a).dot(fwd), R, TRAVEL, nanos());
+   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g, cmd(i), nanos());
+  }
+ }
+
+ double[] rollPitchDeg() {
+  WheelFrame f = rot();
+  WheelVec right = f.apply(new WheelVec(1, 0, 0)), fwd = f.apply(new WheelVec(0, 0, -1));
+  return new double[]{ Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, right.y)))), Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, fwd.y)))) };
+ }
+
+ void tick() {
+  if (step % 3 == 0) refresh();
+  WheelBodyState b = state();
+  for (int i = 0; i < 2 * N; i++) specs[i] = specs[i].withCmd(cmd(i));
+  WheelStepResult r = solver.step(b, specs, DT, nanos());
+  last = r;
+  WheelVec contactF = r.force(), t = r.torque();
+  double kh = mass * WheelTuning.G / (0.01 * hullPts.length), mh = mass / hullPts.length, ch = 2 * Math.sqrt(kh * mh);
+  for (WheelVec hp : hullPts) {
+   WheelVec p = b.toWorld(hp);
+   double g = terrain.h(p.x, p.z);
+   if (p.y < g) {
+    double pen = g - p.y;
+    if (measure) maxPen = Math.max(maxPen, pen);
+    WheelVec pv = b.pointVelocity(p);
+    double fn = Math.max(0, kh * pen - ch * pv.y);
+    WheelVec vt = new WheelVec(pv.x, 0, pv.z);
+    double vtl = vt.length();
+    WheelVec ft = vtl > 1e-6 ? vt.mul(-Math.min(0.5 * fn, 0.5 * mh * vtl / DT) / vtl) : WheelVec.ZERO;
+    WheelVec hf = new WheelVec(0, fn, 0).add(ft);
+    contactF = contactF.add(hf);
+    t = t.add(p.sub(pos).cross(hf));
+   }
+  }
+  WheelVec total = contactF.add(new WheelVec(0, -mass * WheelTuning.G, 0));
+  WheelFrame m = rot();
+  WheelVec wb = m.unapply(omega);
+  WheelVec lb = new WheelVec(ix * wb.x, iy * wb.y, iz * wb.z);
+  WheelVec tb = m.unapply(t).sub(wb.cross(lb));
+  WheelVec dwb = new WheelVec(tb.x / ix, tb.y / iy, tb.z / iz);
+  omega = omega.add(m.apply(dwb).mul(DT));
+  vel = vel.add(total.mul(DT / mass));
+  pos = pos.add(vel.mul(DT));
+  double ox = omega.x, oy = omega.y, oz = omega.z;
+  double nx = qx + 0.5 * DT * (ox * qw + oy * qz - oz * qy);
+  double ny = qy + 0.5 * DT * (oy * qw + oz * qx - ox * qz);
+  double nz = qz + 0.5 * DT * (oz * qw + ox * qy - oy * qx);
+  double nw = qw + 0.5 * DT * (-ox * qx - oy * qy - oz * qz);
+  double nl = Math.sqrt(nx * nx + ny * ny + nz * nz + nw * nw);
+  qx = nx / nl; qy = ny / nl; qz = nz / nl; qw = nw / nl;
+  for (int i = 0; i < 2 * N; i++) if (r.compression()[i] > 0) spin[i] += r.rollSpeed()[i] / R * DT;
+  step++;
+  if (rec != null && step % recEvery == 0) {
+   double[] f = new double[8 + 2 * N + 2];
+   f[0] = step * DT; f[1] = pos.x; f[2] = pos.y; f[3] = pos.z; f[4] = qx; f[5] = qy; f[6] = qz; f[7] = qw;
+   for (int i = 0; i < 2 * N; i++) f[8 + i] = r.compression()[i];
+   // 两侧整排的行驶距离 m（排尾那一格，同 TrackBlockEntity.renderDistance）
+   f[8 + 2 * N] = spin[N - 1] * R; f[9 + 2 * N] = spin[2 * N - 1] * R;
+   rec.add(f);
+  }
+  if (measure) {
+   peakAccelG = Math.max(peakAccelG, contactF.length() / mass / WheelTuning.G);
+   maxUpVel = Math.max(maxUpVel, vel.y);
+   double[] rp = rollPitchDeg();
+   maxRollDeg = Math.max(maxRollDeg, Math.abs(rp[0]));
+   maxPitchDeg = Math.max(maxPitchDeg, Math.abs(rp[1]));
+   WheelVec right = m.apply(new WheelVec(1, 0, 0));
+   maxLatG = Math.max(maxLatG, Math.abs(contactF.dot(right)) / mass / WheelTuning.G);
+   if (r.contacts() == 0) { airtime += DT; maxAirtime = Math.max(maxAirtime, airtime); } else airtime = 0;
+   satSteps += r.saturated(); wheelSteps += Math.max(1, r.contacts());
+   for (int i = 0; i < 2 * N; i++) {
+    boolean on = r.compression()[i] > 0;
+    if (wasOn[i] && !on) liftoffs++;
+    wasOn[i] = on;
+   }
+  } else {
+   for (int i = 0; i < 2 * N; i++) wasOn[i] = r.compression()[i] > 0;
+  }
+ }
+
+ void run(double seconds) { int n = (int) Math.round(seconds / DT); for (int i = 0; i < n; i++) tick(); }
+ WheelVec fwdW() { return rot().apply(new WheelVec(0, 0, -1)); }
+ double speed() { return vel.dot(fwdW()); }
+ double yaw() { WheelVec f = fwdW(); return Math.atan2(f.x, -f.z); }
+ double clearance() {
+  WheelBodyState b = state(); double c = 99;
+  for (WheelVec hp : hullPts) { WheelVec p = b.toWorld(hp); c = Math.min(c, p.y - terrain.h(p.x, p.z)); }
+  return c;
+ }
+ /** 目标地速 v（m/s，前进为正）要的转速（车头 −Z、轴 +X：负转速 = 前进）。 */
+ double rpmFor(double v) { return -v / kind.speedPerRpm; }
+
+ static void out(String scen, String key, double v) { System.out.println("M " + scen + " " + key + " " + v); }
+
+ void common(String s) {
+  out(s, "pen", maxPen); out(s, "peakG", peakAccelG); out(s, "upVel", maxUpVel); out(s, "roll", maxRollDeg);
+  out(s, "pitch", maxPitchDeg); out(s, "air", maxAirtime); out(s, "liftoffs", liftoffs);
+  out(s, "slip", wheelSteps > 0 ? satSteps / wheelSteps : 0);
+ }
+
+ static Terrain flat() { return (x, z) -> 63.0; }
+
+ /** 转过的偏航角（右转为正）。 */
+ double turnFor(double seconds) {
+  double turned = 0, prev = yaw();
+  int n = (int) Math.round(seconds / DT);
+  for (int i = 0; i < n; i++) { tick(); double y = yaw(); double d = y - prev; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; turned += d; prev = y; }
+  return turned;
+ }
+
+ static void dump(String name, TrackSimProbe p, String note, String terrain) {
+  StringBuilder sb = new StringBuilder();
+  sb.append("R ").append(name).append(" {\"kind\":\"").append(p.kind.id).append("\",\"note\":\"").append(note)
+    .append("\",\"terrain\":\"").append(terrain).append("\",\"width\":").append(p.W).append(",\"cells\":").append(p.N)
+    .append(",\"com\":[").append(p.comShip.x).append(',').append(p.comShip.y).append(',').append(p.comShip.z).append("],\"frames\":[");
+  for (int i = 0; i < p.rec.size(); i++) {
+   double[] f = p.rec.get(i);
+   sb.append(i > 0 ? "," : "").append('[');
+   for (int j = 0; j < f.length; j++) sb.append(j > 0 ? "," : "").append(String.format(java.util.Locale.ROOT, "%.3f", f[j]));
+   sb.append(']');
+  }
+  sb.append("]}");
+  System.out.println(sb);
+ }
+
+ public static void main(String[] args) {
+  boolean dumping = args.length > 0 && args[0].equals("dump");
+  WheelKind[] kinds = {WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY};
+  int[] widths = {4, 5};
+  int[] cellsN = {5, 6};
+  double[][] masses = {{8000, 20000}, {30000, 60000}};
+  for (int ki = 0; ki < 2; ki++) {
+   WheelKind kind = kinds[ki];
+   int W = widths[ki], NC = cellsN[ki];
+   double vmax = WheelTuning.driveSpeed(kind, 256);
+   for (double m : masses[ki]) {
+    String t = kind.id + "_" + (Math.round(m / 100) / 10.0) + "t";
+    boolean rep = dumping && m == masses[ki][0];
+    // A 落地静置：接地点离地 0.3 m 释放
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.3);
+     p.measure = true; p.run(1.5);
+     p.liftoffs = 0;
+     double vrest = 0;
+     for (int i = 0; i < 150; i++) p.tick();
+     for (int i = 0; i < 60; i++) { p.tick(); vrest = Math.max(vrest, p.vel.length() + p.omega.length()); }
+     double sag = 0; for (int k = 0; k < 2 * NC; k++) sag += p.last.compression()[k] / (2 * NC) / kind.travel;
+     double hubErr = 0;
+     for (int k = 0; k < 2 * NC; k++) hubErr = Math.max(hubErr, Math.abs(p.anchors[k].y - CarTireMount.staticHubDrop(kind) - (BY + 2.0 / 16.0)));
+     double visOff = 0;
+     for (int k = 0; k < 2 * NC; k++) visOff = Math.max(visOff, Math.abs(TrackPose.of(kind, p.last.compression()[k], 0, true).suspPosY));
+     out("settle_" + t, "sag", sag); out("settle_" + t, "lateLift", p.liftoffs); out("settle_" + t, "restMotion", vrest);
+     out("settle_" + t, "hubErr", hubErr); out("settle_" + t, "clear", p.clearance()); out("settle_" + t, "visOff", visOff);
+     p.common("settle_" + t);
+    }
+    // B 起步到 256 RPM 目标速 + 满刹
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
+     p.run(2.0); p.measure = true;
+     p.rpmL = p.rpmR = -256; p.accel = 4.0;
+     if (rep) p.rec = new ArrayList<>();
+     double t80 = -1, top = 0;
+     for (int i = 0; i < 60 * 10; i++) { p.tick(); top = Math.max(top, p.speed()); if (t80 < 0 && p.speed() >= 0.8 * vmax) t80 = i * DT; }
+     double yawDrift = Math.abs(p.yaw());
+     out("accel_" + t, "t80", t80 < 0 ? 99 : t80); out("accel_" + t, "top", top); out("accel_" + t, "topRel", top / vmax);
+     out("accel_" + t, "yaw", yawDrift);
+     p.common("accel_" + t);
+     p.maxPitchDeg = 0; p.liftoffs = 0; p.satSteps = 0; p.wheelSteps = 0;
+     double v0 = p.speed(); WheelVec start = p.pos;
+     p.rpmL = p.rpmR = 0; p.accel = 0; p.brake = 1;
+     int guard = 0;
+     while (p.speed() > 0.3 && guard++ < 60 * 20) p.tick();
+     p.run(1.0);
+     out("brake_" + t, "dist", p.pos.sub(start).length()); out("brake_" + t, "ideal", v0 * v0 / (2 * WheelTuning.MU * WheelTuning.G));
+     p.common("brake_" + t);
+     if (p.rec != null) dump("drive_" + kind.id, p, "256 RPM 起步 → 满刹", "flat");
+    }
+    // 倒车：正转速 = 后退
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
+     p.run(2.0); p.rpmL = p.rpmR = 64; p.accel = 2.0; p.run(6.0);
+     out("reverse_" + t, "vRel", p.speed() / WheelTuning.driveSpeed(kind, -64));
+    }
+    // C 两侧转速差转弯：8 m/s 直行后右侧降到一半 → 右转
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
+     p.run(1.0); p.vel = new WheelVec(0, 0, -8); p.rpmL = p.rpmR = p.rpmFor(8); p.accel = 2.0; p.run(1.0);
+     p.measure = true; p.rpmR = p.rpmFor(4);
+     if (rep) p.rec = new ArrayList<>();
+     double turned = p.turnFor(6.0);
+     out("diffturn_" + t, "turned", Math.abs(turned)); out("diffturn_" + t, "rightTurn", turned > 0 ? 1 : 0);
+     out("diffturn_" + t, "latG", p.maxLatG); out("diffturn_" + t, "v", p.speed());
+     p.common("diffturn_" + t);
+     if (p.rec != null) dump("diffturn_" + kind.id, p, "8 m/s，右侧转速降到一半 → 右转", "flat");
+    }
+    // C' 原地转向：左侧前进 3 m/s、右侧后退 3 m/s
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
+     p.run(2.0); p.measure = true;
+     WheelVec start = p.pos;
+     p.rpmL = p.rpmFor(3); p.rpmR = p.rpmFor(-3); p.accel = 2.0;
+     if (rep) p.rec = new ArrayList<>();
+     double turned = p.turnFor(5.0);
+     double yawRate = p.omega.y;
+     out("pivot_" + t, "turned", Math.abs(turned)); out("pivot_" + t, "rightTurn", turned > 0 ? 1 : 0);
+     out("pivot_" + t, "drift", new WheelVec(p.pos.x - start.x, 0, p.pos.z - start.z).length());
+     out("pivot_" + t, "kinRatio", Math.abs(yawRate) / (3.0 / ((W - 1 + 2 * kind.anchorSide) / 2.0)));
+     p.common("pivot_" + t);
+     // 松开：两侧转速归零 → 停住
+     p.rpmL = p.rpmR = 0; p.brake = 1; p.run(2.0);
+     out("pivot_" + t, "stopYawRate", Math.abs(p.omega.y));
+     if (p.rec != null) dump("pivot_" + kind.id, p, "左侧前进、右侧后退 → 原地右转", "flat");
+    }
+    // C'' 直线不跑偏：两侧同转速 10 m/s 跑 6 s
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
+     p.run(1.0); p.rpmL = p.rpmR = p.rpmFor(10); p.accel = 4.0; p.measure = true;
+     double turned = p.turnFor(6.0);
+     out("straight_" + t, "yaw", Math.abs(turned)); out("straight_" + t, "lateral", Math.abs(p.pos.x));
+    }
+    // D 8 m/s 过 0.25 m 坎（6 m 长）
+    {
+     Terrain bump = (x, z) -> (z < -30 && z > -36) ? 63.25 : 63.0;
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, bump, 0.0);
+     p.run(1.0); p.vel = new WheelVec(0, 0, -8); p.measure = true;
+     p.rpmL = p.rpmR = p.rpmFor(8); p.accel = 2.0;
+     p.run(6.0);
+     out("bump_" + t, "vEnd", p.speed());
+     p.common("bump_" + t);
+    }
+    // D' 1 格台阶（台阶辅助），3 m/s
+    {
+     Terrain stepT = (x, z) -> z < -12 ? 64.0 : 63.0;
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, stepT, 0.0);
+     p.run(1.0); p.vel = new WheelVec(0, 0, -3); p.measure = true;
+     p.rpmL = p.rpmR = p.rpmFor(3); p.accel = 4.0;
+     if (rep) p.rec = new ArrayList<>();
+     double minV = 99;
+     for (int i = 0; i < 60 * 9; i++) { p.tick(); if (-p.pos.z > 8 && -p.pos.z < 18) minV = Math.min(minV, p.speed()); }
+     out("step1_" + t, "up", -p.pos.z > 20 && p.clearance() > 0 && p.pos.y > 64.0 ? 1 : 0); out("step1_" + t, "minV", minV);
+     p.common("step1_" + t);
+     if (p.rec != null) dump("step_" + kind.id, p, "3 m/s 上 1 格台阶（台阶辅助）", "step");
+    }
+    // E 楼梯坡（每 1 m 升 0.5 m ≈ 26.6°），3 m/s 起爬
+    {
+     Terrain stairs = (x, z) -> { double d = -z - 8; if (d < 0) return 63.0; if (d >= 10) return 68.0; return 63.0 + 0.5 * Math.floor(d + 1); };
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, stairs, 0.0);
+     p.run(1.0); p.vel = new WheelVec(0, 0, -3); p.measure = true;
+     p.rpmL = p.rpmR = p.rpmFor(4); p.accel = 6.0;
+     double minV = 99; boolean crest = false;
+     for (int i = 0; i < 60 * 16; i++) { p.tick(); double d = -p.pos.z - 8 - NC / 2.0; if (d > 1 && d < 9) minV = Math.min(minV, p.speed()); if (d > 12) { crest = true; break; } }
+     out("climb_" + t, "crest", crest ? 1 : 0); out("climb_" + t, "minV", minV);
+     p.common("climb_" + t);
+    }
+    // E' 驻坡：停在楼梯坡中段，红石满刹 5 s
+    {
+     Terrain stairs = (x, z) -> 63.0 + 0.5 * Math.floor(-z + 1);
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, stairs, 2.0);
+     double a = Math.atan(0.5);
+     p.qx = Math.sin(a / 2); p.qw = Math.cos(a / 2);
+     p.brake = 1;
+     p.run(4.0);
+     WheelVec start = p.pos; p.measure = true;
+     for (int i = 0; i < 300; i++) p.tick();
+     out("hold_" + t, "drift", p.pos.sub(start).length());
+    }
+    // F 跌落 1 m
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 1.0);
+     p.measure = true;
+     double restY = p.pos.y - 1.0;
+     boolean touched = false; double rebound = 0;
+     for (int i = 0; i < 60 * 5; i++) {
+      p.tick();
+      if (!touched && p.last.contacts() > 0) touched = true;
+      if (touched && p.vel.y > 0) rebound = Math.max(rebound, p.pos.y - restY);
+     }
+     out("drop_" + t, "rebound", rebound);
+     p.common("drop_" + t);
+    }
+    // H 平地停车抖动
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
+     p.run(4.0);
+     double sum = 0; for (int i = 0; i < 300; i++) { p.tick(); sum += p.vel.dot(p.vel) + p.omega.dot(p.omega); }
+     out("jitter_" + t, "rms", Math.sqrt(sum / 300));
+    }
+   }
+   // 直驱：256 RPM 目标地速 = 2π × 主动轮半径 / 60 × 256；0 RPM 不驱动
+   out("direct_" + kind.id, "v256", WheelTuning.driveSpeed(kind, 256) / (2 * Math.PI * kind.driveRadius / 60 * 256));
+   out("direct_" + kind.id, "zeroFree", Double.isNaN(WheelTuning.driveSpeed(kind, 0)) ? 1 : 0);
+   // 挂点：静载轮心在方块底上 2 px；横向 = 履带中线
+   out("mount_" + kind.id, "hubLow", Math.abs(kind.anchorY - CarTireMount.staticHubDrop(kind) - 2.0 / 16.0));
+   WheelVec a = CarTireMount.anchor(10, 64, 20, new WheelVec(1, 0, 0), kind);
+   out("mount_" + kind.id, "sideErr", Math.abs(a.x - 10.5 - kind.anchorSide) + Math.abs(a.z - 20.5));
+   // 应力：按主动轮半径
+   out("stress_" + kind.id, "perR", WheelTuning.stressImpact(2500, 2.0, kind.driveRadius) / kind.driveRadius);
+   // 种类：不转向、可刹、不收、不按前轴转、不是起落架 / 轮胎；侧向抓地 0.6
+   out("kind_" + kind.id, "flags", (!kind.steerable && kind.brakeable && !kind.retractable && !kind.frontSteer() && !kind.isGear()
+     && !kind.isTire() && kind.isTrack()) ? 1 : 0);
+   out("kind_" + kind.id, "latGrip", kind.latGrip);
+   // 画面姿态：静载居中、压到底夹在 0.75 行程、伸到底 = −静载压缩
+   TrackPose s0 = TrackPose.of(kind, kind.sag * kind.travel, 0, true);
+   TrackPose s1 = TrackPose.of(kind, kind.travel, 0, true);
+   TrackPose s2 = TrackPose.of(kind, 0, 0, true);
+   out("pose_" + kind.id, "static", Math.abs(s0.suspPosY));
+   out("pose_" + kind.id, "clampTop", Math.abs(s1.suspPosY - (0.75 - kind.sag) * kind.travel * 16));
+   out("pose_" + kind.id, "droop", Math.abs(s2.suspPosY + kind.sag * kind.travel * 16));
+  }
+  // 其他种类 latGrip = 1、driveRadius = radius（求解器原式不变）
+  {
+   double worst = 0;
+   for (WheelKind k : WheelKind.values()) if (!k.isTrack()) worst = Math.max(worst, Math.abs(k.latGrip - 1) + Math.abs(k.driveRadius - k.radius));
+   out("others", "unchanged", worst);
+  }
+  // Create 方向一致性：4 个车头 × 左右两侧，接地按目标地速前进时 ① 画面端轮绕世界的角速度 = 传动杆角速度；
+  // ② 下段履带板相对车身向后（速度 = −地速）、上段向前；③ 同转速两侧目标地速相同
+  {
+   int[][] dirs = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};  // 北 东 南 西
+   double[] yawDeg = {0, 270, 180, 90};                // GeoBlockRenderer.rotateBlock：N 0 / E 270 / S 180 / W 90（绕 +Y）
+   double worst = 0, sameShaft = 0, belt = 0;
+   for (WheelKind kind : kinds) {
+    double rpm = 60, s = rpm * 2 * Math.PI / 60;
+    for (int f = 0; f < 4; f++) {
+     WheelVec fwd = new WheelVec(dirs[f][0], 0, dirs[f][1]);
+     int[] cw = dirs[(f + 1) % 4];
+     WheelVec axisPos = new WheelVec(Math.abs(cw[0]), 0, Math.abs(cw[1]));
+     double v = WheelTuning.driveSpeed(kind, rpm * CarTireMount.driveSign(axisPos, fwd));
+     double[] vs = new double[2];
+     for (int side = 0; side < 2; side++) {
+      boolean right = side == 1;
+      vs[side] = v;
+      double dist = v * 1.0;  // 1 s 走的距离（排尾那一格的 spin × R）
+      double rotX = TrackPose.of(kind, 0.1, dist, right).endRotX;
+      int mf = right ? f : (f + 2) % 4;
+      double th = Math.toRadians(yawDeg[mf]);
+      WheelVec modelX = new WheelVec(Math.cos(th), 0, -Math.sin(th));
+      WheelVec modelZ = new WheelVec(Math.sin(th), 0, Math.cos(th));
+      worst = Math.max(worst, modelX.mul(rotX).sub(axisPos.mul(s)).length());
+      // 履带板：小位移 d（< 1/16 m，不回绕）时下段 posZ 沿模型 Z 的世界方向 = −车头 × d
+      double d = 0.01;
+      TrackPose q = TrackPose.of(kind, 0.1, d, right);
+      WheelVec bottom = modelZ.mul(q.linkBottomZ / 16.0), top = modelZ.mul(q.linkTopZ / 16.0);
+      belt = Math.max(belt, bottom.add(fwd.mul(d)).length() + top.sub(fwd.mul(d)).length());
+     }
+     sameShaft = Math.max(sameShaft, Math.abs(vs[0] - vs[1]));
+     double roll = axisPos.cross(WheelVec.UP).dot(fwd) * s * kind.driveRadius;
+     worst = Math.max(worst, Math.abs(roll - v));
+    }
+   }
+   out("create", "visualVsShaft", worst);
+   out("create", "beltDirection", belt);
+   out("create", "sameShaftSides", sameShaft);
+  }
+  System.out.println("DONE");
+ }
+}
+'''
+
+PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
+        "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
+        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "CarTireMount", "TrackPose"]
+
+# (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
+GATES = [
+    ("settle_", "lateLift", "<=", 0, "落地 1.5 s 后无履带格离地（不弹跳）"),
+    ("settle_", "sag", "range", (0.25, 0.45), "静态下沉 25%–45% 行程（自动标定）"),
+    ("settle_", "restMotion", "<=", 0.05, "静置后速度+角速度 <0.05"),
+    ("settle_", "pen", "<=", 0.0, "落地不穿地（车体不碰地）"),
+    ("settle_", "hubErr", "<=", 1e-9, "静载负重轮心在方块底上 2 px（与画面同）"),
+    ("settle_", "visOff", "<=", 0.5, "静置时画面减震离静载位 ≤0.5 px"),
+    ("accel_", "t80", "<=", 10.0, "0→80% 极速 ≤10 s（4 m/s²）"),
+    ("accel_", "topRel", "range", (0.97, 1.03), "极速 = 256 RPM 直驱地速 ±3%"),
+    ("accel_", "liftoffs", "<=", 0, "加速中无履带格离地"),
+    ("accel_", "yaw", "<=", 0.01, "两侧同转速起步不跑偏（偏航 ≤0.01 rad）"),
+    ("brake_", "dist", "ratio_le", ("ideal", 1.30), "刹车距离 ≤ 理想(μg)×1.3"),
+    ("brake_", "pitch", "<=", 6.0, "刹车点头 ≤6°"),
+    ("brake_", "liftoffs", "<=", 0, "刹车无履带格离地"),
+    ("reverse_", "vRel", "range", (0.95, 1.05), "正转速 = 倒车（方向按真实滚动）"),
+    ("diffturn_", "turned", ">=", 1.0, "8 m/s 右侧转速减半，6 s 转过 ≥1 rad（转得动）"),
+    ("diffturn_", "rightTurn", ">=", 1, "右侧慢 → 往右转"),
+    ("diffturn_", "roll", "<=", 8.0, "转弯侧倾 ≤8°"),
+    ("diffturn_", "liftoffs", "<=", 0, "转弯无履带格离地（不翻）"),
+    ("diffturn_", "latG", "<=", 1.0, "侧向加速度峰值 ≤μg"),
+    ("pivot_", "turned", ">=", 3.0, "原地转向 5 s 转过 ≥3 rad"),
+    ("pivot_", "rightTurn", ">=", 1, "左进右退 → 原地右转"),
+    ("pivot_", "drift", "<=", 0.5, "原地转向中心漂移 ≤0.5 m"),
+    ("pivot_", "kinRatio", "range", (0.5, 1.05), "原地转向角速度 = 运动学值的 50%–105%（打滑合理）"),
+    ("pivot_", "liftoffs", "<=", 0, "原地转向无履带格离地"),
+    ("pivot_", "stopYawRate", "<=", 0.02, "松开 + 刹车 2 s 后停止转动"),
+    ("straight_", "yaw", "<=", 0.01, "两侧同转速 10 m/s 跑 6 s 偏航 ≤0.01 rad"),
+    ("straight_", "lateral", "<=", 0.05, "直线横移 ≤5 cm"),
+    ("bump_", "air", "<=", 0.15, "8 m/s 过 0.25 m 坎腾空 ≤0.15 s"),
+    ("bump_", "pen", "<=", 0.05, "过坎车身擦地 ≤5 cm"),
+    ("bump_", "peakG", "<=", 5.0, "过坎峰值加速度 ≤5 g"),
+    ("bump_", "vEnd", ">=", 6.0, "过坎后仍 ≥6 m/s"),
+    ("step1_", "up", ">=", 1, "3 m/s 开上 1 格台阶"),
+    ("step1_", "minV", ">=", 1.0, "上台阶最低速度 ≥1 m/s"),
+    ("step1_", "upVel", "<=", 3.0, "上台阶竖直速度 ≤3 m/s"),
+    ("climb_", "crest", ">=", 1, "26.6° 楼梯坡爬上坡顶"),
+    ("climb_", "minV", ">=", 1.0, "爬坡最低速度 ≥1 m/s"),
+    ("hold_", "drift", "<=", 0.05, "驻坡 5 s 溜车 ≤5 cm"),
+    ("drop_", "rebound", "<=", 0.30, "跌落 1 m 回弹 ≤0.3 m"),
+    ("drop_", "pen", "<=", 0.10, "跌落穿地 ≤10 cm"),
+    ("drop_", "peakG", "<=", 10.5, "跌落峰值 ≤10.5 g（全车封顶 10 g）"),
+    ("jitter_", "rms", "<=", 0.005, "平地停车抖动 RMS ≤0.005"),
+    ("direct_", "v256", "range", (0.999999, 1.000001), "直驱：256 RPM 地速 = 2π × 主动轮半径 / 60 × 256"),
+    ("direct_", "zeroFree", ">=", 1, "0 RPM = 不驱动（自由滚动）"),
+    ("mount_", "hubLow", "<=", 1e-12, "挂点高 − 静载轮心下沉 = 方块底上 2 px"),
+    ("mount_", "sideErr", "<=", 1e-12, "挂点沿外侧偏 anchorSide（履带中线）、前后不偏"),
+    ("stress_", "perR", "range", (19.99, 20.01), "应力 = 质量份额 × 加速度 × 主动轮半径 / 250（2.5 t、2 m/s²：每 m 20 SU/RPM）"),
+    ("kind_", "flags", ">=", 1, "履带：不转向、可刹、不收、不按前轴转向、不算起落架 / 轮胎"),
+    ("kind_", "latGrip", "range", (0.6, 0.6), "履带侧向抓地系数 0.6"),
+    ("pose_", "static", "<=", 1e-12, "静载画面：减震居中"),
+    ("pose_", "clampTop", "<=", 1e-12, "压缩到底：夹在 0.75 行程"),
+    ("pose_", "droop", "<=", 1e-12, "离地：下垂 = 静载压缩"),
+    ("others", "unchanged", "<=", 0.0, "其他种类 latGrip = 1、driveRadius = radius（原式不变）"),
+    ("create", "visualVsShaft", "<=", 1e-9, "4 朝向 × 左右 × 轻重：画面端轮角速度 = Create 传动杆角速度"),
+    ("create", "beltDirection", "<=", 1e-12, "前进时下段履带板相对车身向后、上段向前，速度 = 地速"),
+    ("create", "sameShaftSides", "<=", 1e-12, "同转速时左右两侧目标地速相同（直行）"),
+]
+
+
+def check(metrics):
+    fails, rows = [], []
+    for prefix, key, op, thr, label in GATES:
+        scen = sorted(s for s in metrics if (s == prefix or (prefix.endswith("_") and s.startswith(prefix))))
+        if not scen:
+            fails.append(f"missing {prefix}{key}")
+            continue
+        for s in scen:
+            m = metrics[s]
+            if key not in m:
+                fails.append(f"missing {s}.{key}")
+                continue
+            v = m[key]
+            if op == "<=":
+                ok, shown = v <= thr, f"{v:.4g} ≤ {thr}"
+            elif op == ">=":
+                ok, shown = v >= thr, f"{v:.4g} ≥ {thr}"
+            elif op == "range":
+                ok, shown = thr[0] <= v <= thr[1], f"{v:.4g} ∈ [{thr[0]}, {thr[1]}]"
+            else:
+                ref = m[thr[0]] * thr[1]
+                ok, shown = v <= ref, f"{v:.4g} ≤ {ref:.4g}"
+            rows.append((ok, s, key, shown, label))
+            if not ok:
+                fails.append(f"{s}.{key}: {shown} ({label})")
+    return rows, fails
+
+
+def static_checks(repo):
+    """接线不变量：只在内侧面接轴、转轴垂直车头、沿排传动比 1、红石映射、挂点 / 驱动走 CarTireMount、求解器履带驱动、注册与资源齐全。"""
+    src = repo / "src/main/java/com/yourname/radaraddon"
+    res = repo / "src/main/resources"
+    wheel = src / "vehicle/wheel"
+    blk = (wheel / "TrackBlock.java").read_text(encoding="utf-8")
+    be = (wheel / "TrackBlockEntity.java").read_text(encoding="utf-8")
+    base = (wheel / "WheelBlockEntityBase.java").read_text(encoding="utf-8")
+    solver = (wheel / "WheelVehicleSolver.java").read_text(encoding="utf-8")
+    rend = (src / "client/TrackRenderer.java").read_text(encoding="utf-8")
+    mod = (src / "RadarAddonMod.java").read_text(encoding="utf-8")
+    client = (src / "client/screen/ClientSetup.java").read_text(encoding="utf-8")
+    ids = ("track_light", "track_heavy")
+    checks = [
+        ("shaft only on the inner face", "return face == CarTireBlock.inboard(state);" in blk),
+        ("rotation axis perpendicular to the heading", "state.getValue(FACING).getClockWise().getAxis()" in blk),
+        ("block: FACING + side + front/back, Create kinetic block", "HorizontalDirectionalBlock.FACING" in blk and "CarTireBlock.SIDE" in blk
+            and 'BooleanProperty.create("front")' in blk and 'BooleanProperty.create("back")' in blk and "extends KineticBlock" in blk),
+        ("row neighbours: same block, heading, side, one step along the heading",
+         "a.getBlock() != b.getBlock()" in blk and "b.getValue(CarTireBlock.SIDE) != a.getValue(CarTireBlock.SIDE)" in blk
+         and "BlockPos.ZERO.relative(f)" in blk and "BlockPos.ZERO.relative(f.getOpposite())" in blk),
+        ("front/back kept by updateShape", "public BlockState updateShape" in blk and "setValue(FRONT, rowNeighbours" in blk
+            and "setValue(BACK, rowNeighbours" in blk),
+        ("mirror swaps side", "CarTireBlock.SIDE).opposite()" in blk.split("public BlockState mirror", 1)[1]),
+        ("Create: row propagation adds front/back + ratio 1", "public List<BlockPos> addPropagationLocations" in be
+            and "!list.contains(front)) list.add(front)" in be and "!list.contains(back)) list.add(back)" in be
+            and "if (TrackBlock.rowNeighbours(stateFrom, stateTo, diff)) return 1.0f;" in be and "isCustomConnection" in be),
+        ("BE anchors / drive sign via CarTireMount", "CarTireMount.anchor(" in be and "CarTireMount.driveSign(" in be),
+        ("BE redstone: top or inner face brakes, never steers / retracts",
+         "Math.max(signal(Direction.UP), signal(CarTireBlock.inboard(getBlockState())))" in be and "bus.post(key, gameTime, 0, brake, 0, 0)" in be),
+        ("stress uses the drive (sprocket) radius", "kind().driveRadius" in base),
+        ("solver: tracks drive by traction, net force capped by accel", "s.kind().isTrack()" in solver and "trackDrive(" in solver
+            and "Math.copySign(cap, sum)" in solver),
+        ("solver: lateral friction ellipse only when latGrip != 1", "latGrip == 1.0 || !(grip > 0) ? Math.hypot(lon, lat)" in solver),
+        ("renderer: scaled Create SHAFT_HALF toward the inner face", "AllPartialModels.SHAFT_HALF" in rend and "TrackPose.shaftScale" in rend
+            and "renderRotatingBuffer" in rend),
+        ("renderer drives bones from TrackPose", all(b in rend for b in ('"susp"', '"road"', '"endw"', '"link_b"', '"link_t"', "TrackPose.linkZ",
+                                                                         "TrackPose.linkVisible", "TrackPose.endZ"))),
+        ("row phase from the row's back cell", "s.getValue(TrackBlock.BACK)" in be and "renderSpin(partial) * lead.kind().radius" in be),
+        ("registry: 2 blocks + 2 items + BE track", all(mod.count(f'"{i}"') == 2 for i in ids) and mod.count('"track"') == 1),
+        ("client renderer registered", "TrackRenderer::new" in client),
+        ("pure classes import no MC/VS/Create", all("import net.minecraft" not in (wheel / f"{n}.java").read_text(encoding="utf-8")
+                                                    and "org.valkyrienskies" not in (wheel / f"{n}.java").read_text(encoding="utf-8")
+                                                    and "simibubi" not in (wheel / f"{n}.java").read_text(encoding="utf-8") for n in PURE)),
+        ("resources: blockstate / item model / loot / geo / plate per size", all(
+            (res / f"assets/radaraddon/blockstates/{i}.json").is_file() and (res / f"assets/radaraddon/models/item/{i}.json").is_file()
+            and (res / f"data/radaraddon/loot_tables/blocks/{i}.json").is_file() and (res / f"assets/radaraddon/geo/{i}.geo.json").is_file()
+            and (res / f"assets/radaraddon/models/block/{i}_plate.json").is_file() for i in ids)),
+        ("shared texture + animation", (res / "assets/radaraddon/textures/block/track.png").is_file()
+            and (res / "assets/radaraddon/animations/track.animation.json").is_file()),
+        ("lang en/zh", all(all(f'"block.radaraddon.{i}"' in (res / f"assets/radaraddon/lang/{l}.json").read_text(encoding="utf-8") for i in ids)
+                           and '"radaraddon.track.goggle.faces"' in (res / f"assets/radaraddon/lang/{l}.json").read_text(encoding="utf-8")
+                           for l in ("en_us", "zh_cn"))),
+    ]
+    return [(ok, "static", name) for name, ok in checks]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--jdk")
+    parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--dump", help="把回放写到这个 JSON（art/track/preview/replays.json）")
+    args = parser.parse_args()
+    jdk = args.jdk or os.environ.get("JAVA_HOME")
+    suffix = ".exe" if os.name == "nt" else ""
+    javac = str(Path(jdk) / "bin" / ("javac" + suffix)) if jdk else shutil.which("javac")
+    if not javac or not Path(javac).is_file():
+        javac = shutil.which("javac")
+    if not javac:
+        parser.error("No javac found; supply --jdk pointing to JDK 17 or newer")
+    java = str(Path(javac).with_name("java" + suffix))
+    repo = Path(__file__).resolve().parents[2]
+    root = repo / "src/main/java/com/yourname/radaraddon/vehicle/wheel"
+    files = [root / f"{n}.java" for n in PURE]
+    with tempfile.TemporaryDirectory(prefix="radar-track-sim-") as folder:
+        harness = Path(folder) / "TrackSimProbe.java"
+        harness.write_text(SOURCE, encoding="utf-8")
+        subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, files), str(harness)], check=True)
+        cmd = [java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackSimProbe"] + (["dump"] if args.dump else [])
+        out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+        compiled = Path(folder) / "com/yourname/radaraddon/vehicle/wheel"
+        nested = [c.name for c in compiled.glob("*$*.class") if not c.name.startswith("TrackSimProbe")]
+    metrics, replays = {}, {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 4 and parts[0] == "M":
+            metrics.setdefault(parts[1], {})[parts[2]] = float(parts[3])
+        elif line.startswith("R "):
+            name, body = line[2:].split(" ", 1)
+            replays[name] = json.loads(body)
+    if "DONE" not in out:
+        print(out)
+        print("FAILED: harness did not finish")
+        sys.exit(1)
+    rows, fails = check(metrics)
+    rows.append((not nested, "static", "wiring", "", "生产车轮类无嵌套类（顶层类约束） " + " ".join(nested)))
+    if nested:
+        fails.append("static: nested classes " + " ".join(nested))
+    for ok, scen, name in static_checks(repo):
+        rows.append((ok, scen, "wiring", "", name))
+        if not ok:
+            fails.append(f"static: {name}")
+    for ok, s, key, shown, label in rows:
+        if args.verbose or not ok:
+            print(("OK   " if ok else "FAIL ") + f"{s:24s} {key:12s} {shown:30s} {label}")
+    if args.verbose:
+        print("--- raw ---")
+        for s in sorted(metrics):
+            print(s, " ".join(f"{k}={v:.4g}" for k, v in sorted(metrics[s].items())))
+    if args.dump:
+        Path(args.dump).write_text(json.dumps(replays, separators=(",", ":")) + "\n", encoding="utf-8")
+        print(f"dumped {len(replays)} replays → {args.dump}")
+    if fails:
+        print(f"FAILED {len(fails)} / {len(rows)}")
+        sys.exit(1)
+    print(f"ALL PASSED ({len(rows)} gates)")
+
+
+if __name__ == "__main__":
+    main()
