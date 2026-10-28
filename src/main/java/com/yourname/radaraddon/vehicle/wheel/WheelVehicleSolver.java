@@ -131,12 +131,14 @@ public final class WheelVehicleSolver {
 			WheelVec root = b.toWorld(s.anchorShip()).addScaled(strut, s.cmd().extension());
 			WheelBodyState dk = deckOf[i];
 			WheelContact c;
+			// TR-3 履带格的接地外形沿船体车头摆（带俯仰）；圆轮不用
+			WheelVec bodyFwd = b.rot().apply(s.forwardShip());
 			if (dk == null) {
-				c = s.ground().contact(root, strut, travelEff[i], s.radius());
+				c = s.ground().contact(root, strut, bodyFwd, travelEff[i], s.radius());
 			} else {
 				// 甲板船：条带在其船坞坐标 → 挂点/支柱转到甲板本地求接地，再把接地点与法线转回世界
 				WheelContact cl = s.ground().contact(dk.toShip(root), dk.dirToShip(strut).normalize(WheelVec.UP.mul(-1)),
-						travelEff[i], s.radius());
+						dk.dirToShip(bodyFwd), travelEff[i], s.radius());
 				c = cl.hit() ? new WheelContact(true, cl.hubDistance(), dk.dirToWorld(cl.normal()).normalize(up), dk.toWorld(cl.point()))
 						: cl;
 			}
@@ -367,7 +369,7 @@ public final class WheelVehicleSolver {
 			double[] steer, WheelVec[] groundVel, WheelVec fwdLocal, WheelVec rightLocal, WheelVec fwdW, double mass, double drivenLoad) {
 		int n = specs.length;
 		double[] out = null;
-		double sum = 0, cap = 0, load = 0;
+		double sum = 0, cap = 0, load = 0, push = 0, climbLoad = 0;
 		for (int i = 0; i < n; i++) {
 			WheelSpec s = specs[i];
 			if (!on[i] || !s.kind().isTrack() || !driveActive(s) || !(drivenLoad > 0)) continue;
@@ -385,6 +387,18 @@ public final class WheelVehicleSolver {
 			sum += out[i];
 			cap += mass * s.cmd().driveAccel() * spring[i] / drivenLoad;
 			load += spring[i];
+			double up = contact[i].normal().dot(WheelVec.UP);
+			if (up >= WheelTuning.TRACK_CLIMB_NORMAL_UP) {
+				push -= spring[i] * contact[i].normal().dot(fwdW);
+				climbLoad += spring[i];
+			}
+		}
+		// TR-3 爬坡：玩家设的加速度是"平地加速多快"；坡道 / 台阶虚拟斜坡上，重力沿车头的分量与地面法向力往后推的分量另外补上
+		// （原来全按设定加速度封顶：默认 2 m/s² 爬不上 1 格台阶的 31° 虚拟坡，要 5.2 m/s² 才停得住），仍受每格 μ × 载荷封顶。
+		// 顶着墙面（接地法线离竖直 > 60°）不补：越障高度仍由端轮高度定（TR-2），不靠蛮力把车顶上墙
+		if (out != null && load > 0) {
+			double grade = (mass * WheelTuning.G * WheelVec.UP.dot(fwdW)) * climbLoad / drivenLoad + push;
+			cap += Math.max(0.0, Math.signum(sum) * grade);
 		}
 		if (out != null && Math.abs(sum) > cap && load > 0) {
 			double excess = sum - Math.copySign(cap, sum);

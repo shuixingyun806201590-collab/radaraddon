@@ -46,7 +46,7 @@ def sat_depth(a, b):
 
 def comp_patterns(kind, n, seed):
     k = G.KINDS[kind]
-    top, sc = 0.75 * k["travel"], G.static_comp(kind)
+    top, sc = k["travel"], G.static_comp(kind)   # TR-3：画面减震到整个物理行程（susp_px 在挡泥板处截住）
     rnd = random.Random(seed)
     return [("static", [sc] * n), ("bump", [top] * n), ("droop", [0.0] * n),
             ("zigzag", [top if i % 2 else 0.0 for i in range(n)]),
@@ -75,7 +75,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone):
         front, back = i > 0, i < n - 1
         ctype = G.cell_type(front, back)
         off = offs_f if ctype == G.FRONT_END else offs_r if ctype == G.REAR_END else (0, 0)
-        p = G.pose(kind, comps[i], d, right, front, back, off)
+        p = G.pose(kind, comps[i], d, right, front, back, off, skirt)
         shift = (0.0, 0.0, mz * -16.0 * (n - 1 - i))
         tag = f"c{i}"
         statics = G.static_boxes(kind, G.variant_of(ctype, skirt), not right)
@@ -89,7 +89,9 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone):
             for o, c in zip(G.obbs(cubes, frames, shift), cubes):
                 items.append((o, c, tag + bone))
     us = [G.susp_px(kind, c) for c in comps]
-    links = G.loop_links(kind, us, offs_f, offs_r, d)
+    # TR-3 端轮随本格上下（装着挡泥板时顶到挡泥板为止），与渲染器 / 轮子骨骼同一个 end_lift
+    lifts = (G.end_lift(kind, offs_f[0], us[0], skirt), G.end_lift(kind, offs_r[0], us[-1], skirt)) if n > 1 else None
+    links = G.loop_links(kind, us, offs_f, offs_r, d, lifts=lifts)
     cubes = by_bone["link"]
     for k, lk in enumerate(links):
         frames = G.bone_frames(mdl, {"link": G.link_pose(kind, lk, right)})

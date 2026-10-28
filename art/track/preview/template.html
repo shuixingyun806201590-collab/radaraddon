@@ -140,21 +140,28 @@ function suspMax(kind) { return P(kind).susp_max; }
 function susp(kind, comp) { const p = P(kind); return Math.max(-p.static * 16, Math.min(suspMax(kind), (comp - p.static) * 16)); }
 function singleCentre(kind, u) { const p = P(kind); return Math.min(p.y_b0 + u + p.rho_s, C.FENDER_Y - 0.8 - p.belt / 2 - p.rho_s); }
 function endRoad(kind, front, dy, dz) {
-  const p = P(kind), cy = (front ? p.y_i : p.y_s) + dy, lo = C.HUB_Y - p.static * 16, hi = C.HUB_Y + suspMax(kind);
-  const near = Math.min(Math.max(cy, lo), hi), ey = cy - near;
+  const p = P(kind), ey = (front ? p.y_i : p.y_s) + dy - C.HUB_Y;
   return Math.sqrt(dz * dz + ey * ey) >= p.road_r + (front ? p.wheel_ri : p.wheel_rs) + 0.3;
 }
+// TR-3 端轮随本格减震上下（装着挡泥板时顶到挡泥板为止）
+function endLift(kind, dy, u, skirt) { return skirt ? Math.min(u, Math.max(0, P(kind).fender_dy - dy)) : u; }
 function climb(kind, front, dy) {
   const p = P(kind), cy = (front ? p.y_i : p.y_s) + dy;
   return Math.max(1, Math.min(C.CLIMB_MAX, C.CLIMB_GAIN * (cy + p.r - C.HUB_Y) / 16));
 }
-function rowCircles(kind, us, fo, ro) {
-  const p = P(kind), n = us.length;
+function rowCircles(kind, us, fo, ro, lifts) {
+  const p = P(kind), n = us.length, h = C.FLAT_HALF;
   if (n === 1) return [[0, singleCentre(kind, us[0]), p.rho_s]];
   const zc = i => -16 * (n - 1 - i), rf = endRoad(kind, true, fo[0], fo[1]), rb = endRoad(kind, false, ro[0], ro[1]);
-  const out = [[zc(0) - fo[1], p.y_i + fo[0], p.idler_rho], [zc(0) + (rf ? 0 : 8), C.HUB_Y + us[0], p.contact_r]];
-  for (let i = 1; i < n - 1; i++) out.push([zc(i), C.HUB_Y + us[i], p.contact_r]);
-  out.push([zc(n - 1) - (rb ? 0 : 8), C.HUB_Y + us[n - 1], p.contact_r], [zc(n - 1) + ro[1], p.y_s + ro[0], p.rho_s]);
+  const [lf, lr] = lifts || [us[0], us[n - 1]];
+  const out = [[zc(0) - fo[1], p.y_i + fo[0] + lf, p.idler_rho]];
+  for (let i = 0; i < n; i++) {
+    const y = C.HUB_Y + us[i];
+    if (i === 0) { if (rf) out.push([zc(i), y, p.contact_r]); out.push([zc(i) + h, y, p.contact_r]); }
+    else if (i === n - 1) { out.push([zc(i) - h, y, p.contact_r]); if (rb) out.push([zc(i), y, p.contact_r]); }
+    else out.push([zc(i) - h, y, p.contact_r], [zc(i) + h, y, p.contact_r]);
+  }
+  out.push([zc(n - 1) + ro[1], p.y_s + ro[0] + lr, p.rho_s]);
   return out;
 }
 function wrapA(a) { a = a % TWO_PI; return a < 0 ? a + TWO_PI : a; }
@@ -224,18 +231,18 @@ function linkCount(kind, n, fo, ro) {
   if (!(key in countCache)) countCache[key] = Math.max(C.LINK_MIN, Math.floor(loop(rowCircles(kind, new Array(n).fill(0), fo, ro)).len / C.LINK_PITCH + 0.5));
   return countCache[key];
 }
-function loopLinks(kind, us, fo, ro, d) {
-  const n = us.length, lp = loop(rowCircles(kind, us, fo, ro)), count = linkCount(kind, n, fo, ro);
+function loopLinks(kind, us, fo, ro, d, lifts) {
+  const n = us.length, lp = loop(rowCircles(kind, us, fo, ro, lifts)), count = linkCount(kind, n, fo, ro);
   const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [];
   for (let k = 0; k < count; k++) { const q = loopPoint(lp, ref + C.P0 + d * 16 + k * step); out.push([q[0], q[1], Math.atan2(-q[2], q[3])]); }
   return out;
 }
-function pose(kind, comp, d, right, front, back, off) {
+function pose(kind, comp, d, right, front, back, off, skirt) {
   const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16;
-  const [dy, dz] = off, single = type === SINGLE;
+  const [dy, dz] = off, single = type === SINGLE, lift = endLift(kind, dy, u, skirt);
   const road = type === MID || ((type === FRONT_END || type === REAR_END) && endRoad(kind, type === FRONT_END, dy, dz));
-  return { type, u, road: [u, 0, sign * d16 / p.road_r, road], idler: [dy, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
-           sprocket: [single ? singleCentre(kind, u) - p.y_s : dy, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single] };
+  return { type, u, road: [u, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
+           sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single] };
 }
 
 // ---------- 贴图 ----------
@@ -338,12 +345,13 @@ function buildRow(kind, n, right, skirt, shaftFirst) {
     holder.position.z = i; holder.rotation.y = right ? 0 : PI;
     g.add(holder); cells.push(c);
   }
-  return { g, cells, right, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
+  return { g, cells, right, skirt, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
 }
 function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_END ? ro : [0, 0]; }
 function poseRow(row, kind, comps, dist, fo, ro) {
-  row.cells.forEach((c, i) => applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro))));
-  const lk = loopLinks(kind, comps.map(c => susp(kind, c)), fo, ro, dist);
+  row.cells.forEach((c, i) => applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt)));
+  const us = comps.map(c => susp(kind, c)), n = us.length;
+  const lk = loopLinks(kind, us, fo, ro, dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
   while (row.links.length < lk.length) { const L = row.template.clone(); row.leader.root.add(L); row.links.push(L); }
   const mz = row.right ? 1 : -1, base = row.template.userData.base;
   row.links.forEach((L, k) => {

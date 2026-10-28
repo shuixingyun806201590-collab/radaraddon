@@ -174,20 +174,20 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 				WheelVec down = pose != null ? pose.rot().apply(new WheelVec(0, -1, 0)) : new WheelVec(0, -1, 0);
 				WheelVec ownVel = pose != null ? pose.pointVelocity(anchor) : WheelVec.ZERO;
 				DeckSample deck = DeckGroundSampler.sample(level, id, anchor, heading, down, ownVel,
-						kind.radius, kind.travel + ext.now(), now);
+						groundReach(), kind.travel + ext.now(), now);
 				if (deck != null) {
 					ground = deck.ground();
 					deckId = deck.deckId();
 				} else {
 					ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
-							kind.radius, kind.travel + ext.now(), now, stepAssistMax(speedAlong));
+							groundReach(), kind.travel + ext.now(), now, stepAssistMax(speedAlong), kind.isTrack());
 					deckId = 0;
 				}
 				idleTicks = 0;
 			}
 			if (deckId > 0) VsPhysics.wake(ship);  // 甲板在动：飞机不能睡
 		}
-		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground, cmd, System.nanoTime(), deckId));
+		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground == null ? null : withShoe(ground), cmd, System.nanoTime(), deckId));
 		if (kind.hasLaunchBar()) offerCatapult(ind, id, key, anchorShip, forward, cmd, gameTime);
 		refreshStress(ind);
 		syncVisuals(ind, key);
@@ -264,6 +264,16 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return new WheelVec(worldPosition.getX() + 0.5,
 				worldPosition.getY() + kind.anchorY + FlatLandingGearBlock.offsetY(getBlockState()), worldPosition.getZ() + 0.5)
 				.addScaled(forward, kind.anchorFwd);
+	}
+
+	/** TR-3 地形条带沿车头两头至少采多远（m）：默认轮半径；履带格按接地外形（{@link TrackPose#shoeReach}）。 */
+	protected double groundReach() {
+		return kind().radius;
+	}
+
+	/** TR-3 交给物理线程前给地形条带挂上接地外形：默认不挂（圆轮）；履带格挂整格平段 + 端轮（{@link TrackPose#shoe}）。 */
+	protected WheelGround withShoe(WheelGround g) {
+		return g;
 	}
 
 	/** 台阶辅助高度（格）：默认 {@link WheelTuning#STEP_ASSIST_MAX}；TR-2 履带按端轮抬高覆盖（{@code speedAlong} 正 = 前进）。 */
