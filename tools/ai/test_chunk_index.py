@@ -306,7 +306,7 @@ public class Probe {
  } }
 """
 
-PROD = ["world/ChunkIndexHost.java", "world/ChunkHolderIndex.java", "world/ChunkScanCaller.java", "world/ChunkDropFast.java",
+PROD = ["world/ChunkIndexHost.java", "world/ChunkHolderIndex.java", "world/DenseLongSet.java", "world/ChunkScanCaller.java", "world/ChunkDropFast.java",
         "vs2/LoadedChunkScan.java", "destruction/CbcDamageUnloaded.java", "wreck/AiWreckSite.java",
         "mixin/perf/MixinChunkMapDistanceDrop.java", "mixin/perf/MixinChunkMapHolderIndex.java", "mixin/perf/MixinChunkHolderIndex.java",
         "mixin/cbc/MixinPartialBlockDamageUnloaded.java"]

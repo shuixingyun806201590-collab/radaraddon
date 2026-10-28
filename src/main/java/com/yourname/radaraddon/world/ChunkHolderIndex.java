@@ -37,8 +37,9 @@ public final class ChunkHolderIndex {
     private static volatile boolean enabled = !"false".equalsIgnoreCase(System.getProperty("radaraddon.chunkIndex"));
     private static volatile boolean announced;
 
-    private final LongOpenHashSet full = new LongOpenHashSet();
-    private final LongOpenHashSet ticking = new LongOpenHashSet();
+    /** Packed arrays (PERF-2): walked twice a tick, so iteration must not scan a hash table. */
+    private final DenseLongSet full = new DenseLongSet();
+    private final DenseLongSet ticking = new DenseLongSet();
     /** Indexed positions absent from visibleChunkMap at the last check; forgotten if still absent at the next one. */
     private final LongOpenHashSet absent = new LongOpenHashSet();
     /** An updateFutures has reached this index (the ChunkHolder half of the mixin is in). */
@@ -102,11 +103,11 @@ public final class ChunkHolderIndex {
     }
 
     private Iterable<ChunkHolder> holders(Long2ObjectMap<?> visible, boolean tickingOnly) {
-        LongOpenHashSet set = tickingOnly ? ticking : full;
-        ArrayList<ChunkHolder> out = new ArrayList<>(set.size());
-        LongIterator it = set.iterator();
-        while (it.hasNext()) {
-            Object o = visible.get(it.nextLong());
+        DenseLongSet set = tickingOnly ? ticking : full;
+        int n = set.size();
+        ArrayList<ChunkHolder> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            Object o = visible.get(set.get(i));
             if (o instanceof ChunkHolder h) out.add(h);
         }
         return Collections.unmodifiableList(out);
@@ -135,9 +136,8 @@ public final class ChunkHolderIndex {
                 ticking.remove(pos);
             }
             absent.clear();
-            it = full.iterator();
-            while (it.hasNext()) {
-                long pos = it.nextLong();
+            for (int i = 0, n = full.size(); i < n; i++) {
+                long pos = full.get(i);
                 if (visible.get(pos) == null) absent.add(pos);
             }
             if (!announced) {

@@ -40,3 +40,17 @@
 ## 6 未做 / 风险
 - 不知道最大的 SavedData 是否是本模组的。若是其他模组（VS、IE、BeyondDimensions…），本卡只能去掉我们那部分；请用户发 `world/data` 文件大小。
 - 服务器设置建议同 CZ-3：清 swap、`ConcGCThreads` 2–3。
+
+## 7 第二批（spark XdITLvbybL、5hSba3Tk3z，10-28；结果不变）
+- **事实：** 7–8 人、7–8 万区块时，TPS 掉到 11–14，服务器 CPU 98% 忙。完整 GC 在约 4 分钟内从 10 次涨到 50 次（每次约 1.7 秒），堆已满。本模组可省的有两项：
+  - `SeenTerrainAtlas.rebuildFreeze` 最高占忙碌时间的 5.2%。`pack(cx, cz)` 作为 Long 的哈希约等于 `cx ^ cz`，哈希桶退化成树链；重建时按排序后的键逐个回查，几乎全耗在 `TreeNode.find` 上。
+  - `ChunkHolderIndex.chunksFor` 占 5.8%，其中遍历 `LongOpenHashSet`（要扫整张表）4.2%。
+- **改动：**
+  - `rebuildFreeze` 在同一遍里取键和高度，用 `SeenTerrainSort`（两数组同步快排）排序，不再回查。键、高度与原来逐位相同。
+  - `ChunkHolderIndex` 的 full/ticking 改为 `DenseLongSet`（连续数组 + 位置表，删除时用末元素补位），按下标遍历。成员相同、顺序不同；调用方本来就不依赖顺序，原来的哈希顺序也是任意的。
+- **验证：**
+  - `tools/ai/test_perf2_iteration.py` 6/0：DenseLongSet 与 HashSet 在 20 万次随机操作下答案一致；排序正确；当前与基线的 `rebuildFreeze` 方法体在 30 个随机地图上输出逐位相同（含冲突键，最多 49152 格）。
+  - `test_chunk_index.py` 41/0（夹具源码表已加入 DenseLongSet）。
+  - Forge javac 编译：改动的 4 个类 0 错误 0 警告。
+  - `test_radar_jam_consistency.py` 在基线上原本就编译失败（替身过期），与本次改动无关。
+- **不改代码的主因（服主）：** 堆满后反复完整 GC 才是 TPS 11–14 的主因，需要加内存，或者先清掉占着 24 GB 的 swap；`ConcGCThreads` 改 2–3；视距 / c2me 不 tick 视距降低；再跑一次 `/spark heapsummary`。
