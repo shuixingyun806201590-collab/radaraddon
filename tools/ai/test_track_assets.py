@@ -1,10 +1,11 @@
-"""TR-1 履带（R1 仿 M1 艾布拉姆斯）：美术资源 / 姿态公式 / 接线一致性检查（不需要 Minecraft）。
+"""TR-1/TR-2 履带：美术资源 / 姿态与环带公式 / 接线一致性检查（不需要 Minecraft）。
 
 - art/track/build.py --check：资源确定性生成、与仓库（含 src/main/resources）逐字节一致、几何 / UV / 贴图校验无误；
-- art/track/animcheck.py：四种格 × 左右 × 压缩 × 履带板相位无穿模、相邻格、下段格界相位、三种姿态无贴图闪烁；
-- 物理尺寸（WheelKind.TRACK_*、CarTireMount）与美术几何（geometry.py）一致；TrackPose.java 与 geometry.pose 逐值一致（含履带板池）；
-- 正向运动学：静载负重轮心 / 接地点 = 物理；诱导轮 / 主动轮抬离地面；轮子外缘线速度 = 履带速度；履带中线 = anchorSide；
-- 方块状态 32 个变体（车头 × 左右 × 前后 → 8 个静态模型）；渲染器用到的骨骼名都存在；GeckoLib 模型资源名对得上；
+- art/track/animcheck.py：整排 1–4 格 × 端轮偏移 × 减震 × 相位：环带包住所有圆、节距、无穿模、轮轴入板、无贴图闪烁；
+- 物理尺寸（WheelKind.TRACK_*、CarTireMount）与美术几何（geometry.py）一致；TrackPose.java 与 geometry.pose 逐值一致（含端轮偏移），
+  TrackLoop.java 与 geometry.loop_links 逐值一致（随机整排：格数、各格减震、两端偏移、行驶距离）；端轮范围 / 预设 / 挡泥板上限 / 越障高度同式；
+- 正向运动学：静载负重轮心 / 接地点 = 物理；默认诱导轮 / 主动轮抬离地面；轮子外缘线速度 = 履带速度；履带中线 = anchorSide；
+- 方块状态 64 个变体（车头 × 左右 × 前后 × 侧裙 → 8 个静态模型 + 拆侧裙 1 个）；渲染器用到的骨骼名都存在；GeckoLib 资源名对得上；
 - 新增 Java 文件无嵌套 / 匿名类、无枚举 switch（顶层类约束）。
 
 Run: python tools/ai/test_track_assets.py [--jdk <JDK directory>]
@@ -45,31 +46,80 @@ def load(name, path):
 POSE_HARNESS = r"""
 package com.yourname.radaraddon.vehicle.wheel;
 public class TrackPoseParity {
-  public static void main(String[] a) {
+  public static void main(String[] a) throws Exception {
     WheelKind[] ks = {WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY};
     for (WheelKind k : ks) {
       System.out.println("K " + k.id + " " + k.radius + " " + k.travel + " " + k.sag + " " + k.anchorY + " " + k.anchorSide + " "
         + k.speedPerRpm + " " + k.driveRadius + " " + k.latGrip + " " + TrackPose.beltPx(k) + " " + TrackPose.roadRadius(k) + " "
         + TrackPose.plateFace(k) + " " + TrackPose.shaftScale(k) + " " + TrackPose.topY(k) + " " + TrackPose.idlerRho(k) + " "
-        + TrackPose.teeth(k) + " " + TrackPose.linkPool(k) + " " + TrackPose.suspMax(k) + " "
+        + TrackPose.teeth(k) + " " + TrackPose.contactR(k) + " " + TrackPose.suspMax(k) + " " + TrackPose.fenderDyMax(k) + " "
+        + TrackPose.bottomY(k) + " " + TrackPose.beltWidth(k) + " "
         + k.steerable + " " + k.brakeable + " " + k.retractable + " " + k.frontSteer() + " " + k.isGear() + " " + k.isTire() + " " + k.isTrack());
-      for (int i = 0; i < TrackPose.linkPool(k); i++) System.out.println("R " + k.id + " " + i + " " + TrackPose.linkRestY(k, i) + " " + TrackPose.linkRestZ(i));
+      StringBuilder pr = new StringBuilder("S " + k.id);
+      for (int[] p : TrackPose.presets(k)) pr.append(" ").append(p[0]).append(" ").append(p[1]);
+      System.out.println(pr);
+      for (int dy = TrackPose.END_DY_MIN - 3; dy <= TrackPose.END_DY_MAX + 3; dy++)
+        for (int dz = TrackPose.END_DZ_MIN - 3; dz <= TrackPose.END_DZ_MAX + 3; dz++)
+          System.out.println("E " + k.id + " " + dy + " " + dz + " " + TrackPose.clampDy(dy) + " " + TrackPose.clampDz(dz) + " "
+            + TrackPose.endRoad(k, true, TrackPose.clampDy(dy), TrackPose.clampDz(dz)) + " " + TrackPose.endRoad(k, false, TrackPose.clampDy(dy), TrackPose.clampDz(dz)) + " "
+            + TrackPose.climbBlocks(k, true, dy) + " " + TrackPose.climbBlocks(k, false, dy));
       for (double c : new double[]{-1, 0, 0.03, 0.105, 0.14, 0.2, 0.3, 0.45})
         for (double d : new double[]{-3.7, -0.13, 0, 0.011, 0.07, 0.2, 0.249, 1.7, 52.3})
           for (int r = 0; r < 2; r++)
-            for (int e = 0; e < 4; e++) {
-              boolean front = (e & 1) != 0, back = (e & 2) != 0;
-              TrackPose p = TrackPose.of(k, c, d, r == 1, front, back);
-              StringBuilder sb = new StringBuilder("P " + k.id + " " + c + " " + d + " " + r + " " + e + " " + p.type + " " + p.roadPosY + " "
-                + p.roadRotX + " " + p.idlerRotX + " " + p.sprocketPosY + " " + p.sprocketRotX + " " + p.links);
-              for (int i = 0; i < p.links; i++) sb.append(" ").append(p.linkPosY[i]).append(" ").append(p.linkPosZ[i]).append(" ").append(p.linkRotX[i]);
-              System.out.println(sb);
-            }
+            for (int e = 0; e < 4; e++)
+              for (int[] off : new int[][]{{0, 0}, {3, 7}, {32, 24}, {-2, 0}}) {
+                boolean front = (e & 1) != 0, back = (e & 2) != 0;
+                TrackPose p = TrackPose.of(k, c, d, r == 1, front, back, off[0], off[1]);
+                System.out.println("P " + k.id + " " + c + " " + d + " " + r + " " + e + " " + off[0] + " " + off[1] + " " + p.type + " " + p.road + " "
+                  + p.roadPosY + " " + p.roadRotX + " " + p.idlerPosY + " " + p.idlerPosZ + " " + p.idlerRotX + " " + p.sprocketPosY + " "
+                  + p.sprocketPosZ + " " + p.sprocketRotX);
+              }
+    }
+    for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]))) {
+      String[] f = line.trim().split(" ");
+      WheelKind k = f[0].equals("track_h") ? WheelKind.TRACK_HEAVY : WheelKind.TRACK_LIGHT;
+      int n = Integer.parseInt(f[1]);
+      double[] us = new double[n];
+      for (int i = 0; i < n; i++) us[i] = Double.parseDouble(f[2 + i]);
+      int dyF = Integer.parseInt(f[2 + n]), dzF = Integer.parseInt(f[3 + n]), dyR = Integer.parseInt(f[4 + n]), dzR = Integer.parseInt(f[5 + n]);
+      double d = Double.parseDouble(f[6 + n]);
+      TrackLoop loop = TrackLoop.of(k, us, dyF, dzF, dyR, dzR);
+      int count = TrackLoop.linkCount(k, n, dyF, dzF, dyR, dzR);
+      double[] ys = new double[count], zs = new double[count], rs = new double[count];
+      loop.links(d, count, ys, zs, rs);
+      StringBuilder sb = new StringBuilder("L " + loop.length + " " + count);
+      for (int i = 0; i < count; i++) sb.append(" ").append(ys[i]).append(" ").append(zs[i]).append(" ").append(rs[i]);
+      System.out.println(sb);
     }
   }
 }
 """
-PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose"]
+PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose", "TrackLoop"]
+
+
+def loop_cases(G):
+    """随机整排：(kind, us, front_off, rear_off, d)；含预设、范围四角、单格、长排。"""
+    import random
+    rnd = random.Random(2028)
+    cases = []
+    for kind in G.KINDS:
+        top = G.susp_max(kind)
+        low = -G.static_comp(kind) * G.PX
+        offs = [tuple(p) for p in G.PRESETS[kind]] + [(G.END_DY[0], G.END_DZ[0]), (G.END_DY[1], G.END_DZ[1]), (G.fender_dy_max(kind), 3)]
+        for n in (1, 2, 3, 4, 5, 8, 17):
+            for of in offs:
+                for orr in (of, offs[0], offs[-2]):
+                    for pattern in range(3):
+                        us = [0.0] * n if pattern == 0 else [rnd.uniform(low, top) for _ in range(n)] if pattern == 1 \
+                            else [top if i % 2 else low for i in range(n)]
+                        d = rnd.choice((0.0, 0.013, 0.37, -2.6, 41.9))
+                        cases.append((kind, us, of, orr, d))
+        for _ in range(60):
+            n = rnd.randint(2, 12)
+            of = (rnd.randint(*G.END_DY), rnd.randint(*G.END_DZ))
+            orr = (rnd.randint(*G.END_DY), rnd.randint(*G.END_DZ))
+            cases.append((kind, [rnd.uniform(low, top) for _ in range(n)], of, orr, rnd.uniform(-5, 5)))
+    return cases
 
 
 def java_parity(G, jdk):
@@ -81,21 +131,25 @@ def java_parity(G, jdk):
         check(False, "javac available for TrackPose parity")
         return
     java = str(Path(javac).with_name("java" + suffix))
+    cases = loop_cases(G)
     with tempfile.TemporaryDirectory(prefix="radar-track-pose-") as folder:
         h = Path(folder) / "TrackPoseParity.java"
         h.write_text(POSE_HARNESS, encoding="utf-8")
+        cfg = Path(folder) / "loops.txt"
+        cfg.write_text("\n".join(f"{G.KINDS[k]['id']} {len(us)} " + " ".join(repr(u) for u in us) + f" {of[0]} {of[1]} {orr[0]} {orr[1]} {d!r}"
+                                 for k, us, of, orr, d in cases) + "\n", encoding="utf-8")
         subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *[str(WHEEL / f"{n}.java") for n in PURE], str(h)], check=True)
-        out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackPoseParity"],
+        out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackPoseParity", str(cfg)],
                              check=True, capture_output=True, text=True).stdout
     by_id = {v["id"]: k for k, v in G.KINDS.items()}
-    worst, n, count_bad, rest_bad = 0.0, 0, 0, 0
+    worst, n, loop_worst, loop_bad, nloops, end_bad = 0.0, 0, 0.0, 0, 0, 0
     for line in out.splitlines():
         f = line.split()
         if f[0] == "K":
             kind = by_id[f[1]]
             k = G.KINDS[kind]
-            (r, tr, sag, ay, side, spr, drv, lat, beltpx, roadr, plate, shs, topy, irho, teeth, pool, smax) = map(float, f[2:19])
-            flags = f[19:]
+            (r, tr, sag, ay, side, spr, drv, lat, beltpx, roadr, plate, shs, topy, irho, teeth, crr, smax, fdy, yb, bw) = map(float, f[2:22])
+            flags = f[22:]
             check(abs(r - k["radius"]) < 1e-12 and abs(tr - k["travel"]) < 1e-12 and abs(sag - k["sag"]) < 1e-12,
                   f"{kind}: WheelKind 接地半径 / 行程 / 下沉比例 = geometry.py")
             check(abs(ay - G.anchor_y(kind)) < 1e-12, f"{kind}: anchorY = 2/16 + 行程 × (1 − 下沉)（静载负重轮心在方块底上 2 px）")
@@ -105,36 +159,56 @@ def java_parity(G, jdk):
             check(abs(lat - k["lat_grip"]) < 1e-12, f"{kind}: 侧向抓地 {lat} = geometry.py")
             check(beltpx == k["belt"] and abs(roadr * 16 - G.road_r(kind)) < 1e-9, f"{kind}: 履带板厚 / 负重轮半径 = geometry.py")
             check(plate == k["plate"] and abs(shs - (k["plate"] - 1 + 8) / 8) < 1e-12, f"{kind}: 安装板外侧面 / 半截轴缩放 = geometry.py")
-            check(topy == k["top_y"] and irho == k["idler_rho"] and teeth == k["teeth"] and pool == G.link_pool(kind)
-                  and abs(smax - G.susp_max(kind)) < 1e-12, f"{kind}: 上段高 / 诱导轮 / 齿数 / 履带板池 / 减震上限 = geometry.py")
+            check(topy == k["top_y"] and irho == k["idler_rho"] and teeth == k["teeth"] and abs(crr - G.contact_r(kind)) < 1e-12
+                  and abs(smax - G.susp_max(kind)) < 1e-12 and fdy == G.fender_dy_max(kind) and abs(yb - G.y_b0(kind)) < 1e-12
+                  and abs(bw * 16 - (k["x1"] - k["x0"])) < 1e-12,
+                  f"{kind}: 上段高 / 诱导轮 / 齿数 / 接地圆 / 减震上限 / 挡泥板上限 {G.fender_dy_max(kind)} px / 下段高 / 履带宽 = geometry.py")
             check(flags == ["false", "true", "false", "false", "false", "false", "true"],
                   f"{kind}: 不转向 / 可刹 / 不收 / 不按前轴转向 / 不是起落架 / 不是轮胎 / 是履带")
-        elif f[0] == "R":
+        elif f[0] == "S":
             kind = by_id[f[1]]
-            ry, rz = G.link_rest(kind, int(f[2]))
-            rest_bad += abs(float(f[3]) - ry) > 1e-12 or abs(float(f[4]) - rz) > 1e-12
+            vals = list(map(int, f[2:]))
+            check([tuple(vals[i:i + 2]) for i in range(0, len(vals), 2)] == [tuple(p) for p in G.PRESETS[kind]], f"{kind}: 预设外形 = geometry.PRESETS")
+        elif f[0] == "E":
+            kind = by_id[f[1]]
+            dy, dz, cdy, cdz = map(int, f[2:6])
+            rf, rb = f[6] == "true", f[7] == "true"
+            cf, cr = float(f[8]), float(f[9])
+            py = G.clamp_end(dy, dz)
+            end_bad += (py != (cdy, cdz) or rf != G.end_road(kind, True, cdy, cdz) or rb != G.end_road(kind, False, cdy, cdz)
+                        or abs(cf - G.climb_blocks(kind, True, dy)) > 1e-12 or abs(cr - G.climb_blocks(kind, False, dy)) > 1e-12)
         elif f[0] == "P":
             kind = by_id[f[1]]
             c, d, r, e = float(f[2]), float(f[3]), f[4] == "1", int(f[5])
+            off = (int(f[6]), int(f[7]))
             front, back = bool(e & 1), bool(e & 2)
-            p = G.pose(kind, c, d, right=r, front=front, back=back)
-            jt = int(f[6])
-            jv = list(map(float, f[7:12]))
-            pv = [p["road"][0], p["road"][2], p["idler"][2], p["sprocket"][0], p["sprocket"][2]]
+            p = G.pose(kind, c, d, right=r, front=front, back=back, off=off)
+            jt, jroad = int(f[8]), f[9] == "true"
+            jv = list(map(float, f[10:18]))
+            pv = [p["road"][0], p["road"][2], p["idler"][0], p["idler"][1], p["idler"][2], p["sprocket"][0], p["sprocket"][1], p["sprocket"][2]]
             worst = max(worst, max(abs(x - y) for x, y in zip(jv, pv)))
-            nl = int(f[12])
-            py_links = [p[f"link{i}"] for i in range(G.link_pool(kind)) if p[f"link{i}"][3]]
-            if jt != p["type"] or nl != len(py_links):
-                count_bad += 1
-            else:
-                vals = list(map(float, f[13:]))
-                for i in range(nl):
-                    y, z, a, _ = py_links[i]
-                    worst = max(worst, abs(vals[3 * i] - y), abs(vals[3 * i + 1] - z), abs(vals[3 * i + 2] - a))
+            if jt != p["type"] or jroad != p["road"][3]:
+                worst = float("inf")
             n += 1
-    check(rest_bad == 0, "TrackPose 履带板静止位 = geometry.link_rest")
-    check(n == 2 * 8 * 9 * 2 * 4 and worst < 1e-9 and count_bad == 0,
-          f"TrackPose.of 与 geometry.pose 逐值一致（{n} 组：格种类 / 轮子 / 每块履带板，最大差 {worst:.1e}，块数不符 {count_bad}）")
+        elif f[0] == "L":
+            kind, us, of, orr, d = cases[nloops]
+            nloops += 1
+            length, count = float(f[1]), int(f[2])
+            lp = G.loop(G.row_circles(kind, us, of, orr))
+            links = G.loop_links(kind, us, of, orr, d)
+            if count != len(links) or abs(length - lp["len"]) > 1e-9:
+                loop_bad += 1
+                continue
+            vals = list(map(float, f[3:]))
+            for i, (y, z, a) in enumerate(links):
+                da = abs(vals[3 * i + 2] - a)
+                da = min(da, abs(da - 2 * math.pi))
+                loop_worst = max(loop_worst, abs(vals[3 * i] - y), abs(vals[3 * i + 1] - z), da)
+    check(end_bad == 0, f"端轮夹范围 / 端格负重轮 / 越障高度：TrackPose 与 geometry 同式（{(G.END_DY[1] - G.END_DY[0] + 7) * (G.END_DZ[1] - G.END_DZ[0] + 7) * 2} 组，不符 {end_bad}）")
+    check(n == 2 * 8 * 9 * 2 * 4 * 4 and worst < 1e-9,
+          f"TrackPose.of 与 geometry.pose 逐值一致（{n} 组：格种类 / 端格负重轮 / 轮子 / 端轮偏移，最大差 {worst:.1e}）")
+    check(nloops == len(cases) and loop_bad == 0 and loop_worst < 1e-7,
+          f"TrackLoop 与 geometry.loop_links 逐值一致（{nloops} 排：环长 / 块数 / 每块履带板 y z 角，最大差 {loop_worst:.1e}，不符 {loop_bad}）")
 
 
 def kinematics(G):
@@ -151,15 +225,26 @@ def kinematics(G):
         for comp in (sc * 0.5, sc + 0.05):
             h = G.world_point(mdl, "road", (cx, G.HUB_Y, 0.0), G.pose(kind, comp, 0.0))
             check(abs(h[1] - (G.anchor_y(kind) * 16 - (k["travel"] - comp) * 16)) < 1e-9, f"{kind}: 压缩 {comp:.3f} m 时画面负重轮心 = 物理轮心")
-        bot = G.world_point(mdl, "link0", (cx, G.y_b0(kind) - b / 2, G.link_rest(kind, 0)[1]), p0)
-        check(abs(bot[1] - (G.HUB_Y - R)) < 1e-9, f"{kind}: 静载下段履带外表面 = 物理接地点（轮心下 {R:g} px）")
-        # 诱导轮 / 主动轮抬离地面（艾布拉姆斯式），上段外表面 + 连接器不碰挡泥板
+        # 静载整排下段履带外表面 = 物理接地点：排中线处那块（相位 0）沿环带放好后，外表面在轮心下 R
+        links = G.loop_links(kind, [0.0] * 3, d=0.0)
+        bottom = [lk for lk in links if abs(lk[2]) < 1e-9 and abs(lk[0] - G.y_b0(kind)) < 1e-9]
+        lk = bottom[0] if bottom else links[0]
+        bot = G.world_point(mdl, "link", (cx, G.y_b0(kind) - b / 2, 0.0), {"link": G.link_pose(kind, lk)})
+        check(bottom and abs(bot[1] - (G.HUB_Y - R)) < 1e-9, f"{kind}: 静载下段履带外表面 = 物理接地点（轮心下 {R:g} px）")
+        # 默认诱导轮 / 主动轮抬离地面（艾布拉姆斯式），上段外表面 + 连接器不碰挡泥板（挡泥板上限 ≥ 0）
         gi = G.idler_y(kind) - k["idler_rho"] - b / 2 - (G.HUB_Y - R)
         gs = G.sprocket_y(kind) - G.sprocket_rho(kind) - b / 2 - (G.HUB_Y - R)
         check(gi >= 1.0 and gs >= 1.0, f"{kind}: 诱导轮抬高 {gi:.2f} px、主动轮抬高 {gs:.2f} px（离地）")
-        check(k["top_y"] + b / 2 + 0.25 < G.FENDER_Y, f"{kind}: 上段履带（含连接器）在挡泥板下")
+        check(G.fender_dy_max(kind) >= 0, f"{kind}: 默认端轮 + 履带（含连接器翘角）在挡泥板下（还能抬 {G.fender_dy_max(kind)} px）")
         check(abs(cx / 16 - G.anchor_side(kind)) < 1e-12 and k["x1"] + G.CONN[2] < G.SKIRT[0] and k["x0"] - G.CONN[2] > k["plate"],
               f"{kind}: 履带中线 = anchorSide；连接器不碰侧裙 / 安装板")
+        # 单独一格：一圈正好齿数块；预设：默认 = 0、马克越障 ≥ 1.8 格、前伸 / 马克端格都画负重轮、马克要拆侧裙
+        check(G.link_count(kind, 1) == k["teeth"], f"{kind}: 单独一格一圈 {k['teeth']} 块（= 主动轮齿数）")
+        pre = G.PRESETS[kind]
+        check(tuple(pre[0]) == (0, 0) and not G.end_road(kind, True, 0, 0) and G.end_road(kind, True, *pre[1]) and G.end_road(kind, True, *pre[2])
+              and pre[1][0] <= G.fender_dy_max(kind) < pre[2][0] and G.climb_blocks(kind, True, pre[2][0]) >= 1.8
+              and G.climb_blocks(kind, True, 0) == 1.0,
+              f"{kind}: 预设 默认 / 前伸 {tuple(pre[1])} / 马克 {tuple(pre[2])}：越障 1 → {G.climb_blocks(kind, True, pre[2][0]):.2f} 格，马克拆侧裙")
         # 多边形：负重轮外接圆 = 负重轮半径（不压进履带板）
         road = [c for c in mdl.cubes if c["part"] == "road"]
         rr = G.road_r(kind)
@@ -168,20 +253,15 @@ def kinematics(G):
         check(all(c["rot"][0] in (0.0, 22.5, -22.5, 45.0, -45.0) for c in mdl.cubes if c["item"]) and not any(c["rot"][1] or c["rot"][2] for c in mdl.cubes),
               f"{kind}: 只绕 X 转；物品模型用到的块只用 0 / ±22.5 / ±45°")
         bones = {bb["name"] for bb in mdl.bones}
-        want = {"root", "road", "idler", "sprocket"} | {f"link{i}" for i in range(G.link_pool(kind))}
-        check(want <= bones, f"{kind}: 骨骼齐全（履带板池 {G.link_pool(kind)}）")
-        # 滚转一致：负重轮 / 诱导轮内圈 / 主动轮节圆线速度 = 履带速度（行驶 1 m）
+        check({"root", "road", "idler", "sprocket", "link"} <= bones, f"{kind}: 骨骼齐全（履带板一块骨骼 link，整排由排尾格重复画）")
+        # 滚转一致：负重轮 / 诱导轮内圈 / 主动轮节圆线速度 = 履带速度（行驶 1 m）；下段履带板相对车身向后走同样距离
         p1 = G.pose(kind, sc, 1.0)
         check(abs(abs(p1["road"][2]) * rr / 16 - 1) < 1e-12 and abs(abs(p1["idler"][2]) * (k["idler_rho"] - b / 2) / 16 - 1) < 1e-12
               and abs(abs(p1["sprocket"][2]) * G.sprocket_rho(kind) / 16 - 1) < 1e-12, f"{kind}: 负重轮 / 诱导轮 / 主动轮外缘线速度 = 履带速度")
-        # 履带板池够用：四种格 × 压缩 41 档 × 相位 64 档
-        most = 0
-        for front, back in ((True, True), (False, True), (True, False), (False, False)):
-            for ci in range(41):
-                u = G.susp_px(kind, 0.75 * k["travel"] * ci / 40)
-                for di in range(64):
-                    most = max(most, len(G.links(kind, G.cell_type(front, back), u, di / 16 / 16)))
-        check(most <= G.link_pool(kind), f"{kind}: 每格最多 {most} 块履带板 ≤ 骨骼池 {G.link_pool(kind)}")
+        a0 = G.loop_links(kind, [0.0] * 4, d=0.0)
+        a1 = G.loop_links(kind, [0.0] * 4, d=0.01)
+        moved = [(z1 - z0) for (y0, z0, r0), (y1, z1, r1) in zip(a0, a1) if abs(r0) < 1e-9 and abs(r1) < 1e-9]
+        check(moved and all(abs(m - 0.16) < 1e-9 for m in moved), f"{kind}: 前进 1 cm 下段履带板相对车身向后（+z）0.16 px")
 
 
 def resources(G):
@@ -191,35 +271,51 @@ def resources(G):
         name = k["block"]
         geo = json.loads((RES / f"assets/radaraddon/geo/{name}.geo.json").read_text(encoding="utf-8"))
         names = {b["name"] for b in geo["minecraft:geometry"][0]["bones"]}
-        used = (set(re.findall(r'bone\(model, "([a-z_]+)"', rend)) - {"link"}) | {f"link{i}" for i in range(G.link_pool(kind))}
-        check(used and used <= names and '"link" + i' in rend, f"{name}: 渲染器用到的骨骼 {sorted(used)[:4]}… 都在 geo 里")
+        used = set(re.findall(r'bone\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend))
+        check(used == {"road", "idler", "sprocket", "link"} and used <= names, f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
         check(f'"geo/{name}.geo.json"' in geo_model, f"{name}: TrackGeoModel 引用这份 geo")
         bs = json.loads((RES / f"assets/radaraddon/blockstates/{name}.json").read_text(encoding="utf-8"))["variants"]
         rot = {"north": 0, "east": 90, "south": 180, "west": 270}
         want_v = {(True, True): "mid", (False, True): "front", (True, False): "rear", (False, False): "single"}
-        ok = len(bs) == 32
+        ok = len(bs) == 64
         for f, base in rot.items():
             for side in ("left", "right"):
                 for fr in (False, True):
                     for bk in (False, True):
-                        v = bs.get(f"back={str(bk).lower()},facing={f},front={str(fr).lower()},side={side}")
-                        want = (base + (180 if side == "left" else 0)) % 360
-                        model = f"radaraddon:block/{name}_{want_v[(fr, bk)]}" + ("_m" if side == "left" else "")
-                        ok = ok and v is not None and v.get("y", 0) == want and v["model"] == model
-        check(ok, f"{name}: 方块状态 32 个变体（车头格 / 车尾格 / 中间 / 单独 × 左右，左侧 = 绕 Y 转 180° + z 镜像模型）")
+                        for sk in (False, True):
+                            v = bs.get(f"back={str(bk).lower()},facing={f},front={str(fr).lower()},side={side},skirt={str(sk).lower()}")
+                            want = (base + (180 if side == "left" else 0)) % 360
+                            model = (f"radaraddon:block/{name}_{want_v[(fr, bk)]}" + ("_m" if side == "left" else "")) if sk \
+                                else f"radaraddon:block/{name}_bare"
+                            ok = ok and v is not None and v.get("y", 0) == want and v["model"] == model
+        check(ok, f"{name}: 方块状态 64 个变体（车头格 / 车尾格 / 中间 / 单独 × 左右 × 侧裙；左侧 = 绕 Y 转 180° + z 镜像模型；拆侧裙 = bare）")
         loot = json.loads((RES / f"data/radaraddon/loot_tables/blocks/{name}.json").read_text(encoding="utf-8"))
         check(loot["pools"][0]["entries"][0]["name"] == f"radaraddon:{name}", f"{name}: 掉落自己")
         item = json.loads((RES / f"assets/radaraddon/models/item/{name}.json").read_text(encoding="utf-8"))
         check(all(-16 <= v <= 32 for e in item["elements"] for v in e["from"] + e["to"]), f"{name}: 物品模型坐标在 −16..32")
         for v in G.BLOCK_VARIANTS:
-            for m in ("", "_m"):
+            for m in (("",) if v == "bare" else ("", "_m")):
                 block = json.loads((RES / f"assets/radaraddon/models/block/{name}_{v}{m}.json").read_text(encoding="utf-8"))
                 check(block["textures"]["track"] == "radaraddon:block/track" and all(e["from"][0] >= -0.06 and e["to"][0] <= 16.06
                       for e in block["elements"]), f"{name}_{v}{m}: 静态模型贴本 mod 贴图、x 不出方块")
                 west = [e for e in block["elements"] if "west" in e["faces"] and e["from"][0] < 0.1]
                 check(len(west) == 1 and abs(west[0]["to"][0] - (k["plate"] + 8)) < 0.06, f"{name}_{v}{m}: 安装板内侧面（轴孔）+ 外侧面在 x {k['plate'] + 8:g}")
                 skirt = [e for e in block["elements"] if e["from"][0] > 13.9]
-                check(skirt, f"{name}_{v}{m}: 有外侧侧裙")
+                check(bool(skirt) == (v != "bare"), f"{name}_{v}{m}: " + ("拆侧裙只剩安装板" if v == "bare" else "有外侧侧裙"))
+        # 车头格斜切：斜边下端接下半截侧裙前沿（z −4, y 3），上端接上半截前下角（z −9, y 8），外侧面用素板
+        bevel = [e for e in G.statics(kind, "front") if e["rot"]]
+        ok = len(bevel) == 1
+        if ok:
+            e = bevel[0]
+            a = math.radians(e["rot"])
+            ends = []
+            for zz in (e["from"][2], e["to"][2]):
+                dz, dy = zz - e["origin"][2], e["from"][1] - e["origin"][1]
+                ends.append((e["origin"][1] + dy * math.cos(a) - dz * math.sin(a), e["origin"][2] + dy * math.sin(a) + dz * math.cos(a)))
+            ends.sort()
+            ok = (abs(ends[0][0] - 3) < 1e-9 and abs(ends[0][1] - G.BEVEL_Z) < 1e-9 and abs(ends[1][0] - 8) < 1e-9
+                  and abs(ends[1][1] + 9) < 1e-9 and e["faces"]["east"] == "skirt_plain")
+        check(ok, f"{name}: 车头斜切板两端正好接上下两块侧裙（无缺口），外侧素板")
     check('"textures/block/track.png"' in geo_model and '"animations/track.animation.json"' in geo_model,
           "TrackGeoModel：共用贴图 / 动画资源名对得上")
     check('"track_h".equals(be.kind().id)' in geo_model, "TrackGeoModel 按 kind id 选重型 geo")
@@ -227,23 +323,45 @@ def resources(G):
     from PIL import Image
     im = Image.open(png).convert("RGBA")
     check(im.size == (G.TEX, G.TEX) and im.getchannel("A").getextrema()[0] == 255, f"贴图 {G.TEX}×{G.TEX}（每模型像素 1 个贴图像素）、全不透明")
+    mk = Image.open(RES / "assets/radaraddon/textures/block/track_mark.png").convert("RGBA")
+    lo, hi = mk.getchannel("A").getextrema()
+    check(mk.size == (32, 16) and lo < 64 and hi > 150, "履带印贴图 32×16（压痕 + 拖痕），半透明")
+    fx = (SRC / "client/TrackEffects.java").read_text(encoding="utf-8")
+    check('"textures/block/track_mark.png"' in fx and "MultiBufferSource.immediate(new BufferBuilder(" in fx and "AFTER_ENTITIES" in fx
+          and "isLiveMinecraftLevel" in fx, "履带印：自有缓冲、AFTER_ENTITIES 画、真实世界才出（FakeLevel 不出）")
 
 
 def wiring():
-    for name in ("TrackBlock", "TrackBlockEntity", "TrackPose"):
+    for name in ("TrackBlock", "TrackBlockEntity", "TrackPose", "TrackLoop", "TrackAdjust", "TrackWrenchEvents"):
         t = (WHEEL / f"{name}.java").read_text(encoding="utf-8")
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", t, flags=re.S)
         top = body.count("class ") + body.count("enum ") + body.count("interface ") + body.count("record ")
         check(top == 1 and "new " + "Object() {" not in body and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body),
               f"{name}: 只有一个顶层类型、无匿名类")
         check(not re.search(r"switch\s*\(\s*\w*(kind|side|TireSide|WheelKind|Direction|facing)", body, re.I), f"{name}: 无枚举 switch")
-    for name in ("TrackRenderer", "TrackGeoModel"):
+    for name in ("TrackRenderer", "TrackGeoModel", "TrackEffects", "TrackMark", "TrackFxState"):
         t = (SRC / f"client/{name}.java").read_text(encoding="utf-8")
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", t, flags=re.S)
         check(body.count("class ") == 1 and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body), f"{name}: 只有一个顶层类、无匿名类")
     solver = (WHEEL / "WheelVehicleSolver.java").read_text(encoding="utf-8")
     body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", solver, flags=re.S)
     check(not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body), "WheelVehicleSolver：无匿名类")
+    be = (WHEEL / "TrackBlockEntity.java").read_text(encoding="utf-8")
+    adj = (WHEEL / "TrackAdjust.java").read_text(encoding="utf-8")
+    ev = (WHEEL / "TrackWrenchEvents.java").read_text(encoding="utf-8")
+    blk = (WHEEL / "TrackBlock.java").read_text(encoding="utf-8")
+    check('tag.putInt("TrackEndDy"' in be and 'tag.putInt("TrackEndDz"' in be and "TrackPose.clampDy(tag.getInt" in be,
+          "端轮偏移：新 NBT 键 TrackEndDy / TrackEndDz，读入夹范围")
+    check("protected double stepAssistMax(double speedAlong)" in be and "TrackPose.climbBlocks(" in be,
+          "越障高度按端轮抬高（前进诱导轮、倒车主动轮）")
+    check("SensorDisplayWrench.held(" in ev and "Action.START" in ev and "level.isClientSide" in ev and "TrackAdjust.apply(" in ev
+          and "setNewSpeed(0.0F)" in ev, "扳手左键：只认 Create 扳手、服务端 START 才调、扳手不挖履带")
+    check("isLiveMinecraftLevel" in adj and "fenderDyMax" in adj and "TrackPose.presets(" in adj, "调整：真实世界才改、挡泥板上限自动拆侧裙、预设外形")
+    check('BooleanProperty.create("skirt")' in blk and "setValue(SKIRT, true)" in blk, "方块状态 skirt（默认装着）")
+    base = (WHEEL / "WheelBlockEntityBase.java").read_text(encoding="utf-8")
+    ground = (WHEEL / "WheelGround.java").read_text(encoding="utf-8")
+    check("stepAssistMax(speedAlong)" in base and "return sample(probe, anchor, heading, speedAlong, radius, travel, stampNanos, WheelTuning.STEP_ASSIST_MAX);" in ground,
+          "台阶辅助高度可按轮子覆盖，默认仍是 STEP_ASSIST_MAX（其他轮子不变）")
     ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     check("!/art/track/" in ignore, ".gitignore 放行 art/track/")
 

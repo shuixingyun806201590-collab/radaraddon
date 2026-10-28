@@ -2,14 +2,14 @@
  "errors": [],
  "models": {
   "light": {
-   "cubes": 105,
-   "bones": 15,
-   "item_cubes": 31
+   "cubes": 65,
+   "bones": 5,
+   "item_cubes": 19
   },
   "heavy": {
-   "cubes": 125,
-   "bones": 18,
-   "item_cubes": 31
+   "cubes": 73,
+   "bones": 5,
+   "item_cubes": 19
   }
  },
  "texture": {
@@ -17,7 +17,7 @@
    64,
    64
   ],
-  "sha256": "7b41fd582d18df3aa3d3f8e91d1844f9a0c357336b816bb3cb9c74e154897bce",
+  "sha256": "bbcb73e01f340cff6872dca530cea6d5ea0a0e344f7c96cf99fe3a807db5768a",
   "transparent_regions": []
  },
  "checks": [
@@ -32,11 +32,21 @@
  "replays": [
   "diffturn_track_h",
   "diffturn_track_l",
+  "ditchD_track_h",
+  "ditchD_track_l",
+  "ditchM_track_h",
+  "ditchM_track_l",
   "drive_track_h",
   "drive_track_l",
+  "gap_track_h",
+  "gap_track_l",
   "pivot_track_h",
   "pivot_track_l",
   "step_track_h",
-  "step_track_l"
+  "step_track_l",
+  "wallD_track_h",
+  "wallD_track_l",
+  "wallM_track_h",
+  "wallM_track_l"
  ]
 }

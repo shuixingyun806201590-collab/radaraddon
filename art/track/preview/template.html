@@ -55,9 +55,9 @@ footer { margin-top: 14px; }
 
 <header>
   <h1>履带试验台</h1>
-  <span class="sub">radaraddon TR-1 R2 · 外形仿 M1 艾布拉姆斯 · 像素风参照“迷彩面包现代战争” · 轻型 / 重型 · Create 传动杆驱动 · 两侧转速差转向</span>
+  <span class="sub">radaraddon TR-2 · 整圈履带 · 扳手调诱导轮 / 主动轮 · 马克菱形构型 · 越障 / 过沟 / 急刹演示 · 履带印与扬尘</span>
   <nav aria-label="视图">
-    <button id="tabModel" aria-pressed="true">模型与动画</button>
+    <button id="tabModel" aria-pressed="true">模型与外形</button>
     <button id="tabReplay" aria-pressed="false">整车仿真回放</button>
   </nav>
 </header>
@@ -83,9 +83,21 @@ footer { margin-top: 14px; }
         <button class="btn" data-side="right" aria-pressed="true">车右侧</button>
         <button class="btn" id="demoBtn" aria-pressed="true">自动演示</button>
       </div>
+      <span class="label">外形（扳手左键点外侧面循环）</span>
+      <div class="row" role="group" aria-label="预设外形">
+        <button class="btn" data-shape="0" aria-pressed="true">默认</button>
+        <button class="btn" data-shape="1" aria-pressed="false">前伸</button>
+        <button class="btn" data-shape="2" aria-pressed="false">马克菱形</button>
+        <button class="btn" id="skirtBtn" aria-pressed="true">侧裙</button>
+      </div>
+      <div class="field"><label for="dyF">诱导轮 ↑</label><input type="range" id="dyF" step="1"><output id="dyFOut"></output></div>
+      <div class="field"><label for="dzF">诱导轮 ←</label><input type="range" id="dzF" step="1"><output id="dzFOut"></output></div>
+      <div class="field"><label for="dyR">主动轮 ↑</label><input type="range" id="dyR" step="1"><output id="dyROut"></output></div>
+      <div class="field"><label for="dzR">主动轮 →</label><input type="range" id="dzR" step="1"><output id="dzROut"></output></div>
+      <span class="label">运动</span>
       <div class="field"><label for="rpm">传动杆</label><input type="range" id="rpm" min="-128" max="128" step="4" value="-32"><output id="rpmOut"></output></div>
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="35"><output id="compOut"></output></div>
-      <p class="note">同朝向、同侧排成一排自动连成一条履带：中间格是双负重轮，<b>车头那一格</b>是抬高的诱导轮，<b>车尾那一格</b>是抬高的带齿主动轮（后驱），两端的履带斜着包上去。外侧装甲侧裙盖住上段履带和负重轮上半。<b>内侧面</b>接 Create 传动杆，转速沿排传给整条履带（图中灰色方轴只接在第一格）。车头 = 蓝色箭头方向。</p>
+      <p class="note">同朝向、同侧排成一排连成<b>一整圈履带</b>，由排尾那一格按各格减震算环带画出来（游戏里同一套公式）。<b>车头格</b>诱导轮、<b>车尾格</b>主动轮的位置可用 Create 扳手<b>左键</b>微调：点顶面上移 1 px、点朝外的端面外移 1 px，潜行反向；端轮挪开后端格也露出负重轮。端轮抬过挡泥板会自动拆侧裙；抬得越高越障越高（1 → 约 1.9 格）。<b>内侧面</b>接 Create 传动杆（图中灰色方轴）。车头 = 蓝色箭头方向。</p>
       <table class="read" id="specs"></table>
     </section>
 
@@ -99,16 +111,17 @@ footer { margin-top: 14px; }
           <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
         </select>
         <select id="cam" aria-label="镜头" style="width:auto">
-          <option value="chase">尾随</option><option value="side">侧面</option><option value="top">俯视</option>
+          <option value="side">侧面</option><option value="chase">尾随</option><option value="top">俯视</option>
         </select>
       </div>
       <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="时间">
       <table class="read" id="readout"></table>
+      <p class="note">地面上的深色条带是履带印（游戏里按地面材质：土 / 草 / 沙 / 雪深，石头淡，水里没有；急刹抱死时是拖痕），黄褐色小点是扬尘，60 Hz 物理回放里按地速与打滑生成，同游戏规则。</p>
     </section>
   </aside>
 </main>
 
-<footer class="note">模型为原创几何与贴图（外形参考 M1 艾布拉姆斯的行走机构；像素风格参照“迷彩面包现代战争”模组的装甲部件，未使用其贴图）。GeckoLib 骨骼由代码按状态驱动，本页用同一套姿态公式（TrackPose）。整车回放是离线 60 Hz 仿真（tools/ai/test_track_sim.py），游戏内表现以实机为准。拖动画面旋转视角，滚轮缩放。</footer>
+<footer class="note">模型为原创几何与贴图（外形参考 M1 艾布拉姆斯 / 一战马克坦克的行走机构；像素风格参照“迷彩面包现代战争”模组的装甲部件，未使用其贴图）。GeckoLib 骨骼由代码按状态驱动，本页用同一套姿态与环带公式（TrackPose / TrackLoop）。整车回放是离线 60 Hz 仿真（tools/ai/test_track_sim.py），游戏内表现以实机为准。拖动画面旋转视角，滚轮缩放。</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -116,64 +129,113 @@ footer { margin-top: 14px; }
 const DATA = /*__DATA__*/null;
 const C = DATA.consts;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const TEX = C.TEX, PI = Math.PI;
+const TEX = C.TEX, PI = Math.PI, TWO_PI = 2 * Math.PI, EPS = 1e-9;
 
-// ---------- 姿态（与 TrackPose.java / geometry.py 同式） ----------
+// ---------- 姿态与环带（与 TrackPose.java / TrackLoop.java / geometry.py 同式） ----------
 const MID = 0, FRONT_END = 1, REAR_END = 2, SINGLE = 3;
 function cellType(front, back) { return front && back ? MID : back ? FRONT_END : front ? REAR_END : SINGLE; }
 const VARIANT = ["mid", "front", "rear", "single"];
 function P(kind) { return DATA.kinds[kind].params; }
-function suspMax(kind) { const p = P(kind); return Math.min((0.75 * p.travel - p.static) * 16, p.top_y - p.belt / 2 - p.road_r - C.HUB_Y - 0.05); }
+function suspMax(kind) { return P(kind).susp_max; }
 function susp(kind, comp) { const p = P(kind); return Math.max(-p.static * 16, Math.min(suspMax(kind), (comp - p.static) * 16)); }
-function singleCentre(kind, u) { const p = P(kind); return Math.min(p.y_b0 + u + p.rho_s, 15 - 0.8 - p.belt / 2 - p.rho_s); }
-function arcPoint(cy, rho, th) { return [cy + rho * Math.sin(th), rho * Math.cos(th), Math.cos(th), -Math.sin(th)]; }
-function angle(ty, tz) { return Math.atan2(-ty, tz); }
-function endPath(kind, front, u) {
-  const p = P(kind), rho = front ? p.idler_rho : p.rho_s, cy = front ? p.y_i : p.y_s;
-  const by = p.y_b0 + u, bz = front ? 8 : -8, dz = bz, dy = by - cy, dist = Math.sqrt(dz * dz + dy * dy);
-  const beta = Math.atan2(dy, dz), gam = Math.acos(rho / dist), tan = Math.sqrt(dist * dist - rho * rho);
-  if (front) { let th = beta - gam; while (th < PI / 2) th += 2 * PI; return { front, yt: p.top_y, cy, rho, th0: PI / 2, th1: th, by, bz, l: [8, rho * (th - PI / 2), tan] }; }
-  let th = beta + gam; while (th > PI / 2) th -= 2 * PI;
-  return { front, yt: p.top_y, cy, rho, th0: th, th1: PI / 2, by, bz, l: [tan, rho * (PI / 2 - th), 8] };
+function singleCentre(kind, u) { const p = P(kind); return Math.min(p.y_b0 + u + p.rho_s, C.FENDER_Y - 0.8 - p.belt / 2 - p.rho_s); }
+function endRoad(kind, front, dy, dz) {
+  const p = P(kind), cy = (front ? p.y_i : p.y_s) + dy, lo = C.HUB_Y - p.static * 16, hi = C.HUB_Y + suspMax(kind);
+  const near = Math.min(Math.max(cy, lo), hi), ey = cy - near;
+  return Math.sqrt(dz * dz + ey * ey) >= p.road_r + (front ? p.wheel_ri : p.wheel_rs) + 0.3;
 }
-function pathPoint(q, s) {
-  const [l1, l2, l3] = q.l;
-  if (q.front) {
-    if (s < l1) return [q.yt, 8 - s, 0, -1];
-    if (s < l1 + l2) return arcPoint(q.cy, q.rho, q.th0 + (s - l1) / q.rho);
-    const a = arcPoint(q.cy, q.rho, q.th1), ty = (q.by - a[0]) / l3, tz = (q.bz - a[1]) / l3, f = s - l1 - l2;
-    return [a[0] + ty * f, a[1] + tz * f, ty, tz];
-  }
-  if (s < l1) { const a = arcPoint(q.cy, q.rho, q.th0), ty = (a[0] - q.by) / l1, tz = (a[1] - q.bz) / l1; return [q.by + ty * s, q.bz + tz * s, ty, tz]; }
-  if (s < l1 + l2) return arcPoint(q.cy, q.rho, q.th0 + (s - l1) / q.rho);
-  return [q.yt, -(s - l1 - l2), 0, -1];
+function climb(kind, front, dy) {
+  const p = P(kind), cy = (front ? p.y_i : p.y_s) + dy;
+  return Math.max(1, Math.min(C.CLIMB_MAX, C.CLIMB_GAIN * (cy + p.r - C.HUB_Y) / 16));
 }
-function links(kind, type, u, d) {
-  const p = P(kind); let ph = (C.P0 + d * 16) % C.LINK_PITCH; if (ph < 0) ph += C.LINK_PITCH;
-  const yb = p.y_b0 + u, out = [];
-  if (type === MID) {
-    for (let i = 0; i < 4; i++) out.push([yb, -8 + ph + 4 * i, 0]);
-    for (let i = 0; i < 4; i++) out.push([p.top_y, 8 - ph - 4 * i, PI]);
-    return out;
-  }
-  if (type === SINGLE) {
-    const cy = singleCentre(kind, u);
-    for (let m = 0; m < p.teeth; m++) { const a = arcPoint(cy, p.rho_s, -PI / 2 + (ph + 4 * m) / p.rho_s); out.push([a[0], a[1], angle(a[2], a[3])]); }
-    return out;
-  }
-  const front = type === FRONT_END, q = endPath(kind, front, u), [l1, l2] = q.l, total = q.l[0] + q.l[1] + q.l[2];
-  for (let s = front ? total - (4 - ph) : ph; front ? s > 0 : s < total; s += front ? -4 : 4) {
-    const a = pathPoint(q, s), top = front ? s < l1 : s >= l1 + l2;
-    if (!(top && Math.abs(a[1]) >= 4)) out.push([a[0], a[1], angle(a[2], a[3])]);
-  }
-  return out.slice(0, p.pool);
+function rowCircles(kind, us, fo, ro) {
+  const p = P(kind), n = us.length;
+  if (n === 1) return [[0, singleCentre(kind, us[0]), p.rho_s]];
+  const zc = i => -16 * (n - 1 - i), rf = endRoad(kind, true, fo[0], fo[1]), rb = endRoad(kind, false, ro[0], ro[1]);
+  const out = [[zc(0) - fo[1], p.y_i + fo[0], p.idler_rho], [zc(0) + (rf ? 0 : 8), C.HUB_Y + us[0], p.contact_r]];
+  for (let i = 1; i < n - 1; i++) out.push([zc(i), C.HUB_Y + us[i], p.contact_r]);
+  out.push([zc(n - 1) - (rb ? 0 : 8), C.HUB_Y + us[n - 1], p.contact_r], [zc(n - 1) + ro[1], p.y_s + ro[0], p.rho_s]);
+  return out;
 }
-function pose(kind, comp, d, right, front, back) {
+function wrapA(a) { a = a % TWO_PI; return a < 0 ? a + TWO_PI : a; }
+function tangent(c1, c2) {
+  const dz = c2[0] - c1[0], dy = c2[1] - c1[1], dist = Math.sqrt(dz * dz + dy * dy), dr = c1[2] - c2[2];
+  return dist <= Math.abs(dr) + EPS ? null : Math.atan2(dy, dz) - Math.acos(dr / dist);
+}
+// 逆时针凸包环带：els = [种类, 起点弧长, 长度, a, b, c, d]（弧：圆心 z, y, ρ, 入切法角；直段：起点 z, y, tz, ty）
+function loop(cs) {
+  const n = cs.length;
+  if (n === 1) return { els: [["arc", 0, TWO_PI * cs[0][2], cs[0][0], cs[0][1], cs[0][2], -PI / 2]], len: TWO_PI * cs[0][2] };
+  let start = 0;
+  for (let i = 1; i < n; i++) {
+    const bi = cs[i][1] - cs[i][2], bs = cs[start][1] - cs[start][2];
+    if (bi < bs - EPS || (Math.abs(bi - bs) <= EPS && cs[i][0] < cs[start][0])) start = i;
+  }
+  const seq = []; let cur = start, phi = -PI / 2;
+  for (let it = 0; it <= n; it++) {
+    let best = -1, bt = 0, bl = 0, bphi = 0;
+    for (let j = 0; j < n; j++) {
+      if (j === cur) continue;
+      const t = tangent(cs[cur], cs[j]);
+      if (t === null) continue;
+      let turn = wrapA(t - phi); if (turn > TWO_PI - 1e-7) turn = 0;
+      const ez = cs[j][0] - cs[cur][0], ey = cs[j][1] - cs[cur][1], dl = Math.sqrt(ez * ez + ey * ey);
+      if (best < 0 || turn < bt - EPS || (Math.abs(turn - bt) <= EPS && dl > bl)) { best = j; bt = turn; bl = dl; bphi = t; }
+    }
+    if (best < 0) break;
+    seq.push([cur, bphi]); cur = best; phi = bphi;
+    if (cur === start) break;
+  }
+  const els = []; let s = 0; const m = seq.length;
+  for (let k = 0; k < m; k++) {
+    const [c, po] = seq[k], pin = seq[(k + m - 1) % m][1], [z, y, r] = cs[c];
+    let span = wrapA(po - pin); if (span > TWO_PI - 1e-7) span = 0;
+    els.push(["arc", s, r * span, z, y, r, pin]); s += r * span;
+    const nc = cs[seq[(k + 1) % m][0]], cz = Math.cos(po), sy = Math.sin(po);
+    const z0 = z + r * cz, y0 = y + r * sy, z1 = nc[0] + nc[2] * cz, y1 = nc[1] + nc[2] * sy;
+    const seg = Math.sqrt((z1 - z0) * (z1 - z0) + (y1 - y0) * (y1 - y0));
+    els.push(["seg", s, seg, z0, y0, -sy, cz]); s += seg;
+  }
+  return { els, len: s };
+}
+function loopPoint(lp, s) {
+  s = s % lp.len; if (s < 0) s += lp.len;
+  let e = lp.els[lp.els.length - 1];
+  for (const c of lp.els) if (s < c[1] + c[2]) { e = c; break; }
+  const f = s - e[1];
+  if (e[0] === "arc") { const a = e[6] + f / e[5]; return [e[4] + e[5] * Math.sin(a), e[3] + e[5] * Math.cos(a), Math.cos(a), -Math.sin(a)]; }
+  return [e[4] + e[6] * f, e[3] + e[5] * f, e[6], e[5]];
+}
+function loopRef(lp, zref) {
+  for (const e of lp.els) {
+    if (e[0] === "seg") {
+      const tz = e[5];
+      if (tz > EPS && e[3] - EPS <= zref && zref <= e[3] + tz * e[2] + EPS) return e[1] + Math.max(0, Math.min(e[2], (zref - e[3]) / tz));
+    } else if (e[2] > 0) {
+      const a = -Math.acos(Math.max(-1, Math.min(1, (zref - e[3]) / e[5]))), off = wrapA(a - e[6]);
+      if (off <= e[2] / e[5] + EPS) return e[1] + Math.min(e[2], off * e[5]);
+    }
+  }
+  return 0;
+}
+const countCache = {};
+function linkCount(kind, n, fo, ro) {
+  const key = [kind, n, fo, ro].join();
+  if (!(key in countCache)) countCache[key] = Math.max(C.LINK_MIN, Math.floor(loop(rowCircles(kind, new Array(n).fill(0), fo, ro)).len / C.LINK_PITCH + 0.5));
+  return countCache[key];
+}
+function loopLinks(kind, us, fo, ro, d) {
+  const n = us.length, lp = loop(rowCircles(kind, us, fo, ro)), count = linkCount(kind, n, fo, ro);
+  const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [];
+  for (let k = 0; k < count; k++) { const q = loopPoint(lp, ref + C.P0 + d * 16 + k * step); out.push([q[0], q[1], Math.atan2(-q[2], q[3])]); }
+  return out;
+}
+function pose(kind, comp, d, right, front, back, off) {
   const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16;
-  const lk = links(kind, type, u, d);
-  return { type, u, road: [u, 0, sign * d16 / p.road_r, type === MID], idler: [0, C.REST_Z, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
-           sprocket: [type === SINGLE ? singleCentre(kind, u) - p.y_s : 0, -C.REST_Z, sign * d16 / p.rho_s, type === REAR_END || type === SINGLE],
-           links: p.rest.map((r, i) => i < lk.length ? [lk[i][0] - r[0], mz * lk[i][1] - r[1], mz * lk[i][2], true] : [0, 0, 0, false]) };
+  const [dy, dz] = off, single = type === SINGLE;
+  const road = type === MID || ((type === FRONT_END || type === REAR_END) && endRoad(kind, type === FRONT_END, dy, dz));
+  return { type, u, road: [u, 0, sign * d16 / p.road_r, road], idler: [dy, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
+           sprocket: [single ? singleCentre(kind, u) - p.y_s : dy, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single] };
 }
 
 // ---------- 贴图 ----------
@@ -184,6 +246,8 @@ const MAT = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: TH
 const SHAFT_MAT = new THREE.MeshLambertMaterial({ color: 0x9ea3a0 });
 const SHAFT_DARK = new THREE.MeshLambertMaterial({ color: 0x5f6461 });
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
+const markTex = loader.load(DATA.mark);
+markTex.magFilter = THREE.NearestFilter; markTex.minFilter = THREE.NearestFilter; markTex.wrapS = markTex.wrapT = THREE.RepeatWrapping;
 const FACE_ORDER = ["east", "west", "up", "down", "south", "north"];
 function setFaceUV(a, i, u0, v0, u1, v1) {
   const q = [[u0, 1 - v0], [u1, 1 - v0], [u0, 1 - v1], [u1, 1 - v1]];
@@ -205,7 +269,6 @@ function buildStatics(kind, name, group) {
       const uv = e.uv[f];
       if (!uv) { mats.push(HIDDEN); return; }
       mats.push(MAT);
-      // east 面：three 的 u 沿 −z，与 MC 方块模型同向；其余面按 MC 自动 uv 的方向
       setFaceUV(a, i, uv[0] / TEX, uv[1] / TEX, uv[2] / TEX, uv[3] / TEX);
     });
     a.needsUpdate = true;
@@ -219,7 +282,7 @@ function buildStatics(kind, name, group) {
 }
 
 // ---------- 一格（GeckoLib 规则：bone = T(pos)·T(pivot)·Rx·T(−pivot)） ----------
-function buildCell(kind, front, back, right, withShaft) {
+function buildCell(kind, front, back, right, skirt, withShaft) {
   const k = DATA.kinds[kind], p = k.params;
   const root = new THREE.Group(), bones = {};
   for (const b of k.bones) {
@@ -246,7 +309,8 @@ function buildCell(kind, front, back, right, withShaft) {
       bone.add(m);
     }
   }
-  buildStatics(kind, p.block + "_" + VARIANT[cellType(front, back)] + (right ? "" : "_m"), root);
+  bones.link.visible = false;   // 履带板由排尾格沿环带重复画
+  buildStatics(kind, skirt ? p.block + "_" + VARIANT[cellType(front, back)] + (right ? "" : "_m") : p.block + "_bare", root);
   let shaft = null;
   if (withShaft) {
     const end = p.plate - 1, len = end + 8;
@@ -256,32 +320,41 @@ function buildCell(kind, front, back, right, withShaft) {
     root.add(shaft);
   }
   root.scale.setScalar(1 / 16);
-  return { kind, root, bones, shaft, front, back };
+  return { kind, root, bones, shaft, front, back, type: cellType(front, back) };
 }
 function applyPose(cell, q) {
   const B = cell.bones;
-  for (const n in B) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
+  for (const n of ["road", "idler", "sprocket"]) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
   const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; };
   set("road", q.road); set("idler", q.idler); set("sprocket", q.sprocket);
-  q.links.forEach((v, i) => set("link" + i, v));
 }
-// 一排：第 0 格在车头。右侧模型不转（车头 −Z）；左侧绕 Y 转 180°
-function buildRow(kind, n, right, shaftFirst) {
+// 一排：第 0 格在车头。右侧模型不转（车头 −Z）；左侧绕 Y 转 180°。整圈履带板挂在排尾格（最后一格）的模型空间里
+function buildRow(kind, n, right, skirt, shaftFirst) {
   const g = new THREE.Group(), cells = [];
   for (let i = 0; i < n; i++) {
     const front = i > 0, back = i < n - 1;
-    const c = buildCell(kind, front, back, right, shaftFirst && i === 0);
+    const c = buildCell(kind, front, back, right, skirt, shaftFirst && i === 0);
     const holder = new THREE.Group(); holder.add(c.root);
     holder.position.z = i; holder.rotation.y = right ? 0 : PI;
     g.add(holder); cells.push(c);
   }
-  return { g, cells, right };
+  return { g, cells, right, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
 }
-function poseRow(row, kind, comps, dist) {
-  row.cells.forEach((c, i) => applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back)));
+function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_END ? ro : [0, 0]; }
+function poseRow(row, kind, comps, dist, fo, ro) {
+  row.cells.forEach((c, i) => applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro))));
+  const lk = loopLinks(kind, comps.map(c => susp(kind, c)), fo, ro, dist);
+  while (row.links.length < lk.length) { const L = row.template.clone(); row.leader.root.add(L); row.links.push(L); }
+  const mz = row.right ? 1 : -1, base = row.template.userData.base;
+  row.links.forEach((L, k) => {
+    L.visible = k < lk.length;
+    if (!L.visible) return;
+    L.position.set(base.x, lk[k][0], mz * lk[k][1]); L.rotation.x = mz * lk[k][2];
+  });
+  return lk.length;
 }
 
-// ---------- 场景 ----------
+// ---------- 场景（光照仿 MC 方块明暗：顶 1.0 / 南北 0.8 / 东西 0.6 / 底 0.5，不过曝） ----------
 const view = document.getElementById("view"), hud = document.getElementById("hud");
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -290,18 +363,33 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 3000);
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7072, 0.85));
-const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(4, 9, 6); scene.add(sun);
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+for (const [x, y, z, k] of [[0, 1, 0, 0.5], [0, 0, 1, 0.3], [0, 0, -1, 0.3], [1, 0, 0, 0.1], [-1, 0, 0, 0.1]]) {
+  const l = new THREE.DirectionalLight(0xffffff, k); l.position.set(x, y, z); scene.add(l);
+}
 function themeColors() { scene.background = new THREE.Color(css("--canvas") || "#d7dde0"); }
 themeColors();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColors);
 
 const bench = new THREE.Group(); scene.add(bench);
-const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null };
+const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null,
+            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0 };
+function fitsSkirt() { return Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
+function syncSliders() {
+  for (const [id, v] of [["dyF", B.fo[0]], ["dzF", B.fo[1]], ["dyR", B.ro[0]], ["dzR", B.ro[1]]]) {
+    const el = document.getElementById(id);
+    el.min = id[1] === "y" ? C.END_DY[0] : C.END_DZ[0]; el.max = id[1] === "y" ? C.END_DY[1] : C.END_DZ[1];
+    el.value = v; el.disabled = B.n < 2;
+    document.getElementById(id + "Out").textContent = v + " px";
+  }
+  document.querySelectorAll("[data-shape]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.shape === B.shape));
+  document.getElementById("skirtBtn").setAttribute("aria-pressed", B.skirt);
+}
 function showBench() {
   bench.clear();
   const p = P(B.kind);
-  const row = buildRow(B.kind, B.n, B.right, true);
+  if (!fitsSkirt()) B.skirt = false;
+  const row = buildRow(B.kind, B.n, B.right, B.skirt, true);
   bench.add(row.g);
   const ext = new THREE.Group(); ext.position.set(B.right ? -1 : 1, 0.5, 0);
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.25), SHAFT_MAT));
@@ -312,15 +400,20 @@ function showBench() {
   ground.rotation.x = -PI / 2; ground.position.set(0, gy, B.n / 2); bench.add(ground);
   bench.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(B.right ? 1.3 : -1.3, gy + 0.02, 0.6), 1.4, 0x2f6f9f, 0.3, 0.2));
   B.row = row; B.ground = ground; B.extShaft = ext;
-  camera.position.set(B.right ? 3.4 + 0.45 * B.n : -3.4 - 0.45 * B.n, 1.2, B.n / 2 + 0.8 + 0.35 * B.n);
-  controls.target.set(0, 0.25, (B.n - 1) / 2);
+  const tall = Math.max(B.fo[0], B.ro[0]) / 16;
+  camera.position.set(B.right ? 3.4 + 0.45 * B.n + tall : -3.4 - 0.45 * B.n - tall, 1.2 + tall * 0.6, B.n / 2 + 0.8 + 0.35 * B.n);
+  controls.target.set(0, 0.25 + tall * 0.4, (B.n - 1) / 2);
+  syncSliders();
+}
+function specs() {
+  const p = P(B.kind), n = B.n;
   document.getElementById("specs").innerHTML = [
     ["接地半径 / 主动轮节圆", `${(p.r / 16).toFixed(3)} / ${(p.rho_s / 16).toFixed(3)} m`],
     ["履带宽 / 板厚 / 齿数", `${((p.x1 - p.x0) / 16).toFixed(3)} m / ${p.belt} px / ${p.teeth}`],
-    ["行程 / 静载下沉", `${p.travel.toFixed(2)} / ${(p.sag * p.travel).toFixed(3)} m`],
-    ["侧向抓地", `${p.lat_grip} × μ`],
+    ["整圈块数", `${linkCount(B.kind, n, B.fo, B.ro)}`],
+    ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0]).toFixed(2)} / ${climb(B.kind, false, B.ro[0]).toFixed(2)} 格` : "1.00 格"],
+    ["侧裙", B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
-    ["车身离地（静载）", `${((p.r - C.HUB_Y) / 16).toFixed(3)} m`],
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 }
 function smooth(x, target, dt) { return x + (target - x) * (1 - Math.pow(0.5, dt / 0.06)); }
@@ -343,33 +436,37 @@ function updateBench(dt) {
   const local = B.right ? B.shaftAngle : -B.shaftAngle;
   B.row.cells[0].shaft.rotation.x = local; B.extShaft.rotation.x = B.shaftAngle;
   const comps = B.row.cells.map((_, i) => Math.max(0, B.comp + 0.03 * Math.sin(B.t * 2.3 + i * 1.1)));
-  poseRow(B.row, B.kind, comps, B.dist);
+  const count = poseRow(B.row, B.kind, comps, B.dist, B.fo, B.ro);
   document.getElementById("rpmOut").textContent = rpm + " RPM";
   document.getElementById("compOut").textContent = (B.comp * 100).toFixed(0) + " cm";
-  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${susp(B.kind, B.comp).toFixed(1)}</b> px<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排`;
+  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${susp(B.kind, B.comp).toFixed(1)}</b> px · 整圈 <b>${count}</b> 块<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排`;
 }
 
-// ---------- 整车回放 ----------
+// ---------- 整车回放（含履带印 / 扬尘） ----------
 const world = new THREE.Group();
 const car = new THREE.Group(); world.add(car);
 let rows = [], terrainGroup = null;
-const SCEN = {
-  drive_track_l: ["轻型：起步 → 满刹", "8 t，两侧传动杆 256 RPM（直驱 10.7 m/s），加速度 4 m/s²，到速后红石满刹。"],
-  drive_track_h: ["重型：起步 → 满刹", "30 t，256 RPM（14.9 m/s），4 m/s²，到速后满刹。"],
-  diffturn_track_l: ["轻型：转速差转弯", "8 m/s 直行后右侧转速降到一半：两侧履带速度不同 → 往慢的一侧转（滑移转向）。"],
-  diffturn_track_h: ["重型：转速差转弯", "同上，30 t。"],
-  pivot_track_l: ["轻型：原地转向", "左侧前进 3 m/s、右侧后退 3 m/s → 原地右转；5 s 后松开、刹停。"],
-  pivot_track_h: ["重型：原地转向", "同上，30 t。"],
-  step_track_l: ["轻型：上 1 格台阶", "3 m/s 开上 1 格台阶（台阶辅助把 ≤1 格的台阶变成斜坡）。"],
-  step_track_h: ["重型：上 1 格台阶", "同上。"],
-};
+const SCEN = [
+  ["drive", "起步 → 急刹", "两侧传动杆 256 RPM，加速度 4 m/s²，到速后红石满刹：履带抱死在地上滑（画面停转、拖痕、扬尘），只剩动摩擦，刹车距离 ≈ 理想 × 1.18。"],
+  ["wallD", "1.5 格墙：默认构型", "默认诱导轮位置越障 1 格：开到 1.5 格墙前顶住上不去（车体按方块碰撞，不会被顶飞）。"],
+  ["wallM", "1.5 格墙：马克菱形", "扳手把诱导轮 / 主动轮抬高外移成马克菱形：越障约 1.9 格，直接开上 1.5 格墙。"],
+  ["ditchD", "宽沟：默认构型", "开进 1.5 格深、比车长 3 格的沟：下得去，对面沟壁爬不上。"],
+  ["ditchM", "宽沟：马克菱形", "同一条沟，马克菱形顺坡下沟、再爬上对面沟壁。"],
+  ["gap", "跨 1.5 格宽深沟", "4 m/s 冲过 1.5 格宽、4 格深的沟：车身比沟长，前几格悬空时其余格托住，不栽头。"],
+  ["step", "上 1 格台阶", "3 m/s 开上 1 格台阶（台阶辅助把 ≤ 越障高度的台阶变成斜坡）。"],
+  ["diffturn", "转速差转弯", "8 m/s 直行后右侧转速降到一半：两侧履带速度不同 → 往慢的一侧转（滑移转向）。"],
+  ["pivot", "原地转向", "左侧前进 3 m/s、右侧后退 3 m/s → 原地右转（两侧履带都在打滑空转）；5 s 后松开、刹停。"],
+];
 const KIND_OF = { track_l: "light", track_h: "heavy" };
 const scenSel = document.getElementById("scenario");
-for (const key of Object.keys(SCEN)) if (DATA.replays[key]) scenSel.add(new Option(SCEN[key][0], key));
-const R = { rep: null, frames: null, t: 0, t0: 0, t1: 1, playing: true, rate: 1 };
+for (const [key, title] of SCEN) for (const [id, name] of [["track_l", "轻型"], ["track_h", "重型"]])
+  if (DATA.replays[key + "_" + id]) scenSel.add(new Option(name + "：" + title, key + "_" + id));
+const R = { rep: null, frames: null, t: 0, t0: 0, t1: 1, playing: true, rate: 1, offs: [0, 0], lastI: -1 };
 function buildCar(rep) {
   car.clear(); rows = [];
   const kind = KIND_OF[rep.kind], com = rep.com, W = rep.width, N = rep.cells;
+  R.offs = P(kind).presets[rep.shape || 0];
+  const skirt = R.offs[0] <= P(kind).fender_dy;
   const hull = new THREE.MeshLambertMaterial({ color: 0xb9a57a }), dark = new THREE.MeshLambertMaterial({ color: 0x4a4436 });
   const box = (x0, y0, z0, x1, y1, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
     b.position.set((x0 + x1) / 2 - com[0], (y0 + y1) / 2 - com[1], (z0 + z1) / 2 - com[2]); car.add(b); };
@@ -378,56 +475,157 @@ function buildCar(rep) {
   box(W / 2 - 1.3, 65.9, N / 2 - 1.5, W / 2 + 1.3, 66.8, N / 2 + 1.1, hull);
   box(W / 2 - 0.15, 66.2, N / 2 - 1.5 - 2.8, W / 2 + 0.15, 66.5, N / 2 - 1.5, dark);
   for (const right of [false, true]) {
-    const row = buildRow(kind, N, right, true);
+    const row = buildRow(kind, N, right, skirt, true);
     row.g.position.set((right ? W - 1 : 0) + 0.5 - com[0], 64 - com[1], 0.5 - com[2]);
     car.add(row.g); rows.push(row);
   }
   return kind;
 }
-function buildTerrain(name) {
+function terrainH(name, param, cells, z) {
+  if (name === "step") return z < -12 ? 64 : 63;
+  if (name === "wall") return z < -12 ? 63 + param : 63;
+  if (name === "ditch") return z < -12 && z > -12 - (cells + 3) ? 63 - param : 63;
+  if (name === "gap") return z < -12 && z > -12 - param ? 59 : 63;
+  return 63;
+}
+function buildTerrain(rep) {
   if (terrainGroup) world.remove(terrainGroup);
   const g = new THREE.Group();
   const cv = document.createElement("canvas"); cv.width = 32; cv.height = 32;
-  const x = cv.getContext("2d"); x.fillStyle = "#6f7a5c"; x.fillRect(0, 0, 32, 32); x.fillStyle = "#62704f"; x.fillRect(0, 0, 16, 16); x.fillRect(16, 16, 16, 16);
-  const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(200, 600); tx.magFilter = THREE.NearestFilter;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 1200), new THREE.MeshLambertMaterial({ map: tx }));
-  ground.rotation.x = -PI / 2; ground.position.set(0, 63, -500); g.add(ground);
-  if (name === "step") {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(400, 1, 1180), new THREE.MeshLambertMaterial({ color: 0x8c8f86 }));
-    s.position.set(0, 63.5, -12 - 590); g.add(s);
+  const x = cv.getContext("2d"); x.fillStyle = "#7b6f52"; x.fillRect(0, 0, 32, 32); x.fillStyle = "#71664b"; x.fillRect(0, 0, 16, 16); x.fillRect(16, 16, 16, 16);
+  const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.magFilter = THREE.NearestFilter;
+  const mat = (w, d) => { const t = tx.clone(); t.needsUpdate = true; t.repeat.set(w, d); return new THREE.MeshLambertMaterial({ map: t }); };
+  // 地形沿 z 分段：每段一块顶面在该高度的方块柱（z 从 +200 到 −1000）
+  const cuts = [200];
+  const add = z => cuts.push(z);
+  if (rep.terrain === "step" || rep.terrain === "wall") add(-12);
+  if (rep.terrain === "ditch") { add(-12); add(-12 - (rep.cells + 3)); }
+  if (rep.terrain === "gap") { add(-12); add(-12 - rep.param); }
+  cuts.push(-1000);
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const z0 = cuts[i], z1 = cuts[i + 1], h = terrainH(rep.terrain, rep.param, rep.cells, (z0 + z1) / 2), d = z0 - z1;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(400, h - 50, d), mat(200, d / 2));
+    b.position.set(0, (h + 50) / 2, (z0 + z1) / 2); g.add(b);
   }
   terrainGroup = g; world.add(g);
 }
+// 履带印：每条履带排尾格接地后每走 0.5 m 铺一节（起端两角接上一节末端），60 s 淡出；拖痕 = 贴图右半
+const MARK_CAP = 1200;
+const markGeo = new THREE.BufferGeometry();
+markGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(MARK_CAP * 18), 3));
+markGeo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(MARK_CAP * 12), 2));
+markGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(MARK_CAP * 24), 4));
+const markMesh = new THREE.Mesh(markGeo, new THREE.MeshBasicMaterial({ map: markTex, transparent: true, vertexColors: true, depthWrite: false,
+  polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide }));
+markMesh.frustumCulled = false; world.add(markMesh);
+const marks = []; let trail = [null, null];
+// 扬尘：点精灵池
+const DUST_CAP = 600, dustGeo = new THREE.BufferGeometry(), dust = [];
+dustGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(DUST_CAP * 3), 3));
+dustGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(DUST_CAP * 4), 4));
+const dustCv = document.createElement("canvas"); dustCv.width = dustCv.height = 32;
+{ const g2 = dustCv.getContext("2d"), gr = g2.createRadialGradient(16, 16, 2, 16, 16, 15); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g2.fillStyle = gr; g2.fillRect(0, 0, 32, 32); }
+const dustPts = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.55, map: new THREE.CanvasTexture(dustCv), transparent: true, vertexColors: true, depthWrite: false }));
+dustPts.frustumCulled = false; world.add(dustPts);
+function resetFx() { marks.length = 0; trail = [null, null]; dust.length = 0; }
 function loadScenario(key) {
   R.rep = DATA.replays[key]; R.frames = R.rep.frames; R.t0 = R.frames[0][0]; R.t1 = R.frames[R.frames.length - 1][0]; R.t = R.t0;
-  R.kind = buildCar(R.rep); buildTerrain(R.rep.terrain);
-  document.getElementById("scenarioNote").textContent = SCEN[key][1];
+  R.kind = buildCar(R.rep); buildTerrain(R.rep); resetFx(); R.lastI = -1;
+  const s = SCEN.find(x => key.startsWith(x[0] + "_"));
+  document.getElementById("scenarioNote").textContent = (s ? s[2] : "") + (R.rep.note ? "（" + R.rep.note + "）" : "");
 }
 function frameAt(t) {
   const f = R.frames; let lo = 0, hi = f.length - 1;
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (f[mid][0] <= t) lo = mid; else hi = mid; }
   return lo;
 }
-const qq = new THREE.Quaternion();
+const qq = new THREE.Quaternion(), tmp = new THREE.Vector3();
+function contactWorld(row, r, s, N) {
+  // 排尾格接地点（车身系）：格中心下方 = 方块底 + 2 px − 接地半径 + 减震
+  const p = P(R.kind), i = N - 1, u = susp(R.kind, r[8 + s * N + i]) / 16;
+  tmp.set(row.g.position.x + (row.right ? 1 : -1) * p.x_c / 16, row.g.position.y + (C.HUB_Y - p.r) / 16 + u, row.g.position.z + i);
+  return tmp.applyQuaternion(qq).add(car.position).clone();
+}
+function stepFx(r, prev, dtSim) {
+  const N = R.rep.cells, p = P(R.kind), half = (p.x1 - p.x0) / 32;
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(qq); fwd.y = 0; fwd.normalize();
+  const side = new THREE.Vector3(-fwd.z, 0, fwd.x).multiplyScalar(half);
+  rows.forEach((row, s) => {
+    const c = contactWorld(row, r, s, N), ground = terrainH(R.rep.terrain, R.rep.param, N, c.z);
+    const on = c.y - ground < 0.08;
+    const belt = (r[8 + 2 * N + s] - prev[8 + 2 * N + s]) / Math.max(1e-3, dtSim);
+    const pc = R.lastPos ? R.lastPos[s] : null, speed = pc ? Math.hypot(c.x - pc.x, c.z - pc.z) / Math.max(1e-3, dtSim) : 0;
+    const skid = speed > 1 && Math.abs(belt) < 0.2;
+    if (!on) { trail[s] = null; return; }
+    const y = ground + 0.02, t = trail[s];
+    if (!t) trail[s] = { x: c.x, z: c.z, l: c.clone().sub(side).setY(y), rr: c.clone().add(side).setY(y), v: 0 };
+    else {
+      const d = Math.hypot(c.x - t.x, c.z - t.z);
+      if (d >= 0.5) {
+        const l = c.clone().sub(side).setY(y), rr = c.clone().add(side).setY(y);
+        marks.push({ a: t.l, b: t.rr, c: l, d: rr, v0: t.v, v1: t.v + d / 0.25, skid, born: R.t });
+        if (marks.length > MARK_CAP) marks.shift();
+        trail[s] = { x: c.x, z: c.z, l, rr, v: (t.v + d / 0.25) % 64 };
+      }
+    }
+    const slip = Math.abs(speed - Math.abs(belt));
+    let n = (0.3 * speed + 0.8 * slip) * (skid ? 2 : 1) * dtSim * 20;
+    for (; n > 0; n--) {
+      if (Math.random() > n) break;
+      const lat = (Math.random() * 2 - 1);
+      dust.push({ x: c.x + side.x * lat, y: ground + 0.1, z: c.z + side.z * lat,
+                  vx: -fwd.x * 0.6 * Math.min(speed, 12) / 6 + (Math.random() - 0.5) * 0.4, vy: 0.4 + Math.random() * 0.5,
+                  vz: -fwd.z * 0.6 * Math.min(speed, 12) / 6 + (Math.random() - 0.5) * 0.4, born: R.t });
+      if (dust.length > DUST_CAP) dust.shift();
+    }
+  });
+  R.lastPos = rows.map((row, s) => contactWorld(row, r, s, N));
+}
+function drawFx() {
+  const pos = markGeo.attributes.position.array, uv = markGeo.attributes.uv.array, col = markGeo.attributes.color.array;
+  let k = 0;
+  for (const m of marks) {
+    const age = R.t - m.born; if (age < 0 || age > 60) continue;
+    const a = 0.8 * (1 - age / 60), u0 = m.skid ? 0.5 : 0, u1 = u0 + 0.5;
+    const quad = [[m.a, u0, m.v0], [m.c, u0, m.v1], [m.d, u1, m.v1], [m.a, u0, m.v0], [m.d, u1, m.v1], [m.b, u1, m.v0]];
+    quad.forEach(([pt, u, v], j) => { pos.set([pt.x, pt.y, pt.z], (k * 6 + j) * 3); uv.set([u, v], (k * 6 + j) * 2); col.set([0.28, 0.23, 0.16, a], (k * 6 + j) * 4); });
+    k++;
+  }
+  markGeo.setDrawRange(0, k * 6);
+  for (const n of ["position", "uv", "color"]) markGeo.attributes[n].needsUpdate = true;
+  const dp = dustGeo.attributes.position.array, dc = dustGeo.attributes.color.array;
+  let j = 0;
+  for (const d of dust) {
+    const age = R.t - d.born; if (age < 0 || age > 1.4) continue;
+    dp.set([d.x + d.vx * age, d.y + d.vy * age - 0.25 * age * age, d.z + d.vz * age], j * 3);
+    dc.set([0.62, 0.53, 0.38, 0.55 * (1 - age / 1.4)], j * 4); j++;
+  }
+  dustGeo.setDrawRange(0, j);
+  dustGeo.attributes.position.needsUpdate = true; dustGeo.attributes.color.needsUpdate = true;
+}
 function updateReplay(dt) {
   if (!R.frames) return;
-  if (R.playing) { R.t += dt * R.rate; if (R.t > R.t1) R.t = R.t0; }
+  if (R.playing) { R.t += dt * R.rate; if (R.t > R.t1) { R.t = R.t0; resetFx(); R.lastI = -1; } }
   const i = frameAt(R.t), r = R.frames[i], prev = R.frames[Math.max(0, i - 1)];
+  if (i < R.lastI) { resetFx(); R.lastPos = null; }
   const N = R.rep.cells;
   car.position.set(r[1], r[2], r[3]);
   qq.set(r[4], r[5], r[6], r[7]); car.quaternion.copy(qq);
-  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s]));
+  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs));
   const fdt = Math.max(1e-3, r[0] - prev[0]);
+  if (i !== R.lastI) { stepFx(r, prev, fdt); R.lastI = i; }
+  drawFx();
   const vx = (r[1] - prev[1]) / fdt, vz = (r[3] - prev[3]) / fdt;
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
   const mode = document.getElementById("cam").value;
   const tgt = new THREE.Vector3(r[1], r[2] - 0.3, r[3]);
-  const off = mode === "side" ? new THREE.Vector3(-11, 1.5, 0) : mode === "top" ? new THREE.Vector3(0.01, 16, 0.01)
+  const off = mode === "side" ? new THREE.Vector3(-12, 1.2, 0) : mode === "top" ? new THREE.Vector3(0.01, 16, 0.01)
     : new THREE.Vector3(5, 4.2, 11);
   off.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), mode === "top" ? 0 : yaw));
   camera.position.copy(tgt).add(off); controls.target.copy(tgt);
   document.getElementById("scrub").value = Math.round(1000 * (R.t - R.t0) / (R.t1 - R.t0));
-  hud.innerHTML = `t <b>${(R.t - R.t0).toFixed(1)}</b> s<br>车速 <b>${Math.hypot(vx, vz).toFixed(1)}</b> m/s<br>航向 <b>${(-yaw * 180 / PI).toFixed(0)}</b>°`;
+  const pitch = Math.asin(Math.max(-1, Math.min(1, new THREE.Vector3(0, 0, -1).applyQuaternion(qq).y))) * 180 / PI;
+  hud.innerHTML = `t <b>${(R.t - R.t0).toFixed(1)}</b> s<br>车速 <b>${Math.hypot(vx, vz).toFixed(1)}</b> m/s<br>俯仰 <b>${pitch.toFixed(0)}</b>° · 越障 <b>${(R.rep.climb || 1).toFixed(1)}</b> 格`;
   const tr = P(R.kind).travel;
   const avg = s => (100 * r.slice(8 + s * N, 8 + (s + 1) * N).reduce((a, b) => a + b, 0) / N / tr).toFixed(0);
   const dl = r[8 + 2 * N] - prev[8 + 2 * N], dr = r[9 + 2 * N] - prev[9 + 2 * N];
@@ -446,24 +644,35 @@ function setMode(m) {
   document.getElementById("modelPanel").hidden = m !== "model";
   document.getElementById("replayPanel").hidden = m !== "replay";
   scene.remove(bench); scene.remove(world);
-  if (m === "model") { scene.add(bench); showBench(); controls.enabled = true; }
+  if (m === "model") { scene.add(bench); showBench(); specs(); controls.enabled = true; }
   else { scene.add(world); controls.enabled = false; }
 }
+function rebuild() { showBench(); specs(); }
 document.getElementById("tabModel").onclick = () => setMode("model");
 document.getElementById("tabReplay").onclick = () => setMode("replay");
 document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => {
-  B.kind = b.dataset.kind; document.querySelectorAll("[data-kind]").forEach(x => x.setAttribute("aria-pressed", x === b)); B.comp = 0; showBench(); });
+  B.kind = b.dataset.kind; document.querySelectorAll("[data-kind]").forEach(x => x.setAttribute("aria-pressed", x === b)); B.comp = 0;
+  const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice(); B.skirt = fitsSkirt(); rebuild(); });
 document.querySelectorAll("[data-cells]").forEach(b => b.onclick = () => {
-  B.n = +b.dataset.cells; document.querySelectorAll("[data-cells]").forEach(x => x.setAttribute("aria-pressed", x === b)); showBench(); });
+  B.n = +b.dataset.cells; document.querySelectorAll("[data-cells]").forEach(x => x.setAttribute("aria-pressed", x === b)); rebuild(); });
 document.querySelectorAll("[data-side]").forEach(b => b.onclick = () => {
-  B.right = b.dataset.side === "right"; document.querySelectorAll("[data-side]").forEach(x => x.setAttribute("aria-pressed", x === b)); showBench(); });
+  B.right = b.dataset.side === "right"; document.querySelectorAll("[data-side]").forEach(x => x.setAttribute("aria-pressed", x === b)); rebuild(); });
+document.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => {
+  B.shape = +b.dataset.shape; const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice();
+  B.skirt = B.shape === 0 ? true : fitsSkirt() && B.skirt; rebuild(); });
+document.getElementById("skirtBtn").onclick = () => { if (!B.skirt && !fitsSkirt()) return; B.skirt = !B.skirt; rebuild(); };
+for (const id of ["dyF", "dzF", "dyR", "dzR"]) document.getElementById(id).addEventListener("input", e => {
+  const v = +e.target.value, arr = id[2] === "F" ? B.fo : B.ro; arr[id[1] === "y" ? 0 : 1] = v; B.shape = -1;
+  const skirtBefore = B.skirt; if (!fitsSkirt()) B.skirt = false;
+  if (B.skirt !== skirtBefore) rebuild(); else { syncSliders(); specs(); }
+});
 const demoBtn = document.getElementById("demoBtn");
 demoBtn.onclick = () => { B.demo = !B.demo; demoBtn.setAttribute("aria-pressed", B.demo); };
 for (const id of ["comp", "rpm"]) document.getElementById(id).addEventListener("input", () => { B.demo = false; demoBtn.setAttribute("aria-pressed", false); });
 scenSel.onchange = e => loadScenario(e.target.value);
 document.getElementById("playBtn").onclick = e => { R.playing = !R.playing; e.target.textContent = R.playing ? "暂停" : "播放"; };
 document.getElementById("rate").onchange = e => R.rate = +e.target.value;
-document.getElementById("scrub").oninput = e => { R.t = R.t0 + (R.t1 - R.t0) * e.target.value / 1000; };
+document.getElementById("scrub").oninput = e => { R.t = R.t0 + (R.t1 - R.t0) * e.target.value / 1000; resetFx(); R.lastPos = null; };
 
 function resize() {
   const w = view.clientWidth, h = view.clientHeight;
@@ -471,7 +680,10 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 if (scenSel.options.length) loadScenario(scenSel.value); else document.getElementById("tabReplay").disabled = true;
-setMode(location.hash === "#replay" ? "replay" : "model");
+const hash = location.hash.slice(1);
+if (hash.startsWith("shape")) { B.shape = +hash.slice(5) || 0; const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice(); B.skirt = fitsSkirt(); }
+if (hash.startsWith("replay=")) { scenSel.value = hash.slice(7); loadScenario(scenSel.value); }
+setMode(hash.startsWith("replay") ? "replay" : "model");
 resize();
 let last = performance.now();
 renderer.setAnimationLoop(now => {

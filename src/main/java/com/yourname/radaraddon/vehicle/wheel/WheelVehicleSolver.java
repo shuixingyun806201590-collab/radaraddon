@@ -245,9 +245,16 @@ public final class WheelVehicleSolver {
 			// 纵向：刹车优先于驱动；刹车/滚阻都不越零（含重力）；驱动按法向力分配
 			double brake = s.kind().brakeable ? cmd.brake() : 0.0;
 			double drive = 0, brk = 0, rr = 0;
+			boolean slide = false;
 			if (brake > 0) {
 				double stopLong = -me * (vl * ko + gl + (hold ? kp * holdOffset.dot(fP) : 0));
-				brk = WheelTuning.clamp(stopLong, -brake * grip, brake * grip);
+				double cap = brake * grip;
+				// TR-2 急刹：履带满刹且这一步停不住 → 抱死在地上滑，纵向只剩动摩擦（画面履带停转，见下）
+				if (s.kind().isTrack() && brake >= 1.0 && Math.abs(vl) > WheelTuning.TRACK_SLIDE_SPEED && Math.abs(stopLong) > cap) {
+					cap *= WheelTuning.TRACK_KINETIC;
+					slide = true;
+				}
+				brk = WheelTuning.clamp(stopLong, -cap, cap);
 			} else if (trackDrive != null && !Double.isNaN(trackDrive[i])) {
 				drive = trackDrive[i];
 			} else if (driveActive(s) && drivenLoad > 0) {
@@ -268,6 +275,14 @@ public final class WheelVehicleSolver {
 				saturated++;
 			}
 			deliver += want * scale;
+			// TR-2 履带画面转速 = 履带相对车身的线速度：抱死滑行 = 0；驱动顶到抓地极限（速度差超过带宽）= 打滑空转，按目标地速转
+			if (s.kind().isTrack()) {
+				if (slide) {
+					roll[i] = 0.0;
+				} else if (drive != 0 && mag >= 0.95 * grip && Math.abs(cmd.driveSpeed() - vl) > WheelTuning.DRIVE_BAND) {
+					roll[i] = cmd.driveSpeed();
+				}
+			}
 
 			WheelVec fn = nrm.mul(load);
 			WheelVec ft = fP.mul(lon).add(sP.mul(lat));

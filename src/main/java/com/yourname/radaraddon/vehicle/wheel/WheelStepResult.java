@@ -8,7 +8,8 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param compression  每轮压缩量 m（未接地 = 0）
  * @param normalLoad   每轮法向力 N
  * @param steerAngle   每轮转角 rad（右正）
- * @param rollSpeed    每轮接地点沿轮子朝向的地速 m/s（未接地 = 0；客户端据此转轮子）
+ * @param rollSpeed    每轮接地点沿轮子朝向的地速 m/s（未接地 = 0；客户端据此转轮子）；TR-2 履带 = 履带线速度（急刹抱死 = 0，
+ *                     驱动打滑 = 目标地速）
  * @param contacts     接地轮数
  * @param saturated    摩擦圆饱和（打滑）的轮数
  * @param demandDrive  本步请求的驱动+制动力 N（绝对值和）

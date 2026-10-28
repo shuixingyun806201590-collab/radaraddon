@@ -8,8 +8,11 @@ import com.simibubi.create.foundation.render.CachedBufferer;
 import com.yourname.radaraddon.vehicle.wheel.CarTireBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
+import com.yourname.radaraddon.vehicle.wheel.TrackLoop;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
+import com.yourname.radaraddon.vehicle.wheel.WheelKind;
 import javax.annotation.Nullable;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -17,16 +20,24 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
 /**
- * TR-1 履带渲染（R1 仿 M1 艾布拉姆斯）：安装板 / 侧裙 / 挡泥板是方块模型（按格种类与左右的变体）；这里画
+ * TR-1/TR-2 履带渲染：安装板 / 侧裙 / 挡泥板是方块模型（按格种类、左右、拆没拆侧裙的变体）；这里画
  * ① Create 原版半截轴（内侧面 → 安装板里，沿轴向缩放）；
- * ② GeckoLib 活动件，骨骼由 {@link TrackPose} 驱动：{@code road}（双负重轮，中间格）、{@code idler}（诱导轮，车头格）、
- * {@code sprocket}（主动轮，车尾格 / 单独一格）、{@code link0..}（履带板池，按本格履带路径摆放）。
+ * ② GeckoLib 活动件，骨骼由 {@link TrackPose} 驱动：{@code road}（双负重轮）、{@code idler}（诱导轮，车头格，含扳手偏移）、
+ * {@code sprocket}（主动轮，车尾格 / 单独一格，含扳手偏移）；
+ * ③ 整圈履带：只有排尾格画，按各格当前减震与两端端轮偏移求 {@link TrackLoop} 环带，把唯一的 {@code link} 骨骼沿环带
+ * 重复画 N 次（{@link #renderRecursively}），每块用它所在那一格的光照。其他格把 {@code link} 藏起来。
  * 模型按右侧履带做（外侧 +X）；左侧绕 Y 转 180°（{@link #getFacing}）。骨骼名见 {@code art/track/README.md}。
  */
 public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
+	/** 本帧要画的履带板（排尾格的 preRender 填，renderRecursively 用；渲染线程单线程）。 */
+	private int linkCount;
+	private double[] linkY = new double[64], linkZ = new double[64], linkRot = new double[64];
+	private int[] linkLight = new int[64];
+	private int[] cellLight = new int[8];
 
 	public TrackRenderer(BlockEntityRendererProvider.Context ctx) {
 		super(new TrackGeoModel());
@@ -46,16 +57,13 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		BlockState s = be.getBlockState();
 		boolean front = s.hasProperty(TrackBlock.FRONT) && s.getValue(TrackBlock.FRONT);
 		boolean back = s.hasProperty(TrackBlock.BACK) && s.getValue(TrackBlock.BACK);
-		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), be.renderDistance(partialTick), be.rightSide(), front, back);
-		bone(model, "road", p.roadPosY, 0.0, p.roadRotX, p.type != TrackPose.MID);
-		bone(model, "idler", 0.0, TrackPose.REST_Z, p.idlerRotX, p.type != TrackPose.FRONT_END);
-		bone(model, "sprocket", p.sprocketPosY, -TrackPose.REST_Z, p.sprocketRotX,
-				p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
-		int pool = TrackPose.linkPool(be.kind());
-		for (int i = 0; i < pool; i++) {
-			boolean shown = i < p.links;
-			bone(model, "link" + i, shown ? p.linkPosY[i] : 0.0, shown ? p.linkPosZ[i] : 0.0, shown ? p.linkRotX[i] : 0.0, !shown);
-		}
+		double dist = be.renderDistance(partialTick);
+		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), dist, be.rightSide(), front, back, be.endDy(), be.endDz());
+		bone(model, "road", p.roadPosY, 0.0, p.roadRotX, !p.road);
+		bone(model, "idler", p.idlerPosY, p.idlerPosZ, p.idlerRotX, p.type != TrackPose.FRONT_END);
+		bone(model, "sprocket", p.sprocketPosY, p.sprocketPosZ, p.sprocketRotX, p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
+		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, dist, partialTick, packedLight) : 0);
+		bone(model, "link", 0.0, 0.0, 0.0, linkCount == 0);
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
 				packedLight, packedOverlay, red, green, blue, alpha);
 	}
@@ -82,6 +90,66 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 				CachedBufferer.partialFacing(AllPartialModels.SHAFT_HALF, state, in),
 				poseStack, bufferSource.getBuffer(RenderType.solid()), packedLight);
 		poseStack.popPose();
+	}
+
+	/**
+	 * 排尾格：读整排各格的减震与两端端轮偏移，求环带，把 N 块履带板（右侧坐标 → 本格模型空间，左侧 z / 角取反）存进本帧数组；
+	 * 每块的光照取它正上方那一格。返回块数。
+	 */
+	private int layoutLoop(TrackBlockEntity be, double dist, float partial, int ownLight) {
+		WheelKind kind = be.kind();
+		int n = Math.max(1, be.rowCells());
+		double[] us = new double[n];
+		if (cellLight.length < n) cellLight = new int[n];
+		int dyF = 0, dzF = 0;
+		for (int i = 0; i < n; i++) {
+			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
+			us[i] = TrackPose.susp(kind, c == null ? kind.sag * kind.travel : c.renderCompression(partial));
+			cellLight[i] = c == null || c.getLevel() == null ? ownLight : LevelRenderer.getLightColor(c.getLevel(), c.getBlockPos());
+			if (i == 0 && c != null) {
+				dyF = c.endDy();
+				dzF = c.endDz();
+			}
+		}
+		int dyR = be.endDy(), dzR = be.endDz();
+		TrackLoop loop = TrackLoop.of(kind, us, dyF, dzF, dyR, dzR);
+		int count = TrackLoop.linkCount(kind, n, dyF, dzF, dyR, dzR);
+		if (linkY.length < count) {
+			linkY = new double[count];
+			linkZ = new double[count];
+			linkRot = new double[count];
+			linkLight = new int[count];
+		}
+		loop.links(dist, count, linkY, linkZ, linkRot);
+		double mz = be.rightSide() ? 1.0 : -1.0, restY = TrackPose.bottomY(kind);
+		for (int k = 0; k < count; k++) {
+			int cell = (int) Math.round(n - 1 + linkZ[k] / 16.0);
+			linkLight[k] = cellLight[Math.max(0, Math.min(n - 1, cell))];
+			linkY[k] -= restY;
+			linkZ[k] *= mz;
+			linkRot[k] *= mz;
+		}
+		return count;
+	}
+
+	/** 排尾格：唯一的 {@code link} 骨骼沿环带画 {@link #linkCount} 次；其余骨骼照常。 */
+	@Override
+	public void renderRecursively(PoseStack poseStack, TrackBlockEntity be, GeoBone bone, RenderType renderType,
+			MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight,
+			int packedOverlay, float red, float green, float blue, float alpha) {
+		if (linkCount == 0 || !"link".equals(bone.getName())) {
+			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
+					packedOverlay, red, green, blue, alpha);
+			return;
+		}
+		for (int k = 0; k < linkCount; k++) {
+			bone.setPosY((float) linkY[k]);
+			bone.setPosZ((float) linkZ[k]);
+			bone.setRotX((float) linkRot[k]);
+			bone.setHidden(false);
+			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, linkLight[k],
+					packedOverlay, red, green, blue, alpha);
+		}
 	}
 
 	/** posY / posZ（px，GeckoLib posZ 不取反）+ rotX（模型空间右手）+ 显隐。 */

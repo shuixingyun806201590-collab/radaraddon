@@ -38,34 +38,47 @@ public final class WheelGround {
 	 */
 	public static WheelGround sample(WheelHeightProbe probe, WheelVec anchor, WheelVec heading, double speedAlong,
 			double radius, double travel, long stampNanos) {
+		return sample(probe, anchor, heading, speedAlong, radius, travel, stampNanos, WheelTuning.STEP_ASSIST_MAX);
+	}
+
+	/**
+	 * 同上，台阶辅助高度可按轮子定（TR-2 履带：端轮抬高后越障更高，{@code TrackPose#climbBlocks}）；探针从挂点上方
+	 * max(1, stepMax) 格往下找，台阶两侧的虚拟斜坡同斜率、按高度加长。
+	 */
+	public static WheelGround sample(WheelHeightProbe probe, WheelVec anchor, WheelVec heading, double speedAlong,
+			double radius, double travel, long stampNanos, double stepMax) {
 		double hx = heading.x, hz = heading.z, hl = Math.sqrt(hx * hx + hz * hz);
 		if (hl < 1e-6) { hx = 1; hz = 0; } else { hx /= hl; hz /= hl; }
-		double reach = WheelTuning.STEP_ASSIST_MAX / WheelTuning.STEP_ASSIST_SLOPE;
+		double reach = stepMax / WheelTuning.STEP_ASSIST_SLOPE;
 		double back = radius + 0.25 + Math.min(MAX_AHEAD, Math.max(0, -speedAlong) * LOOKAHEAD_SECONDS) + reach;
 		double ahead = radius + 0.25 + Math.min(MAX_AHEAD, Math.max(0, speedAlong) * LOOKAHEAD_SECONDS) + reach;
 		int n = (int) Math.ceil((back + ahead) / SPACING) + 1;
 		double[] raw = new double[n];
-		double yTop = anchor.y + 1.0, yBottom = anchor.y - (travel + radius + 2.0);
+		double yTop = anchor.y + Math.max(1.0, stepMax), yBottom = anchor.y - (travel + radius + 2.0);
 		for (int k = 0; k < n; k++) {
 			double s = -back + k * SPACING;
 			raw[k] = probe.top(anchor.x + hx * s, anchor.z + hz * s, yTop, yBottom);
 		}
-		return new WheelGround(anchor.x, anchor.z, hx, hz, -back, stepAssist(raw), stampNanos);
+		return new WheelGround(anchor.x, anchor.z, hx, hz, -back, stepAssist(raw, stepMax), stampNanos);
+	}
+
+	static double[] stepAssist(double[] raw) {
+		return stepAssist(raw, WheelTuning.STEP_ASSIST_MAX);
 	}
 
 	/**
-	 * 台阶辅助：≤ {@link WheelTuning#STEP_ASSIST_MAX} 的台阶两侧铺一段 {@link WheelTuning#STEP_ASSIST_SLOPE}
+	 * 台阶辅助：≤ {@code stepMax} 的台阶两侧铺一段 {@link WheelTuning#STEP_ASSIST_SLOPE}
 	 * 的虚拟斜坡（锥形膨胀），更高的落差保持为墙。车体碰撞仍按真实方块（VS）。
 	 */
-	static double[] stepAssist(double[] raw) {
+	static double[] stepAssist(double[] raw, double stepMax) {
 		int n = raw.length;
 		double[] out = raw.clone();
-		int reach = (int) Math.ceil(WheelTuning.STEP_ASSIST_MAX / WheelTuning.STEP_ASSIST_SLOPE / SPACING);
+		int reach = (int) Math.ceil(stepMax / WheelTuning.STEP_ASSIST_SLOPE / SPACING);
 		for (int k = 0; k < n; k++) {
 			if (!Double.isFinite(raw[k])) continue;
 			for (int j = Math.max(0, k - reach); j <= Math.min(n - 1, k + reach); j++) {
 				double rise = raw[j] - raw[k];
-				if (!(rise > 0) || rise > WheelTuning.STEP_ASSIST_MAX + 1e-9) continue;
+				if (!(rise > 0) || rise > stepMax + 1e-9) continue;
 				double v = raw[j] - WheelTuning.STEP_ASSIST_SLOPE * Math.abs(j - k) * SPACING;
 				if (v > out[k]) out[k] = v;
 			}

@@ -47,6 +47,10 @@ public final class WheelTuning {
 	/** ≤1 格的台阶在轮子眼里变成 31° 斜坡（像实体自动上台阶）；更高的是墙。 */
 	public static final double STEP_ASSIST_MAX = 1.0;
 	public static final double STEP_ASSIST_SLOPE = 0.6;
+	/** TR-2 履带急刹：满刹（红石 15）且一步停不住 = 履带抱死在地上滑，纵向只剩动摩擦（静摩擦 × 0.85），画面履带停转。 */
+	public static final double TRACK_KINETIC = 0.85;
+	/** 抱死滑行判定的最低地速 m/s（更慢时照原式停车 / 驻车）。 */
+	public static final double TRACK_SLIDE_SPEED = 0.5;
 
 	// ---- 驱动（只来自 Create 转速）与操控 ----
 	/** 玩家可调的加速度：可选档位（m/s²），默认 2。我们不做油门/档位，只开放这一个量。 */

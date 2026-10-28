@@ -7,6 +7,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -25,14 +26,21 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  *   <li>挂点 / 驱动符号同汽车轮胎（{@link CarTireMount}，直驱在主动轮 {@link WheelKind#driveRadius}）；</li>
  *   <li>红石：顶面或内侧面 = 刹车；不收、不转向（两侧转速差转弯）。</li>
  * </ul>
- * 画面：整排履带板用排尾那一格的行驶距离（{@link #renderDistance}），相邻格下段同相；格的种类（中间 / 车头诱导轮 / 车尾主动轮）看方块状态 front / back。
+ * 画面：整排履带板用排尾那一格的行驶距离（{@link #renderDistance}）；格的种类（中间 / 车头诱导轮 / 车尾主动轮）看方块状态 front / back。
+ * TR-2：整圈履带由排尾格画（{@link TrackLoop}，客户端按各格减震与两端端轮偏移算环带）；端格存扳手调的端轮偏移
+ * （新 NBT 键 {@code TrackEndDy} / {@code TrackEndDz}，px，见 {@link TrackAdjust}）；越障高度按端轮抬高（{@link #stepAssistMax}）；
+ * 客户端每 tick 交给 {@code client.TrackEffects} 出履带印与扬尘。
  */
 public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEntity {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final WheelKind kind;
 	@Nullable
-	private BlockPos leaderPos;
+	private BlockPos leaderPos, frontPos;
 	private long leaderCheck = Long.MIN_VALUE;
+	/** 排尾格（leaderPos）到车头格（frontPos）的格数。 */
+	private int rowCells = 1;
+	/** 本格端轮偏移 px（车头格 = 诱导轮，车尾格 = 主动轮；中间格 / 单独一格存着不用）。 */
+	private int endDy, endDz;
 
 	public TrackBlockEntity(BlockPos pos, BlockState state) {
 		super(RadarAddonMod.TRACK_BE.get(), pos, state);
@@ -105,7 +113,79 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 				|| super.isCustomConnection(other, state, otherState);
 	}
 
-	// ---- 客户端：整排同相 ----
+	// ---- TR-2 端轮偏移（扳手） ----
+
+	public int endDy() {
+		return endDy;
+	}
+
+	public int endDz() {
+		return endDz;
+	}
+
+	/** 服务端：设端轮偏移（夹在可调范围），存盘并同步客户端；返回是否变了。 */
+	public boolean setEnd(int dy, int dz) {
+		int ny = TrackPose.clampDy(dy), nz = TrackPose.clampDz(dz);
+		if (ny == endDy && nz == endDz) return false;
+		endDy = ny;
+		endDz = nz;
+		setChanged();
+		sendData();
+		return true;
+	}
+
+	/** 前进看车头格诱导轮、倒车看车尾格主动轮的抬高：越障高度 1..2 格（默认位置 = 原台阶辅助 1 格）。 */
+	@Override
+	protected double stepAssistMax(double speedAlong) {
+		if (level == null) return WheelTuning.STEP_ASSIST_MAX;
+		refreshRow();
+		if (rowCells <= 1) return WheelTuning.STEP_ASSIST_MAX;
+		boolean fwd = speedAlong >= 0.0;
+		BlockEntity be = level.getBlockEntity(fwd ? frontPos : leaderPos);
+		int dy = be instanceof TrackBlockEntity t ? t.endDy : 0;
+		return TrackPose.climbBlocks(kind, fwd, dy);
+	}
+
+	@Override
+	protected void write(CompoundTag tag, boolean clientPacket) {
+		super.write(tag, clientPacket);
+		tag.putInt("TrackEndDy", endDy);
+		tag.putInt("TrackEndDz", endDz);
+	}
+
+	@Override
+	protected void read(CompoundTag tag, boolean clientPacket) {
+		super.read(tag, clientPacket);
+		endDy = TrackPose.clampDy(tag.getInt("TrackEndDy"));
+		endDz = TrackPose.clampDz(tag.getInt("TrackEndDz"));
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (level != null && level.isClientSide) com.yourname.radaraddon.client.TrackEffects.tick(this);
+	}
+
+	// ---- 客户端特效用（client.TrackEffects） ----
+
+	/** 接地点（船坞坐标；按画面减震）：轮心 = 挂点下 (行程 − 压缩)，再下一个接地半径。 */
+	public WheelVec contactShip() {
+		Direction f = getBlockState().getValue(TrackBlock.FACING);
+		WheelVec a = anchorShip(kind, new WheelVec(f.getStepX(), 0, f.getStepZ()));
+		return new WheelVec(a.x, a.y - (kind.travel - dispComp) - kind.radius, a.z);
+	}
+
+	/** 服务端最近一次说本格接地。 */
+	public boolean grounded() {
+		return visContact;
+	}
+
+	/** 履带线速度 m/s（前进为正；急刹抱死 = 0、驱动打滑 = 目标地速，见 WheelVehicleSolver）。 */
+	public double beltSpeed() {
+		return visRoll;
+	}
+
+	// ---- 整排：排尾格（画整圈履带）/ 车头格 ----
 
 	/** 渲染用：行驶距离 m（排尾那一格的；整排履带板同相）。 */
 	public double renderDistance(float partial) {
@@ -113,23 +193,53 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return lead.renderSpin(partial) * lead.kind().radius;
 	}
 
+	/** 本格是排尾格（后面没有同一条履带的格）：整圈履带由它画。 */
+	public boolean isLeader() {
+		BlockState s = getBlockState();
+		return !(s.getBlock() instanceof TrackBlock) || !s.getValue(TrackBlock.BACK);
+	}
+
+	/** 整排格数（20 tick 刷新）。 */
+	public int rowCells() {
+		refreshRow();
+		return rowCells;
+	}
+
+	/** 整排第 i 格（0 = 车头格 … rowCells−1 = 排尾格）；排尾格调用，没加载 / 不是履带 → null。 */
+	@Nullable
+	public TrackBlockEntity rowCell(int i) {
+		if (level == null) return null;
+		refreshRow();
+		Direction f = getBlockState().getValue(TrackBlock.FACING);
+		BlockEntity be = level.getBlockEntity(leaderPos.relative(f, rowCells - 1 - i));
+		return be instanceof TrackBlockEntity t ? t : null;
+	}
+
 	private TrackBlockEntity leader() {
 		if (level == null) return this;
-		long now = level.getGameTime();
-		if (leaderPos == null || now - leaderCheck >= 20 || now < leaderCheck) {
-			leaderCheck = now;
-			leaderPos = findLeader();
-		}
+		refreshRow();
 		BlockEntity be = level.getBlockEntity(leaderPos);
 		return be instanceof TrackBlockEntity t ? t : this;
 	}
 
-	/** 沿 back 一路走到排尾（最多 64 格）。 */
-	private BlockPos findLeader() {
-		BlockPos p = worldPosition;
-		BlockState s = getBlockState();
-		for (int i = 0; i < 64 && s.getBlock() instanceof TrackBlock && s.getValue(TrackBlock.BACK); i++) {
-			BlockPos q = p.relative(s.getValue(TrackBlock.FACING).getOpposite());
+	private void refreshRow() {
+		long now = level.getGameTime();
+		if (leaderPos != null && frontPos != null && now - leaderCheck < 20 && now >= leaderCheck) return;
+		leaderCheck = now;
+		leaderPos = walk(worldPosition, false);
+		frontPos = walk(leaderPos, true);
+		Direction f = getBlockState().hasProperty(TrackBlock.FACING) ? getBlockState().getValue(TrackBlock.FACING) : Direction.NORTH;
+		BlockPos d = frontPos.subtract(leaderPos);
+		rowCells = 1 + Math.abs(d.getX() * f.getStepX() + d.getZ() * f.getStepZ());
+	}
+
+	/** 沿 back（排尾）/ front（车头）一路走到排的一端（最多 64 格）。 */
+	private BlockPos walk(BlockPos from, boolean forward) {
+		BlockPos p = from;
+		BlockState s = level.getBlockState(p);
+		for (int i = 0; i < 64 && s.getBlock() instanceof TrackBlock && s.getValue(forward ? TrackBlock.FRONT : TrackBlock.BACK); i++) {
+			Direction f = s.getValue(TrackBlock.FACING);
+			BlockPos q = p.relative(forward ? f : f.getOpposite());
 			BlockState t = level.getBlockState(q);
 			if (!(t.getBlock() instanceof TrackBlock)) break;
 			p = q;
@@ -148,10 +258,15 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return cache;
 	}
 
-	/** 渲染剔除框：履带在本格下方最多 0.65 格，诱导轮 / 主动轮外包的履带伸出前后最多 0.7 格。 */
+	/** 渲染剔除框：端轮挪出去最多约 1.5 格、抬高最多 2 格 + 履带；排尾格画整圈履带，再沿车头方向盖住整排。 */
 	@Override
 	public AABB getRenderBoundingBox() {
-		BlockPos p = getBlockPos();
-		return new AABB(p.getX() - 1, p.getY() - 1, p.getZ() - 1, p.getX() + 2, p.getY() + 2, p.getZ() + 2);
+		AABB box = new AABB(getBlockPos()).inflate(1.75, 2.75, 1.75);
+		if (level != null && isLeader() && getBlockState().getBlock() instanceof TrackBlock) {
+			int n = rowCells() - 1;
+			Direction f = getBlockState().getValue(TrackBlock.FACING);
+			box = box.expandTowards(f.getStepX() * n, 0, f.getStepZ() * n);
+		}
+		return box;
 	}
 }

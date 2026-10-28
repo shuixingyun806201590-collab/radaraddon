@@ -1,25 +1,27 @@
-# 履带：模块式一格一轮，滑移转向要按抓地力驱动
+# 履带：滑移转向按抓地力驱动；整圈履带由排尾格画凸包环带
 
 - 状态：离线仿真 / 资源检查已过；游戏待验
-- 适用范围：`vehicle/wheel/Track*`、`WheelVehicleSolver.trackDrive`；Create 0.5.1.j、GeckoLib 4.7；2026-10-28
-- 检索词：履带 坦克 原地转向 差速 滑移转向 转不动 履带板 端轮 `propagateRotationTo`
-- 来源：[TR-1](../../docs/ai/tasks/2026-10-28-tracks.md)；`test_track_sim.py`、`test_track_assets.py`、`art/track/animcheck.py`
+- 适用范围：`vehicle/wheel/Track*`、`WheelVehicleSolver.trackDrive`、`client.Track*`；Create 0.5.1.j、GeckoLib 4.7；2026-10-28
+- 检索词：履带 坦克 原地转向 滑移转向 履带板 整圈 环带 诱导轮 马克 越障 急刹 抱死 履带印 扬尘
+- 来源：[TR-1](../../docs/ai/tasks/2026-10-28-tracks.md)、[TR-2](../../docs/ai/tasks/2026-10-28-tracks-tr2.md)；`test_track_sim.py`、`test_track_assets.py`、`art/track/animcheck.py`
 
 ## 事实与根因
-- 求解器原驱动力 = 车重 × 玩家加速度 × 速度差（封顶），两侧反向时偏航力矩只有 m·a·W/2；侧向阻力 ≈ latGrip·μ·m·g·L/4。默认 2 m/s² 时原地转向 5 s 只转 0.29 rad（运动学值的 4%），差速转弯 6 s 只转 0.5 rad。
-- Create 动能沿排传：`RotationPropagator` 先问 `propagateRotationTo`（非 0 就用），邻居来自 `addPropagationLocations`；方块实体覆盖这两个（同链条传动），比 1。
-- 每格独立减震：相邻格压缩不同，履带板跨格就插进隔壁负重轮（animcheck 相邻格扫出 1.1–2.1 px）。
+- 原驱动力 = 车重 × 加速度 × 速度差，两侧反向时偏航力矩只有 m·a·W/2：原地转向 5 s 只转 0.29 rad。
+- Create 沿排传动：覆盖 `addPropagationLocations` + `propagateRotationTo`（比 1）。
+- 每格各画一段履带：减震不同 / 端轮挪动时格界接不上（R1 只能把端格上段藏 4 px）；要改端轮形状必须整排一起算。
+- 台阶辅助全局 1 格，探针只看挂点上方 1 格；离线台架车体碰地一律竖直顶起，撞墙会被弹飞。
 
 ## 修复与无效尝试
-- 有效：履带格按 μ × 载荷 × 速度差（夹 ±μN）跟目标地速，所有履带格纵向合力再按玩家加速度封顶（超出按载荷扣，差速不受影响）→ 原地转向达运动学 87%，直线起步与车轮相同；其他种类走原式（6 个旧仿真输出逐字节不变）。
-- 有效：侧向抓地 0.6 + 摩擦椭圆（latGrip = 1 时原式）；履带板中心按格长回绕到本格内（每块最多跨界 1.5 px），整排相位取排尾那一格。
-- 有效：重型端轮半径 12 px > 半格，中心外移 4 px 才不压相邻格负重轮；Create 半截轴沿轴向缩放进安装板（缩放与绕轴旋转可交换）。
-- R1 外形（仿艾布拉姆斯）：每格按路径摆履带板池；端格上段与隔壁中间格上段相位接不上（路径长随减震变）→ 离格界 4 px 内不画、藏在侧裙后；一圈主动轮取整数齿让节圆 = 驱动半径。
-- R2 像素风：转 45° 的多边形块上画像素同心圈会错位成星形纹 → 圆件改纯色叠层（胶轮 + 凸轮盘 + 八角毂）。
-- 放弃（推算，未跑）：只降侧向抓地——偏航力矩仍是 m·a·W/2，侧坡先滑；负重轮 8 边形内切圆 = 负重轮半径——转角压进履带板 0.4 px（验收只许履带板滑进端轮）→ 用外接圆。
+- 有效：履带格按 μ × 载荷 × 速度差跟目标地速，合力再按玩家加速度封顶 → 原地转向达运动学 87%；侧向抓地 0.6 + 摩擦椭圆。其他种类原式不变。
+- 有效（TR-2）：整排圆（端轮 / 接地圆 / 负重轮）求凸包环带，包裹法并列取最远，块数按静载环长取整、相位从排中线下段量；排尾格把唯一 `link` 骨骼
+  在 `renderRecursively` 里重复画 N 次，渲染框盖整排。Python / Java / JS 同式，距离用 `sqrt` 不用 `hypot` 才能逐值核对。
+- 有效（TR-2）：越障 = 端轮中心离地 × 0.9（1–2 格），`WheelGround.sample` 加 stepMax 重载、原方法转调默认；满刹停不住 → 动摩擦 0.85、画面履带停转。
+- 有效：离线台架车体按方块碰地（离墙面比竖直穿深近就水平推开）后，墙 / 沟场景才可信。
+- 放弃：3 格宽 1.75 格深沟当越障演示——车身部分搭在沟上，结果取决于车长（轻型马克被车体前沿卡住、重型默认靠车长搭过去）；改成比车长宽的沟。
+- 放弃：重型端轮往里收（两格时诱导轮碰主动轮 2 px）→ dz 下限 0。R2：转 45° 的多边形上画像素圈出星形纹 → 圆件纯色叠层。
 
 ## 下次如何验证
-`python tools/ai/test_track_sim.py --verbose`（210 门）、`test_track_assets.py`（78 项）、`art/track/animcheck.py`；改求解器后跑全部 6 个车轮类仿真并与基线逐字节比。游戏内按 TR-1 卡第 6 段（双端同 jar）。
+`test_track_sim.py --verbose`（261 门）、`test_track_assets.py`（151 项）、`art/track/animcheck.py`（约 100 s）；改求解器 / WheelGround 后跑全部车轮类仿真。游戏内按 TR-2 卡第 6 段。
 
 ## 定位入口
-`WheelVehicleSolver.trackDrive`、`TrackBlockEntity.addPropagationLocations/propagateRotationTo/renderDistance`、`TrackPose`、`TrackRenderer`、`art/track/geometry.py`。
+`TrackLoop`、`TrackPose`、`TrackRenderer.layoutLoop/renderRecursively`、`TrackAdjust`、`TrackEffects`、`WheelVehicleSolver`（`trackDrive`、`TRACK_KINETIC`）、`art/track/geometry.py`。

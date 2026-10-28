@@ -23,7 +23,7 @@ C = {
 
 
 def regions():
-    return [("skirt", 17, 11), ("plate_in", 16, 16), ("plate_out", 16, 16), ("tan_top", 16, 16), ("tan_dark", 16, 16),
+    return [("skirt", 17, 11), ("skirt_plain", 8, 8), ("plate_in", 16, 16), ("plate_out", 16, 16), ("tan_top", 16, 16), ("tan_dark", 16, 16),
             ("tan_edge", 16, 16), ("fender", 16, 16), ("rail", 16, 4), ("lip", 16, 4),
             ("pad", 12, 4), ("shoe_in", 12, 4), ("shoe_side", 12, 4), ("axle", 12, 4),
             ("rubber", 4, 4), ("rubber_flat", 4, 4), ("rim_road", 4, 4), ("rim_idler", 4, 4), ("spr_root", 4, 4),
@@ -103,11 +103,13 @@ def paint():
         return inset(i, j, w, h)
     rect("plate_in", plate_in)
     rect("plate_out", lambda i, j, w, h: inset(i, j, w, h, "md", False))
-    rect("tan_top", lambda i, j, w, h: inset(i, j, w, h, "lt", False))
+    # 顶面（俯视成片相接）：素色底 + 柔和噪点，不画内嵌框（R2 的框 / 横纹在一排格子上连成“梯子”，TR-2 去掉）
+    rect("tan_top", lambda i, j, w, h: jit("base", 3))
     rect("tan_dark", lambda i, j, w, h: jit("dk", 3))
     rect("tan_edge", lambda i, j, w, h: "lt" if j == 0 else "dk" if j == h - 1 else jit("md", 3))
-    # 挡泥板：内嵌板 + 每 4 px 一道防滑横纹
-    rect("fender", lambda i, j, w, h: "md" if (j % 4 == 2 and 1 < i < w - 2 and 1 < j < h - 2) else inset(i, j, w, h, "lt", False))
+    rect("fender", lambda i, j, w, h: jit("base", 3))
+    # 车头斜切板：素板（斜着贴内嵌框会断成一道亮线）
+    rect("skirt_plain", lambda i, j, w, h: jit("base", 4))
     rect("rail", lambda i, j, w, h: "hi" if j == 0 else "md" if j == h - 1 else jit("lt", 3))
     rect("lip", lambda i, j, w, h: "lt" if j == 0 else "dd" if j == h - 1 else jit("dk", 3))
     # 履带板：外表面两块胶垫（中间钢条），内表面钢，侧面暗钢 + 销
@@ -123,4 +125,32 @@ def paint():
     # 八角轮毂盖：沙色，外圈亮、中心一颗暗螺母
     rect("hub", lambda i, j, w, h: "dd" if 3 <= i <= 4 and 3 <= j <= 4 else "hi" if i == 0 or j == 0 else "md" if i == w - 1 or j == h - 1 else "lt")
     rect("hub_dark", lambda i, j, w, h: "black" if 3 <= i <= 4 and 3 <= j <= 4 else "lt" if i == 0 or j == 0 else "dd" if i == w - 1 or j == h - 1 else "dk")
+    return img
+
+
+MARK_W, MARK_H = 32, 16
+
+
+def paint_mark():
+    """履带印贴图（灰度 + 透明度，颜色由渲染时按地面方块的地图色染）：左半 16 列 = 履带板压痕（一块板 = 16 行 = 0.25 m，
+    两块胶垫中间一道浅的钢条、板缝浅）；右半 = 急刹 / 打滑的拖痕（沿行进方向的条纹）。"""
+    img = Image.new("RGBA", (MARK_W, MARK_H), (0, 0, 0, 0))
+    rnd = random.Random(77)
+    for j in range(MARK_H):
+        for i in range(16):
+            if j >= 13:
+                a = 30
+            elif 7 <= i <= 8:
+                a = 105
+            elif i in (0, 15):
+                a = 120
+            else:
+                a = 175 + rnd.randint(-12, 12)
+            v = 34 + rnd.randint(-6, 6)
+            img.putpixel((i, j), (v, v, v, a))
+        for i in range(16):
+            streak = (i * 7 + 3) % 5
+            a = 0 if i in (0, 15) else 120 + 18 * streak + rnd.randint(-6, 6)
+            v = 30 + 4 * streak
+            img.putpixel((16 + i, j), (v, v, v, max(0, min(255, a))))
     return img

@@ -180,7 +180,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 					deckId = deck.deckId();
 				} else {
 					ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
-							kind.radius, kind.travel + ext.now(), now);
+							kind.radius, kind.travel + ext.now(), now, stepAssistMax(speedAlong));
 					deckId = 0;
 				}
 				idleTicks = 0;
@@ -264,6 +264,11 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return new WheelVec(worldPosition.getX() + 0.5,
 				worldPosition.getY() + kind.anchorY + FlatLandingGearBlock.offsetY(getBlockState()), worldPosition.getZ() + 0.5)
 				.addScaled(forward, kind.anchorFwd);
+	}
+
+	/** 台阶辅助高度（格）：默认 {@link WheelTuning#STEP_ASSIST_MAX}；TR-2 履带按端轮抬高覆盖（{@code speedAlong} 正 = 前进）。 */
+	protected double stepAssistMax(double speedAlong) {
+		return WheelTuning.STEP_ASSIST_MAX;
 	}
 
 	/** Create 正转速对应车头方向的符号：竖轴驱动的车轮 / 起落架 = +1；CT-1 汽车轮胎按真实滚动方向（{@link CarTireMount#driveSign}）。 */
