@@ -13,7 +13,8 @@ PKG = Path('com/yourname/radaraddon/destruction')
 ACTUAL = ['WeaponDestructionService', 'DestructionJob', 'DestructionCell', 'DestructionCellIndex',
           'DamageCellRef', 'DestructionDomain', 'DestructionRequest', 'DestructionMath',
           'DestructionSchedule', 'DestructionTrace', 'DestructionDrops', 'DestructionExplosion',
-          'DestructionRayHit', 'WarheadDestructionProfile', 'BackfaceMath', 'TaggedBlastTrace', 'DestructionHoldIndex']
+          'DestructionRayHit', 'WarheadDestructionProfile', 'BackfaceMath', 'TaggedBlastTrace', 'DestructionHoldIndex',
+          'DestructionCrater', 'DestructionCraterPlan', 'DestructionCraterRun']
 
 STUBS = dict(BASE)
 STUBS.pop(str(PKG / 'WeaponDestructionService.java').replace('\\', '/'))
@@ -45,8 +46,8 @@ public class Blocks {public static final Block AIR=new Block();}''',
 'net/minecraft/world/level/block/state/BlockState.java': '''package net.minecraft.world.level.block.state;
 import java.util.*; import net.minecraft.world.phys.AABB;
 public class BlockState {
- public boolean air,fluid; public double toughness=19,hardness=3;public float speed=1;
- public BlockState(boolean a){air=a;}public boolean isAir(){return air;}
+ public boolean air,fluid,be; public double toughness=19,hardness=3;public float speed=1;
+ public BlockState(boolean a){air=a;}public boolean isAir(){return air;}public boolean hasBlockEntity(){return be;}
  public Shape getCollisionShape(Object l,Object p){return new Shape(air||fluid);}public Shape getShape(Object l,Object p){return new Shape(air||fluid);}
  public Fluid getFluidState(){return new Fluid(!fluid);}public float getDestroySpeed(Object l,Object p){return speed;}
  public net.minecraft.world.level.block.Block getBlock(){return new net.minecraft.world.level.block.Block();}
@@ -206,7 +207,8 @@ public class CommitTest {
 }'''
 
 
-def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=None, args=(), old_rev='4722ce01'):
+def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=None, args=(), old_rev='4722ce01', model='rays', timeout=30):
+    """model: -Dradaraddon.blastModel; the scenes here pin the ray model (BLAST-4 crater scenes pass 'crater')."""
     with tempfile.TemporaryDirectory(prefix='destruction-commit-') as tmp:
         root = Path(tmp)
         files = dict(STUBS)
@@ -226,8 +228,8 @@ def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=Non
                                      *map(str,root.rglob('*.java'))],capture_output=True,text=True,encoding='utf-8',errors='replace')
         if compile_run.returncode:
             raise RuntimeError(compile_run.stderr)
-        return subprocess.run([tool('java'),'-cp',str(root/'out'),'com.yourname.radaraddon.destruction.'+class_name,*args],
-                              capture_output=True,text=True,encoding='utf-8',timeout=30)
+        return subprocess.run([tool('java'),'-Dradaraddon.blastModel='+model,'-cp',str(root/'out'),'com.yourname.radaraddon.destruction.'+class_name,*args],
+                              capture_output=True,text=True,encoding='utf-8',timeout=timeout)
 
 
 if __name__ == '__main__':

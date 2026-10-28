@@ -123,7 +123,8 @@ public final class WeaponDestructionService extends SavedData {
         if(!level.getServer().isSameThread())throw new IllegalStateException("Destruction must be submitted on server thread");
         UUID id=request.id();
         if(completed.contains(id)||jobs.stream().anyMatch(j->j.request.id().equals(id))){duplicates++;return false;}
-        int rays=DestructionSchedule.throttleRays(request.profile().rays(),DestructionJob.blastBacklog(jobs));
+        // BLAST-4: a crater field costs the same for any ray count (rays only set its per-ray cap): no throttle, no smaller craters.
+        int rays=DestructionCrater.enabled?request.profile().rays():DestructionSchedule.throttleRays(request.profile().rays(),DestructionJob.blastBacklog(jobs));
         if(rays!=request.profile().rays()){
             // Fewer rays only: jet budget, FX-02 incident and snapshot tag ride along unchanged.
             var p=request.profile();
@@ -253,26 +254,67 @@ public final class WeaponDestructionService extends SavedData {
         boolean fluid=!state.getFluidState().isEmpty()&&boxes.isEmpty();
         if(fluid&&boxes.isEmpty())boxes=List.of(new AABB(0,0,0,1,1,1));
         else if(!state.isAir()&&boxes.isEmpty())boxes=state.getShape(level,pos).toAabbs();
-        double hardness=0,toughness=0;
-        if(!boxes.isEmpty()){
-            if(fluid)hardness=1.2; // Separate propagation attenuation, never an underwater cavity fill.
-            else if(state.getDestroySpeed(level,pos)<0)hardness=Double.MAX_VALUE;
-            else {
-                WeaponFxGate.enterBlockFx();
-                try{
-                    var armor=BlockArmorPropertiesHandler.getProperties(state);
-                    hardness=armor.hardness(level,state,pos,true);
-                    toughness=armor.toughness(level,state,pos,true);
-                }
-                finally{WeaponFxGate.leaveBlockFx();}
-                if(!Double.isFinite(hardness)||hardness<0)hardness=Math.max(.3,Math.max(state.getDestroySpeed(level,pos),state.getBlock().getExplosionResistance()/5));
-                if(!Double.isFinite(toughness)||toughness<0)toughness=state.getBlock().getExplosionResistance();
-                if(domain.shipId!=0)toughness*=DestructionMath.HULL_TOUGHNESS_SCALE; // ship hulls tear open (user 10-20)
-                hardness=DestructionMath.blastHardness(hardness,toughness);
-            }
-        }
-        var cell=new DestructionCell(ref,state,0,hardness,boxes,fluid,toughness);job.cells.put(ref,cell);
+        double[] armour=boxes.isEmpty()?new double[2]:armour(level,state,pos,fluid,domain.shipId!=0);
+        var cell=new DestructionCell(ref,state,0,armour[0],boxes,fluid,armour[1]);job.cells.put(ref,cell);
         INDEX.add(domain.dimension,pos.asLong(),cell,this);return cell;
+    }
+
+    /** {blast hardness, effective toughness} of a cell with a shape: what sample() stores and the crater field reads. */
+    private static double[] armour(Level level,net.minecraft.world.level.block.state.BlockState state,BlockPos pos,boolean fluid,boolean hull){
+        double hardness=0,toughness=0;
+        if(fluid)hardness=1.2; // Separate propagation attenuation, never an underwater cavity fill.
+        else if(state.getDestroySpeed(level,pos)<0)hardness=Double.MAX_VALUE;
+        else {
+            WeaponFxGate.enterBlockFx();
+            try{
+                var armor=BlockArmorPropertiesHandler.getProperties(state);
+                hardness=armor.hardness(level,state,pos,true);
+                toughness=armor.toughness(level,state,pos,true);
+            }
+            finally{WeaponFxGate.leaveBlockFx();}
+            if(!Double.isFinite(hardness)||hardness<0)hardness=Math.max(.3,Math.max(state.getDestroySpeed(level,pos),state.getBlock().getExplosionResistance()/5));
+            if(!Double.isFinite(toughness)||toughness<0)toughness=state.getBlock().getExplosionResistance();
+            if(hull)toughness*=DestructionMath.HULL_TOUGHNESS_SCALE; // ship hulls tear open (user 10-20)
+            hardness=DestructionMath.blastHardness(hardness,toughness);
+        }
+        return new double[]{hardness,toughness};
+    }
+
+    /**
+     * BLAST-4: {kind, hardness, toughness} per block state for the crater field, terrain and hull apart; cleared every tick (a datapack
+     * reload may change CBC armour). Only states without a block entity: those (copycat hull layers among them) are read each time.
+     */
+    private static final Map<net.minecraft.world.level.block.state.BlockState,double[]> TERRAIN_MATERIALS=new IdentityHashMap<>(),HULL_MATERIALS=new IdentityHashMap<>();
+
+    /**
+     * BLAST-4: one cell as sample() would see it, without opening a cell: DestructionCrater kind, out = {hardness, toughness}. WAIT
+     * when its chunk is not loaded yet (a terrain chunk is leased and the job parks, as sample() does).
+     */
+    int craterCell(ServerLevel root,DestructionJob job,DestructionDomain domain,BlockPos pos,double[] out){
+        ServerLevel level=domain.bound!=null?domain.bound:dimension(root,domain.dimension);
+        if(level==null)return DestructionCrater.WAIT;
+        domain.bound=level;
+        if(level.isOutsideBuildHeight(pos))return DestructionCrater.EMPTY;
+        if(!ready(level,job,domain.shipId,pos))
+            return shipGone(level,job,domain.shipId)||domain.shipId!=0&&shipWaitOver(level,job)?DestructionCrater.EMPTY:DestructionCrater.WAIT;
+        var state=level.getBlockState(pos);
+        if(state.isAir())return DestructionCrater.EMPTY;
+        boolean hull=domain.shipId!=0,shared=!state.hasBlockEntity();
+        var cache=hull?HULL_MATERIALS:TERRAIN_MATERIALS;
+        double[] m=shared?cache.get(state):null;
+        if(m==null){
+            List<AABB> boxes=state.getCollisionShape(level,pos).toAabbs();
+            boolean fluid=!state.getFluidState().isEmpty()&&boxes.isEmpty();
+            if(!fluid&&boxes.isEmpty()&&state.getShape(level,pos).toAabbs().isEmpty())m=new double[3];
+            else{
+                double[] a=armour(level,state,pos,fluid,hull);
+                m=new double[]{fluid?DestructionCrater.FLUID:a[0]>=Double.MAX_VALUE?DestructionCrater.WALL:DestructionCrater.SOLID,a[0],a[1]};
+            }
+            if(shared)cache.put(state,m);
+        }
+        // Ship storage voxels are sampled only in their explicit ship domain.
+        if(m[0]==DestructionCrater.EMPTY||!hull&&VsPhysics.shipAt(level,pos)!=null)return DestructionCrater.EMPTY;
+        out[0]=m[1];out[1]=m[2];return (int)m[0];
     }
 
     /** The cell's chunk is loaded right now; never asks for a lease (absolute zone: loaded chunks only). */
@@ -531,6 +573,7 @@ public final class WeaponDestructionService extends SavedData {
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event){
         if(event.phase!=TickEvent.Phase.END)return;
         long start=System.nanoTime();List<ServerLevel> levels=new ArrayList<>();
+        TERRAIN_MATERIALS.clear();HULL_MATERIALS.clear();
         for(ServerLevel level:event.getServer().getAllLevels())if(VsPhysics.isLiveLevel(level)){get(level);levels.add(level);}
         // BLAST-3: per dimension up to ACTIVE_PER_DIMENSION runnable jobs of this session and as many from the save; a slot freed by a
         // finished or waiting job is filled at once. The save's jobs are stepped only while no job of this session is. The queue keeps
@@ -656,7 +699,7 @@ public final class WeaponDestructionService extends SavedData {
     private void remember(UUID id){completed.add(id);while(completed.size()>8192)completed.remove(completed.iterator().next());}
     public boolean claimTerminal(UUID id){if(completed.contains(id))return false;remember(id);setDirty();return true;}
     public boolean completed(UUID id){return completed.contains(id);}
-    @SubscribeEvent public static void stop(ServerStoppedEvent event){LIVE.clear();roundRobin=0;INDEX.clear();}
+    @SubscribeEvent public static void stop(ServerStoppedEvent event){LIVE.clear();roundRobin=0;INDEX.clear();TERRAIN_MATERIALS.clear();HULL_MATERIALS.clear();}
 
     public String diagnostics(){long[] sorted=Arrays.copyOf(timings,timingCount);Arrays.sort(sorted);long p95=timingCount==0?0:sorted[(int)Math.ceil(timingCount*.95)-1];return "jobs="+jobs.size()+" submitted="+submitted+" finished="+finished+" duplicate="+duplicates+" unknown="+unknown+" applied="+applied+" absolute="+absolute+" stale="+stale+" visits="+lastVisits+" commits="+lastCommits+" globalUs="+lastNanos/1000+" activeP95Us="+p95/1000+" maxUs="+maxNanos/1000+" maxDelayTicks="+maxDelay;}
 

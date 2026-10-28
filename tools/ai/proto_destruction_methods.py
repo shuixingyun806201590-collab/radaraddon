@@ -203,7 +203,7 @@ if __name__=='__main__':
             q=out/'src'/n;q.parent.mkdir(parents=True,exist_ok=True);q.write_text(s,encoding='utf-8')
         r=subprocess.run([c.tool('javac'),'-encoding','UTF-8','-d',str(out/'cls'),*map(str,(out/'src').rglob('*.java'))],capture_output=True,text=True)
         assert r.returncode==0,r.stderr[-3000:]
-        r=subprocess.run([c.tool('java'),'-Xms4g','-Xmx4g','-XX:+UseParallelGC','-cp',str(out/'cls'),'com.yourname.radaraddon.destruction.Proto'],capture_output=True,text=True,encoding='utf-8',errors='replace')
+        r=subprocess.run([c.tool('java'),'-Dradaraddon.blastModel=rays','-Xms4g','-Xmx4g','-XX:+UseParallelGC','-cp',str(out/'cls'),'com.yourname.radaraddon.destruction.Proto'],capture_output=True,text=True,encoding='utf-8',errors='replace')
         print(r.stdout,end='')
         assert r.returncode==0,r.stderr[-2000:]
         print('PASS dense ray model identical to production in every case')

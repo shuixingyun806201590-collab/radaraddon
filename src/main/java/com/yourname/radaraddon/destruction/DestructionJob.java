@@ -99,6 +99,10 @@ public final class DestructionJob {
     /** Blast trace only (DestructionTrace); transient. */
     int filtered, broken, shipBroken;
     final Set<Long> droppedShips=new HashSet<>();
+    /** BLAST-4 field cursor (DestructionCrater), transient: once it runs ray > 0, so a checkpoint is compact and a reload re-runs it. */
+    private DestructionCraterRun craterRun;
+    /** A snapshot taken mid-ray (saves from before C4): its cells hold the dose of the rays already cast, so it finishes with rays. */
+    boolean rayResume;
     private final double[] directionBuffer = new double[3];
     private Vec3 worldDirection,localDirection;
     // Integer DDA cursor. Never re-derive the cell from origin+dir*t: at VS shipyard
@@ -184,12 +188,7 @@ public final class DestructionJob {
         if(!pendingShips.isEmpty()&&!service.resolveDomains(level,this)){waits++;return false;}
         if(secondaryPending){secondaryPending=false;service.secondary(level,this);return false;}
         if(ray>=request.profile().rays()) {
-            if(commits==null){
-                commits=new ArrayList<>();
-                for(var cell:cells.values())if((cell.absolute||DestructionMath.worthCommit(cell.dose,cell.toughness,cell.kinetic))&&!cell.state.isAir())commits.add(cell);
-                commits.sort(Comparator.comparingDouble(this::distanceSquared)
-                    .thenComparingLong(c->DestructionMath.mix(c.ref.position()^request.seed()^c.ref.shipId())));
-            }
+            if(commits==null)commits=commitTable();
             if(!eventsFiltered){if(!service.filterEvents(level,this)){waits++;return false;}eventsFiltered=true;return false;}
             if(commit<commits.size()){
                 var cell=commits.get(commit);
@@ -201,6 +200,13 @@ public final class DestructionJob {
         if(absolutePending&&!absolute(service,level))return false;
         if(corePending&&!core(service,level))return false;
         if(!jetPending&&bfPending&&!backface(service,level))return false;
+        if(!jetPending&&DestructionCrater.enabled&&!rayResume){
+            // BLAST-4: one energy field per domain instead of the rays. ray > 0 from here on: a checkpoint is compact and a reload
+            // re-runs the field from the request, so no cell is dosed twice.
+            if(ray==0)ray=1;
+            if(!crater(service,level))return false;
+            ray=request.profile().rays();return false;
+        }
         if(worldDirection==null){
             if(jetPending)worldDirection=request.direction().normalize();
             else{
@@ -434,6 +440,99 @@ public final class DestructionJob {
         return 0;
     }
 
+    /**
+     * BLAST-4: up to SLICE field cells per step, every domain in turn (DestructionCrater); true once all are done. A cell is read
+     * from the cells the job holds, else the world; a chunk not loaded yet waits as a ray does (terrain parks and leases it). All of
+     * a cell's reads come before its dose, so a cell met again after a wait is never dosed twice. Cells outside a ship's box are
+     * empty there, as rays are clipped to it. Only doses worth a commit open a new cell; held cells take any dose.
+     */
+    private boolean crater(WeaponDestructionService service,ServerLevel level){
+        var run=craterRun;
+        if(run==null)run=craterRun=new DestructionCraterRun(domains,cells.values());
+        var p=request.profile();
+        int budget=DestructionCrater.SLICE;
+        while(run.domain<domains.size()){
+            var frame=domains.get(run.domain);
+            if(run.plan==null)run.begin(DestructionCrater.plan(DestructionCrater.radius(p,boredReach)),frame,request.direction(),p.directional());
+            var plan=run.plan;var held=run.held[run.domain];AABB box=frame.bounds==null?null:frame.bounds.inflate(1);
+            for(;run.node<plan.size;run.node++){
+                if(budget--<=0)return false;
+                int q=run.node,parent=plan.parent[q];
+                float lost=q==0?0:run.lost[parent]+run.rate[parent]*plan.step[q];
+                double gain=run.dir==null||q==0?1:1+p.directional()*(plan.x[q]*run.dir.x+plan.y[q]*run.dir.y+plan.z[q]*run.dir.z)/plan.dist[q];
+                double e=p.power()*gain-lost;
+                if(!(e>0)){run.lost[q]=Float.POSITIVE_INFINITY;continue;}
+                BlockPos pos=new BlockPos(run.baseX+plan.x[q],run.baseY+plan.y[q],run.baseZ+plan.z[q]);
+                Vec3 centre=Vec3.atCenterOf(pos);
+                DestructionCell cell=held.get(pos.asLong());
+                int kind;double h=0,t=0;
+                if(cell!=null){kind=craterKind(cell);h=cell.hardness;t=cell.toughness;}
+                else if(box!=null&&!box.contains(centre))kind=DestructionCrater.EMPTY;
+                else{
+                    kind=service.craterCell(level,this,frame,pos,run.out);
+                    if(kind==DestructionCrater.WAIT){waits++;return false;}
+                    h=run.out[0];t=run.out[1];
+                }
+                double rate=kind==DestructionCrater.EMPTY?0:DestructionCrater.loss(kind,cell!=null&&cell.bored,e,h,t);
+                boolean any=kind!=DestructionCrater.EMPTY;
+                if(domains.size()>1){
+                    // Other domains' cells at this world point take their share of the ray (a hull shields the ground under it).
+                    Vec3 world=frame.worldOffset(centre);
+                    for(int g=0;g<domains.size();g++){
+                        if(g==run.domain)continue;
+                        var other=domains.get(g);Vec3 local=other.origin.add(other.vector(world));
+                        if(other.bounds!=null&&!other.bounds.inflate(1).contains(local))continue;
+                        BlockPos at=BlockPos.containing(local);
+                        DestructionCell c=run.held[g].get(at.asLong());
+                        int k;double oh,ot;
+                        if(c!=null){k=craterKind(c);oh=c.hardness;ot=c.toughness;}
+                        else{k=service.craterCell(level,this,other,at,run.out);if(k==DestructionCrater.WAIT){waits++;return false;}oh=run.out[0];ot=run.out[1];}
+                        if(k!=DestructionCrater.EMPTY){any=true;rate+=DestructionCrater.loss(k,c!=null&&c.bored,e,oh,ot);}
+                    }
+                }
+                if(kind==DestructionCrater.SOLID){
+                    double v=DestructionCrater.dose(e,h,t,plan.dist[q],p.rays(),p.power());
+                    if(v>0){
+                        v*=DestructionMath.noise(centre.x-frame.origin.x,centre.y-frame.origin.y,centre.z-frame.origin.z,request.seed());
+                        if(cell==null&&DestructionMath.worthCommit(v,t,false)){
+                            cell=service.sample(level,this,frame,pos);
+                            if(cell==null){waits++;return false;}
+                            if(craterKind(cell)==DestructionCrater.SOLID)held.put(pos.asLong(),cell);else cell=null;
+                        }
+                        if(cell!=null&&!cell.fluid)cell.dose+=v;
+                    }
+                }
+                run.lost[q]=lost;run.rate[q]=(float)(any?rate:.65);
+            }
+            run.plan=null;run.domain++;
+        }
+        craterRun=null;return true;
+    }
+
+    private static int craterKind(DestructionCell cell){
+        if(cell.shape.isEmpty()||cell.state.isAir())return DestructionCrater.EMPTY;
+        if(cell.fluid)return DestructionCrater.FLUID;
+        return cell.hardness>=Double.MAX_VALUE?DestructionCrater.WALL:DestructionCrater.SOLID;
+    }
+
+    /**
+     * The cells to commit, nearest the blast first, ties in a fixed hashed order. Each cell's distance is worked out once (it was
+     * worked out again in every comparison: 12 ms single steps, card BLAST-3 §7); the stable sort keeps the order identical.
+     */
+    private List<DestructionCell> commitTable(){
+        List<DestructionCell> table=new ArrayList<>();
+        for(var cell:cells.values())if((cell.absolute||DestructionMath.worthCommit(cell.dose,cell.toughness,cell.kinetic))&&!cell.state.isAir())table.add(cell);
+        int m=table.size();double[] d2=new double[m];long[] tie=new long[m];Integer[] order=new Integer[m];
+        for(int i=0;i<m;i++){
+            var c=table.get(i);order[i]=i;d2[i]=distanceSquared(c);
+            tie[i]=DestructionMath.mix(c.ref.position()^request.seed()^c.ref.shipId());
+        }
+        Arrays.sort(order,(a,b)->{int c=Double.compare(d2[a],d2[b]);return c!=0?c:Long.compare(tie[a],tie[b]);});
+        List<DestructionCell> sorted=new ArrayList<>(m);
+        for(int i:order)sorted.add(table.get(i));
+        return sorted;
+    }
+
     /** Jet pass over the sorted hits of one line: hole what the budget pays for, scar the cell where it stops. */
     private void bore(){
         double budget=request.profile().penetration();
@@ -612,6 +711,7 @@ public final class DestructionJob {
         if(job.bfFound&&job.bfCenter==null){job.bfFound=false;job.bfPending=false;}
         for(Tag a:n.getList("bfSoft",Tag.TAG_COMPOUND)){CompoundTag c=(CompoundTag)a;job.bfSoft.put(new DamageCellRef(c.getString("dim"),c.getLong("ship"),c.getLong("section")),BitSet.valueOf(c.getByteArray("bits")));}
         job.ray=n.getInt("ray");job.eventsFiltered=n.getBoolean("filtered");
+        job.rayResume=job.ray>0&&job.ray<job.request.profile().rays();
         for(Tag a:n.getList("air",Tag.TAG_COMPOUND)){CompoundTag c=(CompoundTag)a;job.airSections.put(new DamageCellRef(c.getString("dim"),c.getLong("ship"),c.getLong("section")),BitSet.valueOf(c.getByteArray("bits")));}
         for(Tag a:n.getList("cells",Tag.TAG_COMPOUND)){
             CompoundTag c=(CompoundTag)a;List<AABB> boxes=new ArrayList<>();

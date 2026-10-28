@@ -119,6 +119,8 @@ public class WeaponDestructionService {
   job.cells.put(ref,cell);return cell;
  }
  boolean filterEvents(ServerLevel l,DestructionJob j){return true;}
+ /** BLAST-4 crater field: these scenes pin the ray model (-Dradaraddon.blastModel=rays). */
+ int craterCell(ServerLevel l,DestructionJob j,DestructionDomain d,BlockPos p,double[] out){throw new AssertionError("ray-model scenes");}
  void secondary(ServerLevel l,DestructionJob j){}
  boolean prepareCookoff(ServerLevel l,DestructionJob j){throw new AssertionError("cookoff preparation belongs to live-level integration");}
  boolean resolveDomains(ServerLevel l,DestructionJob j){return false;}
@@ -813,12 +815,12 @@ def main():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(source, encoding='utf-8')
         package = Path('com/yourname/radaraddon/destruction')
-        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionSchedule','DestructionTrace','WarheadDestructionProfile','DestructionJob','DestructionCellIndex','ImpactGeometry','BackfaceMath','BackfaceFxPayload','ImpactFace','ImpactSnapshot','ImpactSnapshotStore','ImpactIncident','RuntimeImpactFreeze']:
+        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionSchedule','DestructionTrace','WarheadDestructionProfile','DestructionJob','DestructionCellIndex','ImpactGeometry','BackfaceMath','BackfaceFxPayload','ImpactFace','ImpactSnapshot','ImpactSnapshotStore','ImpactIncident','RuntimeImpactFreeze','DestructionCrater','DestructionCraterPlan','DestructionCraterRun']:
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]
         subprocess.run([tool('javac'),'-encoding','UTF-8','-d',str(root/'out'),*sources],check=True)
-        subprocess.run([tool('java'),'-Xmx512m','-cp',str(root/'out'),'com.yourname.radaraddon.destruction.DestructionTest'],check=True)
+        subprocess.run([tool('java'),'-Xmx512m','-Dradaraddon.blastModel=rays','-cp',str(root/'out'),'com.yourname.radaraddon.destruction.DestructionTest'],check=True)
 
 if __name__ == '__main__':
     main()
