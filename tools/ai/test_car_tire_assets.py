@@ -132,13 +132,14 @@ def kinematics(G):
         b = G.world_point(mdl, "wheel", (cx, G.HUB_Y - G.r_px(kind), 0.0), G.pose(kind, sc, st, 0.0))
         check(math.dist(h, (cx, 8.0, 0.0)) < 1e-9 and math.dist(b, (cx, 8.0 - G.r_px(kind), 0.0)) < 1e-9,
               f"{kind}: 转向 / 滚转绕轮心（主销在轮心）：轮心不动、满舵时接地点仍在轮心正下方")
-        # 像素圆：胎面最高 / 最低 / 最前 / 最后都正好在轮心 ± R（= 物理半径），全部方块轴对齐、不重叠
+        # 多边形轮：每块都是过轮心、长 2r 的长方块 → 内切圆 = 物理半径（平边朝下时轮底正在接地点）；边数 = 2 × 块数
         tire = [c for c in mdl.cubes if c["part"] == "tire"]
         R = G.r_px(kind)
-        ext = (max(c["min"][1] + c["size"][1] for c in tire) - G.HUB_Y, G.HUB_Y - min(c["min"][1] for c in tire),
-               max(c["min"][2] + c["size"][2] for c in tire), -min(c["min"][2] for c in tire))
-        check(abs(R - round(R)) < 1e-12 and all(abs(e - R) < 1e-9 for e in ext), f"{kind}: 像素圆外径 = 物理半径 {R:g} px（整 px）")
-        check(all(not any(c["rot"]) for c in mdl.cubes), f"{kind}: 全部方块轴对齐（MC 像素风，无斜转块）")
+        ok = all(abs(max(c["size"][1], c["size"][2]) - 2 * R) < 1e-9 and abs((c["min"][1] + c["size"][1] / 2) - G.HUB_Y) < 1e-9
+                 and abs(c["min"][2] + c["size"][2] / 2) < 1e-9 for c in tire)
+        check(ok and len(tire) * 2 == k["sides"], f"{kind}: {k['sides']} 边形胎体，内切圆 = 物理半径 {R:g} px")
+        check(all(c["rot"][0] in (0.0, 22.5, -22.5, 45.0, -45.0) and not c["rot"][1] and not c["rot"][2] for c in mdl.cubes),
+              f"{kind}: 方块只绕 X 转 0 / ±22.5 / ±45°（物品模型合法）")
         bones = {b["name"] for b in mdl.bones}
         check({"root", "carrier", "steer", "wheel", "spring_u", "spring_l"} <= bones, f"{kind}: 骨骼齐全")
 

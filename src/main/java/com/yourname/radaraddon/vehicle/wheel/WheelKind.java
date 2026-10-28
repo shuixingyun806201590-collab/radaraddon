@@ -43,10 +43,10 @@ public enum WheelKind {
 	/** VW-2 大轮尾轮：0.45 m 单轮、摇臂减震；固定不收、随指令反向转向。手感同 {@link #TAIL_WHEEL}。 */
 	TAIL_BIG("tail_big", 0.45, 1.15, 0.30, 0.55, 2.8, 1.1, 30.0, 0.3, true, false, false, 0.0, 12.0 / 256.0, 3.5 / 16.0),
 	/**
-	 * CT-1 汽车轮胎（小，r 0.75 格 = 12 px）：方块是一格 Create 机壳驱动单元，轮胎挂在外侧（轮心外移 {@link #anchorSide}），内侧面接传动杆；
+	 * CT-1 汽车轮胎（小 r 0.7）：方块是一格 Create 机壳驱动单元，轮胎挂在外侧（轮心外移 {@link #anchorSide}），内侧面接传动杆；
 	 * 直驱（轮子转速 = 轴转速，speedPerRpm = 2πr/60）；挂点高使静载轮心正在方块中心（与传动杆同高）。手感同 {@link #STANDARD}。
 	 */
-	TIRE_SMALL("tire_s", 0.75, 0.50, 0.35, 0.35, 0.75, 1.5, 35.0, 0.7, true, true, false, 0.0, 2.0 * Math.PI * 0.75 / 60.0,
+	TIRE_SMALL("tire_s", 0.70, 0.50, 0.35, 0.35, 0.75, 1.5, 35.0, 0.7, true, true, false, 0.0, 2.0 * Math.PI * 0.70 / 60.0,
 			0.5 + 0.65 * 0.50, 0.0, 16.0 / 16.0),
 	/** CT-1 汽车轮胎（中 r 1.0），同 {@link #TIRE_SMALL}。 */
 	TIRE_MEDIUM("tire_m", 1.00, 0.60, 0.35, 0.35, 0.75, 1.5, 35.0, 0.7, true, true, false, 0.0, 2.0 * Math.PI * 1.00 / 60.0,
