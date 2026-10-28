@@ -1,6 +1,6 @@
 # 甲板双体接触与电磁弹射：张紧误脱、前轮被拖离甲板、弹射杆穿模、对准太苛刻
 
-- 状态：两体 40 + 弹射 188 + 资源 73 项通过；改动文件 javac 0 错；游戏待验（EM-1 + R3 + R4）
+- 状态：两体 40 + 弹射 195 + 资源 73 项通过；改动文件 javac 0 错；游戏待验（EM-1 + R3–R5）
 - 适用范围：`vs2/Deck*`、`VsWheelInducer`、`vehicle/catapult/`、前起落架 `launch_bar`、`art/emals/`；VS 2.3.0-beta.10；2026-10-27
 - 检索词：航母 甲板 反作用力 弹射 EMALS 牵制杆 弹射杆 梭车 推块 对正 穿模 峰均比 随动 脱钩 苛刻
 - 来源：[EM-1 任务卡](../../docs/ai/tasks/2026-10-27-emals-deck.md)；`tools/ai/test_deck_wheel_sim.py`、`test_emals_sim.py`、`test_emals_assets.py`
