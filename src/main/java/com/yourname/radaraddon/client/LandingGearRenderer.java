@@ -38,6 +38,8 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 		model.getBone("ext").ifPresent(bone -> {
 			bone.setScaleY((float) p.extScaleY);
 			bone.markScaleAsChanged();
+			// ZF-1：没加长时撑杆缩到 1e-4 高，各块上下端面全压在支柱接头那一个平面上 → 闪；直接不画（ext 没有子骨骼）
+			bone.setHidden(p.extScaleY < 0.01);
 		});
 		posY(model, "lower", p.lowerPosY);
 		posY(model, "piston", p.pistonPosY);

@@ -12,8 +12,11 @@ public final class CatapultTuning {
 	public static final double G = 9.81;
 	/** 电能 → 机械能效率（直线感应电机 + 变频）。 */
 	public static final double EFFICIENCY = 0.90;
-	/** 直线电机最大推力 N。 */
-	public static final double MAX_FORCE = 2.0e6;
+	/**
+	 * 直线电机最大推力 N。R5（2026-10-28 用户"弹射器的弹射载重限制可以解除一些"）：2 MN（照福特级 45 t）→ 20 MN。
+	 * VS 方块飞机动辄一两百吨，60 m/s、60 格轨道原来只能弹 60 t 左右；现在同条件约 600 t，限制主要剩 5 g 过载。
+	 */
+	public static final double MAX_FORCE = 20.0e6;
 	/** 机体结构允许的最大纵向过载（g）。 */
 	public static final double MAX_ACCEL_G = 5.0;
 	/** 预检时推力只用到上限的这个比例（给闭环留余量）。 */

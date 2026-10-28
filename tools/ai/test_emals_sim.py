@@ -253,6 +253,8 @@ public class EmalsSimProbe extends DeckSimProbe {
   launch("l45", 45000, 67, 90, 0, 0, 0.4);
   launch("sea30", 30000, 60, 60, 15, 2.0, 0.4);
   launch("sea45", 45000, 67, 90, 15, 2.0, 0.4);
+  // R5：200 t 重型（原来推力上限 2 MN 只到 ~60 t）
+  launch("heavy200", 200000, 60, 90, 0, 0, 0.4);
   // 前轮偏中线 0.4 m 挂钩 + 甲板横摇 ±3°：导向把弹射杆拉回中线，不中止
   offX = 0.4; rollDeg = 3.0;
   launch("offset", 30000, 60, 60, 15, 2.0, 0.4);
@@ -340,8 +342,11 @@ public class EmalsSimProbe extends DeckSimProbe {
    out("refuseShort", "refused", !sh.ok() && "STROKE".equals(sh.reason()) ? 1 : 0);
    CatapultPreflight ok = CatapultPreflight.check(30000, 0, 60, 57);
    out("energy", "formula", ok.ok() ? Math.abs(ok.requiredJ() - 0.5 * 30000 * 60 * 60 / CatapultTuning.EFFICIENCY) / ok.requiredJ() : 1);
-   CatapultPreflight f = CatapultPreflight.check(80000, 0, 50, 27);
+   CatapultPreflight f = CatapultPreflight.check(450000, 0, 50, 27);
    out("refuseForce", "refused", !f.ok() && "FORCE".equals(f.reason()) ? 1 : 0);
+   // R5：80 t 同条件（3.7 MN）原来被拒，推力上限放到 20 MN 后放行
+   CatapultPreflight f80 = CatapultPreflight.check(80000, 0, 50, 27);
+   out("refuseForce", "ok80t", f80.ok() ? 1 : 0);
    // 拒绝时状态不变（仍挂着，没有推力）
    EmalsSimProbe p = setup(30000, 60, 0, 0);
    p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd);
@@ -547,7 +552,14 @@ GATES += [
     ("refuseAccel", "stillHooked", ">=", 1, "拒绝时状态不变：仍挂着、没有推力（不冷弹射）"),
     ("refuseShort", "refused", ">=", 1, "预检：轨道太短（行程 4 m）→ 拒绝"),
     ("energy", "formula", "<=", 1e-9, "用电记录：½mv²/η（R1 去掉储能方块后电源不设上限，只记录）"),
-    ("refuseForce", "refused", ">=", 1, "预检：80 t 要 1.9 MN 以上（超推力余量）→ 拒绝"),
+    ("refuseForce", "refused", ">=", 1, "预检：450 t 在 27 m 行程到 50 m/s 要 20.8 MN（超推力余量 18.4 MN）→ 拒绝"),
+    ("refuseForce", "ok80t", ">=", 1, "R5：80 t 同条件要 3.7 MN（原上限 2 MN 拒绝）→ 放行"),
+    ("heavy200", "preOk", ">=", 1, "R5：200 t / 60 m/s / 轨道 90 要 4.1 MN（原上限拒绝）→ 预检通过"),
+    ("heavy200", "released", ">=", 1, "R5：200 t 行程末端脱钩"),
+    ("heavy200", "aborts", "<=", 0, "R5：200 t 无中止"),
+    ("heavy200", "endErr", "<=", 0.02, "R5：200 t 末速误差 ≤ 2%"),
+    ("heavy200", "p2m", "<=", 1.10, "R5：200 t 峰均比 ≤ 1.10"),
+    ("heavy200", "lateral", "<=", 0.03, "R5：200 t 行程中挂头离中线 ≤ 0.03 m"),
     ("abortAir", "aborted", ">=", 1, "行程中整机被抬离甲板（挂点抬高超过杆长 > 0.15 s）→ 中止"),
     ("abortAir", "forceAfter", "<=", 0, "中止后不再施力"),
     ("abortDeck", "aborted", ">=", 1, "甲板快照丢失 → 立即中止、零推力"),

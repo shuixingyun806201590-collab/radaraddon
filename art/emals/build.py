@@ -124,8 +124,10 @@ def track(part):
     m.box([0, 0, 0], [16, SLOT_FLOOR, 16], m_all("casing", up="slot", east="stator", west="stator"), part="base")
     m.box([0, SLOT_FLOOR, 0], [SLOT_X0, 16, 16], m_all("casing", up=deck, east="slot", down=None), part="deck")
     m.box([SLOT_X1, SLOT_FLOOR, 0], [16, 16, 16], m_all("casing", up=deck, west="slot", down=None), part="deck")
-    m.box([SLOT_X0, SLOT_FLOOR, 0], [SLOT_X0 + RAIL_W, SLOT_FLOOR + 1, 16], m_all("rail", down=None), part="rail")
-    m.box([SLOT_X1 - RAIL_W, SLOT_FLOOR, 0], [SLOT_X1, SLOT_FLOOR + 1, 16], m_all("rail", down=None), part="rail")
+    # 导轨止于封槽块（ZF-1：原来通到方块边，端面和封槽块端面共面 → 闪）
+    rz0, rz1 = (1, 16) if part == "end" else (0, 15) if part == "start" else (0, 16)
+    m.box([SLOT_X0, SLOT_FLOOR, rz0], [SLOT_X0 + RAIL_W, SLOT_FLOOR + 1, rz1], m_all("rail", down=None), part="rail")
+    m.box([SLOT_X1 - RAIL_W, SLOT_FLOOR, rz0], [SLOT_X1, SLOT_FLOOR + 1, rz1], m_all("rail", down=None), part="rail")
     if part == "start":
         m.box([SLOT_X0, SLOT_FLOOR, 15], [SLOT_X1, 16, 16], m_all("casing", up=deck, north="slot", down=None), part="cap")
     if part == "end":
@@ -139,7 +141,7 @@ def controller():
     m = Model("emals_controller")
     m.box([1, 0, 1], [15, 1, 15], m_all("cabinet", up=None), part="plinth")
     m.box([1.5, 1, 3], [14.5, 9, 14.5], m_all("cabinet", north="vent", up=None, down=None), part="body")
-    m.box([1.5, 8, 1.5], [14.5, 9.5, 9.5], m_all("cabinet", up="panel"), rot=("x", -22.5, [8, 9, 9]), part="desk")
+    m.box([1.6, 8, 1.5], [14.4, 9.5, 9.5], m_all("cabinet", up="panel"), rot=("x", -22.5, [8, 9, 9]), part="desk")  # 比机柜窄 0.1（ZF-1：侧面不共面）
     m.box([1.5, 9, 9], [14.5, 14, 14.5], m_all("cabinet", down=None), part="hood")
     m.box([3, 10, 8.5], [13, 13.5, 9], m_all("cabinet", north="screen"), part="screen")
     m.box([4, 14, 10], [12, 15, 13], m_all("cabinet", north="lamp", up="panel"), part="lamps")
