@@ -2002,6 +2002,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.network.ExtNetwork.register();
                   com.yourname.radaraddon.network.CatapultNetwork.register();
                   com.yourname.radaraddon.network.TrackNetwork.register();
+                  com.yourname.radaraddon.network.RotorNetwork.register();
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
                   com.yourname.radaraddon.observer.net.ObserverNetwork.register();

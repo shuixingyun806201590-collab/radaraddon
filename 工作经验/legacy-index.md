@@ -14,6 +14,7 @@
 - `GPS 火控只剩地图 scissor depth GUI` → [界面状态泄漏](lessons/gui-state.md)。（10-26 自索引移入）
 - 舰载模型落地/整合缺类 → [接入](lessons/naval-model-integration.md)、[目录](lessons/fleet-catalog-runtime.md)、[水雷轨道与旋翼](lessons/fleet-visual-rework.md)。（10-26 自索引移入）
 - `副本刷物品` → [剥物品](lessons/shipyard-copy-strip.md)。（10-28 自索引移入，索引超预算）
+- `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)。（10-28 自索引移入，索引超预算）
 - `pfm No chunk exists` → [PFM邻读](lessons/pfm-worldgen-neighbor-read.md)。（10-26 自索引移入）
 - `CNF NoClassDefFoundError FakeLevel getBlockEntity Already building Tesselator` → [运行边界](lessons/runtime-boundaries.md)；`错配BE KH38崩` → [换块](lessons/contraption-be-mismatch.md)。（10-26 自索引移入）
 - `log刷屏 VMod Copycats 蓝图预览 AssertionError` → [待修记录](../docs/ai/tasks/2026-10-12-stability-followup.md)；未验。（10-26 自索引移入）
