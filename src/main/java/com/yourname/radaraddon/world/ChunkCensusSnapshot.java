@@ -29,11 +29,9 @@ public final class ChunkCensusSnapshot {
 	}
 
 	void add(String groupName, long packedPos, int ticketLevel) {
-		Integer g = groupIndex.get(groupName);
-		if (g == null) {
-			g = groupIndex.size();
-			groupIndex.put(groupName, g);
-		}
+		Integer known = groupIndex.get(groupName);
+		int g = known != null ? known : groupIndex.size();
+		if (known == null) groupIndex.put(groupName, g);
 		pos.add(packedPos);
 		level.add(ticketLevel);
 		group.add(g);

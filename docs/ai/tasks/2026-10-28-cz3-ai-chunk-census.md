@@ -1,6 +1,6 @@
 # CZ-3 控制区 AI 性能与区块票专项：量化、区块票普查、反射热点
 
-- 状态：待审（编译见第 5 段；替身测试通过；游戏待验）
+- 状态：待审（编译通过（改动行）；替身测试通过；游戏待验）
 - 来源：用户 2026-10-28："做昨天应该是给了你一个spark报告 你看看我们的控制区我们控制区的ai有没有优化问题（今天早上还说有相关区块问题）专项调查处理 可以搜索网上的技术资源或者讨论 还有成功的开源技术去优化修复"。长期要求：不牺牲原效果。
 - 执行：Claude Opus 5.5（本会话）；审查：GPT 或 Fable（不是本会话）
 - 基线：`integrate-20261014@b6ddde54`｜分支：`perf/cz-ai-chunks`（只推这个分支；不合整合线、不动 main、不开 PR、不部署，用户稍后统一合线）
@@ -71,14 +71,16 @@
   4. 再录 spark：`getShipyardLevel`、`onLevelTick` 下不再有 `Class.getMethod`/`NoSuchMethodException`；普查 mixin 总占比 <0.1%。
 
 ## 5 自检
-- [ ] 推送：见第 6 段
-- [ ] 编译：见第 6 段
-- [x] 测试：`test_chunk_census.py` PASS 46
-- [x] 无吞异常代替修复：普查字段缺失 WARN 一次、该部分跳过；反射回退与原逻辑一致
+- [x] 推送：`perf/cz-ai-chunks`（提交号见第 6 段）；未合整合线、未部署
+- [x] 编译：本机临时 ForgeGradle 6 工程（Forge 1.20.1-47.2.0、official 映射、Temurin 17）取 compileClasspath，javac 编 8 个改动文件：普查 5 个、`ServerEvents`、`VS2ReflectionHelper` **0 错误**；`MixinCannonControllerTelDrive` 18 个错误全在未改动行（缺 TAOV/ControlCraft/CBC jar，本机没有 `libs/`），改动行 0 错误。反证：故意写错一行能报出来（确认做了类型检查）。完整 `reobfJar`/`sealCores` 未跑（无 libs、按卡不部署）。
+- [x] 测试：`test_chunk_census.py` PASS 46；回归 `test_chunk_index` 41、`test_ai_terrain_tickets` 22、`test_cc_sync_tracking` 33、`test_vs_dense_terrain` 14、`test_campaign_shell` 62、`test_campaign_capture` 113、`test_campaign_arrival` 17、`test_taov_campaign_separation` 17、`test_campaign_hull_claims`/`test_campaign_pool_guard` 全过
+- [x] 旧代码上失败：把 `VS2ReflectionHelper` 换回 `b6ddde54` 版，`test_chunk_census.py` FAIL 2（每次调用 `getMethod`、未走 ReflectCache）；新旧答案相同那组在旧代码上自然也相同（它证明的是“结果不变”）
+- [x] 无吞异常代替修复：普查字段缺失 WARN 一次、该部分跳过；后台计算出错 WARN 带堆栈；反射回退与原逻辑一致
 - [x] 协议、存档键、注册 ID、SavedData 未改；新静态状态只有计数与缓存（`/radar_chunks` 与周期报告会清零计数）
 
 ## 6 结果
-（提交后填）
+- 编译通过（改动行）；替身测试通过；**游戏未验**（未部署，按用户要求等统一合线）。
+- 提交：`ba03de69`（实现+文档），后续提交补编译结果与一个装箱警告修正。
 
 ## 7 风险、方案与待用户决定
 - **方案 A（待拍板，影响 TAOV AI）：战役/我方机体上的 TAOV 假玩家不按玩家挂视距票**。
