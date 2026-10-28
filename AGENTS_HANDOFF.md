@@ -35,7 +35,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-28 Claude：[VW-4](docs/ai/tasks/2026-10-28-vw4-wheel-jitter.md)修小车蹦/溜;[TR-2](docs/ai/tasks/2026-10-28-tracks-tr2.md)履带整圈/端轮;[CT-1](docs/ai/tasks/2026-10-28-car-tires.md)轮胎,待验
-- 10-28 Claude：[JH-1](docs/ai/tasks/2026-10-28-jh1-ga-aim.md)jh17按真弹道瞄+[CZ-3](docs/ai/tasks/2026-10-28-cz3-ai-chunk-census.md)区块票普查,待验
+- 10-28 Claude：[JH-1](docs/ai/tasks/2026-10-28-jh1-ga-aim.md)jh17瞄准+[PERF-2](docs/ai/tasks/2026-10-28-perf2-autosave-rackmap.md)存档,待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
