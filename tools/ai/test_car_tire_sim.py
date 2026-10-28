@@ -25,7 +25,7 @@ import java.util.*;
 public class CarTireSimProbe {
  interface Terrain { double h(double x, double z); }
 
- static final double DT = 1.0 / 60.0;
+ static double DT = 1.0 / 60.0;  // VW-4 场景改成 1/30、1/20（VS 物理步长），其余 1/60
  static final double BY = 64.0;  // 驱动单元那一行方块的 y（船坞坐标）
 
  final WheelKind kind;
@@ -77,7 +77,8 @@ public class CarTireSimProbe {
  }
 
  WheelFrame rot() { return WheelFrame.fromQuaternion(qx, qy, qz, qw); }
- WheelBodyState state() { return new WheelBodyState(pos, comShip, rot(), vel, omega, mass); }
+ // VW-4：同游戏里 VsWheelInducer 读 VS 转动惯量，求解器按接地点有效质量算
+ WheelBodyState state() { return new WheelBodyState(pos, comShip, rot(), vel, omega, mass, new double[]{1 / ix, 0, 0, 0, 1 / iy, 0, 0, 0, 1 / iz}); }
  long nanos() { return Math.round(step * DT * 1e9); }
 
  /** 方块实体同式：转速 × driveSign（轴 +X、车头 −Z）→ 目标地速。 */
@@ -106,7 +107,7 @@ public class CarTireSimProbe {
  }
 
  void tick() {
-  if (step % 3 == 0) refresh();
+  if (step % Math.max(1, Math.round(1 / (20 * DT))) == 0) refresh();  // 主线程 20 Hz 刷新接地
   WheelBodyState b = state();
   for (int i = 0; i < 4; i++) specs[i] = specs[i].withCmd(cmd());
   WheelStepResult r = solver.step(b, specs, DT, nanos());
@@ -390,6 +391,42 @@ public class CarTireSimProbe {
    out("pose_" + kind.id, "droop", Math.abs(s2.carrierPosY + kind.sag * kind.travel * 16));
    out("pose_" + kind.id, "springSum", Math.abs(s2.springUpScaleY + s2.springLowScaleY - 2));
   }
+  // VW-4 轻木板小车（截图：四角轮胎 + 木板，2×2 / 3×3 格、0.4 / 0.9 t）× VS 物理步长 1/60、1/30、1/20：
+  // 撞一下后停稳不抖不溜；推一下（不驱动不刹车）滚阻把车停住
+  {
+   int[][] lays = {{2, 1}, {3, 2}};
+   double[] ms = {400, 900};
+   double[] dts = {1.0 / 60, 1.0 / 30, 1.0 / 20};
+   for (WheelKind kind : kinds) for (int li = 0; li < 2; li++) for (double dt : dts) {
+    String t = "plank_" + kind.id + "_" + lays[li][0] + "x" + (lays[li][1] + 1) + "_dt" + Math.round(1 / dt);
+    DT = dt;
+    CarTireSimProbe p = new CarTireSimProbe(kind, ms[li], lays[li][0], lays[li][1], flat(), kind.travel * kind.sag + 0.1);
+    p.run(3.0);
+    p.omega = p.omega.add(new WheelVec(0.2, 0.3, 0.15)); p.vel = p.vel.add(new WheelVec(0.3, 0.1, 0.2));
+    p.run(2.0);
+    WheelVec start = p.pos;
+    double motion = 0, bounce = 0, y0 = p.pos.y;
+    p.measure = true;
+    int n = (int) Math.round(10.0 / DT);
+    for (int i = 0; i < n; i++) {
+     p.tick();
+     if (i == n / 2) p.liftoffs = 0;
+     if (i >= n / 2) { motion = Math.max(motion, p.vel.length() + p.omega.length()); bounce = Math.max(bounce, Math.abs(p.pos.y - y0)); }
+    }
+    out(t, "restMotion", motion);
+    out(t, "lateLift", p.liftoffs);
+    out(t, "drift", new WheelVec(p.pos.x - start.x, 0, p.pos.z - start.z).length());
+    // 推一下：0.5 m/s 向前、不驱动不刹车 → 滚阻停住（原式 0.05 m/s 以下不作用，一直溜）
+    CarTireSimProbe q = new CarTireSimProbe(kind, ms[li], lays[li][0], lays[li][1], flat(), kind.travel * kind.sag);
+    q.run(3.0);
+    q.vel = q.vel.add(q.fwdW().mul(0.5));
+    q.run(8.0);
+    WheelVec s0 = q.pos;
+    q.run(5.0);
+    out(t, "creep", new WheelVec(q.pos.x - s0.x, 0, q.pos.z - s0.z).length());
+   }
+   DT = 1.0 / 60;
+  }
   // Create 方向一致性：4 个车头 × 左右两侧，接地按目标地速滚动时，画面轮子绕世界的角速度 = 传动杆角速度（同向同大小）
   {
    int[][] dirs = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};  // 北 东 南 西
@@ -475,6 +512,10 @@ GATES = [
     ("highspeed_", "pitch", "<=", 10.0, "高速俯仰 ≤10°"),
     ("highspeed_", "vEnd", ">=", 0.9, "高速过坎后保持 ≥90% 速度"),
     ("jitter_", "rms", "<=", 0.005, "平地停车抖动 RMS ≤0.005"),
+    ("plank_", "restMotion", "<=", 0.01, "VW-4 轻木板小车 × 物理步长 1/60–1/20：撞一下 5 s 后速度+角速度 ≤0.01（不蹦不抖）"),
+    ("plank_", "lateLift", "<=", 0, "VW-4 撞一下 5 s 后无轮离地"),
+    ("plank_", "drift", "<=", 0.05, "VW-4 撞一下后 10 s 溜动 ≤5 cm"),
+    ("plank_", "creep", "<=", 0.01, "VW-4 推 0.5 m/s、不驱动不刹车：8 s 后 5 s 内溜动 ≤1 cm（滚阻停住）"),
     ("direct_", "v256", "range", (0.999999, 1.000001), "直驱：256 RPM 地速 = 2πr/60 × 256"),
     ("direct_", "zeroFree", ">=", 1, "0 RPM = 不驱动（自由滚动）"),
     ("mount_", "hubCentre", "<=", 1e-12, "挂点高 − 静载轮心下沉 = 方块中心"),

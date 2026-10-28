@@ -73,7 +73,8 @@ public class WheelSimProbe {
  }
 
  WheelFrame rot() { return WheelFrame.fromQuaternion(qx, qy, qz, qw); }
- WheelBodyState state() { return new WheelBodyState(pos, comShip, rot(), vel, omega, mass); }
+ // VW-4：同游戏里 VsWheelInducer 读 VS 转动惯量，求解器按接地点有效质量算
+ WheelBodyState state() { return new WheelBodyState(pos, comShip, rot(), vel, omega, mass, new double[]{1 / ix, 0, 0, 0, 1 / iy, 0, 0, 0, 1 / iz}); }
  long nanos() { return Math.round(step * DT * 1e9); }
 
  void refresh() {

@@ -151,6 +151,20 @@ public final class WheelVehicleSolver {
 		if (contacts == 0) {
 			return new WheelStepResult(WheelVec.ZERO, WheelVec.ZERO, x, new double[n], steer, roll, 0, 0, 0, 0);
 		}
+		// ---- 接地点方向（法向 / 纵向 / 侧向）与 VW-4 耦合上限 ----
+		WheelVec[] fPs = new WheelVec[n], sPs = new WheelVec[n], liftedR = new WheelVec[n];
+		for (int i = 0; i < n; i++) {
+			if (!on[i]) continue;
+			WheelVec nrm = contact[i].normal();
+			WheelVec fl = specs[i].forwardShip().normalize(fwdLocal);
+			WheelVec rl = fl.cross(WheelVec.UP).normalize(rightLocal);
+			WheelVec heading = b.rot().apply(fl.mul(Math.cos(steer[i])).add(rl.mul(Math.sin(steer[i]))));
+			fPs[i] = heading.reject(nrm).normalize(fwdW);
+			sPs[i] = fPs[i].cross(nrm).normalize(WheelVec.ZERO);
+			WheelVec r = contact[i].point().sub(b.com());
+			liftedR[i] = r.addScaled(up, WheelTuning.ROLL_LIFT * Math.max(0.0, -r.dot(up)));
+		}
+		double[] colInv = couplingSums(b, specs, contact, on, fPs, sPs, liftedR);
 		for (int i = 0; i < n; i++) {
 			if (!on[i]) continue;
 			WheelSpec s = specs[i];
@@ -158,10 +172,17 @@ public final class WheelVehicleSolver {
 			double w = staticLoads[i];
 			double kk = WheelTuning.springRate(w, k.sag * s.travel());
 			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound);
+			double mEff = 1.0 / colInv[3 * i];
+			double kMax = WheelTuning.SPRING_DT_CAP * mEff / (dt * dt);
+			kk = Math.min(kk, kMax);
+			c = Math.min(c, WheelTuning.DAMP_DT_CAP * mEff / dt);
 			double v = WheelTuning.clamp(xdot[i], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
 			double f = kk * x[i] + c * v;
 			double bumpAt = WheelTuning.BUMP_START * travelEff[i];
-			if (x[i] > bumpAt) f += WheelTuning.BUMP_GAIN * kk * (x[i] - bumpAt);
+			if (x[i] > bumpAt) {
+				double gain = Math.min(WheelTuning.BUMP_GAIN, Math.max(0.0, WheelTuning.BUMP_DT_CAP * kMax / kk - 1.0));
+				f += gain * kk * (x[i] - bumpAt);
+			}
 			int j = partner(specs, i, n, on);
 			if (j >= 0) f += WheelTuning.ANTI_ROLL * kk * (x[i] - x[j]);
 			if (xdot[i] < 0) f = Math.min(f, k.reboundCap * w);
@@ -216,14 +237,13 @@ public final class WheelVehicleSolver {
 			WheelContact c = contact[i];
 			WheelVec nrm = c.normal();
 			double load = spring[i];
-			WheelVec fl = s.forwardShip().normalize(fwdLocal);
-			WheelVec rl = fl.cross(WheelVec.UP).normalize(rightLocal);
-			WheelVec heading = b.rot().apply(fl.mul(Math.cos(steer[i])).add(rl.mul(Math.sin(steer[i]))));
-			WheelVec fP = heading.reject(nrm).normalize(fwdW);
-			WheelVec sP = fP.cross(nrm).normalize(WheelVec.ZERO);
+			WheelVec fP = fPs[i], sP = sPs[i];
 			WheelVec vc = b.pointVelocity(c.point()).sub(groundVel[i]);  // 相对地面（甲板）
 			double vl = vc.dot(fP), vs = vc.dot(sP);
 			roll[i] = vl;
+			WheelVec r = c.point().sub(b.com()), lifted = liftedR[i];
+			// VW-4：“这一步停住”按接地点的耦合有效质量分（见 couplingSums），重力 / 驻车锚点这类整车平动项仍按 m/n
+			double meLat = 1.0 / colInv[3 * i + 1], meLon = 1.0 / colInv[3 * i + 2];
 			double gl = gravityTop * WheelVec.UP.dot(fP), gs = gravityTop * WheelVec.UP.dot(sP);
 			double grip = WheelTuning.MU * load;
 			double latGrip = s.kind().latGrip;
@@ -231,7 +251,7 @@ public final class WheelVehicleSolver {
 			double ko = WheelTuning.NO_OVERSHOOT / dt;
 
 			// 侧向：简化 Pacejka；驻车时按"本步停住含重力"求，摩擦圆封顶
-			double stopLat = -me * (vs * ko + gs + (hold ? kp * holdOffset.dot(sP) : 0));
+			double stopLat = -(meLat * vs * ko + me * (gs + (hold ? kp * holdOffset.dot(sP) : 0)));
 			double lat;
 			if (hold) {
 				lat = WheelTuning.clamp(stopLat, -gripLat, gripLat);
@@ -247,7 +267,7 @@ public final class WheelVehicleSolver {
 			double drive = 0, brk = 0, rr = 0;
 			boolean slide = false;
 			if (brake > 0) {
-				double stopLong = -me * (vl * ko + gl + (hold ? kp * holdOffset.dot(fP) : 0));
+				double stopLong = -(meLon * vl * ko + me * (gl + (hold ? kp * holdOffset.dot(fP) : 0)));
 				double cap = brake * grip;
 				// TR-2 急刹：履带满刹且这一步停不住 → 抱死在地上滑，纵向只剩动摩擦（画面履带停转，见下）
 				if (s.kind().isTrack() && brake >= 1.0 && Math.abs(vl) > WheelTuning.TRACK_SLIDE_SPEED && Math.abs(stopLong) > cap) {
@@ -260,8 +280,9 @@ public final class WheelVehicleSolver {
 			} else if (driveActive(s) && drivenLoad > 0) {
 				double err = WheelTuning.clamp((cmd.driveSpeed() - vl) / WheelTuning.DRIVE_BAND, -1, 1);
 				drive = mass * cmd.driveAccel() * err * load / drivenLoad;
-			} else if (Math.abs(vl) > 0.05) {
-				rr = -Math.signum(vl) * Math.min(WheelTuning.ROLLING * load, me * Math.abs(vl) * ko);
+			} else if (vl != 0) {
+				// VW-4：滚阻一直作用到停（原来 0.05 m/s 以下不作用，碰一下就以几厘米每秒一直溜）；一步不越过零
+				rr = -Math.signum(vl) * Math.min(WheelTuning.ROLLING * load, meLon * Math.abs(vl) * ko);
 			}
 			double lon = drive + brk + rr;
 			double want = Math.abs(drive) + Math.abs(brk);
@@ -286,9 +307,6 @@ public final class WheelVehicleSolver {
 
 			WheelVec fn = nrm.mul(load);
 			WheelVec ft = fP.mul(lon).add(sP.mul(lat));
-			WheelVec r = c.point().sub(b.com());
-			double height = Math.max(0.0, -r.dot(up));
-			WheelVec lifted = r.addScaled(up, WheelTuning.ROLL_LIFT * height);
 			force = force.add(fn).add(ft);
 			torque = torque.add(r.cross(fn)).add(lifted.cross(ft));
 			wheelForce[i] = fn.add(ft);
@@ -297,6 +315,47 @@ public final class WheelVehicleSolver {
 		if (!force.finite() || !torque.finite()) return WheelStepResult.empty(n);
 		return new WheelStepResult(force, torque, x, spring, steer, roll, contacts, saturated, demand, deliver,
 				wheelForce, wheelPoint);
+	}
+
+	/**
+	 * VW-4 稳定上限。按每轮静载标定的 k / c 与“这一步停住”的切向力（按 m/n 分）对“轻、窄车身 + 外挂大轮”太硬：接地点有效质量
+	 * （含侧倾 / 俯仰）远小于静载份额，显式积分会一边满载一边离地、每步互换（原地蹦 / 来回抖）。A_kl = 力 l（法向在接地点、
+	 * 切向在抬高点）对接地点速度 k 的耦合（含转动），返回每列 Σ_k |A_kl|（下标 3i 法向 / 3i+1 侧向 / 3i+2 纵向）：
+	 * <ul>
+	 *   <li>切向列对所有行求和（Gershgorin 列和：切向“停住”经侧倾 / 俯仰推动别的轮子与法向也算进去，整组切向不过冲）；</li>
+	 *   <li>法向列只对法向行求和（法向弹簧 / 阻尼 / 限位只按法向子系统封顶；连切向一起算对长支柱飞机太紧，着陆反弹门槛不过）。</li>
+	 * </ul>
+	 * 不知道转动惯量 → 只剩平动项，同向的 n 个轮子列和 = n / m（原式 m/n）。
+	 */
+	private static double[] couplingSums(WheelBodyState b, WheelSpec[] specs, WheelContact[] contact, boolean[] on, WheelVec[] fPs,
+			WheelVec[] sPs, WheelVec[] liftedR) {
+		int n = specs.length;
+		WheelVec[] dir = new WheelVec[3 * n], vArm = new WheelVec[3 * n], fArm = new WheelVec[3 * n];
+		for (int i = 0; i < n; i++) {
+			if (!on[i]) continue;
+			WheelVec p = contact[i].point(), lp = b.com().add(liftedR[i]);
+			dir[3 * i] = contact[i].normal();
+			dir[3 * i + 1] = specs[i].cmd().castering() ? null : sPs[i];
+			dir[3 * i + 2] = fPs[i];
+			for (int a = 0; a < 3; a++) {
+				WheelVec d = dir[3 * i + a];
+				if (d == null) continue;
+				vArm[3 * i + a] = b.armShip(p, d);
+				fArm[3 * i + a] = b.applyInvInertia(b.armShip(a == 0 ? p : lp, d));
+			}
+		}
+		double[] sum = new double[3 * n];
+		for (int l = 0; l < 3 * n; l++) {
+			if (dir[l] == null) continue;
+			double acc = 0;
+			for (int k = 0; k < 3 * n; k++) {
+				if (dir[k] == null || (l % 3 == 0 && k % 3 != 0)) continue;
+				double ang = fArm[l].dot(vArm[k]);
+				acc += Math.abs(dir[k].dot(dir[l]) / b.mass() + (Double.isFinite(ang) ? ang : 0.0));
+			}
+			sum[l] = Math.max(acc, 1.0 / b.mass());
+		}
+		return sum;
 	}
 
 	/**

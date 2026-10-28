@@ -101,7 +101,8 @@ public class TrackSimProbe {
  }
 
  WheelFrame rot() { return WheelFrame.fromQuaternion(qx, qy, qz, qw); }
- WheelBodyState state() { return new WheelBodyState(pos, comShip, rot(), vel, omega, mass); }
+ // VW-4：同游戏里 VsWheelInducer 读 VS 转动惯量，求解器按接地点有效质量算
+ WheelBodyState state() { return new WheelBodyState(pos, comShip, rot(), vel, omega, mass, new double[]{1 / ix, 0, 0, 0, 1 / iy, 0, 0, 0, 1 / iz}); }
  long nanos() { return Math.round(step * DT * 1e9); }
 
  /** 方块实体同式：转速 × driveSign（转轴 +X、车头 −Z）→ 目标地速；两侧同一个符号（同一根横轴两端同转速 = 直行）。 */

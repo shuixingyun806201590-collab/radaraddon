@@ -47,6 +47,12 @@ public final class WheelTuning {
 	/** ≤1 格的台阶在轮子眼里变成 31° 斜坡（像实体自动上台阶）；更高的是墙。 */
 	public static final double STEP_ASSIST_MAX = 1.0;
 	public static final double STEP_ASSIST_SLOPE = 0.6;
+	/**
+	 * VW-4 数值稳定上限（显式积分，真实物理步长 dt、接地点耦合有效质量 m，见 {@code WheelVehicleSolver.couplingSums}）：
+	 * 弹簧 k ≤ 1 × m / dt²、阻尼 c ≤ 1 × m / dt、限位后总刚度 ≤ 2 × m / dt²。只在轻、窄车身外挂大轮（侧倾有效质量很小）
+	 * 或物理步长调大时起作用。
+	 */
+	public static final double SPRING_DT_CAP = 1.0, DAMP_DT_CAP = 1.0, BUMP_DT_CAP = 2.0;
 	/** TR-2 履带急刹：满刹（红石 15）且一步停不住 = 履带抱死在地上滑，纵向只剩动摩擦（静摩擦 × 0.85），画面履带停转。 */
 	public static final double TRACK_KINETIC = 0.85;
 	/** 抱死滑行判定的最低地速 m/s（更慢时照原式停车 / 驻车）。 */

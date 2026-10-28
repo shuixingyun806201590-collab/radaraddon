@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.annotation.Nullable;
+import org.joml.Matrix3d;
+import org.joml.Matrix3dc;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -49,6 +51,9 @@ import org.valkyrienskies.core.api.ships.properties.ShipTransform;
 public final class VsWheelInducer implements ShipForcesInducer {
 	private static final Map<Class<?>, Method[]> KINEMATICS = new ConcurrentHashMap<>();
 	private static final AtomicLong ERRORS = new AtomicLong();
+	/** VW-4：VS 物理步长缓存（秒）与上次读配置的时间。 */
+	private static volatile double physDt = WheelTuning.PHYS_DT;
+	private static volatile long physDtRead = Long.MIN_VALUE;
 
 	private final transient ConcurrentHashMap<Long, WheelSpec> wheels = new ConcurrentHashMap<>();
 	private final transient WheelVehicleSolver solver = new WheelVehicleSolver();
@@ -217,18 +222,19 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		try {
 			if (physShip.isStatic()) return;
 			long now = System.nanoTime();
+			double dt = physicsDt(now);
 			WheelBodyState state = readState(physShip, now);
 			if (state == null) return;
 			lastState = state;
 			WheelVec f = WheelVec.ZERO, t = WheelVec.ZERO;
 			if (!wheels.isEmpty()) {
-				WheelVec[] wt = wheelsAndCatapult(state, now);
+				WheelVec[] wt = wheelsAndCatapult(state, now, dt);
 				f = wt[0];
 				t = wt[1];
 			}
 			// AG-1：尾钩（判钩 / 拦阻力），反力分两点给甲板船
 			if (!hooks.isEmpty()) {
-				WheelVec[] at = arrest(state, now);
+				WheelVec[] at = arrest(state, now, dt);
 				if (at != null) {
 					f = f.add(at[0]);
 					t = t.add(at[1]);
@@ -242,7 +248,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	}
 
 	/** 车轮 + 弹射器一步；返回 {力, 对本船质心的力矩}（世界系）。 */
-	private WheelVec[] wheelsAndCatapult(WheelBodyState state, long now) {
+	private WheelVec[] wheelsAndCatapult(WheelBodyState state, long now, double dt) {
 		WheelSpec[] specs = wheels.values().toArray(new WheelSpec[0]);
 		java.util.Arrays.sort(specs, (a, b) -> Long.compare(a.key(), b.key()));
 		// EM-1：站在别的船甲板上的轮子取该船本物理步的快照（没有 / 过期 → 该轮本步不接地）
@@ -252,7 +258,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 			if (decks == null) decks = new WheelBodyState[specs.length];
 			decks[i] = DeckRegistry.snapshot(specs[i].deckId(), now);
 		}
-		WheelStepResult r = solver.step(state, specs, decks, WheelTuning.PHYS_DT, now);
+		WheelStepResult r = solver.step(state, specs, decks, dt, now);
 		if (decks != null) {
 			// 反作用力：甲板船受 −轮力（作用在接地点），由它自己的 VsDeckInducer 施加
 			for (int i = 0; i < specs.length; i++) {
@@ -270,7 +276,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		// EM-1 P2：挂在弹射器上 → 弹射杆力（加在前轮挂点），等大反向给轨道所在船
 		CatapultLink cat = CatapultLinks.get(shipId);
 		if (cat != null) {
-			WheelVec[] ct = catapult(cat, state, specs, r, now);
+			WheelVec[] ct = catapult(cat, state, specs, r, now, dt);
 			if (ct != null) {
 				f = f.add(ct[0]);
 				t = t.add(ct[1]);
@@ -284,7 +290,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	 * 在陆上只和同维度的世界甲板配对。钩住就算接触（QoS 关联）；拦阻反力两点（滑轮座）给甲板船。返回 {力, 力矩}；没有力返回 null。
 	 */
 	@Nullable
-	private WheelVec[] arrest(WheelBodyState state, long now) {
+	private WheelVec[] arrest(WheelBodyState state, long now, double dt) {
 		List<ArrestLink> links = ArrestRegistry.all();
 		hookRuntime.keySet().removeIf(k -> !hooks.containsKey(k));
 		WheelVec f = WheelVec.ZERO, t = WheelVec.ZERO;
@@ -297,7 +303,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 			long wk = spec.worldKey();
 			ArrestOutput o = rt.step(shipId, spec, state, links,
 					l -> l.deckId() > 0 ? DeckRegistry.snapshot(l.deckId(), now) : (l.worldKey() == wk ? ArrestLink.WORLD_DECK : null),
-					WheelTuning.PHYS_DT, now);
+					dt, now);
 			ArrestLink eng = rt.engaged();
 			hookState.put(key, new double[]{rt.theta(), rt.tipHeight(), eng != null ? 1 : 0, now});
 			String ev = rt.pollEvent();
@@ -322,7 +328,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	 * 在陆上用世界恒等快照。返回 {力, 对本船质心的力矩}（世界系）；没有力返回 null。
 	 */
 	@Nullable
-	private WheelVec[] catapult(CatapultLink cat, WheelBodyState state, WheelSpec[] specs, WheelStepResult r, long now) {
+	private WheelVec[] catapult(CatapultLink cat, WheelBodyState state, WheelSpec[] specs, WheelStepResult r, long now, double dt) {
 		boolean nose = false;
 		int others = 0;
 		double mainLoad = 0;
@@ -338,7 +344,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		boolean mains = others == 0 || mainLoad > CatapultTuning.FLYOFF_LOAD_W * state.mass() * CatapultTuning.G;
 		long deckId = cat.deckId();
 		WheelBodyState deck = deckId > 0 ? DeckRegistry.snapshot(deckId, now) : CatapultLink.WORLD_DECK;
-		CatapultOutput o = cat.stepPhysics(state, deck, nose, mains, WheelTuning.PHYS_DT, now);
+		CatapultOutput o = cat.stepPhysics(state, deck, nose, mains, dt, now);
 		if (o == null) return null;
 		if (deckId > 0) DeckRegistry.link(shipId, deckId, now);  // 挂着就算接触：QoS 不单独冻住任一边
 		WheelVec force = o.force();
@@ -372,7 +378,65 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		double mass = mass(physShip);
 		if (!(mass > 0)) return null;
 		return new WheelBodyState(new WheelVec(p.x(), p.y(), p.z()), new WheelVec(ps.x(), ps.y(), ps.z()),
-				WheelFrame.fromQuaternion(q.x(), q.y(), q.z(), q.w()), vel, omega, mass);
+				WheelFrame.fromQuaternion(q.x(), q.y(), q.z(), q.w()), vel, omega, mass, invInertia(physShip));
+	}
+
+	/**
+	 * VW-4：船体系逆转动惯量（行优先 3×3）：VS 2.3 {@code PhysShipImpl.getInertia().getMomentOfInertiaTensor()}（反射）。
+	 * 读不到 / 奇异 → null（求解器退回只按平动算有效质量）。
+	 */
+	@Nullable
+	static double[] invInertia(PhysShip physShip) {
+		try {
+			Method inertia = ReflectCache.publicMethod(physShip.getClass(), "getInertia");
+			Object in = inertia == null ? null : inertia.invoke(physShip);
+			Method tensor = in == null ? null : ReflectCache.publicMethod(in.getClass(), "getMomentOfInertiaTensor");
+			Object t = tensor == null ? null : tensor.invoke(in);
+			if (!(t instanceof Matrix3dc m)) return null;
+			Matrix3d inv = new Matrix3d(m);
+			if (!(Math.abs(inv.determinant()) > 1e-12)) return null;
+			inv.invert();
+			double[] out = new double[9];
+			for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) out[3 * r + c] = inv.get(c, r);
+			for (double v : out) if (!Double.isFinite(v)) return null;
+			return out;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * VW-4：VS 实际物理步长（秒）。VS 2.3 同步模式下 = 物理速度 / (20 × 每游戏刻物理步数)（{@code VSCoreConfig.SERVER.pt}，默认 3 → 1/60），
+	 * 不同步模式固定 1/60。原来写死 1/60：整合包把每刻物理步数调小（或物理速度调大）后，"一步停住"的摩擦按 1/60 算会每步过冲，
+	 * 小车原地抖、自己溜（离线台架：1/20 时 10 s 溜 10–20 格）。每 5 s 重读一次配置；读不到用 1/60。
+	 */
+	static double physicsDt(long now) {
+		if (now - physDtRead < 5_000_000_000L && physDtRead != Long.MIN_VALUE) return physDt;
+		physDtRead = now;
+		double dt = WheelTuning.PHYS_DT;
+		try {
+			Class<?> cfg = Class.forName("org.valkyrienskies.core.impl.config.VSCoreConfig");
+			Object server = cfg.getField("SERVER").get(null);
+			Method getPt = ReflectCache.publicMethod(server.getClass(), "getPt");
+			Object pt = getPt == null ? null : getPt.invoke(server);
+			Method sync = pt == null ? null : ReflectCache.publicMethod(pt.getClass(), "getSynchronizePhysics");
+			Method ticks = pt == null ? null : ReflectCache.publicMethod(pt.getClass(), "getPhysicsTicksPerGameTick");
+			Method getPhysics = ReflectCache.publicMethod(server.getClass(), "getPhysics");
+			Object physics = getPhysics == null ? null : getPhysics.invoke(server);
+			Method speed = physics == null ? null : ReflectCache.publicMethod(physics.getClass(), "getPhysicsSpeed");
+			if (sync != null && ticks != null && Boolean.TRUE.equals(sync.invoke(pt))) {
+				Object n = ticks.invoke(pt), sp = speed == null ? null : speed.invoke(physics);
+				int perTick = n instanceof Number num ? Math.max(1, num.intValue()) : 3;
+				double s = sp instanceof Number num && num.doubleValue() > 0 ? num.doubleValue() : 1.0;
+				dt = s / (20.0 * perTick);
+			}
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			logOnce("physicsDt", e);
+		}
+		dt = Math.max(1.0 / 480.0, Math.min(0.2, dt));
+		if (Math.abs(dt - physDt) > 1e-9) System.err.println("[RadarWheel] VS physics step " + String.format(java.util.Locale.ROOT, "%.4f", dt) + " s");
+		physDt = dt;
+		return dt;
 	}
 
 	/** VS 2.3 {@code PhysShipImpl.getPoseVel()} → {@code getVel()/getOmega()}；接口未导出，反射并缓存。 */
