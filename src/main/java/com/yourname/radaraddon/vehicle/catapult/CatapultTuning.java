@@ -62,6 +62,14 @@ public final class CatapultTuning {
 	 */
 	public static final double LAUNCH_BAR_LENGTH = 0.63, LAUNCH_BAR_MAX_DEG = 45.0;
 	/**
+	 * R6 弹射杆下压只防抬头（{@code CatapultShot.pressScale}）：挂点不高于挂上时不传给机体，抬高 0 → PRESS_RISE m 线性传到整份；
+	 * 判的是"现在高度 + PRESS_LEAD_SECONDS × 竖直速度"（速度前瞻 = 阻尼，不然这段等效刚度是前轮支柱的几十倍、机头上下点头）。
+	 * 挂点在前轮轮轴上（非簧载），下压本该经轮胎直接进甲板；原来整份加在机体上，几 g 拖曳时下压是前轮静载的一二十倍，机头一直往下
+	 * 压到挂点贴近甲板才平衡（无人驾驶、重心低的轻飞机：前轮压缩 67% 行程，超过画面上限 50% → 轮子画进地里，机头低 3°）。
+	 * 现在机头停在挂上时的高度、略高几厘米。
+	 */
+	public static final double PRESS_RISE = 0.2, PRESS_LEAD_SECONDS = 0.05;
+	/**
 	 * 行程中挂点比挂上时抬高超过弹射杆长（{@link #LAUNCH_BAR_LENGTH}；挂点与机体固连，前轮离地时支柱先伸长约 0.4 m，
 	 * 抬高 0.6 m ≈ 前轮离甲板 0.2 m、真轮轴高过杆长，杆够不着梭车）超过这么久 s 中止（弹射杆脱出）。
 	 * R4：原来"前轮压缩量为零 0.15 s"就中止，有人驾驶时机头一颠就把弹射掐断；现在只认够不着。

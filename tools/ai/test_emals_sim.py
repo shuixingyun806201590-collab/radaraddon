@@ -9,6 +9,8 @@ HUD / 控制台请求位（挂钩 / 弹射 / 脱钩 / 换档）；末速设得�
 起落架画面弹射杆放下角 Java == geometry.py；
 R4（用户"飞机驾驶员不可能完全做到对准跑道……经常容易脱钩直接飞出去"）：挂上后前轮随动、对正包络 20° / 5 cm、挂钩区离中线 1 m、
 偏 0.9 m + 歪 12° / 歪 18° 都能弹且行程中自己摆正；行程中机头被拽起不中止；推满油门 2.5 倍机重不脱；没登记 / 杆够不着 1 s 才脱钩。
+R6（用户"弹射器带飞机的时候那个轮子中途会慢慢陷进地里面……整个机头都往下掉"）：弹射杆下压只防抬头，无人驾驶的轻飞机、低重心、5 g：
+前轮不再压过画面上限、机头不低头、不点头（diveOld 为修之前对照）。
 用法：python tools/ai/test_emals_sim.py [--verbose] [--jdk PATH] [--dump art/emals/preview/replays.json]
 """
 import argparse
@@ -41,6 +43,10 @@ public class EmalsSimProbe extends DeckSimProbe {
  double noseOff, noseOffMax, hookHMax;                         // 行程中前轮连续离甲板（压缩量 0）最长 s；挂点离甲板最高 m
  double bumpT;                                                 // 已加的机头上抬扰动时长 s
  double steerErr;                                              // 挂着时前轮转角 + 机头偏航（随动误差）最大 °
+ // R6：行程中前、主起落架最大压缩 m；行程 0.5 s 后前轮压缩最小 / 最大（点头幅度）；发令时 / 行程中最低 / 最高俯仰°
+ double noseHook, noseMax, mainMax, strokeT, noseLate = 9, noseLateHi, pitch0 = Double.NaN, pitchLo = 99, pitchHi = -99;
+ static boolean LEGACY_PRESS = false;                          // R6 对照：弹射杆整份下压都加在机体上（修之前）
+ static double comY = 65.0;                                    // 机体质心高（船坞 y；起落架挂点 64.5）
  static boolean DUMP = false;
  static boolean CASTER = true;                                 // R4：挂上后前轮随动（false = R2 的锁中）
  static double bumpAtS = -1, bumpW = 0, bumpSecs = 0;           // 行程中到 s 处在挂点加向上 bumpW 倍机重、持续 bumpSecs（模拟驾驶员带杆 / 甲板颠簸）
@@ -88,6 +94,14 @@ public class EmalsSimProbe extends DeckSimProbe {
   boolean mains = r == null || r.normalLoad().length < 3
     || r.normalLoad()[1] + r.normalLoad()[2] > CatapultTuning.FLYOFF_LOAD_W * mass * WheelTuning.G;
   if (cat.phase() == CatapultPhase.STROKE && r != null) noseMin = Math.min(noseMin, r.compression()[0]);
+  if (cat.phase() == CatapultPhase.STROKE && r != null) {
+   strokeT += DT;
+   noseMax = Math.max(noseMax, r.compression()[0]);
+   mainMax = Math.max(mainMax, Math.max(r.compression()[1], r.compression()[2]));
+   if (strokeT > 0.5) { noseLate = Math.min(noseLate, r.compression()[0]); noseLateHi = Math.max(noseLateHi, r.compression()[0]); }
+   pitchLo = Math.min(pitchLo, pitchDeg());
+   pitchHi = Math.max(pitchHi, pitchDeg());
+  }
   CatapultOutput o = cat.step(b, d, nose, mains, DT);
   lastTowG = o.force().dot(d.dirToWorld(new WheelVec(0, 0, -1))) / (mass * WheelTuning.G);
   if (!o.event().isEmpty()) {
@@ -99,6 +113,8 @@ public class EmalsSimProbe extends DeckSimProbe {
   boolean any = o.force().length() > 0;
   if (aborted && any) forceAfterAbort = true;
   WheelVec f = o.force();
+  // R6 对照：修之前整份下压 tow·tanθ 都加在机体上
+  if (LEGACY_PRESS) f = f.sub(d.dirToWorld(WheelVec.UP).mul(cat.lastPressFull() - cat.lastPress()));
   if (cat.phase() == CatapultPhase.STROKE && bumpAtS >= 0 && cat.lastS() >= bumpAtS && bumpT < bumpSecs) {
    bumpT += DT;
    f = f.add(d.dirToWorld(WheelVec.UP).mul(bumpW * mass * WheelTuning.G));
@@ -121,6 +137,7 @@ public class EmalsSimProbe extends DeckSimProbe {
 
  static EmalsSimProbe setup(double mass, double trackLen, double U, double pitchDeg) {
   EmalsSimProbe p = new EmalsSimProbe(mass);
+  p.comShip = new WheelVec(0.5, comY, 0.5);
   p.U = U;
   p.pitchAmp = Math.toRadians(pitchDeg);
   p.rollAmp = Math.toRadians(rollDeg);
@@ -185,6 +202,8 @@ public class EmalsSimProbe extends DeckSimProbe {
   for (int i = 0; i < 60; i++) { p.tick(); p.sample(-1.0 + i * DT); }
   double yaw0 = yawRelDeg(p);
   p.brake = 0;
+  p.pitch0 = p.pitchDeg();
+  p.noseHook = p.last == null ? 0 : p.last.compression()[0];
   CatapultPreflight pre = p.cat.fire(vEnd);
   double maxYaw = 0, t = 0, yawRate = 0, prevYaw = yawRelDeg(p);
   while (t < 8 && p.cat.phase() != CatapultPhase.RETRACT && p.cat.phase() != CatapultPhase.READY) {
@@ -225,6 +244,12 @@ public class EmalsSimProbe extends DeckSimProbe {
   out(name, "hookHMax", p.hookHMax);
   out(name, "yawRate", yawRate);
   out(name, "steerErr", p.steerErr);
+  out(name, "noseCompMax", p.noseMax / WheelKind.NOSE_GEAR.travel);
+  out(name, "mainCompMax", p.mainMax / WheelKind.MAIN_GEAR.travel);
+  out(name, "noseHook", p.noseHook / WheelKind.NOSE_GEAR.travel);
+  out(name, "noseBob", p.noseLateHi - p.noseLate);
+  out(name, "pitchDrop", p.pitch0 - p.pitchLo);
+  out(name, "pitchRise", p.pitchHi - p.pitch0);
   if (p.rec != null) return;  // 回放模式只要轨迹
   // 梭车回位：回位前不能再挂钩
   boolean rehookEarly = p.cat.tryHook(p.state(), p.deck(), p.hook, p.fwd);
@@ -268,9 +293,10 @@ public class EmalsSimProbe extends DeckSimProbe {
   offX = 0; yawDeg = 18;
   launch("yaw18", 45000, 67, 90, 0, 0, 0.4);
   yawDeg = 0;
-  // 行程中（约 40% 末速）机头被向上拽 2.1 倍机重 0.4 s（驾驶员带杆 / 颠簸）：前轮离甲板 0.2 s 以上、弹射杆仍够得着梭车。
-  // R2 规则（前轮压缩量为零 0.15 s）这里就中止，飞机带着四成速度冲出去；R4 不中止
-  bumpAtS = 10; bumpW = 2.1; bumpSecs = 0.4;
+  // 行程中（约 40% 末速）机头被向上拽 2.6 倍机重 0.4 s（驾驶员带杆 / 颠簸）：前轮离甲板 0.2 s 以上、弹射杆仍够得着梭车。
+  // R2 规则（前轮压缩量为零 0.15 s）这里就中止，飞机带着四成速度冲出去；R4 不中止。
+  // R6：弹射杆下压改成只防抬头（机头一抬就传满），原来的 2.1 倍拽不离甲板了 → 上拽加到 2.6 倍，门槛不变
+  bumpAtS = 10; bumpW = 2.6; bumpSecs = 0.4;
   launch("bump", 30000, 60, 60, 0, 0, 0.4);
   bumpAtS = -1;
   // 2026-10-27 用户"弹射到最后好像把飞机猛的往地上勾"：末速设得远高于这架飞机的起飞速度（末端升力 3 / 4 倍机重）。
@@ -280,6 +306,15 @@ public class EmalsSimProbe extends DeckSimProbe {
   liftAtEnd = 3.0;
   launch("flyoff30", 30000, 60, 60, 0, 0, 0.4);
   liftAtEnd = 1.0; vRefOff = 8;
+  // R6 用户"弹射器带飞机的时候那个轮子中途会慢慢陷进地里面……标准和大型都有、很轻的飞机都有……整个机头都往下掉，玩家在操控飞机的话还好"：
+  // 没人驾驶（不推油门、不带杆）的 8 t 轻飞机、重心离甲板约 1 m、40 m 轨道 60 m/s（约 5 g）。diveOld = 修之前（弹射杆整份下压 tow·tanθ
+  // 都加在机体上：前轮一路压到 67% 行程、机头低 3°）；dive = 下压只防抬头
+  comY = 64.2;
+  LEGACY_PRESS = true;
+  launch("diveOld", 8000, 60, 40, 0, 0, 0.0);
+  LEGACY_PRESS = false;
+  launch("dive", 8000, 60, 40, 0, 0, 0.0);
+  comY = 65.0;
   // 机头歪 25°（> 对正 20°）挂上：一直不放行（ALIGN），挂着不出推力
   yawDeg = 25;
   {
@@ -509,6 +544,26 @@ for s, label in (("wide", "前轮偏中线 0.9 m + 机头歪 12°（同向）+ �
 GATES += [
     ("wide", "hookLateral", ">=", 0.85, "R4 场景有效：挂上时挂头确实偏 0.85 m 以上（R2 挂钩区只到 0.6 m）"),
     ("wide", "fireYaw", ">=", 12.0, "R4 场景有效：导向拉正挂头后机头偏航更大（> 12°，R2 的 6° 包络放不下）"),
+]
+for s, label in (("l20", "20 t / 60 m/s / 轨道 40"), ("l30", "30 t / 60 m/s / 轨道 60"), ("l45", "45 t / 67 m/s / 轨道 90"),
+                 ("sea30", "航母 15 m/s + 纵摇 ±2°：30 t / 60 m/s"), ("sea45", "航母 15 m/s + 纵摇 ±2°：45 t / 67 m/s")):
+    GATES += [
+        (s, "pitchDrop", "<=", 0.3, f"R6 {label}：行程中机头不比发令时低（≤ 0.3°）"),
+        (s, "noseBob", "<=", 0.03, f"R6 {label}：行程 0.5 s 后前轮压缩上下变化 ≤ 3 cm（弹射杆下压不让机头点头）"),
+    ]
+GATES += [
+    ("diveOld", "noseCompMax", ">=", 0.55, "R6 场景有效（修之前）：无人驾驶 8 t 轻飞机、低重心、5 g，前轮压到 55% 行程以上（画面只到 50%，轮子画进地里）"),
+    ("diveOld", "pitchDrop", ">=", 2.0, "R6 场景有效（修之前）：行程中机头比发令时低 2° 以上（整个机头往下掉）"),
+    ("dive", "hooked", ">=", 1, "R6 无人驾驶轻飞机：挂得上"),
+    ("dive", "preOk", ">=", 1, "R6 无人驾驶轻飞机：预检通过"),
+    ("dive", "released", ">=", 1, "R6 无人驾驶轻飞机：行程末端脱钩"),
+    ("dive", "aborts", "<=", 0, "R6 无人驾驶轻飞机：无中止"),
+    ("dive", "endErr", "<=", 0.02, "R6 无人驾驶轻飞机：末速误差 ≤ 2%"),
+    ("dive", "noseCompMax", "<=", 0.40, "R6 用户\"轮子中途慢慢陷进地里\"：行程中前轮压缩 ≤ 40% 行程（画面上限 50%）"),
+    ("dive", "pitchDrop", "<=", 0.3, "R6 用户\"整个机头都往下掉\"：行程中机头不比发令时低（≤ 0.3°；修之前低 2.7°）"),
+    ("dive", "noseBob", "<=", 0.02, "R6：行程 0.5 s 后前轮压缩上下变化 ≤ 2 cm（下压只防抬头、带阻尼，不点头）"),
+    ("dive", "mainCompMax", "<=", 0.5, "R6：主起落架压缩 ≤ 50% 行程（画面上限）"),
+    ("dive", "relQ", ">=", -2.0, "R6：脱钩那一刻不低头（俯仰角速度 ≥ −2°/s）"),
 ]
 GATES += [
     ("flyoff", "flyoff", ">=", 1, "末端升力 4 倍机重（末速设得过高）：主起落架离甲板后提前脱钩（FLYOFF）"),

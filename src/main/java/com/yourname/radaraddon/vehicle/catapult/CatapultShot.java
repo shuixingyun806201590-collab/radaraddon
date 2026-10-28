@@ -43,6 +43,7 @@ public final class CatapultShot {
 	// 统计（本次弹射）
 	private double energyJ, peakForce, sumForce, sumTime, releaseSpeed = Double.NaN, lastS, lastV, lastLateral;
 	private double maxLateral, maxYaw, lastYaw, alignedFor;
+	private double lastPress, lastPressFull;  // R6：最近一步弹射杆下压（传到机体的 / 整份 tow·tanθ），N
 
 	/**
 	 * @param startLocal 轨道起点（甲板船坞坐标，甲板顶面高度）
@@ -74,6 +75,10 @@ public final class CatapultShot {
 	public double lastSpeed() { return lastV; }
 	/** 最近一步弹射杆挂头离中线 m（右正）。 */
 	public double lastLateral() { return lastLateral; }
+	/** R6：最近一步弹射杆下压传到机体的部分 N（{@link #pressScale}）。 */
+	public double lastPress() { return lastPress; }
+	/** R6：最近一步弹射杆整份下压 tow·tanθ N（修之前全加在机体上）。 */
+	public double lastPressFull() { return lastPressFull; }
 	public double maxLateral() { return maxLateral; }
 	/** 本次行程中机头相对轨道最大偏航 °（绝对值）。 */
 	public double maxYawDeg() { return maxYaw; }
@@ -184,6 +189,8 @@ public final class CatapultShot {
 	 */
 	public CatapultOutput step(WheelBodyState air, WheelBodyState deck, boolean noseOnDeck, boolean mainsOnDeck, double dt) {
 		if (!(dt > 0)) dt = 1.0 / 60.0;
+		lastPress = 0;
+		lastPressFull = 0;
 		if (phase == CatapultPhase.READY || phase == CatapultPhase.RETRACT) {
 			stepShuttle(dt);
 			return new CatapultOutput(WheelVec.ZERO, WheelVec.ZERO, phase, "");
@@ -293,11 +300,25 @@ public final class CatapultShot {
 		}
 		shuttleS = s;
 		shuttleV = v;
-		// 拖曳沿弹射杆（挂点 → 梭车，斜向下）：沿轨道分量 = tow，另加向下分量 tow·tanθ；竖直分量不做功
+		// 拖曳沿弹射杆（挂点 → 梭车，斜向下）：沿轨道分量 = tow，另加向下分量 tow·tanθ；竖直分量不做功。
+		// R6：挂点在前轮上（非簧载），下压本该经轮胎直接进甲板；只有机头要抬、前轮支柱伸出去时才经支柱拽住机体。
+		// 按挂点比挂上时抬高多少（带一点速度前瞻当阻尼）决定传多少（pressScale）：机头停在挂上时的高度，不再被压到挂点贴地
 		WheelVec upW = deck.dirToWorld(upLocal).normalize(WheelVec.UP);
-		double press = tow > 0 ? tow * launchBarTan(hl.sub(startLocal).dot(upLocal)) : 0.0;
+		double h = hl.sub(startLocal).dot(upLocal);
+		lastPressFull = tow > 0 ? tow * launchBarTan(h) : 0.0;
+		lastPress = lastPressFull * pressScale(h - hookH0 + CatapultTuning.PRESS_LEAD_SECONDS * vrel.dot(upW));
+		double press = lastPress;
 		WheelVec f = dirW.mul(tow + hold).add(rightW.mul(guide)).sub(upW.mul(press));
 		return new CatapultOutput(f, hw, phase, event);
+	}
+
+	/**
+	 * R6 弹射杆下压传到机体的比例：挂点不高于挂上时（机头没要抬）0，抬高到 {@link CatapultTuning#PRESS_RISE}（前轮卸载、支柱伸出）
+	 * 线性到 1。
+	 */
+	public static double pressScale(double rise) {
+		if (!Double.isFinite(rise)) return 1.0;
+		return CatapultTuning.clamp(rise / CatapultTuning.PRESS_RISE, 0.0, 1.0);
 	}
 
 	/** 弹射杆夹角 tanθ：sinθ = 挂点离甲板高 / 杆长，夹在 [0, 上限]。 */

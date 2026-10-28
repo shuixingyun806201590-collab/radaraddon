@@ -128,7 +128,7 @@ def main():
     wbe = src("vehicle/wheel/WheelBlockEntityBase.java")
     solver = strip(src("vehicle/wheel/WheelVehicleSolver.java"))
     check("caster = -Math.toRadians(held.yawDeg());" in wbe and "steerCmd = 0.0;" in wbe
-          and "WheelTuning.driveSpeed(kind, rpm), accel, ext.now(), caster);" in wbe
+          and "WheelTuning.driveSpeed(kind, rpm), accel, extensionNow(), caster);" in wbe
           and "if (cmd.castering()) lat = 0.0;" in solver and "specs[i].cmd().castering()" in solver,
           "R4：前轮挂上弹射器后断开转向、自由随动（没有侧向力，转角 = −机头偏航，弹射杆顺着轨道）")
     check("!(r.normalLoad()[i] > 0)" not in wbe, "R4：前起落架放下锁定就登记挂钩候选，不要求本 tick 承重（有人驾驶一颠就掉）")
