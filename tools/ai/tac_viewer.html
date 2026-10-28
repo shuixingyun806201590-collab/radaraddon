@@ -680,7 +680,7 @@ const GA = (() => {
   const yaw = (a, r) => { const c = Math.cos(r), s = Math.sin(r); return [a[0] * c + a[2] * s, a[1], -a[0] * s + a[2] * c]; };
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
   const round = Math.round;
-  const cmd = (mode, dir, speed, why) => ({ mode, dir, speed, fireAgm: false, fireRockets: false, fireGun: false, flare: false, fireHeavy: false, fireJdam: false, fireBomb: false, fireNuke: false, boost: false, rocketAim: null, gunAim: null, heavyAim: null, jdamAim: null, bombAim: null, nukeAim: null, why });
+  const cmd = (mode, dir, speed, why) => ({ mode, dir, speed, fireAgm: false, fireRockets: false, fireGun: false, flare: false, fireHeavy: false, fireJdam: false, fireBomb: false, fireNuke: false, boost: false, rocketAim: null, gunAim: null, heavyAim: null, jdamAim: null, bombAim: null, nukeAim: null, strikeAt: null, heavyAt: null, why });
   const cruiseOf = p => p.cruise > 1 ? p.cruise : 48;
   const newMemory = () => ({ mode: "PATROL", phase: "PATROL", modeSince: -1e9, phaseSince: -1e9, lastAgm: -1e9, lastFlare: -1e9, lastTarget: -1e9,
     passHeading: 0, attackBearing: 0, diveBearing: 0, orbitSide: 1, sideBreak: false, anchor: null, passes: 0, shotsAgm: 0, agmPass: -1, loftFrom: 0, uturnSide: 1 });
@@ -872,7 +872,8 @@ const GA = (() => {
       const missed = rh > 1 && rh < C.MISS_RANGE && offNose > C.MISSED;
       if (pull || missed) endPass(p, m, nose, p.blocked && !missed);
       else {
-        const hAim = p.heavy > 0 ? add(heavyLead(p.pos, p.vel, p.tpos, p.tvel), areaOffset(relH, (C.HEAVY_SPREAD - p.heavy) / (C.HEAVY_SPREAD - 1), p.t)) : null;
+        const hOff = p.heavy > 0 ? areaOffset(relH, (C.HEAVY_SPREAD - p.heavy) / (C.HEAVY_SPREAD - 1), p.t) : null;
+        const hAim = hOff != null ? add(heavyLead(p.pos, p.vel, p.tpos, p.tvel), hOff) : null;
         const steerAt = hAim != null && r <= C.HEAVY_STEER ? hAim : r > C.ROCKET_STEER ? rAim : gAim;
         let d = unit(sub(steerAt, p.pos));
         const minY = -Math.sin(C.DIVE_MAX);
@@ -885,9 +886,11 @@ const GA = (() => {
         const c = cmd("DIVE", d, cruise, "俯冲攻击 " + round(r) + " m");
         c.rocketAim = rAim;
         c.gunAim = gAim;
+        c.strikeAt = add(p.tpos, off);
         c.fireRockets = p.light && r >= C.ROCKET_MIN && r <= C.ROCKET_MAX && angle(nose, sub(rAim, p.pos)) < C.ROCKET_CONE;
         if (hAim != null) {
           c.heavyAim = hAim;
+          c.heavyAt = add(p.tpos, hOff);
           c.fireHeavy = r >= C.HEAVY_MIN && r <= C.HEAVY_MAX && angle(nose, sub(hAim, p.pos)) < C.HEAVY_CONE;
         }
         c.fireGun = p.gun && r >= C.GUN_MIN && r <= C.GUN_MAX && angle(nose, sub(gAim, p.pos)) < C.GUN_CONE;

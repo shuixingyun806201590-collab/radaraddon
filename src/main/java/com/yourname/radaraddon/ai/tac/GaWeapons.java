@@ -19,6 +19,7 @@ import com.yourname.radaraddon.fleet.FleetRound;
 import com.yourname.radaraddon.munitions.AiNukeTag;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -116,17 +117,62 @@ final class GaWeapons {
 	}
 
 	/**
-	 * One S-25O heavy rocket (jh17-s25) at the aim point from beside the nose: the fleet's own round and launch (FleetLaunch: entity,
-	 * muzzle speed, launch-ship stamp and inertia, fuze), so it flies S25OPhysics like a rack-launched one.
+	 * One S-25O heavy rocket (jh17-s25) on the strike point from beside the nose: the fleet's own round and launch (FleetLaunch: entity,
+	 * muzzle speed, launch-ship stamp and inertia, fuze), so it flies S25OPhysics like a rack-launched one. JH-1: laid from its real muzzle
+	 * with our velocity there on its S25OPhysics flight (GaBallistics.S25), its fuze height over the point, the target's motion led; the old
+	 * line to GaPlanner.heavyLead from the hull centre left out our velocity across the line and the fuze (sim: up to ~40 m short).
 	 */
-	static boolean heavy(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 aim, int side) {
-		if (own == null || aim == null) return false;
+	static boolean heavy(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 strike, Vec3 tvel, int side) {
+		if (own == null || strike == null) return false;
 		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
-		Vec3 dir = aim.subtract(own);
-		dir = dir.lengthSqr() < 1.0e-6 ? n : dir.normalize();
+		Vec3 at = muzzle(sl, ship, own, n, side);
+		Vec3 dir = laid(GaBallistics.S25, ship, at, strike.add(0, GaBallistics.S25_FUZE, 0), tvel);
 		BlockPos brain = TacSense.brainPos(ship);
 		Projectile round = FleetLaunch.create(sl, FleetRound.S25O);
-		return brain != null && round != null && FleetLaunch.spawn(sl, round, brain, muzzle(sl, ship, own, n, side), dir);
+		return dir != null && brain != null && round != null && FleetLaunch.spawn(sl, round, brain, at, dir);
+	}
+
+	/**
+	 * JH-1: the launch direction (unit) that flies a {@code kind} round (GaBallistics) from {@code at} onto {@code strike}, the target's motion
+	 * {@code tvel} (m/s) led over its flight, with this hull's velocity at {@code at} (VsPhysics.pointVelocity: what the launch stamp adds);
+	 * the straight line when no flight reaches it.
+	 */
+	static Vec3 laid(int kind, Object ship, Vec3 at, Vec3 strike, Vec3 tvel) {
+		if (at == null || strike == null) return null;
+		Vec3 carrier = kind == GaBallistics.GUN ? Vec3.ZERO : VsPhysics.pointVelocity(ship, at);
+		TacV d = GaBallistics.solve(kind, TacSense.v(at), TacSense.v(carrier), TacSense.v(strike), tvel == null ? TacV.ZERO : TacSense.v(tvel), null);
+		if (d != null) return new Vec3(d.x, d.y, d.z);
+		Vec3 line = strike.subtract(at);
+		return line.lengthSqr() < 1.0e-6 ? null : line.normalize();
+	}
+
+	/**
+	 * JH-1: the direction the virtual nose gun's rounds should leave (AiNoseGun.lay) to land on {@code strike}, led by {@code tvel}, from where
+	 * AiNoseGun spawns them; null when that is more than {@code cone} rad off the nose (the gun stays quiet: never a shot far off the nose).
+	 * The old gun fired down the nose: inside its 8 degree gate a nose 2-3 degrees off put the rounds 50-70 m long or short in a shallow dive.
+	 */
+	static Vec3 gunLay(Object ship, Vec3 nose, Vec3 strike, Vec3 tvel, double cone) {
+		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? null : nose.normalize();
+		Vec3 at = n == null ? null : gunMuzzle(ship, n);
+		Vec3 dir = at == null ? null : laid(GaBallistics.GUN, ship, at, strike, tvel);
+		if (dir == null) return null;
+		return Math.acos(Math.max(-1, Math.min(1, dir.dot(n)))) <= cone ? dir : null;
+	}
+
+	/** Where AiNoseGun.fireCounted spawns its rounds: past the hull's box along the nose. */
+	static Vec3 gunMuzzle(Object ship, Vec3 n) {
+		Vec3 center = VS2ReflectionHelper.getRawPositionInWorld(ship);
+		if (center == null) center = VS2ReflectionHelper.getShipPos(ship);
+		if (center == null) return null;
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		double half = 8.0;
+		if (box != null) half = Math.max(4.0, Math.abs(n.x) * box.getXsize() * 0.5 + Math.abs(n.y) * box.getYsize() * 0.5 + Math.abs(n.z) * box.getZsize() * 0.5);
+		Vec3 spawn = center.add(n.scale(half + 2.5));
+		if (box != null) {
+			AABB own = box.inflate(1.0);
+			for (int i = 0; i < 24 && own.contains(spawn); i++) spawn = spawn.add(n.scale(1.2));
+		}
+		return spawn;
 	}
 
 	/** Outside the hull beside the nose, side -1 / +1 a wing. */
@@ -227,7 +273,23 @@ final class GaWeapons {
 		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
 		Vec3 dir = aim.subtract(own);
 		dir = dir.lengthSqr() < 1.0e-6 ? n : dir.normalize();
+		return podRocket(sl, ship, muzzle(sl, ship, own, n, side), dir, side);
+	}
+
+	/**
+	 * JH-1 (the ground-attack AI): one pod rocket laid on the strike point itself from its real muzzle (GaBallistics.POD: our velocity there,
+	 * the motor, the drag and the fall after burnout, the target's motion led). rocket() above keeps the old straight line from the hull centre
+	 * through GaPlanner.rocketLaunch for the helicopters.
+	 */
+	static boolean rocketAt(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 strike, Vec3 tvel, int side) {
+		if (own == null || strike == null) return false;
+		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
 		Vec3 at = muzzle(sl, ship, own, n, side);
+		Vec3 dir = laid(GaBallistics.POD, ship, at, strike, tvel);
+		return dir != null && podRocket(sl, ship, at, dir, side);
+	}
+
+	private static boolean podRocket(ServerLevel sl, Object ship, Vec3 at, Vec3 dir, int side) {
 		RocketstanshewuEntity r = new RocketstanshewuEntity(MianbaosModernwarfareModEntities.ROCKETSTANSHEWU.get(), sl);
 		r.setBaseDamage(16);
 		r.setKnockback(4);
