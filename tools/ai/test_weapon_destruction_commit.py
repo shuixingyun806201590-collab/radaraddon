@@ -81,6 +81,13 @@ public class Level {
  public final Set<Long> unloaded=new HashSet<>();
  public class ChunkSource {public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return loaded&&!unloaded.contains((long)x<<32|z&0xffffffffL)?new net.minecraft.world.level.chunk.LevelChunk(Level.this,x,z):null;}}
 }''',
+'com/yourname/radaraddon/destruction/DestructionBreaker.java': '''package com.yourname.radaraddon.destruction;
+/** BLAST-6 stand-in: a break is the fixture's destroyBlock; settle records which cells told their neighbours. */
+final class DestructionBreaker {
+ static final java.util.List<Long> settled=new java.util.ArrayList<>();static int breaks;
+ static boolean breakBlock(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,boolean drop){breaks++;return l.destroyBlock(p,drop);}
+ static void settle(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState old){settled.add(p.asLong());}
+}''',
 'net/minecraft/world/level/chunk/LevelChunk.java': '''package net.minecraft.world.level.chunk;
 public class LevelChunk {private final net.minecraft.world.level.Level level;private final int x,z;
  public LevelChunk(net.minecraft.world.level.Level l,int x,int z){level=l;this.x=x;this.z=z;}

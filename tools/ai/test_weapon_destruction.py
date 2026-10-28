@@ -121,6 +121,9 @@ public class WeaponDestructionService {
  boolean filterEvents(ServerLevel l,DestructionJob j){return true;}
  /** BLAST-5 air sections: these scenes read every cell through sample(). */
  boolean emptySection(ServerLevel l,DestructionDomain d,int x,int y,int z){return false;}
+ /** BLAST-6 edge pass: these scenes have no neighbours to tell. */
+ Map<String,Set<Long>> brokenCells(ServerLevel l,DestructionJob j){return Map.of();}
+ void settle(ServerLevel l,DestructionCell c,Map<String,Set<Long>> broken){}
  void secondary(ServerLevel l,DestructionJob j){}
  boolean prepareCookoff(ServerLevel l,DestructionJob j){throw new AssertionError("cookoff preparation belongs to live-level integration");}
  boolean resolveDomains(ServerLevel l,DestructionJob j){return false;}

@@ -1,8 +1,8 @@
-# 爆炸算得慢：射线走到底、逐格读世界
+# 爆炸算得慢：射线走到底、逐格读世界、逐块通知邻居
 
 - 状态：编译通过、替身测试通过（新旧逐位相同）；游戏待验
-- 适用：DestructionJob 射线阶段 / WeaponDestructionService.sample；卡 [BLAST-5](../../docs/ai/tasks/2026-10-28-blast5-fast-rays.md)
-- 检索词：`50发 算得慢` `sample` `rememberAir` `blastRays` `hasOnlyAir` `MAX_COMMITS`
+- 适用：DestructionJob 射线与提交阶段 / WeaponDestructionService；卡 [BLAST-5](../../docs/ai/tasks/2026-10-28-blast5-fast-rays.md)、[BLAST-6](../../docs/ai/tasks/2026-10-28-blast6-batched-breaks.md)
+- 检索词：`50发 算得慢` `sample` `rememberAir` `blastRays` `hasOnlyAir` `MAX_COMMITS` `flag 18` `沙子不掉`
 
 ## 事实
 1. 射线不论能量都走完整个半径：射进地里的射线几格就没能量了，后面的格子照样读、建对象、等区块。
@@ -15,12 +15,15 @@
 - 每步走 256 格；绝对区和核心区每步 64 格。
 - 空气位图加区段记忆；只有空气的 16³ 区段（`hasOnlyAir`）不读格子，整段记为空气。
 - 提交表的排序键预先算好。
+- BLAST-6（用户同意改中间过程）：破坏用 `setBlock` flag 18，不逐块通知邻居；最后一块提交后只通知坑边（`DestructionBreaker.settle`）；`MAX_COMMITS` 8192。
 
 ## 不要做
 - 不要换成预制坑或 BFS：he18 少碎约 30%，大当量反而更慢（`wip/blast4-crater`）。
 - 射线已提前停下，不要再加逐格缓存：替身里反而慢。
 - 不要各域分开走再各自提前停：能量要按所有域的命中顺序算，船体才挡得住它下面的地面。
 - 不要减射线、加预算、放松 F1。
+- 不要直接写区块段：会绕过 VS 碰撞体、方块实体清理、POI 和过期钩子。
+- 坑边沙子、水晚几 tick 才动是设计（等这一发炸完），不是漏通知。
 
 ## 验证
 - `tools/ai/test_weapon_destruction_rays.py`：新旧两版 14 个场景逐位相同，4 个变体都被抓到。

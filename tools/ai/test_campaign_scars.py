@@ -29,7 +29,7 @@ rt = rd("campaign/CampaignRuntime.java")
 check("CampaignScars.notePrior(l,n.id,p,l.getBlockState(p));l.setBlock(p,air,2);" in bases, "pad clearing remembers what it cleared")
 check("CampaignScars.notePrior(l,n.id,f,l.getBlockState(f));l.setBlock(f,foundation,2);CampaignScars.notePlaced(l,n.id,f,foundation);" in bases, "foundations remember the ground and that they are ours")
 check("for(BlockPos p:ownership.keySet())CampaignScars.notePrior(" in bases and "for(BlockPos p:ownership.keySet())CampaignScars.notePlaced(" in bases, "component blocks: prior before, placed after")
-check("CampaignScars.noteBreak(level,p,cell.state)" in rd("destruction/WeaponDestructionService.java") and "if(cell.ref.shipId()==0)" in rd("destruction/WeaponDestructionService.java"),
+check("CampaignScars.noteBreak(level,p,cell.state)" in rd("destruction/WeaponDestructionService.java") and "if(cell.ref.shipId()==0&&" in rd("destruction/WeaponDestructionService.java"),
       "weapon destruction journals world blocks it breaks")
 check("CampaignScars.noteBreak(l,p,l.getBlockState(p))" in rd("campaign/CampaignProtection.java"), "vanilla / CBC explosions journal what they will blow")
 check("s.prior.putIfAbsent(p.asLong(), Block.getId(state))" in sc, "only the first prior state is kept (repeated battles still restore the original ground)")

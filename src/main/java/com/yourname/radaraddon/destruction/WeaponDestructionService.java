@@ -32,7 +32,11 @@ import java.util.*;
 public final class WeaponDestructionService extends SavedData {
     private static final Map<ServerLevel,WeaponDestructionService> LIVE=new IdentityHashMap<>();
     private static final String KEY="radaraddon_weapon_destruction_v1";
-    private static final int MAX_VISITS=131072,MAX_COMMITS=2048,ACTIVE_PER_DIMENSION=8,WAKE_LOOKS=64;
+    /**
+     * MAX_COMMITS: blocks committed per tick, all jobs. 2048 before BLAST-6; breaks no longer notify their neighbours one by one, and
+     * the tick budget below is what bounds the time (50 he18 shells are ~90k commits: 45 ticks at 2048).
+     */
+    private static final int MAX_VISITS=131072,MAX_COMMITS=8192,ACTIVE_PER_DIMENSION=8,WAKE_LOOKS=64;
     /**
      * Wall-clock share per server tick: what is left of 45 ms in this tick, 2..15 ms (DestructionMath.budgetNanos).
      * A fixed 4 ms spread one bomb's crater over about three seconds. 0 = no tick start seen yet.
@@ -110,6 +114,8 @@ public final class WeaponDestructionService extends SavedData {
         if(immediate){
             job.commits=new ArrayList<>(List.of(cell));service.filterEvents(level,job);
             if(!cell.committed)service.commit(level,job,cell);
+            // BLAST-6: one block, so its neighbours are told at once (a blast tells them after its last block).
+            if(level.getBlockState(pos)!=cell.state)DestructionBreaker.settle(level,pos,cell.state);
             INDEX.remove(job);
             return level.getBlockState(pos).isAir();
         }
@@ -497,7 +503,41 @@ public final class WeaponDestructionService extends SavedData {
         boolean drop=DestructionDrops.roll(cell.ref.shipId(),job.request.profile().power(),job.drops,l.random.nextDouble());
         if(drop)job.drops++;
         job.broken++;if(cell.ref.shipId()!=0)job.shipBroken++;
-        l.destroyBlock(p,drop);
+        DestructionBreaker.breakBlock(l,p,drop); // BLAST-6: no neighbour updates here; DestructionJob.settle tells the survivors
+    }
+
+    /**
+     * BLAST-6: the table cells this blast broke, by dimension: the block there is no longer the one the table holds. Cells in chunks
+     * not loaded now are left out (never loaded to look).
+     */
+    Map<String,Set<Long>> brokenCells(ServerLevel root,DestructionJob job){
+        Map<String,Set<Long>> out=new HashMap<>();
+        for(var cell:job.commits){
+            if(cell.fluid)continue;
+            ServerLevel level=dimension(root,cell.ref.dimension());BlockPos pos=cell.ref.pos();
+            if(level==null||level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null||level.getBlockState(pos)==cell.state)continue;
+            out.computeIfAbsent(cell.ref.dimension(),k->new HashSet<>()).add(cell.ref.position());
+        }
+        return out;
+    }
+
+    private static final int[][] SIDES={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+
+    /**
+     * BLAST-6: a broken cell with a loaded, non-air neighbour this blast did not break is at the crater's edge: its neighbours get
+     * the updates its break skipped (DestructionBreaker.settle). Cells inside the crater are skipped.
+     */
+    void settle(ServerLevel root,DestructionCell cell,Map<String,Set<Long>> broken){
+        Set<Long> set=broken.get(cell.ref.dimension());
+        if(set==null||!set.contains(cell.ref.position()))return;
+        ServerLevel level=dimension(root,cell.ref.dimension());if(level==null)return;
+        BlockPos pos=cell.ref.pos();
+        for(int[] o:SIDES){
+            BlockPos q=pos.offset(o[0],o[1],o[2]);
+            if(set.contains(q.asLong())||level.getChunkSource().getChunkNow(q.getX()>>4,q.getZ()>>4)==null||level.getBlockState(q).isAir())continue;
+            DestructionBreaker.settle(level,pos,cell.state);
+            return;
+        }
     }
 
     /** Shared protection check for fire/poison surface state changes. */

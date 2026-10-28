@@ -121,6 +121,13 @@ public final class DestructionJob {
     static final int RAY_CELLS=256;
     /** Sampled cells of the absolute zone, or core cells, per step (one before BLAST-5; same cells, same order). */
     static final int PHASE_CELLS=64;
+    /**
+     * BLAST-6 edge pass after the last commit (settle), transient: the cells it broke by dimension, and the table cursor. A reload
+     * runs the pass again from the start (a second notice to a neighbour changes nothing).
+     */
+    private Map<String,Set<Long>> brokenAt;
+    private int settleIndex;
+    private boolean settled;
 
     DestructionJob(DestructionRequest request,long tick){
         this.request=request;createdTick=tick;
@@ -206,9 +213,9 @@ public final class DestructionJob {
             if(commit<commits.size()){
                 var cell=commits.get(commit);
                 if(!cell.committed&&!service.commit(level,this,cell)){waits++;return false;}
-                cell.committed=true;commit++;
+                cell.committed=true;commit++;return false;
             }
-            return commit>=commits.size();
+            return settle(service,level);
         }
         if(absolutePending&&!absolute(service,level))return false;
         if(corePending&&!core(service,level))return false;
@@ -524,6 +531,18 @@ public final class DestructionJob {
         List<DestructionCell> sorted=new ArrayList<>(m);
         for(int i:order)sorted.add(table.get(i));
         return sorted;
+    }
+
+    /**
+     * BLAST-6: the blast broke its blocks without neighbour updates (DestructionBreaker); now the ones at the crater's edge tell the
+     * neighbours still standing, up to PHASE_CELLS table cells per step, in table order. True once done.
+     */
+    private boolean settle(WeaponDestructionService service,ServerLevel level){
+        if(settled)return true;
+        if(brokenAt==null){brokenAt=service.brokenCells(level,this);settleIndex=0;}
+        for(int budget=PHASE_CELLS;budget>0&&settleIndex<commits.size();budget--)service.settle(level,commits.get(settleIndex++),brokenAt);
+        if(settleIndex<commits.size())return false;
+        brokenAt=null;settled=true;return true;
     }
 
     /** Jet pass over the sorted hits of one line: hole what the budget pays for, scar the cell where it stops. */
