@@ -86,8 +86,35 @@ public final class RackLoadMap {
 		return true;
 	}
 
+	/**
+	 * PERF-2 (spark kZXl54ZppQ: ~1.2% of the server thread, Create arms trying every block they reach): the answer for a
+	 * (block, item) pair never changes once the registries are frozen, but every call re-resolved up to ~40
+	 * RegistryObjects, each allocating. Memoised per pair, null answers included; the table below is unchanged.
+	 */
+	private static final java.util.concurrent.ConcurrentHashMap<Item, java.util.concurrent.ConcurrentHashMap<Block, Object>> NEXT =
+			new java.util.concurrent.ConcurrentHashMap<>();
+	private static final Object NONE = new Object();
+
 	@Nullable
 	private static Block nextBlock(Block cur, Item item) {
+		if (cur == null || item == null) return nextBlockUncached(cur, item);
+		java.util.concurrent.ConcurrentHashMap<Block, Object> byBlock = NEXT.get(item);
+		if (byBlock == null) {
+			byBlock = new java.util.concurrent.ConcurrentHashMap<>();
+			java.util.concurrent.ConcurrentHashMap<Block, Object> raced = NEXT.putIfAbsent(item, byBlock);
+			if (raced != null) byBlock = raced;
+		}
+		Object hit = byBlock.get(cur);
+		if (hit == null) {
+			Block next = nextBlockUncached(cur, item);
+			hit = next == null ? NONE : next;
+			byBlock.put(cur, hit);
+		}
+		return hit == NONE ? null : (Block) hit;
+	}
+
+	@Nullable
+	static Block nextBlockUncached(Block cur, Item item) {
 		if (cur == MianbaosModernwarfareModBlocks.RACK.get()
 				&& item == com.yourname.radaraddon.pbk.PbkContent.BOMB)
 			return com.yourname.radaraddon.pbk.PbkContent.RACK;

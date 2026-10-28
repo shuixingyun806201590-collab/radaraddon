@@ -31,3 +31,4 @@
 - 战役虚拟机 `airHeight` 仍占 3%：改为读异步高度服务、提前一程排队，只在路径上全无缓存时同步采样。
 - `DsConsoleOps.push` 每 tick 调 `defaultProgram` → 挂载扫描（0.9%）；`FighterAirPilot.refreshGraph` 每 tick 扫机身挂载：都改为每秒一次。
 - `TaovHelmPenaltyFix` 每舵每 tick `getMethod`：缓存 Method。无弹药维度每 tick 丢弃高度缓存、又被重建：只丢一次。
+- PERF-2：每 5 分钟 1–1.5 s 尖峰是自动存档的 SavedData 压缩；本模组的改后台写（`AsyncSavedData`，停服同步）。
