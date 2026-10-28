@@ -57,16 +57,36 @@ public class BlockState {
 import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.world.level.block.state.BlockState;
 public class Level {
  public enum ExplosionInteraction {NONE,BLOCK}public boolean isClientSide;public final Random random=new Random(1);
- public final Map<Long,BlockState> blocks=new HashMap<>();public int destroyed;public boolean loaded=true;public long tick;
+ public final Blocks blocks=new Blocks();public int destroyed;public boolean loaded=true;public long tick;
+ /** The block map, counting non-air blocks per 16^3 section (LevelChunkSection.hasOnlyAir). Mutate it through put/remove/clear only. */
+ public static class Blocks extends HashMap<Long,BlockState> {
+  private final Map<Long,Integer> sections=new HashMap<>();
+  private void count(Long k,BlockState s,int d){if(s==null||s.isAir())return;var p=BlockPos.of(k);sections.merge(new BlockPos(p.getX()>>4,p.getY()>>4,p.getZ()>>4).asLong(),d,Integer::sum);}
+  @Override public BlockState put(Long k,BlockState v){BlockState o=super.put(k,v);count(k,o,-1);count(k,v,1);return o;}
+  @Override public BlockState remove(Object k){BlockState o=super.remove(k);if(o!=null)count((Long)k,o,-1);return o;}
+  @Override public void clear(){super.clear();sections.clear();}
+  @Override public void putAll(Map<? extends Long,? extends BlockState> m){for(var e:m.entrySet())put(e.getKey(),e.getValue());}
+  @Override public BlockState putIfAbsent(Long k,BlockState v){BlockState o=get(k);if(o==null)put(k,v);return o;}
+  public boolean sectionEmpty(int sx,int sy,int sz){return sections.getOrDefault(new BlockPos(sx,sy,sz).asLong(),0)==0;}
+ }
  public boolean isClientSide(){return isClientSide;}public boolean isOutsideBuildHeight(BlockPos p){return false;}
+ public boolean isOutsideBuildHeight(int y){return false;}public int getSectionIndex(int y){return y>>4;}
+ /** LevelChunkSection.hasOnlyAir for section index sy (= y>>4) of chunk (sx,sz); a generated test world overrides it with getBlockState. */
+ public boolean sectionEmpty(int sx,int sy,int sz){return blocks.sectionEmpty(sx,sy,sz);}
  public BlockState getBlockState(BlockPos p){return blocks.getOrDefault(p.asLong(),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());}
  public boolean destroyBlock(BlockPos p,boolean drop){if(blocks.remove(p.asLong())!=null){destroyed++;return true;}return false;}
  public net.minecraft.resources.ResourceKey<Level> dimension(){return net.minecraft.resources.ResourceKey.create(null,new net.minecraft.resources.ResourceLocation("test:world"));}
  public long getGameTime(){return tick;}public ChunkSource getChunkSource(){return new ChunkSource();}
  /** Chunk keys (x<<32|z) that read as unloaded even while {@code loaded} is true. */
  public final Set<Long> unloaded=new HashSet<>();
- public class ChunkSource {public Object getChunkNow(int x,int z){return loaded&&!unloaded.contains((long)x<<32|z&0xffffffffL)?this:null;}}
+ public class ChunkSource {public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return loaded&&!unloaded.contains((long)x<<32|z&0xffffffffL)?new net.minecraft.world.level.chunk.LevelChunk(Level.this,x,z):null;}}
 }''',
+'net/minecraft/world/level/chunk/LevelChunk.java': '''package net.minecraft.world.level.chunk;
+public class LevelChunk {private final net.minecraft.world.level.Level level;private final int x,z;
+ public LevelChunk(net.minecraft.world.level.Level l,int x,int z){level=l;this.x=x;this.z=z;}
+ public LevelChunkSection getSection(int index){return new LevelChunkSection(level.sectionEmpty(x,index,z));}}''',
+'net/minecraft/world/level/chunk/LevelChunkSection.java': '''package net.minecraft.world.level.chunk;
+public class LevelChunkSection {private final boolean empty;public LevelChunkSection(boolean e){empty=e;}public boolean hasOnlyAir(){return empty;}}''',
 'net/minecraft/server/MinecraftServer.java': '''package net.minecraft.server;
 public class MinecraftServer {public net.minecraft.server.level.ServerLevel level;public boolean isSameThread(){return true;}
  public net.minecraft.server.level.ServerLevel getLevel(Object k){return level;}public java.util.List<net.minecraft.server.level.ServerLevel> getAllLevels(){return java.util.List.of(level);}
@@ -206,19 +226,21 @@ public class CommitTest {
 }'''
 
 
-def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=None, args=(), old_rev='4722ce01'):
+def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=None, args=(), old_rev='4722ce01', timeout=30, mutants=None):
+    """mutants: {class name: source} replacing production classes (mutation checks)."""
     with tempfile.TemporaryDirectory(prefix='destruction-commit-') as tmp:
         root = Path(tmp)
         files = dict(STUBS)
         files.update(extra_stubs or {})
         for name in ACTUAL:
-            if old and name == 'DestructionHoldIndex':
-                continue  # BLAST-3 class; the old Service and Job predate it
             source = (ROOT/'src/main/java'/PKG/(name+'.java')).read_text(encoding='utf-8')
-            if old and name in ('WeaponDestructionService', 'DestructionJob'):
-                source = subprocess.run(['git','show',old_rev+':src/main/java/'+PKG.as_posix()+'/'+name+'.java'],
-                    cwd=ROOT,capture_output=True,text=True,encoding='utf-8',check=True).stdout
-            files[(PKG/(name+'.java')).as_posix()] = source
+            if old and name in ('WeaponDestructionService', 'DestructionJob', 'DestructionHoldIndex'):
+                shown = subprocess.run(['git','show',old_rev+':src/main/java/'+PKG.as_posix()+'/'+name+'.java'],
+                    cwd=ROOT,capture_output=True,text=True,encoding='utf-8')
+                if shown.returncode:
+                    continue  # BLAST-3 hold index: revisions before it have none
+                source = shown.stdout
+            files[(PKG/(name+'.java')).as_posix()] = (mutants or {}).get(name, source)
         files[(PKG/(class_name+'.java')).as_posix()] = harness
         for name, source in files.items():
             p = root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(source,encoding='utf-8')
@@ -227,7 +249,7 @@ def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=Non
         if compile_run.returncode:
             raise RuntimeError(compile_run.stderr)
         return subprocess.run([tool('java'),'-cp',str(root/'out'),'com.yourname.radaraddon.destruction.'+class_name,*args],
-                              capture_output=True,text=True,encoding='utf-8',timeout=30)
+                              capture_output=True,text=True,encoding='utf-8',timeout=timeout)
 
 
 if __name__ == '__main__':

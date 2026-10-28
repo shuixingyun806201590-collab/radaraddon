@@ -119,6 +119,8 @@ public class WeaponDestructionService {
   job.cells.put(ref,cell);return cell;
  }
  boolean filterEvents(ServerLevel l,DestructionJob j){return true;}
+ /** BLAST-5 air sections: these scenes read every cell through sample(). */
+ boolean emptySection(ServerLevel l,DestructionDomain d,int x,int y,int z){return false;}
  void secondary(ServerLevel l,DestructionJob j){}
  boolean prepareCookoff(ServerLevel l,DestructionJob j){throw new AssertionError("cookoff preparation belongs to live-level integration");}
  boolean resolveDomains(ServerLevel l,DestructionJob j){return false;}
@@ -769,7 +771,8 @@ public class DestructionTest {
    check(absPlain.absolute.isEmpty()&&ctrl==0&&deep>=30,"abs control: behind the face T1000 holds without the zone ("+ctrl+"), not with it ("+deep+")");
    check(DestructionJob.load(jAbs.save(),level).commits.stream().filter(x->x.absolute).count()==absInside,"abs flag survives the commit table");
    // Reload in the middle of the absolute phase (full snapshot) gives the same hole.
-   var sMid=absArmour.get();var jMid=absJob(18,null);for(int i=0;i<25;i++)jMid.step(sMid,level);
+   // BLAST-5: a step settles up to PHASE_CELLS cells; stop at the first one that moved the cursor.
+   var sMid=absArmour.get();var jMid=absJob(18,null);for(int i=0;i<25&&jMid.absoluteIndex==0;i++)jMid.step(sMid,level);
    check(jMid.absolutePending&&jMid.absoluteIndex>0,"abs fixture paused absInside the phase");
    jMid=DestructionJob.load(jMid.save(),level);check(jMid.absolutePending&&jMid.absoluteRadius==jAbs.absoluteRadius,"abs phase cursor survives a snapshot");
    finish(jMid,sMid,97,false);check(sMid.absolute.equals(sAbs.absolute),"abs mid-phase reload invariant");
