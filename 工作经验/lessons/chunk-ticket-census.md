@@ -34,3 +34,4 @@
 
 ## 定位入口
 `world/ChunkTicketCensus`、`world/ChunkTicketCoverage`、`world/ChunkCensusSnapshot`、`mixin/perf/MixinDistanceManagerCensus`、`MixinChunkMapCensus`。
+- PERF-3：方案 A 已做（我方 AI 的 TAOV 假玩家走 `ChunkMap.skipPlayer`，不挂视距票；开关 `-Dradaraddon.aiPilotTickets=true`）。

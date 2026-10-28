@@ -124,6 +124,7 @@
         "perf.MixinDistanceManagerCensus",
         "perf.MixinChunkMapCensus",
         "perf.MixinSavedDataAsync",
+        "perf.MixinChunkMapSkipAiPilot",
         "cbc.MixinPartialBlockDamageUnloaded",
         "MixinLevelGuardEntityTick",
         "MixinMinecraftServerActivityGate",
