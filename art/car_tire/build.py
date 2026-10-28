@@ -49,10 +49,15 @@ def face_dims(size, face):
 
 
 def face_uv(cube, face):
-    """(u, v, w, h) 贴图像素：面多大取多大（1:1），超过材质区域才拉伸；居中取。"""
+    """(u, v, w, h) 贴图像素。disc 块除胎面外的面：整张圆图铺满轮径（块过轮心，取圆图上它盖住的那一条）；
+    其余：面多大取多大（1:1），超过材质区域才拉伸；居中取。"""
     tu, tv, tw, th = G.TILES[cube["mats"][face]]
     fw, fh = face_dims(cube["size"], face)
-    w, h = max(min(fw, tw), 0.5), max(min(fh, th), 0.5)
+    if cube.get("uvmode") == "disc" and cube["mats"][face] != "tread":
+        w, h = tw * fw / cube["diam"], th * fh / cube["diam"]
+    else:
+        w, h = min(fw, tw), min(fh, th)
+    w, h = max(w, 0.5), max(h, 0.5)
     return r4(tu + (tw - w) / 2), r4(tv + (th - h) / 2), r4(w), r4(h)
 
 

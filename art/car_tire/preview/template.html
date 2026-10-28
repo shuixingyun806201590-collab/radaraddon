@@ -55,7 +55,7 @@ footer { margin-top: 14px; }
 
 <header>
   <h1>汽车轮胎试验台</h1>
-  <span class="sub">radaraddon CT-1 · 小 r 0.75 / 中 r 1.0 / 大 r 1.5 · Create 传动杆直驱</span>
+  <span class="sub">radaraddon CT-1 · 小 r 0.7 / 中 r 1.0 / 大 r 1.5 · Create 传动杆直驱</span>
   <nav aria-label="视图">
     <button id="tabModel" aria-pressed="true">模型与动画</button>
     <button id="tabReplay" aria-pressed="false">整车仿真回放</button>
@@ -70,7 +70,7 @@ footer { margin-top: 14px; }
     <section class="group" id="modelPanel">
       <span class="label">轮胎</span>
       <div class="row" role="group" aria-label="尺寸">
-        <button class="btn" data-kind="small" aria-pressed="false">小 r 0.75</button>
+        <button class="btn" data-kind="small" aria-pressed="false">小 r 0.7</button>
         <button class="btn" data-kind="medium" aria-pressed="true">中 r 1.0</button>
         <button class="btn" data-kind="large" aria-pressed="false">大 r 1.5</button>
       </div>
@@ -322,7 +322,7 @@ const world = new THREE.Group();
 const car = new THREE.Group(); world.add(car);
 let carTires = [], terrainGroup = null;
 const SCEN = {
-  drive_tire_s: ["小轮胎：起步 → 满刹", "1.5 t 小车，Create 传动杆 256 RPM（直驱 20.1 m/s），加速度 4 m/s²，到速后红石满刹。"],
+  drive_tire_s: ["小轮胎：起步 → 满刹", "1.5 t 小车，Create 传动杆 256 RPM（直驱 18.8 m/s），加速度 4 m/s²，到速后红石满刹。"],
   drive_tire_m: ["中轮胎：起步 → 满刹", "3 t 车，256 RPM（26.8 m/s），4 m/s²，到速后满刹。"],
   drive_tire_l: ["大轮胎：起步 → 满刹", "10 t 卡车，256 RPM（40.2 m/s），4 m/s²，到速后满刹。"],
   turn_tire_s: ["小轮胎：10 m/s 右满舵", "前 40% 轴距的轮胎转向（阿克曼 + 随速收角）；外侧轮受力多、车身侧倾小。"],

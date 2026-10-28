@@ -2,68 +2,62 @@
 
 坐标：原点 = 方块底面中心，y 向上，车头 = −Z，外侧 = +X（按右侧轮胎做；左侧由渲染器绕 Y 转 180°）；16 px = 1 格。
 - 静态机壳（方块模型，区块渲染）：Create 齿轮箱同款外形——上下 2 px 安山机壳板 + 内缩 0.95 px 的芯；内侧面（−X）是
-  `create:block/gearbox` 轴孔，Create 原版半截轴从中心伸到这面；外侧面（+X）中间开一条竖滑槽（z ±3、底在 x 5）。
+  `create:block/gearbox` 轴孔，Create 原版半截轴从中心伸到这面；外侧面（+X）中间凸台上一条竖滑槽，前后两角开轮拱缺口。
 - 活动件（GeckoLib，骨骼名是代码契约，见 client.CarTireRenderer / vehicle.wheel.CarTirePose）：
-  carrier（托架 + 上下摆臂，随减震上下）→ steer（转向立柱 + 短轴，主销在轮心）→ wheel（胎体、轮辋、轮毂、螺栓，按地速滚转）；
+  carrier（托架 + 轮轴，随减震上下）→ steer（主销在轮心）→ wheel（胎体 + 轮毂，按地速滚转）；
   spring_u / spring_l（托架上 / 下方的弹簧，按长度缩放，铰点在滑槽顶 / 底）。
-- 胎体按 MC 像素画法做"像素圆"：全部是轴对齐方块（没有斜转的块），格子 (i, j) 中心离轮心 ≤ 半径就算在圆里，
-  按行 / 列贪心合并成长方块（互不重叠 → 侧面共面也不闪）。三种轮胎同一张像素图：半径 8 格（格边长 = 半径 / 8：小 1.5 / 中 2 /
-  大 3 px，用户 10-28 嫌 1 px 一格"太精细"），外圈胎面带（7..8 格，全宽）+ 内圈胎侧（4..7 格，两侧各窄 BEAD_STEP）+ 内凹的
-  轮辋盘 + 2×2 格轮毂 + 黄铜中心盖。摆臂和立柱从环的内孔进到轮心，转动 / 转向都不碰胎。
+- 胎体同起落架机轮的画法（用户 10-28：8 边形或 16 边形就行，细节别多）：小胎 8 边形（4 块）、中 / 大 16 边形（8 块），
+  都是过轮心的长方块绕 X 转 0 / ±22.5 / ±45°；胎侧、轮辋、轮毂画在侧面贴图上（`disc` 贴法：整张圆图按轮径铺满侧面），
+  胎面一种花纹；外侧再凸一块方形轮毂。轮轴从托架伸进轮心（只许碰胎）。
 - 物理尺寸来自 WheelKind（半径、行程、下沉比例、转角）与 CarTireMount（轮心外移 = 8 + gap + 胎宽/2 px），测试核对。
 """
 import math
 
 PX = 16.0
 HUB_Y = 8.0
-# ZF-1：同一平面上朝向相同、互相重叠又露在外面的面会闪；需要错开的地方至少错 ZF_STEP px
+# ZF-1：同一平面上朝向相同、互相重叠又露在外面的面会闪；需要错开的地方至少错开（胎体各块过轮心全重叠，侧面逐块错 ZF_DISC）
 ZF_STEP = 0.06
+ZF_DISC = 0.04
 # 外侧滑槽（CarTirePose 同值）：y 2..14（上下 2 px 机壳板），托架高 4 px，静载居中，上下各能动 SLOT_PX
 SLOT_BOTTOM, SLOT_TOP, CARRIER_H = 2.0, 14.0, 4.0
 SLOT_PX = (SLOT_TOP - SLOT_BOTTOM - CARRIER_H) / 2.0
 SLOT_Z = 2.8        # 滑槽半宽（z）
 SLOT_BACK = 4.0     # 滑槽底面 x
 CORE = 8.0 - 0.95   # 芯外表面（同 Create 齿轮箱内缩 0.95 px）
-# 轮拱缺口：外侧前后两角（|z| ≥ NOTCH_Z）机壳板只到 x NOTCH_X、芯再内缩 1 px——满舵时胎侧扫进来的地方
-# （animcheck 扫出来：三种轮胎在 |z| ≥ 3.5 处最深到 x 5.15）；中间留一条 ±NOTCH_Z 的凸台装滑槽
+# 轮拱缺口：外侧前后两角（|z| ≥ NOTCH_Z）机壳板只到 x NOTCH_X、芯再内缩 0.95 px——满舵时胎侧扫进来的地方；
+# 中间留一条 ±NOTCH_Z 的凸台装滑槽
 NOTCH_Z, NOTCH_X = 3.5, 5.0
-# 托架 / 摆臂 / 立柱 / 短轴
+# 托架 / 轮轴
 CARRIER_X = (4.1, 8.3)
 CARRIER_Z = 2.4
-ARM_Y = (0.9, 1.9)      # 上 / 下摆臂离轮心高度范围（对称）
-ARM_Z = 0.7
-UPRIGHT_HX, UPRIGHT_HY, UPRIGHT_HZ = 0.8, 2.6, 1.0
-STUB_R = 0.9
-# 弹簧：4 片 + 中心杆
+AXLE_R = 1.0
+# 弹簧：3 片 + 中心杆
 SPRING_X = (4.4, 7.6)
 SPRING_Z = 2.0
 SPRING_COILS, COIL_H = 3, 0.8
 ROD_X, ROD_Z = (5.7, 6.3), 0.3
-# 胎体（像素圆，单位 = 格，格边长 = 外径 / CELLS_R）：外径 8 格、胎面带内径 7 格、内孔 4 格（轮辋盘 5 格，边缘埋进胎侧）、
-# 轮毂 1.5 格（= 2×2 格）。BEAD_STEP 胎侧比胎面每边窄（px）；辋面凹进 RIM_RECESS；轮辋厚 RIM_T；轮毂凸出辋面 HUB_T；中心盖再凸 CAP_OUT
-CELLS_R, CELLS_MID, CELLS_HOLE, CELLS_HUB = 8, 7, 4, 1.5
-BEAD_STEP = 0.5
-RIM_RECESS, RIM_T, HUB_T, CAP_OUT = 1.0, 1.0, 1.0, 0.5
+# 外侧方形轮毂：凸出胎侧面 HUB_T px，半边长 = HUB_K × 半径
+HUB_T, HUB_K = 1.0, 0.2
 
 # 与 vehicle/wheel/WheelKind.java（TIRE_*）、CarTireMount 一致（tools/ai/test_car_tire_assets.py 核对）
-#   width：胎宽 px；gap：机壳外侧面到胎内侧面 px（满舵时胎侧在 |z| < NOTCH_Z 里不越过机壳外侧面）；
-#   item_scale：物品图标缩放；像素圆格边长 = 半径 × 16 / CELLS_R
+#   width：胎宽 px；gap：机壳外侧面到胎内侧面 px（满舵时胎侧在 |z| < NOTCH_Z 里不越过机壳外侧面）；sides：边数；
+#   side：侧面圆图的贴图区域名；item_scale：物品图标缩放
 KINDS = {
-    "small": {"id": "tire_s", "block": "car_tire_small", "radius": 0.75, "travel": 0.50, "sag": 0.35, "steer_deg": 35.0,
-              "width": 8.0, "gap": 4.0, "item_scale": 0.8},
+    "small": {"id": "tire_s", "block": "car_tire_small", "radius": 0.70, "travel": 0.50, "sag": 0.35, "steer_deg": 35.0,
+              "width": 8.0, "gap": 4.0, "sides": 8, "side": "side_s", "item_scale": 0.8},
     "medium": {"id": "tire_m", "block": "car_tire_medium", "radius": 1.00, "travel": 0.60, "sag": 0.35, "steer_deg": 35.0,
-               "width": 12.0, "gap": 4.0, "item_scale": 0.66},
+               "width": 12.0, "gap": 4.0, "sides": 16, "side": "side_m", "item_scale": 0.66},
     "large": {"id": "tire_l", "block": "car_tire_large", "radius": 1.50, "travel": 0.70, "sag": 0.35, "steer_deg": 30.0,
-              "width": 16.0, "gap": 4.0, "item_scale": 0.5},
+              "width": 16.0, "gap": 4.0, "sides": 16, "side": "side_l", "item_scale": 0.5},
 }
 
-# 贴图 128×128：材质 → (u, v, w, h) 贴图像素区域（1 模型像素 = 1 贴图像素；面比区域大才拉伸）
+# 贴图 128×128：材质 → (u, v, w, h) 贴图像素区域。侧面圆图按轮径画（大 48 / 中 32 / 小 22 px，1 模型像素 ≈ 1 贴图像素），
+# 其余材质从区域中间截取与面同样大的一块
 TEX = 128
 TILES = {
-    "rubber": (0, 0, 32, 32), "tread": (32, 0, 32, 32), "bead": (64, 0, 32, 32), "rim": (96, 0, 32, 32),
-    "hub": (0, 32, 16, 16), "cap": (16, 32, 16, 16), "carrier": (48, 32, 16, 16),
-    "arm": (64, 32, 16, 16), "upright": (80, 32, 16, 16), "spring": (96, 32, 16, 16), "rod": (112, 32, 16, 16),
-    "slot": (0, 48, 6, 12),
+    "side_l": (0, 0, 48, 48), "side_m": (48, 0, 32, 32), "side_s": (80, 0, 22, 22), "tread": (104, 0, 16, 16),
+    "hub": (0, 48, 16, 16), "carrier": (16, 48, 16, 16), "axle": (32, 48, 16, 16),
+    "spring": (48, 48, 16, 16), "rod": (64, 48, 16, 16), "slot": (80, 48, 6, 12),
 }
 FACES = ("north", "south", "east", "west", "up", "down")
 
@@ -95,13 +89,14 @@ class Model:
     def bone(self, name, parent, pivot):
         self.bones.append({"name": name, "parent": parent, "pivot": [float(v) for v in pivot]})
 
-    def box(self, bone, lo, hi, m, rot=None, pivot=None, part=None):
+    def box(self, bone, lo, hi, m, rot=None, pivot=None, part=None, uvmode="tile", diam=None):
+        """uvmode "disc"：东 / 西面按整张圆图铺（圆图直径 = diam px），其余同 tile（从材质区域中间截取）。"""
         size = [hi[i] - lo[i] for i in range(3)]
         assert all(s > 0 for s in size), (bone, lo, hi)
         self.cubes.append({"bone": bone, "min": [float(v) for v in lo], "size": [float(s) for s in size],
                            "mats": m, "rot": list(rot) if rot else [0.0, 0.0, 0.0],
                            "pivot": [float(v) for v in pivot] if pivot else [(lo[i] + hi[i]) / 2 for i in range(3)],
-                           "part": part or bone})
+                           "part": part or bone, "uvmode": uvmode, "diam": diam})
 
 
 # ---------------- 尺寸 ----------------
@@ -131,62 +126,28 @@ def static_comp(kind):
     return k["sag"] * k["travel"]
 
 
-def rim_planes(kind):
-    """轮辋内 / 外侧面 x（辋面比胎外侧面凹 RIM_RECESS）。"""
-    k = KINDS[kind]
-    out = x_c(kind) + k["width"] / 2.0 - RIM_RECESS
-    return out - RIM_T, out
-
-
 # ---------------- 几何 ----------------
 
-def pixel_set(r_out, r_in=None):
-    """像素圆 / 圆环：{(i, j)}，像素 (i, j) 占 z i..i+1、y j..j+1（相对轮心），中心离轮心 d：r_in < d ≤ r_out。"""
-    n = int(math.ceil(r_out)) + 1
-    out = set()
-    for j in range(-n, n):
-        for i in range(-n, n):
-            d2 = (i + 0.5) ** 2 + (j + 0.5) ** 2
-            if d2 <= r_out * r_out + 1e-9 and (r_in is None or d2 > r_in * r_in + 1e-9):
-                out.add((i, j))
-    return out
-
-
-def _greedy(cells, transpose):
-    """贪心合并成长方块（先沿一个方向延长、再沿另一个方向延长），返回 [(i0, j0, i1, j1)]（含端点格）。"""
-    cs = {(j, i) for (i, j) in cells} if transpose else set(cells)
-    left, rects = set(cs), []
-    for a, b in sorted(cs, key=lambda c: (-c[1], c[0])):
-        if (a, b) not in left:
-            continue
-        a1 = a
-        while (a1 + 1, b) in left:
-            a1 += 1
-        b0 = b
-        while all((x, b0 - 1) in left for x in range(a, a1 + 1)):
-            b0 -= 1
-        for x in range(a, a1 + 1):
-            for y in range(b0, b + 1):
-                left.discard((x, y))
-        rects.append((a, b0, a1, b) if not transpose else (b0, a, b, a1))
-    return rects
-
-
-def pixel_boxes(cells):
-    """像素集合 → 不重叠的长方块（横向、纵向两种合并取块数少的）。"""
-    a, b = _greedy(cells, False), _greedy(cells, True)
-    return a if len(a) <= len(b) else b
-
-
-def cell_px(kind):
-    """像素圆格边长 px（三种轮胎都是半径 CELLS_R 格）。"""
-    return r_px(kind) / CELLS_R
-
-
-def pixel_disc(mdl, bone, cells, q, x0, x1, m, part):
-    """像素集合（格边长 q px）按长方块放进模型（轴 = X，轮心 y = HUB_Y、z = 0）。"""
-    for i0, j0, i1, j1 in pixel_boxes(cells):
-        mdl.box(bone, [x0, HUB_Y + j0 * q, i0 * q], [x1, HUB_Y + (j1 + 1) * q, (i1 + 1) * q], m, part=part)
+def polygon(mdl, bone, cx, r, x0, x1, sides, side_mat, part):
+    """正多边形轮（内切圆 = r，平边朝下时轮底正在轮心下 r）：sides / 2 块过轮心的长方块（长 2r、宽 = 边长），
+    第 k 块转 φ = 180°k / (sides/2) = 90°q + ψ（ψ ∈ 0 / ±22.5 / ±45，合法转角）。q = 1、3 的块直接横放（不转）。
+    侧面（东 / 西）和沿长边的两面用 disc 贴法（按轮径铺圆图：错开后露出的细边也是圆图的颜色，不出黑缝）；两端是胎面。
+    ZF-1：各块侧面共面且都过轮心重叠 → 第 k 块两侧各缩 k × ZF_DISC。"""
+    n = sides // 2
+    e = 2 * r * math.tan(math.pi / sides)
+    for k in range(n):
+        phi = 180.0 * k / n
+        q = int(round(phi / 90.0)) % 2
+        psi = phi - 90.0 * round(phi / 90.0)
+        d = k * ZF_DISC
+        if q == 0:
+            lo, hi = [x0 + d, HUB_Y - r, -e / 2], [x1 - d, HUB_Y + r, e / 2]
+            m = mats(side_mat, ends="tread")
+        else:
+            lo, hi = [x0 + d, HUB_Y - e / 2, -r], [x1 - d, HUB_Y + e / 2, r]
+            m = mats(side_mat, z="tread")
+        mdl.box(bone, lo, hi, m, rot=(psi, 0, 0) if psi else None,
+                pivot=[cx, HUB_Y, 0.0] if psi else None, part=part, uvmode="disc", diam=2 * r)
 
 
 def build(kind):
@@ -200,30 +161,17 @@ def build(kind):
     m.bone("spring_u", "root", [6.0, SLOT_TOP, 0])
     m.bone("spring_l", "root", [6.0, SLOT_BOTTOM, 0])
 
-    # 托架（在滑槽里上下滑）+ 上下摆臂（球头插进立柱）
+    # 托架（在滑槽里上下滑）+ 轮轴（从托架伸进轮心；转向时轮子绕轮心转，轴只许碰胎）
     m.box("carrier", [CARRIER_X[0], HUB_Y - CARRIER_H / 2, -CARRIER_Z], [CARRIER_X[1], HUB_Y + CARRIER_H / 2, CARRIER_Z],
           mats("carrier"), part="carrier")
-    for sgn in (1, -1):
-        y0, y1 = (HUB_Y + ARM_Y[0], HUB_Y + ARM_Y[1]) if sgn > 0 else (HUB_Y - ARM_Y[1], HUB_Y - ARM_Y[0])
-        m.box("carrier", [CARRIER_X[1] - 0.4, y0, -ARM_Z], [cx - UPRIGHT_HX + 0.2, y1, ARM_Z], mats("arm"), part="arm")
-    # 转向立柱（主销在轮心）+ 短轴（插进轮辋中心，轮子绕它转）
-    rim_in, rim_out = rim_planes(kind)
-    m.box("steer", [cx - UPRIGHT_HX, HUB_Y - UPRIGHT_HY, -UPRIGHT_HZ], [cx + UPRIGHT_HX, HUB_Y + UPRIGHT_HY, UPRIGHT_HZ],
-          mats("upright"), part="upright")
-    m.box("steer", [cx + UPRIGHT_HX - 0.2, HUB_Y - STUB_R, -STUB_R], [rim_in, HUB_Y + STUB_R, STUB_R], mats("upright"), part="stub")
-
-    # 胎体（像素圆，半径 8 格）：外圈胎面带（全宽）+ 内圈胎侧（两侧各窄 BEAD_STEP）
-    q = cell_px(kind)
+    m.box("carrier", [CARRIER_X[1] - 0.4, HUB_Y - AXLE_R, -AXLE_R], [cx, HUB_Y + AXLE_R, AXLE_R], mats("axle"), part="axle")
+    # 胎体：多边形（侧面圆图画胎侧 / 轮辋 / 轮毂）+ 外侧凸出的方形轮毂
     x0, x1 = cx - w / 2, cx + w / 2
-    pixel_disc(m, "wheel", pixel_set(CELLS_R, CELLS_MID), q, x0, x1, mats("tread", x="rubber"), "tire")
-    pixel_disc(m, "wheel", pixel_set(CELLS_MID, CELLS_HOLE), q, x0 + BEAD_STEP, x1 - BEAD_STEP, mats("bead"), "tire")
-    # 轮辋盘：比内孔大 1 格（边缘埋进胎侧），辋面凹进 RIM_RECESS
-    pixel_disc(m, "wheel", pixel_set(CELLS_HOLE + 1), q, rim_in, rim_out, mats("rim"), "rim")
-    # 轮毂 2×2 格（凸出辋面，外面与胎侧面平）+ 黄铜中心盖 1 格
-    pixel_disc(m, "wheel", pixel_set(CELLS_HUB), q, rim_out, rim_out + HUB_T, mats("hub"), "hub")
-    m.box("wheel", [rim_out + HUB_T - 0.5, HUB_Y - q / 2, -q / 2], [rim_out + HUB_T + CAP_OUT, HUB_Y + q / 2, q / 2], mats("cap"), part="hub")
+    polygon(m, "wheel", cx, r, x0, x1, k["sides"], k["side"], "tire")
+    h = HUB_K * r
+    m.box("wheel", [x1 - 0.5, HUB_Y - h, -h], [x1 + HUB_T, HUB_Y + h, h], mats("hub"), part="hub")
 
-    # 弹簧：托架上方（滑槽顶 → 托架顶）、下方（滑槽底 → 托架底），各 4 片 + 中心杆；骨骼按长度缩放
+    # 弹簧：托架上方（滑槽顶 → 托架顶）、下方（滑槽底 → 托架底），各 3 片 + 中心杆；骨骼按长度缩放
     span = SLOT_PX  # 静载时每段弹簧长 = 滑槽余量
     for name, lo_y in (("spring_u", HUB_Y + CARRIER_H / 2), ("spring_l", SLOT_BOTTOM)):
         for i in range(SPRING_COILS):
@@ -386,6 +334,5 @@ def all_cubes(mdl):
     return casing_boxes() + mdl.cubes
 
 
-# 允许相交（真实机构里套在一起的）：摆臂球头插进立柱（满舵时立柱绕自身转，球头陷进去）、短轴顶在辋内侧面。
-# 托架 / 弹簧 / 机壳之间只许贴合（穿入 ≤ TOL），不在这里。
-ALLOWED = {frozenset(p) for p in (("arm", "upright"), ("stub", "rim"))}
+# 允许相交（真实机构里套在一起的）：轮轴插进轮心（同起落架"轮子只许碰轴"）。托架 / 弹簧 / 机壳之间只许贴合（穿入 ≤ TOL）。
+ALLOWED = {frozenset(("axle", "tire"))}

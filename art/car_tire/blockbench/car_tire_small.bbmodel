@@ -47,55 +47,55 @@
    "faces": {
     "north": {
      "uv": [
-      53.9,
-      38.0,
-      58.1,
-      42.0
+      21.9,
+      54.0,
+      26.1,
+      58.0
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      53.9,
-      38.0,
-      58.1,
-      42.0
+      21.9,
+      54.0,
+      26.1,
+      58.0
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      53.6,
-      38.0,
-      58.4,
-      42.0
+      21.6,
+      54.0,
+      26.4,
+      58.0
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      53.6,
-      38.0,
-      58.4,
-      42.0
+      21.6,
+      54.0,
+      26.4,
+      58.0
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      53.9,
-      37.6,
-      58.1,
-      42.4
+      21.9,
+      53.6,
+      26.1,
+      58.4
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      53.9,
-      37.6,
-      58.1,
-      42.4
+      21.9,
+      53.6,
+      26.1,
+      58.4
      ],
      "texture": 0
     }
@@ -104,7 +104,7 @@
    "uuid": "c7d6b60c-653f-5da0-a72d-3e0c24a7a17c"
   },
   {
-   "name": "arm_1",
+   "name": "axle_1",
    "box_uv": false,
    "rescale": false,
    "locked": false,
@@ -112,73 +112,73 @@
    "allow_mirror_modeling": true,
    "from": [
     7.9,
-    8.9,
-    -0.7
+    7.0,
+    -1.0
    ],
    "to": [
-    15.4,
-    9.9,
-    0.7
+    16.0,
+    9.0,
+    1.0
    ],
    "autouv": 0,
    "color": 1,
    "origin": [
-    11.65,
-    9.4,
+    11.95,
+    8.0,
     0.0
    ],
    "faces": {
     "north": {
      "uv": [
-      68.25,
-      39.5,
-      75.75,
-      40.5
+      35.95,
+      55.0,
+      44.05,
+      57.0
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      68.25,
-      39.5,
-      75.75,
-      40.5
+      35.95,
+      55.0,
+      44.05,
+      57.0
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      71.3,
-      39.5,
-      72.7,
-      40.5
+      39.0,
+      55.0,
+      41.0,
+      57.0
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      71.3,
-      39.5,
-      72.7,
-      40.5
+      39.0,
+      55.0,
+      41.0,
+      57.0
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      68.25,
-      39.3,
-      75.75,
-      40.7
+      35.95,
+      55.0,
+      44.05,
+      57.0
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      68.25,
-      39.3,
-      75.75,
-      40.7
+      35.95,
+      55.0,
+      44.05,
+      57.0
      ],
      "texture": 0
     }
@@ -187,81 +187,81 @@
    "uuid": "eebf8e54-b03c-58f4-9be0-b4d489af1074"
   },
   {
-   "name": "arm_2",
+   "name": "tire_2",
    "box_uv": false,
    "rescale": false,
    "locked": false,
    "render_order": "default",
    "allow_mirror_modeling": true,
    "from": [
-    7.9,
-    6.1,
-    -0.7
+    12.0,
+    -3.2,
+    -4.6392
    ],
    "to": [
-    15.4,
-    7.1,
-    0.7
+    20.0,
+    19.2,
+    4.6392
    ],
    "autouv": 0,
    "color": 2,
    "origin": [
-    11.65,
-    6.6,
+    16.0,
+    8.0,
     0.0
    ],
    "faces": {
     "north": {
      "uv": [
-      68.25,
-      39.5,
-      75.75,
-      40.5
+      87.0714,
+      0.0,
+      94.9285,
+      22.0
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      68.25,
-      39.5,
-      75.75,
-      40.5
+      87.0714,
+      0.0,
+      94.9285,
+      22.0
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      71.3,
-      39.5,
-      72.7,
-      40.5
+      86.4437,
+      0.0,
+      95.5564,
+      22.0
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      71.3,
-      39.5,
-      72.7,
-      40.5
+      86.4437,
+      0.0,
+      95.5564,
+      22.0
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      68.25,
-      39.3,
-      75.75,
-      40.7
+      108.0,
+      3.3608,
+      116.0,
+      12.6392
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      68.25,
-      39.3,
-      75.75,
-      40.7
+      108.0,
+      3.3608,
+      116.0,
+      12.6392
      ],
      "texture": 0
     }
@@ -270,21 +270,21 @@
    "uuid": "d9170fbf-080d-5b01-87c9-53e417c3400d"
   },
   {
-   "name": "upright_3",
+   "name": "tire_3",
    "box_uv": false,
    "rescale": false,
    "locked": false,
    "render_order": "default",
    "allow_mirror_modeling": true,
    "from": [
-    15.2,
-    5.4,
-    -1.0
+    12.04,
+    -3.2,
+    -4.6392
    ],
    "to": [
-    16.8,
-    10.6,
-    1.0
+    19.96,
+    19.2,
+    4.6392
    ],
    "autouv": 0,
    "color": 3,
@@ -296,138 +296,143 @@
    "faces": {
     "north": {
      "uv": [
-      87.2,
-      37.4,
-      88.8,
-      42.6
+      87.1107,
+      0.0,
+      94.8893,
+      22.0
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      87.2,
-      37.4,
-      88.8,
-      42.6
+      87.1107,
+      0.0,
+      94.8893,
+      22.0
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      87.0,
-      37.4,
-      89.0,
-      42.6
+      86.4437,
+      0.0,
+      95.5564,
+      22.0
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      87.0,
-      37.4,
-      89.0,
-      42.6
+      86.4437,
+      0.0,
+      95.5564,
+      22.0
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      87.2,
-      39.0,
-      88.8,
-      41.0
+      108.04,
+      3.3608,
+      115.96,
+      12.6392
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      87.2,
-      39.0,
-      88.8,
-      41.0
+      108.04,
+      3.3608,
+      115.96,
+      12.6392
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "7e8c9419-a3a2-5c68-b261-787917ab7d05"
+   "uuid": "7e8c9419-a3a2-5c68-b261-787917ab7d05",
+   "rotation": [
+    45.0,
+    0.0,
+    0.0
+   ]
   },
   {
-   "name": "stub_4",
+   "name": "tire_4",
    "box_uv": false,
    "rescale": false,
    "locked": false,
    "render_order": "default",
    "allow_mirror_modeling": true,
    "from": [
-    16.6,
-    7.1,
-    -0.9
+    12.08,
+    3.3608,
+    -11.2
    ],
    "to": [
-    18.0,
-    8.9,
-    0.9
+    19.92,
+    12.6392,
+    11.2
    ],
    "autouv": 0,
    "color": 4,
    "origin": [
-    17.3,
+    16.0,
     8.0,
     0.0
    ],
    "faces": {
     "north": {
      "uv": [
-      87.3,
-      39.1,
-      88.7,
-      40.9
+      108.08,
+      3.3608,
+      115.92,
+      12.6392
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      87.3,
-      39.1,
-      88.7,
-      40.9
+      108.08,
+      3.3608,
+      115.92,
+      12.6392
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      87.1,
-      39.1,
-      88.9,
-      40.9
+      80.0,
+      6.4437,
+      102.0,
+      15.5564
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      87.1,
-      39.1,
-      88.9,
-      40.9
+      80.0,
+      6.4437,
+      102.0,
+      15.5564
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      87.3,
-      39.1,
-      88.7,
-      40.9
+      87.15,
+      0.0,
+      94.85,
+      22.0
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      87.3,
-      39.1,
-      88.7,
-      40.9
+      87.15,
+      0.0,
+      94.85,
+      22.0
      ],
      "texture": 0
     }
@@ -443,157 +448,162 @@
    "render_order": "default",
    "allow_mirror_modeling": true,
    "from": [
-    12.0,
-    18.5,
-    -4.5
+    12.12,
+    -3.2,
+    -4.6392
    ],
    "to": [
-    20.0,
-    20.0,
-    4.5
+    19.88,
+    19.2,
+    4.6392
    ],
    "autouv": 0,
    "color": 5,
    "origin": [
     16.0,
-    19.25,
+    8.0,
     0.0
    ],
    "faces": {
     "north": {
      "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
+      87.1893,
+      0.0,
+      94.8107,
+      22.0
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
+      87.1893,
+      0.0,
+      94.8107,
+      22.0
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      11.5,
-      15.25,
-      20.5,
-      16.75
+      86.4437,
+      0.0,
+      95.5564,
+      22.0
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      11.5,
-      15.25,
-      20.5,
-      16.75
+      86.4437,
+      0.0,
+      95.5564,
+      22.0
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      44.0,
-      11.5,
-      52.0,
-      20.5
+      108.12,
+      3.3608,
+      115.88,
+      12.6392
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      44.0,
-      11.5,
-      52.0,
-      20.5
+      108.12,
+      3.3608,
+      115.88,
+      12.6392
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "6d824d78-05b4-5852-ad85-dd4e1f0f85d0"
+   "uuid": "6d824d78-05b4-5852-ad85-dd4e1f0f85d0",
+   "rotation": [
+    -45.0,
+    0.0,
+    0.0
+   ]
   },
   {
-   "name": "tire_6",
+   "name": "hub_6",
    "box_uv": false,
    "rescale": false,
    "locked": false,
    "render_order": "default",
    "allow_mirror_modeling": true,
    "from": [
-    12.0,
-    17.0,
-    -7.5
+    19.5,
+    5.76,
+    -2.24
    ],
    "to": [
-    20.0,
-    18.5,
-    -4.5
+    21.0,
+    10.24,
+    2.24
    ],
    "autouv": 0,
    "color": 6,
    "origin": [
-    16.0,
-    17.75,
-    -6.0
+    20.25,
+    8.0,
+    0.0
    ],
    "faces": {
     "north": {
      "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
+      7.25,
+      53.76,
+      8.75,
+      58.24
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
+      7.25,
+      53.76,
+      8.75,
+      58.24
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
+      5.76,
+      53.76,
+      10.24,
+      58.24
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
+      5.76,
+      53.76,
+      10.24,
+      58.24
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
+      7.25,
+      53.76,
+      8.75,
+      58.24
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
+      7.25,
+      53.76,
+      8.75,
+      58.24
      ],
      "texture": 0
     }
@@ -602,3410 +612,7 @@
    "uuid": "f39a7eb4-79b3-5bdb-b4ad-960cf103aa02"
   },
   {
-   "name": "tire_7",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    17.0,
-    4.5
-   ],
-   "to": [
-    20.0,
-    18.5,
-    7.5
-   ],
-   "autouv": 0,
-   "color": 7,
-   "origin": [
-    16.0,
-    17.75,
-    6.0
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "8efc9129-5d53-53df-95b2-b67211dc482c"
-  },
-  {
-   "name": "tire_8",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    15.5,
-    -9.0
-   ],
-   "to": [
-    20.0,
-    17.0,
-    -6.0
-   ],
-   "autouv": 0,
-   "color": 0,
-   "origin": [
-    16.0,
-    16.25,
-    -7.5
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "7d3e8e40-1a79-5b37-b9c9-ea66f8b3d46f"
-  },
-  {
-   "name": "tire_9",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    15.5,
-    6.0
-   ],
-   "to": [
-    20.0,
-    17.0,
-    9.0
-   ],
-   "autouv": 0,
-   "color": 1,
-   "origin": [
-    16.0,
-    16.25,
-    7.5
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "2f55dfc3-c44e-5634-a2a7-b1d96cfaa791"
-  },
-  {
-   "name": "tire_10",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    14.0,
-    -10.5
-   ],
-   "to": [
-    20.0,
-    15.5,
-    -7.5
-   ],
-   "autouv": 0,
-   "color": 2,
-   "origin": [
-    16.0,
-    14.75,
-    -9.0
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "aca9d032-a654-54e4-a3f7-1db1870251be"
-  },
-  {
-   "name": "tire_11",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    14.0,
-    7.5
-   ],
-   "to": [
-    20.0,
-    15.5,
-    10.5
-   ],
-   "autouv": 0,
-   "color": 3,
-   "origin": [
-    16.0,
-    14.75,
-    9.0
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      14.5,
-      15.25,
-      17.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "801be486-56ed-51b5-b7d7-706b88be8917"
-  },
-  {
-   "name": "tire_12",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    12.5,
-    -10.5
-   ],
-   "to": [
-    20.0,
-    14.0,
-    -9.0
-   ],
-   "autouv": 0,
-   "color": 4,
-   "origin": [
-    16.0,
-    13.25,
-    -9.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      15.25,
-      16.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      15.25,
-      16.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "347734f1-07aa-522e-a9d9-f6d41afac937"
-  },
-  {
-   "name": "tire_13",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    12.5,
-    9.0
-   ],
-   "to": [
-    20.0,
-    14.0,
-    10.5
-   ],
-   "autouv": 0,
-   "color": 5,
-   "origin": [
-    16.0,
-    13.25,
-    9.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      15.25,
-      16.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      15.25,
-      16.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "feb440c4-ad1d-5e9f-8a67-c08688ef0373"
-  },
-  {
-   "name": "tire_14",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    3.5,
-    -12.0
-   ],
-   "to": [
-    20.0,
-    12.5,
-    -10.5
-   ],
-   "autouv": 0,
-   "color": 6,
-   "origin": [
-    16.0,
-    8.0,
-    -11.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      11.5,
-      52.0,
-      20.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      11.5,
-      52.0,
-      20.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      11.5,
-      16.75,
-      20.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      11.5,
-      16.75,
-      20.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "7f5ae5e3-c3a5-5bc6-80c8-098c7dad48f8"
-  },
-  {
-   "name": "tire_15",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    3.5,
-    10.5
-   ],
-   "to": [
-    20.0,
-    12.5,
-    12.0
-   ],
-   "autouv": 0,
-   "color": 7,
-   "origin": [
-    16.0,
-    8.0,
-    11.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      11.5,
-      52.0,
-      20.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      11.5,
-      52.0,
-      20.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      11.5,
-      16.75,
-      20.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      11.5,
-      16.75,
-      20.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "6908962d-d271-52e1-a9b5-f7912dfbd485"
-  },
-  {
-   "name": "tire_16",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    0.5,
-    -10.5
-   ],
-   "to": [
-    20.0,
-    3.5,
-    -9.0
-   ],
-   "autouv": 0,
-   "color": 0,
-   "origin": [
-    16.0,
-    2.0,
-    -9.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "ecbd2025-2982-5aa4-a821-fa93241f8159"
-  },
-  {
-   "name": "tire_17",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    0.5,
-    9.0
-   ],
-   "to": [
-    20.0,
-    3.5,
-    10.5
-   ],
-   "autouv": 0,
-   "color": 1,
-   "origin": [
-    16.0,
-    2.0,
-    9.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "c905fb94-81c6-540d-af73-8d2c67747852"
-  },
-  {
-   "name": "tire_18",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    -1.0,
-    -9.0
-   ],
-   "to": [
-    20.0,
-    2.0,
-    -7.5
-   ],
-   "autouv": 0,
-   "color": 2,
-   "origin": [
-    16.0,
-    0.5,
-    -8.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "b9e7f20e-874f-59ab-9b33-de07317c4d99"
-  },
-  {
-   "name": "tire_19",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    -1.0,
-    7.5
-   ],
-   "to": [
-    20.0,
-    2.0,
-    9.0
-   ],
-   "autouv": 0,
-   "color": 3,
-   "origin": [
-    16.0,
-    0.5,
-    8.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "1733de93-c31e-5c5b-908a-63e922b50d6e"
-  },
-  {
-   "name": "tire_20",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    -2.5,
-    -7.5
-   ],
-   "to": [
-    20.0,
-    0.5,
-    -6.0
-   ],
-   "autouv": 0,
-   "color": 4,
-   "origin": [
-    16.0,
-    -1.0,
-    -6.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "774a8f7a-4f13-52e8-b456-1bb6536de374"
-  },
-  {
-   "name": "tire_21",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    -2.5,
-    6.0
-   ],
-   "to": [
-    20.0,
-    0.5,
-    7.5
-   ],
-   "autouv": 0,
-   "color": 5,
-   "origin": [
-    16.0,
-    -1.0,
-    6.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      14.5,
-      52.0,
-      17.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      14.5,
-      16.75,
-      17.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "f5ce6046-32c1-5dd4-b6b3-9bdeefc8fb7c"
-  },
-  {
-   "name": "tire_22",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    -2.5,
-    -6.0
-   ],
-   "to": [
-    20.0,
-    -1.0,
-    -4.5
-   ],
-   "autouv": 0,
-   "color": 6,
-   "origin": [
-    16.0,
-    -1.75,
-    -5.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      15.25,
-      16.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      15.25,
-      16.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "f0ad5206-61d7-5304-b4e2-631de6821b54"
-  },
-  {
-   "name": "tire_23",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    -2.5,
-    4.5
-   ],
-   "to": [
-    20.0,
-    -1.0,
-    6.0
-   ],
-   "autouv": 0,
-   "color": 7,
-   "origin": [
-    16.0,
-    -1.75,
-    5.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      15.25,
-      15.25,
-      16.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      15.25,
-      15.25,
-      16.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "94e7a86c-fc1e-5b95-a767-371416264537"
-  },
-  {
-   "name": "tire_24",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.0,
-    -4.0,
-    -4.5
-   ],
-   "to": [
-    20.0,
-    -2.5,
-    4.5
-   ],
-   "autouv": 0,
-   "color": 0,
-   "origin": [
-    16.0,
-    -3.25,
-    0.0
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      44.0,
-      15.25,
-      52.0,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      11.5,
-      15.25,
-      20.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      11.5,
-      15.25,
-      20.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      44.0,
-      11.5,
-      52.0,
-      20.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      44.0,
-      11.5,
-      52.0,
-      20.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "16ba7c7e-8a6b-56b8-99a3-575774a85040"
-  },
-  {
-   "name": "tire_25",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    14.0,
-    -4.5
-   ],
-   "to": [
-    19.5,
-    18.5,
-    4.5
-   ],
-   "autouv": 0,
-   "color": 1,
-   "origin": [
-    16.0,
-    16.25,
-    0.0
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      13.75,
-      83.5,
-      18.25
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      13.75,
-      83.5,
-      18.25
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      75.5,
-      13.75,
-      84.5,
-      18.25
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      75.5,
-      13.75,
-      84.5,
-      18.25
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      11.5,
-      83.5,
-      20.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      11.5,
-      83.5,
-      20.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "28dda6d4-fbef-5729-bad6-148fbaa55029"
-  },
-  {
-   "name": "tire_26",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    11.0,
-    -6.0
-   ],
-   "to": [
-    19.5,
-    17.0,
-    -4.5
-   ],
-   "autouv": 0,
-   "color": 2,
-   "origin": [
-    16.0,
-    14.0,
-    -5.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "dba1c45b-d84d-5fa4-86a8-037dd4e557c8"
-  },
-  {
-   "name": "tire_27",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    11.0,
-    4.5
-   ],
-   "to": [
-    19.5,
-    17.0,
-    6.0
-   ],
-   "autouv": 0,
-   "color": 3,
-   "origin": [
-    16.0,
-    14.0,
-    5.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "5c6b8d04-bf28-5290-9dd7-8606a6e95043"
-  },
-  {
-   "name": "tire_28",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    0.5,
-    -7.5
-   ],
-   "to": [
-    19.5,
-    15.5,
-    -6.0
-   ],
-   "autouv": 0,
-   "color": 4,
-   "origin": [
-    16.0,
-    8.0,
-    -6.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      8.5,
-      83.5,
-      23.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      8.5,
-      83.5,
-      23.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      8.5,
-      80.75,
-      23.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      8.5,
-      80.75,
-      23.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "67da7b8e-b22f-5f3e-8c06-6ac716cf4348"
-  },
-  {
-   "name": "tire_29",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    0.5,
-    6.0
-   ],
-   "to": [
-    19.5,
-    15.5,
-    7.5
-   ],
-   "autouv": 0,
-   "color": 5,
-   "origin": [
-    16.0,
-    8.0,
-    6.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      8.5,
-      83.5,
-      23.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      8.5,
-      83.5,
-      23.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      8.5,
-      80.75,
-      23.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      8.5,
-      80.75,
-      23.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "933af0bb-50b5-56bf-9182-e31abd6b505d"
-  },
-  {
-   "name": "tire_30",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    2.0,
-    -9.0
-   ],
-   "to": [
-    19.5,
-    14.0,
-    -7.5
-   ],
-   "autouv": 0,
-   "color": 6,
-   "origin": [
-    16.0,
-    8.0,
-    -8.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      10.0,
-      83.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      10.0,
-      83.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      10.0,
-      80.75,
-      22.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      10.0,
-      80.75,
-      22.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "1959b1a0-0d9c-557e-94be-2481fea3c514"
-  },
-  {
-   "name": "tire_31",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    12.5,
-    -4.5
-   ],
-   "to": [
-    19.5,
-    14.0,
-    -3.0
-   ],
-   "autouv": 0,
-   "color": 7,
-   "origin": [
-    16.0,
-    13.25,
-    -3.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      15.25,
-      80.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      15.25,
-      80.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "698770f2-e070-57db-8248-74d70f3881a1"
-  },
-  {
-   "name": "tire_32",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    12.5,
-    3.0
-   ],
-   "to": [
-    19.5,
-    14.0,
-    4.5
-   ],
-   "autouv": 0,
-   "color": 0,
-   "origin": [
-    16.0,
-    13.25,
-    3.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      15.25,
-      80.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      15.25,
-      80.75,
-      16.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "8904ee0d-77d8-51a4-9dc0-4315ef48d869"
-  },
-  {
-   "name": "tire_33",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    2.0,
-    7.5
-   ],
-   "to": [
-    19.5,
-    14.0,
-    9.0
-   ],
-   "autouv": 0,
-   "color": 1,
-   "origin": [
-    16.0,
-    8.0,
-    8.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      10.0,
-      83.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      10.0,
-      83.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      10.0,
-      80.75,
-      22.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      10.0,
-      80.75,
-      22.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "206a5bc4-05a8-56ac-9109-43f3cf8650e2"
-  },
-  {
-   "name": "tire_34",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    3.5,
-    -10.5
-   ],
-   "to": [
-    19.5,
-    12.5,
-    -9.0
-   ],
-   "autouv": 0,
-   "color": 2,
-   "origin": [
-    16.0,
-    8.0,
-    -9.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      11.5,
-      83.5,
-      20.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      11.5,
-      83.5,
-      20.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      11.5,
-      80.75,
-      20.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      11.5,
-      80.75,
-      20.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "2f254887-4ecf-5ed1-849a-97daf0d9e3d8"
-  },
-  {
-   "name": "tire_35",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    3.5,
-    9.0
-   ],
-   "to": [
-    19.5,
-    12.5,
-    10.5
-   ],
-   "autouv": 0,
-   "color": 3,
-   "origin": [
-    16.0,
-    8.0,
-    9.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      11.5,
-      83.5,
-      20.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      11.5,
-      83.5,
-      20.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      11.5,
-      80.75,
-      20.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      11.5,
-      80.75,
-      20.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "fd707f3e-aeee-5b2b-aad2-9d453ab2b9e4"
-  },
-  {
-   "name": "tire_36",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    -1.0,
-    -6.0
-   ],
-   "to": [
-    19.5,
-    5.0,
-    -4.5
-   ],
-   "autouv": 0,
-   "color": 4,
-   "origin": [
-    16.0,
-    2.0,
-    -5.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "5f6c6683-c250-50ba-ade6-a000752f50ae"
-  },
-  {
-   "name": "tire_37",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    -1.0,
-    4.5
-   ],
-   "to": [
-    19.5,
-    5.0,
-    6.0
-   ],
-   "autouv": 0,
-   "color": 5,
-   "origin": [
-    16.0,
-    2.0,
-    5.25
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "81c66ec4-eb29-5e4a-aed8-906b31a6d1a9"
-  },
-  {
-   "name": "tire_38",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    -2.5,
-    -4.5
-   ],
-   "to": [
-    19.5,
-    3.5,
-    -3.0
-   ],
-   "autouv": 0,
-   "color": 6,
-   "origin": [
-    16.0,
-    0.5,
-    -3.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "a68537cb-007b-5a0e-a23c-d313128bd427"
-  },
-  {
-   "name": "tire_39",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    -2.5,
-    3.0
-   ],
-   "to": [
-    19.5,
-    3.5,
-    4.5
-   ],
-   "autouv": 0,
-   "color": 7,
-   "origin": [
-    16.0,
-    0.5,
-    3.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      79.25,
-      13.0,
-      80.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      15.25,
-      83.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "720a60b2-ac98-5720-8e3b-44847a01cd96"
-  },
-  {
-   "name": "tire_40",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    12.5,
-    -2.5,
-    -3.0
-   ],
-   "to": [
-    19.5,
-    2.0,
-    3.0
-   ],
-   "autouv": 0,
-   "color": 0,
-   "origin": [
-    16.0,
-    -0.25,
-    0.0
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      76.5,
-      13.75,
-      83.5,
-      18.25
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      76.5,
-      13.75,
-      83.5,
-      18.25
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      77.0,
-      13.75,
-      83.0,
-      18.25
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      77.0,
-      13.75,
-      83.0,
-      18.25
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      76.5,
-      13.0,
-      83.5,
-      19.0
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "36bb48a0-e9d7-55a9-9d2f-fb5f72e9dca8"
-  },
-  {
-   "name": "rim_41",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    18.0,
-    0.5,
-    -3.0
-   ],
-   "to": [
-    19.0,
-    15.5,
-    3.0
-   ],
-   "autouv": 0,
-   "color": 1,
-   "origin": [
-    18.5,
-    8.0,
-    0.0
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      111.5,
-      8.5,
-      112.5,
-      23.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      111.5,
-      8.5,
-      112.5,
-      23.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      109.0,
-      8.5,
-      115.0,
-      23.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      109.0,
-      8.5,
-      115.0,
-      23.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      111.5,
-      13.0,
-      112.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      111.5,
-      13.0,
-      112.5,
-      19.0
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "c9953084-2762-515f-8a67-c06ac6bf86b7"
-  },
-  {
-   "name": "rim_42",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    18.0,
-    2.0,
-    -6.0
-   ],
-   "to": [
-    19.0,
-    14.0,
-    -3.0
-   ],
-   "autouv": 0,
-   "color": 2,
-   "origin": [
-    18.5,
-    8.0,
-    -4.5
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      111.5,
-      10.0,
-      112.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      111.5,
-      10.0,
-      112.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      110.5,
-      10.0,
-      113.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      110.5,
-      10.0,
-      113.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      111.5,
-      14.5,
-      112.5,
-      17.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      111.5,
-      14.5,
-      112.5,
-      17.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "ca0cb561-c6df-5b8c-85f9-c76e991c8751"
-  },
-  {
-   "name": "rim_43",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    18.0,
-    2.0,
-    3.0
-   ],
-   "to": [
-    19.0,
-    14.0,
-    6.0
-   ],
-   "autouv": 0,
-   "color": 3,
-   "origin": [
-    18.5,
-    8.0,
-    4.5
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      111.5,
-      10.0,
-      112.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      111.5,
-      10.0,
-      112.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      110.5,
-      10.0,
-      113.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      110.5,
-      10.0,
-      113.5,
-      22.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      111.5,
-      14.5,
-      112.5,
-      17.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      111.5,
-      14.5,
-      112.5,
-      17.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "b2dde528-5d59-5b79-9e50-1d0b82a5a431"
-  },
-  {
-   "name": "rim_44",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    18.0,
-    5.0,
-    -7.5
-   ],
-   "to": [
-    19.0,
-    11.0,
-    -6.0
-   ],
-   "autouv": 0,
-   "color": 4,
-   "origin": [
-    18.5,
-    8.0,
-    -6.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      111.5,
-      13.0,
-      112.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      111.5,
-      13.0,
-      112.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      111.25,
-      13.0,
-      112.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      111.25,
-      13.0,
-      112.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      111.5,
-      15.25,
-      112.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      111.5,
-      15.25,
-      112.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "012f596d-ec81-5267-8db2-accd6e11b39a"
-  },
-  {
-   "name": "rim_45",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    18.0,
-    5.0,
-    6.0
-   ],
-   "to": [
-    19.0,
-    11.0,
-    7.5
-   ],
-   "autouv": 0,
-   "color": 5,
-   "origin": [
-    18.5,
-    8.0,
-    6.75
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      111.5,
-      13.0,
-      112.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      111.5,
-      13.0,
-      112.5,
-      19.0
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      111.25,
-      13.0,
-      112.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      111.25,
-      13.0,
-      112.75,
-      19.0
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      111.5,
-      15.25,
-      112.5,
-      16.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      111.5,
-      15.25,
-      112.5,
-      16.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "dab00ca1-f918-5518-85d5-ee47e54e652f"
-  },
-  {
-   "name": "hub_46",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    19.0,
-    6.5,
-    -1.5
-   ],
-   "to": [
-    20.0,
-    9.5,
-    1.5
-   ],
-   "autouv": 0,
-   "color": 6,
-   "origin": [
-    19.5,
-    8.0,
-    0.0
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      7.5,
-      38.5,
-      8.5,
-      41.5
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      7.5,
-      38.5,
-      8.5,
-      41.5
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      6.5,
-      38.5,
-      9.5,
-      41.5
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      6.5,
-      38.5,
-      9.5,
-      41.5
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      7.5,
-      38.5,
-      8.5,
-      41.5
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      7.5,
-      38.5,
-      8.5,
-      41.5
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "0e1b1a65-6205-54a8-985d-35e581f0e03d"
-  },
-  {
-   "name": "hub_47",
-   "box_uv": false,
-   "rescale": false,
-   "locked": false,
-   "render_order": "default",
-   "allow_mirror_modeling": true,
-   "from": [
-    19.5,
-    7.25,
-    -0.75
-   ],
-   "to": [
-    20.5,
-    8.75,
-    0.75
-   ],
-   "autouv": 0,
-   "color": 7,
-   "origin": [
-    20.0,
-    8.0,
-    0.0
-   ],
-   "faces": {
-    "north": {
-     "uv": [
-      23.5,
-      39.25,
-      24.5,
-      40.75
-     ],
-     "texture": 0
-    },
-    "south": {
-     "uv": [
-      23.5,
-      39.25,
-      24.5,
-      40.75
-     ],
-     "texture": 0
-    },
-    "east": {
-     "uv": [
-      23.25,
-      39.25,
-      24.75,
-      40.75
-     ],
-     "texture": 0
-    },
-    "west": {
-     "uv": [
-      23.25,
-      39.25,
-      24.75,
-      40.75
-     ],
-     "texture": 0
-    },
-    "up": {
-     "uv": [
-      23.5,
-      39.25,
-      24.5,
-      40.75
-     ],
-     "texture": 0
-    },
-    "down": {
-     "uv": [
-      23.5,
-      39.25,
-      24.5,
-      40.75
-     ],
-     "texture": 0
-    }
-   },
-   "type": "cube",
-   "uuid": "432bfa26-ff34-5eda-b564-84a1710b5bb7"
-  },
-  {
-   "name": "spring_u_48",
+   "name": "spring_u_7",
    "box_uv": false,
    "rescale": false,
    "locked": false,
@@ -4022,7 +629,7 @@
     2.0
    ],
    "autouv": 0,
-   "color": 0,
+   "color": 7,
    "origin": [
     6.0,
     10.4,
@@ -4031,64 +638,64 @@
    "faces": {
     "north": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "0c131057-e0e1-58f6-b4e8-31f5995126af"
+   "uuid": "8efc9129-5d53-53df-95b2-b67211dc482c"
   },
   {
-   "name": "spring_u_49",
+   "name": "spring_u_8",
    "box_uv": false,
    "rescale": false,
    "locked": false,
@@ -4105,7 +712,7 @@
     2.0
    ],
    "autouv": 0,
-   "color": 1,
+   "color": 0,
    "origin": [
     6.0,
     12.0,
@@ -4114,64 +721,64 @@
    "faces": {
     "north": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "d6ff7676-71da-5957-b8d3-e1569a881717"
+   "uuid": "7d3e8e40-1a79-5b37-b9c9-ea66f8b3d46f"
   },
   {
-   "name": "spring_u_50",
+   "name": "spring_u_9",
    "box_uv": false,
    "rescale": false,
    "locked": false,
@@ -4188,7 +795,7 @@
     2.0
    ],
    "autouv": 0,
-   "color": 2,
+   "color": 1,
    "origin": [
     6.0,
     13.6,
@@ -4197,64 +804,64 @@
    "faces": {
     "north": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "27b8e26c-602a-552e-b061-9c635c9e5531"
+   "uuid": "2f55dfc3-c44e-5634-a2a7-b1d96cfaa791"
   },
   {
-   "name": "spring_u_51",
+   "name": "spring_u_10",
    "box_uv": false,
    "rescale": false,
    "locked": false,
@@ -4271,7 +878,7 @@
     0.3
    ],
    "autouv": 0,
-   "color": 3,
+   "color": 2,
    "origin": [
     6.0,
     12.0,
@@ -4280,64 +887,64 @@
    "faces": {
     "north": {
      "uv": [
-      119.7,
-      38.05,
-      120.3,
-      41.95
+      71.7,
+      54.05,
+      72.3,
+      57.95
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      119.7,
-      38.05,
-      120.3,
-      41.95
+      71.7,
+      54.05,
+      72.3,
+      57.95
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      119.7,
-      38.05,
-      120.3,
-      41.95
+      71.7,
+      54.05,
+      72.3,
+      57.95
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      119.7,
-      38.05,
-      120.3,
-      41.95
+      71.7,
+      54.05,
+      72.3,
+      57.95
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      119.7,
-      39.7,
-      120.3,
-      40.3
+      71.7,
+      55.7,
+      72.3,
+      56.3
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      119.7,
-      39.7,
-      120.3,
-      40.3
+      71.7,
+      55.7,
+      72.3,
+      56.3
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "a40a734c-1123-5404-b8b8-f1896cca1cd2"
+   "uuid": "aca9d032-a654-54e4-a3f7-1db1870251be"
   },
   {
-   "name": "spring_l_52",
+   "name": "spring_l_11",
    "box_uv": false,
    "rescale": false,
    "locked": false,
@@ -4354,7 +961,7 @@
     2.0
    ],
    "autouv": 0,
-   "color": 4,
+   "color": 3,
    "origin": [
     6.0,
     2.4,
@@ -4363,64 +970,64 @@
    "faces": {
     "north": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "28d74fc5-284f-56ae-8b82-12d018d29971"
+   "uuid": "801be486-56ed-51b5-b7d7-706b88be8917"
   },
   {
-   "name": "spring_l_53",
+   "name": "spring_l_12",
    "box_uv": false,
    "rescale": false,
    "locked": false,
@@ -4437,7 +1044,7 @@
     2.0
    ],
    "autouv": 0,
-   "color": 5,
+   "color": 4,
    "origin": [
     6.0,
     4.0,
@@ -4446,64 +1053,64 @@
    "faces": {
     "north": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "dd4e923b-9f5e-5493-b137-4b20bd6a7581"
+   "uuid": "347734f1-07aa-522e-a9d9-f6d41afac937"
   },
   {
-   "name": "spring_l_54",
+   "name": "spring_l_13",
    "box_uv": false,
    "rescale": false,
    "locked": false,
@@ -4520,7 +1127,7 @@
     2.0
    ],
    "autouv": 0,
-   "color": 6,
+   "color": 5,
    "origin": [
     6.0,
     5.6,
@@ -4529,64 +1136,64 @@
    "faces": {
     "north": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      102.4,
-      39.6,
-      105.6,
-      40.4
+      54.4,
+      55.6,
+      57.6,
+      56.4
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      102.0,
-      39.6,
-      106.0,
-      40.4
+      54.0,
+      55.6,
+      58.0,
+      56.4
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      102.4,
-      38.0,
-      105.6,
-      42.0
+      54.4,
+      54.0,
+      57.6,
+      58.0
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "272abca8-4bf1-5a9f-913f-b39b64629504"
+   "uuid": "feb440c4-ad1d-5e9f-8a67-c08688ef0373"
   },
   {
-   "name": "spring_l_55",
+   "name": "spring_l_14",
    "box_uv": false,
    "rescale": false,
    "locked": false,
@@ -4603,7 +1210,7 @@
     0.3
    ],
    "autouv": 0,
-   "color": 7,
+   "color": 6,
    "origin": [
     6.0,
     4.0,
@@ -4612,61 +1219,61 @@
    "faces": {
     "north": {
      "uv": [
-      119.7,
-      38.05,
-      120.3,
-      41.95
+      71.7,
+      54.05,
+      72.3,
+      57.95
      ],
      "texture": 0
     },
     "south": {
      "uv": [
-      119.7,
-      38.05,
-      120.3,
-      41.95
+      71.7,
+      54.05,
+      72.3,
+      57.95
      ],
      "texture": 0
     },
     "east": {
      "uv": [
-      119.7,
-      38.05,
-      120.3,
-      41.95
+      71.7,
+      54.05,
+      72.3,
+      57.95
      ],
      "texture": 0
     },
     "west": {
      "uv": [
-      119.7,
-      38.05,
-      120.3,
-      41.95
+      71.7,
+      54.05,
+      72.3,
+      57.95
      ],
      "texture": 0
     },
     "up": {
      "uv": [
-      119.7,
-      39.7,
-      120.3,
-      40.3
+      71.7,
+      55.7,
+      72.3,
+      56.3
      ],
      "texture": 0
     },
     "down": {
      "uv": [
-      119.7,
-      39.7,
-      120.3,
-      40.3
+      71.7,
+      55.7,
+      72.3,
+      56.3
      ],
      "texture": 0
     }
    },
    "type": "cube",
-   "uuid": "2bc028f9-2e0a-562f-b349-695bb8f37cef"
+   "uuid": "7f5ae5e3-c3a5-5bc6-80c8-098c7dad48f8"
   }
  ],
  "outliner": [
@@ -4712,7 +1319,6 @@
      "children": [
       "c7d6b60c-653f-5da0-a72d-3e0c24a7a17c",
       "eebf8e54-b03c-58f4-9be0-b4d489af1074",
-      "d9170fbf-080d-5b01-87c9-53e417c3400d",
       {
        "name": "steer",
        "origin": [
@@ -4733,8 +1339,6 @@
        "visibility": true,
        "autouv": 0,
        "children": [
-        "7e8c9419-a3a2-5c68-b261-787917ab7d05",
-        "06ba2c8c-e410-5673-8941-aa3cb48fab88",
         {
          "name": "wheel",
          "origin": [
@@ -4755,49 +1359,11 @@
          "visibility": true,
          "autouv": 0,
          "children": [
+          "d9170fbf-080d-5b01-87c9-53e417c3400d",
+          "7e8c9419-a3a2-5c68-b261-787917ab7d05",
+          "06ba2c8c-e410-5673-8941-aa3cb48fab88",
           "6d824d78-05b4-5852-ad85-dd4e1f0f85d0",
-          "f39a7eb4-79b3-5bdb-b4ad-960cf103aa02",
-          "8efc9129-5d53-53df-95b2-b67211dc482c",
-          "7d3e8e40-1a79-5b37-b9c9-ea66f8b3d46f",
-          "2f55dfc3-c44e-5634-a2a7-b1d96cfaa791",
-          "aca9d032-a654-54e4-a3f7-1db1870251be",
-          "801be486-56ed-51b5-b7d7-706b88be8917",
-          "347734f1-07aa-522e-a9d9-f6d41afac937",
-          "feb440c4-ad1d-5e9f-8a67-c08688ef0373",
-          "7f5ae5e3-c3a5-5bc6-80c8-098c7dad48f8",
-          "6908962d-d271-52e1-a9b5-f7912dfbd485",
-          "ecbd2025-2982-5aa4-a821-fa93241f8159",
-          "c905fb94-81c6-540d-af73-8d2c67747852",
-          "b9e7f20e-874f-59ab-9b33-de07317c4d99",
-          "1733de93-c31e-5c5b-908a-63e922b50d6e",
-          "774a8f7a-4f13-52e8-b456-1bb6536de374",
-          "f5ce6046-32c1-5dd4-b6b3-9bdeefc8fb7c",
-          "f0ad5206-61d7-5304-b4e2-631de6821b54",
-          "94e7a86c-fc1e-5b95-a767-371416264537",
-          "16ba7c7e-8a6b-56b8-99a3-575774a85040",
-          "28dda6d4-fbef-5729-bad6-148fbaa55029",
-          "dba1c45b-d84d-5fa4-86a8-037dd4e557c8",
-          "5c6b8d04-bf28-5290-9dd7-8606a6e95043",
-          "67da7b8e-b22f-5f3e-8c06-6ac716cf4348",
-          "933af0bb-50b5-56bf-9182-e31abd6b505d",
-          "1959b1a0-0d9c-557e-94be-2481fea3c514",
-          "698770f2-e070-57db-8248-74d70f3881a1",
-          "8904ee0d-77d8-51a4-9dc0-4315ef48d869",
-          "206a5bc4-05a8-56ac-9109-43f3cf8650e2",
-          "2f254887-4ecf-5ed1-849a-97daf0d9e3d8",
-          "fd707f3e-aeee-5b2b-aad2-9d453ab2b9e4",
-          "5f6c6683-c250-50ba-ade6-a000752f50ae",
-          "81c66ec4-eb29-5e4a-aed8-906b31a6d1a9",
-          "a68537cb-007b-5a0e-a23c-d313128bd427",
-          "720a60b2-ac98-5720-8e3b-44847a01cd96",
-          "36bb48a0-e9d7-55a9-9d2f-fb5f72e9dca8",
-          "c9953084-2762-515f-8a67-c06ac6bf86b7",
-          "ca0cb561-c6df-5b8c-85f9-c76e991c8751",
-          "b2dde528-5d59-5b79-9e50-1d0b82a5a431",
-          "012f596d-ec81-5267-8db2-accd6e11b39a",
-          "dab00ca1-f918-5518-85d5-ee47e54e652f",
-          "0e1b1a65-6205-54a8-985d-35e581f0e03d",
-          "432bfa26-ff34-5eda-b564-84a1710b5bb7"
+          "f39a7eb4-79b3-5bdb-b4ad-960cf103aa02"
          ]
         }
        ]
@@ -4824,10 +1390,10 @@
      "visibility": true,
      "autouv": 0,
      "children": [
-      "0c131057-e0e1-58f6-b4e8-31f5995126af",
-      "d6ff7676-71da-5957-b8d3-e1569a881717",
-      "27b8e26c-602a-552e-b061-9c635c9e5531",
-      "a40a734c-1123-5404-b8b8-f1896cca1cd2"
+      "8efc9129-5d53-53df-95b2-b67211dc482c",
+      "7d3e8e40-1a79-5b37-b9c9-ea66f8b3d46f",
+      "2f55dfc3-c44e-5634-a2a7-b1d96cfaa791",
+      "aca9d032-a654-54e4-a3f7-1db1870251be"
      ]
     },
     {
@@ -4850,10 +1416,10 @@
      "visibility": true,
      "autouv": 0,
      "children": [
-      "28d74fc5-284f-56ae-8b82-12d018d29971",
-      "dd4e923b-9f5e-5493-b137-4b20bd6a7581",
-      "272abca8-4bf1-5a9f-913f-b39b64629504",
-      "2bc028f9-2e0a-562f-b349-695bb8f37cef"
+      "801be486-56ed-51b5-b7d7-706b88be8917",
+      "347734f1-07aa-522e-a9d9-f6d41afac937",
+      "feb440c4-ad1d-5e9f-8a67-c08688ef0373",
+      "7f5ae5e3-c3a5-5bc6-80c8-098c7dad48f8"
      ]
     }
    ]
@@ -4884,7 +1450,7 @@
    "saved": true,
    "uuid": "6c59e658-5e06-5592-b844-2781e00a1c6a",
    "relative_path": "../assets/radaraddon/textures/block/car_tire.png",
-   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAACxklEQVR4nO3dsWpTYRiA4S/SQcShVggldBIbnEIoIsGps+QCiojgTXTQG/ESHBwEuwhS4lYEQygiHVLoEE5KEOwVpE6WVoTo/8ec5rzvMzWQL38gL/kOSaC1VmvrPEo0nU6TZ8/OfkRExOrqneTHWFu7mzw7D7svX5V6/o1ST1fpDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgVh52Hke9Xo+IiMlk8s9/725/y3oCD57uZ82/e/82a7736UvWfLO5mTV/7+vrrPneajfa7VbS7GBwGCtZp18To9EoaW44PI6o3Y6iKJLmT8fjaDY3oyjGF89jY2PjyvOadfv+zbSzL7TzxisRwDI7PPmeNX+rnXd+pQI4OPgcnc6j7Pss0pPttLfvX3qZ51cqgL95Yf90n0ajkXTe6XicNHfZ6MQVULrUa4B5cAXAVXoF9AdFdHe6URz1/+cxS63SK6C70429N3ux1U7bsYtS5jVApVdAcdS/9i9+RLnXAJVeAZqt0itAs1V6BSxa6gdBZV4DuALmKPWDoDKvAVwBcK6AORgOj7Pmc9/KL38b+fs3k7Nul70Cas+evzgf9K9+UFNfX4/9jx8yH1rLwF8EwRkAnAHAGQCcAcAZAJwBwBkAnAHAGQCcAcDVIqLU/x2scvkOAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAPcT2SKnKDUWRycAAAAASUVORK5CYII="
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAFIElEQVR4nO2cP2scRxiHXwVVwQG5CSrOcqnDCLNVUOMjlQvjD+BahUCdceEP4cKYFBGIoEDIlwiYxFwRjEnEWQhzAhlsc1xlY4HVJ4UZdFrt7M7MOzu7o9/vgSt0+2eGe59539nZXS3dunX7PyG9482bQxER2dy8Y91nNvsgIiIrK9et+xwdTWrbWfbvGknJ2dmXxn1OTz8Hn58CXAEGgzXrttnsfe2xFKDnuIxulyxhgwIkYGt758Lf+3u7zsfWj+4PwX0yUIAW2drekeFw/dL3T54+k+n02EkEzgFaoDwiDT4j06WNquAbhsN12dreidKmZg6whHQZaAJvC8x0eiwiehGagl9us6o9cxk4GNxsPAcvAx1wCYrZrh2ZVe2Mx2MRERmNRo37LtL2HKCVDJAixfrgMyINrjXapS0TfENZgqq2TAbY2CisbbnU/mSXgbag2/ZJJUNI8EXi1ehy8M13ZQk0dLoOsBhUn7pnjmtThNDgG2JO1ELp9TpA06TKhtnfiNDFD9yUlmMxGo1UbfVyDhAy6m2YmbdIusuwqrQsYg+M73zgydNn1jar2nj86OGl73o/B9AGvnyeRRHaxBZ8sy1GJphOjy/9PnVyadHMAb7xbcxlshdKm+dOyf7erlNgXTLL6eln68dwdvbF+mnCKwOE1nwXhsP1TucEsdnf260tQ65lpWkEu+5jw7sEtBH8xXOnKgUpMAHW3AxqG2cBfNOzZubbZhaompUvbmuDPgW8jNccwGX0j8dj6+JH3QTMpw0X6upwVaBjXQHkRtR7AS4Bjr0KFkof+tAHnDJAF7PzGG26zsZtXPXRLxIxA7iM/sV9U43Aptm4DdfgmwWbXPFeB8gR30yAMPINEAKInEtQJ4LZjhJ8EaAHQkTs1+Xl7UhEE6Du+rpq3y5BDLQNpxLQxQ/GIKUh6hzAZWR3PfrJRbxKQNVtzjImwKFLwVfpXkAOOAtgrqdd0Yx0pv90eJeANkcoR396vB8Ja+uZgNCXMnJfiesa7wzQZnpm6k9P8DqAGbExHwol6VG9GaQtBzHexWMJ0KFaBzCBa1pjL7O4P9N+t0R7N9D3/n2swDMD6Mj+5VAKoCP7/w9AAXTAPA9AqqEA4FAAcCgAOBQAHAoADgUAhwKAs/TTz7+oFoLWbqyoOvDPv+f3EGazmQwGA6+/Hw8/qdp/sXJfiuJ20LGTyaH8Pf5LJgcHF77/fnVV/nz+h6pfqVgW+fpDhjCfz2Xtxt3g409O3sq171aDjjXM3s1Vx0uhOzx3sn8x5PDdR9Xx3xZx+pErUQV4+fKVbG7+oN7Hh3s/hqVvw4s43ciWqAK4BDZm8EVYArSwBBRx+pErVgG2Ns5f7DiYzGWy/CBJh3xhCdCRfQZgCdCRvQAsATqsAhxMlCMrESwBOqwC9LXml2EJ0MESUMTpR65wIUjZ/u+//Xr5y6PXyrOmgwtBRZRuZAtLQBGnH7myLPL1rp6Gk5O3UToTQtclIHeWRCTrF0OIDj4RBA4FAIcCgEMBwKEA4FAAcCgAOBQAHAoADgUAhwKAQwHAoQDgUABwKAA4FAAcCgAOBQCHAoBDAcChAOBQAHAoADgUABwKAA4FAIcCgEMBwKEA4FAAcCgAOBQAHAoADgUAhwKAQwHAoQDgUABwKAA4FAAcCgAOBQCHAoBDAcChAOBQAHAoADgUABwKAA4FAIcCgEMBwKEA4FAAcCgAOBQAHAoADgUAhwKAQwHAoQDgUABwKAA4/wMnZ09AX7UxBQAAAABJRU5ErkJggg=="
   }
  ],
  "animations": [

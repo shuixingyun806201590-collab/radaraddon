@@ -1,6 +1,6 @@
 """CT-1 汽车轮胎动画常识检查：穿模 / 关节脱开 / 贴图闪烁。纯 Python，读 geometry.py 的同一份几何与姿态公式。
 
-- 穿模：减震压缩全程（满伸长 → 滑槽顶）× 转向（±满舵、半舵、回中）× 滚转（0..90°，胎体 16 边形 / 螺栓 4 颗的对称周期内），
+- 穿模：减震压缩全程（满伸长 → 滑槽顶）× 转向（±满舵、半舵、回中）× 滚转（0..90°，覆盖 8 / 16 边形的对称周期），
   机壳 + 全部活动件变成有向包围盒（OBB）两两做分离轴测试：不同骨骼的两块穿入 > TOL 且不在 geometry.ALLOWED 里 → 记一条。
   重点是满舵时胎侧不扫进本格机壳、胎 / 轮辋不碰托架和摆臂（摆臂、立柱从环内孔进到轮心）。
 - 脱开：摆臂—立柱、短轴—轮辋、托架—弹簧、弹簧—机壳每帧都得接着（相交或贴合）。
@@ -19,8 +19,7 @@ from zfight_lib import find, FACE_NAME  # noqa: E402
 
 TOL = 0.05     # px：允许的数值贴合误差
 TOUCH = 0.05   # px：小于这个间隙算"接着"
-JOINTS = (("arm", "upright"), ("stub", "rim"), ("carrier", "spring_u"), ("carrier", "spring_l"),
-          ("casing", "spring_u"), ("casing", "spring_l"))
+JOINTS = (("axle", "tire"), ("carrier", "spring_u"), ("carrier", "spring_l"), ("casing", "spring_u"), ("casing", "spring_l"))
 
 
 def sat_depth(a, b):
@@ -45,7 +44,7 @@ def sat_depth(a, b):
 
 
 def poses(kind):
-    """(名字, 压缩 m, 转角 rad, 滚转 rad)。压缩从满伸长（0）到托架顶到滑槽顶。"""
+    """(名字, 压缩 m, 转角 rad, 滚转 rad)。压缩从满伸长（0）到托架顶到滑槽顶；滚转 0..90°（8 边形周期 45°、16 边形 22.5°）。"""
     k = G.KINDS[kind]
     sc = G.static_comp(kind)
     top = sc + G.SLOT_PX / G.PX
