@@ -1,0 +1,157 @@
+package com.yourname.radaraddon.vehicle.wheel;
+
+import com.simibubi.create.content.kinetics.base.KineticBlock;
+import com.simibubi.create.foundation.block.IBE;
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TR-1 履带（新 ID：{@code track_light} / {@code track_heavy}）。顶层类。
+ * <p>
+ * 模块式：一格一个带减震的负重轮；沿车身侧面朝同一车头（{@code facing}）、同一侧（{@code side}）排成一排就连成一条履带，
+ * {@code front} / {@code back} = 前 / 后一格是不是同种、同朝向、同侧的履带（端格画诱导轮 / 主动轮）。
+ * 转轴水平、垂直于车头，只有内侧面接 Create 传动杆；转速沿排传给相连的格（见 {@link TrackBlockEntity}），一根轴带整条履带。
+ * 转向只靠两侧转速差（履带轮不转向）。红石：顶面或内侧面 = 刹车。空手潜行右键 = 调加速度。扳手点侧面 = 换边，点顶 / 底面 = 转 90°。
+ */
+public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
+	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+	public static final BooleanProperty FRONT = BooleanProperty.create("front");
+	public static final BooleanProperty BACK = BooleanProperty.create("back");
+	private final WheelKind kind;
+
+	public TrackBlock(Properties properties, WheelKind kind) {
+		super(properties);
+		this.kind = kind;
+		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(CarTireBlock.SIDE, TireSide.RIGHT)
+				.setValue(FRONT, false).setValue(BACK, false));
+	}
+
+	public WheelKind kind() {
+		return kind;
+	}
+
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING, CarTireBlock.SIDE, FRONT, BACK);
+	}
+
+	/** 两格是同一条履带上前后相邻的两格：同种方块、同车头、同侧，相对位置正好沿车头前 / 后一格。 */
+	public static boolean rowNeighbours(BlockState a, BlockState b, BlockPos diff) {
+		if (!(a.getBlock() instanceof TrackBlock) || a.getBlock() != b.getBlock()) return false;
+		Direction f = a.getValue(FACING);
+		if (b.getValue(FACING) != f || b.getValue(CarTireBlock.SIDE) != a.getValue(CarTireBlock.SIDE)) return false;
+		return diff.equals(BlockPos.ZERO.relative(f)) || diff.equals(BlockPos.ZERO.relative(f.getOpposite()));
+	}
+
+	private static BlockState withLinks(BlockState state, LevelReader level, BlockPos pos) {
+		Direction f = state.getValue(FACING);
+		BlockPos front = pos.relative(f), back = pos.relative(f.getOpposite());
+		return state.setValue(FRONT, rowNeighbours(state, level.getBlockState(front), front.subtract(pos)))
+				.setValue(BACK, rowNeighbours(state, level.getBlockState(back), back.subtract(pos)));
+	}
+
+	/**
+	 * 点在一格履带的前 / 后面上 → 接着那条排（同车头、同侧）；否则同汽车轮胎：车头 = 玩家面朝方向，点在与车头垂直的侧面上 →
+	 * 履带朝外，其他情况看点中位置在中心线左边还是右边。
+	 */
+	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+		Direction face = ctx.getClickedFace();
+		BlockPos against = ctx.getClickedPos().relative(face.getOpposite());
+		BlockState other = ctx.getLevel().getBlockState(against);
+		Direction facing = ctx.getHorizontalDirection();
+		TireSide side;
+		if (other.getBlock() == this && face.getAxis() == other.getValue(FACING).getAxis()) {
+			facing = other.getValue(FACING);
+			side = other.getValue(CarTireBlock.SIDE);
+		} else if (face.getAxis().isHorizontal() && face.getAxis() != facing.getAxis()) {
+			side = face == facing.getClockWise() ? TireSide.RIGHT : TireSide.LEFT;
+		} else {
+			Direction right = facing.getClockWise();
+			Vec3 hit = ctx.getClickLocation();
+			BlockPos pos = ctx.getClickedPos();
+			double lateral = (hit.x - pos.getX() - 0.5) * right.getStepX() + (hit.z - pos.getZ() - 0.5) * right.getStepZ();
+			side = lateral >= 0 ? TireSide.RIGHT : TireSide.LEFT;
+		}
+		return withLinks(defaultBlockState().setValue(FACING, facing).setValue(CarTireBlock.SIDE, side), ctx.getLevel(), ctx.getClickedPos());
+	}
+
+	@Override
+	public BlockState updateShape(BlockState state, Direction dir, BlockState neighbour, LevelAccessor level, BlockPos pos,
+			BlockPos neighbourPos) {
+		Direction f = state.getValue(FACING);
+		if (dir == f) return state.setValue(FRONT, rowNeighbours(state, neighbour, neighbourPos.subtract(pos)));
+		if (dir == f.getOpposite()) return state.setValue(BACK, rowNeighbours(state, neighbour, neighbourPos.subtract(pos)));
+		return state;
+	}
+
+	@Override
+	public boolean hasShaftTowards(LevelReader world, BlockPos pos, BlockState state, Direction face) {
+		return face == CarTireBlock.inboard(state);
+	}
+
+	@Override
+	public Direction.Axis getRotationAxis(BlockState state) {
+		return state.getValue(FACING).getClockWise().getAxis();
+	}
+
+	/** 扳手：点顶 / 底面 = 整套转 90°（换车头），点侧面 = 换边；前后连接由 Create 扳手随后按邻居重算（updateShape）。 */
+	@Override
+	public BlockState getRotatedBlockState(BlockState state, Direction targetedFace) {
+		if (targetedFace.getAxis() == Direction.Axis.Y) return state.setValue(FACING, state.getValue(FACING).getClockWise());
+		return state.setValue(CarTireBlock.SIDE, state.getValue(CarTireBlock.SIDE).opposite());
+	}
+
+	@Override
+	public BlockState rotate(BlockState state, Rotation rot) {
+		return state.setValue(FACING, rot.rotate(state.getValue(FACING)));
+	}
+
+	/** 镜像改变左右手性：车头按镜像翻、换边；前 / 后连接相对车头，不变。 */
+	@Override
+	public BlockState mirror(BlockState state, Mirror mirror) {
+		if (mirror == Mirror.NONE) return state;
+		return state.setValue(FACING, mirror.mirror(state.getValue(FACING)))
+				.setValue(CarTireBlock.SIDE, state.getValue(CarTireBlock.SIDE).opposite());
+	}
+
+	@Override
+	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+			BlockHitResult hit) {
+		return WheelBlockUse.cycleAccel(level, pos, player, hand, hit);
+	}
+
+	@Override
+	public TrackBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new TrackBlockEntity(pos, state);
+	}
+
+	@Override
+	public Class<TrackBlockEntity> getBlockEntityClass() {
+		return TrackBlockEntity.class;
+	}
+
+	@Override
+	public BlockEntityType<? extends TrackBlockEntity> getBlockEntityType() {
+		return RadarAddonMod.TRACK_BE.get();
+	}
+}

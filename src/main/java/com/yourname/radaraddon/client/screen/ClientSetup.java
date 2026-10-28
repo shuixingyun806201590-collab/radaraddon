@@ -179,6 +179,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.LandingGearRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.CAR_TIRE_BE.get(),
                 com.yourname.radaraddon.client.CarTireRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.TRACK_BE.get(),
+                com.yourname.radaraddon.client.TrackRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.EMALS_TRACK_BE.get(),
                 com.yourname.radaraddon.client.EmalsTrackRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.ARREST_SHEAVE_BE.get(),

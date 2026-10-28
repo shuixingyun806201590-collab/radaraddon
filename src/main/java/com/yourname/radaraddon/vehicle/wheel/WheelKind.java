@@ -53,7 +53,16 @@ public enum WheelKind {
 			0.5 + 0.65 * 0.60, 0.0, 18.0 / 16.0),
 	/** CT-1 汽车轮胎（大 r 1.5，卡车）：满舵 30°，同 {@link #TIRE_SMALL}。 */
 	TIRE_LARGE("tire_l", 1.50, 0.70, 0.35, 0.35, 0.75, 1.5, 30.0, 0.7, true, true, false, 0.0, 2.0 * Math.PI * 1.50 / 60.0,
-			0.5 + 0.65 * 0.70, 0.0, 20.0 / 16.0);
+			0.5 + 0.65 * 0.70, 0.0, 20.0 / 16.0),
+	/**
+	 * TR-1 轻型履带（一格一个负重轮）：接地半径 = 负重轮 5 px + 履带板 2 px；静载轮心在方块底上 2 px（履带底在方块下 5 px，离地 0.31 m），
+	 * 横向在履带宽度中线（外侧 4 px）；不转向（两侧转速差转弯），侧向抓地 0.6（滑移转向转得动）；直驱在主动轮（半径 8.5 px）。
+	 */
+	TRACK_LIGHT("track_l", 7.0 / 16.0, 0.30, 0.35, 0.35, 0.75, 1.5, 0.0, 0.0, false, true, false, 0.0,
+			2.0 * Math.PI * (8.5 / 16.0) / 60.0, 2.0 / 16.0 + 0.65 * 0.30, 0.0, 4.0 / 16.0, 0.6, 8.5 / 16.0),
+	/** TR-1 重型履带：负重轮 7 px + 履带板 3 px，行程 0.4 m，履带底在方块下 8 px（离地 0.5 m），主动轮半径 12 px；其余同 {@link #TRACK_LIGHT}。 */
+	TRACK_HEAVY("track_h", 10.0 / 16.0, 0.40, 0.35, 0.35, 0.75, 1.5, 0.0, 0.0, false, true, false, 0.0,
+			2.0 * Math.PI * (12.0 / 16.0) / 60.0, 2.0 / 16.0 + 0.65 * 0.40, 0.0, 3.0 / 16.0, 0.6, 12.0 / 16.0);
 
 	public final String id;
 	public final double radius;
@@ -80,6 +89,10 @@ public enum WheelKind {
 	public final double anchorFwd;
 	/** CT-1 汽车轮胎：轮心（= 挂点）向外侧偏移（格）；其他种类 0。 */
 	public final double anchorSide;
+	/** TR-1：侧向抓地系数（侧向摩擦 = latGrip × μ × 载荷，摩擦圆变椭圆）；履带 0.6，其他种类 1（原样）。 */
+	public final double latGrip;
+	/** 驱动 / 应力用的半径（格）：履带 = 主动轮半径；其他种类 = 接地半径。 */
+	public final double driveRadius;
 
 	WheelKind(String id, double radius, double travel, double sag, double zetaCompress, double zetaRebound,
 			double reboundCap, double steerMaxDeg, double steerLatAccelG, boolean steerable, boolean brakeable,
@@ -98,8 +111,18 @@ public enum WheelKind {
 	WheelKind(String id, double radius, double travel, double sag, double zetaCompress, double zetaRebound,
 			double reboundCap, double steerMaxDeg, double steerLatAccelG, boolean steerable, boolean brakeable,
 			boolean retractable, double gearSeconds, double speedPerRpm, double anchorY, double anchorFwd, double anchorSide) {
+		this(id, radius, travel, sag, zetaCompress, zetaRebound, reboundCap, steerMaxDeg, steerLatAccelG, steerable, brakeable,
+				retractable, gearSeconds, speedPerRpm, anchorY, anchorFwd, anchorSide, 1.0, radius);
+	}
+
+	WheelKind(String id, double radius, double travel, double sag, double zetaCompress, double zetaRebound,
+			double reboundCap, double steerMaxDeg, double steerLatAccelG, boolean steerable, boolean brakeable,
+			boolean retractable, double gearSeconds, double speedPerRpm, double anchorY, double anchorFwd, double anchorSide,
+			double latGrip, double driveRadius) {
 		this.anchorFwd = anchorFwd;
 		this.anchorSide = anchorSide;
+		this.latGrip = latGrip;
+		this.driveRadius = driveRadius;
 		this.id = id;
 		this.radius = radius;
 		this.travel = travel;
@@ -117,7 +140,10 @@ public enum WheelKind {
 		this.anchorY = anchorY;
 	}
 
-	public boolean isGear() { return this != STANDARD && !isTire(); }
+	public boolean isGear() { return this != STANDARD && !isTire() && !isTrack(); }
+
+	/** TR-1 履带（轻 / 重）。 */
+	public boolean isTrack() { return this == TRACK_LIGHT || this == TRACK_HEAVY; }
 
 	/** CT-1 汽车轮胎（三种尺寸）。 */
 	public boolean isTire() { return this == TIRE_SMALL || this == TIRE_MEDIUM || this == TIRE_LARGE; }

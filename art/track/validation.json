@@ -1,0 +1,40 @@
+{
+ "errors": [],
+ "models": {
+  "light": {
+   "cubes": 24,
+   "bones": 12
+  },
+  "heavy": {
+   "cubes": 24,
+   "bones": 12
+  }
+ },
+ "texture": {
+  "size": [
+   64,
+   64
+  ],
+  "opaque": true,
+  "sha256": "f269a52deeea1e698d3f67c94102679458efc0fffc45d2dd3a54e16df06d7606"
+ },
+ "checks": [
+  "正体积",
+  "UV 在 64×64 内",
+  "六面都有 UV",
+  "立方体旋转合法（单轴 X，0/±22.5/±45）",
+  "Java 坐标 −16..32",
+  "骨骼齐全且父子有效",
+  "贴图全不透明"
+ ],
+ "replays": [
+  "diffturn_track_h",
+  "diffturn_track_l",
+  "drive_track_h",
+  "drive_track_l",
+  "pivot_track_h",
+  "pivot_track_l",
+  "step_track_h",
+  "step_track_l"
+ ]
+}
