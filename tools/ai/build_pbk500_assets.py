@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 sys.path.insert(0,str(Path(__file__).resolve().parent/'pbk_support'))
 import build_s400_assets as common
+import zfight_lib  # ZF-1：模型写出前错开同平面、同朝向、露在外面的重叠面（tools/ai/zfight_lib.py）
 import build_oniks_launch_animations as anim
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -18,6 +19,7 @@ COLORS={'body':'#87938b','panel':'#909c93','shade':'#64766d','fin':'#77897f','ed
  'metal':'#b0b7a4','recess':'#2c3933','label':'#b8c0aa','ink':'#3b4941','red':'#a55344','sensor':'#3d5c61','inner':'#46594e'}
 
 def dump(p,d):
+ if isinstance(d,dict) and ('elements' in d or 'minecraft:geometry' in d):zfight_lib.fix_data(d)
  p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 
 class Model(common.Model):

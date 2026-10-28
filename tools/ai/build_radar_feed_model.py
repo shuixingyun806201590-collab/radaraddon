@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image,ImageDraw
 import fleet_art_geometry as core
 import build_rim162_model as exporter
+import zfight_lib  # ZF-1：模型写出前错开同平面、同朝向、露在外面的重叠面（tools/ai/zfight_lib.py）
 
 ROOT=Path(__file__).resolve().parents[2]
 RES=ROOT/'src/main/resources/assets/radaraddon'
@@ -92,6 +93,7 @@ def main():
         'fixed':{'rotation':[0,180,0],'translation':[0,0,0],'scale':[.55,.55,.55]},
         'thirdperson_righthand':{'rotation':[75,45,0],'translation':[0,2.5,0],'scale':[.35,.35,.35]},
         'firstperson_righthand':{'rotation':[0,45,0],'translation':[0,0,0],'scale':[.45,.45,.45]}}}
+    zfight_lib.fix_data(model)
     (RES/'models/block/radar_feed.json').write_text(json.dumps(model,indent=2)+'\n')
     (RES/'models/item/radar_feed.json').write_text(json.dumps(item,indent=2)+'\n')
     (RES/'blockbench/radar_feed.json').write_text(json.dumps(model,indent=2)+'\n')

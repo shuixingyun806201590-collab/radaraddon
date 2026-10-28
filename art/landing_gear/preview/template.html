@@ -234,7 +234,7 @@ function applyPose(gear, p) {
   for (const n in B) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
   set("leg", b => b.rotation.x = p.leg);
   set("twist", b => b.rotation.y = p.twist);
-  if (B.ext) B.ext.scale.y = Math.max(1e-4, p.ext);
+  if (B.ext) { B.ext.scale.y = Math.max(1e-4, p.ext); B.ext.visible = p.ext >= 0.01; }  // 没加长不画（游戏同）
   set("lower", b => b.position.y += p.lower);
   set("piston", b => b.position.y += p.piston);
   set("steer", b => b.rotation.y = p.steer);

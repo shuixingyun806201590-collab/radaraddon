@@ -21,6 +21,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import geometry as G  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/ai"))
+import zfight_lib as ZF  # noqa: E402
 from texture import paint  # noqa: E402
 
 ROOT = HERE.parents[1]
@@ -395,7 +397,9 @@ def outputs():
     for kind, mdl in models.items():
         put_json(f"assets/radaraddon/geo/landing_gear_{kind}.geo.json", to_geo(mdl, kind))
         put_json(f"blockbench/landing_gear_{kind}.bbmodel", to_bbmodel(mdl, kind, png_b64))
-        put_json(f"assets/radaraddon/models/item/{BLOCKS[kind]}.json", to_item_model(mdl, kind))
+        item = to_item_model(mdl, kind)
+        ZF.fix_data(item)  # ZF-1：物品图标是静态方块模型，重叠共面的面错开 0.05 px
+        put_json(f"assets/radaraddon/models/item/{BLOCKS[kind]}.json", item)
         put_json(f"assets/radaraddon/blockstates/{BLOCKS[kind]}.json", blockstate(kind))
         put_json(f"data/radaraddon/loot_tables/blocks/{BLOCKS[kind]}.json", loot(BLOCKS[kind]))
         anims[kind] = baked_animations(kind, geckolib_signs=True)

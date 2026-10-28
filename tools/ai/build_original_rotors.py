@@ -3,7 +3,9 @@ Preserve the existing installation envelope and Gecko Propeller/Blades animation
 Requires Pillow for deterministic UV atlases, inventory icons and geometry previews.
 """
 from pathlib import Path
-import json, math, shutil
+import json, math, shutil, sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import zfight_lib
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -102,7 +104,9 @@ def model(family,n):
  description={'identifier':f'geometry.radaraddon_rotor_{family}_{n}', 'texture_width':128,'texture_height':16,
               'visible_bounds_width':2*radius/16+2,'visible_bounds_height':9,
               'visible_bounds_offset':[0,1.5,0]}
- return {'format_version':'1.12.0','minecraft:geometry':[{'description':description,'bones':bones}]}
+ data={'format_version':'1.12.0','minecraft:geometry':[{'description':description,'bones':bones}]}
+ zfight_lib.fix_data(data)  # ZF-1：同平面、同朝向、露在外面的重叠面错开 0.05 px（不然轮毂衔接处闪）
+ return data
 
 def atlas(family):
  im=Image.new('RGBA',(128,16),(0,0,0,255));px=im.load()
