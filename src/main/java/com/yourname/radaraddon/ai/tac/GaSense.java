@@ -12,7 +12,10 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Ground / sea targets of the ground-attack AI (GA-1), nearest first, within SCAN m: VS hulls whose centre is under GROUND_AGL m above
@@ -24,6 +27,11 @@ import java.util.List;
  */
 final class GaSense {
 	static final double SCAN = 5000, GROUND_AGL = 25, FOOT_AGL = 6, MIN_SPAN = 4, MIN_RANGE = 50;
+	/** Player velocity estimate (playerVel): smoothing a tick, fastest believable motion (m/s), ticks after which a sighting is stale. */
+	static final double PLAYER_SMOOTH = 0.5, PLAYER_JUMP = 60;
+	static final long PLAYER_FORGET = 100;
+	/** UUID -> {game tick, x, y, z, vx, vy, vz} (m, m/s), server thread only. */
+	private static final Map<UUID, double[]> PLAYER_TRACK = new HashMap<>();
 
 	private GaSense() {
 	}
@@ -51,7 +59,7 @@ final class GaSense {
 			if (d > SCAN || pl.getVehicle() != null) continue;
 			if (pp.y - TacSense.ground(l, pp.x, pp.z) > FOOT_AGL && !pl.isInWater()) continue;
 			if (campaign ? d < MIN_RANGE || !CampaignAiPilots.legalPlayer(l, sid, pl) : !AiMissileTargeting.stillLegalBvrPlayer(l, brain, sid, pl, MIN_RANGE, SCAN)) continue;
-			out.add(new GaTarget(0L, pl.getUUID(), pp, pl.getDeltaMovement().scale(20.0), d));
+			out.add(new GaTarget(0L, pl.getUUID(), pp, playerVel(pl, l.getGameTime()), d));
 		}
 		out.sort(Comparator.comparingDouble(g -> g.dist));
 		return out;
@@ -118,6 +126,46 @@ final class GaSense {
 		}
 		ServerPlayer pl = g.player == null ? null : (ServerPlayer) l.getPlayerByUUID(g.player);
 		if (pl == null || !pl.isAlive() || pl.isSpectator()) return null;
-		return new GaTarget(0L, g.player, pl.position(), pl.getDeltaMovement().scale(20.0), pl.position().distanceTo(own));
+		return new GaTarget(0L, g.player, pl.position(), playerVel(pl, l.getGameTime()), pl.position().distanceTo(own));
+	}
+
+	/**
+	 * JH-1: a player's velocity (m/s) from where the server has seen them, not their deltaMovement: the client moves a player, so on the
+	 * server a walking player's deltaMovement has no horizontal part and a standing one reads (0, -0.0784, 0) b/t, which led every round
+	 * 1.6 m/s x its flight under the ground. Each new sighting moves the estimate PLAYER_SMOOTH of the way (per tick) to the measured motion;
+	 * a jump faster than PLAYER_JUMP m/s (teleport, respawn) or a gap over PLAYER_FORGET ticks starts again from rest; on the ground no
+	 * vertical motion.
+	 */
+	static Vec3 playerVel(ServerPlayer pl, long now) {
+		Vec3 p = pl.position();
+		double[] t = PLAYER_TRACK.get(pl.getUUID());
+		if (t == null || now - t[0] > PLAYER_FORGET || now < t[0]) {
+			PLAYER_TRACK.put(pl.getUUID(), new double[]{now, p.x, p.y, p.z, 0, 0, 0});
+			return Vec3.ZERO;
+		}
+		long dt = now - (long) t[0];
+		if (dt > 0) {
+			double vx = (p.x - t[1]) * 20.0 / dt, vy = (p.y - t[2]) * 20.0 / dt, vz = (p.z - t[3]) * 20.0 / dt;
+			if (vx * vx + vy * vy + vz * vz > PLAYER_JUMP * PLAYER_JUMP) {
+				t[4] = t[5] = t[6] = 0;
+			} else {
+				double k = 1 - Math.pow(1 - PLAYER_SMOOTH, dt);
+				t[4] += (vx - t[4]) * k;
+				t[5] += (vy - t[5]) * k;
+				t[6] += (vz - t[6]) * k;
+			}
+			t[0] = now;
+			t[1] = p.x;
+			t[2] = p.y;
+			t[3] = p.z;
+		}
+		if (pl.onGround()) t[5] = 0;
+		if (PLAYER_TRACK.size() > 256) PLAYER_TRACK.values().removeIf(r -> now - r[0] > PLAYER_FORGET);
+		return new Vec3(t[4], t[5], t[6]);
+	}
+
+	/** Server stop: no sightings carried into the next world. */
+	static void forgetPlayers() {
+		PLAYER_TRACK.clear();
 	}
 }

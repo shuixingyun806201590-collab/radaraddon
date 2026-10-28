@@ -227,16 +227,18 @@ public final class GaPilot {
 			salvoAt = -1;
 			if (agm > 0) fireAgm(l, ship, GaSense.now(l, salvoSecond, own));
 		}
-		if (c.fireRockets && c.rocketAim != null && now - lastRocket >= ROCKET_EVERY) {
+		// JH-1: every round is laid on the strike point itself through its real flight (GaBallistics), the target's motion led
+		Vec3 tv = target == null ? Vec3.ZERO : target.vel;
+		if (c.fireRockets && c.strikeAt != null && now - lastRocket >= ROCKET_EVERY) {
 			side = -side;
-			if (GaWeapons.rocket(l, ship, own, nose, new Vec3(c.rocketAim.x, c.rocketAim.y, c.rocketAim.z), side)) {
+			if (GaWeapons.rocketAt(l, ship, own, nose, vec(c.strikeAt), tv, side)) {
 				lastRocket = now;
 				rockets++;
 			}
 		}
-		if (heavy && c.fireHeavy && c.heavyAim != null && heavyLeft > 0 && now - lastHeavy >= HEAVY_GAP) {
+		if (heavy && c.fireHeavy && c.heavyAt != null && heavyLeft > 0 && now - lastHeavy >= HEAVY_GAP) {
 			side = -side;
-			if (GaWeapons.heavy(l, ship, own, nose, new Vec3(c.heavyAim.x, c.heavyAim.y, c.heavyAim.z), side)) {
+			if (GaWeapons.heavy(l, ship, own, nose, vec(c.heavyAt), tv, side)) {
 				lastHeavy = now;
 				heavyLeft--;
 				heavyShots++;
@@ -267,7 +269,10 @@ public final class GaPilot {
 			note(l, "核弹已爆，离爆心 " + Math.round(own.distanceTo(burstAt)) + " m");
 		}
 		if (nukeAt >= 0 && (burstAt != null && own.distanceTo(burstAt) >= NUKE_GONE || now - nukeAt > NUKE_GONE_T * 20)) gone = true;
-		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, new Vec3(c.gunAim.x, c.gunAim.y, c.gunAim.z));
+		// the gun's rounds leave along their solution to the strike point, never more than the planner's gun cone off the nose (else quiet)
+		Vec3 lay = c.fireGun && c.strikeAt != null ? GaWeapons.gunLay(ship, nose, vec(c.strikeAt), tv, GaPlanner.GUN_CONE) : null;
+		gun.lay(lay);
+		if (lay != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, own.add(lay.scale(Math.max(GaPlanner.GUN_MAX, target == null ? 0 : target.dist))));
 		else gun.rest();
 		if (c.flare) {
 			TacWeapons.flares(l, ship, shipId, own, nose);
@@ -389,6 +394,10 @@ public final class GaPilot {
 			double lead = Math.hypot(g.pos.x - bp.x, g.pos.z - bp.z) / Math.max(JDAM_LEAD_MIN, Math.hypot(bv.x, bv.z) * 20.0);
 			com.yourname.radaraddon.airborne.AirbornePgBoard.applyGps(b.bomb, g.pos.add(g.vel.scale(lead)).add(b.offset));
 		}
+	}
+
+	private static Vec3 vec(TacV v) {
+		return new Vec3(v.x, v.y, v.z);
 	}
 
 	private static boolean ahead(Vec3 nose, Vec3 own, Vec3 at) {

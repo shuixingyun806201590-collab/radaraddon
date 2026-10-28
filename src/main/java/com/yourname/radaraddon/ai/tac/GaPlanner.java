@@ -339,7 +339,8 @@ public final class GaPlanner {
 			boolean missed = rh > 1 && rh < MISS_RANGE && offNose > MISSED;
 			if (pull || missed) endPass(p, m, nose, p.blocked && !missed);
 			else {
-				TacV hAim = p.heavy > 0 ? heavyLead(p.pos, p.vel, p.tpos, p.tvel).add(areaOffset(relH, (HEAVY_SPREAD - p.heavy) / (HEAVY_SPREAD - 1), p.t)) : null;
+				TacV hOff = p.heavy > 0 ? areaOffset(relH, (HEAVY_SPREAD - p.heavy) / (HEAVY_SPREAD - 1), p.t) : null;
+				TacV hAim = hOff != null ? heavyLead(p.pos, p.vel, p.tpos, p.tvel).add(hOff) : null;
 				TacV steerAt = hAim != null && r <= HEAVY_STEER ? hAim : r > ROCKET_STEER ? rAim : gAim;
 				TacV d = steerAt.sub(p.pos).unit();
 				double minY = -Math.sin(DIVE_MAX);
@@ -352,9 +353,11 @@ public final class GaPlanner {
 				GaCommand c = new GaCommand(GaMode.DIVE, d, cruise, "俯冲攻击 " + Math.round(r) + " m");
 				c.rocketAim = rAim;
 				c.gunAim = gAim;
+				c.strikeAt = p.tpos.add(off);
 				c.fireRockets = p.light && r >= ROCKET_MIN && r <= ROCKET_MAX && nose.angle(rAim.sub(p.pos)) < ROCKET_CONE;
 				if (hAim != null) {
 					c.heavyAim = hAim;
+					c.heavyAt = p.tpos.add(hOff);
 					c.fireHeavy = r >= HEAVY_MIN && r <= HEAVY_MAX && nose.angle(hAim.sub(p.pos)) < HEAVY_CONE;
 				}
 				c.fireGun = p.gun && r >= GUN_MIN && r <= GUN_MAX && nose.angle(gAim.sub(p.pos)) < GUN_CONE;
@@ -483,7 +486,6 @@ public final class GaPlanner {
 		return Math.atan2(Math.sin(a), Math.cos(a));
 	}
 
-	/** Rocket lead point: pod rockets leave at about our speed + ROCKET_SPEED, unguided, no drop (setNoGravity). */
 	/** The point of the AREA_* rectangle round the target to aim at: walk 0 = its near edge, 1 = its far edge (forward = the pass). */
 	static TacV areaOffset(TacV relH, double walk, double t) {
 		TacV f = relH.unit();
@@ -503,6 +505,10 @@ public final class GaPlanner {
 		return aim;
 	}
 
+	/**
+	 * Rocket lead point: pod rockets taken as leaving at about our speed + ROCKET_SPEED in a straight line. Only the steering / gate estimate:
+	 * the real round falls after burnout (Rocket_trailProcedure) and is laid by GaBallistics on GaCommand.strikeAt (JH-1).
+	 */
 	public static TacV rocketLead(TacV own, TacV vel, TacV tpos, TacV tvel) {
 		double rs = vel.len() + ROCKET_SPEED, s = tpos.sub(own).len() / rs;
 		TacV aim = tpos;

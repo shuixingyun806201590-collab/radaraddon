@@ -18,7 +18,7 @@
 - `导弹过靶 AGM回追 关车悬停` → [气动能量](lessons/missile-aero-energy.md)。
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射` → [部署与传输](lessons/ds-workbench-deployment.md)；生产接缝已修，V2缺口未放行。
 - `副本刷物品` → [剥物品](lessons/shipyard-copy-strip.md)
-- `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；故障注入过，游戏未验。
+- `jh17 打不准 落点70格 机炮沿机头 火箭下坠` → [对地瞄准](lessons/ga-aim.md)；替身过游戏待验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；替身实机待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触](lessons/munition-guidance-contact.md)；替身实机待验。
 - `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)。

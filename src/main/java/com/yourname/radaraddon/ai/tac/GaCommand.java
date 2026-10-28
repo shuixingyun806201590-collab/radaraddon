@@ -13,6 +13,11 @@ public final class GaCommand {
 	public boolean boost;
 	/** Rocket, gun and S-25O aim points (world) in a dive; the JDAMs' GPS point at the toss release. */
 	public TacV rocketAim, gunAim, heavyAim, jdamAim, bombAim, nukeAim;
+	/**
+	 * JH-1: the strike point itself in a dive (the target where it is now moved over the AREA_* rectangle; S-25O: by round), with no lead,
+	 * drop or launch correction: GaPilot lays rockets, S-25O and gun on it through GaBallistics (the aims above only steer and gate).
+	 */
+	public TacV strikeAt, heavyAt;
 	public String why = "";
 
 	public GaCommand(GaMode mode, TacV dir, double speed, String why) {

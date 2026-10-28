@@ -460,6 +460,7 @@ public class GaHarness {
     .append(",\"fireJdam\":").append(c.fireJdam).append(",\"jdamAim\":").append(v(c.jdamAim))
     .append(",\"fireBomb\":").append(c.fireBomb).append(",\"bombAim\":").append(v(c.bombAim)).append(",\"boost\":").append(c.boost)
     .append(",\"fireNuke\":").append(c.fireNuke).append(",\"nukeAim\":").append(v(c.nukeAim))
+    .append(",\"strikeAt\":").append(v(c.strikeAt)).append(",\"heavyAt\":").append(v(c.heavyAt))
     .append(",\"mem\":{\"mode\":\"").append(m.mode.name()).append("\",\"phase\":\"").append(m.phase.name()).append("\",\"modeSince\":").append(m.modeSince)
     .append(",\"phaseSince\":").append(m.phaseSince).append(",\"lastAgm\":").append(m.lastAgm).append(",\"lastFlare\":").append(m.lastFlare)
     .append(",\"lastTarget\":").append(m.lastTarget).append(",\"passHeading\":").append(m.passHeading).append(",\"attackBearing\":").append(m.attackBearing)
@@ -491,7 +492,7 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
   m.loftFrom = d[k++]; m.uturnSide = d[k++];
   const c = GA.plan(p, m);
   out.push({ mode: c.mode, dir: c.dir, speed: c.speed, fireAgm: c.fireAgm, fireRockets: c.fireRockets, fireGun: c.fireGun, flare: c.flare,
-    rocketAim: c.rocketAim, gunAim: c.gunAim, fireHeavy: c.fireHeavy, heavyAim: c.heavyAim, fireJdam: c.fireJdam, jdamAim: c.jdamAim, fireBomb: c.fireBomb, bombAim: c.bombAim, boost: c.boost, fireNuke: c.fireNuke, nukeAim: c.nukeAim, mem: { mode: m.mode, phase: m.phase, modeSince: m.modeSince, phaseSince: m.phaseSince, lastAgm: m.lastAgm,
+    rocketAim: c.rocketAim, gunAim: c.gunAim, fireHeavy: c.fireHeavy, heavyAim: c.heavyAim, fireJdam: c.fireJdam, jdamAim: c.jdamAim, fireBomb: c.fireBomb, bombAim: c.bombAim, boost: c.boost, fireNuke: c.fireNuke, nukeAim: c.nukeAim, strikeAt: c.strikeAt, heavyAt: c.heavyAt, mem: { mode: m.mode, phase: m.phase, modeSince: m.modeSince, phaseSince: m.phaseSince, lastAgm: m.lastAgm,
       lastFlare: m.lastFlare, lastTarget: m.lastTarget, passHeading: m.passHeading, attackBearing: m.attackBearing, orbitSide: m.orbitSide,
       anchor: m.anchor, passes: m.passes, shotsAgm: m.shotsAgm, agmPass: m.agmPass, sideBreak: m.sideBreak, diveBearing: m.diveBearing,
       loftFrom: m.loftFrom, uturnSide: m.uturnSide } });

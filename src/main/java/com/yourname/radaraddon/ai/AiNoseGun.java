@@ -74,6 +74,16 @@ public final class AiNoseGun {
 		if (on) coolLeft = 0;
 	}
 
+	/**
+	 * JH-1 (ground-attack AI, GaPilot): the direction the rounds leave along, the ballistic solution to its strike point that GaWeapons.gunLay
+	 * keeps within the planner's gun cone of the nose; null = down the nose (every other pilot, unchanged).
+	 */
+	private Vec3 lay;
+
+	public void lay(Vec3 dir) {
+		lay = dir == null || dir.lengthSqr() < 1.0e-8 ? null : dir.normalize();
+	}
+
 	public boolean bursting() {
 		return burstLeft > 0;
 	}
@@ -283,6 +293,7 @@ public final class AiNoseGun {
 				spawn = spawn.add(nose.scale(1.2));
 			}
 		}
+		if (lay != null) nose = lay;
 		if (burstLeft <= 0) {
 			burstLeft = BURST_TICKS;
 			acc = 1.0f;
