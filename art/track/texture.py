@@ -27,7 +27,8 @@ def regions():
             ("tan_edge", 16, 16), ("fender", 16, 16), ("rail", 16, 4), ("lip", 16, 4),
             ("pad", 12, 4), ("shoe_in", 12, 4), ("shoe_side", 12, 4), ("axle", 12, 4),
             ("rubber", 4, 4), ("rubber_flat", 4, 4), ("rim_road", 4, 4), ("rim_idler", 4, 4), ("spr_root", 4, 4),
-            ("steel", 4, 4), ("tooth", 4, 4), ("conn", 4, 4), ("horn", 4, 4), ("hub", 8, 8), ("hub_dark", 8, 8)]
+            ("steel", 4, 4), ("tooth", 4, 4), ("conn", 4, 4), ("horn", 4, 4), ("hub", 8, 8), ("hub_dark", 8, 8),
+            ("arm", 12, 4), ("arm_end", 4, 4), ("tbar", 4, 4)]
 
 
 def layout():
@@ -122,6 +123,10 @@ def paint():
     rect("tooth", lambda i, j, w, h: "steel_lt" if i == 0 else "steel" if i < 3 else "steel_dk")
     rect("conn", lambda i, j, w, h: "steel_lt" if (i + j) % 3 == 0 else "steel")
     rect("horn", lambda i, j, w, h: "steel_lt" if j == 0 else "steel_dk")
+    # TR-3 扭杆摆臂：暗钢锻件（上亮下暗、两颗螺栓）；臂端暗；扭杆端头：钢灰花键（亮暗相间）
+    rect("arm", lambda i, j, w, h: "steel_lt" if j == 0 else "steel_dd" if j == h - 1 else "steel" if i in (2, w - 3) and j == 1 else "steel_dk")
+    rect("arm_end", lambda i, j, w, h: "steel_dd")
+    rect("tbar", lambda i, j, w, h: "steel_lt" if (i + j) % 2 == 0 else "steel_dk")
     # 八角轮毂盖：沙色，外圈亮、中心一颗暗螺母
     rect("hub", lambda i, j, w, h: "dd" if 3 <= i <= 4 and 3 <= j <= 4 else "hi" if i == 0 or j == 0 else "md" if i == w - 1 or j == h - 1 else "lt")
     rect("hub_dark", lambda i, j, w, h: "black" if 3 <= i <= 4 and 3 <= j <= 4 else "lt" if i == 0 or j == 0 else "dd" if i == w - 1 or j == h - 1 else "dk")

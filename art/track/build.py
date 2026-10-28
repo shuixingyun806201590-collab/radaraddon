@@ -34,7 +34,7 @@ TILES = T.TILES
 
 
 def bones_of(kind):
-    return ("root", "road", "idler", "sprocket", "link")
+    return ("root", "road_tbar", "road_arm", "idler_tbar", "idler_arm", "idler_boom", "road", "idler", "sprocket", "link")
 
 
 def uid(*parts):
@@ -112,7 +112,7 @@ def baked_animations(kind, geckolib_signs):
     k = G.KINDS[kind]
     sx = -1.0 if geckolib_signs else 1.0
     sc = G.static_comp(kind)
-    top = 0.75 * k["travel"]
+    top = k["travel"]
 
     def bake(length, fn, step=0.1):
         bones = {}
@@ -124,6 +124,8 @@ def baked_animations(kind, geckolib_signs):
                 rx, py, pz = G.bone_xform(name, p)
                 bones.setdefault(name, {}).setdefault("rotation", {})[key] = [r4(sx * math.degrees(rx)), 0.0, 0.0]
                 bones[name].setdefault("position", {})[key] = [0.0, r4(py), r4(pz)]
+                if name.endswith(("_arm", "_boom")):
+                    bones[name].setdefault("scale", {})[key] = [1.0, 1.0, r4(G.bone_scale(name, p))]
         return bones
 
     # 中间格：1 m/s 前进 2 s；减震上下
@@ -376,7 +378,7 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
     data = {"texture": "data:image/png;base64," + png_b64, "mark": "data:image/png;base64," + mark_b64, "kinds": {}, "replays": replays,
             "consts": {"HUB_Y": G.HUB_Y, "LINK_PITCH": G.LINK_PITCH, "P0": G.P0, "REST_Z": G.REST_Z, "TEX": G.TEX,
                        "FENDER_Y": G.FENDER_Y, "LINK_MIN": G.LINK_MIN, "END_DY": list(G.END_DY), "END_DZ": list(G.END_DZ),
-                       "CLIMB_GAIN": G.CLIMB_GAIN, "CLIMB_MAX": G.CLIMB_MAX, "FLAT_HALF": G.FLAT_HALF}}
+                       "CLIMB_GAIN": G.CLIMB_GAIN, "CLIMB_MAX": G.CLIMB_MAX, "FLAT_HALF": G.FLAT_HALF, "BOOM_Z": G.BOOM_Z}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:

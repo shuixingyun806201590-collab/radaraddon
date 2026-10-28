@@ -69,10 +69,14 @@ public class TrackPoseParity {
             for (int e = 0; e < 4; e++)
               for (int[] off : new int[][]{{0, 0}, {3, 7}, {32, 24}, {-2, 0}}) {
                 boolean front = (e & 1) != 0, back = (e & 2) != 0;
-                TrackPose p = TrackPose.of(k, c, d, r == 1, front, back, off[0], off[1]);
+                // TR-3：装没装挡泥板（端轮顶到挡泥板为止）、液气升高随组合轮换
+                boolean skirt = ((r + e + off[0]) & 1) == 0;
+                double hydro = ((e + off[1]) % 3) * 0.2;
+                TrackPose p = TrackPose.of(k, c, d, r == 1, front, back, off[0], off[1], skirt, hydro);
                 System.out.println("P " + k.id + " " + c + " " + d + " " + r + " " + e + " " + off[0] + " " + off[1] + " " + p.type + " " + p.road + " "
                   + p.roadPosY + " " + p.roadRotX + " " + p.idlerPosY + " " + p.idlerPosZ + " " + p.idlerRotX + " " + p.sprocketPosY + " "
-                  + p.sprocketPosZ + " " + p.sprocketRotX);
+                  + p.sprocketPosZ + " " + p.sprocketRotX + " " + skirt + " " + hydro + " " + p.roadArmPosZ + " " + p.roadArmRotX + " "
+                  + p.roadArmScale + " " + p.idlerArmPosZ + " " + p.idlerArmRotX + " " + p.idlerArmScale + " " + p.idlerArmPosY + " " + p.roadArmPosY + " " + p.boomPosZ + " " + p.boomRotX + " " + p.boomScale);
               }
     }
     for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]))) {
@@ -182,10 +186,13 @@ def java_parity(G, jdk):
             c, d, r, e = float(f[2]), float(f[3]), f[4] == "1", int(f[5])
             off = (int(f[6]), int(f[7]))
             front, back = bool(e & 1), bool(e & 2)
-            p = G.pose(kind, c, d, right=r, front=front, back=back, off=off)
+            skirt, hydro = f[18] == "true", float(f[19])
+            p = G.pose(kind, c, d, right=r, front=front, back=back, off=off, skirt=skirt, hydro=hydro)
             jt, jroad = int(f[8]), f[9] == "true"
-            jv = list(map(float, f[10:18]))
-            pv = [p["road"][0], p["road"][2], p["idler"][0], p["idler"][1], p["idler"][2], p["sprocket"][0], p["sprocket"][1], p["sprocket"][2]]
+            jv = list(map(float, f[10:18])) + list(map(float, f[20:31]))
+            pv = [p["road"][0], p["road"][2], p["idler"][0], p["idler"][1], p["idler"][2], p["sprocket"][0], p["sprocket"][1], p["sprocket"][2],
+                  p["road_arm"][1], p["road_arm"][2], p["road_arm"][4], p["idler_arm"][1], p["idler_arm"][2], p["idler_arm"][4], p["idler_arm"][0], p["road_arm"][0],
+                  p["idler_boom"][1], p["idler_boom"][2], p["idler_boom"][4]]
             worst = max(worst, max(abs(x - y) for x, y in zip(jv, pv)))
             if jt != p["type"] or jroad != p["road"][3]:
                 worst = float("inf")
@@ -206,7 +213,7 @@ def java_parity(G, jdk):
                 loop_worst = max(loop_worst, abs(vals[3 * i] - y), abs(vals[3 * i + 1] - z), da)
     check(end_bad == 0, f"端轮夹范围 / 端格负重轮 / 越障高度：TrackPose 与 geometry 同式（{(G.END_DY[1] - G.END_DY[0] + 7) * (G.END_DZ[1] - G.END_DZ[0] + 7) * 2} 组，不符 {end_bad}）")
     check(n == 2 * 8 * 9 * 2 * 4 * 4 and worst < 1e-9,
-          f"TrackPose.of 与 geometry.pose 逐值一致（{n} 组：格种类 / 端格负重轮 / 轮子 / 端轮偏移，最大差 {worst:.1e}）")
+          f"TrackPose.of 与 geometry.pose 逐值一致（{n} 组：格种类 / 端格负重轮 / 轮子 / 端轮偏移 / 挡泥板 / 液气 / 扭杆臂，最大差 {worst:.1e}）")
     check(nloops == len(cases) and loop_bad == 0 and loop_worst < 1e-7,
           f"TrackLoop 与 geometry.loop_links 逐值一致（{nloops} 排：环长 / 块数 / 每块履带板 y z 角，最大差 {loop_worst:.1e}，不符 {loop_bad}）")
 
@@ -271,8 +278,10 @@ def resources(G):
         name = k["block"]
         geo = json.loads((RES / f"assets/radaraddon/geo/{name}.geo.json").read_text(encoding="utf-8"))
         names = {b["name"] for b in geo["minecraft:geometry"][0]["bones"]}
-        used = set(re.findall(r'bone\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend))
-        check(used == {"road", "idler", "sprocket", "link"} and used <= names, f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
+        used = set(re.findall(r'(?:bone|armBone)\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend))
+        # TR-3 加扭杆摆臂 / 端头（负重轮 road_arm / road_tbar，诱导轮 idler_arm / idler_tbar / 内侧撑臂 idler_boom）
+        check(used == {"road", "idler", "sprocket", "link", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom"} and used <= names,
+              f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
         check(f'"geo/{name}.geo.json"' in geo_model, f"{name}: TrackGeoModel 引用这份 geo")
         bs = json.loads((RES / f"assets/radaraddon/blockstates/{name}.json").read_text(encoding="utf-8"))["variants"]
         rot = {"north": 0, "east": 90, "south": 180, "west": 270}
