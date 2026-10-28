@@ -34,7 +34,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-28 Claude：[TR-1/R2](docs/ai/tasks/2026-10-28-tracks.md)模块式履带轻/重(仿艾布拉姆斯+面包战争像素风,差速转向),待验
+- 10-28 Claude：[TR-1/R2](docs/ai/tasks/2026-10-28-tracks.md)履带轻/重(艾布拉姆斯外形+面包战争像素风),待验
 - 10-28 Claude：[CT-1](docs/ai/tasks/2026-10-28-car-tires.md)汽车轮胎(Create传动杆直驱),待验
 - 10-28 Claude：[JH-1](docs/ai/tasks/2026-10-28-jh1-ga-aim.md)jh17按真弹道瞄+[CZ-3](docs/ai/tasks/2026-10-28-cz3-ai-chunk-census.md)区块票普查,待验
 
