@@ -20,6 +20,31 @@ final class HeliSense {
 	private HeliSense() {
 	}
 
+    /** Campaign targets retain the crew UUID and aim at their deck position, not the hull centre. */
+    static java.util.List<GaTarget> campaign(ServerLevel l,long sid,Vec3 own){
+        java.util.List<GaTarget> out=new java.util.ArrayList<>();
+        if(!VsPhysics.isLiveLevel(l))return out;
+        for(var p:l.players())if(CampaignAiPilots.legalHeliPlayer(l,sid,p)){
+            GaTarget g=crew(l,p,own);
+            if(g!=null&&g.shipId!=sid&&g.dist>=MIN_RANGE&&g.dist<=GaSense.SCAN)out.add(g);
+        }
+        out.sort(java.util.Comparator.comparingDouble(g->g.dist));return out;
+    }
+    static GaTarget crew(ServerLevel l,net.minecraft.server.level.ServerPlayer p,Vec3 own){
+        Vec3 at=com.yourname.radaraddon.campaign.CampaignIntel.playerPos(p).add(0,1,0);
+        if(!Double.isFinite(at.lengthSqr())||Math.abs(at.x)>=27000000||Math.abs(at.z)>=27000000)return null;
+        long id=com.yourname.radaraddon.campaign.CampaignIntel.playerShip(p);
+        Object ship=id>0?VsPhysics.shipById(l,id):null;
+        Vec3 v=ship==null?GaSense.playerVel(p,l.getGameTime()):VsPhysics.pointVelocity(ship,at);
+        return new GaTarget(id,p.getUUID(),at,v,at.distanceTo(own));
+    }
+    static GaTarget now(ServerLevel l,long sid,GaTarget g,Vec3 own){
+        if(g==null)return null;
+        if(g.player==null||!CampaignAiPilots.flies(sid))return GaSense.now(l,g,own);
+        var p=l.getPlayerByUUID(g.player);
+        return p instanceof net.minecraft.server.level.ServerPlayer player&&CampaignAiPilots.legalHeliPlayer(l,sid,player)?crew(l,player,own):null;
+    }
+
 	/** Nearest hostile VS hull in the air within AIR_SCAN m, or null. */
 	static GaTarget air(ServerLevel l, Object ship, long sid, Vec3 own) {
 		BlockPos brain = TacSense.brainPos(ship);
