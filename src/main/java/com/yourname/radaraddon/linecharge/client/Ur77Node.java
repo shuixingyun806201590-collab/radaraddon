@@ -46,11 +46,20 @@ public final class Ur77Node {
         }
         System.arraycopy(keys[keys.length-1],1,out,0,n);return out;
     }
+    /** Raise-track translation / rotation (x,y,z,w) at a time into raise_launcher (rest pose when the node has none). */
+    float[] raisedT(float time){return sample(raiseT,time,t);}
+    float[] raisedR(float time){return sample(raiseR,time,r);}
+    /** Furthest +Z (tail) of this node's own mesh. */
+    float tailZ(){float z=0;for(float[] q:quads)for(int i=0;i<32;i+=8)z=Math.max(z,q[i+2]);return z;}
     /**
      * Draw this node and its children. raise: seconds into raise_launcher (-1 = stowed rest pose); flash: seconds into
      * the launch for the exhaust (-1 = off). own=false draws the subtree at this node's origin (the flying rocket).
+     * slide: metres the slider node has moved along its own nose (-Z) after its pose (the rocket going up its rails, UR77-4).
      */
     void draw(PoseStack p,VertexConsumer out,int light,int overlay,float raise,float flash,boolean own,java.util.function.Predicate<Ur77Node> skip){
+        draw(p,out,light,overlay,raise,flash,own,skip,null,0);
+    }
+    void draw(PoseStack p,VertexConsumer out,int light,int overlay,float raise,float flash,boolean own,java.util.function.Predicate<Ur77Node> skip,Ur77Node slider,float slide){
         if(skip!=null&&skip.test(this))return;
         float[] tt=own?sample(raiseT,raise,t):null,rr=own?sample(raiseR,raise,r):null,ss=own?sample(raiseS,raise,s):s;
         if(flashS!=null)ss=sample(flashS,flash,s);
@@ -61,11 +70,12 @@ public final class Ur77Node {
             float len=(float)Math.sqrt(rr[0]*rr[0]+rr[1]*rr[1]+rr[2]*rr[2]+rr[3]*rr[3]);
             if(len>1e-6)p.mulPose(new Quaternionf(rr[0]/len,rr[1]/len,rr[2]/len,rr[3]/len));
         }
+        if(this==slider&&slide!=0)p.translate(0,0,-slide);
         p.scale(ss[0],ss[1],ss[2]);
         var pose=p.last();
         int l=emissive?0x00F000F0:light;
         for(float[] q:quads)for(int i=0;i<32;i+=8)out.vertex(pose.pose(),q[i],q[i+1],q[i+2]).color(1f,1f,1f,1f).uv(q[i+3],q[i+4]).overlayCoords(overlay).uv2(l).normal(pose.normal(),q[i+5],q[i+6],q[i+7]).endVertex();
-        for(Ur77Node c:children)c.draw(p,out,light,overlay,raise,flash,true,skip);
+        for(Ur77Node c:children)c.draw(p,out,light,overlay,raise,flash,true,skip,slider,slide);
         p.popPose();
     }
 }

@@ -26,37 +26,85 @@ public final class LineChargeGeometry {
     public static final float SHIP_POWER=8;
     /** Destruction-service dose for the ground layer and for obstacles standing on it (walls, wire). */
     public static final double SURFACE_DOSE=60,OBSTACLE_DOSE=120;
-    /** Timeline in ticks from the fire command (art: raise 0-2.2 s, rocket 2.6 s, end at 200 m 13 s, blast 18-18.55 s). */
-    public static final int RELEASE_TICKS=52,ARRIVE_TICKS=260,DETONATE_TICKS=360,SWEEP_TICKS=11,FX_TICKS=200;
+    /**
+     * Timeline in ticks from the fire command (art: raise 0-2.2 s, motor lit 2.5 s and the rocket slides up its rails, off them
+     * at 2.6 s, end at 200 m 13 s, blast 18-18.55 s).
+     */
+    public static final int IGNITE_TICKS=50,RELEASE_TICKS=52,ARRIVE_TICKS=260,DETONATE_TICKS=360,SWEEP_TICKS=11,FX_TICKS=200;
     /** An unloaded chunk on the path is waited for this long, then the rope is cut where it was last verified. */
     public static final int UNKNOWN_WAIT_TICKS=1200;
     /** Laid lead (0-25 m) stays visible this long after settlement, then fades out over FADE_TICKS and the record is dropped. */
     public static final int LINGER_TICKS=1200,FADE_TICKS=100;
-    /** Display flight: the rocket's arc rises to APEX_SHARE of the laid length (APEX_MIN..APEX_MAX m); paid-out rope sinks at ROPE_G m/s2
+    /** Display flight: a level 200 m flight peaks at APEX_SHARE of its length (28 m, UR77-2); paid-out rope sinks at ROPE_G m/s2
      *  (low: the hose trails the rocket along its arc and settles after it, as on UR-77 footage; 7 made a short tail). */
-    public static final double APEX_SHARE=.14,APEX_MIN=5,APEX_MAX=28,ROPE_G=3.5;
+    public static final double APEX_SHARE=.14,ROPE_G=3.5;
     /** Corridor entity sweep is done in 16 m buckets along the rope. */
     public static final double BUCKET=16;
+    /**
+     * UR77-3 (user 10-28 "VS实体带有角度的时候他还是按照地面的发射角度"): the bay launches along its own axis, NOMINAL_CLIMB
+     * (rise per metre, ~29 deg: the arc a level 200 m flight always had) above its deck; on a tilted ship that axis tilts with it.
+     * The rocket flies a ballistic path whose level, ground-launched range is exactly RANGE (BALLISTIC = v^2/g); the hose stops
+     * it at RANGE however far it could fly.
+     */
+    public static final double NOMINAL_CLIMB=4*APEX_SHARE;
+    public static final double BALLISTIC=RANGE/Math.sin(2*Math.atan(NOMINAL_CLIMB));
+    /** A rope launched off a ship stays on its bay until the bay has moved this far, then drops off it (UR77-3). */
+    public static final double DETACH_DISTANCE=1;
 
-    public static double speedPerTick(){return RANGE/(ARRIVE_TICKS-RELEASE_TICKS);}
-    /** Highest point of the rocket's display arc over a flight of this length (m above the straight line). */
-    public static double apex(double length){return Math.max(APEX_MIN,Math.min(APEX_MAX,APEX_SHARE*Math.max(0,length)));}
-    /** The arc's height above the straight launch-to-landing line at a (a parabola: constant along-track speed, so ballistic in time). */
-    public static double arc(double a,double length){
-        if(!(length>0)||a<=0||a>=length)return 0;
-        double u=a/length;return 4*apex(length)*u*(1-u);
+    /**
+     * Laid length of a rocket leaving at climb (tan of its elevation) from height metres above the ground it lands on: the
+     * ballistic range, at most RANGE (the hose). Nose-down launches land short; under CHARGE_START nothing is laid to fire.
+     */
+    public static double range(double climb,double height){
+        if(!Double.isFinite(climb))return 0;
+        double c=1/Math.sqrt(1+climb*climb),s=climb*c,h=Math.max(0,height);
+        double r=BALLISTIC*c*(s+Math.sqrt(s*s+2*h/BALLISTIC));
+        return r>=RANGE-1e-6?RANGE:Math.max(0,r);
     }
-    /** Slope of that arc (rise per metre). */
-    public static double arcSlope(double a,double length){
+    /**
+     * Display flight height above the launch exit at a: it leaves at climb and comes down onto the landing point drop metres
+     * below the exit (dy=-drop) after length metres; a parabola, never sagging below its launch line's curve (k >= 0).
+     */
+    public static double flight(double a,double length,double dy,double climb){
         if(!(length>0))return 0;
-        double u=Math.max(0,Math.min(1,a/length));return 4*apex(length)*(1-2*u)/length;
+        double u=Math.max(0,Math.min(length,a));
+        return u*climb-curve(length,dy,climb)*u*u;
     }
-    /** Ticks after the fire command when the rocket passed a, i.e. when that bit of rope was paid out. */
-    public static double paidOut(double a){return RELEASE_TICKS+Math.max(0,a)/speedPerTick();}
+    /** Slope (rise per metre) of that flight at a. */
+    public static double flightSlope(double a,double length,double dy,double climb){
+        if(!(length>0))return 0;
+        return climb-2*curve(length,dy,climb)*Math.max(0,Math.min(length,a));
+    }
+    private static double curve(double length,double dy,double climb){return Math.max(0,(length*climb-dy)/(length*length));}
+
+    /**
+     * UR77-4 flight speed (user 10-28 "重置一下发射动画和飞行动画"): off the rails at LAUNCH_SPEED of its top speed, at top speed
+     * within about a second (BOOST: share of the flight time), then slowing as the hose drags (DRAG: speed lost by the end).
+     * Same start (2.6 s) and arrival (13 s) as the old constant 19 m/s: ~15 m/s off the rails, ~27 m/s top, ~11 m/s at the end.
+     */
+    public static final double LAUNCH_SPEED=.55,BOOST=.03,DRAG=.6;
+    /** Distance flown by share u of the flight time, unscaled: integral of (1-(1-LAUNCH_SPEED)e^(-u/BOOST))(1-DRAG u). */
+    private static double flown(double u){
+        double b=BOOST,e=Math.exp(-u/b);
+        return u-DRAG*u*u/2-(1-LAUNCH_SPEED)*(b*(1-e)-DRAG*(b*b-b*e*(u+b)));
+    }
+    private static final double FLOWN=flown(1);
+    /** Ticks after the fire command when the rocket passed a, i.e. when that bit of rope was paid out (inverse of laid). */
+    public static double paidOut(double a){
+        if(!(a>0))return RELEASE_TICKS;
+        if(a>=RANGE)return ARRIVE_TICKS;
+        double lo=0,hi=1,want=a/RANGE*FLOWN;
+        for(int i=0;i<40;i++){double m=(lo+hi)*.5;if(flown(m)<want)lo=m;else hi=m;}
+        return RELEASE_TICKS+(ARRIVE_TICKS-RELEASE_TICKS)*(lo+hi)*.5;
+    }
     /** How far a bit of rope paid out dt ticks ago has fallen since (m). */
     public static double fallen(double dtTicks){double t=Math.max(0,dtTicks)/20;return .5*ROPE_G*t*t;}
     /** Laid rope length at an elapsed tick count, not yet limited by verified terrain. */
-    public static double laid(double ticksSinceFire){return Math.max(0,Math.min(RANGE,(ticksSinceFire-RELEASE_TICKS)*speedPerTick()));}
+    public static double laid(double ticksSinceFire){
+        double u=(ticksSinceFire-RELEASE_TICKS)/(ARRIVE_TICKS-RELEASE_TICKS);
+        if(!(u>0))return 0;
+        return u>=1?RANGE:Math.min(RANGE,RANGE*flown(u)/FLOWN);
+    }
     /** 40 at the rope, 15 at 4 blocks, linear; 0 outside. */
     public static double damage(double lateral){
         if(!(lateral>=0)||lateral>HALF_WIDTH)return 0;

@@ -8,7 +8,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Own channel for the UR-77 line charge: no main-channel slots (RadarAddonNetwork count unchanged). */
 public final class LineChargeNetwork {
-    public static final String VERSION="2"; // 1: snapshot + pure display blast event (UR77-1); 2: snapshot carries the fade tick, 1 m points (UR77-2)
+    public static final String VERSION="3"; // 1: snapshot + pure display blast event (UR77-1); 2: snapshot carries the fade tick, 1 m points (UR77-2); 3: snapshot carries the launch climb (UR77-3)
     public static final String CLIENT_HOOKS="com.yourname.radaraddon.linecharge.client.LineChargeClientHooks";
     public static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon","line_charge"),()->VERSION,VERSION::equals,VERSION::equals);
     private LineChargeNetwork(){}

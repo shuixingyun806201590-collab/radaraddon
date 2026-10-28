@@ -30,6 +30,7 @@ public final class LineChargeLineNbt {
         long[] ships=new long[l.hitShips.size()];i=0;for(long s:l.hitShips)ships[i++]=s;
         n.putLongArray("hitShips",ships);
         n.putLong("launcher",l.launcher);n.putLong("fade",l.fadeTick);   // UR77-2, optional
+        n.putDouble("climb",l.climb);n.putDouble("range",l.range);n.putBoolean("detached",l.detached);   // UR77-3, optional
         return n;
     }
 
@@ -57,6 +58,9 @@ public final class LineChargeLineNbt {
         for(int i=0;i+1<hit.length;i+=2)l.hitEntities.add(new UUID(hit[i],hit[i+1]));
         for(long s:n.getLongArray("hitShips"))l.hitShips.add(s);
         l.launcher=n.contains("launcher")?n.getLong("launcher"):Long.MIN_VALUE;l.fadeTick=n.getLong("fade");
+        if(n.contains("climb")&&Double.isFinite(n.getDouble("climb")))l.climb=n.getDouble("climb");
+        if(n.contains("range")){double r=n.getDouble("range");if(r>0&&r<=LineChargeGeometry.RANGE)l.range=r;}
+        l.detached=n.getBoolean("detached");
         l.dirty=true;
         return l;
     }
