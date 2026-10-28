@@ -33,14 +33,25 @@ FENDER_Y = 15.0
 REST_Z = 16.0      # 诱导轮 / 主动轮静止位离本格中心
 REAR_SKIRT_Z = -4.0   # 车尾格侧裙只留前面一截（到 z −4，露出主动轮）
 BEVEL_Z = -4.0        # 车头格侧裙下半截从这里开始，前面是 45° 斜切
+# TR-3 扭杆悬挂（艾布拉姆斯式）：每个负重轮一根拖曳摆臂，枢轴在轮子前面（arm_len 远、整根臂在本格里，相邻格的臂碰不上；液气升降时
+# 枢轴随支柱一起平移、摆臂只随减震摆；
+# 比静载轮心低 −arm_dy：压到底时枢轴 + 端头仍在下段履带上面）；
+# 诱导轮另有一根曲柄臂，枢轴在诱导轮后面（idler_pivot = (往后, 比诱导轮心高)；按环带余量扫出来的，轻型马克外形下只剩 0.1 px），装在可调的诱导轮座上：随扳手 / 界面的 dy dz 与液气升降
+# 一起挪，曲柄只随减震摆（船体固定的枢轴在液气 + 减震 11 px 的范围里出不了环带）。枢轴处是扭杆端头（八角，随臂转），臂在安装板外侧面与内侧轮片之间。
+ARM_X = (0.6, 1.4)    # 摆臂 x（相对安装板外侧面；内侧轮片从 +1.5 开始）
+BOOM_X = (-2.6, -0.6) # 诱导轮内侧撑臂 x（相对安装板外侧面，在履带内侧：诱导轮挪出方块时看得见，默认位置藏在安装板里）
+BOOM_Z = 6.5          # 撑臂枢轴在车头格前沿往里 1.5 px（船体固定，撑臂转到指向诱导轮心并拉伸）
+BOOM_HALF = 1.0
+ARM_HALF = 0.75       # 摆臂半厚（y）
+TBAR_R = 1.2          # 扭杆端头外接圆
 
 KINDS = {
     "light": {"id": "track_l", "block": "track_light", "radius": 7.0 / 16, "travel": 0.30, "sag": 0.35, "lat_grip": 0.6,
               "belt": 2.0, "x0": -3.0, "x1": 5.0, "plate": -4.0, "top_y": 11.0, "idler_rho": 6.0, "teeth": 10,
-              "horn": 1.5, "tooth": 1.4, "item_scale": 0.9},
+              "horn": 1.5, "tooth": 1.4, "item_scale": 0.9, "arm_len": 6.5, "arm_dy": -0.3, "idler_pivot": (4.0, -0.5)},
     "heavy": {"id": "track_h", "block": "track_heavy", "radius": 10.0 / 16, "travel": 0.40, "sag": 0.35, "lat_grip": 0.6,
               "belt": 3.0, "x0": -5.0, "x1": 5.0, "plate": -6.0, "top_y": 12.7, "idler_rho": 8.5, "teeth": 14,
-              "horn": 2.0, "tooth": 1.8, "item_scale": 0.66},
+              "horn": 2.0, "tooth": 1.8, "item_scale": 0.66, "arm_len": 6.5, "arm_dy": -3.0, "idler_pivot": (4.0, -0.5)},
 }
 MID, FRONT_END, REAR_END, SINGLE = 0, 1, 2, 3
 FACES = ("north", "south", "east", "west", "up", "down")
@@ -123,6 +134,17 @@ def road_fender_max(kind):
     return FENDER_Y - 0.05 - HUB_Y - math.sqrt(h * h + CONN[1] * CONN[1])
 
 
+def hydro_max(kind):
+    """TR-3 液气悬挂最大升高 m（TrackPose.hydroMax）：轻 6 px、重 8 px。"""
+    return (8.0 if kind == "heavy" else 6.0) / PX
+
+
+def lift_px(kind, compression, hydro=0.0):
+    """本格轮心画面相对静载位上移 px = 减震 − 液气升高 × 16（TrackPose.lift）。"""
+    h = max(0.0, min(hydro_max(kind), hydro))
+    return susp_px(kind, compression) - h * PX
+
+
 def susp_px(kind, compression):
     sc = static_comp(kind)
     return max(-sc * PX, min(susp_max(kind), (compression - sc) * PX))
@@ -200,6 +222,25 @@ FLAT_HALF = 7.5    # TR-3 每格接地圆在格中心 ±7.5 px：整格下段履
 def end_lift(kind, dy, u, skirt):
     """TR-3 端轮随本格减震上下多少 px：装着挡泥板时往上顶到 fender_dy_max 为止（端格压得很深时画面比物理低 ≤ 1 px），往下不限。"""
     return min(u, max(0.0, fender_dy_max(kind) - dy)) if skirt else u
+
+
+def arm_pivot(kind):
+    """负重轮摆臂枢轴 (z, y)（右侧坐标，船体固定）：轮子前面 arm_len、静载轮心下 −arm_dy。"""
+    k = KINDS[kind]
+    return -k["arm_len"], HUB_Y + k["arm_dy"]
+
+
+def idler_pivot(kind):
+    """诱导轮曲柄枢轴 (z, y)（右侧坐标，端轮偏移 0、液气 0 时；随诱导轮座 dy dz 与液气一起挪）。"""
+    ip, idy = KINDS[kind]["idler_pivot"]
+    return ip, idler_y(kind) + idy
+
+
+def arm_aim(pz, py, hz, hy, length):
+    """摆臂骨骼（建模：枢轴 (pz, py) 起沿 +z 长 length）转到指向轮心 (hz, hy) 并沿臂拉伸：(rotX, scaleZ)。
+    GeckoLib 绕 +X 右手转 θ 把 (0, 0, 1) 转到 (0, −sin θ, cos θ)。"""
+    dz, dy = hz - pz, hy - py
+    return math.atan2(-dy, dz), math.sqrt(dz * dz + dy * dy) / length
 
 
 def shoe(kind, ctype, dy, dz):
@@ -396,12 +437,12 @@ def link_rest(kind):
     return y_b0(kind), 0.0
 
 
-def pose(kind, compression, distance, right=True, front=True, back=True, off=(0, 0), skirt=False):
+def pose(kind, compression, distance, right=True, front=True, back=True, off=(0, 0), skirt=False, hydro=0.0):
     """渲染器同式：本格轮子骨骼 (posY, posZ, rotX, 显示)。off = 本格端轮 (dy, dz)（车头格 = 诱导轮、车尾格 = 主动轮）；
     TR-3 端轮随本格减震上下（end_lift，skirt = 装着挡泥板）。履带板不在这里：整排由排尾格按 loop_links 画（link_pose）。"""
     k = KINDS[kind]
     ctype = cell_type(front, back)
-    u = susp_px(kind, compression)
+    u = lift_px(kind, compression, hydro)
     sign = -1.0 if right else 1.0
     mz = 1.0 if right else -1.0
     d16 = distance * PX
@@ -409,7 +450,26 @@ def pose(kind, compression, distance, right=True, front=True, back=True, off=(0,
     single = ctype == SINGLE
     road = ctype == MID or (ctype in (FRONT_END, REAR_END) and end_road(kind, ctype == FRONT_END, dy, dz))
     lift = end_lift(kind, dy, u, skirt)
+    # TR-3 扭杆：负重轮拖曳臂（枢轴在轮前，左侧 z 取反；车头格反过来）、诱导轮曲柄（枢轴在车头格靠后）；臂转到指向轮心并沿臂拉伸
+    # 车头格的负重轮（端轮挪开后才有）臂反过来、枢轴在轮后：轮前是斜着包上诱导轮的那段履带
+    # 枢轴骑在液气支柱上：液气升降时整组（枢轴 + 臂 + 轮）一起平移，摆臂只随减震摆（环带上段由端轮撑着，跟着液气降，
+    # 船体固定的枢轴会露到环带外面）
+    h16 = max(0.0, min(hydro_max(kind), hydro)) * PX
+    apz, apy = arm_pivot(kind)
+    pz = (-1.0 if ctype == FRONT_END else 1.0) * mz * apz
+    ra, rs = arm_aim(pz, apy - h16, 0.0, HUB_Y + u, k["arm_len"])
+    ipz, ipy = idler_pivot(kind)
+    iz, iy = mz * ipz - mz * dz, ipy + dy - h16
+    ia, isc = arm_aim(iz, iy, -mz * dz, idler_y(kind) + dy + lift, ipz)
+    # 诱导轮内侧撑臂：枢轴船体固定（在履带内侧，不受环带限制），转到指向诱导轮心并拉伸
+    bz = -mz * BOOM_Z
+    ba, bs = arm_aim(bz, idler_y(kind), -mz * dz, idler_y(kind) + dy + lift, BOOM_Z)
     return {"type": ctype, "u": u,
+            "idler_boom": (0.0, bz + BOOM_Z, ba, ctype == FRONT_END, bs),
+            "road_arm": (-h16, pz - apz, ra, road, rs),
+            "road_tbar": (-h16, pz - apz, ra, road),
+            "idler_arm": (iy - ipy, iz - ipz, ia, ctype == FRONT_END, isc),
+            "idler_tbar": (iy - ipy, iz - ipz, ia, ctype == FRONT_END),
             "road": (u, 0.0, sign * d16 / road_r(kind), road),
             "idler": (dy + lift, REST_Z - mz * dz, sign * d16 / (k["idler_rho"] - belt(kind) / 2.0), ctype == FRONT_END),
             "sprocket": ((single_centre(kind, u) - sprocket_y(kind)) if single else dy + lift, -REST_Z + (0.0 if single else mz * dz),
@@ -435,6 +495,12 @@ def bone_xform(name, p):
     if isinstance(v, tuple):
         return v[2], v[0], v[1]
     return 0.0, 0.0, 0.0
+
+
+def bone_scale(name, p):
+    """骨骼沿 z 拉伸（TR-3 扭杆摆臂；其余 1）。"""
+    v = p.get(name)
+    return v[4] if isinstance(v, tuple) and len(v) > 4 else 1.0
 
 
 def bone_visible(name, p):
@@ -505,7 +571,7 @@ def hub_cap(mdl, bone, x0, cy, cz, h, mat, cx, item=False):
             part="hub", item=item)
 
 
-def dual_wheel(mdl, bone, kind, cy, cz, circ, rim_mat, hub_mat, part, item=False):
+def dual_wheel(mdl, bone, kind, cy, cz, circ, rim_mat, hub_mat, part, item=False, axle_x0=None):
     """双轮（R2 叠层风格）：两片黑胶 8 边形 + 外片外侧凸 0.3 px 的沙色轮盘 8 边形（外接圆 0.74）+ 八角轮毂盖 + 轮轴。纯色面，不画同心圈。"""
     k = KINDS[kind]
     (a0, a1), (b0, b1) = discs(kind)
@@ -513,8 +579,8 @@ def dual_wheel(mdl, bone, kind, cy, cz, circ, rim_mat, hub_mat, part, item=False
     polygon(mdl, bone, cy, cz, circ, b0, b1, "rubber_flat", "rubber", part, item)
     polygon(mdl, bone, cy, cz, 0.74 * circ, b1 - 0.1, b1 + 0.3, rim_mat, rim_mat, "rim", item)
     hub_cap(mdl, bone, b1 + 0.2, cy, cz, 0.3 * circ, hub_mat, x_c(kind), item)
-    mdl.box(bone, [k["plate"] - 1.0, cy - AXLE_R, cz - AXLE_R], [x_c(kind), cy + AXLE_R, cz + AXLE_R], mats("axle"),
-            part="axle", item=item)
+    x0 = k["plate"] - 1.0 if axle_x0 is None else axle_x0
+    mdl.box(bone, [x0, cy - AXLE_R, cz - AXLE_R], [x_c(kind), cy + AXLE_R, cz + AXLE_R], mats("axle"), part="axle", item=item)
 
 
 def build(kind):
@@ -524,16 +590,33 @@ def build(kind):
     b = belt(kind)
     s = kind[0]
     m.bone("root", None, [0, 0, 0])
+    apz, apy = arm_pivot(kind)
+    ipz, ipy = idler_pivot(kind)
+    m.bone("road_tbar", "root", [k["plate"], apy, apz])
+    m.bone("road_arm", "root", [k["plate"], apy, apz])
+    m.bone("idler_tbar", "root", [k["plate"], ipy, ipz])
+    m.bone("idler_arm", "root", [k["plate"], ipy, ipz])
+    m.bone("idler_boom", "root", [k["plate"], idler_y(kind), -BOOM_Z])
     m.bone("road", "root", [cx, HUB_Y, 0])
     m.bone("idler", "root", [cx, idler_y(kind), -REST_Z])
     m.bone("sprocket", "root", [cx, sprocket_y(kind), REST_Z])
     ry, rz = link_rest(kind)
     m.bone("link", "root", [cx, ry, rz])
 
+    # TR-3 扭杆：端头（八角，贴安装板外侧面）+ 摆臂（静止建模沿 +z，按姿态转到轮心并拉伸）；轮轴只伸到摆臂里
+    pl, (ax0, ax1) = k["plate"], ARM_X
+    for bone, (pz, py), length in (("road", (apz, apy), k["arm_len"]), ("idler", (ipz, ipy), ipz)):
+        polygon(m, bone + "_tbar", py, pz, TBAR_R, pl, pl + ax0, "tbar", "tbar", "tbar")
+        m.box(bone + "_arm", [pl + ax0, py - ARM_HALF, pz], [pl + ax1, py + ARM_HALF, pz + length], mats("arm", z="arm_end"), part="arm")
+    iy0 = idler_y(kind)
+    m.box("idler_boom", [pl + BOOM_X[0], iy0 - BOOM_HALF, -BOOM_Z], [pl + BOOM_X[1], iy0 + BOOM_HALF, 0.0], mats("arm", z="arm_end"),
+          part="boom")
     # 负重轮：双片 16 边形（外接圆 = 负重轮半径），胶圈 + 碟形轮毂画在侧面圆图上，外片外侧贴轮毂螺栓贴花
-    dual_wheel(m, "road", kind, HUB_Y, 0.0, road_r(kind), "rim_road", "hub", "road", item=True)
+    # TR-3 负重轮 / 诱导轮的轮轴只伸到扭杆摆臂里（摆臂随减震摆，轮轴不再插进安装板）
+    dual_wheel(m, "road", kind, HUB_Y, 0.0, road_r(kind), "rim_road", "hub", "road", item=True, axle_x0=pl + ax0 + 0.2)
     # 诱导轮：外接圆比履带内表面小 0.05，抬高
-    dual_wheel(m, "idler", kind, idler_y(kind), -REST_Z, k["idler_rho"] - b / 2 - 0.05, "rim_idler", "hub_dark", "idler")
+    dual_wheel(m, "idler", kind, idler_y(kind), -REST_Z, k["idler_rho"] - b / 2 - 0.05, "rim_idler", "hub_dark", "idler",
+               axle_x0=pl + BOOM_X[0] + 0.2)
     # 主动轮：双片齿盘（根圆 16 边形 + 每片 teeth 个齿，齿尖不碰履带板）+ 轮毂贴花
     rho = sprocket_rho(kind)
     tip = rho - b / 2 - 0.05
@@ -669,7 +752,7 @@ def bone_frames(mdl, p):
             return out[name]
         b = bones[name]
         rx, py, pz = bone_xform(name, p)
-        R = _rx(rx)
+        R = mm(_rx(rx), [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, bone_scale(name, p)]])
         piv = b["pivot"]
         rp = mv(R, piv)
         t = (piv[0] - rp[0], piv[1] - rp[1] + py, piv[2] - rp[2] + pz)
@@ -709,5 +792,5 @@ def obbs(cubes, frames, shift=(0.0, 0.0, 0.0)):
     return res
 
 
-# 允许相交：轮轴插进安装板
-ALLOWED = {frozenset(("axle", "casing"))}
+# 允许相交：轮轴插进安装板（主动轮）/ 插进扭杆摆臂（负重轮、诱导轮，TR-3）/ 穿过诱导轮内侧撑臂；撑臂在方块里的那段藏在安装板里
+ALLOWED = {frozenset(("axle", "casing")), frozenset(("axle", "arm")), frozenset(("axle", "boom")), frozenset(("boom", "casing"))}

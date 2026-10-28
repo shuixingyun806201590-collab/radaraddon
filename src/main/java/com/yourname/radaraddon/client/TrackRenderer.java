@@ -27,7 +27,8 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
  * TR-1/TR-2 履带渲染：安装板 / 侧裙 / 挡泥板是方块模型（按格种类、左右、拆没拆侧裙的变体）；这里画
  * ① Create 原版半截轴（内侧面 → 安装板里，沿轴向缩放）；
  * ② GeckoLib 活动件，骨骼由 {@link TrackPose} 驱动：{@code road}（双负重轮）、{@code idler}（诱导轮，车头格，含扳手偏移）、
- * {@code sprocket}（主动轮，车尾格 / 单独一格，含扳手偏移）；
+ * {@code sprocket}（主动轮，车尾格 / 单独一格，含扳手偏移）；TR-3 扭杆 {@code road_arm / road_tbar}（拖曳臂 + 端头）、
+ * {@code idler_arm / idler_tbar}（诱导轮曲柄）、{@code idler_boom}（诱导轮内侧撑臂），臂转到指向轮心并沿臂拉伸；
  * ③ 整圈履带：只有排尾格画，按各格当前减震与两端端轮偏移求 {@link TrackLoop} 环带，把唯一的 {@code link} 骨骼沿环带
  * 重复画 N 次（{@link #renderRecursively}），每块用它所在那一格的光照。其他格把 {@code link} 藏起来。
  * 模型按右侧履带做（外侧 +X）；左侧绕 Y 转 180°（{@link #getFacing}）。骨骼名见 {@code art/track/README.md}。
@@ -61,6 +62,12 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), dist, be.rightSide(), front, back, be.endDy(), be.endDz(),
 				skirt(s), be.renderHydro(partialTick));
 		bone(model, "road", p.roadPosY, 0.0, p.roadRotX, !p.road);
+		// TR-3 扭杆：负重轮拖曳臂 / 诱导轮曲柄（转到指向轮心、沿臂拉伸）与端头
+		bone(model, "road_tbar", p.roadArmPosY, p.roadArmPosZ, p.roadArmRotX, !p.road);
+		armBone(model, "road_arm", p.roadArmPosY, p.roadArmPosZ, p.roadArmRotX, p.roadArmScale, !p.road);
+		bone(model, "idler_tbar", p.idlerArmPosY, p.idlerArmPosZ, p.idlerArmRotX, p.type != TrackPose.FRONT_END);
+		armBone(model, "idler_arm", p.idlerArmPosY, p.idlerArmPosZ, p.idlerArmRotX, p.idlerArmScale, p.type != TrackPose.FRONT_END);
+		armBone(model, "idler_boom", 0.0, p.boomPosZ, p.boomRotX, p.boomScale, p.type != TrackPose.FRONT_END);
 		bone(model, "idler", p.idlerPosY, p.idlerPosZ, p.idlerRotX, p.type != TrackPose.FRONT_END);
 		bone(model, "sprocket", p.sprocketPosY, p.sprocketPosZ, p.sprocketRotX, p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
 		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, dist, partialTick, packedLight) : 0);
@@ -159,6 +166,14 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 
 	private static boolean skirt(BlockState s) {
 		return s.hasProperty(TrackBlock.SKIRT) && s.getValue(TrackBlock.SKIRT);
+	}
+
+	private static void armBone(BakedGeoModel model, String name, double posY, double posZ, double rotX, double scaleZ, boolean hidden) {
+		bone(model, name, posY, posZ, rotX, hidden);
+		model.getBone(name).ifPresent(b -> {
+			b.setScaleZ((float) scaleZ);
+			b.markScaleAsChanged();
+		});
 	}
 
 	/** posY / posZ（px，GeckoLib posZ 不取反）+ rotX（模型空间右手）+ 显隐。 */

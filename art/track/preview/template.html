@@ -97,7 +97,7 @@ footer { margin-top: 14px; }
       <span class="label">运动</span>
       <div class="field"><label for="rpm">传动杆</label><input type="range" id="rpm" min="-128" max="128" step="4" value="-32"><output id="rpmOut"></output></div>
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="35"><output id="compOut"></output></div>
-      <p class="note">同朝向、同侧排成一排连成<b>一整圈履带</b>，由排尾那一格按各格减震算环带画出来（游戏里同一套公式）。<b>车头格</b>诱导轮、<b>车尾格</b>主动轮的位置可用 Create 扳手<b>左键</b>微调：点顶面上移 1 px、点朝外的端面外移 1 px，潜行反向；端轮挪开后端格也露出负重轮。端轮抬过挡泥板会自动拆侧裙；抬得越高越障越高（1 → 约 1.9 格）。<b>内侧面</b>接 Create 传动杆（图中灰色方轴）。车头 = 蓝色箭头方向。</p>
+      <p class="note">同朝向、同侧排成一排连成<b>一整圈履带</b>，由排尾那一格按各格减震算环带画出来（游戏里同一套公式）。每个负重轮挂在<b>扭杆摆臂</b>上（枢轴端头是八角花键，随臂转），诱导轮挂在可调座上的<b>扭杆曲柄</b>上；<b>空手右键</b>履带格打开悬挂界面（液气通道 / 端轮 / 外形 / 侧裙）。<b>车头格</b>诱导轮、<b>车尾格</b>主动轮的位置也可用 Create 扳手<b>左键</b>微调：点顶面上移 1 px、点朝外的端面外移 1 px，潜行反向；端轮挪开后端格也露出负重轮。端轮抬过挡泥板会自动拆侧裙；抬得越高越障越高（1 → 约 1.9 格）。<b>内侧面</b>接 Create 传动杆（图中灰色方轴）。车头 = 蓝色箭头方向。</p>
       <table class="read" id="specs"></table>
     </section>
 
@@ -241,8 +241,18 @@ function pose(kind, comp, d, right, front, back, off, skirt) {
   const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16;
   const [dy, dz] = off, single = type === SINGLE, lift = endLift(kind, dy, u, skirt);
   const road = type === MID || ((type === FRONT_END || type === REAR_END) && endRoad(kind, type === FRONT_END, dy, dz));
+  // TR-3 扭杆：负重轮拖曳臂（枢轴在轮前，车头格反过来）、诱导轮曲柄（装在诱导轮座上）；臂转到指向轮心并沿臂拉伸（预览不演示液气）
+  const aim = (pz, py, hz, hy, len) => [Math.atan2(-(hy - py), hz - pz), Math.sqrt((hz - pz) * (hz - pz) + (hy - py) * (hy - py)) / len];
+  const apz = -p.arm_len, apy = C.HUB_Y + p.arm_dy, pz = (type === FRONT_END ? -1 : 1) * mz * apz;
+  const [ra, rs] = aim(pz, apy, 0, C.HUB_Y + u, p.arm_len);
+  const ipz = p.idler_pivot[0], ipy = p.y_i + p.idler_pivot[1], iz = mz * ipz - mz * dz, iy = ipy + dy;
+  const [ia, is] = aim(iz, iy, -mz * dz, p.y_i + dy + lift, ipz);
   return { type, u, road: [u, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
-           sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single] };
+           sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single],
+           road_arm: [0, pz - apz, ra, road, rs], road_tbar: [0, pz - apz, ra, road],
+           idler_arm: [iy - ipy, iz - ipz, ia, type === FRONT_END, is], idler_tbar: [iy - ipy, iz - ipz, ia, type === FRONT_END],
+           idler_boom: (() => { const bz = -mz * C.BOOM_Z, [ba, bs] = aim(bz, p.y_i, -mz * dz, p.y_i + dy + lift, C.BOOM_Z);
+                                return [0, bz + C.BOOM_Z, ba, type === FRONT_END, bs]; })() };
 }
 
 // ---------- 贴图 ----------
@@ -331,9 +341,10 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
 }
 function applyPose(cell, q) {
   const B = cell.bones;
-  for (const n of ["road", "idler", "sprocket"]) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
-  const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; };
-  set("road", q.road); set("idler", q.idler); set("sprocket", q.sprocket);
+  const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom"];
+  for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); B[n].scale.set(1, 1, 1); }
+  const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4]; };
+  for (const n of names) set(n, q[n]);
 }
 // 一排：第 0 格在车头。右侧模型不转（车头 −Z）；左侧绕 Y 转 180°。整圈履带板挂在排尾格（最后一格）的模型空间里
 function buildRow(kind, n, right, skirt, shaftFirst) {

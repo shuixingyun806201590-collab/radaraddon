@@ -65,7 +65,7 @@ def offsets(kind):
     return seen
 
 
-def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone):
+def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0):
     """[(obb, cube, 标签)]：各格静态 + 轮子 + 整排履带板（模型坐标，相对排尾格）。"""
     n = len(comps)
     mz = 1.0 if right else -1.0
@@ -75,20 +75,20 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone):
         front, back = i > 0, i < n - 1
         ctype = G.cell_type(front, back)
         off = offs_f if ctype == G.FRONT_END else offs_r if ctype == G.REAR_END else (0, 0)
-        p = G.pose(kind, comps[i], d, right, front, back, off, skirt)
+        p = G.pose(kind, comps[i], d, right, front, back, off, skirt, hydro)
         shift = (0.0, 0.0, mz * -16.0 * (n - 1 - i))
         tag = f"c{i}"
         statics = G.static_boxes(kind, G.variant_of(ctype, skirt), not right)
         frames = G.bone_frames(mdl, p)
         for o, c in zip(G.obbs(statics, frames, shift), statics):
             items.append((o, c, tag))
-        for bone in ("road", "idler", "sprocket"):
+        for bone in ("road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom"):
             if not p[bone][3]:
                 continue
             cubes = by_bone[bone]
             for o, c in zip(G.obbs(cubes, frames, shift), cubes):
                 items.append((o, c, tag + bone))
-    us = [G.susp_px(kind, c) for c in comps]
+    us = [G.lift_px(kind, c, hydro) for c in comps]
     # TR-3 端轮随本格上下（装着挡泥板时顶到挡泥板为止），与渲染器 / 轮子骨骼同一个 end_lift
     lifts = (G.end_lift(kind, offs_f[0], us[0], skirt), G.end_lift(kind, offs_r[0], us[-1], skirt)) if n > 1 else None
     links = G.loop_links(kind, us, offs_f, offs_r, d, lifts=lifts)
@@ -175,8 +175,10 @@ def check(kind, verbose=False):
                 loop_checks(kind, n, of, orr, comps, name, problems)
                 for d in (0.0, 1.3 / 16):
                     for right in ((True, False) if (pname == "static" and of == orr) else (True,)):
-                        items, links, _ = row_items(mdl, kind, comps, of, orr, d, right, by_bone)
-                        scan(items, len(links), worst, f"{'R' if right else 'L'} {name} d={d * 16:.1f}px")
+                        # TR-3 液气升到最高（轮心再往下 6 / 8 px，扭杆摆臂摆得最斜）只扫静载 / 下垂 / 压到底三种
+                        for hydro in ((0.0, G.hydro_max(kind)) if pname in ("static", "droop", "bump") else (0.0,)):
+                            items, links, _ = row_items(mdl, kind, comps, of, orr, d, right, by_bone, hydro)
+                            scan(items, len(links), worst, f"{'R' if right else 'L'} {name} d={d * 16:.1f}px h={hydro:.2f}")
     # 轮轴插进安装板（各种格、端轮各种偏移）
     for ctype, (front, back) in ((G.MID, (True, True)), (G.FRONT_END, (False, True)), (G.REAR_END, (True, False)), (G.SINGLE, (False, False))):
         for off in offs:
@@ -186,10 +188,18 @@ def check(kind, verbose=False):
             for bone in ("road", "idler", "sprocket"):
                 if not p[bone][3]:
                     continue
+                # TR-3 负重轮 / 诱导轮的轮轴插进各自的扭杆摆臂（摆臂随减震摆）；主动轮照旧插进安装板
+                arm = G.obbs(by_bone[bone + "_arm"], frames)[0] if bone + "_arm" in by_bone else None
                 for o, c in zip(G.obbs(by_bone[bone], frames), by_bone[bone]):
+                    if c["part"] != "axle":
+                        continue
+                    if arm is not None:
+                        if sat_depth(o, arm) < -TOUCH:
+                            problems.append(f"{kind} [{G.variant_of(ctype)} {off}]: {bone} 轮轴没插进扭杆摆臂")
+                        continue
                     # 只查轮心还在安装板范围里的（端轮挪出方块 / 抬到方块上面后挂在玩家搭的车体侧面）
                     inside = abs(o[1][2]) <= 8.0 - 1.0 and 1.0 <= o[1][1] <= 15.0
-                    if c["part"] == "axle" and inside and sat_depth(o, plate) < -TOUCH:
+                    if inside and sat_depth(o, plate) < -TOUCH:
                         problems.append(f"{kind} [{G.variant_of(ctype)} {off}]: {bone} 轮轴没插进安装板")
     for w, (dep, name) in sorted(worst.items()):
         problems.append(f"{kind}: {w} 穿入 {dep:.2f} px（最深在 {name}）")
