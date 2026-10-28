@@ -894,6 +894,42 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   // CT-1 汽车轮胎三件套（新增 ID）：一格 Create 机壳驱动单元 + 外侧轮胎（r 0.7 / 1.0 / 1.5），内侧接传动杆；见 docs/ai/tasks/2026-10-28-car-tires.md
+   public static final RegistryObject<Block> CAR_TIRE_SMALL_BLOCK = BLOCKS.register(
+      "car_tire_small", () -> new com.yourname.radaraddon.vehicle.wheel.CarTireBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TIRE_SMALL
+      )
+   );
+   public static final RegistryObject<Block> CAR_TIRE_MEDIUM_BLOCK = BLOCKS.register(
+      "car_tire_medium", () -> new com.yourname.radaraddon.vehicle.wheel.CarTireBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TIRE_MEDIUM
+      )
+   );
+   public static final RegistryObject<Block> CAR_TIRE_LARGE_BLOCK = BLOCKS.register(
+      "car_tire_large", () -> new com.yourname.radaraddon.vehicle.wheel.CarTireBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.5F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TIRE_LARGE
+      )
+   );
+   public static final RegistryObject<Item> CAR_TIRE_SMALL_ITEM = ITEMS.register(
+      "car_tire_small", () -> new BlockItem((Block)CAR_TIRE_SMALL_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> CAR_TIRE_MEDIUM_ITEM = ITEMS.register(
+      "car_tire_medium", () -> new BlockItem((Block)CAR_TIRE_MEDIUM_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> CAR_TIRE_LARGE_ITEM = ITEMS.register(
+      "car_tire_large", () -> new BlockItem((Block)CAR_TIRE_LARGE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.CarTireBlockEntity>> CAR_TIRE_BE = BLOCK_ENTITIES.register(
+      "car_tire",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.wheel.CarTireBlockEntity::new,
+               new Block[]{(Block)CAR_TIRE_SMALL_BLOCK.get(), (Block)CAR_TIRE_MEDIUM_BLOCK.get(), (Block)CAR_TIRE_LARGE_BLOCK.get()}
+            )
+            .build(null)
+   );
    // EM-1 电磁弹射器（新增 ID）：轨道段（起点段带方块实体 = 弹射器本体）/ 控制台（遥控面板），见 docs/ai/tasks/2026-10-27-emals-deck.md
    public static final RegistryObject<Block> EMALS_TRACK_BLOCK = BLOCKS.register(
       "emals_track", () -> new com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlock(
