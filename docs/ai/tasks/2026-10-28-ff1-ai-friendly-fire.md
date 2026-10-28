@@ -1,6 +1,6 @@
 # FF-1 AI 飞机打自己人：同队 noxes 不再按蓝图名互判为敌
 
-- 状态：待审（替身测试通过；编译见第 5 段；游戏待验）
+- 状态：待审（编译通过（改动文件）；替身测试通过；游戏待验）
 - 来源：紧急 bug（用户 10-28："而且莫名奇妙ai飞机会打自己人"，截图："诺克斯FOX-2战斗机 / 海盗" 与 "诺克斯FOX-3战斗机 / 海盗" 同属海盗，FOX-3 血条掉了一截）
 - 执行：Claude Opus 5.5（本会话）；允许替代：无
 - 准入：能推送 GitHub、能跑 `tools/ai` 替身测试
@@ -46,7 +46,7 @@
 
 ## 5 自检
 - [x] 推送：`fix/ai-friendly-fire`（提交号见第 6 段）；未合整合线、未部署
-- [ ] 编译：见第 6 段
+- [x] 编译：临时 ForgeGradle 6 工程（Forge 1.20.1-47.2.0、official 映射；Maven Central 首次 429 限流，第 2 次重试取到 compileClasspath），`javac -sourcepath src/main/java` 编 `DsNoxesSpar`、`DsGunWindow`：**两文件 0 错误**；其余 1142 个错误全在其他文件（本机无 `libs/` 的 VS/TAOV/CBC jar）。反证：两处改动行故意写错均被报出。完整 `reobfJar`/`sealCores` 未跑（无 libs、按卡不部署）
 - [x] 测试：`test_ai_friendly_fire` PASS 10（运行时 77/77）；`--base 45268d2a` FAIL 4（运行时 42/77）；只换回旧 `DsGunWindow` 时 FAIL 2（sharedEnemy 3 条）
 - [x] 回归：`test_ai_feud` 7、`test_campaign_ace` 42、`test_ai_legacy_restore` 37、`test_campaign_capture` 113、`test_tac_planner` 60、`test_heli_planner` 68、`test_taov_campaign_separation` 17、`test_acm_integration`/`a1a2`/`a3a4` ok、`test_bench_acm` SOURCE PASS 14、`test_tactical` 43、`test_ds_learning_b2_link`、`test_acm_r2_decoys` 3（后三个写死 Windows JDK，本机用临时 javac.exe 链接跑）。`test_acm_r2_mounted_guns`（11 错）/`test_acm_r3_joint_tasks`（1 错）桩编译失败，基线上错误逐条相同（桩缺 `GunPodCbc`/`fleet` 包），与本卡无关
 - [x] 无吞异常；无新静态状态
@@ -54,7 +54,8 @@
 - [x] 不违反 TK-006 不变量（本卡正是把遗留的名字规则按该不变量删掉）
 
 ## 6 结果
-- 替身测试通过；**游戏未验**（按用户要求不部署）。
+- 编译通过（改动文件）；替身测试通过；**游戏未验**（按用户要求不部署）。
+- 提交：`aa45f119`（修复+测试+文档），后续提交补编译结果。
 
 ## 7 风险与未知
 - 用户若还想看"noxes 同机体对打"试验，改用 `/radar_ai feud near …`（默认 5 分钟，需 OP 2）。
