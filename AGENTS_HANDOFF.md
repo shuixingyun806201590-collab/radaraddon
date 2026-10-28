@@ -36,7 +36,7 @@
 ## 最近结果（最多 3 条）
 - 10-28 Claude：[CT-1](docs/ai/tasks/2026-10-28-car-tires.md)汽车轮胎(Create传动杆直驱),待验
 - 10-28 Claude：[ZF-1](docs/ai/tasks/2026-10-28-zf1-model-zfighting.md)全mod模型贴图闪烁清零,待验
-- 10-28 Claude：[JH-1](docs/ai/tasks/2026-10-28-jh1-ga-aim.md)jh17按真弹道瞄,待验
+- 10-28 Claude：[JH-1](docs/ai/tasks/2026-10-28-jh1-ga-aim.md)jh17按真弹道瞄+[CZ-3](docs/ai/tasks/2026-10-28-cz3-ai-chunk-census.md)区块票普查,待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

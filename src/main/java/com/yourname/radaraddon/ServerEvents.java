@@ -182,19 +182,30 @@ public class ServerEvents {
 
     // ── LevelTick：驱动中队AI ──
 
+    private static volatile java.lang.reflect.Method helmTickStart, empCrippleHelms;
+
     @SubscribeEvent
     public static void onLevelTick(TickEvent.LevelTickEvent event) {
         long tickT0 = System.nanoTime();
         if (event.phase == TickEvent.Phase.START && event.level instanceof ServerLevel level) {
             // 禁止硬引用 TaovHelmIndex：EventBus 类走 ModuleClassLoader 会 CNF（jar 里有也会）
+            // Method found once (spark w3zWH1LOrx: forName + getMethod each tick, 0.09 %); a failed lookup is tried again next tick.
             try {
-                Class<?> helm = Class.forName("com.yourname.radaraddon.vs2.TaovHelmPenaltyFix", true,
-                        ServerEvents.class.getClassLoader());
-                helm.getMethod("tickStart", ServerLevel.class).invoke(null, level);
+                java.lang.reflect.Method fn = helmTickStart;
+                if (fn == null) {
+                    Class<?> helm = Class.forName("com.yourname.radaraddon.vs2.TaovHelmPenaltyFix", true,
+                            ServerEvents.class.getClassLoader());
+                    helmTickStart = fn = helm.getMethod("tickStart", ServerLevel.class);
+                }
+                fn.invoke(null, level);
             } catch (Throwable ignored) {}
             try {
-                Class<?> emp = Class.forName("com.yourname.radaraddon.munitions.EmpPulseTracker");
-                emp.getMethod("crippleActiveHelms", ServerLevel.class).invoke(null, level);
+                java.lang.reflect.Method fn = empCrippleHelms;
+                if (fn == null) {
+                    Class<?> emp = Class.forName("com.yourname.radaraddon.munitions.EmpPulseTracker");
+                    empCrippleHelms = fn = emp.getMethod("crippleActiveHelms", ServerLevel.class);
+                }
+                fn.invoke(null, level);
             } catch (Throwable ignored) {}
             // #region agent log
             com.yourname.radaraddon.debug.TickOccupancyProbe.addReflect(System.nanoTime() - tickT0);
