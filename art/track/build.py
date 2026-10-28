@@ -66,9 +66,9 @@ def face_uv(cube, face):
     mat = cube["mats"][face]
     tu, tv, tw, th = TILES[mat]
     fw, fh = face_dims(cube["size"], face)
-    if cube["uvmode"] == "decal" or mat == "clear":
+    if cube["uvmode"] == "decal":
         u, v, w, h = tu, tv, tw, th
-    elif cube["uvmode"] == "disc" and mat not in ("rubber", "steel"):
+    elif cube["uvmode"] == "disc" and mat not in ("rubber", "steel"):  # 胎面 / 齿盘端面用 tile
         w, h = tw * fw / cube["diam"], th * fh / cube["diam"]
         u, v = tu + (tw - w) / 2, tv + (th - h) / 2
     else:
@@ -207,13 +207,13 @@ def static_face_uv(e, face, mirror):
     tu, tv, tw, th = TILES[mat]
     if mat == "skirt" and face == "east":
         if e["rot"]:
-            zf, zt, yf, yt = -8.0, -3.0, 3.0, 8.0
+            zf, zt, yf, yt = -8.0, -3.0, 4.0, 8.0
             if mirror:
                 zf, zt = 3.0, 8.0
         else:
             zf, zt, yf, yt = lo[2], hi[2], lo[1], hi[1]
         ua = lambda z: tu + ((-z if mirror else z) + 9.0) * G.DENS
-        va = lambda y: tv + (16.0 - y) * G.DENS
+        va = lambda y: tv + (G.FENDER_Y - y) * G.DENS
         return ua(zt), va(yt), ua(zf), va(yf)
     if mat == "plate_in" and face == "west":
         ua = lambda z: tu + (z + 8.0) * G.DENS
@@ -332,9 +332,6 @@ def validate(models, img, items, blocks):
     for name, (u, v, w, h) in TILES.items():
         if name not in T.DECALS and alpha.crop((u, v, u + w, v + h)).getextrema()[0] < 255:
             errs.append(f"texture region {name} not opaque")
-    u, v, w, h = TILES["clear"]
-    if alpha.crop((u, v, u + w, v + h)).getextrema()[1] != 0:
-        errs.append("clear region not transparent")
     stats = {}
     for kind, mdl in models.items():
         names = [b["name"] for b in mdl.bones]
@@ -439,7 +436,7 @@ def outputs():
     report = {"errors": errs, "models": stats, "texture": {"size": list(img.size), "sha256": hashlib.sha256(png).hexdigest(),
               "transparent_regions": sorted(T.DECALS)},
               "checks": ["正体积", f"UV 在 {G.TEX}×{G.TEX} 内", "六面都有 UV", "只绕 X 转；物品模型用到的块只用 0/±22.5/±45",
-                         "Java 坐标 −16..32", "骨骼齐全且父子有效", "贴花 / clear 以外全不透明"],
+                         "Java 坐标 −16..32", "骨骼齐全且父子有效", "贴图全不透明"],
               "replays": sorted(replays)}
     put_json("validation.json", report)
     return files, errs

@@ -18,8 +18,8 @@ import math
 
 PX = 16.0
 HUB_Y = 2.0        # 静载负重轮心高（方块底上 2 px）
-TEX = 512          # 贴图边长（每模型像素 4 个贴图像素，不走 MC 16 px 像素风）
-DENS = 4.0
+TEX = 64           # 贴图边长（R2：每模型像素 1 个贴图像素，同 MC / 迷彩面包现代战争模组的密度）
+DENS = 1.0
 ZF_DISC = 0.04     # 多边形各块侧面逐块错开
 LINK_PITCH = 4.0
 P0 = 2.0           # 行驶距离 0 时下段履带板中心 z = −6, −2, 2, 6
@@ -319,10 +319,9 @@ class Model:
                            "part": part or bone, "uvmode": uvmode, "diam": diam, "item": item})
 
 
-def polygon(mdl, bone, cy, cz, circ, x0, x1, side_mat, tread_mat, part, item=False):
-    """正 16 边形（外接圆 circ，中心 (·, cy, cz)）：8 块过中心的长方块，第 k 块转 22.5°k（q = 1 的块横放 + ψ）。
-    东西面和沿长边两面用 disc 贴法；两端是胎面。ZF-1：第 k 块两侧各缩 k × ZF_DISC。"""
-    sides = 16
+def polygon(mdl, bone, cy, cz, circ, x0, x1, side_mat, tread_mat, part, item=False, sides=8):
+    """正多边形（外接圆 circ，中心 (·, cy, cz)）：sides/2 块过中心的长方块，第 k 块转 180°k/(sides/2)（q = 1 的块横放 + ψ）。
+    东西面和沿长边两面用 disc 贴法；两端是胎面。ZF-1：第 k 块两侧各缩 k × ZF_DISC。R2 默认 8 边形（粗块风格）。"""
     ins = circ * math.cos(math.pi / sides)
     e = 2 * ins * math.tan(math.pi / sides)
     cx = (x0 + x1) / 2.0
@@ -341,14 +340,21 @@ def polygon(mdl, bone, cy, cz, circ, x0, x1, side_mat, tread_mat, part, item=Fal
                 part=part, uvmode="disc", diam=2 * circ, item=item)
 
 
-def dual_wheel(mdl, bone, kind, cy, cz, circ, side_mat, hub_mat, part, item=False):
+def hub_cap(mdl, bone, x0, cy, cz, h, mat, cx, item=False):
+    """八角轮毂盖：方块 + 转 45° 的方块（后一块薄 0.05，外表面不共面），凸出外片 0.75 px。"""
+    mdl.box(bone, [x0, cy - h, cz - h], [x0 + 0.75, cy + h, cz + h], mats(mat), part="hub", item=item)
+    mdl.box(bone, [x0, cy - h, cz - h], [x0 + 0.7, cy + h, cz + h], mats(mat), rot=(45.0, 0, 0), pivot=[cx, cy, cz],
+            part="hub", item=item)
+
+
+def dual_wheel(mdl, bone, kind, cy, cz, circ, rim_mat, hub_mat, part, item=False):
+    """双轮（R2 叠层风格）：两片黑胶 8 边形 + 外片外侧凸 0.3 px 的沙色轮盘 8 边形（外接圆 0.74）+ 八角轮毂盖 + 轮轴。纯色面，不画同心圈。"""
     k = KINDS[kind]
     (a0, a1), (b0, b1) = discs(kind)
-    polygon(mdl, bone, cy, cz, circ, a0, a1, side_mat, "rubber", part, item)
-    polygon(mdl, bone, cy, cz, circ, b0, b1, side_mat, "rubber", part, item)
-    h = 0.62 * circ
-    mdl.box(bone, [b1 + 0.02, cy - h, cz - h], [b1 + 0.27, cy + h, cz + h], mats("clear", east=hub_mat),
-            part="hub", uvmode="decal", item=item)
+    polygon(mdl, bone, cy, cz, circ, a0, a1, "rubber_flat", "rubber", part, item)
+    polygon(mdl, bone, cy, cz, circ, b0, b1, "rubber_flat", "rubber", part, item)
+    polygon(mdl, bone, cy, cz, 0.74 * circ, b1 - 0.1, b1 + 0.3, rim_mat, rim_mat, "rim", item)
+    hub_cap(mdl, bone, b1 + 0.2, cy, cz, 0.3 * circ, hub_mat, x_c(kind), item)
     mdl.box(bone, [k["plate"] - 1.0, cy - AXLE_R, cz - AXLE_R], [x_c(kind), cy + AXLE_R, cz + AXLE_R], mats("axle"),
             part="axle", item=item)
 
@@ -368,25 +374,23 @@ def build(kind):
         m.bone(f"link{i}", "root", [cx, ry, rz])
 
     # 负重轮：双片 16 边形（外接圆 = 负重轮半径），胶圈 + 碟形轮毂画在侧面圆图上，外片外侧贴轮毂螺栓贴花
-    dual_wheel(m, "road", kind, HUB_Y, 0.0, road_r(kind), "road_" + s, "hub_road_" + s, "road", item=True)
+    dual_wheel(m, "road", kind, HUB_Y, 0.0, road_r(kind), "rim_road", "hub", "road", item=True)
     # 诱导轮：外接圆比履带内表面小 0.05，抬高
-    dual_wheel(m, "idler", kind, idler_y(kind), -REST_Z, k["idler_rho"] - b / 2 - 0.05, "idler_" + s, "hub_idler_" + s, "idler")
+    dual_wheel(m, "idler", kind, idler_y(kind), -REST_Z, k["idler_rho"] - b / 2 - 0.05, "rim_idler", "hub_dark", "idler")
     # 主动轮：双片齿盘（根圆 16 边形 + 每片 teeth 个齿，齿尖不碰履带板）+ 轮毂贴花
     rho = sprocket_rho(kind)
     tip = rho - b / 2 - 0.05
     root = tip - k["tooth"]
     sy = sprocket_y(kind)
     (a0, a1), (b0_, b1_) = discs(kind)
-    polygon(m, "sprocket", sy, REST_Z, root, a0, a1, "spr_" + s, "steel", "sprocket")
-    polygon(m, "sprocket", sy, REST_Z, root, b0_, b1_, "spr_" + s, "steel", "sprocket")
+    polygon(m, "sprocket", sy, REST_Z, root, a0, a1, "spr_root", "steel", "sprocket")
+    polygon(m, "sprocket", sy, REST_Z, root, b0_, b1_, "spr_root", "steel", "sprocket")
     tw = 2.0 * rho * math.sin(math.pi / k["teeth"]) * 0.45
     for x0d, x1d in ((a0, a1), (b0_, b1_)):
         for t in range(k["teeth"]):
             m.box("sprocket", [x0d + 0.3, sy + root - 0.3, REST_Z - tw / 2], [x1d - 0.3, sy + tip, REST_Z + tw / 2],
                   mats("tooth"), rot=(360.0 * t / k["teeth"], 0, 0), pivot=[cx, sy, REST_Z], part="tooth")
-    h = 0.85 * root
-    m.box("sprocket", [b1_ + 0.02, sy - h, REST_Z - h], [b1_ + 0.27, sy + h, REST_Z + h], mats("clear", east="hub_spr_" + s),
-          part="hub", uvmode="decal")
+    hub_cap(m, "sprocket", b1_ - 0.1, sy, REST_Z, 0.55 * root, "hub_dark", cx)
     m.box("sprocket", [k["plate"] - 1.0, sy - AXLE_R, REST_Z - AXLE_R], [cx, sy + AXLE_R, REST_Z + AXLE_R], mats("axle"),
           part="axle")
     # 履带板：板（外表面胶垫）+ 两侧端连接器（跨到下一块）+ 内侧导向齿；本地朝向 = 下段（外表面朝 −y）
@@ -423,22 +427,29 @@ def statics(kind, variant, mirror=False):
     # 安装板：内侧面画轴孔（Create 传动杆从这里进来）
     el([-8, 0, -8], [p, 16, 8], {"west": "plate_in", "east": "plate_out", "up": "tan_top", "down": "tan_dark",
                                   "north": "tan_edge", "south": "tan_edge"}, "casing")
+    # 挡泥板兼侧裙顶边：从安装板一直盖到方块外侧（比侧裙面凸 0.5 px，叠层感）
     fz0 = -9.0 if variant in ("front", "single") else -8.0
-    el([p, FENDER_Y, fz0], [sx0, 16, 8], {"up": "fender", "down": "tan_dark", "north": "tan_edge", "south": "tan_edge"}, "casing")
-    sk = {"east": "skirt", "west": "tan_dark", "up": "tan_top", "down": "tan_edge", "north": "tan_edge", "south": "tan_edge"}
+    el([p, FENDER_Y, fz0], [sx1, 16, 8], {"up": "fender", "east": "rail", "down": "tan_dark", "north": "tan_edge", "south": "tan_edge"},
+       "casing")
+    pan = {"east": "skirt", "west": "tan_dark", "down": "tan_edge", "north": "tan_edge", "south": "tan_edge"}
+    lip = {"east": "lip", "west": "tan_dark", "up": "tan_top", "down": "tan_dark", "north": "tan_edge", "south": "tan_edge"}
+    px1 = sx1 - 0.5   # 侧裙面
     if variant == "mid":
-        el([sx0, sy0, -8], [sx1, 16, 8], dict(sk), "skirt")
+        el([sx0, sy0 + 1, -8], [px1, FENDER_Y, 8], dict(pan), "skirt")
+        el([sx0, sy0, -8], [sx1 - 0.25, sy0 + 1, 8], dict(lip), "skirt")
     elif variant == "rear":
-        el([sx0, sy0, -8], [sx1, 16, -8.0 + TOP_HIDE], dict(sk), "skirt")
+        el([sx0, sy0 + 1, -8], [px1, FENDER_Y, -8.0 + TOP_HIDE], dict(pan), "skirt")
+        el([sx0, sy0, -8], [sx1 - 0.25, sy0 + 1, -8.0 + TOP_HIDE], dict(lip), "skirt")
     else:
-        el([sx0, 8, -9], [sx1, 16, 8.0 if variant == "front" else -6.0], dict(sk), "skirt")
+        el([sx0, 8, -9], [px1, FENDER_Y, 8.0 if variant == "front" else -6.0], dict(pan), "skirt")
         if variant == "front":
-            el([sx0, sy0, -3], [sx1, 8, 8], {f: v for f, v in sk.items() if f != "up"}, "skirt")
-            # 前下角斜切：45° 斜板（斜边 (z −3, y 3) — (z −8, y 8)），比侧裙薄 0.05 不与外表面共面
+            el([sx0, sy0 + 1, -3], [px1, 8, 8], {f: v for f, v in pan.items()}, "skirt")
+            el([sx0, sy0, -3], [sx1 - 0.25, sy0 + 1, 8], dict(lip), "skirt")
+            # 前下角斜切：45° 斜板（斜边 (z −3, y 3) — (z −8, y 8)），比侧裙面薄 0.05 不与它共面
             h = 5.0 * math.sqrt(2.0)
             mz, my = -5.5, 5.5
-            el([sx0 + 0.05, my, mz - h / 2], [sx1 - 0.05, my + h / 2, mz + h / 2],
-               {"east": "skirt", "west": "tan_dark", "down": "tan_edge"}, "skirt", rot=45.0, origin=[(sx0 + sx1) / 2, my, mz])
+            el([sx0 + 0.05, my, mz - h / 2], [px1 - 0.05, my + h / 2, mz + h / 2],
+               {"east": "skirt", "west": "tan_dark", "down": "lip"}, "skirt", rot=45.0, origin=[(sx0 + px1) / 2, my, mz])
     if mirror:
         swap = {"north": "south", "south": "north"}
         for e in els:
