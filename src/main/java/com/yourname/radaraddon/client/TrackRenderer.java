@@ -20,10 +20,10 @@ import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
 /**
- * TR-1 履带渲染：静态内侧安装板是方块模型（Create 安山机壳 / 齿轮箱贴图）；这里画
- * ① Create 原版半截轴（方块中心 → 内侧面，同汽车轮胎）；
- * ② GeckoLib 活动件，骨骼由 {@link TrackPose} 驱动：{@code susp}（整套随减震上下）→ {@code road}（负重轮，中间格）/
- * {@code endw}（端轮 + 包过去的履带，端格）、{@code link_b0..3} / {@code link_t0..3}（上下履带板，按整排行驶距离移动，端格外半边藏起来）。
+ * TR-1 履带渲染（R1 仿 M1 艾布拉姆斯）：安装板 / 侧裙 / 挡泥板是方块模型（按格种类与左右的变体）；这里画
+ * ① Create 原版半截轴（内侧面 → 安装板里，沿轴向缩放）；
+ * ② GeckoLib 活动件，骨骼由 {@link TrackPose} 驱动：{@code road}（双负重轮，中间格）、{@code idler}（诱导轮，车头格）、
+ * {@code sprocket}（主动轮，车尾格 / 单独一格）、{@code link0..}（履带板池，按本格履带路径摆放）。
  * 模型按右侧履带做（外侧 +X）；左侧绕 Y 转 180°（{@link #getFacing}）。骨骼名见 {@code art/track/README.md}。
  */
 public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
@@ -44,22 +44,17 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			@Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender,
 			float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
 		BlockState s = be.getBlockState();
-		boolean right = be.rightSide();
 		boolean front = s.hasProperty(TrackBlock.FRONT) && s.getValue(TrackBlock.FRONT);
 		boolean back = s.hasProperty(TrackBlock.BACK) && s.getValue(TrackBlock.BACK);
-		// 模型 −Z / +Z 那一端是不是履带的外端（右侧：−Z = 车头；左侧模型转了 180°）
-		boolean extNeg = right ? !front : !back, extPos = right ? !back : !front;
-		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), be.renderDistance(partialTick), right);
-		posY(model, "susp", p.suspPosY);
-		rotX(model, "road", p.roadRotX);
-		rotX(model, "endw", p.endRotX);
-		hide(model, "road", extNeg || extPos);
-		hide(model, "endw", !(extNeg || extPos));
-		posZ(model, "endw", TrackPose.endZ(be.kind(), extNeg, extPos));
-		for (int i = 0; i < 4; i++) {
-			double zb = TrackPose.linkZ(i, p.linkBottomZ), zt = TrackPose.linkZ(i, p.linkTopZ);
-			link(model, "link_b" + i, zb, !TrackPose.linkVisible(be.kind(), i, zb, extNeg, extPos));
-			link(model, "link_t" + i, zt, !TrackPose.linkVisible(be.kind(), i, zt, extNeg, extPos));
+		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), be.renderDistance(partialTick), be.rightSide(), front, back);
+		bone(model, "road", p.roadPosY, 0.0, p.roadRotX, p.type != TrackPose.MID);
+		bone(model, "idler", 0.0, TrackPose.REST_Z, p.idlerRotX, p.type != TrackPose.FRONT_END);
+		bone(model, "sprocket", p.sprocketPosY, -TrackPose.REST_Z, p.sprocketRotX,
+				p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
+		int pool = TrackPose.linkPool(be.kind());
+		for (int i = 0; i < pool; i++) {
+			boolean shown = i < p.links;
+			bone(model, "link" + i, shown ? p.linkPosY[i] : 0.0, shown ? p.linkPosZ[i] : 0.0, shown ? p.linkRotX[i] : 0.0, !shown);
 		}
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
 				packedLight, packedOverlay, red, green, blue, alpha);
@@ -89,36 +84,15 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		poseStack.popPose();
 	}
 
-	private static void rotX(BakedGeoModel model, String name, double rad) {
-		model.getBone(name).ifPresent(bone -> {
-			bone.setRotX((float) rad);
-			bone.markRotationAsChanged();
-		});
-	}
-
-	private static void posY(BakedGeoModel model, String name, double px) {
-		model.getBone(name).ifPresent(bone -> {
-			bone.setPosY((float) px);
-			bone.markPositionAsChanged();
-		});
-	}
-
-	private static void posZ(BakedGeoModel model, String name, double px) {
-		model.getBone(name).ifPresent(bone -> {
-			bone.setPosZ((float) px);
-			bone.markPositionAsChanged();
-		});
-	}
-
-	private static void hide(BakedGeoModel model, String name, boolean hidden) {
-		model.getBone(name).ifPresent(bone -> bone.setHidden(hidden));
-	}
-
-	private static void link(BakedGeoModel model, String name, double posZ, boolean hidden) {
-		model.getBone(name).ifPresent(bone -> {
-			bone.setPosZ((float) posZ);
-			bone.markPositionAsChanged();
-			bone.setHidden(hidden);
+	/** posY / posZ（px，GeckoLib posZ 不取反）+ rotX（模型空间右手）+ 显隐。 */
+	private static void bone(BakedGeoModel model, String name, double posY, double posZ, double rotX, boolean hidden) {
+		model.getBone(name).ifPresent(b -> {
+			b.setPosY((float) posY);
+			b.setPosZ((float) posZ);
+			b.markPositionAsChanged();
+			b.setRotX((float) rotX);
+			b.markRotationAsChanged();
+			b.setHidden(hidden);
 		});
 	}
 

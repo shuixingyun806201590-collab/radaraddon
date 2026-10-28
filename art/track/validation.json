@@ -2,30 +2,40 @@
  "errors": [],
  "models": {
   "light": {
-   "cubes": 24,
-   "bones": 12
+   "cubes": 118,
+   "bones": 15,
+   "item_cubes": 34
   },
   "heavy": {
-   "cubes": 24,
-   "bones": 12
+   "cubes": 138,
+   "bones": 18,
+   "item_cubes": 34
   }
  },
  "texture": {
   "size": [
-   64,
-   64
+   512,
+   512
   ],
-  "opaque": true,
-  "sha256": "f269a52deeea1e698d3f67c94102679458efc0fffc45d2dd3a54e16df06d7606"
+  "sha256": "f0633bedb7364604454d64a3a06f34229cccf008c343633bca95517b232f6bbb",
+  "transparent_regions": [
+   "clear",
+   "hub_idler_h",
+   "hub_idler_l",
+   "hub_road_h",
+   "hub_road_l",
+   "hub_spr_h",
+   "hub_spr_l"
+  ]
  },
  "checks": [
   "正体积",
-  "UV 在 64×64 内",
+  "UV 在 512×512 内",
   "六面都有 UV",
-  "立方体旋转合法（单轴 X，0/±22.5/±45）",
+  "只绕 X 转；物品模型用到的块只用 0/±22.5/±45",
   "Java 坐标 −16..32",
   "骨骼齐全且父子有效",
-  "贴图全不透明"
+  "贴花 / clear 以外全不透明"
  ],
  "replays": [
   "diffturn_track_h",

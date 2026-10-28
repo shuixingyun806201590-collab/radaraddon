@@ -1,12 +1,13 @@
-"""TR-1 履带动画常识检查：穿模 / 关节脱开 / 贴图闪烁。纯 Python，读 geometry.py 的同一份几何与姿态公式。
+"""TR-1 履带动画常识检查（R1）：穿模 / 关节脱开 / 履带板接缝 / 贴图闪烁。纯 Python，读 geometry.py 的同一份几何与姿态公式。
 
-- 穿模：减震压缩全程（满伸长 → 0.75 行程限位）× 行驶距离 0..8 px（履带板相位 2 个周期、负重轮 8 边形 / 端轮 16 边形各过 1 个对称周期）
-  × 四种格（中间格、−Z 端格、+Z 端格、单独一格）× 左右两侧，安装板 + 显示中的活动件变成有向包围盒（OBB）两两做分离轴测试：
-  不同骨骼的两块穿入 > TOL 且不在 geometry.ALLOWED 里 → 记一条。
-- 相邻格：端格 + 紧挨着的中间格（各自压缩独立）放在一起查跨格的件（规则同上，履带板滑进端轮允许）；
-  两格中间格（同相）查 8 块履带板等距（缝 = 节距 − 板长）、每块中心在本格内（回绕）。
-- 脱开：轮轴—安装板每帧都得接着；端格显示的履带板都接着端轮。
-- 闪烁：静载 / 压到底 / 伸到底三种姿态 × 四种格，用 tools/ai/zfight_lib.find 查共面重叠的外露面（安装板只查它画出来的面）。
+- 穿模：四种格（中间 / 车头诱导轮 / 车尾主动轮 / 单独）× 左右 × 减震 5 档（满伸长 → 0.75 行程）× 行驶距离 0..8 px（履带板相位两个周期），
+  静态方块模型（安装板 / 侧裙 / 挡泥板，按格种类与左右的变体）+ 显示中的活动件变成有向包围盒，两两做分离轴测试：
+  不同骨骼的两块穿入 > TOL 且不在 geometry.ALLOWED 里 → 记一条（履带板之间、履带板与轮子、齿与履带板都不许）。
+- 相邻格：端格 + 紧挨着的中间格。压缩相同（平地）时跨格的件同样规则；压缩不同（各格独立减震，下段在格界有台阶）时
+  不查履带板之间，其余跨格的件允许 TOL_STEP。
+- 接缝：中间格 + 中间格（同相）下段 8 块等距；中间格 / 端格之间，下段格界两侧最近两块的间距 = 节距。
+- 脱开：轮轴都插在安装板里；端格履带板沿路径首尾相接（相邻两块中心距 = 节距）。
+- 闪烁：静载 / 压到底 / 伸到底 × 四种格，用 tools/ai/zfight_lib.find 查共面重叠的外露面（静态元素只查它画出来的面）。
 用法：python art/track/animcheck.py [--verbose]；tools/ai/test_track_assets.py 会调用。
 """
 import math
@@ -19,13 +20,13 @@ import geometry as G  # noqa: E402
 sys.path.insert(0, str(HERE.parents[1] / "tools/ai"))
 from zfight_lib import find, FACE_NAME  # noqa: E402
 
-TOL = 0.05     # px：允许的数值贴合误差
-TOUCH = 0.05   # px：小于这个间隙算"接着"
-CELLS = (("mid", False, False), ("endNeg", True, False), ("endPos", False, True), ("single", True, True))
+TOL = 0.05
+TOL_STEP = 0.25   # px：相邻两格压缩不同（台阶处）时跨格的件允许的贴合误差
+TOUCH = 0.05
+CELLS = ((True, True), (False, True), (True, False), (False, False))  # (front, back) → 中间 / 车头格 / 车尾格 / 单独
 
 
 def sat_depth(a, b):
-    """分离轴：最小穿入深度（负数 = 分开距离的近似下界）。"""
     _, ca, aa, ha = a
     _, cb, ab, hb = b
     d = [cb[j] - ca[j] for j in range(3)]
@@ -46,139 +47,144 @@ def sat_depth(a, b):
 
 
 def comps(kind):
-    k = G.KINDS[kind]
-    top = 0.75 * k["travel"]
+    top = 0.75 * G.KINDS[kind]["travel"]
     return [top * ci / 4 for ci in range(5)]
 
 
-def visible(mdl, cubes, p):
-    return [G.bone_visible(c["bone"], p) for c in cubes]
+def cell_cubes(mdl, kind, front, back, right):
+    v = G.variant_of(G.cell_type(front, back))
+    return G.static_boxes(kind, v, not right) + mdl.cubes
 
 
-def pair_scan(ob, parts, bones, vis, worst, name, touch=None, skip_same_bone=True):
-    rad = [math.sqrt(sum(h * h for h in o[3])) for o in ob]
-    for i in range(len(ob)):
-        if not vis[i]:
-            continue
-        for j in range(i + 1, len(ob)):
-            if not vis[j] or (skip_same_bone and bones[i] == bones[j]):
+def visible_obbs(mdl, cubes, p, shift=(0.0, 0.0, 0.0)):
+    ob = G.obbs(cubes, G.bone_frames(mdl, p), shift)
+    return [(o, c) for o, c in zip(ob, cubes) if G.bone_visible(c["bone"], p)]
+
+
+def scan(items, worst, name, touch=None, cross=None, skip=None, tol=TOL):
+    """items：[(obb, cube, 标签)]；cross = 只查标签不同的对（相邻格）；skip(cube, cube) → 这对不查。"""
+    rad = [math.sqrt(sum(h * h for h in o[3])) for o, _, _ in items]
+    for i in range(len(items)):
+        oi, ci, ti = items[i]
+        for j in range(i + 1, len(items)):
+            oj, cj, tj = items[j]
+            if cross is not None and ti == tj:
                 continue
-            if math.dist(ob[i][1], ob[j][1]) > rad[i] + rad[j] + TOUCH:
+            if skip is not None and skip(ci, cj):
                 continue
-            dep = sat_depth(ob[i], ob[j])
-            key = frozenset((parts[i], parts[j]))
+            if cross is None and ci["bone"] == cj["bone"] and ci["bone"] != "root":
+                continue
+            if cross is None and ci["bone"] == "root" and cj["bone"] == "root":
+                continue
+            if math.dist(oi[1], oj[1]) > rad[i] + rad[j] + TOUCH:
+                continue
+            dep = sat_depth(oi, oj)
+            key = frozenset((ci["part"], cj["part"]))
             if touch is not None:
-                touch[(i, j)] = dep
-            if dep > TOL and key not in G.ALLOWED:
-                w = (parts[i], parts[j])
+                touch.setdefault((i, ci["part"]), []).append((cj["part"], dep))
+                touch.setdefault((j, cj["part"]), []).append((ci["part"], dep))
+            if dep > tol and key not in G.ALLOWED:
+                w = ((cross + " ") if cross else "") + " × ".join(sorted((ci["part"], cj["part"])))
                 if dep > worst.get(w, (0, ""))[0]:
                     worst[w] = (dep, name)
 
 
+def link_centres(kind, p):
+    """显示中的履带板中心（模型坐标 y, z），按池序号。"""
+    out = []
+    for i in range(G.link_pool(kind)):
+        v = p[f"link{i}"]
+        if v[3]:
+            ry, rz = G.link_rest(kind, i)
+            out.append((ry + v[0], rz + v[1]))
+    return out
+
+
 def check(kind, verbose=False):
     mdl = G.build(kind)
-    cubes = G.all_cubes(mdl)
-    parts = [c["part"] for c in cubes]
-    bones = [c["bone"] for c in cubes]
-    problems = []
-    worst = {}
-    dists = [0.5 * i / 16 for i in range(17)]  # 0..8 px
+    problems, worst = [], {}
+    dists = [0.5 * i / 16 for i in range(17)]
     for right in (True, False):
-        for cell, en, ep in CELLS:
+        for front, back in CELLS:
+            cubes = cell_cubes(mdl, kind, front, back, right)
+            cname = G.variant_of(G.cell_type(front, back))
             for comp in comps(kind):
                 for d in dists:
-                    name = f"{'R' if right else 'L'} {cell} comp={comp:.3f} d={d * 16:.1f}px"
-                    p = G.pose(kind, comp, d, right, en, ep)
-                    ob = G.obbs(cubes, G.bone_frames(mdl, p))
-                    vis = visible(mdl, cubes, p)
+                    name = f"{'R' if right else 'L'} {cname} comp={comp:.3f} d={d * 16:.1f}px"
+                    p = G.pose(kind, comp, d, right, front, back)
+                    items = [(o, c, "a") for o, c in visible_obbs(mdl, cubes, p)]
                     touch = {}
-                    pair_scan(ob, parts, bones, vis, worst, name, touch)
-                    # 脱开：每根显示中的轮轴都插在安装板里；端格上下两段里最靠端轮的那块履带板接着端轮
-                    for i, c in enumerate(cubes):
-                        if not vis[i] or c["part"] != "axle":
-                            continue
-                        best = max((touch.get((min(i, j), max(i, j)), -1e9) for j in range(len(cubes))
-                                    if vis[j] and parts[j] == "casing"), default=-1e9)
-                        if best < -TOUCH:
-                            problems.append(f"{kind} [{name}]: axle#{i}–casing 脱开 {-best:.2f} px")
-                    if p["show_end"]:
-                        for run in ("link_b", "link_t"):
-                            shown = [i for i, c in enumerate(cubes) if vis[i] and c["bone"].startswith(run)]
-                            if not shown:
-                                continue
-                            ze = p["end_z"]
-                            near = min(shown, key=lambda i: abs(ob[i][1][2] - ze))
-                            best = max((touch.get((min(near, j), max(near, j)), -1e9) for j in range(len(cubes))
-                                        if vis[j] and parts[j] == "endw"), default=-1e9)
-                            if best < -TOUCH:
-                                problems.append(f"{kind} [{name}]: {run} 最靠端轮的一块没接上端轮（差 {-best:.2f} px）")
-    # 相邻格：端格 + 紧挨着的中间格（−Z 外端的端格，中间格在 +16；+Z 外端的，在 −16）；各自压缩独立
-    for right, en, ep, sh in ((r, e, not e, 16.0 if e else -16.0) for r in (True, False) for e in (True, False)):
-        for ca in comps(kind):
-            for cb in comps(kind):
-                for d in dists[::2]:
-                    pa = G.pose(kind, ca, d, right, en, ep)
-                    pb = G.pose(kind, cb, d, right)
-                    oa = G.obbs(cubes, G.bone_frames(mdl, pa))
-                    obb = G.obbs(cubes, G.bone_frames(mdl, pb), (0.0, 0.0, sh))
-                    va, vb = visible(mdl, cubes, pa), visible(mdl, cubes, pb)
-                    ob = oa + obb
-                    n = len(cubes)
-                    vis = va + vb
-                    pp = parts + parts
-                    bb = [f"a:{b}" for b in bones] + [f"b:{b}" for b in bones]
-                    name = f"{'R' if right else 'L'} {'endNeg' if en else 'endPos'}+mid compA={ca:.3f} compB={cb:.3f} d={d * 16:.1f}px"
-                    # 只查跨格的对
-                    rad = [math.sqrt(sum(h * h for h in o[3])) for o in ob]
-                    for i in range(n):
-                        if not vis[i] or pp[i] == "casing":
-                            continue
-                        for j in range(n, 2 * n):
-                            if not vis[j] or pp[j] == "casing" or math.dist(ob[i][1], ob[j][1]) > rad[i] + rad[j] + TOUCH:
-                                continue
-                            dep = sat_depth(ob[i], ob[j])
-                            if dep > TOL and frozenset((pp[i], pp[j])) not in G.ALLOWED:
-                                w = ("相邻格 " + pp[i], pp[j])
-                                if dep > worst.get(w, (0, ""))[0]:
-                                    worst[w] = (dep, name)
-    # 两格中间格同相：两格共 8 块履带板沿 z 排开，相邻两块的缝都 = 节距 − 板长（回绕后不重叠、不留大缝）
+                    scan(items, worst, name, touch)
+                    for (i, part), lst in touch.items():
+                        if part == "axle" and max((dep for q, dep in lst if q == "casing"), default=-1e9) < -TOUCH:
+                            problems.append(f"{kind} [{name}]: 轮轴没插进安装板")
+                    # 端格 / 单独：沿路径相邻两块中心距 = 节距（首尾相接，不重叠不留大缝）
+                    cs = link_centres(kind, p)
+                    if G.cell_type(front, back) != G.MID:
+                        gaps = [math.dist(cs[i], cs[i + 1]) for i in range(len(cs) - 1)]
+                        if any(g > G.LINK_PITCH + 1e-6 or g < 0.8 * G.LINK_PITCH for g in gaps):
+                            problems.append(f"{kind} [{name}]: 端格履带板间距 {[round(g, 2) for g in gaps]}")
+    # 相邻格：端格 + 紧挨着的中间格，各自压缩独立；以及两格之间下段接缝
+    for right in (True, False):
+        for front, back in ((False, True), (True, False)):
+            # 右侧：车头格在 −Z（中间格在 +16），车尾格在 +Z（中间格在 −16）；左侧反过来
+            sh = (16.0 if not front else -16.0) * (1 if right else -1)
+            ce = cell_cubes(mdl, kind, front, back, right)
+            cm = cell_cubes(mdl, kind, True, True, right)
+            for ca in comps(kind):
+                for cb in comps(kind):
+                    for d in dists[::2]:
+                        name = f"{'R' if right else 'L'} {'front' if not front else 'rear'}+mid compE={ca:.3f} compM={cb:.3f} d={d * 16:.1f}px"
+                        pe = G.pose(kind, ca, d, right, front, back)
+                        pm = G.pose(kind, cb, d, right, True, True)
+                        items = [(o, c, "e") for o, c in visible_obbs(mdl, ce, pe)]
+                        items += [(o, c, "m") for o, c in visible_obbs(mdl, cm, pm, (0.0, 0.0, sh))]
+                        if abs(ca - cb) < 1e-12:
+                            scan(items, worst, name, cross="相邻格")
+                            # 下段格界：端格离 B 最近那块沿斜段到 B 的距离 + 中间格离格界最近那块到格界的距离 = 节距
+                            u = G.susp_px(kind, ca)
+                            bz = 8.0 * (1 if not front else -1) * (1 if right else -1)
+                            by = G.y_b0(kind) + u
+                            e_c = link_centres(kind, pe)
+                            m_c = [(y, z + sh) for y, z in link_centres(kind, pm) if abs(y - by) < 1e-9]
+                            de = min(math.dist(c, (by, bz)) for c in e_c)
+                            dm = min(abs(z - bz) for y, z in m_c)
+                            if abs(de + dm - G.LINK_PITCH) > 1e-6:
+                                problems.append(f"{kind} [{name}]: 下段格界两侧最近两块沿履带距离 {de:.3f} + {dm:.3f} ≠ {G.LINK_PITCH}")
+                        else:
+                            # 压缩不同：两格下段高度不同（各格独立减震），履带板之间跨格允许错开，只查轮子 / 静态件
+                            belt = {"link", "conn", "horn"}
+                            scan(items, worst, name, cross="相邻格", tol=TOL_STEP,
+                                 skip=lambda a, b: a["part"] in belt and b["part"] in belt)
+    # 两格中间格：下段 8 块等距
     for d in dists:
         p = G.pose(kind, G.static_comp(kind), d, True)
-        for run in ("link_b", "link_t"):
-            spans = []
-            for cell in (0.0, 16.0):
-                for i in range(G.LINKS):
-                    z0, z1 = G.link_z(i)
-                    a = G.world_point(mdl, f"{run}{i}", (0.0, 0.0, z0), p)[2] + cell
-                    spans.append((a, a + (z1 - z0)))
-            spans.sort()
-            gaps = [spans[k + 1][0] - spans[k][1] for k in range(len(spans) - 1)]
-            if any(abs(g - (G.LINK_PITCH - G.LINK_LEN)) > 1e-9 for g in gaps):
-                problems.append(f"{kind} d={d * 16:.1f}px: {run} 两格履带板间隙 {[round(g, 3) for g in gaps]} 不全是 {G.LINK_PITCH - G.LINK_LEN}")
-            if any(abs((a + b) / 2) > 8.0 + 1e-9 and abs((a + b) / 2 - 16.0) > 8.0 + 1e-9 for a, b in spans):
-                problems.append(f"{kind} d={d * 16:.1f}px: {run} 有履带板中心不在本格内")
-    for (a, b), (dep, name) in sorted(worst.items()):
-        problems.append(f"{kind}: {a} × {b} 穿入 {dep:.2f} px（最深在 {name}）")
-    # 贴图闪烁：静载、压到底、伸到底 × 四种格
-    face_ids = ("east", "west", "up", "down", "south", "north")  # zfight_lib 面序号：x+ x− y+ y− z+ z−
-    casing_faces = {i: set(c["faces"]) for i, c in enumerate(cubes) if c["part"] == "casing"}
-    sc = G.static_comp(kind)
-    for pname, comp in (("static", sc), ("bump", 0.75 * G.KINDS[kind]["travel"]), ("droop", 0.0)):
-        for cell, en, ep in CELLS:
-            p = G.pose(kind, comp, 0.019, True, en, ep)
-            vis = visible(mdl, cubes, p)
-            idx = [i for i in range(len(cubes)) if vis[i]]
-            ob_all = G.obbs(cubes, G.bone_frames(mdl, p))
-            ob = [ob_all[i] for i in idx]
+        zs = sorted([z for y, z in link_centres(kind, p) if abs(y - G.y_b0(kind)) < 1e-9] +
+                    [z + 16 for y, z in link_centres(kind, p) if abs(y - G.y_b0(kind)) < 1e-9])
+        gaps = [zs[i + 1] - zs[i] for i in range(len(zs) - 1)]
+        if len(zs) != 8 or any(abs(g - G.LINK_PITCH) > 1e-9 for g in gaps):
+            problems.append(f"{kind} d={d * 16:.1f}px: 两格下段履带板 {len(zs)} 块，间距 {[round(g, 3) for g in gaps]}")
+    for w, (dep, name) in sorted(worst.items()):
+        problems.append(f"{kind}: {w} 穿入 {dep:.2f} px（最深在 {name}）")
+    # 贴图闪烁
+    face_ids = ("east", "west", "up", "down", "south", "north")
+    for pname, comp in (("static", G.static_comp(kind)), ("bump", 0.75 * G.KINDS[kind]["travel"]), ("droop", 0.0)):
+        for right in (True, False):
+            for front, back in CELLS:
+                cubes = cell_cubes(mdl, kind, front, back, right)
+                p = G.pose(kind, comp, 0.019, right, front, back)
+                vis = [(o, c) for o, c in visible_obbs(mdl, cubes, p)]
+                ob = [(k,) + tuple(o[1:]) for k, (o, c) in enumerate(vis)]
 
-            def rendered(k, fi):
-                i = idx[k]
-                return i not in casing_faces or face_ids[fi] in casing_faces[i]
+                def rendered(k, fi, vis=vis):
+                    c = vis[k][1]
+                    if c["bone"] == "root":
+                        return face_ids[fi] in c["faces"]
+                    return c["mats"][face_ids[fi]] != "clear"
 
-            for area, a, fa, b, fb, ctr in find([(k,) + tuple(o[1:]) for k, o in enumerate(ob)], rendered=rendered):
-                i, j = idx[a], idx[b]
-                problems.append(f"{kind} [{pname} {cell}]: ZFIGHT {parts[i]}#{i} {FACE_NAME[fa]} × {parts[j]}#{j} {FACE_NAME[fb]} "
-                                f"{area:.2f} px² @ {ctr}")
+                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered):
+                    problems.append(f"{kind} [{pname} {'R' if right else 'L'} {G.variant_of(G.cell_type(front, back))}]: ZFIGHT "
+                                    f"{vis[a][1]['part']} {FACE_NAME[fa]} × {vis[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
     if verbose:
         for w, (dep, name) in sorted(worst.items()):
             print(f"  {kind}: {w} {dep:.3f} @ {name}")

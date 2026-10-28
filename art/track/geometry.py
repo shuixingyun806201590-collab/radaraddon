@@ -1,92 +1,53 @@
-"""TR-1 履带原创几何（轻型 / 重型），MC 模型空间、像素单位。
+"""TR-1 履带原创几何（轻型 / 重型，R1 仿 M1 艾布拉姆斯），模型空间、像素单位。
 
-坐标：原点 = 方块底面中心，y 向上，车头 = −Z，外侧 = +X（按右侧履带做；左侧由渲染器绕 Y 转 180°）；16 px = 1 格。
-- 模块式：一格 = 一个负重轮；同朝向同侧排成一排就连成一条履带。中间格画负重轮 + 上下各 4 块履带板；端格不画负重轮，
-  画端轮（主动轮 / 诱导轮），端轮外圈就是包过去的履带（侧面圆图外圈画成履带、多边形的端面贴履带板），外半边的履带板藏起来。
-- 静态内侧安装板（方块模型，区块渲染）：Create 齿轮箱同款外形（上下 2 px 安山机壳板 + 内缩 0.95 px 的芯），内侧面
-  `create:block/gearbox` 轴孔；Create 原版半截轴从内侧面画到板里 1 px（渲染器沿轴向缩放，不伸出板外碰负重轮）。
+坐标：原点 = 方块底面中心，y 向上，车头 = −Z，外侧 = +X（按右侧履带做；左侧由渲染器绕 Y 转 180°，姿态里 z 取反）；16 px = 1 格。
+- 模块式：一格一个接地点；同朝向同侧排成一排连成一条履带。格的种类（按车头方向，与左右无关）：
+  中间格 = 双负重轮 + 下段 / 上段履带板；**车头那一格 = 抬高的诱导轮**，**车尾那一格 = 抬高的带齿主动轮**（艾布拉姆斯后驱），
+  两端的履带从下段斜着包上去；单独一格 = 主动轮外包一整圈履带。
+- 静态方块模型（区块渲染）：内侧安装板（内侧面画传动轴孔）+ 外侧装甲侧裙 + 顶上挡泥板；侧裙盖住上段履带和负重轮上半，
+  车头格的侧裙前下角斜切、车尾格的侧裙只留前面一截（露出主动轮）。
 - 活动件（GeckoLib，骨骼名是代码契约，见 client.TrackRenderer / vehicle.wheel.TrackPose）：
-  susp（整套随减震上下）→ road（负重轮 8 边形 + 轮毂 + 轮轴，按地速 / 负重轮半径滚转）、endw（端轮 16 边形 + 轮毂 + 轮轴，
-  按地速 / 主动轮半径滚转，端格才显示，posZ = 端轮外移）、link_b0..3 / link_t0..3（下 / 上履带板，整段移 ±(行驶距离 mod 4 px)，每块中心回绕到本格内）。
+  road（双负重轮 + 轮毂贴花 + 轮轴，posY = 减震，按地速滚转）、idler（诱导轮，静止位在 z −16，posZ +16 放到本格）、
+  sprocket（主动轮 + 齿，静止位在 z +16，posZ −16；单独一格还要 posY）、link0..N−1（履带板池：每块按本格的履带路径放到
+  弧长位置，posY / posZ 相对静止位 + rotX = 切线角）。
+- 履带路径（右侧坐标，前进时履带沿路径方向走）：中间格下段 +z、上段 −z；车头格从上段入口绕诱导轮前沿下到斜段、出口在下段格界；
+  车尾格从下段格界入口斜上主动轮、绕后沿上去、上段出口。下段相位在每个格界连续（各格同一个 p），上段格界藏在侧裙后面。
 - 物理尺寸来自 WheelKind.TRACK_*（接地半径、主动轮半径、行程、下沉比例、挂点）与 CarTireMount，测试核对。
 """
 import math
 
 PX = 16.0
 HUB_Y = 2.0        # 静载负重轮心高（方块底上 2 px）
-# ZF-1：同一平面上朝向相同、互相重叠又露在外面的面会闪
+TEX = 512          # 贴图边长（每模型像素 4 个贴图像素，不走 MC 16 px 像素风）
+DENS = 4.0
 ZF_DISC = 0.04     # 多边形各块侧面逐块错开
-END_IN = 0.06      # 端轮两侧比履带板缩进（履带板滑进端轮时侧面不共面）
-END_ZF = 0.1       # 端轮内切圆比履带外表面小（顶 / 底平边不与履带板外表面共面）
-LINK_PITCH, LINK_LEN, LINKS = 4.0, 3.0, 4
-CORE_IN = 0.95     # 安装板芯内缩（同 Create 齿轮箱）
+LINK_PITCH = 4.0
+P0 = 2.0           # 行驶距离 0 时下段履带板中心 z = −6, −2, 2, 6
+SHOE_HALF = 1.6    # 履带板半长（节距 4，缝 0.8）
+CONN = (1.25, 2.75, 0.5)   # 端连接器：z 范围（跨到下一块）、伸出履带边 px
 AXLE_R = 1.0
-ROAD_IN = 1.0      # 负重轮两侧比履带缩进
-HUB_T, HUB_K = 0.75, 0.2   # 外侧方形轮毂：凸出 HUB_T px，半边长 = HUB_K × 半径
+GAP = 0.75         # 双轮中间缝半宽（导向齿走这里）
+HORN_HALF = 0.6
+SKIRT = (6.0, 8.0, 3.0)    # 侧裙 x 范围、下沿 y
+FENDER_Y = 15.0
+REST_Z = 16.0      # 诱导轮 / 主动轮静止位离本格中心
+TOP_HIDE = 4.0     # 端格上段离格界这么近的履带板不画（侧裙盖住）
 
-# 与 vehicle/wheel/WheelKind.java（TRACK_*）、TrackPose 一致（tools/ai/test_track_assets.py 核对）
-#   radius：接地半径（负重轮 + 履带板）；drive_radius：主动轮半径（= 端轮外圈 = 履带外表面）；belt：履带板厚 px；
-#   x0 / x1：履带宽度 px（中线 = anchorSide × 16）；plate：安装板外侧面 x；end_offset：端格端轮中心外移 px
 KINDS = {
-    "light": {"id": "track_l", "block": "track_light", "radius": 7.0 / 16, "drive_radius": 8.5 / 16, "travel": 0.30, "sag": 0.35,
-              "lat_grip": 0.6, "belt": 2.0, "x0": 0.0, "x1": 8.0, "plate": -1.0, "end_offset": 0.0,
-              "road": "road_l", "end": "end_l", "item_scale": 0.8},
-    "heavy": {"id": "track_h", "block": "track_heavy", "radius": 10.0 / 16, "drive_radius": 12.0 / 16, "travel": 0.40, "sag": 0.35,
-              "lat_grip": 0.6, "belt": 3.0, "x0": -2.0, "x1": 8.0, "plate": -3.0, "end_offset": 4.0,
-              "road": "road_h", "end": "end_h", "item_scale": 0.62},
+    "light": {"id": "track_l", "block": "track_light", "radius": 7.0 / 16, "travel": 0.30, "sag": 0.35, "lat_grip": 0.6,
+              "belt": 2.0, "x0": -3.0, "x1": 5.0, "plate": -4.0, "top_y": 11.0, "idler_rho": 6.0, "teeth": 10,
+              "horn": 1.5, "tooth": 1.4, "item_scale": 0.9},
+    "heavy": {"id": "track_h", "block": "track_heavy", "radius": 10.0 / 16, "travel": 0.40, "sag": 0.35, "lat_grip": 0.6,
+              "belt": 3.0, "x0": -5.0, "x1": 5.0, "plate": -6.0, "top_y": 12.7, "idler_rho": 8.5, "teeth": 14,
+              "horn": 2.0, "tooth": 1.8, "item_scale": 0.66},
 }
-
-# 贴图 64×64：材质 → (u, v, w, h) 贴图像素区域。侧面圆图按轮径画（端轮 24 / 17，负重轮 14 / 10 px），其余材质从区域中间截取
-TEX = 64
-TILES = {
-    "end_h": (0, 0, 24, 24), "end_l": (24, 0, 17, 17), "road_h": (41, 0, 14, 14), "road_l": (41, 14, 10, 10),
-    "wrap": (0, 24, 16, 16), "grouser": (16, 24, 16, 16), "link_in": (32, 24, 16, 16), "link_side": (48, 24, 16, 16),
-    "rtread": (0, 40, 16, 16), "hub": (16, 40, 16, 16), "axle": (32, 40, 16, 16),
-}
+MID, FRONT_END, REAR_END, SINGLE = 0, 1, 2, 3
 FACES = ("north", "south", "east", "west", "up", "down")
-
-
-def mats(all=None, **kw):
-    m = {f: all for f in FACES}
-    for k, v in kw.items():
-        if k == "sides":
-            for f in ("north", "south", "east", "west"):
-                m[f] = v
-        elif k == "ends":
-            for f in ("up", "down"):
-                m[f] = v
-        elif k == "x":
-            m["east"] = m["west"] = v
-        elif k == "z":
-            m["north"] = m["south"] = v
-        else:
-            m[k] = v
-    return m
-
-
-class Model:
-    def __init__(self, kind):
-        self.kind = kind
-        self.bones = []  # dict(name, parent, pivot)
-        self.cubes = []  # dict(bone, min, size, mats, rot=(rx,ry,rz) deg, pivot, part)
-
-    def bone(self, name, parent, pivot):
-        self.bones.append({"name": name, "parent": parent, "pivot": [float(v) for v in pivot]})
-
-    def box(self, bone, lo, hi, m, rot=None, pivot=None, part=None, uvmode="tile", diam=None, tread=("rtread", "wrap")):
-        """uvmode "disc"：除 tread 材质外的面按整张圆图铺（圆图直径 = diam px），其余同 tile（从材质区域中间截取）。"""
-        size = [hi[i] - lo[i] for i in range(3)]
-        assert all(s > 0 for s in size), (bone, lo, hi)
-        self.cubes.append({"bone": bone, "min": [float(v) for v in lo], "size": [float(s) for s in size],
-                           "mats": m, "rot": list(rot) if rot else [0.0, 0.0, 0.0],
-                           "pivot": [float(v) for v in pivot] if pivot else [(lo[i] + hi[i]) / 2 for i in range(3)],
-                           "part": part or bone, "uvmode": uvmode, "diam": diam, "tread": tread})
 
 
 # ---------------- 尺寸 ----------------
 
 def r_px(kind):
-    """接地半径 px（负重轮 + 履带板）。"""
     return KINDS[kind]["radius"] * PX
 
 
@@ -95,13 +56,8 @@ def belt(kind):
 
 
 def road_r(kind):
-    """负重轮半径 px（= TrackPose.roadRadius × 16）：8 边形外接圆，转到哪个角度都不压进下履带板。"""
+    """负重轮半径 px（16 边形外接圆，转到哪都不压进履带板）。"""
     return r_px(kind) - belt(kind)
-
-
-def end_r(kind):
-    """端轮外圈半径 px = 主动轮半径（履带外表面）。"""
-    return KINDS[kind]["drive_radius"] * PX
 
 
 def x_c(kind):
@@ -114,7 +70,6 @@ def anchor_side(kind):
 
 
 def anchor_y(kind):
-    """挂点高（格）：静载负重轮心在方块底上 HUB_Y px → HUB_Y/16 + 行程 × (1 − 下沉比例)。"""
     k = KINDS[kind]
     return HUB_Y / PX + k["travel"] * (1.0 - k["sag"])
 
@@ -124,194 +79,390 @@ def static_comp(kind):
     return k["sag"] * k["travel"]
 
 
-def end_y(kind):
-    """端轮中心高：端轮外圈底 = 履带底（静载 = 物理接地点）。"""
-    return HUB_Y - r_px(kind) + end_r(kind)
+def y_b0(kind):
+    """下段履带中心线（静载）。"""
+    return HUB_Y - r_px(kind) + belt(kind) / 2.0
 
 
-def bottom_run(kind):
-    y0 = HUB_Y - r_px(kind)
-    return y0, y0 + belt(kind)
+def sprocket_rho(kind):
+    """主动轮节圆（履带中心线）半径 px：齿数 × 节距 / 2π（一圈正好整数块履带板）。= WheelKind.driveRadius × 16。"""
+    return KINDS[kind]["teeth"] * LINK_PITCH / (2.0 * math.pi)
 
 
-def top_run(kind):
-    y1 = end_y(kind) + end_r(kind)
-    return y1 - belt(kind), y1
+def drive_radius(kind):
+    return sprocket_rho(kind) / PX
 
 
-def link_z(i):
-    """第 i 块履带板静止时的 z 范围。"""
-    z0 = -8.0 + LINK_PITCH * i
-    return z0, z0 + LINK_LEN
+def idler_y(kind):
+    k = KINDS[kind]
+    return k["top_y"] - k["idler_rho"]
 
 
-def link_offset(i, shift):
-    """第 i 块的 posZ（TrackPose.linkZ 同式）：整段移动 shift 后中心按格长 16 px 回绕到本格 [−8, 8)。"""
-    rest = -8.0 + LINK_PITCH * i + LINK_LEN / 2.0
-    z = math.fmod(rest + shift + 8.0, 16.0)
-    if z < 0:
-        z += 16.0
-    return z - 8.0 - rest
+def sprocket_y(kind):
+    return KINDS[kind]["top_y"] - sprocket_rho(kind)
 
 
-# ---------------- 几何 ----------------
+def discs(kind):
+    """双轮两片的 x 范围（内片、外片），中间留导向齿的缝。"""
+    k = KINDS[kind]
+    c = x_c(kind)
+    return (k["x0"] + 0.5, c - GAP), (c + GAP, k["x1"] - 0.5)
 
-def polygon(mdl, bone, cy, inscribed, x0, x1, sides, side_mat, tread_mat, part, base_in=0.0):
-    """正多边形轮（内切圆 = inscribed，中心 (·, cy, 0)）：sides / 2 块过中心的长方块（长 2·内切、宽 = 边长），
-    第 k 块转 φ = 180°k / (sides/2) = 90°q + ψ（ψ ∈ 0 / ±22.5 / ±45，合法转角），q = 1 的块横放。
-    侧面和沿长边的两面用 disc 贴法（按外径铺圆图）；两端是 tread_mat。ZF-1：第 k 块两侧各缩 base_in + k × ZF_DISC。"""
-    n = sides // 2
-    e = 2 * inscribed * math.tan(math.pi / sides)
+
+def susp_max(kind):
+    """减震画面上限 px：0.75 行程，且负重轮顶不碰上段履带（重型压到最底那 0.4 px 画面不再上移）。"""
+    k = KINDS[kind]
+    return min((0.75 * k["travel"] - static_comp(kind)) * PX, k["top_y"] - belt(kind) / 2.0 - road_r(kind) - HUB_Y - 0.05)
+
+
+def susp_px(kind, compression):
+    sc = static_comp(kind)
+    return max(-sc * PX, min(susp_max(kind), (compression - sc) * PX))
+
+
+# ---------------- 履带路径与姿态（vehicle/wheel/TrackPose.java 同式） ----------------
+
+def cell_type(front, back):
+    """front / back：前 / 后一格是同一条履带（方块状态 front / back）。"""
+    if front and back:
+        return MID
+    if back:
+        return FRONT_END
+    if front:
+        return REAR_END
+    return SINGLE
+
+
+def _arc_point(cy, rho, th):
+    """(y, z, 切线 ty, tz)：圆心 (cy, z 0)，角 th 从 +z 量向 +y，沿角增大方向走。"""
+    return cy + rho * math.sin(th), rho * math.cos(th), math.cos(th), -math.sin(th)
+
+
+def _end_path(kind, ctype, u):
+    """端格路径：车头（诱导轮）上段入口 (y_t, 8) → −z 到轮顶 → 绕前沿（角 90° 增到 θT）→ 直线到下段出口 B (y_b, 8)；
+    车尾（主动轮）下段入口 B (y_b, −8) → 直线到切点 → 绕后沿（角 θT 增到 90°）→ −z 到上段出口 (y_t, −8)。"""
+    k = KINDS[kind]
+    front = ctype == FRONT_END
+    rho = k["idler_rho"] if front else sprocket_rho(kind)
+    cy = idler_y(kind) if front else sprocket_y(kind)
+    by, bz = y_b0(kind) + u, (8.0 if front else -8.0)
+    dz, dy = bz, by - cy
+    dist = math.sqrt(dz * dz + dy * dy)
+    beta = math.atan2(dy, dz)
+    gam = math.acos(rho / dist)
+    tan_len = math.sqrt(dist * dist - rho * rho)
+    if front:
+        th = beta - gam
+        while th < math.pi / 2:
+            th += 2.0 * math.pi
+        return {"front": True, "yt": k["top_y"], "cy": cy, "rho": rho, "th0": math.pi / 2, "th1": th, "by": by, "bz": bz,
+                "l": (8.0, rho * (th - math.pi / 2), tan_len)}
+    th = beta + gam
+    while th > math.pi / 2:
+        th -= 2.0 * math.pi
+    return {"front": False, "yt": k["top_y"], "cy": cy, "rho": rho, "th0": th, "th1": math.pi / 2, "by": by, "bz": bz,
+            "l": (tan_len, rho * (math.pi / 2 - th), 8.0)}
+
+
+def _path_point(path, s):
+    """路径弧长 s 处的 (y, z, ty, tz)。"""
+    l1, l2, l3 = path["l"]
+    if path["front"]:
+        if s < l1:
+            return path["yt"], 8.0 - s, 0.0, -1.0
+        if s < l1 + l2:
+            return _arc_point(path["cy"], path["rho"], path["th0"] + (s - l1) / path["rho"])
+        y0, z0, _, _ = _arc_point(path["cy"], path["rho"], path["th1"])
+        ty, tz = (path["by"] - y0) / l3, (path["bz"] - z0) / l3
+        f = s - l1 - l2
+        return y0 + ty * f, z0 + tz * f, ty, tz
+    if s < l1:
+        y1, z1, _, _ = _arc_point(path["cy"], path["rho"], path["th0"])
+        ty, tz = (y1 - path["by"]) / l1, (z1 - path["bz"]) / l1
+        return path["by"] + ty * s, path["bz"] + tz * s, ty, tz
+    if s < l1 + l2:
+        return _arc_point(path["cy"], path["rho"], path["th0"] + (s - l1) / path["rho"])
+    return path["yt"], -(s - l1 - l2), 0.0, -1.0
+
+
+def link_angle(ty, tz):
+    """履带板 rotX：本地 +z → 切线、本地 −y（外表面）→ 外法线 (−tz, ty)。"""
+    return math.atan2(-ty, tz)
+
+
+def link_pool(kind):
+    """每格履带板骨骼数（各种格、各档压缩下最多要的块数；test_track_assets 核对够用）。"""
+    return 14 if kind == "heavy" else 11
+
+
+def link_rest(kind, i):
+    """第 i 块静止位 (y, z)：下段一排（0..3 在本格，其余向两边排开）。"""
+    if i < 4:
+        z = -6.0 + 4.0 * i
+    else:
+        j = i - 4
+        z = (10.0 + 4.0 * (j // 2)) * (1 if j % 2 == 0 else -1)
+    return y_b0(kind), z
+
+
+def links(kind, ctype, u, d):
+    """[(y, z, rotX)]（右侧坐标）。d：行驶距离 m（前进为正）；u：减震 px。"""
+    k = KINDS[kind]
+    p = math.fmod(P0 + d * PX, LINK_PITCH)
+    if p < 0:
+        p += LINK_PITCH
+    yb = y_b0(kind) + u
+    out = []
+    if ctype == MID:
+        for i in range(4):
+            out.append((yb, -8.0 + p + LINK_PITCH * i, 0.0))
+        for i in range(4):
+            out.append((k["top_y"], 8.0 - p - LINK_PITCH * i, math.pi))
+        return out
+    if ctype == SINGLE:
+        rho = sprocket_rho(kind)
+        cy = single_centre(kind, u)
+        for m in range(k["teeth"]):
+            y, z, ty, tz = _arc_point(cy, rho, -math.pi / 2 + (p + LINK_PITCH * m) / rho)
+            out.append((y, z, link_angle(ty, tz)))
+        return out
+    path = _end_path(kind, ctype, u)
+    total = sum(path["l"])
+    s = (total - (LINK_PITCH - p)) if ctype == FRONT_END else p
+    step = -LINK_PITCH if ctype == FRONT_END else LINK_PITCH
+    l1, l2, _ = path["l"]
+    while 0.0 < s < total or (ctype != FRONT_END and s == 0.0):
+        y, z, ty, tz = _path_point(path, s)
+        # 上段离格界 4 px 以内的不画：那里是隔壁中间格上段履带板的位置（上段相位各格不连续，接缝藏在侧裙后面）
+        top = s < l1 if ctype == FRONT_END else s >= l1 + l2
+        if not (top and abs(z) >= 8.0 - TOP_HIDE):
+            out.append((y, z, link_angle(ty, tz)))
+        s += step
+    return out
+
+
+def single_centre(kind, u):
+    """单独一格：主动轮外包一圈，圈底贴地（随减震），圈顶不碰挡泥板（压到底时整圈封顶）。"""
+    rho = sprocket_rho(kind)
+    return min(y_b0(kind) + u + rho, FENDER_Y - 0.8 - belt(kind) / 2.0 - rho)
+
+
+def pose(kind, compression, distance, right=True, front=True, back=True):
+    """渲染器同式：各骨骼 (posY, posZ, rotX, 显示)。"""
+    k = KINDS[kind]
+    ctype = cell_type(front, back)
+    u = susp_px(kind, compression)
+    sign = -1.0 if right else 1.0
+    mz = 1.0 if right else -1.0
+    d16 = distance * PX
+    p = {"type": ctype, "u": u,
+         "road": (u, 0.0, sign * d16 / road_r(kind), ctype == MID),
+         "idler": (0.0, REST_Z, sign * d16 / (k["idler_rho"] - belt(kind) / 2.0), ctype == FRONT_END),
+         "sprocket": ((single_centre(kind, u) - sprocket_y(kind)) if ctype == SINGLE else 0.0, -REST_Z,
+                      sign * d16 / sprocket_rho(kind), ctype in (REAR_END, SINGLE))}
+    lk = links(kind, ctype, u, distance)
+    for i in range(link_pool(kind)):
+        ry, rz = link_rest(kind, i)
+        if i < len(lk):
+            y, z, a = lk[i]
+            p[f"link{i}"] = (y - ry, mz * z - rz, mz * a, True)
+        else:
+            p[f"link{i}"] = (0.0, 0.0, 0.0, False)
+    return p
+
+
+def bone_xform(name, p):
+    """(rx, posY, posZ)：GeckoLib 骨骼约定（模型空间右手）。"""
+    v = p.get(name)
+    if isinstance(v, tuple):
+        return v[2], v[0], v[1]
+    return 0.0, 0.0, 0.0
+
+
+def bone_visible(name, p):
+    v = p.get(name)
+    return v[3] if isinstance(v, tuple) else True
+
+
+# ---------------- 模型 ----------------
+
+def mats(all=None, **kw):
+    m = {f: all for f in FACES}
+    for key, v in kw.items():
+        if key == "ends":
+            for f in ("up", "down"):
+                m[f] = v
+        elif key == "z":
+            m["north"] = m["south"] = v
+        else:
+            m[key] = v
+    return m
+
+
+class Model:
+    def __init__(self, kind):
+        self.kind = kind
+        self.bones = []
+        self.cubes = []
+
+    def bone(self, name, parent, pivot):
+        self.bones.append({"name": name, "parent": parent, "pivot": [float(v) for v in pivot]})
+
+    def box(self, bone, lo, hi, m, rot=None, pivot=None, part=None, uvmode="tile", diam=None, item=False):
+        """uvmode：tile（从材质区域中间截取，每 px 4 贴图像素）/ disc（东西面按整张圆图铺，圆图直径 = diam px）/ decal（整张贴满）。
+        item = True：物品模型也画这一块（只能绕 X 转 0 / ±22.5 / ±45）。"""
+        size = [hi[i] - lo[i] for i in range(3)]
+        assert all(s > 0 for s in size), (bone, lo, hi)
+        self.cubes.append({"bone": bone, "min": [float(v) for v in lo], "size": [float(s) for s in size],
+                           "mats": m, "rot": list(rot) if rot else [0.0, 0.0, 0.0],
+                           "pivot": [float(v) for v in pivot] if pivot else [(lo[i] + hi[i]) / 2 for i in range(3)],
+                           "part": part or bone, "uvmode": uvmode, "diam": diam, "item": item})
+
+
+def polygon(mdl, bone, cy, cz, circ, x0, x1, side_mat, tread_mat, part, item=False):
+    """正 16 边形（外接圆 circ，中心 (·, cy, cz)）：8 块过中心的长方块，第 k 块转 22.5°k（q = 1 的块横放 + ψ）。
+    东西面和沿长边两面用 disc 贴法；两端是胎面。ZF-1：第 k 块两侧各缩 k × ZF_DISC。"""
+    sides = 16
+    ins = circ * math.cos(math.pi / sides)
+    e = 2 * ins * math.tan(math.pi / sides)
     cx = (x0 + x1) / 2.0
-    diam = 2 * inscribed / math.cos(math.pi / sides)
-    for k in range(n):
-        phi = 180.0 * k / n
+    for k in range(sides // 2):
+        phi = 180.0 * k / (sides // 2)
         q = int(round(phi / 90.0)) % 2
         psi = phi - 90.0 * round(phi / 90.0)
-        d = base_in + k * ZF_DISC
+        dd = k * ZF_DISC
         if q == 0:
-            lo, hi = [x0 + d, cy - inscribed, -e / 2], [x1 - d, cy + inscribed, e / 2]
+            lo, hi = [x0 + dd, cy - ins, cz - e / 2], [x1 - dd, cy + ins, cz + e / 2]
             m = mats(side_mat, ends=tread_mat)
         else:
-            lo, hi = [x0 + d, cy - e / 2, -inscribed], [x1 - d, cy + e / 2, inscribed]
+            lo, hi = [x0 + dd, cy - e / 2, cz - ins], [x1 - dd, cy + e / 2, cz + ins]
             m = mats(side_mat, z=tread_mat)
-        mdl.box(bone, lo, hi, m, rot=(psi, 0, 0) if psi else None,
-                pivot=[cx, cy, 0.0] if psi else None, part=part, uvmode="disc", diam=diam)
+        mdl.box(bone, lo, hi, m, rot=(psi, 0, 0) if psi else None, pivot=[cx, cy, cz] if psi else None,
+                part=part, uvmode="disc", diam=2 * circ, item=item)
+
+
+def dual_wheel(mdl, bone, kind, cy, cz, circ, side_mat, hub_mat, part, item=False):
+    k = KINDS[kind]
+    (a0, a1), (b0, b1) = discs(kind)
+    polygon(mdl, bone, cy, cz, circ, a0, a1, side_mat, "rubber", part, item)
+    polygon(mdl, bone, cy, cz, circ, b0, b1, side_mat, "rubber", part, item)
+    h = 0.62 * circ
+    mdl.box(bone, [b1 + 0.02, cy - h, cz - h], [b1 + 0.27, cy + h, cz + h], mats("clear", east=hub_mat),
+            part="hub", uvmode="decal", item=item)
+    mdl.box(bone, [k["plate"] - 1.0, cy - AXLE_R, cz - AXLE_R], [x_c(kind), cy + AXLE_R, cz + AXLE_R], mats("axle"),
+            part="axle", item=item)
 
 
 def build(kind):
     k = KINDS[kind]
     m = Model(kind)
-    cx, x0, x1 = x_c(kind), k["x0"], k["x1"]
-    ye = end_y(kind)
+    cx = x_c(kind)
+    b = belt(kind)
+    s = kind[0]
     m.bone("root", None, [0, 0, 0])
-    m.bone("susp", "root", [cx, HUB_Y, 0])
-    m.bone("road", "susp", [cx, HUB_Y, 0])
-    m.bone("endw", "susp", [cx, ye, 0])
-    b0, b1 = bottom_run(kind)
-    t0, t1 = top_run(kind)
-    for i in range(LINKS):
-        z0, z1 = link_z(i)
-        m.bone(f"link_b{i}", "susp", [cx, b0, (z0 + z1) / 2])
-        m.bone(f"link_t{i}", "susp", [cx, t1, (z0 + z1) / 2])
+    m.bone("road", "root", [cx, HUB_Y, 0])
+    m.bone("idler", "root", [cx, idler_y(kind), -REST_Z])
+    m.bone("sprocket", "root", [cx, sprocket_y(kind), REST_Z])
+    for i in range(link_pool(kind)):
+        ry, rz = link_rest(kind, i)
+        m.bone(f"link{i}", "root", [cx, ry, rz])
 
-    # 负重轮：8 边形，外接圆 = 负重轮半径（转到角朝下时正好贴履带板内表面）；外侧方形轮毂；轮轴从安装板伸进轮心
-    rr = road_r(kind)
-    rx0, rx1 = x0 + ROAD_IN, x1 - ROAD_IN
-    polygon(m, "road", HUB_Y, rr * math.cos(math.pi / 8), rx0, rx1, 8, k["road"], "rtread", "road")
-    h = HUB_K * rr
-    m.box("road", [rx1 - 0.5, HUB_Y - h, -h], [rx1 + HUB_T, HUB_Y + h, h], mats("hub"), part="hub")
-    m.box("road", [k["plate"] - 1.0, HUB_Y - AXLE_R, -AXLE_R], [cx, HUB_Y + AXLE_R, AXLE_R], mats("axle"), part="axle")
-    # 端轮：16 边形，外圈 = 履带（侧面圆图外圈画履带、端面贴履带板）；内切圆比履带外表面小 END_ZF，两侧缩 END_IN
-    er = end_r(kind)
-    polygon(m, "endw", ye, er - END_ZF, x0, x1, 16, k["end"], "wrap", "endw", base_in=END_IN)
-    h = HUB_K * er
-    m.box("endw", [x1 - 0.5, ye - h, -h], [x1 + HUB_T, ye + h, h], mats("hub"), part="hub")
-    # 端轮轴插得比负重轮轴深 0.5 px：静止姿态（两者都画）里两根轴的内端面不共面（ZF-1 全仓扫描）
-    m.box("endw", [k["plate"] - 1.5, ye - AXLE_R, -AXLE_R], [cx, ye + AXLE_R, AXLE_R], mats("axle"), part="axle")
-    # 履带板：下面一段外表面朝下，上面一段外表面朝上
-    for i in range(LINKS):
-        z0, z1 = link_z(i)
-        m.box(f"link_b{i}", [x0, b0, z0], [x1, b1, z1], mats("link_side", up="link_in", down="grouser"), part="link")
-        m.box(f"link_t{i}", [x0, t0, z0], [x1, t1, z1], mats("link_side", up="grouser", down="link_in"), part="link")
+    # 负重轮：双片 16 边形（外接圆 = 负重轮半径），胶圈 + 碟形轮毂画在侧面圆图上，外片外侧贴轮毂螺栓贴花
+    dual_wheel(m, "road", kind, HUB_Y, 0.0, road_r(kind), "road_" + s, "hub_road_" + s, "road", item=True)
+    # 诱导轮：外接圆比履带内表面小 0.05，抬高
+    dual_wheel(m, "idler", kind, idler_y(kind), -REST_Z, k["idler_rho"] - b / 2 - 0.05, "idler_" + s, "hub_idler_" + s, "idler")
+    # 主动轮：双片齿盘（根圆 16 边形 + 每片 teeth 个齿，齿尖不碰履带板）+ 轮毂贴花
+    rho = sprocket_rho(kind)
+    tip = rho - b / 2 - 0.05
+    root = tip - k["tooth"]
+    sy = sprocket_y(kind)
+    (a0, a1), (b0_, b1_) = discs(kind)
+    polygon(m, "sprocket", sy, REST_Z, root, a0, a1, "spr_" + s, "steel", "sprocket")
+    polygon(m, "sprocket", sy, REST_Z, root, b0_, b1_, "spr_" + s, "steel", "sprocket")
+    tw = 2.0 * rho * math.sin(math.pi / k["teeth"]) * 0.45
+    for x0d, x1d in ((a0, a1), (b0_, b1_)):
+        for t in range(k["teeth"]):
+            m.box("sprocket", [x0d + 0.3, sy + root - 0.3, REST_Z - tw / 2], [x1d - 0.3, sy + tip, REST_Z + tw / 2],
+                  mats("tooth"), rot=(360.0 * t / k["teeth"], 0, 0), pivot=[cx, sy, REST_Z], part="tooth")
+    h = 0.85 * root
+    m.box("sprocket", [b1_ + 0.02, sy - h, REST_Z - h], [b1_ + 0.27, sy + h, REST_Z + h], mats("clear", east="hub_spr_" + s),
+          part="hub", uvmode="decal")
+    m.box("sprocket", [k["plate"] - 1.0, sy - AXLE_R, REST_Z - AXLE_R], [cx, sy + AXLE_R, REST_Z + AXLE_R], mats("axle"),
+          part="axle")
+    # 履带板：板（外表面胶垫）+ 两侧端连接器（跨到下一块）+ 内侧导向齿；本地朝向 = 下段（外表面朝 −y）
+    c0, c1, co = CONN
+    for i in range(link_pool(kind)):
+        ry, rz = link_rest(kind, i)
+        bone = f"link{i}"
+        item = i < 4
+        m.box(bone, [k["x0"], ry - b / 2, rz - SHOE_HALF], [k["x1"], ry + b / 2, rz + SHOE_HALF],
+              mats("shoe_side", up="shoe_in", down="pad"), part="link", item=item)
+        for xa, xb in ((k["x0"] - co, k["x0"] - 0.02), (k["x1"] + 0.02, k["x1"] + co)):
+            m.box(bone, [xa, ry - b / 2 - 0.25, rz + c0], [xb, ry + b / 2 + 0.25, rz + c1], mats("conn"), part="conn", item=item)
+        m.box(bone, [cx - HORN_HALF, ry + b / 2, rz - 1.0], [cx + HORN_HALF, ry + b / 2 + k["horn"], rz + 1.0], mats("horn"),
+              part="horn", item=item)
     return m
 
 
-# ---------------- 静态安装板（Java 方块模型元素，模型坐标；贴图键：casing / opening） ----------------
+# ---------------- 静态方块模型（安装板 / 侧裙 / 挡泥板；右侧坐标，左侧 z 镜像） ----------------
 
-def plate(kind):
-    """[{"from","to","faces": {面: (贴图键, None=按位置自动)}, "part"}]。Create 齿轮箱外形：上下 2 px 板（全宽）+ 四面内缩 0.95 px 的芯，
-    芯内侧面（−X）是齿轮箱轴孔。只列画出来的面。"""
-    p = KINDS[kind]["plate"]
-    c = "casing"
+BLOCK_VARIANTS = ("mid", "front", "rear", "single")
+
+
+def statics(kind, variant, mirror=False):
+    """[{"from","to","faces": {面: 材质}, "rot": 绕 X 角度, "origin", "part"}]（模型坐标）。"""
+    k = KINDS[kind]
+    p = k["plate"]
+    sx0, sx1, sy0 = SKIRT
     els = []
 
-    def el(lo, hi, faces):
-        els.append({"from": list(lo), "to": list(hi), "faces": faces, "part": "casing"})
+    def el(lo, hi, faces, part, rot=0.0, origin=None):
+        els.append({"from": list(lo), "to": list(hi), "faces": faces, "part": part, "rot": rot,
+                    "origin": origin or [(lo[i] + hi[i]) / 2 for i in range(3)]})
 
-    el([-8, 0, -8], [p, 2, 8], {f: (c, None) for f in FACES})
-    el([-8, 14, -8], [p, 16, 8], {f: (c, None) for f in FACES})
-    el([-8 + CORE_IN, 2, -8 + CORE_IN], [p - CORE_IN, 14, 8 - CORE_IN],
-       {"west": ("opening", None), "east": (c, None), "north": (c, None), "south": (c, None)})
+    # 安装板：内侧面画轴孔（Create 传动杆从这里进来）
+    el([-8, 0, -8], [p, 16, 8], {"west": "plate_in", "east": "plate_out", "up": "tan_top", "down": "tan_dark",
+                                  "north": "tan_edge", "south": "tan_edge"}, "casing")
+    fz0 = -9.0 if variant in ("front", "single") else -8.0
+    el([p, FENDER_Y, fz0], [sx0, 16, 8], {"up": "fender", "down": "tan_dark", "north": "tan_edge", "south": "tan_edge"}, "casing")
+    sk = {"east": "skirt", "west": "tan_dark", "up": "tan_top", "down": "tan_edge", "north": "tan_edge", "south": "tan_edge"}
+    if variant == "mid":
+        el([sx0, sy0, -8], [sx1, 16, 8], dict(sk), "skirt")
+    elif variant == "rear":
+        el([sx0, sy0, -8], [sx1, 16, -8.0 + TOP_HIDE], dict(sk), "skirt")
+    else:
+        el([sx0, 8, -9], [sx1, 16, 8.0 if variant == "front" else -6.0], dict(sk), "skirt")
+        if variant == "front":
+            el([sx0, sy0, -3], [sx1, 8, 8], {f: v for f, v in sk.items() if f != "up"}, "skirt")
+            # 前下角斜切：45° 斜板（斜边 (z −3, y 3) — (z −8, y 8)），比侧裙薄 0.05 不与外表面共面
+            h = 5.0 * math.sqrt(2.0)
+            mz, my = -5.5, 5.5
+            el([sx0 + 0.05, my, mz - h / 2], [sx1 - 0.05, my + h / 2, mz + h / 2],
+               {"east": "skirt", "west": "tan_dark", "down": "tan_edge"}, "skirt", rot=45.0, origin=[(sx0 + sx1) / 2, my, mz])
+    if mirror:
+        swap = {"north": "south", "south": "north"}
+        for e in els:
+            lo, hi = e["from"], e["to"]
+            e["from"], e["to"] = [lo[0], lo[1], -hi[2]], [hi[0], hi[1], -lo[2]]
+            e["faces"] = {swap.get(f, f): v for f, v in e["faces"].items()}
+            e["origin"] = [e["origin"][0], e["origin"][1], -e["origin"][2]]
+            e["rot"] = -e["rot"]
     return els
 
 
-def plate_boxes(kind):
-    """检查用：安装板元素 → 立方体（与 Model.cubes 同格式，骨骼 root、部件 casing）。"""
+def static_boxes(kind, variant, mirror=False):
+    """检查用：方块模型元素 → 立方体（与 Model.cubes 同格式，骨骼 root）。"""
     out = []
-    for e in plate(kind):
+    for e in statics(kind, variant, mirror):
         lo, hi = e["from"], e["to"]
         out.append({"bone": "root", "min": [float(v) for v in lo], "size": [float(hi[i] - lo[i]) for i in range(3)],
-                    "mats": None, "rot": [0.0, 0.0, 0.0], "pivot": [0.0, 0.0, 0.0], "part": "casing",
-                    "faces": set(e["faces"])})
+                    "mats": None, "rot": [e["rot"], 0.0, 0.0], "pivot": [float(v) for v in e["origin"]],
+                    "part": e["part"], "faces": set(e["faces"])})
     return out
 
 
-# ---------------- 姿态（vehicle/wheel/TrackPose.java 同式） ----------------
-
-def susp_px(kind, compression):
-    k = KINDS[kind]
-    sc = static_comp(kind)
-    off = (compression - sc) * PX
-    return max(-sc * PX, min((0.75 * k["travel"] - sc) * PX, off))
-
-
-def end_z(kind, ext_neg, ext_pos):
-    if ext_neg == ext_pos:
-        return 0.0
-    off = KINDS[kind]["end_offset"]
-    return -off if ext_neg else off
-
-
-def link_visible(kind, i, pos_z, ext_neg, ext_pos):
-    zc = -8.0 + LINK_PITCH * i + LINK_LEN / 2.0 + pos_z
-    ze = end_z(kind, ext_neg, ext_pos)
-    return not (ext_neg and zc < ze) and not (ext_pos and zc > ze)
-
-
-def pose(kind, compression, distance, right=True, ext_neg=False, ext_pos=False):
-    """distance：行驶距离 m（前进为正）。ext_neg / ext_pos：模型 −Z / +Z 端是履带外端（渲染器按 front / back 与左右算）。"""
-    k = KINDS[kind]
-    sign = -1.0 if right else 1.0
-    shift = math.fmod(distance * PX, LINK_PITCH)
-    if shift < 0:
-        shift += LINK_PITCH
-    bottom = shift if right else -shift
-    end = ext_neg or ext_pos
-    zb = [link_offset(i, bottom) for i in range(LINKS)]
-    zt = [link_offset(i, -bottom) for i in range(LINKS)]
-    return {"susp": susp_px(kind, compression), "road": sign * distance / (road_r(kind) / PX),
-            "endw": sign * distance / k["drive_radius"], "shift_b": bottom, "shift_t": -bottom, "link_b": zb, "link_t": zt,
-            "end_z": end_z(kind, ext_neg, ext_pos), "show_road": not end, "show_end": end,
-            "show_b": [link_visible(kind, i, zb[i], ext_neg, ext_pos) for i in range(LINKS)],
-            "show_t": [link_visible(kind, i, zt[i], ext_neg, ext_pos) for i in range(LINKS)]}
-
-
-def bone_xform(name, p):
-    """(rx, posY, posZ)：GeckoLib 骨骼约定（模型空间右手）。"""
-    if name == "susp":
-        return 0.0, p["susp"], 0.0
-    if name == "road":
-        return p["road"], 0.0, 0.0
-    if name == "endw":
-        return p["endw"], 0.0, p["end_z"]
-    if name.startswith("link_b"):
-        return 0.0, 0.0, p["link_b"][int(name[-1])]
-    if name.startswith("link_t"):
-        return 0.0, 0.0, p["link_t"][int(name[-1])]
-    return 0.0, 0.0, 0.0
-
-
-def bone_visible(name, p):
-    if name == "road":
-        return p["show_road"]
-    if name == "endw":
-        return p["show_end"]
-    if name.startswith("link_b"):
-        return p["show_b"][int(name[-1])]
-    if name.startswith("link_t"):
-        return p["show_t"][int(name[-1])]
-    return True
+def variant_of(ctype):
+    return {MID: "mid", FRONT_END: "front", REAR_END: "rear", SINGLE: "single"}[ctype]
 
 
 # ---------------- 正向运动学（animcheck / 测试 / 网页同式） ----------------
@@ -340,7 +491,6 @@ def mv(a, v):
 
 
 def bone_frames(mdl, p):
-    """每根骨骼：模型空间 → 姿态后空间 的仿射 (R, t)，x' = R x + t（GeckoLib：父 × 平移 × 绕铰点旋转）。"""
     bones = {b["name"]: b for b in mdl.bones}
     out = {}
 
@@ -371,7 +521,6 @@ def world_point(mdl, bone, point, p):
 
 
 def obbs(cubes, frames, shift=(0.0, 0.0, 0.0)):
-    """[(序号, 中心, 三轴单位向量, 半长)]：cubes 里每块按所属骨骼的姿态变换（再整体平移 shift，查相邻格用）。"""
     res = []
     for i, c in enumerate(cubes):
         R, t = frames[c["bone"]]
@@ -390,10 +539,5 @@ def obbs(cubes, frames, shift=(0.0, 0.0, 0.0)):
     return res
 
 
-def all_cubes(mdl):
-    """安装板 + 活动件（检查用，安装板在前）。"""
-    return plate_boxes(mdl.kind) + mdl.cubes
-
-
-# 允许相交（真实机构里套在一起的）：轮轴插进安装板、履带板滑进端轮（端轮外圈就是包过去的履带）。其余只许贴合（穿入 ≤ TOL）。
-ALLOWED = {frozenset(("axle", "casing")), frozenset(("link", "endw"))}
+# 允许相交：轮轴插进安装板
+ALLOWED = {frozenset(("axle", "casing"))}

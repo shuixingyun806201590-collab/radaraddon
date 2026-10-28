@@ -1,41 +1,39 @@
-# 履带（TR-1）美术资产
+# 履带（TR-1，R1 仿 M1 艾布拉姆斯）美术资产
 
-轻型 / 重型两种**模块式**履带：一格 = 一个带减震的负重轮，同朝向、同侧排成一排就连成一条履带，原创几何与像素贴图。
-任务卡：`docs/ai/tasks/2026-10-28-tracks.md`。方块内侧是一块 **Create 齿轮箱外形的安装板**（上下机壳板 + 内缩 0.95 px 的芯，
-内侧面 `create:block/gearbox` 轴孔）；内侧面接 Create 传动杆，渲染器画 Create 原版半截轴（`AllPartialModels.SHAFT_HALF`，沿轴向缩到板里 1 px）。
+轻型 / 重型两种**模块式**履带：一格一个接地点，同朝向、同侧排成一排就连成一条履带。原创几何与贴图（512×512，每模型像素 4 个贴图像素，
+不走 MC 16 px 像素风——用户 10-28：「学艾布拉姆斯，不要求明显的 MC 特征」）。任务卡：`docs/ai/tasks/2026-10-28-tracks.md`。
+
+## 外形
+- **中间格**：双负重轮（两片 16 边形，中间留导向齿的缝），黑胶圈 + 沙色碟形轮辐（侧面圆图）+ 螺栓圈贴花（随轮转，圆外透明）。
+- **车头格**：抬高的诱导轮（减重孔贴花）；**车尾格**：抬高的带齿主动轮（后驱，两片齿盘 + 螺栓贴花）。两端履带从下段斜着包上去。
+- **单独一格**：主动轮外包一整圈履带。
+- **履带板**：板 + 外表面两块胶垫 + 两侧端连接器（跨到下一块）+ 内侧导向齿；节距 4 px。
+- **静态方块模型**（区块渲染）：内侧安装板（内侧面画传动轴孔，Create 传动杆从这里进）+ 外侧沙色装甲侧裙（上下两排螺栓、横加强筋）+ 挡泥板；
+  侧裙盖住上段履带与负重轮上半；车头格侧裙前下角 45° 斜切，车尾格侧裙只留前 4 px（露出主动轮）。
 
 ## 目录
 | 路径 | 内容 |
 |---|---|
-| `geometry.py` | 唯一几何源（MC 模型空间，像素）+ 姿态公式（与 `vehicle/wheel/TrackPose.java` 同式）+ 正向运动学 |
-| `texture.py` | 64×64 像素贴图（全不透明；端轮 / 负重轮侧面圆图按轮径画，1 模型像素 ≈ 1 贴图像素） |
-| `build.py` | 生成下面所有文件；`--check` 只核对（确定性、与仓库逐字节一致） |
-| `animcheck.py` | 动画常识检查：压缩全程 × 行驶距离 × 四种格（中间 / −Z 端 / +Z 端 / 单独）× 左右、相邻格、履带板等距、三种姿态贴图闪烁 |
-| `assets/radaraddon/geo/track_{light,heavy}.geo.json` | 游戏用 GeckoLib 模型（活动件；同时复制到 `src/main/resources`） |
-| `assets/radaraddon/models/block/track_{light,heavy}_plate.json` | 静态安装板（Java 方块模型，区块渲染；轻 / 重厚度不同） |
-| `assets/radaraddon/models/item/track_*.json` | 物品图标（安装板 + 中间格静载姿态，按尺寸缩放、包围盒居中，只用合法旋转） |
-| `assets/radaraddon/blockstates/track_*.json` | 32 个变体（车头 × 左右 × 前后连接；前后只影响活动件，安装板同一个模型） |
-| `assets/radaraddon/animations/track.animation.json` | 演示动画（游戏里不播放，骨骼由代码驱动） |
-| `blockbench/track_*.bbmodel` | 可编辑 Blockbench 工程（活动件；`roll` / `bounce` 演示） |
-| `preview/index.html` | 自包含 3D 演示（Three.js r128）：一排履带 + 传动杆 + 减震 / 行驶，整车仿真回放（起步刹车、差速转弯、原地转向、上台阶） |
-| `preview/template.html`、`preview/replays.json` | 演示模板与回放（`python tools/ai/test_track_sim.py --dump art/track/preview/replays.json`） |
+| `geometry.py` | 唯一几何源 + 履带路径 / 姿态公式（与 `vehicle/wheel/TrackPose.java` 同式）+ 正向运动学 |
+| `texture.py` | 512×512 贴图（圆形 4× 超采样抗锯齿；贴花 / clear 区域透明，其余全不透明）；区域按固定顺序货架排布 |
+| `build.py` | 生成下面所有文件；`--check` 只核对（确定性、与仓库逐字节一致、不再生成的旧文件也报出来） |
+| `animcheck.py` | 四种格 × 左右 × 压缩 × 履带板相位的穿模、相邻格、下段格界相位、贴图闪烁 |
+| `assets/radaraddon/geo/track_{light,heavy}.geo.json` | GeckoLib 活动件：`road` / `idler` / `sprocket` / `link0..`（轻 11、重 14 块的履带板池） |
+| `assets/radaraddon/models/block/track_*_{mid,front,rear,single}[_m].json` | 静态模型，每种 8 个（`_m` = 左侧用的 z 镜像） |
+| `assets/radaraddon/models/item/track_*.json` | 物品图标（中间格：安装板 + 侧裙 + 负重轮 + 下段 4 块，只用合法旋转） |
+| `assets/radaraddon/blockstates/track_*.json` | 32 个变体：车头 × 左右 × front × back → 8 个静态模型 |
+| `blockbench/track_*.bbmodel`、`assets/radaraddon/animations/track.animation.json` | 可编辑工程 / 演示动画（游戏里骨骼由代码驱动） |
+| `preview/index.html` | 自包含 3D 演示（Three.js r128）：一排履带 + 传动杆，整车仿真回放 |
 
 ## 约定（改模型必须遵守）
-- 16 px = 1 格；原点 = 方块底面中心；车头 = −Z；**外侧 = +X**（按右侧履带做，左侧由渲染器绕 Y 转 180°、方块状态 `y + 180`）。
-- 静载负重轮心 = (x_c, 2, 0)：方块底上 2 px；接地半径 R = 负重轮 + 履带板（轻 5 + 2 / 重 7 + 3 px）→ 履带底在方块下 5 / 8 px（离地 0.31 / 0.5 m）；
-  x_c = 履带宽度中线 = `WheelKind.anchorSide` × 16（轻 4 / 重 3 px）；挂点高 `anchorY = 2/16 + 行程 × (1 − 下沉比例)`。测试核对与物理一致。
-- 端轮（主动轮 / 诱导轮）外圈 = 主动轮半径 `driveRadius`（轻 8.5 / 重 12 px），外圈底 = 履带底、外圈顶 = 上段履带外表面（总高轻 17 / 重 24 px）。
-  端轮侧面圆图最外一圈画成履带、多边形端面贴履带板 → 端轮转起来就是包过去的履带在走。重型端轮比半格大，端格里中心向外移 4 px（`TrackPose.endZ`），
-  不压相邻格的负重轮（端格向外伸出 0.52 格）；单独一格时居中。
-- 骨骼名是代码契约：`susp`（posY = 压缩 − 静载压缩，夹在 −静载 .. 0.75 行程）→ `road`（负重轮 8 边形 + 轮毂 + 轮轴，rotX：右侧 −距离/负重轮半径、
-  左侧 +；中间格显示）、`endw`（端轮 16 边形 + 轮毂 + 轮轴，rotX 按主动轮半径，posZ = 端轮外移；端格显示）、`link_b0..3` / `link_t0..3`
-  （下 / 上各 4 块履带板，节距 4 / 板长 3 px；整段移 ±(距离 × 16 mod 4)，每块中心按格长回绕到本格 [−8, 8)，端轮中心外侧的藏起来）。
-- 整排相位：各格用排尾那一格的行驶距离（`TrackBlockEntity.renderDistance`），相邻格履带板同相、缝 = 1 px；各格减震独立（相邻格压缩不同时履带有台阶）。
-- 负重轮 8 边形外接圆 = 负重轮半径（转到哪都不压进履带板）；端轮 16 边形内切圆 = 主动轮半径 − 0.1 px、两侧缩 0.06 px（履带板滑进端轮时不共面）。
-  多边形各块侧面逐块错开 0.04 px（ZF-1）。animcheck 只允许"履带板滑进端轮""轮轴插进安装板"两种相交。
-- 重型压到 0.75 行程时上段履带高出本格 2.6 px（上面一格是实心方块就藏在里面）。
-- 安装板贴图引用 Create（`create:block/andesite_casing`、`create:block/gearbox`）；活动件用本目录贴图。网页预览里安装板是自绘示意色块，不嵌 Create 原图。
-- 渲染用 `entityCutoutNoCull`；GeckoLib 贴图 `textures/block/track.png` 也被物品模型引用（进方块图集）。
+- 16 px = 1 格；原点 = 方块底面中心；车头 = −Z；**外侧 = +X**（按右侧做，左侧渲染器绕 Y 转 180°，姿态 z 取反，静态模型用 `_m`）。
+- 格的种类看方块状态 `front` / `back`（按车头方向，与左右无关）：两者都有 = 中间格；只有 back = 车头格；只有 front = 车尾格；都没有 = 单独。
+- 静载负重轮心 (x_c, 2, 0)，接地半径 R（轻 7 / 重 10 px），履带底在方块下 5 / 8 px；x_c = `anchorSide` × 16（轻 1 / 重 0）。
+- 主动轮节圆 = 齿数 × 4 / 2π（轻 10 齿 / 重 14 齿）= `driveRadius` × 16：一圈正好整数块履带板，256 RPM 轻 10.7 / 重 14.9 m/s。
+- 履带路径（右侧坐标，前进时履带沿路径走）：中间格下段 +z、上段 −z；车头格上段入口 → 绕诱导轮前沿 → 斜段 → 下段出口；车尾格反之。
+  下段相位 `p = (2 + 行驶距离 px) mod 4` 在每个格界连续；端格上段离格界 4 px 内的板不画（隔壁上段的位置，藏在侧裙 / 挡泥板后）。
+- 减震只动负重轮 + 下段（诱导轮、主动轮、上段固定在车体上）；画面上限 = min(0.75 行程, 负重轮顶不碰上段)。
+- animcheck 只允许"轮轴插进安装板"；相邻格压缩不同（台阶）时履带板跨格允许错开，其余跨格件允许 0.25 px。
 
 ## 重建
 ```
@@ -46,4 +44,4 @@ python tools/ai/test_track_assets.py
 ```
 
 ## 状态
-离线检查通过；Blockbench 实际导入、游戏内朝向 / 左右两侧 / 整排传动 / 履带板走向待验（见任务卡第 6 段）。
+离线检查通过；Blockbench 导入、游戏内朝向 / 左右 / 整排传动 / 履带板走向 / 贴花透明待验（任务卡第 6 段）。
