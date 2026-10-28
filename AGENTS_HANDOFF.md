@@ -35,7 +35,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-28 Claude：[VW-4](docs/ai/tasks/2026-10-28-vw4-wheel-jitter.md)小车蹦;[TR-3](docs/ai/tasks/2026-10-28-tracks-tr3.md)履带穿模/爬坡/液气;[EM-1 R6](docs/ai/tasks/2026-10-27-emals-deck.md)弹射机头下掉,待验
-- 10-28 Claude：[JH-1](docs/ai/tasks/2026-10-28-jh1-ga-aim.md)jh17瞄准+[PERF-2](docs/ai/tasks/2026-10-28-perf2-autosave-rackmap.md)/[3](docs/ai/tasks/2026-10-28-perf3-ai-pilot-tickets.md),待验
+- 10-28 Claude：[PERF-2/3](docs/ai/tasks/2026-10-28-perf3-ai-pilot-tickets.md)+[FF-1](docs/ai/tasks/2026-10-28-ff1-ai-friendly-fire.md)互射,待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
