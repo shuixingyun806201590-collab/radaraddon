@@ -1,5 +1,5 @@
-"""TR-1 履带资源生成：一份几何（geometry.py）→ GeckoLib geo / 动画 / Blockbench 工程 / 安装板方块模型 / 物品模型 /
-贴图 / 方块状态 / 掉落表 / 校验报告 / 3D 演示网页。确定性输出（同输入同字节）。
+"""TR-1 履带资源生成（R1 仿 M1 艾布拉姆斯）：一份几何（geometry.py）→ GeckoLib geo / 动画 / Blockbench 工程 / 静态方块模型
+（安装板 + 侧裙 + 挡泥板，按格种类与左右 8 个变体）/ 物品模型 / 贴图 / 方块状态 / 掉落表 / 校验报告 / 3D 演示网页。确定性输出。
 
 用法（仓库根目录）：
   python art/track/build.py            # 生成 art/track/ 下全部资产 + 演示，并复制游戏资源到 src/main/resources
@@ -20,17 +20,21 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import geometry as G  # noqa: E402
+import texture as T  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/ai"))
 import zfight_lib as ZF  # noqa: E402
-from texture import paint  # noqa: E402
 
 ROOT = HERE.parents[1]
 RES = ROOT / "src/main/resources"
 NS = uuid.UUID("8d1b5f3a-2c64-4e0b-9a77-51c2e8f0d4b6")
-TEXTURES = {"casing": "create:block/andesite_casing", "opening": "create:block/gearbox", "track": "radaraddon:block/track"}
+TEXTURE = "radaraddon:block/track"
 LEGAL_ROT = (0.0, 22.5, -22.5, 45.0, -45.0)
-BONES = ("root", "susp", "road", "endw") + tuple(f"link_b{i}" for i in range(G.LINKS)) + tuple(f"link_t{i}" for i in range(G.LINKS))
-UV_DIV = G.TEX / 16.0  # 贴图像素 → Java 模型 uv（0..16）
+UV = G.TEX / 16.0  # 贴图像素 → Java 模型 uv（0..16）
+TILES = T.TILES
+
+
+def bones_of(kind):
+    return ("root", "road", "idler", "sprocket") + tuple(f"link{i}" for i in range(G.link_pool(kind)))
 
 
 def uid(*parts):
@@ -49,17 +53,27 @@ def face_dims(size, face):
     return size[0], size[2]
 
 
-def face_uv(cube, face):
-    """(u, v, w, h) 贴图像素。disc 块除端面外的面：整张圆图铺满轮径（块过轮心，取圆图上它盖住的那一条）；
-    其余：面多大取多大（1:1），超过材质区域才拉伸；居中取。"""
-    tu, tv, tw, th = G.TILES[cube["mats"][face]]
-    fw, fh = face_dims(cube["size"], face)
-    if cube.get("uvmode") == "disc" and cube["mats"][face] not in cube["tread"]:
-        w, h = tw * fw / cube["diam"], th * fh / cube["diam"]
-    else:
-        w, h = min(fw, tw), min(fh, th)
+def tile_uv(mat, fw, fh):
+    """tile：从材质区域中间截取面大小 × 4 的一块（超出区域就拉伸）。"""
+    tu, tv, tw, th = TILES[mat]
+    w, h = min(fw * G.DENS, tw), min(fh * G.DENS, th)
     w, h = max(w, 0.5), max(h, 0.5)
-    return r4(tu + (tw - w) / 2), r4(tv + (th - h) / 2), r4(w), r4(h)
+    return tu + (tw - w) / 2, tv + (th - h) / 2, w, h
+
+
+def face_uv(cube, face):
+    """(u, v, w, h) 贴图像素。"""
+    mat = cube["mats"][face]
+    tu, tv, tw, th = TILES[mat]
+    fw, fh = face_dims(cube["size"], face)
+    if cube["uvmode"] == "decal" or mat == "clear":
+        u, v, w, h = tu, tv, tw, th
+    elif cube["uvmode"] == "disc" and mat not in ("rubber", "steel"):
+        w, h = tw * fw / cube["diam"], th * fh / cube["diam"]
+        u, v = tu + (tw - w) / 2, tv + (th - h) / 2
+    else:
+        u, v, w, h = tile_uv(mat, fw, fh)
+    return r4(u), r4(v), r4(w), r4(h)
 
 
 # ---------------- GeckoLib geo（Bedrock 1.12.0；x 镜像，同 art/car_tire） ----------------
@@ -88,14 +102,13 @@ def to_geo(mdl, kind):
         bones.append(e)
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": f"geometry.track_{kind}", "texture_width": G.TEX, "texture_height": G.TEX,
-                        "visible_bounds_width": 4, "visible_bounds_height": 3, "visible_bounds_offset": [0, 0.5, 0]},
+                        "visible_bounds_width": 5, "visible_bounds_height": 3, "visible_bounds_offset": [0, 0.5, 0]},
         "bones": bones}]}
 
 
 # ---------------- 演示动画（游戏里不播放，骨骼由代码驱动；供 Blockbench / GeckoLib 预览） ----------------
 
 def baked_animations(kind, geckolib_signs):
-    """{名字: (长度, {骨骼: {rotation/position: {time: [x,y,z]}}})}。geckolib_signs=True 时 x 转角取反（GeckoLib 文件约定）。"""
     k = G.KINDS[kind]
     sx = -1.0 if geckolib_signs else 1.0
     sc = G.static_comp(kind)
@@ -103,26 +116,19 @@ def baked_animations(kind, geckolib_signs):
 
     def bake(length, fn, step=0.1):
         bones = {}
-        n = int(round(length / step))
-        for i in range(n + 1):
+        for i in range(int(round(length / step)) + 1):
             t = round(i * step, 3)
             p = fn(t)
             key = f"{t:.2f}"
-            for name in BONES:
+            for name in bones_of(kind)[1:]:
                 rx, py, pz = G.bone_xform(name, p)
-                if name in ("road", "endw"):
-                    bones.setdefault(name, {}).setdefault("rotation", {})[key] = [r4(sx * math.degrees(rx)), 0.0, 0.0]
-                if name == "susp":
-                    bones.setdefault(name, {}).setdefault("position", {})[key] = [0.0, r4(py), 0.0]
-                if name.startswith("link_"):
-                    bones.setdefault(name, {}).setdefault("position", {})[key] = [0.0, 0.0, r4(pz)]
+                bones.setdefault(name, {}).setdefault("rotation", {})[key] = [r4(sx * math.degrees(rx)), 0.0, 0.0]
+                bones[name].setdefault("position", {})[key] = [0.0, r4(py), r4(pz)]
         return bones
 
-    out = {}
-    # 1 m/s 前进：2 s 走 2 m（履带板每 0.25 m 一个周期，首尾相接）
-    out["roll"] = (2.0, bake(2.0, lambda t: G.pose(kind, sc, 1.0 * t)))
-    out["bounce"] = (2.0, bake(2.0, lambda t: G.pose(kind, sc + (top - sc) * 0.5 * (1 - math.cos(math.pi * t)), 0.0)))
-    return out
+    # 中间格：1 m/s 前进 2 s；减震上下
+    return {"roll": (2.0, bake(2.0, lambda t: G.pose(kind, sc, 1.0 * t))),
+            "bounce": (2.0, bake(2.0, lambda t: G.pose(kind, sc + (top - sc) * 0.5 * (1 - math.cos(math.pi * t)), 0.0)))}
 
 
 def to_animation_json(kind_anims):
@@ -133,7 +139,7 @@ def to_animation_json(kind_anims):
     return {"format_version": "1.8.0", "animations": anims, "geckolib_format_version": 2}
 
 
-# ---------------- Blockbench 工程（GeckoLib 动画方块格式；MC 空间；只含活动件，安装板是方块模型） ----------------
+# ---------------- Blockbench 工程（活动件；静态部分是方块模型） ----------------
 
 def to_bbmodel(mdl, kind, png_b64):
     elements, groups = [], {}
@@ -177,7 +183,7 @@ def to_bbmodel(mdl, kind, png_b64):
     return {
         "meta": {"format_version": "4.5", "model_format": "animated_entity_model", "box_uv": False},
         "name": f"track_{kind}", "model_identifier": f"track_{kind}",
-        "visible_box": [4, 3, 0], "variable_placeholders": "", "variable_placeholder_buttons": [],
+        "visible_box": [5, 3, 0], "variable_placeholders": "", "variable_placeholder_buttons": [],
         "timeline_setups": [], "unhandled_root_fields": {},
         "resolution": {"width": G.TEX, "height": G.TEX},
         "elements": elements, "outliner": outliner,
@@ -192,69 +198,82 @@ def to_bbmodel(mdl, kind, png_b64):
     }
 
 
-# ---------------- Java 方块模型（静态安装板，区块渲染） ----------------
+# ---------------- Java 方块模型（静态安装板 / 侧裙 / 挡泥板，区块渲染） ----------------
 
-def auto_uv(face, frm, to):
-    """原版方块模型没写 uv 时按元素位置算的那套（方块坐标 0..16）；写死成显式 uv，缩放后的物品模型也贴得一样。"""
-    if face == "down":
-        return [frm[0], 16 - to[2], to[0], 16 - frm[2]]
-    if face == "up":
-        return [frm[0], frm[2], to[0], to[2]]
-    if face == "north":
-        return [16 - to[0], 16 - to[1], 16 - frm[0], 16 - frm[1]]
-    if face == "south":
-        return [frm[0], 16 - to[1], to[0], 16 - frm[1]]
-    if face == "west":
-        return [frm[2], 16 - to[1], to[2], 16 - frm[1]]
-    return [16 - to[2], 16 - to[1], 16 - frm[2], 16 - frm[1]]
+def static_face_uv(e, face, mirror):
+    """贴图像素 (u0, v0, u1, v1)：侧裙外侧面按侧裙板（车头前沿 z −9 起）贴、安装板内侧面按方块坐标贴，其余从材质中间截取。"""
+    mat = e["faces"][face]
+    lo, hi = e["from"], e["to"]
+    tu, tv, tw, th = TILES[mat]
+    if mat == "skirt" and face == "east":
+        if e["rot"]:
+            zf, zt, yf, yt = -8.0, -3.0, 3.0, 8.0
+            if mirror:
+                zf, zt = 3.0, 8.0
+        else:
+            zf, zt, yf, yt = lo[2], hi[2], lo[1], hi[1]
+        ua = lambda z: tu + ((-z if mirror else z) + 9.0) * G.DENS
+        va = lambda y: tv + (16.0 - y) * G.DENS
+        return ua(zt), va(yt), ua(zf), va(yf)
+    if mat == "plate_in" and face == "west":
+        ua = lambda z: tu + (z + 8.0) * G.DENS
+        va = lambda y: tv + (16.0 - y) * G.DENS
+        return ua(lo[2]), va(hi[1]), ua(hi[2]), va(lo[1])
+    size = [hi[i] - lo[i] for i in range(3)]
+    fw, fh = face_dims(size, face)
+    u, v, w, h = tile_uv(mat, fw, fh)
+    return u, v, u + w, v + h
 
 
-def plate_java(kind, q=None):
-    """安装板元素（方块坐标；q(v, 轴) 再映射，物品模型用来缩放居中）。"""
+def statics_java(kind, variant, mirror, q=None):
     els = []
-    for e in G.plate(kind):
+    for e in G.statics(kind, variant, mirror):
         frm = [e["from"][j] + (8.0 if j != 1 else 0.0) for j in range(3)]
         to = [e["to"][j] + (8.0 if j != 1 else 0.0) for j in range(3)]
-        faces = {}
-        for f, (tex, uv) in e["faces"].items():
-            faces[f] = {"uv": [r4(v) for v in (uv if uv is not None else auto_uv(f, frm, to))], "texture": "#" + tex}
+        faces = {f: {"uv": [r4(v / UV) for v in static_face_uv(e, f, mirror)], "texture": "#track"} for f in e["faces"]}
+        org = [e["origin"][0] + 8.0, e["origin"][1], e["origin"][2] + 8.0]
         if q is not None:
-            frm, to = [q(frm[j], j) for j in range(3)], [q(to[j], j) for j in range(3)]
-        els.append({"from": [r4(v) for v in frm], "to": [r4(v) for v in to], "faces": faces})
+            frm, to, org = [q(frm[j], j) for j in range(3)], [q(to[j], j) for j in range(3)], [q(org[j], j) for j in range(3)]
+        el = {"from": [r4(v) for v in frm], "to": [r4(v) for v in to], "faces": faces}
+        if e["rot"]:
+            el["rotation"] = {"angle": r4(e["rot"]), "axis": "x", "origin": [r4(v) for v in org]}
+        els.append(el)
     return els
 
 
-def block_model(kind):
+def model_name(kind, variant, mirror):
+    return f"{G.KINDS[kind]['block']}_{variant}" + ("_m" if mirror else "")
+
+
+def block_model(kind, variant, mirror):
     return {
-        "credit": "radaraddon track mount plate (original), generated by art/track/build.py",
+        "credit": "radaraddon track mount / skirt (original), generated by art/track/build.py",
         "parent": "block/block",
-        "textures": {"casing": TEXTURES["casing"], "opening": TEXTURES["opening"], "particle": TEXTURES["casing"]},
-        "elements": plate_java(kind),
+        "textures": {"track": TEXTURE, "particle": TEXTURE},
+        "elements": statics_java(kind, variant, mirror),
     }
 
 
-# ---------------- Java 物品模型（安装板 + 中间格静载姿态：负重轮 + 上下履带板；只用合法旋转；缩放、包围盒居中） ----------------
+# ---------------- Java 物品模型（中间格：安装板 + 侧裙 + 挡泥板 + 负重轮 + 下段 4 块履带板；只用合法旋转） ----------------
 
 def to_item_model(mdl, kind):
     sc = G.KINDS[kind]["item_scale"]
     cubes = []
     for c in mdl.cubes:
-        if c["bone"] == "endw":
+        if not c["item"]:
             continue
         lo = [c["min"][0] + 8, c["min"][1], c["min"][2] + 8]
         hi = [lo[j] + c["size"][j] for j in range(3)]
         cubes.append((c, lo, hi))
-    xs = [v for _, lo, hi in cubes for v in (lo[0], hi[0])] + [0.0, 16.0]
     ys = [v for _, lo, hi in cubes for v in (lo[1], hi[1])] + [0.0, 16.0]
-    zs = [v for _, lo, hi in cubes for v in (lo[2], hi[2])] + [0.0, 16.0]
-    mid = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2)
+    mid = (8.0, (min(ys) + max(ys)) / 2, 8.0)
     q = lambda v, j: r4(8.0 + (v - mid[j]) * sc)
-    elements = plate_java(kind, q)
+    elements = statics_java(kind, "mid", False, q)
     for c, lo, hi in cubes:
         faces = {}
         for f in G.FACES:
             u, v, w, h = face_uv(c, f)
-            faces[f] = {"uv": [r4(u / UV_DIV), r4(v / UV_DIV), r4((u + w) / UV_DIV), r4((v + h) / UV_DIV)], "texture": "#track"}
+            faces[f] = {"uv": [r4(u / UV), r4(v / UV), r4((u + w) / UV), r4((v + h) / UV)], "texture": "#track"}
         e = {"from": [q(lo[j], j) for j in range(3)], "to": [q(hi[j], j) for j in range(3)], "faces": faces}
         if any(c["rot"]):
             e["rotation"] = {"angle": r4(c["rot"][0]), "axis": "x",
@@ -262,7 +281,7 @@ def to_item_model(mdl, kind):
         elements.append(e)
     return {
         "credit": "radaraddon track (original), generated by art/track/build.py",
-        "textures": dict(TEXTURES, particle=TEXTURES["casing"]),
+        "textures": {"track": TEXTURE, "particle": TEXTURE},
         "elements": elements,
         "display": {
             "gui": {"rotation": [25, 225, 0], "translation": [0, 0, 0], "scale": [0.62, 0.62, 0.62]},
@@ -275,22 +294,26 @@ def to_item_model(mdl, kind):
     }
 
 
+def variant_for(side, front, back):
+    """方块状态 → (变体, 镜像)：车头格 / 车尾格看 front / back；左侧模型绕 Y 转 180°，所以用 z 镜像的那一份。"""
+    v = G.variant_of(G.cell_type(front, back))
+    return v, side == "left"
+
+
 def blockstate(kind):
-    """facing（车头）× side（履带在哪一侧）× front × back → 同一个安装板模型（前后连接只影响 GeckoLib 活动件）；
-    左侧 = 右侧绕 Y 转 180°（安装板前后对称）。"""
     rot = {"north": 0, "east": 90, "south": 180, "west": 270}
-    model = f"radaraddon:block/{G.KINDS[kind]['block']}_plate"
-    v = {}
+    out = {}
     for f in ("north", "east", "south", "west"):
         for side in ("left", "right"):
-            for front in ("false", "true"):
-                for back in ("false", "true"):
+            for front in (False, True):
+                for back in (False, True):
+                    v, mirror = variant_for(side, front, back)
                     y = (rot[f] + (180 if side == "left" else 0)) % 360
-                    e = {"model": model}
+                    e = {"model": "radaraddon:block/" + model_name(kind, v, mirror)}
                     if y:
                         e["y"] = y
-                    v[f"back={back},facing={f},front={front},side={side}"] = e
-    return {"variants": v}
+                    out[f"back={str(back).lower()},facing={f},front={str(front).lower()},side={side}"] = e
+    return {"variants": out}
 
 
 def loot(block):
@@ -305,12 +328,17 @@ def validate(models, img, items, blocks):
     errs = []
     if img.size != (G.TEX, G.TEX):
         errs.append("texture size")
-    if img.getchannel("A").getextrema()[0] < 255:
-        errs.append("texture not fully opaque")
+    alpha = img.getchannel("A")
+    for name, (u, v, w, h) in TILES.items():
+        if name not in T.DECALS and alpha.crop((u, v, u + w, v + h)).getextrema()[0] < 255:
+            errs.append(f"texture region {name} not opaque")
+    u, v, w, h = TILES["clear"]
+    if alpha.crop((u, v, u + w, v + h)).getextrema()[1] != 0:
+        errs.append("clear region not transparent")
     stats = {}
     for kind, mdl in models.items():
         names = [b["name"] for b in mdl.bones]
-        for b in BONES:
+        for b in bones_of(kind):
             if b not in names:
                 errs.append(f"{kind}: missing bone {b}")
         for b in mdl.bones:
@@ -319,13 +347,15 @@ def validate(models, img, items, blocks):
         for i, c in enumerate(mdl.cubes):
             if any(s <= 0 for s in c["size"]):
                 errs.append(f"{kind}#{i}: non-positive size")
-            if c["rot"][1] or c["rot"][2] or c["rot"][0] not in LEGAL_ROT:
-                errs.append(f"{kind}#{i}: illegal rotation {c['rot']}")
+            if c["rot"][1] or c["rot"][2]:
+                errs.append(f"{kind}#{i}: rotation off the X axis")
+            if c["item"] and c["rot"][0] not in LEGAL_ROT:
+                errs.append(f"{kind}#{i}: item cube with illegal rotation {c['rot']}")
             for f in G.FACES:
                 u, v, w, h = face_uv(c, f)
                 if u < 0 or v < 0 or u + w > G.TEX + 1e-6 or v + h > G.TEX + 1e-6:
                     errs.append(f"{kind}#{i}: uv out of texture")
-        stats[kind] = {"cubes": len(mdl.cubes), "bones": len(mdl.bones)}
+        stats[kind] = {"cubes": len(mdl.cubes), "bones": len(mdl.bones), "item_cubes": sum(c["item"] for c in mdl.cubes)}
     for name, m in list(items.items()) + list(blocks.items()):
         for e in m["elements"]:
             if any(v < -16 or v > 32 for v in e["from"] + e["to"]):
@@ -333,6 +363,9 @@ def validate(models, img, items, blocks):
             rot = e.get("rotation")
             if rot and (rot["axis"] != "x" or rot["angle"] not in LEGAL_ROT):
                 errs.append(f"{name}: illegal element rotation")
+            for f, fc in e["faces"].items():
+                if any(x < 0 or x > 16 + 1e-6 for x in fc["uv"]):
+                    errs.append(f"{name}: face uv outside 0..16")
     return errs, stats
 
 
@@ -340,26 +373,33 @@ def validate(models, img, items, blocks):
 
 def preview_payload(models, png_b64, replays):
     data = {"texture": "data:image/png;base64," + png_b64, "kinds": {}, "replays": replays,
-            "consts": {"HUB_Y": G.HUB_Y, "LINK_PITCH": G.LINK_PITCH, "LINK_LEN": G.LINK_LEN, "LINKS": G.LINKS}}
+            "consts": {"HUB_Y": G.HUB_Y, "LINK_PITCH": G.LINK_PITCH, "P0": G.P0, "REST_Z": G.REST_Z, "TEX": G.TEX}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:
-            uvs = {f: list(face_uv(c, f)) for f in G.FACES}
             cubes.append({"bone": c["bone"], "min": [r4(v) for v in c["min"]], "size": [r4(v) for v in c["size"]],
-                          "rot": [r4(v) for v in c["rot"]], "pivot": [r4(v) for v in c["pivot"]], "uv": uvs})
+                          "rot": [r4(v) for v in c["rot"]], "pivot": [r4(v) for v in c["pivot"]],
+                          "uv": {f: list(face_uv(c, f)) for f in G.FACES}})
+        statics = {}
+        for v in G.BLOCK_VARIANTS:
+            for mirror in (False, True):
+                statics[model_name(kind, v, mirror)] = [
+                    {"min": e["from"], "size": [e["to"][j] - e["from"][j] for j in range(3)], "rot": e["rot"], "origin": e["origin"],
+                     "uv": {f: [r4(x) for x in static_face_uv(e, f, mirror)] for f in e["faces"]}}
+                    for e in G.statics(kind, v, mirror)]
         k = G.KINDS[kind]
-        plate = [{"min": e["from"], "size": [e["to"][j] - e["from"][j] for j in range(3)],
-                  "faces": {f: t for f, (t, _) in e["faces"].items()}} for e in G.plate(kind)]
         data["kinds"][kind] = {"params": dict(k, x_c=G.x_c(kind), static=G.static_comp(kind), road_r=G.road_r(kind),
-                                              end_r=G.end_r(kind), end_y=G.end_y(kind), r=G.r_px(kind),
-                                              speed_per_rpm=2 * math.pi * k["drive_radius"] / 60),
-                               "bones": mdl.bones, "cubes": cubes, "plate": plate}
+                                              r=G.r_px(kind), y_b0=G.y_b0(kind), rho_s=G.sprocket_rho(kind),
+                                              y_i=G.idler_y(kind), y_s=G.sprocket_y(kind), pool=G.link_pool(kind),
+                                              rest=[list(G.link_rest(kind, i)) for i in range(G.link_pool(kind))],
+                                              speed_per_rpm=2 * math.pi * G.drive_radius(kind) / 60),
+                               "bones": mdl.bones, "cubes": cubes, "statics": statics}
     return data
 
 
 def outputs():
     models = {k: G.build(k) for k in G.KINDS}
-    img = paint()
+    img = T.paint()
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=False)
     png = buf.getvalue()
@@ -373,10 +413,13 @@ def outputs():
     anims, items, blocks = {}, {}, {}
     for kind, mdl in models.items():
         name = G.KINDS[kind]["block"]
-        block = block_model(kind)
-        ZF.fix_data(block)
-        blocks[f"{name}_plate"] = block
-        put_json(f"assets/radaraddon/models/block/{name}_plate.json", block)
+        for v in G.BLOCK_VARIANTS:
+            for mirror in (False, True):
+                bm = block_model(kind, v, mirror)
+                ZF.fix_data(bm)
+                mn = model_name(kind, v, mirror)
+                blocks[mn] = bm
+                put_json(f"assets/radaraddon/models/block/{mn}.json", bm)
         put_json(f"assets/radaraddon/geo/{name}.geo.json", to_geo(mdl, kind))
         put_json(f"blockbench/{name}.bbmodel", to_bbmodel(mdl, kind, png_b64))
         item = to_item_model(mdl, kind)
@@ -393,10 +436,10 @@ def outputs():
     template = (HERE / "preview/template.html").read_text(encoding="utf-8")
     payload = json.dumps(preview_payload(models, png_b64, replays), separators=(",", ":"))
     files["preview/index.html"] = template.replace("/*__DATA__*/null", payload).encode("utf-8")
-    report = {"errors": errs, "models": stats, "texture": {"size": list(img.size), "opaque": "texture not fully opaque" not in errs,
-              "sha256": hashlib.sha256(png).hexdigest()},
-              "checks": ["正体积", f"UV 在 {G.TEX}×{G.TEX} 内", "六面都有 UV", "立方体旋转合法（单轴 X，0/±22.5/±45）",
-                         "Java 坐标 −16..32", "骨骼齐全且父子有效", "贴图全不透明"],
+    report = {"errors": errs, "models": stats, "texture": {"size": list(img.size), "sha256": hashlib.sha256(png).hexdigest(),
+              "transparent_regions": sorted(T.DECALS)},
+              "checks": ["正体积", f"UV 在 {G.TEX}×{G.TEX} 内", "六面都有 UV", "只绕 X 转；物品模型用到的块只用 0/±22.5/±45",
+                         "Java 坐标 −16..32", "骨骼齐全且父子有效", "贴花 / clear 以外全不透明"],
               "replays": sorted(replays)}
     put_json("validation.json", report)
     return files, errs
@@ -411,6 +454,19 @@ def game_files(files):
     return {rel: data for rel, data in files.items() if rel.startswith(GAME_PREFIXES)}
 
 
+def stale_game_files(files):
+    """仓库里有、这次不再生成的履带资源（比如改名前的旧模型）。"""
+    out = []
+    for base in (HERE, RES):
+        for pre in GAME_PREFIXES:
+            folder = base / Path(pre).parent
+            for p in folder.glob(Path(pre).name + "*"):
+                rel = str(p.relative_to(base)).replace("\\", "/")
+                if rel not in files:
+                    out.append(p)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true")
@@ -418,20 +474,24 @@ def main():
     files, errs = outputs()
     targets = {HERE / rel: data for rel, data in files.items()}
     targets.update({RES / rel: data for rel, data in game_files(files).items()})
+    extra = stale_game_files(files)
     if args.check:
         stale = [str(p.relative_to(ROOT)) for p, d in targets.items() if not p.is_file() or p.read_bytes() != d]
+        stale += [str(p.relative_to(ROOT)) + " (不再生成)" for p in extra]
         for s in stale:
             print("STALE", s)
         for e in errs:
             print("ERROR", e)
         print("OK" if not stale and not errs else f"FAILED stale={len(stale)} errors={len(errs)}")
         sys.exit(1 if stale or errs else 0)
+    for p in extra:
+        p.unlink()
     for p, d in targets.items():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(d)
     for e in errs:
         print("ERROR", e)
-    print(f"wrote {len(targets)} files; errors={len(errs)}")
+    print(f"wrote {len(targets)} files, removed {len(extra)}; errors={len(errs)}")
     sys.exit(1 if errs else 0)
 
 

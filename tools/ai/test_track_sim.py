@@ -6,7 +6,7 @@
 - 驱动只来自 Create 转速：同一侧整排共用一根轴的转速（方块实体沿排传播，比 1），按 CarTireMount.driveSign 折成目标地速（直驱，
   主动轮半径）；两侧转速不同 = 转弯（不转向）；刹车来自红石（顶面 / 内侧面）；
 - 轻 / 重 × 两种车重：静置、起步到 RPM 目标速 + 满刹、倒车、直线跑偏、两侧转速差转弯、原地转向、过坎、1 格台阶、楼梯坡、
-  驻坡、跌落、停车抖动；外加 Create 方向一致性（4 朝向 × 左右：画面端轮角速度 = 传动杆角速度；下段履带板相对车身向后）与应力。
+  驻坡、跌落、停车抖动；外加 Create 方向一致性（4 朝向 × 左右：画面主动轮角速度 = 传动杆角速度；下段履带板相对车身向后）与应力。
 
 Run: python tools/ai/test_track_sim.py [--jdk <JDK directory>] [--verbose] [--dump <replays.json>]
 """
@@ -252,7 +252,7 @@ public class TrackSimProbe {
      double hubErr = 0;
      for (int k = 0; k < 2 * NC; k++) hubErr = Math.max(hubErr, Math.abs(p.anchors[k].y - CarTireMount.staticHubDrop(kind) - (BY + 2.0 / 16.0)));
      double visOff = 0;
-     for (int k = 0; k < 2 * NC; k++) visOff = Math.max(visOff, Math.abs(TrackPose.of(kind, p.last.compression()[k], 0, true).suspPosY));
+     for (int k = 0; k < 2 * NC; k++) visOff = Math.max(visOff, Math.abs(TrackPose.of(kind, p.last.compression()[k], 0, true, true, true).roadPosY));
      out("settle_" + t, "sag", sag); out("settle_" + t, "lateLift", p.liftoffs); out("settle_" + t, "restMotion", vrest);
      out("settle_" + t, "hubErr", hubErr); out("settle_" + t, "clear", p.clearance()); out("settle_" + t, "visOff", visOff);
      p.common("settle_" + t);
@@ -403,13 +403,16 @@ public class TrackSimProbe {
    out("kind_" + kind.id, "flags", (!kind.steerable && kind.brakeable && !kind.retractable && !kind.frontSteer() && !kind.isGear()
      && !kind.isTire() && kind.isTrack()) ? 1 : 0);
    out("kind_" + kind.id, "latGrip", kind.latGrip);
-   // 画面姿态：静载居中、压到底夹在 0.75 行程、伸到底 = −静载压缩
-   TrackPose s0 = TrackPose.of(kind, kind.sag * kind.travel, 0, true);
-   TrackPose s1 = TrackPose.of(kind, kind.travel, 0, true);
-   TrackPose s2 = TrackPose.of(kind, 0, 0, true);
-   out("pose_" + kind.id, "static", Math.abs(s0.suspPosY));
-   out("pose_" + kind.id, "clampTop", Math.abs(s1.suspPosY - (0.75 - kind.sag) * kind.travel * 16));
-   out("pose_" + kind.id, "droop", Math.abs(s2.suspPosY + kind.sag * kind.travel * 16));
+   // 画面姿态：静载居中、压到底夹在画面上限（≤ 0.75 行程）、伸到底 = −静载压缩
+   TrackPose s0 = TrackPose.of(kind, kind.sag * kind.travel, 0, true, true, true);
+   TrackPose s1 = TrackPose.of(kind, kind.travel, 0, true, true, true);
+   TrackPose s2 = TrackPose.of(kind, 0, 0, true, true, true);
+   out("pose_" + kind.id, "static", Math.abs(s0.roadPosY));
+   out("pose_" + kind.id, "clampTop", Math.abs(s1.roadPosY - TrackPose.suspMax(kind))
+     + (TrackPose.suspMax(kind) <= (0.75 - kind.sag) * kind.travel * 16 + 1e-12 ? 0 : 1));
+   out("pose_" + kind.id, "droop", Math.abs(s2.roadPosY + kind.sag * kind.travel * 16));
+   // 主动轮节圆 = 主动轮半径 × 16（直驱口径与画面一致）
+   out("pose_" + kind.id, "sprocketPitch", Math.abs(TrackPose.sprocketRho(kind) - kind.driveRadius * 16));
   }
   // 其他种类 latGrip = 1、driveRadius = radius（求解器原式不变）
   {
@@ -417,7 +420,7 @@ public class TrackSimProbe {
    for (WheelKind k : WheelKind.values()) if (!k.isTrack()) worst = Math.max(worst, Math.abs(k.latGrip - 1) + Math.abs(k.driveRadius - k.radius));
    out("others", "unchanged", worst);
   }
-  // Create 方向一致性：4 个车头 × 左右两侧，接地按目标地速前进时 ① 画面端轮绕世界的角速度 = 传动杆角速度；
+  // Create 方向一致性：4 个车头 × 左右两侧，接地按目标地速前进时 ① 画面主动轮绕世界的角速度 = 传动杆角速度；
   // ② 下段履带板相对车身向后（速度 = −地速）、上段向前；③ 同转速两侧目标地速相同
   {
    int[][] dirs = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};  // 北 东 南 西
@@ -434,17 +437,17 @@ public class TrackSimProbe {
      for (int side = 0; side < 2; side++) {
       boolean right = side == 1;
       vs[side] = v;
-      double dist = v * 1.0;  // 1 s 走的距离（排尾那一格的 spin × R）
-      double rotX = TrackPose.of(kind, 0.1, dist, right).endRotX;
+      double dist = v * 1.0;  // 1 s 走的距离（排尾那一格的 spin × R）；车尾格画主动轮
+      double rotX = TrackPose.of(kind, 0.1, dist, right, true, false).sprocketRotX;
       int mf = right ? f : (f + 2) % 4;
       double th = Math.toRadians(yawDeg[mf]);
       WheelVec modelX = new WheelVec(Math.cos(th), 0, -Math.sin(th));
       WheelVec modelZ = new WheelVec(Math.sin(th), 0, Math.cos(th));
       worst = Math.max(worst, modelX.mul(rotX).sub(axisPos.mul(s)).length());
-      // 履带板：小位移 d（< 1/16 m，不回绕）时下段 posZ 沿模型 Z 的世界方向 = −车头 × d
+      // 履带板（中间格）：小位移 d（不回绕）时下段（第 0 块）posZ 沿模型 Z 的世界方向 = −车头 × d，上段（第 4 块）= +车头 × d
       double d = 0.01;
-      TrackPose q = TrackPose.of(kind, 0.1, d, right);
-      WheelVec bottom = modelZ.mul(q.linkBottomZ / 16.0), top = modelZ.mul(q.linkTopZ / 16.0);
+      TrackPose q = TrackPose.of(kind, 0.1, d, right, true, true), q0 = TrackPose.of(kind, 0.1, 0, right, true, true);
+      WheelVec bottom = modelZ.mul((q.linkPosZ[0] - q0.linkPosZ[0]) / 16.0), top = modelZ.mul((q.linkPosZ[4] - q0.linkPosZ[4]) / 16.0);
       belt = Math.max(belt, bottom.add(fwd.mul(d)).length() + top.sub(fwd.mul(d)).length());
      }
      sameShaft = Math.max(sameShaft, Math.abs(vs[0] - vs[1]));
@@ -516,10 +519,11 @@ GATES = [
     ("kind_", "flags", ">=", 1, "履带：不转向、可刹、不收、不按前轴转向、不算起落架 / 轮胎"),
     ("kind_", "latGrip", "range", (0.6, 0.6), "履带侧向抓地系数 0.6"),
     ("pose_", "static", "<=", 1e-12, "静载画面：减震居中"),
-    ("pose_", "clampTop", "<=", 1e-12, "压缩到底：夹在 0.75 行程"),
+    ("pose_", "clampTop", "<=", 1e-12, "压缩到底：夹在画面上限（≤ 0.75 行程，负重轮不碰上段履带）"),
+    ("pose_", "sprocketPitch", "<=", 1e-12, "主动轮节圆半径 = driveRadius（齿数 × 节距 / 2π）"),
     ("pose_", "droop", "<=", 1e-12, "离地：下垂 = 静载压缩"),
     ("others", "unchanged", "<=", 0.0, "其他种类 latGrip = 1、driveRadius = radius（原式不变）"),
-    ("create", "visualVsShaft", "<=", 1e-9, "4 朝向 × 左右 × 轻重：画面端轮角速度 = Create 传动杆角速度"),
+    ("create", "visualVsShaft", "<=", 1e-9, "4 朝向 × 左右 × 轻重：画面主动轮角速度 = Create 传动杆角速度"),
     ("create", "beltDirection", "<=", 1e-12, "前进时下段履带板相对车身向后、上段向前，速度 = 地速"),
     ("create", "sameShaftSides", "<=", 1e-12, "同转速时左右两侧目标地速相同（直行）"),
 ]
@@ -589,18 +593,19 @@ def static_checks(repo):
         ("solver: lateral friction ellipse only when latGrip != 1", "latGrip == 1.0 || !(grip > 0) ? Math.hypot(lon, lat)" in solver),
         ("renderer: scaled Create SHAFT_HALF toward the inner face", "AllPartialModels.SHAFT_HALF" in rend and "TrackPose.shaftScale" in rend
             and "renderRotatingBuffer" in rend),
-        ("renderer drives bones from TrackPose", all(b in rend for b in ('"susp"', '"road"', '"endw"', '"link_b"', '"link_t"', "TrackPose.linkZ",
-                                                                         "TrackPose.linkVisible", "TrackPose.endZ"))),
+        ("renderer drives bones from TrackPose", all(b in rend for b in ('"road"', '"idler"', '"sprocket"', '"link" + i', "TrackPose.of(",
+                                                                         "TrackPose.linkPool(", "be.rightSide(), front, back"))),
         ("row phase from the row's back cell", "s.getValue(TrackBlock.BACK)" in be and "renderSpin(partial) * lead.kind().radius" in be),
         ("registry: 2 blocks + 2 items + BE track", all(mod.count(f'"{i}"') == 2 for i in ids) and mod.count('"track"') == 1),
         ("client renderer registered", "TrackRenderer::new" in client),
         ("pure classes import no MC/VS/Create", all("import net.minecraft" not in (wheel / f"{n}.java").read_text(encoding="utf-8")
                                                     and "org.valkyrienskies" not in (wheel / f"{n}.java").read_text(encoding="utf-8")
                                                     and "simibubi" not in (wheel / f"{n}.java").read_text(encoding="utf-8") for n in PURE)),
-        ("resources: blockstate / item model / loot / geo / plate per size", all(
+        ("resources: blockstate / item model / loot / geo / 8 static models per size", all(
             (res / f"assets/radaraddon/blockstates/{i}.json").is_file() and (res / f"assets/radaraddon/models/item/{i}.json").is_file()
             and (res / f"data/radaraddon/loot_tables/blocks/{i}.json").is_file() and (res / f"assets/radaraddon/geo/{i}.geo.json").is_file()
-            and (res / f"assets/radaraddon/models/block/{i}_plate.json").is_file() for i in ids)),
+            and all((res / f"assets/radaraddon/models/block/{i}_{v}{m}.json").is_file() for v in ("mid", "front", "rear", "single") for m in ("", "_m"))
+            for i in ids)),
         ("shared texture + animation", (res / "assets/radaraddon/textures/block/track.png").is_file()
             and (res / "assets/radaraddon/animations/track.animation.json").is_file()),
         ("lang en/zh", all(all(f'"block.radaraddon.{i}"' in (res / f"assets/radaraddon/lang/{l}.json").read_text(encoding="utf-8") for i in ids)

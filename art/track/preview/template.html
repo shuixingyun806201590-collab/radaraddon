@@ -55,7 +55,7 @@ footer { margin-top: 14px; }
 
 <header>
   <h1>履带试验台</h1>
-  <span class="sub">radaraddon TR-1 · 模块式履带（一格一个负重轮）· 轻型 / 重型 · Create 传动杆驱动 · 两侧转速差转向</span>
+  <span class="sub">radaraddon TR-1 R1 · 仿 M1 艾布拉姆斯 · 模块式（一格一个接地点）· 轻型 / 重型 · Create 传动杆驱动 · 两侧转速差转向</span>
   <nav aria-label="视图">
     <button id="tabModel" aria-pressed="true">模型与动画</button>
     <button id="tabReplay" aria-pressed="false">整车仿真回放</button>
@@ -85,7 +85,7 @@ footer { margin-top: 14px; }
       </div>
       <div class="field"><label for="rpm">传动杆</label><input type="range" id="rpm" min="-128" max="128" step="4" value="-32"><output id="rpmOut"></output></div>
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="35"><output id="compOut"></output></div>
-      <p class="note">每格是一个带减震的负重轮；同朝向、同侧排成一排自动连成一条履带：中间格画负重轮 + 上下履带板，<b>两端格</b>画端轮（外圈就是包过去的履带）。<b>内侧面</b>接 Create 传动杆，转速沿排传给整条履带（图中灰色方轴只接在第一格）。车走时贴地一段相对车身向后、上面一段向前。车头 = 图中 −Z（蓝色箭头）。</p>
+      <p class="note">同朝向、同侧排成一排自动连成一条履带：中间格是双负重轮，<b>车头那一格</b>是抬高的诱导轮，<b>车尾那一格</b>是抬高的带齿主动轮（后驱），两端的履带斜着包上去。外侧装甲侧裙盖住上段履带和负重轮上半。<b>内侧面</b>接 Create 传动杆，转速沿排传给整条履带（图中灰色方轴只接在第一格）。车头 = 蓝色箭头方向。</p>
       <table class="read" id="specs"></table>
     </section>
 
@@ -108,7 +108,7 @@ footer { margin-top: 14px; }
   </aside>
 </main>
 
-<footer class="note">模型为原创几何（内侧安装板外形仿 Create 齿轮箱；本页安装板用示意色块，游戏里用 Create 安山机壳贴图）。GeckoLib 骨骼由代码按状态驱动，本页用同一套姿态公式（TrackPose）。整车回放是离线 60 Hz 仿真（tools/ai/test_track_sim.py），游戏内表现以实机为准。拖动画面旋转视角，滚轮缩放。</footer>
+<footer class="note">模型为原创几何与贴图（外形参考 M1 艾布拉姆斯的行走机构：双负重轮、抬高的诱导轮与后置主动轮、侧裙）。GeckoLib 骨骼由代码按状态驱动，本页用同一套姿态公式（TrackPose）。整车回放是离线 60 Hz 仿真（tools/ai/test_track_sim.py），游戏内表现以实机为准。拖动画面旋转视角，滚轮缩放。</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -116,49 +116,76 @@ footer { margin-top: 14px; }
 const DATA = /*__DATA__*/null;
 const C = DATA.consts;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const TEX = 64;
+const TEX = C.TEX, PI = Math.PI;
 
 // ---------- 姿态（与 TrackPose.java / geometry.py 同式） ----------
-function mod(a, n) { const r = a % n; return r < 0 ? r + n : r; }
-function linkZ(i, shift) { const rest = -8 + C.LINK_PITCH * i + C.LINK_LEN / 2; return mod(rest + shift + 8, 16) - 8 - rest; }
-function endZ(kind, en, ep) { if (en === ep) return 0; const o = DATA.kinds[kind].params.end_offset; return en ? -o : o; }
-function linkVisible(kind, i, posZ, en, ep) {
-  const zc = -8 + C.LINK_PITCH * i + C.LINK_LEN / 2 + posZ, ze = endZ(kind, en, ep);
-  return !(en && zc < ze) && !(ep && zc > ze);
+const MID = 0, FRONT_END = 1, REAR_END = 2, SINGLE = 3;
+function cellType(front, back) { return front && back ? MID : back ? FRONT_END : front ? REAR_END : SINGLE; }
+const VARIANT = ["mid", "front", "rear", "single"];
+function P(kind) { return DATA.kinds[kind].params; }
+function suspMax(kind) { const p = P(kind); return Math.min((0.75 * p.travel - p.static) * 16, p.top_y - p.belt / 2 - p.road_r - C.HUB_Y - 0.05); }
+function susp(kind, comp) { const p = P(kind); return Math.max(-p.static * 16, Math.min(suspMax(kind), (comp - p.static) * 16)); }
+function singleCentre(kind, u) { const p = P(kind); return Math.min(p.y_b0 + u + p.rho_s, 15 - 0.8 - p.belt / 2 - p.rho_s); }
+function arcPoint(cy, rho, th) { return [cy + rho * Math.sin(th), rho * Math.cos(th), Math.cos(th), -Math.sin(th)]; }
+function angle(ty, tz) { return Math.atan2(-ty, tz); }
+function endPath(kind, front, u) {
+  const p = P(kind), rho = front ? p.idler_rho : p.rho_s, cy = front ? p.y_i : p.y_s;
+  const by = p.y_b0 + u, bz = front ? 8 : -8, dz = bz, dy = by - cy, dist = Math.sqrt(dz * dz + dy * dy);
+  const beta = Math.atan2(dy, dz), gam = Math.acos(rho / dist), tan = Math.sqrt(dist * dist - rho * rho);
+  if (front) { let th = beta - gam; while (th < PI / 2) th += 2 * PI; return { front, yt: p.top_y, cy, rho, th0: PI / 2, th1: th, by, bz, l: [8, rho * (th - PI / 2), tan] }; }
+  let th = beta + gam; while (th > PI / 2) th -= 2 * PI;
+  return { front, yt: p.top_y, cy, rho, th0: th, th1: PI / 2, by, bz, l: [tan, rho * (PI / 2 - th), 8] };
 }
-function pose(kind, comp, dist, right, en, ep) {
-  const p = DATA.kinds[kind].params, sc = p.sag * p.travel;
-  const susp = Math.max(-sc * 16, Math.min((0.75 * p.travel - sc) * 16, (comp - sc) * 16));
-  const sign = right ? -1 : 1, shift = mod(dist * 16, C.LINK_PITCH), bottom = right ? shift : -shift;
-  const zb = [], zt = [];
-  for (let i = 0; i < C.LINKS; i++) { zb.push(linkZ(i, bottom)); zt.push(linkZ(i, -bottom)); }
-  return { susp, road: sign * dist / (p.road_r / 16), endw: sign * dist / p.drive_radius, endZ: endZ(kind, en, ep),
-           end: en || ep, zb, zt, vb: zb.map((z, i) => linkVisible(kind, i, z, en, ep)), vt: zt.map((z, i) => linkVisible(kind, i, z, en, ep)) };
+function pathPoint(q, s) {
+  const [l1, l2, l3] = q.l;
+  if (q.front) {
+    if (s < l1) return [q.yt, 8 - s, 0, -1];
+    if (s < l1 + l2) return arcPoint(q.cy, q.rho, q.th0 + (s - l1) / q.rho);
+    const a = arcPoint(q.cy, q.rho, q.th1), ty = (q.by - a[0]) / l3, tz = (q.bz - a[1]) / l3, f = s - l1 - l2;
+    return [a[0] + ty * f, a[1] + tz * f, ty, tz];
+  }
+  if (s < l1) { const a = arcPoint(q.cy, q.rho, q.th0), ty = (a[0] - q.by) / l1, tz = (a[1] - q.bz) / l1; return [q.by + ty * s, q.bz + tz * s, ty, tz]; }
+  if (s < l1 + l2) return arcPoint(q.cy, q.rho, q.th0 + (s - l1) / q.rho);
+  return [q.yt, -(s - l1 - l2), 0, -1];
+}
+function links(kind, type, u, d) {
+  const p = P(kind); let ph = (C.P0 + d * 16) % C.LINK_PITCH; if (ph < 0) ph += C.LINK_PITCH;
+  const yb = p.y_b0 + u, out = [];
+  if (type === MID) {
+    for (let i = 0; i < 4; i++) out.push([yb, -8 + ph + 4 * i, 0]);
+    for (let i = 0; i < 4; i++) out.push([p.top_y, 8 - ph - 4 * i, PI]);
+    return out;
+  }
+  if (type === SINGLE) {
+    const cy = singleCentre(kind, u);
+    for (let m = 0; m < p.teeth; m++) { const a = arcPoint(cy, p.rho_s, -PI / 2 + (ph + 4 * m) / p.rho_s); out.push([a[0], a[1], angle(a[2], a[3])]); }
+    return out;
+  }
+  const front = type === FRONT_END, q = endPath(kind, front, u), [l1, l2] = q.l, total = q.l[0] + q.l[1] + q.l[2];
+  for (let s = front ? total - (4 - ph) : ph; front ? s > 0 : s < total; s += front ? -4 : 4) {
+    const a = pathPoint(q, s), top = front ? s < l1 : s >= l1 + l2;
+    if (!(top && Math.abs(a[1]) >= 4)) out.push([a[0], a[1], angle(a[2], a[3])]);
+  }
+  return out.slice(0, p.pool);
+}
+function pose(kind, comp, d, right, front, back) {
+  const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16;
+  const lk = links(kind, type, u, d);
+  return { type, u, road: [u, 0, sign * d16 / p.road_r, type === MID], idler: [0, C.REST_Z, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
+           sprocket: [type === SINGLE ? singleCentre(kind, u) - p.y_s : 0, -C.REST_Z, sign * d16 / p.rho_s, type === REAR_END || type === SINGLE],
+           links: p.rest.map((r, i) => i < lk.length ? [lk[i][0] - r[0], mz * lk[i][1] - r[1], mz * lk[i][2], true] : [0, 0, 0, false]) };
 }
 
 // ---------- 贴图 ----------
 const loader = new THREE.TextureLoader();
 const atlas = loader.load(DATA.texture);
-atlas.magFilter = THREE.NearestFilter; atlas.minFilter = THREE.NearestFilter;
-const MAT = new THREE.MeshLambertMaterial({ map: atlas });
-// 安装板示意贴图（自绘，不是 Create 原图）：石灰色框 + 深色木板；轴孔面中间一个黑圆
-function casingTex(hole) {
-  const cv = document.createElement("canvas"); cv.width = cv.height = 16;
-  const x = cv.getContext("2d");
-  x.fillStyle = "#8a8f88"; x.fillRect(0, 0, 16, 16);
-  x.fillStyle = "#6e5236"; x.fillRect(2, 2, 12, 12);
-  x.fillStyle = "#5c4430"; for (let i = 3; i < 14; i += 3) x.fillRect(i, 2, 1, 12);
-  x.fillStyle = "#b0b4ab"; x.fillRect(0, 0, 16, 1); x.fillRect(0, 0, 1, 16);
-  x.fillStyle = "#62665f"; x.fillRect(0, 15, 16, 1); x.fillRect(15, 0, 1, 16);
-  if (hole) { x.fillStyle = "#4a4d48"; x.beginPath(); x.arc(8, 8, 5.2, 0, 7); x.fill(); x.fillStyle = "#151515"; x.beginPath(); x.arc(8, 8, 4.3, 0, 7); x.fill(); }
-  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t;
-}
-const CASE_MAT = { casing: new THREE.MeshLambertMaterial({ map: casingTex(false) }), opening: new THREE.MeshLambertMaterial({ map: casingTex(true) }) };
+atlas.magFilter = THREE.NearestFilter; atlas.minFilter = THREE.LinearMipmapLinearFilter;
+const MAT = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide });
 const SHAFT_MAT = new THREE.MeshLambertMaterial({ color: 0x9ea3a0 });
 const SHAFT_DARK = new THREE.MeshLambertMaterial({ color: 0x5f6461 });
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 const FACE_ORDER = ["east", "west", "up", "down", "south", "north"];
-function setFaceUV(a, i, u0, v0, u1, v1) {  // 贴图坐标（0..1，v 向下）
+function setFaceUV(a, i, u0, v0, u1, v1) {
   const q = [[u0, 1 - v0], [u1, 1 - v0], [u0, 1 - v1], [u1, 1 - v1]];
   for (let j = 0; j < 4; j++) a.setXY(i * 4 + j, q[j][0], q[j][1]);
 }
@@ -169,35 +196,31 @@ function boxGeo(size, uv) {
   a.needsUpdate = true;
   return g;
 }
-function autoUV(f, a, b) {
-  if (f === "down") return [a[0], 16 - b[2], b[0], 16 - a[2]];
-  if (f === "up") return [a[0], a[2], b[0], b[2]];
-  if (f === "north") return [16 - b[0], 16 - b[1], 16 - a[0], 16 - a[1]];
-  if (f === "south") return [a[0], 16 - b[1], b[0], 16 - a[1]];
-  if (f === "west") return [a[2], 16 - b[1], b[2], 16 - a[1]];
-  return [16 - b[2], 16 - b[1], 16 - a[2], 16 - a[1]];
-}
-function buildPlate(kind, group) {
-  for (const e of DATA.kinds[kind].plate) {
+// 静态方块模型元素：贴图像素 uv（u0, v0, u1, v1），只画列出来的面；斜板绕 X 转（origin）
+function buildStatics(kind, name, group) {
+  for (const e of DATA.kinds[kind].statics[name]) {
     const g = new THREE.BoxGeometry(e.size[0], e.size[1], e.size[2]);
     const a = g.attributes.uv, mats = [];
-    const lo = [e.min[0] + 8, e.min[1], e.min[2] + 8], hi = [lo[0] + e.size[0], lo[1] + e.size[1], lo[2] + e.size[2]];
     FACE_ORDER.forEach((f, i) => {
-      const t = e.faces[f];
-      if (!t) { mats.push(HIDDEN); return; }
-      mats.push(CASE_MAT[t]);
-      const u = autoUV(f, lo, hi); setFaceUV(a, i, u[0] / 16, u[1] / 16, u[2] / 16, u[3] / 16);
+      const uv = e.uv[f];
+      if (!uv) { mats.push(HIDDEN); return; }
+      mats.push(MAT);
+      // east 面：three 的 u 沿 −z，与 MC 方块模型同向；其余面按 MC 自动 uv 的方向
+      setFaceUV(a, i, uv[0] / TEX, uv[1] / TEX, uv[2] / TEX, uv[3] / TEX);
     });
     a.needsUpdate = true;
     const m = new THREE.Mesh(g, mats);
-    m.position.set(e.min[0] + e.size[0] / 2, e.min[1] + e.size[1] / 2, e.min[2] + e.size[2] / 2);
-    group.add(m);
+    const ctr = [e.min[0] + e.size[0] / 2, e.min[1] + e.size[1] / 2, e.min[2] + e.size[2] / 2];
+    if (e.rot) {
+      const h = new THREE.Group(); h.position.set(...e.origin); h.rotation.x = e.rot * PI / 180;
+      m.position.set(ctr[0] - e.origin[0], ctr[1] - e.origin[1], ctr[2] - e.origin[2]); h.add(m); group.add(h);
+    } else { m.position.set(...ctr); group.add(m); }
   }
 }
 
 // ---------- 一格（GeckoLib 规则：bone = T(pos)·T(pivot)·Rx·T(−pivot)） ----------
-function buildCell(kind, withShaft) {
-  const k = DATA.kinds[kind];
+function buildCell(kind, front, back, right, withShaft) {
+  const k = DATA.kinds[kind], p = k.params;
   const root = new THREE.Group(), bones = {};
   for (const b of k.bones) {
     const g = new THREE.Group();
@@ -215,7 +238,7 @@ function buildCell(kind, withShaft) {
     if (c.rot[0]) {
       const holder = new THREE.Group();
       holder.position.set(c.pivot[0] - pv[0], c.pivot[1] - pv[1], c.pivot[2] - pv[2]);
-      holder.rotation.x = c.rot[0] * Math.PI / 180;
+      holder.rotation.x = c.rot[0] * PI / 180;
       m.position.set(ctr[0] - c.pivot[0], ctr[1] - c.pivot[1], ctr[2] - c.pivot[2]);
       holder.add(m); bone.add(holder);
     } else {
@@ -223,45 +246,39 @@ function buildCell(kind, withShaft) {
       bone.add(m);
     }
   }
-  buildPlate(kind, root);
+  buildStatics(kind, p.block + "_" + VARIANT[cellType(front, back)] + (right ? "" : "_m"), root);
   let shaft = null;
   if (withShaft) {
-    // Create 半截轴：内侧面 → 安装板里 1 px（游戏里是 Create 原版 SHAFT_HALF 沿轴向缩放）
-    const end = k.params.plate - 1, len = end + 8;
+    const end = p.plate - 1, len = end + 8;
     shaft = new THREE.Group(); shaft.position.set(0, 8, 0);
     const sh = new THREE.Mesh(new THREE.BoxGeometry(len, 4, 4), SHAFT_MAT); sh.position.x = -8 + len / 2; shaft.add(sh);
     const st = new THREE.Mesh(new THREE.BoxGeometry(len, 4.05, 1), SHAFT_DARK); st.position.x = -8 + len / 2; shaft.add(st);
     root.add(shaft);
   }
   root.scale.setScalar(1 / 16);
-  return { kind, root, bones, shaft };
+  return { kind, root, bones, shaft, front, back };
 }
-function applyPose(cell, p) {
+function applyPose(cell, q) {
   const B = cell.bones;
   for (const n in B) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); }
-  B.susp.position.y += p.susp;
-  B.road.rotation.x = p.road; B.road.visible = !p.end;
-  B.endw.rotation.x = p.endw; B.endw.visible = p.end; B.endw.position.z += p.endZ;
-  for (let i = 0; i < C.LINKS; i++) {
-    B["link_b" + i].position.z += p.zb[i]; B["link_b" + i].visible = p.vb[i];
-    B["link_t" + i].position.z += p.zt[i]; B["link_t" + i].visible = p.vt[i];
-  }
+  const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; };
+  set("road", q.road); set("idler", q.idler); set("sprocket", q.sprocket);
+  q.links.forEach((v, i) => set("link" + i, v));
 }
-// 一排：车右侧时第 0 格在车头（−Z）；左侧模型绕 Y 转 180°，ext 按 front / back 换算（同 TrackRenderer）
+// 一排：第 0 格在车头。右侧模型不转（车头 −Z）；左侧绕 Y 转 180°
 function buildRow(kind, n, right, shaftFirst) {
   const g = new THREE.Group(), cells = [];
   for (let i = 0; i < n; i++) {
-    const c = buildCell(kind, shaftFirst && i === 0);
-    const holder = new THREE.Group(); holder.add(c.root);
-    holder.position.z = i; holder.rotation.y = right ? 0 : Math.PI;
-    g.add(holder);
     const front = i > 0, back = i < n - 1;
-    cells.push({ c, en: right ? !front : !back, ep: right ? !back : !front });
+    const c = buildCell(kind, front, back, right, shaftFirst && i === 0);
+    const holder = new THREE.Group(); holder.add(c.root);
+    holder.position.z = i; holder.rotation.y = right ? 0 : PI;
+    g.add(holder); cells.push(c);
   }
   return { g, cells, right };
 }
 function poseRow(row, kind, comps, dist) {
-  row.cells.forEach((x, i) => applyPose(x.c, pose(kind, comps[i], dist, row.right, x.en, x.ep)));
+  row.cells.forEach((c, i) => applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back)));
 }
 
 // ---------- 场景 ----------
@@ -279,38 +296,36 @@ function themeColors() { scene.background = new THREE.Color(css("--canvas") || "
 themeColors();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColors);
 
-// 模型视图：一排履带 + 内侧相邻一格的 Create 传动杆 + 地面
 const bench = new THREE.Group(); scene.add(bench);
 const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null };
 function showBench() {
   bench.clear();
-  const p = DATA.kinds[B.kind].params;
+  const p = P(B.kind);
   const row = buildRow(B.kind, B.n, B.right, true);
   bench.add(row.g);
-  // 内侧相邻一格的传动杆（Create 轴，跟着同一个角度转），接在第一格
   const ext = new THREE.Group(); ext.position.set(B.right ? -1 : 1, 0.5, 0);
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.25), SHAFT_MAT));
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.253, 0.0625), SHAFT_DARK));
   bench.add(ext);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 14), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, (2 - p.r) / 16, B.n / 2); bench.add(ground);
-  const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(B.right ? 1.2 : -1.2, (2 - p.r) / 16 + 0.02, 0.6), 1.4, 0x2f6f9f, 0.3, 0.2);
-  bench.add(arrow);
+  const gy = (C.HUB_Y - p.r) / 16;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 16), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
+  ground.rotation.x = -PI / 2; ground.position.set(0, gy, B.n / 2); bench.add(ground);
+  bench.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(B.right ? 1.3 : -1.3, gy + 0.02, 0.6), 1.4, 0x2f6f9f, 0.3, 0.2));
   B.row = row; B.ground = ground; B.extShaft = ext;
-  camera.position.set(B.right ? 3.2 + 0.4 * B.n : -3.2 - 0.4 * B.n, 1.6, B.n / 2 + 1.8 + 0.5 * B.n);
-  controls.target.set(B.right ? 0.2 : -0.2, 0.3, (B.n - 1) / 2);
+  camera.position.set(B.right ? 3.4 + 0.45 * B.n : -3.4 - 0.45 * B.n, 1.2, B.n / 2 + 0.8 + 0.35 * B.n);
+  controls.target.set(0, 0.25, (B.n - 1) / 2);
   document.getElementById("specs").innerHTML = [
-    ["接地半径 / 主动轮", `${(p.r / 16).toFixed(3)} / ${p.drive_radius.toFixed(3)} m`],
-    ["履带宽 / 板厚", `${((p.x1 - p.x0) / 16).toFixed(3)} m / ${p.belt} px`],
+    ["接地半径 / 主动轮节圆", `${(p.r / 16).toFixed(3)} / ${(p.rho_s / 16).toFixed(3)} m`],
+    ["履带宽 / 板厚 / 齿数", `${((p.x1 - p.x0) / 16).toFixed(3)} m / ${p.belt} px / ${p.teeth}`],
     ["行程 / 静载下沉", `${p.travel.toFixed(2)} / ${(p.sag * p.travel).toFixed(3)} m`],
     ["侧向抓地", `${p.lat_grip} × μ`],
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
-    ["车身离地（静载）", `${((p.r - 2) / 16).toFixed(3)} m`],
+    ["车身离地（静载）", `${((p.r - C.HUB_Y) / 16).toFixed(3)} m`],
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 }
 function smooth(x, target, dt) { return x + (target - x) * (1 - Math.pow(0.5, dt / 0.06)); }
 function updateBench(dt) {
-  const p = DATA.kinds[B.kind].params;
+  const p = P(B.kind);
   B.t += dt;
   let rpm = +document.getElementById("rpm").value;
   let compPct = +document.getElementById("comp").value / 100;
@@ -321,19 +336,17 @@ function updateBench(dt) {
     document.getElementById("comp").value = Math.round(compPct * 100);
   }
   B.comp = smooth(B.comp, Math.max(0, compPct * p.travel), dt);
-  // Create：传动杆绕轴正向（+X，世界）右手转 rpm × 6°/s；车头 −Z → 前进要负转速（driveSign = −1）
-  const s = rpm * 2 * Math.PI / 60;
+  const s = rpm * 2 * PI / 60;
   B.shaftAngle += s * dt;
   const v = -rpm * p.speed_per_rpm;
   B.dist += v * dt;
-  const local = B.right ? B.shaftAngle : -B.shaftAngle;  // 左侧模型绕 Y 转了 180°：本地 +X = 世界 −X
-  B.row.cells[0].c.shaft.rotation.x = local; B.extShaft.rotation.x = B.shaftAngle;
-  // 各格压缩略错开（看得出每格独立减震）
+  const local = B.right ? B.shaftAngle : -B.shaftAngle;
+  B.row.cells[0].shaft.rotation.x = local; B.extShaft.rotation.x = B.shaftAngle;
   const comps = B.row.cells.map((_, i) => Math.max(0, B.comp + 0.03 * Math.sin(B.t * 2.3 + i * 1.1)));
   poseRow(B.row, B.kind, comps, B.dist);
   document.getElementById("rpmOut").textContent = rpm + " RPM";
   document.getElementById("compOut").textContent = (B.comp * 100).toFixed(0) + " cm";
-  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${pose(B.kind, B.comp, 0, true, false, false).susp.toFixed(1)}</b> px<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排`;
+  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${susp(B.kind, B.comp).toFixed(1)}</b> px<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排`;
 }
 
 // ---------- 整车回放 ----------
@@ -341,8 +354,8 @@ const world = new THREE.Group();
 const car = new THREE.Group(); world.add(car);
 let rows = [], terrainGroup = null;
 const SCEN = {
-  drive_track_l: ["轻型：起步 → 满刹", "8 t，两侧传动杆 256 RPM（直驱 14.2 m/s），加速度 4 m/s²，到速后红石满刹。"],
-  drive_track_h: ["重型：起步 → 满刹", "30 t，256 RPM（20.1 m/s），4 m/s²，到速后满刹。"],
+  drive_track_l: ["轻型：起步 → 满刹", "8 t，两侧传动杆 256 RPM（直驱 10.7 m/s），加速度 4 m/s²，到速后红石满刹。"],
+  drive_track_h: ["重型：起步 → 满刹", "30 t，256 RPM（14.9 m/s），4 m/s²，到速后满刹。"],
   diffturn_track_l: ["轻型：转速差转弯", "8 m/s 直行后右侧转速降到一半：两侧履带速度不同 → 往慢的一侧转（滑移转向）。"],
   diffturn_track_h: ["重型：转速差转弯", "同上，30 t。"],
   pivot_track_l: ["轻型：原地转向", "左侧前进 3 m/s、右侧后退 3 m/s → 原地右转；5 s 后松开、刹停。"],
@@ -357,14 +370,13 @@ const R = { rep: null, frames: null, t: 0, t0: 0, t1: 1, playing: true, rate: 1 
 function buildCar(rep) {
   car.clear(); rows = [];
   const kind = KIND_OF[rep.kind], com = rep.com, W = rep.width, N = rep.cells;
-  const hull = new THREE.MeshLambertMaterial({ color: 0x6b7a4f }), dark = new THREE.MeshLambertMaterial({ color: 0x3b4044 });
+  const hull = new THREE.MeshLambertMaterial({ color: 0xb9a57a }), dark = new THREE.MeshLambertMaterial({ color: 0x4a4436 });
   const box = (x0, y0, z0, x1, y1, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
     b.position.set((x0 + x1) / 2 - com[0], (y0 + y1) / 2 - com[1], (z0 + z1) / 2 - com[2]); car.add(b); };
-  // 底层：两排履带之间的车身；上层车身盖过履带；炮塔 + 炮管
   box(1, 64, 0, W - 1, 65, N, dark);
-  box(0, 65, 0, W, 66, N, hull);
-  box(W / 2 - 1.2, 66, N / 2 - 1.4, W / 2 + 1.2, 66.9, N / 2 + 1.0, hull);
-  box(W / 2 - 0.15, 66.3, N / 2 - 1.4 - 2.6, W / 2 + 0.15, 66.6, N / 2 - 1.4, dark);
+  box(0, 65, 0, W, 65.9, N, hull);
+  box(W / 2 - 1.3, 65.9, N / 2 - 1.5, W / 2 + 1.3, 66.8, N / 2 + 1.1, hull);
+  box(W / 2 - 0.15, 66.2, N / 2 - 1.5 - 2.8, W / 2 + 0.15, 66.5, N / 2 - 1.5, dark);
   for (const right of [false, true]) {
     const row = buildRow(kind, N, right, true);
     row.g.position.set((right ? W - 1 : 0) + 0.5 - com[0], 64 - com[1], 0.5 - com[2]);
@@ -379,7 +391,7 @@ function buildTerrain(name) {
   const x = cv.getContext("2d"); x.fillStyle = "#6f7a5c"; x.fillRect(0, 0, 32, 32); x.fillStyle = "#62704f"; x.fillRect(0, 0, 16, 16); x.fillRect(16, 16, 16, 16);
   const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(200, 600); tx.magFilter = THREE.NearestFilter;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 1200), new THREE.MeshLambertMaterial({ map: tx }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 63, -500); g.add(ground);
+  ground.rotation.x = -PI / 2; ground.position.set(0, 63, -500); g.add(ground);
   if (name === "step") {
     const s = new THREE.Mesh(new THREE.BoxGeometry(400, 1, 1180), new THREE.MeshLambertMaterial({ color: 0x8c8f86 }));
     s.position.set(0, 63.5, -12 - 590); g.add(s);
@@ -404,7 +416,6 @@ function updateReplay(dt) {
   const N = R.rep.cells;
   car.position.set(r[1], r[2], r[3]);
   qq.set(r[4], r[5], r[6], r[7]); car.quaternion.copy(qq);
-  // 帧：t, 位置, 四元数, 左侧 N 格压缩, 右侧 N 格压缩, 左 / 右整排行驶距离
   rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s]));
   const fdt = Math.max(1e-3, r[0] - prev[0]);
   const vx = (r[1] - prev[1]) / fdt, vz = (r[3] - prev[3]) / fdt;
@@ -416,8 +427,8 @@ function updateReplay(dt) {
   off.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), mode === "top" ? 0 : yaw));
   camera.position.copy(tgt).add(off); controls.target.copy(tgt);
   document.getElementById("scrub").value = Math.round(1000 * (R.t - R.t0) / (R.t1 - R.t0));
-  hud.innerHTML = `t <b>${(R.t - R.t0).toFixed(1)}</b> s<br>车速 <b>${Math.hypot(vx, vz).toFixed(1)}</b> m/s<br>航向 <b>${(-yaw * 180 / Math.PI).toFixed(0)}</b>°`;
-  const tr = DATA.kinds[R.kind].params.travel;
+  hud.innerHTML = `t <b>${(R.t - R.t0).toFixed(1)}</b> s<br>车速 <b>${Math.hypot(vx, vz).toFixed(1)}</b> m/s<br>航向 <b>${(-yaw * 180 / PI).toFixed(0)}</b>°`;
+  const tr = P(R.kind).travel;
   const avg = s => (100 * r.slice(8 + s * N, 8 + (s + 1) * N).reduce((a, b) => a + b, 0) / N / tr).toFixed(0);
   const dl = r[8 + 2 * N] - prev[8 + 2 * N], dr = r[9 + 2 * N] - prev[9 + 2 * N];
   document.getElementById("readout").innerHTML = [

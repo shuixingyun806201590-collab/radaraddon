@@ -25,7 +25,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  *   <li>挂点 / 驱动符号同汽车轮胎（{@link CarTireMount}，直驱在主动轮 {@link WheelKind#driveRadius}）；</li>
  *   <li>红石：顶面或内侧面 = 刹车；不收、不转向（两侧转速差转弯）。</li>
  * </ul>
- * 画面：整排履带板用排尾那一格的行驶距离（{@link #renderDistance}），相邻格同相。
+ * 画面：整排履带板用排尾那一格的行驶距离（{@link #renderDistance}），相邻格下段同相；格的种类（中间 / 车头诱导轮 / 车尾主动轮）看方块状态 front / back。
  */
 public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEntity {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -148,7 +148,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return cache;
 	}
 
-	/** 渲染剔除框：履带在本格下方最多 0.65 格、重型端轮伸出前后 0.52 格、顶部压缩时高出本格 0.16 格。 */
+	/** 渲染剔除框：履带在本格下方最多 0.65 格，诱导轮 / 主动轮外包的履带伸出前后最多 0.7 格。 */
 	@Override
 	public AABB getRenderBoundingBox() {
 		BlockPos p = getBlockPos();
