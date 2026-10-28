@@ -30,19 +30,21 @@ import net.minecraft.world.phys.Vec3;
  * 模块式：一格一个带减震的负重轮；沿车身侧面朝同一车头（{@code facing}）、同一侧（{@code side}）排成一排就连成一条履带，
  * {@code front} / {@code back} = 前 / 后一格是不是同种、同朝向、同侧的履带（端格画诱导轮 / 主动轮）。
  * 转轴水平、垂直于车头，只有内侧面接 Create 传动杆；转速沿排传给相连的格（见 {@link TrackBlockEntity}），一根轴带整条履带。
- * 转向只靠两侧转速差（履带轮不转向）。红石：顶面或内侧面 = 刹车。空手潜行右键 = 调加速度。扳手点侧面 = 换边，点顶 / 底面 = 转 90°。
+ * 转向只靠两侧转速差（履带轮不转向）。红石：顶面或内侧面 = 刹车。空手潜行右键 = 调加速度。扳手右键点侧面 = 换边，点顶 / 底面 = 转 90°。
+ * TR-2：扳手左键调端轮 / 换外形 / 拆装侧裙（{@link TrackAdjust}）；{@code skirt} = 这一格画侧裙和挡泥板（整排一起切）。
  */
 public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 	public static final BooleanProperty FRONT = BooleanProperty.create("front");
 	public static final BooleanProperty BACK = BooleanProperty.create("back");
+	public static final BooleanProperty SKIRT = BooleanProperty.create("skirt");
 	private final WheelKind kind;
 
 	public TrackBlock(Properties properties, WheelKind kind) {
 		super(properties);
 		this.kind = kind;
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(CarTireBlock.SIDE, TireSide.RIGHT)
-				.setValue(FRONT, false).setValue(BACK, false));
+				.setValue(FRONT, false).setValue(BACK, false).setValue(SKIRT, true));
 	}
 
 	public WheelKind kind() {
@@ -51,7 +53,7 @@ public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, CarTireBlock.SIDE, FRONT, BACK);
+		builder.add(FACING, CarTireBlock.SIDE, FRONT, BACK, SKIRT);
 	}
 
 	/** 两格是同一条履带上前后相邻的两格：同种方块、同车头、同侧，相对位置正好沿车头前 / 后一格。 */
@@ -92,7 +94,14 @@ public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 			double lateral = (hit.x - pos.getX() - 0.5) * right.getStepX() + (hit.z - pos.getZ() - 0.5) * right.getStepZ();
 			side = lateral >= 0 ? TireSide.RIGHT : TireSide.LEFT;
 		}
-		return withLinks(defaultBlockState().setValue(FACING, facing).setValue(CarTireBlock.SIDE, side), ctx.getLevel(), ctx.getClickedPos());
+		BlockState state = withLinks(defaultBlockState().setValue(FACING, facing).setValue(CarTireBlock.SIDE, side), ctx.getLevel(), ctx.getClickedPos());
+		// 接到已有的一排上：侧裙跟着那一排（整排一起拆装）
+		BlockPos pos = ctx.getClickedPos();
+		for (Direction d : new Direction[]{facing, facing.getOpposite()}) {
+			BlockState n = ctx.getLevel().getBlockState(pos.relative(d));
+			if (rowNeighbours(state, n, pos.relative(d).subtract(pos))) return state.setValue(SKIRT, n.getValue(SKIRT));
+		}
+		return state;
 	}
 
 	@Override

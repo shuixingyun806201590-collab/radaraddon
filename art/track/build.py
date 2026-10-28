@@ -34,7 +34,7 @@ TILES = T.TILES
 
 
 def bones_of(kind):
-    return ("root", "road", "idler", "sprocket") + tuple(f"link{i}" for i in range(G.link_pool(kind)))
+    return ("root", "road", "idler", "sprocket", "link")
 
 
 def uid(*parts):
@@ -206,12 +206,7 @@ def static_face_uv(e, face, mirror):
     lo, hi = e["from"], e["to"]
     tu, tv, tw, th = TILES[mat]
     if mat == "skirt" and face == "east":
-        if e["rot"]:
-            zf, zt, yf, yt = -8.0, -3.0, 4.0, 8.0
-            if mirror:
-                zf, zt = 3.0, 8.0
-        else:
-            zf, zt, yf, yt = lo[2], hi[2], lo[1], hi[1]
+        zf, zt, yf, yt = lo[2], hi[2], lo[1], hi[1]
         ua = lambda z: tu + ((-z if mirror else z) + 9.0) * G.DENS
         va = lambda y: tv + (G.FENDER_Y - y) * G.DENS
         return ua(zt), va(yt), ua(zf), va(yf)
@@ -242,7 +237,13 @@ def statics_java(kind, variant, mirror, q=None):
 
 
 def model_name(kind, variant, mirror):
-    return f"{G.KINDS[kind]['block']}_{variant}" + ("_m" if mirror else "")
+    """bare（拆了侧裙）只剩安装板，左右同一份，不出镜像。"""
+    return f"{G.KINDS[kind]['block']}_{variant}" + ("_m" if mirror and variant != "bare" else "")
+
+
+def model_variants():
+    """[(变体, 镜像)]：四种格 × 左右 + bare。"""
+    return [(v, m) for v in G.BLOCK_VARIANTS for m in (False, True) if not (v == "bare" and m)]
 
 
 def block_model(kind, variant, mirror):
@@ -262,9 +263,11 @@ def to_item_model(mdl, kind):
     for c in mdl.cubes:
         if not c["item"]:
             continue
-        lo = [c["min"][0] + 8, c["min"][1], c["min"][2] + 8]
-        hi = [lo[j] + c["size"][j] for j in range(3)]
-        cubes.append((c, lo, hi))
+        # 履带板只有一块骨骼（整排由排尾格重复画）；物品图标在下段摆 4 块（z −6, −2, 2, 6）
+        for dz in ((-6.0, -2.0, 2.0, 6.0) if c["bone"] == "link" else (0.0,)):
+            lo = [c["min"][0] + 8, c["min"][1], c["min"][2] + 8 + dz]
+            hi = [lo[j] + c["size"][j] for j in range(3)]
+            cubes.append((dict(c, pivot=[c["pivot"][0], c["pivot"][1], c["pivot"][2] + dz]), lo, hi))
     ys = [v for _, lo, hi in cubes for v in (lo[1], hi[1])] + [0.0, 16.0]
     mid = (8.0, (min(ys) + max(ys)) / 2, 8.0)
     q = lambda v, j: r4(8.0 + (v - mid[j]) * sc)
@@ -294,9 +297,9 @@ def to_item_model(mdl, kind):
     }
 
 
-def variant_for(side, front, back):
-    """方块状态 → (变体, 镜像)：车头格 / 车尾格看 front / back；左侧模型绕 Y 转 180°，所以用 z 镜像的那一份。"""
-    v = G.variant_of(G.cell_type(front, back))
+def variant_for(side, front, back, skirt=True):
+    """方块状态 → (变体, 镜像)：车头格 / 车尾格看 front / back；左侧模型绕 Y 转 180°，所以用 z 镜像的那一份；skirt=false → bare。"""
+    v = G.variant_of(G.cell_type(front, back), skirt)
     return v, side == "left"
 
 
@@ -307,12 +310,13 @@ def blockstate(kind):
         for side in ("left", "right"):
             for front in (False, True):
                 for back in (False, True):
-                    v, mirror = variant_for(side, front, back)
-                    y = (rot[f] + (180 if side == "left" else 0)) % 360
-                    e = {"model": "radaraddon:block/" + model_name(kind, v, mirror)}
-                    if y:
-                        e["y"] = y
-                    out[f"back={str(back).lower()},facing={f},front={str(front).lower()},side={side}"] = e
+                    for skirt in (False, True):
+                        v, mirror = variant_for(side, front, back, skirt)
+                        y = (rot[f] + (180 if side == "left" else 0)) % 360
+                        e = {"model": "radaraddon:block/" + model_name(kind, v, mirror)}
+                        if y:
+                            e["y"] = y
+                        out[f"back={str(back).lower()},facing={f},front={str(front).lower()},side={side},skirt={str(skirt).lower()}"] = e
     return {"variants": out}
 
 
@@ -368,9 +372,11 @@ def validate(models, img, items, blocks):
 
 # ---------------- 演示网页 ----------------
 
-def preview_payload(models, png_b64, replays):
-    data = {"texture": "data:image/png;base64," + png_b64, "kinds": {}, "replays": replays,
-            "consts": {"HUB_Y": G.HUB_Y, "LINK_PITCH": G.LINK_PITCH, "P0": G.P0, "REST_Z": G.REST_Z, "TEX": G.TEX}}
+def preview_payload(models, png_b64, replays, mark_b64=""):
+    data = {"texture": "data:image/png;base64," + png_b64, "mark": "data:image/png;base64," + mark_b64, "kinds": {}, "replays": replays,
+            "consts": {"HUB_Y": G.HUB_Y, "LINK_PITCH": G.LINK_PITCH, "P0": G.P0, "REST_Z": G.REST_Z, "TEX": G.TEX,
+                       "FENDER_Y": G.FENDER_Y, "LINK_MIN": G.LINK_MIN, "END_DY": list(G.END_DY), "END_DZ": list(G.END_DZ),
+                       "CLIMB_GAIN": G.CLIMB_GAIN, "CLIMB_MAX": G.CLIMB_MAX}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:
@@ -378,17 +384,18 @@ def preview_payload(models, png_b64, replays):
                           "rot": [r4(v) for v in c["rot"]], "pivot": [r4(v) for v in c["pivot"]],
                           "uv": {f: list(face_uv(c, f)) for f in G.FACES}})
         statics = {}
-        for v in G.BLOCK_VARIANTS:
-            for mirror in (False, True):
-                statics[model_name(kind, v, mirror)] = [
-                    {"min": e["from"], "size": [e["to"][j] - e["from"][j] for j in range(3)], "rot": e["rot"], "origin": e["origin"],
-                     "uv": {f: [r4(x) for x in static_face_uv(e, f, mirror)] for f in e["faces"]}}
-                    for e in G.statics(kind, v, mirror)]
+        for v, mirror in model_variants():
+            statics[model_name(kind, v, mirror)] = [
+                {"min": e["from"], "size": [e["to"][j] - e["from"][j] for j in range(3)], "rot": e["rot"], "origin": e["origin"],
+                 "uv": {f: [r4(x) for x in static_face_uv(e, f, mirror)] for f in e["faces"]}}
+                for e in G.statics(kind, v, mirror)]
         k = G.KINDS[kind]
         data["kinds"][kind] = {"params": dict(k, x_c=G.x_c(kind), static=G.static_comp(kind), road_r=G.road_r(kind),
                                               r=G.r_px(kind), y_b0=G.y_b0(kind), rho_s=G.sprocket_rho(kind),
-                                              y_i=G.idler_y(kind), y_s=G.sprocket_y(kind), pool=G.link_pool(kind),
-                                              rest=[list(G.link_rest(kind, i)) for i in range(G.link_pool(kind))],
+                                              y_i=G.idler_y(kind), y_s=G.sprocket_y(kind), contact_r=G.contact_r(kind),
+                                              susp_max=G.susp_max(kind), fender_dy=G.fender_dy_max(kind),
+                                              wheel_ri=G.end_wheel_r(kind, True), wheel_rs=G.end_wheel_r(kind, False),
+                                              presets=[list(p) for p in G.PRESETS[kind]],
                                               speed_per_rpm=2 * math.pi * G.drive_radius(kind) / 60),
                                "bones": mdl.bones, "cubes": cubes, "statics": statics}
     return data
@@ -407,16 +414,18 @@ def outputs():
         files[rel] = (json.dumps(obj, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
 
     files["assets/radaraddon/textures/block/track.png"] = png
+    mark = io.BytesIO()
+    T.paint_mark().save(mark, format="PNG", optimize=False)
+    files["assets/radaraddon/textures/block/track_mark.png"] = mark.getvalue()
     anims, items, blocks = {}, {}, {}
     for kind, mdl in models.items():
         name = G.KINDS[kind]["block"]
-        for v in G.BLOCK_VARIANTS:
-            for mirror in (False, True):
-                bm = block_model(kind, v, mirror)
-                ZF.fix_data(bm)
-                mn = model_name(kind, v, mirror)
-                blocks[mn] = bm
-                put_json(f"assets/radaraddon/models/block/{mn}.json", bm)
+        for v, mirror in model_variants():
+            bm = block_model(kind, v, mirror)
+            ZF.fix_data(bm)
+            mn = model_name(kind, v, mirror)
+            blocks[mn] = bm
+            put_json(f"assets/radaraddon/models/block/{mn}.json", bm)
         put_json(f"assets/radaraddon/geo/{name}.geo.json", to_geo(mdl, kind))
         put_json(f"blockbench/{name}.bbmodel", to_bbmodel(mdl, kind, png_b64))
         item = to_item_model(mdl, kind)
@@ -431,7 +440,7 @@ def outputs():
     replay_path = HERE / "preview/replays.json"
     replays = json.loads(replay_path.read_text(encoding="utf-8")) if replay_path.is_file() else {}
     template = (HERE / "preview/template.html").read_text(encoding="utf-8")
-    payload = json.dumps(preview_payload(models, png_b64, replays), separators=(",", ":"))
+    payload = json.dumps(preview_payload(models, png_b64, replays, base64.b64encode(mark.getvalue()).decode()), separators=(",", ":"))
     files["preview/index.html"] = template.replace("/*__DATA__*/null", payload).encode("utf-8")
     report = {"errors": errs, "models": stats, "texture": {"size": list(img.size), "sha256": hashlib.sha256(png).hexdigest(),
               "transparent_regions": sorted(T.DECALS)},
@@ -443,6 +452,7 @@ def outputs():
 
 
 GAME_PREFIXES = ("assets/radaraddon/geo/track_", "assets/radaraddon/animations/track.", "assets/radaraddon/textures/block/track.",
+                 "assets/radaraddon/textures/block/track_mark.",
                  "assets/radaraddon/models/item/track_", "assets/radaraddon/models/block/track_",
                  "assets/radaraddon/blockstates/track_", "data/radaraddon/loot_tables/blocks/track_")
 
