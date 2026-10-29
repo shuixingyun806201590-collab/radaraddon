@@ -406,10 +406,11 @@ public final class GroundNavPilot {
 		// every decideEvery ticks on a phase set by the id (vehicles that started together do not all sample on the same tick), and every
 		// tick while stopped (a stop must be re-examined at once)
 		boolean decide = (tick - lastDecideTick >= decideEvery && (tick + id) % decideEvery == 0) || intent.mode == GroundDriveIntent.STOP;
-		// GV-5: a decision put off localStarveTicks by the shared budgets is taken anyway: the 1 ms wall-clock cap and the local count budget
-		// throttle searches and map builds, never collision avoidance (8-tank bench, in-game cap: a tank drove 2 s blind at 11 m/s through
-		// mates that had stopped, because every tick the time was spent before its turn)
-		boolean afford = budget.localLeft() && budget.timeLeft();
+		// GV-5: collision avoidance is not time-sliced. The 1 ms wall-clock cap throttles searches and map builds only (8-tank bench with the
+		// in-game cap: a tank drove 2 s blind at 11 m/s through mates that had stopped, because the time was always spent before its turn;
+		// with the cap applied but late decisions it still met mates at 2–5 m/s). The deterministic local count budget still applies, and a
+		// due decision it refused localStarveTicks ago is taken anyway (fixed tick order: the last tank starved on the count budget too).
+		boolean afford = budget.localLeft();
 		if (decide && !afford && deferredSince < 0) deferredSince = tick;
 		boolean starved = deferredSince >= 0 && tick - deferredSince >= localStarveTicks;
 		if (decide && (afford || starved)) {
