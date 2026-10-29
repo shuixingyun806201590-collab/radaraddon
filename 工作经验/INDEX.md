@@ -44,4 +44,5 @@
 - 遵守AGENTS；经验≤3KiB，索引≤6KiB；归档留证。
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 热像剪纸`→[吊舱手感](lessons/eo-tgp-feel.md)；游戏待验。
 - `打船不破坏 低伤害 船坞坐标 copycat`→[船坐标破坏](lessons/destruction-ship-coords.md)/[船体破坏](lessons/vs-weapon-damage.md)
+- `路网`→[桥/A*](lessons/campaign-roads.md)
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验。

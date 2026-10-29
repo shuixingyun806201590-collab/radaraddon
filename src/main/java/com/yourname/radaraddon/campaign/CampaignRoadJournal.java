@@ -1,0 +1,117 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/**
+ * What the road builder changed in one zone: the first state each block had (prior) and what the road put there (placed),
+ * same contract as CampaignScars (own file per zone under data/radaraddon_campaign_roads, gzip, written on world save).
+ * Undo restores prior only where the block is still what the road placed: anything a player changed since stays theirs.
+ */
+final class CampaignRoadJournal {
+    private static final int MAGIC = 0x52445231, VERSION = 1, CAP = 2_000_000;
+    final int zone;
+    final Long2IntOpenHashMap prior = new Long2IntOpenHashMap(), placed = new Long2IntOpenHashMap();
+    boolean dirty, loaded;
+
+    CampaignRoadJournal(int zone) {
+        this.zone = zone;
+        prior.defaultReturnValue(-1);
+        placed.defaultReturnValue(-1);
+    }
+
+    /** Before the builder writes {@code pos}. */
+    void note(BlockPos pos, BlockState before, BlockState after) {
+        long k = pos.asLong();
+        if (prior.size() < CAP) prior.putIfAbsent(k, Block.getId(before));
+        placed.put(k, Block.getId(after));
+        dirty = true;
+    }
+
+    int size() { return placed.size(); }
+
+    /** Restores up to {@code budget} blocks (highest first so gravel does not drop into the hole); returns blocks handled. */
+    int undo(ServerLevel l, int budget) {
+        if (placed.isEmpty()) return 0;
+        long[] keys = placed.keySet().toLongArray();
+        java.util.Arrays.sort(keys);
+        int n = 0;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int i = keys.length - 1; i >= 0 && n < budget; i--) {
+            long k = keys[i];
+            p.set(k);
+            if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) continue;   // waits for the chunk; never loads it
+            n++;
+            BlockState mine = Block.stateById(placed.get(k)), want = Block.stateById(prior.get(k)), cur = l.getBlockState(p);
+            placed.remove(k);
+            prior.remove(k);
+            dirty = true;
+            if (mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
+            l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+        }
+        return n;
+    }
+
+    /** Blocks still to restore that sit in unloaded chunks (undo waits on those). */
+    int pendingUnloaded(ServerLevel l) {
+        int n = 0;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (long k : placed.keySet()) { p.set(k); if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) n++; }
+        return n;
+    }
+
+    static Path dir(MinecraftServer server) {
+        return server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("radaraddon_campaign_roads");
+    }
+
+    Path file(MinecraftServer server) {
+        return dir(server).resolve("zone-" + zone + ".bin");
+    }
+
+    void load(ServerLevel l) {
+        if (loaded) return;
+        loaded = true;
+        Path f = file(l.getServer());
+        if (!Files.isRegularFile(f)) return;
+        try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(f)))) {
+            if (in.readInt() != MAGIC || in.readInt() != VERSION) throw new IOException("bad road journal header");
+            int n = in.readInt();
+            if (n < 0 || n > CAP) throw new IOException("road journal size " + n);
+            for (int i = 0; i < n; i++) { long k = in.readLong(); prior.put(k, in.readInt()); placed.put(k, in.readInt()); }
+        } catch (IOException ex) {
+            RadarAddonMod.LOGGER.warn("Campaign road journal of zone {} not read: {}", zone, ex.toString());
+        }
+    }
+
+    void save(MinecraftServer server) {
+        if (!dirty) return;
+        try {
+            Files.createDirectories(dir(server));
+            if (placed.isEmpty()) { Files.deleteIfExists(file(server)); dirty = false; return; }
+            try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(file(server))))) {
+                out.writeInt(MAGIC);
+                out.writeInt(VERSION);
+                out.writeInt(placed.size());
+                for (Long2IntMap.Entry e : placed.long2IntEntrySet()) { out.writeLong(e.getLongKey()); out.writeInt(prior.get(e.getLongKey())); out.writeInt(e.getIntValue()); }
+            }
+            dirty = false;
+        } catch (IOException ex) {
+            RadarAddonMod.LOGGER.warn("Campaign road journal of zone {} not saved: {}", zone, ex.toString());
+        }
+    }
+}
