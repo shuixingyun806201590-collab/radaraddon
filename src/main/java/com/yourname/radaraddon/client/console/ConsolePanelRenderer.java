@@ -23,7 +23,7 @@ import org.joml.Matrix4f;
  * 门控照 {@code SensorDisplayRenderer}：&gt; 96 格不画；背面且 &gt; 16 格不画；三档 LOD（24 / 48 格）。
  * 船上：全部用方块局部坐标画在 BER 的 PoseStack 里，不做世界坐标换算（不变量 10）；
  * 距离判断用 {@link SensorDisplayRenderer#blockWorldCenter}（船坞 → 世界）。
- * 部件外观为占位方体（{@link ConsolePartModels}），A1 美术合入后替换。
+ * 部件外观为占位方体（{@link ConsolePartModels}），A1 美术合入后替换；CRT 屏幕由 {@link ConsoleCrtRenderer}（D4）贴动态画布。
  */
 public final class ConsolePanelRenderer implements BlockEntityRenderer<ConsolePanelBlockEntity> {
 
@@ -77,6 +77,8 @@ public final class ConsolePanelRenderer implements BlockEntityRenderer<ConsolePa
             ConsolePartModels.draw(part, pose, vc, u, v, light, overlay, detail, powered, partialTick);
             pose.popPose();
         }
+        // D4：CRT 屏幕（动态画布，门控/LOD 见 ConsoleCrtGate）
+        ConsoleCrtRenderer.renderPanel(be, pose, buffers, cell, cellUp);
         pose.popPose();
     }
 

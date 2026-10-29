@@ -34,5 +34,7 @@ public final class ConsoleClientEvents {
     public static void loggingOut(ClientPlayerNetworkEvent.LoggingOut e) {
         ConsoleClientInteract.reset();
         ConsoleClientLease.clear();
+        ConsoleCrtRenderer.reset();
+        ConsoleCoreDisplayCache.clear();
     }
 }
