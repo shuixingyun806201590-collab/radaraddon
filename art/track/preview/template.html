@@ -138,7 +138,7 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
           <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
         </select>
         <select id="cam" aria-label="镜头" style="width:auto">
-          <option value="side">侧面</option><option value="chase">尾随</option><option value="front">正面</option><option value="top">俯视</option>
+          <option value="side">左侧</option><option value="side2">右侧</option><option value="chase">尾随</option><option value="front">正面</option><option value="top">俯视</option>
         </select>
       </div>
       <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="时间">
@@ -1269,7 +1269,11 @@ function loadScenario(key) {
   R.kind = buildCar(R.rep); buildTerrain(R.rep); resetFx(); R.lastI = -1; R.lastPos = null;
   const s = SCEN.find(x => key.startsWith(x[1] + "_"));
   document.getElementById("scenarioNote").textContent = (s ? s[3] : "") + (R.rep.note ? "（" + R.rep.note + "）" : "");
-  if (key.startsWith("edge")) document.getElementById("cam").value = "front";   // 看侧倾 / 穿模
+  // 场景自带镜头：侧倾 / 穿模看正面；TR-6 H 打掉的是右侧诱导轮，看右侧（断轴 / 松垂 / 滚走的轮子）。换场景时自动设的镜头还回左侧
+  const camSel = document.getElementById("cam");
+  if (R.autoCam && camSel.value === R.autoCam) camSel.value = "side";
+  R.autoCam = key.startsWith("edge") ? "front" : key.startsWith("idlerShot") ? "side2" : null;
+  if (R.autoCam) camSel.value = R.autoCam;
   // TR-4 甩掉的履带：车开走前它在右侧那排后面平铺在地上（ThrownTrackEntity）
   if (R.chain) { world.remove(R.chain); R.chain = null; }
   // TR-5：带画面履带板的回放（铺下 / 甩掉的板按世界坐标画在 world 里，环带上的按帧给的位置摆）
@@ -1409,12 +1413,15 @@ function driveHud(r, speed) {
   if (g !== R.gearShown) { R.prevGear = R.gearShown === undefined ? g : R.gearShown; R.gearShown = g; }
   let gear = g > 0 ? "D" + g : g < 0 ? "R" + (-g) : "N";
   if (sh) gear += Math.abs(g) > Math.abs(R.prevGear) ? "↑" : "↓";
-  const side = (name, row) => {
-    const st = row.status === "off" ? ["甩掉", "bad"] : row.status === "nodrive" ? ["主动轮坏", "warn"] : ["完好", ""];
+  // TR-6 H 端轮掉了（回放 wheel 掩码：侧 × 2 + 0 诱导轮 / 1 主动轮）
+  const gm = R.rep.wheel ? R.rep.wheel[Math.max(0, R.lastI)][0] : 0;
+  const side = (name, row, s) => {
+    const st = row.status === "off" ? ["甩掉", "bad"] : (gm >> (2 * s + 1)) & 1 ? ["主动轮掉", "warn"] : row.status === "nodrive" ? ["主动轮坏", "warn"]
+      : (gm >> (2 * s)) & 1 ? ["诱导轮掉", "warn"] : ["完好", ""];
     return `<span class="${st[1]}">${name} ${st[0]}</span>`;
   };
   el.innerHTML = `<b>${gear.padEnd(3, " ")}</b><span class="bar"><i class="${e > 0.95 ? "hot" : ""}" style="width:${(e * 100).toFixed(0)}%"></i></span>${Math.round(RATED_RPM * e / 10) * 10} rpm<br>`
-    + `${Math.round(speed * 3.6)} km/h · 负荷 ${Math.round(100 * Math.max(0, Math.min(1, r[13 + 2 * N])))}%<br>${side("L", rows[0])} · ${side("R", rows[1])}`;
+    + `${Math.round(speed * 3.6)} km/h · 负荷 ${Math.round(100 * Math.max(0, Math.min(1, r[13 + 2 * N])))}%<br>${side("L", rows[0], 0)} · ${side("R", rows[1], 1)}`;
 }
 // TR-5 帧 i 与 i + 1 之间按时间插值第 s 侧环带上的板（链上第几块顺序固定；rotX = 99 = 已经铺下、不在环带上）；
 // 这一侧完好（null）→ undefined：poseRow 按 loopLinks 自己算（同式）
@@ -1473,7 +1480,7 @@ function updateReplay(dt) {
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
   const mode = document.getElementById("cam").value;
   const tgt = new THREE.Vector3(r[1], r[2] - 0.3, r[3]);
-  const off = mode === "side" ? new THREE.Vector3(-12, 1.2, 0) : mode === "top" ? new THREE.Vector3(0.01, 16, 0.01)
+  const off = mode === "side" ? new THREE.Vector3(-12, 1.2, 0) : mode === "side2" ? new THREE.Vector3(12, 1.2, 0) : mode === "top" ? new THREE.Vector3(0.01, 16, 0.01)
     : mode === "front" ? new THREE.Vector3(0.6, 1.0, -10) : new THREE.Vector3(5, 4.2, 11);
   off.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), mode === "top" ? 0 : yaw));
   camera.position.copy(tgt).add(off); controls.target.copy(tgt);
