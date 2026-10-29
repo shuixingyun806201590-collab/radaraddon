@@ -2319,8 +2319,8 @@ public class TrackSimProbe {
      out(sc, "chainPen", p.chainPen);
      p.frameOut(sc, 0, 1); p.endOut(sc, u);
     }
-    // 演示（--dump）"诱导轮被打飞"：3 m/s 开着，右侧诱导轮被大口径穿甲从外侧车头方向打掉——轮子朝外前方飞出几米、落地翻滚侧躺睡下（生产
-    // WheelDebris，同游戏实体）；同一发断履带，断口在诱导轮弧上，断带链条边开边铺；这一侧不驱动，拖着直走到铺完，刹停
+    // 演示（--dump）"诱导轮被打飞"：3 m/s 开着，右侧诱导轮被大口径穿甲从外侧车头方向打掉——弹往车尾、车体里打，轮子撞上车体 / 履带只弹回
+    // TrackWheelKick.REBOUND 倍（H R2），朝外侧掉出去三四米（往前那段多是 3 m/s 车速带着滚的）、落地翻滚侧躺睡下（生产 WheelDebris，同游戏实体）；同一发断履带，断口在诱导轮弧上，断带链条边开边铺；这一侧不驱动，拖着直走到铺完，刹停
     if (dumping) {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(1.5); p.measure = true;
@@ -2333,7 +2333,8 @@ public class TrackSimProbe {
      for (int t = 0; t < 60 * 3 || u != null && u.state() != TrackUnwind.DONE && t < 60 * 12; t++) p.tick();
      p.towSpeed = Double.NaN; p.brake = 1;
      p.run(2.5);
-     dump("idlerShot_" + kind.id, p, "3 m/s 开着右侧诱导轮被大口径穿甲从外侧车头方向打掉：轮子朝外前方打飞几米、落地翻滚侧躺；同一发断履带，断口在诱导轮弧上，"
+     dump("idlerShot_" + kind.id, p, "3 m/s 开着右侧诱导轮被大口径穿甲从外侧车头方向打掉：弹往车尾、车体里打，轮子撞上车体 / 履带只弹回一点（0.35 倍），"
+       + "朝外侧掉出去三四米（往前那段多是车速带着滚的）、落地翻滚侧躺；同一发断履带，断口在诱导轮弧上，"
        + "断带链条边开边铺；这一侧不驱动，拖着直走到铺完、刹停", "flat");
     }
    }

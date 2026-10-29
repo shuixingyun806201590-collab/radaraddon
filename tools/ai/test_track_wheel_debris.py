@@ -6,7 +6,9 @@
   5 s 位移 ≤ 1 mm/s、最后侧躺或停稳（睡着）；存档读回同一状态接着算轨迹一样、睡着的读回还在原处；四元数换算。
 - H1 R1 打飞（生产 TrackWheelKick + WheelDebris.kick）：机炮 / 大口径三档弹速 × 水平 45° / 正横 / 往下 35° × 车速 0 / 6 m/s，平地 / 台阶边 /
   30° 坡（坡上、坡下）/ 1.5 m 外 3 格墙：穿地 ≤ 1 cm、轮心不进实心（不穿过去）、10 s 内睡下、睡后不动；打飞速度表（大口径 200 m/s 在 5 m/s 到上限、
-  机炮最后一发离车 1–2 m/s）、方向镜像、默认弹、偏心翻滚；同一发断履带的判定（TrackDamage.knockoffBreaksBelt）与断口（breakOnWheel）。
+  机炮最后一发离车 1–2 m/s）、方向（H R2：朝车体 / 车身的分量撞车体只弹回 REBOUND 倍，朝外的不变）、默认弹、偏心翻滚；大口径 200 m/s 从外侧
+  车头 45° / 正横 / 外侧车尾 45° 打（轻 / 重 × 诱导轮 / 主动轮）停在 1–8 m（离开履带看得见）；同一发断履带的判定
+  （TrackDamage.knockoffBreaksBelt）与断口（breakOnWheel）。
 - H R1 ③ 每块履带板记耐久（TrackPlates）的接线：NBT 只新增 / 老档折算、按板扣与断口、修理、客户端相位跟随与渲染、破甲射流进格点（纯函数与场景在
   test_track_sim.py）。
 - H2（同一份生产 TrackLoop / TrackSlackEnd）：缺端轮那头环带不绕被删的轮子（它外上那四分之一圈 ±1 px 没有板；预设 × 格数 × 随机减震 ×
@@ -56,7 +58,10 @@ public class WheelDebrisProbe {
    public double depth(double x, double y, double z) { return 63.0 - y; }
   };
  }
- /** 1 格台阶：x < 0 高 64、x ≥ 0 低 63（方块面在 x = 0）；在高的那格里 = 竖直往上 / 横着出去取近的。 */
+ /**
+  * 1 格台阶：x < 0 高 64、x ≥ 0 低 63（方块面在 x = 0）；在高的那格里 = 竖直往上 / 横着出去取近的；低地面以下、台阶面里侧（墙根那个角）=
+  * 竖直往上 / 到墙根棱 (0, 63) 取近的（H R2：原来只取竖直往上，贴着墙根的点进去 1 cm 也记成 1 m）。
+  */
  static Terrain step() {
   return new Terrain() {
    public double h(double x, double z) { return x < 0 ? 64.0 : 63.0; }
@@ -64,6 +69,7 @@ public class WheelDebrisProbe {
     if (x >= 0) return 63.0 - y;
     double d = 64.0 - y;
     if (y >= 63.0 && y < 64.0) d = Math.min(d, -x);
+    else if (y < 63.0) d = Math.min(d, Math.hypot(x, 63.0 - y));
     return d;
    }
   };
@@ -197,7 +203,23 @@ public class WheelDebrisProbe {
     tab.append(k == 0 ? "机炮" : "大口径").append(' ').append((int) speeds[k]).append(" m/s → 冲量 ").append(f(r[5])).append(" / 离车 ").append(f(r[6]))
       .append(" m/s、停在 ").append(f(r[4])).append(" m；");
    }
-   data("H1 R1 " + kind.id + " " + (idler ? "idler" : "sprocket") + " 打飞（轮重 " + f(new WheelDebris(kind, idler).mass()) + " kg，平地静止、水平 45°）：" + tab);
+   data("H1 R1 " + kind.id + " " + (idler ? "idler" : "sprocket") + " 打飞（轮重 " + f(new WheelDebris(kind, idler).mass()) + " kg，平地静止、水平 45°，"
+     + (idler ? "外侧车头" : "外侧车尾") + "方向打来 = 朝车身）：" + tab);
+   // H R2 落点（用户 / 协调 10-29：外侧车头方向打来诱导轮 8 m/s 飞回射手那边不对）：大口径 200 m/s、平地静止，外侧车头 45° / 正横 / 外侧车尾 45°
+   // 三个方向打来停在哪：都离开履带看得见（≥ 1 m），朝车身 / 车体那份只弹回 REBOUND 倍，不再飞出近 10 m
+   StringBuilder dir = new StringBuilder();
+   String[] dn = {"外侧车头 45°", "正横", "外侧车尾 45°"};
+   double near = Double.POSITIVE_INFINITY, farD = 0.0;
+   for (int q = 0; q < 3; q++) {
+    double[] r = kickDrop(kind, idler, flat(), false, 0.0, hubPx / 16.0, 0.0, 1.0, shellVel(1.0, q == 0, q == 1 ? 1 : 0, 200.0), TrackDamage.BIG_AP, 0.0, 1);
+    dir.append(dn[q]).append(" → 冲量 ").append(f(r[5])).append(" / 离车 ").append(f(r[6])).append(" m/s、停在 ").append(f(r[4])).append(" m；");
+    near = Math.min(near, Double.isNaN(r[4]) ? 0.0 : r[4]);
+    farD = Math.max(farD, Double.isNaN(r[4]) ? Double.POSITIVE_INFINITY : r[4]);
+   }
+   String wn = kind.id + " " + (idler ? "idler" : "sprocket");
+   data("H R2 " + wn + " 大口径 200 m/s 三个方向打来（平地静止）：" + dir);
+   check(near >= 1.0 && farD <= 8.0, "H R2 " + wn + " 大口径 200 m/s 外侧车头 45° / 正横 / 外侧车尾 45° 打飞：都离开履带看得见、不飞回老远（停在 1–8 m："
+     + f(near) + "–" + f(farD) + " m）");
    for (int ti = 0; ti < 4; ti++) {
     double pen = 0, sleep = 0, drift = 0, far = 0; int awake = 0, runs = 0, inside = 0;
     for (int o = 0; o < (ti == 2 ? 2 : 1); o++) for (int k = 0; k < 4; k++) for (int m = 0; m < 3; m++) for (int s = 0; s < 2; s++) {
@@ -242,7 +264,8 @@ public class WheelDebrisProbe {
   check(big, "H1 R1 大口径穿甲 200 m/s：四种端轮打飞速度都在 5 m/s 到上限 " + TrackWheelKick.KICK_MAX + " m/s 之间");
   check(auto, "H1 R1 机炮穿甲 140 m/s（最后一发）：离车速度 1–2 m/s（基本是掉下来）");
   check(clamp, "H1 R1 打飞速度夹在 [0, 上限]（弹速 0 → 0、极快 → 上限）");
-  // 方向：随机弹道 × 诱导轮 / 主动轮 × 两侧：冲量不朝车体里（· 外侧 ≥ 0）、不朝车身（诱导轮 · 车头 ≥ 0 / 主动轮 ≤ 0）、大小 = speed()；往外 / 往上 ≥ 固定那份
+  // 方向：随机弹道 × 诱导轮 / 主动轮 × 两侧：冲量不朝车体里（· 外侧 ≥ 0）、不朝车身（诱导轮 · 车头 ≥ 0 / 主动轮 ≤ 0）；H R2 朝车体里 / 朝车身的
+  // 分量 = −REBOUND × 弹道那份，朝外 / 朝排外的和竖直的 = 弹道那份（× speed()）；往外 / 往上 ≥ 固定那份
   Random rnd = new Random(3);
   int bad = 0;
   for (int i = 0; i < 2000; i++) {
@@ -254,17 +277,21 @@ public class WheelDebrisProbe {
    double m = 100 + rnd.nextDouble() * 200;
    double[] imp = TrackWheelKick.impulse(sh, round, m, out, fwd, front), all = TrackWheelKick.velocity(imp, out, up);
    double k = Math.sqrt(imp[0] * imp[0] + imp[1] * imp[1] + imp[2] * imp[2]), vs = Math.sqrt(sh[0] * sh[0] + sh[1] * sh[1] + sh[2] * sh[2]);
-   double io = imp[0] * out[0], ifw = -imp[2] * (front ? 1 : -1);
-   if (io < -1e-9 || ifw < -1e-9 || Math.abs(k - TrackWheelKick.speed(round, vs, m)) > 1e-9
+   double io = imp[0] * out[0], ifw = -imp[2] * (front ? 1 : -1), kv = TrackWheelKick.speed(round, vs, m);
+   double so = sh[0] * out[0] / vs, sf = -sh[2] * (front ? 1 : -1) / vs;
+   double eo = (so < 0 ? -TrackWheelKick.REBOUND * so : so) * kv, ef = (sf < 0 ? -TrackWheelKick.REBOUND * sf : sf) * kv;
+   if (io < -1e-9 || ifw < -1e-9 || Math.abs(io - eo) > 1e-9 || Math.abs(ifw - ef) > 1e-9 || Math.abs(imp[1] - sh[1] / vs * kv) > 1e-9 || k > kv + 1e-9
      || Math.abs(all[1] - imp[1] - TrackWheelKick.UP_BASE - TrackWheelKick.UP_FRAC * k) > 1e-9 || all[0] * out[0] < TrackWheelKick.OUT_BASE - 1e-9) bad++;
   }
-  check(bad == 0, "H1 R1 打飞方向：冲量去掉朝车体里 / 朝车身的分量（镜像回去）、大小 = 弹重 × 弹速 × η / 轮重（夹上限）、往外 ≥ 固定那份、往上加固定 + 按冲量那份（往下打的弹照样往下压；2000 组随机弹道；违例 " + bad + "）");
+  check(bad == 0, "H R2 打飞方向：冲量 = 弹道方向 × 弹重 × 弹速 × η / 轮重（夹上限），朝车体里 / 朝车身的分量撞车体只弹回 " + TrackWheelKick.REBOUND
+    + " 倍、朝外 / 朝排外和竖直的不变；往外 ≥ 固定那份、往上加固定 + 按冲量那份（往下打的弹照样往下压；2000 组随机弹道；违例 " + bad + "）");
   double[] out = {1, 0, 0}, fwd = {0, 0, -1};
   double m = new WheelDebris(WheelKind.TRACK_HEAVY, true).mass();
   double[] dn = TrackWheelKick.impulse(null, TrackDamage.BIG_AP, m, out, fwd, true), dh = TrackWheelKick.impulse(new double[]{-150, 0, 150}, TrackDamage.HEAT, m, out, fwd, true);
-  double kd = TrackWheelKick.speed(TrackDamage.BIG_AP, TrackWheelKick.DEFAULT_SPEED, m), r2 = Math.sqrt(0.5);
+  double kd = TrackWheelKick.speed(TrackDamage.BIG_AP, TrackWheelKick.DEFAULT_SPEED, m), r2 = Math.sqrt(0.5) * TrackWheelKick.REBOUND;
   check(Math.abs(dn[0] - kd * r2) < 1e-9 && Math.abs(dn[1]) < 1e-12 && Math.abs(dn[2] + kd * r2) < 1e-9 && Arrays.equals(dn, dh),
-    "H1 R1 没有弹丸（调试指令 / 破甲射流）：按大口径 " + TrackWheelKick.DEFAULT_SPEED + " m/s 从外侧车头方向 45° 打进来（镜像后朝外前方）");
+    "H1 R1 没有弹丸（调试指令 / 破甲射流）：按大口径 " + TrackWheelKick.DEFAULT_SPEED + " m/s 从外侧车头方向 45° 打进来（两个分量都朝车体 / 车身，"
+    + "撞车体各弹回 " + TrackWheelKick.REBOUND + " 倍，朝外前方）");
   // 同一发断履带：车头 / 车尾端格、这一排完好才断；单独一格 / 中间格 / 已断 / 已甩掉不断
   check(TrackDamage.knockoffBreaksBelt(TrackPose.FRONT_END, TrackDamage.OK) && TrackDamage.knockoffBreaksBelt(TrackPose.REAR_END, TrackDamage.OK)
     && !TrackDamage.knockoffBreaksBelt(TrackPose.SINGLE, TrackDamage.OK) && !TrackDamage.knockoffBreaksBelt(TrackPose.MID, TrackDamage.OK)
@@ -550,7 +577,7 @@ def static_checks():
                 and "d.kick(r.x, r.y, r.z, imp[0], imp[1], imp[2]);" in dropm and "if (r.length() > d.radius)" in dropm
                 and "cell.beltSpeed() / rc" in dropm and "level.addFreshEntity(e)" in dropm,
                 "H1 R1 生成：轮心（端轮偏移 / 减震 / 液气，同画面）船坞 → 世界走 VsPhysics；初速 = 车身点速度 + 弹的动量打飞那份（TrackWheelKick：冲量 / 轮重、"
-                "镜像掉朝车体 / 车身的分量、夹上限）+ 固定往外 / 往上；命中点偏心 → 翻滚；转速 = 履带线速度 / 端轮半径 + 随机"))
+                "朝车体 / 车身的分量撞车体只弹回 REBOUND 倍、夹上限）+ 固定往外 / 往上；命中点偏心 → 翻滚；转速 = 履带线速度 / 端轮半径 + 随机"))
     arm, bridge = _text(WHEEL / "TrackArmor.java"), _text(WHEEL / "TrackArmorBridge.java")
     scope, nap = _text(WHEEL / "TrackShellScope.java"), _text(SRC / "munitions/big_cannon/NavalApImpact.java")
     rcws = _text(SRC / "rcws/RcwsShellFlight.java")
