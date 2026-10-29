@@ -1,0 +1,48 @@
+package com.yourname.radaraddon.client.vsr;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+
+/**
+ * VSR-1 client switches ({@code radaraddon-vsr-client.toml}). Spec only, no Minecraft types; registered from the
+ * client-only branch of {@code RadarAddonMod}.
+ */
+public final class ShipRenderHealConfig {
+    public static final String FILE = "radaraddon-vsr-client.toml";
+    public static final ForgeConfigSpec SPEC;
+    public static final ForgeConfigSpec.BooleanValue AUTO_HEAL;
+    public static final ForgeConfigSpec.BooleanValue REPAIR_MISSING;
+    public static final ForgeConfigSpec.BooleanValue LOG_HEALS;
+    public static final ForgeConfigSpec.BooleanValue REBUILD_ORDER;
+
+    static {
+        ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+        b.push("shipRenderHeal");
+        AUTO_HEAL = b.comment("Re-mark a newly seen VS ship's shipyard sections dirty 1 s / 3 s / 10 s after it appears,"
+                        + " then re-check at 20 s / 40 s. Fixes ship chunks that stay invisible until F3+A.")
+                .define("autoHeal", true);
+        REPAIR_MISSING = b.comment("With Embeddium: also recreate render sections of ship chunks the renderer"
+                        + " reports ready but never created.")
+                .define("repairMissing", true);
+        REBUILD_ORDER = b.comment("With Embeddium and VS 2.3: build ship sections before world sections (backport of"
+                        + " VS 2.4.0's rebuild-order fix, VS issue #976). Inactive when the installed VS already has it.")
+                .define("rebuildOrder", true);
+        LOG_HEALS = b.comment("Log '[VSR] heal ship <id> sections=<n> pass=<k>' (throttled).")
+                .define("logHeals", true);
+        b.pop();
+        SPEC = b.build();
+    }
+
+    private ShipRenderHealConfig() {}
+
+    public static boolean rebuildOrderEnabled() {
+        return get(REBUILD_ORDER, true);
+    }
+
+    static boolean get(ForgeConfigSpec.BooleanValue v, boolean fallback) {
+        try {
+            return v.get();
+        } catch (IllegalStateException notLoaded) {
+            return fallback;
+        }
+    }
+}

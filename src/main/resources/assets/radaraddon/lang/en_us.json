@@ -47,6 +47,7 @@
   "gui.radaraddon.hmdhud.hint": "Click HUD to drag; radar corners resize",
   "gui.radaraddon.hmdhud.follow": "Follow master",
   "gui.radaraddon.hmdhud.reset_ok": "§aAirborne HUD layout reset",
+  "commands.radaraddon.ship_redraw": "Redrew %s nearby ship(s), %s section(s) marked (radius %s)",
   "block.radaraddon.laser_targeting_pod": "Laser Targeting Pod",
   "block.radaraddon.laser_targeting_pod.tooltip": "Legacy gimbal station (still works)",
   "block.radaraddon.electroopticalpod_2": "Electro-Optical Pod II",

@@ -47,6 +47,7 @@
   "gui.radaraddon.hmdhud.hint": "点HUD元件拖动；雷达框角缩放",
   "gui.radaraddon.hmdhud.follow": "跟随主色",
   "gui.radaraddon.hmdhud.reset_ok": "§a机载HUD布局已重置",
+  "commands.radaraddon.ship_redraw": "已重绘附近 %s 艘船，标记 %s 个区段（半径 %s）",
   "block.radaraddon.laser_targeting_pod": "激光瞄准吊舱",
   "block.radaraddon.laser_targeting_pod.tooltip": "过时遥控站，仍可用",
   "block.radaraddon.electroopticalpod_2": "光电吊舱II型",
