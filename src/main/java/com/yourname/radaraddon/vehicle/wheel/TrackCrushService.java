@@ -15,6 +15,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -39,7 +41,7 @@ import net.minecraftforge.fml.common.Mod;
  * 米卢打击区），世界方块被拆前记战役节点疤（{@link CampaignScars#noteBreak}，节点撤走时补回）；setBlock 的 Mixin 钩子照常走。
  * <p>
  * 一 tick 里同一艘船的多个候选（两条履带同时撞上两列墙）各自按整车动能判（卡 3-G），掉速按拆掉的总代价从最快那处一起扣
- * （√(u² − 2ΣC/m)，扣光就停）；只要有一处没拆动（硬度 / 后面顶着 / 冷却中还立着），这次就不补速度（车还被那一处顶着）。
+ * （√(u² − 2ΣC/m)，扣光就停）；只要有一处没拆动（硬度 / 太厚 / 冷却中还立着），这次就不补速度（车还被那一处顶着）。
  * 明确不做：车体（非履带）撞墙、拆别的船的方块、推土 / 推方块。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
@@ -124,12 +126,13 @@ public final class TrackCrushService {
 			}
 			q.cool(pos.asLong(), tick);
 			// 卡 3-G：每处各用整车动能 ½ m u² 判（两条履带同时撞上两列墙，各自够就各自碎）
-			TrackCrushVerdict v = TrackCrush.decide(c.mass(), e[0], column(level, pos, d, box));
+			TrackCrushBlock[] up = column(level, pos, d, box);
+			TrackCrushVerdict v = TrackCrush.decide(c.mass(), e[0], up);
 			if (!v.crush()) {
 				held = true;
 				continue;
 			}
-			crush(level, pos, v.count(), q, tick);
+			crush(level, pos, d, up, v.count(), q, tick);
 			spent += v.cost();
 			if (first == null) {
 				first = new double[]{d[0], d[1], c.point().x, c.point().y, c.point().z, 0.0, e[0]};
@@ -199,19 +202,36 @@ public final class TrackCrushService {
 		return up;
 	}
 
-	/** 一格的方块事实（只读已加载区块；后面两格没加载 = 顶着）。 */
+	/** 一格的方块事实（只读已加载区块；量厚度时后面哪格没加载 = 太厚）。 */
 	private static TrackCrushBlock facts(ServerLevel level, BlockPos p, int[] d) {
-		if (!loaded(level, p)) return new TrackCrushBlock(false, false, false, false, false, false, -1.0, true, true);
+		if (!loaded(level, p)) return new TrackCrushBlock(false, false, false, false, false, false, -1.0, TrackCrush.THICK_MAX + 1, false, true);
 		BlockState st = level.getBlockState(p);
 		boolean air = st.isAir();
 		boolean solid = !air && !st.getCollisionShape(level, p).isEmpty();
-		boolean backed = backed(level, p.offset(d[0], 0, d[1])) || backed(level, p.offset(2 * d[0], 0, 2 * d[1]));
 		return new TrackCrushBlock(true, VsPhysics.shipAt(level, p) != null, air, !st.getFluidState().isEmpty(), st.hasBlockEntity(), solid,
-				st.getDestroySpeed(level, p), backed, guarded(level, p));
+				st.getDestroySpeed(level, p), thickness(level, p, d), terrain(st), guarded(level, p));
 	}
 
-	private static boolean backed(ServerLevel level, BlockPos q) {
-		return !loaded(level, q) || solid(level, q);
+	/**
+	 * TR-6 G R1 墙在这一高度有几层：从 p 起沿 d 连续有碰撞箱的格数（p 本身算 1），量到 {@link TrackCrush#THICK_MAX} + 1 为止；
+	 * 中途哪格的区块没加载 = 按太厚算（不为它去加载）。
+	 */
+	private static int thickness(ServerLevel level, BlockPos p, int[] d) {
+		int n = 0;
+		for (int k = 0; k <= TrackCrush.THICK_MAX; k++) {
+			BlockPos q = p.offset(d[0] * k, 0, d[1] * k);
+			if (!loaded(level, q)) return TrackCrush.THICK_MAX + 1;
+			if (!solid(level, q)) break;
+			n++;
+		}
+		return n;
+	}
+
+	/** TR-6 G R1 天然地形方块（土堆 / 山坡的料）：泥土类、沙、天然石头（含深板岩 / 下界岩）、菌岩、砂砾、黏土、泥巴、雪块、灵魂沙土、末地石、方解石。 */
+	private static boolean terrain(BlockState st) {
+		return st.is(BlockTags.DIRT) || st.is(BlockTags.SAND) || st.is(BlockTags.BASE_STONE_OVERWORLD) || st.is(BlockTags.BASE_STONE_NETHER)
+				|| st.is(BlockTags.NYLIUM) || st.is(Blocks.GRAVEL) || st.is(Blocks.CLAY) || st.is(Blocks.MUD) || st.is(Blocks.SNOW_BLOCK)
+				|| st.is(Blocks.SOUL_SAND) || st.is(Blocks.SOUL_SOIL) || st.is(Blocks.END_STONE) || st.is(Blocks.CALCITE);
 	}
 
 	/** 项目破坏服务的保护：米卢打击区、打击区；装了 CBC 再看它的"禁止方块破坏"（同 WeaponDestructionService.mayAlterSurface）。 */
@@ -230,13 +250,16 @@ public final class TrackCrushService {
 		return !st.isAir() && !st.getCollisionShape(level, p).isEmpty();
 	}
 
-	/** 从上往下拆（上面的先没，下面那格拆时不会让上面的沙子之类先落下来）：不掉落，原版破碎粒子 / 声音，照常通知邻居。 */
-	private static void crush(ServerLevel level, BlockPos pos, int count, TrackCrushQueue q, long tick) {
+	/** 从上往下、从后往前拆（上面的先没，下面那格拆时不会让上面的沙子之类先落下来）：不掉落，原版破碎粒子 / 声音，照常通知邻居。 */
+	private static void crush(ServerLevel level, BlockPos pos, int[] d, TrackCrushBlock[] up, int count, TrackCrushQueue q, long tick) {
 		for (int k = count - 1; k >= 0; k--) {
-			BlockPos p = pos.above(k);
-			CampaignScars.noteBreak(level, p, level.getBlockState(p));
-			level.destroyBlock(p, false);
-			q.cool(p.asLong(), tick);
+			// TR-6 G R1 两 / 三层的墙整块撞穿：这一行沿 d 有几层就拆几层（代价已按层数算），后面那层不留着再挡一次
+			for (int j = up[k].thick() - 1; j >= 0; j--) {
+				BlockPos p = pos.above(k).offset(d[0] * j, 0, d[1] * j);
+				CampaignScars.noteBreak(level, p, level.getBlockState(p));
+				level.destroyBlock(p, false);
+				q.cool(p.asLong(), tick);
+			}
 		}
 	}
 

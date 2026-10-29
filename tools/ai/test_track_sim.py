@@ -1375,6 +1375,14 @@ public class TrackSimProbe {
      out("gears_" + t, "top", p.gearHi); out("gears_" + t, "topRel", p.speed() / vmax);
      out("gears_" + t, "dipRatio", aBefore > 0 ? aDip / aBefore : 9);
      if (p.rec != null) dump("gears_" + kind.id, p, "平地 256 RPM 起步：1 → 6 档逐级升档，最终直驱地速", "flat");
+     // TR-5 R1 停转（转速归零）后变速箱照走：负荷马上回 0、刹停后转速回怠速（原来不步进，停在最后开车那一下 → 停车还是开车的声音）
+     p.rec = null; p.rpmL = p.rpmR = 0; p.accel = 0;
+     p.run(0.5);
+     double loadOff = p.solver.gearbox().load();
+     p.brake = 1; p.run(8.0);
+     out("gears_" + t, "loadOff", loadOff);
+     out("gears_" + t, "idleAfter", Math.abs(p.solver.gearbox().engine() - TrackGearbox.IDLE));
+     out("gears_" + t, "loadAfter", p.solver.gearbox().load());
     }
     // TR-4 A1 坡上：30° 坡（同 ramp30）自动降到低档，坡上不升档；倒车挂倒档到设定速度
     {
@@ -1996,6 +2004,9 @@ GATES = [
     ("gears_", "skips", "<=", 0, "TR-4 自动档：不跳档"),
     ("gears_", "topRel", "range", (0.95, 1.03), "TR-4 自动档：最终到 256 RPM 直驱地速"),
     ("gears_", "dipRatio", "<=", 0.7, "TR-4 自动档：升档时纵向加速度可测地掉一下（换档一晃）"),
+    ("gears_", "loadOff", "<=", 0.01, "TR-5 R1 停转 0.5 s 负荷回 0（用户：停车了还是开车的声音）"),
+    ("gears_", "idleAfter", "<=", 1e-9, "TR-5 R1 停转刹停后发动机回怠速"),
+    ("gears_", "loadAfter", "<=", 0.01, "TR-5 R1 停转刹停后负荷 0"),
     ("hillgear_", "upsOnRamp", "<=", 0, "TR-4 自动档：30° 坡上不升档"),
     ("hillgear_", "lowGear", "<=", 2, "TR-4 自动档：30° 坡上自动降到 1–2 档"),
     ("revgear_", "gear", ">=", 1, "TR-4 自动档：停车后要倒车 → 挂倒档"),

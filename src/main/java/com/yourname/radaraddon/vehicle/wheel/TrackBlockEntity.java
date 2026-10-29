@@ -815,7 +815,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		unwind = null;
 		setChanged();
 		sendData();
-		TrackDamageFx.thrown(sl, from, to);
+		// TR-5 R1 整条甩落不放声音 / 不冒白尘（用户 10-29：落地那声 biu 不要）
 		long id = boundShipId();
 		if (id > 0) VsPhysics.wakeById(id);
 	}
