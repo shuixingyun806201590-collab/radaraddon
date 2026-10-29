@@ -39,9 +39,9 @@ public final class ConsoleContent {
     @SubscribeEvent
     public static void register(RegisterEvent e) {
         e.register(Registries.BLOCK, h -> {
-            PANEL_WALL = new ConsolePanelBlock(ConsolePanelShape.WALL);
+            PANEL_WALL = new ConsolePanelBlock(ConsolePanelKind.WALL);
             PANEL_DESK = new ConsoleDeskPanelBlock();
-            PANEL_SLANT = new ConsolePanelBlock(ConsolePanelShape.SLANT);
+            PANEL_SLANT = new ConsolePanelBlock(ConsolePanelKind.SLANT);
             FRAME = new ConsoleFrameBlock();
             CORE = new ConsoleCoreBlock();
             h.register(id("console_panel_wall"), PANEL_WALL);

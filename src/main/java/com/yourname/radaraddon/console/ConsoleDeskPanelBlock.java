@@ -22,7 +22,7 @@ public class ConsoleDeskPanelBlock extends ConsolePanelBlock {
             DirectionProperty.create("orientation", Direction.Plane.HORIZONTAL);
 
     public ConsoleDeskPanelBlock() {
-        super(ConsolePanelShape.DESK);
+        super(ConsolePanelKind.DESK);
     }
 
     @Override

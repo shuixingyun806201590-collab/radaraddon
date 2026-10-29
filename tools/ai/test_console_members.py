@@ -1,10 +1,14 @@
 """PL-008 D1 (TK-007 1.2/1.4/1.5/3.7/3.8): console membership BFS, placement verdicts, core recompute,
-NBT round trip, layout snapshot, carried drop data, panel load audit, channel skeleton (packets 2/3).
-Compiles the REAL production classes in console/ against minimal stubs and runs them.
+NBT round trip, layout snapshot, carried drop data, panel load audit, channel (0/2/3/4 after the D1+D2a merge).
+Integration section (feat/pl008-int): the merged panel BE keeps BOTH sides -- D1 CorePos/audit/layout and D2a
+typed Parts/lease/dirty cells/value flush; PanelSync carries typed parts + CorePos; part census follows core members.
+Compiles the REAL production classes in console/ (D1 + D2a part layer) against minimal stubs and runs them;
+core Minecraft types (Direction/BlockPos/NBT/byte-exact FriendlyByteBuf) come from console_fixtures.
 Run: python tools/ai/test_console_members.py   (fails on code before D1: the classes do not exist)
 """
 from pathlib import Path
 import shutil
+import console_fixtures as fx
 import subprocess
 import sys
 
@@ -13,7 +17,11 @@ OUT = ROOT / 'build/console-members-test'
 SRC = ROOT / 'src/main/java/com/yourname/radaraddon/console'
 PROD = ['ConsoleNodeKind', 'ConsoleScan', 'ConsoleMeasure', 'ConsolePlaceVerdict', 'ConsoleMembers',
         'ConsoleCoreBlockEntity', 'ConsolePanelBlockEntity', 'ConsolePanelAudit', 'ConsoleAuditEntry', 'ConsoleLog',
-        'ConsoleNetwork', 'ConsolePanelSyncPacket', 'ConsoleCoreSyncPacket']
+        'ConsoleNetwork', 'ConsolePanelSyncPacket', 'ConsoleCoreSyncPacket',
+        # D2a part layer, needed by the merged panel BE / channel (feat/pl008-int)
+        'ConsolePanelKind', 'ConsoleFaceFrame', 'ConsoleHit', 'ConsolePartPortSpec', 'ConsolePartField', 'ConsoleAct',
+        'ConsolePartType', 'ConsolePartTypes', 'ConsolePart', 'ConsolePanelParts', 'ConsolePartLease',
+        'ConsoleActPacket', 'ConsoleValueEntry', 'ConsoleValuePacket', 'ConsoleValueFlush', 'ConsolePartCensus']
 
 STUBS = {
 'org/jetbrains/annotations/Nullable.java': 'package org.jetbrains.annotations;public @interface Nullable{}',
@@ -112,6 +120,38 @@ public static BlockState stateIfLoaded(Level level,BlockPos p){ServerLevel s=(Se
 public static ConsoleCoreBlockEntity core(Level level,BlockPos p){ServerLevel s=(ServerLevel)level;return !s.unloaded.contains(p)&&s.bes.get(p) instanceof ConsoleCoreBlockEntity c&&!c.isRemoved()?c:null;}
 public static ConsolePanelBlockEntity panel(Level level,BlockPos p){ServerLevel s=(ServerLevel)level;return !s.unloaded.contains(p)&&s.bes.get(p) instanceof ConsolePanelBlockEntity c&&!c.isRemoved()?c:null;}}''',
 }
+
+# ---- feat/pl008-int: the merged panel BE depends on the D2a part layer. Core Minecraft types switch to the
+# byte-exact / superset stubs shared with the D2a harness; the world/BE stubs above stay D1's.
+STUBS.update({
+    'net/minecraft/core/Direction.java': 'package net.minecraft.core;' + fx.DIRECTION,
+    'net/minecraft/core/BlockPos.java': 'package net.minecraft.core;' + fx.BLOCKPOS,
+    'net/minecraft/nbt/Tag.java': 'package net.minecraft.nbt;' + fx.TAG,
+    'net/minecraft/nbt/ListTag.java': 'package net.minecraft.nbt;' + fx.LISTTAG,
+    'net/minecraft/nbt/CompoundTag.java': 'package net.minecraft.nbt;' + fx.COMPOUND,
+    'net/minecraft/network/FriendlyByteBuf.java': 'package net.minecraft.network;' + fx.BYTEBUF,
+    'net/minecraft/world/phys/AABB.java': 'package net.minecraft.world.phys;public class AABB{public AABB(net.minecraft.core.BlockPos p){}public AABB inflate(double d){return this;}}',
+    'com/yourname/radaraddon/client/console/ConsoleClientHooks.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientHooks{public static Object last;public static void coreSync(Object p){last=p;}}',
+    'com/yourname/radaraddon/client/console/ConsoleClientSync.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientSync{public static Object last;public static void applyPanel(Object p){last=p;}public static void applyValues(Object p){last=p;}}',
+    'com/yourname/radaraddon/console/ConsoleActServer.java': 'package com.yourname.radaraddon.console;public class ConsoleActServer{public static void handle(ConsoleActPacket p,net.minecraft.server.level.ServerPlayer s){}}',
+    # block -> face frame: the fake BlockState carries the facing; every test panel is a wall panel
+    'com/yourname/radaraddon/console/ConsolePanelBlock.java': 'package com.yourname.radaraddon.console;public class ConsolePanelBlock{public static ConsoleFaceFrame frameOf(net.minecraft.world.level.block.state.BlockState s){return ConsoleFaceFrame.of(ConsolePanelKind.WALL,s.facing(),s.facing());}}',
+    'com/yourname/radaraddon/world/ExistingBlockEntities.java': 'package com.yourname.radaraddon.world;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.level.block.entity.BlockEntity;'
+        'public class ExistingBlockEntities{public static BlockEntity get(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){ServerLevel s=(ServerLevel)l;return s.unloaded.contains(p)?null:s.bes.get(p) instanceof BlockEntity b?b:null;}}',
+})
+_BE = 'net/minecraft/world/level/block/entity/BlockEntity.java'
+STUBS[_BE] = STUBS[_BE].replace(
+    'public void setChanged(){changed++;}public boolean isRemoved(){return removed;}',
+    'public void setBlockState(BlockState s){}public void setChanged(){changed++;}public boolean isRemoved(){return removed;}public void setRemoved(){removed=true;}'
+    'public CompoundTag getUpdateTag(){return new CompoundTag();}public void handleUpdateTag(CompoundTag t){}'
+    'public net.minecraft.world.phys.AABB getRenderBoundingBox(){return null;}')
+_EV = 'net/minecraftforge/network/NetworkEvent.java'
+STUBS[_EV] = STUBS[_EV].replace('public void setPacketHandled(boolean v){handled=v;}',
+    'public void setPacketHandled(boolean v){handled=v;}public net.minecraft.server.level.ServerPlayer getSender(){return null;}')
+_CH = 'net/minecraftforge/network/simple/SimpleChannel.java'
+STUBS[_CH] = STUBS[_CH].replace('public void send(Object target,Object msg){sent.add(msg);}',
+    'public void send(Object target,Object msg){sent.add(msg);}public void sendToServer(Object msg){sent.add(msg);}')
+assert all(k in STUBS[_BE] for k in ('setBlockState', 'getUpdateTag')) and 'getSender' in STUBS[_EV] and 'sendToServer' in STUBS[_CH]
 
 PROBE = r'''
 import com.yourname.radaraddon.console.*;
@@ -291,15 +331,18 @@ public class Probe {
   ConsoleNetwork.register();
   var ch=ConsoleNetwork.CHANNEL;
   ok(ConsoleNetwork.PROTOCOL.equals("1") && ch.version.equals("1") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 1");
-  ok(ch.reg.keySet().equals(Set.of(2,3)) && ch.reg.get(2)==ConsolePanelSyncPacket.class && ch.reg.get(3)==ConsoleCoreSyncPacket.class, "D1 registers only packets 2/3 at TK ids: "+ch.reg);
-  ok(ch.dir.get(2)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT, "both S2C");
+  ok(ch.reg.keySet().equals(Set.of(0,2,3,4)) && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
+     && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class, "D1+D2a register exactly 0/2/3/4 at TK ids: "+ch.reg);
+  ok(ch.dir.get(0)==net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER && ch.dir.get(2)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
+     && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(4)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT, "0 C2S, 2/3/4 S2C");
   ok(ConsoleNetwork.ID_ACT==0&&ConsoleNetwork.ID_TEMPLATE==1&&ConsoleNetwork.ID_VALUE==4&&ConsoleNetwork.ID_FEEDBACK==5&&ConsoleNetwork.ID_SEAT==6, "reserved ids match TK table");
   var buf=new net.minecraft.network.FriendlyByteBuf();
-  ConsolePanelSyncPacket.encode(new ConsolePanelSyncPacket(p(1,2,3),p(4,5,6),partsOf("lamp")),buf);
+  ConsolePanelParts lampOnly=new ConsolePanelParts(); lampOnly.place(ConsolePartTypes.LAMP,1,1,1,1,null);
+  ConsolePanelSyncPacket.encode(new ConsolePanelSyncPacket(p(1,2,3),p(4,5,6),lampOnly.list()),buf);
   ConsolePanelSyncPacket pd=ConsolePanelSyncPacket.decode(buf);
-  ok(pd.pos.equals(p(1,2,3)) && p(4,5,6).equals(pd.core) && pd.parts.equals(partsOf("lamp")), "panel sync round trip");
-  buf=new net.minecraft.network.FriendlyByteBuf(); ConsolePanelSyncPacket.encode(new ConsolePanelSyncPacket(p(1,2,3),null,new ListTag()),buf);
-  ok(ConsolePanelSyncPacket.decode(buf).core==null, "panel sync without core");
+  ok(pd.panelPos().equals(p(1,2,3)) && p(4,5,6).equals(pd.corePos()) && pd.parts().size()==1 && pd.parts().get(0).type==ConsolePartTypes.LAMP, "panel sync round trip (typed parts)");
+  buf=new net.minecraft.network.FriendlyByteBuf(); ConsolePanelSyncPacket.encode(new ConsolePanelSyncPacket(p(1,2,3),null,List.of()),buf);
+  ok(ConsolePanelSyncPacket.decode(buf).corePos()==null, "panel sync without core");
   buf=new net.minecraft.network.FriendlyByteBuf(); ConsoleCoreSyncPacket.encode(ConsoleCoreSyncPacket.of(winner),buf);
   ConsoleCoreSyncPacket cd=ConsoleCoreSyncPacket.decode(buf);
   ok(cd.pos.equals(winner.getBlockPos()) && cd.members.length==1 && BlockPos.of(cd.members[0]).equals(p(1,64,0)), "core sync round trip");
@@ -309,9 +352,51 @@ public class Probe {
   ConsoleCoreBlockEntity cl=new ConsoleCoreBlockEntity(p(0,0,0),CORE); cl.applySync(cd.members); ok(cl.members().contains(p(1,64,0)), "client applySync");
   ok(ca.getUpdatePacket()==null && mid.getUpdatePacket()==null, "getUpdatePacket null on core and panel");
 
-  System.out.println("PASS "+n+" console D1 assertions (BFS/limits/two-core/recompute/NBT/layout/carry/audit/channel); live game NOT_RUN");
+  // ---------------- feat/pl008-int: D1 skeleton + D2a parts live in ONE panel BE (both sides' features present)
+  world=new ServerLevel(); ch.sent.clear();
+  ConsoleCoreBlockEntity ic=core(p(100,64,0));
+  ConsolePanelBlockEntity ip=panel(p(101,64,0));
+  world.put(p(102,64,0),ConsoleNodeKind.FRAME,null);
+  ConsolePanelBlockEntity iq=panel(p(103,64,0));            // reachable only through the frame
+  tick(ic);
+  ok(p(100,64,0).equals(ip.corePos()) && p(100,64,0).equals(iq.corePos()), "int: D1 core powers both panels across the frame bridge");
+  ok(ch.sent.stream().anyMatch(o->o instanceof ConsolePanelSyncPacket sp && sp.panelPos().equals(p(103,64,0)) && p(100,64,0).equals(sp.corePos())), "int: D1 CorePos change sends the D2a typed PanelSync (packet 2)");
+  ConsolePart knob=ip.parts().place(ConsolePartTypes.KNOB,0,0,1,1,"GAIN");
+  ConsolePart ppi=iq.parts().place(ConsolePartTypes.CRT_PPI,1,1,2,2,null);
+  ok(knob!=null && ppi!=null && ip.parts().place(ConsolePartTypes.LAMP,0,0,1,1,null)==null, "int: D2a placement rules on D1 panels (occupied cell rejected)");
+  ch.sent.clear(); ip.partsChanged(); iq.partsChanged();
+  ConsolePanelSyncPacket lastSync=null; for(Object o:ch.sent) if(o instanceof ConsolePanelSyncPacket sp && sp.panelPos().equals(p(101,64,0))) lastSync=sp;
+  ok(lastSync!=null && lastSync.parts().size()==1 && lastSync.parts().get(0).type==ConsolePartTypes.KNOB && "GAIN".equals(lastSync.parts().get(0).label) && p(100,64,0).equals(lastSync.corePos()), "int: partsChanged syncs typed parts + CorePos");
+  ListTag lb=ic.layout().getList("Blocks",10); boolean sawKnob=false, sawPpi=false;
+  for(int i=0;i<lb.size();i++){ ListTag pl=lb.getCompound(i).getList("Parts",10);
+   for(int j=0;j<pl.size();j++){ CompoundTag t=pl.getCompound(j);
+    if("knob".equals(t.getString("Type")) && "GAIN".equals(t.getString("Label")) && t.getCompound("State").contains("Val")) sawKnob=true;
+    if("crt_ppi".equals(t.getString("Type")) && t.getByte("W")==2) sawPpi=true; } }
+  ok(sawKnob && sawPpi, "int: D1 layout snapshot advances with D2a typed parts (state + label)");
+  ok(ConsolePartCensus.of(world,p(101,64,0)).panels==1, "int: D2a pre-merge BFS census stops at a frame");
+  ConsolePartCensus cen=ConsolePartCensus.ofMembers(world,ic.members());
+  ok(cen.panels==2 && cen.parts==2 && cen.crts==1, "int: census over D1 core members spans the frame bridge: "+cen.panels+"/"+cen.parts+"/"+cen.crts);
+  // D2a act -> dirty cell -> tick-end value flush (packet 4); panel itself still has no ticker
+  ok(knob.type.write(knob.state,ConsoleAct.WHEEL_DELTA,5f,world.gameTime) && Math.abs(knob.state.getFloat("Val")-0.25f)<1e-6, "int: continuous knob drag clamped to +0.25 on the D1 panel");
+  ip.markPartDirty(knob.cell); ch.sent.clear(); ConsoleValueFlush.tick(0L);
+  ok(ch.sent.stream().anyMatch(o->o instanceof ConsoleValuePacket vp && vp.panelPos().equals(p(101,64,0)) && vp.entries().size()==1 && vp.entries().get(0).cell()==knob.cell), "int: value packet 4 for the dirty knob");
+  ok(!ip.hasDirty(), "int: dirty cells drained");
+  // D1 cut-off: panel unpowered, D2a parts kept; sync says so
+  world.clear(p(102,64,0)); ic.markMembersDirty(); ch.sent.clear(); tick(ic);
+  ok(iq.corePos()==null && !iq.powered() && iq.parts().size()==1, "int: cut-off panel unpowered, parts kept (TK-007 1.5)");
+  ok(ch.sent.stream().anyMatch(o->o instanceof ConsolePanelSyncPacket sp && sp.panelPos().equals(p(103,64,0)) && sp.corePos()==null && sp.parts().size()==1), "int: unpowered PanelSync still carries the parts");
+  // one save holds D1 CoreX/Y/Z + D2a typed Parts; unknown part type dropped with warnOnce
+  CompoundTag sv=ip.saveWithoutMetadata();
+  CompoundTag zz=new CompoundTag(); zz.putByte("Cell",(byte)15); zz.putString("Type","zzz_unknown"); sv.getList("Parts",10).add(zz);
+  ConsolePanelBlockEntity rl=new ConsolePanelBlockEntity(p(101,64,0),new BlockState("x")); rl.load(sv);
+  ok(p(100,64,0).equals(rl.corePos()) && rl.parts().size()==1 && "GAIN".equals(rl.parts().at(0,0).label) && Math.abs(rl.parts().at(0,0).state.getFloat("Val")-0.25f)<1e-6, "int: CoreX/Y/Z + typed Parts round trip in one BE");
+  ok(com.yourname.radaraddon.RadarAddonLog.LINES.stream().anyMatch(l->l.startsWith("[console] ") && l.contains("zzz_unknown")), "int: unknown part dropped via [console] warnOnce");
+  ok(rl.frame()!=null && rl.frame()==rl.frame(), "int: D2a face frame cached on the D1 BE");
+
+  System.out.println("PASS "+n+" console D1 assertions (BFS/limits/two-core/recompute/NBT/layout/carry/audit/channel + D1/D2a integration); live game NOT_RUN");
  }
- static ListTag partsOf(String type){ ListTag l=new ListTag(); CompoundTag t=new CompoundTag(); t.putByte("Cell",(byte)5); t.putString("Type",type); l.add(t); return l; }
+ /** canonical typed Parts NBT (what ConsolePart.toNbt writes): Cell, Type, W, H, State */
+ static ListTag partsOf(String type){ ListTag l=new ListTag(); CompoundTag t=new CompoundTag(); t.putByte("Cell",(byte)5); t.putString("Type",type); t.putByte("W",(byte)1); t.putByte("H",(byte)1); t.put("State",new CompoundTag()); l.add(t); return l; }
  static void setCore(ConsolePanelBlockEntity pb, BlockPos c){ CompoundTag t=new CompoundTag(); t.putInt("CoreX",c.getX()); t.putInt("CoreY",c.getY()); t.putInt("CoreZ",c.getZ()); pb.load(t); }
  static void invokeBroken(ConsoleCoreBlockEntity c){
   try{ var mth=ConsoleCoreBlockEntity.class.getDeclaredMethod("onBroken",ServerLevel.class); mth.setAccessible(true); mth.invoke(c,world); }
@@ -333,11 +418,6 @@ def main():
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text, encoding='utf-8')
     (OUT / 'src/Probe.java').write_text(PROBE, encoding='utf-8')
-    # CompoundTag.getByte is used by the probe only
-    ct = OUT / 'src/net/minecraft/nbt/CompoundTag.java'
-    ct.write_text(ct.read_text(encoding='utf-8').replace(
-        'public boolean isEmpty()', 'public byte getByte(String k){return m.get(k) instanceof Byte b?b:0;}public boolean isEmpty()'),
-        encoding='utf-8')
     sources = [str(p) for p in (OUT / 'src').rglob('*.java')] + [str(SRC / f'{n}.java') for n in PROD]
     subprocess.run(['javac', '-encoding', 'UTF-8', '-nowarn', '-d', str(OUT / 'classes')] + sources, check=True)
     env = {k: v for k, v in __import__('os').environ.items() if k != 'JAVA_TOOL_OPTIONS'}

@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.console;
 
 import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -14,8 +15,8 @@ import java.util.Optional;
 
 /**
  * 独立通道 {@code radaraddon:console}（TK-007 3.8），照 {@code ArrayNetwork} 写法，不占主通道编号。
- * 编号按 TK-007 表固定：0 Act(C2S, D2a) 1 Template(C2S, D6) 2 PanelSync(S2C) 3 CoreSync(S2C)
- * 4 Value(S2C, D2a) 5 Feedback(S2C, D2b) 6 Seat(S2C, D5)。D1 只注册 2/3（骨架）。
+ * 编号按 TK-007 表<b>写死</b>，不靠注册顺序：0 Act(C2S, D2a) 1 Template(C2S, D6) 2 PanelSync(S2C, D1+D2a)
+ * 3 CoreSync(S2C, D1) 4 Value(S2C, D2a) 5 Feedback(S2C, D2b) 6 Seat(S2C, D5)。PL-008 整合线注册 0/2/3/4。
  * 改任何包字段或注册集合 → 升 {@link #PROTOCOL}；编号只追加不复用。
  */
 public final class ConsoleNetwork {
@@ -35,12 +36,16 @@ public final class ConsoleNetwork {
     private ConsoleNetwork() {}
 
     public static void register() {
+        CHANNEL.registerMessage(ID_ACT, ConsoleActPacket.class, ConsoleActPacket::encode, ConsoleActPacket::decode,
+                ConsoleActPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(ID_PANEL_SYNC, ConsolePanelSyncPacket.class, ConsolePanelSyncPacket::encode,
                 ConsolePanelSyncPacket::decode, ConsolePanelSyncPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(ID_CORE_SYNC, ConsoleCoreSyncPacket.class, ConsoleCoreSyncPacket::encode,
                 ConsoleCoreSyncPacket::decode, ConsoleCoreSyncPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(ID_VALUE, ConsoleValuePacket.class, ConsoleValuePacket::encode, ConsoleValuePacket::decode,
+                ConsoleValuePacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** 面板部件增删 / 所属核心变化：发给追踪该区块的玩家（船坞块同样被追踪）。 */
@@ -55,18 +60,35 @@ public final class ConsoleNetwork {
 
     /** 玩家开始追踪区块：补发该区块里的面板与核心。 */
     public static void sendChunkTo(ServerPlayer player, LevelChunk chunk) {
+        if (player == null || chunk == null) return;
         for (BlockEntity be : chunk.getBlockEntities().values()) {
             if (be instanceof ConsolePanelBlockEntity p) {
-                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), ConsolePanelSyncPacket.of(p));
+                sendTo(player, ConsolePanelSyncPacket.of(p));
             } else if (be instanceof ConsoleCoreBlockEntity c) {
-                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), ConsoleCoreSyncPacket.of(c));
+                sendTo(player, ConsoleCoreSyncPacket.of(c));
             }
         }
     }
 
+    public static void sendToServer(Object packet) {
+        CHANNEL.sendToServer(packet);
+    }
+
+    public static void sendTo(ServerPlayer player, Object packet) {
+        if (player != null) CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+    }
+
+    /** 核心/面板所在块的追踪者（船坞块同样被追踪，照 {@code ArrayNetwork.changed}）；块未加载不发。 */
+    public static boolean sendTracking(ServerLevel level, BlockPos pos, Object packet) {
+        if (level == null || pos == null || !VsPhysics.isLiveLevel(level)) return false;
+        // ServerChunkCache.getChunkNow 已是 LevelChunk（Java 17 不许对同类型做 instanceof 模式）
+        LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) return false;
+        CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> chunk), packet);
+        return true;
+    }
+
     private static void send(BlockEntity be, Object packet) {
-        if (!(be.getLevel() instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(sl)) return;
-        LevelChunk chunk = sl.getChunkSource().getChunkNow(be.getBlockPos().getX() >> 4, be.getBlockPos().getZ() >> 4);
-        if (chunk != null) CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> chunk), packet);
+        if (be.getLevel() instanceof ServerLevel sl) sendTracking(sl, be.getBlockPos(), packet);
     }
 }
