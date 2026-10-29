@@ -385,7 +385,7 @@ def d2():
     for name in ('smokeRing', 'waterDust', 'splash(', 'impact(', 'flash('):
         check('private static void ' + name.rstrip('(') in cl, 'D2: client %s' % name.rstrip('('))
     ext = src('network/ExtNetwork.java')
-    check('PROTOCOL = "6"' in ext and 'NavalGunFxPacket::encode' in ext, 'D2: FX packet on ext channel, protocol 5 -> 6')
+    check(re.search(r'PROTOCOL = "([6-9]|[1-9][0-9])"', ext) and 'NavalGunFxPacket::encode' in ext, 'D2: FX packet on ext channel, protocol >= 6 (7 since SH-3)')
     main = src('network/RadarAddonNetwork.java')
     check('NavalGunFx' not in main and main.count('INSTANCE.registerMessage(') <= 256,
           'D2: FX packet not on the main channel (main stays under 256)')

@@ -65,9 +65,12 @@ public final class NavalGunFxKinds {
 		return distance < SOUND_MID ? LAYER_MID : LAYER_FAR;
 	}
 
-	/** 每层音调：近 0.9（脆）、中 0.7、远 0.5（闷雷）。 */
+	/**
+	 * 每层音调：近 1.0、中 0.88（近层素材略压闷）、远 0.86。10-29 起远层是独立远距素材（Squad 44），
+	 * 不再靠 0.5 降调假装闷雷；保持 近 &gt; 中 &gt; 远。
+	 */
 	public static float layerPitch(int layer) {
-		return layer == LAYER_NEAR ? 0.90F : layer == LAYER_MID ? 0.70F : 0.50F;
+		return layer == LAYER_NEAR ? 1.0F : layer == LAYER_MID ? 0.88F : 0.86F;
 	}
 
 	public static float layerVolume(int layer) {

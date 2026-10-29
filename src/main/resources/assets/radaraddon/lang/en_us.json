@@ -1154,6 +1154,8 @@
   "subtitles.radaraddon.ordinance_explode_far": "distant ballistic explosion",
   "subtitles.radaraddon.naval_cannon_fire": "naval gun fire",
   "subtitles.radaraddon.naval_cannon_fire_far": "distant naval gun fire",
+  "subtitles.radaraddon.naval_shell_explode_near": "Naval shell explosion",
+  "subtitles.radaraddon.naval_shell_explode_far": "Distant naval shell explosion",
   "subtitles.radaraddon.milu_volley_missile": "distant off-map missile volley",
   "subtitles.radaraddon.milu_volley_rocket": "distant off-map rocket volley",
   "subtitles.radaraddon.milu_volley_cannon": "distant off-map artillery volley",
