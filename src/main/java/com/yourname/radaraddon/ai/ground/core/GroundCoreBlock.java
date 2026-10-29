@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.MapColor;
 
 /**
- * {@code radaraddon:ground_ai_core}（GV-1，PL-007：与 {@code ship_ai_core} 同法的单方块 AI 控制）：地面 AI 车（履带 / 车轮 VS 船）上放一个，
+ * {@code radaraddon:ground_ai_core}（GV-1，PL-007：与 {@code ship_ai_core} 同法的单方块 AI 控制）：地面 AI 车（装本模组履带的 VS 船）上放一个，
  * FACING = 车头（放置时朝玩家视线方向，同舰船核心）。方块实体每 tick 跑这辆车的驾驶员（{@code GroundPilots}），写驱动覆盖；
  * 打掉核心 = AI 放手、车刹停（驻车到有人接上 Create 转速 / 红石）。只给战役 AI 蓝图用（GV-3 生成的蓝图引用这个 id）。顶层类。
  */

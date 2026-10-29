@@ -1946,7 +1946,7 @@
   "block.radaraddon.ship_ai_core": "舰船 AI 核心",
   "block.radaraddon.ship_ai_core.tooltip": "仅用于战役 AI 蓝图：一个方块代替 TAOV 舰船导航脑和舵机，箭头朝向船头",
   "block.radaraddon.ground_ai_core": "地面 AI 核心",
-  "block.radaraddon.ground_ai_core.tooltip": "仅用于战役 AI 蓝图：一个方块让履带 / 车轮载具由地面 AI 驾驶，箭头朝向车头；打掉后 AI 放手、车刹停",
+  "block.radaraddon.ground_ai_core.tooltip": "仅用于战役 AI 蓝图：一个方块让履带载具由地面 AI 驾驶，箭头朝向车头；打掉后 AI 放手、车刹停",
   "key.categories.radaraddon.track": "雷达附属：液气悬挂",
   "key.radaraddon.track_hydro_reset": "液气悬挂：复位（整车回到原高）",
   "radaraddon.track.ui.title": "履带悬挂（液气 / 端轮）",

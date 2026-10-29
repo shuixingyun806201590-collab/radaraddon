@@ -859,7 +859,7 @@ public class GroundBench {
 	// ================= 基线逐字段 =================
 	/**
 	 * 20 万组随机输入（全部车轮种类、转速 / 红石 / 收放 / 加长 / 随动 / 损伤标志、NaN 与越界值）：
-	 * 没有覆盖、覆盖过期（含时间倒退）、起落架类遇到新鲜覆盖、驻车遇到玩家输入 → {@link WheelCommand} 与原式逐字段相同（record equals，
+	 * 没有覆盖、覆盖过期（含时间倒退）、非履带（车轮 / 轮胎 / 起落架）遇到新鲜覆盖、驻车遇到玩家输入 → {@link WheelCommand} 与原式逐字段相同（record equals，
 	 * double 按位比）；新鲜覆盖下履带按侧取速度、损伤标志照常。
 	 */
 	static String baseline() {
@@ -888,8 +888,8 @@ public class GroundBench {
 			if (!base.equals(GroundDriveOverride.command(stale, gt, k, anchor, wf, brake, steer, dep, rpm, acc, ext, cas, fl))) diffStale++;
 			GroundDriveOverride fresh = GroundDriveOverride.drive(3, -3, 0.0, fwd, com, gt - r.nextInt(3));
 			WheelCommand fc = GroundDriveOverride.command(fresh, gt, k, anchor, wf, brake, steer, dep, rpm, acc, ext, cas, fl);
-			// 吃覆盖的种类（独立列出，不用被测函数判）：履带、标准车轮、汽车轮胎；起落架类一律不受影响
-			boolean ground = k.isTrack() || k == WheelKind.STANDARD || k.isTire();
+			// 吃覆盖的种类（独立列出，不用被测函数判）：只有履带；车轮 / 轮胎 / 起落架一律不受影响
+			boolean ground = k == WheelKind.TRACK_LIGHT || k == WheelKind.TRACK_HEAVY;
 			if (!ground && !base.equals(fc)) diffGear++;
 			if (ground && !base.equals(fc)) freshUsed++;
 			if (k.isTrack()) {
@@ -918,9 +918,6 @@ public class GroundBench {
 		WheelCommand pc = GroundDriveOverride.command(GroundDriveOverride.park(fwd, 0), 99999, WheelKind.TRACK_HEAVY, new WheelVec(1, 64, 1), fwd,
 				0, 0, 1, 0, 2, 0, Double.NaN, 0);
 		out(sb, "baseline", "parkBrakes", pc.brake() == 1.0 && !pc.driving() ? 1 : 0);
-		WheelCommand wc = GroundDriveOverride.command(GroundDriveOverride.drive(6, 4, 0, fwd, com, 10), 10, WheelKind.STANDARD,
-				new WheelVec(1, 64, 1), fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
-		out(sb, "baseline", "wheelSteerRight", wc.steer() > 0 && Math.abs(wc.driveSpeed() - 5) < 1e-12 ? 1 : 0);
 		return sb.toString();
 	}
 

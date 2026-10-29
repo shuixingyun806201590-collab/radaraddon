@@ -27,7 +27,7 @@ OP `/radar_ai ground goto <x y z> [速度]` / `stop` / `status` 让最近的这�
 ## 3 设计（已实现）
 ### L0 驱动覆盖（`vehicle/wheel/GroundDriveOverride`，纯 Java 不可变 record）
 - 字段：左 / 右目标地速 m/s、刹车、核心车头（船体系）、写入时质心（船坞坐标）、写入 gameTime、`parking`。存在 `VsWheelInducer.groundDrive`（transient volatile，主线程写主线程读，物理线程不读），经 `VsPhysics.groundDrive(ship, o)` 写。
-- `command(o, gameTime, kind, anchorShip, forwardShip, brake, steer, deployed, rpm, accel, extension, caster, track)`：没有 / 过期（> 2 tick 或时间倒退）/ 起落架类 → **原式逐字段**；新鲜：履带按挂点在质心哪侧取左 / 右速度（反装取反），刹车用 AI 的；标准车轮 / 汽车轮胎取两侧均值 + 差速折转向（只认同向轮）；横装（与车头夹角余弦 < 0.7）只刹不驱动。损伤标志照常进 `WheelCommand`（断 / 甩掉 / 主动轮坏不驱动不刹）。自动档仍由 `TrackGearbox` 定。
+- `command(o, gameTime, kind, anchorShip, forwardShip, brake, steer, deployed, rpm, accel, extension, caster, track)`：没有 / 过期（> 2 tick 或时间倒退）/ 非履带（标准车轮 / 汽车轮胎 / 起落架）→ **原式逐字段**（用户 10-29：AI 只操纵本模组的履带）；新鲜：履带按挂点在质心哪侧取左 / 右速度（反装取反），刹车用 AI 的；横装（与车头夹角余弦 < 0.7）只刹不驱动。损伤标志照常进 `WheelCommand`（断 / 甩掉 / 主动轮坏不驱动不刹）。自动档仍由 `TrackGearbox` 定。
 - `parking`（核心被拆）：刹死不驱动，直到这艘船收到 Create 转速或红石（玩家接手 → 原逻辑）。不进存档：读档后不再驻车（见第 7 段）。
 - `WheelBlockEntityBase` 只改那一处构造：`GroundDriveOverride.command(ind.groundDrive(), gameTime, kind, anchorShip, forward, controls.brake(), steerCmd, sequencer.gear(), rpm, accel, extensionNow(), caster, trackFlags())`。
 ### 核心方块（`ai/ground/core/*`，新 id `radaraddon:ground_ai_core`）
@@ -42,7 +42,7 @@ OP `/radar_ai ground goto <x y z> [速度]` / `stop` / `status` 让最近的这�
 - 辨识：`python tools/ai/test_ground_ai.py --identify`（打印）/ `--write`（改写 `GroundModel.T72` 的 GENERATED 段）；测试门检查表与重新辨识一致（相对 3%）。代表性坦克 = 重型履带两侧各 7 格、车宽 4 格（轮距 3 m）、按方块累加质量 / 质心 / 惯量（履带层 1 t/格、甲板层 0.35 t/格、炮塔 6 格 × 0.7 t = 42 t）、20 hp/t（`WheelAccel` 默认 2）。GV-3 换真蓝图后改 `GroundBench.Tank` 的方块表重跑 `--write`。
 ### 闭环台（`tools/ai/ground/GroundBench.java` + `tools/ai/test_ground_ai.py`）
 - 真实 `WheelVehicleSolver` + `WheelGround`（`TrackPose` 接地外形、宽度采样、端轮越障）+ `GroundDriveOverride.command`（与方块实体同一函数）；6 自由度刚体（同 test_track_sim），车体碰撞点沿 ±x / ±z / 上最近方向推出（墙面 10 倍刚度）；体素 + 坡面合成地形、水阻近似；物理 60 Hz、AI 20 Hz、车轮用上一拍 AI 的覆盖（最坏一拍延迟）。GV-2 替身 = 沿折线纯追踪（前视 6 m），离终点 12 m 内给停车点意图。
-- 明确不做：寻路（GV-2）、炮塔 / 蓝图（GV-3）、感知战术（GV-4）、战役接入（GV-5）；车轮车（非履带）的模型辨识；水的浮力 / 进水。
+- 明确不做：寻路（GV-2）、炮塔 / 蓝图（GV-3）、感知战术（GV-4）、战役接入（GV-5）；车轮 / 轮胎载具（AI 只操纵履带，用户 10-29 定）；水的浮力 / 进水。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 1. `python tools/ai/test_ground_ai.py` 全过：≥ 12 个场景到点误差 ≤ 0.5 m、过冲 ≤ 0.5 m、用时 ≤ 限值、翻车 0、卡住率 0；2 格墙上报 STUCK 且刹停；心跳丢失 3.5 s 内停住；窄门 / 拐角车体不碰墙。
@@ -87,8 +87,8 @@ OP `/radar_ai ground goto <x y z> [速度]` / `stop` / `status` 让最近的这�
 
 | 验收 | 证据 | 状态 |
 |---|---|---|
-| 1 | `test_ground_ai.py` 190 门全过：23 个场景（平地 / 身后 / 倒车 / 斜向 / 14 m/s 急停 / 25° 上坡 / 25° 下坡 / 1 格台阶 / 2 格墙 / 15° 横坡 / 沟 / 坑 / 树桩 / 拐角 / 窄门 / 涉水 / 颠簸 / 坡上掉头 / 起步转向 / 蛇形 / 巷道掉头 / 心跳丢失）；该到点的 21 个：误差 0.00–0.18 m（门 0.5）、过冲 ≤ 0.07 m、翻车 0、卡住率 0；树桩 1 次脱困后到点；2 格墙脱困 3 次后 STUCK 并刹停；心跳停更 3.07 s 停住（2 s 超时 + 刹停）；窄门 / 拐角 / 巷道掉头车体 0 碰墙；25° 下坡 2 s 后 ≤ 4.9 m/s | 仿真过 |
-| 2 | 基线 20 万组：无覆盖 / 过期 / 起落架 / 驻车遇玩家输入 与原式逐字段相同（diff 0 / 0 / 0 / 0）；损伤标志照常 100%；左右侧 100%；13 个变异全部被抓（含"车轮不读覆盖"= 改前代码 → flat / behind 到不了） | 仿真过 |
+| 1 | `test_ground_ai.py` 189 门全过：23 个场景（平地 / 身后 / 倒车 / 斜向 / 14 m/s 急停 / 25° 上坡 / 25° 下坡 / 1 格台阶 / 2 格墙 / 15° 横坡 / 沟 / 坑 / 树桩 / 拐角 / 窄门 / 涉水 / 颠簸 / 坡上掉头 / 起步转向 / 蛇形 / 巷道掉头 / 心跳丢失）；该到点的 21 个：误差 0.00–0.18 m（门 0.5）、过冲 ≤ 0.07 m、翻车 0、卡住率 0；树桩 1 次脱困后到点；2 格墙脱困 3 次后 STUCK 并刹停；心跳停更 3.07 s 停住（2 s 超时 + 刹停）；窄门 / 拐角 / 巷道掉头车体 0 碰墙；25° 下坡 2 s 后 ≤ 4.9 m/s | 仿真过 |
+| 2 | 基线 20 万组：无覆盖 / 过期 / 非履带（车轮 / 轮胎 / 起落架）/ 驻车遇玩家输入 与原式逐字段相同（diff 0 / 0 / 0 / 0）；损伤标志照常 100%；左右侧 100%；13 个变异全部被抓（含"车轮不读覆盖"= 改前代码 → flat / behind 到不了） | 仿真过 |
 | 3 | 表与重新辨识一致；辨识门全过 | 仿真过 |
 | 4 | 微基准 378 ns / 车 / 拍（驾驶员 + GroundState + 写覆盖 + 14 格覆盖构造；原来 14 次构造 188 ns）= 0.0004 ms，预算 0.15 ms 的 0.25%；游戏里另有 1 次查船 + 取车轮控制器（每个车轮方块本来每 tick 都做），`/radar_ai ground status` 显示实测平均。物理线程不读覆盖（静态门：`applyForces` 里无 `groundDrive`） | 仿真 + 静态过 |
 | 5 | 车轮类仿真与资源检查见下行；全源码 javac：基线 1107 错 = 本分支 1107 错，逐文件 `diff` 为空（全是 TAOV / ControlCraft / CC / 语音 / Polymorph 等本机没有的库），改动 / 新文件 0 错 | 编译过 |

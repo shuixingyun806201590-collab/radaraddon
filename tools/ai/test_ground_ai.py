@@ -8,7 +8,7 @@
   侧翻边界），与 `GroundModel.T72`（GENERATED 段）比；`--write` 用辨识结果改写 GENERATED 段；
 - scenarios：≥ 12 个场景（平地 / 身后 / 倒车 / 斜向 / 急停 / 上坡 / 下坡 / 1 格台阶 / 2 格墙 / 横坡 / 沟 / 坑 / 树桩 / 拐角 / 窄门 / 涉水 / 颠簸 /
   坡上掉头 / 心跳丢失）：到点误差、用时、过冲、翻车 0、卡住率 0、2 格墙上报卡住、心跳丢失刹停；
-- baseline：20 万组随机输入，没有覆盖 / 覆盖过期 / 起落架类 / 驻车遇玩家输入时 WheelCommand 与原式逐字段相同；
+- baseline：20 万组随机输入，没有覆盖 / 覆盖过期 / 非履带（车轮 / 轮胎 / 起落架）/ 驻车遇玩家输入时 WheelCommand 与原式逐字段相同；
 - perf：主线程一车一拍微基准（≤ 0.15 ms）；
 - static：接线（WheelBlockEntityBase 原参数原顺序、物理线程不读覆盖、经 VsPhysics、核心注册 / 资源 / 语言、无 lambda tick、
   OP 权限 2、无刷物品指令、纯类只依赖纯类、无嵌套类）；
@@ -165,13 +165,12 @@ GATES = [
     ("heartbeat", "stopT", "<=", 3.5, "8 m/s 时意图停更：2 s 心跳超时后刹车，停更起 3.5 s 内停住"),
     ("baseline", "diffNull", "<=", 0, "没有覆盖：WheelCommand 与原式逐字段相同（20 万组随机）"),
     ("baseline", "diffStale", "<=", 0, "覆盖过期（> 2 tick 或时间倒退）：与原式逐字段相同"),
-    ("baseline", "diffGear", "<=", 0, "起落架类遇到新鲜覆盖：不受影响"),
+    ("baseline", "diffGear", "<=", 0, "非履带（标准车轮 / 汽车轮胎 / 起落架）遇到新鲜覆盖：不受影响"),
     ("baseline", "diffParkInput", "<=", 0, "核心拆后驻车，玩家接上 Create 转速 / 红石：原逻辑"),
-    ("baseline", "freshUsed", ">=", 1000, "新鲜覆盖确实生效（履带 / 车轮）"),
+    ("baseline", "freshUsed", ">=", 1000, "新鲜覆盖确实生效（履带）"),
     ("baseline", "flagsKept", "range", (1.0, 1.0), "TR-4 损伤标志照常：断 / 甩掉 / 主动轮坏不驱动不刹、负重轮没了不接地"),
     ("baseline", "sideOk", "range", (1.0, 1.0), "履带按挂点在质心哪侧取左 / 右速度，反装取反"),
     ("baseline", "parkBrakes", ">=", 1, "驻车：刹死不驱动"),
-    ("baseline", "wheelSteerRight", ">=", 1, "车轮：左快右慢 → 右转，速度取两侧平均"),
     ("perf", "nsPerVehicleTick", "<=", 150000, "主线程一车一拍 ≤ 0.15 ms（驾驶员 + 状态 + 14 格覆盖构造）"),
 ]
 
@@ -348,7 +347,7 @@ MUTANTS = [
      "if (o == null || !appliesTo(kind) || anchorShip == null || forwardShip == null) {\n\t\t\treturn new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);",
      "if (o == null || !appliesTo(kind) || anchorShip == null || forwardShip == null) {\n\t\t\treturn new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, Double.NaN, track);",
      "baseline", None, [("baseline", "diffNull")]),
-    ("起落架也吃覆盖", "wheel/GroundDriveOverride", "return kind != null && (kind.isTrack() || kind.frontSteer());", "return kind != null;", "baseline", None,
+    ("非履带也吃覆盖", "wheel/GroundDriveOverride", "return kind != null && kind.isTrack();", "return kind != null;", "baseline", None,
      [("baseline", "diffGear")]),
 ]
 

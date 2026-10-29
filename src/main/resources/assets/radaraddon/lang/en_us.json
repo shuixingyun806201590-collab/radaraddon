@@ -1882,7 +1882,7 @@
   "block.radaraddon.ship_ai_core": "Ship AI Core",
   "block.radaraddon.ship_ai_core.tooltip": "Campaign AI blueprints only: one block replaces the TAOV naval navigator and helm; the arrow faces the bow",
   "block.radaraddon.ground_ai_core": "Ground AI Core",
-  "block.radaraddon.ground_ai_core.tooltip": "Campaign AI blueprints only: one block drives a tracked / wheeled vehicle (ground AI); the arrow faces the front. Breaking it releases the AI and parks the vehicle",
+  "block.radaraddon.ground_ai_core.tooltip": "Campaign AI blueprints only: one block lets the ground AI drive a tracked vehicle; the arrow faces the front. Breaking it releases the AI and parks the vehicle",
   "key.categories.radaraddon.track": "Radar Addon: hydropneumatic suspension",
   "key.radaraddon.track_hydro_reset": "Hydro suspension: reset (whole vehicle back to base height)",
   "radaraddon.track.ui.title": "Track suspension (hydro / end wheels)",
