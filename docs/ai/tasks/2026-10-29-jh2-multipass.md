@@ -79,3 +79,4 @@ jh17 / jh17-s25 连续攻击同一目标 6 轮以上，每一轮都在 400→200
 - 版本证据纠正，完整逐轮数据/无效试法：[复核记录](../reviews/2026-10-29-jh2-gpt.md)。没有证明用户全部实机现象已消失。
 - 交付检查：最终树 multipass 41/0（8变异均能杀死）、flight 28/0、aim 28/0、planner 198/0、专责9+时序1通过；外力台8场景48轮通过。HeliPlanner 68、TacPlanner 60、close_guns 24、TAOV flight 12/authority 15、legacy_restore 37通过。Forge compileJava --offline 成功（57秒）；Forge classpath javac 基线4类/本树5类均exit0。HA-2旧test_heli_aim的28入口+105数学通过，末尾GaPlanner哈希锁指向bf51ea7c，与本任务有意修改冲突，未篡改该断言，不能报全套通过。workspace check exit0。仅合线，不部署。
 
+- 10-29 GPT交付：返修 `83f3c89c` 已推作者分支；合线 `f105c042` 保留最新TR-5。合并树 compileJava --offline 成功（1分），专责9+1通过、workspace check exit0。未部署。
