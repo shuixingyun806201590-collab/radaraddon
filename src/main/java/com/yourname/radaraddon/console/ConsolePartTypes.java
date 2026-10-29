@@ -62,8 +62,12 @@ public final class ConsolePartTypes {
     private static final List<ConsolePartPortSpec> CRT_PORTS = List.of(
             in("video", SIG_V), in("az_mark", SIG_N), in("rng_mark", SIG_N), in("bright", SIG_N), in("mti", SIG_B), in("iff", SIG_B));
     private static final int CRT_ACTIONS = mask(ConsoleAct.CRT_CLICK, ConsoleAct.CRT_SCROLL, ConsoleAct.CONFIG_TO);
-    /** 同步字段：{@code Video} = 接到的视频 kind（0 无 / 1 PPI / 2 A / 3 B，D2b 图写入；D4 据此 + 面板核心坐标取画面） */
-    private static final List<ConsolePartField> CRT_FIELDS = List.of(unit("Bright"), b("Zoom"), b("Video"));
+    /**
+     * 同步字段：{@code Video} = 接到的视频 kind（0 无 / 1 PPI / 2 A / 3 B，D2b 图写入；D4 据此 + 面板核心坐标取画面）；
+     * {@code AzMark/RngMark/Mti/Iff} = 显示参数端口的接线值（D3b 追加，图写入；客户端 CRT 接了线就用它，没接回退核心状态）。
+     */
+    private static final List<ConsolePartField> CRT_FIELDS = List.of(unit("Bright"), b("Zoom"), b("Video"),
+            angle("AzMark"), unit("RngMark"), bool("Mti"), bool("Iff"));
     /** 2×2 或 3×3（放置时按手持物品变体） */
     public static final ConsolePartType CRT_PPI = reg(new ConsolePartType("crt_ppi", 2, 2, new int[][]{{2, 2}, {3, 3}},
             CRT_FIELDS, CRT_PORTS, true, CRT_ACTIONS, 3));

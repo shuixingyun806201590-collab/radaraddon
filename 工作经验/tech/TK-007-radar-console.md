@@ -1,6 +1,6 @@
 # TK-007 DIY 雷达操作台：面板 / 部件 / 接线 / 席位 / CRT（D0 架构定稿）
 
-- 状态：**架构已定（10-29，A 档 Fable）**，D1/D2a/D3a 已合 `feat/pl008-int`，D2b 接线在 `feat/pl008-d2b-wiring`（§13）；D1–D6 所有任务卡以本卡为唯一事实来源，改本卡须经 A 档复核｜首次：2026-10-29｜最近复发：—｜耗时：D0 一轮
+- 状态：**架构已定（10-29，A 档 Fable）**，D1/D2a/D3a 已合 `feat/pl008-int`，D2b 接线在 `feat/pl008-d2b-wiring`（§13）；D3b 雷达机见 §16；D1–D6 所有任务卡以本卡为唯一事实来源，改本卡须经 A 档复核｜首次：2026-10-29｜最近复发：—｜耗时：D0 一轮
 - 关键词：操作台 console 面板 格子 部件 旋钮 拨杆 手轮 CRT PPI A显 B显 接线 线缆 端口 信号 席位 坐下 余辉 琥珀 radaraddon:console ConsoleCore ConsolePanel ConsoleGraph RadarSetState
 - 牵涉模块：新包 `console/`（服务端）+ `client/console/`（客户端）；改动老代码只限 `radar/AntennaBindOps.Kind`、`radar/AntennaIndex` 控制台枚举、`radar/SensorIdlePower`、`block/entity/SearchRadarBlockEntity`（抽状态）、`client/display/SearchPpiPainter`（抽调色板）
 - 相关：[PL-008](../../docs/ai/plans/PL-008-diy-radar-console-20261029.md)（第 7 段用户拍板优先）、[TK-004](TK-004-campaign-seated-player-position.md)（坐席玩家坐标在船坞）、[TK-005](TK-005-nested-contraption.md)（服务端权威包、WeakHashMap 控制器）、[网络容量](../lessons/network-capacity.md)、先例 `display/SensorDisplayAssembler`、`client/display/SensorDisplayRenderer`、`client/display/SensorDisplayHitUtil`、`array/ArrayNetwork`
@@ -339,6 +339,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - `tools/ai/test_console_net.py`：通道包数、顺序、编码往返、`ConsoleActPacket` 夹限与 seq 丢弃。
 - `tools/ai/test_console_seat.py`（D5 补登记）：`Seats` 表（≤4/去重/相对偏移）、椅子找面板、TK-004 入席距离（船坞点先换算、失败拒绝）、椅子局部视角限幅（船转向不漂）、FOV、在席判定、包 6 编码；`--old`/`--mutate`。
 - `tools/ai/test_console_members.py`（D1 补登记）：成员 BFS、放置判定（两核心/32/64）、核心重算与读档、布局快照、掉落携带、读档核对、通道骨架（包 2/3）。
+- `tools/ai/test_console_radar.py`（D3b 补登记，309 项 + 10 变异）：真核心 BE + `ConsoleRadar` + `SensorIdlePower` 跑假世界：未接线全关、4.2 表 16 IN / 14 OUT 逐个接线生效与拆线回默认、面板未加载保持、坐席/CRT 观众不闲置关机与 wake、`RadarSet` NBT、包 7、CRT 接线解析；`--old`/`--mutate`。
 - `tools/ai/test_console_crt.py`（D4 补登记）：旧墙屏 PPI 像素逐字节不变（基线 vs 现源码 19 场景）、`PpiPalette`/余辉/成像、A/B 显、无视频、V 桩、显示参数回退表、门控与 LOD、CRT 贴图池；`--old`/`--mutate`/`--preview DIR`。
 - 日志：`[console] <核心坐标> …`（每类 `warnOnce`）。
 
@@ -420,3 +421,20 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 下席：Shift（原版）、死亡、旁观、断线（`PlayerLoggedOutEvent` 先 `stopRiding`，早于 `PlayerList.save`）、椅子拆/核心没了或不再登记（实体 tick，20 tick 复核）→ `EntityMountEvent` 发包 6 exit。坐着 Shift 被原版占用：坐着不能 Shift+滚轮/Shift+右键拆部件。
 - 包 6 `ConsoleSeatPacket` S2C：`corePos(l), seatPos(l), enter(bool), facing(b 0..3), basePitch(f), yawLim(f), pitchUp(f), pitchDown(f)` = 34 B；console 通道 **PROTOCOL "1" → "2"**（与并行 D2b 撞号时合线取下一个号，均未部署）。
 - 接口：`ConsoleSeats.anySeated(sl, corePos)`（D3b "在用"）、`ConsoleSeats.isSeatedAt(player, corePos)`（已接 `mayOperateAntenna`）、`ConsoleSeatView.active()/zoomed()/corePos()`（A3）。
+
+## 16 D3b 雷达机登记（10-29，Claude 云会话代执行 D3b，分支 `feat/pl008-d3b-radar`，基于 `feat/pl008-int@ababc64a`；**待 A 档复核**）
+
+- 类：`ConsoleRadarPorts`（纯：`offState` 全关起步 / `changedInputs` / `out` / `pickMark`）、`ConsoleRadarLive`（OUT 用实况快照）、`ConsoleRadar`（`RadarSetHost`，键 = 核心坐标，tick 照 `SearchRadarBlockEntity.tick`，扫描/发包走 D3a `RadarSetScan`）、`ConsoleRadarSyncPacket`（包 7）；客户端 `ConsoleCrtWires`（纯）+ `ConsoleWireResolver`（`ConsoleClientSetup` 装入，替换 D4 桩）。
+- 核心 tick：成员 → 图求值（**无线缆也求**，拆最后一根线才能回默认）→ `ConsoleRadar.apply`（`changedInputs` → `RadarSetDriver.apply`）→ `ConsoleRadar.tick` → 包 7（变了才发）→ 天线名录。OUT = 上一 tick 末 `RadarSetState` + `ConsoleRadarLive`（§3.5）。客户端 ticker 只按包 7 镜像转碟（同搜索雷达 `clientMirror`，船坞方块包发不出去），不求值不扫描（不变量 1 的客户端解释）。
+- **核心雷达机全关起步**：`powered/tx/dlink=false`、量程 0 档（75）；`RadarSet` 读档缺键 = 关（D1 时代只有 `Ant*` 的档读入即全关）。读档后第一次求值把 13 个 B/N IN 端口全交一遍 Driver（未接线 = 默认）。
+- **"接着线但本拍没喂到"= 保持**（部件面板区块未加载，求值跳过）：不当拆线、不回默认；真拆线 / 剪线才回默认。
+- `set.tx=false`：开机转天线，不进 `RadiatingEmitterIndex`、注销数据链、清回波、不调 `refreshIffFriends`（不辐射就没有 IFF 友军回波）。量程按档位存 `searchRadius`，不被碟口径永久削（显示仍 `RadarSetEmit.radius` 取小）；`out.range_m` = 档位量程。
+- `set.mark`：`RadarSetHost.markTarget()`（默认 0）；核心 = 方位标线（PPI 数学角）× 距离标线（× 显示量程）交点最近回波，没有回波 = 0。`set.send_fcr` 照 D3a `LockShipPacket.handOff(…, null)`。`set.sector_w` 未接线 = 端口默认 0 → 夹到 10°（不是 75°）——模板必须接。
+- OUT：`pwr_ok`=active、`warming`、`tx_on`=tx∧active∧有馈源碟、`ant_ok`=findForConsole≠null、`ant_az`=碟视线 `ScanContext.headingOf`（关机也读）、`jammed`=active∧压制、`contacts`、`range_m`、`dlink_ok`=本核心坐标的数据链条目在有效期、`iff_reply`=IFF 询问窗口内有友军回波（E 上升沿一次）、`tgt_sel`=`selected`；V 端口 = 种类常量。
+- 在用 / 闲置：`SensorIdlePower.isGuiOrWatch` 末尾加 `ConsoleSeats.anySeated`（只读已有 BE），`menuPos` 认 `ConsoleCoreMenu`；`sleep` → `core.idleSleep()`（关机；拨杆仍开不会自己再开）；`wake` → 只在 `set.pwr` 接着且为开时开机。CRT 观众经 `WatchSensorFeedPacket`（加核心分支 `syncToPlayer`）登记 = 在用。
+- 数据链：`RadarSetScan.publishLink`（Kind SEARCH，默认呼号 `SR-…`，键 = 核心坐标）；关机 / 不发射 / `dlink=false` / 拆核心注销。
+- 通道 `radaraddon:console` **PROTOCOL "3"**：包 7 `ConsoleRadarSyncPacket` S2C = `pos(l), flags(b: 1 active/2 warm/4 cool/8 tx/16 mti/32 tws/64 dlink), range(varint), gain, bright, azMark, rngMark, sectorCtr, sectorHalf(f), iffUntil(l)` = 42..44 B，状态变化的 tick 发（≤1/tick/台）+ 区块开始追踪补发；客户端 → `ConsoleCoreDisplayCache.put`（D4 回退表的 `RadarSet` 键）+ 核心 `clientMirror`。CRT 同步字段追加 `AzMark(angle), RngMark(unit), Mti, Iff`（包 2/4 编码变）。注册 0/2/3/4/5/6/7（1 留 D6）。主通道 251 / 372 不变。
+- CRT 解析：视频 = CRT 状态 `Video`（图写、拆线回 0）→ `{面板核心, PPI/A/B}`；显示参数 = 客户端线缆表（包 3）里该 CRT 端口**有入线**才用接线值，否则 null → `ConsoleCrtParams` 回退包 7 状态（D0 ③ 成立）。
+- 未做：§3.5"无人时每 20 tick 求值"（按钮 2 tick 弹起会被吃掉；全量 ≤ 1k 次运算/tick 在预算内），留 MSPT 实测后再议。
+- 给 D6：`core.radarSet()/radar()/radarLive()/inputs()`、`ConsoleRadarPorts.offState()`、端口 ID 表；模板注意 `set.range` 用 6 档旋钮、`sector_ctr/sector_w/az_mark` 用手轮（N 端口按汇端口范围夹限、不缩放）。
+

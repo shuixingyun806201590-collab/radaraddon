@@ -82,7 +82,8 @@ public final class ConsolePartType {
             case "digits": s.putFloat("Val", 0f); s.putByte("Fmt", (byte) 0); break;
             case "terminal": s.putByte("Type", ConsolePartPortSpec.SIG_B); s.putFloat("Val", 0f); break;
             case "crt_ppi": case "crt_a": case "crt_b":
-                s.putFloat("Bright", 0.8f); s.putByte("Zoom", (byte) 0); s.putByte("Video", (byte) 0); break;
+                s.putFloat("Bright", 0.8f); s.putByte("Zoom", (byte) 0); s.putByte("Video", (byte) 0);
+                s.putFloat("AzMark", 0f); s.putFloat("RngMark", 0f); s.putBoolean("Mti", false); s.putBoolean("Iff", false); break;
             case "label": s.putString("Text", ""); break;
             default: break;
         }

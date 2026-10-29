@@ -2,6 +2,7 @@ package com.yourname.radaraddon.console;
 
 import com.yourname.radaraddon.radar.AntennaBindOps;
 import com.yourname.radaraddon.radar.AntennaIndex;
+import com.yourname.radaraddon.radar.RadarSetState;
 import com.yourname.radaraddon.vs2.ShipBlockAccess;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
@@ -30,7 +31,8 @@ import java.util.function.Function;
 /**
  * 操作台核心 BE（TK-007 1.3/3.5/3.7）：唯一 tick 源。D1 负责成员（BFS 连通）、天线绑定（第五种控制台）、
  * 布局快照与掉落物携带数据；D2b 在这里持有线缆图 {@link ConsoleGraph} 并每 tick 全量求值（本 BE 即 {@link ConsoleGraphHost}）；
- * 雷达机 {@code RadarSet}（D3b）、席位 {@code Seats}（D5，{@link ConsoleSeats} 读写）；雷达机先原样往返，不解释内容。
+ * D3b：雷达机状态 {@link RadarSetState}（存档键 {@code RadarSet}，含天线绑定）+ 扫描流程 {@link ConsoleRadar}，
+ * 核心 IN 端口经 {@code RadarSetDriver} 驱动雷达机、OUT 端口读雷达机（{@link ConsoleRadarPorts}）；席位 {@code Seats}（D5，{@link ConsoleSeats} 读写）。
  */
 public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphHost {
 
@@ -55,8 +57,15 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
     private final ConsoleGraph graph = new ConsoleGraph();
     /** 求值期间的面板缓存（每 tick 清） */
     private final Map<BlockPos, ConsolePanelBlockEntity> panelCache = new HashMap<>();
-    /** D3b：雷达机状态；D1 只用其中 AntX/AntY/AntZ/AntEx。 */
-    private CompoundTag radarSet = new CompoundTag();
+    /** D3b：雷达机状态（全关起步，不变量 2）；天线绑定也在这里（键 AntX/AntY/AntZ/AntEx）。 */
+    private RadarSetState radarSet = ConsoleRadarPorts.offState();
+    /** D3b：扫描缓存与 tick 流程（服务端；客户端只用它按包 7 镜像转碟）。 */
+    private final ConsoleRadar radar = new ConsoleRadar(this);
+    /** 上一 tick 末的雷达机实况（核心 OUT 端口读，§3.5） */
+    private ConsoleRadarLive radarLive = ConsoleRadarLive.NONE;
+    /** 上次发出的包 7（只发变化） */
+    @Nullable
+    private ConsoleRadarSyncPacket radarSent;
     /** D5：席位表 {@code [{DX,DY,DZ}]}（相对核心，≤ 4，{@link ConsoleSeats}）；谁坐着不存档。 */
     private ListTag seats = new ListTag();
     /** 最近一次完好布局（D6 修复/布局记录用），相对核心坐标。 */
@@ -114,6 +123,9 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         long gt = sl.getGameTime();
         if (be.membersDirty || gt - be.lastValidate >= VALIDATE_TICKS) be.recomputeMembers(sl);
         be.evaluateGraph(sl);
+        be.radar.apply(sl, be.inputs());
+        be.radar.tick(sl);
+        be.syncRadar(sl);
         boolean beat = gt - be.dirBeatGt >= 40L;
         if (beat) be.dirBeatGt = gt;
         be.dirHash = AntennaBindOps.syncDirectoryToViewers(sl, pos, AntennaBindOps.Kind.CONSOLE, be.dirHash, beat);
@@ -220,9 +232,11 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         setChanged();
     }
 
-    /** TK-007 §3.5 第 2 步：每 tick 全量求值；没有线缆时不花时间。 */
+    /**
+     * TK-007 §3.5 第 2 步：每 tick 全量求值。没有线缆也要求值一次（O(端口数)）：最后一根线拆掉后，
+     * 核心 IN 端口要回到默认值并交给雷达机（拆线回默认 = 关）。
+     */
     void evaluateGraph(ServerLevel sl) {
-        if (graph.isEmpty()) return;
         panelCache.clear();
         int before = graph.version();
         graph.evaluate(this);
@@ -287,10 +301,10 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         }
     }
 
-    /** D2b：核心 OUT 只有常量默认（V = kind）；D3b 换成雷达机状态。 */
+    /** D3b：核心 OUT ← 上一 tick 末的雷达机状态与实况（V = 画面种类常量）。 */
     @Override
     public double coreOut(ConsoleCorePorts.Spec spec) {
-        return spec == null ? 0 : spec.dflt();
+        return ConsoleRadarPorts.out(spec, radarSet, radarLive, level != null ? level.getGameTime() : 0L);
     }
 
     @Override
@@ -349,10 +363,53 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         return layout.copy();
     }
 
-    // ---------------------------------------------------------------- 雷达机 / 席位（D3b / D5 接管）
+    // ---------------------------------------------------------------- 雷达机（D3b） / 席位（D5）
 
-    public CompoundTag rawRadarSet() {
+    /** 雷达机状态（活对象，服务端主线程改）。 */
+    public RadarSetState radarSet() {
         return radarSet;
+    }
+
+    /** 雷达机（扫描缓存、setter；{@code RadarSetHost}，键 = 核心坐标）。 */
+    public ConsoleRadar radar() {
+        return radar;
+    }
+
+    public ConsoleRadarLive radarLive() {
+        return radarLive;
+    }
+
+    void setRadarLive(ConsoleRadarLive live) {
+        radarLive = live == null ? ConsoleRadarLive.NONE : live;
+    }
+
+    /** 客户端收到包 7：镜像开关与扫描模式（只给客户端转碟用；客户端不求值、不扫描）。 */
+    public void clientMirror(ConsoleRadarSyncPacket p) {
+        if (level == null || !level.isClientSide || p == null) return;
+        radarSet.powered = p.has(ConsoleRadarSyncPacket.F_ACTIVE);
+        radarSet.warmingUp = p.has(ConsoleRadarSyncPacket.F_WARM);
+        radarSet.coolingDown = p.has(ConsoleRadarSyncPacket.F_COOL);
+        radarSet.tws = p.has(ConsoleRadarSyncPacket.F_TWS);
+        radarSet.sectorCtr = p.sectorCtr();
+        radarSet.setSectorHalf(p.sectorHalf());
+    }
+
+    /** 包 7：CRT 回退用的显示状态，变了才发（≤ 1 包/tick/台）。 */
+    private void syncRadar(ServerLevel sl) {
+        ConsoleRadarSyncPacket p = ConsoleRadarSyncPacket.of(this);
+        if (p.equals(radarSent)) return;
+        radarSent = p;
+        ConsoleNetwork.radarChanged(this, p);
+    }
+
+    /** {@code SensorIdlePower} 闲置关机。 */
+    public void idleSleep() {
+        radar.idleSleep();
+    }
+
+    /** {@code SensorIdlePower.wake}（墙屏 / CRT 观众）：电源端口接着且为开才开机。 */
+    public void wake() {
+        radar.wake();
     }
 
     /** 席位表（{@link ConsoleSeats} 读写；D2b 把它加进包 3 时注意这是活对象）。 */
@@ -364,26 +421,16 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
 
     @Nullable
     public BlockPos getBoundAntennaPos() {
-        if (!radarSet.contains("AntX", Tag.TAG_INT)) return null;
-        return new BlockPos(radarSet.getInt("AntX"), radarSet.getInt("AntY"), radarSet.getInt("AntZ"));
+        return radarSet.boundAnt;
     }
 
     public boolean isAntennaExclusive() {
-        return radarSet.getBoolean("AntEx") && radarSet.contains("AntX", Tag.TAG_INT);
+        return radarSet.antennaExclusive && radarSet.boundAnt != null;
     }
 
     public void setAntennaBind(@Nullable BlockPos dish, boolean exclusive) {
-        if (dish == null) {
-            radarSet.remove("AntX");
-            radarSet.remove("AntY");
-            radarSet.remove("AntZ");
-            radarSet.remove("AntEx");
-        } else {
-            radarSet.putInt("AntX", dish.getX());
-            radarSet.putInt("AntY", dish.getY());
-            radarSet.putInt("AntZ", dish.getZ());
-            radarSet.putBoolean("AntEx", exclusive);
-        }
+        radarSet.boundAnt = dish == null ? null : dish.immutable();
+        radarSet.antennaExclusive = dish != null && exclusive;
         setChanged();
     }
 
@@ -406,6 +453,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
             ConsolePanelBlockEntity panel = ConsoleWorld.panel(sl, p);
             if (panel != null) panel.clearCoreIf(worldPosition);
         }
+        radar.onBroken(sl);
         BlockPos dish = getBoundAntennaPos();
         if (dish != null) AntennaIndex.releaseConsole(sl, dish, worldPosition);
     }
@@ -440,7 +488,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         for (BlockPos p : members) packed[i++] = p.asLong();
         tag.putLongArray("Members", packed);
         if (!graph.isEmpty()) tag.put("Cables", graph.toNbt());
-        if (!radarSet.isEmpty()) tag.put("RadarSet", radarSet.copy());
+        radarSet.save(tag);
         if (!seats.isEmpty()) tag.put("Seats", seats.copy());
         if (!layout.isEmpty()) tag.put("Layout", layout.copy());
     }
@@ -453,7 +501,9 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         members = m;
         graph.load(tag.getList("Cables", Tag.TAG_COMPOUND),
                 msg -> ConsoleLog.warnOnce("cable:" + msg.replaceAll("\\d+", ""), worldPosition, msg));
-        radarSet = tag.getCompound("RadarSet").copy();
+        RadarSetState rs = ConsoleRadarPorts.offState();
+        rs.load(tag, ConsoleRadar::clampIff, ConsoleRadar::sanitizeCallsign);
+        radarSet = rs;
         seats = tag.getList("Seats", Tag.TAG_COMPOUND).copy();
         layout = tag.getCompound("Layout").copy();
         membersDirty = true;

@@ -8,7 +8,7 @@ import net.minecraft.world.level.Level;
 import java.util.Map;
 
 /**
- * 核心 IN 端口 → 雷达机 setter（PL-008 D3a 骨架，TK-007 4.2 前面 0..15）。D3b 由核心 serverTick 调用，
+ * 核心 IN 端口 → 雷达机 setter（PL-008 D3a 骨架 + D3b {@code set.mark}，TK-007 4.2 前面 0..15）。核心 serverTick 调用，
  * 只传本拍变了的端口；值：B/E = Boolean，N = Number。按 {@link #ORDER} 固定次序应用，与 Map 次序无关。
  * 旧搜索雷达不走这里（它的界面包仍直接调 BE setter）。
  */
@@ -47,6 +47,9 @@ public final class RadarSetDriver {
                 case "set.iff_int" -> {
                     if (bool(v)) s.iffUntil = level.getGameTime() + IFF_SHOW_TICKS;
                 }
+                case "set.mark" -> {
+                    if (bool(v)) s.selected = h.markTarget();
+                }
                 case "set.send_fcr" -> {
                     if (bool(v) && s.selected != 0L) LockShipPacket.handOff(level, pos, s.selected, null);
                 }
@@ -56,7 +59,7 @@ public final class RadarSetDriver {
                 }
                 case "set.bright" -> s.bright = clamp01(num(v));
                 default -> {
-                    // set.mark：按标线交点选回波，D3b 实现；set.freq：装饰，第一期无效。
+                    // set.freq：装饰，第一期无效（频段由馈源决定）。
                 }
             }
         }

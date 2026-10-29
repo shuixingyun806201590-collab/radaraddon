@@ -2,7 +2,9 @@ package com.yourname.radaraddon.client.console;
 
 import com.yourname.radaraddon.console.ConsoleCoreBlockEntity;
 import com.yourname.radaraddon.console.ConsoleCoreSyncPacket;
+import com.yourname.radaraddon.console.ConsoleRadarSyncPacket;
 import com.yourname.radaraddon.network.AntennaDirectoryPacket;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -17,6 +19,16 @@ public final class ConsoleClientHooks {
         if (be instanceof ConsoleCoreBlockEntity core) {
             core.applySync(p.members, p.cables);
             ConsoleClientCable.noteCore(p.pos);
+        }
+    }
+
+    /** 包 7：核心显示状态 → CRT 回退缓存（PL-008 D3b；不需要核心 BE 已到，CRT 按核心坐标查）。 */
+    public static void radarSync(ConsoleRadarSyncPacket p) {
+        if (p == null) return;
+        ConsoleCoreDisplayCache.put(p.pos(), p.toTag());
+        if (Minecraft.getInstance().level != null
+                && ExistingBlockEntities.get(Minecraft.getInstance().level, p.pos()) instanceof ConsoleCoreBlockEntity core) {
+            core.clientMirror(p);
         }
     }
 

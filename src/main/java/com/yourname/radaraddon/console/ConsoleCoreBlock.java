@@ -89,7 +89,10 @@ public class ConsoleCoreBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, ConsoleContent.CORE_ENTITY, ConsoleCoreBlockEntity::serverTick);
+        // 客户端只按包 7 镜像转碟（同 SearchRadarBlock：船坞方块包发不出去），雷达机与图求值只在服务端
+        return level.isClientSide
+                ? createTickerHelper(type, ConsoleContent.CORE_ENTITY, (l, p, s, be) -> be.radar().clientDrive(l))
+                : createTickerHelper(type, ConsoleContent.CORE_ENTITY, ConsoleCoreBlockEntity::serverTick);
     }
 
     /** 手持 {@code radaraddon:console_*} 物品（部件/线缆/剪线钳，D2a/D2b）时让给物品自己处理。 */

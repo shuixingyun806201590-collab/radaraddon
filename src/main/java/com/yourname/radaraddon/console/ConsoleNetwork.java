@@ -16,13 +16,14 @@ import java.util.Optional;
 /**
  * 独立通道 {@code radaraddon:console}（TK-007 3.8），照 {@code ArrayNetwork} 写法，不占主通道编号。
  * 编号按 TK-007 表<b>写死</b>，不靠注册顺序：0 Act(C2S, D2a) 1 Template(C2S, D6) 2 PanelSync(S2C, D1+D2a)
- * 3 CoreSync(S2C, D1+D2b) 4 Value(S2C, D2a) 5 Feedback(S2C, D2b) 6 Seat(S2C, D5)。D2b+D5 合并后注册 0/2/3/4/5/6（协议 2，均未部署过）。
- * 改任何包字段或注册集合 → 升 {@link #PROTOCOL}；编号只追加不复用。
+ * 3 CoreSync(S2C, D1+D2b) 4 Value(S2C, D2a) 5 Feedback(S2C, D2b) 6 Seat(S2C, D5) 7 RadarSync(S2C, D3b)。
+ * 现注册 0/2/3/4/5/6/7（1 留给 D6）。改任何包字段或注册集合 → 升 {@link #PROTOCOL}；编号只追加不复用。
  * 协议 "2"（D2b）：包 3 加 Cables、包 5 新增、CRT 状态加 Video 字段（包 2/4 编码变）。
+ * 协议 "3"（D3b）：包 7 新增（核心显示状态）；CRT 状态追加 AzMark/RngMark/Mti/Iff（接线值，包 2/4 编码变）。均未部署过。
  */
 public final class ConsoleNetwork {
 
-    public static final String PROTOCOL = "2";
+    public static final String PROTOCOL = "3";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ConsoleContent.id("console"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -33,6 +34,7 @@ public final class ConsoleNetwork {
     public static final int ID_VALUE = 4;
     public static final int ID_FEEDBACK = 5;
     public static final int ID_SEAT = 6;
+    public static final int ID_RADAR_SYNC = 7;
 
     private ConsoleNetwork() {}
 
@@ -52,6 +54,9 @@ public final class ConsoleNetwork {
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(ID_SEAT, ConsoleSeatPacket.class, ConsoleSeatPacket::encode, ConsoleSeatPacket::decode,
                 ConsoleSeatPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(ID_RADAR_SYNC, ConsoleRadarSyncPacket.class, ConsoleRadarSyncPacket::encode,
+                ConsoleRadarSyncPacket::decode, ConsoleRadarSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** 接线 / 操作反馈（包 5）：action bar + 短音，只发给当事人。 */
@@ -69,6 +74,11 @@ public final class ConsoleNetwork {
         send(core, ConsoleCoreSyncPacket.of(core));
     }
 
+    /** 核心显示状态变化（包 7，CRT 回退用）。 */
+    public static void radarChanged(ConsoleCoreBlockEntity core, ConsoleRadarSyncPacket packet) {
+        send(core, packet);
+    }
+
     /** 玩家开始追踪区块：补发该区块里的面板与核心。 */
     public static void sendChunkTo(ServerPlayer player, LevelChunk chunk) {
         if (player == null || chunk == null) return;
@@ -77,6 +87,7 @@ public final class ConsoleNetwork {
                 sendTo(player, ConsolePanelSyncPacket.of(p));
             } else if (be instanceof ConsoleCoreBlockEntity c) {
                 sendTo(player, ConsoleCoreSyncPacket.of(c));
+                sendTo(player, ConsoleRadarSyncPacket.of(c));
             }
         }
     }

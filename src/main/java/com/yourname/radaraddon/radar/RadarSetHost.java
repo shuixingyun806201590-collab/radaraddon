@@ -70,6 +70,11 @@ public interface RadarSetHost {
 
     void setSectorCenter(float deg);
 
+    /** {@code set.mark}（PL-008 D3b）：按标线交点选回波，返回 shipId（0 = 无）。旧搜索雷达没有标线，恒 0。 */
+    default long markTarget() {
+        return 0L;
+    }
+
     default void replaceScanResults(List<ShipScanResult> hits) {
         List<ShipScanResult> list = radarSetResults();
         list.clear();

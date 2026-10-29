@@ -8,8 +8,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 客户端：核心坐标 → {@link ConsoleCoreDisplay}。由核心同步包（D2b 的 {@code ConsoleCoreSyncPacket} 加 {@code RadarSet} 后）
- * 调 {@link #put}；现在没人写 → 一律"核心状态未知"，CRT 用中性显示（见 {@link ConsoleCrtParams}）。断线清空。
+ * 客户端：核心坐标 → {@link ConsoleCoreDisplay}。由核心显示状态包（console 包 7 {@code ConsoleRadarSyncPacket}，D3b）
+ * 调 {@link #put}；没收到过的核心 = "核心状态未知"，CRT 用中性显示（见 {@link ConsoleCrtParams}）。断线清空。
  */
 public final class ConsoleCoreDisplayCache {
 

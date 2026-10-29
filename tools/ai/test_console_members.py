@@ -27,7 +27,11 @@ PROD = ['ConsoleNodeKind', 'ConsoleScan', 'ConsoleMeasure', 'ConsolePlaceVerdict
         'ConsoleGraphHost', 'ConsoleGraph', 'ConsoleFeedbackPacket', 'ConsolePartPorts', 'ConsolePortLookup',
         'ConsoleCablePath', 'ConsolePortGeometry', 'ConsoleVideoHandle', 'ConsoleCableGeometry',
         # D5: packet 6 is registered by ConsoleNetwork
-        'ConsoleSeatRules', 'ConsoleSeatPacket']
+        'ConsoleSeatRules', 'ConsoleSeatPacket',
+        # D3b: the core holds a RadarSetState (pure, radar/) and reads OUT ports from ConsoleRadarPorts; packet 7
+        'ConsoleRadarPorts', 'ConsoleRadarLive', 'ConsoleRadarSyncPacket']
+# real classes outside console/ (path relative to the mod package)
+PROD_EXTRA = ['radar/RadarSetState']
 
 STUBS = {
 'org/jetbrains/annotations/Nullable.java': 'package org.jetbrains.annotations;public @interface Nullable{}',
@@ -68,7 +72,7 @@ public void writeLongArray(long[] a){v.add(a.clone());bytes+=1+8*a.length;}publi
 'net/minecraft/network/protocol/game/ClientGamePacketListener.java': 'package net.minecraft.network.protocol.game;public interface ClientGamePacketListener{}',
 'net/minecraft/world/level/block/state/BlockState.java': '''package net.minecraft.world.level.block.state;public record BlockState(String name,net.minecraft.core.Direction facing){
 public BlockState(String n){this(n,net.minecraft.core.Direction.NORTH);}public net.minecraft.core.Direction getValue(Object prop){return facing;}}''',
-'net/minecraft/world/level/Level.java': '''package net.minecraft.world.level;public class Level{public boolean isClientSide;}''',
+'net/minecraft/world/level/Level.java': '''package net.minecraft.world.level;public class Level{public boolean isClientSide;public long getGameTime(){return 0;}}''',
 'net/minecraft/server/level/ServerLevel.java': '''package net.minecraft.server.level;import java.util.*;import net.minecraft.core.BlockPos;
 public class ServerLevel extends net.minecraft.world.level.Level{public long gameTime;public boolean live=true;
 public final Map<BlockPos,com.yourname.radaraddon.console.ConsoleNodeKind> kinds=new HashMap<>();
@@ -137,7 +141,11 @@ STUBS.update({
     'net/minecraft/nbt/CompoundTag.java': 'package net.minecraft.nbt;' + fx.COMPOUND,
     'net/minecraft/network/FriendlyByteBuf.java': 'package net.minecraft.network;' + fx.BYTEBUF,
     'net/minecraft/world/phys/AABB.java': 'package net.minecraft.world.phys;public class AABB{public AABB(net.minecraft.core.BlockPos p){}public AABB inflate(double d){return this;}public AABB minmax(AABB o){return this;}}',
-    'com/yourname/radaraddon/client/console/ConsoleClientHooks.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientHooks{public static Object last;public static void coreSync(Object p){last=p;}}',
+    'com/yourname/radaraddon/client/console/ConsoleClientHooks.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientHooks{public static Object last;public static void coreSync(Object p){last=p;}public static void radarSync(Object p){last=p;}}',
+    # D3b scan glue (needs the live server / VS / sensor kernel): the core's calls into it only
+    'com/yourname/radaraddon/console/ConsoleRadar.java': 'package com.yourname.radaraddon.console;public class ConsoleRadar{public static int ticks;ConsoleRadar(ConsoleCoreBlockEntity c){}'
+        'void apply(net.minecraft.server.level.ServerLevel sl,ConsoleCoreInputs in){}void tick(net.minecraft.server.level.ServerLevel sl){ticks++;}void idleSleep(){}void wake(){}void onBroken(net.minecraft.server.level.ServerLevel sl){}'
+        'static int clampIff(int c){return c;}static String sanitizeCallsign(String s){return s;}}',
     'com/yourname/radaraddon/client/console/ConsoleClientSync.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientSync{public static Object last;public static void applyPanel(Object p){last=p;}public static void applyValues(Object p){last=p;}public static void feedback(Object p){last=p;}}',
     'com/yourname/radaraddon/console/ConsoleActServer.java': 'package com.yourname.radaraddon.console;public class ConsoleActServer{public static void handle(ConsoleActPacket p,net.minecraft.server.level.ServerPlayer s){}}',
     # D5 seat glue (entities / riding) is covered by test_console_seat; here only the core's calls into it
@@ -289,13 +297,13 @@ public class Probe {
   ok(!core.members().contains(p(1,64,0)), "periodic validation catches silent removal");
   world.put(p(1,64,0),ConsoleNodeKind.PANEL,row.get(0)); core.markMembersDirty(); tick(core);
 
-  // antenna bind keys live in RadarSet{AntX..AntEx}; other RadarSet keys preserved (D3b)
-  core.rawRadarSet().putInt("Range",3);
+  // antenna bind keys live in RadarSet{AntX..AntEx}; other RadarSet keys preserved (D3b: typed RadarSetState)
+  core.radarSet().searchRadius=3;
   core.setAntennaBind(p(5,80,5),true);
   ok(p(5,80,5).equals(core.getBoundAntennaPos()) && core.isAntennaExclusive(), "bind stored");
   CompoundTag rs=core.saveWithoutMetadata().getCompound("RadarSet");
   ok(rs.getInt("AntX")==5 && rs.getInt("AntY")==80 && rs.getBoolean("AntEx") && rs.getInt("Range")==3, "RadarSet keys");
-  core.setAntennaBind(null,false); ok(core.getBoundAntennaPos()==null && !core.isAntennaExclusive() && core.rawRadarSet().getInt("Range")==3, "unbind keeps other RadarSet keys");
+  core.setAntennaBind(null,false); ok(core.getBoundAntennaPos()==null && !core.isAntennaExclusive() && core.radarSet().searchRadius==3, "unbind keeps other RadarSet keys");
   ok(ConsoleCoreBlockEntity.mayOperateAntenna(new net.minecraft.server.level.ServerPlayer(),core) && com.yourname.radaraddon.vs2.ShipBlockAccess.lastRange==96.0, "operate range 96");
 
   // carried drop data (shulker-like): Cables + Layout, never RadarSet; restore by load(merged)
@@ -341,10 +349,10 @@ public class Probe {
   // ---------------- channel skeleton (TK-007 3.8)
   ConsoleNetwork.register();
   var ch=ConsoleNetwork.CHANNEL;
-  ok(ConsoleNetwork.PROTOCOL.equals("2") && ch.version.equals("2") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 2 (D2b+D5)");
-  ok(ch.reg.keySet().equals(Set.of(0,2,3,4,5,6)) && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
+  ok(ConsoleNetwork.PROTOCOL.equals("3") && ch.version.equals("3") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 3 (D2b+D5+D3b)");
+  ok(ch.reg.keySet().equals(Set.of(0,2,3,4,5,6,7)) && ch.reg.get(7)==ConsoleRadarSyncPacket.class && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
      && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class && ch.reg.get(5)==ConsoleFeedbackPacket.class
-     && ch.reg.get(6)==ConsoleSeatPacket.class, "D1+D2a+D2b+D5 register exactly 0/2/3/4/5/6 at TK ids: "+ch.reg);
+     && ch.reg.get(6)==ConsoleSeatPacket.class, "D1+D2a+D2b+D5+D3b register exactly 0/2/3/4/5/6/7 at TK ids: "+ch.reg);
   ok(ch.dir.get(0)==net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER && ch.dir.get(2)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
      && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(4)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
      && ch.dir.get(5)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
@@ -478,7 +486,8 @@ def main():
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text, encoding='utf-8')
     (OUT / 'src/Probe.java').write_text(PROBE, encoding='utf-8')
-    sources = [str(p) for p in (OUT / 'src').rglob('*.java')] + [str(SRC / f'{n}.java') for n in PROD]
+    sources = [str(p) for p in (OUT / 'src').rglob('*.java')] + [str(SRC / f'{n}.java') for n in PROD] \
+        + [str(SRC.parent / f'{n}.java') for n in PROD_EXTRA]
     subprocess.run(['javac', '-encoding', 'UTF-8', '-nowarn', '-d', str(OUT / 'classes')] + sources, check=True)
     env = {k: v for k, v in __import__('os').environ.items() if k != 'JAVA_TOOL_OPTIONS'}
     r = subprocess.run(['java', '-ea', '-cp', str(OUT / 'classes'), 'Probe'], capture_output=True, text=True, env=env)

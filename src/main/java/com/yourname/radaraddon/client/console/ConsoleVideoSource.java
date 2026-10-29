@@ -11,7 +11,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@link Resolver#wired}：CRT 的显示参数端口（{@code az_mark/rng_mark/bright/mti/iff}）接了线时的当前值；
  *       没接 → null，{@link ConsoleCrtParams} 回退读核心同步状态（用户 D0 第 ③ 条，只影响画面）</li>
  * </ul>
- * <b>现在是桩</b>（{@link #STUB}）：面板有核心就返回 {@code {corePos, 部件本色}}，显示参数一律"未接线"。
+ * 默认是桩（{@link #STUB}：面板有核心就返回 {@code {corePos, 部件本色}}，显示参数一律"未接线"）；
+ * D3b 起客户端初始化装 {@link ConsoleWireResolver}（按 CRT 同步状态 + 客户端线缆表解析）。
  */
 public final class ConsoleVideoSource {
 
