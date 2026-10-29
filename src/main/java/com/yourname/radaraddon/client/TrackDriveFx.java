@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
@@ -16,11 +15,9 @@ import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -35,9 +32,9 @@ import net.minecraftforge.fml.common.Mod;
  * TR-4 履带车动态反馈（客户端）：
  * <ul>
  *   <li>状态：各排排尾格每 tick 报到（{@link #tick}），按船汇成 {@link TrackDriveState}；</li>
- *   <li>声音：每辆车一份发动机循环声（本模组 engine_loop，转速 → 音调、负荷 → 音量）和履带哗啦声（TR-5 R1 用户给的录音：重型 /
- *       轻型各一套，车外按距离衰减、坐在车上听车内的；地速 → 音量 / 音调）；换档"咔"一声；</li>
- *   <li>排气烟：起步吃满力、升档时从车尾格上方冒面包烟（不用原版粒子）；</li>
+ *   <li>声音（TR-5 R1 全换成用户 10-29 给的录音，重型 / 轻型各一套）：发动机启动一声，再按转速 / 负荷混怠速、高转两条循环；
+ *       履带哗啦声（车外按距离衰减、坐在车上听车内的；地速 → 音量 / 音调）；升 / 降档各一声；</li>
+ *   <li>TR-5 R1 排气烟去掉（用户 10-29 截图"这团白的不要"）；</li>
  *   <li>驾驶 HUD：坐在这辆车上时左下角显示档位、转速条、车速、左右履带状态；</li>
  *   <li>镜头抖动（只动镜头，不动准星）：颠簸（减震变化）、换档一晃、中弹（同步来的耐久掉了）。</li>
  * </ul>
@@ -95,9 +92,7 @@ public final class TrackDriveFx {
 			boolean up = Math.abs(st.gear) > Math.abs(before) && Integer.signum(st.gear) == Integer.signum(before);
 			if (near) level.playLocalSound(world.x, world.y, world.z, (up ? ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN).get(), SoundSource.BLOCKS,
 					0.8f, st.heavy ? 0.9f : 1.0f, false);
-			if (up) exhaust(level, lead, ship, 5);
 		}
-		if (st.load > 0.85 && st.engine > 0.5 && level.random.nextFloat() < 0.12f) exhaust(level, lead, ship, 1);
 	}
 
 	/** 同步来的耐久掉了：这辆车中弹（镜头重抖一下）。 */
@@ -146,22 +141,6 @@ public final class TrackDriveFx {
 			mc.getSoundManager().play(cur);
 		}
 		return cur;
-	}
-
-	/** 车尾格上方往后冒面包烟（升档 / 吃满力）。 */
-	private static void exhaust(Level level, TrackBlockEntity lead, @Nullable Object ship, int count) {
-		Direction f = lead.getBlockState().getValue(TrackBlock.FACING);
-		BlockPos p = lead.getBlockPos();
-		Vec3 local = new Vec3(p.getX() + 0.5 - f.getStepX() * 0.4, p.getY() + 1.15, p.getZ() + 0.5 - f.getStepZ() * 0.4);
-		Vec3 w = toWorld(ship, local);
-		Vec3 back = ship == null ? new Vec3(-f.getStepX(), 0, -f.getStepZ()) : VsPhysics.directionToWorld(ship, new Vec3(-f.getStepX(), 0, -f.getStepZ()), true);
-		if (w == null || back == null) return;
-		RandomSource r = level.random;
-		for (int i = 0; i < count; i++) {
-			level.addParticle(i % 2 == 0 ? MianbaosModernwarfareModParticleTypes.SSMOKE_6SMALL.get() : MianbaosModernwarfareModParticleTypes.MORTARFIRESMOKE.get(),
-					w.x + (r.nextDouble() - 0.5) * 0.3, w.y, w.z + (r.nextDouble() - 0.5) * 0.3,
-					back.x * 0.05 + (r.nextDouble() - 0.5) * 0.02, 0.06 + r.nextDouble() * 0.04, back.z * 0.05 + (r.nextDouble() - 0.5) * 0.02);
-		}
 	}
 
 	@Nullable

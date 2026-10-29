@@ -56,16 +56,6 @@ public final class TrackDamageFx {
 		play(level, at, ModSounds.TRACK_DESTROYED.get(), 1.0f, 0.95f + level.random.nextFloat() * 0.1f);
 	}
 
-	/** 履带从车上甩下来：沿着落地那条链冒尘、一串哗啦声。 */
-	public static void thrown(ServerLevel level, Vec3 from, Vec3 to) {
-		for (int k = 0; k <= 6; k++) {
-			Vec3 p = from.lerp(to, k / 6.0);
-			send(level, ModParticles.ROTOR_DUST.get(), p.add(0, 0.2, 0), 2, 0.3, 0.02);
-		}
-		play(level, from, ModSounds.WARIUM_BOUNCE.get(), 2.0f, 0.7f);
-		play(level, to, crack(level), 1.6f, 0.6f);
-	}
-
 	/** TR-5 R1 拿起扳手开修（用户 10-29 给的录音）。 */
 	public static void repairStart(ServerLevel level, Vec3 at) {
 		play(level, at, ModSounds.TRACK_REPAIR_START.get(), 1.0f, 1.0f);
@@ -81,11 +71,6 @@ public final class TrackDamageFx {
 	public static void repaired(ServerLevel level, BlockPos pos, Vec3 at) {
 		send(level, MianbaosModernwarfareModParticleTypes.SPARKWHITE.get(), at, 6, 0.2, 0.2);
 		play(level, at, ModSounds.TRACK_REPAIR_END.get(), 1.0f, 1.0f);
-	}
-
-	private static SoundEvent crack(ServerLevel level) {
-		int i = level.random.nextInt(3);
-		return (i == 0 ? ModSounds.WARIUM_CRACK1 : i == 1 ? ModSounds.WARIUM_CRACK2 : ModSounds.WARIUM_CRACK3).get();
 	}
 
 	private static void send(ServerLevel level, @Nullable SimpleParticleType type, Vec3 at, int count, double spread, double speed) {
