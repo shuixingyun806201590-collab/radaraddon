@@ -31,7 +31,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  *   <li>Create 动能沿排传：覆盖 {@link #addPropagationLocations} / {@link #propagateRotationTo}，前后相连的履带格转速比 1
  *       （同轴同向，像 Create 链条传动），一根轴带整条履带；</li>
  *   <li>挂点 / 驱动符号同汽车轮胎（{@link CarTireMount}，直驱在主动轮 {@link WheelKind#driveRadius}）；</li>
- *   <li>红石：顶面或内侧面 = 刹车；不收、不转向（两侧转速差转弯）。</li>
+ *   <li>红石：内侧面 = 刹车，顶面 = 本格液气升高（TR-6 E，{@link TrackHydro}）；不收、不转向（两侧转速差转弯）。</li>
  * </ul>
  * 画面：整排履带板用排尾那一格的行驶距离（{@link #renderDistance}）；格的种类（中间 / 车头诱导轮 / 车尾主动轮）看方块状态 front / back。
  * TR-2：整圈履带由排尾格画（{@link TrackLoop}，客户端按各格减震与两端端轮偏移算环带）；端格存扳手调的端轮偏移
@@ -56,13 +56,15 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** 本格端轮偏移 px（车头格 = 诱导轮，车尾格 = 主动轮；中间格 / 单独一格存着不用）。 */
 	private int endDy, endDz;
 	/**
-	 * TR-3 液气悬挂：升高目标 / 当前 m（服务端按通道键推，交给物理当支柱伸出量；客户端画面跟同步值平滑），
-	 * 各通道响应（0 不跟 / 1 升键升 / −1 升键降；新 NBT 键 {@code TrackHydro*}）。
+	 * TR-3 液气悬挂：升高目标 / 当前 m（TR-6 E 起服务端按顶面红石 × 本格行程比例算目标，交给物理当支柱伸出量；客户端画面跟同步值平滑）。
+	 * TR-6 E 本格行程比例 −1..+1（新 NBT 键 {@code TrackHydroGain}，存盘 + 同步，见 {@link TrackHydro}）；{@code hydroCh} = TR-3 旧通道响应，
+	 * 照读照存、不再起作用（按键 / 界面已删）。
 	 */
 	private double hydroTarget, hydroNow, hydroSent, hydroShown, hydroShownPrev;
-	private final byte[] hydroCh = new byte[TrackHydroControl.CHANNELS];
-	private long hydroResetSeen = Long.MIN_VALUE;
-	private boolean hydroResetInit;
+	private double hydroGain = TrackHydro.GAIN_DEFAULT;
+	private final byte[] hydroCh = new byte[4];
+	/** 服务端上次挪行程比例的 gameTime（按住连续调限速；不存盘）。 */
+	private long gainStepAt = Long.MIN_VALUE;
 	private static final double HYDRO_TICK = 0.05;
 
 	// ---- TR-4 损伤 / 甩带 / 修理 ----
@@ -141,10 +143,10 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 				new WheelVec(f.getStepX(), 0, f.getStepZ()));
 	}
 
-	/** 顶面或内侧面 = 刹车；不收、不转向。 */
+	/** 内侧面 = 刹车（TR-6 E：顶面让给液气，{@link TrackHydro#brake}）；不收、不转向。 */
 	@Override
 	protected void postControls(WheelControlBus bus, long key, long gameTime, Direction facing) {
-		int brake = Math.max(signal(Direction.UP), signal(CarTireBlock.inboard(getBlockState())));
+		int brake = TrackHydro.brake(signal(Direction.UP), signal(CarTireBlock.inboard(getBlockState())));
 		bus.post(key, gameTime, 0, brake, 0, 0);
 	}
 
@@ -282,6 +284,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		tag.putDouble("TrackHydroTarget", hydroTarget);
 		tag.putDouble("TrackHydroNow", hydroNow);
 		tag.putByteArray("TrackHydroCh", hydroCh.clone());
+		tag.putDouble("TrackHydroGain", hydroGain);
 		tag.putDouble("TrackBeltHp", beltHp);
 		tag.putDouble("TrackRoadHp", roadHp);
 		tag.putDouble("TrackEndHp", endHp);
@@ -317,6 +320,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		hydroNow = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroNow"));
 		byte[] ch = tag.getByteArray("TrackHydroCh");
 		for (int c = 0; c < hydroCh.length; c++) hydroCh[c] = c < ch.length ? (byte) Math.max(-1, Math.min(1, ch[c])) : 0;
+		// TR-6 E 新键：老档没有 = 默认 +1（有信号就升满）
+		hydroGain = tag.contains("TrackHydroGain") ? TrackHydro.clampGain(tag.getDouble("TrackHydroGain")) : TrackHydro.GAIN_DEFAULT;
 		if (!clientPacket) hydroShown = hydroShownPrev = hydroNow;
 		beltHp = hp(tag, "TrackBeltHp");
 		roadHp = hp(tag, "TrackRoadHp");
@@ -800,6 +805,30 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return relay ? "radaraddon.track.repair.relaid" : "radaraddon.track.repair.done";
 	}
 
+	/** TR-5 R1 测试指令（{@code /trackbreak repair}，服务端）：整排立即修好（耐久回满、甩掉的接回去、地上那条消失）。排里任何一格调用。 */
+	public void repairRowNow() {
+		if (!(level instanceof ServerLevel sl)) return;
+		TrackBlockEntity lead = leader();
+		int n = lead.rowCells();
+		for (int i = 0; i < n; i++) {
+			TrackBlockEntity c = i == n - 1 ? lead : lead.rowCell(i);
+			if (c == null) continue;
+			c.beltOff = false;
+			c.beltHp = c.roadHp = c.endHp = TrackDamage.FULL;
+			c.repairDone = 0.0;
+			c.repairLast = Long.MIN_VALUE;
+			c.setChanged();
+			c.sendData();
+		}
+		if (lead.thrownId != null && sl.getEntity(lead.thrownId) instanceof ThrownTrackEntity t) t.discard();
+		lead.thrownId = null;
+		lead.unwind = null;
+		lead.setChanged();
+		lead.sendData();
+		long id = boundShipId();
+		if (id > 0) VsPhysics.wakeById(id);
+	}
+
 	// ---- TR-3 液气悬挂 ----
 
 	@Override
@@ -807,23 +836,19 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return hydroNow;
 	}
 
-	/** 服务端每 tick：按本船按着的通道键与本格响应推升高目标（复位键归零），当前值按液压速度跟过去。 */
+	/**
+	 * 服务端每 tick（TR-6 E）：升高目标 = 顶面红石 × 本格行程比例（{@link TrackHydro#target}；没信号 = 回原高，反向的格反过来），
+	 * 当前值按液压速度跟过去。
+	 */
 	private void stepHydro() {
-		long ship = boundShipId();
-		if (ship > 0) {
-			long stamp = TrackHydroControl.resetStamp(ship);
-			if (!hydroResetInit) {
-				hydroResetSeen = stamp;
-				hydroResetInit = true;
-			} else if (stamp > hydroResetSeen) {
-				hydroResetSeen = stamp;
-				hydroTarget = 0.0;
-			}
-			int mask = TrackHydroControl.mask(ship, level.getGameTime()), dir = 0;
-			for (int c = 0; c < TrackHydroControl.CHANNELS; c++) dir += hydroCh[c] * TrackHydroControl.direction(mask, c);
-			if (dir != 0) hydroTarget = TrackPose.clampHydro(kind, hydroTarget + Math.signum(dir) * TrackPose.HYDRO_SPEED * HYDRO_TICK);
+		if (!VsPhysics.isLiveLevel(level)) return;
+		double target = TrackHydro.target(TrackPose.hydroMax(kind), hydroGain, hydroSignal());
+		if (target != hydroTarget) {
+			hydroTarget = target;
+			setChanged();
 		}
 		if (hydroNow == hydroTarget) return;
+		long ship = boundShipId();
 		hydroNow = approach(hydroNow, hydroTarget, TrackPose.HYDRO_SPEED * HYDRO_TICK);
 		setChanged();
 		if (ship > 0) VsPhysics.wakeById(ship);
@@ -837,21 +862,6 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return Math.abs(to - from) <= step ? to : from + Math.copySign(step, to - from);
 	}
 
-	/** 本格对通道 c 的响应：0 不跟 / 1 升键升 / −1 升键降。 */
-	public int hydroChannel(int c) {
-		return c >= 0 && c < hydroCh.length ? hydroCh[c] : 0;
-	}
-
-	/** 服务端：设本格对通道 c 的响应（夹到 −1..1）。 */
-	public void setHydroChannel(int c, int v) {
-		if (c < 0 || c >= hydroCh.length) return;
-		byte nv = (byte) Math.max(-1, Math.min(1, v));
-		if (hydroCh[c] == nv) return;
-		hydroCh[c] = nv;
-		setChanged();
-		sendData();
-	}
-
 	public double hydroNow() {
 		return hydroNow;
 	}
@@ -860,10 +870,32 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return hydroTarget;
 	}
 
-	/** 服务端：直接设升高目标（界面"归零"）。 */
-	public void setHydroTarget(double v) {
-		hydroTarget = TrackPose.clampHydro(kind, v);
-		setChanged();
+	/** TR-6 E 本格行程比例 −1..+1（{@link TrackHydro}）。 */
+	public double hydroGain() {
+		return hydroGain;
+	}
+
+	/** TR-6 E 顶面收到的红石（液气升高用）。 */
+	public int hydroSignal() {
+		return signal(Direction.UP);
+	}
+
+	/**
+	 * TR-6 E 服务端：本格行程比例往 {@code dir} 挪一档（{@link TrackHydro#stepGain}，到头不再变），存盘并同步。按住连续调：上一档不到
+	 * {@link TrackHydro#GAIN_REPEAT_TICKS} tick 的这一下忽略，返回 false（调用处不回显）。
+	 */
+	public boolean stepGain(int dir) {
+		if (level == null || level.isClientSide) return false;
+		long now = level.getGameTime();
+		if (gainStepAt != Long.MIN_VALUE && now >= gainStepAt && now - gainStepAt < TrackHydro.GAIN_REPEAT_TICKS) return false;
+		gainStepAt = now;
+		double g = TrackHydro.stepGain(hydroGain, dir);
+		if (g != hydroGain) {
+			hydroGain = g;
+			setChanged();
+			sendData();
+		}
+		return true;
 	}
 
 	/** 渲染用：液气升高 m（客户端平滑、插值）。 */

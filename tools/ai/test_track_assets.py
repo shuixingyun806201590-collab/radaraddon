@@ -6,7 +6,9 @@
   TrackLoop.java 与 geometry.loop_links 逐值一致（随机整排：格数、各格减震、两端偏移、行驶距离）；端轮范围 / 预设 / 挡泥板上限 / 越障高度同式；
 - 正向运动学：静载负重轮心 / 接地点 = 物理；默认诱导轮 / 主动轮抬离地面；轮子外缘线速度 = 履带速度；履带中线 = anchorSide；
 - 方块状态 64 个变体（车头 × 左右 × 前后 × 侧裙 → 8 个静态模型 + 拆侧裙 1 个）；渲染器用到的骨骼名都存在；GeckoLib 资源名对得上；
-- 新增 Java 文件无嵌套 / 匿名类、无枚举 switch（顶层类约束）。
+- 新增 Java 文件无嵌套 / 匿名类、无枚举 switch（顶层类约束）；
+- TR-6 E：液气目标（顶面红石 × 本格行程比例）/ 行程比例档位 / 刹车只读内侧面，纯 Java 调生产 TrackHydro；去界面 / 按键后履带通道协议 4、
+  只剩修理包、删掉的类无残留引用、语言键两种齐全。
 
 Run: python tools/ai/test_track_assets.py [--jdk <JDK directory>]
 """
@@ -41,6 +43,16 @@ def load(name, path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def text_or_empty(path):
+    """TR-6 E：没有这个文件（旧代码还没有 / 已删）→ 空串，检查记失败而不是整个脚本中断。"""
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def method(text, head):
+    """从 head 起到第一个方法结尾（换行 + 一个 Tab + 右花括号）；没有 head → 空串。"""
+    return text.split(head, 1)[1].split("\n\t}", 1)[0] if head in text else ""
 
 
 POSE_HARNESS = r"""
@@ -226,6 +238,87 @@ def java_parity(G, jdk):
           f"TrackPose.of 与 geometry.pose 逐值一致（{n} 组：格种类 / 端格负重轮 / 轮子 / 端轮偏移 / 挡泥板 / 液气 / 扭杆臂，最大差 {worst:.1e}）")
     check(nloops == len(cases) and loop_bad == 0 and loop_worst < 1e-7,
           f"TrackLoop 与 geometry.loop_links 逐值一致（{nloops} 排：环长 / 块数 / 每块履带板 y z 角，含打坏的格 / 端轮截住，最大差 {loop_worst:.1e}，不符 {loop_bad}）")
+
+
+HYDRO_HARNESS = r"""
+package com.yourname.radaraddon.vehicle.wheel;
+public class TrackHydroCheck {
+  public static void main(String[] a) {
+    for (WheelKind k : new WheelKind[]{WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY}) {
+      double m = TrackPose.hydroMax(k);
+      for (double g : new double[]{1.0, -1.0, 0.75, 0.5, -0.25, 0.0, 3.0, -7.0, 0.6, Double.NaN})
+        for (int s : new int[]{-3, 0, 1, 8, 14, 15, 20})
+          System.out.println("T " + k.id + " " + m + " " + g + " " + s + " " + TrackHydro.target(m, g, s));
+    }
+    for (double g : new double[]{-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0, 0.6, 9.0, -9.0, Double.NaN})
+      for (int d : new int[]{-1, 1})
+        System.out.println("G " + g + " " + d + " " + TrackHydro.stepGain(g, d) + " " + TrackHydro.clampGain(g) + " " + TrackHydro.gainText(g));
+    for (int top : new int[]{0, 8, 15})
+      for (int in : new int[]{0, 7, 15, 20})
+        System.out.println("B " + top + " " + in + " " + TrackHydro.brake(top, in));
+    System.out.println("D " + TrackHydro.GAIN_DEFAULT + " " + TrackHydro.GAIN_STEP + " " + TrackHydro.GAIN_MIN + " " + TrackHydro.GAIN_MAX);
+  }
+}
+"""
+
+
+def hydro_unit(jdk):
+    """TR-6 E2：调生产 TrackHydro（纯 Java）。顶面红石 0 / 8 / 15 → 目标 0 / 8/15 / 1 × 最大升高（g = +1），g = −1 反过来；
+    行程比例 ±0.25 一档、封顶 / 封底 ±1；刹车只读内侧面、顶面不刹车。旧代码没有 TrackHydro → 编译不过 → 记失败。"""
+    suffix = ".exe" if os.name == "nt" else ""
+    javac = str(Path(jdk) / "bin" / ("javac" + suffix)) if jdk else shutil.which("javac")
+    if not javac or not Path(javac).is_file():
+        javac = shutil.which("javac")
+    if not javac:
+        check(False, "javac available for TrackHydro unit test")
+        return
+    java = str(Path(javac).with_name("java" + suffix))
+    src = [WHEEL / f"{n}.java" for n in PURE + ["TrackHydro"]]
+    with tempfile.TemporaryDirectory(prefix="radar-track-hydro-") as folder:
+        h = Path(folder) / "TrackHydroCheck.java"
+        h.write_text(HYDRO_HARNESS, encoding="utf-8")
+        missing = [p.name for p in src if not p.is_file()]
+        r = None if missing else subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, src), str(h)], capture_output=True, text=True)
+        if missing or r.returncode != 0:
+            check(False, "E2 TrackHydro 生产函数编译（target / stepGain / brake）：" + (f"缺 {missing}" if missing else r.stderr[-600:]))
+            return
+        out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackHydroCheck"],
+                             check=True, capture_output=True, text=True).stdout
+    T, Gs, B, D = {}, {}, {}, None
+    for line in out.splitlines():
+        f = line.split()
+        if f[0] == "T":
+            T[(f[1], float(f[3]) if f[3] != "NaN" else "nan", int(f[4]))] = (float(f[2]), float(f[5]))
+        elif f[0] == "G":
+            Gs[(f[1], int(f[2]))] = (float(f[3]), float(f[4]), f[5])
+        elif f[0] == "B":
+            B[(int(f[1]), int(f[2]))] = int(f[3])
+        elif f[0] == "D":
+            D = tuple(map(float, f[1:]))
+    # E2 原文：g = +1 时 0 / 8 / 15 → 0 / ≈0.53 / 1 × hydroMax；g = −1 反过来（没信号升满、15 落回原高）
+    e2, worst = [], 0.0
+    for kid in ("track_l", "track_h"):
+        for g, want in ((1.0, {0: 0.0, 8: 8 / 15, 15: 1.0}), (-1.0, {0: 1.0, 8: 7 / 15, 15: 0.0})):
+            for s, frac in want.items():
+                m, got = T[(kid, g, s)]
+                e2.append(abs(got - frac * m) < 1e-12)
+    ok_e2 = len(e2) == 12 and all(e2) and abs(T[("track_l", 1.0, 8)][1] / T[("track_l", 1.0, 8)][0] - 0.5333) < 1e-3
+    check(ok_e2, "E2 顶面红石 0 / 8 / 15 → 目标 0 / 0.533 / 1 × 最大升高（g = +1），g = −1 → 1 / 0.467 / 0（轻 / 重，调生产 TrackHydro.target）")
+    # 全表：比例取整到 0.25、夹 ±1，红石夹 0..15，非有限比例 = 默认 +1；结果都在 [0, 最大升高]
+    for (kid, g, s), (m, got) in T.items():
+        gg = 1.0 if g == "nan" else max(-1.0, min(1.0, round(g / 0.25) * 0.25))
+        ss = max(0, min(15, s)) / 15
+        want = m * gg * ss if gg >= 0 else m * -gg * (1 - ss)
+        worst = max(worst, abs(got - want), 0.0 if -1e-12 <= got <= m + 1e-12 else float("inf"))
+    check(len(T) == 2 * 10 * 7 and worst < 1e-12, f"液气目标全表（{len(T)} 组：比例 × 红石，含越界 / NaN）= 卡上公式，在 0..最大升高（最大差 {worst:.1e}）")
+    steps = [(-1.0, -1, -1.0), (-1.0, 1, -0.75), (-0.25, 1, 0.0), (0.0, 1, 0.25), (0.75, 1, 1.0), (1.0, 1, 1.0), (1.0, -1, 0.75),
+             (0.6, 1, 0.75), (9.0, 1, 1.0), (-9.0, -1, -1.0), (-9.0, 1, -0.75)]
+    texts = {-1.0: "-100%", -0.25: "-25%", 0.0: "0%", 0.75: "+75%", 1.0: "+100%"}
+    ok_steps = all(abs(Gs[(repr(g), d)][0] - w) < 1e-12 for g, d, w in steps) and all(Gs[(repr(g), 1)][2] == t for g, t in texts.items())
+    ok_steps = ok_steps and Gs[("NaN", 1)][1] == 1.0 and D == (1.0, 0.25, -1.0, 1.0)
+    check(ok_steps, "行程比例：默认 +1，±0.25 一档，封顶 +1 / 封底 −1，非整档取整、NaN = 默认；回显 +75% / -25% / 0%")
+    ok_brake = all(B[(top, i)] == min(15, i) for top in (0, 8, 15) for i in (0, 7, 15, 20)) and B[(15, 0)] == 0 and B[(0, 15)] == 15
+    check(ok_brake, "E2 刹车只读内侧面红石（内侧 15 → 15），顶面红石不刹车（顶面 15、内侧 0 → 0）（调生产 TrackHydro.brake）")
 
 
 def js_parity(G):
@@ -421,25 +514,63 @@ def wiring():
     ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     check("!/art/track/" in ignore, ".gitignore 放行 art/track/")
     # TR-3 液气悬挂 / 悬挂界面：独立通道、新 NBT 键、按键与界面文字两种语言齐全、顶层类
-    hydro = (WHEEL / "TrackHydroControl.java").read_text(encoding="utf-8")
+    # → TR-6 E 用户要求去界面 / 按键：界面包 / 液气按键包删掉（协议 4，只剩修理包）；液气目标 = 顶面红石 × 本格行程比例（新 NBT 键 TrackHydroGain），
+    #   刹车只读内侧面；空手右键动作栏看本格、潜行空手右 / 左键顶面 ±25%（左键双端取消挖掘，同扳手左键）；删掉的类无残留引用；语言键两种齐全
     net = (SRC / "network/TrackNetwork.java").read_text(encoding="utf-8")
-    keys = (SRC / "client/TrackHydroKeys.java").read_text(encoding="utf-8")
-    scr = (SRC / "client/screen/TrackConfigScreen.java").read_text(encoding="utf-8")
     mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
+    hy = text_or_empty(WHEEL / "TrackHydro.java")
+    clicks = text_or_empty(WHEEL / "TrackHydroClicks.java")
     # TR-4 加修理包（编号 2）按规矩升到协议 2（原 TR-3 写的是协议 1 / 2 个包，见 TR-4 卡修改申请）；
-    # TR-5 C 包不变、双端语义变了（甩掉履带实体的生成数据改逐块、排尾格新同步键）→ 协议 3
-    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "3"' in net and net.count("registerMessage(") == 3
-          and "TrackRepairPacket::handle" in net and "TrackNetwork.register();" in mod,
-          "液气 / 界面 / 修履带走独立通道 radaraddon:track 协议 3（3 个 C2S 包），主通道不动")
+    # TR-5 C 包不变、双端语义变了（甩掉履带实体的生成数据改逐块、排尾格新同步键）→ 协议 3；
+    # TR-6 E 删界面（0）/ 液气按键（1）两个包 → 协议 4，只剩 1 个 C2S 包（修理，编号 2 不变）
+    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "4"' in net and net.count("registerMessage(") == 1
+          and "registerMessage(2, TrackRepairPacket.class" in net and "TrackRepairPacket::handle" in net
+          and net.count("NetworkDirection.PLAY_TO_SERVER") == 1 and "TrackNetwork.register();" in mod,
+          "修履带走独立通道 radaraddon:track 协议 4（只剩 1 个 C2S 修理包），主通道不动")
     check('putDouble("TrackHydroTarget"' in be and 'putDouble("TrackHydroNow"' in be and 'putByteArray("TrackHydroCh"' in be
+          and 'tag.putDouble("TrackHydroGain", hydroGain);' in be
+          and 'hydroGain = tag.contains("TrackHydroGain") ? TrackHydro.clampGain(tag.getDouble("TrackHydroGain")) : TrackHydro.GAIN_DEFAULT;' in be
           and "protected double extensionNow()" in be and "protected double extensionNow()" in base,
-          "液气升高：新 NBT 键 TrackHydro*，交给物理当支柱伸出量（起落架默认仍是加长）")
-    check("public static long shipOf(" in hydro and "HOLD_TICKS" in hydro and "gameTime - h[1] > HOLD_TICKS" in hydro, "按键按车记、几 tick 收不到算松开")
+          "液气升高：NBT 键 TrackHydro*（新 TrackHydroGain 存盘 + 同步、老档默认 +1；TrackHydroCh 照读照存），交给物理当支柱伸出量（起落架默认仍是加长）")
+    step = method(be, "private void stepHydro()")
+    check("TrackHydro.target(TrackPose.hydroMax(kind), hydroGain, hydroSignal())" in step and "isLiveLevel(level)" in step
+          and "return signal(Direction.UP);" in be and "approach(hydroNow, hydroTarget, TrackPose.HYDRO_SPEED * HYDRO_TICK)" in step
+          and "TrackHydro.brake(signal(Direction.UP), signal(CarTireBlock.inboard(getBlockState())))" in be and "Math.max(signal(Direction.UP)" not in be
+          and "import " not in re.sub(r"//.*|/\*.*?\*/", "", hy, flags=re.S),
+          "液气目标 = 顶面红石 × 本格行程比例（服务端每 tick、真实世界，当前值按液压速度跟）；刹车只读内侧面；TrackHydro 纯 Java")
+    use = method(blk, "public InteractionResult use(")
+    cuse = method(clicks, "public static InteractionResult use(")
+    check("TrackHydroClicks.use(level, pos, player, hand, hit)" in use and "WheelBlockUse.cycleAccel(" in use and "Screen" not in use
+          and "Hooks" not in use and "hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty()" in cuse
+          and "hit.getDirection() != Direction.UP" in cuse and "step(t, 1, player)" in cuse and "displayClientMessage(status(t), true)" in cuse
+          and "!level.isClientSide" in cuse and "if (!t.stepGain(dir)) return;" in clicks and "TrackHydro.GAIN_REPEAT_TICKS" in be,
+          "E1 空手右键不开界面（服务端动作栏看本格）；潜行空手右键顶面 +25% 回显、按住限速；潜行点其他面仍是加速度档")
+    lc = method(clicks, "public static void onLeftClick(")
+    order = [lc.find(s) for s in ("event.setCanceled(true);", "Action.START || level.isClientSide) return;", "step(t, -1, player)")]
+    check("@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)" in clicks and "@SubscribeEvent(priority = EventPriority.HIGH)" in clicks
+          and "!player.isShiftKeyDown() || !player.getMainHandItem().isEmpty() || event.getFace() != Direction.UP" in lc
+          and "instanceof TrackBlock" in lc and 0 <= order[0] < order[1] < order[2],
+          "E1 潜行空手左键顶面 −25%：双端（客户端 + 服务端事件）先取消挖掘再判 START / 服务端（同扳手左键写法），创造模式不拆；其余左键照常")
+    gone = ("TrackConfigScreen", "TrackHydroKeys", "TrackHydroClient", "TrackHydroPacket", "TrackConfigPacket", "TrackHydroControl", "TrackClientHooks")
+    files = [p.name for p in SRC.rglob("*.java") if p.stem in gone]
+    refs = []
+    for p in SRC.rglob("*.java"):
+        code = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", p.read_text(encoding="utf-8"), flags=re.S)
+        refs += [f"{p.stem}:{n}" for n in gone if re.search(r"\b" + n + r"\b", code)]
+    tools = [f"{p.name}:{n}" for p in (ROOT / "tools/ai").glob("*.py") if p.name != Path(__file__).name
+             for n in gone if n in p.read_text(encoding="utf-8")]
+    check(not files and not refs and not tools, "E3 删掉的类（界面 / 按键 / 两个包 / 液气按键服务端 / 开屏钩子）文件已删、代码与工具脚本无残留引用"
+          + (f"：{(files + refs + tools)[:6]}" if files or refs or tools else ""))
     lang = {n: json.loads((RES / f"assets/radaraddon/lang/{n}.json").read_text(encoding="utf-8")) for n in ("zh_cn", "en_us")}
-    need = set(re.findall(r'"((?:key|radaraddon)\.[a-z0-9_.]*track[a-z0-9_.]*)"', keys + scr))
-    need |= {f"key.radaraddon.track_hydro_{c}_{d}" for c in range(1, 5) for d in ("up", "down")}
-    miss = [f"{n}:{k}" for n, d in lang.items() for k in sorted(need) if not k.endswith((".", "_")) and k not in d]
-    check(not miss, f"液气按键 / 悬挂界面文字两种语言齐全（{len(need)} 项）" + (f"：缺 {miss[:6]}" if miss else ""))
+    need = set(re.findall(r'"(radaraddon\.track\.[a-z0-9_.]+)"', clicks)) | {"radaraddon.track.goggle.faces"}
+    miss = [f"{n}:{k}" for n, d in lang.items() for k in sorted(need) if k not in d]
+    dead = [f"{n}:{k}" for n, d in lang.items() for k in d
+            if k.startswith(("radaraddon.track.ui.", "key.radaraddon.track_hydro", "key.categories.radaraddon.track"))]
+    faces = all("顶面" not in d["radaraddon.track.goggle.faces"].split("刹车")[0] if n == "zh_cn" else "top or inner face: brake" not in d["radaraddon.track.goggle.faces"]
+                for n, d in lang.items())
+    check(len(need) >= 9 and not miss and not dead and faces,
+          f"E3 悬挂提示文字两种语言齐全（{len(need)} 项）、界面 / 按键死键已删、护目镜说明改成内侧面刹车"
+          + (f"：缺 {miss[:6]}" if miss else "") + (f"：死键 {dead[:6]}" if dead else ""))
     # TR-4 B：只吃穿甲（验收 5）——CBC 大炮 / 机炮 HEAD 钩子按类名字符串反射找桥（不硬引履带实现）、穿甲穿过不拆方块；
     # 我们自己的穿甲路径同样施伤；爆炸三条路都不拆履带（Detonate 剔除、CBC 旧爆炸钩子剔除、自有爆炸逐格跳过，射流按破甲扣）；部分伤害兜底
     mixdir = SRC / "mixin/cbc"
@@ -448,6 +579,21 @@ def wiring():
         check('Class.forName("com.yourname.radaraddon.vehicle.wheel.TrackArmorBridge"' in t and "import com.yourname.radaraddon.vehicle.wheel" not in t
               and "radar$trackHit(self, blockHitResult.getBlockPos(), blockHitResult.getLocation()" in t and "KinematicOutcome.PENETRATE" in t,
               f"{name}：履带命中走字符串桥，穿甲 = 穿过不拆方块")
+    # TR-5 R1 CBCMS 等自己重写穿甲的弹一发拆格：任何 CBC 弹丸 tick 期间（反射进出作用域）Level.setBlock 开头拦完好排的履带格；
+    # 断带 / 甩掉的排照常拆（先打断，再打中才拆）
+    scope = (mixdir / "MixinCannonProjectileTrackScope.java").read_text(encoding="utf-8")
+    sguard = (SRC / "mixin/MixinTrackShellGuard.java").read_text(encoding="utf-8")
+    sscope = (WHEEL / "TrackShellScope.java").read_text(encoding="utf-8")
+    bridge = (WHEEL / "TrackArmorBridge.java").read_text(encoding="utf-8")
+    mixcfg = json.loads((RES / "mixins.radaraddon.json").read_text(encoding="utf-8"))
+    mixall = mixcfg.get("mixins", []) + mixcfg.get("server", []) + mixcfg.get("client", [])
+    check('Class.forName("com.yourname.radaraddon.vehicle.wheel.TrackShellScope"' in scope and "import com.yourname.radaraddon" not in scope
+          and '"m_8119_"' in scope and '@At("HEAD")' in scope and '@At("RETURN")' in scope
+          and '"m_6933_(' in sguard and "cir.setReturnValue(false)" in sguard
+          and "if (t.rowState() != TrackDamage.OK) return false;" in sscope and "TrackArmor.hit(level, pos" in sscope
+          and "t.rowState() != TrackDamage.OK) return NOT_TRACK;" in bridge
+          and "MixinTrackShellGuard" in mixall and "cbc.MixinCannonProjectileTrackScope" in mixall,
+          "CBC 弹丸 tick 期间完好排履带格不被拆（按穿甲扣耐久）；断带 / 甩掉的排照常拆")
     pbd = (mixdir / "MixinPartialBlockDamageManager.java").read_text(encoding="utf-8")
     check("radar$isTrack(state)" in pbd and '"track_light".equals(id.getPath())' in pbd and '"track_heavy".equals(id.getPath())' in pbd,
           "部分伤害兜底：履带格不攒 CBC 裂纹（按注册名判）")
@@ -469,6 +615,10 @@ def wiring():
     check("REPAIR_SECONDS = 8.0, SPLICE_SECONDS = 16.0, RELAY_RANGE = 6.0" in be and "REPAIR_KEEP_TICKS = 600" in be
           and '"radaraddon.track.repair.moving"' in be and '"radaraddon.track.repair.far"' in be and "thrown.discard()" in be,
           "修理：8 s、找不到地上那条 16 s、离地上那条 ≤ 6 m、车在动修不了、松手保留 30 s、接回去删实体")
+    dbg = (WHEEL / "TrackDebugCommands.java").read_text(encoding="utf-8")
+    check('Commands.literal("trackbreak")' in dbg and dbg.count(".requires(s -> s.hasPermission(2))") == 2
+          and "getChunkNow(" in dbg and "public void repairRowNow()" in be,
+          "测试指令 /trackbreak（OP）：只扫已加载区块已有方块实体，打断 / 打坏 / 整排修好最近一排")
     # TR-5 C 取代 TR-4 的"断带开 1.5 m 整条甩掉"：断带边开边铺（TrackUnwind），全部铺完才甩；诱导轮坏开 4 m 甩带不变
     check("if (unwind != null && unwind.state() == TrackUnwind.DONE) throwTrack(unwind);" in be
           and "else if (slackMove >= TrackDamage.SLACK_THROW) throwTrack(null);" in be
@@ -506,11 +656,12 @@ def wiring():
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", path.read_text(encoding="utf-8"), flags=re.S)
         check(body.count("class ") == 1 and "enum " not in body and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body),
               f"{name}: 只有一个顶层类、无枚举、无匿名类")
-    for name, path in (("TrackHydroControl", WHEEL / "TrackHydroControl.java"), ("TrackConfigScreen", SRC / "client/screen/TrackConfigScreen.java"),
-                       ("TrackHydroKeys", SRC / "client/TrackHydroKeys.java"), ("TrackHydroClient", SRC / "client/TrackHydroClient.java"),
-                       ("TrackConfigPacket", SRC / "network/TrackConfigPacket.java"), ("TrackHydroPacket", SRC / "network/TrackHydroPacket.java")):
-        body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", path.read_text(encoding="utf-8"), flags=re.S)
-        check(body.count("class ") == 1 and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body), f"{name}: 只有一个顶层类、无匿名类")
+    # TR-3 液气 / 界面类的顶层类约束 → TR-6 E 用户要求去界面 / 按键：那几个类删了，改查液气新类（事件订阅 / 纯函数）与履带通道
+    for name, path in (("TrackHydro", WHEEL / "TrackHydro.java"), ("TrackHydroClicks", WHEEL / "TrackHydroClicks.java"),
+                       ("TrackNetwork", SRC / "network/TrackNetwork.java")):
+        body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", text_or_empty(path), flags=re.S)
+        check(body.count("class ") == 1 and "enum " not in body and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body),
+              f"{name}: 只有一个顶层类、无枚举、无匿名类")
 
 
 def main():
@@ -524,10 +675,14 @@ def main():
     probs = AC.run(False)
     check(not probs, f"animcheck：穿模 / 脱开 / 相邻格 / 闪烁 {len(probs)} 条")
     java_parity(G, args.jdk or os.environ.get("JAVA_HOME"))
+    hydro_unit(args.jdk or os.environ.get("JAVA_HOME"))
     js_parity(G)
     kinematics(G)
     resources(G)
     wiring()
+    # TR-6 G 碾压薄墙：判定函数 G1 / 线程边界 G2 / 仿真（tools/ai/test_track_crush.py）
+    for ok, label in load("tr_crush", ROOT / "tools/ai/test_track_crush.py").run(args.jdk or os.environ.get("JAVA_HOME")):
+        check(ok, "TR-6 G " + label)
     fails = [l for ok, l in results if not ok]
     for ok, l in results:
         if not ok:

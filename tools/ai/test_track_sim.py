@@ -4,7 +4,7 @@
 （同 test_car_tire_sim）：
 - 车身 = 方块网格：左右两侧各一排履带格（车头 −Z，同侧同朝向连成一条），每格一个接地点，挂点由 CarTireMount.anchor 给出；
 - 驱动只来自 Create 转速：同一侧整排共用一根轴的转速（方块实体沿排传播，比 1），按 CarTireMount.driveSign 折成目标地速（直驱，
-  主动轮半径）；两侧转速不同 = 转弯（不转向）；刹车来自红石（顶面 / 内侧面）；
+  主动轮半径）；两侧转速不同 = 转弯（不转向）；刹车来自内侧面红石（TR-6 E 起顶面给液气）；
 - 轻 / 重 × 两种车重：静置、起步到 RPM 目标速 + 满刹（TR-2：抱死滑行）、倒车、直线跑偏、两侧转速差转弯、原地转向、过坎、1 格台阶、楼梯坡、
   驻坡、跌落、停车抖动；TR-2 演示（车体按方块碰地）：1.5 格墙 / 1.5 格深宽沟 × 默认与马克菱形（端轮抬高的越障高度）、跨 1.5 格宽深沟；
   外加 Create 方向一致性（4 朝向 × 左右：画面主动轮角速度 = 传动杆角速度；整圈环带下段相对车身向后）与应力。
@@ -1912,6 +1912,8 @@ GATES = [
     ("sprocket_", "rightTurn", ">=", 1, "TR-4 右侧主动轮坏：两侧同转速前进 → 往右偏"),
     ("sprocket_", "turned", ">=", 0.3, "TR-4 右侧主动轮坏：6 s 偏转 ≥ 0.3 rad"),
     ("sprocket_", "pivotDrift", ">=", 1.0, "TR-4 右侧主动轮坏：原地转向变成绕右侧打转（中心漂移 ≥ 1 m）"),
+    ("thrown_", "v", "<=", 1.8, "TR-5 R1 右侧履带甩掉：4 m/s 指令只剩跛行（≤ 1.8 m/s，用户：断带后还跑得一样快）"),
+    ("sprocket_", "v", "<=", 1.8, "TR-5 R1 右侧主动轮坏：4 m/s 指令只剩跛行（≤ 1.8 m/s）"),
     ("lostwheel_", "rest", "<=", 0.05, "TR-4 一格负重轮没了：静置不晃"),
     ("unwind_", "stopLaid", "<=", 0, "TR-5 停着断（断在挂着部分正中）：0 块落地，履带还挂在轮上"),
     ("unwind_", "stopState", "range", (2, 2), "TR-5 断在挂着的部分：直接进入「边开边铺」（等车动）"),
@@ -2155,8 +2157,9 @@ def static_checks(repo):
             and "!list.contains(front)) list.add(front)" in be and "!list.contains(back)) list.add(back)" in be
             and "if (TrackBlock.rowNeighbours(stateFrom, stateTo, diff)) return 1.0f;" in be and "isCustomConnection" in be),
         ("BE anchors / drive sign via CarTireMount", "CarTireMount.anchor(" in be and "CarTireMount.driveSign(" in be),
-        ("BE redstone: top or inner face brakes, never steers / retracts",
-         "Math.max(signal(Direction.UP), signal(CarTireBlock.inboard(getBlockState())))" in be and "bus.post(key, gameTime, 0, brake, 0, 0)" in be),
+        # TR-6 E：顶面让给液气（顶面红石 = 本格升高），刹车只读内侧面
+        ("BE redstone: inner face brakes (top face = hydro lift), never steers / retracts",
+         "TrackHydro.brake(signal(Direction.UP), signal(CarTireBlock.inboard(getBlockState())))" in be and "bus.post(key, gameTime, 0, brake, 0, 0)" in be),
         ("stress uses the drive (sprocket) radius", "kind().driveRadius" in base),
         ("solver: tracks drive by traction, net force capped by accel", "s.kind().isTrack()" in solver and "trackDrive(" in solver
             and "Math.copySign(cap, sum)" in solver),

@@ -62,6 +62,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** EM-1：地形条带所在的甲板船（0 = 世界地面）。 */
 	private long deckId;
 	private int idleTicks;
+	/** TR-6 G：上次采地形条带时本船的 {@link VsWheelInducer#terrainEpoch}。 */
+	private long terrainSeen;
 	private float stressImpact = (float) WheelTuning.STRESS_MIN;
 	private int stressCooldown;
 	private int syncCooldown;
@@ -171,8 +173,10 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			deckId = 0;
 		} else {
 			// 站在别的船甲板上（EM-1）：甲板一直在动，每 tick 在甲板船坞坐标里重采；世界地面静止时按旧规则省采样
-			boolean idle = deckId == 0 && Math.abs(speedAlong) < 0.05 && !cmd.driving();
+			// TR-6 G：本船履带刚碾碎了墙（地形变了）→ 静止也立刻重采，物理不再顶着已经没了的墙
+			boolean idle = deckId == 0 && Math.abs(speedAlong) < 0.05 && !cmd.driving() && ind.terrainEpoch() == terrainSeen;
 			if (ground == null || !idle || ++idleTicks >= IDLE_RESAMPLE_TICKS) {
+				terrainSeen = ind.terrainEpoch();
 				long now = System.nanoTime();
 				WheelVec down = pose != null ? pose.rot().apply(new WheelVec(0, -1, 0)) : new WheelVec(0, -1, 0);
 				WheelVec ownVel = pose != null ? pose.pointVelocity(anchor) : WheelVec.ZERO;

@@ -53,6 +53,9 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 	/** TR-4 履带甩掉、光负重轮在地上滚。 */
 	public boolean bare() { return (track & TRACK_BARE) != 0; }
 
+	/** TR-5 R1 这一排履带断了 / 主动轮坏了、不驱动（还挂在轮子上被车拖着走）。 */
+	public boolean noDrive() { return (track & TRACK_NO_DRIVE) != 0; }
+
 	public boolean driving() { return !Double.isNaN(driveSpeed); }
 
 	/** 自由随动（挂在弹射器上的前轮）：没有侧向力，转角 = {@link #caster}。 */
