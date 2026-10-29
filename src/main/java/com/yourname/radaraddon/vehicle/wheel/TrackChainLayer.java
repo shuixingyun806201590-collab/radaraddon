@@ -78,6 +78,40 @@ public final class TrackChainLayer {
 		return n++;
 	}
 
+	/** 挪第 i 块（断带时被车拽着横着滑的板，{@link TrackUnwind}）：位置 / 走向 / 俯仰同 {@link #add}，标签不变；包围盒只放大。 */
+	public void set(int i, double px, double py, double pz, double headX, double headZ, double pitch) {
+		if (i < 0 || i >= n) return;
+		double l = Math.sqrt(headX * headX + headZ * headZ);
+		x[i] = px;
+		y[i] = py;
+		z[i] = pz;
+		if (l > 1e-9) {
+			hx[i] = headX / l;
+			hz[i] = headZ / l;
+		}
+		this.pitch[i] = Double.isFinite(pitch) ? Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch)) : 0.0;
+		double r = halfLen + halfWidth;
+		minX = Math.min(minX, px - r);
+		maxX = Math.max(maxX, px + r);
+		minZ = Math.min(minZ, pz - r);
+		maxZ = Math.max(maxZ, pz + r);
+	}
+
+	/** 拿掉第 i 块（断带铺下的折回那块被链拽开，{@link TrackUnwind}）：最后一块挪到 i；返回挪过来那块的标签（i 本来就是最后一块 → -1）。 */
+	public int remove(int i) {
+		if (i < 0 || i >= n) return -1;
+		int last = --n;
+		if (i == last) return -1;
+		x[i] = x[last];
+		y[i] = y[last];
+		z[i] = z[last];
+		hx[i] = hx[last];
+		hz[i] = hz[last];
+		pitch[i] = pitch[last];
+		tag[i] = tag[last];
+		return tag[i];
+	}
+
 	public void clear() {
 		n = 0;
 		minX = minZ = Double.POSITIVE_INFINITY;
