@@ -35,7 +35,7 @@
 | `GroundRayTrim` | 本车射线：`passT` 跳过本车盒、`verdict`（命中本车 → 往前重试；命中目标载具自己的船且终点在其盒内 → 通） |
 **游戏侧**：`campaign/CampaignGroundTanks`（总管，`CampaignRuntime.run` 每 tick 调）+ `CampaignGroundTank` / `CampaignGroundPlatoon`（运行态，不存盘）+ `CampaignGroundOrder`（排序器）；`vehicle/wheel/TrackRowWatch`（TR-4 → GV-5 断履带钩子）。
 - 每 tick：两份预算 `beginTick` → 每秒 `plan`（分排、旧静态迁移、停服半成品、读档挂接、决策、虚拟行军、路网刷新）→ `stepBuilds`（放弃的建造结束后删船体；在途建造绑定 / 失败退避；启动新建造）→ 实体排**轮转起点**逐排：`GroundTacSense.gather` 一排一次 → `GroundPlatoon.update` → 本排车**轮转起点**逐车：更新位置 / 盒、`TrackRowWatch` → `immobile`（并存 task `GV_HOLD`）、友车 contacts、`GroundTacSight.own` → `GroundTacUnit.tick` → 每 10 拍 `AiFarKeep.touch`。
-- 改既有文件：`CampaignRuntime.run`（一行调用）、`CampaignBases`（ground_ai=1 时不铺 T-72 静态方块；destroy 调 `died`）、`CampaignCombat.damage`（T-72 实体死亡先走 `died`）、`CampaignCbcHits`（实体车体动能弹 = 旧伤害式、履带格交 TR-4；本车炮弹出膛打 `CampaignSource`）、`CampaignUnit`（可选键 `gvTel` / `gvBuild`）、`CampaignConfig`（`ground_ai` 默认 1）、`TrackBlockEntity`（排尾格状态变化报 `TrackRowWatch`，7 行）、GV-2 `GroundNavPilot.localStarveTicks`（局部决策被推迟 ≥ 4 拍就无视共享预算）、GV-3 `GroundTankSpawner.done/footprint` + `GroundTankBuild.origin` 静态化、GV-4 `GroundTacSight.own` + 本车射线、`GroundTacUnit.immobile` 只认钩子、`GroundCommands`（新子命令）。
+- 改既有文件：`CampaignRuntime.run`（一行调用）、`CampaignBases`（ground_ai=1 时不铺 T-72 静态方块；destroy 调 `died`）、`CampaignCombat.damage`（T-72 实体死亡先走 `died`）、`CampaignCbcHits`（实体车体动能弹 = 旧伤害式、履带格交 TR-4；本车炮弹出膛打 `CampaignSource`）、`CampaignUnit`（可选键 `gvTel` / `gvBuild`）、`CampaignConfig`（`ground_ai` 默认 1）、`TrackBlockEntity`（排尾格状态变化报 `TrackRowWatch`，7 行）、GV-2 `GroundNavPilot`（局部避撞决策不受 1 ms 墙钟上限；计数预算拒掉的到期决策 2 拍后照做）、GV-3 `GroundTankSpawner.done/footprint` + `GroundTankBuild.origin` 静态化、GV-4 `GroundTacSight.own` + 本车射线、`GroundTacUnit.immobile` 只认钩子、`GroundCommands`（新子命令）。
 - 存档 / 网络 / 注册：只加 `CampaignUnit` 两个可选键（为 0 不写）与配置键 `ground_ai`；无新包、无注册改动。
 - 明确不做：虚拟交战（虚拟坦克不开火）、回放（GV-6）、玩家自用 AI 车。
 
@@ -83,7 +83,7 @@
 
 **生命周期（替身世界，`camp_cycle`）**：玩家 3 km 外 0 船体、3 个旧静态方块不动 → 走到 450 m：静态方块拆 3、2 排 5 车实体（一次失败退避重建，共 6 次建造）→ 停服重进（船体晚 3 s 才加载）：挂回 5、新建造 0、船体数不变 → 走远 30 s：全部回虚拟、船体 0 → 回来时建造在途停服：读档删 2 条半成品、重建后 5 车、孤儿 0 → 节点 1 受攻击：3 km 外虚拟排行军 80 m、从未实体化 → 击杀：船体删、残骸 1 块（destroy 又调 5 次仍 1 块）→ 在途建造中切 `ground_ai 0`：船体 0、静态方块重铺 5、单位回家位 10 → 再切 1：静态拆、5 车实体、静态与真车并存 0 → DIM-1：异维度船体不删、留给原主、单位在主世界重建。全程每单位 ≤ 1 船体、实体 + 在建 ≤ 8、结束孤儿 0。
 
-**根因修复两处（8 车台发现，GV-2 / 本卡）**：① 互撞 = GV-2 局部决策被共享预算饿死（`decide && localLeft && timeLeft`，局部计数均 2218/3000、峰 4624；游戏内 1 ms 墙钟常在轮到它之前花完 → 拿旧计划盲开，11 m/s 穿过停着的友车）：`GroundNavPilot.localStarveTicks = 4`；对照：保留另一试修（`GroundLocal` 贴着时禁新重叠）去掉防饿死仍 29 拍 → 那版已撤，`GroundLocal` 未改。② `ground_ai 0` 时跳过"放弃的建造"清理会留孤儿船体：开关关着也每拍清。
+**根因修复两处（8 车台发现，GV-2 / 本卡）**：① 互撞 = GV-2 局部决策被共享预算饿死（`decide && localLeft && timeLeft`，局部计数均 2218/3000、峰 4624；游戏内 1 ms 墙钟常在轮到它之前花完 → 拿旧计划盲开，11 m/s 穿过停着的友车）：局部决策不再受墙钟上限，计数预算拒掉的到期决策 2 拍后照做（`localStarveTicks`）。对照：保留另一试修（`GroundLocal` 贴着时禁新重叠）去掉防饿死仍 29 拍 → 那版已撤，`GroundLocal` 未改；按"距上次决策 ≥ 4 拍"强制的第一版改了 GV-4 `tac_platoon4_march` 时序（99 拍互撞）→ 改成只数被预算拒的拍，GV-4 恢复全过。② `ground_ai 0` 时跳过"放弃的建造"清理会留孤儿船体：开关关着也每拍清。
 
 **回归**：（见下一段，跑完填）
 
