@@ -105,6 +105,34 @@ public final class VsPhysics {
       } catch (ReflectiveOperationException | RuntimeException unavailable) { return false; }
    }
 
+   /** VS dimension id of the ship's chunk claim, or null when unknown. */
+   @Nullable
+   public static String shipDimension(@Nullable Object ship) {
+      if (ship == null) return null;
+      try {
+         Method claim = ReflectCache.publicMethod(ship.getClass(), "getChunkClaimDimension");
+         Object a = claim == null ? null : claim.invoke(ship);
+         return a == null ? null : String.valueOf(a);
+      } catch (ReflectiveOperationException | RuntimeException unavailable) { return null; }
+   }
+
+   /** VS dimension id of this level, else its registry key, or null. */
+   @Nullable
+   public static String levelDimension(@Nullable Level level) {
+      if (level == null) return null;
+      try {
+         Method current = ReflectCache.publicMethod(level.getClass(), "getDimensionId");
+         Object b = current == null ? null : current.invoke(level);
+         if (b instanceof String s && !s.isEmpty()) return s;
+      } catch (ReflectiveOperationException | RuntimeException unavailable) { }
+      return level.dimension() == null ? null : level.dimension().location().toString();
+   }
+
+   /** DIM-1: the ship is known to be in another dimension than {@code level} (unknown is not elsewhere; see ShipDimGuard). */
+   public static boolean knownElsewhere(@Nullable Level level, @Nullable Object ship) {
+      return level != null && ship != null && ShipDimGuard.foreign(shipDimension(ship), levelDimension(level));
+   }
+
    public static String shipName(Object ship) { return ship == null ? "" : VS2ReflectionHelper.getShipSlug(ship); }
 
    @Nullable

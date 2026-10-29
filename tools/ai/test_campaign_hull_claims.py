@@ -100,7 +100,9 @@ else:
 bodies = (SRC / "campaign/CampaignBodies.java").read_text(encoding="utf-8")
 bridge = (SRC / "arena/TaovAiBridge.java").read_text(encoding="utf-8")
 sched = bodies.split("public static void schedule(ServerLevel l,CampaignSavedData d){")[1]
-check(sched.lstrip().startswith("reclaimHulls(l,d);"), "schedule() settles hull ownership before anything uses shipId")
+# DIM-1: exiles (lets go of hulls in another dimension, never flies them) may run first; ownership is still settled before any use.
+check(sched.lstrip().startswith("reclaimHulls(l,d);") or sched.lstrip().startswith("exiles(l,d);\n        reclaimHulls(l,d);"),
+      "schedule() settles hull ownership before anything uses shipId")
 reclaim = bodies.split("static void reclaimHulls(ServerLevel l,CampaignSavedData d){")[1].split("private static String keeper(")[0]
 check("TaovAiBridge.availableNow()" in reclaim and "CampaignHullClaims.judge(ship,alive,real,slugged,parked)" in reclaim,
       "reclaimHulls feeds judge from TAOV's fresh pool list")

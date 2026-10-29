@@ -21,6 +21,7 @@
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
+- DIM-1/Claude：[战役机跑工业维](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)，`fix/campaign-dim`，替身过，未合，待验。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 
