@@ -846,8 +846,11 @@ def wiring():
         vanilla = re.findall(r"\bParticleTypes\.\w+|\bBlockParticleOption\b|\bDustParticleOptions\b|\bItemParticleOption\b", body)
         check(not vanilla, f"{name}：不用原版粒子 / 方块贴图粒子" + (f"：{sorted(set(vanilla))[:4]}" if vanilla else ""))
     fx = (SRC / "client/TrackEffects.java").read_text(encoding="utf-8")
-    check("ModParticles.ROTOR_SAND" in fx and "ModParticles.ROTOR_DUST" in fx and "SSMOKE_6SMALL" in fx and "setColor(" in fx,
-          "扬尘：本模组 ROTOR_SAND / ROTOR_DUST 染地面色、打滑冒面包 SSMOKE_6SMALL")
+    # TR-5 R1 用户 10-29 截图"这团白的不要"：尘云 ROTOR_DUST、急刹灰烟、排气烟都去掉，只留地面色土粒（原 TR-4 验收 7 这条随之改，见 TR-5 卡 R1）
+    dfx0 = (SRC / "client/TrackDriveFx.java").read_text(encoding="utf-8")
+    check("ModParticles.ROTOR_SAND" in fx and "setColor(" in fx and "ROTOR_DUST.get()" not in fx and "SSMOKE_6SMALL.get()" not in fx
+          and "exhaust(" not in dfx0 and "addParticle(" not in dfx0,
+          "扬尘：只留本模组 ROTOR_SAND 地面色土粒；白色尘云 / 急刹灰烟 / 排气烟去掉")
     sounds = json.loads((RES / "assets/radaraddon/sounds.json").read_text(encoding="utf-8"))
     ogg = RES / "assets/radaraddon/sounds/wu_ren_che_xing_zou_.ogg"
     check("drone_track_walk" in sounds and ogg.is_file() and ogg.read_bytes()[:4] == b"OggS",

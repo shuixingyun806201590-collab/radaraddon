@@ -500,7 +500,11 @@ public final class WheelVehicleSolver {
 			sum += out[i];
 			load += spring[i];
 		}
-		if (out == null) return null;
+		if (out == null) {
+			// TR-5 R1 有履带但这一步都不驱动（停转 / 刹车 / 断带）：变速箱照样走（回怠速、负荷 0），声音 / HUD 不停在最后开车那一下
+			if (sides > 0) gearbox.coast(vF, dt);
+			return null;
+		}
 		double cap = gearbox.step(vF, want, fwd && back, vTop, mass, power, dt);
 		if (sides > 1 && driving < sides) cap *= (double) driving / sides;
 		if (Math.abs(sum) > cap && load > 0) {

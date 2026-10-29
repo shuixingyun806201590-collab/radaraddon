@@ -5,17 +5,27 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 
 /**
  * 像素画布。颜色按 Mojang NativeImage 约定：setPixelRGBA(ABGR 打包，低字节为 R)。
+ * 方画布 {@code size × size}；PL-008 D4 起可建矩形画布（CRT A 显），此时 {@code size} = 宽，按 {@link #width}/{@link #height} 裁剪。
  */
 public final class PixelCanvas implements AutoCloseable {
 
+    /** 方画布边长；矩形画布 = {@link #width}（旧画法都按方画布写，只在方画布上调用） */
     public final int size;
+    public final int width;
+    public final int height;
     private final NativeImage image;
     private final DynamicTexture texture;
     private boolean dirty;
 
     public PixelCanvas(int size) {
-        this.size = size;
-        this.image = new NativeImage(NativeImage.Format.RGBA, size, size, false);
+        this(size, size);
+    }
+
+    public PixelCanvas(int width, int height) {
+        this.size = width;
+        this.width = width;
+        this.height = height;
+        this.image = new NativeImage(NativeImage.Format.RGBA, width, height, false);
         this.texture = new DynamicTexture(image);
         // 亮青绿底，方便确认贴图是否上传成功
         clear(0xFF083828);
@@ -28,8 +38,8 @@ public final class PixelCanvas implements AutoCloseable {
 
     public void clear(int argb) {
         int px = pack(argb);
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
                 image.setPixelRGBA(x, y, px);
             }
         }
@@ -39,9 +49,9 @@ public final class PixelCanvas implements AutoCloseable {
     public void fill(int x0, int y0, int x1, int y1, int argb) {
         int px = pack(argb);
         int xa = Math.max(0, Math.min(x0, x1));
-        int xb = Math.min(size, Math.max(x0, x1));
+        int xb = Math.min(width, Math.max(x0, x1));
         int ya = Math.max(0, Math.min(y0, y1));
-        int yb = Math.min(size, Math.max(y0, y1));
+        int yb = Math.min(height, Math.max(y0, y1));
         for (int y = ya; y < yb; y++) {
             for (int x = xa; x < xb; x++) {
                 image.setPixelRGBA(x, y, px);
@@ -51,14 +61,20 @@ public final class PixelCanvas implements AutoCloseable {
     }
 
     public void set(int x, int y, int argb) {
-        if ((x | y) < 0 || x >= size || y >= size) return;
+        if ((x | y) < 0 || x >= width || y >= height) return;
         image.setPixelRGBA(x, y, pack(argb));
         dirty = true;
     }
 
+    /** 读像素（ARGB）；越界返回 0。 */
+    public int get(int x, int y) {
+        if ((x | y) < 0 || x >= width || y >= height) return 0;
+        return unpack(image.getPixelRGBA(x, y));
+    }
+
     /** Alpha 混合（src ARGB over dst）。用于扫描余晖 / 光晕。 */
     public void blend(int x, int y, int argb) {
-        if ((x | y) < 0 || x >= size || y >= size) return;
+        if ((x | y) < 0 || x >= width || y >= height) return;
         int sa = (argb >>> 24) & 0xFF;
         if (sa <= 0) return;
         if (sa >= 255) {
@@ -103,12 +119,12 @@ public final class PixelCanvas implements AutoCloseable {
         int sa = (argb >>> 24) & 0xFF;
         int rgb = argb & 0x00FFFFFF;
         int y0 = Math.max(0, cy - r);
-        int y1 = Math.min(size - 1, cy + r);
+        int y1 = Math.min(height - 1, cy + r);
         for (int y = y0; y <= y1; y++) {
             int dy = y - cy;
             int half = (int) Math.sqrt(rr - dy * dy);
             int xa = Math.max(0, cx - half);
-            int xb = Math.min(size - 1, cx + half);
+            int xb = Math.min(width - 1, cx + half);
             for (int x = xa; x <= xb; x++) {
                 int d2 = (x - cx) * (x - cx) + dy * dy;
                 float t = 1f - (float) d2 / (float) rr;
@@ -119,18 +135,18 @@ public final class PixelCanvas implements AutoCloseable {
     }
 
     public void hLine(int x0, int x1, int y, int argb) {
-        if (y < 0 || y >= size) return;
+        if (y < 0 || y >= height) return;
         int a = Math.max(0, Math.min(x0, x1));
-        int b = Math.min(size - 1, Math.max(x0, x1));
+        int b = Math.min(width - 1, Math.max(x0, x1));
         int px = pack(argb);
         for (int x = a; x <= b; x++) image.setPixelRGBA(x, y, px);
         dirty = true;
     }
 
     public void vLine(int x, int y0, int y1, int argb) {
-        if (x < 0 || x >= size) return;
+        if (x < 0 || x >= width) return;
         int a = Math.max(0, Math.min(y0, y1));
-        int b = Math.min(size - 1, Math.max(y0, y1));
+        int b = Math.min(height - 1, Math.max(y0, y1));
         int px = pack(argb);
         for (int y = a; y <= b; y++) image.setPixelRGBA(x, y, px);
         dirty = true;
@@ -143,7 +159,7 @@ public final class PixelCanvas implements AutoCloseable {
         int x = x0, y = y0;
         int px = pack(argb);
         while (true) {
-            if ((x | y) >= 0 && x < size && y < size) {
+            if ((x | y) >= 0 && x < width && y < height) {
                 image.setPixelRGBA(x, y, px);
             }
             if (x == x1 && y == y1) break;
@@ -162,7 +178,7 @@ public final class PixelCanvas implements AutoCloseable {
             double rad = Math.toRadians(i);
             int x = cx + (int) Math.round(r * Math.cos(rad));
             int y = cy + (int) Math.round(r * Math.sin(rad));
-            if ((x | y) >= 0 && x < size && y < size) image.setPixelRGBA(x, y, px);
+            if ((x | y) >= 0 && x < width && y < height) image.setPixelRGBA(x, y, px);
         }
         dirty = true;
     }
@@ -172,12 +188,12 @@ public final class PixelCanvas implements AutoCloseable {
         int rr = r * r;
         int px = pack(argb);
         int y0 = Math.max(0, cy - r);
-        int y1 = Math.min(size - 1, cy + r);
+        int y1 = Math.min(height - 1, cy + r);
         for (int y = y0; y <= y1; y++) {
             int dy = y - cy;
             int half = (int) Math.sqrt(rr - dy * dy);
             int xa = Math.max(0, cx - half);
-            int xb = Math.min(size - 1, cx + half);
+            int xb = Math.min(width - 1, cx + half);
             for (int x = xa; x <= xb; x++) {
                 image.setPixelRGBA(x, y, px);
             }
@@ -188,14 +204,14 @@ public final class PixelCanvas implements AutoCloseable {
     /** Copy another canvas into this one at (dstX, dstY). Clips to bounds. */
     public void blitFrom(PixelCanvas src, int dstX, int dstY) {
         if (src == null) return;
-        int w = src.size;
-        int h = src.size;
+        int w = src.width;
+        int h = src.height;
         for (int y = 0; y < h; y++) {
             int dy = dstY + y;
-            if (dy < 0 || dy >= size) continue;
+            if (dy < 0 || dy >= height) continue;
             for (int x = 0; x < w; x++) {
                 int dx = dstX + x;
-                if (dx < 0 || dx >= size) continue;
+                if (dx < 0 || dx >= width) continue;
                 image.setPixelRGBA(dx, dy, src.image.getPixelRGBA(x, y));
             }
         }
@@ -205,15 +221,15 @@ public final class PixelCanvas implements AutoCloseable {
     /** 最近邻缩放绘制到目标矩形（用于窗口内嵌 PPI）。 */
     public void blitScaled(PixelCanvas src, int dstX, int dstY, int dstW, int dstH) {
         if (src == null || dstW <= 0 || dstH <= 0) return;
-        int sw = src.size;
-        int sh = src.size;
+        int sw = src.width;
+        int sh = src.height;
         for (int y = 0; y < dstH; y++) {
             int dy = dstY + y;
-            if (dy < 0 || dy >= size) continue;
+            if (dy < 0 || dy >= height) continue;
             int sy = y * sh / dstH;
             for (int x = 0; x < dstW; x++) {
                 int dx = dstX + x;
-                if (dx < 0 || dx >= size) continue;
+                if (dx < 0 || dx >= width) continue;
                 int sx = x * sw / dstW;
                 image.setPixelRGBA(dx, dy, src.image.getPixelRGBA(sx, sy));
             }
@@ -239,5 +255,10 @@ public final class PixelCanvas implements AutoCloseable {
         int g = (argb >>> 8) & 0xFF;
         int b = argb & 0xFF;
         return (a << 24) | (b << 16) | (g << 8) | r;
+    }
+
+    /** ABGR → ARGB（pack 的逆，同一换位） */
+    private static int unpack(int abgr) {
+        return pack(abgr);
     }
 }

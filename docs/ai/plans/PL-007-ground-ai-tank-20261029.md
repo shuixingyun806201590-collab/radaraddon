@@ -62,6 +62,7 @@
 - `GroundTerrain`（GV-2 拥有）：`height(x,z)`、`cellClass(x,z)`（可通行/水/树叶/硬障碍/未知）、`version(chunk)`；游戏实现只读已加载区块，测试实现是合成地形。
 - `GroundDriveIntent`（GV-2 → GV-1）：期望速度 m/s（可负）、期望航向或曲率、停车点；GV-1 负责执行与保护。
 - 方块 id：`ground_ai_core`（GV-1 注册）；GV-3 生成蓝图时引用它。
+- **RD-1 路网登记（10-29，RD-1 执行者；只加本条）**：`campaign/CampaignRoadQuery`（主线程、只读、O(1)/列、不碰区块）：`builtClass(level,x,z)` = NONE/ROAD/BRIDGE（已施工完的铺装）、`isPlanned(level,x,z)`（已规划含未施工）、`graph(level,zone)`（`RoadGraph`：顶点 id = 战役节点号 / 1000+据点号 / 200+区号的区入口；边 = 粗路点 + 每点 kind）、`centerline(edge)`（1 格采样 x,z,y,kind,航向）、`nearest(level,x,z,maxDist)`（偶发调用，线性）。约定：GV-2 `cellClass` 把 ROAD/BRIDGE 记为低代价可通行，BRIDGE 上不允许横向离开；路宽 7（铺装 5 + 路肩 2）、纵坡 ≤ 1:4（每 ≥4 格最多一级 1 格台阶，低于 GV-1 的 26°/1 格）、桥面 = 水面上 2 格、护栏石砖墙在最外铺装列（车宽按 5 算正好）；GV-5 沿 `graph` 的边做虚拟行军，边 state FERRY 处有 GAP 不通车。路面方块见 `CampaignRoadStyle.roadBlock`。卡：[RD-1](../tasks/2026-10-29-rd1-campaign-roads.md)。
 
 ## 7 拍板（用户 10-29）
 蓝图程序生成｜真实 CBC 穿甲弹｜真实转动炮塔｜只接战役敌人。其余按本卡推荐执行。

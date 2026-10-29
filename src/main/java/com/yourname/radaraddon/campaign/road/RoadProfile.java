@@ -1,0 +1,129 @@
+package com.yourname.radaraddon.campaign.road;
+
+/**
+ * Vertical alignment of a routed edge. Target ground per waypoint (floor on land, water surface for a causeway, surface+2 for
+ * a bridge deck); U = largest grade-feasible profile under the ground (pure cut), D = smallest above it (pure fill), both by a
+ * forward/backward pass (distance-transform style); the design is their mean (also grade-feasible: Lipschitz functions are
+ * closed under convex combination), lightly smoothed, rounded, and clamped to integer steps. Then kinds: cut/fill/causeway,
+ * viaduct where fill exceeds fillLimit, bridge over deep water, apron at both ends.
+ */
+public final class RoadProfile {
+    private RoadProfile() {}
+
+    /** Grey-scale closing (dilate then erode) over a window of {@code w} blocks of path distance: fills dips narrower than w. */
+    static double[] closing(double[] t, double[] dist, double w) {
+        return erode(dilate(t, dist, w), dist, w);
+    }
+
+    static double[] opening(double[] t, double[] dist, double w) {
+        return dilate(erode(t, dist, w), dist, w);
+    }
+
+    static double[] dilate(double[] t, double[] dist, double w) {
+        int n = t.length;
+        double[] out = new double[n];
+        int lo = 0, hi = 0;
+        for (int i = 0; i < n; i++) {
+            while (lo < n && dist[i] - dist[lo] > w / 2) lo++;
+            while (hi < n - 1 && dist[hi + 1] - dist[i] <= w / 2) hi++;
+            double m = Double.NEGATIVE_INFINITY;
+            for (int j = lo; j <= hi; j++) m = Math.max(m, t[j]);
+            out[i] = m;
+        }
+        return out;
+    }
+
+    static double[] erode(double[] t, double[] dist, double w) {
+        int n = t.length;
+        double[] out = new double[n];
+        int lo = 0, hi = 0;
+        for (int i = 0; i < n; i++) {
+            while (lo < n && dist[i] - dist[lo] > w / 2) lo++;
+            while (hi < n - 1 && dist[hi + 1] - dist[i] <= w / 2) hi++;
+            double m = Double.POSITIVE_INFINITY;
+            for (int j = lo; j <= hi; j++) m = Math.min(m, t[j]);
+            out[i] = m;
+        }
+        return out;
+    }
+
+    /** Fills e.py / e.kind from e.px/e.pz and the terrain memo; returns earthwork estimates into the edge. */
+    public static void design(RoadEdge e, RoadHeights hs, RoadParams p) {
+        int n = e.px.length;
+        double[] t = new double[n], dist = new double[n];
+        int[] floor = new int[n], depth = new int[n];
+        for (int i = 0; i < n; i++) {
+            int[] h = hs.fine(e.px[i], e.pz[i]);
+            floor[i] = h[0];
+            depth[i] = h[1] - h[0];
+            t[i] = depth[i] > p.shallowFill ? h[1] + 2 : depth[i] > 0 ? h[1] : h[0];
+            if (i > 0) dist[i] = dist[i - 1] + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
+        }
+        if (!p.mut(RoadParams.MUT_NO_GRADE)) {
+            // narrow dips (gullies, canyons) are bridged at rim level rather than half-descended: morphological closing of the
+            // target; narrow ridges no taller than a double cut are cut through: limited opening (Galin: bridges over dips, cuts through rises)
+            double[] closed = closing(t, dist, p.dipWindow);
+            double[] opened = opening(t, dist, p.dipWindow);
+            for (int i = 0; i < n; i++) {
+                if (depth[i] == 0 && closed[i] - t[i] > p.fillLimit) t[i] = closed[i];
+                else if (depth[i] == 0 && t[i] - opened[i] > 0 && t[i] - opened[i] <= 2 * p.cutLimit) t[i] = opened[i];
+            }
+        }
+        double[] y = new double[n];
+        if (p.mut(RoadParams.MUT_NO_GRADE)) System.arraycopy(t, 0, y, 0, n);
+        else {
+            double r = p.maxGrade;
+            double[] u = t.clone(), d = t.clone();
+            for (int i = 1; i < n; i++) { double s = r * (dist[i] - dist[i - 1]); u[i] = Math.min(u[i], u[i - 1] + s); d[i] = Math.max(d[i], d[i - 1] - s); }
+            for (int i = n - 2; i >= 0; i--) { double s = r * (dist[i + 1] - dist[i]); u[i] = Math.min(u[i], u[i + 1] + s); d[i] = Math.max(d[i], d[i + 1] - s); }
+            for (int i = 0; i < n; i++) y[i] = 0.5 * (u[i] + d[i]);
+            if (!p.mut(RoadParams.MUT_NO_SMOOTH))
+                for (int pass = 0; pass < 2; pass++) {
+                    double[] s = y.clone();
+                    for (int i = 1; i < n - 1; i++) s[i] = 0.25 * y[i - 1] + 0.5 * y[i] + 0.25 * y[i + 1];
+                    y = s;
+                }
+        }
+        int[] py = new int[n];
+        for (int i = 0; i < n; i++) py[i] = (int) Math.round(y[i]);
+        if (!p.mut(RoadParams.MUT_NO_GRADE)) {
+            for (int i = 1; i < n; i++) { int s = (int) Math.floor(p.maxGrade * (dist[i] - dist[i - 1])); py[i] = Math.max(py[i - 1] - s, Math.min(py[i - 1] + s, py[i])); }
+            for (int i = n - 2; i >= 0; i--) { int s = (int) Math.floor(p.maxGrade * (dist[i + 1] - dist[i])); py[i] = Math.max(py[i + 1] - s, Math.min(py[i + 1] + s, py[i])); }
+        }
+        // bridge decks never dip into the water even after rounding; approaches are lifted (never decks lowered) to keep the grade
+        boolean lifted = false;
+        for (int i = 0; i < n; i++) if (depth[i] > p.shallowFill && py[i] < floor[i] + depth[i] + 2) { py[i] = floor[i] + depth[i] + 2; lifted = true; }
+        if (lifted && !p.mut(RoadParams.MUT_NO_GRADE)) {
+            for (int i = n - 2; i >= 0; i--) { int s = (int) Math.floor(p.maxGrade * (dist[i + 1] - dist[i])); py[i] = Math.max(py[i], py[i + 1] - s); }
+            for (int i = 1; i < n; i++) { int s = (int) Math.floor(p.maxGrade * (dist[i] - dist[i - 1])); py[i] = Math.max(py[i], py[i - 1] - s); }
+        }
+        byte[] kind = new byte[n];
+        int cut = 0, fill = 0, bridgeBlocks = 0, bridges = 0;
+        double total = dist[n - 1];
+        for (int i = 0; i < n; i++) {
+            int diff = py[i] - floor[i];
+            byte k;
+            if (depth[i] > p.shallowFill) k = RoadKind.BRIDGE;
+            else if (diff > p.fillLimit) k = RoadKind.VIADUCT;
+            else if (depth[i] > 0) k = RoadKind.CAUSEWAY;
+            else if (diff > 0) k = RoadKind.FILL;
+            else if (diff < 0) k = RoadKind.CUT;
+            else k = RoadKind.GROUND;
+            if (!p.mut(RoadParams.MUT_NO_APRON) && (Math.hypot(e.px[i] - e.px[0], e.pz[i] - e.pz[0]) < p.apron || Math.hypot(e.px[i] - e.px[n - 1], e.pz[i] - e.pz[n - 1]) < p.apron)) k = RoadKind.APRON;
+            if (e.kind.length == n && e.kind[i] == RoadKind.GAP) k = RoadKind.GAP; // ferry gap set by the planner
+            kind[i] = k;
+            double span = i == 0 ? 0 : dist[i] - dist[i - 1];
+            int width = 2 * p.halfWidth + 3;
+            if (k == RoadKind.CUT) cut += (int) Math.round(-diff * span * width);
+            else if (k == RoadKind.FILL || k == RoadKind.CAUSEWAY) fill += (int) Math.round(diff * span * width);
+            else if (RoadKind.elevated(k)) { bridgeBlocks += (int) Math.round(span); if (i == 0 || !RoadKind.elevated(kind[i - 1])) bridges++; }
+        }
+        e.py = py;
+        e.kind = kind;
+        e.length = total;
+        e.cutBlocks = cut;
+        e.fillBlocks = fill;
+        e.bridgeBlocks = bridgeBlocks;
+        e.bridges = bridges;
+    }
+}

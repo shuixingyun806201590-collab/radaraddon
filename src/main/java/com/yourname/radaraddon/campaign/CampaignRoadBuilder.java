@@ -1,0 +1,191 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.road.RoadCenterline;
+import com.yourname.radaraddon.campaign.road.RoadEdge;
+import com.yourname.radaraddon.campaign.road.RoadGraph;
+import com.yourname.radaraddon.campaign.road.RoadKind;
+import com.yourname.radaraddon.campaign.road.RoadLine;
+import com.yourname.radaraddon.campaign.road.RoadMask;
+import com.yourname.radaraddon.campaign.road.RoadParams;
+import com.yourname.radaraddon.campaign.road.RoadSection;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Lays one zone's planned edges section by section (RoadSection.SECTION centerline blocks each) under a per-tick block budget,
+ * only where every chunk the section touches is loaded right now (getChunkNow; nothing is ever loaded for a road). A section
+ * whose footprint meets a block that must be kept is marked blocked and skipped, so the road stops short of a player's yard
+ * instead of cutting through it. Every block written goes through the zone's journal (prior + placed). setBlock flags:
+ * UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE | UPDATE_SUPPRESS_DROPS (no neighbour updates, no shape cascade, nothing dropped);
+ * rails use UPDATE_CLIENTS alone so walls connect. Lighting is left to the light engine, bounded by the budget.
+ */
+final class CampaignRoadBuilder {
+    static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS, RAIL_FLAGS = Block.UPDATE_CLIENTS;
+    final int zone;
+    private final RoadParams params;
+    /** Pending (edgeId, section) pairs, interleaved as two ints. */
+    private final IntArrayList pending = new IntArrayList();
+    private final Map<Integer, RoadLine> lines = new HashMap<>();
+    private int cursor;
+    /** Section under construction: its ops (x,y,z,kind,lateral ×5) and how far we got. */
+    private int curEdge = -1, curSection = -1, curIndex;
+    private int[] curOps;
+    private int curCount;
+    /** Built columns (sections finished) for GV queries; rebuilt from done bits on load. */
+    final RoadMask built = new RoadMask(), bridges = new RoadMask();
+    long placedTotal, clearedTotal;
+    int blockedTotal;
+
+    CampaignRoadBuilder(int zone, RoadParams params) {
+        this.zone = zone;
+        this.params = params;
+    }
+
+    /** Re-reads the graph: queue of unfinished sections, built mask from the done bits. */
+    void reset(RoadGraph g) {
+        pending.clear();
+        lines.clear();
+        built.clear();
+        bridges.clear();
+        cursor = 0;
+        curEdge = -1;
+        curOps = null;
+        if (g == null) return;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            RoadLine line = line(e);
+            int sections = line.sections(RoadSection.SECTION);
+            if (e.done.length < (sections + 63) / 64) e.done = java.util.Arrays.copyOf(e.done, (sections + 63) / 64);
+            for (int s = 0; s < sections; s++) {
+                if (isDone(e, s)) mark(line, s);
+                else { pending.add(e.id); pending.add(s); }
+            }
+            if (e.state == RoadEdge.PLANNED && pending.size() > 0) e.state = RoadEdge.BUILDING;
+        }
+    }
+
+    RoadLine line(RoadEdge e) {
+        return lines.computeIfAbsent(e.id, k -> RoadCenterline.build(e, params));
+    }
+
+    static boolean isDone(RoadEdge e, int s) {
+        return s >> 6 < e.done.length && (e.done[s >> 6] & (1L << (s & 63))) != 0;
+    }
+
+    static void setDone(RoadEdge e, int s) {
+        if (s >> 6 >= e.done.length) e.done = java.util.Arrays.copyOf(e.done, (s >> 6) + 1);
+        e.done[s >> 6] |= 1L << (s & 63);
+    }
+
+    private void mark(RoadLine line, int s) {
+        int from = s * RoadSection.SECTION, to = Math.min(line.n, from + RoadSection.SECTION);
+        for (int i = from; i < to; i++) {
+            if (!RoadKind.built(line.kind[i])) continue;
+            built.disc(line.x[i], line.z[i], params.halfWidth + 0.5);
+            if (RoadKind.elevated(line.kind[i])) bridges.disc(line.x[i], line.z[i], params.halfWidth + 0.5);
+        }
+    }
+
+    int pendingSections() {
+        return pending.size() / 2;
+    }
+
+    boolean idle() {
+        return pending.isEmpty() && curOps == null;
+    }
+
+    /**
+     * One tick of construction with {@code budget} blocks. Looks at up to 64 pending sections for one whose chunks are all loaded;
+     * returns blocks written. {@code dirty} is set when edge progress changed (SavedData.setDirty by the caller).
+     */
+    int tick(ServerLevel l, RoadGraph g, CampaignRoadJournal journal, CampaignRoadGround ground, int budget, boolean[] dirty) {
+        int written = 0;
+        int looked = 0;
+        while (written < budget && (curOps != null || !pending.isEmpty()) && looked < 64) {
+            if (curOps == null) {
+                looked++;
+                if (cursor >= pending.size()) cursor = 0;
+                int edgeId = pending.getInt(cursor), section = pending.getInt(cursor + 1);
+                RoadEdge e = g.edge(edgeId);
+                if (e == null || !e.usable()) { removeAt(cursor); continue; }
+                RoadLine line = line(e);
+                if (!loaded(l, line, section)) { cursor += 2; continue; }
+                List<int[]> ops = new ArrayList<>();
+                boolean ok = RoadSection.ops(line, section, params, ground, e.id * 977L + zone, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
+                removeAt(cursor);
+                if (!ok) {
+                    e.blockedSections++;
+                    blockedTotal++;
+                    setDone(e, section);
+                    dirty[0] = true;
+                    if (e.blockedSections <= 3) RadarAddonMod.LOGGER.info("Campaign road {} zone {} section {} stopped: a kept block in its footprint near {},{}", e.id, zone, section, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION]);
+                    continue;
+                }
+                curEdge = edgeId;
+                curSection = section;
+                curIndex = 0;
+                curCount = ops.size();
+                curOps = new int[curCount * 5];
+                for (int i = 0; i < curCount; i++) System.arraycopy(ops.get(i), 0, curOps, i * 5, 5);
+            }
+            RoadEdge e = g.edge(curEdge);
+            RoadLine line = e == null ? null : line(e);
+            if (e == null || !loaded(l, line, curSection)) { curOps = null; if (e != null) { pending.add(curEdge); pending.add(curSection); } continue; } // chunk went away: redo later (ops are idempotent)
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            while (curIndex < curCount && written < budget) {
+                int o = curIndex * 5;
+                int x = curOps[o], y = curOps[o + 1], z = curOps[o + 2], kind = curOps[o + 3];
+                curIndex++;
+                pos.set(x, y, z);
+                if (CampaignProtection.locked(l, pos)) continue;
+                BlockState cur = l.getBlockState(pos);
+                BlockState want = CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z);
+                if (cur == want || (kind == RoadKind.OP_CLEAR && cur.isAir())) continue;
+                if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty() && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) continue; // waterlogged: not ours
+                journal.note(pos, cur, want);
+                if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL ? RAIL_FLAGS : FLAGS)) { written++; if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++; }
+            }
+            if (curIndex >= curCount) {
+                setDone(e, curSection);
+                mark(line, curSection);
+                dirty[0] = true;
+                curOps = null;
+                if (allDone(e, line)) { e.state = e.state == RoadEdge.FERRY ? RoadEdge.FERRY : RoadEdge.BUILT; RadarAddonMod.LOGGER.info("Campaign road {} zone {} complete ({} blocked sections)", e.id, zone, e.blockedSections); }
+            }
+        }
+        return written;
+    }
+
+    private static boolean allDone(RoadEdge e, RoadLine line) {
+        for (int s = 0; s < line.sections(RoadSection.SECTION); s++) if (!isDone(e, s)) return false;
+        return true;
+    }
+
+    private void removeAt(int at) {
+        pending.removeInt(at + 1);
+        pending.removeInt(at);
+    }
+
+    /** Every chunk the section's footprint (half width + 2, piers below) can touch is loaded now. */
+    private boolean loaded(ServerLevel l, RoadLine line, int section) {
+        int from = section * RoadSection.SECTION, to = Math.min(line.n, from + RoadSection.SECTION);
+        if (from >= to) return true;
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE, r = params.halfWidth + 2;
+        for (int i = from; i < to; i++) { minX = Math.min(minX, line.x[i] - r); maxX = Math.max(maxX, line.x[i] + r); minZ = Math.min(minZ, line.z[i] - r); maxZ = Math.max(maxZ, line.z[i] + r); }
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) if (l.getChunkSource().getChunkNow(cx, cz) == null) return false;
+        return true;
+    }
+
+    String status() {
+        return "pending=" + pendingSections() + (curOps != null ? " building e" + curEdge + "#" + curSection + " " + curIndex + "/" + curCount : "") + " placed=" + placedTotal + " cleared=" + clearedTotal + " blocked=" + blockedTotal + " builtColumns=" + built.count();
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "orientation=north": {
+      "model": "radaraddon:block/console_panel_desk"
+    },
+    "orientation=east": {
+      "model": "radaraddon:block/console_panel_desk",
+      "y": 90
+    },
+    "orientation=south": {
+      "model": "radaraddon:block/console_panel_desk",
+      "y": 180
+    },
+    "orientation=west": {
+      "model": "radaraddon:block/console_panel_desk",
+      "y": 270
+    }
+  }
+}
