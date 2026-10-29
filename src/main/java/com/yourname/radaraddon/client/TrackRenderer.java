@@ -248,8 +248,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		return Math.max(0, Math.min(n - 1, (int) Math.round(n - 1 + z / 16.0)));
 	}
 
-	/** 耐久 → 明暗：完好 1，越低越暗，打坏（0）焦黑。 */
-	private static float shade(double hp) {
+	/** 耐久 → 明暗：完好 1，越低越暗，打坏（0）焦黑（断带链条 / 甩出的链条同式）。 */
+	static float shade(double hp) {
 		if (!(hp > 0)) return 0.32f;
 		if (hp >= TrackDamage.FULL) return 1.0f;
 		return (float) (0.55 + 0.4 * hp / TrackDamage.FULL);

@@ -741,7 +741,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		double[] us = new double[n];
 		boolean[] lost = new boolean[n];
 		int dyF = 0, dzF = 0;
-		boolean skirtF = false;
+		boolean skirtF = false, goneF = false;
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? this : rowCell(i);
 			if (c == null) return null;
@@ -751,10 +751,12 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 				dyF = c.endDy;
 				dzF = c.endDz;
 				skirtF = c.skirt();
+				goneF = n > 1 && c.endGone;
 			}
 		}
 		double liftF = TrackPose.endLift(kind, dyF, us[0], skirtF), liftR = TrackPose.endLift(kind, endDy, us[n - 1], skirt());
-		if (u != null) u.row(us, lost, dyF, dzF, endDy, endDz, liftF, liftR);
+		// TR-6 H：端轮打掉了的那头断带链条不绕它（环带照常给有端轮的那一版做弧长记账）
+		if (u != null) u.row(us, lost, dyF, dzF, endDy, endDz, liftF, liftR, goneF, n > 1 && endGone);
 		return TrackLoop.of(kind, us, dyF, dzF, endDy, endDz, liftF, liftR, lost);
 	}
 
@@ -1003,7 +1005,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			TrackUnwind u = new TrackUnwind(kind, n, count);
 			TrackLoop lp = unwindLoop(u, false, 1f);
 			if (lp == null) return false;
-			u.begin(lp, breakFraction(lp, n), TrackPose.P0, fr, snapProbe(fr));
+			// TR-6 H R1 ③ 板相位从排尾格的板起算：链上第 j 块 = 记耐久的那第 k 块（{@link TrackUnwind#ringPlate}），开始铺那一下画出来的板不挪
+			TrackPlates pl = plates();
+			u.begin(lp, breakFraction(lp, n), TrackPose.P0 + (pl == null ? 0.0 : pl.phase() * lp.length / count), fr, snapProbe(fr));
 			unwind = u;
 			return true;
 		}
@@ -1049,7 +1053,15 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (!(level instanceof ServerLevel sl)) return;
 		int n = rowCells();
 		if (u != null && u.layer().count() > 0) {
-			ThrownTrackEntity e = ThrownTrackEntity.create(level, kind, u.chain(), boundShipId(), worldPosition.asLong());
+			TrackChainLayer chain = u.chain();
+			ThrownTrackEntity e = ThrownTrackEntity.create(level, kind, chain, boundShipId(), worldPosition.asLong());
+			// TR-6 H R1 ③ 每块带着它在履带上时的耐久（甩出去的链条上受损的板照样暗）
+			TrackPlates pl = plates;
+			if (pl != null && pl.damaged()) {
+				double[] h = new double[e.links()];
+				for (int k = 0; k < h.length; k++) h[k] = pl.hp(u.ringPlate(chain.tag(k)));
+				e.setPlateHp(h);
+			}
 			finishThrow(sl, e, n, e.linkPos(0), e.linkPos(e.links() - 1));
 			return;
 		}

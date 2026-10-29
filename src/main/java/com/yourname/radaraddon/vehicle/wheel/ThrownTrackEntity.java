@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.annotation.Nullable;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
@@ -47,6 +48,8 @@ public class ThrownTrackEntity extends Entity implements IEntityAdditionalSpawnD
 	private float[] px = new float[0], py = new float[0], pz = new float[0], yaw = new float[0], pitch = new float[0];
 	private long ship, rowKey;
 	private TrackChainLayer layer;
+	/** TR-6 H R1 ③ 第 k 块甩出来之前在履带上的耐久（{@link TrackPlates}；画面按它变暗）；null = 全好。新存档键 {@code PlateHp}、生成数据末尾追加。 */
+	private float[] hp;
 
 	public ThrownTrackEntity(EntityType<? extends ThrownTrackEntity> type, Level level) {
 		super(type, level);
@@ -91,7 +94,28 @@ public class ThrownTrackEntity extends Entity implements IEntityAdditionalSpawnD
 		pz = new float[n];
 		yaw = new float[n];
 		pitch = new float[n];
+		hp = null;
 		layer = null;
+	}
+
+	/** TR-6 H R1 ③ 服务端生成时（加进世界前）：第 k 块的耐久（同块序；短了 / null = 后面的全好）。 */
+	public void setPlateHp(@Nullable double[] h) {
+		if (h == null) {
+			hp = null;
+			return;
+		}
+		hp = new float[px.length];
+		boolean any = false;
+		for (int k = 0; k < hp.length; k++) {
+			hp[k] = k < h.length && Double.isFinite(h[k]) ? (float) Math.max(0.0, Math.min(TrackDamage.FULL, h[k])) : (float) TrackDamage.FULL;
+			any |= hp[k] < TrackDamage.FULL;
+		}
+		if (!any) hp = null;
+	}
+
+	/** 第 k 块的耐久（画面变暗；没记 = 完好）。 */
+	public float linkHp(int k) {
+		return hp != null && k >= 0 && k < hp.length ? hp[k] : (float) TrackDamage.FULL;
 	}
 
 	/** 旧格式（直链 + 每块离 origin 的地面高）→ 逐块：板心在地面上 {@code lift} m（TR-4 画法：半个板厚）。 */
@@ -226,6 +250,12 @@ public class ThrownTrackEntity extends Entity implements IEntityAdditionalSpawnD
 			for (int k = 0; k < hs.length; k++) hs[k] = list.getFloat(k);
 			fromLine(tag.getFloat("DirX"), tag.getFloat("DirZ"), hs, TrackPose.beltPx(kind()) / 32.0);
 		}
+		if (tag.contains("PlateHp", Tag.TAG_LIST)) {
+			ListTag hl = tag.getList("PlateHp", Tag.TAG_FLOAT);
+			double[] h = new double[hl.size()];
+			for (int k = 0; k < h.length; k++) h[k] = hl.getFloat(k);
+			setPlateHp(h);
+		}
 		ship = tag.getLong("Ship");
 		rowKey = tag.getLong("Row");
 	}
@@ -242,6 +272,11 @@ public class ThrownTrackEntity extends Entity implements IEntityAdditionalSpawnD
 			list.add(FloatTag.valueOf(pitch[k]));
 		}
 		tag.put("Plates", list);
+		if (hp != null) {
+			ListTag hl = new ListTag();
+			for (float h : hp) hl.add(FloatTag.valueOf(h));
+			tag.put("PlateHp", hl);
+		}
 		tag.putLong("Ship", ship);
 		tag.putLong("Row", rowKey);
 	}
@@ -263,6 +298,9 @@ public class ThrownTrackEntity extends Entity implements IEntityAdditionalSpawnD
 			buf.writeFloat(yaw[k]);
 			buf.writeFloat(pitch[k]);
 		}
+		// TR-6 H R1 ③ 追加：每块耐久（有受损的才写；老客户端读到这里为止）
+		buf.writeBoolean(hp != null);
+		if (hp != null) for (float h : hp) buf.writeFloat(h);
 	}
 
 	@Override
@@ -276,6 +314,11 @@ public class ThrownTrackEntity extends Entity implements IEntityAdditionalSpawnD
 			pz[k] = buf.readFloat();
 			yaw[k] = buf.readFloat();
 			pitch[k] = buf.readFloat();
+		}
+		if (buf.isReadable() && buf.readBoolean()) {
+			double[] h = new double[n];
+			for (int k = 0; k < n && buf.readableBytes() >= 4; k++) h[k] = buf.readFloat();
+			setPlateHp(h);
 		}
 	}
 
