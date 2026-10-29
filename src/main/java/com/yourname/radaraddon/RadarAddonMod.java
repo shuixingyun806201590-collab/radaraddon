@@ -724,6 +724,9 @@ public class RadarAddonMod {
          return new OrdinanceTelMenu(windowId, inv, pos, nest);
       })
    );
+   public static final RegistryObject<MenuType<com.yourname.radaraddon.menu.ShipCoreMenu>> SHIP_AI_CORE_MENU = MENUS.register(
+      "ship_ai_core", () -> IForgeMenuType.create((windowId, inv, data) -> new com.yourname.radaraddon.menu.ShipCoreMenu(windowId, inv, data.readBlockPos()))
+   );
    public static final RegistryObject<EntityType<OrdinanceMissileEntity>> ORDINANCE_MISSILE = ENTITIES.register(
       "ordinance_missile",
       () -> Builder.<OrdinanceMissileEntity>of(OrdinanceMissileEntity::new, MobCategory.MISC)

@@ -325,6 +325,8 @@ public class ClientSetup {
                     com.yourname.radaraddon.client.screen.OrdinanceTankScreen::new);
             MenuScreens.register(RadarAddonMod.ORDINANCE_TEL_MENU.get(),
                     com.yourname.radaraddon.client.screen.OrdinanceTelScreen::new);
+            MenuScreens.register(RadarAddonMod.SHIP_AI_CORE_MENU.get(),
+                    com.yourname.radaraddon.client.screen.ShipCoreScreen::new);
             // === ?????Screen?? ===
             MenuScreens.register(RadarAddonMod.SUBMERSIBLE_CONTROLLER_MENU.get(), SubmersibleControllerScreen::new);
             MenuScreens.register(RadarAddonMod.HELI_ROTOR_MENU.get(),
