@@ -29,6 +29,8 @@ import test_ground_tac as tac  # noqa: E402
 CAMP = SRC / "ai/ground/camp"
 BENCH = REPO / "tools/ai/ground/GroundCampBench.java"
 BASE = "76a82f88"
+# after the branch merged the integration line, shared files are compared with whichever base is closer
+BASES = (BASE, "origin/integrate-20261014")
 GAME_RAYS = 8   # GroundCampRules.raysPerTick (checked below against the source)
 
 CYCLE = "camp_cycle"
@@ -148,6 +150,20 @@ def git_show(rev, rel):
     return r.stdout if r.returncode == 0 else None
 
 
+def closest_base(rel, now):
+    """The base version of a shared file closest to the working copy (fewest differing lines), and its rev."""
+    best = (None, None, 10 ** 9)
+    for rev in BASES:
+        old = git_show(rev, rel)
+        if old is None:
+            continue
+        a, b = old.splitlines(), now.splitlines()
+        d = len(set(a) ^ set(b))
+        if d < best[2]:
+            best = (old, rev, d)
+    return best[0], best[1]
+
+
 def static_checks():
     """(name, ok, detail) rows."""
     rows = []
@@ -178,8 +194,13 @@ def static_checks():
     net = [rel(p) for p in new_files if "RadarAddonNetwork" in p.read_text(encoding="utf-8")]
     rows.append(("net:no-main-channel", not net, "不往主通道加包"))
     mod_now = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
-    mod_base = git_show(BASE, "src/main/java/com/yourname/radaraddon/RadarAddonMod.java")
-    rows.append(("registry:untouched", mod_base is not None and mod_base == mod_now, f"RadarAddonMod（注册）与基线 {BASE} 一致"))
+    rel_mod = "src/main/java/com/yourname/radaraddon/RadarAddonMod.java"
+    known = set()
+    for rev in BASES:
+        known |= set((git_show(rev, rel_mod) or "").splitlines())
+    novel = [l for l in mod_now.splitlines() if l not in known]
+    rows.append(("registry:untouched", bool(known) and not novel, "RadarAddonMod（注册）每一行都来自基线 76a82f88 或整合线：GV-5 不加注册"
+                 + (": " + novel[0].strip()[:80] if novel else "")))
     unit_now = (SRC / "campaign/CampaignUnit.java").read_text(encoding="utf-8")
     unit_base = git_show(BASE, "src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java") or ""
     added = [l for l in unit_now.splitlines() if l not in unit_base.splitlines()]
@@ -190,7 +211,7 @@ def static_checks():
     cfg = (SRC / "campaign/CampaignConfig.java").read_text(encoding="utf-8")
     rows.append(("config:switch", 'Map.entry("ground_ai",1d)' in cfg, "配置开关 ground_ai 默认 1（新坦克），0 = 回退静态"))
     track = (SRC / "vehicle/wheel/TrackBlockEntity.java").read_text(encoding="utf-8")
-    track_base = git_show(BASE, "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackBlockEntity.java") or ""
+    track_base = closest_base("src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackBlockEntity.java", track)[0] or ""
     t_added = [l for l in track.splitlines() if l not in track_base.splitlines()]
     t_removed = [l for l in track_base.splitlines() if l not in track.splitlines()]
     rows.append(("tr4:hook-only", not t_removed and len(t_added) <= 8 and any("TrackRowWatch.report" in l for l in t_added),

@@ -88,6 +88,9 @@
 
 **回归**（最终代码）：`test_ground_tac.py` **169/169**（第一版防饿死曾使 `tac_platoon4_march` 互撞 99 拍，改为只数被预算拒的拍后恢复）、`test_ground_ai.py` 189/189、`test_ground_nav.py` 60/60（41 场景 / 9 变异 / 确定性）、`test_ground_chain.py` 134/134、`test_ground_blueprint.py` 42/42、`test_track_sim.py` 608/608、`test_ground_gunnery.py` 71/72——挂的是 `static:tel-untouched`（`mixin/cbc/MixinAutocannonImpactVisual.java` 与 `origin/integrate-20261014` 有差异：整合线后加的文件，基线同样挂，GV-4 卡已记；本分支 `ordnance/ mixin/ firecontrol/` 零改动）。GV-2 / GV-4 / chain 台都没有墙钟上限，最后一版"局部决策不受墙钟上限"对它们是零变化。`workspace.py check` 退出码 0。`test_ground_nav.py` 每次重写 `docs/ai/assets/ground_nav/metrics.md`（墙钟数）——未提交。
 
+**并入整合线（主会话要求，10-29）**：`origin/integrate-20261014@ce9f2dab`（RD-1、雷达台、GAL-2、VSR-1、履带 TR-6 R1）以 merge 提交并入本分支（不改写历史）。冲突：`VsWheelInducer`（GV-1 驱动覆盖 + TR-6 地形纪元，两边都留）、`TrackBlockEntity`（TR-6 删了 `brokenMove`，GV-5 排钩子留在新 `stepRow` 里）、语言文件（并键，整合线文本优先；整合线删掉的履带界面键不带回）、INDEX / 交接（取整合线版本 + GV 链接 / 一行 GV-5；INDEX 超预算，3 行旧条目归档到 legacy-index）。并后修：GV-1 台文件表补 TR-6 新纯类 `TrackBogie/TrackSlackEnd`；GV-5 静态门的"基线"改为基线与整合线取近者。
+并后回归：`test_ground_campaign.py` 全部场景门过（见下行最终跑）、`test_ground_ai.py` 189/189、`test_ground_chain.py` 134/134、`test_ground_nav.py` 60/60、`test_ground_gunnery.py` **72/72**（整合线已带上原先挂的那个文件）、`test_ground_blueprint.py` 42/42、`test_track_sim.py` 1060/1060、`test_track_assets.py` 422/422、`test_track_crush.py` 111/111、`test_track_wheel_debris.py` 100/100、`road_checks.py` production 203 / 0 失败。**`test_ground_tac.py` 167/169**：`tac_cover_1` 首发 105.8 s（门 100）、`tac_platoon4_march` 互撞 37 拍——把 `GroundNavPilot` 换回基线原文件结果完全相同，是整合线 TR-6 履带物理进入 GV-4 对局台后的变化，不是 GV-5 引起；GV-4 / TR-6 需另行重调（本卡未动）。
+
 **无效尝试（已撤）**：`GroundLocal` 贴着友车时禁止新重叠（不是根因）；两车跟车 / 小预算饿死小场景（复现不出，删）；把墙钟上限跑当确定性门（只当压测参考，门按校准放宽）。
 
 **游戏内验收步骤（双端同 jar、全退再进、OP、创造 → 测试时 `/campaign config engage_creative 1` 或用生存）**
