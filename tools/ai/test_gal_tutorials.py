@@ -33,6 +33,11 @@ PAINTERS = ["LessonTrackHudPainter", "LessonHudScopePainter", "LessonAirRadarPai
 SCENES = ["LessonGal2Ground", "LessonGal2Fleet"]
 
 
+def read(path):
+    """A missing file reads as empty, so the checks report it instead of crashing (the baseline has no GAL-2 classes)."""
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
 def load_world():
     w = {"json": {}, "java": {}, "lang": {}}
     for p in sorted(GAL.glob("*.json")):
@@ -49,10 +54,10 @@ def load_world():
                 "eo/OpticalTuning.java", "vote/VoteOps.java", "ordnance/OrdinanceTelNestOps.java",
                 "ordnance/OrdinanceTelGunner.java", "block/entity/LaserTargetingPodBlockEntity.java",
                 "ecs2/EcsArmory.java", "ecs2/EcsDoctrine.java"]:
-        w["java"][rel] = (J / rel).read_text(encoding="utf-8")
+        w["java"][rel] = read(J / rel)
     for name in PAINTERS + SCENES:
         rel = "client/lesson/%s.java" % name
-        w["java"][rel] = (J / rel).read_text(encoding="utf-8")
+        w["java"][rel] = read(J / rel)
     for f in ["zh_cn", "en_us"]:
         w["lang"][f] = json.loads((LANG / (f + ".json")).read_text(encoding="utf-8"))
     return w
