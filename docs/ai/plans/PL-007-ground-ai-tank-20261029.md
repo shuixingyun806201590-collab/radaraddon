@@ -73,6 +73,7 @@
   - `GroundDriveIntent` 定稿：`mode`（STOP/DRIVE/PIVOT）、`speed`（m/s，负 = 倒车）、`curvature`（1/m，正 = 航向增大；偏航率 = `curvature × max(|v|, 1 m/s)`）、`heading`（DRIVE 下 1 s 后期望航向，PIVOT 下目标航向）、`stopX/stopZ/stopDistance`、`urgent`、`why`。航向约定 `atan2(dx,dz)`。
   - GV-1 要喂回 `GroundNavState`（x、z、y、heading、speed、yawRate、`driverStuck`）；`driverStuck` = 指令速度 ≥ 0.5 而实际 < 0.1 持续 3 s。
 - **合并登记（10-29，主会话，`feat/gv-int`）**：`GroundModel` 以 GV-1 文件为准，补 GV-2 要的 `lateralAccel`（速度表 v²/最小半径的最小值）、`maxReverse()`、`tanClimb()/tanSide()`、`placeholder()`（= `T72`）。**未统一**：GV-2 的导航意图（航向 `atan2(dx,dz)`，0 = 南 +Z，曲率正 = 航向增大）与 GV-1 `GroundDriveIntent`（航向 0 = 北 −Z，右转为正）约定不同，`GroundNavState` 的回喂也未接——由 GV-4 写适配层并加换算测试。
+- **RD-1 路网登记（10-29，RD-1 执行者；只加本条）**：`campaign/CampaignRoadQuery`（主线程、只读、O(1)/列、不碰区块）：`builtClass(level,x,z)` = NONE/ROAD/BRIDGE（已施工完的铺装）、`isPlanned(level,x,z)`（已规划含未施工）、`graph(level,zone)`（`RoadGraph`：顶点 id = 战役节点号 / 1000+据点号 / 200+区号的区入口；边 = 粗路点 + 每点 kind）、`centerline(edge)`（1 格采样 x,z,y,kind,航向）、`nearest(level,x,z,maxDist)`（偶发调用，线性）。约定：GV-2 `cellClass` 把 ROAD/BRIDGE 记为低代价可通行，BRIDGE 上不允许横向离开；路宽 7（铺装 5 + 路肩 2）、纵坡 ≤ 1:4（每 ≥4 格最多一级 1 格台阶，低于 GV-1 的 26°/1 格）、桥面 = 水面上 2 格、护栏石砖墙在最外铺装列（车宽按 5 算正好）；GV-5 沿 `graph` 的边做虚拟行军，边 state FERRY 处有 GAP 不通车。路面方块见 `CampaignRoadStyle.roadBlock`。卡：[RD-1](../tasks/2026-10-29-rd1-campaign-roads.md)。
 
 ## 7 拍板（用户 10-29）
 蓝图程序生成｜真实 CBC 穿甲弹｜真实转动炮塔｜只接战役敌人。其余按本卡推荐执行。

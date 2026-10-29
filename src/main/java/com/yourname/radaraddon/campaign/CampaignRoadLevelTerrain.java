@@ -1,0 +1,34 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.campaign.road.RoadArea;
+import com.yourname.radaraddon.campaign.road.RoadTerrain;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/**
+ * Server-thread planner terrain (fallback for non-vanilla generators): loaded chunks answer from their heightmaps, anything
+ * else from CampaignTerrain's memoised generator probe. Never loads a chunk. Used only in time slices (CampaignRoadJob.MAIN_SLICE_NS).
+ */
+final class CampaignRoadLevelTerrain implements RoadTerrain {
+    private final ServerLevel level;
+    private final RoadArea area;
+
+    CampaignRoadLevelTerrain(ServerLevel level, RoadArea area) {
+        this.level = level;
+        this.area = area;
+    }
+
+    @Override public int floor(int x, int z) {
+        var c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (c != null) return c.getHeight(Heightmap.Types.OCEAN_FLOOR, x & 15, z & 15) + 1;
+        return CampaignTerrain.genHeight(level, x, z, Heightmap.Types.OCEAN_FLOOR_WG);
+    }
+
+    @Override public int surface(int x, int z) {
+        var c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (c != null) return c.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1;
+        return CampaignTerrain.genHeight(level, x, z, Heightmap.Types.WORLD_SURFACE_WG);
+    }
+
+    @Override public boolean blocked(int x, int z) { return area.blocked(x, z); }
+}

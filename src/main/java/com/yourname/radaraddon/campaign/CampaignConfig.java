@@ -51,7 +51,9 @@ public final class CampaignConfig {
         Map.entry("bomber_cap",1d),
         // 静态壳（用户 10-22，原型，默认关）：shell=1 时战役飞机在 shell_near..shell_far 格内以静态 VS 船按计算航线逐 tick 传送
         // （不算物理、不挂跟飞区块票），进入 shell_near 交还物理/TAOV；shell_limit 同时存在的壳数，shell_period 几 tick 传送一次。
-        Map.entry("shell",0d),Map.entry("shell_far",3500d),Map.entry("shell_near",1500d),Map.entry("shell_limit",8d),Map.entry("shell_period",1d));
+        Map.entry("shell",0d),Map.entry("shell_far",3500d),Map.entry("shell_near",1500d),Map.entry("shell_limit",8d),Map.entry("shell_period",1d),
+        // 控制区路网（RD-1，用户 10-29）：roads=1 规划并施工节点间道路/桥；road_blocks_tick = 施工每 tick 最多放置/清除的方块数（只在已加载区块）。
+        Map.entry("roads",1d),Map.entry("road_blocks_tick",160d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -75,10 +77,11 @@ public final class CampaignConfig {
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
-        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell");
+        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell|roads");
         if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers")||key.equals("shell_limit")||key.equals("shell_period"))&&value!=Math.floor(value))return false;
         if(key.equals("shell")&&value>1||key.equals("shell_limit")&&value>24||key.equals("shell_period")&&value>20)return false;
+        if(key.equals("roads")&&value>1||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
         if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }
