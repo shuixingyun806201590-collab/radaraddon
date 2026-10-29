@@ -45,14 +45,16 @@ public final class GroundNavSmoother {
 	/** Cost prefix sums along the input path (cell costs with the rules, direction of travel), for cost-aware shortcuts. */
 	private double[] prefix = new double[0];
 	/** A shortcut is taken only when its cost is at most this factor of the path cost it replaces (plus half a metre). */
-	public double shortcutTolerance = 1.05;
+	public double shortcutTolerance = 1.05, shortcutSlackPerMeter = 0.02;
+	private long tick;
 
 	/** Starts smoothing the point list (world coordinates, already including the exact start / goal points). */
-	void begin(double[] x, double[] z, int count, int need8) {
+	void begin(double[] x, double[] z, int count, int need8, long tick) {
 		px = x;
 		pz = z;
 		n = count;
 		this.need8 = need8;
+		this.tick = tick;
 		if (prefix.length < n) prefix = new double[n + 16];
 		prefix[0] = 0.0;
 		for (int k = 1; k < n; k++) prefix[k] = prefix[k - 1] + segmentCost(px[k - 1], pz[k - 1], px[k], pz[k]);
@@ -83,13 +85,14 @@ public final class GroundNavSmoother {
 			if (!budget.expandLeft() || !budget.timeLeft()) return false;
 			if (pullStep == 0) {
 				// doubling phase: j is the last known visible vertex, try i + 2 * (j - i)
-				int cand = Math.min(n - 1, i + 2 * Math.max(1, j - i));
+				int cand = Math.min(n - 1, i + Math.max(4, 2 * (j - i)));
 				if (cand <= j) {
 					pullStep = 1;
 					lo = j;
 					hi = Math.min(n - 1, j + Math.max(1, j - i));
 					continue;
 				}
+				if (!budget.expandLeft(worstCost(i, cand))) return false;
 				if (visible(i, cand, budget)) {
 					j = cand;
 					if (cand == n - 1) {
@@ -108,10 +111,12 @@ public final class GroundNavSmoother {
 					continue;
 				}
 				int mid = (lo + hi) >>> 1;
+				if (!budget.expandLeft(worstCost(i, mid))) return false;
 				if (visible(i, mid, budget)) lo = mid;
 				else hi = mid;
 			} else {
 				// emit: the final (i, j) shortcut may be a V; re-check it to recover the apex (one more line check)
+				if (j > i + 1 && !budget.expandLeft(worstCost(i, j))) return false;
 				if (j > i + 1 && visible(i, j, budget) && !Double.isNaN(apexX)) {
 					if (m + 2 > qx.length) {
 						qx = java.util.Arrays.copyOf(qx, qx.length * 2);
@@ -140,6 +145,17 @@ public final class GroundNavSmoother {
 
 	private int pullStep, lo, hi;
 
+	/** Expansion units one line check costs (about four cell lookups per unit) and the worst case of {@link #visible} (1 + 2 x V tries). */
+	private static int lineUnits(double dist) {
+		return (int) Math.ceil(dist / 2.0) + 1;
+	}
+
+	private int worstCost(int a, int b) {
+		double dist = GroundNavMath.hypot(px[b] - px[a], pz[b] - pz[a]);
+		if (dist > reach) return 0;
+		return lineUnits(dist) * (1 + 2 * V_TAN.length);
+	}
+
 	/**
 	 * Shortcut check from vertex a to vertex b within reach, charged to the budget: the straight line must be clear and cost no more than
 	 * the path it replaces; when the straight line is not allowed (typically a cross slope the cell path zigzags across), a V through an
@@ -149,21 +165,23 @@ public final class GroundNavSmoother {
 	private boolean visible(int a, int b, GroundNavBudget budget) {
 		double dist = GroundNavMath.hypot(px[b] - px[a], pz[b] - pz[a]);
 		if (dist > reach) return false;
-		budget.expand((int) Math.ceil(dist / 0.5) + 1);
-		double allowed = (prefix[b] - prefix[a]) * shortcutTolerance + 0.5;
+		budget.expand(lineUnits(dist));
+		double allowed = (prefix[b] - prefix[a]) * shortcutTolerance + shortcutSlackPerMeter * dist + 0.5;
 		apexX = Double.NaN;
 		if (map.lineClear(px[a], pz[a], px[b], pz[b], need8)) {
 			if (segmentCost(px[a], pz[a], px[b], pz[b]) <= allowed) return true;
 			return false;
 		}
-		if (b - a < 3) return false;
+		if (b - a < 2) return false;
 		double mx = 0.5 * (px[a] + px[b]), mz = 0.5 * (pz[a] + pz[b]);
 		double nx = -(pz[b] - pz[a]) / dist, nz = (px[b] - px[a]) / dist;
 		for (int side = 1; side >= -1; side -= 2) {
-			for (double off = 1.0; off <= 0.6 * dist; off *= 1.5) {
+			for (int k = 0; k < V_TAN.length; k++) {
+				double off = 0.5 * dist * V_TAN[k];
 				double ax = mx + nx * off * side, az = mz + nz * off * side;
-				budget.expand((int) Math.ceil(dist / 0.5) + 2);
+				budget.expand(lineUnits(dist));
 				if (!map.lineClear(px[a], pz[a], ax, az, need8) || !map.lineClear(ax, az, px[b], pz[b], need8)) continue;
+				if (!apexTurnOk(ax, az, GroundNavMath.headingOf(ax - px[a], az - pz[a]), GroundNavMath.headingOf(px[b] - ax, pz[b] - az))) continue;
 				double cost = segmentCost(px[a], pz[a], ax, az) + segmentCost(ax, az, px[b], pz[b]);
 				if (cost > allowed) continue;
 				apexX = ax;
@@ -174,9 +192,34 @@ public final class GroundNavSmoother {
 		return false;
 	}
 
+	/** Smallest interpolated clearance (eighths) of the four hull corners at a pose. */
+	private double cornerClearance(double x, double z, double h) {
+		double fx = Math.sin(h) * rules.halfLength, fz = Math.cos(h) * rules.halfLength;
+		double rx = -Math.cos(h) * rules.halfWidth, rz = Math.sin(h) * rules.halfWidth;
+		double m = map.clearInterp(x + fx + rx, z + fz + rz);
+		m = Math.min(m, map.clearInterp(x + fx - rx, z + fz - rz));
+		m = Math.min(m, map.clearInterp(x - fx + rx, z - fz + rz));
+		return Math.min(m, map.clearInterp(x - fx - rx, z - fz - rz));
+	}
+
+	/**
+	 * True when the turn at the apex between legs of headings h1 and h2 can be made on the apex cell's slope: on a slope steeper than the
+	 * side limit the hull must never face across it, so both legs have to point into the same half (both uphill or both downhill) and the
+	 * turn passes through the fall line.
+	 */
+	private boolean apexTurnOk(double ax, double az, double h1, double h2) {
+		double gx = map.gradXAt(ax, az), gz = map.gradZAt(ax, az);
+		if (GroundNavMath.hypot(gx, gz) <= rules.sideLimit()) return true;
+		double a1 = GroundNavRules.along(Math.sin(h1), Math.cos(h1), gx, gz), a2 = GroundNavRules.along(Math.sin(h2), Math.cos(h2), gx, gz);
+		return a1 * a2 > 0.0;
+	}
+
+	/** Apex offsets of the V shortcut as tan of the leg angle: 15°, 25°, 35°, 45°, 55°. */
+	private static final double[] V_TAN = { 0.268, 0.466, 0.700, 1.0, 1.428 };
+
 	private double apexX = Double.NaN, apexZ;
 
-	/** Cost of driving the straight segment a-b (samples every half metre with the rules' edge cost; +inf when a sample is unbuilt). */
+	/** Cost of driving the straight segment a-b (samples every half metre with the rules' edge cost plus stuck penalties; +inf when a sample is unbuilt). */
 	private double segmentCost(double ax, double az, double bx, double bz) {
 		double dx = bx - ax, dz = bz - az, len = GroundNavMath.hypot(dx, dz);
 		if (len < 1.0e-9) return 0.0;
@@ -190,6 +233,8 @@ public final class GroundNavSmoother {
 			if (e < 0) return Double.POSITIVE_INFINITY;
 			double c = rules.edgeCost(step, ux, uz, map.gradXAt(x, z), map.gradZAt(x, z), map.classAt(x, z), e / 8.0, 0.0);
 			if (c == Double.POSITIVE_INFINITY) return c;
+			if (map.roadEdgeAt(x, z)) c *= rules.roadEdgeCost;
+			if (map.penaltyCount() > 0) c += step * map.penaltyAt(x, z, tick);
 			sum += c;
 		}
 		return sum;
@@ -272,6 +317,23 @@ public final class GroundNavSmoother {
 			}
 		}
 		rv[cnt - 1] = 0.0;
+		// 3b. end trimming: pull the end back (≤ half a hull + 1 m) until the hull standing there, aligned with the last segment, has its
+		// corners clear (a PARTIAL end at an unknown boundary or a goal against a wall is otherwise unreachable by the hull centre)
+		if (cnt >= 2) {
+			double endH = GroundNavMath.headingOf(rx[cnt - 1] - rx[cnt - 2], rz[cnt - 1] - rz[cnt - 2]);
+			double maxBack = rules.halfLength + 1.0, backed = 0.0;
+			double ex = rx[cnt - 1], ez = rz[cnt - 1];
+			while (backed < maxBack && cornerClearance(ex, ez, endH) < (0.5 + 0.3) * 8.0) {
+				ex -= Math.sin(endH) * 0.5;
+				ez -= Math.cos(endH) * 0.5;
+				backed += 0.5;
+			}
+			if (backed > 0.0 && GroundNavMath.hypot(ex - rx[cnt - 2], ez - rz[cnt - 2]) > 0.3) {
+				rx[cnt - 1] = ex;
+				rz[cnt - 1] = ez;
+				r.finishGeometry();
+			}
+		}
 		// 4. backward (brake) and forward (accel) passes
 		double brake = model.brakeDecel, accel = model.accel;
 		for (int a = cnt - 2; a >= 0; a--) {

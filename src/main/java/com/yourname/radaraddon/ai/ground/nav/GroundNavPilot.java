@@ -7,8 +7,10 @@ import com.yourname.radaraddon.ai.ground.GroundModel;
  * {@link #halt} set the task, {@link #tick} runs the layers in order and returns the {@link GroundDriveIntent} for this tick.
  * <ol>
  * <li>map upkeep around the hull (near-field resample, derived layer; two chunks around);</li>
- * <li>stuck feedback: the driver's verdict or the follower's "no progress" adds a penalty disc 4 m ahead (radius {@code stuckRadius}
- * doubling with each event, {@code stuckCost} per metre, {@code stuckTtl} ticks), backs out for {@code escapeDuration} ticks and replans;
+ * <li>stuck feedback: the driver's verdict or the follower's "no progress" adds a penalty wall 1.5 m ahead across the heading (half length
+ * {@code stuckRadius} tripling with each event, {@code stuckCost} per metre inside, {@code stuckTtl} ticks), backs out with the
+ * sampler's reverse candidates until the hull can turn toward its aim (between {@code escapeMin} and {@code escapeDuration} ticks) and
+ * replans from there;
  * {@code stuckLimit} events within {@code stuckWindow} ticks fail the task ({@link #failed()}) so the tactical layer picks another goal;</li>
  * <li>the global search is stepped while the previous route (if any) is still followed; a finished usable route replaces it;</li>
  * <li>follow / seek: the follower gives the aim point and cap, the local layer decides every {@code decideEvery} ticks (or when the
@@ -32,13 +34,28 @@ public final class GroundNavPilot {
 	public final GroundRouteFollower follower;
 	public final GroundLocal local;
 	public final GroundDriveIntent intent = new GroundDriveIntent();
-	public int decideEvery = 2, replanEvery = 20, blockedReplanTicks = 20, stuckLimit = 4, stuckWindow = 1200, stuckTtl = 600;
-	public double stuckRadius = 6.0, stuckCost = 8.0, blockCost = 3.0, seekDirect = 120.0, seekReplanDist = 8.0, seekGain = 0.3;
-	public int seekReplanEvery = 40, escapeDuration = 30;
+	public int decideEvery = 2, replanEvery = 20, blockedReplanTicks = 20, stuckLimit = 5, stuckWindow = 1200, stuckTtl = 600;
+	public double stuckRadius = 8.0, stuckCost = 40.0, blockCost = 3.0, seekDirect = 120.0, seekReplanDist = 8.0, seekGain = 0.3;
+	public double joinBackGain = 2.0, joinBackMax = 12.0;
+	public int seekReplanEvery = 40, escapeDuration = 80, escapeMin = 20;
+	/** Replans allowed from the end of a PARTIAL route before the task fails. */
+	public int partialReplanLimit = 3;
+	private int partialReplans;
+	/** After this many ticks of planning without a route, an interim route toward the goal is planned and driven meanwhile. */
+	public int interimAfterTicks = 20;
+	public double interimDistance = 120.0;
+	private GroundNavSearch interim;
+	private boolean interimSearching, onInterim;
+	private long planStartTick = -1;
 	private int escapeTicks;
-	public double routeCheckAhead = 96.0;
+	private boolean replanAfterEscape;
+	private double lastStuckX, lastStuckZ;
+	public double routeCheckAhead = 96.0, finalApproach = 10.0;
 	private final double[] aheadPt = new double[2];
 	public int mode = IDLE, stuckEvents, stuckEventsTotal, replans;
+	/** True when {@link #arrived()} is the end of a PARTIAL route (the asked goal is unreachable on the current map). */
+	public boolean partial;
+	private double lastPartialDist = Double.POSITIVE_INFINITY;
 	public double goalX, goalZ, slotX, slotZ, slotHeading, slotSpeed;
 	public String lastEvent = "";
 	public long lastEventTick = -1;
@@ -88,6 +105,12 @@ public final class GroundNavPilot {
 		mode = PLANNING;
 		stuckEvents = 0;
 		firstStuckTick = -1;
+		partialReplans = 0;
+		partial = false;
+		lastPartialDist = Double.POSITIVE_INFINITY;
+		onInterim = false;
+		interimSearching = false;
+		planStartTick = -1;
 		follower.setRoute(null);
 		searching = false;
 		if (haveState) startSearch(x, z);
@@ -136,6 +159,7 @@ public final class GroundNavPilot {
 			if (mode == PLANNING) startSearch(goalX, goalZ);
 		}
 		long t0 = System.nanoTime();
+		map.setTick(tick);
 		map.refreshNear(own.x, own.z, 2, budget);
 		map.ensureDerivedAround(own.x, own.z, 1, budget);
 		if (follower.route != null && follower.route.usable() && (tick % 10) == (id % 10)) {
@@ -160,9 +184,23 @@ public final class GroundNavPilot {
 			nanosSearch += System.nanoTime() - t1;
 			if (search.done()) {
 				searching = false;
+				planStartTick = -1;
 				GroundRoute r = search.route();
+				if (r != null && r.usable() && mode == PLANNING && partialReplans > 0 && r.status == GroundNavStatus.PARTIAL
+						&& GroundNavMath.hypot(r.goalX - goalX, r.goalZ - goalZ) >= lastPartialDist - 2.0) {
+					// a new PARTIAL route that ends no closer than where we stand: this is as far as the map lets us go
+					mode = ARRIVED;
+					partial = true;
+					event("arrived partial", tick);
+					intent.stop("arrived", false);
+					publishStill(tick);
+					return intent;
+				}
 				if (r != null && r.usable()) {
 					follower.setRoute(r);
+					onInterim = false;
+					interimSearching = false;
+					lastPartialDist = r.status == GroundNavStatus.PARTIAL ? GroundNavMath.hypot(r.goalX - goalX, r.goalZ - goalZ) : Double.POSITIVE_INFINITY;
 					if (mode == PLANNING) mode = FOLLOWING;
 					event("route " + GroundNavStatus.name(r.status), tick);
 				} else if (mode == PLANNING) {
@@ -177,9 +215,33 @@ public final class GroundNavPilot {
 			}
 		}
 		if (mode == PLANNING) {
-			intent.stop("planning", false);
-			publishStill(tick);
-			return intent;
+			// long plans (big maps): after interimAfterTicks drive an interim route toward the goal while the full search continues
+			if (planStartTick < 0) planStartTick = tick;
+			if (interimSearching) {
+				interim.step(budget);
+				if (interim.done()) {
+					interimSearching = false;
+					GroundRoute ir = interim.route();
+					if (ir != null && ir.usable() && searching) {
+						follower.setRoute(ir);
+						onInterim = true;
+						mode = FOLLOWING;
+						event("interim route", tick);
+					}
+				}
+			} else if (searching && !onInterim && tick - planStartTick >= interimAfterTicks && follower.route == null) {
+				double dx = goalX - own.x, dz = goalZ - own.z, d = GroundNavMath.hypot(dx, dz);
+				if (d > interimDistance * 1.5) {
+					if (interim == null) interim = new GroundNavSearch(map);
+					interim.begin(own.x, own.z, own.x + dx / d * interimDistance, own.z + dz / d * interimDistance);
+					interimSearching = true;
+				}
+			}
+			if (mode == PLANNING) {
+				intent.stop("planning", false);
+				publishStill(tick);
+				return intent;
+			}
 		}
 		if (mode == ARRIVED) {
 			intent.stop("arrived", false);
@@ -188,7 +250,7 @@ public final class GroundNavPilot {
 		}
 		// 2. stuck feedback
 		boolean stuckNow = own.driverStuck;
-		double targetX, targetZ, targetHeading, cap;
+		double targetX, targetZ, targetHeading, cap, targetSpeed = 0.0;
 		GroundRouteFollower fol = null;
 		if (mode == SEEKING) {
 			double dist = GroundNavMath.hypot(slotX - own.x, slotZ - own.z);
@@ -215,14 +277,47 @@ public final class GroundNavPilot {
 				targetX = slotX;
 				targetZ = slotZ;
 				targetHeading = slotHeading;
+				targetSpeed = slotSpeed;
+				// speed: the station's plus a gain on the along-track gap (negative when ahead of it: slow down and let it catch up) and
+				// half the gain on the lateral gap (a station beside us still needs motion to be reached)
 				double along = GroundNavMath.along(slotHeading, slotX - own.x, slotZ - own.z);
-				cap = GroundNavMath.clamp(slotSpeed + seekGain * along, 0.0, model.maxSpeed());
+				double lat = Math.abs(GroundNavMath.side(slotHeading, slotX - own.x, slotZ - own.z));
+				cap = GroundNavMath.clamp(slotSpeed + seekGain * along + 0.5 * seekGain * lat, 0.0, model.maxSpeed());
 				if (dist < 1.5) cap = Math.min(cap, slotSpeed);
+				// join the station from behind: while beside its axis, aim at a point back along it (joinBackGain x the side offset, at
+				// most joinBackMax), so the hull merges aligned; a station reached from the side at a bridge mouth leaves the hull across it
+				double back = Math.min(joinBackMax, joinBackGain * lat);
+				if (back > 0.5) {
+					targetX -= Math.sin(slotHeading) * back;
+					targetZ -= Math.cos(slotHeading) * back;
+				}
 			}
 		} else {
 			follower.update(own, map, budget);
 			fol = follower;
 			if (follower.arrived) {
+				GroundRoute r = follower.route;
+				double toAsked = GroundNavMath.hypot(goalX - own.x, goalZ - own.z);
+				if (onInterim || (r != null && r.status == GroundNavStatus.PARTIAL && toAsked > follower.arriveRadius + 1.0)) {
+					// the end of an interim or PARTIAL route: plan on from here toward the real goal (a few times, then give up)
+					boolean interimEnd = onInterim;
+					onInterim = false;
+					if (!interimEnd) partialReplans++;
+					if (partialReplans > partialReplanLimit) {
+						mode = FAILED;
+						event("partial limit", tick);
+						intent.stop("failed", false);
+						publishStill(tick);
+						return intent;
+					}
+					follower.setRoute(null);
+					if (!searching) startSearch(goalX, goalZ);
+					mode = PLANNING;
+					event(interimEnd ? "interim end" : "partial end: replan", tick);
+					intent.stop("planning", false);
+					publishStill(tick);
+					return intent;
+				}
 				mode = ARRIVED;
 				event("arrived", tick);
 				intent.stop("arrived", false);
@@ -233,6 +328,13 @@ public final class GroundNavPilot {
 			targetZ = follower.lookZ;
 			targetHeading = follower.lookHeading;
 			cap = follower.cap;
+			if (follower.remaining() <= finalApproach && follower.route != null) {
+				// final approach: seek the end point itself (stop there), so the hull does not overshoot and circle back
+				targetX = follower.route.goalX;
+				targetZ = follower.route.goalZ;
+				targetHeading = follower.route.headingAt(follower.route.length());
+				fol = null;
+			}
 			if (follower.stuck) stuckNow = true;
 			if (follower.replan && !searching && tick - lastReplanTick >= replanEvery) {
 				lastReplanTick = tick;
@@ -248,11 +350,24 @@ public final class GroundNavPilot {
 			}
 			stuckEvents++;
 			stuckEventsTotal++;
-			// the penalty disc doubles with each event in the window, so a hidden obstacle longer than one disc is eventually skirted
-			double ax = own.x + Math.sin(own.heading) * 4.0, az = own.z + Math.cos(own.heading) * 4.0;
-			map.penalize(ax, az, Math.min(48.0, stuckRadius * (1 << Math.min(4, stuckEvents - 1))), stuckCost, tick + stuckTtl);
-			// PL-007 section 4: back out first (the hull is pressed against what stopped it), then follow the new route
+			// a wall across the heading just ahead of the hull centre, tripling in length with each event in the window and costing more
+			// than the detour around it, so a hidden obstacle longer than the first wall is skirted instead of probed again a few metres on
+			double ax = own.x + Math.sin(own.heading) * 1.5, az = own.z + Math.cos(own.heading) * 1.5;
+			double half = stuckRadius;
+			for (int k = 1; k < stuckEvents; k++) half *= 3.0;
+			half = Math.min(96.0, half);
+			double wallHeading = own.heading;
+			if (stuckEvents > 1 && GroundNavMath.hypot(ax - lastStuckX, az - lastStuckZ) > 2.0 && GroundNavMath.hypot(ax - lastStuckX, az - lastStuckZ) < 40.0) {
+				// two stuck points close together outline the obstacle: lay the wall along the line through them
+				double ex = ax - lastStuckX, ez = az - lastStuckZ;
+				wallHeading = GroundNavMath.headingOf(-ez, ex);
+			}
+			lastStuckX = ax;
+			lastStuckZ = az;
+			map.penalizeWall(ax, az, wallHeading, half, stuckCost + 1.5 * half, tick + stuckTtl);
+			// PL-007 section 4: back out first (the hull is pressed against what stopped it), then plan again from where that leaves us
 			escapeTicks = escapeDuration;
+			replanAfterEscape = true;
 			event("stuck", tick);
 			if (stuckEvents >= stuckLimit) {
 				mode = FAILED;
@@ -261,26 +376,39 @@ public final class GroundNavPilot {
 				publishStill(tick);
 				return intent;
 			}
-			if (!searching) {
-				lastReplanTick = tick;
-				replans++;
-				startSearch(mode == SEEKING ? slotX : goalX, mode == SEEKING ? slotZ : goalZ);
-			}
 		}
-		// 3. escape manoeuvre after a stuck event: reverse straight for escapeDuration ticks (the local layer resumes after)
+		// 3. escape manoeuvre after a stuck event: back out with the sampler's reverse candidates (clear of terrain and traffic) until the
+		// hull can turn toward its aim, at least escapeMin and at most escapeDuration ticks; then plan again from the backed-out pose
 		if (escapeTicks > 0) {
 			escapeTicks--;
-			intent.drive(-Math.min(model.maxReverse(), 2.0), 0.0, own.heading, "escape");
-			publishStill(tick);
-			return intent;
+			double aim = GroundNavMath.headingOf(targetX - own.x, targetZ - own.z);
+			if (escapeDuration - escapeTicks >= escapeMin && local.canPivotTo(own, aim, map)) escapeTicks = 0;
+			else {
+				local.reverseOnly = true;
+				local.decide(own, targetX, targetZ, targetHeading, 0.0, Math.max(cap, 1.0), null, map, contacts, nContacts, reservations, id, priority, budget, intent);
+				local.reverseOnly = false;
+				if (intent.mode == GroundDriveIntent.DRIVE) intent.why = "escape";
+				if (reservations != null) reservations.publish(id, priority, tick, local.dt, local.bestX, local.bestZ, local.bestCount);
+				return intent;
+			}
+		}
+		if (replanAfterEscape) {
+			replanAfterEscape = false;
+			lastReplanTick = tick;
+			replans++;
+			startSearch(mode == SEEKING ? slotX : goalX, mode == SEEKING ? slotZ : goalZ);
 		}
 		// 4. local decision
-		boolean decide = tick - lastDecideTick >= decideEvery || intent.mode == GroundDriveIntent.STOP;
+		// every decideEvery ticks on a phase set by the id (vehicles that started together do not all sample on the same tick), and every
+		// tick while stopped (a stop must be re-examined at once)
+		boolean decide = (tick - lastDecideTick >= decideEvery && (tick + id) % decideEvery == 0) || intent.mode == GroundDriveIntent.STOP;
 		if (decide && budget.localLeft() && budget.timeLeft()) {
 			lastDecideTick = tick;
 			long t2 = System.nanoTime();
-			local.decide(own, targetX, targetZ, targetHeading, cap, fol, map, contacts, nContacts, reservations, id, priority, budget, intent);
+			local.decide(own, targetX, targetZ, targetHeading, targetSpeed, cap, fol, map, contacts, nContacts, reservations, id, priority, budget, intent);
 			nanosLocal += System.nanoTime() - t2;
+			// waiting for traffic is not being stuck: keep the follower's no-progress timer from firing while yielding
+			if ((local.blocked && !local.staticBlocked) || "yield".equals(intent.why)) follower.touchProgress(tick);
 			if (local.blocked && local.staticBlocked) {
 				blockedTicks += decideEvery;
 				if (blockedTicks >= blockedReplanTicks) {

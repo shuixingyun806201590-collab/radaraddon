@@ -32,6 +32,8 @@ public final class GroundNavRules {
 	/** Planning margin (tan units, ~3°) under both slope limits: the chunk gradient is quantised to 1/64 and the hull is never exactly on the route. */
 	public double slopeMargin = 0.05;
 	public double uphillCost = 2.0, downhillCost = 0.5, crossCost = 1.5, proximityCost = 0.6;
+	/** Factor on road cells that border non-road cells: paths run inside a road, so straight shortcuts between path vertices stay on it. */
+	public double roadEdgeCost = 1.15;
 	/** Speed loss on grades: uphill {@code 1 - gradeSlowUp x along/tanClimb}, downhill {@code 1 - gradeSlowDown x |along|/tanClimb}. */
 	public double gradeSlowUp = 0.6, gradeSlowDown = 0.3;
 	/** Unknown columns block (PL-007 invariant 3); the harness flips it to show the unloaded-boundary scenario fail. */
@@ -123,6 +125,15 @@ public final class GroundNavRules {
 		double cross = gx * dirZ - gz * dirX;
 		if (cross < 0.0) cross = -cross;
 		return along <= climbLim && -along <= climbLim && cross <= sideLim;
+	}
+
+	/** Planning limits actually applied (tan units, margin removed). */
+	public double climbLimit() {
+		return climbLim;
+	}
+
+	public double sideLimit() {
+		return sideLim;
 	}
 
 	/** Cross-slope component (tan, ≥ 0) of a gradient for a direction. */

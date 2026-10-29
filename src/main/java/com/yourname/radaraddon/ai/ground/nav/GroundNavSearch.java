@@ -14,9 +14,10 @@ package com.yourname.radaraddon.ai.ground.nav;
  * reverse Dijkstra from the goal cell. Roots are the start chunk's entrances at the cost of a Dijkstra from the start cell. The
  * heuristic is the Euclidean distance x the cheapest cost per metre (admissible). Each expansion costs {@link GroundNavBudget#ABSTRACT_UNITS}.
  * The chunks on the abstract path form the corridor; an exhausted or capped search takes the closed node nearest the goal.</li>
- * <li>FINE: 8-connected A* over cells restricted to the corridor chunks (the abstract path's chunks and their eight neighbours),
- * octile heuristic x cheapest cost (x 1.02), real edge costs with penalties; FOUND at the goal cell, else PARTIAL at the closed cell
- * nearest the goal (cap {@code maxFine} expansions).</li>
+ * <li>FINE: 8-connected A* over cells restricted to the corridor chunks (the abstract path's chunks and their neighbours: two rings
+ * for routes up to {@code wideCorridorUpTo}, one beyond), octile heuristic x {@code fineHeuristic} (x 1.02), real edge costs with penalties; FOUND at the goal cell, else PARTIAL at the closed cell
+ * nearest the goal (cap {@code maxFine} expansions); when the abstract level said connected but the corridor was not, the corridor is
+ * widened to two rings once and the fine search rerun.</li>
  * <li>PULL: string pulling of the cell path (time-sliced in {@link GroundNavSmoother}), then fillets and the speed profile in one go.</li>
  * </ol>
  * Node tables are kept per search object and reused across searches of the same vehicle ({@link #begin}).
@@ -29,13 +30,21 @@ public final class GroundNavSearch {
 	public final GroundNavMap map;
 	public final GroundNavRules rules;
 	public int maxAbstract = 20000, maxFine = 60000, shortChunks = 2;
+	/** Routes up to this straight-line distance get a two-chunk corridor ring (roads and detours beside the abstract path), longer ones one. */
+	public double wideCorridorUpTo = 400.0;
 	public double fineWeight = 1.02;
 	/**
-	 * Cost per metre the abstract level assumes between an entrance and the goal: 1.0 (open ground) rather than the admissible 0.7
-	 * (road), which explored an ellipse ten times the corridor; the abstract path only picks the corridor and the corridor's fine search
-	 * stays admissible. Abstract expansions are cheap (Euclidean intra estimates), so no further inflation is needed.
+	 * Cost per metre the fine heuristic assumes: 0.85 rather than the admissible 0.7 (road) so a corridor without roads is not explored
+	 * almost completely; the length gates of the harness bound what this costs.
 	 */
-	public double abstractHeuristic = 1.0;
+	public double fineHeuristic = 0.85;
+	/**
+	 * Cost per metre the abstract level assumes between an entrance and the goal: 1.25 (weighted A*: a little over open ground, under
+	 * hills) rather than the admissible 0.7 (road); the abstract path only picks the corridor (one to two chunk rings wide) and the
+	 * corridor's fine search finds the exact path. Abstract expansions are cheap, but each new chunk they reach costs derived-layer
+	 * builds, so the inflation is what keeps big-map planning in seconds.
+	 */
+	public double abstractHeuristic = 1.25;
 	private final GroundNavNodes an = new GroundNavNodes(1024), fn = new GroundNavNodes(4096);
 	private final GroundNavHeap ah = new GroundNavHeap(1024), fh = new GroundNavHeap(4096);
 	public final GroundNavSmoother smoother;
@@ -89,6 +98,10 @@ public final class GroundNavSearch {
 		fbestH = Double.POSITIVE_INFINITY;
 		abstractExpansions = 0;
 		fineExpansions = 0;
+		abstractUsed = false;
+		widened = false;
+		corridorRing = GroundNavMath.hypot(gx - sx, gz - sz) <= wideCorridorUpTo ? 2 : 1;
+		corridorEnd = -1;
 		planTicks = 0;
 		lastTick = -1;
 		java.util.Arrays.fill(phaseTicks, 0);
@@ -166,6 +179,7 @@ public final class GroundNavSearch {
 	// ---------------------------------------------------------------- PREP
 
 	private boolean prep(GroundNavBudget budget) {
+		long tick = budget.tick;
 		if (prepStep == 0) {
 			boolean a = map.ensureDerivedAround(startX, startZ, 1, budget);
 			boolean b = map.ensureDerivedAround(askedX, askedZ, 1, budget);
@@ -201,12 +215,11 @@ public final class GroundNavSearch {
 			return true;
 		}
 		if (prepStep == 1) {
-			// expansion cap: unreachable goals must not explore the whole loaded world before giving PARTIAL
-			int chunksApart = Math.max(Math.abs(scx - gcx), Math.abs(scz - gcz));
-			abstractCap = goalSnapped ? Math.min(maxAbstract, 400 + 24 * chunksApart) : 200;
+			// expansion cap: a goal that could not even be snapped to a drivable cell must not explore the whole loaded world first
+			abstractCap = goalSnapped ? maxAbstract : 200;
 			GroundNavChunk sc = map.chunk(scx, scz);
 			if (!map.ensureGraph(sc, budget)) return false;
-			map.dijkstra(sc, GroundNavChunk.index(sx & 15, sz & 15), false);
+			map.dijkstra(sc, GroundNavChunk.index(sx & 15, sz & 15), false, tick);
 			for (int i = 0; i < sc.entCount; i++) {
 				double d = map.djDist(sc.entCell[i]);
 				if (d == Double.POSITIVE_INFINITY) continue;
@@ -217,7 +230,7 @@ public final class GroundNavSearch {
 		if (prepStep == 2) {
 			GroundNavChunk gc = map.chunk(gcx, gcz);
 			if (!map.ensureGraph(gc, budget)) return false;
-			map.dijkstra(gc, GroundNavChunk.index(gx & 15, gz & 15), true);
+			map.dijkstra(gc, GroundNavChunk.index(gx & 15, gz & 15), true, tick);
 			for (int i = 0; i < gc.entCount && i < goalDist.length; i++) goalDist[i] = map.djDist(gc.entCell[i]);
 			goalNode = an.get(GOAL_KEY, gx, gz);
 			prepStep = 3;
@@ -226,7 +239,8 @@ public final class GroundNavSearch {
 		return true;
 	}
 
-	private int snapX, snapZ, abstractCap;
+	private int snapX, snapZ, abstractCap, corridorRing = 1, corridorEnd = -1;
+	private boolean abstractUsed, widened;
 
 	/** Nearest cell (ring search by Chebyshev radius, then by true distance) with the hull's clearance into snapX / snapZ; false when none. */
 	private boolean snap(int x, int z, int radius) {
@@ -310,13 +324,15 @@ public final class GroundNavSearch {
 				abestNode = u;
 			}
 			int e = c.entCount;
-			// stuck penalties are not in the cached intra estimates: charge them at the entrance cells (8 m worth) so the corridor moves
-			double pen = map.penaltyCount() > 0 && c.penaltyUntil >= tick ? 8.0 * map.penaltyAt(wx, wz, tick) : 0.0;
+			// stuck penalties are not in the cached intra estimates: charge them along the line between the entrances (a wall inside the
+			// chunk, not only at its border, must move the abstract path and the corridor around its ends)
+			boolean pen = map.penaltyCount() > 0 && c.penaltyUntil >= tick;
 			for (int j = 0; j < e; j++) {
 				if (j == idx) continue;
 				double cost = c.intra[idx * e + j];
 				if (cost == Float.POSITIVE_INFINITY) continue;
-				relaxAbstract(cx, cz, j, c, g + cost + pen, u);
+				if (pen) cost += map.penaltyAlong(c, cell, c.entCell[j], tick);
+				relaxAbstract(cx, cz, j, c, g + cost, u);
 			}
 			int lx = cell & 15, lz = cell >> 4;
 			int mx = side == 0 ? 0 : side == 1 ? 15 : lx, mz = side == 2 ? 0 : side == 3 ? 15 : lz;
@@ -350,6 +366,8 @@ public final class GroundNavSearch {
 	/** The corridor: every chunk on the abstract path plus its eight neighbours (a 48 m band: room for the exact crossing and nearby roads). */
 	private void buildCorridor(int node) {
 		corridorCount = 0;
+		corridorEnd = node;
+		abstractUsed = true;
 		int n = node;
 		while (n >= 0) {
 			if (n == goalNode) addCorridorAround(gx >> 4, gz >> 4);
@@ -363,7 +381,8 @@ public final class GroundNavSearch {
 	}
 
 	private void addCorridorAround(int cx, int cz) {
-		for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) addCorridor(GroundNavMath.chunkKey(cx + dx, cz + dz));
+		int r = corridorRing;
+		for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) addCorridor(GroundNavMath.chunkKey(cx + dx, cz + dz));
 	}
 
 	private void addCorridor(long key) {
@@ -416,7 +435,7 @@ public final class GroundNavSearch {
 	private double octile(int x, int z) {
 		int dx = Math.abs(gx - x), dz = Math.abs(gz - z);
 		int mn = Math.min(dx, dz), mx = Math.max(dx, dz);
-		return (mx + (SQRT2 - 1.0) * mn) * rules.minCostPerMeter;
+		return (mx + (SQRT2 - 1.0) * mn) * fineHeuristic;
 	}
 
 	private GroundNavChunk chunkOf(int x, int z) {
@@ -430,6 +449,9 @@ public final class GroundNavSearch {
 	private boolean fineStep(GroundNavBudget budget) {
 		long tick = budget.tick;
 		int need = rules.clearNeed8;
+		int cap = Math.max(maxFine, corridorCount * 512);
+		// keep the corridor's chunks from being evicted under us (a soft-capped map only evicts chunks unused for two ticks)
+		for (int i = 0; i < corridorCount; i++) map.peek(GroundNavMath.keyX(corridor[i]), GroundNavMath.keyZ(corridor[i]));
 		while (!fh.isEmpty()) {
 			if (!budget.expandLeft() || !budget.timeLeft()) return false;
 			int u = fh.peekNode();
@@ -472,7 +494,14 @@ public final class GroundNavSearch {
 					fh.push(v, ng, ng + octile(vx, vz) * fineWeight);
 				}
 			}
-			if (fineExpansions >= maxFine) break;
+			if (fineExpansions >= cap) break;
+		}
+		if (fgoalNode < 0 && goalSnapped && abstractUsed && !widened) {
+			// the abstract estimates said connected but the fine search found no way inside the corridor: widen it once and retry
+			widened = true;
+			corridorRing++;
+			buildCorridor(corridorEnd);
+			return false;
 		}
 		int end = fgoalNode >= 0 ? fgoalNode : fbestNode;
 		status = fgoalNode >= 0 && goalSnapped ? GroundNavStatus.FOUND : GroundNavStatus.PARTIAL;
@@ -508,7 +537,7 @@ public final class GroundNavSearch {
 			pathZ[1] = pathZ[0];
 			pathN = 2;
 		}
-		smoother.begin(pathX, pathZ, pathN, need);
+		smoother.begin(pathX, pathZ, pathN, need, budget.tick);
 		phase = PULL;
 		return true;
 	}

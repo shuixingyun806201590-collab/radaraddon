@@ -7,11 +7,11 @@ package com.yourname.radaraddon.ai.ground.nav;
  * samples; build units are about 50 µs each (a derived layer 2, an entrance scan 1, one intra-chunk Dijkstra row 3). A {@code nanosPerTick} cap on top (checked by the callers between units through {@link #timeLeft()}) protects the server when
  * the machine is slower than the counts assume; it is 0 (off) in the offline harness so results stay reproducible. The game side calls
  * {@link #beginTick()} once at the start of each server tick before any nav call.
- * <p>Defaults: 1024 columns (four chunks), 12 build units, 2000 expansions, 4000 local samples; measured need in the harness is in the card.
+ * <p>Defaults: 1024 columns (four chunks), 12 build units, 2000 expansions, 3000 local samples; measured need in the harness is in the card.
  */
 public final class GroundNavBudget {
 	public static final int ABSTRACT_UNITS = 4;
-	public int terrainPerTick = 1024, buildsPerTick = 12, expandPerTick = 2000, localPerTick = 4000;
+	public int terrainPerTick = 1024, buildsPerTick = 12, expandPerTick = 2000, localPerTick = 3000;
 	public long nanosPerTick;
 	/** Tick counter: incremented by {@link #beginTick()}; penalties, refresh timers and stuck timers use it. */
 	public long tick;
@@ -66,6 +66,11 @@ public final class GroundNavBudget {
 
 	public boolean expandLeft() {
 		return expandUsed < expandPerTick;
+	}
+
+	/** True when {@code units} more expansions fit this tick (a fresh tick always takes one unit of work, however large). */
+	public boolean expandLeft(int units) {
+		return expandUsed == 0 || expandUsed + units <= expandPerTick;
 	}
 
 	public boolean localLeft() {

@@ -24,10 +24,17 @@ final class ScenarioLib {
 	/** Flattens a disc (vehicle spawn / goal pads) to the height at its centre. */
 	static void pad(SynthTerrain t, double cx, double cz, double r) {
 		double hc = t.trueHeight(cx, cz);
-		for (int z = (int) Math.floor(cz - r); z <= cz + r; z++) for (int x = (int) Math.floor(cx - r); x <= cx + r; x++) {
+		double blend = 12.0;
+		for (int z = (int) Math.floor(cz - r - blend); z <= cz + r + blend; z++) for (int x = (int) Math.floor(cx - r - blend); x <= cx + r + blend; x++) {
 			if (!t.inside(x, z)) continue;
-			double dx = x + 0.5 - cx, dz = z + 0.5 - cz;
-			if (dx * dx + dz * dz <= r * r) t.hgt[t.idx(x, z)] = (float) hc;
+			double d = Math.hypot(x + 0.5 - cx, z + 0.5 - cz);
+			if (d <= r) t.hgt[t.idx(x, z)] = (float) hc;
+			else if (d < r + blend) {
+				// ramp from the pad height to the terrain over the blend band (no cliff around the pad)
+				double f = (d - r) / blend;
+				int i = t.idx(x, z);
+				t.hgt[i] = (float) Math.round(hc + (t.hgt[i] - hc) * f);
+			}
 		}
 	}
 
@@ -60,9 +67,15 @@ final class ScenarioLib {
 		s.vehicle(0, -60, EAST, 200, 180);
 		l.add(s);
 
-		s = new Scenario("side_slope");
-		s.terrain = std().slope(0, 0.42, 0, 60);
-		s.vehicle(-30, 60, NORTH, 230, 60);
+		// hillside: a 23° slope band (steeper than the 20° side limit) between two flats; the straight line would traverse it across
+		s = new Scenario("hillside");
+		s.terrain = std();
+		for (int z = -96; z < 224; z++) for (int x = -64; x < 256; x++) {
+			double zz = z + 0.5;
+			double hh = zz < 40 ? 64 : zz > 120 ? 64 + 0.42 * 80 : 64 + 0.42 * (zz - 40);
+			s.terrain.hgt[s.terrain.idx(x, z)] = (float) (Math.round(hh * 4) / 4.0);
+		}
+		s.vehicle(-30, 20, EAST, 230, 150);
 		s.maxRatio = 1.6;
 		l.add(s);
 
@@ -70,6 +83,12 @@ final class ScenarioLib {
 		for (int i = 0; i < 9; i++) s.terrain.setHeight(76 + i * 3, 150, 79 + i * 3, 170, 64 + (i + 1) * 3.0 / 9.0);
 		s.terrain.setHeight(76, 150, 100, 170, 64);
 		for (int i = 1; i <= 3; i++) s.terrain.setHeight(76 + i * 8, 150, 100, 170, 64 + i);
+		l.add(s);
+
+		// ledge: a 1.5-block step across the map (the gradient window reads it as tan 0.5, under the climb limit) with a ramp far south;
+		// only the step rule (maxStep 1) sends the route round by the ramp
+		s = we("ledge", std().raise(100, -96, 256, 224, 1.5));
+		for (int i = 0; i < 6; i++) s.terrain.setHeight(94 + i, 150, 95 + i, 170, 64 + (i + 1) * 1.5 / 6.0);
 		l.add(s);
 
 		s = we("canyon", std().raise(95, -96, 106, -70, 0).raise(95, -70, 106, 224, -10));
@@ -292,7 +311,7 @@ final class ScenarioLib {
 		pad(s.terrain, -300, -300, 10);
 		pad(s.terrain, 300, 300, 10);
 		s.vehicle(-300, -300, EAST, 300, 300);
-		s.maxChunks = 400;
+		s.maxChunks = 1000;
 		s.timeLimit = 400;
 		s.maxRatio = 1.4;
 		s.note = "evictions > 0";

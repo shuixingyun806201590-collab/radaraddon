@@ -12,8 +12,8 @@ package com.yourname.radaraddon.ai.ground.nav;
  * game never reports still show up within seconds), or when {@link #invalidate} is called by a block-change hook. A resample that changed
  * any column dirties the derived layer of the 3 x 3 neighbourhood and the graphs of those chunks' side neighbours, nothing else.
  * <p>Penalties: up to {@link #MAX_PENALTIES} discs (centre, radius, cost per metre at the centre falling linearly to the rim, expiry
- * tick); the searches add the sum at a cell to the edge cost. Chunks remember the latest expiry of any penalty that touches them so the
- * common case costs one compare.
+ * tick) or walls (a segment across the stuck heading, flat cost inside its thickness); the searches add the sum at a cell to the edge
+ * cost. Chunks remember the latest expiry of any penalty that touches them so the common case costs one compare.
  * <p>Memory: {@code maxChunks} (default 3000, about 7 MB); above it the least recently used chunk is evicted. Searches never keep chunk
  * references across ticks, they look chunks up by key.
  */
@@ -33,11 +33,19 @@ public final class GroundNavMap {
 	private GroundNavChunk[] vals = new GroundNavChunk[1024];
 	private int count, mask = 1023;
 	private long useClock;
+	/** Current tick (set by the pilots each tick): eviction never takes a chunk used this tick or the last, so a working set larger than
+	 * the cap degrades to a soft cap instead of thrashing. */
+	private long tick;
+
+	public void setTick(long t) {
+		tick = t;
+	}
 	// derived-layer working buffers (36 x 36 window: chunk + 10 halo)
 	private static final int W = 36, HALO = 10, DT_HALO = 8, DW = 32;
 	private final float[] wh = new float[W * W];
 	private final boolean[] wvalid = new boolean[W * W];
 	private final boolean[] wblocked = new boolean[W * W];
+	private final byte[] wcls = new byte[W * W];
 	private final int[] wdist = new int[DW * DW];
 	// graph working buffers
 	private final double[] dj = new double[256];
@@ -47,7 +55,9 @@ public final class GroundNavMap {
 	// penalties
 	private int penaltyCount;
 	private final double[] penX = new double[MAX_PENALTIES], penZ = new double[MAX_PENALTIES], penR = new double[MAX_PENALTIES],
-			penCost = new double[MAX_PENALTIES];
+			penCost = new double[MAX_PENALTIES], penAx = new double[MAX_PENALTIES], penAz = new double[MAX_PENALTIES], penThick = new double[MAX_PENALTIES];
+	/** Half thickness (m) of a {@link #penalizeWall} segment: a base plus a share of its half length (the inferred line's angle is uncertain). */
+	public double wallHalfThickness = 3.5, wallThicknessPerLength = 0.1, wallMaxHalfThickness = 8.0;
 	private final long[] penUntil = new long[MAX_PENALTIES];
 	private GroundNavChunk last;
 
@@ -68,13 +78,17 @@ public final class GroundNavMap {
 	/** The chunk, or null when not cached. */
 	GroundNavChunk peek(int cx, int cz) {
 		GroundNavChunk l = last;
-		if (l != null && l.cx == cx && l.cz == cz) return l;
+		if (l != null && l.cx == cx && l.cz == cz) {
+			l.lastUseTick = tick;
+			return l;
+		}
 		long key = GroundNavMath.chunkKey(cx, cz);
 		int i = hash(key) & mask;
 		while (vals[i] != null) {
 			if (keys[i] == key) {
 				last = vals[i];
-				return vals[i];
+				last.lastUseTick = tick;
+				return last;
 			}
 			i = (i + 1) & mask;
 		}
@@ -97,6 +111,7 @@ public final class GroundNavMap {
 			if (count > maxChunks) evict();
 		}
 		c.lastUse = ++useClock;
+		c.lastUseTick = tick;
 		return c;
 	}
 
@@ -119,8 +134,9 @@ public final class GroundNavMap {
 		int victim = -1;
 		long oldest = Long.MAX_VALUE;
 		for (int i = 0; i < vals.length; i++) {
-			if (vals[i] != null && vals[i].lastUse < oldest) {
-				oldest = vals[i].lastUse;
+			GroundNavChunk c = vals[i];
+			if (c != null && c.lastUse < oldest && c.lastUseTick + 1 < tick) {
+				oldest = c.lastUse;
 				victim = i;
 			}
 		}
@@ -321,6 +337,7 @@ public final class GroundNavMap {
 							wh[wi] = Float.NaN;
 							wvalid[wi] = false;
 							wblocked[wi] = true;
+							wcls[wi] = 0;
 						} else {
 							float hh = n.h[i];
 							int cl = n.cls[i];
@@ -328,6 +345,7 @@ public final class GroundNavMap {
 							wh[wi] = hh;
 							wvalid[wi] = !hard && !Float.isNaN(hh);
 							wblocked[wi] = hard;
+							wcls[wi] = (byte) cl;
 						}
 					}
 				}
@@ -352,6 +370,14 @@ public final class GroundNavMap {
 					int i = GroundNavChunk.index(lx, lz);
 					c.gradX[i] = (byte) GroundNavMath.clamp(Math.round(gx * 64.0), -127, 127);
 					c.gradZ[i] = (byte) GroundNavMath.clamp(Math.round(gz * 64.0), -127, 127);
+					int f = 0;
+					if (c.cls[i] == GroundCell.ROAD) {
+						for (int s = 0; s < 4; s++) {
+							int ni = (wz + SZ[s]) * W + wx + SX[s];
+							if (wvalid[ni] && wcls[ni] != GroundCell.ROAD) f |= 1;
+						}
+					}
+					c.flags[i] = (byte) f;
 				}
 			}
 		}
@@ -485,13 +511,41 @@ public final class GroundNavMap {
 		for (int i = 0; i < n; i++) c.entComp[i] = compOf[c.entCell[i]];
 		for (int i = 0; i < n; i++) {
 			int ci = c.entCell[i];
-			double ix = ci & 15, iz = ci >> 4;
 			for (int j = 0; j < n; j++) {
 				int cj = c.entCell[j];
-				double d = GroundNavMath.hypot((cj & 15) - ix, (cj >> 4) - iz);
-				c.intra[i * n + j] = c.entComp[i] == c.entComp[j] ? (float) (d * c.meanCost) : Float.POSITIVE_INFINITY;
+				c.intra[i * n + j] = c.entComp[i] == c.entComp[j] ? (float) lineEstimate(c, ci, cj) : Float.POSITIVE_INFINITY;
 			}
 		}
+	}
+
+	/**
+	 * Intra-chunk cost estimate between two cells of one component: the directed edge cost sampled every cell along the straight line
+	 * (so roads, soft ground and slope direction along the line count), or, when the line crosses a blocked cell, the Euclidean distance x
+	 * the chunk's mean cost x 1.3 (an unknown detour).
+	 */
+	private double lineEstimate(GroundNavChunk c, int a, int b) {
+		int ax = a & 15, az = a >> 4, bx = b & 15, bz = b >> 4;
+		double dx = bx - ax, dz = bz - az, len = GroundNavMath.hypot(dx, dz);
+		if (len < 1.0e-9) return 0.0;
+		double ux = dx / len, uz = dz / len;
+		int k = (int) Math.ceil(len);
+		double step = len / k, sum = 0.0;
+		int need = rules.clearNeed8;
+		for (int s = 1; s <= k; s++) {
+			double t = (double) s / k;
+			int x = (int) Math.round(ax + dx * t), z = (int) Math.round(az + dz * t);
+			if (x < 0) x = 0;
+			if (x > 15) x = 15;
+			if (z < 0) z = 0;
+			if (z > 15) z = 15;
+			int i = GroundNavChunk.index(x, z);
+			if ((c.clear8[i] & 0xff) < need) return len * c.meanCost * 1.3;
+			double e = rules.edgeCost(step, ux, uz, c.gradX[i] / 64.0, c.gradZ[i] / 64.0, c.cls[i], (c.clear8[i] & 0xff) / 8.0, 0.0);
+			if (e == Double.POSITIVE_INFINITY) return len * c.meanCost * 1.3;
+			if ((c.flags[i] & 1) != 0) e *= rules.roadEdgeCost;
+			sum += e;
+		}
+		return sum;
 	}
 
 	private final int[] compOf = new int[256], compStack = new int[256];
@@ -504,7 +558,7 @@ public final class GroundNavMap {
 		if (!exactIntra || c.rowDone[i]) return true;
 		if (!budget.buildLeft() || !budget.timeLeft()) return false;
 		long t0 = System.nanoTime();
-		dijkstra(c, c.entCell[i], false);
+		dijkstra(c, c.entCell[i], false, -1L);
 		int n = c.entCount;
 		for (int j = 0; j < n; j++) c.intra[i * n + j] = (float) dj[c.entCell[j]];
 		c.rowDone[i] = true;
@@ -520,14 +574,21 @@ public final class GroundNavMap {
 		int n = 0;
 		for (int s = 0; s < 4; s++) {
 			GroundNavChunk nb = peek(c.cx + SX[s], c.cz + SZ[s]);
-			int runStart = -1;
+			int runStart = -1, roadStart = -1;
 			for (int t = 0; t <= 16; t++) {
-				boolean ok = false;
+				boolean ok = false, road = false;
 				if (t < 16) {
 					int lx = s == 0 ? 15 : s == 1 ? 0 : t, lz = s == 2 ? 15 : s == 3 ? 0 : t;
 					int mx = s == 0 ? 0 : s == 1 ? 15 : t, mz = s == 2 ? 0 : s == 3 ? 15 : t;
-					ok = (c.clear8[GroundNavChunk.index(lx, lz)] & 0xff) >= need && nb != null
-							&& (nb.clear8[GroundNavChunk.index(mx, mz)] & 0xff) >= need;
+					int li = GroundNavChunk.index(lx, lz);
+					ok = (c.clear8[li] & 0xff) >= need && nb != null && (nb.clear8[GroundNavChunk.index(mx, mz)] & 0xff) >= need;
+					road = ok && c.cls[li] == GroundCell.ROAD;
+				}
+				// a road crossing the border gets its own entrance at the road's midpoint, so the line estimates can follow roads
+				if (road && roadStart < 0) roadStart = t;
+				if (!road && roadStart >= 0) {
+					n = addEntrance(n, s, roadStart + (t - roadStart) / 2);
+					roadStart = -1;
 				}
 				if (ok && runStart < 0) runStart = t;
 				if (!ok && runStart >= 0) {
@@ -580,9 +641,10 @@ public final class GroundNavMap {
 
 	/**
 	 * Dijkstra inside one chunk from a local cell over its passable cells with the directed edge cost (reversed when {@code reverse}:
-	 * costs of moving toward the source, for goal distances); results in {@link #dj} (+inf unreachable).
+	 * costs of moving toward the source, for goal distances); results in {@link #dj} (+inf unreachable). {@code tick} < 0 ignores the
+	 * penalties (for the cached intra rows), a real tick charges them (for a search's start and goal chunk distances).
 	 */
-	void dijkstra(GroundNavChunk c, int from, boolean reverse) {
+	void dijkstra(GroundNavChunk c, int from, boolean reverse, long tick) {
 		java.util.Arrays.fill(dj, Double.POSITIVE_INFINITY);
 		java.util.Arrays.fill(djClosed, false);
 		djHeap.clear();
@@ -590,7 +652,6 @@ public final class GroundNavMap {
 		if ((c.clear8[from] & 0xff) < need) return;
 		dj[from] = 0.0;
 		djHeap.push(from, 0.0, 0.0);
-		long tick = -1L;
 		while (!djHeap.isEmpty()) {
 			int u = djHeap.peekNode();
 			double g = djHeap.peekG();
@@ -624,6 +685,7 @@ public final class GroundNavMap {
 		double dh = cb.h[ib] - ca.h[ia];
 		double cost = rules.edgeCost(len, dx, dz, cb.gradX[ib] / 64.0, cb.gradZ[ib] / 64.0, cb.cls[ib], (cb.clear8[ib] & 0xff) / 8.0, dh);
 		if (cost == Double.POSITIVE_INFINITY) return cost;
+		if ((cb.flags[ib] & 1) != 0) cost *= rules.roadEdgeCost;
 		// tick < 0 = no penalties (the cached intra-chunk graph must not bake temporary penalties in)
 		if (tick >= 0 && cb.penaltyUntil >= tick && penaltyCount > 0) cost += len * penaltyAt((cb.cx << 4) + (ib & 15) + 0.5, (cb.cz << 4) + (ib >> 4) + 0.5, tick);
 		return cost;
@@ -664,6 +726,46 @@ public final class GroundNavMap {
 		return c.clear8[GroundNavChunk.index(bx & 15, bz & 15)] & 0xff;
 	}
 
+	/**
+	 * Clearance (eighths of a cell) bilinearly interpolated between the four nearest cell centres, so a hull corner's distance from a blocked
+	 * cell is known below cell resolution; an unbuilt chunk counts as 0 (blocked).
+	 */
+	public double clearInterp(double x, double z) {
+		double fx = x - 0.5, fz = z - 0.5;
+		int bx = GroundNavMath.floor(fx), bz = GroundNavMath.floor(fz);
+		double tx = fx - bx, tz = fz - bz;
+		double c00 = clearCell(bx, bz), c10 = clearCell(bx + 1, bz), c01 = clearCell(bx, bz + 1), c11 = clearCell(bx + 1, bz + 1);
+		return (c00 * (1.0 - tx) + c10 * tx) * (1.0 - tz) + (c01 * (1.0 - tx) + c11 * tx) * tz;
+	}
+
+	private double clearCell(int bx, int bz) {
+		GroundNavChunk c = peek(bx >> 4, bz >> 4);
+		if (c == null || !c.derivedDone) return 0.0;
+		return c.clear8[GroundNavChunk.index(bx & 15, bz & 15)] & 0xff;
+	}
+
+	/**
+	 * Clearance of a hull corner (eighths, same convention as {@link #clearInterp}: half a cell plus the distance to the blocked face):
+	 * the exact distance from the point to the nearest blocked cell's square among the 3 x 3 cells around it (an unbuilt cell counts as
+	 * blocked), falling back to the interpolated field when none of them is blocked. The bilinear field alone overstates the room at a
+	 * convex corner (a lone tree) by up to half a cell.
+	 */
+	public double cornerClear(double x, double z) {
+		int bx = GroundNavMath.floor(x), bz = GroundNavMath.floor(z);
+		double best = Double.POSITIVE_INFINITY;
+		for (int dz = -1; dz <= 1; dz++) {
+			for (int dx = -1; dx <= 1; dx++) {
+				int cx = bx + dx, cz = bz + dz;
+				if (clearCell(cx, cz) > 0.0) continue;
+				double ex = Math.max(0.0, Math.max(cx - x, x - (cx + 1))), ez = Math.max(0.0, Math.max(cz - z, z - (cz + 1)));
+				double d = ex * ex + ez * ez;
+				if (d < best) best = d;
+			}
+		}
+		if (best == Double.POSITIVE_INFINITY) return clearInterp(x, z);
+		return (0.5 + Math.sqrt(best)) * 8.0;
+	}
+
 	/** Clearance in metres (chamfer distance to the nearest blocked cell centre), -1 when unknown. */
 	public double clearAt(double x, double z) {
 		int e = clear8At(x, z);
@@ -676,6 +778,14 @@ public final class GroundNavMap {
 		GroundNavChunk c = peek(bx >> 4, bz >> 4);
 		if (c == null || !c.rawDone) return Double.NaN;
 		return c.h[GroundNavChunk.index(bx & 15, bz & 15)];
+	}
+
+	/** True when the cell at world (x, z) is a road cell on the road's edge (derived flag). */
+	public boolean roadEdgeAt(double x, double z) {
+		int bx = GroundNavMath.floor(x), bz = GroundNavMath.floor(z);
+		GroundNavChunk c = peek(bx >> 4, bz >> 4);
+		if (c == null || !c.derivedDone) return false;
+		return (c.flags[GroundNavChunk.index(bx & 15, bz & 15)] & 1) != 0;
 	}
 
 	/** Cell class at world (x, z) as sampled, {@link GroundCell#UNKNOWN} when not sampled. */
@@ -720,25 +830,73 @@ public final class GroundNavMap {
 	}
 
 	/**
-	 * Straight line check from a to b for the hull centre: every sample half a cell apart has clearance {@code need8} and allows the
-	 * direction, and consecutive samples never step more than the step limit. False when any chunk on the way is not built.
+	 * Straight line check from a to b for the hull centre: every cell the segment passes through (supercover walk, so a corner clip of a
+	 * bad cell counts) has clearance {@code need8} and allows the direction, and consecutive cells never step more than the step limit.
+	 * False when any chunk on the way is not built.
 	 */
 	public boolean lineClear(double ax, double az, double bx, double bz, int need8) {
 		double dx = bx - ax, dz = bz - az, len = GroundNavMath.hypot(dx, dz);
 		if (len < 1.0e-9) return drivable(ax, az, 0.0, 1.0, need8);
 		double ux = dx / len, uz = dz / len;
-		int n = (int) Math.ceil(len / 0.5);
+		int x = GroundNavMath.floor(ax), z = GroundNavMath.floor(az);
+		int xe = GroundNavMath.floor(bx), ze = GroundNavMath.floor(bz);
+		int stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+		double tMaxX = dx == 0.0 ? Double.POSITIVE_INFINITY : ((dx > 0 ? x + 1 - ax : ax - x) / Math.abs(dx));
+		double tMaxZ = dz == 0.0 ? Double.POSITIVE_INFINITY : ((dz > 0 ? z + 1 - az : az - z) / Math.abs(dz));
+		double tDeltaX = dx == 0.0 ? Double.POSITIVE_INFINITY : 1.0 / Math.abs(dx), tDeltaZ = dz == 0.0 ? Double.POSITIVE_INFINITY : 1.0 / Math.abs(dz);
 		double prevH = Double.NaN;
-		for (int i = 0; i <= n; i++) {
-			double t = (double) i / n;
-			double x = ax + dx * t, z = az + dz * t;
-			if (!drivable(x, z, ux, uz, need8)) return false;
-			double h = heightAt(x, z);
+		for (int guard = 0; guard < 4096; guard++) {
+			if (!drivable(x + 0.5, z + 0.5, ux, uz, need8)) return false;
+			double h = heightAt(x + 0.5, z + 0.5);
 			if (!Double.isNaN(prevH) && Math.abs(h - prevH) > rules.maxStep + 0.05) return false;
 			prevH = h;
+			if (x == xe && z == ze) return true;
+			if (tMaxX < tMaxZ) {
+				x += stepX;
+				tMaxX += tDeltaX;
+			} else {
+				z += stepZ;
+				tMaxZ += tDeltaZ;
+			}
+			if (tMaxX > 1.0 + 1.0e-9 && tMaxZ > 1.0 + 1.0e-9 && (x != xe || z != ze)) return true;
 		}
-		return true;
+		return false;
 	}
+
+	/**
+	 * Slope-direction check of every cell the segment a-b passes through (supercover walk) for travel direction (dirX, dirZ); each
+	 * cell's cross / along components are reported through the max fields so the caller can apply its escape relaxation.
+	 */
+	public boolean slopeAlong(double ax, double az, double bx, double bz, double dirX, double dirZ) {
+		double dx = bx - ax, dz = bz - az;
+		int x = GroundNavMath.floor(ax), z = GroundNavMath.floor(az);
+		int xe = GroundNavMath.floor(bx), ze = GroundNavMath.floor(bz);
+		int stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+		double tMaxX = dx == 0.0 ? Double.POSITIVE_INFINITY : ((dx > 0 ? x + 1 - ax : ax - x) / Math.abs(dx));
+		double tMaxZ = dz == 0.0 ? Double.POSITIVE_INFINITY : ((dz > 0 ? z + 1 - az : az - z) / Math.abs(dz));
+		double tDeltaX = dx == 0.0 ? Double.POSITIVE_INFINITY : 1.0 / Math.abs(dx), tDeltaZ = dz == 0.0 ? Double.POSITIVE_INFINITY : 1.0 / Math.abs(dz);
+		slopeMaxCross = 0.0;
+		slopeMaxAlong = 0.0;
+		for (int guard = 0; guard < 256; guard++) {
+			double gx = gradXAt(x + 0.5, z + 0.5), gz = gradZAt(x + 0.5, z + 0.5);
+			double cr = GroundNavRules.cross(dirX, dirZ, gx, gz), al = Math.abs(GroundNavRules.along(dirX, dirZ, gx, gz));
+			if (cr > slopeMaxCross) slopeMaxCross = cr;
+			if (al > slopeMaxAlong) slopeMaxAlong = al;
+			if (x == xe && z == ze) break;
+			if (tMaxX < tMaxZ) {
+				x += stepX;
+				tMaxX += tDeltaX;
+			} else {
+				z += stepZ;
+				tMaxZ += tDeltaZ;
+			}
+			if (tMaxX > 1.0 + 1.0e-9 && tMaxZ > 1.0 + 1.0e-9 && (x != xe || z != ze)) break;
+		}
+		return slopeMaxCross <= rules.sideLimit() && slopeMaxAlong <= rules.climbLimit();
+	}
+
+	/** Outputs of the last {@link #slopeAlong}. */
+	public double slopeMaxCross, slopeMaxAlong;
 
 	/** Minimum clearance (m) along a-b, -1 when any sample is in an unbuilt chunk. */
 	public double minClearAlong(double ax, double az, double bx, double bz) {
@@ -777,6 +935,39 @@ public final class GroundNavMap {
 
 	/** Adds a stuck penalty disc: {@code costPerMeter} at the centre, 0 at the rim, until {@code untilTick}. */
 	public void penalize(double x, double z, double radius, double costPerMeter, long untilTick) {
+		int slot = newSlot();
+		penX[slot] = x;
+		penZ[slot] = z;
+		penR[slot] = radius;
+		penAx[slot] = 0.0;
+		penAz[slot] = 0.0;
+		penCost[slot] = costPerMeter;
+		penUntil[slot] = untilTick;
+		markPenaltyBox(x - radius, z - radius, x + radius, z + radius, untilTick);
+	}
+
+	/**
+	 * Adds a stuck penalty wall: a segment through (x, z) perpendicular to {@code heading}, {@code halfLength} each way,
+	 * {@code wallHalfThickness} thick, costing {@code costPerMeter} inside, until {@code untilTick}. Repeated stuck events at the same
+	 * obstacle grow the wall, so a hidden line obstacle (a trench the map does not show) is eventually skirted rather than probed again a
+	 * few metres further along.
+	 */
+	public void penalizeWall(double x, double z, double heading, double halfLength, double costPerMeter, long untilTick) {
+		int slot = newSlot();
+		penX[slot] = x;
+		penZ[slot] = z;
+		penR[slot] = -halfLength;
+		// right-hand unit vector of the heading spans the wall
+		penAx[slot] = -Math.cos(heading) * halfLength;
+		penAz[slot] = Math.sin(heading) * halfLength;
+		penCost[slot] = costPerMeter;
+		penUntil[slot] = untilTick;
+		penThick[slot] = Math.min(wallMaxHalfThickness, wallHalfThickness + wallThicknessPerLength * halfLength);
+		double ex = Math.abs(penAx[slot]) + penThick[slot], ez = Math.abs(penAz[slot]) + penThick[slot];
+		markPenaltyBox(x - ex, z - ez, x + ex, z + ez, untilTick);
+	}
+
+	private int newSlot() {
 		int slot = -1;
 		long oldest = Long.MAX_VALUE;
 		for (int i = 0; i < penaltyCount; i++) {
@@ -786,13 +977,12 @@ public final class GroundNavMap {
 			}
 		}
 		if (penaltyCount < MAX_PENALTIES) slot = penaltyCount++;
-		penX[slot] = x;
-		penZ[slot] = z;
-		penR[slot] = radius;
-		penCost[slot] = costPerMeter;
-		penUntil[slot] = untilTick;
-		int cx0 = GroundNavMath.floor(x - radius) >> 4, cx1 = GroundNavMath.floor(x + radius) >> 4;
-		int cz0 = GroundNavMath.floor(z - radius) >> 4, cz1 = GroundNavMath.floor(z + radius) >> 4;
+		return slot;
+	}
+
+	private void markPenaltyBox(double x0, double z0, double x1, double z1, long untilTick) {
+		int cx0 = GroundNavMath.floor(x0) >> 4, cx1 = GroundNavMath.floor(x1) >> 4;
+		int cz0 = GroundNavMath.floor(z0) >> 4, cz1 = GroundNavMath.floor(z1) >> 4;
 		for (int cz = cz0; cz <= cz1; cz++) {
 			for (int cx = cx0; cx <= cx1; cx++) {
 				GroundNavChunk c = chunk(cx, cz);
@@ -801,19 +991,47 @@ public final class GroundNavMap {
 		}
 	}
 
-	/** Sum of the active penalties at a point (cost per metre). */
+	/** Sum of the active penalties at a point (cost per metre): discs fall linearly to the rim, walls are flat inside their thickness. */
 	public double penaltyAt(double x, double z, long tick) {
 		double sum = 0.0;
 		for (int i = 0; i < penaltyCount; i++) {
 			if (penUntil[i] < tick) continue;
-			double d = GroundNavMath.hypot(x - penX[i], z - penZ[i]);
-			if (d < penR[i]) sum += penCost[i] * (1.0 - d / penR[i]);
+			if (penR[i] >= 0.0) {
+				double d = GroundNavMath.hypot(x - penX[i], z - penZ[i]);
+				if (d < penR[i]) sum += penCost[i] * (1.0 - d / penR[i]);
+			} else {
+				// distance from the point to the segment centre ± (ax, az)
+				double ax = penAx[i], az = penAz[i], l2 = ax * ax + az * az;
+				double px = x - penX[i], pz = z - penZ[i];
+				double t = l2 < 1.0e-9 ? 0.0 : GroundNavMath.clamp((px * ax + pz * az) / l2, -1.0, 1.0);
+				double d = GroundNavMath.hypot(px - ax * t, pz - az * t);
+				if (d < penThick[i]) sum += penCost[i];
+			}
 		}
 		return sum;
 	}
 
 	public int penaltyCount() {
 		return penaltyCount;
+	}
+
+	/**
+	 * Penalty cost of the straight line between two cells of a chunk (one sample per metre, the end included), for the abstract level
+	 * whose cached intra-chunk estimates know nothing about penalties: a wall lying inside a chunk must still push the abstract path, and
+	 * with it the fine corridor, around its ends. 0 when the chunk has no active penalty.
+	 */
+	double penaltyAlong(GroundNavChunk c, int a, int b, long tick) {
+		if (penaltyCount == 0 || c.penaltyUntil < tick) return 0.0;
+		double ax = (c.cx << 4) + (a & 15) + 0.5, az = (c.cz << 4) + (a >> 4) + 0.5;
+		double bx = (c.cx << 4) + (b & 15) + 0.5, bz = (c.cz << 4) + (b >> 4) + 0.5;
+		double len = GroundNavMath.hypot(bx - ax, bz - az);
+		int k = Math.max(1, (int) Math.ceil(len));
+		double step = len / k, sum = 0.0;
+		for (int s = 1; s <= k; s++) {
+			double t = (double) s / k;
+			sum += penaltyAt(ax + (bx - ax) * t, az + (bz - az) * t, tick);
+		}
+		return sum * step;
 	}
 
 	/** Drops penalties that expired (call occasionally; lookups skip them anyway). */
@@ -824,6 +1042,9 @@ public final class GroundNavMap {
 			penX[w] = penX[i];
 			penZ[w] = penZ[i];
 			penR[w] = penR[i];
+			penAx[w] = penAx[i];
+			penAz[w] = penAz[i];
+			penThick[w] = penThick[i];
 			penCost[w] = penCost[i];
 			penUntil[w] = penUntil[i];
 			w++;

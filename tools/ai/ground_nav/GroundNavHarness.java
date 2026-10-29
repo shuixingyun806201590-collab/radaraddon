@@ -29,6 +29,9 @@ public final class GroundNavHarness {
 	static String mutate = "";
 	static String replayDir = null;
 	static int frameEvery = 4;
+	/** {@code --trace=veh:seconds}: print that vehicle's pose, route head and every local candidate at that time (debug aid). */
+	static int traceVeh = -1;
+	static double traceTime = -1.0;
 
 	public static void main(String[] args) throws IOException {
 		String only = null;
@@ -37,6 +40,11 @@ public final class GroundNavHarness {
 			if (a.startsWith("--mutate=")) mutate = a.substring(9);
 			if (a.startsWith("--replay=")) replayDir = a.substring(9);
 			if (a.startsWith("--frame=")) frameEvery = Integer.parseInt(a.substring(8));
+			if (a.startsWith("--trace=")) {
+				String[] tv = a.substring(8).split(":");
+				traceVeh = Integer.parseInt(tv[0]);
+				traceTime = Double.parseDouble(tv[1]);
+			}
 		}
 		List<Scenario> all = ScenarioLib.all();
 		// JIT warm-up on the first scenario (not reported)
@@ -61,10 +69,21 @@ public final class GroundNavHarness {
 			rules.margin = 0.0;
 			rules.cornerClear8 = 0;
 			rules.refresh();
+			for (GroundNavPilot p : pilots) p.local.cornerMargin = 0.0;
+		} else if (mutate.equals("nocorner")) {
+			// no hull corner checks anywhere (planner end trimming, local samples, pivots): the hull centre keeps its clearance but the
+			// corners of a 7 m hull swing into trees and walls
+			rules.cornerClear8 = 0;
+			for (GroundNavPilot p : pilots) {
+				p.local.cornerMargin = -1.0;
+				p.local.cornerSkipClear8 = 0;
+			}
 		} else if (mutate.equals("noside")) {
 			rules.tanSide = 99.0;
+			rules.refresh();
 		} else if (mutate.equals("step3")) {
 			rules.maxStep = 3.0;
+			rules.refresh();
 		} else if (mutate.equals("unknownok")) {
 			rules.unknownBlocked = false;
 			rules.classCost[GroundCell.UNKNOWN] = 1.0;
@@ -204,11 +223,24 @@ public final class GroundNavHarness {
 					followerX[i] = tanks[i + 1].x;
 					followerZ[i] = tanks[i + 1].z;
 				}
-				platoon.update(tanks[0].x, tanks[0].z, tanks[0].h, tanks[0].v, followerX, followerZ);
+				platoon.update(tanks[0].x, tanks[0].z, tanks[0].h, tanks[0].v, followerX, followerZ, budget);
 				leaderCap = platoon.suggestedCap;
 			}
 			for (int i = 0; i < n; i++) {
+				boolean tracing = traceVeh == i && Math.abs(time - traceTime) < 0.026;
+				if (tracing) {
+					System.out.printf(java.util.Locale.ROOT, "TRACE %s v%d t=%.2f pos=(%.2f,%.2f) h=%.1f v=%.2f clear=%d look=(%.1f,%.1f) cap=%.2f progress=%.1f mode=%d slot=(%.1f,%.1f)%n", sc.name, i, time,
+							tanks[i].x, tanks[i].z, Math.toDegrees(tanks[i].h), tanks[i].v, map.clear8At(tanks[i].x, tanks[i].z), pilots[i].follower.lookX, pilots[i].follower.lookZ, pilots[i].follower.cap,
+							pilots[i].follower.progress, pilots[i].mode, pilots[i].slotX, pilots[i].slotZ);
+					GroundRoute r = pilots[i].route();
+					if (r != null) for (int k = 0; k < Math.min(8, r.n()); k++) System.out.printf(java.util.Locale.ROOT, "  route (%.2f,%.2f)%n", r.x[k], r.z[k]);
+					pilots[i].local.trace = true;
+				}
 				GroundDriveIntent in = pilots[i].tick(tanks[i].state, contacts[i], n - 1 + nm, budget);
+				if (tracing) {
+					pilots[i].local.trace = false;
+					System.out.println("  intent " + in.why + " mode=" + in.mode + " speed=" + in.speed + " curvature=" + in.curvature);
+				}
 				if (i == 0 && leaderCap >= 0 && in.mode == GroundDriveIntent.DRIVE && in.speed > leaderCap) in.speed = leaderCap;
 			}
 			long t1 = System.nanoTime();
@@ -261,7 +293,7 @@ public final class GroundNavHarness {
 				movingTicksAll++;
 				if (t.trueClass(tanks[0].x, tanks[0].z) == GroundCell.ROAD) roadTicks++;
 			}
-			if (rp != null && tick % frameEvery == 0) writeFrame(rp, time, tanks, pilots, n, sc, lastRoute);
+			if (rp != null && tick % frameEvery == 0) writeFrame(rp, time, tanks, pilots, n, sc, lastRoute, platoon);
 			// done?
 			boolean allDone = true;
 			for (int i = 0; i < n; i++) {
@@ -289,12 +321,15 @@ public final class GroundNavHarness {
 		}
 		// reference route for vehicle 0 (cost-optimal Dijkstra on the final map over the production rules)
 		double refLen = -1;
+		map.maxChunks = Integer.MAX_VALUE;
 		if (sc.maxRatio > 0 && report) {
 			double[] v = sc.vehicles.get(0);
 			refLen = reference(map, rules, budget, t, v[0], v[1], v[3], v[4]);
 		}
 		// aggregate
 		boolean arrived0 = pilots[0].arrived();
+		String firstSide = "";
+		for (SimTank k : tanks) if (!k.firstSide.isEmpty() && firstSide.isEmpty()) firstSide = k.firstSide;
 		int collisions = 0, stepStalls = 0, slopeStalls = 0, side = 0, deep = 0, unknown = 0, traps = 0;
 		double minClear = Double.POSITIVE_INFINITY, travelled0 = tanks[0].travelled, maxCross = 0, maxAlong = 0;
 		boolean allArrived = true;
@@ -334,6 +369,9 @@ public final class GroundNavHarness {
 		StringBuilder why = new StringBuilder();
 		boolean ok = true;
 		if (sc.expectArrive && !arrived0) { ok = false; why.append("not arrived(" + pilots[0].lastEvent + ");"); }
+		double[] g0 = sc.vehicles.get(0);
+		double goalDist = Math.hypot(tanks[0].x - g0[3], tanks[0].z - g0[4]);
+		if (sc.expectArrive && sc.expectStatus != GroundNavStatus.PARTIAL && !sc.name.equals("goal_in_wall") && goalDist > 6.0) { ok = false; why.append(String.format("goal dist=%.1f;", goalDist)); }
 		if (sc.expectArrive && platoon == null && !allArrived) { ok = false; why.append("not all arrived;"); }
 		if (!sc.expectArrive && arrived0) { ok = false; why.append("arrived unexpectedly;"); }
 		if (collisions > 0) { ok = false; why.append("collisions=" + collisions + ";"); }
@@ -355,7 +393,7 @@ public final class GroundNavHarness {
 		if (sc.expectStuckEvent && stuckEvents == 0) { ok = false; why.append("no stuck event;"); }
 		if (sc.expectReplan && replans == 0) { ok = false; why.append("no replan;"); }
 		if (sc.name.equals("unknown_goal") && (tanks[0].x < 120 || tanks[0].x > 148)) { ok = false; why.append(String.format("final x=%.1f;", tanks[0].x)); }
-		if (sc.name.equals("memory_cap") && evictionsRun == 0) { ok = false; why.append("no evictions;"); }
+		if (sc.name.equals("memory_cap") && chunksRun > sc.maxChunks + 64) { ok = false; why.append("chunks=" + chunksRun + " over cap " + sc.maxChunks + ";"); }
 		if (sc.name.equals("goal_in_wall") && Math.hypot(tanks[0].x - 185, tanks[0].z - 60) > 12) { ok = false; why.append("far from snapped goal;"); }
 		if (report) {
 			System.out.println(String.format(java.util.Locale.ROOT,
@@ -368,6 +406,7 @@ public final class GroundNavHarness {
 			System.out.println(String.format(java.util.Locale.ROOT, "BUILDS %s derived=%d (%.1f us each) graphs=%d (%.1f us each, %.1f entrances avg) rows=%d (%.1f us each)", sc.name, map.derivedBuilt,
 					map.derivedNanos / 1e3 / Math.max(1, map.derivedBuilt), map.graphsBuilt, map.graphNanos / 1e3 / Math.max(1, map.graphsBuilt), (double) map.graphEntrances / Math.max(1, map.graphsBuilt),
 					map.rowsBuilt, map.rowNanos / 1e3 / Math.max(1, map.rowsBuilt)));
+			if (!firstSide.isEmpty()) System.out.println("SIDE " + sc.name + " first " + firstSide);
 			System.out.println("GATE " + sc.name + " " + (ok ? "PASS" : "FAIL") + " " + why);
 		}
 		return ok;
@@ -412,6 +451,7 @@ public final class GroundNavHarness {
 				double hv = map.heightAt(vx + 0.5, vz + 0.5);
 				double cost = rules.edgeCost(len, DX[d] / len, DZ[d] / len, map.gradXAt(vx + 0.5, vz + 0.5), map.gradZAt(vx + 0.5, vz + 0.5), map.classAt(vx + 0.5, vz + 0.5), c8 / 8.0, hv - hu);
 				if (cost == Double.POSITIVE_INFINITY) continue;
+				if (map.roadEdgeAt(vx + 0.5, vz + 0.5)) cost *= rules.roadEdgeCost;
 				int v = (vz - oz) * W + (vx - ox);
 				double nd = dist[u] + cost;
 				if (nd < dist[v]) {
@@ -489,7 +529,7 @@ public final class GroundNavHarness {
 
 	static boolean firstFrame = true;
 
-	static void writeFrame(PrintWriter w, double time, SimTank[] tanks, GroundNavPilot[] pilots, int n, Scenario sc, GroundRoute[] lastRoute) {
+	static void writeFrame(PrintWriter w, double time, SimTank[] tanks, GroundNavPilot[] pilots, int n, Scenario sc, GroundRoute[] lastRoute, GroundPlatoon platoon) {
 		StringBuilder sb = new StringBuilder();
 		sb.append(firstFrame ? "" : ",").append("{\"t\":").append(String.format(java.util.Locale.ROOT, "%.2f", time)).append(",\"v\":[");
 		firstFrame = false;
@@ -519,7 +559,13 @@ public final class GroundNavHarness {
 			for (int p = 0; p < c; p += 2) sb.append(p > 0 ? "," : "").append(String.format(java.util.Locale.ROOT, "[%.1f,%.1f]", pilots[i].local.bestX[p], pilots[i].local.bestZ[p]));
 			sb.append("]");
 		}
-		sb.append("]}");
+		sb.append("]");
+		if (platoon != null) {
+			sb.append(String.format(java.util.Locale.ROOT, ",\"platoon\":{\"lambda\":%.2f,\"cap\":%.1f,\"slots\":[", platoon.lambda, platoon.suggestedCap));
+			for (int i = 0; i < platoon.followers.length; i++) sb.append(i > 0 ? "," : "").append(String.format(java.util.Locale.ROOT, "[%.1f,%.1f]", platoon.slotX[i], platoon.slotZ[i]));
+			sb.append("]}");
+		}
+		sb.append("}");
 		w.print(sb);
 	}
 

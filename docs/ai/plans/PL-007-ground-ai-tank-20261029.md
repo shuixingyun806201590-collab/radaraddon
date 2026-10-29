@@ -62,6 +62,11 @@
 - `GroundTerrain`（GV-2 拥有）：`height(x,z)`、`cellClass(x,z)`（可通行/水/树叶/硬障碍/未知）、`version(chunk)`；游戏实现只读已加载区块，测试实现是合成地形。
 - `GroundDriveIntent`（GV-2 → GV-1）：期望速度 m/s（可负）、期望航向或曲率、停车点；GV-1 负责执行与保护。
 - 方块 id：`ground_ai_core`（GV-1 注册）；GV-3 生成蓝图时引用它。
+- **GV-2 登记（10-29，Fable）**：
+  - `GroundModel` 签名按 GV-2 分支 `ai/ground/GroundModel.java` 的临时版写死（方法：`maxSpeed(gear)`/`maxSpeed()`/`maxReverse()`、`pivotRate(speed)`、`turnRadius(speed)`、`tanClimb()`/`tanSide()`；字段：`accel`、`brakeDecel`、`pivotRateStill`、`maxClimbSlopeDeg`、`maxStepBlocks`、`maxSideSlopeDeg`、`fordDepth`、`length/width/height`、**新增 `lateralAccel`**（转弯侧向加速度上限，`turnRadius = v²/lateralAccel`）。合并 feat/gv1-drive 时以 GV-1 文件为准，但请保留这些签名与单位（m、s、rad）。
+  - `GroundTerrain` 新增 `waterDepth(x,z)`（水面到水底的格数；`height` 为履带所压表面的 Y，水下取水底）；`cellClass` 取值 `GroundCell`：UNKNOWN/OPEN/ROAD/SOFT/WATER/TREE/SOLID/LAVA。
+  - `GroundDriveIntent` 定稿：`mode`（STOP/DRIVE/PIVOT）、`speed`（m/s，负 = 倒车）、`curvature`（1/m，正 = 航向增大；偏航率 = `curvature × max(|v|, 1 m/s)`）、`heading`（DRIVE 下 1 s 后期望航向，PIVOT 下目标航向）、`stopX/stopZ/stopDistance`、`urgent`、`why`。航向约定 `atan2(dx,dz)`。
+  - GV-1 要喂回 `GroundNavState`（x、z、y、heading、speed、yawRate、`driverStuck`）；`driverStuck` = 指令速度 ≥ 0.5 而实际 < 0.1 持续 3 s。
 
 ## 7 拍板（用户 10-29）
 蓝图程序生成｜真实 CBC 穿甲弹｜真实转动炮塔｜只接战役敌人。其余按本卡推荐执行。

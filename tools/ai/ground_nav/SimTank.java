@@ -24,6 +24,8 @@ final class SimTank {
 	double x, z, y, h, v, omega;
 	int collisions, stepStalls, slopeStalls, sideViolations, deepWater, unknownEntries, trapStalls;
 	double maxCross, maxAlong;
+	String firstSide = "";
+	String why = "";
 	double minClearance = Double.POSITIVE_INFINITY, travelled;
 	int stuckCounter;
 	long collisionTicks, movingTicks;
@@ -46,6 +48,7 @@ final class SimTank {
 
 	/** One AI tick (3 physics substeps) under the intent. */
 	void tick(GroundDriveIntent intent) {
+		why = intent.why;
 		for (int s = 0; s < 3; s++) substep(intent);
 		fill();
 		// driver stuck verdict
@@ -127,13 +130,16 @@ final class SimTank {
 		// slope rules at the new pose (measured, not enforced except the climb stall)
 		double gx2 = terrain.gradient(x, z, true), gz2 = terrain.gradient(x, z, false);
 		double a2 = gx2 * dirX + gz2 * dirZ, c2 = Math.abs(gx2 * dirZ - gz2 * dirX);
-		if (moved && a2 > rules.tanClimb * 1.001) {
+		if (moved && a2 > model.tanClimb() * 1.001) {
 			slopeStalls++;
 			v = 0.0;
 		}
 		if (moved && c2 > maxCross) maxCross = c2;
 		if (moved && a2 > maxAlong) maxAlong = a2;
-		if (moved && c2 > rules.tanSide + 0.02) sideViolations++;
+		if (moved && c2 > model.tanSide() + 0.02) {
+			if (sideViolations == 0) firstSide = String.format(java.util.Locale.ROOT, "(%.1f,%.1f)h=%.0f v=%.1f cross=%.3f why=%s", x, z, Math.toDegrees(h), v, c2, why);
+			sideViolations++;
+		}
 		if (terrain.hardDist != null) {
 			double c = cornerClearance(x, z, h);
 			if (c < minClearance) minClearance = c;

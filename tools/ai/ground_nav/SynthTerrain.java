@@ -142,7 +142,19 @@ final class SynthTerrain implements GroundTerrain {
 	double clearance(double x, double z) {
 		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
 		if (!inside(bx, bz)) return 0;
-		return Math.max(0, hardDist[idx(bx, bz)] / 3.0 - 0.5);
+		if (hardDist[idx(bx, bz)] > 6) return Math.max(0, hardDist[idx(bx, bz)] / 3.0 - 0.5);
+		// within two cells of a hard column: the exact distance from the point to the nearest hard column's square
+		double best = Double.POSITIVE_INFINITY;
+		for (int dz = -2; dz <= 2; dz++) {
+			for (int dx = -2; dx <= 2; dx++) {
+				int cx = bx + dx, cz = bz + dz;
+				if (!inside(cx, cz) || !hard(cx, cz)) continue;
+				double ex = Math.max(0.0, Math.max(cx - x, x - (cx + 1))), ez = Math.max(0.0, Math.max(cz - z, z - (cz + 1)));
+				double d = Math.sqrt(ex * ex + ez * ez);
+				if (d < best) best = d;
+			}
+		}
+		return best == Double.POSITIVE_INFINITY ? Math.max(0, hardDist[idx(bx, bz)] / 3.0 - 0.5) : best;
 	}
 
 	void computeHardDist() {

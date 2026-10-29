@@ -11,7 +11,7 @@ package com.yourname.radaraddon.ai.ground.nav;
  */
 public final class GroundRouteFollower {
 	public final GroundNavRules rules;
-	public double arriveRadius = 2.0, lookAheadSeconds = 1.2, lookAheadMin = 4.0, offRouteReplan = 6.0, blockedAhead = 40.0;
+	public double arriveRadius = 2.5, lookAheadSeconds = 1.2, lookAheadMin = 4.0, offRouteReplan = 6.0, blockedAhead = 40.0;
 	public double stuckSeconds = 8.0, progressStep = 1.0;
 	public GroundRoute route;
 	public int seg;
@@ -57,7 +57,8 @@ public final class GroundRouteFollower {
 		progress = proj.s;
 		double remaining = route.length() - progress;
 		double toGoal = GroundNavMath.hypot(route.goalX - own.x, route.goalZ - own.z);
-		if (remaining <= arriveRadius || toGoal <= arriveRadius) arrived = true;
+		// arrived = really at the end (a projection near the end with the hull 5 m beside the route is not)
+		if (toGoal <= arriveRadius || (remaining <= arriveRadius && proj.distance <= arriveRadius)) arrived = true;
 		double v = Math.abs(own.speed);
 		double look = Math.max(lookAheadMin, lookAheadSeconds * v);
 		if (look > remaining) look = remaining;
@@ -109,6 +110,12 @@ public final class GroundRouteFollower {
 			lastAdvanceTick = tick;
 			lastProgress = progress;
 		}
+	}
+
+	/** Restarts the no-progress timer (the pilot calls it while the vehicle is yielding to traffic: waiting is not being stuck). */
+	public void touchProgress(long tick) {
+		lastAdvanceTick = tick;
+		lastProgress = progress;
 	}
 
 	/** Arc length of the projection of (px, pz) near the current segment (for scoring local candidates), -1 without a route. */

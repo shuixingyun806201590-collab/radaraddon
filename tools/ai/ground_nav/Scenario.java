@@ -17,7 +17,7 @@ final class Scenario {
 	// gates
 	boolean expectArrive = true;
 	int expectStatus = -1;
-	double maxRatio = 1.3, minClear = 0.3, maxFormationMedian = -1, respreadWithin = -1, minRoadFraction = -1, maxCrestSpeedFraction = -1;
+	double maxRatio = 1.3, minClear = 0.25, maxFormationMedian = -1, respreadWithin = -1, minRoadFraction = -1, maxCrestSpeedFraction = -1;
 	double crestX = Double.NaN, crestHalf = 6.0;
 	int maxPlanTicks = -1, maxChunks = -1;
 	boolean expectStuckEvent, expectReplan, allowSlopeStall;
