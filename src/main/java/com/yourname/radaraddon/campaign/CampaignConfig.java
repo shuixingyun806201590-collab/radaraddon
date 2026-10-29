@@ -57,7 +57,9 @@ public final class CampaignConfig {
         // pm_flare 实体战役飞机热焰弹在玩家红外导引头里的视在热倍率（旧 1）；pm_evade 虚拟飞机躲玩家导弹的机动加速度倍率（默认=旧 1）。
         Map.entry("pm_feel",1d),Map.entry("pm_fuze",PlayerAirFeel.FUZE),Map.entry("pm_decoy",PlayerAirFeel.DECOY),Map.entry("pm_flare",PlayerAirFeel.FLARE),Map.entry("pm_evade",PlayerAirFeel.EVADE),
         // pm_chaff 实体战役飞机的箔条骗走玩家雷达空空弹的概率倍率，且每枚诱饵只掷一次（旧：每 tick 重掷，4 枚约 38%/tick，几乎必被骗）。
-        Map.entry("pm_chaff",PlayerAirFeel.CHAFF));
+        Map.entry("pm_chaff",PlayerAirFeel.CHAFF),
+        // 控制区路网（RD-1，用户 10-29）：roads=1 规划并施工节点间道路/桥；road_blocks_tick = 施工每 tick 最多放置/清除的方块数（只在已加载区块）。
+        Map.entry("roads",1d),Map.entry("road_blocks_tick",160d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -86,11 +88,12 @@ public final class CampaignConfig {
         if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;
         if(key.equals("pm_fuze"))return value>=1&&value<=16;
         if(key.equals("pm_evade"))return value>=.1&&value<=2;
-        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell")||key.equals("pm_feel");
+        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell|roads")||key.equals("pm_feel");
         if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers")||key.equals("shell_limit")||key.equals("shell_period"))&&value!=Math.floor(value))return false;
         if(key.equals("pm_feel")&&value>1)return false;
         if(key.equals("shell")&&value>1||key.equals("shell_limit")&&value>24||key.equals("shell_period")&&value>20)return false;
+        if(key.equals("roads")&&value>1||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
         if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }
