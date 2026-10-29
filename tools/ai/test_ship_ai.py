@@ -309,6 +309,8 @@ def wiring_checks():
     check('putLong("CampaignSource", source)' in w and 'putLong("target_ship", target)' in w and 'putLong("radaraddon_host_ship", sid)' in w,
           "ShipWeapons: shells carry CampaignSource, missiles target_ship + the launching hull")
     check("FireControlSolver.solveCbc(" in w and "friendlyInLine(" in w and "createbigcannons\", \"he_shell\"" in w, "ShipWeapons: CBC HE on a ballistic solution, held for friendlies in line")
+    # 10-29: solveCbc leads with targetVel * tof (seconds) -> target velocity stays m/s; only the gun velocity is per tick
+    check("t.pos, t.vel, lo.gunSpeed" in w and "t.vel.scale(" not in w, "ShipWeapons: target velocity passed in m/s (lead not 20x short)")
     pilot = read("ai/ship/ShipPilot.java")
     check("ShipPlanner.plan(pic, mem, loadout)" in pilot and "nav.drive(cmd, state, contacts, map, ShipNav.BUDGET, slot, cap)" in pilot
           and "ShipHelm.drive(l, ship, sid, frontLocal, thrust, pivot, loadout)" in pilot and "leadFleet(map)" in pilot,
