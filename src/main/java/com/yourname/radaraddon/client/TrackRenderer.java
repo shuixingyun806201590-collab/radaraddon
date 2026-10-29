@@ -83,6 +83,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		boolean roadDead = !(be.roadHp() > 0), endDead = p.type != TrackPose.MID && !(be.endHp() > 0);
 		roadShade = shade(be.roadHp());
 		endShade = shade(be.endHp());
+		// TR-5 打坏的负重轮不进环带（物理那格不接地），轮子搭在下段履带上（排尾格算的高；还没算到就照本格减震）
+		if (roadDead && p.road && Double.isFinite(be.lostRestPx())) bone(model, "road", be.lostRestPx() - TrackPose.HUB_Y, 0.0, p.roadRotX, false);
 		tilt(model, "road", roadDead);
 		tilt(model, "idler", endDead);
 		tilt(model, "sprocket", endDead);
@@ -128,9 +130,12 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		if (cellBelt.length < n) cellBelt = new double[n];
 		int dyF = 0, dzF = 0, breakCell = -1;
 		boolean skirtF = false, off = false, idlerDead = false;
+		boolean[] lost = new boolean[n];
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
 			us[i] = c == null ? 0.0 : TrackPose.lift(kind, c.renderCompression(partial), c.renderHydro(partial));
+			// TR-5 负重轮打坏的格不进环带（与物理 TRACK_LOST 同：那格不接地）
+			lost[i] = n > 1 && c != null && !(c.roadHp() > 0);
 			cellLight[i] = c == null || c.getLevel() == null ? ownLight : LevelRenderer.getLightColor(c.getLevel(), c.getBlockPos());
 			cellBelt[i] = c == null ? TrackDamage.FULL : c.beltHp();
 			if (c != null && c.beltOff()) off = true;
@@ -145,12 +150,20 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		// TR-4 履带甩掉了：轮上不画（地上那条是 ThrownTrackEntity）
 		if (off) {
 			be.setBreakLink(-1);
+			for (int i = 0; i < n; i++) {
+				TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
+				if (c != null) c.setLostRestPx(Double.NaN);
+			}
 			return 0;
 		}
 		int dyR = be.endDy(), dzR = be.endDz();
 		// TR-3 端轮随本格减震上下（与本格 preRender 的 TrackPose 同一个 endLift），环带与轮子画在同一处
 		TrackLoop loop = TrackLoop.of(kind, us, dyF, dzF, dyR, dzR, TrackPose.endLift(kind, dyF, us[0], skirtF),
-				TrackPose.endLift(kind, dyR, us[n - 1], skirt(be.getBlockState())));
+				TrackPose.endLift(kind, dyR, us[n - 1], skirt(be.getBlockState())), lost);
+		for (int i = 0; i < n; i++) {
+			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
+			if (c != null) c.setLostRestPx(lost[i] ? loop.rest(-16.0 * (n - 1 - i), TrackPose.contactR(kind)) : Double.NaN);
+		}
 		int count = TrackLoop.linkCount(kind, n, dyF, dzF, dyR, dzR);
 		if (linkY.length < count) {
 			linkY = new double[count];

@@ -144,7 +144,8 @@ public final class WheelVehicleSolver {
 				// 甲板船：条带在其船坞坐标 → 挂点/支柱转到甲板本地求接地，再把接地点与法线转回世界
 				WheelContact cl = s.ground().contact(dk.toShip(root), dk.dirToShip(strut).normalize(WheelVec.UP.mul(-1)),
 						dk.dirToShip(bodyFwd), travelEff[i], s.radius());
-				c = cl.hit() ? new WheelContact(true, cl.hubDistance(), dk.dirToWorld(cl.normal()).normalize(up), dk.toWorld(cl.point()))
+				c = cl.hit() ? new WheelContact(true, cl.hubDistance(), dk.dirToWorld(cl.normal()).normalize(up), dk.toWorld(cl.point()), cl.cap(), cl.capGap(),
+						dk.toWorld(cl.capPoint()), dk.dirToWorld(cl.capNormal()).normalize(up))
 						: cl;
 			}
 			if (!c.hit()) continue;
@@ -185,7 +186,8 @@ public final class WheelVehicleSolver {
 			c = Math.min(c, WheelTuning.DAMP_DT_CAP * mEff / dt);
 			double v = WheelTuning.clamp(xdot[i], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
 			double f = kk * x[i] + c * v;
-			double bumpAt = WheelTuning.BUMP_START * travelEff[i];
+			// TR-5 履带外形有压缩上限（挡泥板 / 端轮限位）时限位块按上限起算（重型负重轮 0.286 m，不是 travel 0.4 m）；压到底以后的硬顶见下面硬接触
+			double bumpAt = WheelTuning.BUMP_START * Math.min(travelEff[i], contact[i].cap());
 			if (x[i] > bumpAt) {
 				double gain = Math.min(WheelTuning.BUMP_GAIN, Math.max(0.0, WheelTuning.BUMP_DT_CAP * kMax / kk - 1.0));
 				f += gain * kk * (x[i] - bumpAt);
@@ -197,12 +199,34 @@ public final class WheelVehicleSolver {
 			// 支柱斜着（收放途中）时只有轴向分量顶得住
 			spring[i] = WheelTuning.clamp(f, 0.0, cap) * Math.max(0.0, strutCos[i]);
 		}
+		// TR-5 硬接触：履带外形压到底（端轮 / 负重轮停在挡泥板限位处）那一处按它自己的速度预测这一步结束时的间隙，会压进地面就在那一处
+		// 沿那里的法线加正好刹住的力（顺带每步推出已压进深度的 HARD_BETA），不经弹簧。原来顶死时报 travel + radius、力封在 10 倍静载，
+		// 重型诱导轮 / 主动轮（挡泥板下没地方，静载往上就不动）栽头、落地、顶墙时穿进 15–20 cm
+		double[] hard = new double[n];
+		for (int i = 0; i < n; i++) {
+			if (!on[i] || !(contact[i].capGap() < Double.POSITIVE_INFINITY)) continue;
+			WheelVec cn = contact[i].capNormal(), cp = contact[i].capPoint();
+			double g = contact[i].capGap();
+			double vn = -b.pointVelocity(cp).sub(groundVel[i]).dot(cn);
+			double need = (g < 0 ? (1.0 - WheelTuning.HARD_BETA) * g : 0.0) - (g - vn * dt);
+			if (!(need > 0)) continue;
+			WheelVec ha = b.armShip(cp, cn);
+			double invM = 1.0 / mass + ha.dot(b.applyInvInertia(ha));
+			// 力上限按面分：能爬的面（法线离竖直 ≤ 60°，同 TRACK_CLIMB_NORMAL_UP）封 HARD_CAP_STATIC 倍静载（诱导轮撞坎、落地的峰值加速度），
+			// 墙面（法线离竖直 ≥ 75°）放到 HARD_WALL_STATIC 倍（顶得住履带推车往墙里钻），中间线性过渡
+			double wallness = WheelTuning.clamp((WheelTuning.TRACK_CLIMB_NORMAL_UP - Math.abs(cn.dot(up))) / 0.24, 0.0, 1.0);
+			double capK = WheelTuning.HARD_CAP_STATIC + (WheelTuning.HARD_WALL_STATIC - WheelTuning.HARD_CAP_STATIC) * wallness;
+			hard[i] = Math.min(WheelTuning.HARD_RELAX * need / (dt * dt * invM), capK * staticLoads[i]);
+		}
 		double vertical = 0;
-		for (int i = 0; i < n; i++) if (on[i]) vertical += spring[i] * contact[i].normal().dot(up);
+		for (int i = 0; i < n; i++) if (on[i]) vertical += spring[i] * contact[i].normal().dot(up) + hard[i] * contact[i].capNormal().dot(up);
 		double vCap = WheelTuning.TOTAL_VERTICAL_CAP_G * mass * WheelTuning.G;
 		if (vertical > vCap) {
 			double scale = vCap / vertical;
-			for (int i = 0; i < n; i++) spring[i] *= scale;
+			for (int i = 0; i < n; i++) {
+				spring[i] *= scale;
+				hard[i] *= scale;
+			}
 		}
 
 		// ---- 刹车 / 驱动意图 ----
@@ -319,6 +343,12 @@ public final class WheelVehicleSolver {
 			torque = torque.add(r.cross(fn)).add(lifted.cross(ft));
 			wheelForce[i] = fn.add(ft);
 			wheelPoint[i] = c.point();
+			if (hard[i] > 0) {
+				WheelVec fh = c.capNormal().mul(hard[i]);
+				force = force.add(fh);
+				torque = torque.add(c.capPoint().sub(b.com()).cross(fh));
+				wheelForce[i] = wheelForce[i].add(fh);
+			}
 		}
 		if (!force.finite() || !torque.finite()) return WheelStepResult.empty(n);
 		return new WheelStepResult(force, torque, x, spring, steer, roll, contacts, saturated, demand, deliver,

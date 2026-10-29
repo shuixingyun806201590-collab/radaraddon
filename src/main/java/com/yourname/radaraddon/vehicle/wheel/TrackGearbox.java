@@ -10,7 +10,7 @@ package com.yourname.radaraddon.vehicle.wheel;
  *   <li>升档：e ≥ {@link #UP_E}、驾驶员要的速度还高于本档上限、在加速、高一档的力顶得住现在的阻力，本档呆满 {@link #MIN_IN_GEAR} s；
  *       顶到调速器（e ≥ 0.99）呆满 {@link #MIN_AT_GOVERNOR} s 就升；</li>
  *   <li>降档：e &lt; {@link #DOWN_E}（上坡掉速）或吃满力还在掉速 → 降到 e 回到 ≤ 0.85 的最高档；吃着力降的档至少保持
- *       {@link #HOLD_SECONDS} s（不按顶到调速器升、加速升要 ≥ {@link #HOLD_ACCEL}）：过台阶 / 坑时前后两头各顶一下不来回跳；</li>
+ *       {@link #HOLD_SECONDS} s（期间不升，顶到调速器就按调速器跑）：过台阶 / 坑时前后两头各顶一下不来回跳；</li>
  *   <li>发动机有响应：要动力时功率按 {@link #SPOOL_UP} s 时间常数从 {@link #SPOOL_MIN} 升到全功率（起步不会一下 1 g）；</li>
  *   <li>动力换档 {@link #SHIFT_SECONDS} s 里力掉到 {@link #SHIFT_FORCE}（行星动力换档，不全断），车身前后一晃；停车 / 换向回 1 档 / 倒 1 档；
  *       吃满力还在掉速（坡上）提前降档。</li>
@@ -42,8 +42,8 @@ public final class TrackGearbox {
 	public static final double UP_MARGIN = 1.1, RESIST_SECONDS = 0.3;
 	/** 升档要求的加速度 m/s²（坡上匀速不升，免得升了又掉速降回来来回跳）。 */
 	public static final double UP_ACCEL = 0.15;
-	/** 吃着力降档后保持低档 s；保持期间要升档得加速到这么多 m/s²（不按顶到调速器升）。 */
-	public static final double HOLD_SECONDS = 2.0, HOLD_ACCEL = 0.3;
+	/** 吃着力降档后保持低档 s（期间不升档）。 */
+	public static final double HOLD_SECONDS = 2.0;
 	/** 低于这个车速 m/s 算停住（直接挂 1 档 / 倒 1 档）。 */
 	public static final double STOP_SPEED = 0.4;
 	/** HUD 显示的额定转速 rpm（转速比 1）。 */
@@ -162,9 +162,10 @@ public final class TrackGearbox {
 		}
 		// 升档：快到本档上限、驾驶员还要更快、在加速或已顶到调速器，而且高一档的力还顶得住现在的阻力（坡上顶着调速器也不升，
 		// 免得升了又掉速降回来来回跳）
-		boolean governed = e >= 0.99 && inGear >= MIN_AT_GOVERNOR && holdLow <= 0;
-		double upAccel = holdLow > 0 ? HOLD_ACCEL : UP_ACCEL;
-		if (a < max && e >= UP_E && Math.abs(want) > top * 0.97 && (inGear >= MIN_IN_GEAR && accelEst >= upAccel || governed)) {
+		// TR-5 吃着力降的档保持期间不升（原来加速 ≥ HOLD_ACCEL 就升：重型翻过第一级台阶车头往下栽、加速一下就升了，2 s 后第二级又降）
+		if (holdLow > 0) return gear;
+		boolean governed = e >= 0.99 && inGear >= MIN_AT_GOVERNOR;
+		if (a < max && e >= UP_E && Math.abs(want) > top * 0.97 && (inGear >= MIN_IN_GEAR && accelEst >= UP_ACCEL || governed)) {
 			if (tractive(a + 1, v, vTopNow, mass, power) >= resist * UP_MARGIN) return dir * (a + 1);
 		}
 		return gear;

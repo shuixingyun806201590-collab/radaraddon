@@ -94,6 +94,14 @@ public final class TrackDamage {
 		return !(k.contains("machine_gun") || k.contains("machinegun") || k.contains("bullet") || k.contains("flak"));
 	}
 
+	/** TR-5 光负重轮接地外形每个圆的最大压缩（与 {@link #bareShoe} 对应，同 {@link TrackPose#shoeCaps}）。 */
+	public static double[] bareShoeCaps(WheelKind kind, int type, int dy, int dz, boolean skirt) {
+		if (type == TrackPose.SINGLE) return null;
+		double sc = kind.sag * kind.travel;
+		boolean road = type == TrackPose.MID || TrackPose.endRoad(kind, type == TrackPose.FRONT_END, dy, dz);
+		return new double[]{sc + (road ? TrackPose.suspMax(kind) : TrackPose.endCapPx(kind, dy, skirt)) / 16.0};
+	}
+
 	/** 光负重轮接地外形（履带甩掉以后）：负重轮圆本身（比履带外表面小一个板厚）；没有负重轮的端格 = 端轮圆。null = 照原式圆轮。 */
 	public static double[] bareShoe(WheelKind kind, int type, int dy, int dz) {
 		if (type == TrackPose.SINGLE) return null;

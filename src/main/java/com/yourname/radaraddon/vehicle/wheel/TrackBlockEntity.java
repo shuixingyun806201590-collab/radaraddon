@@ -88,6 +88,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** 客户端：上一次同步来的耐久（掉了 = 刚中弹，镜头抖一下）；断带处的环带板序号（渲染用，−1 = 没断）。 */
 	private double seenHp = -1;
 	private int breakLink = -1;
+	private double lostRestPx = Double.NaN;
 
 	public TrackBlockEntity(BlockPos pos, BlockState state) {
 		super(RadarAddonMod.TRACK_BE.get(), pos, state);
@@ -203,6 +204,16 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return TrackPose.shoe(kind, type, endDy, endDz);
 	}
 
+	/** TR-5 本格接地外形每个圆的最大压缩（{@link TrackPose#shoeCaps}：画面减震 / 端轮上限 = 物理上限，环带与接地外形同形）。 */
+	public double[] shoeCaps() {
+		BlockState s = getBlockState();
+		if (!(s.getBlock() instanceof TrackBlock)) return null;
+		int type = TrackPose.cellType(s.getValue(TrackBlock.FRONT), s.getValue(TrackBlock.BACK));
+		boolean skirt = s.hasProperty(TrackBlock.SKIRT) && s.getValue(TrackBlock.SKIRT);
+		if (beltOff) return TrackDamage.bareShoeCaps(kind, type, endDy, endDz, skirt);
+		return TrackPose.shoeCaps(kind, type, endDy, endDz, skirt);
+	}
+
 	/** 本格种类（{@link TrackPose#MID} / FRONT_END / REAR_END / SINGLE）。 */
 	public int cellType() {
 		BlockState s = getBlockState();
@@ -222,7 +233,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 
 	@Override
 	protected WheelGround withShoe(WheelGround g) {
-		return g.withShoe(shoe());
+		return g.withShoe(shoe(), shoeCaps());
 	}
 
 	@Override
@@ -371,6 +382,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** 客户端渲染：断带处是环带上第几块板（断的那一刻定下，之后跟着履带走）；没断 = −1。不存盘。 */
 	public int breakLink() { return breakLink; }
 	public void setBreakLink(int k) { breakLink = k; }
+	/** TR-5 客户端画面：负重轮打坏（不进环带）时轮心搭在下段履带上的高 px（排尾格每帧算好写进来；NaN = 照本格减震画）。 */
+	public double lostRestPx() { return lostRestPx; }
+	public void setLostRestPx(double y) { lostRestPx = y; }
 
 	/** 客户端进度条：已修 s、要修 s、上次推进的 gameTime。 */
 	public double repairDone() { return repairDone; }

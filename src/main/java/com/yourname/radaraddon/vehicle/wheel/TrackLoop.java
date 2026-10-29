@@ -1,48 +1,80 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * TR-2 整排履带的环带（纯 Java，顶层类）：{@code art/track/geometry.py} 的 {@code row_circles / loop / loop_point / loop_ref /
- * loop_links} 同式（{@code tools/ai/test_track_assets.py} 逐值核对，预览网页 JS 也同式）。
+ * loop_links / loop_rest} 同式（{@code tools/ai/test_track_assets.py} 逐值核对，预览网页 JS 也同式）。
  * <p>
- * 右侧坐标、模型像素：排尾格中心 z 0、车头格 z −16(n−1)（车头 −z），y 向上。整排履带 = 一组圆的凸包环带：
+ * 右侧坐标、模型像素：排尾格中心 z 0、车头格 z −16(n−1)（车头 −z），y 向上。环带逆时针（z 向右、y 向上：下段沿 +z = 前进时履带相对车身的走向）：
  * <ul>
  *   <li>一格：主动轮一整圈；</li>
- *   <li>多格：车头格 = 诱导轮（+ 扳手 dy / dz）+ 接地圆，中间格 = 负重轮接地圆，车尾格 = 接地圆 + 主动轮（+ 扳手）；
- *       接地圆半径 = 接地半径 − 半个履带厚。TR-3：每格的接地圆在格中心 ±{@link TrackPose#FLAT_HALF}（整格下段平着压地，
- *       与物理接地外形 {@link TrackPose#shoe} 同一组圆）；端格只有靠里那个，端轮挪开后（{@link TrackPose#endRoad}）再加格中心一个；
- *       端轮随本格减震上下（{@link TrackPose#endLift}）。</li>
+ *   <li>多格的圆（{@link #circles}）：车头格 = 诱导轮（+ 扳手 dy / dz）+ 接地圆，中间格 = 格界 ±{@link TrackPose#FLAT_HALF} 两个接地圆
+ *       （物理接地外形 {@link TrackPose#shoe} 同一组，那里没有轮子）+ 格中心负重轮，车尾格 = 接地圆 + 主动轮（+ 扳手）；端轮挪开后
+ *       （{@link TrackPose#endRoad}）端格格中心再加负重轮；端轮随本格减震上下（{@link TrackPose#endLift}）。半径 = 履带中心线。</li>
+ *   <li>TR-5 下段 = 拉紧的履带：从诱导轮到主动轮，从每个压着履带的圆（诱导轮 / 负重轮 / 主动轮；端格没画负重轮时它靠里那个接地圆）
+ *       下面过、从各格物理接地外形下轮廓取最低的地面高度剖面的每个峰上面过（峰减 {@link #LOOP_TAU}）的最短路——压在每个负重轮底下；
+ *       某格被顶起时下段沿它的平段走到格界、再斜着垂到下一个负重轮，不陷进物理接地挡住的地形（原来取所有圆的凸包：从被顶起那格下面
+ *       直线穿过去）。负重轮打坏的格（{@code lost}）不出圆，下段从那里拉直过去，坏轮按 {@link #rest} 搭在履带上。</li>
+ *   <li>上段：从主动轮沿所有圆的凸包绕回诱导轮。静载时整圈与原来同形 → 块数不变。</li>
  * </ul>
- * 环带逆时针（z 向右、y 向上：下段沿 +z = 前进时履带相对车身的走向），包裹法从最低点出发，每次取外公切线转角最小的下一个圆。
  * 履带板块数按静载环长 / 节距取整（{@link #linkCount}，减震变化时不变、节距微伸缩）；相位从下段经过排中线处量起，前进 d 米整圈转 16d px。
  */
 public final class TrackLoop {
 	public static final int LINK_MIN = 6;
+	/** TR-5 下段可以比接地外形的峰低这么多 px（静载格界两圆之间 0.02 px 的小凹不算峰，静载下段与原来同形）。 */
+	public static final double LOOP_TAU = 0.03;
+	/** 履带板半长 px（节距 4，缝 0.8；geometry.SHOE_HALF）。 */
+	static final double SHOE_HALF = 1.6;
+	/** TR-5 端格压地接地圆最多缩到原半径的这么多倍（板绕它的凸弯半径；1 = 不缩）。geometry.SOFT_MIN。 */
+	static final double SOFT_MIN = 1.0;
+	/** TR-5 履带板内表面可以碰进画出来的轮子外接圆这么多 px（负重轮 16 边形平边本来就在外接圆里 0.1 px）。geometry.PUSH_TOL。 */
+	static final double PUSH_TOL = 0.04;
 	private static final double EPS = 1e-9, TWO_PI = 2.0 * Math.PI;
 	private static final int ARC = 0, SEG = 1;
+	/** 圆的角色（{@link #circles} 第 4 行，geometry.row_circles 同义）。 */
+	static final int IDLER = 0, SPROCKET = 1, CONTACT = 2, ROAD = 3, WHEEL = 4;
 
 	public final int cells;
 	public final double length;
+	/** TR-5 下段弧长：从 0（诱导轮上段入点）到主动轮上段出点。 */
+	public final double bottom;
 	private final int count;
 	private final int[] kindOf;
+	/** TR-5 画出来的轮子 {z, y, 画面半径}（{@link #drawnWheels}）与履带半厚 px：摆板时往外推到让开。 */
+	private double[][] wheels = new double[0][];
+	private double half;
 	/** 弧：a = 圆心 z，b = 圆心 y，c = ρ，d = 入切法角；直段：a = 起点 z，b = 起点 y，c = tz，d = ty。 */
 	private final double[] start, len, pa, pb, pc, pd;
 
-	private TrackLoop(int cells, int count, int[] kindOf, double[] start, double[] len, double[] pa, double[] pb, double[] pc,
-			double[] pd, double length) {
+	private TrackLoop(int cells, List<double[]> els, double length, double bottom) {
 		this.cells = cells;
-		this.count = count;
-		this.kindOf = kindOf;
-		this.start = start;
-		this.len = len;
-		this.pa = pa;
-		this.pb = pb;
-		this.pc = pc;
-		this.pd = pd;
+		this.count = els.size();
+		this.kindOf = new int[count];
+		this.start = new double[count];
+		this.len = new double[count];
+		this.pa = new double[count];
+		this.pb = new double[count];
+		this.pc = new double[count];
+		this.pd = new double[count];
+		for (int i = 0; i < count; i++) {
+			double[] e = els.get(i);
+			kindOf[i] = (int) e[0];
+			start[i] = e[1];
+			len[i] = e[2];
+			pa[i] = e[3];
+			pb[i] = e[4];
+			pc[i] = e[5];
+			pd[i] = e[6];
+		}
 		this.length = length;
+		this.bottom = bottom;
 	}
 
 	/**
-	 * @param us  每格减震 px（{@link TrackPose#susp}），下标 0 = 车头格、n−1 = 排尾格
+	 * @param us  每格减震 px（{@link TrackPose#lift}），下标 0 = 车头格、n−1 = 排尾格
 	 * @param dyF 车头格诱导轮 dy / dz
 	 * @param dyR 车尾格主动轮 dy / dz
 	 */
@@ -53,9 +85,30 @@ public final class TrackLoop {
 
 	/** 同上，两端端轮随本格上下多少 px 另给（{@link TrackPose#endLift}：装着挡泥板时顶到挡泥板为止）。 */
 	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR) {
+		return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, null);
+	}
+
+	/** 同上，TR-5 lost[i] = 第 i 格负重轮打坏（{@link WheelCommand#TRACK_LOST}，不接地）：这格不进环带。 */
+	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost) {
 		int n = Math.max(1, us.length);
-		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR);
-		return wrap(n, c[0], c[1], c[2]);
+		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);
+		TrackLoop lp = wrap(n, c[0], c[1], c[2], c[3], c[4]);
+		lp.wheels = drawnWheels(kind, c);
+		lp.half = TrackPose.beltPx(kind) / 2.0;
+		return lp;
+	}
+
+	/** TR-5 画出来的轮子 {z, y, 画面半径}：诱导轮轮缘 / 主动轮齿尖（离履带内表面 0.05）、负重轮（16 边形外接圆）。geometry.drawn_wheels 同式。 */
+	static double[][] drawnWheels(WheelKind kind, double[][] c) {
+		int n = c[0].length, k = 0;
+		double[][] out = new double[n][];
+		double b = TrackPose.beltPx(kind);
+		for (int i = 0; i < n; i++) {
+			int ro = (int) c[3][i];
+			if (ro == IDLER || ro == SPROCKET) out[k++] = new double[]{c[0][i], c[1][i], c[2][i] - b / 2.0 - 0.05};
+			else if (ro == ROAD || ro == WHEEL) out[k++] = new double[]{c[0][i], c[1][i], kind.radius * 16.0 - b};
+		}
+		return Arrays.copyOf(out, k);
 	}
 
 	/** 整排履带板块数：静载（各格减震 0）环长 / 节距四舍五入，至少 {@link #LINK_MIN}。 */
@@ -64,56 +117,72 @@ public final class TrackLoop {
 		return Math.max(LINK_MIN, (int) Math.floor(rest.length / TrackPose.LINK_PITCH + 0.5));
 	}
 
-	/** 环带要包住的圆 {z[], y[], ρ[]}（geometry.row_circles 同序）。 */
-	static double[][] circles(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR) {
+	/** 环带的圆 {z[], y[], ρ[], 角色[], 格号[]}（geometry.row_circles 同序）。 */
+	static double[][] circles(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost) {
 		int n = us.length;
 		if (n <= 1) {
 			double u = n == 1 ? us[0] : 0.0;
-			return new double[][]{{0.0}, {TrackPose.singleCentre(kind, u)}, {TrackPose.sprocketRho(kind)}};
+			return new double[][]{{0.0}, {TrackPose.singleCentre(kind, u)}, {TrackPose.sprocketRho(kind)}, {SPROCKET}, {0}};
 		}
 		double rr = TrackPose.contactR(kind), h = TrackPose.FLAT_HALF;
 		boolean rf = TrackPose.endRoad(kind, true, dyF, dzF), rb = TrackPose.endRoad(kind, false, dyR, dzR);
-		int m = 2 * n + (rf ? 1 : 0) + (rb ? 1 : 0);
-		double[] z = new double[m], y = new double[m], r = new double[m];
+		int m = 3 * n + 2;
+		double[][] c = new double[5][m];
 		double zFront = -16.0 * (n - 1);
-		int k = 0;
-		// 从车头到车尾：诱导轮、车头格（[格中心] + 靠里格界）、中间格（前后两个）、车尾格（靠里格界 + [格中心]）、主动轮
-		z[k] = zFront - dzF;
-		y[k] = TrackPose.idlerY(kind) + dyF + liftF;
-		r[k++] = TrackPose.idlerRho(kind);
+		int k = put(c, 0, zFront - dzF, TrackPose.idlerY(kind) + dyF + liftF, TrackPose.idlerRho(kind), IDLER, 0);
+		// 从车头到车尾：诱导轮、车头格（[格中心] + 靠里格界）、中间格（前格界、负重轮、后格界）、车尾格（靠里格界 + [格中心]）、主动轮
 		for (int i = 0; i < n; i++) {
+			if (lost != null && i < lost.length && lost[i]) continue;
 			double zc = -16.0 * (n - 1 - i), yc = TrackPose.HUB_Y + us[i];
 			if (i == 0) {
-				if (rf) k = put(z, y, r, k, zc, yc, rr);
-				k = put(z, y, r, k, zc + h, yc, rr);
+				if (rf) k = put(c, k, zc, yc, rr, ROAD, i);
+				k = put(c, k, zc + h, yc, rr, CONTACT, i);
 			} else if (i == n - 1) {
-				k = put(z, y, r, k, zc - h, yc, rr);
-				if (rb) k = put(z, y, r, k, zc, yc, rr);
+				k = put(c, k, zc - h, yc, rr, CONTACT, i);
+				if (rb) k = put(c, k, zc, yc, rr, ROAD, i);
 			} else {
-				k = put(z, y, r, k, zc - h, yc, rr);
-				k = put(z, y, r, k, zc + h, yc, rr);
+				k = put(c, k, zc - h, yc, rr, CONTACT, i);
+				k = put(c, k, zc, yc, rr, WHEEL, i);
+				k = put(c, k, zc + h, yc, rr, CONTACT, i);
 			}
 		}
-		z[k] = dzR;
-		y[k] = TrackPose.sprocketY(kind) + dyR + liftR;
-		r[k] = TrackPose.sprocketRho(kind);
-		return new double[][]{z, y, r};
+		k = put(c, k, dzR, TrackPose.sprocketY(kind) + dyR + liftR, TrackPose.sprocketRho(kind), SPROCKET, n - 1);
+		for (int r = 0; r < 5; r++) c[r] = Arrays.copyOf(c[r], k);
+		return c;
 	}
 
-	private static int put(double[] z, double[] y, double[] r, int k, double zv, double yv, double rv) {
-		z[k] = zv;
-		y[k] = yv;
-		r[k] = rv;
+	private static int put(double[][] c, int k, double z, double y, double r, int role, int cell) {
+		c[0][k] = z;
+		c[1][k] = y;
+		c[2][k] = r;
+		c[3][k] = role;
+		c[4][k] = cell;
 		return k + 1;
 	}
 
-	private static double wrapAngle(double a) {
+	/** 压着履带的圆的下标（geometry.loop_presses 同式）：诱导轮 / 主动轮 / 负重轮；端格没画负重轮时它靠里那个接地圆也压。 */
+	static int[] presses(double[] role, double[] cell) {
+		int n = role.length, k = 0;
+		int[] out = new int[n];
+		for (int i = 0; i < n; i++) {
+			int ro = (int) role[i];
+			boolean press = ro == IDLER || ro == SPROCKET || ro == ROAD || ro == WHEEL;
+			if (ro == CONTACT) {
+				press = true;
+				for (int j = 0; j < n; j++) if (cell[j] == cell[i] && (role[j] == ROAD || role[j] == WHEEL)) press = false;
+			}
+			if (press) out[k++] = i;
+		}
+		return Arrays.copyOf(out, k);
+	}
+
+	static double wrapAngle(double a) {
 		a = a % TWO_PI;
 		return a < 0 ? a + TWO_PI : a;
 	}
 
 	/** 外公切线法向角（沿 i → j 走、环在左手边）；一个圆包住另一个 → NaN。 */
-	private static double tangent(double[] z, double[] y, double[] r, int i, int j) {
+	static double tangent(double[] z, double[] y, double[] r, int i, int j) {
 		double dz = z[j] - z[i], dy = y[j] - y[i];
 		double dist = Math.sqrt(dz * dz + dy * dy);
 		double dr = r[i] - r[j];
@@ -121,96 +190,585 @@ public final class TrackLoop {
 		return Math.atan2(dy, dz) - Math.acos(dr / dist);
 	}
 
-	private static TrackLoop wrap(int cells, double[] z, double[] y, double[] r) {
-		int n = z.length;
-		if (n == 1) return fullCircle(cells, z[0], y[0], r[0]);
-		int first = 0;
+	/** a → b 的公切线走向角（R &gt; 0 = 圆在线左侧、履带从它下面过，R = 0 = 点）；点在圆上 / 圆里 → 过最近圆周点的切线；重合 → NaN。 */
+	private static double gtan(double az, double ay, double ar, double bz, double by, double br) {
+		double dz = bz - az, dy = by - ay;
+		double dist = Math.sqrt(dz * dz + dy * dy);
+		if (dist < 1e-12) return Double.NaN;
+		return Math.atan2(dy, dz) - Math.asin(Math.max(-1.0, Math.min(1.0, (br - ar) / dist)));
+	}
+
+	/** 凹折点：进来、出去两条外公切线的交点 {z, y}；近平行 → null。 */
+	static double[] kink(double z, double y, double r, double pin, double pout) {
+		double pz = z + r * Math.cos(pin), py = y + r * Math.sin(pin), qz = z + r * Math.cos(pout), qy = y + r * Math.sin(pout);
+		double az = -Math.sin(pin), ay = Math.cos(pin), bz = -Math.sin(pout), by = Math.cos(pout);
+		double den = az * by - ay * bz;
+		if (Math.abs(den) < 1e-9) return null;
+		double a = ((qz - pz) * by - (qy - py) * bz) / den;
+		return new double[]{pz + az * a, py + ay * a};
+	}
+
+	/** 包裹法一步：从圆 cur（进来时外法线角 phi）出发，取外公切线转角最小的下一个圆（并列取最远）；返回 {圆号, 法线角}，没有 → 圆号 −1。 */
+	private static double[] hullNext(double[] z, double[] y, double[] r, int cur, double phi) {
+		int n = z.length, best = -1;
+		double bt = 0, bl = 0, bphi = 0;
+		for (int j = 0; j < n; j++) {
+			if (j == cur) continue;
+			double t = tangent(z, y, r, cur, j);
+			if (Double.isNaN(t)) continue;
+			double turn = wrapAngle(t - phi);
+			if (turn > TWO_PI - 1e-7) turn = 0.0;
+			double ez = z[j] - z[cur], ey = y[j] - y[cur];
+			double dl = Math.sqrt(ez * ez + ey * ey);
+			if (best < 0 || turn < bt - EPS || (Math.abs(turn - bt) <= EPS && dl > bl)) {
+				best = j;
+				bt = turn;
+				bl = dl;
+				bphi = t;
+			}
+		}
+		return new double[]{best, bphi};
+	}
+
+	/** 凸包圆序（从最低点所在的圆出发，并列取最靠前）：退化时用。 */
+	private static int[] convex(double[] z, double[] y, double[] r) {
+		int n = z.length, first = 0;
 		for (int i = 1; i < n; i++) {
 			double bi = y[i] - r[i], bs = y[first] - r[first];
 			if (bi < bs - EPS || (Math.abs(bi - bs) <= EPS && z[i] < z[first])) first = i;
 		}
-		int[] seqC = new int[n + 1];
-		double[] seqPhi = new double[n + 1];
+		int[] seq = new int[n + 1];
 		int m = 0, cur = first;
 		double phi = -Math.PI / 2;
 		for (int it = 0; it <= n; it++) {
-			int best = -1;
-			double bt = 0, bl = 0, bphi = 0;
-			for (int j = 0; j < n; j++) {
-				if (j == cur) continue;
-				double t = tangent(z, y, r, cur, j);
-				if (Double.isNaN(t)) continue;
-				double turn = wrapAngle(t - phi);
-				if (turn > TWO_PI - 1e-7) turn = 0.0;
-				double ez = z[j] - z[cur], ey = y[j] - y[cur];
-				double dl = Math.sqrt(ez * ez + ey * ey);
-				if (best < 0 || turn < bt - EPS || (Math.abs(turn - bt) <= EPS && dl > bl)) {
-					best = j;
-					bt = turn;
-					bl = dl;
-					bphi = t;
-				}
-			}
-			if (best < 0) break;
-			seqC[m] = cur;
-			seqPhi[m] = bphi;
-			m++;
-			cur = best;
-			phi = bphi;
+			double[] nx = hullNext(z, y, r, cur, phi);
+			if (nx[0] < 0) break;
+			seq[m++] = cur;
+			cur = (int) nx[0];
+			phi = nx[1];
 			if (cur == first) break;
 		}
-		if (m == 0) return fullCircle(cells, z[first], y[first], r[first]);
-		int e = 2 * m;
-		int[] kindOf = new int[e];
-		double[] start = new double[e], len = new double[e], pa = new double[e], pb = new double[e], pc = new double[e], pd = new double[e];
-		double s = 0.0;
-		for (int idx = 0; idx < m; idx++) {
-			int c = seqC[idx];
-			double phiOut = seqPhi[idx], phiIn = seqPhi[(idx + m - 1) % m];
-			double span = wrapAngle(phiOut - phiIn);
-			if (span > TWO_PI - 1e-7) span = 0.0;
-			int a = 2 * idx;
-			kindOf[a] = ARC;
-			start[a] = s;
-			len[a] = r[c] * span;
-			pa[a] = z[c];
-			pb[a] = y[c];
-			pc[a] = r[c];
-			pd[a] = phiIn;
-			s += len[a];
-			int nc = seqC[(idx + 1) % m];
-			double cz = Math.cos(phiOut), sy = Math.sin(phiOut);
-			double z0 = z[c] + r[c] * cz, y0 = y[c] + r[c] * sy;
-			double z1 = z[nc] + r[nc] * cz, y1 = y[nc] + r[nc] * sy;
-			int b = a + 1;
-			kindOf[b] = SEG;
-			start[b] = s;
-			len[b] = Math.sqrt((z1 - z0) * (z1 - z0) + (y1 - y0) * (y1 - y0));
-			pa[b] = z0;
-			pb[b] = y0;
-			pc[b] = -sy;
-			pd[b] = cz;
-			s += len[b];
+		return Arrays.copyOf(seq, m);
+	}
+
+	/**
+	 * TR-5 下段必须从上面过的点 {z[], y[]}（已减 {@link #LOOP_TAU}）：各格物理接地外形下轮廓取最低 = 地面高度剖面（这一列地形不会高过它），
+	 * 剖面的峰：一格里的凹折点、相邻两格下轮廓的凹交点（格界凹口）、相邻两格定义域端点处的台阶（高的那边）、挨着断开处（负重轮打坏的格 /
+	 * 只剩端轮）的平段端点。geometry._pegs 同式。
+	 */
+	private static double[][] pegs(double[] z, double[] y, double[] r, double[] role, double[] cell) {
+		int n = z.length;
+		int[] gStart = new int[n], gEnd = new int[n];
+		int ng = 0;
+		for (int i = 0; i < n; i++) {
+			if (ng > 0 && cell[gStart[ng - 1]] == cell[i]) gEnd[ng - 1] = i + 1;
+			else {
+				gStart[ng] = i;
+				gEnd[ng++] = i + 1;
+			}
 		}
-		return new TrackLoop(cells, e, kindOf, start, len, pa, pb, pc, pd, s);
+		TrackShoeChain[] shoes = new TrackShoeChain[ng];
+		double[] gCell = new double[ng];
+		for (int g = 0; g < ng; g++) {
+			gCell[g] = cell[gStart[g]];
+			int[] sh = new int[gEnd[g] - gStart[g]];
+			int k = 0;
+			boolean ok = false;
+			for (int i = gStart[g]; i < gEnd[g]; i++) {
+				if (role[i] == WHEEL) continue;
+				sh[k++] = i;
+				if (role[i] == CONTACT || role[i] == ROAD) ok = true;
+			}
+			shoes[g] = ok && k >= 2 ? TrackShoeChain.of(z, y, r, Arrays.copyOf(sh, k)) : null;
+		}
+		double[][][] fns = new double[ng][][];
+		double[] outZ = new double[4 * n + 8], outY = new double[4 * n + 8];
+		int np = 0;
+		for (int g = 0; g < ng; g++) {
+			TrackShoeChain sh = shoes[g];
+			if (sh == null) continue;
+			boolean cutL = g > 0 && !joined(shoes, gCell, g - 1, g), cutR = g < ng - 1 && !joined(shoes, gCell, g, g + 1);
+			fns[g] = sh.fn(z, y, r, cutL, cutR);
+			for (int i = 0; i < sh.peakZ.length; i++) {
+				outZ[np] = sh.peakZ[i];
+				outY[np++] = sh.peakY[i];
+			}
+			if (cutL) {
+				outZ[np] = sh.extZ[0];
+				outY[np++] = sh.extY[0];
+			}
+			if (cutR) {
+				outZ[np] = sh.entZ[sh.idx.length - 1];
+				outY[np++] = sh.entY[sh.idx.length - 1];
+			}
+		}
+		double[] rz = new double[2], zs = new double[64];
+		for (int g = 0; g < ng - 1; g++) {
+			if (!joined(shoes, gCell, g, g + 1)) continue;
+			double[][] fg = fns[g], fh = fns[g + 1];
+			int nz = 0;
+			for (double[] p : fg) {
+				for (double[] q : fh) {
+					int nr = TrackShoeChain.roots(p, q, rz);
+					for (int i = 0; i < nr; i++) {
+						double zr = rz[i];
+						boolean fresh = true;
+						for (int w = 0; w < nz; w++) if (!(Math.abs(zr - zs[w]) > 1e-9)) fresh = false;
+						if (!fresh) continue;
+						if (nz < zs.length) zs[nz++] = zr;
+						// 凹交点：本格这边升得快 → 往右换成下一格更低（剖面在这里由升变降）
+						if (TrackShoeChain.slope(p, zr) > TrackShoeChain.slope(q, zr)) {
+							outZ = grow(outZ, np);
+							outY = grow(outY, np);
+							outZ[np] = zr;
+							outY[np++] = TrackShoeChain.at(p, zr);
+						}
+					}
+				}
+			}
+			// 定义域端点的台阶：下一格从左头起时比本格低 → 本格那头（高）是峰；本格到右头止时下一格比它高 → 下一格那头是峰
+			double zj = fh[0][0], yg = TrackShoeChain.eval(fg, zj);
+			if (!Double.isNaN(yg) && TrackShoeChain.at(fh[0], zj) < yg - 1e-12) {
+				outZ = grow(outZ, np);
+				outY = grow(outY, np);
+				outZ[np] = zj;
+				outY[np++] = yg;
+			}
+			zj = fg[fg.length - 1][1];
+			double yh = TrackShoeChain.eval(fh, zj);
+			if (!Double.isNaN(yh) && yh > TrackShoeChain.at(fg[fg.length - 1], zj) + 1e-12) {
+				outZ = grow(outZ, np);
+				outY = grow(outY, np);
+				outZ[np] = zj;
+				outY[np++] = yh;
+			}
+		}
+		double[] py = Arrays.copyOf(outY, np);
+		for (int i = 0; i < np; i++) py[i] -= LOOP_TAU;
+		return new double[][]{Arrays.copyOf(outZ, np), py};
+	}
+
+	private static boolean joined(TrackShoeChain[] shoes, double[] gCell, int g, int h) {
+		return shoes[g] != null && shoes[h] != null && gCell[h] == gCell[g] + 1;
+	}
+
+	private static double[] grow(double[] a, int n) {
+		return n < a.length ? a : Arrays.copyOf(a, 2 * a.length + 4);
+	}
+
+	/** 角度差折到 [−π, π)。 */
+	static double turn(double a) {
+		return a - TWO_PI * Math.floor(a / TWO_PI + 0.5);
+	}
+
+	private static double gtan(double[] a, double[] b) {
+		return gtan(a[0], a[1], a[2], b[0], b[1], b[2]);
+	}
+
+	/** 线段 (pz, py) → (qz, qy) 离圆 c 的圆心不近于半径（差 1e-7 内算贴着）。geometry._seg_clear 同式。 */
+	private static boolean segClear(double pz, double py, double qz, double qy, double[] c) {
+		double dz = qz - pz, dy = qy - py, ll = dz * dz + dy * dy;
+		double t = ll < 1e-24 ? 0.0 : Math.max(0.0, Math.min(1.0, ((c[0] - pz) * dz + (c[1] - py) * dy) / ll));
+		double ez = pz + dz * t - c[0], ey = py + dy * t - c[1], m = c[2] - 1e-7;
+		return ez * ez + ey * ey >= m * m;
+	}
+
+	/** 端格压地接地圆（没画轮子）底点不动、往里缩到让开反弯圆 peg。geometry._soft_shrink 同式。 */
+	private static double[] softShrink(double[] c, double[] peg) {
+		double bz = c[0], by = c[1] - c[2], ez = bz - peg[0], ey = by - peg[1];
+		if (ey + peg[2] >= 0.0) return c;
+		// 缩到比 SOFT_MIN 倍原半径还小 → 凸弯太急（相邻两块板的导向齿 / 内表面角相撞），不缩
+		double r = (ez * ez + ey * ey - peg[2] * peg[2]) / (2.0 * (-peg[2] - ey));
+		return r >= c[2] || r < SOFT_MIN * c[2] ? c : new double[]{bz, by + r, r};
+	}
+
+	/** 接触链 ch[lo..hi] 一段合法：有公切线、转向对、直段不穿压着的圆 ups、不从峰 lows 下面过（反弯圆弧上也不）。geometry._chain_ok 同式。 */
+	private static boolean chainOk(List<double[]> ch, int lo, int hi, List<double[]> ups, double[][] lows) {
+		double[] th = new double[Math.max(0, hi - lo)];
+		for (int i = lo; i < hi; i++) {
+			double[] a = ch.get(i), b = ch.get(i + 1);
+			double dz = b[0] - a[0], dy = b[1] - a[1];
+			if (Math.sqrt(dz * dz + dy * dy) < Math.abs(b[2] - a[2]) - 1e-9) return false;
+			double t = gtan(a, b);
+			if (Double.isNaN(t)) return false;
+			th[i - lo] = t;
+		}
+		for (int i = lo + 1; i < hi; i++) {
+			double[] c = ch.get(i);
+			double r = c[2], tu = turn(th[i - lo] - th[i - lo - 1]);
+			if ((r > 0.0 && tu < -1e-9) || (r < 0.0 && tu > 1e-9)) return false;
+			if (r < 0.0) {
+				// 反弯圆上用到的那段弧（外法线角从 th入 + π/2 顺时针转到 th出 + π/2）：峰不许在弧外面
+				for (double[] q : lows) {
+					double ez = q[0] - c[0], ey = q[1] - c[1];
+					if (ez * ez + ey * ey <= r * r + 1e-9) continue;
+					double off = turn(Math.atan2(ey, ez) - (th[i - lo - 1] + Math.PI / 2));
+					if ((-1e-9 <= -off && -off <= turn(th[i - lo - 1] - th[i - lo]) + 1e-9) || Math.abs(off) < 1e-12) return false;
+				}
+			}
+		}
+		for (int i = lo; i < hi; i++) {
+			double[] a = ch.get(i), b = ch.get(i + 1);
+			double t = th[i - lo], st = Math.sin(t), ct = Math.cos(t);
+			double pz = a[0] + a[2] * st, py = a[1] - a[2] * ct, qz = b[0] + b[2] * st, qy = b[1] - b[2] * ct;
+			for (double[] c : ups) if (!segClear(pz, py, qz, qy, c)) return false;
+			double dz = qz - pz, dy = qy - py, ll = dz * dz + dy * dy;
+			for (double[] q : lows) {
+				double u = (q[0] - pz) * dz + (q[1] - py) * dy;
+				if (0.0 <= u && u <= ll && dz * (q[1] - py) - dy * (q[0] - pz) > 1e-9 * Math.sqrt(ll)) return false;
+			}
+		}
+		return true;
+	}
+
+	private static double pegBound(double tm, double z, double y, double rho, List<double[]> hard, List<double[]> pts) {
+		double uz = -Math.sin(tm), uy = Math.cos(tm), r = rho;
+		for (double[] c : hard) {
+			double dz = c[0] - z, dy = c[1] - y, du = dz * uz + dy * uy;
+			if (du < c[2]) r = Math.min(r, Math.max(0.0, (dz * dz + dy * dy - c[2] * c[2]) / (2.0 * (c[2] - du))));
+		}
+		for (double[] b : pts) {
+			double ez = b[0] - z, ey = b[1] - y, eu = ez * uz + ey * uy;
+			if (eu < 0.0) r = Math.min(r, (ez * ez + ey * ey) / (-2.0 * eu));
+		}
+		return r;
+	}
+
+	/**
+	 * TR-5 下段在峰上尖折 → 换成过峰的反弯圆 {z, y, −ρ}（整块刚体板过尖棱会顶进轮子、相邻两块胶垫相撞，真履带按几块板分摊着反弯）：
+	 * ρ 最大 = 接地圆半径，圆在峰处的切向在进出走向之间取让画出来的轮子和端格压地点最松的（黄金分割），再二分到整条链合法；
+	 * 端格压地接地圆（没画轮子）底点不动往里缩、缩到不贴就从链上拿掉。geometry._round_pegs 同式。
+	 * @return 新的接触链；soft 同步更新
+	 */
+	private static List<double[]> roundPegs(double[] z, double[] y, double[] r, double[] role, int[] press, List<double[]> chIn,
+			List<Boolean> softIn, double[][] lows) {
+		int n = z.length;
+		double rho = Double.NEGATIVE_INFINITY;
+		for (int i = 0; i < n; i++) if (role[i] == CONTACT || role[i] == ROAD || role[i] == WHEEL) rho = Math.max(rho, r[i]);
+		if (rho == Double.NEGATIVE_INFINITY) rho = r[0];
+		List<double[]> hard = new ArrayList<>(), pts = new ArrayList<>(), softs = new ArrayList<>();
+		for (int i = 0; i < n; i++) if (role[i] == ROAD || role[i] == WHEEL || role[i] == IDLER || role[i] == SPROCKET) hard.add(new double[]{z[i], y[i], r[i]});
+		for (int i = 0; i < n; i++) {
+			boolean pr = false;
+			for (int p : press) if (p == i) pr = true;
+			if (role[i] == CONTACT && pr) {
+				pts.add(new double[]{z[i], y[i] - r[i]});
+				softs.add(new double[]{z[i], y[i], r[i]});
+			}
+		}
+		List<double[]> ch = new ArrayList<>(chIn);
+		List<Boolean> soft = new ArrayList<>(softIn);
+		double g = (Math.sqrt(5.0) - 1.0) / 2.0;
+		int k = 1;
+		while (k < ch.size() - 1) {
+			double[] a = ch.get(k);
+			if (a[2] != 0.0) {
+				k++;
+				continue;
+			}
+			double tIn = gtan(ch.get(k - 1), a), tOut = gtan(a, ch.get(k + 1));
+			if (Double.isNaN(tIn) || Double.isNaN(tOut) || turn(tIn - tOut) <= 1e-9) {
+				k++;
+				continue;
+			}
+			double pz = a[0], py = a[1];
+			// 切向：黄金分割找约束最松（各约束对切向单峰）
+			double x0 = tOut, x1 = tIn, xa = x1 - g * (x1 - x0), xb = x0 + g * (x1 - x0);
+			double fa = pegBound(xa, pz, py, rho, hard, pts), fb = pegBound(xb, pz, py, rho, hard, pts);
+			for (int it = 0; it < 30; it++) {
+				if (fa < fb) {
+					x0 = xa;
+					xa = xb;
+					fa = fb;
+					xb = x0 + g * (x1 - x0);
+					fb = pegBound(xb, pz, py, rho, hard, pts);
+				} else {
+					x1 = xb;
+					xb = xa;
+					fb = fa;
+					xa = x1 - g * (x1 - x0);
+					fa = pegBound(xa, pz, py, rho, hard, pts);
+				}
+			}
+			double tm = (x0 + x1) / 2.0, uz = -Math.sin(tm), uy = Math.cos(tm);
+			double rHi = pegBound(tm, pz, py, rho, hard, pts);
+			TrackPegTrial res = TrackPegTrial.run(1.0, ch, soft, softs, hard, lows, k, pz, py, uz, uy, rHi, rho);
+			if (res == null) {
+				double lo = 0.0, hi = 1.0;
+				for (int it = 0; it < 30; it++) {
+					double mid = (lo + hi) / 2.0;
+					TrackPegTrial t = TrackPegTrial.run(mid, ch, soft, softs, hard, lows, k, pz, py, uz, uy, rHi, rho);
+					if (t == null) hi = mid;
+					else {
+						lo = mid;
+						res = t;
+					}
+				}
+			}
+			if (res != null) {
+				ch = res.ch;
+				soft = res.soft;
+				k = res.next;
+				softs = res.softs;
+			}
+			k++;
+		}
+		softIn.clear();
+		softIn.addAll(soft);
+		return ch;
+	}
+
+	/** {@link TrackPegTrial} 用：合法性检查入口。 */
+	static boolean chainOkFor(List<double[]> ch, int lo, int hi, List<double[]> ups, double[][] lows) {
+		return chainOk(ch, lo, hi, ups, lows);
+	}
+
+	static double gtanFor(double[] a, double[] b) {
+		return gtan(a, b);
+	}
+
+	static double[] softShrinkFor(double[] c, double[] peg) {
+		return softShrink(c, peg);
+	}
+
+	/**
+	 * 拉紧的下段：从 {@code obs[0]}（诱导轮）到最后一个（主动轮）的最短路，从每个圆下面过（R &gt; 0）、从每个点上面过（R = 0）。
+	 * 漏斗法：从当前接触出发，往前的各接触按落点 z 排序，依次收紧走向的上限（圆）/ 下限（点），收不拢就换到定那条限的接触。返回接触序号。
+	 */
+	private static int[] funnel(double[] oz, double[] oy, double[] orr) {
+		int m = oz.length, a = 0, ns = 1;
+		int[] seq = new int[2 * m + 4];
+		double[] cz = new double[m], ct = new double[m];
+		int[] cj = new int[m];
+		for (int it = 0; it < 2 * m + 2; it++) {
+			if (a == m - 1) return Arrays.copyOf(seq, ns);
+			int nc = 0;
+			for (int j = 0; j < m; j++) {
+				if (j == a) continue;
+				double t = gtan(oz[a], oy[a], orr[a], oz[j], oy[j], orr[j]);
+				if (Double.isNaN(t) || Math.cos(t) < -1e-9) continue;
+				double key = oz[j] + orr[j] * Math.sin(t);
+				// 插入排序（落点 z，再按序号）：与 geometry / 预览的稳定排序同序
+				int p = nc++;
+				while (p > 0 && (cz[p - 1] > key || (cz[p - 1] == key && cj[p - 1] > j))) {
+					cz[p] = cz[p - 1];
+					cj[p] = cj[p - 1];
+					ct[p] = ct[p - 1];
+					p--;
+				}
+				cz[p] = key;
+				cj[p] = j;
+				ct[p] = t;
+			}
+			double lo = Double.NEGATIVE_INFINITY, hi = Double.POSITIVE_INFINITY;
+			int loJ = -1, hiJ = -1, nxt = -1;
+			for (int i = 0; i < nc; i++) {
+				int j = cj[i];
+				double t = ct[i];
+				if (orr[j] <= 0.0) {
+					if (t > hi + 1e-12) {
+						nxt = hiJ;
+						break;
+					}
+					if (t > lo) {
+						lo = t;
+						loJ = j;
+					}
+				} else {
+					if (t < lo - 1e-12) {
+						nxt = loJ;
+						break;
+					}
+					if (t < hi) {
+						hi = t;
+						hiJ = j;
+					}
+				}
+			}
+			if (nxt < 0) nxt = hiJ >= 0 ? hiJ : m - 1;
+			seq[ns++] = nxt;
+			a = nxt;
+		}
+		seq[ns++] = m - 1;
+		return Arrays.copyOf(seq, ns);
+	}
+
+	/** 上段：从主动轮（进来时外法线角 phi0）沿凸包绕回诱导轮 → {经过的圆…, 各段切线法角…}（前 k 个圆号、后 k+1 个法线角）；绕不回去 → null。 */
+	private static double[] topWrap(double[] z, double[] y, double[] r, double phi0) {
+		int n = z.length, k = 0;
+		int[] top = new int[n + 1];
+		double[] phis = new double[n + 2];
+		int cur = n - 1;
+		double phi = phi0;
+		for (int it = 0; it <= n; it++) {
+			double[] nx = hullNext(z, y, r, cur, phi);
+			int nxt = (int) nx[0];
+			if (nxt < 0 || nxt == n - 1) return null;
+			for (int i = 0; i < k; i++) if (top[i] == nxt) return null;
+			phis[k] = nx[1];
+			if (nxt == 0) {
+				double[] out = new double[2 * k + 1];
+				for (int i = 0; i < k; i++) out[i] = top[i];
+				System.arraycopy(phis, 0, out, k, k + 1);
+				return out;
+			}
+			top[k++] = nxt;
+			cur = nxt;
+			phi = nx[1];
+		}
+		return null;
+	}
+
+	private static double addArc(List<double[]> els, double s, double z, double y, double r, double phi0, double turn) {
+		if (turn > TWO_PI - 1e-7) turn = 0.0;
+		els.add(new double[]{ARC, s, r * turn, z, y, r, phi0});
+		return s + r * turn;
+	}
+
+	private static double addSeg(List<double[]> els, double s, double z0, double y0, double z1, double y1, double phi) {
+		double tz = -Math.sin(phi), ty = Math.cos(phi);
+		double l = Math.max(0.0, (z1 - z0) * tz + (y1 - y0) * ty);
+		els.add(new double[]{SEG, s, l, z0, y0, tz, ty});
+		return s + l;
+	}
+
+	/** 凸包环带（退化时）。 */
+	private static TrackLoop hullLoop(int cells, double[] z, double[] y, double[] r) {
+		int[] cyc = convex(z, y, r);
+		int m = cyc.length;
+		if (m < 2) {
+			int c = m > 0 ? cyc[0] : 0;
+			return fullCircle(cells, z[c], y[c], r[c]);
+		}
+		double[] phis = new double[m];
+		for (int i = 0; i < m; i++) phis[i] = tangent(z, y, r, cyc[i], cyc[(i + 1) % m]);
+		List<double[]> els = new ArrayList<>();
+		double s = 0.0;
+		for (int i = 0; i < m; i++) {
+			int c = cyc[i], d = cyc[(i + 1) % m];
+			double pin = phis[(i + m - 1) % m];
+			s = addArc(els, s, z[c], y[c], r[c], pin, wrapAngle(phis[i] - pin));
+			s = addSeg(els, s, z[c] + r[c] * Math.cos(phis[i]), y[c] + r[c] * Math.sin(phis[i]), z[d] + r[d] * Math.cos(phis[i]),
+					y[d] + r[d] * Math.sin(phis[i]), phis[i]);
+		}
+		return new TrackLoop(cells, els, s, s);
+	}
+
+	/** 整排环带（geometry.loop 同式）。 */
+	private static TrackLoop wrap(int cells, double[] z, double[] y, double[] r, double[] role, double[] cell) {
+		int n = z.length;
+		if (n == 1) return fullCircle(cells, z[0], y[0], r[0]);
+		int[] press = presses(role, cell);
+		double[][] pg = pegs(z, y, r, role, cell);
+		int np = 0;
+		for (int i : press) if (i > 0 && i < n - 1) np++;
+		int m = np + pg[0].length + 2;
+		double[] oz = new double[m], oy = new double[m], orr = new double[m];
+		oz[0] = z[0];
+		oy[0] = y[0];
+		orr[0] = r[0];
+		int k = 1;
+		for (int i : press) {
+			if (i <= 0 || i >= n - 1) continue;
+			oz[k] = z[i];
+			oy[k] = y[i];
+			orr[k++] = r[i];
+		}
+		for (int i = 0; i < pg[0].length; i++) {
+			oz[k] = pg[0][i];
+			oy[k] = pg[1][i];
+			orr[k++] = 0.0;
+		}
+		oz[k] = z[n - 1];
+		oy[k] = y[n - 1];
+		orr[k] = r[n - 1];
+		int[] seq = funnel(oz, oy, orr);
+		// TR-5 尖折的峰换成反弯圆（geometry._round_pegs）
+		List<double[]> ch = new ArrayList<>();
+		List<Boolean> soft = new ArrayList<>();
+		for (int q : seq) {
+			ch.add(new double[]{oz[q], oy[q], orr[q]});
+			soft.add(q > 0 && q <= np && role[pressAt(press, n, q)] == CONTACT);
+		}
+		double[][] lows = new double[pg[0].length][];
+		for (int i = 0; i < lows.length; i++) lows[i] = new double[]{pg[0][i], pg[1][i]};
+		ch = roundPegs(z, y, r, role, press, ch, soft, lows);
+		int mc = ch.size();
+		double[] cz = new double[mc], cy = new double[mc], cr = new double[mc];
+		for (int i = 0; i < mc; i++) {
+			cz[i] = ch.get(i)[0];
+			cy[i] = ch.get(i)[1];
+			cr[i] = ch.get(i)[2];
+		}
+		double[] th = new double[mc - 1];
+		for (int i = 0; i < mc - 1; i++) {
+			th[i] = gtan(cz[i], cy[i], cr[i], cz[i + 1], cy[i + 1], cr[i + 1]);
+			if (Double.isNaN(th[i])) return hullLoop(cells, z, y, r);
+		}
+		double[] top = topWrap(z, y, r, th[mc - 2] - Math.PI / 2);
+		if (top == null) return hullLoop(cells, z, y, r);
+		int nt = (top.length - 1) / 2;
+		double phiA = top[nt + nt], phiB = top[nt];
+		List<double[]> els = new ArrayList<>();
+		double s = addArc(els, 0.0, z[0], y[0], r[0], phiA, wrapAngle(th[0] - Math.PI / 2 - phiA));
+		for (int i = 0; i < mc - 1; i++) {
+			double st = Math.sin(th[i]), ct = Math.cos(th[i]);
+			double z0 = cz[i] + cr[i] * st, y0 = cy[i] - cr[i] * ct, z1 = cz[i + 1] + cr[i + 1] * st, y1 = cy[i + 1] - cr[i + 1] * ct;
+			double l = Math.max(0.0, (z1 - z0) * ct + (y1 - y0) * st);
+			els.add(new double[]{SEG, s, l, z0, y0, ct, st});
+			s += l;
+			if (i + 1 < mc - 1 && cr[i + 1] > 0.0) {
+				// 压着的圆：左转绕弧（漏斗只会在圆上左转）；点（峰）：不占弧长，下一段直接接着走
+				double turn = wrapAngle(th[i + 1] - th[i]);
+				s = addArc(els, s, cz[i + 1], cy[i + 1], cr[i + 1], th[i] - Math.PI / 2, Math.PI < turn && turn < TWO_PI - 1e-7 ? 0.0 : turn);
+			} else if (i + 1 < mc - 1 && cr[i + 1] < 0.0) {
+				// 反弯圆：右转绕弧（ρ < 0：弧长 = ρ × 转角，两个负数）
+				double turn = wrapAngle(th[i] - th[i + 1]);
+				s = addArc(els, s, cz[i + 1], cy[i + 1], cr[i + 1], th[i] - Math.PI / 2, Math.PI < turn ? 0.0 : -turn);
+			}
+		}
+		double pin = th[mc - 2] - Math.PI / 2;
+		s = addArc(els, s, z[n - 1], y[n - 1], r[n - 1], pin, wrapAngle(phiB - pin));
+		double bottom = s;
+		int prev = n - 1;
+		for (int j = 0; j <= nt; j++) {
+			int nx = j < nt ? (int) top[j] : 0;
+			double phi = top[nt + j];
+			s = addSeg(els, s, z[prev] + r[prev] * Math.cos(phi), y[prev] + r[prev] * Math.sin(phi), z[nx] + r[nx] * Math.cos(phi),
+					y[nx] + r[nx] * Math.sin(phi), phi);
+			if (j < nt) s = addArc(els, s, z[nx], y[nx], r[nx], phi, wrapAngle(top[nt + j + 1] - phi));
+			prev = nx;
+		}
+		return new TrackLoop(cells, els, s, bottom);
+	}
+
+	/** 障碍序号 q（1..压着的圆个数）→ 圆号：wrap 里 obs 按 press 去掉两头的顺序排。 */
+	private static int pressAt(int[] press, int n, int q) {
+		int k = 0;
+		for (int i : press) {
+			if (i <= 0 || i >= n - 1) continue;
+			if (++k == q) return i;
+		}
+		return 0;
 	}
 
 	private static TrackLoop fullCircle(int cells, double z, double y, double r) {
-		return new TrackLoop(cells, 1, new int[]{ARC}, new double[]{0.0}, new double[]{TWO_PI * r}, new double[]{z}, new double[]{y},
-				new double[]{r}, new double[]{-Math.PI / 2}, TWO_PI * r);
+		List<double[]> els = new ArrayList<>();
+		els.add(new double[]{ARC, 0.0, TWO_PI * r, z, y, r, -Math.PI / 2});
+		return new TrackLoop(cells, els, TWO_PI * r, TWO_PI * r);
 	}
 
 	/** 弧长 s（取模总长）处的 out = {y, z, ty, tz}。 */
 	public void point(double s, double[] out) {
 		s = s % length;
 		if (s < 0) s += length;
-		int e = count - 1;
-		for (int i = 0; i < count; i++) {
-			if (s < start[i] + len[i]) {
-				e = i;
-				break;
-			}
+		int lo = 0, hi = count - 1;
+		while (lo < hi) {
+			int mid = (lo + hi) >>> 1;
+			if (s < start[mid] + len[mid]) hi = mid;
+			else lo = mid + 1;
 		}
+		int e = lo;
 		double f = s - start[e];
 		if (kindOf[e] == ARC) {
 			double a = pd[e] + f / pc[e];
@@ -226,7 +784,7 @@ public final class TrackLoop {
 		}
 	}
 
-	/** 下段（沿 +z 走）经过 z = zref 处的弧长（凸环只穿过一次）。 */
+	/** 下段（沿 +z 走）经过 z = zref 处的弧长。 */
 	public double ref(double zref) {
 		for (int e = 0; e < count; e++) {
 			if (kindOf[e] == SEG) {
@@ -236,8 +794,8 @@ public final class TrackLoop {
 			} else {
 				if (len[e] <= 0) continue;
 				double a = -Math.acos(Math.max(-1.0, Math.min(1.0, (zref - pa[e]) / pc[e])));
-				double off = wrapAngle(a - pd[e]);
-				if (off <= len[e] / pc[e] + EPS) return start[e] + Math.min(len[e], off * pc[e]);
+				double off = pc[e] > 0 ? wrapAngle(a - pd[e]) : wrapAngle(pd[e] - a), ar = Math.abs(pc[e]);
+				if (off <= len[e] / ar + EPS) return start[e] + Math.min(len[e], off * ar);
 			}
 		}
 		return 0.0;
@@ -249,19 +807,69 @@ public final class TrackLoop {
 	}
 
 	/**
-	 * 前 n 块履带板（右侧坐标，相对排尾格）：ys / zs = 板中心 px，rots = rotX（未按左右镜像）。
+	 * 前 n 块履带板（右侧坐标，相对排尾格）：ys / zs = 板中心 px，rots = rotX（未按左右镜像）。TR-5 两头的销在环带 s ∓ 节距/2 上，
+	 * 板朝两销连线（过弯连续转、不跳）；板心在环带上，凸弯（绕轮子）处往里挪到两销连线中点（刚性板两头不伸出环带外面），
+	 * 凹弯（下段越过接地外形的峰）处留在环带上（两头往里收）。geometry.link_place 同式。
 	 * @param distance 行驶距离 m（前进为正：下段相对车身向 +z 走）
 	 */
 	public void links(double distance, int n, double[] ys, double[] zs, double[] rots) {
 		double ref = cells > 1 ? ref(-8.0 * (cells - 1)) : 0.0;
 		double step = length / n;
 		double d16 = Double.isFinite(distance) ? distance * 16.0 : 0.0;
-		double[] pt = new double[4];
+		double[] pt = new double[4], p1 = new double[4], p2 = new double[4];
 		for (int k = 0; k < n; k++) {
-			point(ref + TrackPose.P0 + d16 + k * step, pt);
-			ys[k] = pt[0];
-			zs[k] = pt[1];
-			rots[k] = linkAngle(pt[2], pt[3]);
+			double s = ref + TrackPose.P0 + d16 + k * step;
+			point(s, pt);
+			point(s - step / 2.0, p1);
+			point(s + step / 2.0, p2);
+			double y = pt[0], z = pt[1], ty = pt[2], tz = pt[3];
+			double cz = p2[1] - p1[1], cy = p2[0] - p1[0];
+			double ln = Math.sqrt(cz * cz + cy * cy);
+			if (ln > EPS) {
+				cz = cz / ln;
+				cy = cy / ln;
+			} else {
+				cz = tz;
+				cy = ty;
+			}
+			double o = ((p1[1] + p2[1]) / 2.0 - z) * -ty + ((p1[0] + p2[0]) / 2.0 - y) * tz;
+			if (o > 0.0) {
+				z = z - ty * o;
+				y = y + tz * o;
+			}
+			// 再沿板法线往外推到内表面让开每个画出来的轮子（真履带是轮子顶着每块板中间、销在轮外）
+			double push = 0.0;
+			for (double[] w : wheels) {
+				double u = (w[0] - z) * cz + (w[1] - y) * cy, v = (w[1] - y) * cz - (w[0] - z) * cy;
+				double e = Math.max(0.0, Math.abs(u) - SHOE_HALF);
+				if (v > 0.0 && e < w[2]) push = Math.max(push, Math.sqrt(w[2] * w[2] - e * e) + half - v - PUSH_TOL);
+			}
+			if (push > 0.0) {
+				z = z + cy * push;
+				y = y - cz * push;
+			}
+			ys[k] = y;
+			zs[k] = z;
+			rots[k] = linkAngle(cy, cz);
+		}
+	}
+
+	/**
+	 * TR-5 圆心在 z、半径 r（履带中心线）的轮子搭在下段履带上（不压进去）的最低圆心高 y：下段沿 +z 走的部分每 0.25 px 取点；
+	 * 够不着 → NaN。打坏的负重轮（不进环带）按它画。geometry.loop_rest 同式。
+	 */
+	public double rest(double z, double r) {
+		double best = Double.NaN;
+		double[] pt = new double[4];
+		for (int q = 0; ; q++) {
+			double s = Math.min(bottom, 0.25 * q);
+			point(s, pt);
+			double dz = pt[1] - z;
+			if (pt[3] > 0.0 && Math.abs(dz) < r) {
+				double v = pt[0] + Math.sqrt(r * r - dz * dz);
+				if (Double.isNaN(best) || v > best) best = v;
+			}
+			if (s >= bottom) return best;
 		}
 	}
 }

@@ -55,6 +55,12 @@ public final class WheelTuning {
 	 * 或物理步长调大时起作用。
 	 */
 	public static final double SPRING_DT_CAP = 1.0, DAMP_DT_CAP = 1.0, BUMP_DT_CAP = 2.0;
+	/**
+	 * TR-5 履带外形压到底的硬接触（{@link WheelContact#capGap}）：按那一处的单点有效质量算"这一步结束时正好贴地"的力，乘 0.9 松弛
+	 * （几处同时顶时不过冲），每步推出已压进深度的一半；单轮竖直分量封 20 倍静载（重型诱导轮 8 m/s 撞 0.25 m 坎 ≤ 5 g），法线偏水平
+	 * （顶墙）最多 60 倍；全车竖直仍封 10 g。
+	 */
+	public static final double HARD_BETA = 0.5, HARD_RELAX = 0.9, HARD_CAP_STATIC = 20.0, HARD_WALL_STATIC = 60.0;
 	/** TR-3 履带爬坡补力只算"能爬的面"：接地法线与竖直夹角 ≤ 60°（cos 60° = 0.5）；更陡的是墙面，不补。 */
 	public static final double TRACK_CLIMB_NORMAL_UP = 0.5;
 	/** TR-2 履带急刹：满刹（红石 15）且一步停不住 = 履带抱死在地上滑，纵向只剩动摩擦（静摩擦 × 0.85），画面履带停转。 */

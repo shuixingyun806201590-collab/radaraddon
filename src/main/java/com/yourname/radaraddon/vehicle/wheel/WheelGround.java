@@ -21,6 +21,8 @@ public final class WheelGround {
 	/** 两端各向外延伸的水平段长度。 */
 	private static final double END_EXTEND = 50.0;
 	private static final int BISECT_STEPS = 18;
+	/** TR-5 墙 / 沟边位置二分次数（0.25 m / 2^12 ≈ 0.06 mm）。 */
+	private static final int EDGE_STEPS = 12;
 	/** 履带外形相邻两圆之间插值圆的间距 m（平段扇形凹 &lt; 5 mm）。 */
 	private static final double SHOE_STEP = 0.0625;
 	/** 履带外形接地点加权的间隙带宽 m 与"同一个面"的法线夹角余弦（cos 20°）（{@link #shoeGap}）。 */
@@ -35,6 +37,16 @@ public final class WheelGround {
 	public final WheelGround[] sides;
 	/** TR-4 两侧剖面离中线的距离 m。 */
 	public final double halfWidth;
+	/**
+	 * TR-5 接地外形每个圆最多压缩多少 m（支柱压缩量 = travel − t）：压到这里以后这个圆不再跟着轮心往上走（挡泥板 / 端轮限位，
+	 * 画面同一个上限），再压就是硬顶。null = 都跟着轮心走（原式）。
+	 */
+	public final double[] shoeCap;
+	/**
+	 * TR-5 墙 / 沟边：相邻两点落差超过能爬的台阶（或一边没地面）时，第 k 段里落差的准确位置 s（探针二分出来，误差 &lt; 0.1 mm）；
+	 * NaN = 这段没有；null = 都没有。剖面在这里是竖直的一面（原来线性插值成 0.25 m 宽的斜坡：车轮 / 履带压在墙脚、沟边时陷进棱里）。
+	 */
+	public final double[] edges;
 
 	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos) {
 		this(ox, oz, dx, dz, s0, heights, stampNanos, null);
@@ -46,6 +58,16 @@ public final class WheelGround {
 
 	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos, double[] shoe,
 			WheelGround[] sides, double halfWidth) {
+		this(ox, oz, dx, dz, s0, heights, stampNanos, shoe, sides, halfWidth, null);
+	}
+
+	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos, double[] shoe,
+			WheelGround[] sides, double halfWidth, double[] shoeCap) {
+		this(ox, oz, dx, dz, s0, heights, stampNanos, shoe, sides, halfWidth, shoeCap, null);
+	}
+
+	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos, double[] shoe,
+			WheelGround[] sides, double halfWidth, double[] shoeCap, double[] edges) {
 		this.ox = ox;
 		this.oz = oz;
 		this.dx = dx;
@@ -56,12 +78,19 @@ public final class WheelGround {
 		this.shoe = shoe != null && shoe.length >= 3 && shoe.length % 3 == 0 ? shoe : null;
 		this.sides = sides != null && sides.length == 2 && sides[0] != null && sides[1] != null && halfWidth > 0 ? sides : null;
 		this.halfWidth = this.sides == null ? 0.0 : halfWidth;
+		this.shoeCap = this.shoe != null && shoeCap != null && shoeCap.length == this.shoe.length / 3 ? shoeCap : null;
+		this.edges = edges != null && heights != null && edges.length == heights.length - 1 ? edges : null;
 	}
 
 	/** 同一条带换一个接地外形（null = 圆轮）；两侧剖面一起换。 */
 	public WheelGround withShoe(double[] next) {
-		WheelGround[] sd = sides == null ? null : new WheelGround[]{sides[0].withShoe(next), sides[1].withShoe(next)};
-		return new WheelGround(ox, oz, dx, dz, s0, heights, stampNanos, next, sd, halfWidth);
+		return withShoe(next, null);
+	}
+
+	/** 同上，带每个圆的最大压缩（{@link #shoeCap}）。 */
+	public WheelGround withShoe(double[] next, double[] caps) {
+		WheelGround[] sd = sides == null ? null : new WheelGround[]{sides[0].withShoe(next, caps), sides[1].withShoe(next, caps)};
+		return new WheelGround(ox, oz, dx, dz, s0, heights, stampNanos, next, sd, halfWidth, caps, edges);
 	}
 
 	/**
@@ -120,7 +149,35 @@ public final class WheelGround {
 			double s = -back + k * SPACING;
 			raw[k] = probe.top(anchor.x + hx * s, anchor.z + hz * s, yTop, yBottom);
 		}
-		return new WheelGround(anchor.x, anchor.z, hx, hz, -back, stepAssist(dilate ? dilate(raw, stepMax) : raw, stepMax), stampNanos);
+		double[] h = stepAssist(dilate ? dilate(raw, stepMax) : raw, stepMax);
+		return new WheelGround(anchor.x, anchor.z, hx, hz, -back, h, stampNanos, null, null, 0.0, null,
+				edges(probe, anchor.x, anchor.z, hx, hz, -back, h, yTop, yBottom, stepMax));
+	}
+
+	/** TR-5 每段落差超过 stepMax（墙 / 沟边）或一边没地面时，用探针二分出落差的准确位置（{@link #edges}）。 */
+	static double[] edges(WheelHeightProbe probe, double x0, double z0, double hx, double hz, double sStart, double[] h, double yTop,
+			double yBottom, double stepMax) {
+		int n = h.length;
+		if (n < 2) return null;
+		double[] out = null;
+		for (int k = 0; k < n - 1; k++) {
+			double a = h[k], b = h[k + 1];
+			boolean fa = Double.isFinite(a), fb = Double.isFinite(b);
+			if (fa == fb && !(fa && Math.abs(a - b) > stepMax + 1e-9)) continue;
+			double lo = sStart + k * SPACING, hi = lo + SPACING;
+			for (int i = 0; i < EDGE_STEPS; i++) {
+				double mid = 0.5 * (lo + hi);
+				double p = probe.top(x0 + hx * mid, z0 + hz * mid, yTop, yBottom);
+				boolean sideA = fa ? Double.isFinite(p) && (!fb || Math.abs(p - a) <= Math.abs(p - b)) : !Double.isFinite(p);
+				if (sideA) lo = mid; else hi = mid;
+			}
+			if (out == null) {
+				out = new double[n - 1];
+				java.util.Arrays.fill(out, Double.NaN);
+			}
+			out[k] = 0.5 * (lo + hi);
+		}
+		return out;
 	}
 
 	/** 每点取自己与相邻点（有限值）的最高值，只膨胀 ≤ stepMax 的落差（爬得上的台阶 / 坎）；更高的墙照原样（膨胀会把墙顶往车这边挪）；全空点保持空。 */
@@ -240,11 +297,19 @@ public final class WheelGround {
 			nz += w * c[i].normal().z;
 		}
 		WheelVec n = new WheelVec(nx, ny, nz).normalize(up);
+		WheelContact top = c[1], deep = null;
+		for (WheelContact w : c) {
+			if (w.hit() && w.hubDistance() == best) top = w;
+			if (w.hit() && (deep == null || w.capGap() < deep.capGap())) deep = w;
+		}
+		if (deep == null) deep = top;
+
 		if (wt[0] > 0 && wt[2] > 0) {
 			WheelVec lr = c[2].point().sub(c[0].point()).normalize(WheelVec.ZERO);
 			if (lr != WheelVec.ZERO) n = n.sub(lr.mul(n.dot(lr))).normalize(n);
 		}
-		return new WheelContact(true, best, n, new WheelVec(px / sw, py / sw, pz / sw));
+		return new WheelContact(true, best, n, new WheelVec(px / sw, py / sw, pz / sw), top.cap(), deep.capGap(), deep.capPoint(),
+				deep.capNormal());
 	}
 
 	private WheelContact contactLine(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius) {
@@ -254,20 +319,49 @@ public final class WheelGround {
 		WheelVec f = forward.reject(up).normalize(WheelVec.ZERO);
 		if (f == WheelVec.ZERO) return contact(anchor, strut, travel, radius);
 		double hi = travel;
-		if (shoeGap(anchor, strut, up, f, hi, null) >= 0) return WheelContact.MISS;
+		if (shoeGap(anchor, strut, up, f, hi, null, travel) >= 0) return WheelContact.MISS;
 		double lo = -radius;
-		if (shoeGap(anchor, strut, up, f, lo, null) >= 0) {
+		// TR-5 压到底（各圆停在上限处）的外形：离地间隙 + 最近 / 最深那一处（求解器在那里加硬接触）
+		double[] cat = shoeCap != null ? new double[6] : null;
+		double gLo = shoeGap(anchor, strut, up, f, lo, cat, travel);
+		double capGap = Double.POSITIVE_INFINITY;
+		WheelVec capPoint = WheelVec.ZERO, capNormal = WheelVec.UP;
+		if (cat != null) {
+			capGap = gLo;
+			capNormal = new WheelVec(dx * cat[3], cat[4], dz * cat[3]).normalize(WheelVec.UP);
+			capPoint = new WheelVec(cat[0], cat[1], cat[2]).addScaled(capNormal, -cat[5]);
+		}
+		// TR-5 顶死：压到底（各圆都停在上限处）外形还压进地面 jam 深 → 按"地面低 jam"求接地（停在上限的那段刚好碰着、其余的圆照常
+		// 往下找；压缩量连续，不再跳到 travel + radius），jam 交给求解器叠硬限位。没有上限的外形照旧（压到底就报压到底）
+		double jam = gLo < 0 && shoeCap != null ? -gLo : 0.0;
+		if (gLo + jam >= 0) {
+			// 顶死时停在上限处的那段间隙恒为 −jam（各圆都封顶、轮心怎么挪它都不动），浮点抖动 1e-16 → 留 1 µm 容差，不然二分一路退回 lo
+			double tol = jam > 0 ? 1e-6 : 0.0;
 			for (int i = 0; i < BISECT_STEPS; i++) {
 				double mid = 0.5 * (lo + hi);
-				if (shoeGap(anchor, strut, up, f, mid, null) >= 0) lo = mid; else hi = mid;
+				if (shoeGap(anchor, strut, up, f, mid, null, travel) + jam >= -tol) lo = mid; else hi = mid;
 			}
 		}
 		double[] at = new double[6];
-		shoeGap(anchor, strut, up, f, lo, at);
+		shoeGap(anchor, strut, up, f, lo, at, travel);
 		WheelVec centre = new WheelVec(at[0], at[1], at[2]);
 		double ns = at[3], ny = at[4];
 		WheelVec n = new WheelVec(dx * ns, ny, dz * ns).normalize(WheelVec.UP);
-		return new WheelContact(true, lo, n, centre.addScaled(n, -at[5]));
+		return new WheelContact(true, lo, n, centre.addScaled(n, -at[5]), stroke(travel), capGap, capPoint, capNormal);
+	}
+
+	/** TR-5 外形能压多深 m：各圆上限里最大的（负重轮那段；端轮装着挡泥板时更早停）；没有上限 = travel。 */
+	private double stroke(double travel) {
+		if (shoeCap == null) return travel;
+		double m = 0.0;
+		for (double c : shoeCap) m = Math.max(m, Math.min(travel, c));
+		return m;
+	}
+
+	/** TR-5 圆 i 压过它的上限（{@link #shoeCap}）时相对轮心往下留多少 m（停在上限处，不再跟着轮心往上）。 */
+	private double capDrop(int i, double t, double travel) {
+		if (shoeCap == null || !(shoeCap[i] < Double.POSITIVE_INFINITY)) return 0.0;
+		return Math.max(0.0, travel - shoeCap[i] - t);
 	}
 
 	/**
@@ -275,7 +369,7 @@ public final class WheelGround {
 	 * 间隙在最小值 {@link #SHOE_TIE} 以内、且法线与最近那处同一个面的圆按 (SHOE_TIE − 多出的间隙) 加权平均——平地上整段平段
 	 * 同时着地，取一端会在两端之间来回跳（力臂跳 0.9 m，停车也抖），加权后落在着地段中间，车身略倾时连续移向低的一端。
 	 */
-	private double shoeGap(WheelVec anchor, WheelVec strut, WheelVec up, WheelVec f, double t, double[] at) {
+	private double shoeGap(WheelVec anchor, WheelVec strut, WheelVec up, WheelVec f, double t, double[] at, double travel) {
 		WheelVec hub = anchor.addScaled(strut, t);
 		int k = shoe.length / 3;
 		double best = Double.POSITIVE_INFINITY, bns = 0, bny = 1;
@@ -283,8 +377,8 @@ public final class WheelGround {
 		for (int pass = at == null ? 1 : 0; pass < 2; pass++) {
 			for (int i = 0; i < k; i++) {
 				int j = Math.min(k - 1, i + 1);
-				double s0i = shoe[3 * i], y0i = shoe[3 * i + 1], r0 = shoe[3 * i + 2];
-				double s1 = shoe[3 * j], y1 = shoe[3 * j + 1], r1 = shoe[3 * j + 2];
+				double s0i = shoe[3 * i], y0i = shoe[3 * i + 1] - capDrop(i, t, travel), r0 = shoe[3 * i + 2];
+				double s1 = shoe[3 * j], y1 = shoe[3 * j + 1] - capDrop(j, t, travel), r1 = shoe[3 * j + 2];
 				double len = Math.sqrt((s1 - s0i) * (s1 - s0i) + (y1 - y0i) * (y1 - y0i));
 				int steps = j == i ? 0 : Math.max(1, (int) Math.ceil(len / SHOE_STEP));
 				for (int q = (i == 0 ? 0 : 1); q <= steps; q++) {
@@ -369,6 +463,10 @@ public final class WheelGround {
 		int k = (int) Math.floor(u);
 		k = Math.max(0, Math.min(heights.length - 2, k));
 		double a = heights[k], b = heights[k + 1];
+		if (edges != null && Double.isFinite(edges[k])) {
+			double v = s < edges[k] ? a : b;
+			return Double.isFinite(v) ? v : Double.NEGATIVE_INFINITY;
+		}
 		if (!Double.isFinite(a) || !Double.isFinite(b)) return Double.NEGATIVE_INFINITY;
 		return a + (b - a) * (u - k);
 	}
@@ -389,8 +487,7 @@ public final class WheelGround {
 	}
 
 	private double[] closest(double s, double y, int from, int to) {
-		double bestD = Double.POSITIVE_INFINITY;
-		double[] best = {s, Double.NEGATIVE_INFINITY, 1, 0};
+		double[] best = {Double.POSITIVE_INFINITY, s, Double.NEGATIVE_INFINITY, 1, 0};
 		double prevS = Double.NaN, prevY = Double.NaN;
 		boolean started = false;
 		int n = heights.length;
@@ -398,7 +495,7 @@ public final class WheelGround {
 			double ps, py;
 			if (k == -1 || k == n) {
 				int idx = k == -1 ? firstFinite() : lastFinite();
-				if (idx < 0) return best;
+				if (idx < 0) return new double[]{best[1], best[2], best[3], best[4]};
 				ps = s0 + idx * SPACING + (k == -1 ? -END_EXTEND : END_EXTEND);
 				py = heights[idx];
 			} else {
@@ -407,26 +504,49 @@ public final class WheelGround {
 			}
 			if (!Double.isFinite(py)) {
 				started = false;
-				continue;
+			} else {
+				if (started) segment(s, y, prevS, prevY, ps, py, best);
+				prevS = ps;
+				prevY = py;
+				started = true;
 			}
-			if (started) {
-				double ex = ps - prevS, ey = py - prevY, len2 = ex * ex + ey * ey;
-				double u = len2 > 1e-12 ? ((s - prevS) * ex + (y - prevY) * ey) / len2 : 0;
-				u = u < 0 ? 0 : (u > 1 ? 1 : u);
-				double qx = prevS + ex * u, qy = prevY + ey * u;
-				double d = (s - qx) * (s - qx) + (y - qy) * (y - qy);
-				if (d < bestD) {
-					bestD = d;
-					double el = Math.sqrt(len2);
-					best = new double[]{qx, qy, el > 1e-9 ? ex / el : 1, el > 1e-9 ? ey / el : 0};
+			// TR-5 墙 / 沟边：这段里先平着走到落差处，竖直一面下 / 上到下一点的高度
+			if (edges != null && k >= 0 && k < n - 1 && Double.isFinite(edges[k])) {
+				double e = edges[k], nb = heights[k + 1];
+				if (started) {
+					segment(s, y, prevS, prevY, e, prevY, best);
+					prevS = e;
+				}
+				if (Double.isFinite(nb)) {
+					if (started) segment(s, y, prevS, prevY, e, nb, best);
+					prevS = e;
+					prevY = nb;
+					started = true;
+				} else {
+					started = false;
 				}
 			}
-			prevS = ps;
-			prevY = py;
-			started = true;
 		}
-		return best;
+		return new double[]{best[1], best[2], best[3], best[4]};
 	}
+
+	/** 线段 (ax, ay) → (bx, by) 上离 (s, y) 最近的点比 best {距离², 点 s, 点 y, 方向 s, 方向 y} 近就换上。 */
+	private static void segment(double s, double y, double ax, double ay, double bx, double by, double[] best) {
+		double ex = bx - ax, ey = by - ay, len2 = ex * ex + ey * ey;
+		double u = len2 > 1e-12 ? ((s - ax) * ex + (y - ay) * ey) / len2 : 0;
+		u = u < 0 ? 0 : (u > 1 ? 1 : u);
+		double qx = ax + ex * u, qy = ay + ey * u;
+		double d = (s - qx) * (s - qx) + (y - qy) * (y - qy);
+		if (d < best[0]) {
+			double el = Math.sqrt(len2);
+			best[0] = d;
+			best[1] = qx;
+			best[2] = qy;
+			best[3] = el > 1e-9 ? ex / el : 1;
+			best[4] = el > 1e-9 ? ey / el : 0;
+		}
+	}
+
 
 	private int firstFinite() {
 		for (int k = 0; k < heights.length; k++) if (Double.isFinite(heights[k])) return k;

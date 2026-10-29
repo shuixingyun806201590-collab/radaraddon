@@ -22,6 +22,9 @@ from zfight_lib import find, FACE_NAME  # noqa: E402
 
 TOL = 0.05
 TOUCH = 0.05
+# TR-5 下段绕方块棱时履带反弯（凹折：后一块 rotX 比前一块大）：整块刚体板的胶垫（外表面那块 link）在棱那一侧碰一点（真履带板
+# 胶垫会压缩，碰的那一面贴着棱、被方块挡住）。只放宽相邻两块胶垫对胶垫到 BACKBEND_TOL；导向齿 / 连接器 / 轮子 / 凸弯照 TOL
+BACKBEND_TOL, BACKBEND_TURN = 0.35, 1e-6
 
 
 def sat_depth(a, b):
@@ -100,7 +103,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0):
     return items, links, skirt
 
 
-def scan(items, nlinks, worst, name):
+def scan(items, nlinks, worst, name, rots=None):
     """两两分离轴测试（按 z 排序扫窗口剪枝）；同一标签（同一格同一件 / 同一块履带板）不查，履带板之间只查环上相邻两块。"""
     order = sorted(range(len(items)), key=lambda i: items[i][0][1][2])
     rad = [math.sqrt(sum(h * h for h in o[3])) for o, _, _ in items]
@@ -126,7 +129,15 @@ def scan(items, nlinks, worst, name):
                 continue
             dep = sat_depth(oi, oj)
             key = frozenset((ci["part"], cj["part"]))
-            if dep > TOL and key not in G.ALLOWED:
+            tol = TOL
+            if rots is not None and ti[0] == "L" and tj[0] == "L" and key == frozenset(("link",)):
+                ka, kb = int(ti[1:]), int(tj[1:])
+                if (kb - ka) % nlinks != 1:
+                    ka, kb = kb, ka
+                back = math.remainder(rots[kb] - rots[ka], 2 * math.pi)   # 反弯（凹折）：后一块的 rotX 比前一块大
+                if back >= BACKBEND_TURN:
+                    tol = BACKBEND_TOL
+            if dep > tol and key not in G.ALLOWED:
                 w = " × ".join(sorted((ci["part"], cj["part"])))
                 if dep > worst.get(w, (0, ""))[0]:
                     worst[w] = (dep, name)
@@ -144,7 +155,11 @@ def loop_checks(kind, n, of, orr, comps, name, problems):
     gaps = [math.dist(pts[i][:2], pts[(i + 1) % 600][:2]) for i in range(600)]
     if max(gaps) > total / 600.0 + 1e-6:
         problems.append(f"{kind} [{name}]: 环带沿弧长跳变 {max(gaps):.4f}")
-    for z, y, r, role in circles:
+    # TR-5 画出来的压着履带的圆（诱导轮 / 负重轮 / 主动轮）都在环内；接地圆没有轮子，下段可以从它里面斜着垂过去
+    for ci in G.loop_presses(circles):
+        z, y, r, role = circles[ci][:4]
+        if role == "contact":
+            continue   # 端格压地接地圆没画轮子：过棱反弯时履带从它里面斜着搭过去（geometry._round_pegs）
         dmin = min(_seg_dist((y, z), pts[i][:2], pts[(i + 1) % 600][:2]) for i in range(600))
         if dmin < r - 0.02:
             problems.append(f"{kind} [{name}]: {role} 圆伸出环带 {r - dmin:.3f} px")
@@ -178,7 +193,8 @@ def check(kind, verbose=False):
                         # TR-3 液气升到最高（轮心再往下 6 / 8 px，扭杆摆臂摆得最斜）只扫静载 / 下垂 / 压到底三种
                         for hydro in ((0.0, G.hydro_max(kind)) if pname in ("static", "droop", "bump") else (0.0,)):
                             items, links, _ = row_items(mdl, kind, comps, of, orr, d, right, by_bone, hydro)
-                            scan(items, len(links), worst, f"{'R' if right else 'L'} {name} d={d * 16:.1f}px h={hydro:.2f}")
+                            rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
+                            scan(items, len(links), worst, f"{'R' if right else 'L'} {name} d={d * 16:.1f}px h={hydro:.2f}", rots)
     # 轮轴插进安装板（各种格、端轮各种偏移）
     for ctype, (front, back) in ((G.MID, (True, True)), (G.FRONT_END, (False, True)), (G.REAR_END, (True, False)), (G.SINGLE, (False, False))):
         for off in offs:
