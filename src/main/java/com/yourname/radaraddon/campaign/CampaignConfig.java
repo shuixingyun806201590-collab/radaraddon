@@ -53,7 +53,9 @@ public final class CampaignConfig {
         // （不算物理、不挂跟飞区块票），进入 shell_near 交还物理/TAOV；shell_limit 同时存在的壳数，shell_period 几 tick 传送一次。
         Map.entry("shell",0d),Map.entry("shell_far",3500d),Map.entry("shell_near",1500d),Map.entry("shell_limit",8d),Map.entry("shell_period",1d),
         // 控制区路网（RD-1，用户 10-29）：roads=1 规划并施工节点间道路/桥；road_blocks_tick = 施工每 tick 最多放置/清除的方块数（只在已加载区块）。
-        Map.entry("roads",1d),Map.entry("road_blocks_tick",160d));
+        Map.entry("roads",1d),Map.entry("road_blocks_tick",160d),
+        // 地面 AI 坦克（GV-5，PL-007）：1 = 节点 T-72 换成真会开的 VS 坦克（CampaignGroundTanks），0 = 回退旧的静态方块 T-72（同一批战役单位，平滑切换）。
+        Map.entry("ground_ai",1d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }

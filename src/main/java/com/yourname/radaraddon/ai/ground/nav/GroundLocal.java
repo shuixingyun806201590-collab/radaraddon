@@ -111,6 +111,8 @@ public final class GroundLocal {
 	// contacts already inside our margin at the current pose (deadlock escape: moving apart from them is allowed, closing is not)
 	private boolean[] touching = new boolean[16];
 	private double[] touchDist = new double[16];
+	// GV-5: contacts whose hull box already overlaps ours (margin 0) at the current pose; escaping a "touching" contact may not create a new overlap
+	private boolean[] overlapNow = new boolean[16];
 	// predicted contact poses per rollout step (x, z, heading, margin), filled once per decision: the candidate loop only reads them
 	private double[] cpx = new double[16 * (STEPS + 1)], cpz = new double[16 * (STEPS + 1)], cph = new double[16 * (STEPS + 1)], cpm = new double[16 * (STEPS + 1)];
 
@@ -174,6 +176,7 @@ public final class GroundLocal {
 		if (touching.length < nContacts) {
 			touching = new boolean[nContacts + 8];
 			touchDist = new double[nContacts + 8];
+			overlapNow = new boolean[nContacts + 8];
 			cpx = new double[(nContacts + 8) * (STEPS + 1)];
 			cpz = new double[(nContacts + 8) * (STEPS + 1)];
 			cph = new double[(nContacts + 8) * (STEPS + 1)];
@@ -186,6 +189,7 @@ public final class GroundLocal {
 				touching[i] = false;
 			}
 			for (int i = 0; i < nContacts; i++) touching[i] = contactHit(i, own.x, own.z, own.heading, 0, false);
+			for (int i = 0; i < nContacts; i++) overlapNow[i] = boxNow(i, own.x, own.z, own.heading);
 		}
 		// pivot rule: large heading error at low speed
 		double aim = GroundNavMath.headingOf(tx - own.x, tz - own.z);
@@ -610,13 +614,26 @@ public final class GroundLocal {
 	 * True when contact i (as predicted for step k) meets the hull at (x, z, h). A contact we are already touching ({@code apart}) only
 	 * counts while the hull centre is not further from it than now: moving apart is the way out of a nose-to-nose stop.
 	 */
+	/** GV-5: the contact's box (current pose, margin 0) overlaps the hull's box at (x, z, h). */
+	private boolean boxNow(int i, double x, double z, double h) {
+		GroundContact c = contacts[i];
+		if (c.id == selfId && c.kind == GroundContact.FRIEND || c.kind != GroundContact.FRIEND || !(c.halfLength > 0.0)) return false;
+		return GroundNavMath.boxesOverlap(x, z, h, rules.halfLength, rules.halfWidth, c.x, c.z, c.heading, c.halfLength, c.halfWidth, 0.0);
+	}
+
 	private boolean contactHit(int i, double x, double z, double h, int k, boolean apart) {
 		GroundContact c = contacts[i];
 		if (c.id == selfId && c.kind == GroundContact.FRIEND) return false;
 		int at = i * (STEPS + 1) + k;
 		double px = cpx[at], pz = cpz[at], m = cpm[at];
 		double dx = px - x, dz = pz - z;
-		if (apart) return GroundNavMath.hypot(dx, dz) < touchDist[i] + 0.05 * k * dt;
+		if (apart) {
+			if (GroundNavMath.hypot(dx, dz) < touchDist[i] + 0.05 * k * dt) return true;
+			// GV-5 (8-tank bench: a follower crept and swung its nose into a mate that stopped 0.4 m ahead while both counted as "touching"):
+			// moving apart by the centre distance may still not push the hull box into the contact's box where it does not overlap now
+			return !overlapNow[i] && c.kind == GroundContact.FRIEND && c.halfLength > 0.0
+					&& GroundNavMath.boxesOverlap(x, z, h, rules.halfLength, rules.halfWidth, px, pz, cph[at], c.halfLength, c.halfWidth, 0.0);
+		}
 		if (c.kind == GroundContact.FRIEND && c.halfLength > 0.0) {
 			double reach = rules.halfDiag + c.radius + m;
 			if (dx * dx + dz * dz >= reach * reach) return false;

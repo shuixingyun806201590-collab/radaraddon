@@ -38,6 +38,8 @@ public final class GroundNavPilot {
 	public double stuckRadius = 8.0, stuckCost = 40.0, blockCost = 3.0, seekDirect = 120.0, seekReplanDist = 8.0, seekGain = 0.3;
 	public double joinBackGain = 2.0, joinBackMax = 12.0;
 	public int seekReplanEvery = 40, escapeDuration = 80, escapeMin = 20;
+	/** GV-5: ticks without a local decision after which the next due decision ignores the shared budgets (safety over throughput). */
+	public int localStarveTicks = 4;
 	/** Replans allowed from the end of a PARTIAL route before the task fails. */
 	public int partialReplanLimit = 3;
 	private int partialReplans;
@@ -402,7 +404,11 @@ public final class GroundNavPilot {
 		// every decideEvery ticks on a phase set by the id (vehicles that started together do not all sample on the same tick), and every
 		// tick while stopped (a stop must be re-examined at once)
 		boolean decide = (tick - lastDecideTick >= decideEvery && (tick + id) % decideEvery == 0) || intent.mode == GroundDriveIntent.STOP;
-		if (decide && budget.localLeft() && budget.timeLeft()) {
+		// GV-5: a decision put off localStarveTicks by the shared budgets is taken anyway: the 1 ms wall-clock cap and the local count budget
+		// throttle searches and map builds, never collision avoidance (8-tank bench, in-game cap: a tank drove 2 s blind at 11 m/s through
+		// mates that had stopped, because every tick the time was spent before its turn)
+		boolean starved = tick - lastDecideTick >= localStarveTicks;
+		if (decide && (starved || budget.localLeft() && budget.timeLeft())) {
 			lastDecideTick = tick;
 			long t2 = System.nanoTime();
 			local.decide(own, targetX, targetZ, targetHeading, targetSpeed, cap, fol, map, contacts, nContacts, reservations, id, priority, budget, intent);

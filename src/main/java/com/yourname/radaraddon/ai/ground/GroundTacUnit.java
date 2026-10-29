@@ -33,7 +33,10 @@ public final class GroundTacUnit {
 	public final GroundTacDrivable drivable;
 	public final GroundPicture picture = new GroundPicture();
 	private final GroundNavState navState = new GroundNavState();
-	/** GV-5 sets it from the track-damage hook (a belt shot off); the unit also infers it from a navigation that failed on stuck events. */
+	/**
+	 * Set by GV-5 from the TR-4 track hook ({@code TrackRowWatch}: a belt broken / thrown, a sprocket shot away). GV-5: no longer inferred
+	 * from a navigation that failed on stuck events — a stuck but healthy tank re-plans instead of fighting where it stands.
+	 */
 	public boolean immobile;
 	public int zone;
 	/** Platoon slot (0 = leader / alone) and the follower index in the GroundPlatoon (rank − 1). */
@@ -92,7 +95,7 @@ public final class GroundTacUnit {
 		p.z = navState.z;
 		p.heading = navState.heading;
 		p.speed = navState.speed;
-		p.immobile = immobile || (pilot.failed() && "stuck limit".equals(pilot.lastEvent));
+		p.immobile = immobile;
 		p.rank = rank;
 		p.mates = 0;
 		p.matesEngaged = 0;

@@ -18,7 +18,6 @@
 - `jh17/直升机 打不准 VS船`→[对地瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[实体早退适配审查](lessons/munition-adapter-audit.md)；替身实机待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的与接触](lessons/munition-guidance-contact.md)；替身实机待验。
-- `旋翼不转 扬尘`→[旋翼同步](lessons/rotor-sync.md)
 - `spark CC广播 getNow toDrop 票普查 存档`→[性能](lessons/server-perf-patches.md)/[区块](lessons/chunk-holder-scans.md)/[普查](lessons/chunk-ticket-census.md)；`AI交界减速`→[地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)。实机待验。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制与预测](lessons/munition-control-prediction.md)；G2替身过，滑翔弹实机未验。
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴`→[逻辑弹药边界](lessons/munition-runtime.md)；替身过待验。
@@ -27,7 +26,7 @@
 - `虚拟弹无特效 烟预算超限 高度任务代次 ID冲突`→[特效与高度任务](lessons/munition-fx-height.md)；替身过待验。
 - `机炮吊舱 开一炮卡一下 逻辑弹 CBC穿甲高爆 RcwsPerf`→[吊舱CBC弹](lessons/gun-pod-cbc.md)；替身过待验。
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)。
-- `车轮 轮胎`→[车轮](lessons/vs-wheels.md)/[抖溜](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[起落架](lessons/landing-gear.md)/[弹射](lessons/emals-deck.md)/[阻拦](lessons/arresting-gear.md)；`AI坦克`→[驶](lessons/ground-ai-drive.md)/[炮](lessons/ground-turret.md)/[路](lessons/ground-nav.md)/[网](lessons/campaign-roads.md)/[战](lessons/groundtac.md)
+- `车轮 轮胎`→[车轮](lessons/vs-wheels.md)/[抖溜](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[起落架](lessons/landing-gear.md)/[弹射](lessons/emals-deck.md)/[阻拦](lessons/arresting-gear.md)；`AI坦克`→[驶](lessons/ground-ai-drive.md)/[炮](lessons/ground-turret.md)/[路](lessons/ground-nav.md)/[网](lessons/campaign-roads.md)/[战](lessons/groundtac.md)/[营](lessons/ground-campaign.md)
 - `所有船消失 industry dropShips claim 维度`→[跨维度删船](lessons/ship-dimension.md)
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)；末包已迁出，实机未验。
 - `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)；待验
