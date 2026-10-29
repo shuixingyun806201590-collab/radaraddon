@@ -367,6 +367,126 @@ function loopPegs(cs) {
   }
   return pegs.map(([z, y]) => [z, y - C.LOOP_TAU]);
 }
+// TR-5 反弯圆（geometry._round_pegs / TrackLoop.roundPegs 同式）
+function turnA(a) { return a - TWO_PI * Math.floor(a / TWO_PI + 0.5); }
+function segClear(p, q, c) {
+  const dz = q[0] - p[0], dy = q[1] - p[1], ll = dz * dz + dy * dy;
+  const t = ll < 1e-24 ? 0 : Math.max(0, Math.min(1, ((c[0] - p[0]) * dz + (c[1] - p[1]) * dy) / ll));
+  const ez = p[0] + dz * t - c[0], ey = p[1] + dy * t - c[1], m = c[2] - 1e-7;
+  return ez * ez + ey * ey >= m * m;
+}
+function softLift(c, peg) {
+  if (peg[2] >= 0) return c;
+  const dz = c[0] - peg[0], dy = c[1] - peg[1], rr = c[2] - peg[2];
+  if (dz * dz + dy * dy >= rr * rr || dz * dz >= rr * rr) return c;
+  const t = Math.sqrt(rr * rr - dz * dz) - dy;
+  return t <= 0 ? c : [c[0], c[1] + t, c[2]];
+}
+function chainOk(ch, lo, hi, ups, lows) {
+  const th = [];
+  for (let i = lo; i < hi; i++) {
+    const a = ch[i], b = ch[i + 1], dz = b[0] - a[0], dy = b[1] - a[1];
+    if (Math.sqrt(dz * dz + dy * dy) < Math.abs(b[2] - a[2]) - 1e-9) return false;
+    const t = gtan(a, b);
+    if (t === null) return false;
+    th.push(t);
+  }
+  for (let i = lo + 1; i < hi; i++) {
+    const c = ch[i], r = c[2], tu = turnA(th[i - lo] - th[i - lo - 1]);
+    if ((r > 0 && tu < -1e-9) || (r < 0 && tu > 1e-9)) return false;
+    if (r < 0) {
+      for (const q of lows) {
+        const ez = q[0] - c[0], ey = q[1] - c[1];
+        if (ez * ez + ey * ey <= r * r + 1e-9) continue;
+        const off = turnA(Math.atan2(ey, ez) - (th[i - lo - 1] + PI / 2));
+        if ((-1e-9 <= -off && -off <= turnA(th[i - lo - 1] - th[i - lo]) + 1e-9) || Math.abs(off) < 1e-12) return false;
+      }
+    }
+  }
+  for (let i = lo; i < hi; i++) {
+    const a = ch[i], b = ch[i + 1], t = th[i - lo], st = Math.sin(t), ct = Math.cos(t);
+    const p = [a[0] + a[2] * st, a[1] - a[2] * ct], q = [b[0] + b[2] * st, b[1] - b[2] * ct];
+    for (const c of ups) if (!segClear(p, q, c)) return false;
+    const dz = q[0] - p[0], dy = q[1] - p[1], ll = dz * dz + dy * dy;
+    for (const w of lows) {
+      const u = (w[0] - p[0]) * dz + (w[1] - p[1]) * dy;
+      if (0 <= u && u <= ll && dz * (w[1] - p[1]) - dy * (w[0] - p[0]) > 1e-9 * Math.sqrt(ll)) return false;
+    }
+  }
+  return true;
+}
+function roundPegs(cs, ch, soft, lows) {
+  let rho = -Infinity;
+  for (const c of cs) if (c[3] === "contact" || c[3] === "road" || c[3] === "wheel") rho = Math.max(rho, c[2]);
+  if (rho === -Infinity) rho = cs[0][2];
+  const pidx = new Set(loopPresses(cs));
+  const hard = cs.filter(c => c[3] === "road" || c[3] === "wheel" || c[3] === "idler" || c[3] === "sprocket").map(c => [c[0], c[1], c[2]]);
+  const pts = [], softsInit = [];
+  cs.forEach((c, i) => { if (c[3] === "contact" && pidx.has(i)) { pts.push([c[0], c[1] - c[2]]); softsInit.push([c[0], c[1], c[2]]); } });
+  let softs = softsInit;
+  ch = ch.slice(); soft = soft.slice();
+  const g = (Math.sqrt(5) - 1) / 2;
+  let k = 1;
+  while (k < ch.length - 1) {
+    const a = ch[k];
+    if (a[2] !== 0) { k++; continue; }
+    const tIn = gtan(ch[k - 1], a), tOut = gtan(a, ch[k + 1]);
+    if (tIn === null || tOut === null || turnA(tIn - tOut) <= 1e-9) { k++; continue; }
+    const z = a[0], y = a[1];
+    const bound = tm => {
+      const uz = -Math.sin(tm), uy = Math.cos(tm); let r = rho;
+      for (const c of hard) {
+        const dz = c[0] - z, dy = c[1] - y, du = dz * uz + dy * uy;
+        if (du < c[2]) r = Math.min(r, Math.max(0, (dz * dz + dy * dy - c[2] * c[2]) / (2 * (c[2] - du))));
+      }
+      for (const [bz, by] of pts) {
+        const ez = bz - z, ey = by - y, eu = ez * uz + ey * uy;
+        if (eu < 0) r = Math.min(r, (ez * ez + ey * ey) / (-2 * eu));
+      }
+      return r;
+    };
+    let x0 = tOut, x1 = tIn, xa = x1 - g * (x1 - x0), xb = x0 + g * (x1 - x0), fa = bound(xa), fb = bound(xb);
+    for (let it = 0; it < 30; it++) {
+      if (fa < fb) { x0 = xa; xa = xb; fa = fb; xb = x0 + g * (x1 - x0); fb = bound(xb); }
+      else { x1 = xb; xb = xa; fb = fa; xa = x1 - g * (x1 - x0); fa = bound(xa); }
+    }
+    const tm = (x0 + x1) / 2, uz = -Math.sin(tm), uy = Math.cos(tm), rHi = bound(tm);
+    const trial = lam => {
+      const r = lam * rHi, peg = [z - r * uz, y - r * uy, -r], virt = [z - lam * rho * uz, y - lam * rho * uy, -lam * rho];
+      const nearA = soft[k - 1], nearB = soft[k + 1], za = ch[k - 1][0], zb = ch[k + 1][0];
+      const sc = softs.map(c => softLift((nearA && c[0] === za) || (nearB && c[0] === zb) ? softLift(c, virt) : c, peg));
+      const c2 = ch.slice(), s2 = soft.slice();
+      c2[k] = peg; s2[k] = false;
+      for (let i = 0; i < c2.length; i++) if (s2[i]) { const d = sc.find(e => e[0] === c2[i][0]); if (d) c2[i] = d; }
+      let j = k, has = true, moved = true;
+      while (moved) {
+        moved = false;
+        for (let i = j - 1; i <= j + 1; i++) {
+          const isPeg = has && i === j;
+          if (!(0 < i && i < c2.length - 1) || !(s2[i] || isPeg)) continue;
+          const ta = gtan(c2[i - 1], c2[i]), tb = gtan(c2[i], c2[i + 1]);
+          if (ta === null || tb === null) continue;
+          const tu = turnA(tb - ta);
+          if ((s2[i] && tu < -1e-9) || (isPeg && tu > 1e-9)) {
+            c2.splice(i, 1); s2.splice(i, 1);
+            if (isPeg) has = false; else if (i < j) j--;
+            moved = true; break;
+          }
+        }
+      }
+      if (!chainOk(c2, Math.max(0, j - 3), Math.min(c2.length - 1, j + 3), hard.concat(sc), lows)) return null;
+      return [c2, s2, has ? j : j - 1, sc];
+    };
+    let res = trial(1);
+    if (res === null) {
+      let lo = 0, hi = 1;
+      for (let it = 0; it < 30; it++) { const mid = (lo + hi) / 2, t = trial(mid); if (t === null) hi = mid; else { lo = mid; res = t; } }
+    }
+    if (res !== null) [ch, soft, k, softs] = res;
+    k++;
+  }
+  return ch;
+}
 // 拉紧的下段：从诱导轮到主动轮，从每个圆下面过（R > 0）、每个点上面过（R = 0）的最短路（漏斗法，按落点 z 排序）
 function funnel(obs) {
   const m = obs.length, seq = [0]; let a = 0;
@@ -423,10 +543,13 @@ function loop(cs) {
   const n = cs.length;
   if (n === 1) { const c = cs[0]; return { els: [["arc", 0, TWO_PI * c[2], c[0], c[1], c[2], -PI / 2]], len: TWO_PI * c[2], bottom: TWO_PI * c[2] }; }
   const c0 = cs[0], c1 = cs[n - 1];
-  const obs = [c0].concat(loopPresses(cs).filter(i => i > 0 && i < n - 1).map(i => cs[i])).map(c => [c[0], c[1], c[2]]);
-  for (const [z, y] of loopPegs(cs)) obs.push([z, y, 0]);
+  const press = loopPresses(cs).filter(i => i > 0 && i < n - 1).map(i => cs[i]);
+  const obs = [c0].concat(press).map(c => [c[0], c[1], c[2]]);
+  const pegs = loopPegs(cs);
+  for (const [z, y] of pegs) obs.push([z, y, 0]);
   obs.push([c1[0], c1[1], c1[2]]);
-  const seq = funnel(obs), con = seq.map(k => obs[k]), m = con.length, th = [];
+  const seq = funnel(obs), soft = seq.map(k => 0 < k && k <= press.length && press[k - 1][3] === "contact");
+  const con = roundPegs(cs, seq.map(k => obs[k]), soft, pegs), m = con.length, th = [];
   for (let k = 0; k < m - 1; k++) th.push(gtan(con[k], con[k + 1]));
   if (th.some(t => t === null)) return hullLoop(cs);
   const top = topWrap(cs, th[m - 2] - PI / 2);
@@ -442,6 +565,11 @@ function loop(cs) {
     if (k + 1 > 0 && k + 1 < m - 1 && con[k + 1][2] > 0) {
       const turn = wrapA(th[k + 1] - th[k]);
       e = arcEl(s, con[k + 1], th[k] - PI / 2, PI < turn && turn < TWO_PI - 1e-7 ? 0 : turn);
+      els.push(e); s += e[2];
+    } else if (k + 1 < m - 1 && con[k + 1][2] < 0) {
+      // 反弯圆：右转绕弧（ρ < 0：弧长 = ρ × 转角，两个负数）
+      const turn = wrapA(th[k] - th[k + 1]);
+      e = arcEl(s, con[k + 1], th[k] - PI / 2, PI < turn ? 0 : -turn);
       els.push(e); s += e[2];
     }
   }
@@ -473,8 +601,8 @@ function loopRef(lp, zref) {
       const tz = e[5];
       if (tz > EPS && e[3] - EPS <= zref && zref <= e[3] + tz * e[2] + EPS) return e[1] + Math.max(0, Math.min(e[2], (zref - e[3]) / tz));
     } else if (e[2] > 0) {
-      const a = -Math.acos(Math.max(-1, Math.min(1, (zref - e[3]) / e[5]))), off = wrapA(a - e[6]);
-      if (off <= e[2] / e[5] + EPS) return e[1] + Math.min(e[2], off * e[5]);
+      const a = -Math.acos(Math.max(-1, Math.min(1, (zref - e[3]) / e[5]))), off = e[5] > 0 ? wrapA(a - e[6]) : wrapA(e[6] - a), ar = Math.abs(e[5]);
+      if (off <= e[2] / ar + EPS) return e[1] + Math.min(e[2], off * ar);
     }
   }
   return 0;
@@ -486,7 +614,8 @@ function linkCount(kind, n, fo, ro) {
   return countCache[key];
 }
 // 一块履带板 [y, z, rotX]：两头的销在 s ∓ 节距/2，板朝两销连线；板心在环带上，凸弯处往里挪到两销连线中点
-function linkPlace(lp, s, step) {
+// 再沿板法线往外推到内表面让开每个画出来的轮子（容 PUSH_TOL）
+function linkPlace(lp, s, step, wheels, half) {
   let [y, z, ty, tz] = loopPoint(lp, s);
   const a = loopPoint(lp, s - step / 2), b = loopPoint(lp, s + step / 2);
   let cz = b[1] - a[1], cy = b[0] - a[0];
@@ -494,12 +623,27 @@ function linkPlace(lp, s, step) {
   if (ln > EPS) { cz /= ln; cy /= ln; } else { cz = tz; cy = ty; }
   const o = ((a[1] + b[1]) / 2 - z) * -ty + ((a[0] + b[0]) / 2 - y) * tz;
   if (o > 0) { z = z - ty * o; y = y + tz * o; }
+  let push = 0;
+  for (const [wz, wy, rw] of wheels || []) {
+    const u = (wz - z) * cz + (wy - y) * cy, v = (wy - y) * cz - (wz - z) * cy, e = Math.max(0, Math.abs(u) - C.SHOE_HALF);
+    if (v > 0 && e < rw) push = Math.max(push, Math.sqrt(rw * rw - e * e) + half - v - C.PUSH_TOL);
+  }
+  if (push > 0) { z = z + cy * push; y = y - cz * push; }
   return [y, z, Math.atan2(-cy, cz)];
 }
+// 画出来的轮子 [z, y, 画面半径]（geometry.drawn_wheels 同式）
+function drawnWheels(kind, cs) {
+  const p = P(kind), out = [];
+  for (const c of cs) {
+    if (c[3] === "idler" || c[3] === "sprocket") out.push([c[0], c[1], c[2] - p.belt / 2 - 0.05]);
+    else if (c[3] === "road" || c[3] === "wheel") out.push([c[0], c[1], p.road_r]);
+  }
+  return out;
+}
 function loopLinks(kind, us, fo, ro, d, lifts, lost) {
-  const n = us.length, lp = loop(rowCircles(kind, us, fo, ro, lifts, lost)), count = linkCount(kind, n, fo, ro);
-  const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [];
-  for (let k = 0; k < count; k++) out.push(linkPlace(lp, ref + C.P0 + d * 16 + k * step, step));
+  const n = us.length, cs = rowCircles(kind, us, fo, ro, lifts, lost), lp = loop(cs), count = linkCount(kind, n, fo, ro);
+  const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [], wheels = drawnWheels(kind, cs), half = P(kind).belt / 2;
+  for (let k = 0; k < count; k++) out.push(linkPlace(lp, ref + C.P0 + d * 16 + k * step, step, wheels, half));
   return out;
 }
 // 圆心在 z、半径 r 的轮子搭在下段履带上（不压进去）的最低圆心高；够不着 → null

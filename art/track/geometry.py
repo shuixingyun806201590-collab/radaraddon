@@ -594,18 +594,16 @@ def _seg_clear(p, q, c):
     return ez * ez + ey * ey >= (c[2] - 1e-7) ** 2
 
 
-SOFT_MIN = 1.0   # TR-5 端格压地接地圆最多缩到原半径的这么多倍（板绕它的凸弯半径；1 = 不缩）
-
-
-def _soft_shrink(c, peg):
-    """端格压地接地圆（没画轮子）底点不动、往里缩到让开反弯圆 peg（真履带从低处斜着搭到棱上，不贴着一个虚的圆绕上去）。"""
-    bz, by = c[0], c[1] - c[2]
-    ez, ey = bz - peg[0], by - peg[1]
-    if ey + peg[2] >= 0.0:
+def _soft_lift(c, peg):
+    """端格压地接地圆（没画轮子，虚的）半径不变、往上挪到让开反弯圆 peg：真履带从棱上斜着搭下去，不贴着虚圆绕上去（缩半径会让
+    凸弯太急，相邻两块板的导向齿相撞）。只在它比峰那边低（悬空 / 下垂那格）时才会碰上，抬起来是离开它的接地底点，不往地里扎。"""
+    if peg[2] >= 0.0:
         return c
-    # 缩到比 SOFT_MIN 倍原半径还小 → 凸弯太急（相邻两块板的导向齿 / 内表面角相撞），不缩
-    r = (ez * ez + ey * ey - peg[2] * peg[2]) / (2.0 * (-peg[2] - ey))
-    return c if r >= c[2] or r < SOFT_MIN * c[2] else (bz, by + r, r)
+    dz, dy, rr = c[0] - peg[0], c[1] - peg[1], c[2] - peg[2]
+    if dz * dz + dy * dy >= rr * rr or dz * dz >= rr * rr:
+        return c
+    t = math.sqrt(rr * rr - dz * dz) - dy
+    return c if t <= 0.0 else (c[0], c[1] + t, c[2])
 
 
 def _chain_ok(ch, lo, hi, uppers, lows):
@@ -655,7 +653,7 @@ def _round_pegs(circles, ch, soft, lows):
     """TR-5 下段在峰上尖折（点峰漏斗的结果 ch：(z, y, R) 接触链，soft[i] = 端格压地接地圆）→ 换成过峰的反弯圆 (z, y, −ρ)：
     整块刚体板过尖棱会顶进轮子、相邻两块胶垫相撞，真履带按几块板分摊着反弯。ρ 最大 = 接地圆半径（一个负重轮大小），圆在峰处的
     切向在进出走向之间取让画出来的轮子（诱导轮 / 负重轮 / 主动轮）和端格压地点最松的；再二分到整条链合法（有公切线、转向对、
-    直段不穿压着的圆）。端格压地接地圆（没画轮子，虚的）底点不动往里缩到让开反弯圆（真履带从低处斜着搭到棱上），缩到不贴就从链上
+    直段不穿压着的圆）。端格压地接地圆（没画轮子，虚的）半径不变往上挪到让开反弯圆（真履带从棱上斜着搭下去），挪到不贴就从链上
     拿掉。反弯圆只会把下段往上抬，照旧不低于接地外形。"""
     rho = max([c[2] for c in circles if c[3] in ("contact", "road", "wheel")] or [circles[0][2]])
     pidx = set(loop_presses(circles))
@@ -709,13 +707,13 @@ def _round_pegs(circles, ch, soft, lows):
         r_hi = bound(tm)
 
         def trial(lam):
-            # lam ∈ [0, 1]：反弯圆半径 lam × r_hi；挨着的端格压地接地圆按 lam × rho 的虚圆缩（硬约束把反弯圆卡小时，虚的接地圆照样
+            # lam ∈ [0, 1]：反弯圆半径 lam × r_hi；挨着的端格压地接地圆按 lam × rho 的虚圆抬（硬约束把反弯圆卡小时，虚的接地圆照样
             # 让开、履带斜着搭过来，折角本身变小）。lam = 0 = 原来的尖折（合法）
             r = lam * r_hi
             peg = (z - r * uz, y - r * uy, -r)
             virt = (z - lam * rho * uz, y - lam * rho * uy, -lam * rho)
             near = {ch[k - 1][0] if soft[k - 1] else None, ch[k + 1][0] if soft[k + 1] else None}
-            sc = [_soft_shrink(_soft_shrink(c, virt) if c[0] in near else c, peg) for c in softs]
+            sc = [_soft_lift(_soft_lift(c, virt) if c[0] in near else c, peg) for c in softs]
             c2, s2 = ch[:k] + [peg] + ch[k + 1:], soft[:k] + [False] + soft[k + 1:]
             for i in range(len(c2)):
                 if s2[i]:
