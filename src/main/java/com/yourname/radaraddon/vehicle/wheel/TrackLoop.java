@@ -28,8 +28,6 @@ public final class TrackLoop {
 	public static final double LOOP_TAU = 0.03;
 	/** 履带板半长 px（节距 4，缝 0.8；geometry.SHOE_HALF）。 */
 	static final double SHOE_HALF = 1.6;
-	/** TR-5 端格压地接地圆最多缩到原半径的这么多倍（板绕它的凸弯半径；1 = 不缩）。geometry.SOFT_MIN。 */
-	static final double SOFT_MIN = 1.0;
 	/** TR-5 履带板内表面可以碰进画出来的轮子外接圆这么多 px（负重轮 16 边形平边本来就在外接圆里 0.1 px）。geometry.PUSH_TOL。 */
 	static final double PUSH_TOL = 0.04;
 	private static final double EPS = 1e-9, TWO_PI = 2.0 * Math.PI;
@@ -373,13 +371,16 @@ public final class TrackLoop {
 		return ez * ez + ey * ey >= m * m;
 	}
 
-	/** 端格压地接地圆（没画轮子）底点不动、往里缩到让开反弯圆 peg。geometry._soft_shrink 同式。 */
-	private static double[] softShrink(double[] c, double[] peg) {
-		double bz = c[0], by = c[1] - c[2], ez = bz - peg[0], ey = by - peg[1];
-		if (ey + peg[2] >= 0.0) return c;
-		// 缩到比 SOFT_MIN 倍原半径还小 → 凸弯太急（相邻两块板的导向齿 / 内表面角相撞），不缩
-		double r = (ez * ez + ey * ey - peg[2] * peg[2]) / (2.0 * (-peg[2] - ey));
-		return r >= c[2] || r < SOFT_MIN * c[2] ? c : new double[]{bz, by + r, r};
+	/**
+	 * 端格压地接地圆（没画轮子，虚的）半径不变、往上挪到让开反弯圆 peg：真履带从棱上斜着搭下去（缩半径会让凸弯太急、导向齿相撞）。
+	 * geometry._soft_lift 同式。
+	 */
+	private static double[] softLift(double[] c, double[] peg) {
+		if (peg[2] >= 0.0) return c;
+		double dz = c[0] - peg[0], dy = c[1] - peg[1], rr = c[2] - peg[2];
+		if (dz * dz + dy * dy >= rr * rr || dz * dz >= rr * rr) return c;
+		double t = Math.sqrt(rr * rr - dz * dz) - dy;
+		return t <= 0.0 ? c : new double[]{c[0], c[1] + t, c[2]};
 	}
 
 	/** 接触链 ch[lo..hi] 一段合法：有公切线、转向对、直段不穿压着的圆 ups、不从峰 lows 下面过（反弯圆弧上也不）。geometry._chain_ok 同式。 */
@@ -437,7 +438,7 @@ public final class TrackLoop {
 	/**
 	 * TR-5 下段在峰上尖折 → 换成过峰的反弯圆 {z, y, −ρ}（整块刚体板过尖棱会顶进轮子、相邻两块胶垫相撞，真履带按几块板分摊着反弯）：
 	 * ρ 最大 = 接地圆半径，圆在峰处的切向在进出走向之间取让画出来的轮子和端格压地点最松的（黄金分割），再二分到整条链合法；
-	 * 端格压地接地圆（没画轮子）底点不动往里缩、缩到不贴就从链上拿掉。geometry._round_pegs 同式。
+	 * 端格压地接地圆（没画轮子）半径不变往上挪让开、挪到不贴就从链上拿掉。geometry._round_pegs 同式。
 	 * @return 新的接触链；soft 同步更新
 	 */
 	private static List<double[]> roundPegs(double[] z, double[] y, double[] r, double[] role, int[] press, List<double[]> chIn,
@@ -527,8 +528,8 @@ public final class TrackLoop {
 		return gtan(a, b);
 	}
 
-	static double[] softShrinkFor(double[] c, double[] peg) {
-		return softShrink(c, peg);
+	static double[] softLiftFor(double[] c, double[] peg) {
+		return softLift(c, peg);
 	}
 
 	/**

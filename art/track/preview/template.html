@@ -375,11 +375,12 @@ function segClear(p, q, c) {
   const ez = p[0] + dz * t - c[0], ey = p[1] + dy * t - c[1], m = c[2] - 1e-7;
   return ez * ez + ey * ey >= m * m;
 }
-function softShrink(c, peg) {
-  const bz = c[0], by = c[1] - c[2], ez = bz - peg[0], ey = by - peg[1];
-  if (ey + peg[2] >= 0) return c;
-  const r = (ez * ez + ey * ey - peg[2] * peg[2]) / (2 * (-peg[2] - ey));
-  return r >= c[2] || r < C.SOFT_MIN * c[2] ? c : [bz, by + r, r];
+function softLift(c, peg) {
+  if (peg[2] >= 0) return c;
+  const dz = c[0] - peg[0], dy = c[1] - peg[1], rr = c[2] - peg[2];
+  if (dz * dz + dy * dy >= rr * rr || dz * dz >= rr * rr) return c;
+  const t = Math.sqrt(rr * rr - dz * dz) - dy;
+  return t <= 0 ? c : [c[0], c[1] + t, c[2]];
 }
 function chainOk(ch, lo, hi, ups, lows) {
   const th = [];
@@ -453,7 +454,7 @@ function roundPegs(cs, ch, soft, lows) {
     const trial = lam => {
       const r = lam * rHi, peg = [z - r * uz, y - r * uy, -r], virt = [z - lam * rho * uz, y - lam * rho * uy, -lam * rho];
       const nearA = soft[k - 1], nearB = soft[k + 1], za = ch[k - 1][0], zb = ch[k + 1][0];
-      const sc = softs.map(c => softShrink((nearA && c[0] === za) || (nearB && c[0] === zb) ? softShrink(c, virt) : c, peg));
+      const sc = softs.map(c => softLift((nearA && c[0] === za) || (nearB && c[0] === zb) ? softLift(c, virt) : c, peg));
       const c2 = ch.slice(), s2 = soft.slice();
       c2[k] = peg; s2[k] = false;
       for (let i = 0; i < c2.length; i++) if (s2[i]) { const d = sc.find(e => e[0] === c2[i][0]); if (d) c2[i] = d; }
