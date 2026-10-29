@@ -1124,5 +1124,25 @@
   "track_repair_end": {
     "sounds": [{ "name": "radaraddon:track_repair_end", "stream": false }],
     "subtitle": "subtitles.radaraddon.track_repair"
+  },
+  "track_hit_small": {
+    "sounds": [{ "name": "radaraddon:track_hit_small_1", "stream": false }, { "name": "radaraddon:track_hit_small_2", "stream": false }, { "name": "radaraddon:track_hit_small_3", "stream": false }, { "name": "radaraddon:track_hit_small_4", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_hit"
+  },
+  "track_ricochet": {
+    "sounds": [{ "name": "radaraddon:track_ricochet_1", "stream": false }, { "name": "radaraddon:track_ricochet_2", "stream": false }, { "name": "radaraddon:track_ricochet_3", "stream": false }, { "name": "radaraddon:track_ricochet_4", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_ricochet"
+  },
+  "track_hit_big": {
+    "sounds": [{ "name": "radaraddon:track_hit_big_1", "stream": false }, { "name": "radaraddon:track_hit_big_2", "stream": false }, { "name": "radaraddon:track_hit_big_3", "stream": false }, { "name": "radaraddon:track_hit_big_4", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_hit"
+  },
+  "track_snap": {
+    "sounds": [{ "name": "radaraddon:track_snap_1", "stream": false }, { "name": "radaraddon:track_snap_2", "stream": false }, { "name": "radaraddon:track_snap_3", "stream": false }, { "name": "radaraddon:track_snap_4", "stream": false }, { "name": "radaraddon:track_snap_5", "stream": false }, { "name": "radaraddon:track_snap_6", "stream": false }, { "name": "radaraddon:track_snap_7", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_snap"
+  },
+  "track_destroyed": {
+    "sounds": [{ "name": "radaraddon:track_destroyed_1", "stream": false }, { "name": "radaraddon:track_destroyed_2", "stream": false }, { "name": "radaraddon:track_destroyed_3", "stream": false }, { "name": "radaraddon:track_destroyed_4", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_destroyed"
   }
 }

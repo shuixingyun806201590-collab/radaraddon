@@ -540,6 +540,11 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	 * 的算打在负重轮上。返回是否扣了。
 	 */
 	public boolean applyHit(int part, double dmg, Vec3 at, boolean heat) {
+		return applyHit(part, dmg, at, heat, false);
+	}
+
+	/** 同上；{@code small} = 机炮小口径（TR-5 R1 命中声分大 / 小口径）。 */
+	public boolean applyHit(int part, double dmg, Vec3 at, boolean heat, boolean small) {
 		if (!(level instanceof ServerLevel sl) || !(dmg > 0)) return false;
 		boolean end = cellType() != TrackPose.MID;
 		boolean broke;
@@ -557,7 +562,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		setChanged();
 		sendData();
-		TrackDamageFx.hit(sl, TrackDamageFx.world(level, worldPosition, at), broke, heat);
+		TrackDamageFx.hit(sl, TrackDamageFx.world(level, worldPosition, at), broke, heat, small);
 		long ship = boundShipId();
 		if (ship > 0) VsPhysics.wakeById(ship);
 		return true;

@@ -158,6 +158,12 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> TRACK_REPAIR_START = register("track_repair_start");
     public static final RegistryObject<SoundEvent> TRACK_REPAIR_USE = register("track_repair_use");
     public static final RegistryObject<SoundEvent> TRACK_REPAIR_END = register("track_repair_end");
+    /** TR-5 R1 履带中弹（用户 10-29 素材，每组几段随机）：机炮小口径 / 跳弹呼啸 / 大口径与破甲 / 打断 / 断了的排上的格被打烂拆掉。 */
+    public static final RegistryObject<SoundEvent> TRACK_HIT_SMALL = registerFixed("track_hit_small", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_RICOCHET = registerFixed("track_ricochet", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_HIT_BIG = registerFixed("track_hit_big", 96f);
+    public static final RegistryObject<SoundEvent> TRACK_SNAP = registerFixed("track_snap", 96f);
+    public static final RegistryObject<SoundEvent> TRACK_DESTROYED = registerFixed("track_destroyed", 64f);
 
     /**
      * 核弹机拦截支线（CZ-1）：防空警报（公有领域录音 Civil-defense-siren-waver，见 sounds/ATTRIBUTION.txt），起转 / 循环 / 收尾三段，

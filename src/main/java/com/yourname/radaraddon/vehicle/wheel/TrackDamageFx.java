@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -29,18 +28,32 @@ public final class TrackDamageFx {
 		return w == null ? shipyardPoint : w;
 	}
 
-	/** 中弹：火花 + 碎片 + 一小团烟 + 金属撞击声；打断 / 打坏时再加崩断声和飞出去的履带板碎块。 */
-	public static void hit(ServerLevel level, Vec3 at, boolean broke, boolean heat) {
+	/**
+	 * 中弹：火花 + 碎片 + 一小团烟；打断 / 打坏时再加飞出去的履带板碎块。TR-5 R1 声音换成用户 10-29 给的录音（各组随机挑一段）：
+	 * 没打断 = 机炮小口径命中（{@code small}，35% 再叠一声跳弹呼啸）/ 大口径与破甲命中；打断 / 打坏 = 崩断那一声。
+	 */
+	public static void hit(ServerLevel level, Vec3 at, boolean broke, boolean heat, boolean small) {
 		send(level, MianbaosModernwarfareModParticleTypes.SPARK.get(), at, 10, 0.15, 0.6);
 		send(level, MianbaosModernwarfareModParticleTypes.SPARK_2.get(), at, 5, 0.1, 0.4);
 		send(level, ModParticles.BACKFACE_CHIP.get(), at, broke ? 14 : 6, 0.1, 0.35);
 		send(level, MianbaosModernwarfareModParticleTypes.SSMOKE_6SMALL.get(), at, heat ? 4 : 2, 0.15, 0.02);
-		play(level, at, MianbaosModernwarfareModSounds.TURRET_HURT.get(), 2.0f, 0.85f + level.random.nextFloat() * 0.25f);
 		if (broke) {
 			send(level, ModParticles.WARIUM_FRAG.get(), at, 6, 0.2, 0.5);
 			send(level, MianbaosModernwarfareModParticleTypes.SHRAPNELTRAILPARTICLE_2.get(), at, 4, 0.2, 0.3);
-			play(level, at, crack(level), 2.5f, 0.8f);
+			play(level, at, ModSounds.TRACK_SNAP.get(), 1.0f, 0.95f + level.random.nextFloat() * 0.1f);
+		} else if (small && !heat) {
+			play(level, at, ModSounds.TRACK_HIT_SMALL.get(), 1.0f, 0.95f + level.random.nextFloat() * 0.1f);
+			if (level.random.nextFloat() < 0.35f) play(level, at, ModSounds.TRACK_RICOCHET.get(), 1.0f, 0.9f + level.random.nextFloat() * 0.2f);
+		} else {
+			play(level, at, ModSounds.TRACK_HIT_BIG.get(), 1.0f, 0.95f + level.random.nextFloat() * 0.1f);
 		}
+	}
+
+	/** TR-5 R1 断带 / 甩掉的排上的履带格被炮弹打烂拆掉（{@link TrackShellScope} 放行那一下）：碎块 + 用户录音。 */
+	public static void destroyed(ServerLevel level, Vec3 at) {
+		send(level, ModParticles.WARIUM_FRAG.get(), at, 8, 0.25, 0.5);
+		send(level, ModParticles.BACKFACE_CHIP.get(), at, 12, 0.2, 0.4);
+		play(level, at, ModSounds.TRACK_DESTROYED.get(), 1.0f, 0.95f + level.random.nextFloat() * 0.1f);
 	}
 
 	/** 履带从车上甩下来：沿着落地那条链冒尘、一串哗啦声。 */
