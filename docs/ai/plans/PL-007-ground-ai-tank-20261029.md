@@ -62,6 +62,10 @@
 - `GroundTerrain`（GV-2 拥有）：`height(x,z)`、`cellClass(x,z)`（可通行/水/树叶/硬障碍/未知）、`version(chunk)`；游戏实现只读已加载区块，测试实现是合成地形。
 - `GroundDriveIntent`（GV-2 → GV-1）：期望速度 m/s（可负）、期望航向或曲率、停车点；GV-1 负责执行与保护。
 - 方块 id：`ground_ai_core`（GV-1 注册）；GV-3 生成蓝图时引用它。
+- **GV-3 登记（10-29，执行者 Opus）**：
+  - 蓝图 `data/radaraddon/ground_blueprints/t72.nbt`（原版结构格式 + `gv` 元数据），车头 = 南（+z），核心 `radaraddon:ground_ai_core[facing=south]` 放在结构 (1,0,4)（炮塔正下方右侧，GV-1 未注册时读成空气、蓝图照建）；两侧各 7 格 `track_heavy`（右 = 结构 x 0，左 = x 4），**没有 Create 传动**：GV-1 的驱动覆盖必须在没有动力网络时也给履带地速。质量（VS 表）组装后 51 t（炮塔是结构实体不计入），组装前 76 t；重心在转台后 0.21 m、离地 1.0 m。
+  - 生成：`GroundTankSpawner.request(level, "t72", 地面点, 车头MC偏航)` → 数 tick 建成（放方块 → 建船 → 转向 → 补胶 → 组转台）；`GroundGunRegistry.attach(level, 船号, 转台船坞坐标, 蓝图)` 接管火控（读档后 GV-5 要重新 attach，GV-3 不存盘）。
+  - 火控（GV-4）：`GroundGunnery.aimAt(世界点, 速度m/s[, 半径])`、`hold()`、`ready()`、`fire()`、`aimError()`（°）、`ammo()`、`blockReason()`；`GroundGunRegistry.external(船号, true)` 后注册表只 tick 不再自己瞄。**射界**：+14° 平地约 390 m（8 格/tick、g −0.05），超出报 `above elevation limit`；近处低于俯角报 `below depression limit`；L6 的 150–600 m 请改为 ≤ 380 m 或抢高地。
 
 ## 7 拍板（用户 10-29）
 蓝图程序生成｜真实 CBC 穿甲弹｜真实转动炮塔｜只接战役敌人。其余按本卡推荐执行。
