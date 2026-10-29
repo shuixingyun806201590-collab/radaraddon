@@ -1,0 +1,352 @@
+"""PL-008 D1 (TK-007 1.2/1.4/1.5/3.7/3.8): console membership BFS, placement verdicts, core recompute,
+NBT round trip, layout snapshot, carried drop data, panel load audit, channel skeleton (packets 2/3).
+Compiles the REAL production classes in console/ against minimal stubs and runs them.
+Run: python tools/ai/test_console_members.py   (fails on code before D1: the classes do not exist)
+"""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / 'build/console-members-test'
+SRC = ROOT / 'src/main/java/com/yourname/radaraddon/console'
+PROD = ['ConsoleNodeKind', 'ConsoleScan', 'ConsoleMeasure', 'ConsolePlaceVerdict', 'ConsoleMembers',
+        'ConsoleCoreBlockEntity', 'ConsolePanelBlockEntity', 'ConsolePanelAudit', 'ConsoleAuditEntry', 'ConsoleLog',
+        'ConsoleNetwork', 'ConsolePanelSyncPacket', 'ConsoleCoreSyncPacket']
+
+STUBS = {
+'org/jetbrains/annotations/Nullable.java': 'package org.jetbrains.annotations;public @interface Nullable{}',
+'net/minecraft/core/Direction.java': '''package net.minecraft.core;public enum Direction{DOWN,UP,NORTH,SOUTH,WEST,EAST;
+public int get2DDataValue(){return switch(this){case SOUTH->0;case WEST->1;case NORTH->2;case EAST->3;default->-1;};}}''',
+'net/minecraft/core/BlockPos.java': '''package net.minecraft.core;public record BlockPos(int x,int y,int z){
+public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}
+public BlockPos offset(int a,int b,int c){return new BlockPos(x+a,y+b,z+c);}public BlockPos immutable(){return this;}
+public long asLong(){return (((long)x&0x3FFFFFFL)<<38)|(((long)z&0x3FFFFFFL)<<12)|((long)y&0xFFFL);}
+public static BlockPos of(long l){return new BlockPos((int)(l>>38),(int)(l<<52>>52),(int)(l<<26>>38));}
+public String toShortString(){return x+", "+y+", "+z;}}''',
+'net/minecraft/nbt/Tag.java': '''package net.minecraft.nbt;public interface Tag{int TAG_BYTE=1,TAG_INT=3,TAG_LONG=4,TAG_STRING=8,TAG_LIST=9,TAG_COMPOUND=10,TAG_LONG_ARRAY=12;Tag copy();}''',
+'net/minecraft/nbt/ListTag.java': '''package net.minecraft.nbt;public class ListTag extends java.util.ArrayList<Tag> implements Tag{
+public ListTag copy(){ListTag t=new ListTag();for(Tag x:this)t.add(x.copy());return t;}
+public CompoundTag getCompound(int i){return get(i) instanceof CompoundTag c?c:new CompoundTag();}}''',
+'net/minecraft/nbt/CompoundTag.java': '''package net.minecraft.nbt;import java.util.*;public class CompoundTag implements Tag{
+final Map<String,Object> m=new LinkedHashMap<>();
+public void putInt(String k,int v){m.put(k,v);}public int getInt(String k){return m.get(k) instanceof Integer i?i:0;}
+public void putByte(String k,byte v){m.put(k,v);}public void putLong(String k,long v){m.put(k,v);}
+public void putBoolean(String k,boolean v){m.put(k,(byte)(v?1:0));}public boolean getBoolean(String k){return m.get(k) instanceof Byte b&&b!=0;}
+public void putString(String k,String v){m.put(k,v);}public String getString(String k){return m.get(k) instanceof String s?s:"";}
+public void putLongArray(String k,long[] v){m.put(k,v.clone());}public long[] getLongArray(String k){return m.get(k) instanceof long[] a?a.clone():new long[0];}
+public void put(String k,Tag v){m.put(k,v);}public void remove(String k){m.remove(k);}public boolean isEmpty(){return m.isEmpty();}
+public CompoundTag getCompound(String k){return m.get(k) instanceof CompoundTag c?c:new CompoundTag();}
+public ListTag getList(String k,int type){return m.get(k) instanceof ListTag l?l:new ListTag();}
+public boolean contains(String k,int type){Object v=m.get(k);return switch(type){case TAG_INT->v instanceof Integer;case TAG_LIST->v instanceof ListTag;case TAG_COMPOUND->v instanceof CompoundTag;default->v!=null;};}
+public void merge(CompoundTag o){for(var e:o.m.entrySet())m.put(e.getKey(),e.getValue() instanceof Tag t?t.copy():e.getValue());}
+public CompoundTag copy(){CompoundTag c=new CompoundTag();for(var e:m.entrySet()){Object v=e.getValue();c.m.put(e.getKey(),v instanceof Tag t?t.copy():v instanceof long[] a?a.clone():v);}return c;}
+public boolean equals(Object o){if(!(o instanceof CompoundTag c)||c.m.size()!=m.size())return false;for(var e:m.entrySet()){Object a=e.getValue(),b=c.m.get(e.getKey());if(a instanceof long[] x&&b instanceof long[] y){if(!Arrays.equals(x,y))return false;}else if(!Objects.equals(a,b))return false;}return true;}
+public int hashCode(){return m.keySet().hashCode();}}''',
+'net/minecraft/nbt/NbtUtils.java': '''package net.minecraft.nbt;public class NbtUtils{public static CompoundTag writeBlockState(net.minecraft.world.level.block.state.BlockState s){CompoundTag t=new CompoundTag();t.putString("Name",s.name());return t;}}''',
+'net/minecraft/network/FriendlyByteBuf.java': '''package net.minecraft.network;import java.util.*;public class FriendlyByteBuf{final List<Object> v=new ArrayList<>();int i;public int bytes;
+public void writeBlockPos(net.minecraft.core.BlockPos p){v.add(p);bytes+=8;}public net.minecraft.core.BlockPos readBlockPos(){return (net.minecraft.core.BlockPos)v.get(i++);}
+public void writeBoolean(boolean b){v.add(b);bytes++;}public boolean readBoolean(){return (Boolean)v.get(i++);}
+public void writeNbt(net.minecraft.nbt.CompoundTag t){v.add(t==null?null:t.copy());bytes+=4;}public net.minecraft.nbt.CompoundTag readNbt(){return (net.minecraft.nbt.CompoundTag)v.get(i++);}
+public void writeLongArray(long[] a){v.add(a.clone());bytes+=1+8*a.length;}public long[] readLongArray(long[] into,int max){long[] a=(long[])v.get(i++);if(a.length>max)throw new IllegalStateException("too many");return a;}}''',
+'net/minecraft/network/protocol/Packet.java': 'package net.minecraft.network.protocol;public interface Packet<T>{}',
+'net/minecraft/network/protocol/game/ClientGamePacketListener.java': 'package net.minecraft.network.protocol.game;public interface ClientGamePacketListener{}',
+'net/minecraft/world/level/block/state/BlockState.java': '''package net.minecraft.world.level.block.state;public record BlockState(String name,net.minecraft.core.Direction facing){
+public BlockState(String n){this(n,net.minecraft.core.Direction.NORTH);}public net.minecraft.core.Direction getValue(Object prop){return facing;}}''',
+'net/minecraft/world/level/Level.java': '''package net.minecraft.world.level;public class Level{public boolean isClientSide;}''',
+'net/minecraft/server/level/ServerLevel.java': '''package net.minecraft.server.level;import java.util.*;import net.minecraft.core.BlockPos;
+public class ServerLevel extends net.minecraft.world.level.Level{public long gameTime;public boolean live=true;
+public final Map<BlockPos,com.yourname.radaraddon.console.ConsoleNodeKind> kinds=new HashMap<>();
+public final Map<BlockPos,Object> bes=new HashMap<>();public final Set<BlockPos> unloaded=new HashSet<>();
+public long getGameTime(){return gameTime;}public final ServerChunkCache chunks=new ServerChunkCache();public ServerChunkCache getChunkSource(){return chunks;}
+public void put(BlockPos p,com.yourname.radaraddon.console.ConsoleNodeKind k,Object be){kinds.put(p,k);if(be!=null)bes.put(p,be);else bes.remove(p);}
+public void clear(BlockPos p){kinds.remove(p);bes.remove(p);}}''',
+'net/minecraft/server/level/ServerChunkCache.java': '''package net.minecraft.server.level;public class ServerChunkCache{public final net.minecraft.world.level.chunk.LevelChunk chunk=new net.minecraft.world.level.chunk.LevelChunk();
+public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return chunk;}}''',
+'net/minecraft/server/level/ServerPlayer.java': 'package net.minecraft.server.level;public class ServerPlayer{public boolean isAlive(){return true;}public boolean isSpectator(){return false;}}',
+'net/minecraft/world/level/block/entity/BlockEntity.java': '''package net.minecraft.world.level.block.entity;import net.minecraft.core.BlockPos;import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;import net.minecraft.world.level.block.state.BlockState;
+public class BlockEntity{protected final BlockPos worldPosition;protected Level level;private final BlockState state;public int changed;public boolean removed;
+public BlockEntity(Object type,BlockPos p,BlockState s){worldPosition=p;state=s;}public BlockPos getBlockPos(){return worldPosition;}public Level getLevel(){return level;}
+public void setLevel(Level l){level=l;}public BlockState getBlockState(){return state;}public void setChanged(){changed++;}public boolean isRemoved(){return removed;}public void onLoad(){}
+public Object getUpdatePacket(){return null;}protected void saveAdditional(CompoundTag t){}public void load(CompoundTag t){}public CompoundTag saveWithoutMetadata(){CompoundTag t=new CompoundTag();saveAdditional(t);return t;}}''',
+'net/minecraft/world/level/chunk/LevelChunk.java': '''package net.minecraft.world.level.chunk;import java.util.*;public class LevelChunk{public final Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> bes=new LinkedHashMap<>();
+public Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> getBlockEntities(){return bes;}}''',
+'net/minecraftforge/api/distmarker/Dist.java': 'package net.minecraftforge.api.distmarker;public enum Dist{CLIENT,DEDICATED_SERVER}',
+'net/minecraftforge/fml/DistExecutor.java': '''package net.minecraftforge.fml;import java.util.function.Supplier;public class DistExecutor{
+public static void unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist d,Supplier<Runnable> r){r.get().run();}}''',
+'net/minecraftforge/network/NetworkEvent.java': '''package net.minecraftforge.network;public class NetworkEvent{public static class Context{public boolean handled;
+public void enqueueWork(Runnable r){r.run();}public void setPacketHandled(boolean v){handled=v;}}}''',
+'net/minecraftforge/network/NetworkDirection.java': 'package net.minecraftforge.network;public enum NetworkDirection{PLAY_TO_SERVER,PLAY_TO_CLIENT}',
+'net/minecraftforge/network/PacketDistributor.java': '''package net.minecraftforge.network;import java.util.function.Supplier;public class PacketDistributor<T>{
+public static final PacketDistributor<Object> TRACKING_CHUNK=new PacketDistributor<>("chunk"),PLAYER=new PacketDistributor<>("player");final String n;PacketDistributor(String n){this.n=n;}
+public String with(Supplier<?> s){return n+":"+s.get();}}''',
+'net/minecraftforge/network/NetworkRegistry.java': '''package net.minecraftforge.network;import java.util.function.*;public class NetworkRegistry{
+public static net.minecraftforge.network.simple.SimpleChannel newSimpleChannel(Object id,Supplier<String> v,Predicate<String> c,Predicate<String> s){return new net.minecraftforge.network.simple.SimpleChannel(id,v.get());}}''',
+'net/minecraftforge/network/simple/SimpleChannel.java': '''package net.minecraftforge.network.simple;import java.util.*;import java.util.function.*;
+public class SimpleChannel{public final Object id;public final String version;public final Map<Integer,Class<?>> reg=new TreeMap<>();public final Map<Integer,Object> dir=new TreeMap<>();public final List<Object> sent=new ArrayList<>();
+public SimpleChannel(Object id,String v){this.id=id;version=v;}
+public <M> void registerMessage(int i,Class<M> c,BiConsumer<M,net.minecraft.network.FriendlyByteBuf> e,Function<net.minecraft.network.FriendlyByteBuf,M> d,BiConsumer<M,Supplier<net.minecraftforge.network.NetworkEvent.Context>> h,Optional<net.minecraftforge.network.NetworkDirection> dir){if(reg.put(i,c)!=null)throw new IllegalStateException("dup "+i);this.dir.put(i,dir.orElse(null));}
+public void send(Object target,Object msg){sent.add(msg);}}''',
+'com/yourname/radaraddon/RadarAddonLog.java': '''package com.yourname.radaraddon;public class RadarAddonLog{public static final java.util.List<String> LINES=new java.util.ArrayList<>();
+public static void warn(String f,Object... a){LINES.add(String.format(f,a));}}''',
+'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;public class VsPhysics{public static boolean isLiveLevel(net.minecraft.world.level.Level l){return l instanceof net.minecraft.server.level.ServerLevel s&&s.live;}}''',
+'com/yourname/radaraddon/vs2/ShipBlockAccess.java': '''package com.yourname.radaraddon.vs2;public class ShipBlockAccess{public static double lastRange;
+public static boolean isPlayerNear(Object p,Object l,net.minecraft.core.BlockPos pos,double r){lastRange=r;return true;}}''',
+'com/yourname/radaraddon/radar/AntennaBindOps.java': '''package com.yourname.radaraddon.radar;public class AntennaBindOps{public enum Kind{SEARCH,FCR,AIRBORNE,ECS,CONSOLE}
+public static int syncs;public static Kind lastKind;public static int syncDirectoryToViewers(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,Kind k,int h,boolean b){syncs++;lastKind=k;return 0;}}''',
+'com/yourname/radaraddon/radar/AntennaIndex.java': '''package com.yourname.radaraddon.radar;public class AntennaIndex{public static final java.util.List<String> RELEASED=new java.util.ArrayList<>();
+public static void releaseConsole(Object l,net.minecraft.core.BlockPos dish,net.minecraft.core.BlockPos console){RELEASED.add(dish+"<"+console);}}''',
+'com/yourname/radaraddon/console/ConsoleContent.java': '''package com.yourname.radaraddon.console;public class ConsoleContent{public static final Object CORE_ENTITY=new Object(),PANEL_ENTITY=new Object();
+public static String id(String s){return "radaraddon:"+s;}}''',
+'com/yourname/radaraddon/console/ConsoleCoreBlock.java': 'package com.yourname.radaraddon.console;public class ConsoleCoreBlock{public static final Object FACING=new Object();}',
+'com/yourname/radaraddon/client/console/ConsoleClientHooks.java': '''package com.yourname.radaraddon.client.console;public class ConsoleClientHooks{public static Object last;
+public static void panelSync(Object p){last=p;}public static void coreSync(Object p){last=p;}}''',
+# Fake world: same contract as production ConsoleWorld (only loaded chunks; UNLOADED != removed).
+'com/yourname/radaraddon/console/ConsoleWorld.java': '''package com.yourname.radaraddon.console;import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;import net.minecraft.world.level.block.state.BlockState;import java.util.function.Function;
+public final class ConsoleWorld{
+public static Function<BlockPos,ConsoleNodeKind> probe(Level level){ServerLevel s=(ServerLevel)level;return p->s.unloaded.contains(p)?ConsoleNodeKind.UNLOADED:s.kinds.getOrDefault(p,ConsoleNodeKind.NONE);}
+public static BlockState stateIfLoaded(Level level,BlockPos p){ServerLevel s=(ServerLevel)level;if(s.unloaded.contains(p))return null;ConsoleNodeKind k=s.kinds.getOrDefault(p,ConsoleNodeKind.NONE);return new BlockState("radaraddon:"+k.name().toLowerCase());}
+public static ConsoleCoreBlockEntity core(Level level,BlockPos p){ServerLevel s=(ServerLevel)level;return !s.unloaded.contains(p)&&s.bes.get(p) instanceof ConsoleCoreBlockEntity c&&!c.isRemoved()?c:null;}
+public static ConsolePanelBlockEntity panel(Level level,BlockPos p){ServerLevel s=(ServerLevel)level;return !s.unloaded.contains(p)&&s.bes.get(p) instanceof ConsolePanelBlockEntity c&&!c.isRemoved()?c:null;}}''',
+}
+
+PROBE = r'''
+import com.yourname.radaraddon.console.*;
+import com.yourname.radaraddon.radar.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import java.util.*;
+import java.util.function.Function;
+
+public class Probe {
+ static int n; static void ok(boolean v, String why){ n++; if(!v) throw new AssertionError(why); }
+ static BlockPos p(int x,int y,int z){ return new BlockPos(x,y,z); }
+ static Function<BlockPos,ConsoleNodeKind> map(Map<BlockPos,ConsoleNodeKind> m){ return q -> m.getOrDefault(q, ConsoleNodeKind.NONE); }
+ static ServerLevel world; static final BlockState CORE=new BlockState("radaraddon:console_core");
+ static ConsolePanelBlockEntity panel(BlockPos q){ ConsolePanelBlockEntity b=new ConsolePanelBlockEntity(q,new BlockState("radaraddon:panel")); b.setLevel(world); world.put(q,ConsoleNodeKind.PANEL,b); return b; }
+ static ConsoleCoreBlockEntity core(BlockPos q){ ConsoleCoreBlockEntity b=new ConsoleCoreBlockEntity(q,CORE); b.setLevel(world); world.put(q,ConsoleNodeKind.CORE,b); return b; }
+ static void tick(ConsoleCoreBlockEntity c){ world.gameTime++; ConsoleCoreBlockEntity.serverTick(world,c.getBlockPos(),c.getBlockState(),c); }
+
+ public static void main(String[] a){
+  // ---------------- pure BFS (TK-007 1.2 / 1.4)
+  Map<BlockPos,ConsoleNodeKind> m=new HashMap<>();
+  BlockPos c0=p(0,64,0); m.put(c0,ConsoleNodeKind.CORE);
+  for(int i=1;i<=3;i++) m.put(p(i,64,0),ConsoleNodeKind.PANEL);           // row east
+  for(int k=1;k<=2;k++) m.put(p(3,64,k),ConsoleNodeKind.PANEL);           // L turn
+  m.put(p(3,65,2),ConsoleNodeKind.FRAME); m.put(p(3,66,2),ConsoleNodeKind.PANEL); // frame bridge up, mixed facing ok
+  ConsoleScan s=ConsoleMembers.collect(c0,map(m));
+  ok(s.members().size()==7 && s.panels()==6 && s.frames()==1, "L shape + frame bridge all members: "+s);
+  ok(!s.overflow() && s.complete() && s.otherCores().isEmpty(), "clean scan");
+  ok(ConsoleMembers.collect(c0,map(m)).members().equals(s.members()) && new ArrayList<>(ConsoleMembers.collect(c0,map(m)).members()).equals(new ArrayList<>(s.members())), "deterministic order");
+  m.put(p(10,64,0),ConsoleNodeKind.PANEL);
+  ok(!ConsoleMembers.collect(c0,map(m)).members().contains(p(10,64,0)), "non-adjacent panel is not a member");
+  // diagonal is not face-adjacent
+  m.put(p(1,65,1),ConsoleNodeKind.PANEL);
+  ok(!ConsoleMembers.collect(c0,map(m)).members().contains(p(1,65,1)), "diagonal neighbour is not a member");
+  m.remove(p(1,65,1)); m.remove(p(10,64,0));
+  // unloaded neighbour -> incomplete, not a member, not removed
+  Map<BlockPos,ConsoleNodeKind> mu=new HashMap<>(m); mu.put(p(4,64,0),ConsoleNodeKind.UNLOADED);
+  ConsoleScan su=ConsoleMembers.collect(c0,map(mu));
+  ok(!su.complete() && su.unloaded().contains(p(4,64,0)), "unloaded chunk flagged");
+  // another core is reported, never traversed
+  Map<BlockPos,ConsoleNodeKind> m2=new HashMap<>(m); m2.put(p(4,64,0),ConsoleNodeKind.CORE); m2.put(p(5,64,0),ConsoleNodeKind.PANEL);
+  ConsoleScan s2=ConsoleMembers.collect(c0,map(m2));
+  ok(s2.otherCores().equals(List.of(p(4,64,0))) && !s2.members().contains(p(5,64,0)), "other core reported, not traversed");
+
+  // placement: two cores
+  ok(ConsoleMembers.judge(p(-1,64,0),ConsoleNodeKind.CORE,map(m))==ConsolePlaceVerdict.TWO_CORES, "second core adjacent rejected");
+  ok(ConsoleMembers.judge(p(0,64,5),ConsoleNodeKind.CORE,map(m))==ConsolePlaceVerdict.OK, "isolated second core ok");
+  Map<BlockPos,ConsoleNodeKind> two=new HashMap<>(m); two.put(p(0,64,6),ConsoleNodeKind.CORE); two.put(p(1,64,6),ConsoleNodeKind.PANEL);
+  for(int k=2;k<=5;k++) two.put(p(1,64,k),ConsoleNodeKind.PANEL);         // second console reaching toward the first
+  ok(ConsoleMembers.judge(p(1,64,1),ConsoleNodeKind.PANEL,map(two))==ConsolePlaceVerdict.TWO_CORES, "panel joining two consoles rejected");
+  ok(ConsoleMembers.judge(p(1,64,1),ConsoleNodeKind.FRAME,map(two))==ConsolePlaceVerdict.TWO_CORES, "frame joining two consoles rejected");
+  ok(ConsoleMembers.judge(p(2,64,1),ConsoleNodeKind.PANEL,map(m))==ConsolePlaceVerdict.OK, "ordinary panel ok");
+  // 32 panel / 32 frame limits
+  Map<BlockPos,ConsoleNodeKind> big=new HashMap<>(); big.put(c0,ConsoleNodeKind.CORE);
+  for(int i=1;i<=32;i++) big.put(p(i,64,0),ConsoleNodeKind.PANEL);
+  ok(ConsoleMembers.collect(c0,map(big)).panels()==32 && !ConsoleMembers.collect(c0,map(big)).overflow(), "32 panels fit");
+  ok(ConsoleMembers.judge(p(33,64,0),ConsoleNodeKind.PANEL,map(big))==ConsolePlaceVerdict.LIMIT, "33rd panel rejected");
+  ok(ConsoleMembers.judge(p(33,64,0),ConsoleNodeKind.FRAME,map(big))==ConsolePlaceVerdict.OK, "frame does not count as panel");
+  Map<BlockPos,ConsoleNodeKind> bigU=new HashMap<>(big); bigU.put(p(33,64,0),ConsoleNodeKind.PANEL);
+  ConsoleScan sb=ConsoleMembers.collect(c0,map(bigU)); ok(sb.panels()==32 && sb.overflow() && !sb.members().contains(p(33,64,0)), "bypass-placed 33rd panel is not a member");
+  Map<BlockPos,ConsoleNodeKind> fr=new HashMap<>(); fr.put(c0,ConsoleNodeKind.CORE);
+  for(int i=1;i<=32;i++) fr.put(p(-i,64,0),ConsoleNodeKind.FRAME);
+  ok(ConsoleMembers.judge(p(-33,64,0),ConsoleNodeKind.FRAME,map(fr))==ConsolePlaceVerdict.LIMIT, "33rd frame rejected");
+  // depth 64
+  Map<BlockPos,ConsoleNodeKind> deep=new HashMap<>(); deep.put(c0,ConsoleNodeKind.CORE);
+  for(int i=1;i<=64;i++) deep.put(p(i,64,0), i%2==0?ConsoleNodeKind.PANEL:ConsoleNodeKind.FRAME);
+  ok(ConsoleMembers.judge(p(65,64,0),ConsoleNodeKind.PANEL,map(deep))==ConsolePlaceVerdict.LIMIT, "65 steps from core rejected");
+  ok(ConsoleMembers.collect(c0,map(deep)).members().size()==64, "64 steps fit");
+  // coreless pile is unlimited; placing a core next to an oversized pile is rejected
+  Map<BlockPos,ConsoleNodeKind> pile=new HashMap<>(); for(int i=0;i<40;i++) pile.put(p(i,70,0),ConsoleNodeKind.PANEL);
+  ok(ConsoleMembers.judge(p(40,70,0),ConsoleNodeKind.PANEL,map(pile))==ConsolePlaceVerdict.OK, "coreless pile not limited");
+  ok(ConsoleMembers.judge(p(-1,70,0),ConsoleNodeKind.CORE,map(pile))==ConsolePlaceVerdict.LIMIT, "core on oversized pile rejected");
+  ok(ConsolePlaceVerdict.TWO_CORES.langKey().equals("console.limit.core") && ConsolePlaceVerdict.LIMIT.langKey().equals("console.limit.panels"), "lang keys per TK-007");
+
+  // ---------------- core BE (production class) on a fake world
+  world=new ServerLevel();
+  ConsoleCoreBlockEntity core=core(c0);
+  List<ConsolePanelBlockEntity> row=new ArrayList<>();
+  for(int i=1;i<=3;i++) row.add(panel(p(i,64,0)));
+  world.put(p(3,64,1),ConsoleNodeKind.FRAME,null);
+  ConsolePanelBlockEntity far=panel(p(3,64,2));
+  row.get(1).setRawParts(partsOf("knob"));
+  tick(core);
+  ok(core.members().size()==5 && core.panelCount()==4 && core.frameCount()==1, "core members after first tick: "+core.members());
+  ok(far.corePos()!=null && far.corePos().equals(c0) && row.get(0).powered(), "panels powered with CorePos");
+  ok(AntennaBindOps.lastKind==AntennaBindOps.Kind.CONSOLE, "antenna directory synced as fifth console kind");
+  CompoundTag lay=core.layout(); ok(lay.getInt("V")==1 && lay.getList("Blocks",10).size()==5, "layout snapshot captured: "+lay.getList("Blocks",10).size());
+  ok(lay.getByte("Facing")==2, "layout stores core facing (north=2)");
+
+  // NBT round trip: core Members, panel CoreX/Y/Z + Parts
+  CompoundTag saved=core.saveWithoutMetadata();
+  ok(saved.getLongArray("Members").length==5, "Members long[] saved");
+  ConsoleCoreBlockEntity reloaded=new ConsoleCoreBlockEntity(c0,CORE); reloaded.load(saved);
+  ok(reloaded.members().equals(core.members()), "members restored right after load, before any tick");
+  ok(reloaded.membersDirty(), "reload schedules recompute (onLoad +1 tick)");
+  CompoundTag ps=row.get(1).saveWithoutMetadata();
+  ok(ps.getInt("CoreX")==0 && ps.getInt("CoreY")==64 && ps.getInt("CoreZ")==0, "panel CoreX/Y/Z saved");
+  ConsolePanelBlockEntity rp=new ConsolePanelBlockEntity(p(2,64,0),new BlockState("x")); rp.load(ps);
+  ok(c0.equals(rp.corePos()) && rp.rawParts().equals(partsOf("knob")), "panel CorePos + Parts round trip");
+  ConsolePanelBlockEntity none=new ConsolePanelBlockEntity(p(9,9,9),new BlockState("x")); none.load(new CompoundTag());
+  ok(none.corePos()==null && !none.powered() && !none.saveWithoutMetadata().contains("CoreX",3), "missing CoreX = no core");
+
+  // break the frame -> far panel unpowered, hook sees it removed, layout NOT overwritten
+  world.clear(p(3,64,1)); core.markMembersDirty(); tick(core);
+  ok(far.corePos()==null && !far.powered(), "panel cut off by broken frame is unpowered");
+  ok(core.members().size()==3, "members shrink");
+  ok(core.layout().getList("Blocks",10).size()==5, "layout keeps last intact version after damage");
+  // a new panel while damaged must not advance the snapshot
+  panel(p(0,64,1)); core.markMembersDirty(); tick(core);
+  ok(core.members().size()==4 && core.layout().getList("Blocks",10).size()==5, "snapshot does not advance while damaged");
+  // repair -> intact again -> snapshot advances (6 blocks)
+  world.put(p(3,64,1),ConsoleNodeKind.FRAME,null); core.markMembersDirty(); tick(core);
+  ok(far.corePos()!=null && core.members().size()==6, "reconnected panel powered again");
+  ok(core.layout().getList("Blocks",10).size()==6, "snapshot advances once intact");
+
+  // unloaded chunk: member kept, CorePos kept, not counted as removed
+  world.unloaded.add(p(3,64,2)); core.markMembersDirty(); tick(core);
+  ok(core.members().contains(p(3,64,2)) && !core.membersComplete(), "unloaded member kept");
+  world.unloaded.remove(p(3,64,2)); core.markMembersDirty(); tick(core);
+  ok(core.membersComplete() && far.corePos()!=null, "back to complete");
+
+  // 40-tick validation without explicit dirty
+  world.clear(p(1,64,0)); for(int i=0;i<41;i++) tick(core);
+  ok(!core.members().contains(p(1,64,0)), "periodic validation catches silent removal");
+  world.put(p(1,64,0),ConsoleNodeKind.PANEL,row.get(0)); core.markMembersDirty(); tick(core);
+
+  // antenna bind keys live in RadarSet{AntX..AntEx}; other RadarSet keys preserved (D3b)
+  core.rawRadarSet().putInt("Range",3);
+  core.setAntennaBind(p(5,80,5),true);
+  ok(p(5,80,5).equals(core.getBoundAntennaPos()) && core.isAntennaExclusive(), "bind stored");
+  CompoundTag rs=core.saveWithoutMetadata().getCompound("RadarSet");
+  ok(rs.getInt("AntX")==5 && rs.getInt("AntY")==80 && rs.getBoolean("AntEx") && rs.getInt("Range")==3, "RadarSet keys");
+  core.setAntennaBind(null,false); ok(core.getBoundAntennaPos()==null && !core.isAntennaExclusive() && core.rawRadarSet().getInt("Range")==3, "unbind keeps other RadarSet keys");
+  ok(ConsoleCoreBlockEntity.mayOperateAntenna(new net.minecraft.server.level.ServerPlayer(),core) && com.yourname.radaraddon.vs2.ShipBlockAccess.lastRange==96.0, "operate range 96");
+
+  // carried drop data (shulker-like): Cables + Layout, never RadarSet; restore by load(merged)
+  ListTag cables=new ListTag(); CompoundTag cab=new CompoundTag(); cab.putInt("AX",1); cab.putString("AP","on"); cables.add(cab);
+  core.setRawCables(cables); core.setAntennaBind(p(5,80,5),false);
+  CompoundTag carry=core.carriedData();
+  ok(carry!=null && carry.getList("Cables",10).size()==1 && carry.contains("Layout",10) && !carry.contains("RadarSet",10), "carried data = Cables + Layout only");
+  ConsoleCoreBlockEntity placed=new ConsoleCoreBlockEntity(c0,CORE); placed.setLevel(world);
+  CompoundTag merged=placed.saveWithoutMetadata(); merged.merge(carry); placed.load(merged);  // what vanilla BlockItem does
+  ok(placed.cableCount()==1 && placed.layout().getList("Blocks",10).size()==6 && placed.getBoundAntennaPos()==null, "placing the item back restores cables + layout, not the antenna bind");
+  ConsoleCoreBlockEntity empty=new ConsoleCoreBlockEntity(p(50,64,50),CORE); ok(empty.carriedData()==null, "empty core drops a plain stackable item");
+
+  // core broken: every member panel unpowered, antenna released
+  AntennaIndex.RELEASED.clear();
+  invokeBroken(core);
+  ok(row.get(0).corePos()==null && far.corePos()==null, "breaking the core unpowers all panels");
+  ok(AntennaIndex.RELEASED.size()==1 && AntennaIndex.RELEASED.get(0).contains("5"), "antenna released on break");
+
+  // load audit: panel pointing to a missing core in a loaded chunk is cleared; unloaded core chunk is left alone
+  ConsolePanelBlockEntity stale=panel(p(20,64,0)); setCore(stale,p(21,64,0));
+  ConsolePanelBlockEntity unk=panel(p(30,64,0)); setCore(unk,p(31,64,0)); world.unloaded.add(p(31,64,0));
+  ConsolePanelAudit.enqueue(world,stale.getBlockPos()); ConsolePanelAudit.enqueue(world,unk.getBlockPos()); ConsolePanelAudit.drain();
+  ok(stale.corePos()==null, "orphan panel cleared on load");
+  ok(p(31,64,0).equals(unk.corePos()), "panel with unloaded core kept");
+  // core exists but does not claim the panel -> cleared after the core has recomputed
+  ConsoleCoreBlockEntity other=core(p(40,64,0)); ConsolePanelBlockEntity notMine=panel(p(42,64,0)); setCore(notMine,p(40,64,0));
+  ConsolePanelAudit.enqueue(world,notMine.getBlockPos()); ConsolePanelAudit.drain();
+  ok(p(40,64,0).equals(notMine.corePos()), "audit waits while core is dirty");
+  tick(other); ConsolePanelAudit.drain();
+  ok(notMine.corePos()==null, "audit clears panel the core does not claim");
+
+  // two cores connected by bypass (/setblock): the larger asLong yields
+  world=new ServerLevel();
+  ConsoleCoreBlockEntity ca=core(p(0,64,0)), cb=core(p(2,64,0)); ConsolePanelBlockEntity mid=panel(p(1,64,0));
+  tick(ca); tick(cb);
+  ConsoleCoreBlockEntity winner=p(0,64,0).asLong()<p(2,64,0).asLong()?ca:cb, loser=winner==ca?cb:ca;
+  ok(winner.members().contains(p(1,64,0)) && loser.members().isEmpty() && loser.conflicted() && winner.conflicted(), "deterministic yield between two cores");
+  ok(winner.getBlockPos().equals(mid.corePos()), "panel belongs to the winner");
+  ok(com.yourname.radaraddon.RadarAddonLog.LINES.stream().anyMatch(l->l.startsWith("[console] ")), "warnOnce uses [console] <pos> prefix");
+
+  // ---------------- channel skeleton (TK-007 3.8)
+  ConsoleNetwork.register();
+  var ch=ConsoleNetwork.CHANNEL;
+  ok(ConsoleNetwork.PROTOCOL.equals("1") && ch.version.equals("1") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 1");
+  ok(ch.reg.keySet().equals(Set.of(2,3)) && ch.reg.get(2)==ConsolePanelSyncPacket.class && ch.reg.get(3)==ConsoleCoreSyncPacket.class, "D1 registers only packets 2/3 at TK ids: "+ch.reg);
+  ok(ch.dir.get(2)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT, "both S2C");
+  ok(ConsoleNetwork.ID_ACT==0&&ConsoleNetwork.ID_TEMPLATE==1&&ConsoleNetwork.ID_VALUE==4&&ConsoleNetwork.ID_FEEDBACK==5&&ConsoleNetwork.ID_SEAT==6, "reserved ids match TK table");
+  var buf=new net.minecraft.network.FriendlyByteBuf();
+  ConsolePanelSyncPacket.encode(new ConsolePanelSyncPacket(p(1,2,3),p(4,5,6),partsOf("lamp")),buf);
+  ConsolePanelSyncPacket pd=ConsolePanelSyncPacket.decode(buf);
+  ok(pd.pos.equals(p(1,2,3)) && p(4,5,6).equals(pd.core) && pd.parts.equals(partsOf("lamp")), "panel sync round trip");
+  buf=new net.minecraft.network.FriendlyByteBuf(); ConsolePanelSyncPacket.encode(new ConsolePanelSyncPacket(p(1,2,3),null,new ListTag()),buf);
+  ok(ConsolePanelSyncPacket.decode(buf).core==null, "panel sync without core");
+  buf=new net.minecraft.network.FriendlyByteBuf(); ConsoleCoreSyncPacket.encode(ConsoleCoreSyncPacket.of(winner),buf);
+  ConsoleCoreSyncPacket cd=ConsoleCoreSyncPacket.decode(buf);
+  ok(cd.pos.equals(winner.getBlockPos()) && cd.members.length==1 && BlockPos.of(cd.members[0]).equals(p(1,64,0)), "core sync round trip");
+  boolean threw=false; buf=new net.minecraft.network.FriendlyByteBuf(); ConsoleCoreSyncPacket.encode(new ConsoleCoreSyncPacket(p(0,0,0),new long[300]),buf);
+  try{ ConsoleCoreSyncPacket.decode(buf); }catch(IllegalStateException e){ threw=true; }
+  ok(threw, "core sync caps members on decode");
+  ConsoleCoreBlockEntity cl=new ConsoleCoreBlockEntity(p(0,0,0),CORE); cl.applySync(cd.members); ok(cl.members().contains(p(1,64,0)), "client applySync");
+  ok(ca.getUpdatePacket()==null && mid.getUpdatePacket()==null, "getUpdatePacket null on core and panel");
+
+  System.out.println("PASS "+n+" console D1 assertions (BFS/limits/two-core/recompute/NBT/layout/carry/audit/channel); live game NOT_RUN");
+ }
+ static ListTag partsOf(String type){ ListTag l=new ListTag(); CompoundTag t=new CompoundTag(); t.putByte("Cell",(byte)5); t.putString("Type",type); l.add(t); return l; }
+ static void setCore(ConsolePanelBlockEntity pb, BlockPos c){ CompoundTag t=new CompoundTag(); t.putInt("CoreX",c.getX()); t.putInt("CoreY",c.getY()); t.putInt("CoreZ",c.getZ()); pb.load(t); }
+ static void invokeBroken(ConsoleCoreBlockEntity c){
+  try{ var mth=ConsoleCoreBlockEntity.class.getDeclaredMethod("onBroken",ServerLevel.class); mth.setAccessible(true); mth.invoke(c,world); }
+  catch(ReflectiveOperationException e){ throw new RuntimeException(e); }
+ }
+}
+'''
+
+
+def main():
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    missing = [n for n in PROD if not (SRC / f'{n}.java').exists()]
+    if missing:
+        print('FAIL production classes missing (pre-D1 code):', ', '.join(missing))
+        sys.exit(1)
+    for path, text in STUBS.items():
+        f = OUT / 'src' / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding='utf-8')
+    (OUT / 'src/Probe.java').write_text(PROBE, encoding='utf-8')
+    # CompoundTag.getByte is used by the probe only
+    ct = OUT / 'src/net/minecraft/nbt/CompoundTag.java'
+    ct.write_text(ct.read_text(encoding='utf-8').replace(
+        'public boolean isEmpty()', 'public byte getByte(String k){return m.get(k) instanceof Byte b?b:0;}public boolean isEmpty()'),
+        encoding='utf-8')
+    sources = [str(p) for p in (OUT / 'src').rglob('*.java')] + [str(SRC / f'{n}.java') for n in PROD]
+    subprocess.run(['javac', '-encoding', 'UTF-8', '-nowarn', '-d', str(OUT / 'classes')] + sources, check=True)
+    env = {k: v for k, v in __import__('os').environ.items() if k != 'JAVA_TOOL_OPTIONS'}
+    r = subprocess.run(['java', '-ea', '-cp', str(OUT / 'classes'), 'Probe'], capture_output=True, text=True, env=env)
+    if r.returncode:
+        print(r.stdout + r.stderr)
+        sys.exit(1)
+    print(r.stdout, end='')
+
+
+if __name__ == '__main__':
+    main()
