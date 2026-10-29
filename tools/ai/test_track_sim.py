@@ -120,18 +120,56 @@ public class TrackSimProbe {
  /** 每侧铺下 / 甩掉的板：链条层（回放最后整份写出来）与这一帧铺了几块（层里的板只往后加、定住不动）。 */
  TrackChainLayer[] demoLayer = new TrackChainLayer[2];
  int[] demoLaidN = new int[2];
- /** 环带上的板 [y z rotX]×n（顺序固定 = 链上第几块，前后帧逐块插值）；已经铺下的那块记 rotX = 99（不在环带上画）。 */
+ /** 环带上的板 [y z rotX]×n（顺序固定 = 链上第几块，前后帧逐块插值）；已经铺下 / 挂在车和地之间的那块记 rotX = 99（不在环带上画）。 */
  static double[] packRow(double[] ys, double[] zs, double[] rots, int[] sl, int n) {
   double[] o = new double[3 * n];
   for (int k = 0; k < n; k++) {
-   boolean laid = sl != null && sl[k] >= 0;
+   boolean laid = sl != null && sl[k] != TrackUnwind.ON_LOOP;
    o[3 * k] = laid ? 0 : ys[k]; o[3 * k + 1] = laid ? 0 : zs[k]; o[3 * k + 2] = laid ? 99 : rots[k];
   }
   return o;
  }
- void demoLaid(int s, TrackChainLayer L) {
+ /**
+  * 这一帧世界坐标的板 [链上序号 j, x y z headX headZ pitch]×m：铺下 / 甩掉的板只在第一次出现与被车拖动时写（预览按帧往后沿用），
+  * 拿掉的（拉开折回）写一次 pitch = 99；换了一层（铺完换成甩出的那条）先写 j = −2（预览清空再沿用）；挂在车和地之间的
+  * （TrackUnwind.SPAN）每帧都写、序号记 −1。
+  */
+ double[][] demoW = new double[2][];
+ double[][][] demoLast = new double[2][][];
+ void demoLaid(int s, TrackChainLayer L) { demoLaid(s, L, null, null); }
+ void demoLaid(int s, TrackChainLayer L, int[] sl, double[] wd) {
+  boolean reset = L != demoLayer[s];
   demoLayer[s] = L;
   demoLaidN[s] = L == null ? 0 : L.count();
+  if (L == null) { demoW[s] = null; demoLast[s] = null; return; }
+  List<Double> o = new ArrayList<>();
+  if (reset) { demoLast[s] = null; o.add(-2.0); for (int q = 0; q < 6; q++) o.add(0.0); }
+  if (demoLast[s] != null) {
+   boolean[] here = new boolean[demoLast[s].length];
+   for (int i = 0; i < L.count(); i++) if (L.tag(i) >= 0 && L.tag(i) < here.length) here[L.tag(i)] = true;
+   for (int j = 0; j < here.length; j++) {
+    if (here[j] || demoLast[s][j] == null) continue;
+    demoLast[s][j] = null;
+    o.add((double) j); for (int q = 0; q < 5; q++) o.add(0.0); o.add(99.0);
+   }
+  }
+  for (int i = 0; i < L.count(); i++) {
+   int j = L.tag(i);
+   if (demoLast[s] == null || demoLast[s].length <= j) demoLast[s] = java.util.Arrays.copyOf(demoLast[s] == null ? new double[0][] : demoLast[s], j + 64);
+   double[] pose = {L.x(i), L.y(i), L.z(i), L.headX(i), L.headZ(i), L.pitch(i)}, was = demoLast[s][j];
+   boolean same = was != null;
+   for (int q = 0; same && q < 6; q++) same = Math.abs(was[q] - pose[q]) < 1e-3;
+   if (same) continue;
+   demoLast[s][j] = pose;
+   o.add((double) j); for (double v : pose) o.add(v);
+  }
+  if (sl != null) for (int j = 0; j < sl.length; j++) {
+   if (sl[j] != TrackUnwind.SPAN) continue;
+   o.add(-1.0); for (int q = 0; q < 6; q++) o.add(wd[6 * j + q]);
+  }
+  double[] w = new double[o.size()];
+  for (int q = 0; q < w.length; q++) w[q] = o.get(q);
+  demoW[s] = w;
  }
  static double[] packLaid(TrackChainLayer L) {
   if (L == null) return new double[0];
@@ -151,7 +189,9 @@ public class TrackSimProbe {
  String demoFrame() {
   StringBuilder sb = new StringBuilder("[");
   for (int s = 0; s < 2; s++) { packOut(sb, demoRow[s]); sb.append(','); }
-  return sb.append(demoLaidN[0]).append(',').append(demoLaidN[1]).append(']').toString();
+  sb.append(demoLaidN[0]).append(',').append(demoLaidN[1]);
+  for (int s = 0; s < 2; s++) { sb.append(','); packOut(sb, demoW[s]); }
+  return sb.append(']').toString();
  }
 
  double maxPen = 0, peakAccelG = 0, maxUpVel = 0, maxRollDeg = 0, maxPitchDeg = 0, maxLatG = 0;
@@ -285,6 +325,15 @@ public class TrackSimProbe {
  List<TrackChainLayer> groundChains = new ArrayList<>();
  /** 拖车（验收"开 1 m"：两侧都不驱动时由外力沿车头拖着走，目标地速 m/s；NaN = 不拖）与锁偏航（阻尼 1/s）。 */
  double towSpeed = Double.NaN, yawHold = 0;
+ /** 外力拧着车按这个偏航角速度转 rad/s（+ = 从上往下看逆时针 = 左转；NaN = 不拧；拧着时不锁偏航）：原地 / 小半径转向。 */
+ double yawRate = Double.NaN;
+ /**
+  * 锁车头朝向（yaw() 口径，NaN = 不锁）：TR-5 R2 起"拖着直走"的场景按这个拖直（原来只有 yawHold 阻尼偏航角速度，一侧光负重轮压着链条
+  * 拖 1 m 车头偏 6–7°，"直走"其实在拐弯）。
+  */
+ double headHold = Double.NaN;
+ /** 锁横向位置（headHold 拖直时一起设：起拖那一刻车心；null = 不锁）：一侧光负重轮压着链条拖 1 m 车身横着漂 4 cm，"直走"就不直。 */
+ WheelVec laneHold = null;
  WheelHeightProbe baseProbe() { return (x, z, top, bottom) -> { double g = terrain.h(x, z); return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN; }; }
  /** 方块 + 地上链条（skip 那一侧正在铺的不算：铺板时它自己的层由 TrackUnwind 自己垫）。 */
  WheelHeightProbe chainProbe(int skip) { return chainProbe(skip, TrackChainProbe.MARGIN); }
@@ -430,7 +479,19 @@ public class TrackSimProbe {
   }
   // TR-5 拖车：沿车头的外力按目标地速追（≤ 2 m/s²），锁偏航阻尼（验收"开 1 m"按直线量）
   if (!Double.isNaN(towSpeed)) contactF = contactF.add(fwdW().mul(mass * Math.max(-2.0, Math.min(2.0, 2.0 * (towSpeed - speed())))));
-  if (yawHold > 0) t = t.add(new WheelVec(0, -yawHold * iy * omega.y, 0));
+  if (laneHold != null) {
+   WheelVec rt = rot().apply(new WheelVec(1, 0, 0));
+   double off = pos.sub(laneHold).dot(rt), vl = vel.dot(rt);
+   contactF = contactF.add(rt.mul(-mass * (20.0 * off + 9.0 * vl)));
+  }
+  if (Double.isFinite(yawRate)) t = t.add(new WheelVec(0, -4.0 * iy * (omega.y - yawRate), 0));
+  else if (Double.isFinite(headHold)) {
+   double e = yaw() - headHold;
+   if (e > Math.PI) e -= 2 * Math.PI;
+   if (e < -Math.PI) e += 2 * Math.PI;
+   // yaw() 右转为正 = −omega.y 方向：拧回去
+   t = t.add(new WheelVec(0, iy * (40.0 * e - 12.0 * omega.y), 0));
+  } else if (yawHold > 0) t = t.add(new WheelVec(0, -yawHold * iy * omega.y, 0));
   WheelVec total = contactF.add(new WheelVec(0, -mass * WheelTuning.G, 0));
   WheelFrame m = rot();
   WheelVec wb = m.unapply(omega);
@@ -637,25 +698,32 @@ public class TrackSimProbe {
    }
   }
  }
- /** TR-5 第 s 侧断带：挂着的板按 TrackUnwind.layout（环带 + 断头）、铺下的按世界坐标，同样查穿深；光负重轮压链条。 */
+ /**
+  * TR-5 第 s 侧断带：链上每块按 TrackUnwind.layout（渲染器 TrackUnwindView 同一份代码）摆——还在车上的按环带、挂在车和地之间的与铺下的按
+  * 世界坐标；同样查穿深；每帧量整条链（chainFrame）；光负重轮压链条。
+  */
  void drawUnwind(int s, WheelBodyState b) {
   TrackUnwind u = unw[s];
   double[] us = new double[N]; boolean[] lost = new boolean[N];
   TrackLoop lp = rowLoop(s, us, lost);
   rowGeom(u, us, lost);
   int n = u.plates;
-  double[] ys = new double[n], zs = new double[n], rots = new double[n];
+  double[] ys = new double[n], zs = new double[n], rots = new double[n], wd = new double[6 * n];
   int[] sl = new int[n];
-  u.refloor(lp, rowFrame(s, b), chainProbe(s));
-  u.layout(lp, 1.0, ys, zs, rots, sl);
-  trackJumps(s, u, rowFrame(s, b), ys, zs, sl);
-  viewStep(s, u, rowFrame(s, b), ys, zs, rots, sl, step * DT);
-  if (prec != null) { demoRow[s] = packRow(ys, zs, rots, sl, n); demoLaid(s, u.layer()); }
+  double[] fr = rowFrame(s, b);
+  u.refloor(lp, fr, chainProbe(s));
+  u.layout(lp, 1.0, fr, ys, zs, rots, sl, wd);
+  double[][] P = plateFrames(u, fr, ys, zs, rots, sl, wd);
+  trackJumps(s, u, P, sl);
+  viewStep(s, u, P);
+  chainFrame(s, u, P, sl, fr);
+  if (prec != null) { demoRow[s] = packRow(ys, zs, rots, sl, n); demoLaid(s, u.layer(), sl, wd); }
   WheelVec rear = anchors[s * N + N - 1];
   double half = TrackPose.beltWidth(kind) * 16.0 / 2.0 - 0.5, thick = TrackPose.beltPx(kind) / 2.0 + 0.25;
   TrackChainLayer L = u.layer();
   for (int k = 0; k < n; k++) {
    if (sl[k] >= 0) { int i = sl[k]; drawPlate(L.x(i), L.y(i), L.z(i), L.headX(i), L.headZ(i), L.pitch(i), s, k); continue; }
+   if (sl[k] == TrackUnwind.SPAN) { drawPlate(wd[6 * k], wd[6 * k + 1], wd[6 * k + 2], wd[6 * k + 3], wd[6 * k + 4], wd[6 * k + 5], s, k); continue; }
    double th = rots[k], ny = -Math.cos(th), nz = -Math.sin(th), ty = -Math.sin(th), tz = Math.cos(th);
    for (int e = -1; e <= 1; e++) for (int l = -1; l <= 1; l++) {
     double py = ys[k] + ny * thick + ty * e * 1.8, pz = zs[k] + nz * thick + tz * e * 1.8;
@@ -670,73 +738,314 @@ public class TrackSimProbe {
   if (u.state() >= TrackUnwind.LAYING) wheelsOnChain(s, b, true);
  }
  /**
-  * TR-5 画面不瞬移（每 tick 一次）：链上每块画出来的世界位置（挂着的 = 环带坐标按排架换、铺下的 = 世界坐标）。hangJump = 两 tick 都挂着的
-  * 板一 tick 挪了多远（最大）；layJump = 从挂着变成铺下那一 tick 挪了多远（画面在一 tick 内插过去）；laidJump = 已铺的板后来又动了多远（应为 0）。
+  * 链上每块画出来的位姿（世界）：{板心 x y z, 沿板 +s 单位向量 3, 上表面法向 3（车上的板 = 朝轮子那面）, 横向 3, 类别（0 铺下 / 1 挂在车和地之间 /
+  * 2 车上）}。车上的按环带坐标经排架换（横向 = U × B）。
+  */
+ double[][] plateFrames(TrackUnwind u, double[] fr, double[] ys, double[] zs, double[] rots, int[] sl, double[] wd) {
+  int n = u.plates;
+  double[][] P = new double[n][13];
+  TrackChainLayer L = u.layer();
+  double lx = fr[4] * fr[8] - fr[5] * fr[7], ly = fr[5] * fr[6] - fr[3] * fr[8], lz = fr[3] * fr[7] - fr[4] * fr[6], ll = Math.sqrt(lx * lx + ly * ly + lz * lz);
+  for (int j = 0; j < n; j++) {
+   double[] q = P[j];
+   if (sl[j] >= 0 || sl[j] == TrackUnwind.SPAN) {
+    int i = sl[j];
+    double x = i >= 0 ? L.x(i) : wd[6 * j], y = i >= 0 ? L.y(i) : wd[6 * j + 1], z = i >= 0 ? L.z(i) : wd[6 * j + 2];
+    double hx = i >= 0 ? L.headX(i) : wd[6 * j + 3], hz = i >= 0 ? L.headZ(i) : wd[6 * j + 4], pt = i >= 0 ? L.pitch(i) : wd[6 * j + 5];
+    double c = Math.cos(pt), sn = Math.sin(pt);
+    double[] v = {x, y, z, hx * c, sn, hz * c, -hx * sn, c, -hz * sn, -hz, 0, hx, i >= 0 ? 0 : 1};
+    System.arraycopy(v, 0, q, 0, 13);
+   } else {
+    double ty = -Math.sin(rots[j]), tz = Math.cos(rots[j]), uy = Math.cos(rots[j]), uz = Math.sin(rots[j]);
+    q[0] = fr[0] + (fr[3] * ys[j] + fr[6] * zs[j]) / 16.0; q[1] = fr[1] + (fr[4] * ys[j] + fr[7] * zs[j]) / 16.0; q[2] = fr[2] + (fr[5] * ys[j] + fr[8] * zs[j]) / 16.0;
+    q[3] = fr[3] * ty + fr[6] * tz; q[4] = fr[4] * ty + fr[7] * tz; q[5] = fr[5] * ty + fr[8] * tz;
+    q[6] = fr[3] * uy + fr[6] * uz; q[7] = fr[4] * uy + fr[7] * uz; q[8] = fr[5] * uy + fr[8] * uz;
+    q[9] = lx / ll; q[10] = ly / ll; q[11] = lz / ll; q[12] = 2;
+   }
+  }
+  return P;
+ }
+ /**
+  * TR-5 画面不瞬移（每 tick 一次）：链上每块画出来的世界位置。hangJump = 两 tick 都没定住（车上 / 挂着）的板一 tick 挪了多远（最大）；
+  * layJump = 从没定住变成铺下那一 tick 挪了多远；laidJump = 已铺的板后来又动了多远（直着开应为 0；转弯时被车拖着横滑）。
   */
  /** 下标 = 侧（0 / 1 = 物理里那一侧，2 = 场景另建的客户端那份）。 */
  final double[] hangJ = new double[3], layJ = new double[3], laidJ = new double[3];
+ String hangDbg = "", laidDbg = "";
  double hangJump() { return Math.max(hangJ[0], hangJ[1]); }
  double layJump() { return Math.max(layJ[0], layJ[1]); }
  double laidJump() { return Math.max(laidJ[0], laidJ[1]); }
  final double[][] jumpPrev = new double[3][];
  final boolean[][] jumpLaid = new boolean[3][];
  final TrackUnwind[] jumpU = new TrackUnwind[3];
- void trackJumps(int s, TrackUnwind u, double[] fr, double[] ys, double[] zs, int[] sl) {
+ void trackJumps(int s, TrackUnwind u, double[][] P, int[] sl) {
   int n = u.plates;
   boolean first = jumpU[s] != u || jumpPrev[s] == null || jumpPrev[s].length != 3 * n;
   if (first) { jumpU[s] = u; jumpPrev[s] = new double[3 * n]; jumpLaid[s] = new boolean[n]; }
-  TrackChainLayer L = u.layer();
   for (int j = 0; j < n; j++) {
-   double wx, wy, wz;
-   if (sl[j] >= 0) { wx = L.x(sl[j]); wy = L.y(sl[j]); wz = L.z(sl[j]); }
-   else {
-    wx = fr[0] + (fr[3] * ys[j] + fr[6] * zs[j]) / 16.0; wy = fr[1] + (fr[4] * ys[j] + fr[7] * zs[j]) / 16.0; wz = fr[2] + (fr[5] * ys[j] + fr[8] * zs[j]) / 16.0;
-   }
+   double wx = P[j][0], wy = P[j][1], wz = P[j][2];
    double[] q = jumpPrev[s];
    if (!first) {
     double d = Math.sqrt((wx - q[3 * j]) * (wx - q[3 * j]) + (wy - q[3 * j + 1]) * (wy - q[3 * j + 1]) + (wz - q[3 * j + 2]) * (wz - q[3 * j + 2]));
-    if (sl[j] < 0) hangJ[s] = Math.max(hangJ[s], d);
+    if (sl[j] < 0) { if (d > hangJ[s]) hangDbg = String.format(java.util.Locale.ROOT, "hang s=%d j=%d type=%d d=%.3f t=%.2f to=(%.3f,%.3f,%.3f)", s, j, sl[j], d, step * DT, wx, wy, wz); hangJ[s] = Math.max(hangJ[s], d); }
     else if (!jumpLaid[s][j]) layJ[s] = Math.max(layJ[s], d);
-    else laidJ[s] = Math.max(laidJ[s], d);
+    else { if (d > laidJ[s]) laidDbg = String.format(java.util.Locale.ROOT, "laid s=%d j=%d d=%.4f t=%.2f at=(%.3f,%.3f,%.3f)", s, j, d, step * DT, wx, wy, wz); laidJ[s] = Math.max(laidJ[s], d); }
    }
    q[3 * j] = wx; q[3 * j + 1] = wy; q[3 * j + 2] = wz;
    jumpLaid[s][j] = sl[j] >= 0;
   }
  }
  /**
-  * TR-5 客户端画面同式（TrackUnwindView：layout → 车身系位姿 → TrackUnwindSmooth → 画）：每 tick 一帧，显示出来的世界位置一 tick 最多挪多远
-  * （viewJ，下标同 trackJumps）。挂着的 = 环带坐标（横向 0）；铺下的 = 世界 → 车身系（横向 = U × B）。
+  * TR-5 客户端画面同式（TrackUnwindView：refloor → layout → 每块画出来）：每 tick 一帧，任何一块（车上 / 挂着 / 铺下）显示出来的世界位置
+  * 一 tick 最多挪多远（viewJ，下标同 trackJumps）。
   */
  final double[] viewJ = new double[3];
- final TrackUnwindSmooth[] smooth = {new TrackUnwindSmooth(), new TrackUnwindSmooth(), new TrackUnwindSmooth()};
  final double[][] viewPrev = new double[3][];
  final TrackUnwind[] viewU = new TrackUnwind[3];
- void viewStep(int s, TrackUnwind u, double[] fr, double[] ys, double[] zs, double[] rots, int[] sl, double now) {
+ void viewStep(int s, TrackUnwind u, double[][] P) {
   int n = u.plates;
   boolean first = viewU[s] != u || viewPrev[s] == null || viewPrev[s].length != 3 * n;
-  if (first) { viewU[s] = u; viewPrev[s] = new double[3 * n]; smooth[s].reset(); }
-  double sx = fr[4] * fr[8] - fr[5] * fr[7], sy = fr[5] * fr[6] - fr[3] * fr[8], sz = fr[3] * fr[7] - fr[4] * fr[6];
-  double[] lx = new double[n], ly = new double[n], lz = new double[n], ra = new double[n], rb = new double[n];
-  boolean[] ld = new boolean[n];
-  TrackChainLayer L = u.layer();
-  for (int j = 0; j < n; j++) {
-   ld[j] = sl[j] >= 0;
-   if (!ld[j]) { lx[j] = 0; ly[j] = ys[j] / 16.0; lz[j] = zs[j] / 16.0; ra[j] = rots[j]; continue; }
-   double dx = L.x(sl[j]) - fr[0], dy = L.y(sl[j]) - fr[1], dz = L.z(sl[j]) - fr[2];
-   lx[j] = dx * sx + dy * sy + dz * sz; ly[j] = dx * fr[3] + dy * fr[4] + dz * fr[5]; lz[j] = dx * fr[6] + dy * fr[7] + dz * fr[8];
-  }
-  smooth[s].apply(n, now, u.chainSpeed(), 1.0, lx, ly, lz, ra, rb, ld);
+  if (first) { viewU[s] = u; viewPrev[s] = new double[3 * n]; }
   double[] q = viewPrev[s];
   for (int j = 0; j < n; j++) {
-   double wx = fr[0] + sx * lx[j] + fr[3] * ly[j] + fr[6] * lz[j], wy = fr[1] + sy * lx[j] + fr[4] * ly[j] + fr[7] * lz[j], wz = fr[2] + sz * lx[j] + fr[5] * ly[j] + fr[8] * lz[j];
+   double wx = P[j][0], wy = P[j][1], wz = P[j][2];
    if (!first) viewJ[s] = Math.max(viewJ[s], Math.sqrt((wx - q[3 * j]) * (wx - q[3 * j]) + (wy - q[3 * j + 1]) * (wy - q[3 * j + 1]) + (wz - q[3 * j + 2]) * (wz - q[3 * j + 2])));
    q[3 * j] = wx; q[3 * j + 1] = wy; q[3 * j + 2] = wz;
   }
  }
- /** 链上第 j 块画出来的世界位置（layout 之后）：铺下的 = 世界坐标，挂着的 = 环带坐标按排架换。 */
- double[] plateWorld(TrackUnwind u, double[] fr, double[] ys, double[] zs, int[] sl, int j) {
-  if (sl[j] >= 0) { TrackChainLayer L = u.layer(); return new double[]{L.x(sl[j]), L.y(sl[j]), L.z(sl[j])}; }
-  return new double[]{fr[0] + (fr[3] * ys[j] + fr[6] * zs[j]) / 16.0, fr[1] + (fr[4] * ys[j] + fr[7] * zs[j]) / 16.0, fr[2] + (fr[5] * ys[j] + fr[8] * zs[j]) / 16.0};
+ /**
+  * TR-5 每帧整条链（下标同 trackJumps，取全程最大）：
+  * linkMax = 链上相邻两块板心三维距离 / 节距（一条链：≤ 1.05）；jointMax = 前一块 +s 端销到后一块 −s 端销 / 节距；
+  * yawMax = 相邻两块横向（销轴）水平投影夹角 °（不分正反：上下折回不算）；overMax = 不相邻两块板体互相插进去 m（车上 / 挂着 / 铺下都算）；
+  * floatMax = 铺下的板离下面支承 m（竖着靠墙的下端邻块贴着也算）；tiltMax = 铺下 / 挂着的板最大 |俯仰| rad；
+  * crossMax = 铺下 / 挂着的两块不相邻板水平脚印叠在一起（上下 0.35 m 内）时的最大夹角 °（折回叠铺 ≈ 0，另一段横穿过去 = 交叉）；
+  * tailBad = 自由端在摆（断头）时端头销比里面那个销高 2 cm 以上、又没搭在地面 / 链条上（横着悬在半空）的帧数。
+  */
+ final double[] linkMax = new double[3], jointMax = new double[3], yawMax = new double[3], overMax = new double[3], floatMax = new double[3],
+   tiltMax = new double[3], crossMax = new double[3], tailBad = new double[3];
+ String frameDbg = "", overDbg = "", floatDbg = "";
+ /** 车走过的排中线（每帧排架原点 + 车尾方向水平分量）：铺下的板离走过的路多远（laneOff）。 */
+ final List<double[]> lane = new ArrayList<>();
+ void chainFrame(int s, TrackUnwind u, double[][] P, int[] sl, double[] fr) {
+  int n = u.plates;
+  double p = u.plateStep() / 16.0, hp = p / 2.0;
+  TrackChainLayer L = u.layer();
+  double bl = Math.sqrt(fr[6] * fr[6] + fr[8] * fr[8]);
+  if (s < 2 && bl > 1e-6) lane.add(new double[]{fr[0], fr[2], fr[6] / bl, fr[8] / bl});
+  String env = System.getenv("TR5_SNAP");
+  if (env != null && snapTag != null && env.equals(snapTag + "_" + kind.id + "_" + s) && step % snapEvery() == 0 && step * DT >= snapFrom() && step * DT <= snapTo()) System.out.println(String.format(java.util.Locale.ROOT, "S %.2f %.3f %.3f %.3f %.3f%s", step * DT, fr[0], fr[2], fr[6], fr[8], snap(u, P, sl)));
+  for (int j = 0; j + 1 < n; j++) {
+   double[] a = P[j], c = P[j + 1];
+   double d = Math.sqrt(sq(a[0] - c[0]) + sq(a[1] - c[1]) + sq(a[2] - c[2])) / p;
+   if (d > linkMax[s]) { linkMax[s] = d; linkSnap = snap(u, P, sl); frameDbg = String.format(java.util.Locale.ROOT, "link s=%d j=%d types=%d/%d d=%.3f st=%d t=%.2f", s, j, (int) a[12], (int) c[12], d, u.state(), step * DT); }
+   double g = Math.sqrt(sq(a[0] + a[3] * hp - c[0] + c[3] * hp) + sq(a[1] + a[4] * hp - c[1] + c[4] * hp) + sq(a[2] + a[5] * hp - c[2] + c[5] * hp)) / p;
+   jointMax[s] = Math.max(jointMax[s], g);
+   double yd = yawDeg(a, c);
+   if (yd > yawMax[s]) { yawMax[s] = yd; yawDbg = String.format(java.util.Locale.ROOT, "yaw s=%d j=%d types=%d/%d yaw=%.2f t=%.2f", s, j, (int) a[12], (int) c[12], yd, step * DT); yawSnap = snap(u, P, sl); }
+  }
+  for (int j = 0; j < n; j++) {
+   double[] a = P[j];
+   if (a[12] < 2) tiltMax[s] = Math.max(tiltMax[s], Math.abs(Math.asin(Math.max(-1, Math.min(1, a[4])))));
+   for (int k = j + 2; k < n; k++) {
+    double[] c = P[k];
+    if (Math.abs(a[0] - c[0]) > 0.8 || Math.abs(a[2] - c[2]) > 0.8 || Math.abs(a[1] - c[1]) > 0.8) continue;
+    double o = Math.max(boxPenF(L, a, c), boxPenF(L, c, a));
+    if (o > overMax[s]) { overMax[s] = o; overSnap = snap(u, P, sl); overDbg = String.format(java.util.Locale.ROOT, "over s=%d j=%d k=%d types=%d/%d o=%.3f t=%.2f a=(%.3f,%.3f,%.3f) c=(%.3f,%.3f,%.3f) tail=%b/%b", s, j, k, (int) a[12], (int) c[12], o, step * DT, a[0], a[1], a[2], c[0], c[1], c[2], u.tailActive(0), u.tailActive(1)); }
+    if (a[12] < 2 && c[12] < 2 && Math.abs(a[1] - c[1]) < 0.35 && footOverlap(L, a, c)) crossMax[s] = Math.max(crossMax[s], yawDeg(a, c));
+   }
+  }
+  // 铺下的板贴着支承（同 chainQuality 悬空：沿板 9 处 × 横向 3 处，邻块收窄也算；竖着的下端邻块贴着也算）
+  double[] near = new double[n];
+  boolean[] ok = new boolean[n];
+  for (int j = 0; j < n; j++) {
+   int i = sl[j];
+   if (i < 0) { ok[j] = true; continue; }
+   near[j] = supportGap(L, i, j);
+   ok[j] = near[j] <= 0.02;
+  }
+  for (boolean ch = true; ch; ) {
+   ch = false;
+   for (int j = 0; j < n; j++) {
+    int i = sl[j];
+    if (ok[j] || i < 0 || Math.abs(L.pitch(i)) < 0.6) continue;
+    // 竖着的板：下端那头的邻块贴着地（或还挂着、连到车上 / 挂着那截）就算连着
+    int lo = L.pitch(i) > 0 ? j - 1 : j + 1;
+    if (lo >= 0 && lo < n && ok[lo]) { ok[j] = true; ch = true; }
+   }
+  }
+  for (int j = 0; j < n; j++) if (!ok[j] && near[j] > floatMax[s]) {
+   floatMax[s] = near[j];
+   int i = sl[j];
+   floatDbg = String.format(java.util.Locale.ROOT, "float s=%d j=%d t=%.2f c=(%.3f,%.3f,%.3f) pitch=%.3f near=%.3f laid=%d/%d", s, j, step * DT, L.x(i), L.y(i), L.z(i), L.pitch(i), near[j], u.laidFront(), u.laidRear());
+  }
+  // 断头：端头不横着悬在半空——往下垂（端头不高过里面那个销 2 cm）、还在往下掉，或断头上有销搭在轮子 / 地面 / 链条上（搭在负重轮顶上、
+  // 端头伸过两个轮子之间的空当也算搭着）
+  for (int e = 0; e < 2; e++) {
+   if (!u.tailActive(e)) continue;
+   int j = e == 0 ? 0 : n - 1;
+   double[] a = P[j];
+   double sg = e == 0 ? -1 : 1;
+   double fx = a[0] + sg * a[3] * hp, fy = a[1] + sg * a[4] * hp, fz = a[2] + sg * a[5] * hp, iy = a[1] - sg * a[4] * hp;
+   boolean falling = tailPrev[s][e] - fy > 0.002;
+   tailPrev[s][e] = fy;
+   if (fy <= iy + 0.02 || falling) continue;
+   boolean rest = false;
+   for (int q = 0; q < TrackUnwind.TAIL && !rest; q++) {
+    double[] b = P[e == 0 ? q : n - 1 - q];
+    for (int m = -1; m <= 1 && !rest; m += 2) {
+     double px = b[0] + m * b[3] * hp, py = b[1] + m * b[4] * hp, pz = b[2] + m * b[5] * hp;
+     double gr = terrain.h(px, pz), ct = L.top(px, pz, 0.01, -1);
+     if (ct > gr) gr = ct;
+     double dxw = px - fr[0], dyw = py - fr[1], dzw = pz - fr[2];
+     double wg = wheelGapPx(s, 16.0 * (dxw * fr[3] + dyw * fr[4] + dzw * fr[5]), 16.0 * (dxw * fr[6] + dyw * fr[7] + dzw * fr[8]));
+     rest = wg <= 0.6 || py - gr - L.bottomOff <= 0.03;
+    }
+   }
+   if (!rest) { tailBad[s]++; if (tailBad[s] < 4) System.out.println(String.format(java.util.Locale.ROOT, "D tailbad s=%d e=%d t=%.2f free=(%.3f,%.3f,%.3f) innerY=%.3f", s, e, step * DT, fx, fy, fz, iy)); }
+  }
+ }
+ static double sq(double v) { return v * v; }
+ /** 调试快照（环境变量 TR5_SNAP = 场景标签_种类_侧；TR5_SNAP_EVERY 步、TR5_SNAP_FROM / TR5_SNAP_TO 秒）。 */
+ static int snapEvery() { String v = System.getenv("TR5_SNAP_EVERY"); return v == null ? 15 : Integer.parseInt(v); }
+ static double snapFrom() { String v = System.getenv("TR5_SNAP_FROM"); return v == null ? 0 : Double.parseDouble(v); }
+ static double snapTo() { String v = System.getenv("TR5_SNAP_TO"); return v == null ? 1e9 : Double.parseDouble(v); }
+ String overSnap = "", linkSnap = "", yawSnap = "", yawDbg = "", snapTag = null;
+ final double[][] tailPrev = new double[3][2];
+ /** 调试：这一帧整条链每块 j:类别:板心 x,y,z:走向角。 */
+ static String snap(TrackUnwind u, double[][] P, int[] sl) {
+  StringBuilder sb = new StringBuilder();
+  for (int j = 0; j < P.length; j++) sb.append(String.format(java.util.Locale.ROOT, " %d:%d:%.3f,%.3f,%.3f:%.2f:%.2f", j, (int) P[j][12], P[j][0], P[j][1], P[j][2], Math.toDegrees(Math.atan2(P[j][4], Math.hypot(P[j][3], P[j][5]))), Math.toDegrees(Math.atan2(P[j][3], P[j][5]))));
+  return sb.toString() + " laid=" + u.laidFront() + "/" + u.laidRear();
+ }
+ /** 环带坐标 (y, z) px 那一点离这一排轮子（负重轮 / 诱导轮 / 主动轮外圈 + 半个板厚，同 TrackUnwind 断头碰撞）最近多远 px（搭在轮上 ≈ 0）。 */
+ double wheelGapPx(int s, double y, double z) {
+  double[] us = new double[N]; boolean[] lost = new boolean[N];
+  rowLoop(s < 2 ? s : 1, us, lost);
+  int[] pr = TrackPose.presets(kind)[shape];
+  boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
+  double liftF = TrackPose.endLift(kind, pr[0], us[0], skirt), liftR = TrackPose.endLift(kind, pr[0], us[N - 1], skirt);
+  double rr = TrackPose.roadRadius(kind) * 16.0 + TrackPose.beltPx(kind) / 2.0, best = 1e9;
+  if (N > 1) {
+   for (int i = 0; i < N; i++) {
+    boolean wheel = i > 0 && i < N - 1 || TrackPose.endRoad(kind, i == 0, pr[0], pr[1]);
+    if (wheel && !lost[i]) best = Math.min(best, Math.hypot(z + 16.0 * (N - 1 - i), y - TrackPose.HUB_Y - us[i]) - rr);
+   }
+   best = Math.min(best, Math.hypot(z + 16.0 * (N - 1) + pr[1], y - TrackPose.idlerY(kind) - pr[0] - liftF) - TrackPose.idlerRho(kind));
+   best = Math.min(best, Math.hypot(z - pr[1], y - TrackPose.sprocketY(kind) - pr[0] - liftR) - TrackPose.sprocketRho(kind));
+  } else {
+   best = Math.hypot(z, y - TrackPose.singleCentre(kind, us[0])) - TrackPose.sprocketRho(kind);
+  }
+  return best;
+ }
+ /** 两块横向（销轴）水平投影夹角 °（不分正反）。 */
+ static double yawDeg(double[] a, double[] c) {
+  double ax = a[9], az = a[11], cx = c[9], cz = c[11], al = Math.sqrt(ax * ax + az * az), cl = Math.sqrt(cx * cx + cz * cz);
+  if (al < 1e-6 || cl < 1e-6) return 0;
+  return Math.toDegrees(Math.acos(Math.min(1.0, Math.abs(ax * cx + az * cz) / (al * cl))));
+ }
+ /** 板 a 的板体采样点（沿板 3 × 横向 3 × 厚度 3）插进板 c 板体（长宽各收 1 cm）最深多少 m（plateFrames 位姿，同 boxPen）。 */
+ static double boxPenF(TrackChainLayer L, double[] a, double[] c) {
+  double hl = L.halfLen - 0.01, hw = L.halfWidth - 0.01, best = 0;
+  for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) for (int m = -1; m <= 1; m++) {
+   double ft = 0.9 * L.halfLen * i, fl = 0.9 * L.halfWidth * k, fn = m < 0 ? -0.8 * L.bottomOff : m > 0 ? 0.8 * L.topOff : 0.0;
+   double px = a[0] + a[3] * ft + a[9] * fl + a[6] * fn - c[0], py = a[1] + a[4] * ft + a[10] * fl + a[7] * fn - c[1], pz = a[2] + a[5] * ft + a[11] * fl + a[8] * fn - c[2];
+   double dt = px * c[3] + py * c[4] + pz * c[5], dl = px * c[9] + py * c[10] + pz * c[11], dn = px * c[6] + py * c[7] + pz * c[8];
+   double d = Math.min(Math.min(hl - Math.abs(dt), hw - Math.abs(dl)), Math.min(L.topOff - dn, dn + L.bottomOff));
+   if (d > best) best = d;
+  }
+  return best;
+ }
+ /** 两块板的水平脚印（矩形：沿板半长 × cos 俯仰、半宽）叠不叠（分离轴）。 */
+ static boolean footOverlap(TrackChainLayer L, double[] a, double[] c) {
+  double[][] ax = new double[4][];
+  double[] ha = new double[2], hc = new double[2];
+  double[][] fa = foot(L, a, ha), fc = foot(L, c, hc);
+  ax[0] = fa[0]; ax[1] = fa[1]; ax[2] = fc[0]; ax[3] = fc[1];
+  double dx = c[0] - a[0], dz = c[2] - a[2];
+  for (double[] v : ax) {
+   double ra = ha[0] * Math.abs(fa[0][0] * v[0] + fa[0][1] * v[1]) + ha[1] * Math.abs(fa[1][0] * v[0] + fa[1][1] * v[1]);
+   double rc = hc[0] * Math.abs(fc[0][0] * v[0] + fc[0][1] * v[1]) + hc[1] * Math.abs(fc[1][0] * v[0] + fc[1][1] * v[1]);
+   if (Math.abs(dx * v[0] + dz * v[1]) > ra + rc) return false;
+  }
+  return true;
+ }
+ static double[][] foot(TrackChainLayer L, double[] a, double[] h) {
+  double tx = a[3], tz = a[5], tl = Math.sqrt(tx * tx + tz * tz), lx = a[9], lz = a[11], ll = Math.sqrt(lx * lx + lz * lz);
+  if (tl < 1e-6) { tx = -lz; tz = lx; tl = ll; }
+  h[0] = L.halfLen * tl * 0.95; h[1] = L.halfWidth * 0.95;
+  return new double[][]{{tx / tl, tz / tl}, {lx / ll, lz / ll}};
+ }
+ /** 铺下的第 i 块（链上 j）离下面支承（方块 / 层里别的板，邻块收窄 3 cm 也算）最近多少 m（沿板 9 处 × 横向 3 处取最小）。 */
+ double supportGap(TrackChainLayer L, int i, int j) {
+  double c = Math.cos(L.pitch(i)), sn = Math.sin(L.pitch(i)), best = 9;
+  for (int e = -4; e <= 4; e++) {
+   double f = e / 8.0 * 0.9 * TrackPose.LINK_PITCH / 16.0;
+   double px = L.x(i) + L.headX(i) * c * f, pz = L.z(i) + L.headZ(i) * c * f;
+   double bottom = L.y(i) + sn * f - L.bottomOff, sup = Double.NEGATIVE_INFINITY, w = TrackPose.sideHalf(kind);
+   for (int l = -1; l <= 1; l++) {
+    double qx = px - L.headZ(i) * w * l, qz = pz + L.headX(i) * w * l;
+    sup = Math.max(sup, terrain.h(qx, qz));
+    double ct = L.top(qx, qz, 0.01, j, l == 0 ? 0.03 : -1.0, bottom + 0.05);
+    if (ct > sup) sup = ct;
+   }
+   best = Math.min(best, bottom - sup);
+  }
+  return best;
+ }
+ /** 铺下的板（链条层）离车走过的排中线（lane：每帧排架原点 + 车尾方向，排长内）最近多少 m，取所有板里最大。 */
+ double laneOff(TrackChainLayer L) {
+  double worst = 0;
+  for (int i = 0; i < L.count(); i++) {
+   double best = 9;
+   for (double[] f : lane) {
+    double dx = L.x(i) - f[0], dz = L.z(i) - f[1], along = dx * f[2] + dz * f[3];
+    if (along < -(N - 1) - 0.75 || along > 0.75) continue;
+    best = Math.min(best, Math.abs(dz * f[2] - dx * f[3]));
+   }
+   worst = Math.max(worst, best);
+  }
+  return worst;
+ }
+ /** 整条链（甩出的实体 / 铺完的层，链上顺序 = 标签）：{相邻两块板心最大距离 / 节距, 相邻两块横向最大夹角 °}。 */
+ double[] chainLinks(TrackChainLayer L, double pitch) {
+  double link = 0, yaw = 0;
+  int m = 0;
+  for (int i = 0; i < L.count(); i++) m = Math.max(m, L.tag(i) + 1);
+  int[] byTag = new int[m];
+  java.util.Arrays.fill(byTag, -1);
+  for (int i = 0; i < L.count(); i++) byTag[L.tag(i)] = i;
+  for (int j = 0; j + 1 < m; j++) {
+   int i = byTag[j], k = byTag[j + 1];
+   if (i < 0 || k < 0) continue;
+   link = Math.max(link, Math.sqrt(sq(L.x(i) - L.x(k)) + sq(L.y(i) - L.y(k)) + sq(L.z(i) - L.z(k))) / pitch);
+   double[] a = {0, 0, 0, 0, 0, 0, 0, 0, 0, -L.headZ(i), 0, L.headX(i)}, c = {0, 0, 0, 0, 0, 0, 0, 0, 0, -L.headZ(k), 0, L.headX(k)};
+   yaw = Math.max(yaw, yawDeg(a, c));
+  }
+  return new double[]{link, yaw};
+ }
+ /** 铺完（甩出的实体那条，TrackUnwind.chain）：相邻两块板心最大距离 / 节距（endLink）、横向最大夹角 °（endYaw）。 */
+ void endOut(String sc, TrackUnwind u) {
+  double[] el = chainLinks(u.chain(), u.plateStep() / 16.0);
+  out(sc, "endLink", el[0]); out(sc, "endYaw", el[1]);
+ }
+ /** 每帧量的整条链指标写出来（下标 = 侧；sync 场景含客户端那份 2）。 */
+ void frameOut(String sc, int... sides) {
+  double lk = 0, jt = 0, yw = 0, ov = 0, fl = 0, tl = 0, cr = 0, tb = 0;
+  for (int s : sides) {
+   lk = Math.max(lk, linkMax[s]); jt = Math.max(jt, jointMax[s]); yw = Math.max(yw, yawMax[s]); ov = Math.max(ov, overMax[s]);
+   fl = Math.max(fl, floatMax[s]); tl = Math.max(tl, tiltMax[s]); cr = Math.max(cr, crossMax[s]); tb += tailBad[s];
+  }
+  out(sc, "linkMax", lk); out(sc, "jointMax", jt); out(sc, "yawMax", yw); out(sc, "overMax", ov); out(sc, "floatMax", fl);
+  out(sc, "tiltMax", tl); out(sc, "crossMax", cr); out(sc, "tailBad", tb);
+  System.out.println("D " + sc + " frame " + frameDbg);
+  System.out.println("D " + sc + " " + hangDbg);
+  System.out.println("D " + sc + " " + laidDbg);
+  System.out.println("D " + sc + " frame " + overDbg);
+  System.out.println("D " + sc + " snap" + overSnap);
+  System.out.println("D " + sc + " linksnap" + linkSnap);
+  System.out.println("D " + sc + " " + yawDbg);
+  System.out.println("D " + sc + " yawsnap" + yawSnap);
+  System.out.println("D " + sc + " frame " + floatDbg);
  }
  /** TR-5 铺下的链条质量：{相邻块最大间距 m, 最大陷地 m, 最大悬空 m}（按定住先后：每块落在方块与先定住的非邻块上，同 TrackUnwind）。 */
  double[] chainQuality(TrackUnwind u) {
@@ -1771,7 +2080,7 @@ public class TrackSimProbe {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
      if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
-     TrackUnwind u = p.breakRow(1, Double.NaN);
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "unwind";
      String sc = "unwind_" + t;
      p.run(0.2);
      double[] a0 = new double[2], b0 = new double[2], tp = new double[2];
@@ -1779,7 +2088,7 @@ public class TrackSimProbe {
      p.run(2.8);
      double sag = Math.max(hasA && u.tailTip(0, tp) ? a0[1] - tp[1] : 0.0, hasB && u.tailTip(1, tp) ? b0[1] - tp[1] : 0.0);
      out(sc, "stopLaid", u.laidCount()); out(sc, "stopState", u.state()); out(sc, "tailSag", sag);
-     p.towSpeed = 1.0; p.yawHold = 4.0;
+     p.towSpeed = 1.0; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      int guard = 0;
      while (u.travel() < 1.0 && guard++ < 60 * 10) p.tick();
      double expect = 2.0 * 16.0 / u.plateStep();
@@ -1792,6 +2101,7 @@ public class TrackSimProbe {
      double[] cq = p.chainQuality(u);
      out(sc, "gap", cq[0] / pitchM); out(sc, "gapXZ", p.gapXZ / pitchM); out(sc, "overlap", p.overlap); out(sc, "sink", cq[1]); out(sc, "float", cq[2]);
      out(sc, "chainPen", p.chainPen); out(sc, "hangJump", p.hangJump()); out(sc, "layJump", p.layJump()); out(sc, "laidJump", p.laidJump()); out(sc, "viewJump", Math.max(p.viewJ[0], p.viewJ[1]));
+     p.frameOut(sc, 0, 1); p.endOut(sc, u); out(sc, "laneOff", p.laneOff(u.layer()));
      p.common(sc);
      String sb = "chainBack_" + t;
      p.chainPen = 0; p.chainRise = 0; p.drawPen = 0; p.wheelPen = 0;
@@ -1811,8 +2121,8 @@ public class TrackSimProbe {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, pit, 0.0);
      p.run(2.0); p.measure = true;
      double[] us0 = new double[NC]; boolean[] lost0 = new boolean[NC];
-     TrackUnwind u = p.breakRow(1, TrackUnwind.topFraction(p.rowLoop(1, us0, lost0), NC, NC - 1));
-     p.towSpeed = 1.5; p.yawHold = 4.0;
+     TrackUnwind u = p.breakRow(1, TrackUnwind.topFraction(p.rowLoop(1, us0, lost0), NC, NC - 1)); p.snapTag = "pit";
+     p.towSpeed = 1.5; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      int guard = 0;
      while (u.state() != TrackUnwind.DONE && guard++ < 60 * 40) p.tick();
      String sc = "unwindPit_" + t;
@@ -1832,6 +2142,7 @@ public class TrackSimProbe {
      double[] cq = p.chainQuality(u);
      out(sc, "gap", cq[0] / pitchM); out(sc, "gapXZ", p.gapXZ / pitchM); out(sc, "overlap", p.overlap); out(sc, "sink", cq[1]); out(sc, "float", cq[2]);
      out(sc, "chainPen", p.chainPen); out(sc, "hangJump", p.hangJump()); out(sc, "layJump", p.layJump()); out(sc, "laidJump", p.laidJump()); out(sc, "viewJump", Math.max(p.viewJ[0], p.viewJ[1]));
+     p.frameOut(sc, 0, 1); p.endOut(sc, u); out(sc, "laneOff", p.laneOff(u.layer()));
      p.common(sc);
     }
     // 客户端中途重建（进入视距 / 区块重载 / 方块实体重建）：服务端铺到三分之一时，客户端按同步来的整份状态（TrackUnwindData，同存档格式）
@@ -1841,9 +2152,9 @@ public class TrackSimProbe {
      final int LAG = 2;
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     TrackUnwind u = p.breakRow(1, Double.NaN);
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "sync";
      p.run(0.5);
-     p.towSpeed = 1.5; p.yawHold = 4.0;
+     p.towSpeed = 1.5; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      java.util.ArrayDeque<double[]> frames = new java.util.ArrayDeque<>();
      int guard = 0, total = u.frontPlates() + u.rearPlates();
      while (u.laidCount() * 3 < total && guard++ < 60 * 40) { p.tick(); if (p.step % 3 == 0) frames.add(p.rowFrame(1, p.state())); }
@@ -1855,15 +2166,17 @@ public class TrackSimProbe {
      TrackLoop lp = p.rowLoop(1, us, lost);
      int n = u.plates;
      double[] ys = new double[n], zs = new double[n], rots = new double[n], ys2 = new double[n], zs2 = new double[n], rots2 = new double[n];
+     double[] wd = new double[6 * n], wd2 = new double[6 * n];
      int[] sl = new int[n], sl2 = new int[n];
      // 重建那一刻：同一位姿下客户端摆出来的与服务端逐块一致
      double[] frNow = p.rowFrame(1, p.state());
-     p.rowGeom(u, us, lost); u.refloor(lp, frNow, p.baseProbe()); u.layout(lp, 1.0, ys, zs, rots, sl);
-     p.rowGeom(c, us, lost); c.refloor(lp, frNow, p.baseProbe()); c.layout(lp, 1.0, ys2, zs2, rots2, sl2);
+     p.rowGeom(u, us, lost); u.refloor(lp, frNow, p.baseProbe()); u.layout(lp, 1.0, frNow, ys, zs, rots, sl, wd);
+     p.rowGeom(c, us, lost); c.refloor(lp, frNow, p.baseProbe()); c.layout(lp, 1.0, frNow, ys2, zs2, rots2, sl2, wd2);
+     double[][] P1 = p.plateFrames(u, frNow, ys, zs, rots, sl, wd), P2 = p.plateFrames(c, frNow, ys2, zs2, rots2, sl2, wd2);
      double syncDiff = 0;
      // 断头（两头各 TAIL 块）只是客户端画面上的摆动，不同步：重建后从环带上垂下来重新摆
      for (int j = TrackUnwind.TAIL; j < n - TrackUnwind.TAIL; j++) {
-      double[] a1 = p.plateWorld(u, frNow, ys, zs, sl, j), a2 = p.plateWorld(c, frNow, ys2, zs2, sl2, j);
+      double[] a1 = P1[j], a2 = P2[j];
       syncDiff = Math.max(syncDiff, Math.sqrt((a1[0] - a2[0]) * (a1[0] - a2[0]) + (a1[1] - a2[1]) * (a1[1] - a2[1]) + (a1[2] - a2[2]) * (a1[2] - a2[2])));
      }
      out(sc, "syncDiff", syncDiff);
@@ -1880,9 +2193,11 @@ public class TrackSimProbe {
       p.rowGeom(c, us, lost);
       c.step(lp, fc, 0.05, cprobe, true);
       c.refloor(lp, fc, cprobe);
-      c.layout(lp, 1.0, ys2, zs2, rots2, sl2);
-      p.trackJumps(2, c, fc, ys2, zs2, sl2);
-      p.viewStep(2, c, fc, ys2, zs2, rots2, sl2, p.step * DT);
+      c.layout(lp, 1.0, fc, ys2, zs2, rots2, sl2, wd2);
+      double[][] Pc = p.plateFrames(c, fc, ys2, zs2, rots2, sl2, wd2);
+      p.trackJumps(2, c, Pc, sl2);
+      p.viewStep(2, c, Pc);
+      p.chainFrame(2, c, Pc, sl2, fc);
      }
      out(sc, "clientDone", c.state() == TrackUnwind.DONE ? 1 : 0);
      out(sc, "serverDone", u.state() == TrackUnwind.DONE ? 1 : 0);
@@ -1898,30 +2213,32 @@ public class TrackSimProbe {
      }
      out(sc, "endDiff", endDiff); out(sc, "endBoth", both == n ? 1 : 0);
      out(sc, "hangJump", p.hangJ[2]); out(sc, "layJump", p.layJ[2]); out(sc, "laidJump", p.laidJ[2]); out(sc, "viewJump", p.viewJ[2]);
+     p.frameOut(sc, 1, 2); p.endOut(sc, c); out(sc, "laneOff", p.laneOff(c.layer()));
      p.common(sc);
     }
     // 倒车同样两头各铺（不论前后）
     {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     TrackUnwind u = p.breakRow(1, Double.NaN);
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "rev";
      p.run(0.5);
-     p.towSpeed = -1.0; p.yawHold = 4.0;
+     p.towSpeed = -1.0; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      int guard = 0;
      while (u.travel() < 1.0 && guard++ < 60 * 10) p.tick();
      String sc = "unwindRev_" + t;
      out(sc, "laid1mRel", u.laidCount() / (2.0 * 16.0 / u.plateStep()));
+     p.frameOut(sc, 0, 1);
      p.common(sc);
     }
     // 断在着地区（下段排中线处）：照常绕行、0 块落地，断口转到着地区边上才开始铺（前段整条经诱导轮铺到车前）
     {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     TrackUnwind u = p.breakRow(1, 0.0);
+     TrackUnwind u = p.breakRow(1, 0.0); p.snapTag = "ground";
      String sc = "unwindGround_" + t;
      out(sc, "circulate", u.state() == TrackUnwind.CIRCULATE ? 1 : 0);
      double edge = u.gapToRearEdge();
-     p.towSpeed = 1.0; p.yawHold = 4.0;
+     p.towSpeed = 1.0; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      int guard = 0, circLaid = 0;
      double startAt = -1;
      while (u.state() != TrackUnwind.DONE && guard++ < 60 * 40) {
@@ -1934,6 +2251,7 @@ public class TrackSimProbe {
      double[] cq = p.chainQuality(u);
      out(sc, "gap", cq[0] / pitchM); out(sc, "gapXZ", p.gapXZ / pitchM); out(sc, "overlap", p.overlap); out(sc, "sink", cq[1]); out(sc, "float", cq[2]);
      out(sc, "chainPen", p.chainPen);
+     p.frameOut(sc, 0, 1); p.endOut(sc, u); out(sc, "laneOff", p.laneOff(u.layer()));
      p.common(sc);
     }
     // 边铺边转弯（只有左侧驱动，右侧断了往右拐）：铺下的链条顺着走过的路弯着铺
@@ -1941,26 +2259,58 @@ public class TrackSimProbe {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
      if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
-     TrackUnwind u = p.breakRow(1, Double.NaN);
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "turn";
      p.rpmL = p.rpmFor(2.5); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
      double yaw0 = p.yaw();
      int guard = 0;
      while (u.state() != TrackUnwind.DONE && guard++ < 60 * 30) p.tick();
      String sc = "unwindTurn_" + t;
-     double lo = 9, hi = -9;
-     for (int j = 0; j < u.frontPlates(); j++) {
-      int i = u.slotOf(j);
-      if (i < 0) continue;
-      double h = Math.atan2(u.layer().headX(i), u.layer().headZ(i));
-      lo = Math.min(lo, h); hi = Math.max(hi, h);
+     // 整条铺下的链条走向转过多少（不分正反：折回叠铺的一正一反）。R2：履带横向刚（TrackUnwind.YAW_MAX），这一排绕着自己原地转（半径远小于
+     // 最小横向弯曲半径）时没定住的整段被车拖着转、不在前段里弯成弧，所以按整条量（原来只量前段）
+     double bend = 0;
+     TrackChainLayer bl = u.layer();
+     for (int i = 0; i < bl.count(); i++) for (int k = i + 1; k < bl.count(); k++) {
+      double c = Math.abs(bl.headX(i) * bl.headX(k) + bl.headZ(i) * bl.headZ(k));
+      bend = Math.max(bend, Math.acos(Math.min(1.0, c)));
      }
      out(sc, "done", u.state() == TrackUnwind.DONE ? 1 : 0);
-     out(sc, "turned", Math.abs(p.yaw() - yaw0)); out(sc, "bend", hi - lo);
+     out(sc, "turned", Math.abs(p.yaw() - yaw0)); out(sc, "bend", bend);
      double[] cq = p.chainQuality(u);
      out(sc, "gap", cq[0] / pitchM); out(sc, "gapXZ", p.gapXZ / pitchM); out(sc, "overlap", p.overlap); out(sc, "sink", cq[1]); out(sc, "float", cq[2]);
-     out(sc, "chainPen", p.chainPen);
+     out(sc, "chainPen", p.chainPen); out(sc, "laidJump", p.laidJump()); out(sc, "hangJump", p.hangJump());
+     p.frameOut(sc, 0, 1); p.endOut(sc, u);
      p.common(sc);
      if (p.rec != null) dump("unwindTurn_" + kind.id, p, "右侧断带、只有左侧驱动 → 往右拐：链条顺着走过的路弯着铺", "flat");
+    }
+    // 边铺边原地急转（用户截图：转得比链条能弯的急，铺下的链条弯成 1–1.5 格半径的 U、板扇开叠在一起、另一段横穿过去）：拖着 0.5 m/s
+    // 往前、外力拧着右转 0.8 rad/s 转 90°（转弯半径 0.6 m，远小于链条最小横向弯曲半径），再直着拖到铺完。链条不折成 U、不交叉、
+    // 相邻两块横向 ≤ YAW_MAX（没定住的被车拖着横滑）
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+     p.run(2.0); p.measure = true;
+     if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "pivot";
+     p.run(0.5);
+     p.towSpeed = 0.5; p.yawRate = -0.8;
+     double yaw0 = p.yaw(), turned = 0;
+     int guard = 0;
+     while (turned < Math.PI / 2 && guard++ < 60 * 10) {
+      double y0 = p.yaw();
+      p.tick();
+      double d = p.yaw() - y0; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+      turned += Math.abs(d);
+     }
+     p.yawRate = Double.NaN; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos; p.towSpeed = 1.0;
+     guard = 0;
+     while (u.state() != TrackUnwind.DONE && guard++ < 60 * 40) p.tick();
+     String sc = "unwindPivot_" + t;
+     out(sc, "done", u.state() == TrackUnwind.DONE ? 1 : 0); out(sc, "turned", turned);
+     double[] cq = p.chainQuality(u);
+     out(sc, "gap", cq[0] / pitchM); out(sc, "overlap", p.overlap); out(sc, "sink", cq[1]); out(sc, "float", cq[2]);
+     out(sc, "chainPen", p.chainPen); out(sc, "laidJump", p.laidJump()); out(sc, "hangJump", p.hangJump());
+     p.frameOut(sc, 0, 1); p.endOut(sc, u);
+     p.common(sc);
+     if (p.rec != null) dump("unwindPivot_" + kind.id, p, "右侧断带、边拖边急转 90°（半径 0.6 m）：没定住的链条被车拖着横滑，不弯成 U、不交叉", "flat");
     }
     // 验收 5：履带 / 光负重轮压上横在路上的链条（被顶起、不穿）；原地转向压在链条上不穿
     double xR = CarTireMount.anchor(W - 1, (int) BY, 0, new WheelVec(1, 0, 0), kind).x - W / 2.0;
@@ -2108,7 +2458,7 @@ public class TrackSimProbe {
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
-        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackUnwindSmooth", "TrackBogie", "TrackSlackEnd", "WheelDebris"]
+        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
@@ -2158,7 +2508,7 @@ GATES = [
     ("unwind_", "overlap", "<=", 0.02, "TR-5 落地链条不相邻的两块板体不互相插进去（≤ 2 cm）"),
     ("unwind_", "chainPen", "<=", 0.01, "TR-5 铺链期间这一排光负重轮压在自己铺下的链条上不穿（≤ 1 cm）"),
     ("unwind_", "hangJump", "<=", 0.6, "TR-5 不瞬移：挂着的板一 tick 最多挪 0.6 m（车 + 送链 + 断头挂点交接；原来铺第一块时整段挂着的链跳 0.35–0.39 m）"),
-    ("unwind_", "viewJump", "<=", 0.5, "TR-5 不瞬移（客户端画面同式 TrackUnwindSmooth）：画出来的板一 tick 最多挪 0.5 m（挂着 → 铺下插过去、挂着的不快过链条 + 1.5 m/s）"),
+    ("unwind_", "viewJump", "<=", 0.5, "TR-5 不瞬移（客户端画面同式 TrackUnwindView）：画出来的任一块（车上 / 挂着 / 铺下）一 tick 最多挪 0.5 m"),
     ("unwind_", "laidJump", "<=", 0.001, "TR-5 铺下的板定住不动"),
     ("unwindRev_", "laid1mRel", "range", (0.75, 1.25), "TR-5 倒车 1 m 同样前后两段各铺（不论前后）"),
     ("unwindGround_", "circulate", ">=", 1, "TR-5 断在着地区：照常绕行"),
@@ -2191,12 +2541,76 @@ GATES = [
     ("unwindSync_", "viewJump", "<=", 0.5, "TR-5 客户端中途重建后不瞬移（画面同式）：画出来的板一 tick 最多挪 0.5 m"),
     ("unwindSync_", "laidJump", "<=", 0.001, "TR-5 客户端中途重建：铺下的板定住不动"),
     ("unwindTurn_", "done", ">=", 1, "TR-5 边铺边转弯（只有左侧驱动）整条落地"),
-    ("unwindTurn_", "bend", ">=", 0.2, "TR-5 转弯就弯着铺：前段铺下的板走向转过 ≥ 0.2 rad"),
+    ("unwindTurn_", "bend", ">=", 0.2, "TR-5 转弯就弯着铺：铺下的整条链条走向转过 ≥ 0.2 rad（R2 履带横向刚：原地转时没定住的整段被拖着转，按整条量）"),
     ("unwindTurn_", "gap", "<=", 1.2, "TR-5 转弯铺的链条相邻块板心（三维）间距 ≤ 1.2 节距（原地转向堆起来也是一条链）"),
     ("unwindTurn_", "sink", "<=", 0.01, "TR-5 转弯铺的链条不陷地 ≤ 1 cm"),
     ("unwindTurn_", "float", "<=", 0.02, "TR-5 转弯铺的链条不悬空 ≤ 2 cm（堆起来的每块贴着下面的板 / 地面）"),
-    ("unwindTurn_", "overlap", "<=", 0.03, "TR-5 边铺边原地转向：不相邻两块板体互相插进去 ≤ 3 cm（一个销最多往旁边拐 24°，急弯里隔一块的板角不叠进去；折回叠在上面）"),
+    ("unwindTurn_", "overlap", "<=", 0.02, "TR-5 边铺边转弯：不相邻两块板体互相插进去 ≤ 2 cm（一个销最多往旁边拐 3°，转得急就拖着横滑，不弯成 U）"),
     ("unwindTurn_", "chainPen", "<=", 0.01, "TR-5 边铺边转弯：光负重轮压链条不穿（≤ 1 cm）"),
+    ("unwind_", "linkMax", "<=", 1.05, "TR-5 R2 一处断 = 一整条链：每帧（渲染器同一份 layout）相邻两块板心 ≤ 1.05 节距（车上 / 挂着 / 铺下首尾相接，没有第二截）"),
+    ("unwind_", "yawMax", "<=", 3.05, "TR-5 R2 履带往旁边弯不动：每帧相邻两块横向夹角 ≤ 3°（TrackUnwind.YAW_MAX；上下折回不算）"),
+    ("unwind_", "overMax", "<=", 0.02, "TR-5 R2 每帧任意不相邻两块板体互相插进去 ≤ 2 cm（车上 / 挂着 / 铺下，含最后几块）"),
+    ("unwind_", "floatMax", "<=", 0.02, "TR-5 R2 每帧铺下的板贴着支承 ≤ 2 cm（不悬空；挂着的两头都连着）"),
+    ("unwind_", "tailBad", "<=", 0, "TR-5 R2 自由端只往下垂 / 搭在地上，不横着悬在半空"),
+    ("unwind_", "crossMax", "<=", 15, "TR-5 R2 不交叉：铺下 / 挂着的两块不相邻板脚印叠在一起时夹角 ≤ 15°（折回叠铺是平行的）"),
+    ("unwindPit_", "linkMax", "<=", 1.05, "TR-5 R2 一处断 = 一整条链：每帧（渲染器同一份 layout）相邻两块板心 ≤ 1.05 节距（车上 / 挂着 / 铺下首尾相接，没有第二截）"),
+    ("unwindPit_", "yawMax", "<=", 3.05, "TR-5 R2 履带往旁边弯不动：每帧相邻两块横向夹角 ≤ 3°（TrackUnwind.YAW_MAX；上下折回不算）"),
+    ("unwindPit_", "overMax", "<=", 0.02, "TR-5 R2 每帧任意不相邻两块板体互相插进去 ≤ 2 cm（车上 / 挂着 / 铺下，含最后几块）"),
+    ("unwindPit_", "floatMax", "<=", 0.02, "TR-5 R2 每帧铺下的板贴着支承 ≤ 2 cm（不悬空；挂着的两头都连着）"),
+    ("unwindPit_", "tailBad", "<=", 0, "TR-5 R2 自由端只往下垂 / 搭在地上，不横着悬在半空"),
+    ("unwindPit_", "crossMax", "<=", 15, "TR-5 R2 不交叉：铺下 / 挂着的两块不相邻板脚印叠在一起时夹角 ≤ 15°（折回叠铺是平行的）"),
+    ("unwindSync_", "linkMax", "<=", 1.05, "TR-5 R2 一处断 = 一整条链：每帧（渲染器同一份 layout）相邻两块板心 ≤ 1.05 节距（车上 / 挂着 / 铺下首尾相接，没有第二截）"),
+    ("unwindSync_", "yawMax", "<=", 3.05, "TR-5 R2 履带往旁边弯不动：每帧相邻两块横向夹角 ≤ 3°（TrackUnwind.YAW_MAX；上下折回不算）"),
+    ("unwindSync_", "overMax", "<=", 0.02, "TR-5 R2 每帧任意不相邻两块板体互相插进去 ≤ 2 cm（车上 / 挂着 / 铺下，含最后几块）"),
+    ("unwindSync_", "floatMax", "<=", 0.02, "TR-5 R2 每帧铺下的板贴着支承 ≤ 2 cm（不悬空；挂着的两头都连着）"),
+    ("unwindSync_", "tailBad", "<=", 0, "TR-5 R2 自由端只往下垂 / 搭在地上，不横着悬在半空"),
+    ("unwindSync_", "crossMax", "<=", 15, "TR-5 R2 不交叉：铺下 / 挂着的两块不相邻板脚印叠在一起时夹角 ≤ 15°（折回叠铺是平行的）"),
+    ("unwindRev_", "linkMax", "<=", 1.05, "TR-5 R2 一处断 = 一整条链：每帧（渲染器同一份 layout）相邻两块板心 ≤ 1.05 节距（车上 / 挂着 / 铺下首尾相接，没有第二截）"),
+    ("unwindRev_", "yawMax", "<=", 3.05, "TR-5 R2 履带往旁边弯不动：每帧相邻两块横向夹角 ≤ 3°（TrackUnwind.YAW_MAX；上下折回不算）"),
+    ("unwindRev_", "overMax", "<=", 0.02, "TR-5 R2 每帧任意不相邻两块板体互相插进去 ≤ 2 cm（车上 / 挂着 / 铺下，含最后几块）"),
+    ("unwindRev_", "floatMax", "<=", 0.02, "TR-5 R2 每帧铺下的板贴着支承 ≤ 2 cm（不悬空；挂着的两头都连着）"),
+    ("unwindRev_", "tailBad", "<=", 0, "TR-5 R2 自由端只往下垂 / 搭在地上，不横着悬在半空"),
+    ("unwindRev_", "crossMax", "<=", 15, "TR-5 R2 不交叉：铺下 / 挂着的两块不相邻板脚印叠在一起时夹角 ≤ 15°（折回叠铺是平行的）"),
+    ("unwindGround_", "linkMax", "<=", 1.05, "TR-5 R2 一处断 = 一整条链：每帧（渲染器同一份 layout）相邻两块板心 ≤ 1.05 节距（车上 / 挂着 / 铺下首尾相接，没有第二截）"),
+    ("unwindGround_", "yawMax", "<=", 3.05, "TR-5 R2 履带往旁边弯不动：每帧相邻两块横向夹角 ≤ 3°（TrackUnwind.YAW_MAX；上下折回不算）"),
+    ("unwindGround_", "overMax", "<=", 0.02, "TR-5 R2 每帧任意不相邻两块板体互相插进去 ≤ 2 cm（车上 / 挂着 / 铺下，含最后几块）"),
+    ("unwindGround_", "floatMax", "<=", 0.02, "TR-5 R2 每帧铺下的板贴着支承 ≤ 2 cm（不悬空；挂着的两头都连着）"),
+    ("unwindGround_", "tailBad", "<=", 0, "TR-5 R2 自由端只往下垂 / 搭在地上，不横着悬在半空"),
+    ("unwindGround_", "crossMax", "<=", 15, "TR-5 R2 不交叉：铺下 / 挂着的两块不相邻板脚印叠在一起时夹角 ≤ 15°（折回叠铺是平行的）"),
+    ("unwindTurn_", "linkMax", "<=", 1.05, "TR-5 R2 一处断 = 一整条链：每帧（渲染器同一份 layout）相邻两块板心 ≤ 1.05 节距（车上 / 挂着 / 铺下首尾相接，没有第二截）"),
+    ("unwindTurn_", "yawMax", "<=", 3.05, "TR-5 R2 履带往旁边弯不动：每帧相邻两块横向夹角 ≤ 3°（TrackUnwind.YAW_MAX；上下折回不算）"),
+    ("unwindTurn_", "overMax", "<=", 0.02, "TR-5 R2 每帧任意不相邻两块板体互相插进去 ≤ 2 cm（车上 / 挂着 / 铺下，含最后几块）"),
+    ("unwindTurn_", "floatMax", "<=", 0.02, "TR-5 R2 每帧铺下的板贴着支承 ≤ 2 cm（不悬空；挂着的两头都连着）"),
+    ("unwindTurn_", "tailBad", "<=", 0, "TR-5 R2 自由端只往下垂 / 搭在地上，不横着悬在半空"),
+    ("unwindTurn_", "crossMax", "<=", 15, "TR-5 R2 不交叉：铺下 / 挂着的两块不相邻板脚印叠在一起时夹角 ≤ 15°（折回叠铺是平行的）"),
+    ("unwindPivot_", "linkMax", "<=", 1.05, "TR-5 R2 一处断 = 一整条链：每帧（渲染器同一份 layout）相邻两块板心 ≤ 1.05 节距（车上 / 挂着 / 铺下首尾相接，没有第二截）"),
+    ("unwindPivot_", "yawMax", "<=", 3.05, "TR-5 R2 履带往旁边弯不动：每帧相邻两块横向夹角 ≤ 3°（TrackUnwind.YAW_MAX；上下折回不算）"),
+    ("unwindPivot_", "overMax", "<=", 0.02, "TR-5 R2 每帧任意不相邻两块板体互相插进去 ≤ 2 cm（车上 / 挂着 / 铺下，含最后几块）"),
+    ("unwindPivot_", "floatMax", "<=", 0.02, "TR-5 R2 每帧铺下的板贴着支承 ≤ 2 cm（不悬空；挂着的两头都连着）"),
+    ("unwindPivot_", "tailBad", "<=", 0, "TR-5 R2 自由端只往下垂 / 搭在地上，不横着悬在半空"),
+    ("unwindPivot_", "crossMax", "<=", 15, "TR-5 R2 不交叉：铺下 / 挂着的两块不相邻板脚印叠在一起时夹角 ≤ 15°（折回叠铺是平行的）"),
+    ("unwind_", "endLink", "<=", 1.05, "TR-5 R2 甩出的实体是一整条：相邻两块板心 ≤ 1.05 节距"),
+    ("unwind_", "endYaw", "<=", 3.05, "TR-5 R2 甩出的实体相邻两块横向夹角 ≤ 3°"),
+    ("unwindPit_", "endLink", "<=", 1.05, "TR-5 R2 甩出的实体是一整条：相邻两块板心 ≤ 1.05 节距"),
+    ("unwindPit_", "endYaw", "<=", 3.05, "TR-5 R2 甩出的实体相邻两块横向夹角 ≤ 3°"),
+    ("unwindSync_", "endLink", "<=", 1.05, "TR-5 R2 甩出的实体是一整条：相邻两块板心 ≤ 1.05 节距"),
+    ("unwindSync_", "endYaw", "<=", 3.05, "TR-5 R2 甩出的实体相邻两块横向夹角 ≤ 3°"),
+    ("unwindGround_", "endLink", "<=", 1.05, "TR-5 R2 甩出的实体是一整条：相邻两块板心 ≤ 1.05 节距"),
+    ("unwindGround_", "endYaw", "<=", 3.05, "TR-5 R2 甩出的实体相邻两块横向夹角 ≤ 3°"),
+    ("unwindTurn_", "endLink", "<=", 1.05, "TR-5 R2 甩出的实体是一整条：相邻两块板心 ≤ 1.05 节距"),
+    ("unwindTurn_", "endYaw", "<=", 3.05, "TR-5 R2 甩出的实体相邻两块横向夹角 ≤ 3°"),
+    ("unwindPivot_", "endLink", "<=", 1.05, "TR-5 R2 甩出的实体是一整条：相邻两块板心 ≤ 1.05 节距"),
+    ("unwindPivot_", "endYaw", "<=", 3.05, "TR-5 R2 甩出的实体相邻两块横向夹角 ≤ 3°"),
+    ("unwind_", "laneOff", "<=", 0.1, "TR-5 R2 直着开：铺下的板躺在履带走过的路上（离排中线 ≤ 0.1 格）"),
+    ("unwindPit_", "laneOff", "<=", 0.1, "TR-5 R2 直着开：铺下的板躺在履带走过的路上（离排中线 ≤ 0.1 格）"),
+    ("unwindSync_", "laneOff", "<=", 0.1, "TR-5 R2 直着开：铺下的板躺在履带走过的路上（离排中线 ≤ 0.1 格）"),
+    ("unwindGround_", "laneOff", "<=", 0.1, "TR-5 R2 直着开：铺下的板躺在履带走过的路上（离排中线 ≤ 0.1 格）"),
+    ("unwindPivot_", "done", ">=", 1, "TR-5 R2 边拖边急转 90° 再直拖：整条落地"),
+    ("unwindPivot_", "turned", ">=", 1.5, "TR-5 R2 真转了 ≥ 1.5 rad"),
+    ("unwindPivot_", "sink", "<=", 0.01, "TR-5 R2 急转铺的链条不陷地 ≤ 1 cm"),
+    ("unwindPivot_", "float", "<=", 0.02, "TR-5 R2 急转铺的链条不悬空 ≤ 2 cm"),
+    ("unwindPivot_", "overlap", "<=", 0.02, "TR-5 R2 急转铺的链条不相邻两块不互相插进去 ≤ 2 cm"),
+    ("unwindPivot_", "chainPen", "<=", 0.01, "TR-5 R2 急转：光负重轮压链条不穿（≤ 1 cm）"),
     ("chainBack_", "chainPen", "<=", 0.01, "TR-5 甩掉后光负重轮倒车压回自己甩下的链条：不穿（≤ 1 cm）"),
     ("chainBack_", "riseRel", ">=", 0.8, "TR-5 光负重轮压上链条被顶起 ≥ 0.8 个链条高"),
     ("chainCross_", "chainPen", "<=", 0.01, "TR-5 履带压过横在路上的链条：板体外表面不穿进链条（≤ 1 cm）"),
@@ -2484,7 +2898,7 @@ def main():
         elif line.startswith("R "):
             name, body = line[2:].split(" ", 1)
             replays[name] = json.loads(body)
-        elif line.startswith("D ") and args.verbose:
+        elif (line.startswith("D ") or line.startswith("S ")) and args.verbose:
             print(line)
     if "DONE" not in out:
         print(out)
