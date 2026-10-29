@@ -211,7 +211,8 @@ public final class ConsoleMesh {
                      float[] top, float[] side, int argb, boolean glow, boolean inner) {
         float uc = (top[0] + top[2]) * 0.5f, vc = (top[1] + top[3]) * 0.5f, uh = (top[2] - top[0]) * 0.5f, vh = (top[3] - top[1]) * 0.5f;
         for (int i = 0; i < seg; i++) {
-            double a0 = Math.toRadians(360.0 * i / seg), a1 = Math.toRadians(360.0 * (i + 1) / seg);
+            double off = 180.0 / seg; // 平面朝轴向（多边形风，A3 r3）
+            double a0 = Math.toRadians(off + 360.0 * i / seg), a1 = Math.toRadians(off + 360.0 * (i + 1) / seg);
             float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
             float ox0 = cx + rOut * c0, oy0 = cy + rOut * s0, ox1 = cx + rOut * c1, oy1 = cy + rOut * s1;
             float ix0 = cx + rIn * c0, iy0 = cy + rIn * s0, ix1 = cx + rIn * c1, iy1 = cy + rIn * s1;

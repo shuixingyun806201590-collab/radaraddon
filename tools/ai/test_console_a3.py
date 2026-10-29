@@ -155,7 +155,7 @@ public class A3Checks {
    req(side>1e-4,tag+": has side faces (3D, not a decal)");
   }
   // ================= B: LOD
-  req(ConsolePartMesh.segments(0)==6&&ConsolePartMesh.segments(1)==8&&ConsolePartMesh.segments(2)==12,"LOD segments 6/8/12");
+  req(ConsolePartMesh.segments(0)==4&&ConsolePartMesh.segments(1)==8&&ConsolePartMesh.segments(2)==8,"LOD segments 4/8/8 (polygonal, user r3)");
   for(ConsolePartType t:ConsolePartTypes.all()){int[] sz=t.sizes[t.sizes.length-1];CompoundTag s=st(t);if(t.id.equals("label"))s.putString("Text","AB");
    int q0=mesh(t,sz[0],sz[1],s,0,true).v.size(),q1=mesh(t,sz[0],sz[1],s,1,true).v.size(),q2=mesh(t,sz[0],sz[1],s,2,true).v.size();
    req(q0<=q1&&q1<=q2,t.id+": LOD monotone "+q0+"/"+q1+"/"+q2);req(q0<q2,t.id+": far LOD cheaper than near");}
@@ -342,7 +342,7 @@ MUTATIONS = {
     "lamp glows when off": ("client/console/ConsolePartMesh.java", "boolean lit = on && powered;", "boolean lit = powered;"),
     "flat decal (no thickness)": ("client/console/ConsoleMesh.java", "        // −Y（下沿，朝观众下方）", "        if (true) return;\n        // −Y（下沿，朝观众下方）"),
     "socket off slot": ("client/console/ConsolePartMesh.java", "float y = (float) ConsolePortGeometry.SLOT_T, a = SOCKET_HALF;", "float y = (float) ConsolePortGeometry.SLOT_T + 0.05f, a = SOCKET_HALF;"),
-    "LOD flat": ("client/console/ConsolePartMesh.java", "return detail >= 2 ? 12 : detail == 1 ? 8 : 6;", "return 12;"),
+    "LOD flat": ("client/console/ConsolePartMesh.java", "return detail >= 1 ? 8 : 4;", "return 8;"),
     "route ignores front check": ("console/ConsoleCablePath.java", "double score = blocked(pts, fronts) * 1000.0 + buried(pts, solids);", "double score = buried(pts, solids);"),
     "exit through the front": ("console/ConsoleCablePath.java", "        double[] s = {p[0] - n[0] * in, p[1] - n[1] * in, p[2] - n[2] * in};", "        double[] s = {p[0] + n[0] * in, p[1] + n[1] * in, p[2] + n[2] * in};"),
     "slab depth zero": ("console/ConsoleCablePath.java", "{ax * f[9] + ay * f[10] + az * f[11], dx * f[9] + dy * f[10] + dz * f[11], 1e-3, FRONT_DEPTH}", "{ax * f[9] + ay * f[10] + az * f[11], dx * f[9] + dy * f[10] + dz * f[11], 1e-3, 1e-3}"),

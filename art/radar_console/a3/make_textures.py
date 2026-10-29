@@ -59,7 +59,9 @@ def ramp_img(r, seed=0, size=16, streak=False):
 def disc(im, cx, cy, r, col, ring=None, rw=1.0):
     for y in range(im.size[1]):
         for x in range(im.size[0]):
-            d = ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2) ** .5
+            # A3 r3（用户：圆形少一点 / 改多边形）：正八边形度量，不画圆
+            dx, dy = abs(x + .5 - cx), abs(y + .5 - cy)
+            d = max(dx, dy, (dx + dy) / 2 ** .5)
             if d <= r:
                 im.putpixel((x, y), col if ring is None or d < r - rw else ring)
 
@@ -82,7 +84,7 @@ def knob_skirt():
     import math
     for k in range(11):  # 11 detents, -135..+135 deg
         a = math.radians(-135 + 27 * k)
-        x, y = 8 + 6.6 * math.sin(a), 8 - 6.6 * math.cos(a)
+        x, y = 8 + 6.2 * math.sin(a), 8 - 6.2 * math.cos(a)
         im.putpixel((int(x), int(y)), CHROME[3] if k in (0, 5, 10) else BAKE[0])
     return im
 

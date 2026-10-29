@@ -39,8 +39,14 @@ public final class ConsolePartMesh {
 
     private ConsolePartMesh() {}
 
+    /** A3 r3（用户："尽量圆形少一点 或者改成多边形"）：近 / 中八角、远四方，平面朝轴向（方块风） */
     public static int segments(int detail) {
-        return detail >= 2 ? 12 : detail == 1 ? 8 : 6;
+        return detail >= 1 ? 8 : 4;
+    }
+
+    /** 让多边形的一条边朝 +X（八角 22.5°、四方 45°、六角 30°）：平面朝轴向，不像"圆" */
+    static float ph(int seg) {
+        return 180f / seg;
     }
 
     // ------------------------------------------------------------------ 状态 → 几何角度（测试直接查）
@@ -99,27 +105,27 @@ public final class ConsolePartMesh {
             }
             case "toggle2": case "toggle3": {
                 int p = s.getByte("Pos");
-                m.cyl(cx, cy, 0, 0.5f * px, 0.85f * px, 6, 30f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
-                if (detail >= 2) m.cyl(cx, cy, 0.5f * px, 0.8f * px, 0.55f * px, 6, 0f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.cyl(cx, cy, 0, 0.5f * px, 0.85f * px, 6, ph(6), ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                if (detail >= 2) m.cyl(cx, cy, 0.5f * px, 0.8f * px, 0.55f * px, 6, ph(6), ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 m.push();
                 m.translate(cx, cy, 0.6f * px);
                 m.rotX(toggleTilt(t.id, p));
                 float a = 0.5f * px;
                 m.box(-a * 0.6f, -a * 0.6f, 0, a * 0.6f, a * 0.6f, 2.0f * px, ConsolePartSprite.CHROME, ConsoleMesh.FULL, ConsoleMesh.uv(4, 0, 8, 16), WHITE, false, false);
                 if (detail >= 2) {
-                    m.cyl(0, 0, 2.0f * px, 2.5f * px, 0.5f * px, 6, 0f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                    m.cyl(0, 0, 2.0f * px, 2.5f * px, 0.5f * px, 6, ph(6), ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 }
                 m.pop();
                 break;
             }
             case "knob": {
                 float val = s.getFloat("Val");
-                if (detail >= 2) m.cyl(cx, cy, 0, 0.5f * px, 1.55f * px, seg, 0f, ConsolePartSprite.KNOB_SKIRT, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                if (detail >= 2) m.cyl(cx, cy, 0, 0.5f * px, 1.55f * px, seg, ph(seg), ConsolePartSprite.KNOB_SKIRT, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 m.push();
                 m.translate(cx, cy, 0.5f * px);
                 m.rotZ(knobAngle(val));
                 // 帽：上 = 12 点钟方向的白指示线（贴图）随几何转
-                m.cyl(0, 0, 0, 1.5f * px, 1.15f * px, seg, 90f, ConsolePartSprite.KNOB_TOP, ConsoleMesh.FULL, ConsoleMesh.uv(0, 0, 16, 2), WHITE, false, false);
+                m.cyl(0, 0, 0, 1.5f * px, 1.15f * px, seg, ph(seg), ConsolePartSprite.KNOB_TOP, ConsoleMesh.FULL, ConsoleMesh.uv(0, 0, 16, 2), WHITE, false, false);
                 if (detail >= 2) {
                     m.box(-0.12f * px, 0.1f * px, 1.5f * px, 0.12f * px, 1.05f * px, 1.65f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, C_POINTER, false, false);
                 }
@@ -129,13 +135,13 @@ public final class ConsolePartMesh {
             case "wheel": {
                 float ang = s.getFloat("Ang");
                 float rOut = Math.min(w, h) * 0.5f - 0.06f, rIn = rOut - 1.0f * px;
-                int rimSeg = detail >= 2 ? 12 : detail == 1 ? 10 : 8;
-                m.cyl(cx, cy, 0, 1.4f * px, 0.6f * px, seg == 6 ? 6 : 8, 0f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                int rimSeg = 8;
+                m.cyl(cx, cy, 0, 1.4f * px, 0.6f * px, seg == 6 ? 6 : 8, ph(seg == 6 ? 6 : 8), ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 m.push();
                 m.translate(cx, cy, 0);
                 m.rotZ(wheelAngle(ang));
                 m.ring(0, 0, 1.4f * px, 2.5f * px, rIn, rOut, rimSeg, ConsolePartSprite.WHEEL, ConsoleMesh.FULL, ConsoleMesh.uv(0, 6, 16, 10), WHITE, false);
-                m.cyl(0, 0, 1.2f * px, 2.4f * px, 1.0f * px, seg, 0f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.cyl(0, 0, 1.2f * px, 2.4f * px, 1.0f * px, seg, ph(seg), ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 if (detail >= 1) {
                     for (int i = 0; i < 3; i++) {
                         m.push();
@@ -145,7 +151,7 @@ public final class ConsolePartMesh {
                     }
                     // 摇柄：轮圈上竖起的小柱
                     float hr = (rIn + rOut) * 0.5f;
-                    m.cyl(hr, 0, 2.5f * px, 4.0f * px, 0.4f * px, seg == 12 ? 8 : 6, 0f, ConsolePartSprite.BAKELITE, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                    m.cyl(hr, 0, 2.5f * px, 4.0f * px, 0.4f * px, seg == 12 ? 8 : 6, ph(seg == 12 ? 8 : 6), ConsolePartSprite.BAKELITE, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 }
                 m.pop();
                 break;
@@ -153,11 +159,11 @@ public final class ConsolePartMesh {
             case "lamp": {
                 boolean on = s.getBoolean("On");
                 int colour = s.getByte("Color");
-                if (detail >= 2) m.ring(cx, cy, 0, 0.5f * px, 1.0f * px, 1.6f * px, Math.min(seg, 8), ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                if (detail >= 2) m.ring(cx, cy, 0, 0.5f * px, 1.0f * px, 1.6f * px, seg, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 boolean lit = on && powered;
                 ConsolePartSprite lens = lampSprite(colour, lit);
-                m.cyl(cx, cy, detail >= 2 ? 0.5f * px : 0f, 1.0f * px, 1.0f * px, Math.min(seg, 8), 0f, lens, ConsoleMesh.FULL, ConsoleMesh.uv(2, 7, 14, 9), WHITE, lit, false);
-                if (detail >= 2) m.cyl(cx, cy, 1.0f * px, 1.35f * px, 0.6f * px, 6, 0f, lens, ConsoleMesh.uv(3, 3, 13, 13), ConsoleMesh.uv(4, 4, 12, 6), WHITE, lit, false);
+                m.cyl(cx, cy, detail >= 2 ? 0.5f * px : 0f, 1.0f * px, 1.0f * px, Math.min(seg, 8), ph(Math.min(seg, 8)), lens, ConsoleMesh.FULL, ConsoleMesh.uv(2, 7, 14, 9), WHITE, lit, false);
+                if (detail >= 2) m.cyl(cx, cy, 1.0f * px, 1.35f * px, 0.6f * px, 6, ph(6), lens, ConsoleMesh.uv(3, 3, 13, 13), ConsoleMesh.uv(4, 4, 12, 6), WHITE, lit, false);
                 break;
             }
             case "meter": {
@@ -176,7 +182,7 @@ public final class ConsolePartMesh {
                     m.translate(cx, y0 + b + 0.06f, fz - 0.25f * px);
                     m.rotZ(needleAngle(val, mn, mx));
                     m.box(-0.12f * px, 0, 0, 0.12f * px, (y1 - y0) - 2 * b - 0.12f, 0.25f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, C_NEEDLE, false, false);
-                    if (detail >= 2) m.cyl(0, 0, 0, 0.35f * px, 0.3f * px, 6, 0f, ConsolePartSprite.BAKELITE, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                    if (detail >= 2) m.cyl(0, 0, 0, 0.35f * px, 0.3f * px, 6, ph(6), ConsolePartSprite.BAKELITE, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                     m.pop();
                 }
                 break;
@@ -196,8 +202,8 @@ public final class ConsolePartMesh {
             }
             case "terminal": {
                 int ring = signalColour(s.getByte("Type"));
-                m.cyl(cx, cy, 0, 0.75f * px, 1.4f * px, seg, 0f, ConsolePartSprite.PAINT, ConsoleMesh.FULL, SIDE_STRIP, ring, false, false);
-                if (detail >= 1) m.cyl(cx, cy, 0.75f * px, 1.25f * px, 0.8f * px, Math.min(seg, 8), 0f, ConsolePartSprite.TERMINAL, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.cyl(cx, cy, 0, 0.75f * px, 1.4f * px, seg, ph(seg), ConsolePartSprite.PAINT, ConsoleMesh.FULL, SIDE_STRIP, ring, false, false);
+                if (detail >= 1) m.cyl(cx, cy, 0.75f * px, 1.25f * px, 0.8f * px, Math.min(seg, 8), ph(Math.min(seg, 8)), ConsolePartSprite.TERMINAL, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 break;
             }
             case "crt_ppi": case "crt_a": case "crt_b": {
@@ -213,7 +219,7 @@ public final class ConsolePartMesh {
                 m.quad(ConsolePartSprite.CRT_GLASS, WHITE, false, in, in, CRT_GLASS_Z, 0, 16, w - in, in, CRT_GLASS_Z, 16, 16,
                         w - in, h - in, CRT_GLASS_Z, 16, 0, in, h - in, CRT_GLASS_Z, 0, 0);
                 if ("crt_ppi".equals(t.id) && detail >= 1) {
-                    // 圆屏遮罩：PPI 是圆管，方画布四角压在黑胶木下（A 显 / B 显 画布是矩形，不遮）
+                    // PPI 屏切角成八边形（A3 r3 不用圆；A 显 / B 显 画布是矩形，不遮）
                     float rs = Math.min(w, h) * 0.5f - in;
                     float ccy = h * 0.5f;
                     roundMask(m, w * 0.5f, ccy, rs, (w - 2 * in) * 0.5f, (h - 2 * in) * 0.5f, CRT_GLASS_Z, CRT_SCREEN_Z + 0.02f, detail >= 2 ? 4 : 2, detail >= 2);
@@ -256,16 +262,16 @@ public final class ConsolePartMesh {
      * 圆屏遮罩：方屏（半宽 hx、半高 hy）里圆外的四角用黑胶木填平，带一圈朝内的侧壁（有厚度）。每角 {@code k} 段弧。
      */
     static void roundMask(ConsoleMesh m, float cx, float cy, float r, float hx, float hy, float z0, float z1, int k, boolean wall) {
+        // A3 r3：不用圆，方屏切四角成正八边形（切角 = 0.586 × 半边）
+        float c = 0.586f * Math.min(hx, hy);
         for (int q = 0; q < 4; q++) {
             float sx = q == 0 || q == 3 ? 1 : -1, sy = q < 2 ? 1 : -1;
             float kx = cx + sx * hx, ky = cy + sy * hy;
-            for (int i = 0; i < k; i++) {
-                double a0 = Math.toRadians(90.0 * q + 90.0 * i / k), a1 = Math.toRadians(90.0 * q + 90.0 * (i + 1) / k);
-                float x0 = cx + (float) Math.cos(a0) * Math.min(r, hx), y0 = cy + (float) Math.sin(a0) * Math.min(r, hy);
-                float x1 = cx + (float) Math.cos(a1) * Math.min(r, hx), y1 = cy + (float) Math.sin(a1) * Math.min(r, hy);
-                m.quad(ConsolePartSprite.CRT_BEZEL, WHITE, false, x0, y0, z1, 4, 4, kx, ky, z1, 8, 8, kx, ky, z1, 8, 8, x1, y1, z1, 6, 2);
-                if (wall) m.quad(ConsolePartSprite.CRT_BEZEL, WHITE, false, x1, y1, z0, 0, 10, x0, y0, z0, 4, 10, x0, y0, z1, 4, 6, x1, y1, z1, 0, 6);
-            }
+            float ax = kx, ay = ky - sy * c, bx = kx - sx * c, by = ky;
+            boolean ccw = sx * sy > 0;
+            float x0 = ccw ? ax : bx, y0 = ccw ? ay : by, x1 = ccw ? bx : ax, y1 = ccw ? by : ay;
+            m.quad(ConsolePartSprite.CRT_BEZEL, WHITE, false, x0, y0, z1, 4, 4, kx, ky, z1, 8, 8, kx, ky, z1, 8, 8, x1, y1, z1, 6, 2);
+            if (wall) m.quad(ConsolePartSprite.CRT_BEZEL, WHITE, false, x1, y1, z0, 0, 10, x0, y0, z0, 4, 10, x0, y0, z1, 4, 6, x1, y1, z1, 0, 6);
         }
     }
 
