@@ -468,7 +468,7 @@ public class CarTireSimProbe {
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "CarTirePose"]
+        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie", "CarTireMount", "CarTirePose"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮（test_vs_wheel_sim），按轮胎尺寸给的单独注明
 GATES = [

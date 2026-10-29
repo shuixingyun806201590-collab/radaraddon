@@ -397,7 +397,7 @@ GATES = [
 ]
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe", "WheelGround",
-        "WheelKind", "WheelCommand", "LandingGearPose", "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox"]
+        "WheelKind", "WheelCommand", "LandingGearPose", "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie"]
 
 
 def source_contracts():

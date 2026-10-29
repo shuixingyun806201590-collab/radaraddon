@@ -15,9 +15,11 @@
 - 有效：比较用 16 次（停着起步 / 3 m/s × 8 个落点）合计，离地只算着地 ≥ 0.1 s 以后的；求解器按标志 + 挂点配对，负重轮没了 `TRACK_LOST` 清平衡肘位。
 - 无效：D 加大（轻型 ≥ 1.5 px）支架把另一轮拉离地更多（轻型一排只有一组，台阶顶上车身在支点上翘）；离地那臂靠伸到底限位（单轮式改 xb = 0）不改善。
 - 现取 D 轻 0.75 / 重 1.0 px（`TrackPose.bogieSwing`）；轻型"另一轮离地比例"只比独立好 1%，改求解器后先跑 bogieStep。
+- 坑：`WheelVehicleSolver` 引了 `TrackBogie` 后，其余 6 个车轮仿真（vs_wheel / landing_gear / car_tire / deck_wheel，emals / arrest 复用 deck）
+  的 PURE 列表没加它 → javac 失败、从 F 合入起没跑；求解器加新依赖要同步加进这 4 个列表并全跑。
 
 ## 验证
-`test_track_sim.py`（bogieRest / bogieStep / bogieBump）、`test_track_assets.py`（姿态三份同式、配对、LCP 单元）、`animcheck.py`（4 / 5 格平衡肘满摆角）。
+全部车轮类仿真 + `test_track_sim.py`（bogieRest / bogieStep / bogieBump）、`test_track_assets.py`（姿态三份同式、配对、LCP 单元）、`animcheck.py`（4 / 5 格平衡肘满摆角）。
 
 ## 定位
 `TrackBogie.springs/mates/role`、`WheelVehicleSolver.bogieSprings`、`TrackBlockEntity.bogieMate/trackFlags`、`TrackAdjust.toggleBogie`、`geometry.bogie_pose`、预览 `bogiePose`。
