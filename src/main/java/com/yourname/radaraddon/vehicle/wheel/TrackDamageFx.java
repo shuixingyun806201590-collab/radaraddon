@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
-import com.simibubi.create.AllSoundEvents;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.init.ModParticles;
@@ -54,17 +53,21 @@ public final class TrackDamageFx {
 		play(level, to, crack(level), 1.6f, 0.6f);
 	}
 
-	/** 修理中（每 0.5 s 一下）：扳手声 + 敲击金属声 + 几颗火花。 */
-	public static void repairTick(ServerLevel level, BlockPos pos, Vec3 at, int step) {
-		send(level, MianbaosModernwarfareModParticleTypes.SPARK.get(), at, 3, 0.08, 0.25);
-		if (step % 2 == 0) AllSoundEvents.WRENCH_ROTATE.playOnServer(level, pos, 0.9f, 0.8f + level.random.nextFloat() * 0.3f);
-		else play(level, at, MianbaosModernwarfareModSounds.TURRET_HURT.get(), 0.6f, 1.5f + level.random.nextFloat() * 0.2f);
+	/** TR-5 R1 拿起扳手开修（用户 10-29 给的录音）。 */
+	public static void repairStart(ServerLevel level, Vec3 at) {
+		play(level, at, ModSounds.TRACK_REPAIR_START.get(), 1.0f, 1.0f);
 	}
 
-	/** 修好了。 */
+	/** 修理中（每 0.4 s 一下火花）：TR-5 R1 每 0.8 s 一声用户录音的扳手拧动（录音 0.87 s，首尾接上近似连续）。 */
+	public static void repairTick(ServerLevel level, BlockPos pos, Vec3 at, int step) {
+		send(level, MianbaosModernwarfareModParticleTypes.SPARK.get(), at, 3, 0.08, 0.25);
+		if (step % 2 == 0) play(level, at, ModSounds.TRACK_REPAIR_USE.get(), 1.0f, 0.95f + level.random.nextFloat() * 0.1f);
+	}
+
+	/** 修好了：TR-5 R1 收扳手那一声（用户录音）。 */
 	public static void repaired(ServerLevel level, BlockPos pos, Vec3 at) {
 		send(level, MianbaosModernwarfareModParticleTypes.SPARKWHITE.get(), at, 6, 0.2, 0.2);
-		AllSoundEvents.WRENCH_REMOVE.playOnServer(level, pos, 1.0f, 1.2f);
+		play(level, at, ModSounds.TRACK_REPAIR_END.get(), 1.0f, 1.0f);
 	}
 
 	private static SoundEvent crack(ServerLevel level) {

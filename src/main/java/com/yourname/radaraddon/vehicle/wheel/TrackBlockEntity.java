@@ -740,6 +740,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		long now = level.getGameTime();
 		if (repairLast == Long.MIN_VALUE || now - repairLast > REPAIR_KEEP_TICKS || repairNeed != need) repairDone = 0.0;
+		// TR-5 R1 刚拿起扳手开修（不是按住连着来的那几下，包每 4 tick 一个）：拿扳手那一声
+		if (repairLast == Long.MIN_VALUE || now - repairLast > 10) TrackDamageFx.repairStart(sl, here);
 		double dt = repairLast == Long.MIN_VALUE || now - repairLast > REPAIR_KEEP_TICKS ? 0.2 : Math.min(0.25, (now - repairLast) * 0.05);
 		repairLast = now;
 		repairNeed = need;

@@ -1696,6 +1696,8 @@
   "subtitles.radaraddon.track_clatter": "Tank tracks clatter",
   "subtitles.radaraddon.track_engine_start": "Tank engine starts",
   "subtitles.radaraddon.track_engine": "Tank engine roars",
+  "subtitles.radaraddon.track_gear": "Tank gearbox shifts",
+  "subtitles.radaraddon.track_repair": "Wrench repairs track",
   "item.radaraddon.fab3000": "FAB-3000 M54",
   "item.radaraddon.fab9000": "FAB-9000 M54",
   "item.radaraddon.gbu57": "GBU-57A/B MOP",

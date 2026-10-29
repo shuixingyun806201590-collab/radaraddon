@@ -152,6 +152,12 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> TRACK_ENGINE_START_LIGHT = registerFixed("track_engine_start_light", 48f);
     public static final RegistryObject<SoundEvent> TRACK_ENGINE_IDLE_LIGHT = registerFixed("track_engine_idle_light", 48f);
     public static final RegistryObject<SoundEvent> TRACK_ENGINE_THROTTLE_LIGHT = registerFixed("track_engine_throttle_light", 48f);
+    /** TR-5 R1 自动档升 / 降档（用户 10-29 素材）；扳手修履带：拿起、拧动、收起（用户 10-29 素材）。 */
+    public static final RegistryObject<SoundEvent> TRACK_GEAR_UP = registerFixed("track_gear_up", 32f);
+    public static final RegistryObject<SoundEvent> TRACK_GEAR_DOWN = registerFixed("track_gear_down", 32f);
+    public static final RegistryObject<SoundEvent> TRACK_REPAIR_START = register("track_repair_start");
+    public static final RegistryObject<SoundEvent> TRACK_REPAIR_USE = register("track_repair_use");
+    public static final RegistryObject<SoundEvent> TRACK_REPAIR_END = register("track_repair_end");
 
     /**
      * 核弹机拦截支线（CZ-1）：防空警报（公有领域录音 Civil-defense-siren-waver，见 sounds/ATTRIBUTION.txt），起转 / 循环 / 收尾三段，

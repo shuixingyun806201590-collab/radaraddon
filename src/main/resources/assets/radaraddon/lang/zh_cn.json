@@ -1760,6 +1760,8 @@
   "subtitles.radaraddon.track_clatter": "履带：哗啦作响",
   "subtitles.radaraddon.track_engine_start": "坦克发动机：启动",
   "subtitles.radaraddon.track_engine": "坦克发动机：轰鸣",
+  "subtitles.radaraddon.track_gear": "坦克变速箱：换档",
+  "subtitles.radaraddon.track_repair": "扳手：修理履带",
   "item.radaraddon.fab3000": "FAB-3000 M54 航弹",
   "item.radaraddon.fab9000": "FAB-9000 M54 航弹",
   "item.radaraddon.gbu57": "GBU-57A/B 巨型钻地弹",

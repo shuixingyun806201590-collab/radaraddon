@@ -91,8 +91,11 @@ public final class TrackDriveFx {
 		}
 		if (near) sounds(mc, st);
 		if (st.gear != before && st.gearChangedAt == level.getGameTime()) {
-			if (near) level.playLocalSound(world.x, world.y, world.z, ModSounds.NUKE_FALL_TICK.get(), SoundSource.BLOCKS, 0.5f, 0.55f, false);
-			if (Math.abs(st.gear) > Math.abs(before) && Integer.signum(st.gear) == Integer.signum(before)) exhaust(level, lead, ship, 5);
+			// TR-5 R1 换档声换成用户给的升 / 降档录音（换向 / 掉档都算降）
+			boolean up = Math.abs(st.gear) > Math.abs(before) && Integer.signum(st.gear) == Integer.signum(before);
+			if (near) level.playLocalSound(world.x, world.y, world.z, (up ? ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN).get(), SoundSource.BLOCKS,
+					0.8f, st.heavy ? 0.9f : 1.0f, false);
+			if (up) exhaust(level, lead, ship, 5);
 		}
 		if (st.load > 0.85 && st.engine > 0.5 && level.random.nextFloat() < 0.12f) exhaust(level, lead, ship, 1);
 	}
