@@ -324,8 +324,8 @@ def wiring_checks():
     for gone in ("ShipShoal.java", "ShipSteer.java", "ShipHelmControl.java"):
         check(not (SRC / "ai/ship" / gone).exists(), "stop-gap %s removed (SH-NAV replaces it)" % gone)
     helm = read("ai/ship/ShipHelm.java")
-    check(helm.index("ShipCores.bow(") < helm.index("TaovHelmBridge.probe(") and "VsPhysics.helmController(ship)" in helm,
-          "ShipHelm: the ship_ai_core wins over TAOV's helm, through VsPhysics")
+    check("if (core(l, sid) && !taovHelm(l, ship)) {" in helm and "VsPhysics.helmController(ship)" in helm,
+          "ShipHelm: the ship_ai_core drives through VsPhysics unless a TAOV ai_helm is on the hull (SH-4: one force source)")
     ind = read("vs2/VsHelmInducer.java")
     model = read("ai/ship/ShipHelmModel.java")
     consts = dict(re.findall(r"(\w+) = (-?[\d.]+)", ind[ind.index("static final double ROT_DAMP"):ind.index("private transient")]))

@@ -14,15 +14,17 @@ import java.util.UUID;
  * 舰"): it also carries the owner's settings, all optional NBT keys (a core without them is a campaign blueprint's, as before):
  * owner (the placer, "ShipAiOwner"), order ("ShipAiOrder"), rules of engagement ("ShipAiRoe"), patrol radius ("ShipAiRadius", m), the
  * patrol centre ("ShipAiCX/CZ", set when the AI first takes the hull or by the owner), the GOTO point ("ShipAiGoalX/Z"), the
- * engage-unset-IFF switch ("ShipAiUnset") and the on/off switch ("ShipAiOn", default on). Top-level class.
+ * engage-unset-IFF switch ("ShipAiUnset"), the on/off switch ("ShipAiOn", default on) and SH-4 the draft ("ShipAiDraft", per cent). Top-level class.
  */
 public class ShipCoreBlockEntity extends BlockEntity {
 	public static final int RADIUS_DEFAULT = 400, RADIUS_MIN = 100, RADIUS_MAX = 5000;
+	/** SH-4: the wanted draft, per cent of the hull's height under water ("ShipAiDraft"). */
+	public static final int DRAFT_DEFAULT = 45, DRAFT_MIN = 10, DRAFT_MAX = 90;
 
 	private UUID owner;
 	private ShipOrder order = ShipOrder.PATROL;
 	private ShipRoe roe = ShipRoe.FREE;
-	private int radius = RADIUS_DEFAULT;
+	private int radius = RADIUS_DEFAULT, draft = DRAFT_DEFAULT;
 	private boolean centreSet, goalSet, engageUnset, on = true;
 	private int centreX, centreZ, goalX, goalZ;
 
@@ -55,6 +57,7 @@ public class ShipCoreBlockEntity extends BlockEntity {
 		tag.putByte("ShipAiOrder", (byte) order.ordinal());
 		tag.putByte("ShipAiRoe", (byte) roe.ordinal());
 		tag.putInt("ShipAiRadius", radius);
+		tag.putInt("ShipAiDraft", draft);
 		if (centreSet) {
 			tag.putInt("ShipAiCX", centreX);
 			tag.putInt("ShipAiCZ", centreZ);
@@ -74,6 +77,7 @@ public class ShipCoreBlockEntity extends BlockEntity {
 		order = tag.contains("ShipAiOrder") ? ShipOrder.of(tag.getByte("ShipAiOrder")) : ShipOrder.PATROL;
 		roe = tag.contains("ShipAiRoe") ? ShipRoe.of(tag.getByte("ShipAiRoe")) : ShipRoe.FREE;
 		radius = tag.contains("ShipAiRadius") ? clampRadius(tag.getInt("ShipAiRadius")) : RADIUS_DEFAULT;
+		draft = tag.contains("ShipAiDraft") ? clampDraft(tag.getInt("ShipAiDraft")) : DRAFT_DEFAULT;
 		centreSet = tag.contains("ShipAiCX") && tag.contains("ShipAiCZ");
 		centreX = tag.getInt("ShipAiCX");
 		centreZ = tag.getInt("ShipAiCZ");
@@ -82,6 +86,19 @@ public class ShipCoreBlockEntity extends BlockEntity {
 		goalZ = tag.getInt("ShipAiGoalZ");
 		engageUnset = tag.getBoolean("ShipAiUnset");
 		on = !tag.contains("ShipAiOn") || tag.getBoolean("ShipAiOn");
+	}
+
+	public static int clampDraft(int d) {
+		return Math.max(DRAFT_MIN, Math.min(DRAFT_MAX, d));
+	}
+
+	public int draft() {
+		return draft;
+	}
+
+	public void setDraft(int d) {
+		draft = clampDraft(d);
+		setChanged();
 	}
 
 	public static int clampRadius(int r) {

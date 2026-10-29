@@ -24,10 +24,10 @@
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制与预测](lessons/munition-control-prediction.md)；待验。
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴`→[逻辑弹药边界](lessons/munition-runtime.md)；替身过待验。
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3`→[EVENT一票与等待过期](lessons/munition-event-leases.md)；替身过，G1/G2待验。
-- `远距停飞 近似1835 等待1937 前探票 船坞缺块`→[远距续飞与租约](lessons/munition-farflight.md)；替身实机待验。
+- `远距停飞 前探票 船坞缺块`→[远距续飞与租约](lessons/munition-farflight.md)；替身实机待验。
 - `虚拟弹/扫射特效 烟预算 高度代次 ID冲突`→[特效与高度任务](lessons/munition-fx-height.md)；替身过待验。
-- `机炮吊舱 开一炮卡一下 逻辑弹 CBC穿甲高爆 RcwsPerf`→[吊舱CBC弹](lessons/gun-pod-cbc.md)；替身过待验。
-- `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)；`舰船AI核心 玩家 敌我 炮塔`→[SH-3](lessons/ship-ai-player-core.md)。
+- `机炮吊舱 开一炮卡一下 CBC穿甲高爆`→[吊舱CBC弹](lessons/gun-pod-cbc.md)；替身过待验。
+- `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)；`舰船AI核心 敌我 炮塔`→[SH-3](lessons/ship-ai-player-core.md)/`浮力`→[SH-4](lessons/ship-ai-buoyancy.md)。
 - `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)
 - `所有船消失 industry dropShips claim 维度`→[跨维度删船](lessons/ship-dimension.md)。
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)；末包已迁出，实机未验。
