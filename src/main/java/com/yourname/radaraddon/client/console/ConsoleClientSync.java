@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client.console;
 
+import com.yourname.radaraddon.console.ConsoleFeedbackPacket;
 import com.yourname.radaraddon.console.ConsolePanelBlockEntity;
 import com.yourname.radaraddon.console.ConsolePanelSyncPacket;
 import com.yourname.radaraddon.console.ConsolePart;
@@ -24,6 +25,11 @@ public final class ConsoleClientSync {
         if (!(be instanceof ConsolePanelBlockEntity panel)) return;
         panel.applySync(p.corePos(), p.parts());
         ConsoleClientLease.clearPanel(p.panelPos());
+    }
+
+    /** 包 5：接线/操作反馈 → action bar + 短音 + 已选端口状态（{@link ConsoleClientCable}）。 */
+    public static void feedback(ConsoleFeedbackPacket p) {
+        if (p != null) ConsoleClientCable.onFeedback(p);
     }
 
     public static void applyValues(ConsoleValuePacket p) {

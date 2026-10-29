@@ -16,19 +16,23 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
 /**
- * 操作台核心 BE（TK-007 1.3/3.7）：唯一 tick 源。D1 负责成员（BFS 连通）、天线绑定（第五种控制台）、
- * 布局快照与掉落物携带数据；线缆图 {@code Cables}（D2b）、雷达机 {@code RadarSet}（D3b）、
- * 席位 {@code Seats}（D5）先原样往返，不解释内容。
+ * 操作台核心 BE（TK-007 1.3/3.5/3.7）：唯一 tick 源。D1 负责成员（BFS 连通）、天线绑定（第五种控制台）、
+ * 布局快照与掉落物携带数据；D2b 在这里持有线缆图 {@link ConsoleGraph} 并每 tick 全量求值（本 BE 即 {@link ConsoleGraphHost}）；
+ * 雷达机 {@code RadarSet}（D3b）、席位 {@code Seats}（D5）先原样往返，不解释内容。
  */
-public class ConsoleCoreBlockEntity extends BlockEntity {
+public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphHost {
 
     /** 成员校验周期（参照 SensorDisplayBlockEntity）。 */
     public static final int VALIDATE_TICKS = 40;
@@ -47,8 +51,10 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
     private boolean overflow;
     private long lastValidate = Long.MIN_VALUE;
 
-    /** D2b：线缆表，属于核心。 */
-    private ListTag cables = new ListTag();
+    /** D2b：线缆图，只存在核心（不变量 1）。 */
+    private final ConsoleGraph graph = new ConsoleGraph();
+    /** 求值期间的面板缓存（每 tick 清） */
+    private final Map<BlockPos, ConsolePanelBlockEntity> panelCache = new HashMap<>();
     /** D3b：雷达机状态；D1 只用其中 AntX/AntY/AntZ/AntEx。 */
     private CompoundTag radarSet = new CompoundTag();
     /** D5：席位表。 */
@@ -58,6 +64,9 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
 
     private int dirHash;
     private long dirBeatGt;
+    /** 客户端：成员 + 线缆的渲染包围盒 */
+    @Nullable
+    private AABB renderBox;
 
     public ConsoleCoreBlockEntity(BlockPos pos, BlockState state) {
         super(ConsoleContent.CORE_ENTITY, pos, state);
@@ -104,6 +113,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(sl)) return;
         long gt = sl.getGameTime();
         if (be.membersDirty || gt - be.lastValidate >= VALIDATE_TICKS) be.recomputeMembers(sl);
+        be.evaluateGraph(sl);
         boolean beat = gt - be.dirBeatGt >= 40L;
         if (beat) be.dirBeatGt = gt;
         be.dirHash = AntennaBindOps.syncDirectoryToViewers(sl, pos, AntennaBindOps.Kind.CONSOLE, be.dirHash, beat);
@@ -169,10 +179,122 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
     }
 
     /**
-     * 成员变化钩子：D2b 在这里删端点落在 {@code removed} 面板上的线缆（TK-007 1.5）。
-     * {@code removed} 只含确定已不连通的方块，区块未加载的不在里面。
+     * 成员变化钩子（TK-007 1.5）：端点落在 {@code removed} 面板上的线缆删除（{@code removed} 只含确定已不连通的方块，
+     * 区块未加载的不在里面）。输出部件的 IN 端口写回默认值。
      */
     protected void onMembersChanged(ServerLevel sl, Set<BlockPos> removed, Set<BlockPos> added) {
+        if (removed.isEmpty() || graph.isEmpty()) return;
+        int before = graph.size();
+        for (BlockPos p : removed) {
+            List<ConsoleCable> gone = graph.removePanel(p.getX() - worldPosition.getX(),
+                    p.getY() - worldPosition.getY(), p.getZ() - worldPosition.getZ());
+            for (ConsoleCable c : gone) ConsoleGraph.resetInput(this, c);
+        }
+        if (graph.size() != before) setChanged();
+    }
+
+    // ---------------------------------------------------------------- 线缆图（D2b）
+
+    public ConsoleGraph graph() {
+        return graph;
+    }
+
+    public int cableCount() {
+        return graph.size();
+    }
+
+    /** 最近一次求值的核心 IN 端口值（D3b 的 {@code RadarSetDriver.apply} 输入）。 */
+    public ConsoleCoreInputs inputs() {
+        return graph.inputs();
+    }
+
+    /** 线缆的 NBT 视图（布局快照 / 掉落物 / 调试）；每次新建副本。 */
+    public ListTag rawCables() {
+        return graph.toNbt();
+    }
+
+    /** 按 NBT 整体替换线缆（读档规则：坏线丢弃并 warnOnce）。 */
+    public void setRawCables(@Nullable ListTag cables) {
+        graph.load(cables, msg -> ConsoleLog.warnOnce("cable:" + msg.replaceAll("\\d+", ""), worldPosition, msg));
+        setChanged();
+    }
+
+    /** TK-007 §3.5 第 2 步：每 tick 全量求值；没有线缆时不花时间。 */
+    void evaluateGraph(ServerLevel sl) {
+        if (graph.isEmpty()) return;
+        panelCache.clear();
+        int before = graph.version();
+        graph.evaluate(this);
+        panelCache.clear();
+        if (graph.version() != before) {
+            setChanged();
+            ConsoleNetwork.coreChanged(this);
+        }
+    }
+
+    /** 接线 / 剪线 / 删线之后：存盘、同步、推进布局快照。 */
+    public void cablesChanged(ServerLevel sl) {
+        setChanged();
+        ConsoleNetwork.coreChanged(this);
+        captureLayoutIfIntact(sl);
+    }
+
+    @Nullable
+    private ConsolePanelBlockEntity panelAt(ConsoleCableEnd end) {
+        BlockPos p = end.pos(worldPosition);
+        ConsolePanelBlockEntity panel = panelCache.get(p);
+        if (panel == null && level != null) {
+            panel = ConsoleWorld.panel(level, p);
+            if (panel != null) panelCache.put(p, panel);
+        }
+        return panel != null && worldPosition.equals(panel.corePos()) ? panel : null;
+    }
+
+    @Override
+    public boolean unloaded(ConsoleCableEnd end) {
+        return level != null && ConsolePortLookup.unloaded(level, worldPosition, end);
+    }
+
+    @Override
+    @Nullable
+    public ConsolePort partPort(ConsoleCableEnd end) {
+        ConsolePanelBlockEntity panel = panelAt(end);
+        if (panel == null) return null;
+        ConsolePart part = panel.parts().anchored(end.code());
+        return part == null ? null : ConsolePartPorts.portOf(worldPosition, panel.getBlockPos(), part, end.port());
+    }
+
+    @Override
+    public double readPart(ConsoleCableEnd end, ConsolePort port) {
+        ConsolePanelBlockEntity panel = panelAt(end);
+        ConsolePart part = panel == null ? null : panel.parts().anchored(end.code());
+        if (part == null) return 0;
+        return port.type() == ConsoleSignal.T ? (double) part.type.readHandle(part.state, port.id())
+                : part.type.read(part.state, port.id());
+    }
+
+    @Override
+    public void writePart(ConsoleCableEnd end, ConsolePort port, double value) {
+        ConsolePanelBlockEntity panel = panelAt(end);
+        ConsolePart part = panel == null ? null : panel.parts().anchored(end.code());
+        if (part == null) return;
+        boolean changed = port.type() == ConsoleSignal.T ? part.type.setHandle(part.state, port.id(), (long) value)
+                : part.type.setInput(part.state, port.id(), (float) value);
+        if (changed) {
+            panel.markPartDirty(part.cell);
+            panel.setChanged();
+        }
+    }
+
+    /** D2b：核心 OUT 只有常量默认（V = kind）；D3b 换成雷达机状态。 */
+    @Override
+    public double coreOut(ConsoleCorePorts.Spec spec) {
+        return spec == null ? 0 : spec.dflt();
+    }
+
+    @Override
+    public void dropped(ConsoleCable cable, String why) {
+        ConsoleLog.warnOnce("cable_drop:" + why, worldPosition, "cable " + cable + " dropped: " + why);
     }
 
     // ---------------------------------------------------------------- 布局快照
@@ -208,13 +330,14 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
             if (panel != null && !panel.rawParts().isEmpty()) b.put("Parts", panel.rawParts().copy());
             blocks.add(b);
         }
+        ListTag cables = graph.toNbt();
         if (blocks.equals(old) && cables.equals(layout.getList("Cables", Tag.TAG_COMPOUND))) return false;
         CompoundTag next = new CompoundTag();
         next.putInt("V", LAYOUT_VERSION);
         next.putByte("Facing", (byte) getBlockState().getValue(ConsoleCoreBlock.FACING).get2DDataValue());
         next.putLong("Time", sl.getGameTime());
         next.put("Blocks", blocks);
-        next.put("Cables", cables.copy());
+        next.put("Cables", cables);
         layout = next;
         setChanged();
         return true;
@@ -225,20 +348,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
         return layout.copy();
     }
 
-    // ---------------------------------------------------------------- 线缆 / 雷达机 / 席位（D2b / D3b / D5 接管）
-
-    public ListTag rawCables() {
-        return cables;
-    }
-
-    public void setRawCables(ListTag cables) {
-        this.cables = cables == null ? new ListTag() : cables;
-        setChanged();
-    }
-
-    public int cableCount() {
-        return cables.size();
-    }
+    // ---------------------------------------------------------------- 雷达机 / 席位（D3b / D5 接管）
 
     public CompoundTag rawRadarSet() {
         return radarSet;
@@ -287,7 +397,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
 
     // ---------------------------------------------------------------- 拆除 / 掉落
 
-    /** 核心方块真的被拆（不是区块卸载）：面板全部"未通电"，释放天线。 */
+    /** 核心方块真的被拆（不是区块卸载）：面板全部"未通电"，释放天线。线缆留在图里随掉落物走（PL-008 第 7 段 D0 三问③）。 */
     void onBroken(ServerLevel sl) {
         for (BlockPos p : members) {
             ConsolePanelBlockEntity panel = ConsoleWorld.panel(sl, p);
@@ -304,9 +414,9 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
      */
     @Nullable
     public CompoundTag carriedData() {
-        if (cables.isEmpty() && layout.isEmpty()) return null;
+        if (graph.isEmpty() && layout.isEmpty()) return null;
         CompoundTag t = new CompoundTag();
-        if (!cables.isEmpty()) t.put("Cables", cables.copy());
+        if (!graph.isEmpty()) t.put("Cables", graph.toNbt());
         if (!layout.isEmpty()) t.put("Layout", layout.copy());
         return t;
     }
@@ -326,7 +436,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
         int i = 0;
         for (BlockPos p : members) packed[i++] = p.asLong();
         tag.putLongArray("Members", packed);
-        if (!cables.isEmpty()) tag.put("Cables", cables.copy());
+        if (!graph.isEmpty()) tag.put("Cables", graph.toNbt());
         if (!radarSet.isEmpty()) tag.put("RadarSet", radarSet.copy());
         if (!seats.isEmpty()) tag.put("Seats", seats.copy());
         if (!layout.isEmpty()) tag.put("Layout", layout.copy());
@@ -338,18 +448,35 @@ public class ConsoleCoreBlockEntity extends BlockEntity {
         Set<BlockPos> m = new LinkedHashSet<>();
         for (long l : tag.getLongArray("Members")) m.add(BlockPos.of(l));
         members = m;
-        cables = tag.getList("Cables", Tag.TAG_COMPOUND).copy();
+        graph.load(tag.getList("Cables", Tag.TAG_COMPOUND),
+                msg -> ConsoleLog.warnOnce("cable:" + msg.replaceAll("\\d+", ""), worldPosition, msg));
         radarSet = tag.getCompound("RadarSet").copy();
         seats = tag.getList("Seats", Tag.TAG_COMPOUND).copy();
         layout = tag.getCompound("Layout").copy();
         membersDirty = true;
+        renderBox = null;
     }
 
     /** 客户端收到 {@link ConsoleCoreSyncPacket}。 */
-    public void applySync(long[] packed) {
+    public void applySync(long[] packed, @Nullable List<ConsoleCable> cables) {
         Set<BlockPos> m = new LinkedHashSet<>();
         if (packed != null) for (long l : packed) m.add(BlockPos.of(l));
         members = m;
+        graph.replaceAll(cables);
+        renderBox = null;
+    }
+
+    /** 核心 BER 画全台线缆（TK-007 §3.10），包围盒要盖住全部成员。 */
+    @Override
+    public AABB getRenderBoundingBox() {
+        AABB box = renderBox;
+        if (box == null) {
+            box = new AABB(worldPosition);
+            for (BlockPos p : members) box = box.minmax(new AABB(p));
+            box = box.inflate(1.0);
+            renderBox = box;
+        }
+        return box;
     }
 
     @Nullable

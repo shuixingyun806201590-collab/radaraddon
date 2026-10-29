@@ -30,6 +30,9 @@ public final class ConsolePartsContent {
 
     /** 物品 ID 路径 → 物品，顺序 = 创造栏顺序 */
     private static final Map<String, ConsolePartItem> ITEMS = new LinkedHashMap<>();
+    /** D2b：线缆与剪线钳 */
+    public static ConsoleCableItem CABLE;
+    public static ConsoleCutterItem CUTTER;
 
     private ConsolePartsContent() {}
 
@@ -53,6 +56,10 @@ public final class ConsolePartsContent {
                     h.register(new ResourceLocation("radaraddon", path), item);
                 }
             }
+            CABLE = new ConsoleCableItem();
+            CUTTER = new ConsoleCutterItem();
+            h.register(new ResourceLocation("radaraddon", "console_cable"), CABLE);
+            h.register(new ResourceLocation("radaraddon", "console_cutter"), CUTTER);
         });
     }
 

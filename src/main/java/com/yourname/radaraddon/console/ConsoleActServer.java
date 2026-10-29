@@ -6,7 +6,6 @@ import java.util.UUID;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -60,9 +59,14 @@ public final class ConsoleActServer {
         if (code == ConsoleActRules.OK) {
             panel.markPartDirty(part.cell);
             panel.setChanged();
+            // 接线端子改类型：旧线类型不再匹配，当场删（D2b）
+            if (p.action() == ConsoleAct.CONFIG_TO && part.type == ConsolePartTypes.TERMINAL
+                    && panel.getLevel() instanceof ServerLevel psl) {
+                ConsoleCables.onPartRetyped(psl, panel, part);
+            }
             return;
         }
-        if (ConsoleActRules.userVisible(code)) feedback(player, ConsoleActRules.langKey(code), nowMs);
+        if (ConsoleActRules.userVisible(code)) feedback(player, code, nowMs);
     }
 
     // ------------------------------------------------------------------ 坐标
@@ -104,23 +108,25 @@ public final class ConsoleActServer {
 
     // ------------------------------------------------------------------ 反馈与清理
 
-    /** action bar，每玩家 ≤ 2 条/s（D2b 的 ConsoleFeedbackPacket 到位后换成它）。 */
-    private static void feedback(ServerPlayer player, String key, long nowMs) {
+    /** 反馈走包 5 {@link ConsoleFeedbackPacket}（错误码同 TK-007 §3.9），每玩家 ≤ 2 条/s。 */
+    private static void feedback(ServerPlayer player, int code, long nowMs) {
         Long last = LAST_FEEDBACK.get(player.getUUID());
         if (last != null && nowMs - last < FEEDBACK_INTERVAL_MS) return;
         LAST_FEEDBACK.put(player.getUUID(), nowMs);
-        player.displayClientMessage(Component.translatable(key), true);
+        ConsoleNetwork.feedback(player, code, "");
     }
 
     public static void forget(UUID player) {
         GATE.forget(player);
         LAST_FEEDBACK.remove(player);
         ConsoleValueFlush.releaseLeases(player);
+        ConsoleCables.forget(player);
     }
 
     public static void clear() {
         GATE.clear();
         LAST_FEEDBACK.clear();
+        ConsoleCables.clear();
     }
 
     /** 回归测试/诊断用 */

@@ -16,6 +16,8 @@ JAVA = ROOT / "src/main/java"
 PKG = "com/yourname/radaraddon/"
 # integrate-20261014 head when D2a started: no console/ package exists there.
 OLD_REV = "8ff6eba5"
+# feat/pl008-int head when D2b (wiring) started: panels/parts exist, no ConsoleGraph / ConsoleSignal / ConsoleCorePorts.
+OLD_REV_D2B = "adb5dfc6"
 
 # Real production classes compiled by every console test (pure + packet layer).
 REAL = [
@@ -25,6 +27,14 @@ REAL = [
     "console/ConsolePanelParts.java", "console/ConsoleActGate.java", "console/ConsolePartLease.java",
     "console/ConsoleActRules.java", "console/ConsoleActPacket.java", "console/ConsolePanelSyncPacket.java",
     "console/ConsoleValueEntry.java", "console/ConsoleValuePacket.java", "console/ConsolePartCensus.java",
+    # D1 pure membership (ConsoleCableEnd reads ConsoleMembers.MAX_DEPTH)
+    "console/ConsoleNodeKind.java", "console/ConsoleScan.java", "console/ConsoleMeasure.java",
+    "console/ConsolePlaceVerdict.java", "console/ConsoleMembers.java",
+    # D2b wiring: pure graph layer + feedback packet
+    "console/ConsoleSignal.java", "console/ConsoleCableEnd.java", "console/ConsoleCable.java", "console/ConsolePort.java",
+    "console/ConsoleCorePorts.java", "console/ConsoleCoreInputs.java", "console/ConsoleGraphHost.java",
+    "console/ConsoleGraph.java", "console/ConsoleFeedbackPacket.java", "console/ConsolePartPorts.java",
+    "console/ConsoleCablePath.java", "console/ConsolePortGeometry.java", "console/ConsoleVideoHandle.java",
 ]
 
 
@@ -217,7 +227,7 @@ def base_tree():
     t.add("com.yourname.radaraddon.world.ExistingBlockEntities",
           "public final class ExistingBlockEntities { public static net.minecraft.world.level.block.entity.BlockEntity get(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p){return null;} }")
     t.add("com.yourname.radaraddon.client.console.ConsoleClientSync",
-          "public final class ConsoleClientSync { public static void applyPanel(Object p){} public static void applyValues(Object p){} }")
+          "public final class ConsoleClientSync { public static Object lastFeedback; public static void applyPanel(Object p){} public static void applyValues(Object p){} public static void feedback(Object p){lastFeedback=p;} }")
     return t
 
 

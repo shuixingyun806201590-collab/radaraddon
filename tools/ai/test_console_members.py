@@ -21,7 +21,11 @@ PROD = ['ConsoleNodeKind', 'ConsoleScan', 'ConsoleMeasure', 'ConsolePlaceVerdict
         # D2a part layer, needed by the merged panel BE / channel (feat/pl008-int)
         'ConsolePanelKind', 'ConsoleFaceFrame', 'ConsoleHit', 'ConsolePartPortSpec', 'ConsolePartField', 'ConsoleAct',
         'ConsolePartType', 'ConsolePartTypes', 'ConsolePart', 'ConsolePanelParts', 'ConsolePartLease',
-        'ConsoleActPacket', 'ConsoleValueEntry', 'ConsoleValuePacket', 'ConsoleValueFlush', 'ConsolePartCensus']
+        'ConsoleActPacket', 'ConsoleValueEntry', 'ConsoleValuePacket', 'ConsoleValueFlush', 'ConsolePartCensus',
+        # D2b wiring layer held by the core BE (feat/pl008-d2b-wiring)
+        'ConsoleSignal', 'ConsoleCableEnd', 'ConsoleCable', 'ConsolePort', 'ConsoleCorePorts', 'ConsoleCoreInputs',
+        'ConsoleGraphHost', 'ConsoleGraph', 'ConsoleFeedbackPacket', 'ConsolePartPorts', 'ConsolePortLookup',
+        'ConsoleCablePath', 'ConsolePortGeometry', 'ConsoleVideoHandle', 'ConsoleCableGeometry']
 
 STUBS = {
 'org/jetbrains/annotations/Nullable.java': 'package org.jetbrains.annotations;public @interface Nullable{}',
@@ -130,9 +134,9 @@ STUBS.update({
     'net/minecraft/nbt/ListTag.java': 'package net.minecraft.nbt;' + fx.LISTTAG,
     'net/minecraft/nbt/CompoundTag.java': 'package net.minecraft.nbt;' + fx.COMPOUND,
     'net/minecraft/network/FriendlyByteBuf.java': 'package net.minecraft.network;' + fx.BYTEBUF,
-    'net/minecraft/world/phys/AABB.java': 'package net.minecraft.world.phys;public class AABB{public AABB(net.minecraft.core.BlockPos p){}public AABB inflate(double d){return this;}}',
+    'net/minecraft/world/phys/AABB.java': 'package net.minecraft.world.phys;public class AABB{public AABB(net.minecraft.core.BlockPos p){}public AABB inflate(double d){return this;}public AABB minmax(AABB o){return this;}}',
     'com/yourname/radaraddon/client/console/ConsoleClientHooks.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientHooks{public static Object last;public static void coreSync(Object p){last=p;}}',
-    'com/yourname/radaraddon/client/console/ConsoleClientSync.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientSync{public static Object last;public static void applyPanel(Object p){last=p;}public static void applyValues(Object p){last=p;}}',
+    'com/yourname/radaraddon/client/console/ConsoleClientSync.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientSync{public static Object last;public static void applyPanel(Object p){last=p;}public static void applyValues(Object p){last=p;}public static void feedback(Object p){last=p;}}',
     'com/yourname/radaraddon/console/ConsoleActServer.java': 'package com.yourname.radaraddon.console;public class ConsoleActServer{public static void handle(ConsoleActPacket p,net.minecraft.server.level.ServerPlayer s){}}',
     # block -> face frame: the fake BlockState carries the facing; every test panel is a wall panel
     'com/yourname/radaraddon/console/ConsolePanelBlock.java': 'package com.yourname.radaraddon.console;public class ConsolePanelBlock{public static ConsoleFaceFrame frameOf(net.minecraft.world.level.block.state.BlockState s){return ConsoleFaceFrame.of(ConsolePanelKind.WALL,s.facing(),s.facing());}}',
@@ -290,8 +294,10 @@ public class Probe {
   ok(ConsoleCoreBlockEntity.mayOperateAntenna(new net.minecraft.server.level.ServerPlayer(),core) && com.yourname.radaraddon.vs2.ShipBlockAccess.lastRange==96.0, "operate range 96");
 
   // carried drop data (shulker-like): Cables + Layout, never RadarSet; restore by load(merged)
-  ListTag cables=new ListTag(); CompoundTag cab=new CompoundTag(); cab.putInt("AX",1); cab.putString("AP","on"); cables.add(cab);
+  ListTag cables=new ListTag(); cables.add(new ConsoleCable(ConsoleCableEnd.part(c0,p(1,64,0),0,"on"),ConsoleCableEnd.core(0,0,"set.pwr"),ConsoleSignal.B).toNbt());
+  CompoundTag cab=new CompoundTag(); cab.putInt("AX",1); cab.putString("AP","on"); cables.add(cab);   // malformed: dropped with warnOnce
   core.setRawCables(cables); core.setAntennaBind(p(5,80,5),false);
+  ok(core.cableCount()==1 && com.yourname.radaraddon.RadarAddonLog.LINES.stream().anyMatch(l->l.contains("malformed")), "typed cables: malformed entry dropped with [console] warnOnce");
   CompoundTag carry=core.carriedData();
   ok(carry!=null && carry.getList("Cables",10).size()==1 && carry.contains("Layout",10) && !carry.contains("RadarSet",10), "carried data = Cables + Layout only");
   ConsoleCoreBlockEntity placed=new ConsoleCoreBlockEntity(c0,CORE); placed.setLevel(world);
@@ -330,11 +336,12 @@ public class Probe {
   // ---------------- channel skeleton (TK-007 3.8)
   ConsoleNetwork.register();
   var ch=ConsoleNetwork.CHANNEL;
-  ok(ConsoleNetwork.PROTOCOL.equals("1") && ch.version.equals("1") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 1");
-  ok(ch.reg.keySet().equals(Set.of(0,2,3,4)) && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
-     && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class, "D1+D2a register exactly 0/2/3/4 at TK ids: "+ch.reg);
+  ok(ConsoleNetwork.PROTOCOL.equals("2") && ch.version.equals("2") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 2 (D2b)");
+  ok(ch.reg.keySet().equals(Set.of(0,2,3,4,5)) && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
+     && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class && ch.reg.get(5)==ConsoleFeedbackPacket.class, "D1+D2a+D2b register exactly 0/2/3/4/5 at TK ids: "+ch.reg);
   ok(ch.dir.get(0)==net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER && ch.dir.get(2)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
-     && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(4)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT, "0 C2S, 2/3/4 S2C");
+     && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(4)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
+     && ch.dir.get(5)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT, "0 C2S, 2/3/4/5 S2C");
   ok(ConsoleNetwork.ID_ACT==0&&ConsoleNetwork.ID_TEMPLATE==1&&ConsoleNetwork.ID_VALUE==4&&ConsoleNetwork.ID_FEEDBACK==5&&ConsoleNetwork.ID_SEAT==6, "reserved ids match TK table");
   var buf=new net.minecraft.network.FriendlyByteBuf();
   ConsolePanelParts lampOnly=new ConsolePanelParts(); lampOnly.place(ConsolePartTypes.LAMP,1,1,1,1,null);
@@ -345,11 +352,11 @@ public class Probe {
   ok(ConsolePanelSyncPacket.decode(buf).corePos()==null, "panel sync without core");
   buf=new net.minecraft.network.FriendlyByteBuf(); ConsoleCoreSyncPacket.encode(ConsoleCoreSyncPacket.of(winner),buf);
   ConsoleCoreSyncPacket cd=ConsoleCoreSyncPacket.decode(buf);
-  ok(cd.pos.equals(winner.getBlockPos()) && cd.members.length==1 && BlockPos.of(cd.members[0]).equals(p(1,64,0)), "core sync round trip");
-  boolean threw=false; buf=new net.minecraft.network.FriendlyByteBuf(); ConsoleCoreSyncPacket.encode(new ConsoleCoreSyncPacket(p(0,0,0),new long[300]),buf);
+  ok(cd.pos.equals(winner.getBlockPos()) && cd.members.length==1 && BlockPos.of(cd.members[0]).equals(p(1,64,0)) && cd.cables.isEmpty(), "core sync round trip (no cables)");
+  boolean threw=false; buf=new net.minecraft.network.FriendlyByteBuf(); ConsoleCoreSyncPacket.encode(new ConsoleCoreSyncPacket(p(0,0,0),new long[300],List.of()),buf);
   try{ ConsoleCoreSyncPacket.decode(buf); }catch(IllegalStateException e){ threw=true; }
   ok(threw, "core sync caps members on decode");
-  ConsoleCoreBlockEntity cl=new ConsoleCoreBlockEntity(p(0,0,0),CORE); cl.applySync(cd.members); ok(cl.members().contains(p(1,64,0)), "client applySync");
+  ConsoleCoreBlockEntity cl=new ConsoleCoreBlockEntity(p(0,0,0),CORE); cl.applySync(cd.members,cd.cables); ok(cl.members().contains(p(1,64,0)), "client applySync");
   ok(ca.getUpdatePacket()==null && mid.getUpdatePacket()==null, "getUpdatePacket null on core and panel");
 
   // ---------------- feat/pl008-int: D1 skeleton + D2a parts live in ONE panel BE (both sides' features present)
@@ -393,7 +400,53 @@ public class Probe {
   ok(com.yourname.radaraddon.RadarAddonLog.LINES.stream().anyMatch(l->l.startsWith("[console] ") && l.contains("zzz_unknown")), "int: unknown part dropped via [console] warnOnce");
   ok(rl.frame()!=null && rl.frame()==rl.frame(), "int: D2a face frame cached on the D1 BE");
 
-  System.out.println("PASS "+n+" console D1 assertions (BFS/limits/two-core/recompute/NBT/layout/carry/audit/channel + D1/D2a integration); live game NOT_RUN");
+  // ---------------- feat/pl008-d2b-wiring: cables live in the core, evaluated every core tick, dropped with the panel, carried by the item
+  world=new ServerLevel(); ch.sent.clear();
+  BlockPos wc=p(200,64,0); ConsoleCoreBlockEntity w=core(wc);
+  ConsolePanelBlockEntity pa=panel(p(201,64,0)), pb=panel(p(202,64,0));
+  ConsolePart sw=pa.parts().place(ConsolePartTypes.TOGGLE2,0,0,1,1,null), lamp=pa.parts().place(ConsolePartTypes.LAMP,1,0,1,1,null), kn=pb.parts().place(ConsolePartTypes.KNOB,0,0,1,1,null), mt=pb.parts().place(ConsolePartTypes.METER,1,0,1,1,null);
+  tick(w);
+  ok(pa.powered() && pb.powered(), "d2b: panels powered");
+  ConsolePort swOn=ConsolePartPorts.portOf(wc,pa.getBlockPos(),sw,"on"), lampOn=ConsolePartPorts.portOf(wc,pa.getBlockPos(),lamp,"on"), knVal=ConsolePartPorts.portOf(wc,pb.getBlockPos(),kn,"val"), mtVal=ConsolePartPorts.portOf(wc,pb.getBlockPos(),mt,"val");
+  ok(swOn.end().dx()==1 && swOn.end().dy()==0 && !swOn.end().core() && swOn.end().code()==sw.cell, "d2b: part end = offset from core + anchor cell");
+  ok(w.graph().connect(swOn,ConsoleCorePorts.byId("set.pwr").port())==ConsoleFeedbackPacket.CONNECTED && w.graph().connect(swOn,lampOn)==ConsoleFeedbackPacket.CONNECTED && w.graph().connect(knVal,mtVal)==ConsoleFeedbackPacket.CONNECTED, "d2b: wire toggle->set.pwr, toggle->lamp, knob->meter");
+  ch.sent.clear(); w.cablesChanged(world);
+  ok(ch.sent.stream().anyMatch(o->o instanceof ConsoleCoreSyncPacket cs && cs.cables.size()==3), "d2b: cablesChanged sends packet 3 with the cables");
+  ok(w.layout().getList("Cables",10).size()==3, "d2b: layout snapshot advanced with the cables");
+  ok(ConsolePortLookup.resolve(world,wc,lampOn.end())!=null && ConsolePortLookup.resolve(world,wc,new ConsoleCableEnd(1,0,0,false,5,"on"))==null, "d2b: lookup resolves live ports only");
+  sw.state.putByte("Pos",(byte)1); kn.state.putFloat("Val",0.75f);
+  tick(w);
+  ok(w.inputs().bool("set.pwr") && w.inputs().connected("set.pwr") && !w.inputs().connected("set.tx"), "d2b: core tick evaluates: set.pwr fed by the toggle, set.tx unwired");
+  ok(lamp.state.getBoolean("On") && Math.abs(mt.state.getFloat("Val")-0.75f)<1e-6, "d2b: lamp lit, meter follows the knob");
+  ok(pa.hasDirty(), "d2b: graph writes mark the lamp cell dirty for packet 4");
+  ch.sent.clear(); ConsoleValueFlush.tick(0L);
+  ok(ch.sent.stream().anyMatch(o->o instanceof ConsoleValuePacket vp && vp.panelPos().equals(p(201,64,0)) && vp.entries().stream().anyMatch(e->e.cell()==lamp.cell && e.state().getBoolean("On"))), "d2b: lamp state goes out in packet 4");
+  ch.sent.clear(); tick(w); ok(ch.sent.stream().noneMatch(o->o instanceof ConsoleCoreSyncPacket), "d2b: steady tick sends no core sync");
+  // save/load keeps cables; carried data; unloaded panel keeps its cable; removed panel loses it
+  CompoundTag wsave=w.saveWithoutMetadata(); ok(wsave.getList("Cables",10).size()==3 && wsave.getList("Cables",10).getCompound(0).getInt("AX")==1, "d2b: Cables saved relative to the core");
+  ConsoleCoreBlockEntity wl=new ConsoleCoreBlockEntity(wc,CORE); wl.load(wsave); ok(wl.cableCount()==3 && wl.graph().cables().equals(w.graph().cables()), "d2b: cables round trip through NBT in order");
+  ok(w.carriedData().getList("Cables",10).size()==3, "d2b: core item carries the cables");
+  world.unloaded.add(p(202,64,0)); w.markMembersDirty(); tick(w);
+  ok(w.cableCount()==3 && w.members().contains(p(202,64,0)), "d2b: unloaded panel keeps its cable and membership");
+  world.unloaded.remove(p(202,64,0)); world.clear(p(202,64,0)); w.markMembersDirty(); ch.sent.clear(); tick(w);
+  ok(w.cableCount()==2 && w.graph().cables().stream().noneMatch(c->c.touchesPanel(2,0,0)), "d2b: breaking a panel deletes the cables ending on it (TK-007 1.5)");
+  ok(ch.sent.stream().anyMatch(o->o instanceof ConsoleCoreSyncPacket cs && cs.cables.size()==2), "d2b: packet 3 after the deletion");
+  // part removed from a panel but panel stays: evaluate-time validation drops the cable, lamp reset
+  pa.parts().remove(1,0); tick(w);
+  ok(w.cableCount()==1 && com.yourname.radaraddon.RadarAddonLog.LINES.stream().anyMatch(l->l.contains("dropped: sink port gone")), "d2b: part gone -> cable dropped at evaluate with [console] warnOnce");
+  // core broken: cables stay for the drop; panels unpowered
+  invokeBroken(w); ok(w.carriedData().getList("Cables",10).size()==1 && pa.corePos()==null, "d2b: breaking the core keeps the cables for the item (user ruling D0-3)");
+  // packet 3 codec with cables
+  buf=new net.minecraft.network.FriendlyByteBuf(); ConsoleCoreSyncPacket.encode(ConsoleCoreSyncPacket.of(wl),buf);
+  ConsoleCoreSyncPacket wd=ConsoleCoreSyncPacket.decode(buf); ok(wd.cables.size()==3 && wd.cables.equals(wl.graph().cables()) && buf.bytes().length<=3+8*5+3*32, "d2b: core sync carries 3 cables, "+buf.bytes().length+" B");
+  ConsoleCoreBlockEntity wcl=new ConsoleCoreBlockEntity(wc,CORE); wcl.applySync(wd.members,wd.cables); ok(wcl.graph().cables().equals(wl.graph().cables()) && wcl.graph().version()>0, "d2b: client applySync fills the graph and bumps the version for the renderer cache");
+  // video handle stub for D4
+  ConsolePanelBlockEntity pv=panel(p(203,64,0)); ConsolePart crt=pv.parts().place(ConsolePartTypes.CRT_PPI,0,0,2,2,null);
+  ok(ConsoleVideoHandle.of(pv,crt)==null, "d2b: CRT without video -> null handle");
+  crt.state.putByte("Video",(byte)ConsoleCorePorts.VIDEO_PPI); setCore(pv,wc);
+  ConsoleVideoHandle vh=ConsoleVideoHandle.of(pv,crt); ok(vh!=null && vh.ppi() && vh.corePos().equals(wc), "d2b: CRT handle = {corePos, PPI} for D4");
+
+  System.out.println("PASS "+n+" console D1 assertions (BFS/limits/two-core/recompute/NBT/layout/carry/audit/channel + D1/D2a integration + D2b wiring); live game NOT_RUN");
  }
  /** canonical typed Parts NBT (what ConsolePart.toNbt writes): Cell, Type, W, H, State */
  static ListTag partsOf(String type){ ListTag l=new ListTag(); CompoundTag t=new CompoundTag(); t.putByte("Cell",(byte)5); t.putString("Type",type); t.putByte("W",(byte)1); t.putByte("H",(byte)1); t.put("State",new CompoundTag()); l.add(t); return l; }

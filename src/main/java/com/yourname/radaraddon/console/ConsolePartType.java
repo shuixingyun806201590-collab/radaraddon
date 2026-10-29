@@ -81,7 +81,8 @@ public final class ConsolePartType {
             case "meter": s.putFloat("Val", 0f); s.putFloat("Min", 0f); s.putFloat("Max", 1f); break;
             case "digits": s.putFloat("Val", 0f); s.putByte("Fmt", (byte) 0); break;
             case "terminal": s.putByte("Type", ConsolePartPortSpec.SIG_B); s.putFloat("Val", 0f); break;
-            case "crt_ppi": case "crt_a": case "crt_b": s.putFloat("Bright", 0.8f); s.putByte("Zoom", (byte) 0); break;
+            case "crt_ppi": case "crt_a": case "crt_b":
+                s.putFloat("Bright", 0.8f); s.putByte("Zoom", (byte) 0); s.putByte("Video", (byte) 0); break;
             case "label": s.putString("Text", ""); break;
             default: break;
         }
@@ -220,6 +221,7 @@ public final class ConsolePartType {
                 return s.getFloat("Val");
             case "crt_ppi": case "crt_a": case "crt_b":
                 switch (port) {
+                    case "video": return s.getByte("Video");
                     case "az_mark": return s.getFloat("AzMark");
                     case "rng_mark": return s.getFloat("RngMark");
                     case "bright": return s.getFloat("Bright");
@@ -252,6 +254,7 @@ public final class ConsolePartType {
                 return setFloat(s, "Val", value);
             case "crt_ppi": case "crt_a": case "crt_b":
                 switch (port) {
+                    case "video": return setByteIfValid(s, "Video", Math.round(value), 0, 3);
                     case "az_mark": return setFloat(s, "AzMark", wrap360(value));
                     case "rng_mark": return setFloat(s, "RngMark", clamp(value, 0f, 1f));
                     case "bright": return setFloat(s, "Bright", clamp(value, 0f, 1f));
@@ -262,6 +265,22 @@ public final class ConsolePartType {
             default:
                 return false;
         }
+    }
+
+    /**
+     * 句柄类信号（T：目标 shipId）在部件里存 {@code Ref}(long)，不经 float（精度）。
+     * 第一期只有接线端子能承载 T。返回状态是否变化。
+     */
+    public boolean setHandle(CompoundTag s, String port, long ref) {
+        ConsolePartPortSpec spec = port(port);
+        if (spec == null || spec.output() || !"terminal".equals(id)) return false;
+        boolean changed = s.getLong("Ref") != ref;
+        s.putLong("Ref", ref);
+        return changed;
+    }
+
+    public long readHandle(CompoundTag s, String port) {
+        return "terminal".equals(id) ? s.getLong("Ref") : 0L;
     }
 
     // ------------------------------------------------------------------ 网络紧凑编码
