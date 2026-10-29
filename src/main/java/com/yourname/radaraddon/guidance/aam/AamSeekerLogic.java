@@ -208,7 +208,10 @@ public final class AamSeekerLogic {
                     pChaff = Math.max(pChaff, 0.55 * scale);
                 }
             }
-            if (chaffPick != null && pChaff > 0 && level.random.nextDouble() < pChaff) {
+            // BAL1: the roll below repeats every tick (4 decoys ~38 %/tick: a player's round never got through a campaign AI's salvo);
+            // a player's round at a live campaign aircraft rolls once per decoy, at pm_chaff of the chance (PlayerAirFuze.chaffSeduces).
+            if (chaffPick != null && pChaff > 0
+                    && com.yourname.radaraddon.campaign.PlayerAirFuze.chaffSeduces(level, missile, shipId, chaffPick.id(), pChaff)) {
                 CountermeasureCloud.commit(missile, chaffPick.id());
                 return AamSeekerResult.seduced(chaffPick.pos());
             }

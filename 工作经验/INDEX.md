@@ -2,8 +2,6 @@
 
 [模板](../docs/ai/templates/lesson.md) · [技术卡](tech/INDEX.md)
 
-- `不贴合MC 四阶外壳 UV`→[像素材质](tech/TK-ART-001-minecraft-pixel-materials.md)；视觉待验。
-
 ## 定位
 - `Create SRG render final newBlockEntity`→[构建入口](lessons/create-srg-render-build.md)；编译过，游戏待验。
 - [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)；`观战抽搐 音爆不响`→[帧序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)
@@ -16,6 +14,7 @@
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)；`炸了5分钟才坏 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电与发射](lessons/eo-observation-authority.md)；替身过待验。
 - `导弹过靶 AGM回追 关车悬停`→[气动能量](lessons/missile-aero-energy.md)。
+- `玩家弹打AI机 箔条每tick 锚点近炸`→[BAL1](lessons/player-missile-vs-ai.md)；待验
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署与传输](lessons/ds-workbench-deployment.md)；生产接缝已修，V2缺口未放行。
 - `jh17/直升机 打不准 VS船`→[对地瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)；替身过待验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[实体早退适配审查](lessons/munition-adapter-audit.md)；替身实机待验。
