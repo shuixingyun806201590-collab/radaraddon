@@ -250,6 +250,26 @@ public final class TrackPose {
 	}
 
 	/** 接地外形离轮心最远的水平距 m（地形条带两头至少要采这么远）；null 外形 = 轮半径。 */
+	/**
+	 * TR-5 接地外形每个圆最多压缩多少 m（与 {@link #shoe} 一一对应；交给 {@link WheelGround#withShoe(double[], double[])}）：负重轮 / 接地圆 =
+	 * 静载压缩 + 画面减震上限 {@link #suspMax}；端轮 = 静载压缩 + 画面端轮上限（装着挡泥板时 {@link #endLift} 的上限）。画面到上限就
+	 * 停，物理也停（再压是硬顶），画出来的环带与物理接地外形在任何压缩下同形。单独一格 → null。
+	 */
+	public static double[] shoeCaps(WheelKind kind, int type, int dy, int dz, boolean skirt) {
+		if (type == SINGLE) return null;
+		double sc = kind.sag * kind.travel, road = sc + suspMax(kind) / 16.0, end = sc + endCapPx(kind, dy, skirt) / 16.0;
+		if (type == MID) return new double[]{road, road};
+		boolean front = type == FRONT_END;
+		boolean hasRoad = endRoad(kind, front, dy, dz);
+		if (front) return hasRoad ? new double[]{road, road, end} : new double[]{road, end};
+		return hasRoad ? new double[]{end, road, road} : new double[]{end, road};
+	}
+
+	/** 端轮画面最多往上几 px（{@link #endLift} 的上限，再夹到 {@link #suspMax}）。 */
+	public static double endCapPx(WheelKind kind, int dy, boolean skirt) {
+		return skirt ? Math.min(suspMax(kind), Math.max(0.0, fenderDyMax(kind) - dy)) : suspMax(kind);
+	}
+
 	public static double shoeReach(WheelKind kind, double[] shoe) {
 		if (shoe == null) return kind.radius;
 		double m = kind.radius;

@@ -57,6 +57,10 @@ public class TrackSimProbe {
  static boolean noShoe = false;
  /** TR-4 对照：只采中线（改前，不按履带宽度采两侧）。 */
  static boolean noWide = false;
+ /** TR-5 对照：接地外形不带画面上限（改前：物理端轮 / 负重轮跟着轮心一直往上，画面到上限就停 → 画出来的履带陷进去）。 */
+ static boolean noCaps = false;
+ /** 方块车体罚函数的静压深度 m、阻尼（× 临界的一半）（TR-5 起 3 mm / 1.5；改前对照场景用原来的 1 cm / 2）。 */
+ double hullSag = 0.003, hullDamp = 1.5;
  /** 第 i 格的种类（每侧 z 0 = 车头格）。 */
  int cellType(int i) { int k = i % N; return N == 1 ? TrackPose.SINGLE : k == 0 ? TrackPose.FRONT_END : k == N - 1 ? TrackPose.REAR_END : TrackPose.MID; }
  /** TR-3 画面履带穿进地形多深（m）：按画面减震（TrackPose.susp 夹住）放轮心，沿本格接地外形（TrackPose.shoe，同画面环带的圆）逐个插值圆查 5 点。 */
@@ -172,7 +176,9 @@ public class TrackSimProbe {
    double ext = hydro == null ? 0.0 : hydro[i];
    WheelGround g = WheelGround.sample(probe, a, fwd, along, TrackPose.shoeReach(kind, sh), TRAVEL + ext, nanos(), along >= 0 ? climbF : climbR, !noShoe,
      noWide ? 0.0 : TrackPose.sideHalf(kind));
-   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g.withShoe(sh), cmd(i), nanos());
+   boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
+   double[] caps = noShoe ? null : bare ? TrackDamage.bareShoeCaps(kind, cellType(i), pr[0], pr[1], skirt) : TrackPose.shoeCaps(kind, cellType(i), pr[0], pr[1], skirt);
+   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g.withShoe(sh, noCaps ? null : caps), cmd(i), nanos());
   }
  }
 
@@ -182,14 +188,19 @@ public class TrackSimProbe {
   return new double[]{ Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, right.y)))), Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, fwd.y)))) };
  }
 
+ /** 本步求解时的车身状态（画面履带按同一步的压缩量摆：先积分再拿新位姿量会差一步的位移，落地 4 m/s 时 7 cm）。 */
+ WheelBodyState solved;
  void tick() {
   if (step % 3 == 0) refresh();
   WheelBodyState b = state();
+  solved = b;
   for (int i = 0; i < 2 * N; i++) specs[i] = specs[i].withCmd(cmd(i));
   WheelStepResult r = solver.step(b, specs, DT, nanos());
   last = r;
   WheelVec contactF = r.force(), t = r.torque();
-  double kh = mass * WheelTuning.G / (0.01 * hullPts.length), mh = mass / hullPts.length, ch = 2 * Math.sqrt(kh * mh);
+  // 方块车体（游戏里是 VS 刚体碰撞）：罚函数按 hullSag 静压 / 1.5 倍临界阻尼（3 mm 时显式积分 60 Hz 下 ωdt ≈ 0.95，仍稳）；原来 1 cm 静压，
+  // 车头顶墙 / 栽进沟时车身自己陷进去 10 cm，画面履带跟着陷（TR-5 画面穿模门槛量的是履带，不是仿真里车体太软）
+  double kh = mass * WheelTuning.G / (hullSag * hullPts.length), mh = mass / hullPts.length, ch = hullDamp * Math.sqrt(kh * mh);
   for (WheelVec hp : hullPts) {
    WheelVec p = b.toWorld(hp);
    double g = terrain.h(p.x, p.z);
@@ -254,6 +265,7 @@ public class TrackSimProbe {
    rec.add(f);
   }
   if (measure) {
+   if (step % 3 == 0) measureDraw();
    peakAccelG = Math.max(peakAccelG, contactF.length() / mass / WheelTuning.G);
    maxUpVel = Math.max(maxUpVel, vel.y);
    double[] rp = rollPitchDeg();
@@ -274,6 +286,79 @@ public class TrackSimProbe {
  }
 
  void run(double seconds) { int n = (int) Math.round(seconds / DT); for (int i = 0; i < n; i++) tick(); }
+ /**
+  * TR-5 画面履带穿模（m）：按渲染器同式（TrackPose.lift 放轮、endLift 放端轮、TrackLoop 环带、linkCount 块）摆出两排每块履带板，
+  * 查每块外表面（含 0.25 px 抓地齿）前中后 × 履带宽度左中右 9 点进地形多深。深度 = 竖直往上出地形、沿 ±x / ±z 横着出地形里最短的
+  * （撞墙算横向穿进去多少，不是墙高）。drawWhere：最深那点在哪 = 格号 + 10 × 段（0 下段 / 1 上段 / 2 车头弧 / 3 车尾弧）。
+  */
+ double drawPen = 0, drawWhere = -1, drawAt = 0, wheelPen = 0;
+ String drawDbg = "";
+ void measureDraw() {
+  if (last == null || solved == null) return;
+  WheelBodyState b = solved;
+  int[] pr = TrackPose.presets(kind)[shape];
+  boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
+  int n = TrackLoop.linkCount(kind, N, pr[0], pr[1], pr[0], pr[1]);
+  double[] ys = new double[n], zs = new double[n], rots = new double[n];
+  double half = TrackPose.beltWidth(kind) * 16.0 / 2.0 - 0.5, thick = TrackPose.beltPx(kind) / 2.0 + 0.25;
+  for (int s = 0; s < 2; s++) {
+   double[] us = new double[N];
+   for (int i = 0; i < N; i++) us[i] = TrackPose.lift(kind, last.compression()[s * N + i], hydro == null ? 0.0 : hydro[s * N + i]);
+   boolean bareRow = dmg != null && (dmg[s * N] & WheelCommand.TRACK_BARE) != 0;
+   if (bareRow) continue;
+   boolean[] lost = new boolean[N];
+   for (int i = 0; i < N; i++) lost[i] = dmg != null && (dmg[s * N + i] & WheelCommand.TRACK_LOST) != 0;
+   TrackLoop lp = TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost);
+   lp.links(spin[s * N + N - 1] * R, n, ys, zs, rots);
+   // 负重轮底不低于履带内表面：环带下段（履带中心线）离每个画出来的负重轮心 ≥ 接地圆半径（= 负重轮半径 + 半个履带厚）
+   double rr = TrackPose.contactR(kind);
+   double[] pt = new double[4];
+   for (int i = 0; i < N; i++) {
+    boolean wheel = i > 0 && i < N - 1 || TrackPose.endRoad(kind, i == 0, pr[0], pr[1]);
+    if (lost[i] || !wheel) continue;
+    double wz = -16.0 * (N - 1 - i), wy = TrackPose.HUB_Y + us[i];
+    for (int q = 0; q * 0.25 <= lp.bottom; q++) {
+     lp.point(q * 0.25, pt);
+     double d = Math.hypot(pt[1] - wz, pt[0] - wy);
+     wheelPen = Math.max(wheelPen, (rr - d) / 16.0);
+    }
+   }
+   WheelVec rear = anchors[s * N + N - 1];
+   for (int k = 0; k < n; k++) {
+    double th = rots[k], ny = -Math.cos(th), nz = -Math.sin(th), ty = -Math.sin(th), tz = Math.cos(th);
+    for (int e = -1; e <= 1; e++) for (int l = -1; l <= 1; l++) {
+     double py = ys[k] + ny * thick + ty * e * 1.8, pz = zs[k] + nz * thick + tz * e * 1.8;
+     WheelVec ship = new WheelVec(rear.x + l * half / 16.0, BY + py / 16.0, rear.z + pz / 16.0);
+     WheelVec w = b.toWorld(ship);
+     double d = depthAt(w);
+     if (d > drawPen) {
+      drawPen = d; drawAt = step * DT;
+      StringBuilder db = new StringBuilder();
+      db.append("s=").append(s).append(" k=").append(k).append(" e=").append(e).append(" l=").append(l)
+        .append(String.format(java.util.Locale.ROOT, " link=(%.2f,%.2f,%.3f) pt=(%.3f,%.3f,%.3f) h=%.3f us=", ys[k], zs[k], th, w.x, w.y, w.z, terrain.h(w.x, w.z)));
+      for (double u : us) db.append(String.format(java.util.Locale.ROOT, "%.2f,", u));
+      db.append(" comp=");
+      for (int i = 0; i < N; i++) db.append(String.format(java.util.Locale.ROOT, "%.4f,", last.compression()[s * N + i]));
+      drawDbg = db.toString();
+      int cell = (int) Math.max(0, Math.min(N - 1, Math.round(N - 1 + zs[k] / 16.0)));
+      int seg = Math.cos(th) > 0.7 ? 0 : Math.cos(th) < -0.7 ? 1 : zs[k] < -8.0 * (N - 1) ? 2 : 3;
+      drawWhere = s * 100 + cell + 10 * seg;
+     }
+    }
+   }
+  }
+ }
+ /** 点 p 在地形里多深（m）：竖直往上、沿 ±x / ±z 横着出地形里最短的；不在地形里 = 0。 */
+ double depthAt(WheelVec p) {
+  double v = terrain.h(p.x, p.z) - p.y;
+  if (!(v > 0)) return 0.0;
+  double best = v;
+  for (int q = 1; q <= 150 && q / 100.0 < best; q++) {
+   double d = q / 100.0;
+   if (terrain.h(p.x + d, p.z) <= p.y || terrain.h(p.x - d, p.z) <= p.y || terrain.h(p.x, p.z + d) <= p.y || terrain.h(p.x, p.z - d) <= p.y) { best = Math.min(best, d); break; }
+  }
+  return best;
+ }
  /** TR-4 变速箱：档位变化记录（升 / 降 / 跳档次数，最低 / 最高档）。 */
  int ups, downs, skips, gearLo = 99, gearHi = -99, lastGear = 1;
  /** 换档事件 {时刻 s, +1 升 / −1 降}（每个 tick 记，过台阶 / 坑看来回跳）。 */
@@ -303,6 +388,8 @@ public class TrackSimProbe {
  static void out(String scen, String key, double v) { System.out.println("M " + scen + " " + key + " " + v); }
 
  void common(String s) {
+  out(s, "drawPen", drawPen); out(s, "drawWhere", drawWhere); out(s, "drawAt", drawAt); out(s, "wheelPen", wheelPen);
+  System.out.println("D " + s + " " + drawDbg);
   out(s, "pen", maxPen); out(s, "peakG", peakAccelG); out(s, "upVel", maxUpVel); out(s, "roll", maxRollDeg);
   out(s, "pitch", maxPitchDeg); out(s, "air", maxAirtime); out(s, "liftoffs", liftoffs);
   out(s, "slip", wheelSteps > 0 ? satSteps / wheelSteps : 0);
@@ -655,12 +742,13 @@ public class TrackSimProbe {
     // TR-4 A2 履带宽度：左侧履带外半边压在 1 格高方块上（中线在方块外 5 cm）；改前只采中线 → 外半边穿进方块
     {
      for (int wide = 0; wide < 2; wide++) {
-      noWide = wide == 0;
+      noWide = wide == 0; noCaps = noWide;
       // 地形按世界坐标：车身质心在世界原点、船坞 x = W/2
       double x0 = CarTireMount.anchor(0, (int) BY, 0, new WheelVec(-1, 0, 0), kind).x - W / 2.0;
       Terrain edge = (x, z) -> x < x0 - 0.05 ? 64.0 : 63.0;
       TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, edge, 1.3);
       p.terrainX0 = x0 - 0.05;
+      if (noWide) { p.hullSag = 0.01; p.hullDamp = 2.0; }   // 改前对照：车体照改前（硬了轻型车从方块边慢慢滑上去，量不到"只采中线"的穿模）
       if (rep) p.rec = new ArrayList<>();
       p.brake = 1; p.run(4.0);
       String sc = (noWide ? "edgeOld_" : "edge_") + t;
@@ -669,10 +757,10 @@ public class TrackSimProbe {
       out(sc, "pen", p.beltPenWide(true)); out(sc, "roll", p.rollPitchDeg()[0]);
       out(sc, "rest", p.vel.length() + p.omega.length());
      }
-     noWide = false;
+     noWide = false; noCaps = false;
      // 15° 横坡（往右升高）上刹车静置：不溜、履带不穿进坡面
      for (int wide = 0; wide < 2; wide++) {
-      noWide = wide == 0;
+      noWide = wide == 0; noCaps = noWide;
       double tan = Math.tan(Math.toRadians(15));
       Terrain side = (x, z) -> 63.0 + x * tan;
       TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, side, 1.0 + W * tan);
@@ -682,7 +770,7 @@ public class TrackSimProbe {
       out(sc, "pen", p.beltPenWide()); out(sc, "creep", p.pos.sub(start).length());
       out(sc, "roll", Math.abs(p.rollPitchDeg()[0]));
      }
-     noWide = false;
+     noWide = false; noCaps = false;
     }
     // TR-4 A3 损伤：右侧履带甩掉（光负重轮、不驱动不刹）/ 右侧主动轮坏（履带还在、不驱动）→ 两侧同转速前进时往右偏；
     // 左进右退"原地转向"变成绕右侧打转（中心漂走）；右侧中间一格负重轮没了 → 静置不晃、车身不擦地
@@ -863,7 +951,7 @@ public class TrackSimProbe {
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackDamage"]
+        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
@@ -896,6 +984,8 @@ GATES = [
     ("sprocket_", "turned", ">=", 0.3, "TR-4 右侧主动轮坏：6 s 偏转 ≥ 0.3 rad"),
     ("sprocket_", "pivotDrift", ">=", 1.0, "TR-4 右侧主动轮坏：原地转向变成绕右侧打转（中心漂移 ≥ 1 m）"),
     ("lostwheel_", "rest", "<=", 0.05, "TR-4 一格负重轮没了：静置不晃"),
+    ("*", "drawPen", "<=", 0.03, "TR-5 画面履带（渲染器同式摆板，外表面 + 0.25 px 抓地齿，宽度左中右 × 板前中后）穿进地形 ≤ 3 cm（改前凸包环带 20–29 cm）"),
+    ("*", "wheelPen", "<=", 0.001, "TR-5 画出来的负重轮底不低于履带内表面（环带下段离负重轮心 ≥ 接地圆半径）"),
     ("lostwheel_", "clear", ">=", 0.0, "TR-4 一格负重轮没了：车身不擦地"),
     ("settle_", "lateLift", "<=", 0, "落地 1.5 s 后无履带格离地（不弹跳）"),
     ("settle_", "sag", "range", (0.25, 0.45), "静态下沉 25%–45% 行程（自动标定）"),
@@ -995,7 +1085,8 @@ GATES = [
 def check(metrics):
     fails, rows = [], []
     for prefix, key, op, thr, label in GATES:
-        scen = sorted(s for s in metrics if (s == prefix or (prefix.endswith("_") and s.startswith(prefix))))
+        scen = sorted(s for s in metrics if (key in metrics[s] if prefix == "*" else
+                                             s == prefix or (prefix.endswith("_") and s.startswith(prefix))))
         if not scen:
             fails.append(f"missing {prefix}{key}")
             continue
@@ -1115,6 +1206,8 @@ def main():
         elif line.startswith("R "):
             name, body = line[2:].split(" ", 1)
             replays[name] = json.loads(body)
+        elif line.startswith("D ") and args.verbose:
+            print(line)
     if "DONE" not in out:
         print(out)
         print("FAILED: harness did not finish")

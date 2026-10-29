@@ -176,19 +176,28 @@ function climb(kind, front, dy) {
   const p = P(kind), cy = (front ? p.y_i : p.y_s) + dy;
   return Math.max(1, Math.min(C.CLIMB_MAX, C.CLIMB_GAIN * (cy + p.r - C.HUB_Y) / 16));
 }
-function rowCircles(kind, us, fo, ro, lifts) {
+// TR-5 圆 = [z, y, ρ, 角色, 格号]；角色 idler / sprocket / contact（物理接地外形的圆，没有轮子）/ road（端格负重轮）/ wheel（中间格负重轮）；
+// lost[i] = 第 i 格负重轮打坏（不接地）：这格不出接地圆 / 负重轮
+function rowCircles(kind, us, fo, ro, lifts, lost) {
   const p = P(kind), n = us.length, h = C.FLAT_HALF;
-  if (n === 1) return [[0, singleCentre(kind, us[0]), p.rho_s]];
-  const zc = i => -16 * (n - 1 - i), rf = endRoad(kind, true, fo[0], fo[1]), rb = endRoad(kind, false, ro[0], ro[1]);
+  if (n === 1) return [[0, singleCentre(kind, us[0]), p.rho_s, "sprocket", 0]];
+  const zc = i => -16 * (n - 1 - i), rf = endRoad(kind, true, fo[0], fo[1]), rb = endRoad(kind, false, ro[0], ro[1]), rr = p.contact_r;
   const [lf, lr] = lifts || [us[0], us[n - 1]];
-  const out = [[zc(0) - fo[1], p.y_i + fo[0] + lf, p.idler_rho]];
+  const out = [[zc(0) - fo[1], p.y_i + fo[0] + lf, p.idler_rho, "idler", 0]];
   for (let i = 0; i < n; i++) {
+    if (lost && lost[i]) continue;
     const y = C.HUB_Y + us[i];
-    if (i === 0) { if (rf) out.push([zc(i), y, p.contact_r]); out.push([zc(i) + h, y, p.contact_r]); }
-    else if (i === n - 1) { out.push([zc(i) - h, y, p.contact_r]); if (rb) out.push([zc(i), y, p.contact_r]); }
-    else out.push([zc(i) - h, y, p.contact_r], [zc(i) + h, y, p.contact_r]);
+    if (i === 0) { if (rf) out.push([zc(i), y, rr, "road", i]); out.push([zc(i) + h, y, rr, "contact", i]); }
+    else if (i === n - 1) { out.push([zc(i) - h, y, rr, "contact", i]); if (rb) out.push([zc(i), y, rr, "road", i]); }
+    else out.push([zc(i) - h, y, rr, "contact", i], [zc(i), y, rr, "wheel", i], [zc(i) + h, y, rr, "contact", i]);
   }
-  out.push([zc(n - 1) + ro[1], p.y_s + ro[0] + lr, p.rho_s]);
+  out.push([zc(n - 1) + ro[1], p.y_s + ro[0] + lr, p.rho_s, "sprocket", n - 1]);
+  return out;
+}
+// 压着履带的圆：诱导轮 / 主动轮 / 负重轮；端格没画负重轮时它靠里那个接地圆也压
+function loopPresses(cs) {
+  const wheeled = new Set(cs.filter(c => c[3] === "road" || c[3] === "wheel").map(c => c[4])), out = [];
+  cs.forEach((c, i) => { if (c[3] === "idler" || c[3] === "sprocket" || c[3] === "road" || c[3] === "wheel" || (c[3] === "contact" && !wheeled.has(c[4]))) out.push(i); });
   return out;
 }
 function wrapA(a) { a = a % TWO_PI; return a < 0 ? a + TWO_PI : a; }
@@ -196,47 +205,265 @@ function tangent(c1, c2) {
   const dz = c2[0] - c1[0], dy = c2[1] - c1[1], dist = Math.sqrt(dz * dz + dy * dy), dr = c1[2] - c2[2];
   return dist <= Math.abs(dr) + EPS ? null : Math.atan2(dy, dz) - Math.acos(dr / dist);
 }
-// 逆时针凸包环带：els = [种类, 起点弧长, 长度, a, b, c, d]（弧：圆心 z, y, ρ, 入切法角；直段：起点 z, y, tz, ty）
-function loop(cs) {
-  const n = cs.length;
-  if (n === 1) return { els: [["arc", 0, TWO_PI * cs[0][2], cs[0][0], cs[0][1], cs[0][2], -PI / 2]], len: TWO_PI * cs[0][2] };
-  let start = 0;
+function gtan(a, b) {
+  const dz = b[0] - a[0], dy = b[1] - a[1], dist = Math.sqrt(dz * dz + dy * dy);
+  if (dist < 1e-12) return null;
+  return Math.atan2(dy, dz) - Math.asin(Math.max(-1, Math.min(1, (b[2] - a[2]) / dist)));
+}
+function hullNext(cs, cur, phi) {
+  let best = -1, bt = 0, bl = 0, bphi = 0;
+  for (let j = 0; j < cs.length; j++) {
+    if (j === cur) continue;
+    const t = tangent(cs[cur], cs[j]);
+    if (t === null) continue;
+    let turn = wrapA(t - phi); if (turn > TWO_PI - 1e-7) turn = 0;
+    const ez = cs[j][0] - cs[cur][0], ey = cs[j][1] - cs[cur][1], dl = Math.sqrt(ez * ez + ey * ey);
+    if (best < 0 || turn < bt - EPS || (Math.abs(turn - bt) <= EPS && dl > bl)) { best = j; bt = turn; bl = dl; bphi = t; }
+  }
+  return [best, bphi];
+}
+function convexSeq(cs) {
+  const n = cs.length; let start = 0;
   for (let i = 1; i < n; i++) {
     const bi = cs[i][1] - cs[i][2], bs = cs[start][1] - cs[start][2];
     if (bi < bs - EPS || (Math.abs(bi - bs) <= EPS && cs[i][0] < cs[start][0])) start = i;
   }
   const seq = []; let cur = start, phi = -PI / 2;
   for (let it = 0; it <= n; it++) {
-    let best = -1, bt = 0, bl = 0, bphi = 0;
-    for (let j = 0; j < n; j++) {
-      if (j === cur) continue;
-      const t = tangent(cs[cur], cs[j]);
-      if (t === null) continue;
-      let turn = wrapA(t - phi); if (turn > TWO_PI - 1e-7) turn = 0;
-      const ez = cs[j][0] - cs[cur][0], ey = cs[j][1] - cs[cur][1], dl = Math.sqrt(ez * ez + ey * ey);
-      if (best < 0 || turn < bt - EPS || (Math.abs(turn - bt) <= EPS && dl > bl)) { best = j; bt = turn; bl = dl; bphi = t; }
-    }
-    if (best < 0) break;
-    seq.push([cur, bphi]); cur = best; phi = bphi;
+    const [nx, t] = hullNext(cs, cur, phi);
+    if (nx < 0) break;
+    seq.push(cur); cur = nx; phi = t;
     if (cur === start) break;
   }
-  const els = []; let s = 0; const m = seq.length;
-  for (let k = 0; k < m; k++) {
-    const [c, po] = seq[k], pin = seq[(k + m - 1) % m][1], [z, y, r] = cs[c];
-    let span = wrapA(po - pin); if (span > TWO_PI - 1e-7) span = 0;
-    els.push(["arc", s, r * span, z, y, r, pin]); s += r * span;
-    const nc = cs[seq[(k + 1) % m][0]], cz = Math.cos(po), sy = Math.sin(po);
-    const z0 = z + r * cz, y0 = y + r * sy, z1 = nc[0] + nc[2] * cz, y1 = nc[1] + nc[2] * sy;
-    const seg = Math.sqrt((z1 - z0) * (z1 - z0) + (y1 - y0) * (y1 - y0));
-    els.push(["seg", s, seg, z0, y0, -sy, cz]); s += seg;
+  return seq;
+}
+function dirOf(phi) { return [-Math.sin(phi), Math.cos(phi)]; }
+function kinkAt(c, pin, pout) {
+  const [z, y, r] = c, pz = z + r * Math.cos(pin), py = y + r * Math.sin(pin), qz = z + r * Math.cos(pout), qy = y + r * Math.sin(pout);
+  const [az, ay] = dirOf(pin), [bz, by] = dirOf(pout), den = az * by - ay * bz;
+  if (Math.abs(den) < 1e-9) return null;
+  const a = ((qz - pz) * by - (qy - py) * bz) / den;
+  return [pz + az * a, py + ay * a];
+}
+// 一格物理接地外形（相邻两圆凸包连成串）的下轮廓：[圆号, 切线法角, 出点, 入点, 峰, 是不是折点]
+function shoeChain(cs, idx) {
+  idx = idx.slice();
+  while (idx.length >= 2) {
+    const m = idx.length, phis = []; let drop = -1;
+    for (let j = 0; j < m - 1; j++) {
+      const t = tangent(cs[idx[j]], cs[idx[j + 1]]);
+      if (t === null) { drop = Math.max(1, Math.min(m - 2, cs[idx[j + 1]][2] <= cs[idx[j]][2] ? j + 1 : j)); break; }
+      phis.push(t);
+    }
+    if (drop < 0) {
+      const ext = new Array(m).fill(null), ent = new Array(m).fill(null), peaks = [], kinked = new Array(m).fill(false);
+      for (let j = 0; j < m; j++) {
+        const [z, y, r] = cs[idx[j]];
+        if (j > 0) ent[j] = [z + r * Math.cos(phis[j - 1]), y + r * Math.sin(phis[j - 1])];
+        if (j < m - 1) ext[j] = [z + r * Math.cos(phis[j]), y + r * Math.sin(phis[j])];
+        const turn = j > 0 && j < m - 1 ? wrapA(phis[j] - phis[j - 1]) : 0;
+        if (j > 0 && j < m - 1 && PI < turn && turn < TWO_PI - 1e-7) {
+          const k = kinkAt(cs[idx[j]], phis[j - 1], phis[j]);
+          if (k === null) { drop = j; break; }
+          ent[j] = ext[j] = k; kinked[j] = true; peaks.push(k);
+        }
+      }
+      if (drop < 0) {
+        for (let j = 0; j < m - 1; j++) {
+          const [tz, ty] = dirOf(phis[j]);
+          if ((ent[j + 1][0] - ext[j][0]) * tz + (ent[j + 1][1] - ext[j][1]) * ty < -1e-9) { drop = kinked[j] ? j : kinked[j + 1] ? j + 1 : 0; break; }
+        }
+        if (drop < 0) return [idx, phis, ext, ent, peaks, kinked];
+      }
+    }
+    if (drop <= 0 || drop >= m - 1) return null;
+    idx.splice(drop, 1);
   }
-  return { els, len: s };
+  return null;
+}
+// 下轮廓当 z 的函数：[z0, z1, 种类, 参数]：弧 [cz, cy, ρ]（下半圆）、直线 [z0, y0, k]
+function shoeFn(cs, sh, cutL, cutR) {
+  const [idx, phis, ext, ent, peaks, kinked] = sh, m = idx.length, out = [];
+  let c = cs[idx[0]];
+  if (!cutL) out.push([c[0] - c[2], ext[0][0], "arc", [c[0], c[1], c[2]]]);
+  for (let j = 0; j < m - 1; j++) {
+    const p0 = ext[j], p1 = ent[j + 1];
+    if (p1[0] - p0[0] > 1e-12) out.push([p0[0], p1[0], "seg", [p0[0], p0[1], (p1[1] - p0[1]) / (p1[0] - p0[0])]]);
+    if (j + 1 < m - 1 && !kinked[j + 1]) { c = cs[idx[j + 1]]; out.push([ent[j + 1][0], ext[j + 1][0], "arc", [c[0], c[1], c[2]]]); }
+  }
+  c = cs[idx[m - 1]];
+  if (!cutR) out.push([ent[m - 1][0], c[0] + c[2], "arc", [c[0], c[1], c[2]]]);
+  return out;
+}
+function fnAt(pc, z) {
+  if (pc[2] === "seg") { const [z0, y0, k] = pc[3]; return y0 + k * (z - z0); }
+  const [cz, cy, r] = pc[3];
+  return cy - Math.sqrt(Math.max(0, r * r - (z - cz) * (z - cz)));
+}
+function fnSlope(pc, z) {
+  if (pc[2] === "seg") return pc[3][2];
+  const [cz, cy, r] = pc[3], q = Math.sqrt(Math.max(0, r * r - (z - cz) * (z - cz)));
+  if (q < 1e-12) return z > cz ? Infinity : -Infinity;
+  return (z - cz) / q;
+}
+function fnEval(fn, z) {
+  let best = null, bp = null;
+  for (const pc of fn) if (pc[0] - 1e-12 <= z && z <= pc[1] + 1e-12) { const v = fnAt(pc, z); if (best === null || v < best) { best = v; bp = pc; } }
+  return [best, bp];
+}
+function fnRoots(p, q) {
+  const lo = Math.max(p[0], q[0]), hi = Math.min(p[1], q[1]);
+  if (lo > hi + 1e-12) return [];
+  const zs = [];
+  if (p[2] === "seg" && q[2] === "seg") {
+    const [pz, py, pk] = p[3], [qz, qy, qk] = q[3];
+    if (Math.abs(pk - qk) > 1e-15) zs.push(((qy - qk * qz) - (py - pk * pz)) / (pk - qk));
+  } else if (p[2] === "seg" || q[2] === "seg") {
+    const [z0, y0, k] = p[2] === "seg" ? p[3] : q[3], [cz, cy, r] = p[2] === "seg" ? q[3] : p[3];
+    const aa = cy - y0 - k * (cz - z0), disc = r * r * (1 + k * k) - aa * aa;
+    if (disc >= 0) {
+      const sq = Math.sqrt(disc);
+      for (const u of [(aa * k - sq) / (1 + k * k), (aa * k + sq) / (1 + k * k)]) if (aa - k * u >= -1e-9) zs.push(cz + u);
+    }
+  } else {
+    const [z1, y1, r1] = p[3], [z2, y2, r2] = q[3], dz = z2 - z1, dy = y2 - y1, d = Math.sqrt(dz * dz + dy * dy);
+    if (1e-12 < d && d <= r1 + r2 && d >= Math.abs(r1 - r2)) {
+      const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r1 * r1 - a * a)), mz = z1 + a * dz / d, my = y1 + a * dy / d;
+      for (const sg of [1, -1]) { const pz = mz - sg * h * dy / d, py = my + sg * h * dz / d; if (py <= y1 + 1e-9 && py <= y2 + 1e-9) zs.push(pz); }
+    }
+  }
+  return zs.filter(z => lo - 1e-9 <= z && z <= hi + 1e-9);
+}
+// 下段必须从上面过的点（接地外形地面高度剖面的峰），已减 LOOP_TAU
+function loopPegs(cs) {
+  const groups = [];
+  cs.forEach((c, i) => { const cell = c[4]; if (groups.length && groups[groups.length - 1][0] === cell) groups[groups.length - 1][1].push(i); else groups.push([cell, [i]]); });
+  const shoes = groups.map(([cell, idx]) => {
+    const sh = idx.filter(i => cs[i][3] !== "wheel"), ok = sh.some(i => cs[i][3] === "contact" || cs[i][3] === "road") && sh.length >= 2;
+    return [cell, ok ? shoeChain(cs, sh) : null];
+  });
+  const ng = shoes.length, joined = (g, h) => g >= 0 && h >= 0 && g < ng && h < ng && shoes[g][1] !== null && shoes[h][1] !== null && shoes[h][0] === shoes[g][0] + 1;
+  const fns = new Array(ng).fill(null), pegs = [];
+  for (let g = 0; g < ng; g++) {
+    const sh = shoes[g][1];
+    if (sh === null) continue;
+    const [idx, phis, ext, ent, peaks] = sh, cutL = g > 0 && !joined(g - 1, g), cutR = g < ng - 1 && !joined(g, g + 1);
+    fns[g] = shoeFn(cs, sh, cutL, cutR);
+    pegs.push(...peaks);
+    if (cutL) pegs.push(ext[0]);
+    if (cutR) pegs.push(ent[idx.length - 1]);
+  }
+  for (let g = 0; g < ng - 1; g++) {
+    if (!joined(g, g + 1)) continue;
+    const fg = fns[g], fh = fns[g + 1], zs = [];
+    for (const p of fg) for (const q of fh) for (const z of fnRoots(p, q)) {
+      if (zs.every(w => Math.abs(z - w) > 1e-9)) { zs.push(z); if (fnSlope(p, z) > fnSlope(q, z)) pegs.push([z, fnAt(p, z)]); }
+    }
+    let z = fh[0][0], yg = fnEval(fg, z)[0];
+    if (yg !== null && fnAt(fh[0], z) < yg - 1e-12) pegs.push([z, yg]);
+    z = fg[fg.length - 1][1];
+    const yh = fnEval(fh, z)[0];
+    if (yh !== null && yh > fnAt(fg[fg.length - 1], z) + 1e-12) pegs.push([z, yh]);
+  }
+  return pegs.map(([z, y]) => [z, y - C.LOOP_TAU]);
+}
+// 拉紧的下段：从诱导轮到主动轮，从每个圆下面过（R > 0）、每个点上面过（R = 0）的最短路（漏斗法，按落点 z 排序）
+function funnel(obs) {
+  const m = obs.length, seq = [0]; let a = 0;
+  for (let it = 0; it < 2 * m + 2; it++) {
+    if (a === m - 1) return seq;
+    const cand = [];
+    for (let j = 0; j < m; j++) {
+      if (j === a) continue;
+      const t = gtan(obs[a], obs[j]);
+      if (t === null || Math.cos(t) < -1e-9) continue;
+      cand.push([obs[j][0] + obs[j][2] * Math.sin(t), j, t]);
+    }
+    cand.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    let lo = -Infinity, loJ = -1, hi = Infinity, hiJ = -1, nxt = -1;
+    for (const [, j, t] of cand) {
+      if (obs[j][2] <= 0) { if (t > hi + 1e-12) { nxt = hiJ; break; } if (t > lo) { lo = t; loJ = j; } }
+      else { if (t < lo - 1e-12) { nxt = loJ; break; } if (t < hi) { hi = t; hiJ = j; } }
+    }
+    if (nxt < 0) nxt = hiJ >= 0 ? hiJ : m - 1;
+    seq.push(nxt); a = nxt;
+  }
+  seq.push(m - 1);
+  return seq;
+}
+function topWrap(cs, phi0) {
+  const n = cs.length, top = [], phis = []; let cur = n - 1, phi = phi0;
+  for (let it = 0; it <= n; it++) {
+    const [nx, t] = hullNext(cs, cur, phi);
+    if (nx < 0 || top.includes(nx) || nx === n - 1) return null;
+    phis.push(t);
+    if (nx === 0) return [top, phis];
+    top.push(nx); cur = nx; phi = t;
+  }
+  return null;
+}
+function arcEl(s, c, phi0, turn) { if (turn > TWO_PI - 1e-7) turn = 0; return ["arc", s, c[2] * turn, c[0], c[1], c[2], phi0]; }
+function segPiece(p0, p1, phi) { const [tz, ty] = dirOf(phi); return [tz, ty, Math.max(0, (p1[0] - p0[0]) * tz + (p1[1] - p0[1]) * ty)]; }
+function hullLoop(cs) {
+  const cyc = convexSeq(cs), m = cyc.length;
+  if (m < 2) { const c = cs[m ? cyc[0] : 0]; return { els: [["arc", 0, TWO_PI * c[2], c[0], c[1], c[2], -PI / 2]], len: TWO_PI * c[2], bottom: TWO_PI * c[2] }; }
+  const phis = cyc.map((c, i) => tangent(cs[c], cs[cyc[(i + 1) % m]])), els = []; let s = 0;
+  for (let i = 0; i < m; i++) {
+    const c = cs[cyc[i]], e = arcEl(s, c, phis[(i + m - 1) % m], wrapA(phis[i] - phis[(i + m - 1) % m]));
+    els.push(e); s += e[2];
+    const n2 = cs[cyc[(i + 1) % m]], p0 = [c[0] + c[2] * Math.cos(phis[i]), c[1] + c[2] * Math.sin(phis[i])], p1 = [n2[0] + n2[2] * Math.cos(phis[i]), n2[1] + n2[2] * Math.sin(phis[i])];
+    const [tz, ty, ln] = segPiece(p0, p1, phis[i]);
+    els.push(["seg", s, ln, p0[0], p0[1], tz, ty]); s += ln;
+  }
+  return { els, len: s, bottom: s };
+}
+// TR-5 整排环带（geometry.loop / TrackLoop 同式）：下段 = 拉紧的履带（压在每个负重轮底下、不低于物理接地外形的地面高度剖面），
+// 上段从主动轮沿凸包绕回诱导轮。els = [种类, 起点弧长, 长度, a, b, c, d]
+function loop(cs) {
+  const n = cs.length;
+  if (n === 1) { const c = cs[0]; return { els: [["arc", 0, TWO_PI * c[2], c[0], c[1], c[2], -PI / 2]], len: TWO_PI * c[2], bottom: TWO_PI * c[2] }; }
+  const c0 = cs[0], c1 = cs[n - 1];
+  const obs = [c0].concat(loopPresses(cs).filter(i => i > 0 && i < n - 1).map(i => cs[i])).map(c => [c[0], c[1], c[2]]);
+  for (const [z, y] of loopPegs(cs)) obs.push([z, y, 0]);
+  obs.push([c1[0], c1[1], c1[2]]);
+  const seq = funnel(obs), con = seq.map(k => obs[k]), m = con.length, th = [];
+  for (let k = 0; k < m - 1; k++) th.push(gtan(con[k], con[k + 1]));
+  if (th.some(t => t === null)) return hullLoop(cs);
+  const top = topWrap(cs, th[m - 2] - PI / 2);
+  if (top === null) return hullLoop(cs);
+  const [tops, tphis] = top, els = []; let s = 0;
+  const point = (c, t) => [c[0] + c[2] * Math.sin(t), c[1] - c[2] * Math.cos(t)];
+  let e = arcEl(s, c0, tphis[tphis.length - 1], wrapA(th[0] - PI / 2 - tphis[tphis.length - 1]));
+  els.push(e); s += e[2];
+  for (let k = 0; k < m - 1; k++) {
+    const p0 = point(con[k], th[k]), p1 = point(con[k + 1], th[k]), tz = Math.cos(th[k]), ty = Math.sin(th[k]);
+    const ln = Math.max(0, (p1[0] - p0[0]) * tz + (p1[1] - p0[1]) * ty);
+    els.push(["seg", s, ln, p0[0], p0[1], tz, ty]); s += ln;
+    if (k + 1 > 0 && k + 1 < m - 1 && con[k + 1][2] > 0) {
+      const turn = wrapA(th[k + 1] - th[k]);
+      e = arcEl(s, con[k + 1], th[k] - PI / 2, PI < turn && turn < TWO_PI - 1e-7 ? 0 : turn);
+      els.push(e); s += e[2];
+    }
+  }
+  e = arcEl(s, c1, th[m - 2] - PI / 2, wrapA(tphis[0] - (th[m - 2] - PI / 2)));
+  els.push(e); s += e[2];
+  const bottom = s;
+  let prev = c1;
+  for (let j = 0; j < tphis.length; j++) {
+    const nx = j < tops.length ? cs[tops[j]] : c0;
+    const p0 = [prev[0] + prev[2] * Math.cos(tphis[j]), prev[1] + prev[2] * Math.sin(tphis[j])], p1 = [nx[0] + nx[2] * Math.cos(tphis[j]), nx[1] + nx[2] * Math.sin(tphis[j])];
+    const [tz, ty, ln] = segPiece(p0, p1, tphis[j]);
+    els.push(["seg", s, ln, p0[0], p0[1], tz, ty]); s += ln;
+    if (j < tops.length) { e = arcEl(s, nx, tphis[j], wrapA(tphis[j + 1] - tphis[j])); els.push(e); s += e[2]; }
+    prev = nx;
+  }
+  return { els, len: s, bottom };
 }
 function loopPoint(lp, s) {
   s = s % lp.len; if (s < 0) s += lp.len;
-  let e = lp.els[lp.els.length - 1];
-  for (const c of lp.els) if (s < c[1] + c[2]) { e = c; break; }
-  const f = s - e[1];
+  const els = lp.els; let lo = 0, hi = els.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (s < els[mid][1] + els[mid][2]) hi = mid; else lo = mid + 1; }
+  const e = els[lo], f = s - e[1];
   if (e[0] === "arc") { const a = e[6] + f / e[5]; return [e[4] + e[5] * Math.sin(a), e[3] + e[5] * Math.cos(a), Math.cos(a), -Math.sin(a)]; }
   return [e[4] + e[6] * f, e[3] + e[5] * f, e[6], e[5]];
 }
@@ -258,11 +485,31 @@ function linkCount(kind, n, fo, ro) {
   if (!(key in countCache)) countCache[key] = Math.max(C.LINK_MIN, Math.floor(loop(rowCircles(kind, new Array(n).fill(0), fo, ro)).len / C.LINK_PITCH + 0.5));
   return countCache[key];
 }
-function loopLinks(kind, us, fo, ro, d, lifts) {
-  const n = us.length, lp = loop(rowCircles(kind, us, fo, ro, lifts)), count = linkCount(kind, n, fo, ro);
+// 一块履带板 [y, z, rotX]：两头的销在 s ∓ 节距/2，板朝两销连线；板心在环带上，凸弯处往里挪到两销连线中点
+function linkPlace(lp, s, step) {
+  let [y, z, ty, tz] = loopPoint(lp, s);
+  const a = loopPoint(lp, s - step / 2), b = loopPoint(lp, s + step / 2);
+  let cz = b[1] - a[1], cy = b[0] - a[0];
+  const ln = Math.sqrt(cz * cz + cy * cy);
+  if (ln > EPS) { cz /= ln; cy /= ln; } else { cz = tz; cy = ty; }
+  const o = ((a[1] + b[1]) / 2 - z) * -ty + ((a[0] + b[0]) / 2 - y) * tz;
+  if (o > 0) { z = z - ty * o; y = y + tz * o; }
+  return [y, z, Math.atan2(-cy, cz)];
+}
+function loopLinks(kind, us, fo, ro, d, lifts, lost) {
+  const n = us.length, lp = loop(rowCircles(kind, us, fo, ro, lifts, lost)), count = linkCount(kind, n, fo, ro);
   const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [];
-  for (let k = 0; k < count; k++) { const q = loopPoint(lp, ref + C.P0 + d * 16 + k * step); out.push([q[0], q[1], Math.atan2(-q[2], q[3])]); }
+  for (let k = 0; k < count; k++) out.push(linkPlace(lp, ref + C.P0 + d * 16 + k * step, step));
   return out;
+}
+// 圆心在 z、半径 r 的轮子搭在下段履带上（不压进去）的最低圆心高；够不着 → null
+function loopRest(lp, z, r) {
+  let best = null;
+  for (let q = 0; ; q++) {
+    const s = Math.min(lp.bottom, 0.25 * q), [y, zz, , tz] = loopPoint(lp, s), dz = zz - z;
+    if (tz > 0 && Math.abs(dz) < r) { const v = y + Math.sqrt(r * r - dz * dz); if (best === null || v > best) best = v; }
+    if (s >= lp.bottom) return best;
+  }
 }
 function pose(kind, comp, d, right, front, back, off, skirt) {
   const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16;
