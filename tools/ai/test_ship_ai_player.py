@@ -261,6 +261,7 @@ import net.minecraft.world.level.block.entity.BlockEntity; import net.minecraft.
 public class ExistingBlockEntities { public static BlockEntity get(Level l,BlockPos p){return stub.World.of(l).bes.get(p);}
  public static void forEachBox(Level l,int ax,int ay,int az,int bx,int by,int bz,java.util.function.Consumer<BlockEntity> c){for(BlockEntity be:new java.util.ArrayList<>(stub.World.of(l).bes.values())){BlockPos p=be.getBlockPos();if(p.getX()>=ax&&p.getX()<=bx&&p.getY()>=ay&&p.getY()<=by&&p.getZ()>=az&&p.getZ()<=bz)c.accept(be);}} }""",
     "com/yourname/radaraddon/IffRegistry.java": """package com.yourname.radaraddon; public class IffRegistry { public static final java.util.Map<Long,Integer> CODES=new java.util.HashMap<>(); public static int get(net.minecraft.server.level.ServerLevel l,long s){return CODES.getOrDefault(s,0);} }""",
+    "com/yourname/radaraddon/arena/TaovAiBridge.java": """package com.yourname.radaraddon.arena; public class TaovAiBridge { public static final java.util.Set<Long> POOLED=new java.util.HashSet<>(); public static boolean pooled(long id){return POOLED.contains(id);} }""",
     "com/yourname/radaraddon/ai/AiInfoName.java": """package com.yourname.radaraddon.ai; public class AiInfoName { public static String of(Object s){return s instanceof stub.StubShip h&&h.taov!=null?h.taov:"";} }""",
     "com/yourname/radaraddon/compat/taov/TaovAllyIff.java": """package com.yourname.radaraddon.compat.taov; import java.util.*;
 public class TaovAllyIff { public static final Set<Long> ALLY=new HashSet<>(), PLAYER_SIDE=new HashSet<>();
@@ -412,14 +413,15 @@ public class ShipAiPlayerSim {
     StubShip s1 = ship(1, 0, 0, 10000, 10000); ShipCoreBlockEntity c1 = core(s1, OWNER);
     StubShip s2 = ship(2, 300, -300, 20000, 20000); StubMount g2 = mount(s2, 10, true, false);
     StubShip s3 = ship(3, -9000, 300, 30000, 30000); core(s3, OWNER); com.yourname.radaraddon.campaign.CampaignRuntime.UNITS.put(3L, new com.yourname.radaraddon.campaign.CampaignUnit());
-    StubShip s4 = ship(4, 9000, -300, 40000, 40000); s4.taov = "noxes"; core(s4, OWNER);
+    StubShip s4 = ship(4, 9000, -300, 40000, 40000); s4.taov = "noxes"; core(s4, OWNER); com.yourname.radaraddon.arena.TaovAiBridge.POOLED.add(4L);
+    StubShip s13 = ship(13, 9000, -600, 130000, 130000); s13.taov = "xgetl"; core(s13, OWNER); // built from a TAOV blueprint, not pooled: the owner's
     StubShip s8 = ship(8, 500, 500, 80000, 80000); core(s8, null); // a core without an owner: not taken
     StubShip s10 = ship(10, 9000, 9000, 100000, 100000); core(s10, OWNER); // a sister core of the same owner, far away
     StubMount g1 = mount(s1, 10, true, false), gT = mount(s1, 20, true, true), gE = mount(s1, 30, false, false);
     com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity t1 = tel(s1, 5, true), tNest = tel(s1, 35, false);
 
     tick(45, null);
-    R.put("flies1", ShipDriver.flies(1)); R.put("flies2", ShipDriver.flies(2)); R.put("flies3", ShipDriver.flies(3)); R.put("flies4", ShipDriver.flies(4)); R.put("flies8", ShipDriver.flies(8));
+    R.put("flies13", ShipDriver.flies(13)); R.put("flies1", ShipDriver.flies(1)); R.put("flies2", ShipDriver.flies(2)); R.put("flies3", ShipDriver.flies(3)); R.put("flies4", ShipDriver.flies(4)); R.put("flies8", ShipDriver.flies(8));
     ShipPilot p1 = ShipDriver.pilot(1);
     R.put("owner1", p1 != null && OWNER.equals(p1.owner)); R.put("order1", p1 == null ? "-" : p1.order().name());
     R.put("centreSet", c1.centreSet()); R.put("status1", ShipDriver.ownedStatus(w, 1, c1)); R.put("status3", ShipDriver.ownedStatus(w, 3, (ShipCoreBlockEntity) world.bes.get(new BlockPos(30020, 70, 30010))));
@@ -645,7 +647,8 @@ def checks(d):
     c("A1", d["flies1"], "an owned core on a VS hull: the ship AI takes the hull")
     c("A2", not d["flies2"] and d["helm2"] == 0 and d["drive2"] == 0 and d["shots2"] == 0, "a hull with no core is never flown, its helm never written, its gun never driven or fired")
     c("A3", not d["flies3"] and d["status3"] == 3, "a campaign hull with an owned core is the campaign's (not taken by the owned path)")
-    c("A4", not d["flies4"] and d["status4"] == 4, "a TAOV AI hull with an owned core stays TAOV's")
+    c("A4", not d["flies4"] and d["status4"] == 4, "a pooled TAOV AI hull with an owned core stays TAOV's")
+    c("A4b", d["flies13"], "a hull that only carries TAOV's AI_INFO (built from a TAOV blueprint) is taken for its owner")
     c("A5", not d["flies8"] and d["status8"] == 6, "a core without an owner is not taken (screen says: claim it)")
     c("A6", d["owner1"] and d["order1"] == "PATROL" and d["centreSet"] and d["status1"] == 1, "the pilot carries the owner, starts in PATROL, sets the centre where the hull is")
     c("B1", d["gunsFound"] == 4 and sorted(d["gunKinds"]) == sorted(["炮座@10010", "结构炮塔@10020", "炮座@10030", "转台@10005"]),
@@ -711,7 +714,7 @@ def contracts():
             bad.append(what)
 
     drv = read("ai/ship/ShipDriver.java")
-    need("ShipCores.owned(l)" in drv and "adoptOwned(" in drv and "AiInfoName.of(ship).isEmpty()" in drv, "ShipDriver takes hulls only through ShipCores.owned, refuses TAOV AI hulls")
+    need("ShipCores.owned(l)" in drv and "adoptOwned(" in drv and "TaovAiBridge.pooled(sid)" in drv, "ShipDriver takes hulls only through ShipCores.owned, refuses only pooled TAOV AI hulls")
     need("isLiveMinecraftLevel(l)" in drv and "isLiveMinecraftLevel(l)" in read("ai/ship/ShipAttackLog.java"), "FakeLevel guard before any VS lookup (ShipDriver, ShipAttackLog)")
     guns = read("ai/ship/ShipGuns.java")
     need("ExistingBlockEntities.forEachBox(" in guns and "getBlockEntity(" not in guns and "getBlockEntity(" not in read("ai/ship/ShipGunCollector.java"), "gun roster reads only existing block entities in loaded chunks")
