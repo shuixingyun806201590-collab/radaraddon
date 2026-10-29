@@ -1,10 +1,11 @@
 """VSR-1 ship render heal: offline schedule / fallback / source-contract checks. No Minecraft.
 
-Covers: three heals at 1 s / 3 s / 10 s and two verify steps per new ship, only new ships, per-tick and
-per-ship caps, manual radius filter, verify-only marking, Embeddium probe (stubbed Sodium classes) incl.
-the no-Embeddium and changed-signature fallbacks, and source contracts (client-only, no server
-references, no network, VS via VsPhysics, no swallowed exceptions). Each group is re-run on mutated
-sources that must fail.
+Covers: three heals at 1 s / 3 s / 10 s and two verify steps per new ship, only new ships (server baseline:
+ships present at start are skipped), per-tick and per-ship caps, manual radius filter, verify-only marking,
+Embeddium probe (stubbed Sodium classes) incl. the no-Embeddium and changed-signature fallbacks, the
+rebuild-order backport, and source contracts (client classes client-only; server resend uses the vanilla chunk
+packet to VS watchers, no mod channel; heal iterates VS active chunks, not the frozen client AABB; VS via
+VsPhysics; no swallowed exceptions). Each group is re-run on mutated sources that must fail.
 
 Run: python tools/ai/test_vs_render_heal.py [--jdk <JDK directory>]
 """
@@ -20,10 +21,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 JAVA_ROOT = ROOT / "src/main/java/com/yourname/radaraddon"
 VSR = JAVA_ROOT / "client/vsr"
+COMMON = JAVA_ROOT / "vsr"
+SERVER = JAVA_ROOT / "server/vsr"
 PKG = "com.yourname.radaraddon.client.vsr"
+PLAN_PKG = "com.yourname.radaraddon.vsr"
 
 PLAN_PROBE = r'''
-package com.yourname.radaraddon.client.vsr;
+package com.yourname.radaraddon.vsr;
 public class PlanProbe {
  static int fails;
  static void check(String n, boolean ok) { if (!ok) { fails++; System.out.println("FAIL " + n); } else System.out.println("OK " + n); }
@@ -64,7 +68,16 @@ public class PlanProbe {
   for (long t = 20; t < 24; t++) { int n = q.due(t, o, st); maxPerTick = Math.max(maxPerTick, n); got += n; for (int i = 0; i < n; i++) seen.add(o[i]); }
   check("8 ships healed within 4 ticks", got == 8 && seen.size() == 8);
   check("per-tick ship cap", maxPerTick <= ShipRenderHealPlan.MAX_SHIPS_PER_TICK && ShipRenderHealPlan.MAX_SHIPS_PER_TICK == 2);
-  check("8 ships x section cap is bounded", 8L * ShipRenderHealPlan.MAX_SECTIONS_PER_SHIP <= 4096);
+  check("section scan cap", ShipRenderHealPlan.MAX_SECTIONS_PER_SHIP == 1024);
+  check("chunk resend cap", ShipRenderHealPlan.MAX_CHUNKS_PER_SHIP == 64);
+  // server baseline: ships already present when the server starts are never resent
+  ShipRenderHealPlan srv = new ShipRenderHealPlan();
+  srv.markKnown(ids(11, 12), 2);
+  check("baseline ships known", srv.isKnown(11) && srv.isKnown(12));
+  check("baseline not re-added", srv.observe(100, ids(11, 12, 13), 3) == 1);
+  boolean onlyNew = true; int got13 = 0;
+  for (long t = 100; t < 2000; t++) { int dn2 = srv.due(t, o, st); for (int i = 0; i < dn2; i++) { if (o[i] != 13) onlyNew = false; else got13++; } }
+  check("only the post-start ship is scheduled", onlyNew && got13 == ShipRenderHealPlan.STEP_TICKS.length);
   // tracked-table bound and id 0 ignored
   ShipRenderHealPlan r = new ShipRenderHealPlan();
   long[] many = new long[400]; for (int i = 0; i < 400; i++) many[i] = i + 1;
@@ -77,12 +90,6 @@ public class PlanProbe {
   check("129 from box edge excluded", !ShipRenderHealPlan.withinRadius(139, 5, 5, 0, 0, 0, 10, 10, 10, 128));
   check("diagonal uses true distance", !ShipRenderHealPlan.withinRadius(100, 100, 5, 0, 0, 0, 10, 10, 10, 120));
   check("NaN box excluded", !ShipRenderHealPlan.withinRadius(0, 0, 0, Double.NaN, 0, 0, 1, 1, 1, 128));
-  // section box clamp
-  int[] b = new int[6];
-  long n = ShipRenderHealPlan.sectionBox(-1, -70, 0, 31, 400, 15, -4, 20, b);
-  check("section box x/y/z", n == 3 * 24 * 1 && b[0] == -1 && b[1] == -4 && b[4] == 19 && b[3] == 1 && b[5] == 0);
-  check("bad box gives 0", ShipRenderHealPlan.sectionBox(0, 0, Double.POSITIVE_INFINITY, 1, 1, 1, -4, 20, b) == 0);
-  check("box outside world height gives 0", ShipRenderHealPlan.sectionBox(0, 500, 0, 1, 600, 1, -4, 20, b) == 0);
   // verify steps only mark stale sections; heal steps mark all non-empty
   check("heal marks OK section", ShipRenderHealPlan.shouldMark(false, ShipRenderHealPlan.STATE_OK));
   check("heal marks without Embeddium", ShipRenderHealPlan.shouldMark(false, ShipRenderHealPlan.STATE_UNKNOWN));
@@ -99,6 +106,8 @@ public class PlanProbe {
 
 # Minimal stand-ins so the real EmbeddiumSectionProbe compiles and runs without Minecraft.
 MC_STUBS = {
+    "javax/annotation/Nullable.java":
+        "package javax.annotation; public @interface Nullable {}",
     "net/minecraft/world/level/Level.java":
         "package net.minecraft.world.level; public class Level {}",
     "net/minecraft/world/level/ChunkPos.java":
@@ -108,6 +117,7 @@ MC_STUBS = {
         "package com.yourname.radaraddon; public final class RadarAddonLog {"
         " public static int infos, warns, warnsWithThrowable;"
         " public static void info(String m) { infos++; System.out.println(\"INFO \" + m); }"
+        " public static void warn(String m) { warns++; System.out.println(\"WARN \" + m); }"
         " public static void warn(String m, Throwable t) { warns++; if (t != null) warnsWithThrowable++;"
         " System.out.println(\"WARN \" + m + \" / \" + t); } }",
 }
@@ -148,6 +158,7 @@ SODIUM_STUBS = {
 PROBE_ABSENT = r'''
 package com.yourname.radaraddon.client.vsr;
 import com.yourname.radaraddon.RadarAddonLog;
+import com.yourname.radaraddon.vsr.ShipRenderHealPlan;
 public class ProbeAbsent {
  public static void main(String[] a) {
   net.minecraft.world.level.Level l = new net.minecraft.world.level.Level();
@@ -165,6 +176,7 @@ public class ProbeAbsent {
 PROBE_PRESENT = r'''
 package com.yourname.radaraddon.client.vsr;
 import com.yourname.radaraddon.RadarAddonLog;
+import com.yourname.radaraddon.vsr.ShipRenderHealPlan;
 import me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer;
 import me.jellysquid.mods.sodium.client.render.chunk.RenderSection;
 import me.jellysquid.mods.sodium.client.render.chunk.map.ChunkTrackerHolder;
@@ -262,6 +274,37 @@ public class OrderProbe {
 }
 '''
 
+READER_PROBE = r'''
+package com.yourname.radaraddon.vs2;
+import java.util.*;
+public class ReaderProbe {
+ public interface IntBinaryConsumer { void accept(int a, int b); }
+ public static class FakeSet { final int[][] cells; FakeSet(int[][] c) { cells = c; }
+  public void forEach(IntBinaryConsumer f) { for (int[] c : cells) f.accept(c[0], c[1]); } }
+ public static class BrokenSet { public void forEach(IntBinaryConsumer f) { throw new IllegalStateException("boom"); } }
+ public static class NoForEach { public int size() { return 1; } }
+ public static class Ship { final Object set; Ship(Object s) { set = s; } public Object getActiveChunksSet() { return set; } }
+ static int fails;
+ static void check(String n, boolean ok) { if (!ok) { fails++; System.out.println("FAIL " + n); } else System.out.println("OK " + n); }
+ public static void main(String[] a) {
+  int[][] cells = new int[40][]; for (int i = 0; i < 40; i++) cells[i] = new int[]{-1800000 + i, 900000 - i};
+  long[] keys = ShipActiveChunksReader.read(new Ship(new FakeSet(cells)));
+  boolean same = keys.length == 40;
+  for (int i = 0; same && i < 40; i++) same = keys[i] == net.minecraft.world.level.ChunkPos.asLong(cells[i][0], cells[i][1]);
+  check("all chunks read as ChunkPos keys (grows past 16)", same);
+  check("null ship empty", ShipActiveChunksReader.read(null).length == 0);
+  check("no set empty", ShipActiveChunksReader.read(new Ship(null)).length == 0);
+  check("no getter empty", ShipActiveChunksReader.read(new Object()).length == 0);
+  check("throwing forEach empty, warned once with stack", ShipActiveChunksReader.read(new Ship(new BrokenSet())).length == 0
+    && com.yourname.radaraddon.RadarAddonLog.warnsWithThrowable == 1);
+  check("set without forEach empty, no second warn", ShipActiveChunksReader.read(new Ship(new NoForEach())).length == 0
+    && com.yourname.radaraddon.RadarAddonLog.warns == 1);
+  if (fails != 0) { System.out.println("FAILED " + fails); System.exit(1); }
+  System.out.println("ALL PASSED");
+ }
+}
+'''
+
 PROBE_CHANGED = r'''
 package com.yourname.radaraddon.client.vsr;
 import com.yourname.radaraddon.RadarAddonLog;
@@ -299,9 +342,10 @@ def java_group(javac, java, sources, quiet=False):
         src = d / "src"
         write_tree(src, MC_STUBS)
         vsr_rel = "com/yourname/radaraddon/client/vsr/"
-        write_tree(src, {vsr_rel + "ShipRenderHealPlan.java": sources["ShipRenderHealPlan.java"],
+        common_rel = "com/yourname/radaraddon/vsr/"
+        write_tree(src, {common_rel + "ShipRenderHealPlan.java": sources["ShipRenderHealPlan.java"],
                          vsr_rel + "EmbeddiumSectionProbe.java": sources["EmbeddiumSectionProbe.java"],
-                         vsr_rel + "PlanProbe.java": PLAN_PROBE,
+                         common_rel + "PlanProbe.java": PLAN_PROBE,
                          vsr_rel + "ProbeAbsent.java": PROBE_ABSENT,
                          vsr_rel + "ProbeChanged.java": PROBE_CHANGED})
         base_out = d / "base"
@@ -346,10 +390,23 @@ def java_group(javac, java, sources, quiet=False):
             if quiet:
                 return False
             raise SystemExit("javac failed (order)\n" + out)
+        rdsrc = d / "rdsrc"
+        write_tree(rdsrc, MC_STUBS)
+        write_tree(rdsrc, {"com/yourname/radaraddon/vs2/ShipActiveChunksReader.java": sources["ShipActiveChunksReader.java"],
+                           "com/yourname/radaraddon/vs2/ReflectCache.java": REFLECT_CACHE.read_text(encoding="utf-8"),
+                           "com/yourname/radaraddon/vs2/ReaderProbe.java": READER_PROBE})
+        rd_out = d / "reader"
+        ok, out = run([javac, "--release", "17", "-encoding", "UTF-8", "-d", str(rd_out),
+                       *[str(p) for p in rdsrc.rglob("*.java")]], quiet)
+        if not ok:
+            if quiet:
+                return False
+            raise SystemExit("javac failed (reader)\n" + out)
         sep = os.pathsep
         results = [
+            run([java, "-cp", str(rd_out), "com.yourname.radaraddon.vs2.ReaderProbe"], quiet)[0],
             run([java, "-cp", str(ord_out), "com.yourname.radaraddon.client.embeddium.OrderProbe"], quiet)[0],
-            run([java, "-cp", str(base_out), f"{PKG}.PlanProbe"], quiet)[0],
+            run([java, "-cp", str(base_out), f"{PLAN_PKG}.PlanProbe"], quiet)[0],
             run([java, "-cp", str(base_out), f"{PKG}.ProbeAbsent"], quiet)[0],
             run([java, "-cp", f"{base_out}{sep}{sod_out}", f"{PKG}.ProbePresent"], quiet)[0],
             run([java, "-cp", f"{base_out}{sep}{chg_out}", f"{PKG}.ProbeChanged"], quiet)[0],
@@ -366,9 +423,54 @@ def strip_comments(text):
 def contract_errors(vsr_sources, other_sources):
     """vsr_sources / other_sources: {path: text}. Returns a list of violations."""
     errs = []
-    extras = ("RadarMixinPlugin.java", "mixins.radaraddon.json", "MixinEmbeddiumShipRebuildOrder.java")
+    extras = ("RadarMixinPlugin.java", "mixins.radaraddon.json", "MixinEmbeddiumShipRebuildOrder.java", "VsPhysics.java")
+    for name in SERVER_SIDE:
+        code = strip_comments(vsr_sources.get(name, ""))
+        if not code:
+            errs.append(f"{name}: missing")
+            continue
+        if len(re.findall(r"\b(class|record|interface|enum)\s+\w+", code)) != 1:
+            errs.append(f"{name}: not a single top-level type")
+        if re.search(r"net\.minecraft\.client|radaraddon\.client\.|Dist\.CLIENT|@OnlyIn", code):
+            errs.append(f"{name}: server/common class references client code")
+        if re.search(r"RadarAddonNetwork|SimpleChannel|PacketDistributor|registerMessage|DeferredRegister|SavedData", code):
+            errs.append(f"{name}: mod channel / registry / saved data")
+        if re.search(r"^\s*import\s+(org\.valkyrienskies|me\.jellysquid)", code, re.M):
+            errs.append(f"{name}: hard link to VS/Embeddium (use VsPhysics)")
+        for m in re.finditer(r"catch\s*\(([^)]*)\)\s*\{(.*?)\n\s*\}", code, re.S):
+            if "RadarAddonLog.warn" not in m.group(2):
+                errs.append(f"{name}: catch ({m.group(1).strip()}) without warn")
+    srv = strip_comments(vsr_sources.get("ShipChunkResendServer.java", ""))
+    resend = srv[srv.find("static int[] resend"):]
+    for need, why in (("new ClientboundLevelChunkWithLightPacket(", "vanilla chunk packet"),
+                      ("VsPhysics.playersWatchingShipChunk(", "only VS watchers"),
+                      ("player.serverLevel() != level", "same-level guard"),
+                      ("VsPhysics.activeChunks(ship)", "ship's active chunks"),
+                      ("isEmpty(chunk)", "skip empty chunks"),
+                      ("chunkCap", "per-ship chunk cap")):
+        if need not in resend:
+            errs.append(f"ShipChunkResendServer.resend: missing {why}")
+    tick_s = srv[srv.find("void tickInner"):srv.find("static boolean isEmpty")]
+    if "plan.markKnown(" not in tick_s or "ShipRenderHealPlan.isVerify(" not in tick_s or "VsPhysics.isLiveLevel(level)" not in tick_s:
+        errs.append("ShipChunkResendServer: start baseline / verify skip / FakeLevel guard missing")
+    if "ServerStoppedEvent" not in srv or "PLANS.clear()" not in srv:
+        errs.append("ShipChunkResendServer: static state not cleared on server stop")
+    cmds = strip_comments(vsr_sources.get("ShipChunkResendCommands.java", ""))
+    res_node = cmds[cmds.find('literal("resend")'):cmds.find('literal("probe")')]
+    if "requires(" in res_node:
+        errs.append("radar_vsr resend must be usable without OP")
+    res_fn = cmds[cmds.find("private static int resend"):cmds.find("private static int probe")]
+    if "src.getPlayer()" not in res_fn or "COOLDOWN_TICKS" not in res_fn or ", player," not in res_fn:
+        errs.append("radar_vsr resend: not caller-only / not rate-limited")
+    for lit in ('literal("probe")', 'literal("auto")'):
+        node = cmds[cmds.find(lit):][:120]
+        if "requires(s -> s.hasPermission(2))" not in node:
+            errs.append(f"radar_vsr {lit}: not OP-only")
+    vsp = strip_comments(vsr_sources.get("VsPhysics.java", ""))
+    if "return ShipActiveChunksReader.read(ship);" not in vsp[vsp.find("public static long[] activeChunks"):][:200]:
+        errs.append("VsPhysics.activeChunks must delegate to ShipActiveChunksReader")
     for name, raw in vsr_sources.items():
-        if name in extras:
+        if name in extras or name in SERVER_SIDE:
             continue
         code = strip_comments(raw)
         decls = re.findall(r"\b(class|record|interface|enum)\s+\w+", code)
@@ -401,6 +503,11 @@ def contract_errors(vsr_sources, other_sources):
         errs.append("ShipRenderHealClient: config switch not checked before work")
     if "MAX_SECTIONS_PER_SHIP" not in client:
         errs.append("ShipRenderHealClient: no per-ship section cap")
+    heal = client[client.find("static ShipRenderHealResult heal"):client.find("public static int[] redrawNear")]
+    chunks_fn = heal[heal.find("static long[] shipChunks"):]
+    if "shipChunks(ship)" not in heal or "VsPhysics.activeChunks(ship)" not in chunks_fn \
+            or chunks_fn.find("VsPhysics.activeChunks(ship)") > chunks_fn.find("VsPhysics.localBounds(ship)"):
+        errs.append("ShipRenderHealClient: heal must iterate VS active chunks first (client AABB is frozen at creation)")
     mix = strip_comments(vsr_sources.get("MixinEmbeddiumShipRebuildOrder.java", ""))
     if not re.search(r"priority\s*=\s*(\d+)", mix) or int(re.search(r"priority\s*=\s*(\d+)", mix).group(1)) <= 1000:
         errs.append("rebuild-order mixin must apply after VS (priority > 1000)")
@@ -420,6 +527,11 @@ def contract_errors(vsr_sources, other_sources):
     cmd = strip_comments(vsr_sources.get("ShipRenderHealCommands.java", ""))
     if "RegisterClientCommandsEvent" not in cmd or "requires(" in cmd:
         errs.append("ShipRenderHealCommands: not a no-OP client command")
+    req = cmd[cmd.find("static boolean requestServerResend"):]
+    if 'getChild("radar_vsr") == null' not in req or 'sendCommand("radar_vsr resend "' not in req:
+        errs.append("ship_redraw: server resend must go through the advertised vanilla command")
+    if 'literal("ship_probe")' not in cmd:
+        errs.append("ShipRenderHealCommands: ship_probe missing")
     for name, raw in other_sources.items():
         code = strip_comments(raw)
         if "client.vsr" not in code:
@@ -441,15 +553,27 @@ PLUGIN = JAVA_ROOT / "mixin/RadarMixinPlugin.java"
 MIXIN_JSON = ROOT / "src/main/resources/mixins.radaraddon.json"
 
 
+VS_PHYSICS = JAVA_ROOT / "vs2/VsPhysics.java"
+READER = JAVA_ROOT / "vs2/ShipActiveChunksReader.java"
+REFLECT_CACHE = JAVA_ROOT / "vs2/ReflectCache.java"
+SERVER_SIDE = ("ShipRenderHealPlan.java", "ShipChunkStats.java", "ShipChunkResendServer.java", "ShipChunkResendCommands.java",
+               "ShipActiveChunksReader.java")
+
+
 def load_sources():
     vsr = {p.name: p.read_text(encoding="utf-8") for p in sorted(VSR.glob("*.java"))}
+    for folder in (COMMON, SERVER):
+        for p in sorted(folder.glob("*.java")):
+            vsr[p.name] = p.read_text(encoding="utf-8")
+    vsr["VsPhysics.java"] = VS_PHYSICS.read_text(encoding="utf-8")
+    vsr["ShipActiveChunksReader.java"] = READER.read_text(encoding="utf-8")
     vsr["ShipRebuildOrder.java"] = ORDER.read_text(encoding="utf-8")
     vsr["MixinEmbeddiumShipRebuildOrder.java"] = ORDER_MIXIN.read_text(encoding="utf-8")
     vsr["RadarMixinPlugin.java"] = PLUGIN.read_text(encoding="utf-8")
     vsr["mixins.radaraddon.json"] = MIXIN_JSON.read_text(encoding="utf-8")
     others = {}
     for p in JAVA_ROOT.rglob("*.java"):
-        if p.parent == VSR or p in (ORDER, ORDER_MIXIN, PLUGIN):
+        if p.parent in (VSR, COMMON, SERVER) or p in (ORDER, ORDER_MIXIN, PLUGIN, VS_PHYSICS, READER):
             continue
         text = p.read_text(encoding="utf-8", errors="replace")
         if "client.vsr" in text:
@@ -466,11 +590,17 @@ JAVA_MUTANTS = [
      "if (ships.size() < MAX_TRACKED)"),
     ("step not advanced", "ShipRenderHealPlan.java", "s[1] = step + 1;", ""),
     ("radius squared wrong", "ShipRenderHealPlan.java", "<= radius * radius", "<= radius * radius * 2"),
-    ("y clamp dropped", "ShipRenderHealPlan.java", "Math.max(minSectionY, (int) Math.floor(minY) >> 4)", "(int) Math.floor(minY) >> 4"),
+    ("baseline ships rescheduled", "ShipRenderHealPlan.java", "ships.put(id, new long[]{0L, STEP_TICKS.length});",
+     "ships.put(id, new long[]{0L, 0});"),
     ("verify marks everything", "ShipRenderHealPlan.java", "return !verifyOnly || isMissing(state)", "return true || isMissing(state)"),
     ("empty-mesh not detected", "EmbeddiumSectionProbe.java", "f == 0 ? EMPTY_MESH : OK", "f == 0 ? OK : OK"),
     ("building section called stale", "EmbeddiumSectionProbe.java", "if (getBuildToken.invoke(section) != null) return OK;", ""),
     ("not-ready repair dropped", "EmbeddiumSectionProbe.java", "updateMerged.invoke(tracker, cx, cz);", ""),
+    ("reader stops at 16 chunks", "ShipActiveChunksReader.java", "out[0] = Arrays.copyOf(out[0], n[0] * 2);", "return null;"),
+    ("reader decodes VS keys raw", "ShipActiveChunksReader.java", "ChunkPos.asLong((Integer) args[0], (Integer) args[1])",
+     "((long) (Integer) args[0] << 32) | (Integer) args[1]"),
+    ("reader swallows failure", "ShipActiveChunksReader.java",
+     'RadarAddonLog.warn("[VSR] reading VS active chunks failed (logged once); callers fall back", e);', ""),
     ("pending reported as OK", "EmbeddiumSectionProbe.java", "if (getPendingUpdate.invoke(section) != null) return PENDING;", ""),
     ("backport leaves ships at tail", "ShipRebuildOrder.java", "queue.addAll(ships);\n            queue.addAll(rest);",
      "queue.addAll(rest);\n            queue.addAll(ships);"),
@@ -481,6 +611,26 @@ JAVA_MUTANTS = [
 ]
 
 CONTRACT_MUTANTS = [
+    ("heal back on frozen AABB", "ShipRenderHealClient.java", "long[] active = VsPhysics.activeChunks(ship);", "long[] active = new long[0];"),
+    ("resend to every player", "ShipChunkResendServer.java", ": VsPhysics.playersWatchingShipChunk(level, cx, cz);",
+     ": level.players();"),
+    ("resend across levels", "ShipChunkResendServer.java", "if (player.serverLevel() != level || player.connection == null) continue;",
+     "if (player.connection == null) continue;"),
+    ("resend at server start", "ShipChunkResendServer.java", "if (BASELINED.add(key)) plan.markKnown(IDS, n);\n                else plan.observe(tick, IDS, n);",
+     "plan.observe(tick, IDS, n);"),
+    ("resend via mod channel", "ShipChunkResendServer.java", "player.connection.send(packet);",
+     "RadarAddonNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);"),
+    ("server touches client code", "ShipChunkResendCommands.java", "import com.yourname.radaraddon.vsr.ShipChunkStats;",
+     "import com.yourname.radaraddon.vsr.ShipChunkStats;\nimport net.minecraft.client.Minecraft;"),
+    ("resend OP-gated", "ShipChunkResendCommands.java", '.then(Commands.literal("resend")',
+     '.then(Commands.literal("resend").requires(s -> s.hasPermission(2))'),
+    ("resend without cooldown", "ShipChunkResendCommands.java", "if (last != null && now - last >= 0 && now - last < COOLDOWN_TICKS) {",
+     "if (false) {"),
+    ("probe open to all", "ShipChunkResendCommands.java", '.then(Commands.literal("probe")\n                        .requires(s -> s.hasPermission(2))',
+     '.then(Commands.literal("probe")'),
+    ("redraw asks blindly", "ShipRenderHealCommands.java", 'if (connection == null || connection.getCommands().getRoot().getChild("radar_vsr") == null) return false;',
+     "if (connection == null) return false;"),
+    ("activeChunks not delegated", "VsPhysics.java", "return ShipActiveChunksReader.read(ship);", "return new long[0];"),
     ("backport also on VS 2.4", "RadarMixinPlugin.java", '&& !resourceHasUtf8(vsMixin, "getSquaredDistance")', ""),
     ("backport before VS merge", "MixinEmbeddiumShipRebuildOrder.java", "priority = 2000", "priority = 500"),
     ("backport unregistered", "mixins.radaraddon.json", '"embeddium.MixinEmbeddiumShipRebuildOrder",', ""),

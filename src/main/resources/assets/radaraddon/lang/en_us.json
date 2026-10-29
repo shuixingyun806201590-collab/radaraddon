@@ -48,6 +48,8 @@
   "gui.radaraddon.hmdhud.follow": "Follow master",
   "gui.radaraddon.hmdhud.reset_ok": "§aAirborne HUD layout reset",
   "commands.radaraddon.ship_redraw": "Redrew %s nearby ship(s), %s section(s) marked (radius %s)",
+  "commands.radaraddon.ship_redraw.resend": "Asked the server to resend those ships' chunks (/radar_vsr resend)",
+  "commands.radaraddon.ship_redraw.no_server": "Server has no /radar_vsr: chunks redrawn locally only",
   "block.radaraddon.laser_targeting_pod": "Laser Targeting Pod",
   "block.radaraddon.laser_targeting_pod.tooltip": "Legacy gimbal station (still works)",
   "block.radaraddon.electroopticalpod_2": "Electro-Optical Pod II",

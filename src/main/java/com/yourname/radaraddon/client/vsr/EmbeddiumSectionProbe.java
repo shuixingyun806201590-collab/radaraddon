@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.client.vsr;
 
 import com.yourname.radaraddon.RadarAddonLog;
+import com.yourname.radaraddon.vsr.ShipRenderHealPlan;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 

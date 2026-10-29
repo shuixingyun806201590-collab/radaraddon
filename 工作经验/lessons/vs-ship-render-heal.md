@@ -1,27 +1,26 @@
-# AI 船刷出后一块船坞区块看不见（方块在，F3+A 能恢复）
+# AI 船刷出后一块船坞区块看不见（方块在，F3+A 无效，重进恢复）
 
-- 状态：根因部分已证（源码/字节码 + 官方提交），补丁替身过，实机待验
-- 适用范围：客户端；VS 2.3.0-beta.10..12 + Embeddium 0.3.x（Sodium 0.5 系）；VS ≥2.4.0 已官方修复；核验 2026-10-29
-- 检索词：船隐形、缺区块、F3+A、rebuild 队尾、INITIAL_BUILD、#976、`[VSR] heal ship`
+- 状态：机制源码已证，实机根因待 probe 定位；补丁替身过，实机待验
+- 适用范围：VS 2.3.0-beta.10（core 1.1.0）+ Embeddium 0.3.x；客户端+服务端；核验 2026-10-29
+- 检索词：船隐形、缺区块、F3+A 无效、重进恢复、`ship_probe`、`[VSR] resend`、冻结 AABB、activeChunksSet
 - 来源：[VSR-1](../../docs/ai/tasks/2026-10-29-vsr1-ship-render-heal.md)
 
 ## 事实与根因
-- VS #976（官方）：Sodium 下船段优先级最低。beta.10 的 `MixinRenderSectionManager` 用 `addAll` 把船段接到 Embeddium 重建队列**队尾**（jar 字节码核过）；官方修复（Bunting_chj 2025-10，船段前移/按距离排序）只进 2.4.0+。
-- Embeddium 的 REBUILD 与 INITIAL_BUILD 共用每帧预算，世界段一直有活时队尾船段排不到；F3+A 重建全部段后才轮到。
-- 推测（未实机证）：用户场景的"长期"缺块来自持续世界重建流量（开船、加载地形、海战方块更新）。
-- 坑：对排队中的 INITIAL_BUILD 段调普通 `setSectionDirty` 不会提升（`getPromotionUpdateType` 返回 null），单纯定时标脏无效。
+- F3+A 按 Embeddium ready 集重建全部渲染段；它无效 ⇒ 问题不在渲染段，而在：客户端无数据 (a)、Embeddium 未就绪（缺 LIGHT 标志）、或 VS 活动表不含该块 (c)。
+- (a) 机制（源码）：VS `ChunkManagement` 延后发送船区块，却立刻把观察任务记为已执行；发送落空（玩家不在该维度/holder 空）就永不重发，直到重进。
+- (b) 已证但不对症：vs-core 客户端 delta 后把 `shipAABB` 恢复成旧值，客户端船 AABB 冻结在创建时；Embeddium 画船只看 `activeChunksSet`，不受影响。别再用客户端 `localBounds` 圈船的区块。
+- (c) 静态排除：`activeChunksSet` 随 delta 同步；`isChunkInShipyard` 是纯坐标。
+- 次要：VS #976 船段排在重建队尾（只造成慢，F3+A 能救），官方 2.4.0 修。
 
 ## 修复与无效尝试
-- 有效：`MixinEmbeddiumShipRebuildOrder`（TAIL、priority 2000 晚于 VS）把船段前移；插件在 VS mixin 含 `getSquaredDistance`（2.4+）时跳过。辅以新船 1/3/10 s 标脏 + 20/40 s 核查（缺段走 Embeddium 自身装载、空网格标脏、排队只记 `pending=`）和 `/radar_client ship_redraw`。
-- 无效/不对症：只标脏（见上）；关"方块面剔除"（治某些面透明，不治整块缺）；DH LOD 渐隐（#1300）是距离相关、F3+A 不治的另一问题。
-- 不做：important 阻塞重建（主线程等编译）、全局 allChanged。
+- 有效（待验）：服务端对新船 1/3/10 s 用原版整块包补发给 VS 观察者；`/radar_client ship_redraw` 经原版命令包触发 `/radar_vsr resend`（只发自己、冷却）；客户端按活动区块标脏/补段/补就绪；重建顺序回移。
+- 无效：只标脏；用冻结 AABB 圈区块；关面剔除。
 
 ## 下次如何验证
-1. 边开船边刷 8 艘 AI 船，看是否还缺块。
-2. 缺块时查 `latest.log`：`[VSR] Embeddium section probe ready`、`[VSR] heal ship … pending=/recreatedChunks=`。
-3. `/radar_client ship_redraw` 立即恢复；F3+A 仍可用。
-4. `radaraddon-vsr-client.toml` 设 `rebuildOrder=false` 对照。
-5. 离线：`python tools/ai/test_vs_render_heal.py`。
+1. 刷 AI 船，缺块时 `/radar_client ship_probe`，记结论行；OP 跑 `/radar_vsr probe` 对照。
+2. `/radar_client ship_redraw`，看是否立即恢复、日志 `[VSR] resend ship`。
+3. `/radar_vsr auto off` 对照。
+4. 离线：`python tools/ai/test_vs_render_heal.py`。
 
 ## 定位入口
-`client/vsr/*`、`client/embeddium/ShipRebuildOrder`、`mixin/embeddium/MixinEmbeddiumShipRebuildOrder`、`RadarMixinPlugin`。
+`client/vsr/*`、`server/vsr/*`、`vsr/*`、`vs2/ShipActiveChunksReader`、`VsPhysics.activeChunks/playersWatchingShipChunk`、`mixin/embeddium/MixinEmbeddiumShipRebuildOrder`。

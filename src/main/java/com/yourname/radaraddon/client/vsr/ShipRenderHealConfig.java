@@ -17,11 +17,12 @@ public final class ShipRenderHealConfig {
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         b.push("shipRenderHeal");
-        AUTO_HEAL = b.comment("Re-mark a newly seen VS ship's shipyard sections dirty 1 s / 3 s / 10 s after it appears,"
-                        + " then re-check at 20 s / 40 s. Fixes ship chunks that stay invisible until F3+A.")
+        AUTO_HEAL = b.comment("Re-mark a newly seen VS ship's active shipyard sections dirty 1 s / 3 s / 10 s after it"
+                        + " appears, then re-check at 20 s / 40 s (VSR-1). The server-side chunk resend is separate"
+                        + " (/radar_vsr auto on|off).")
                 .define("autoHeal", true);
-        REPAIR_MISSING = b.comment("With Embeddium: also recreate render sections of ship chunks the renderer"
-                        + " reports ready but never created.")
+        REPAIR_MISSING = b.comment("With Embeddium: also recreate missing render sections of ship chunks and"
+                        + " re-evaluate chunks the renderer never marked ready.")
                 .define("repairMissing", true);
         REBUILD_ORDER = b.comment("With Embeddium and VS 2.3: build ship sections before world sections (backport of"
                         + " VS 2.4.0's rebuild-order fix, VS issue #976). Inactive when the installed VS already has it.")

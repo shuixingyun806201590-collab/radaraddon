@@ -1,17 +1,17 @@
-package com.yourname.radaraddon.client.vsr;
+package com.yourname.radaraddon.vsr;
 
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
 /**
- * VSR-1 schedule for re-marking a newly seen VS ship's shipyard sections dirty. Pure Java (no Minecraft types)
- * so the offline test can drive it. A ship is "new" the first time its id shows up in the client ship list;
- * a ship that leaves the list and returns later is new again (its chunks were resent).
+ * VSR-1 schedule shared by the client heal and the server chunk resend. Pure Java (no Minecraft types) so the
+ * offline test can drive it and both sides can load it. A ship is "new" the first time its id shows up in the
+ * ship list; a ship that leaves the list and returns later is new again (its chunks were resent).
  *
- * <p>Steps after first sight: three unconditional heals (1 s / 3 s / 10 s), then two verify checks
- * (20 s / 40 s) that heal only sections still found stale. After the last step the ship stays known
- * and is never scheduled again.
+ * <p>Steps after first sight: three heals (1 s / 3 s / 10 s), then two verify checks (20 s / 40 s; client only,
+ * the server skips them). After the last step the ship stays known and is never scheduled again.
+ * {@link #markKnown} records ships that already existed (server start) as done.
  */
 public final class ShipRenderHealPlan {
     /** Ticks after first sight; steps below {@link #HEAL_STEPS} always heal, the rest only verify. */
@@ -19,8 +19,10 @@ public final class ShipRenderHealPlan {
     public static final int HEAL_STEPS = 3;
     /** Ships handled per tick; the rest stay due and run on the next tick. */
     public static final int MAX_SHIPS_PER_TICK = 2;
-    /** Sections marked per ship per step (8 ships x 512 = 4096 dirty flags, spread 2 ships/tick). */
-    public static final int MAX_SECTIONS_PER_SHIP = 512;
+    /** Sections scanned per ship per step (empty ones are skipped cheaply; only non-empty ones are marked). */
+    public static final int MAX_SECTIONS_PER_SHIP = 1024;
+    /** Server: chunk packets per ship per step, per player. */
+    public static final int MAX_CHUNKS_PER_SHIP = 64;
     /** Known-ship table bound; beyond it new ids are ignored until some leave. */
     public static final int MAX_TRACKED = 256;
 
@@ -88,6 +90,16 @@ public final class ShipRenderHealPlan {
         return n;
     }
 
+    /** Records ids as already handled (no step will run for them); ids already tracked are left as they are. */
+    public void markKnown(long[] ids, int count) {
+        for (int i = 0; i < count; i++) {
+            long id = ids[i];
+            if (id != 0L && !ships.containsKey(id) && ships.size() < MAX_TRACKED) {
+                ships.put(id, new long[]{0L, STEP_TICKS.length});
+            }
+        }
+    }
+
     public boolean isKnown(long id) {
         return ships.containsKey(id);
     }
@@ -116,24 +128,5 @@ public final class ShipRenderHealPlan {
                                        double maxX, double maxY, double maxZ, double radius) {
         if (!(radius >= 0) || Double.isNaN(minX) || Double.isNaN(maxX)) return false;
         return distSqToBox(px, py, pz, minX, minY, minZ, maxX, maxY, maxZ) <= radius * radius;
-    }
-
-    /**
-     * Section box covering a shipyard block box, clamped to the world's section range
-     * [minSectionY, maxSectionYExclusive). Writes {sx0, sy0, sz0, sx1, sy1, sz1} (inclusive) and returns the
-     * section count, or 0 when the box is empty/invalid. The caller stops at {@link #MAX_SECTIONS_PER_SHIP}.
-     */
-    public static long sectionBox(double minX, double minY, double minZ,
-                                  double maxX, double maxY, double maxZ,
-                                  int minSectionY, int maxSectionYExclusive, int[] out) {
-        if (!Double.isFinite(minX) || !Double.isFinite(minY) || !Double.isFinite(minZ)
-                || !Double.isFinite(maxX) || !Double.isFinite(maxY) || !Double.isFinite(maxZ)) return 0;
-        int sx0 = (int) Math.floor(minX) >> 4, sx1 = (int) Math.floor(maxX) >> 4;
-        int sy0 = Math.max(minSectionY, (int) Math.floor(minY) >> 4);
-        int sy1 = Math.min(maxSectionYExclusive - 1, (int) Math.floor(maxY) >> 4);
-        int sz0 = (int) Math.floor(minZ) >> 4, sz1 = (int) Math.floor(maxZ) >> 4;
-        if (sx1 < sx0 || sy1 < sy0 || sz1 < sz0) return 0;
-        out[0] = sx0; out[1] = sy0; out[2] = sz0; out[3] = sx1; out[4] = sy1; out[5] = sz1;
-        return (long) (sx1 - sx0 + 1) * (sy1 - sy0 + 1) * (sz1 - sz0 + 1);
     }
 }
