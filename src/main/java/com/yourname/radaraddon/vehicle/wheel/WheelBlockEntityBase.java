@@ -84,6 +84,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	protected double visComp, visSteer, visRoll;
 	protected boolean visContact;
 	protected double dispComp, prevComp, dispSteer, prevSteer, spin, prevSpin, spinRate;
+	/** TR-4 服务端：本格沿车头的地速 m/s（上一 tick；履带断带后按它累计行驶距离）。 */
+	protected double lastSpeedAlong;
 
 	protected WheelBlockEntityBase(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -158,8 +160,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			steerCmd = 0.0;
 			caster = -Math.toRadians(held.yawDeg());
 		}
+		lastSpeedAlong = speedAlong;
 		WheelCommand cmd = new WheelCommand(controls.brake(), steerCmd, sequencer.gear(),
-				WheelTuning.driveSpeed(kind, rpm), accel, extensionNow(), caster);
+				WheelTuning.driveSpeed(kind, rpm), accel, extensionNow(), caster, trackFlags());
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
 
@@ -279,6 +282,11 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** TR-3 地形条带沿车头两头至少采多远（m）：默认轮半径；履带格按接地外形（{@link TrackPose#shoeReach}）。 */
 	protected double groundReach() {
 		return kind().radius;
+	}
+
+	/** TR-4 交给物理的损伤标志（{@link WheelCommand#track}）：默认 0；履带格按本格 / 本排损伤（{@link TrackDamage#flags}）。 */
+	protected int trackFlags() {
+		return 0;
 	}
 
 	/** TR-4 地形条带两侧剖面离中线 m：默认 0（只采中线，圆轮原式）；履带格按履带板宽（{@link TrackPose#sideHalf}）。 */

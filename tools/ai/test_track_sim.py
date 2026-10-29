@@ -694,6 +694,16 @@ public class TrackSimProbe {
      if (p.rec != null) dump("gap_" + kind.id, p, "4 m/s 跨 1.5 格宽的深沟", "gap");
     }
    }
+   // TR-4 损伤规则（纯 Java，同游戏 TrackArmor / TrackBlockEntity）：部位、弹种、几发打断、交给物理的标志
+   {
+    String t = kind.id;
+    int[] pr = TrackPose.presets(kind)[0];
+    out("dmgpart_" + t, "midHub", TrackDamage.part(kind, TrackPose.MID, 0, 0, 0.0, TrackPose.HUB_Y) == TrackDamage.ROAD ? 1 : 0);
+    out("dmgpart_" + t, "midTop", TrackDamage.part(kind, TrackPose.MID, 0, 0, 0.0, TrackPose.topY(kind)) == TrackDamage.BELT ? 1 : 0);
+    out("dmgpart_" + t, "midBottom", TrackDamage.part(kind, TrackPose.MID, 0, 0, 7.0, TrackPose.bottomY(kind) - 0.5) == TrackDamage.BELT ? 1 : 0);
+    out("dmgpart_" + t, "idler", TrackDamage.part(kind, TrackPose.FRONT_END, pr[0], pr[1], pr[1], TrackPose.idlerY(kind) + pr[0]) == TrackDamage.END ? 1 : 0);
+    out("dmgpart_" + t, "sprocket", TrackDamage.part(kind, TrackPose.REAR_END, pr[0], pr[1], -pr[1], TrackPose.sprocketY(kind) + pr[0]) == TrackDamage.END ? 1 : 0);
+   }
    // 直驱：256 RPM 目标地速 = 2π × 主动轮半径 / 60 × 256；0 RPM 不驱动
    out("direct_" + kind.id, "v256", WheelTuning.driveSpeed(kind, 256) / (2 * Math.PI * kind.driveRadius / 60 * 256));
    out("direct_" + kind.id, "zeroFree", Double.isNaN(WheelTuning.driveSpeed(kind, 0)) ? 1 : 0);
@@ -724,6 +734,38 @@ public class TrackSimProbe {
    double worst = 0;
    for (WheelKind k : WheelKind.values()) if (!k.isTrack()) worst = Math.max(worst, Math.abs(k.latGrip - 1) + Math.abs(k.driveRadius - k.radius));
    out("others", "unchanged", worst);
+  // TR-4 弹种：类名 + 注册名（小写）里的 AP 标记；高爆 / 机枪 / 防空 / 榴霰不算
+  String[][] rounds = {
+   {"rbasamoyai.createbigcannons.munitions.big_cannon.ap_shot.apshotprojectile createbigcannons:ap_shot", "1"},
+   {"rbasamoyai.createbigcannons.munitions.big_cannon.ap_shell.apshellprojectile createbigcannons:ap_shell", "1"},
+   {"rbasamoyai.createbigcannons.munitions.big_cannon.solid_shot.solidshotprojectile createbigcannons:shot", "1"},
+   {"rbasamoyai.createbigcannons.munitions.autocannon.ap_round.apautocannonprojectile createbigcannons:ap_autocannon", "1"},
+   {"cbcmoreshells.apfsdsshotprojectile cbcms:apfsds_shot", "1"},
+   {"com.yourname.radaraddon.munitions.big_cannon.navalapshotprojectile radaraddon:naval_ap_shot", "1"},
+   {"rbasamoyai.createbigcannons.munitions.big_cannon.he_shell.heshellprojectile createbigcannons:he_shell", "0"},
+   {"rbasamoyai.createbigcannons.munitions.big_cannon.shrapnel.shrapnelshellprojectile createbigcannons:shrapnel_shell", "0"},
+   {"rbasamoyai.createbigcannons.munitions.autocannon.bullet.machinegunprojectile createbigcannons:machine_gun_bullet", "0"},
+   {"rbasamoyai.createbigcannons.munitions.autocannon.flak.flakautocannonprojectile createbigcannons:flak_autocannon", "0"},
+   {"com.yourname.radaraddon.munitions.big_cannon.navalheshellprojectile radaraddon:naval_he_shell", "0"},
+  };
+  int wrong = 0;
+  for (String[] r : rounds) if (TrackDamage.armourPiercing(r[0]) != "1".equals(r[1])) wrong++;
+  out("dmgrules", "roundWrong", wrong);
+  out("dmgrules", "bigHits", Math.ceil(TrackDamage.FULL / TrackDamage.damage(TrackDamage.BIG_AP, false, false)));
+  out("dmgrules", "heatHits", Math.ceil(TrackDamage.FULL / TrackDamage.damage(TrackDamage.HEAT, false, false)));
+  out("dmgrules", "heatSkirtHits", Math.ceil(TrackDamage.FULL / TrackDamage.damage(TrackDamage.HEAT, false, true)));
+  out("dmgrules", "autoHits", Math.ceil(TrackDamage.FULL / TrackDamage.damage(TrackDamage.AUTO_AP, false, false)));
+  out("dmgrules", "autoFastHits", Math.ceil(TrackDamage.FULL / TrackDamage.damage(TrackDamage.AUTO_AP, true, false)));
+  out("dmgrules", "autoSkirtHits", Math.ceil(TrackDamage.FULL / TrackDamage.damage(TrackDamage.AUTO_AP, false, true)));
+  out("dmgrules", "bigSkirtHits", Math.ceil(TrackDamage.FULL / TrackDamage.damage(TrackDamage.BIG_AP, false, true)));
+  boolean flagsOk = TrackDamage.flags(TrackDamage.OK, false, TrackDamage.FULL) == 0
+    && TrackDamage.flags(TrackDamage.BROKEN, false, TrackDamage.FULL) == WheelCommand.TRACK_NO_DRIVE
+    && TrackDamage.flags(TrackDamage.OFF, false, TrackDamage.FULL) == (WheelCommand.TRACK_NO_DRIVE | WheelCommand.TRACK_BARE)
+    && TrackDamage.flags(TrackDamage.OK, true, TrackDamage.FULL) == WheelCommand.TRACK_NO_DRIVE
+    && TrackDamage.flags(TrackDamage.OK, false, 0.0) == WheelCommand.TRACK_LOST;
+  WheelCommand nd = new WheelCommand(1.0, 0, 1, 3.0, 2.0, 0.0, Double.NaN, WheelCommand.TRACK_NO_DRIVE);
+  WheelCommand lost = new WheelCommand(0, 0, 1, 3.0, 2.0, 0.0, Double.NaN, WheelCommand.TRACK_LOST);
+  out("dmgrules", "flags", flagsOk && !nd.driving() && nd.brake() == 0 && lost.stowed() ? 1 : 0);
   }
   // Create 方向一致性：4 个车头 × 左右两侧，接地按目标地速前进时 ① 画面主动轮绕世界的角速度 = 传动杆角速度；
   // ② 下段履带板相对车身向后（速度 = −地速）、上段向前；③ 同转速两侧目标地速相同
@@ -801,6 +843,11 @@ GATES = [
     ("edgeOld_", "pen", ">=", 0.3, "TR-4 场景有效（改前只采中线）：外半边穿进方块 ≥ 0.3 m"),
     ("side_", "pen", "<=", 0.05, "TR-4 15° 横坡：履带不穿进坡面（≤ 5 cm）"),
     ("side_", "creep", "<=", 0.05, "TR-4 15° 横坡刹车静置 3 s 不溜（≤ 5 cm）"),
+    ("dmgpart_", "midHub", ">=", 1, "TR-4 命中部位：中间格轮心处 = 负重轮"),
+    ("dmgpart_", "midTop", ">=", 1, "TR-4 命中部位：中间格上段 = 履带板"),
+    ("dmgpart_", "midBottom", ">=", 1, "TR-4 命中部位：下段履带（负重轮圈外）= 履带板"),
+    ("dmgpart_", "idler", ">=", 1, "TR-4 命中部位：车头格诱导轮圆心 = 端轮（诱导轮）"),
+    ("dmgpart_", "sprocket", ">=", 1, "TR-4 命中部位：车尾格主动轮圆心 = 端轮（主动轮）"),
     ("thrown_", "rightTurn", ">=", 1, "TR-4 右侧履带甩掉：两侧同转速前进 → 往右偏（右侧没有驱动）"),
     ("thrown_", "turned", ">=", 0.3, "TR-4 右侧履带甩掉：6 s 偏转 ≥ 0.3 rad"),
     ("thrown_", "pivotDrift", ">=", 1.0, "TR-4 右侧履带甩掉：左进右退转不了原地，绕右侧打转（中心漂移 ≥ 1 m）"),
@@ -888,6 +935,15 @@ GATES = [
     ("pose_", "sprocketPitch", "<=", 1e-12, "主动轮节圆半径 = driveRadius（齿数 × 节距 / 2π）"),
     ("pose_", "droop", "<=", 1e-12, "离地：下垂 = 静载压缩"),
     ("others", "unchanged", "<=", 0.0, "其他种类 latGrip = 1、driveRadius = radius（原式不变）"),
+    ("dmgrules", "roundWrong", "<=", 0, "TR-4 弹种：穿甲（实心 / 被帽 / 脱壳 / 机炮穿甲 / 本模组舰炮穿甲）算，高爆 / 榴霰 / 机枪 / 防空不算"),
+    ("dmgrules", "bigHits", "<=", 1, "TR-4 大炮穿甲一发打断"),
+    ("dmgrules", "heatHits", "<=", 1, "TR-4 破甲射流一发打断"),
+    ("dmgrules", "heatSkirtHits", ">=", 2, "TR-4 侧裙挡破甲射流：一发打不断"),
+    ("dmgrules", "autoHits", "range", (3, 5), "TR-4 机炮穿甲 3–5 发打断"),
+    ("dmgrules", "autoFastHits", "range", (3, 5), "TR-4 机炮脱壳穿甲 3–5 发打断"),
+    ("dmgrules", "autoSkirtHits", ">=", 6, "TR-4 侧裙挡机炮弹：要 6 发以上"),
+    ("dmgrules", "bigSkirtHits", "<=", 1, "TR-4 侧裙不挡大炮穿甲"),
+    ("dmgrules", "flags", ">=", 1, "TR-4 交给物理的标志：断 / 甩掉 / 主动轮坏 = 不驱动不刹，甩掉 = 光负重轮，负重轮没了 = 本格不接地"),
     ("create", "visualVsShaft", "<=", 1e-9, "4 朝向 × 左右 × 轻重：画面主动轮角速度 = Create 传动杆角速度"),
     ("create", "beltDirection", "<=", 1e-12, "前进时下段履带板相对车身向后、上段向前，速度 = 地速"),
     ("create", "sameShaftSides", "<=", 1e-12, "同转速时左右两侧目标地速相同（直行）"),

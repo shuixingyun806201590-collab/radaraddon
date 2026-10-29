@@ -81,6 +81,19 @@ public final class TrackDamage {
 		return f;
 	}
 
+	/**
+	 * 穿甲弹（{@code key} = 弹丸类名 + 注册名，小写）：类名 / 注册名带 AP 标记（ap_ 实心 / 被帽 / 脱壳 / 半穿甲 / 穿甲榴弹的撞击那一下）或实心弹；
+	 * 高爆 / 榴霰 / 霰弹 / 流体 / 烟幕 / 照明 / 机枪 / 防空 / 迫击炮 / 子母 / 燃烧弹不算。
+	 */
+	public static boolean armourPiercing(String k) {
+		boolean ap = k.contains("ap_") || k.contains("apshot") || k.contains("apshell") || k.contains("apbc") || k.contains("apds")
+				|| k.contains("apfsds") || k.contains("aphe") || k.contains("sap_") || k.contains("sabot") || k.contains("solid")
+				|| k.contains("armorpiercing") || k.contains("armor_piercing") || k.contains("apautocannon") || k.contains("navalap")
+				|| k.endsWith(":shot");
+		if (!ap) return false;
+		return !(k.contains("machine_gun") || k.contains("machinegun") || k.contains("bullet") || k.contains("flak"));
+	}
+
 	/** 光负重轮接地外形（履带甩掉以后）：负重轮圆本身（比履带外表面小一个板厚）；没有负重轮的端格 = 端轮圆。null = 照原式圆轮。 */
 	public static double[] bareShoe(WheelKind kind, int type, int dy, int dz) {
 		if (type == TrackPose.SINGLE) return null;

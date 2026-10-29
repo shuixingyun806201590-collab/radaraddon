@@ -78,6 +78,13 @@ public class MixinPartialBlockDamageManager {
         absorb(pos, added, state, level, cir);
     }
 
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean radar$isTrack(BlockState state) {
+        net.minecraft.resources.ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return id != null && "radaraddon".equals(id.getNamespace())
+                && ("track_light".equals(id.getPath()) || "track_heavy".equals(id.getPath()));
+    }
+
     private static void absorb(
             BlockPos pos,
             float added,
@@ -95,6 +102,11 @@ public class MixinPartialBlockDamageManager {
                 return;
             }
         } catch (Throwable ignored) {}
+        // TR-4 兜底：履带格不攒 CBC 裂纹（穿甲在弹丸命中处已按履带耐久算，爆炸不伤履带）；按注册名判，不硬引本模组实现
+        if (state != null && radar$isTrack(state)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (state == null || !state.is(RadarAddonMod.AMMO_MAGAZINE.get())) return;
         com.yourname.radaraddon.magazine.MagazineBreakCause.markAp(pos);
     }

@@ -379,8 +379,10 @@ def wiring():
     keys = (SRC / "client/TrackHydroKeys.java").read_text(encoding="utf-8")
     scr = (SRC / "client/screen/TrackConfigScreen.java").read_text(encoding="utf-8")
     mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
-    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "1"' in net and net.count("registerMessage(") == 2
-          and "TrackNetwork.register();" in mod, "液气 / 界面走独立通道 radaraddon:track 协议 1（2 个 C2S 包），主通道不动")
+    # TR-4 加修理包（编号 2）按规矩升到协议 2（原 TR-3 写的是协议 1 / 2 个包，见 TR-4 卡修改申请）
+    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "2"' in net and net.count("registerMessage(") == 3
+          and "TrackRepairPacket::handle" in net and "TrackNetwork.register();" in mod,
+          "液气 / 界面 / 修履带走独立通道 radaraddon:track 协议 2（3 个 C2S 包），主通道不动")
     check('putDouble("TrackHydroTarget"' in be and 'putDouble("TrackHydroNow"' in be and 'putByteArray("TrackHydroCh"' in be
           and "protected double extensionNow()" in be and "protected double extensionNow()" in base,
           "液气升高：新 NBT 键 TrackHydro*，交给物理当支柱伸出量（起落架默认仍是加长）")
