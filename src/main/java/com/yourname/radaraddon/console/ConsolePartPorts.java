@@ -52,8 +52,12 @@ public final class ConsolePartPorts {
             }
             case "digits": case "terminal":
                 return new float[]{-1e9f, 1e9f};
-            case "crt_ppi": case "crt_a": case "crt_b":
+            case "crt_ppi": case "crt_a": case "crt_b": case "crt_e":
                 return "az_mark".equals(portId) ? new float[]{0f, 360f} : new float[]{0f, 1f};
+            case "selector":
+                return new float[]{0f, Math.max(1, part.state.getByte("Count") - 1)};
+            case "joystick":
+                return new float[]{-1f, 1f};
             default:
                 return new float[]{0f, 1f};
         }

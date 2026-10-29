@@ -129,12 +129,50 @@ public final class ConsoleMesh {
             e1x = cx - ax; e1y = cy - ay; e1z = cz - az; e2x = dx - ax; e2y = dy - ay; e2z = dz - az;
             nx = e1y * e2z - e1z * e2y; ny = e1z * e2x - e1x * e2z; nz = e1x * e2y - e1y * e2x;
         }
+        if (sp.material) {
+            float[] uv = worldUv(nx, ny, nz, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
+            au = uv[0]; av = uv[1]; bu = uv[2]; bv = uv[3]; cu = uv[4]; cv = uv[5]; du = uv[6]; dv = uv[7];
+        }
         int s = sp.ordinal(), c = glow ? argb : shade(argb);
         v(s, ax, ay, az, au, av, nx, ny, nz, c, glow);
         v(s, bx, by, bz, bu, bv, nx, ny, nz, c, glow);
         v(s, cx, cy, cz, cu, cv, nx, ny, nz, c, glow);
         v(s, dx, dy, dz, du, dv, nx, ny, nz, c, glow);
         quads++;
+    }
+
+    /** 材质 texel 密度：每单位（部件 = 1 格）8 texel */
+    public static final float TEXELS_PER_UNIT = 8f;
+
+    /**
+     * 材质 UV：按局部法线主轴把四点投到面上（Z 面 = x,−y；X 面 = y,−z；Y 面 = x,−z），乘恒定密度；
+     * 起点按位置错开（取模 8）免得每块都从同一角取样；超出 16 texel 的面整体等比缩进贴图（不拉伸）。
+     */
+    static float[] worldUv(float nx, float ny, float nz, float... p) {
+        float ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+        float[] u = new float[4], v = new float[4];
+        for (int i = 0; i < 4; i++) {
+            float x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+            if (az >= ax && az >= ay) { u[i] = x; v[i] = -y; }
+            else if (ax >= ay) { u[i] = y; v[i] = -z; }
+            else { u[i] = x; v[i] = -z; }
+            u[i] *= TEXELS_PER_UNIT;
+            v[i] *= TEXELS_PER_UNIT;
+        }
+        float[] out = new float[8];
+        fit(u, out, 0);
+        fit(v, out, 1);
+        return out;
+    }
+
+    private static void fit(float[] c, float[] out, int k) {
+        float lo = Math.min(Math.min(c[0], c[1]), Math.min(c[2], c[3]));
+        float hi = Math.max(Math.max(c[0], c[1]), Math.max(c[2], c[3]));
+        float ext = hi - lo;
+        float scale = ext > 16f ? 16f / ext : 1f;
+        float start = (float) Math.floorMod((int) Math.floor(lo), 8);
+        if (start + ext * scale > 16f) start = Math.max(0f, 16f - ext * scale);
+        for (int i = 0; i < 4; i++) out[i * 2 + k] = start + (c[i] - lo) * scale;
     }
 
     // ------------------------------------------------------------------ 图元

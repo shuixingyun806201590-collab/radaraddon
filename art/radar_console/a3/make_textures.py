@@ -168,16 +168,58 @@ def digits_window():
 
 
 def label_plate():
+    """2:1 铝牌画在上半 16×8（网格按 uv(0,0,16,8) 贴，不拉伸）；下半复制作侧边取样"""
     im = Image.new("RGBA", (16, 16), ALU[2])
-    for y in range(16):
+    for y in range(8):
         for x in range(16):
             if noise(x, 0, 12) > 0.8:
                 im.putpixel((x, y), ALU[1])
     for i in range(16):
-        im.putpixel((i, 0), ALU[3]); im.putpixel((0, i), ALU[3]); im.putpixel((i, 15), ALU[0]); im.putpixel((15, i), ALU[0])
+        im.putpixel((i, 0), ALU[3]); im.putpixel((i, 7), ALU[0])
+    for i in range(8):
+        im.putpixel((0, i), ALU[3]); im.putpixel((15, i), ALU[0])
     for x in (1, 14):
-        for y in (1, 14):
-            im.putpixel((x, y), HOUSING[0])
+        im.putpixel((x, 1), HOUSING[0]); im.putpixel((x, 6), HOUSING[0])
+    for y in range(8, 16):
+        for x in range(16):
+            im.putpixel((x, y), im.getpixel((x, y - 8)))
+    return im
+
+
+def guard():
+    """罩盖：黄黑 45° 斜纹，每道 3 texel；左上 1 texel 亮边"""
+    yel, blk = hx("E0B020"), hx("1A1A18")
+    im = Image.new("RGBA", (16, 16))
+    for y in range(16):
+        for x in range(16):
+            im.putpixel((x, y), yel if ((x + y) // 3) % 2 == 0 else blk)
+    for i in range(16):
+        im.putpixel((i, 0), hx("F4D460")); im.putpixel((i, 15), hx("6A5410"))
+    return im
+
+
+def lens():
+    """磨砂灯罩（灰度，乘灯色）：亮心、暗边、左上高光"""
+    im = Image.new("RGBA", (16, 16), (200, 200, 200, 255))
+    for y in range(16):
+        for x in range(16):
+            e = min(x, y, 15 - x, 15 - y)
+            v = 150 if e == 0 else 185 if e == 1 else 225 + int(noise(x, y, 21) * 20)
+            im.putpixel((x, y), (v, v, v, 255))
+    for x, y in ((3, 3), (4, 3), (3, 4)):
+        im.putpixel((x, y), (255, 255, 255, 255))
+    return im
+
+
+def annunciator():
+    """字牌玻璃 2:1（上半 16×8），灰度乘颜色；横向磨砂纹；下半同上"""
+    im = Image.new("RGBA", (16, 16))
+    for y in range(16):
+        yy = y % 8
+        for x in range(16):
+            e = min(x, yy, 15 - x, 7 - yy)
+            v = 140 if e == 0 else 230 + int(noise(x, yy, 31) * 22) - (8 if yy % 3 == 0 else 0)
+            im.putpixel((x, y), (v, v, v, 255))
     return im
 
 
@@ -266,6 +308,9 @@ def main():
         "part_terminal": terminal(),
         "part_socket": socket(),
         "part_housing": housing(),
+        "part_guard": guard(),
+        "part_lens": lens(),
+        "part_annunciator": annunciator(),
     }
     for c in ("red", "green", "amber"):
         sprites[f"part_lamp_{c}_off"] = lamp(c, False)

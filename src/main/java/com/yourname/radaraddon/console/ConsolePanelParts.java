@@ -73,7 +73,7 @@ public final class ConsolePanelParts {
         if (!canPlace(type, cx, cy, w, h)) return null;
         CompoundTag state = new CompoundTag();
         type.initState(state);
-        if ("label".equals(type.id)) state.putString("Text", ConsolePartType.clampText(label));
+        if ("label".equals(type.id) || "annunciator".equals(type.id)) state.putString("Text", ConsolePartType.clampText(label));
         ConsolePart part = new ConsolePart(ConsoleHit.cell(cx, cy), type, w, h, state, label);
         parts.add(part);
         return part;

@@ -150,7 +150,7 @@ public class A3Checks {
      double cx=uy*vz-uz*vy,cy=uz*vx-ux*vz,cz=ux*vy-uy*vx;side+=Math.sqrt(cx*cx+cy*cy+cz*cz);}
     if(i%4==0){req(!(q[8]<-0.99&&Math.abs(q[3])<1e-6&&!t.id.equals("toggle2")&&!t.id.equals("toggle3")),tag+": no bottom face glued to the panel (culled)");}}
    req(x0>=-0.051f&&y0>=-0.051f&&x1<=sz[0]+0.051f&&y1<=sz[1]+0.051f,tag+": inside footprint ["+x0+","+y0+"]-["+x1+","+y1+"]");
-   req(z0>=-1e-4f&&z1<=1.3f,tag+": height 0.."+z1);
+   req(z0>=-1e-4f&&z1<=(t.id.equals("joystick")?2.0f:1.3f),tag+": height 0.."+z1);
    req(z1-z0>=0.1f*ConsoleMesh.PX&&(x1-x0)*(y1-y0)*(z1-z0)>1e-4,tag+": non-zero volume / thickness "+(z1-z0));
    req(side>1e-4,tag+": has side faces (3D, not a decal)");
   }
@@ -182,6 +182,37 @@ public class A3Checks {
   {CompoundTag s=st(ConsolePartTypes.DIGITS);s.putFloat("Val",88f);int g=0;for(float[] q:mesh(ConsolePartTypes.DIGITS,2,1,s,2,true).v)if(q[10]>0)g++;req(g==2*7*4,"digits 88 = 14 lit segments: "+g/4);
    int g0=0;for(float[] q:mesh(ConsolePartTypes.DIGITS,2,1,s,2,false).v)if(q[10]>0)g0++;req(g0==0,"unpowered digits dark");}
   {CompoundTag s=st(ConsolePartTypes.LAMP);Cap a=mesh(ConsolePartTypes.LAMP,1,1,s,2,true),b=mesh(ConsolePartTypes.LAMP,1,1,s,2,false);int ca=a.argb(a.v.get(0)),cb=b.argb(b.v.get(0));req(((cb>>16)&255)<((ca>>16)&255),"unpowered parts dimmed");}
+  // ================= C2: A4 parts are geometry-animated too
+  {Cap shut=mesh(ConsolePartTypes.GUARDED_BUTTON,1,1,st(ConsolePartTypes.GUARDED_BUTTON),2,true);CompoundTag o=st(ConsolePartTypes.GUARDED_BUTTON);o.putBoolean("Cover",true);Cap open=mesh(ConsolePartTypes.GUARDED_BUTTON,1,1,o,2,true);
+   float zs=0,zo=0;for(float[] q:shut.v)if((int)q[0]==ConsolePartSprite.GUARD.ordinal())zs=Math.max(zs,q[3]);for(float[] q:open.v)if((int)q[0]==ConsolePartSprite.GUARD.ordinal())zo=Math.max(zo,q[3]);
+   req(zs<0.7f*PX*4&&zo>zs+2*PX,"guard cover flips up when open: "+zs+" -> "+zo);
+   req(near(ConsolePartMesh.guardAngle(true),-110,1e-6)&&ConsolePartMesh.guardAngle(false)==0f,"guard angle");}
+  for(int nPos=2;nPos<=8;nPos++)for(int p=0;p<nPos;p++){CompoundTag s=st(ConsolePartTypes.SELECTOR);s.putByte("Count",(byte)nPos);s.putByte("Pos",(byte)p);
+   Cap c=mesh(ConsolePartTypes.SELECTOR,1,1,s,1,true);double a=angleOf(c,0.5f,0.58f,q->c.argb(q)==0xFFF6F1E2&&q[3]>1.3f*PX);
+   req(angDiff(a,90+(nPos-1)*15-30*p)<4,"selector "+p+"/"+nPos+" handle at "+(90+(nPos-1)*15-30*p)+" got "+a);}
+  for(int p=0;p<2;p++){CompoundTag s=st(ConsolePartTypes.KEY_SWITCH);s.putByte("Pos",(byte)p);Cap c=mesh(ConsolePartTypes.KEY_SWITCH,1,1,s,2,true);
+   float minX=9,maxX=-9,minY=9,maxY=-9;for(float[] q:c.v)if(c.argb(q)==0xFFC9A227&&q[3]>1.0f*PX){minX=Math.min(minX,q[1]);maxX=Math.max(maxX,q[1]);minY=Math.min(minY,q[2]);maxY=Math.max(maxY,q[2]);}
+   req(p==0?(maxY-minY)>(maxX-minX):(maxX-minX)>(maxY-minY),"key bow vertical at 0, horizontal at 1");}
+  for(float[] xy:new float[][]{{1,0},{-1,0},{0,1},{0,-1}}){CompoundTag s=st(ConsolePartTypes.JOYSTICK);s.putFloat("X",xy[0]);s.putFloat("Y",xy[1]);Cap c=mesh(ConsolePartTypes.JOYSTICK,2,2,s,2,true);
+   double gx=0,gy=0;int k=0;float top=0;for(float[] q:c.v)top=Math.max(top,q[3]);for(float[] q:c.v)if(q[3]>top-0.3f*PX){gx+=q[1];gy+=q[2];k++;}gx/=k;gy/=k;
+   req(Math.signum(gx-1.0)==Math.signum(xy[0])||Math.abs(xy[0])<1e-6,"stick leans with X "+xy[0]+": "+gx);req(Math.signum(gy-1.06)==Math.signum(xy[1])||Math.abs(xy[1])<1e-6,"stick leans with Y "+xy[1]+": "+gy);}
+  {float y0=ConsolePartMesh.sliderY(0f,2),y1=ConsolePartMesh.sliderY(1f,2);req(y1>y0+1f&&y0>0.3f&&y1<2f,"slider travel");
+   for(float v:new float[]{0f,0.5f,1f}){CompoundTag s=st(ConsolePartTypes.SLIDER);s.putFloat("Val",v);Cap c=mesh(ConsolePartTypes.SLIDER,1,2,s,2,true);double ky=0;int k=0;float top=0;for(float[] q:c.v)top=Math.max(top,q[3]);
+    for(float[] q:c.v)if(q[3]>top-0.06f*PX){ky+=q[2];k++;}req(near(ky/k,ConsolePartMesh.sliderY(v,2),0.05),"slider knob at "+v);}}
+  for(int bits=0;bits<16;bits++){CompoundTag s=st(ConsolePartTypes.LAMP_ROW);s.putByte("Bits",(byte)bits);Cap c=mesh(ConsolePartTypes.LAMP_ROW,2,1,s,2,true);int g=0;for(int i=0;i<c.v.size();i+=4)if(c.v.get(i)[10]>0)g++;
+   req(g==Integer.bitCount(bits)*(8+3),"lamp row bits "+bits+" -> "+Integer.bitCount(bits)+" lit lenses ("+g+" glowing quads)");}
+  for(String id:new String[]{"lit_button","annunciator"}){ConsolePartType t=ConsolePartTypes.byId(id);for(int on=0;on<2;on++){CompoundTag s=st(t);s.putBoolean("On",on==1);Cap c=mesh(t,t.w,t.h,s,2,true);
+   boolean glow=false;for(float[] q:c.v)if(q[10]>0)glow=true;req(glow==(on==1),id+" glows iff on");}}
+  // ================= C3: no stretching — material sprites keep a constant texel density on every face
+  {int checked=0;for(ConsolePartType t:ConsolePartTypes.all())for(int[] szz:t.sizes){Cap c=mesh(t,szz[0],szz[1],st(t),2,true);
+   for(int i=0;i+3<c.v.size();i+=4){float[] q=c.v.get(i);if(!ConsolePartSprite.byIndex((int)q[0]).material)continue;
+    float[] a0=c.v.get(i),b0=c.v.get(i+1),c0=c.v.get(i+2);
+    for(float[][] e:new float[][][]{{a0,b0},{b0,c0}}){double geo=Math.sqrt(Math.pow(e[1][1]-e[0][1],2)+Math.pow(e[1][2]-e[0][2],2)+Math.pow(e[1][3]-e[0][3],2));
+     double tex=Math.hypot(e[1][4]-e[0][4],e[1][5]-e[0][5]);if(geo<1e-4)continue;
+     double dens=tex/geo;req(dens<=ConsoleMesh.TEXELS_PER_UNIT*1.001,t.id+": material density above 8 texel/unit ("+dens+")");
+     boolean xEdge=Math.abs(e[1][2]-e[0][2])<1e-6&&Math.abs(e[1][3]-e[0][3])<1e-6; // edge along local x on a flat-in-z face
+     if(xEdge&&geo*ConsoleMesh.TEXELS_PER_UNIT<=16-1e-3){req(Math.abs(dens-ConsoleMesh.TEXELS_PER_UNIT)<0.05,t.id+": x edge "+geo+" mapped at "+dens+" texel/unit (stretch)");checked++;}}}}
+   req(checked>150,"density checked on "+checked+" material edges");}
   // ================= D: sockets on port slots; CRT depth
   for(ConsolePartType t:ConsolePartTypes.all()){int[] sz=t.sizes[0];if(t.ports.isEmpty())continue;Cap c=mesh(t,sz[0],sz[1],st(t),2,true);
    ConsolePart part=new ConsolePart(0,t,sz[0],sz[1],st(t),null);
@@ -298,7 +329,7 @@ def dump_helpers():
   d.m=new double[]{f.rx*c,f.ux*cu,f.nx*c,ox,f.ry*c,f.uy*cu,f.ny*c,oy,f.rz*c,f.uz*cu,f.nz*c,oz};
   ConsolePartMesh.build(part,detail,true,new ConsoleMesh(d));screen(d,part.type,part.w,part.h);d.m=null;}
  /** preview only: where ConsoleCrtRenderer pastes the amber picture (sprite 1000+kind) */
- static void screen(Dump d,ConsolePartType t,int w,int h){if(!t.isCrt())return;int k=t.id.equals("crt_ppi")?1000:t.id.equals("crt_a")?1001:1002;
+ static void screen(Dump d,ConsolePartType t,int w,int h){if(!t.isCrt())return;int k=t.id.equals("crt_ppi")?1000:t.id.equals("crt_a")?1001:t.id.equals("crt_e")?1003:1002;
   float i=ConsolePartMesh.SCREEN_INSET,z=ConsolePartMesh.CRT_SCREEN_Z;
   d.vertex(k,i,i,z,0,16,0,0,1,-1,true);d.vertex(k,w-i,i,z,16,16,0,0,1,-1,true);d.vertex(k,w-i,h-i,z,16,0,0,0,1,-1,true);d.vertex(k,i,h-i,z,0,0,0,0,1,-1,true);}
  static void blocks(List<Panel> ps,int[][] frames,boolean core){for(Panel p:ps)W.printf(java.util.Locale.ROOT,"block %s %s %d %d %d %s %s%n",scene,p.f.kind,p.bx,p.by,p.bz,p.f.facing,p.f.orientation);
@@ -323,10 +354,14 @@ def dump_helpers():
   // close-ups: each part type, states
   String[][] shots={{"knob","Val","0"},{"knob","Val","0.5"},{"knob","Val","1"},{"toggle2","Pos","0"},{"toggle2","Pos","1"},{"toggle3","Pos","-1"},{"toggle3","Pos","0"},{"toggle3","Pos","1"},
    {"button","Down","0"},{"button","Down","1"},{"lamp","On","0"},{"lamp","On","1"},{"wheel","Ang","0"},{"wheel","Ang","60"},{"meter","Val","0.1"},{"meter","Val","0.9"},
-   {"digits","Val","88.8"},{"terminal","Type","3"},{"label","Text","RANGE"},{"crt_ppi","Bright","1"},{"crt_a","Bright","1"},{"crt_b","Bright","1"}};
+   {"digits","Val","88.8"},{"terminal","Type","3"},{"label","Text","RANGE"},{"crt_ppi","Bright","1"},{"crt_a","Bright","1"},{"crt_b","Bright","1"},
+   {"guarded_button","Cover","0"},{"guarded_button","Cover","1"},{"lit_button","On","0"},{"lit_button","On","1"},{"selector","Pos","0"},{"selector","Pos","2"},
+   {"key_switch","Pos","0"},{"key_switch","Pos","1"},{"annunciator","On","0"},{"annunciator","On","1"},{"buzzer","On","1"},{"joystick","X","0.8"},
+   {"slider","Val","0.7"},{"lamp_row","Bits","11"},{"crt_e","Bright","1"}};
   for(String[] s:shots){ConsolePartType t=ConsolePartTypes.byId(s[0]);begin("part_"+s[0]+"_"+s[1]+"_"+s[2]);CompoundTag st=st(t);
-   if(s[1].equals("Val"))st.putFloat("Val",Float.parseFloat(s[2]));else if(s[1].equals("Ang"))st.putFloat("Ang",Float.parseFloat(s[2]));else if(s[1].equals("Text"))st.putString("Text",s[2]);
-   else if(s[1].equals("Pos")||s[1].equals("Type"))st.putByte(s[1],(byte)Integer.parseInt(s[2]));else if(s[1].equals("Down")||s[1].equals("On"))st.putBoolean(s[1],s[2].equals("1"));
+   if(s[1].equals("Val")||s[1].equals("Ang")||s[1].equals("X")||s[1].equals("Y"))st.putFloat(s[1],Float.parseFloat(s[2]));else if(s[1].equals("Text"))st.putString("Text",s[2]);
+   else if(s[1].equals("Pos")||s[1].equals("Type")||s[1].equals("Bits"))st.putByte(s[1],(byte)Integer.parseInt(s[2]));else if(s[1].equals("Down")||s[1].equals("On")||s[1].equals("Cover"))st.putBoolean(s[1],s[2].equals("1"));
+   if(t.id.equals("annunciator"))st.putString("Text","LOCK ON");if(t.id.equals("joystick"))st.putFloat("Y",0.5f);if(t.id.equals("selector"))st.putByte("Count",(byte)5);
    if(t.id.equals("digits"))st.putByte("Fmt",(byte)1);int w=t.id.equals("crt_ppi")?3:t.w,h=t.id.equals("crt_ppi")?3:t.h;
    W.printf("size %s %d %d%n",scene,w,h);ConsolePartMesh.build(t,w,h,st,2,true,new ConsoleMesh(d));screen(d,t,w,h);}
   for(ConsolePartType t:ConsolePartTypes.all())for(int[] sz:t.sizes){begin("item_"+t.id+"_"+sz[0]);W.printf("size %s %d %d%n",scene,sz[0],sz[1]);
@@ -348,6 +383,7 @@ MUTATIONS = {
     "slab depth zero": ("console/ConsoleCablePath.java", "{ax * f[9] + ay * f[10] + az * f[11], dx * f[9] + dy * f[10] + dz * f[11], 1e-3, FRONT_DEPTH}", "{ax * f[9] + ay * f[10] + az * f[11], dx * f[9] + dy * f[10] + dz * f[11], 1e-3, 1e-3}"),
     "wheel no rotation": ("client/console/ConsolePartMesh.java", "        return -ang;", "        return 0f;"),
     "routes tunnel through frames": ("console/ConsoleCablePath.java", "double score = blocked(pts, fronts) * 1000.0 + buried(pts, solids);", "double score = blocked(pts, fronts) * 1000.0;"),
+    "material UV stretched again": ("client/console/ConsoleMesh.java", "        if (sp.material) {", "        if (false) {"),
     "fat cable tubes": ("client/console/ConsoleCableMesh.java", "        int sides = near ? 4 : 1;", "        int sides = 4;"),
 }
 
@@ -376,8 +412,8 @@ def assets_checks():
             bad.append(f"{p.name}: parent {d.get('parent')} (want builtin/entity, not item/generated)")
         if "gui" not in d.get("display", {}):
             bad.append(f"{p.name}: no gui display transform")
-    if n != 14:
-        bad.append(f"{n} part item models (want 14)")
+    if n != 24:
+        bad.append(f"{n} part item models (want 24 = 14 + A4 10)")
     item = (fx.JAVA / fx.PKG / "console/ConsolePartItem.java").read_text(encoding="utf-8")
     if "initializeClient" not in item or "ConsolePartItemExtension" not in item:
         bad.append("ConsolePartItem not wired to the BEWLR")
@@ -386,7 +422,7 @@ def assets_checks():
         bad.append("item renderer does not reuse ConsolePartMesh")
     sprites = (fx.JAVA / fx.PKG / "client/console/ConsolePartSprite.java").read_text(encoding="utf-8")
     import re
-    for path in re.findall(r'\("(part_[a-z_]+)"\)', sprites):
+    for path in re.findall(r'\("(part_[a-z_]+)"', sprites):
         if not (ASSETS / "textures/block/console" / (path + ".png")).is_file():
             bad.append(f"missing texture {path}.png")
         n += 1

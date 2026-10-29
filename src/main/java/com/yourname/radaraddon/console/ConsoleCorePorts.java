@@ -21,7 +21,7 @@ public final class ConsoleCorePorts {
     public static final int FACE_IN = 0, FACE_OUT = 1, FACE_VIDEO = 2, FACE_EXT = 3;
 
     /** 视频句柄的 kind 值（V 端口 OUT 常量；CRT 状态 {@code Video}）。 */
-    public static final int VIDEO_NONE = 0, VIDEO_PPI = 1, VIDEO_A = 2, VIDEO_B = 3;
+    public static final int VIDEO_NONE = 0, VIDEO_PPI = 1, VIDEO_A = 2, VIDEO_B = 3, VIDEO_E = 4;
 
     /** 量程档位数（{@code set.range} 0..5 → {75,500,1500,3500,5000,9000}）。 */
     public static final int RANGE_STEPS = 6;
@@ -74,6 +74,8 @@ public final class ConsoleCorePorts {
         reg(new Spec(FACE_VIDEO, 0, "out.video_ppi", true, ConsoleSignal.V, 0, 3, VIDEO_PPI));
         reg(new Spec(FACE_VIDEO, 1, "out.video_a", true, ConsoleSignal.V, 0, 3, VIDEO_A));
         reg(new Spec(FACE_VIDEO, 2, "out.video_b", true, ConsoleSignal.V, 0, 3, VIDEO_B));
+        // A4 追加：E 显（仰角–距离）
+        reg(new Spec(FACE_VIDEO, 3, "out.video_e", true, ConsoleSignal.V, 0, 4, VIDEO_E));
         ALL = Collections.unmodifiableList(List.copyOf(BY_ID.values()));
     }
 

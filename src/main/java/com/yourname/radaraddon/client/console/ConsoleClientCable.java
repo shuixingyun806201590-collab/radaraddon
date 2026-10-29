@@ -276,7 +276,7 @@ public final class ConsoleClientCable {
             case E: return "·";
             case V: {
                 int k = Math.round(v);
-                return k == ConsoleCorePorts.VIDEO_PPI ? "PPI" : k == ConsoleCorePorts.VIDEO_A ? "A" : k == ConsoleCorePorts.VIDEO_B ? "B" : "—";
+                return k == ConsoleCorePorts.VIDEO_PPI ? "PPI" : k == ConsoleCorePorts.VIDEO_A ? "A" : k == ConsoleCorePorts.VIDEO_B ? "B" : k == ConsoleCorePorts.VIDEO_E ? "E" : "—";
             }
             default: return "—";
         }

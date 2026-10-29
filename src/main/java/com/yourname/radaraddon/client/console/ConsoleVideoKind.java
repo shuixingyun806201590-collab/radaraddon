@@ -9,7 +9,9 @@ import org.jetbrains.annotations.Nullable;
 public enum ConsoleVideoKind {
     PPI("out.video_ppi"),
     A("out.video_a"),
-    B("out.video_b");
+    B("out.video_b"),
+    /** A4：E 显（仰角–距离） */
+    E("out.video_e");
 
     /** 核心端口 ID（存档接口，不改名） */
     public final String corePort;
@@ -33,6 +35,7 @@ public enum ConsoleVideoKind {
             case "crt_ppi": return PPI;
             case "crt_a": return A;
             case "crt_b": return B;
+            case "crt_e": return E;
             default: return null;
         }
     }

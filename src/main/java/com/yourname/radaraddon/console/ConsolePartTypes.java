@@ -21,7 +21,7 @@ import static com.yourname.radaraddon.console.ConsolePartPortSpec.in;
 import static com.yourname.radaraddon.console.ConsolePartPortSpec.out;
 
 /**
- * TK-007 §2 第一期全部 13 种部件的定义与按 ID 查找（纯静态表；Forge 注册表 {@code radaraddon:console_part}
+ * TK-007 §2 第一期 13 种 + A4 追加 10 种部件的定义与按 ID 查找（纯静态表；Forge 注册表 {@code radaraddon:console_part}
  * 由 {@code ConsolePartsContent} 从这张表填充，两边同源）。顺序即物品/创造栏顺序。
  */
 public final class ConsolePartTypes {
@@ -79,6 +79,48 @@ public final class ConsolePartTypes {
     public static final ConsolePartType LABEL = reg(new ConsolePartType("label", 1, 1, sz(1, 1),
             List.of(text("Text")), Collections.emptyList(),
             false, 0, 0));
+
+    // ---------------------------------------------------------------- A4（10-29，对标 SAM Simulator 火控舱 + 现有搜索 / 火控雷达窗口补齐；只追加）
+
+    /** 罩盖按钮：先掀盖（Cover）才能按；发射 / 自毁 / 解除保险 */
+    public static final ConsolePartType GUARDED_BUTTON = reg(new ConsolePartType("guarded_button", 1, 1, sz(1, 1),
+            List.of(bool("Cover"), bool("Down")), List.of(out("press", SIG_E), out("held", SIG_B), out("armed", SIG_B)),
+            false, mask(ConsoleAct.PRESS, ConsoleAct.RELEASE, ConsoleAct.TOGGLE_TO), 0));
+    /** 带灯按钮：按下出脉冲，灯由 IN 端口点亮（模式键 SCAN/TWS/STT、锁定、解锁）；配置档 = 灯色 0 琥珀 / 1 绿 / 2 红 / 3 白 */
+    public static final ConsolePartType LIT_BUTTON = reg(new ConsolePartType("lit_button", 1, 1, sz(1, 1),
+            List.of(bool("Down"), bool("On"), b("Color")), List.of(out("press", SIG_E), out("held", SIG_B), in("lamp", SIG_B)),
+            false, mask(ConsoleAct.PRESS, ConsoleAct.RELEASE, ConsoleAct.CONFIG_TO), 4));
+    /** 多档旋转开关（蝙蝠柄）：Pos 0..Count-1；配置档 i = Count i+2（2..8）。制导方式、发射架选择、量程 */
+    public static final ConsolePartType SELECTOR = reg(new ConsolePartType("selector", 1, 1, sz(1, 1),
+            List.of(b("Pos"), b("Count")), List.of(out("val", SIG_N)),
+            false, mask(ConsoleAct.KNOB_TO, ConsoleAct.CONFIG_TO), 7));
+    /** 钥匙开关：0 / 1（总保险、发射许可） */
+    public static final ConsolePartType KEY_SWITCH = reg(new ConsolePartType("key_switch", 1, 1, sz(1, 1),
+            List.of(b("Pos")), List.of(out("on", SIG_B)),
+            false, mask(ConsoleAct.TOGGLE_TO), 0));
+    /** 告警字牌（发光字块）：on 亮、blink 闪；文字取物品自定义名；配置档 = 颜色 0 琥珀 / 1 红 / 2 绿 / 3 白 */
+    public static final ConsolePartType ANNUNCIATOR = reg(new ConsolePartType("annunciator", 2, 1, sz(2, 1),
+            List.of(bool("On"), bool("Blink"), b("Color"), text("Text")), List.of(in("on", SIG_B), in("blink", SIG_B)),
+            false, mask(ConsoleAct.CONFIG_TO), 4));
+    /** 告警蜂鸣器：on 时客户端响；配置档 = 音色 0 嘀 / 1 急促 / 2 低鸣 */
+    public static final ConsolePartType BUZZER = reg(new ConsolePartType("buzzer", 1, 1, sz(1, 1),
+            List.of(bool("On"), b("Tone")), List.of(in("on", SIG_B)),
+            false, mask(ConsoleAct.CONFIG_TO), 3));
+    /** 双轴操纵杆（2K12/9K33 式跟踪杆）：x,y ∈ [-1,1]，松手回中 */
+    public static final ConsolePartType JOYSTICK = reg(new ConsolePartType("joystick", 2, 2, sz(2, 2),
+            List.of(f("X"), f("Y")), List.of(out("x", SIG_N), out("y", SIG_N)),
+            true, mask(ConsoleAct.STICK_TO), 0));
+    /** 竖推子：0..1（增益、亮度、风补偿） */
+    public static final ConsolePartType SLIDER = reg(new ConsolePartType("slider", 1, 2, sz(1, 2),
+            List.of(unit("Val")), List.of(out("val", SIG_N)),
+            true, mask(ConsoleAct.WHEEL_DELTA), 0));
+    /** 四灯条（发射架 1–4 就绪 / 弹位）：Bits 低 4 位；配置档 = 颜色 0 绿 / 1 琥珀 / 2 红 */
+    public static final ConsolePartType LAMP_ROW = reg(new ConsolePartType("lamp_row", 2, 1, sz(2, 1),
+            List.of(b("Bits"), b("Color")), List.of(in("on1", SIG_B), in("on2", SIG_B), in("on3", SIG_B), in("on4", SIG_B)),
+            false, mask(ConsoleAct.CONFIG_TO), 3));
+    /** E 显（仰角–距离），画面由接上的视频端口决定（核心 {@code out.video_e}） */
+    public static final ConsolePartType CRT_E = reg(new ConsolePartType("crt_e", 2, 2, sz(2, 2),
+            CRT_FIELDS, CRT_PORTS, true, CRT_ACTIONS, 3));
 
     /** TK-007 §1.4：部件 / 台 */
     public static final int MAX_PER_CONSOLE = 128;

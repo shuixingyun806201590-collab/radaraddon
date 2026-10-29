@@ -90,10 +90,20 @@ ConsoleCoreBlockEntity.serverTick（每 tick）
 | `crt_a` A 显 | 2×1 | 同上 | 见第 6 段 | 无 |
 | `crt_b` B 显 | 2×2 | 同上 | 见第 6 段 | 无 |
 | `label` 铭牌 | 1×1 | `Text`(s ≤ 12) | 无 | Shift 右键改文字（创造） |
+| **A4 追加（§19）** `guarded_button` 罩盖按钮 | 1×1 | `Cover`(b)，`Down`(b) | `press` out:E，`held` out:B，`armed` out:B | 右键先掀盖再按；滚轮开合盖；合盖即松开 |
+| `lit_button` 带灯按钮 | 1×1 | `Down`，`On`(b)，`Color`(b 4) | `press` out:E，`held` out:B，`lamp` in:B | 右键按下 |
+| `selector` 多档旋转开关 | 1×1 | `Pos`(b)，`Count`(b 2..8) | `val` out:N(0..Count−1) | 右键下一档、滚轮 ±1、Shift 滚轮改档数 |
+| `key_switch` 钥匙开关 | 1×1 | `Pos`(b 0/1) | `on` out:B | 右键 / 滚轮 |
+| `annunciator` 告警字牌 | 2×1 | `On`，`Blink`(b)，`Color`(b 4)，`Text`(s ≤ 12) | `on` in:B，`blink` in:B | 文字取物品名；闪 2 Hz（客户端） |
+| `buzzer` 蜂鸣器 | 1×1 | `On`(b)，`Tone`(b 3) | `on` in:B | 客户端音符音，24 格内 |
+| `joystick` 操纵杆 | 2×2 | `X`,`Y`(f −1..1) | `x` out:N，`y` out:N | 右键按住拖动（`STICK_TO`），6 tick 无包回中 |
+| `slider` 推子 | 1×2 | `Val`(f 0..1) | `val` out:N | 右键按住上下拖、滚轮 ±0.05 |
+| `lamp_row` 四灯条 | 2×1 | `Bits`(b 低 4 位)，`Color`(b 3) | `on1..on4` in:B | 无 |
+| `crt_e` E 显 | 2×2 | 同 CRT | 同 CRT | 同 CRT |
 
 - 占格冲突、超出面板边界 → 拒绝放置。部件实例键 `(panelPos, cx, cy)`（左下格），面板 NBT `Parts` 列表每项 `{Cell(b = cy*4+cx), Type(s), W(b), H(b), State(compound), Label(s 可选)}`。
 - 旋钮/手轮的"拖动"必须由客户端累计为**增量**（第 3.8 段 `WHEEL_DELTA`），服务端夹限；拨杆/档位旋钮发**目标档位**（有界枚举，允许绝对值）。
-- 第一期**不做**：蜂鸣器、频率旋钮功能（铭牌标"FREQ 由馈源决定"）、触控屏、打印机。
+- 第一期**不做**：频率旋钮功能（铭牌标"FREQ 由馈源决定"）、触控屏、打印机（蜂鸣器 A4 已做，§19）。
 
 ## 3 接线模型（重点；为后期复杂雷达系统留扩展）
 
@@ -281,6 +291,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 | 后 | 0 | `out.video_ppi` | OUT:V | `{corePos, PPI}` | — |
 | 后 | 1 | `out.video_a` | OUT:V | `{corePos, A}` | — |
 | 后 | 2 | `out.video_b` | OUT:V | `{corePos, B}` | — |
+| 后 | 3 | `out.video_e`（A4） | OUT:V | `{corePos, E}`（仰角–距离） | — |
 | 左 | 0..15 | 预留 `ext.*` | — | 第二期外部设备 | — |
 
 ### 4.3 `RadarSetState`（雷达机状态，D3 从 `SearchRadarBlockEntity` 抽出）
@@ -495,4 +506,12 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - **线缆**：§3.10（A3 修订）。新纯函数 `ConsoleCablePath.route/blocked/buried/inPrism/exit/frontNeighbour/lane`，`ConsoleCableGeometry.end/fronts/solids/ghostPoints`；网格 `client/console/ConsoleCableMesh`（`route/plug/ghost/marker`）。
 - **预算**（`test_console_a3` G 段，模板 ×4 = 128 部件 / 192 线，对比 `792bf38c` 旧占位真代码计数）：近 LOD 35.3k / 27.1k 顶点 = **1.30×**（上限 1.4×），中 11.4k / 12.5k、远部件 5.2k / 6.6k（≤ 旧）。近处多出的顶点由网格缓存抵消建网开销；帧时间实测见卡第 6 段方法（运行待验）。
 - 网络 / 存档 / Registry：均未改（console 协议 4，主通道不动）。
+- **r2–r4（用户 10-29 反馈）**：r2 提亮（旋钮灰胶木 + 铝帽、外壳灰绿漆 `part_housing`、铭牌铝底黑字）、按钮 / 拨杆缩小；r3 不用圆：多边形八角 / 远档四方、平面朝轴向，PPI 切角八边形；r4 贴图不拉伸：材质贴图（`ConsolePartSprite.material`）按局部坐标世界投影、恒定 8 texel/格，贴花按宽高比裁 UV（铭牌 2:1）。近档顶点 1.23×。
+
+## 19 A4 补齐部件登记（10-29，同分支；**待 A 档复核**）
+
+- 来源：用户"对比 SAM 防空模拟器和原有搜索 / 火控雷达还缺什么部件，一起做了"。对照 PL-008 调研的 SAM Sim 火控舱面板与 `SearchRadarScreen`/`TrackingRadarScreen` 全部控件后追加 10 种（§2 表 A4 行）：罩盖按钮（发射 / 自毁）、带灯按钮（模式键带回显）、多档旋转开关（制导 PN/APN/PUR、发射架选择）、钥匙开关（总保险）、告警字牌（LOCK / JAM / HOLD FIRE / MSL AWAY）、蜂鸣器、操纵杆（9K33 式跟踪杆）、推子（增益 / 风补偿）、四灯条（发射架 1–4 就绪）、E 显。
+- 只追加：`ConsolePartTypes` 序号 13..22、`ConsoleAct.STICK_TO = 8`（`COUNT 9`）、核心后面 3 号 `out.video_e`（`VIDEO_E = 4`）、`ConsoleVideoKind.E` + `client/display/EScopePainter`（横距离、纵仰角 0..30°、方位标线 ±15° 窗口）、贴图 `part_guard/lens/annunciator`。console **PROTOCOL "4" → "5"**（部件表、动作码、视频种类都进包 0/2/4）。NBT 新键只在新部件上；旧部件 / 旧键不变。
+- 测试：`tools/ai/test_console_a4.py`（87 项 + 5 变异；行为 / 线上编码 / 核心端口）；`test_console_a3` 加 C2（新部件几何动画）、C3（材质 UV 密度恒定 = 不拉伸）；`test_console_parts/ports/members/net/seat/radar/template` 计数与协议按追加更新（模板测试把 `out.video_e` 排除在"第一期模板接满全部 OUT"之外）。
+- **还缺的是"火控后端"不是部件**：核心现在只是搜索雷达机。现有火控窗口的锁定 / 解锁 / STT-TWS / 制导方式 / 选架发射 / 数据链频道 / TTG 与命中 / 弹药就绪，以及 SAM Sim 的手动跟踪（手轮 / 杆驱动方位仰角距离门）在核心上没有端口，新部件暂只能接已有端口或互接。需第二期"火控席"卡（PL-008 §7 第二期）：核心 `ext.*` 面绑定火控雷达 / 发射架，加 `fc.*` 端口。
 

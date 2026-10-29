@@ -72,7 +72,7 @@ public final class ConsolePanelRenderer implements BlockEntityRenderer<ConsolePa
             pose.pushPose();
             pose.translate(part.cx() * cell, part.cy() * cellUp, 0.002);
             pose.scale(cell, cellUp, cell);
-            ConsolePartModels.draw(part, pose, vc, OUT, light, overlay, detail, powered);
+            ConsolePartModels.draw(part, pos, pose, vc, OUT, light, overlay, detail, powered);
             pose.popPose();
         }
         // D4：CRT 屏幕（动态画布，门控/LOD 见 ConsoleCrtGate）

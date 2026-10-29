@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[3]
 TEX = ROOT / "src/main/resources/assets/radaraddon/textures/block/console"
 SPRITE_SRC = ROOT / "src/main/java/com/yourname/radaraddon/client/console/ConsolePartSprite.java"
-SPRITES = re.findall(r'\("(part_[a-z_]+)"\)', SPRITE_SRC.read_text(encoding="utf-8"))
+SPRITES = re.findall(r'\("(part_[a-z_]+)"', SPRITE_SRC.read_text(encoding="utf-8"))
 _tex = {}
 
 
@@ -39,6 +39,11 @@ def crt_picture(kind, n=128):
         trace = -0.6 + 0.08 * np.sin(xx * 40) + 0.9 * np.exp(-((xx - 0.2) ** 2) / 0.002) + 0.5 * np.exp(-((xx + 0.4) ** 2) / 0.003)
         a += np.exp(-((-yy) - trace) ** 2 / 0.002)
         a += 0.3 * (np.abs(xx - 0.2) < 0.01)
+    elif kind == "__escope":
+        a += 0.25 * (np.abs((-yy * 6) % 1 - 0.5) > 0.48) + 0.25 * (np.abs((xx * 5) % 1 - 0.5) > 0.48)
+        a += 0.6 * (np.abs(yy - 0.97) < 0.01)
+        for bx, by in ((-0.2, 0.6), (0.4, 0.3), (0.65, 0.8)):
+            a += np.exp(-((xx - bx) ** 2 / 0.0015 + (yy - by) ** 2 / 0.004))
     else:
         a += 0.25 * (np.abs((xx * 4) % 1 - 0.5) > 0.48)
         for bx, by in ((0.1, -0.2), (-0.3, 0.4)):
@@ -95,7 +100,7 @@ def load(path):
                 argb = cur[0][9] & 0xFFFFFFFF
                 col = np.array([(argb >> 16) & 255, (argb >> 8) & 255, argb & 255]) / 255.0
                 sp = cur[0][0]
-                name = SPRITES[sp] if sp < 1000 else ("__ppi", "__ascope", "__bscope")[sp - 1000]
+                name = SPRITES[sp] if sp < 1000 else ("__ppi", "__ascope", "__bscope", "__escope")[sp - 1000]
                 scenes[s].append(Quad(p, uv, np.array(cur[0][6:9]), name, col, cur[0][10] == 1, cur[0][11]))
                 cur = []
     return scenes, blocks, sizes

@@ -77,6 +77,60 @@ public final class ConsolePartMesh {
         return (0.5f + (down ? 0.25f : 1.0f)) * ConsoleMesh.PX;
     }
 
+    /** 罩盖角（绕上沿铰链的 X 角）：合上 0°，掀开 −110° = 向后上翻。 */
+    public static float guardAngle(boolean open) {
+        return open ? -110f : 0f;
+    }
+
+    /** 多档开关柄角（度，+ = 逆时针，0 = 朝上）：档位 30° 一格，以 0 号在左对称排开。 */
+    public static float selectorAngle(int pos, int count) {
+        int n = Math.max(2, count);
+        int p = Math.max(0, Math.min(n - 1, pos));
+        return (n - 1) * 15f - 30f * p;
+    }
+
+    /** 钥匙角：0 竖直，1 顺时针 90°。 */
+    public static float keyAngle(int pos) {
+        return pos != 0 ? -90f : 0f;
+    }
+
+    /** 操纵杆倾角 {绕 Y, 绕 X}：满偏 20°，x 右倾、y 上倾。 */
+    public static float[] stickTilt(float x, float y) {
+        float cx = Math.max(-1f, Math.min(1f, Float.isFinite(x) ? x : 0f)), cy = Math.max(-1f, Math.min(1f, Float.isFinite(y) ? y : 0f));
+        return new float[]{20f * cx, -20f * cy};
+    }
+
+    /** 推子钮中心 y（格）：0 在下端、1 在上端。 */
+    public static float sliderY(float val, int h) {
+        float y0 = 0.3f + 0.9f * ConsoleMesh.PX, y1 = h - 0.08f - 0.9f * ConsoleMesh.PX;
+        return y0 + (y1 - y0) * clamp01(val);
+    }
+
+    static final int C_BRASS = 0xFFC9A227;
+    private static final int[] LIT = {0xFFFFAA30, 0xFF3FCF5A, 0xFFF0503E, 0xFFE8E4D0};
+
+    static int litColour(int c, boolean lit) {
+        int base = LIT[Math.max(0, Math.min(3, c))];
+        return lit ? base : dimmed(base, 0.38f);
+    }
+
+    static int annunColour(int c, boolean lit) {
+        int[] tbl = {0xFFFFAA30, 0xFFF0503E, 0xFF3FCF5A, 0xFFE8E4D0};
+        int base = tbl[Math.max(0, Math.min(3, c))];
+        return lit ? base : dimmed(base, 0.32f);
+    }
+
+    static int rowColour(int c, boolean lit) {
+        int[] tbl = {0xFF3FCF5A, 0xFFFFAA30, 0xFFF0503E};
+        int base = tbl[Math.max(0, Math.min(2, c))];
+        return lit ? base : dimmed(base, 0.35f);
+    }
+
+    static int dimmed(int argb, float k) {
+        int r = (int) (((argb >> 16) & 255) * k), g = (int) (((argb >> 8) & 255) * k), b = (int) ((argb & 255) * k);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
     private static float clamp01(float v) {
         return Float.isFinite(v) ? Math.max(0f, Math.min(1f, v)) : 0f;
     }
@@ -206,7 +260,7 @@ public final class ConsolePartMesh {
                 if (detail >= 1) m.cyl(cx, cy, 0.75f * px, 1.25f * px, 0.8f * px, Math.min(seg, 8), ph(Math.min(seg, 8)), ConsolePartSprite.TERMINAL, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 break;
             }
-            case "crt_ppi": case "crt_a": case "crt_b": {
+            case "crt_ppi": case "crt_a": case "crt_b": case "crt_e": {
                 float in = SCREEN_INSET;
                 if (detail == 0) {
                     m.box(0.04f, 0.04f, 0, w - 0.04f, h - 0.04f, CRT_GLASS_Z, ConsolePartSprite.CRT_BEZEL, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
@@ -227,7 +281,8 @@ public final class ConsolePartMesh {
                 break;
             }
             case "label": {
-                m.box(0.05f, cy - 0.2f, 0, 0.95f * w, cy + 0.2f, 0.5f * px, ConsolePartSprite.LABEL_PLATE, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                // 铭牌约 2:1：贴图内容画在上半 16×8（A3 r4 不拉伸），侧面取铝边那一行
+                m.box(0.05f, cy - 0.2f, 0, 0.95f * w, cy + 0.2f, 0.5f * px, ConsolePartSprite.LABEL_PLATE, ConsoleMesh.uv(0, 0, 16, 8), ConsoleMesh.uv(0, 0, 16, 1), WHITE, false, false);
                 if (detail >= 2) {
                     String txt = s.getString("Text");
                     int n = Math.min(txt.length(), 6);
@@ -239,6 +294,151 @@ public final class ConsolePartMesh {
                                 gx, cy - 0.08f, gz, 0, 16, gx + gw * 0.65f, cy - 0.08f, gz, 16, 16,
                                 gx + gw * 0.65f, cy + 0.08f, gz, 16, 0, gx, cy + 0.08f, gz, 0, 0);
                     }
+                }
+                break;
+            }
+            // ---------------------------------------------------------------- A4 新部件（多边形 / 方体为主）
+            case "guarded_button": {
+                boolean cover = s.getBoolean("Cover"), down = s.getBoolean("Down");
+                float r = 1.6f * px, c = 0.8f * px;
+                m.box(cx - r, cy - r, 0, cx + r, cy + r, 0.5f * px, ConsolePartSprite.HOUSING, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.box(cx - c, cy - c, 0.5f * px, cx + c, cy + c, buttonCapTop(down),
+                        down ? ConsolePartSprite.BUTTON_RED_PRESSED : ConsolePartSprite.BUTTON_RED, ConsoleMesh.FULL, ConsoleMesh.uv(0, 13, 16, 15), WHITE, false, false);
+                // 罩盖：铰链在上沿，合上平盖在按钮上方，掀开向后翻 110°
+                m.push();
+                m.translate(cx, cy + r, 2.0f * px);
+                m.rotX(guardAngle(cover));
+                m.box(-r + 0.1f * px, -2 * r + 0.1f * px, 0, r - 0.1f * px, 0, 0.3f * px, ConsolePartSprite.GUARD, ConsoleMesh.FULL, ConsoleMesh.uv(0, 0, 16, 2), WHITE, false, true);
+                if (detail >= 1) {
+                    // 两侧裙边（盖子是个浅盒）
+                    m.box(-r + 0.1f * px, -2 * r + 0.1f * px, -1.2f * px, -r + 0.35f * px, 0, 0, ConsolePartSprite.GUARD, ConsoleMesh.uv(0, 0, 2, 16), ConsoleMesh.uv(0, 0, 16, 2), WHITE, false, true);
+                    m.box(r - 0.35f * px, -2 * r + 0.1f * px, -1.2f * px, r - 0.1f * px, 0, 0, ConsolePartSprite.GUARD, ConsoleMesh.uv(14, 0, 16, 16), ConsoleMesh.uv(0, 0, 16, 2), WHITE, false, true);
+                }
+                m.pop();
+                break;
+            }
+            case "lit_button": {
+                boolean down = s.getBoolean("Down"), lit = s.getBoolean("On") && powered;
+                int tint = litColour(s.getByte("Color"), lit);
+                float r = 1.3f * px, c = 0.95f * px;
+                m.box(cx - r, cy - r, 0, cx + r, cy + r, 0.4f * px, ConsolePartSprite.HOUSING, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.box(cx - c, cy - c, 0.4f * px, cx + c, cy + c, (0.4f + (down ? 0.35f : 1.0f)) * px,
+                        ConsolePartSprite.LENS, ConsoleMesh.FULL, ConsoleMesh.uv(0, 14, 16, 16), tint, lit, false);
+                break;
+            }
+            case "selector": {
+                int n = Math.max(2, s.getByte("Count")), pos = s.getByte("Pos");
+                m.cyl(cx, cy, 0, 0.4f * px, 1.25f * px, 8, ph(8), ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                if (detail >= 2) {
+                    // 档位刻度：每档一个白色小方块
+                    for (int i = 0; i < n; i++) {
+                        double a = Math.toRadians(90 + selectorAngle(i, n));
+                        float tx = cx + (float) Math.cos(a) * 1.7f * px, ty = cy + (float) Math.sin(a) * 1.7f * px, k = 0.18f * px;
+                        m.box(tx - k, ty - k, 0, tx + k, ty + k, 0.15f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, i == pos ? 0xFFFFE2A8 : C_POINTER, false, false);
+                    }
+                }
+                m.push();
+                m.translate(cx, cy, 0.4f * px);
+                m.rotZ(selectorAngle(pos, n));
+                // 蝙蝠柄：竖长方体 + 白指示条
+                m.box(-0.45f * px, -1.5f * px, 0, 0.45f * px, 1.5f * px, 1.3f * px, ConsolePartSprite.BAKELITE, ConsoleMesh.FULL, SIDE_STRIP, 0xFF8E8A80, false, false);
+                if (detail >= 1) m.box(-0.12f * px, 0.2f * px, 1.3f * px, 0.12f * px, 1.4f * px, 1.4f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, C_POINTER, false, false);
+                m.pop();
+                break;
+            }
+            case "key_switch": {
+                int pos = s.getByte("Pos");
+                m.cyl(cx, cy, 0, 0.9f * px, 1.1f * px, 8, ph(8), ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.push();
+                m.translate(cx, cy, 0.9f * px);
+                m.rotZ(keyAngle(pos));
+                // 钥匙：插片 + 黄铜钥匙柄（扁方块）
+                m.box(-0.15f * px, -0.5f * px, 0, 0.15f * px, 0.5f * px, 0.5f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, C_BRASS, false, false);
+                m.box(-0.2f * px, -0.9f * px, 0.5f * px, 0.2f * px, 0.9f * px, 2.0f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, C_BRASS, false, false);
+                m.pop();
+                break;
+            }
+            case "annunciator": {
+                boolean lit = s.getBoolean("On") && powered;
+                int tint = annunColour(s.getByte("Color"), lit);
+                float x0 = 0.06f, x1 = w - 0.06f, y0 = cy - 0.36f, y1 = cy + 0.36f, b = 0.45f * px, fz = 0.8f * px;
+                if (detail >= 1) frame(m, x0, y0, x1, y1, b, fz, ConsolePartSprite.HOUSING);
+                float gz = detail >= 1 ? fz - 0.3f * px : 0.3f * px;
+                float gx0 = detail >= 1 ? x0 + b : x0, gy0 = detail >= 1 ? y0 + b : y0, gx1 = detail >= 1 ? x1 - b : x1, gy1 = detail >= 1 ? y1 - b : y1;
+                if (detail == 0) m.box(x0, y0, 0, x1, y1, gz, ConsolePartSprite.HOUSING, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.quad(ConsolePartSprite.ANNUN, tint, lit, gx0, gy0, gz + 0.003f, 0, 8, gx1, gy0, gz + 0.003f, 16, 8,
+                        gx1, gy1, gz + 0.003f, 16, 0, gx0, gy1, gz + 0.003f, 0, 0);
+                if (detail >= 2) {
+                    String txt = s.getString("Text");
+                    int n = Math.min(txt.length(), 8);
+                    float gw = (gx1 - gx0 - 0.1f) / 8f, ox = (gx0 + gx1) * 0.5f - n * gw * 0.5f;
+                    for (int i = 0; i < n; i++) {
+                        if (txt.charAt(i) == ' ') continue;
+                        float gx = ox + i * gw, z = gz + 0.006f, hh = (gy1 - gy0) * 0.28f, my = (gy0 + gy1) * 0.5f;
+                        m.quad(ConsolePartSprite.PAINT, lit ? 0xFF2A1A08 : 0xFF6A6A60, false,
+                                gx, my - hh, z, 0, 16, gx + gw * 0.7f, my - hh, z, 16, 16, gx + gw * 0.7f, my + hh, z, 16, 0, gx, my + hh, z, 0, 0);
+                    }
+                }
+                break;
+            }
+            case "buzzer": {
+                float r = 1.5f * px;
+                m.box(cx - r, cy - r, 0, cx + r, cy + r, 1.0f * px, ConsolePartSprite.HOUSING, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                if (detail >= 1) {
+                    // 格栅：四道黑槽
+                    for (int i = 0; i < 4; i++) {
+                        float gy = cy - r + (0.6f + i * 0.6f) * px, z = 1.0f * px + 0.003f;
+                        m.quad(ConsolePartSprite.PAINT, 0xFF141414, false, cx - r + 0.4f * px, gy, z, 0, 16, cx + r - 0.4f * px, gy, z, 16, 16,
+                                cx + r - 0.4f * px, gy + 0.25f * px, z, 16, 0, cx - r + 0.4f * px, gy + 0.25f * px, z, 0, 0);
+                    }
+                }
+                if (detail >= 2 && s.getBoolean("On") && powered) {
+                    m.box(cx + r - 0.6f * px, cy + r - 0.6f * px, 1.0f * px, cx + r - 0.2f * px, cy + r - 0.2f * px, 1.2f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, 0xFFF0503E, true, false);
+                }
+                break;
+            }
+            case "joystick": {
+                float x = s.getFloat("X"), y = s.getFloat("Y");
+                float r = Math.min(w, h) * 0.5f - 0.15f;
+                m.box(cx - r, cy - r, 0, cx + r, cy + r, 0.5f * px, ConsolePartSprite.HOUSING, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.cyl(cx, cy, 0.5f * px, 1.5f * px, 1.6f * px, seg, ph(seg), ConsolePartSprite.RUBBER, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.push();
+                m.translate(cx, cy, 1.5f * px);
+                float[] tilt = stickTilt(x, y);
+                m.rotY(tilt[0]);
+                m.rotX(tilt[1]);
+                m.box(-0.3f * px, -0.3f * px, 0, 0.3f * px, 0.3f * px, 3.5f * px, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.box(-0.7f * px, -0.7f * px, 3.5f * px, 0.7f * px, 0.7f * px, 5.5f * px, ConsolePartSprite.BAKELITE, ConsoleMesh.FULL, SIDE_STRIP, 0xFF8E8A80, false, false);
+                if (detail >= 1) m.box(-0.3f * px, 0.1f * px, 5.5f * px, 0.3f * px, 0.6f * px, 5.8f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, 0xFFC4392C, false, false);
+                m.pop();
+                break;
+            }
+            case "slider": {
+                float val = s.getFloat("Val");
+                float x0 = cx - 0.9f * px, x1 = cx + 0.9f * px, y0 = 0.3f, y1 = h - 0.08f;
+                m.box(x0, y0, 0, x1, y1, 0.4f * px, ConsolePartSprite.HOUSING, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.quad(ConsolePartSprite.PAINT, 0xFF141414, false, cx - 0.2f * px, y0 + 0.4f * px, 0.4f * px + 0.003f, 0, 16, cx + 0.2f * px, y0 + 0.4f * px, 0.4f * px + 0.003f, 16, 16,
+                        cx + 0.2f * px, y1 - 0.4f * px, 0.4f * px + 0.003f, 16, 0, cx - 0.2f * px, y1 - 0.4f * px, 0.4f * px + 0.003f, 0, 0);
+                if (detail >= 2) {
+                    for (int i = 0; i <= 4; i++) {
+                        float ty = sliderY(i / 4f, h), k = 0.12f * px;
+                        m.box(x1 + 0.2f * px, ty - k, 0, x1 + 0.8f * px, ty + k, 0.1f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, C_POINTER, false, false);
+                    }
+                }
+                float ky = sliderY(val, h);
+                m.box(cx - 1.2f * px, ky - 0.6f * px, 0.4f * px, cx + 1.2f * px, ky + 0.6f * px, 1.8f * px, ConsolePartSprite.BAKELITE, ConsoleMesh.FULL, SIDE_STRIP, 0xFF8E8A80, false, false);
+                if (detail >= 1) m.box(cx - 1.2f * px, ky - 0.08f * px, 1.8f * px, cx + 1.2f * px, ky + 0.08f * px, 1.85f * px, ConsolePartSprite.PAINT, ConsoleMesh.FULL, ConsoleMesh.FULL, C_POINTER, false, false);
+                break;
+            }
+            case "lamp_row": {
+                int bits = s.getByte("Bits") & 0x0F, colour = s.getByte("Color");
+                float x0 = 0.06f, x1 = w - 0.06f, y0 = cy - 0.3f, y1 = cy + 0.3f;
+                m.box(x0, y0, 0, x1, y1, 0.5f * px, ConsolePartSprite.HOUSING, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                for (int i = 0; i < 4; i++) {
+                    boolean lit = (bits & (1 << i)) != 0 && powered;
+                    float lx = x0 + (x1 - x0) * (i + 0.5f) / 4f;
+                    m.cyl(lx, cy, 0.5f * px, 1.2f * px, 0.75f * px, detail >= 1 ? 8 : 4, ph(detail >= 1 ? 8 : 4), ConsolePartSprite.LENS,
+                            ConsoleMesh.FULL, ConsoleMesh.uv(0, 14, 16, 16), rowColour(colour, lit), lit, false);
                 }
                 break;
             }

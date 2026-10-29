@@ -16,9 +16,19 @@ public final class ConsolePartModels {
      * @param pose    已变换到部件左下角、单位 = 1 格的 PoseStack
      * @param powered 面板是否有核心（无 → 压暗 55%，灯不亮）
      */
-    public static void draw(ConsolePart part, PoseStack pose, VertexConsumer vc, ConsoleMeshVertices out,
+    public static void draw(ConsolePart part, net.minecraft.core.BlockPos pos, PoseStack pose, VertexConsumer vc, ConsoleMeshVertices out,
                             int light, int overlay, int detail, boolean powered) {
         out.begin(vc, pose.last(), light, overlay);
+        if ("annunciator".equals(part.type.id) && part.state.getBoolean("Blink") && part.state.getBoolean("On")) {
+            // 闪烁：2 Hz，暗相用 On=false 的缓存网格（两种状态各缓存一份）
+            if ((System.currentTimeMillis() / 250L) % 2L == 1L) {
+                net.minecraft.nbt.CompoundTag dark = part.state.copy();
+                dark.putBoolean("On", false);
+                ConsolePartMeshCache.draw(part.type, part.w, part.h, dark, detail, powered, out);
+                return;
+            }
+        }
+        if ("buzzer".equals(part.type.id) && powered && part.state.getBoolean("On")) ConsoleBuzzerSounds.note(pos, part.cell, part.state.getByte("Tone"));
         ConsolePartMeshCache.draw(part, detail, powered, out);
     }
 

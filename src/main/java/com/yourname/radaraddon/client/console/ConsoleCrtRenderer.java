@@ -122,6 +122,7 @@ public final class ConsoleCrtRenderer {
                     }
                     case A -> AScopePainter.paint(c, feed, animKey, view, now);
                     case B -> BScopePainter.paint(c, feed, animKey, view, now);
+                    case E -> com.yourname.radaraddon.client.display.EScopePainter.paint(c, feed, animKey, view, now);
                 }
                 view.palette().phosphor.finish(c, view.level(), lod);
             });
