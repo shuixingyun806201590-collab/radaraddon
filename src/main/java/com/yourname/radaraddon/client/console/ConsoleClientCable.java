@@ -118,7 +118,20 @@ public final class ConsoleClientCable {
                 return Component.translatable(key, Component.translatable(arg));
             case ConsoleFeedbackPacket.CONNECTED:
             case ConsoleFeedbackPacket.CUT:
+            case ConsoleFeedbackPacket.TEMPLATE_SPACE:
                 return Component.translatable(key, arg);
+            case ConsoleFeedbackPacket.BUILT:
+            case ConsoleFeedbackPacket.WIRED:
+            case ConsoleFeedbackPacket.REPAIRED:
+            case ConsoleFeedbackPacket.PASTED:
+            case ConsoleFeedbackPacket.RECORDED:
+            case ConsoleFeedbackPacket.LAYOUT_SAVED: {
+                // D6：arg = 方块,部件,线,跳过（记录：方块,部件,线,椅子）
+                String[] n = arg.split(",", -1);
+                Object[] a = new Object[4];
+                for (int i = 0; i < 4; i++) a[i] = i < n.length ? n[i] : "0";
+                return Component.translatable(key, a);
+            }
             default:
                 return Component.translatable(key);
         }

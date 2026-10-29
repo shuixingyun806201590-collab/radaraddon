@@ -32,6 +32,11 @@ public final class ConsoleClientHooks {
         }
     }
 
+    /** 说明书（PL-008 D6）：右键核心 / 本台面板 → 对准该核心；右键空气 → core = null（只看说明）。 */
+    public static void openManual(@org.jetbrains.annotations.Nullable net.minecraft.core.BlockPos core) {
+        Minecraft.getInstance().setScreen(new ConsoleManualScreen(core));
+    }
+
     /** 主通道天线名录包落到核心面板（ClientPacketHooks.antennaDirectory 转来）。 */
     public static boolean antennaDirectory(AntennaDirectoryPacket pkt) {
         if (Minecraft.getInstance().screen instanceof ConsoleCoreScreen s

@@ -2,6 +2,7 @@ package com.yourname.radaraddon.console;
 
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -42,6 +43,13 @@ public final class ConsoleWorld {
     public static BlockState stateIfLoaded(Level level, BlockPos p) {
         ChunkAccess now = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
         return now instanceof LevelChunk chunk ? chunk.getBlockState(p) : null;
+    }
+
+    /** 已加载且是席位椅 → 它的朝向；否则 null（D6 布局快照记椅子用）。 */
+    @Nullable
+    public static Direction seatFacing(Level level, BlockPos p) {
+        BlockState s = stateIfLoaded(level, p);
+        return s != null && s.getBlock() instanceof ConsoleSeatBlock ? s.getValue(ConsoleSeatBlock.FACING) : null;
     }
 
     @Nullable

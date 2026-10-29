@@ -29,7 +29,9 @@ PROD = ['ConsoleNodeKind', 'ConsoleScan', 'ConsoleMeasure', 'ConsolePlaceVerdict
         # D5: packet 6 is registered by ConsoleNetwork
         'ConsoleSeatRules', 'ConsoleSeatPacket',
         # D3b: the core holds a RadarSetState (pure, radar/) and reads OUT ports from ConsoleRadarPorts; packet 7
-        'ConsoleRadarPorts', 'ConsoleRadarLive', 'ConsoleRadarSyncPacket']
+        'ConsoleRadarPorts', 'ConsoleRadarLive', 'ConsoleRadarSyncPacket',
+        # D6: packet 1 is registered by ConsoleNetwork; the core writes Layout.Seats through ConsoleBlueprint.seatTag
+        'ConsoleTemplatePacket', 'ConsoleBlueprint']
 # real classes outside console/ (path relative to the mod package)
 PROD_EXTRA = ['radar/RadarSetState']
 
@@ -128,7 +130,8 @@ public final class ConsoleWorld{
 public static Function<BlockPos,ConsoleNodeKind> probe(Level level){ServerLevel s=(ServerLevel)level;return p->s.unloaded.contains(p)?ConsoleNodeKind.UNLOADED:s.kinds.getOrDefault(p,ConsoleNodeKind.NONE);}
 public static BlockState stateIfLoaded(Level level,BlockPos p){ServerLevel s=(ServerLevel)level;if(s.unloaded.contains(p))return null;ConsoleNodeKind k=s.kinds.getOrDefault(p,ConsoleNodeKind.NONE);return new BlockState("radaraddon:"+k.name().toLowerCase());}
 public static ConsoleCoreBlockEntity core(Level level,BlockPos p){ServerLevel s=(ServerLevel)level;return !s.unloaded.contains(p)&&s.bes.get(p) instanceof ConsoleCoreBlockEntity c&&!c.isRemoved()?c:null;}
-public static ConsolePanelBlockEntity panel(Level level,BlockPos p){ServerLevel s=(ServerLevel)level;return !s.unloaded.contains(p)&&s.bes.get(p) instanceof ConsolePanelBlockEntity c&&!c.isRemoved()?c:null;}}''',
+public static ConsolePanelBlockEntity panel(Level level,BlockPos p){ServerLevel s=(ServerLevel)level;return !s.unloaded.contains(p)&&s.bes.get(p) instanceof ConsolePanelBlockEntity c&&!c.isRemoved()?c:null;}
+public static net.minecraft.core.Direction seatFacing(Level level,BlockPos p){return null;}}''',
 }
 
 # ---- feat/pl008-int: the merged panel BE depends on the D2a part layer. Core Minecraft types switch to the
@@ -148,6 +151,7 @@ STUBS.update({
         'static int clampIff(int c){return c;}static String sanitizeCallsign(String s){return s;}}',
     'com/yourname/radaraddon/client/console/ConsoleClientSync.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientSync{public static Object last;public static void applyPanel(Object p){last=p;}public static void applyValues(Object p){last=p;}public static void feedback(Object p){last=p;}}',
     'com/yourname/radaraddon/console/ConsoleActServer.java': 'package com.yourname.radaraddon.console;public class ConsoleActServer{public static void handle(ConsoleActPacket p,net.minecraft.server.level.ServerPlayer s){}}',
+    'com/yourname/radaraddon/console/ConsoleTemplateServer.java': 'package com.yourname.radaraddon.console;public class ConsoleTemplateServer{public static void handle(ConsoleTemplatePacket p,net.minecraft.server.level.ServerPlayer s){}}',
     # D5 seat glue (entities / riding) is covered by test_console_seat; here only the core's calls into it
     'com/yourname/radaraddon/console/ConsoleSeats.java': 'package com.yourname.radaraddon.console;public class ConsoleSeats{public static boolean isSeatedAt(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos c){return false;} static void validate(net.minecraft.server.level.ServerLevel sl,ConsoleCoreBlockEntity c){}}',
     'com/yourname/radaraddon/client/console/ConsoleSeatView.java': 'package com.yourname.radaraddon.client.console;public class ConsoleSeatView{public static void apply(Object p){}}',
@@ -349,10 +353,10 @@ public class Probe {
   // ---------------- channel skeleton (TK-007 3.8)
   ConsoleNetwork.register();
   var ch=ConsoleNetwork.CHANNEL;
-  ok(ConsoleNetwork.PROTOCOL.equals("3") && ch.version.equals("3") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 3 (D2b+D5+D3b)");
-  ok(ch.reg.keySet().equals(Set.of(0,2,3,4,5,6,7)) && ch.reg.get(7)==ConsoleRadarSyncPacket.class && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
+  ok(ConsoleNetwork.PROTOCOL.equals("4") && ch.version.equals("4") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 4 (D2b+D5+D3b+D6)");
+  ok(ch.reg.keySet().equals(Set.of(0,1,2,3,4,5,6,7)) && ch.reg.get(1)==ConsoleTemplatePacket.class && ch.reg.get(7)==ConsoleRadarSyncPacket.class && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
      && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class && ch.reg.get(5)==ConsoleFeedbackPacket.class
-     && ch.reg.get(6)==ConsoleSeatPacket.class, "D1+D2a+D2b+D5+D3b register exactly 0/2/3/4/5/6/7 at TK ids: "+ch.reg);
+     && ch.reg.get(6)==ConsoleSeatPacket.class, "D1+D2a+D2b+D5+D3b+D6 register exactly 0..7 at TK ids: "+ch.reg);
   ok(ch.dir.get(0)==net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER && ch.dir.get(2)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
      && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(4)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
      && ch.dir.get(5)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT

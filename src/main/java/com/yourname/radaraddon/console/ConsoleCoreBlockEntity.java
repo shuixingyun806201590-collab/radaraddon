@@ -6,6 +6,7 @@ import com.yourname.radaraddon.radar.RadarSetState;
 import com.yourname.radaraddon.vs2.ShipBlockAccess;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
@@ -70,6 +71,8 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
     private ListTag seats = new ListTag();
     /** 最近一次完好布局（D6 修复/布局记录用），相对核心坐标。 */
     private CompoundTag layout = new CompoundTag();
+    /** D6 摆放中：暂停推进快照 */
+    private boolean layoutHeld;
 
     private int dirHash;
     private long dirBeatGt;
@@ -315,12 +318,12 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
     // ---------------------------------------------------------------- 布局快照
 
     /**
-     * "最近一次完好布局"（PL-008 第 7 段 D0 三问①）：只在台子不缺快照里任何方块时前进；
-     * 被拆/被炸缺了块就停在缺块前那一版，留给 D6 修复。部件或线缆改动后由 D2a/D2b/D6 调本方法。
-     * 键：{@code Layout{V(i), Facing(b), Time(l), Blocks[{DX,DY,DZ(i), S(blockstate), Parts(list 可缺)}], Cables(list)}}。
+     * "最近一次完好布局"（PL-008 第 7 段 D0 三问①）：只在台子不缺快照里任何方块（含席位椅，D6）时前进；
+     * 被拆/被炸缺了块就停在缺块前那一版，留给 D6 修复。部件或线缆改动后由 D2a/D2b/D6 调本方法；D6 摆放期间暂停（{@link #holdLayout}）。
+     * 键：{@code Layout{V(i), Facing(b), Time(l), Blocks[{DX,DY,DZ(i), S(blockstate), Parts(list 可缺)}], Cables(list), Seats[{DX,DY,DZ(i), F(b)}](可缺，D6)}}。
      */
     public boolean captureLayoutIfIntact(ServerLevel sl) {
-        if (!complete || conflict) return false;
+        if (!complete || conflict || layoutHeld) return false;
         ListTag old = layout.getList("Blocks", Tag.TAG_COMPOUND);
         for (int i = 0; i < old.size(); i++) {
             CompoundTag b = old.getCompound(i);
@@ -332,10 +335,33 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
                 return false;
             }
         }
+        ListTag oldSeats = layout.getList("Seats", Tag.TAG_COMPOUND);
+        for (int i = 0; i < oldSeats.size(); i++) {
+            BlockPos p = ConsoleSeatRules.seatAt(worldPosition, oldSeats.getCompound(i));
+            if (ConsoleWorld.stateIfLoaded(sl, p) == null || ConsoleWorld.seatFacing(sl, p) == null) return false;
+        }
+        CompoundTag next = buildLayout(sl);
+        if (next == null) return false;
+        if (next.getList("Blocks", Tag.TAG_COMPOUND).equals(old)
+                && next.getList("Cables", Tag.TAG_COMPOUND).equals(layout.getList("Cables", Tag.TAG_COMPOUND))
+                && next.getList("Seats", Tag.TAG_COMPOUND).equals(oldSeats)) {
+            return false;
+        }
+        layout = next;
+        setChanged();
+        return true;
+    }
+
+    /**
+     * 当前整台布局（不管完好与否；"布局记录"物品存的就是它，D6）。成员里有未加载区块 → null。
+     * 席位椅只记已登记且确实是椅子的（相对核心 + 朝向）。
+     */
+    @Nullable
+    public CompoundTag buildLayout(ServerLevel sl) {
         ListTag blocks = new ListTag();
         for (BlockPos p : members) {
             BlockState s = ConsoleWorld.stateIfLoaded(sl, p);
-            if (s == null) return false;
+            if (s == null) return null;
             CompoundTag b = new CompoundTag();
             b.putInt("DX", p.getX() - worldPosition.getX());
             b.putInt("DY", p.getY() - worldPosition.getY());
@@ -345,17 +371,45 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
             if (panel != null && !panel.rawParts().isEmpty()) b.put("Parts", panel.rawParts().copy());
             blocks.add(b);
         }
-        ListTag cables = graph.toNbt();
-        if (blocks.equals(old) && cables.equals(layout.getList("Cables", Tag.TAG_COMPOUND))) return false;
+        ListTag seatList = new ListTag();
+        for (int i = 0; i < seats.size(); i++) {
+            CompoundTag e = seats.getCompound(i);
+            BlockPos p = ConsoleSeatRules.seatAt(worldPosition, e);
+            Direction f = ConsoleWorld.seatFacing(sl, p);
+            if (f != null) seatList.add(ConsoleBlueprint.seatTag(e.getInt("DX"), e.getInt("DY"), e.getInt("DZ"), f));
+        }
         CompoundTag next = new CompoundTag();
         next.putInt("V", LAYOUT_VERSION);
-        next.putByte("Facing", (byte) getBlockState().getValue(ConsoleCoreBlock.FACING).get2DDataValue());
+        next.putByte("Facing", (byte) coreFacing().get2DDataValue());
         next.putLong("Time", sl.getGameTime());
         next.put("Blocks", blocks);
-        next.put("Cables", cables);
+        next.put("Cables", graph.toNbt());
+        if (!seatList.isEmpty()) next.put("Seats", seatList);
+        return next;
+    }
+
+    /**
+     * D6 说明书"设为完好布局"：玩家有意拆掉面板 / 椅子后，快照会一直停在旧版（修复会把它们补回来）；
+     * 用这个把当前台子直接定为新的完好布局。成员有未加载区块或连到别的核心 → false。
+     */
+    public boolean saveLayoutNow(ServerLevel sl) {
+        if (!complete || conflict) return false;
+        CompoundTag next = buildLayout(sl);
+        if (next == null) return false;
         layout = next;
         setChanged();
         return true;
+    }
+
+    /** D6：按图纸摆放期间暂停推进快照，摆完再统一推进（不会停在只摆了一半的版本上）。 */
+    void holdLayout(boolean hold) {
+        layoutHeld = hold;
+    }
+
+    /** 核心朝向（水平；端口座面 0 = 它）。 */
+    public Direction coreFacing() {
+        Direction d = getBlockState().getValue(ConsoleCoreBlock.FACING);
+        return d == null || !d.getAxis().isHorizontal() ? Direction.NORTH : d;
     }
 
     /** 快照副本（空 = 还没有完好布局）。 */
