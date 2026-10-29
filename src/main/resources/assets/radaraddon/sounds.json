@@ -1080,5 +1080,29 @@
   "track_clatter_light_int": {
     "sounds": [{ "name": "radaraddon:track_clatter_light_int", "stream": false }],
     "subtitle": "subtitles.radaraddon.track_clatter"
+  },
+  "track_engine_start_heavy": {
+    "sounds": [{ "name": "radaraddon:track_engine_start_heavy", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_engine_start"
+  },
+  "track_engine_idle_heavy": {
+    "sounds": [{ "name": "radaraddon:track_engine_idle_heavy", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_engine"
+  },
+  "track_engine_throttle_heavy": {
+    "sounds": [{ "name": "radaraddon:track_engine_throttle_heavy", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_engine"
+  },
+  "track_engine_start_light": {
+    "sounds": [{ "name": "radaraddon:track_engine_start_light", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_engine_start"
+  },
+  "track_engine_idle_light": {
+    "sounds": [{ "name": "radaraddon:track_engine_idle_light", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_engine"
+  },
+  "track_engine_throttle_light": {
+    "sounds": [{ "name": "radaraddon:track_engine_throttle_light", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_engine"
   }
 }

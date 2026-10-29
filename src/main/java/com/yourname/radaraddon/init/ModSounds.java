@@ -145,6 +145,13 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> TRACK_CLATTER_HEAVY_INT = register("track_clatter_heavy_int");
     public static final RegistryObject<SoundEvent> TRACK_CLATTER_LIGHT_EXT = registerFixed("track_clatter_light_ext", 40f);
     public static final RegistryObject<SoundEvent> TRACK_CLATTER_LIGHT_INT = register("track_clatter_light_int");
+    /** TR-5 R1 履带车发动机（用户 10-29 素材：重型 = Pershing、轻型 = Vickers）：启动一下，再按转速 / 负荷在怠速与高转两条循环之间混。 */
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_START_HEAVY = registerFixed("track_engine_start_heavy", 64f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_IDLE_HEAVY = registerFixed("track_engine_idle_heavy", 64f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_THROTTLE_HEAVY = registerFixed("track_engine_throttle_heavy", 64f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_START_LIGHT = registerFixed("track_engine_start_light", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_IDLE_LIGHT = registerFixed("track_engine_idle_light", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_THROTTLE_LIGHT = registerFixed("track_engine_throttle_light", 48f);
 
     /**
      * 核弹机拦截支线（CZ-1）：防空警报（公有领域录音 Civil-defense-siren-waver，见 sounds/ATTRIBUTION.txt），起转 / 循环 / 收尾三段，

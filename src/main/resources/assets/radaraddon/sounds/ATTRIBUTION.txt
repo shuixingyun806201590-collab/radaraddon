@@ -52,3 +52,14 @@ track_clatter_heavy_ext.ogg / track_clatter_heavy_int.ogg / track_clatter_light_
   crossfade into a seamless loop; loudness matched (heavy ext -20 dB, heavy int -19 dB, light ext -22 dB, light int -21 dB
   mean, limiter at -1 dBFS); Vorbis q5, 48 kHz, not streamed
 - Use: TR-5 R1 track clatter loop (heavy tracks = AXIS set, light tracks = French set; interior set while riding)
+
+track_engine_{start,idle,throttle}_{heavy,light}.ogg
+- Source: supplied by the user (modpack owner) 2026-10-29 as "01_heavy__Pershing_engine_start_ext_01",
+  "01_light__Vickers_engine_ext_start_01", "02_heavy_idle__Pershing_engine_idle_ext_01",
+  "02_heavy_throttle__Pershing_engine_throttle_ext_01", "02_light_idle__Vickers_engine_ext_idle_01",
+  "02_light_throttle__Vickers_engine_ext_throttle_loop_01"; origin and license as provided by the user
+- Processing (radaraddon): all down-mixed to mono; start clips: 5 ms fade-in, gentle compression (3:1) so the starter whine
+  carries, 150 ms fade-out; idle / throttle: 50 ms equal-power crossfade into seamless loops, loudness matched (idle -21 dB,
+  throttle -12 dB mean, limiter at -1 dBFS); Vorbis q5, original sample rates, not streamed
+- Use: TR-5 R1 tracked-vehicle engine (heavy tracks = Pershing, light tracks = Vickers): start once when the engine comes on,
+  then idle and throttle loops cross-faded by rpm / load
