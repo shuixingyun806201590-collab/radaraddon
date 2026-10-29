@@ -19,3 +19,4 @@
 - 10-28 滚出（被 RS-1 顶掉，交接超预算）：- 10-28 Claude：[VW-4](../tasks/2026-10-28-vw4-wheel-jitter.md)小车蹦;[TR-3](../tasks/2026-10-28-tracks-tr3.md)履带穿模/爬坡/液气;[EM-1 R6](../tasks/2026-10-27-emals-deck.md)弹射机头下掉,待验
 - 10-28 滚出（被 HA-2 顶掉）：- 10-28 Claude：[PERF-2/3](../tasks/2026-10-28-perf3-ai-pilot-tickets.md)+[FF-1](../tasks/2026-10-28-ff1-ai-friendly-fire.md)互射,已合,待验
 - 10-29 滚出（GV 规划占位，交接超预算）：- 10-28 Claude：[HA-2](../tasks/2026-10-28-ha2-heli-aim.md)直升机机炮/AGM打不中,已合整合线,待验
+- 10-29 滚出（被 AR-ANT/DIM-1 顶掉）：- 10-28 Claude：[RS-1](../tasks/2026-10-28-rs1.md)旋翼别人看不转,新通道rotor,待验

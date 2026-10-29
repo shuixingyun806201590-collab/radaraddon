@@ -34,7 +34,7 @@
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)；末包已迁出，实机未验。
 - `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)；待验
 - `AI打自己人`→[互射](lessons/ai-friendly-fire.md)
-- `机载雷达自锁 附属船 AESA看不到 近距串台`→[本机与距离](lessons/airborne-own-airframe.md)；`光栅 跟踪 头瞄`→[AR-1](lessons/airborne-radar-raster.md)；`ANT串线`→[AR-ANT](lessons/airborne-ant-crosstalk.md)。
+- `机载雷达自锁 附属船 AESA 串台 ANT串线 光栅头瞄`→[本机](lessons/airborne-own-airframe.md)/[AR-ANT](lessons/airborne-ant-crosstalk.md)/[AR-1](lessons/airborne-radar-raster.md)。
 
 ## 旧笔记
 [历史入口](legacy-index.md)：tick/火控/飞行弹/远距/旧交接/未入树。

@@ -36,7 +36,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-29 Claude：[TR-4](docs/ai/tasks/2026-10-29-tracks-tr4.md)自动档/宽度采样/穿甲断履带+扳手修,待验
-- 10-28 Claude：[RS-1](docs/ai/tasks/2026-10-28-rs1.md)旋翼别人看不转,新通道rotor,待验
+- 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20,已合,待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
