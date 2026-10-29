@@ -84,21 +84,32 @@
 - 32 块面板上限和 4×4 格子是我拍的数，Opus 复核时按性能改，不要为了"更大"放宽。
 - 搜索雷达"雷达机状态"抽共享是本期唯一碰老代码的地方，要有 K1 式的回归（旧搜索雷达行为不变）。
 
-## 6 拆卡草稿（策划填）
-执行档 / 审查档按 [ROSTER](../AGENTS-ROSTER.md)；任务卡由 Opus 写，Fable 审卡；美术卡走界面美术循环。所有新包走独立通道 `console`，不动主通道。
+## 6 拆卡（10-29 D0 定稿后重写；按第 7 段拍板，接线成为第一期必做）
+执行档 / 审查档按 [ROSTER](../AGENTS-ROSTER.md)；任务卡由 Opus 写，Fable 审卡；美术卡走界面美术循环。**所有卡的结构、键名、端口表、上限、不变量以 [TK-007](../../../工作经验/tech/TK-007-radar-console.md) 为准**，任务卡第 2 段抄它的不变量，不另定。所有新包走独立通道 `radaraddon:console`，主通道不加包不升协议。基线统一 `integrate-20261014`（写卡时取当时提交号）。
 
-**第一期：能搭出一台可用的苏式搜索雷达席**
+**第一期：能搭出一台"必须接线才会动"的苏式搜索雷达席**
 
-| # | 标题 | 一句话目标 | 执行 / 审查 | 依赖 | 并行 |
-|---|---|---|---|---|---|
-| D0 | 操作台结构定稿 | 定死：面板方块（六向、4×4 格、连通判定 = 相邻同朝向、上限 32）、核心、席位、部件物品与功能槽清单、独立通道包清单、NBT 键；写成技术卡供后续卡引用 | A Fable / B Opus | 拍板后 | 先行 |
-| D1 | 面板与操作台骨架 | 面板方块放置自动连通、拆分、核心绑定、创造栏；核心接入天线页作为第五种控制台；只有核心 tick | C 本机 Grok 4.7 / B Opus | D0 | 与 D2 并行 |
-| D2 | 部件格子与交互 | 部件物品放到格子、拆下掉落、准星点击 / 拖动 / 滚轮、服务端权威校验（96 格、席位）、独立通道同步、扳手改功能槽 | C 本机 Grok 4.7 / A Fable（网络 + 防作弊） | D0 | 与 D1 并行 |
-| D3 | 雷达机状态共享与功能槽接线 | 搜索雷达的量程 / 模式 / 开关 / IFF / 数据链 / 扇扫状态抽成共享状态，旧方块行为不变（回归测试）；核心复用它驱动天线；功能槽按第 5 段第 4 条接到状态上；席位有人计入"在用" | C 本机 Grok 4.7 / B Opus；K1 回归 | D1、D2 | 串行 |
-| D4 | 显示部件 | 2×2 PPI 部件复用现有像素画布 + PPI 画法（余辉、拖尾、CRT），新增 1 格 A 显（取现有回波谱带）、2×2 B 显（方位–距离）；LOD / 可见才刷新照现有屏幕；橙 / 绿两套配色 | C 本机 Grok 4.7 / B Opus | D1，美术 A2 | 与 D3 并行 |
-| D5 | 席位与多人 | 椅子坐下进入席位（视角对准面板、准星限制在面板范围）、离开恢复；多席位多人、部件占用先到先得；VS 船上坐标换算 | C 本机 Grok 4.7 / B Opus（VS 坐标 A 档复核） | D2 | 与 D4 并行 |
-| D6 | 预设模板与配方 | 一本"搜索员席说明书"物品（图示摆法）+ 一键按模板摆放（创造）；生存配方 JSON（部件 / 面板 / 核心）；语言文件 | C 云 Sonnet 5.5 / B Opus | D1–D5 | 收尾 |
-| D7 | 第一期实测 | 第 4 段方案一"实测看什么"全部；单机 + 专用服 + 航母上；记帧率与 MSPT | 用户实测，Grok 4.6 整理 | D1–D6 进整合线 | 收尾 |
+| # | 标题 | 目标（玩家可见） | 文件范围（新包 `console/`、`client/console/`） | 接口（给别的卡用） | 验收要点 | 执行 / 审查 | 依赖 | 并行 |
+|---|---|---|---|---|---|---|---|---|
+| D0 | 结构与接线定稿 | — | TK-007、本段 | TK-007 全文 | 已完成（10-29） | A Fable / B Opus | 拍板 | — |
+| D1 | 面板 + 核心骨架 | 放面板、框架、核心，相邻自动成一台；拆开变"未通电"；核心天线页能绑碟 | 方块/BE：`ConsolePanelBlock(+Entity)`、`ConsoleFrameBlock`、`ConsoleCoreBlock(+Entity)`、`ConsoleMembers`（BFS）、创造栏；老代码：`AntennaBindOps.Kind.CONSOLE`、`AntennaIndex` 控制台枚举、`operatesConsole` | 面板 `corePos()`、核心 `members()`；面板 NBT `CoreX/Y/Z`、核心 `Members`；通道 `ConsoleNetwork` 骨架（包 2/3 空实现） | TK-007 1.2/1.4/1.5 全部规则；两核心拒绝；32 上限；读档后成员恢复；旧搜索雷达天线页不变 | C 本机 Grok 4.7 / B Opus | D0 | **A 组**（与 D2a、D3a 并行） |
+| D2a | 部件格子与交互 | 部件放上格子、拆下掉落、准星点/拖/滚轮能改部件状态并同步给旁人（此时部件还不驱动雷达） | `ConsolePartType` 注册表 + 13 种部件、`ConsolePartItem`、`ConsolePanelBlockEntity.Parts` NBT、`ConsoleHit`（格子换算，含斜台）、`ConsoleActPacket`、`ConsolePanelSyncPacket`、`ConsoleValuePacket`、`ConsolePartLease`、客户端 `ConsolePanelRenderer`（部件小模型批画，LOD） | `ConsolePartType.read(state)→端口值`、`write(state, action)`；`ConsolePart` 实例 `(panelPos, cell)` | TK-007 2 表全部部件可放可操作；3.9 防作弊（6 格/96 格/seq/限速/租约）；船上点击不偏；128 上限；`test_console_net.py` | C 本机 Grok 4.7 / **A Fable**（网络+防作弊） | D0（面板 BE 用 D1 的类名，可先用桩） | **A 组** |
+| D2b | 接线系统 | 拿线缆点端口 A 再点端口 B 就连上，线缆有颜色有垂度；接错有提示；剪线钳剪线；未接线的部件不起作用 | `ConsolePort`、`ConsoleSignal`、`ConsoleGraph`（边表、拓扑序、环检测、全量求值）、`ConsoleCableItem`、`ConsoleCutterItem`、`ConsoleCorePorts`（端口座映射，端口暂时只有默认值）、`ConsoleFeedbackPacket`、`ConsoleCoreSyncPacket` 填实、客户端 `ConsoleCableRenderer` + 端口悬停 HUD | `ConsoleGraph.evaluate(core)`；`ConsoleGraph.connect/disconnect → 错误码`；核心 NBT `Cables` | TK-007 3.2–3.5、3.7、3.9、3.10 全部；`test_console_graph.py`、`test_console_ports.py`；192 上限；拆面板/拆核心线缆去留按 1.5 | C 本机 Grok 4.7 / **A Fable** | D1、D2a | **B 组**（与 D3a 并行；与 D4、D5 可并行） |
+| D3a | 雷达机状态抽取 | 玩家看不出变化：旧搜索雷达方块一切照旧 | 老代码：`SearchRadarBlockEntity` 内部改持 `RadarSetState`；抽 `RadarSetScan.drive/scan`、`RadarSetDriver`；`LockShipPacket` 服务端逻辑抽成可调用方法；`TWS_HALF_ANGLE` 变参数 | `RadarSetState`（键见 TK-007 4.3）、`RadarSetScan`、`RadarSetDriver.apply` | **K1 式回归**：旧 NBT 往返、`ScanDataPacket` 字段序、天线命令优先级不变（`test_radar_set_state.py` 在旧代码上失败）；不碰内核 | C 本机 Grok 4.7 / B Opus | D0 | **A 组** |
+| D3b | 核心端口接雷达机 | 把拨杆接到 `set.pwr` 雷达才开机，旋钮接 `set.range` 才能换量程……整张 4.2 端口表生效；坐着/看着不自动关机 | `ConsoleCorePorts` 填实 IN/OUT 求值、`ConsoleCoreBlockEntity.serverTick` 接 `RadarSetDriver` + `RadarSetScan`（key = 核心坐标）、`SensorIdlePower` 加席位判定、`DataLinkRegistry` 接入 | 核心 `radarSet()`；`ScanDataPacket` 以核心坐标发出 | 4.2 表每个端口一条验收（接上生效、拆线回默认）；未接线 = 全关；10 分钟坐着不关机；主通道包数不变 | C 本机 Grok 4.7 / B Opus | D2b、D3a | **C 组**（与 D4、D5 并行） |
+| D4 | CRT 显示部件 | 接上 `out.video_ppi` 的 CRT 在面板上亮起琥珀色 PPI，有余辉；A 显 / B 显各一种 | `client/display/PpiPalette`（从 `SearchPpiPainter` 抽常量，GREEN 不变）、`AScopePainter`、`BScopePainter`、`ConsoleCrtRenderer`（在面板 BER 内，门控照 `SensorDisplayRenderer`）、`DisplayTexturePool` 矩形画布、CRT 部件 IN 端口与回退 | `PpiPalette.AMBER` 字段表（供 A2 填数值）；V 句柄解析 | TK-007 6 全部；未接线画"无视频"；96 格外不画、背面不画、LOD 三档；旧墙屏 PPI 像素不变（截图对比） | C 本机 Grok 4.7 / B Opus | D1、D2a（CRT 是部件）；D2b 只需 V 端口桩 | **B 组**（美术 A2 可晚到：先用默认琥珀值） |
+| D5 | 席位与贴近视角 | 放椅子坐下，视角锁向面板，鼠标在面板范围内动准星，Z 贴近；多人各坐各的 | `ConsoleSeatBlock`、`ConsoleSeatEntity`、`ConsoleSeats`（核心 `Seats` 表）、`ConsoleSeatPacket`、客户端 `ConsoleSeatView`（视角锁/限幅/FOV）、`ConsoleAccess` 钩子 | `ConsoleSeats.anySeated(sl, core)`（D3b 用）；`ConsoleSeatView.active()`（A3 用） | TK-007 5 全部；船上距离判定走 `pointToWorld`（TK-004）；4 席上限；下席恢复视角；旁观/死亡自动下席 | C 本机 Grok 4.7 / B Opus（VS 坐标 **A 档复核**） | D1（椅子挂面板）；D2a（准星操作） | **B 组** |
+| D6 | 说明书与一键模板 | 创造模式拿说明书点"摆放"，核心周围按模板摆好面板、部件并接好线，坐下即用 | `console_manual` 物品 + 界面、`ConsoleTemplate`（JSON 读取/校验/放置/接线）、`ConsoleTemplatePacket`、`data/radaraddon/console_templates/search_operator.json`、语言文件（zh_cn/en_us 全部 `console.*` 键）、铭牌贴图键 | 模板 JSON 格式（第二期火控席复用） | 空地一键摆出可用席位并看到回波；"只接线"模式在已摆好的台子上补齐 4.2 表；空间不足报 `TEMPLATE_SPACE`；无配方 | C 云 Sonnet 5.5 / B Opus | D2b、D3b、D4、D5 | 收尾 |
+| D7 | 第一期实测 | 第 4 段方案一"实测看什么"全部 + 接线项（接错提示、剪线、拆核心提示）；单机 + 专用服 + 航母上；记帧率与 MSPT | — | — | 全部通过才回第 8 段 | 用户实测，Grok 4.6 整理 | D1–D6 进整合线 | 收尾 |
+
+**并行建议（多会话）**：
+- A 组（D0 后立刻三会话并行）：D1、D2a、D3a 互不碰文件（D1 老代码只碰天线枚举，D3a 只碰搜索雷达 BE，D2a 全新文件）。D2a 对面板 BE 的依赖用 TK-007 定死的类名和 `Parts` 键先写，D1 合入后对一次。
+- B 组（D1+D2a 合入后三会话并行）：D2b、D4、D5。D4 对 V 端口只需一个返回 `{corePos, PPI}` 的桩；D5 不碰图。
+- C 组：D3b 等 D2b+D3a；可与 D4、D5 同时进行。
+- 美术 A1 从拍板起就能做（不等代码）；A2 等 D4 的 `PpiPalette` 字段表；A3 等 D5 第一版。
+- 共享文件登记（AGENTS_HANDOFF）：`AntennaBindOps`/`AntennaIndex`（D1）、`SearchRadarBlockEntity`（D3a）、`SearchPpiPainter`（D4）、`SensorIdlePower`（D3b）。其余全是新文件。
+
+**第二期入口已在 TK-007 预留**：`ext.*` 端口座第 4 面（发射架/火控/数据链外部设备）、`terminal_link` 跨台端子（≤48 格）、信号类型 `D`/`P` 占位、`Owner` 键与 `ConsoleAccess` 钩子、模板 JSON 格式。
 
 **美术（单列，按界面美术循环）**
 
@@ -136,5 +147,7 @@
 4. 余辉颜色 = "哪个不让玩家眼球视觉疲劳做哪个" → 定**琥珀/橙色**（低蓝光、暗环境长时间盯屏较舒适；亮度由增益/亮度旋钮可调，余辉尾迹不过亮）；绿色作为可选配色保留。A2 按此出参数。
 5. 旧窗口入口 = **不要**（核心不提供右键开旧搜索雷达窗口）。
 6. 配方 = **第一期无配方**，只创造模式（D6 删去配方，只做说明书/模板）。
+
+**D0 补充说明（10-29，Fable）**：拍板第 2 条推翻了第 5 段取舍 2，接线模型已在 [TK-007](../../../工作经验/tech/TK-007-radar-console.md) 定死（端口/5 种信号类型/扇入 1 扇出 8/无环/服务端每 tick 全量求值/独立通道 7 个包/新 NBT 键/上限表）。随之调整：① 第 5 段取舍 4 的功能槽改为核心端口表（TK-007 4.2），"未接线 = 默认关"；② MTI 第一期只是显示端的杂波开关（内核没有玩家可用的 MTI 开关，只有调试图层）；③ 扇扫半角 75° 常量变成端口参数；④ 拆核心会删全部线缆，拆前提示；⑤ 第一期不跨台、不接外部设备，入口已预留。仍需用户拍板的点见本卡提交说明（≤3 条）。
 
 ## 8 回顾（实测后补）
