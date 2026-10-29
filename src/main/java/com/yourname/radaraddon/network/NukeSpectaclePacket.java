@@ -15,12 +15,19 @@ public class NukeSpectaclePacket {
 	public final double z;
 	/** 0=核弹 1=大型 2=中型 3=小型 */
 	public final byte kind;
+	/** False when a weapon supplies its own explosion sound. Visuals remain unchanged. */
+	public final boolean playAudio;
 
 	public NukeSpectaclePacket(double x, double y, double z, byte kind) {
+		this(x, y, z, kind, true);
+	}
+
+	public NukeSpectaclePacket(double x, double y, double z, byte kind, boolean playAudio) {
 		this.x = x;
 		this.y = y;
 		this.z = z;
 		this.kind = kind;
+		this.playAudio = playAudio;
 	}
 
 	public static void encode(NukeSpectaclePacket msg, FriendlyByteBuf buf) {
@@ -28,10 +35,11 @@ public class NukeSpectaclePacket {
 		buf.writeDouble(msg.y);
 		buf.writeDouble(msg.z);
 		buf.writeByte(msg.kind);
+		buf.writeBoolean(msg.playAudio);
 	}
 
 	public static NukeSpectaclePacket decode(FriendlyByteBuf buf) {
-		return new NukeSpectaclePacket(buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readByte());
+		return new NukeSpectaclePacket(buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readByte(), buf.readBoolean());
 	}
 
 	public static void handle(NukeSpectaclePacket msg, Supplier<NetworkEvent.Context> ctx) {

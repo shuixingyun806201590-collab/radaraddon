@@ -5,6 +5,8 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
+- 扫射FX / GPT：[扫射FX](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)，CBC机炮/小榴弹独立网格，不用MC粒子；26c17f31已合78748922，封装过，未部署/实机待验。
+- JH-2 / GPT复核：[超时绕门/移动余量/补弹时序](docs/ai/reviews/2026-10-29-jh2-gpt.md)，fix/jh2-multipass@83f3c89c，合线f105c042；编译/离线通过，未部署，实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
 - ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
@@ -21,7 +23,9 @@
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
+- JH-2 / Claude 子会话 10-29：[jh17 多轮退化](docs/ai/tasks/2026-10-29-jh2-multipass.md) 盘旋→转入俯角受控+AGM 每 20 s 补 1；`fix/jh2-multipass` 已推，未合线未部署，游戏待验。
 - GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md)，GV-1/2/3 分支进行中。
+- SH-3 玩家舰船AI核心 / Fable：[卡](docs/ai/tasks/2026-10-29-sh3-player-ship-ai.md)，`feat/sh3-player-ship-ai` 已推，ext 协议7，离线过，实机待验（5a–f），未合未部署。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线
@@ -34,9 +38,8 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-29 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)贴地防穿模/上段松紧/断带边开边铺,协议track=3,已合,待验
+- 10-29 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)+R1/音效+[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)点方块红石/平衡肘/碾压,track=4,已合,待验
 - 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
-- 10-29 Claude：[TR-4](docs/ai/tasks/2026-10-29-tracks-tr4.md)自动档/宽度采样/穿甲断履带+扳手修,待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

@@ -1,0 +1,82 @@
+[
+  {
+    "output": "src/main/resources/assets/radaraddon/sounds/naval_cannon_fire.ogg",
+    "duration_s": 9.711,
+    "sample_rate": 44100,
+    "channels": 1,
+    "decoded_peak_dbfs": -2.966,
+    "filter": "[0:a]aformat=channel_layouts=mono,asetrate=43200,aresample=44100,highpass=f=32,bass=g=2:f=90:w=0.6[a];[1:a]aformat=channel_layouts=mono,aresample=44100,lowpass=f=2400,volume=0.3,adelay=110[b];[a][b]amix=inputs=2:normalize=0,acompressor=threshold=0.2:ratio=2:attack=2:release=140",
+    "gain_db": -2.203,
+    "sha256": "57cff822038d939ac53b0f22e396d093b1dae4115bec561af41bce7a22f0e300",
+    "sources": [
+      {
+        "file": "Game/PostScriptum/Vehicles/Axis/Cannons_sound/120mm_cannon/120mm_Cannon_fire_initial_3p_01.ogg",
+        "sha256": "f4570f7d326b052ec7107ada2fa1f14bdc7c89121149ba406dc23a0dcc2f97de"
+      },
+      {
+        "file": "Game/PostScriptum/Vehicles/Axis/Cannons_sound/105mm_Cannon/105mm_echo_close_01.ogg",
+        "sha256": "ce1648e15a11ecb52b6a13e7cedabc07a12105b7f2f64003dc8c273da4806c83"
+      }
+    ]
+  },
+  {
+    "output": "src/main/resources/assets/radaraddon/sounds/naval_cannon_fire_far.ogg",
+    "duration_s": 6.007,
+    "sample_rate": 44100,
+    "channels": 1,
+    "decoded_peak_dbfs": -4.891,
+    "filter": "[0:a]aformat=channel_layouts=mono,asetrate=43200,aresample=44100,highpass=f=35,lowpass=f=1900[a];[1:a]aformat=channel_layouts=mono,aresample=44100,lowpass=f=1000,volume=0.25,adelay=120[b];[a][b]amix=inputs=2:normalize=0",
+    "gain_db": -3.527,
+    "sha256": "3798a6aa23baf70d99b8a2b91135edacf91865615a91a6e539ceb1828ef22d35",
+    "sources": [
+      {
+        "file": "Game/PostScriptum/Vehicles/Axis/Cannons_sound/120mm_cannon/120mm_Cannon_fire_far_3p_01.ogg",
+        "sha256": "c558fdb774d5b39e683ed5ac6d2e0cc1132d6c62b57e2a40bfda9b7e9455eb77"
+      },
+      {
+        "file": "Game/PostScriptum/Audio/Explosion/Artillery/Fire/Artillery_fire_distant_01.ogg",
+        "sha256": "3f5e787c0d037c53ca6471de567505643917d005a974a0ce7f045e9c1f5d798b"
+      }
+    ]
+  },
+  {
+    "output": "src/main/resources/assets/radaraddon/sounds/naval_shell_explode_near.ogg",
+    "duration_s": 6.931,
+    "sample_rate": 44100,
+    "channels": 1,
+    "decoded_peak_dbfs": -3.108,
+    "filter": "[0:a]aformat=channel_layouts=mono,asetrate=43200,aresample=44100,highpass=f=30[a];[1:a]aformat=channel_layouts=mono,asetrate=43200,aresample=44100,highpass=f=30,lowpass=f=650,volume=0.5,adelay=35[b];[a][b]amix=inputs=2:normalize=0,acompressor=threshold=0.22:ratio=2:attack=2:release=160",
+    "gain_db": -0.714,
+    "sha256": "0afdcb8eec9048c6192e1a83602d6d9c0006e55ee45ccc19ceb47f5db0d3df23",
+    "sources": [
+      {
+        "file": "Game/PostScriptum/Audio/Explosion/Shell_explosions/Large_HE/Close/Shell_explosion_large_HE_close_01.ogg",
+        "sha256": "ac3425353da5245fa11630e50dad03dabb9c14317b51940f0ba8345ebf02b876"
+      },
+      {
+        "file": "Game/PostScriptum/Audio/Explosion/Ordinance/500lb_Bomb/Close/500lb_bomb_explosion_close_01.ogg",
+        "sha256": "5e2fa7225e0bc92c6835ff39a1302666b499136dccc623038c2da983b6f27600"
+      }
+    ]
+  },
+  {
+    "output": "src/main/resources/assets/radaraddon/sounds/naval_shell_explode_far.ogg",
+    "duration_s": 6.389,
+    "sample_rate": 44100,
+    "channels": 1,
+    "decoded_peak_dbfs": -4.932,
+    "filter": "[0:a]aformat=channel_layouts=mono,asetrate=43200,aresample=44100,highpass=f=35,lowpass=f=1800[a];[1:a]aformat=channel_layouts=mono,asetrate=43200,aresample=44100,highpass=f=35,lowpass=f=900,volume=0.35,adelay=70[b];[a][b]amix=inputs=2:normalize=0",
+    "gain_db": -9.827,
+    "sha256": "5b484d8612894676559ad04f4bde2716a31cde0a027cb860d6093724b774c2ea",
+    "sources": [
+      {
+        "file": "Game/PostScriptum/Audio/Explosion/Shell_explosions/Large_HE/Far/Shell_explosion_large_HE_far_01.ogg",
+        "sha256": "a1439b4de80b4b1a99800596cde9658736b42edefc9f04a9a03a25f6bb1c1898"
+      },
+      {
+        "file": "Game/PostScriptum/Audio/Explosion/Ordinance/500lb_Bomb/Far/500lb_bomb_explosion_far_01.ogg",
+        "sha256": "9f0ed3b1bfd9f7414a73b54bf3709f37ec0b3226d22b71863902fa52324a5645"
+      }
+    ]
+  }
+]

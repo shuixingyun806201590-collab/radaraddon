@@ -10,10 +10,11 @@ import com.yourname.radaraddon.destruction.WeaponDestruction;
 import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.munitions.WeaponSpectacle;
-import com.yourname.radaraddon.ordnance.OrdinanceFlightAudio;
+import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.Position;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -47,9 +48,14 @@ public final class NavalWarhead {
 		if (at == null) {
 			return false;
 		}
-		WeaponSpectacle.broadcast(level, at.x, at.y, at.z, kind.spectacle, kind.power);
+		// 响档（HE / 舱内爆）用巨炮专用近远两层爆音，关掉通用演出音层（视觉、伤害、击退不变）；碎裂小爆照旧。
+		WeaponSpectacle.broadcast(level, at.x, at.y, at.z, kind.spectacle, kind.power, !kind.loud);
 		if (kind.loud) {
-			OrdinanceFlightAudio.playDetonate(level, at.x, at.y, at.z);
+			float pitch = 0.97F + level.random.nextFloat() * 0.06F;
+			level.playSound(null, at.x, at.y, at.z, ModSounds.NAVAL_SHELL_EXPLODE_NEAR.get(),
+					SoundSource.WEATHER, 1.0F, pitch);
+			level.playSound(null, at.x, at.y, at.z, ModSounds.NAVAL_SHELL_EXPLODE_FAR.get(),
+					SoundSource.WEATHER, 0.75F, pitch);
 		}
 		if (source != null) {
 			TaggedBlastTrace.tag(WeaponDestruction.mainBlastId(source.getUUID()), "naval-" + kind.name());

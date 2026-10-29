@@ -826,7 +826,7 @@ check("new Jdam2TansheEntity(" in gw and "TaovHeBlast.JDAM2_POWER" in gw and "Ai
 check("JDAM_TRACK = 60;" in gp and "JDAM_LEAD_MIN = 20;" in gp
       and "Math.hypot(g.pos.x - bp.x, g.pos.z - bp.z) / Math.max(JDAM_LEAD_MIN, Math.hypot(bv.x, bv.z) * 20.0)" in gp
       and gp.count("dropJdam(l, ship,") == 1 and "JDAM_SECOND" not in gp
-      and "now <= b.until" in gp and "p.gun = !jdam && !bomb && !nuke;" in gp and "p.agm = jdam || bomb || nuke ? 0 : agm;" in gp
+      and "now <= b.until" in gp and "p.gun = !jdam && !bomb && !nuke;" in gp and "p.agm = jdam || bomb || nuke ? 0 : agm.rounds;" in gp
       and "const JDAM_TRACK = 60, JDAM_LEAD_MIN = 20, BOMB_STICK = 6, BOMB_WING = 3;" in VIEWER.read_text(encoding="utf-8")
       and "hlen(sub(b.g.p, b.p)) / Math.max(JDAM_LEAD_MIN, hlen(b.v) * 20)" in VIEWER.read_text(encoding="utf-8"),
       "JDAM: one a release at the pass target, GPS point follows the target led by the bomb's own time to it (horizontal distance / its "

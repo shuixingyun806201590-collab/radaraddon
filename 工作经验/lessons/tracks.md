@@ -1,4 +1,4 @@
-# 履带：滑移转向按抓地力驱动；整圈环带由排尾格画；整格接地外形防穿模
+# 履带：抓地转向、排尾环带、整格接地防穿模
 
 - 状态：离线仿真 / 资源检查已过；游戏待验
 - 适用范围：`vehicle/wheel/Track*`、`WheelGround`（接地外形）、`WheelVehicleSolver.trackDrive`、`client.Track*`；Create 0.5.1.j、GeckoLib 4.7；2026-10-28

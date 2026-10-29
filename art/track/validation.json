@@ -2,13 +2,13 @@
  "errors": [],
  "models": {
   "light": {
-   "cubes": 76,
-   "bones": 10,
+   "cubes": 93,
+   "bones": 14,
    "item_cubes": 19
   },
   "heavy": {
-   "cubes": 84,
-   "bones": 10,
+   "cubes": 101,
+   "bones": 14,
    "item_cubes": 19
   }
  },
@@ -30,6 +30,8 @@
   "贴图全不透明"
  ],
  "replays": [
+  "bogieStep_track_h",
+  "bogieStep_track_l",
   "diffturn_track_h",
   "diffturn_track_l",
   "ditchD_track_h",

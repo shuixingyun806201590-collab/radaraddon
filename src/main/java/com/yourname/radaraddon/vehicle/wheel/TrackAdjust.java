@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * <ul>
  *   <li>端格（车头格 = 诱导轮，车尾格 = 主动轮）：点顶面 = 上移 1 px，点朝外的端面 = 向外 1 px；潜行反向；</li>
  *   <li>任意一格点外侧面：整排换预设外形（默认 → 前伸 → 马克菱形 → 默认），潜行 = 整排拆 / 装侧裙；</li>
+ *   <li>TR-6 F 中间格点顶面：整排悬挂在扭杆独立 / 平衡肘双轮转向架（{@link TrackBogie}）之间切换；</li>
  *   <li>端轮抬到挡泥板以上时自动拆整排侧裙（{@link TrackPose#fenderDyMax}）；端轮没降回去不许装。</li>
  * </ul>
  */
@@ -34,6 +35,10 @@ public final class TrackAdjust {
 			return true;
 		}
 		int type = TrackPose.cellType(state.getValue(TrackBlock.FRONT), state.getValue(TrackBlock.BACK));
+		if (type == TrackPose.MID && face == Direction.UP) {
+			toggleBogie(level, pos, be, player);
+			return true;
+		}
 		if (type != TrackPose.FRONT_END && type != TrackPose.REAR_END) {
 			tell(player, Component.translatable("radaraddon.track.end_only"));
 			return false;
@@ -62,47 +67,6 @@ public final class TrackAdjust {
 		return true;
 	}
 
-	// ---- TR-3 履带悬挂界面（TrackConfigPacket）：不靠扳手点哪个面 ----
-
-	/** 本排车头格（诱导轮，{@code front}）/ 车尾格（主动轮）端轮 dy / dz 各挪 ddy / ddz px；抬过挡泥板自动拆侧裙。 */
-	public static void nudgeEnd(Level level, BlockPos pos, boolean front, int ddy, int ddz, Player player) {
-		if (level == null || pos == null || !(level.getBlockState(pos).getBlock() instanceof TrackBlock block)) return;
-		List<BlockPos> row = row(level, pos);
-		if (row.size() < 2) {
-			tell(player, Component.translatable("radaraddon.track.end_only"));
-			return;
-		}
-		TrackBlockEntity be = cell(level, row.get(front ? 0 : row.size() - 1));
-		if (be == null) return;
-		be.setEnd(be.endDy() + ddy, be.endDz() + ddz);
-		if (skirtOn(level, row) && maxDy(level, row) > TrackPose.fenderDyMax(block.kind())) {
-			setSkirt(level, row, false);
-			tell(player, Component.translatable("radaraddon.track.skirt_auto_off"));
-		}
-	}
-
-	/** 本排换下一个外形预设（同扳手点外侧面）。 */
-	public static void nextPreset(Level level, BlockPos pos, Player player) {
-		if (level != null && pos != null && level.getBlockState(pos).getBlock() instanceof TrackBlock block) cyclePreset(level, pos, block.kind(), player);
-	}
-
-	/** 本排拆 / 装侧裙（同扳手潜行点外侧面）。 */
-	public static void flipSkirt(Level level, BlockPos pos, Player player) {
-		BlockState s = level == null || pos == null ? null : level.getBlockState(pos);
-		if (s != null && s.getBlock() instanceof TrackBlock block) toggleSkirt(level, pos, s, block.kind(), player);
-	}
-
-	/** 本排第 i 格（0 = 车头格）；没有 → null。 */
-	public static TrackBlockEntity rowCell(Level level, BlockPos pos, int i) {
-		List<BlockPos> row = row(level, pos);
-		return i >= 0 && i < row.size() ? cell(level, row.get(i)) : null;
-	}
-
-	/** 本排格数。 */
-	public static int rowSize(Level level, BlockPos pos) {
-		return level != null && pos != null && level.getBlockState(pos).getBlock() instanceof TrackBlock ? row(level, pos).size() : 0;
-	}
-
 	/** 整排换下一个预设：两端端轮一起设；马克（端轮高过挡泥板）自动拆侧裙，回到默认自动装回。 */
 	private static void cyclePreset(Level level, BlockPos pos, WheelKind kind, Player player) {
 		List<BlockPos> row = row(level, pos);
@@ -122,6 +86,18 @@ public final class TrackAdjust {
 		boolean fits = presets[next][0] <= TrackPose.fenderDyMax(kind);
 		if (!fits || next == 0) setSkirt(level, row, fits);
 		tell(player, Component.translatable("radaraddon.track.preset", Component.translatable("radaraddon.track.preset." + next)));
+	}
+
+	/** TR-6 F 整排换悬挂样式（每格都记，{@link TrackBlockEntity#setBogie}）：扭杆独立 ↔ 平衡肘；回显能配成几组。 */
+	private static void toggleBogie(Level level, BlockPos pos, TrackBlockEntity be, Player player) {
+		List<BlockPos> row = row(level, pos);
+		boolean on = !be.rowBogie();
+		for (BlockPos p : row) {
+			TrackBlockEntity t = cell(level, p);
+			if (t != null) t.setBogie(on);
+		}
+		int pairs = TrackBogie.pairs(row.size());
+		tell(player, Component.translatable(!on ? "radaraddon.track.bogie.off" : pairs > 0 ? "radaraddon.track.bogie.on" : "radaraddon.track.bogie.none", pairs));
 	}
 
 	private static void toggleSkirt(Level level, BlockPos pos, BlockState state, WheelKind kind, Player player) {

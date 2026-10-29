@@ -5,7 +5,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * TR-4 CBC 弹丸命中方块的回调入口（{@code MixinAbstractBigCannonProjectile} / {@code MixinAbstractAutocannonProjectile} 按类名字符串反射找
+ * TR-4 CBC 弹丸命中方块的回调入口（TR-5 R1：排已断带 / 甩掉 → {@link #NOT_TRACK}，CBC 照常可以打掉这一格）（{@code MixinAbstractBigCannonProjectile} / {@code MixinAbstractAutocannonProjectile} 按类名字符串反射找
  * {@link #cbc}，外部 Mixin 不硬引本模组实现）。顶层类，签名只用原版类型，改签名要同时改两个 Mixin。
  */
 public final class TrackArmorBridge {
@@ -22,6 +22,8 @@ public final class TrackArmorBridge {
 	public static int cbc(Entity projectile, BlockPos pos, Vec3 at, boolean big) {
 		if (projectile == null || pos == null || projectile.level().isClientSide) return NOT_TRACK;
 		if (!TrackArmor.isTrack(projectile.level().getBlockState(pos))) return NOT_TRACK;
+		// TR-5 R1 这一排已经断带 / 甩掉：照 CBC 原样算（再被打中才能把这一格打掉）
+		if (projectile.level().getBlockEntity(pos) instanceof TrackBlockEntity t && t.rowState() != TrackDamage.OK) return NOT_TRACK;
 		int round = TrackArmor.roundOf(projectile, big);
 		if (round < 0) return IMMUNE;
 		TrackArmor.hit(projectile.level(), pos, at, round, !big && TrackArmor.fast(projectile));
