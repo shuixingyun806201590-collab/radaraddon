@@ -21,6 +21,7 @@
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
+- JH-2 / Claude 子会话 10-29：[jh17 多轮退化](docs/ai/tasks/2026-10-29-jh2-multipass.md) 盘旋→转入俯角受控+AGM 每 20 s 补 1；`fix/jh2-multipass` 已推，未合线未部署，游戏待验。
 - GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md)，GV-1/2/3 分支进行中。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 

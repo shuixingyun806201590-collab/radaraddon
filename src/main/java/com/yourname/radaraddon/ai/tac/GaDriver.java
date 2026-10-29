@@ -283,6 +283,7 @@ public final class GaDriver {
 		ADOPTED.clear();
 		BOOKS.clear();
 		GaSense.forgetPlayers();
+		GaAgmStock.reset();
 		GaRoster.reset();
 	}
 }

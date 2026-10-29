@@ -28,7 +28,7 @@ import java.util.List;
  * the first at the pass target if it is a VS hull (else the nearest in range), the second at the next one in range ahead of us, or the
  * same hull when there is only one; in a dive, terrain / buildings in front are checked every 5 ticks (GaSense.blocked) for an early
  * side-break; the gun fires continuously (AiNoseGun.continuous);
- * AGM_ROUNDS virtual rounds refilled after REFILL_IDLE s without a target. Rockets every ROCKET_EVERY ticks while the planner says so,
+ * GaAgmStock.ROUNDS virtual rounds, one back every GaAgmStock.every() s out of a pass (JH-2: egress / orbit / patrol / approach). Rockets every ROCKET_EVERY ticks while the planner says so,
  * unlimited (jh17-s25: HEAVY_ROUNDS S-25O a pass instead, GaWeapons.heavy; jh17-jdam / noxes-jdam: one JDAM a toss; jh17-bomb /
  * noxes-bomb: BOMB_ROUNDS high-drag bombs a low pass, wings alternating, with the boost's sonic boom and vapour; jh17-nuke: one nuke,
  * tossed over the shoulder at a VS hull or a fixed point, then out and removed); gun unlimited; flares. Cruise is fixed at CRUISE m/s (user 10-25 "强行给他数值为55m/s"), not the hull's own idealSpeed.
@@ -39,7 +39,7 @@ public final class GaPilot {
 	/** jh17-s25: S-25O rounds a pass, HEAVY_GAP ticks apart (user 10-25 "一次攻击可以发射4发", "俯冲中 400 m 时连发 4 发"). */
 	static final int HEAVY_ROUNDS = 4, HEAVY_GAP = 5;
 	/** The second AGM may lock a hull out to SECOND_MAX m (the first round leaves at most GaPlanner.AGM_MAX m from the nearer one). */
-	static final double REFILL_IDLE = 30, SECOND_CONE = Math.toRadians(60), SECOND_MAX = 900, CRUISE = 55, BLOCK_RANGE = 1000;
+	static final double SECOND_CONE = Math.toRadians(60), SECOND_MAX = 900, CRUISE = 55, BLOCK_RANGE = 1000;
 	/**
 	 * JDAM toss loadout (GA-5, user 10-25 "这个炸弹会短暂跟踪目标", "只需要投下一颗就够了"): one JDAM a release at the pass target; its GPS
 	 * point follows the target, led by the bomb's time to it (horizontal distance over the bomb's own horizontal speed, at least
@@ -71,7 +71,8 @@ public final class GaPilot {
 	final GaMemory memory = new GaMemory();
 	final AiNoseGun gun = new AiNoseGun();
 	final ArrayDeque<String> log = new ArrayDeque<>();
-	int agm = AGM_ROUNDS;
+	/** JH-2: the AGM rounds left and their refill clock. */
+	final GaAgmStock agm = new GaAgmStock();
 	GaTarget target;
 	List<GaTarget> seen = List.of();
 	long salvoAt = -1, lastRocket = Long.MIN_VALUE / 4;
@@ -83,6 +84,8 @@ public final class GaPilot {
 	TacPicture last;
 	boolean steering;
 	long shotsAgm, rockets, gunRounds, flares;
+	/** JH-2 (`strike show`): this pass's rockets / gun rounds / S-25O, counted from its turn-in. */
+	long passRockets, passGun, passHeavy;
 
 	boolean blocked;
 	int breakSide = 1;
@@ -181,11 +184,10 @@ public final class GaPilot {
 		}
 		p.hasAgm = agmT != null && !jdam && !bomb && !nuke;
 		if (agmT != null) p.apos = TacSense.v(agmT.pos);
-		if (!p.hasTarget && p.t - memory.lastTarget > REFILL_IDLE && agm < AGM_ROUNDS) {
-			agm = AGM_ROUNDS;
-			note(l, "补满 AGM（" + Math.round(REFILL_IDLE) + " 秒无目标）");
-		}
-		p.agm = jdam || bomb || nuke ? 0 : agm;
+		// JH-2: one round back every GaAgmStock.every() s while out of a pass (before: all 8 only after 30 s with no target at all)
+		if (!jdam && !bomb && !nuke && agm.tick(memory.phase, 1 / 20.0))
+			note(l, "补回 1 发 AGM（每 " + Math.round(GaAgmStock.every()) + " 秒），现 " + agm.rounds + "/" + AGM_ROUNDS);
+		p.agm = jdam || bomb || nuke ? 0 : agm.rounds;
 		if (memory.phase == GaMode.DIVE && lastPhase != GaMode.DIVE) { // a new pass: four S-25O, six bombs
 			heavyLeft = HEAVY_ROUNDS;
 			bombsLeft = BOMB_ROUNDS;
@@ -206,11 +208,12 @@ public final class GaPilot {
 		p.npos = tp.npos;
 		p.nvel = tp.nvel;
 		p.nearGap = tp.nearGap;
-		GaMode was = memory.mode;
+		GaMode was = memory.mode, wasPhase = memory.phase;
 		GaCommand c = GaFlight.plan(p, memory, flight);
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
+		passLog(l, p, wasPhase, c);
 		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM, c.dir.x, c.dir.y, c.dir.z, c.speed);
-		if (c.fireAgm && agm > 0 && agmT != null) {
+		if (c.fireAgm && agm.rounds > 0 && agmT != null) {
 			GaTarget second = agmT;
 			for (GaTarget g : seen) {
 				if (g.shipId > 0 && !g.same(agmT) && g.dist <= SECOND_MAX && ahead(nose, own, g.pos)) {
@@ -225,7 +228,7 @@ public final class GaPilot {
 		}
 		if (salvoAt >= 0 && now >= salvoAt) {
 			salvoAt = -1;
-			if (agm > 0) fireAgm(l, ship, GaSense.now(l, salvoSecond, own));
+			if (agm.rounds > 0) fireAgm(l, ship, GaSense.now(l, salvoSecond, own));
 		}
 		// JH-1: every round is laid on the strike point itself through its real flight (GaBallistics), the target's motion led
 		Vec3 tv = target == null ? Vec3.ZERO : target.vel;
@@ -234,6 +237,7 @@ public final class GaPilot {
 			if (GaWeapons.rocketAt(l, ship, own, nose, vec(c.strikeAt), tv, side)) {
 				lastRocket = now;
 				rockets++;
+				passRockets++;
 			}
 		}
 		if (heavy && c.fireHeavy && c.heavyAt != null && heavyLeft > 0 && now - lastHeavy >= HEAVY_GAP) {
@@ -242,6 +246,7 @@ public final class GaPilot {
 				lastHeavy = now;
 				heavyLeft--;
 				heavyShots++;
+				passHeavy++;
 				if (heavyLeft == 0) note(l, "S-25O 四发打完，" + (target == null ? "" : Math.round(target.dist) + " m"));
 			}
 		}
@@ -272,13 +277,33 @@ public final class GaPilot {
 		// the gun's rounds leave along their solution to the strike point, never more than the planner's gun cone off the nose (else quiet)
 		Vec3 lay = c.fireGun && c.strikeAt != null ? GaWeapons.gunLay(ship, nose, vec(c.strikeAt), tv, GaPlanner.GUN_CONE) : null;
 		gun.lay(lay);
-		if (lay != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, own.add(lay.scale(Math.max(GaPlanner.GUN_MAX, target == null ? 0 : target.dist))));
-		else gun.rest();
+		if (lay != null) {
+			int n = TacWeapons.gun(gun, l, ship, shipId, own.add(lay.scale(Math.max(GaPlanner.GUN_MAX, target == null ? 0 : target.dist))));
+			gunRounds += n;
+			passGun += n;
+		} else gun.rest();
 		if (c.flare) {
 			TacWeapons.flares(l, ship, shipId, own, nose);
 			flares++;
 		}
 		lastCmd = c;
+	}
+
+	/**
+	 * JH-2 (`strike show`): each dive's start - how high over the target, how far, the line of sight down and how far the target is off
+	 * the nose - and each dive's end - its rockets / gun rounds and why it ended - so a pass that does not shoot says why in the game.
+	 */
+	private void passLog(ServerLevel l, GaPicture p, GaMode wasPhase, GaCommand c) {
+		if (memory.phase == GaMode.DIVE && wasPhase != GaMode.DIVE && p.hasTarget) {
+			TacV rel = p.tpos.sub(p.pos), relH = rel.flat();
+			double above = -rel.y, rh = relH.len();
+			note(l, "第 " + (memory.passes + 1) + " 轮转入：高出目标 " + Math.round(above) + " m，水平 " + Math.round(rh) + " m，视线俯角 "
+					+ Math.round(Math.toDegrees(Math.atan2(above, rh))) + "°，目标偏机头 " + Math.round(Math.toDegrees(p.nose.flat().angle(relH)))
+					+ "°，速度 " + Math.round(p.vel.len()) + " m/s");
+			passRockets = passGun = passHeavy = 0;
+		} else if (wasPhase == GaMode.DIVE && memory.phase != GaMode.DIVE) {
+			note(l, "第 " + memory.passes + " 轮结束：火箭 " + passRockets + (heavy ? " S-25O " + passHeavy : "") + " 炮弹 " + passGun + "；" + c.mode.label + "（" + c.why + "）");
+		}
 	}
 
 	/** The nuke run is over: GaDriver removes the hull. */
@@ -408,9 +433,9 @@ public final class GaPilot {
 
 	private boolean fireAgm(ServerLevel l, Object ship, GaTarget t) {
 		if (t == null || !GaWeapons.agm(l, ship, shipId, t)) return false;
-		agm--;
+		agm.take();
 		shotsAgm++;
-		note(l, "发射 AGM → " + t.label() + "，" + Math.round(t.dist) + " m，剩 " + agm);
+		note(l, "发射 AGM → " + t.label() + "，" + Math.round(t.dist) + " m，剩 " + agm.rounds);
 		return true;
 	}
 
@@ -431,7 +456,7 @@ public final class GaPilot {
 		out.add("船" + shipId + "：" + (c == null ? "未开始" : c.mode.label + "（" + c.why + "）") + (steering ? "" : "，飞控未接上")
 				+ "，巡航 " + Math.round(cruise) + " m/s，已完成 " + memory.passes + " 轮攻击");
 		out.add("  目标 " + (target == null ? "无" : target.label() + " " + Math.round(target.dist) + " m") + "，视野内地面目标 " + seen.size()
-				+ "，AGM " + agm + "/" + AGM_ROUNDS + (heavy ? "，S-25O 本轮剩 " + heavyLeft + "/" + HEAVY_ROUNDS : "")
+				+ "，AGM " + agm.rounds + "/" + AGM_ROUNDS + "（每 " + Math.round(GaAgmStock.every()) + " 秒补 1）" + (heavy ? "，S-25O 本轮剩 " + heavyLeft + "/" + HEAVY_ROUNDS : "")
 				+ (bomb ? "，高阻弹本轮剩 " + bombsLeft + "/" + BOMB_ROUNDS + (boosting ? "，加速中" : "") : "") + "；累计 AGM " + shotsAgm
 				+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? " 高阻弹 " + bombShots + " 音爆 " + booms
 				: nuke ? " 核弹 " + (1 - nukesLeft) + (burstAt != null ? "（已爆）" : "") : " 火箭 " + rockets) + " 炮弹 " + gunRounds + " 干扰 " + flares);

@@ -16,7 +16,7 @@
 - `导弹过靶 AGM回追 关车悬停`→[气动能量](lessons/missile-aero-energy.md)。
 - `玩家弹打AI机 箔条每tick 锚点近炸`→[BAL1](lessons/player-missile-vs-ai.md)；待验
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署与传输](lessons/ds-workbench-deployment.md)；生产接缝已修，V2缺口未放行。
-- `jh17/直升机 打不准 VS船`→[对地瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)；替身过待验。
+- `jh17/直升机 打不准 VS船 多轮`→[对地瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)；替身过待验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[实体早退适配审查](lessons/munition-adapter-audit.md)；替身实机待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的与接触](lessons/munition-guidance-contact.md)；替身实机待验。
 - `旋翼别人看不转 扬尘不一致`→[旋翼同步](lessons/rotor-sync.md)；待验。
