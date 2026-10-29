@@ -1951,6 +1951,8 @@
   "gui.radaraddon.ship_ai_core.off": "AI off",
   "gui.radaraddon.ship_ai_core.unset_on": "Engage no-IFF: on",
   "gui.radaraddon.ship_ai_core.unset_off": "Engage no-IFF: off",
+  "gui.radaraddon.ship_ai_core.draft": "Draft target",
+  "gui.radaraddon.ship_ai_core.buoyancy": "Draft / buoyancy",
   "gui.radaraddon.ship_ai_core.claim": "Claim as my core",
   "radaraddon.track.hud.speed": "%s km/h",
   "radaraddon.track.hud.ok": "track OK",

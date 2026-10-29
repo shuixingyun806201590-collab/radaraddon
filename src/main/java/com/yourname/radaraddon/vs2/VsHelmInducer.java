@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.vs2;
 
+import com.yourname.radaraddon.ai.ship.ShipBuoyancyLaw;
+
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.annotation.Nullable;
@@ -23,13 +25,20 @@ import org.valkyrienskies.core.api.ships.properties.ShipTransform;
  * <li>the hull's VS fluid drag is off while it is driven (TAOV does the same: the drives above are the water's resistance).</li>
  * </ul>
  * The server thread sets the command ({@link #command}); a command older than EXPIRE_NS stops the drive (no forces, fluid drag back on), as
- * TAOV's ExpirableForceInducer. Attached with {@code setAttachment} (not saved: the AI attaches again after a reload). Top-level class.
+ * TAOV's ExpirableForceInducer. Attached with {@code setAttachment} (not saved: the AI attaches again after a reload).
+ * <p>
+ * SH-4 buoyancy ({@link #buoyancy}): what TAOV's ai_manager / floater blocks do with VS's {@code buoyantFactor}, closed loop
+ * (ShipBuoyancyLaw: the factor is integrated until the hull sits at the wanted draft, a heave-velocity feed and heave damping settle it),
+ * plus the righting torque and rotation damping of the helm law so the hull comes back upright even while the drive is idle. Nothing of
+ * this while the hull carries TAOV's own buoyancy or helm ({@code yield}: a floater attachment, an ai_manager inducer, an ai_helm: TAOV's
+ * blocks float and right it, the core applies no force twice); the factor goes back to 1 when the buoyancy command expires or stops.
+ * Top-level class.
  */
 public final class VsHelmInducer implements ShipForcesInducer {
 	public static final double TS = 1.0 / 60.0;
 	static final long EXPIRE_NS = 2_000_000_000L;
 	private static final AtomicLong ERRORS = new AtomicLong();
-	private static volatile Method inertiaGetter, tensorGetter, fluidDrag;
+	private static volatile Method inertiaGetter, tensorGetter, fluidDrag, buoyantFactor;
 
 	/** HelmControlProperty defaults; the smoothing limits come with each command (the blueprint's). */
 	static final double ROT_DAMP = -10, ROT_PIVOT = 40, ROT_STAB = 150, FWD_DRIVE = 40, FWD_DAMP = -6, COUPLE = 20;
@@ -38,6 +47,12 @@ public final class VsHelmInducer implements ShipForcesInducer {
 	private transient volatile long stamp;
 	private transient volatile double lerpedThrust, lerpedPivot;
 	private transient boolean dragOff;
+	/** SH-4 buoyancy command (server thread) and state (physics thread). */
+	private transient volatile double submersion, draftTarget = ShipBuoyancyLaw.DRAFT_DEFAULT;
+	private transient volatile boolean buoyYield;
+	private transient volatile long buoyStamp;
+	private transient double factor = ShipBuoyancyLaw.FACTOR_START;
+	private transient boolean factorWritten;
 
 	public VsHelmInducer() {
 	}
@@ -86,9 +101,32 @@ public final class VsHelmInducer implements ShipForcesInducer {
 		this.stamp = System.nanoTime();
 	}
 
-	/** Stop driving now (the next physics step applies nothing). */
+	/**
+	 * SH-4: keep the hull afloat at {@code target} (fraction of its height under water) given its measured {@code submersion} this tick;
+	 * {@code yield} = the hull carries TAOV's own buoyancy, so only the righting and damping are applied. Expires like the drive.
+	 */
+	public void buoyancy(double submersion, double target, boolean yield) {
+		this.submersion = Double.isFinite(submersion) ? Math.max(0, Math.min(1, submersion)) : 0;
+		this.draftTarget = ShipBuoyancyLaw.clampDraft(target);
+		this.buoyYield = yield;
+		this.buoyStamp = System.nanoTime();
+	}
+
+	/** Stop driving and the buoyancy now (the next physics step applies nothing and puts the factor back). */
 	public void stop() {
 		stamp = 0;
+		buoyStamp = 0;
+	}
+
+	/** The buoyancy factor the law has integrated (for /radar_ai ship show and the tests). */
+	public double buoyantFactor() {
+		return factor;
+	}
+
+	/** True while the buoyancy command is live (for the tests). */
+	public boolean buoyancyActive() {
+		long st = buoyStamp;
+		return st != 0 && System.nanoTime() - st <= EXPIRE_NS;
 	}
 
 	/** {smoothed thrust, smoothed pivot} of the last physics step. */
@@ -100,16 +138,25 @@ public final class VsHelmInducer implements ShipForcesInducer {
 	public void applyForces(PhysShip ship) {
 		if (ship == null) return;
 		try {
-			long st = stamp;
-			if (st == 0 || System.nanoTime() - st > EXPIRE_NS || ship.isStatic()) {
+			long now = System.nanoTime();
+			long st = stamp, bs = buoyStamp;
+			boolean drive = st != 0 && now - st <= EXPIRE_NS && !ship.isStatic();
+			boolean buoy = bs != 0 && now - bs <= EXPIRE_NS && !ship.isStatic();
+			if (!drive) {
 				lerpedThrust = 0;
 				lerpedPivot = 0;
 				if (dragOff) setFluidDrag(ship, true);
 				dragOff = false;
-				return;
 			}
-			if (!dragOff) setFluidDrag(ship, false);
-			dragOff = true;
+			if (!buoy && factorWritten) {
+				setBuoyantFactor(ship, ShipBuoyancyLaw.FACTOR_START);
+				factorWritten = false;
+				factor = ShipBuoyancyLaw.FACTOR_START;
+			}
+			if (buoy && buoyYield && !drive) return;
+			if (!drive && !buoy) return;
+			if (drive && !dragOff) setFluidDrag(ship, false);
+			if (drive) dragOff = true;
 			ShipTransform tf = ship.getTransform();
 			Quaterniondc q = tf == null ? null : tf.getShipToWorldRotation();
 			Vector3dc[] vw = VsWheelInducer.kinematics(ship);
@@ -118,24 +165,34 @@ public final class VsHelmInducer implements ShipForcesInducer {
 			if (!(mass > 0)) return;
 			double inertia = inertia(ship, mass);
 			Vector3dc vel = vw[0], omg = vw[1];
-			Vector3d fwdW = q.transform(new Vector3d(fx, fy, fz));
-			Vector3d omgS = q.transformInverse(new Vector3d(omg));
-			double vFwd = vel.dot(fwdW);
-			double lt = lerpedThrust, lp = lerpedPivot;
-			double coupled = lp * Math.min(1.0, Math.abs(vFwd / COUPLE));
 			Vector3d upW = q.transform(new Vector3d(0, 1, 0));
 			Vector3d rot = upW.cross(new Vector3d(0, 1, 0), new Vector3d());
 			if (rot.lengthSquared() > 1.0e-12) rot.normalize();
 			else rot.zero();
 			double tilt = new Vector3d(0, 1, 0).angle(upW);
-			Vector3d torque = new Vector3d(omg).mul(ROT_DAMP * inertia)
-					.add(q.transform(new Vector3d(0, ROT_PIVOT * (coupled - omgS.y) * inertia, 0)))
-					.add(rot.mul(ROT_STAB * inertia * tilt));
-			Vector3d off = new Vector3d(vel).sub(new Vector3d(fwdW).mul(vFwd));
-			Vector3d force = new Vector3d(fwdW).mul(FWD_DRIVE * (lt - vFwd) * mass).add(off.mul(FWD_DAMP * mass));
-			lerpedThrust = lt + clamp(accRate * (thrust - lt), maxAcc) * TS;
-			lerpedPivot = lp + clamp(angRate * (pivot - lp), maxAngAcc) * TS;
-			if (finite(force)) ship.applyInvariantForce(force);
+			// righting and rotation damping: with the drive, and with the buoyancy alone (SH-4: the hull comes back upright)
+			Vector3d torque = new Vector3d(omg).mul(ROT_DAMP * inertia).add(rot.mul(ROT_STAB * inertia * tilt));
+			Vector3d force = new Vector3d();
+			if (drive) {
+				Vector3d fwdW = q.transform(new Vector3d(fx, fy, fz));
+				Vector3d omgS = q.transformInverse(new Vector3d(omg));
+				double vFwd = vel.dot(fwdW);
+				double lt = lerpedThrust, lp = lerpedPivot;
+				double coupled = lp * Math.min(1.0, Math.abs(vFwd / COUPLE));
+				torque.add(q.transform(new Vector3d(0, ROT_PIVOT * (coupled - omgS.y) * inertia, 0)));
+				Vector3d off = new Vector3d(vel).sub(new Vector3d(fwdW).mul(vFwd));
+				force.add(new Vector3d(fwdW).mul(FWD_DRIVE * (lt - vFwd) * mass).add(off.mul(FWD_DAMP * mass)));
+				lerpedThrust = lt + clamp(accRate * (thrust - lt), maxAcc) * TS;
+				lerpedPivot = lp + clamp(angRate * (pivot - lp), maxAngAcc) * TS;
+			}
+			if (buoy && !buoyYield) {
+				double vy = vel.y();
+				factor = ShipBuoyancyLaw.step(factor, submersion, draftTarget, TS);
+				setBuoyantFactor(ship, ShipBuoyancyLaw.command(factor, vy));
+				factorWritten = true;
+				force.add(new Vector3d(0, ShipBuoyancyLaw.heaveDamp(vy) * mass, 0));
+			}
+			if (finite(force) && force.lengthSquared() > 0) ship.applyInvariantForce(force);
 			if (finite(torque)) ship.applyInvariantTorque(torque);
 		} catch (Throwable t) {
 			logOnce("applyForces", t);
@@ -157,6 +214,15 @@ public final class VsHelmInducer implements ShipForcesInducer {
 		} catch (ReflectiveOperationException | RuntimeException ignored) {
 		}
 		return mass * 100.0;
+	}
+
+	/** VS {@code PhysShip.setBuoyantFactor(double)} (what TAOV's floater / ai_manager inducers write), by reflection as the drag switch. */
+	private static void setBuoyantFactor(PhysShip ship, double f) {
+		try {
+			if (buoyantFactor == null) buoyantFactor = ship.getClass().getMethod("setBuoyantFactor", double.class);
+			buoyantFactor.invoke(ship, f);
+		} catch (ReflectiveOperationException | RuntimeException ignored) {
+		}
 	}
 
 	private static void setFluidDrag(PhysShip ship, boolean on) {

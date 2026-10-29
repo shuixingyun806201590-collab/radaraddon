@@ -20,7 +20,7 @@ public final class ShipCoreData implements ContainerData {
 	public static final int ON = 0, ORDER = 1, ROE = 2, RADIUS = 3, UNSET = 4, FLOWN = 5, MAY_EDIT = 6, HEADING = 7, SPEED10 = 8, MODE = 9,
 			TARGET_KIND = 10, TARGET_DIST = 11, GUNS = 12, GUNS_LOADED = 13, GUNS_LAID = 14, ASM = 15, SAM = 16, GOAL_SET = 17, GOAL_X_HI = 18,
 			GOAL_X_LO = 19, GOAL_Z_HI = 20, GOAL_Z_LO = 21, CENTRE_SET = 22, CX_HI = 23, CX_LO = 24, CZ_HI = 25, CZ_LO = 26, OWN_IFF = 27,
-			ATTACKED = 28, OWNER_SET = 29, AIR_DIST = 30, SHOTS = 31, COUNT = 32;
+			ATTACKED = 28, OWNER_SET = 29, AIR_DIST = 30, SHOTS = 31, DRAFT = 32, SUBMERSION = 33, BUOY_FACTOR10 = 34, COUNT = 35;
 	/** FLOWN codes (ShipDriver.ownedStatus). */
 	public static final int FLOWN_NO = 0, FLOWN_YES = 1, FLOWN_NO_HULL = 2, FLOWN_CAMPAIGN = 3, FLOWN_TAOV = 4, FLOWN_OFF = 5, FLOWN_NO_OWNER = 6;
 	/** Target kinds. */
@@ -73,6 +73,9 @@ public final class ShipCoreData implements ContainerData {
 			case OWN_IFF: return sid > 0 ? IffRegistry.get(level, sid) : 0;
 			case ATTACKED: return sid > 0 && ShipAttackLog.attacked(sid, level.getGameTime()) ? 1 : 0;
 			case OWNER_SET: return core.owner() != null ? 1 : 0;
+			case DRAFT: return core.draft();
+			case SUBMERSION: return p == null ? -1 : (int) Math.round(p.submersion() * 100);
+			case BUOY_FACTOR10: return p == null ? 0 : clampShort(Math.round(p.buoyantFactor() * 10));
 			default: return 0;
 		}
 	}

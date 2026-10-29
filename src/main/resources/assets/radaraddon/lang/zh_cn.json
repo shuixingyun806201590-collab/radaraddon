@@ -2013,6 +2013,8 @@
   "gui.radaraddon.ship_ai_core.off": "AI 已停用",
   "gui.radaraddon.ship_ai_core.unset_on": "打无IFF：开",
   "gui.radaraddon.ship_ai_core.unset_off": "打无IFF：关",
+  "gui.radaraddon.ship_ai_core.draft": "目标吃水",
+  "gui.radaraddon.ship_ai_core.buoyancy": "吃水/浮力系数",
   "gui.radaraddon.ship_ai_core.claim": "认领为我的核心",
   "radaraddon.track.hud.speed": "%s km/h",
   "radaraddon.track.hud.ok": "履带完好",

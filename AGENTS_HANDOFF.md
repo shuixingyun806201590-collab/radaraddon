@@ -24,7 +24,7 @@
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md)，GV-1/2/3 分支进行中；[RD-1 路网](docs/ai/tasks/2026-10-29-rd1-campaign-roads.md) 已合整合线，运行待验。
-- 已合整合线、实机待验 / Claude 10-29：[GAL-2](docs/ai/tasks/2026-10-29-gal2-tutorials.md)、[SH-3](docs/ai/tasks/2026-10-29-sh3-player-ship-ai.md)（ext7）、[VSR-1 船缺块](docs/ai/tasks/2026-10-29-vsr1-ship-render-heal.md)；SH-4、GV-5、PL-008 A3 进行中。
+- 已合整合线、实机待验 / Claude 10-29：[GAL-2](docs/ai/tasks/2026-10-29-gal2-tutorials.md)、[SH-3](docs/ai/tasks/2026-10-29-sh3-player-ship-ai.md)（ext7）、[VSR-1 船缺块](docs/ai/tasks/2026-10-29-vsr1-ship-render-heal.md)、[SH-4 浮力一体化](docs/ai/tasks/2026-10-29-sh4-ai-core-all-in-one.md)（ext8）；SH-4、GV-5、PL-008 A3 进行中。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线
