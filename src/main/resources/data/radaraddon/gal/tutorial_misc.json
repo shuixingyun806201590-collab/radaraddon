@@ -1,0 +1,126 @@
+{
+  "id": "tutorial_misc",
+  "title": "教程·巨炮·登机梯·调船",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第十三课，杂项。三件小事，都是常被问的。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "cmd": "flag set tutorial_misc_done",
+      "text": "巨炮：炮座上接巨炮螺闩、叠层药室、身管。身管截面 3×3，周围一圈要空，不然报「被占用」。",
+      "next": "n2",
+      "media": "lesson:naval_misc",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "text": "老档造的巨炮会退成 1 格碰撞的兼容模式：清出空间，重新拆装炮座。弹有高爆、穿甲榴弹、穿甲实心弹、核炮弹，配巨炮药包。",
+      "next": "n3",
+      "media": "lesson:naval_misc",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "战斗机登机梯是物品，对着方块用，朝你看的方向放，1～3 格高。右键梯子：够得着舱门自动对齐，够不着升半格；潜行右键降 1/4 格。",
+      "next": "n4",
+      "media": "lesson:naval_misc",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "右键底盘推着走，推着时右键梯子任意处松手；潜行右键底盘收回物品。打它不会坏。它不跟着 VS 船走。",
+      "next": "n5",
+      "media": "lesson:naval_misc",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "/vote shiptp 船名：把叫这个名字的船传到你头顶 20 格。重名取离你最近的。船坞区不行，成功后冷却 2 分钟。",
+      "next": "n6",
+      "media": "lesson:naval_misc",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。巨炮装不上，提示被占用，怎么办？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "把 3×3 截面清空",
+          "next": "n_ok"
+        },
+        {
+          "label": "换小口径",
+          "next": "n_bad"
+        },
+        {
+          "label": "多点几下",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……多点几下方块也不会自己消失。3×3，清空。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_misc_done",
+      "text": "对。十三课都上完了。以后有新东西，我再开课。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}

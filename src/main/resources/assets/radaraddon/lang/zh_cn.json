@@ -1869,7 +1869,7 @@
   "radaraddon.emals.phase.tension": "张紧",
   "radaraddon.emals.phase.stroke": "弹射中",
   "radaraddon.emals.phase.retract": "梭车回位",
-  "radaraddon.emals.goggle.speed": "末速 %s m/s（空手右键调）",
+  "radaraddon.emals.goggle.speed": "末速 %s m/s（控制台 V−/V+ 或 HUD 的 V 钮调）",
   "radaraddon.emals.goggle.pre_ok": "已挂 %s t：预检%s（可行末速 %s m/s）",
   "radaraddon.emals.goggle.pre_bad": "已挂 %s t：预检不通过，%s（可行末速 %s m/s）",
   "radaraddon.emals.goggle.pre_align": "已挂 %s t：导向正在把弹射杆挂头拉到中线、弹射杆落座中（坐稳后可弹射）",

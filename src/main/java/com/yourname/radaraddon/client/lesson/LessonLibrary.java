@@ -44,6 +44,9 @@ public final class LessonLibrary {
         if ("missile_rack".equals(key) || "missile".equals(key) || "stores".equals(key)) {
             return missileRack();
         }
+        LessonSpec gal2 = LessonGal2Ground.get(key);
+        if (gal2 == null) gal2 = LessonGal2Fleet.get(key);
+        if (gal2 != null) return gal2;
         return LessonGear.get(key);
     }
 

@@ -1,0 +1,139 @@
+{
+  "id": "tutorial_gear",
+  "title": "教程·起落架·刹车",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第六课：飞机的腿。起落架、轮刹、停机刹车。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "起落架当最底层船体放，朝向就是你面朝的方向。前起往前收，主起往后收，大轮版往前收。顶面接 Create 轴能在地上滑行。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "text": "红石接法：前面收起，后面刹车，左右面转向。空手右键支柱，下半截加长、上半截缩短，0～3 格。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "cmd": "flag set tutorial_gear_done",
+      "text": "重点：收放和刹车键只在机载雷达头显开着时才管用。右键座舱的机载雷达，底栏点 HMD。看思索。",
+      "next": "n4",
+      "media": "lesson:gear",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "' 收放起落架，` 按住是轮刹，= 是停机刹车，锁上显示 PRK。头显雷达框下排的 GR、BRK 也能点，按住 Alt 出鼠标。",
+      "next": "n5",
+      "media": "lesson:gear",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "地上按收起不会收——机轮承重中，离地后才收。前轮只转向、不刹车，最多 60°。",
+      "next": "n6",
+      "media": "lesson:gear",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "还有：开着吊舱、潜望镜那类视角时这几个键不管用。手柄状态不存盘，重进默认放下。",
+      "next": "n7",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。你按 ' 起落架没反应，最先查什么？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "头显开没开",
+          "next": "n_ok"
+        },
+        {
+          "label": "起落架坏了",
+          "next": "n_bad"
+        },
+        {
+          "label": "多按几次",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……按十次也一样。头显没开，这几个键就是摆设。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_gear_done",
+      "text": "对。先开 HMD。下一章：机载雷达本身。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：机载雷达",
+          "next": "@tutorial_air_radar"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}
