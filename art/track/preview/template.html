@@ -1339,32 +1339,37 @@ function driveHud(r, speed) {
   el.innerHTML = `<b>${gear.padEnd(3, " ")}</b><span class="bar"><i class="${e > 0.95 ? "hot" : ""}" style="width:${(e * 100).toFixed(0)}%"></i></span>${Math.round(RATED_RPM * e / 10) * 10} rpm<br>`
     + `${Math.round(speed * 3.6)} km/h · 负荷 ${Math.round(100 * Math.max(0, Math.min(1, r[13 + 2 * N])))}%<br>${side("L", rows[0])} · ${side("R", rows[1])}`;
 }
-// TR-5 帧 i 与 i + 1 之间按时间插值第 s 侧环带上的板（块数变了就用帧 i 的）；右侧坐标 [y, z, rotX]
+// TR-5 帧 i 与 i + 1 之间按时间插值第 s 侧环带上的板（链上第几块顺序固定；rotX = 99 = 已经铺下、不在环带上）；
+// 这一侧完好（null）→ undefined：poseRow 按 loopLinks 自己算（同式）
 function platesOf(i, t, s) {
   const f = R.frames, j = Math.min(f.length - 1, i + 1), a = R.plates[i][s], b = R.plates[j][s];
+  if (a === null) return undefined;
   const w = f[j][0] > f[i][0] ? Math.max(0, Math.min(1, (t - f[i][0]) / (f[j][0] - f[i][0]))) : 0, out = [];
+  const same = b !== null && b.length === a.length;
   for (let k = 0; k + 2 < a.length; k += 3) {
-    if (b.length !== a.length) { out.push([a[k], a[k + 1], a[k + 2]]); continue; }
+    if (a[k + 2] === 99) continue;
+    if (!same || b[k + 2] === 99) { out.push([a[k], a[k + 1], a[k + 2]]); continue; }
     let d = (b[k + 2] - a[k + 2]) % TWO_PI; if (d > PI) d -= TWO_PI; if (d < -PI) d += TWO_PI;
     out.push([a[k] + (b[k] - a[k]) * w, a[k + 1] + (b[k + 1] - a[k + 1]) * w, a[k + 2] + d * w]);
   }
   return out;
 }
-// TR-5 铺下 / 甩掉的板（世界坐标板心、走向 headX headZ、俯仰）：同 ThrownTrackRenderer 逐块画
+// TR-5 铺下 / 甩掉的板：回放最后整份（世界坐标板心、走向 headX headZ、俯仰；只往后加、定住不动），这一帧画前几块；同 ThrownTrackRenderer 逐块画
 function poseLaid(i) {
   const pool = R.laid.userData.pool, fr = R.plates[i];
   let used = 0;
   for (let s = 0; s < 2; s++) {
-    const d = fr[2 + s];
-    for (let k = 0; k + 5 < d.length; k += 6) {
+    const d = R.rep.laid ? R.rep.laid[s] : null, cnt = fr[2 + s];
+    if (!d) continue;
+    for (let k = 0; k < cnt && 6 * k + 5 < d.length; k++) {
       if (used >= pool.length) {
         const holder = new THREE.Group(), L = rows[s].template.clone();
         L.visible = true; L.position.set(0, 0, 0); L.rotation.set(0, 0, 0); paint(L, shadeMat(0.85));
         holder.add(L); holder.scale.setScalar(1 / 16); holder.rotation.order = "YXZ"; R.laid.add(holder); pool.push(holder);
       }
-      const h = pool[used++];
-      h.visible = true; h.position.set(d[k], d[k + 1], d[k + 2]);
-      h.rotation.y = Math.atan2(d[k + 3], d[k + 4]); h.rotation.x = -d[k + 5];
+      const h = pool[used++], o = 6 * k;
+      h.visible = true; h.position.set(d[o], d[o + 1], d[o + 2]);
+      h.rotation.y = Math.atan2(d[o + 3], d[o + 4]); h.rotation.x = -d[o + 5];
     }
   }
   for (let k = used; k < pool.length; k++) pool[k].visible = false;
