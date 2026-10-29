@@ -7,7 +7,7 @@
 ## 定位
 - `Create SRG render final newBlockEntity`→[构建入口](lessons/create-srg-render-build.md)；编译过，游戏待验。
 - [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)；`观战抽搐 音爆不响`→[帧序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)
-- 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删怪](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR→[链路](lessons/campaign-asm-chain.md)。
+- 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删怪](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR→[链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)。
 - `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备`→[R2武器事实](lessons/ds-weapon-facts.md)；替身过，整层/游戏待验。

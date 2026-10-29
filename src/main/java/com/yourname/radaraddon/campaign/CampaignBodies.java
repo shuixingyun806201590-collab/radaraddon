@@ -222,6 +222,7 @@ public final class CampaignBodies {
     }
     public static long focus(ServerLevel l,long ship){CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null||u.hostile==null)return 0;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);return p!=null&&p.serverLevel()==l?CampaignIntel.playerShip(p):0;}
     public static void schedule(ServerLevel l,CampaignSavedData d){
+        exiles(l,d);
         reclaimHulls(l,d);
         // Physics budget (live_limit): shells are static and do not count (CampaignShell, shell_limit of their own).
         int live=CampaignShell.physics(d);
@@ -232,7 +233,7 @@ public final class CampaignBodies {
                 if(u.shipId>0){if(u.destroyed&&VsPhysics.shipById(l,u.shipId)!=null){AiCombatMass.discardAi(l,u.shipId);VS2ShipOps.deleteShipById(l,u.shipId);}if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();d.setDirty();}}continue;}if(!u.kind.mobile())continue;
             if(!u.representation.equals("VIRTUAL")&&!u.live()){
                 Object ship=VsPhysics.shipById(l,u.shipId);
-                if(ship==null&&u.representation.equals("MATERIALIZING"))for(Object candidate:VsPhysics.allShips(l))if(candidate instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&matches(vs,u)){ship=candidate;u.shipId=vs.getId();d.shipsChanged();break;}
+                if(ship==null&&u.representation.equals("MATERIALIZING"))for(Object candidate:VsPhysics.allShips(l))if(candidate instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&matches(vs,u)&&!VsPhysics.knownElsewhere(l,candidate)){ship=candidate;u.shipId=vs.getId();d.shipsChanged();break;}
                 if(ship!=null){u.missingSince=-1;if(!u.representation.equals("MATERIALIZING")){u.representation="LIVE";d.setDirty();continue;}
                     try{bind(l,d,u,ship);}catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.error("Campaign bind failed for {}",u.id,ex);u.diagnostic="bind:"+ex.getClass().getSimpleName();}continue;}
                 if(missing(l,d,u))live--;continue;
@@ -355,6 +356,53 @@ public final class CampaignBodies {
         u.shipId=0;d.shipsChanged();u.representation="VIRTUAL";u.generation++;u.farSince=-1;u.missingSince=-1;u.pausedHeld=false;u.diagnostic="";d.setDirty();
     }
     private static void revert(ServerLevel l,CampaignSavedData d,CampaignUnit u){revert(l,d,u,true);}
+    /** How often (campaign ticks) orphaned campaign hulls in other dimensions are looked for. */
+    static final long SWEEP_TICKS=600;
+    /**
+     * DIM-1 (user 10-29 screenshot: a "CH-53 运输直升机" in radaraddon:industry). The campaign runs in the overworld only, but VS ship ids
+     * are global: VsPhysics.shipById / allShips from the overworld also return hulls of other dimensions, and every campaign path (bind,
+     * update, shells, the hover steer) used to take and fly such a hull. A unit whose hull is known to be elsewhere lets it go here; a
+     * dead or virtual unit only forgets the id (CZ-2: never delete a hull another owner may fly). Unknown dimension is not elsewhere.
+     */
+    static void exiles(ServerLevel l,CampaignSavedData d){
+        for(CampaignUnit u:new ArrayList<>(d.units.values())){
+            if(u.shipId<=0)continue;Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null||!VsPhysics.knownElsewhere(l,ship))continue;
+            if(u.alive()&&!u.representation.equals("VIRTUAL"))exile(l,d,u,ship,"schedule");
+            else{dimLog(l,u.shipId,ship,"forget",u);u.shipId=0;d.shipsChanged();d.setDirty();}
+        }
+        if(d.clock%SWEEP_TICKS==0)sweepForeign(l,d);
+    }
+    /** The unit lets go of a hull in another dimension: pilots and our tags off, the hull back to TAOV when it is ours, the unit virtual with a backoff. */
+    static void exile(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship,String source){
+        long id=u.shipId;dimLog(l,id,ship,source,u);
+        boolean ours=ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&matches(vs,u);
+        CampaignAiPilots.release(l,id,ship,"异维度");release(l,id);
+        if(ours)giveBack(l,id,ship);
+        revert(l,d,u,true);u.diagnostic="hull_other_dimension";u.spawnFails++;u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails));
+    }
+    /** Hulls slugged ai_campaign_* in another dimension that no unit holds (left over from before DIM-1): our tags off, back to TAOV. */
+    static void sweepForeign(ServerLevel l,CampaignSavedData d){
+        Set<Long> held=new HashSet<>();for(CampaignUnit u:d.units.values())if(u.shipId>0)held.add(u.shipId);
+        for(Object ship:VsPhysics.allShips(l)){
+            if(!(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs)||vs.getSlug()==null||!vs.getSlug().startsWith("ai_campaign_"))continue;
+            long id=vs.getId();if(held.contains(id)||POOLED.contains(id)||!VsPhysics.knownElsewhere(l,ship))continue;
+            dimLog(l,id,ship,"orphan",null);release(l,id);giveBack(l,id,ship);
+        }
+    }
+    /** TAOV's own recycle (AIPool.discard, as virtualize does) instead of deleting the VS ship; left where it is while a player is aboard. */
+    static void giveBack(ServerLevel l,long id,Object ship){
+        ServerLevel home=com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipyardLevel(ship);
+        if(home==null||com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(home,ship)){
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DIM-1] hull {} left in {}: {}",id,VsPhysics.shipDimension(ship),home==null?"its level is unknown":"a player is aboard");return;}
+        TEARDOWN.add(id);try{AiCombatMass.discardAi(l,id);}finally{TEARDOWN.remove(id);}
+    }
+    /** One [DIM-1] line per hull and source a minute: ship id, its dimension and position, where it was found, the unit. */
+    static void dimLog(ServerLevel l,long id,Object ship,String source,CampaignUnit u){
+        if(!com.yourname.radaraddon.vs2.ShipDimGuard.note(id,source,System.currentTimeMillis()))return;Vec3 p=VsPhysics.worldPos(ship);
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DIM-1] campaign hull {} ({}, slug {}) is in {} at {}, campaign runs in {}; source {}; unit {}",id,
+                com.yourname.radaraddon.ai.AiInfoName.of(ship),VsPhysics.shipName(ship),VsPhysics.shipDimension(ship),p==null?"?":Math.round(p.x)+","+Math.round(p.y)+","+Math.round(p.z),
+                VsPhysics.levelDimension(l),source,u==null?"none":u.contact+" "+u.blueprint+" "+u.task+" "+u.representation);
+    }
     /**
      * CZ-2 (user 10-27 "控制区…刷出错误类型的ai…战斗机能空投物资…是直升机的逻辑"; latest.log 14:02-14:12): one hull, two campaign units. The ch53-2
      * transport still held ship 689 after the restart although TAOV had it parked in its pool; TAOV built a jh17 (14:03:32), later a
@@ -398,8 +446,10 @@ public final class CampaignBodies {
     public static String reconcile(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(!u.alive()||!u.kind.mobile())return "not_alive_mobile";
         if(u.representation.equals("VIRTUAL")&&u.shipId==0)return "already_virtual";
-        List<Object> hulls=new ArrayList<>();Object bound=VsPhysics.shipById(l,u.shipId);if(bound!=null)hulls.add(bound);
-        if(u.shipId==0)for(Object candidate:VsPhysics.allShips(l))if(candidate instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&matches(vs,u))hulls.add(candidate);
+        List<Object> hulls=new ArrayList<>();Object bound=VsPhysics.shipById(l,u.shipId);
+        if(bound!=null&&VsPhysics.knownElsewhere(l,bound)){exile(l,d,u,bound,"reconcile");return "";} // DIM-1: never deleted across dimensions
+        if(bound!=null)hulls.add(bound);
+        if(u.shipId==0)for(Object candidate:VsPhysics.allShips(l))if(candidate instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&matches(vs,u)&&!VsPhysics.knownElsewhere(l,candidate))hulls.add(candidate);
         for(Object ship:hulls)if(com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship))return "occupied_ship";
         if(bound!=null)CampaignShipState.capture(l,bound,u);
         for(Object ship:hulls){long id=VsPhysics.shipId(ship);TEARDOWN.add(id);try{AiCombatMass.discardAi(l,id);VS2ShipOps.deleteShipById(l,id);}finally{TEARDOWN.remove(id);}if(VsPhysics.shipById(l,id)!=null)return "teardown_pending";}
@@ -413,6 +463,7 @@ public final class CampaignBodies {
     static int slotPriority(CampaignUnit u){return u.task.equals("SUPPLY")||u.kind==CampaignKind.BOMBER&&(u.task.equals("ENGAGE")||u.task.equals("RAID"))?0:1;} // the stronghold transport must become real to be shot down
     public static void update(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return; // schedule() reconciles a vanished ship
+        if(VsPhysics.knownElsewhere(l,ship))return; // DIM-1: never flown in another dimension; schedule() lets it go (exiles)
         Vec3 p=VsPhysics.worldPos(ship);if(p==null||!Double.isFinite(p.lengthSqr())){u.diagnostic="invalid_ship_pose";return;}
         if(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&d.clock%20==0)keepInfo(vs,u);
         u.pos=p;u.vel=VsPhysics.pointVelocity(ship,p);var hullRot=VsPhysics.rotation(ship);CampaignShell.learnNose(u,hullRot);u.rotation=CampaignShell.attitude(u,hullRot);u.fuel=Math.max(0,u.fuel-.05);
@@ -487,6 +538,9 @@ public final class CampaignBodies {
         return n;
     }
     private static boolean bind(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){
+        // DIM-1: TAOV built the unit on a pooled hull of another dimension (its pool spawn keeps the hull's own dimension, see TaovAiBridge.spawn):
+        // no campaign tags, the hull goes back to TAOV, the unit stays virtual and retries later.
+        if(VsPhysics.knownElsewhere(l,ship)){u.shipId=VsPhysics.shipId(ship);d.shipsChanged();exile(l,d,u,ship,"bind");return false;}
         u.shipId=VsPhysics.shipId(ship);d.shipsChanged();POOLED.remove(u.shipId); // TAOV may hand a pooled hull back out for a new spawn
         // CZ-2: TAOV built this unit on the hull, so whoever else still thinks it holds the hull lets go now (see reclaimHulls).
         for(CampaignUnit x:new ArrayList<>(d.units.values()))if(x!=u&&x.shipId==u.shipId){

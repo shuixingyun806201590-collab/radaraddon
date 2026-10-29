@@ -393,6 +393,15 @@ public final class VS2ShipOps {
     */
    public static boolean teleportKinematic(ServerLevel level, Object ship, Vec3 pos, org.joml.Quaterniondc rot, Vec3 vel) {
       if (level == null || ship == null || pos == null || rot == null || !isReasonableWorldPos(pos)) return false;
+      // DIM-1: the teleport data carries this level's dimension id, so a hull of another dimension would take VS's cross-dimension
+      // branch and be carried into this level (or out of its own). A per-tick poser never moves a hull between dimensions.
+      if (VsPhysics.knownElsewhere(level, ship)) {
+         long id = VS2ReflectionHelper.getShipId(ship);
+         if (ShipDimGuard.note(id, "teleportKinematic", System.currentTimeMillis()))
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DIM-1] kinematic pose refused: ship {} is in {}, caller level {} ({})", id,
+                  VsPhysics.shipDimension(ship), VsPhysics.levelDimension(level), callerFrame());
+         return false;
+      }
       try {
          Method worldGetter = ReflectCache.publicMethod(level.getClass(), "getShipObjectWorld");
          Object world = worldGetter != null ? worldGetter.invoke(level) : getShipObjectWorld(level);
@@ -425,6 +434,16 @@ public final class VS2ShipOps {
       } catch (Throwable t) {
          return false;
       }
+   }
+
+   /** First caller outside vs2 (class.method:line) for a [DIM-1] line. */
+   static String callerFrame() {
+      for (StackTraceElement f : new Throwable().getStackTrace()) {
+         String c = f.getClassName();
+         if (c.startsWith("com.yourname.radaraddon.vs2.")) continue;
+         return c.substring(c.lastIndexOf('.') + 1) + "." + f.getMethodName() + ":" + f.getLineNumber();
+      }
+      return "?";
    }
 
    /** VS's dimension id for this level (DimensionIdProvider, mixed into Level), or null when unavailable. */
