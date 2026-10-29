@@ -1,0 +1,80 @@
+package com.yourname.radaraddon.vehicle.wheel;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * TR-5 R1 CBC 弹丸飞行期间的履带格保护（顶层类，服务端主线程）。{@code MixinAbstractBigCannonProjectile} 只拦得住走大炮基类
+ * {@code calculateBlockPenetration} 的弹；CBCMS 等自己重写穿甲的弹会直接把方块设成空气（用户 10-29：大部分炮弹一发就把履带格拆了）。
+ * 所以按"谁在动方块"拦：任何 CBC 弹丸 tick 期间（{@code MixinCannonProjectileTrackScope} 经反射 {@link #enter} / {@link #exit}），
+ * {@code MixinTrackShellGuard} 在 {@code Level.setBlock} 开头问 {@link #blocks}：
+ * <ul>
+ *   <li>这一排履带完好 → 方块不拆；穿甲弹按 {@link TrackArmor#hit} 扣耐久（同一发同一格只扣一次），非穿甲不伤；</li>
+ *   <li>这一排已经断带 / 甩掉 → 照常拆（用户：先打断履带，再被打中才能摧毁这一格）。</li>
+ * </ul>
+ */
+public final class TrackShellScope {
+	private static Entity current;
+	private static int depth;
+	private static Thread owner;
+	/** enter 时的 gameTime：弹丸 tick 里抛异常没走到 exit 时，下一个 tick 自动作废（不会一直拦着玩家拆履带）。 */
+	private static long tickAt;
+	private static long lastKey = Long.MIN_VALUE;
+
+	private TrackShellScope() {}
+
+	/** CBC 弹丸 tick 开头（反射调用，签名只用原版类型）。 */
+	public static void enter(Entity projectile) {
+		if (projectile == null || projectile.level().isClientSide) return;
+		long now = projectile.level().getGameTime();
+		if (depth > 0 && (owner != Thread.currentThread() || tickAt != now)) depth = 0;
+		if (depth == 0) {
+			tickAt = now;
+			owner = Thread.currentThread();
+			current = projectile;
+		}
+		depth++;
+	}
+
+	/** CBC 弹丸 tick 结尾。 */
+	public static void exit() {
+		if (depth <= 0 || owner != Thread.currentThread()) return;
+		if (--depth == 0) {
+			current = null;
+			owner = null;
+		}
+	}
+
+	/** {@code Level.setBlock} 开头：只在 CBC 弹丸 tick 里（同一线程）才往下查，平时一个字段比较。 */
+	public static boolean active() {
+		return depth > 0 && owner == Thread.currentThread();
+	}
+
+	/** true = 这次把履带格换掉的 setBlock 要拦下（已按弹种扣过耐久）。 */
+	public static boolean blocks(Level level, BlockPos pos, BlockState next) {
+		Entity p = current;
+		if (p == null || level == null || level.isClientSide || pos == null) return false;
+		if (p.level().getGameTime() != tickAt) {
+			depth = 0;
+			current = null;
+			owner = null;
+			return false;
+		}
+		BlockState cur = level.getBlockState(pos);
+		if (!TrackArmor.isTrack(cur) || TrackArmor.isTrack(next)) return false;
+		BlockEntity be = level.getBlockEntity(pos);
+		if (!(be instanceof TrackBlockEntity t)) return false;
+		// 同一发还在同一格上（这一发刚把履带打断）：照样护住，不让同一发接着把这一格拆掉
+		long key = 31L * p.getId() + pos.asLong();
+		if (key == lastKey) return true;
+		if (t.rowState() != TrackDamage.OK) return false;
+		lastKey = key;
+		boolean big = !p.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("autocannon");
+		int round = TrackArmor.roundOf(p, big);
+		if (round >= 0) TrackArmor.hit(level, pos, p.position(), round, !big && TrackArmor.fast(p));
+		return true;
+	}
+}

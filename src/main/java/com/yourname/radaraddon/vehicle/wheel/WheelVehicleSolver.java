@@ -313,7 +313,9 @@ public final class WheelVehicleSolver {
 				drive = mass * cmd.driveAccel() * err * load / drivenLoad;
 			} else if (vl != 0) {
 				// VW-4：滚阻一直作用到停（原来 0.05 m/s 以下不作用，碰一下就以几厘米每秒一直溜）；一步不越过零
-				double rolling = cmd.bare() ? WheelTuning.ROLLING_BARE : WheelTuning.ROLLING;  // TR-4 履带甩掉：光负重轮压进地里滚，滚阻大
+				// TR-4 履带甩掉：光负重轮压进地里滚，滚阻大；TR-5 R1 不驱动但还挂着的履带被车拖着走（链节销 / 坏主动轮的摩擦）
+				double rolling = cmd.bare() ? WheelTuning.ROLLING_BARE
+						: s.kind().isTrack() && cmd.noDrive() ? WheelTuning.ROLLING_DEAD_TRACK : WheelTuning.ROLLING;
 				rr = -Math.signum(vl) * Math.min(rolling * load, meLon * Math.abs(vl) * ko);
 			}
 			double lon = drive + brk + rr;
@@ -410,6 +412,22 @@ public final class WheelVehicleSolver {
 		double[] out = null;
 		double sum = 0, load = 0, want = 0, power = 0, vTop = 0;
 		boolean fwd = false, back = false;
+		// TR-5 R1 发动机按左右两侧分功率：一侧履带断 / 甩掉 / 主动轮坏（不驱动）那份就没了，不再全给另一侧（原来断带照样全速跑）
+		boolean leftTrack = false, rightTrack = false, leftDrive = false, rightDrive = false;
+		for (int i = 0; i < n; i++) {
+			if (!specs[i].kind().isTrack()) continue;
+			boolean right = lats[i] > 0;
+			boolean drives = driveActive(specs[i]);
+			if (right) {
+				rightTrack = true;
+				rightDrive |= drives;
+			} else {
+				leftTrack = true;
+				leftDrive |= drives;
+			}
+		}
+		int sides = (leftTrack ? 1 : 0) + (rightTrack ? 1 : 0), driving = (leftTrack && leftDrive ? 1 : 0) + (rightTrack && rightDrive ? 1 : 0);
+		double limp = sides > 1 && driving < sides ? WheelTuning.TRACK_LIMP : 1.0;
 		for (int i = 0; i < n; i++) {
 			WheelSpec s = specs[i];
 			if (!on[i] || !s.kind().isTrack() || !driveActive(s) || !(drivenLoad > 0)) continue;
@@ -417,7 +435,7 @@ public final class WheelVehicleSolver {
 				out = new double[n];
 				java.util.Arrays.fill(out, Double.NaN);
 			}
-			double cmd = s.cmd().driveSpeed();
+			double cmd = s.cmd().driveSpeed() * limp;
 			if (Math.abs(cmd) > Math.abs(want)) want = cmd;
 			fwd |= cmd > 0.05;
 			back |= cmd < -0.05;
@@ -439,6 +457,7 @@ public final class WheelVehicleSolver {
 		}
 		if (out == null) return null;
 		double cap = gearbox.step(vF, want, fwd && back, vTop, mass, power, dt);
+		if (sides > 1 && driving < sides) cap *= (double) driving / sides;
 		if (Math.abs(sum) > cap && load > 0) {
 			double excess = sum - Math.copySign(cap, sum);
 			for (int i = 0; i < n; i++) if (!Double.isNaN(out[i]) && out[i] != 0.0) out[i] -= excess * spring[i] / load;
