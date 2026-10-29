@@ -1,6 +1,6 @@
 # TK-007 DIY 雷达操作台：面板 / 部件 / 接线 / 席位 / CRT（D0 架构定稿）
 
-- 状态：**架构已定（10-29，A 档 Fable）**，无代码；D1–D6 所有任务卡以本卡为唯一事实来源，改本卡须经 A 档复核｜首次：2026-10-29｜最近复发：—｜耗时：D0 一轮
+- 状态：**架构已定（10-29，A 档 Fable）**，D1/D2a/D3a 已合 `feat/pl008-int`，D2b 接线在 `feat/pl008-d2b-wiring`（§13）；D3b 雷达机见 §16；D6 说明书/模板/布局保存修复见 §17；D1–D6 所有任务卡以本卡为唯一事实来源，改本卡须经 A 档复核｜首次：2026-10-29｜最近复发：—｜耗时：D0 一轮
 - 关键词：操作台 console 面板 格子 部件 旋钮 拨杆 手轮 CRT PPI A显 B显 接线 线缆 端口 信号 席位 坐下 余辉 琥珀 radaraddon:console ConsoleCore ConsolePanel ConsoleGraph RadarSetState
 - 牵涉模块：新包 `console/`（服务端）+ `client/console/`（客户端）；改动老代码只限 `radar/AntennaBindOps.Kind`、`radar/AntennaIndex` 控制台枚举、`radar/SensorIdlePower`、`block/entity/SearchRadarBlockEntity`（抽状态）、`client/display/SearchPpiPainter`（抽调色板）
 - 相关：[PL-008](../../docs/ai/plans/PL-008-diy-radar-console-20261029.md)（第 7 段用户拍板优先）、[TK-004](TK-004-campaign-seated-player-position.md)（坐席玩家坐标在船坞）、[TK-005](TK-005-nested-contraption.md)（服务端权威包、WeakHashMap 控制器）、[网络容量](../lessons/network-capacity.md)、先例 `display/SensorDisplayAssembler`、`client/display/SensorDisplayRenderer`、`client/display/SensorDisplayHitUtil`、`array/ArrayNetwork`
@@ -65,10 +65,10 @@ ConsoleCoreBlockEntity.serverTick（每 tick）
 
 | 操作 | 部件 | 线缆 | 雷达机状态 |
 |---|---|---|---|
-| 拆面板 | 掉落为部件物品（创造模式下也掉落，便于挪位） | 端点在该面板的线缆删除；第一期不掉落线缆物品 | 不变 |
-| 拆核心 | 留在面板上，变"未通电" | **全部删除**（线缆属于核心）；拆前服务端在聊天提示 `console.warn.core_cables`（含线数） | 丢失（核心即雷达机） |
+| 拆面板 | 掉落为部件物品（创造模式下也掉落，便于挪位） | 端点在该面板的线缆删除；第一期不掉落线缆物品。核心"最近一次完好布局"仍记着它们，说明书"修复"按快照补回面板、部件、线缆（§17） | 不变 |
+| 拆核心 | 留在面板上，变"未通电" | ~~全部删除~~ → **随核心掉落物带走**（PL-008 第 7 段 D0 三问③，见第 11 段）：物品 `BlockEntityTag{Cables, Layout}`，像潜影盒；**放回原处**（同一相对位置的面板/部件还在）→ 全部线缆恢复；放到别处 → 端口对不上的线在第一次求值时丢弃（`warnOnce`），但 `Layout` 跟着核心，说明书"修复"可在新位置重建整台（§17）。拆时聊天提示 `console.warn.core_cables`（含线数） | 丢失（核心即雷达机；放回后全关起步） |
 | 拆框架导致台子断成两半 | 不在核心一侧的面板变"未通电" | 跨越断口的线缆删除 | 不变 |
-| 面板重新接回 | 恢复通电 | 不恢复（已删） | — |
+| 面板重新接回 | 恢复通电 | 不自动恢复（已删）；说明书"修复"按快照补线（§17） | — |
 | 放第二个核心 / 把两台连起来 | 拒绝放置 | — | — |
 
 ## 2 部件（第一期清单）
@@ -179,7 +179,11 @@ Cables: list<compound> { AX,AY,AZ,AC(b cell|face*16+cell),AP(s port id),AK(b 0=�
 RadarSet: compound         第 4.3 段键
 Seats: list<compound> { X,Y,Z(椅子方块) }
 Owner: uuid(可选，第三期)   第一期不写
+Layout: compound          最近一次完好布局（D1 补登记，第 11 段；D6 加可选 Seats，§17）
 ```
+
+- 核心掉落物：`BlockEntityTag{Cables, Layout}`（D1/D6，不带 `RadarSet/Seats/Members`）；放回 = 原版 BlockItem `load(合并)`，线缆偏移相对核心，原处即对上。
+- 布局记录物品 `console_layout_record`：物品 NBT `ConsoleLayout` = 与核心 `Layout` 同格式（D6，§17）。
 
 面板 `ConsolePanelBlockEntity`：
 
@@ -196,10 +200,10 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 | # | 包 | 方向 | 内容 | 频率 / 大小 |
 |---|---|---|---|---|
 | 0 | `ConsoleActPacket` | C2S | `panelPos, cell(b), action(b), value(f), seq(i)`；action：PRESS/RELEASE/TOGGLE_TO/KNOB_TO/WHEEL_DELTA/CRT_CLICK(u,v 打包进 value)/CRT_SCROLL | 每玩家 ≤ 1/tick（客户端合并增量）；≤ 24 B |
-| 1 | `ConsoleTemplatePacket` | C2S | `corePos, templateId(s)` | 点一次一包 |
+| 1 | `ConsoleTemplatePacket` | C2S | `corePos(l), op(b 0 摆放/1 只接线/2 修复/3 设为完好), templateId(utf ≤32)`（D6，§17） | 点一次一包，每人 ≤ 1 次 / 10 tick；≤ 42 B |
 | 2 | `ConsolePanelSyncPacket` | S2C | 一块面板全部 `Parts`（含状态）+ CorePos | 面板部件增删、chunk 开始追踪、读档；≤ 16×~24 B ≈ 400 B |
 | 3 | `ConsoleCoreSyncPacket` | S2C | `Members, Cables, Seats, RadarSet` | 图变化 / 开始追踪；≤ 2 KB |
-| 4 | `ConsoleValuePacket` | S2C | `corePos, n(b), [panelIdx(b), cell(b), state 紧凑编码]…` | 只在有部件状态变化的 tick 发，≤ 1/tick/台，典型 4–10/s（有人转手轮时），空闲 0；≤ 160 B |
+| 4 | `ConsoleValuePacket` | S2C | `corePos, n(b), [panelIdx(b), cell(b), state 紧凑编码]…`（**整合版按面板编址**，见第 12 段） | 只在有部件状态变化的 tick 发，≤ 1/tick/台，典型 4–10/s（有人转手轮时），空闲 0；≤ 160 B |
 | 5 | `ConsoleFeedbackPacket` | S2C | `code(b), arg(s)` | 出错时 |
 | 6 | `ConsoleSeatPacket` | S2C | `corePos, seatPos, enter(b), facing(b), lock 参数` | 上/下席位 |
 
@@ -212,7 +216,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - `ConsoleActPacket` 只带 `(面板, 格子, 动作, 增量/档位, seq)`，**不带绝对雷达参数**（与 TK-005 炮手包同规）。服务端：发送者存活、非旁观、`VsPhysics.isLiveLevel`；面板 BE 存在且有核心；玩家眼睛（船上先 `VsPhysics.pointToWorld`，TK-004 不变量）到格子世界中心 ≤ 6 格，到核心 ≤ 96 格；动作类型与部件类型匹配；值夹限；每玩家每 tick 最多 1 包、seq 单调否则丢弃。
 - 部件租约 `ConsolePartLease`（顶层类，照 `TacOsGrabLock`）：拖动类部件（旋钮拖动、手轮、CRT 点击）由首个操作者持有 900 ms 租约，操作中续期；别人操作 → `console.err.busy`（action bar，不发包风暴：客户端本地也判断租约）。开关/按钮不租约，先到先得。
 - 所有权：第一期无（创造）。核心保留 `Owner` 键与 `ConsoleAccess.mayOperate(player, core)` 钩子（第一期恒 true），第三期接队伍/IFF。
-- 错误码（`ConsoleFeedbackPacket.code`）：1 TYPE_MISMATCH、2 DIR_MISMATCH、3 FANIN_FULL、4 FANOUT_FULL、5 RANGE、6 NO_CORE、7 LIMIT、8 CYCLE、9 BUSY、10 NOT_OWNER、11 NO_ANTENNA、12 TEMPLATE_SPACE。语言键 `console.err.<name>`。
+- 错误码（`ConsoleFeedbackPacket.code`）：1 TYPE_MISMATCH、2 DIR_MISMATCH、3 FANIN_FULL、4 FANOUT_FULL、5 RANGE、6 NO_CORE、7 LIMIT、8 CYCLE、9 BUSY、10 NOT_OWNER、11 NO_ANTENNA、12 TEMPLATE_SPACE（arg = 被占格数）、13 NO_PORT（D2b）、14 NO_LAYOUT、15 CREATIVE_ONLY、16 NO_TEMPLATE（D6）。提示码 0/20..23（D2b）、24 BUILT、25 WIRED、26 REPAIRED、27 PASTED、28 RECORDED、29 RECORD_CLEARED、30 LAYOUT_SAVED（D6，arg = `方块,部件,线,跳过` 或 `方块,部件,线,椅子`）。语言键 `console.err.<name>` / `console.msg.<name>`。
 
 ### 3.10 线缆渲染（客户端 `ConsoleCableRenderer`，由核心 BER 一次画全台）
 
@@ -283,7 +287,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - `RadarSetDriver`（顶层类）：`apply(level, pos, state, changedPorts)` 把端口值变成 setter 调用，`driveAntenna` 与 `performScan` 由 `SearchRadarBlockEntity` 抽成静态方法 `RadarSetScan.drive/scan(level, pos, state, …)`，两边共用。
 - **不碰内核**（PL-005 K1–K3 封存公式与查询入口原样）。
 
-### 4.4 创造模式"一键按模板接好"
+### 4.4 创造模式"一键按模板接好"（D6 已实现，细则与模板格式见 §17）
 
 - 物品 `console_manual` 说明书：右键打开界面，列模板（第一期一个：`search_operator` 搜索员席），图示摆法；按钮"在此核心摆放"（`ConsoleTemplatePacket`）。
 - 模板 = 数据文件 `data/radaraddon/console_templates/search_operator.json`：相对核心的面板清单、部件清单、线缆清单（按端口 ID）。服务端校验空间（`TEMPLATE_SPACE`）后放置方块、放部件、接线。只限创造模式。
@@ -332,12 +336,146 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 
 ## 9 回归保护（D1–D6 必须交的测试，文件名定死）
 
-- `tools/ai/test_console_graph.py`：图规则（扇入/扇出/类型/环/范围）、拓扑序、全量求值确定性、E 脉冲只 1 tick。
-- `tools/ai/test_console_ports.py`：`ConsoleCorePorts` 的 `(face,cell)`↔ID 映射无重复、与本卡 4.2 表一致。
+- `tools/ai/test_console_graph.py`（D2b 已交，417 项 + 9 变异）：图规则（扇入/扇出/类型/环/上限/幂等）、拓扑序 ≠ 插入序、全量求值确定性、E 脉冲只 1 tick 且扇出共享、N 夹限、输出部件写回、求值时坏线丢弃/未加载跳过、NBT 偏移往返、线上编码、线缆几何与剪线射线。
+- `tools/ai/test_console_ports.py`（D2b 已交，310 项 + 6 变异）：`ConsoleCorePorts` 的 `(face,cell)`↔ID 映射无重复、与本卡 4.2 表逐格一致、四朝向点击映射、IN 默认 0。
 - `tools/ai/test_radar_set_state.py`：`SearchRadarBlockEntity` 抽状态前后旧 NBT 往返一致、`ScanDataPacket` 字段序一致（在旧代码上失败）。
 - `tools/ai/test_console_net.py`：通道包数、顺序、编码往返、`ConsoleActPacket` 夹限与 seq 丢弃。
+- `tools/ai/test_console_seat.py`（D5 补登记）：`Seats` 表（≤4/去重/相对偏移）、椅子找面板、TK-004 入席距离（船坞点先换算、失败拒绝）、椅子局部视角限幅（船转向不漂）、FOV、在席判定、包 6 编码；`--old`/`--mutate`。
+- `tools/ai/test_console_members.py`（D1 补登记）：成员 BFS、放置判定（两核心/32/64）、核心重算与读档、布局快照、掉落携带、读档核对、通道骨架（包 2/3）。
+- `tools/ai/test_console_radar.py`（D3b 补登记，309 项 + 10 变异）：真核心 BE + `ConsoleRadar` + `SensorIdlePower` 跑假世界：未接线全关、4.2 表 16 IN / 14 OUT 逐个接线生效与拆线回默认、面板未加载保持、坐席/CRT 观众不闲置关机与 wake、`RadarSet` NBT、包 7、CRT 接线解析；`--old`/`--mutate`。
+- `tools/ai/test_console_template.py`（D6 补登记）：模板 JSON 读取与 30+ 条校验拒收、空地摆放（北/东朝向旋转）、`TEMPLATE_SPACE`/`LIMIT` 全有或全无且不覆盖、重摆幂等、只接线（位置→铭牌→类型配对、不抢已占 IN）、炸块后按快照修复（含椅子、跳过被占格）、"设为完好"、布局记录粘贴（同向/旋转往返相等）、掉落物放回恢复线缆 / 别处修复重建、包 1 编解码与截断；`--old`/`--mutate`。
+- `tools/ai/test_console_crt.py`（D4 补登记）：旧墙屏 PPI 像素逐字节不变（基线 vs 现源码 19 场景）、`PpiPalette`/余辉/成像、A/B 显、无视频、V 桩、显示参数回退表、门控与 LOD、CRT 贴图池；`--old`/`--mutate`/`--preview DIR`。
 - 日志：`[console] <核心坐标> …`（每类 `warnOnce`）。
 
 ## 10 复发记录
 
 —
+
+## 11 D1 补登记（10-29，Claude 云会话执行 D1；**待 A 档复核**）
+
+- 方块状态：竖板/斜台 `facing`（水平四向，朝放置者）；台面 `facing`（六向，恒 UP）+ `orientation`（水平，= 放置者视线方向，画面"上"）；核心 `facing`（水平）；框架无属性。API：`ConsolePanelBlock.normal(state)`、`up(state)`、`kind()`（整合后 `ConsolePanelShape` 并入 D2a 的 `ConsolePanelKind.WALL/DESK/SLANT`）、`frameOf(state)`——D2a `ConsoleHit` 用 `frameOf`，不自己读属性。
+- BE 类型 ID：`radaraddon:console_panel`（三种面板共用）、`radaraddon:console_core`；菜单 `radaraddon:console_core`（`ConsoleCoreMenu`，开着即天线页"开着界面"）。
+- 面板 API：`corePos()`、`powered()`、`rawParts()/setRawParts()`（D2a 换成类型化部件时保留 `Parts` 键）；`setCorePos/clearCoreIf` 包内私有，只由核心与读档核对调用。
+- 核心 API：`members()`、`panelCount()/frameCount()`、`membersComplete()`（碰到未加载区块为 false；未加载的旧成员保留，不算拆除）、`conflicted()`、`markMembersDirty()`、钩子 `onMembersChanged(sl, removed, added)`（D2b 在此删线；`removed` 只含确定已断开的）、`captureLayoutIfIntact(sl)`（D2a/D2b/D6 改部件/线缆后调用）、`layout()`、`rawCables()/setRawCables()`、`rawRadarSet()`、`rawSeats()`、`carriedData()`、`mayOperateAntenna(player, core)`（D5 加席位判定）。
+- `RadarSet` 内天线键：`AntX/AntY/AntZ`(i)、`AntEx`(b)——与 4.3 同名，D3b 的 `RadarSetState` 直接接管；D1 不写其他键，读到的其他键原样保留。
+- 新键 `Layout`（核心）："最近一次完好布局"：`{V(i)=1, Facing(b 核心 facing 2D 值), Time(l), Blocks:[{DX,DY,DZ(i 相对核心), S(NbtUtils 方块状态), Parts(list 可缺)}], Cables(list 副本)}`。规则：只在当前成员**不缺快照里任何方块**时前进（被拆/被炸后停在缺块前那一版）。D6 修复/布局记录物品读它；D6 若要"确认当前为完好"，自己加入口。
+- 掉落携带：核心物品 `BlockEntityTag{Cables, Layout}`（不带 `RadarSet`/`Seats`/`Members`；天线在拆除时已释放）。生存/爆炸走战利品表 + `ConsoleCoreBlock.getDrops` 写入；创造模式有数据时主动掉一个（同潜影盒）。放回 → 原版 BlockItem 写回 BE。无数据时掉普通可堆叠物品。
+- **建议（待 A 档定）**：3.7 `Cables` 端点 `AX/AY/AZ` 存**相对核心的偏移**而非绝对坐标——VS 组装把方块搬进船坞后绝对坐标全变；相对偏移还能让带数据的核心"放回原处"在船上也成立。
+- 天线：`AntennaBindOps.Kind.CONSOLE` 追加在末尾（天线 BE 以名字存 `ExclKind`，只能追加）；`kindOf/boundOf/exclusiveOf/setBind/menuPos`、`AntennaIndex.boundOf/isSearchConsole`（核心算搜索台，不自动拿只给火控的碟）已接；`operatesConsole` 对核心认 96 格内（`ShipBlockAccess.isPlayerNear`，船上按世界坐标）、同船、开着核心面板。
+- 通道：`ConsoleNetwork` 编号常量 `ID_ACT=0…ID_SEAT=6`，D1 只注册 2/3；包 2 的「原样 NBT」已被整合版取代（第 12 段），包 3 = `pos, Members(long[] ≤256)`；后续卡改字段即升 `PROTOCOL`。区块开始追踪（`ChunkWatchEvent.Watch`）补发两包。
+- 日志/静态：`ConsoleLog.warnOnce(kind, core, msg)` → `[console] <x, y, z> …`；`ConsolePanelAudit` 读档核对队列；两者 `ServerStoppedEvent` 清空（`ConsoleEvents`）。
+- 两核心（指令/结构/组装绕过放置判定）：`asLong` 小者保留成员，大者成员清空并 `conflicted()`，`warnOnce("two_cores")`。
+
+## 12 PL-008 整合登记（10-29，`feat/pl008-int` = integrate + D1 + D2a + D3a；**待 A 档复核**）
+
+- 骨架：面板/核心/通道以 D1 为准，D2a 部件层接入；`ConsoleD1Stub` 删除，`ConsolePanelShape` 并入 `ConsolePanelKind`。面板 BE 同时持有 D1 的 `CorePos`/读档核对/`setCorePos`（包内）与 D2a 的类型化 `Parts`、租约、脏格、面坐标系；`rawParts()/setRawParts()` 保留为 NBT 视图。
+- 新 API `ConsolePanelBlockEntity.partsChanged()`：部件增删后调用 = 存盘 + 包 2 + 所属核心 `captureLayoutIfIntact`。操作值变化（旋钮等）不推进快照。
+- 台级 128/6 统计：面板有核心 → `ConsolePartCensus.ofMembers(core.members())`（框架桥接算同一台）；未通电面板退回面相邻 BFS。
+- 外形：台面整格（去掉 D1 的 12 px；D2a `ConsoleFaceFrame` 台面在 y=1，A1 改高度须同步改 DESK 原点与 `test_console_parts` 台面段）；斜台 = D2a 4 级台阶碰撞箱 + 台阶模型。方块状态：竖板/斜台 `facing`，台面 `facing=up` + `orientation`（D1）。
+- 通道 `radaraddon:console` PROTOCOL **"2"**（D2b：包 3 加 Cables、包 5 新增、CRT 状态加 `Video` 字段改了包 2/4 编码；"1" 从未部署）。只在 `ConsoleContent` 通用 setup 注册一次。
+
+| # | 包 | 方向 | 状态 | 线上格式（整合版） |
+|---|---|---|---|---|
+| 0 | `ConsoleActPacket` | C2S | 已注册（D2a） | `panelPos(l), cell(b), action(b 0..7，7 = CONFIG_TO), value(f), seq(i)` = 18 B；坏格子/动作/NaN 解码即拒 |
+| 1 | `ConsoleTemplatePacket` | C2S | 预留 D6 | — |
+| 2 | `ConsolePanelSyncPacket` | S2C | 已注册（D1 号 + D2a 编码） | `panelPos, hasCore(bool)[, corePos], n(b ≤16), n×{cell(b), typeId(utf≤32), w(b), h(b), label(utf), state(按类型紧凑)}`；触发：`setCorePos` 变化、`partsChanged`、区块开始追踪（只在 `ConsoleEvents.onWatch`） |
+| 3 | `ConsoleCoreSyncPacket` | S2C | 已注册（D1+D2b） | `corePos, Members(long[] ≤256), n(varint ≤192), n×{A 端, B 端, T(b)}`（端 = `dx,dy,dz(b), core(bool), code(b)[, port utf≤24 部件端]`；核心端的 id 由 code 还原）；192 线 ≤ 3.9 KB，典型 < 1 KB；D5/D3b 加 `Seats/RadarSet` 再升协议 |
+| 4 | `ConsoleValuePacket` | S2C | 已注册（D2a） | **按面板编址**：`panelPos, n(b), n×{cell(b), typeIdx(b), state, leaseEntity(varint)}`，≤ 1 包/tick/面板。理由：不依赖客户端成员表顺序、未通电面板也能同步；若要按台合包须升协议 |
+| 5 | `ConsoleFeedbackPacket` | S2C | 已注册（D2b） | `code(b), arg(utf≤48)`；错误码 1..13 按 3.9（13 NO_PORT 追加），提示码 0 CONNECTED / 20 SELECTED / 21 CANCELLED / 22 CUT / 23 EXISTS；`ConsoleActServer` 的反馈也改走它 |
+| 6 | `ConsoleSeatPacket` | S2C | 预留 D5 | — |
+
+- D3a：`SearchRadarBlockEntity` 状态在 `set`（`RadarSetState`）；源码契约测试 `test_iff_registry` 的 `this.iffCode` 已改为 `set.iffCode`。D1 改了 `AntennaIndex`，`test_airborne_ant` 替身补 `Kind.CONSOLE` 与核心桩。
+- 回归：`test_console_members.py` 末段 15 项 "int:" = 两边功能同在（D1 通电/切断/快照 + D2a 类型化部件/包 2/包 4/统计/读档丢弃）；在 D1 或 D2a 单独分支上都过不了。
+
+## 13 D2b 接线登记（10-29，Claude Fable 云会话代执行；分支 `feat/pl008-d2b-wiring`，基于 `feat/pl008-int@adb5dfc6`；**待 A 档复核**）
+
+- 类：`ConsoleSignal`（枚举 B/N/E/V/T/D/P，ordinal = `ConsolePartPortSpec.SIG_*`，只追加）、`ConsoleCableEnd`/`ConsoleCable`/`ConsolePort`（record）、`ConsoleCorePorts`（4.2 表唯一真相）、`ConsoleGraph`（边表 + 拓扑序缓存 + 全量求值，纯 Java）、`ConsoleGraphHost`（核心 BE 实现）、`ConsoleCoreInputs`（求值输出）、`ConsolePartPorts`（部件端口纯函数）、`ConsolePortLookup`（端点/点击 ↔ 端口，读世界）、`ConsolePortGeometry`/`ConsoleCablePath`/`ConsoleCableGeometry`（端口位置、悬链线、射线剪线）、`ConsoleCables`（服务端接线/剪线入口）、`ConsoleCableItem`/`ConsoleCutterItem`、`ConsoleFeedbackPacket`(5)、`ConsoleVideoHandle`（D4 用）；客户端 `ConsoleCableRenderer`（核心 BER）、`ConsoleClientCable`（已选/悬停/HUD）。
+- **线缆端点存相对核心的偏移**（§3.7 的 `AX/AY/AZ` 等键名不变，语义 = 偏移；采纳 §11 建议）：VS 组装后仍对得上；核心掉落物带 `Cables` 放回即恢复。`AC`：部件端 = 左下格 cell，核心端 = face×16+cell。
+- **环的定义**：核心按"OUT = 源 / IN = 汇"拆成两个虚节点，**"核心 OUT → 部件 → 核心 IN"不算环**（§3.3 原文说可能成环，以本条为准）；只有端子链能成环，接线时 DFS 拒绝；手改存档里的环在求值时整环删除并 `warnOnce`。
+- 求值细节：线按"源节点拓扑序 + 插入序"处理（图变才重算）；E 上升沿按**源端口**判一次，同源扇出共享同一脉冲；N 按汇端口范围夹限；T 句柄在端子存 `Ref`(long)，图内以 double 传递；V 值 = kind（1 PPI / 2 A / 3 B），写进 CRT 状态 `Video`（新同步字段，D4 用 `ConsoleVideoHandle.of(panel, crt)` 取 `{corePos, kind}`）。断线 / 拆部件 / 拆面板后输出部件的 IN 写回默认值。
+- 求值时校验：部件端口没了 / 类型变了 → 当场删线 + `warnOnce("cable_drop:…")`；面板区块未加载 → 跳过不删。接线端子 `CONFIG_TO` 改类型、Shift 拆部件、成员断开（`onMembersChanged`）三处主动删线，不等求值。
+- 核心 OUT 在 D2b 只有常量默认（`ConsoleGraphHost.coreOut` = `Spec.dflt`，V 端口 = kind）；D3b 覆盖它读 `RadarSetState`，并用 `core.inputs()`（`ConsoleCoreInputs.value/bool/pulse/changed/connected`）喂 `RadarSetDriver.apply`。"无人看时降到每 20 tick 求值"（§3.5）留给 D3b/D5（要 `SensorTickGate` + 席位）。
+- 端口命中：部件多端口沿占位**下沿从左到右平分槽位**（按命中点横向位置选，HUD 显示所选端口）；核心端口座面 0..3 = FACING 起**自上看顺时针**（北向核心：前北 / 右东 / 后南 / 左西），每面当一块朝外竖板算格子。
+- 颜色（A1 方案 A+）：B 黄 `#C9A227`、N 蓝 `#2F6FA8`、E 红 `#C4392C`（A1 的"PWR"色，D0 无电源线故给脉冲）、V 黑身 `#2E302D` + 琥珀环 `#E0902A`、**T 暗紫 `#4A2A6A`**（A1 未画，D2b 定）；§3.2 表颜色列以本条为准。端子座圈同色。
+- 渲染：同面板两端贴面直线，其余抛物线近似悬链（垂度 0.15 L 封顶 0.6，段数 3..16 随长度，24 格外只取首中尾）；E 线脉冲闪白 100 ms（客户端按源按钮同步状态判上升沿，不求值）；折线缓存按 `graph.version()` 重建，端点解析不到每 20 tick 重试；> 48 格不画线，> 96 格不画；核心 BER `shouldRenderOffScreen`，包围盒 = 成员并集 +1。
+- 交互：线缆右键端口 A → `SELECTED`（服务端存待选，30 s 超时；客户端只在收到 SELECTED 后高亮）→ 右键端口 B → 建线 / 错误码；Shift 右键取消；剪线钳右键端口删全部线，否则按"眼睛 → 命中点"射线（世界坐标，TK-004 链）与点击方块 ±2 格内各台线缆求交（半径 0.1）剪最近一条；右键空气按视线剪，候选台以脚下方块为中心（船上此分支找不到船坞方块，运行待验）。距离：眼到点击方块 ≤ 6、到核心 ≤ 96。
+- 错误码追加 13 NO_PORT；提示码 0/20/21/22/23（包 5 表）。语言键 `console.port.<owner>.<id>`（owner = 部件类型 ID，三种 CRT 合 `crt`，核心 `core`）。
+- 新物品 `console_cable`、`console_cutter`（创造模式不消耗）。无新方块、无新 BE。
+- 回归：`test_console_graph`（417 + 9 变异 KILLED）、`test_console_ports`（310 + 6 变异 KILLED）、`test_console_members` 加 "d2b:" 段（107）、`test_console_net` 加包 5 与 `Video` 字段（366）；`--old` 在 `adb5dfc6` 上 EXPECTED-FAIL。
+
+## 14 D4 CRT 登记（10-29，Claude 云会话执行 D4，分支 `feat/pl008-d4-crt`；**待 A 档复核**；§13 = D2b 登记；D5 登记见 §15）
+
+- 调色板：`client/display/PpiPalette`（§6 字段表 + 抽出的全部内联色）。`GREEN` = 墙屏旧值（逐个等于抽取前字面量，`phosphor == null` 走旧画法）；`AMBER` = A2 α（#FFA826 / #0E0B07 / a 0.35 τ1 0.08 s τ2 1.6 s / 尾迹 0.55 / 峰 0.85 / 扫描线 12% / 玻璃 6% / 辉光 1 px）；`CRT_GREEN` = 绿色备选。CRT 调色板由 `PpiPalette.crt(id, CrtPhosphor)` 推出，**A2 改选只换 `AMBER` 一行数值**。`trailMs` 沿用 2500。
+- 余辉与成像：`CrtPhosphor.persist/ageAt/tailAlpha/level/finish`。亮度 = `level(bright × gain) = 0.4 + 0.6·b`（不会全黑）。`finish` 只看颜色不看 alpha → CRT 画法里半透明元素必须 `blend`（`PixelCanvas.fill/line/hLine/vLine` 是写入）。
+- 画法入口：`SearchPpiPainter.paint(c, f, key, PpiPaintOpts{palette, clutter, iffMarks})`（旧 3 参 = `LEGACY`）；`AScopePainter.paint(c, f, key, CrtView, nowMs)`、`BScopePainter.paint(...)`、`CrtOverlay.noVideo/ppiMarks`。**画什么由视频句柄的种类决定**（PPI 屏接 `out.video_a` 就画 A 显）。
+- 角制：`az_mark`、`set.az_mark` = PPI 数学角（0 = 东、90 = 南，与 `scanAngle`、`set.sector_ctr` 同）。B 显圆扫窗口中心 = 标线，未设 = 正北（270）。
+- V 句柄：`client/console/ConsoleVideoRef{corePos, ConsoleVideoKind}`；`ConsoleVideoKind.corePort` = `out.video_ppi/a/b`（§4.2）。解析口 `ConsoleVideoSource.Resolver{video, wired}`，现为桩（面板有核心 → `{corePos, 部件本色}`、显示参数一律未接线）；**D2b 用 `setResolver` 换成按线缆解析**。
+- 显示参数回退（D0 ③，不变量 2 的唯一例外）：`ConsoleCrtParams.resolve` = 接线值 > 核心同步 `RadarSet{Gain,Bright,Mti,AzM,RngM,IffU}` > 中性（核心未同步：无标线、MTI 关、IFF 关、亮度 = 部件 `Bright`、增益 1）。核心 `AzM`、`RngM` 都为 0 视为未设。客户端缓存 `ConsoleCoreDisplayCache.put(core, radarSet)` 由 D2b 的包 3 调。`az_mark/rng_mark/mti/iff` 接线值不在 D2a 部件同步字段里：D2b 加字段（升 console 协议）或随包 3 下发。
+- 门控：`ConsoleCrtGate.decide(distSq, front, inView, w, h)`：>96 格 / 背面 / 视锥外 >16 格不画，视锥外 ≤16 只画旧帧；LOD `PpiDetail.fromDistSq` 三档 → 贴图 ×1/×0.75/×0.5、重画 100/150/300 ms；贴图 = (格数 − 0.4) × 160 px，单边 ≤ 384：2×2 = 256²、3×3 = 384²、2×1 = 256×96。前/背面与视锥用 BER PoseStack 变换后的相机相对坐标判（船上含 VS 变换，不手写船矩阵）。
+- 贴图：`PixelCanvas(w, h)` 矩形（`size` = 宽）+ `get`；`DisplayTexturePool.crtTexture`：独立 LRU 24 张（不挤墙屏 16 张）、首帧必画、只在可见时按代号/间隔重画、**每 16 ms ≤ 3 块重画**、`clearAll` 一并释放。同核心 + 种类 + 显示参数 + 尺寸共用一张。PPI/A/B 动画态键 = 核心坐标 y + 1024（不与墙屏同源抢动画态；x/z 不变保证 VS 船头查找仍在同一船坞区块）。
+- 网络/存档：无新增（console 协议、主通道 251/372、NBT 均未动）。观众登记复用 `WatchSensorFeedPacket(corePos)`，每源 2 s 一次。
+
+## 15 D5 席位登记（10-29，Claude 云会话执行 D5，分支 `feat/pl008-d5-seat`；**待 A 档复核**；合并后 console 通道注册 0/2/3/4/5/6，协议 2）
+
+- 方块 `radaraddon:console_seat`（无 BE 无 ticker，`facing` = 坐下看的方向 = 放置者视线）；实体 `radaraddon:console_seat`（`ConsoleSeatEntity`，`noSave`，**入席时生成、离席即消失**——偏离 §5"放置时生成"，理由：不存档、无闲置实体、读档无孤儿）。
+- 椅子找面板：正前 1 格同高 → 1 格高 1 → 2 格同高 → 2 格高 1；竖板/斜台法线须 = 椅子朝向反向，台面只接同高；面板须已通电。不满足 `console.err.no_panel`；满 4 席 `console.err.seat_full`；有人 `console.err.seat_taken`；`ConsoleAccess.mayOperate` 拒绝 `console.err.not_owner`。
+- 核心 `Seats` = `[{DX,DY,DZ(i)}]` **相对核心**（同 §11 线缆建议，VS 组装后仍成立）；"谁坐着"不存档，`ConsoleSeats` 用实体实时查；核心成员重算末尾 `ConsoleSeats.validate` 删已不是椅子的条目（未加载的留着）。
+- 坐标：入席距离 = `ConsoleActServer.playerEyeWorld` 与椅子中心 `blockPointWorld` 都过 `inWorld` 后 ≤ 6 格，任一失败拒绝；视角基准与限幅**在椅子局部**（椅子/面板/乘客同坐标系，客户端不做世界换算——船转向不漂的前提，见任务卡 R1）。
+- 视角：yaw 基准 = FACING（S0/W90/N180/E270），pitch 基准 = 眼位（椅子 +1.37）到面板面中心；限幅 ±45 / −30..+35，在 `RenderTickEvent` START 夹（Forge 47.2.0：`turnPlayer` 之后、`GameRenderer.render` 之前）；Z（`key.radaraddon.console_zoom`）FOV ÷1.6；下席恢复坐前 yaw/pitch。
+- 下席：Shift（原版）、死亡、旁观、断线（`PlayerLoggedOutEvent` 先 `stopRiding`，早于 `PlayerList.save`）、椅子拆/核心没了或不再登记（实体 tick，20 tick 复核）→ `EntityMountEvent` 发包 6 exit。坐着 Shift 被原版占用：坐着不能 Shift+滚轮/Shift+右键拆部件。
+- 包 6 `ConsoleSeatPacket` S2C：`corePos(l), seatPos(l), enter(bool), facing(b 0..3), basePitch(f), yawLim(f), pitchUp(f), pitchDown(f)` = 34 B；console 通道 **PROTOCOL "1" → "2"**（与并行 D2b 撞号时合线取下一个号，均未部署）。
+- 接口：`ConsoleSeats.anySeated(sl, corePos)`（D3b "在用"）、`ConsoleSeats.isSeatedAt(player, corePos)`（已接 `mayOperateAntenna`）、`ConsoleSeatView.active()/zoomed()/corePos()`（A3）。
+
+## 16 D3b 雷达机登记（10-29，Claude 云会话代执行 D3b，分支 `feat/pl008-d3b-radar`，基于 `feat/pl008-int@ababc64a`；**待 A 档复核**）
+
+- 类：`ConsoleRadarPorts`（纯：`offState` 全关起步 / `changedInputs` / `out` / `pickMark`）、`ConsoleRadarLive`（OUT 用实况快照）、`ConsoleRadar`（`RadarSetHost`，键 = 核心坐标，tick 照 `SearchRadarBlockEntity.tick`，扫描/发包走 D3a `RadarSetScan`）、`ConsoleRadarSyncPacket`（包 7）；客户端 `ConsoleCrtWires`（纯）+ `ConsoleWireResolver`（`ConsoleClientSetup` 装入，替换 D4 桩）。
+- 核心 tick：成员 → 图求值（**无线缆也求**，拆最后一根线才能回默认）→ `ConsoleRadar.apply`（`changedInputs` → `RadarSetDriver.apply`）→ `ConsoleRadar.tick` → 包 7（变了才发）→ 天线名录。OUT = 上一 tick 末 `RadarSetState` + `ConsoleRadarLive`（§3.5）。客户端 ticker 只按包 7 镜像转碟（同搜索雷达 `clientMirror`，船坞方块包发不出去），不求值不扫描（不变量 1 的客户端解释）。
+- **核心雷达机全关起步**：`powered/tx/dlink=false`、量程 0 档（75）；`RadarSet` 读档缺键 = 关（D1 时代只有 `Ant*` 的档读入即全关）。读档后第一次求值把 13 个 B/N IN 端口全交一遍 Driver（未接线 = 默认）。
+- **"接着线但本拍没喂到"= 保持**（部件面板区块未加载，求值跳过）：不当拆线、不回默认；真拆线 / 剪线才回默认。
+- `set.tx=false`：开机转天线，不进 `RadiatingEmitterIndex`、注销数据链、清回波、不调 `refreshIffFriends`（不辐射就没有 IFF 友军回波）。量程按档位存 `searchRadius`，不被碟口径永久削（显示仍 `RadarSetEmit.radius` 取小）；`out.range_m` = 档位量程。
+- `set.mark`：`RadarSetHost.markTarget()`（默认 0）；核心 = 方位标线（PPI 数学角）× 距离标线（× 显示量程）交点最近回波，没有回波 = 0。`set.send_fcr` 照 D3a `LockShipPacket.handOff(…, null)`。`set.sector_w` 未接线 = 端口默认 0 → 夹到 10°（不是 75°）——模板必须接。
+- OUT：`pwr_ok`=active、`warming`、`tx_on`=tx∧active∧有馈源碟、`ant_ok`=findForConsole≠null、`ant_az`=碟视线 `ScanContext.headingOf`（关机也读）、`jammed`=active∧压制、`contacts`、`range_m`、`dlink_ok`=本核心坐标的数据链条目在有效期、`iff_reply`=IFF 询问窗口内有友军回波（E 上升沿一次）、`tgt_sel`=`selected`；V 端口 = 种类常量。
+- 在用 / 闲置：`SensorIdlePower.isGuiOrWatch` 末尾加 `ConsoleSeats.anySeated`（只读已有 BE），`menuPos` 认 `ConsoleCoreMenu`；`sleep` → `core.idleSleep()`（关机；拨杆仍开不会自己再开）；`wake` → 只在 `set.pwr` 接着且为开时开机。CRT 观众经 `WatchSensorFeedPacket`（加核心分支 `syncToPlayer`）登记 = 在用。
+- 数据链：`RadarSetScan.publishLink`（Kind SEARCH，默认呼号 `SR-…`，键 = 核心坐标）；关机 / 不发射 / `dlink=false` / 拆核心注销。
+- 通道 `radaraddon:console` **PROTOCOL "3"**：包 7 `ConsoleRadarSyncPacket` S2C = `pos(l), flags(b: 1 active/2 warm/4 cool/8 tx/16 mti/32 tws/64 dlink), range(varint), gain, bright, azMark, rngMark, sectorCtr, sectorHalf(f), iffUntil(l)` = 42..44 B，状态变化的 tick 发（≤1/tick/台）+ 区块开始追踪补发；客户端 → `ConsoleCoreDisplayCache.put`（D4 回退表的 `RadarSet` 键）+ 核心 `clientMirror`。CRT 同步字段追加 `AzMark(angle), RngMark(unit), Mti, Iff`（包 2/4 编码变）。注册 0/2/3/4/5/6/7（1 留 D6）。主通道 251 / 372 不变。
+- CRT 解析：视频 = CRT 状态 `Video`（图写、拆线回 0）→ `{面板核心, PPI/A/B}`；显示参数 = 客户端线缆表（包 3）里该 CRT 端口**有入线**才用接线值，否则 null → `ConsoleCrtParams` 回退包 7 状态（D0 ③ 成立）。
+- 未做：§3.5"无人时每 20 tick 求值"（按钮 2 tick 弹起会被吃掉；全量 ≤ 1k 次运算/tick 在预算内），留 MSPT 实测后再议。
+- 给 D6：`core.radarSet()/radar()/radarLive()/inputs()`、`ConsoleRadarPorts.offState()`、端口 ID 表；模板注意 `set.range` 用 6 档旋钮、`sector_ctr/sector_w/az_mark` 用手轮（N 端口按汇端口范围夹限、不缩放）。
+
+
+## 17 D6 说明书 / 模板 / 布局保存与修复登记（10-29，Claude 云会话执行 D6，分支 `feat/pl008-d6-template`，基于 `feat/pl008-int@b6dd3b45`；**待 A 档复核**）
+
+- 类（`console/`）：`ConsoleBlueprint`（图纸：方块/椅子/部件/线缆相对核心 + 作图朝向；核心 `Layout` NBT ↔ 图纸；旋转）、`ConsoleTemplate`（模板 JSON → 校验 → 图纸，纯 Gson）、`ConsoleTemplates`（数据包 `console_templates/` 读入，随 `/reload`）、`ConsoleBuild`（摆放 / 只接线 / 修复 / 粘贴，经 `ConsoleBuildSite` 改方块）、`ConsoleBuildWorld`（真世界实现）、`ConsoleTemplatePacket`（包 1）、`ConsoleTemplateServer`（包 1 服务端）、`ConsoleManualItem`、`ConsoleLayoutItem`、`ConsoleTemplateContent`/`ConsoleTemplateEvents`；客户端 `ConsoleManualScreen`（琥珀 α #FFA826 / 底 #0E0B07）。
+- 新物品（新 ID，无配方，第一期只创造模式）：`radaraddon:console_manual`、`radaraddon:console_layout_record`。无新方块、无新 BE。
+- **说明书**：右键核心（或本台面板）开界面；四个入口 = 包 1 `op`：0 摆放模板、1 只接线、2 修复、3 设为完好布局。服务端门槛：创造模式（`instabuild`）、核心存在、`ConsoleAccess.mayOperate`、眼睛到核心 ≤ 8 格（两点先换世界坐标，TK-004）、每人每 10 tick 一次。
+- **摆放（TEMPLATE）**：全有或全无——任何一格（方块或椅子）被占 / 未加载 → `TEMPLATE_SPACE`（arg = 格数）；加上后超 32 面板 / 32 框架 / 128 部件 / 6 CRT / 192 线 → `LIMIT`；都不放。已是同种同朝向的方块（`SAME`）沿用；已有的同格同类部件保留；已接的线幂等。所以对完好的台子再摆一次 = 什么都不变，对缺块的台子 = 只补缺口。
+- **修复（REPAIR，核心快照）/ 粘贴（PASTE，布局记录）**：只在能放处放（空气 / 可替换且无实体挡），其余跳过计数；面板/框架过 `ConsoleMembers.judge`，椅子过 `ConsoleSeats.placeCode`，部件过 `ConsolePanelParts.canPlace` + `ConsolePartCensus.allows`，线过 `ConsoleGraph.connect`（扇入 1 / 扇出 8 / 无环 / 192）——**从不覆盖方块、从不顶掉部件、从不抢已接的 IN 口**。部件按快照状态（档位、亮度、拨杆位置…）补回。顺序：方块（从核心 BFS 向外）→ 立即重算成员 → 部件 → 线 → 椅子；摆放期间 `holdLayout` 暂停快照，结束推进一次。
+- **只接线（WIRE）**：图纸部件 → 实际部件：同位置同格同类型 → 同铭牌（`Label`）同类型 → 同类型按成员序第一个没用过的；按端口 ID 接，不动已有线。玩家自搭的台子给部件起名（铁砧改名 = `Label`）即可精确配对。
+- **快照规则（D6 修订 §11）**：`Layout` 加可选 `Seats[{DX,DY,DZ,F(b 2D)}]`；"完好"= 快照里的方块**和椅子**都在。故意拆小了台子（快照会冻在旧版）→ 说明书"设为完好"（`saveLayoutNow`，成员全加载时）把当前台子定为新快照。部件增删、接线剪线在完好时照常推进快照；操作值（拧旋钮）不推进。
+- **布局记录物品**：空记录右键核心 / Shift 右键核心 = 存当前整台（`buildLayout`，不管完好与否；物品 NBT `ConsoleLayout`，同 `Layout` 格式）；有记录右键另一个核心 = 粘贴；右键普通方块 = 在点击面放一个朝向放置者的新核心再粘贴；Shift 右键空气 = 清空。只认 `radaraddon:console_*` 方块，离核心 > 64 的条目丢弃（手改 NBT 防护）。
+- **旋转**：图纸记作图时核心朝向；摆到朝向不同的核心时顺时针转 `quarterTurns` 个 90°：偏移 (x,z)→(−z,x)、竖板/斜台 FACING、台面 ORIENTATION、椅子 FACING 一起转；部件格子是面内坐标、核心端口码是相对 FACING 的面序号，都不变。
+- **掉落物**：D1 已有 `BlockEntityTag{Cables, Layout}`；D6 验证放回原处 32 线全恢复、放到别处线丢弃但带着的 `Layout` 可修复重建（`test_console_template` I 段）。
+- 网络：console 通道 **PROTOCOL "3" → "4"**（注册包 1；反馈码追加 14..16 / 24..30），0..7 全部注册；主通道 251 / 372 不变；未部署过。
+- 语言：zh_cn/en_us 补齐全部 `console.*` 键（新 34 键 + 改 `console.err.template_space`（带格数）与 `console.err.limit`（通用上限文案））；`console.template.<id>` 与 `.l1..l4` 是说明书里的模板名与摆法说明。
+
+### 17.1 模板 JSON 格式 1（第一期搜索员席；第二期火控席复用同一格式）
+
+文件 `data/<ns>/console_templates/<id>.json`，`<id>` = `[a-z0-9_]{1,32}`（= 说明书里的模板 ID，`ConsoleTemplates.BUILTIN` 列出），坏模板记一行 `[console] template <id> rejected: <原因>` 后跳过。
+
+```json
+{ "format": 1, "core_facing": "north",
+  "blocks": [ {"id": "d1", "kind": "desk|wall|slant|frame", "at": [dx, dy, dz], "facing": "south"} ],
+  "seats":  [ {"at": [dx, dy, dz], "facing": "south"} ],
+  "parts":  [ {"id": "pwr", "on": "d1", "type": "toggle2", "cell": [cx, cy], "size": [w, h], "label": "PWR", "state": {"Pos": 1}} ],
+  "cables": [ {"from": "pwr.on", "to": "core.set.pwr"} ] }
+```
+
+- 坐标相对核心，按 `core_facing` 作图（摆放时随核心朝向旋转）。`facing`：竖板/斜台 = 面法线（朝操作员）；台面 = 画面"上"（操作员看出去的方向）；椅子 = 坐下看的方向；框架不写。未知顶层键（如 `_comment`）忽略。
+- `parts`：`on` 必须是面板的 `id`；`type` = §2 部件 ID；`size` 缺省取类型默认（3×3 PPI 写 `[3,3]`）；`label` ≤ 12 字符（铭牌部件即显示文字；也是"只接线"的配对键）；`state` 只能写该类型的同步字段（§2 状态列），按字段类型夹限（旋钮 `Detents` 只能 0 或 2..12，端子 `Type` 为信号码 0..4）。创造模板可以让拨杆起始为开（不变量 2 唯一允许的"默认通电"）。
+- `cables`：`from` 必须是 OUT、`to` 必须是 IN；端点 `部件id.端口id` 或 `core.<§4.2 端口 ID>`；按真接线规则逐条接（类型严格相等、扇入 1、扇出 8、无环、≤ 192）。
+- 校验：全部方块经面相邻（框架桥接）连到核心、面板/框架 ≤ 32、深度 ≤ 64、部件 ≤ 128 / CRT ≤ 6、格子不越界不重叠、id 不重复、椅子 ≤ 4 且正对模板里某块面板（§5 找面板规则）。
+- 第二期火控席：只需新文件（E 显、跟踪手轮、`ext.*` 端口出现后照样用 `core.<id>` 引用）；若要跨台端子、外部设备绑定，再加可选键并升 `format`。
+
+### 17.2 `search_operator`（第一期唯一模板）
+
+核心北向作图：核心左侧 4 列 —— 下排框架 `(−1..−4,0,0)`、前排台面 `(−1..−4,0,−1)`（画面"上"朝南）、上排竖板 `(−1..−4,1,0)`（朝北）；椅子 `(−2,0,−2)`、`(−3,0,−2)` 朝南。核心前/右/后三面端口座露在外面（左面 `ext.*` 贴着框架）。40 部件 / 3 CRT / 32 线：前面 16 个 IN 全接（`set.range` ← 6 档旋钮，`set.sector_ctr/sector_w/az_mark` ← 手轮，`set.sector_w` 起始 45°；PWR/TX 拨杆起始为开），右面 11 个 OUT + 后面 3 个视频全接（`out.iff_reply` → E 型端子、`out.tgt_sel` → T 型端子，给第二期接走）。附近有带馈源的搜索天线（自动就近或天线页绑定）即坐下见回波。

@@ -6,6 +6,7 @@ import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity;
 import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;
+import com.yourname.radaraddon.console.ConsoleCoreBlockEntity;
 import com.yourname.radaraddon.network.AntennaDirectoryPacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -28,7 +29,8 @@ public final class AntennaBindOps {
 
     public enum Mode { UNBIND, SHARE, EXCL }
 
-    public enum Kind { SEARCH, FCR, AIRBORNE, ECS }
+    /** 只追加：天线 BE 以 name() 存 ExclKind。CONSOLE = DIY 雷达操作台核心（TK-007 1.3）。 */
+    public enum Kind { SEARCH, FCR, AIRBORNE, ECS, CONSOLE }
 
     public enum Result {
         NONE((byte) 0, ""),
@@ -86,10 +88,14 @@ public final class AntennaBindOps {
     /**
      * 发包人须真的在操作这台控制台：开着它的界面（船坞/世界坐标都认），
      * 或人在控制台所在那条船上。岸基控制台只认界面。
+     * 操作台核心另认 96 格内（TK-007 1.3；席位由 D5 加在 {@code ConsoleCoreBlockEntity.mayOperateAntenna}）。
      */
     public static boolean operatesConsole(@Nullable ServerPlayer player, @Nullable BlockEntity console,
                                           @Nullable BlockPos asked) {
         if (player == null || console == null || !(console.getLevel() instanceof ServerLevel sl)) return false;
+        if (console instanceof ConsoleCoreBlockEntity core && ConsoleCoreBlockEntity.mayOperateAntenna(player, core)) {
+            return true;
+        }
         BlockPos cp = console.getBlockPos();
         BlockPos mp = menuPos(player);
         if (mp != null) {
@@ -110,6 +116,7 @@ public final class AntennaBindOps {
         if (m instanceof com.yourname.radaraddon.menu.TrackingRadarMenu x) return x.getBlockPos();
         if (m instanceof com.yourname.radaraddon.menu.AirborneRadarMenu x) return x.getBlockPos();
         if (m instanceof com.yourname.radaraddon.menu.MissileWarningMenu x) return x.getBlockPos();
+        if (m instanceof com.yourname.radaraddon.console.ConsoleCoreMenu x) return x.getBlockPos();
         return null;
     }
 
@@ -185,6 +192,7 @@ public final class AntennaBindOps {
         if (be instanceof TrackingRadarBlockEntity) return Kind.FCR;
         if (be instanceof AirborneRadarBlockEntity) return Kind.AIRBORNE;
         if (be instanceof SearchRadarBlockEntity) return Kind.SEARCH;
+        if (be instanceof ConsoleCoreBlockEntity) return Kind.CONSOLE;
         return null;
     }
 
@@ -487,6 +495,7 @@ public final class AntennaBindOps {
         if (be instanceof SearchRadarBlockEntity s) return s.getBoundAntennaPos();
         if (be instanceof TrackingRadarBlockEntity t) return t.getBoundAntennaPos();
         if (be instanceof AirborneRadarBlockEntity a) return a.getBoundAntennaPos();
+        if (be instanceof ConsoleCoreBlockEntity c) return c.getBoundAntennaPos();
         return null;
     }
 
@@ -495,6 +504,7 @@ public final class AntennaBindOps {
         if (be instanceof SearchRadarBlockEntity s) return s.isAntennaExclusive();
         if (be instanceof TrackingRadarBlockEntity t) return t.isAntennaExclusive();
         if (be instanceof AirborneRadarBlockEntity a) return a.isAntennaExclusive();
+        if (be instanceof ConsoleCoreBlockEntity c) return c.isAntennaExclusive();
         return false;
     }
 
@@ -503,6 +513,7 @@ public final class AntennaBindOps {
         else if (be instanceof SearchRadarBlockEntity s) s.setAntennaBind(dish, exclusive);
         else if (be instanceof TrackingRadarBlockEntity t) t.setAntennaBind(dish, exclusive);
         else if (be instanceof AirborneRadarBlockEntity a) a.setAntennaBind(dish, exclusive);
+        else if (be instanceof ConsoleCoreBlockEntity c) c.setAntennaBind(dish, exclusive);
     }
 
     private static void pushConsole(ServerLevel sl, BlockEntity be) {

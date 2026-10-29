@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/console_core"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/console_core",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/console_core",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/console_core",
+      "y": 270
+    }
+  }
+}
