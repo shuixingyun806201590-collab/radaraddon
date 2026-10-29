@@ -77,6 +77,7 @@
 - 提交：`ef65c55c`（九章剧本 + 8 画家 + 场景 + 测试 + 语言）、`6eca112b`（卡/交接/测试基线容错），本条结果见最新提交。
 - 测试：`test_gal_tutorials.py` 树上 0 失败、变异 20/20 杀死；`workspace.py check` exit 0。
 - 编译：本机无 `libs/`（Create/VS/CBC/TAOV 等），用临时 ForgeGradle 工程取 Forge 1.20.1-47.2.0 官方映射 + mixin/joml 类路径，`javac --release 17 -proc:none -sourcepath src/main/java -implicit:none` 编改动 6 个 + 新增 12 个文件：本卡文件 **0 错**；全树传递错误 1539 条全部在缺外部 jar 的类里，基线 `ea42f9b0` 编同一组改动文件也是 1539 条，**新增 0 错**。注入两处错误（EcsUi.lamp 少参、withCursor 少参）javac 均报出，证明本卡文件确被归因检查。未跑 `reobfJar`（无 libs，且本卡不部署）。
+- 网页示意（履带、机载雷达）照源码重画后发现并修了 3 处版面问题：机载 HUD 雷达框挡住屏幕中心的光电头瞄框、下排 11 个钮溢出框（`LessonHudScopePainter` 改 520×230、框右移）；履带动作栏字压到左下 HUD（`LessonTrackHudPainter` 宽 440）；目录 14 行时打开 05 之后的章节看不到本章（`GalPlayScreen.scrollTocToCurrent` 打开即滚到本章）。改后 Forge 类路径 javac 本卡文件 0 错、测试仍全过。
 - 替身：思索场景与画家只做了结构检查（静态解析 + 源码常量比对），没有在无头环境里真正渲染。
 - 运行待验：第 4 段 4a–f 全部。
 

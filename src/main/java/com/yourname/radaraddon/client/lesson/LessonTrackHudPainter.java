@@ -13,7 +13,7 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 public final class LessonTrackHudPainter {
 
-    public static final int NW = 300;
+    public static final int NW = 440;
     public static final int NH = 170;
 
     private LessonTrackHudPainter() {}
@@ -52,7 +52,7 @@ public final class LessonTrackHudPainter {
     }
 
     private static void hotbar(GuiGraphics g) {
-        int w = 182 * 2 / 3;
+        int w = 182;
         int x = (NW - w) / 2;
         int y = NH - 16;
         g.fill(x, y, x + w, y + 14, 0x99000000);

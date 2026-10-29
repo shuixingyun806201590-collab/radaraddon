@@ -14,8 +14,14 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 public final class LessonHudScopePainter {
 
-    public static final int NW = 360;
-    public static final int NH = 220;
+    public static final int NW = 520;
+    public static final int NH = 230;
+
+    /** 雷达框放右侧，让出屏幕中心给准星与光电头瞄框；宽度放得下下排 11 个钮。 */
+    private static final int LW = 232;
+    private static final int LH = 150;
+    private static final int LX = NW - LW - 8;
+    private static final int LY = 48;
 
     private LessonHudScopePainter() {}
 
@@ -41,12 +47,10 @@ public final class LessonHudScopePainter {
         HmdSymbology.vLine(g, NW / 2, NH / 2 - 10, NH / 2 - 4, phos);
         HmdSymbology.text(g, font, String.format("GS %d", p.num("gs", 0)), 10, NH / 2 - 4, phos);
         HmdSymbology.text(g, font, "HDG 090", NW / 2 - 20, 6, phos);
-        headAim(g, font, p, phos);
-
-        int lx = NW - 196;
-        int ly = 26;
-        int lw = 188;
-        int lh = 150;
+        int lx = LX;
+        int ly = LY;
+        int lw = LW;
+        int lh = LH;
         g.fill(lx, ly, lx + lw, ly + lh, 0x66020810);
         LessonUiKit.stroke(g, lx, ly, lw, lh, HmdSymbology.withAlpha(RadarWorkstationUi.MIL_PHOS, 0.55f));
         for (int i = 1; i < 4; i++) {
@@ -61,6 +65,7 @@ public final class LessonHudScopePainter {
             RadarWorkstationUi.drawTdBox(g, tx, ty, 5, RadarWorkstationUi.MIL_AMBER, true, false);
         }
         buttons(g, font, p, lx, ly, lw, lh);
+        headAim(g, font, p, phos);
         String bar = p.val("bar", "");
         if (!bar.isEmpty()) {
             String[] parts = bar.split("\\|");
@@ -158,10 +163,10 @@ public final class LessonHudScopePainter {
 
     /** 上排 / 下排按钮的归一化中心，给假鼠标用。 */
     public static float[] at(String id) {
-        int lx = NW - 196;
-        int ly = 26;
-        int lw = 188;
-        int lh = 150;
+        int lx = LX;
+        int ly = LY;
+        int lw = LW;
+        int lh = LH;
         int top = ly + lh - 34 + 7;
         int bot = ly + lh - 18 + 7;
         return switch (id) {
