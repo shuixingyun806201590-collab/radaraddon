@@ -669,6 +669,7 @@ function pose(kind, comp, d, right, front, back, off, skirt) {
   return { type, u, road: [u, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
            sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single],
            road_arm: [0, pz - apz, ra, road, rs], road_tbar: [0, pz - apz, ra, road],
+           road_strut: [0, pz - apz, Math.PI / 2, false, 1], idler_strut: [dy, iz - ipz, Math.PI / 2, false, 1],
            idler_arm: [iy - ipy, iz - ipz, ia, type === FRONT_END, is], idler_tbar: [iy - ipy, iz - ipz, ia, type === FRONT_END],
            idler_boom: (() => { const bz = -mz * C.BOOM_Z, [ba, bs] = aim(bz, p.y_i, -mz * dz, p.y_i + dy + lift, C.BOOM_Z);
                                 return [0, bz + C.BOOM_Z, ba, type === FRONT_END, bs]; })() };
@@ -688,7 +689,8 @@ function bogiePose(kind, uF, uR, right) {
   return { bogie_bracket: [g[0] - g0[0], mz * 8 - 8, 0, true],
            bogie_arm_f: [g[0] - g0[0], g[1] - g0[1], Math.atan2(g[4], -g[3]), true, g[5] / g0[5]],
            bogie_arm_r: [g[0] - g0[0], g[2] - g0[2], Math.atan2(-g[7], g[6]), true, g[8] / g0[8]],
-           bogie_spring: [g[10] - g0[10], g[9] - g0[9], Math.atan2(-sy, sz), true, Math.sqrt(sz * sz + sy * sy) / ls0] };
+           bogie_spring: [g[10] - g0[10], g[9] - g0[9], Math.atan2(-sy, sz), true, Math.sqrt(sz * sz + sy * sy) / ls0],
+           bogie_strut: [0, mz * 8 - 8, Math.PI / 2, false, 1] };   // TR-6 R1 液气支柱（预览不演示液气，升程 0 不画）
 }
 
 // ---------- 贴图 ----------
@@ -777,8 +779,8 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
 }
 function applyPose(cell, q) {
   const B = cell.bones;
-  const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom",
-                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring"];
+  const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom", "road_strut", "idler_strut",
+                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut"];
   for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); B[n].scale.set(1, 1, 1); }
   const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4]; };
   for (const n of names) if (q[n]) set(n, q[n]); else B[n].visible = false;   // TR-6 F 平衡肘骨骼只在组内车头格摆

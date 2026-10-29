@@ -88,7 +88,8 @@ public class TrackPoseParity {
                 System.out.println("P " + k.id + " " + c + " " + d + " " + r + " " + e + " " + off[0] + " " + off[1] + " " + p.type + " " + p.road + " "
                   + p.roadPosY + " " + p.roadRotX + " " + p.idlerPosY + " " + p.idlerPosZ + " " + p.idlerRotX + " " + p.sprocketPosY + " "
                   + p.sprocketPosZ + " " + p.sprocketRotX + " " + skirt + " " + hydro + " " + p.roadArmPosZ + " " + p.roadArmRotX + " "
-                  + p.roadArmScale + " " + p.idlerArmPosZ + " " + p.idlerArmRotX + " " + p.idlerArmScale + " " + p.idlerArmPosY + " " + p.roadArmPosY + " " + p.boomPosZ + " " + p.boomRotX + " " + p.boomScale);
+                  + p.roadArmScale + " " + p.idlerArmPosZ + " " + p.idlerArmRotX + " " + p.idlerArmScale + " " + p.idlerArmPosY + " " + p.roadArmPosY + " " + p.boomPosZ + " " + p.boomRotX + " " + p.boomScale
+                  + " " + p.hydroPx);
               }
     }
     for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]))) {
@@ -211,10 +212,14 @@ def java_parity(G, jdk):
             skirt, hydro = f[18] == "true", float(f[19])
             p = G.pose(kind, c, d, right=r, front=front, back=back, off=off, skirt=skirt, hydro=hydro)
             jt, jroad = int(f[8]), f[9] == "true"
-            jv = list(map(float, f[10:18])) + list(map(float, f[20:31]))
+            jv = list(map(float, f[10:18])) + list(map(float, f[20:32]))
             pv = [p["road"][0], p["road"][2], p["idler"][0], p["idler"][1], p["idler"][2], p["sprocket"][0], p["sprocket"][1], p["sprocket"][2],
                   p["road_arm"][1], p["road_arm"][2], p["road_arm"][4], p["idler_arm"][1], p["idler_arm"][2], p["idler_arm"][4], p["idler_arm"][0], p["road_arm"][0],
-                  p["idler_boom"][1], p["idler_boom"][2], p["idler_boom"][4]]
+                  p["idler_boom"][1], p["idler_boom"][2], p["idler_boom"][4],
+                  # TR-6 R1 液气支柱长 = 升程 px（Java hydroPx = Python 支柱骨骼的 h16）
+                  max(0.0, min(G.hydro_max(kind), hydro)) * G.PX]
+            if abs(G.STRUT_UP - 1.2) > 1e-12 or abs(G.STRUT_MIN - 0.05) > 1e-12:
+                worst = float("inf")   # 同 TrackPose.STRUT_UP / STRUT_MIN
             worst = max(worst, max(abs(x - y) for x, y in zip(jv, pv)))
             if jt != p["type"] or jroad != p["road"][3]:
                 worst = float("inf")
@@ -421,7 +426,7 @@ def resources(G):
         used = set(re.findall(r'(?:bone|armBone)\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend))
         # TR-3 加扭杆摆臂 / 端头（负重轮 road_arm / road_tbar，诱导轮 idler_arm / idler_tbar / 内侧撑臂 idler_boom）
         check(used == {"road", "idler", "sprocket", "link", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom",
-                       "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring"} and used <= names,
+                       "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "road_strut", "idler_strut", "bogie_strut"} and used <= names,
               f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
         check(f'"geo/{name}.geo.json"' in geo_model, f"{name}: TrackGeoModel 引用这份 geo")
         bs = json.loads((RES / f"assets/radaraddon/blockstates/{name}.json").read_text(encoding="utf-8"))["variants"]

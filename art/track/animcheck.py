@@ -83,7 +83,8 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
         p = G.pose(kind, comps[i], d, right, front, back, off, skirt, hydro)
         mate = G.bogie_mate(i, n) if bogie else -1
         if mate >= 0:
-            p = dict(p, road_arm=p["road_arm"][:3] + (False,) + p["road_arm"][4:], road_tbar=p["road_tbar"][:3] + (False,))
+            p = dict(p, road_arm=p["road_arm"][:3] + (False,) + p["road_arm"][4:], road_tbar=p["road_tbar"][:3] + (False,),
+                     road_strut=p["road_strut"][:3] + (False,) + p["road_strut"][4:])
             if mate > i:
                 p.update(G.bogie_pose(kind, G.lift_px(kind, comps[i], hydro), G.lift_px(kind, comps[mate], hydro), hydro, hydro, right))
         shift = (0.0, 0.0, mz * -16.0 * (n - 1 - i))
@@ -92,7 +93,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
         frames = G.bone_frames(mdl, p)
         for o, c in zip(G.obbs(statics, frames, shift), statics):
             items.append((o, c, tag))
-        for bone in ("road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom") + G.BOGIE_BONES:
+        for bone in ("road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom") + G.STRUT_BONES + G.BOGIE_BONES:
             if bone not in p or not p[bone][3]:
                 continue
             cubes = by_bone[bone]

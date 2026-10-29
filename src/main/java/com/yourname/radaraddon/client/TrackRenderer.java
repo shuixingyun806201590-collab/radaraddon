@@ -91,6 +91,12 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		bone(model, "idler_tbar", p.idlerArmPosY, p.idlerArmPosZ, p.idlerArmRotX, p.type != TrackPose.FRONT_END);
 		armBone(model, "idler_arm", p.idlerArmPosY, p.idlerArmPosZ, p.idlerArmRotX, p.idlerArmScale, p.type != TrackPose.FRONT_END);
 		armBone(model, "idler_boom", 0.0, p.boomPosZ, p.boomRotX, p.boomScale, p.type != TrackPose.FRONT_END);
+		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住（用户 10-29：升起来扭杆和车体分开）
+		boolean strut = p.hydroPx > TrackPose.STRUT_MIN;
+		double len = strut ? p.hydroPx + TrackPose.STRUT_UP : 1.0, bh = bg == null ? 0.0 : -bg[0];
+		armBone(model, "road_strut", 0.0, p.roadArmPosZ, TrackPose.STRUT_ROT, len, !strut || !p.road || mate != null);
+		armBone(model, "idler_strut", p.idlerArmPosY + p.hydroPx, p.idlerArmPosZ, TrackPose.STRUT_ROT, len, !strut || p.type != TrackPose.FRONT_END);
+		armBone(model, "bogie_strut", 0.0, bg == null ? 0.0 : bg[1], TrackPose.STRUT_ROT, bh > TrackPose.STRUT_MIN ? bh + TrackPose.STRUT_UP : 1.0, bh <= TrackPose.STRUT_MIN);
 		bone(model, "idler", p.idlerPosY, p.idlerPosZ, p.idlerRotX, p.type != TrackPose.FRONT_END);
 		bone(model, "sprocket", p.sprocketPosY, p.sprocketPosZ, p.sprocketRotX, p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
 		// TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（骨骼是同一模型共用的，每格都重设）
