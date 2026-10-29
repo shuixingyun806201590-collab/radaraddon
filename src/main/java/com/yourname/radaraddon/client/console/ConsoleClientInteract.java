@@ -177,8 +177,9 @@ public final class ConsoleClientInteract {
                     break;
             }
         }
-        if (handled || t.configCount > 0 || t.accepts(ConsoleAct.WHEEL_DELTA) || t.accepts(ConsoleAct.TOGGLE_TO)
-                || t.accepts(ConsoleAct.CRT_SCROLL)) {
+        boolean scrollable = t.accepts(ConsoleAct.WHEEL_DELTA) || t.accepts(ConsoleAct.KNOB_TO)
+                || t.accepts(ConsoleAct.TOGGLE_TO) || t.accepts(ConsoleAct.CRT_SCROLL);
+        if (handled || (shift ? t.configCount > 0 : scrollable)) {
             e.setCanceled(true); // 对着可滚动部件时不切换物品栏
         }
     }
@@ -318,7 +319,11 @@ public final class ConsoleClientInteract {
 
     private static void emit(BlockPos panel, int cell, int action, float value, long tick) {
         if (action == ConsoleAct.WHEEL_DELTA) {
-            float lim = holdKind == 3 ? ConsoleAct.WHEEL_DELTA_MAX_DEG : ConsoleAct.KNOB_DELTA_MAX;
+            // 按部件类型夹限（手轮 60° / 旋钮 0.25），与服务端 ConsolePartType.write 同值
+            Minecraft mc = Minecraft.getInstance();
+            BlockEntity be = mc.level == null ? null : ExistingBlockEntities.get(mc.level, panel);
+            ConsolePart part = be instanceof ConsolePanelBlockEntity pb ? pb.parts().anchored(cell) : null;
+            float lim = part != null && "wheel".equals(part.type.id) ? ConsoleAct.WHEEL_DELTA_MAX_DEG : ConsoleAct.KNOB_DELTA_MAX;
             value = Math.max(-lim, Math.min(lim, value));
         }
         if (!Float.isFinite(value)) return;
