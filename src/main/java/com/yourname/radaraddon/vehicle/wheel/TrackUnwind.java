@@ -17,7 +17,8 @@ import java.util.Arrays;
  *       经诱导轮到车头铺板点）与后段 R（沿 −s 经主动轮到车尾铺板点）。每段的链从这段最后定住那块的销（锚）垂到铺板点下面的地上
  *       （{@link #layPiece}）：锚 → 铺板点的路径贴着方块 / 已铺链条（台阶 / 坑边竖直一段），路径变长多少（铺板点走动、过坑边）这段就往外送
  *       多少链（F 沿 +s、R 沿 −s 走），送够一个板距就沿路径定住下一块（两销一个板距，俯仰按落差，搭在棱上就斜着、靠坑壁就竖着）——
- *       顺着铺板点走过的路，转弯就弯着铺、过坑顺着坑壁坑底铺；前进时后段、倒车时前段折回叠在 C 段上（真履带甩下来也是在主动轮后折成两层）。</li>
+ *       顺着铺板点走过的路，转弯就弯着铺（一个销最多往旁边拐 {@link #YAW_MAX}）、过坑顺着坑壁坑底铺；前进时后段、倒车时前段折回叠在
+ *       C 段上（真履带甩下来也是在主动轮后折成两层）。</li>
  *   <li>{@link #DONE}：全部定住 = 甩掉（{@link #chain} 交给 {@link ThrownTrackEntity}）。</li>
  *   <li>断头（只给画面，{@code visual}）：两段自由端各 {@link #TAIL} 块受重力 + 车身加速度摆（Verlet，二阶），夹在负重轮 / 端轮 / 地面之上；
  *       只剩 ≤ TAIL 块没铺时挂在最后铺下那块的销上接着摆，一块块铺下去。挂着的上段塌到负重轮顶（TR-4 同式）。</li>
@@ -40,13 +41,19 @@ public final class TrackUnwind {
 	private static final double PATH_DS = 0.03, STEP_TOL = 0.03, STEEP = 3.0;
 	/**
 	 * REST_GROW：落在已铺板上时板脚印放宽 m（首尾相接、不留缝）。NEAR_SHRINK：锚那块（链上邻块）只在折回时算地面，脚印收窄 m。
-	 * VIS_TOL：已铺板最低点高过此处板底这么多 m 就不算地面（搭在更高处的板在头顶上，链从它下面出来，不是一层层爬上去）。
+	 * VIS_TOL：已铺板在这一处的板底（竖着的按最低点）高过此处板底这么多 m 就不算地面（搭在更高处的板在头顶上，链从它下面出来，
+	 * 不是顺着竖着的一摞板一层层爬上去）。
 	 * FOLD_R：锚跟前至少看多远 m（这么近的台阶竖不起来：高出 ≤ 一个板厚 → 起点抬上去，新板平叠上去）。FOLD_DOT：路径朝锚那块板身上走
 	 * （与它朝外方向的点积小于这个）= 折回。FOLD_MIN：铺板点落在锚后面不到这么多个板距 → 照上一块的方向接着铺（上一块的销甩过了一点，不掉头）。
 	 */
-	private static final double REST_GROW = 0.01, NEAR_SHRINK = 0.03, VIS_TOL = 0.03, FOLD_R = 0.06, FOLD_DOT = -0.5, FOLD_MIN = 0.5;
+	private static final double REST_GROW = 0.01, NEAR_SHRINK = 0.03, VIS_TOL = 0.03, FOLD_R = 0.06, FOLD_DOT = -0.5, FOLD_MIN = 1.0;
 	/** 送出的链最多比锚到铺板点的路径长这么多 m；相邻两块板心三维距离最多几个板距（起点抬高时）；链往下掉最快 m/s。 */
 	private static final double OWED_TOL = 0.03, MAX_GAP = 1.18, FEED_FALL = 4.0;
+	/**
+	 * 相邻两块走向最多差多少 rad（往旁边拐；上下折回不算）：履带板宽是节距的 2–2.5 倍，一个销拐过 ~25° 隔一块的两块板角就叠进去
+	 * （原地转向时铺板点甩到旁边，原来一个销拐 90°，下一块钻到上一段底下）。
+	 */
+	private static final double YAW_MAX = 0.42;
 	/** 一步最多定住几块（掉进坑那一下几块一起往下铺）。 */
 	private static final int MAX_LAY = 4;
 	/** 断头 Verlet 每步保留的速度比例（20 Hz）。 */
@@ -397,8 +404,10 @@ public final class TrackUnwind {
 				feed(e, -(over - p));
 			}
 			if (owed[e] < target) return;
-			// 路径差一点不够一个板距：顺着同一方向接着往外探，新板照样落在那里的地面上
-			if (d < target) np = path(e, tx + pathDx * (target - d + 0.05), tz + pathDz * (target - d + 0.05), ty, probe, j);
+			// 定板用的路径至少探到一个板距再往外一个板厚：路径不够长（铺板点就在锚跟前 / 还没到坑边、墙根）也看得见板外头的坑边 / 墙，
+			// 新板顺着它垂下去 / 在离墙一个板厚处立起来，不平着伸到墙根、伸出坑边
+			double hx = tx - anchorX[e], hz = tz - anchorZ[e], need = target + plateGap() + PATH_DS;
+			if (Math.sqrt(hx * hx + hz * hz) < need) np = path(e, anchorX[e] + pathDx * need, anchorZ[e] + pathDz * need, ty, probe, j);
 			setPlate(e, j, np, target, ty, probe);
 			// 挂着的这段对齐：刚定住的那块在铺板点外还送出的那么多处（与送链一致时不动，相位连续，取最近的一圈）
 			owed[e] -= target;
@@ -411,18 +420,27 @@ public final class TrackUnwind {
 
 	/** 定住第 e 段链上第 j 块：起点（锚销 / 抬高的起点）→ 沿路径（{@link #path}，np 个点）一个板距处的销；它的外头那个销当新锚。 */
 	private void setPlate(int e, int j, int np, double target, double ty, WheelHeightProbe probe) {
-		// 起点抬高（不是折回）高过 2/3 板距：起点往回挪一点（叠在上一块那头上面），两块板心三维距离不超过 MAX_GAP 个板距
+		// 起点抬高（不是折回）：起点往回挪一点（叠在上一块那头上面），新板板心离上一块板心不超过 MAX_GAP 个板距（先按抬高量估，
+		// 定好板以后还远就再往回挪，最多挪 0.6 个板距）
 		double shift = 0.0, rise = pathY0 - anchorY[e];
 		if (!foldBack && rise > STEP_TOL) shift = Math.max(0.0, target - Math.sqrt(Math.max(0.0, MAX_GAP * MAX_GAP * target * target - rise * rise)));
-		pathPoint(np, target - shift, tmp);
-		anchorX[e] -= pathDx * shift;
-		anchorZ[e] -= pathDz * shift;
-		// 新板 = 起点（锚销）→ 沿路径一个板距处的销（板心在两销连线中点：搭在台阶 / 坑边上就斜着、靠墙就竖着）；
-		// 板身压进台阶棱 / 已铺的板 → 绕起点往上转到刚好搭在棱上
-		double r = tmp[0] + shift, py = tmp[1], y0 = pathY0;
-		lift(e, r, py, target, ty, probe, j, tmp);
-		r = tmp[0];
-		py = tmp[1];
+		int near = e == 0 ? j + 1 : j - 1, ni = near >= 0 && near < plates ? slot[near] : -1;
+		double ax = anchorX[e], az = anchorZ[e];
+		for (int it = 0; ; it++) {
+			pathPoint(np, target - shift, tmp);
+			anchorX[e] = ax - pathDx * shift;
+			anchorZ[e] = az - pathDz * shift;
+			// 新板 = 起点（锚销）→ 沿路径一个板距处的销（板心在两销连线中点：搭在台阶 / 坑边上就斜着、靠墙就竖着）；
+			// 板身压进台阶棱 / 已铺的板 → 绕起点往上转到刚好搭在棱上
+			lift(e, tmp[0] + shift, tmp[1], target, ty, probe, j, tmp);
+			if (foldBack || ni < 0 || it >= 3) break;
+			double cx = anchorX[e] + 0.5 * pathDx * tmp[0] - laid.x(ni), cy = 0.5 * (pathY0 + tmp[1]) - laid.y(ni),
+					cz = anchorZ[e] + 0.5 * pathDz * tmp[0] - laid.z(ni);
+			double over = Math.sqrt(cx * cx + cy * cy + cz * cz) - MAX_GAP * target;
+			if (!(over > 1e-3) || shift >= 0.6 * target) break;
+			shift = Math.min(0.6 * target, shift + 1.05 * over);
+		}
+		double r = tmp[0], py = tmp[1], y0 = pathY0;
 		double px = anchorX[e] + pathDx * r, pz = anchorZ[e] + pathDz * r;
 		double hx = px - anchorX[e], hz = pz - anchorZ[e], hl = Math.sqrt(hx * hx + hz * hz);
 		// 板的走向 = 链上 +s：前段铺下的是从锚往外（链上序号变小）→ 走向反过来；俯仰按两销落差（正上 / 正下 = 竖着靠墙）
@@ -471,7 +489,7 @@ public final class TrackUnwind {
 			pathDx = bl > 1e-6 ? (e == 0 ? -frame[6] : frame[6]) / bl : 1.0;
 			pathDz = bl > 1e-6 ? (e == 0 ? -frame[8] : frame[8]) / bl : 0.0;
 		}
-		double ds = Math.max(PATH_DS, r / (pathR.length - 12)), gap = TrackPose.beltPx(kind) / 32.0 + TrackChainLayer.GROUSER_PX / 16.0 + 0.01;
+		double ds = Math.max(PATH_DS, r / (pathR.length - 12)), gap = plateGap();
 		double yTop = Math.max(yRef, anchorY[e]);
 		// 起点抬高：锚跟前（竖直段放不下的距离内）最高处高出 ≤ 一个板厚（折回叠在锚那块上 / 贴着一层已铺的板）→ 起点抬到那里
 		pathY0 = anchorY[e];
@@ -486,6 +504,16 @@ public final class TrackUnwind {
 		}
 		// 锚那块只在折回（朝它板身上走）时算地面；往旁边拐时销处那一角本来就和它叠着，不爬上去
 		foldBack = ni >= 0 && pathDx * laid.headX(ni) * (e == 0 ? -1.0 : 1.0) + pathDz * laid.headZ(ni) * (e == 0 ? -1.0 : 1.0) < FOLD_DOT;
+		if (ni >= 0 && !foldBack) {
+			// 履带板只能上下折、不能往旁边掰：一个销最多往旁边拐 YAW_MAX（铺板点甩到旁边时链条一块块弯过去，不一下拐 90° 钻到上一段底下）
+			double ox = (e == 0 ? -1.0 : 1.0) * laid.headX(ni), oz = (e == 0 ? -1.0 : 1.0) * laid.headZ(ni);
+			double cr = ox * pathDz - oz * pathDx, dt = ox * pathDx + oz * pathDz;
+			if (Math.atan2(Math.abs(cr), dt) > YAW_MAX) {
+				double cy = Math.cos(YAW_MAX), sy = Math.sin(YAW_MAX) * Math.signum(cr == 0.0 ? 1.0 : cr);
+				pathDx = ox * cy - oz * sy;
+				pathDz = oz * cy + ox * sy;
+			}
+		}
 		double rs = Math.max(FOLD_R, gap + PATH_DS), yf = Double.NEGATIVE_INFINITY;
 		for (double q = PATH_DS; q < rs + 1e-9; q += PATH_DS) {
 			yf = Math.max(yf, restAt(anchorX[e] + pathDx * q, anchorZ[e] + pathDz * q, yTop, anchorY[e], probe, j, Double.NEGATIVE_INFINITY));
@@ -535,10 +563,13 @@ public final class TrackUnwind {
 					// 往上：在低的这边离棱一个板厚处竖直爬上去（不早于上一段竖直段；那之后的平段点去掉，不往回走）
 					double rv = Math.max(wall, lastR - gap);
 					while (np > 1 && pathR[np - 1] > rv) np--;
-					// 刚竖直落下、不到一个板厚又要竖直爬上（锚悬在台阶跟前）：不先掉到底再爬回来，在落下那处从落下前的高度接着爬
-					if (np >= 2 && pathR[np - 1] == pathR[np - 2] && pathY[np - 1] < pathY[np - 2] && rv - pathR[np - 1] < gap) {
-						np--;
-						rv = pathR[np - 1];
+					// 刚竖直落下、平着走了不到一个板厚又要竖直爬上（锚悬在台阶跟前 / 竖着一摞板的顶上）：不先掉到底再爬回来，在落下那处从落下前的
+					// 高度接着爬
+					int k = np - 1;
+					while (k > 1 && pathY[k] == pathY[k - 1] && pathR[k] > pathR[k - 1]) k--;
+					if (k >= 1 && pathR[k] == pathR[k - 1] && pathY[k] < pathY[k - 1] && rv - pathR[k] < gap) {
+						np = k;
+						rv = pathR[k - 1];
 					}
 					double yl = pathY[np - 1];
 					if (pathR[np - 1] < rv) {
@@ -560,6 +591,11 @@ public final class TrackUnwind {
 			if (ri >= r) break;
 		}
 		return np;
+	}
+
+	/** 竖着靠墙 / 坑壁的板离墙多远 m（板心到墙：半个板厚 + 齿 + 1 cm）。 */
+	private double plateGap() {
+		return TrackPose.beltPx(kind) / 32.0 + TrackChainLayer.GROUSER_PX / 16.0 + 0.01;
 	}
 
 	private double pathLength(int np) {

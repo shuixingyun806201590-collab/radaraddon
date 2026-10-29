@@ -143,7 +143,7 @@ public class TrackUnwindView {
 			tRX[j] = -Math.asin(Math.max(-1.0, Math.min(1.0, my)));
 			light[j] = LevelRenderer.getLightColor(level, BlockPos.containing(layer.x(i), layer.y(i) + 0.3, layer.z(i)));
 		}
-		// 画面平滑（每排一份）：挂着的板不在一帧里瞬移、刚铺下的板 0.1 s 里插到铺下的位置
+		// 画面平滑（每排一份）：挂着的板不在一帧里瞬移、刚铺下的板 0.1–0.5 s 里插到铺下的位置（掉进坑的按 4 m/s 落下去）
 		be.unwindSmooth().apply(m, (level.getGameTime() + partial) / 20.0, u.chainSpeed(), 16.0, tX, tY, tZ, tRX, tRY, laidNow);
 		for (int j = 0; j < m; j++) {
 			posX[j] = (float) tX[j];

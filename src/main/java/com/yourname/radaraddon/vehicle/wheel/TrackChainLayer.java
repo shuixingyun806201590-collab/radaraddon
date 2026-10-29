@@ -119,7 +119,7 @@ public final class TrackChainLayer {
 
 	/**
 	 * 铺板 / 量链条用：标签 = skipTag 的不算；skipTag ± 1（链上邻块）{@code nearShrink} ≥ 0 时脚印收窄这么多照算（折回叠在邻块上），
-	 * &lt; 0 时不算；只算最低点（齿尖）不高过 {@code maxBottom} 的板（搭在更高处、"头顶上"的板不是这里的地面）。
+	 * &lt; 0 时不算；只算这一处板底（齿尖；竖着的板按最低点）不高过 {@code maxBottom} 的板（搭在更高处、"头顶上"的板不是这里的地面）。
 	 */
 	public double top(double qx, double qz, double grow, int skipTag, double nearShrink, double maxBottom) {
 		return top(qx, qz, grow, 0.0, skipTag, nearShrink, maxBottom);
@@ -143,7 +143,6 @@ public final class TrackChainLayer {
 				ew = halfWidth - nearShrink;
 				elp = el * c;
 			}
-			if (y[i] - halfLen * Math.abs(sn) - bottomOff * c > maxBottom) continue;
 			double u = dx * hx[i] + dz * hz[i], v = -dx * hz[i] + dz * hx[i];
 			double ou = Math.max(0.0, Math.abs(u) - elp), ov = Math.max(0.0, Math.abs(v) - ew);
 			double out = ou > 0.0 && ov > 0.0 ? Math.sqrt(ou * ou + ov * ov) : ou + ov;
@@ -152,6 +151,9 @@ public final class TrackChainLayer {
 			double hlc = halfLen * c;
 			double uc = Math.max(-hlc, Math.min(hlc, u));
 			double h = Math.min(y[i] + uc * sn / Math.max(c, 1e-3) + topOff / Math.max(c, 1e-3), y[i] + halfLen * Math.abs(sn) + topOff * c);
+			// 这一处板底（斜放的按这一处；竖着的按最低点）高过 maxBottom = 搭在头顶上的，不算
+			if (maxBottom < Double.POSITIVE_INFINITY
+					&& Math.max(y[i] - halfLen * Math.abs(sn) - bottomOff * c, h - full / Math.max(c, 1e-3)) > maxBottom) continue;
 			if (out > 0.0) h -= full * out / ramp;
 			if (!(h <= best)) best = h;
 		}
