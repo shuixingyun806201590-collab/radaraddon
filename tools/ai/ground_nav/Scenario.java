@@ -1,0 +1,45 @@
+import java.util.ArrayList;
+import java.util.List;
+
+/** One harness scenario: terrain, vehicles (x, z, heading, goalX, goalZ), optional platoon, movers, timed terrain edits and gates. */
+final class Scenario {
+	interface Edit { void apply(SynthTerrain t); }
+
+	String name;
+	SynthTerrain terrain;
+	final List<double[]> vehicles = new ArrayList<>();
+	final List<Mover> movers = new ArrayList<>();
+	final List<double[]> editTimes = new ArrayList<>();
+	final List<Edit> edits = new ArrayList<>();
+	/** Followers after the leader (vehicle 0); 0 = independent vehicles. */
+	int platoon;
+	double timeLimit = 240.0;
+	// gates
+	boolean expectArrive = true;
+	int expectStatus = -1;
+	double maxRatio = 1.3, minClear = 0.3, maxFormationMedian = -1, respreadWithin = -1, minRoadFraction = -1, maxCrestSpeedFraction = -1;
+	double crestX = Double.NaN, crestHalf = 6.0;
+	int maxPlanTicks = -1, maxChunks = -1;
+	boolean expectStuckEvent, expectReplan, allowSlopeStall;
+	String note = "";
+
+	Scenario(String name) {
+		this.name = name;
+	}
+
+	Scenario vehicle(double x, double z, double heading, double gx, double gz) {
+		vehicles.add(new double[] { x, z, heading, gx, gz });
+		return this;
+	}
+
+	Scenario mover(Mover m) {
+		movers.add(m);
+		return this;
+	}
+
+	Scenario edit(double t, Edit e) {
+		editTimes.add(new double[] { t });
+		edits.add(e);
+		return this;
+	}
+}
