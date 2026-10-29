@@ -872,14 +872,24 @@ public final class GroundCampBench {
 			ex = u;
 			break;
 		}
+		if (ex == null) {   // nothing real here: the earlier phases already failed; report the DIM-1 phase as failed, not a crash
+			m(sb, s, "elsewhereKept", 0);
+			m(sb, s, "elsewhereRebuilt", 0);
+			m(sb, s, "elsewhereDeleted", 0);
+			ex = w.units.get(0);
+		}
 		long exHull = ex.shipId;
-		w.hulls.get(exHull).elsewhere = true;
-		w.restart(0);
-		w.run(600);
-		m(sb, s, "elsewhereDeleted", w.deletedElsewhere);
-		m(sb, s, "elsewhereKept", w.hulls.containsKey(exHull) ? 1 : 0);
-		SimUnit ex2 = w.unit(ex.id);   // the restart reloaded the units from their saved copies
-		m(sb, s, "elsewhereRebuilt", ex2 != null && ex2.live && ex2.shipId != exHull ? 1 : 0);
+		if (exHull != 0) {
+			w.hulls.get(exHull).elsewhere = true;
+			w.restart(0);
+			w.run(600);
+		}
+		if (exHull != 0) {
+			m(sb, s, "elsewhereDeleted", w.deletedElsewhere);
+			m(sb, s, "elsewhereKept", w.hulls.containsKey(exHull) ? 1 : 0);
+			SimUnit ex2 = w.unit(ex.id);   // the restart reloaded the units from their saved copies
+			m(sb, s, "elsewhereRebuilt", ex2 != null && ex2.live && ex2.shipId != exHull ? 1 : 0);
+		}
 		// totals over the whole run
 		m(sb, s, "maxHullsPerUnit", w.maxHullsPerUnit);
 		m(sb, s, "maxLive", w.maxLive);

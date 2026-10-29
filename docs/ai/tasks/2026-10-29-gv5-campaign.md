@@ -35,7 +35,7 @@
 | `GroundRayTrim` | 本车射线：`passT` 跳过本车盒、`verdict`（命中本车 → 往前重试；命中目标载具自己的船且终点在其盒内 → 通） |
 **游戏侧**：`campaign/CampaignGroundTanks`（总管，`CampaignRuntime.run` 每 tick 调）+ `CampaignGroundTank` / `CampaignGroundPlatoon`（运行态，不存盘）+ `CampaignGroundOrder`（排序器）；`vehicle/wheel/TrackRowWatch`（TR-4 → GV-5 断履带钩子）。
 - 每 tick：两份预算 `beginTick` → 每秒 `plan`（分排、旧静态迁移、停服半成品、读档挂接、决策、虚拟行军、路网刷新）→ `stepBuilds`（放弃的建造结束后删船体；在途建造绑定 / 失败退避；启动新建造）→ 实体排**轮转起点**逐排：`GroundTacSense.gather` 一排一次 → `GroundPlatoon.update` → 本排车**轮转起点**逐车：更新位置 / 盒、`TrackRowWatch` → `immobile`（并存 task `GV_HOLD`）、友车 contacts、`GroundTacSight.own` → `GroundTacUnit.tick` → 每 10 拍 `AiFarKeep.touch`。
-- 改既有文件：`CampaignRuntime.run`（一行调用）、`CampaignBases`（ground_ai=1 时不铺 T-72 静态方块；destroy 调 `died`）、`CampaignCombat.damage`（T-72 实体死亡先走 `died`）、`CampaignCbcHits`（实体车体动能弹 = 旧伤害式、履带格交 TR-4；本车炮弹出膛打 `CampaignSource`）、`CampaignUnit`（可选键 `gvTel` / `gvBuild`）、`CampaignConfig`（`ground_ai` 默认 1）、`TrackBlockEntity`（排尾格状态变化报 `TrackRowWatch`，7 行）、GV-2 `GroundLocal`（贴着时禁止新的盒重叠）、GV-3 `GroundTankSpawner.done/footprint` + `GroundTankBuild.origin` 静态化、GV-4 `GroundTacSight.own` + 本车射线、`GroundTacUnit.immobile` 只认钩子、`GroundCommands`（新子命令）。
+- 改既有文件：`CampaignRuntime.run`（一行调用）、`CampaignBases`（ground_ai=1 时不铺 T-72 静态方块；destroy 调 `died`）、`CampaignCombat.damage`（T-72 实体死亡先走 `died`）、`CampaignCbcHits`（实体车体动能弹 = 旧伤害式、履带格交 TR-4；本车炮弹出膛打 `CampaignSource`）、`CampaignUnit`（可选键 `gvTel` / `gvBuild`）、`CampaignConfig`（`ground_ai` 默认 1）、`TrackBlockEntity`（排尾格状态变化报 `TrackRowWatch`，7 行）、GV-2 `GroundNavPilot.localStarveTicks`（局部决策被推迟 ≥ 4 拍就无视共享预算）、GV-3 `GroundTankSpawner.done/footprint` + `GroundTankBuild.origin` 静态化、GV-4 `GroundTacSight.own` + 本车射线、`GroundTacUnit.immobile` 只认钩子、`GroundCommands`（新子命令）。
 - 存档 / 网络 / 注册：只加 `CampaignUnit` 两个可选键（为 0 不写）与配置键 `ground_ai`；无新包、无注册改动。
 - 明确不做：虚拟交战（虚拟坦克不开火）、回放（GV-6）、玩家自用 AI 车。
 
@@ -58,10 +58,56 @@
 - [x] 未违反技术卡不变量（TK-005 炮塔只经 GV-3 公开接口；物理线程零新增）
 
 ## 6 结果
-（见下，交付时填写）
+**修改申请（执行者 10-29）**：无（验收条目未改）。
+
+| 验收 | 证据 | 状态 |
+|---|---|---|
+| 1 | `python tools/ai/test_ground_campaign.py` **ALL PASSED (110 gates)**：27 单元检查全 1；生命周期替身 31 门；8 车 5 种跑法；19 静态检查；**14 变异全抓**（无滞回、不限车数、交战也回虚拟、读档不等船体 → 重复生成 5、不删停服半成品 → 孤儿 2、建完总绑定、实体也能再建 → 一单位 513 条船、不拆静态方块、残骸不止一次 → 6、射线不跳过本车、打到目标船算挡、虚拟不行军、射线只给 2 条 → 拒 50%、撤掉防饿死 → 固定顺序互撞 29 拍） | 替身过 |
+| 2 | 下表 8 车；`raysPerTick` 8 与不限射线 **107/107 发、首发均值 5.5/5.5 s 完全相同**，6 条首发晚、开火少（99 发） | 真车台过 |
+| 3 | `ray_*` 6 项单元 + `ray_sight_own_hull`（眼点在本车盒内：不裁剪 → 挡；裁剪后步行目标 / 目标载具通、墙挡、近处下视通） | 替身过 |
+| 4 | 见下"回归" | 见下 |
+| 5 | 临时类路径（FG6 `forge-1.20.1-47.2.0_mapped_official` + Forge 库 + Modrinth：Create 0.5.1.j（内嵌 Registrate / Flywheel）、CBC 5.8.2、VS 2.3.0-beta.10、GeckoLib 4.7.4、kotlin-stdlib；共 132 jar），JDK 21 `--release 17 -sourcepath -implicit:none` 编 GV-5 新改全部游戏侧文件：**GV-5 文件 0 错**；闭包 146 错全在 8 个未改文件（缺 TAOV：`TaovNukeStrike` 56、`CampaignBodies` 30、`BomberRaidOps` 28、`TaovFactionBridge` 14、`StrikeInterceptOps` 12、`AiInfoName` 3、`OrdinanceTelBlockEntity` 2、`MagazineShipSide` 1），只编基线文件同一清单 146；往 8 个 GV-5 改动文件各注入一个未定义符号，8/8 报出 | 编译过（非整包，无 reobfJar） |
+| 6 | 见下 | **运行待验** |
+
+**8 车（2 排 × 4，真 WheelVehicleSolver + GV-1/2/3/4，对 3 个脚本玩家 120 s；本机校准 CALIB 69.6 ms，墙钟门 × 1.83）**
+
+| 跑法 | 每车 ms/拍 | 寻路合计 ms/tick 均 / p50 / p99 | 主线程合计 ms/tick 均 / p99 | 射线 均 / 峰 / 拒 | 发 / 中 | 互撞 | 遮挡开火 / 误伤 / 翻车 |
+|---|---|---|---|---|---|---|---|
+| 配额 8（确定性，无墙钟上限） | 0.178 | 0.97 / 0.79 / 3.68 | 1.42 / 4.98 | 4.0 / 8 / 0 | 107 / 85 | 0 | 0 / 0 / 0 |
+| **游戏内配置**（配额 8 + 导航 1 ms 墙钟上限） | **0.145** | 0.76 / **0.72** / 1.89 | **1.16** / 2.52 | 4.0 / 8 / 0 | 104 / 79 | 0 | 0 / 0 / 0 |
+| 固定顺序（最差） | 0.156 | 0.84 / 0.78 / 3.59 | 1.25 / 4.75 | 4.0 / 8 / 0 | 107 / 81 | 0 | 0 / 0 / 0 |
+| 配额 6 | 0.175 | 0.89 / 0.73 / 5.16 | 1.40 / 6.21 | 4.0 / 6 / 2 | 99 / 80 | 0 | 0 / 0 / 0 |
+| 不限射线 | 0.160 | 0.86 / 0.69 / 3.56 | 1.28 / 4.62 | 4.0 / 8 / 0 | 107 / 85 | 0 | 0 / 0 / 0 |
+
+折作者机（÷ 1.83）：游戏内配置每车 0.08 ms、主线程合计 0.64 ms/tick；本机原值也已 ≤ 0.15 / ≤ 3。感知 + 战术本身每车 0.011–0.020 ms，其余是 GV-2 导航与 GV-3 火控。物理线程零新增（静态门）。
+
+**生命周期（替身世界，`camp_cycle`）**：玩家 3 km 外 0 船体、3 个旧静态方块不动 → 走到 450 m：静态方块拆 3、2 排 5 车实体（一次失败退避重建，共 6 次建造）→ 停服重进（船体晚 3 s 才加载）：挂回 5、新建造 0、船体数不变 → 走远 30 s：全部回虚拟、船体 0 → 回来时建造在途停服：读档删 2 条半成品、重建后 5 车、孤儿 0 → 节点 1 受攻击：3 km 外虚拟排行军 80 m、从未实体化 → 击杀：船体删、残骸 1 块（destroy 又调 5 次仍 1 块）→ 在途建造中切 `ground_ai 0`：船体 0、静态方块重铺 5、单位回家位 10 → 再切 1：静态拆、5 车实体、静态与真车并存 0 → DIM-1：异维度船体不删、留给原主、单位在主世界重建。全程每单位 ≤ 1 船体、实体 + 在建 ≤ 8、结束孤儿 0。
+
+**根因修复两处（8 车台发现，GV-2 / 本卡）**：① 互撞 = GV-2 局部决策被共享预算饿死（`decide && localLeft && timeLeft`，局部计数均 2218/3000、峰 4624；游戏内 1 ms 墙钟常在轮到它之前花完 → 拿旧计划盲开，11 m/s 穿过停着的友车）：`GroundNavPilot.localStarveTicks = 4`；对照：保留另一试修（`GroundLocal` 贴着时禁新重叠）去掉防饿死仍 29 拍 → 那版已撤，`GroundLocal` 未改。② `ground_ai 0` 时跳过"放弃的建造"清理会留孤儿船体：开关关着也每拍清。
+
+**回归**：（见下一段，跑完填）
+
+**无效尝试（已撤）**：`GroundLocal` 贴着友车时禁止新重叠（不是根因）；两车跟车 / 小预算饿死小场景（复现不出，删）；把墙钟上限跑当确定性门（只当压测参考，门按校准放宽）。
+
+**游戏内验收步骤（双端同 jar、全退再进、OP、创造 → 测试时 `/campaign config engage_creative 1` 或用生存）**
+1. 开战役，`/radar_ai ground campaign`：`ground_ai=1`，实体 0、虚拟 = 节点 T-72 数。飞 / 走到某节点 T-72 组 800 m 内：几秒内 `campaign` 显示建造中 → 实体（每排一起），地上出现 GV-3 蓝图坦克（旧存档：原 `campaign_t72` 方块先消失，坦克建在原石砖垫上）。
+2. **巡逻**：`/radar_ai ground platoon` 显示"实体 … 巡逻"，各车 `巡逻 无目标`，领车绕家位 90 m 圆开、跟随车跟队形；节点受攻击时显示"驰援节点"并沿路开过去。
+3. **发现你 / 开火**：生存玩家站 300 m 外空地：≤ 1 s `status` 出现目标、炮塔转来、车进射击位、约 2 s 后 CBC 穿甲弹落到人附近；打 3 发换位；墙后不开火、绕到侧翼再打。
+4. **断履带死战**：用大口径穿甲弹打断一侧履带：`status` 出现【断履带死战】、车不再动、炮塔照打；该单位 task 存为 `GV_HOLD`，回虚拟再回来仍死战。
+5. **远离回虚拟再回来**：飞到 1100 m 外等 30 s（期间不要打它）：`campaign` 实体 0、坦克船体消失、单位保留；回来重新出现在离开时的位置附近。
+6. **击杀与计分**：打掉一辆：击杀提示 / 战役计分与旧 T-72 相同，原地留燃烧的 `campaign_t72` 残骸（可挖券），`vehicle_recovery` 后补车，残骸在补车建造时清掉。
+7. **重进存档不丢车**：坦克实体时全退再进：`campaign` 实体数不变、无重复坦克、炮塔照常接管（日志 `[GV-5] T-72 … re-attached`）。
+8. **回退**：`/campaign config ground_ai 0`：1 s 内坦克全部消失；走近节点时旧静态 T-72 方块重新铺出。改回 1：方块拆掉、坦克再出现。
+9. **spark 8 车**：两个排同时交战（`/radar_ai ground spawn` 可强制最近一排实体化），`/radar_ai ground reset_stats` 后 `/spark profiler start --timeout 60`；门：MSPT 比无坦克时增量 ≤ 3 ms，`campaign` 行"主线程 ≤ 1.2 ms/tick、每车 ≤ 0.15、射线 ≤ 8/tick、拒 ≈ 0"。
 
 ## 7 风险与未知
-（见下）
+- 全部游戏内表现未验。出生用 `GroundTankSpawner` 平地检查（脚印全空气 / 可替换、不在水上），坡地上车体可能部分悬空由 VS 落下；林地 / 村庄找不到位置会每次退避重试（`/radar_ai ground platoon` 看原因）。
+- `GroundTacSight` 重试从 `BlockHitResult.getLocation()` 继续：若 VS 返回的是船坞坐标而非世界坐标，重试会算歪（最多 3 次后判挡）；主路径是先跳过本车包围盒，不依赖它。
+- 车体伤害：CBC 动能弹与旧 T-72 同式（40–160/发）；爆炸 / 高爆走 VS 船体破块事件按块数折血（与旧方块 T-72 的爆炸保护不同，可能更耐 / 更脆，实机看）。
+- 船体删除前拆炮塔结构（TK-005 TEL `disassemble`），未在实机确认拆装后不留实体；击杀路径同样先拆。
+- 实体化需要出生点区块已加载（玩家视距 / 租约），800 m 外的排要等区块进来才建；`AiFarKeep` 票让实体坦克在玩家视距外继续物理。
+- 虚拟坦克不开火、不受虚拟打击模拟；玩家非 VS 载具仍按步行（GV-4 规则）。
+- 防饿死让局部决策可超出 1 ms 墙钟上限：最坏 8 车同拍各 1 次决策（本机约 0.1 ms/次），台上游戏内配置的寻路 p99 1.89 ms。
 
 ## 8 审查结论
 （待审）
