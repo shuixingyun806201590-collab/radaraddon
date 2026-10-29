@@ -158,11 +158,9 @@ public final class ConsolePartModels {
                 break;
             }
             case "crt_ppi": case "crt_a": case "crt_b": {
-                float bright = s.getFloat("Bright");
                 box(pose, vc, u, v, light, overlay, 0.05f, 0.05f, 0, w - 0.1f, h - 0.1f, 0.15f, C_CRT_FRAME, dim);
-                // 屏面：D4 的 ConsoleCrtRenderer 接管后这里只画框；现在画暗屏 + 亮度示意
-                int screen = blend(C_CRT_OFF, C_AMBER, powered ? bright * 0.25f : 0f);
-                box(pose, vc, u, v, light, overlay, 0.2f, 0.2f, 0.15f, w - 0.4f, h - 0.4f, 0.02f, screen, 1f);
+                // 暗屏底；通电时 D4 的 ConsoleCrtRenderer 在 z = 0.172 贴画面（屏边距 0.2 格与 ConsoleCrtGate.SCREEN_INSET 一致）
+                box(pose, vc, u, v, light, overlay, 0.2f, 0.2f, 0.15f, w - 0.4f, h - 0.4f, 0.02f, C_CRT_OFF, 1f);
                 break;
             }
             case "label": {

@@ -338,6 +338,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - `tools/ai/test_radar_set_state.py`：`SearchRadarBlockEntity` 抽状态前后旧 NBT 往返一致、`ScanDataPacket` 字段序一致（在旧代码上失败）。
 - `tools/ai/test_console_net.py`：通道包数、顺序、编码往返、`ConsoleActPacket` 夹限与 seq 丢弃。
 - `tools/ai/test_console_members.py`（D1 补登记）：成员 BFS、放置判定（两核心/32/64）、核心重算与读档、布局快照、掉落携带、读档核对、通道骨架（包 2/3）。
+- `tools/ai/test_console_crt.py`（D4 补登记）：旧墙屏 PPI 像素逐字节不变（基线 vs 现源码 19 场景）、`PpiPalette`/余辉/成像、A/B 显、无视频、V 桩、显示参数回退表、门控与 LOD、CRT 贴图池；`--old`/`--mutate`/`--preview DIR`。
 - 日志：`[console] <核心坐标> …`（每类 `warnOnce`）。
 
 ## 10 复发记录
@@ -395,3 +396,15 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 错误码追加 13 NO_PORT；提示码 0/20/21/22/23（包 5 表）。语言键 `console.port.<owner>.<id>`（owner = 部件类型 ID，三种 CRT 合 `crt`，核心 `core`）。
 - 新物品 `console_cable`、`console_cutter`（创造模式不消耗）。无新方块、无新 BE。
 - 回归：`test_console_graph`（417 + 9 变异 KILLED）、`test_console_ports`（310 + 6 变异 KILLED）、`test_console_members` 加 "d2b:" 段（107）、`test_console_net` 加包 5 与 `Video` 字段（366）；`--old` 在 `adb5dfc6` 上 EXPECTED-FAIL。
+
+## 14 D4 CRT 登记（10-29，Claude 云会话执行 D4，分支 `feat/pl008-d4-crt`；**待 A 档复核**；§13 = D2b 登记；D5 登记见 §15）
+
+- 调色板：`client/display/PpiPalette`（§6 字段表 + 抽出的全部内联色）。`GREEN` = 墙屏旧值（逐个等于抽取前字面量，`phosphor == null` 走旧画法）；`AMBER` = A2 α（#FFA826 / #0E0B07 / a 0.35 τ1 0.08 s τ2 1.6 s / 尾迹 0.55 / 峰 0.85 / 扫描线 12% / 玻璃 6% / 辉光 1 px）；`CRT_GREEN` = 绿色备选。CRT 调色板由 `PpiPalette.crt(id, CrtPhosphor)` 推出，**A2 改选只换 `AMBER` 一行数值**。`trailMs` 沿用 2500。
+- 余辉与成像：`CrtPhosphor.persist/ageAt/tailAlpha/level/finish`。亮度 = `level(bright × gain) = 0.4 + 0.6·b`（不会全黑）。`finish` 只看颜色不看 alpha → CRT 画法里半透明元素必须 `blend`（`PixelCanvas.fill/line/hLine/vLine` 是写入）。
+- 画法入口：`SearchPpiPainter.paint(c, f, key, PpiPaintOpts{palette, clutter, iffMarks})`（旧 3 参 = `LEGACY`）；`AScopePainter.paint(c, f, key, CrtView, nowMs)`、`BScopePainter.paint(...)`、`CrtOverlay.noVideo/ppiMarks`。**画什么由视频句柄的种类决定**（PPI 屏接 `out.video_a` 就画 A 显）。
+- 角制：`az_mark`、`set.az_mark` = PPI 数学角（0 = 东、90 = 南，与 `scanAngle`、`set.sector_ctr` 同）。B 显圆扫窗口中心 = 标线，未设 = 正北（270）。
+- V 句柄：`client/console/ConsoleVideoRef{corePos, ConsoleVideoKind}`；`ConsoleVideoKind.corePort` = `out.video_ppi/a/b`（§4.2）。解析口 `ConsoleVideoSource.Resolver{video, wired}`，现为桩（面板有核心 → `{corePos, 部件本色}`、显示参数一律未接线）；**D2b 用 `setResolver` 换成按线缆解析**。
+- 显示参数回退（D0 ③，不变量 2 的唯一例外）：`ConsoleCrtParams.resolve` = 接线值 > 核心同步 `RadarSet{Gain,Bright,Mti,AzM,RngM,IffU}` > 中性（核心未同步：无标线、MTI 关、IFF 关、亮度 = 部件 `Bright`、增益 1）。核心 `AzM`、`RngM` 都为 0 视为未设。客户端缓存 `ConsoleCoreDisplayCache.put(core, radarSet)` 由 D2b 的包 3 调。`az_mark/rng_mark/mti/iff` 接线值不在 D2a 部件同步字段里：D2b 加字段（升 console 协议）或随包 3 下发。
+- 门控：`ConsoleCrtGate.decide(distSq, front, inView, w, h)`：>96 格 / 背面 / 视锥外 >16 格不画，视锥外 ≤16 只画旧帧；LOD `PpiDetail.fromDistSq` 三档 → 贴图 ×1/×0.75/×0.5、重画 100/150/300 ms；贴图 = (格数 − 0.4) × 160 px，单边 ≤ 384：2×2 = 256²、3×3 = 384²、2×1 = 256×96。前/背面与视锥用 BER PoseStack 变换后的相机相对坐标判（船上含 VS 变换，不手写船矩阵）。
+- 贴图：`PixelCanvas(w, h)` 矩形（`size` = 宽）+ `get`；`DisplayTexturePool.crtTexture`：独立 LRU 24 张（不挤墙屏 16 张）、首帧必画、只在可见时按代号/间隔重画、**每 16 ms ≤ 3 块重画**、`clearAll` 一并释放。同核心 + 种类 + 显示参数 + 尺寸共用一张。PPI/A/B 动画态键 = 核心坐标 y + 1024（不与墙屏同源抢动画态；x/z 不变保证 VS 船头查找仍在同一船坞区块）。
+- 网络/存档：无新增（console 协议、主通道 251/372、NBT 均未动）。观众登记复用 `WatchSensorFeedPacket(corePos)`，每源 2 s 一次。

@@ -44,5 +44,7 @@ public final class ConsoleClientEvents {
         ConsoleClientInteract.reset();
         ConsoleClientLease.clear();
         ConsoleClientCable.reset();
+        ConsoleCrtRenderer.reset();
+        ConsoleCoreDisplayCache.clear();
     }
 }
