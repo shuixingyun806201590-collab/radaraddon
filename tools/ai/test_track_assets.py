@@ -680,6 +680,9 @@ def main():
     kinematics(G)
     resources(G)
     wiring()
+    # TR-6 G 碾压薄墙：判定函数 G1 / 线程边界 G2 / 仿真（tools/ai/test_track_crush.py）
+    for ok, label in load("tr_crush", ROOT / "tools/ai/test_track_crush.py").run(args.jdk or os.environ.get("JAVA_HOME")):
+        check(ok, "TR-6 G " + label)
     fails = [l for ok, l in results if not ok]
     for ok, l in results:
         if not ok:

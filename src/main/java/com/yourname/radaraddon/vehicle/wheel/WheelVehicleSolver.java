@@ -156,6 +156,7 @@ public final class WheelVehicleSolver {
 			x[i] = Math.max(0.0, travelEff[i] - c.hubDistance());
 			xdot[i] = -b.pointVelocity(c.point()).sub(groundVel[i]).dot(c.normal());
 		}
+		lastContacts = contact;  // TR-6 G：本步接地交给同一物理线程的碾压候选（TrackCrushScan），只读
 		if (contacts == 0) {
 			return new WheelStepResult(WheelVec.ZERO, WheelVec.ZERO, x, new double[n], steer, roll, 0, 0, 0, 0);
 		}
@@ -597,4 +598,13 @@ public final class WheelVehicleSolver {
 
 	/** 诊断/仿真用：当前各轮静载（N）。 */
 	public double[] staticLoads() { return staticLoads.clone(); }
+
+	/** TR-6 G：最近一次求出接地的那一步每轮的接地（世界系，与 specs 同序；没接地 = {@link WheelContact#MISS}）。 */
+	private WheelContact[] lastContacts = new WheelContact[0];
+
+	/**
+	 * TR-6 G：最近一次求出接地的那一步每轮的接地（物理线程，step 之后同线程读；不复制，调用方不许改）。只有这一步的
+	 * {@link WheelStepResult#contacts()} &gt; 0 时才是这一步的（更早返回的步不更新它）。
+	 */
+	public WheelContact[] lastContacts() { return lastContacts; }
 }
