@@ -752,6 +752,7 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
   for (const c of k.cubes) {
     const bone = bones[c.bone], pv = bone.userData.pivot;
     const m = new THREE.Mesh(boxGeo(c.size, c.uv), MAT);
+    m.userData.axle = isAxle(c);   // TR-6 H 端轮打掉后车上只剩这块（断轴）
     const ctr = [c.min[0] + c.size[0] / 2, c.min[1] + c.size[1] / 2, c.min[2] + c.size[2] / 2];
     if (c.rot[0]) {
       const holder = new THREE.Group();
@@ -776,6 +777,45 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
   }
   root.scale.setScalar(1 / 16);
   return { kind, root, bones, shaft, front, back, type: cellType(front, back) };
+}
+// TR-6 H 端轮骨骼里的轮轴方块（截面 2 × 2 px、不转；同 client.TrackAxleCubes）
+function isAxle(c) { return Math.abs(c.size[1] - 2) < 1e-4 && Math.abs(c.size[2] - 2) < 1e-4 && c.size[0] > 2 && !c.rot[0]; }
+// TR-6 H 掉下来的端轮：诱导轮 / 主动轮骨骼的方块（不含轮轴：断轴留在车上），以轮心为原点、焦黑（同 client.ThrownWheelRenderer）
+function buildDebris(kind, idler) {
+  const k = DATA.kinds[kind], p = k.params, name = idler ? "idler" : "sprocket";
+  const hub = [p.x_c, idler ? p.y_i : p.y_s, idler ? -C.REST_Z : C.REST_Z], inner = new THREE.Group(), g = new THREE.Group();
+  for (const c of k.cubes) {
+    if (c.bone !== name || isAxle(c)) continue;
+    const m = new THREE.Mesh(boxGeo(c.size, c.uv), MAT);
+    const ctr = [c.min[0] + c.size[0] / 2, c.min[1] + c.size[1] / 2, c.min[2] + c.size[2] / 2];
+    if (c.rot[0]) {
+      const h = new THREE.Group();
+      h.position.set(c.pivot[0] - hub[0], c.pivot[1] - hub[1], c.pivot[2] - hub[2]); h.rotation.x = c.rot[0] * PI / 180;
+      m.position.set(ctr[0] - c.pivot[0], ctr[1] - c.pivot[1], ctr[2] - c.pivot[2]); h.add(m); inner.add(h);
+    } else {
+      m.position.set(ctr[0] - hub[0], ctr[1] - hub[1], ctr[2] - hub[2]); inner.add(m);
+    }
+  }
+  inner.scale.setScalar(1 / 16); paint(inner, shadeMat(0.32)); g.add(inner); g.visible = false;
+  return g;
+}
+// TR-6 H 回放帧 i、时刻 t：掉了的端轮那格只画断轴；掉下来的轮子按回放位姿（Java WheelDebris 算的，帧间线性 / 球面插值）
+const qd = new THREE.Quaternion(), qe = new THREE.Quaternion();
+function poseGone(i, t) {
+  const W = R.rep.wheel, f = R.frames, j = Math.min(W.length - 1, i + 1), a = W[i], b = W[j];
+  rows.forEach((row, s) => row.cells.forEach(c => {
+    const end = c.type === FRONT_END ? 0 : c.type === MID ? -1 : 1;
+    if (end < 0) return;
+    const gone = ((a[0] >> (2 * s + end)) & 1) === 1, bone = c.bones[end === 0 ? "idler" : "sprocket"];
+    bone.traverse(o => { if (o.isMesh) o.visible = !gone || o.userData.axle; });
+    if (gone) tilt(bone, false);
+  }));
+  if (!R.debris) return;
+  R.debris.visible = a[0] !== 0;
+  if (!R.debris.visible) return;
+  const w = b[0] !== 0 && f[j][0] > f[i][0] ? Math.max(0, Math.min(1, (t - f[i][0]) / (f[j][0] - f[i][0]))) : 0;
+  R.debris.position.set(a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w, a[3] + (b[3] - a[3]) * w);
+  qd.set(a[5], a[6], a[7], a[4]); qe.set(b[5], b[6], b[7], b[4]); qd.slerp(qe, w); R.debris.quaternion.copy(qd);
 }
 function applyPose(cell, q) {
   const B = cell.bones;
@@ -1092,6 +1132,7 @@ const world = new THREE.Group();
 const car = new THREE.Group(); world.add(car);
 let rows = [], terrainGroup = null;
 const SCEN = [
+  ["TR-6 端轮打掉", "idlerShot", "诱导轮被打掉：轮子掉下来滚走", "3 m/s 开着，右侧诱导轮耐久打到 0：轮子带着车速朝外滚出去（自己的刚体物理：落地反弹、滚、慢了倒下侧躺、睡下不抖），车上那格只剩断轴；这一侧环带不再绕着没了的轮子，车头那头松垂、在地上折回；刹停。扳手修时轮子在 6 格内就捡回去装上（8 s），找不到现场配一只（16 s）。"],
   ["TR-6 平衡肘", "bogieStep", "平衡肘过台阶", "扳手左键点中间格顶面换成平衡肘：中间格从车头起两两一组挂一个车体支架（格界处），两根摆臂从支架下的销转到各自轮心，两臂间一根横弹簧跟着两臂张开伸缩。停在 1 格台阶前、默认设定起步开上去：组里前轮被台阶顶起、后轮压住，摆角在限位内两轮平分载荷；超出限位支架整组抬起。"],
   ["TR-5 履带链条", "slack", "上段松紧：猛拉松、刹车 / 倒车绷直", "静置 → 两侧 256 RPM 猛拉（后驱：主动轮拉下段，上段是松边，垂到负重轮顶附近）→ 红石满刹（主动轮往回拽上段：绷直）→ 倒车 3 m/s（绷直）。松紧按车身加速度 + 坡度二阶跟随，会过冲晃一下；> 4 m/s 上段沿履带抖。"],
   ["TR-5 履带链条", "unwind", "断带：边开边铺、铺完甩掉", "停着打断右侧履带：断的那一刻还挂在轮上，断口两头垂着、跟着车晃；车一动，断口前段经诱导轮铺到车前、后段经主动轮铺到车后（每铺一块离上一块一个节距），开够挂着部分一半长才整条落地；落地后倒车压回链条：被顶起、不穿。"],
@@ -1233,6 +1274,9 @@ function loadScenario(key) {
   if (R.chain) { world.remove(R.chain); R.chain = null; }
   // TR-5：带画面履带板的回放（铺下 / 甩掉的板按世界坐标画在 world 里，环带上的按帧给的位置摆）
   R.plates = R.rep.plates || null;
+  // TR-6 H 掉下来的端轮（回放带 wheel 时）：哪头看掩码（侧 × 2 + 0 诱导轮 / 1 主动轮）
+  if (R.debris) { world.remove(R.debris); R.debris = null; }
+  if (R.rep.wheel) { const m = R.rep.wheel.reduce((x, w) => x | w[0], 0); R.debris = buildDebris(R.kind, (m & 5) !== 0); world.add(R.debris); }
   if (R.laid) { world.remove(R.laid); R.laid = null; }
   if (R.plates) { R.laid = new THREE.Group(); R.laid.userData.pool = []; world.add(R.laid); }
   const N = R.rep.cells, f0 = R.frames[0], p = P(R.kind);
@@ -1423,6 +1467,7 @@ function updateReplay(dt) {
   rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg,
     R.plates ? platesOf(i, R.t, s) : undefined));
   if (R.plates) poseLaid(i);
+  if (R.rep.wheel) poseGone(i, R.t);
   drawFx();
   const vx = (rf[1] - prev[1]) / fdt, vz = (rf[3] - prev[3]) / fdt;   // 车速按相邻两帧（插值姿态只管画面）
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;

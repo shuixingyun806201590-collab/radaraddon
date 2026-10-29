@@ -12,6 +12,8 @@
   过坎 / 上台阶 / 极端姿态扫描里上段刚体板不进轮子、不顶挡泥板、链条不断开；合成输入的目标 / 过冲 / 抖幅 / 帧率无关。
 - TR-6 F 平衡肘（生产 TrackBogie）：静置载荷差 / 不晃；1 格台阶（停着起步 + 3 m/s 冲，各 8 个落点合计）与过坎，和同一辆车扭杆独立比
   峰值 g / 离地次数 / 组内一轮被顶起时另一轮离地的比例，摆角在限位内两轮载荷差。
+- TR-6 H 端轮掉了（生产 TrackSlackEnd / TrackLoop 缺端轮那一版）：右侧诱导轮 / 主动轮没了，平地 / 过坎 / 上台阶 / 倒车过坎，画面履带 drawPen
+  照总门、被删轮子外上那段弧没有板（goneWrap）；掉下来的轮子本身的物理在 test_track_wheel_debris.py。
 
 Run: python tools/ai/test_track_sim.py [--jdk <JDK directory>] [--verbose] [--dump <replays.json>]
 """
@@ -80,7 +82,7 @@ public class TrackSimProbe {
    if (last == null || !all && !(last.compression()[i] > 0)) continue;
    double comp = kind.sag * TRAVEL + TrackPose.susp(kind, last.compression()[i]) / 16.0;
    WheelVec hub = b.toWorld(anchors[i]).addScaled(up, -(TRAVEL - comp + (hydro == null ? 0.0 : TrackPose.clampHydro(kind, hydro[i])))).addScaled(rt, lateral);
-   double[] sh = TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
+   double[] sh = goneAt(i) ? TrackSlackEnd.shoe(kind, cellType(i), pr[0], pr[1]) : TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
    if (sh == null) sh = new double[]{0, 0, R};
    int k = sh.length / 3;
    for (int a = 0; a < k; a++) {
@@ -202,7 +204,46 @@ public class TrackSimProbe {
  int[] dmg;
  WheelCommand cmd(int i) {
   return new WheelCommand(brake, 0, 1, driveSpeed(rightSide[i] ? rpmR : rpmL), accel, hydro == null ? 0.0 : hydro[i], Double.NaN,
-    (dmg == null ? 0 : dmg[i]) | bogieFlag(i));
+    (dmg == null ? 0 : dmg[i]) | bogieFlag(i) | goneLost(i));
+ }
+ /**
+  * TR-6 H 端轮掉了（同 TrackBlockEntity.endGone）：gone[侧 × 2] = 车头诱导轮、gone[侧 × 2 + 1] = 车尾主动轮。环带那头松垂（TrackLoop 缺端轮那一版）、
+  * 物理接地外形换成同一个折回圆（TrackSlackEnd.shoe）、越障按原台阶辅助、这格没剩轮子（光负重轮时没有端格负重轮）不接地。
+  */
+ boolean[] gone = new boolean[4];
+ boolean goneAt(int i) { int s = i / N, k = i % N; return N == 1 ? gone[2 * s + 1] : k == 0 ? gone[2 * s] : k == N - 1 && gone[2 * s + 1]; }
+ int goneLost(int i) {
+  if (!goneAt(i)) return 0;
+  int[] pr = TrackPose.presets(kind)[shape];
+  boolean bare = dmg != null && (dmg[i] & WheelCommand.TRACK_BARE) != 0;
+  return TrackSlackEnd.wheelless(kind, cellType(i), pr[0], pr[1], bare) ? WheelCommand.TRACK_LOST : 0;
+ }
+ /** TR-6 H 被删掉的端轮外上那段弧（离轮心 ρ ± 1 px、比轮心高、往排外超过 0.3 ρ）上的画面履带板块数：环带还绕着没了的轮子 → > 0。 */
+ int goneWrap = 0;
+ /** TR-6 H 演示：掉下来的端轮（生产 WheelDebris，20 Hz 同游戏实体，地面 = 场景地形）与回放每帧 [掉了哪头的掩码, x y z, qw qx qy qz]。 */
+ WheelDebris debris;
+ List<double[]> wheelRec = null;
+ /** 打掉第 s 侧车头诱导轮（front）/ 车尾主动轮：同 ThrownWheelEntity.drop——轮心（画面端轮位置）世界位姿，初速 = 车身点速度 + 朝外 1–2 + 往上 0.3–0.8 m/s，转速 = 履带线速度 / 端轮半径 + 随机翻滚。 */
+ void shootEnd(int s, boolean front, long seed) {
+  Random rnd = new Random(seed);
+  WheelBodyState b = state();
+  int[] pr = TrackPose.presets(kind)[shape];
+  boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
+  int c = s * N + (front ? 0 : N - 1);
+  double u = TrackPose.lift(kind, last == null ? kind.sag * TRAVEL : last.compression()[c], hydro == null ? 0.0 : hydro[c]);
+  double y = (front ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + pr[0] + TrackPose.endLift(kind, pr[0], u, skirt);
+  double z = front ? -16.0 * (N - 1) - pr[1] : pr[1];
+  double[] fr = rowFrame(s, b);
+  WheelVec hub = new WheelVec(fr[0] + (fr[3] * y + fr[6] * z) / 16.0, fr[1] + (fr[4] * y + fr[7] * z) / 16.0, fr[2] + (fr[5] * y + fr[8] * z) / 16.0);
+  WheelVec ex = b.rot().apply(new WheelVec(rightSide[c] ? 1 : -1, 0, 0)), ey = new WheelVec(fr[3], fr[4], fr[5]), fw = new WheelVec(-fr[6], -fr[7], -fr[8]);
+  WheelVec ez = ex.cross(ey);
+  WheelVec v = b.pointVelocity(hub).addScaled(ex, 1.0 + rnd.nextDouble()).addScaled(ey, 0.3 + 0.5 * rnd.nextDouble());
+  double rc = (front ? TrackPose.idlerRho(kind) - TrackPose.beltPx(kind) / 2.0 : TrackPose.sprocketRho(kind)) / 16.0;
+  WheelVec om = ey.cross(fw).mul((last == null ? 0.0 : last.rollSpeed()[c]) / rc).addScaled(ey, (rnd.nextDouble() - 0.5) * 3.0).addScaled(fw, (rnd.nextDouble() - 0.5) * 3.0);
+  debris = new WheelDebris(kind, front);
+  debris.place(hub.x, hub.y, hub.z, WheelDebris.quat(new double[]{ex.x, ex.y, ex.z}, new double[]{ey.x, ey.y, ey.z}, new double[]{ez.x, ez.y, ez.z}),
+    new double[]{v.x, v.y, v.z}, new double[]{om.x, om.y, om.z}, rnd.nextBoolean() ? 1 : -1);
+  gone[2 * s + (front ? 0 : 1)] = true;
  }
  /** TR-6 F 平衡肘（同 TrackBlockEntity.trackFlags：TrackBogie.role 按格号配对，负重轮没了的格和它的同组格不配）。 */
  boolean bogie = false;
@@ -322,12 +363,16 @@ public class TrackSimProbe {
    WheelHeightProbe probe = chainProbe(-1, TrackChainProbe.ramp(Math.sqrt(vl.x * vl.x + vl.z * vl.z)));
    // TR-3：同 TrackBlockEntity.withShoe / groundReach：整格平段 + 端格的诱导轮 / 主动轮（按预设外形）
    boolean bare = dmg != null && (dmg[i] & WheelCommand.TRACK_BARE) != 0;
-   double[] sh = noShoe ? null : bare ? TrackDamage.bareShoe(kind, cellType(i), pr[0], pr[1]) : TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
+   double[] sh = noShoe ? null : bare ? TrackDamage.bareShoe(kind, cellType(i), pr[0], pr[1])
+     : goneAt(i) ? TrackSlackEnd.shoe(kind, cellType(i), pr[0], pr[1]) : TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
    double ext = hydro == null ? 0.0 : hydro[i];
-   WheelGround g = WheelGround.sample(probe, a, fwd, along, TrackPose.shoeReach(kind, sh), TRAVEL + ext, nanos(), along >= 0 ? climbF : climbR, !noShoe,
+   // TR-6 H 同 TrackBlockEntity.stepAssistMax：前进看车头格、倒车看车尾格，那头端轮掉了 = 原台阶辅助
+   double climb = along >= 0 ? (gone[2 * (i / N)] ? WheelTuning.STEP_ASSIST_MAX : climbF) : (gone[2 * (i / N) + 1] ? WheelTuning.STEP_ASSIST_MAX : climbR);
+   WheelGround g = WheelGround.sample(probe, a, fwd, along, TrackPose.shoeReach(kind, sh), TRAVEL + ext, nanos(), climb, !noShoe,
      noWide ? 0.0 : TrackPose.sideHalf(kind));
    boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
-   double[] caps = noShoe ? null : bare ? TrackDamage.bareShoeCaps(kind, cellType(i), pr[0], pr[1], skirt) : TrackPose.shoeCaps(kind, cellType(i), pr[0], pr[1], skirt);
+   double[] caps = noShoe ? null : bare ? TrackDamage.bareShoeCaps(kind, cellType(i), pr[0], pr[1], skirt)
+     : goneAt(i) ? TrackSlackEnd.shoeCaps(kind, cellType(i), pr[0], pr[1], skirt) : TrackPose.shoeCaps(kind, cellType(i), pr[0], pr[1], skirt);
    specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g.withShoe(sh, noCaps ? null : caps), cmd(i), nanos());
   }
  }
@@ -342,6 +387,7 @@ public class TrackSimProbe {
  WheelBodyState solved;
  void tick() {
   if (step % 3 == 0) refresh();
+  if (debris != null && step % 3 == 0) debris.step(3 * DT, baseProbe());
   WheelBodyState b = state();
   solved = b;
   for (int i = 0; i < 2 * N; i++) specs[i] = specs[i].withCmd(cmd(i));
@@ -445,6 +491,11 @@ public class TrackSimProbe {
    f[10 + 2 * N] = gb.gear(); f[11 + 2 * N] = gb.shifting() ? 1 : 0; f[12 + 2 * N] = gb.engine(); f[13 + 2 * N] = gb.load();
    rec.add(f);
    if (prec != null) prec.add(demoFrame());
+   if (wheelRec != null) {
+    int gm = 0;
+    for (int g = 0; g < 4; g++) if (gone[g]) gm |= 1 << g;
+    wheelRec.add(debris == null ? new double[]{gm, 0, 0, 0, 1, 0, 0, 0} : new double[]{gm, debris.x(), debris.y(), debris.z(), debris.qw(), debris.qx(), debris.qy(), debris.qz()});
+   }
   }
  }
 
@@ -475,9 +526,24 @@ public class TrackSimProbe {
    if (!groundChains.isEmpty()) wheelsOnChain(s, b, false);
    boolean[] lost = new boolean[N];
    for (int i = 0; i < N; i++) lost[i] = dmg != null && (dmg[s * N + i] & WheelCommand.TRACK_LOST) != 0;
-   TrackLoop lp = TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost);
+   TrackLoop lp = TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost,
+     gone[2 * s], gone[2 * s + 1]);
+   if (lp == null) continue;
    lp.links(spin[s * N + N - 1] * R, n, ys, zs, rots);
+   // TR-6 H 被删掉的端轮（画面原位置：端轮随本格减震）外上那段弧上不该有板
+   for (int e = 0; e < 2; e++) {
+    if (!gone[2 * s + e] || N < 2) continue;
+    boolean fr = e == 0;
+    double cz = fr ? -16.0 * (N - 1) - pr[1] : pr[1], rho = fr ? TrackPose.idlerRho(kind) : TrackPose.sprocketRho(kind);
+    double cy = (fr ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + pr[0] + TrackPose.endLift(kind, pr[0], us[fr ? 0 : N - 1], skirt);
+    for (int k = 0; k < n; k++) {
+     double dz = zs[k] - cz, dy = ys[k] - cy;
+     if (Math.abs(Math.sqrt(dz * dz + dy * dy) - rho) <= 1.0 && dy > 0 && (fr ? -dz : dz) > 0.3 * rho) goneWrap++;
+    }
+   }
    if (prec != null && chains == null) { demoRow[s] = null; demoLaid(s, null); }
+   // TR-6 H 演示：缺端轮那一版环带预览没有 JS 那一份，按 Java 摆好的板画
+   if (prec != null && chains == null && (gone[2 * s] || gone[2 * s + 1])) demoRow[s] = packRow(ys, zs, rots, null, n);
    // 负重轮底不低于履带内表面：环带下段（履带中心线）离每个画出来的负重轮心 ≥ 接地圆半径（= 负重轮半径 + 半个履带厚）
    double rr = TrackPose.contactR(kind);
    double[] pt = new double[4];
@@ -1059,6 +1125,17 @@ public class TrackSimProbe {
    sb.append(']');
   }
   sb.append(']');
+  // TR-6 H 演示：掉下来的端轮每帧 [掉了哪头的掩码（侧 × 2 + 0 诱导轮 / 1 主动轮）, x y z, qw qx qy qz]
+  if (p.wheelRec != null) {
+   sb.append(",\"wheel\":[");
+   for (int i = 0; i < p.wheelRec.size(); i++) {
+    double[] w = p.wheelRec.get(i);
+    sb.append(i > 0 ? "," : "").append('[').append((int) w[0]);
+    for (int j = 1; j < 8; j++) sb.append(',').append(String.format(java.util.Locale.ROOT, "%.4f", w[j]));
+    sb.append(']');
+   }
+   sb.append(']');
+  }
   if (p.prec != null) {
    sb.append(",\"plates\":[");
    for (int i = 0; i < p.prec.size(); i++) sb.append(i > 0 ? "," : "").append(p.prec.get(i));
@@ -1646,6 +1723,43 @@ public class TrackSimProbe {
     out("dmgpart_" + t, "idler", TrackDamage.part(kind, TrackPose.FRONT_END, pr[0], pr[1], pr[1], TrackPose.idlerY(kind) + pr[0]) == TrackDamage.END ? 1 : 0);
     out("dmgpart_" + t, "sprocket", TrackDamage.part(kind, TrackPose.REAR_END, pr[0], pr[1], -pr[1], TrackPose.sprocketY(kind) + pr[0]) == TrackDamage.END ? 1 : 0);
    }
+   // TR-6 H 端轮掉了（右侧车头诱导轮 / 车尾主动轮打掉、掉在地上）：环带那头不绕被删的轮子、按贴地的松垂折回圆画（物理接地外形同一个圆），
+   // 平地停着再开、2 m/s 过 0.375 m 坎、上 1 格台阶、倒车过坎；画面履带 drawPen 照 "*" 门，被删轮子外上那四分之一圈没有板（goneWrap）。
+   // 主动轮掉了那一侧不驱动（同 rowNoDrive），拖着直走（同 TR-5"开 1 m"口径）；上台阶拖不上去（拖车力 ≤ 2 m/s²），这一个按两侧都驱动开上去只看画面
+   if (!only5) {
+    double m0 = masses[ki][0];
+    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) {
+     final double kerbZ = sc0 == 3 ? NC / 2.0 + 1.5 : -10.5;
+     Terrain tr = sc0 == 0 ? flat() : sc0 == 2 ? (x, z) -> z < -NC / 2.0 - 1.5 ? 64.0 : 63.0
+       : (x, z) -> (z < kerbZ + 0.25 && z > kerbZ - 0.25) ? 63.375 : 63.0;
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, tr, 0.0);
+     p.gone[2 + e] = true;
+     boolean tow = e == 1 && sc0 != 2;
+     if (tow) { p.dmg = new int[2 * NC]; for (int i = NC; i < 2 * NC; i++) p.dmg[i] = WheelCommand.TRACK_NO_DRIVE; }
+     p.run(1.5); p.measure = true;
+     double v = sc0 == 3 ? -2.0 : sc0 == 1 ? 2.0 : 3.0, secs = sc0 == 0 ? 4.0 : sc0 == 2 ? 15.0 : 10.0;
+     if (tow) { p.towSpeed = v; p.yawHold = 30; } else { p.rpmL = p.rpmR = p.rpmFor(v); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT; }
+     p.run(secs);
+     String sc = (e == 0 ? "idlerGone_" : "sprocketGone_") + kind.id + "_" + new String[]{"flat", "kerb", "step", "revKerb"}[sc0];
+     p.common(sc);
+     out(sc, "goneWrap", p.goneWrap);
+     out(sc, "moved", Math.abs(p.pos.z));
+    }
+    // 演示（--dump）"诱导轮被打掉"：3 m/s 开着，右侧诱导轮被打掉——轮子带着车速朝外滚出去、慢慢倒下侧躺睡下（生产 WheelDebris，同游戏实体），
+    // 这一侧环带车头那头松垂；再开 0.8 s 刹停（没开够 4 m，不到甩带）
+    if (dumping) {
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+     p.run(1.5); p.measure = true;
+     p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); p.wheelRec = new ArrayList<>();
+     p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     p.run(2.0);
+     p.shootEnd(1, true, 42);
+     p.run(0.8);
+     p.rpmL = p.rpmR = 0; p.brake = 1;
+     p.run(6.2);
+     dump("idlerShot_" + kind.id, p, "3 m/s 开着右侧诱导轮被打掉：轮子带着车速朝外滚出去、慢慢倒下侧躺；这一侧环带车头那头松垂、只剩断轴；刹停", "flat");
+    }
+   }
    // TR-5 C 断带链条（验收 4 / 5）：轻 / 重各取第一种车重
    {
     double m0 = masses[ki][0];
@@ -1994,7 +2108,7 @@ public class TrackSimProbe {
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
-        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackUnwindSmooth", "TrackBogie"]
+        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackUnwindSmooth", "TrackBogie", "TrackSlackEnd", "WheelDebris"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
@@ -2092,6 +2206,10 @@ GATES = [
     ("chainCrossBare_", "riseRel", ">=", 0.8, "TR-5 光负重轮压上链条被顶起 ≥ 0.8 个链条高"),
     ("chainPiv_", "chainPen", "<=", 0.01, "TR-5 履带压在链条上原地转向：不穿（≤ 1 cm）"),
     ("chainPivBare_", "chainPen", "<=", 0.01, "TR-5 光负重轮压在链条上原地转向：不穿（≤ 1 cm）"),
+    ("idlerGone_", "goneWrap", "<=", 0, "TR-6 H2 诱导轮掉了：环带不绕被删掉的轮子（它外上那段弧 ±1 px 没有板；平地 / 过坎 / 上台阶 / 倒车过坎）"),
+    ("sprocketGone_", "goneWrap", "<=", 0, "TR-6 H2 主动轮掉了：环带不绕被删掉的轮子（同上）"),
+    ("idlerGone_", "moved", ">=", 3.0, "TR-6 H2 诱导轮掉了的场景真开过去了（≥ 3 m；drawPen 量的是开动中的画面）"),
+    ("sprocketGone_", "moved", ">=", 3.0, "TR-6 H2 主动轮掉了的场景真拖过去了（≥ 3 m）"),
     ("*", "drawPen", "<=", 0.03, "TR-5 画面履带（渲染器同式摆板，外表面 + 0.25 px 抓地齿，宽度左中右 × 板前中后）穿进地形 ≤ 3 cm（改前凸包环带 20–29 cm）"),
     ("*", "wheelPen", "<=", 0.001, "TR-5 画出来的负重轮底不低于履带内表面（环带下段离负重轮心 ≥ 接地圆半径）"),
     ("lostwheel_", "clear", ">=", 0.0, "TR-4 一格负重轮没了：车身不擦地"),
