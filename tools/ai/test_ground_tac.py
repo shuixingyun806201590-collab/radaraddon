@@ -1,0 +1,207 @@
+"""GV-4 感知 + 战术对局台回归门（PL-007 L5/L6）。
+
+编译 GV-INT 真车闭环的全部纯类（车轮求解器 / GV-1 驾驶员 / GV-2 寻路 / 适配层）+ GV-3 火控纯类（Vec3 替身）+ `ai/ground/tac/*`
++ GV-2 替身场景库 + GV-1 / GV-INT 台架 + tools/ai/ground/GroundTacBench.java，然后：
+  1. unit：弹道射程表、粗判视线、射线配额、车体掩蔽几何、路网路点、排内共享、误伤走廊 的单元检查（全部为 1）；
+  2. scenarios：单车 / 2 车 / 4 车 vs 静止 / 移动 / 躲掩体 / 在车里 / 低空直升机 / 豁免 的玩家：发现时间、首发时间、命中率、
+     被遮挡不开火、车体掩蔽使用率、换位次数、包抄张角、原地死战、搜索最后位置、无误伤友军、每车预算；
+  3. mutants：战术层改坏一处（去视线闸 / 去误伤走廊 / 不换位 / 不要掩蔽 / 不限射程 / 不包抄 / 不管直升机高度 / 丢失不搜索），对应门必须失败。
+Run: python tools/ai/test_ground_tac.py [--verbose] [--no-mutants] [--only=a,b] [--replay=DIR]
+"""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = Path(__file__).resolve().parents[2]
+SRC = REPO / "src/main/java/com/yourname/radaraddon"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_ground_ai as gv1  # noqa: E402
+import test_ground_chain as chain  # noqa: E402
+import test_ground_gunnery as gv3  # noqa: E402
+
+TAC = SRC / "ai/ground/tac"
+GUN = SRC / "ai/ground/gun"
+FC = SRC / "firecontrol"
+BENCH = REPO / "tools/ai/ground/GroundTacBench.java"
+REPLAYS = REPO / "docs/ai/assets/ground_nav/replays"
+
+SINGLE = ["tac_still_1", "tac_moving_1", "tac_cover_1", "tac_vehicle_1", "tac_hulldown", "tac_scoot", "tac_lost_search", "tac_immobile", "tac_highground", "tac_heli_low"]
+SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"]
+ALL = SHOOTING + ["tac_exempt", "tac_heli_high"]
+GATES = [
+    *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
+    *[(s, "friendlyHits", "<=", 0, "无误伤友军（炮弹不穿过友车盒）") for s in ALL],
+    *[(s, "outOfReach", "<=", 0, "不向射程外（+14° 弹道表 + 10 m）开火") for s in ALL],
+    *[(s, "flip", "<=", 0, "翻车 0") for s in ALL],
+    *[(s, "tacMsAvg", "<=", 0.15, "感知 + 战术每车每拍平均 ≤ 0.15 ms") for s in ALL],
+    *[(s, "exemptTracked", "<=", 0, "豁免玩家从不进入记忆") for s in ALL],
+    *[(s, "shots", ">=", 1, "至少开火一次") for s in SHOOTING],
+    ("tac_still_1", "detectT", "<=", 1.0, "静止步行玩家 300 m：发现 ≤ 1 s"),
+    ("tac_still_1", "firstShotT", "<=", 15.0, "首发 ≤ 15 s（含转炮塔 / 进射击位）"),
+    ("tac_still_1", "hitRate", ">=", 0.5, "静止目标命中率 ≥ 50%"),
+    ("tac_still_1", "minShotRange", ">=", 60.0, "不在 60 m 内开火"),
+    ("tac_moving_1", "firstShotT", "<=", 20.0, "5 m/s 横穿步行玩家：首发 ≤ 20 s"),
+    ("tac_moving_1", "hitRate", ">=", 0.3, "移动步行目标命中率 ≥ 30%"),
+    ("tac_cover_1", "firstShotT", "<=", 100.0, "墙后目标：换到有视线的位置后 100 s 内开火"),
+    ("tac_cover_1", "hits", ">=", 1, "墙后目标最终被命中 ≥ 1"),
+    ("tac_vehicle_1", "firstShotT", "<=", 20.0, "在车里的玩家 8 m/s：首发 ≤ 20 s"),
+    ("tac_vehicle_1", "hitRate", ">=", 0.3, "移动车辆命中率 ≥ 30%"),
+    ("tac_hulldown", "hullDownEvent", ">=", 1, "山脊前选到车体掩蔽射击位"),
+    ("tac_hulldown", "hullDownFrac", ">=", 0.5, "交战时间 ≥ 50% 处于车体掩蔽位"),
+    ("tac_hulldown", "hits", ">=", 1, "掩蔽位能打中"),
+    ("tac_scoot", "scoots", ">=", 2, "打 3 发换位：110 s 内换位 ≥ 2 次"),
+    ("tac_scoot", "shots", ">=", 6, "换位后继续射击（≥ 6 发）"),
+    ("tac_lost_search", "searchT", ">=", 0, "目标消失后进入搜索"),
+    ("tac_lost_search", "searchReached", ">=", 1, "开到最后已知位置 25 m 内"),
+    ("tac_lost_search", "giveUpT", ">=", 0, "搜索超时后放弃、回巡逻"),
+    ("tac_immobile", "holdT", ">=", 0, "断履带 → 原地死战"),
+    ("tac_immobile", "holdT", "<=", 14.0, "断履带 2 s 内进入死战"),
+    ("tac_immobile", "shotsAfterHold", ">=", 2, "死战中炮塔继续开火 ≥ 2 发"),
+    ("tac_immobile", "holdMoved", "<=", 6.0, "死战中车体不再被驱动（位移 ≤ 6 m）"),
+    ("tac_highground", "yAtFirstShot", ">=", 70.0, "420 m 外目标：抢到高地（首发时车高 ≥ 地面 + 6 m）再开火"),
+    ("tac_highground", "firstShotT", "<=", 90.0, "高地延伸射程：90 s 内开火"),
+    ("tac_heli_low", "heliTracked", ">=", 1, "30 m 低空直升机被跟踪"),
+    ("tac_heli_high", "heliTracked", "<=", 0, "120 m 直升机不是坦克目标"),
+    ("tac_heli_high", "shots", "<=", 0, "对高空目标不开火"),
+    ("tac_exempt", "tracked", "<=", 0, "豁免玩家不进入记忆"),
+    ("tac_exempt", "shots", "<=", 0, "对豁免玩家不开火"),
+    ("tac_exempt", "endMode", "<=", 1, "无目标时巡逻（PATROL=1）"),
+    ("tac_platoon2_flank", "flankSpread", ">=", 40.0, "静止目标、排 ≥ 2 车：两车从目标看的方位张角 ≥ 40°"),
+    ("tac_platoon2_flank", "shooters", ">=", 2, "两车都开火"),
+    *[(s, "vehOverlap", "<=", 0, "车体盒从不重叠（GroundNavMath.boxesOverlap，每拍）") for s in ("tac_platoon2_flank", "tac_platoon2_lane", "tac_platoon4_march")],
+    ("tac_platoon2_flank", "vehGapEnd", ">=", 9.0, "两车不互撞"),
+    ("tac_platoon4_march", "marchDone", ">=", 0, "行军沿路网路点"),
+    ("tac_platoon4_march", "shooters", ">=", 3, "4 车行军遇敌：≥ 3 车开火"),
+    ("tac_platoon4_march", "vehGapMin", ">=", 6.0, "4 车全程中心距 ≥ 6 m（5 m 宽车并排不贴）"),
+    ("tac_platoon2_lane", "laneRefusals", ">=", 1, "友车在射击走廊内时拒绝开火 ≥ 1 次"),
+]
+# 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
+MUTANTS = [
+    ("去掉视线闸（无视线也开火）", "GroundPlanner.java", "o.fire = visible && inReach && lane;",
+     "o.fire = inReach && lane;", "tac_cover_1", [("tac_cover_1", "blockedShots")]),
+    ("去掉误伤走廊", "GroundPlanner.java", "if (along > 0.0 && along < d && side < rules.fratricideLane) return false;", "", "tac_platoon2_lane",
+     [("tac_platoon2_lane", "laneRefusals"), ("tac_platoon2_lane", "friendlyHits")]),
+    ("不换位", "GroundPlanner.java", "boolean scoot = m.hasFirePos() && m.shotsAtPos >= rules.scootShots;", "boolean scoot = false;", "tac_scoot",
+     [("tac_scoot", "scoots")]),
+    ("不要车体掩蔽", "GroundFirePos.java", "double score = (hullDown ? rules.hullDownBonus : 0.0)", "double score = 0.0", "tac_hulldown",
+     [("tac_hulldown", "hullDownFrac"), ("tac_hulldown", "hullDownEvent")]),
+    ("射程表不随高差变（高地不延伸射程）", "GroundBallistics.java", "double d = Math.max(DH_MIN, Math.min(DH_MAX, dh)) - DH_MIN;", "double d = 0.0 - DH_MIN;",
+     "tac_highground", [("tac_highground", "yAtFirstShot"), ("tac_highground", "firstShotT")]),
+    ("不包抄", "GroundPlanner.java", "&& net.engagedBy(t.id, member) >= 1) {", "&& false) {", "tac_platoon2_flank", [("tac_platoon2_flank", "flankSpread")]),
+    ("不管直升机高度", "GroundSense.java", "if (o.kind == GroundTrack.HELI && o.agl > rules.heliMaxAgl) continue;", "", "tac_heli_high",
+     [("tac_heli_high", "heliTracked")]),
+    ("丢失目标不搜索", "GroundPlanner.java", "if (age > rules.lostAfter) {", "if (false) {", "tac_lost_search", [("tac_lost_search", "searchT"), ("tac_lost_search", "searchReached")]),
+]
+
+
+def sources(overrides=None):
+    overrides = overrides or {}
+    files = [gv1.WHEEL / f"{n}.java" for n in gv1.PURE_WHEEL] + [gv1.GROUND / f"{n}.java" for n in gv1.PURE_GROUND]
+    files += sorted(chain.NAV.glob("*.java")) + [chain.BRIDGE, gv1.HULL, gv1.BENCH] + sorted(chain.HARNESS.glob("*.java")) + [chain.CHAIN]
+    files += [GUN / f"{n}.java" for n in gv3.PURE] + [FC / f"{n}.java" for n in gv3.FC_FILES]
+    files += [overrides.get(p.name, p) for p in sorted(TAC.glob("*.java"))]
+    files.append(BENCH)
+    return files
+
+
+def compile_and_run(javac, java, folder, mode, only=None, overrides=None, extra=()):
+    folder = Path(folder)
+    stub = folder / "stub/net/minecraft/world/phys"
+    stub.mkdir(parents=True, exist_ok=True)
+    (stub / "Vec3.java").write_text(gv3.VEC3, encoding="utf-8")
+    out_dir = folder / "classes"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    files = sources(overrides) + [stub / "Vec3.java"]
+    subprocess.run([javac, "--release", "17", "-encoding", "UTF-8", "-nowarn", "-proc:none", "-d", str(out_dir), *map(str, files)], check=True,
+                   capture_output=True, text=True)
+    cmd = [java, "-cp", str(out_dir), "GroundTacBench", mode] + ([only] if only else []) + list(extra)
+    r = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    return r.stdout
+
+
+def run_mutant(javac, java, mut):
+    name, fname, old, new, only, expect = mut
+    src = TAC / fname
+    text = src.read_text(encoding="utf-8")
+    if text.count(old) != 1:
+        return False, f"mutation anchor not found once ({text.count(old)})"
+    with tempfile.TemporaryDirectory(prefix="radar-tac-mut-") as folder:
+        mf = Path(folder) / fname
+        mf.write_text(text.replace(old, new), encoding="utf-8")
+        try:
+            out = compile_and_run(javac, java, folder, "scenarios", only, {fname: mf})
+        except subprocess.CalledProcessError as e:
+            return True, "compile/run failed (counts as caught): " + (e.stderr or "")[-200:]
+    metrics, _ = chain.parse(out)
+    gates = [g for g in GATES if (g[0], g[1]) in expect]
+    _, fails = chain.check(metrics, gates, limit_time=False)
+    return bool(fails), "; ".join(fails[:3]) if fails else "NOT CAUGHT: " + ", ".join(f"{s}.{k}={metrics.get(s, {}).get(k)}" for s, k in expect)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--jdk")
+    ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--no-mutants", action="store_true")
+    ap.add_argument("--only")
+    ap.add_argument("--replay", help="write replay JSON of the replay scenarios into this directory")
+    args = ap.parse_args()
+    jdk = args.jdk or os.environ.get("JAVA_HOME")
+    suffix = ".exe" if os.name == "nt" else ""
+    javac = str(Path(jdk) / "bin" / ("javac" + suffix)) if jdk else shutil.which("javac")
+    if not javac or not Path(javac).is_file():
+        javac = shutil.which("javac")
+    if not javac:
+        ap.error("No javac found; supply --jdk pointing to JDK 17 or newer")
+    java = str(Path(javac).with_name("java" + suffix))
+    extra = []
+    if args.replay:
+        Path(args.replay).mkdir(parents=True, exist_ok=True)
+        extra.append(f"--replay={args.replay}")
+    with tempfile.TemporaryDirectory(prefix="radar-tac-") as folder:
+        try:
+            out = compile_and_run(javac, java, folder, "all", args.only, extra=extra)
+        except subprocess.CalledProcessError as e:
+            print(e.stdout or "")
+            print(e.stderr or "")
+            print("FAILED: compile/run")
+            sys.exit(1)
+    if "DONE" not in out:
+        print(out)
+        print("FAILED: bench did not finish")
+        sys.exit(1)
+    metrics, conv = chain.parse(out)
+    rows, fails = chain.check(metrics, [g for g in GATES if args.only is None or g[0] in args.only.split(",")], limit_time=False)
+    for k, v in sorted(conv.items()):
+        rows.append((v == 1, "unit", k, str(v), "单元检查"))
+        if v != 1:
+            fails.append(f"unit.{k}")
+    if not conv:
+        fails.append("no unit checks")
+    if not args.no_mutants and args.only is None:
+        for mut in MUTANTS:
+            caught, why = run_mutant(javac, java, mut)
+            rows.append((caught, "mutant", mut[0], "", why))
+            if not caught:
+                fails.append(f"mutant not caught: {mut[0]}: {why}")
+    for ok, s, key, shown, label in rows:
+        if args.verbose or not ok:
+            print(("OK   " if ok else "FAIL ") + f"{s:20s} {key:16s} {shown:26s} {label}")
+    if args.verbose:
+        print("--- raw ---")
+        for s in sorted(metrics):
+            print(s, " ".join(f"{k}={v:.4g}" for k, v in sorted(metrics[s].items())))
+    if fails:
+        print(f"FAILED {len(fails)} / {len(rows)}")
+        for f in fails:
+            print("  " + f)
+        sys.exit(1)
+    print(f"ALL PASSED ({len(rows)} gates)")
+
+
+if __name__ == "__main__":
+    main()

@@ -23,6 +23,11 @@ public final class GroundPlatoon {
 	/** Starts folded (column) and spreads only where the map says the wedge fits. */
 	public double lambda = 0.0, lambdaTarget = 0.0, suggestedCap, worstLag;
 	public final double[] slotX, slotZ, slotHeading;
+	/**
+	 * GV-4: a follower the tactical layer has detached (it fights from its own firing position) keeps its station computed but is not
+	 * {@link GroundNavPilot#seek}ed and does not count toward the leader's lag; clear the flag to bring it back into the formation.
+	 */
+	public final boolean[] detached;
 	private final double[] pt = new double[2];
 	private final GroundNavProjection proj = new GroundNavProjection();
 	static final double[] LAMBDA_STEPS = { 1.0, 0.75, 0.5, 0.35 };
@@ -53,6 +58,7 @@ public final class GroundPlatoon {
 		slotX = new double[followers.length];
 		slotZ = new double[followers.length];
 		slotHeading = new double[followers.length];
+		detached = new boolean[followers.length];
 		suggestedCap = leaderFraction * leader.model.maxSpeed();
 		for (int i = 0; i < followers.length; i++) followers[i].priority = leader.priority + 1 + i;
 	}
@@ -128,6 +134,7 @@ public final class GroundPlatoon {
 			slotX[i] = sx;
 			slotZ[i] = sz;
 			slotHeading[i] = h;
+			if (detached[i]) continue;
 			followers[i].seek(slotX[i], slotZ[i], h, Math.max(0.0, leaderSpeed));
 			double lag = GroundNavMath.hypot(followerX[i] - slotX[i], followerZ[i] - slotZ[i]);
 			if (lag > worstLag) worstLag = lag;

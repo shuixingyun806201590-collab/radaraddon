@@ -32,6 +32,13 @@ public final class GroundNavLink {
 		GroundPilots.post(shipId, GroundNavBridge.toDrive(in, own, navArrived), gameTime);
 	}
 
+	/**
+	 * GV-4：车停在射击位上时让驾驶员原地转到 {@code navHeading}（正面装甲对威胁）；这一拍代替 {@link #post}（同样是心跳）。
+	 */
+	public static void face(long shipId, double navHeading, long gameTime) {
+		GroundPilots.post(shipId, GroundNavBridge.face(navHeading), gameTime);
+	}
+
 	/** 导航换路 / 卡住重规划：清驾驶员的卡住、脱困与到点状态（GV-1 卡的 {@code GroundPilots.reset}）。 */
 	public static void replanned(long shipId) {
 		GroundPilots.reset(shipId);

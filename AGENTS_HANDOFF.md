@@ -22,7 +22,7 @@
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
-- GV 地面AI坦克 / Fable：[GV-INT](docs/ai/tasks/2026-10-29-gv-int.md) 在 `feat/gv-int` 把路网→寻路→驾驶→履带接通（真蓝图重辨识、桥宽 9、`GroundNavBridge/Link`），离线全过、未合整合线、运行待验；GV-4/5 接口见 [PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md) 第 6 段。
+- GV 地面AI坦克 / Fable：[GV-INT](docs/ai/tasks/2026-10-29-gv-int.md) `feat/gv-int` 四路接通；[GV-4](docs/ai/tasks/2026-10-29-gv4-tactics.md) `feat/gv4-tactics` 感知+战术（`ai/ground/tac`、`GroundTacUnit`、对局台 15 场景 / 8 变异）离线全过、未合、运行待验；GV-5 接口见 [PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md) 第 6 段。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 

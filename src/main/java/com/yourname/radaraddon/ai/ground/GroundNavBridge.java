@@ -80,6 +80,19 @@ public final class GroundNavBridge {
 	}
 
 	/**
+	 * GV-4：战术层的"原地转向面对威胁"→ GV-1 航向意图、速度 0（车停在射击位上把正面装甲对准目标；导航那一拍的意图不下发）。
+	 */
+	public static GroundDriveIntent face(double navHeading) {
+		return GroundDriveIntent.heading(navHeadingToYaw(navHeading), 0.0);
+	}
+
+	/** GV-4：战术层限速（巡逻 / 行军 / 受损）：前进的 DRIVE 意图速度夹到 cap（NaN = 不限）；原地改写同一个意图对象。 */
+	public static com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent cap(com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent in, double cap) {
+		if (in != null && !Double.isNaN(cap) && in.mode == com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent.DRIVE && in.speed > cap) in.speed = cap;
+		return in;
+	}
+
+	/**
 	 * GV-1 车体状态 + 驾驶员最近一拍输出 → GV-2 本车状态（每拍调；{@code out} 复用）。
 	 *
 	 * @param s   驾驶员看到的车体状态（{@link GroundPilot#lastState()}）

@@ -30,3 +30,28 @@
 - `why` 取值：`idle`、`planning`、`route`、`seek`、`pivot`、`pivot-escape`、`escape`（卡住后倒车）、`reverse`、`yield`（给优先车让路）、`wait`、`blocked`（无可行轨迹）、`hold`、`arrived`、`failed`。
 - 画法建议：先按 `classRows`/`heightRows` 画底图（高度做灰度，类别上色），再逐帧画车体矩形（长 7 宽 3.5，按 `h` 旋转）、路线折线、`cand` 点列、编队站位小圆。
 - 文件体积：320×320 地图约 60 KB 底图 + 每车每帧约 60 B；`--frame=5` 时 60 s 场景约 150 KB。
+
+## GV-4 扩展（`"ext": "gv4-tactics-1"`，由 `tools/ai/ground/GroundTacBench.java --replay=DIR` 写出）
+
+格式-1 的全部字段原样保留（`v`、`routes`、`cand`、`platoon`、`events`），查看器不认识扩展字段时照旧能画。头部多 `"ext"` 与 `"targets"`，每帧多四个数组：
+
+```json
+{
+  "format": "radaraddon-ground-nav-replay-1", "ext": "gv4-tactics-1",
+  "targets": [{"id": 1, "kind": 0, "radius": 0.4, "height": 1.8, "exempt": false}],   // kind：0 步行 1 车辆 2 船 3 低空直升机
+  "frames": [{
+    "t": 0.0, "v": [...], "cand": [...],
+    "tac": [[mode, "why", targetId, fire, firePosX, firePosZ, hullDown, "MODE"], ...],
+      // 每车：mode = GroundMode 序号（0 IDLE 1 PATROL 2 MARCH 3 FOLLOW 4 CLOSE 5 ENGAGE 6 SCOOT 7 FLANK 8 HOLD 9 SEARCH）；
+      // fire 1 = 本拍允许开火；firePos 为选定射击位（null = 无）；hullDown 1 = 该位车体掩蔽
+    "tgt": [[id, x, z, y, vx, vz, kind, hits], ...],            // 当前在场的目标真值（y 为盒中心）
+    "los": [[veh, targetId, losState, shared, trackX, trackZ], ...],   // 每车每条记忆：losState 0 未知 1 有视线 2 被遮挡；shared 1 = 排内共享来的
+    "shells": [[veh, x, z, y], ...]                              // 飞行中的炮弹
+  }],
+  "events": [{"t": 3.2, "veh": 0, "what": "shot 298 m"}, ...]
+}
+```
+
+- `events.what` 新增：`target <id>`、`firepos <r> m[ hull-down]`、`scoot <r> m`、`flank <r> m`、`search`、`search given up`、`march N waypoints`、`march done`、`mode <MODE>`、`shot <r> m[ NO-LOS]`、`hit target <id>`、`HIT FRIEND <veh>`、`track shot off`；导航事件前缀 `nav `。
+- 画法建议：`tgt` 画目标盒（步行 0.8×1.8、车 7×3.5）；`tac.firePos` 画空心圆并与车连线，hullDown 时实心；`los` 为 2 的车–目标连线画虚线、1 画实线；`shells` 画小点。
+- 样例：`replays/tac_platoon2_flank.json`（2 车包抄）、`replays/tac_hulldown.json`（山脊前车体掩蔽 + 换位）。

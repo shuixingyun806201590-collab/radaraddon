@@ -423,6 +423,26 @@ public class GroundBench {
 			return pos.y - terrain.h(pos.x, pos.z);
 		}
 
+		/** GV-4：船 → 世界四元数 {x, y, z, w}（给炮塔台架当 VS 的 shipToWorldRotation）。 */
+		public double[] rotation() {
+			return new double[]{qx, qy, qz, qw};
+		}
+
+		/** GV-4：车体系点 → 世界（台架车体系：x = r + (W − 1)/2、y = BY + u、z = fMax − f，车头 −Z）。 */
+		public WheelVec toWorld(WheelVec shipPoint) {
+			return state().toWorld(shipPoint);
+		}
+
+		public WheelVec pointVelocity(WheelVec worldPoint) {
+			return state().pointVelocity(worldPoint);
+		}
+
+		/** GV-4：给一侧全部履带格打 TR-4 损伤标志（{@code WheelCommand.TRACK_*}；0 = 修好），模拟穿甲打断履带后的原地死战。 */
+		public void setTrackDamage(boolean right, int flags) {
+			if (dmg == null) dmg = new int[2 * N];
+			for (int i = 0; i < 2 * N; i++) if (rightSide[i] == right) dmg[i] = flags;
+		}
+
 		public void resetStats() {
 			maxRoll = 0;
 			maxPitch = 0;
