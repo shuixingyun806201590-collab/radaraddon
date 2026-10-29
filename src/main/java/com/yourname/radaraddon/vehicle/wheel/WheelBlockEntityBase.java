@@ -84,6 +84,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	protected double visComp, visSteer, visRoll;
 	protected boolean visContact;
 	protected double dispComp, prevComp, dispSteer, prevSteer, spin, prevSpin, spinRate;
+	/** TR-4 服务端：本格沿车头的地速 m/s（上一 tick；履带断带后按它累计行驶距离）。 */
+	protected double lastSpeedAlong;
 
 	protected WheelBlockEntityBase(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -158,8 +160,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			steerCmd = 0.0;
 			caster = -Math.toRadians(held.yawDeg());
 		}
+		lastSpeedAlong = speedAlong;
 		WheelCommand cmd = new WheelCommand(controls.brake(), steerCmd, sequencer.gear(),
-				WheelTuning.driveSpeed(kind, rpm), accel, ext.now(), caster);
+				WheelTuning.driveSpeed(kind, rpm), accel, extensionNow(), caster, trackFlags());
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
 
@@ -174,20 +177,20 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 				WheelVec down = pose != null ? pose.rot().apply(new WheelVec(0, -1, 0)) : new WheelVec(0, -1, 0);
 				WheelVec ownVel = pose != null ? pose.pointVelocity(anchor) : WheelVec.ZERO;
 				DeckSample deck = DeckGroundSampler.sample(level, id, anchor, heading, down, ownVel,
-						kind.radius, kind.travel + ext.now(), now);
+						groundReach(), kind.travel + extensionNow(), now);
 				if (deck != null) {
 					ground = deck.ground();
 					deckId = deck.deckId();
 				} else {
-					ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
-							kind.radius, kind.travel + ext.now(), now, stepAssistMax(speedAlong));
+					ground = WheelGround.sample(groundProbe(anchor, ownVel.addScaled(heading, -speedAlong)), anchor, heading, speedAlong,
+							groundReach(), kind.travel + extensionNow(), now, stepAssistMax(speedAlong), kind.isTrack(), sampleHalfWidth());
 					deckId = 0;
 				}
 				idleTicks = 0;
 			}
 			if (deckId > 0) VsPhysics.wake(ship);  // 甲板在动：飞机不能睡
 		}
-		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground, cmd, System.nanoTime(), deckId));
+		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground == null ? null : withShoe(ground), cmd, System.nanoTime(), deckId));
 		if (kind.hasLaunchBar()) offerCatapult(ind, id, key, anchorShip, forward, cmd, gameTime);
 		refreshStress(ind);
 		syncVisuals(ind, key);
@@ -264,6 +267,50 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return new WheelVec(worldPosition.getX() + 0.5,
 				worldPosition.getY() + kind.anchorY + FlatLandingGearBlock.offsetY(getBlockState()), worldPosition.getZ() + 0.5)
 				.addScaled(forward, kind.anchorFwd);
+	}
+
+	/** 支柱沿船体向下再伸出多少 m（交给物理的 {@link WheelCommand#extension}）：默认起落架加长；TR-3 履带格 = 液气悬挂升高量。 */
+	protected double extensionNow() {
+		return ext.now();
+	}
+
+	/** 本格当前挂在哪艘船上（服务端；0 = 不在船上）。 */
+	protected long boundShipId() {
+		return boundShip;
+	}
+
+	/** TR-3 地形条带沿车头两头至少采多远（m）：默认轮半径；履带格按接地外形（{@link TrackPose#shoeReach}）。 */
+	protected double groundReach() {
+		return kind().radius;
+	}
+
+	/** TR-4 本格挂着的那艘船的车轮控制器（服务端；没在船上 = null）。 */
+	@Nullable
+	protected VsWheelInducer boundInducer() {
+		return bound;
+	}
+
+	/** TR-4 交给物理的损伤标志（{@link WheelCommand#track}）：默认 0；履带格按本格 / 本排损伤（{@link TrackDamage#flags}）。 */
+	protected int trackFlags() {
+		return 0;
+	}
+
+	/** TR-4 地形条带两侧剖面离中线 m：默认 0（只采中线，圆轮原式）；履带格按履带板宽（{@link TrackPose#sideHalf}）。 */
+	protected double sampleHalfWidth() {
+		return 0.0;
+	}
+
+	/** TR-3 交给物理线程前给地形条带挂上接地外形：默认不挂（圆轮）；履带格挂整格平段 + 端轮（{@link TrackPose#shoe}）。 */
+	protected WheelGround withShoe(WheelGround g) {
+		return g;
+	}
+
+	/**
+	 * 世界地面的地形高度探针（主线程；{@code anchor} = 挂点世界坐标、{@code lateralVel} = 挂点去掉沿车头分量的速度 m/s）：默认只看方块
+	 * （{@link WheelLevelProbe}）；TR-5 履带格再叠上地上的链条（{@link TrackChainProbe}）。
+	 */
+	protected WheelHeightProbe groundProbe(WheelVec anchor, WheelVec lateralVel) {
+		return new WheelLevelProbe(level);
 	}
 
 	/** 台阶辅助高度（格）：默认 {@link WheelTuning#STEP_ASSIST_MAX}；TR-2 履带按端轮抬高覆盖（{@code speedAlong} 正 = 前进）。 */
@@ -452,16 +499,29 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		stressCooldown = 0;
 		setChanged();
 		sendData();
-		player.displayClientMessage(Component.translatable("radaraddon.wheel.accel_set",
-				String.format(java.util.Locale.ROOT, "%.1f", accel)), true);
+		// TR-4 履带：同一个设定当功率重量比用（× 10 hp/t，{@link TrackGearbox}）
+		player.displayClientMessage(kind().isTrack()
+				? Component.translatable("radaraddon.wheel.power_set", hpPerTon())
+				: Component.translatable("radaraddon.wheel.accel_set", String.format(java.util.Locale.ROOT, "%.1f", accel)), true);
+	}
+
+	/** TR-4 履带的功率重量比 hp/t（= 加速度设定 × {@link TrackGearbox#HP_PER_TON_PER_ACCEL}）。 */
+	private String hpPerTon() {
+		return String.format(java.util.Locale.ROOT, "%.0f", accel * TrackGearbox.HP_PER_TON_PER_ACCEL);
+	}
+
+	/** TR-4 护目镜里加几行（履带：损伤）；默认没有。 */
+	protected void addGoggleExtra(List<Component> tooltip) {
 	}
 
 	@Override
 	public boolean addToGoggleTooltip(List<Component> tooltip, boolean sneaking) {
 		super.addToGoggleTooltip(tooltip, sneaking);
 		WheelKind kind = kind();
-		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.wheel.goggle.accel",
-				String.format(java.util.Locale.ROOT, "%.1f", accel))));
+		tooltip.add(Component.literal("    ").append(kind.isTrack()
+				? Component.translatable("radaraddon.wheel.goggle.power", hpPerTon())
+				: Component.translatable("radaraddon.wheel.goggle.accel", String.format(java.util.Locale.ROOT, "%.1f", accel))));
+		addGoggleExtra(tooltip);
 		double v = WheelTuning.driveSpeed(kind, isOverStressed() ? 0 : getSpeed() * driveSign());
 		tooltip.add(Component.literal("    ").append(Double.isNaN(v)
 				? Component.translatable("radaraddon.wheel.goggle.free")

@@ -128,7 +128,7 @@ def main():
     wbe = src("vehicle/wheel/WheelBlockEntityBase.java")
     solver = strip(src("vehicle/wheel/WheelVehicleSolver.java"))
     check("caster = -Math.toRadians(held.yawDeg());" in wbe and "steerCmd = 0.0;" in wbe
-          and "WheelTuning.driveSpeed(kind, rpm), accel, ext.now(), caster);" in wbe
+          and "WheelTuning.driveSpeed(kind, rpm), accel, extensionNow(), caster, trackFlags());" in wbe
           and "if (cmd.castering()) lat = 0.0;" in solver and "specs[i].cmd().castering()" in solver,
           "R4：前轮挂上弹射器后断开转向、自由随动（没有侧向力，转角 = −机头偏航，弹射杆顺着轨道）")
     check("!(r.normalLoad()[i] > 0)" not in wbe, "R4：前起落架放下锁定就登记挂钩候选，不要求本 tick 承重（有人驾驶一颠就掉）")
@@ -159,7 +159,7 @@ def main():
 
     pkt = src("network/SetAirborneModePacket.java")
     check('case "CAT" -> 12;' in pkt and 'case 12 -> "CAT";' in pkt and "CatapultHud.fire(sender, radar)" in pkt, "HUD 弹射键：码 12 双向 + 服务端处理")
-    check('PROTOCOL_VERSION = "371"' in src("network/RadarAddonNetwork.java"), "主通道协议 371")
+    check('PROTOCOL_VERSION = "372"' in src("network/RadarAddonNetwork.java"), "主通道协议 372（AR-ANT 起；码 12 仍在）")
     check("HUD_CATAPULT" in src("client/KeyBindings.java") and "event.register(HUD_CATAPULT);" in src("client/KeyBindings.java"),
           "按键 HUD_CATAPULT 注册")
 

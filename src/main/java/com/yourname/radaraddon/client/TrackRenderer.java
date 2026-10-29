@@ -8,6 +8,7 @@ import com.simibubi.create.foundation.render.CachedBufferer;
 import com.yourname.radaraddon.vehicle.wheel.CarTireBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
+import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
 import com.yourname.radaraddon.vehicle.wheel.TrackLoop;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
 import com.yourname.radaraddon.vehicle.wheel.WheelKind;
@@ -27,7 +28,8 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
  * TR-1/TR-2 履带渲染：安装板 / 侧裙 / 挡泥板是方块模型（按格种类、左右、拆没拆侧裙的变体）；这里画
  * ① Create 原版半截轴（内侧面 → 安装板里，沿轴向缩放）；
  * ② GeckoLib 活动件，骨骼由 {@link TrackPose} 驱动：{@code road}（双负重轮）、{@code idler}（诱导轮，车头格，含扳手偏移）、
- * {@code sprocket}（主动轮，车尾格 / 单独一格，含扳手偏移）；
+ * {@code sprocket}（主动轮，车尾格 / 单独一格，含扳手偏移）；TR-3 扭杆 {@code road_arm / road_tbar}（拖曳臂 + 端头）、
+ * {@code idler_arm / idler_tbar}（诱导轮曲柄）、{@code idler_boom}（诱导轮内侧撑臂），臂转到指向轮心并沿臂拉伸；
  * ③ 整圈履带：只有排尾格画，按各格当前减震与两端端轮偏移求 {@link TrackLoop} 环带，把唯一的 {@code link} 骨骼沿环带
  * 重复画 N 次（{@link #renderRecursively}），每块用它所在那一格的光照。其他格把 {@code link} 藏起来。
  * 模型按右侧履带做（外侧 +X）；左侧绕 Y 转 180°（{@link #getFacing}）。骨骼名见 {@code art/track/README.md}。
@@ -35,9 +37,20 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
 public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	/** 本帧要画的履带板（排尾格的 preRender 填，renderRecursively 用；渲染线程单线程）。 */
 	private int linkCount;
+	/** TR-5 本帧这一排由断带链条画（{@link TrackUnwindView}）。 */
+	private final TrackUnwindView unwindView = new TrackUnwindView();
+	private boolean unwindDrawn;
 	private double[] linkY = new double[64], linkZ = new double[64], linkRot = new double[64];
 	private int[] linkLight = new int[64];
 	private int[] cellLight = new int[8];
+	/** TR-4 损伤画面：本帧各块履带板明暗 / 断口拿掉的板；本格负重轮、端轮明暗（耐久越低越暗，打坏 = 焦黑）。 */
+	private float[] linkShade = new float[64];
+	private boolean[] linkHide = new boolean[64];
+	private double[] cellBelt = new double[8];
+	private float roadShade = 1f, endShade = 1f;
+	/** 打坏的轮子歪多少 rad（外倾 / 前束）；断口两头在上段往上翘 / 在弧上往下垂最多 rad；断口拿掉几块板。 */
+	private static final double DEAD_CAMBER = 0.2, DEAD_TOE = 0.1, CURL = 0.5, HANG = 1.2;
+	private static final int GAP_LINKS = 2;
 
 	public TrackRenderer(BlockEntityRendererProvider.Context ctx) {
 		super(new TrackGeoModel());
@@ -58,10 +71,26 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		boolean front = s.hasProperty(TrackBlock.FRONT) && s.getValue(TrackBlock.FRONT);
 		boolean back = s.hasProperty(TrackBlock.BACK) && s.getValue(TrackBlock.BACK);
 		double dist = be.renderDistance(partialTick);
-		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), dist, be.rightSide(), front, back, be.endDy(), be.endDz());
+		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), dist, be.rightSide(), front, back, be.endDy(), be.endDz(),
+				skirt(s), be.renderHydro(partialTick));
 		bone(model, "road", p.roadPosY, 0.0, p.roadRotX, !p.road);
+		// TR-3 扭杆：负重轮拖曳臂 / 诱导轮曲柄（转到指向轮心、沿臂拉伸）与端头
+		bone(model, "road_tbar", p.roadArmPosY, p.roadArmPosZ, p.roadArmRotX, !p.road);
+		armBone(model, "road_arm", p.roadArmPosY, p.roadArmPosZ, p.roadArmRotX, p.roadArmScale, !p.road);
+		bone(model, "idler_tbar", p.idlerArmPosY, p.idlerArmPosZ, p.idlerArmRotX, p.type != TrackPose.FRONT_END);
+		armBone(model, "idler_arm", p.idlerArmPosY, p.idlerArmPosZ, p.idlerArmRotX, p.idlerArmScale, p.type != TrackPose.FRONT_END);
+		armBone(model, "idler_boom", 0.0, p.boomPosZ, p.boomRotX, p.boomScale, p.type != TrackPose.FRONT_END);
 		bone(model, "idler", p.idlerPosY, p.idlerPosZ, p.idlerRotX, p.type != TrackPose.FRONT_END);
 		bone(model, "sprocket", p.sprocketPosY, p.sprocketPosZ, p.sprocketRotX, p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
+		// TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（骨骼是同一模型共用的，每格都重设）
+		boolean roadDead = !(be.roadHp() > 0), endDead = p.type != TrackPose.MID && !(be.endHp() > 0);
+		roadShade = shade(be.roadHp());
+		endShade = shade(be.endHp());
+		// TR-5 打坏的负重轮不进环带（物理那格不接地），轮子搭在下段履带上（排尾格算的高；还没算到就照本格减震）
+		if (roadDead && p.road && Double.isFinite(be.lostRestPx())) bone(model, "road", be.lostRestPx() - TrackPose.HUB_Y, 0.0, p.roadRotX, false);
+		tilt(model, "road", roadDead);
+		tilt(model, "idler", endDead);
+		tilt(model, "sprocket", endDead);
 		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, dist, partialTick, packedLight) : 0);
 		bone(model, "link", 0.0, 0.0, 0.0, linkCount == 0);
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
@@ -101,30 +130,76 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		int n = Math.max(1, be.rowCells());
 		double[] us = new double[n];
 		if (cellLight.length < n) cellLight = new int[n];
-		int dyF = 0, dzF = 0;
+		if (cellBelt.length < n) cellBelt = new double[n];
+		int dyF = 0, dzF = 0, breakCell = -1;
+		boolean skirtF = false, off = false, idlerDead = false;
+		boolean[] lost = new boolean[n];
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
-			us[i] = TrackPose.susp(kind, c == null ? kind.sag * kind.travel : c.renderCompression(partial));
+			us[i] = c == null ? 0.0 : TrackPose.lift(kind, c.renderCompression(partial), c.renderHydro(partial));
+			// TR-5 负重轮打坏的格不进环带（与物理 TRACK_LOST 同：那格不接地）
+			lost[i] = n > 1 && c != null && !(c.roadHp() > 0);
 			cellLight[i] = c == null || c.getLevel() == null ? ownLight : LevelRenderer.getLightColor(c.getLevel(), c.getBlockPos());
+			cellBelt[i] = c == null ? TrackDamage.FULL : c.beltHp();
+			if (c != null && c.beltOff()) off = true;
+			if (c != null && !(c.beltHp() > 0) && breakCell < 0) breakCell = i;
 			if (i == 0 && c != null) {
 				dyF = c.endDy();
 				dzF = c.endDz();
+				skirtF = skirt(c.getBlockState());
+				idlerDead = n > 1 && !(c.endHp() > 0);
 			}
 		}
+		// TR-4 履带甩掉了：轮上不画（地上那条是 ThrownTrackEntity）
+		if (off) {
+			be.setBreakLink(-1);
+			for (int i = 0; i < n; i++) {
+				TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
+				if (c != null) c.setLostRestPx(Double.NaN);
+			}
+			return 0;
+		}
 		int dyR = be.endDy(), dzR = be.endDz();
-		TrackLoop loop = TrackLoop.of(kind, us, dyF, dzF, dyR, dzR);
+		// TR-3 端轮随本格减震上下（与本格 preRender 的 TrackPose 同一个 endLift），环带与轮子画在同一处
+		TrackLoop loop = TrackLoop.of(kind, us, dyF, dzF, dyR, dzR, TrackPose.endLift(kind, dyF, us[0], skirtF),
+				TrackPose.endLift(kind, dyR, us[n - 1], skirt(be.getBlockState())), lost);
+		for (int i = 0; i < n; i++) {
+			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
+			if (c != null) c.setLostRestPx(lost[i] ? loop.rest(-16.0 * (n - 1 - i), TrackPose.contactR(kind)) : Double.NaN);
+		}
+		// TR-5 断带：本地断带链条在铺（挂着的跟环带、铺下的按世界坐标）→ 整条由 TrackUnwindView 摆
+		unwindDrawn = breakCell >= 0 && unwindView.layout(be, n, partial, cellLight);
+		if (unwindDrawn) return unwindView.count();
 		int count = TrackLoop.linkCount(kind, n, dyF, dzF, dyR, dzR);
 		if (linkY.length < count) {
 			linkY = new double[count];
 			linkZ = new double[count];
 			linkRot = new double[count];
 			linkLight = new int[count];
+			linkShade = new float[count];
+			linkHide = new boolean[count];
 		}
 		loop.links(dist, count, linkY, linkZ, linkRot);
+		// TR-5 B 上段松紧（TrackChain）：整条完好时按驱动张力下垂 / 绷直、高速抖；断带 / 诱导轮坏走下面 TR-4 的塌带
+		if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, us, dist, count, linkY, linkZ, linkRot, partial);
+		for (int k = 0; k < count; k++) {
+			linkShade[k] = shade(cellBelt[cellOf(linkZ[k], n)]);
+			linkHide[k] = false;
+		}
+		// TR-4 断带 / 诱导轮坏（履带松了）：上段塌到负重轮上；断带再在断口拿掉两块板、两头往外翘。断口跟着履带走（断的那一刻定下是第几块板）
+		if (breakCell < 0) be.setBreakLink(-1);
+		if (breakCell >= 0 || idlerDead) sag(kind, us, n, count);
+		if (breakCell >= 0) {
+			int kb = be.breakLink();
+			if (kb < 0 || kb >= count) {
+				kb = topLinkOver(breakCell, n, count);
+				be.setBreakLink(kb);
+			}
+			breakAt(kind, us, n, kb, count);
+		}
 		double mz = be.rightSide() ? 1.0 : -1.0, restY = TrackPose.bottomY(kind);
 		for (int k = 0; k < count; k++) {
-			int cell = (int) Math.round(n - 1 + linkZ[k] / 16.0);
-			linkLight[k] = cellLight[Math.max(0, Math.min(n - 1, cell))];
+			linkLight[k] = cellLight[cellOf(linkZ[k], n)];
 			linkY[k] -= restY;
 			linkZ[k] *= mz;
 			linkRot[k] *= mz;
@@ -132,24 +207,147 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		return count;
 	}
 
+	/** 环带 z（px，相对排尾格；车头在 −z）落在第几格。 */
+	private static int cellOf(double z, int n) {
+		return Math.max(0, Math.min(n - 1, (int) Math.round(n - 1 + z / 16.0)));
+	}
+
+	/** 耐久 → 明暗：完好 1，越低越暗，打坏（0）焦黑。 */
+	private static float shade(double hp) {
+		if (!(hp > 0)) return 0.32f;
+		if (hp >= TrackDamage.FULL) return 1.0f;
+		return (float) (0.55 + 0.4 * hp / TrackDamage.FULL);
+	}
+
+	/** 打坏的轮子歪在轴上（绕前后轴外倾 + 一点前束）；没坏归零（骨骼共用）。 */
+	private static void tilt(BakedGeoModel model, String name, boolean dead) {
+		model.getBone(name).ifPresent(b -> {
+			b.setRotZ(dead ? (float) -DEAD_CAMBER : 0f);
+			b.setRotY(dead ? (float) DEAD_TOE : 0f);
+			b.markRotationAsChanged();
+		});
+	}
+
+	/** 上段（切线朝车头、近水平的板）往下塌，最多塌到压在下面那格负重轮顶上；两头接端轮处不动，中间塌到底。 */
+	private void sag(WheelKind kind, double[] us, int n, int count) {
+		double zMin = Double.POSITIVE_INFINITY, zMax = Double.NEGATIVE_INFINITY;
+		for (int k = 0; k < count; k++) {
+			if (Math.cos(linkRot[k]) > -0.9) continue;
+			zMin = Math.min(zMin, linkZ[k]);
+			zMax = Math.max(zMax, linkZ[k]);
+		}
+		if (!(zMax - zMin > 1.0)) return;
+		double wheelR = TrackPose.roadRadius(kind) * 16.0, half = TrackPose.beltPx(kind) / 2.0;
+		for (int k = 0; k < count; k++) {
+			if (Math.cos(linkRot[k]) > -0.9) continue;
+			double clear = linkY[k] - half - (TrackPose.HUB_Y + us[cellOf(linkZ[k], n)] + wheelR);
+			if (!(clear > 0)) continue;
+			double bell = Math.sin(Math.PI * (linkZ[k] - zMin) / (zMax - zMin));
+			linkY[k] -= clear * Math.min(1.0, 1.6 * bell);
+		}
+	}
+
+	/** 断的那一刻：上段离断带那格最近的一块板（单独一格整圈没有上段直段 → 最高那块）。 */
+	private int topLinkOver(int breakCell, int n, int count) {
+		double zb = 16.0 * (breakCell - (n - 1));
+		int best = -1, high = 0;
+		double bestD = Double.POSITIVE_INFINITY;
+		for (int k = 0; k < count; k++) {
+			if (linkY[k] > linkY[high]) high = k;
+			if (Math.cos(linkRot[k]) > -0.7) continue;
+			double d = Math.abs(linkZ[k] - zb);
+			if (d < bestD) {
+				bestD = d;
+				best = k;
+			}
+		}
+		return best >= 0 ? best : high;
+	}
+
+	/**
+	 * 断口：从第 kb 块起拿掉 {@link #GAP_LINKS} 块；两头那块绕自己连着的那条边转（{@link #loose}），焦黑；再往里一块暗一点。
+	 */
+	private void breakAt(WheelKind kind, double[] us, int n, int kb, int count) {
+		if (count < GAP_LINKS + 3) return;
+		for (int j = 0; j < GAP_LINKS; j++) linkHide[(kb + j) % count] = true;
+		loose(kind, us, n, (kb - 1 + count) % count, true);
+		loose(kind, us, n, (kb + GAP_LINKS) % count, false);
+		int inA = (kb - 2 + count) % count, inB = (kb + GAP_LINKS + 1) % count;
+		linkShade[inA] = Math.min(linkShade[inA], 0.55f);
+		linkShade[inB] = Math.min(linkShade[inB], 0.55f);
+	}
+
+	/**
+	 * 断口一头那块板（{@code freeAhead} = 断口在它切线前方，连着的边在后方）绕连着的边转：
+	 * 在两端绕轮的弧上 = 自由端往下垂（最多 {@link #HANG}，垂到地面为止）；在上段（外法线朝上，已塌在负重轮上没地方垂）= 往上翘
+	 * {@link #CURL}；在下段（压在地上）不动。rotX θ 的板：切线 (y, z) = (−sin θ, cos θ)、外法线 = (−cos θ, −sin θ)，θ 加 Δ 自由端同向转。
+	 */
+	private void loose(WheelKind kind, double[] us, int n, int k, boolean freeAhead) {
+		double th = linkRot[k], ny = -Math.cos(th);
+		double h = TrackPose.LINK_PITCH / 2.0, sgn = freeAhead ? 1.0 : -1.0;
+		double ey = linkY[k] - sgn * h * -Math.sin(th), ez = linkZ[k] - sgn * h * Math.cos(th);
+		double d;
+		if (ny > 0.7) {
+			d = sgn * CURL;
+		} else if (ny < -0.7) {
+			d = 0.0;
+		} else {
+			// 往正下方转：自由端朝下时 θ = sgn·π/2；夹到 HANG，再按地面（这一格下段外表面）往回收
+			double want = Math.IEEEremainder(sgn * Math.PI / 2.0 - th, 2.0 * Math.PI);
+			d = Math.max(-HANG, Math.min(HANG, want));
+			double floor = TrackPose.bottomY(kind) + us[cellOf(ez, n)] - TrackPose.beltPx(kind) / 2.0;
+			for (int i = 0; i < 8 && ey + sgn * 2.0 * h * -Math.sin(th + d) < floor; i++) d *= 0.6;
+		}
+		double th2 = th + d;
+		linkRot[k] = th2;
+		linkY[k] = ey + sgn * h * -Math.sin(th2);
+		linkZ[k] = ez + sgn * h * Math.cos(th2);
+		linkShade[k] = 0.32f;
+	}
+
 	/** 排尾格：唯一的 {@code link} 骨骼沿环带画 {@link #linkCount} 次；其余骨骼照常。 */
 	@Override
 	public void renderRecursively(PoseStack poseStack, TrackBlockEntity be, GeoBone bone, RenderType renderType,
 			MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight,
 			int packedOverlay, float red, float green, float blue, float alpha) {
-		if (linkCount == 0 || !"link".equals(bone.getName())) {
+		String name = bone.getName();
+		if (linkCount == 0 || !"link".equals(name)) {
+			// TR-4 负重轮 / 端轮按耐久变暗
+			float s = "road".equals(name) ? roadShade : "idler".equals(name) || "sprocket".equals(name) ? endShade : 1f;
 			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
-					packedOverlay, red, green, blue, alpha);
+					packedOverlay, red * s, green * s, blue * s, alpha);
 			return;
 		}
 		for (int k = 0; k < linkCount; k++) {
-			bone.setPosY((float) linkY[k]);
-			bone.setPosZ((float) linkZ[k]);
-			bone.setRotX((float) linkRot[k]);
+			// TR-5 断带链条由 TrackUnwindView 摆（铺下的板有横向偏移 / 走向）
+			if (unwindDrawn) unwindView.pose(bone, k);
+			else if (linkHide[k]) continue;
+			else {
+				bone.setPosX(0f);
+				bone.setRotY(0f);
+				bone.setPosY((float) linkY[k]);
+				bone.setPosZ((float) linkZ[k]);
+				bone.setRotX((float) linkRot[k]);
+			}
 			bone.setHidden(false);
-			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, linkLight[k],
-					packedOverlay, red, green, blue, alpha);
+			float s = unwindDrawn ? unwindView.shade(k) : linkShade[k];
+			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick,
+					unwindDrawn ? unwindView.light(k) : linkLight[k], packedOverlay, red * s, green * s, blue * s, alpha);
 		}
+		bone.setPosX(0f);
+		bone.setRotY(0f);
+	}
+
+	private static boolean skirt(BlockState s) {
+		return s.hasProperty(TrackBlock.SKIRT) && s.getValue(TrackBlock.SKIRT);
+	}
+
+	private static void armBone(BakedGeoModel model, String name, double posY, double posZ, double rotX, double scaleZ, boolean hidden) {
+		bone(model, name, posY, posZ, rotX, hidden);
+		model.getBone(name).ifPresent(b -> {
+			b.setScaleZ((float) scaleZ);
+			b.markScaleAsChanged();
+		});
 	}
 
 	/** posY / posZ（px，GeckoLib posZ 不取反）+ rotX（模型空间右手）+ 显隐。 */

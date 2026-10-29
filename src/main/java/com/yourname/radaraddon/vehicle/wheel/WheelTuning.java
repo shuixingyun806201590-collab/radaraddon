@@ -32,6 +32,8 @@ public final class WheelTuning {
 	// ---- 轮胎 ----
 	public static final double MU = 1.0;
 	public static final double ROLLING = 0.015;
+	/** TR-4 履带甩掉后光负重轮在地上滚的滚阻系数。 */
+	public static final double ROLLING_BARE = 0.06;
 	/** 简化 Pacejka：峰值侧偏角 8°，形状 C=1.3（滑出后仍保留约 89% 抓地）。 */
 	public static final double SLIP_PEAK = Math.toRadians(8.0);
 	public static final double PAC_C = 1.3;
@@ -47,6 +49,20 @@ public final class WheelTuning {
 	/** ≤1 格的台阶在轮子眼里变成 31° 斜坡（像实体自动上台阶）；更高的是墙。 */
 	public static final double STEP_ASSIST_MAX = 1.0;
 	public static final double STEP_ASSIST_SLOPE = 0.6;
+	/**
+	 * VW-4 数值稳定上限（显式积分，真实物理步长 dt、接地点耦合有效质量 m，见 {@code WheelVehicleSolver.couplingSums}）：
+	 * 弹簧 k ≤ 1 × m / dt²、阻尼 c ≤ 1 × m / dt、限位后总刚度 ≤ 2 × m / dt²。只在轻、窄车身外挂大轮（侧倾有效质量很小）
+	 * 或物理步长调大时起作用。
+	 */
+	public static final double SPRING_DT_CAP = 1.0, DAMP_DT_CAP = 1.0, BUMP_DT_CAP = 2.0;
+	/**
+	 * TR-5 履带外形压到底的硬接触（{@link WheelContact#capGap}）：按那一处的单点有效质量算"这一步结束时正好贴地"的力，乘 0.9 松弛
+	 * （几处同时顶时不过冲），每步推出已压进深度的一半；单轮竖直分量封 20 倍静载（重型诱导轮 8 m/s 撞 0.25 m 坎 ≤ 5 g），法线偏水平
+	 * （顶墙）最多 60 倍；全车竖直仍封 10 g。
+	 */
+	public static final double HARD_BETA = 0.5, HARD_RELAX = 0.9, HARD_CAP_STATIC = 20.0, HARD_WALL_STATIC = 60.0;
+	/** TR-3 履带爬坡补力只算"能爬的面"：接地法线与竖直夹角 ≤ 60°（cos 60° = 0.5）；更陡的是墙面，不补。 */
+	public static final double TRACK_CLIMB_NORMAL_UP = 0.5;
 	/** TR-2 履带急刹：满刹（红石 15）且一步停不住 = 履带抱死在地上滑，纵向只剩动摩擦（静摩擦 × 0.85），画面履带停转。 */
 	public static final double TRACK_KINETIC = 0.85;
 	/** 抱死滑行判定的最低地速 m/s（更慢时照原式停车 / 驻车）。 */

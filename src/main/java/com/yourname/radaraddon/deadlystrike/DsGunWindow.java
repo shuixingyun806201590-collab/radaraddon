@@ -96,7 +96,8 @@ public final class DsGunWindow {
 			}
 			long tgt = e.getValue();
 			double[] p = POS.get(friend);
-			if (tgt <= 0L || p == null || p.length < 5 || p[2] > MERGE) {
+			// A wingman's target is not ours when it is our own friend (its /radar_ai feud peer, same team): FF-1, user 10-28.
+			if (tgt <= 0L || tgt == me || ally(sl, me, tgt) || p == null || p.length < 5 || p[2] > MERGE) {
 				continue;
 			}
 			double d = Math.hypot(own.x - p[3], own.z - p[4]);

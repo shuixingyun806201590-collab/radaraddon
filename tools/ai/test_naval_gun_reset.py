@@ -482,7 +482,8 @@ def n4():
                    'emals_track', 'emals_controller',  # EM-1 docs/ai/tasks/2026-10-27-emals-deck.md
                    'arrest_sheave', 'tailhook', 'landing_lens',  # AG-1 docs/ai/tasks/2026-10-27-arresting-gear.md
                    'car_tire_small', 'car_tire_medium', 'car_tire_large', 'car_tire',  # CT-1 docs/ai/tasks/2026-10-28-car-tires.md
-                   'track_light', 'track_heavy', 'track'}  # TR-1 docs/ai/tasks/2026-10-28-tracks.md
+                   'track_light', 'track_heavy', 'track',  # TR-1 docs/ai/tasks/2026-10-28-tracks.md
+                   'thrown_track'}  # TR-4 docs/ai/tasks/2026-10-29-tracks-tr4.md
     check(old_ids and old_ids <= new_ids and (new_ids - old_ids) - later_cards == {'naval_cannon_hull'},
           'N4: only one new registry id (naval_cannon_hull); every old id kept (%d)' % len(old_ids))
     check('noLootTable()' in mod[mod.index('"naval_cannon_hull"'):mod.index('"naval_cannon_hull"') + 600], 'N4: hull drops nothing')

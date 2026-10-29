@@ -1,11 +1,14 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.init.ModParticles;
+import com.yourname.radaraddon.network.RotorSpinSyncPacket;
 import com.yourname.radaraddon.rotor.HeliRotorBlockEntity;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -14,6 +17,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * 旋翼客户端音效/扬尘。由 {@link HeliRotorBlockEntity} 经反射调用，避免专用服常量池引用本类。
+ * RS-1：扬尘只在客户端按（服务端下发的）转速比生成，服务端不再 sendParticles；所有附近客户端同一来源。
  */
 @OnlyIn(Dist.CLIENT)
 public final class HeliRotorClientHooks {
@@ -23,8 +27,20 @@ public final class HeliRotorClientHooks {
 
     private HeliRotorClientHooks() {}
 
+    /** RS-1：{@link RotorSpinSyncPacket}（经 SafeClientDispatch 反射）。区块不在就丢，不加载。 */
+    public static void applySpin(RotorSpinSyncPacket pkt) {
+        if (pkt == null || pkt.pos == null) return;
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || !level.hasChunkAt(pkt.pos)) return;
+        BlockEntity be = level.getBlockEntity(pkt.pos);
+        if (be instanceof HeliRotorBlockEntity rotor) {
+            rotor.applySyncedSpin(pkt.spinMilli / 1000f);
+        }
+    }
+
     public static void onTick(HeliRotorBlockEntity be, Level level, BlockPos pos) {
         if (be == null || level == null || !level.isClientSide) return;
+        if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
         if (be.getThrottle() > 0.02f || be.spinRatio() > 0.03f) {
             HeliRotorClientSounds.ensurePlaying(be);
         }
@@ -59,10 +75,12 @@ public final class HeliRotorClientHooks {
         double strength = spin * (1.0 - clearance / DUST_MAX_HEIGHT);
         if (strength < 0.1) return;
 
+        // 原服务端那份的密度（RS-1 前看得到扬尘的人看到的是服务端 + 客户端两份）
         var rand = level.random;
-        int n = Mth.clamp((int) (12 + strength * 22), 10, 32);
-        double discR = 3.0 + strength * 6.5;
-        double blow = 0.25 + strength * 0.7;
+        int n = Mth.clamp((int) (16 + strength * 36), 14, 52);
+        double discR = 3.5 + strength * 7.0;
+        double blow = 0.28 + strength * 0.75;
+        double cy = groundY + 0.12;
         for (int i = 0; i < n; i++) {
             double angle = rand.nextDouble() * Mth.TWO_PI;
             double r = Math.sqrt(rand.nextDouble()) * discR;
@@ -71,13 +89,16 @@ public final class HeliRotorClientHooks {
             double speed = blow * (0.55 + rand.nextDouble() * 0.85);
             double vx = Math.cos(angle) * speed;
             double vz = Math.sin(angle) * speed;
-            double vy = 0.02 + rand.nextDouble() * 0.06 * strength;
+            double vy = 0.02 + rand.nextDouble() * 0.07 * strength;
 
-            cl.addParticle(ModParticles.ROTOR_DUST.get(),
-                    px, groundY + 0.12, pz, vx, vy, vz);
-            if ((i % 3) == 0) {
+            cl.addParticle(ModParticles.ROTOR_DUST.get(), px, cy, pz, vx, vy, vz);
+            if ((i & 1) == 0) {
+                cl.addParticle(ModParticles.ROTOR_DUST.get(),
+                        px, cy + 0.05, pz, vx * 0.85, vy * 1.1, vz * 0.85);
+            }
+            if (strength > 0.25 && (i % 3) == 0) {
                 cl.addParticle(ModParticles.ROTOR_SAND.get(),
-                        px, groundY + 0.1, pz, vx * 1.2, vy * 0.5, vz * 1.2);
+                        px, cy, pz, vx * 1.25, vy * 0.45, vz * 1.25);
             }
         }
     }

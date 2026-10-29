@@ -1,0 +1,50 @@
+package com.yourname.radaraddon.network;
+
+import com.yourname.radaraddon.block.SensorDisplayWrench;
+import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
+import com.yourname.radaraddon.vehicle.wheel.TrackDamageFx;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.NetworkEvent;
+
+/**
+ * TR-4 修履带（C2S，{@link TrackNetwork} 编号 2）：玩家拿扳手对着履带格按住右键时每 4 tick 发一次（方块坐标；船上是船坞坐标）。
+ * 服务端判人在车外、手里是扳手、够得着，再交给 {@link TrackBlockEntity#repairTick} 累计；有提示就发到动作栏。
+ */
+public final class TrackRepairPacket {
+	public final BlockPos pos;
+
+	public TrackRepairPacket(BlockPos pos) {
+		this.pos = pos.immutable();
+	}
+
+	public static void encode(TrackRepairPacket p, FriendlyByteBuf buf) {
+		buf.writeBlockPos(p.pos);
+	}
+
+	public static TrackRepairPacket decode(FriendlyByteBuf buf) {
+		return new TrackRepairPacket(buf.readBlockPos());
+	}
+
+	public static void handle(TrackRepairPacket pkt, Supplier<NetworkEvent.Context> ctx) {
+		ctx.get().enqueueWork(() -> {
+			ServerPlayer p = ctx.get().getSender();
+			if (p == null || !p.isAlive() || p.isSpectator()) return;
+			if (!p.level().isLoaded(pkt.pos) || !(p.level().getBlockEntity(pkt.pos) instanceof TrackBlockEntity t)) return;
+			if (p.isPassenger()) {
+				p.displayClientMessage(Component.translatable("radaraddon.track.repair.seated"), true);
+				return;
+			}
+			if (!SensorDisplayWrench.held(p)) return;
+			Vec3 at = TrackDamageFx.world(p.level(), pkt.pos, Vec3.atCenterOf(pkt.pos));
+			if (at.distanceTo(p.getEyePosition()) > TrackBlockEntity.REPAIR_REACH + 0.5) return;
+			String msg = t.repairTick(p);
+			if (msg != null) p.displayClientMessage(Component.translatable(msg), true);
+		});
+		ctx.get().setPacketHandled(true);
+	}
+}

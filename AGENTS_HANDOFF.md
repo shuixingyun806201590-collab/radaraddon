@@ -10,7 +10,8 @@
 - ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
 - ACM 机动牌 / 本会话：三九1+3 + [夹击](docs/ai/tasks/2026-10-18-acm-pair-pincer.md)+[夹心](docs/ai/tasks/2026-10-18-acm-pair-sandwich.md)。角色协调已实现；飞控/武器/实战待验。
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
-- 策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：[PL-001](docs/ai/plans/PL-001-review-20261015.md) **已拍板**（2026-10-15）：版本 Early Warning 1.0.0「Devastating Strike」，A 线方案二，B 线 B1+B2，内部 id 不改。等 Opus 按第 6 段写卡。[PL-002 武器站](docs/ai/plans/PL-002-rcws-20261015.md) 已拍板（方案一，R0 座椅交互 bug 可先开卡）。 [PL-003 战术网](docs/ai/plans/PL-003-tacnet-20261015.md) **已拍板**：N0 IFF 持久化 1.0 内热修，1.1 主题「联合火力」，电台改名随正式化。 [PL-004 AI 任务扩展](docs/ai/plans/PL-004-ai-strike-20261015.md) **已拆卡** W1–W5（Fable 写，待 Opus 审卡）；W6–W10 等 1.1。 [PL-005 雷达内核](docs/ai/plans/PL-005-radar-core-20261015.md) **已拍板**（K1–K3 现在开，K4–K7 进 1.2）。分支 `docs-agent-workflow`，未合 main。**裁决（10-15）**：R3 执行者 Grok 代 Opus 用户接受，已记卡头/积分表；K1 首录 L 波段网格延到 5500、批准重录 S1，射线长度口径维持 r0（见 K1 卡第 8 段）。**R3 复核通过可合**（`25295df`，`RcwsNetwork` 冲突解法见 R3 卡第 8 段）。**K2 验收 2b 裁决**：选①改山厚度（≥ 该 B 的最大步长），设计与成本上界不动，见 K2 卡第 8 段。**审卡（10-15）**：EW-06 复核通过可合（`4ec0b78`，表②已按用户决定改）；EW-09/EW-12/EW-07/EW-14/EW-08/EW-10/EW-11 可开工（EW-08 准入仍要 EW-03 通过；W3 待按 EW-11 改写），R6 已合，K2 2b 同意 Opus 修订，见[记录](docs/ai/reviews/2026-10-15-cards-ew08-ew10-ew11-fable.md)与[记录](docs/ai/reviews/2026-10-15-cards-ew09-ew07-ew14-r6-ew12-fable.md)。EW-03/EW-04 通过可开工；EW-05 修后开工（第 2 段 GPS 事实写反：对天按 M 会装定到 5000 格天上，C2 第 1 步预计不通过），见[记录](docs/ai/reviews/2026-10-15-cards-ew03-04-05-fable.md)。
+- 策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：PL-001/002/003/005 已拍板、PL-004 已拆卡（详见各卡第 7 段与 `docs/ai/reviews/2026-10-15-*-fable.md`）；10-15 裁决：R3 Grok 代 Opus 用户接受，K1 L 波段 5500/重录 S1，K2 2b 选①改山厚度，EW-03/04/06/07/08/09/10/11/12/14 可开工或可合、EW-05 修后开工。
+- 策划 PL-008 / Claude Fable 10-29：[DIY 雷达操作台](docs/ai/plans/PL-008-diy-radar-console-20261029.md) 已拍板（方案一+必须接线）；D0 架构已定 [TK-007](工作经验/tech/TK-007-radar-console.md)，第 6 段拆成 D1/D2a/D3a 并行→D2b/D4/D5→D3b→D6，分支 `plan/pl008-d0`；下一步 Opus 写任务卡、Fable 审。
 - Opus 10-22：[CS-01](docs/ai/tasks/2026-10-22-campaign-shell-verify.md)静态壳、[KH-01](docs/ai/tasks/2026-10-22-campaign-kill-notice.md)击杀提示(通道8)、[WC-01](docs/ai/tasks/2026-10-22-weapon-cam.md)武器视角，待测。
 - 红外/光电 / Opus：[IR-R1](docs/ai/tasks/2026-10-19-ir-seeker-reset.md)+[R2](docs/ai/tasks/2026-10-19-ir-seeker-r2.md)+[EO-R1](docs/ai/tasks/2026-10-19-eo-reset.md) 待审；旧码 `archive/pre-ir-eo-reset-20261019`。
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
@@ -20,9 +21,8 @@
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
-- 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
+- GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md)，GV-1/2/3 分支进行中。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
-
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
@@ -34,9 +34,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-28 Claude：[TR-2](docs/ai/tasks/2026-10-28-tracks-tr2.md)整圈履带+扳手调端轮(马克菱形)+越障/急刹/履带印,待验
-- 10-28 Claude：[CT-1](docs/ai/tasks/2026-10-28-car-tires.md)汽车轮胎(Create传动杆直驱),待验
-- 10-28 Claude：[JH-1](docs/ai/tasks/2026-10-28-jh1-ga-aim.md)jh17按真弹道瞄+[CZ-3](docs/ai/tasks/2026-10-28-cz3-ai-chunk-census.md)区块票普查,待验
+- 10-29 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)贴地防穿模/上段松紧/断带边开边铺,协议track=3,已合,待验
+- 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
+- 10-29 Claude：[TR-4](docs/ai/tasks/2026-10-29-tracks-tr4.md)自动档/宽度采样/穿甲断履带+扳手修,待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

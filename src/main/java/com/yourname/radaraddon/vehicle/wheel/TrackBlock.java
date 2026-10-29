@@ -23,6 +23,8 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 /**
  * TR-1 履带（新 ID：{@code track_light} / {@code track_heavy}）。顶层类。
@@ -146,6 +148,11 @@ public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 	@Override
 	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
 			BlockHitResult hit) {
+		// TR-3 空手（不潜行）右键 = 履带悬挂界面（液气通道 / 端轮 / 外形 / 侧裙）；空手潜行仍是循环加速度档
+		if (player.getItemInHand(hand).isEmpty() && !player.isShiftKeyDown()) {
+			if (level.isClientSide) DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.yourname.radaraddon.client.TrackClientHooks.openConfig(pos));
+			return InteractionResult.sidedSuccess(level.isClientSide);
+		}
 		return WheelBlockUse.cycleAccel(level, pos, player, hand, hit);
 	}
 

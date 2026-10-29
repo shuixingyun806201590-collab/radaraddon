@@ -23,7 +23,7 @@ import java.util.List;
  * "非常僵硬"), so the hull is held static and posed every tick from {@link HeliBody} (VS2ShipOps.teleportKinematic, KinematicShipVelocity:
  * what AcePilot does through a figure), TAOV muted as {@link TaovPilotOwner#PROGRAM} with its flight ticket kept (AiFarKeep). Senses
  * targets (GaSense / HeliSense, every SCAN_EVERY ticks), {@link HeliPlanner#plan}, steps the body, poses the hull, fires the virtual
- * weapons: the fixed gun down the nose (AiNoseGun, continuous), AGMs (GaWeapons.agm, salvo of two SALVO_GAP ticks apart, AGM_ROUNDS),
+ * weapons: the fixed gun down the nose (AiNoseGun, continuous), AGMs (HeliWeapons.agm, salvo of two SALVO_GAP ticks apart, AGM_ROUNDS),
  * short-range AAMs (TacWeapons.missile, AAM_ROUNDS refilled AAM_REFILL s after the last), pod rockets (GaWeapons.rocket), flares.
  * Back to physics (static off, the body's velocity handed over) when released: off the list, gone, rotors or ai_flight shot off
  * ({@link #dead}), server stop. Top-level class.
@@ -86,7 +86,7 @@ public final class HeliPilot {
 		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		Vec3 own = vec(body.pos);
 		if (ticks % SCAN_EVERY == 1) {
-			seen = GaSense.scan(l, ship, shipId, own);
+			seen = com.yourname.radaraddon.campaign.CampaignAiPilots.flies(shipId) ? HeliSense.campaign(l, shipId, own) : GaSense.scan(l, ship, shipId, own);
 			air = kind == HeliPlanner.KIND_AA ? HeliSense.air(l, ship, shipId, own) : null;
 		} else if (air != null) air = GaSense.now(l, air, own);
 		pick(l, own);
@@ -103,6 +103,7 @@ public final class HeliPilot {
 		HeliPicture p = picture(l, ship, t);
 		HeliMode was = memory.mode;
 		HeliCommand c = HeliPlanner.plan(p, memory);
+        aimGun(ship, c);
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		body.step(c.vel, c.yaw, c.pitch);
 		double floor = TacSense.ground(l, body.pos.x, body.pos.z) + FLOOR_CLEAR;
@@ -180,6 +181,15 @@ public final class HeliPilot {
 	/** Holds the target while it is still seen; rseji-rk takes the nearest player first ("玩家仇恨优先"), the others VS hulls only. */
 	private void pick(ServerLevel l, Vec3 own) {
 		GaTarget want = null;
+        if (com.yourname.radaraddon.campaign.CampaignAiPilots.flies(shipId)) {
+            for (GaTarget g : seen) {
+                if (want == null) want = g;
+                if (target != null && g.same(target)) { want = g; break; }
+            }
+            target = HeliSense.now(l, shipId, want, own);
+            span = HeliSense.span(l, target);
+            return;
+        }
 		boolean players = kind == HeliPlanner.KIND_RK;
 		for (GaTarget g : seen) if (players && g.shipId <= 0 && (want == null || g.dist < want.dist)) want = g;
 		if (want == null) {
@@ -199,9 +209,22 @@ public final class HeliPilot {
 		target = GaSense.now(l, want, own);
 	}
 
+    /** The planner chooses a run; the real muzzle/ballistics choose the nose attitude and the firing cone. */
+    private void aimGun(Object ship, HeliCommand c) {
+        GaTarget g=c.mode==HeliMode.AIR?air:target;
+        if(c.gunAim==null||g==null)return;
+        Vec3 nose=vec(body.nose());
+        Vec3 d=GaWeapons.gunLay(ship,nose,g.pos,g.vel,Math.PI);
+        double range=g.pos.distanceTo(vec(body.pos));
+        double max=c.mode==HeliMode.AIR?HeliPlanner.GUN_AIR:c.mode==HeliMode.RUN?HeliPlanner.GUN_RUN:HeliPlanner.GUN_HOVER;
+        c.fireGun=d!=null&&range>=HeliPlanner.GUN_MIN&&range<=max&&nose.dot(d)>=Math.cos(HeliPlanner.GUN_CONE);
+        // The rocket variant must keep its rocket run's attitude; its cannon still obeys the real cone.
+        if(d!=null&&kind!=HeliPlanner.KIND_RK){c.yaw=Math.atan2(d.x,d.z);c.pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));}
+    }
+
 	private void fire(ServerLevel l, Object ship, HeliCommand c, long now) {
 		Vec3 own = vec(body.pos), nose = vec(body.nose());
-		if (c.fireAgm && agm > 0 && target != null && target.shipId > 0) {
+		if (c.fireAgm && agm > 0 && target != null) {
 			GaTarget second = target;
 			for (GaTarget g : seen) {
 				if (g.shipId > 0 && !g.same(target) && g.dist <= SECOND_MAX) {
@@ -216,7 +239,7 @@ public final class HeliPilot {
 		}
 		if (salvoAt >= 0 && now >= salvoAt) {
 			salvoAt = -1;
-			if (agm > 0) fireAgm(l, ship, GaSense.now(l, salvoSecond, own));
+			if (agm > 0) fireAgm(l, ship, HeliSense.now(l, shipId, salvoSecond, own));
 		}
 		if (c.fireAam && aam > 0 && air != null && TacWeapons.missile(l, ship, shipId, air.shipId, own, nose, air.pos, true)) {
 			aam--;
@@ -230,7 +253,10 @@ public final class HeliPilot {
 				rockets++;
 			}
 		}
-		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, vec(c.gunAim));
+		GaTarget gunTarget = c.mode == HeliMode.AIR ? air : target;
+        Vec3 lay = c.fireGun && gunTarget != null ? GaWeapons.gunLay(ship, nose, gunTarget.pos, gunTarget.vel, HeliPlanner.GUN_CONE) : null;
+        gun.lay(lay);
+        if (c.fireGun && c.gunAim != null && lay != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, vec(c.gunAim));
 		else gun.rest();
 		if (c.flare) {
 			TacWeapons.flares(l, ship, shipId, own, nose);
@@ -239,7 +265,7 @@ public final class HeliPilot {
 	}
 
 	private boolean fireAgm(ServerLevel l, Object ship, GaTarget t) {
-		if (t == null || !GaWeapons.agm(l, ship, shipId, t)) return false;
+		if (t == null || !HeliWeapons.agm(l, ship, shipId, t)) return false;
 		agm--;
 		shotsAgm++;
 		note(l, "发射 AGM → " + t.label() + "，" + Math.round(t.dist) + " m，剩 " + agm);

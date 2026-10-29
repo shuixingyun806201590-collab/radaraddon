@@ -47,7 +47,10 @@ public final class OpticalSeekerAdapter {
                         if (other != null) { o = other; s.anchor = other.target(); }
                     }
                     if (usable(e, o)) {
-                        s.point = o.position(); s.velocity = o.velocity() == null ? Vec3.ZERO : o.velocity();
+                        Vec3 velocity = o.velocity() == null ? Vec3.ZERO : o.velocity();
+                        if(com.yourname.radaraddon.ai.tac.HeliAgmGuidance.owns(e)&&ref.kind()==OpticalTargetKind.ENTITY)
+                            velocity=com.yourname.radaraddon.ai.tac.HeliAgmGuidance.observedVelocity(s.point,s.observedTick,o.position(),now,s.velocity);
+                        s.point = o.position(); s.velocity = velocity;
                         s.observedTick = now; s.lost = false; s.captured = true;
                     }
                 }
@@ -131,6 +134,8 @@ public final class OpticalSeekerAdapter {
         if(e instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity
                 || com.yourname.radaraddon.fleet.FleetRound.of(e)==com.yourname.radaraddon.fleet.FleetRound.KH38MT)
             return com.yourname.radaraddon.fleet.FleetRadarGuidance.direction(e,target,s.velocity);
+        if(com.yourname.radaraddon.ai.tac.HeliAgmGuidance.owns(e))
+            return com.yourname.radaraddon.ai.tac.HeliAgmGuidance.direction(e,target,s.velocity);
         Vec3 shaped = skim ? AgmSeaSkim.cruiseAim(level, e, e.position(), target) : target;
         Vec3 direction = ProportionalNav.compute(e.position(), e.getDeltaMovement(), shaped,
                 s.velocity, null, false, null).desiredDir();

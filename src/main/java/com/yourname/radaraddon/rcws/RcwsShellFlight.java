@@ -115,7 +115,11 @@ public final class RcwsShellFlight {
         BlockPos pos = hit.blockPos() != null ? hit.blockPos() : BlockPos.containing(at);
         if (level.isLoaded(pos)) {
             BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && state.getDestroySpeed(level, pos) >= 0.0F) {
+            if (com.yourname.radaraddon.vehicle.wheel.TrackArmor.isTrack(state)) {
+                // TR-4 履带格：武器站机炮弹按机炮穿甲扣履带耐久，不进 CBC 破块
+                com.yourname.radaraddon.vehicle.wheel.TrackArmor.hit(level, pos, at,
+                        com.yourname.radaraddon.vehicle.wheel.TrackDamage.AUTO_AP, false);
+            } else if (!state.isAir() && state.getDestroySpeed(level, pos) >= 0.0F) {
                 chip(level, pos, state);
             }
         }

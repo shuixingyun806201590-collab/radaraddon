@@ -311,6 +311,8 @@ public final class BlueprintBlockNbt {
                                           double[] oldCenter, Rotation rot) {
         if (tag == null || !tag.getString("id").startsWith(com.yourname.radaraddon.RadarAddonMod.MOD_ID + ":")) return;
         boolean console = tag.getBoolean("ant_bound") || tag.contains("ecs_antenna", Tag.TAG_LONG);
+        // AESA 上登记的机载控制台都在别的船/地面（本机不登记也能用）：复制出来的阵面不继承。
+        tag.remove("AbUsers");
         boolean dish = tag.contains("SoftUsers", Tag.TAG_LIST) || tag.getBoolean("HasExcl");
         if (!console && !dish) return;
         long[] shift = null;

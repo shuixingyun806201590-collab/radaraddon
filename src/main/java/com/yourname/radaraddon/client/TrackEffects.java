@@ -3,6 +3,8 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
@@ -11,16 +13,17 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.Map;
 import java.util.WeakHashMap;
+import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
@@ -38,12 +41,12 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 /**
  * TR-2 履带的地面细节（只在客户端）：
  * <ul>
- *   <li>履带印：每条履带的排尾格接地行驶时，每走 0.5 m 在地面方块顶上铺一节条带（贴图按履带板压痕，急刹抱死时换成拖痕），
+ *   <li>履带印：每条履带的排尾格接地行驶时，每走 0.5 m 在地面方块顶上铺一节条带（贴图按履带板压痕，急刹抱死时换成拖痕；
+ *       TR-3 两角各贴自己脚下的地面、1 层雪 / 地毯这类薄层按看得见的顶面，上下台阶处断开重起），
  *       颜色 = 地面方块的地图色压暗；松软地面（土 / 草 / 沙 / 砂砾 / 泥 / 雪）深，石头 / 木头淡，冰几乎没有，水里不留。
  *       环形缓冲最多 {@link #CAP} 节，60 s 淡出；用本类自己的缓冲在 AFTER_ENTITIES 画（世界坐标、按相机平移）。</li>
  *   <li>扬尘：每格接地时按地速与打滑（地速 − 履带线速度）出地面方块碎屑 + 地图色的尘雾；雪地加雪花、浅水溅水花、
@@ -58,6 +61,8 @@ public final class TrackEffects {
 	static final int CAP = 4096, BUDGET = 80;
 	private static final double SEG = 0.5, NEAR = 72.0, DRAW = 96.0, LINK_LEN = 0.25;
 	private static final long FADE_TICKS = 1200;
+	/** TR-3 一节履带印两头 / 两角允许的高差（格），超过就断开重起（台阶边）。 */
+	private static final double MARK_STEP = 0.3;
 	private static final TrackMark[] MARKS = new TrackMark[CAP];
 	private static int head, size, spent;
 	private static final Map<TrackBlockEntity, TrackFxState> STATES = new WeakHashMap<>();
@@ -104,25 +109,50 @@ public final class TrackEffects {
 		double ground = vx * h.x + vz * h.z, speed = Math.sqrt(vx * vx + vz * vz);
 		double slip = Math.abs(ground - be.beltSpeed());
 		boolean skid = speed > 1.0 && Math.abs(be.beltSpeed()) < 0.2;
-		BlockPos gp = BlockPos.containing(c.x, c.y - 0.05, c.z);
-		BlockState gs = level.getBlockState(gp);
-		VoxelShape shape = gs.getCollisionShape(level, gp);
-		if (gs.isAir() || shape.isEmpty()) {
-			gp = gp.below();
-			gs = level.getBlockState(gp);
-			shape = gs.getCollisionShape(level, gp);
-			if (gs.isAir() || shape.isEmpty()) {
-				st.hasMark = false;
-				return;
-			}
+		BlockPos gp = surface(level, c.x, c.y, c.z);
+		if (gp == null) {
+			st.hasMark = false;
+			return;
 		}
-		double top = gp.getY() + shape.max(Direction.Axis.Y);
+		BlockState gs = level.getBlockState(gp);
+		double top = surfaceTop(level, gp);
 		boolean wet = level.getFluidState(BlockPos.containing(c.x, top + 0.1, c.z)).is(FluidTags.WATER);
 		int mat = wet ? HARD : material(gs);
 		int col = gs.getMapColor(level, gp).col;
 		if (be.isLeader() && !wet) mark(level, be, st, c, h, top, mat, col, skid, gp);
 		else if (wet) st.hasMark = false;
-		dust(level, be, c, h, top, speed, slip, skid, wet, mat, col, gs);
+		dust(level, be, c, h, top, speed, slip, skid, wet, mat, col);
+	}
+
+	/**
+	 * TR-3 接地点下面的"地面"方块：先看接地点所在那格，再看下面一格。有碰撞形状的算；没有碰撞但看得见的薄层（1 层雪、
+	 * 地毯一类，外形不高于半格）也算——原来只看碰撞形状，1 层雪碰撞为空，就落到下面那格、印画在雪底下看不见。没有 → null。
+	 */
+	private static BlockPos surface(Level level, double x, double y, double z) {
+		BlockPos p = BlockPos.containing(x, y - 0.05, z);
+		for (int i = 0; i < 2; i++, p = p.below()) {
+			BlockState s = level.getBlockState(p);
+			if (s.isAir()) continue;
+			if (!s.getCollisionShape(level, p).isEmpty()) return p;
+			VoxelShape vis = s.getShape(level, p);
+			if (!vis.isEmpty() && vis.max(Direction.Axis.Y) <= 0.5) return p;
+		}
+		return null;
+	}
+
+	/** 地面方块的顶（世界 y）：碰撞形状与看得见的薄层外形取高的（雪层的印压在雪面上）。 */
+	private static double surfaceTop(Level level, BlockPos p) {
+		BlockState s = level.getBlockState(p);
+		VoxelShape col = s.getCollisionShape(level, p), vis = s.getShape(level, p);
+		double top = col.isEmpty() ? 0.0 : col.max(Direction.Axis.Y);
+		if (!vis.isEmpty() && vis.max(Direction.Axis.Y) <= 0.5) top = Math.max(top, vis.max(Direction.Axis.Y));
+		return p.getY() + top;
+	}
+
+	/** 世界点 (x, z) 在 y 附近的地面顶；没有地面 → NaN。 */
+	private static double groundAt(Level level, double x, double y, double z) {
+		BlockPos p = surface(level, x, y, z);
+		return p == null ? Double.NaN : surfaceTop(level, p);
 	}
 
 	private static int material(BlockState s) {
@@ -139,7 +169,13 @@ public final class TrackEffects {
 	private static void mark(Level level, TrackBlockEntity be, TrackFxState st, Vec3 c, Vec3 h, double top, int mat, int col,
 			boolean skid, BlockPos gp) {
 		double half = TrackPose.beltWidth(be.kind()) / 2.0;
-		double sx = -h.z * half, sz = h.x * half, y = top + 0.02;
+		double sx = -h.z * half, sz = h.x * half;
+		// TR-3 两角各按自己脚下的地面顶放（压在雪面 / 半砖上，不按中心一格的高度）；角下没地面或两角高差 > 0.3 格（压在台阶边上）就断开
+		double yl = groundAt(level, c.x - sx, top + 0.3, c.z - sz) + 0.02, yr = groundAt(level, c.x + sx, top + 0.3, c.z + sz) + 0.02;
+		if (!Double.isFinite(yl) || !Double.isFinite(yr) || Math.abs(yl - yr) > MARK_STEP) {
+			st.hasMark = false;
+			return;
+		}
 		if (!st.hasMark) {
 			st.hasMark = true;
 			st.markX = c.x;
@@ -148,14 +184,17 @@ public final class TrackEffects {
 			st.lz = c.z - sz;
 			st.rx = c.x + sx;
 			st.rz = c.z + sz;
-			st.ly = st.ry = y;
+			st.ly = yl;
+			st.ry = yr;
 			st.markV = 0;
 			return;
 		}
 		double dx = c.x - st.markX, dz = c.z - st.markZ, d = Math.sqrt(dx * dx + dz * dz);
 		if (d < SEG) return;
-		if (d > 4 * SEG) {
+		// 走太远（掉帧 / 传送）或这一节两头高差 > 0.3 格（上下台阶：斜着画会穿进方块或悬空）→ 从这里重新起一条
+		if (d > 4 * SEG || Math.abs(yl - st.ly) > MARK_STEP || Math.abs(yr - st.ry) > MARK_STEP) {
 			st.hasMark = false;
+			mark(level, be, st, c, h, top, mat, col, skid, gp);
 			return;
 		}
 		float alpha = mat == SOFT ? 0.85f : mat == SNOW ? 0.9f : mat == ICE ? 0.12f : 0.3f;
@@ -172,10 +211,10 @@ public final class TrackEffects {
 		m.by = st.ry;
 		m.bz = st.rz;
 		m.cx = c.x - sx;
-		m.cy = y;
+		m.cy = yl;
 		m.cz = c.z - sz;
 		m.dx = c.x + sx;
-		m.dy = y;
+		m.dy = yr;
 		m.dz = c.z + sz;
 		m.v0 = st.markV;
 		m.v1 = st.markV + (float) (d / LINK_LEN);
@@ -190,17 +229,20 @@ public final class TrackEffects {
 		st.markX = c.x;
 		st.markZ = c.z;
 		st.lx = m.cx;
-		st.ly = y;
+		st.ly = yl;
 		st.lz = m.cz;
 		st.rx = m.dx;
-		st.ry = y;
+		st.ry = yr;
 		st.rz = m.dz;
 		st.markV = m.v1 % 64f;
 	}
 
-	/** 扬尘：期望个数 ∝ 地速 + 2 × 打滑，按材质 / 格的位置加权；全局每 tick 限额。 */
+	/**
+	 * 扬尘：期望个数 ∝ 地速 + 2 × 打滑，按材质 / 格的位置加权；全局每 tick 限额。TR-4 只用本模组 / 面包军火库的粒子（用户 10-29：不用原版
+	 * 粒子和贴图）：{@code ROTOR_SAND} 土块 / 砂粒、{@code ROTOR_DUST} 尘云，都按地面颜色染；硬地打滑冒面包 {@code SSMOKE_6SMALL} 灰烟。
+	 */
 	private static void dust(Level level, TrackBlockEntity be, Vec3 c, Vec3 h, double top, double speed, double slip, boolean skid,
-			boolean wet, int mat, int col, BlockState gs) {
+			boolean wet, int mat, int col) {
 		if (speed < 0.5 && slip < 1.0) return;
 		BlockState s = be.getBlockState();
 		boolean front = s.getValue(TrackBlock.FRONT), back = s.getValue(TrackBlock.BACK);
@@ -209,28 +251,49 @@ public final class TrackEffects {
 		double lambda = (0.3 * speed + 0.8 * slip) * matK * where * (skid ? 2.0 : 1.0);
 		RandomSource rnd = level.random;
 		int n = (int) lambda + (rnd.nextDouble() < lambda - Math.floor(lambda) ? 1 : 0);
+		if (n == 0) return;
+		ParticleEngine pe = Minecraft.getInstance().particleEngine;
 		double half = TrackPose.beltWidth(be.kind()) / 2.0;
 		float r = ((col >> 16) & 255) / 255f, g = ((col >> 8) & 255) / 255f, b = (col & 255) / 255f;
-		DustParticleOptions cloud = new DustParticleOptions(new Vector3f(Math.min(1, r * 1.05f), Math.min(1, g * 1.05f), Math.min(1, b * 1.05f)),
-				2.5f + (float) Math.min(1.5, speed * 0.08));
+		float grow = 1.0f + (float) Math.min(0.6, speed * 0.04);
 		for (int i = 0; i < n && spent < BUDGET; i++, spent++) {
 			double lat = (rnd.nextDouble() * 2 - 1) * half;
 			double x = c.x - h.z * lat, z = c.z + h.x * lat, y = top + 0.08;
 			double kick = -0.06 * Math.min(speed, 12.0);
 			double vx = h.x * kick + (rnd.nextDouble() - 0.5) * 0.08, vz = h.z * kick + (rnd.nextDouble() - 0.5) * 0.08;
 			if (wet) {
-				level.addParticle(ParticleTypes.SPLASH, x, top + 0.15, z, vx, 0.2 + rnd.nextDouble() * 0.2, vz);
+				spawn(pe, ModParticles.ROTOR_DUST.get(), x, top + 0.15, z, vx, 0.12 + rnd.nextDouble() * 0.1, vz, 0.82f, 0.88f, 0.95f, 0.22f);
 				continue;
 			}
 			if (mat == HARD) {
-				if (skid) level.addParticle(ParticleTypes.SMOKE, x, y, z, vx * 0.3, 0.03, vz * 0.3);
-				else level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, gs), x, y, z, vx, 0.08, vz);
+				if (skid) {
+					Particle p = spawn(pe, MianbaosModernwarfareModParticleTypes.SSMOKE_6SMALL.get(), x, y, z, 0, 0, 0, 0.62f, 0.62f, 0.6f, 0.45f);
+					if (p != null) p.setParticleSpeed(vx * 0.3, 0.02, vz * 0.3);
+				} else {
+					spawn(pe, ModParticles.ROTOR_SAND.get(), x, y, z, vx, 0.06, vz, r * 0.8f, g * 0.8f, b * 0.8f, 0.14f);
+				}
 				continue;
 			}
-			level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, gs), x, y, z, vx * 1.5, 0.12 + rnd.nextDouble() * 0.1, vz * 1.5);
-			if (mat == SNOW && rnd.nextBoolean()) level.addParticle(ParticleTypes.SNOWFLAKE, x, y + 0.2, z, vx * 0.5, 0.05, vz * 0.5);
-			if (rnd.nextDouble() < 0.6) level.addParticle(cloud, x, y + 0.15, z, vx * 0.6, 0.04 + rnd.nextDouble() * 0.04, vz * 0.6);
+			// 软地：土块往后上甩，再带一团地面颜色的尘云（雪地多一团白的）
+			spawn(pe, ModParticles.ROTOR_SAND.get(), x, y, z, vx * 1.5, 0.12 + rnd.nextDouble() * 0.1, vz * 1.5,
+					r * 0.75f, g * 0.75f, b * 0.75f, 0.18f);
+			if (mat == SNOW && rnd.nextBoolean())
+				spawn(pe, ModParticles.ROTOR_DUST.get(), x, y + 0.2, z, vx * 0.5, 0.05, vz * 0.5, 0.95f, 0.96f, 1.0f, 0.2f * grow);
+			if (rnd.nextDouble() < 0.6)
+				spawn(pe, ModParticles.ROTOR_DUST.get(), x, y + 0.15, z, vx * 0.6, 0.04 + rnd.nextDouble() * 0.04, vz * 0.6,
+						Math.min(1, r * 1.05f), Math.min(1, g * 1.05f), Math.min(1, b * 1.05f), 0.3f * grow);
 		}
+	}
+
+	/** 生成一颗粒子并染色、缩放（{@code ROTOR_DUST} 原尺寸是直升机下洗用的，履带上缩小）；粒子被关掉 / 满了 → null。 */
+	@Nullable
+	private static Particle spawn(ParticleEngine pe, ParticleOptions type, double x, double y, double z, double vx, double vy, double vz,
+			float r, float g, float b, float scale) {
+		Particle p = pe.createParticle(type, x, y, z, vx, vy, vz);
+		if (p == null) return null;
+		p.setColor(Math.min(1f, r), Math.min(1f, g), Math.min(1f, b));
+		p.scale(scale);
+		return p;
 	}
 
 	@SubscribeEvent

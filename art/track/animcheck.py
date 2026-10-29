@@ -22,6 +22,9 @@ from zfight_lib import find, FACE_NAME  # noqa: E402
 
 TOL = 0.05
 TOUCH = 0.05
+# TR-5 下段绕方块棱时履带反弯（凹折：后一块 rotX 比前一块大）：整块刚体板的胶垫（外表面那块 link）在棱那一侧碰一点（真履带板
+# 胶垫会压缩，碰的那一面贴着棱、被方块挡住）。只放宽相邻两块胶垫对胶垫到 BACKBEND_TOL；导向齿 / 连接器 / 轮子 / 凸弯照 TOL
+BACKBEND_TOL, BACKBEND_TURN = 0.35, 1e-6
 
 
 def sat_depth(a, b):
@@ -46,7 +49,7 @@ def sat_depth(a, b):
 
 def comp_patterns(kind, n, seed):
     k = G.KINDS[kind]
-    top, sc = 0.75 * k["travel"], G.static_comp(kind)
+    top, sc = k["travel"], G.static_comp(kind)   # TR-3：画面减震到整个物理行程（susp_px 在挡泥板处截住）
     rnd = random.Random(seed)
     return [("static", [sc] * n), ("bump", [top] * n), ("droop", [0.0] * n),
             ("zigzag", [top if i % 2 else 0.0 for i in range(n)]),
@@ -65,7 +68,7 @@ def offsets(kind):
     return seen
 
 
-def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone):
+def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0):
     """[(obb, cube, 标签)]：各格静态 + 轮子 + 整排履带板（模型坐标，相对排尾格）。"""
     n = len(comps)
     mz = 1.0 if right else -1.0
@@ -75,21 +78,23 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone):
         front, back = i > 0, i < n - 1
         ctype = G.cell_type(front, back)
         off = offs_f if ctype == G.FRONT_END else offs_r if ctype == G.REAR_END else (0, 0)
-        p = G.pose(kind, comps[i], d, right, front, back, off)
+        p = G.pose(kind, comps[i], d, right, front, back, off, skirt, hydro)
         shift = (0.0, 0.0, mz * -16.0 * (n - 1 - i))
         tag = f"c{i}"
         statics = G.static_boxes(kind, G.variant_of(ctype, skirt), not right)
         frames = G.bone_frames(mdl, p)
         for o, c in zip(G.obbs(statics, frames, shift), statics):
             items.append((o, c, tag))
-        for bone in ("road", "idler", "sprocket"):
+        for bone in ("road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom"):
             if not p[bone][3]:
                 continue
             cubes = by_bone[bone]
             for o, c in zip(G.obbs(cubes, frames, shift), cubes):
                 items.append((o, c, tag + bone))
-    us = [G.susp_px(kind, c) for c in comps]
-    links = G.loop_links(kind, us, offs_f, offs_r, d)
+    us = [G.lift_px(kind, c, hydro) for c in comps]
+    # TR-3 端轮随本格上下（装着挡泥板时顶到挡泥板为止），与渲染器 / 轮子骨骼同一个 end_lift
+    lifts = (G.end_lift(kind, offs_f[0], us[0], skirt), G.end_lift(kind, offs_r[0], us[-1], skirt)) if n > 1 else None
+    links = G.loop_links(kind, us, offs_f, offs_r, d, lifts=lifts)
     cubes = by_bone["link"]
     for k, lk in enumerate(links):
         frames = G.bone_frames(mdl, {"link": G.link_pose(kind, lk, right)})
@@ -98,7 +103,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone):
     return items, links, skirt
 
 
-def scan(items, nlinks, worst, name):
+def scan(items, nlinks, worst, name, rots=None):
     """两两分离轴测试（按 z 排序扫窗口剪枝）；同一标签（同一格同一件 / 同一块履带板）不查，履带板之间只查环上相邻两块。"""
     order = sorted(range(len(items)), key=lambda i: items[i][0][1][2])
     rad = [math.sqrt(sum(h * h for h in o[3])) for o, _, _ in items]
@@ -124,7 +129,15 @@ def scan(items, nlinks, worst, name):
                 continue
             dep = sat_depth(oi, oj)
             key = frozenset((ci["part"], cj["part"]))
-            if dep > TOL and key not in G.ALLOWED:
+            tol = TOL
+            if rots is not None and ti[0] == "L" and tj[0] == "L" and key == frozenset(("link",)):
+                ka, kb = int(ti[1:]), int(tj[1:])
+                if (kb - ka) % nlinks != 1:
+                    ka, kb = kb, ka
+                back = math.remainder(rots[kb] - rots[ka], 2 * math.pi)   # 反弯（凹折）：后一块的 rotX 比前一块大
+                if back >= BACKBEND_TURN:
+                    tol = BACKBEND_TOL
+            if dep > tol and key not in G.ALLOWED:
                 w = " × ".join(sorted((ci["part"], cj["part"])))
                 if dep > worst.get(w, (0, ""))[0]:
                     worst[w] = (dep, name)
@@ -142,7 +155,11 @@ def loop_checks(kind, n, of, orr, comps, name, problems):
     gaps = [math.dist(pts[i][:2], pts[(i + 1) % 600][:2]) for i in range(600)]
     if max(gaps) > total / 600.0 + 1e-6:
         problems.append(f"{kind} [{name}]: 环带沿弧长跳变 {max(gaps):.4f}")
-    for z, y, r, role in circles:
+    # TR-5 画出来的压着履带的圆（诱导轮 / 负重轮 / 主动轮）都在环内；接地圆没有轮子，下段可以从它里面斜着垂过去
+    for ci in G.loop_presses(circles):
+        z, y, r, role = circles[ci][:4]
+        if role == "contact":
+            continue   # 端格压地接地圆没画轮子：过棱反弯时履带从它里面斜着搭过去（geometry._round_pegs）
         dmin = min(_seg_dist((y, z), pts[i][:2], pts[(i + 1) % 600][:2]) for i in range(600))
         if dmin < r - 0.02:
             problems.append(f"{kind} [{name}]: {role} 圆伸出环带 {r - dmin:.3f} px")
@@ -173,8 +190,11 @@ def check(kind, verbose=False):
                 loop_checks(kind, n, of, orr, comps, name, problems)
                 for d in (0.0, 1.3 / 16):
                     for right in ((True, False) if (pname == "static" and of == orr) else (True,)):
-                        items, links, _ = row_items(mdl, kind, comps, of, orr, d, right, by_bone)
-                        scan(items, len(links), worst, f"{'R' if right else 'L'} {name} d={d * 16:.1f}px")
+                        # TR-3 液气升到最高（轮心再往下 6 / 8 px，扭杆摆臂摆得最斜）只扫静载 / 下垂 / 压到底三种
+                        for hydro in ((0.0, G.hydro_max(kind)) if pname in ("static", "droop", "bump") else (0.0,)):
+                            items, links, _ = row_items(mdl, kind, comps, of, orr, d, right, by_bone, hydro)
+                            rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
+                            scan(items, len(links), worst, f"{'R' if right else 'L'} {name} d={d * 16:.1f}px h={hydro:.2f}", rots)
     # 轮轴插进安装板（各种格、端轮各种偏移）
     for ctype, (front, back) in ((G.MID, (True, True)), (G.FRONT_END, (False, True)), (G.REAR_END, (True, False)), (G.SINGLE, (False, False))):
         for off in offs:
@@ -184,10 +204,18 @@ def check(kind, verbose=False):
             for bone in ("road", "idler", "sprocket"):
                 if not p[bone][3]:
                     continue
+                # TR-3 负重轮 / 诱导轮的轮轴插进各自的扭杆摆臂（摆臂随减震摆）；主动轮照旧插进安装板
+                arm = G.obbs(by_bone[bone + "_arm"], frames)[0] if bone + "_arm" in by_bone else None
                 for o, c in zip(G.obbs(by_bone[bone], frames), by_bone[bone]):
+                    if c["part"] != "axle":
+                        continue
+                    if arm is not None:
+                        if sat_depth(o, arm) < -TOUCH:
+                            problems.append(f"{kind} [{G.variant_of(ctype)} {off}]: {bone} 轮轴没插进扭杆摆臂")
+                        continue
                     # 只查轮心还在安装板范围里的（端轮挪出方块 / 抬到方块上面后挂在玩家搭的车体侧面）
                     inside = abs(o[1][2]) <= 8.0 - 1.0 and 1.0 <= o[1][1] <= 15.0
-                    if c["part"] == "axle" and inside and sat_depth(o, plate) < -TOUCH:
+                    if inside and sat_depth(o, plate) < -TOUCH:
                         problems.append(f"{kind} [{G.variant_of(ctype)} {off}]: {bone} 轮轴没插进安装板")
     for w, (dep, name) in sorted(worst.items()):
         problems.append(f"{kind}: {w} 穿入 {dep:.2f} px（最深在 {name}）")

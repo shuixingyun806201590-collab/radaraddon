@@ -69,10 +69,14 @@ public class TrackPoseParity {
             for (int e = 0; e < 4; e++)
               for (int[] off : new int[][]{{0, 0}, {3, 7}, {32, 24}, {-2, 0}}) {
                 boolean front = (e & 1) != 0, back = (e & 2) != 0;
-                TrackPose p = TrackPose.of(k, c, d, r == 1, front, back, off[0], off[1]);
+                // TR-3：装没装挡泥板（端轮顶到挡泥板为止）、液气升高随组合轮换
+                boolean skirt = ((r + e + off[0]) & 1) == 0;
+                double hydro = ((e + off[1]) % 3) * 0.2;
+                TrackPose p = TrackPose.of(k, c, d, r == 1, front, back, off[0], off[1], skirt, hydro);
                 System.out.println("P " + k.id + " " + c + " " + d + " " + r + " " + e + " " + off[0] + " " + off[1] + " " + p.type + " " + p.road + " "
                   + p.roadPosY + " " + p.roadRotX + " " + p.idlerPosY + " " + p.idlerPosZ + " " + p.idlerRotX + " " + p.sprocketPosY + " "
-                  + p.sprocketPosZ + " " + p.sprocketRotX);
+                  + p.sprocketPosZ + " " + p.sprocketRotX + " " + skirt + " " + hydro + " " + p.roadArmPosZ + " " + p.roadArmRotX + " "
+                  + p.roadArmScale + " " + p.idlerArmPosZ + " " + p.idlerArmRotX + " " + p.idlerArmScale + " " + p.idlerArmPosY + " " + p.roadArmPosY + " " + p.boomPosZ + " " + p.boomRotX + " " + p.boomScale);
               }
     }
     for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]))) {
@@ -82,8 +86,13 @@ public class TrackPoseParity {
       double[] us = new double[n];
       for (int i = 0; i < n; i++) us[i] = Double.parseDouble(f[2 + i]);
       int dyF = Integer.parseInt(f[2 + n]), dzF = Integer.parseInt(f[3 + n]), dyR = Integer.parseInt(f[4 + n]), dzR = Integer.parseInt(f[5 + n]);
-      double d = Double.parseDouble(f[6 + n]);
-      TrackLoop loop = TrackLoop.of(k, us, dyF, dzF, dyR, dzR);
+      double d = Double.parseDouble(f[6 + n]), lf = Double.parseDouble(f[7 + n]), lr = Double.parseDouble(f[8 + n]);
+      boolean[] lost = null;
+      if (!f[9 + n].equals("-")) {
+        lost = new boolean[n];
+        for (int i = 0; i < n; i++) lost[i] = f[9 + n].charAt(i) == '1';
+      }
+      TrackLoop loop = TrackLoop.of(k, us, dyF, dzF, dyR, dzR, lf, lr, lost);
       int count = TrackLoop.linkCount(k, n, dyF, dzF, dyR, dzR);
       double[] ys = new double[count], zs = new double[count], rs = new double[count];
       loop.links(d, count, ys, zs, rs);
@@ -94,7 +103,7 @@ public class TrackPoseParity {
   }
 }
 """
-PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose", "TrackLoop"]
+PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial"]
 
 
 def loop_cases(G):
@@ -113,12 +122,16 @@ def loop_cases(G):
                         us = [0.0] * n if pattern == 0 else [rnd.uniform(low, top) for _ in range(n)] if pattern == 1 \
                             else [top if i % 2 else low for i in range(n)]
                         d = rnd.choice((0.0, 0.013, 0.37, -2.6, 41.9))
-                        cases.append((kind, us, of, orr, d))
-        for _ in range(60):
+                        cases.append((kind, us, of, orr, d, (us[0], us[-1]), None))
+        for _ in range(200):
+            # TR-5 任意偏移、液气降低、端轮被挡泥板截住（lifts）、负重轮打坏的格（lost）
             n = rnd.randint(2, 12)
             of = (rnd.randint(*G.END_DY), rnd.randint(*G.END_DZ))
             orr = (rnd.randint(*G.END_DY), rnd.randint(*G.END_DZ))
-            cases.append((kind, [rnd.uniform(low, top) for _ in range(n)], of, orr, rnd.uniform(-5, 5)))
+            us = [rnd.uniform(low - 4, top) if rnd.random() < 0.6 else rnd.choice((low, top, 0.0)) for _ in range(n)]
+            lifts = (us[0] - rnd.uniform(0, 2), us[-1]) if rnd.random() < 0.3 else (us[0], us[-1])
+            lost = tuple(rnd.random() < 0.25 for _ in range(n)) if rnd.random() < 0.4 else None
+            cases.append((kind, us, of, orr, rnd.uniform(-5, 5), lifts, lost))
     return cases
 
 
@@ -137,7 +150,8 @@ def java_parity(G, jdk):
         h.write_text(POSE_HARNESS, encoding="utf-8")
         cfg = Path(folder) / "loops.txt"
         cfg.write_text("\n".join(f"{G.KINDS[k]['id']} {len(us)} " + " ".join(repr(u) for u in us) + f" {of[0]} {of[1]} {orr[0]} {orr[1]} {d!r}"
-                                 for k, us, of, orr, d in cases) + "\n", encoding="utf-8")
+                                 f" {lf[0]!r} {lf[1]!r} " + ("".join("1" if x else "0" for x in lost) if lost else "-")
+                                 for k, us, of, orr, d, lf, lost in cases) + "\n", encoding="utf-8")
         subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *[str(WHEEL / f"{n}.java") for n in PURE], str(h)], check=True)
         out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackPoseParity", str(cfg)],
                              check=True, capture_output=True, text=True).stdout
@@ -182,20 +196,23 @@ def java_parity(G, jdk):
             c, d, r, e = float(f[2]), float(f[3]), f[4] == "1", int(f[5])
             off = (int(f[6]), int(f[7]))
             front, back = bool(e & 1), bool(e & 2)
-            p = G.pose(kind, c, d, right=r, front=front, back=back, off=off)
+            skirt, hydro = f[18] == "true", float(f[19])
+            p = G.pose(kind, c, d, right=r, front=front, back=back, off=off, skirt=skirt, hydro=hydro)
             jt, jroad = int(f[8]), f[9] == "true"
-            jv = list(map(float, f[10:18]))
-            pv = [p["road"][0], p["road"][2], p["idler"][0], p["idler"][1], p["idler"][2], p["sprocket"][0], p["sprocket"][1], p["sprocket"][2]]
+            jv = list(map(float, f[10:18])) + list(map(float, f[20:31]))
+            pv = [p["road"][0], p["road"][2], p["idler"][0], p["idler"][1], p["idler"][2], p["sprocket"][0], p["sprocket"][1], p["sprocket"][2],
+                  p["road_arm"][1], p["road_arm"][2], p["road_arm"][4], p["idler_arm"][1], p["idler_arm"][2], p["idler_arm"][4], p["idler_arm"][0], p["road_arm"][0],
+                  p["idler_boom"][1], p["idler_boom"][2], p["idler_boom"][4]]
             worst = max(worst, max(abs(x - y) for x, y in zip(jv, pv)))
             if jt != p["type"] or jroad != p["road"][3]:
                 worst = float("inf")
             n += 1
         elif f[0] == "L":
-            kind, us, of, orr, d = cases[nloops]
+            kind, us, of, orr, d, lf, lost = cases[nloops]
             nloops += 1
             length, count = float(f[1]), int(f[2])
-            lp = G.loop(G.row_circles(kind, us, of, orr))
-            links = G.loop_links(kind, us, of, orr, d)
+            lp = G.loop(G.row_circles(kind, us, of, orr, lf, lost))
+            links = G.loop_links(kind, us, of, orr, d, None, lf, lost)
             if count != len(links) or abs(length - lp["len"]) > 1e-9:
                 loop_bad += 1
                 continue
@@ -206,9 +223,46 @@ def java_parity(G, jdk):
                 loop_worst = max(loop_worst, abs(vals[3 * i] - y), abs(vals[3 * i + 1] - z), da)
     check(end_bad == 0, f"端轮夹范围 / 端格负重轮 / 越障高度：TrackPose 与 geometry 同式（{(G.END_DY[1] - G.END_DY[0] + 7) * (G.END_DZ[1] - G.END_DZ[0] + 7) * 2} 组，不符 {end_bad}）")
     check(n == 2 * 8 * 9 * 2 * 4 * 4 and worst < 1e-9,
-          f"TrackPose.of 与 geometry.pose 逐值一致（{n} 组：格种类 / 端格负重轮 / 轮子 / 端轮偏移，最大差 {worst:.1e}）")
+          f"TrackPose.of 与 geometry.pose 逐值一致（{n} 组：格种类 / 端格负重轮 / 轮子 / 端轮偏移 / 挡泥板 / 液气 / 扭杆臂，最大差 {worst:.1e}）")
     check(nloops == len(cases) and loop_bad == 0 and loop_worst < 1e-7,
-          f"TrackLoop 与 geometry.loop_links 逐值一致（{nloops} 排：环长 / 块数 / 每块履带板 y z 角，最大差 {loop_worst:.1e}，不符 {loop_bad}）")
+          f"TrackLoop 与 geometry.loop_links 逐值一致（{nloops} 排：环长 / 块数 / 每块履带板 y z 角，含打坏的格 / 端轮截住，最大差 {loop_worst:.1e}，不符 {loop_bad}）")
+
+
+def js_parity(G):
+    """TR-5 预览 template.html 的环带 / 履带板（JS）与 geometry 逐值一致（第三份同式；没有 node 就记一条失败）。"""
+    import json
+    node = shutil.which("node")
+    if not node:
+        check(False, "node available for preview JS loop parity")
+        return
+    B = load("tr_build", ART / "build.py")
+    t = (ART / "preview" / "template.html").read_text(encoding="utf-8")
+    js = t[t.index("// ---------- 姿态与环带"):t.index("// ---------- 贴图")]
+    consts = B.preview_payload({}, "", [], "")["consts"]
+    kinds = {kind: {"params": dict(k, x_c=G.x_c(kind), static=G.static_comp(kind), road_r=G.road_r(kind), r=G.r_px(kind), y_b0=G.y_b0(kind),
+                                   rho_s=G.sprocket_rho(kind), y_i=G.idler_y(kind), y_s=G.sprocket_y(kind), contact_r=G.contact_r(kind),
+                                   susp_max=G.susp_max(kind), fender_dy=G.fender_dy_max(kind), wheel_ri=G.end_wheel_r(kind, True),
+                                   wheel_rs=G.end_wheel_r(kind, False))} for kind, k in G.KINDS.items()}
+    cases = [(k, us, list(of), list(orr), d, list(lf), list(lost) if lost else None) for k, us, of, orr, d, lf, lost in loop_cases(G)]
+    src = ("const PI = Math.PI, TWO_PI = 2 * Math.PI, EPS = 1e-9;\nconst DATA = " + json.dumps({"consts": consts, "kinds": kinds}) +
+           ";\nconst C = DATA.consts;\n" + js + "\nconst cases = " + json.dumps(cases) +
+           ";\nconsole.log(JSON.stringify(cases.map(c => { const lp = loop(rowCircles(c[0], c[1], c[2], c[3], c[5], c[6]));"
+           " return [lp.len, loopLinks(c[0], c[1], c[2], c[3], c[4], c[5], c[6])]; })));\n")
+    with tempfile.TemporaryDirectory(prefix="radar-track-js-") as folder:
+        f = Path(folder) / "p.js"
+        f.write_text(src, encoding="utf-8")
+        res = json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, check=True).stdout)
+    worst, bad = 0.0, 0
+    for (kind, us, of, orr, d, lf, lost), (ln, links) in zip(cases, res):
+        lp = G.loop(G.row_circles(kind, us, tuple(of), tuple(orr), tuple(lf), lost))
+        pl = G.loop_links(kind, us, tuple(of), tuple(orr), d, None, tuple(lf), lost)
+        if abs(ln - lp["len"]) > 1e-9 or len(pl) != len(links):
+            bad += 1
+            continue
+        for (y, z, a), (jy, jz, ja) in zip(pl, links):
+            da = abs(ja - a)
+            worst = max(worst, abs(jy - y), abs(jz - z), min(da, abs(da - 2 * math.pi)))
+    check(bad == 0 and worst < 1e-7, f"预览 JS 环带 / 履带板与 geometry 逐值一致（{len(cases)} 排，最大差 {worst:.1e}，不符 {bad}）")
 
 
 def kinematics(G):
@@ -271,8 +325,10 @@ def resources(G):
         name = k["block"]
         geo = json.loads((RES / f"assets/radaraddon/geo/{name}.geo.json").read_text(encoding="utf-8"))
         names = {b["name"] for b in geo["minecraft:geometry"][0]["bones"]}
-        used = set(re.findall(r'bone\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend))
-        check(used == {"road", "idler", "sprocket", "link"} and used <= names, f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
+        used = set(re.findall(r'(?:bone|armBone)\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend))
+        # TR-3 加扭杆摆臂 / 端头（负重轮 road_arm / road_tbar，诱导轮 idler_arm / idler_tbar / 内侧撑臂 idler_boom）
+        check(used == {"road", "idler", "sprocket", "link", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom"} and used <= names,
+              f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
         check(f'"geo/{name}.geo.json"' in geo_model, f"{name}: TrackGeoModel 引用这份 geo")
         bs = json.loads((RES / f"assets/radaraddon/blockstates/{name}.json").read_text(encoding="utf-8"))["variants"]
         rot = {"north": 0, "east": 90, "south": 180, "west": 270}
@@ -364,6 +420,97 @@ def wiring():
           "台阶辅助高度可按轮子覆盖，默认仍是 STEP_ASSIST_MAX（其他轮子不变）")
     ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     check("!/art/track/" in ignore, ".gitignore 放行 art/track/")
+    # TR-3 液气悬挂 / 悬挂界面：独立通道、新 NBT 键、按键与界面文字两种语言齐全、顶层类
+    hydro = (WHEEL / "TrackHydroControl.java").read_text(encoding="utf-8")
+    net = (SRC / "network/TrackNetwork.java").read_text(encoding="utf-8")
+    keys = (SRC / "client/TrackHydroKeys.java").read_text(encoding="utf-8")
+    scr = (SRC / "client/screen/TrackConfigScreen.java").read_text(encoding="utf-8")
+    mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
+    # TR-4 加修理包（编号 2）按规矩升到协议 2（原 TR-3 写的是协议 1 / 2 个包，见 TR-4 卡修改申请）；
+    # TR-5 C 包不变、双端语义变了（甩掉履带实体的生成数据改逐块、排尾格新同步键）→ 协议 3
+    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "3"' in net and net.count("registerMessage(") == 3
+          and "TrackRepairPacket::handle" in net and "TrackNetwork.register();" in mod,
+          "液气 / 界面 / 修履带走独立通道 radaraddon:track 协议 3（3 个 C2S 包），主通道不动")
+    check('putDouble("TrackHydroTarget"' in be and 'putDouble("TrackHydroNow"' in be and 'putByteArray("TrackHydroCh"' in be
+          and "protected double extensionNow()" in be and "protected double extensionNow()" in base,
+          "液气升高：新 NBT 键 TrackHydro*，交给物理当支柱伸出量（起落架默认仍是加长）")
+    check("public static long shipOf(" in hydro and "HOLD_TICKS" in hydro and "gameTime - h[1] > HOLD_TICKS" in hydro, "按键按车记、几 tick 收不到算松开")
+    lang = {n: json.loads((RES / f"assets/radaraddon/lang/{n}.json").read_text(encoding="utf-8")) for n in ("zh_cn", "en_us")}
+    need = set(re.findall(r'"((?:key|radaraddon)\.[a-z0-9_.]*track[a-z0-9_.]*)"', keys + scr))
+    need |= {f"key.radaraddon.track_hydro_{c}_{d}" for c in range(1, 5) for d in ("up", "down")}
+    miss = [f"{n}:{k}" for n, d in lang.items() for k in sorted(need) if not k.endswith((".", "_")) and k not in d]
+    check(not miss, f"液气按键 / 悬挂界面文字两种语言齐全（{len(need)} 项）" + (f"：缺 {miss[:6]}" if miss else ""))
+    # TR-4 B：只吃穿甲（验收 5）——CBC 大炮 / 机炮 HEAD 钩子按类名字符串反射找桥（不硬引履带实现）、穿甲穿过不拆方块；
+    # 我们自己的穿甲路径同样施伤；爆炸三条路都不拆履带（Detonate 剔除、CBC 旧爆炸钩子剔除、自有爆炸逐格跳过，射流按破甲扣）；部分伤害兜底
+    mixdir = SRC / "mixin/cbc"
+    for name in ("MixinAbstractBigCannonProjectile", "MixinAbstractAutocannonProjectile"):
+        t = (mixdir / f"{name}.java").read_text(encoding="utf-8")
+        check('Class.forName("com.yourname.radaraddon.vehicle.wheel.TrackArmorBridge"' in t and "import com.yourname.radaraddon.vehicle.wheel" not in t
+              and "radar$trackHit(self, blockHitResult.getBlockPos(), blockHitResult.getLocation()" in t and "KinematicOutcome.PENETRATE" in t,
+              f"{name}：履带命中走字符串桥，穿甲 = 穿过不拆方块")
+    pbd = (mixdir / "MixinPartialBlockDamageManager.java").read_text(encoding="utf-8")
+    check("radar$isTrack(state)" in pbd and '"track_light".equals(id.getPath())' in pbd and '"track_heavy".equals(id.getPath())' in pbd,
+          "部分伤害兜底：履带格不攒 CBC 裂纹（按注册名判）")
+    guard = (WHEEL / "TrackExplosionGuard.java").read_text(encoding="utf-8")
+    hooks = (SRC / "strike/CbcExplosionHooks.java").read_text(encoding="utf-8")
+    wds = (SRC / "destruction/WeaponDestructionService.java").read_text(encoding="utf-8")
+    check("ExplosionEvent.Detonate" in guard and "instanceof com.yourname.radaraddon.destruction.DestructionExplosion) return;" in guard
+          and "TrackExplosionGuard.filter(level, explosion.getToBlow())" in hooks
+          and "TrackArmor.isTrack(cell.state)" in wds and "if(cell.bored)com.yourname.radaraddon.vehicle.wheel.TrackArmor.heat(level,pos);" in wds,
+          "爆炸不拆履带：Detonate / CBC 爆炸钩子剔除、自有爆炸逐格跳过、破甲射流按破甲扣")
+    nap = (SRC / "munitions/big_cannon/NavalApImpact.java").read_text(encoding="utf-8")
+    rcws = (SRC / "rcws/RcwsShellFlight.java").read_text(encoding="utf-8")
+    check("TrackArmor.hit(level, pos, hitLoc," in nap and "TrackDamage.BIG_AP" in nap and "TrackArmor.hit(level, pos, at," in rcws
+          and "TrackDamage.AUTO_AP" in rcws, "本模组舰炮穿甲 / RCWS 机炮命中履带按穿甲施伤")
+    # TR-4 B：修理（验收 6）与断带 / 甩带
+    rp = (SRC / "network/TrackRepairPacket.java").read_text(encoding="utf-8")
+    check("p.isPassenger()" in rp and '"radaraddon.track.repair.seated"' in rp and "SensorDisplayWrench.held(p)" in rp
+          and "TrackBlockEntity.REPAIR_REACH" in rp and "t.repairTick(p)" in rp, "修理包：坐着 / 没扳手 / 够不着修不了，服务端校验")
+    check("REPAIR_SECONDS = 8.0, SPLICE_SECONDS = 16.0, RELAY_RANGE = 6.0" in be and "REPAIR_KEEP_TICKS = 600" in be
+          and '"radaraddon.track.repair.moving"' in be and '"radaraddon.track.repair.far"' in be and "thrown.discard()" in be,
+          "修理：8 s、找不到地上那条 16 s、离地上那条 ≤ 6 m、车在动修不了、松手保留 30 s、接回去删实体")
+    # TR-5 C 取代 TR-4 的"断带开 1.5 m 整条甩掉"：断带边开边铺（TrackUnwind），全部铺完才甩；诱导轮坏开 4 m 甩带不变
+    check("if (unwind != null && unwind.state() == TrackUnwind.DONE) throwTrack(unwind);" in be
+          and "else if (slackMove >= TrackDamage.SLACK_THROW) throwTrack(null);" in be
+          and 'tag.putDouble("TrackBeltHp"' in be and 'tag.putBoolean("TrackBeltOff"' in be and 'tag.putUUID("TrackThrownId"' in be,
+          "断带边开边铺、铺完甩掉（TR-5）/ 诱导轮坏开 4 m 甩带；NBT 键 TrackBeltHp / RoadHp / EndHp / BeltOff / ThrownId")
+    thrown = (WHEEL / "ThrownTrackEntity.java").read_text(encoding="utf-8")
+    check('tag.putByte("TrackUnwindState"' in be and 'tag.putFloat("TrackBreakAt"' in be and 'tag.putShort("TrackLaid"' in be
+          and 'tag.putLongArray("TrackUnwindData"' in be and 'tag.contains("Plates", Tag.TAG_LIST)' in thrown
+          and 'tag.getList("Links", Tag.TAG_FLOAT)' in thrown and "protected WheelHeightProbe groundProbe(" in be
+          and "return new WheelLevelProbe(level);" in base and "TrackChainProbe.wrap(base, layers" in be,
+          "TR-5 断带链条：新 NBT 键 TrackUnwindState / BreakAt / Laid / UnwindData；甩掉的履带逐块存（旧直链照读）；履带格接地采样叠链条（其他车轮仍只看方块）")
+    check("THROWN_TRACK = ENTITIES.register(" in mod and '"thrown_track"' in mod, "新实体 radaraddon:thrown_track 已注册")
+    # TR-4 C：扬尘 / 打滑烟 / 水花 / 雪 / 排气烟 / 命中 / 修理效果不用原版粒子和方块贴图（验收 7）；驾驶反馈各类顶层类
+    for name, path in (("TrackEffects", SRC / "client/TrackEffects.java"), ("TrackDriveFx", SRC / "client/TrackDriveFx.java"),
+                       ("TrackDamageFx", WHEEL / "TrackDamageFx.java"), ("TrackRepairClient", SRC / "client/TrackRepairClient.java")):
+        body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", path.read_text(encoding="utf-8"), flags=re.S)
+        vanilla = re.findall(r"\bParticleTypes\.\w+|\bBlockParticleOption\b|\bDustParticleOptions\b|\bItemParticleOption\b", body)
+        check(not vanilla, f"{name}：不用原版粒子 / 方块贴图粒子" + (f"：{sorted(set(vanilla))[:4]}" if vanilla else ""))
+    fx = (SRC / "client/TrackEffects.java").read_text(encoding="utf-8")
+    check("ModParticles.ROTOR_SAND" in fx and "ModParticles.ROTOR_DUST" in fx and "SSMOKE_6SMALL" in fx and "setColor(" in fx,
+          "扬尘：本模组 ROTOR_SAND / ROTOR_DUST 染地面色、打滑冒面包 SSMOKE_6SMALL")
+    sounds = json.loads((RES / "assets/radaraddon/sounds.json").read_text(encoding="utf-8"))
+    ogg = RES / "assets/radaraddon/sounds/wu_ren_che_xing_zou_.ogg"
+    check("drone_track_walk" in sounds and ogg.is_file() and ogg.read_bytes()[:4] == b"OggS",
+          "履带哗啦声：面包 drone_track_walk 的 .ogg 已进仓库（OggS）")
+    rend = (SRC / "client/TrackRenderer.java").read_text(encoding="utf-8")
+    check("linkHide[k]" in rend and "sag(kind" in rend and "breakAt(" in rend and "tilt(model" in rend and "if (off)" in rend,
+          "损坏画面：断口跟着履带走、上段塌、打坏的轮子歪 / 黑、甩掉不画环带")
+    for name, path in (("TrackDriveFx", SRC / "client/TrackDriveFx.java"), ("TrackDriveState", SRC / "client/TrackDriveState.java"),
+                       ("TrackLoopSound", SRC / "client/TrackLoopSound.java"), ("TrackRepairClient", SRC / "client/TrackRepairClient.java"),
+                       ("ThrownTrackRenderer", SRC / "client/ThrownTrackRenderer.java"), ("ThrownTrackGeoModel", SRC / "client/ThrownTrackGeoModel.java"),
+                       ("TrackUnwindView", SRC / "client/TrackUnwindView.java"),
+                       ("ThrownTrackEntity", WHEEL / "ThrownTrackEntity.java"), ("TrackArmor", WHEEL / "TrackArmor.java"),
+                       ("TrackDamageFx", WHEEL / "TrackDamageFx.java"), ("TrackRepairPacket", SRC / "network/TrackRepairPacket.java")):
+        body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", path.read_text(encoding="utf-8"), flags=re.S)
+        check(body.count("class ") == 1 and "enum " not in body and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body),
+              f"{name}: 只有一个顶层类、无枚举、无匿名类")
+    for name, path in (("TrackHydroControl", WHEEL / "TrackHydroControl.java"), ("TrackConfigScreen", SRC / "client/screen/TrackConfigScreen.java"),
+                       ("TrackHydroKeys", SRC / "client/TrackHydroKeys.java"), ("TrackHydroClient", SRC / "client/TrackHydroClient.java"),
+                       ("TrackConfigPacket", SRC / "network/TrackConfigPacket.java"), ("TrackHydroPacket", SRC / "network/TrackHydroPacket.java")):
+        body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", path.read_text(encoding="utf-8"), flags=re.S)
+        check(body.count("class ") == 1 and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body), f"{name}: 只有一个顶层类、无匿名类")
 
 
 def main():
@@ -377,6 +524,7 @@ def main():
     probs = AC.run(False)
     check(not probs, f"animcheck：穿模 / 脱开 / 相邻格 / 闪烁 {len(probs)} 条")
     java_parity(G, args.jdk or os.environ.get("JAVA_HOME"))
+    js_parity(G)
     kinematics(G)
     resources(G)
     wiring()

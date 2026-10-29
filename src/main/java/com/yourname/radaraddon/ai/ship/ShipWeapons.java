@@ -46,7 +46,8 @@ final class ShipWeapons {
 	/** One salvo of {@code n} shells at the target; null when fired, else why not. */
 	static String gun(ServerLevel l, AABB hull, Vec3 ownVel, ShipTarget t, ShipLoadout lo, long source, int n) {
 		Vec3 muzzle = muzzle(hull, t.pos);
-		FireControlSolution s = FireControlSolver.solveCbc(muzzle, ownVel.scale(1 / 20.0), t.pos, t.vel.scale(1 / 20.0), lo.gunSpeed,
+		// solveCbc: gun velocity in blocks/tick (added to the muzzle velocity), target velocity in m/s (lead = vel * tof seconds)
+		FireControlSolution s = FireControlSolver.solveCbc(muzzle, ownVel.scale(1 / 20.0), t.pos, t.vel, lo.gunSpeed,
 				GRAVITY, DRAG, false, MAX_TICKS);
 		if (s == null || !s.ok()) return "无弹道解" + (s == null ? "" : "（" + s.failReason() + "）");
 		if (CampaignGepardGun.friendlyInLine(l, muzzle, t.pos, t.shipId)) return "射线上有己方船";

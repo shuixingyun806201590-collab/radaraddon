@@ -25,6 +25,8 @@ public class AntennaDirectoryPacket {
     public final List<AntennaDirectoryRow> rows;
     public final byte bindResult;
     public final boolean remoteRf;
+    /** 控制台此刻实际在用的碟/阵面（显式绑定或同舰自动）；没有则 null。协议 372 起。 */
+    public final BlockPos active;
 
     public AntennaDirectoryPacket(BlockPos console, BlockPos bound, boolean exclusive, boolean lost, List<AntennaDirectoryRow> rows) {
         this(console, bound, exclusive, lost, rows, RESULT_NONE, false);
@@ -32,6 +34,12 @@ public class AntennaDirectoryPacket {
 
     public AntennaDirectoryPacket(BlockPos console, BlockPos bound, boolean exclusive, boolean lost,
                                   List<AntennaDirectoryRow> rows, byte bindResult, boolean remoteRf) {
+        this(console, bound, exclusive, lost, rows, bindResult, remoteRf, null);
+    }
+
+    public AntennaDirectoryPacket(BlockPos console, BlockPos bound, boolean exclusive, boolean lost,
+                                  List<AntennaDirectoryRow> rows, byte bindResult, boolean remoteRf,
+                                  BlockPos active) {
         this.console = console;
         this.bound = bound;
         this.exclusive = exclusive;
@@ -39,6 +47,7 @@ public class AntennaDirectoryPacket {
         this.rows = rows != null ? rows : List.of();
         this.bindResult = bindResult;
         this.remoteRf = remoteRf;
+        this.active = active;
     }
 
     public static String resultLabel(byte result) {
@@ -62,6 +71,8 @@ public class AntennaDirectoryPacket {
         buf.writeBoolean(pkt.lost);
         buf.writeByte(pkt.bindResult);
         buf.writeBoolean(pkt.remoteRf);
+        buf.writeBoolean(pkt.active != null);
+        if (pkt.active != null) buf.writeBlockPos(pkt.active);
         int n = Math.min(16, pkt.rows.size());
         buf.writeByte(n);
         for (int i = 0; i < n; i++) {
@@ -87,6 +98,7 @@ public class AntennaDirectoryPacket {
         boolean lost = buf.readBoolean();
         byte bindResult = buf.readByte();
         boolean remoteRf = buf.readBoolean();
+        BlockPos active = buf.readBoolean() ? buf.readBlockPos() : null;
         int n = buf.readUnsignedByte();
         List<AntennaDirectoryRow> rows = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
@@ -94,7 +106,7 @@ public class AntennaDirectoryPacket {
                     buf.readByte(), buf.readUtf(16), buf.readBoolean(), buf.readBoolean(),
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
         }
-        return new AntennaDirectoryPacket(console, bound, exclusive, lost, rows, bindResult, remoteRf);
+        return new AntennaDirectoryPacket(console, bound, exclusive, lost, rows, bindResult, remoteRf, active);
     }
 
     public static void handle(AntennaDirectoryPacket pkt, Supplier<NetworkEvent.Context> ctx) {

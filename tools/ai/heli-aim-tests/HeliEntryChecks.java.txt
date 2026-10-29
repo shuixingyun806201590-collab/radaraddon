@@ -1,0 +1,109 @@
+import java.util.*;
+import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.ai.tac.TacV;
+import com.yourname.radaraddon.ai.tac.HeliCommand;
+import com.yourname.radaraddon.ai.tac.HeliMode;
+class ServerLevel {
+ boolean live=true; long tick=10; List<ServerPlayer> people=new ArrayList<>(); int spawned; boolean spawnOk=true;
+ List<ServerPlayer> players(){return people;}long getGameTime(){return tick;}
+ Object getPlayerByUUID(UUID id){return people.stream().filter(p->p.id.equals(id)).findFirst().orElse(null);}
+ boolean addFreshEntity(Round r){if(!spawnOk)return false;spawned++;return true;}
+ void playSound(Object a,double x,double y,double z,Object sound,Object source,float volume,float pitch){}
+}
+class ServerPlayer {UUID id=UUID.randomUUID();ServerLevel level;Vec3 raw,world,vel=Vec3.ZERO;long ship;boolean alive=true,exempt,airborne;ServerPlayer(ServerLevel l){level=l;raw=world=new Vec3(0,65,800);l.people.add(this);}ServerLevel serverLevel(){return level;}boolean isAlive(){return alive;}Vec3 position(){return raw;}UUID getUUID(){return id;}}
+class FakePlayer extends ServerPlayer {FakePlayer(ServerLevel l){super(l);}}
+class CampaignSavedData {static CampaignSavedData get(ServerLevel l){return new CampaignSavedData();}}
+class CampaignIntel {static boolean exempt(CampaignSavedData d,ServerPlayer p){return p.exempt;}static boolean airborne(ServerLevel l,ServerPlayer p){return p.airborne;}static Vec3 playerPos(ServerPlayer p){return p.world;}static long playerShip(ServerPlayer p){return p.ship;}}
+class CampaignFront {static double flat(Vec3 a,Vec3 b){return Math.hypot(a.x-b.x,a.z-b.z);}}
+class CampaignAiPilots {static Map<Long,Vec3> FLOWN=new HashMap<>();static Map<Long,Double> REACH=new HashMap<>();static double RANGE=1000;static boolean flies(long sid){return FLOWN.containsKey(sid);}
+/* POLICY */
+}
+class Ship {Vec3 velocity=new Vec3(0,0,25);}
+class VsPhysics {static boolean isLiveLevel(ServerLevel l){return l!=null&&l.live;}static Object shipById(ServerLevel l,long id){return id>0?new Ship():null;}static Vec3 pointVelocity(Object s,Vec3 at){return ((Ship)s).velocity;}static Vec3 directionToWorld(Object s,Vec3 p,boolean b){return p;}}
+class GaTarget {long shipId;UUID player;Vec3 pos,vel;double dist;GaTarget(long id,UUID u,Vec3 p,Vec3 v,double d){shipId=id;player=u;pos=p;vel=v;dist=d;}}
+class GaSense {static double SCAN=1500;static Vec3 playerVel(ServerPlayer p,long t){return p.vel;}static GaTarget now(ServerLevel l,GaTarget g,Vec3 own){return g;}}
+class HeliSense {static double MIN_RANGE=50;
+/* SENSE */
+}
+class HeliPlanner {static double AGM_CONE=Math.toRadians(10),GUN_CONE=Math.toRadians(2.5),GUN_MIN=60,GUN_RUN=500,GUN_HOVER=600,GUN_AIR=500;static int KIND_RK=3;}
+class GaWeapons {
+ static Vec3 gunMuzzle(Object s,Vec3 nose){return new Vec3(0,100,0).add(nose.scale(12.5));}
+ static Vec3 laid(int kind,Object ship,Vec3 at,Vec3 target,Vec3 tv){var v=com.yourname.radaraddon.ai.tac.GaBallistics.solve(kind,new TacV(at.x,at.y,at.z),null,new TacV(target.x,target.y,target.z),new TacV(tv.x,tv.y,tv.z),null);return v==null?null:new Vec3(v.x,v.y,v.z);}
+ /* GUNLAY */
+}
+class GaBallistics {static int GUN=2;}
+class Body {TacV pos=new TacV(0,100,0),axis=new TacV(0,0,1);TacV nose(){return axis;}}
+class HeliPilot {GaTarget target,air;Body body=new Body();int kind;
+ static Vec3 vec(TacV v){return new Vec3(v.x,v.y,v.z);}
+ void aim(Object s,HeliCommand c){aimGun(s,c);}
+ /* AIMGUN */
+}
+class Tag {Map<String,Object> data=new HashMap<>();void putBoolean(String k,boolean v){data.put(k,v);}void putFloat(String k,float v){data.put(k,v);}void putLong(String k,long v){data.put(k,v);}}
+class Round {Vec3 pos,dir;Tag tag=new Tag();void setPos(double x,double y,double z){pos=new Vec3(x,y,z);}void shoot(double x,double y,double z,float speed,float scatter){dir=new Vec3(x,y,z);}Tag getPersistentData(){return tag;}}
+class AbstractArrow extends Round {enum Pickup{DISALLOWED}Pickup pickup;void setNoGravity(boolean b){}}
+class MissiletansheEntity extends AbstractArrow {MissiletansheEntity(Object type,ServerLevel l){}}
+class Holder {Object get(){return this;}}
+class MianbaosModernwarfareModEntities {static Holder MISSILETANSHE=new Holder();}
+class McreatorArrow {static Round of(Round r,int x,int y){return r;}}
+class BvrShotWindow {static void lookAlong(Round r,Vec3 d){}}
+class TaovHeBlast {static String NBT_AI_HE="he";static float AGM1_POWER=12;}
+class TacSense {static Object brainPos(Object s){return s;}}
+class RackVsLaunch {static void stampShipVelocityBeforeSpawn(Round r,ServerLevel l,Object brain){}}
+class OpticalRayBudget {static boolean allow=true;static OpticalRayBudget of(ServerLevel l){return new OpticalRayBudget();}boolean tryCharge(int n){return allow;}}
+enum OpticalChannel {TV}enum OpticalTargetKind {ENTITY,SHIP,WORLD_POINT}enum WeaponSeekerMode {VISIBLE}
+record Ref(OpticalTargetKind kind,long shipId,UUID entityId){}
+record Visibility(boolean clear){}
+record OpticalObservation(Ref target,Vec3 position,Vec3 velocity,Visibility visibility,double quality){}
+class OpticalVisibilityService {static OpticalObservation observation;static OpticalObservation acquire(ServerLevel l,Vec3 from,Vec3 dir,double range,OpticalChannel channel,long skip){return observation;}}
+record WeaponLaunchContext(Object operator,Object station,WeaponSeekerMode mode,Ref target,Vec3 aim,Vec3 velocity,long tick,Object source,int code,int version){}
+class OpticalTuning {static int DEFAULT_LASER_CODE=1;}
+class OpticalWeaponService {static boolean bindOk=true;static WeaponLaunchContext last;static Round lastRound;static boolean bindObservedAgm(Round r,WeaponLaunchContext c){last=c;lastRound=r;return bindOk;}}
+class ResourceLocation {ResourceLocation(String a,String b){}}
+class ForgeRegistries {static SoundRegistry SOUND_EVENTS=new SoundRegistry();}class SoundRegistry {Object getValue(Object id){return null;}}
+class SoundSource {static Object BLOCKS=new Object();}
+/* WEAPONS */
+public class HeliEntryChecks {
+ static int checks,fails;static void check(boolean b,String name){checks++;if(!b){fails++;System.out.println("FAIL "+name);}}
+ public static void main(String[]args){
+  ServerLevel l=new ServerLevel();CampaignAiPilots.FLOWN.put(1L,Vec3.ZERO);CampaignAiPilots.REACH.put(1L,900.);
+  ServerPlayer p=new ServerPlayer(l);Ship s=new Ship();Vec3 own=new Vec3(0,100,0);
+  check(CampaignAiPilots.legalHeliPlayer(l,1,p),"ground player allowed");
+  p.ship=2;p.raw=new Vec3(28000000,80,28000000);
+  check(CampaignAiPilots.legalHeliPlayer(l,1,p),"seat shipyard coordinates converted before range");
+  var seen=HeliSense.campaign(l,1,own);check(seen.size()==1,"mounted crew enters target list");
+  if(!seen.isEmpty()){check(seen.get(0).pos.distanceTo(p.world.add(0,1,0))<1e-8,"crew aim not hull centre");check(seen.get(0).vel.z==25,"ship point speed m/s");
+   p.world=p.world.add(5,0,0);var refreshed=HeliSense.now(l,1,seen.get(0),own);check(refreshed.pos.x==5,"refresh retains moving deck aim");}
+  p.world=new Vec3(0,65,950);check(!CampaignAiPilots.legalHeliPlayer(l,1,p),"per-zone reach retained");p.world=new Vec3(0,65,800);
+  p.exempt=true;check(!CampaignAiPilots.legalHeliPlayer(l,1,p),"allies/creative exempt");p.exempt=false;
+  p.airborne=true;check(!CampaignAiPilots.legalHeliPlayer(l,1,p),"air target not ground target");p.airborne=false;
+  l.live=false;check(HeliSense.campaign(l,1,own).isEmpty(),"FakeLevel before world access");l.live=true;
+  FakePlayer fake=new FakePlayer(l);check(!CampaignAiPilots.legalHeliPlayer(l,1,fake),"FakePlayer rejected");l.people.remove(fake);
+  p.ship=1;check(HeliSense.campaign(l,1,own).isEmpty(),"own hull rejected");p.ship=2;
+  GaTarget target=new GaTarget(2,p.id,p.world.add(0,1,0),s.velocity,800);
+  OpticalVisibilityService.observation=new OpticalObservation(new Ref(OpticalTargetKind.SHIP,2,null),p.world,s.velocity,new Visibility(true),1);
+  check(HeliWeapons.agm(l,s,1,target)&&l.spawned==1,"visible target hull launches exactly once");
+  check(OpticalWeaponService.lastRound.tag.data.get("radaraddon_gps_only")==null,"no frozen GPS owner");
+  check(OpticalWeaponService.lastRound.tag.data.get("target_ship")==null,"no competing radar owner");
+  check(OpticalWeaponService.last.target().shipId()==2,"same observed hull contract");
+  OpticalVisibilityService.observation=new OpticalObservation(new Ref(OpticalTargetKind.ENTITY,0,p.id),p.world,Vec3.ZERO,new Visibility(true),1);
+  check(HeliWeapons.agm(l,s,1,target),"exposed crew aboard hull can be acquired as entity");
+  target.shipId=0;check(HeliWeapons.agm(l,s,1,target),"ground player can launch AGM");
+  check(OpticalWeaponService.last.velocity().z==25,"launch estimate comes from target track");
+  OpticalVisibilityService.observation=new OpticalObservation(new Ref(OpticalTargetKind.SHIP,99,null),p.world,Vec3.ZERO,new Visibility(true),1);
+  int before=l.spawned;check(!HeliWeapons.agm(l,s,1,target)&&l.spawned==before,"intervening other hull not locked");
+  OpticalVisibilityService.observation=new OpticalObservation(new Ref(OpticalTargetKind.ENTITY,0,p.id),p.world,Vec3.ZERO,new Visibility(false),1);
+  check(!HeliWeapons.agm(l,s,1,target),"blocked launch refused");
+  OpticalVisibilityService.observation=new OpticalObservation(new Ref(OpticalTargetKind.ENTITY,0,p.id),p.world,Vec3.ZERO,new Visibility(true),1);
+  OpticalWeaponService.bindOk=false;check(!HeliWeapons.agm(l,s,1,target)&&l.spawned==before,"failed independent seeker bind consumes no spawn");OpticalWeaponService.bindOk=true;
+  l.spawnOk=false;check(!HeliWeapons.agm(l,s,1,target),"cancelled spawn reports failure");l.spawnOk=true;
+  target.pos=new Vec3(800,65,0);check(!HeliWeapons.agm(l,s,1,target),"off-boresight salvo refused");
+  HeliPilot pilot=new HeliPilot();pilot.target=new GaTarget(2,p.id,new Vec3(0,65,580),new Vec3(25,0,0),580);
+  HeliCommand cmd=new HeliCommand(HeliMode.HOVER,TacV.ZERO,0,"test");cmd.gunAim=new TacV(0,65,580);
+  pilot.aim(s,cmd);check(!cmd.fireGun,"cannon refuses unaligned moving target");
+  for(int i=0;i<4;i++){pilot.body.axis=new TacV(Math.sin(cmd.yaw)*Math.cos(cmd.pitch),Math.sin(cmd.pitch),Math.cos(cmd.yaw)*Math.cos(cmd.pitch));pilot.aim(s,cmd);}
+  check(cmd.fireGun,"production aim reaches firing cone on moving deck");
+  pilot.target.pos=new Vec3(0,65,650);pilot.aim(s,cmd);check(!cmd.fireGun,"cannon max range preserved");
+  pilot.kind=3;double yaw=cmd.yaw,pitch=cmd.pitch;pilot.target.pos=new Vec3(100,65,400);pilot.aim(s,cmd);check(cmd.yaw==yaw&&cmd.pitch==pitch,"rocket variant keeps its run attitude");
+  System.out.println("entry "+checks+" checks, "+fails+" failed");if(fails>0)System.exit(1);
+ }
+}

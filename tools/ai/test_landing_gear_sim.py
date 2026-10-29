@@ -129,7 +129,8 @@ public class GearSimProbe {
  }
 
  WheelFrame rot() { return WheelFrame.fromQuaternion(qx, qy, qz, qw); }
- WheelBodyState state() { return new WheelBodyState(pos, comShip, rot(), vel, omega, mass); }
+ // VW-4：同游戏里 VsWheelInducer 读 VS 转动惯量，求解器按接地点有效质量算
+ WheelBodyState state() { return new WheelBodyState(pos, comShip, rot(), vel, omega, mass, new double[]{1 / ix, 0, 0, 0, 1 / iy, 0, 0, 0, 1 / iz}); }
  long nanos() { return Math.round(step * DT * 1e9); }
  WheelVec fwdW() { return rot().apply(new WheelVec(0, 0, -1)); }
  double speed() { return vel.dot(fwdW()); }
@@ -936,7 +937,7 @@ GATES = [
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "StrutExtender",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver"]
+        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox"]
 
 
 def check(metrics):

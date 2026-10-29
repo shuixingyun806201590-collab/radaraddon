@@ -1,0 +1,53 @@
+package com.yourname.radaraddon.ai.tac;
+
+import com.yourname.radaraddon.ai.BvrShotWindow;
+import com.yourname.radaraddon.bread.entity.MissiletansheEntity;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.bread.procedures.McreatorArrow;
+import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+import com.yourname.radaraddon.eo.*;
+import com.yourname.radaraddon.munitions.TaovHeBlast;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.phys.Vec3;
+
+/** Helicopter AGM: one observed target and one flight owner; never a frozen GPS point plus ship guidance. */
+final class HeliWeapons {
+    private HeliWeapons() {}
+
+    static boolean agm(ServerLevel level,Object ship,long host,GaTarget target) {
+        if(!VsPhysics.isLiveLevel(level)||ship==null||target==null)return false;
+        Vec3 nose=VsPhysics.directionToWorld(ship,new Vec3(0,0,1),false);
+        Vec3 origin=nose==null?null:GaWeapons.gunMuzzle(ship,nose.normalize());
+        if(origin==null||!OpticalRayBudget.of(level).tryCharge(2))return false;
+        Vec3 line=target.pos.subtract(origin);
+        if(line.lengthSqr()<1||nose.normalize().dot(line.normalize())<Math.cos(HeliPlanner.AGM_CONE))return false;
+        // Acquire a real exposed surface. An occluding ship/terrain is never silently accepted as the target.
+        OpticalObservation o=OpticalVisibilityService.acquire(level,origin,line,line.length()+32,OpticalChannel.TV,host);
+        if(o==null||o.target()==null||o.position()==null||!o.visibility().clear()||o.quality()<.1)return false;
+        boolean matches=(target.shipId>0&&o.target().kind()==OpticalTargetKind.SHIP&&o.target().shipId()==target.shipId)
+                || (target.player!=null&&o.target().kind()==OpticalTargetKind.ENTITY&&target.player.equals(o.target().entityId()));
+        if(!matches)return false;
+        var context=new WeaponLaunchContext(null,null,WeaponSeekerMode.VISIBLE,o.target(),o.position(),target.vel,
+                level.getGameTime(),null,OpticalTuning.DEFAULT_LASER_CODE,1);
+        var round=McreatorArrow.of(new MissiletansheEntity(MianbaosModernwarfareModEntities.MISSILETANSHE.get(),level),20,5);
+        Vec3 dir=o.position().subtract(origin).normalize();
+        round.setPos(origin.x,origin.y,origin.z);
+        round.shoot(dir.x,dir.y,dir.z,2.8f,0);
+        BvrShotWindow.lookAlong(round,dir);
+        if(round instanceof AbstractArrow arrow){arrow.pickup=AbstractArrow.Pickup.DISALLOWED;arrow.setNoGravity(true);}
+        round.getPersistentData().putBoolean("ai_controlled",true);
+        round.getPersistentData().putLong("radaraddon_host_ship",host);
+        round.getPersistentData().putFloat(TaovHeBlast.NBT_AI_HE,TaovHeBlast.AGM1_POWER);
+        var brain=TacSense.brainPos(ship);
+        if(brain==null)return false;
+        RackVsLaunch.stampShipVelocityBeforeSpawn(round,level,brain);
+        if(!OpticalWeaponService.bindObservedAgm(round,context))return false;
+        // Binding precedes Join; no register/PendingPgBind may replace this contract with a radar/GPS lock.
+        if(!level.addFreshEntity(round))return false;
+        var sound=net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS.getValue(new net.minecraft.resources.ResourceLocation("radaraddon","missile_launcher"));
+        if(sound!=null)level.playSound(null,origin.x,origin.y,origin.z,sound,net.minecraft.sounds.SoundSource.BLOCKS,4.5f,.85f);
+        return true;
+    }
+}

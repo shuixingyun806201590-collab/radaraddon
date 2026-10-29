@@ -171,22 +171,22 @@ public final class SeenTerrainAtlas {
         if (map == null || map.isEmpty()) return SeenTerrainSlice.EMPTY;
         // Same slice as before, built with a primitive sort: the boxed long[] rows and comparator sort were ~0.5% of
         // the server thread (spark 10-21), rebuilt whenever a radar stamped a new cell.
+        // PERF-2 (spark XdITLvbybL, 5hSba3Tk3z: up to 5% of the busy server thread): heights are taken in the same pass
+        // as the keys and sorted along with them. Looking each sorted key up again was the cost: pack(cx, cz) hashes to
+        // about cx ^ cz as a Long, so the map's bins are long tree chains.
         long[] packed = new long[map.size()];
+        short[] heights = new short[packed.length];
         int n = 0;
         for (Map.Entry<Long, int[]> e : map.entrySet()) {
             int[] slot = e.getValue();
             if (slot == null || n == packed.length) continue;
-            packed[n++] = e.getKey();
+            packed[n] = e.getKey();
+            heights[n++] = (short) Math.max(1, Math.min(65535, (slot[0] & 0xFFFF) + 1));
         }
         if (n == 0) return SeenTerrainSlice.EMPTY;
         long[] keys = java.util.Arrays.copyOf(packed, n);
-        java.util.Arrays.sort(keys);
-        short[] h = new short[n];
-        for (int i = 0; i < n; i++) {
-            int[] slot = map.get(keys[i]);
-            int v = slot == null ? 0 : slot[0] & 0xFFFF;
-            h[i] = (short) Math.max(1, Math.min(65535, v + 1));
-        }
+        short[] h = java.util.Arrays.copyOf(heights, n);
+        SeenTerrainSort.sort(keys, h, n);
         return new SeenTerrainSlice(keys, h);
     }
 

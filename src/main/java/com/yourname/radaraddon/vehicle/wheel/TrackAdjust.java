@@ -62,6 +62,47 @@ public final class TrackAdjust {
 		return true;
 	}
 
+	// ---- TR-3 履带悬挂界面（TrackConfigPacket）：不靠扳手点哪个面 ----
+
+	/** 本排车头格（诱导轮，{@code front}）/ 车尾格（主动轮）端轮 dy / dz 各挪 ddy / ddz px；抬过挡泥板自动拆侧裙。 */
+	public static void nudgeEnd(Level level, BlockPos pos, boolean front, int ddy, int ddz, Player player) {
+		if (level == null || pos == null || !(level.getBlockState(pos).getBlock() instanceof TrackBlock block)) return;
+		List<BlockPos> row = row(level, pos);
+		if (row.size() < 2) {
+			tell(player, Component.translatable("radaraddon.track.end_only"));
+			return;
+		}
+		TrackBlockEntity be = cell(level, row.get(front ? 0 : row.size() - 1));
+		if (be == null) return;
+		be.setEnd(be.endDy() + ddy, be.endDz() + ddz);
+		if (skirtOn(level, row) && maxDy(level, row) > TrackPose.fenderDyMax(block.kind())) {
+			setSkirt(level, row, false);
+			tell(player, Component.translatable("radaraddon.track.skirt_auto_off"));
+		}
+	}
+
+	/** 本排换下一个外形预设（同扳手点外侧面）。 */
+	public static void nextPreset(Level level, BlockPos pos, Player player) {
+		if (level != null && pos != null && level.getBlockState(pos).getBlock() instanceof TrackBlock block) cyclePreset(level, pos, block.kind(), player);
+	}
+
+	/** 本排拆 / 装侧裙（同扳手潜行点外侧面）。 */
+	public static void flipSkirt(Level level, BlockPos pos, Player player) {
+		BlockState s = level == null || pos == null ? null : level.getBlockState(pos);
+		if (s != null && s.getBlock() instanceof TrackBlock block) toggleSkirt(level, pos, s, block.kind(), player);
+	}
+
+	/** 本排第 i 格（0 = 车头格）；没有 → null。 */
+	public static TrackBlockEntity rowCell(Level level, BlockPos pos, int i) {
+		List<BlockPos> row = row(level, pos);
+		return i >= 0 && i < row.size() ? cell(level, row.get(i)) : null;
+	}
+
+	/** 本排格数。 */
+	public static int rowSize(Level level, BlockPos pos) {
+		return level != null && pos != null && level.getBlockState(pos).getBlock() instanceof TrackBlock ? row(level, pos).size() : 0;
+	}
+
 	/** 整排换下一个预设：两端端轮一起设；马克（端轮高过挡泥板）自动拆侧裙，回到默认自动装回。 */
 	private static void cyclePreset(Level level, BlockPos pos, WheelKind kind, Player player) {
 		List<BlockPos> row = row(level, pos);

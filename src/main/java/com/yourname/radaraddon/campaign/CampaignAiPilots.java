@@ -130,6 +130,15 @@ public final class CampaignAiPilots {
         return !CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==0&&CampaignFront.flat(p.position(),c)<=reach;
     }
 
+    /** HA-2: helicopter-only player policy; world coordinates also for seated crew. */
+    public static boolean legalHeliPlayer(ServerLevel l,long sid,ServerPlayer p){
+        if(!VsPhysics.isLiveLevel(l)||p==null||p.serverLevel()!=l||!p.isAlive()||p instanceof net.minecraftforge.common.util.FakePlayer)return false;
+        Vec3 c;double reach;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);}if(c==null)return false;
+        return !CampaignIntel.exempt(CampaignSavedData.get(l),p)
+                && !CampaignIntel.airborne(l,p)
+                && CampaignFront.flat(CampaignIntel.playerPos(p),c)<=reach;
+    }
+
     /** Server stop / campaign reset: nothing is flown any more (the drivers hand their own hulls back on stop). */
     public static synchronized void clear(){FLOWN.clear();REACH.clear();ZONES.clear();}
     @SubscribeEvent public static void stopped(ServerStoppedEvent e){clear();}

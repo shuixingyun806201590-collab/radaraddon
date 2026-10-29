@@ -111,7 +111,8 @@ public class DeckSimProbe {
  }
 
  WheelBodyState deck() { return new WheelBodyState(cPos, cComShip, frame(cq), cVel, cOmega, cMass); }
- WheelBodyState state() { return new WheelBodyState(pos, comShip, frame(q), vel, omega, mass); }
+ // VW-4：同游戏里 VsWheelInducer 读 VS 转动惯量，求解器按接地点有效质量算
+ WheelBodyState state() { return new WheelBodyState(pos, comShip, frame(q), vel, omega, mass, new double[]{1 / ix, 0, 0, 0, 1 / iy, 0, 0, 0, 1 / iz}); }
  long nanos() { return Math.round(step * DT * 1e9); }
 
  /** 把飞机放到甲板本地 (lx, lz)，静载高度上方 h，姿态与甲板一致，速度 = 甲板该点速度 + 相对速度。 */
@@ -396,7 +397,7 @@ GATES = [
 ]
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe", "WheelGround",
-        "WheelKind", "WheelCommand", "LandingGearPose", "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver"]
+        "WheelKind", "WheelCommand", "LandingGearPose", "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox"]
 
 
 def source_contracts():

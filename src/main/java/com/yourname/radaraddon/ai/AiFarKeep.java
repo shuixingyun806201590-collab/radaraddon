@@ -61,6 +61,11 @@ public final class AiFarKeep {
 	private static final ConcurrentHashMap<Long, Long> CLAIMED = new ConcurrentHashMap<>();
 	static final long CLAIM_TICKS = 200;
 	/**
+	 * Hulls that passed our ownership test (campaign unit, raid / strike / bench / arena team, or flown by our pilots) and when
+	 * (game tick). With our follow ticket held, their TAOV pilot does not need its own view-distance tickets (AiPilotTickets).
+	 */
+	private static final ConcurrentHashMap<Long, Long> OURS = new ConcurrentHashMap<>();
+	/**
 	 * Physics terrain (10-25: AI aircraft slowed or stopped at the edge of loaded chunks). VS only loads terrain for chunks that are a
 	 * key of the ticket map, and the follow / lead tickets above key only their centre chunk: one radius-1 ticket per chunk from
 	 * {@link AiTerrainChunks}. They expire on their own (re-adding refreshes the lifespan), so a chunk left behind drops 3 s later.
@@ -139,6 +144,7 @@ public final class AiFarKeep {
 			if (!campaign && !owned(id, team, lvl)) {
 				return false;
 			}
+			if (lvl instanceof ServerLevel osl) noteOurs(osl, id);
 			apply(be);
 			// A campaign shell (static, flown by teleport) keeps TAOV's 8000 expire range but no world-chunk ticket.
 			if (campaign && com.yourname.radaraddon.campaign.CampaignShell.isShell((ServerLevel) lvl, id)) return true;
@@ -188,7 +194,27 @@ public final class AiFarKeep {
 			if (CLAIMED.size() > 4096) CLAIMED.clear();
 			CLAIMED.put(myId, sl.getGameTime());
 		}
-		if (ours || com.yourname.radaraddon.campaign.CampaignBodies.member(sl, myId)) bumpManagers(ship);
+		if (ours || com.yourname.radaraddon.campaign.CampaignBodies.member(sl, myId)) {
+			bumpManagers(ship);
+			noteOurs(sl, myId);
+		}
+	}
+
+	private static void noteOurs(ServerLevel sl, long id) {
+		if (OURS.size() > 4096) OURS.clear();
+		OURS.put(id, sl.getGameTime());
+	}
+
+	/**
+	 * PERF-3 (plan A): one of our hulls, seen as ours within CLAIM_TICKS, whose follow ticket we hold in this dimension right now.
+	 * Its chunks stay loaded by that ticket (radius 3, entity-ticking round the hull) and the lead / terrain tickets.
+	 */
+	public static boolean holdsChunksFor(ServerLevel sl, long id) {
+		if (sl == null || id <= 0L) return false;
+		Long at = OURS.get(id);
+		if (at == null || sl.getGameTime() - at > CLAIM_TICKS) return false;
+		Integer dim = DIM.get(id);
+		return dim != null && dim == System.identityHashCode(sl.dimension()) && TICKETS.containsKey(id);
 	}
 
 	/** Ours: a raid / strike / bench team tag, an arena side, or touched by one of our pilots in the last CLAIM_TICKS. */

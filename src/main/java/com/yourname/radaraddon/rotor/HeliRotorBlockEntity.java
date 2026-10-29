@@ -3,7 +3,6 @@ package com.yourname.radaraddon.rotor;
 import com.simibubi.create.content.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.menu.HeliRotorMenu;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VSCompat;
@@ -22,7 +21,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
@@ -47,9 +45,6 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     public static final double THRUST_VS_JET = 1.25;
     public static final float FULL_RPM = 256f;
     private static final double TILT_MAX = Math.toRadians(45.0);
-    private static final double DUST_MAX_HEIGHT = 24.0;
-    private static final double DUST_MIN_CLEARANCE = 1.5;
-    private static final int DUST_INTERVAL = 3;
     private static final float BLADE_RAD_PER_TICK = 0.95f;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -64,8 +59,14 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     private Object forceApplier;
     private boolean forceAttached;
     private int shipRefresh;
-    private int dustCooldown;
     private int syncCooldown;
+    /** RS-1 服务端：按世界坐标给附近玩家下发转速比。 */
+    private final RotorSpinSync spinSync = new RotorSpinSync();
+    /** RS-1 客户端：服务端下发的转速比；小于 0 = 没收到，用 Create 转速。 */
+    private float syncedSpin = -1f;
+    /** RS-1 客户端：渲染时按游戏时间积分的桨叶角，不靠客户端方块实体 tick。 */
+    private float clientAngle;
+    private double clientAngleTime = -1.0;
     private String playingAnim = "1";
     private float integrity = 1f;
     private float wingmanSpin;
@@ -129,6 +130,9 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     }
 
     public float spinRatio() {
+        if (syncedSpin >= 0f && level != null && level.isClientSide) {
+            return syncedSpin;
+        }
         if (wingmanSpin > 0.001f) {
             return Mth.clamp(wingmanSpin, 0f, 1.25f);
         }
@@ -177,7 +181,21 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     }
 
     public float bladeAngleRad(float partialTick) {
-        return bladeAngle + spinRatio() * BLADE_RAD_PER_TICK * partialTick;
+        if (level == null || !level.isClientSide) {
+            return bladeAngle + spinRatio() * BLADE_RAD_PER_TICK * partialTick;
+        }
+        double now = level.getGameTime() + partialTick;
+        double dt = clientAngleTime < 0.0 ? 0.0 : now - clientAngleTime;
+        if (dt < 0.0 || dt > 20.0) dt = 0.0;
+        clientAngleTime = now;
+        clientAngle += (float) (spinRatio() * BLADE_RAD_PER_TICK * dt);
+        if (clientAngle > Mth.TWO_PI * 64f) clientAngle %= Mth.TWO_PI;
+        return clientAngle;
+    }
+
+    /** RS-1 客户端：{@code RotorSpinSyncPacket} 到达。 */
+    public void applySyncedSpin(float spin) {
+        syncedSpin = Mth.clamp(spin, 0f, 1.25f);
     }
 
     public String spinAnimName() {
@@ -315,8 +333,6 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
         super.tick();
         if (level == null) return;
         if (level.isClientSide) {
-            bladeAngle += spinRatio() * BLADE_RAD_PER_TICK;
-            if (bladeAngle > Mth.TWO_PI * 64f) bladeAngle %= Mth.TWO_PI;
             try {
                 Class.forName("com.yourname.radaraddon.client.HeliRotorClientHooks")
                         .getMethod("onTick", HeliRotorBlockEntity.class, Level.class, BlockPos.class)
@@ -337,6 +353,9 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
 
         double k = kineticFactor() * Math.max(0.0, integrity);
         deliveredThrust = commandedThrust * k;
+        if (level instanceof ServerLevel sl) {
+            spinSync.tick(sl, worldPosition, spinRatio());
+        }
 
         shipRefresh++;
         if (cachedShip == null || shipRefresh >= 40) {
@@ -381,17 +400,6 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
             Vec3 torque = r.cross(worldForce);
             if (torque.lengthSqr() > 1e-6) {
                 VsPhysics.applyTorque(ship, forceApplier, torque);
-            }
-        }
-
-        dustCooldown--;
-        if (dustCooldown <= 0 && spinRatio() > 0.2f && level instanceof ServerLevel sl
-                && !kind.isTail()
-                && com.yourname.radaraddon.vs2.PhysicsLoadGovernor.allowDust()) {
-            dustCooldown = DUST_INTERVAL;
-            try {
-                spawnDust(sl, worldPosition, spinRatio());
-            } catch (Throwable ignored) {
             }
         }
 
@@ -440,73 +448,6 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
         Vec3 dir = basisH.scale(sh).add(basisV.scale(sv)).add(basisT.scale(st));
         if (dir.lengthSqr() < 1e-8) return basisT;
         return dir.normalize();
-    }
-
-    private static void spawnDust(ServerLevel sl, BlockPos rotorPos, float spin) {
-        Vec3 world = VsShipCache.getBlockWorldPos(sl, rotorPos);
-        if (world == null || !Double.isFinite(world.x)) return;
-
-        int gx = Mth.floor(world.x);
-        int gz = Mth.floor(world.z);
-        if (!sl.hasChunk(gx >> 4, gz >> 4)) return;
-
-        double groundY = findTerrainY(sl, gx, gz, world.y);
-        if (Double.isNaN(groundY)) return;
-
-        double clearance = world.y - groundY;
-        if (clearance < DUST_MIN_CLEARANCE || clearance > DUST_MAX_HEIGHT) return;
-
-        double strength = spin * (1.0 - clearance / DUST_MAX_HEIGHT);
-        if (strength < 0.1) return;
-
-        int count = Mth.clamp((int) (16 + strength * 36), 14, 52);
-        double discR = 3.5 + strength * 7.0;
-        double blow = 0.28 + strength * 0.75;
-        double cx = world.x;
-        double cy = groundY + 0.12;
-        double cz = world.z;
-        var rand = sl.random;
-
-        for (int i = 0; i < count; i++) {
-            double angle = rand.nextDouble() * Mth.TWO_PI;
-            double r = Math.sqrt(rand.nextDouble()) * discR;
-            double px = cx + Math.cos(angle) * r;
-            double pz = cz + Math.sin(angle) * r;
-            double nx = Math.cos(angle);
-            double nz = Math.sin(angle);
-            double speed = blow * (0.55 + rand.nextDouble() * 0.85);
-            double vx = nx * speed;
-            double vz = nz * speed;
-            double vy = 0.02 + rand.nextDouble() * 0.07 * strength;
-
-            sl.sendParticles(ModParticles.ROTOR_DUST.get(),
-                    px, cy, pz, 0, vx, vy, vz, 1.0);
-            if ((i & 1) == 0) {
-                sl.sendParticles(ModParticles.ROTOR_DUST.get(),
-                        px, cy + 0.05, pz, 0, vx * 0.85, vy * 1.1, vz * 0.85, 1.0);
-            }
-            if (strength > 0.25 && (i % 3) == 0) {
-                sl.sendParticles(ModParticles.ROTOR_SAND.get(),
-                        px, cy, pz, 0, vx * 1.25, vy * 0.45, vz * 1.25, 1.0);
-            }
-        }
-    }
-
-    private static double findTerrainY(Level level, int gx, int gz, double rotorWorldY) {
-        int hm = level.getHeight(Heightmap.Types.MOTION_BLOCKING, gx, gz);
-        if (hm > level.getMinBuildHeight() && (rotorWorldY - hm) <= DUST_MAX_HEIGHT + 2) {
-            return hm;
-        }
-        int startY = Math.min(Mth.floor(rotorWorldY) - 1, level.getMaxBuildHeight() - 1);
-        int minY = Math.max(level.getMinBuildHeight(), startY - (int) DUST_MAX_HEIGHT - 2);
-        for (int y = startY; y >= minY; y--) {
-            BlockPos p = new BlockPos(gx, y, gz);
-            BlockState st = level.getBlockState(p);
-            if (st.isAir()) continue;
-            if (st.getCollisionShape(level, p).isEmpty() && st.getFluidState().isEmpty()) continue;
-            return y + 1.0;
-        }
-        return Double.NaN;
     }
 
     @Override
