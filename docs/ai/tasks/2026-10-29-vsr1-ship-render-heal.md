@@ -38,7 +38,7 @@ AI 船刷出后整船可见；若仍缺块，`/radar_client ship_probe` 一次�
 - 游戏内（交整合卡）：① 刷 8 艘 AI 船；缺块时先 `/radar_client ship_probe`，把结论行和 `latest.log` 的 `[VSR]` 行贴回卡；OP 再跑 `/radar_vsr probe` 对照；② `/radar_client ship_redraw` 后立即恢复（看 `[VSR] resend ship … chunks=`）；③ 刷船后日志有 `[VSR] resend ship <id> … pass=1..3`；④ 帧率与网络无明显影响；⑤ `/radar_vsr auto off` 对照能否复现。
 
 ## 5 自检
-- [x] 已推送：`fix/vs-ship-render-heal`（提交号见第 6 段）
+- [x] 已推送：`fix/vs-ship-render-heal@2032233b`
 - [x] 编译通过（替代法，非整包）：第 6 段
 - [x] `test_vs_render_heal.py` 通过；变异 42/42 被抓
 - [x] 回归：变异"heal 退回冻结 AABB"、"补发给所有玩家/跨维度/启动时全补"、"重建顺序留队尾"均被抓
@@ -50,7 +50,7 @@ AI 船刷出后整船可见；若仍缺块，`/radar_client ship_probe` 一次�
 - **编译通过（替代法）**：临时 ForgeGradle 6 工程取 Forge 1.20.1-47.2.0 official、VS `valkyrienskies-120-forge:2.3.0-beta.10`、core api、Embeddium 0.3.31 共 104 个 jar；JDK 17.0.21 `javac --release 17 -sourcepath src/main/java -XDshould-stop.ifError=FLOW` 编全部新/改文件：基线 `f793fb8e` 5728 条 = 本分支 5728 条，按"文件+消息"diff 为空（均为缺本地 `libs/`）；新/改文件 0 错。向客户端/公共/服务端新文件注入 7 处错误全部报出。
 - **替身通过**：`test_vs_render_heal.py` 全过（Java 探针 6 组 + 契约 + 变异 42/42）。
 - **运行待验**：是否真是 (a)（看 probe 结论）、补发后是否恢复、mixin 应用顺序、帧率/带宽。整包 `reobfJar` 交 Grok。
-- 提交：第一轮 `7af1f8a8`/`099190f8`；本轮见分支 HEAD（随代码推送）。
+- 提交：第一轮 `7af1f8a8`/`099190f8`；本轮代码 `2032233b`，本行为随后的文档补记。
 
 ## 7 风险与未知（推测，未实机证实）
 - 根因仍未实机定位：(a) 的触发机制（延后发送失败而 core 已标记）是源码推断；用户场景是否满足 `player.level() != level` 或 holder 为空，要 probe 结果确认。若 probe 显示客户端数据、就绪、活动表都正常而仍不可见，需再查（Oculus 阴影/DH 叠加等），带证据回卡。
