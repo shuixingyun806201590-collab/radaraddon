@@ -426,10 +426,11 @@ def wiring():
     keys = (SRC / "client/TrackHydroKeys.java").read_text(encoding="utf-8")
     scr = (SRC / "client/screen/TrackConfigScreen.java").read_text(encoding="utf-8")
     mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
-    # TR-4 加修理包（编号 2）按规矩升到协议 2（原 TR-3 写的是协议 1 / 2 个包，见 TR-4 卡修改申请）
-    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "2"' in net and net.count("registerMessage(") == 3
+    # TR-4 加修理包（编号 2）按规矩升到协议 2（原 TR-3 写的是协议 1 / 2 个包，见 TR-4 卡修改申请）；
+    # TR-5 C 包不变、双端语义变了（甩掉履带实体的生成数据改逐块、排尾格新同步键）→ 协议 3
+    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "3"' in net and net.count("registerMessage(") == 3
           and "TrackRepairPacket::handle" in net and "TrackNetwork.register();" in mod,
-          "液气 / 界面 / 修履带走独立通道 radaraddon:track 协议 2（3 个 C2S 包），主通道不动")
+          "液气 / 界面 / 修履带走独立通道 radaraddon:track 协议 3（3 个 C2S 包），主通道不动")
     check('putDouble("TrackHydroTarget"' in be and 'putDouble("TrackHydroNow"' in be and 'putByteArray("TrackHydroCh"' in be
           and "protected double extensionNow()" in be and "protected double extensionNow()" in base,
           "液气升高：新 NBT 键 TrackHydro*，交给物理当支柱伸出量（起落架默认仍是加长）")
@@ -468,9 +469,17 @@ def wiring():
     check("REPAIR_SECONDS = 8.0, SPLICE_SECONDS = 16.0, RELAY_RANGE = 6.0" in be and "REPAIR_KEEP_TICKS = 600" in be
           and '"radaraddon.track.repair.moving"' in be and '"radaraddon.track.repair.far"' in be and "thrown.discard()" in be,
           "修理：8 s、找不到地上那条 16 s、离地上那条 ≤ 6 m、车在动修不了、松手保留 30 s、接回去删实体")
-    check("brokenMove >= TrackDamage.THROW_AFTER || slackMove >= TrackDamage.SLACK_THROW) throwTrack();" in be
+    # TR-5 C 取代 TR-4 的"断带开 1.5 m 整条甩掉"：断带边开边铺（TrackUnwind），全部铺完才甩；诱导轮坏开 4 m 甩带不变
+    check("if (unwind != null && unwind.state() == TrackUnwind.DONE) throwTrack(unwind);" in be
+          and "else if (slackMove >= TrackDamage.SLACK_THROW) throwTrack(null);" in be
           and 'tag.putDouble("TrackBeltHp"' in be and 'tag.putBoolean("TrackBeltOff"' in be and 'tag.putUUID("TrackThrownId"' in be,
-          "断带开 1.5 m / 诱导轮坏开 4 m 甩带；新 NBT 键 TrackBeltHp / RoadHp / EndHp / BeltOff / ThrownId")
+          "断带边开边铺、铺完甩掉（TR-5）/ 诱导轮坏开 4 m 甩带；NBT 键 TrackBeltHp / RoadHp / EndHp / BeltOff / ThrownId")
+    thrown = (WHEEL / "ThrownTrackEntity.java").read_text(encoding="utf-8")
+    check('tag.putByte("TrackUnwindState"' in be and 'tag.putFloat("TrackBreakAt"' in be and 'tag.putShort("TrackLaid"' in be
+          and 'tag.putLongArray("TrackUnwindData"' in be and 'tag.contains("Plates", Tag.TAG_LIST)' in thrown
+          and 'tag.getList("Links", Tag.TAG_FLOAT)' in thrown and "protected WheelHeightProbe groundProbe(" in be
+          and "return new WheelLevelProbe(level);" in base and "TrackChainProbe.wrap(base, layers" in be,
+          "TR-5 断带链条：新 NBT 键 TrackUnwindState / BreakAt / Laid / UnwindData；甩掉的履带逐块存（旧直链照读）；履带格接地采样叠链条（其他车轮仍只看方块）")
     check("THROWN_TRACK = ENTITIES.register(" in mod and '"thrown_track"' in mod, "新实体 radaraddon:thrown_track 已注册")
     # TR-4 C：扬尘 / 打滑烟 / 水花 / 雪 / 排气烟 / 命中 / 修理效果不用原版粒子和方块贴图（验收 7）；驾驶反馈各类顶层类
     for name, path in (("TrackEffects", SRC / "client/TrackEffects.java"), ("TrackDriveFx", SRC / "client/TrackDriveFx.java"),
@@ -491,6 +500,7 @@ def wiring():
     for name, path in (("TrackDriveFx", SRC / "client/TrackDriveFx.java"), ("TrackDriveState", SRC / "client/TrackDriveState.java"),
                        ("TrackLoopSound", SRC / "client/TrackLoopSound.java"), ("TrackRepairClient", SRC / "client/TrackRepairClient.java"),
                        ("ThrownTrackRenderer", SRC / "client/ThrownTrackRenderer.java"), ("ThrownTrackGeoModel", SRC / "client/ThrownTrackGeoModel.java"),
+                       ("TrackUnwindView", SRC / "client/TrackUnwindView.java"),
                        ("ThrownTrackEntity", WHEEL / "ThrownTrackEntity.java"), ("TrackArmor", WHEEL / "TrackArmor.java"),
                        ("TrackDamageFx", WHEEL / "TrackDamageFx.java"), ("TrackRepairPacket", SRC / "network/TrackRepairPacket.java")):
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", path.read_text(encoding="utf-8"), flags=re.S)

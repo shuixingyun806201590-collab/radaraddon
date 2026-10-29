@@ -2,9 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import com.yourname.radaraddon.vehicle.wheel.ThrownTrackEntity;
-import com.yourname.radaraddon.vehicle.wheel.TrackPose;
 import javax.annotation.Nullable;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -17,8 +15,8 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
 /**
- * TR-4 甩掉的履带：履带模型里只留 {@code link} 骨骼，沿实体存的直链（每块 {@link ThrownTrackEntity#SPACING} m、贴着地形的高度与俯仰）
- * 重复画；模型 −Z 转到链的方向。每块用它所在位置的光照。顶层类。
+ * TR-4 甩掉的履带：履带模型里只留 {@code link} 骨骼，按实体存的每块板（TR-5：板心离实体位置、水平走向角、俯仰）重复画；
+ * 模型轴 = 世界轴（不转整体），每块用骨骼的 posX/Y/Z + rotY（走向）+ rotX（俯仰）摆，用它所在位置的光照。顶层类。
  */
 public class ThrownTrackRenderer extends GeoEntityRenderer<ThrownTrackEntity> {
 	public ThrownTrackRenderer(EntityRendererProvider.Context ctx) {
@@ -26,10 +24,9 @@ public class ThrownTrackRenderer extends GeoEntityRenderer<ThrownTrackEntity> {
 		this.shadowRadius = 0.0f;
 	}
 
-	/** 模型 −Z 对准链的方向 (dirX, dirZ)：绕 Y 转 θ 后 (0, 0, −1) → (−sin θ, 0, −cos θ)。 */
+	/** 模型轴对齐世界轴：每块自己转（{@link #renderRecursively}）。 */
 	@Override
 	protected void applyRotations(ThrownTrackEntity e, PoseStack poseStack, float ageInTicks, float rotationYaw, float partialTick) {
-		poseStack.mulPose(Axis.YP.rotation((float) Math.atan2(-e.dirX(), -e.dirZ())));
 	}
 
 	@Override
@@ -51,17 +48,24 @@ public class ThrownTrackRenderer extends GeoEntityRenderer<ThrownTrackEntity> {
 					packedOverlay, red, green, blue, alpha);
 			return;
 		}
-		// 每块履带板的中心离地半个板厚；静止骨骼在下段履带中心线（TrackPose.bottomY）
-		double lift = TrackPose.beltPx(e.kind()) / 2.0 - TrackPose.bottomY(e.kind());
+		// 骨骼静止时板心在枢轴上；GeckoLib 位移 x 取反（translate(−posX / 16)），y / z 不取反；rotY 绕 +Y（走向）、rotX 绕 +X（俯仰，抬头为负）
+		float pvx = bone.getPivotX(), pvy = bone.getPivotY(), pvz = bone.getPivotZ();
 		for (int k = 0; k < e.links(); k++) {
-			bone.setPosY((float) (e.linkY(k) * 16.0 + lift));
-			bone.setPosZ((float) (-k * TrackPose.LINK_PITCH));
-			bone.setRotX(e.linkPitch(k));
+			bone.setPosX(pvx - e.linkX(k) * 16.0f);
+			bone.setPosY(e.linkY(k) * 16.0f - pvy);
+			bone.setPosZ(e.linkZ(k) * 16.0f - pvz);
+			bone.setRotY(e.linkYaw(k));
+			bone.setRotX(-e.linkPitch(k));
 			bone.setHidden(false);
 			int light = LevelRenderer.getLightColor(e.level(), BlockPos.containing(e.linkPos(k).add(0, 0.3, 0)));
 			super.renderRecursively(poseStack, e, bone, renderType, bufferSource, buffer, isReRender, partialTick, light,
 					packedOverlay, red, green, blue, alpha);
 		}
+		bone.setPosX(0f);
+		bone.setPosY(0f);
+		bone.setPosZ(0f);
+		bone.setRotY(0f);
+		bone.setRotX(0f);
 	}
 
 	@Override
