@@ -30,6 +30,19 @@ public final class LessonConsolePainter {
         LessonGpsPainter.class.getName();
         LessonFuelerPainter.class.getName();
         LessonAntennaPainter.class.getName();
+        LessonUiKit.class.getName();
+        LessonTrackHudPainter.class.getName();
+        LessonHudScopePainter.class.getName();
+        LessonAirRadarPainter.class.getName();
+        LessonEoPainter.class.getName();
+        LessonEmalsPainter.class.getName();
+        LessonEcsPainter.class.getName();
+        LessonShipCorePainter.class.getName();
+        LessonTelPainter.class.getName();
+        LessonConsoleManualPainter.class.getName();
+        LessonConsoleSeatPainter.class.getName();
+        LessonSonarPainter.class.getName();
+        LessonArrayPainter.class.getName();
     }
 
     /** 假鼠标：真机 GUI 归一化坐标。 */
@@ -94,10 +107,14 @@ public final class LessonConsolePainter {
 
     public static void paint(GuiGraphics g, Font font, LessonPlayer player, int x, int y, int w, int h) {
         if (player == null || w < 80 || h < 80) return;
-        boolean fueler = LessonFuelerPainter.uses(player);
-        boolean gps = LessonGpsPainter.uses(player);
-        boolean fcr = !fueler && !gps && LessonFcrPainter.uses(player);
-        if (fueler) {
+        int kind = gal2Kind(player);
+        boolean fueler = kind < 0 && LessonFuelerPainter.uses(player);
+        boolean gps = kind < 0 && LessonGpsPainter.uses(player);
+        boolean fcr = kind < 0 && !fueler && !gps && LessonFcrPainter.uses(player);
+        if (kind >= 0) {
+            nativeW = gal2W(kind);
+            nativeH = gal2H(kind);
+        } else if (fueler) {
             nativeW = LessonFuelerPainter.NW;
             nativeH = LessonFuelerPainter.NH;
         } else if (gps) {
@@ -120,7 +137,8 @@ public final class LessonConsolePainter {
         g.pose().pushPose();
         g.pose().translate(ox, oy, 0);
         g.pose().scale(scale, scale, 1f);
-        if (fueler) LessonFuelerPainter.paintNative(g, font, player);
+        if (kind >= 0) gal2Paint(kind, g, font, player);
+        else if (fueler) LessonFuelerPainter.paintNative(g, font, player);
         else if (gps) LessonGpsPainter.paintNative(g, font, player);
         else if (fcr) LessonFcrPainter.paintNative(g, font, player);
         else LessonSearchPainter.paintNative(g, font, player);
@@ -129,6 +147,74 @@ public final class LessonConsolePainter {
         RadarGuiTheme.drawCornerBrackets(g, x, y, w, h, RadarGuiTheme.C_ACCENT, 10);
         if (player.guiZoom > 1.15f) {
             g.drawString(font, "FOCUS", x + 6, y + 4, RadarGuiTheme.C_AMBER, false);
+        }
+    }
+
+    /** GAL-2 新画家：-1 = 老四课的画家。 */
+    private static int gal2Kind(LessonPlayer p) {
+        if (LessonTrackHudPainter.uses(p)) return 0;
+        if (LessonHudScopePainter.uses(p)) return 1;
+        if (LessonAirRadarPainter.uses(p)) return 2;
+        if (LessonEoPainter.uses(p)) return 3;
+        if (LessonEmalsPainter.uses(p)) return 4;
+        if (LessonEcsPainter.uses(p)) return 5;
+        if (LessonShipCorePainter.uses(p)) return 6;
+        if (LessonTelPainter.uses(p)) return 7;
+        if (LessonConsoleManualPainter.uses(p)) return 8;
+        if (LessonConsoleSeatPainter.uses(p)) return 9;
+        if (LessonSonarPainter.uses(p)) return 10;
+        if (LessonArrayPainter.uses(p)) return 11;
+        return -1;
+    }
+
+    private static int gal2W(int kind) {
+        return switch (kind) {
+            case 0 -> LessonTrackHudPainter.NW;
+            case 1 -> LessonHudScopePainter.NW;
+            case 2 -> LessonAirRadarPainter.NW;
+            case 3 -> LessonEoPainter.NW;
+            case 4 -> LessonEmalsPainter.NW;
+            case 5 -> LessonEcsPainter.NW;
+            case 6 -> LessonShipCorePainter.NW;
+            case 7 -> LessonTelPainter.NW;
+            case 8 -> LessonConsoleManualPainter.NW;
+            case 9 -> LessonConsoleSeatPainter.NW;
+            case 10 -> LessonSonarPainter.NW;
+            default -> LessonArrayPainter.NW;
+        };
+    }
+
+    private static int gal2H(int kind) {
+        return switch (kind) {
+            case 0 -> LessonTrackHudPainter.NH;
+            case 1 -> LessonHudScopePainter.NH;
+            case 2 -> LessonAirRadarPainter.NH;
+            case 3 -> LessonEoPainter.NH;
+            case 4 -> LessonEmalsPainter.NH;
+            case 5 -> LessonEcsPainter.NH;
+            case 6 -> LessonShipCorePainter.NH;
+            case 7 -> LessonTelPainter.NH;
+            case 8 -> LessonConsoleManualPainter.NH;
+            case 9 -> LessonConsoleSeatPainter.NH;
+            case 10 -> LessonSonarPainter.NH;
+            default -> LessonArrayPainter.NH;
+        };
+    }
+
+    private static void gal2Paint(int kind, GuiGraphics g, Font font, LessonPlayer p) {
+        switch (kind) {
+            case 0 -> LessonTrackHudPainter.paintNative(g, font, p);
+            case 1 -> LessonHudScopePainter.paintNative(g, font, p);
+            case 2 -> LessonAirRadarPainter.paintNative(g, font, p);
+            case 3 -> LessonEoPainter.paintNative(g, font, p);
+            case 4 -> LessonEmalsPainter.paintNative(g, font, p);
+            case 5 -> LessonEcsPainter.paintNative(g, font, p);
+            case 6 -> LessonShipCorePainter.paintNative(g, font, p);
+            case 7 -> LessonTelPainter.paintNative(g, font, p);
+            case 8 -> LessonConsoleManualPainter.paintNative(g, font, p);
+            case 9 -> LessonConsoleSeatPainter.paintNative(g, font, p);
+            case 10 -> LessonSonarPainter.paintNative(g, font, p);
+            default -> LessonArrayPainter.paintNative(g, font, p);
         }
     }
 
