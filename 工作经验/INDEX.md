@@ -2,12 +2,10 @@
 
 [模板](../docs/ai/templates/lesson.md) · [技术卡](tech/INDEX.md)
 
-- `不贴合MC 四阶外壳 UV`→[像素材质](tech/TK-ART-001-minecraft-pixel-materials.md)；视觉待验。
-
 ## 定位
 - `Create SRG render final newBlockEntity`→[构建入口](lessons/create-srg-render-build.md)；编译过，游戏待验。
 - [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)；`观战抽搐 音爆不响`→[帧序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)
-- 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删怪](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR→[链路](lessons/campaign-asm-chain.md)。
+- 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删怪](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR→[链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)。
 - `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备`→[R2武器事实](lessons/ds-weapon-facts.md)；替身过，整层/游戏待验。
@@ -16,25 +14,26 @@
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)；`炸了5分钟才坏 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电与发射](lessons/eo-observation-authority.md)；替身过待验。
 - `导弹过靶 AGM回追 关车悬停`→[气动能量](lessons/missile-aero-energy.md)。
+- `玩家弹打AI机 箔条每tick 锚点近炸`→[BAL1](lessons/player-missile-vs-ai.md)；待验
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署与传输](lessons/ds-workbench-deployment.md)；生产接缝已修，V2缺口未放行。
-- `jh17/直升机 打不准 VS船`→[对地瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)；替身过待验。
+- `jh17多轮/VS/AGM`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[实体早退适配审查](lessons/munition-adapter-audit.md)；替身实机待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的与接触](lessons/munition-guidance-contact.md)；替身实机待验。
 - `旋翼别人看不转 扬尘不一致`→[旋翼同步](lessons/rotor-sync.md)；待验。
 - `spark CC广播 getNow toDrop 票普查 存档`→[性能](lessons/server-perf-patches.md)/[区块](lessons/chunk-holder-scans.md)/[普查](lessons/chunk-ticket-census.md)；`AI交界减速`→[地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)。实机待验。
-- `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制与预测](lessons/munition-control-prediction.md)；G2替身过，滑翔弹实机未验。
+- `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制与预测](lessons/munition-control-prediction.md)；待验。
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴`→[逻辑弹药边界](lessons/munition-runtime.md)；替身过待验。
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3`→[EVENT一票与等待过期](lessons/munition-event-leases.md)；替身过，G1/G2待验。
 - `远距停飞 近似1835 等待1937 前探票 船坞缺块`→[远距续飞与租约](lessons/munition-farflight.md)；替身实机待验。
-- `虚拟弹无特效 烟预算超限 高度任务代次 ID冲突`→[特效与高度任务](lessons/munition-fx-height.md)；替身过待验。
+- `虚拟弹/扫射特效 烟预算 高度代次 ID冲突`→[特效与高度任务](lessons/munition-fx-height.md)；替身过待验。
 - `机炮吊舱 开一炮卡一下 逻辑弹 CBC穿甲高爆 RcwsPerf`→[吊舱CBC弹](lessons/gun-pod-cbc.md)；替身过待验。
-- `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)。
-- `车轮 轮胎`→[车轮](lessons/vs-wheels.md)/[抖溜](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[起落架](lessons/landing-gear.md)/[弹射](lessons/emals-deck.md)/[阻拦](lessons/arresting-gear.md)
+- `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)；`舰船AI核心 玩家 敌我 炮塔`→[SH-3](lessons/ship-ai-player-core.md)。
+- `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)
 - `所有船消失 industry dropShips claim 维度`→[跨维度删船](lessons/ship-dimension.md)。
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)；末包已迁出，实机未验。
 - `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)；待验
 - `AI打自己人`→[互射](lessons/ai-friendly-fire.md)
-- `机载雷达自锁 附属船 AESA看不到 近距串台`→[本机与距离](lessons/airborne-own-airframe.md)；`光栅 跟踪 头瞄`→[AR-1](lessons/airborne-radar-raster.md)。
+- `机载雷达自锁 附属船 AESA 串台 ANT 光栅`→[本机](lessons/airborne-own-airframe.md)/[AR-ANT](lessons/airborne-ant-crosstalk.md)/[AR-1](lessons/airborne-radar-raster.md)。
 
 ## 旧笔记
 [历史入口](legacy-index.md)：tick/火控/飞行弹/远距/旧交接/未入树。

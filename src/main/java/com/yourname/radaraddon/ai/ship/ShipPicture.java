@@ -31,4 +31,13 @@ public final class ShipPicture {
 	public TacV slot = TacV.ZERO;
 	/** Fleet: wingmen following this hull (a lead patrols a wider circle so the wedge is not wrung round tight turns). */
 	public int followers;
+	/**
+	 * SH-3 (a player-placed core): the owner's order; the patrol radius (m, 0 = the campaign's defaults); the GOTO point; whether the
+	 * rules of engagement let the guns fire now (ShipIffRule.mayFire: FREE, or RETURN_FIRE once fired upon); whether the hull is at
+	 * its GOTO point / holding. The campaign's warships: PATROL, radius 0, mayFire true.
+	 */
+	public ShipOrder order = ShipOrder.PATROL;
+	public double patrolRadius;
+	public TacV goal = TacV.ZERO;
+	public boolean mayFire = true;
 }

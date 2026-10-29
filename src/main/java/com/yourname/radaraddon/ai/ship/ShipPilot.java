@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.ai.ship;
 
+import com.yourname.radaraddon.ai.ship.core.ShipCoreBlockEntity;
+import com.yourname.radaraddon.ai.ship.core.ShipCores;
 import com.yourname.radaraddon.ai.ship.nav.ShipNavCommand;
 import com.yourname.radaraddon.ai.ship.nav.ShipNavContact;
 import com.yourname.radaraddon.ai.ship.nav.ShipNavFormation;
@@ -17,6 +19,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * One warship flown by the ship AI (SH-1). Every tick: its own state from the hull (position, velocity, heading from the ai_helm facing,
@@ -29,11 +32,15 @@ import java.util.List;
  * <li>Pivot sign: the helm turns about the ship's +Y (AIHelmForceInducer), so heading rises with the pivot while that axis points up in
  * the world; then checked on the water: SIGN_SAMPLES turning ticks mostly against the command flip it (logged).</li>
  * <li>A hull whose helm cannot be written for DEAD_TICKS (shot off, TAOV gone) is let go ({@link #dead}).</li>
+ * <li>SH-3, a hull with a player-placed core ({@link #owner} set): the owner's order, rules of engagement, radius, centre and GOTO point
+ * are read from the core every tick; targets by the owner's IFF rule (ShipOwnerPolicy); the guns are the hull's real CBC cannons
+ * (ShipGuns), the missiles virtual as SH-1 (rounds come back slowly, ASM_REGEN / SAM_REGEN); FOLLOW keeps a slot behind the owner's
+ * hull (ShipDriver.escorts). A core switched off or removed hands the hull back ({@link #coreGone}).</li>
  * </ul>
  * Server thread. Top-level class.
  */
 public final class ShipPilot {
-	static final long SCAN_EVERY = 10, PROBE_EVERY = 200;
+	static final long SCAN_EVERY = 10, PROBE_EVERY = 200, ASM_REGEN = 2400, SAM_REGEN = 400;
 	static final int DEAD_TICKS = 40, SIGN_SAMPLES = 60, SIGN_FLIP = 30, LOG_KEEP = 12;
 	static final double SCAN_REACH = 8000;
 
@@ -47,11 +54,21 @@ public final class ShipPilot {
 	double hp = 1;
 	boolean recall;
 	final long source;
+	/** Whose targets: the campaign's rule, or the owner's IFF rule (SH-3). */
+	public final ShipTargetPolicy policy;
+	/** SH-3: the player whose core this is (null for the campaign's hulls). */
+	public final UUID owner;
+	final ShipGuns guns = new ShipGuns();
 	ShipTarget target, air;
 	int asm, sam;
+	private long asmAt, samAt;
 	/** Fleet (ShipDriver.fleets): the lead this hull follows (null = it leads or sails alone) and its slot number. */
 	ShipPilot lead;
 	int slotIndex, followers;
+	/** SH-3 FOLLOW: a lead that is not a pilot (the owner's own hull, or the owner on foot), refreshed by ShipDriver every tick. */
+	boolean extLead;
+	Vec3 leadPos;
+	double leadHeading, leadSpeed;
 	/** As flagship: its wingmen in slot order; every member: the fleet's ship ids (the guard's smaller member margins). */
 	final List<ShipPilot> wings = new ArrayList<>();
 	List<Long> fleet;
@@ -71,13 +88,17 @@ public final class ShipPilot {
 	public String steer = "", gunWhy = "";
 	int refusals;
 	public boolean dead;
+	/** SH-3: the core is switched off or no longer on the hull: hand it back (may be taken again when a core is back). */
+	public boolean coreGone;
 	private final ArrayDeque<String> log = new ArrayDeque<>();
 
-	ShipPilot(long sid, ShipLoadout loadout, Vec3 home, long source) {
+	ShipPilot(long sid, ShipLoadout loadout, Vec3 home, long source, ShipTargetPolicy policy, UUID owner) {
 		this.sid = sid;
 		this.loadout = loadout;
 		this.home = home;
 		this.source = source;
+		this.policy = policy;
+		this.owner = owner;
 		this.asm = loadout.asmRounds;
 		this.sam = loadout.samRounds;
 	}
@@ -88,6 +109,10 @@ public final class ShipPilot {
 		if (p == null) return;
 		Vec3 v = VsPhysics.pointVelocity(ship, p);
 		if (v == null) v = Vec3.ZERO;
+		if (owner != null && !settings(l, p)) {
+			coreGone = true;
+			return;
+		}
 		if (frontLocal == null || now - probedAt >= PROBE_EVERY) {
 			double[] bow = ShipHelm.bow(l, ship, sid);
 			probedAt = now;
@@ -113,22 +138,27 @@ public final class ShipPilot {
 		speed = v.dot(flatFwd);
 
 		if (now % SCAN_EVERY == sid % SCAN_EVERY) {
-			ShipTarget t = ShipSense.surface(l, sid, p, SCAN_REACH);
-			if (t == null && lead != null && lead.target != null) t = ShipSense.now(l, sid, lead.target, p);
+			if (owner != null) ShipAttackLog.scan(l, sid, VsPhysics.worldBounds(ship), now);
+			ShipTarget t = null;
+			long attacker = owner == null ? 0 : ShipAttackLog.attackerOf(sid, now);
+			if (attacker > 0) t = ShipSense.hull(l, sid, attacker, p, SCAN_REACH, policy);
+			if (t == null) t = ShipSense.surface(l, sid, p, SCAN_REACH, policy);
+			if (t == null && lead != null && lead.target != null) t = ShipSense.now(l, sid, lead.target, p, policy);
 			if (t != null && (target == null || t.shipId != target.shipId || t.player != target.player)) note(now, "目标 " + t.label() + " " + Math.round(t.dist) + " m");
 			target = t;
-			air = ShipSense.air(l, sid, p, loadout.samMax);
+			air = ShipSense.air(l, sid, p, loadout.samMax, policy);
 		} else {
-			target = ShipSense.now(l, sid, target, p);
-			air = ShipSense.now(l, sid, air, p);
+			target = ShipSense.now(l, sid, target, p, policy);
+			air = ShipSense.now(l, sid, air, p, policy);
 		}
+		if (owner != null) regen(now);
 
 		AABB yard = VS2ReflectionHelper.getShipyardAABB(ship);
 		double radius = yard == null ? 20 : Math.max(yard.getXsize(), yard.getZsize()) / 2;
 		if (nav == null) nav = new ShipNavDrive(ShipNavDrive.hull(loadout, radius));
 		nav.hull.radius = radius;
 		ShipNavSlot slot = slot();
-		fill(now, radius, slot);
+		fill(l, now, radius, slot);
 		ShipMode was = mem.mode;
 		cmd = ShipPlanner.plan(pic, mem, loadout);
 		if (cmd.mode != was) note(now, cmd.mode.label + "：" + cmd.why);
@@ -154,19 +184,59 @@ public final class ShipPilot {
 	}
 
 	/**
+	 * SH-3: the owner's settings from the core this tick (order, rules of engagement, radius, centre, GOTO point, the engage-unset
+	 * switch); the centre is set to where the hull is the first time. False when the core is gone or switched off.
+	 */
+	private boolean settings(ServerLevel l, Vec3 p) {
+		ShipCoreBlockEntity core = ShipCores.entity(l, sid);
+		if (core == null || !core.on()) return false;
+		if (!core.centreSet()) core.setCentre((int) Math.floor(p.x), (int) Math.floor(p.z));
+		home = new Vec3(core.centreX() + 0.5, p.y, core.centreZ() + 0.5);
+		pic.order = core.order();
+		pic.patrolRadius = core.radius();
+		pic.goal = core.goalSet() ? new TacV(core.goalX() + 0.5, p.y, core.goalZ() + 0.5) : tv(p);
+		if (policy instanceof ShipOwnerPolicy op) {
+			op.roe = core.roe();
+			op.engageUnset = core.engageUnset();
+		}
+		return true;
+	}
+
+	/** SH-3: the virtual missiles come back slowly (one anti-ship round every ASM_REGEN ticks, one surface-to-air every SAM_REGEN). */
+	private void regen(long now) {
+		if (asmAt == 0) asmAt = now;
+		if (samAt == 0) samAt = now;
+		if (asm < loadout.asmRounds && now - asmAt >= ASM_REGEN) {
+			asm++;
+			asmAt = now;
+		} else if (asm >= loadout.asmRounds) asmAt = now;
+		if (sam < loadout.samRounds && now - samAt >= SAM_REGEN) {
+			sam++;
+			samAt = now;
+		} else if (sam >= loadout.samRounds) samAt = now;
+	}
+
+	/**
 	 * A wingman's station: the flagship's formation slot when it keeps one (sailing a route), else the ShipFleet wedge slot at the
-	 * flagship's course and speed; null for a flagship or a lone hull.
+	 * flagship's course and speed (or, SH-3 FOLLOW, behind the owner's hull); null for a flagship or a lone hull.
 	 */
 	private ShipNavSlot slot() {
-		if (lead == null || lead.pos == null || Double.isNaN(lead.heading)) return null;
-		ShipNavFormation f = lead.nav == null ? null : lead.nav.formation;
-		if (f != null && slotIndex >= 1 && slotIndex <= f.count) return f.slot(slotIndex);
-		TacV s = ShipFleet.slot(tv(lead.pos), lead.heading, slotIndex);
+		if (lead != null && lead.pos != null && !Double.isNaN(lead.heading)) {
+			ShipNavFormation f = lead.nav == null ? null : lead.nav.formation;
+			if (f != null && slotIndex >= 1 && slotIndex <= f.count) return f.slot(slotIndex);
+			return wedge(tv(lead.pos), lead.heading, Math.max(0, lead.speed));
+		}
+		if (extLead && leadPos != null && !Double.isNaN(leadHeading)) return wedge(tv(leadPos), leadHeading, Math.max(0, leadSpeed));
+		return null;
+	}
+
+	private ShipNavSlot wedge(TacV at, double h, double v) {
+		TacV s = ShipFleet.slot(at, h, slotIndex);
 		freeSlot.index = slotIndex;
 		freeSlot.x = s.x;
 		freeSlot.z = s.z;
-		freeSlot.heading = lead.heading;
-		freeSlot.speed = Math.max(0, lead.speed);
+		freeSlot.heading = h;
+		freeSlot.speed = v;
 		return freeSlot;
 	}
 
@@ -185,7 +255,7 @@ public final class ShipPilot {
 	}
 
 	/** The ShipPicture of this tick (seconds, the ShipPlanner frame). */
-	private void fill(long now, double radius, ShipNavSlot slot) {
+	private void fill(ServerLevel l, long now, double radius, ShipNavSlot slot) {
 		pic.t = now / 20.0;
 		pic.pos = tv(pos);
 		pic.heading = heading;
@@ -206,15 +276,23 @@ public final class ShipPilot {
 		pic.followers = followers;
 		pic.wing = slot != null;
 		pic.slot = slot == null ? TacV.ZERO : new TacV(slot.x, pos.y, slot.z);
+		pic.mayFire = policy.mayFire(l, sid);
+		if (owner == null) {
+			pic.order = ShipOrder.PATROL;
+			pic.patrolRadius = 0;
+		}
 	}
 
 	private void fire(ServerLevel l, Object ship, long now, Vec3 v) {
 		AABB hull = VsPhysics.worldBounds(ship);
 		if (hull == null) return;
-		if (cmd.fireGun && target != null) {
+		// real guns first (SH-3): every CBC cannon on the hull; the campaign's virtual gun only for a campaign hull without any
+		guns.tick(l, ship, sid, target, v, now, policy, pic.mayFire);
+		if (guns.total > 0) gunWhy = guns.why;
+		else if (owner == null && cmd.fireGun && target != null) {
 			String no = ShipWeapons.gun(l, hull, v, target, loadout, source, loadout.gunSalvo);
 			gunWhy = no == null ? "开炮 " + Math.round(target.dist) + " m" : no;
-		}
+		} else if (owner != null) gunWhy = "船上没有火炮";
 		BlockPos rack = rack(ship);
 		if (cmd.asm > 0 && target != null && target.shipId > 0) {
 			int n = ShipWeapons.missiles(l, hull, rack, sid, target.shipId, loadout.asmRound, cmd.asm);
@@ -248,6 +326,8 @@ public final class ShipPilot {
 
 	void release(ServerLevel l, Object ship, String why) {
 		if (ship != null) ShipHelm.release(l, ship);
+		guns.release();
+		ShipAttackLog.forget(sid);
 		note(l.getGameTime(), "交还：" + why);
 	}
 
@@ -264,19 +344,65 @@ public final class ShipPilot {
 		return target != null || air != null;
 	}
 
+	public ShipGuns guns() {
+		return guns;
+	}
+
+	public double heading() {
+		return heading;
+	}
+
+	public double speed() {
+		return speed;
+	}
+
+	public int asm() {
+		return asm;
+	}
+
+	public int sam() {
+		return sam;
+	}
+
+	/** SH-3: the order the hull sails under this tick (the campaign's hulls: PATROL). */
+	public ShipOrder order() {
+		return pic.order;
+	}
+
+	/** The rules of engagement let the hull fire this tick. */
+	public boolean mayFire() {
+		return pic.mayFire;
+	}
+
+	/** For the core's screen: 0 none, 1 a hull, 2 a player on foot (ShipCoreData.T_*). */
+	public int targetKind() {
+		return target == null ? 0 : target.shipId > 0 ? 1 : 2;
+	}
+
+	public double targetDist() {
+		return target == null ? 0 : target.dist;
+	}
+
+	public double airDist() {
+		return air == null ? 0 : air.dist;
+	}
+
 	/** One line for /radar_ai ship show. */
 	public String describe() {
 		StringBuilder b = new StringBuilder();
+		if (owner != null) b.append("主人 ").append(owner).append("，命令 ").append(pic.order.label).append("，交战 ")
+				.append(policy instanceof ShipOwnerPolicy op ? op.roe.label : "-").append(pic.mayFire ? "" : "（现在不许开火）").append("，");
 		b.append("模式 ").append(cmd == null ? "-" : cmd.mode.label).append("（").append(cmd == null ? "" : cmd.why).append("）");
 		b.append("，航速 ").append(Math.round(speed)).append(" m/s，航向 ").append(Double.isNaN(heading) ? "?" : Math.round(Math.toDegrees(heading))).append("°");
 		b.append("，血量 ").append(Math.round(hp * 100)).append("%");
 		b.append("，目标 ").append(target == null ? "无" : target.label() + " " + Math.round(target.dist) + " m");
 		b.append("，空中 ").append(air == null ? "无" : air.label() + " " + Math.round(air.dist) + " m");
 		b.append("，反舰 ").append(asm).append("/").append(loadout.asmRounds).append("，防空 ").append(sam).append("/").append(loadout.samRounds);
-		b.append("，舰队 ").append(lead == null ? "旗舰/单舰" : "随舰#" + slotIndex + "（旗舰 " + lead.sid + "）");
+		b.append("，舰队 ").append(lead != null ? "随舰#" + slotIndex + "（旗舰 " + lead.sid + "）" : extLead ? "护航#" + slotIndex + "（主人）" : "旗舰/单舰");
 		b.append("，thrust ").append(String.format("%.1f", thrust)).append(" pivot ").append(String.format("%.3f", pivot)).append("（符号 ").append(pivotSign).append("）");
 		if (!steer.isEmpty()) b.append("，").append(steer);
 		if (!gunWhy.isEmpty()) b.append("，主炮：").append(gunWhy);
+		if (guns.total > 0) b.append("，火炮 ").append(guns.describe());
 		return b.toString();
 	}
 

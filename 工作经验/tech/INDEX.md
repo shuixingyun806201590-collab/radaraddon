@@ -18,6 +18,8 @@
 
 - [TK-006](TK-006-taov-ai-flight-control.md)：TAOV AI/飞控（池船体、AI_INFO 蓝图名、同队不打、接管与单位、虚空挂架 vs 实体、飞控律 wm/推力/抗重力、已纠正旧结论）；已按反编译核实，S0 持杆者已推。
 
+- [TK-007](TK-007-radar-console.md)：DIY 雷达操作台架构（面板 4×4 格、核心唯一 tick、部件清单、接线模型：5 种信号/端口/扇入扇出/无环/全量求值、`radaraddon:console` 通道 7 包、新 NBT 键、核心端口表、席位、CRT 琥珀调色板）；PL-008 D1–D6 的唯一事实来源，无代码。
+
 ## 美术参考
 
 - [TK-ART-001：MC 像素材质与配色](TK-ART-001-minecraft-pixel-materials.md)：Create Palettes、四阶外壳、像素色阶、UV、登机梯不贴合 MC；用户参考已记录，模型视觉仍待确认。

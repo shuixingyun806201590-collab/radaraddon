@@ -1,0 +1,311 @@
+<title>PL-008 苏式搜索雷达席</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500&family=Share+Tech+Mono&family=Noto+Sans+SC:wght@400;500&display=swap">
+<style>
+/* 布局：单屏机柜正视图（上柜 3×2 格 + 台面 3×1 格 + 座席），下方部件图例与方块拆解。单一暗色 CRT 世界观，不做浅色主题。 */
+:root{
+  --bg:#0b0f0e;            /* 机房暗部 */
+  --fg:#d8e2d8;            /* 正文 */
+  --muted:#7f8f84;
+  --steel:#8d9a8f;         /* 苏式机柜灰绿 */
+  --steel-dk:#5e6b62;
+  --steel-lt:#b4bfb6;
+  --amber:#f2a21c;         /* 橙色余辉管（参考照片） */
+  --amber-dk:#5a3a06;
+  --green:#3cff6a;         /* 本模组 RadarGuiTheme 主绿 */
+  --green-dk:#1a8038;
+  --red:#ff6040;           /* 本模组 C_WARN */
+  --brass:#c4a35a;         /* 本模组 C_BRASS */
+  --scope:#040c08;         /* 本模组 C_SCOPE */
+  --font-display:"Oswald","Noto Sans SC",sans-serif;
+  --font-body:"Noto Sans SC",system-ui,sans-serif;
+  --font-mono:"Share Tech Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);
+  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background-image:radial-gradient(ellipse at 50% 20%,#17201b 0%,#0b0f0e 65%)}
+h1,h2{font-family:var(--font-display);font-weight:500;letter-spacing:.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(22px,3vw,32px)}
+h2{font-size:18px;color:var(--steel-lt);margin-bottom:10px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;color:var(--amber);text-transform:uppercase}
+p{line-height:1.6;max-width:68ch;margin:0}
+.lead{color:var(--muted);font-size:14px}
+
+/* ---------- 机柜 ---------- */
+.room{position:relative;padding:28px 14px 0;overflow-x:auto}
+.console{position:relative;margin:0 auto;width:min(100%,960px);display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:6px;
+  padding:8px;background:#2a302c;border:2px solid #1a1e1b;box-shadow:0 30px 60px #000a, inset 0 0 0 1px #4a544c}
+.cab{display:grid;gap:6px}
+.panel{position:relative;background:linear-gradient(180deg,var(--steel-lt) 0%,var(--steel) 10%,var(--steel) 90%,var(--steel-dk) 100%);
+  border:2px solid #4b554d;border-radius:3px;min-height:120px;
+  box-shadow:inset 0 1px 0 #cfd8d0, inset 0 -2px 0 #4a544c, 0 2px 4px #0008}
+.panel::before,.panel::after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:#3a4239;box-shadow:inset 0 1px 1px #000c, 0 1px 0 #c8d0c9;top:6px}
+.panel::before{left:6px}.panel::after{right:6px}
+.tag{position:absolute;left:50%;transform:translateX(-50%);top:4px;font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:#2a302c;background:#c9d1c8;padding:1px 6px;border:1px solid #6b756c;white-space:nowrap}
+.grid-cell{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;
+  background-image:linear-gradient(#3cff6a40 1px,transparent 1px),linear-gradient(90deg,#3cff6a40 1px,transparent 1px);
+  background-size:25% 25%;outline:2px dashed #3cff6acc;outline-offset:-2px}
+.show-grid .grid-cell{opacity:1}
+.cell-id{position:absolute;right:4px;bottom:2px;font-family:var(--font-mono);font-size:10px;color:#3cff6a;opacity:0;transition:opacity .2s}
+.show-grid .cell-id{opacity:1}
+
+/* 显示器 */
+.crt{position:relative;background:#171b18;border-radius:50%;border:6px solid #3b433d;box-shadow:inset 0 0 0 3px #1c211d, inset 0 0 30px #000, 0 0 0 2px #6b756c}
+.crt.square{border-radius:8px}
+.crt canvas{display:block;width:100%;height:100%;border-radius:inherit}
+.crt .glass{position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(ellipse at 30% 25%,#ffffff22 0%,#ffffff05 30%,transparent 60%)}
+.bezel-label{position:absolute;left:50%;transform:translateX(-50%);bottom:-18px;font-family:var(--font-mono);font-size:10px;color:#1e2420;letter-spacing:.1em;white-space:nowrap}
+
+/* 部件 */
+.knob{position:absolute;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#44504a,#1b211d 70%);
+  border:2px solid #0e1210;box-shadow:0 2px 3px #000a, inset 0 1px 0 #6f7c73}
+.knob::after{content:"";position:absolute;left:50%;top:2px;width:2px;height:11px;background:#e6ecde;transform-origin:50% 13px;transform:translateX(-50%) rotate(var(--rot,0deg))}
+.knob .lbl,.lever .lbl,.lamp .lbl,.wheel .lbl,.meter .lbl,.btn .lbl{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:3px;font-family:var(--font-mono);font-size:8px;letter-spacing:.08em;color:#1e2420;white-space:nowrap}
+.scale{position:absolute;inset:-7px;border-radius:50%;border:1px dotted #2a302c}
+.lever{position:absolute;width:16px;height:30px;background:#1f2622;border-radius:3px;border:1px solid #0b0e0c;box-shadow:inset 0 1px 0 #5a655d}
+.lever::after{content:"";position:absolute;left:4px;width:6px;height:16px;background:linear-gradient(#d9e0d8,#8f9a92);border-radius:3px;box-shadow:0 1px 2px #000c;top:var(--pos,2px)}
+.lever.down::after{--pos:12px}
+.lamp{position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #1a1f1b;background:#3a2a1a;box-shadow:inset 0 0 4px #000}
+.lamp.on.g{background:var(--green);box-shadow:0 0 10px var(--green),inset 0 0 3px #fff8}
+.lamp.on.a{background:var(--amber);box-shadow:0 0 10px var(--amber),inset 0 0 3px #fff8}
+.lamp.on.r{background:var(--red);box-shadow:0 0 10px var(--red),inset 0 0 3px #fff8}
+.btn{position:absolute;width:22px;height:22px;border-radius:4px;background:linear-gradient(#5b4a3a,#2c231b);border:2px solid #15110d;box-shadow:0 2px 0 #000a}
+.btn.red{background:linear-gradient(#b23a2a,#5a1d14)}
+.wheel{position:absolute;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,#2a302c 0 30%,#0f1311 31% 34%,#3b433d 35% 70%,#1a1f1b 71%);
+  border:3px solid #0e1210;box-shadow:0 3px 6px #000a, inset 0 0 0 2px #6b756c}
+.wheel::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#c4a35a;box-shadow:0 0 0 2px #3a2f17}
+.wheel::before{content:"";position:absolute;left:50%;top:8px;width:4px;height:18px;margin-left:-2px;background:#d9e0d8;border-radius:2px;transform-origin:2px 24px;transform:rotate(var(--rot,0deg))}
+.meter{position:absolute;width:52px;height:30px;background:#e9e4d2;border:2px solid #2a302c;border-radius:3px;overflow:hidden}
+.meter::before{content:"";position:absolute;left:50%;bottom:-2px;width:1px;height:26px;background:#b0241a;transform-origin:bottom;transform:rotate(var(--rot,-30deg))}
+.meter::after{content:"";position:absolute;inset:3px 4px auto;height:6px;border-top:1px solid #333;border-radius:50% 50% 0 0}
+.plate{position:absolute;font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:#c9d1c8;background:#1f2622;padding:2px 6px;border:1px solid #0b0e0c;white-space:nowrap}
+.scan{position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:repeating-linear-gradient(0deg,#0000 0 2px,#0004 2px 3px)}
+
+/* 台面与座席 */
+.desk{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:6px}
+.desk .panel{min-height:110px;background:linear-gradient(180deg,#9aa79c,#7d8a80 60%,#5e6b62)}
+.seat{grid-column:1/-1;display:flex;justify-content:center;padding:6px 0 0}
+.seat div{width:120px;height:26px;background:#3b3128;border:2px solid #1b160f;border-radius:4px 4px 0 0;box-shadow:inset 0 2px 0 #6b5a46}
+
+/* 图例 */
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px 24px;list-style:none;padding:0;margin:0}
+.legend li{display:grid;grid-template-columns:28px 1fr;gap:8px;font-size:13px;line-height:1.5;min-width:0}
+.legend b{font-family:var(--font-mono);color:var(--amber);font-weight:400}
+.legend span{color:var(--fg)}
+.legend small{display:block;color:var(--muted)}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:13px}
+.controls label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;padding:6px 10px;border:1px solid #2f3a33;border-radius:4px;background:#111614}
+.controls label:focus-within{outline:2px solid var(--green)}
+.note{border-left:3px solid var(--brass);padding-left:12px;color:var(--muted);font-size:13px}
+.blocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.blk{background:#111614;border:1px solid #2f3a33;padding:12px;font-size:13px;min-width:0}
+.blk h3{font-family:var(--font-display);font-weight:500;font-size:15px;margin:0 0 6px;color:var(--steel-lt)}
+.blk ul{margin:0;padding-left:18px;line-height:1.55}
+@media (prefers-reduced-motion:reduce){.crt canvas{animation:none}}
+@media (max-width:700px){.console{grid-template-columns:1fr 1.35fr 1fr;min-width:640px}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">PL-008 · 概念效果图 · 推荐方案（方块面板 + 格子部件 + 复用现有雷达内核）</div>
+    <h1>玩家自搭的苏式搜索雷达席</h1>
+    <p class="lead">一个玩家用 6 块空白机柜面板（3 宽 × 2 高）、3 块台面板和一把座椅拼出来的「搜索员席」，上面随手放了显示器、旋钮、拨杆、指示灯和一只方位手轮。显示器画的是本模组现有雷达内核给的回波，不是贴图。</p>
+    <div class="controls">
+      <label><input type="checkbox" id="grid"> 显示方块与 4×4 格子</label>
+      <label><input type="checkbox" id="power" checked> 雷达开机（显示器点亮）</label>
+      <label><input type="checkbox" id="green"> 显示器换成本模组绿磷光</label>
+    </div>
+  </header>
+
+  <section class="room" id="room">
+    <div class="console">
+      <!-- 左柜：A 显 + 发射机控制 -->
+      <div class="cab">
+        <div class="panel" style="min-height:150px">
+          <span class="tag">ПЕРЕДАТЧИК · 发射机</span><div class="grid-cell"></div><span class="cell-id">面板 A1</span>
+          <div class="crt" style="position:absolute;left:14px;top:26px;width:96px;height:96px"><canvas id="ascope" width="192" height="192"></canvas><div class="glass"></div><div class="scan"></div><span class="bezel-label">A-SCOPE</span></div>
+          <div class="lamp on g" style="right:22px;top:30px"><span class="lbl">ВЧ</span></div>
+          <div class="lamp on a" style="right:22px;top:58px"><span class="lbl">МАГН</span></div>
+          <div class="lamp" style="right:22px;top:86px"><span class="lbl">АВАР</span></div>
+          <div class="knob" style="right:48px;top:98px;--rot:-40deg"><span class="scale"></span><span class="lbl">УСИЛ·增益</span></div>
+        </div>
+        <div class="panel" style="min-height:150px">
+          <span class="tag">ПРИЁМНИК · 接收机</span><div class="grid-cell"></div><span class="cell-id">面板 A2</span>
+          <div class="knob" style="left:16px;top:34px;--rot:20deg"><span class="scale"></span><span class="lbl">ЧАСТ·频率</span></div>
+          <div class="knob" style="left:72px;top:34px;--rot:-70deg"><span class="scale"></span><span class="lbl">СДЦ·MTI</span></div>
+          <div class="knob" style="left:128px;top:34px;--rot:60deg"><span class="scale"></span><span class="lbl">ПОМ·抗扰</span></div>
+          <div class="lever" style="left:18px;top:92px"><span class="lbl">ВКЛ·电源</span></div>
+          <div class="lever down" style="left:68px;top:92px"><span class="lbl">ИЗЛ·发射</span></div>
+          <div class="lever" style="left:118px;top:92px"><span class="lbl">ОПОЗН·IFF</span></div>
+          <div class="meter" style="right:14px;top:86px;--rot:18deg"><span class="lbl">ТОК·阳流</span></div>
+        </div>
+      </div>
+
+      <!-- 中柜：大 PPI -->
+      <div class="cab">
+        <div class="panel" style="min-height:306px">
+          <span class="tag">ИКО · 环视显示器 · PPI</span><div class="grid-cell" style="background-size:12.5% 25%"></div><span class="cell-id">面板 B1 + B2（显示器跨两格）</span>
+          <div class="crt" style="position:absolute;left:50%;top:50%;width:250px;height:250px;margin:-125px 0 0 -125px"><canvas id="ppi" width="500" height="500"></canvas><div class="glass"></div><div class="scan"></div></div>
+          <div class="plate" style="left:10px;bottom:8px">ДАЛЬН 150 км</div>
+          <div class="plate" style="right:10px;bottom:8px">АЗ 047°</div>
+          <div class="lamp on g" style="left:12px;top:30px"><span class="lbl">ВРАЩ</span></div>
+          <div class="lamp on a" style="right:12px;top:30px"><span class="lbl">ЦЕЛЬ</span></div>
+        </div>
+      </div>
+
+      <!-- 右柜：B 显 + 目标指示 -->
+      <div class="cab">
+        <div class="panel" style="min-height:150px">
+          <span class="tag">ИНДИКАТОР · B 显</span><div class="grid-cell"></div><span class="cell-id">面板 C1</span>
+          <div class="crt square" style="position:absolute;left:14px;top:26px;width:104px;height:96px"><canvas id="bscope" width="208" height="192"></canvas><div class="glass"></div><div class="scan"></div><span class="bezel-label">B-SCOPE</span></div>
+          <div class="knob" style="right:18px;top:36px;--rot:0deg"><span class="scale"></span><span class="lbl">ЯРК·亮度</span></div>
+          <div class="knob" style="right:18px;top:92px;--rot:35deg"><span class="scale"></span><span class="lbl">МАСШТ·量程</span></div>
+        </div>
+        <div class="panel" style="min-height:150px">
+          <span class="tag">ЦЕЛЕУКАЗАНИЕ · 目标指示</span><div class="grid-cell"></div><span class="cell-id">面板 C2</span>
+          <div class="plate" style="left:14px;top:30px;background:#0a0f0c;color:#3cff6a;font-size:11px;padding:3px 8px;letter-spacing:.2em">T·03</div>
+          <div class="lamp on r" style="left:84px;top:32px"><span class="lbl">ЧУЖОЙ</span></div>
+          <div class="lamp" style="left:110px;top:32px"><span class="lbl">СВОЙ</span></div>
+          <div class="btn" style="left:14px;top:72px"><span class="lbl">ЗАХВ</span></div>
+          <div class="btn" style="left:56px;top:72px"><span class="lbl">СБРОС</span></div>
+          <div class="btn red" style="left:110px;top:72px"><span class="lbl">ПЕРЕД·送火控</span></div>
+          <div class="lever down" style="right:22px;top:66px"><span class="lbl">АВТ/РУЧН</span></div>
+        </div>
+      </div>
+
+      <!-- 台面 -->
+      <div class="desk">
+        <div class="panel">
+          <span class="tag">台面 D1</span><div class="grid-cell"></div>
+          <div class="plate" style="left:12px;top:30px">ИКО-РАДАРНАЯ ЛИНИЯ 1</div>
+          <div class="lamp on g" style="left:18px;top:66px"><span class="lbl">ДЛ·数据链</span></div>
+          <div class="lamp" style="left:66px;top:66px"><span class="lbl">ТРЕВ</span></div>
+          <div class="lever" style="right:24px;top:52px"><span class="lbl">ЗВУК·蜂鸣</span></div>
+        </div>
+        <div class="panel">
+          <span class="tag">台面 D2 · 操作员手控</span><div class="grid-cell"></div>
+          <div class="wheel" style="left:24px;top:26px;--rot:-25deg"><span class="lbl">АЗИМУТ·方位手轮</span></div>
+          <div class="wheel" style="right:24px;top:26px;--rot:40deg"><span class="lbl">ДАЛЬНОСТЬ·距离手轮</span></div>
+          <div class="btn red" style="left:50%;top:40px;margin-left:-11px"><span class="lbl">ОТМЕТКА·标记</span></div>
+        </div>
+        <div class="panel">
+          <span class="tag">台面 D3</span><div class="grid-cell"></div>
+          <div class="knob" style="left:22px;top:34px;--rot:-20deg"><span class="scale"></span><span class="lbl">ОБОР·转速</span></div>
+          <div class="knob" style="left:86px;top:34px;--rot:50deg"><span class="scale"></span><span class="lbl">СЕКТ·扇扫</span></div>
+          <div class="lamp on a" style="right:22px;top:40px"><span class="lbl">АНТ·天线</span></div>
+          <div class="plate" style="right:12px;bottom:10px">П-18 · 24 об/мин</div>
+        </div>
+      </div>
+      <div class="seat"><div></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>图上每一样是什么</h2>
+    <ul class="legend">
+      <li><b>机柜</b><span>9 块空白面板（6 竖 + 3 台面）<small>每块面板一个方块，正面 4×4 格；相邻面板自动连成一台「操作台」，座椅坐上去就是这台的席位。</small></span></li>
+      <li><b>PPI</b><span>圆形环视显示器，占 2 格高<small>画现有搜索雷达内核的回波：扫描线、距离环、余辉衰减、IFF 友军方框。手轮转动时上面的方位标线跟着动。</small></span></li>
+      <li><b>A 显</b><span>示波器型距离显示<small>横轴是距离、竖轴是回波强度；干扰开时整条基线抬高，和现有内核的「束内雪花」一致。</small></span></li>
+      <li><b>B 显</b><span>方位–距离方形显示<small>第一期可只做静态画面；火控席再做 E 显（仰角）。</small></span></li>
+      <li><b>手轮 / 旋钮</b><span>连续量部件<small>放上去就绑定一个功能槽：量程、增益、MTI、转速、扇扫中心、方位/距离标线。</small></span></li>
+      <li><b>拨杆 / 按钮 / 灯</b><span>开关量与状态<small>电源、发射、IFF 询问、标记目标、送火控；灯只显示，不可操作。</small></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>方块拆解（第一期范围）</h2>
+    <div class="blocks">
+      <div class="blk"><h3>空白面板方块</h3><ul><li>一种方块，六向放置，正面 4×4 格</li><li>相邻且同朝向的面板自动连通，最多 32 块一台</li><li>空面板什么都不做，纯外观</li></ul></div>
+      <div class="blk"><h3>部件（手持物品，放到格子上）</h3><ul><li>旋钮、拨杆、按钮、指示灯、手轮、仪表</li><li>显示器：1 格 A 显 / 2×2 格 PPI / 2×2 格 B 显</li><li>放上后用扳手选功能槽；拆下退回物品</li></ul></div>
+      <div class="blk"><h3>核心与座席</h3><ul><li>「操作台核心」1 块：绑定天线（走现有 ANT 页规则）</li><li>座椅：坐上即进入席位，鼠标指哪动哪</li><li>多人：一台可有多把椅子，部件谁先按谁用</li></ul></div>
+    </div>
+  </section>
+
+  <p class="note">风格依据：用户提供的两张苏式机柜照片（灰绿机柜、橙色余辉管、黑色旋钮、白色拨杆）；显示器配色默认取照片的橙色余辉，勾选「绿磷光」可切换为本模组现有雷达界面的主绿（#3CFF6A）。部件铭牌用俄文 + 中文双标，实装时由界面美术决定是否保留俄文。</p>
+</div>
+
+<script>
+(function(){
+  const room=document.getElementById('room');
+  const gridBox=document.getElementById('grid');
+  const powerBox=document.getElementById('power');
+  const greenBox=document.getElementById('green');
+  try{gridBox.checked=localStorage.getItem('pl008grid')==='1';}catch(e){}
+  room.classList.toggle('show-grid',gridBox.checked);
+  gridBox.addEventListener('change',()=>{room.classList.toggle('show-grid',gridBox.checked);try{localStorage.setItem('pl008grid',gridBox.checked?'1':'0');}catch(e){}});
+
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function phosphor(){return greenBox.checked?{r:60,g:255,b:106}:{r:242,g:162,b:28};}
+  function rgba(c,a){return `rgba(${c.r},${c.g},${c.b},${a})`;}
+
+  // 固定的回波（示例数据，非实测）：方位°、距离比例、强度、友军?
+  const contacts=[{az:47,r:.62,s:1,f:false},{az:52,r:.58,s:.6,f:false},{az:118,r:.35,s:.8,f:true},{az:203,r:.81,s:.5,f:false},{az:290,r:.22,s:.9,f:true},{az:335,r:.7,s:.4,f:false}];
+  // 地杂波扇区
+  const clutter=[[150,210,.12,.3],[20,60,.08,.2]];
+
+  const ppi=document.getElementById('ppi'),pc=ppi.getContext('2d');
+  const asc=document.getElementById('ascope'),ac=asc.getContext('2d');
+  const bsc=document.getElementById('bscope'),bc=bsc.getContext('2d');
+  let sweep=47,last=performance.now();
+  const trail=new Float32Array(360);
+
+  function drawPPI(dt){
+    const W=ppi.width,H=ppi.height,cx=W/2,cy=H/2,R=W/2-16,c=phosphor();
+    pc.fillStyle='#07090a';pc.fillRect(0,0,W,H);
+    if(!powerBox.checked){return;}
+    // 余辉衰减
+    for(let i=0;i<360;i++)trail[i]=Math.max(0,trail[i]-dt*0.00035);
+    if(!reduce){sweep=(sweep+dt*0.036)%360;}
+    for(let i=0;i<360;i++){const a=(i-90)*Math.PI/180;const t=trail[i];if(t<=0)continue;
+      pc.strokeStyle=rgba(c,t*0.22);pc.lineWidth=2.2;pc.beginPath();pc.moveTo(cx,cy);pc.lineTo(cx+R*Math.cos(a),cy+R*Math.sin(a));pc.stroke();}
+    trail[Math.floor(sweep)%360]=1;
+    // 距离环与方位刻度
+    pc.strokeStyle=rgba(c,.28);pc.lineWidth=1;
+    for(let k=1;k<=5;k++){pc.beginPath();pc.arc(cx,cy,R*k/5,0,Math.PI*2);pc.stroke();}
+    for(let d=0;d<360;d+=10){const a=(d-90)*Math.PI/180,l=d%30?6:12;pc.beginPath();pc.moveTo(cx+(R-l)*Math.cos(a),cy+(R-l)*Math.sin(a));pc.lineTo(cx+R*Math.cos(a),cy+R*Math.sin(a));pc.stroke();}
+    pc.strokeStyle=rgba(c,.18);pc.beginPath();pc.moveTo(cx,cy-R);pc.lineTo(cx,cy+R);pc.moveTo(cx-R,cy);pc.lineTo(cx+R,cy);pc.stroke();
+    // 地杂波
+    for(const [a0,a1,r0,r1] of clutter){for(let i=0;i<140;i++){const a=(a0+(a1-a0)*Math.random()-90)*Math.PI/180,r=R*(r0+(r1-r0)*Math.random());
+      const vis=trail[Math.floor((a*180/Math.PI+90+360)%360)];if(vis<=0)continue;pc.fillStyle=rgba(c,vis*.5);pc.fillRect(cx+r*Math.cos(a),cy+r*Math.sin(a),2,2);}}
+    // 回波
+    for(const t of contacts){const a=(t.az-90)*Math.PI/180,x=cx+R*t.r*Math.cos(a),y=cy+R*t.r*Math.sin(a),vis=Math.max(trail[t.az%360],trail[(t.az+1)%360],trail[(t.az+359)%360]);
+      if(vis<=0)continue;pc.fillStyle=rgba(c,Math.min(1,vis+.25)*t.s);pc.shadowColor=rgba(c,.9);pc.shadowBlur=10*vis;
+      pc.beginPath();pc.ellipse(x,y,5,3.2,a,0,Math.PI*2);pc.fill();pc.shadowBlur=0;
+      if(t.f){pc.strokeStyle=rgba(c,vis*.9);pc.strokeRect(x-9,y-9,18,18);}}
+    // 扫描线
+    const a=(sweep-90)*Math.PI/180;pc.strokeStyle=rgba(c,.95);pc.lineWidth=2;pc.shadowColor=rgba(c,1);pc.shadowBlur=8;
+    pc.beginPath();pc.moveTo(cx,cy);pc.lineTo(cx+R*Math.cos(a),cy+R*Math.sin(a));pc.stroke();pc.shadowBlur=0;
+    // 方位标线（手轮指向）
+    const m=(47-90)*Math.PI/180;pc.setLineDash([4,4]);pc.strokeStyle=rgba(c,.6);pc.lineWidth=1;pc.beginPath();pc.moveTo(cx,cy);pc.lineTo(cx+R*Math.cos(m),cy+R*Math.sin(m));pc.stroke();pc.setLineDash([]);
+    pc.strokeStyle=rgba(c,.8);pc.beginPath();pc.arc(cx,cy,R*.62,0,Math.PI*2);pc.stroke();
+    // 文字
+    pc.fillStyle=rgba(c,.85);pc.font='16px "Share Tech Mono",monospace';pc.fillText('150',cx+6,cy-R+18);pc.fillText('АЗ 047°  Д 93 км',cx-R+12,cy+R-6);
+    pc.fillText('N',cx-5,cy-R+36);
+  }
+  function drawA(t){
+    const W=asc.width,H=asc.height,c=phosphor();ac.fillStyle='#07090a';ac.fillRect(0,0,W,H);if(!powerBox.checked)return;
+    ac.strokeStyle=rgba(c,.25);ac.lineWidth=1;for(let x=0;x<=W;x+=W/8){ac.beginPath();ac.moveTo(x,0);ac.lineTo(x,H);ac.stroke();}
+    ac.beginPath();ac.moveTo(0,H*.72);ac.lineTo(W,H*.72);ac.stroke();
+    ac.strokeStyle=rgba(c,.95);ac.lineWidth=2;ac.shadowColor=rgba(c,1);ac.shadowBlur=6;ac.beginPath();
+    for(let x=0;x<=W;x++){let y=H*.72-(reduce?2:Math.random()*5)-Math.exp(-x/18)*40;
+      for(const q of contacts){if(Math.abs(q.az-47)>3)continue;const px=q.r*W;y-=Math.exp(-((x-px)*(x-px))/18)*H*.42*q.s;}
+      x?ac.lineTo(x,y):ac.moveTo(x,y);}ac.stroke();ac.shadowBlur=0;
+    ac.fillStyle=rgba(c,.7);ac.fillRect(contacts[0].r*W-1,H*.1,2,H*.62);
+  }
+  function drawB(){
+    const W=bsc.width,H=bsc.height,c=phosphor();bc.fillStyle='#07090a';bc.fillRect(0,0,W,H);if(!powerBox.checked)return;
+    bc.strokeStyle=rgba(c,.25);for(let i=1;i<6;i++){bc.beginPath();bc.moveTo(0,H*i/6);bc.lineTo(W,H*i/6);bc.stroke();bc.beginPath();bc.moveTo(W*i/6,0);bc.lineTo(W*i/6,H);bc.stroke();}
+    for(const q of contacts){const x=((q.az-47+45+360)%360)/90*W;if(x<0||x>W)continue;const y=H-q.r*H;bc.fillStyle=rgba(c,.9*q.s);bc.shadowColor=rgba(c,1);bc.shadowBlur=6;bc.fillRect(x-3,y-2,6,4);bc.shadowBlur=0;}
+    bc.fillStyle=rgba(c,.8);bc.font='12px "Share Tech Mono",monospace';bc.fillText('±45°',4,12);
+  }
+  function frame(now){const dt=Math.min(50,now-last);last=now;drawPPI(dt);drawA(now);drawB();if(!reduce)requestAnimationFrame(frame);}
+  for(let i=0;i<360;i++)trail[i]=Math.max(0,1-((47-i+360)%360)/110);
+  powerBox.addEventListener('change',()=>{if(reduce)frame(performance.now());});
+  greenBox.addEventListener('change',()=>{if(reduce)frame(performance.now());});
+  requestAnimationFrame(frame);
+})();
+</script>

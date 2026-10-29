@@ -10,14 +10,12 @@ import com.yourname.radaraddon.client.display.SearchPpiPainter;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
 import com.yourname.radaraddon.radar.RadarAperture;
 import com.yourname.radaraddon.menu.SearchRadarMenu;
-import com.yourname.radaraddon.network.AntennaBindPacket;
 import com.yourname.radaraddon.network.AntennaDirectoryPacket;
 import com.yourname.radaraddon.network.LockShipPacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.RequestSyncPacket;
 import com.yourname.radaraddon.network.SearchRadiusPacket;
 import com.yourname.radaraddon.network.SetIffCodePacket;
-import com.yourname.radaraddon.network.SetAntennaCallsignPacket;
 import com.yourname.radaraddon.network.SetRadarModePacket;
 import com.yourname.radaraddon.network.SetScanAnglePacket;
 import com.yourname.radaraddon.network.TogglePowerPacket;
@@ -45,7 +43,6 @@ import static com.yourname.radaraddon.client.screen.RadarGuiTheme.C_GREEN;
 import static com.yourname.radaraddon.client.screen.RadarGuiTheme.C_GRID;
 import static com.yourname.radaraddon.client.screen.RadarGuiTheme.C_TEXT;
 import static com.yourname.radaraddon.client.screen.RadarGuiTheme.C_WARN;
-import com.yourname.radaraddon.network.AntennaDirectoryRow;
 
 public class SearchRadarScreen extends AbstractContainerScreen<SearchRadarMenu> {
 
@@ -91,16 +88,8 @@ private Button narrowScanButton;
 private IffXpdrPanel iff;
 private EditBox csInput;
 private Button csSetBtn;
-private EditBox antCsInput;
-private Button antCsSet;
-private Button antCsShare;
-private Button antCsExcl;
+private AntennaBindPanel ant;
 private boolean antPage;
-private boolean antLost;
-private byte antBindResult;
-private boolean antRemoteRf;
-private int antSelected = -1;
-private List<AntennaDirectoryRow> antRows = new ArrayList<>();
 private boolean useNm = false;
 private String handoffFlash = "";
 private long handoffFlashUntilMs = 0L;
@@ -258,33 +247,11 @@ protected void init() {
             },
             () -> antPage));
 
-    this.antCsInput = new EditBox(this.font, this.leftPos + panelX, this.topPos + listY - 28, 52, 12, Component.literal("DISH ID"));
-    this.antCsInput.setMaxLength(8);
-    this.antCsInput.visible = false;
-    RadarFieldFocus.style(this.antCsInput, "ID");
-    this.addRenderableWidget(this.antCsInput);
-    this.antCsSet = new RadarGuiTheme.StyledButton(this.leftPos + panelX + 54, this.topPos + listY - 28, 28, 12,
-            Component.literal("SET"),
-            btn -> {
-                if (antSelected >= 0 && antSelected < antRows.size()) {
-                    RadarAddonNetwork.INSTANCE.sendToServer(new SetAntennaCallsignPacket(
-                            menu.getBlockPos(), antRows.get(antSelected).pos(), antCsInput.getValue().trim()));
-                }
-            });
-    this.antCsSet.visible = false;
-    this.addRenderableWidget(this.antCsSet);
-    this.antCsShare = new RadarGuiTheme.StyledButton(this.leftPos + panelX + 84, this.topPos + listY - 28, 28, 12,
-            Component.literal("SHR"),
-            btn -> AntennaBindUi.sendCallsign(menu.getBlockPos(), antCsInput.getValue(),
-                    AntennaBindPacket.SHARE));
-    this.antCsShare.visible = false;
-    this.addRenderableWidget(this.antCsShare);
-    this.antCsExcl = new RadarGuiTheme.StyledButton(this.leftPos + panelX + 114, this.topPos + listY - 28, 28, 12,
-            Component.literal("EXC"),
-            btn -> AntennaBindUi.sendCallsign(menu.getBlockPos(), antCsInput.getValue(),
-                    AntennaBindPacket.EXCL));
-    this.antCsExcl.visible = false;
-    this.addRenderableWidget(this.antCsExcl);
+    this.ant = new AntennaBindPanel(this.font, menu.getBlockPos());
+    this.addRenderableWidget(this.ant.input);
+    this.addRenderableWidget(this.ant.set);
+    this.addRenderableWidget(this.ant.share);
+    this.addRenderableWidget(this.ant.excl);
 
     this.iff = new IffXpdrPanel().create(this.font, this::commitIff);
     this.addRenderableWidget(this.iff.box);
@@ -574,8 +541,6 @@ private void applyWidgetPowerVisibility(boolean live) {
     if (powerButton != null) powerButton.visible = true;
 }
 
-private static final int ANT_TOOL_H = 16;
-
 private int identStripY() {
     return this.topPos + modeBtnY + 36;
 }
@@ -618,27 +583,9 @@ private void layoutAntIdentWidgets(boolean live) {
         csSetBtn.setX(dlX + 66);
         csSetBtn.setY(dlY);
     }
-    if (antCsInput != null) {
-        antCsInput.visible = showAnt;
-        antCsInput.active = showAnt;
-        antCsInput.setX(x + 22);
-        antCsInput.setY(toolY);
-        antCsInput.setWidth(52);
-    }
-    if (antCsSet != null) {
-        antCsSet.visible = showAnt;
-        antCsSet.setX(x + 76);
-        antCsSet.setY(toolY);
-    }
-    if (antCsShare != null) {
-        antCsShare.visible = showAnt;
-        antCsShare.setX(x + 106);
-        antCsShare.setY(toolY);
-    }
-    if (antCsExcl != null) {
-        antCsExcl.visible = showAnt;
-        antCsExcl.setX(x + 136);
-        antCsExcl.setY(toolY);
+    if (ant != null) {
+        ant.layout(x, toolY, panelW);
+        ant.setVisible(showAnt);
     }
 }
 
@@ -647,10 +594,6 @@ private void commitIff() {
     ownIffCode = code;
     SensorFeedCache.patchSearchIdent(menu.getBlockPos(), code, null);
     RadarAddonNetwork.INSTANCE.sendToServer(new SetIffCodePacket(menu.getBlockPos(), code));
-}
-
-private int antListTop() {
-    return this.topPos + listY + ANT_TOOL_H + 4;
 }
 
 private void updatePowerButtonLabel() {
@@ -1059,51 +1002,25 @@ private void drawShipList(GuiGraphics g) {
 }
 
 private void drawAntennaPage(GuiGraphics g) {
-    int listX = this.leftPos + panelX;
-    int toolY = this.topPos + listY;
-    int listWidth = panelW;
-    g.drawString(this.font, "ID", listX + 2, toolY + 2, RadarWorkstationUi.MIL_MUTED, false);
-    int listTop = antListTop();
-    int bottom = this.topPos + btnBarY - 6;
-    int h = Math.max(AntennaBindUi.ROW_H * 3, bottom - listTop - 8);
-    AntennaBindUi.draw(g, this.font, listX, listTop, listWidth, h, antRows, antSelected, antLost,
-            antBindResult, antRemoteRf);
+    if (ant != null) ant.draw(g, this.font, this.topPos + btnBarY - 6);
 }
 
 public void updateAntennaDirectory(AntennaDirectoryPacket pkt) {
-    this.antRows = pkt.rows != null ? new ArrayList<>(pkt.rows) : new ArrayList<>();
-    this.antLost = pkt.lost;
-    this.antBindResult = pkt.bindResult;
-    this.antRemoteRf = pkt.remoteRf;
-    if (antSelected >= antRows.size()) antSelected = antRows.isEmpty() ? -1 : 0;
-    if (antSelected < 0) {
-        for (int i = 0; i < antRows.size(); i++) {
-            if (antRows.get(i).mine()) {
-                antSelected = i;
-                break;
-            }
-        }
-    }
+    if (ant != null) ant.update(pkt);
+}
+
+private EditBox antInput() {
+    return ant != null ? ant.input : null;
 }
 
 @Override
 public boolean mouseClicked(double mouseX, double mouseY, int button) {
     if (iff != null && iff.clickDigits(this, mouseX, mouseY)) return true;
-    if (RadarFieldFocus.click(this, mouseX, mouseY, button, iff != null ? iff.box : null, csInput, antCsInput)) {
+    if (RadarFieldFocus.click(this, mouseX, mouseY, button, iff != null ? iff.box : null, csInput, antInput())) {
         return true;
     }
-    if (button == 0 && antPage) {
-        int listX = this.leftPos + panelX;
-        int listTop = antListTop();
-        var hit = AntennaBindUi.hit(mouseX, mouseY, listX, listTop, panelW, antRows.size());
-        if (hit != null) {
-            antSelected = hit.row();
-            if (antSelected >= 0 && antSelected < antRows.size()) {
-                if (antCsInput != null) antCsInput.setValue(antRows.get(antSelected).callsign());
-                AntennaBindUi.send(menu.getBlockPos(), antRows.get(antSelected), hit.action());
-            }
-            return true;
-        }
+    if (antPage && ant != null && ant.click(mouseX, mouseY, button, this.topPos + btnBarY - 6)) {
+        return true;
     }
     if (button == 0) {
         if (lastReceivedMode == SearchRadarBlockEntity.RadarMode.TWS) {
@@ -1160,7 +1077,7 @@ public boolean keyPressed(int key, int scan, int mods) {
         commitIff();
         return true;
     }
-    if (RadarFieldFocus.keyPressed(this, key, scan, mods, iff != null ? iff.box : null, csInput, antCsInput)) {
+    if (RadarFieldFocus.keyPressed(this, key, scan, mods, iff != null ? iff.box : null, csInput, antInput())) {
         return true;
     }
     return super.keyPressed(key, scan, mods);
@@ -1168,7 +1085,7 @@ public boolean keyPressed(int key, int scan, int mods) {
 
 @Override
 public boolean charTyped(char code, int mods) {
-    if (RadarFieldFocus.charTyped(code, mods, iff != null ? iff.box : null, csInput, antCsInput)) {
+    if (RadarFieldFocus.charTyped(code, mods, iff != null ? iff.box : null, csInput, antInput())) {
         return true;
     }
     return super.charTyped(code, mods);
@@ -1177,7 +1094,7 @@ public boolean charTyped(char code, int mods) {
 @Override
 protected void containerTick() {
     super.containerTick();
-    RadarFieldFocus.tick(iff != null ? iff.box : null, csInput, antCsInput);
+    RadarFieldFocus.tick(iff != null ? iff.box : null, csInput, antInput());
 }
 
 @Override

@@ -49,7 +49,7 @@ def read(rel):
     return (SRC / rel).read_text(encoding="utf-8")
 
 
-PURE = ["ai/tac/TacV.java", "ai/ship/ShipHelmModel.java", "ai/ship/ShipMode.java", "ai/ship/ShipLoadout.java", "ai/ship/ShipPicture.java",
+PURE = ["ai/tac/TacV.java", "ai/ship/ShipHelmModel.java", "ai/ship/ShipMode.java", "ai/ship/ShipOrder.java", "ai/ship/ShipRoe.java", "ai/ship/ShipLoadout.java", "ai/ship/ShipPicture.java",
         "ai/ship/ShipMemory.java", "ai/ship/ShipCommand.java", "ai/ship/ShipPlanner.java", "ai/ship/ShipNavDrive.java", "ai/ship/ShipFleet.java"]
 NAV = sorted(str(p.relative_to(SRC)).replace("\\", "/") for p in (SRC / "ai/ship/nav").glob("*.java"))
 
@@ -309,6 +309,8 @@ def wiring_checks():
     check('putLong("CampaignSource", source)' in w and 'putLong("target_ship", target)' in w and 'putLong("radaraddon_host_ship", sid)' in w,
           "ShipWeapons: shells carry CampaignSource, missiles target_ship + the launching hull")
     check("FireControlSolver.solveCbc(" in w and "friendlyInLine(" in w and "createbigcannons\", \"he_shell\"" in w, "ShipWeapons: CBC HE on a ballistic solution, held for friendlies in line")
+    # 10-29: solveCbc leads with targetVel * tof (seconds) -> target velocity stays m/s; only the gun velocity is per tick
+    check("t.pos, t.vel, lo.gunSpeed" in w and "t.vel.scale(" not in w, "ShipWeapons: target velocity passed in m/s (lead not 20x short)")
     pilot = read("ai/ship/ShipPilot.java")
     check("ShipPlanner.plan(pic, mem, loadout)" in pilot and "nav.drive(cmd, state, contacts, map, ShipNav.BUDGET, slot, cap)" in pilot
           and "ShipHelm.drive(l, ship, sid, frontLocal, thrust, pivot, loadout)" in pilot and "leadFleet(map)" in pilot,
@@ -341,6 +343,8 @@ def wiring_checks():
         check("block.radaraddon.ship_ai_core" in d, "lang %s: ship_ai_core" % lang)
     tickpath = ["ai/ship/" + n for n in ("ShipPilot.java", "ShipDriver.java", "ShipSense.java", "ShipWeapons.java", "ShipDepth.java", "ShipDepthChart.java",
                                          "ShipPlanner.java", "ShipNavDrive.java", "ShipNav.java", "ShipFleet.java", "ShipHelm.java", "ShipTarget.java",
+                                         "ShipGuns.java", "ShipGunAccess.java", "ShipGunCollector.java", "ShipIff.java", "ShipOwnerPolicy.java",
+                                         "ShipCampaignPolicy.java", "ShipAttackLog.java", "ShipIncomingFilter.java",
                                          "core/ShipCores.java", "core/ShipCoreSpot.java", "core/ShipCoreBlockEntity.java")] + \
                ["compat/taov/" + n for n in ("TaovHelmBridge.java", "TaovHelmWrite.java", "TaovTickSwitch.java", "TaovHelmProbe.java")] + ["vs2/VsHelmInducer.java"]
     bad = [f for f in tickpath if re.search(r"->|::|new [A-Z]\w*(<[^>]*>)?\(\)\s*\{|\bclass\s+\w+[^;{]*\{[^}]*\bclass\s", read(f))]

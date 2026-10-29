@@ -23,3 +23,5 @@
 
 ## 定位入口
 `GaBallistics.solve`、`GaWeapons.rocketAt/heavy/gunLay`、`GaPilot.tick` 开火段、`GaSense.playerVel`。
+
+多轮后打高 / 不开火（盘旋转入几何）见 [JH-2](ga-multipass.md)。

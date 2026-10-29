@@ -132,6 +132,7 @@ public final class CampaignShell {
     static void tick(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
         Object ship = VsPhysics.shipById(l, u.shipId);
         if (ship == null) { KinematicShipVelocity.remove(u.shipId); return; } // schedule() reconciles a vanished hull
+        if (VsPhysics.knownElsewhere(l, ship)) return; // DIM-1: a hull in another dimension is not flown; schedule() lets it go (CampaignBodies.exiles)
         double near = d.config.get("shell_near");
         boolean slot = CampaignShell.physics(d) < d.config.get("live_limit");
         if (!on(d) || CampaignRuntime.near(l, u.pos) <= near && slot) { release(l, d, u, ship); return; }

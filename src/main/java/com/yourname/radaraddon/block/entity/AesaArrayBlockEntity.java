@@ -48,6 +48,9 @@ public class AesaArrayBlockEntity extends BlockEntity implements GeoBlockEntity 
     private float renderPitch;
     private float prevPitch;
     private boolean twsWiggle = true;
+    /** ANT 页显式绑定本阵面的机载控制台（绝对坐标）。他舰/地面绑定须在这里登记，复制出来的控制台不算。 */
+    private final java.util.Set<Long> consoleUsers = new java.util.LinkedHashSet<>();
+    private static final int MAX_CONSOLE_USERS = 16;
 
     public AesaArrayBlockEntity(BlockPos pos, BlockState state) {
         this(RadarAddonMod.AESA_ARRAY_ENTITY.get(), pos, state);
@@ -74,6 +77,8 @@ public class AesaArrayBlockEntity extends BlockEntity implements GeoBlockEntity 
         }
         long sid = ScanContext.ownShipId(level, pos);
         AntennaIndex.upsert(level, pos, sid, true, be.effectiveCallsign());
+        AntennaIndex.drainPendingUnbinds(level, be);
+        if (Math.floorMod(level.getGameTime() + pos.asLong(), 40L) == 0L) be.dropStaleConsoleUsers();
         if (be.callsign == null || be.callsign.isEmpty()) {
             be.callsign = AntennaBindOps.allocateCallsign(level, pos);
             be.sync();
@@ -215,6 +220,34 @@ public class AesaArrayBlockEntity extends BlockEntity implements GeoBlockEntity 
     }
 
     public String rawCallsign() { return callsign == null ? "" : callsign; }
+
+    public boolean isConsoleUser(BlockPos console) {
+        return console != null && consoleUsers.contains(console.asLong());
+    }
+
+    public void addConsoleUser(BlockPos console) {
+        if (console == null || !consoleUsers.add(console.asLong())) return;
+        while (consoleUsers.size() > MAX_CONSOLE_USERS) {
+            consoleUsers.remove(consoleUsers.iterator().next());
+        }
+        setChanged();
+    }
+
+    public void removeConsoleUser(BlockPos console) {
+        if (console != null && consoleUsers.remove(console.asLong())) setChanged();
+    }
+
+    /** 只看已加载区块：控制台已拆或改绑别处就去掉；没加载的留着。 */
+    private void dropStaleConsoleUsers() {
+        if (consoleUsers.isEmpty() || level == null) return;
+        boolean changed = consoleUsers.removeIf(packed -> {
+            BlockPos p = BlockPos.of(packed);
+            if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return false;
+            net.minecraft.world.level.block.entity.BlockEntity be = AntennaIndex.existingBlockEntity(level, p);
+            return !(be instanceof AirborneRadarBlockEntity a) || !worldPosition.equals(a.getBoundAntennaPos());
+        });
+        if (changed) setChanged();
+    }
     public float commandYaw() { return cmdYaw; }
     public float commandPitch() { return cmdPitch; }
     public boolean volumeScan() { return twsWiggle; }
@@ -259,6 +292,9 @@ public class AesaArrayBlockEntity extends BlockEntity implements GeoBlockEntity 
         tag.putFloat("CmdYaw", cmdYaw);
         tag.putFloat("CmdPitch", cmdPitch);
         tag.putBoolean("Wiggle", twsWiggle);
+        if (!consoleUsers.isEmpty()) {
+            tag.putLongArray("AbUsers", consoleUsers.stream().mapToLong(Long::longValue).toArray());
+        }
     }
 
     @Override
@@ -268,6 +304,8 @@ public class AesaArrayBlockEntity extends BlockEntity implements GeoBlockEntity 
         cmdYaw = tag.getFloat("CmdYaw");
         cmdPitch = tag.getFloat("CmdPitch");
         twsWiggle = !tag.contains("Wiggle") || tag.getBoolean("Wiggle");
+        consoleUsers.clear();
+        for (long v : tag.getLongArray("AbUsers")) consoleUsers.add(v);
         renderYaw = cmdYaw;
         prevYaw = cmdYaw;
         renderPitch = cmdPitch;
