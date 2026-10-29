@@ -71,6 +71,7 @@ public final class TrackRepairClient {
 		GuiGraphics g = e.getGuiGraphics();
 		int w = 120, h = 6, x = (e.getWindow().getGuiScaledWidth() - w) / 2, y = e.getWindow().getGuiScaledHeight() / 2 + 18;
 		String key = t.beltOff() ? (need > TrackBlockEntity.REPAIR_SECONDS ? "radaraddon.track.repair.hud_splice" : "radaraddon.track.repair.hud_relay")
+				: t.endGone() ? (need > TrackBlockEntity.REPAIR_SECONDS ? "radaraddon.track.repair.hud_wheel_new" : "radaraddon.track.repair.hud_wheel")
 				: "radaraddon.track.repair.hud";
 		Component label = Component.translatable(key, (int) Math.round(frac * 100));
 		g.drawCenteredString(mc.font, label, x + w / 2, y - 11, RadarWorkstationUi.MIL_PHOS);
