@@ -12,7 +12,7 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.List;
 
 /**
- * OP {@code /radar_ai ship} (SH-1): the campaign warships the ship AI sails.
+ * OP {@code /radar_ai ship} (SH-1): the hulls the ship AI sails (the campaign's warships, and SH-3 the hulls with a player's core).
  * <ul>
  * <li>{@code ship}: the hulls flown now</li>
  * <li>{@code ship show <ship>}: mode, target, rounds left, fleet, helm output, recent decisions</li>
@@ -45,14 +45,14 @@ public final class ShipCommands {
 
 	private static int list(CommandSourceStack src) {
 		List<Long> active = ShipDriver.active();
-		say(src, "舰船 AI 在驾驶 " + active.size() + " 艘战役舰" + (active.isEmpty() ? "" : "：" + active));
+		say(src, "舰船 AI 在驾驶 " + active.size() + " 艘船（战役舰 + 玩家核心舰）" + (active.isEmpty() ? "" : "：" + active));
 		return active.size();
 	}
 
 	private static int show(CommandSourceStack src, long sid) {
 		ShipPilot p = ShipDriver.pilot(sid);
 		if (p == null) {
-			src.sendFailure(Component.literal("船" + sid + " 不由舰船 AI 驾驶（只接管战役舰船）"));
+			src.sendFailure(Component.literal("船" + sid + " 不由舰船 AI 驾驶（战役舰船，或带玩家 ship_ai_core 的船）"));
 			return 0;
 		}
 		say(src, "船" + sid + "：" + p.describe());

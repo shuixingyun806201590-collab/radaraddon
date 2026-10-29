@@ -20,6 +20,9 @@ import com.yourname.radaraddon.ai.tac.TacV;
  * </ul>
  * Weapons: the gun when a turret bears and the target is within gun range, a salvo every gunGap s; anti-ship missiles at a VS hull inside
  * their window, asmSalvo a salvo every asmGap s while rounds last; one surface-to-air round every samGap s at a player aircraft in reach.
+ * SH-3 (a player-placed core, ShipPicture.order): FOLLOW keeps the escort slot (the guns engage from it), GOTO sails a route to the set
+ * point and holds there, HOLD stops; nothing fires while the rules of engagement forbid it (ShipPicture.mayFire), and without leave to
+ * fire a PATROL hull does not manoeuvre on its target either.
  */
 public final class ShipPlanner {
 	private ShipPlanner() {
@@ -29,12 +32,26 @@ public final class ShipPlanner {
 	static final double RETREAT_HP = 0.35, PATROL_R = 400, PATROL_R_FLEET = 1200, PATROL_STEP = 0.6, PATROL_REACH = 150, CLOSE_FACTOR = 1.3, LEAD_MAX = 60;
 	/** Beam-on: the range error closes / opens at RANGE_K per metre of cruise speed, at most RANGE_MAX of it; never slower than MIN_SPEED. */
 	static final double RANGE_K = 1.0 / 300, RANGE_MAX = 0.8, MIN_SPEED = 3, SIDE_VEL = 2, STATION_K = 0.02, PATROL_SLOW = 0.7, HOME_REACH = 300;
+	/** SH-3: a GOTO point counts as reached within this (m); a set patrol radius is never under PATROL_R_MIN. */
+	static final double GOTO_REACH = 60, PATROL_R_MIN = 100;
 
 	public static ShipCommand plan(ShipPicture p, ShipMemory m, ShipLoadout l) {
 		if (p.hp < RETREAT_HP) m.retreating = true;
+		// a target the rules of engagement allow (SH-3: FREE, or RETURN_FIRE once fired upon); the campaign's hulls may always fire
+		boolean engage = p.hasTarget && p.mayFire;
 		ShipCommand c;
 		if (m.retreating || p.recall) c = retreat(p, l, m.retreating ? "受损 " + Math.round(p.hp * 100) + "%，撤退" : "战役召回，返航");
-		else if (!p.hasTarget) {
+		else if (p.order == ShipOrder.HOLD) {
+			m.side = 0;
+			c = hold(p, "停泊");
+		} else if (p.order == ShipOrder.GOTO) {
+			m.side = 0;
+			c = goTo(p, l);
+		} else if (p.order == ShipOrder.FOLLOW) {
+			// the station is kept whatever the target: the guns engage from it
+			m.side = 0;
+			c = p.wing ? form(p, l) : hold(p, "跟随：找不到主人，停泊");
+		} else if (!engage) {
 			m.side = 0;
 			c = p.wing ? form(p, l) : patrol(p, m, l);
 		} else c = fight(p, m, l);
@@ -43,6 +60,27 @@ public final class ShipPlanner {
 			m.mode = c.mode;
 			m.modeSince = p.t;
 		}
+		return c;
+	}
+
+	/** SH-3 HOLD: stop where it is (thrust 0 through the guard, which still keeps it off land and other hulls). */
+	static ShipCommand hold(ShipPicture p, String why) {
+		ShipCommand c = new ShipCommand(ShipMode.HOLD, why);
+		c.heading = p.heading;
+		c.speed = 0;
+		c.goal = p.pos;
+		return c;
+	}
+
+	/** SH-3 GOTO: a route to the set point at cruise, slowing near it; within GOTO_REACH it holds. */
+	static ShipCommand goTo(ShipPicture p, ShipLoadout l) {
+		double d = p.goal.sub(p.pos).flat().len();
+		if (d < GOTO_REACH) return hold(p, "已到达目标点");
+		ShipCommand c = new ShipCommand(ShipMode.GOTO, "前往目标点，还有 " + Math.round(d) + " m");
+		c.route = true;
+		c.goal = p.goal;
+		c.speed = d < HOME_REACH ? l.cruise * PATROL_SLOW : l.cruise;
+		c.heading = bearing(p.pos, p.goal, p.heading);
 		return c;
 	}
 
@@ -65,9 +103,11 @@ public final class ShipPlanner {
 	}
 
 	static ShipCommand patrol(ShipPicture p, ShipMemory m, ShipLoadout l) {
-		double rad = p.followers > 0 ? PATROL_R_FLEET : PATROL_R, step = PATROL_STEP * PATROL_R / rad;
+		// SH-3: an owner-set radius (never under PATROL_R_MIN) wins over the campaign's defaults
+		double rad = p.patrolRadius > 0 ? Math.max(PATROL_R_MIN, p.patrolRadius) : p.followers > 0 ? PATROL_R_FLEET : PATROL_R;
+		double step = PATROL_STEP * PATROL_R / rad, reach = Math.min(PATROL_REACH, rad * 0.5);
 		TacV goal = p.home.add(new TacV(Math.sin(m.patrolAngle) * rad, 0, Math.cos(m.patrolAngle) * rad));
-		if (goal.sub(p.pos).flat().len() < PATROL_REACH) {
+		if (goal.sub(p.pos).flat().len() < reach) {
 			m.patrolAngle = wrap(m.patrolAngle + step);
 			goal = p.home.add(new TacV(Math.sin(m.patrolAngle) * rad, 0, Math.cos(m.patrolAngle) * rad));
 		}
@@ -130,6 +170,7 @@ public final class ShipPlanner {
 	}
 
 	static void weapons(ShipPicture p, ShipMemory m, ShipLoadout l, ShipCommand c) {
+		if (!p.mayFire) return;
 		if (p.hasTarget) {
 			double r = p.tpos.sub(p.pos).flat().len();
 			double rho = Math.abs(wrap(bearing(p.pos, p.tpos, p.heading) - p.heading)) / DEG;

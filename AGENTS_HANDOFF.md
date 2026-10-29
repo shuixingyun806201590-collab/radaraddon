@@ -25,6 +25,7 @@
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - JH-2 / Claude 子会话 10-29：[jh17 多轮退化](docs/ai/tasks/2026-10-29-jh2-multipass.md) 盘旋→转入俯角受控+AGM 每 20 s 补 1；`fix/jh2-multipass` 已推，未合线未部署，游戏待验。
 - GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md)，GV-1/2/3 分支进行中。
+- SH-3 玩家舰船AI核心 / Fable：[卡](docs/ai/tasks/2026-10-29-sh3-player-ship-ai.md)，`feat/sh3-player-ship-ai` 已推，ext 协议7，离线过，实机待验（5a–f），未合未部署。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线
