@@ -44,3 +44,11 @@
 - Author: radaraddon
 - License: CC0
 - Notes: ~90 ms each, not streamed. The nuke fall countdown (user 10-25 "时钟的滴答滴答或者节拍器").
+
+track_clatter_heavy_ext.ogg / track_clatter_heavy_int.ogg / track_clatter_light_ext.ogg / track_clatter_light_int.ogg
+- Source: supplied by the user (modpack owner) 2026-10-29 as "09_AXIS_tracks_EXT_01", "10_AXIS_tracks_INT_01",
+  "11_French_tracks_EXT_01", "12_French_tracks_INT_01"; origin and license as provided by the user
+- Processing (radaraddon): exterior clips down-mixed to mono (positional), interior kept stereo; 50 ms equal-power
+  crossfade into a seamless loop; loudness matched (heavy ext -20 dB, heavy int -19 dB, light ext -22 dB, light int -21 dB
+  mean, limiter at -1 dBFS); Vorbis q5, 48 kHz, not streamed
+- Use: TR-5 R1 track clatter loop (heavy tracks = AXIS set, light tracks = French set; interior set while riding)

@@ -138,6 +138,15 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> WARIUM_BOUNCE = register("warium_bounce");
 
     /**
+     * TR-5 R1 履带行驶哗啦声（用户 10-29 提供的素材，见 sounds/ATTRIBUTION.txt）：重型 = 轴心国那套、轻型 = 法国那套；车外单声道按距离
+     * 衰减（固定听距），坐在这辆车上听车内立体声（{@code TrackLoopSound} 贴着听者、不衰减）。
+     */
+    public static final RegistryObject<SoundEvent> TRACK_CLATTER_HEAVY_EXT = registerFixed("track_clatter_heavy_ext", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_CLATTER_HEAVY_INT = register("track_clatter_heavy_int");
+    public static final RegistryObject<SoundEvent> TRACK_CLATTER_LIGHT_EXT = registerFixed("track_clatter_light_ext", 40f);
+    public static final RegistryObject<SoundEvent> TRACK_CLATTER_LIGHT_INT = register("track_clatter_light_int");
+
+    /**
      * 核弹机拦截支线（CZ-1）：防空警报（公有领域录音 Civil-defense-siren-waver，见 sounds/ATTRIBUTION.txt），起转 / 循环 / 收尾三段，
      * 据点周围 5 座塔各放一份（NukeSirenSound，固定听距 1500 格）；核弹下落 22 秒倒计时的时钟滴答（自合成）。
      */
