@@ -9,7 +9,7 @@ package com.yourname.radaraddon.vehicle.wheel;
  *       （{@link WheelCommand#TRACK_BOGIE_FRONT} / {@link WheelCommand#TRACK_BOGIE_REAR}，走 {@link WheelCommand#track} 同一条路），
  *       求解器按挂点把两格配成一组（{@link #mates}）；</li>
  *   <li>物理（{@link #springs}）：组内两轮挂在一个车体支架上：支点刚度 2k（k = 每轮原式刚度）、两臂相对摆角软限位每轮 ±D
- *       （{@link TrackPose#bogieSwing}）、限位外刚度 ks = {@link #STOP}·k 的软限位 LCP；阻尼按支点压缩速度（两轮压缩速度的平均）；
+ *       （{@link TrackPose#bogieSwing}）、限位外刚度 ks = {@link #STOP}·k 的软限位 LCP；阻尼按两轮压缩速度的平均（两轮阻尼力平均后平分）；
  *       限位块挂在支架上（按支点压缩）。之后回弹封顶 / 上限分档按支点，封顶值、防倾杆、硬接触仍按每轮原式（{@link WheelVehicleSolver}）。</li>
  * </ul>
  */
@@ -84,7 +84,9 @@ public final class TrackBogie {
 	 * 一组两轮的悬挂力（弹簧 + 阻尼 + 支架限位块，N；之后由求解器照原式按每轮加防倾杆、按支点回弹封顶、夹到 [0, 上限]）。软限位 LCP：
 	 * <ul>
 	 *   <li>两轮都着地：支点压缩 P = (xa + xb) / 2，摆角 h = (xa − xb) / 2，越限 e = sign(h)·max(0, |h| − D)；Fa = k·P + ks·e / 2、
-	 *       Fb = k·P − ks·e / 2（|h| ≤ D 时两轮平分）；支点阻尼 c·(va + vb) / 2 两轮各一份。算出来某一轮 &lt; 0（它被另一轮顶得离开地面）→ 单轮式；</li>
+	 *       Fb = k·P − ks·e / 2（|h| ≤ D 时两轮平分）；阻尼按两轮压缩速度的平均：两轮阻尼力（各按自己压缩 / 回弹取 c）的平均，两轮各一份
+	 *       （两轮同向时 = c·(va + vb) / 2；一压一伸时回弹那轮仍按回弹阻尼，总阻尼与两只独立轮相同）。算出来某一轮 &lt; 0
+	 *       （它被另一轮顶得离开地面）→ 单轮式；</li>
 	 *   <li>只有 a 着地：P = ks·(xa − D) / (2k + ks)（xa ≤ D → 0：支架不动，另一臂自由垂下）、Fa = 2k·P、Fb = 0；
 	 *       支点速度 = ks / (2k + ks)·va，支点阻尼 2c × 支点速度全给 a；b 同理；</li>
 	 *   <li>限位块（原式每轮 kx 之外的那段，{@link WheelTuning#BUMP_START} 起）挂在支架上：支点压缩过 bumpAt 后支点多 2·gain·k·(P − bumpAt)，
@@ -94,8 +96,8 @@ public final class TrackBogie {
 	 * @param xa     a 轮压缩 m（照原式由接触算；不着地的那轮不用）
 	 * @param va     a 轮压缩速度 m/s（已夹）
 	 * @param k      每轮刚度 N/m（两轮原式刚度的平均）
-	 * @param cc     压缩阻尼 N·s/m（支点压缩时用）
-	 * @param cr     回弹阻尼（支点伸长时用）
+	 * @param cc     压缩阻尼 N·s/m（压缩速度 &gt; 0 时用）
+	 * @param cr     回弹阻尼（伸长时用）
 	 * @param d      软限位 D m
 	 * @param bumpAt 支架限位块起点 m（支点压缩）
 	 * @param gain   限位块增益（× k）
@@ -111,7 +113,8 @@ public final class TrackBogie {
 			double p = 0.5 * (xa + xb), h = 0.5 * (xa - xb), e = Math.signum(h) * Math.max(0.0, Math.abs(h) - d);
 			double fa = k * p + 0.5 * ks * e, fb = k * p - 0.5 * ks * e;
 			if (fa >= 0.0 && fb >= 0.0) {
-				double rate = 0.5 * (va + vb), extra = (rate > 0 ? cc : cr) * rate + gain * k * Math.max(0.0, p - bumpAt);
+				double rate = 0.5 * (va + vb);
+				double extra = 0.5 * ((va > 0 ? cc : cr) * va + (vb > 0 ? cc : cr) * vb) + gain * k * Math.max(0.0, p - bumpAt);
 				out[0] = fa + extra;
 				out[1] = fb + extra;
 				out[2] = p;

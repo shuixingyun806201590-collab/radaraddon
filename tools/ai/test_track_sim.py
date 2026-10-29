@@ -211,26 +211,30 @@ public class TrackSimProbe {
  }
  boolean lostAt(int i) { return dmg != null && (dmg[i] & WheelCommand.TRACK_LOST) != 0; }
  /**
-  * TR-6 F 组内两轮（量的时候每步）：两轮都着地、摆角在限位内（|xa − xb| / 2 ≤ D）且平均载荷 ≥ 静载 1/4 时载荷差 / 平均载荷的最大值、
-  * 这样的步数；一轮被顶起（压缩比静载多 ≥ 2 px）的步数、其中同组另一轮离地的步数。
+  * TR-6 F 组内两轮（pairStats 时每个量的步；组 = TrackBogie.mate 同一对格，扭杆独立对照也按同两格量）：平衡肘两轮都着地、摆角在限位内
+  * （|xa − xb| / 2 ≤ D）且平均载荷 ≥ 静载 1/4 时载荷差 / 平均载荷的最大值与步数；一轮被顶起（压缩比静载多 ≥ 2 px）的步数、其中同组另一轮离地的步数。
   */
+ boolean pairStats = false;
  double pairDiffIn = 0;
  int pairIn = 0, pairUp = 0, pairDrop = 0;
  void bogieMeasure(WheelStepResult r) {
   double d = TrackBogie.swing(kind), x0 = kind.sag * TRAVEL;
   double[] st = solver.staticLoads();
   for (int i = 0; i < 2 * N; i++) {
-   if ((bogieFlag(i) & WheelCommand.TRACK_BOGIE_FRONT) == 0) continue;
+   if (TrackBogie.mate(i % N, N) != i % N + 1) continue;
    int j = i + 1;
    double xa = r.compression()[i], xb = r.compression()[j], fa = r.normalLoad()[i], fb = r.normalLoad()[j];
    boolean oa = xa > 0, ob = xb > 0;
-   if (oa && ob && Math.abs(xa - xb) / 2 <= d && (fa + fb) / 2 >= 0.25 * (st[i] + st[j]) / 2) {
+   if (bogie && oa && ob && Math.abs(xa - xb) / 2 <= d && (fa + fb) / 2 >= 0.25 * (st[i] + st[j]) / 2) {
     pairIn++;
     pairDiffIn = Math.max(pairDiffIn, Math.abs(fa - fb) / ((fa + fb) / 2));
    }
    if (Math.max(xa, xb) >= x0 + 2.0 / 16.0) { pairUp++; if (!(oa && ob)) pairDrop++; }
   }
  }
+ /** TR-6 F 离地次数（去抖）：着地连续 ≥ 0.1 s（6 步）以后离地才算一次（压过台阶棱时碰一两帧就离开的不算）。 */
+ int liftDeb = 0;
+ int[] onRun = new int[64];
 
  /** TR-5 断带链条：每侧一个 TrackUnwind（null = 没断）；地上的链条层（甩掉的 / 场景摆的，接地采样取方块与链条较高者）。 */
  TrackUnwind[] unw = new TrackUnwind[2];
@@ -417,9 +421,15 @@ public class TrackSimProbe {
     if (wasOn[i] && !on) { liftoffs++; if (cellType(i) == TrackPose.MID) midLiftoffs++; }
     wasOn[i] = on;
    }
-   if (bogie) bogieMeasure(r);
+   for (int i = 0; i < 2 * N; i++) {
+    boolean on = r.compression()[i] > 0;
+    if (!on && onRun[i] >= 6) liftDeb++;
+    onRun[i] = on ? onRun[i] + 1 : 0;
+   }
+   if (pairStats) bogieMeasure(r);
   } else {
    for (int i = 0; i < 2 * N; i++) wasOn[i] = r.compression()[i] > 0;
+   for (int i = 0; i < 2 * N; i++) onRun[i] = wasOn[i] ? onRun[i] + 1 : 0;
   }
   // 回放帧录在量完画面之后（演示画的履带板与这一帧同一时刻）
   if (rec != null && step % recEvery == 0) {
@@ -903,6 +913,7 @@ public class TrackSimProbe {
   // TR-4 演示：各格损伤标志（WheelCommand.TRACK_*）、宽度采样开没开、x 向地形边界
   if (p.dmg != null) { sb.append(",\"dmg\":["); for (int i = 0; i < p.dmg.length; i++) sb.append(i > 0 ? "," : "").append(p.dmg[i]); sb.append(']'); }
   sb.append(",\"wide\":").append(noWide ? 0 : 1);
+  if (p.bogie) sb.append(",\"bogie\":1");
   if (Double.isFinite(p.terrainX0)) sb.append(",\"x0\":").append(String.format(java.util.Locale.ROOT, "%.4f", p.terrainX0));
   sb.append(",\"frames\":[");
   for (int i = 0; i < p.rec.size(); i++) {
@@ -921,6 +932,21 @@ public class TrackSimProbe {
   }
   sb.append('}');
   System.out.println(sb);
+ }
+
+ /**
+  * TR-6 F 平衡肘 / 扭杆独立对照的一次跑（验收 F1）：mode 1 = 停在 1 格台阶前、默认设定起步开上去（同 step1d），2 = 3 m/s 冲 1 格台阶（同 step1），
+  * 3 = 8 m/s 过 0.25 m 坎（同 bump）；off = 台阶 / 坎往前多挪 m（同一场景换几个落点，压过台阶棱那一下的时机不同，单次的峰值 / 离地次数随落点抖动很大）。
+  */
+ static TrackSimProbe bogieRun(WheelKind kind, double m, int W, int NC, boolean bogie, int mode, double off) {
+  double edge = mode == 1 ? -NC / 2.0 - 1.5 - off : -12 - off;
+  Terrain tr = mode == 3 ? (x, z) -> (z < -30 - off && z > -36 - off) ? 63.25 : 63.0 : (x, z) -> z < edge ? 64.0 : 63.0;
+  TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, tr, 0.0);
+  p.bogie = bogie; p.pairStats = true;
+  p.run(1.0); p.measure = true;
+  if (mode == 1) { p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT; }
+  else { double v = mode == 2 ? 3 : 8; p.vel = new WheelVec(0, 0, -v); p.rpmL = p.rpmR = p.rpmFor(v); p.accel = mode == 2 ? 4.0 : 2.0; }
+  return p;
  }
 
  public static void main(String[] args) {
@@ -1361,6 +1387,54 @@ public class TrackSimProbe {
      q.chainOn(); q.run(9.0);
      q.chainCommon("chainstep_" + t);
     }
+    // TR-6 F 平衡肘（验收 F1）：静置（同 settle）：每组两轮载荷差、不晃
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.3);
+     p.bogie = true; p.pairStats = true;
+     p.measure = true; p.run(1.5);
+     p.liftoffs = 0;
+     for (int i = 0; i < 150; i++) p.tick();
+     p.pairDiffIn = 0; p.pairIn = 0;
+     double vrest = 0, sum = 0;
+     for (int i = 0; i < 60; i++) { p.tick(); vrest = Math.max(vrest, p.vel.length() + p.omega.length()); }
+     for (int i = 0; i < 300; i++) { p.tick(); sum += p.vel.dot(p.vel) + p.omega.dot(p.omega); }
+     String sc = "bogieRest_" + t;
+     out(sc, "diff", p.pairDiffIn); out(sc, "pairs", p.pairIn); out(sc, "restMotion", vrest); out(sc, "lateLift", p.liftoffs);
+     out(sc, "jitter", Math.sqrt(sum / 300));
+     p.common(sc);
+    }
+    // TR-6 F 平衡肘过 1 格台阶 / 过坎，与同一辆车扭杆独立比（车重只影响标定，取第一种）：台阶 = 停在台阶前起步 + 3 m/s 冲上去，
+    // 各 8 个落点（台阶往前挪 0..0.875 m）合计——单次峰值 / 离地次数随压过棱的时机抖动 ±30%，合计才比得出平衡肘本身的差别
+    if (m == masses[ki][0]) {
+     for (int sk = 0; sk < 2; sk++) {
+      boolean stepSc = sk == 0;
+      double[] gSum = new double[2], gMax = new double[2], lift = new double[2], raw = new double[2], up = new double[2], drop = new double[2];
+      double diffIn = 0, pen = 0, wpen = 0, upAll = 1;
+      int pairs = 0, runs = 0;
+      for (int bg = 0; bg < 2; bg++) for (int mode = stepSc ? 1 : 3; mode <= (stepSc ? 2 : 3); mode++) for (int q = 0; q < (stepSc ? 8 : 1); q++) {
+       TrackSimProbe p = bogieRun(kind, m, W, NC, bg == 1, mode, q * 0.125);
+       if (rep && stepSc && bg == 1 && mode == 1 && q == 0) { p.rec = new ArrayList<>(); p.recEvery = 6; }
+       p.run(mode == 1 ? 15.0 : mode == 2 ? 9.0 : 6.0);
+       if (p.rec != null) dump("bogieStep_" + kind.id, p, "平衡肘（两两一组挂支架）：停在 1 格台阶前、默认设定起步开上去", "step1");
+       gSum[bg] += p.peakAccelG; gMax[bg] = Math.max(gMax[bg], p.peakAccelG); lift[bg] += p.liftDeb; raw[bg] += p.liftoffs;
+       up[bg] += p.pairUp; drop[bg] += p.pairDrop;
+       if (bg == 1) {
+        if (bg == 1 && mode == 1) runs++;
+        diffIn = Math.max(diffIn, p.pairDiffIn); pairs += p.pairIn; pen = Math.max(pen, p.drawPen); wpen = Math.max(wpen, p.wheelPen);
+        if (mode == 1 && !(-p.pos.z > NC + 2 && p.pos.y > 64.0)) upAll = 0;
+        if (mode == 2 && !(-p.pos.z > 20 && p.clearance() > 0 && p.pos.y > 64.0)) upAll = 0;
+       }
+      }
+      String sc = (stepSc ? "bogieStep_" : "bogieBump_") + kind.id;
+      if (stepSc) { out(sc, "up", upAll); out(sc, "runs", runs); }
+      out(sc, "diffIn", diffIn); out(sc, "pairs", pairs); out(sc, "drawPen", pen); out(sc, "wheelPen", wpen);
+      out(sc, "mateOff", up[1] > 0 ? drop[1] / up[1] : 0); out(sc, "mateOffRef", up[0] > 0 ? drop[0] / up[0] : 0);
+      out(sc, "pushedUp", up[1]);
+      int nr = stepSc ? 16 : 1;
+      out(sc, "peakG", gSum[1] / nr); out(sc, "peakGRef", gSum[0] / nr); out(sc, "peakMax", gMax[1]); out(sc, "peakMaxRef", gMax[0]);
+      out(sc, "lift", lift[1]); out(sc, "liftRef", lift[0]); out(sc, "liftRaw", raw[1]); out(sc, "liftRawRef", raw[0]);
+     }
+    }
    }
    // TR-5 B 车速 0 / 4 / 8 m/s 匀速：上段抖动（同一帧去掉波的差）；抖动只在 > 4 m/s 出、幅值 ∝ 车速²
    {
@@ -1776,6 +1850,21 @@ GATES = [
     ("chainunit_", "amp8", "range", (0.55, 0.65), "TR-5 B 8 m/s 抖幅 ≈ 0.6 px（∝ 车速²）"),
     ("chainunit_", "amp12", "<=", 1.2 + 1e-9, "TR-5 B 抖幅封顶 1.2 px"),
     ("chainunit_", "fpsErr", "<=", 0.03, "TR-5 B 帧率无关：同一输入 30 / 144 帧与 60 帧的下垂比差 ≤ 0.03"),
+    ("bogieRest_", "diff", "<=", 0.05, "TR-6 F1 平衡肘静置：每组两轮载荷差 ≤ 5%"),
+    ("bogieRest_", "pairs", ">=", 1, "TR-6 F1 场景有效：平衡肘确实成组（量到组内两轮）"),
+    ("bogieRest_", "restMotion", "<=", 0.05, "TR-6 F1 平衡肘静置不晃：速度 + 角速度 < 0.05（同 settle）"),
+    ("bogieRest_", "lateLift", "<=", 0, "TR-6 F1 平衡肘落地 1.5 s 后无履带格离地（同 settle）"),
+    ("bogieRest_", "jitter", "<=", 0.005, "TR-6 F1 平衡肘平地停车抖动 RMS ≤ 0.005（同 jitter）"),
+    ("bogieStep_", "up", ">=", 1, "TR-6 F1 平衡肘过 1 格台阶：16 次（停着起步 / 3 m/s × 8 个落点）都开上去"),
+    ("bogieStep_", "diffIn", "<=", 0.10, "TR-6 F1 过台阶：摆角在限位内（两轮都着地）时组内两轮载荷差 ≤ 10%"),
+    ("bogieStep_", "pairs", ">=", 1, "TR-6 F1 场景有效：过台阶时量到摆角在限位内的组"),
+    ("bogieStep_", "mateOff", "ratio_le", ("mateOffRef", 1.0), "TR-6 F1 过台阶：组内一轮被顶起（≥ 2 px）时另一轮离地的比例不高于扭杆独立同两格"),
+    ("bogieStep_", "peakG", "ratio_le", ("peakGRef", 1.0), "TR-6 F1 过台阶：峰值 g（16 次平均）不劣于扭杆独立同场景"),
+    ("bogieStep_", "peakMax", "ratio_le", ("peakMaxRef", 1.0), "TR-6 F1 过台阶：峰值 g（16 次最大）不劣于扭杆独立同场景"),
+    ("bogieStep_", "lift", "ratio_le", ("liftRef", 1.0), "TR-6 F1 过台阶：离地次数（着地 ≥ 0.1 s 后离地，16 次合计）不劣于扭杆独立同场景"),
+    ("bogieBump_", "diffIn", "<=", 0.10, "TR-6 F1 过坎：摆角在限位内时组内两轮载荷差 ≤ 10%"),
+    ("bogieBump_", "peakG", "ratio_le", ("peakGRef", 1.0 + 1e-9), "TR-6 F1 8 m/s 过 0.25 m 坎：峰值 g 不劣于扭杆独立同场景（重型峰值在车头格撞坎那一下，两者同一下，差 1e-11 的浮点并列算平）"),
+    ("bogieBump_", "lift", "ratio_le", ("liftRef", 1.0), "TR-6 F1 过坎：离地次数不劣于扭杆独立同场景"),
     ("settle_", "lateLift", "<=", 0, "落地 1.5 s 后无履带格离地（不弹跳）"),
     ("settle_", "sag", "range", (0.25, 0.45), "静态下沉 25%–45% 行程（自动标定）"),
     ("settle_", "restMotion", "<=", 0.05, "静置后速度+角速度 <0.05"),

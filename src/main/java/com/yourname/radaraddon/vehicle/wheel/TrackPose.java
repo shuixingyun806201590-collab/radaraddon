@@ -303,11 +303,12 @@ public final class TrackPose {
 
 	/**
 	 * 平衡肘两臂相对摆角的软限位 D：每轮 ±D px（组内两轮压缩差的一半 |xa − xb| / 2 ≤ D 时两轮平分载荷，超出由 {@link TrackBogie#STOP}
-	 * 倍刚度顶住）。取轻 1.5 / 重 1.0 px：静载起再压 D 还碰不到限位块（{@link WheelTuning#BUMP_START} 处：轻 1.9 / 重 1.2 px），
-	 * 平分载荷那一段不会被一侧的限位块打乱；0.25 m 的坎（一轮被顶起 4 px）、1 格台阶都超出 D，由软限位外刚度托住。
+	 * 倍刚度顶住）。取轻 0.75 / 重 1.0 px（离线仿真 {@code test_track_sim.py} bogieStep：1 格台阶 16 种起步方式 / 落点合计选的）：
+	 * 再大，轻型（一排只有一组）一轮被顶起时支架把另一轮拉离地面的比例就超过扭杆独立，过台阶顶上那一下车身在支点上翘得多、车尾多弹一次；
+	 * 再小，重型过台阶峰值 g 回到扭杆独立的水平。静载起再压 D 也碰不到限位块（{@link WheelTuning#BUMP_START} 处：轻 1.9 / 重 1.2 px）。
 	 */
 	public static double bogieSwing(WheelKind kind) {
-		return heavy(kind) ? 1.0 : 1.5;
+		return heavy(kind) ? 1.0 : 0.75;
 	}
 
 	/**
