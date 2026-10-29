@@ -86,8 +86,13 @@ public class TrackPoseParity {
       double[] us = new double[n];
       for (int i = 0; i < n; i++) us[i] = Double.parseDouble(f[2 + i]);
       int dyF = Integer.parseInt(f[2 + n]), dzF = Integer.parseInt(f[3 + n]), dyR = Integer.parseInt(f[4 + n]), dzR = Integer.parseInt(f[5 + n]);
-      double d = Double.parseDouble(f[6 + n]);
-      TrackLoop loop = TrackLoop.of(k, us, dyF, dzF, dyR, dzR);
+      double d = Double.parseDouble(f[6 + n]), lf = Double.parseDouble(f[7 + n]), lr = Double.parseDouble(f[8 + n]);
+      boolean[] lost = null;
+      if (!f[9 + n].equals("-")) {
+        lost = new boolean[n];
+        for (int i = 0; i < n; i++) lost[i] = f[9 + n].charAt(i) == '1';
+      }
+      TrackLoop loop = TrackLoop.of(k, us, dyF, dzF, dyR, dzR, lf, lr, lost);
       int count = TrackLoop.linkCount(k, n, dyF, dzF, dyR, dzR);
       double[] ys = new double[count], zs = new double[count], rs = new double[count];
       loop.links(d, count, ys, zs, rs);
@@ -117,12 +122,16 @@ def loop_cases(G):
                         us = [0.0] * n if pattern == 0 else [rnd.uniform(low, top) for _ in range(n)] if pattern == 1 \
                             else [top if i % 2 else low for i in range(n)]
                         d = rnd.choice((0.0, 0.013, 0.37, -2.6, 41.9))
-                        cases.append((kind, us, of, orr, d))
-        for _ in range(60):
+                        cases.append((kind, us, of, orr, d, (us[0], us[-1]), None))
+        for _ in range(200):
+            # TR-5 任意偏移、液气降低、端轮被挡泥板截住（lifts）、负重轮打坏的格（lost）
             n = rnd.randint(2, 12)
             of = (rnd.randint(*G.END_DY), rnd.randint(*G.END_DZ))
             orr = (rnd.randint(*G.END_DY), rnd.randint(*G.END_DZ))
-            cases.append((kind, [rnd.uniform(low, top) for _ in range(n)], of, orr, rnd.uniform(-5, 5)))
+            us = [rnd.uniform(low - 4, top) if rnd.random() < 0.6 else rnd.choice((low, top, 0.0)) for _ in range(n)]
+            lifts = (us[0] - rnd.uniform(0, 2), us[-1]) if rnd.random() < 0.3 else (us[0], us[-1])
+            lost = tuple(rnd.random() < 0.25 for _ in range(n)) if rnd.random() < 0.4 else None
+            cases.append((kind, us, of, orr, rnd.uniform(-5, 5), lifts, lost))
     return cases
 
 
@@ -141,7 +150,8 @@ def java_parity(G, jdk):
         h.write_text(POSE_HARNESS, encoding="utf-8")
         cfg = Path(folder) / "loops.txt"
         cfg.write_text("\n".join(f"{G.KINDS[k]['id']} {len(us)} " + " ".join(repr(u) for u in us) + f" {of[0]} {of[1]} {orr[0]} {orr[1]} {d!r}"
-                                 for k, us, of, orr, d in cases) + "\n", encoding="utf-8")
+                                 f" {lf[0]!r} {lf[1]!r} " + ("".join("1" if x else "0" for x in lost) if lost else "-")
+                                 for k, us, of, orr, d, lf, lost in cases) + "\n", encoding="utf-8")
         subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *[str(WHEEL / f"{n}.java") for n in PURE], str(h)], check=True)
         out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackPoseParity", str(cfg)],
                              check=True, capture_output=True, text=True).stdout
@@ -198,11 +208,11 @@ def java_parity(G, jdk):
                 worst = float("inf")
             n += 1
         elif f[0] == "L":
-            kind, us, of, orr, d = cases[nloops]
+            kind, us, of, orr, d, lf, lost = cases[nloops]
             nloops += 1
             length, count = float(f[1]), int(f[2])
-            lp = G.loop(G.row_circles(kind, us, of, orr))
-            links = G.loop_links(kind, us, of, orr, d)
+            lp = G.loop(G.row_circles(kind, us, of, orr, lf, lost))
+            links = G.loop_links(kind, us, of, orr, d, None, lf, lost)
             if count != len(links) or abs(length - lp["len"]) > 1e-9:
                 loop_bad += 1
                 continue
@@ -215,7 +225,44 @@ def java_parity(G, jdk):
     check(n == 2 * 8 * 9 * 2 * 4 * 4 and worst < 1e-9,
           f"TrackPose.of 与 geometry.pose 逐值一致（{n} 组：格种类 / 端格负重轮 / 轮子 / 端轮偏移 / 挡泥板 / 液气 / 扭杆臂，最大差 {worst:.1e}）")
     check(nloops == len(cases) and loop_bad == 0 and loop_worst < 1e-7,
-          f"TrackLoop 与 geometry.loop_links 逐值一致（{nloops} 排：环长 / 块数 / 每块履带板 y z 角，最大差 {loop_worst:.1e}，不符 {loop_bad}）")
+          f"TrackLoop 与 geometry.loop_links 逐值一致（{nloops} 排：环长 / 块数 / 每块履带板 y z 角，含打坏的格 / 端轮截住，最大差 {loop_worst:.1e}，不符 {loop_bad}）")
+
+
+def js_parity(G):
+    """TR-5 预览 template.html 的环带 / 履带板（JS）与 geometry 逐值一致（第三份同式；没有 node 就记一条失败）。"""
+    import json
+    node = shutil.which("node")
+    if not node:
+        check(False, "node available for preview JS loop parity")
+        return
+    B = load("tr_build", ART / "build.py")
+    t = (ART / "preview" / "template.html").read_text(encoding="utf-8")
+    js = t[t.index("// ---------- 姿态与环带"):t.index("// ---------- 贴图")]
+    consts = B.preview_payload({}, "", [], "")["consts"]
+    kinds = {kind: {"params": dict(k, x_c=G.x_c(kind), static=G.static_comp(kind), road_r=G.road_r(kind), r=G.r_px(kind), y_b0=G.y_b0(kind),
+                                   rho_s=G.sprocket_rho(kind), y_i=G.idler_y(kind), y_s=G.sprocket_y(kind), contact_r=G.contact_r(kind),
+                                   susp_max=G.susp_max(kind), fender_dy=G.fender_dy_max(kind), wheel_ri=G.end_wheel_r(kind, True),
+                                   wheel_rs=G.end_wheel_r(kind, False))} for kind, k in G.KINDS.items()}
+    cases = [(k, us, list(of), list(orr), d, list(lf), list(lost) if lost else None) for k, us, of, orr, d, lf, lost in loop_cases(G)]
+    src = ("const PI = Math.PI, TWO_PI = 2 * Math.PI, EPS = 1e-9;\nconst DATA = " + json.dumps({"consts": consts, "kinds": kinds}) +
+           ";\nconst C = DATA.consts;\n" + js + "\nconst cases = " + json.dumps(cases) +
+           ";\nconsole.log(JSON.stringify(cases.map(c => { const lp = loop(rowCircles(c[0], c[1], c[2], c[3], c[5], c[6]));"
+           " return [lp.len, loopLinks(c[0], c[1], c[2], c[3], c[4], c[5], c[6])]; })));\n")
+    with tempfile.TemporaryDirectory(prefix="radar-track-js-") as folder:
+        f = Path(folder) / "p.js"
+        f.write_text(src, encoding="utf-8")
+        res = json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, check=True).stdout)
+    worst, bad = 0.0, 0
+    for (kind, us, of, orr, d, lf, lost), (ln, links) in zip(cases, res):
+        lp = G.loop(G.row_circles(kind, us, tuple(of), tuple(orr), tuple(lf), lost))
+        pl = G.loop_links(kind, us, tuple(of), tuple(orr), d, None, tuple(lf), lost)
+        if abs(ln - lp["len"]) > 1e-9 or len(pl) != len(links):
+            bad += 1
+            continue
+        for (y, z, a), (jy, jz, ja) in zip(pl, links):
+            da = abs(ja - a)
+            worst = max(worst, abs(jy - y), abs(jz - z), min(da, abs(da - 2 * math.pi)))
+    check(bad == 0 and worst < 1e-7, f"预览 JS 环带 / 履带板与 geometry 逐值一致（{len(cases)} 排，最大差 {worst:.1e}，不符 {bad}）")
 
 
 def kinematics(G):
@@ -467,6 +514,7 @@ def main():
     probs = AC.run(False)
     check(not probs, f"animcheck：穿模 / 脱开 / 相邻格 / 闪烁 {len(probs)} 条")
     java_parity(G, args.jdk or os.environ.get("JAVA_HOME"))
+    js_parity(G)
     kinematics(G)
     resources(G)
     wiring()
