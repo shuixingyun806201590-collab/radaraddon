@@ -1,0 +1,139 @@
+{
+  "id": "tutorial_ecs",
+  "title": "教程·ECS 反导",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第十课：舰载反导交战站 ECS。导弹往你船上飞的时候，它替你分配谁去拦。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "船上要有：带馈源的雷达天线、ECS 控制台、VLS 反导发射单元、近防炮。右键控制台，左下「电源」先开。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_ecs_done",
+      "text": "天线页：附近已组装、带馈源的天线会列出来，标「推荐」。点「一键绑定推荐」，或者输呼号点共享 / 独占绑定。",
+      "next": "n3",
+      "media": "lesson:ecs2",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "武器页：控制台 3 区块内、同一条船的武器自动接入。垂发是发射单元下面接两节尾管，装反导导弹。近防炮要电，还要弹：1 铁块 + 1 火药 = 32 发。",
+      "next": "n4",
+      "media": "lesson:ecs2",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "右上四个模式：观察只看；手动要选目标再点「交战所选」；半自动出方案卡等你确认；全自动按准则直接打。",
+      "next": "n5",
+      "media": "lesson:ecs2",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "方案卡：确认 / 改派 / 否决。底栏「全部确认」，人在舱里按 \\ 也行。近防炮默认始终自动。",
+      "next": "n6",
+      "media": "lesson:ecs2",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "准则页：预设、外中内三层半径、每威胁几发、射法、保留弹……最后一项「近防打敌舰」管近防炮打不打敌方船体。",
+      "next": "n7",
+      "media": "lesson:ecs2",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。状态行写「未绑定雷达天线」，怎么办？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "天线页一键绑定推荐",
+          "next": "n_ok"
+        },
+        {
+          "label": "切成全自动",
+          "next": "n_bad"
+        },
+        {
+          "label": "多放几门近防炮",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "没眼睛，什么模式都是瞎子。天线页，一键绑定。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_ecs_done",
+      "text": "对。下一章：让船自己开——舰船 AI 核心。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：舰船 AI 核心",
+          "next": "@tutorial_ship_ai"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}
