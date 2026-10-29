@@ -6,6 +6,7 @@
   + 整排履带板，变成有向包围盒做分离轴测试：不同件穿入 > TOL 且不在 geometry.ALLOWED 里 → 记一条。履带板之间只查环上相邻两块。
   侧裙装着时端轮只到 geometry.fender_dy_max（再高游戏里会自动拆侧裙）。
 - 轮轴都插在安装板里。
+- TR-6 F 平衡肘：4 / 5 格一排按平衡肘再扫一遍（含组内一格压到底、一格伸到底的满摆角，两个方向 × 液气）：支架 / 两臂 / 弹簧不穿履带板与负重轮。
 - 闪烁：四种格 × 左右 × 默认 / 前伸，静态元素只查它画出来的面（tools/ai/zfight_lib.find）。
 用法：python art/track/animcheck.py [--verbose]；tools/ai/test_track_assets.py 会调用。
 """

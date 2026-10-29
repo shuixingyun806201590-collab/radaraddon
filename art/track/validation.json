@@ -30,6 +30,8 @@
   "贴图全不透明"
  ],
  "replays": [
+  "bogieStep_track_h",
+  "bogieStep_track_l",
   "diffturn_track_h",
   "diffturn_track_l",
   "ditchD_track_h",

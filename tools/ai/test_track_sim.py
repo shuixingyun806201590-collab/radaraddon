@@ -10,6 +10,8 @@
   外加 Create 方向一致性（4 朝向 × 左右：画面主动轮角速度 = 传动杆角速度；整圈环带下段相对车身向后）与应力。
 - TR-5 B 上段松紧（客户端 TrackChain，同步 / 插值按游戏同式模拟）：静置 / 猛拉 / 满刹 / 倒车的下垂，0 / 4 / 8 m/s 的抖动，
   过坎 / 上台阶 / 极端姿态扫描里上段刚体板不进轮子、不顶挡泥板、链条不断开；合成输入的目标 / 过冲 / 抖幅 / 帧率无关。
+- TR-6 F 平衡肘（生产 TrackBogie）：静置载荷差 / 不晃；1 格台阶（停着起步 + 3 m/s 冲，各 8 个落点合计）与过坎，和同一辆车扭杆独立比
+  峰值 g / 离地次数 / 组内一轮被顶起时另一轮离地的比例，摆角在限位内两轮载荷差。
 
 Run: python tools/ai/test_track_sim.py [--jdk <JDK directory>] [--verbose] [--dump <replays.json>]
 """
@@ -1415,11 +1417,11 @@ public class TrackSimProbe {
        TrackSimProbe p = bogieRun(kind, m, W, NC, bg == 1, mode, q * 0.125);
        if (rep && stepSc && bg == 1 && mode == 1 && q == 0) { p.rec = new ArrayList<>(); p.recEvery = 6; }
        p.run(mode == 1 ? 15.0 : mode == 2 ? 9.0 : 6.0);
-       if (p.rec != null) dump("bogieStep_" + kind.id, p, "平衡肘（两两一组挂支架）：停在 1 格台阶前、默认设定起步开上去", "step1");
+       if (p.rec != null) dump("bogieStep_" + kind.id, p, "平衡肘，拆了侧裙看支架", "step1");
        gSum[bg] += p.peakAccelG; gMax[bg] = Math.max(gMax[bg], p.peakAccelG); lift[bg] += p.liftDeb; raw[bg] += p.liftoffs;
        up[bg] += p.pairUp; drop[bg] += p.pairDrop;
        if (bg == 1) {
-        if (bg == 1 && mode == 1) runs++;
+        runs++;
         diffIn = Math.max(diffIn, p.pairDiffIn); pairs += p.pairIn; pen = Math.max(pen, p.drawPen); wpen = Math.max(wpen, p.wheelPen);
         if (mode == 1 && !(-p.pos.z > NC + 2 && p.pos.y > 64.0)) upAll = 0;
         if (mode == 2 && !(-p.pos.z > 20 && p.clearance() > 0 && p.pos.y > 64.0)) upAll = 0;

@@ -19,7 +19,7 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * TR-6 E 履带悬挂点方块调（用户要求去界面 / 按键，红石驱动液气；服务端说了算，不走包）。空手 = 主手空着。独立顶层类。
  * <ul>
- *   <li>空手右键（不潜行）：动作栏显示本格行程比例、当前 / 目标升高、顶面红石，端格再加端轮 dy / dz；</li>
+ *   <li>空手右键（不潜行）：动作栏显示本格行程比例、当前 / 目标升高、顶面红石、本排悬挂样式（TR-6 F），端格再加端轮 dy / dz；</li>
  *   <li>空手潜行右键<b>顶面</b>：本格行程 +25%（封顶 +100%）；空手潜行左键<b>顶面</b>：−25%（封底 −100%），动作栏回显；
  *       按住连续调，同一格最快每 {@link TrackHydro#GAIN_REPEAT_TICKS} tick 一档；</li>
  *   <li>空手潜行右键其他面：原加速度档（{@link WheelBlockUse#cycleAccel}）；</li>
@@ -67,10 +67,11 @@ public final class TrackHydroClicks {
 		player.displayClientMessage(Component.translatable("radaraddon.track.hydro.gain", TrackHydro.gainText(g), mode), true);
 	}
 
-	/** 本格悬挂读数：行程比例、当前 / 目标升高 px（满行程）、顶面红石；端格加端轮偏移。 */
+	/** 本格悬挂读数：行程比例、当前 / 目标升高 px（满行程）、顶面红石、本排悬挂样式（TR-6 F 扭杆独立 / 平衡肘）；端格加端轮偏移。 */
 	private static Component status(TrackBlockEntity t) {
 		Component line = Component.translatable("radaraddon.track.hydro.status", TrackHydro.gainText(t.hydroGain()), px(t.hydroNow()),
-				px(t.hydroTarget()), px(TrackPose.hydroMax(t.kind())), t.hydroSignal());
+				px(t.hydroTarget()), px(TrackPose.hydroMax(t.kind())), t.hydroSignal(),
+				Component.translatable(t.rowBogie() ? "radaraddon.track.bogie.style.1" : "radaraddon.track.bogie.style.0"));
 		int type = t.cellType();
 		if (type != TrackPose.FRONT_END && type != TrackPose.REAR_END) return line;
 		return Component.translatable("radaraddon.track.hydro.status_end", line,
