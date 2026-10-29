@@ -18,6 +18,9 @@
 - 无效：kickdown（加速中误降档）；不平滑的阻力估计（坡上搜档）；把 TrackDamage 放进其他车轮仿真的 PURE 列表（缺 TrackPose 编译失败）。
 - 测试坑：宽度采样对照场景地形必须用世界坐标（x0 = anchor.x − W/2）；甩带后升空统计要排除端轮（`midLift`）。
 - 断口画面：断的那一刻记下环带第几块板，之后跟着履带走；上段塌到负重轮顶；断口两头在上段上翘、在弧上下垂到地面、在下段不动。
+- TR-5 R1 证据：用户 CBCMS 大口径一发拆履带格——只钩大炮基类 `calculateBlockPenetration` 拦不住自己重写穿甲的子类。有效：按"谁在拆"拦——CBC 弹丸 tick
+  期间（反射进出 `TrackShellScope`，同线程 + 同 gameTime，异常漏 exit 下一 tick 作废）`Level.setBlock` 开头拦完好排履带格（同一发同一格扣一次）；断带 / 甩掉的排放行。
+- TR-5 R1 证据：断带后 4 m/s 指令还跑 3.5 m/s——平地稳态阻力小，力封顶 / 按侧分功率都压不住稳态速度。有效：一侧不驱动时好侧目标地速 × 0.35（跛行）+ 挂着不驱动的履带滚阻 0.1。
 
 ## 下次如何验证
 `test_track_sim.py`（440 门）、全部车轮类仿真、`test_track_assets.py`（187 项，含"无原版粒子"、钩子 / 修理静态检查）、`test_emals_assets.py`（`WheelCommand` 构造串含 `trackFlags()`）、`test_weapon_destruction_commit.py`（`TrackArmor` 桩）；全源码 javac 与基线逐文件比。游戏内按卡第 6 段。
