@@ -46,6 +46,12 @@ public final class GroundLocal {
 	public boolean predictContacts = true;
 	/** Penalty for ending (waiting) inside the intended path of a higher-priority vehicle that is closing on us (bridge / road meetings). */
 	public double wCorridor = 25.0, corridorRange = 60.0;
+	/**
+	 * A friend we outrank is predicted to yield: constant velocity for {@code yieldReaction} seconds, then braking to a stop at the model's
+	 * brake deceleration (GV-INT: predicted at constant velocity, an oncoming lower-priority hull made every stop candidate of the
+	 * vehicle with the right of way inadmissible on a one-lane bridge, so the one that should have held its ground reversed off instead).
+	 */
+	public double yieldReaction = 0.5;
 	/** Static checks are repeated between samples at most this far apart (a 0.4 s sample at 12 m/s skips four cells otherwise). */
 	public double subSample = 1.5;
 	/**
@@ -63,9 +69,15 @@ public final class GroundLocal {
 	public double approachGain = 2.0, approachMax = 12.0, rejoinGain = 3.0, wRejoin = 40.0;
 	/** Hull corner checks are skipped while the centre has at least this clearance (eighths): the corners are 3.9 m out at most. */
 	public int cornerSkipClear8 = 48;
-	/** Ticks of waiting / being blocked on terrain after which reverse candidates lose their penalty (a wedged hull backs out). */
+	/**
+	 * Ticks of waiting / being blocked on terrain after which reverse candidates lose their penalty (a wedged hull backs out); the same
+	 * count of yielding inside a higher-priority vehicle's corridor makes the yielding vehicle back off (GV-INT: on a one-lane bridge the
+	 * corridor penalty alone never beat the cost of reversing 20 m, and creeping candidates of a few cm/s kept resetting the count).
+	 */
 	public int waitEscalateTicks = 60;
-	private int waitTicks;
+	private int waitTicks, yieldTicks;
+	/** True when some candidate of this decision was stopped by a contact (traffic), not terrain. */
+	private boolean anyDynamicHit;
 	/** Escape mode (set by the pilot after a stuck event): only the reverse candidates are sampled, so backing out stays clear of terrain and traffic. */
 	public boolean reverseOnly;
 	private boolean relaxedPass;
@@ -141,6 +153,7 @@ public final class GroundLocal {
 		blocked = false;
 		staticBlocked = false;
 		decided = true;
+		anyDynamicHit = false;
 		bestIndex = -1;
 		bestScore = Double.NEGATIVE_INFINITY;
 		admissible = 0;
@@ -258,12 +271,20 @@ public final class GroundLocal {
 			return;
 		}
 		if (Math.abs(bestV) < 0.05) {
-			boolean yield = bestIndex < 31 && lastDynamicHit;
+			// waiting for traffic (some candidate met a contact) is yielding; in a higher-priority vehicle's corridor it counts toward
+			// backing off, elsewhere (the vehicle with the right of way, or a player in the way) it is free waiting
+			boolean yield = anyDynamicHit;
 			intent.stop(yield ? "yield" : "wait", false);
 			if (!yield) waitTicks += 2;
+			else if (nContacts > 0 && reservations != null && inPriorityCorridor(own.x, own.z)) yieldTicks += 2;
+			else yieldTicks = 0;
 			return;
 		}
-		waitTicks = 0;
+		if (Math.abs(bestV) >= 0.5) {
+			// a creeping candidate (cm/s toward a blocked hull) is still waiting; only real motion resets the escalation
+			waitTicks = 0;
+			yieldTicks = 0;
+		}
 		double curvature = bestOmega / Math.max(Math.abs(v0), 1.0);
 		intent.drive(bestV, curvature, bestH1, bestV < 0.0 ? "reverse" : hasRoute ? "route" : "seek");
 	}
@@ -350,6 +371,7 @@ public final class GroundLocal {
 			if (!hit && nContacts > 0 && dynamicHit(x, z, h, k)) {
 				hit = true;
 				dynamicHit = true;
+				anyDynamicHit = true;
 			}
 			if (hit) {
 				collideStep = k;
@@ -437,10 +459,11 @@ public final class GroundLocal {
 		penalty += wTerrain * extraCost + wLateralMax * lateralMax;
 		double score = progress - wLateral * lateral - wHeading * hErr - wSpeed * Math.abs(vTarget - cap) + wClear * Math.min(minClear, 3.0) - penalty;
 		// after waitEscalateTicks of waiting on terrain (not traffic), backing off is the way out: reversing stops costing, waiting does
-		boolean waited = waitTicks >= waitEscalateTicks || reverseOnly;
+		boolean waited = waitTicks >= waitEscalateTicks || yieldTicks >= waitEscalateTicks || reverseOnly;
 		if (vTarget < 0.0 && !waited) score -= wReverse;
 		if (vTarget == 0.0) score -= waited ? wStop * 10.0 : wStop;
 		score -= wTurn * Math.abs(frac);
+		if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    score=%.1f progress=%.1f lateral=%.1f hErr=%.2f penalty=%.1f waited=%b(%d/%d) corridor=%b", score, progress, lateral, hErr, penalty, waited, waitTicks, yieldTicks, nContacts > 0 && reservations != null && inPriorityCorridor(x, z)));
 		return score;
 	}
 
@@ -451,8 +474,10 @@ public final class GroundLocal {
 		if (hasRoute) {
 			GroundRoute r = follower.route;
 			look = Math.max(look, Math.min(approachMax, approachGain * lateral0));
-			double s = progress0 + travelled + look;
+			// reversing: back along the route (a yielding hull backs off a bridge on its own lane), not toward the point ahead
+			double s = v < -0.1 ? progress0 - travelled - look : progress0 + travelled + look;
 			if (s > r.length()) s = r.length();
+			if (s < 0.0) s = 0.0;
 			r.pointAt(s, pt);
 			ax = pt[0];
 			az = pt[1];
@@ -551,7 +576,9 @@ public final class GroundLocal {
 		GroundContact c = contacts[i];
 		int base = i * (STEPS + 1);
 		boolean reserved = predictContacts && c.kind == GroundContact.FRIEND && reservations != null && c.priority < selfPriority;
+		boolean yields = predictContacts && c.kind == GroundContact.FRIEND && c.priority > selfPriority;
 		double m = c.kind == GroundContact.FRIEND ? (c.priority > selfPriority ? lowerPriorityMargin : friendMargin) : 0.0;
+		double cv = GroundNavMath.hypot(c.vx, c.vz);
 		for (int k = 0; k <= STEPS; k++) {
 			double t = k * dt;
 			double px, pz, ph = c.heading;
@@ -562,6 +589,12 @@ public final class GroundLocal {
 				px = pt[0];
 				pz = pt[1];
 				if (reservations.posAt(c.id, tick, t + 0.5, pt2) && GroundNavMath.hypot(pt2[0] - px, pt2[1] - pz) > 0.3) ph = GroundNavMath.headingOf(pt2[0] - px, pt2[1] - pz);
+			} else if (yields && cv > 1.0e-6) {
+				// a friend that must yield to us: it keeps its speed for the reaction time, then brakes to a stop
+				double tb = Math.max(0.0, t - yieldReaction), tStop = cv / model.brakeDecel;
+				double s = cv * Math.min(t, yieldReaction) + (tb >= tStop ? 0.5 * cv * tStop : cv * tb - 0.5 * model.brakeDecel * tb * tb);
+				px = c.x + c.vx / cv * s;
+				pz = c.z + c.vz / cv * s;
 			} else {
 				px = c.x + c.vx * t;
 				pz = c.z + c.vz * t;

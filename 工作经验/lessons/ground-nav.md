@@ -1,28 +1,26 @@
-# 地面 AI 坦克寻路（GV-2）：分层 A*、DWA 局部、编队与卡住反馈的替身闭环
+# 地面 AI 坦克寻路（GV-2）：分层 A*、DWA 局部、编队与卡住反馈；真车（5 m）接入后的坑
 
-- 状态：替身（合成地形 + 运动学履带模型）已验证；游戏内未验
-- 适用范围：`ai/ground/nav/`（纯规则，无 MC 类型）、`tools/ai/ground_nav/` 替身；2026-10-29
-- 检索词：GroundNavPilot GroundLocal HPA 走廊 penalizeWall 卡住 让路 桥 编队 λ 预算 nanosPerTick
-- 来源：[任务卡](../../docs/ai/tasks/2026-10-29-gv2-ground-nav.md)；`python tools/ai/test_ground_nav.py`
+- 状态：替身 + 真车闭环（GV-INT `test_ground_chain.py`）已验证；游戏内未验
+- 适用范围：`ai/ground/nav/`（纯规则）、`tools/ai/ground_nav/` 替身、`ai/ground/GroundNavBridge`；2026-10-29
+- 检索词：GroundNavPilot GroundLocal HPA 走廊 penalizeWall 卡住 让路 桥 编队 λ 预算 nanosPerTick 真车 桥宽 校准 CALIB 侧坡变体
+- 来源：[GV-2](../../docs/ai/tasks/2026-10-29-gv2-ground-nav.md)、[GV-INT](../../docs/ai/tasks/2026-10-29-gv-int.md)；`test_ground_nav.py`、`test_ground_chain.py`
 
 ## 事实与根因
-- 抽象层（16×16 块入口图）缓存的块内代价不含卡住惩罚，只在入口格记惩罚时，**块内部的惩罚墙对抽象路径不可见**：走廊不绕墙两端，细搜只能穿墙 → 隐藏陷阱反复撞（stuck_trap 第 3/4 次仍直穿）。
-- 让路车被"优先车走廊"惩罚推到桥头岸边横着停，之后 6 m 桥只能对准进入，常曲率采样找不到多段机动 → 永久 wait/escape。
-- 两车鼻对鼻停下后，每条候选在第 1 步就与对方的盒碰撞（含 1 m 余量）→ 双方 urgent stop 死锁。
-- 编队跟随者直奔站位，站位在桥上时从侧面以 25° 航向抵达岸边，无法转向 → blocked limit、掉深水。
-- 变异检查不触发：`rules.tanSide` 改了但 `refresh()` 未重算 `sideLim`；替身违规检测曾引用 `rules` 而非模型；2 格台阶被 5 格梯度窗（0.667）先按坡度挡掉，台阶规则并不承重。
+- 块内惩罚墙对抽象层不可见 → 走廊穿墙；让路车"靠边"后桥头横停回不去；鼻对鼻互判碰撞死锁；跟随者直奔站位 25° 抵岸。
+- 变异不触发：改 `tanSide` 没 `refresh()`；替身判据引用 `rules` 而非模型。
+- 换真表（5 m 宽、爬坡 26.6°、侧坡 49°）后 5 场景 `ref −1`：门 5 / 桥 6 格按 3.5 m 车定（净空 = 半宽 + 0.75 + 0.5，5 m 车要 7 格）；23° 坡带四分之一格取整后窗梯度 0.453 > 0.45；山脊 11/12 最大坡 0.556 > 0.5 整条封死。侧坡极限高于爬坡极限，`noside` 在真车上永远抓不到。
+- 独道桥会车：低优先级车按匀速外推 → 有路权的车"停"都不可行 → 倒出桥；倒车候选追踪路线前方打弯 155°；cm/s 爬行清零等待计数，升级永不触发。
+- 真车到了路线终点 3 m 侧方：`endAllowed` 只按剩余弧长 → cap 0 → hold 死锁。
+- 本机比 GV-2 作者机慢 1.8×（同一旧代码对比），绝对墙钟门必挂；替身加 `nanosPerTick` 回放不再确定、还跳过局部决策擦墙。
 
 ## 修复与无效尝试
-- 抽象层：`GroundNavMap.penaltyAlong` 沿两入口连线每米采样惩罚加到块内边；起点/终点块 Dijkstra 传 tick 计惩罚（缓存行仍传 −1）。
-- 局部层：`wRejoin` 惩罚"离开路线且回不去"（终点到路线前方 3×侧偏处无净空直线）；追踪前瞻随侧偏增大（2×，≤12 m）；已接触的联系人只禁止靠近、允许拉开（`touching`）；联系人姿态按步预计算一次。
-- 编队：站位侧偏 lat 时目标点退到站位后方 min(12, 2·lat) m，沿轴并入。
-- 拐角净空（DWA 检查 `cornerClear` 与替身度量）改为 3×3 格内到阻塞格面的精确距离：双线性 chamfer 场在凸角（孤树）高估半格；`ledge` 1.5 格台阶只由台阶规则挡；变异后调 `rules.refresh()`。
-- 无效：惩罚圆盘（车在盘内，梯度无用）→ 改墙；只在入口格记惩罚（本页根因）；让路车"靠边"不限制回归性（本页根因）。
+- `penaltyAlong` 沿入口连线采样惩罚；`wRejoin` 罚"回不去"；`touching` 只禁靠近；跟随者目标退到站位后方；拐角净空 3×3 精确距离。
+- GV-INT：低优先级友车预测为"0.5 s 后全刹停"；倒车沿路线向后追踪；等待计数只被 ≥ 0.5 m/s 真运动清零，走廊里的让路另计满 60 tick 同样升级；`endAllowed` 取 max(剩余弧长, 到终点直线距)。
+- GV-INT 场景：桥 = RD-1 真桥（净宽 9 + 护栏 SOLID）、门 7 / 6 格；hillside 坡 0.36 + 侧坡 15° 变体（`GroundModel.withSideSlope`）、山脊 8 / 8.5；large_map 时限 600、首规划 ≤ 240（真表路线 1540 m、台阶地形均速 ≈ 3 m/s）；墙钟门按 `CALIB` / 作者机参考值折算。
+- 无效：惩罚圆盘；只在入口格记惩罚；让路靠边不限回归性；替身加墙钟上限。
 
 ## 下次如何验证
-1. `python tools/ai/test_ground_nav.py`：41 场景门、9 个变异必须 FAIL、回放字节一致、`metrics.md` 重生成。
-2. 单场景：`java -cp <classes> GroundNavHarness --only=stuck_trap,bridge_meeting,platoon_bridge --replay=DIR`。
-3. 游戏内：GV-1 接 `GroundDriveIntent`，`GroundTerrainLevel.of(level)`（未编译）。
+1. `python tools/ai/test_ground_nav.py`（41 场景、9 变异、回放确定）。2. 真车 `test_ground_chain.py`。3. `GroundNavHarness --only=… --trace=车:秒`。4. 游戏内 `GroundNavLink.feed/post`。
 
 ## 定位入口
-`GroundNavPilot.tick`（状态机/卡住墙/逃逸）、`GroundLocal.decide/rollout`、`GroundNavSearch.abstractStep/buildCorridor`、`GroundNavMap.penaltyAlong`、`GroundPlatoon.update`。
+`GroundNavPilot.tick`、`GroundLocal.decide/rollout/predictContact`、`GroundNavMap.penaltyAlong`、`GroundPlatoon.update`、`GroundRouteFollower.update`。

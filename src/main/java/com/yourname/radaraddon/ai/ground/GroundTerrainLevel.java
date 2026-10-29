@@ -2,6 +2,7 @@ package com.yourname.radaraddon.ai.ground;
 
 import com.yourname.radaraddon.ai.ground.nav.GroundCell;
 import com.yourname.radaraddon.ai.ground.nav.GroundTerrain;
+import com.yourname.radaraddon.campaign.CampaignRoadQuery;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -32,6 +33,9 @@ import java.util.Map;
  * <li>dirt path, gravel, cobblestone, stone bricks, bricks, smooth stone, planks: ROAD; sand, soul sand / soil, mud, snow (block or ≥ 4
  * layers), powder snow, slime, honey: SOFT; everything else: OPEN. The height is the top of the block's collision shape (slabs,
  * stairs, carpets, paths read correctly).</li>
+ * <li>GV-INT: a column the campaign road builder has finished ({@link CampaignRoadQuery#builtClass} ROAD or BRIDGE, O(1) bit masks, no
+ * chunk access) is ROAD whatever its block (sandstone roads, worn edges, coarse-dirt shoulders); bridge rails are stone brick walls and
+ * read SOLID through the wall tag, which is what keeps the planner from leaving a bridge sideways (PL-007 §6 RD-1 convention).</li>
  * </ul>
  * {@link #version} is a per-chunk counter the integration bumps from its block-change hooks ({@link #onBlockChanged}); the nav map also
  * resamples chunks near every vehicle every few seconds, so craters the hooks miss still show up. One instance per world, held by the
@@ -173,7 +177,9 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			return;
 		}
 		lastHeight = surface;
-		if (state.is(Blocks.DIRT_PATH) || state.is(Blocks.GRAVEL) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)
+		if (CampaignRoadQuery.builtClass(level, x, z) != CampaignRoadQuery.NONE) {
+			lastClass = GroundCell.ROAD;
+		} else if (state.is(Blocks.DIRT_PATH) || state.is(Blocks.GRAVEL) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)
 				|| state.is(BlockTags.STONE_BRICKS) || state.is(Blocks.BRICKS) || state.is(Blocks.SMOOTH_STONE) || state.is(BlockTags.PLANKS)
 				|| state.is(Blocks.STONE_BRICK_SLAB) || state.is(Blocks.COBBLESTONE_SLAB)) {
 			lastClass = GroundCell.ROAD;

@@ -764,6 +764,36 @@ def render_all(blocks, prof, out_dir):
         print("preview sheet:", e)
 
 
+# ---------------- GV-1 闭环台用的车体表（GV-INT：按真蓝图辨识 GroundModel）----------------
+HULL_JAVA_REL = Path("tools/ai/ground/T72Hull.java")
+
+
+def hull_java(blocks):
+    """组装后 VS 船里剩下的方块（hull 组：履带 / 车体 / 转台方块 / 核心 / 油桶；炮塔 + 炮 + 炮座是结构实体不计入）→ Java 表。
+    车体系 (r, u, f)：r 向右、u 方块层、f 向前；质量 = VS vs_mass；履带格单列（侧别 = r 的符号）。"""
+    hull = sorted([b for b in blocks if b.group == "hull"], key=lambda b: (b.u, b.f, b.r))
+    rows = [f"\t\t\t{{{b.r}, {b.u}, {b.f}, {mass_of(b.name):.1f}}}" for b in hull]
+    tracks = sorted([b for b in blocks if b.name == TRACK_ID], key=lambda b: (b.r, b.f))
+    trows = [f"\t\t\t{{{b.r}, {b.f}}}" for b in tracks]
+    m, c = com(hull)
+    return (
+        "package com.yourname.radaraddon.ai.ground;\n\n"
+        "/**\n"
+        " * GV-3 真蓝图 t72.nbt 组装后留在 VS 船里的方块（hull 组：炮塔 / 炮 / 炮座是结构实体，VS 不计其质量），给 GV-1 闭环台 {@code GroundBench}\n"
+        " * 辨识 {@link GroundModel#T72}。由 {@code python tools/ai/ground_blueprint.py gen} 生成（{@code test_ground_blueprint.py} 检查与蓝图一致），勿手改。\n"
+        " * 车体系：r 向右（+）、u 方块层（0 = 车体层，方块底面离地 0.5 m）、f 向前（+）；质量 kg 取 VS 2.3.0-beta.10 vs_mass。顶层类，纯 Java。\n"
+        " */\n"
+        "public final class T72Hull {\n"
+        "\tprivate T72Hull() {\n\t}\n\n"
+        f"\t/** 组装后质量 kg 与质心（车体系 r / 离地 h / f，m）。 */\n"
+        f"\tpublic static final double MASS = {m:.1f}, COM_R = {c[0]:.4f}, COM_H = {c[1]:.4f}, COM_F = {c[2]:.4f};\n"
+        "\t/** 每行 {r, u, f, 质量 kg}。 */\n"
+        "\tpublic static final double[][] BLOCKS = {\n" + ",\n".join(rows) + "\n\t};\n"
+        "\t/** 履带格 {r, f}（侧别 = r 的符号，右 = +）。 */\n"
+        "\tpublic static final int[][] TRACKS = {\n" + ",\n".join(trows) + "\n\t};\n"
+        "}\n")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=("gen", "check", "preview"))
@@ -776,8 +806,9 @@ def main(argv=None):
         data = encode(blocks, meta)
         nbt_path.parent.mkdir(parents=True, exist_ok=True)
         nbt_path.write_bytes(data)
+        (REPO / HULL_JAVA_REL).write_text(hull_java(blocks), encoding="utf-8", newline="\n")
         render_all(blocks, prof, REPO / ART_REL)
-        print(f"wrote {NBT_REL} ({len(data)} B, {len(blocks)} blocks)")
+        print(f"wrote {NBT_REL} ({len(data)} B, {len(blocks)} blocks), {HULL_JAVA_REL}")
     plain, blocks = decode(nbt_path.read_bytes())
     for b in blocks:   # 读回来时按 id 还原分组
         pass

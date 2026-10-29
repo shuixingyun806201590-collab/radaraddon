@@ -21,6 +21,12 @@ final class Scenario {
 	double crestX = Double.NaN, crestHalf = 6.0;
 	int maxPlanTicks = -1, maxChunks = -1;
 	boolean expectStuckEvent, expectReplan, allowSlopeStall;
+	/**
+	 * Side-slope limit (deg) of a conservative vehicle variant for this scenario, NaN = the identified T72 table. The real T72 (5 m wide,
+	 * centre of mass 1.0 m up) tips at 66° and its identified side limit (49°) is above its climb limit (26.6°), so the "straight up, never
+	 * across" rule never binds for it; the rule is still exercised with a variant whose side limit is below the slopes of the scenario.
+	 */
+	double sideLimitDeg = Double.NaN;
 	String note = "";
 
 	Scenario(String name) {

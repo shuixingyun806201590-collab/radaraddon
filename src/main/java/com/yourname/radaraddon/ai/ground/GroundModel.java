@@ -87,6 +87,15 @@ public final class GroundModel {
 		return T72;
 	}
 
+	/**
+	 * GV-INT：同一辆车换侧坡极限°（其余不变）。真 T72 蓝图辨识出的侧坡极限（49°）高于直上坡极限（26.6°），侧坡规则对它不起约束；
+	 * 寻路规则的侧坡检查用保守变体验证，GV-4 受损 / 载重变体也可用。
+	 */
+	public GroundModel withSideSlope(double sideSlopeDeg) {
+		return new GroundModel(length, width, height, mass, gearTop, accel, accel10, brakeDecel, speeds, pivot, radius, effTrack,
+				maxClimbSlopeDeg, maxStepBlocks, sideSlopeDeg, fordDepth, tipSlopeDeg, tipLatG);
+	}
+
 	public int gears() {
 		return gearTop.length;
 	}
@@ -163,11 +172,11 @@ public final class GroundModel {
 
 	// ---- 辨识结果（代表性坦克：重型履带两侧各 7 格、车宽 4 格、约 42 t、20 hp/t）----
 	// GENERATED BEGIN (tools/ai/test_ground_ai.py --identify --write)
-	public static final GroundModel T72 = new GroundModel(7.0, 4.0, 3.5, 42000.0,
+	public static final GroundModel T72 = new GroundModel(8.0, 5.0, 2.69, 50950.0,
 			new double[]{1.493, 2.367, 3.751, 5.945, 9.422, 14.933}, 2.069, 1.489, 7.79,
 			new double[]{0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0},
-			new double[]{0.597, 0.988, 0.903, 0.816, 0.612, 0.49, 0.266, 0.185},
-			new double[]{0.0, 2.02, 4.43, 7.35, 13.07, 20.43, 45.04, 75.76},
-			8.09, 26.6, 1.0, 38.0, 1.0, 50.7, 1.221);
+			new double[]{0.523, 0.832, 0.832, 0.754, 0.566, 0.453, 0.377, 0.323},
+			new double[]{0.0, 2.4, 4.81, 7.96, 14.14, 22.1, 31.82, 43.31},
+			8.08, 26.6, 1.0, 49.0, 1.0, 66.0, 2.249);
 	// GENERATED END
 }

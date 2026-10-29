@@ -6,7 +6,9 @@ import java.util.Map;
 /**
  * Cross-section of {@link #SECTION} centerline samples turned into block ops against the real ground: pavement (edge columns
  * sometimes broken for a worn look), shoulders, fill under the road (a retaining wall where the fill is tall), cut and
- * clearance above, bridge deck with rails and piers. Ops are collected first and emitted only when no column touches a
+ * clearance above, bridge deck with rails and piers (GV-INT: the deck is the road width plus one column a side, pavement 5 +
+ * shoulders 2 + 2 = 9, and the rails stand on the next column out, so the 5 m T-72 hull keeps 2 m a side between them; GV-2 plans with a
+ * 0.75 m margin and the GV-1 driver holds a straight run within about 0.7 m). Ops are collected first and emitted only when no column touches a
  * block that must be kept (player build, block entity, protected), so a section is all-or-nothing: {@link #ops} returns false
  * and the builder marks the section blocked instead of leaving half a road through somebody's yard.
  */
@@ -26,7 +28,8 @@ public final class RoadSection {
             byte k = line.kind[i];
             if (!RoadKind.built(k)) continue;
             double nx = -line.dz[i], nz = line.dx[i];
-            for (int l = -(hw + 1); l <= hw + 1; l++) {
+            int reach = RoadKind.elevated(k) ? hw + 3 : hw + 1;   // bridges: 9-wide deck + a rail column each side
+            for (int l = -reach; l <= reach; l++) {
                 int x = (int) Math.round(line.x[i] + nx * l), z = (int) Math.round(line.z[i] + nz * l);
                 put(cols, x, z, Math.abs(l), line.y[i], k, i);
             }
@@ -49,7 +52,24 @@ public final class RoadSection {
             int fr = ground.floor(x, z);
             boolean elevated = RoadKind.elevated(k);
             int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + 2 * p.cutLimit + p.clearance));
-            if (lateral <= hw) {
+            if (elevated && lateral > hw) {
+                // bridge shoulders and one more column are decked (9-wide deck); the outermost column carries the rail
+                if (lateral > hw + 3) continue;
+                int cls = ground.classify(x, y - 1, z);
+                if (cls == RoadGroundProbe.KEEP) return false;
+                buf = add(buf, n++, x, y - 1, z, RoadKind.OP_DECK, lateral);
+                if (lateral == hw + 3) {
+                    cls = ground.classify(x, y, z);
+                    if (cls == RoadGroundProbe.KEEP) return false;
+                    buf = add(buf, n++, x, y, z, RoadKind.OP_RAIL, lateral);
+                } else {
+                    for (int yy = y; yy <= top; yy++) {
+                        cls = ground.classify(x, yy, z);
+                        if (cls == RoadGroundProbe.KEEP) return false;
+                        if (cls != RoadGroundProbe.AIR) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
+                    }
+                }
+            } else if (lateral <= hw) {
                 // clearance and cut above the pavement
                 for (int yy = y; yy <= top; yy++) {
                     int cls = ground.classify(x, yy, z);
@@ -58,7 +78,6 @@ public final class RoadSection {
                 }
                 if (elevated) {
                     buf = add(buf, n++, x, y - 1, z, RoadKind.OP_DECK, lateral);
-                    if (lateral == hw) buf = add(buf, n++, x, y, z, RoadKind.OP_RAIL, lateral);
                     if (lateral == hw - 1 && i % p.pierSpacing == 0)
                         for (int yy = y - 2; yy >= Math.max(ground.minY(), fr - 1) && yy >= y - 2 - 40; yy--) {
                             int cls = ground.classify(x, yy, z);

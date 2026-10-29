@@ -124,7 +124,8 @@ final class CampaignRoadCommands {
         File out = l.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("radaraddon_roads_zone" + zone + ".png").toFile();
         try { ImageIO.write(img, "png", out); }
         catch (IOException ex) { s.sendFailure(Component.literal("写 PNG 失败：" + ex)); return 0; }
-        s.sendSuccess(() -> Component.literal("已写 " + out.getAbsolutePath() + "（1 px = " + scale + " 格；左上角 = (" + (minX - 100) + ", " + (minZ - 100) + ")）"), false);
+        final int ox = minX - 100, oz = minZ - 100;   // minX/minZ 在循环里改过，lambda 要 effectively final（GV-INT 编译对比发现）
+        s.sendSuccess(() -> Component.literal("已写 " + out.getAbsolutePath() + "（1 px = " + scale + " 格；左上角 = (" + ox + ", " + oz + ")）"), false);
         return 1;
     }
 }

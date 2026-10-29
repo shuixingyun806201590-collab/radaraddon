@@ -9,7 +9,8 @@ package com.yourname.radaraddon.ai.ground;
  *
  * @param speed     期望速度 m/s（可负 = 倒车；NaN 当 0）
  * @param heading   期望航向 rad（NaN = 不指定）
- * @param curvature 期望曲率 1/m（右转为正；NaN = 不指定）
+ * @param curvature 期望曲率 1/m（右转为正；NaN = 不指定；偏航率 = 曲率 × max(|实际速度|, 1 m/s)，倒车不反号——GV-2 局部层的定义，
+ *                  换算见 {@link GroundNavBridge}）
  * @param stopX     停车点世界 x（NaN = 没有）
  * @param stopZ     停车点世界 z
  */

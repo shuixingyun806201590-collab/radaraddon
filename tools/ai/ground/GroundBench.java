@@ -45,7 +45,7 @@ public class GroundBench {
 	static final double WALL_STIFF = 10.0;
 
 	// ================= 地形 =================
-	interface Terrain {
+	public interface Terrain {
 		double h(double x, double z);
 
 		default double water(double x, double z) {
@@ -54,12 +54,12 @@ public class GroundBench {
 	}
 
 	/** 体素列：每格 (floor x, floor z) 一个顶高（覆盖底面函数），每格可有水面。 */
-	static final class Vox implements Terrain {
+	public static final class Vox implements Terrain {
 		final Terrain base;
 		final Map<Long, Double> cols = new HashMap<>();
 		final Map<Long, Double> wet = new HashMap<>();
 
-		Vox(Terrain base) {
+		public Vox(Terrain base) {
 			this.base = base;
 		}
 
@@ -67,18 +67,18 @@ public class GroundBench {
 			return ((long) x << 32) ^ (z & 0xffffffffL);
 		}
 
-		Vox col(int x, int z, double top) {
+		public Vox col(int x, int z, double top) {
 			cols.put(key(x, z), top);
 			return this;
 		}
 
 		/** 矩形 [x0,x1) × [z0,z1) 的列顶高。 */
-		Vox box(int x0, int x1, int z0, int z1, double top) {
+		public Vox box(int x0, int x1, int z0, int z1, double top) {
 			for (int x = x0; x < x1; x++) for (int z = z0; z < z1; z++) col(x, z, top);
 			return this;
 		}
 
-		Vox water(int x0, int x1, int z0, int z1, double level) {
+		public Vox water(int x0, int x1, int z0, int z1, double level) {
 			for (int x = x0; x < x1; x++) for (int z = z0; z < z1; z++) wet.put(key(x, z), level);
 			return this;
 		}
@@ -96,7 +96,7 @@ public class GroundBench {
 		}
 	}
 
-	static Terrain flat() {
+	public static Terrain flat() {
 		return (x, z) -> G0;
 	}
 
@@ -119,27 +119,32 @@ public class GroundBench {
 	}
 
 	// ================= 车 =================
-	interface Ctl {
+	public interface Ctl {
 		/** 本拍给 {左, 右, 刹车}；null = 用驾驶员。 */
 		double[] cmd(Tank t);
 	}
 
-	/** 代表性坦克：重型履带两侧各 N 格、车宽 W 格（履带在 x = 0 与 W − 1），车头 −Z；质量 / 惯量 / 质心按方块累加。 */
-	static final class Tank {
-		final WheelKind kind;
-		final int N, W;
+	/**
+	 * GV-3 真蓝图 t72.nbt 组装后的车（{@link T72Hull}，由 ground_blueprint.py 生成）：重型履带两侧各 N 格、车宽 W 格（履带在 x = 0 与 W − 1），车头 −Z；
+	 * 质量 / 惯量 / 质心按方块表（VS vs_mass）累加；炮塔 + 炮是结构实体，VS 不计其质量，也不参与地形碰撞。车体系 → 台架：x = r + (W − 1) / 2、z = fMax − f、y = BY + u。
+	 */
+	public static final class Tank {
+		public final WheelKind kind;
+		public final int N, W;
 		final double R, TRAVEL;
-		double mass, ix, iy, iz;
-		WheelVec comShip;
-		WheelVec pos, vel = WheelVec.ZERO, omega = WheelVec.ZERO;
+		/** 车体外形（含油桶）长 / 宽 m（给 GroundModel.length / width）。 */
+		public final double lengthM, widthM;
+		public double mass, ix, iy, iz;
+		public WheelVec comShip;
+		public WheelVec pos, vel = WheelVec.ZERO, omega = WheelVec.ZERO;
 		double qx, qy, qz, qw = 1;
 		WheelVec[] anchors;
 		boolean[] rightSide;
 		WheelVec[] hullPts;
 		WheelSpec[] specs;
 		final WheelVehicleSolver solver = new WheelVehicleSolver();
-		Terrain terrain;
-		long step;
+		public Terrain terrain;
+		public long step;
 		long gameTime = 1000;
 		/** 方块"加速度"设定：履带 = 功率重量比 ÷ 10 hp/t（默认 2 = 20 hp/t）。 */
 		double accel = 2.0;
@@ -148,35 +153,43 @@ public class GroundBench {
 		int[] dmg;
 		double climbF, climbR;
 		final WheelVec fwdShip = new WheelVec(0, 0, -1);
-		GroundDriver driver;
-		GroundDriveIntent intent;
-		double intentAge;
-		GroundDriveOutput lastOut;
-		Ctl ctl;
-		double maxRoll, maxPitch, wallPush, maxPen;
-		int liftoffs;
+		public GroundDriver driver;
+		public GroundDriveIntent intent;
+		public double intentAge;
+		public GroundDriveOutput lastOut;
+		public Ctl ctl;
+		public double maxRoll, maxPitch, wallPush, maxPen;
+		public int liftoffs;
 		boolean[] wasOn;
 
-		Tank(Terrain terrain, double x0, double z0, double yaw, double drop) {
+		public Tank(Terrain terrain, double x0, double z0, double yaw, double drop) {
 			this(terrain, x0, z0, yaw, drop, 0.0);
 		}
 
-		Tank(Terrain terrain, double x0, double z0, double yaw, double drop, double roll) {
+		public Tank(Terrain terrain, double x0, double z0, double yaw, double drop, double roll) {
 			kind = WheelKind.TRACK_HEAVY;
-			N = 7;
-			W = 4;
 			R = kind.radius;
 			TRAVEL = kind.travel;
 			this.terrain = terrain;
-			// ---- 方块质量 kg：履带层 1.0 t、甲板层 0.35 t、炮塔 0.7 t（共 42 t；GV-3 用真蓝图的方块质量重辨识）----
-			List<double[]> blocks = new ArrayList<>();
-			for (int z = 0; z < N; z++) {
-				for (int x = 0; x < W; x++) {
-					blocks.add(new double[]{x + 0.5, BY + 0.5, z + 0.5, 1000.0});
-					blocks.add(new double[]{x + 0.5, BY + 1.5, z + 0.5, 350.0});
-				}
+			// ---- 真蓝图方块表（车体系 r / u / f → 台架 x / y / z）----
+			int rMin = Integer.MAX_VALUE, rMax = Integer.MIN_VALUE, fMin = Integer.MAX_VALUE, fMax = Integer.MIN_VALUE;
+			for (double[] b : T72Hull.BLOCKS) {
+				rMin = Math.min(rMin, (int) b[0]);
+				rMax = Math.max(rMax, (int) b[0]);
+				fMin = Math.min(fMin, (int) b[2]);
+				fMax = Math.max(fMax, (int) b[2]);
 			}
-			for (int z = 2; z < 5; z++) for (int x = 1; x < W - 1; x++) blocks.add(new double[]{x + 0.5, BY + 2.5, z + 0.5, 700.0});
+			W = rMax - rMin + 1;
+			int fTrackMin = Integer.MAX_VALUE, fTrackMax = Integer.MIN_VALUE;
+			for (int[] tr : T72Hull.TRACKS) {
+				fTrackMin = Math.min(fTrackMin, tr[1]);
+				fTrackMax = Math.max(fTrackMax, tr[1]);
+			}
+			N = fTrackMax - fTrackMin + 1;
+			lengthM = fMax - fMin + 1;
+			widthM = W;
+			List<double[]> blocks = new ArrayList<>();
+			for (double[] b : T72Hull.BLOCKS) blocks.add(new double[]{b[0] - rMin + 0.5, BY + b[1] + 0.5, fMax - b[2] + 0.5, b[3]});
 			double m = 0, cx = 0, cy = 0, cz = 0;
 			for (double[] b : blocks) {
 				m += b[3];
@@ -192,28 +205,36 @@ public class GroundBench {
 				iy += b[3] * (dx * dx + dz * dz) + self;
 				iz += b[3] * (dx * dx + dy * dy) + self;
 			}
+			// ---- 履带挂点：左侧（r < 0）在前，各侧从车头到车尾（cellType 用下标 % N 判端格）----
 			anchors = new WheelVec[2 * N];
 			rightSide = new boolean[2 * N];
 			WheelVec left = new WheelVec(-1, 0, 0), right = new WheelVec(1, 0, 0);
-			for (int k = 0; k < N; k++) {
-				anchors[k] = CarTireMount.anchor(0, (int) BY, k, left, kind);
-				anchors[N + k] = CarTireMount.anchor(W - 1, (int) BY, k, right, kind);
-				rightSide[N + k] = true;
+			int[] filled = new int[2 * N];
+			for (int[] tr : T72Hull.TRACKS) {
+				boolean rs = tr[0] > 0;
+				int k = fTrackMax - tr[1];
+				int i = (rs ? N : 0) + k;
+				anchors[i] = CarTireMount.anchor(tr[0] - rMin, (int) BY, fMax - tr[1], rs ? right : left, kind);
+				rightSide[i] = rs;
+				filled[i]++;
 			}
-			// ---- 车体碰撞点：底面网格 + 四个侧面 + 炮塔顶 ----
+			for (int f : filled) if (f != 1) throw new IllegalStateException("T72Hull.TRACKS: 两侧各 N 格连续的履带表坏了");
+			// ---- 车体碰撞点（按方块格：底面网格 + 无邻格的侧面 + 顶面）----
 			List<WheelVec> pts = new ArrayList<>();
-			for (int i = 0; i <= 2 * W; i++) for (int k = 0; k <= 2 * N; k++) pts.add(new WheelVec(i * 0.5, BY, k * 0.5));
-			for (double y : new double[]{BY + 0.1, BY + 0.6, BY + 1.1, BY + 1.6, BY + 2.0}) {
-				for (int k = 0; k <= 2 * N; k++) {
-					pts.add(new WheelVec(0, y, k * 0.5));
-					pts.add(new WheelVec(W, y, k * 0.5));
-				}
-				for (int i = 1; i < 2 * W; i++) {
-					pts.add(new WheelVec(i * 0.5, y, 0));
-					pts.add(new WheelVec(i * 0.5, y, N));
+			java.util.Set<Long> cells = new java.util.HashSet<>();
+			for (double[] b : blocks) cells.add(cellKey((int) Math.floor(b[0]), (int) Math.floor(b[1] - BY), (int) Math.floor(b[2])));
+			java.util.Set<String> seen = new java.util.HashSet<>();
+			for (double[] b : blocks) {
+				int bx = (int) Math.floor(b[0]), by = (int) Math.floor(b[1] - BY), bz = (int) Math.floor(b[2]);
+				if (!cells.contains(cellKey(bx, by - 1, bz))) for (int i = 0; i <= 2; i++) for (int k = 0; k <= 2; k++) addPt(pts, seen, bx + i * 0.5, BY + by, bz + k * 0.5);
+				if (!cells.contains(cellKey(bx, by + 1, bz))) for (int i = 0; i <= 2; i++) for (int k = 0; k <= 2; k++) addPt(pts, seen, bx + i * 0.5, BY + by + 1.0, bz + k * 0.5);
+				for (double y : new double[]{BY + by + 0.1, BY + by + 0.5, BY + by + 0.9}) {
+					if (!cells.contains(cellKey(bx - 1, by, bz))) for (int k = 0; k <= 2; k++) addPt(pts, seen, bx, y, bz + k * 0.5);
+					if (!cells.contains(cellKey(bx + 1, by, bz))) for (int k = 0; k <= 2; k++) addPt(pts, seen, bx + 1.0, y, bz + k * 0.5);
+					if (!cells.contains(cellKey(bx, by, bz - 1))) for (int i = 0; i <= 2; i++) addPt(pts, seen, bx + i * 0.5, y, bz);
+					if (!cells.contains(cellKey(bx, by, bz + 1))) for (int i = 0; i <= 2; i++) addPt(pts, seen, bx + i * 0.5, y, bz + 1.0);
 				}
 			}
-			for (int i = 2; i <= 2 * W - 2; i++) for (int k = 4; k <= 10; k += 2) pts.add(new WheelVec(i * 0.5, BY + 3.0, k * 0.5));
 			hullPts = pts.toArray(new WheelVec[0]);
 			int[] pr = TrackPose.presets(kind)[0];
 			climbF = TrackPose.climbBlocks(kind, true, pr[0]);
@@ -234,6 +255,15 @@ public class GroundBench {
 			refresh();
 		}
 
+		static long cellKey(int x, int y, int z) {
+			return ((long) x << 40) ^ ((long) (y & 0xfffff) << 20) ^ (z & 0xfffff);
+		}
+
+		static void addPt(List<WheelVec> pts, java.util.Set<String> seen, double x, double y, double z) {
+			String k = x + "," + y + "," + z;
+			if (seen.add(k)) pts.add(new WheelVec(x, y, z));
+		}
+
 		int cellType(int i) {
 			int k = i % N;
 			return N == 1 ? TrackPose.SINGLE : k == 0 ? TrackPose.FRONT_END : k == N - 1 ? TrackPose.REAR_END : TrackPose.MID;
@@ -251,7 +281,7 @@ public class GroundBench {
 			return Math.round(step * DT * 1e9);
 		}
 
-		GroundState gs() {
+		public GroundState gs() {
 			return GroundState.of(state(), fwdShip);
 		}
 
@@ -291,7 +321,7 @@ public class GroundBench {
 			ovrNext = GroundDriveOverride.drive(c[0], c[1], c[2], fwdShip, comShip, gameTime);
 		}
 
-		void tick() {
+		public void tick() {
 			if (step % 3 == 0) gameTick();
 			WheelBodyState b = state();
 			WheelStepResult r = solver.step(b, specs, DT, nanos());
@@ -380,20 +410,20 @@ public class GroundBench {
 			}
 		}
 
-		void run(double seconds) {
+		public void run(double seconds) {
 			int n = (int) Math.round(seconds / DT);
 			for (int i = 0; i < n; i++) tick();
 		}
 
-		double time() {
+		public double time() {
 			return step * DT;
 		}
 
-		double comHeight() {
+		public double comHeight() {
 			return pos.y - terrain.h(pos.x, pos.z);
 		}
 
-		void resetStats() {
+		public void resetStats() {
 			maxRoll = 0;
 			maxPitch = 0;
 			wallPush = 0;
@@ -483,8 +513,10 @@ public class GroundBench {
 		idOut(sb, "tipSlope", Math.toDegrees(Math.atan(gauge / 2 / hc)));
 		idOut(sb, "tipLatG", gauge / 2 / hc);
 		idOut(sb, "sideHalf", TrackPose.sideHalf(t.kind));
-		// 车高 = 炮塔顶离地（静载）
-		idOut(sb, "height", BY + 3.0 - t.comShip.y + hc);
+			// 车高 = 舱盖顶离地（蓝图 2.69 m：车体层 0.5 + 1 + 炮塔层 1 + 舱盖 3/16；静载下沉已含在 hc）；外形长 / 宽按方块表
+			idOut(sb, "height", BY + 2.0 + 3.0 / 16.0 - t.comShip.y + hc);
+			idOut(sb, "length", t.lengthM);
+			idOut(sb, "width", t.widthM);
 		return sb.toString();
 	}
 
@@ -690,14 +722,15 @@ public class GroundBench {
 		l.add(new Scen("stump", new Vox(flat()).box(0, 1, -16, -15, G0 + 3), 0, 0, 0, 120, new double[][]{{0, -35, 4}}));
 		l.add(new Scen("corner", new Vox(flat()).box(-20, 5, -21, -19, G0 + 3).box(-20, -18, -40, -19, G0 + 3), 0, 0, 0, 80,
 				new double[][]{{11, -12, 6}, {11, -30, 6}, {0, -30, 4}}));
-		l.add(new Scen("gate", new Vox(flat()).box(-30, -3, -21, -20, G0 + 3).box(3, 30, -21, -20, G0 + 3), -10, 0, 0, 80,
-				new double[][]{{0, -10, 4}, {0, -30, 4}, {0, -40, 4}}));
+		// 窄门 7 m（真蓝图车宽 5 m：两侧各 1 m，与 RD-1 路宽 7 / 桥面净宽 7 一致）
+		l.add(new Scen("gate", new Vox(flat()).box(-30, -3, -21, -20, G0 + 3).box(4, 30, -21, -20, G0 + 3), -10, 0, 0, 80,
+				new double[][]{{0.5, -10, 4}, {0.5, -30, 4}, {0.5, -40, 4}}));
 		l.add(new Scen("ford", new Vox((x, z) -> z < -15 && z > -30 ? G0 - 1.0 : G0).water(-20, 20, -30, -15, G0), 0, 0, 0, 50,
 				new double[][]{{0, -45, 4}}));
 		l.add(new Scen("bumpy", bumpy(), 0, 0, 0, 40, new double[][]{{0, -80, 8}}));
-		// 9 m 宽巷道里掉头（车 7 × 4 m，对角线 8.06 m：只有原地转得开，边走边转会蹭墙）
-		l.add(new Scen("alley_uturn", new Vox(flat()).box(-20, -5, -60, 30, G0 + 3).box(5, 20, -60, 30, G0 + 3), 0, 0, 0, 60,
-				new double[][]{{0, 25, 5}}));
+		// 11 m 宽巷道里掉头（真蓝图车体 8 × 5 m 含车尾油桶，对角线 9.43 m：只有原地转得开，边走边转会蹭墙）
+		l.add(new Scen("alley_uturn", new Vox(flat()).box(-20, -5, -60, 30, G0 + 3).box(6, 20, -60, 30, G0 + 3), 0.5, 0, 0, 60,
+				new double[][]{{0.5, 25, 5}}));
 		// 起步就要转：停车点偏 27°、巡航 10 m/s（边加速边转向；两侧都比实际快 1 m/s 以上就饱和、转不过来）
 		l.add(new Scen("launch_turn", flat(), 0, 0, 0, 30, new double[][]{{20, -40, 10}}));
 		// 8 m/s 蛇形：折线 ±8 m 来回

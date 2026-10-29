@@ -34,9 +34,11 @@ GROUND = SRC / "ai/ground"
 BENCH = REPO / "tools/ai/ground/GroundBench.java"
 PURE_WHEEL = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe", "WheelGround", "WheelKind",
               "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "WheelSpec", "WheelBodyState",
-              "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage",
-              "GroundDriveOverride"]
+              "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial",
+              "TrackDamage", "GroundDriveOverride"]
 PURE_GROUND = ["GroundState", "GroundDriveIntent", "GroundDriveOutput", "GroundModel", "GroundDriver"]
+# GV-INT：GV-3 真蓝图的车体表（ground_blueprint.py gen 生成，test_ground_blueprint.py 查一致），台架坦克按它建
+HULL = REPO / "tools/ai/ground/T72Hull.java"
 
 # ---------- 辨识 → 模型表 ----------
 SPEEDS = [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0]
@@ -84,7 +86,7 @@ def model_from(ident):
                    if I[k] <= 0.1 and I[k.replace("slide", "drift")] <= 1.0
                    and I[k.replace("slide", "parkRoll")] <= float(k.split("_")[1]) + 3] or [0])
     side = math.floor(min(side_ok, SIDE_MARGIN * tip))
-    p = dict(length=7.0, width=4.0, height=round(I["height"], 2), mass=round(I["mass"], 1),
+    p = dict(length=I["length"], width=I["width"], height=round(I["height"], 2), mass=round(I["mass"], 1),
              gearTop=[round(x, 3) for x in gear_top], accel=round(I["accel"], 3), accel10=round(I["accel10"], 3),
              brakeDecel=round(I["brakeDecel"], 2), speeds=SPEEDS, pivot=[round(x, 3) for x in pivot],
              radius=[round(x, 2) for x in radius], effTrack=round(eff, 2), maxClimbSlopeDeg=round(climb, 1),
@@ -146,9 +148,9 @@ GATES = [
     *[(s, "time", "<=", TIME_LIMIT[s], "用时 ≤ 限值 s") for s in ARRIVE],
     *[(s, "stuck", "<=", 0, "不上报卡住") for s in ARRIVE],
     ("*", "flip", "<=", 0, "翻车 0（侧倾 / 俯仰不过 60°）"),
-    ("gate", "wall", "<=", 0.0, "窄门（6 m 宽、车宽 4 m）车体不碰门框"),
+    ("gate", "wall", "<=", 0.0, "窄门（7 m 宽、车宽 5 m）车体不碰门框"),
     ("corner", "wall", "<=", 0.0, "拐角不蹭墙"),
-    ("alley_uturn", "wall", "<=", 0.0, "9 m 宽巷道原地掉头（车对角线 8.06 m）不蹭墙"),
+    ("alley_uturn", "wall", "<=", 0.0, "11 m 宽巷道原地掉头（车体 8 × 5 m 含油桶，对角线 9.43 m）不蹭墙"),
     ("flat", "attempts", "<=", 0, "平地不触发脱困"),
     ("launch_turn", "xtrack", "<=", 1.5, "起步就转 27°（巡航 10 m/s）：离直线 ≤ 1.5 m（边加速边转得过来）"),
     ("slalom", "xtrack", "<=", 4.0, "8 m/s 蛇形（±8 m、每 20 m 换向）：离折线 ≤ 4 m（纯追踪前视 6 m 切角 + 8 m/s 最小转弯半径 13 m）"),
@@ -298,6 +300,7 @@ def compile_and_run(javac, java, folder, mode, only=None, sources=None):
         files.append(srcs.get(f"wheel/{n}", WHEEL / f"{n}.java"))
     for n in PURE_GROUND:
         files.append(srcs.get(f"ground/{n}", GROUND / f"{n}.java"))
+    files.append(HULL)
     files.append(BENCH)
     out_dir = Path(folder) / "classes"
     out_dir.mkdir(parents=True, exist_ok=True)

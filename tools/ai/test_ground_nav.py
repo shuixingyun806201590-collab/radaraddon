@@ -27,6 +27,10 @@ MODEL = SRC / "ai/ground/GroundModel.java"
 HARNESS = ROOT / "tools/ai/ground_nav"
 ASSETS = ROOT / "docs/ai/assets/ground_nav"
 PASS = FAIL = 0
+# 墙钟门的机器校准：GroundNavHarness 开头打印 CALIB（固定地形派生层构建毫秒，3 次取最好）。GV-2 卡的门（p50 ≤ 1 ms、p99 ≤ 3.5 ms）在 GV-2 作者机上定；
+# GV-INT 的容器跑 GV-2 原分支同一代码 eight_vehicles p50 1.16 ms（卡上 0.63）、platoon_bridge 0.89（0.49）、large_map 0.20（0.11）→ 本机慢 1.8×；
+# 本机空载 CALIB 69 ms（有并行编译时 100），推得作者机 CALIB_REF ≈ 69 / 1.8 = 38。门槛按 max(1, CALIB / CALIB_REF) 放大：作者机上原门不变，慢机器按比例折算。
+CALIB_REF = 38.0
 
 MUTATIONS = [
     ("margin0", ["maze", "bridge_meeting", "platoon_bridge", "large_map"]),
@@ -78,6 +82,8 @@ def run_harness(jv, out, args):
 def parse(lines):
     results, gates = {}, {}
     for l in lines:
+        if l.startswith("CALIB "):
+            results["__calib__"] = float(l.split()[1])
         if l.startswith("RESULT "):
             parts = l.split()
             name = parts[1]
@@ -152,7 +158,10 @@ def main():
         args.append("--only=" + only)
     rc, lines = run_harness(jv, out, args)
     results, gates = parse(lines)
+    calib = results.pop("__calib__", None)
+    factor = max(1.0, calib / CALIB_REF) if calib else 1.0
     check(rc == 0, "harness exits 0")
+    print("INFO machine calibration %s ms (reference %.1f) -> wall-clock gates x %.2f" % ("%.1f" % calib if calib else "n/a", CALIB_REF, factor))
     check(len(results) >= 30 or only is not None, "scenario library has >= 30 scenarios (%d)" % len(results))
     for name in results:
         g = gates.get(name, (False, "no gate"))
@@ -161,8 +170,8 @@ def main():
     p99 = [float(r["navMs_p99"]) for r in results.values()]
     p50 = [float(r["navMs_p50"]) for r in results.values()]
     worst = max(p99) if p99 else 0
-    check(worst <= 3.5, "nav wall-clock p99 over all scenarios <= 3.5 ms on this machine (worst %.3f ms; GC / JIT pauses included, the in-game cap is the count budget + nanosPerTick)" % worst)
-    check(max(p50) <= 1.0 if p50 else False, "nav wall-clock p50 of every scenario <= 1 ms (all vehicles of a tick together, PL-007 invariant 2; worst %.3f)" % (max(p50) if p50 else 0))
+    check(worst <= 3.5 * factor, "nav wall-clock p99 over all scenarios <= 3.5 ms x %.2f on this machine (worst %.3f ms; GC / JIT pauses included, the in-game cap is the count budget + nanosPerTick)" % (factor, worst))
+    check((max(p50) <= 1.0 * factor) if p50 else False, "nav wall-clock p50 of every scenario <= 1 ms x %.2f (all vehicles of a tick together, PL-007 invariant 2; worst %.3f)" % (factor, max(p50) if p50 else 0))
     for name in ("eight_vehicles", "large_map"):
         if name in results:
             check(int(results[name]["expandMax"]) <= 2200 and int(results[name]["terrainMax"]) <= 1024, "%s budget counts within caps (expand %s terrain %s)" % (name, results[name]["expandMax"], results[name]["terrainMax"]))

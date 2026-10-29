@@ -52,6 +52,7 @@ public final class GroundNavHarness {
 			Scenario warm = ScenarioLib.all().get(1);
 			warm.name = "warmup";
 			run(warm, false);
+			System.out.println(String.format(java.util.Locale.ROOT, "CALIB %.3f", calibrate()));
 		}
 		int pass = 0, fail = 0;
 		for (Scenario s : all) {
@@ -61,6 +62,29 @@ public final class GroundNavHarness {
 			else fail++;
 		}
 		System.out.println("SUMMARY pass=" + pass + " fail=" + fail + " mutate=" + mutate);
+	}
+
+	/**
+	 * Machine calibration (ms): the derived layer of a fixed 320 x 320 hills terrain built twice (second pass timed, best of 3), the same
+	 * code path the per-tick work runs through. test_ground_nav.py scales its wall-clock gates by this value against the reference machine's.
+	 */
+	static double calibrate() {
+		double best = Double.POSITIVE_INFINITY;
+		for (int rep = 0; rep < 3; rep++) {
+			SynthTerrain t = ScenarioLib.std().hills(8, 60, 1).forest(0.3, 3, -40, 40, -20, 80);
+			GroundNavRules rules = new GroundNavRules(GroundModel.placeholder());
+			GroundNavBudget big = new GroundNavBudget(1 << 30, 1 << 30, 1 << 30, 1 << 30);
+			big.beginTick();
+			GroundNavMap map = new GroundNavMap(t, rules);
+			for (int pass = 0; pass < 2; pass++) {
+				long t0 = System.nanoTime();
+				for (int cz = (t.z0 >> 4); cz <= ((t.z0 + t.h - 1) >> 4); cz++) for (int cx = (t.x0 >> 4); cx <= ((t.x0 + t.w - 1) >> 4); cx++) map.ensureDerivedAround((cx << 4) + 8, (cz << 4) + 8, 0, big);
+				double ms = (System.nanoTime() - t0) / 1e6;
+				if (pass == 1 && ms < best) best = ms;
+				map.clear();
+			}
+		}
+		return best;
 	}
 
 	static void applyMutation(GroundNavRules rules, GroundNavMap map, GroundNavPilot[] pilots) {
@@ -117,8 +141,11 @@ public final class GroundNavHarness {
 		SynthTerrain t = sc.terrain;
 		t.computeHardDist();
 		GroundModel model = GroundModel.placeholder();
+		if (!Double.isNaN(sc.sideLimitDeg)) model = model.withSideSlope(sc.sideLimitDeg);
 		GroundNavRules rules = new GroundNavRules(model);
 		GroundNavBudget budget = new GroundNavBudget();
+		// no wall-clock cap here: the count budgets keep the runs deterministic (replay bytes); the game sets budget.nanosPerTick = 1 ms on
+		// top (GV-5), and the wall-clock gates in test_ground_nav.py are scaled by the CALIB line below
 		GroundNavMap map = new GroundNavMap(t, rules);
 		if (sc.maxChunks > 0) map.maxChunks = sc.maxChunks;
 		int n = sc.vehicles.size();

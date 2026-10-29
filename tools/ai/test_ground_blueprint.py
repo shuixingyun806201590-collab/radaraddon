@@ -107,6 +107,10 @@ def main():
         and int(t72.group(3)) == meta.get("profileStep") and float(t72.group(5)) == meta.get("muzzleBpt")
     rows.append((ok_spec, "java:t72-spec", "俯仰限位 / 表步长 / 初速与蓝图一致"))
     rows.append((meta.get("tel") == [2, 0, 4] and meta.get("forward") == "south", "nbt:meta-frame", "转台在结构 (2,0,4)，车头南"))
+    # GV-1 闭环台的车体表（GV-INT）= 蓝图 hull 组（组装后 VS 质量），与 .nbt 同源
+    hull_java = gb.REPO / gb.HULL_JAVA_REL
+    rows.append((hull_java.is_file() and hull_java.read_text(encoding="utf-8") == gb.hull_java(blocks), "java:t72-hull-table",
+                 f"{gb.HULL_JAVA_REL} = 蓝图 hull 组（{meta.get('massHullKg', 0) / 1000:.1f} t）"))
     # 预览图存在
     for n in ("t72_preview.png", "t72_iso.png", "t72_side.png", "t72_front.png", "t72_top.png"):
         rows.append(((gb.REPO / gb.ART_REL / n).is_file(), f"art:{n}", ""))

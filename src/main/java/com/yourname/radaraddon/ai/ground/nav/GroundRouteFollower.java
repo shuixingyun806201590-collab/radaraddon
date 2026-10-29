@@ -75,7 +75,9 @@ public final class GroundRouteFollower {
 			double allowed = Math.sqrt(lim * lim + 2.0 * brake * d);
 			if (allowed < want) want = allowed;
 		}
-		double endAllowed = Math.sqrt(2.0 * brake * Math.max(0.0, remaining - 0.5 * arriveRadius));
+		// end cap from the larger of the arc left and the straight distance to the end point: a hull that reached the route's end 3 m
+		// beside it (GV-INT, T72 on the cliff_terrace ramp) must still be allowed to drive to the point instead of holding at cap 0 forever
+		double endAllowed = Math.sqrt(2.0 * brake * Math.max(0.0, Math.max(remaining, toGoal) - 0.5 * arriveRadius));
 		if (endAllowed < want) want = endAllowed;
 		cap = Math.max(0.0, want);
 		if (arrived) {

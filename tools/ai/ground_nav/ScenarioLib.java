@@ -38,6 +38,39 @@ final class ScenarioLib {
 		}
 	}
 
+	/**
+	 * RD-1 bridge over water x∈[ax,bx): deck ROAD columns z∈[az,bz) at bank height (depth 0), rail (SOLID) columns at az−1 and bz.
+	 * RD-1 decks are 9 wide (road 7 + 1 m a side) between the rails: the 5 m hull keeps 2 m a side, the same proportion as GV-2's original
+	 * 3.5 m hull on a 6 m deck.
+	 */
+	static void bridge(SynthTerrain t, int ax, int bx, int az, int bz) {
+		t.setHeight(ax, az, bx, bz, 64).fill(ax, az, bx, bz, GroundCell.ROAD);
+		for (int x = ax; x < bx; x++) for (int z = az; z < bz; z++) t.depth[t.idx(x, z)] = 0;
+		t.setHeight(ax, az - 1, bx, az, 64).fill(ax, az - 1, bx, az, GroundCell.SOLID);
+		t.setHeight(ax, bz, bx, bz + 1, 64).fill(ax, bz, bx, bz + 1, GroundCell.SOLID);
+		for (int x = ax; x < bx; x++) {
+			t.depth[t.idx(x, az - 1)] = 0;
+			t.depth[t.idx(x, bz)] = 0;
+		}
+	}
+
+	/** River x∈[ax,bx) with a parabolic bed: depth 0 at the banks rising to maxDepth in the middle (bank slope ≤ 0.25, steps ≤ 0.5). */
+	static void riverBed(SynthTerrain t, int ax, int bx, int az, int bz, double maxDepth) {
+		double cx = 0.5 * (ax + bx), half = 0.5 * (bx - ax);
+		for (int x = ax; x < bx; x++) {
+			double u = (x + 0.5 - cx) / half;
+			double d = Math.round(maxDepth * (1.0 - u * u) * 4.0) / 4.0;
+			if (d <= 0.0) continue;
+			for (int z = Math.max(az, t.z0); z < Math.min(bz, t.z0 + t.h); z++) {
+				int i = t.idx(x, z);
+				t.cls[i] = (byte) GroundCell.WATER;
+				t.depth[i] = (byte) Math.round(d * 4);
+				t.hgt[i] -= (float) d;
+				t.bump(x, z);
+			}
+		}
+	}
+
 	static void houses(SynthTerrain t, int ax, int az, int bx, int bz, int size, int pitch) {
 		t.fill(ax - 6, az - 6, bx + 6, bz + 6, GroundCell.ROAD);
 		for (int z = az; z + size <= bz; z += pitch) for (int x = ax; x + size <= bx; x += pitch) t.fill(x, z, x + size, z + size, GroundCell.SOLID);
@@ -57,25 +90,30 @@ final class ScenarioLib {
 		s.maxRatio = 1.4;
 		l.add(s);
 
-		s = we("ridge_climb", std().smoothHills(2, 50, 11).ridgeX(100, 10, 12));
+		// ridge 8.5 high (max tan 0.43 under the T72 climb limit 26.6° − margin = 0.45; the GV-2 placeholder climbed 31°)
+		s = we("ridge_climb", std().smoothHills(2, 50, 11).ridgeX(100, 8.5, 12));
 		s.crestX = 100;
 		s.maxCrestSpeedFraction = 0.7;
 		l.add(s);
 
 		s = new Scenario("ridge_diag");
-		s.terrain = std().ridgeX(100, 11, 12);
+		s.terrain = std().ridgeX(100, 8, 12);
 		s.vehicle(0, -60, EAST, 200, 180);
+		s.sideLimitDeg = 15.0;   // conservative variant: the diagonal (cross tan ≈ 0.29 on the flank) must be straightened to up-and-over
 		l.add(s);
 
-		// hillside: a 23° slope band (steeper than the 20° side limit) between two flats; the straight line would traverse it across
+		// hillside: a 20° slope band (tan 0.36; a 23° band reads 0.453 after quarter-block rounding, over the T72 planning limit 0.45)
+		// between two flats; the straight line would traverse it across. Side limit 15° (variant, see Scenario.sideLimitDeg): the band is
+		// climbable straight (T72 26.6°), so the route must go straight up, then across the top
 		s = new Scenario("hillside");
 		s.terrain = std();
 		for (int z = -96; z < 224; z++) for (int x = -64; x < 256; x++) {
 			double zz = z + 0.5;
-			double hh = zz < 40 ? 64 : zz > 120 ? 64 + 0.42 * 80 : 64 + 0.42 * (zz - 40);
+			double hh = zz < 40 ? 64 : zz > 120 ? 64 + 0.36 * 80 : 64 + 0.36 * (zz - 40);
 			s.terrain.hgt[s.terrain.idx(x, z)] = (float) (Math.round(hh * 4) / 4.0);
 		}
 		s.vehicle(-30, 20, EAST, 230, 150);
+		s.sideLimitDeg = 15.0;
 		s.maxRatio = 1.6;
 		l.add(s);
 
@@ -94,12 +132,14 @@ final class ScenarioLib {
 		s = we("canyon", std().raise(95, -96, 106, -70, 0).raise(95, -70, 106, 224, -10));
 		l.add(s);
 
+		// RD-1 bridge: 9-wide deck between two rail columns (stone brick walls = SOLID); hull 5 m → 2 m a side
 		s = we("river_bridge", std().water(90, -96, 110, 224, 3));
-		s.terrain.setHeight(90, 20, 110, 26, 64).fill(90, 20, 110, 26, GroundCell.ROAD);
-		for (int x = 90; x < 110; x++) for (int z = 20; z < 26; z++) s.terrain.depth[s.terrain.idx(x, z)] = 0;
+		bridge(s.terrain, 90, 110, 18, 27);
 		l.add(s);
 
-		s = we("river_ford", std().water(90, -96, 110, 224, 3));
+		// river_ford: a 2 m river with gently sloping bed (no cliff; only the ford-depth rule keeps the hull out) and a 0.75 m ford far south
+		s = we("river_ford", std());
+		riverBed(s.terrain, 90, 110, -96, 224, 2.0);
 		for (int x = 90; x < 110; x++) for (int z = 120; z < 140; z++) {
 			int i = s.terrain.idx(x, z);
 			s.terrain.depth[i] = 3;
@@ -165,10 +205,11 @@ final class ScenarioLib {
 		s.timeLimit = 400;
 		l.add(s);
 
-		s = we("narrow_gate", std().fill(100, -96, 101, 60, GroundCell.SOLID).fill(100, 65, 101, 224, GroundCell.SOLID));
+		// 7-cell gate (RD-1 road width): the 5 m hull passes with 1 m a side; a 6-cell gate is too narrow and the route goes round
+		s = we("narrow_gate", std().fill(100, -96, 101, 59, GroundCell.SOLID).fill(100, 66, 101, 224, GroundCell.SOLID));
 		l.add(s);
 
-		s = we("gate_too_narrow", std().fill(100, -96, 101, 60, GroundCell.SOLID).fill(100, 64, 101, 200, GroundCell.SOLID));
+		s = we("gate_too_narrow", std().fill(100, -96, 101, 60, GroundCell.SOLID).fill(100, 66, 101, 200, GroundCell.SOLID));
 		s.maxRatio = 1.3;
 		l.add(s);
 
@@ -215,10 +256,9 @@ final class ScenarioLib {
 
 		s = new Scenario("bridge_meeting");
 		s.terrain = std().water(90, -96, 110, 224, 3);
-		s.terrain.setHeight(90, 56, 110, 62, 64).fill(90, 56, 110, 62, GroundCell.ROAD);
-		for (int x = 90; x < 110; x++) for (int z = 56; z < 62; z++) s.terrain.depth[s.terrain.idx(x, z)] = 0;
-		s.vehicle(-20, 59, EAST, 220, 59);
-		s.vehicle(220, 59, WEST, -20, 59);
+		bridge(s.terrain, 90, 110, 55, 64);
+		s.vehicle(-20, 59.5, EAST, 220, 59.5);
+		s.vehicle(220, 59.5, WEST, -20, 59.5);
 		s.maxRatio = 1.5;
 		s.timeLimit = 300;
 		l.add(s);
@@ -236,8 +276,7 @@ final class ScenarioLib {
 
 		s = new Scenario("platoon_bridge");
 		s.terrain = new SynthTerrain(-128, -96, 384, 320, FORD).water(90, -96, 110, 224, 3);
-		s.terrain.setHeight(90, 56, 110, 64, 64).fill(90, 56, 110, 64, GroundCell.ROAD);
-		for (int x = 90; x < 110; x++) for (int z = 56; z < 64; z++) s.terrain.depth[s.terrain.idx(x, z)] = 0;
+		bridge(s.terrain, 90, 110, 55, 64);
 		s.vehicle(-30, 60, EAST, 230, 60);
 		s.vehicle(-45, 60, EAST, Double.NaN, Double.NaN);
 		s.vehicle(-60, 60, EAST, Double.NaN, Double.NaN);
@@ -278,8 +317,10 @@ final class ScenarioLib {
 		pad(s.terrain, 480, 480, 10);
 		s.terrain.water(-100, -300, -40, 100, 3).water(150, 100, 300, 160, 3);
 		s.vehicle(-480, -480, EAST, 480, 480);
-		s.timeLimit = 420;
-		s.maxPlanTicks = 200;
+		// T72 table: climb 26.6° (placeholder 31°) blocks more of the 1-block-step hills → reference route 1540 m (was ~1300) and more
+		// blocked cells for the first abstract search; the grade / grade-change caps hold the hull near 3 m/s on stepped ground
+		s.timeLimit = 600;
+		s.maxPlanTicks = 240;
 		s.maxRatio = 1.4;
 		l.add(s);
 

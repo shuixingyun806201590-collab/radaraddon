@@ -43,8 +43,17 @@ public final class GroundDriver {
 	public static final double PIVOT_SHARE = 0.9, TURN_SHARE = 0.85;
 	/** 陡坡（rad）：只直上直下，偏航角速度封顶、下坡限速 m/s。 */
 	public static final double STEEP = Math.toRadians(10), STEEP_YAW = 0.12, DOWNHILL_SPEED = 4.0;
-	/** 陡坡下坡：超过限速多少 m/s 起刹、再超多少满刹。 */
-	public static final double DOWNHILL_BRAKE_START = 0.3, DOWNHILL_BRAKE_SPAN = 1.2;
+	/**
+	 * 陡坡下坡：超过限速多少 m/s 起刹、再超多少满刹。起刹点在发动机制动带（{@link #RAMP}）之外：两侧均值贴着实际速度往下放 0.6 m/s 就有
+	 * 0.6 μ·载荷的制动力（≈ 5.9 m/s²，够 ≤ 35° 坡），而刹车 &gt; 0 的履带不驱动、差速转向全丢（GV-INT 真蓝图 51 t 车：15° 下坡刹车 0.27 一路踩着，
+	 * 航向偏 3° 不能修，20 m 漂 0.55 m，到点半径 0.5 m 进不去），刹车只留给发动机制动顶不住的情况。
+	 */
+	public static final double DOWNHILL_BRAKE_START = GroundDriver.RAMP + 0.3, DOWNHILL_BRAKE_SPAN = 1.2;
+	/**
+	 * 下坡刹车与转向隔拍交替（GV-INT）：刹着车的履带不驱动、没有差速，长下坡只刹不转航向会一路漂（真蓝图 51 t：发动机制动按设定加速度 2 m/s² 封顶，
+	 * 顶不住 15° 坡的 2.5 m/s²，必须刹车）。航向误差超过 {@link #PULSE_ERR} 时奇数拍刹车加倍（封顶 1）、偶数拍松刹只给差速，10 Hz 交替，平均制动力不变。
+	 */
+	public static final double PULSE_ERR = Math.toRadians(1.0);
 	/** 侧倾告警（模型侧坡极限的比例）与告警时限速 m/s。 */
 	public static final double ROLL_WARN = 0.75, ROLL_SPEED = 2.0;
 	/**
@@ -86,6 +95,8 @@ public final class GroundDriver {
 	private int attempts;
 	private double stuckX = Double.NaN, stuckZ = Double.NaN, stuckDist = Double.NaN;
 	private boolean stuckLatched;
+	/** 下坡刹车 / 转向交替的拍计数。 */
+	private boolean pulse;
 	// 脱困
 	private int esc = ESC_NONE;
 	private double escTime, escDir, escHeading, escX, escZ;
@@ -177,9 +188,11 @@ public final class GroundDriver {
 			hDes = in.heading();
 			vCmd = vMax;
 		} else if (in.hasCurvature()) {
+			// 曲率模式（GV-2 局部层的定义，PL-007 第 6 段）：偏航率 = 曲率 × max(|实际速度|, 1 m/s)，倒车不反号（两侧差速决定偏航，与行进方向无关）；
+			// 按实际速度而不是指令速度算，起步 / 减速时才不会按目标车速转过头
 			hDes = Double.NaN;
 			vCmd = vMax;
-			omegaFF = in.curvature() * vMax * dir;
+			omegaFF = in.curvature() * Math.max(Math.abs(s.speed()), 1.0);
 		} else {
 			if (vMax < 1e-3) {
 				pivoting = false;
@@ -244,7 +257,14 @@ public final class GroundDriver {
 		// 陡坡直下：超过下坡限速就刹（不等超出 BRAKE_START；重力一直在加速）
 		if (steep && downhill < -STEEP) {
 			double b = clamp((Math.abs(s.speed()) - v - DOWNHILL_BRAKE_START) / DOWNHILL_BRAKE_SPAN, 0, 1);
-			if (b >= BRAKE_MIN) brake = Math.max(brake, b);
+			if (b >= BRAKE_MIN) {
+				brake = Math.max(brake, b);
+				if (Math.abs(err) > PULSE_ERR && brake < 1.0) {
+					// 刹车与差速互斥：要修航向就隔拍松刹（平均制动力不变）
+					pulse = !pulse;
+					brake = pulse ? Math.min(1.0, 2.0 * brake) : 0.0;
+				}
+			}
 		}
 		if (brake > 0) yawI = 0;  // 刹着车没有差速：积分不累积（松刹后不甩）
 		stuckChecks(s, vSigned, w, dist, false, dt);
