@@ -5,7 +5,7 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
-- 扫射FX / GPT：[扫射FX](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)，CBC机炮命中/小榴弹独立网格，不用MC粒子；不改伤害，未部署。
+- 扫射FX / GPT：[扫射FX](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)，CBC机炮/小榴弹独立网格，不用MC粒子；26c17f31已合78748922，封装过，未部署/实机待验。
 - JH-2 / GPT复核：[超时绕门/移动余量/补弹时序](docs/ai/reviews/2026-10-29-jh2-gpt.md)，fix/jh2-multipass@83f3c89c，合线f105c042；编译/离线通过，未部署，实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
