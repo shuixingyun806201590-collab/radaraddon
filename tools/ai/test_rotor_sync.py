@@ -199,8 +199,8 @@ check(abs(a[-1] - 0.95 * fr[-1]) < 1e-6 and all(a[i] <= a[i + 1] for i in range(
 check('new ResourceLocation("radaraddon", "rotor")' in NET and 'PROTOCOL = "1"' in NET
       and "NetworkDirection.PLAY_TO_CLIENT" in NET, "own channel radaraddon:rotor protocol 1, S2C only")
 check("com.yourname.radaraddon.network.RotorNetwork.register();" in MOD, "channel registered at common setup")
-check('PROTOCOL_VERSION = "371"' in MAIN and MAIN.count("registerMessage(") == 251 and "Rotor" not in MAIN.replace("HeliRotorAdjust", ""),
-      "main channel untouched: protocol 371, 251 registerMessage calls")
+check('PROTOCOL_VERSION = "372"' in MAIN and MAIN.count("registerMessage(") == 251 and "Rotor" not in MAIN.replace("HeliRotorAdjust", ""),
+      "main channel packet count untouched: protocol 372 (AR-ANT), 251 registerMessage calls")
 check("buf.writeBlockPos(pkt.pos);" in PKT and "buf.writeVarInt(pkt.spinMilli);" in PKT
       and "buf.readBlockPos(), buf.readVarInt()" in PKT, "encode / decode symmetric")
 

@@ -890,7 +890,7 @@ def source_checks():
        == ['RcwsActionPacket', 'RequestEnterCannonTurretPacket', 'RcwsShotPacket', 'RcwsImpactPacket'],
        'rcws channel ids unchanged; no new packet')
     main = read('network/RadarAddonNetwork.java')
-    ok('PROTOCOL_VERSION = "371"' in main, 'current integration main channel protocol (371)')
+    ok('PROTOCOL_VERSION = "372"' in main, 'current integration main channel protocol (372, AR-ANT)')
     ok(len(re.findall(r'\.registerMessage\(\s*id\+\+', main)) == 251, 'current integration main channel has 251 literal registrations')
     ok(re.search(r'PROTOCOL\s*=\s*"6"', read('network/ExtNetwork.java')), 'current integration ext channel (6)')
     be = read('rcws/RcwsStationBlockEntity.java')
