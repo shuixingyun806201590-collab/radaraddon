@@ -30,7 +30,8 @@ public final class ConsoleServerEvents {
         ServerPlayer player = e.getPlayer();
         if (player == null || e.getLevel() == null || e.getPos() == null) return;
         // 只读已加载块（getChunkNow），不触发区块生成
-        if (!(e.getLevel().getChunkSource().getChunkNow(e.getPos().x, e.getPos().z) instanceof LevelChunk chunk)) return;
+        LevelChunk chunk = e.getLevel().getChunkSource().getChunkNow(e.getPos().x, e.getPos().z);
+        if (chunk == null) return;
         for (BlockEntity be : chunk.getBlockEntities().values()) {
             if (be instanceof ConsolePanelBlockEntity panel) ConsoleActServer.syncPanelTo(player, panel);
         }

@@ -74,7 +74,8 @@ public final class ConsoleClientInteract {
         if (!player.getMainHandItem().isEmpty()) return;
         BlockEntity be = ExistingBlockEntities.get(e.getLevel(), e.getPos());
         if (!(be instanceof ConsolePanelBlockEntity panel)) return;
-        if (!(e.getHitVec() instanceof BlockHitResult bhr)) return;
+        BlockHitResult bhr = e.getHitVec(); // 已是 BlockHitResult（Java 17 不许同类型 instanceof 模式）
+        if (bhr == null) return;
         ConsoleHit hit = hitOf(panel, bhr);
         if (hit == null) return;
         ConsolePart part = panel.parts().at(hit.cx, hit.cy);

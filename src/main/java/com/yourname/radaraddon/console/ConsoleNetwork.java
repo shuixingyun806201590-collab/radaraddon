@@ -53,9 +53,10 @@ public final class ConsoleNetwork {
     /** 核心/面板所在块的追踪者（船坞块同样被追踪，照 {@code ArrayNetwork.changed}）；块未加载不发。 */
     public static boolean sendTracking(ServerLevel level, BlockPos pos, Object packet) {
         if (level == null || pos == null) return false;
-        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-        if (!(chunk instanceof LevelChunk lc)) return false;
-        CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> lc), packet);
+        // ServerChunkCache.getChunkNow 已是 LevelChunk（Java 17 不许对同类型做 instanceof 模式）
+        LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) return false;
+        CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> chunk), packet);
         return true;
     }
 }
