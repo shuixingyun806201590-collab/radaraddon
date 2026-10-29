@@ -161,6 +161,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			linkHide = new boolean[count];
 		}
 		loop.links(dist, count, linkY, linkZ, linkRot);
+		// TR-5 B 上段松紧（TrackChain）：整条完好时按驱动张力下垂 / 绷直、高速抖；断带 / 诱导轮坏走下面 TR-4 的塌带
+		if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, us, dist, count, linkY, linkZ, linkRot, partial);
 		for (int k = 0; k < count; k++) {
 			linkShade[k] = shade(cellBelt[cellOf(linkZ[k], n)]);
 			linkHide[k] = false;
