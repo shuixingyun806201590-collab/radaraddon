@@ -32,6 +32,8 @@ public final class WheelTuning {
 	// ---- 轮胎 ----
 	public static final double MU = 1.0;
 	public static final double ROLLING = 0.015;
+	/** TR-4 履带甩掉后光负重轮在地上滚的滚阻系数。 */
+	public static final double ROLLING_BARE = 0.06;
 	/** 简化 Pacejka：峰值侧偏角 8°，形状 C=1.3（滑出后仍保留约 89% 抓地）。 */
 	public static final double SLIP_PEAK = Math.toRadians(8.0);
 	public static final double PAC_C = 1.3;

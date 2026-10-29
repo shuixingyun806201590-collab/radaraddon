@@ -379,8 +379,10 @@ def wiring():
     keys = (SRC / "client/TrackHydroKeys.java").read_text(encoding="utf-8")
     scr = (SRC / "client/screen/TrackConfigScreen.java").read_text(encoding="utf-8")
     mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
-    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "1"' in net and net.count("registerMessage(") == 2
-          and "TrackNetwork.register();" in mod, "液气 / 界面走独立通道 radaraddon:track 协议 1（2 个 C2S 包），主通道不动")
+    # TR-4 加修理包（编号 2）按规矩升到协议 2（原 TR-3 写的是协议 1 / 2 个包，见 TR-4 卡修改申请）
+    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "2"' in net and net.count("registerMessage(") == 3
+          and "TrackRepairPacket::handle" in net and "TrackNetwork.register();" in mod,
+          "液气 / 界面 / 修履带走独立通道 radaraddon:track 协议 2（3 个 C2S 包），主通道不动")
     check('putDouble("TrackHydroTarget"' in be and 'putDouble("TrackHydroNow"' in be and 'putByteArray("TrackHydroCh"' in be
           and "protected double extensionNow()" in be and "protected double extensionNow()" in base,
           "液气升高：新 NBT 键 TrackHydro*，交给物理当支柱伸出量（起落架默认仍是加长）")
@@ -390,6 +392,63 @@ def wiring():
     need |= {f"key.radaraddon.track_hydro_{c}_{d}" for c in range(1, 5) for d in ("up", "down")}
     miss = [f"{n}:{k}" for n, d in lang.items() for k in sorted(need) if not k.endswith((".", "_")) and k not in d]
     check(not miss, f"液气按键 / 悬挂界面文字两种语言齐全（{len(need)} 项）" + (f"：缺 {miss[:6]}" if miss else ""))
+    # TR-4 B：只吃穿甲（验收 5）——CBC 大炮 / 机炮 HEAD 钩子按类名字符串反射找桥（不硬引履带实现）、穿甲穿过不拆方块；
+    # 我们自己的穿甲路径同样施伤；爆炸三条路都不拆履带（Detonate 剔除、CBC 旧爆炸钩子剔除、自有爆炸逐格跳过，射流按破甲扣）；部分伤害兜底
+    mixdir = SRC / "mixin/cbc"
+    for name in ("MixinAbstractBigCannonProjectile", "MixinAbstractAutocannonProjectile"):
+        t = (mixdir / f"{name}.java").read_text(encoding="utf-8")
+        check('Class.forName("com.yourname.radaraddon.vehicle.wheel.TrackArmorBridge"' in t and "import com.yourname.radaraddon.vehicle.wheel" not in t
+              and "radar$trackHit(self, blockHitResult.getBlockPos(), blockHitResult.getLocation()" in t and "KinematicOutcome.PENETRATE" in t,
+              f"{name}：履带命中走字符串桥，穿甲 = 穿过不拆方块")
+    pbd = (mixdir / "MixinPartialBlockDamageManager.java").read_text(encoding="utf-8")
+    check("radar$isTrack(state)" in pbd and '"track_light".equals(id.getPath())' in pbd and '"track_heavy".equals(id.getPath())' in pbd,
+          "部分伤害兜底：履带格不攒 CBC 裂纹（按注册名判）")
+    guard = (WHEEL / "TrackExplosionGuard.java").read_text(encoding="utf-8")
+    hooks = (SRC / "strike/CbcExplosionHooks.java").read_text(encoding="utf-8")
+    wds = (SRC / "destruction/WeaponDestructionService.java").read_text(encoding="utf-8")
+    check("ExplosionEvent.Detonate" in guard and "instanceof com.yourname.radaraddon.destruction.DestructionExplosion) return;" in guard
+          and "TrackExplosionGuard.filter(level, explosion.getToBlow())" in hooks
+          and "TrackArmor.isTrack(cell.state)" in wds and "if(cell.bored)com.yourname.radaraddon.vehicle.wheel.TrackArmor.heat(level,pos);" in wds,
+          "爆炸不拆履带：Detonate / CBC 爆炸钩子剔除、自有爆炸逐格跳过、破甲射流按破甲扣")
+    nap = (SRC / "munitions/big_cannon/NavalApImpact.java").read_text(encoding="utf-8")
+    rcws = (SRC / "rcws/RcwsShellFlight.java").read_text(encoding="utf-8")
+    check("TrackArmor.hit(level, pos, hitLoc," in nap and "TrackDamage.BIG_AP" in nap and "TrackArmor.hit(level, pos, at," in rcws
+          and "TrackDamage.AUTO_AP" in rcws, "本模组舰炮穿甲 / RCWS 机炮命中履带按穿甲施伤")
+    # TR-4 B：修理（验收 6）与断带 / 甩带
+    rp = (SRC / "network/TrackRepairPacket.java").read_text(encoding="utf-8")
+    check("p.isPassenger()" in rp and '"radaraddon.track.repair.seated"' in rp and "SensorDisplayWrench.held(p)" in rp
+          and "TrackBlockEntity.REPAIR_REACH" in rp and "t.repairTick(p)" in rp, "修理包：坐着 / 没扳手 / 够不着修不了，服务端校验")
+    check("REPAIR_SECONDS = 8.0, SPLICE_SECONDS = 16.0, RELAY_RANGE = 6.0" in be and "REPAIR_KEEP_TICKS = 600" in be
+          and '"radaraddon.track.repair.moving"' in be and '"radaraddon.track.repair.far"' in be and "thrown.discard()" in be,
+          "修理：8 s、找不到地上那条 16 s、离地上那条 ≤ 6 m、车在动修不了、松手保留 30 s、接回去删实体")
+    check("brokenMove >= TrackDamage.THROW_AFTER || slackMove >= TrackDamage.SLACK_THROW) throwTrack();" in be
+          and 'tag.putDouble("TrackBeltHp"' in be and 'tag.putBoolean("TrackBeltOff"' in be and 'tag.putUUID("TrackThrownId"' in be,
+          "断带开 1.5 m / 诱导轮坏开 4 m 甩带；新 NBT 键 TrackBeltHp / RoadHp / EndHp / BeltOff / ThrownId")
+    check("THROWN_TRACK = ENTITIES.register(" in mod and '"thrown_track"' in mod, "新实体 radaraddon:thrown_track 已注册")
+    # TR-4 C：扬尘 / 打滑烟 / 水花 / 雪 / 排气烟 / 命中 / 修理效果不用原版粒子和方块贴图（验收 7）；驾驶反馈各类顶层类
+    for name, path in (("TrackEffects", SRC / "client/TrackEffects.java"), ("TrackDriveFx", SRC / "client/TrackDriveFx.java"),
+                       ("TrackDamageFx", WHEEL / "TrackDamageFx.java"), ("TrackRepairClient", SRC / "client/TrackRepairClient.java")):
+        body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", path.read_text(encoding="utf-8"), flags=re.S)
+        vanilla = re.findall(r"\bParticleTypes\.\w+|\bBlockParticleOption\b|\bDustParticleOptions\b|\bItemParticleOption\b", body)
+        check(not vanilla, f"{name}：不用原版粒子 / 方块贴图粒子" + (f"：{sorted(set(vanilla))[:4]}" if vanilla else ""))
+    fx = (SRC / "client/TrackEffects.java").read_text(encoding="utf-8")
+    check("ModParticles.ROTOR_SAND" in fx and "ModParticles.ROTOR_DUST" in fx and "SSMOKE_6SMALL" in fx and "setColor(" in fx,
+          "扬尘：本模组 ROTOR_SAND / ROTOR_DUST 染地面色、打滑冒面包 SSMOKE_6SMALL")
+    sounds = json.loads((RES / "assets/radaraddon/sounds.json").read_text(encoding="utf-8"))
+    ogg = RES / "assets/radaraddon/sounds/wu_ren_che_xing_zou_.ogg"
+    check("drone_track_walk" in sounds and ogg.is_file() and ogg.read_bytes()[:4] == b"OggS",
+          "履带哗啦声：面包 drone_track_walk 的 .ogg 已进仓库（OggS）")
+    rend = (SRC / "client/TrackRenderer.java").read_text(encoding="utf-8")
+    check("linkHide[k]" in rend and "sag(kind" in rend and "breakAt(" in rend and "tilt(model" in rend and "if (off)" in rend,
+          "损坏画面：断口跟着履带走、上段塌、打坏的轮子歪 / 黑、甩掉不画环带")
+    for name, path in (("TrackDriveFx", SRC / "client/TrackDriveFx.java"), ("TrackDriveState", SRC / "client/TrackDriveState.java"),
+                       ("TrackLoopSound", SRC / "client/TrackLoopSound.java"), ("TrackRepairClient", SRC / "client/TrackRepairClient.java"),
+                       ("ThrownTrackRenderer", SRC / "client/ThrownTrackRenderer.java"), ("ThrownTrackGeoModel", SRC / "client/ThrownTrackGeoModel.java"),
+                       ("ThrownTrackEntity", WHEEL / "ThrownTrackEntity.java"), ("TrackArmor", WHEEL / "TrackArmor.java"),
+                       ("TrackDamageFx", WHEEL / "TrackDamageFx.java"), ("TrackRepairPacket", SRC / "network/TrackRepairPacket.java")):
+        body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", path.read_text(encoding="utf-8"), flags=re.S)
+        check(body.count("class ") == 1 and "enum " not in body and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body),
+              f"{name}: 只有一个顶层类、无枚举、无匿名类")
     for name, path in (("TrackHydroControl", WHEEL / "TrackHydroControl.java"), ("TrackConfigScreen", SRC / "client/screen/TrackConfigScreen.java"),
                        ("TrackHydroKeys", SRC / "client/TrackHydroKeys.java"), ("TrackHydroClient", SRC / "client/TrackHydroClient.java"),
                        ("TrackConfigPacket", SRC / "network/TrackConfigPacket.java"), ("TrackHydroPacket", SRC / "network/TrackHydroPacket.java")):

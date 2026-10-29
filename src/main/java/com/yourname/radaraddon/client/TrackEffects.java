@@ -3,6 +3,8 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
@@ -11,16 +13,17 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.Map;
 import java.util.WeakHashMap;
+import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
@@ -38,7 +41,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 /**
  * TR-2 履带的地面细节（只在客户端）：
@@ -119,7 +121,7 @@ public final class TrackEffects {
 		int col = gs.getMapColor(level, gp).col;
 		if (be.isLeader() && !wet) mark(level, be, st, c, h, top, mat, col, skid, gp);
 		else if (wet) st.hasMark = false;
-		dust(level, be, c, h, top, speed, slip, skid, wet, mat, col, gs);
+		dust(level, be, c, h, top, speed, slip, skid, wet, mat, col);
 	}
 
 	/**
@@ -235,9 +237,12 @@ public final class TrackEffects {
 		st.markV = m.v1 % 64f;
 	}
 
-	/** 扬尘：期望个数 ∝ 地速 + 2 × 打滑，按材质 / 格的位置加权；全局每 tick 限额。 */
+	/**
+	 * 扬尘：期望个数 ∝ 地速 + 2 × 打滑，按材质 / 格的位置加权；全局每 tick 限额。TR-4 只用本模组 / 面包军火库的粒子（用户 10-29：不用原版
+	 * 粒子和贴图）：{@code ROTOR_SAND} 土块 / 砂粒、{@code ROTOR_DUST} 尘云，都按地面颜色染；硬地打滑冒面包 {@code SSMOKE_6SMALL} 灰烟。
+	 */
 	private static void dust(Level level, TrackBlockEntity be, Vec3 c, Vec3 h, double top, double speed, double slip, boolean skid,
-			boolean wet, int mat, int col, BlockState gs) {
+			boolean wet, int mat, int col) {
 		if (speed < 0.5 && slip < 1.0) return;
 		BlockState s = be.getBlockState();
 		boolean front = s.getValue(TrackBlock.FRONT), back = s.getValue(TrackBlock.BACK);
@@ -246,28 +251,49 @@ public final class TrackEffects {
 		double lambda = (0.3 * speed + 0.8 * slip) * matK * where * (skid ? 2.0 : 1.0);
 		RandomSource rnd = level.random;
 		int n = (int) lambda + (rnd.nextDouble() < lambda - Math.floor(lambda) ? 1 : 0);
+		if (n == 0) return;
+		ParticleEngine pe = Minecraft.getInstance().particleEngine;
 		double half = TrackPose.beltWidth(be.kind()) / 2.0;
 		float r = ((col >> 16) & 255) / 255f, g = ((col >> 8) & 255) / 255f, b = (col & 255) / 255f;
-		DustParticleOptions cloud = new DustParticleOptions(new Vector3f(Math.min(1, r * 1.05f), Math.min(1, g * 1.05f), Math.min(1, b * 1.05f)),
-				2.5f + (float) Math.min(1.5, speed * 0.08));
+		float grow = 1.0f + (float) Math.min(0.6, speed * 0.04);
 		for (int i = 0; i < n && spent < BUDGET; i++, spent++) {
 			double lat = (rnd.nextDouble() * 2 - 1) * half;
 			double x = c.x - h.z * lat, z = c.z + h.x * lat, y = top + 0.08;
 			double kick = -0.06 * Math.min(speed, 12.0);
 			double vx = h.x * kick + (rnd.nextDouble() - 0.5) * 0.08, vz = h.z * kick + (rnd.nextDouble() - 0.5) * 0.08;
 			if (wet) {
-				level.addParticle(ParticleTypes.SPLASH, x, top + 0.15, z, vx, 0.2 + rnd.nextDouble() * 0.2, vz);
+				spawn(pe, ModParticles.ROTOR_DUST.get(), x, top + 0.15, z, vx, 0.12 + rnd.nextDouble() * 0.1, vz, 0.82f, 0.88f, 0.95f, 0.22f);
 				continue;
 			}
 			if (mat == HARD) {
-				if (skid) level.addParticle(ParticleTypes.SMOKE, x, y, z, vx * 0.3, 0.03, vz * 0.3);
-				else level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, gs), x, y, z, vx, 0.08, vz);
+				if (skid) {
+					Particle p = spawn(pe, MianbaosModernwarfareModParticleTypes.SSMOKE_6SMALL.get(), x, y, z, 0, 0, 0, 0.62f, 0.62f, 0.6f, 0.45f);
+					if (p != null) p.setParticleSpeed(vx * 0.3, 0.02, vz * 0.3);
+				} else {
+					spawn(pe, ModParticles.ROTOR_SAND.get(), x, y, z, vx, 0.06, vz, r * 0.8f, g * 0.8f, b * 0.8f, 0.14f);
+				}
 				continue;
 			}
-			level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, gs), x, y, z, vx * 1.5, 0.12 + rnd.nextDouble() * 0.1, vz * 1.5);
-			if (mat == SNOW && rnd.nextBoolean()) level.addParticle(ParticleTypes.SNOWFLAKE, x, y + 0.2, z, vx * 0.5, 0.05, vz * 0.5);
-			if (rnd.nextDouble() < 0.6) level.addParticle(cloud, x, y + 0.15, z, vx * 0.6, 0.04 + rnd.nextDouble() * 0.04, vz * 0.6);
+			// 软地：土块往后上甩，再带一团地面颜色的尘云（雪地多一团白的）
+			spawn(pe, ModParticles.ROTOR_SAND.get(), x, y, z, vx * 1.5, 0.12 + rnd.nextDouble() * 0.1, vz * 1.5,
+					r * 0.75f, g * 0.75f, b * 0.75f, 0.18f);
+			if (mat == SNOW && rnd.nextBoolean())
+				spawn(pe, ModParticles.ROTOR_DUST.get(), x, y + 0.2, z, vx * 0.5, 0.05, vz * 0.5, 0.95f, 0.96f, 1.0f, 0.2f * grow);
+			if (rnd.nextDouble() < 0.6)
+				spawn(pe, ModParticles.ROTOR_DUST.get(), x, y + 0.15, z, vx * 0.6, 0.04 + rnd.nextDouble() * 0.04, vz * 0.6,
+						Math.min(1, r * 1.05f), Math.min(1, g * 1.05f), Math.min(1, b * 1.05f), 0.3f * grow);
 		}
+	}
+
+	/** 生成一颗粒子并染色、缩放（{@code ROTOR_DUST} 原尺寸是直升机下洗用的，履带上缩小）；粒子被关掉 / 满了 → null。 */
+	@Nullable
+	private static Particle spawn(ParticleEngine pe, ParticleOptions type, double x, double y, double z, double vx, double vy, double vz,
+			float r, float g, float b, float scale) {
+		Particle p = pe.createParticle(type, x, y, z, vx, vy, vz);
+		if (p == null) return null;
+		p.setColor(Math.min(1f, r), Math.min(1f, g), Math.min(1f, b));
+		p.scale(scale);
+		return p;
 	}
 
 	@SubscribeEvent

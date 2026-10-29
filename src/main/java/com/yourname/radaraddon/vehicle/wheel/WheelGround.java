@@ -31,12 +31,21 @@ public final class WheelGround {
 	public final long stampNanos;
 	/** TR-3 履带接地外形 {前后 s, 上下 y, 半径 r} × k（m，相对轮心，s 正 = 车头、y 正 = 船体上方，按 s 从后到前）；null = 圆轮（原式）。 */
 	public final double[] shoe;
+	/** TR-4 履带宽度采样：左、右两条同向剖面（沿车头，横向离中线 ∓{@link #halfWidth}）；null = 只有中线（圆轮 / 起落架原式）。 */
+	public final WheelGround[] sides;
+	/** TR-4 两侧剖面离中线的距离 m。 */
+	public final double halfWidth;
 
 	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos) {
 		this(ox, oz, dx, dz, s0, heights, stampNanos, null);
 	}
 
 	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos, double[] shoe) {
+		this(ox, oz, dx, dz, s0, heights, stampNanos, shoe, null, 0.0);
+	}
+
+	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos, double[] shoe,
+			WheelGround[] sides, double halfWidth) {
 		this.ox = ox;
 		this.oz = oz;
 		this.dx = dx;
@@ -45,11 +54,14 @@ public final class WheelGround {
 		this.heights = heights;
 		this.stampNanos = stampNanos;
 		this.shoe = shoe != null && shoe.length >= 3 && shoe.length % 3 == 0 ? shoe : null;
+		this.sides = sides != null && sides.length == 2 && sides[0] != null && sides[1] != null && halfWidth > 0 ? sides : null;
+		this.halfWidth = this.sides == null ? 0.0 : halfWidth;
 	}
 
-	/** 同一条带换一个接地外形（null = 圆轮）。 */
+	/** 同一条带换一个接地外形（null = 圆轮）；两侧剖面一起换。 */
 	public WheelGround withShoe(double[] next) {
-		return new WheelGround(ox, oz, dx, dz, s0, heights, stampNanos, next);
+		WheelGround[] sd = sides == null ? null : new WheelGround[]{sides[0].withShoe(next), sides[1].withShoe(next)};
+		return new WheelGround(ox, oz, dx, dz, s0, heights, stampNanos, next, sd, halfWidth);
 	}
 
 	/**
@@ -76,6 +88,25 @@ public final class WheelGround {
 	 * 膨胀一个间距后剖面处处不低于方块（代价：履带在边前 ≤ 0.25 m 就开始抬）。圆轮不用（原式）。
 	 */
 	public static WheelGround sample(WheelHeightProbe probe, WheelVec anchor, WheelVec heading, double speedAlong,
+			double radius, double travel, long stampNanos, double stepMax, boolean dilate) {
+		return line(probe, anchor, heading, speedAlong, radius, travel, stampNanos, stepMax, dilate);
+	}
+
+	/**
+	 * TR-4 同上，另在履带宽度两边（离中线 ±{@code halfWidth}，沿水平"右"）各采一条同向剖面：半边压在方块边上 / 侧坡时按真正顶着的
+	 * 那一边接地（{@link #contact(WheelVec, WheelVec, WheelVec, double, double)}）。{@code halfWidth} ≤ 0 = 只有中线（原式）。
+	 */
+	public static WheelGround sample(WheelHeightProbe probe, WheelVec anchor, WheelVec heading, double speedAlong,
+			double radius, double travel, long stampNanos, double stepMax, boolean dilate, double halfWidth) {
+		WheelGround c = line(probe, anchor, heading, speedAlong, radius, travel, stampNanos, stepMax, dilate);
+		if (!(halfWidth > 0)) return c;
+		WheelVec right = new WheelVec(-c.dz, 0, c.dx);
+		WheelGround l = line(probe, anchor.addScaled(right, -halfWidth), heading, speedAlong, radius, travel, stampNanos, stepMax, dilate);
+		WheelGround r = line(probe, anchor.addScaled(right, halfWidth), heading, speedAlong, radius, travel, stampNanos, stepMax, dilate);
+		return new WheelGround(c.ox, c.oz, c.dx, c.dz, c.s0, c.heights, stampNanos, null, new WheelGround[]{l, r}, halfWidth);
+	}
+
+	private static WheelGround line(WheelHeightProbe probe, WheelVec anchor, WheelVec heading, double speedAlong,
 			double radius, double travel, long stampNanos, double stepMax, boolean dilate) {
 		double hx = heading.x, hz = heading.z, hl = Math.sqrt(hx * hx + hz * hz);
 		if (hl < 1e-6) { hx = 1; hz = 0; } else { hx /= hl; hz /= hl; }
@@ -174,6 +205,49 @@ public final class WheelGround {
 	 * 找外形第一次碰到地面的位置，接地点 / 法线取最先碰到的那一处。{@code forward} = 船体车头（世界系，可带俯仰）。
 	 */
 	public WheelContact contact(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius) {
+		if (sides != null && forward != null) return contactWide(anchor, strut, forward, travel, radius);
+		return contactLine(anchor, strut, forward, travel, radius);
+	}
+
+	/**
+	 * TR-4 履带宽度：中线和左右两条剖面各求一次接地（两侧剖面的挂点沿船体"右"挪 ∓{@link #halfWidth}，跟着车身侧倾），轮心最先碰到地面
+	 * 的那条（hub 距离最小 = 顶得最高）说了算；几条差在 {@link #SHOE_TIE} 以内的按差值加权平均（压在方块边上、车身微倾时接地点连续
+	 * 挪向高的一边，不在两边之间跳）。左右两边都着地时法线去掉沿两接地点连线的分量（带上横坡）。
+	 */
+	private WheelContact contactWide(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius) {
+		WheelVec up = strut.mul(-1.0);
+		WheelVec right = forward.cross(up).normalize(new WheelVec(-dz, 0, dx));
+		WheelContact[] c = {
+				sides[0].contactLine(anchor.addScaled(right, -halfWidth), strut, forward, travel, radius),
+				contactLine(anchor, strut, forward, travel, radius),
+				sides[1].contactLine(anchor.addScaled(right, halfWidth), strut, forward, travel, radius)};
+		double best = Double.POSITIVE_INFINITY;
+		for (WheelContact w : c) if (w.hit()) best = Math.min(best, w.hubDistance());
+		if (best == Double.POSITIVE_INFINITY) return WheelContact.MISS;
+		double sw = 0, px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0;
+		double[] wt = new double[3];
+		for (int i = 0; i < 3; i++) {
+			if (!c[i].hit()) continue;
+			double w = SHOE_TIE - (c[i].hubDistance() - best);
+			if (!(w > 0)) continue;
+			wt[i] = w;
+			sw += w;
+			px += w * c[i].point().x;
+			py += w * c[i].point().y;
+			pz += w * c[i].point().z;
+			nx += w * c[i].normal().x;
+			ny += w * c[i].normal().y;
+			nz += w * c[i].normal().z;
+		}
+		WheelVec n = new WheelVec(nx, ny, nz).normalize(up);
+		if (wt[0] > 0 && wt[2] > 0) {
+			WheelVec lr = c[2].point().sub(c[0].point()).normalize(WheelVec.ZERO);
+			if (lr != WheelVec.ZERO) n = n.sub(lr.mul(n.dot(lr))).normalize(n);
+		}
+		return new WheelContact(true, best, n, new WheelVec(px / sw, py / sw, pz / sw));
+	}
+
+	private WheelContact contactLine(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius) {
 		if (shoe == null || forward == null) return contact(anchor, strut, travel, radius);
 		if (heights.length == 0) return WheelContact.MISS;
 		WheelVec up = strut.mul(-1.0);

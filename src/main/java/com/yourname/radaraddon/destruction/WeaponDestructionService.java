@@ -471,6 +471,11 @@ public final class WeaponDestructionService extends SavedData {
             return false;
         }
         if(level.getBlockState(pos)!=cell.state){stale++;return true;}
+        // TR-4 履带只吃穿甲：爆炸 / 破片 / 爆炸冲塞都不拆履带格；破甲射流打穿的格按破甲扣履带耐久
+        if(com.yourname.radaraddon.vehicle.wheel.TrackArmor.isTrack(cell.state)){
+            if(cell.bored)com.yourname.radaraddon.vehicle.wheel.TrackArmor.heat(level,pos);
+            cell.committed=true;return true;
+        }
         Vec3 world=Vec3.atCenterOf(pos);
         if(cell.ref.shipId()!=0){
             Object ship=VsPhysics.shipAt(level,pos);

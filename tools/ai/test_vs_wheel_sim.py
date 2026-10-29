@@ -413,7 +413,7 @@ public class WheelSimProbe {
 # 纯逻辑类（不引 MC/VS；仿真直接编译）
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver"]
+        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)
 GATES = [

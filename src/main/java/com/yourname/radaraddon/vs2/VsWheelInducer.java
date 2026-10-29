@@ -57,6 +57,8 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	private final transient ConcurrentHashMap<Long, WheelSpec> wheels = new ConcurrentHashMap<>();
 	private final transient WheelVehicleSolver solver = new WheelVehicleSolver();
+	/** TR-4 变速箱快照（物理线程每步写，主线程读：HUD / 声音 / 排气烟）：{档位, 换档中 1/0, 发动机转速比, 负荷}。 */
+	private volatile double[] gearbox = {1, 0, 0.25, 0};
 	private final transient WheelControlBus bus = new WheelControlBus();
 	private transient volatile double massHint;
 	private transient volatile long controlTick = Long.MIN_VALUE;
@@ -195,6 +197,9 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	public double massHint() { return massHint; }
 
+	/** TR-4 履带车变速箱快照 {档位（负 = 倒档）, 换档中 1/0, 发动机转速比 0..1, 负荷 0..1}（主线程只读）。 */
+	public double[] gearboxState() { return gearbox.clone(); }
+
 	/** 地面防收锁：上一物理步有轮子承重。 */
 	public boolean weightOnWheels() {
 		WheelStepResult r = lastResult;
@@ -272,6 +277,8 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
 		lastKeys = keys;
 		lastResult = r;
+		com.yourname.radaraddon.vehicle.wheel.TrackGearbox gb = solver.gearbox();
+		gearbox = new double[]{gb.gear(), gb.shifting() ? 1 : 0, gb.engine(), gb.load()};
 		WheelVec f = r.force(), t = r.torque();
 		// EM-1 P2：挂在弹射器上 → 弹射杆力（加在前轮挂点），等大反向给轨道所在船
 		CatapultLink cat = CatapultLinks.get(shipId);

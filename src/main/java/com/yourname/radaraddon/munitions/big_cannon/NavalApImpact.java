@@ -58,6 +58,12 @@ public final class NavalApImpact {
 		BlockPos pos = hit.getBlockPos();
 		Vec3 hitLoc = hit.getLocation();
 		Level level = self.level();
+		// TR-4 履带格：巨口径穿甲一发打断 / 打坏（不拆方块，弹照常穿过去、不耗本层预算）
+		if (!level.isClientSide && com.yourname.radaraddon.vehicle.wheel.TrackArmor.isTrack(state)) {
+			com.yourname.radaraddon.vehicle.wheel.TrackArmor.hit(level, pos, hitLoc,
+					com.yourname.radaraddon.vehicle.wheel.TrackDamage.BIG_AP, false);
+			return new AbstractCannonProjectile.ImpactResult(AbstractCannonProjectile.ImpactResult.KinematicOutcome.PENETRATE, false);
+		}
 		BlockArmorPropertiesProvider blockArmor = BlockArmorPropertiesHandler.getProperties(state);
 		boolean noGrief = ctx.griefState() == CBCCfgMunitions.GriefState.NO_DAMAGE;
 		boolean unbreakable = noGrief || state.getDestroySpeed(level, pos) == -1.0F;

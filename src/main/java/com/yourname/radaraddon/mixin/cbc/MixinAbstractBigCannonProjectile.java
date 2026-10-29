@@ -61,6 +61,19 @@ public abstract class MixinAbstractBigCannonProjectile {
                     AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, true));
             return;
         }
+        // TR-4 履带格：穿甲弹扣履带耐久、照常穿过去（方块不拆）；别的弹不伤履带、停下（高爆照常起爆，爆炸另有履带保护）
+        int track = self.level().isClientSide ? 0 : radar$trackHit(self, blockHitResult.getBlockPos(), blockHitResult.getLocation(), true);
+        if (track != 0) {
+            try {
+                if (track == 2 && isExplosiveShell(self)) tryDetonateAt(self, blockHitResult.getLocation());
+            } finally {
+                com.yourname.radaraddon.munitions.WeaponFxGate.endBigShellContact();
+            }
+            cir.setReturnValue(new AbstractCannonProjectile.ImpactResult(track == 1
+                    ? AbstractCannonProjectile.ImpactResult.KinematicOutcome.PENETRATE
+                    : AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, track != 1));
+            return;
+        }
         if (!state.is(RadarAddonMod.AMMO_MAGAZINE.get())) return;
 
         Level level = self.level();
@@ -149,6 +162,39 @@ public abstract class MixinAbstractBigCannonProjectile {
             DETONATE_LOOKED = true;
         }
         return DETONATE_POS;
+    }
+
+    /** TR-4 履带命中（反射找 TrackArmorBridge.cbc，CBC 侧不硬引 radaraddon）：0 不是履带 / 1 穿甲穿过 / 2 不伤、停下。 */
+    @Unique
+    private static volatile java.lang.reflect.Method radar$trackHitM;
+    @Unique
+    private static volatile boolean radar$trackLooked;
+
+    @Unique
+    private static int radar$trackHit(net.minecraft.world.entity.Entity self, BlockPos pos, Vec3 at, boolean big) {
+        if (!radar$trackLooked) {
+            java.lang.reflect.Method m = null;
+            try {
+                ClassLoader cl = Thread.currentThread().getContextClassLoader();
+                try {
+                    Object inst = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon")
+                            .map(net.minecraftforge.fml.ModContainer::getMod).orElse(null);
+                    if (inst != null) cl = inst.getClass().getClassLoader();
+                } catch (Throwable ignored) {}
+                m = Class.forName("com.yourname.radaraddon.vehicle.wheel.TrackArmorBridge", true, cl)
+                        .getMethod("cbc", net.minecraft.world.entity.Entity.class, BlockPos.class, Vec3.class, boolean.class);
+            } catch (Throwable ignored) {}
+            radar$trackHitM = m;
+            radar$trackLooked = true;
+        }
+        java.lang.reflect.Method m = radar$trackHitM;
+        if (m == null) return 0;
+        try {
+            Object r = m.invoke(null, self, pos, at, big);
+            return r instanceof Integer i ? i : 0;
+        } catch (Throwable ignored) {
+            return 0;
+        }
     }
 
     /** 战役部件命中（反射，CBC 侧不硬引 radaraddon）：返回 true = 已扣部件血，炮弹应停下。 */
