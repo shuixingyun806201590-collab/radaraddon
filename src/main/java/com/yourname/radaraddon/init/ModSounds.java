@@ -24,11 +24,16 @@ public class ModSounds {
         register("cannon_fire");
     public static final RegistryObject<SoundEvent> AUTO_CANNON_FIRE = 
         register("auto_cannon_fire");
-    /** 巨炮开火：用户视频音轨，近/远两层固定听距。 */
+    /** 巨炮开火：Squad 44 炮声制作的独立近/远层，固定听距。 */
     public static final RegistryObject<SoundEvent> NAVAL_CANNON_FIRE =
         registerFixed("naval_cannon_fire", 800f);
     public static final RegistryObject<SoundEvent> NAVAL_CANNON_FIRE_FAR =
         registerFixed("naval_cannon_fire_far", 2000f);
+    /** 巨炮 HE/AP 终爆专用，避免修改导弹和航弹的共享声音。 */
+    public static final RegistryObject<SoundEvent> NAVAL_SHELL_EXPLODE_NEAR =
+        registerFixed("naval_shell_explode_near", 500f);
+    public static final RegistryObject<SoundEvent> NAVAL_SHELL_EXPLODE_FAR =
+        registerFixed("naval_shell_explode_far", 2000f);
     public static final RegistryObject<SoundEvent> ENGINE_START =
         register("engine_start");
     public static final RegistryObject<SoundEvent> ENGINE_LOOP =

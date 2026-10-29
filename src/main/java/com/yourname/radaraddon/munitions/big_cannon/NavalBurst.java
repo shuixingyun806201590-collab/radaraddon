@@ -4,16 +4,17 @@ import com.yourname.radaraddon.bread.procedures.AgmVsBlastHelper;
 import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.munitions.WeaponSpectacle;
-import com.yourname.radaraddon.ordnance.OrdinanceFlightAudio;
+import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.Position;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 舰炮弹命中：远距演出 + 弹道导弹同款爆音 + TAOV HE。顶层类。
+ * 舰炮弹命中：远距演出 + 巨炮专用近远爆音 + TAOV HE。顶层类。
  */
 public final class NavalBurst {
 
@@ -50,8 +51,12 @@ public final class NavalBurst {
 		Vec3 at = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level, new Vec3(pos.x(), pos.y(), pos.z()));
 		if (source != null && !com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(source,at,power)) return;
 		if (at == null) return;
-		WeaponSpectacle.broadcast(level, at.x, at.y, at.z, kind, power);
-		OrdinanceFlightAudio.playDetonate(level, at.x, at.y, at.z);
+		WeaponSpectacle.broadcast(level, at.x, at.y, at.z, kind, power, false);
+		float pitch = 0.97F + level.random.nextFloat() * 0.06F;
+		level.playSound(null, at.x, at.y, at.z, ModSounds.NAVAL_SHELL_EXPLODE_NEAR.get(),
+				SoundSource.WEATHER, 1.0F, pitch);
+		level.playSound(null, at.x, at.y, at.z, ModSounds.NAVAL_SHELL_EXPLODE_FAR.get(),
+				SoundSource.WEATHER, 0.75F, pitch);
 		Vec3 impulse = source != null ? source.getDeltaMovement() : new Vec3(0.0, -1.0, 0.0);
 		long shipId = AgmVsBlastHelper.targetShipId(source);
 		AgmVsBlastHelper.sphereBlast(level, source, at, power, shipId, impulse, false);

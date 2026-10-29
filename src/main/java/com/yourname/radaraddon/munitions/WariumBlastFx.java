@@ -24,6 +24,11 @@ public final class WariumBlastFx {
 	private WariumBlastFx() {}
 
 	public static void trigger(Level level, double x, double y, double z, float power, double range) {
+		trigger(level, x, y, z, power, range, true);
+	}
+
+	public static void trigger(Level level, double x, double y, double z, float power, double range,
+			boolean playAudio) {
 		if (!(level instanceof ServerLevel sl) || sl.isClientSide()) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
@@ -34,7 +39,7 @@ public final class WariumBlastFx {
 			int when = server.getTickCount() + 1;
 			server.tell(new TickTask(when, new WariumBlastKnock(sl, x, y, z, p)));
 		}
-		WariumBlastFxPacket pkt = new WariumBlastFxPacket(x, y, z, p);
+		WariumBlastFxPacket pkt = new WariumBlastFxPacket(x, y, z, p, playAudio);
 		double r2 = range * range;
 		Vec3 at = new Vec3(x, y, z);
 		for (ServerPlayer player : sl.players()) {

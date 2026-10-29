@@ -1,0 +1,5 @@
+BASELINE WARNING: existing main channel has 257 registrations; this task adds none. Requires separate channel audit.
+Packet codec PASS: 12 paired roundtrips; true/false, all six visual kinds, default audio, exact framing.
+Resources PASS: 4 mono Vorbis assets, event references and both subtitle languages.
+Packet registration order unchanged: 257 types; protocol: 353-naval-audio-1
+Blast damage/knockback call preservation: PASS (source check only).

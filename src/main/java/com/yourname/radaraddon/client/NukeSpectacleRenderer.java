@@ -131,7 +131,7 @@ public final class NukeSpectacleRenderer {
 		double range = WeaponSpectacle.rangeOf(msg.kind);
 		double dist = Math.sqrt(mc.player.distanceToSqr(msg.x, msg.y, msg.z));
 		if (dist > range) return;
-		playBoom(mc, msg.kind, msg.x, msg.y, msg.z, dist, range);
+		if (msg.playAudio) playBoom(mc, msg.kind, msg.x, msg.y, msg.z, dist, range);
 		RandomSource rng = RandomSource.create(
 				Float.floatToIntBits((float) (msg.x + msg.z)) ^ mc.level.getGameTime());
 		boolean farPull = dist >= NEAR_PARTICLE_RANGE;

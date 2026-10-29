@@ -24,7 +24,6 @@ public final class NavalCannonFireFx {
 	public static final float SHAKE_INTENSITY = 56.0F;
 	public static final int SHAKE_TICKS = 48;
 	public static final double BREAD_SHAKE_TIME = 100.0;
-	public static final double LOUD_NOTIFY_RANGE = 32.0;
 
 	private NavalCannonFireFx() {}
 
@@ -46,18 +45,11 @@ public final class NavalCannonFireFx {
 		if (level == null || at == null || !Double.isFinite(at.x)) {
 			return;
 		}
-		float pitch = 0.88F + level.random.nextFloat() * 0.10F;
+		float pitch = 0.97F + level.random.nextFloat() * 0.06F;
 		level.playSound(null, at.x, at.y, at.z, ModSounds.NAVAL_CANNON_FIRE.get(),
-				SoundSource.WEATHER, 48.0F, pitch);
+				SoundSource.WEATHER, 1.0F, pitch);
 		level.playSound(null, at.x, at.y, at.z, ModSounds.NAVAL_CANNON_FIRE_FAR.get(),
-				SoundSource.WEATHER, 64.0F, pitch);
-		double n2 = LOUD_NOTIFY_RANGE * LOUD_NOTIFY_RANGE;
-		for (ServerPlayer player : level.players()) {
-			if (player.level() != level || player.distanceToSqr(at) > n2) {
-				continue;
-			}
-			player.playNotifySound(ModSounds.NAVAL_CANNON_FIRE.get(), SoundSource.WEATHER, 1.6F, pitch);
-		}
+				SoundSource.WEATHER, 0.65F, pitch);
 	}
 
 	public static void shakeNear(ServerLevel level, Vec3 at) {

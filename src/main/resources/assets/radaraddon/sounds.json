@@ -29,26 +29,20 @@
     "subtitle": "subtitles.radaraddon.cannon_fire"
   },
   "naval_cannon_fire": {
-    "sounds": [
-      {
-        "name": "radaraddon:naval_cannon_fire",
-        "volume": 12.0,
-        "stream": false,
-        "attenuation_distance": 800
-      }
-    ],
+    "sounds": [{ "name": "radaraddon:naval_cannon_fire", "volume": 1.0, "stream": false, "attenuation_distance": 800 }],
     "subtitle": "subtitles.radaraddon.naval_cannon_fire"
   },
   "naval_cannon_fire_far": {
-    "sounds": [
-      {
-        "name": "radaraddon:naval_cannon_fire",
-        "volume": 14.0,
-        "stream": false,
-        "attenuation_distance": 2000
-      }
-    ],
+    "sounds": [{ "name": "radaraddon:naval_cannon_fire_far", "volume": 1.0, "stream": false, "attenuation_distance": 2000 }],
     "subtitle": "subtitles.radaraddon.naval_cannon_fire_far"
+  },
+  "naval_shell_explode_near": {
+    "sounds": [{ "name": "radaraddon:naval_shell_explode_near", "volume": 1.0, "stream": false, "attenuation_distance": 500 }],
+    "subtitle": "subtitles.radaraddon.naval_shell_explode_near"
+  },
+  "naval_shell_explode_far": {
+    "sounds": [{ "name": "radaraddon:naval_shell_explode_far", "volume": 1.0, "stream": false, "attenuation_distance": 2000 }],
+    "subtitle": "subtitles.radaraddon.naval_shell_explode_far"
   },
   "auto_cannon_fire": {
     "sounds": [

@@ -1191,6 +1191,8 @@
   "subtitles.radaraddon.ordinance_explode_far": "弹道导弹远距爆炸",
   "subtitles.radaraddon.naval_cannon_fire": "巨炮开火",
   "subtitles.radaraddon.naval_cannon_fire_far": "巨炮远距开火",
+  "subtitles.radaraddon.naval_shell_explode_near": "巨炮炮弹爆炸",
+  "subtitles.radaraddon.naval_shell_explode_far": "巨炮炮弹远距爆炸",
   "subtitles.radaraddon.milu_volley_missile": "场外支援远距导弹齐射",
   "subtitles.radaraddon.milu_volley_rocket": "场外支援远距火箭齐射",
   "subtitles.radaraddon.milu_volley_cannon": "场外支援远距火炮齐射",
