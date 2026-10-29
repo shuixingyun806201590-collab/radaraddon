@@ -116,7 +116,7 @@ public class TrackPoseParity {
   }
 }
 """
-PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial"]
+PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial", "TrackSlackEnd"]
 
 
 def loop_cases(G):
@@ -936,6 +936,9 @@ def main():
     # TR-6 G 碾压薄墙：判定函数 G1 / 线程边界 G2 / 仿真（tools/ai/test_track_crush.py）
     for ok, label in load("tr_crush", ROOT / "tools/ai/test_track_crush.py").run(args.jdk or os.environ.get("JAVA_HOME")):
         check(ok, "TR-6 G " + label)
+    # TR-6 H 端轮打坏后脱落：掉下的轮子物理 H1 / 缺端轮环带与接线 H2（tools/ai/test_track_wheel_debris.py）
+    for ok, label in load("tr_debris", ROOT / "tools/ai/test_track_wheel_debris.py").run(args.jdk or os.environ.get("JAVA_HOME")):
+        check(ok, "TR-6 H " + label)
     fails = [l for ok, l in results if not ok]
     for ok, l in results:
         if not ok:

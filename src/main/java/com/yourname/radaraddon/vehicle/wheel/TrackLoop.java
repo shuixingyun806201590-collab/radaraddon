@@ -96,6 +96,44 @@ public final class TrackLoop {
 		return lp;
 	}
 
+	/**
+	 * 同上，TR-6 H {@code goneF} / {@code goneR} = 车头诱导轮 / 车尾主动轮打掉了（{@link TrackSlackEnd}）：那头的端轮圆换成贴地的松垂折回圆，
+	 * 环带不再绕被删掉的轮子。单独一格主动轮没了 → null（整圈没东西绕）。只有 Java（预览演示用仿真帧里的板）。
+	 */
+	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
+			boolean goneF, boolean goneR) {
+		if (!goneF && !goneR) return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);
+		return slack(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF ? TrackSlackEnd.reach(kind, true, dyF, dzF) : Double.NaN,
+				goneR ? TrackSlackEnd.reach(kind, false, dyR, dzR) : Double.NaN);
+	}
+
+	/** TR-6 H：端轮圆换成离端格格中心往排外 reachF / reachR px 的折回圆（NaN = 那头端轮还在）；折回圆不算画出来的轮子。 */
+	static TrackLoop slack(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
+			double reachF, double reachR) {
+		int n = us.length;
+		if (n <= 1) return null;
+		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);
+		int last = c[0].length - 1;
+		double rho = TrackSlackEnd.foldRho(kind), drop = TrackSlackEnd.foldDrop(kind);
+		double[] drawn = c[3].clone();
+		if (!Double.isNaN(reachF)) {
+			c[0][0] = -16.0 * (n - 1) - reachF;
+			c[1][0] = TrackPose.HUB_Y + us[0] - drop;
+			c[2][0] = rho;
+			drawn[0] = CONTACT;
+		}
+		if (!Double.isNaN(reachR)) {
+			c[0][last] = reachR;
+			c[1][last] = TrackPose.HUB_Y + us[n - 1] - drop;
+			c[2][last] = rho;
+			drawn[last] = CONTACT;
+		}
+		TrackLoop lp = wrap(n, c[0], c[1], c[2], c[3], c[4]);
+		lp.wheels = drawnWheels(kind, new double[][]{c[0], c[1], c[2], drawn, c[4]});
+		lp.half = TrackPose.beltPx(kind) / 2.0;
+		return lp;
+	}
+
 	/** TR-5 画出来的轮子 {z, y, 画面半径}：诱导轮轮缘 / 主动轮齿尖（离履带内表面 0.05）、负重轮（16 边形外接圆）。geometry.drawn_wheels 同式。 */
 	static double[][] drawnWheels(WheelKind kind, double[][] c) {
 		int n = c[0].length, k = 0;
