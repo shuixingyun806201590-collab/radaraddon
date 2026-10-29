@@ -40,6 +40,8 @@ public final class GroundNavPilot {
 	public int seekReplanEvery = 40, escapeDuration = 80, escapeMin = 20;
 	/** GV-5: ticks without a local decision after which the next due decision ignores the shared budgets (safety over throughput). */
 	public int localStarveTicks = 4;
+	/** GV-5: first tick a due local decision was refused by the shared budgets (−1 = none pending). */
+	private long deferredSince = -1;
 	/** Replans allowed from the end of a PARTIAL route before the task fails. */
 	public int partialReplanLimit = 3;
 	private int partialReplans;
@@ -407,8 +409,11 @@ public final class GroundNavPilot {
 		// GV-5: a decision put off localStarveTicks by the shared budgets is taken anyway: the 1 ms wall-clock cap and the local count budget
 		// throttle searches and map builds, never collision avoidance (8-tank bench, in-game cap: a tank drove 2 s blind at 11 m/s through
 		// mates that had stopped, because every tick the time was spent before its turn)
-		boolean starved = tick - lastDecideTick >= localStarveTicks;
-		if (decide && (starved || budget.localLeft() && budget.timeLeft())) {
+		boolean afford = budget.localLeft() && budget.timeLeft();
+		if (decide && !afford && deferredSince < 0) deferredSince = tick;
+		boolean starved = deferredSince >= 0 && tick - deferredSince >= localStarveTicks;
+		if (decide && (afford || starved)) {
+			deferredSince = -1;
 			lastDecideTick = tick;
 			long t2 = System.nanoTime();
 			local.decide(own, targetX, targetZ, targetHeading, targetSpeed, cap, fol, map, contacts, nContacts, reservations, id, priority, budget, intent);
