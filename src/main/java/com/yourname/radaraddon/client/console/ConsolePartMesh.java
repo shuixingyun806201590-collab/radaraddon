@@ -34,7 +34,7 @@ public final class ConsolePartMesh {
     static final int C_NEEDLE = 0xFFB0281E;
     static final int C_POINTER = 0xFFF6F1E2;
     static final int C_DIGIT = 0xFFFFA826;
-    static final int C_GLYPH = 0xFFA9B0A3;
+    static final int C_GLYPH = 0xFF1B1E1B;
     private static final float[] SIDE_STRIP = {0, 6, 16, 10};
 
     private ConsolePartMesh() {}
@@ -91,7 +91,7 @@ public final class ConsolePartMesh {
         switch (t.id) {
             case "button": {
                 boolean down = s.getBoolean("Down");
-                float r = 1.5f * px, c = 1.0f * px;
+                float r = 1.1f * px, c = 0.75f * px; // A3 r2：用户要小一点（胶圈 2.2 px、帽 1.5 px）
                 m.box(cx - r, cy - r, 0, cx + r, cy + r, 0.5f * px, ConsolePartSprite.RUBBER, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 m.box(cx - c, cy - c, 0.5f * px, cx + c, cy + c, buttonCapTop(down),
                         down ? ConsolePartSprite.BUTTON_RED_PRESSED : ConsolePartSprite.BUTTON_RED, ConsoleMesh.FULL, ConsoleMesh.uv(0, 13, 16, 15), WHITE, false, false);
@@ -99,15 +99,15 @@ public final class ConsolePartMesh {
             }
             case "toggle2": case "toggle3": {
                 int p = s.getByte("Pos");
-                m.cyl(cx, cy, 0, 0.5f * px, 1.1f * px, 6, 30f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
-                if (detail >= 2) m.cyl(cx, cy, 0.5f * px, 0.8f * px, 0.7f * px, 6, 0f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                m.cyl(cx, cy, 0, 0.5f * px, 0.85f * px, 6, 30f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                if (detail >= 2) m.cyl(cx, cy, 0.5f * px, 0.8f * px, 0.55f * px, 6, 0f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 m.push();
                 m.translate(cx, cy, 0.6f * px);
                 m.rotX(toggleTilt(t.id, p));
                 float a = 0.5f * px;
-                m.box(-a * 0.8f, -a * 0.8f, 0, a * 0.8f, a * 0.8f, 2.5f * px, ConsolePartSprite.CHROME, ConsoleMesh.FULL, ConsoleMesh.uv(4, 0, 8, 16), WHITE, false, false);
+                m.box(-a * 0.6f, -a * 0.6f, 0, a * 0.6f, a * 0.6f, 2.0f * px, ConsolePartSprite.CHROME, ConsoleMesh.FULL, ConsoleMesh.uv(4, 0, 8, 16), WHITE, false, false);
                 if (detail >= 2) {
-                    m.cyl(0, 0, 2.5f * px, 3.1f * px, 0.65f * px, 6, 0f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
+                    m.cyl(0, 0, 2.0f * px, 2.5f * px, 0.5f * px, 6, 0f, ConsolePartSprite.CHROME, ConsoleMesh.FULL, SIDE_STRIP, WHITE, false, false);
                 }
                 m.pop();
                 break;
@@ -164,7 +164,7 @@ public final class ConsolePartMesh {
                 // 胶框四条 + 内凹表盘
                 float x0 = 0.05f, x1 = w - 0.05f, y0 = cy - 0.4f, y1 = cy + 0.38f, b = 0.5f * px, fz = 0.5f * px;
                 if (detail >= 2) {
-                    frame(m, x0, y0, x1, y1, b, fz, ConsolePartSprite.RUBBER);
+                    frame(m, x0, y0, x1, y1, b, fz, ConsolePartSprite.HOUSING);
                     m.quad(ConsolePartSprite.GAUGE_FACE, WHITE, false, x0 + b, y0 + b, fz - 0.25f * px, 0, 16, x1 - b, y0 + b, fz - 0.25f * px, 16, 16,
                             x1 - b, y1 - b, fz - 0.25f * px, 16, 0, x0 + b, y1 - b, fz - 0.25f * px, 0, 0);
                 } else {
@@ -184,7 +184,7 @@ public final class ConsolePartMesh {
             case "digits": {
                 float x0 = 0.05f, x1 = w - 0.05f, y0 = cy - 0.36f, y1 = cy + 0.36f, b = 0.6f * px, fz = 0.75f * px;
                 if (detail >= 2) {
-                    frame(m, x0, y0, x1, y1, b, fz, ConsolePartSprite.BAKELITE);
+                    frame(m, x0, y0, x1, y1, b, fz, ConsolePartSprite.HOUSING);
                     m.quad(ConsolePartSprite.DIGITS_WINDOW, WHITE, false, x0 + b, y0 + b, 0.25f * px, 0, 16, x1 - b, y0 + b, 0.25f * px, 16, 16,
                             x1 - b, y1 - b, 0.25f * px, 16, 0, x0 + b, y1 - b, 0.25f * px, 0, 0);
                     if (powered) digits(m, s, x0 + b, y0 + b, x1 - b, y1 - b, 0.25f * px + 0.004f, detail);

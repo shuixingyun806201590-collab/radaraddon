@@ -287,14 +287,20 @@ def dump_helpers():
     return r'''
  static java.io.PrintWriter W;static String scene;
  static final class Dump implements ConsoleMeshSink{double[] m=null;float alpha=1;public void vertex(int s,float x,float y,float z,float u,float v,float nx,float ny,float nz,int argb,boolean glow){
-  double X=x,Y=y,Z=z,NX=nx,NY=ny,NZ=nz;if(m!=null){X=m[0]*x+m[1]*y+m[2]*z+m[3];Y=m[4]*x+m[5]*y+m[6]*z+m[7];Z=m[8]*x+m[9]*y+m[10]*z+m[11];NX=m[0]*nx+m[1]*ny+m[2]*nz;NY=m[4]*nx+m[5]*ny+m[6]*nz;NZ=m[8]*nx+m[9]*ny+m[10]*nz;}
+  double X=x,Y=y,Z=z,NX=nx,NY=ny,NZ=nz;if(m!=null){X=m[0]*x+m[1]*y+m[2]*z+m[3];Y=m[4]*x+m[5]*y+m[6]*z+m[7];Z=m[8]*x+m[9]*y+m[10]*z+m[11];NX=m[0]*nx+m[1]*ny+m[2]*nz;NY=m[4]*nx+m[5]*ny+m[6]*nz;NZ=m[8]*nx+m[9]*ny+m[10]*nz;double L=Math.sqrt(NX*NX+NY*NY+NZ*NZ);if(L>1e-9){NX/=L;NY/=L;NZ/=L;}}
   W.printf(java.util.Locale.ROOT,"v %s %d %.5f %.5f %.5f %.4f %.4f %.4f %.4f %.4f %d %d %.3f%n",scene,s,X,Y,Z,u,v,NX,NY,NZ,argb,glow?1:0,alpha);}}
  static void begin(String s){scene=s;W.println("scene "+s);}
+ static ConsoleCablePath.End altEnd(String ref,Map<String,Panel> alt){if(ref.startsWith("core."))return coreEnd(ConsoleCorePorts.byId(ref.substring(5)).code());
+  String[] a=ref.split("[.]",2);Object[] pp=TPART.get(a[0]);ConsolePart part=(ConsolePart)pp[1];return partEnd(alt.get(((Panel)pp[0]).id),part,ConsolePartPorts.slotIndex(part,a[1]));}
  /** part placed on a panel face (block coords) */
  static void partOn(Dump d,Panel p,ConsolePart part,int detail){ConsoleFaceFrame f=p.f;float c=0.25f,cu=(float)(f.upLen/4);
   double ox=f.ox+p.bx+f.rx*part.cx()*c+f.ux*part.cy()*cu+f.nx*0.002,oy=f.oy+p.by+f.ry*part.cx()*c+f.uy*part.cy()*cu+f.ny*0.002,oz=f.oz+p.bz+f.rz*part.cx()*c+f.uz*part.cy()*cu+f.nz*0.002;
   d.m=new double[]{f.rx*c,f.ux*cu,f.nx*c,ox,f.ry*c,f.uy*cu,f.ny*c,oy,f.rz*c,f.uz*cu,f.nz*c,oz};
-  ConsolePartMesh.build(part,detail,true,new ConsoleMesh(d));d.m=null;}
+  ConsolePartMesh.build(part,detail,true,new ConsoleMesh(d));screen(d,part.type,part.w,part.h);d.m=null;}
+ /** preview only: where ConsoleCrtRenderer pastes the amber picture (sprite 1000+kind) */
+ static void screen(Dump d,ConsolePartType t,int w,int h){if(!t.isCrt())return;int k=t.id.equals("crt_ppi")?1000:t.id.equals("crt_a")?1001:1002;
+  float i=ConsolePartMesh.SCREEN_INSET,z=ConsolePartMesh.CRT_SCREEN_Z;
+  d.vertex(k,i,i,z,0,16,0,0,1,-1,true);d.vertex(k,w-i,i,z,16,16,0,0,1,-1,true);d.vertex(k,w-i,h-i,z,16,0,0,0,1,-1,true);d.vertex(k,i,h-i,z,0,0,0,0,1,-1,true);}
  static void blocks(List<Panel> ps,int[][] frames,boolean core){for(Panel p:ps)W.printf(java.util.Locale.ROOT,"block %s %s %d %d %d %s %s%n",scene,p.f.kind,p.bx,p.by,p.bz,p.f.facing,p.f.orientation);
   for(int[] f:frames)W.printf("block %s FRAME %d %d %d NORTH NORTH%n",scene,f[0],f[1],f[2]);if(core)W.printf("block %s CORE 0 0 0 NORTH NORTH%n",scene);}
  static void dumpAll(String path,Map<String,double[]> routes,List<Panel> tps)throws Exception{W=new java.io.PrintWriter(path,"UTF-8");Dump d=new Dump();
@@ -306,6 +312,14 @@ def dump_helpers():
    int i=0;for(String[] c:T_CABLES){boolean[] x=new boolean[1];ConsoleCablePath.End a=tEnd(c[0],x),b=tEnd(c[1],x);ConsoleSignal t=tType(c[0]);double[] r=routes.get(c[0]+">"+c[1]);
     ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.plug(mm,a.port(),a.normal(),t,t.body);ConsoleCableMesh.plug(mm,b.port(),b.normal(),t,t.body);
     if(sc.equals("wiring")){d.alpha=0.45f;ConsoleCableMesh.ghost(new ConsoleMesh(d),ConsoleCablePath.points(a.port(),a.normal(),b.port(),b.normal(),false),t,t.ring!=0?t.ring:t.body);d.alpha=1;}i++;}}
+  // trapezoid mock-up: upper row of walls -> 30-degree slant panels (same cells, routes recomputed)
+  {Map<String,Panel> alt=new LinkedHashMap<>();for(Panel p:TP.values())alt.put(p.id,p.f.kind==ConsolePanelKind.WALL?panel(p.id,"slant",p.bx,p.by,p.bz,"north"):p);
+   List<Panel> aps=new ArrayList<>(alt.values());begin("trapezoid");blocks(aps,frames,true);
+   for(Object[] o:TPART.values()){ConsolePart part=(ConsolePart)o[1];partOn(d,alt.get(((Panel)o[0]).id),part,2);}
+   for(String[] c:T_CABLES){ConsolePart[] pp=new ConsolePart[1];ConsolePartTypes.all();
+    ConsoleCablePath.End a=altEnd(c[0],alt),b=altEnd(c[1],alt);ConsoleSignal t=tType(c[0]);
+    double[] r=checkRoute("trapezoid "+c[0]+"->"+c[1],a,b,0,aps);
+    ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.plug(mm,a.port(),a.normal(),t,t.body);ConsoleCableMesh.plug(mm,b.port(),b.normal(),t,t.body);}}
   // close-ups: each part type, states
   String[][] shots={{"knob","Val","0"},{"knob","Val","0.5"},{"knob","Val","1"},{"toggle2","Pos","0"},{"toggle2","Pos","1"},{"toggle3","Pos","-1"},{"toggle3","Pos","0"},{"toggle3","Pos","1"},
    {"button","Down","0"},{"button","Down","1"},{"lamp","On","0"},{"lamp","On","1"},{"wheel","Ang","0"},{"wheel","Ang","60"},{"meter","Val","0.1"},{"meter","Val","0.9"},
@@ -314,7 +328,7 @@ def dump_helpers():
    if(s[1].equals("Val"))st.putFloat("Val",Float.parseFloat(s[2]));else if(s[1].equals("Ang"))st.putFloat("Ang",Float.parseFloat(s[2]));else if(s[1].equals("Text"))st.putString("Text",s[2]);
    else if(s[1].equals("Pos")||s[1].equals("Type"))st.putByte(s[1],(byte)Integer.parseInt(s[2]));else if(s[1].equals("Down")||s[1].equals("On"))st.putBoolean(s[1],s[2].equals("1"));
    if(t.id.equals("digits"))st.putByte("Fmt",(byte)1);int w=t.id.equals("crt_ppi")?3:t.w,h=t.id.equals("crt_ppi")?3:t.h;
-   W.printf("size %s %d %d%n",scene,w,h);ConsolePartMesh.build(t,w,h,st,2,true,new ConsoleMesh(d));}
+   W.printf("size %s %d %d%n",scene,w,h);ConsolePartMesh.build(t,w,h,st,2,true,new ConsoleMesh(d));screen(d,t,w,h);}
   for(ConsolePartType t:ConsolePartTypes.all())for(int[] sz:t.sizes){begin("item_"+t.id+"_"+sz[0]);W.printf("size %s %d %d%n",scene,sz[0],sz[1]);
    ConsoleMesh mm=new ConsoleMesh(d);float tt=ConsoleMesh.PX;mm.box(-0.08f,-0.08f,-tt,sz[0]+0.08f,sz[1]+0.08f,0f,ConsolePartSprite.PAINT,ConsoleMesh.FULL,ConsoleMesh.FULL,0xFF5F6B61,false,true);
    ConsolePartMesh.build(t,sz[0],sz[1],st(t),2,true,mm);}

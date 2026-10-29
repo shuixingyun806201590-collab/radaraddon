@@ -30,7 +30,9 @@ public enum ConsolePartSprite {
     LABEL_PLATE("part_label_plate"),
     TERMINAL("part_terminal"),
     /** 端子座：灰度圈（乘信号色）+ 黑芯 */
-    SOCKET("part_socket");
+    SOCKET("part_socket"),
+    /** 表头 / 数码外壳：机柜同系灰绿漆（A3 r2，用户嫌"黑黑的"） */
+    HOUSING("part_housing");
 
     private static final ConsolePartSprite[] VALUES = values();
 

@@ -20,7 +20,39 @@ SPRITES = re.findall(r'\("(part_[a-z_]+)"\)', SPRITE_SRC.read_text(encoding="utf
 _tex = {}
 
 
+def crt_picture(kind, n=128):
+    """预览用琥珀示意画面（游戏里由 D4 ConsoleCrtRenderer 按真回波画）：α 荧光 #FFA826 / 底 #0E0B07"""
+    bg, fg = np.array([14, 11, 7]) / 255.0, np.array([255, 168, 38]) / 255.0
+    yy, xx = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1
+    img = np.zeros((n, n, 4), np.float32)
+    img[..., :3] = bg
+    img[..., 3] = 1
+    a = np.zeros((n, n))
+    if kind == "__ppi":
+        r = np.hypot(xx, yy)
+        ang = (np.degrees(np.arctan2(yy, xx)) + 360) % 360
+        a += 0.35 * (np.abs((r * 4) % 1 - 0.5) > 0.47) * (r < 1)
+        a += 0.6 * np.clip(1 - ((300 - ang) % 360) / 70, 0, 1) * (r < 0.98)
+        for bx, by in ((0.3, -0.4), (-0.5, 0.2), (0.55, 0.45)):
+            a += np.exp(-((xx - bx) ** 2 + (yy - by) ** 2) / 0.002)
+    elif kind == "__ascope":
+        trace = -0.6 + 0.08 * np.sin(xx * 40) + 0.9 * np.exp(-((xx - 0.2) ** 2) / 0.002) + 0.5 * np.exp(-((xx + 0.4) ** 2) / 0.003)
+        a += np.exp(-((-yy) - trace) ** 2 / 0.002)
+        a += 0.3 * (np.abs(xx - 0.2) < 0.01)
+    else:
+        a += 0.25 * (np.abs((xx * 4) % 1 - 0.5) > 0.48)
+        for bx, by in ((0.1, -0.2), (-0.3, 0.4)):
+            a += np.exp(-((xx - bx) ** 2 / 0.003 + (yy - by) ** 2 / 0.0008))
+    a = np.clip(a, 0, 1)[..., None]
+    img[..., :3] = bg * (1 - a) + fg * a
+    return img
+
+
 def tex(name):
+    if name.startswith("__"):
+        if name not in _tex:
+            _tex[name] = crt_picture(name)
+        return _tex[name]
     if name not in _tex:
         _tex[name] = np.asarray(Image.open(TEX / f"{name}.png").convert("RGBA"), dtype=np.float32) / 255.0
     return _tex[name]
@@ -62,7 +94,9 @@ def load(path):
                 uv = np.array([[c[4], c[5]] for c in cur])
                 argb = cur[0][9] & 0xFFFFFFFF
                 col = np.array([(argb >> 16) & 255, (argb >> 8) & 255, argb & 255]) / 255.0
-                scenes[s].append(Quad(p, uv, np.array(cur[0][6:9]), SPRITES[cur[0][0]], col, cur[0][10] == 1, cur[0][11]))
+                sp = cur[0][0]
+                name = SPRITES[sp] if sp < 1000 else ("__ppi", "__ascope", "__bscope")[sp - 1000]
+                scenes[s].append(Quad(p, uv, np.array(cur[0][6:9]), name, col, cur[0][10] == 1, cur[0][11]))
                 cur = []
     return scenes, blocks, sizes
 
@@ -78,9 +112,36 @@ FACES = {  # name: (normal, 4 corners in unit cube, ccw from outside)
 UVQ = np.array([[0, 16], [16, 16], [16, 0], [0, 0]], dtype=float)
 
 
+def slant_quads(x, y, z, facing):
+    """30° 斜台楔形（与 ConsoleFaceFrame SLANT 同：前下沿起、向后仰 30°，顶深 1 − tan30）"""
+    k = math.tan(math.radians(30))
+    # 朝北作图：前 = z0，后 = z1
+    P = {"fb0": (0, 0, 0), "fb1": (1, 0, 0), "bb0": (0, 0, 1), "bb1": (1, 0, 1), "ft0": (0, 1, k), "ft1": (1, 1, k), "bt0": (0, 1, 1), "bt1": (1, 1, 1)}
+    faces = [("panel_face", ("fb1", "fb0", "ft0", "ft1")), ("panel_side", ("bb0", "bb1", "bt1", "bt0")),
+             ("panel_side", ("ft0", "bt0", "bt1", "ft1")), ("panel_side", ("fb0", "fb1", "bb1", "bb0")),
+             ("panel_side", ("fb0", "bb0", "bt0", "ft0")), ("panel_side", ("bb1", "fb1", "ft1", "bt1"))]
+    turns = {"NORTH": 0, "EAST": 1, "SOUTH": 2, "WEST": 3}[facing]
+    out = []
+    for texname, names in faces:
+        pts = []
+        for nm in names:
+            px, py, pz = P[nm]
+            for _ in range(turns):  # 绕方块中心顺时针 90°（俯视）：北 → 东
+                px, pz = 1 - pz, px
+            pts.append((x + px, y + py, z + pz))
+        p = np.array(pts, float)
+        n = np.cross(p[1] - p[0], p[2] - p[0])
+        n /= np.linalg.norm(n)
+        out.append(Quad(p, UVQ, n, texname, np.ones(3), False, 1.0))
+    return out
+
+
 def block_quads(blocks):
     out = []
     for kind, x, y, z, facing, orient in blocks:
+        if kind == "SLANT":
+            out += slant_quads(x, y, z, facing)
+            continue
         for name, (n, corners) in FACES.items():
             texname = "panel_side"
             if kind == "FRAME":
@@ -216,7 +277,7 @@ def main():
     # 1. front (operator side): no cables, only plugs on the terminals
     cam = look_at(centre + [0.4, 1.4, -5.2], centre + [0, 0.1, 0])
     im = render(scenes["front"] + base, cam, 1400, 900)
-    label(im, "A3 正面（操作员视角）：线全走背面，正面只见端子插头")
+    label(im, "A3 正面（操作员视角）：线全走背面，正面只见端子插头（CRT 为示意画面）")
     im.save(outdir / "console_front.png")
     # 2. back: routes along the back of the top-row panels, drops behind the frames, runs under the desk (below ground)
     cam = look_at(centre + [1.2, 2.2, 5.0], centre + [0, 0.4, 0.5])
@@ -232,6 +293,15 @@ def main():
     im = render(scenes["wiring"] + base, cam, 1400, 900)
     label(im, "A3 接线模式（手持线缆 / 剪线钳）：正面半透明接线示意，可点选 / 剪线")
     im.save(outdir / "console_wiring.png")
+    # 3b. trapezoid mock-up: upper row as 30° slant panels
+    if "trapezoid" in scenes:
+        tb = block_quads(blocks["trapezoid"]) + ground(-0.0005)
+        im = render(scenes["trapezoid"] + tb, look_at(centre + [0.4, 1.4, -5.2], centre + [0, 0.1, 0]), 1400, 900)
+        label(im, "方案预览：上排竖板换成 30° 斜台（梯形台体），线仍走背面")
+        im.save(outdir / "console_trapezoid_front.png")
+        im = render(scenes["trapezoid"] + tb, look_at(centre + [-4.6, 1.6, -2.4], centre + [0, 0.4, 0]), 1400, 900)
+        label(im, "方案预览：侧视，上排后仰成梯形")
+        im.save(outdir / "console_trapezoid_side.png")
     # 4. part close-ups
     shots = [k for k in scenes if k.startswith("part_")]
     cols, cw, ch = 6, 300, 260
@@ -246,7 +316,7 @@ def main():
         sheet.paste(im, ((i % cols) * cw, 60 + (i // cols) * ch))
         _, typ, key, val = k.split("_", 3) if k.count("_") >= 3 else (None, k, "", "")
         ImageDraw.Draw(sheet).text(((i % cols) * cw + 8, 60 + (i // cols) * ch + ch - 28), k[5:], font=font(18), fill=(220, 220, 200))
-    label(sheet, "A3 部件 3D 特写与状态（真实网格；斜 35° 俯视）", (16, 14))
+    label(sheet, "A3 部件 3D 特写与状态（真实网格；斜 35° 俯视；CRT 为示意画面）", (16, 14))
     sheet.save(outdir / "parts_closeup.png")
     # 5. item icons: same view as the GUI transform (rotation 30/225), orthographic, part lying flat
     items = [k for k in scenes if k.startswith("item_")]

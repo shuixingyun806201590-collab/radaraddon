@@ -20,15 +20,19 @@ def hx(s, a=255):
 
 PANEL = [hx(c) for c in ("3E4840", "5F6B61", "8A978A", "AEBAAB")]
 BAKE = [hx(c) for c in ("151514", "262521", "3B3833", "5E5A52")]
+# A3 r2（用户："怎么都黑黑的"）：旋钮 / 手轮用提亮的灰胶木，外壳用机柜同系灰绿漆，铭牌铝底
+KNOB = [hx(c) for c in ("2E2C28", "4A4740", "6A665C", "938E80")]
+HOUSING = [hx(c) for c in ("323A34", "4A564D", "68766B", "8E9C8F")]
+ALU = [hx(c) for c in ("8E9290", "B4B8B4", "CDD0CB", "E6E8E3")]
 CHROME = [hx(c) for c in ("4E5355", "7E8587", "AEB4B5", "DDE2E1")]
 RUBBER = [hx(c) for c in ("161816", "262926", "383C38", "4A4F4A")]
 RED = [hx(c) for c in ("4A120E", "8E241C", "C4392C", "E86A58")]
 DIAL = [hx(c) for c in ("8C8470", "C9C1A6", "E6DFC8", "F6F1E2")]
 NEEDLE = hx("B0281E")
 LEATHER = [hx(c) for c in ("3A2018", "5A3326", "7A4733", "9A6248")]
-LAMP = {"green": [hx("1E3420"), hx("3FCF5A"), hx("B8FFC4")],
-        "amber": [hx("3A2A10"), hx("FFAA30"), hx("FFE2A8")],
-        "red": [hx("3A1414"), hx("F0503E"), hx("FFC0B0")]}
+LAMP = {"green": [hx("2C5230"), hx("3FCF5A"), hx("B8FFC4")],
+        "amber": [hx("5E4418"), hx("FFAA30"), hx("FFE2A8")],
+        "red": [hx("5E2018"), hx("F0503E"), hx("FFC0B0")]}
 LABEL_BG, LABEL_FG = hx("1B1E1B"), hx("A9B0A3")
 CRT_OFF = hx("0E0B07")
 
@@ -61,11 +65,13 @@ def disc(im, cx, cy, r, col, ring=None, rw=1.0):
 
 
 def knob_top():
-    im = Image.new("RGBA", (16, 16), BAKE[1])
-    disc(im, 8, 8, 8, BAKE[1], BAKE[0], 1.2)
-    disc(im, 6.5, 6.5, 3, BAKE[2])
-    for y in range(1, 8):  # white pointer line to 12 o'clock (rotates with the cap geometry)
-        im.putpixel((7, y), DIAL[3]); im.putpixel((8, y), DIAL[2])
+    im = Image.new("RGBA", (16, 16), KNOB[1])
+    disc(im, 8, 8, 8, KNOB[1], KNOB[0], 1.2)
+    # 铝帽 + 白指示线（12 点钟，随几何转）
+    disc(im, 8, 8, 4.2, ALU[2], ALU[0], 0.8)
+    disc(im, 6.8, 6.8, 1.6, ALU[3])
+    for y in range(1, 8):
+        im.putpixel((7, y), (250, 248, 238, 255)); im.putpixel((8, y), DIAL[2])
     return im
 
 
@@ -101,7 +107,7 @@ def lamp(colour, on):
     if on:
         disc(im, 6, 6, 3.2, hot)
     else:
-        disc(im, 6, 6, 1.6, tuple(min(255, c + 30) for c in off[:3]) + (255,))
+        disc(im, 6, 6, 2.2, tuple(min(255, c + 55) for c in off[:3]) + (255,))
     # faceted lens: darker cross
     for i in range(16):
         c = im.getpixel((i, 8)); im.putpixel((i, 8), tuple(int(v * .82) for v in c[:3]) + (255,))
@@ -124,17 +130,21 @@ def gauge_face():
 
 
 def wheel_top():
-    im = Image.new("RGBA", (16, 16), BAKE[1])
+    im = Image.new("RGBA", (16, 16), KNOB[2])
     for y in range(16):
         for x in range(16):
             n = noise(x, y, 7)
-            im.putpixel((x, y), BAKE[2] if (x + y) % 5 == 0 else BAKE[1] if n < .7 else BAKE[0])
+            im.putpixel((x, y), KNOB[3] if (x + y) % 5 == 0 else KNOB[2] if n < .7 else KNOB[1])
     return im
 
 
 def crt_bezel():
-    im = ramp_img(BAKE, 3)
-    return im
+    """灰绿漆框（与机柜同系、暗一阶）；四周 1 texel 亮边 / 暗缝"""
+    return ramp_img(HOUSING, 3)
+
+
+def housing():
+    return ramp_img(HOUSING, 8)
 
 
 def crt_glass():
@@ -156,12 +166,16 @@ def digits_window():
 
 
 def label_plate():
-    im = Image.new("RGBA", (16, 16), LABEL_BG)
+    im = Image.new("RGBA", (16, 16), ALU[2])
+    for y in range(16):
+        for x in range(16):
+            if noise(x, 0, 12) > 0.8:
+                im.putpixel((x, y), ALU[1])
     for i in range(16):
-        im.putpixel((i, 0), BAKE[2]); im.putpixel((0, i), BAKE[2]); im.putpixel((i, 15), BAKE[0]); im.putpixel((15, i), BAKE[0])
+        im.putpixel((i, 0), ALU[3]); im.putpixel((0, i), ALU[3]); im.putpixel((i, 15), ALU[0]); im.putpixel((15, i), ALU[0])
     for x in (1, 14):
         for y in (1, 14):
-            im.putpixel((x, y), CHROME[2])
+            im.putpixel((x, y), HOUSING[0])
     return im
 
 
@@ -249,6 +263,7 @@ def main():
         "part_label_plate": label_plate(),
         "part_terminal": terminal(),
         "part_socket": socket(),
+        "part_housing": housing(),
     }
     for c in ("red", "green", "amber"):
         sprites[f"part_lamp_{c}_off"] = lamp(c, False)
