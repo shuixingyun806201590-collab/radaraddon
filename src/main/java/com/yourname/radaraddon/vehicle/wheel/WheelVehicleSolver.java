@@ -209,21 +209,60 @@ public final class WheelVehicleSolver {
 		// TR-5 硬接触：履带外形压到底（端轮 / 负重轮停在挡泥板限位处）那一处按它自己的速度预测这一步结束时的间隙，会压进地面就在那一处
 		// 沿那里的法线加正好刹住的力（顺带每步推出已压进深度的 HARD_BETA），不经弹簧。原来顶死时报 travel + radius、力封在 10 倍静载，
 		// 重型诱导轮 / 主动轮（挡泥板下没地方，静载往上就不动）栽头、落地、顶墙时穿进 15–20 cm
-		double[] hard = new double[n];
+		// TR-6 H R2 两处补充（缺端轮那侧光负重轮、车身侧倾 + 俯仰时，完好那侧左后格——重型主动轮在挡泥板下、静载往上就顶死——物理接地本身
+		// 压进地面 2–2.6 cm，画面 = 物理 + 抓地齿；不是 contactWide 宽度采样漏了侧倾，最深那条线已经是侧倾后的内侧那条）：
+		// ① 跷跷板：对角两处顶死（例：左后主动轮 + 右前光诱导轮）原来各算各的，推起一处把另一处压进地面，下一步反过来，来回抖、每隔一步
+		//    压进 1–2 cm → 只把"推 j 会让 i 往地里去"（耦合系数 < 0）的那份算进 i 的需要（投影 Gauss-Seidel，夹在 [0, 上限]）；互相帮忙的
+		//    照原式各算各的。离地 HARD_SEESAW_GAP 以内的顶死处也算进来（推另一处时它会被压下去）。没有跷跷板时与原式一字不差。
+		// ② 落地刹车曲线：车身落到顶死的外形上（倒拖下台阶车尾先着地、单角落在顶死的主动轮上），一步刹不住（力封 HARD_CAP_STATIC 倍
+		//    这一轮的静载），压进 2–3 cm → 往下落那份速度（竖直相对速度 × 法线竖直分量；过坎撞坎面不算）超过"按 HARD_BRAKE_FRAC × 上限
+		//    减去重力的减速度、离地 g 还刹得住"的速度（离散：v' = −a·dt + √((a·dt)² + 2·a·g)）就提前加力，落到底时已经刹住。
+		double[] hard = new double[n], hardNeed = new double[n], hardCap = new double[n];
+		WheelVec[] hardArm = new WheelVec[n], hardInv = new WheelVec[n];
+		int[] near = new int[n];
+		int nearN = 0;
 		for (int i = 0; i < n; i++) {
 			if (!on[i] || !(contact[i].capGap() < Double.POSITIVE_INFINITY)) continue;
 			WheelVec cn = contact[i].capNormal(), cp = contact[i].capPoint();
 			double g = contact[i].capGap();
-			double vn = -b.pointVelocity(cp).sub(groundVel[i]).dot(cn);
+			WheelVec rel = b.pointVelocity(cp).sub(groundVel[i]);
+			double vn = -rel.dot(cn);
 			double need = (g < 0 ? (1.0 - WheelTuning.HARD_BETA) * g : 0.0) - (g - vn * dt);
-			if (!(need > 0)) continue;
-			WheelVec ha = b.armShip(cp, cn);
-			double invM = 1.0 / mass + ha.dot(b.applyInvInertia(ha));
+			double fall = -rel.dot(up) * Math.max(0.0, cn.dot(up));
+			if (!(need > 0) && !(g < WheelTuning.HARD_SEESAW_GAP) && !(g > 0 && fall > 0)) continue;
+			WheelVec ha = b.armShip(cp, cn), iha = b.applyInvInertia(ha);
+			double invM = 1.0 / mass + ha.dot(iha);
 			// 力上限按面分：能爬的面（法线离竖直 ≤ 60°，同 TRACK_CLIMB_NORMAL_UP）封 HARD_CAP_STATIC 倍静载（诱导轮撞坎、落地的峰值加速度），
 			// 墙面（法线离竖直 ≥ 75°）放到 HARD_WALL_STATIC 倍（顶得住履带推车往墙里钻），中间线性过渡
 			double wallness = WheelTuning.clamp((WheelTuning.TRACK_CLIMB_NORMAL_UP - Math.abs(cn.dot(up))) / 0.24, 0.0, 1.0);
 			double capK = WheelTuning.HARD_CAP_STATIC + (WheelTuning.HARD_WALL_STATIC - WheelTuning.HARD_CAP_STATIC) * wallness;
-			hard[i] = Math.min(WheelTuning.HARD_RELAX * need / (dt * dt * invM), capK * staticLoads[i]);
+			hardCap[i] = capK * staticLoads[i];
+			double brake = WheelTuning.HARD_BRAKE_FRAC * hardCap[i] * invM - WheelTuning.G * Math.max(0.0, cn.dot(up));
+			if (g > 0 && fall > 0 && brake > 0) need = Math.max(need, (fall + brake * dt - Math.sqrt(brake * dt * brake * dt + 2.0 * brake * g)) * dt);
+			if (!(need > 0) && !(g < WheelTuning.HARD_SEESAW_GAP)) continue;
+			hardNeed[i] = WheelTuning.HARD_RELAX * need / (dt * dt);
+			hardArm[i] = ha;
+			hardInv[i] = iha;
+			if (need > 0) hard[i] = Math.min(hardNeed[i] / invM, hardCap[i]);
+			near[nearN++] = i;
+		}
+		for (int it = 0; it < WheelTuning.HARD_ITERATIONS && nearN > 1; it++) {
+			boolean moved = false;
+			for (int a = 0; a < nearN; a++) {
+				int i = near[a];
+				WheelVec ni = contact[i].capNormal();
+				double rhs = hardNeed[i];
+				for (int q = 0; q < nearN; q++) {
+					int j = near[q];
+					if (j == i || !(hard[j] > 0)) continue;
+					double aij = ni.dot(contact[j].capNormal()) / mass + hardArm[i].dot(hardInv[j]);
+					if (aij < 0.0) rhs -= aij * hard[j];
+				}
+				double f = WheelTuning.clamp(rhs / (1.0 / mass + hardArm[i].dot(hardInv[i])), 0.0, hardCap[i]);
+				if (Math.abs(f - hard[i]) > 1e-6 * (1.0 + hardCap[i])) moved = true;
+				hard[i] = f;
+			}
+			if (!moved) break;
 		}
 		double vertical = 0;
 		for (int i = 0; i < n; i++) if (on[i]) vertical += spring[i] * contact[i].normal().dot(up) + hard[i] * contact[i].capNormal().dot(up);

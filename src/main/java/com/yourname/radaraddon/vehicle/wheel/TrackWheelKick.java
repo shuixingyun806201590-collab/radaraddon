@@ -6,8 +6,9 @@ package com.yourname.radaraddon.vehicle.wheel;
  * <ul>
  *   <li>冲量：J = η · p_弹，p_弹 = 等效弹重（{@link #shellMass}，按弹种）× 实际弹速（弹丸世界速度，m/s），沿弹道方向；轮子得到
  *       Δv = J / m_轮（m_轮 = {@link WheelDebris#mass}），大小夹在 [0, {@link #KICK_MAX}]；</li>
- *   <li>方向：朝车体里（外侧轴反方向）的分量、端轮朝车身（诱导轮往车尾 / 主动轮往车头）的分量镜像回去——车体 / 履带挡着，轮子从断轴上
- *       被打下来只能往外、往排外飞；</li>
+ *   <li>方向：朝车体里（外侧轴反方向）的分量、端轮朝车身（诱导轮往车尾 / 主动轮往车头）的分量只弹回 {@link #REBOUND} 倍（H R2：轮子
+ *       撞上车体、履带上支、第一个负重轮，几乎不弹——不再整个镜像回去，免得外侧车头方向打来的弹把诱导轮 8 m/s 打回射手那边）；本来就
+ *       朝外 / 朝排外的分量照弹的方向原样保留；</li>
  *   <li>再加一点固定的往外（{@link #OUT_BASE}，轮子离开断轴）和往上（{@link #UP_BASE} + {@link #UP_FRAC} × Δv）：机炮最后一发
  *       （Δv ≈ 0.3–0.7 m/s）合起来 1–2 m/s，轮子基本是掉下来；</li>
  *   <li>没有弹丸（调试指令 / 破甲射流）：按大口径穿甲 {@link #DEFAULT_SPEED} m/s 从外侧前方 45° 打进来。</li>
@@ -24,11 +25,17 @@ public final class TrackWheelKick {
 	/** 弹的动量传给轮子的比例（弹打穿轮子继续飞，带走一半）。 */
 	public static final double ETA = 0.5;
 	/**
-	 * 打飞速度上限 m/s：大口径打轻型诱导轮 / 主动轮弹速 110 / 127 m/s 以上就顶到、重型 280 / 313 m/s 以上；顶到时平地停着被打（水平 45°）
-	 * 停在约 9 m 外（用户要的"打飞出去几米"，9 m/s 时轻型飞到 11 m 偏远）。
+	 * 打飞速度上限 m/s：大口径打轻型诱导轮 / 主动轮弹速 110 / 127 m/s 以上就顶到、重型 280 / 313 m/s 以上；顶到时平地停着被打：背着车身那面
+	 * 45° 打来（诱导轮外侧车尾 / 主动轮外侧车头，冲量不撞车体）停在 5.7 / 6.6 m，正横、朝车身那面 45° 打来撞车体只弹回 {@link #REBOUND} 倍，
+	 * 停在 1.6–2.3 m（H R2；用户要的"打飞出去几米"，9 m/s 时轻型飞到 11 m 偏远）。
 	 */
 	public static final double KICK_MAX = 8.0;
-	/** 固定往外 m/s、往上 m/s、往上随打飞速度的比例。 */
+	/**
+	 * H R2 撞车体的回弹系数：冲量里朝车体里 / 朝车身的分量撞上车体侧面、履带上支、第一个负重轮（钢对钢，中间隔着负重轮胶圈和悬挂），
+	 * 只弹回这么多倍（钢件塑性撞击几 m/s 时恢复系数 0.3–0.6，胶圈 / 悬挂再吃掉一些，取 0.35）；朝外的分量不变。
+	 */
+	public static final double REBOUND = 0.35;
+	/** 固定往外 m/s、往上 m/s、往上随打飞速度的比例（冲量那份撞车体回弹之后的大小）。 */
 	public static final double OUT_BASE = 1.0, UP_BASE = 0.3, UP_FRAC = 0.1;
 	/** 没有弹丸时的默认弹速 m/s（大口径穿甲）。 */
 	public static final double DEFAULT_SPEED = 200.0;
@@ -53,7 +60,7 @@ public final class TrackWheelKick {
 		return Double.isFinite(s) && s > 1.0;
 	}
 
-	/** 冲量方向（世界，单位向量，镜像前）：有弹丸 = 弹道方向；没有 = 从外侧前方 45° 打进来（−外侧 − 车头）。 */
+	/** 冲量方向（世界，单位向量，撞车体回弹前）：有弹丸 = 弹道方向；没有 = 从外侧前方 45° 打进来（−外侧 − 车头）。 */
 	public static double[] shellDir(double[] shellVel, int round, double[] out, double[] fwd) {
 		double[] d = hasShell(shellVel, round) ? shellVel.clone() : new double[]{-out[0] - fwd[0], -out[1] - fwd[1], -out[2] - fwd[2]};
 		double l = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -62,7 +69,8 @@ public final class TrackWheelKick {
 	}
 
 	/**
-	 * 打飞时冲量那一份速度（世界系 m/s，不含船速、固定往外 / 往上）：方向 {@link #shellDir} 镜像掉朝车体里 / 朝车身的分量，大小 {@link #speed}。
+	 * 打飞时冲量那一份速度（世界系 m/s，不含船速、固定往外 / 往上）：{@link #shellDir} × {@link #speed}，朝车体里 / 朝车身的分量换成
+	 * −{@link #REBOUND} 倍（回弹），其余分量不变——大小 ≤ {@link #speed}。
 	 *
 	 * @param shellVel 弹丸世界速度 m/s（null = 没有弹丸）
 	 * @param out      外侧单位向量（世界）
@@ -74,8 +82,8 @@ public final class TrackWheelKick {
 		double[] d = shellDir(shellVel, round, out, fwd);
 		double v = shell ? Math.sqrt(shellVel[0] * shellVel[0] + shellVel[1] * shellVel[1] + shellVel[2] * shellVel[2]) : DEFAULT_SPEED;
 		double k = speed(shell ? round : TrackDamage.BIG_AP, v, wheelMass);
-		reflect(d, out, 1.0);
-		reflect(d, fwd, front ? 1.0 : -1.0);
+		rebound(d, out, 1.0);
+		rebound(d, fwd, front ? 1.0 : -1.0);
 		return new double[]{d[0] * k, d[1] * k, d[2] * k};
 	}
 
@@ -85,12 +93,13 @@ public final class TrackWheelKick {
 		return new double[]{impulse[0] + out[0] * OUT_BASE + up[0] * u, impulse[1] + out[1] * OUT_BASE + up[1] * u, impulse[2] + out[2] * OUT_BASE + up[2] * u};
 	}
 
-	/** d 沿 sign · axis 的分量是负的（朝里 / 朝车身）→ 镜像到正的那边。 */
-	private static void reflect(double[] d, double[] axis, double sign) {
+	/** d 沿 sign · axis（单位向量）的分量 c 是负的（朝里 / 朝车身）→ 换成 −{@link #REBOUND} · c（撞车体弹回一点）；正的不动。 */
+	private static void rebound(double[] d, double[] axis, double sign) {
 		double c = (d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]) * sign;
 		if (c >= 0.0) return;
-		d[0] -= 2.0 * c * sign * axis[0];
-		d[1] -= 2.0 * c * sign * axis[1];
-		d[2] -= 2.0 * c * sign * axis[2];
+		double s = (1.0 + REBOUND) * c * sign;
+		d[0] -= s * axis[0];
+		d[1] -= s * axis[1];
+		d[2] -= s * axis[2];
 	}
 }
