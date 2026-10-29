@@ -146,6 +146,8 @@
         "MixinBlockEntityRackVisualShift"
     ],
     "client": [
+        "cbc.MixinAutocannonImpactVisual",
+        "cbc.MixinFlakImpactVisual",
         "cbc.MixinPitchOrientedRecoilAnim",
         "client.MixinMouseHandlerEo",
         "client.MixinLocalPlayerContraptionLadder",
