@@ -24,6 +24,8 @@ public final class GroundModel {
 	public final double maxClimbSlopeDeg, maxStepBlocks, maxSideSlopeDeg, fordDepth;
 	/** 翻车边界：静态侧翻坡度°（几何 atan(轮距/2/质心高)）、侧翻横向加速度 g。 */
 	public final double tipSlopeDeg, tipLatG;
+	/** GV-2 合并：转弯允许的横向加速度 m/s²（速度表里 v²/最小半径 的最小值，保守取值；GV-2 平滑器限速用）。 */
+	public final double lateralAccel;
 
 	public GroundModel(double length, double width, double height, double mass, double[] gearTop, double accel, double accel10,
 			double brakeDecel, double[] speeds, double[] pivot, double[] radius, double effTrack, double maxClimbSlopeDeg,
@@ -46,6 +48,11 @@ public final class GroundModel {
 		this.fordDepth = fordDepth;
 		this.tipSlopeDeg = tipSlopeDeg;
 		this.tipLatG = tipLatG;
+		double lat = Double.POSITIVE_INFINITY;
+		for (int i = 0; i < this.speeds.length; i++) {
+			if (this.speeds[i] > 0.0 && this.radius[i] > 0.0) lat = Math.min(lat, this.speeds[i] * this.speeds[i] / this.radius[i]);
+		}
+		this.lateralAccel = Double.isFinite(lat) ? lat : 2.5;
 	}
 
 	// ---- PL-007 第 6 段接口 ----
@@ -59,6 +66,25 @@ public final class GroundModel {
 	/** 平地最高车速 m/s。 */
 	public double maxSpeed() {
 		return gearTop[gearTop.length - 1];
+	}
+
+	/** 倒车最高车速 m/s（正数；倒档与前进同号档同速，GV-2 局部层另有上限）。 */
+	public double maxReverse() {
+		return maxSpeed();
+	}
+
+	/** GV-2 合并：直上坡度 / 侧坡极限的正切。 */
+	public double tanClimb() {
+		return Math.tan(Math.toRadians(maxClimbSlopeDeg));
+	}
+
+	public double tanSide() {
+		return Math.tan(Math.toRadians(maxSideSlopeDeg));
+	}
+
+	/** GV-2 离线台架原用的占位模型：合并后统一为辨识表 {@link #T72}。 */
+	public static GroundModel placeholder() {
+		return T72;
 	}
 
 	public int gears() {
