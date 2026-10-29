@@ -341,14 +341,14 @@ public class Probe {
   // ---------------- channel skeleton (TK-007 3.8)
   ConsoleNetwork.register();
   var ch=ConsoleNetwork.CHANNEL;
-  ok(ConsoleNetwork.PROTOCOL.equals("2") && ch.version.equals("2") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 2 (D2b)");
-  ok(ch.reg.keySet().equals(Set.of(0,2,3,4,5)) && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
-     && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class && ch.reg.get(5)==ConsoleFeedbackPacket.class, "D1+D2a+D2b register exactly 0/2/3/4/5 at TK ids: "+ch.reg);
+  ok(ConsoleNetwork.PROTOCOL.equals("2") && ch.version.equals("2") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 2 (D2b+D5)");
+  ok(ch.reg.keySet().equals(Set.of(0,2,3,4,5,6)) && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
+     && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class && ch.reg.get(5)==ConsoleFeedbackPacket.class
+     && ch.reg.get(6)==ConsoleSeatPacket.class, "D1+D2a+D2b+D5 register exactly 0/2/3/4/5/6 at TK ids: "+ch.reg);
   ok(ch.dir.get(0)==net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER && ch.dir.get(2)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
      && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(4)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
-     && ch.dir.get(5)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT, "0 C2S, 2/3/4/5 S2C");,
-        # D5: packet 6 is registered by ConsoleNetwork
-        'ConsoleSeatRules', 'ConsoleSeatPacket']
+     && ch.dir.get(5)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
+     && ch.dir.get(6)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT, "0 C2S, 2/3/4/5/6 S2C");
   ok(ConsoleNetwork.ID_ACT==0&&ConsoleNetwork.ID_TEMPLATE==1&&ConsoleNetwork.ID_VALUE==4&&ConsoleNetwork.ID_FEEDBACK==5&&ConsoleNetwork.ID_SEAT==6, "reserved ids match TK table");
   var buf=new net.minecraft.network.FriendlyByteBuf();
   ConsolePanelParts lampOnly=new ConsolePanelParts(); lampOnly.place(ConsolePartTypes.LAMP,1,1,1,1,null);
