@@ -777,7 +777,8 @@ function buildRow(kind, n, right, skirt, shaftFirst) {
   return { g, cells, right, skirt, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
 }
 function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_END ? ro : [0, 0]; }
-function poseRow(row, kind, comps, dist, fo, ro, dmg) {
+// override：TR-5 演示回放直接给的画面履带板 [[y, z, rotX], …]（离线仿真同一份 Java 摆的：上段松紧 / 断带挂着的部分），不再按环带算
+function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
   row.cells.forEach((c, i) => {
     applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt));
     // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackRenderer.tilt / shade）
@@ -786,9 +787,10 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg) {
     paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
   });
   const us = comps.map(c => susp(kind, c)), n = us.length;
-  let lk = loopLinks(kind, us, fo, ro, dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
-  const shade = lk.map(q => hpShade(dmg ? dmg.belt[cellOf(q[1], n)] : 100)), hide = lk.map(() => false);
-  if (dmg && dmg.off) lk = [];
+  let lk = override || loopLinks(kind, us, fo, ro, dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
+  const shade = lk.map(q => hpShade(dmg && !override ? dmg.belt[cellOf(q[1], n)] : 100)), hide = lk.map(() => false);
+  if (override) { /* 仿真已经摆好 */ }
+  else if (dmg && dmg.off) lk = [];
   else if (dmg) {
     // TR-4 断带 / 诱导轮坏：上段塌到负重轮上；断带再在断口拿掉两块板、两头翘起 / 垂下（断口跟着履带走）
     const breakCell = dmg.belt.findIndex(h => !(h > 0)), idlerDead = n > 1 && !(dmg.end[0] > 0);
@@ -1059,6 +1061,9 @@ const world = new THREE.Group();
 const car = new THREE.Group(); world.add(car);
 let rows = [], terrainGroup = null;
 const SCEN = [
+  ["TR-5 履带链条", "slack", "上段松紧：猛拉松、刹车 / 倒车绷直", "静置 → 两侧 256 RPM 猛拉（后驱：主动轮拉下段，上段是松边，垂到负重轮顶附近）→ 红石满刹（主动轮往回拽上段：绷直）→ 倒车 3 m/s（绷直）。松紧按车身加速度 + 坡度二阶跟随，会过冲晃一下；> 4 m/s 上段沿履带抖。"],
+  ["TR-5 履带链条", "unwind", "断带：边开边铺、铺完甩掉", "停着打断右侧履带：断的那一刻还挂在轮上，断口两头垂着、跟着车晃；车一动，断口前段经诱导轮铺到车前、后段经主动轮铺到车后（每铺一块离上一块一个节距），开够挂着部分一半长才整条落地；落地后倒车压回链条：被顶起、不穿。"],
+  ["TR-5 履带链条", "unwindTurn", "断带时转弯：链条顺着路弯着铺", "右侧断带、只有左侧驱动 → 车往右拐，铺下的链条按每块落地时的世界位置定住，顺着走过的路弯着铺。"],
   ["TR-4 自动档 / 宽度采样 / 损伤", "gears", "自动档：平地起步逐级升档", "两侧 256 RPM、默认功率重量比 20 hp/t：1 档起步，转速到顶且还在加速、高一档的力够用才升一档，1 → 6 逐级升（不跳档、不来回跳），换档 0.25 s 力掉一半（车身一晃）；最终到直驱地速。左下角 HUD 显示档位 / 转速 / 车速。"],
   ["TR-4 自动档 / 宽度采样 / 损伤", "hillgear", "自动档：冲 30° 坡自动降档", "6 m/s 冲上 30° 坡：掉速后自动降到 1–2 档、低档扭矩大爬上去，坡上不升档（不搜档）。"],
   ["TR-4 自动档 / 宽度采样 / 损伤", "edge", "宽度采样：半条履带压在方块边上", "TR-4：左侧履带外半边压在 1 格高方块上。三条剖面（中线 + 两侧）取顶得最高的：车身朝悬空的一侧倾，履带不穿进方块（≤ 5 cm），静置不晃。"],
@@ -1095,7 +1100,8 @@ function buildCar(rep) {
   car.clear(); rows = [];
   const kind = KIND_OF[rep.kind], com = rep.com, W = rep.width, N = rep.cells;
   R.offs = P(kind).presets[rep.shape || 0];
-  const skirt = R.offs[0] <= P(kind).fender_dy;
+  // TR-5 上段松紧演示拆掉侧裙（不然上段被侧裙挡住看不见；仿真按装着侧裙限高，画面只会更保守）
+  const skirt = !R.noSkirt && R.offs[0] <= P(kind).fender_dy;
   const hull = new THREE.MeshLambertMaterial({ color: 0xb9a57a }), dark = new THREE.MeshLambertMaterial({ color: 0x4a4436 });
   const box = (x0, y0, z0, x1, y1, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
     b.position.set((x0 + x1) / 2 - com[0], (y0 + y1) / 2 - com[1], (z0 + z1) / 2 - com[2]); car.add(b); };
@@ -1185,17 +1191,22 @@ dustPts.frustumCulled = false; world.add(dustPts);
 function resetFx() { marks.length = 0; trail = [null, null]; dust.length = 0; }
 function loadScenario(key) {
   R.rep = DATA.replays[key]; R.frames = R.rep.frames; R.t0 = R.frames[0][0]; R.t1 = R.frames[R.frames.length - 1][0]; R.t = R.t0;
+  R.noSkirt = key.startsWith("slack_");
   R.kind = buildCar(R.rep); buildTerrain(R.rep); resetFx(); R.lastI = -1; R.lastPos = null;
   const s = SCEN.find(x => key.startsWith(x[1] + "_"));
   document.getElementById("scenarioNote").textContent = (s ? s[3] : "") + (R.rep.note ? "（" + R.rep.note + "）" : "");
   if (key.startsWith("edge")) document.getElementById("cam").value = "front";   // 看侧倾 / 穿模
   // TR-4 甩掉的履带：车开走前它在右侧那排后面平铺在地上（ThrownTrackEntity）
   if (R.chain) { world.remove(R.chain); R.chain = null; }
+  // TR-5：带画面履带板的回放（铺下 / 甩掉的板按世界坐标画在 world 里，环带上的按帧给的位置摆）
+  R.plates = R.rep.plates || null;
+  if (R.laid) { world.remove(R.laid); R.laid = null; }
+  if (R.plates) { R.laid = new THREE.Group(); R.laid.userData.pool = []; world.add(R.laid); }
   const N = R.rep.cells, f0 = R.frames[0], p = P(R.kind);
   car.position.set(f0[1], f0[2], f0[3]); qq.set(f0[4], f0[5], f0[6], f0[7]); car.quaternion.copy(qq);
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
   rows.forEach(row => {
-    if (!row.dmg.off) return;
+    if (!row.dmg.off || R.plates) return;
     const count = linkCount(R.kind, N, R.offs, R.offs);
     R.chain = thrownChain(row, count, k => {
       const v = new THREE.Vector3(row.g.position.x + (row.right ? 1 : -1) * p.x_c / 16 + 0.06 * Math.sin(k * 0.35),
@@ -1328,6 +1339,36 @@ function driveHud(r, speed) {
   el.innerHTML = `<b>${gear.padEnd(3, " ")}</b><span class="bar"><i class="${e > 0.95 ? "hot" : ""}" style="width:${(e * 100).toFixed(0)}%"></i></span>${Math.round(RATED_RPM * e / 10) * 10} rpm<br>`
     + `${Math.round(speed * 3.6)} km/h · 负荷 ${Math.round(100 * Math.max(0, Math.min(1, r[13 + 2 * N])))}%<br>${side("L", rows[0])} · ${side("R", rows[1])}`;
 }
+// TR-5 帧 i 与 i + 1 之间按时间插值第 s 侧环带上的板（块数变了就用帧 i 的）；右侧坐标 [y, z, rotX]
+function platesOf(i, t, s) {
+  const f = R.frames, j = Math.min(f.length - 1, i + 1), a = R.plates[i][s], b = R.plates[j][s];
+  const w = f[j][0] > f[i][0] ? Math.max(0, Math.min(1, (t - f[i][0]) / (f[j][0] - f[i][0]))) : 0, out = [];
+  for (let k = 0; k + 2 < a.length; k += 3) {
+    if (b.length !== a.length) { out.push([a[k], a[k + 1], a[k + 2]]); continue; }
+    let d = (b[k + 2] - a[k + 2]) % TWO_PI; if (d > PI) d -= TWO_PI; if (d < -PI) d += TWO_PI;
+    out.push([a[k] + (b[k] - a[k]) * w, a[k + 1] + (b[k + 1] - a[k + 1]) * w, a[k + 2] + d * w]);
+  }
+  return out;
+}
+// TR-5 铺下 / 甩掉的板（世界坐标板心、走向 headX headZ、俯仰）：同 ThrownTrackRenderer 逐块画
+function poseLaid(i) {
+  const pool = R.laid.userData.pool, fr = R.plates[i];
+  let used = 0;
+  for (let s = 0; s < 2; s++) {
+    const d = fr[2 + s];
+    for (let k = 0; k + 5 < d.length; k += 6) {
+      if (used >= pool.length) {
+        const holder = new THREE.Group(), L = rows[s].template.clone();
+        L.visible = true; L.position.set(0, 0, 0); L.rotation.set(0, 0, 0); paint(L, shadeMat(0.85));
+        holder.add(L); holder.scale.setScalar(1 / 16); holder.rotation.order = "YXZ"; R.laid.add(holder); pool.push(holder);
+      }
+      const h = pool[used++];
+      h.visible = true; h.position.set(d[k], d[k + 1], d[k + 2]);
+      h.rotation.y = Math.atan2(d[k + 3], d[k + 4]); h.rotation.x = -d[k + 5];
+    }
+  }
+  for (let k = used; k < pool.length; k++) pool[k].visible = false;
+}
 function updateReplay(dt) {
   if (!R.frames) return;
   if (R.playing) { R.t += dt * R.rate; if (R.t > R.t1) { R.t = R.t0; resetFx(); R.lastI = -1; } }
@@ -1341,7 +1382,9 @@ function updateReplay(dt) {
   }
   car.position.set(r[1], r[2], r[3]);
   qq.set(r[4], r[5], r[6], r[7]); car.quaternion.copy(qq);
-  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg));
+  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg,
+    R.plates ? platesOf(i, R.t, s) : undefined));
+  if (R.plates) poseLaid(i);
   drawFx();
   const vx = (rf[1] - prev[1]) / fdt, vz = (rf[3] - prev[3]) / fdt;   // 车速按相邻两帧（插值姿态只管画面）
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
