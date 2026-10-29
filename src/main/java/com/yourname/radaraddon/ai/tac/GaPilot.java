@@ -28,7 +28,7 @@ import java.util.List;
  * the first at the pass target if it is a VS hull (else the nearest in range), the second at the next one in range ahead of us, or the
  * same hull when there is only one; in a dive, terrain / buildings in front are checked every 5 ticks (GaSense.blocked) for an early
  * side-break; the gun fires continuously (AiNoseGun.continuous);
- * GaAgmStock.ROUNDS virtual rounds, one back every GaAgmStock.every() s out of a pass (JH-2: egress / orbit / patrol / approach). Rockets every ROCKET_EVERY ticks while the planner says so,
+ * GaAgmStock.ROUNDS virtual rounds, one back every GaAgmStock.every() s out of a pass (JH-2: egress / orbit). Rockets every ROCKET_EVERY ticks while the planner says so,
  * unlimited (jh17-s25: HEAVY_ROUNDS S-25O a pass instead, GaWeapons.heavy; jh17-jdam / noxes-jdam: one JDAM a toss; jh17-bomb /
  * noxes-bomb: BOMB_ROUNDS high-drag bombs a low pass, wings alternating, with the boost's sonic boom and vapour; jh17-nuke: one nuke,
  * tossed over the shoulder at a VS hull or a fixed point, then out and removed); gun unlimited; flares. Cruise is fixed at CRUISE m/s (user 10-25 "强行给他数值为55m/s"), not the hull's own idealSpeed.
@@ -184,9 +184,6 @@ public final class GaPilot {
 		}
 		p.hasAgm = agmT != null && !jdam && !bomb && !nuke;
 		if (agmT != null) p.apos = TacSense.v(agmT.pos);
-		// JH-2: one round back every GaAgmStock.every() s while out of a pass (before: all 8 only after 30 s with no target at all)
-		if (!jdam && !bomb && !nuke && agm.tick(memory.phase, 1 / 20.0))
-			note(l, "补回 1 发 AGM（每 " + Math.round(GaAgmStock.every()) + " 秒），现 " + agm.rounds + "/" + AGM_ROUNDS);
 		p.agm = jdam || bomb || nuke ? 0 : agm.rounds;
 		if (memory.phase == GaMode.DIVE && lastPhase != GaMode.DIVE) { // a new pass: four S-25O, six bombs
 			heavyLeft = HEAVY_ROUNDS;
@@ -210,6 +207,9 @@ public final class GaPilot {
 		p.nearGap = tp.nearGap;
 		GaMode was = memory.mode, wasPhase = memory.phase;
 		GaCommand c = GaFlight.plan(p, memory, flight);
+		// JH-2: one round back every GaAgmStock.every() s in the effective egress/orbit command (before: all 8 only after 30 s with no target at all)
+		if (!jdam && !bomb && !nuke && agm.tick(memory.phase, c.mode, 1 / 20.0))
+			note(l, "补回 1 发 AGM（每 " + Math.round(GaAgmStock.every()) + " 秒），现 " + agm.rounds + "/" + AGM_ROUNDS);
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		passLog(l, p, wasPhase, c);
 		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM, c.dir.x, c.dir.y, c.dir.z, c.speed);

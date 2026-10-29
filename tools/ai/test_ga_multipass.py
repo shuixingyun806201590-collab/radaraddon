@@ -299,12 +299,12 @@ public class GaAgmHarness {
   o.append(",\"split\":").append(s.rounds);
   for (int i = 0; i < 20 * 20; i++) s.tick(GaMode.ORBIT, 0.05);
   o.append(",\"split2\":").append(s.rounds);
-  int came = 0; for (int i = 0; i < 20 * 1000; i++) if (s.tick(GaMode.PATROL, 0.05)) came++;
+  int came = 0; for (int i = 0; i < 20 * 1000; i++) if (s.tick(GaMode.ORBIT, 0.05)) came++;
   o.append(",\"full\":").append(s.rounds).append(",\"came\":").append(came).append(",\"clockFull\":").append(s.clock);
   boolean set10 = GaAgmStock.setEvery(10), set0 = GaAgmStock.setEvery(0), setNaN = GaAgmStock.setEvery(Double.NaN), setBig = GaAgmStock.setEvery(4000);
   o.append(",\"set10\":").append(set10).append(",\"set0\":").append(set0).append(",\"setNaN\":").append(setNaN).append(",\"setBig\":").append(setBig).append(",\"every10\":").append(GaAgmStock.every());
   GaAgmStock q = new GaAgmStock(); q.take(); q.take();
-  int k10 = 0; for (int i = 0; i < 20 * 10; i++) q.tick(GaMode.APPROACH, 0.05);
+  int k10 = 0; for (int i = 0; i < 20 * 10; i++) q.tick(GaMode.EGRESS, 0.05);
   o.append(",\"ten\":").append(q.rounds);
   GaAgmStock.reset();
   o.append(",\"reset\":").append(GaAgmStock.every()).append("}");
@@ -330,7 +330,7 @@ def agm_rules(stock_src, tmp):
 
 
 def agm_ok(j):
-    """The refill rule: 8 rounds, none back in a pass, one every 20 s out of it (egress / orbit / patrol / approach), the part kept
+    """The refill rule: 8 rounds, none back in a pass, one every 20 s out of it (egress / orbit), the part kept
     through a pass, never more than 8 (the clock stops when full), the interval settable within [1, 3600] s and back to 20 on reset."""
     if j is None:
         return ['未运行']
@@ -345,7 +345,7 @@ def agm_wiring():
     drv = (SRC / 'ai/tac/GaDriver.java').read_text(encoding='utf-8')
     stock = (SRC / 'ai/tac/GaAgmStock.java').read_text(encoding='utf-8')
     check('AGM_ROUNDS = 8,' in pilot and 'ROUNDS = 8;' in stock, 'GaPilot.AGM_ROUNDS = GaAgmStock.ROUNDS = 8（AGM 仍是 8 发，不是无限）')
-    check('REFILL_IDLE' not in pilot and 'agm.tick(memory.phase, 1 / 20.0)' in pilot and 'agm.take();' in pilot and 'p.agm = jdam || bomb || nuke ? 0 : agm.rounds;' in pilot,
+    check('REFILL_IDLE' not in pilot and 'agm.tick(memory.phase, c.mode, 1 / 20.0)' in pilot and 'agm.take();' in pilot and 'p.agm = jdam || bomb || nuke ? 0 : agm.rounds;' in pilot,
           'GaPilot：AGM 改由 GaAgmStock 每 tick 按本机阶段补（去掉"30 秒无目标补满"），发射扣 1')
     check('Commands.literal("agm_refill")' in cmd and 'GaAgmStock.setEvery(seconds)' in cmd and 'GaAgmStock.reset();' in drv,
           '`/radar_ai strike agm_refill [秒]` 查看 / 设置补弹间隔，停服恢复默认')
@@ -427,7 +427,7 @@ def mutations(viewer, java, stock, tmp, out):
         return r is None or any(bad for _, bad in r.values())
 
     muts = [
-        ('机动台 ORBIT_SINK 0.15 → 0（盘旋只升不降，脱离多爬就一直高）', lambda: gate_fails(viewer.replace('ORBIT_SINK: 0.15', 'ORBIT_SINK: 0', 1))),
+        ('机动台 ORBIT_SINK 0.35 → 0（盘旋只升不降，脱离多爬就一直高）', lambda: gate_fails(viewer.replace('ORBIT_SINK: 0.35', 'ORBIT_SINK: 0', 1))),
         ('机动台 ORBIT_K 0.004 → 0（盘旋不调高度）', lambda: gate_fails(viewer.replace('ORBIT_K: 0.004', 'ORBIT_K: 0', 1))),
         ('机动台 orbitHold 换回旧的 hold(agl, ORBIT_AGL)（盘旋高度不对目标）',
          lambda: gate_fails(viewer.replace(': orbitHold(p, rh);', ': hold(p.agl, C.ORBIT_AGL);', 1))),

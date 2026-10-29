@@ -5,6 +5,7 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
+- JH-2 / GPT复核：[超时绕门/移动余量/补弹时序](docs/ai/reviews/2026-10-29-jh2-gpt.md)，作者分支上返修；用户授权合线，不部署，实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
 - ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
