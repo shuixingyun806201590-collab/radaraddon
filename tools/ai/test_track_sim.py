@@ -162,14 +162,88 @@ public class TrackSimProbe {
     dmg == null ? 0 : dmg[i]);
  }
 
+ /** TR-5 断带链条：每侧一个 TrackUnwind（null = 没断）；地上的链条层（甩掉的 / 场景摆的，接地采样取方块与链条较高者）。 */
+ TrackUnwind[] unw = new TrackUnwind[2];
+ TrackChainLayer[] thrown = new TrackChainLayer[2];
+ List<TrackChainLayer> chains = new ArrayList<>();
+ /** 拖车（验收"开 1 m"：两侧都不驱动时由外力沿车头拖着走，目标地速 m/s；NaN = 不拖）与锁偏航（阻尼 1/s）。 */
+ double towSpeed = Double.NaN, yawHold = 0;
+ WheelHeightProbe baseProbe() { return (x, z, top, bottom) -> { double g = terrain.h(x, z); return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN; }; }
+ /** 方块 + 地上链条（skip 那一侧正在铺的不算：铺板时它自己的层由 TrackUnwind 自己垫）。 */
+ WheelHeightProbe chainProbe(int skip) { return chainProbe(skip, TrackChainProbe.MARGIN); }
+ /** ramp = 链条四边斜边宽（同 TrackBlockEntity：按这一格横向速度加宽，TrackChainProbe.ramp）。 */
+ WheelHeightProbe chainProbe(int skip, double ramp) {
+  List<TrackChainLayer> ls = new ArrayList<>(chains);
+  for (int s = 0; s < 2; s++) if (s != skip && unw[s] != null && unw[s].state() == TrackUnwind.LAYING) ls.add(unw[s].layer());
+  return TrackChainProbe.wrap(baseProbe(), ls, ramp);
+ }
+ /** 本侧环带（同 measureDraw：画面减震、端轮随减震、负重轮没了不进环带）；us / lost 回填。 */
+ TrackLoop rowLoop(int s, double[] us, boolean[] lost) {
+  int[] pr = TrackPose.presets(kind)[shape];
+  boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
+  for (int i = 0; i < N; i++) {
+   us[i] = TrackPose.lift(kind, last == null ? kind.sag * TRAVEL : last.compression()[s * N + i], hydro == null ? 0.0 : hydro[s * N + i]);
+   lost[i] = dmg != null && (dmg[s * N + i] & WheelCommand.TRACK_LOST) != 0;
+  }
+  return TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost);
+ }
+ void rowGeom(TrackUnwind u, double[] us, boolean[] lost) {
+  int[] pr = TrackPose.presets(kind)[shape];
+  boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
+  u.row(us, lost, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt));
+ }
+ /** 排架（同 TrackBlockEntity：环带 (y, z) 的世界点 = O + U·y/16 + B·z/16，O = 排尾格挂点正下方方块底面高）。 */
+ double[] rowFrame(int s, WheelBodyState b) {
+  WheelVec rear = anchors[s * N + N - 1];
+  WheelVec o = b.toWorld(new WheelVec(rear.x, BY, rear.z)), u = b.rot().apply(new WheelVec(0, 1, 0)), bb = b.rot().apply(new WheelVec(0, 0, 1));
+  return new double[]{o.x, o.y, o.z, u.x, u.y, u.z, bb.x, bb.y, bb.z};
+ }
+ /** 断第 s 侧：sigma = 断口位置（TrackUnwind.begin 口径）；NaN = 挂着部分正中（前后两段一样长）。 */
+ TrackUnwind breakRow(int s, double sigma) {
+  double[] us = new double[N]; boolean[] lost = new boolean[N];
+  TrackLoop lp = rowLoop(s, us, lost);
+  int[] pr = TrackPose.presets(kind)[shape];
+  TrackUnwind u = new TrackUnwind(kind, N, TrackLoop.linkCount(kind, N, pr[0], pr[1], pr[0], pr[1]));
+  rowGeom(u, us, lost);
+  double sg = Double.isNaN(sigma) ? u.hangMiddle(lp) : sigma;
+  u.begin(lp, sg, TrackPose.P0 + 16.0 * spin[s * N + N - 1] * R, rowFrame(s, state()), chainProbe(s));
+  unw[s] = u;
+  syncDmg(s);
+  return u;
+ }
+ /** 断带期间这一排：不驱动不刹；开始铺以后光负重轮 + 链条高度（同 TrackBlockEntity.trackFlags）。 */
+ void syncDmg(int s) {
+  TrackUnwind u = unw[s];
+  if (u == null) return;
+  if (dmg == null) dmg = new int[2 * N];
+  int f = WheelCommand.TRACK_NO_DRIVE | (u.state() >= TrackUnwind.LAYING ? WheelCommand.TRACK_BARE : 0);
+  for (int i = 0; i < N; i++) dmg[s * N + i] = (dmg[s * N + i] & WheelCommand.TRACK_LOST) | f;
+ }
+ /** 20 Hz（同游戏 tick）推进两侧断带；铺完 → 整条交给地上链条（甩掉）。 */
+ void stepUnwinds() {
+  for (int s = 0; s < 2; s++) {
+   TrackUnwind u = unw[s];
+   if (u == null || thrown[s] != null) continue;
+   double[] us = new double[N]; boolean[] lost = new boolean[N];
+   TrackLoop lp = rowLoop(s, us, lost);
+   rowGeom(u, us, lost);
+   u.step(lp, rowFrame(s, state()), 3 * DT, chainProbe(s), true);
+   syncDmg(s);
+   if (u.state() == TrackUnwind.DONE) { thrown[s] = u.chain(); chains.add(thrown[s]); }
+  }
+ }
+
  void refresh() {
+  stepUnwinds();
   WheelBodyState b = state();
   WheelVec fwd = b.rot().apply(new WheelVec(0, 0, -1));
-  WheelHeightProbe probe = (x, z, top, bottom) -> { double g = terrain.h(x, z); return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN; };
   int[] pr = TrackPose.presets(kind)[shape];
   for (int i = 0; i < 2 * N; i++) {
    WheelVec a = b.toWorld(anchors[i]);
    double along = b.pointVelocity(a).dot(fwd);
+   // TR-5 链条是实物：方块与地上链条（含正在铺的）取较高者；链条边的斜边按这一格横向速度加宽
+   WheelVec vl = b.pointVelocity(a).addScaled(fwd, -along);
+   WheelHeightProbe probe = chainProbe(-1, TrackChainProbe.ramp(Math.sqrt(vl.x * vl.x + vl.z * vl.z)));
    // TR-3：同 TrackBlockEntity.withShoe / groundReach：整格平段 + 端格的诱导轮 / 主动轮（按预设外形）
    boolean bare = dmg != null && (dmg[i] & WheelCommand.TRACK_BARE) != 0;
    double[] sh = noShoe ? null : bare ? TrackDamage.bareShoe(kind, cellType(i), pr[0], pr[1]) : TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
@@ -232,6 +306,9 @@ public class TrackSimProbe {
     t = t.add(p.sub(pos).cross(hf));
    }
   }
+  // TR-5 拖车：沿车头的外力按目标地速追（≤ 2 m/s²），锁偏航阻尼（验收"开 1 m"按直线量）
+  if (!Double.isNaN(towSpeed)) contactF = contactF.add(fwdW().mul(mass * Math.max(-2.0, Math.min(2.0, 2.0 * (towSpeed - speed())))));
+  if (yawHold > 0) t = t.add(new WheelVec(0, -yawHold * iy * omega.y, 0));
   WheelVec total = contactF.add(new WheelVec(0, -mass * WheelTuning.G, 0));
   WheelFrame m = rot();
   WheelVec wb = m.unapply(omega);
@@ -304,8 +381,11 @@ public class TrackSimProbe {
   for (int s = 0; s < 2; s++) {
    double[] us = new double[N];
    for (int i = 0; i < N; i++) us[i] = TrackPose.lift(kind, last.compression()[s * N + i], hydro == null ? 0.0 : hydro[s * N + i]);
+   // TR-5 断带链条：挂着的跟环带、铺下的按世界坐标，同样查穿深；光负重轮压在链条上不穿
+   if (unw[s] != null && thrown[s] == null) { drawUnwind(s, b); continue; }
    boolean bareRow = dmg != null && (dmg[s * N] & WheelCommand.TRACK_BARE) != 0;
-   if (bareRow) continue;
+   if (bareRow) { wheelsOnChain(s, b, true); continue; }
+   if (!chains.isEmpty()) wheelsOnChain(s, b, false);
    boolean[] lost = new boolean[N];
    for (int i = 0; i < N; i++) lost[i] = dmg != null && (dmg[s * N + i] & WheelCommand.TRACK_LOST) != 0;
    TrackLoop lp = TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost);
@@ -331,6 +411,13 @@ public class TrackSimProbe {
      WheelVec ship = new WheelVec(rear.x + l * half / 16.0, BY + py / 16.0, rear.z + pz / 16.0);
      WheelVec w = b.toWorld(ship);
      double d = depthAt(w);
+     // TR-5 履带压上链条：板体外表面（不含抓地齿，齿同压地时一样咬进去）不低于链条上表面
+     if (!chains.isEmpty()) {
+      double bt = TrackPose.beltPx(kind) / 2.0;
+      WheelVec wb = b.toWorld(new WheelVec(rear.x + l * half / 16.0, BY + (ys[k] + ny * bt + ty * e * 1.8) / 16.0, rear.z + (zs[k] + nz * bt + tz * e * 1.8) / 16.0));
+      double ct = chainTop(wb.x, wb.z);
+      if (ct - wb.y > chainPen) chainPen = ct - wb.y;
+     }
      if (d > drawPen) {
       drawPen = d; drawAt = step * DT;
       StringBuilder db = new StringBuilder();
@@ -347,6 +434,127 @@ public class TrackSimProbe {
     }
    }
   }
+  // 地上的链条（甩掉的 / 场景摆的）本身也不穿进地形
+  for (TrackChainLayer c : chains) for (int i = 0; i < c.count(); i++) drawPlate(c.x(i), c.y(i), c.z(i), c.headX(i), c.headZ(i), c.pitch(i), 9, i);
+ }
+ /** TR-5 光负重轮 / 履带压上链条的穿深（m，链条上表面 − 负重轮底 / 板体外表面）、被顶起多高（m，轮心离方块地面 − 该接地半径，只在链条上时记）。 */
+ double chainPen = 0, chainRise = 0;
+ /** 所有链条层（地上的 + 正在铺的）在 (x, z) 的上表面（脚印不放宽）；没有 → NaN。 */
+ double chainTop(double x, double z) {
+  double g = Double.NaN;
+  for (TrackChainLayer c : chains) { double t = c.top(x, z, 0.0, -1); if (!(t <= g)) g = t; }
+  for (int s = 0; s < 2; s++) if (unw[s] != null && thrown[s] == null) { double t = unw[s].layer().top(x, z, 0.0, -1); if (!(t <= g)) g = t; }
+  return g;
+ }
+ /** 第 s 侧各格画出来的轮心（同 beltPen）：bare = 光负重轮（查负重轮底 3 点压没压进链条）；记链条上被顶起多高。 */
+ void wheelsOnChain(int s, WheelBodyState b, boolean bare) {
+  WheelVec up = b.rot().apply(new WheelVec(0, 1, 0)), f = b.rot().apply(new WheelVec(0, 0, -1));
+  int[] pr = TrackPose.presets(kind)[shape];
+  double rr = bare ? TrackPose.roadRadius(kind) : R;
+  for (int i = 0; i < N; i++) {
+   int c = s * N + i;
+   boolean wheel = cellType(i) == TrackPose.MID || TrackPose.endRoad(kind, cellType(i) == TrackPose.FRONT_END, pr[0], pr[1]);
+   if (!wheel || dmg != null && (dmg[c] & WheelCommand.TRACK_LOST) != 0) continue;
+   double comp = kind.sag * TRAVEL + TrackPose.susp(kind, last.compression()[c]) / 16.0;
+   WheelVec hub = b.toWorld(anchors[c]).addScaled(up, -(TRAVEL - comp + (hydro == null ? 0.0 : TrackPose.clampHydro(kind, hydro[c]))));
+   boolean on = false;
+   for (int q = -2; q <= 2; q++) {
+    double dx = rr * q / 3.0;
+    WheelVec p = hub.addScaled(f, dx).addScaled(up, -Math.sqrt(rr * rr - dx * dx));
+    double ct = chainTop(p.x, p.z);
+    if (!Double.isFinite(ct)) continue;
+    on = true;
+    if (bare && ct - p.y > chainPen) chainPen = ct - p.y;
+   }
+   if (on) chainRise = Math.max(chainRise, hub.y - terrain.h(hub.x, hub.z) - rr);
+  }
+ }
+ /** TR-5 一块链条板（世界坐标）外表面 9 点进地形多深（同 measureDraw：含抓地齿，宽度左中右 × 板前中后）。 */
+ void drawPlate(double cx, double cy, double cz, double hx, double hz, double pitch, int side, int k) {
+  double c = Math.cos(pitch), sn = Math.sin(pitch);
+  WheelVec t = new WheelVec(hx * c, sn, hz * c), nu = new WheelVec(-hx * sn, c, -hz * sn), lat = new WheelVec(-hz, 0, hx);
+  double half = TrackPose.beltWidth(kind) / 2.0 - 0.5 / 16.0, thick = (TrackPose.beltPx(kind) / 2.0 + 0.25) / 16.0;
+  for (int e = -1; e <= 1; e++) for (int l = -1; l <= 1; l++) {
+   WheelVec p = new WheelVec(cx, cy, cz).addScaled(nu, -thick).addScaled(t, e * 1.8 / 16.0).addScaled(lat, l * half);
+   double d = depthAt(p);
+   if (d > drawPen) {
+    drawPen = d; drawAt = step * DT; drawWhere = 1000 + 100 * side + Math.min(99, k);
+    drawDbg = String.format(java.util.Locale.ROOT, "chain s=%d k=%d c=(%.3f,%.3f,%.3f) p=(%.3f,%.3f,%.3f) h=%.3f", side, k, cx, cy, cz, p.x, p.y, p.z, terrain.h(p.x, p.z));
+   }
+  }
+ }
+ /** TR-5 第 s 侧断带：挂着的板按 TrackUnwind.layout（环带 + 断头）、铺下的按世界坐标，同样查穿深；光负重轮压链条。 */
+ void drawUnwind(int s, WheelBodyState b) {
+  TrackUnwind u = unw[s];
+  double[] us = new double[N]; boolean[] lost = new boolean[N];
+  TrackLoop lp = rowLoop(s, us, lost);
+  rowGeom(u, us, lost);
+  int n = u.plates;
+  double[] ys = new double[n], zs = new double[n], rots = new double[n];
+  int[] sl = new int[n];
+  u.refloor(lp, rowFrame(s, b), chainProbe(s));
+  u.layout(lp, 1.0, ys, zs, rots, sl);
+  WheelVec rear = anchors[s * N + N - 1];
+  double half = TrackPose.beltWidth(kind) * 16.0 / 2.0 - 0.5, thick = TrackPose.beltPx(kind) / 2.0 + 0.25;
+  TrackChainLayer L = u.layer();
+  for (int k = 0; k < n; k++) {
+   if (sl[k] >= 0) { int i = sl[k]; drawPlate(L.x(i), L.y(i), L.z(i), L.headX(i), L.headZ(i), L.pitch(i), s, k); continue; }
+   double th = rots[k], ny = -Math.cos(th), nz = -Math.sin(th), ty = -Math.sin(th), tz = Math.cos(th);
+   for (int e = -1; e <= 1; e++) for (int l = -1; l <= 1; l++) {
+    double py = ys[k] + ny * thick + ty * e * 1.8, pz = zs[k] + nz * thick + tz * e * 1.8;
+    WheelVec w = b.toWorld(new WheelVec(rear.x + l * half / 16.0, BY + py / 16.0, rear.z + pz / 16.0));
+    double d = depthAt(w);
+    if (d > drawPen) {
+     drawPen = d; drawAt = step * DT; drawWhere = 500 + 100 * s + Math.min(99, k);
+     drawDbg = String.format(java.util.Locale.ROOT, "unwind s=%d k=%d st=%d link=(%.2f,%.2f,%.3f) pt=(%.3f,%.3f,%.3f) h=%.3f", s, k, u.state(), ys[k], zs[k], th, w.x, w.y, w.z, terrain.h(w.x, w.z));
+    }
+   }
+  }
+  if (u.state() >= TrackUnwind.LAYING) wheelsOnChain(s, b, true);
+ }
+ /** TR-5 铺下的链条质量：{相邻块最大间距 m, 最大陷地 m, 最大悬空 m}（按定住先后：每块落在方块与先定住的非邻块上，同 TrackUnwind）。 */
+ String gapDbg = "";
+ /** 相邻块板心三维距离最大值 m（折回叠铺处多一个板厚的高差；水平距离才是链在地上的间距）。 */
+ double gap3 = 0;
+ double[] chainQuality(TrackUnwind u) {
+  TrackChainLayer L = u.layer(), sofar = new TrackChainLayer(kind);
+  double gap = 0, sink = 0, flt = 0;
+  for (int j = 0; j + 1 < u.plates; j++) {
+   int i = u.slotOf(j), k = u.slotOf(j + 1);
+   if (i < 0 || k < 0) continue;
+   double dx = L.x(i) - L.x(k), dy = L.y(i) - L.y(k), dz = L.z(i) - L.z(k);
+   gap3 = Math.max(gap3, Math.sqrt(dx * dx + dy * dy + dz * dz));
+   double gg = Math.sqrt(dx * dx + dz * dz);
+   if (gg > gap) { gap = gg; gapDbg = String.format(java.util.Locale.ROOT, "j=%d seq=%d/%d a=%d b=%d dy=%.3f dxz=%.3f p1=(%.3f,%.3f,%.3f) p2=(%.3f,%.3f,%.3f)", j, u.seqOf(j), u.seqOf(j + 1), u.frontPlates(), u.plates - u.rearPlates(), dy, Math.sqrt(dx*dx+dz*dz), L.x(i), L.y(i), L.z(i), L.x(k), L.y(k), L.z(k)); }
+  }
+  for (int sq = 0; sq < u.plates; sq++) {
+   int j = -1;
+   for (int q = 0; q < u.plates; q++) if (u.seqOf(q) == sq) j = q;
+   if (j < 0) continue;
+   int i = u.slotOf(j);
+   // 板（刚体）贴着支承：前中后三点里最深的不陷（≤ 1 cm）、最近的不悬（≤ 2 cm；一头搭在别的板上斜着放也算贴着）
+   double slope = Math.tan(L.pitch(i)), near = 9, hp = 0.4 * TrackPose.LINK_PITCH / 16.0;
+   for (int e = -1; e <= 1; e++) {
+    double px = L.x(i) + L.headX(i) * hp * e, pz = L.z(i) + L.headZ(i) * hp * e;
+    double sup = terrain.h(px, pz), ct = sofar.top(px, pz, -0.01, j);
+    if (ct > sup) sup = ct;
+    double bottom = L.y(i) + slope * hp * e - L.bottomOff * Math.sqrt(1 + slope * slope);
+    sink = Math.max(sink, sup - bottom); near = Math.min(near, bottom - sup);
+   }
+   flt = Math.max(flt, near);
+   sofar.add(L.x(i), L.y(i), L.z(i), L.headX(i), L.headZ(i), L.pitch(i), j);
+  }
+  return new double[]{gap, sink, flt};
+ }
+ /** 一条直链（场景摆的甩掉履带）：从 (x0, z0) 沿 (dx, dz) 每节距一块，n 块，平放在地形上（齿尖贴地）。 */
+ TrackChainLayer straightChain(double x0, double z0, double dx, double dz, int n) {
+  TrackChainLayer c = new TrackChainLayer(kind);
+  double l = Math.sqrt(dx * dx + dz * dz), sp = TrackPose.LINK_PITCH / 16.0;
+  for (int k = 0; k < n; k++) {
+   double x = x0 + dx / l * sp * k, z = z0 + dz / l * sp * k;
+   c.add(x, terrain.h(x, z) + c.bottomOff, z, dx, dz, 0.0, k);
+  }
+  return c;
  }
  /** 点 p 在地形里多深（m）：竖直往上、沿 ±x / ±z 横着出地形里最短的；不在地形里 = 0。 */
  double depthAt(WheelVec p) {
@@ -429,6 +637,8 @@ public class TrackSimProbe {
 
  public static void main(String[] args) {
   boolean dumping = args.length > 0 && args[0].equals("dump");
+  // --tr5：只跑 TR-5 断带链条场景（开发时快速看；完整验收跑全部）
+  boolean only5 = args.length > 0 && args[0].equals("tr5");
   WheelKind[] kinds = {WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY};
   int[] widths = {4, 5};
   int[] cellsN = {5, 6};
@@ -438,6 +648,7 @@ public class TrackSimProbe {
    int W = widths[ki], NC = cellsN[ki];
    double vmax = WheelTuning.driveSpeed(kind, 256);
    for (double m : masses[ki]) {
+    if (only5) continue;
     String t = kind.id + "_" + (Math.round(m / 100) / 10.0) + "t";
     boolean rep = dumping && m == masses[ki][0];
     // A 落地静置：接地点离地 0.3 m 释放
@@ -832,6 +1043,133 @@ public class TrackSimProbe {
     out("dmgpart_" + t, "idler", TrackDamage.part(kind, TrackPose.FRONT_END, pr[0], pr[1], pr[1], TrackPose.idlerY(kind) + pr[0]) == TrackDamage.END ? 1 : 0);
     out("dmgpart_" + t, "sprocket", TrackDamage.part(kind, TrackPose.REAR_END, pr[0], pr[1], -pr[1], TrackPose.sprocketY(kind) + pr[0]) == TrackDamage.END ? 1 : 0);
    }
+   // TR-5 C 断带链条（验收 4 / 5）：轻 / 重各取第一种车重
+   {
+    double m0 = masses[ki][0];
+    String t = kind.id + "_" + (Math.round(m0 / 100) / 10.0) + "t";
+    double pitchM = TrackPose.LINK_PITCH / 16.0, hc = TrackChainLayer.height(kind);
+    // 停着断在挂着部分正中 → 0 块落地、断头下垂；拖着直走 1 m → 落地 ≈ 2 × 1 m / 节距；开够挂着部分一半长才整条落地；
+    // 落地链条相邻块 ≤ 1.2 节距、不陷地 / 不悬空；铺链期间光负重轮压在自己铺下的链条上；甩掉后倒车压回链条（被顶起、不穿）
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+     p.run(2.0); p.measure = true;
+     TrackUnwind u = p.breakRow(1, Double.NaN);
+     String sc = "unwind_" + t;
+     p.run(0.2);
+     double[] a0 = new double[2], b0 = new double[2], tp = new double[2];
+     boolean hasA = u.tailTip(0, a0), hasB = u.tailTip(1, b0);
+     p.run(2.8);
+     double sag = Math.max(hasA && u.tailTip(0, tp) ? a0[1] - tp[1] : 0.0, hasB && u.tailTip(1, tp) ? b0[1] - tp[1] : 0.0);
+     out(sc, "stopLaid", u.laidCount()); out(sc, "stopState", u.state()); out(sc, "tailSag", sag);
+     p.towSpeed = 1.0; p.yawHold = 4.0;
+     int guard = 0;
+     while (u.travel() < 1.0 && guard++ < 60 * 10) p.tick();
+     double expect = 2.0 * 16.0 / u.plateStep();
+     out(sc, "laid1m", u.laidCount()); out(sc, "laid1mRel", u.laidCount() / expect);
+     guard = 0;
+     while (u.state() != TrackUnwind.DONE && guard++ < 60 * 40) p.tick();
+     out(sc, "done", u.state() == TrackUnwind.DONE ? 1 : 0);
+     out(sc, "doneRel", u.travel() / (u.hangLength() / 2.0));
+     out(sc, "hang", u.hangLength()); out(sc, "contact", u.contactPlates()); out(sc, "front", u.frontPlates()); out(sc, "rear", u.rearPlates());
+     double[] cq = p.chainQuality(u);
+     out(sc, "gap", cq[0] / pitchM); out(sc, "gap3d", p.gap3 / pitchM); out(sc, "sink", cq[1]); out(sc, "float", cq[2]);
+     out(sc, "chainPen", p.chainPen);
+     p.common(sc);
+     String sb = "chainBack_" + t;
+     p.chainPen = 0; p.chainRise = 0; p.drawPen = 0; p.wheelPen = 0;
+     p.towSpeed = -1.0;
+     WheelVec st = p.pos;
+     guard = 0;
+     while (p.pos.sub(st).length() < 2.5 && guard++ < 60 * 10) p.tick();
+     out(sb, "chainPen", p.chainPen); out(sb, "riseRel", p.chainRise / hc);
+     p.common(sb);
+    }
+    // 倒车同样两头各铺（不论前后）
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+     p.run(2.0); p.measure = true;
+     TrackUnwind u = p.breakRow(1, Double.NaN);
+     p.run(0.5);
+     p.towSpeed = -1.0; p.yawHold = 4.0;
+     int guard = 0;
+     while (u.travel() < 1.0 && guard++ < 60 * 10) p.tick();
+     String sc = "unwindRev_" + t;
+     out(sc, "laid1mRel", u.laidCount() / (2.0 * 16.0 / u.plateStep()));
+     p.common(sc);
+    }
+    // 断在着地区（下段排中线处）：照常绕行、0 块落地，断口转到着地区边上才开始铺（前段整条经诱导轮铺到车前）
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+     p.run(2.0); p.measure = true;
+     TrackUnwind u = p.breakRow(1, 0.0);
+     String sc = "unwindGround_" + t;
+     out(sc, "circulate", u.state() == TrackUnwind.CIRCULATE ? 1 : 0);
+     double edge = u.gapToRearEdge();
+     p.towSpeed = 1.0; p.yawHold = 4.0;
+     int guard = 0, circLaid = 0;
+     double startAt = -1;
+     while (u.state() != TrackUnwind.DONE && guard++ < 60 * 40) {
+      p.tick();
+      if (u.state() == TrackUnwind.CIRCULATE) circLaid = Math.max(circLaid, u.laidCount());
+      else if (startAt < 0) startAt = u.travel();
+     }
+     out(sc, "circLaid", circLaid); out(sc, "startRel", startAt / edge);
+     out(sc, "doneRel", u.travel() / (edge + u.hangLength()));
+     double[] cq = p.chainQuality(u);
+     out(sc, "gap", cq[0] / pitchM); out(sc, "gap3d", p.gap3 / pitchM); out(sc, "sink", cq[1]); out(sc, "float", cq[2]);
+     out(sc, "chainPen", p.chainPen);
+     p.common(sc);
+    }
+    // 边铺边转弯（只有左侧驱动，右侧断了往右拐）：铺下的链条顺着走过的路弯着铺
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+     p.run(2.0); p.measure = true;
+     TrackUnwind u = p.breakRow(1, Double.NaN);
+     p.rpmL = p.rpmFor(2.5); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     double yaw0 = p.yaw();
+     int guard = 0;
+     while (u.state() != TrackUnwind.DONE && guard++ < 60 * 30) p.tick();
+     String sc = "unwindTurn_" + t;
+     double lo = 9, hi = -9;
+     for (int j = 0; j < u.frontPlates(); j++) {
+      int i = u.slotOf(j);
+      if (i < 0) continue;
+      double h = Math.atan2(u.layer().headX(i), u.layer().headZ(i));
+      lo = Math.min(lo, h); hi = Math.max(hi, h);
+     }
+     out(sc, "done", u.state() == TrackUnwind.DONE ? 1 : 0);
+     out(sc, "turned", Math.abs(p.yaw() - yaw0)); out(sc, "bend", hi - lo);
+     double[] cq = p.chainQuality(u);
+     out(sc, "gap", cq[0] / pitchM); out(sc, "gap3d", p.gap3 / pitchM); out(sc, "sink", cq[1]); out(sc, "float", cq[2]);
+     out(sc, "chainPen", p.chainPen);
+     p.common(sc);
+    }
+    // 验收 5：履带 / 光负重轮压上横在路上的链条（被顶起、不穿）；原地转向压在链条上不穿
+    double xR = CarTireMount.anchor(W - 1, (int) BY, 0, new WheelVec(1, 0, 0), kind).x - W / 2.0;
+    for (int bare = 0; bare < 2; bare++) {
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+     p.chains.add(p.straightChain(xR - 1.2, -NC / 2.0 - 2.5, 1, 0, 10));
+     if (bare == 1) { p.dmg = new int[2 * NC]; for (int i = NC; i < 2 * NC; i++) p.dmg[i] = WheelCommand.TRACK_NO_DRIVE | WheelCommand.TRACK_BARE; }
+     p.run(1.5); p.measure = true;
+     if (bare == 0) { p.rpmL = p.rpmR = p.rpmFor(2); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT; }
+     else { p.towSpeed = 1.5; p.yawHold = 4.0; }
+     p.run(6.0);
+     String sc = (bare == 0 ? "chainCross_" : "chainCrossBare_") + t;
+     out(sc, "chainPen", p.chainPen); out(sc, "riseRel", p.chainRise / hc); out(sc, "past", -p.pos.z > NC / 2.0 + 3.5 ? 1 : 0);
+     p.common(sc);
+    }
+    for (int bare = 0; bare < 2; bare++) {
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.3);
+     p.chains.add(p.straightChain(xR, NC / 2.0 + 1.0, 0, -1, (NC + 2) * 4 + 1));
+     if (bare == 1) { p.dmg = new int[2 * NC]; for (int i = NC; i < 2 * NC; i++) p.dmg[i] = WheelCommand.TRACK_NO_DRIVE | WheelCommand.TRACK_BARE; }
+     p.run(2.0); p.measure = true;
+     p.rpmL = p.rpmFor(3); p.rpmR = p.rpmFor(-3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     double turned = p.turnFor(4.0);
+     String sc = (bare == 0 ? "chainPiv_" : "chainPivBare_") + t;
+     out(sc, "chainPen", p.chainPen); out(sc, "riseRel", p.chainRise / hc); out(sc, "turned", Math.abs(turned));
+     p.common(sc);
+    }
+   }
    // 直驱：256 RPM 目标地速 = 2π × 主动轮半径 / 60 × 256；0 RPM 不驱动
    out("direct_" + kind.id, "v256", WheelTuning.driveSpeed(kind, 256) / (2 * Math.PI * kind.driveRadius / 60 * 256));
    out("direct_" + kind.id, "zeroFree", Double.isNaN(WheelTuning.driveSpeed(kind, 0)) ? 1 : 0);
@@ -951,7 +1289,8 @@ public class TrackSimProbe {
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage"]
+        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage",
+        "TrackChainLayer", "TrackChainProbe", "TrackUnwind"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
@@ -984,6 +1323,39 @@ GATES = [
     ("sprocket_", "turned", ">=", 0.3, "TR-4 右侧主动轮坏：6 s 偏转 ≥ 0.3 rad"),
     ("sprocket_", "pivotDrift", ">=", 1.0, "TR-4 右侧主动轮坏：原地转向变成绕右侧打转（中心漂移 ≥ 1 m）"),
     ("lostwheel_", "rest", "<=", 0.05, "TR-4 一格负重轮没了：静置不晃"),
+    ("unwind_", "stopLaid", "<=", 0, "TR-5 停着断（断在挂着部分正中）：0 块落地，履带还挂在轮上"),
+    ("unwind_", "stopState", "range", (2, 2), "TR-5 断在挂着的部分：直接进入「边开边铺」（等车动）"),
+    ("unwind_", "tailSag", ">=", 0.5, "TR-5 断头受重力下垂：端头比断的那一刻低 ≥ 0.5 px（夹在负重轮 / 地面之上）"),
+    ("unwind_", "laid1mRel", "range", (0.75, 1.25), "TR-5 拖着直走 1 m：落地块数 ≈ 2 × 1 m / 节距（前后两段各铺）"),
+    ("unwind_", "done", ">=", 1, "TR-5 开够距离整条落地（甩掉）"),
+    ("unwind_", "doneRel", "range", (0.9, 1.2), "TR-5 开够挂着部分一半长度才整条落地（断在正中：前后两段各一半）"),
+    ("unwind_", "gap", "<=", 1.2, "TR-5 落地链条相邻块（水平）间距 ≤ 1.2 节距（折回叠铺处另有一个板厚高差，见 gap3d）"),
+    ("unwind_", "sink", "<=", 0.01, "TR-5 落地链条不陷地 ≤ 1 cm（每块前中后对方块 / 先铺的板）"),
+    ("unwind_", "float", "<=", 0.02, "TR-5 落地链条不悬空 ≤ 2 cm（每块贴着支承）"),
+    ("unwind_", "chainPen", "<=", 0.01, "TR-5 铺链期间这一排光负重轮压在自己铺下的链条上不穿（≤ 1 cm）"),
+    ("unwindRev_", "laid1mRel", "range", (0.75, 1.25), "TR-5 倒车 1 m 同样前后两段各铺（不论前后）"),
+    ("unwindGround_", "circulate", ">=", 1, "TR-5 断在着地区：照常绕行"),
+    ("unwindGround_", "circLaid", "<=", 0, "TR-5 断在着地区：绕行时 0 块落地"),
+    ("unwindGround_", "startRel", "range", (0.9, 1.1), "TR-5 断口转到着地区边上才开始铺（开出的路 = 断口到车尾铺板点）"),
+    ("unwindGround_", "doneRel", "range", (0.9, 1.15), "TR-5 断在着地区：再开挂着部分整长（前段整条经诱导轮铺到车前）才整条落地"),
+    ("unwindGround_", "gap", "<=", 1.2, "TR-5 落地链条相邻块间距 ≤ 1.2 节距"),
+    ("unwindGround_", "sink", "<=", 0.01, "TR-5 落地链条不陷地 ≤ 1 cm"),
+    ("unwindGround_", "float", "<=", 0.02, "TR-5 落地链条不悬空 ≤ 2 cm"),
+    ("unwindTurn_", "done", ">=", 1, "TR-5 边铺边转弯（只有左侧驱动）整条落地"),
+    ("unwindTurn_", "bend", ">=", 0.2, "TR-5 转弯就弯着铺：前段铺下的板走向转过 ≥ 0.2 rad"),
+    ("unwindTurn_", "gap", "<=", 1.2, "TR-5 转弯铺的链条相邻块（水平）间距 ≤ 1.2 节距"),
+    ("unwindTurn_", "sink", "<=", 0.01, "TR-5 转弯铺的链条不陷地 ≤ 1 cm"),
+    ("unwindTurn_", "float", "<=", 0.02, "TR-5 转弯铺的链条不悬空 ≤ 2 cm"),
+    ("unwindTurn_", "chainPen", "<=", 0.01, "TR-5 边铺边转弯：光负重轮压链条不穿（≤ 1 cm）"),
+    ("chainBack_", "chainPen", "<=", 0.01, "TR-5 甩掉后光负重轮倒车压回自己甩下的链条：不穿（≤ 1 cm）"),
+    ("chainBack_", "riseRel", ">=", 0.8, "TR-5 光负重轮压上链条被顶起 ≥ 0.8 个链条高"),
+    ("chainCross_", "chainPen", "<=", 0.01, "TR-5 履带压过横在路上的链条：板体外表面不穿进链条（≤ 1 cm）"),
+    ("chainCross_", "riseRel", ">=", 0.8, "TR-5 履带压上链条被顶起 ≥ 0.8 个链条高"),
+    ("chainCross_", "past", ">=", 1, "TR-5 履带开过链条"),
+    ("chainCrossBare_", "chainPen", "<=", 0.01, "TR-5 光负重轮压过横在路上的链条：不穿（≤ 1 cm）"),
+    ("chainCrossBare_", "riseRel", ">=", 0.8, "TR-5 光负重轮压上链条被顶起 ≥ 0.8 个链条高"),
+    ("chainPiv_", "chainPen", "<=", 0.01, "TR-5 履带压在链条上原地转向：不穿（≤ 1 cm）"),
+    ("chainPivBare_", "chainPen", "<=", 0.01, "TR-5 光负重轮压在链条上原地转向：不穿（≤ 1 cm）"),
     ("*", "drawPen", "<=", 0.03, "TR-5 画面履带（渲染器同式摆板，外表面 + 0.25 px 抓地齿，宽度左中右 × 板前中后）穿进地形 ≤ 3 cm（改前凸包环带 20–29 cm）"),
     ("*", "wheelPen", "<=", 0.001, "TR-5 画出来的负重轮底不低于履带内表面（环带下段离负重轮心 ≥ 接地圆半径）"),
     ("lostwheel_", "clear", ">=", 0.0, "TR-4 一格负重轮没了：车身不擦地"),
@@ -1178,6 +1550,7 @@ def main():
     parser.add_argument("--jdk")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--dump", help="把回放写到这个 JSON（art/track/preview/replays.json）")
+    parser.add_argument("--tr5", action="store_true", help="只跑 TR-5 断带链条场景（开发用；缺的门不算失败）")
     args = parser.parse_args()
     jdk = args.jdk or os.environ.get("JAVA_HOME")
     suffix = ".exe" if os.name == "nt" else ""
@@ -1194,7 +1567,7 @@ def main():
         harness = Path(folder) / "TrackSimProbe.java"
         harness.write_text(SOURCE, encoding="utf-8")
         subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, files), str(harness)], check=True)
-        cmd = [java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackSimProbe"] + (["dump"] if args.dump else [])
+        cmd = [java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackSimProbe"] + (["dump"] if args.dump else ["tr5"] if args.tr5 else [])
         out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
         compiled = Path(folder) / "com/yourname/radaraddon/vehicle/wheel"
         nested = [c.name for c in compiled.glob("*$*.class") if not c.name.startswith("TrackSimProbe")]
@@ -1213,6 +1586,8 @@ def main():
         print("FAILED: harness did not finish")
         sys.exit(1)
     rows, fails = check(metrics)
+    if args.tr5:
+        fails = [f for f in fails if not f.startswith("missing")]
     rows.append((not nested, "static", "wiring", "", "生产车轮类无嵌套类（顶层类约束） " + " ".join(nested)))
     if nested:
         fails.append("static: nested classes " + " ".join(nested))
