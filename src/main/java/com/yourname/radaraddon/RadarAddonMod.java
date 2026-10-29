@@ -2001,6 +2001,10 @@ public class RadarAddonMod {
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
             com.yourname.radaraddon.client.rcws.RcwsClientConfig.SPEC,
             com.yourname.radaraddon.client.rcws.RcwsClientConfig.FILE);
+         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+            net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+            com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.SPEC,
+            com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.FILE);
       }
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(

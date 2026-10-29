@@ -153,6 +153,7 @@
         "client.MixinLocalPlayerContraptionLadder",
         "client.MixinGameRendererThermal",
         "embeddium.MixinEmbeddiumShipFaceCulling",
+        "embeddium.MixinEmbeddiumShipRebuildOrder",
         "embeddium.MixinEmbeddiumWingmanEoTerrain",
         "client.MixinCameraWingmanEo",
         "client.MixinCameraLandingPodBody",
