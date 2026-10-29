@@ -8,6 +8,8 @@
 - 轻 / 重 × 两种车重：静置、起步到 RPM 目标速 + 满刹（TR-2：抱死滑行）、倒车、直线跑偏、两侧转速差转弯、原地转向、过坎、1 格台阶、楼梯坡、
   驻坡、跌落、停车抖动；TR-2 演示（车体按方块碰地）：1.5 格墙 / 1.5 格深宽沟 × 默认与马克菱形（端轮抬高的越障高度）、跨 1.5 格宽深沟；
   外加 Create 方向一致性（4 朝向 × 左右：画面主动轮角速度 = 传动杆角速度；整圈环带下段相对车身向后）与应力。
+- TR-5 B 上段松紧（客户端 TrackChain，同步 / 插值按游戏同式模拟）：静置 / 猛拉 / 满刹 / 倒车的下垂，0 / 4 / 8 m/s 的抖动，
+  过坎 / 上台阶 / 极端姿态扫描里上段刚体板不进轮子、不顶挡泥板、链条不断开；合成输入的目标 / 过冲 / 抖幅 / 帧率无关。
 
 Run: python tools/ai/test_track_sim.py [--jdk <JDK directory>] [--verbose] [--dump <replays.json>]
 """
@@ -253,6 +255,7 @@ public class TrackSimProbe {
   if (speed() > 1.0 && brake >= 1) for (int i = 0; i < 2 * N; i++) if (r.compression()[i] > 0) { slideSteps++; if (Math.abs(r.rollSpeed()[i]) < 1e-9) lockSteps++; }
   step++;
   trackGear();
+  if (chains != null) chainTick();
   if (rec != null && step % recEvery == 0) {
    double[] f = new double[8 + 2 * N + 2 + 4];
    f[0] = step * DT; f[1] = pos.x; f[2] = pos.y; f[3] = pos.z; f[4] = qx; f[5] = qy; f[6] = qz; f[7] = qw;
@@ -359,6 +362,203 @@ public class TrackSimProbe {
   }
   return best;
  }
+ // ---- TR-5 B 上段松紧（客户端 TrackChain，渲染器同式） ----
+ /**
+  * 两侧各一个（0 左、1 右），null = 不跑。客户端同式：服务端每 tick 按 WheelBlockEntityBase.syncVisuals 的规矩同步排尾格履带线速度
+  * （变 > 0.3 m/s 或减震变 > 0.01 m 或心跳 40 tick，最少隔 2 tick），客户端每 tick spin += 同步来的线速度 / R × 0.05、每帧（60 Hz）按
+  * partial 插值行驶距离；车身速度（VS 客户端船速，这排中间那点沿车头）每 tick 取一次；时间 = (gameTime + partial) / 20。
+  */
+ TrackChain[] chains;
+ double[] cVis = new double[2], cSentRoll = new double[2], cSentComp = new double[2], cSpin = new double[2], cPrev = new double[2];
+ double[] cRate = new double[2], cHull = new double[2];
+ boolean[] cContact = new boolean[2];
+ int[] cCool = new int[2], cBeat = new int[2];
+ /** 统计窗口（null = 不记）：两侧合计 {帧数, 画面下垂 px 和, 本帧最大下移 px 和, 下垂比最大, 抖动 px 最大, 目标比和, 履带速度和, 张力和}。 */
+ String win;
+ Map<String, double[]> wins = new HashMap<>();
+ /**
+  * 全程（chainFrame 的 acc）：{0 比 min(原环带, 0) 更进轮子, 1 比 max(挡泥板下 0.1 px, 原环带) 更高, 2 弧长对不上 links, 3 相邻板接口多错开,
+  * 4 原来离得开轮子的挪动板最小轮距, 5 原来不高过挡泥板下 0.1 px 的挪动板离挡泥板最小, 6 本帧最大下移, 7 本帧抖动, 8 挪动块数}（px）。
+  */
+ double[] chainAcc = chainAccNew();
+
+ static double[] chainAccNew() { return new double[]{0, 0, 0, 0, 99, 99, 0, 0, 0}; }
+
+ void chainOn() {
+  chains = new TrackChain[]{new TrackChain(), new TrackChain()};
+  for (int s = 0; s < 2; s++) cSpin[s] = cPrev[s] = spin[s * N + N - 1];
+ }
+
+ void chainTick() {
+  WheelBodyState b = state();
+  WheelVec f = b.rot().apply(new WheelVec(0, 0, -1));
+  if (step % 3 == 0) {
+   for (int s = 0; s < 2; s++) {
+    int rear = s * N + N - 1;
+    double roll = last.rollSpeed()[rear], comp = last.compression()[rear];
+    if (--cCool[s] <= 0) {
+     boolean changed = Math.abs(roll - cSentRoll[s]) > 0.3 || Math.abs(comp - cSentComp[s]) > 0.01;
+     if (changed || ++cBeat[s] >= 40) {
+      cBeat[s] = 0; cCool[s] = 2; cSentRoll[s] = roll; cSentComp[s] = comp; cVis[s] = roll; cContact[s] = last.normalLoad()[rear] > 0;
+     }
+    }
+    cPrev[s] = cSpin[s];
+    cRate[s] = cContact[s] ? cVis[s] / R : cRate[s] * 0.97;
+    cSpin[s] += cRate[s] * 0.05;
+    WheelVec mid = b.toWorld(anchors[s * N].add(anchors[s * N + N - 1]).mul(0.5));
+    cHull[s] = b.pointVelocity(mid).dot(f);
+   }
+  }
+  double partial = (step % 3) / 3.0, t = step * DT;
+  for (int s = 0; s < 2; s++) {
+   double dist = (cPrev[s] + (cSpin[s] - cPrev[s]) * partial) * R;
+   chains[s].step(t, dist, cHull[s], f.y);
+   chainMeasure(s, dist);
+  }
+ }
+
+ /** 渲染器同式求这一侧的环带（各格画面减震、预设外形的端轮偏移、端轮随减震 / 挡泥板封顶），交给本侧 TrackChain 摆上段并量。 */
+ void chainMeasure(int s, double dist) {
+  int[] pr = TrackPose.presets(kind)[shape];
+  boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
+  double[] us = new double[N];
+  for (int i = 0; i < N; i++) us[i] = TrackPose.lift(kind, last.compression()[s * N + i], hydro == null ? 0.0 : hydro[s * N + i]);
+  double lf = TrackPose.endLift(kind, pr[0], us[0], skirt), lr = TrackPose.endLift(kind, pr[0], us[N - 1], skirt);
+  TrackLoop lp = TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], lf, lr);
+  boolean[] fen = new boolean[N];
+  Arrays.fill(fen, skirt);
+  TrackChain c = chains[s];
+  double sag = c.sagPx(kind, lp);
+  chainAcc[6] = 0; chainAcc[7] = 0;
+  chainFrame(kind, lp, us, pr[0], pr[1], pr[0], pr[1], lf, lr, fen, dist, sag, c.waveAmp(), c.wavePhase(), chainAcc, c);
+  if (win != null) {
+   double[] w = wins.get(win);
+   if (w == null) { w = new double[8]; wins.put(win, w); }
+   w[0]++; w[1] += sag; w[2] += chainAcc[6]; w[3] = Math.max(w[3], c.ratio()); w[4] = Math.max(w[4], chainAcc[7]);
+   w[5] += c.target(); w[6] += c.speed(); w[7] += c.effort();
+  }
+ }
+ double winMean(String w, int i) { double[] a = wins.get(w); return a == null || a[0] == 0 ? Double.NaN : a[i] / a[0]; }
+ double winMax(String w, int i) { double[] a = wins.get(w); return a == null || a[0] == 0 ? Double.NaN : a[i]; }
+
+ /** 画出来的轮子 {z, y, 外缘半径}（右侧坐标，相对排尾格）：负重轮（中间格 + 端轮挪开后的端格）、诱导轮轮缘、主动轮齿尖（geometry 的模型尺寸）。 */
+ static List<double[]> drawnWheels(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double lf, double lr) {
+  int n = us.length;
+  List<double[]> out = new ArrayList<>();
+  double b = TrackPose.beltPx(kind);
+  for (int i = 0; i < n; i++) {
+   boolean road = (i > 0 && i < n - 1) || (i == 0 && TrackPose.endRoad(kind, true, dyF, dzF)) || (i == n - 1 && TrackPose.endRoad(kind, false, dyR, dzR));
+   if (road) out.add(new double[]{-16.0 * (n - 1 - i), TrackPose.HUB_Y + us[i], kind.radius * 16.0 - b});
+  }
+  out.add(new double[]{-16.0 * (n - 1) - dzF, TrackPose.idlerY(kind) + dyF + lf, TrackPose.idlerRho(kind) - b / 2.0 - 0.05});
+  out.add(new double[]{dzR, TrackPose.sprocketY(kind) + dyR + lr, TrackPose.sprocketRho(kind) - b / 2.0 - 0.05});
+  return out;
+ }
+ /** 履带板（geometry.build 的 link 骨骼）本地点：板身外沿一圈（每 0.2 px）+ 两侧连接器四角；返回 {ly[], lz[], 是不是板身}。 */
+ static double[][] platePts(WheelKind kind) {
+  double h = TrackPose.beltPx(kind) / 2.0;
+  List<double[]> pts = new ArrayList<>();
+  for (int q = 0; q <= 16; q++) { double lz = -1.6 + 0.2 * q; pts.add(new double[]{h, lz, 1}); pts.add(new double[]{-h, lz, 1}); }
+  for (int q = 1; q < 4; q++) { double ly = -h + 2 * h * q / 4.0; pts.add(new double[]{ly, -1.6, 1}); pts.add(new double[]{ly, 1.6, 1}); }
+  for (int a = -1; a <= 1; a += 2) for (double lz : new double[]{1.25, 2.75}) pts.add(new double[]{a * (h + 0.25), lz, 0});
+  double[][] out = new double[3][pts.size()];
+  for (int i = 0; i < pts.size(); i++) for (int r = 0; r < 3; r++) out[r][i] = pts.get(i)[r];
+  return out;
+ }
+ /** 刚体板 {离画出来的轮子最近 px（板身点；进去为负）, 最高点 y（板身 + 连接器）, z 最小, z 最大}。 */
+ static double[] plateGeo(double[][] pp, List<double[]> wh, double y, double z, double rot) {
+  double c = Math.cos(rot), sn = Math.sin(rot), clr = 99, top = -99, z0 = 99, z1 = -99;
+  for (int i = 0; i < pp[0].length; i++) {
+   double py = y + pp[0][i] * c - pp[1][i] * sn, pz = z + pp[0][i] * sn + pp[1][i] * c;
+   top = Math.max(top, py); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz);
+   if (pp[2][i] == 0) continue;
+   for (double[] w : wh) clr = Math.min(clr, Math.sqrt((pz - w[0]) * (pz - w[0]) + (py - w[1]) * (py - w[1])) - w[2]);
+  }
+  return new double[]{clr, top, z0, z1};
+ }
+ /**
+  * 渲染器同一帧：TrackLoop.links 摆整圈 → TrackChain（c != null 按它的状态 apply，否则 offset 给定下垂 / 波）→ 另一份只下垂（去掉波）
+  * → 逐块量（几何独立于 TrackChain）：上段（弧长 > bottom）每块刚体板比原环带更进画出来的轮子多少、盖在挡泥板下的板比
+  * max(原环带, 挡泥板下 0.1 px) 高多少、相邻板接口（板心 ± 半节距沿板向）比原环带多错开多少；全部板的弧长对 links 的偏差。
+  */
+ static void chainFrame(WheelKind kind, TrackLoop lp, double[] us, int dyF, int dzF, int dyR, int dzR, double lf, double lr, boolean[] fen,
+   double dist, double sag, double amp, double phase, double[] acc, TrackChain c) {
+  int n = us.length, cnt = TrackLoop.linkCount(kind, n, dyF, dzF, dyR, dzR);
+  double[] y0 = new double[cnt], z0 = new double[cnt], r0 = new double[cnt];
+  lp.links(dist, cnt, y0, z0, r0);
+  double[] y1 = y0.clone(), z1 = z0.clone(), r1 = r0.clone(), y2 = y0.clone(), z2 = z0.clone(), r2 = r0.clone();
+  int moved = c != null ? c.apply(lp, kind, us, dyF, dzF, dyR, dzR, lf, lr, fen, dist, cnt, y1, z1, r1)
+    : TrackChain.offset(lp, kind, us, dyF, dzF, dyR, dzR, lf, lr, fen, dist, cnt, y1, z1, r1, sag, amp, phase);
+  TrackChain.offset(lp, kind, us, dyF, dzF, dyR, dzR, lf, lr, fen, dist, cnt, y2, z2, r2, sag, 0.0, 0.0);
+  acc[8] += moved;
+  List<double[]> wh = drawnWheels(kind, us, dyF, dzF, dyR, dzR, lf, lr);
+  double[][] pp = platePts(kind);
+  double step = lp.length / cnt, ref = lp.ref(-8.0 * (n - 1)), lim = TrackPose.FENDER_Y - 0.1;
+  double[] pt = new double[4];
+  boolean[] upper = new boolean[cnt];
+  for (int k = 0; k < cnt; k++) {
+   double s = ref + TrackPose.P0 + dist * 16.0 + k * step, sm = ((s % lp.length) + lp.length) % lp.length;
+   lp.point(s, pt);
+   acc[2] = Math.max(acc[2], Math.hypot(pt[0] - y0[k], pt[1] - z0[k]));
+   upper[k] = sm > lp.bottom;
+   boolean mv = y1[k] != y0[k] || r1[k] != r0[k] || z1[k] != z0[k];
+   if (!upper[k]) { if (mv) acc[0] = 99; continue; }   // 只许动上段
+   double[] g0 = plateGeo(pp, wh, y0[k], z0[k], r0[k]), g1 = plateGeo(pp, wh, y1[k], z1[k], r1[k]);
+   acc[0] = Math.max(acc[0], Math.min(0.0, g0[0]) - g1[0]);
+   boolean under = false;
+   for (int i = 0; i < n; i++) {
+    double zc = -16.0 * (n - 1 - i), lo = zc - 8.0 - (i == 0 ? 1.0 : 0.0), hi = zc + 8.0;
+    if (fen[i] && g1[3] > lo && g1[2] < hi) under = true;
+   }
+   if (under) acc[1] = Math.max(acc[1], g1[1] - Math.max(g0[1], lim));
+   // 原环带本来就离得开的板（轮距 ≥ 0 / 不高过挡泥板下 0.1 px）：挪完的绝对轮距、离挡泥板
+   if (mv && g0[0] >= 0.0) acc[4] = Math.min(acc[4], g1[0]);
+   if (mv && under && g0[1] <= lim) acc[5] = Math.min(acc[5], TrackPose.FENDER_Y - g1[1]);
+   acc[6] = Math.max(acc[6], y0[k] - y1[k]);
+   acc[7] = Math.max(acc[7], Math.abs(y1[k] - y2[k]));
+  }
+  double hp = step / 2.0;
+  for (int k = 0; k < cnt; k++) {
+   int j = (k + 1) % cnt;
+   if (!upper[k] && !upper[j]) continue;
+   double g0 = Math.hypot((y0[k] - hp * Math.sin(r0[k])) - (y0[j] + hp * Math.sin(r0[j])), (z0[k] + hp * Math.cos(r0[k])) - (z0[j] - hp * Math.cos(r0[j])));
+   double g1 = Math.hypot((y1[k] - hp * Math.sin(r1[k])) - (y1[j] + hp * Math.sin(r1[j])), (z1[k] + hp * Math.cos(r1[k])) - (z1[j] - hp * Math.cos(r1[j])));
+   acc[3] = Math.max(acc[3], g1 - g0);
+  }
+ }
+ void chainCommon(String sc) { chainOut(sc, chainAcc); }
+ static void chainOut(String sc, double[] acc) {
+  out(sc, "chainWheel", acc[0]); out(sc, "chainFender", acc[1]); out(sc, "chainPhase", acc[2]); out(sc, "chainPin", acc[3]);
+  out(sc, "chainClr", acc[4]); out(sc, "chainGap", acc[5]); out(sc, "chainMoved", acc[8]);
+ }
+ static void chainMerge(double[] into, double[] a) {
+  for (int i = 0; i < 4; i++) into[i] = Math.max(into[i], a[i]);
+  into[4] = Math.min(into[4], a[4]); into[5] = Math.min(into[5], a[5]); into[8] += a[8];
+ }
+ /**
+  * TR-5 B 合成输入跑一个 TrackChain（hz 帧 / s）。profile 0 = 以 v m/s 匀速（先匀速 2 s 预热）；1 = 静止 1 s 后以 v m/s² 加速；
+  * 2 = 以 v m/s 匀速 2 s 后满刹抱死：履带当场停转、车身按 8 m/s² 滑停。pitch = 车头抬头正弦。
+  * 返回 {结束时下垂比, 结束时目标比, 测量段下垂比最大, 测量段 0.1 s 后（滑行时只算车还在滑）张力最大, 结束时抖幅 px}。
+  */
+ static double[] unitRun(int hz, int profile, double v, double pitch, double seconds) {
+  TrackChain c = new TrackChain();
+  double dt = 1.0 / hz, t = 0, d = 0, v0 = profile == 1 ? 0.0 : v;
+  int warm = (int) Math.round((profile == 1 ? 1.0 : 2.0) * hz);
+  for (int i = 0; i < warm; i++) { t += dt; d += v0 * dt; c.step(t, d, v0, pitch); }
+  double hull = v0, belt = v0, maxR = -99, maxE = -99;
+  int steps = (int) Math.round(seconds * hz);
+  for (int i = 0; i < steps; i++) {
+   t += dt;
+   if (profile == 1) { hull += v * dt; belt = hull; }
+   else if (profile == 2) { hull = Math.max(0.0, hull - 8.0 * dt); belt = 0.0; }
+   d += belt * dt;
+   c.step(t, d, hull, pitch);
+   maxR = Math.max(maxR, c.ratio());
+   if ((i + 1) * dt >= 0.1 && (profile != 2 || hull > 0.0)) maxE = Math.max(maxE, c.effort());
+  }
+  return new double[]{c.ratio(), c.target(), maxR, maxE, c.waveAmp()};
+ }
+
  /** TR-4 变速箱：档位变化记录（升 / 降 / 跳档次数，最低 / 最高档）。 */
  int ups, downs, skips, gearLo = 99, gearHi = -99, lastGear = 1;
  /** 换档事件 {时刻 s, +1 升 / −1 降}（每个 tick 记，过台阶 / 坑看来回跳）。 */
@@ -821,6 +1021,101 @@ public class TrackSimProbe {
      p.common("gap_" + t);
      if (p.rec != null) dump("gap_" + kind.id, p, "4 m/s 跨 1.5 格宽的深沟", "gap");
     }
+    // TR-5 B 上段松紧（客户端 TrackChain，同步 / 插值同游戏）：静置 → 猛拉（256 RPM 起步，默认设定）→ 满刹（抱死滑行）→ 停 → 倒车 3 m/s
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
+     p.run(1.5); p.chainOn(); p.run(1.0);
+     p.win = "rest"; p.run(1.0);
+     p.win = null; p.rpmL = p.rpmR = -256; p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT; p.run(0.5);
+     p.win = "pull"; p.run(3.0);
+     p.win = null; p.run(2.5);
+     double vb = p.speed();
+     p.rpmL = p.rpmR = 0; p.accel = 0; p.brake = 1;
+     // 刹车 0.2 s 后开始记（下垂从猛拉的松边跟过来要一点时间）
+     for (int i = 0; i < 1200 && p.speed() > 0.3; i++) { p.win = i >= 12 ? "brake" : null; p.tick(); }
+     p.win = null; p.run(1.5); p.brake = 0;
+     p.rpmL = p.rpmR = p.rpmFor(-3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT; p.run(1.5);
+     p.win = "rev"; p.run(3.0); p.win = null;
+     String sc = "chain_" + t;
+     double rest = p.winMean("rest", 1), pull = p.winMean("pull", 1), brake = p.winMean("brake", 1), rev = p.winMean("rev", 1);
+     out(sc, "sagRest", rest); out(sc, "sagPull", pull); out(sc, "sagBrake", brake); out(sc, "sagRev", rev);
+     out(sc, "dropPull", p.winMean("pull", 2)); out(sc, "dropBrake", p.winMean("brake", 2)); out(sc, "dropRev", p.winMean("rev", 2));
+     out(sc, "pullRest", pull / rest); out(sc, "brakeRest", brake / rest); out(sc, "revRest", rev / rest);
+     out(sc, "pullMargin", pull - Math.max(brake, rev));
+     out(sc, "overshoot", p.winMax("pull", 3) / p.winMean("pull", 5) - 1.0);
+     out(sc, "vBrake", vb); out(sc, "vRev", p.winMean("rev", 6));
+     out(sc, "effPull", p.winMean("pull", 7)); out(sc, "effBrake", p.winMean("brake", 7)); out(sc, "effRev", p.winMean("rev", 7));
+     p.chainCommon(sc);
+    }
+    // TR-5 B 8 m/s 过 0.25 m 坎（悬挂猛压 / 回弹）、3 m/s 上 1 格台阶（端格压到底）：上段板不进轮子、不顶挡泥板
+    {
+     Terrain bump = (x, z) -> (z < -30 && z > -36) ? 63.25 : 63.0;
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, bump, 0.0);
+     p.run(1.0); p.vel = new WheelVec(0, 0, -8); p.rpmL = p.rpmR = p.rpmFor(8); p.accel = 2.0;
+     p.chainOn(); p.run(6.0);
+     p.chainCommon("chainbump_" + t);
+     Terrain stepT = (x, z) -> z < -12 ? 64.0 : 63.0;
+     TrackSimProbe q = new TrackSimProbe(kind, m, W, NC, stepT, 0.0);
+     q.run(1.0); q.vel = new WheelVec(0, 0, -3); q.rpmL = q.rpmR = q.rpmFor(3); q.accel = 4.0;
+     q.chainOn(); q.run(9.0);
+     q.chainCommon("chainstep_" + t);
+    }
+   }
+   // TR-5 B 车速 0 / 4 / 8 m/s 匀速：上段抖动（同一帧去掉波的差）；抖动只在 > 4 m/s 出、幅值 ∝ 车速²
+   {
+    String sc = "chainwave_" + kind.id;
+    double[] acc = chainAccNew();
+    for (int vi = 0; vi < 3; vi++) {
+     double v = 4.0 * vi;
+     TrackSimProbe p = new TrackSimProbe(kind, masses[ki][0], W, NC, flat(), 0.0);
+     p.run(1.0);
+     if (v > 0) { p.vel = new WheelVec(0, 0, -v); p.rpmL = p.rpmR = p.rpmFor(v); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT; }
+     p.chainOn(); p.run(4.0);
+     p.win = "wave"; p.run(2.0);
+     out(sc, "wave" + (int) v, p.winMax("wave", 4)); out(sc, "v" + (int) v, p.winMean("wave", 6));
+     chainMerge(acc, p.chainAcc);
+    }
+    chainOut(sc, acc);
+   }
+   // TR-5 B 极端姿态扫一遍（2–6 格 × 三种预设 × 减震全压到底 / 全伸 / 交错 / 液气最高 / 随机 × 下垂 0–6 倍静载 × 波 0 / 0.6 / 最大 × 相位 × 行驶距离；
+   // 侧裙全装 / 全拆 / 交错）：上段板不进轮子、不顶挡泥板、链条不断开
+   {
+    double[] acc = chainAccNew();
+    Random rnd = new Random(7);
+    double smax = TrackPose.suspMax(kind), droop = -kind.sag * kind.travel * 16.0, hyd = TrackPose.hydroMax(kind) * 16.0;
+    for (int n = 2; n <= 6; n++) for (int pre = 0; pre < 3; pre++) for (int sp = 0; sp < 7; sp++) for (int fm = 0; fm < 3; fm++) {
+     int[] pr = TrackPose.presets(kind)[pre];
+     boolean skirtOk = pr[0] <= TrackPose.fenderDyMax(kind);
+     boolean[] fen = new boolean[n];
+     for (int i = 0; i < n; i++) fen[i] = skirtOk && (fm == 0 || fm == 2 && i % 2 == 0);
+     double[] us = new double[n];
+     for (int i = 0; i < n; i++) us[i] = sp == 0 ? 0.0 : sp == 1 ? smax : sp == 2 ? droop : sp == 3 ? (i % 2 == 0 ? smax : droop)
+       : sp == 4 ? droop - hyd : droop - hyd * rnd.nextDouble() + (smax - droop) * rnd.nextDouble();
+     double lf = TrackPose.endLift(kind, pr[0], us[0], fen[0]), lr = TrackPose.endLift(kind, pr[0], us[n - 1], fen[n - 1]);
+     TrackLoop lp = TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], lf, lr);
+     double s0 = TrackChain.slack(kind, lp);
+     for (double sm : new double[]{0.0, 1.0, 3.0, 6.0}) for (double am : new double[]{0.0, 0.6, TrackChain.WAVE_MAX}) for (int ph = 0; ph < 4; ph++)
+      for (int dq = 0; dq < 3; dq++) {
+       if (sm == 0.0 && am == 0.0) continue;
+       chainFrame(kind, lp, us, pr[0], pr[1], pr[0], pr[1], lf, lr, fen, dq * 0.083, sm * s0, am, ph * Math.PI / 2 + 0.3, acc, null);
+      }
+    }
+    chainOut("chainsweep_" + kind.id, acc);
+   }
+   // TR-5 B 纯状态（合成输入，帧率 60）：静置 / 猛加速（过冲）/ 上坡匀速 / 下坡匀速 / 倒车 / 抱死滑行（履带停、车身滑）/ 0–12 m/s 抖幅；
+   // 同一条输入 30 / 60 / 144 帧下垂比差（帧率无关）
+   {
+    String sc = "chainunit_" + kind.id;
+    out(sc, "restTarget", unitRun(60, 0, 0.0, 0.0, 3.0)[1]);
+    double[] up = unitRun(60, 1, 2.0, 0.0, 3.0);
+    out(sc, "overshoot", up[2] / up[1] - 1.0); out(sc, "pullTarget", up[1]);
+    out(sc, "uphillTarget", unitRun(60, 0, 3.0, 0.5, 3.0)[1]); out(sc, "downhillTarget", unitRun(60, 0, 3.0, -0.5, 3.0)[1]);
+    out(sc, "revTarget", unitRun(60, 0, -3.0, 0.0, 3.0)[1]);
+    out(sc, "slideEffort", unitRun(60, 2, 8.0, 0.0, 0.9)[3]);
+    for (int v = 0; v <= 12; v += 4) out(sc, "amp" + v, unitRun(60, 0, v, 0.0, 1.0)[4]);
+    double fps = 0;
+    for (int hz : new int[]{30, 144}) for (int prof = 1; prof <= 2; prof++) fps = Math.max(fps, Math.abs(unitRun(hz, prof, 4.0, 0.0, 1.7)[0] - unitRun(60, prof, 4.0, 0.0, 1.7)[0]));
+    out(sc, "fpsErr", fps);
    }
    // TR-4 损伤规则（纯 Java，同游戏 TrackArmor / TrackBlockEntity）：部位、弹种、几发打断、交给物理的标志
    {
@@ -951,7 +1246,8 @@ public class TrackSimProbe {
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial"]
+        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
+        "TrackChain"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
@@ -987,6 +1283,32 @@ GATES = [
     ("*", "drawPen", "<=", 0.03, "TR-5 画面履带（渲染器同式摆板，外表面 + 0.25 px 抓地齿，宽度左中右 × 板前中后）穿进地形 ≤ 3 cm（改前凸包环带 20–29 cm）"),
     ("*", "wheelPen", "<=", 0.001, "TR-5 画出来的负重轮底不低于履带内表面（环带下段离负重轮心 ≥ 接地圆半径）"),
     ("lostwheel_", "clear", ">=", 0.0, "TR-4 一格负重轮没了：车身不擦地"),
+    ("chain_", "pullRest", ">=", 2.0, "TR-5 B 猛拉（256 RPM 起步）时上段下垂 ≥ 静置 2 倍（后驱：主动轮拉下段，上段是松边）"),
+    ("chain_", "brakeRest", "<=", 0.5, "TR-5 B 满刹（抱死滑行）时上段下垂 ≤ 静置一半（主动轮往回拽上段：绷直）"),
+    ("chain_", "revRest", "<=", 0.5, "TR-5 B 倒车 3 m/s 时上段下垂 ≤ 静置一半（主动轮拉上段：绷直）"),
+    ("chain_", "pullMargin", ">=", 1.0, "TR-5 B 验收 3：前进吃力时上段下垂比刹车 / 倒车时都大 ≥ 1 px"),
+    ("chain_", "overshoot", ">=", 0.05, "TR-5 B 下垂二阶弹簧阻尼跟随：猛拉时过冲（会晃一下）"),
+    ("chainwave_", "wave0", "<=", 1e-9, "TR-5 B 验收 3：车速 0 时上段不抖"),
+    ("chainwave_", "wave8", ">=", 0.3, "TR-5 B 验收 3：车速 8 m/s 时上段可见抖动 ≥ 0.3 px"),
+    ("chainwave_", "v8", ">=", 7.5, "TR-5 B 抖动场景有效：确实在 8 m/s 左右跑"),
+    ("*", "chainWheel", "<=", 0.005, "TR-5 B 验收 3：上段刚体板身不比原环带更进负重轮 / 诱导轮 / 主动轮齿尖（原来离得开的 = 不进；采样 0.2 px）"),
+    ("*", "chainClr", ">=", -0.005, "TR-5 B 验收 3：原来离得开轮子的上段板挪完仍不进轮子（不低于负重轮顶）"),
+    ("*", "chainFender", "<=", 1e-9, "TR-5 B 验收 3：盖在挡泥板下的上段板（含连接器）不高于挡泥板下 0.1 px（原环带本来更高的不更高）"),
+    ("*", "chainGap", ">=", 0.1 - 1e-9, "TR-5 B 验收 3：原来在挡泥板下 0.1 px 以下的上段板挪完离挡泥板 ≥ 0.1 px"),
+    ("*", "chainPhase", "<=", 0.5, "TR-5 B 上段按 TrackLoop.links 同一弧长取板（相位口径一致，板心离环带 ≤ 凸弯内挪量）"),
+    ("*", "chainPin", "<=", 0.25, "TR-5 B 相邻板接口比原环带多错开 ≤ 0.25 px（刚性板挂在共用销上，上段多出的长度均摊；扫描含 6 倍静载下垂 + 最大抖幅）"),
+    ("chainunit_", "restTarget", "range", (0.999, 1.001), "TR-5 B 静置：目标 = 静载松度"),
+    ("chainunit_", "pullTarget", ">=", 2.99, "TR-5 B 猛加速 2 m/s²：目标 = 3 倍静载松度（松边）"),
+    ("chainunit_", "overshoot", ">=", 0.1, "TR-5 B 二阶跟随：猛加速时下垂过冲 ≥ 10%"),
+    ("chainunit_", "uphillTarget", ">=", 2.99, "TR-5 B 匀速上坡（抬头 30°）：主动轮吃力拉下段 → 松"),
+    ("chainunit_", "downhillTarget", "<=", 0.01, "TR-5 B 匀速下坡（低头 30°）：主动轮往回拽 → 绷直"),
+    ("chainunit_", "revTarget", "<=", 0.2 + 1e-9, "TR-5 B 匀速倒车 3 m/s：绷到 ≤ 0.2 倍静载松度"),
+    ("chainunit_", "slideEffort", "<=", -0.9, "TR-5 B 满刹抱死（履带停转、车身还在滑）：整个滑行都按车身减速绷直"),
+    ("chainunit_", "amp0", "<=", 1e-12, "TR-5 B 0 m/s 不抖"),
+    ("chainunit_", "amp4", "<=", 1e-12, "TR-5 B 4 m/s 起抖（以下不抖）"),
+    ("chainunit_", "amp8", "range", (0.55, 0.65), "TR-5 B 8 m/s 抖幅 ≈ 0.6 px（∝ 车速²）"),
+    ("chainunit_", "amp12", "<=", 1.2 + 1e-9, "TR-5 B 抖幅封顶 1.2 px"),
+    ("chainunit_", "fpsErr", "<=", 0.03, "TR-5 B 帧率无关：同一输入 30 / 144 帧与 60 帧的下垂比差 ≤ 0.03"),
     ("settle_", "lateLift", "<=", 0, "落地 1.5 s 后无履带格离地（不弹跳）"),
     ("settle_", "sag", "range", (0.25, 0.45), "静态下沉 25%–45% 行程（自动标定）"),
     ("settle_", "restMotion", "<=", 0.05, "静置后速度+角速度 <0.05"),
@@ -1123,6 +1445,7 @@ def static_checks(repo):
     rend = (src / "client/TrackRenderer.java").read_text(encoding="utf-8")
     mod = (src / "RadarAddonMod.java").read_text(encoding="utf-8")
     client = (src / "client/screen/ClientSetup.java").read_text(encoding="utf-8")
+    chainc = (src / "client/TrackChainClient.java").read_text(encoding="utf-8")
     ids = ("track_light", "track_heavy")
     checks = [
         ("shaft only on the inner face", "return face == CarTireBlock.inboard(state);" in blk),
@@ -1155,6 +1478,14 @@ def static_checks(repo):
             and "roll[i] = 0.0;" in solver and "roll[i] = cmd.driveSpeed();" in solver),
         ("registry: 2 blocks + 2 items + BE track", all(mod.count(f'"{i}"') == 2 for i in ids) and mod.count('"track"') == 1),
         ("client renderer registered", "TrackRenderer::new" in client),
+        ("TR-5 B renderer: upper-run slack right after links(), intact row only",
+         "loop.links(dist, count, linkY, linkZ, linkRot);" in rend
+         and "if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, us, dist, count, linkY, linkZ, linkRot, partial);" in rend
+         and rend.index("TrackChainClient.apply(") > rend.index("loop.links(dist, count, linkY, linkZ, linkRot);")
+         and rend.index("TrackChainClient.apply(") < rend.index("linkY[k] -= restY;")),
+        ("TR-5 B client glue: live level only, per-leader weak state, no packets / NBT",
+         "isLiveMinecraftLevel(level)" in chainc and "WeakHashMap" in chainc and "Network" not in chainc and "CompoundTag" not in chainc
+         and "chain.step(" in chainc and "chain.apply(" in chainc),
         ("pure classes import no MC/VS/Create", all("import net.minecraft" not in (wheel / f"{n}.java").read_text(encoding="utf-8")
                                                     and "org.valkyrienskies" not in (wheel / f"{n}.java").read_text(encoding="utf-8")
                                                     and "simibubi" not in (wheel / f"{n}.java").read_text(encoding="utf-8") for n in PURE)),
