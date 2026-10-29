@@ -12,9 +12,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -23,7 +21,7 @@ import org.joml.Matrix4f;
  * 门控照 {@code SensorDisplayRenderer}：&gt; 96 格不画；背面且 &gt; 16 格不画；三档 LOD（24 / 48 格）。
  * 船上：全部用方块局部坐标画在 BER 的 PoseStack 里，不做世界坐标换算（不变量 10）；
  * 距离判断用 {@link SensorDisplayRenderer#blockWorldCenter}（船坞 → 世界）。
- * 部件外观为占位方体（{@link ConsolePartModels}），A1 美术合入后替换；CRT 屏幕由 {@link ConsoleCrtRenderer}（D4）贴动态画布。
+ * 部件外观为 A+ 3D 模型（{@link ConsolePartMesh}，A3）；CRT 屏幕由 {@link ConsoleCrtRenderer}（D4）贴动态画布。
  */
 public final class ConsolePanelRenderer implements BlockEntityRenderer<ConsolePanelBlockEntity> {
 
@@ -31,7 +29,8 @@ public final class ConsolePanelRenderer implements BlockEntityRenderer<ConsolePa
     private static final double BACK_CULL_DIST_SQ = 16.0 * 16.0;
     private static final double LOD_NEAR_SQ = 24.0 * 24.0;
     private static final double LOD_MID_SQ = 48.0 * 48.0;
-    private static final ResourceLocation WHITE = new ResourceLocation("minecraft", "block/white_concrete");
+    /** 渲染线程独占：一个 sink 复用，免每帧分配 */
+    private static final ConsoleMeshVertices OUT = new ConsoleMeshVertices();
 
     public ConsolePanelRenderer(BlockEntityRendererProvider.Context ctx) {}
 
@@ -54,8 +53,7 @@ public final class ConsolePanelRenderer implements BlockEntityRenderer<ConsolePa
         }
         int detail = distSq < LOD_NEAR_SQ ? 2 : (distSq < LOD_MID_SQ ? 1 : 0);
 
-        TextureAtlasSprite sprite = mc.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(WHITE);
-        float u = sprite.getU(8), v = sprite.getV(8);
+        ConsoleMeshVertices.refreshSprites();
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
 
         pose.pushPose();
@@ -74,7 +72,7 @@ public final class ConsolePanelRenderer implements BlockEntityRenderer<ConsolePa
             pose.pushPose();
             pose.translate(part.cx() * cell, part.cy() * cellUp, 0.002);
             pose.scale(cell, cellUp, cell);
-            ConsolePartModels.draw(part, pose, vc, u, v, light, overlay, detail, powered, partialTick);
+            ConsolePartModels.draw(part, pos, pose, vc, OUT, light, overlay, detail, powered);
             pose.popPose();
         }
         // D4：CRT 屏幕（动态画布，门控/LOD 见 ConsoleCrtGate）

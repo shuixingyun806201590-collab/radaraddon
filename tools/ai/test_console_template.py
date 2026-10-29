@@ -156,6 +156,7 @@ public class Probe {
   for(ConsoleCable c:bp.cables){ if(c.in().core()) ins.add(c.in().port()); if(c.out().core()) outs.add(c.out().port()); }
   for(ConsoleCorePorts.Spec s:ConsoleCorePorts.all()) (s.output()?allOut:allIn).add(s.id());
   ok(ins.equals(allIn) && allIn.size()==16, "every TK-007 4.2 IN port is wired (16): missing "+diff(allIn,ins));
+  allOut.remove("out.video_e"); // A4 追加的 E 显视频不属第一期搜索员模板
   ok(outs.equals(allOut) && allOut.size()==14, "every OUT port is wired (14): missing "+diff(allOut,outs));
   ok(ins.contains("set.sector_w"), "set.sector_w wired (unwired = 10 deg, D3b note)");
   // what drives range / sector / azimuth

@@ -178,9 +178,10 @@ public final class ConsoleClientCable {
             if (eye.distanceToSqr(com.yourname.radaraddon.client.display.SensorDisplayRenderer.blockWorldCenter(mc.level, cp))
                     > (ConsoleCables.MAX_REACH + 64) * (ConsoleCables.MAX_REACH + 64)) continue;
             for (int i = 0; i < cached.cables.size(); i++) {
-                double[] world = ConsoleCableRenderer.toWorld(mc.level, cp, cached.paths.get(i));
-                if (world == null) continue;
-                double t = ConsoleCablePath.rayHit(world, eye.x, eye.y, eye.z, look.x, look.y, look.z, ConsoleCables.MAX_REACH);
+                // A3：背面走线与正面接线示意都能点中（与服务端 ConsoleCables.cutRay 同规）
+                double t = rayHit(mc, cp, cached.paths.get(i), eye, look);
+                double tg = rayHit(mc, cp, cached.ghosts.get(i), eye, look);
+                if (Double.isNaN(t) || (!Double.isNaN(tg) && tg < t)) t = tg;
                 if (!Double.isNaN(t) && (Double.isNaN(best) || t < best)) {
                     best = t;
                     hoverCable = cached.cables.get(i);
@@ -190,7 +191,24 @@ public final class ConsoleClientCable {
         }
     }
 
+    private static double rayHit(Minecraft mc, BlockPos core, double[] local, Vec3 eye, Vec3 look) {
+        double[] world = ConsoleCableRenderer.toWorld(mc.level, core, local);
+        if (world == null) return Double.NaN;
+        return ConsoleCablePath.rayHit(world, eye.x, eye.y, eye.z, look.x, look.y, look.z, ConsoleCables.MAX_REACH);
+    }
+
     // ------------------------------------------------------------------ 查询（渲染用）
+
+    /** 接线模式（正面显示半透明接线示意）：任一只手拿着线缆或剪线钳；坐在席位上接线同样以手持为准。 */
+    public static boolean wiringMode() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return false;
+        return holdsTool(mc.player.getMainHandItem()) || holdsTool(mc.player.getOffhandItem());
+    }
+
+    private static boolean holdsTool(net.minecraft.world.item.ItemStack s) {
+        return s.is(ConsolePartsContent.CABLE) || s.is(ConsolePartsContent.CUTTER);
+    }
 
     public static boolean isPending(BlockPos core, ConsoleCableEnd end) {
         return pending != null && pending.core.equals(core) && pending.end.equals(end);
@@ -258,7 +276,7 @@ public final class ConsoleClientCable {
             case E: return "·";
             case V: {
                 int k = Math.round(v);
-                return k == ConsoleCorePorts.VIDEO_PPI ? "PPI" : k == ConsoleCorePorts.VIDEO_A ? "A" : k == ConsoleCorePorts.VIDEO_B ? "B" : "—";
+                return k == ConsoleCorePorts.VIDEO_PPI ? "PPI" : k == ConsoleCorePorts.VIDEO_A ? "A" : k == ConsoleCorePorts.VIDEO_B ? "B" : k == ConsoleCorePorts.VIDEO_E ? "E" : "—";
             }
             default: return "—";
         }

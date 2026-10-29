@@ -85,6 +85,18 @@ public final class ConsolePartType {
                 s.putFloat("Bright", 0.8f); s.putByte("Zoom", (byte) 0); s.putByte("Video", (byte) 0);
                 s.putFloat("AzMark", 0f); s.putFloat("RngMark", 0f); s.putBoolean("Mti", false); s.putBoolean("Iff", false); break;
             case "label": s.putString("Text", ""); break;
+            case "guarded_button": s.putBoolean("Cover", false); s.putBoolean("Down", false); break;
+            case "lit_button": s.putBoolean("Down", false); s.putBoolean("On", false); s.putByte("Color", (byte) 0); break;
+            case "selector": s.putByte("Pos", (byte) 0); s.putByte("Count", (byte) 3); break;
+            case "key_switch": s.putByte("Pos", (byte) 0); break;
+            case "annunciator": s.putBoolean("On", false); s.putBoolean("Blink", false); s.putByte("Color", (byte) 0); s.putString("Text", ""); break;
+            case "buzzer": s.putBoolean("On", false); s.putByte("Tone", (byte) 0); break;
+            case "joystick": s.putFloat("X", 0f); s.putFloat("Y", 0f); break;
+            case "slider": s.putFloat("Val", 0f); break;
+            case "lamp_row": s.putByte("Bits", (byte) 0); s.putByte("Color", (byte) 0); break;
+            case "crt_e":
+                s.putFloat("Bright", 0.8f); s.putByte("Zoom", (byte) 0); s.putByte("Video", (byte) 0);
+                s.putFloat("AzMark", 0f); s.putFloat("RngMark", 0f); s.putBoolean("Mti", false); s.putBoolean("Iff", false); break;
             default: break;
         }
     }
@@ -99,6 +111,20 @@ public final class ConsolePartType {
     public boolean write(CompoundTag s, int action, float value, long tick) {
         if (!accepts(action) || !Float.isFinite(value)) return false;
         switch (id) {
+            case "guarded_button":
+                if (action == ConsoleAct.TOGGLE_TO) {
+                    int v = Math.round(value);
+                    if (v < 0 || v > 1) return false;
+                    boolean was = s.getBoolean("Cover");
+                    s.putBoolean("Cover", v == 1);
+                    if (v == 0) s.putBoolean("Down", false); // 合盖即松开
+                    return was != (v == 1);
+                }
+                if (action == ConsoleAct.PRESS && !s.getBoolean("Cover")) return false; // 盖着按不下
+                // 掀盖后同按钮
+            case "lit_button":
+                if (action == ConsoleAct.CONFIG_TO) return setByteIfValid(s, "Color", Math.round(value), 0, configCount - 1);
+                // 按下 / 松开同按钮
             case "button":
                 if (action == ConsoleAct.PRESS) {
                     boolean was = s.getBoolean("Down");
@@ -112,8 +138,41 @@ public final class ConsolePartType {
                     return was;
                 }
                 return false;
-            case "toggle2":
+            case "toggle2": case "key_switch":
                 return setByteIfValid(s, "Pos", Math.round(value), 0, 1);
+            case "selector":
+                if (action == ConsoleAct.CONFIG_TO) {
+                    int idx = Math.round(value);
+                    if (idx < 0 || idx >= configCount) return false;
+                    int n = idx + 2;
+                    boolean changed = s.getByte("Count") != n;
+                    s.putByte("Count", (byte) n);
+                    if (s.getByte("Pos") > n - 1) s.putByte("Pos", (byte) (n - 1));
+                    return changed;
+                }
+                return action == ConsoleAct.KNOB_TO && setByteIfValid(s, "Pos", Math.round(value), 0, Math.max(2, s.getByte("Count")) - 1);
+            case "annunciator": case "lamp_row":
+                return action == ConsoleAct.CONFIG_TO && setByteIfValid(s, "Color", Math.round(value), 0, configCount - 1);
+            case "buzzer":
+                return action == ConsoleAct.CONFIG_TO && setByteIfValid(s, "Tone", Math.round(value), 0, configCount - 1);
+            case "joystick": {
+                if (action != ConsoleAct.STICK_TO) return false;
+                float[] uv = ConsoleAct.unpackUv(value);
+                if (uv == null) return false;
+                float x = clamp(uv[0] * 2f - 1f, -1f, 1f), y = clamp(uv[1] * 2f - 1f, -1f, 1f);
+                if (Math.abs(x) < 0.02f) x = 0f;
+                if (Math.abs(y) < 0.02f) y = 0f;
+                s.putLong("StickAt", tick);
+                boolean changed = s.getFloat("X") != x || s.getFloat("Y") != y;
+                s.putFloat("X", x);
+                s.putFloat("Y", y);
+                return changed;
+            }
+            case "slider": {
+                if (action != ConsoleAct.WHEEL_DELTA) return false;
+                float d = clamp(value, -ConsoleAct.KNOB_DELTA_MAX, ConsoleAct.KNOB_DELTA_MAX);
+                return setFloat(s, "Val", clamp(s.getFloat("Val") + d, 0f, 1f));
+            }
             case "toggle3":
                 return setByteIfValid(s, "Pos", Math.round(value), -1, 1);
             case "knob": {
@@ -157,7 +216,7 @@ public final class ConsolePartType {
                 return action == ConsoleAct.CONFIG_TO && setByteIfValid(s, "Fmt", Math.round(value), 0, configCount - 1);
             case "terminal":
                 return action == ConsoleAct.CONFIG_TO && setByteIfValid(s, "Type", Math.round(value), 0, configCount - 1);
-            case "crt_ppi": case "crt_a": case "crt_b": {
+            case "crt_ppi": case "crt_a": case "crt_b": case "crt_e": {
                 if (action == ConsoleAct.CRT_SCROLL) {
                     float dir = value > 0 ? 1f : (value < 0 ? -1f : 0f);
                     if (dir == 0f) return false;
@@ -184,7 +243,14 @@ public final class ConsolePartType {
     /** 服务端每 tick：按钮无续按自动弹起、手轮 rate 归零。返回是否改了需要同步的字段。 */
     public boolean serverSettle(CompoundTag s, long tick) {
         switch (id) {
-            case "button":
+            case "joystick":
+                if ((s.getFloat("X") != 0f || s.getFloat("Y") != 0f) && tick - s.getLong("StickAt") > ConsoleAct.STICK_HOLD_TICKS) {
+                    s.putFloat("X", 0f);
+                    s.putFloat("Y", 0f);
+                    return true;
+                }
+                return false;
+            case "button": case "guarded_button": case "lit_button":
                 if (s.getBoolean("Down") && tick - s.getLong("DownAt") > ConsoleAct.BUTTON_HOLD_TICKS) {
                     s.putBoolean("Down", false);
                     return true;
@@ -205,6 +271,28 @@ public final class ConsolePartType {
         switch (id) {
             case "button":
                 return s.getBoolean("Down") ? 1f : 0f; // press / held
+            case "guarded_button":
+                if ("armed".equals(port)) return s.getBoolean("Cover") ? 1f : 0f;
+                return s.getBoolean("Down") ? 1f : 0f;
+            case "lit_button":
+                if ("lamp".equals(port)) return s.getBoolean("On") ? 1f : 0f;
+                return s.getBoolean("Down") ? 1f : 0f;
+            case "selector":
+                return s.getByte("Pos");
+            case "key_switch":
+                return s.getByte("Pos") != 0 ? 1f : 0f;
+            case "annunciator":
+                return "blink".equals(port) ? (s.getBoolean("Blink") ? 1f : 0f) : (s.getBoolean("On") ? 1f : 0f);
+            case "buzzer":
+                return s.getBoolean("On") ? 1f : 0f;
+            case "joystick":
+                return "y".equals(port) ? s.getFloat("Y") : s.getFloat("X");
+            case "slider":
+                return s.getFloat("Val");
+            case "lamp_row": {
+                int bit = lampRowBit(port);
+                return bit >= 0 && (s.getByte("Bits") & (1 << bit)) != 0 ? 1f : 0f;
+            }
             case "toggle2":
                 return s.getByte("Pos") != 0 ? 1f : 0f;
             case "toggle3":
@@ -220,7 +308,7 @@ public final class ConsolePartType {
                 return "dim".equals(port) ? s.getFloat("Dim") : (s.getBoolean("On") ? 1f : 0f);
             case "meter": case "digits": case "terminal":
                 return s.getFloat("Val");
-            case "crt_ppi": case "crt_a": case "crt_b":
+            case "crt_ppi": case "crt_a": case "crt_b": case "crt_e":
                 switch (port) {
                     case "video": return s.getByte("Video");
                     case "az_mark": return s.getFloat("AzMark");
@@ -253,9 +341,25 @@ public final class ConsolePartType {
                 return setFloat(s, "Val", value);
             case "terminal":
                 return setFloat(s, "Val", value);
-            case "crt_ppi": case "crt_a": case "crt_b":
+            case "lit_button":
+                return setBool(s, "On", value != 0f);
+            case "annunciator":
+                if ("blink".equals(port)) return setBool(s, "Blink", value != 0f);
+                return setBool(s, "On", value != 0f);
+            case "buzzer":
+                return setBool(s, "On", value != 0f);
+            case "lamp_row": {
+                int bit = lampRowBit(port);
+                if (bit < 0) return false;
+                int bits = s.getByte("Bits") & 0x0F;
+                int nb = value != 0f ? (bits | (1 << bit)) : (bits & ~(1 << bit));
+                if (nb == bits) return false;
+                s.putByte("Bits", (byte) nb);
+                return true;
+            }
+            case "crt_ppi": case "crt_a": case "crt_b": case "crt_e":
                 switch (port) {
-                    case "video": return setByteIfValid(s, "Video", Math.round(value), 0, 3);
+                    case "video": return setByteIfValid(s, "Video", Math.round(value), 0, 4); // ConsoleCorePorts.VIDEO_E（A4）
                     case "az_mark": return setFloat(s, "AzMark", wrap360(value));
                     case "rng_mark": return setFloat(s, "RngMark", clamp(value, 0f, 1f));
                     case "bright": return setFloat(s, "Bright", clamp(value, 0f, 1f));
@@ -353,6 +457,13 @@ public final class ConsolePartType {
     }
 
     // ------------------------------------------------------------------ 工具
+
+    /** 四灯条端口 on1..on4 → 位 0..3；其它 -1。 */
+    static int lampRowBit(String port) {
+        if (port == null || port.length() != 3 || !port.startsWith("on")) return -1;
+        int b = port.charAt(2) - '1';
+        return b >= 0 && b < 4 ? b : -1;
+    }
 
     public static String clampText(@Nullable String t) {
         if (t == null) return "";

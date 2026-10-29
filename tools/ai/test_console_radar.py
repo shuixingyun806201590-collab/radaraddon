@@ -393,7 +393,7 @@ public class RadarChecks {
    ok(Float.valueOf(1f).equals(ConsoleCrtWires.wired(core.graph(),C,PB,c,"mti")),"G: wired mti = 1");
    net.minecraft.network.FriendlyByteBuf b=new net.minecraft.network.FriendlyByteBuf();ConsolePartTypes.CRT_PPI.encodeState(b,c.state);CompoundTag cs=ConsolePartTypes.CRT_PPI.decodeState(new net.minecraft.network.FriendlyByteBuf(b.bytes()));
    ok(Math.abs(cs.getFloat("AzMark")-250f)<0.01f&&cs.getBoolean("Mti")&&cs.getByte("Video")==2,"G: CRT wired values ride on the part sync (packets 2/4)");
-   ok(ConsoleCrtWires.kindOf(0)==null&&ConsoleCrtWires.kindOf(1)==ConsoleVideoKind.PPI&&ConsoleCrtWires.kindOf(3)==ConsoleVideoKind.B&&ConsoleCrtWires.kindOf(4)==null,"G: kind table");}
+   ok(ConsoleCrtWires.kindOf(0)==null&&ConsoleCrtWires.kindOf(1)==ConsoleVideoKind.PPI&&ConsoleCrtWires.kindOf(3)==ConsoleVideoKind.B&&ConsoleCrtWires.kindOf(4)==ConsoleVideoKind.E&&ConsoleCrtWires.kindOf(5)==null,"G: kind table (A4: 4 = E)");}
 
   System.out.println("PASS console radar "+n+" assertions (A off / B 16 IN ports / C 14 OUT ports / D held / E idle+seat / F NBT / G packet 7 + CRT wires; live Minecraft NOT_RUN)");
  }

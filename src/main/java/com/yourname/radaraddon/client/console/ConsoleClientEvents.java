@@ -31,6 +31,7 @@ public final class ConsoleClientEvents {
         if (e.phase != TickEvent.Phase.END) return;
         ConsoleClientInteract.tick();
         ConsoleClientCable.tick();
+        ConsoleBuzzerSounds.tick();
     }
 
     /** 端口悬停提示：名称 · 方向 · 类型 · 当前值（TK-007 §3.4） */
@@ -44,6 +45,7 @@ public final class ConsoleClientEvents {
         ConsoleClientInteract.reset();
         ConsoleClientLease.clear();
         ConsoleClientCable.reset();
+        ConsoleBuzzerSounds.clear();
         ConsoleCrtRenderer.reset();
         ConsoleCoreDisplayCache.clear();
     }

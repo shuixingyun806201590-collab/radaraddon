@@ -21,6 +21,7 @@ TABLE = [
     (1, 6, "out.contacts", "OUT", "N", 0, 1024), (1, 7, "out.range_m", "OUT", "N", 0, 9000), (1, 8, "out.dlink_ok", "OUT", "B", 0, 1),
     (1, 9, "out.iff_reply", "OUT", "E", 0, 1), (1, 10, "out.tgt_sel", "OUT", "T", 0, 1),
     (2, 0, "out.video_ppi", "OUT", "V", 0, 3), (2, 1, "out.video_a", "OUT", "V", 0, 3), (2, 2, "out.video_b", "OUT", "V", 0, 3),
+    (2, 3, "out.video_e", "OUT", "V", 0, 4),
 ]
 
 HARNESS_HEAD = r'''
@@ -33,7 +34,7 @@ public class PortChecks {
 HARNESS_TAIL = r'''
  };
  public static void main(String[] a){
-  req(ConsoleCorePorts.count()==TABLE.length&&TABLE.length==30,"30 ports = 16 IN + 11 OUT + 3 video");
+  req(ConsoleCorePorts.count()==TABLE.length&&TABLE.length==31,"31 ports = 16 IN + 11 OUT + 4 video (A4: E)");
   Set<String> ids=new HashSet<>();Set<Integer> codes=new HashSet<>();
   for(ConsoleCorePorts.Spec s:ConsoleCorePorts.all()){req(ids.add(s.id()),"duplicate id "+s.id());req(codes.add(s.code()),"duplicate cell "+s.face()+"/"+s.cell());}
   for(String[] row:TABLE){int face=Integer.parseInt(row[0]),cell=Integer.parseInt(row[1]);ConsoleCorePorts.Spec s=ConsoleCorePorts.at(face,cell);
@@ -46,7 +47,7 @@ HARNESS_TAIL = r'''
   }
   for(int c=0;c<16;c++)req(ConsoleCorePorts.at(3,c)==null,"left face reserved ext.* cell "+c);
   for(int c=11;c<16;c++)req(ConsoleCorePorts.at(1,c)==null,"right face spare cell "+c);
-  for(int c=3;c<16;c++)req(ConsoleCorePorts.at(2,c)==null,"back face spare cell "+c);
+  for(int c=4;c<16;c++)req(ConsoleCorePorts.at(2,c)==null,"back face spare cell "+c+" (A4 took 3 for video E)");
   req(ConsoleCorePorts.at(4,0)==null&&ConsoleCorePorts.at(-1,0)==null&&ConsoleCorePorts.byCode(64)==null&&ConsoleCorePorts.byId("ext.x")==null,"out of table -> null");
   req(ConsoleCorePorts.byId("out.video_ppi").dflt()==ConsoleCorePorts.VIDEO_PPI&&ConsoleCorePorts.byId("out.video_a").dflt()==ConsoleCorePorts.VIDEO_A&&ConsoleCorePorts.byId("out.video_b").dflt()==ConsoleCorePorts.VIDEO_B,"V outputs carry their kind (1/2/3)");
   req(ConsoleCorePorts.RANGE_STEPS==6&&ConsoleCorePorts.byId("set.range").max()==5,"range 0..5 = 6 steps");

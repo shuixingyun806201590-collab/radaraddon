@@ -22,8 +22,12 @@ public final class ConsoleAct {
     public static final byte CRT_SCROLL = 6;
     /** Shift+滚轮：部件配置档（旋钮档位数 / 灯色 / 端子类型 / 数码格式 / CRT 缩放），value = 目标序号 */
     public static final byte CONFIG_TO = 7;
-    public static final int COUNT = 8;
+    /** 操纵杆：目标偏转 x,y ∈ [-1,1]，value = {@link #packUv}((x+1)/2, (y+1)/2)（A4 追加，协议 5） */
+    public static final byte STICK_TO = 8;
+    public static final int COUNT = 9;
 
+    /** 操纵杆松手回中：最近一次 STICK_TO 后这么多 tick 没有新包就回 0（弹簧） */
+    public static final int STICK_HOLD_TICKS = 6;
     /** 服务端自动弹起：最近一次 PRESS 后这么多 tick 没有重发就 Down=false */
     public static final int BUTTON_HOLD_TICKS = 2;
     /** 单包增量上限 */
@@ -48,6 +52,7 @@ public final class ConsoleAct {
             case CRT_CLICK: return "CRT_CLICK";
             case CRT_SCROLL: return "CRT_SCROLL";
             case CONFIG_TO: return "CONFIG_TO";
+            case STICK_TO: return "STICK_TO";
             default: return "?" + action;
         }
     }

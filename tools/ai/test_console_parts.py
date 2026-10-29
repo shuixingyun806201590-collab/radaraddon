@@ -18,11 +18,14 @@ public class PartChecks {
  public static void main(String[] a){
   // ---- TK-007 §2 table
   String[][] table={{"button","1","1"},{"toggle2","1","1"},{"toggle3","1","1"},{"knob","1","1"},{"wheel","2","2"},{"lamp","1","1"},
-   {"meter","1","1"},{"digits","2","1"},{"terminal","1","1"},{"crt_ppi","2","2"},{"crt_a","2","1"},{"crt_b","2","2"},{"label","1","1"}};
-  req(ConsolePartTypes.count()==13,"13 part types: "+ConsolePartTypes.count());
+   {"meter","1","1"},{"digits","2","1"},{"terminal","1","1"},{"crt_ppi","2","2"},{"crt_a","2","1"},{"crt_b","2","2"},{"label","1","1"},
+   // A4 追加（只追加，序号 13..22）
+   {"guarded_button","1","1"},{"lit_button","1","1"},{"selector","1","1"},{"key_switch","1","1"},{"annunciator","2","1"},
+   {"buzzer","1","1"},{"joystick","2","2"},{"slider","1","2"},{"lamp_row","2","1"},{"crt_e","2","2"}};
+  req(ConsolePartTypes.count()==23,"23 part types (13 + A4 10): "+ConsolePartTypes.count());
   int i=0;for(ConsolePartType t:ConsolePartTypes.all()){req(t.id.equals(table[i][0])&&t.w==Integer.parseInt(table[i][1])&&t.h==Integer.parseInt(table[i][2]),"type "+i+" = "+table[i][0]+" "+table[i][1]+"x"+table[i][2]+" got "+t);i++;}
   req(ConsolePartTypes.CRT_PPI.allowsSize(2,2)&&ConsolePartTypes.CRT_PPI.allowsSize(3,3)&&!ConsolePartTypes.CRT_PPI.allowsSize(2,3)&&!ConsolePartTypes.KNOB.allowsSize(2,2),"PPI 2x2|3x3 only");
-  int items=0;for(ConsolePartType t:ConsolePartTypes.all())items+=t.sizes.length;req(items==14,"14 items (13 + PPI 3x3): "+items);
+  int items=0;for(ConsolePartType t:ConsolePartTypes.all())items+=t.sizes.length;req(items==24,"24 items (23 + PPI 3x3): "+items);
   req("console_part_crt_ppi_3".equals(ConsolePartTypes.itemId(ConsolePartTypes.CRT_PPI,3,3))&&"console_part_knob".equals(ConsolePartTypes.itemId(ConsolePartTypes.KNOB,1,1)),"item ids");
   // ports per TK-007 §2 (id, dir, type)
   String[][] ports={{"button","press","out","E"},{"button","held","out","B"},{"toggle2","on","out","B"},{"toggle3","val","out","N"},{"knob","val","out","N"},
@@ -36,9 +39,9 @@ public class PartChecks {
   req(ConsolePartPortSpec.SIG_B==0&&ConsolePartPortSpec.SIG_N==1&&ConsolePartPortSpec.SIG_E==2&&ConsolePartPortSpec.SIG_V==3&&ConsolePartPortSpec.SIG_T==4,"signal codes in TK-007 §3.2 order");
   CompoundTag ts=new CompoundTag();ConsolePartTypes.TERMINAL.initState(ts);ts.putByte("Type",ConsolePartPortSpec.SIG_V);
   req(ConsolePartTypes.TERMINAL.portSignal(ts,ConsolePartTypes.TERMINAL.port("out"))==ConsolePartPortSpec.SIG_V,"terminal signal follows Type");
-  for(ConsolePartType t:ConsolePartTypes.all()){req(ConsolePartTypes.byId(t.id)==t,"byId "+t.id);req(t.leased==(t.id.equals("knob")||t.id.equals("wheel")||t.isCrt()),"leased set = knob/wheel/crt: "+t.id);
+  for(ConsolePartType t:ConsolePartTypes.all()){req(ConsolePartTypes.byId(t.id)==t,"byId "+t.id);req(t.leased==(t.id.equals("knob")||t.id.equals("wheel")||t.isCrt()||t.id.equals("joystick")||t.id.equals("slider")),"leased set = knob/wheel/crt/joystick/slider: "+t.id);
    CompoundTag s=new CompoundTag();t.initState(s);for(ConsolePartField f:t.fields)req(s.contains(f.key())||f.kind()==ConsolePartField.Kind.TEXT12,"init state has wire field "+t.id+"."+f.key());}
-  req(ConsolePartTypes.byId("buzzer")==null&&ConsolePartTypes.byId(null)==null,"unknown ids null");
+  req(ConsolePartTypes.byId("printer")==null&&ConsolePartTypes.byId(null)==null,"unknown ids null (buzzer exists since A4)");
   // ---- placement
   ConsolePanelParts pp=new ConsolePanelParts();
   for(int c=0;c<16;c++)req(pp.place(ConsolePartTypes.BUTTON,c&3,c>>2,1,1,null)!=null,"button at cell "+c);

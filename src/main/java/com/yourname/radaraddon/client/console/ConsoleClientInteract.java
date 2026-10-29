@@ -49,7 +49,9 @@ public final class ConsoleClientInteract {
     @Nullable private static BlockPos holdPanel;
     private static int holdCell;
     private static byte holdKind; // 0 无 1 按钮 2 旋钮 3 手轮
-    private static double dragLastX, dragAccum;
+    private static double dragLastX, dragLastY, dragAccum;
+    /** 操纵杆当前偏转（客户端累计，-1..1） */
+    private static double stickX, stickY;
     private static boolean rmbWasDown;
 
     private ConsoleClientInteract() {}
@@ -109,7 +111,35 @@ public final class ConsoleClientInteract {
             case "wheel":
                 beginHold(pos, part.cell, (byte) 3);
                 break;
-            case "crt_ppi": case "crt_a": case "crt_b": {
+            case "guarded_button":
+                if (!part.state.getBoolean("Cover")) {
+                    send(pos, part.cell, ConsoleAct.TOGGLE_TO, 1f); // 先掀盖
+                } else {
+                    send(pos, part.cell, ConsoleAct.PRESS, 0f);
+                    beginHold(pos, part.cell, (byte) 1);
+                }
+                break;
+            case "lit_button":
+                send(pos, part.cell, ConsoleAct.PRESS, 0f);
+                beginHold(pos, part.cell, (byte) 1);
+                break;
+            case "selector": {
+                int n = Math.max(2, part.state.getByte("Count"));
+                send(pos, part.cell, ConsoleAct.KNOB_TO, (part.state.getByte("Pos") + 1) % n);
+                break;
+            }
+            case "key_switch":
+                send(pos, part.cell, ConsoleAct.TOGGLE_TO, part.state.getByte("Pos") != 0 ? 0f : 1f);
+                break;
+            case "joystick":
+                stickX = 0;
+                stickY = 0;
+                beginHold(pos, part.cell, (byte) 4);
+                break;
+            case "slider":
+                beginHold(pos, part.cell, (byte) 5);
+                break;
+            case "crt_ppi": case "crt_a": case "crt_b": case "crt_e": {
                 // 部件内 u 向右、v 向上，0..1
                 float pu = (hit.s * ConsoleFaceFrame.CELLS - part.cx()) / part.w;
                 float pv = (hit.t * ConsoleFaceFrame.CELLS - part.cy()) / part.h;
@@ -170,8 +200,20 @@ public final class ConsoleClientInteract {
                     handled = guarded(panel, pos, part, mc) && send(pos, part.cell, ConsoleAct.TOGGLE_TO, next);
                     break;
                 }
-                case "crt_ppi": case "crt_a": case "crt_b":
+                case "crt_ppi": case "crt_a": case "crt_b": case "crt_e":
                     handled = guarded(panel, pos, part, mc) && send(pos, part.cell, ConsoleAct.CRT_SCROLL, dir);
+                    break;
+                case "guarded_button": case "key_switch":
+                    handled = guarded(panel, pos, part, mc) && send(pos, part.cell, ConsoleAct.TOGGLE_TO, dir > 0 ? 1f : 0f);
+                    break;
+                case "selector": {
+                    int n = Math.max(2, part.state.getByte("Count"));
+                    int next = Math.max(0, Math.min(n - 1, part.state.getByte("Pos") + dir));
+                    handled = guarded(panel, pos, part, mc) && send(pos, part.cell, ConsoleAct.KNOB_TO, next);
+                    break;
+                }
+                case "slider":
+                    handled = guarded(panel, pos, part, mc) && send(pos, part.cell, ConsoleAct.WHEEL_DELTA, dir * ConsoleAct.KNOB_SCROLL_STEP);
                     break;
                 default:
                     break;
@@ -208,7 +250,10 @@ public final class ConsoleClientInteract {
             case "lamp": return part.state.getByte("Color");
             case "digits": return part.state.getByte("Fmt");
             case "terminal": return part.state.getByte("Type");
-            case "crt_ppi": case "crt_a": case "crt_b": return part.state.getByte("Zoom");
+            case "crt_ppi": case "crt_a": case "crt_b": case "crt_e": return part.state.getByte("Zoom");
+            case "lit_button": case "annunciator": case "lamp_row": return part.state.getByte("Color");
+            case "selector": return Math.max(0, part.state.getByte("Count") - 2);
+            case "buzzer": return part.state.getByte("Tone");
             default: return 0;
         }
     }
@@ -221,6 +266,7 @@ public final class ConsoleClientInteract {
         holdKind = kind;
         dragAccum = 0;
         dragLastX = cursorX();
+        dragLastY = cursorY();
         rmbWasDown = true;
     }
 
@@ -239,6 +285,7 @@ public final class ConsoleClientInteract {
             ConsolePart part = be instanceof ConsolePanelBlockEntity panel ? panel.parts().anchored(holdCell) : null;
             if (!rmb || part == null) {
                 if (holdKind == 1 && part != null) send(holdPanel, holdCell, ConsoleAct.RELEASE, 0f);
+                if (holdKind == 4 && part != null) send(holdPanel, holdCell, ConsoleAct.STICK_TO, ConsoleAct.packUv(0.5f, 0.5f)); // 松手回中
                 holdKind = 0;
                 holdPanel = null;
             } else {
@@ -249,6 +296,26 @@ public final class ConsoleClientInteract {
                 mc.player.oAttackAnim = 0f;
                 if (holdKind == 1) {
                     send(holdPanel, holdCell, ConsoleAct.PRESS, 0f); // 续按（≤ 1 包/tick）
+                } else if (holdKind == 4) {
+                    // 操纵杆：鼠标位移 → 偏转（右 / 上为正），每 tick 续发，服务端 6 tick 无包回中
+                    double x = cursorX(), y = cursorY();
+                    float sens = mc.options.sensitivity().get().floatValue() * 0.6f + 0.2f;
+                    stickX = Math.max(-1, Math.min(1, stickX + (x - dragLastX) * sens * 0.008));
+                    stickY = Math.max(-1, Math.min(1, stickY - (y - dragLastY) * sens * 0.008));
+                    dragLastX = x;
+                    dragLastY = y;
+                    send(holdPanel, holdCell, ConsoleAct.STICK_TO, ConsoleAct.packUv((float) (stickX + 1) / 2f, (float) (stickY + 1) / 2f));
+                } else if (holdKind == 5) {
+                    // 推子：鼠标上下
+                    double y = cursorY();
+                    float sens = mc.options.sensitivity().get().floatValue() * 0.6f + 0.2f;
+                    dragAccum += -(y - dragLastY) * sens * 0.004;
+                    dragLastY = y;
+                    if (Math.abs(dragAccum) > 1e-4) {
+                        float d = (float) Math.max(-ConsoleAct.KNOB_DELTA_MAX, Math.min(ConsoleAct.KNOB_DELTA_MAX, dragAccum));
+                        dragAccum = 0;
+                        send(holdPanel, holdCell, ConsoleAct.WHEEL_DELTA, d);
+                    }
                 } else {
                     double x = cursorX();
                     double dx = x - dragLastX;
@@ -345,6 +412,12 @@ public final class ConsoleClientInteract {
         double[] cx = new double[1], cy = new double[1];
         GLFW.glfwGetCursorPos(Minecraft.getInstance().getWindow().getWindow(), cx, cy);
         return cx[0];
+    }
+
+    private static double cursorY() {
+        double[] cx = new double[1], cy = new double[1];
+        GLFW.glfwGetCursorPos(Minecraft.getInstance().getWindow().getWindow(), cx, cy);
+        return cy[0];
     }
 
     private static void quietCancel(PlayerInteractEvent.RightClickBlock e) {

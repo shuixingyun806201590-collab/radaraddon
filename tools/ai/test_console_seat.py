@@ -208,7 +208,7 @@ def contracts():
     assert "ConsoleSeats.isSeatedAt(player, core.worldPosition)" in core, "antenna page: seated player may operate"
     assert "ConsoleSeats.validate(sl, this)" in core, "core drops seats whose chair is gone"
     net = src("console/ConsoleNetwork.java")
-    assert 'PROTOCOL = "4"' in net and "registerMessage(ID_SEAT, ConsoleSeatPacket.class" in net, "packet 6 registered, protocol 4 (D6 bump)"
+    assert 'PROTOCOL = "5"' in net and "registerMessage(ID_SEAT, ConsoleSeatPacket.class" in net, "packet 6 registered, protocol 5 (A4 bump)"
     print("PASS contracts: sit converts eye+seat before measuring, view lock seat-local, logout/noSave, antenna hook, packet 6")
 
 

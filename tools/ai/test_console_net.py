@@ -182,7 +182,7 @@ def channel_contract():
     root = fx.ROOT
     net = fx.source("console/ConsoleNetwork.java")
     assert net is not None, "ConsoleNetwork.java missing"
-    assert 'PROTOCOL = "4"' in net and ('ConsoleContent.id("console")' in net or 'new ResourceLocation("radaraddon", "console")' in net), "channel id/protocol"
+    assert 'PROTOCOL = "5"' in net and ('ConsoleContent.id("console")' in net or 'new ResourceLocation("radaraddon", "console")' in net), "channel id/protocol"
     consts = dict(re.findall(r"ID_(\w+) = (\d+);", net))
     assert consts == {"ACT": "0", "TEMPLATE": "1", "PANEL_SYNC": "2", "CORE_SYNC": "3", "VALUE": "4", "FEEDBACK": "5", "SEAT": "6", "RADAR_SYNC": "7"}, consts
     used = re.findall(r"registerMessage\(ID_(\w+),", net)
