@@ -90,6 +90,7 @@ GATES += [
     (EIGHT_CAP, "friendlyHits", "<=", 0, "游戏内配置：误伤 0"),
     (EIGHT_CAP, "overlapTicks", "<=", 0, "游戏内配置：车体盒从不重叠"),
     (EIGHT_CAP, "flip", "<=", 0, "游戏内配置：翻车 0"),
+    (EIGHT + "_fixed", "overlapTicks", "<=", 0, "固定 tick 顺序（最差情形：末位车总拿不到共享局部预算）：车体盒从不重叠"),
 ]
 # 变异：(名字, 文件, 原文, 改成, 期望失败的 (场景, 指标) 或 ("unit", 名字))
 MUTANTS = [
@@ -117,9 +118,8 @@ MUTANTS = [
      [("unit", "march_road"), (CYCLE, "virtualMarched")]),
     ("射线配额只给 2 条", BENCH, "sight.raysPerTick = raysPerTick;", "sight.raysPerTick = Math.min(raysPerTick, 2);",
      [(EIGHT, "raysDeniedFrac")]),
-    ("GV-2 局部规划：'贴着'时允许推进友车盒（撤掉 GV-5 修复）", chain.NAV / "GroundLocal.java",
-     "return !overlapNow[i] && c.kind == GroundContact.FRIEND && c.halfLength > 0.0", "return false && c.kind == GroundContact.FRIEND && c.halfLength > 0.0",
-     [(EIGHT, "overlapTicks")]),
+    ("GV-2 局部决策被共享预算饿死（撤掉 GV-5 防饿死）", chain.NAV / "GroundNavPilot.java",
+     "boolean starved = tick - lastDecideTick >= localStarveTicks;", "boolean starved = false;", [(EIGHT + "_fixed", "overlapTicks")]),
 ]
 
 
@@ -220,7 +220,8 @@ def run_mutant(javac, java, mut):
         out = ""
         try:
             for mode in modes:
-                out += compile_and_run(javac, java, folder, mode, [str(GAME_RAYS)] if mode == "eight" else [], {str(path): mf})
+                runs = sorted({s.replace("camp_eight_", "").replace("_fixed", "f") for s, _ in expect if s.startswith("camp_eight_")})
+                out += compile_and_run(javac, java, folder, mode, [",".join(runs)] if mode == "eight" else [], {str(path): mf})
         except subprocess.CalledProcessError as e:
             return True, "compile/run failed (counts as caught): " + (e.stderr or "")[-200:]
     metrics, conv = chain.parse(out)

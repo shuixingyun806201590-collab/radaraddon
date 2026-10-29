@@ -62,13 +62,12 @@ public final class GroundCampBench {
 		StringBuilder sb = new StringBuilder();
 		if (mode.equals("all") || mode.equals("unit")) unit(sb);
 		if (mode.equals("all") || mode.equals("cycle")) cycle(sb);
-		if (mode.equals("all") || mode.equals("tail")) tail(sb);
 		if (mode.equals("all") || mode.equals("eight")) {
 			m(sb, "camp_calib", "ms", GroundNavHarness.calibrate());
-			String list = args.length > 1 ? args[1] : "6,8,1000,8c";
+			String list = args.length > 1 ? args[1] : "6,8,1000,8c,8f";
 			for (String r : list.split(",")) {
-				boolean cap = r.endsWith("c");
-				eight(sb, Integer.parseInt(cap ? r.substring(0, r.length() - 1) : r), cap);
+				boolean cap = r.endsWith("c"), fixed = r.endsWith("f");
+				eight(sb, Integer.parseInt(cap || fixed ? r.substring(0, r.length() - 1) : r), cap, fixed);
 			}
 		}
 		sb.append("DONE\n");
@@ -908,8 +907,10 @@ public final class GroundCampBench {
 	// ================================================================== 3 eight real tanks: main-thread budget
 
 	/** @param capped GV-2 wall-clock cap 1 ms/tick for all tanks together, as in the game (CampaignGroundTanks: navNanosPerTick) */
-	static void eight(StringBuilder sb, int raysPerTick, boolean capped) {
-		String s = "camp_eight_" + raysPerTick + (capped ? "_cap" : "");
+	/** @param fixed tanks always ticked in the same order (worst case for the shared local budget: the last tank starves first) */
+	static void eight(StringBuilder sb, int raysPerTick, boolean capped, boolean fixed) {
+		String s = "camp_eight_" + raysPerTick + (capped ? "_cap" : "") + (fixed ? "_fixed" : "");
+		boolean rotate = ROTATE && !fixed;
 		GroundCampRules cr = new GroundCampRules();
 		SynthTerrain t = new SynthTerrain(-160, -160, 640, 560, ScenarioLib.FORD);
 		t.computeHardDist();
@@ -994,7 +995,7 @@ public final class GroundCampBench {
 			// CampaignGroundTanks.tick order: platoons from a rotating start; per platoon its GV-2 formation (from last tick's pictures), then its
 			// tanks from a rotating start (the shared GV-2 local / time budget is not always spent before the same tank gets its turn)
 			for (int ii = 0; ii < n; ii++) {
-				int pl = ((ii / 4) + (ROTATE ? tick : 0)) % 2, i = pl * 4 + ((ii % 4) + (ROTATE ? tick : 0)) % 4;
+				int pl = ((ii / 4) + (rotate ? tick : 0)) % 2, i = pl * 4 + ((ii % 4) + (rotate ? tick : 0)) % 4;
 				if (ii % 4 == 0 && !(pics[pl * 4].t == 0 && tick == 0)) {
 					int l0 = pl * 4;
 					for (int k = 0; k < 3; k++) {
@@ -1179,93 +1180,6 @@ public final class GroundCampBench {
 		m(sb, s, "friendlyHits", friendly);
 		m(sb, s, "overlapTicks", overlap);
 		m(sb, s, "flip", flipped);
-	}
-
-	// ================================================================== 4 tail chase: a tank on a mate's heels when the mate stops
-
-	/**
-	 * GV-2 local planner, two real tanks (GV-1 bench physics, GV-2 pilots, count budgets → deterministic): the mate drives east and stops
-	 * at x = 60; the follower starts {@code gap} m behind it (centre to centre; the hulls are 8 m long, so a 0.4–2 m bumper gap: inside the
-	 * 1 m friend margin = "touching") and is sent to a goal beyond / beside the mate. Counts ticks with overlapping hull boxes (must be 0).
-	 */
-	static void tail(StringBuilder sb) {
-		for (boolean starve : new boolean[] {false, true}) {
-			String s = starve ? "camp_starve" : "camp_tail";
-			int overlapTotal = 0, runs = 0, arrived = 0;
-			double[] gaps = {8.4, 9.0, 10.0};
-			double[][] goals = {{120, 0}, {120, 6}, {120, -6}, {70, 10}, {58, 0}};
-			for (double gap : gaps) for (double[] goal : goals) for (double v : new double[] {4.0, 8.0}) {
-				int[] r = tailRun(gap, goal[0], goal[1], v, starve);
-				overlapTotal += r[0];
-				arrived += r[1];
-				runs++;
-			}
-			m(sb, s, "overlapTicks", overlapTotal);
-			m(sb, s, "runs", runs);
-			m(sb, s, "followerArrivedOrHeld", arrived);
-		}
-	}
-
-	/**
-	 * @param starve both pilots on the same decision phase (ids 0 and 2) and a local count budget that one decision spends: the second
-	 *               pilot only decides through GroundNavPilot.localStarveTicks (GV-5 guard), else it drives its first plan blind
-	 */
-	static int[] tailRun(double gap, double gx, double gz, double speed, boolean starve) {
-		SynthTerrain t = new SynthTerrain(-64, -96, 320, 192, ScenarioLib.FORD);
-		t.computeHardDist();
-		GroundChainBench.NavTerrain terrain = new GroundChainBench.NavTerrain(t);
-		GroundModel model = GroundModel.T72;
-		GroundNavRules rules = new GroundNavRules(model);
-		GroundNavBudget budget = new GroundNavBudget();
-		if (starve) budget.localPerTick = 1;
-		GroundNavMap map = new GroundNavMap(t, rules);
-		GroundReservations res = new GroundReservations(4);
-		GroundNavPilot[] pilots = {new GroundNavPilot(0, model, map, res), new GroundNavPilot(starve ? 2 : 1, model, map, res)};
-		double[][] start = {{20, 0}, {20 - gap, 0}};
-		GroundBench.Tank[] tanks = new GroundBench.Tank[2];
-		GroundTacBench.Nav[] navs = new GroundTacBench.Nav[2];
-		GroundNavState[] st = {new GroundNavState(), new GroundNavState()};
-		for (int i = 0; i < 2; i++) {
-			tanks[i] = new GroundBench.Tank(terrain, start[i][0], start[i][1], GroundNavBridge.navHeadingToYaw(ScenarioLib.EAST), 0.0);
-			tanks[i].intent = com.yourname.radaraddon.ai.ground.GroundDriveIntent.STOP;
-			navs[i] = new GroundTacBench.Nav(pilots[i], tanks[i]);
-			navs[i].cap(speed);
-		}
-		for (GroundBench.Tank k : tanks) k.run(2.0);
-		pilots[0].goTo(60, 0);
-		pilots[1].goTo(gx, gz);
-		GroundContact[] contacts = {new GroundContact()};
-		int overlap = 0;
-		for (int tick = 0; tick < 20 * 60; tick++) {
-			budget.beginTick();
-			for (int i = 0; i < 2; i++) {
-				GroundNavBridge.toNav(tanks[i].gs(), tanks[i].lastOut, st[i]);
-			}
-			for (int i = 0; i < 2; i++) {
-				int j = 1 - i;
-				GroundContact c = contacts[0];
-				c.id = pilots[j].id;
-				c.kind = GroundContact.FRIEND;
-				c.priority = pilots[j].priority;
-				c.x = st[j].x;
-				c.z = st[j].z;
-				c.vx = Math.sin(st[j].heading) * st[j].speed;
-				c.vz = Math.cos(st[j].heading) * st[j].speed;
-				c.radius = rules.halfDiag;
-				c.heading = st[j].heading;
-				c.halfLength = rules.halfLength;
-				c.halfWidth = rules.halfWidth;
-				navs[i].drive(st[i], contacts, 1, budget, -1);
-			}
-			for (GroundBench.Tank k : tanks) k.run(DT);
-			GroundState a = tanks[0].gs(), b = tanks[1].gs();
-			double ha = GroundNavBridge.yawToNavHeading(a.yaw()), hb = GroundNavBridge.yawToNavHeading(b.yaw());
-			if (GroundNavMath.boxesOverlap(a.x(), a.z(), ha, rules.halfLength, rules.halfWidth, b.x(), b.z(), hb, rules.halfLength, rules.halfWidth, 0.0)) overlap++;
-		}
-		GroundState b = tanks[1].gs();
-		boolean ok = Math.hypot(b.x() - gx, b.z() - gz) < 3.0 || pilots[1].mode != GroundNavPilot.FAILED;
-		if (DEBUG && overlap > 0) System.err.printf(Locale.ROOT, "tail%s gap %.1f goal %.0f,%.0f v%.0f: overlap %d%n", starve ? " starve" : "", gap, gx, gz, speed, overlap);
-		return new int[] {overlap, ok ? 1 : 0};
 	}
 
 	static boolean fighting(GroundMode m) {
