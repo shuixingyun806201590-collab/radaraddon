@@ -112,17 +112,22 @@ public class TrackSimProbe {
  int recEvery = 3;
  /** TR-5 演示：每个录下的帧带上画面履带板（prec != null 才录）：每侧最近一次摆出来的环带板（行坐标 y z rotX px）与铺下 / 甩掉的板（世界 x y z headX headZ pitch）。 */
  List<String> prec = null;
- double[][] demoRow = new double[2][], demoLaid = new double[2][];
+ double[][] demoRow = new double[2][];
+ /** 每侧铺下 / 甩掉的板：链条层（回放最后整份写出来）与这一帧铺了几块（层里的板只往后加、定住不动）。 */
+ TrackChainLayer[] demoLayer = new TrackChainLayer[2];
+ int[] demoLaidN = new int[2];
+ /** 环带上的板 [y z rotX]×n（顺序固定 = 链上第几块，前后帧逐块插值）；已经铺下的那块记 rotX = 99（不在环带上画）。 */
  static double[] packRow(double[] ys, double[] zs, double[] rots, int[] sl, int n) {
-  int m = 0;
-  for (int k = 0; k < n; k++) if (sl == null || sl[k] < 0) m++;
-  double[] o = new double[3 * m];
-  int j = 0;
+  double[] o = new double[3 * n];
   for (int k = 0; k < n; k++) {
-   if (sl != null && sl[k] >= 0) continue;
-   o[j++] = ys[k]; o[j++] = zs[k]; o[j++] = rots[k];
+   boolean laid = sl != null && sl[k] >= 0;
+   o[3 * k] = laid ? 0 : ys[k]; o[3 * k + 1] = laid ? 0 : zs[k]; o[3 * k + 2] = laid ? 99 : rots[k];
   }
   return o;
+ }
+ void demoLaid(int s, TrackChainLayer L) {
+  demoLayer[s] = L;
+  demoLaidN[s] = L == null ? 0 : L.count();
  }
  static double[] packLaid(TrackChainLayer L) {
   if (L == null) return new double[0];
@@ -132,16 +137,17 @@ public class TrackSimProbe {
   }
   return o;
  }
+ /** null → JSON null（这一侧完好：预览按 loopLinks 自己算，同式）。 */
  static void packOut(StringBuilder sb, double[] v) {
+  if (v == null) { sb.append("null"); return; }
   sb.append('[');
-  if (v != null) for (int i = 0; i < v.length; i++) sb.append(i > 0 ? "," : "").append(String.format(java.util.Locale.ROOT, "%.3f", v[i]));
+  for (int i = 0; i < v.length; i++) sb.append(i > 0 ? "," : "").append(String.format(java.util.Locale.ROOT, "%.3f", v[i]));
   sb.append(']');
  }
  String demoFrame() {
   StringBuilder sb = new StringBuilder("[");
   for (int s = 0; s < 2; s++) { packOut(sb, demoRow[s]); sb.append(','); }
-  for (int s = 0; s < 2; s++) { packOut(sb, demoLaid[s]); if (s == 0) sb.append(','); }
-  return sb.append(']').toString();
+  return sb.append(demoLaidN[0]).append(',').append(demoLaidN[1]).append(']').toString();
  }
 
  double maxPen = 0, peakAccelG = 0, maxUpVel = 0, maxRollDeg = 0, maxPitchDeg = 0, maxLatG = 0;
@@ -366,18 +372,6 @@ public class TrackSimProbe {
   step++;
   trackGear();
   if (chains != null) chainTick();
-  if (rec != null && step % recEvery == 0) {
-   double[] f = new double[8 + 2 * N + 2 + 4];
-   f[0] = step * DT; f[1] = pos.x; f[2] = pos.y; f[3] = pos.z; f[4] = qx; f[5] = qy; f[6] = qz; f[7] = qw;
-   for (int i = 0; i < 2 * N; i++) f[8 + i] = r.compression()[i];
-   // 两侧整排的行驶距离 m（排尾那一格，同 TrackBlockEntity.renderDistance）
-   f[8 + 2 * N] = spin[N - 1] * R; f[9 + 2 * N] = spin[2 * N - 1] * R;
-   // TR-4 变速箱：档位、换档中、转速比、负荷（演示页 HUD）
-   TrackGearbox gb = solver.gearbox();
-   f[10 + 2 * N] = gb.gear(); f[11 + 2 * N] = gb.shifting() ? 1 : 0; f[12 + 2 * N] = gb.engine(); f[13 + 2 * N] = gb.load();
-   rec.add(f);
-   if (prec != null) prec.add(demoFrame());
-  }
   if (measure) {
    if (step % 3 == 0) measureDraw();
    peakAccelG = Math.max(peakAccelG, contactF.length() / mass / WheelTuning.G);
@@ -396,6 +390,19 @@ public class TrackSimProbe {
    }
   } else {
    for (int i = 0; i < 2 * N; i++) wasOn[i] = r.compression()[i] > 0;
+  }
+  // 回放帧录在量完画面之后（演示画的履带板与这一帧同一时刻）
+  if (rec != null && step % recEvery == 0) {
+   double[] f = new double[8 + 2 * N + 2 + 4];
+   f[0] = step * DT; f[1] = pos.x; f[2] = pos.y; f[3] = pos.z; f[4] = qx; f[5] = qy; f[6] = qz; f[7] = qw;
+   for (int i = 0; i < 2 * N; i++) f[8 + i] = r.compression()[i];
+   // 两侧整排的行驶距离 m（排尾那一格，同 TrackBlockEntity.renderDistance）
+   f[8 + 2 * N] = spin[N - 1] * R; f[9 + 2 * N] = spin[2 * N - 1] * R;
+   // TR-4 变速箱：档位、换档中、转速比、负荷（演示页 HUD）
+   TrackGearbox gb = solver.gearbox();
+   f[10 + 2 * N] = gb.gear(); f[11 + 2 * N] = gb.shifting() ? 1 : 0; f[12 + 2 * N] = gb.engine(); f[13 + 2 * N] = gb.load();
+   rec.add(f);
+   if (prec != null) prec.add(demoFrame());
   }
  }
 
@@ -421,14 +428,14 @@ public class TrackSimProbe {
    // TR-5 断带链条：挂着的跟环带、铺下的按世界坐标，同样查穿深；光负重轮压在链条上不穿
    if (unw[s] != null && thrown[s] == null) { drawUnwind(s, b); continue; }
    boolean bareRow = dmg != null && (dmg[s * N] & WheelCommand.TRACK_BARE) != 0;
-   if (prec != null && chains == null) { demoRow[s] = new double[0]; demoLaid[s] = packLaid(thrown[s]); }
+   if (prec != null && chains == null) { demoRow[s] = new double[0]; demoLaid(s, thrown[s]); }
    if (bareRow) { wheelsOnChain(s, b, true); continue; }
    if (!groundChains.isEmpty()) wheelsOnChain(s, b, false);
    boolean[] lost = new boolean[N];
    for (int i = 0; i < N; i++) lost[i] = dmg != null && (dmg[s * N + i] & WheelCommand.TRACK_LOST) != 0;
    TrackLoop lp = TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost);
    lp.links(spin[s * N + N - 1] * R, n, ys, zs, rots);
-   if (prec != null && chains == null) demoRow[s] = packRow(ys, zs, rots, null, n);
+   if (prec != null && chains == null) { demoRow[s] = null; demoLaid(s, null); }
    // 负重轮底不低于履带内表面：环带下段（履带中心线）离每个画出来的负重轮心 ≥ 接地圆半径（= 负重轮半径 + 半个履带厚）
    double rr = TrackPose.contactR(kind);
    double[] pt = new double[4];
@@ -533,7 +540,7 @@ public class TrackSimProbe {
   int[] sl = new int[n];
   u.refloor(lp, rowFrame(s, b), chainProbe(s));
   u.layout(lp, 1.0, ys, zs, rots, sl);
-  if (prec != null) { demoRow[s] = packRow(ys, zs, rots, sl, n); demoLaid[s] = packLaid(u.layer()); }
+  if (prec != null) { demoRow[s] = packRow(ys, zs, rots, sl, n); demoLaid(s, u.layer()); }
   WheelVec rear = anchors[s * N + N - 1];
   double half = TrackPose.beltWidth(kind) * 16.0 / 2.0 - 0.5, thick = TrackPose.beltPx(kind) / 2.0 + 0.25;
   TrackChainLayer L = u.layer();
@@ -680,7 +687,7 @@ public class TrackSimProbe {
    double[] y = new double[cnt], z = new double[cnt], r = new double[cnt];
    lp.links(dist, cnt, y, z, r);
    c.apply(lp, kind, us, pr[0], pr[1], pr[0], pr[1], lf, lr, fen, dist, cnt, y, z, r);
-   demoRow[s] = packRow(y, z, r, null, cnt); demoLaid[s] = new double[0];
+   demoRow[s] = packRow(y, z, r, null, cnt); demoLaid(s, null);
   }
   if (win != null) {
    double[] w = wins.get(win);
@@ -878,6 +885,8 @@ public class TrackSimProbe {
   if (p.prec != null) {
    sb.append(",\"plates\":[");
    for (int i = 0; i < p.prec.size(); i++) sb.append(i > 0 ? "," : "").append(p.prec.get(i));
+   sb.append("],\"laid\":[");
+   packOut(sb, packLaid(p.demoLayer[0])); sb.append(','); packOut(sb, packLaid(p.demoLayer[1]));
    sb.append(']');
   }
   sb.append('}');
@@ -1399,7 +1408,7 @@ public class TrackSimProbe {
     {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 6; p.prec = new ArrayList<>(); }
+     if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
      TrackUnwind u = p.breakRow(1, Double.NaN);
      String sc = "unwind_" + t;
      p.run(0.2);
@@ -1472,7 +1481,7 @@ public class TrackSimProbe {
     {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 6; p.prec = new ArrayList<>(); }
+     if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
      TrackUnwind u = p.breakRow(1, Double.NaN);
      p.rpmL = p.rpmFor(2.5); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
      double yaw0 = p.yaw();
