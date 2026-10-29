@@ -337,6 +337,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - `tools/ai/test_console_ports.py`（D2b 已交，310 项 + 6 变异）：`ConsoleCorePorts` 的 `(face,cell)`↔ID 映射无重复、与本卡 4.2 表逐格一致、四朝向点击映射、IN 默认 0。
 - `tools/ai/test_radar_set_state.py`：`SearchRadarBlockEntity` 抽状态前后旧 NBT 往返一致、`ScanDataPacket` 字段序一致（在旧代码上失败）。
 - `tools/ai/test_console_net.py`：通道包数、顺序、编码往返、`ConsoleActPacket` 夹限与 seq 丢弃。
+- `tools/ai/test_console_seat.py`（D5 补登记）：`Seats` 表（≤4/去重/相对偏移）、椅子找面板、TK-004 入席距离（船坞点先换算、失败拒绝）、椅子局部视角限幅（船转向不漂）、FOV、在席判定、包 6 编码；`--old`/`--mutate`。
 - `tools/ai/test_console_members.py`（D1 补登记）：成员 BFS、放置判定（两核心/32/64）、核心重算与读档、布局快照、掉落携带、读档核对、通道骨架（包 2/3）。
 - `tools/ai/test_console_crt.py`（D4 补登记）：旧墙屏 PPI 像素逐字节不变（基线 vs 现源码 19 场景）、`PpiPalette`/余辉/成像、A/B 显、无视频、V 桩、显示参数回退表、门控与 LOD、CRT 贴图池；`--old`/`--mutate`/`--preview DIR`。
 - 日志：`[console] <核心坐标> …`（每类 `warnOnce`）。
@@ -408,3 +409,14 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 门控：`ConsoleCrtGate.decide(distSq, front, inView, w, h)`：>96 格 / 背面 / 视锥外 >16 格不画，视锥外 ≤16 只画旧帧；LOD `PpiDetail.fromDistSq` 三档 → 贴图 ×1/×0.75/×0.5、重画 100/150/300 ms；贴图 = (格数 − 0.4) × 160 px，单边 ≤ 384：2×2 = 256²、3×3 = 384²、2×1 = 256×96。前/背面与视锥用 BER PoseStack 变换后的相机相对坐标判（船上含 VS 变换，不手写船矩阵）。
 - 贴图：`PixelCanvas(w, h)` 矩形（`size` = 宽）+ `get`；`DisplayTexturePool.crtTexture`：独立 LRU 24 张（不挤墙屏 16 张）、首帧必画、只在可见时按代号/间隔重画、**每 16 ms ≤ 3 块重画**、`clearAll` 一并释放。同核心 + 种类 + 显示参数 + 尺寸共用一张。PPI/A/B 动画态键 = 核心坐标 y + 1024（不与墙屏同源抢动画态；x/z 不变保证 VS 船头查找仍在同一船坞区块）。
 - 网络/存档：无新增（console 协议、主通道 251/372、NBT 均未动）。观众登记复用 `WatchSensorFeedPacket(corePos)`，每源 2 s 一次。
+
+## 15 D5 席位登记（10-29，Claude 云会话执行 D5，分支 `feat/pl008-d5-seat`；**待 A 档复核**；合并后 console 通道注册 0/2/3/4/5/6，协议 2）
+
+- 方块 `radaraddon:console_seat`（无 BE 无 ticker，`facing` = 坐下看的方向 = 放置者视线）；实体 `radaraddon:console_seat`（`ConsoleSeatEntity`，`noSave`，**入席时生成、离席即消失**——偏离 §5"放置时生成"，理由：不存档、无闲置实体、读档无孤儿）。
+- 椅子找面板：正前 1 格同高 → 1 格高 1 → 2 格同高 → 2 格高 1；竖板/斜台法线须 = 椅子朝向反向，台面只接同高；面板须已通电。不满足 `console.err.no_panel`；满 4 席 `console.err.seat_full`；有人 `console.err.seat_taken`；`ConsoleAccess.mayOperate` 拒绝 `console.err.not_owner`。
+- 核心 `Seats` = `[{DX,DY,DZ(i)}]` **相对核心**（同 §11 线缆建议，VS 组装后仍成立）；"谁坐着"不存档，`ConsoleSeats` 用实体实时查；核心成员重算末尾 `ConsoleSeats.validate` 删已不是椅子的条目（未加载的留着）。
+- 坐标：入席距离 = `ConsoleActServer.playerEyeWorld` 与椅子中心 `blockPointWorld` 都过 `inWorld` 后 ≤ 6 格，任一失败拒绝；视角基准与限幅**在椅子局部**（椅子/面板/乘客同坐标系，客户端不做世界换算——船转向不漂的前提，见任务卡 R1）。
+- 视角：yaw 基准 = FACING（S0/W90/N180/E270），pitch 基准 = 眼位（椅子 +1.37）到面板面中心；限幅 ±45 / −30..+35，在 `RenderTickEvent` START 夹（Forge 47.2.0：`turnPlayer` 之后、`GameRenderer.render` 之前）；Z（`key.radaraddon.console_zoom`）FOV ÷1.6；下席恢复坐前 yaw/pitch。
+- 下席：Shift（原版）、死亡、旁观、断线（`PlayerLoggedOutEvent` 先 `stopRiding`，早于 `PlayerList.save`）、椅子拆/核心没了或不再登记（实体 tick，20 tick 复核）→ `EntityMountEvent` 发包 6 exit。坐着 Shift 被原版占用：坐着不能 Shift+滚轮/Shift+右键拆部件。
+- 包 6 `ConsoleSeatPacket` S2C：`corePos(l), seatPos(l), enter(bool), facing(b 0..3), basePitch(f), yawLim(f), pitchUp(f), pitchDown(f)` = 34 B；console 通道 **PROTOCOL "1" → "2"**（与并行 D2b 撞号时合线取下一个号，均未部署）。
+- 接口：`ConsoleSeats.anySeated(sl, corePos)`（D3b "在用"）、`ConsoleSeats.isSeatedAt(player, corePos)`（已接 `mayOperateAntenna`）、`ConsoleSeatView.active()/zoomed()/corePos()`（A3）。

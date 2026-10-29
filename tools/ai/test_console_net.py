@@ -1,7 +1,7 @@
 """PL-008 D2a: console channel contract + REAL packet codecs + anti-cheat rules (TK-007 §3.8 / §3.9, §9 test_console_net).
 
-Channel: `radaraddon:console` PROTOCOL "2" (D2b: CoreSync carries Cables, Feedback added, CRT state gained Video); exactly ids
-0 (Act C2S) / 2 (PanelSync S2C) / 3 (CoreSync S2C, D1+D2b) / 4 (Value S2C) / 5 (Feedback S2C, D2b) are registered by fixed number
+Channel: `radaraddon:console` PROTOCOL "2" (D2b: CoreSync carries Cables, Feedback added, CRT state gained Video; D5 added Seat); exactly ids
+0 (Act C2S) / 2 (PanelSync S2C) / 3 (CoreSync S2C, D1+D2b) / 4 (Value S2C) / 5 (Feedback S2C, D2b) / 6 (Seat S2C, D5) are registered by fixed number
 (D2a alone registered 0/2/4, the D1+D2a integration 0/2/3/4); main channel RadarAddonNetwork message count and PROTOCOL_VERSION unchanged against the D2a baseline.
 Codecs: ConsoleActPacket 18 B round trip, every truncation rejected, bad cell/action/NaN rejected at decode;
 ConsolePanelSyncPacket (16 parts, 3×3 CRT, label text) and ConsoleValuePacket round trip, oversize counts / unknown
@@ -185,7 +185,7 @@ def channel_contract():
     consts = dict(re.findall(r"ID_(\w+) = (\d+);", net))
     assert consts == {"ACT": "0", "TEMPLATE": "1", "PANEL_SYNC": "2", "CORE_SYNC": "3", "VALUE": "4", "FEEDBACK": "5", "SEAT": "6"}, consts
     used = re.findall(r"registerMessage\(ID_(\w+),", net)
-    assert used == ["ACT", "PANEL_SYNC", "CORE_SYNC", "VALUE", "FEEDBACK"], ("D2b registers exactly 0/2/3/4/5", used)
+    assert used == ["ACT", "PANEL_SYNC", "CORE_SYNC", "VALUE", "FEEDBACK", "SEAT"], ("D2b+D5 register exactly 0/2/3/4/5/6", used)
     assert "PLAY_TO_SERVER" in net.split("ID_PANEL_SYNC, ConsolePanelSyncPacket")[0], "only Act (0) is C2S"
     assert "ConsoleActPacket.class" in net and "PLAY_TO_SERVER" in net
     main = (root / "src/main/java/com/yourname/radaraddon/network/RadarAddonNetwork.java").read_text(encoding="utf-8")
@@ -198,7 +198,7 @@ def channel_contract():
     regs = [rel for rel in ("console/ConsoleContent.java", "console/ConsolePartsContent.java")
             if "ConsoleNetwork::register" in (fx.source(rel) or "")]
     assert regs == ["console/ConsoleContent.java"], ("channel registered exactly once in common setup", regs)
-    print(f"PASS channel contract: console v2 ids {used} (0/2/3/4/5), main messages {count(main)} and protocol {pv(main)} unchanged vs {fx.OLD_REV}")
+    print(f"PASS channel contract: console v2 ids {used} (0/2/3/4/5/6), main messages {count(main)} and protocol {pv(main)} unchanged vs {fx.OLD_REV}")
 
 
 def main():

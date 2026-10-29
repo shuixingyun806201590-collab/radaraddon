@@ -30,7 +30,7 @@ import java.util.function.Function;
 /**
  * 操作台核心 BE（TK-007 1.3/3.5/3.7）：唯一 tick 源。D1 负责成员（BFS 连通）、天线绑定（第五种控制台）、
  * 布局快照与掉落物携带数据；D2b 在这里持有线缆图 {@link ConsoleGraph} 并每 tick 全量求值（本 BE 即 {@link ConsoleGraphHost}）；
- * 雷达机 {@code RadarSet}（D3b）、席位 {@code Seats}（D5）先原样往返，不解释内容。
+ * 雷达机 {@code RadarSet}（D3b）、席位 {@code Seats}（D5，{@link ConsoleSeats} 读写）；雷达机先原样往返，不解释内容。
  */
 public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphHost {
 
@@ -57,7 +57,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
     private final Map<BlockPos, ConsolePanelBlockEntity> panelCache = new HashMap<>();
     /** D3b：雷达机状态；D1 只用其中 AntX/AntY/AntZ/AntEx。 */
     private CompoundTag radarSet = new CompoundTag();
-    /** D5：席位表。 */
+    /** D5：席位表 {@code [{DX,DY,DZ}]}（相对核心，≤ 4，{@link ConsoleSeats}）；谁坐着不存档。 */
     private ListTag seats = new ListTag();
     /** 最近一次完好布局（D6 修复/布局记录用），相对核心坐标。 */
     private CompoundTag layout = new CompoundTag();
@@ -176,6 +176,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
             ConsoleNetwork.coreChanged(this);
         }
         if (!yield && (changed || layout.isEmpty())) captureLayoutIfIntact(sl);
+        ConsoleSeats.validate(sl, this);
     }
 
     /**
@@ -354,6 +355,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         return radarSet;
     }
 
+    /** 席位表（{@link ConsoleSeats} 读写；D2b 把它加进包 3 时注意这是活对象）。 */
     public ListTag rawSeats() {
         return seats;
     }
@@ -387,11 +389,12 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
 
     /**
      * 天线页操作权（TK-007 1.3）：96 格内（船上按世界坐标换算），同船与开着核心界面由
-     * {@link AntennaBindOps#operatesConsole} 通用分支判。D5 在这里加"坐在该台席位上"。
+     * {@link AntennaBindOps#operatesConsole} 通用分支判；坐在本台席位上也算（D5）。
      */
     public static boolean mayOperateAntenna(ServerPlayer player, ConsoleCoreBlockEntity core) {
         if (player == null || core == null || core.level == null) return false;
         if (!player.isAlive() || player.isSpectator()) return false;
+        if (ConsoleSeats.isSeatedAt(player, core.worldPosition)) return true;
         return ShipBlockAccess.isPlayerNear(player, core.level, core.worldPosition, OPERATE_RANGE);
     }
 
