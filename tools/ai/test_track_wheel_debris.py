@@ -7,6 +7,8 @@
 - H1 R1 打飞（生产 TrackWheelKick + WheelDebris.kick）：机炮 / 大口径三档弹速 × 水平 45° / 正横 / 往下 35° × 车速 0 / 6 m/s，平地 / 台阶边 /
   30° 坡（坡上、坡下）/ 1.5 m 外 3 格墙：穿地 ≤ 1 cm、轮心不进实心（不穿过去）、10 s 内睡下、睡后不动；打飞速度表（大口径 200 m/s 在 5 m/s 到上限、
   机炮最后一发离车 1–2 m/s）、方向镜像、默认弹、偏心翻滚；同一发断履带的判定（TrackDamage.knockoffBreaksBelt）与断口（breakOnWheel）。
+- H R1 ③ 每块履带板记耐久（TrackPlates）的接线：NBT 只新增 / 老档折算、按板扣与断口、修理、客户端相位跟随与渲染、破甲射流进格点（纯函数与场景在
+  test_track_sim.py）。
 - H2（同一份生产 TrackLoop / TrackSlackEnd）：缺端轮那头环带不绕被删的轮子（它外上那四分之一圈 ±1 px 没有板；预设 × 格数 × 随机减震 ×
   车头 / 车尾 / 两头）、块数不变、静载环长与原来差不多（节距不挤）、环带折回圆 = 物理接地外形里换上的那个圆、单独一格没有环带；
   仿真里开动中的 drawPen 在 test_track_sim.py（idlerGone_ / sprocketGone_）。
@@ -33,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java/com/yourname/radaraddon"
 RES = ROOT / "src/main/resources"
 WHEEL = SRC / "vehicle/wheel"
-NEW_PURE = ["WheelDebris", "TrackSlackEnd", "TrackWheelKick"]
+NEW_PURE = ["WheelDebris", "TrackSlackEnd", "TrackWheelKick", "TrackPlates"]
 
 HARNESS = r'''
 package com.yourname.radaraddon.vehicle.wheel;
@@ -486,6 +488,7 @@ def static_checks():
     """H1 / H2 接线（读源码 / 资源）。返回 [(ok, label)]。"""
     out = []
     files = {"WheelDebris": WHEEL / "WheelDebris.java", "TrackSlackEnd": WHEEL / "TrackSlackEnd.java", "TrackWheelKick": WHEEL / "TrackWheelKick.java",
+             "TrackPlates": WHEEL / "TrackPlates.java",
              "WheelDebrisGround": WHEEL / "WheelDebrisGround.java", "ThrownWheelEntity": WHEEL / "ThrownWheelEntity.java",
              "ThrownWheelRenderer": SRC / "client/ThrownWheelRenderer.java", "ThrownWheelGeoModel": SRC / "client/ThrownWheelGeoModel.java",
              "TrackAxleCubes": SRC / "client/TrackAxleCubes.java"}
@@ -600,6 +603,41 @@ def static_checks():
     out.append(("if (TrackAxleCubes.axle(cube)) continue;" in twr and "b.setHidden(!show);" in twr and "e.renderQuat(partialTick)" in twr
                 and "WheelDebris.hubX(kind)" in twr and "RenderType.entityCutoutNoCull" in twr,
                 "地上的轮子：只画那个端轮骨骼（不画轮轴：断轴留在车上），按物理朝向插值转、轮心对到实体位置"))
+    # TR-6 H R1 ③ 每块履带板记耐久、跟着履带转（纯函数 / 场景在 test_track_sim.py 的 platesunit_ / autohits_ / plateBreak_）
+    write, read = _method(be, "protected void write(CompoundTag tag, boolean clientPacket)"), _method(be, "protected void read(CompoundTag tag, boolean clientPacket)")
+    step, cli = _method(be, "private void stepPlates()"), _method(be, "private void clientPlates()")
+    bph = _method(be, "private boolean beltPlateHit(Vec3 at, double dmg)")
+    out.append(('tag.putIntArray("TrackPlateDmg", plates.pack());' in write and 'tag.putFloat("TrackBeltPhase", (float) plates.phase());' in write
+                and 'tag.putDouble("TrackBeltHp", beltHp);' in write and 'tag.getIntArray("TrackPlateDmg")' in read
+                and 'tag.getFloat("TrackBeltPhase")' in read and 'beltHp = hp(tag, "TrackBeltHp");' in read
+                and "p.fold(lp, i, c.beltHp);" in step and "c.beltHp = TrackDamage.FULL;" in step,
+                "③ NBT 只新增（排尾格 TrackPlateDmg 受损板 / TrackBeltPhase 相位，存盘 + 同步）；老键 TrackBeltHp 照写照读，老档按格耐久由排尾格折到当时在那格的板上"))
+    out.append(("broke = beltPlateHit(at, dmg);" in hit and "p.hit(lp, (at.y - y0) * 16.0, ((at.x - a.x) * bx + (at.z - a.z) * bz) * 16.0, dmg)" in bph
+                and "p.position(lp, k, q);" in bph and "c.beltHp = 0.0;" in bph and "c.breakHint = new Vec3(" in bph
+                and "TrackPlates.cellOf(q[1], lp.cells)" in bph and "if (rowState == TrackDamage.OK) p.advance(visRoll * HYDRO_TICK, restStepPx);" in step,
+                "③ 打在履带板上：排尾格按命中点扣那块（离销近两块分）；某块到 0 → 它此刻所在的格记断、断口提示 = 它此刻的位置（排尾格照 TR-5 断带）；"
+                "相位按排尾格履带线速度走，断了 / 甩掉不走"))
+    out.append(("repairPlatesHere(brokenHere);" in rep and "p.repairDeadNear(lp, rowIndex())" in be and "if (lead.plates != null) lead.plates.repairAll();" in rep
+                and "if (lead.plates != null) lead.plates.repairAll();" in now and "|| plateHp() < TrackDamage.FULL;" in be
+                and "Math.min(beltHp, plateHp())" in be,
+                "③ 修理：同一个时间修好此刻在本格的板（+ 负重轮 / 端轮）；接回甩掉的 / 测试指令整排板修好；本格有受损板算要修；护目镜显示本格最差那块"))
+    chainc = _text(SRC / "client/TrackChainClient.java")
+    hud = _text(SRC / "client/TrackDriveState.java")
+    out.append(("p.follow(phaseSync, phaseSnap, PHASE_SNAP)" in cli and "p.blend(PHASE_BLEND);" in cli and "p.unpack(plateSync);" in cli
+                and "double dist = TrackPlates.distance(loop, count, be.renderPhase(partial));" in rend
+                and rend.index("double dist = TrackPlates.distance(") < rend.index("loop.links(dist, count, linkY, linkZ, linkRot);")
+                and "shade(Math.min(be.plateHp(k), cellBelt[cellOf(linkZ[k], n)]))" in rend and "be.sprocketTurn(partialTick)" in rend
+                and "double dist = be.wheelDistance(partialTick);" in rend and "lead.wheelDistance(partial), hp[0], hp[1]);" in chainc
+                and "lead.plateWorst() / TrackDamage.FULL" in hud
+                and "TrackPlates.distance(lp, lead.plates.count(), lead.renderPhase(partial))" in _method(be, "public double renderDistance(float partial)"),
+                "③ 客户端：板相位两次同步之间按同一线速度走、同步来的差平滑跟（差大直接对齐）；渲染器按板相位摆板（第 k 块 = 记耐久的第 k 块）、"
+                "按各块耐久变暗跟着走、主动轮跟板咬合；轮子转角 / 上段松紧差分仍按连续行驶距离；断带链条起铺按板相位；HUD 这一侧 = 最差那块"))
+    wds, job = _text(SRC / "destruction/WeaponDestructionService.java"), _text(SRC / "destruction/DestructionJob.java")
+    arm = _text(WHEEL / "TrackArmor.java")
+    out.append(("TrackArmor.heat(level,pos,job.jetEntry(cell));" in wds and "Vec3 jetEntry(DestructionCell cell){" in job
+                and "Vec3 o=frame.origin,d=frame.vector(wd.normalize());" in job
+                and "public static boolean heat(Level level, BlockPos pos, @Nullable Vec3 entry)" in arm and "return heat(level, pos, null);" in arm,
+                "③ 破甲射流：带射流进这一格的点（射流线从这一域原点沿方向进格处，船坞坐标）找打在哪块板上；没有射流线 / 没穿过这格（绝对区）= 格中心"))
     loop = _text(WHEEL / "TrackLoop.java")
     out.append(("public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,\n\t\t\tboolean goneF, boolean goneR)" in loop
                 and "if (!goneF && !goneR) return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);" in loop,

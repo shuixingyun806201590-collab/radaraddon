@@ -15,6 +15,8 @@
 - TR-6 H 端轮被打飞（R1：生产 TrackWheelKick 按弹的动量打飞 + 同一发断履带，断口在那只端轮的弧上，走 TR-5 断带链条）：右侧诱导轮 / 主动轮，
   平地 / 过坎 / 上台阶后倒拖 / 倒车过坎，画面履带 drawPen 照总门、断带链条还按环带摆的板不绕被删的轮子（goneWrap）；掉下来的轮子本身的物理在
   test_track_wheel_debris.py。
+- TR-6 H R1 ③ 每块履带板记耐久、跟着履带转（生产 TrackPlates）：命中 → 板号 / 离销分伤、渲染器摆板 = 记耐久的板、走 N 块后的位置、跨圈、老档折算、
+  修一格、存盘读回、客户端相位跟随；机炮打几发断（散布 0 / 0.1 / 0.25 / 0.5 m、开着车、侧裙）；开着车打同一块两次，断在那块此刻的位置。
 
 Run: python tools/ai/test_track_sim.py [--jdk <JDK directory>] [--verbose] [--dump <replays.json>]
 """
@@ -321,6 +323,9 @@ public class TrackSimProbe {
   dv = dv.mul(speed / dv.length());
   return new double[]{dv.x, dv.y, dv.z};
  }
+ /** TR-6 H R1 ③ 每侧排尾格的板（生产 TrackPlates；null = 不跑）与静载节距：同 TrackBlockEntity.stepPlates，这一排完好时按排尾格履带线速度积分相位。 */
+ TrackPlates[] plates;
+ double[] restStepS = new double[2];
  /** TR-6 F 平衡肘（同 TrackBlockEntity.trackFlags：TrackBogie.role 按格号配对，负重轮没了的格和它的同组格不配）。 */
  boolean bogie = false;
  int bogieFlag(int i) {
@@ -545,6 +550,8 @@ public class TrackSimProbe {
   double nl = Math.sqrt(nx * nx + ny * ny + nz * nz + nw * nw);
   qx = nx / nl; qy = ny / nl; qz = nz / nl; qw = nw / nl;
   for (int i = 0; i < 2 * N; i++) if (r.compression()[i] > 0) spin[i] += r.rollSpeed()[i] / R * DT;
+  // TR-6 H R1 ③ 同服务端：排尾格履带线速度积分板相位（这一排完好时）
+  if (plates != null) for (int s = 0; s < 2; s++) if (plates[s] != null && unw[s] == null) plates[s].advance(r.rollSpeed()[s * N + N - 1] * DT, restStepS[s]);
   // 急刹：接地格里履带线速度 = 0（抱死）的比例
   if (speed() > 1.0 && brake >= 1) for (int i = 0; i < 2 * N; i++) if (r.compression()[i] > 0) { slideSteps++; if (Math.abs(r.rollSpeed()[i]) < 1e-9) lockSteps++; }
   step++;
@@ -1520,6 +1527,145 @@ public class TrackSimProbe {
   return p;
  }
 
+ /**
+  * TR-6 H R1 ③ 每块板记耐久的纯函数（生产 TrackPlates，轻 / 重 × 5 格、默认外形、20 组随机减震）：命中点 → 板号（板心正好是那块）、离销 0.2 节距内
+  * 两块分伤（销上各半）、渲染器按 TrackPlates.distance 摆出来的第 k 块就是记耐久的第 k 块、履带走 N 块后第 k 块在原来第 k + N 块处、跨圈不跳；
+  * 老档按格耐久折到当时在那格的板、修本格只修此刻在本格的板、存盘 / 换块数读回；客户端跟服务端相位（3% 速度差、每 2 s 同步一次、晚 2 tick）。
+  */
+ static void platesUnit(WheelKind kind, int cells) {
+  String sc = "platesunit_" + kind.id;
+  int[] pr = TrackPose.presets(kind)[0];
+  int count = TrackLoop.linkCount(kind, cells, pr[0], pr[1], pr[0], pr[1]);
+  double rs = TrackPlates.restStep(kind, cells, pr[0], pr[1], pr[0], pr[1]);
+  boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
+  Random rnd = new Random(7);
+  double mapErr = 0, splitErr = 0, phaseErr = 0, drawErr = 0, wrapJump = 0;
+  int foldBad = 0, repairBad = 0, packBad = 0, foldN = Integer.MAX_VALUE;
+  int[] idx = new int[2]; double[] w = new double[2], q = new double[2], q2 = new double[2], pt = new double[4];
+  for (int it = 0; it < 20; it++) {
+   double[] us = new double[cells];
+   for (int i = 0; i < cells; i++) us[i] = it == 0 ? 0.0 : (rnd.nextDouble() * 2 - 1) * 3.0;
+   TrackLoop lp = TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[cells - 1], skirt));
+   TrackPlates tp = new TrackPlates(count);
+   tp.setPhase(rnd.nextDouble() * count);
+   for (int k = 0; k < count; k++) {
+    tp.position(lp, k, q);
+    mapErr = Math.max(mapErr, Math.abs(TrackPlates.wrapSym(tp.coord(lp, TrackPlates.nearestArc(lp, q[0], q[1])) - k, count)));
+    // 销上（±0.5）各半；离销 0.1（0.4）分 1/4 给销另一边那块；离销 0.25（板心外 0.25）全归这块
+    double[][] want = {{0.5, 0.5, 0.5}, {0.4, 0.75, 0.25}, {0.25, 1.0, 0.0}, {-0.4, 0.75, 0.25}, {-0.15, 1.0, 0.0}};
+    for (double[] o : want) {
+     lp.point(TrackPlates.arc(lp, count, tp.phase(), k + o[0]), pt);
+     TrackPlates.spread(tp.coord(lp, TrackPlates.nearestArc(lp, pt[0], pt[1])), count, idx, w);
+     int other = (int) TrackPlates.wrap(k + (o[0] > 0 ? 1 : -1), count);
+     double e;
+     if (Math.abs(o[0]) == 0.5) e = Math.abs(w[0] - 0.5) + Math.abs(w[1] - 0.5) + ((idx[0] == k && idx[1] == other || idx[0] == other && idx[1] == k) ? 0 : 1);
+     else e = Math.abs(w[0] - o[1]) + Math.abs(w[1] - o[2]) + (idx[0] == k ? 0 : 1) + (o[2] > 0 && idx[1] != other ? 1 : 0);
+     splitErr = Math.max(splitErr, e);
+    }
+   }
+   // 渲染器按 TrackPlates.distance 摆的第 k 块：板坐标就是 k（变暗的就是受损的那块）
+   double[] ys = new double[count], zs = new double[count], rots = new double[count];
+   lp.links(TrackPlates.distance(lp, count, tp.phase()), count, ys, zs, rots);
+   for (int k = 0; k < count; k++) drawErr = Math.max(drawErr, Math.abs(TrackPlates.wrapSym(tp.coord(lp, TrackPlates.nearestArc(lp, ys[k], zs[k])) - k, count)));
+   // 履带走 N 块：第 k 块在原来第 k + N 块处
+   int nn = 1 + rnd.nextInt(count - 1);
+   double[][] before = new double[count][2];
+   for (int k = 0; k < count; k++) tp.position(lp, k, before[k]);
+   tp.advance(nn * rs / 16.0, rs);
+   for (int k = 0; k < count; k++) { tp.position(lp, k, q); double[] b0 = before[(k + nn) % count]; phaseErr = Math.max(phaseErr, Math.hypot(q[0] - b0[0], q[1] - b0[1])); }
+   // 跨圈：相位 n − ε 与 −ε（取模后）摆出来同一处
+   TrackPlates ta = new TrackPlates(count), tb = new TrackPlates(count);
+   ta.setPhase(count - 1e-7); tb.setPhase(-1e-7);
+   for (int k = 0; k < count; k++) { ta.position(lp, k, q); tb.position(lp, k, q2); wrapJump = Math.max(wrapJump, Math.hypot(q[0] - q2[0], q[1] - q2[1])); }
+   // 老档：第 2 格耐久 40 → 此刻在第 2 格的板 = 40，其余完好
+   TrackPlates tf = new TrackPlates(count);
+   tf.setPhase(tp.phase());
+   tf.fold(lp, 2, 40.0);
+   int inCell = 0;
+   for (int k = 0; k < count; k++) {
+    tf.position(lp, k, q);
+    boolean in = TrackPlates.cellOf(q[1], cells) == 2;
+    if (in) inCell++;
+    if (Math.abs(tf.hp(k) - (in ? 40.0 : TrackDamage.FULL)) > 1e-9) foldBad++;
+   }
+   foldN = Math.min(foldN, inCell);
+   // 修第 1 格：此刻在第 1 格的板修好、别的不动
+   TrackPlates tr = new TrackPlates(count);
+   tr.setPhase(tp.phase());
+   for (int k = 0; k < count; k++) { tr.position(lp, k, q); tr.hit(lp, q[0], q[1], 10.0); }
+   tr.repairCell(lp, 1);
+   for (int k = 0; k < count; k++) {
+    tr.position(lp, k, q);
+    if (Math.abs(tr.hp(k) - (TrackPlates.cellOf(q[1], cells) == 1 ? TrackDamage.FULL : 90.0)) > 1e-9) repairBad++;
+   }
+   // 修断在第 2 格的那一处：断的那块（在第 2 格）修好；离得远的格（第 0 格）修不到它
+   TrackPlates td = new TrackPlates(count);
+   td.setPhase(tp.phase());
+   int kd = -1;
+   for (int k = 0; k < count && kd < 0; k++) { td.position(lp, k, q); if (TrackPlates.cellOf(q[1], cells) == 2 && q[0] < 8.0) kd = k; }
+   if (kd >= 0) {
+    td.position(lp, kd, q);
+    if (td.hit(lp, q[0], q[1], 150.0) != kd || td.repairDeadNear(lp, 0) != 0 || td.repairDeadNear(lp, 2) != 1 || td.hp(kd) != TrackDamage.FULL) repairBad++;
+   } else repairBad++;
+   // 存盘读回：耐久逐块同（0.01 内）、相位另存；换块数：受损块数 / 最差不变
+   TrackPlates tq = new TrackPlates(count);
+   for (int j = 0; j < 6; j++) { int k = rnd.nextInt(count); tq.position(lp, k, q); tq.hit(lp, q[0], q[1], 5 + rnd.nextDouble() * 60); }
+   TrackPlates tu = new TrackPlates(count);
+   tu.unpack(tq.pack());
+   for (int k = 0; k < count; k++) if (Math.abs(tu.hp(k) - tq.hp(k)) > 0.01) packBad++;
+   TrackPlates tz = tq.resized(count + 3);
+   if (Math.abs(tz.worst() - tq.worst()) > 0.01) packBad++;
+  }
+  // 客户端跟服务端：服务端 5 m/s，客户端按晚 2 tick 收到的速度、多走 3%；每 40 tick 收一次服务端 2 tick 前的相位（头一次直接对齐），每 tick 跟 0.2
+  TrackPlates srv = new TrackPlates(count), cli = new TrackPlates(count);
+  srv.setPhase(count * 0.37);
+  double[] hist = new double[3];
+  double syncErr = 0;
+  boolean first = true;
+  for (int tick = 0; tick < 2000; tick++) {
+   double v = 5.0 * (1.0 + 0.3 * Math.sin(tick * 0.01));
+   srv.advance(v * 0.05, rs);
+   hist[tick % 3] = srv.phase();
+   cli.advance(v * 1.03 * 0.05, rs);
+   if (tick % 40 == 2) { cli.follow(hist[(tick + 1) % 3], first, 4.0); first = false; }
+   cli.blend(0.2);
+   if (tick > 40) syncErr = Math.max(syncErr, Math.abs(TrackPlates.wrapSym(cli.phase() - hist[(tick + 1) % 3], count)));
+  }
+  out(sc, "mapErr", mapErr); out(sc, "splitErr", splitErr); out(sc, "drawErr", drawErr); out(sc, "phaseErr", phaseErr); out(sc, "wrapJump", wrapJump);
+  out(sc, "foldBad", foldBad); out(sc, "foldCell", foldN); out(sc, "repairBad", repairBad); out(sc, "packBad", packBad); out(sc, "syncErr", syncErr);
+ }
+
+ /**
+  * TR-6 H R1 ③ 机炮穿甲打履带打几发断（报告用）：静载环带，瞄下段第 2 格，命中点沿履带正态散布 σ（m），每发 TrackDamage.damage（机炮 25，侧裙后 15），
+  * 打到某块到 0 为止；moving = 车 3 m/s、每 0.25 s 一发（瞄点跟着车身，履带在瞄点下面走）；centre = 瞄点正好在一块板心上（否则板相位随机，
+  * 瞄点可能落在销附近、两块分伤）。2000 次平均。
+  */
+ static double autoHits(WheelKind kind, int cells, double sigma, double speed, boolean skirt, boolean centre, long seed) {
+  int[] pr = TrackPose.presets(kind)[0];
+  int count = TrackLoop.linkCount(kind, cells, pr[0], pr[1], pr[0], pr[1]);
+  double rs = TrackPlates.restStep(kind, cells, pr[0], pr[1], pr[0], pr[1]);
+  TrackLoop lp = TrackLoop.of(kind, new double[cells], pr[0], pr[1], pr[0], pr[1]);
+  double[] pt = new double[4];
+  double zAim = -16.0 * (cells - 1 - 2);
+  double sAim = TrackPlates.nearestArc(lp, 0.0, zAim);
+  Random rnd = new Random(seed);
+  double dmg = TrackDamage.damage(TrackDamage.AUTO_AP, false, skirt), total = 0;
+  for (int trial = 0; trial < 2000; trial++) {
+   TrackPlates tp = new TrackPlates(count);
+   tp.setPhase(rnd.nextDouble() * count);
+   if (centre) { double f = tp.coord(lp, sAim); tp.setPhase(tp.phase() + f - Math.rint(f)); }
+   int hits = 0;
+   while (hits < 1000) {
+    hits++;
+    lp.point(sAim + rnd.nextGaussian() * sigma * 16.0, pt);
+    if (tp.hit(lp, pt[0], pt[1], dmg) >= 0) break;
+    tp.advance(speed * 0.25, rs);
+   }
+   total += hits;
+  }
+  return total / 2000.0;
+ }
+
  public static void main(String[] args) {
   boolean dumping = args.length > 0 && args[0].equals("dump");
   // --tr5：只跑 TR-5 断带链条场景（开发时快速看；完整验收跑全部）
@@ -2135,6 +2281,67 @@ public class TrackSimProbe {
        + "断带链条边开边铺；这一侧不驱动，拖着直走到铺完、刹停", "flat");
     }
    }
+   // TR-6 H R1 ③ 每块履带板记耐久、跟着履带转（用户 10-29「…真实的打哪哪断」）：纯函数单测 + 机炮打几发断 + 开着车打同一块板两次：
+   // 停着第一发机炮打在右侧第 2 格下段 → 那块受损；开 3 m/s 再刹停（履带走了十几块）→ 照那块此刻的位置打第二发大口径 → 断的是那块、断口在它此刻的
+   // 位置（不是第一发打中的地方），渲染器摆出来变暗的那块就在那里
+   if (!only5) {
+    platesUnit(kind, NC);
+    String sa = "autohits_" + kind.id;
+    out(sa, "s0", autoHits(kind, NC, 0.0, 0.0, false, true, 11));
+    out(sa, "pin0", autoHits(kind, NC, 0.0, 0.0, false, false, 17));
+    out(sa, "s10", autoHits(kind, NC, 0.1, 0.0, false, false, 12));
+    out(sa, "s25", autoHits(kind, NC, 0.25, 0.0, false, false, 13));
+    out(sa, "s50", autoHits(kind, NC, 0.5, 0.0, false, false, 14));
+    out(sa, "mv25", autoHits(kind, NC, 0.25, 3.0, false, false, 15));
+    out(sa, "skirt25", autoHits(kind, NC, 0.25, 0.0, true, false, 16));
+    double m0 = masses[ki][0];
+    TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+    p.run(1.5); p.measure = true;
+    int[] pr = TrackPose.presets(kind)[p.shape];
+    int count = TrackLoop.linkCount(kind, NC, pr[0], pr[1], pr[0], pr[1]);
+    double rs = TrackPlates.restStep(kind, NC, pr[0], pr[1], pr[0], pr[1]);
+    p.plates = new TrackPlates[]{new TrackPlates(count), new TrackPlates(count)};
+    p.restStepS = new double[]{rs, rs};
+    double[] us = new double[NC], q = new double[2], pt = new double[4];
+    boolean[] lost = new boolean[NC];
+    TrackLoop lp = p.rowLoop(1, us, lost);
+    TrackPlates tp = p.plates[1];
+    // 第一发：右侧第 2 格下段离它最近那块的板心
+    int j = (int) Math.round(tp.coord(lp, TrackPlates.nearestArc(lp, 0.0, -16.0 * (NC - 1 - 2)))) % count;
+    tp.position(lp, j, q);
+    double y1 = q[0], z1 = q[1];
+    int k1 = tp.hit(lp, y1, z1, TrackDamage.damage(TrackDamage.AUTO_AP, false, false));
+    double hpJ = tp.hp(j), ph0 = tp.phase();
+    p.rpmL = p.rpmR = p.rpmFor(3.0); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+    p.run(2.0);
+    p.rpmL = p.rpmR = 0; p.brake = 1;
+    p.run(2.0);
+    p.brake = 0;
+    double moved = TrackPlates.wrap(tp.phase() - ph0, count);
+    TrackLoop lp2 = p.rowLoop(1, us, lost);
+    tp.position(lp2, j, q);
+    double yj = q[0], zj = q[1];
+    // 第一发打中的地方现在是哪块；渲染器摆出来的第 j 块在哪
+    int atFirst = (int) Math.round(TrackPlates.wrap(tp.coord(lp2, TrackPlates.nearestArc(lp2, y1, z1)), count)) % count;
+    double[] ys = new double[count], zs = new double[count], rots = new double[count];
+    lp2.links(TrackPlates.distance(lp2, count, tp.phase()), count, ys, zs, rots);
+    double drawOff = Math.hypot(ys[j] - yj, zs[j] - zj);
+    int k2 = tp.hit(lp2, yj, zj, TrackDamage.damage(TrackDamage.BIG_AP, false, false));
+    TrackUnwind u = k2 >= 0 ? p.breakRow(1, TrackUnwind.nearestFraction(lp2, NC, yj, zj)) : null;
+    double breakErr = Double.NaN;
+    if (u != null) {
+     lp2.point(TrackUnwind.crossing(lp2, -8.0 * (NC - 1), pt) + u.breakFraction() * lp2.length, pt);
+     breakErr = Math.hypot(pt[0] - yj, pt[1] - zj);
+    }
+    String sc = "plateBreak_" + kind.id;
+    out(sc, "firstKept", k1 < 0 && Math.abs(hpJ - (TrackDamage.FULL - TrackDamage.DMG_AUTO)) < 1e-9 ? 1 : 0);
+    out(sc, "moved", moved);
+    out(sc, "killed", k2 == j ? 1 : 0);
+    out(sc, "breakErr", breakErr);
+    out(sc, "fromFirst", Math.hypot(yj - y1, zj - z1));
+    out(sc, "otherAtFirst", atFirst != j ? 1 : 0);
+    out(sc, "drawOff", drawOff);
+   }
    // TR-5 C 断带链条（验收 4 / 5）：轻 / 重各取第一种车重
    {
     double m0 = masses[ki][0];
@@ -2524,7 +2731,7 @@ public class TrackSimProbe {
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
-        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick"]
+        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
@@ -2698,6 +2905,26 @@ GATES = [
     ("sprocketGone_", "breakOff", "<=", 1.0, "TR-6 H R1 断口在被打飞那只端轮的弧上"),
     ("idlerGone_", "done", ">=", 1, "TR-6 H R1 断带链条拖着铺完（整条落地）"),
     ("sprocketGone_", "done", ">=", 1, "TR-6 H R1 断带链条拖着铺完（整条落地）"),
+    ("platesunit_", "mapErr", "<=", 1e-3, "TR-6 H R1 ③ 命中点 → 板号：打在第 k 块板心算第 k 块（板坐标误差 ≤ 0.001 块；20 组随机减震）"),
+    ("platesunit_", "splitErr", "<=", 1e-3, "TR-6 H R1 ③ 离销 0.2 节距以内两块分伤：销上各半、离销 0.1 分 1/4、板心 ±0.25 内全归这块"),
+    ("platesunit_", "drawErr", "<=", 0.15, "TR-6 H R1 ③ 渲染器按板相位摆出来的第 k 块就是记耐久的第 k 块（变暗跟着那块走；板坐标差 ≤ 0.15 块）"),
+    ("platesunit_", "phaseErr", "<=", 1e-6, "TR-6 H R1 ③ 履带走 N 块后第 k 块正在原来第 k + N 块的位置"),
+    ("platesunit_", "wrapJump", "<=", 1e-5, "TR-6 H R1 ③ 相位跨圈不跳"),
+    ("platesunit_", "foldBad", "<=", 0, "TR-6 H R1 ③ 老档按格的履带耐久折到当时在那格的板上（其余完好）"),
+    ("platesunit_", "foldCell", ">=", 3, "TR-6 H R1 ③ 老档折算有效：一格至少折到 3 块板"),
+    ("platesunit_", "repairBad", "<=", 0, "TR-6 H R1 ③ 修一格只修此刻在那格的板；断在那格的那块一起修好（远处的格修不到）"),
+    ("platesunit_", "packBad", "<=", 0, "TR-6 H R1 ③ 存盘 / 同步读回逐块同；换块数（格数 / 端轮偏移变了）最差那块不变"),
+    ("platesunit_", "syncErr", "<=", 2.0, "TR-6 H R1 ③ 客户端板相位跟服务端：3% 速度差、每 2 s 同步一次、晚 2 tick，差 ≤ 2 块"),
+    ("autohits_", "s0", "range", (4.0, 4.0), "TR-6 H R1 ③ 机炮穿甲都打在同一块板心上：4 发断（同 TR-4）"),
+    ("autohits_", "pin0", "range", (4.0, 8.0), "TR-6 H R1 ③ 同一点、板相位随机（可能打在销上两块分伤）：4–8 发"),
+    ("autohits_", "s25", ">=", 4.0, "TR-6 H R1 ③ 机炮散布 0.25 m：伤分到好几块，要打更多发（报告数）"),
+    ("plateBreak_", "firstKept", ">=", 1, "TR-6 H R1 ③ 机炮一发只伤命中点下那块（75），不断"),
+    ("plateBreak_", "moved", ">=", 10, "TR-6 H R1 ③ 场景有效：两发之间履带走了 ≥ 10 块"),
+    ("plateBreak_", "killed", ">=", 1, "TR-6 H R1 ③ 照那块此刻的位置打第二发：断的就是那块"),
+    ("plateBreak_", "breakErr", "<=", 1.0, "TR-6 H R1 ③ 断口在那块此刻的位置（≤ 1 px），走 TR-5 断带链条"),
+    ("plateBreak_", "fromFirst", ">=", 8.0, "TR-6 H R1 ③ 断口不在第一发打中的地方（那块跟着履带走开了 ≥ 2 块）"),
+    ("plateBreak_", "otherAtFirst", ">=", 1, "TR-6 H R1 ③ 第一发打中的地方现在是别的板"),
+    ("plateBreak_", "drawOff", "<=", 1.0, "TR-6 H R1 ③ 渲染器摆出来变暗的那块就在它此刻的位置（≤ 1 px）"),
     ("*", "drawPen", "<=", 0.03, "TR-5 画面履带（渲染器同式摆板，外表面 + 0.25 px 抓地齿，宽度左中右 × 板前中后）穿进地形 ≤ 3 cm（改前凸包环带 20–29 cm）"),
     ("*", "wheelPen", "<=", 0.001, "TR-5 画出来的负重轮底不低于履带内表面（环带下段离负重轮心 ≥ 接地圆半径）"),
     ("lostwheel_", "clear", ">=", 0.0, "TR-4 一格负重轮没了：车身不擦地"),

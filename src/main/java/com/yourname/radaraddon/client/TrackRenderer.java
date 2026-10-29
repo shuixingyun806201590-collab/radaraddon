@@ -10,6 +10,7 @@ import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
 import com.yourname.radaraddon.vehicle.wheel.TrackLoop;
+import com.yourname.radaraddon.vehicle.wheel.TrackPlates;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
 import com.yourname.radaraddon.vehicle.wheel.WheelKind;
 import javax.annotation.Nullable;
@@ -78,7 +79,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		BlockState s = be.getBlockState();
 		boolean front = s.hasProperty(TrackBlock.FRONT) && s.getValue(TrackBlock.FRONT);
 		boolean back = s.hasProperty(TrackBlock.BACK) && s.getValue(TrackBlock.BACK);
-		double dist = be.renderDistance(partialTick);
+		// 轮子转角按连续的行驶距离；履带板按排尾格的板相位摆（layoutLoop，TR-6 H R1 ③），主动轮跟板咬合（sprocketTurn）
+		double dist = be.wheelDistance(partialTick);
 		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), dist, be.rightSide(), front, back, be.endDy(), be.endDz(),
 				skirt(s), be.renderHydro(partialTick));
 		bone(model, "road", p.roadPosY, 0.0, p.roadRotX, !p.road);
@@ -104,7 +106,9 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		armBone(model, "idler_strut", p.idlerArmPosY + p.hydroPx, p.idlerArmPosZ, TrackPose.STRUT_ROT, len, !strut || p.type != TrackPose.FRONT_END);
 		armBone(model, "bogie_strut", 0.0, bg == null ? 0.0 : bg[1], TrackPose.STRUT_ROT, bh > TrackPose.STRUT_MIN ? bh + TrackPose.STRUT_UP : 1.0, bh <= TrackPose.STRUT_MIN);
 		bone(model, "idler", p.idlerPosY, p.idlerPosZ, p.idlerRotX, p.type != TrackPose.FRONT_END);
-		bone(model, "sprocket", p.sprocketPosY, p.sprocketPosZ, p.sprocketRotX, p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
+		double spr = be.sprocketTurn(partialTick);
+		bone(model, "sprocket", p.sprocketPosY, p.sprocketPosZ, Double.isFinite(spr) ? (be.rightSide() ? -spr : spr) : p.sprocketRotX,
+				p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
 		// TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（骨骼是同一模型共用的，每格都重设）
 		boolean roadDead = !(be.roadHp() > 0), endDead = p.type != TrackPose.MID && !(be.endHp() > 0);
 		roadShade = shade(be.roadHp());
@@ -116,7 +120,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		stubBone = p.type != TrackPose.MID && be.endGone() ? (p.type == TrackPose.FRONT_END ? "idler" : "sprocket") : null;
 		tilt(model, "idler", endDead && stubBone == null);
 		tilt(model, "sprocket", endDead && stubBone == null);
-		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, dist, partialTick, packedLight) : 0);
+		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, partialTick, packedLight) : 0);
 		bone(model, "link", 0.0, 0.0, 0.0, linkCount == 0);
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
 				packedLight, packedOverlay, red, green, blue, alpha);
@@ -148,9 +152,9 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 
 	/**
 	 * 排尾格：读整排各格的减震与两端端轮偏移，求环带，把 N 块履带板（右侧坐标 → 本格模型空间，左侧 z / 角取反）存进本帧数组；
-	 * 每块的光照取它正上方那一格。返回块数。
+	 * 每块的光照取它正上方那一格。返回块数。TR-6 H R1 ③ 板按排尾格的板相位摆（第 k 块 = 服务端记耐久的第 k 块），按各自耐久变暗、跟着履带走。
 	 */
-	private int layoutLoop(TrackBlockEntity be, double dist, float partial, int ownLight) {
+	private int layoutLoop(TrackBlockEntity be, float partial, int ownLight) {
 		WheelKind kind = be.kind();
 		int n = Math.max(1, be.rowCells());
 		double[] us = new double[n];
@@ -209,11 +213,13 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			linkShade = new float[count];
 			linkHide = new boolean[count];
 		}
+		double dist = TrackPlates.distance(loop, count, be.renderPhase(partial));
 		loop.links(dist, count, linkY, linkZ, linkRot);
 		// TR-5 B 上段松紧（TrackChain）：整条完好时按驱动张力下垂 / 绷直、高速抖；断带 / 诱导轮坏走下面 TR-4 的塌带
 		if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, us, dist, count, linkY, linkZ, linkRot, partial);
 		for (int k = 0; k < count; k++) {
-			linkShade[k] = shade(cellBelt[cellOf(linkZ[k], n)]);
+			// TR-6 H R1 ③ 每块按自己的耐久（跟着履带走）；断在这格 / 老档还没折算的按格
+			linkShade[k] = shade(Math.min(be.plateHp(k), cellBelt[cellOf(linkZ[k], n)]));
 			linkHide[k] = false;
 		}
 		// TR-4 断带 / 诱导轮坏（履带松了）：上段塌到负重轮上；断带再在断口拿掉两块板、两头往外翘。断口跟着履带走（断的那一刻定下是第几块板）

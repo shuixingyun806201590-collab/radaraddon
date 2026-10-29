@@ -815,7 +815,7 @@ def wiring():
     wds = (SRC / "destruction/WeaponDestructionService.java").read_text(encoding="utf-8")
     check("ExplosionEvent.Detonate" in guard and "instanceof com.yourname.radaraddon.destruction.DestructionExplosion) return;" in guard
           and "TrackExplosionGuard.filter(level, explosion.getToBlow())" in hooks
-          and "TrackArmor.isTrack(cell.state)" in wds and "if(cell.bored)com.yourname.radaraddon.vehicle.wheel.TrackArmor.heat(level,pos);" in wds,
+          and "TrackArmor.isTrack(cell.state)" in wds and "if(cell.bored)com.yourname.radaraddon.vehicle.wheel.TrackArmor.heat(level,pos,job.jetEntry(cell));" in wds,
           "爆炸不拆履带：Detonate / CBC 爆炸钩子剔除、自有爆炸逐格跳过、破甲射流按破甲扣")
     nap = (SRC / "munitions/big_cannon/NavalApImpact.java").read_text(encoding="utf-8")
     rcws = (SRC / "rcws/RcwsShellFlight.java").read_text(encoding="utf-8")
