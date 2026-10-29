@@ -61,7 +61,7 @@ jh17 / jh17-s25 连续攻击同一目标 6 轮以上，每一轮都在 400→200
 - Claude 10-29：`fix/jh2-multipass`（基线 996b2d94），按第 3 段实现。
 - 测试：`test_ga_multipass` 41/41（`--old` 10 过 16 败）；test_ga_planner 198/198（接线检查 `p.agm` 一处跟着改成 `agm.rounds`）；test_ga_flight 28/0、test_ga_aim 28/0、test_heli_planner 68、test_tac_planner 60、test_ai_legacy_restore 37（需完整历史，`git fetch --unshallow` 后跑）、test_ai_close_guns 24、test_taov_pilot_authority 15、test_ai_feud 7、test_taov_flight_model 12、test_jar_ai_blueprint 67、test_munition_same_launcher 15、test_ai_terrain_tickets 22、test_campaign_nuke_mission 81 全过。test_heli_aim 需 Gradle 类路径文件，未跑。
 - 修前 → 修后（S1，静止玩家；"新"= JH-1 解算落点离打击点中位）：第 2–6 轮进入俯角 37–39° → 29–30°；火箭 0 → 19–21 发 / 轮，机炮 0–74 → 73 tick / 轮；落点 0.0 m（与第 1 轮相同）。移动 VS 车 S1：8 轮每轮火箭 17–25、炮 67–81 tick，离打击点 0.5–0.8 m（第 1 轮 0.5 m）。S-25O S1：8 轮每轮 4 发。
-- 编译：纯规则类（GaPlanner、GaAgmStock、GaBallistics 及依赖）javac 通过。Forge 类路径：见下方补记。
+- 编译：纯规则类（GaPlanner、GaAgmStock、GaBallistics 及依赖）javac 通过。Forge 类路径：本机装 JDK 17 后 `gradlew compileJava` 能拉 Forge 依赖，但仓库没有 `libs/`（TAOV / VS 等本地 jar），Mixin 注解处理器报 100 条"Mixin has no targets / target could not be found"后 javac 停；基线 996b2d94 同命令同 100 条，逐行 diff 相同，改动文件无报错——**不能算 Forge 编译通过**，第 4 段第 3 条留给合线构建者（D:/5 有 libs）用 `compileJava --offline` / `reobfJar --offline` 核对。
 - 运行待验：第 4 段第 4 条全部。
 
 ## 7 风险与未知
