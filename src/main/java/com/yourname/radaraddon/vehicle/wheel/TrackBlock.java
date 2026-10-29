@@ -23,8 +23,6 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
 
 /**
  * TR-1 履带（新 ID：{@code track_light} / {@code track_heavy}）。顶层类。
@@ -32,7 +30,8 @@ import net.minecraftforge.fml.DistExecutor;
  * 模块式：一格一个带减震的负重轮；沿车身侧面朝同一车头（{@code facing}）、同一侧（{@code side}）排成一排就连成一条履带，
  * {@code front} / {@code back} = 前 / 后一格是不是同种、同朝向、同侧的履带（端格画诱导轮 / 主动轮）。
  * 转轴水平、垂直于车头，只有内侧面接 Create 传动杆；转速沿排传给相连的格（见 {@link TrackBlockEntity}），一根轴带整条履带。
- * 转向只靠两侧转速差（履带轮不转向）。红石：顶面或内侧面 = 刹车。空手潜行右键 = 调加速度。扳手右键点侧面 = 换边，点顶 / 底面 = 转 90°。
+ * 转向只靠两侧转速差（履带轮不转向）。红石：内侧面 = 刹车，顶面 = 本格液气升高（TR-6 E，{@link TrackHydro}）。空手潜行右键顶面以外的面 = 调加速度。
+ * 扳手右键点侧面 = 换边，点顶 / 底面 = 转 90°。
  * TR-2：扳手左键调端轮 / 换外形 / 拆装侧裙（{@link TrackAdjust}）；{@code skirt} = 这一格画侧裙和挡泥板（整排一起切）。
  */
 public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
@@ -148,12 +147,9 @@ public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 	@Override
 	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
 			BlockHitResult hit) {
-		// TR-3 空手（不潜行）右键 = 履带悬挂界面（液气通道 / 端轮 / 外形 / 侧裙）；空手潜行仍是循环加速度档
-		if (player.getItemInHand(hand).isEmpty() && !player.isShiftKeyDown()) {
-			if (level.isClientSide) DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.yourname.radaraddon.client.TrackClientHooks.openConfig(pos));
-			return InteractionResult.sidedSuccess(level.isClientSide);
-		}
-		return WheelBlockUse.cycleAccel(level, pos, player, hand, hit);
+		// TR-6 E 不弹界面：空手右键 = 动作栏看本格悬挂，空手潜行右键顶面 = 液气行程 +25%（TrackHydroClicks）；空手潜行点其他面仍是循环加速度档
+		InteractionResult r = TrackHydroClicks.use(level, pos, player, hand, hit);
+		return r != InteractionResult.PASS ? r : WheelBlockUse.cycleAccel(level, pos, player, hand, hit);
 	}
 
 	@Override

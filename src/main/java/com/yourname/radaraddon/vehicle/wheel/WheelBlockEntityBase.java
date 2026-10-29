@@ -62,6 +62,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** EM-1：地形条带所在的甲板船（0 = 世界地面）。 */
 	private long deckId;
 	private int idleTicks;
+	/** TR-6 G：上次采地形条带时本船的 {@link VsWheelInducer#terrainEpoch}。 */
+	private long terrainSeen;
 	private float stressImpact = (float) WheelTuning.STRESS_MIN;
 	private int stressCooldown;
 	private int syncCooldown;
@@ -172,8 +174,10 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			deckId = 0;
 		} else {
 			// 站在别的船甲板上（EM-1）：甲板一直在动，每 tick 在甲板船坞坐标里重采；世界地面静止时按旧规则省采样
-			boolean idle = deckId == 0 && Math.abs(speedAlong) < 0.05 && !cmd.driving();
+			// TR-6 G：本船履带刚碾碎了墙（地形变了）→ 静止也立刻重采，物理不再顶着已经没了的墙
+			boolean idle = deckId == 0 && Math.abs(speedAlong) < 0.05 && !cmd.driving() && ind.terrainEpoch() == terrainSeen;
 			if (ground == null || !idle || ++idleTicks >= IDLE_RESAMPLE_TICKS) {
+				terrainSeen = ind.terrainEpoch();
 				long now = System.nanoTime();
 				WheelVec down = pose != null ? pose.rot().apply(new WheelVec(0, -1, 0)) : new WheelVec(0, -1, 0);
 				WheelVec ownVel = pose != null ? pose.pointVelocity(anchor) : WheelVec.ZERO;
@@ -183,7 +187,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 					ground = deck.ground();
 					deckId = deck.deckId();
 				} else {
-					ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
+					ground = WheelGround.sample(groundProbe(anchor, ownVel.addScaled(heading, -speedAlong)), anchor, heading, speedAlong,
 							groundReach(), kind.travel + extensionNow(), now, stepAssistMax(speedAlong), kind.isTrack(), sampleHalfWidth());
 					deckId = 0;
 				}
@@ -304,6 +308,14 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** TR-3 交给物理线程前给地形条带挂上接地外形：默认不挂（圆轮）；履带格挂整格平段 + 端轮（{@link TrackPose#shoe}）。 */
 	protected WheelGround withShoe(WheelGround g) {
 		return g;
+	}
+
+	/**
+	 * 世界地面的地形高度探针（主线程；{@code anchor} = 挂点世界坐标、{@code lateralVel} = 挂点去掉沿车头分量的速度 m/s）：默认只看方块
+	 * （{@link WheelLevelProbe}）；TR-5 履带格再叠上地上的链条（{@link TrackChainProbe}）。
+	 */
+	protected WheelHeightProbe groundProbe(WheelVec anchor, WheelVec lateralVel) {
+		return new WheelLevelProbe(level);
 	}
 
 	/** 台阶辅助高度（格）：默认 {@link WheelTuning#STEP_ASSIST_MAX}；TR-2 履带按端轮抬高覆盖（{@code speedAlong} 正 = 前进）。 */

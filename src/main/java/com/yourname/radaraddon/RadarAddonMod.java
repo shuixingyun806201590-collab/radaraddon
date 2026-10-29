@@ -724,6 +724,9 @@ public class RadarAddonMod {
          return new OrdinanceTelMenu(windowId, inv, pos, nest);
       })
    );
+   public static final RegistryObject<MenuType<com.yourname.radaraddon.menu.ShipCoreMenu>> SHIP_AI_CORE_MENU = MENUS.register(
+      "ship_ai_core", () -> IForgeMenuType.create((windowId, inv, data) -> new com.yourname.radaraddon.menu.ShipCoreMenu(windowId, inv, data.readBlockPos()))
+   );
    public static final RegistryObject<EntityType<OrdinanceMissileEntity>> ORDINANCE_MISSILE = ENTITIES.register(
       "ordinance_missile",
       () -> Builder.<OrdinanceMissileEntity>of(OrdinanceMissileEntity::new, MobCategory.MISC)
@@ -962,6 +965,12 @@ public class RadarAddonMod {
       "thrown_track",
       () -> Builder.<com.yourname.radaraddon.vehicle.wheel.ThrownTrackEntity>of(com.yourname.radaraddon.vehicle.wheel.ThrownTrackEntity::new, MobCategory.MISC)
             .sized(0.6F, 0.2F).fireImmune().noSummon().clientTrackingRange(10).updateInterval(200).build("thrown_track")
+   );
+   // TR-6 H 打掉的端轮（新增实体 ID radaraddon:thrown_wheel）：诱导轮 / 主动轮耐久打到 0 掉下车，自己的刚体物理落地滚倒睡下，扳手修时捡回去
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.vehicle.wheel.ThrownWheelEntity>> THROWN_WHEEL = ENTITIES.register(
+      "thrown_wheel",
+      () -> Builder.<com.yourname.radaraddon.vehicle.wheel.ThrownWheelEntity>of(com.yourname.radaraddon.vehicle.wheel.ThrownWheelEntity::new, MobCategory.MISC)
+            .sized(0.9F, 0.9F).fireImmune().noSummon().clientTrackingRange(10).updateInterval(1).build("thrown_wheel")
    );
    // EM-1 电磁弹射器（新增 ID）：轨道段（起点段带方块实体 = 弹射器本体）/ 控制台（遥控面板），见 docs/ai/tasks/2026-10-27-emals-deck.md
    public static final RegistryObject<Block> EMALS_TRACK_BLOCK = BLOCKS.register(
@@ -1993,6 +2002,10 @@ public class RadarAddonMod {
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
             com.yourname.radaraddon.client.rcws.RcwsClientConfig.SPEC,
             com.yourname.radaraddon.client.rcws.RcwsClientConfig.FILE);
+         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+            net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+            com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.SPEC,
+            com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.FILE);
       }
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(

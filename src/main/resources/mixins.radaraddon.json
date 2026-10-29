@@ -6,8 +6,9 @@
     "refmap": "mixins.radaraddon.refmap.json",
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
-    "create.MixinContraptionCampaign",
+        "create.MixinContraptionCampaign",
         "MixinDestructionBlockRevision",
+        "MixinTrackShellGuard",
         "MixinLivingAppliedDamage",
         "MixinDestructionParticles",
         "cbc.MixinOwnCannonDestruction",
@@ -64,6 +65,7 @@
         "cbc.MixinCbcArmorWeakFire",
         "cbc.MixinAbstractAutocannonProjectile",
         "cbc.MixinAbstractBigCannonProjectile",
+        "cbc.MixinCannonProjectileTrackScope",
         "cbc.MixinAbstractCannonProjectileGas",
         "cbc.MixinAbstractCannonProjectileMunition",
         "cbc.MixinAbstractCannonProjectileTorpedoNet",
@@ -144,11 +146,14 @@
         "MixinBlockEntityRackVisualShift"
     ],
     "client": [
+        "cbc.MixinAutocannonImpactVisual",
+        "cbc.MixinFlakImpactVisual",
         "cbc.MixinPitchOrientedRecoilAnim",
         "client.MixinMouseHandlerEo",
         "client.MixinLocalPlayerContraptionLadder",
         "client.MixinGameRendererThermal",
         "embeddium.MixinEmbeddiumShipFaceCulling",
+        "embeddium.MixinEmbeddiumShipRebuildOrder",
         "embeddium.MixinEmbeddiumWingmanEoTerrain",
         "client.MixinCameraWingmanEo",
         "client.MixinCameraLandingPodBody",

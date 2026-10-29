@@ -46,6 +46,9 @@ public class WatchSensorFeedPacket {
                 track.syncToPlayer(player);
             } else if (be instanceof AirborneRadarBlockEntity air) {
                 air.syncToPlayer(player);
+            } else if (be instanceof com.yourname.radaraddon.console.ConsoleCoreBlockEntity core) {
+                // PL-008 D3b：操作台 CRT 观众（键 = 核心坐标）
+                core.radar().syncToPlayer(player);
             }
         });
         ctx.get().setPacketHandled(true);

@@ -58,6 +58,12 @@ public final class WeaponSpectacle {
 	}
 
 	public static void broadcast(LevelAccessor world, double x, double y, double z, byte kind, float power) {
+		broadcast(world, x, y, z, kind, power, true);
+	}
+
+	/** A weapon-specific sound can replace the two generic audio layers without changing effects. */
+	public static void broadcast(LevelAccessor world, double x, double y, double z, byte kind, float power,
+			boolean playAudio) {
 		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) return;
 		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
 		long tick = sl.getGameTime();
@@ -70,7 +76,7 @@ public final class WeaponSpectacle {
 		double range = rangeOf(kind);
 		double r2 = range * range;
 		Vec3 at = new Vec3(x, y, z);
-		NukeSpectaclePacket pkt = new NukeSpectaclePacket(x, y, z, kind);
+		NukeSpectaclePacket pkt = new NukeSpectaclePacket(x, y, z, kind, playAudio);
 		for (ServerPlayer p : sl.players()) {
 			if (p.distanceToSqr(at) > r2) continue;
 			RadarAddonNetwork.sendToClient(p, pkt);
@@ -78,7 +84,7 @@ public final class WeaponSpectacle {
 		// SMALL（空空/火箭等）只走 spectacle 火球。Warium 冲击环+破片会在齐射后把客户端粒子堆满十几秒。
 		if (kind != NUKE && kind != SMALL) {
 			try {
-				WariumBlastFx.trigger(sl, x, y, z, power, range);
+				WariumBlastFx.trigger(sl, x, y, z, power, range, playAudio);
 			} catch (Throwable t) {
 				if (!blastLogged) {
 					blastLogged = true;

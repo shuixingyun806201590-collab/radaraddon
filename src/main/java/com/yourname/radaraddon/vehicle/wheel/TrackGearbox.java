@@ -136,6 +136,21 @@ public final class TrackGearbox {
 		return pending != 0 ? f * SHIFT_FORCE : f;
 	}
 
+	/**
+	 * TR-5 R1 这一步没有履带在驱动（停转 / 刹车 / 断带 / 主动轮坏）：发动机不出力、负荷 0、供油回落；转速停下回怠速，还在滑行时
+	 * 按当前档随车速。原来这时不步进变速箱，转速 / 负荷停在最后开车那一下（用户 10-29：停车了还是开车的声音）。
+	 */
+	public void coast(double v, double dt) {
+		if (!(dt > 0)) dt = WheelTuning.PHYS_DT;
+		lastV = v;
+		accelEst = 0.0;
+		spool -= spool * Math.min(1.0, dt / SPOOL_DOWN);
+		double top = vTopNow > 0 ? gearTop(gear, vTopNow) : 0.0;
+		engine = top > 0 && Math.abs(v) >= STOP_SPEED ? WheelTuning.clamp(Math.abs(v) / top, IDLE, 1.0) : IDLE;
+		used = 0.0;
+		load = 0.0;
+	}
+
 	/** 记一下这一步实际用了多少驱动力（声音的负荷）。 */
 	public void noteLoad(double used, double cap) {
 		this.used = Math.abs(used);

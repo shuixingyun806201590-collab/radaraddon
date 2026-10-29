@@ -1,9 +1,9 @@
-# 履带：滑移转向按抓地力驱动；整圈环带由排尾格画；整格接地外形防穿模
+# 履带：抓地转向、排尾环带、整格接地防穿模
 
 - 状态：离线仿真 / 资源检查已过；游戏待验
 - 适用范围：`vehicle/wheel/Track*`、`WheelGround`（接地外形）、`WheelVehicleSolver.trackDrive`、`client.Track*`；Create 0.5.1.j、GeckoLib 4.7；2026-10-28
 - 检索词：履带 坦克 原地转向 滑移转向 整圈 环带 诱导轮 马克 越障 急刹 履带印 扬尘 穿模 爬坡 接地外形 雪层 扭杆 液气悬挂
-- 来源：[TR-1](../../docs/ai/tasks/2026-10-28-tracks.md)、[TR-2](../../docs/ai/tasks/2026-10-28-tracks-tr2.md)、[TR-3](../../docs/ai/tasks/2026-10-28-tracks-tr3.md)；TR-4 → [断履带](track-damage.md)；`test_track_sim.py`、`test_track_assets.py`、`art/track/animcheck.py`
+- 来源：[TR-1](../../docs/ai/tasks/2026-10-28-tracks.md)、[TR-2](../../docs/ai/tasks/2026-10-28-tracks-tr2.md)、[TR-3](../../docs/ai/tasks/2026-10-28-tracks-tr3.md)；TR-4 → [断履带](track-damage.md)；TR-5 → [环带几何](track-loop.md)；`test_track_sim.py`、`test_track_assets.py`、`art/track/animcheck.py`
 
 ## 事实与根因
 - 原驱动力 = 车重 × 加速度 × 速度差：原地转向 5 s 只转 0.29 rad。Create 沿排传动：覆盖 `addPropagationLocations` + `propagateRotationTo`。
@@ -18,7 +18,7 @@
 - 有效（TR-3 扭杆）：摆臂骨骼转到指向轮心 + 沿臂拉伸，轮心仍竖直走（与物理一致）；枢轴随液气平移、臂只随减震摆。
 - 无效：接地点取最近一个圆（平段两端来回跳，停车抖）；不分面平均法线 / 全部落差都膨胀 / 墙面也补力（重型默认顶上 1.5 格墙）；
   船体固定的扭杆枢轴（液气 + 减震 11 px 里露出环带），臂长过半格（相邻格叠）。
-- 放弃：3 格宽深沟当越障演示（看车长）；重型端轮往里收（会碰）→ dz 下限 0。
+- 放弃：3 格宽深沟当越障演示；重型端轮往里收（会碰）→ dz 下限 0。
 
 ## 验证
 `test_track_sim.py --verbose`（`kerb/step1d/pit/ramp30` 为 TR-3）、`test_track_assets.py`、`art/track/animcheck.py`；改求解器 / WheelGround 后跑全部车轮类仿真。游戏内按 TR-3 卡第 6 段。

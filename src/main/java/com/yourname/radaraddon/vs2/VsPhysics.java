@@ -457,6 +457,47 @@ public final class VsPhysics {
       }
    }
 
+   /**
+    * VSR-1: shipyard chunks VS keeps active for this ship, as {@code ChunkPos.asLong}; client or server. Read through
+    * {@code IShipActiveChunksSet.forEach(IntBinaryConsumer)} so VS's own key packing is not assumed. Empty when unknown.
+    * Unlike {@link #localBounds} this stays current on the client: VS 2.3 core keeps the client ship AABB at its
+    * creation value (the delta handler restores the old one) while the active set follows the server.
+    */
+   public static long[] activeChunks(@Nullable Object ship) {
+      return ShipActiveChunksReader.read(ship);
+   }
+
+   /** VSR-1: is the chunk inside the ship's VS chunk claim (false when unknown). */
+   public static boolean inChunkClaim(@Nullable Object ship, int chunkX, int chunkZ) {
+      return ship != null && VS2ReflectionHelper.chunkClaimContains(ship, chunkX, chunkZ);
+   }
+
+   /** VSR-1: players VS core counts as watching this shipyard chunk (server only); empty when unknown. */
+   public static List<net.minecraft.server.level.ServerPlayer> playersWatchingShipChunk(ServerLevel level, int chunkX,
+                                                                                        int chunkZ) {
+      if (!isLiveLevel(level)) return Collections.emptyList();
+      try {
+         Method world = ReflectCache.publicMethod(level.getClass(), "getShipObjectWorld");
+         Object shipWorld = world == null ? null : world.invoke(level);
+         String dim = levelDimension(level);
+         Method watching = shipWorld == null ? null : ReflectCache.publicMethod(shipWorld.getClass(),
+            "getIPlayersWatchingShipChunk", int.class, int.class, String.class);
+         Object it = watching == null || dim == null ? null : watching.invoke(shipWorld, chunkX, chunkZ, dim);
+         if (!(it instanceof java.util.Iterator<?> iter)) return Collections.emptyList();
+         List<net.minecraft.server.level.ServerPlayer> out = new ArrayList<>();
+         while (iter.hasNext()) {
+            Object player = iter.next();
+            Method ref = player == null ? null : ReflectCache.publicMethod(player.getClass(), "getPlayerEntityReference");
+            Object r = ref == null ? null : ref.invoke(player);
+            Object entity = r instanceof java.lang.ref.Reference<?> weak ? weak.get() : null;
+            if (entity instanceof net.minecraft.server.level.ServerPlayer sp) out.add(sp);
+         }
+         return out;
+      } catch (ReflectiveOperationException | RuntimeException unavailable) {
+         return Collections.emptyList();
+      }
+   }
+
    /** 与旧版逐类 getDeclaredMethod(+setAccessible) / getMethod 的查找顺序一致，去重后缓存。 */
    private static Method[] resolveSetStaticMethods(Class<?> type) {
       Set<Method> found = new LinkedHashSet<>();

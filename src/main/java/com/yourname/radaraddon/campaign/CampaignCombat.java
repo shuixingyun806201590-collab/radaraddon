@@ -65,6 +65,8 @@ public final class CampaignCombat {
         e.setPos(s.pos);e.setDeltaMovement(s.vel);e.tickCount=(int)s.age;
         var profile=MissileFlightProfiles.forEntity(e);if(profile==null||s.age>profile.burnTicks()+600){s.ended=true;return;}
         Vec3 aim=null,targetVelocity=Vec3.ZERO;CampaignUnit target=CampaignRuntime.unit(l,s.target);
+        // BAL1: a player's round at a virtual campaign aircraft uses the pm_* feel (decoy roll, body fuze); everything else stays LEGACY.
+        PlayerAirFeel feel=s.source==0&&target!=null&&PlayerAirFeel.aircraft(target.kind)?d.config.playerAirFeel():PlayerAirFeel.LEGACY;
         CampaignUnit launcher=CampaignRuntime.unit(l,s.source);CampaignNode node=launcher==null?null:d.nodes.get(launcher.node);CampaignUnit radar=CampaignRuntime.component(d,node,CampaignKind.RADAR);
         if(s.source==0&&s.target!=0&&target!=null&&!target.alive()){s.ended=true;return;} // adopted player round whose virtual target already died
         if(s.intercept!=null){Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);
@@ -82,7 +84,7 @@ public final class CampaignCombat {
             else{aim=CampaignIntel.observedAim(l,s.owner,target.contact);if(s.pos.distanceToSqr(target.pos)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1400,target.contact,e))aim=target.pos;}
             targetVelocity=CampaignIntel.observedVelocity(l,s.owner,target.contact);
             // Evasion and decoys need the target's own sensor to have detected this missile.
-            if(s.pos.distanceToSqr(target.pos)<1800*1800&&d.clock%20==0&&target.radiating&&canDetectMissile(l,target,e)){target.lastThreat=d.clock;if(target.decoys>0&&target.skill>.45&&d.clock%80==0){target.decoys--;s.decoyUntil=d.clock+Math.round(20+target.skill*30);aim=null;}}
+            if(s.pos.distanceToSqr(target.pos)<1800*1800&&d.clock%20==0&&target.radiating&&canDetectMissile(l,target,e)){target.lastThreat=d.clock;if(target.decoys>0&&target.skill>.45&&d.clock%80==0){target.decoys--;if(feel.decoyBreaks(s.id.getLeastSignificantBits(),d.clock)){s.decoyUntil=d.clock+Math.round(20+target.skill*30);aim=null;}}}
             ServerPlayer owner=s.owner==null?null:l.getServer().getPlayerList().getPlayer(s.owner);if(owner!=null&&target.hostile==null)CampaignRuntime.engage(l,d,target,owner,false);
         }else if(s.target!=0&&s.source!=0){
             Object ship=VsPhysics.shipById(l,s.target);Vec3 actual=ship==null?null:VsPhysics.worldPos(ship);
@@ -147,7 +149,11 @@ public final class CampaignCombat {
         if(physicalTarget!=null){Vec3 actual=physicalTarget;double radius=s.intercept!=null?4:s.targetPlayer!=null?PERSON_FUSE:target==null?5:Math.max(3,target.kind.dy*.55);
             // Proximity fuse against a player vehicle measures to its hull box, not its centre (a wing-tip pass used to be a clean miss).
             net.minecraft.world.phys.AABB hull=null;if(s.intercept==null&&s.targetPlayer==null&&target==null&&s.target!=0){Object ts=VsPhysics.shipById(l,s.target);hull=ts==null?null:VsPhysics.worldBounds(ts);}
-            double tHit=hull!=null?segmentToBox(s.pos,next,hull,FleetRound.of(e)==FleetRound.ONIKS?ASM_FUSE:SHIP_FUSE):segmentT(s.pos.subtract(actual),next.subtract(actual.add(fuzeVelocity.scale(.05))),radius);
+            double tHit=hull!=null?segmentToBox(s.pos,next,hull,FleetRound.of(e)==FleetRound.ONIKS?ASM_FUSE:SHIP_FUSE)
+                // BAL1: the old player fuze measured 3 blocks to the aircraft's centre (a 12x4x15 airframe) on the player's intel velocity;
+                // now the whole tick is swept in the unit's frame with its true motion and measured to the same body box contact uses.
+                :feel.on&&s.intercept==null&&s.targetPlayer==null?CampaignAirFuze.bodyPass(s.pos,next,actual,target.vel.scale(.05),target.kind.dx,target.kind.dy,target.kind.dz,feel.fuze)
+                :segmentT(s.pos.subtract(actual),next.subtract(actual.add(fuzeVelocity.scale(.05))),radius);
             // MF-1 (user 10-25 "ai的导弹总是提前引爆 导致伤害不了玩家载具"): the box test burst every round on the 6-block shell round the ship's
             // world AABB (mostly air on a turned hull), out of reach of its 5-10 power warhead. Inside that shell, go off on the real hull
             // (direct voxel hit, or the hull within SHIP_FUSE of the shell point / segment end); no hull in reach: keep flying.

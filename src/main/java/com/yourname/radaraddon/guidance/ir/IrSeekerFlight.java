@@ -96,6 +96,7 @@ public final class IrSeekerFlight {
             int dt=first?STEP_TICKS:(int)Math.min(20,now-s.lastStep);
             double half=s.locked?spec.gateHalfDeg:spec.searchHalfDeg;
             List<IrHeatSource> seen=IrSceneScan.scan(l,m,pos,s.axis==null?body:s.axis,half+spec.trackRateDegPerTick*dt,spec);
+            com.yourname.radaraddon.campaign.PlayerAirFuze.discountFlares(l,m,seen); // BAL1: player rounds only, live campaign aircraft flares only
             IrSeekerStep step=IrSeekerLogic.step(s,spec,pos,body,seen,dt,midcourse==null?null:midcourse.subtract(pos));
             s.outcome=step.outcome;s.aimDir=step.aimDir;s.aimRange=step.range;s.aimVel=step.aimVel;s.lastStep=now;
             if(step.outcome==IrSeekerStep.TRACK&&step.primary!=null&&!step.primary.decoy()){

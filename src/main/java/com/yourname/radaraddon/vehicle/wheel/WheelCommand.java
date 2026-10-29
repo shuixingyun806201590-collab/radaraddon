@@ -15,12 +15,14 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param caster     EM-1 R4：前轮挂在弹射器上时自由随动（真机放下弹射杆即断开前轮转向）：轮子没有侧向力、转角 = 这个值 rad
  *                   （右正，= 机头相对轨道偏航取反，轮子和弹射杆顺着轨道）；NaN = 正常转向
  * @param track      TR-4 履带损伤标志（{@link TrackDamage#flags}）：{@link #TRACK_NO_DRIVE} 不驱动不刹车、{@link #TRACK_BARE} 履带甩掉
- *                   光负重轮滚（滚阻大）、{@link #TRACK_LOST} 本格负重轮没了（不接地）；其他轮子 0
+ *                   光负重轮滚（滚阻大）、{@link #TRACK_LOST} 本格负重轮没了（不接地）；其他轮子 0。
+ *                   TR-6 F：{@link #TRACK_BOGIE_FRONT} / {@link #TRACK_BOGIE_REAR} 本格是平衡肘一组里车头 / 车尾那格（同组另一格在车尾 /
+ *                   车头方向正好一格，求解器按挂点配对，{@link TrackBogie#mates}）；负重轮没了的格不配对
  */
 public record WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel,
 		double extension, double caster, int track) {
 	public static final WheelCommand FREE = new WheelCommand(0, 0, 1, Double.NaN, 0, 0);
-	public static final int TRACK_NO_DRIVE = 1, TRACK_BARE = 2, TRACK_LOST = 4;
+	public static final int TRACK_NO_DRIVE = 1, TRACK_BARE = 2, TRACK_LOST = 4, TRACK_BOGIE_FRONT = 8, TRACK_BOGIE_REAR = 16;
 
 	public WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel) {
 		this(brake, steer, deployed, driveSpeed, driveAccel, 0.0);
@@ -48,10 +50,15 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 			brake = 0.0;
 		}
 		if ((track & TRACK_LOST) != 0) deployed = 0.0;
+		// TR-6 F 负重轮没了的格不进平衡肘（同组那格回独立：求解器配不到对）
+		if ((track & TRACK_LOST) != 0) track &= ~(TRACK_BOGIE_FRONT | TRACK_BOGIE_REAR);
 	}
 
 	/** TR-4 履带甩掉、光负重轮在地上滚。 */
 	public boolean bare() { return (track & TRACK_BARE) != 0; }
+
+	/** TR-5 R1 这一排履带断了 / 主动轮坏了、不驱动（还挂在轮子上被车拖着走）。 */
+	public boolean noDrive() { return (track & TRACK_NO_DRIVE) != 0; }
 
 	public boolean driving() { return !Double.isNaN(driveSpeed); }
 

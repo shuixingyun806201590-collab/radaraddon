@@ -6,6 +6,7 @@
   + 整排履带板，变成有向包围盒做分离轴测试：不同件穿入 > TOL 且不在 geometry.ALLOWED 里 → 记一条。履带板之间只查环上相邻两块。
   侧裙装着时端轮只到 geometry.fender_dy_max（再高游戏里会自动拆侧裙）。
 - 轮轴都插在安装板里。
+- TR-6 F 平衡肘：4 / 5 格一排按平衡肘再扫一遍（含组内一格压到底、一格伸到底的满摆角，两个方向 × 液气）：支架 / 两臂 / 弹簧不穿履带板与负重轮。
 - 闪烁：四种格 × 左右 × 默认 / 前伸，静态元素只查它画出来的面（tools/ai/zfight_lib.find）。
 用法：python art/track/animcheck.py [--verbose]；tools/ai/test_track_assets.py 会调用。
 """
@@ -68,8 +69,9 @@ def offsets(kind):
     return seen
 
 
-def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0):
-    """[(obb, cube, 标签)]：各格静态 + 轮子 + 整排履带板（模型坐标，相对排尾格）。"""
+def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bogie=False):
+    """[(obb, cube, 标签)]：各格静态 + 轮子 + 整排履带板（模型坐标，相对排尾格）。
+    bogie：TR-6 F 平衡肘（成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧，渲染器同式）。"""
     n = len(comps)
     mz = 1.0 if right else -1.0
     skirt = max(offs_f[0] if n > 1 else 0, offs_r[0] if n > 1 else 0) <= G.fender_dy_max(kind)
@@ -79,14 +81,20 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0):
         ctype = G.cell_type(front, back)
         off = offs_f if ctype == G.FRONT_END else offs_r if ctype == G.REAR_END else (0, 0)
         p = G.pose(kind, comps[i], d, right, front, back, off, skirt, hydro)
+        mate = G.bogie_mate(i, n) if bogie else -1
+        if mate >= 0:
+            p = dict(p, road_arm=p["road_arm"][:3] + (False,) + p["road_arm"][4:], road_tbar=p["road_tbar"][:3] + (False,),
+                     road_strut=p["road_strut"][:3] + (False,) + p["road_strut"][4:])
+            if mate > i:
+                p.update(G.bogie_pose(kind, G.lift_px(kind, comps[i], hydro), G.lift_px(kind, comps[mate], hydro), hydro, hydro, right))
         shift = (0.0, 0.0, mz * -16.0 * (n - 1 - i))
         tag = f"c{i}"
         statics = G.static_boxes(kind, G.variant_of(ctype, skirt), not right)
         frames = G.bone_frames(mdl, p)
         for o, c in zip(G.obbs(statics, frames, shift), statics):
             items.append((o, c, tag))
-        for bone in ("road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom"):
-            if not p[bone][3]:
+        for bone in ("road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom") + G.STRUT_BONES + G.BOGIE_BONES:
+            if bone not in p or not p[bone][3]:
                 continue
             cubes = by_bone[bone]
             for o, c in zip(G.obbs(cubes, frames, shift), cubes):
@@ -195,6 +203,21 @@ def check(kind, verbose=False):
                             items, links, _ = row_items(mdl, kind, comps, of, orr, d, right, by_bone, hydro)
                             rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
                             scan(items, len(links), worst, f"{'R' if right else 'L'} {name} d={d * 16:.1f}px h={hydro:.2f}", rots)
+    # TR-6 F 平衡肘：4 / 5 格一排（组 (1, 2)；5 格时第 3 格独立）× 端轮偏移 × 减震（含组内一格压到底、一格伸到底 = 满摆角，两个方向）
+    # × 液气 × 左右：支架 / 两臂 / 弹簧不穿履带板、负重轮、安装板 / 侧裙，不碰相邻格的扭杆臂
+    for n in (4, 5):
+        for of, orr in (pairs if n == 4 else pairs[:3]):
+            pats = comp_patterns(kind, n, hash((kind, n, of, orr, "bogie")) & 0xffff)
+            top = G.KINDS[kind]["travel"]
+            pats.append(("zagzig", [0.0 if i % 2 else top for i in range(n)]))
+            for pname, comps in pats:
+                name = f"bogie n={n} F{of} R{orr} {pname}"
+                for d in (0.0, 1.3 / 16):
+                    for right in ((True, False) if pname in ("static", "zigzag") else (True,)):
+                        for hydro in ((0.0, G.hydro_max(kind)) if pname in ("static", "droop", "bump", "zigzag", "zagzig") else (0.0,)):
+                            items, links, _ = row_items(mdl, kind, comps, of, orr, d, right, by_bone, hydro, bogie=True)
+                            rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
+                            scan(items, len(links), worst, f"{'R' if right else 'L'} {name} d={d * 16:.1f}px h={hydro:.2f}", rots)
     # 轮轴插进安装板（各种格、端轮各种偏移）
     for ctype, (front, back) in ((G.MID, (True, True)), (G.FRONT_END, (False, True)), (G.REAR_END, (True, False)), (G.SINGLE, (False, False))):
         for off in offs:
@@ -223,9 +246,10 @@ def check(kind, verbose=False):
     face_ids = ("east", "west", "up", "down", "south", "north")
     for off in [tuple(G.PRESETS[kind][0]), tuple(G.PRESETS[kind][1])]:
         for right in (True, False):
-            for n in (1, 3):
+            for n in (1, 3, 4):
                 comps = [G.static_comp(kind)] * n
-                items, _, _ = row_items(mdl, kind, comps, off, off, 0.019, right, by_bone)
+                # TR-6 F：4 格一排按平衡肘查（组内车头格画支架 / 两臂 / 弹簧）
+                items, _, _ = row_items(mdl, kind, comps, off, off, 0.019, right, by_bone, bogie=n == 4)
                 ob = [(k,) + tuple(o[1:]) for k, (o, c, t) in enumerate(items)]
 
                 def rendered(k, fi, items=items):

@@ -52,6 +52,12 @@ public final class CampaignConfig {
         // 静态壳（用户 10-22，原型，默认关）：shell=1 时战役飞机在 shell_near..shell_far 格内以静态 VS 船按计算航线逐 tick 传送
         // （不算物理、不挂跟飞区块票），进入 shell_near 交还物理/TAOV；shell_limit 同时存在的壳数，shell_period 几 tick 传送一次。
         Map.entry("shell",0d),Map.entry("shell_far",3500d),Map.entry("shell_near",1500d),Map.entry("shell_limit",8d),Map.entry("shell_period",1d),
+        // BAL1（玩家 10-29：自己的导弹打战役 AI 飞机命中率偏低）：只影响"玩家发射的弹 → 战役 AI 飞机"（PlayerAirFeel）。
+        // pm_feel=0 全部回到旧行为；pm_fuze 近炸半径（格，量到机体/真实船体，旧=机体中心 3 格）；pm_decoy 虚拟飞机诱饵骗走玩家弹的概率（默认=旧 1）；
+        // pm_flare 实体战役飞机热焰弹在玩家红外导引头里的视在热倍率（旧 1）；pm_evade 虚拟飞机躲玩家导弹的机动加速度倍率（默认=旧 1）。
+        Map.entry("pm_feel",1d),Map.entry("pm_fuze",PlayerAirFeel.FUZE),Map.entry("pm_decoy",PlayerAirFeel.DECOY),Map.entry("pm_flare",PlayerAirFeel.FLARE),Map.entry("pm_evade",PlayerAirFeel.EVADE),
+        // pm_chaff 实体战役飞机的箔条骗走玩家雷达空空弹的概率倍率，且每枚诱饵只掷一次（旧：每 tick 重掷，4 枚约 38%/tick，几乎必被骗）。
+        Map.entry("pm_chaff",PlayerAirFeel.CHAFF),
         // 控制区路网（RD-1，用户 10-29）：roads=1 规划并施工节点间道路/桥；road_blocks_tick = 施工每 tick 最多放置/清除的方块数（只在已加载区块）。
         Map.entry("roads",1d),Map.entry("road_blocks_tick",160d),
         // 地面 AI 坦克（GV-5，PL-007）：1 = 节点 T-72 换成真会开的 VS 坦克（CampaignGroundTanks），0 = 回退旧的静态方块 T-72（同一批战役单位，平滑切换）。
@@ -59,6 +65,8 @@ public final class CampaignConfig {
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
+    /** BAL1 玩家弹打战役 AI 飞机的手感参数（pm_*）。 */
+    public PlayerAirFeel playerAirFeel() { return PlayerAirFeel.of(get("pm_feel"),get("pm_fuze"),get("pm_decoy"),get("pm_flare"),get("pm_evade"),get("pm_chaff")); }
     public boolean set(String key,double value) {
         if(!validValue(key,value))return false;
         if(key.equals("live_limit")&&(value>24||value!=Math.floor(value)))return false;
@@ -79,9 +87,13 @@ public final class CampaignConfig {
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
-        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell|roads");
+        if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;
+        if(key.equals("pm_fuze"))return value>=1&&value<=16;
+        if(key.equals("pm_evade"))return value>=.1&&value<=2;
+        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell|roads")||key.equals("pm_feel");
         if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers")||key.equals("shell_limit")||key.equals("shell_period"))&&value!=Math.floor(value))return false;
+        if(key.equals("pm_feel")&&value>1)return false;
         if(key.equals("shell")&&value>1||key.equals("shell_limit")&&value>24||key.equals("shell_period")&&value>20)return false;
         if(key.equals("roads")&&value>1||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
         if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;

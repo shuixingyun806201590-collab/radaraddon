@@ -1,8 +1,6 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
@@ -17,10 +15,9 @@ import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -35,9 +32,9 @@ import net.minecraftforge.fml.common.Mod;
  * TR-4 履带车动态反馈（客户端）：
  * <ul>
  *   <li>状态：各排排尾格每 tick 报到（{@link #tick}），按船汇成 {@link TrackDriveState}；</li>
- *   <li>声音：每辆车一份发动机循环声（本模组 engine_loop，转速 → 音调、负荷 → 音量）和履带哗啦声（面包 drone_track_walk，地速 →
- *       音量 / 音调）；换档"咔"一声；</li>
- *   <li>排气烟：起步吃满力、升档时从车尾格上方冒面包烟（不用原版粒子）；</li>
+ *   <li>声音（TR-5 R1 全换成用户 10-29 给的录音，重型 / 轻型各一套）：发动机启动一声，再按转速 / 负荷混怠速、高转两条循环；
+ *       履带哗啦声（车外按距离衰减、坐在车上听车内的；地速 → 音量 / 音调）；升 / 降档各一声；</li>
+ *   <li>TR-5 R1 排气烟去掉（用户 10-29 截图"这团白的不要"）；</li>
  *   <li>驾驶 HUD：坐在这辆车上时左下角显示档位、转速条、车速、左右履带状态；</li>
  *   <li>镜头抖动（只动镜头，不动准星）：颠簸（减震变化）、换档一晃、中弹（同步来的耐久掉了）。</li>
  * </ul>
@@ -47,6 +44,11 @@ import net.minecraftforge.fml.common.Mod;
 public final class TrackDriveFx {
 	private static final Map<Long, TrackDriveState> SHIPS = new HashMap<>();
 	private static final double SOUND_RANGE = 64.0;
+	/**
+	 * TR-5 R1 启动声：车第一次报到后这么多 tick 内发动机就已经在响 = 本来就在跑（刚加载 / 刚进视野），不放启动声；启动声里点着火的时刻
+	 * （重型 Pershing 1.3 s、轻型 Vickers 0.8 s），到了再起怠速 / 高转循环（循环自己约 0.5 s 淡入，压在启动声尾巴下面）。
+	 */
+	private static final long START_SETTLE_TICKS = 40, START_CATCH_HEAVY = 26, START_CATCH_LIGHT = 16;
 
 	private TrackDriveFx() {}
 
@@ -72,12 +74,25 @@ public final class TrackDriveFx {
 		}
 		st.report(lead, level.getGameTime(), world, rough / n * 20.0);
 		boolean near = world.distanceToSqr(mc.player.position()) < SOUND_RANGE * SOUND_RANGE;
+		long now = level.getGameTime();
+		boolean on = audible(st, now, TrackLoopSound.ENGINE);
+		if (on != st.engineOn) {
+			st.engineOn = on;
+			// TR-5 R1 发动机从停着到响（有人坐上 / 开始开）：先放启动声，点着火（START_CATCH_*）再起怠速 / 高转循环；
+			// 刚加载 / 刚进视野、本来就在跑的车不放（每 tick 各排都来，只有发生变化的那一下进这里）
+			if (on && near && now - st.firstSeen > START_SETTLE_TICKS) {
+				SoundEvent start = (st.heavy ? ModSounds.TRACK_ENGINE_START_HEAVY : ModSounds.TRACK_ENGINE_START_LIGHT).get();
+				level.playLocalSound(world.x, world.y, world.z, start, SoundSource.BLOCKS, 1.0f, 1.0f, false);
+				st.engineStartAt = now;
+			}
+		}
 		if (near) sounds(mc, st);
 		if (st.gear != before && st.gearChangedAt == level.getGameTime()) {
-			if (near) level.playLocalSound(world.x, world.y, world.z, ModSounds.NUKE_FALL_TICK.get(), SoundSource.BLOCKS, 0.5f, 0.55f, false);
-			if (Math.abs(st.gear) > Math.abs(before) && Integer.signum(st.gear) == Integer.signum(before)) exhaust(level, lead, ship, 5);
+			// TR-5 R1 换档声换成用户给的升 / 降档录音（换向 / 掉档都算降）
+			boolean up = Math.abs(st.gear) > Math.abs(before) && Integer.signum(st.gear) == Integer.signum(before);
+			if (near) level.playLocalSound(world.x, world.y, world.z, (up ? ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN).get(), SoundSource.BLOCKS,
+					0.8f, st.heavy ? 0.9f : 1.0f, false);
 		}
-		if (st.load > 0.85 && st.engine > 0.5 && level.random.nextFloat() < 0.12f) exhaust(level, lead, ship, 1);
 	}
 
 	/** 同步来的耐久掉了：这辆车中弹（镜头重抖一下）。 */
@@ -100,30 +115,32 @@ public final class TrackDriveFx {
 
 	private static void sounds(Minecraft mc, TrackDriveState st) {
 		long now = mc.level == null ? 0 : mc.level.getGameTime();
-		if ((st.engineSound == null || st.engineSound.isStopped()) && audible(st, now, TrackLoopSound.ENGINE)) {
-			st.engineSound = new TrackLoopSound(ModSounds.ENGINE_LOOP.get(), st, TrackLoopSound.ENGINE);
-			mc.getSoundManager().play(st.engineSound);
+		// TR-5 R1 发动机换成用户给的录音（重型 Pershing / 轻型 Vickers）：怠速、高转两条一起放，TrackLoopSound 按转速 / 负荷混；
+		// 刚放了启动声的，等点着火再起
+		boolean cranking = st.engineStartAt != Long.MIN_VALUE && now - st.engineStartAt < (st.heavy ? START_CATCH_HEAVY : START_CATCH_LIGHT);
+		if (!cranking) {
+			st.engineSound = loop(mc, st, st.engineSound, (st.heavy ? ModSounds.TRACK_ENGINE_IDLE_HEAVY : ModSounds.TRACK_ENGINE_IDLE_LIGHT).get(),
+					TrackLoopSound.ENGINE, false, now);
+			st.throttleSound = loop(mc, st, st.throttleSound,
+					(st.heavy ? ModSounds.TRACK_ENGINE_THROTTLE_HEAVY : ModSounds.TRACK_ENGINE_THROTTLE_LIGHT).get(), TrackLoopSound.THROTTLE, false, now);
 		}
-		if ((st.clatterSound == null || st.clatterSound.isStopped()) && audible(st, now, TrackLoopSound.CLATTER)) {
-			st.clatterSound = new TrackLoopSound(MianbaosModernwarfareModSounds.DRONE_TRACK_WALK.get(), st, TrackLoopSound.CLATTER);
-			mc.getSoundManager().play(st.clatterSound);
-		}
+		// TR-5 R1 履带声换成用户给的录音：重型 / 轻型各一套，坐在这辆车上听车内的；上下车 / 车型变了就换一份
+		boolean inside = riding(mc) == st;
+		SoundEvent clatter = (st.heavy ? inside ? ModSounds.TRACK_CLATTER_HEAVY_INT : ModSounds.TRACK_CLATTER_HEAVY_EXT
+				: inside ? ModSounds.TRACK_CLATTER_LIGHT_INT : ModSounds.TRACK_CLATTER_LIGHT_EXT).get();
+		st.clatterSound = loop(mc, st, st.clatterSound, clatter, TrackLoopSound.CLATTER, inside, now);
 	}
 
-	/** 车尾格上方往后冒面包烟（升档 / 吃满力）。 */
-	private static void exhaust(Level level, TrackBlockEntity lead, @Nullable Object ship, int count) {
-		Direction f = lead.getBlockState().getValue(TrackBlock.FACING);
-		BlockPos p = lead.getBlockPos();
-		Vec3 local = new Vec3(p.getX() + 0.5 - f.getStepX() * 0.4, p.getY() + 1.15, p.getZ() + 0.5 - f.getStepZ() * 0.4);
-		Vec3 w = toWorld(ship, local);
-		Vec3 back = ship == null ? new Vec3(-f.getStepX(), 0, -f.getStepZ()) : VsPhysics.directionToWorld(ship, new Vec3(-f.getStepX(), 0, -f.getStepZ()), true);
-		if (w == null || back == null) return;
-		RandomSource r = level.random;
-		for (int i = 0; i < count; i++) {
-			level.addParticle(i % 2 == 0 ? MianbaosModernwarfareModParticleTypes.SSMOKE_6SMALL.get() : MianbaosModernwarfareModParticleTypes.MORTARFIRESMOKE.get(),
-					w.x + (r.nextDouble() - 0.5) * 0.3, w.y, w.z + (r.nextDouble() - 0.5) * 0.3,
-					back.x * 0.05 + (r.nextDouble() - 0.5) * 0.02, 0.06 + r.nextDouble() * 0.04, back.z * 0.05 + (r.nextDouble() - 0.5) * 0.02);
+	/** 一条循环声：放着的不是 {@code sound}（上下车 / 车型变了）就停掉；没在放且该响 → 新放一份。返回现在这份（可能已停）。 */
+	@Nullable
+	private static TrackLoopSound loop(Minecraft mc, TrackDriveState st, @Nullable TrackLoopSound cur, SoundEvent sound, int mode,
+			boolean interior, long now) {
+		if (cur != null && !cur.isStopped() && !cur.getLocation().equals(sound.getLocation())) cur.requestStop();
+		if ((cur == null || cur.isStopped()) && audible(st, now, mode)) {
+			cur = new TrackLoopSound(sound, st, mode, interior);
+			mc.getSoundManager().play(cur);
 		}
+		return cur;
 	}
 
 	@Nullable

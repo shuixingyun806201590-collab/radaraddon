@@ -87,6 +87,7 @@ public class GalPlayScreen extends Screen {
         waitAcc = 0;
         choicesBuilt = false;
         layout();
+        scrollTocToCurrent();
         playNodeCue();
         rebuildChoices();
     }
@@ -472,6 +473,14 @@ public class GalPlayScreen extends Screen {
     private int tocMaxScroll() {
         int content = 8 + GalTutorialToc.SIZE * TOC_ROW;
         return Math.max(0, content - Math.max(1, tocListBot() - tocListTop()));
+    }
+
+    /** 目录有 14 行，05 以后的章节一打开就滚到本章（本章在第二行位置，上一章露出来）。 */
+    private void scrollTocToCurrent() {
+        if (!tocRail() || script == null) return;
+        int idx = GalTutorialToc.indexOf(script.id);
+        if (idx <= 0) return;
+        tocScroll = Mth.clamp((idx - 1) * TOC_ROW, 0, tocMaxScroll());
     }
 
     private void updateTocHover(int mx, int my) {

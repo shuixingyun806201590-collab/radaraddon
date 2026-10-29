@@ -75,4 +75,16 @@ public final class LessonCue {
         return new LessonCue(at, text, reveal, fx, fxCell, pingTo, outline, yaw, pitch,
                 gui, cmd, cursorNx, cursorNy, click, actor, guiZoom, guiPanX, guiPanY, frac);
     }
+
+    /** 假鼠标落点（画家自己的归一化坐标），不走 {@link LessonConsolePainter#target}。 */
+    public LessonCue withCursor(float nx, float ny, boolean press) {
+        return new LessonCue(at, text, reveal, fx, fxCell, pingTo, outline, yaw, pitch,
+                gui, cmd, nx, ny, press, actor, guiZoom, guiPanX, guiPanY, consoleFrac);
+    }
+
+    /** 控制台放大到某处：zoom、归一化中心、右栏宽度比例。 */
+    public LessonCue withView(float zoom, float panX, float panY, float frac) {
+        return new LessonCue(at, text, reveal, fx, fxCell, pingTo, outline, yaw, pitch,
+                gui, cmd, cursorNx, cursorNy, click, actor, zoom, panX, panY, frac);
+    }
 }

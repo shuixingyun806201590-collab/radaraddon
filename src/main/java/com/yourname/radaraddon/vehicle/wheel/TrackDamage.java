@@ -7,8 +7,9 @@ package com.yourname.radaraddon.vehicle.wheel;
  *       命中点按侧视图离负重轮 / 端轮圆心的距离分（{@link #part}），其余都算履带板；</li>
  *   <li>只吃三种（用户 10-29）：大炮穿甲 {@link #BIG_AP}、机炮穿甲 {@link #AUTO_AP}、破甲射流 {@link #HEAT}；爆炸、破片、机枪弹不在这里；</li>
  *   <li>侧裙：从外侧面打进来时破甲射流 / 机炮弹先过侧裙（{@link #damage}）；大炮穿甲不挡；</li>
- *   <li>后果（{@link #flags}）：履带板耗尽 → 这一排断带（{@link #BROKEN}，还挂在轮上），车开 {@link #THROW_AFTER} m 甩掉
- *       （{@link #OFF}，地上留一条）；断 / 甩掉 = 这一排不驱动、不刹车，甩掉后接地是光负重轮；负重轮耗尽 = 那格不承重；
+ *   <li>后果（{@link #flags}）：履带板耗尽 → 这一排断带（{@link #BROKEN}，还挂在轮上），TR-5 起车一动就边开边铺到地上
+ *       （{@link TrackUnwind}），全部铺完 = 甩掉（{@link #OFF}，地上留一条）；断 / 甩掉 = 这一排不驱动、不刹车，开始铺以后 / 甩掉后接地是
+ *       光负重轮（铺链期间压在自己铺下的链条上）；负重轮耗尽 = 那格不承重；
  *       主动轮耗尽 = 这一排不驱动、不刹车；诱导轮耗尽 = 履带松，再开 {@link #SLACK_THROW} m 甩掉。</li>
  * </ul>
  */
@@ -18,7 +19,7 @@ public final class TrackDamage {
 	public static final int BIG_AP = 0, AUTO_AP = 1, HEAT = 2;
 	/** 一排的履带状态：完好 / 断了还挂着 / 甩掉了。 */
 	public static final int OK = 0, BROKEN = 1, OFF = 2;
-	/** 断带后车再沿车头动这么多 m 就甩掉。 */
+	/** TR-4：断带后车再沿车头动这么多 m 就整条甩掉（TR-5 起改为边开边铺、铺完甩掉，{@link TrackUnwind}；常量留着不改语义）。 */
 	public static final double THROW_AFTER = 1.5;
 	/** 诱导轮坏了以后再开这么多 m 脱带。 */
 	public static final double SLACK_THROW = 4.0;
@@ -74,9 +75,14 @@ public final class TrackDamage {
 	 * @param road         本格负重轮耐久
 	 */
 	public static int flags(int rowState, boolean sprocketDead, double road) {
+		return flags(rowState, sprocketDead, road, false);
+	}
+
+	/** 同上；{@code laying} = TR-5 断带正在往地上铺（{@link TrackUnwind#LAYING}）：这一排已经是光负重轮压在自己铺下的链条上。 */
+	public static int flags(int rowState, boolean sprocketDead, double road, boolean laying) {
 		int f = 0;
 		if (rowState != OK || sprocketDead) f |= WheelCommand.TRACK_NO_DRIVE;
-		if (rowState == OFF) f |= WheelCommand.TRACK_BARE;
+		if (rowState == OFF || rowState == BROKEN && laying) f |= WheelCommand.TRACK_BARE;
 		if (!(road > 0)) f |= WheelCommand.TRACK_LOST;
 		return f;
 	}

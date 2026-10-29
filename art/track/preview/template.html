@@ -103,6 +103,7 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
         <button class="btn" data-shape="1" aria-pressed="false">前伸</button>
         <button class="btn" data-shape="2" aria-pressed="false">马克菱形</button>
         <button class="btn" id="skirtBtn" aria-pressed="true">侧裙</button>
+        <button class="btn" id="bogieBtn" aria-pressed="false">平衡肘</button>
       </div>
       <div class="field"><label for="dyF">诱导轮 ↑</label><input type="range" id="dyF" step="1"><output id="dyFOut"></output></div>
       <div class="field"><label for="dzF">诱导轮 ←</label><input type="range" id="dzF" step="1"><output id="dzFOut"></output></div>
@@ -123,7 +124,7 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
       <span class="label">运动</span>
       <div class="field"><label for="rpm">传动杆</label><input type="range" id="rpm" min="-128" max="128" step="4" value="-32"><output id="rpmOut"></output></div>
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="35"><output id="compOut"></output></div>
-      <p class="note">同朝向、同侧排成一排连成<b>一整圈履带</b>，由排尾那一格按各格减震算环带画出来（游戏里同一套公式）。每个负重轮挂在<b>扭杆摆臂</b>上（枢轴端头是八角花键，随臂转），诱导轮挂在可调座上的<b>扭杆曲柄</b>上；<b>空手右键</b>履带格打开悬挂界面（液气通道 / 端轮 / 外形 / 侧裙）。<b>车头格</b>诱导轮、<b>车尾格</b>主动轮的位置也可用 Create 扳手<b>左键</b>微调：点顶面上移 1 px、点朝外的端面外移 1 px，潜行反向；端轮挪开后端格也露出负重轮。端轮抬过挡泥板会自动拆侧裙；抬得越高越障越高（1 → 约 1.9 格）。<b>内侧面</b>接 Create 传动杆（图中灰色方轴）。车头 = 蓝色箭头方向。</p>
+      <p class="note">同朝向、同侧排成一排连成<b>一整圈履带</b>，由排尾那一格按各格减震算环带画出来（游戏里同一套公式）。每个负重轮挂在<b>扭杆摆臂</b>上（枢轴端头是八角花键，随臂转），诱导轮挂在可调座上的<b>扭杆曲柄</b>上；<b>空手右键</b>履带格看本格悬挂读数；液气按顶面红石升高（潜行空手右 / 左键顶面调本格行程 ±25%）。<b>平衡肘</b>（TR-6）：扳手左键点中间格顶面，整排在扭杆独立与平衡肘双轮转向架之间切换——中间格从车头起两两一组挂一个车体支架，两根摆臂 + 两臂间的横弹簧，过障碍一轮抬一轮压、两轮平分载荷。<b>车头格</b>诱导轮、<b>车尾格</b>主动轮的位置也可用 Create 扳手<b>左键</b>微调：点顶面上移 1 px、点朝外的端面外移 1 px，潜行反向；端轮挪开后端格也露出负重轮。端轮抬过挡泥板会自动拆侧裙；抬得越高越障越高（1 → 约 1.9 格）。<b>内侧面</b>接 Create 传动杆（图中灰色方轴）。车头 = 蓝色箭头方向。</p>
       <table class="read" id="specs"></table>
     </section>
 
@@ -367,6 +368,126 @@ function loopPegs(cs) {
   }
   return pegs.map(([z, y]) => [z, y - C.LOOP_TAU]);
 }
+// TR-5 反弯圆（geometry._round_pegs / TrackLoop.roundPegs 同式）
+function turnA(a) { return a - TWO_PI * Math.floor(a / TWO_PI + 0.5); }
+function segClear(p, q, c) {
+  const dz = q[0] - p[0], dy = q[1] - p[1], ll = dz * dz + dy * dy;
+  const t = ll < 1e-24 ? 0 : Math.max(0, Math.min(1, ((c[0] - p[0]) * dz + (c[1] - p[1]) * dy) / ll));
+  const ez = p[0] + dz * t - c[0], ey = p[1] + dy * t - c[1], m = c[2] - 1e-7;
+  return ez * ez + ey * ey >= m * m;
+}
+function softLift(c, peg) {
+  if (peg[2] >= 0) return c;
+  const dz = c[0] - peg[0], dy = c[1] - peg[1], rr = c[2] - peg[2];
+  if (dz * dz + dy * dy >= rr * rr || dz * dz >= rr * rr) return c;
+  const t = Math.sqrt(rr * rr - dz * dz) - dy;
+  return t <= 0 ? c : [c[0], c[1] + t, c[2]];
+}
+function chainOk(ch, lo, hi, ups, lows) {
+  const th = [];
+  for (let i = lo; i < hi; i++) {
+    const a = ch[i], b = ch[i + 1], dz = b[0] - a[0], dy = b[1] - a[1];
+    if (Math.sqrt(dz * dz + dy * dy) < Math.abs(b[2] - a[2]) - 1e-9) return false;
+    const t = gtan(a, b);
+    if (t === null) return false;
+    th.push(t);
+  }
+  for (let i = lo + 1; i < hi; i++) {
+    const c = ch[i], r = c[2], tu = turnA(th[i - lo] - th[i - lo - 1]);
+    if ((r > 0 && tu < -1e-9) || (r < 0 && tu > 1e-9)) return false;
+    if (r < 0) {
+      for (const q of lows) {
+        const ez = q[0] - c[0], ey = q[1] - c[1];
+        if (ez * ez + ey * ey <= r * r + 1e-9) continue;
+        const off = turnA(Math.atan2(ey, ez) - (th[i - lo - 1] + PI / 2));
+        if ((-1e-9 <= -off && -off <= turnA(th[i - lo - 1] - th[i - lo]) + 1e-9) || Math.abs(off) < 1e-12) return false;
+      }
+    }
+  }
+  for (let i = lo; i < hi; i++) {
+    const a = ch[i], b = ch[i + 1], t = th[i - lo], st = Math.sin(t), ct = Math.cos(t);
+    const p = [a[0] + a[2] * st, a[1] - a[2] * ct], q = [b[0] + b[2] * st, b[1] - b[2] * ct];
+    for (const c of ups) if (!segClear(p, q, c)) return false;
+    const dz = q[0] - p[0], dy = q[1] - p[1], ll = dz * dz + dy * dy;
+    for (const w of lows) {
+      const u = (w[0] - p[0]) * dz + (w[1] - p[1]) * dy;
+      if (0 <= u && u <= ll && dz * (w[1] - p[1]) - dy * (w[0] - p[0]) > 1e-9 * Math.sqrt(ll)) return false;
+    }
+  }
+  return true;
+}
+function roundPegs(cs, ch, soft, lows) {
+  let rho = -Infinity;
+  for (const c of cs) if (c[3] === "contact" || c[3] === "road" || c[3] === "wheel") rho = Math.max(rho, c[2]);
+  if (rho === -Infinity) rho = cs[0][2];
+  const pidx = new Set(loopPresses(cs));
+  const hard = cs.filter(c => c[3] === "road" || c[3] === "wheel" || c[3] === "idler" || c[3] === "sprocket").map(c => [c[0], c[1], c[2]]);
+  const pts = [], softsInit = [];
+  cs.forEach((c, i) => { if (c[3] === "contact" && pidx.has(i)) { pts.push([c[0], c[1] - c[2]]); softsInit.push([c[0], c[1], c[2]]); } });
+  let softs = softsInit;
+  ch = ch.slice(); soft = soft.slice();
+  const g = (Math.sqrt(5) - 1) / 2;
+  let k = 1;
+  while (k < ch.length - 1) {
+    const a = ch[k];
+    if (a[2] !== 0) { k++; continue; }
+    const tIn = gtan(ch[k - 1], a), tOut = gtan(a, ch[k + 1]);
+    if (tIn === null || tOut === null || turnA(tIn - tOut) <= 1e-9) { k++; continue; }
+    const z = a[0], y = a[1];
+    const bound = tm => {
+      const uz = -Math.sin(tm), uy = Math.cos(tm); let r = rho;
+      for (const c of hard) {
+        const dz = c[0] - z, dy = c[1] - y, du = dz * uz + dy * uy;
+        if (du < c[2]) r = Math.min(r, Math.max(0, (dz * dz + dy * dy - c[2] * c[2]) / (2 * (c[2] - du))));
+      }
+      for (const [bz, by] of pts) {
+        const ez = bz - z, ey = by - y, eu = ez * uz + ey * uy;
+        if (eu < 0) r = Math.min(r, (ez * ez + ey * ey) / (-2 * eu));
+      }
+      return r;
+    };
+    let x0 = tOut, x1 = tIn, xa = x1 - g * (x1 - x0), xb = x0 + g * (x1 - x0), fa = bound(xa), fb = bound(xb);
+    for (let it = 0; it < 30; it++) {
+      if (fa < fb) { x0 = xa; xa = xb; fa = fb; xb = x0 + g * (x1 - x0); fb = bound(xb); }
+      else { x1 = xb; xb = xa; fb = fa; xa = x1 - g * (x1 - x0); fa = bound(xa); }
+    }
+    const tm = (x0 + x1) / 2, uz = -Math.sin(tm), uy = Math.cos(tm), rHi = bound(tm);
+    const trial = lam => {
+      const r = lam * rHi, peg = [z - r * uz, y - r * uy, -r], virt = [z - lam * rho * uz, y - lam * rho * uy, -lam * rho];
+      const nearA = soft[k - 1], nearB = soft[k + 1], za = ch[k - 1][0], zb = ch[k + 1][0];
+      const sc = softs.map(c => softLift((nearA && c[0] === za) || (nearB && c[0] === zb) ? softLift(c, virt) : c, peg));
+      const c2 = ch.slice(), s2 = soft.slice();
+      c2[k] = peg; s2[k] = false;
+      for (let i = 0; i < c2.length; i++) if (s2[i]) { const d = sc.find(e => e[0] === c2[i][0]); if (d) c2[i] = d; }
+      let j = k, has = true, moved = true;
+      while (moved) {
+        moved = false;
+        for (let i = j - 1; i <= j + 1; i++) {
+          const isPeg = has && i === j;
+          if (!(0 < i && i < c2.length - 1) || !(s2[i] || isPeg)) continue;
+          const ta = gtan(c2[i - 1], c2[i]), tb = gtan(c2[i], c2[i + 1]);
+          if (ta === null || tb === null) continue;
+          const tu = turnA(tb - ta);
+          if ((s2[i] && tu < -1e-9) || (isPeg && tu > 1e-9)) {
+            c2.splice(i, 1); s2.splice(i, 1);
+            if (isPeg) has = false; else if (i < j) j--;
+            moved = true; break;
+          }
+        }
+      }
+      if (!chainOk(c2, Math.max(0, j - 3), Math.min(c2.length - 1, j + 3), hard.concat(sc), lows)) return null;
+      return [c2, s2, has ? j : j - 1, sc];
+    };
+    let res = trial(1);
+    if (res === null) {
+      let lo = 0, hi = 1;
+      for (let it = 0; it < 30; it++) { const mid = (lo + hi) / 2, t = trial(mid); if (t === null) hi = mid; else { lo = mid; res = t; } }
+    }
+    if (res !== null) [ch, soft, k, softs] = res;
+    k++;
+  }
+  return ch;
+}
 // 拉紧的下段：从诱导轮到主动轮，从每个圆下面过（R > 0）、每个点上面过（R = 0）的最短路（漏斗法，按落点 z 排序）
 function funnel(obs) {
   const m = obs.length, seq = [0]; let a = 0;
@@ -423,10 +544,13 @@ function loop(cs) {
   const n = cs.length;
   if (n === 1) { const c = cs[0]; return { els: [["arc", 0, TWO_PI * c[2], c[0], c[1], c[2], -PI / 2]], len: TWO_PI * c[2], bottom: TWO_PI * c[2] }; }
   const c0 = cs[0], c1 = cs[n - 1];
-  const obs = [c0].concat(loopPresses(cs).filter(i => i > 0 && i < n - 1).map(i => cs[i])).map(c => [c[0], c[1], c[2]]);
-  for (const [z, y] of loopPegs(cs)) obs.push([z, y, 0]);
+  const press = loopPresses(cs).filter(i => i > 0 && i < n - 1).map(i => cs[i]);
+  const obs = [c0].concat(press).map(c => [c[0], c[1], c[2]]);
+  const pegs = loopPegs(cs);
+  for (const [z, y] of pegs) obs.push([z, y, 0]);
   obs.push([c1[0], c1[1], c1[2]]);
-  const seq = funnel(obs), con = seq.map(k => obs[k]), m = con.length, th = [];
+  const seq = funnel(obs), soft = seq.map(k => 0 < k && k <= press.length && press[k - 1][3] === "contact");
+  const con = roundPegs(cs, seq.map(k => obs[k]), soft, pegs), m = con.length, th = [];
   for (let k = 0; k < m - 1; k++) th.push(gtan(con[k], con[k + 1]));
   if (th.some(t => t === null)) return hullLoop(cs);
   const top = topWrap(cs, th[m - 2] - PI / 2);
@@ -442,6 +566,11 @@ function loop(cs) {
     if (k + 1 > 0 && k + 1 < m - 1 && con[k + 1][2] > 0) {
       const turn = wrapA(th[k + 1] - th[k]);
       e = arcEl(s, con[k + 1], th[k] - PI / 2, PI < turn && turn < TWO_PI - 1e-7 ? 0 : turn);
+      els.push(e); s += e[2];
+    } else if (k + 1 < m - 1 && con[k + 1][2] < 0) {
+      // 反弯圆：右转绕弧（ρ < 0：弧长 = ρ × 转角，两个负数）
+      const turn = wrapA(th[k] - th[k + 1]);
+      e = arcEl(s, con[k + 1], th[k] - PI / 2, PI < turn ? 0 : -turn);
       els.push(e); s += e[2];
     }
   }
@@ -473,8 +602,8 @@ function loopRef(lp, zref) {
       const tz = e[5];
       if (tz > EPS && e[3] - EPS <= zref && zref <= e[3] + tz * e[2] + EPS) return e[1] + Math.max(0, Math.min(e[2], (zref - e[3]) / tz));
     } else if (e[2] > 0) {
-      const a = -Math.acos(Math.max(-1, Math.min(1, (zref - e[3]) / e[5]))), off = wrapA(a - e[6]);
-      if (off <= e[2] / e[5] + EPS) return e[1] + Math.min(e[2], off * e[5]);
+      const a = -Math.acos(Math.max(-1, Math.min(1, (zref - e[3]) / e[5]))), off = e[5] > 0 ? wrapA(a - e[6]) : wrapA(e[6] - a), ar = Math.abs(e[5]);
+      if (off <= e[2] / ar + EPS) return e[1] + Math.min(e[2], off * ar);
     }
   }
   return 0;
@@ -486,7 +615,8 @@ function linkCount(kind, n, fo, ro) {
   return countCache[key];
 }
 // 一块履带板 [y, z, rotX]：两头的销在 s ∓ 节距/2，板朝两销连线；板心在环带上，凸弯处往里挪到两销连线中点
-function linkPlace(lp, s, step) {
+// 再沿板法线往外推到内表面让开每个画出来的轮子（容 PUSH_TOL）
+function linkPlace(lp, s, step, wheels, half) {
   let [y, z, ty, tz] = loopPoint(lp, s);
   const a = loopPoint(lp, s - step / 2), b = loopPoint(lp, s + step / 2);
   let cz = b[1] - a[1], cy = b[0] - a[0];
@@ -494,12 +624,27 @@ function linkPlace(lp, s, step) {
   if (ln > EPS) { cz /= ln; cy /= ln; } else { cz = tz; cy = ty; }
   const o = ((a[1] + b[1]) / 2 - z) * -ty + ((a[0] + b[0]) / 2 - y) * tz;
   if (o > 0) { z = z - ty * o; y = y + tz * o; }
+  let push = 0;
+  for (const [wz, wy, rw] of wheels || []) {
+    const u = (wz - z) * cz + (wy - y) * cy, v = (wy - y) * cz - (wz - z) * cy, e = Math.max(0, Math.abs(u) - C.SHOE_HALF);
+    if (v > 0 && e < rw) push = Math.max(push, Math.sqrt(rw * rw - e * e) + half - v - C.PUSH_TOL);
+  }
+  if (push > 0) { z = z + cy * push; y = y - cz * push; }
   return [y, z, Math.atan2(-cy, cz)];
 }
+// 画出来的轮子 [z, y, 画面半径]（geometry.drawn_wheels 同式）
+function drawnWheels(kind, cs) {
+  const p = P(kind), out = [];
+  for (const c of cs) {
+    if (c[3] === "idler" || c[3] === "sprocket") out.push([c[0], c[1], c[2] - p.belt / 2 - 0.05]);
+    else if (c[3] === "road" || c[3] === "wheel") out.push([c[0], c[1], p.road_r]);
+  }
+  return out;
+}
 function loopLinks(kind, us, fo, ro, d, lifts, lost) {
-  const n = us.length, lp = loop(rowCircles(kind, us, fo, ro, lifts, lost)), count = linkCount(kind, n, fo, ro);
-  const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [];
-  for (let k = 0; k < count; k++) out.push(linkPlace(lp, ref + C.P0 + d * 16 + k * step, step));
+  const n = us.length, cs = rowCircles(kind, us, fo, ro, lifts, lost), lp = loop(cs), count = linkCount(kind, n, fo, ro);
+  const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [], wheels = drawnWheels(kind, cs), half = P(kind).belt / 2;
+  for (let k = 0; k < count; k++) out.push(linkPlace(lp, ref + C.P0 + d * 16 + k * step, step, wheels, half));
   return out;
 }
 // 圆心在 z、半径 r 的轮子搭在下段履带上（不压进去）的最低圆心高；够不着 → null
@@ -524,9 +669,28 @@ function pose(kind, comp, d, right, front, back, off, skirt) {
   return { type, u, road: [u, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
            sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single],
            road_arm: [0, pz - apz, ra, road, rs], road_tbar: [0, pz - apz, ra, road],
+           road_strut: [0, pz - apz, Math.PI / 2, false, 1], idler_strut: [dy, iz - ipz, Math.PI / 2, false, 1],
            idler_arm: [iy - ipy, iz - ipz, ia, type === FRONT_END, is], idler_tbar: [iy - ipy, iz - ipz, ia, type === FRONT_END],
            idler_boom: (() => { const bz = -mz * C.BOOM_Z, [ba, bs] = aim(bz, p.y_i, -mz * dz, p.y_i + dy + lift, C.BOOM_Z);
                                 return [0, bz + C.BOOM_Z, ba, type === FRONT_END, bs]; })() };
+}
+
+// TR-6 F 平衡肘（TrackBogie.mate / TrackPose.bogie / geometry.py 同式；预览不演示液气）：本排第 i 格的同组格；组内车头格画支架 / 两臂 / 弹簧
+function bogieMate(i, n) { if (i < 1 || i > n - 2) return -1; const j = (i - 1) % 2 === 0 ? i + 1 : i - 1; return j >= 1 && j <= n - 2 ? j : -1; }
+function bogieGeo(kind, uF, uR, mz) {
+  const py = C.HUB_Y + P(kind).bogie_pin_dy, pfz = mz * (8 - C.BOGIE_PIN_DZ), prz = mz * (8 + C.BOGIE_PIN_DZ);
+  const dfz = 0 - pfz, dfy = C.HUB_Y + uF - py, drz = mz * 16 - prz, dry = C.HUB_Y + uR - py;
+  const lf = Math.sqrt(dfz * dfz + dfy * dfy), lr = Math.sqrt(drz * drz + dry * dry), s = C.BOGIE_SPRING_AT;
+  return [py, pfz, prz, dfz, dfy, lf, drz, dry, lr, pfz + s * dfz / lf, py + s * dfy / lf, prz + s * drz / lr, py + s * dry / lr];
+}
+function bogiePose(kind, uF, uR, right) {
+  const mz = right ? 1 : -1, g0 = bogieGeo(kind, 0, 0, 1), g = bogieGeo(kind, uF, uR, mz);
+  const sz = g[11] - g[9], sy = g[12] - g[10], ls0 = g0[11] - g0[9];
+  return { bogie_bracket: [g[0] - g0[0], mz * 8 - 8, 0, true],
+           bogie_arm_f: [g[0] - g0[0], g[1] - g0[1], Math.atan2(g[4], -g[3]), true, g[5] / g0[5]],
+           bogie_arm_r: [g[0] - g0[0], g[2] - g0[2], Math.atan2(-g[7], g[6]), true, g[8] / g0[8]],
+           bogie_spring: [g[10] - g0[10], g[9] - g0[9], Math.atan2(-sy, sz), true, Math.sqrt(sz * sz + sy * sy) / ls0],
+           bogie_strut: [0, mz * 8 - 8, Math.PI / 2, false, 1] };   // TR-6 R1 液气支柱（预览不演示液气，升程 0 不画）
 }
 
 // ---------- 贴图 ----------
@@ -588,6 +752,7 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
   for (const c of k.cubes) {
     const bone = bones[c.bone], pv = bone.userData.pivot;
     const m = new THREE.Mesh(boxGeo(c.size, c.uv), MAT);
+    m.userData.axle = isAxle(c);   // TR-6 H 端轮打掉后车上只剩这块（断轴）
     const ctr = [c.min[0] + c.size[0] / 2, c.min[1] + c.size[1] / 2, c.min[2] + c.size[2] / 2];
     if (c.rot[0]) {
       const holder = new THREE.Group();
@@ -613,12 +778,52 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
   root.scale.setScalar(1 / 16);
   return { kind, root, bones, shaft, front, back, type: cellType(front, back) };
 }
+// TR-6 H 端轮骨骼里的轮轴方块（截面 2 × 2 px、不转；同 client.TrackAxleCubes）
+function isAxle(c) { return Math.abs(c.size[1] - 2) < 1e-4 && Math.abs(c.size[2] - 2) < 1e-4 && c.size[0] > 2 && !c.rot[0]; }
+// TR-6 H 掉下来的端轮：诱导轮 / 主动轮骨骼的方块（不含轮轴：断轴留在车上），以轮心为原点、焦黑（同 client.ThrownWheelRenderer）
+function buildDebris(kind, idler) {
+  const k = DATA.kinds[kind], p = k.params, name = idler ? "idler" : "sprocket";
+  const hub = [p.x_c, idler ? p.y_i : p.y_s, idler ? -C.REST_Z : C.REST_Z], inner = new THREE.Group(), g = new THREE.Group();
+  for (const c of k.cubes) {
+    if (c.bone !== name || isAxle(c)) continue;
+    const m = new THREE.Mesh(boxGeo(c.size, c.uv), MAT);
+    const ctr = [c.min[0] + c.size[0] / 2, c.min[1] + c.size[1] / 2, c.min[2] + c.size[2] / 2];
+    if (c.rot[0]) {
+      const h = new THREE.Group();
+      h.position.set(c.pivot[0] - hub[0], c.pivot[1] - hub[1], c.pivot[2] - hub[2]); h.rotation.x = c.rot[0] * PI / 180;
+      m.position.set(ctr[0] - c.pivot[0], ctr[1] - c.pivot[1], ctr[2] - c.pivot[2]); h.add(m); inner.add(h);
+    } else {
+      m.position.set(ctr[0] - hub[0], ctr[1] - hub[1], ctr[2] - hub[2]); inner.add(m);
+    }
+  }
+  inner.scale.setScalar(1 / 16); paint(inner, shadeMat(0.32)); g.add(inner); g.visible = false;
+  return g;
+}
+// TR-6 H 回放帧 i、时刻 t：掉了的端轮那格只画断轴；掉下来的轮子按回放位姿（Java WheelDebris 算的，帧间线性 / 球面插值）
+const qd = new THREE.Quaternion(), qe = new THREE.Quaternion();
+function poseGone(i, t) {
+  const W = R.rep.wheel, f = R.frames, j = Math.min(W.length - 1, i + 1), a = W[i], b = W[j];
+  rows.forEach((row, s) => row.cells.forEach(c => {
+    const end = c.type === FRONT_END ? 0 : c.type === MID ? -1 : 1;
+    if (end < 0) return;
+    const gone = ((a[0] >> (2 * s + end)) & 1) === 1, bone = c.bones[end === 0 ? "idler" : "sprocket"];
+    bone.traverse(o => { if (o.isMesh) o.visible = !gone || o.userData.axle; });
+    if (gone) tilt(bone, false);
+  }));
+  if (!R.debris) return;
+  R.debris.visible = a[0] !== 0;
+  if (!R.debris.visible) return;
+  const w = b[0] !== 0 && f[j][0] > f[i][0] ? Math.max(0, Math.min(1, (t - f[i][0]) / (f[j][0] - f[i][0]))) : 0;
+  R.debris.position.set(a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w, a[3] + (b[3] - a[3]) * w);
+  qd.set(a[5], a[6], a[7], a[4]); qe.set(b[5], b[6], b[7], b[4]); qd.slerp(qe, w); R.debris.quaternion.copy(qd);
+}
 function applyPose(cell, q) {
   const B = cell.bones;
-  const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom"];
+  const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom", "road_strut", "idler_strut",
+                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut"];
   for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); B[n].scale.set(1, 1, 1); }
   const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4]; };
-  for (const n of names) set(n, q[n]);
+  for (const n of names) if (q[n]) set(n, q[n]); else B[n].visible = false;   // TR-6 F 平衡肘骨骼只在组内车头格摆
 }
 // 一排：第 0 格在车头。右侧模型不转（车头 −Z）；左侧绕 Y 转 180°。整圈履带板挂在排尾格（最后一格）的模型空间里
 function buildRow(kind, n, right, skirt, shaftFirst) {
@@ -633,18 +838,27 @@ function buildRow(kind, n, right, skirt, shaftFirst) {
   return { g, cells, right, skirt, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
 }
 function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_END ? ro : [0, 0]; }
-function poseRow(row, kind, comps, dist, fo, ro, dmg) {
+// override：TR-5 演示回放直接给的画面履带板 [[y, z, rotX], …]（离线仿真同一份 Java 摆的：上段松紧 / 断带挂着的部分），不再按环带算
+function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
   row.cells.forEach((c, i) => {
-    applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt));
+    const q = pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt);
+    // TR-6 F 平衡肘（row.bogie）：成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧；负重轮打坏的格和它的同组格照旧独立
+    const j = row.bogie ? bogieMate(i, comps.length) : -1;
+    if (j >= 0 && !(dmg && !(dmg.road[i] > 0 && dmg.road[j] > 0))) {
+      q.road_arm = q.road_arm.slice(); q.road_arm[3] = false; q.road_tbar = q.road_tbar.slice(); q.road_tbar[3] = false;
+      if (j > i) Object.assign(q, bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
+    }
+    applyPose(c, q);
     // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackRenderer.tilt / shade）
     const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100;
     tilt(c.bones.road, !(roadHp > 0)); tilt(c.bones.idler, c.type !== MID && !(endHp > 0)); tilt(c.bones.sprocket, c.type !== MID && !(endHp > 0));
     paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
   });
   const us = comps.map(c => susp(kind, c)), n = us.length;
-  let lk = loopLinks(kind, us, fo, ro, dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
-  const shade = lk.map(q => hpShade(dmg ? dmg.belt[cellOf(q[1], n)] : 100)), hide = lk.map(() => false);
-  if (dmg && dmg.off) lk = [];
+  let lk = override || loopLinks(kind, us, fo, ro, dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
+  const shade = lk.map(q => hpShade(dmg && !override ? dmg.belt[cellOf(q[1], n)] : 100)), hide = lk.map(() => false);
+  if (override) { /* 仿真已经摆好 */ }
+  else if (dmg && dmg.off) lk = [];
   else if (dmg) {
     // TR-4 断带 / 诱导轮坏：上段塌到负重轮上；断带再在断口拿掉两块板、两头翘起 / 垂下（断口跟着履带走）
     const breakCell = dmg.belt.findIndex(h => !(h > 0)), idlerDead = n > 1 && !(dmg.end[0] > 0);
@@ -757,7 +971,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 
 const bench = new THREE.Group(); scene.add(bench);
 const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null,
-            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0 };
+            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0, bogie: false };
 function fitsSkirt() { return Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
 function syncSliders() {
   for (const [id, v] of [["dyF", B.fo[0]], ["dzF", B.fo[1]], ["dyR", B.ro[0]], ["dzR", B.ro[1]]]) {
@@ -768,12 +982,14 @@ function syncSliders() {
   }
   document.querySelectorAll("[data-shape]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.shape === B.shape));
   document.getElementById("skirtBtn").setAttribute("aria-pressed", B.skirt);
+  document.getElementById("bogieBtn").setAttribute("aria-pressed", B.bogie);
 }
 function showBench() {
   bench.clear();
   const p = P(B.kind);
   if (!fitsSkirt()) B.skirt = false;
   const row = buildRow(B.kind, B.n, B.right, B.skirt, true);
+  row.bogie = B.bogie;
   bench.add(row.g);
   const ext = new THREE.Group(); ext.position.set(B.right ? -1 : 1, 0.5, 0);
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.25), SHAFT_MAT));
@@ -798,6 +1014,7 @@ function specs() {
     ["整圈块数", `${linkCount(B.kind, n, B.fo, B.ro)}`],
     ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0]).toFixed(2)} / ${climb(B.kind, false, B.ro[0]).toFixed(2)} 格` : "1.00 格"],
     ["侧裙", B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
+    ["悬挂", B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : "扭杆独立"],
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 }
@@ -915,6 +1132,11 @@ const world = new THREE.Group();
 const car = new THREE.Group(); world.add(car);
 let rows = [], terrainGroup = null;
 const SCEN = [
+  ["TR-6 端轮打掉", "idlerShot", "诱导轮被打掉：轮子掉下来滚走", "3 m/s 开着，右侧诱导轮耐久打到 0：轮子带着车速朝外滚出去（自己的刚体物理：落地反弹、滚、慢了倒下侧躺、睡下不抖），车上那格只剩断轴；这一侧环带不再绕着没了的轮子，车头那头松垂、在地上折回；刹停。扳手修时轮子在 6 格内就捡回去装上（8 s），找不到现场配一只（16 s）。"],
+  ["TR-6 平衡肘", "bogieStep", "平衡肘过台阶", "扳手左键点中间格顶面换成平衡肘：中间格从车头起两两一组挂一个车体支架（格界处），两根摆臂从支架下的销转到各自轮心，两臂间一根横弹簧跟着两臂张开伸缩。停在 1 格台阶前、默认设定起步开上去：组里前轮被台阶顶起、后轮压住，摆角在限位内两轮平分载荷；超出限位支架整组抬起。"],
+  ["TR-5 履带链条", "slack", "上段松紧：猛拉松、刹车 / 倒车绷直", "静置 → 两侧 256 RPM 猛拉（后驱：主动轮拉下段，上段是松边，垂到负重轮顶附近）→ 红石满刹（主动轮往回拽上段：绷直）→ 倒车 3 m/s（绷直）。松紧按车身加速度 + 坡度二阶跟随，会过冲晃一下；> 4 m/s 上段沿履带抖。"],
+  ["TR-5 履带链条", "unwind", "断带：边开边铺、铺完甩掉", "停着打断右侧履带：断的那一刻还挂在轮上，断口两头垂着、跟着车晃；车一动，断口前段经诱导轮铺到车前、后段经主动轮铺到车后（每铺一块离上一块一个节距），开够挂着部分一半长才整条落地；落地后倒车压回链条：被顶起、不穿。"],
+  ["TR-5 履带链条", "unwindTurn", "断带时转弯：链条顺着路弯着铺", "右侧断带、只有左侧驱动 → 车往右拐，铺下的链条按每块落地时的世界位置定住，顺着走过的路弯着铺。"],
   ["TR-4 自动档 / 宽度采样 / 损伤", "gears", "自动档：平地起步逐级升档", "两侧 256 RPM、默认功率重量比 20 hp/t：1 档起步，转速到顶且还在加速、高一档的力够用才升一档，1 → 6 逐级升（不跳档、不来回跳），换档 0.25 s 力掉一半（车身一晃）；最终到直驱地速。左下角 HUD 显示档位 / 转速 / 车速。"],
   ["TR-4 自动档 / 宽度采样 / 损伤", "hillgear", "自动档：冲 30° 坡自动降档", "6 m/s 冲上 30° 坡：掉速后自动降到 1–2 档、低档扭矩大爬上去，坡上不升档（不搜档）。"],
   ["TR-4 自动档 / 宽度采样 / 损伤", "edge", "宽度采样：半条履带压在方块边上", "TR-4：左侧履带外半边压在 1 格高方块上。三条剖面（中线 + 两侧）取顶得最高的：车身朝悬空的一侧倾，履带不穿进方块（≤ 5 cm），静置不晃。"],
@@ -951,7 +1173,8 @@ function buildCar(rep) {
   car.clear(); rows = [];
   const kind = KIND_OF[rep.kind], com = rep.com, W = rep.width, N = rep.cells;
   R.offs = P(kind).presets[rep.shape || 0];
-  const skirt = R.offs[0] <= P(kind).fender_dy;
+  // TR-5 上段松紧演示拆掉侧裙（不然上段被侧裙挡住看不见；仿真按装着侧裙限高，画面只会更保守）
+  const skirt = !R.noSkirt && R.offs[0] <= P(kind).fender_dy;
   const hull = new THREE.MeshLambertMaterial({ color: 0xb9a57a }), dark = new THREE.MeshLambertMaterial({ color: 0x4a4436 });
   const box = (x0, y0, z0, x1, y1, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
     b.position.set((x0 + x1) / 2 - com[0], (y0 + y1) / 2 - com[1], (z0 + z1) / 2 - com[2]); car.add(b); };
@@ -961,6 +1184,7 @@ function buildCar(rep) {
   box(W / 2 - 0.15, 66.2, N / 2 - 1.5 - 2.8, W / 2 + 0.15, 66.5, N / 2 - 1.5, dark);
   for (const right of [false, true]) {
     const row = buildRow(kind, N, right, skirt, true);
+    row.bogie = !!rep.bogie;   // TR-6 F 平衡肘演示
     row.g.position.set((right ? W - 1 : 0) + 0.5 - com[0], 64 - com[1], 0.5 - com[2]);
     car.add(row.g); rows.push(row);
     // TR-4 损伤标志（WheelCommand.TRACK_*：1 不驱动、2 甩掉光负重轮、4 负重轮没了）→ 同游戏的损伤画面
@@ -1041,17 +1265,25 @@ dustPts.frustumCulled = false; world.add(dustPts);
 function resetFx() { marks.length = 0; trail = [null, null]; dust.length = 0; }
 function loadScenario(key) {
   R.rep = DATA.replays[key]; R.frames = R.rep.frames; R.t0 = R.frames[0][0]; R.t1 = R.frames[R.frames.length - 1][0]; R.t = R.t0;
+  R.noSkirt = key.startsWith("slack_") || key.startsWith("bogieStep_");   // TR-6 F 平衡肘演示也拆侧裙（支架 / 两臂 / 弹簧在侧裙后面）
   R.kind = buildCar(R.rep); buildTerrain(R.rep); resetFx(); R.lastI = -1; R.lastPos = null;
   const s = SCEN.find(x => key.startsWith(x[1] + "_"));
   document.getElementById("scenarioNote").textContent = (s ? s[3] : "") + (R.rep.note ? "（" + R.rep.note + "）" : "");
   if (key.startsWith("edge")) document.getElementById("cam").value = "front";   // 看侧倾 / 穿模
   // TR-4 甩掉的履带：车开走前它在右侧那排后面平铺在地上（ThrownTrackEntity）
   if (R.chain) { world.remove(R.chain); R.chain = null; }
+  // TR-5：带画面履带板的回放（铺下 / 甩掉的板按世界坐标画在 world 里，环带上的按帧给的位置摆）
+  R.plates = R.rep.plates || null;
+  // TR-6 H 掉下来的端轮（回放带 wheel 时）：哪头看掩码（侧 × 2 + 0 诱导轮 / 1 主动轮）
+  if (R.debris) { world.remove(R.debris); R.debris = null; }
+  if (R.rep.wheel) { const m = R.rep.wheel.reduce((x, w) => x | w[0], 0); R.debris = buildDebris(R.kind, (m & 5) !== 0); world.add(R.debris); }
+  if (R.laid) { world.remove(R.laid); R.laid = null; }
+  if (R.plates) { R.laid = new THREE.Group(); R.laid.userData.pool = []; world.add(R.laid); }
   const N = R.rep.cells, f0 = R.frames[0], p = P(R.kind);
   car.position.set(f0[1], f0[2], f0[3]); qq.set(f0[4], f0[5], f0[6], f0[7]); car.quaternion.copy(qq);
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
   rows.forEach(row => {
-    if (!row.dmg.off) return;
+    if (!row.dmg.off || R.plates) return;
     const count = linkCount(R.kind, N, R.offs, R.offs);
     R.chain = thrownChain(row, count, k => {
       const v = new THREE.Vector3(row.g.position.x + (row.right ? 1 : -1) * p.x_c / 16 + 0.06 * Math.sin(k * 0.35),
@@ -1184,6 +1416,41 @@ function driveHud(r, speed) {
   el.innerHTML = `<b>${gear.padEnd(3, " ")}</b><span class="bar"><i class="${e > 0.95 ? "hot" : ""}" style="width:${(e * 100).toFixed(0)}%"></i></span>${Math.round(RATED_RPM * e / 10) * 10} rpm<br>`
     + `${Math.round(speed * 3.6)} km/h · 负荷 ${Math.round(100 * Math.max(0, Math.min(1, r[13 + 2 * N])))}%<br>${side("L", rows[0])} · ${side("R", rows[1])}`;
 }
+// TR-5 帧 i 与 i + 1 之间按时间插值第 s 侧环带上的板（链上第几块顺序固定；rotX = 99 = 已经铺下、不在环带上）；
+// 这一侧完好（null）→ undefined：poseRow 按 loopLinks 自己算（同式）
+function platesOf(i, t, s) {
+  const f = R.frames, j = Math.min(f.length - 1, i + 1), a = R.plates[i][s], b = R.plates[j][s];
+  if (a === null) return undefined;
+  const w = f[j][0] > f[i][0] ? Math.max(0, Math.min(1, (t - f[i][0]) / (f[j][0] - f[i][0]))) : 0, out = [];
+  const same = b !== null && b.length === a.length;
+  for (let k = 0; k + 2 < a.length; k += 3) {
+    if (a[k + 2] === 99) continue;
+    if (!same || b[k + 2] === 99) { out.push([a[k], a[k + 1], a[k + 2]]); continue; }
+    let d = (b[k + 2] - a[k + 2]) % TWO_PI; if (d > PI) d -= TWO_PI; if (d < -PI) d += TWO_PI;
+    out.push([a[k] + (b[k] - a[k]) * w, a[k + 1] + (b[k + 1] - a[k + 1]) * w, a[k + 2] + d * w]);
+  }
+  return out;
+}
+// TR-5 铺下 / 甩掉的板：回放最后整份（世界坐标板心、走向 headX headZ、俯仰；只往后加、定住不动），这一帧画前几块；同 ThrownTrackRenderer 逐块画
+function poseLaid(i) {
+  const pool = R.laid.userData.pool, fr = R.plates[i];
+  let used = 0;
+  for (let s = 0; s < 2; s++) {
+    const d = R.rep.laid ? R.rep.laid[s] : null, cnt = fr[2 + s];
+    if (!d) continue;
+    for (let k = 0; k < cnt && 6 * k + 5 < d.length; k++) {
+      if (used >= pool.length) {
+        const holder = new THREE.Group(), L = rows[s].template.clone();
+        L.visible = true; L.position.set(0, 0, 0); L.rotation.set(0, 0, 0); paint(L, shadeMat(0.85));
+        holder.add(L); holder.scale.setScalar(1 / 16); holder.rotation.order = "YXZ"; R.laid.add(holder); pool.push(holder);
+      }
+      const h = pool[used++], o = 6 * k;
+      h.visible = true; h.position.set(d[o], d[o + 1], d[o + 2]);
+      h.rotation.y = Math.atan2(d[o + 3], d[o + 4]); h.rotation.x = -d[o + 5];
+    }
+  }
+  for (let k = used; k < pool.length; k++) pool[k].visible = false;
+}
 function updateReplay(dt) {
   if (!R.frames) return;
   if (R.playing) { R.t += dt * R.rate; if (R.t > R.t1) { R.t = R.t0; resetFx(); R.lastI = -1; } }
@@ -1197,7 +1464,10 @@ function updateReplay(dt) {
   }
   car.position.set(r[1], r[2], r[3]);
   qq.set(r[4], r[5], r[6], r[7]); car.quaternion.copy(qq);
-  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg));
+  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg,
+    R.plates ? platesOf(i, R.t, s) : undefined));
+  if (R.plates) poseLaid(i);
+  if (R.rep.wheel) poseGone(i, R.t);
   drawFx();
   const vx = (rf[1] - prev[1]) / fdt, vz = (rf[3] - prev[3]) / fdt;   // 车速按相邻两帧（插值姿态只管画面）
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
@@ -1249,6 +1519,7 @@ document.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => {
   B.shape = +b.dataset.shape; const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice();
   B.skirt = B.shape === 0 ? true : fitsSkirt() && B.skirt; rebuild(); });
 document.getElementById("skirtBtn").onclick = () => { if (!B.skirt && !fitsSkirt()) return; B.skirt = !B.skirt; rebuild(); };
+document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; rebuild(); };
 for (const id of ["dyF", "dzF", "dyR", "dzR"]) document.getElementById(id).addEventListener("input", e => {
   const v = +e.target.value, arr = id[2] === "F" ? B.fo : B.ro; arr[id[1] === "y" ? 0 : 1] = v; B.shape = -1;
   const skirtBefore = B.skirt; if (!fitsSkirt()) B.skirt = false;

@@ -66,6 +66,13 @@ public final class TrackPose {
 	public double roadArmPosY, roadArmPosZ, roadArmRotX, roadArmScale = 1.0, idlerArmPosY, idlerArmPosZ, idlerArmRotX, idlerArmScale = 1.0;
 	/** TR-3 诱导轮内侧撑臂（在履带内侧，枢轴在车头格前沿往里 {@link #BOOM_Z}，船体固定）：posZ、rotX、沿臂拉伸。 */
 	public double boomPosZ, boomRotX, boomScale = 1.0;
+	/** TR-6 R1 本格液气升程 px（扭杆 / 曲柄端头与平衡肘支架随它往下平移，液气支柱从安装板里伸下来接住，长度 = 它）。 */
+	public double hydroPx;
+	/**
+	 * 液气支柱骨骼（建模：静止枢轴上方 {@link #STRUT_UP} 起沿 +z 长 1 px）转到朝下的 rotX、拉到升程 + STRUT_UP（下端正好在降下来的枢轴）；
+	 * 升程不到 {@link #STRUT_MIN} px 不画。geometry.py STRUT_* 同值。
+	 */
+	public static final double STRUT_ROT = Math.PI / 2, STRUT_MIN = 0.05, STRUT_UP = 1.2;
 	public static final double BOOM_Z = 6.5;
 
 	private TrackPose(int type, boolean road, double roadPosY, double roadRotX, double idlerPosY, double idlerPosZ, double idlerRotX,
@@ -291,6 +298,56 @@ public final class TrackPose {
 		return Math.max(1.0, Math.min(CLIMB_MAX, CLIMB_GAIN * (cy + kind.radius * 16.0 - HUB_Y) / 16.0));
 	}
 
+	// ---- TR-6 F 平衡肘双轮转向架（VVSS 式；art/track/geometry.py bogie_pose 同式，组内车头那格画整组） ----
+
+	/** 支架两个销离格界 px（前后各一）；弹簧挂在两臂上离销这么远 px。 */
+	public static final double BOGIE_PIN_DZ = 1.5, BOGIE_SPRING_AT = 3.0;
+
+	/** 支架两个销的高 px（液气 0）：静载轮心上方轻 2 / 重 2.5 px（倒 V：销在上、两臂往下到各自轮心）。 */
+	public static double bogiePinY(WheelKind kind) {
+		return HUB_Y + (heavy(kind) ? 2.5 : 2.0);
+	}
+
+	/**
+	 * 平衡肘两臂相对摆角的软限位 D：每轮 ±D px（组内两轮压缩差的一半 |xa − xb| / 2 ≤ D 时两轮平分载荷，超出由 {@link TrackBogie#STOP}
+	 * 倍刚度顶住）。取轻 0.75 / 重 1.0 px（离线仿真 {@code test_track_sim.py} bogieStep：1 格台阶 16 种起步方式 / 落点合计选的）：
+	 * 再大，轻型（一排只有一组）一轮被顶起时支架把另一轮拉离地面的比例就超过扭杆独立，过台阶顶上那一下车身在支点上翘得多、车尾多弹一次；
+	 * 再小，重型过台阶峰值 g 回到扭杆独立的水平。静载起再压 D 也碰不到限位块（{@link WheelTuning#BUMP_START} 处：轻 1.9 / 重 1.2 px）。
+	 */
+	public static double bogieSwing(WheelKind kind) {
+		return heavy(kind) ? 1.0 : 0.75;
+	}
+
+	/**
+	 * TR-6 F 平衡肘一组的骨骼姿态（组内车头格的模型空间；右侧坐标，左侧 z / 角取反）：
+	 * {支架 posY, posZ, 前臂 posY, posZ, rotX, scaleZ, 后臂 posY, posZ, rotX, scaleZ, 弹簧 posY, posZ, rotX, scaleZ}。
+	 * 支架在两格格界、随两格液气升高的平均值平移；两臂从支架下的销转到各自轮心并沿臂拉伸（静止建模水平：前臂朝 −z、后臂朝 +z）；
+	 * 弹簧从前臂挂点转到后臂挂点并拉伸（两臂张开 / 收拢 = 弹簧伸缩）。
+	 *
+	 * @param uF     组内车头格轮心画面上移 px（{@link #lift}，已含液气）
+	 * @param uR     组内车尾格（后一格，轮心在 +16 px）
+	 * @param hydroF 两格液气升高 m
+	 */
+	public static double[] bogie(WheelKind kind, double uF, double uR, double hydroF, double hydroR, boolean right) {
+		double mz = right ? 1.0 : -1.0;
+		double h16 = (clampHydro(kind, hydroF) + clampHydro(kind, hydroR)) / 2.0 * 16.0;
+		double[] g0 = bogieGeo(kind, 0.0, 0.0, 0.0, 1.0), g = bogieGeo(kind, uF, uR, h16, mz);
+		double sz = g[11] - g[9], sy = g[12] - g[10], ls0 = g0[11] - g0[9];
+		return new double[]{g[0] - g0[0], mz * 8.0 - 8.0,
+				g[0] - g0[0], g[1] - g0[1], Math.atan2(g[4], -g[3]), g[5] / g0[5],
+				g[0] - g0[0], g[2] - g0[2], Math.atan2(-g[7], g[6]), g[8] / g0[8],
+				g[10] - g0[10], g[9] - g0[9], Math.atan2(-sy, sz), Math.sqrt(sz * sz + sy * sy) / ls0};
+	}
+
+	/** {销高, 前销 z, 后销 z, 前臂 dz, dy, 长, 后臂 dz, dy, 长, 前挂点 z, y, 后挂点 z, y}（组内车头格模型空间，z × mz）。 */
+	private static double[] bogieGeo(WheelKind kind, double uF, double uR, double h16, double mz) {
+		double py = bogiePinY(kind) - h16;
+		double pfz = mz * (8.0 - BOGIE_PIN_DZ), prz = mz * (8.0 + BOGIE_PIN_DZ);
+		double dfz = 0.0 - pfz, dfy = HUB_Y + uF - py, drz = mz * 16.0 - prz, dry = HUB_Y + uR - py;
+		double lf = Math.sqrt(dfz * dfz + dfy * dfy), lr = Math.sqrt(drz * drz + dry * dry), s = BOGIE_SPRING_AT;
+		return new double[]{py, pfz, prz, dfz, dfy, lf, drz, dry, lr, pfz + s * dfz / lf, py + s * dfy / lf, prz + s * drz / lr, py + s * dry / lr};
+	}
+
 	/** 扳手点外侧面循环的预设 {dy, dz}：默认（R2 艾布拉姆斯）/ 前伸（诱导轮前移、端格也有负重轮）/ 马克（一战菱形，两头高翘）。 */
 	public static int[][] presets(WheelKind kind) {
 		return heavy(kind) ? new int[][]{{0, 0}, {0, 15}, {22, 20}} : new int[][]{{0, 0}, {2, 11}, {24, 22}};
@@ -338,6 +395,7 @@ public final class TrackPose {
 		// 车头格的负重轮（端轮挪开后才有）臂反过来、枢轴在轮后：轮前是斜着包上诱导轮的那段履带
 		// 枢轴骑在液气支柱上：液气升降时整组一起平移，摆臂只随减震摆（船体固定的枢轴会露到跟着液气降的环带外面）
 		double h16 = clampHydro(kind, hydro) * 16.0;
+		p.hydroPx = h16;
 		double apz = -armLen(kind), apy = HUB_Y + armDy(kind);
 		double pz = (type == FRONT_END ? -1.0 : 1.0) * mz * apz;
 		p.roadArmPosY = -h16;

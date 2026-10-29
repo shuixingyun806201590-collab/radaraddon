@@ -72,7 +72,7 @@ public final class IrSceneScan {
         for(DecoySim f:DecoyCloudIndex.query(l,pos,spec.range,CountermeasureCloud.TYPE_FLARE)){
             Vec3 to=f.pos().subtract(pos);double d=to.length();if(d<1e-3||to.normalize().dot(axis)<cosHalf)continue;
             double heat=IrSignature.flare(f.age);if(heat<=0)continue;
-            out.add(new IrHeatSource(IrHeatSource.FLARE,"flare:"+f.id(),f.pos(),f.vel().scale(20),IrSignature.apparent(heat,d)));
+            IrHeatSource h=new IrHeatSource(IrHeatSource.FLARE,"flare:"+f.id(),f.pos(),f.vel().scale(20),IrSignature.apparent(heat,d));h.launchShip=f.launchShip;out.add(h);
         }
         // Campaign virtual units (live ones are VS ships above)
         if(com.yourname.radaraddon.campaign.CampaignRuntime.enabled(l)){

@@ -1,0 +1,139 @@
+{
+  "id": "tutorial_ship_ai",
+  "title": "教程·舰船 AI 核心",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第十一课：舰船 AI 核心。放一个，你的船就自己开、自己打。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "放在任何组装好的 VS 船上，箭头朝船头。谁放的谁是主人，只有主人或 OP 能改设置。放下就绕放置点 400 米巡逻。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_ship_ai_done",
+      "text": "右键核心：左边看船况，右边下命令。命令：巡逻、跟随我、前往坐标、停泊。半径 −/+ 一次 100 米，100～5000。",
+      "next": "n3",
+      "media": "lesson:ship_ai",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "跟随我：它在你船后方约 260 米、侧面 220 米跟着。前往坐标：填 X、Z 点箭头，到点停下。",
+      "next": "n4",
+      "media": "lesson:ship_ai",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "交战规则：自由开火、只还击、禁止开火。只还击是对方先开炮才打，而且优先打打你的那个。",
+      "next": "n5",
+      "media": "lesson:ship_ai",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "火炮用船上真的 CBC 炮：炮座、TAOV 炮塔、模块化转台都认。膛里没弹不打，射线上有友军停火。导弹是虚拟的，慢慢回。",
+      "next": "n6",
+      "media": "lesson:ship_ai",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "敌我看 IFF 码：同码是友，不同码是敌。没设 IFF 的船默认不打，开「打无IFF」才打。战役舰船和 TAOV 自己的 AI 船它不接管。",
+      "next": "n7",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。只想让它挨打才还手，选哪个？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "只还击",
+          "next": "n_ok"
+        },
+        {
+          "label": "禁止开火",
+          "next": "n_bad"
+        },
+        {
+          "label": "自由开火",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……禁止开火是挨打也不还手，自由开火是见人就打。要的是「只还击」。",
+      "next": "n4",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_ship_ai_done",
+      "text": "对。下一章：模块化转台和炮手位。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：模块化转台",
+          "next": "@tutorial_tel"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}

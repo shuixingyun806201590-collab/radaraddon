@@ -2,13 +2,13 @@
  "errors": [],
  "models": {
   "light": {
-   "cubes": 76,
-   "bones": 10,
+   "cubes": 96,
+   "bones": 17,
    "item_cubes": 19
   },
   "heavy": {
-   "cubes": 84,
-   "bones": 10,
+   "cubes": 104,
+   "bones": 17,
    "item_cubes": 19
   }
  },
@@ -30,6 +30,8 @@
   "贴图全不透明"
  ],
  "replays": [
+  "bogieStep_track_h",
+  "bogieStep_track_l",
   "diffturn_track_h",
   "diffturn_track_l",
   "ditchD_track_h",
@@ -48,6 +50,8 @@
   "gears_track_l",
   "hillgear_track_h",
   "hillgear_track_l",
+  "idlerShot_track_h",
+  "idlerShot_track_l",
   "kerb_track_h",
   "kerb_track_l",
   "pit_track_h",
@@ -56,6 +60,8 @@
   "pivot_track_l",
   "ramp30_track_h",
   "ramp30_track_l",
+  "slack_track_h",
+  "slack_track_l",
   "sprocket_track_h",
   "sprocket_track_l",
   "step1d_track_h",
@@ -66,6 +72,10 @@
   "thrown_track_l",
   "thrownpiv_track_h",
   "thrownpiv_track_l",
+  "unwindTurn_track_h",
+  "unwindTurn_track_l",
+  "unwind_track_h",
+  "unwind_track_l",
   "wallD_track_h",
   "wallD_track_l",
   "wallM_track_h",

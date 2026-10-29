@@ -5,8 +5,8 @@ import java.util.List;
 
 /**
  * TR-5 {@link TrackLoop} 下段一个峰按比例 lam 换成反弯圆后的接触链（纯 Java，顶层类）：geometry._round_pegs 里 trial(lam) 同式。
- * lam ∈ [0, 1]：反弯圆半径 lam × rHi；挨着的端格压地接地圆再按 lam × rho 的虚圆缩（硬约束把反弯圆卡小时，虚的接地圆照样让开、
- * 履带斜着搭过来，折角本身变小）；缩了以后不贴的接地圆、整条从上面过去的反弯圆从链上拿掉。不合法 → null。
+ * lam ∈ [0, 1]：反弯圆半径 lam × rHi；挨着的端格压地接地圆再按 lam × rho 的虚圆往上挪（硬约束把反弯圆卡小时，虚的接地圆照样
+ * 让开、履带斜着搭过来，折角本身变小）；挪了以后不贴的接地圆、整条从上面过去的反弯圆从链上拿掉。不合法 → null。
  */
 final class TrackPegTrial {
 	final List<double[]> ch;
@@ -31,8 +31,8 @@ final class TrackPegTrial {
 		double za = ch.get(k - 1)[0], zb = ch.get(k + 1)[0];
 		List<double[]> sc = new ArrayList<>(softs.size());
 		for (double[] c : softs) {
-			double[] d = (nearA && c[0] == za) || (nearB && c[0] == zb) ? TrackLoop.softShrinkFor(c, virt) : c;
-			sc.add(TrackLoop.softShrinkFor(d, peg));
+			double[] d = (nearA && c[0] == za) || (nearB && c[0] == zb) ? TrackLoop.softLiftFor(c, virt) : c;
+			sc.add(TrackLoop.softLiftFor(d, peg));
 		}
 		List<double[]> c2 = new ArrayList<>(ch);
 		List<Boolean> s2 = new ArrayList<>(soft);

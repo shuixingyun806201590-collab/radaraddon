@@ -23,7 +23,7 @@ public final class VoteOps {
     public static final double NEED_PERCENT = 0.75;
     public static final int VOTE_SECONDS = 60;
     public static final int TPA_TIMEOUT_TICKS = 1800 * 20; // 30 min
-    public static final long SHIPTP_COOLDOWN_MS = 60L * 60L * 1000L; // 1 h
+    public static final long SHIPTP_COOLDOWN_MS = 2L * 60L * 1000L; // 2 min (user 10-29; was 1 h)
     public static final int EXECUTE_DELAY_TICKS = 60; // 3 s
 
     private static VoteSession session;

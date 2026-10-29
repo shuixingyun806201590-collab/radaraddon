@@ -5,13 +5,15 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
+- 扫射FX / GPT：[扫射FX](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)，CBC机炮/小榴弹独立网格，不用MC粒子；26c17f31已合78748922，封装过，未部署/实机待验。
+- JH-2 / GPT复核：[超时绕门/移动余量/补弹时序](docs/ai/reviews/2026-10-29-jh2-gpt.md)，fix/jh2-multipass@83f3c89c，合线f105c042；编译/离线通过，未部署，实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
 - ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
 - ACM 机动牌 / 本会话：三九1+3 + [夹击](docs/ai/tasks/2026-10-18-acm-pair-pincer.md)+[夹心](docs/ai/tasks/2026-10-18-acm-pair-sandwich.md)。角色协调已实现；飞控/武器/实战待验。
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
 - 策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：PL-001/002/003/005 已拍板、PL-004 已拆卡（详见各卡第 7 段与 `docs/ai/reviews/2026-10-15-*-fable.md`）；10-15 裁决：R3 Grok 代 Opus 用户接受，K1 L 波段 5500/重录 S1，K2 2b 选①改山厚度，EW-03/04/06/07/08/09/10/11/12/14 可开工或可合、EW-05 修后开工。
-- 策划 PL-008 / Claude Fable 10-29：[DIY 雷达操作台](docs/ai/plans/PL-008-diy-radar-console-20261029.md) 已拍板（方案一+必须接线）；D0 架构已定 [TK-007](工作经验/tech/TK-007-radar-console.md)，第 6 段拆成 D1/D2a/D3a 并行→D2b/D4/D5→D3b→D6，分支 `plan/pl008-d0`；下一步 Opus 写任务卡、Fable 审。
+- PL-008 DIY 雷达操作台 / 10-29：[策划](docs/ai/plans/PL-008-diy-radar-console-20261029.md)+[TK-007](工作经验/tech/TK-007-radar-console.md)（唯一事实来源）；`feat/pl008-int` 已含 D1/D2a/D3a/D2b/D4/D5；[D3b](docs/ai/tasks/2026-10-29-pl008-d3b-radar.md) 在 `feat/pl008-d3b-radar` 待审（console 协议 3）；[D6](docs/ai/tasks/2026-10-29-pl008-d6-template.md) 说明书/模板/布局修复在 `feat/pl008-d6-template` 待审（协议 4）；不进 10-29 发布版，运行待验。
 - Opus 10-22：[CS-01](docs/ai/tasks/2026-10-22-campaign-shell-verify.md)静态壳、[KH-01](docs/ai/tasks/2026-10-22-campaign-kill-notice.md)击杀提示(通道8)、[WC-01](docs/ai/tasks/2026-10-22-weapon-cam.md)武器视角，待测。
 - 红外/光电 / Opus：[IR-R1](docs/ai/tasks/2026-10-19-ir-seeker-reset.md)+[R2](docs/ai/tasks/2026-10-19-ir-seeker-r2.md)+[EO-R1](docs/ai/tasks/2026-10-19-eo-reset.md) 待审；旧码 `archive/pre-ir-eo-reset-20261019`。
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
@@ -21,11 +23,10 @@
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
-- 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
-- GV 地面AI坦克 / Fable：[GV-INT](docs/ai/tasks/2026-10-29-gv-int.md) `feat/gv-int` 四路接通；[GV-4](docs/ai/tasks/2026-10-29-gv4-tactics.md) `feat/gv4-tactics` 感知+战术（`ai/ground/tac`、`GroundTacUnit`、对局台 15 场景 / 8 变异）离线全过、未合、运行待验；GV-5 接口见 [PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md) 第 6 段。
-- GV-5 战役接入 / Opus：[GV-5](docs/ai/tasks/2026-10-29-gv5-campaign.md) `feat/gv5-campaign`（基 `feat/gv-int@76a82f88`）：节点 T-72 换真坦克（排实体/虚拟、读档挂接、旧档迁移、`ground_ai` 回退）；离线全过、未合、运行待验。
+- GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md)，GV-1/2/3 分支进行中；[RD-1 路网](docs/ai/tasks/2026-10-29-rd1-campaign-roads.md) 已合整合线，运行待验。
+- 已合整合线、实机待验 / Claude 10-29：[GAL-2](docs/ai/tasks/2026-10-29-gal2-tutorials.md)、[SH-3](docs/ai/tasks/2026-10-29-sh3-player-ship-ai.md)（ext7）、[VSR-1 船缺块](docs/ai/tasks/2026-10-29-vsr1-ship-render-heal.md)；SH-4、GV-5、PL-008 A3 进行中。
+- GV-5/Opus：[卡](docs/ai/tasks/2026-10-29-gv5-campaign.md) `feat/gv5-campaign`，T-72换真坦克，离线过、未合、待验
 - 动共享文件前核对变化；不以旧职责表当实时锁。
-
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
@@ -33,13 +34,12 @@
 - `D:/5-hot352` 禁放主线升协议包；见 [边界约定](docs/ai/BOUNDARIES.md)。
 
 ## 共享文件
-`RadarAddonNetwork`、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
+`RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-29 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)A段(下段贴地/刚性接地/反弯圆)已合整合线,B/C进行中
-- 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20,已合,待验
-- 10-29 Claude：[TR-4](docs/ai/tasks/2026-10-29-tracks-tr4.md)自动档/宽度采样/穿甲断履带+扳手修,待验
+- 10-29 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)红石液气/平衡肘/碾压/端轮脱落,track=4,已合待验
+- 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

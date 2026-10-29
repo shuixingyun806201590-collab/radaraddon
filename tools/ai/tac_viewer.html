@@ -663,6 +663,7 @@ const GA = (() => {
     AREA_LEN: 50, AREA_WID: 20, AREA_FROM: 400, SWEEP_PERIOD: 1.2, HEAVY_SPREAD: 4,
     PULL_RANGE: 200, PULL_FLOOR: 40, BLOCK_EARLY: 100, SIDE_BREAK: 75 * DEG, BLOCK_CLIMB: 0.35, EGRESS_RANGE: 800, EGRESS_CLIMB: 0.2, EGRESS_FLARE_TIME: 3, EGRESS_FLARE_GAP: 0.7, EGRESS_MAX: 25,
     ORBIT_RADIUS: 800, ORBIT_AGL: 450, ORBIT_MIN: 4, ORBIT_MAX: 40, REATTACK_TURN: 90 * DEG, TURN_IN_TOL: 20 * DEG,
+    ENTRY_LOS: 25 * DEG, ENTRY_MAX: 30 * DEG, ORBIT_FLOOR: 250, ORBIT_K: 0.004, ORBIT_SINK: 0.35, ENTRY_WAIT: 80,
     JDAM_AGL: 250, LOFT_RANGE: 600, LOFT_PITCH: 45 * DEG, LOFT_CLIMB: 300, LOFT_MIN_VY: 8, LOFT_GRACE: 1.5, LOFT_MAX: 8,
     JDAM_RUN_AGL: 100, BOMB_AGL: 80, BOMB_GATE: 60, BOMB_LEVEL: 4, STICK_STEP: 10, BOOST_ADD: 45, BOMB_DROP: 3, BOMB_STICK: 6, BALLISTIC_TICKS: 600,
     NUKE_AGL: 100, NUKE_PULL: 30, NUKE_ABEAM: 200, NUKE_LEAD: 60 * DEG, NUKE_RELEASE_MIN: 90 * DEG, NUKE_RELEASE_MAX: 135 * DEG, NUKE_TOSS_MAX: 8, NUKE_TOF: 22,
@@ -915,8 +916,12 @@ const GA = (() => {
     }
     const low = p.jdam || p.bomb || p.nuke;
     const since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = p.hold ? C.HOLD_RANGE : low ? C.JDAM_ORBIT : C.ORBIT_RADIUS;
-    if (!p.hold && since >= C.ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < C.TURN_IN_TOL || since > C.ORBIT_MAX)) {
-      if (rh > C.DIVE_START * C.HOLD_APPROACH) {
+    // JH-2: a dive from here must start no steeper than ENTRY_MAX (the orbit's height is brought there first)
+    const entry = low || Math.atan2(p.pos[1] - p.tpos[1], rh) <= C.ENTRY_MAX;
+    if (!low && !p.hold && !entry && since >= C.ENTRY_WAIT)
+      return cmd("ORBIT", unit(add(out, [0, orbitHold(p, rh), 0])), cruise, "进场过陡，拉开后重试");
+    if (!p.hold && since >= C.ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < C.TURN_IN_TOL || since > C.ORBIT_MAX) && entry) {
+      if (rh > C.DIVE_START * C.HOLD_APPROACH && (low || since < C.ENTRY_WAIT)) {
         setPhase(m, "APPROACH", p.t);
         return cmd("APPROACH", unit(add(unit(relH), [0, low ? jdamHold(p.agl) : hold(p.agl, C.APPROACH_AGL), 0])), cruise + C.APPROACH_ADD, "编队集结完毕，进场 " + round(rh) + " m");
       }
@@ -925,8 +930,9 @@ const GA = (() => {
     }
     const tangent = scale([out[2], 0, -out[0]], m.orbitSide);
     const dirH = unit(add(tangent, scale(out, (radius - rh) / radius)));
-    return cmd("ORBIT", unit(add(dirH, [0, low ? jdamHold(p.agl) : hold(p.agl, C.ORBIT_AGL), 0])), p.hold ? cruise - C.HOLD_SLOW : cruise,
-      "盘旋 " + round(rh) + " m，离进入角还差 " + round(Math.abs(diff) / DEG) + "°");
+    const climb = low ? jdamHold(p.agl) : p.hold ? hold(p.agl, C.ORBIT_AGL) : orbitHold(p, rh);
+    return cmd("ORBIT", unit(add(dirH, [0, climb, 0])), p.hold ? cruise - C.HOLD_SLOW : cruise,
+      "盘旋 " + round(rh) + " m，离进入角还差 " + round(Math.abs(diff) / DEG) + "°，高出目标 " + round(p.pos[1] - p.tpos[1]) + " m");
   }
 
   function setPhase(m, phase, t) { if (m.phase !== phase) { m.phase = phase; m.phaseSince = t; } }
@@ -974,6 +980,8 @@ const GA = (() => {
   const hold = (agl, want) => agl < want - C.HOLD_BAND ? 0.2 : agl > want + 2 * C.HOLD_BAND ? -0.12 : 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const jdamHold = agl => clamp((C.JDAM_AGL - agl) * C.JDAM_HOLD_K, -C.UTURN_DESCEND, 0.2);
+  // JH-2, the dive family's orbit: to rh x tan ENTRY_LOS over the target, at least ORBIT_FLOOR m over the ground under us
+  const orbitHold = (p, rh) => clamp((Math.max(p.tpos[1] + rh / (1 + len(flat(p.tvel)) / Math.max(1, cruiseOf(p))) * Math.tan(C.ENTRY_LOS), p.pos[1] - p.agl + C.ORBIT_FLOOR) - p.pos[1]) * C.ORBIT_K, -C.ORBIT_SINK, 0.2);
   const lowHold = (agl, want) => clamp((want - agl) * C.JDAM_HOLD_K, -C.UTURN_DESCEND, 0.2);
   // munition/BombBallistics + BombDrag, line for line (blocks, ticks): quadratic drag by class, 9.81 m/s^2, air thinning with height
   const BB = { G: 9.81 / 400.0, LOW: 3.2e-5, NORMAL: 6.3e-5, HIGH: 7.0e-4, LIFT_PER_DRAG: 8.0, MAX_LATERAL: 4 * (9.81 / 400.0) };

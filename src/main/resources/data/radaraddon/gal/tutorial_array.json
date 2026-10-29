@@ -1,0 +1,130 @@
+{
+  "id": "tutorial_array",
+  "title": "教程·固定相控阵",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第十六课：舰载固定相控阵。一块块拼出阵面，中间放雷达核心；还有爱国者雷达可以单放。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "放下自动朝向你；贴着已有的块放会对齐吸边，潜行放就不继承。下一排放不平，就前后错开一格。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_array_done",
+      "text": "只有核心会扫描，面板、直边、切角是外壳。阵面拼大不加射程，是给船好看的。",
+      "next": "n3",
+      "media": "lesson:fixed_array",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "空手右键任意一块：阵面设置。安装方位、倾角、面内旋转、三个微移、宽高；角度 ±180°，微移 ±2 格，宽高 0.25～2。",
+      "next": "n4",
+      "media": "lesson:fixed_array",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "复制数值、到别的块粘贴，一面墙一次对齐。核心有状态键：已启用 / 已关闭；爱国者是已展开 / 已收拢，展开后 2 秒才稳。",
+      "next": "n5",
+      "media": "lesson:fixed_array",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "驱动它的是机载雷达控制台：同船 48 格内自动挑；别处的阵面到 ANT 页绑。绑上就是前向 ±60° 的阵面雷达。",
+      "next": "n6",
+      "media": "lesson:fixed_array",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。阵面拼好了，用哪台去开它？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "机载雷达控制台",
+          "next": "n_ok"
+        },
+        {
+          "label": "搜索雷达",
+          "next": "n_bad"
+        },
+        {
+          "label": "ECS 反导站",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……这块阵面走的是机载雷达那一套。机载雷达控制台，ANT 页。",
+      "next": "n5",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_array_done",
+      "text": "对。下一章：重磅炸弹和机炮吊舱。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：重磅炸弹 · 机炮吊舱",
+          "next": "@tutorial_heavy"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}
