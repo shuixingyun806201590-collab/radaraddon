@@ -66,7 +66,7 @@ ConsoleCoreBlockEntity.serverTick（每 tick）
 | 操作 | 部件 | 线缆 | 雷达机状态 |
 |---|---|---|---|
 | 拆面板 | 掉落为部件物品（创造模式下也掉落，便于挪位） | 端点在该面板的线缆删除；第一期不掉落线缆物品 | 不变 |
-| 拆核心 | 留在面板上，变"未通电" | **全部删除**（线缆属于核心）；拆前服务端在聊天提示 `console.warn.core_cables`（含线数） | 丢失（核心即雷达机） |
+| 拆核心 | 留在面板上，变"未通电" | ~~全部删除~~ → **随核心掉落物带走**（PL-008 第 7 段 D0 三问③，见第 11 段）；拆时聊天提示 `console.warn.core_cables`（含线数） | 丢失（核心即雷达机） |
 | 拆框架导致台子断成两半 | 不在核心一侧的面板变"未通电" | 跨越断口的线缆删除 | 不变 |
 | 面板重新接回 | 恢复通电 | 不恢复（已删） | — |
 | 放第二个核心 / 把两台连起来 | 拒绝放置 | — | — |
@@ -179,6 +179,7 @@ Cables: list<compound> { AX,AY,AZ,AC(b cell|face*16+cell),AP(s port id),AK(b 0=�
 RadarSet: compound         第 4.3 段键
 Seats: list<compound> { X,Y,Z(椅子方块) }
 Owner: uuid(可选，第三期)   第一期不写
+Layout: compound          最近一次完好布局（D1 补登记，第 11 段）
 ```
 
 面板 `ConsolePanelBlockEntity`：
@@ -336,8 +337,25 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - `tools/ai/test_console_ports.py`：`ConsoleCorePorts` 的 `(face,cell)`↔ID 映射无重复、与本卡 4.2 表一致。
 - `tools/ai/test_radar_set_state.py`：`SearchRadarBlockEntity` 抽状态前后旧 NBT 往返一致、`ScanDataPacket` 字段序一致（在旧代码上失败）。
 - `tools/ai/test_console_net.py`：通道包数、顺序、编码往返、`ConsoleActPacket` 夹限与 seq 丢弃。
+- `tools/ai/test_console_members.py`（D1 补登记）：成员 BFS、放置判定（两核心/32/64）、核心重算与读档、布局快照、掉落携带、读档核对、通道骨架（包 2/3）。
 - 日志：`[console] <核心坐标> …`（每类 `warnOnce`）。
 
 ## 10 复发记录
 
 —
+
+## 11 D1 补登记（10-29，Claude 云会话执行 D1；**待 A 档复核**）
+
+- 方块状态：竖板/斜台 `facing`（水平四向，朝放置者）；台面 `facing`（六向，恒 UP）+ `orientation`（水平，= 放置者视线方向，画面"上"）；核心 `facing`（水平）；框架无属性。API：`ConsolePanelBlock.normal(state)`、`up(state)`、`shape()`（`ConsolePanelShape.WALL/DESK/SLANT`）——D2a `ConsoleHit` 用它，不自己读属性。
+- BE 类型 ID：`radaraddon:console_panel`（三种面板共用）、`radaraddon:console_core`；菜单 `radaraddon:console_core`（`ConsoleCoreMenu`，开着即天线页"开着界面"）。
+- 面板 API：`corePos()`、`powered()`、`rawParts()/setRawParts()`（D2a 换成类型化部件时保留 `Parts` 键）；`setCorePos/clearCoreIf` 包内私有，只由核心与读档核对调用。
+- 核心 API：`members()`、`panelCount()/frameCount()`、`membersComplete()`（碰到未加载区块为 false；未加载的旧成员保留，不算拆除）、`conflicted()`、`markMembersDirty()`、钩子 `onMembersChanged(sl, removed, added)`（D2b 在此删线；`removed` 只含确定已断开的）、`captureLayoutIfIntact(sl)`（D2a/D2b/D6 改部件/线缆后调用）、`layout()`、`rawCables()/setRawCables()`、`rawRadarSet()`、`rawSeats()`、`carriedData()`、`mayOperateAntenna(player, core)`（D5 加席位判定）。
+- `RadarSet` 内天线键：`AntX/AntY/AntZ`(i)、`AntEx`(b)——与 4.3 同名，D3b 的 `RadarSetState` 直接接管；D1 不写其他键，读到的其他键原样保留。
+- 新键 `Layout`（核心）："最近一次完好布局"：`{V(i)=1, Facing(b 核心 facing 2D 值), Time(l), Blocks:[{DX,DY,DZ(i 相对核心), S(NbtUtils 方块状态), Parts(list 可缺)}], Cables(list 副本)}`。规则：只在当前成员**不缺快照里任何方块**时前进（被拆/被炸后停在缺块前那一版）。D6 修复/布局记录物品读它；D6 若要"确认当前为完好"，自己加入口。
+- 掉落携带：核心物品 `BlockEntityTag{Cables, Layout}`（不带 `RadarSet`/`Seats`/`Members`；天线在拆除时已释放）。生存/爆炸走战利品表 + `ConsoleCoreBlock.getDrops` 写入；创造模式有数据时主动掉一个（同潜影盒）。放回 → 原版 BlockItem 写回 BE。无数据时掉普通可堆叠物品。
+- **建议（待 A 档定）**：3.7 `Cables` 端点 `AX/AY/AZ` 存**相对核心的偏移**而非绝对坐标——VS 组装把方块搬进船坞后绝对坐标全变；相对偏移还能让带数据的核心"放回原处"在船上也成立。
+- 天线：`AntennaBindOps.Kind.CONSOLE` 追加在末尾（天线 BE 以名字存 `ExclKind`，只能追加）；`kindOf/boundOf/exclusiveOf/setBind/menuPos`、`AntennaIndex.boundOf/isSearchConsole`（核心算搜索台，不自动拿只给火控的碟）已接；`operatesConsole` 对核心认 96 格内（`ShipBlockAccess.isPlayerNear`，船上按世界坐标）、同船、开着核心面板。
+- 通道：`ConsoleNetwork` 编号常量 `ID_ACT=0…ID_SEAT=6`，D1 只注册 2/3；包 2 = `pos, core?, Parts(原样 NBT)`，包 3 = `pos, Members(long[] ≤256)`；后续卡改字段即升 `PROTOCOL`。区块开始追踪（`ChunkWatchEvent.Watch`）补发两包。
+- 日志/静态：`ConsoleLog.warnOnce(kind, core, msg)` → `[console] <x, y, z> …`；`ConsolePanelAudit` 读档核对队列；两者 `ServerStoppedEvent` 清空（`ConsoleEvents`）。
+- 两核心（指令/结构/组装绕过放置判定）：`asLong` 小者保留成员，大者成员清空并 `conflicted()`，`warnOnce("two_cores")`。
+
