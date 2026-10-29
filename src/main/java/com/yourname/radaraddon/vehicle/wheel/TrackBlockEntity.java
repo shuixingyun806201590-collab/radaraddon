@@ -88,6 +88,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** 客户端：上一次同步来的耐久（掉了 = 刚中弹，镜头抖一下）；断带处的环带板序号（渲染用，−1 = 没断）。 */
 	private double seenHp = -1;
 	private int breakLink = -1;
+	private double lostRestPx = Double.NaN;
 
 	public TrackBlockEntity(BlockPos pos, BlockState state) {
 		super(RadarAddonMod.TRACK_BE.get(), pos, state);
@@ -381,6 +382,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** 客户端渲染：断带处是环带上第几块板（断的那一刻定下，之后跟着履带走）；没断 = −1。不存盘。 */
 	public int breakLink() { return breakLink; }
 	public void setBreakLink(int k) { breakLink = k; }
+	/** TR-5 客户端画面：负重轮打坏（不进环带）时轮心搭在下段履带上的高 px（排尾格每帧算好写进来；NaN = 照本格减震画）。 */
+	public double lostRestPx() { return lostRestPx; }
+	public void setLostRestPx(double y) { lostRestPx = y; }
 
 	/** 客户端进度条：已修 s、要修 s、上次推进的 gameTime。 */
 	public double repairDone() { return repairDone; }

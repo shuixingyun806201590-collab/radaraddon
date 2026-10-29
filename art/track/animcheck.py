@@ -155,9 +155,11 @@ def loop_checks(kind, n, of, orr, comps, name, problems):
     gaps = [math.dist(pts[i][:2], pts[(i + 1) % 600][:2]) for i in range(600)]
     if max(gaps) > total / 600.0 + 1e-6:
         problems.append(f"{kind} [{name}]: 环带沿弧长跳变 {max(gaps):.4f}")
-    # TR-5 压着履带的圆（诱导轮 / 负重轮 / 主动轮 / 端格靠里接地圆）都在环内；接地外形其余的圆没有轮子，下段可以从它里面斜着垂过去
+    # TR-5 画出来的压着履带的圆（诱导轮 / 负重轮 / 主动轮）都在环内；接地圆没有轮子，下段可以从它里面斜着垂过去
     for ci in G.loop_presses(circles):
         z, y, r, role = circles[ci][:4]
+        if role == "contact":
+            continue   # 端格压地接地圆没画轮子：过棱反弯时履带从它里面斜着搭过去（geometry._round_pegs）
         dmin = min(_seg_dist((y, z), pts[i][:2], pts[(i + 1) % 600][:2]) for i in range(600))
         if dmin < r - 0.02:
             problems.append(f"{kind} [{name}]: {role} 圆伸出环带 {r - dmin:.3f} px")
