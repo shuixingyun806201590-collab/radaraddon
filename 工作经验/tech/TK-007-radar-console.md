@@ -200,7 +200,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 | 1 | `ConsoleTemplatePacket` | C2S | `corePos, templateId(s)` | 点一次一包 |
 | 2 | `ConsolePanelSyncPacket` | S2C | 一块面板全部 `Parts`（含状态）+ CorePos | 面板部件增删、chunk 开始追踪、读档；≤ 16×~24 B ≈ 400 B |
 | 3 | `ConsoleCoreSyncPacket` | S2C | `Members, Cables, Seats, RadarSet` | 图变化 / 开始追踪；≤ 2 KB |
-| 4 | `ConsoleValuePacket` | S2C | `corePos, n(b), [panelIdx(b), cell(b), state 紧凑编码]…` | 只在有部件状态变化的 tick 发，≤ 1/tick/台，典型 4–10/s（有人转手轮时），空闲 0；≤ 160 B |
+| 4 | `ConsoleValuePacket` | S2C | `corePos, n(b), [panelIdx(b), cell(b), state 紧凑编码]…`（**整合版按面板编址**，见第 12 段） | 只在有部件状态变化的 tick 发，≤ 1/tick/台，典型 4–10/s（有人转手轮时），空闲 0；≤ 160 B |
 | 5 | `ConsoleFeedbackPacket` | S2C | `code(b), arg(s)` | 出错时 |
 | 6 | `ConsoleSeatPacket` | S2C | `corePos, seatPos, enter(b), facing(b), lock 参数` | 上/下席位 |
 
@@ -346,7 +346,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 
 ## 11 D1 补登记（10-29，Claude 云会话执行 D1；**待 A 档复核**）
 
-- 方块状态：竖板/斜台 `facing`（水平四向，朝放置者）；台面 `facing`（六向，恒 UP）+ `orientation`（水平，= 放置者视线方向，画面"上"）；核心 `facing`（水平）；框架无属性。API：`ConsolePanelBlock.normal(state)`、`up(state)`、`shape()`（`ConsolePanelShape.WALL/DESK/SLANT`）——D2a `ConsoleHit` 用它，不自己读属性。
+- 方块状态：竖板/斜台 `facing`（水平四向，朝放置者）；台面 `facing`（六向，恒 UP）+ `orientation`（水平，= 放置者视线方向，画面"上"）；核心 `facing`（水平）；框架无属性。API：`ConsolePanelBlock.normal(state)`、`up(state)`、`kind()`（整合后 `ConsolePanelShape` 并入 D2a 的 `ConsolePanelKind.WALL/DESK/SLANT`）、`frameOf(state)`——D2a `ConsoleHit` 用 `frameOf`，不自己读属性。
 - BE 类型 ID：`radaraddon:console_panel`（三种面板共用）、`radaraddon:console_core`；菜单 `radaraddon:console_core`（`ConsoleCoreMenu`，开着即天线页"开着界面"）。
 - 面板 API：`corePos()`、`powered()`、`rawParts()/setRawParts()`（D2a 换成类型化部件时保留 `Parts` 键）；`setCorePos/clearCoreIf` 包内私有，只由核心与读档核对调用。
 - 核心 API：`members()`、`panelCount()/frameCount()`、`membersComplete()`（碰到未加载区块为 false；未加载的旧成员保留，不算拆除）、`conflicted()`、`markMembersDirty()`、钩子 `onMembersChanged(sl, removed, added)`（D2b 在此删线；`removed` 只含确定已断开的）、`captureLayoutIfIntact(sl)`（D2a/D2b/D6 改部件/线缆后调用）、`layout()`、`rawCables()/setRawCables()`、`rawRadarSet()`、`rawSeats()`、`carriedData()`、`mayOperateAntenna(player, core)`（D5 加席位判定）。
@@ -355,7 +355,27 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 掉落携带：核心物品 `BlockEntityTag{Cables, Layout}`（不带 `RadarSet`/`Seats`/`Members`；天线在拆除时已释放）。生存/爆炸走战利品表 + `ConsoleCoreBlock.getDrops` 写入；创造模式有数据时主动掉一个（同潜影盒）。放回 → 原版 BlockItem 写回 BE。无数据时掉普通可堆叠物品。
 - **建议（待 A 档定）**：3.7 `Cables` 端点 `AX/AY/AZ` 存**相对核心的偏移**而非绝对坐标——VS 组装把方块搬进船坞后绝对坐标全变；相对偏移还能让带数据的核心"放回原处"在船上也成立。
 - 天线：`AntennaBindOps.Kind.CONSOLE` 追加在末尾（天线 BE 以名字存 `ExclKind`，只能追加）；`kindOf/boundOf/exclusiveOf/setBind/menuPos`、`AntennaIndex.boundOf/isSearchConsole`（核心算搜索台，不自动拿只给火控的碟）已接；`operatesConsole` 对核心认 96 格内（`ShipBlockAccess.isPlayerNear`，船上按世界坐标）、同船、开着核心面板。
-- 通道：`ConsoleNetwork` 编号常量 `ID_ACT=0…ID_SEAT=6`，D1 只注册 2/3；包 2 = `pos, core?, Parts(原样 NBT)`，包 3 = `pos, Members(long[] ≤256)`；后续卡改字段即升 `PROTOCOL`。区块开始追踪（`ChunkWatchEvent.Watch`）补发两包。
+- 通道：`ConsoleNetwork` 编号常量 `ID_ACT=0…ID_SEAT=6`，D1 只注册 2/3；包 2 的「原样 NBT」已被整合版取代（第 12 段），包 3 = `pos, Members(long[] ≤256)`；后续卡改字段即升 `PROTOCOL`。区块开始追踪（`ChunkWatchEvent.Watch`）补发两包。
 - 日志/静态：`ConsoleLog.warnOnce(kind, core, msg)` → `[console] <x, y, z> …`；`ConsolePanelAudit` 读档核对队列；两者 `ServerStoppedEvent` 清空（`ConsoleEvents`）。
 - 两核心（指令/结构/组装绕过放置判定）：`asLong` 小者保留成员，大者成员清空并 `conflicted()`，`warnOnce("two_cores")`。
 
+## 12 PL-008 整合登记（10-29，`feat/pl008-int` = integrate + D1 + D2a + D3a；**待 A 档复核**）
+
+- 骨架：面板/核心/通道以 D1 为准，D2a 部件层接入；`ConsoleD1Stub` 删除，`ConsolePanelShape` 并入 `ConsolePanelKind`。面板 BE 同时持有 D1 的 `CorePos`/读档核对/`setCorePos`（包内）与 D2a 的类型化 `Parts`、租约、脏格、面坐标系；`rawParts()/setRawParts()` 保留为 NBT 视图。
+- 新 API `ConsolePanelBlockEntity.partsChanged()`：部件增删后调用 = 存盘 + 包 2 + 所属核心 `captureLayoutIfIntact`。操作值变化（旋钮等）不推进快照。
+- 台级 128/6 统计：面板有核心 → `ConsolePartCensus.ofMembers(core.members())`（框架桥接算同一台）；未通电面板退回面相邻 BFS。
+- 外形：台面整格（去掉 D1 的 12 px；D2a `ConsoleFaceFrame` 台面在 y=1，A1 改高度须同步改 DESK 原点与 `test_console_parts` 台面段）；斜台 = D2a 4 级台阶碰撞箱 + 台阶模型。方块状态：竖板/斜台 `facing`，台面 `facing=up` + `orientation`（D1）。
+- 通道 `radaraddon:console` PROTOCOL **"1"**（D1/D2a 都未部署，按首版计；此后改字段或注册集合必须升）。只在 `ConsoleContent` 通用 setup 注册一次。
+
+| # | 包 | 方向 | 状态 | 线上格式（整合版） |
+|---|---|---|---|---|
+| 0 | `ConsoleActPacket` | C2S | 已注册（D2a） | `panelPos(l), cell(b), action(b 0..7，7 = CONFIG_TO), value(f), seq(i)` = 18 B；坏格子/动作/NaN 解码即拒 |
+| 1 | `ConsoleTemplatePacket` | C2S | 预留 D6 | — |
+| 2 | `ConsolePanelSyncPacket` | S2C | 已注册（D1 号 + D2a 编码） | `panelPos, hasCore(bool)[, corePos], n(b ≤16), n×{cell(b), typeId(utf≤32), w(b), h(b), label(utf), state(按类型紧凑)}`；触发：`setCorePos` 变化、`partsChanged`、区块开始追踪（只在 `ConsoleEvents.onWatch`） |
+| 3 | `ConsoleCoreSyncPacket` | S2C | 已注册（D1） | `corePos, Members(long[] ≤256)`；D2b 加 `Cables/Seats/RadarSet` 时升协议 |
+| 4 | `ConsoleValuePacket` | S2C | 已注册（D2a） | **按面板编址**：`panelPos, n(b), n×{cell(b), typeIdx(b), state, leaseEntity(varint)}`，≤ 1 包/tick/面板。理由：不依赖客户端成员表顺序、未通电面板也能同步；若要按台合包须升协议 |
+| 5 | `ConsoleFeedbackPacket` | S2C | 预留 D2b | 现用原版 action bar（错误码已按 3.9 编号） |
+| 6 | `ConsoleSeatPacket` | S2C | 预留 D5 | — |
+
+- D3a：`SearchRadarBlockEntity` 状态在 `set`（`RadarSetState`）；源码契约测试 `test_iff_registry` 的 `this.iffCode` 已改为 `set.iffCode`。D1 改了 `AntennaIndex`，`test_airborne_ant` 替身补 `Kind.CONSOLE` 与核心桩。
+- 回归：`test_console_members.py` 末段 15 项 "int:" = 两边功能同在（D1 通电/切断/快照 + D2a 类型化部件/包 2/包 4/统计/读档丢弃）；在 D1 或 D2a 单独分支上都过不了。

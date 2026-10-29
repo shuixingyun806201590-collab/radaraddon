@@ -11,8 +11,7 @@
 - ACM 机动牌 / 本会话：三九1+3 + [夹击](docs/ai/tasks/2026-10-18-acm-pair-pincer.md)+[夹心](docs/ai/tasks/2026-10-18-acm-pair-sandwich.md)。角色协调已实现；飞控/武器/实战待验。
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
 - 策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：PL-001/002/003/005 已拍板、PL-004 已拆卡（详见各卡第 7 段与 `docs/ai/reviews/2026-10-15-*-fable.md`）；10-15 裁决：R3 Grok 代 Opus 用户接受，K1 L 波段 5500/重录 S1，K2 2b 选①改山厚度，EW-03/04/06/07/08/09/10/11/12/14 可开工或可合、EW-05 修后开工。
-- 策划 PL-008 / Claude Fable 10-29：[DIY 雷达操作台](docs/ai/plans/PL-008-diy-radar-console-20261029.md) 已拍板（方案一+必须接线）；D0 架构已定 [TK-007](工作经验/tech/TK-007-radar-console.md)，第 6 段拆成 D1/D2a/D3a 并行→D2b/D4/D5→D3b→D6，分支 `plan/pl008-d0`；下一步 Opus 写任务卡、Fable 审。
-- PL-008 D3a / Claude 云代 Grok：[雷达机状态抽取](docs/ai/tasks/2026-10-29-pl008-d3a-radarset.md) `feat/pl008-d3a-radarset` 待审；占 `SearchRadarBlockEntity`/`ScanContext.forSearch`/`SensorScanOps.fillSearch`/`LockShipPacket`；运行待验。
+- PL-008 DIY 雷达操作台 / 10-29：[策划](docs/ai/plans/PL-008-diy-radar-console-20261029.md)+[TK-007](工作经验/tech/TK-007-radar-console.md)（唯一事实来源，§12 整合登记）；D1/D2a/D3a 已合成 `feat/pl008-int`（[整合卡](docs/ai/tasks/2026-10-29-pl008-int.md)，console 通道 v1 包 0/2/3/4），待审；**不进 10-29 发布、未合 integrate、未部署**，运行待验；下一步 D2b/D4/D5 从 `feat/pl008-int` 开。
 - Opus 10-22：[CS-01](docs/ai/tasks/2026-10-22-campaign-shell-verify.md)静态壳、[KH-01](docs/ai/tasks/2026-10-22-campaign-kill-notice.md)击杀提示(通道8)、[WC-01](docs/ai/tasks/2026-10-22-weapon-cam.md)武器视角，待测。
 - 红外/光电 / Opus：[IR-R1](docs/ai/tasks/2026-10-19-ir-seeker-reset.md)+[R2](docs/ai/tasks/2026-10-19-ir-seeker-r2.md)+[EO-R1](docs/ai/tasks/2026-10-19-eo-reset.md) 待审；旧码 `archive/pre-ir-eo-reset-20261019`。
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
@@ -31,7 +30,7 @@
 - `D:/5-hot352` 禁放主线升协议包；见 [边界约定](docs/ai/BOUNDARIES.md)。
 
 ## 共享文件
-`RadarAddonNetwork`、`SearchRadarBlockEntity`(D3a)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
+`RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）

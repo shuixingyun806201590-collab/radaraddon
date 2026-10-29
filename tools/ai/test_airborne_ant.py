@@ -103,7 +103,7 @@ public final class ScanContext {
 import com.yourname.radaraddon.block.entity.*; import net.minecraft.core.BlockPos; import net.minecraft.server.level.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 public final class AntennaBindOps {
- public enum Kind { SEARCH, FCR, AIRBORNE, ECS }
+ public enum Kind { SEARCH, FCR, AIRBORNE, ECS, CONSOLE }
  public static final java.util.Map<Long,Integer> SHIP_IFF=new java.util.HashMap<>(); public static int GROUND_IFF=0;
  public static Kind kindOf(BlockEntity be){ if(be instanceof TrackingRadarBlockEntity)return Kind.FCR; if(be instanceof AirborneRadarBlockEntity)return Kind.AIRBORNE; if(be instanceof SearchRadarBlockEntity)return Kind.SEARCH; return null; }
  public static String sanitizeCallsign(String s){return s==null?"":s.trim();}
@@ -146,6 +146,11 @@ public class TrackingRadarBlockEntity extends net.minecraft.world.level.block.en
     "com/yourname/radaraddon/block/entity/MissileWarningBlockEntity.java": """package com.yourname.radaraddon.block.entity;
 public class MissileWarningBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
  public net.minecraft.core.BlockPos bound; public MissileWarningBlockEntity(net.minecraft.core.BlockPos p){super(p);}
+ public net.minecraft.core.BlockPos getBoundAntennaPos(){return bound;} }""",
+    # PL-008 D1: the console core is the fifth console kind (AntennaIndex reads its bound dish)
+    "com/yourname/radaraddon/console/ConsoleCoreBlockEntity.java": """package com.yourname.radaraddon.console;
+public class ConsoleCoreBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
+ public net.minecraft.core.BlockPos bound; public ConsoleCoreBlockEntity(net.minecraft.core.BlockPos p){super(p);}
  public net.minecraft.core.BlockPos getBoundAntennaPos(){return bound;} }""",
 }
 

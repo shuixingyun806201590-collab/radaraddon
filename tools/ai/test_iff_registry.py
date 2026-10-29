@@ -14,10 +14,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src" / "main" / "java"
 
 SITES = [
+    # PL-008 D3a: the search radar's IFF code lives in RadarSetState (field `set`); same write sites, same semantics
     ("block/entity/SearchRadarBlockEntity.java",
-     'IffRegistry.setByPlayer(sl, sid, this.iffCode, "searchradar@ship="'),
+     'IffRegistry.setByPlayer(sl, sid, set.iffCode, "searchradar@ship="'),
     ("block/entity/SearchRadarBlockEntity.java",
-     'IffRegistry.adopt(sl, id, iffCode, "searchradar@ship="'),
+     'IffRegistry.adopt(sl, id, set.iffCode, "searchradar@ship="'),
     ("block/entity/TrackingRadarBlockEntity.java",
      'IffRegistry.setByPlayer(sl, sid, this.iffCode, "trackingradar@ship="'),
     ("block/entity/TrackingRadarBlockEntity.java",
