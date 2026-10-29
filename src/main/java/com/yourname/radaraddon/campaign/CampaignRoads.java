@@ -117,7 +117,7 @@ public final class CampaignRoads {
     static List<RoadVertex> vertices(ServerLevel l, CampaignSavedData d, int zone) {
         List<RoadVertex> out = new ArrayList<>();
         for (CampaignNode n : d.nodes.values()) {
-            if (n.zone != zone || n.disabled || n.nuked || n.strike() || !Double.isFinite(n.pos.lengthSqr())) continue;
+            if (n.zone != zone || n.disabled || n.nuked || !Double.isFinite(n.pos.lengthSqr())) continue; // PAC / RADAR / STRIKE / COASTAL / DEPOT all get a road
             out.add(new RoadVertex(n.id, (int) Math.floor(n.pos.x), (int) Math.floor(n.pos.z), n.depot() ? RoadVertex.DEPOT : RoadVertex.NODE));
         }
         for (CampaignSite s : d.sites)
@@ -153,7 +153,6 @@ public final class CampaignRoads {
         if (job != null) return "已有规划任务在跑：区 " + job.zone + " " + job.progress();
         RoadArea area = area(d, zone);
         long startedAt = l.getGameTime();
-        Thread[] holder = new Thread[1];
         CampaignRoadJob[] made = new CampaignRoadJob[1];
         Thread worker = new Thread(() -> made[0].run(), "radaraddon-campaign-roads");
         worker.setDaemon(true);
@@ -163,7 +162,6 @@ public final class CampaignRoads {
         RoadPlanner planner = new RoadPlanner(vs, rd.graphs[zone], terrain, PARAMS.copy());
         made[0] = new CampaignRoadJob(zone, planner, noise != null ? worker : null, startedAt);
         job = made[0];
-        holder[0] = worker;
         RadarAddonMod.LOGGER.info("Campaign roads: planning zone {} ({} vertices, {}, {})", zone, vs.size(), noise != null ? "worker thread" : "server-thread slices", why);
         if (noise != null) worker.start();
         return "区 " + zone + " 开始规划：" + vs.size() + " 个节点，" + (noise != null ? "后台线程" : "主线程时间片") + "（" + why + "）";

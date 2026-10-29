@@ -45,15 +45,19 @@ final class CampaignRoadJournal {
 
     int size() { return placed.size(); }
 
+    /** Sorted snapshot of the keys being undone (highest y first); rebuilt when exhausted, not every tick. */
+    private long[] undoKeys;
+    private int undoPos;
+
     /** Restores up to {@code budget} blocks (highest first so gravel does not drop into the hole); returns blocks handled. */
     int undo(ServerLevel l, int budget) {
         if (placed.isEmpty()) return 0;
-        long[] keys = placed.keySet().toLongArray();
-        java.util.Arrays.sort(keys);
-        int n = 0;
+        if (undoKeys == null || undoPos >= undoKeys.length) { undoKeys = placed.keySet().toLongArray(); java.util.Arrays.sort(undoKeys); undoPos = 0; }
+        int n = 0, looked = 0;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-        for (int i = keys.length - 1; i >= 0 && n < budget; i--) {
-            long k = keys[i];
+        for (; undoPos < undoKeys.length && n < budget && looked < 4096; undoPos++, looked++) {
+            long k = undoKeys[undoKeys.length - 1 - undoPos];
+            if (!placed.containsKey(k)) continue;
             p.set(k);
             if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) continue;   // waits for the chunk; never loads it
             n++;

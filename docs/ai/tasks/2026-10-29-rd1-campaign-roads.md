@@ -67,7 +67,7 @@
    f. `/campaign roads png 0` 写出俯视图。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：见第 6 段
+- [x] 已推送，提交号：`7adff0ce`（代码 + 文档）、本次补号提交（含 STRIKE 节点入网、undo 键序缓存）
 - [x] 编译：纯核心 + 测试 `javac`（`tools/ai/road_checks.py` 内）通过；游戏侧 12 个类 `javac -proc:none` 形状编译：全部错误均为缺 `net.minecraft*/forge/fastutil` 与未入编译集的既有战役类符号，无本卡自身方法 / 变量未解析（统计命令：`grep -E "symbol: +(method|variable)"`，仅 `setDirty()`(SavedData) 与外部类）。**未做 Forge 全量编译**（本机无依赖），交 Grok 构建时核对。
 - [x] 相关测试全跑：`road_checks.py` 203 项通过、0 失败；8 变异全捕获（表见第 6 段）
 - [x] 回归测试在旧代码上失败：变异表
@@ -77,7 +77,7 @@
 - [x] 没有违反技术卡不变量（只读已加载块、不加票、FakeLevel 经 `CampaignProtection.active`→`isLiveLevel`、顶层类、不改旧格式）
 
 ## 6 结果（执行者填）
-- 做了：第 3 段全部（纯核心 18 类、游戏侧 12 类、3 处既有文件各 1–7 行、离线测试台 3 文件 + `road_checks.py`、14 张预览图 `docs/ai/previews/rd1-roads/`、PL-007 第 6 段接口登记、lesson + 索引、交接一行）。分支 `feat/rd1-roads`，提交号见 git log（代码提交 + 本卡补号提交）。
+- 做了：第 3 段全部（纯核心 18 类、游戏侧 12 类、3 处既有文件各 1–7 行、离线测试台 3 文件 + `road_checks.py`、14 张预览图 `docs/ai/previews/rd1-roads/`、PL-007 第 6 段接口登记、lesson + 索引、交接一行）。分支 `feat/rd1-roads`，提交 `7adff0ce` + 补号提交（见 git log）。
 - 没做：隧道（第 3 段"明确不做"）；施工期局部改道（遇玩家建筑该段停工，第 7 段）；Forge 全量编译（无依赖）。
 - 编译通过：纯核心 + 测试（javac）。**替身通过**：离线 203 项、8/8 变异。**运行待验**：第 4 段第 8 条全部（含 `CampaignRoadNoise` 自建生成器在真实世界的采样、光照 / MSPT、生物群系配色）。
 - 离线指标（`python tools/ai/road_checks.py`，1024² 场景，cell 8，宽 7，坡 ≤ 0.25，桥 ≤ 96；plan = 规划毫秒（合成地形，含两级 A*）；probes = 噪声探针数；ops = 施工方块操作数；sec = 16 格段数；blk = 因玩家方块停工段）：
