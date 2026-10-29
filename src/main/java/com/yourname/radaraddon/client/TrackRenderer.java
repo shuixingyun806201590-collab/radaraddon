@@ -37,6 +37,9 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
 public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	/** 本帧要画的履带板（排尾格的 preRender 填，renderRecursively 用；渲染线程单线程）。 */
 	private int linkCount;
+	/** TR-5 本帧这一排由断带链条画（{@link TrackUnwindView}）。 */
+	private final TrackUnwindView unwindView = new TrackUnwindView();
+	private boolean unwindDrawn;
 	private double[] linkY = new double[64], linkZ = new double[64], linkRot = new double[64];
 	private int[] linkLight = new int[64];
 	private int[] cellLight = new int[8];
@@ -164,6 +167,9 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
 			if (c != null) c.setLostRestPx(lost[i] ? loop.rest(-16.0 * (n - 1 - i), TrackPose.contactR(kind)) : Double.NaN);
 		}
+		// TR-5 断带：本地断带链条在铺（挂着的跟环带、铺下的按世界坐标）→ 整条由 TrackUnwindView 摆
+		unwindDrawn = breakCell >= 0 && unwindView.layout(be, n, partial, cellLight);
+		if (unwindDrawn) return unwindView.count();
 		int count = TrackLoop.linkCount(kind, n, dyF, dzF, dyR, dzR);
 		if (linkY.length < count) {
 			linkY = new double[count];
@@ -313,15 +319,23 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			return;
 		}
 		for (int k = 0; k < linkCount; k++) {
-			if (linkHide[k]) continue;
-			bone.setPosY((float) linkY[k]);
-			bone.setPosZ((float) linkZ[k]);
-			bone.setRotX((float) linkRot[k]);
+			// TR-5 断带链条由 TrackUnwindView 摆（铺下的板有横向偏移 / 走向）
+			if (unwindDrawn) unwindView.pose(bone, k);
+			else if (linkHide[k]) continue;
+			else {
+				bone.setPosX(0f);
+				bone.setRotY(0f);
+				bone.setPosY((float) linkY[k]);
+				bone.setPosZ((float) linkZ[k]);
+				bone.setRotX((float) linkRot[k]);
+			}
 			bone.setHidden(false);
-			float s = linkShade[k];
-			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, linkLight[k],
-					packedOverlay, red * s, green * s, blue * s, alpha);
+			float s = unwindDrawn ? unwindView.shade(k) : linkShade[k];
+			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick,
+					unwindDrawn ? unwindView.light(k) : linkLight[k], packedOverlay, red * s, green * s, blue * s, alpha);
 		}
+		bone.setPosX(0f);
+		bone.setRotY(0f);
 	}
 
 	private static boolean skirt(BlockState s) {

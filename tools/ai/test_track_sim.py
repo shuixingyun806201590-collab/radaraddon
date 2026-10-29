@@ -218,7 +218,7 @@ public class TrackSimProbe {
   TrackUnwind u = unw[s];
   if (u == null) return;
   if (dmg == null) dmg = new int[2 * N];
-  int f = WheelCommand.TRACK_NO_DRIVE | (u.state() >= TrackUnwind.LAYING ? WheelCommand.TRACK_BARE : 0);
+  int f = TrackDamage.flags(TrackDamage.BROKEN, false, TrackDamage.FULL, u.state() >= TrackUnwind.LAYING);
   for (int i = 0; i < N; i++) dmg[s * N + i] = (dmg[s * N + i] & WheelCommand.TRACK_LOST) | f;
  }
  /** 20 Hz（同游戏 tick）推进两侧断带；铺完 → 整条交给地上链条（甩掉）。 */
@@ -515,10 +515,9 @@ public class TrackSimProbe {
   }
   if (u.state() >= TrackUnwind.LAYING) wheelsOnChain(s, b, true);
  }
- /** TR-5 铺下的链条质量：{相邻块最大间距 m, 最大陷地 m, 最大悬空 m}（按定住先后：每块落在方块与先定住的非邻块上，同 TrackUnwind）。 */
- String gapDbg = "";
  /** 相邻块板心三维距离最大值 m（折回叠铺处多一个板厚的高差；水平距离才是链在地上的间距）。 */
  double gap3 = 0;
+ /** TR-5 铺下的链条质量：{相邻块最大间距 m, 最大陷地 m, 最大悬空 m}（按定住先后：每块落在方块与先定住的非邻块上，同 TrackUnwind）。 */
  double[] chainQuality(TrackUnwind u) {
   TrackChainLayer L = u.layer(), sofar = new TrackChainLayer(kind);
   double gap = 0, sink = 0, flt = 0;
@@ -528,7 +527,7 @@ public class TrackSimProbe {
    double dx = L.x(i) - L.x(k), dy = L.y(i) - L.y(k), dz = L.z(i) - L.z(k);
    gap3 = Math.max(gap3, Math.sqrt(dx * dx + dy * dy + dz * dz));
    double gg = Math.sqrt(dx * dx + dz * dz);
-   if (gg > gap) { gap = gg; gapDbg = String.format(java.util.Locale.ROOT, "j=%d seq=%d/%d a=%d b=%d dy=%.3f dxz=%.3f p1=(%.3f,%.3f,%.3f) p2=(%.3f,%.3f,%.3f)", j, u.seqOf(j), u.seqOf(j + 1), u.frontPlates(), u.plates - u.rearPlates(), dy, Math.sqrt(dx*dx+dz*dz), L.x(i), L.y(i), L.z(i), L.x(k), L.y(k), L.z(k)); }
+   if (gg > gap) gap = gg;
   }
   for (int sq = 0; sq < u.plates; sq++) {
    int j = -1;
