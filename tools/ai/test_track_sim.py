@@ -200,7 +200,36 @@ public class TrackSimProbe {
  int[] dmg;
  WheelCommand cmd(int i) {
   return new WheelCommand(brake, 0, 1, driveSpeed(rightSide[i] ? rpmR : rpmL), accel, hydro == null ? 0.0 : hydro[i], Double.NaN,
-    dmg == null ? 0 : dmg[i]);
+    (dmg == null ? 0 : dmg[i]) | bogieFlag(i));
+ }
+ /** TR-6 F 平衡肘（同 TrackBlockEntity.trackFlags：TrackBogie.role 按格号配对，负重轮没了的格和它的同组格不配）。 */
+ boolean bogie = false;
+ int bogieFlag(int i) {
+  int k = i % N, j = TrackBogie.mate(k, N);
+  if (!bogie || j < 0) return 0;
+  return TrackBogie.role(k, N, lostAt(i), lostAt(i - k + j));
+ }
+ boolean lostAt(int i) { return dmg != null && (dmg[i] & WheelCommand.TRACK_LOST) != 0; }
+ /**
+  * TR-6 F 组内两轮（量的时候每步）：两轮都着地、摆角在限位内（|xa − xb| / 2 ≤ D）且平均载荷 ≥ 静载 1/4 时载荷差 / 平均载荷的最大值、
+  * 这样的步数；一轮被顶起（压缩比静载多 ≥ 2 px）的步数、其中同组另一轮离地的步数。
+  */
+ double pairDiffIn = 0;
+ int pairIn = 0, pairUp = 0, pairDrop = 0;
+ void bogieMeasure(WheelStepResult r) {
+  double d = TrackBogie.swing(kind), x0 = kind.sag * TRAVEL;
+  double[] st = solver.staticLoads();
+  for (int i = 0; i < 2 * N; i++) {
+   if ((bogieFlag(i) & WheelCommand.TRACK_BOGIE_FRONT) == 0) continue;
+   int j = i + 1;
+   double xa = r.compression()[i], xb = r.compression()[j], fa = r.normalLoad()[i], fb = r.normalLoad()[j];
+   boolean oa = xa > 0, ob = xb > 0;
+   if (oa && ob && Math.abs(xa - xb) / 2 <= d && (fa + fb) / 2 >= 0.25 * (st[i] + st[j]) / 2) {
+    pairIn++;
+    pairDiffIn = Math.max(pairDiffIn, Math.abs(fa - fb) / ((fa + fb) / 2));
+   }
+   if (Math.max(xa, xb) >= x0 + 2.0 / 16.0) { pairUp++; if (!(oa && ob)) pairDrop++; }
+  }
  }
 
  /** TR-5 断带链条：每侧一个 TrackUnwind（null = 没断）；地上的链条层（甩掉的 / 场景摆的，接地采样取方块与链条较高者）。 */
@@ -388,6 +417,7 @@ public class TrackSimProbe {
     if (wasOn[i] && !on) { liftoffs++; if (cellType(i) == TrackPose.MID) midLiftoffs++; }
     wasOn[i] = on;
    }
+   if (bogie) bogieMeasure(r);
   } else {
    for (int i = 0; i < 2 * N; i++) wasOn[i] = r.compression()[i] > 0;
   }
@@ -1649,7 +1679,7 @@ public class TrackSimProbe {
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
-        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind"]
+        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
