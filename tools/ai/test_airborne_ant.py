@@ -5,7 +5,7 @@ block entities, IFF rule copied from AntennaBindOps). No VS runtime, Forge or re
 
 Runs three passes:
   1. current source: every check must pass;
-  2. baseline source (git HEAD~ or --base REV): the crosstalk repro checks (R*) must FAIL there
+  2. baseline source (--base REV, default origin/integrate-20261014): the repro checks (R*) must FAIL there
      (proves the harness reproduces the bug, not just the fix);
   3. mutations of the current source: each one must make at least one check fail.
 Plus source contracts for the parts not compiled here (bind registration, packet field, protocol, blueprint).
@@ -343,7 +343,7 @@ def contracts():
 
 
 def main():
-    base = "HEAD"
+    base = "origin/integrate-20261014"
     if "--base" in sys.argv:
         base = sys.argv[sys.argv.index("--base") + 1]
     cur = (ROOT / IDX_REL).read_text(encoding="utf-8")
