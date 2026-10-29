@@ -1,8 +1,9 @@
 {
   "parent": "minecraft:block/orientable",
   "textures": {
-    "front": "minecraft:block/observer_back",
-    "side": "minecraft:block/gray_concrete",
-    "top": "minecraft:block/gray_concrete"
+    "front": "radaraddon:block/console/core_front",
+    "side": "radaraddon:block/console/panel_side",
+    "top": "radaraddon:block/console/panel_side",
+    "particle": "radaraddon:block/console/panel_side"
   }
 }

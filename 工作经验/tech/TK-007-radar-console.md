@@ -1,6 +1,6 @@
 # TK-007 DIY 雷达操作台：面板 / 部件 / 接线 / 席位 / CRT（D0 架构定稿）
 
-- 状态：**架构已定（10-29，A 档 Fable）**，D1/D2a/D3a 已合 `feat/pl008-int`，D2b 接线在 `feat/pl008-d2b-wiring`（§13）；D3b 雷达机见 §16；D6 说明书/模板/布局保存修复见 §17；D1–D6 所有任务卡以本卡为唯一事实来源，改本卡须经 A 档复核｜首次：2026-10-29｜最近复发：—｜耗时：D0 一轮
+- 状态：**架构已定（10-29，A 档 Fable）**，D1/D2a/D3a 已合 `feat/pl008-int`，D2b 接线在 `feat/pl008-d2b-wiring`（§13）；D3b 雷达机见 §16；D6 说明书/模板/布局保存修复见 §17；A3 美术落地（A+ 3D 部件、线走背面）见 §18；D1–D6 所有任务卡以本卡为唯一事实来源，改本卡须经 A 档复核｜首次：2026-10-29｜最近复发：—｜耗时：D0 一轮
 - 关键词：操作台 console 面板 格子 部件 旋钮 拨杆 手轮 CRT PPI A显 B显 接线 线缆 端口 信号 席位 坐下 余辉 琥珀 radaraddon:console ConsoleCore ConsolePanel ConsoleGraph RadarSetState
 - 牵涉模块：新包 `console/`（服务端）+ `client/console/`（客户端）；改动老代码只限 `radar/AntennaBindOps.Kind`、`radar/AntennaIndex` 控制台枚举、`radar/SensorIdlePower`、`block/entity/SearchRadarBlockEntity`（抽状态）、`client/display/SearchPpiPainter`（抽调色板）
 - 相关：[PL-008](../../docs/ai/plans/PL-008-diy-radar-console-20261029.md)（第 7 段用户拍板优先）、[TK-004](TK-004-campaign-seated-player-position.md)（坐席玩家坐标在船坞）、[TK-005](TK-005-nested-contraption.md)（服务端权威包、WeakHashMap 控制器）、[网络容量](../lessons/network-capacity.md)、先例 `display/SensorDisplayAssembler`、`client/display/SensorDisplayRenderer`、`client/display/SensorDisplayHitUtil`、`array/ArrayNetwork`
@@ -134,7 +134,7 @@ ConsoleCoreBlockEntity.serverTick（每 tick）
 ### 3.4 线缆物品与交互
 
 - `console_cable`（一种物品，颜色由连接后信号类型决定）：右键端口 A（高亮，HUD 显示 `名称 · 方向 · 类型 · 当前值`）→ 右键端口 B → 服务端校验并建线；Shift 右键空处取消；30 s 无第二点自动取消。端口命中 = 面板格子命中（1.1）或核心端口座命中（4.1）。
-- `console_cutter` 剪线钳：右键端口 → 删除该端口所有线；右键线缆中段（射线与线缆胶囊相交，半径 0.1 格）→ 删除该线。
+- `console_cutter` 剪线钳：右键端口 → 删除该端口所有线；右键线缆中段（射线与线缆胶囊相交，半径 0.1 格）→ 删除该线（A3：背面走线与正面接线示意都算，§3.10）。
 - 两次点击都是普通方块 `use`，**不需要 C2S 包**：服务端从 `BlockHitResult` 自己算格子（与 ArrayBlock.use 一样走 vanilla 交互）。
 - 线缆没有"物品消耗"（创造模式）；第三期生存线再加消耗与掉落。
 
@@ -218,12 +218,15 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 所有权：第一期无（创造）。核心保留 `Owner` 键与 `ConsoleAccess.mayOperate(player, core)` 钩子（第一期恒 true），第三期接队伍/IFF。
 - 错误码（`ConsoleFeedbackPacket.code`）：1 TYPE_MISMATCH、2 DIR_MISMATCH、3 FANIN_FULL、4 FANOUT_FULL、5 RANGE、6 NO_CORE、7 LIMIT、8 CYCLE、9 BUSY、10 NOT_OWNER、11 NO_ANTENNA、12 TEMPLATE_SPACE（arg = 被占格数）、13 NO_PORT（D2b）、14 NO_LAYOUT、15 CREATIVE_ONLY、16 NO_TEMPLATE（D6）。提示码 0/20..23（D2b）、24 BUILT、25 WIRED、26 REPAIRED、27 PASTED、28 RECORDED、29 RECORD_CLEARED、30 LAYOUT_SAVED（D6，arg = `方块,部件,线,跳过` 或 `方块,部件,线,椅子`）。语言键 `console.err.<name>` / `console.msg.<name>`。
 
-### 3.10 线缆渲染（客户端 `ConsoleCableRenderer`，由核心 BER 一次画全台）
+### 3.10 线缆渲染（客户端 `ConsoleCableRenderer`，由核心 BER 一次画全台；**A3 10-29 修订：线走背面**，用户拍板"线做到背面去、正面太挡视野"）
 
-- 同一面板内两端：贴面"走线槽"直线（面上 1/16 凸起，宽 1/32）。
-- 跨面板 / 到核心：悬链线（3 段折线，垂度 = 0.15 × 长度，封顶 0.6 格），与沉浸工程线缆同思路；颜色按信号类型（3.2）；E 类型在脉冲 tick 闪白 2 tick。
-- 顶点缓存：图变化（`ConsoleCoreSyncPacket`）时重建，平时只变换矩阵；> 48 格不画线缆，> 96 格整台不画（与 `SensorDisplayRenderer.MAX_DIST_SQ` 一致）。
-- 船上：全部用方块局部坐标画在核心 BER 的 PoseStack 里，不做世界坐标换算（VS 已对 BE 渲染做了变换）。
+- **实际走线**（`ConsoleCablePath.route`，纯函数，客户端渲染与服务端剪线共用）：端子 → 沿面法线插进本方块（`LIFT + 3 px`，斜台下沿等处按方块边界收短）→ 从**背面**穿出（竖板 / 斜台 = 面朝向反向；台面与核心 = 下方）离表面 `0.04 + 车道 × 0.035`（6 车道，按两端字段确定性取，双端一致）→ 直角线槽到目标方块的穿出点 → 插进目标端子。候选 = 6 种轴序 + 2 种台下走 × 两端各 {默认, 向下} 穿出；评分 = 穿过"正面棱柱"（面前 0.75 格、面内 s,t∈[0,1]）的长度 × 1000 + 主干埋在本台实心方块里的长度，取最小的第一条：**不挡正面是硬条件，其次贴方块外侧走（背后看得见、能按颜色分）**。正前方被本台方块挡住的面（核心贴框架那面等）不算正面棱柱。
+- **正面只剩端子插头**（信号色 1.6 px 方柱 + 黑端面，近处才画）；部件下沿的端子座 = 部件网格的一部分（§18）。
+- **接线示意**（`ConsoleCableGeometry.ghostPoints` = 旧走法：同面板贴面直线，否则抛物线垂度 0.15 L 封顶 0.6，段数 3..16）：只在任一只手拿线缆 / 剪线钳时（坐在席位上接线同样以手持为准）用 `entityTranslucent` 缓冲半透明画在正面，悬停那条加亮；平时不画。
+- **命中**：剪线钳射线（服务端 `ConsoleCables.cutRay`、客户端悬停高亮同规）对每条线同时测"背面走线"与"正面示意"两条折线（胶囊半径 0.1），取最近；端口点选不变（部件格子 / 核心端口座）。
+- 外观：A+ 整根信号色方管（上亮下暗），近（< 24 格）4 面且省掉贴面板背面那一面，24–48 格 1 面扁带；V 黑身 + 穿出处琥珀色环；E 脉冲闪白 100 ms。缓存按 `graph.version()` 重建（端点解析不到每 20 tick 重试）；> 48 格不画线，> 96 格整台不画；核心 BER `shouldRenderOffScreen`。
+- 船上：全部用核心方块局部坐标画在核心 BER 的 PoseStack 里，不做世界坐标换算（不变量 10）；剪线命中先把折线换世界坐标（TK-004 链）。
+- 不改线缆数据模型 / NBT / 网络包（console 协议仍 4）。
 
 ### 3.11 借鉴（只借思路，不抄代码；许可证按 10-29 检索，标 ⚠ 的未核实）
 
@@ -345,6 +348,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - `tools/ai/test_console_radar.py`（D3b 补登记，309 项 + 10 变异）：真核心 BE + `ConsoleRadar` + `SensorIdlePower` 跑假世界：未接线全关、4.2 表 16 IN / 14 OUT 逐个接线生效与拆线回默认、面板未加载保持、坐席/CRT 观众不闲置关机与 wake、`RadarSet` NBT、包 7、CRT 接线解析；`--old`/`--mutate`。
 - `tools/ai/test_console_template.py`（D6 补登记）：模板 JSON 读取与 30+ 条校验拒收、空地摆放（北/东朝向旋转）、`TEMPLATE_SPACE`/`LIMIT` 全有或全无且不覆盖、重摆幂等、只接线（位置→铭牌→类型配对、不抢已占 IN）、炸块后按快照修复（含椅子、跳过被占格）、"设为完好"、布局记录粘贴（同向/旋转往返相等）、掉落物放回恢复线缆 / 别处修复重建、包 1 编解码与截断；`--old`/`--mutate`。
 - `tools/ai/test_console_crt.py`（D4 补登记）：旧墙屏 PPI 像素逐字节不变（基线 vs 现源码 19 场景）、`PpiPalette`/余辉/成像、A/B 显、无视频、V 桩、显示参数回退表、门控与 LOD、CRT 贴图池；`--old`/`--mutate`/`--preview DIR`。
+- `tools/ai/test_console_a3.py`（A3 补登记，§18）：部件网格 3D/贴图/LOD/状态角度、端子对端口槽、物品模型、背面走线不进正面棱柱（真模板 32 线 + 5 种布局全配对）、背后可见、两种命中、顶点预算与网格缓存；`--old`/`--mutate`/`--preview DIR`。
 - 日志：`[console] <核心坐标> …`（每类 `warnOnce`）。
 
 ## 10 复发记录
@@ -479,3 +483,16 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 ### 17.2 `search_operator`（第一期唯一模板）
 
 核心北向作图：核心左侧 4 列 —— 下排框架 `(−1..−4,0,0)`、前排台面 `(−1..−4,0,−1)`（画面"上"朝南）、上排竖板 `(−1..−4,1,0)`（朝北）；椅子 `(−2,0,−2)`、`(−3,0,−2)` 朝南。核心前/右/后三面端口座露在外面（左面 `ext.*` 贴着框架）。40 部件 / 3 CRT / 32 线：前面 16 个 IN 全接（`set.range` ← 6 档旋钮，`set.sector_ctr/sector_w/az_mark` ← 手轮，`set.sector_w` 起始 45°；PWR/TX 拨杆起始为开），右面 11 个 OUT + 后面 3 个视频全接（`out.iff_reply` → E 型端子、`out.tgt_sel` → T 型端子，给第二期接走）。附近有带馈源的搜索天线（自动就近或天线页绑定）即坐下见回波。
+
+## 18 A3 美术落地登记（10-29，Claude 云会话执行 A3，分支 `art/pl008-a3-aplus-3d`，基于 `integrate-20261014@792bf38c`；**待 A 档复核**）
+
+- 用户拍板（10-29）："a➕ 但是这个线能不能做到背面去 在正面太挡视野了 而且重申一下这些部件都是3D的而不是2d贴图"。CRT 余辉沿用 α。卡：[A3](../../docs/ai/tasks/2026-10-29-pl008-a3-aplus-3d.md)。
+- **部件网格**：纯类 `client/console/ConsoleMesh`（仿射姿态栈 + 方体 / 多边形柱 / 圆环 / 方管 / 四边形，全部带 UV 与法线，贴面底面不出）+ `ConsolePartMesh`（13 种部件，尺寸按 A1 §3.2，px = 1/4 格）。状态全用几何：旋钮 `135 − 270·Val`°、手轮 `−Ang`、拨杆 ±30° 绕 X（负 = 上 / 开）、按钮帽下沉 0.75 px + 按下贴图、表针 `50 − 100·f`°、灯亮 = 发光顶点（满亮度光照）、数码 = 七段发光片。LOD：2（< 24 格）全细节 + 端子座、1（< 48）8 边、表头 / 数码并成一块、0 只留主体与状态件；圆柱 12/8/6 边。
+- **输出**：`ConsoleMeshSink` → `ConsoleMeshVertices`（方块图集 `entityCutoutNoCull`，与旧占位同一缓冲，**不加 draw call**；图集 sprite 懒刷新）。`ConsolePartMeshCache`：键 = 类型 + 尺寸 + LOD + 通电 + 同步状态（内容相等），LRU 256，命中只回放顶点。
+- **贴图**：`textures/block/console/` 下 30 张（A+ 草稿 `panel_face/desk_face/panel_side/core_front` + `frame/seat_leather` + 24 张 `part_*`），生成脚本 `art/radar_console/a3/make_textures.py`；贴图名表 `ConsolePartSprite`（只追加）。方块模型：核心正面 `core_front`、台面 `desk_face`、框架 `frame`、椅面 `seat_leather`。
+- **CRT**：外框凸出 1.5 px，屏玻璃在 0.5 px，画面 `ConsoleCrtRenderer.SCREEN_Z = ConsolePartMesh.CRT_SCREEN_Z`；PPI 方画布四角压在圆屏遮罩下（A/B 显不遮）。屏边距 `SCREEN_INSET = 0.2` 与 `ConsoleCrtGate` 一致（测试核对）。
+- **物品**：14 个 `console_part_*` 物品模型改 `builtin/entity`（带方块式 display），`ConsolePartItem.initializeClient` → `ConsolePartItemExtension` → `ConsolePartItemRenderer`（BEWLR：同一份 `ConsolePartMesh`，默认状态，平放在 1 px A+ 小底板上）。选 BEWLR 不选 JSON：JSON 元素只允许 22.5° 档、做不出圆柱 / 圆环，且会有两份几何。
+- **线缆**：§3.10（A3 修订）。新纯函数 `ConsoleCablePath.route/blocked/buried/inPrism/exit/frontNeighbour/lane`，`ConsoleCableGeometry.end/fronts/solids/ghostPoints`；网格 `client/console/ConsoleCableMesh`（`route/plug/ghost/marker`）。
+- **预算**（`test_console_a3` G 段，模板 ×4 = 128 部件 / 192 线，对比 `792bf38c` 旧占位真代码计数）：近 LOD 35.3k / 27.1k 顶点 = **1.30×**（上限 1.4×），中 11.4k / 12.5k、远部件 5.2k / 6.6k（≤ 旧）。近处多出的顶点由网格缓存抵消建网开销；帧时间实测见卡第 6 段方法（运行待验）。
+- 网络 / 存档 / Registry：均未改（console 协议 4，主通道不动）。
+

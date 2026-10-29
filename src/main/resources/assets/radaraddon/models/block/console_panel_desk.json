@@ -6,7 +6,7 @@
     "south": "radaraddon:block/console/panel_side",
     "east": "radaraddon:block/console/panel_side",
     "west": "radaraddon:block/console/panel_side",
-    "up": "radaraddon:block/console/panel_face",
+    "up": "radaraddon:block/console/desk_face",
     "down": "radaraddon:block/console/panel_side"
   }
 }

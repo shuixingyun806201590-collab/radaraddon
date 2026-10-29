@@ -3,7 +3,7 @@
   "textures": {
     "particle": "radaraddon:block/console/panel_side",
     "side": "radaraddon:block/console/panel_side",
-    "top": "minecraft:block/gray_wool"
+    "top": "radaraddon:block/console/seat_leather"
   },
   "elements": [
     {

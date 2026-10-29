@@ -131,7 +131,7 @@ public final class ConsoleCables {
 
     /**
      * 射线剪中段（TK-007 §3.4"射线与线缆胶囊相交，半径 0.1 格"）：眼睛 → 命中点这段射线（世界坐标）
-     * 与点击方块周围 ±2 格内操作台的线缆求交，剪最近的一条。
+     * 与点击方块周围 ±2 格内操作台的线缆求交，剪最近的一条。A3：每条线测两条折线——背面实际走线与正面接线示意（§3.10）。
      */
     public static boolean cutRay(ServerLevel sl, ServerPlayer player, BlockPos around, @Nullable Vec3 hitLoc) {
         double[] eye = ConsoleActServer.playerEyeWorld(player);
@@ -153,23 +153,13 @@ public final class ConsoleCables {
         ConsoleCable bestCable = null;
         double bestT = Double.NaN;
         for (ConsoleCoreBlockEntity core : coresAround(sl, around)) {
+            java.util.List<double[]> fronts = ConsoleCableGeometry.fronts(sl, core);
+            java.util.List<int[]> solids = ConsoleCableGeometry.solids(core);
             for (ConsoleCable c : core.graph().cables()) {
-                double[] pts = ConsoleCableGeometry.points(sl, core, c);
-                if (pts == null) continue;
-                double[] world = new double[pts.length];
-                boolean ok = true;
-                for (int i = 0; i < pts.length; i += 3) {
-                    double[] w = ConsoleActServer.blockPointWorld(sl, core.getBlockPos(), new double[]{pts[i], pts[i + 1], pts[i + 2]});
-                    if (w == null) {
-                        ok = false;
-                        break;
-                    }
-                    world[i] = w[0];
-                    world[i + 1] = w[1];
-                    world[i + 2] = w[2];
-                }
-                if (!ok) continue;
-                double t = ConsoleCablePath.rayHit(world, eye[0], eye[1], eye[2], dx, dy, dz, tMax);
+                // A3：背面实际走线 + 正面接线示意都算命中（手持剪线钳 = 接线模式，正面示意可见）
+                double t = hitWorld(sl, core, ConsoleCableGeometry.points(sl, core, c, fronts, solids), eye, dx, dy, dz, tMax);
+                double tg = hitWorld(sl, core, ConsoleCableGeometry.ghostPoints(sl, core, c), eye, dx, dy, dz, tMax);
+                if (Double.isNaN(t) || (!Double.isNaN(tg) && tg < t)) t = tg;
                 if (!Double.isNaN(t) && (Double.isNaN(bestT) || t < bestT)) {
                     bestT = t;
                     bestCore = core;
@@ -184,6 +174,21 @@ public final class ConsoleCables {
             ConsoleNetwork.feedback(player, ConsoleFeedbackPacket.CUT, "1");
         }
         return true;
+    }
+
+    /** 相对核心的折线换世界坐标后与射线求交；折线为 null / 换算失败 → NaN。 */
+    private static double hitWorld(ServerLevel sl, ConsoleCoreBlockEntity core, @Nullable double[] pts, double[] eye,
+                                   double dx, double dy, double dz, double tMax) {
+        if (pts == null) return Double.NaN;
+        double[] world = new double[pts.length];
+        for (int i = 0; i < pts.length; i += 3) {
+            double[] w = ConsoleActServer.blockPointWorld(sl, core.getBlockPos(), new double[]{pts[i], pts[i + 1], pts[i + 2]});
+            if (w == null) return Double.NaN;
+            world[i] = w[0];
+            world[i + 1] = w[1];
+            world[i + 2] = w[2];
+        }
+        return ConsoleCablePath.rayHit(world, eye[0], eye[1], eye[2], dx, dy, dz, tMax);
     }
 
     /** 点击方块 ±{@link #CUT_SCAN} 格内的操作台核心（面板 → 其核心；核心 → 自己；只读已加载块）。 */

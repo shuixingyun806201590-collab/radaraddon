@@ -41,8 +41,8 @@ import java.util.Map;
  */
 public final class ConsoleCrtRenderer {
 
-    /** 屏面在部件局部坐标的高度（D2a 占位模型：外框 0..0.15、暗屏 0.15..0.17） */
-    static final float SCREEN_Z = 0.172f;
+    /** 屏面在部件局部坐标的高度（A3 3D 模型：外框凸出 1.5 px，屏玻璃内凹到 0.5 px，见 {@link ConsolePartMesh#CRT_SCREEN_Z}） */
+    static final float SCREEN_Z = ConsolePartMesh.CRT_SCREEN_Z;
     private static final int FULL_BRIGHT = 0x00F000F0;
     private static final long WATCH_EVERY_MS = 2000L;
     private static final Map<BlockPos, Long> LAST_WATCH = new HashMap<>();

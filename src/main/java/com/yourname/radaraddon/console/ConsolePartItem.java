@@ -67,6 +67,12 @@ public final class ConsolePartItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    /** A3：物品栏 / 手持显示 3D 部件模型（客户端才调用；扩展类只在客户端加载）。 */
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> c) {
+        c.accept(new com.yourname.radaraddon.client.console.ConsolePartItemExtension());
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> out, TooltipFlag flag) {
         out.add(Component.translatable("console.radaraddon.part_size", w, h));
