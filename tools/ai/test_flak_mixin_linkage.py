@@ -59,7 +59,7 @@ mname='com/yourname/radaraddon/mixin/cbc/MixinFlakImpactVisual'
 tname='rbasamoyai/createbigcannons/munitions/autocannon/flak/FlakExplosion'
 pname='rbasamoyai/createbigcannons/remix/CustomExplosion$Impl'
 root=Path(__file__).resolve().parents[2]
-version=re.search(r"(?m)^version = '([^']+)'",(root/'build.gradle').read_text()).group(1)
+version=re.search(r"(?m)^version = '([^']+)'",(root/'build.gradle').read_text(encoding='utf-8')).group(1)
 mod_path=sys.argv[1] if len(sys.argv)>1 else root/'build/libs'/('early-warning-'+version+'.jar')
 cbc_path=sys.argv[2] if len(sys.argv)>2 else root/'libs/createbigcannons-5.8.3edited.jar'
 with zipfile.ZipFile(mod_path) as mod,zipfile.ZipFile(cbc_path) as cbc:
