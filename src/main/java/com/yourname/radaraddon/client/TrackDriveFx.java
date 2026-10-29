@@ -2,7 +2,6 @@ package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
@@ -19,6 +18,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -35,8 +35,8 @@ import net.minecraftforge.fml.common.Mod;
  * TR-4 履带车动态反馈（客户端）：
  * <ul>
  *   <li>状态：各排排尾格每 tick 报到（{@link #tick}），按船汇成 {@link TrackDriveState}；</li>
- *   <li>声音：每辆车一份发动机循环声（本模组 engine_loop，转速 → 音调、负荷 → 音量）和履带哗啦声（面包 drone_track_walk，地速 →
- *       音量 / 音调）；换档"咔"一声；</li>
+ *   <li>声音：每辆车一份发动机循环声（本模组 engine_loop，转速 → 音调、负荷 → 音量）和履带哗啦声（TR-5 R1 用户给的录音：重型 /
+ *       轻型各一套，车外按距离衰减、坐在车上听车内的；地速 → 音量 / 音调）；换档"咔"一声；</li>
  *   <li>排气烟：起步吃满力、升档时从车尾格上方冒面包烟（不用原版粒子）；</li>
  *   <li>驾驶 HUD：坐在这辆车上时左下角显示档位、转速条、车速、左右履带状态；</li>
  *   <li>镜头抖动（只动镜头，不动准星）：颠簸（减震变化）、换档一晃、中弹（同步来的耐久掉了）。</li>
@@ -104,8 +104,15 @@ public final class TrackDriveFx {
 			st.engineSound = new TrackLoopSound(ModSounds.ENGINE_LOOP.get(), st, TrackLoopSound.ENGINE);
 			mc.getSoundManager().play(st.engineSound);
 		}
+		// TR-5 R1 履带声换成用户给的录音：重型 / 轻型各一套，坐在这辆车上听车内的；上下车 / 车型变了就换一份
+		boolean inside = riding(mc) == st;
+		SoundEvent clatter = (st.heavy ? inside ? ModSounds.TRACK_CLATTER_HEAVY_INT : ModSounds.TRACK_CLATTER_HEAVY_EXT
+				: inside ? ModSounds.TRACK_CLATTER_LIGHT_INT : ModSounds.TRACK_CLATTER_LIGHT_EXT).get();
+		if (st.clatterSound != null && !st.clatterSound.isStopped() && !st.clatterSound.getLocation().equals(clatter.getLocation())) {
+			st.clatterSound.requestStop();
+		}
 		if ((st.clatterSound == null || st.clatterSound.isStopped()) && audible(st, now, TrackLoopSound.CLATTER)) {
-			st.clatterSound = new TrackLoopSound(MianbaosModernwarfareModSounds.DRONE_TRACK_WALK.get(), st, TrackLoopSound.CLATTER);
+			st.clatterSound = new TrackLoopSound(clatter, st, TrackLoopSound.CLATTER, inside);
 			mc.getSoundManager().play(st.clatterSound);
 		}
 	}

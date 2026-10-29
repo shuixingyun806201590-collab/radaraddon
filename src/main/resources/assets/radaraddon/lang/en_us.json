@@ -1693,6 +1693,7 @@
   "subtitles.radaraddon.contest_node_empty": "Stronghold contest: nobody in the node",
   "subtitles.radaraddon.nuke_siren": "Air-raid siren: nuclear strike",
   "subtitles.radaraddon.nuke_fall_clock": "Nuke impact countdown ticks",
+  "subtitles.radaraddon.track_clatter": "Tank tracks clatter",
   "item.radaraddon.fab3000": "FAB-3000 M54",
   "item.radaraddon.fab9000": "FAB-9000 M54",
   "item.radaraddon.gbu57": "GBU-57A/B MOP",

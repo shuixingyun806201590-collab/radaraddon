@@ -1064,5 +1064,21 @@
   "nuke_fall_tock": {
     "sounds": [{ "name": "radaraddon:nuke_fall_tock", "stream": false }],
     "subtitle": "subtitles.radaraddon.nuke_fall_clock"
+  },
+  "track_clatter_heavy_ext": {
+    "sounds": [{ "name": "radaraddon:track_clatter_heavy_ext", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_clatter"
+  },
+  "track_clatter_heavy_int": {
+    "sounds": [{ "name": "radaraddon:track_clatter_heavy_int", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_clatter"
+  },
+  "track_clatter_light_ext": {
+    "sounds": [{ "name": "radaraddon:track_clatter_light_ext", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_clatter"
+  },
+  "track_clatter_light_int": {
+    "sounds": [{ "name": "radaraddon:track_clatter_light_int", "stream": false }],
+    "subtitle": "subtitles.radaraddon.track_clatter"
   }
 }

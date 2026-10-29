@@ -852,6 +852,21 @@ def wiring():
     ogg = RES / "assets/radaraddon/sounds/wu_ren_che_xing_zou_.ogg"
     check("drone_track_walk" in sounds and ogg.is_file() and ogg.read_bytes()[:4] == b"OggS",
           "履带哗啦声：面包 drone_track_walk 的 .ogg 已进仓库（OggS）")
+    # TR-5 R1 履带声换成用户 10-29 给的录音（重型 = 轴心国、轻型 = 法国；车外单声道按距离衰减，车内立体声贴着听者）
+    bad = []
+    for name, chans in (("heavy_ext", 1), ("heavy_int", 2), ("light_ext", 1), ("light_int", 2)):
+        ev = f"track_clatter_{name}"
+        f = RES / f"assets/radaraddon/sounds/{ev}.ogg"
+        raw = f.read_bytes() if f.is_file() else b""
+        i = raw.find(b"\x01vorbis")
+        if not (ev in sounds and sounds[ev]["sounds"][0]["name"] == f"radaraddon:{ev}" and raw[:4] == b"OggS" and i >= 0 and raw[i + 11] == chans):
+            bad.append(ev)
+    dfx = (SRC / "client/TrackDriveFx.java").read_text(encoding="utf-8")
+    lsnd = (SRC / "client/TrackLoopSound.java").read_text(encoding="utf-8")
+    check(not bad and "ModSounds.TRACK_CLATTER_HEAVY_INT" in dfx and "ModSounds.TRACK_CLATTER_LIGHT_EXT" in dfx
+          and "new TrackLoopSound(clatter, st, TrackLoopSound.CLATTER, inside)" in dfx
+          and "this.relative = interior;" in lsnd and "Attenuation.NONE" in lsnd,
+          "履带哗啦声：用户录音 4 段（车外单声道 / 车内立体声）已注册，按车型与是否坐在车上选" + (f"：{bad}" if bad else ""))
     rend = (SRC / "client/TrackRenderer.java").read_text(encoding="utf-8")
     check("linkHide[k]" in rend and "sag(kind" in rend and "breakAt(" in rend and "tilt(model" in rend and "if (off)" in rend,
           "损坏画面：断口跟着履带走、上段塌、打坏的轮子歪 / 黑、甩掉不画环带")

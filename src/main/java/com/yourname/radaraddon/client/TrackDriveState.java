@@ -4,6 +4,7 @@ import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
 import com.yourname.radaraddon.vehicle.wheel.TrackGearbox;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
+import com.yourname.radaraddon.vehicle.wheel.WheelKind;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -19,6 +20,8 @@ public final class TrackDriveState {
 	public long seen, gearChangedAt = Long.MIN_VALUE, activeAt = Long.MIN_VALUE, movingAt = Long.MIN_VALUE;
 	public int gear = 1, prevGear = 1;
 	public boolean shifting;
+	/** 有一排是重型履带（履带声用轴心国那套；只置不清，排的种类不会变，避免一 tick 里先报轻排时声音来回换）。 */
+	public boolean heavy;
 	public double engine = 0.25, load, speed;
 	/** 竖直颠簸（各格减震变化），镜头抖动用；换档一晃 / 中弹的脉冲（每 tick 衰减）。 */
 	public double rough, shiftKick, hitPulse;
@@ -54,6 +57,7 @@ public final class TrackDriveState {
 			shiftKick = 1.0;
 		}
 		shifting = lead.shifting();
+		if (lead.kind() == WheelKind.TRACK_HEAVY) heavy = true;
 		engine = lead.engine();
 		load = lead.load();
 		speed = Math.max(speed, Math.abs(lead.beltSpeed()));
