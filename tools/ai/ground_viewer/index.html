@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地面 AI 回放</title>
+<style>
+:root {
+  --bg: #030806; --panel: #071210; --panel2: #0a1a14; --line: #1a3a26; --phos: #3CFF6A; --phos-dim: #1A8038;
+  --amber: #E8A830; --brass: #C9A65A; --navy: #10284A; --text: #B8E8C0; --muted: #4A7058; --warn: #FF6040; --friend: #3D8BFF;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 "Consolas", "Menlo", "Microsoft YaHei", "PingFang SC", monospace; }
+body { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+button, select, input { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 2px; }
+button { padding: 3px 8px; cursor: pointer; min-height: 28px; }
+button:hover, select:hover { border-color: var(--phos-dim); color: var(--phos); }
+button.on { border-color: var(--phos); color: var(--phos); box-shadow: inset 0 0 6px rgba(60,255,106,.25); }
+select { padding: 3px 4px; min-height: 28px; max-width: 100%; }
+header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header h1 { font-size: 14px; margin: 0; color: var(--phos); letter-spacing: 2px; white-space: nowrap; }
+header h1 small { color: var(--amber); font-weight: normal; letter-spacing: 0; margin-left: 6px; }
+header .grow { flex: 1; }
+#scen { min-width: 0; flex: 1 1 220px; max-width: 420px; }
+main { flex: 1; display: flex; min-height: 0; }
+#stage { position: relative; flex: 1; min-width: 0; background: #020504; overflow: hidden; touch-action: none; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+#cv.drag { cursor: grabbing; }
+#hud { position: absolute; left: 8px; top: 8px; pointer-events: none; background: rgba(2,8,5,.78); border: 1px solid var(--line); padding: 4px 8px; color: var(--phos); }
+#hud .a { color: var(--amber); }
+#scanline { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(60,255,106,.025) 0 1px, transparent 1px 3px); }
+aside { width: 300px; flex: none; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
+aside section { border-bottom: 1px solid var(--line); padding: 8px 10px; }
+aside h2 { font-size: 12px; margin: 0 0 6px; color: var(--amber); letter-spacing: 1px; font-weight: normal; }
+aside h2::before { content: "▍"; color: var(--phos); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; }
+.kv b { color: var(--muted); font-weight: normal; white-space: nowrap; }
+.kv span { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.kv span.hl { color: var(--phos); }
+.kv span.wa { color: var(--warn); }
+.kv span.am { color: var(--amber); }
+.vlist { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.vlist button { min-width: 44px; }
+.layers { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+.layers label { display: flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+.layers input { accent-color: var(--phos); }
+.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; }
+.legend i { display: inline-block; width: 14px; height: 10px; margin-right: 5px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.15); }
+#events { max-height: 220px; overflow-y: auto; }
+#events div { padding: 1px 2px; cursor: pointer; display: flex; gap: 6px; }
+#events div:hover { background: var(--panel2); }
+#events div.past { color: var(--muted); }
+#events div em { color: var(--amber); font-style: normal; min-width: 46px; text-align: right; }
+footer { background: var(--panel); border-top: 1px solid var(--line); padding: 6px 10px; display: flex; flex-direction: column; gap: 4px; }
+.transport { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#time { color: var(--phos); min-width: 140px; font-variant-numeric: tabular-nums; }
+.tl { position: relative; height: 26px; }
+#slider { position: absolute; left: 0; right: 0; top: 8px; width: 100%; margin: 0; accent-color: var(--phos); }
+#ticks { position: absolute; left: 0; right: 0; top: 0; height: 8px; pointer-events: none; }
+#ticks i { position: absolute; top: 0; width: 2px; height: 8px; background: var(--amber); }
+#ticks i.bad { background: var(--warn); }
+#ticks i.good { background: var(--phos); }
+#drop { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(3,8,6,.85); color: var(--phos); font-size: 18px; border: 2px dashed var(--phos); }
+#empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--muted); }
+.hint { color: var(--muted); font-size: 12px; }
+@media (max-width: 760px) {
+  main { flex-direction: column; }
+  #stage { flex: none; height: 58vh; min-height: 300px; }
+  aside { width: auto; border-left: none; border-top: 1px solid var(--line); flex: 1; }
+  body { overflow: auto; height: auto; min-height: 100%; }
+  html { height: auto; }
+  #time { min-width: 0; }
+  footer { position: sticky; bottom: 0; z-index: 5; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>地面AI回放<small>GV-6 俯视</small></h1>
+  <select id="scen" title="场景"></select>
+  <button id="openBtn" title="打开本地回放 JSON（也可拖进窗口）">打开…</button>
+  <input id="file" type="file" accept=".json,application/json" multiple hidden>
+  <span class="grow"></span>
+  <button id="fitBtn" title="全图（F）">全图</button>
+  <button id="followBtn" title="镜头跟随选中车（C）">跟随</button>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="scanline"></div>
+    <div id="hud"></div>
+    <div id="drop">松开以载入回放 JSON</div>
+    <div id="empty">没有回放数据。<br>先运行 <code>python tools/ai/ground_viewer/build.py</code>，<br>或点「打开…」/ 拖入 GV-2 格式的回放 JSON。</div>
+  </div>
+  <aside>
+    <section>
+      <h2>车辆</h2>
+      <div class="vlist" id="vlist"></div>
+      <div class="kv" id="vinfo"></div>
+    </section>
+    <section>
+      <h2>场景</h2>
+      <div class="kv" id="sinfo"></div>
+    </section>
+    <section>
+      <h2>图层</h2>
+      <div class="layers" id="layers"></div>
+    </section>
+    <section>
+      <h2>图例</h2>
+      <div class="legend" id="legend"></div>
+      <div class="hint" style="margin-top:6px">拖动平移 · 滚轮/双指缩放 · 点车看数值 · 空格播放 · ←/→ 逐帧 · F 全图 · C 跟随</div>
+    </section>
+    <section>
+      <h2>事件</h2>
+      <div id="events"></div>
+    </section>
+  </aside>
+</main>
+<footer>
+  <div class="tl"><div id="ticks"></div><input id="slider" type="range" min="0" max="1000" step="1" value="0"></div>
+  <div class="transport">
+    <button id="prevBtn" title="上一帧（←）">◀|</button>
+    <button id="playBtn" title="播放 / 暂停（空格）">▶ 播放</button>
+    <button id="nextBtn" title="下一帧（→）">|▶</button>
+    <select id="speed" title="倍速">
+      <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+      <option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option>
+    </select>
+    <span id="time"></span>
+  </div>
+</footer>
+<script src="data.js"></script>
+<script>
+"use strict";
+// ---------------------------------------------------------------- 常量
+// 坐标：x 向东、z 向南（屏幕向下 = 南，北在上）；航向 h = atan2(dx, dz)，前 = (sin h, cos h)。
+const CELL = {0: "未知", 1: "开阔", 2: "道路", 3: "软地", 4: "水", 5: "树", 6: "硬障碍", 7: "岩浆"};
+const VCOL = ["#3CFF6A", "#E8A830", "#4FD8FF", "#FF7AC8", "#B48CFF", "#FFE45C", "#FF8A50", "#9CFFDA"];
+const ST_CN = {IDLE: "待机", DRIVE: "行驶", PIVOT: "原地转", ARRIVED: "到达", ESCAPE: "脱困", STUCK: "卡住", NO_HEARTBEAT: "失联",
+  STOP: "停", REVERSE: "倒车", YIELD: "让路", WAIT: "等待", BLOCKED: "受阻", FAILED: "失败", HOLD: "保持", PLAN: "规划"};
+const WHY_CN = {idle: "空闲", planning: "规划中", route: "沿路线", seek: "直奔", pivot: "原地转向", "pivot-escape": "转向脱困", escape: "卡住倒车",
+  reverse: "倒车", yield: "让路", wait: "等待", blocked: "无可行轨迹", hold: "保持", arrived: "到达", failed: "放弃"};
+const BAD_ST = new Set(["ESCAPE", "STUCK", "NO_HEARTBEAT", "FAILED", "BLOCKED"]);
+// GV-1 真车偏航极限（GroundModel.T72，rad/s @ 0/2/4/…/14 m/s；GV-INT 卡第 6 段），画推算扇面用
+const YAW_TABLE = [0.523, 0.832, 0.832, 0.754, 0.566, 0.453, 0.377, 0.323];
+const LAYERS = [
+  ["contour", "等高线", true], ["shade", "坡度阴影", true], ["grid", "50 m 网格", true], ["trail", "轨迹拖尾", true],
+  ["route", "全局路径", true], ["vcap", "路径按限速着色", false], ["cand", "选中局部轨迹", true], ["fan", "DWA 扇面", false],
+  ["label", "状态标签", true], ["platoon", "编队连线", true], ["tactic", "目标/视线/炮塔", true], ["events", "事件标记", true],
+];
+
+// ---------------------------------------------------------------- 状态
+const S = {
+  list: [], cur: null, t: 0, playing: false, speed: 1, sel: 0, follow: false,
+  cam: {x: 0, z: 0, zoom: 2}, layers: {}, base: null, baseScale: 4,
+};
+for (const [k, , d] of LAYERS) S.layers[k] = d;
+try { const saved = JSON.parse(localStorage.getItem("gv6.layers") || "{}"); for (const k in saved) if (k in S.layers) S.layers[k] = !!saved[k]; } catch (e) { /* 无存储时用默认 */ }
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+
+// ---------------------------------------------------------------- 解析
+function rle(rows, w, h, num) {
+  const out = num ? new Float32Array(w * h) : new Uint8Array(w * h);
+  for (let z = 0; z < h && z < rows.length; z++) {
+    let x = 0;
+    for (const tok of rows[z].split(" ")) {
+      if (!tok) continue;
+      const k = tok.lastIndexOf("x");
+      const v = parseFloat(tok.slice(0, k)), n = parseInt(tok.slice(k + 1), 10);
+      for (let i = 0; i < n && x < w; i++) out[z * w + x++] = v;
+    }
+  }
+  return out;
+}
+
+const pick = (o, ...keys) => { if (!o || typeof o !== "object") return undefined; for (const k of keys) if (o[k] !== undefined && o[k] !== null) return o[k]; return undefined; };
+const num = v => typeof v === "number" && isFinite(v);
+const pt = v => Array.isArray(v) && v.length >= 2 && num(v[0]) && num(v[1]) ? v : null;
+
+function prepare(item) {
+  if (item.prep) return item.prep;
+  const d = item.data, m = d.map;
+  const cls = rle(m.classRows || [], m.w, m.h, false), hgt = rle(m.heightRows || [], m.w, m.h, true);
+  const n = d.vehicles || (d.frames[0] && d.frames[0].v.length) || 0;
+  const frames = d.frames || [];
+  // 每车每帧当前路线（routes 只在变化那帧出现）
+  const routeAt = [];
+  for (let i = 0; i < n; i++) routeAt.push(new Array(frames.length).fill(null));
+  const cur = new Array(n).fill(null);
+  let routeChanges = 0;
+  frames.forEach((f, fi) => {
+    if (f.routes) for (const k in f.routes) { const i = +k; if (i < n) { cur[i] = f.routes[k]; routeChanges++; } }
+    for (let i = 0; i < n; i++) routeAt[i][fi] = cur[i];
+  });
+  // 高度范围
+  let hmin = Infinity, hmax = -Infinity;
+  for (let i = 0; i < hgt.length; i++) if (hgt[i] >= 0) { if (hgt[i] < hmin) hmin = hgt[i]; if (hgt[i] > hmax) hmax = hgt[i]; }
+  if (!isFinite(hmin)) { hmin = 0; hmax = 1; }
+  const bridge = findBridges(cls, m.w, m.h);
+  const dt = d.dt || (frames.length > 1 ? frames[1].t - frames[0].t : 0.25);
+  const t0 = frames.length ? frames[0].t : 0, t1 = frames.length ? frames[frames.length - 1].t : 0;
+  // 每车总路程与最大速度
+  const dist = new Array(n).fill(0), vmax = new Array(n).fill(0), distAt = [];
+  for (let i = 0; i < n; i++) distAt.push(new Float32Array(frames.length));
+  for (let fi = 0; fi < frames.length; fi++) for (let i = 0; i < n; i++) {
+    const v = frames[fi].v[i]; if (!v) continue;
+    if (fi > 0 && frames[fi - 1].v[i]) { const p = frames[fi - 1].v[i]; dist[i] += Math.hypot(v[0] - p[0], v[1] - p[1]); }
+    distAt[i][fi] = dist[i];
+    vmax[i] = Math.max(vmax[i], Math.abs(v[4]));
+  }
+  const goals = [];
+  for (let i = 0; i < n; i++) {
+    let g = null;
+    for (let fi = frames.length - 1; fi >= 0 && !g; fi--) { const r = routeAt[i][fi]; if (r && r.length) g = r[r.length - 1]; }
+    goals.push(g);
+  }
+  item.prep = {cls, hgt, w: m.w, h: m.h, x0: m.x0, z0: m.z0, n, frames, routeAt, hmin, hmax, bridge, dt, t0, t1, dist, vmax, distAt, goals,
+    hull: d.hull || {length: 8, width: 5}, events: (d.events || []).slice().sort((a, b) => a.t - b.t), routeChanges};
+  return item.prep;
+}
+
+// 桥面：道路格且同一行（或列）两侧 30 格内都有水；护栏：贴着桥面的硬障碍格
+function findBridges(cls, w, h) {
+  const b = new Uint8Array(w * h), R = 30;
+  const water = (x, z) => x >= 0 && z >= 0 && x < w && z < h && cls[z * w + x] === 4;
+  const scan = (x, z, dx, dz) => { for (let k = 1; k <= R; k++) { const c = (x + dx * k >= 0 && z + dz * k >= 0 && x + dx * k < w && z + dz * k < h) ? cls[(z + dz * k) * w + x + dx * k] : -1; if (c === 4) return true; if (c !== 2 && c !== 6 && c !== 1) return false; } return false; };
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
+    if (cls[z * w + x] !== 2) continue;
+    const under = water(x, z - 1) || water(x, z + 1) || water(x - 1, z) || water(x + 1, z);
+    if ((scan(x, z, 1, 0) && scan(x, z, -1, 0)) || (scan(x, z, 0, 1) && scan(x, z, 0, -1)) || under) b[z * w + x] = 1;
+  }
+  // 只保留真的跨水的：桥面格往外 1 格是水或桥
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
+    if (cls[z * w + x] !== 6) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + dx, zz = z + dz;
+      if (xx >= 0 && zz >= 0 && xx < w && zz < h && b[zz * w + xx] === 1) { b[z * w + x] = 2; break; }
+    }
+  }
+  return b;
+}
+
+// ---------------------------------------------------------------- 底图
+function lerpC(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+const HYPSO = [[0, [14, 30, 22]], [0.35, [28, 52, 30]], [0.65, [60, 70, 38]], [0.85, [92, 82, 50]], [1, [130, 118, 82]]];
+function hypso(t) {
+  for (let i = 1; i < HYPSO.length; i++) if (t <= HYPSO[i][0]) return lerpC(HYPSO[i - 1][1], HYPSO[i][1], (t - HYPSO[i - 1][0]) / (HYPSO[i][0] - HYPSO[i - 1][0]));
+  return HYPSO[HYPSO.length - 1][1];
+}
+const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+const C_ROAD = hex("#E8A830"), C_BRIDGE = hex("#FFF06A"), C_RAIL = hex("#FFB347"), C_WATER = hex("#12386A"), C_WATER2 = hex("#1E5C9E"),
+  C_TREE = hex("#1C5A26"), C_SOLID = hex("#7A6A48"), C_LAVA = hex("#FF4D1A"), C_SOFT = hex("#5A4630"), C_UNK = hex("#0A0E12");
+
+function buildBase(p) {
+  const k = S.baseScale, W = p.w * k, H = p.h * k;
+  const small = document.createElement("canvas"); small.width = p.w; small.height = p.h;
+  const sc = small.getContext("2d"), img = sc.createImageData(p.w, p.h), px = img.data;
+  const hr = Math.max(16, p.hmax - p.hmin);   // 高差小的图不拉满色带（平地保持深色）
+  const H_ = (x, z) => { x = Math.max(0, Math.min(p.w - 1, x)); z = Math.max(0, Math.min(p.h - 1, z)); const v = p.hgt[z * p.w + x]; return v < 0 ? null : v; };
+  for (let z = 0; z < p.h; z++) for (let x = 0; x < p.w; x++) {
+    const i = z * p.w + x, c = p.cls[i], hv = p.hgt[i];
+    let col;
+    if (c === 0 || hv < 0) col = ((x + z) & 7) < 2 ? [20, 26, 30] : C_UNK;
+    else {
+      col = hypso((hv - p.hmin) / hr);
+      if (S.layers.shade) {
+        const l = H_(x - 1, z) ?? hv, r = H_(x + 1, z) ?? hv, u = H_(x, z - 1) ?? hv, dn = H_(x, z + 1) ?? hv;
+        const gx = (r - l) / 2, gz = (dn - u) / 2;
+        // 光从西北上方来：法线 (−gx, 1, −gz) · 光 (−1, 1.4, −1)
+        const nl = (gx + 1.4 + gz) / (Math.sqrt(gx * gx + 1 + gz * gz) * Math.sqrt(3.96));
+        const s = Math.max(0.35, Math.min(1.5, 0.35 + nl * 0.95));
+        const slope = Math.min(1, Math.hypot(gx, gz) / 0.5);
+        col = [col[0] * s + slope * 18, col[1] * s, col[2] * s];
+      }
+      if (c === 2) col = p.bridge[i] === 1 ? C_BRIDGE : lerpC(col, C_ROAD, 0.82);
+      else if (c === 3) col = lerpC(col, C_SOFT, 0.55);
+      else if (c === 4) col = lerpC(C_WATER, C_WATER2, ((x * 7 + z * 13) % 11) / 30);
+      else if (c === 5) col = lerpC(col, C_TREE, 0.85);
+      else if (c === 6) col = p.bridge[i] === 2 ? C_RAIL : C_SOLID;
+      else if (c === 7) col = C_LAVA;
+    }
+    px[i * 4] = col[0]; px[i * 4 + 1] = col[1]; px[i * 4 + 2] = col[2]; px[i * 4 + 3] = 255;
+  }
+  sc.putImageData(img, 0, 0);
+  const big = document.createElement("canvas"); big.width = W; big.height = H;
+  const g = big.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  g.drawImage(small, 0, 0, W, H);
+  // 树冠点、硬障碍描边、水岸
+  for (let z = 0; z < p.h; z++) for (let x = 0; x < p.w; x++) {
+    const c = p.cls[z * p.w + x];
+    if (c === 5 && ((x * 31 + z * 17) % 3 === 0)) {
+      g.fillStyle = "rgba(90,200,100,.55)"; g.beginPath(); g.arc(x * k + k / 2, z * k + k / 2, k * 0.42, 0, 7); g.fill();
+    } else if (c === 6) {
+      g.strokeStyle = p.bridge[z * p.w + x] === 2 ? "rgba(255,220,140,.9)" : "rgba(20,14,6,.8)"; g.lineWidth = 1;
+      g.strokeRect(x * k + 0.5, z * k + 0.5, k - 1, k - 1);
+    }
+  }
+  // 桥面边线
+  g.strokeStyle = "rgba(40,30,0,.7)"; g.lineWidth = 1;
+  for (let z = 0; z < p.h; z++) for (let x = 0; x < p.w; x++) {
+    if (p.bridge[z * p.w + x] !== 1) continue;
+    if (((x + z) % 4) === 0) { g.beginPath(); g.moveTo(x * k, z * k + k / 2); g.lineTo(x * k + k, z * k + k / 2); g.stroke(); }
+  }
+  if (S.layers.contour) drawContours(g, p, k);
+  return big;
+}
+
+// 等高线：格中心高度场上的 marching squares（未知格跳过）；主等高线每 5 个间距
+function drawContours(g, p, k) {
+  const range = p.hmax - p.hmin;
+  if (range < 0.5) return;
+  const step = range > 40 ? 2 : range > 12 ? 1 : 0.5;
+  const H_ = (x, z) => p.hgt[z * p.w + x];
+  const segs = new Map();
+  for (let z = 0; z < p.h - 1; z++) for (let x = 0; x < p.w - 1; x++) {
+    const a = H_(x, z), b = H_(x + 1, z), c = H_(x + 1, z + 1), d = H_(x, z + 1);
+    if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+    const lo = Math.min(a, b, c, d), hi = Math.max(a, b, c, d);
+    if (hi - lo < 1e-6) continue;
+    for (let lv = Math.ceil((lo - p.hmin) / step) * step + p.hmin; lv < hi; lv += step) {
+      if (lv <= lo) continue;
+      const e = [];
+      const edge = (h1, h2, x1, z1, x2, z2) => { if ((h1 < lv) !== (h2 < lv)) { const t = (lv - h1) / (h2 - h1); e.push([x1 + (x2 - x1) * t, z1 + (z2 - z1) * t]); } };
+      edge(a, b, x, z, x + 1, z); edge(b, c, x + 1, z, x + 1, z + 1); edge(c, d, x + 1, z + 1, x, z + 1); edge(d, a, x, z + 1, x, z);
+      const major = Math.round((lv - p.hmin) / step) % 5 === 0;
+      const key = major ? "M" : "m";
+      if (!segs.has(key)) segs.set(key, []);
+      for (let i = 0; i + 1 < e.length; i += 2) segs.get(key).push(e[i], e[i + 1]);
+    }
+  }
+  for (const [key, list] of segs) {
+    g.strokeStyle = key === "M" ? "rgba(60,255,106,.42)" : "rgba(60,255,106,.16)";
+    g.lineWidth = key === "M" ? 1.4 : 1;
+    g.beginPath();
+    for (let i = 0; i + 1 < list.length; i += 2) {
+      g.moveTo((list[i][0] + 0.5) * k, (list[i][1] + 0.5) * k); g.lineTo((list[i + 1][0] + 0.5) * k, (list[i + 1][1] + 0.5) * k);
+    }
+    g.stroke();
+  }
+}
+
+// ---------------------------------------------------------------- 相机
+let DPR = 1, CW = 0, CH = 0;
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect();
+  CW = r.width; CH = r.height;
+  cv.width = Math.max(1, Math.round(CW * DPR)); cv.height = Math.max(1, Math.round(CH * DPR));
+  draw();
+}
+const sx = x => (x - S.cam.x) * S.cam.zoom + CW / 2;
+const sz = z => (z - S.cam.z) * S.cam.zoom + CH / 2;
+const wx = X => (X - CW / 2) / S.cam.zoom + S.cam.x;
+const wz = Y => (Y - CH / 2) / S.cam.zoom + S.cam.z;
+
+function fitBounds(x0, z0, x1, z1, pad) {
+  pad = pad ?? 20;
+  S.cam.x = (x0 + x1) / 2; S.cam.z = (z0 + z1) / 2;
+  S.cam.zoom = Math.max(0.2, Math.min(40, Math.min((CW - 2 * pad) / Math.max(1, x1 - x0), (CH - 2 * pad) / Math.max(1, z1 - z0))));
+}
+// 全图 = 地图里车实际用到的区域（路线 + 轨迹）外扩 40 m，与整张图取交
+function fitAll() {
+  const p = S.cur && S.cur.prep; if (!p) return;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  const add = (x, z) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; };
+  for (const f of p.frames) for (const v of f.v) add(v[0], v[1]);
+  for (let i = 0; i < p.n; i++) for (const r of new Set(p.routeAt[i])) if (r) for (const q of r) add(q[0], q[1]);
+  if (!isFinite(x0)) { x0 = p.x0; z0 = p.z0; x1 = p.x0 + p.w; z1 = p.z0 + p.h; }
+  const m = 40;
+  fitBounds(Math.max(p.x0, x0 - m), Math.max(p.z0, z0 - m), Math.min(p.x0 + p.w, x1 + m), Math.min(p.z0 + p.h, z1 + m));
+}
+
+// ---------------------------------------------------------------- 帧插值
+function frameIndex(t) {
+  const p = S.cur.prep, fs = p.frames;
+  if (!fs.length) return [0, 0];
+  if (t <= fs[0].t) return [0, 0];
+  if (t >= fs[fs.length - 1].t) return [fs.length - 1, 0];
+  let lo = 0, hi = fs.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fs[mid].t <= t) lo = mid; else hi = mid; }
+  return [lo, (t - fs[lo].t) / Math.max(1e-6, fs[lo + 1].t - fs[lo].t)];
+}
+function angLerp(a, b, u) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * u; }
+function vehAt(i, fi, u) {
+  const fs = S.cur.prep.frames, a = fs[fi].v[i];
+  if (!a) return null;
+  const b = fs[Math.min(fs.length - 1, fi + 1)].v[i] || a;
+  return {x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, y: a[2] + (b[2] - a[2]) * u, h: angLerp(a[3], b[3], u),
+    v: a[4] + (b[4] - a[4]) * u, mode: a[5], why: a[6], iv: a[7], ik: a[8]};
+}
+// GV-1 驾驶员扩展（"drv"）；没有就由导航意图推
+function drvOf(f, i) {
+  const d = f.drv && f.drv[i];
+  if (d && typeof d === "object") return d;
+  return null;
+}
+function statusOf(f, i) {
+  const d = drvOf(f, i), v = f.v[i];
+  if (d && d.st) return d.st;
+  if (!v) return "IDLE";
+  const why = v[6], mode = v[5];
+  if (why === "escape" || why === "pivot-escape") return "ESCAPE";
+  if (why === "arrived") return "ARRIVED";
+  if (why === "failed") return "FAILED";
+  if (why === "blocked") return "BLOCKED";
+  if (why === "yield") return "YIELD";
+  if (why === "wait") return "WAIT";
+  if (why === "planning") return "PLAN";
+  if (mode === 2) return "PIVOT";
+  if (mode === 1) return v[7] < 0 ? "REVERSE" : "DRIVE";
+  return "STOP";
+}
+// GV-4 战术扩展（读到就画）：帧里 "tac"（或 "gv4" / "combat"）每车一个对象；"targets" 帧级目标点列
+function tacOf(f, i) {
+  const arr = pick(f, "tac", "gv4", "combat");
+  if (!Array.isArray(arr)) return null;
+  const o = arr[i];
+  return o && typeof o === "object" ? o : null;
+}
+
+// ---------------------------------------------------------------- 绘制
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#020504"; ctx.fillRect(0, 0, CW, CH);
+  const it = S.cur;
+  if (!it) { updateHud(); return; }
+  const p = it.prep, z = S.cam.zoom;
+  if (!S.base) S.base = buildBase(p);
+  const [fi, u] = frameIndex(S.t);
+  const f = p.frames[fi];
+  if (S.follow && f) { const v = vehAt(S.sel, fi, u); if (v) { S.cam.x = v.x; S.cam.z = v.z; } }
+  // 底图
+  ctx.imageSmoothingEnabled = z < S.baseScale;
+  ctx.drawImage(S.base, sx(p.x0), sz(p.z0), p.w * z, p.h * z);
+  ctx.strokeStyle = "rgba(60,255,106,.35)"; ctx.lineWidth = 1;
+  ctx.strokeRect(sx(p.x0), sz(p.z0), p.w * z, p.h * z);
+  if (S.layers.grid) drawGrid(p);
+  if (!f) { updateHud(); return; }
+  // 目标点
+  p.goals.forEach((g, i) => { if (g) drawGoal(g[0], g[1], VCOL[i % VCOL.length]); });
+  // 路径
+  if (S.layers.route) for (let i = 0; i < p.n; i++) { const r = p.routeAt[i][fi]; if (r) drawRoute(r, VCOL[i % VCOL.length], i === S.sel); }
+  // 拖尾
+  if (S.layers.trail) for (let i = 0; i < p.n; i++) drawTrail(p, i, fi, u);
+  // 扇面 + 选中局部轨迹
+  for (let i = 0; i < p.n; i++) {
+    const v = vehAt(i, fi, u); if (!v) continue;
+    if (S.layers.fan && i === S.sel) drawFan(f, i, v);   // 只画选中车，免得多车时扇面糊成一片
+    if (S.layers.cand && f.cand && f.cand[i] && f.cand[i].length) drawCand(f.cand[i], VCOL[i % VCOL.length]);
+  }
+  // 编队
+  if (S.layers.platoon && f.platoon) drawPlatoon(p, f, fi, u);
+  // 事件标记
+  if (S.layers.events) drawEventMarks(p);
+  // GV-4 目标 / 视线 / 开火（帧级目标点）
+  if (S.layers.tactic) drawTargets(f);
+  // 车体
+  for (let i = 0; i < p.n; i++) { const v = vehAt(i, fi, u); if (v) drawHull(p, f, i, v); }
+  if (S.layers.label) for (let i = 0; i < p.n; i++) { const v = vehAt(i, fi, u); if (v) drawLabel(p, f, i, v); }
+  drawScale();
+  drawCompass();
+  updateHud();
+}
+
+function drawGrid(p) {
+  const z = S.cam.zoom, step = z < 0.6 ? 100 : 50;
+  ctx.strokeStyle = "rgba(60,255,106,.07)"; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = Math.ceil(p.x0 / step) * step; x <= p.x0 + p.w; x += step) { ctx.moveTo(sx(x), sz(p.z0)); ctx.lineTo(sx(x), sz(p.z0 + p.h)); }
+  for (let zz = Math.ceil(p.z0 / step) * step; zz <= p.z0 + p.h; zz += step) { ctx.moveTo(sx(p.x0), sz(zz)); ctx.lineTo(sx(p.x0 + p.w), sz(zz)); }
+  ctx.stroke();
+}
+
+function vcapColor(v) {
+  const t = Math.max(0, Math.min(1, v / 15));
+  const c = t < 0.5 ? lerpC([255, 64, 48], [232, 168, 48], t * 2) : lerpC([232, 168, 48], [60, 255, 106], (t - 0.5) * 2);
+  return `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+}
+function drawRoute(r, col, sel) {
+  if (r.length < 2) return;
+  ctx.save();
+  ctx.lineWidth = sel ? 2.2 : 1.6;
+  if (S.layers.vcap) {
+    for (let k = 1; k < r.length; k++) {
+      ctx.strokeStyle = vcapColor(r[k - 1][2] ?? 15);
+      ctx.beginPath(); ctx.moveTo(sx(r[k - 1][0]), sz(r[k - 1][1])); ctx.lineTo(sx(r[k][0]), sz(r[k][1])); ctx.stroke();
+    }
+  } else {
+    ctx.setLineDash([7, 5]); ctx.strokeStyle = col; ctx.globalAlpha = sel ? 0.85 : 0.6;
+    ctx.beginPath(); ctx.moveTo(sx(r[0][0]), sz(r[0][1]));
+    for (let k = 1; k < r.length; k++) ctx.lineTo(sx(r[k][0]), sz(r[k][1]));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawTrail(p, i, fi, u) {
+  const fs = p.frames, col = VCOL[i % VCOL.length];
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, Math.min(4, S.cam.zoom * 0.6)); ctx.lineCap = "round";
+  const seg = 8;   // 分段淡出：越早越淡
+  const start = 0;
+  for (let s0 = start; s0 < fi; s0 += seg) {
+    const s1 = Math.min(fi, s0 + seg);
+    ctx.globalAlpha = 0.18 + 0.62 * (s1 / Math.max(1, fi));
+    ctx.beginPath();
+    let moved = false;
+    for (let k = s0; k <= s1; k++) { const v = fs[k].v[i]; if (!v) continue; if (!moved) { ctx.moveTo(sx(v[0]), sz(v[1])); moved = true; } else ctx.lineTo(sx(v[0]), sz(v[1])); }
+    if (s1 === fi) { const v = vehAt(i, fi, u); if (v && moved) ctx.lineTo(sx(v.x), sz(v.z)); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawCand(c, col) {
+  ctx.save(); ctx.strokeStyle = "#AAFFEE"; ctx.fillStyle = "#AAFFEE"; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.9;
+  ctx.beginPath(); ctx.moveTo(sx(c[0][0]), sz(c[0][1]));
+  for (let k = 1; k < c.length; k++) ctx.lineTo(sx(c[k][0]), sz(c[k][1]));
+  ctx.stroke();
+  for (const q of c) { ctx.beginPath(); ctx.arc(sx(q[0]), sz(q[1]), 1.8, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+// DWA 扇面：回放里有 "fan"（每车若干条候选折线，可带 [x,z] 点列或 {pts, ok}）就画真的；否则按 GV-1 偏航极限推算可达弧线（示意）
+function drawFan(f, i, v) {
+  const real = f.fan && f.fan[i];
+  ctx.save();
+  if (Array.isArray(real) && real.length) {
+    for (const c of real) {
+      const pts = Array.isArray(c) ? c : c && c.pts, ok = !(c && c.ok === false);
+      if (!pts || pts.length < 2) continue;
+      ctx.strokeStyle = ok ? "rgba(60,255,106,.35)" : "rgba(255,96,64,.35)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sx(pts[0][0]), sz(pts[0][1]));
+      for (let k = 1; k < pts.length; k++) ctx.lineTo(sx(pts[k][0]), sz(pts[k][1]));
+      ctx.stroke();
+    }
+    ctx.restore(); return;
+  }
+  const sp = Math.max(2, Math.abs(v.v)), dir = v.v < -0.3 ? -1 : 1;
+  const yi = Math.min(7, sp / 2), yl = Math.floor(yi), yaw = YAW_TABLE[yl] + (YAW_TABLE[Math.min(7, yl + 1)] - YAW_TABLE[yl]) * (yi - yl);
+  // 弧长取本帧选中轨迹的长度（没有就 4 s 行程），转角不超过 ±90°（候选只看前方一段）
+  const c = f.cand && f.cand[i];
+  let L = 0;
+  if (c && c.length > 1) { L = Math.hypot(c[0][0] - v.x, c[0][1] - v.z); for (let k = 1; k < c.length; k++) L += Math.hypot(c[k][0] - c[k - 1][0], c[k][1] - c[k - 1][1]); }
+  if (L < 6) L = Math.max(8, sp * 4);
+  const kmax = Math.min(yaw / sp, Math.PI / 2 / L), N = 9;
+  ctx.fillStyle = "rgba(60,255,106,.06)"; ctx.strokeStyle = "rgba(60,255,106,.28)"; ctx.lineWidth = 1;
+  const arcs = [];
+  for (let a = 0; a < N; a++) {
+    const k = -kmax + 2 * kmax * a / (N - 1), pts = [];
+    let x = v.x, z = v.z, h = v.h;
+    for (let s = 0; s <= 16; s++) { pts.push([x, z]); const ds = L / 16; h += k * ds; x += Math.sin(h) * ds * dir; z += Math.cos(h) * ds * dir; }
+    arcs.push(pts);
+  }
+  ctx.beginPath(); ctx.moveTo(sx(v.x), sz(v.z));
+  for (const pts of arcs) { const q = pts[pts.length - 1]; ctx.lineTo(sx(q[0]), sz(q[1])); }
+  ctx.closePath(); ctx.fill();
+  for (const pts of arcs) { ctx.beginPath(); ctx.moveTo(sx(pts[0][0]), sz(pts[0][1])); for (const q of pts) ctx.lineTo(sx(q[0]), sz(q[1])); ctx.stroke(); }
+  ctx.restore();
+}
+function drawPlatoon(p, f, fi, u) {
+  const pl = f.platoon, lead = vehAt(0, fi, u);
+  if (!lead || !Array.isArray(pl.slots)) return;
+  ctx.save();
+  pl.slots.forEach((s, k) => {
+    if (!pt(s)) return;
+    const fv = vehAt(k + 1, fi, u);
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(232,168,48,.7)"; ctx.lineWidth = 1.2;
+    if (fv) { ctx.beginPath(); ctx.moveTo(sx(lead.x), sz(lead.z)); ctx.lineTo(sx(fv.x), sz(fv.z)); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "#E8A830"; ctx.beginPath(); ctx.arc(sx(s[0]), sz(s[1]), Math.max(4, 1.5 * S.cam.zoom), 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx(s[0]) - 3, sz(s[1])); ctx.lineTo(sx(s[0]) + 3, sz(s[1])); ctx.moveTo(sx(s[0]), sz(s[1]) - 3); ctx.lineTo(sx(s[0]), sz(s[1]) + 3); ctx.stroke();
+    if (fv) { ctx.strokeStyle = "rgba(232,168,48,.45)"; ctx.beginPath(); ctx.moveTo(sx(fv.x), sz(fv.z)); ctx.lineTo(sx(s[0]), sz(s[1])); ctx.stroke(); }
+  });
+  ctx.restore();
+}
+function drawGoal(x, z, col) {
+  const X = sx(x), Y = sz(z), r = Math.max(6, 2.5 * S.cam.zoom);
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(X - r - 3, Y); ctx.lineTo(X - r + 3, Y); ctx.moveTo(X + r - 3, Y); ctx.lineTo(X + r + 3, Y);
+  ctx.moveTo(X, Y - r - 3); ctx.lineTo(X, Y - r + 3); ctx.moveTo(X, Y + r - 3); ctx.lineTo(X, Y + r + 3); ctx.stroke();
+  ctx.restore();
+}
+function drawEventMarks(p) {
+  const fs = p.frames;
+  ctx.save(); ctx.font = "11px monospace";
+  for (const e of p.events) {
+    if (e.t > S.t || !/stuck|fail|escape|STUCK|ESCAPE/.test(e.what)) continue;
+    const [fi] = frameIndex(e.t), v = fs[fi] && fs[fi].v[e.veh];
+    if (!v) continue;
+    const X = sx(v[0]), Y = sz(v[1]);
+    ctx.strokeStyle = "#FF6040"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X - 5, Y - 5); ctx.lineTo(X + 5, Y + 5); ctx.moveTo(X + 5, Y - 5); ctx.lineTo(X - 5, Y + 5); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawTargets(f) {
+  const tg = f.targets;
+  if (!Array.isArray(tg)) return;
+  ctx.save();
+  for (const t of tg) {
+    const q = pt(t) || pt(t && [t.x, t.z]); if (!q) continue;
+    const X = sx(q[0]), Y = sz(q[1]), r = Math.max(5, 2 * S.cam.zoom);
+    ctx.strokeStyle = "#FF6040"; ctx.fillStyle = "rgba(255,96,64,.25)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X, Y - r); ctx.lineTo(X + r, Y); ctx.lineTo(X, Y + r); ctx.lineTo(X - r, Y); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+function hullCorners(v, L, W, inset) {
+  const fx = Math.sin(v.h), fz = Math.cos(v.h), rx = -fz, rz = fx;   // 右 = 前顺时针 90°（俯视 x 东 z 南）
+  const hl = L / 2 - (inset || 0), hw = W / 2 - (inset || 0);
+  return [[v.x + fx * hl + rx * hw, v.z + fz * hl + rz * hw], [v.x + fx * hl - rx * hw, v.z + fz * hl - rz * hw],
+    [v.x - fx * hl - rx * hw, v.z - fz * hl - rz * hw], [v.x - fx * hl + rx * hw, v.z - fz * hl + rz * hw]];
+}
+function poly(pts) { ctx.beginPath(); ctx.moveTo(sx(pts[0][0]), sz(pts[0][1])); for (let k = 1; k < pts.length; k++) ctx.lineTo(sx(pts[k][0]), sz(pts[k][1])); ctx.closePath(); }
+function drawHull(p, f, i, v) {
+  const L = p.hull.length, W = p.hull.width, col = VCOL[i % VCOL.length], st = statusOf(f, i), bad = BAD_ST.has(st);
+  const fx = Math.sin(v.h), fz = Math.cos(v.h), rx = -fz, rz = fx;
+  ctx.save();
+  // 履带（两侧 1 m 宽深色带）
+  ctx.fillStyle = "rgba(10,14,10,.92)";
+  for (const s of [1, -1]) {
+    const cx = v.x + rx * s * (W / 2 - 0.5), cz = v.z + rz * s * (W / 2 - 0.5);
+    poly(hullCorners({x: cx, z: cz, h: v.h}, L * 0.96, 1.0)); ctx.fill();
+  }
+  // 车体
+  poly(hullCorners(v, L, W));
+  ctx.fillStyle = col + "40"; ctx.fill();
+  ctx.lineWidth = (i === S.sel ? 2.2 : 1.4) + 2; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.stroke();
+  ctx.lineWidth = i === S.sel ? 2.2 : 1.4; ctx.strokeStyle = bad ? "#FF6040" : col; ctx.stroke();
+  // 车头三角
+  const tip = [v.x + fx * L / 2, v.z + fz * L / 2], bl = [v.x + fx * (L / 2 - 2) + rx * 1.6, v.z + fz * (L / 2 - 2) + rz * 1.6], br = [v.x + fx * (L / 2 - 2) - rx * 1.6, v.z + fz * (L / 2 - 2) - rz * 1.6];
+  ctx.fillStyle = col; poly([tip, bl, br]); ctx.fill();
+  // 炮塔（GV-4 "turret" 读到就按它画，航向同 h 约定；否则不画炮管）
+  const tac = tacOf(f, i);
+  const tur = tac ? pick(tac, "turret", "turretH", "turretHeading") : undefined;
+  const tr = Math.max(1.4, W * 0.32);
+  ctx.beginPath(); ctx.arc(sx(v.x - fx * 0.2), sz(v.z - fz * 0.2), tr * S.cam.zoom, 0, 7);
+  ctx.fillStyle = "rgba(201,166,90,.35)"; ctx.fill(); ctx.strokeStyle = "#C9A65A"; ctx.lineWidth = 1; ctx.stroke();
+  if (S.layers.tactic && tac) drawTactic(v, tac, tur, col, i);
+  // 选中光环 / 告警闪烁
+  if (i === S.sel) {
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = "rgba(60,255,106,.8)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(sx(v.x), sz(v.z), Math.max(14, Math.hypot(L, W) / 2 * S.cam.zoom + 6), 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (bad && (Math.floor(performance.now() / 300) & 1)) {
+    ctx.strokeStyle = "#FF6040"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx(v.x), sz(v.z), Math.max(12, Math.hypot(L, W) / 2 * S.cam.zoom + 3), 0, 7); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawTactic(v, tac, tur, col, i) {
+  const tgt = pt(pick(tac, "target", "tgt", "aim"));
+  const los = pick(tac, "los", "sight", "visible");
+  const fire = pick(tac, "fire", "fired", "shot");
+  if (tgt) {
+    ctx.save();
+    ctx.strokeStyle = los === false ? "rgba(160,160,160,.6)" : "#FF6040"; ctx.lineWidth = 1.2;
+    if (los === false) ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(sx(v.x), sz(v.z)); ctx.lineTo(sx(tgt[0]), sz(tgt[1])); ctx.stroke(); ctx.setLineDash([]);
+    const X = sx(tgt[0]), Y = sz(tgt[1]), r = Math.max(5, 1.8 * S.cam.zoom);
+    ctx.strokeStyle = "#FF6040"; ctx.beginPath(); ctx.moveTo(X, Y - r); ctx.lineTo(X + r, Y); ctx.lineTo(X, Y + r); ctx.lineTo(X - r, Y); ctx.closePath(); ctx.stroke();
+    ctx.restore();
+  }
+  if (num(tur)) {
+    const bl = 6.5, bx = v.x + Math.sin(tur) * bl, bz = v.z + Math.cos(tur) * bl;
+    ctx.strokeStyle = "#E8D9A0"; ctx.lineWidth = Math.max(1.5, 0.35 * S.cam.zoom);
+    ctx.beginPath(); ctx.moveTo(sx(v.x), sz(v.z)); ctx.lineTo(sx(bx), sz(bz)); ctx.stroke();
+    if (fire === true || (num(fire) && fire > 0)) {
+      const X = sx(bx), Y = sz(bz), r = Math.max(6, 1.6 * S.cam.zoom);
+      ctx.fillStyle = "#FFE8A0"; ctx.beginPath();
+      for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, rr = k & 1 ? r * 0.4 : r; ctx.lineTo(X + Math.cos(a) * rr, Y + Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fill();
+    }
+  }
+}
+function drawLabel(p, f, i, v) {
+  const st = statusOf(f, i), d = drvOf(f, i), bad = BAD_ST.has(st);
+  const X = sx(v.x) + Math.max(14, Math.hypot(p.hull.length, p.hull.width) / 2 * S.cam.zoom + 6), Y = sz(v.z) - 8;
+  const l1 = `#${i} ${st} ${ST_CN[st] || ""}`, l2 = `${v.v.toFixed(1)} m/s` + (d && num(d.gear) ? ` ${d.gear}挡` : "");
+  ctx.save(); ctx.font = "11px Consolas, Menlo, monospace";
+  const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 8;
+  ctx.fillStyle = "rgba(2,8,5,.82)"; ctx.fillRect(X, Y - 10, w, 28);
+  ctx.strokeStyle = bad ? "#FF6040" : VCOL[i % VCOL.length]; ctx.lineWidth = 1; ctx.strokeRect(X + 0.5, Y - 9.5, w - 1, 27);
+  ctx.fillStyle = bad ? "#FF6040" : VCOL[i % VCOL.length]; ctx.fillText(l1, X + 4, Y + 2);
+  ctx.fillStyle = "#B8E8C0"; ctx.fillText(l2, X + 4, Y + 14);
+  ctx.restore();
+}
+function drawScale() {
+  const z = S.cam.zoom, target = 120 / z;
+  const nice = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000].find(n => n >= target) || 1000;
+  const px = nice * z, X = 12, Y = CH - 16;
+  ctx.save(); ctx.strokeStyle = "#3CFF6A"; ctx.fillStyle = "#3CFF6A"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(X, Y - 5); ctx.lineTo(X, Y); ctx.lineTo(X + px, Y); ctx.lineTo(X + px, Y - 5); ctx.stroke();
+  ctx.font = "11px monospace"; ctx.fillText(nice + " m", X + px + 6, Y + 1);
+  ctx.restore();
+}
+function drawCompass() {
+  const X = CW - 26, Y = 28;
+  ctx.save(); ctx.strokeStyle = "rgba(60,255,106,.6)"; ctx.fillStyle = "#3CFF6A"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(X, Y, 14, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X, Y - 12); ctx.lineTo(X + 4, Y); ctx.lineTo(X - 4, Y); ctx.closePath(); ctx.fill();
+  ctx.font = "10px monospace"; ctx.textAlign = "center"; ctx.fillText("北", X, Y + 26);
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- 面板
+const fmt = (v, d) => num(v) ? v.toFixed(d ?? 1) : "—";
+const compass = h => { const deg = ((Math.PI - h) * 180 / Math.PI + 360) % 360; const dirs = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"]; return `${deg.toFixed(0)}° ${dirs[Math.round(deg / 45) % 8]}`; };
+function kv(rows) {
+  return rows.filter(Boolean).map(([k, v, c]) => `<b>${k}</b><span class="${c || ""}">${v}</span>`).join("");
+}
+function updateHud() {
+  const it = S.cur;
+  if (!it) { $("hud").textContent = ""; return; }
+  const p = it.prep, [fi, u] = frameIndex(S.t), f = p.frames[fi];
+  $("hud").innerHTML = `${it.label} <span class="a">[${it.sourceLabel}]</span><br>T+${S.t.toFixed(2)} s · 帧 ${fi + 1}/${p.frames.length}` +
+    (f && f.platoon ? `<br>编队 λ ${fmt(f.platoon.lambda, 2)} · 限速 ${fmt(f.platoon.cap)} m/s` : "");
+  $("time").textContent = `${S.t.toFixed(2)} / ${p.t1.toFixed(2)} s`;
+  const sl = $("slider");
+  if (document.activeElement !== sl) sl.value = String(Math.round((S.t - p.t0) / Math.max(1e-6, p.t1 - p.t0) * 1000));
+  // 车辆详情
+  if (!f) return;
+  const i = Math.min(S.sel, p.n - 1), v = vehAt(i, fi, u), raw = f.v[i], d = drvOf(f, i), st = statusOf(f, i), tac = tacOf(f, i);
+  if (!v) { $("vinfo").innerHTML = ""; return; }
+  const r = p.routeAt[i][fi], g = p.goals[i];
+  let rlen = 0; if (r) for (let k = 1; k < r.length; k++) rlen += Math.hypot(r[k][0] - r[k - 1][0], r[k][1] - r[k - 1][1]);
+  let capNear = null;
+  if (r) { let best = Infinity; for (const q of r) { const dd = Math.hypot(q[0] - v.x, q[1] - v.z); if (dd < best) { best = dd; capNear = q[2]; } } }
+  const modeName = ["停", "驶", "原地转"][raw[5]] ?? raw[5];
+  const rows = [
+    ["状态", `${st} ${ST_CN[st] || ""}`, BAD_ST.has(st) ? "wa" : "hl"],
+    ["导航意图", `${modeName} · ${raw[6]}${WHY_CN[raw[6]] ? "（" + WHY_CN[raw[6]] + "）" : ""}`],
+    ["位置 x / z", `${fmt(v.x)} / ${fmt(v.z)}`],
+    ["高度 y", fmt(v.y, 2)],
+    ["航向", compass(v.h)],
+    ["速度", `${fmt(v.v, 2)} m/s · ${fmt(v.v * 3.6, 0)} km/h`, "hl"],
+    ["意图速度", `${fmt(raw[7], 2)} m/s`],
+    ["意图曲率", `${fmt(raw[8], 3)} 1/m` + (num(raw[8]) && Math.abs(raw[8]) > 1e-4 ? `（R ${fmt(1 / Math.abs(raw[8]), 0)} m，${raw[8] > 0 ? "左" : "右"}）` : "")],
+    d && ["档位", num(d.gear) ? `${d.gear}` : "—", "am"],
+    d && ["刹车", fmt(d.brake, 2)],
+    d && ["侧倾 / 俯仰", `${fmt(d.roll)}° / ${fmt(d.pitch)}°`, Math.abs(d.roll || 0) > 30 ? "wa" : ""],
+    d && ["脱困次数", `${d.att ?? 0}`, (d.att || 0) > 0 ? "wa" : ""],
+    ["已行驶", `${fmt(p.distAt[i][fi], 0)} m`],
+    ["路线", r ? `${r.length} 点 · ${fmt(rlen, 0)} m` : "无"],
+    capNear !== null && ["附近限速", `${fmt(capNear)} m/s`],
+    g && ["到目标", `${fmt(Math.hypot(g[0] - v.x, g[1] - v.z))} m`],
+    f.cand && f.cand[i] && ["局部轨迹", `${f.cand[i].length} 点`],
+  ];
+  if (tac) {
+    const tg = pt(pick(tac, "target", "tgt", "aim")), tur = pick(tac, "turret", "turretH", "turretHeading");
+    rows.push(["—— GV-4", ""]);
+    if (tg) rows.push(["目标", `${fmt(tg[0])} / ${fmt(tg[1])} · ${fmt(Math.hypot(tg[0] - v.x, tg[1] - v.z), 0)} m`, "wa"]);
+    const los = pick(tac, "los", "sight", "visible"); if (los !== undefined) rows.push(["视线", los ? "通" : "遮挡", los ? "hl" : "wa"]);
+    if (num(tur)) rows.push(["炮塔", compass(tur)]);
+    const fire = pick(tac, "fire", "fired", "shot"); if (fire !== undefined) rows.push(["开火", String(fire), fire ? "wa" : ""]);
+    for (const k of Object.keys(tac)) if (!["target", "tgt", "aim", "los", "sight", "visible", "turret", "turretH", "turretHeading", "fire", "fired", "shot"].includes(k)) {
+      const val = tac[k]; rows.push([k, typeof val === "number" ? fmt(val, 2) : String(JSON.stringify(val)).slice(0, 40)]);
+    }
+  }
+  $("vinfo").innerHTML = kv(rows);
+  // 事件列表的过去 / 将来
+  for (const el of $("events").children) el.classList.toggle("past", +el.dataset.t <= S.t);
+}
+
+function buildVehicleButtons() {
+  const p = S.cur.prep, box = $("vlist");
+  box.innerHTML = "";
+  for (let i = 0; i < p.n; i++) {
+    const b = document.createElement("button");
+    b.textContent = `#${i}` + (S.cur.data.frames[0] && S.cur.data.frames[0].platoon ? (i === 0 ? " 领" : " 随") : "");
+    b.style.color = VCOL[i % VCOL.length];
+    b.className = i === S.sel ? "on" : "";
+    b.onclick = () => { selectVeh(i); };
+    box.appendChild(b);
+  }
+}
+function selectVeh(i) {
+  S.sel = i;
+  [...$("vlist").children].forEach((b, k) => b.className = k === i ? "on" : "");
+  draw();
+}
+function buildScenarioInfo() {
+  const it = S.cur, p = it.prep, d = it.data;
+  const last = p.frames[p.frames.length - 1];
+  let arrived = 0;
+  if (last) for (let i = 0; i < p.n; i++) if (statusOf(last, i) === "ARRIVED") arrived++;
+  $("sinfo").innerHTML = kv([
+    ["场景", `${it.name}`],
+    ["来源", it.sourceLabel + (it.source === "chain" ? "（GV-3 T-72 + GV-1 + 履带物理）" : it.source === "nav" ? "（运动学替身车）" : ""), "am"],
+    ["地图", `${p.w}×${p.h} 格 · 原点 (${p.x0}, ${p.z0})`],
+    ["高差", `${fmt(p.hmin, 1)} – ${fmt(p.hmax, 1)}`],
+    ["车体", `${fmt(p.hull.length, 1)} × ${fmt(p.hull.width, 1)} m`],
+    ["车数", `${p.n}`],
+    ["时长", `${fmt(p.t1 - p.t0, 1)} s · ${p.frames.length} 帧（${fmt(p.dt, 2)} s/帧）`],
+    ["路程", p.dist.map((x, i) => `#${i} ${x.toFixed(0)} m`).join(" ")],
+    ["最大车速", p.vmax.map((x, i) => `#${i} ${x.toFixed(1)}`).join(" ")],
+    ["重规划", `${p.routeChanges} 次路线更新`],
+    ["结束", last ? `${arrived}/${p.n} 车到达` : "—", arrived ? "hl" : "wa"],
+  ]);
+  const ev = $("events"), tk = $("ticks");
+  ev.innerHTML = ""; tk.innerHTML = "";
+  if (!p.events.length) ev.innerHTML = '<span class="hint">无事件</span>';
+  for (const e of p.events) {
+    const el = document.createElement("div");
+    el.dataset.t = e.t;
+    el.innerHTML = `<em>${(+e.t).toFixed(2)}</em><span style="color:${VCOL[e.veh % VCOL.length]}">#${e.veh}</span><span>${escapeHtml(e.what)}</span>`;
+    el.onclick = () => { seek(e.t); selectVeh(e.veh); };
+    ev.appendChild(el);
+    const m = document.createElement("i");
+    m.style.left = ((e.t - p.t0) / Math.max(1e-6, p.t1 - p.t0) * 100) + "%";
+    if (/stuck|fail|escape|STUCK|ESCAPE|blocked/.test(e.what)) m.className = "bad"; else if (/arrived|ARRIVED/.test(e.what)) m.className = "good";
+    m.title = `${e.t}s #${e.veh} ${e.what}`;
+    tk.appendChild(m);
+  }
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+
+function buildLayers() {
+  const box = $("layers");
+  box.innerHTML = "";
+  for (const [k, name] of LAYERS) {
+    const l = document.createElement("label"), c = document.createElement("input");
+    c.type = "checkbox"; c.checked = S.layers[k];
+    c.onchange = () => {
+      S.layers[k] = c.checked;
+      try { localStorage.setItem("gv6.layers", JSON.stringify(S.layers)); } catch (e) { /* 无存储 */ }
+      if (k === "contour" || k === "shade") S.base = null;
+      draw();
+    };
+    l.appendChild(c); l.appendChild(document.createTextNode(name));
+    box.appendChild(l);
+  }
+}
+function buildLegend() {
+  const items = [["#E8A830", "道路（RD-1）"], ["#FFF06A", "桥面"], ["#FFB347", "桥护栏"], ["#12386A", "水"], ["#1C5A26", "树"], ["#7A6A48", "硬障碍"],
+    ["#5A4630", "软地"], ["#FF4D1A", "岩浆"], ["#0A0E12", "未知区域"], ["linear-gradient(90deg,#0e1e16,#3c4626,#82765a)", "高度 低→高"],
+    ["#AAFFEE", "选中局部轨迹"], ["rgba(60,255,106,.3)", "DWA 扇面"], ["linear-gradient(90deg,#ff4030,#e8a830,#3cff6a)", "路径限速 慢→快"], ["#FF6040", "目标/卡住"]];
+  $("legend").innerHTML = items.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("");
+}
+
+// ---------------------------------------------------------------- 场景
+function load(id) {
+  const it = S.list.find(x => x.id === id) || S.list[0];
+  if (!it) { $("empty").style.display = "flex"; S.cur = null; draw(); return; }
+  $("empty").style.display = "none";
+  S.cur = it; prepare(it); S.base = null;
+  S.t = it.prep.t0; S.sel = 0; S.playing = false; setPlayBtn();
+  $("scen").value = it.id;
+  buildVehicleButtons(); buildScenarioInfo(); fitAll(); draw();
+  try { localStorage.setItem("gv6.scen", it.id); } catch (e) { /* 无存储 */ }
+}
+function fillScenarioSelect() {
+  const sel = $("scen"); sel.innerHTML = "";
+  const groups = {};
+  for (const it of S.list) (groups[it.sourceLabel] = groups[it.sourceLabel] || []).push(it);
+  for (const g in groups) {
+    const og = document.createElement("optgroup"); og.label = g;
+    for (const it of groups[g]) { const o = document.createElement("option"); o.value = it.id; o.textContent = `${it.label} · ${it.name}${it.data.vehicles > 1 ? " · " + it.data.vehicles + " 车" : ""}`; og.appendChild(o); }
+    sel.appendChild(og);
+  }
+}
+function addReplays(items, select) {
+  for (const it of items) { const k = S.list.findIndex(x => x.id === it.id); if (k >= 0) S.list[k] = it; else S.list.push(it); }
+  fillScenarioSelect();
+  if (select) load(select);
+}
+function fromJson(d, fname) {
+  if (!d || !d.map || !Array.isArray(d.frames)) throw new Error("不是回放格式（缺 map / frames）");
+  const name = d.scenario || fname.replace(/\.json$/i, "");
+  return {id: "file:" + name, name, label: name, source: "file", sourceLabel: "本地文件", data: d};
+}
+async function openFiles(files) {
+  let lastId = null;
+  for (const f of files) {
+    try { const it = fromJson(JSON.parse(await f.text()), f.name); addReplays([it]); lastId = it.id; }
+    catch (e) { alert(`${f.name}: ${e.message}`); }
+  }
+  if (lastId) load(lastId);
+}
+
+// ---------------------------------------------------------------- 播放
+let lastNow = 0;
+function loop(now) {
+  if (S.playing && S.cur) {
+    const dt = Math.min(0.1, (now - lastNow) / 1000);
+    S.t += dt * S.speed;
+    if (S.t >= S.cur.prep.t1) { S.t = S.cur.prep.t1; S.playing = false; setPlayBtn(); }
+    draw();
+  } else if (S.cur && S.cur.prep.frames.length) {
+    // 告警闪烁需要重绘
+    const [fi] = frameIndex(S.t), f = S.cur.prep.frames[fi];
+    if (f && f.v.some((_, i) => BAD_ST.has(statusOf(f, i)))) draw();
+  }
+  lastNow = now;
+  requestAnimationFrame(loop);
+}
+function setPlayBtn() { $("playBtn").textContent = S.playing ? "❚❚ 暂停" : "▶ 播放"; $("playBtn").classList.toggle("on", S.playing); }
+function seek(t) { if (!S.cur) return; S.t = Math.max(S.cur.prep.t0, Math.min(S.cur.prep.t1, t)); draw(); }
+function stepFrame(dir) {
+  if (!S.cur) return;
+  S.playing = false; setPlayBtn();
+  const fs = S.cur.prep.frames, [fi, u] = frameIndex(S.t);
+  const target = dir > 0 ? Math.min(fs.length - 1, fi + 1) : (u > 1e-3 ? fi : Math.max(0, fi - 1));
+  seek(fs[target].t);
+}
+
+// ---------------------------------------------------------------- 交互
+const pointers = new Map();
+let dragStart = null, pinch = null, moved = false;
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, {x: e.offsetX, y: e.offsetY});
+  moved = false;
+  if (pointers.size === 1) dragStart = {x: e.offsetX, y: e.offsetY, cx: S.cam.x, cz: S.cam.z};
+  else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), zoom: S.cam.zoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, wx: wx((a.x + b.x) / 2), wz: wz((a.y + b.y) / 2)};
+  }
+  cv.classList.add("drag");
+});
+cv.addEventListener("pointermove", e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, {x: e.offsetX, y: e.offsetY});
+  if (pointers.size === 2 && pinch) {
+    const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    S.cam.zoom = Math.max(0.2, Math.min(40, pinch.zoom * d / Math.max(1, pinch.d)));
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    S.cam.x = pinch.wx - (mx - CW / 2) / S.cam.zoom; S.cam.z = pinch.wz - (my - CH / 2) / S.cam.zoom;
+    moved = true; S.follow = false; $("followBtn").classList.remove("on"); draw();
+  } else if (dragStart) {
+    const dx = e.offsetX - dragStart.x, dy = e.offsetY - dragStart.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+    if (moved) {
+      S.cam.x = dragStart.cx - dx / S.cam.zoom; S.cam.z = dragStart.cz - dy / S.cam.zoom;
+      if (S.follow) { S.follow = false; $("followBtn").classList.remove("on"); }
+      draw();
+    }
+  }
+});
+function endPointer(e) {
+  const wasClick = pointers.size === 1 && !moved;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size === 0) { dragStart = null; cv.classList.remove("drag"); }
+  if (wasClick) clickAt(e.offsetX, e.offsetY);
+}
+cv.addEventListener("pointerup", endPointer);
+cv.addEventListener("pointercancel", e => { pointers.delete(e.pointerId); pinch = null; dragStart = null; cv.classList.remove("drag"); });
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * 0.0015), X = e.offsetX, Y = e.offsetY, ax = wx(X), az = wz(Y);
+  S.cam.zoom = Math.max(0.2, Math.min(40, S.cam.zoom * f));
+  if (!S.follow) { S.cam.x = ax - (X - CW / 2) / S.cam.zoom; S.cam.z = az - (Y - CH / 2) / S.cam.zoom; }
+  draw();
+}, {passive: false});
+cv.addEventListener("dblclick", e => {
+  const ax = wx(e.offsetX), az = wz(e.offsetY);
+  S.cam.zoom = Math.min(40, S.cam.zoom * 2); S.cam.x = ax; S.cam.z = az; draw();
+});
+function clickAt(X, Y) {
+  if (!S.cur) return;
+  const p = S.cur.prep, [fi, u] = frameIndex(S.t), x = wx(X), z = wz(Y);
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < p.n; i++) {
+    const v = vehAt(i, fi, u); if (!v) continue;
+    const d = Math.hypot(v.x - x, v.z - z);
+    const tol = Math.max(Math.hypot(p.hull.length, p.hull.width) / 2 + 1, 14 / S.cam.zoom);
+    if (d < tol && d < bd) { bd = d; best = i; }
+  }
+  if (best >= 0) selectVeh(best);
+}
+
+$("scen").onchange = e => load(e.target.value);
+$("openBtn").onclick = () => $("file").click();
+$("file").onchange = e => openFiles([...e.target.files]);
+$("fitBtn").onclick = () => { S.follow = false; $("followBtn").classList.remove("on"); fitAll(); draw(); };
+$("followBtn").onclick = () => { S.follow = !S.follow; $("followBtn").classList.toggle("on", S.follow); if (S.follow && S.cam.zoom < 3) S.cam.zoom = 4; draw(); };
+$("playBtn").onclick = () => { if (!S.cur) return; if (!S.playing && S.t >= S.cur.prep.t1 - 1e-6) S.t = S.cur.prep.t0; S.playing = !S.playing; setPlayBtn(); };
+$("prevBtn").onclick = () => stepFrame(-1);
+$("nextBtn").onclick = () => stepFrame(1);
+$("speed").onchange = e => { S.speed = parseFloat(e.target.value); };
+$("slider").oninput = e => { if (!S.cur) return; const p = S.cur.prep; seek(p.t0 + (p.t1 - p.t0) * e.target.value / 1000); };
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" && e.target.type !== "range") return;
+  if (e.key === " ") { e.preventDefault(); $("playBtn").click(); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); stepFrame(1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); stepFrame(-1); }
+  else if (e.key === "f" || e.key === "F") $("fitBtn").click();
+  else if (e.key === "c" || e.key === "C") $("followBtn").click();
+  else if (e.key === "+" || e.key === "=") { S.cam.zoom = Math.min(40, S.cam.zoom * 1.25); draw(); }
+  else if (e.key === "-") { S.cam.zoom = Math.max(0.2, S.cam.zoom / 1.25); draw(); }
+  else if (/^[0-9]$/.test(e.key) && S.cur && +e.key < S.cur.prep.n) selectVeh(+e.key);
+});
+const stage = $("stage");
+stage.addEventListener("dragover", e => { e.preventDefault(); $("drop").style.display = "flex"; });
+stage.addEventListener("dragleave", e => { if (e.target === $("drop")) $("drop").style.display = "none"; });
+stage.addEventListener("drop", e => { e.preventDefault(); $("drop").style.display = "none"; openFiles([...e.dataTransfer.files]); });
+window.addEventListener("resize", resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+
+// 截图 / 调试用：window.gv.load("chain:flat")、gv.seek(20)、gv.select(1)、gv.view(x, z, zoom)、gv.layer("fan", true)
+window.gv = {
+  load, seek, select: selectVeh, add: (d, name) => { const it = fromJson(d, name || "replay"); addReplays([it]); return it.id; }, fit: () => { fitAll(); draw(); }, list: () => S.list.map(x => x.id),
+  view: (x, z, zoom) => { S.cam.x = x; S.cam.z = z; if (zoom) S.cam.zoom = zoom; draw(); },
+  layer: (k, on) => { S.layers[k] = on; if (k === "contour" || k === "shade") S.base = null; buildLayers(); draw(); },
+  follow: on => { S.follow = on; $("followBtn").classList.toggle("on", on); draw(); },
+  state: () => ({id: S.cur && S.cur.id, t: S.t, sel: S.sel, cam: {...S.cam}}),
+};
+
+// ---------------------------------------------------------------- 启动
+buildLayers(); buildLegend();
+S.list = Array.isArray(window.GV_REPLAYS) ? window.GV_REPLAYS.slice() : [];
+fillScenarioSelect();
+resize();
+{
+  const q = new URLSearchParams(location.hash.slice(1));
+  let start = q.get("s");
+  if (!start) try { start = localStorage.getItem("gv6.scen"); } catch (e) { /* 无存储 */ }
+  load(start && S.list.some(x => x.id === start) ? start : (S.list[0] && S.list[0].id));
+  if (q.get("t")) seek(parseFloat(q.get("t")));
+  if (q.get("v")) selectVeh(parseInt(q.get("v"), 10));
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

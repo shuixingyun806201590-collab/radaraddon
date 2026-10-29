@@ -285,6 +285,11 @@ public class GroundBench {
 			return GroundState.of(state(), fwdShip);
 		}
 
+		/** 当前档位（变速箱；GV-6 回放用）。 */
+		public int gear() {
+			return solver.gearbox().gear();
+		}
+
 		/** 车轮方块实体那一拍：采地形条带，用覆盖构造 WheelCommand（与 WheelBlockEntityBase 同一函数；没有 Create 转速、没有红石）。 */
 		void refresh() {
 			WheelBodyState b = state();

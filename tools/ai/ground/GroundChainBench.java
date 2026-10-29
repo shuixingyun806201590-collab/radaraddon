@@ -29,7 +29,7 @@ import java.util.concurrent.Future;
  * GV-INT 闭环台：GV-2 导航（真实 GroundNavPilot / GroundPlatoon，合成地形 SynthTerrain）→ {@link GroundNavBridge} 换算 → GV-1 驾驶员 → 真实
  * WheelVehicleSolver 履带车（{@link GroundBench.Tank}，GV-3 真蓝图质量表，物理 60 Hz / AI 20 Hz）。替身 SimTank 换成真车后跑 GV-2 的场景；
  * 输出 "M 场景 指标 值" 行给 {@code tools/ai/test_ground_chain.py} 判门，"C 名 值" 行是换算单元检查。
- * 用法：java GroundChainBench [all|convert|scenarios] [只跑的场景,逗号分隔]
+ * 用法：java [-Dchain.replay=DIR [-Dchain.frame=5]] GroundChainBench [all|convert|scenarios] [只跑的场景,逗号分隔]（回放给 GV-6 查看器，{@link ChainReplay}）
  */
 public final class GroundChainBench {
 	/** 真车 + 真地形上多给的时限倍数（真车起步 / 坡上 / 窄处比运动学替身慢）。 */
@@ -131,6 +131,7 @@ public final class GroundChainBench {
 		}
 		GroundContact[][] contacts = new GroundContact[n][Math.max(1, n)];
 		for (int i = 0; i < n; i++) for (int j = 0; j < Math.max(1, n); j++) contacts[i][j] = new GroundContact();
+		ChainReplay replay = ChainReplay.open(sc, t, n);
 		double[] followerX = new double[Math.max(1, sc.platoon)], followerZ = new double[Math.max(1, sc.platoon)];
 		int maxTicks = (int) (sc.timeLimit * TIME_FACTOR * 20);
 		double[] tickNanos = new double[maxTicks];
@@ -213,6 +214,7 @@ public final class GroundChainBench {
 					maxAttempts = Math.max(maxAttempts, o.attempts());
 				}
 			}
+			if (replay != null) replay.tick(budget.tick, tick * 0.05, tanks, pilots, platoon);
 			for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) {
 				GroundState a = tanks[i].gs(), b = tanks[j].gs();
 				double d = Math.hypot(a.x() - b.x(), a.z() - b.z());
@@ -236,6 +238,7 @@ public final class GroundChainBench {
 				else if (pilots[0].failed()) done = true;
 			}
 		}
+		if (replay != null) replay.close();
 		double[] g0 = sc.vehicles.get(0);
 		GroundState s0 = tanks[0].gs();
 		double goalDist = Math.hypot(s0.x() - g0[3], s0.z() - g0[4]);

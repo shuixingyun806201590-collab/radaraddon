@@ -6,7 +6,8 @@
   2. scenarios：GV-2 场景库里的平地远距、缓坡、山脊（上坡）、过桥、窄门、弹坑、树林、村庄、交叉会车 + 掉头 + 2 车编队，用真车跑：到达、
      不碰硬格、不翻、不下深水、时限内、驾驶员 ARRIVED 且停在 0.5 m 内（领车）；
   3. mutants：换算层改坏一处（曲率反号 / 航向少转 π / 回喂航向错），对应场景必须失败。
-Run: python tools/ai/test_ground_chain.py [--verbose] [--no-mutants] [--only=a,b]
+Run: python tools/ai/test_ground_chain.py [--verbose] [--no-mutants] [--only=a,b] [--replay=DIR]
+（--replay：每个场景写一份回放 JSON 到 DIR，给 GV-6 查看器 tools/ai/ground_viewer/；不改门）
 """
 import argparse
 import os
@@ -25,6 +26,7 @@ NAV = SRC / "ai/ground/nav"
 BRIDGE = SRC / "ai/ground/GroundNavBridge.java"
 HARNESS = REPO / "tools/ai/ground_nav"
 CHAIN = REPO / "tools/ai/ground/GroundChainBench.java"
+CHAIN_REPLAY = REPO / "tools/ai/ground/ChainReplay.java"
 
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
 SCEN = ["flat", "hills_gentle", "ridge_climb", "river_bridge", "narrow_gate", "craters", "forest", "village", "crossing", "chain_uturn", "chain_platoon2"]
@@ -61,14 +63,15 @@ MUTANTS = [
 ]
 
 
-def compile_and_run(javac, java, folder, mode, only=None, bridge_src=None):
+def compile_and_run(javac, java, folder, mode, only=None, bridge_src=None, replay=None):
     files = [gv1.WHEEL / f"{n}.java" for n in gv1.PURE_WHEEL] + [gv1.GROUND / f"{n}.java" for n in gv1.PURE_GROUND]
-    files += sorted(NAV.glob("*.java")) + [bridge_src or BRIDGE, gv1.HULL, gv1.BENCH] + sorted(HARNESS.glob("*.java")) + [CHAIN]
+    files += sorted(NAV.glob("*.java")) + [bridge_src or BRIDGE, gv1.HULL, gv1.BENCH] + sorted(HARNESS.glob("*.java")) + [CHAIN, CHAIN_REPLAY]
     out_dir = Path(folder) / "classes"
     out_dir.mkdir(parents=True, exist_ok=True)
     subprocess.run([javac, "--release", "17", "-encoding", "UTF-8", "-nowarn", "-proc:none", "-d", str(out_dir), *map(str, files)], check=True,
                    capture_output=True, text=True)
-    cmd = [java, "-cp", str(out_dir), "GroundChainBench", mode] + ([only] if only else [])
+    props = [f"-Dchain.replay={replay}"] if replay else []
+    cmd = [java, *props, "-cp", str(out_dir), "GroundChainBench", mode] + ([only] if only else [])
     r = subprocess.run(cmd, check=True, capture_output=True, text=True)
     return r.stdout
 
@@ -132,6 +135,7 @@ def main():
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--no-mutants", action="store_true")
     ap.add_argument("--only")
+    ap.add_argument("--replay", help="write one replay JSON per scenario into this directory (GV-6 viewer)")
     args = ap.parse_args()
     jdk = args.jdk or os.environ.get("JAVA_HOME")
     suffix = ".exe" if os.name == "nt" else ""
@@ -142,7 +146,11 @@ def main():
         ap.error("No javac found; supply --jdk pointing to JDK 17 or newer")
     java = str(Path(javac).with_name("java" + suffix))
     with tempfile.TemporaryDirectory(prefix="radar-chain-") as folder:
-        out = compile_and_run(javac, java, folder, "all", args.only)
+        replay = None
+        if args.replay:
+            Path(args.replay).mkdir(parents=True, exist_ok=True)
+            replay = str(Path(args.replay).resolve())
+        out = compile_and_run(javac, java, folder, "all", args.only, replay=replay)
     if "DONE" not in out:
         print(out)
         print("FAILED: bench did not finish")

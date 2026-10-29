@@ -30,3 +30,11 @@
 - `why` 取值：`idle`、`planning`、`route`、`seek`、`pivot`、`pivot-escape`、`escape`（卡住后倒车）、`reverse`、`yield`（给优先车让路）、`wait`、`blocked`（无可行轨迹）、`hold`、`arrived`、`failed`。
 - 画法建议：先按 `classRows`/`heightRows` 画底图（高度做灰度，类别上色），再逐帧画车体矩形（长 7 宽 3.5，按 `h` 旋转）、路线折线、`cand` 点列、编队站位小圆。
 - 文件体积：320×320 地图约 60 KB 底图 + 每车每帧约 60 B；`--frame=5` 时 60 s 场景约 150 KB。
+
+## GV-6 查看器与扩展字段（可选；格式名不变，旧文件照读）
+- 查看器 `tools/ai/ground_viewer/index.html`（双击离线开）；数据 `python tools/ai/ground_viewer/build.py` 打包成旁边的 `data.js`（真车闭环台 11 场景 + 本目录样例；`--nav-all` 加 GV-2 全部场景，`--from DIR` 加任意目录的 *.json）；也可在页面里「打开…」/ 拖入单个 JSON。
+- 真车回放：`python tools/ai/test_ground_chain.py --replay=DIR`（`ChainReplay`，GV-3 T-72 + GV-1 + 履带物理；顶层多 `"source":"chain"`；`v` 的位姿已换回 GV-2 航向约定）。不加参数时闭环台行为与门不变。
+- 帧级扩展，缺了不报错（查看器读到就画）：
+  - `"drv"`：每车 `{"st": "IDLE|DRIVE|PIVOT|ARRIVED|ESCAPE|STUCK|NO_HEARTBEAT", "gear": 档, "att": 脱困次数, "roll"/"pitch": 度, "brake": 0..1}`（GV-1 驾驶员）。没有时状态由 `mode`/`why` 推。
+  - **GV-4 预留** `"tac"`（别名 `gv4`/`combat`）：每车一个对象或 null：`target:[x,z]`（别名 `tgt`/`aim`）、`los: bool`（`sight`/`visible`）、`turret: 弧度`（与 `h` 同约定 atan2(dx,dz)；`turretH`/`turretHeading`）、`fire: bool|次数`（`fired`/`shot`）；其余键原样列在车辆详情。帧级 `"targets": [[x,z] | {x,z}, ...]` 画敌方目标。
+  - `"fan"`：每车若干候选轨迹 `[[x,z],...]` 或 `{"pts":[[x,z],...], "ok":false}`（不可行画红）。没有时查看器按 GV-1 偏航极限推算示意扇面（标"DWA 扇面"，只画选中车）。
