@@ -16,12 +16,13 @@ import java.util.Optional;
 /**
  * 独立通道 {@code radaraddon:console}（TK-007 3.8），照 {@code ArrayNetwork} 写法，不占主通道编号。
  * 编号按 TK-007 表<b>写死</b>，不靠注册顺序：0 Act(C2S, D2a) 1 Template(C2S, D6) 2 PanelSync(S2C, D1+D2a)
- * 3 CoreSync(S2C, D1) 4 Value(S2C, D2a) 5 Feedback(S2C, D2b) 6 Seat(S2C, D5)。PL-008 整合线注册 0/2/3/4。
+ * 3 CoreSync(S2C, D1+D2b) 4 Value(S2C, D2a) 5 Feedback(S2C, D2b) 6 Seat(S2C, D5)。D2b 后注册 0/2/3/4/5。
  * 改任何包字段或注册集合 → 升 {@link #PROTOCOL}；编号只追加不复用。
+ * 协议 "2"（D2b）：包 3 加 Cables、包 5 新增、CRT 状态加 Video 字段（包 2/4 编码变）。
  */
 public final class ConsoleNetwork {
 
-    public static final String PROTOCOL = "1";
+    public static final String PROTOCOL = "2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ConsoleContent.id("console"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -46,6 +47,14 @@ public final class ConsoleNetwork {
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(ID_VALUE, ConsoleValuePacket.class, ConsoleValuePacket::encode, ConsoleValuePacket::decode,
                 ConsoleValuePacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(ID_FEEDBACK, ConsoleFeedbackPacket.class, ConsoleFeedbackPacket::encode,
+                ConsoleFeedbackPacket::decode, ConsoleFeedbackPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+
+    /** 接线 / 操作反馈（包 5）：action bar + 短音，只发给当事人。 */
+    public static void feedback(ServerPlayer player, int code, String arg) {
+        sendTo(player, new ConsoleFeedbackPacket(code, arg));
     }
 
     /** 面板部件增删 / 所属核心变化：发给追踪该区块的玩家（船坞块同样被追踪）。 */

@@ -14,7 +14,10 @@ public final class ConsoleClientHooks {
     public static void coreSync(ConsoleCoreSyncPacket p) {
         if (Minecraft.getInstance().level == null) return;
         BlockEntity be = Minecraft.getInstance().level.getChunkAt(p.pos).getBlockEntity(p.pos);
-        if (be instanceof ConsoleCoreBlockEntity core) core.applySync(p.members);
+        if (be instanceof ConsoleCoreBlockEntity core) {
+            core.applySync(p.members, p.cables);
+            ConsoleClientCable.noteCore(p.pos);
+        }
     }
 
     /** 主通道天线名录包落到核心面板（ClientPacketHooks.antennaDirectory 转来）。 */

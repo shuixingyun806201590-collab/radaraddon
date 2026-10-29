@@ -62,13 +62,15 @@ public final class ConsolePartTypes {
     private static final List<ConsolePartPortSpec> CRT_PORTS = List.of(
             in("video", SIG_V), in("az_mark", SIG_N), in("rng_mark", SIG_N), in("bright", SIG_N), in("mti", SIG_B), in("iff", SIG_B));
     private static final int CRT_ACTIONS = mask(ConsoleAct.CRT_CLICK, ConsoleAct.CRT_SCROLL, ConsoleAct.CONFIG_TO);
+    /** 同步字段：{@code Video} = 接到的视频 kind（0 无 / 1 PPI / 2 A / 3 B，D2b 图写入；D4 据此 + 面板核心坐标取画面） */
+    private static final List<ConsolePartField> CRT_FIELDS = List.of(unit("Bright"), b("Zoom"), b("Video"));
     /** 2×2 或 3×3（放置时按手持物品变体） */
     public static final ConsolePartType CRT_PPI = reg(new ConsolePartType("crt_ppi", 2, 2, new int[][]{{2, 2}, {3, 3}},
-            List.of(unit("Bright"), b("Zoom")), CRT_PORTS, true, CRT_ACTIONS, 3));
+            CRT_FIELDS, CRT_PORTS, true, CRT_ACTIONS, 3));
     public static final ConsolePartType CRT_A = reg(new ConsolePartType("crt_a", 2, 1, sz(2, 1),
-            List.of(unit("Bright"), b("Zoom")), CRT_PORTS, true, CRT_ACTIONS, 3));
+            CRT_FIELDS, CRT_PORTS, true, CRT_ACTIONS, 3));
     public static final ConsolePartType CRT_B = reg(new ConsolePartType("crt_b", 2, 2, sz(2, 2),
-            List.of(unit("Bright"), b("Zoom")), CRT_PORTS, true, CRT_ACTIONS, 3));
+            CRT_FIELDS, CRT_PORTS, true, CRT_ACTIONS, 3));
     /** 文字来自放置物品的自定义名称（创造铁砧改名），≤ 12 字符 */
     public static final ConsolePartType LABEL = reg(new ConsolePartType("label", 1, 1, sz(1, 1),
             List.of(text("Text")), Collections.emptyList(),

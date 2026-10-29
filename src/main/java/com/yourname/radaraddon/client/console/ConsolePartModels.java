@@ -33,7 +33,12 @@ public final class ConsolePartModels {
     private static final int C_LABEL = 0xFF1B1E1B;
     private static final int C_LABEL_TXT = 0xFFA9B0A3;
     private static final int C_TERMINAL = 0xFF0A0A0A;
-    private static final int[] C_SIGNAL = {0xFFC4392C, 0xFF2F6FA8, 0xFFC9A227, 0xFF3FCF5A, 0xFFE0902A, 0xFF8888AA, 0xFFAA4488};
+    /** 端子座圈 = 信号色（{@link com.yourname.radaraddon.console.ConsoleSignal}，A1 方案 A+；V 用琥珀环色） */
+    private static int signalColour(int code) {
+        com.yourname.radaraddon.console.ConsoleSignal s = com.yourname.radaraddon.console.ConsoleSignal.byCode(code);
+        if (s == null) return C_CHROME;
+        return s.ring != 0 ? s.ring : s.body;
+    }
 
     private ConsolePartModels() {}
 
@@ -147,7 +152,7 @@ public final class ConsolePartModels {
             }
             case "terminal": {
                 int sig = s.getByte("Type");
-                int ring = C_SIGNAL[Math.max(0, Math.min(C_SIGNAL.length - 1, sig))];
+                int ring = signalColour(sig);
                 box(pose, vc, u, v, light, overlay, 0.2f, 0.2f, 0, 0.6f, 0.6f, 0.12f, ring, dim);
                 box(pose, vc, u, v, light, overlay, 0.35f, 0.35f, 0.12f, 0.3f, 0.3f, 0.1f, C_TERMINAL, dim);
                 break;

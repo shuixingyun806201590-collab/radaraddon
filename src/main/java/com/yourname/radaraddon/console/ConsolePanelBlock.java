@@ -145,6 +145,7 @@ public class ConsolePanelBlock extends BaseEntityBlock {
         ConsolePart removed = panel.parts().remove(h.cx, h.cy);
         if (removed == null) return InteractionResult.PASS;
         panel.lease().releaseCell(removed.cell);
+        ConsoleCables.onPartRemoved(sl, panel, removed);
         panel.partsChanged();
         ConsolePartItem.drop(sl, pos, panel.frame(), removed);
         return InteractionResult.CONSUME;
