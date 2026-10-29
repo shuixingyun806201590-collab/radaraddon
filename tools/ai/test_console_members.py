@@ -1,5 +1,5 @@
 """PL-008 D1 (TK-007 1.2/1.4/1.5/3.7/3.8): console membership BFS, placement verdicts, core recompute,
-NBT round trip, layout snapshot, carried drop data, panel load audit, channel (0/2/3/4 after the D1+D2a merge).
+NBT round trip, layout snapshot, carried drop data, panel load audit, channel (0/2/3/4 after the D1+D2a merge, +6 seat with D5, protocol 2).
 Integration section (feat/pl008-int): the merged panel BE keeps BOTH sides -- D1 CorePos/audit/layout and D2a
 typed Parts/lease/dirty cells/value flush; PanelSync carries typed parts + CorePos; part census follows core members.
 Compiles the REAL production classes in console/ (D1 + D2a part layer) against minimal stubs and runs them;
@@ -21,7 +21,9 @@ PROD = ['ConsoleNodeKind', 'ConsoleScan', 'ConsoleMeasure', 'ConsolePlaceVerdict
         # D2a part layer, needed by the merged panel BE / channel (feat/pl008-int)
         'ConsolePanelKind', 'ConsoleFaceFrame', 'ConsoleHit', 'ConsolePartPortSpec', 'ConsolePartField', 'ConsoleAct',
         'ConsolePartType', 'ConsolePartTypes', 'ConsolePart', 'ConsolePanelParts', 'ConsolePartLease',
-        'ConsoleActPacket', 'ConsoleValueEntry', 'ConsoleValuePacket', 'ConsoleValueFlush', 'ConsolePartCensus']
+        'ConsoleActPacket', 'ConsoleValueEntry', 'ConsoleValuePacket', 'ConsoleValueFlush', 'ConsolePartCensus',
+        # D5: packet 6 is registered by ConsoleNetwork
+        'ConsoleSeatRules', 'ConsoleSeatPacket']
 
 STUBS = {
 'org/jetbrains/annotations/Nullable.java': 'package org.jetbrains.annotations;public @interface Nullable{}',
@@ -134,6 +136,9 @@ STUBS.update({
     'com/yourname/radaraddon/client/console/ConsoleClientHooks.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientHooks{public static Object last;public static void coreSync(Object p){last=p;}}',
     'com/yourname/radaraddon/client/console/ConsoleClientSync.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientSync{public static Object last;public static void applyPanel(Object p){last=p;}public static void applyValues(Object p){last=p;}}',
     'com/yourname/radaraddon/console/ConsoleActServer.java': 'package com.yourname.radaraddon.console;public class ConsoleActServer{public static void handle(ConsoleActPacket p,net.minecraft.server.level.ServerPlayer s){}}',
+    # D5 seat glue (entities / riding) is covered by test_console_seat; here only the core's calls into it
+    'com/yourname/radaraddon/console/ConsoleSeats.java': 'package com.yourname.radaraddon.console;public class ConsoleSeats{public static boolean isSeatedAt(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos c){return false;} static void validate(net.minecraft.server.level.ServerLevel sl,ConsoleCoreBlockEntity c){}}',
+    'com/yourname/radaraddon/client/console/ConsoleSeatView.java': 'package com.yourname.radaraddon.client.console;public class ConsoleSeatView{public static void apply(Object p){}}',
     # block -> face frame: the fake BlockState carries the facing; every test panel is a wall panel
     'com/yourname/radaraddon/console/ConsolePanelBlock.java': 'package com.yourname.radaraddon.console;public class ConsolePanelBlock{public static ConsoleFaceFrame frameOf(net.minecraft.world.level.block.state.BlockState s){return ConsoleFaceFrame.of(ConsolePanelKind.WALL,s.facing(),s.facing());}}',
     'com/yourname/radaraddon/world/ExistingBlockEntities.java': 'package com.yourname.radaraddon.world;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.level.block.entity.BlockEntity;'
@@ -330,11 +335,13 @@ public class Probe {
   // ---------------- channel skeleton (TK-007 3.8)
   ConsoleNetwork.register();
   var ch=ConsoleNetwork.CHANNEL;
-  ok(ConsoleNetwork.PROTOCOL.equals("1") && ch.version.equals("1") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 1");
-  ok(ch.reg.keySet().equals(Set.of(0,2,3,4)) && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
-     && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class, "D1+D2a register exactly 0/2/3/4 at TK ids: "+ch.reg);
+  ok(ConsoleNetwork.PROTOCOL.equals("2") && ch.version.equals("2") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 2 (D5 added packet 6)");
+  ok(ch.reg.keySet().equals(Set.of(0,2,3,4,6)) && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
+     && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class && ch.reg.get(6)==ConsoleSeatPacket.class,
+     "D1+D2a+D5 register exactly 0/2/3/4/6 at TK ids: "+ch.reg);
   ok(ch.dir.get(0)==net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER && ch.dir.get(2)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
-     && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(4)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT, "0 C2S, 2/3/4 S2C");
+     && ch.dir.get(3)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT && ch.dir.get(4)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
+     && ch.dir.get(6)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT, "0 C2S, 2/3/4/6 S2C");
   ok(ConsoleNetwork.ID_ACT==0&&ConsoleNetwork.ID_TEMPLATE==1&&ConsoleNetwork.ID_VALUE==4&&ConsoleNetwork.ID_FEEDBACK==5&&ConsoleNetwork.ID_SEAT==6, "reserved ids match TK table");
   var buf=new net.minecraft.network.FriendlyByteBuf();
   ConsolePanelParts lampOnly=new ConsolePanelParts(); lampOnly.place(ConsolePartTypes.LAMP,1,1,1,1,null);

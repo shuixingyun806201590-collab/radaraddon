@@ -16,12 +16,12 @@ import java.util.Optional;
 /**
  * 独立通道 {@code radaraddon:console}（TK-007 3.8），照 {@code ArrayNetwork} 写法，不占主通道编号。
  * 编号按 TK-007 表<b>写死</b>，不靠注册顺序：0 Act(C2S, D2a) 1 Template(C2S, D6) 2 PanelSync(S2C, D1+D2a)
- * 3 CoreSync(S2C, D1) 4 Value(S2C, D2a) 5 Feedback(S2C, D2b) 6 Seat(S2C, D5)。PL-008 整合线注册 0/2/3/4。
+ * 3 CoreSync(S2C, D1) 4 Value(S2C, D2a) 5 Feedback(S2C, D2b) 6 Seat(S2C, D5)。整合线 0/2/3/4，D5 加 6（协议 1→2）。
  * 改任何包字段或注册集合 → 升 {@link #PROTOCOL}；编号只追加不复用。
  */
 public final class ConsoleNetwork {
 
-    public static final String PROTOCOL = "1";
+    public static final String PROTOCOL = "2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ConsoleContent.id("console"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -46,6 +46,8 @@ public final class ConsoleNetwork {
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(ID_VALUE, ConsoleValuePacket.class, ConsoleValuePacket::encode, ConsoleValuePacket::decode,
                 ConsoleValuePacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(ID_SEAT, ConsoleSeatPacket.class, ConsoleSeatPacket::encode, ConsoleSeatPacket::decode,
+                ConsoleSeatPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** 面板部件增删 / 所属核心变化：发给追踪该区块的玩家（船坞块同样被追踪）。 */

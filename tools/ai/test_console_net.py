@@ -1,7 +1,7 @@
 """PL-008 D2a: console channel contract + REAL packet codecs + anti-cheat rules (TK-007 §3.8 / §3.9, §9 test_console_net).
 
-Channel: `radaraddon:console` PROTOCOL "1"; after the PL-008 D1+D2a integration exactly ids 0 (Act C2S) / 2 (PanelSync S2C) /
-3 (CoreSync S2C, D1) / 4 (Value S2C) are registered by fixed number (D2a alone registered 0/2/4); main channel RadarAddonNetwork message count and PROTOCOL_VERSION unchanged against the D2a baseline.
+Channel: `radaraddon:console` PROTOCOL "2" (D5 added packet 6); after the PL-008 D1+D2a integration + D5 exactly ids 0 (Act C2S) / 2 (PanelSync S2C) /
+3 (CoreSync S2C, D1) / 4 (Value S2C) / 6 (Seat S2C, D5) are registered by fixed number (D2a alone registered 0/2/4); main channel RadarAddonNetwork message count and PROTOCOL_VERSION unchanged against the D2a baseline.
 Codecs: ConsoleActPacket 18 B round trip, every truncation rejected, bad cell/action/NaN rejected at decode;
 ConsolePanelSyncPacket (16 parts, 3×3 CRT, label text) and ConsoleValuePacket round trip, oversize counts / unknown
 type / non-finite float rejected; wire-size budgets (Act ≤ 24 B, PanelSync ≤ 450 B, Value typical ≤ 160 B).
@@ -170,11 +170,11 @@ def channel_contract():
     root = fx.ROOT
     net = fx.source("console/ConsoleNetwork.java")
     assert net is not None, "ConsoleNetwork.java missing"
-    assert 'PROTOCOL = "1"' in net and ('ConsoleContent.id("console")' in net or 'new ResourceLocation("radaraddon", "console")' in net), "channel id/protocol"
+    assert 'PROTOCOL = "2"' in net and ('ConsoleContent.id("console")' in net or 'new ResourceLocation("radaraddon", "console")' in net), "channel id/protocol"
     consts = dict(re.findall(r"ID_(\w+) = (\d+);", net))
     assert consts == {"ACT": "0", "TEMPLATE": "1", "PANEL_SYNC": "2", "CORE_SYNC": "3", "VALUE": "4", "FEEDBACK": "5", "SEAT": "6"}, consts
     used = re.findall(r"registerMessage\(ID_(\w+),", net)
-    assert used == ["ACT", "PANEL_SYNC", "CORE_SYNC", "VALUE"], ("integration registers exactly 0/2/3/4", used)
+    assert used == ["ACT", "PANEL_SYNC", "CORE_SYNC", "VALUE", "SEAT"], ("integration + D5 registers exactly 0/2/3/4/6", used)
     assert "PLAY_TO_SERVER" in net.split("ID_PANEL_SYNC, ConsolePanelSyncPacket")[0], "only Act (0) is C2S"
     assert "ConsoleActPacket.class" in net and "PLAY_TO_SERVER" in net
     main = (root / "src/main/java/com/yourname/radaraddon/network/RadarAddonNetwork.java").read_text(encoding="utf-8")
@@ -187,7 +187,7 @@ def channel_contract():
     regs = [rel for rel in ("console/ConsoleContent.java", "console/ConsolePartsContent.java")
             if "ConsoleNetwork::register" in (fx.source(rel) or "")]
     assert regs == ["console/ConsoleContent.java"], ("channel registered exactly once in common setup", regs)
-    print(f"PASS channel contract: console v1 ids {used} (0/2/3/4), main messages {count(main)} and protocol {pv(main)} unchanged vs {fx.OLD_REV}")
+    print(f"PASS channel contract: console v2 ids {used} (0/2/3/4/6), main messages {count(main)} and protocol {pv(main)} unchanged vs {fx.OLD_REV}")
 
 
 def main():
