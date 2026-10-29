@@ -66,6 +66,13 @@ public final class TrackPose {
 	public double roadArmPosY, roadArmPosZ, roadArmRotX, roadArmScale = 1.0, idlerArmPosY, idlerArmPosZ, idlerArmRotX, idlerArmScale = 1.0;
 	/** TR-3 诱导轮内侧撑臂（在履带内侧，枢轴在车头格前沿往里 {@link #BOOM_Z}，船体固定）：posZ、rotX、沿臂拉伸。 */
 	public double boomPosZ, boomRotX, boomScale = 1.0;
+	/** TR-6 R1 本格液气升程 px（扭杆 / 曲柄端头与平衡肘支架随它往下平移，液气支柱从安装板里伸下来接住，长度 = 它）。 */
+	public double hydroPx;
+	/**
+	 * 液气支柱骨骼（建模：静止枢轴上方 {@link #STRUT_UP} 起沿 +z 长 1 px）转到朝下的 rotX、拉到升程 + STRUT_UP（下端正好在降下来的枢轴）；
+	 * 升程不到 {@link #STRUT_MIN} px 不画。geometry.py STRUT_* 同值。
+	 */
+	public static final double STRUT_ROT = Math.PI / 2, STRUT_MIN = 0.05, STRUT_UP = 1.2;
 	public static final double BOOM_Z = 6.5;
 
 	private TrackPose(int type, boolean road, double roadPosY, double roadRotX, double idlerPosY, double idlerPosZ, double idlerRotX,
@@ -388,6 +395,7 @@ public final class TrackPose {
 		// 车头格的负重轮（端轮挪开后才有）臂反过来、枢轴在轮后：轮前是斜着包上诱导轮的那段履带
 		// 枢轴骑在液气支柱上：液气升降时整组一起平移，摆臂只随减震摆（船体固定的枢轴会露到跟着液气降的环带外面）
 		double h16 = clampHydro(kind, hydro) * 16.0;
+		p.hydroPx = h16;
 		double apz = -armLen(kind), apy = HUB_Y + armDy(kind);
 		double pz = (type == FRONT_END ? -1.0 : 1.0) * mz * apz;
 		p.roadArmPosY = -h16;

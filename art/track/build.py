@@ -34,7 +34,7 @@ TILES = T.TILES
 
 
 def bones_of(kind):
-    return ("root", "road_tbar", "road_arm", "idler_tbar", "idler_arm", "idler_boom", "road", "idler", "sprocket", "link")
+    return ("root", "road_tbar", "road_arm", "idler_tbar", "idler_arm", "idler_boom", "road_strut", "idler_strut", "road", "idler", "sprocket", "link")
 
 
 def uid(*parts):
