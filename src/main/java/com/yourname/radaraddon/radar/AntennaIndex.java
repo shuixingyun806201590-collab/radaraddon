@@ -25,6 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 已组装雷达天线索引。同舰未绑定走船坞就近；跨船必须显式世界距绑定。
+ * 索引里的 shipId 只做初筛，选碟前按实时船号复核；客户端与服务端各一份，单人/局域网主机不互相覆盖。
+ * 机载控制台只自动用本机（同一 VS 船）上的碟/阵面；地面、他舰只能显式绑定且碟上登记了本台。
  */
 public final class AntennaIndex {
 
@@ -41,6 +43,8 @@ public final class AntennaIndex {
     public record AesaNearby(BlockPos pos, long shipId, double distM, AesaArrayBlockEntity aesa) {}
 
     private static final Map<ResourceKey<Level>, Map<BlockPos, Entry>> BY_DIM = new ConcurrentHashMap<>();
+    /** 客户端方块实体也会 upsert；单人/局域网主机同一 JVM，不能写进服务端那份。 */
+    private static final Map<ResourceKey<Level>, Map<BlockPos, Entry>> BY_DIM_CLIENT = new ConcurrentHashMap<>();
     /** 控制台已拆、天线区块当时没在内存：天线下次 tick 再解绑。 */
     private static final Map<ResourceKey<Level>, ConcurrentHashMap<Long, Set<Long>>> PENDING_UNBIND =
             new ConcurrentHashMap<>();
@@ -54,7 +58,7 @@ public final class AntennaIndex {
     public static void upsert(Level level, BlockPos pos, long shipId, boolean assembled, String callsign) {
         if (level == null || pos == null) return;
         BlockPos key = pos.immutable();
-        Map<BlockPos, Entry> map = BY_DIM.computeIfAbsent(level.dimension(), d -> new ConcurrentHashMap<>());
+        Map<BlockPos, Entry> map = side(level).computeIfAbsent(level.dimension(), d -> new ConcurrentHashMap<>());
         if (!assembled) {
             map.remove(key);
             return;
@@ -64,15 +68,29 @@ public final class AntennaIndex {
 
     public static void remove(Level level, BlockPos pos) {
         if (level == null || pos == null) return;
-        Map<BlockPos, Entry> map = BY_DIM.get(level.dimension());
+        Map<BlockPos, Entry> map = side(level).get(level.dimension());
         if (map != null) map.remove(pos.immutable());
     }
 
     public static void clearDimension(ResourceKey<Level> dim) {
         if (dim != null) {
             BY_DIM.remove(dim);
+            BY_DIM_CLIENT.remove(dim);
             PENDING_UNBIND.remove(dim);
         }
+    }
+
+    private static Map<ResourceKey<Level>, Map<BlockPos, Entry>> side(Level level) {
+        return level.isClientSide ? BY_DIM_CLIENT : BY_DIM;
+    }
+
+    private static Map<BlockPos, Entry> dimMap(Level level) {
+        return side(level).getOrDefault(level.dimension(), Collections.emptyMap());
+    }
+
+    /** 索引 shipId 可能过期（组装/放出/另一侧写入）；选碟前按坐标实时查船。 */
+    private static boolean liveOnShip(Level level, BlockPos pos, long shipId) {
+        return ScanContext.ownShipId(level, pos) == shipId;
     }
 
     public static Vec3 worldPos(Level level, BlockPos pos) {
@@ -145,6 +163,10 @@ public final class AntennaIndex {
             ant.unbindConsole(console);
             return;
         }
+        if (existingBlockEntity(level, dish) instanceof AesaArrayBlockEntity aesa) {
+            aesa.removeConsoleUser(console);
+            return;
+        }
         PENDING_UNBIND.computeIfAbsent(level.dimension(), d -> new ConcurrentHashMap<>())
                 .computeIfAbsent(dish.asLong(), k -> ConcurrentHashMap.newKeySet())
                 .add(console.asLong());
@@ -152,31 +174,51 @@ public final class AntennaIndex {
 
     public static void drainPendingUnbinds(Level level, RadarAntennaBlockEntity ant) {
         if (level == null || ant == null || level.isClientSide) return;
-        ConcurrentHashMap<Long, Set<Long>> map = PENDING_UNBIND.get(level.dimension());
-        if (map == null || map.isEmpty()) return;
-        Set<Long> consoles = map.remove(ant.getBlockPos().asLong());
-        if (consoles == null || consoles.isEmpty()) return;
+        Set<Long> consoles = takePending(level, ant.getBlockPos());
+        if (consoles == null) return;
         for (long packed : consoles) {
             ant.unbindConsole(BlockPos.of(packed));
         }
     }
 
+    public static void drainPendingUnbinds(Level level, AesaArrayBlockEntity aesa) {
+        if (level == null || aesa == null || level.isClientSide) return;
+        Set<Long> consoles = takePending(level, aesa.getBlockPos());
+        if (consoles == null) return;
+        for (long packed : consoles) {
+            aesa.removeConsoleUser(BlockPos.of(packed));
+        }
+    }
+
+    @Nullable
+    private static Set<Long> takePending(Level level, BlockPos dish) {
+        ConcurrentHashMap<Long, Set<Long>> map = PENDING_UNBIND.get(level.dimension());
+        if (map == null || map.isEmpty()) return null;
+        Set<Long> consoles = map.remove(dish.asLong());
+        return consoles == null || consoles.isEmpty() ? null : consoles;
+    }
+
     /**
      * 未绑定：仅同舰 96 船坞格（或双方地面 48 格）就近。跨船绝不自动绑。
      * 别的控制台独占的碟跳过；搜索控制台不自动拿只给火控用的碟。
+     * 机载控制台不在船上（实时船号 0）时不自动拿任何碟：地面碟只能显式绑定。
      */
     @Nullable
     public static RadarAntennaBlockEntity findForRadar(Level level, BlockPos radarPos, long shipId) {
         if (level == null || radarPos == null) return null;
-        Map<BlockPos, Entry> map = BY_DIM.getOrDefault(level.dimension(), Collections.emptyMap());
+        Map<BlockPos, Entry> map = dimMap(level);
         if (map.isEmpty()) return null;
+        BlockEntity self = existingBlockEntity(level, radarPos);
+        if (shipId == 0L && self instanceof AirborneRadarBlockEntity) return null;
         // 同舰就近：大船 CIC 到桅杆常超过 48 船坞格。地面不认 96，免得自动用上隔壁别人的碟。
         double r = shipId != 0L ? 96.0 : MAX_BIND_BLOCKS;
         double best = r * r;
-        boolean searchConsole = isSearchConsole(existingBlockEntity(level, radarPos));
+        boolean searchConsole = isSearchConsole(self);
         BlockPos found = null;
         for (Entry e : map.values()) {
             if (e.shipId() != shipId) continue;
+            if (e.pos().distSqr(radarPos) >= best) continue;
+            if (!liveOnShip(level, e.pos(), shipId)) continue;
             RadarAntennaBlockEntity ant = getIfPresent(level, e.pos());
             if (ant == null) continue;
             if (ant.isExclusive() && !ant.isOwner(radarPos)) continue;
@@ -236,17 +278,12 @@ public final class AntennaIndex {
         return any;
     }
 
-    /** 绑定目标是否本舰（或双方地面且船坞 48 格内）。他舰远程丢失不走这条。 */
+    /** 绑定目标是否本舰（或双方地面且船坞 48 格内）。他舰远程丢失不走这条。按坐标实时查船，不信索引。 */
     private static boolean sameShipDish(Level level, BlockPos radarPos, BlockPos bound, long shipId) {
         if (radarPos == null || bound == null) return false;
-        Map<BlockPos, Entry> map = BY_DIM.getOrDefault(level.dimension(), Collections.emptyMap());
-        Entry e = map.get(bound.immutable());
-        long dishShip = e != null ? e.shipId() : ScanContext.ownShipId(level, bound);
-        if (shipId != 0L && dishShip == shipId) return true;
-        if (dishShip == 0L && bound.distSqr(radarPos) <= MAX_BIND_BLOCKS * MAX_BIND_BLOCKS) {
-            return shipId == 0L || ScanContext.ownShipId(level, bound) == shipId;
-        }
-        return false;
+        long dishShip = ScanContext.ownShipId(level, bound);
+        if (shipId != 0L) return dishShip == shipId;
+        return dishShip == 0L && bound.distSqr(radarPos) <= MAX_BIND_BLOCKS * MAX_BIND_BLOCKS;
     }
 
     @Nullable
@@ -266,6 +303,8 @@ public final class AntennaIndex {
 
     /**
      * 仅机载控制台。未绑：同舰 48 格就近 AESA。已绑机械锅则不抢。
+     * 已绑 AESA：本机阵面直接用；他舰/地面阵面须阵面上登记了本台（ANT 页显式绑过）+ 距离 + IFF。
+     * 绑定坐标是绝对坐标，复制/放出的飞机会带着原机的坐标，不登记就会驱动别人的阵面。
      */
     @Nullable
     public static AesaArrayBlockEntity findAesaForConsole(Level level, BlockPos console) {
@@ -276,7 +315,7 @@ public final class AntennaIndex {
         long sid = ScanContext.ownShipId(level, console);
         if (bound != null) {
             AesaArrayBlockEntity aesa = getAesaIfPresent(level, bound);
-            if (aesa != null && inBindRange(level, console, bound) && iffOk(level, console, bound)) {
+            if (aesa != null && aesaBindHolds(level, console, bound, aesa, sid)) {
                 return aesa;
             }
             if (getIfPresent(level, bound) != null) return null;
@@ -288,15 +327,26 @@ public final class AntennaIndex {
         return findAesaOnShip(level, console, sid);
     }
 
+    private static boolean aesaBindHolds(Level level, BlockPos console, BlockPos bound,
+                                         AesaArrayBlockEntity aesa, long sid) {
+        if (sid != 0L && liveOnShip(level, bound, sid)) return true;
+        return inBindRange(level, console, bound)
+                && (!(level instanceof ServerLevel) || aesa.isConsoleUser(console))
+                && iffOk(level, console, bound);
+    }
+
+    /** 机载自动 AESA：只认本机（实时船号相同且非 0）48 船坞格内的阵面。 */
     @Nullable
     public static AesaArrayBlockEntity findAesaOnShip(Level level, BlockPos radarPos, long shipId) {
-        if (level == null || radarPos == null) return null;
-        Map<BlockPos, Entry> map = BY_DIM.getOrDefault(level.dimension(), Collections.emptyMap());
+        if (level == null || radarPos == null || shipId == 0L) return null;
+        Map<BlockPos, Entry> map = dimMap(level);
         if (map.isEmpty()) return null;
         double best = MAX_BIND_BLOCKS * MAX_BIND_BLOCKS;
         BlockPos found = null;
         for (Entry e : map.values()) {
             if (e.shipId() != shipId) continue;
+            if (e.pos().distSqr(radarPos) >= best) continue;
+            if (!liveOnShip(level, e.pos(), shipId)) continue;
             AesaArrayBlockEntity aesa = getAesaIfPresent(level, e.pos());
             if (aesa == null) continue;
             double d = e.pos().distSqr(radarPos);
@@ -311,7 +361,7 @@ public final class AntennaIndex {
     public static List<AesaNearby> listNearbyAesa(Level level, BlockPos from) {
         List<AesaNearby> out = new ArrayList<>();
         if (level == null || from == null) return out;
-        Map<BlockPos, Entry> map = BY_DIM.getOrDefault(level.dimension(), Collections.emptyMap());
+        Map<BlockPos, Entry> map = dimMap(level);
         if (map.isEmpty()) return out;
         Vec3 origin = worldPos(level, from);
         double max = WORLD_RANGE * WORLD_RANGE;
@@ -325,6 +375,15 @@ public final class AntennaIndex {
         }
         out.sort(Comparator.comparingDouble(AesaNearby::distM));
         return out;
+    }
+
+    /** 控制台此刻实际在用的碟/阵面（绑定或自动），ANT 页显示用。 */
+    @Nullable
+    public static BlockPos activeDishOf(Level level, BlockPos console) {
+        AesaArrayBlockEntity aesa = findAesaForConsole(level, console);
+        if (aesa != null) return aesa.getBlockPos();
+        RadarAntennaBlockEntity ant = findForConsole(level, console);
+        return ant == null ? null : ant.getBlockPos();
     }
 
     @Nullable
@@ -358,7 +417,7 @@ public final class AntennaIndex {
     public static List<Nearby> listNearbyWorld(Level level, BlockPos from) {
         List<Nearby> out = new ArrayList<>();
         if (level == null || from == null) return out;
-        Map<BlockPos, Entry> map = BY_DIM.getOrDefault(level.dimension(), Collections.emptyMap());
+        Map<BlockPos, Entry> map = dimMap(level);
         if (map.isEmpty()) return out;
         Vec3 origin = worldPos(level, from);
         double max = WORLD_RANGE * WORLD_RANGE;
@@ -404,7 +463,7 @@ public final class AntennaIndex {
 
     public static Iterable<Entry> entries(Level level) {
         if (level == null) return List.of();
-        return BY_DIM.getOrDefault(level.dimension(), Collections.emptyMap()).values();
+        return dimMap(level).values();
     }
 
     private static boolean iffOk(Level level, BlockPos console, BlockPos dish) {

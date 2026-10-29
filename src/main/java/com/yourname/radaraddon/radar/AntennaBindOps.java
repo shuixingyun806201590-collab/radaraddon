@@ -255,10 +255,9 @@ public final class AntennaBindOps {
                 return Result.LOST;
             }
             BlockPos console = be.getBlockPos();
-            if (current != null && !current.equals(dish)) {
-                RadarAntennaBlockEntity old = AntennaIndex.getIfPresent(sl, current);
-                if (old != null) old.unbindConsole(console);
-            }
+            if (current != null && !current.equals(dish)) AntennaIndex.releaseConsole(sl, current, console);
+            // 登记在阵面上：他舰/地面阵面只认登记过的控制台（复制/放出的飞机带着旧绝对坐标）。
+            aesa.addConsoleUser(console);
             setBind(be, dish.immutable(), mode == Mode.EXCL);
             pushConsole(sl, be);
             syncDirectory(sl, console, kind, Result.OK);
@@ -338,9 +337,9 @@ public final class AntennaBindOps {
         if (bound != null) {
             AesaArrayBlockEntity aesaBound = AntennaIndex.getAesaIfPresent(sl, bound);
             if (aesaBound != null) {
+                // 与实际选阵面同一判据（本机，或登记 + 距离 + IFF）
                 lost = kind != Kind.AIRBORNE
-                        || !AntennaIndex.inBindRange(sl, console, bound)
-                        || !iffAllows(sl, console, bound, null);
+                        || AntennaIndex.findAesaForConsole(sl, console) != aesaBound;
             } else {
                 RadarAntennaBlockEntity ant = AntennaIndex.getIfPresent(sl, bound);
                 lost = ant == null
@@ -443,7 +442,8 @@ public final class AntennaBindOps {
         boolean remoteRf = bound != null && AntennaIndex.worldDist(sl, console, bound) > AntennaIndex.WORLD_RANGE;
         byte res = result == null ? Result.NONE.id : result.id;
         if (lost && res == Result.NONE.id) res = Result.LOST.id;
-        return new AntennaDirectoryPacket(console, bound, exclusive, lost, rows, res, remoteRf);
+        BlockPos active = AntennaIndex.activeDishOf(sl, console);
+        return new AntennaDirectoryPacket(console, bound, exclusive, lost, rows, res, remoteRf, active);
     }
 
     public static void syncDirectory(ServerLevel sl, BlockPos console, Kind kind) {
@@ -473,7 +473,8 @@ public final class AntennaBindOps {
         if (viewers.isEmpty()) return 0;
         BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, console);
         AntennaDirectoryPacket pkt = buildDirectory(sl, console, kind, boundOf(be), exclusiveOf(be), Result.NONE);
-        int h = java.util.Objects.hash(pkt.bound, pkt.exclusive, pkt.lost, pkt.rows, pkt.bindResult, pkt.remoteRf);
+        int h = java.util.Objects.hash(pkt.bound, pkt.exclusive, pkt.lost, pkt.rows, pkt.bindResult, pkt.remoteRf,
+                pkt.active);
         if (h == 0) h = 1;
         if (h == lastHash && !heartbeat) return h;
         for (ServerPlayer p : viewers) RadarAddonNetwork.sendToClient(p, pkt);

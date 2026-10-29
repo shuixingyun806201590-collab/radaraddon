@@ -20,7 +20,6 @@ import com.yourname.radaraddon.client.hmd.HudStoresBar;
 import com.yourname.radaraddon.menu.AirborneRadarMenu;
 import com.yourname.radaraddon.network.AirborneMarkSourcePacket;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
-import com.yourname.radaraddon.network.AntennaBindPacket;
 import com.yourname.radaraddon.network.AntennaDirectoryPacket;
 import com.yourname.radaraddon.network.LockAirborneTargetPacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
@@ -28,7 +27,6 @@ import com.yourname.radaraddon.network.RemoveCandidatePacket;
 import com.yourname.radaraddon.network.RequestSyncPacket;
 import com.yourname.radaraddon.network.SetAirborneChannelPacket;
 import com.yourname.radaraddon.network.SetAirborneModePacket;
-import com.yourname.radaraddon.network.SetAntennaCallsignPacket;
 import com.yourname.radaraddon.network.SetGuidanceModePacket;
 import com.yourname.radaraddon.network.SetIffCodePacket;
 import com.yourname.radaraddon.network.TogglePowerPacket;
@@ -46,7 +44,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
-import com.yourname.radaraddon.network.AntennaDirectoryRow;
 
 public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMenu> {
 
@@ -127,15 +124,12 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     private EditBox channelInput;
 
     private boolean antPage;
-    private boolean antLost;
-    private byte antBindResult;
-    private boolean antRemoteRf;
-    private int antSelected = -1;
-    private List<AntennaDirectoryRow> antRows = new ArrayList<>();
-    private EditBox antCsInput;
-    private Button antCsSet;
-    private Button antCsShare;
-    private Button antCsExcl;
+    /** ANT 页：与搜索/火控同一套 {@link AntennaBindPanel}，放在主显示区（打开时盖住 PPI，航迹表照常）。 */
+    private AntennaBindPanel ant;
+    /** ANT 页里的数据链频道行（机载特有），控件样式与工作站一致。 */
+    private EditBox antDlInput;
+    private Button antDlBind;
+    private Button antDlAuto;
     private IffXpdrPanel iff;
 
     public AirborneRadarScreen(AirborneRadarMenu menu, Inventory inv, Component title) {
@@ -259,30 +253,29 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                     btn.setMessage(Component.literal(format.name()));
                 });
 
-        this.antCsInput = new EditBox(this.font, this.trkX, this.trkY - 16, 48, 12, Component.literal("DISH ID"));
-        this.antCsInput.setMaxLength(8);
-        this.antCsInput.visible = false;
-        this.addRenderableWidget(this.antCsInput);
-        this.antCsSet = new RadarGuiTheme.StyledButton(this.trkX + 50, this.trkY - 16, 28, 12,
-                Component.literal("SET"),
-                btn -> {
-                    if (antSelected >= 0 && antSelected < antRows.size()) {
-                        RadarAddonNetwork.INSTANCE.sendToServer(new SetAntennaCallsignPacket(
-                                menu.getBlockPos(), antRows.get(antSelected).pos(), antCsInput.getValue().trim()));
-                    }
-                });
-        this.antCsSet.visible = false;
-        this.addRenderableWidget(this.antCsSet);
-        this.antCsShare = new RadarGuiTheme.StyledButton(this.trkX + 80, this.trkY - 16, 28, 12,
-                Component.literal("SHR"),
-                btn -> AntennaBindUi.sendCallsign(menu.getBlockPos(), antCsInput.getValue(), AntennaBindPacket.SHARE));
-        this.antCsShare.visible = false;
-        this.addRenderableWidget(this.antCsShare);
-        this.antCsExcl = new RadarGuiTheme.StyledButton(this.trkX + 110, this.trkY - 16, 28, 12,
-                Component.literal("EXC"),
-                btn -> AntennaBindUi.sendCallsign(menu.getBlockPos(), antCsInput.getValue(), AntennaBindPacket.EXCL));
-        this.antCsExcl.visible = false;
-        this.addRenderableWidget(this.antCsExcl);
+        this.ant = new AntennaBindPanel(this.font, menu.getBlockPos());
+        this.addRenderableWidget(this.ant.input);
+        this.addRenderableWidget(this.ant.set);
+        this.addRenderableWidget(this.ant.share);
+        this.addRenderableWidget(this.ant.excl);
+        this.antDlInput = new EditBox(this.font, 0, 0, 52, AntennaBindPanel.TOOL_H, Component.literal("DL"));
+        this.antDlInput.setMaxLength(12);
+        this.antDlInput.setValue(channelShortName);
+        RadarFieldFocus.style(this.antDlInput, "DL");
+        this.addRenderableWidget(this.antDlInput);
+        this.antDlBind = this.addRenderableWidget(new RadarGuiTheme.StyledButton(0, 0, 32, AntennaBindPanel.TOOL_H,
+                Component.literal("BIND"),
+                b -> RadarAddonNetwork.INSTANCE.sendToServer(
+                        new SetAirborneChannelPacket(menu.getBlockPos(), antDlInput.getValue().trim()))));
+        this.antDlAuto = this.addRenderableWidget(new RadarGuiTheme.SelectableButton(0, 0, 32, AntennaBindPanel.TOOL_H,
+                Component.literal("AUTO"),
+                b -> {
+                    antDlInput.setValue("");
+                    RadarAddonNetwork.INSTANCE.sendToServer(
+                            new SetAirborneChannelPacket(menu.getBlockPos(), "__AUTO__"));
+                },
+                () -> channelShortName.isEmpty()));
+        layoutAntPage(false);
 
         this.iff = new IffXpdrPanel().create(this.font, this::commitIff);
         this.addRenderableWidget(this.iff.box);
@@ -378,6 +371,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                 this.leftPos + 8, this.topPos + 4, RadarWorkstationUi.MIL_PHOS, false);
         if (iff != null) iff.draw(g, this.font, currentIffCode());
         drawCautionLamps(g);
+        boolean antLive = antPage && powered && VS2ReflectionHelper.isVS2Present();
+        layoutAntPage(antLive);
 
         if (!powered) {
             RadarWorkstationUi.drawStandbyOverlay(g, this.font, this.leftPos + 4, this.topPos + 17,
@@ -393,16 +388,18 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             return;
         }
 
-        drawMainDisplay(g);
+        if (antPage) {
+            // PPI 上的扫描体积/SLEW 热区不画也不点
+            volAzX = -1;
+            volElX = -1;
+            slewW = 0;
+            drawAntennaPage(g);
+        } else {
+            drawMainDisplay(g);
+        }
         drawAttackStrip(g);
-        if (antPage) drawAntennaPage(g);
-        else drawTrackTable(g);
+        drawTrackTable(g);
         drawRwr(g);
-
-        if (antCsInput != null) antCsInput.visible = antPage;
-        if (antCsSet != null) antCsSet.visible = antPage;
-        if (antCsShare != null) antCsShare.visible = antPage;
-        if (antCsExcl != null) antCsExcl.visible = antPage;
 
         super.render(g, mx, my, pt);
         syncButtonLabels();
@@ -782,10 +779,55 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         RadarGuiTheme.drawChip(g, this.font, chip, cx - 14, cy + r + 4, chipColor);
     }
 
+    /** ANT 页区域 = 主显示区（PPI 方框，下沿不压软键栏）。 */
+    private int antAreaH() { return Math.min(ppiSize, railY - 2 - ppiY); }
+    private int antX() { return ppiX + 6; }
+    private int antToolY() { return ppiY + 10; }
+    private int antW() { return ppiSize - 12; }
+    private int antDlY() { return ppiY + antAreaH() - AntennaBindPanel.TOOL_H - 6; }
+    private int antBottom() { return antDlY() - 6; }
+
+    private void layoutAntPage(boolean show) {
+        if (ant != null) {
+            ant.layout(antX(), antToolY(), antW());
+            ant.setVisible(show);
+        }
+        int x = antX();
+        int y = antDlY();
+        if (antDlInput != null) {
+            antDlInput.visible = show;
+            antDlInput.active = show;
+            antDlInput.setX(x + 22);
+            antDlInput.setY(y);
+            antDlInput.setWidth(52);
+            if (!show) antDlInput.setFocused(false);
+        }
+        if (antDlBind != null) {
+            antDlBind.visible = show;
+            antDlBind.setX(x + 76);
+            antDlBind.setY(y);
+        }
+        if (antDlAuto != null) {
+            antDlAuto.visible = show;
+            antDlAuto.setX(x + 110);
+            antDlAuto.setY(y);
+        }
+    }
+
     private void drawAntennaPage(GuiGraphics g) {
-        int h = Math.max(AntennaBindUi.ROW_H * 4, TRK_LINES * TRK_LH + 8);
-        AntennaBindUi.draw(g, this.font, trkX, trkY, trkW, h, antRows, antSelected, antLost,
-                antBindResult, antRemoteRf);
+        RadarWorkstationUi.drawGroupBox(g, this.font, ppiX, ppiY, ppiSize, antAreaH(), "ANTENNA  IDENT / DISH");
+        if (ant != null) ant.draw(g, this.font, antBottom());
+        int x = antX();
+        int y = antDlY();
+        g.fill(x - 2, y - 4, x + antW() + 2, y - 3, RadarWorkstationUi.MIL_PHOS_DIM);
+        g.drawString(this.font, "DL", x + 2, y + 2, RadarWorkstationUi.MIL_MUTED, false);
+        String ch = channelShortName.isEmpty() ? "AUTO" : channelShortName;
+        g.drawString(this.font, ch, x + 146, y + 2,
+                channelShortName.isEmpty() ? RadarWorkstationUi.MIL_MUTED : RadarWorkstationUi.MIL_PHOS, false);
+    }
+
+    private boolean inAntArea(double mx, double my) {
+        return antPage && mx >= ppiX && mx <= ppiX + ppiSize && my >= ppiY && my <= ppiY + antAreaH();
     }
 
     private String rangeLabel() {
@@ -816,11 +858,20 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         if (channelInput != null && !channelInput.isFocused() && !channelInput.getValue().equals(channelShortName)) {
             channelInput.setValue(channelShortName);
         }
+        if (antDlInput != null && !antDlInput.isFocused() && !antDlInput.getValue().equals(channelShortName)) {
+            antDlInput.setValue(channelShortName);
+        }
     }
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (iff != null && iff.clickDigits(this, mx, my)) return true;
+        if (inAntArea(mx, my)) {
+            // ANT 页盖住 PPI：不再落到 SLEW/体积/PPI 点选
+            if (RadarFieldFocus.click(this, mx, my, button, fieldBoxes())) return true;
+            if (ant != null && ant.click(mx, my, button, antBottom())) return true;
+            return super.mouseClicked(mx, my, button);
+        }
         if (button == 0 && volAzX >= 0 && my >= slewY && my <= slewY + 12) {
             if (mx >= volAzX && mx <= volAzX + volW) {
                 HudRadarScope.cycleVolume(menu.getBlockPos(), true);
@@ -838,23 +889,12 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                     menu.getBlockPos(), next ? "SCAN_AUTO" : "SCAN_MAN", scrScanAngle, scrScanEl, true));
             return true;
         }
-        if (RadarFieldFocus.click(this, mx, my, button, iff != null ? iff.box : null, channelInput, antCsInput)) {
+        if (RadarFieldFocus.click(this, mx, my, button, fieldBoxes())) {
             return true;
         }
         if (button == 1 && mx >= ppiX && mx <= ppiX + ppiSize && my >= ppiY && my <= ppiY + ppiSize) {
             cycleFormat();
             return true;
-        }
-        if (button == 0 && antPage) {
-            var hit = AntennaBindUi.hit(mx, my, trkX, trkY, trkW, antRows.size());
-            if (hit != null) {
-                antSelected = hit.row();
-                if (antSelected >= 0 && antSelected < antRows.size()) {
-                    if (antCsInput != null) antCsInput.setValue(antRows.get(antSelected).callsign());
-                    AntennaBindUi.send(menu.getBlockPos(), antRows.get(antSelected), hit.action());
-                }
-                return true;
-            }
         }
         if (button == 0 && mx >= ppiX && mx <= ppiX + ppiSize && my >= ppiY && my <= ppiY + ppiSize
                 && format != Format.AZEL) {
@@ -901,7 +941,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             RadarAddonNetwork.INSTANCE.sendToServer(new LockAirborneTargetPacket(menu.getBlockPos(), 0L));
             return true;
         }
-        if (!antPage && mx >= trkX && mx <= trkX + trkW && my >= trkY && my <= trkY + TRK_LINES * TRK_LH) {
+        if (mx >= trkX && mx <= trkX + trkW && my >= trkY && my <= trkY + TRK_LINES * TRK_LH) {
             int row = (int) ((my - trkY) / TRK_LH);
             int idx = row + scrollOffset;
             if (idx >= 0 && idx < candidates.size()) {
@@ -938,12 +978,13 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             commitIff();
             return true;
         }
-        if (RadarFieldFocus.keyPressed(this, key, scan, mods, iff != null ? iff.box : null, channelInput, antCsInput)) {
+        if (RadarFieldFocus.keyPressed(this, key, scan, mods, fieldBoxes())) {
             return true;
         }
         boolean typing = (iff != null && iff.box != null && iff.box.isFocused())
                 || (channelInput != null && channelInput.isFocused())
-                || (antCsInput != null && antCsInput.isFocused());
+                || (ant != null && ant.input.isFocused())
+                || (antDlInput != null && antDlInput.isFocused());
         if (!typing && KeyBindings.HUD_CUE_LOCK.matches(key, scan)) {
             long sid = 0L;
             if (selectedIndex >= 0 && selectedIndex < candidates.size()) sid = candidates.get(selectedIndex);
@@ -987,16 +1028,20 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
 
     @Override
     public boolean charTyped(char code, int mods) {
-        if (RadarFieldFocus.charTyped(code, mods, iff != null ? iff.box : null, channelInput, antCsInput)) {
+        if (RadarFieldFocus.charTyped(code, mods, fieldBoxes())) {
             return true;
         }
         return super.charTyped(code, mods);
     }
 
+    private EditBox[] fieldBoxes() {
+        return new EditBox[]{iff != null ? iff.box : null, channelInput, ant != null ? ant.input : null, antDlInput};
+    }
+
     @Override
     protected void containerTick() {
         super.containerTick();
-        RadarFieldFocus.tick(iff != null ? iff.box : null, channelInput, antCsInput);
+        RadarFieldFocus.tick(fieldBoxes());
         layoutIffWidgets();
         pullIffFromBe();
     }
@@ -1032,19 +1077,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     @Override protected void renderLabels(GuiGraphics g, int mx, int my) {}
 
     public void updateAntennaDirectory(AntennaDirectoryPacket pkt) {
-        this.antRows = pkt.rows != null ? new ArrayList<>(pkt.rows) : new ArrayList<>();
-        this.antLost = pkt.lost;
-        this.antBindResult = pkt.bindResult;
-        this.antRemoteRf = pkt.remoteRf;
-        if (antSelected >= antRows.size()) antSelected = antRows.isEmpty() ? -1 : 0;
-        if (antSelected < 0) {
-            for (int i = 0; i < antRows.size(); i++) {
-                if (antRows.get(i).mine()) {
-                    antSelected = i;
-                    break;
-                }
-            }
-        }
+        if (ant != null) ant.update(pkt);
     }
 
     @Override
