@@ -63,6 +63,10 @@
 - `GroundDriveIntent`（GV-2 → GV-1）：期望速度 m/s（可负）、期望航向或曲率、停车点；GV-1 负责执行与保护。
 - 方块 id：`ground_ai_core`（GV-1 注册）；GV-3 生成蓝图时引用它。
 - **GV-1 定稿登记（10-29，GV-1 执行者；只改本段）**：① 方块 id 定为 `radaraddon:ground_ai_core`（`ai/ground/core/GroundCoreRegistry.ID`，方块 / 物品 / 方块实体同名），水平 FACING = 车头（放置时朝玩家视线方向，同 `ship_ai_core`），无 NBT；蓝图里一车一个，与履带同向。② `GroundDriveIntent(speed, heading, curvature, stopX, stopZ)`：航向约定 yaw = atan2(前.x, −前.z)（0 = 北 −Z，右转为正），曲率右转为正，NaN = 不指定；优先级 停车点 > 航向 > 曲率 > 直行；停车点模式 speed 取绝对值为巡航上限、负 = 倒车开过去。上层每拍调 `GroundPilots.post(shipId, intent, gameTime)` = 心跳（2 s 不来就刹）；读结果 `GroundPilots.pilot(id).lastOutput()`（状态 IDLE/DRIVE/PIVOT/ARRIVED/ESCAPE/STUCK/NO_HEARTBEAT、脱困次数、STUCK 时的卡住位置给 GV-2 标高代价）；重规划后调 `GroundPilots.reset(shipId)` 清卡住 / 脱困状态。③ `GroundModel` 另有 `maxSpeed()`、`stopDistance(v)`、`effTrack`、`tipSlopeDeg/tipLatG`、`accel10`；表由 `tools/ai/test_ground_ai.py --write` 生成，GV-3 换真蓝图（方块质量 / 履带格数）后按卡 [GV-1](../tasks/2026-10-29-gv1-ground-drive.md) 第 3 段重辨识。
+- **GV-3 登记（10-29，执行者 Opus）**：
+  - 蓝图 `data/radaraddon/ground_blueprints/t72.nbt`（原版结构格式 + `gv` 元数据），车头 = 南（+z），核心 `radaraddon:ground_ai_core[facing=south]` 放在结构 (1,0,4)（炮塔正下方右侧，GV-1 未注册时读成空气、蓝图照建）；两侧各 7 格 `track_heavy`（右 = 结构 x 0，左 = x 4），**没有 Create 传动**：GV-1 的驱动覆盖必须在没有动力网络时也给履带地速。质量（VS 表）组装后 51 t（炮塔是结构实体不计入），组装前 76 t；重心在转台后 0.21 m、离地 1.0 m。
+  - 生成：`GroundTankSpawner.request(level, "t72", 地面点, 车头MC偏航)` → 数 tick 建成（放方块 → 建船 → 转向 → 补胶 → 组转台）；`GroundGunRegistry.attach(level, 船号, 转台船坞坐标, 蓝图)` 接管火控（读档后 GV-5 要重新 attach，GV-3 不存盘）。
+  - 火控（GV-4）：`GroundGunnery.aimAt(世界点, 速度m/s[, 半径])`、`hold()`、`ready()`、`fire()`、`aimError()`（°）、`ammo()`、`blockReason()`；`GroundGunRegistry.external(船号, true)` 后注册表只 tick 不再自己瞄。**射界**：+14° 平地约 390 m（8 格/tick、g −0.05），超出报 `above elevation limit`；近处低于俯角报 `below depression limit`；L6 的 150–600 m 请改为 ≤ 380 m 或抢高地。
 
 ## 7 拍板（用户 10-29）
 蓝图程序生成｜真实 CBC 穿甲弹｜真实转动炮塔｜只接战役敌人。其余按本卡推荐执行。

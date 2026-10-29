@@ -49,6 +49,7 @@
 | 手持弹药装填挂架 | `ContraptionRackAccess.clickInsert` + `MixinContraptionRackInteract` | 我们的挂架在结构里没有交互，机械动力不处理的右键由这里接手。只认挂架类方块；客户端返回 true，机械动力才会发交互包 |
 | 转台装填 | `taov$reloadCannon` | 弹匣 / 控制器装填会继续装进骑乘的二级结构（开火本来就经 `fireRiders` 打到二级） |
 | 站在子结构上被带着走 | 机械动力原生 `getContactPointMotion` | 它走 `toLocalVector/toGlobalVector(partialTicks)`，嵌套 mixin 已经包含父结构转动，不需要额外代码（实机待验） |
+| AI 炮塔（GV-3） | `ai/ground/gun/GroundTurretMount` | 与炮手座同入口 `taov$setYaw/Pitch`（船体系）；炮膛方向从 CBC 炮实体 `toGlobalVector(…, 0)` 读回。**CBC 子结构俯仰没有限速**（`drivePitch` 直接写），外部控制要自己限速。本卡代码未改 |
 | 座椅视角 | 机械动力原生 | 轴承结构不转坐着的玩家的视角（`alignPassenger` 只给列车用），所以视线瞄准不会形成反馈 |
 
 做不到（结构限制）：结构上的红石运行、任意方块实体 tick、其他模组方块的界面。这些只能逐个方块写适配。
