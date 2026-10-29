@@ -119,7 +119,7 @@ MUTANTS = [
     ("射线配额只给 2 条", BENCH, "sight.raysPerTick = raysPerTick;", "sight.raysPerTick = Math.min(raysPerTick, 2);",
      [(EIGHT, "raysDeniedFrac")]),
     ("GV-2 局部决策被共享预算饿死（撤掉 GV-5 防饿死）", chain.NAV / "GroundNavPilot.java",
-     "boolean starved = tick - lastDecideTick >= localStarveTicks;", "boolean starved = false;", [(EIGHT + "_fixed", "overlapTicks")]),
+     "boolean starved = deferredSince >= 0 && tick - deferredSince >= localStarveTicks;", "boolean starved = false;", [(EIGHT + "_fixed", "overlapTicks")]),
 ]
 
 

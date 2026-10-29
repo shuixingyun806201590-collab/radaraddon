@@ -38,8 +38,8 @@ public final class GroundNavPilot {
 	public double stuckRadius = 8.0, stuckCost = 40.0, blockCost = 3.0, seekDirect = 120.0, seekReplanDist = 8.0, seekGain = 0.3;
 	public double joinBackGain = 2.0, joinBackMax = 12.0;
 	public int seekReplanEvery = 40, escapeDuration = 80, escapeMin = 20;
-	/** GV-5: ticks without a local decision after which the next due decision ignores the shared budgets (safety over throughput). */
-	public int localStarveTicks = 4;
+	/** GV-5: ticks a due local decision may stay refused by the shared budgets before the next due one ignores them (safety over throughput). */
+	public int localStarveTicks = 2;
 	/** GV-5: first tick a due local decision was refused by the shared budgets (−1 = none pending). */
 	private long deferredSince = -1;
 	/** Replans allowed from the end of a PARTIAL route before the task fails. */
