@@ -44,6 +44,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * {@code TrackUnwindState}（展开状态）/ {@code TrackBreakAt}（断口在环带上的位置）/ {@code TrackLaid}（已铺块数）同步给客户端，
  * {@code TrackUnwindData}（整个状态含已铺板世界坐标；存盘，也同步给客户端）。客户端按同步来的整份状态建本地那份 TrackUnwind，之后跟本地车身位姿
  * 接着铺画面（{@code client.TrackUnwindView}）。
+ * TR-6 F：整排悬挂样式（新 NBT 键 {@code TrackBogie}，每格都存、整排同值、同步）：平衡肘时中间格两两一组（{@link TrackBogie}），
+ * 本格角色随损伤标志交给物理（{@link #trackFlags}），组内车头格画支架 / 两臂 / 弹簧（{@code client.TrackRenderer}）。
  */
 public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEntity {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -55,6 +57,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	private int rowCells = 1;
 	/** 本格端轮偏移 px（车头格 = 诱导轮，车尾格 = 主动轮；中间格 / 单独一格存着不用）。 */
 	private int endDy, endDz;
+	/** TR-6 F 本排悬挂样式 = 平衡肘（整排同值）；bogieKnown = 读到过 / 设过（新放的格第一次服务端 tick 照同排相邻格抄一份）。 */
+	private boolean bogie, bogieKnown;
 	/**
 	 * TR-3 液气悬挂：升高目标 / 当前 m（TR-6 E 起服务端按顶面红石 × 本格行程比例算目标，交给物理当支柱伸出量；客户端画面跟同步值平滑）。
 	 * TR-6 E 本格行程比例 −1..+1（新 NBT 键 {@code TrackHydroGain}，存盘 + 同步，见 {@link TrackHydro}）；{@code hydroCh} = TR-3 旧通道响应，
@@ -281,6 +285,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		super.write(tag, clientPacket);
 		tag.putInt("TrackEndDy", endDy);
 		tag.putInt("TrackEndDz", endDz);
+		tag.putByte("TrackBogie", (byte) (bogie ? 1 : 0));
 		tag.putDouble("TrackHydroTarget", hydroTarget);
 		tag.putDouble("TrackHydroNow", hydroNow);
 		tag.putByteArray("TrackHydroCh", hydroCh.clone());
@@ -316,6 +321,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		super.read(tag, clientPacket);
 		endDy = TrackPose.clampDy(tag.getInt("TrackEndDy"));
 		endDz = TrackPose.clampDz(tag.getInt("TrackEndDz"));
+		// TR-6 F 新键：老档没有 = 扭杆独立
+		bogie = tag.getByte("TrackBogie") != 0;
+		if (tag.contains("TrackBogie")) bogieKnown = true;
 		hydroTarget = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroTarget"));
 		hydroNow = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroNow"));
 		byte[] ch = tag.getByteArray("TrackHydroCh");
@@ -376,6 +384,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 				com.yourname.radaraddon.client.TrackUnwindView.tick(this);
 			}
 		} else {
+			if (!bogieKnown) inheritBogie();
 			stepHydro();
 			if (isLeader()) {
 				stepRow();
@@ -557,7 +566,69 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	@Override
 	protected int trackFlags() {
 		TrackBlockEntity l = leader();
-		return TrackDamage.flags(l.rowState, l.rowNoDrive, roadHp, l.unwind != null && l.unwind.state() >= TrackUnwind.LAYING);
+		return TrackDamage.flags(l.rowState, l.rowNoDrive, roadHp, l.unwind != null && l.unwind.state() >= TrackUnwind.LAYING) | bogieRole();
+	}
+
+	// ---- TR-6 F 平衡肘（整排样式） ----
+
+	/** 本格存的样式（整排同值）。 */
+	public boolean bogie() {
+		return bogie;
+	}
+
+	/** 本排悬挂样式（排尾格那份；两端都能读）：true = 平衡肘。 */
+	public boolean rowBogie() {
+		return leader().bogie;
+	}
+
+	/** 服务端：设本格样式（扳手左键中间格顶面，整排每格都设，{@link TrackAdjust}），存盘、同步、唤醒车。 */
+	public void setBogie(boolean on) {
+		bogieKnown = true;
+		if (bogie == on) return;
+		bogie = on;
+		setChanged();
+		sendData();
+		long ship = boundShipId();
+		if (ship > 0) VsPhysics.wakeById(ship);
+	}
+
+	/** 新放的格（没读到过 TrackBogie）：照同排相邻格（先车头方向、再车尾方向，要已经定了的）抄一份样式，只做一次。 */
+	private void inheritBogie() {
+		bogieKnown = true;
+		BlockState s = getBlockState();
+		if (!(s.getBlock() instanceof TrackBlock)) return;
+		Direction f = s.getValue(TrackBlock.FACING);
+		BlockEntity a = s.getValue(TrackBlock.FRONT) ? level.getBlockEntity(worldPosition.relative(f)) : null;
+		BlockEntity b = s.getValue(TrackBlock.BACK) ? level.getBlockEntity(worldPosition.relative(f.getOpposite())) : null;
+		TrackBlockEntity src = a instanceof TrackBlockEntity t && t.bogieKnown ? t : b instanceof TrackBlockEntity t2 && t2.bogieKnown ? t2 : null;
+		if (src != null && src.bogie) setBogie(true);
+	}
+
+	/** 本格在本排是第几格（0 = 车头格 … rowCells−1 = 排尾格）。 */
+	public int rowIndex() {
+		if (level == null) return 0;
+		refreshRow();
+		Direction f = getBlockState().hasProperty(TrackBlock.FACING) ? getBlockState().getValue(TrackBlock.FACING) : Direction.NORTH;
+		BlockPos d = worldPosition.subtract(leaderPos);
+		return rowCells - 1 - (d.getX() * f.getStepX() + d.getZ() * f.getStepZ());
+	}
+
+	/**
+	 * 本格平衡肘的同组格：本排是平衡肘、本格是中间格且配得上对（{@link TrackBogie#mate}）、两格负重轮都没打坏、同组格已加载 → 那一格；否则 null
+	 * （照旧扭杆独立）。服务端交给物理、客户端画支架用同一套规则。
+	 */
+	@Nullable
+	public TrackBlockEntity bogieMate() {
+		if (level == null || !rowBogie()) return null;
+		int n = rowCells(), i = rowIndex(), j = TrackBogie.mate(i, n);
+		TrackBlockEntity m = j < 0 ? null : rowCell(j);
+		return m != null && TrackBogie.role(i, n, !(roadHp > 0), !(m.roadHp > 0)) != 0 ? m : null;
+	}
+
+	/** 本格交给物理的平衡肘标志（{@link WheelCommand#TRACK_BOGIE_FRONT} / REAR；不成组 = 0）。 */
+	private int bogieRole() {
+		TrackBlockEntity m = bogieMate();
+		return m == null ? 0 : TrackBogie.role(rowIndex(), rowCells(), false, false);
 	}
 
 	/**
