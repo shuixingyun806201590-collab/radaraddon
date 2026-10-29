@@ -8,7 +8,6 @@ import com.yourname.radaraddon.ScanExposureRegistry;
 import com.yourname.radaraddon.VirtualTargetRegistry;
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
-import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
 import com.yourname.radaraddon.sensor.ClutterSample;
 import com.yourname.radaraddon.sensor.IlluminateKind;
@@ -41,7 +40,7 @@ public final class SensorScanOps {
 
     private SensorScanOps() {}
 
-    public static boolean fillSearch(SearchRadarBlockEntity be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
+    public static boolean fillSearch(RadarSetHost be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
         if (!SensorCore.enabled() || be == null || sl == null || ctx == null) return false;
         Vec3 origin = ctx.origin;
         double range = ctx.maxRange;
@@ -76,11 +75,11 @@ public final class SensorScanOps {
      * Search-radar kernel query as {@link #fillSearch} sends it, without overlays or ingest.
      * {@code /radarsight} plans its terrain rays from this so they match the live clutter map.
      */
-    public static RadarQuery searchQuery(SearchRadarBlockEntity be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
+    public static RadarQuery searchQuery(RadarSetHost be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
         RadarQuery q = queryFrom(ctx, sl, RadarQueryMode.RWS);
-        if (be.getRadarMode() == SearchRadarBlockEntity.RadarMode.TWS) {
+        if (be.radarSet().tws) {
             q.mode = RadarQueryMode.TWS;
-            q.halfAzDeg = SearchRadarBlockEntity.TWS_HALF_ANGLE;
+            q.halfAzDeg = be.radarSet().sectorHalf;
         }
         q.rayBudget = SensorTickGate.shouldRun(sl, pos) ? 48 : 24;
         return q;
