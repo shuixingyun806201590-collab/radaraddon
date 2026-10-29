@@ -42,7 +42,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * TR-5：断带后整条履带边开边铺到地上（{@link TrackUnwind}，排尾格；断口按打断那一发的命中点定），全部铺完 = 甩掉（{@link ThrownTrackEntity}，
  * 逐块世界坐标）；铺链期间这一排是光负重轮压在自己铺下的链条上，地上的链条进接地采样（{@link #groundProbe}）。新 NBT 键（排尾格）：
  * {@code TrackUnwindState}（展开状态）/ {@code TrackBreakAt}（断口在环带上的位置）/ {@code TrackLaid}（已铺块数）同步给客户端，
- * {@code TrackUnwindData}（整个状态含已铺板世界坐标，只存盘）。客户端按同一个 TrackUnwind 跟本地车身位姿铺画面（{@code client.TrackUnwindView}）。
+ * {@code TrackUnwindData}（整个状态含已铺板世界坐标；存盘，也同步给客户端）。客户端按同步来的整份状态建本地那份 TrackUnwind，之后跟本地车身位姿
+ * 接着铺画面（{@code client.TrackUnwindView}）。
  */
 public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEntity {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -98,6 +99,11 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** TR-5 客户端：同步来的展开状态 / 已铺块数 / 断口位置（−1 = 没有）。 */
 	private int unwindShown, laidShown;
 	private float breakAtShown = -1f;
+	/** TR-5 客户端：同步来的整份断带状态（{@link TrackUnwind#save} 同格式；没有 = null）：本地那份没有 / 对不上时按它重建，不从断口重新铺。 */
+	@Nullable
+	private double[] unwindSync;
+	/** TR-5 客户端：本排断带链条画面平滑（每个排尾格一份；渲染器是共用的）。 */
+	private final TrackUnwindSmooth unwindSmooth = new TrackUnwindSmooth();
 	/** TR-5 服务端：打断本格履带板那一发的命中点（船坞坐标；排尾格开始断带时按它定断口在环带上的位置）。不存盘。 */
 	@Nullable
 	private Vec3 breakHint;
@@ -281,17 +287,16 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		tag.putDouble("TrackEndHp", endHp);
 		tag.putBoolean("TrackBeltOff", beltOff);
 		if (thrownId != null) tag.putUUID("TrackThrownId", thrownId);
-		// TR-5 断带链条（排尾格；新键）：展开状态 / 断口 / 已铺块数同步；整个状态只存盘
+		// TR-5 断带链条（排尾格；新键）：展开状态 / 断口 / 已铺块数，与整个状态（存盘；也同步给客户端：中途进视距 / 区块重载 /
+		// 方块实体重建的客户端按它接着画，不从断口重新铺——原来那样 C 段冻在客户端此刻的车下、已铺的全丢，铺完换成服务端甩出的实体时整条跳）
 		if (unwind != null && (level == null || !level.isClientSide)) {
 			tag.putByte("TrackUnwindState", (byte) unwind.state());
 			tag.putFloat("TrackBreakAt", (float) unwind.breakFraction());
 			tag.putShort("TrackLaid", (short) unwind.laidCount());
-			if (!clientPacket) {
-				double[] d = unwind.save();
-				long[] bits = new long[d.length];
-				for (int i = 0; i < d.length; i++) bits[i] = Double.doubleToRawLongBits(d[i]);
-				tag.putLongArray("TrackUnwindData", bits);
-			}
+			double[] d = unwind.save();
+			long[] bits = new long[d.length];
+			for (int i = 0; i < d.length; i++) bits[i] = Double.doubleToRawLongBits(d[i]);
+			tag.putLongArray("TrackUnwindData", bits);
 		}
 		if (clientPacket) {
 			tag.putDouble("TrackRepairDone", repairDone);
@@ -318,17 +323,19 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		endHp = hp(tag, "TrackEndHp");
 		beltOff = tag.getBoolean("TrackBeltOff");
 		thrownId = tag.hasUUID("TrackThrownId") ? tag.getUUID("TrackThrownId") : null;
+		double[] ud = null;
+		if (tag.contains("TrackUnwindData")) {
+			long[] bits = tag.getLongArray("TrackUnwindData");
+			ud = new double[bits.length];
+			for (int i = 0; i < bits.length; i++) ud[i] = Double.longBitsToDouble(bits[i]);
+		}
 		if (clientPacket) {
 			unwindShown = tag.getByte("TrackUnwindState");
 			breakAtShown = tag.contains("TrackBreakAt") ? tag.getFloat("TrackBreakAt") : -1f;
 			laidShown = tag.getShort("TrackLaid");
-		} else if (tag.contains("TrackUnwindData")) {
-			long[] bits = tag.getLongArray("TrackUnwindData");
-			double[] d = new double[bits.length];
-			for (int i = 0; i < bits.length; i++) d[i] = Double.longBitsToDouble(bits[i]);
-			unwind = TrackUnwind.load(kind, d);
-		} else {
-			unwind = null;
+			unwindSync = ud;
+		} else if (level == null || !level.isClientSide) {
+			unwind = ud == null ? null : TrackUnwind.load(kind, ud);
 		}
 		if (clientPacket) {
 			repairDone = tag.getDouble("TrackRepairDone");
@@ -450,12 +457,27 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	public TrackUnwind unwind() { return unwind; }
 	/** 客户端画面那一份（client.TrackUnwindView 建 / 清）。 */
 	public void setUnwind(@Nullable TrackUnwind u) {
-		if (level != null && level.isClientSide) unwind = u;
+		if (level == null || !level.isClientSide || unwind == u) return;
+		unwind = u;
+		unwindSmooth.reset();
 	}
+
+	/** 客户端：本排断带链条画面平滑（client.TrackUnwindView 用）。 */
+	public TrackUnwindSmooth unwindSmooth() { return unwindSmooth; }
 	/** 客户端：同步来的展开状态（{@link TrackUnwind#CIRCULATE} / LAYING / DONE；0 = 没断）、断口位置（−1 = 没有）、已铺块数。 */
 	public int unwindShown() { return unwindShown; }
 	public float breakAtShown() { return breakAtShown; }
 	public int laidShown() { return laidShown; }
+	/** 客户端：同步来的整份断带状态（{@link TrackUnwind#load} 读；没有 = null）。 */
+	@Nullable
+	public double[] unwindSync() { return unwindSync; }
+
+	/** 整排每格都加载着（排尾格调用）：有格没加载时客户端的排状态 / 板数是错的，断带画面这一 tick 不动（不清掉、不重建）。 */
+	public boolean rowLoaded() {
+		int n = rowCells();
+		for (int i = 0; i < n - 1; i++) if (rowCell(i) == null) return false;
+		return true;
+	}
 
 	/**
 	 * TR-5 排尾格：按各格此刻减震（服务端 = 物理压缩 / 液气；客户端 = 画面插值）给 {@code u}（可 null）设本排几何，返回本排环带
@@ -489,11 +511,14 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return s.hasProperty(TrackBlock.SKIRT) && s.getValue(TrackBlock.SKIRT);
 	}
 
-	/** TR-5 本排环带板数（车头格诱导轮 / 本格主动轮偏移；与画面同）。 */
+	/**
+	 * TR-5 本排环带板数（车头格诱导轮 / 本格主动轮偏移；与画面同）；车头格没加载 → −1（原来按本格的端轮偏移凑数：板数一变，客户端断带画面
+	 * 从头重建、服务端直接整条甩掉）。
+	 */
 	public int unwindCount() {
 		int n = rowCells();
 		TrackBlockEntity front = n > 1 ? rowCell(0) : this;
-		if (front == null) front = this;
+		if (front == null) return -1;
 		return TrackLoop.linkCount(kind, n, front.endDy, front.endDz, endDy, endDz);
 	}
 
@@ -599,6 +624,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	 */
 	private boolean stepUnwind(int n) {
 		int count = unwindCount();
+		if (count < 0 || !rowLoaded()) return false;
 		double[] fr = unwindFrame(false);
 		if (unwind != null && (unwind.cells != n || unwind.count != count)) {
 			// 这一排格数 / 板数变了：还在车上的就地落下，甩掉
