@@ -9,7 +9,8 @@ package com.yourname.radaraddon.vehicle.wheel;
  * <ul>
  *   <li>升档：e ≥ {@link #UP_E}、驾驶员要的速度还高于本档上限、在加速、高一档的力顶得住现在的阻力，本档呆满 {@link #MIN_IN_GEAR} s；
  *       顶到调速器（e ≥ 0.99）呆满 {@link #MIN_AT_GOVERNOR} s 就升；</li>
- *   <li>降档：e &lt; {@link #DOWN_E}（上坡掉速）或吃满力还在掉速 → 降到 e 回到 ≤ 0.85 的最高档；</li>
+ *   <li>降档：e &lt; {@link #DOWN_E}（上坡掉速）或吃满力还在掉速 → 降到 e 回到 ≤ 0.85 的最高档；吃着力降的档至少保持
+ *       {@link #HOLD_SECONDS} s（不按顶到调速器升、加速升要 ≥ {@link #HOLD_ACCEL}）：过台阶 / 坑时前后两头各顶一下不来回跳；</li>
  *   <li>发动机有响应：要动力时功率按 {@link #SPOOL_UP} s 时间常数从 {@link #SPOOL_MIN} 升到全功率（起步不会一下 1 g）；</li>
  *   <li>动力换档 {@link #SHIFT_SECONDS} s 里力掉到 {@link #SHIFT_FORCE}（行星动力换档，不全断），车身前后一晃；停车 / 换向回 1 档 / 倒 1 档；
  *       吃满力还在掉速（坡上）提前降档。</li>
@@ -41,14 +42,18 @@ public final class TrackGearbox {
 	public static final double UP_MARGIN = 1.1, RESIST_SECONDS = 0.3;
 	/** 升档要求的加速度 m/s²（坡上匀速不升，免得升了又掉速降回来来回跳）。 */
 	public static final double UP_ACCEL = 0.15;
+	/** 吃着力降档后保持低档 s；保持期间要升档得加速到这么多 m/s²（不按顶到调速器升）。 */
+	public static final double HOLD_SECONDS = 2.0, HOLD_ACCEL = 0.3;
 	/** 低于这个车速 m/s 算停住（直接挂 1 档 / 倒 1 档）。 */
 	public static final double STOP_SPEED = 0.4;
+	/** HUD 显示的额定转速 rpm（转速比 1）。 */
+	public static final int RATED_RPM = 2600;
 	/** 怠速 / 变矩器失速时的发动机转速比（HUD / 声音）。 */
 	public static final double IDLE = 0.25, STALL_REV = 0.6;
 
 	private int gear = 1;          // 1..FORWARD 前进，−1..−REVERSE 倒档
 	private int pending;           // 换档目标（0 = 不在换档）
-	private double shiftLeft, inGear, lastV = Double.NaN, accelEst, engine = IDLE, load, used, mass, power, vTopNow, spool, resist;
+	private double shiftLeft, inGear, lastV = Double.NaN, accelEst, engine = IDLE, load, used, mass, power, vTopNow, spool, resist, holdLow;
 
 	public int gear() { return pending != 0 ? pending : gear; }
 	/** 正在换档（动力中断中）。 */
@@ -101,6 +106,7 @@ public final class TrackGearbox {
 		resist += (used - mass * aInst - resist) * Math.min(1.0, dt / RESIST_SECONDS);
 		lastV = v;
 		inGear += dt;
+		holdLow = Math.max(0.0, holdLow - dt);
 		this.mass = mass;
 		this.power = specificPower;
 		this.vTopNow = vTop;
@@ -151,12 +157,14 @@ public final class TrackGearbox {
 		if (a > 1 && lugging) {
 			int to = a - 1;
 			while (to > 1 && Math.abs(v) / gearTop(to - 1, vTop) <= 0.85) to--;
+			if (load >= LUG_LOAD) holdLow = HOLD_SECONDS;
 			return dir * to;
 		}
 		// 升档：快到本档上限、驾驶员还要更快、在加速或已顶到调速器，而且高一档的力还顶得住现在的阻力（坡上顶着调速器也不升，
 		// 免得升了又掉速降回来来回跳）
-		boolean governed = e >= 0.99 && inGear >= MIN_AT_GOVERNOR;
-		if (a < max && e >= UP_E && Math.abs(want) > top * 0.97 && (inGear >= MIN_IN_GEAR && accelEst >= UP_ACCEL || governed)) {
+		boolean governed = e >= 0.99 && inGear >= MIN_AT_GOVERNOR && holdLow <= 0;
+		double upAccel = holdLow > 0 ? HOLD_ACCEL : UP_ACCEL;
+		if (a < max && e >= UP_E && Math.abs(want) > top * 0.97 && (inGear >= MIN_IN_GEAR && accelEst >= upAccel || governed)) {
 			if (tractive(a + 1, v, vTopNow, mass, power) >= resist * UP_MARGIN) return dir * (a + 1);
 		}
 		return gear;

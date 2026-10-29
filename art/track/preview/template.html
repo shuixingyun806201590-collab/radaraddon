@@ -51,11 +51,23 @@ table.read { width: 100%; border-collapse: collapse; font: .8rem var(--mono); fo
 table.read td { padding: 2px 0; border-bottom: 1px solid var(--line); }
 table.read td:last-child { text-align: right; }
 footer { margin-top: 14px; }
+/* TR-4 驾驶 HUD（仿游戏里左下角那块：深底磷光绿）与修理进度条 */
+.drive { position: absolute; left: 10px; bottom: 10px; font: .8rem/1.55 var(--mono); background: rgba(8, 16, 8, .86); color: #8fe388;
+  border: 1px solid #2c4a2c; padding: 6px 10px; border-radius: 3px; pointer-events: none; font-variant-numeric: tabular-nums; min-width: 210px; }
+.drive .bar { display: inline-block; vertical-align: middle; width: 92px; height: 7px; background: #203828; margin: 0 6px; position: relative; }
+.drive .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #8fe388; }
+.drive .bar i.hot { background: #e0a030; }
+.drive .warn { color: #ffb030; } .drive .bad { color: #ff5050; } .drive .dim { color: #e0e060; }
+.repair { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); text-align: center; font: 600 .82rem var(--mono);
+  color: #8fe388; pointer-events: none; text-shadow: 0 1px 2px #000; }
+.repair .bar { width: 180px; height: 8px; background: rgba(16, 24, 16, .8); border: 1px solid #2c4a2c; margin: 4px auto 0; position: relative; }
+.repair .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #8fe388; }
+canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); }
 </style>
 
 <header>
   <h1>履带试验台</h1>
-  <span class="sub">radaraddon TR-2 · 整圈履带 · 扳手调诱导轮 / 主动轮 · 马克菱形构型 · 越障 / 过沟 / 急刹演示 · 履带印与扬尘</span>
+  <span class="sub">radaraddon TR-2 / TR-3 / TR-4 · 整圈履带 · 越障 / 爬坡 / 过坑 · 战雷式自动档 · 整条宽度接地 · 穿甲断履带 / 甩带 / 扳手修</span>
   <nav aria-label="视图">
     <button id="tabModel" aria-pressed="true">模型与外形</button>
     <button id="tabReplay" aria-pressed="false">整车仿真回放</button>
@@ -65,6 +77,8 @@ footer { margin-top: 14px; }
 <main>
   <div class="view" id="view">
     <div class="hud" id="hud"></div>
+    <div class="drive" id="drive" hidden></div>
+    <div class="repair" id="repair" hidden></div>
   </div>
   <aside>
     <section class="group" id="modelPanel">
@@ -94,6 +108,18 @@ footer { margin-top: 14px; }
       <div class="field"><label for="dzF">诱导轮 ←</label><input type="range" id="dzF" step="1"><output id="dzFOut"></output></div>
       <div class="field"><label for="dyR">主动轮 ↑</label><input type="range" id="dyR" step="1"><output id="dyROut"></output></div>
       <div class="field"><label for="dzR">主动轮 →</label><input type="range" id="dzR" step="1"><output id="dzROut"></output></div>
+      <span class="label">损伤（TR-4，同游戏画面）</span>
+      <div class="row" role="group" aria-label="损伤">
+        <button class="btn" data-dmg="ok" aria-pressed="true">完好</button>
+        <button class="btn" data-dmg="hit" aria-pressed="false">中弹</button>
+        <button class="btn" data-dmg="broken" aria-pressed="false">断带</button>
+        <button class="btn" data-dmg="off" aria-pressed="false">甩掉</button>
+        <button class="btn" data-dmg="road" aria-pressed="false">负重轮坏</button>
+        <button class="btn" data-dmg="idler" aria-pressed="false">诱导轮坏</button>
+        <button class="btn" data-dmg="sprocket" aria-pressed="false">主动轮坏</button>
+        <button class="btn" data-dmg="cycle" aria-pressed="false">中弹 → 甩带 → 修理</button>
+      </div>
+      <p class="note" id="dmgNote">只有大炮穿甲弹、机炮穿甲弹、破甲射流伤履带；爆炸、破片、机枪弹打不坏。</p>
       <span class="label">运动</span>
       <div class="field"><label for="rpm">传动杆</label><input type="range" id="rpm" min="-128" max="128" step="4" value="-32"><output id="rpmOut"></output></div>
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="35"><output id="compOut"></output></div>
@@ -111,12 +137,13 @@ footer { margin-top: 14px; }
           <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
         </select>
         <select id="cam" aria-label="镜头" style="width:auto">
-          <option value="side">侧面</option><option value="chase">尾随</option><option value="top">俯视</option>
+          <option value="side">侧面</option><option value="chase">尾随</option><option value="front">正面</option><option value="top">俯视</option>
         </select>
       </div>
       <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="时间">
+      <canvas class="chart" id="chart" width="560" height="264" aria-label="车速与档位曲线" hidden></canvas>
       <table class="read" id="readout"></table>
-      <p class="note">地面上的深色条带是履带印（游戏里按地面材质：土 / 草 / 沙 / 雪深，石头淡，水里没有；急刹抱死时是拖痕），黄褐色小点是扬尘，60 Hz 物理回放里按地速与打滑生成，同游戏规则。</p>
+      <p class="note">地面上的深色条带是履带印（游戏里按地面材质：土 / 草 / 沙 / 雪深，石头淡，水里没有；急刹抱死时是拖痕），黄褐色小点是扬尘（游戏里用本模组 / 面包军火库的尘土粒子按地面颜色染，不用原版粒子），60 Hz 物理回放里按地速与打滑生成，同游戏规则。左下角是游戏里坐在履带车上看到的驾驶 HUD。</p>
     </section>
   </aside>
 </main>
@@ -359,18 +386,109 @@ function buildRow(kind, n, right, skirt, shaftFirst) {
   return { g, cells, right, skirt, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
 }
 function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_END ? ro : [0, 0]; }
-function poseRow(row, kind, comps, dist, fo, ro) {
-  row.cells.forEach((c, i) => applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt)));
+function poseRow(row, kind, comps, dist, fo, ro, dmg) {
+  row.cells.forEach((c, i) => {
+    applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt));
+    // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackRenderer.tilt / shade）
+    const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100;
+    tilt(c.bones.road, !(roadHp > 0)); tilt(c.bones.idler, c.type !== MID && !(endHp > 0)); tilt(c.bones.sprocket, c.type !== MID && !(endHp > 0));
+    paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
+  });
   const us = comps.map(c => susp(kind, c)), n = us.length;
-  const lk = loopLinks(kind, us, fo, ro, dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
+  let lk = loopLinks(kind, us, fo, ro, dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
+  const shade = lk.map(q => hpShade(dmg ? dmg.belt[cellOf(q[1], n)] : 100)), hide = lk.map(() => false);
+  if (dmg && dmg.off) lk = [];
+  else if (dmg) {
+    // TR-4 断带 / 诱导轮坏：上段塌到负重轮上；断带再在断口拿掉两块板、两头翘起 / 垂下（断口跟着履带走）
+    const breakCell = dmg.belt.findIndex(h => !(h > 0)), idlerDead = n > 1 && !(dmg.end[0] > 0);
+    if (breakCell < 0) dmg.breakLink = -1;
+    if (breakCell >= 0 || idlerDead) sag(kind, us, lk);
+    if (breakCell >= 0) {
+      if (!(dmg.breakLink >= 0 && dmg.breakLink < lk.length)) dmg.breakLink = topLinkOver(lk, breakCell, n);
+      breakAt(kind, us, lk, shade, hide, dmg.breakLink);
+    }
+  }
   while (row.links.length < lk.length) { const L = row.template.clone(); row.leader.root.add(L); row.links.push(L); }
   const mz = row.right ? 1 : -1, base = row.template.userData.base;
   row.links.forEach((L, k) => {
-    L.visible = k < lk.length;
+    L.visible = k < lk.length && !hide[k];
     if (!L.visible) return;
     L.position.set(base.x, lk[k][0], mz * lk[k][1]); L.rotation.x = mz * lk[k][2];
+    paint(L, shadeMat(shade[k]));
   });
   return lk.length;
+}
+
+// ---------- TR-4 损伤画面（与 TrackRenderer.java 同式：sag / topLinkOver / breakAt / loose） ----------
+const SHADE_MATS = new Map();
+function shadeMat(s) {
+  s = Math.round(s * 20) / 20;
+  if (s >= 1) return MAT;
+  if (!SHADE_MATS.has(s)) { const m = MAT.clone(); m.color.setScalar(s); SHADE_MATS.set(s, m); }
+  return SHADE_MATS.get(s);
+}
+function hpShade(hp) { return !(hp > 0) ? 0.32 : hp >= 100 ? 1 : 0.55 + 0.4 * hp / 100; }
+function paint(obj, mat) { obj.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && o.material !== SHAFT_MAT && o.material !== SHAFT_DARK) o.material = mat; }); }
+function tilt(bone, dead) { bone.rotation.order = "ZYX"; bone.rotation.z = dead ? -0.2 : 0; bone.rotation.y = dead ? 0.1 : 0; }
+function cellOf(z, n) { return Math.max(0, Math.min(n - 1, Math.round(n - 1 + z / 16))); }
+function sag(kind, us, lk) {
+  const p = P(kind), n = us.length;
+  let zMin = Infinity, zMax = -Infinity;
+  for (const q of lk) if (Math.cos(q[2]) <= -0.9) { zMin = Math.min(zMin, q[1]); zMax = Math.max(zMax, q[1]); }
+  if (!(zMax - zMin > 1)) return;
+  for (const q of lk) {
+    if (Math.cos(q[2]) > -0.9) continue;
+    const clear = q[0] - p.belt / 2 - (C.HUB_Y + us[cellOf(q[1], n)] + p.road_r);
+    if (!(clear > 0)) continue;
+    q[0] -= clear * Math.min(1, 1.6 * Math.sin(PI * (q[1] - zMin) / (zMax - zMin)));
+  }
+}
+function topLinkOver(lk, breakCell, n) {
+  const zb = 16 * (breakCell - (n - 1));
+  let best = -1, high = 0, bestD = Infinity;
+  lk.forEach((q, k) => {
+    if (q[0] > lk[high][0]) high = k;
+    if (Math.cos(q[2]) > -0.7) return;
+    const d = Math.abs(q[1] - zb); if (d < bestD) { bestD = d; best = k; }
+  });
+  return best >= 0 ? best : high;
+}
+function breakAt(kind, us, lk, shade, hide, kb) {
+  const count = lk.length; if (count < 5) return;
+  for (let j = 0; j < 2; j++) hide[(kb + j) % count] = true;
+  loose(kind, us, lk, shade, (kb - 1 + count) % count, true);
+  loose(kind, us, lk, shade, (kb + 2) % count, false);
+  const a = (kb - 2 + count) % count, b = (kb + 3) % count;
+  shade[a] = Math.min(shade[a], 0.55); shade[b] = Math.min(shade[b], 0.55);
+}
+function loose(kind, us, lk, shade, k, freeAhead) {
+  const q = lk[k], th = q[2], ny = -Math.cos(th), h = C.LINK_PITCH / 2, sgn = freeAhead ? 1 : -1, p = P(kind);
+  const ey = q[0] - sgn * h * -Math.sin(th), ez = q[1] - sgn * h * Math.cos(th);
+  let d;
+  if (ny > 0.7) d = sgn * 0.5;
+  else if (ny < -0.7) d = 0;
+  else {
+    let want = (sgn * PI / 2 - th) % TWO_PI; if (want > PI) want -= TWO_PI; if (want < -PI) want += TWO_PI;
+    d = Math.max(-1.2, Math.min(1.2, want));
+    const floor = C.HUB_Y - p.r + p.belt / 2 + us[cellOf(ez, us.length)] - p.belt / 2;
+    for (let i = 0; i < 8 && ey + sgn * 2 * h * -Math.sin(th + d) < floor; i++) d *= 0.6;
+  }
+  const th2 = th + d;
+  q[2] = th2; q[0] = ey + sgn * h * -Math.sin(th2); q[1] = ez + sgn * h * Math.cos(th2);
+  shade[k] = 0.32;
+}
+/** 地上那条甩掉的履带（ThrownTrackEntity）：count 块平铺，按 at(k) 给每块的世界位置 / 偏航。 */
+function thrownChain(row, count, at) {
+  const g = new THREE.Group();
+  for (let k = 0; k < count; k++) {
+    const holder = new THREE.Group(), L = row.template.clone();
+    L.visible = true; L.position.set(0, 0, 0); L.rotation.set(0, 0, 0);
+    paint(L, shadeMat(k % 7 === 3 ? 0.55 : 0.85));
+    holder.add(L); holder.scale.setScalar(1 / 16);
+    const [x, y, z, yaw] = at(k); holder.position.set(x, y, z); holder.rotation.y = yaw;
+    g.add(holder);
+  }
+  return g;
 }
 
 // ---------- 场景（光照仿 MC 方块明暗：顶 1.0 / 南北 0.8 / 东西 0.6 / 底 0.5，不过曝） ----------
@@ -392,7 +510,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 
 const bench = new THREE.Group(); scene.add(bench);
 const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null,
-            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0 };
+            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0 };
 function fitsSkirt() { return Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
 function syncSliders() {
   for (const [id, v] of [["dyF", B.fo[0]], ["dzF", B.fo[1]], ["dyR", B.ro[0]], ["dzR", B.ro[1]]]) {
@@ -418,7 +536,8 @@ function showBench() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 16), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
   ground.rotation.x = -PI / 2; ground.position.set(0, gy, B.n / 2); bench.add(ground);
   bench.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(B.right ? 1.3 : -1.3, gy + 0.02, 0.6), 1.4, 0x2f6f9f, 0.3, 0.2));
-  B.row = row; B.ground = ground; B.extShaft = ext;
+  B.row = row; B.ground = ground; B.extShaft = ext; B.chain = null;
+  setDamage(B.dmgMode);
   const tall = Math.max(B.fo[0], B.ro[0]) / 16;
   camera.position.set(B.right ? 3.4 + 0.45 * B.n + tall : -3.4 - 0.45 * B.n - tall, 1.2 + tall * 0.6, B.n / 2 + 0.8 + 0.35 * B.n);
   controls.target.set(0, 0.25 + tall * 0.4, (B.n - 1) / 2);
@@ -435,6 +554,84 @@ function specs() {
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 }
+// ---------- TR-4 试验台损伤：各状态与"中弹 → 甩带 → 修理"全过程 ----------
+const DMG_TEXT = { ok: "完好", hit: "中弹：机炮穿甲 2 发（履带板 35 / 60，负重轮 70）→ 变暗", broken: "断带：断口跟着履带走、上段塌在负重轮上；车开 1.5 m 就甩掉",
+  off: "甩掉：轮上没履带，光负重轮着地；地上那条留在原地，开回去扳手长按接上", road: "负重轮打坏：歪在轴上、焦黑，那格不承重",
+  idler: "诱导轮打坏：履带松了（上段塌），再开 4 m 脱带", sprocket: "主动轮打坏：歪、焦黑，这一侧不能驱动", cycle: "" };
+function freshDmg(n) { return { belt: new Array(n).fill(100), road: new Array(n).fill(100), end: new Array(n).fill(100), off: false, breakLink: -1 }; }
+function setDamage(mode) {
+  B.dmgMode = mode; B.cycT = 0; B.thrownDist = 0;
+  const n = B.n, d = freshDmg(n), mid = Math.min(n - 1, 2);
+  if (mode === "hit") { d.belt[mid] = 35; d.belt[Math.max(0, mid - 1)] = 60; d.road[mid] = 70; }
+  if (mode === "broken") d.belt[mid] = 0;
+  if (mode === "off") d.off = true;
+  if (mode === "road") d.road[mid] = 0;
+  if (mode === "idler") d.end[0] = 0;
+  if (mode === "sprocket") d.end[n - 1] = 0;
+  B.dmg = d; showChain(d.off);
+  document.querySelectorAll("[data-dmg]").forEach(x => x.setAttribute("aria-pressed", x.dataset.dmg === mode));
+  document.getElementById("repair").hidden = true;
+}
+// 甩掉的那条：在这一排外侧平铺在地上（游戏里留在甩下来的地方）
+function showChain(on) {
+  if (B.chain) { bench.remove(B.chain); B.chain = null; }
+  if (!on || !B.row) return;
+  const p = P(B.kind), sx = (B.right ? 1 : -1) * (p.x_c / 16 + 0.95), gy = (C.HUB_Y - p.r) / 16 + p.belt / 32;
+  B.chain = thrownChain(B.row, linkCount(B.kind, B.n, B.fo, B.ro), k => [sx + 0.05 * Math.sin(k * 0.4), gy, -0.5 + k * C.LINK_PITCH / 16, 0.05 * Math.cos(k * 0.4)]);
+  bench.add(B.chain);
+}
+// 火花（命中 / 扳手敲击）：点精灵，自有贴图，不是原版粒子
+const SPARK_CAP = 200, sparkGeo = new THREE.BufferGeometry(), sparks = [];
+sparkGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(SPARK_CAP * 3), 3));
+sparkGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(SPARK_CAP * 4), 4));
+const sparkCv = document.createElement("canvas"); sparkCv.width = sparkCv.height = 16;
+{ const g2 = sparkCv.getContext("2d"), gr = g2.createRadialGradient(8, 8, 0, 8, 8, 8); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g2.fillStyle = gr; g2.fillRect(0, 0, 16, 16); }
+const sparkPts = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.09, map: new THREE.CanvasTexture(sparkCv), transparent: true, vertexColors: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+sparkPts.frustumCulled = false; scene.add(sparkPts);   // 挂在场景上（bench.clear() 不会清掉；试验台坐标 = 世界坐标）
+function burst(x, y, z, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TWO_PI, u = Math.random() * 2 - 1, s = speed * (0.4 + Math.random());
+    sparks.push({ x, y, z, vx: Math.cos(a) * Math.sqrt(1 - u * u) * s, vy: Math.abs(u) * s + 0.5, vz: Math.sin(a) * Math.sqrt(1 - u * u) * s, age: 0, life: 0.35 + Math.random() * 0.4 });
+    if (sparks.length > SPARK_CAP) sparks.shift();
+  }
+}
+function stepSparks(dt) {
+  const pos = sparkGeo.attributes.position.array, col = sparkGeo.attributes.color.array;
+  let j = 0;
+  for (const s of sparks) {
+    s.age += dt; if (s.age > s.life) continue;
+    s.vy -= 9.8 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+    pos.set([s.x, s.y, s.z], j * 3); const f = 1 - s.age / s.life; col.set([1, 0.75 + 0.25 * f, 0.35 * f, f], j * 4); j++;
+  }
+  for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].age > sparks[i].life) sparks.splice(i, 1);
+  sparkGeo.setDrawRange(0, j); sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.color.needsUpdate = true;
+}
+// 全过程：开着 → 大炮穿甲弹打断第 3 格履带板（火花）→ 断带开 1.5 m 甩掉 → 停车 → 扳手长按 8 s 接回 → 修好开走
+const CYC = { hit: 3, stop: 1.6, repair: 8 };
+function cycleStep(dt) {
+  const p = P(B.kind), n = B.n, mid = Math.min(n - 1, 2), d = B.dmg, rep = document.getElementById("repair");
+  const sideX = (B.right ? 1 : -1) * p.x_c / 16, topY = (p.y_i + p.idler_rho) / 16, cellZ = mid;
+  const prevT = B.cycT; B.cycT += dt; const t = B.cycT;
+  if (prevT < CYC.hit && t >= CYC.hit) { d.belt[mid] = 0; burst(sideX * 1.15, topY, cellZ, 60, 3.2); }
+  if (t < CYC.hit) { rep.hidden = true; return { rpm: -40, text: "开着：右侧履带完好" }; }
+  if (!d.off) {
+    B.thrownDist += Math.abs(16 * p.speed_per_rpm) * dt;
+    if (B.thrownDist >= 1.5) { d.off = true; B.offAt = t; showChain(true); burst(sideX, topY * 0.6, n - 1, 25, 2); }
+    return { rpm: -16, text: `<b>大炮穿甲弹命中</b> 第 ${mid + 1} 格履带板 100 → 0：断带（断口跟着履带走、上段塌下）<br>断带后又开了 <b>${B.thrownDist.toFixed(1)}</b> / 1.5 m` };
+  }
+  const since = t - B.offAt;
+  if (since < CYC.stop) return { rpm: Math.round(-16 * (1 - since / CYC.stop)), text: "<b>履带甩掉了</b>：地上那条留在原地，这一侧不能驱动 / 刹车" };
+  const rt = since - CYC.stop;
+  if (rt < CYC.repair) {
+    const frac = rt / CYC.repair;
+    if (Math.floor(rt / 0.6) !== Math.floor((rt - dt) / 0.6)) burst(sideX * 1.1, 0.25, n - 1 + 0.3, 10, 1.6);
+    rep.hidden = false; rep.innerHTML = `扳手修理 · 接回履带 ${Math.round(frac * 100)}%<div class="bar"><i style="width:${(frac * 100).toFixed(0)}%"></i></div>`;
+    return { rpm: 0, text: "玩家下车、拿 Create 扳手对着这一排<b>长按右键</b>（车停住、地上那条在 6 m 内）" };
+  }
+  if (d.off) { d.off = false; d.belt.fill(100); d.breakLink = -1; showChain(false); rep.hidden = true; }
+  if (rt > CYC.repair + 3.5) { setDamage("cycle"); }
+  return { rpm: -40, text: "<b>修好了</b>：耐久 100，原来的手感（直线不偏）" };
+}
 function smooth(x, target, dt) { return x + (target - x) * (1 - Math.pow(0.5, dt / 0.06)); }
 function updateBench(dt) {
   const p = P(B.kind);
@@ -444,6 +641,10 @@ function updateBench(dt) {
   if (B.demo) {
     rpm = Math.round(-48 * Math.sin(B.t * 0.35));
     compPct = p.sag + 0.25 * Math.sin(B.t * 1.7) * Math.max(0, Math.sin(B.t * 0.3));
+  }
+  let phase = null;
+  if (B.dmgMode === "cycle") { const c = cycleStep(dt); rpm = c.rpm; phase = c.text; compPct = p.sag; }
+  if (B.demo || B.dmgMode === "cycle") {
     document.getElementById("rpm").value = rpm;
     document.getElementById("comp").value = Math.round(compPct * 100);
   }
@@ -455,10 +656,11 @@ function updateBench(dt) {
   const local = B.right ? B.shaftAngle : -B.shaftAngle;
   B.row.cells[0].shaft.rotation.x = local; B.extShaft.rotation.x = B.shaftAngle;
   const comps = B.row.cells.map((_, i) => Math.max(0, B.comp + 0.03 * Math.sin(B.t * 2.3 + i * 1.1)));
-  const count = poseRow(B.row, B.kind, comps, B.dist, B.fo, B.ro);
+  const count = poseRow(B.row, B.kind, comps, B.dist, B.fo, B.ro, B.dmg);
+  stepSparks(dt);
   document.getElementById("rpmOut").textContent = rpm + " RPM";
   document.getElementById("compOut").textContent = (B.comp * 100).toFixed(0) + " cm";
-  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${susp(B.kind, B.comp).toFixed(1)}</b> px · 整圈 <b>${count}</b> 块<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排`;
+  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${susp(B.kind, B.comp).toFixed(1)}</b> px · 整圈 <b>${count}</b> 块<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排<br>${phase || DMG_TEXT[B.dmgMode] || ""}`;
 }
 
 // ---------- 整车回放（含履带印 / 扬尘） ----------
@@ -466,21 +668,38 @@ const world = new THREE.Group();
 const car = new THREE.Group(); world.add(car);
 let rows = [], terrainGroup = null;
 const SCEN = [
-  ["drive", "起步 → 急刹", "两侧传动杆 256 RPM，加速度 4 m/s²，到速后红石满刹：履带抱死在地上滑（画面停转、拖痕、扬尘），只剩动摩擦，刹车距离 ≈ 理想 × 1.18。"],
-  ["wallD", "1.5 格墙：默认构型", "默认诱导轮位置越障 1 格：开到 1.5 格墙前顶住上不去（车体按方块碰撞，不会被顶飞）。"],
-  ["wallM", "1.5 格墙：马克菱形", "扳手把诱导轮 / 主动轮抬高外移成马克菱形：越障约 1.9 格，直接开上 1.5 格墙。"],
-  ["ditchD", "宽沟：默认构型", "开进 1.5 格深、比车长 3 格的沟：下得去，对面沟壁爬不上。"],
-  ["ditchM", "宽沟：马克菱形", "同一条沟，马克菱形顺坡下沟、再爬上对面沟壁。"],
-  ["gap", "跨 1.5 格宽深沟", "4 m/s 冲过 1.5 格宽、4 格深的沟：车身比沟长，前几格悬空时其余格托住，不栽头。"],
-  ["step", "上 1 格台阶", "3 m/s 开上 1 格台阶（台阶辅助把 ≤ 越障高度的台阶变成斜坡）。"],
-  ["diffturn", "转速差转弯", "8 m/s 直行后右侧转速降到一半：两侧履带速度不同 → 往慢的一侧转（滑移转向）。"],
-  ["pivot", "原地转向", "左侧前进 3 m/s、右侧后退 3 m/s → 原地右转（两侧履带都在打滑空转）；5 s 后松开、刹停。"],
+  ["TR-4 自动档 / 宽度采样 / 损伤", "gears", "自动档：平地起步逐级升档", "两侧 256 RPM、默认功率重量比 20 hp/t：1 档起步，转速到顶且还在加速、高一档的力够用才升一档，1 → 6 逐级升（不跳档、不来回跳），换档 0.25 s 力掉一半（车身一晃）；最终到直驱地速。左下角 HUD 显示档位 / 转速 / 车速。"],
+  ["TR-4 自动档 / 宽度采样 / 损伤", "hillgear", "自动档：冲 30° 坡自动降档", "6 m/s 冲上 30° 坡：掉速后自动降到 1–2 档、低档扭矩大爬上去，坡上不升档（不搜档）。"],
+  ["TR-4 自动档 / 宽度采样 / 损伤", "edge", "宽度采样：半条履带压在方块边上", "TR-4：左侧履带外半边压在 1 格高方块上。三条剖面（中线 + 两侧）取顶得最高的：车身朝悬空的一侧倾，履带不穿进方块（≤ 5 cm），静置不晃。"],
+  ["TR-4 自动档 / 宽度采样 / 损伤", "edgeOld", "宽度采样：改前对照（只采中线）", "改前只看履带中线：中线在方块外，外半边直接穿进方块 0.4–0.7 m，车身倾得也少（轻型约 11°，改后约 17°、履带压在方块边上）。"],
+  ["TR-4 自动档 / 宽度采样 / 损伤", "thrown", "右侧履带被打断甩掉 → 往右偏", "右侧履带已甩掉（地上那条留在原地）：右侧只剩光负重轮、不驱动不刹车。两侧同转速前进 → 车往右偏。"],
+  ["TR-4 自动档 / 宽度采样 / 损伤", "thrownpiv", "甩带后原地转向 → 绕坏侧打转", "右侧没履带时左进右退：转不了原地，只能绕右侧打转（中心漂移十几米）。"],
+  ["TR-4 自动档 / 宽度采样 / 损伤", "sprocket", "右侧主动轮打坏 → 往右偏", "右侧主动轮被穿甲弹打坏（歪、焦黑）：履带还在但不驱动，同样往右偏。"],
+  ["TR-3 越障 / 爬坡", "kerb", "过路肩", "2 m/s 过 0.375 m 高的坎：整格接地外形 + 画面环带同一组圆，履带下段包住坎角，不穿进去。"],
+  ["TR-3 越障 / 爬坡", "step1d", "默认设定上 1 格台阶", "停在 1 格台阶前、默认设定起步直接开上去（TR-3 起驱动力按坡度补，不再顶住）。"],
+  ["TR-3 越障 / 爬坡", "pit", "从坑里爬出（两级台阶）", "1 格深的坑里起步，出口两级 1 格台阶，一级一级爬出来。"],
+  ["TR-3 越障 / 爬坡", "ramp30", "爬 30° 坡", "30° 光滑坡（5 m 高），默认设定从坡脚起爬到顶。"],
+  ["TR-2 越障 / 转向 / 急刹", "drive", "起步 → 急刹", "两侧传动杆 256 RPM，加速度 4 m/s²，到速后红石满刹：履带抱死在地上滑（画面停转、拖痕、扬尘），只剩动摩擦，刹车距离 ≈ 理想 × 1.18。"],
+  ["TR-2 越障 / 转向 / 急刹", "wallD", "1.5 格墙：默认构型", "默认诱导轮位置越障 1 格：开到 1.5 格墙前顶住上不去（车体按方块碰撞，不会被顶飞）。"],
+  ["TR-2 越障 / 转向 / 急刹", "wallM", "1.5 格墙：马克菱形", "扳手把诱导轮 / 主动轮抬高外移成马克菱形：越障约 1.9 格，直接开上 1.5 格墙。"],
+  ["TR-2 越障 / 转向 / 急刹", "ditchD", "宽沟：默认构型", "开进 1.5 格深、比车长 3 格的沟：下得去，对面沟壁爬不上。"],
+  ["TR-2 越障 / 转向 / 急刹", "ditchM", "宽沟：马克菱形", "同一条沟，马克菱形顺坡下沟、再爬上对面沟壁。"],
+  ["TR-2 越障 / 转向 / 急刹", "gap", "跨 1.5 格宽深沟", "4 m/s 冲过 1.5 格宽、4 格深的沟：车身比沟长，前几格悬空时其余格托住，不栽头。"],
+  ["TR-2 越障 / 转向 / 急刹", "step", "上 1 格台阶（TR-2）", "3 m/s 开上 1 格台阶（台阶辅助把 ≤ 越障高度的台阶变成斜坡）。"],
+  ["TR-2 越障 / 转向 / 急刹", "diffturn", "转速差转弯", "8 m/s 直行后右侧转速降到一半：两侧履带速度不同 → 往慢的一侧转（滑移转向）。"],
+  ["TR-2 越障 / 转向 / 急刹", "pivot", "原地转向", "左侧前进 3 m/s、右侧后退 3 m/s → 原地右转（两侧履带都在打滑空转）；5 s 后松开、刹停。"],
 ];
 const KIND_OF = { track_l: "light", track_h: "heavy" };
 const scenSel = document.getElementById("scenario");
-for (const [key, title] of SCEN) for (const [id, name] of [["track_l", "轻型"], ["track_h", "重型"]])
-  if (DATA.replays[key + "_" + id]) scenSel.add(new Option(name + "：" + title, key + "_" + id));
-const R = { rep: null, frames: null, t: 0, t0: 0, t1: 1, playing: true, rate: 1, offs: [0, 0], lastI: -1 };
+{
+  const groups = {};
+  for (const [grp, key, title] of SCEN) for (const [id, name] of [["track_l", "轻型"], ["track_h", "重型"]]) {
+    if (!DATA.replays[key + "_" + id]) continue;
+    if (!groups[grp]) { groups[grp] = document.createElement("optgroup"); groups[grp].label = grp; scenSel.appendChild(groups[grp]); }
+    groups[grp].appendChild(new Option(name + "：" + title, key + "_" + id));
+  }
+}
+const R = { rep: null, frames: null, t: 0, t0: 0, t1: 1, playing: true, rate: 1, offs: [0, 0], lastI: -1, chain: null, gearAt: 0 };
 function buildCar(rep) {
   car.clear(); rows = [];
   const kind = KIND_OF[rep.kind], com = rep.com, W = rep.width, N = rep.cells;
@@ -497,34 +716,60 @@ function buildCar(rep) {
     const row = buildRow(kind, N, right, skirt, true);
     row.g.position.set((right ? W - 1 : 0) + 0.5 - com[0], 64 - com[1], 0.5 - com[2]);
     car.add(row.g); rows.push(row);
+    // TR-4 损伤标志（WheelCommand.TRACK_*：1 不驱动、2 甩掉光负重轮、4 负重轮没了）→ 同游戏的损伤画面
+    const f = rep.dmg ? rep.dmg.slice((right ? 1 : 0) * N, (right ? 1 : 0) * N + N) : new Array(N).fill(0);
+    const off = f.every(x => x & 2), noDrive = f.some(x => x & 1);
+    row.dmg = { belt: new Array(N).fill(100), road: f.map(x => (x & 4) ? 0 : 100), end: new Array(N).fill(100), off, breakLink: -1 };
+    if (noDrive && !off) row.dmg.end[N - 1] = 0;
+    row.status = off ? "off" : noDrive ? "nodrive" : "ok";
   }
   return kind;
 }
-function terrainH(name, param, cells, z) {
+function terrainH(name, param, cells, z, x, x0) {
   if (name === "step") return z < -12 ? 64 : 63;
   if (name === "wall") return z < -12 ? 63 + param : 63;
   if (name === "ditch") return z < -12 && z > -12 - (cells + 3) ? 63 - param : 63;
   if (name === "gap") return z < -12 && z > -12 - param ? 59 : 63;
+  if (name === "kerb") return z < -10.25 && z > -10.75 ? 63.375 : 63;
+  if (name === "step1") return z < -cells / 2 - 1.5 ? 64 : 63;
+  if (name === "pit") { const s1 = -cells / 2 - 1.5, s2 = s1 - cells - 1; return z < s2 ? 64 : z < s1 ? 63 : 62; }
+  if (name === "ramp") { const d = -cells / 2 - 1 - z; return d <= 0 ? 63 : 63 + Math.min(5, d * Math.tan(PI / 6)); }
+  if (name === "edge") return x !== undefined && x < x0 ? 64 : 63;
   return 63;
+}
+// 沿 z 的地面剖面（z 从 +200 到 −1000，竖直台阶用两个同 z 点）；与 terrainH 同一套地形
+function profile(rep) {
+  const n = rep.cells, q = rep.param;
+  switch (rep.terrain) {
+    case "step": return [[200, 63], [-12, 63], [-12, 64], [-1000, 64]];
+    case "wall": return [[200, 63], [-12, 63], [-12, 63 + q], [-1000, 63 + q]];
+    case "ditch": { const f = -12 - (n + 3); return [[200, 63], [-12, 63], [-12, 63 - q], [f, 63 - q], [f, 63], [-1000, 63]]; }
+    case "gap": return [[200, 63], [-12, 63], [-12, 59], [-12 - q, 59], [-12 - q, 63], [-1000, 63]];
+    case "kerb": return [[200, 63], [-10.25, 63], [-10.25, 63.375], [-10.75, 63.375], [-10.75, 63], [-1000, 63]];
+    case "step1": { const s = -n / 2 - 1.5; return [[200, 63], [s, 63], [s, 64], [-1000, 64]]; }
+    case "pit": { const s1 = -n / 2 - 1.5, s2 = s1 - n - 1; return [[200, 62], [s1, 62], [s1, 63], [s2, 63], [s2, 64], [-1000, 64]]; }
+    case "ramp": { const z0 = -n / 2 - 1, run = 5 / Math.tan(PI / 6); return [[200, 63], [z0, 63], [z0 - run, 68], [-1000, 68]]; }
+    default: return [[200, 63], [-1000, 63]];
+  }
 }
 function buildTerrain(rep) {
   if (terrainGroup) world.remove(terrainGroup);
   const g = new THREE.Group();
   const cv = document.createElement("canvas"); cv.width = 32; cv.height = 32;
   const x = cv.getContext("2d"); x.fillStyle = "#7b6f52"; x.fillRect(0, 0, 32, 32); x.fillStyle = "#71664b"; x.fillRect(0, 0, 16, 16); x.fillRect(16, 16, 16, 16);
-  const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.magFilter = THREE.NearestFilter;
-  const mat = (w, d) => { const t = tx.clone(); t.needsUpdate = true; t.repeat.set(w, d); return new THREE.MeshLambertMaterial({ map: t }); };
-  // 地形沿 z 分段：每段一块顶面在该高度的方块柱（z 从 +200 到 −1000）
-  const cuts = [200];
-  const add = z => cuts.push(z);
-  if (rep.terrain === "step" || rep.terrain === "wall") add(-12);
-  if (rep.terrain === "ditch") { add(-12); add(-12 - (rep.cells + 3)); }
-  if (rep.terrain === "gap") { add(-12); add(-12 - rep.param); }
-  cuts.push(-1000);
-  for (let i = 0; i + 1 < cuts.length; i++) {
-    const z0 = cuts[i], z1 = cuts[i + 1], h = terrainH(rep.terrain, rep.param, rep.cells, (z0 + z1) / 2), d = z0 - z1;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(400, h - 50, d), mat(200, d / 2));
-    b.position.set(0, (h + 50) / 2, (z0 + z1) / 2); g.add(b);
+  const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.magFilter = THREE.NearestFilter; tx.repeat.set(0.5, 0.5);
+  const mat = new THREE.MeshLambertMaterial({ map: tx });
+  // 剖面挤出成 400 m 宽的地形（形状 x = 世界 z，挤出方向 = 世界 −x）
+  const pts = profile(rep), sh = new THREE.Shape();
+  sh.moveTo(pts[0][0], pts[0][1]); for (const [z, y] of pts.slice(1)) sh.lineTo(z, y);
+  sh.lineTo(-1000, 13); sh.lineTo(200, 13); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 400, bevelEnabled: false });
+  geo.rotateY(-PI / 2); geo.translate(200, 0, 0);
+  g.add(new THREE.Mesh(geo, mat));
+  if (rep.terrain === "edge") {   // TR-4：左边 1 格高的方块（世界 x < x0）
+    const stone = new THREE.MeshLambertMaterial({ map: tx, color: 0xb4bcc4 });
+    const w = rep.x0 + 200, b = new THREE.Mesh(new THREE.BoxGeometry(w, 1, 1200), stone);
+    b.position.set(rep.x0 - w / 2, 63.5, -400); g.add(b);
   }
   terrainGroup = g; world.add(g);
 }
@@ -549,14 +794,67 @@ dustPts.frustumCulled = false; world.add(dustPts);
 function resetFx() { marks.length = 0; trail = [null, null]; dust.length = 0; }
 function loadScenario(key) {
   R.rep = DATA.replays[key]; R.frames = R.rep.frames; R.t0 = R.frames[0][0]; R.t1 = R.frames[R.frames.length - 1][0]; R.t = R.t0;
-  R.kind = buildCar(R.rep); buildTerrain(R.rep); resetFx(); R.lastI = -1;
-  const s = SCEN.find(x => key.startsWith(x[0] + "_"));
-  document.getElementById("scenarioNote").textContent = (s ? s[2] : "") + (R.rep.note ? "（" + R.rep.note + "）" : "");
+  R.kind = buildCar(R.rep); buildTerrain(R.rep); resetFx(); R.lastI = -1; R.lastPos = null;
+  const s = SCEN.find(x => key.startsWith(x[1] + "_"));
+  document.getElementById("scenarioNote").textContent = (s ? s[3] : "") + (R.rep.note ? "（" + R.rep.note + "）" : "");
+  if (key.startsWith("edge")) document.getElementById("cam").value = "front";   // 看侧倾 / 穿模
+  // TR-4 甩掉的履带：车开走前它在右侧那排后面平铺在地上（ThrownTrackEntity）
+  if (R.chain) { world.remove(R.chain); R.chain = null; }
+  const N = R.rep.cells, f0 = R.frames[0], p = P(R.kind);
+  car.position.set(f0[1], f0[2], f0[3]); qq.set(f0[4], f0[5], f0[6], f0[7]); car.quaternion.copy(qq);
+  const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
+  rows.forEach(row => {
+    if (!row.dmg.off) return;
+    const count = linkCount(R.kind, N, R.offs, R.offs);
+    R.chain = thrownChain(row, count, k => {
+      const v = new THREE.Vector3(row.g.position.x + (row.right ? 1 : -1) * p.x_c / 16 + 0.06 * Math.sin(k * 0.35),
+                                  0, row.g.position.z + N - 0.5 + 0.4 + k * C.LINK_PITCH / 16).applyQuaternion(qq).add(car.position);
+      v.y = terrainH(R.rep.terrain, R.rep.param, N, v.z, v.x, R.rep.x0) + p.belt / 32;
+      return [v.x, v.y, v.z, yaw + 0.04 * Math.cos(k * 0.35)];
+    });
+    world.add(R.chain);
+  });
+  drawChart();
+}
+// 车速 / 档位曲线（帧里有变速箱状态时）：横轴时间，左轴车速 m/s，右轴档位；竖线 = 当前时刻
+function gearOf(r) { const N = R.rep.cells; return r.length >= 14 + 2 * N ? r[10 + 2 * N] : null; }
+function drawChart(now) {
+  const cv = document.getElementById("chart"), f = R.frames, N = R.rep.cells;
+  const has = f[0].length >= 14 + 2 * N && ["gears", "hillgear", "ramp30", "step1d", "pit"].some(k => R.rep && document.getElementById("scenario").value.startsWith(k + "_"));
+  cv.hidden = !has; if (!has) return;
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, L = 44, Rm = 34, T = 14, B = 30;
+  g.clearRect(0, 0, W, H);
+  const sp = f.map((r, i) => { const q = f[Math.max(0, i - 1)], dt = Math.max(1e-3, r[0] - q[0]); return i ? Math.hypot(r[1] - q[1], r[3] - q[3]) / dt : 0; });
+  const vmax = Math.max(1, ...sp) * 1.1, t0 = f[0][0], t1 = f[f.length - 1][0];
+  const X = tt => L + (W - L - Rm) * (tt - t0) / (t1 - t0), Yv = v => H - B - (H - B - T) * v / vmax, Yg = gg => H - B - (H - B - T) * gg / 6.5;
+  const fg = css("--fg"), muted = css("--muted"), line = css("--line"), acc = css("--accent"), warn = css("--warn");
+  g.font = "20px " + (css("--mono") || "monospace"); g.lineWidth = 1; g.strokeStyle = line; g.fillStyle = muted;
+  for (let gg = 1; gg <= 6; gg++) { g.beginPath(); g.moveTo(L, Yg(gg)); g.lineTo(W - Rm, Yg(gg)); g.stroke(); g.fillText(gg, W - Rm + 8, Yg(gg) + 7); }
+  g.fillText("档", W - Rm + 4, T + 4); g.fillText("m/s", 2, T + 4);
+  for (let v = 0; v <= vmax; v += vmax > 12 ? 5 : 2) g.fillText(v.toFixed(0), 6, Yv(v) + 7);
+  g.fillText("0", L - 4, H - 6); g.fillText((t1 - t0).toFixed(0) + " s", W - Rm - 40, H - 6);
+  g.lineWidth = 3; g.strokeStyle = warn; g.beginPath();
+  f.forEach((r, i) => { const gg = Math.abs(gearOf(r)), x = X(r[0]); if (i === 0) g.moveTo(x, Yg(gg)); else { g.lineTo(x, Yg(Math.abs(gearOf(f[i - 1])))); g.lineTo(x, Yg(gg)); } });
+  g.stroke();
+  g.strokeStyle = acc; g.beginPath(); sp.forEach((v, i) => { const x = X(f[i][0]); if (i === 0) g.moveTo(x, Yv(v)); else g.lineTo(x, Yv(v)); }); g.stroke();
+  g.fillStyle = acc; g.fillText("车速", L + 8, T + 20); g.fillStyle = warn; g.fillText("档位", L + 70, T + 20);
+  if (now !== undefined) { g.strokeStyle = fg; g.lineWidth = 2; g.beginPath(); g.moveTo(X(now), T); g.lineTo(X(now), H - B); g.stroke(); }
 }
 function frameAt(t) {
   const f = R.frames; let lo = 0, hi = f.length - 1;
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (f[mid][0] <= t) lo = mid; else hi = mid; }
   return lo;
+}
+// 两帧之间插值（位置 / 减震 / 行驶距离线性，姿态球面插值，档位取前一帧）：10 Hz 的长回放也顺滑
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+function interp(i, t) {
+  const f = R.frames, a = f[i], b = f[Math.min(f.length - 1, i + 1)];
+  const w = b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0;
+  const out = a.map((v, j) => v + (b[j] - v) * w), N = R.rep.cells;
+  qa.set(a[4], a[5], a[6], a[7]); qb.set(b[4], b[5], b[6], b[7]); qa.slerp(qb, w);
+  out[4] = qa.x; out[5] = qa.y; out[6] = qa.z; out[7] = qa.w;
+  if (a.length >= 14 + 2 * N) { out[10 + 2 * N] = a[10 + 2 * N]; out[11 + 2 * N] = a[11 + 2 * N]; }
+  return out;
 }
 const qq = new THREE.Quaternion(), tmp = new THREE.Vector3();
 function contactWorld(row, r, s, N) {
@@ -570,7 +868,7 @@ function stepFx(r, prev, dtSim) {
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(qq); fwd.y = 0; fwd.normalize();
   const side = new THREE.Vector3(-fwd.z, 0, fwd.x).multiplyScalar(half);
   rows.forEach((row, s) => {
-    const c = contactWorld(row, r, s, N), ground = terrainH(R.rep.terrain, R.rep.param, N, c.z);
+    const c = contactWorld(row, r, s, N), ground = terrainH(R.rep.terrain, R.rep.param, N, c.z, c.x, R.rep.x0);
     const on = c.y - ground < 0.08;
     const belt = (r[8 + 2 * N + s] - prev[8 + 2 * N + s]) / Math.max(1e-3, dtSim);
     const pc = R.lastPos ? R.lastPos[s] : null, speed = pc ? Math.hypot(c.x - pc.x, c.z - pc.z) / Math.max(1e-3, dtSim) : 0;
@@ -622,32 +920,55 @@ function drawFx() {
   dustGeo.setDrawRange(0, j);
   dustGeo.attributes.position.needsUpdate = true; dustGeo.attributes.color.needsUpdate = true;
 }
+// 游戏里坐在履带车上左下角的驾驶 HUD（TrackDriveFx.overlay 同样内容）：档位 / 换档箭头、转速条 + rpm、km/h、左右履带状态
+const RATED_RPM = 2600;
+function driveHud(r, speed) {
+  const el = document.getElementById("drive"), N = R.rep.cells;
+  if (r.length < 14 + 2 * N) { el.hidden = true; return; }
+  el.hidden = false;
+  const g = Math.round(r[10 + 2 * N]), sh = r[11 + 2 * N] > 0.5, e = Math.max(0, Math.min(1, r[12 + 2 * N]));
+  if (g !== R.gearShown) { R.prevGear = R.gearShown === undefined ? g : R.gearShown; R.gearShown = g; }
+  let gear = g > 0 ? "D" + g : g < 0 ? "R" + (-g) : "N";
+  if (sh) gear += Math.abs(g) > Math.abs(R.prevGear) ? "↑" : "↓";
+  const side = (name, row) => {
+    const st = row.status === "off" ? ["甩掉", "bad"] : row.status === "nodrive" ? ["主动轮坏", "warn"] : ["完好", ""];
+    return `<span class="${st[1]}">${name} ${st[0]}</span>`;
+  };
+  el.innerHTML = `<b>${gear.padEnd(3, " ")}</b><span class="bar"><i class="${e > 0.95 ? "hot" : ""}" style="width:${(e * 100).toFixed(0)}%"></i></span>${Math.round(RATED_RPM * e / 10) * 10} rpm<br>`
+    + `${Math.round(speed * 3.6)} km/h · 负荷 ${Math.round(100 * Math.max(0, Math.min(1, r[13 + 2 * N])))}%<br>${side("L", rows[0])} · ${side("R", rows[1])}`;
+}
 function updateReplay(dt) {
   if (!R.frames) return;
   if (R.playing) { R.t += dt * R.rate; if (R.t > R.t1) { R.t = R.t0; resetFx(); R.lastI = -1; } }
-  const i = frameAt(R.t), r = R.frames[i], prev = R.frames[Math.max(0, i - 1)];
+  const i = frameAt(R.t), rf = R.frames[i], prev = R.frames[Math.max(0, i - 1)], r = interp(i, R.t);
   if (i < R.lastI) { resetFx(); R.lastPos = null; }
   const N = R.rep.cells;
+  const fdt = Math.max(1e-3, rf[0] - prev[0]);
+  if (i !== R.lastI) {
+    car.position.set(rf[1], rf[2], rf[3]); qq.set(rf[4], rf[5], rf[6], rf[7]); car.quaternion.copy(qq);
+    stepFx(rf, prev, fdt); R.lastI = i;
+  }
   car.position.set(r[1], r[2], r[3]);
   qq.set(r[4], r[5], r[6], r[7]); car.quaternion.copy(qq);
-  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs));
-  const fdt = Math.max(1e-3, r[0] - prev[0]);
-  if (i !== R.lastI) { stepFx(r, prev, fdt); R.lastI = i; }
+  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg));
   drawFx();
-  const vx = (r[1] - prev[1]) / fdt, vz = (r[3] - prev[3]) / fdt;
+  const vx = (rf[1] - prev[1]) / fdt, vz = (rf[3] - prev[3]) / fdt;   // 车速按相邻两帧（插值姿态只管画面）
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
   const mode = document.getElementById("cam").value;
   const tgt = new THREE.Vector3(r[1], r[2] - 0.3, r[3]);
   const off = mode === "side" ? new THREE.Vector3(-12, 1.2, 0) : mode === "top" ? new THREE.Vector3(0.01, 16, 0.01)
-    : new THREE.Vector3(5, 4.2, 11);
+    : mode === "front" ? new THREE.Vector3(0.6, 1.0, -10) : new THREE.Vector3(5, 4.2, 11);
   off.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), mode === "top" ? 0 : yaw));
   camera.position.copy(tgt).add(off); controls.target.copy(tgt);
   document.getElementById("scrub").value = Math.round(1000 * (R.t - R.t0) / (R.t1 - R.t0));
   const pitch = Math.asin(Math.max(-1, Math.min(1, new THREE.Vector3(0, 0, -1).applyQuaternion(qq).y))) * 180 / PI;
-  hud.innerHTML = `t <b>${(R.t - R.t0).toFixed(1)}</b> s<br>车速 <b>${Math.hypot(vx, vz).toFixed(1)}</b> m/s<br>俯仰 <b>${pitch.toFixed(0)}</b>° · 越障 <b>${(R.rep.climb || 1).toFixed(1)}</b> 格`;
+  const roll = Math.asin(Math.max(-1, Math.min(1, new THREE.Vector3(1, 0, 0).applyQuaternion(qq).y))) * 180 / PI;
+  hud.innerHTML = `t <b>${(R.t - R.t0).toFixed(1)}</b> s<br>车速 <b>${Math.hypot(vx, vz).toFixed(1)}</b> m/s<br>俯仰 <b>${pitch.toFixed(0)}</b>° · 侧倾 <b>${roll.toFixed(0)}</b>°<br>越障 <b>${(R.rep.climb || 1).toFixed(1)}</b> 格`;
+  driveHud(r, Math.hypot(vx, vz));
+  drawChart(R.t);
   const tr = P(R.kind).travel;
   const avg = s => (100 * r.slice(8 + s * N, 8 + (s + 1) * N).reduce((a, b) => a + b, 0) / N / tr).toFixed(0);
-  const dl = r[8 + 2 * N] - prev[8 + 2 * N], dr = r[9 + 2 * N] - prev[9 + 2 * N];
+  const dl = rf[8 + 2 * N] - prev[8 + 2 * N], dr = rf[9 + 2 * N] - prev[9 + 2 * N];
   document.getElementById("readout").innerHTML = [
     ["左侧 平均压缩 · 履带速度", `${avg(0)}% · ${(dl / fdt).toFixed(1)} m/s`],
     ["右侧 平均压缩 · 履带速度", `${avg(1)}% · ${(dr / fdt).toFixed(1)} m/s`],
@@ -663,6 +984,7 @@ function setMode(m) {
   document.getElementById("modelPanel").hidden = m !== "model";
   document.getElementById("replayPanel").hidden = m !== "replay";
   scene.remove(bench); scene.remove(world);
+  document.getElementById("drive").hidden = true; document.getElementById("repair").hidden = true;
   if (m === "model") { scene.add(bench); showBench(); specs(); controls.enabled = true; }
   else { scene.add(world); controls.enabled = false; }
 }
@@ -685,6 +1007,7 @@ for (const id of ["dyF", "dzF", "dyR", "dzR"]) document.getElementById(id).addEv
   const skirtBefore = B.skirt; if (!fitsSkirt()) B.skirt = false;
   if (B.skirt !== skirtBefore) rebuild(); else { syncSliders(); specs(); }
 });
+document.querySelectorAll("[data-dmg]").forEach(b => b.onclick = () => setDamage(b.dataset.dmg));
 const demoBtn = document.getElementById("demoBtn");
 demoBtn.onclick = () => { B.demo = !B.demo; demoBtn.setAttribute("aria-pressed", B.demo); };
 for (const id of ["comp", "rpm"]) document.getElementById(id).addEventListener("input", () => { B.demo = false; demoBtn.setAttribute("aria-pressed", false); });
@@ -703,6 +1026,7 @@ const hash = location.hash.slice(1);
 if (hash.startsWith("shape")) { B.shape = +hash.slice(5) || 0; const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice(); B.skirt = fitsSkirt(); }
 if (hash.startsWith("replay=")) { scenSel.value = hash.slice(7); loadScenario(scenSel.value); }
 setMode(hash.startsWith("replay") ? "replay" : "model");
+if (hash.startsWith("dmg=")) setDamage(hash.slice(4));
 resize();
 let last = performance.now();
 renderer.setAnimationLoop(now => {

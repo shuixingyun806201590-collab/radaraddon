@@ -284,6 +284,12 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return kind().radius;
 	}
 
+	/** TR-4 本格挂着的那艘船的车轮控制器（服务端；没在船上 = null）。 */
+	@Nullable
+	protected VsWheelInducer boundInducer() {
+		return bound;
+	}
+
 	/** TR-4 交给物理的损伤标志（{@link WheelCommand#track}）：默认 0；履带格按本格 / 本排损伤（{@link TrackDamage#flags}）。 */
 	protected int trackFlags() {
 		return 0;
@@ -485,16 +491,29 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		stressCooldown = 0;
 		setChanged();
 		sendData();
-		player.displayClientMessage(Component.translatable("radaraddon.wheel.accel_set",
-				String.format(java.util.Locale.ROOT, "%.1f", accel)), true);
+		// TR-4 履带：同一个设定当功率重量比用（× 10 hp/t，{@link TrackGearbox}）
+		player.displayClientMessage(kind().isTrack()
+				? Component.translatable("radaraddon.wheel.power_set", hpPerTon())
+				: Component.translatable("radaraddon.wheel.accel_set", String.format(java.util.Locale.ROOT, "%.1f", accel)), true);
+	}
+
+	/** TR-4 履带的功率重量比 hp/t（= 加速度设定 × {@link TrackGearbox#HP_PER_TON_PER_ACCEL}）。 */
+	private String hpPerTon() {
+		return String.format(java.util.Locale.ROOT, "%.0f", accel * TrackGearbox.HP_PER_TON_PER_ACCEL);
+	}
+
+	/** TR-4 护目镜里加几行（履带：损伤）；默认没有。 */
+	protected void addGoggleExtra(List<Component> tooltip) {
 	}
 
 	@Override
 	public boolean addToGoggleTooltip(List<Component> tooltip, boolean sneaking) {
 		super.addToGoggleTooltip(tooltip, sneaking);
 		WheelKind kind = kind();
-		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.wheel.goggle.accel",
-				String.format(java.util.Locale.ROOT, "%.1f", accel))));
+		tooltip.add(Component.literal("    ").append(kind.isTrack()
+				? Component.translatable("radaraddon.wheel.goggle.power", hpPerTon())
+				: Component.translatable("radaraddon.wheel.goggle.accel", String.format(java.util.Locale.ROOT, "%.1f", accel))));
+		addGoggleExtra(tooltip);
 		double v = WheelTuning.driveSpeed(kind, isOverStressed() ? 0 : getSpeed() * driveSign());
 		tooltip.add(Component.literal("    ").append(Double.isNaN(v)
 				? Component.translatable("radaraddon.wheel.goggle.free")

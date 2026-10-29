@@ -93,7 +93,7 @@ public class TrackSimProbe {
  }
  /** 回放用：预设外形序号（0 默认 / 1 前伸 / 2 马克，TrackPose.presets）与地形参数。 */
  int shape = 0;
- double terrainParam = 0;
+ double terrainParam = 0, terrainX0 = Double.NaN;
 
  /** 两端端轮都设成第 i 个预设：越障高度按 TrackPose.climbBlocks。 */
  void preset(int i) {
@@ -241,12 +241,16 @@ public class TrackSimProbe {
   // 急刹：接地格里履带线速度 = 0（抱死）的比例
   if (speed() > 1.0 && brake >= 1) for (int i = 0; i < 2 * N; i++) if (r.compression()[i] > 0) { slideSteps++; if (Math.abs(r.rollSpeed()[i]) < 1e-9) lockSteps++; }
   step++;
+  trackGear();
   if (rec != null && step % recEvery == 0) {
-   double[] f = new double[8 + 2 * N + 2];
+   double[] f = new double[8 + 2 * N + 2 + 4];
    f[0] = step * DT; f[1] = pos.x; f[2] = pos.y; f[3] = pos.z; f[4] = qx; f[5] = qy; f[6] = qz; f[7] = qw;
    for (int i = 0; i < 2 * N; i++) f[8 + i] = r.compression()[i];
    // 两侧整排的行驶距离 m（排尾那一格，同 TrackBlockEntity.renderDistance）
    f[8 + 2 * N] = spin[N - 1] * R; f[9 + 2 * N] = spin[2 * N - 1] * R;
+   // TR-4 变速箱：档位、换档中、转速比、负荷（演示页 HUD）
+   TrackGearbox gb = solver.gearbox();
+   f[10 + 2 * N] = gb.gear(); f[11 + 2 * N] = gb.shifting() ? 1 : 0; f[12 + 2 * N] = gb.engine(); f[13 + 2 * N] = gb.load();
    rec.add(f);
   }
   if (measure) {
@@ -272,10 +276,18 @@ public class TrackSimProbe {
  void run(double seconds) { int n = (int) Math.round(seconds / DT); for (int i = 0; i < n; i++) tick(); }
  /** TR-4 变速箱：档位变化记录（升 / 降 / 跳档次数，最低 / 最高档）。 */
  int ups, downs, skips, gearLo = 99, gearHi = -99, lastGear = 1;
+ /** 换档事件 {时刻 s, +1 升 / −1 降}（每个 tick 记，过台阶 / 坑看来回跳）。 */
+ List<double[]> gearEv = new ArrayList<>();
  void trackGear() {
   int g = solver.gearbox().gear();
-  if (g != lastGear) { if (Math.abs(g) > Math.abs(lastGear) && Integer.signum(g) == Integer.signum(lastGear)) ups++; else downs++; if (Math.abs(g - lastGear) > 1 && Integer.signum(g) == Integer.signum(lastGear)) skips++; lastGear = g; }
+  if (g != lastGear) { boolean up = Math.abs(g) > Math.abs(lastGear) && Integer.signum(g) == Integer.signum(lastGear); if (up) ups++; else downs++; gearEv.add(new double[]{step * DT, up ? 1 : -1}); if (Math.abs(g - lastGear) > 1 && Integer.signum(g) == Integer.signum(lastGear)) skips++; lastGear = g; }
   gearLo = Math.min(gearLo, g); gearHi = Math.max(gearHi, g);
+ }
+ /** window s 之内"降 → 升 → 降"的次数（来回跳）。 */
+ int pingPong(double window) {
+  int n = 0;
+  for (int i = 2; i < gearEv.size(); i++) { double[] a = gearEv.get(i - 2), b = gearEv.get(i - 1), c = gearEv.get(i); if (a[1] < 0 && b[1] > 0 && c[1] < 0 && c[0] - a[0] < window) n++; }
+  return n;
  }
  WheelVec fwdW() { return rot().apply(new WheelVec(0, 0, -1)); }
  double speed() { return vel.dot(fwdW()); }
@@ -312,7 +324,12 @@ public class TrackSimProbe {
     .append("\",\"shape\":").append(p.shape).append(",\"param\":").append(p.terrainParam)
     .append(",\"climb\":").append(String.format(java.util.Locale.ROOT, "%.3f", p.climbF))
     .append(",\"terrain\":\"").append(terrain).append("\",\"width\":").append(p.W).append(",\"cells\":").append(p.N)
-    .append(",\"com\":[").append(p.comShip.x).append(',').append(p.comShip.y).append(',').append(p.comShip.z).append("],\"frames\":[");
+    .append(",\"com\":[").append(p.comShip.x).append(',').append(p.comShip.y).append(',').append(p.comShip.z).append(']');
+  // TR-4 演示：各格损伤标志（WheelCommand.TRACK_*）、宽度采样开没开、x 向地形边界
+  if (p.dmg != null) { sb.append(",\"dmg\":["); for (int i = 0; i < p.dmg.length; i++) sb.append(i > 0 ? "," : "").append(p.dmg[i]); sb.append(']'); }
+  sb.append(",\"wide\":").append(noWide ? 0 : 1);
+  if (Double.isFinite(p.terrainX0)) sb.append(",\"x0\":").append(String.format(java.util.Locale.ROOT, "%.4f", p.terrainX0));
+  sb.append(",\"frames\":[");
   for (int i = 0; i < p.rec.size(); i++) {
    double[] f = p.rec.get(i);
    sb.append(i > 0 ? "," : "").append('[');
@@ -523,10 +540,12 @@ public class TrackSimProbe {
      TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, kerb, 0.0);
      p.run(1.0); p.measure = true;
      p.rpmL = p.rpmR = p.rpmFor(2); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     if (rep) p.rec = new ArrayList<>();
      double pen = 0;
      for (int i = 0; i < 60 * 10; i++) { p.tick(); pen = Math.max(pen, p.beltPen()); }
      out("kerb_" + t, "beltPen", pen); out("kerb_" + t, "past", -p.pos.z - NC / 2.0 > 11.5 ? 1 : 0);
      p.common("kerb_" + t);
+     if (p.rec != null) dump("kerb_" + kind.id, p, "2 m/s 过 0.375 m 高的路肩：履带下段包住坎角、不穿进去", "kerb");
     }
     // TR-3 M 停在 1 格台阶前、默认加速度（2 m/s²）起步开上去（原来按设定加速度封顶，31° 虚拟坡要 5.2 m/s² 才停得住）
     {
@@ -534,8 +553,11 @@ public class TrackSimProbe {
      TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, stepT, 0.0);
      p.run(1.0); p.measure = true;
      p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     if (rep) { p.rec = new ArrayList<>(); p.recEvery = 6; }
      p.run(15.0);
+     if (p.rec != null) dump("step1d_" + kind.id, p, "停在 1 格台阶前、默认设定起步开上去", "step1");
      out("step1d_" + t, "up", -p.pos.z > NC + 2 && p.pos.y > 64.0 ? 1 : 0);
+     out("step1d_" + t, "pingPong", p.pingPong(2.5));
      out("step1d_" + t, "beltPen", p.beltPen());
      p.common("step1d_" + t);
     }
@@ -547,8 +569,11 @@ public class TrackSimProbe {
      p.boxHull = true;
      p.run(2.0); p.measure = true;
      p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     if (rep) { p.rec = new ArrayList<>(); p.recEvery = 6; }
      p.run(25.0);
+     if (p.rec != null) dump("pit_" + kind.id, p, "1 格深的坑里起步，出口两级 1 格台阶", "pit");
      out("pit_" + t, "out", -p.pos.z > -s2 + NC / 2.0 + 1 && p.pos.y > 65.0 ? 1 : 0);
+     out("pit_" + t, "pingPong", p.pingPong(2.5));
      p.common("pit_" + t);
     }
     // TR-3 O 30° 光滑坡（5 m 高），默认加速度从坡脚起爬
@@ -559,7 +584,9 @@ public class TrackSimProbe {
      p.run(1.0); p.measure = true;
      p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
      double minV = 99; boolean top = false;
+     if (rep) { p.rec = new ArrayList<>(); p.recEvery = 6; }
      for (int i = 0; i < 60 * 25; i++) { p.tick(); double d = z0 - p.pos.z - NC / 2.0; if (d > 2 && d < 7) minV = Math.min(minV, p.speed()); if (p.pos.y > 68.5) { top = true; break; } }
+     if (p.rec != null) { dump("ramp30_" + kind.id, p, "30° 光滑坡（5 m 高），默认设定从坡脚起爬", "ramp"); }
      out("ramp30_" + t, "top", top ? 1 : 0); out("ramp30_" + t, "minV", minV);
      p.common("ramp30_" + t);
     }
@@ -585,6 +612,7 @@ public class TrackSimProbe {
      TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
      p.rpmL = p.rpmR = -256; p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     if (rep) { p.rec = new ArrayList<>(); p.recEvery = 6; }
      // 换档一晃：第一次"换档前还在明显加速"（≥ 0.5 m/s²）的升档，换档那 0.25 s 里最小加速度 / 换档前加速度
      double prevV = p.speed(), aPrev = 0, aBefore = 0, aDip = 99; int shiftAt = -1; boolean wasShift = false;
      for (int i = 0; i < 60 * 45; i++) {
@@ -598,6 +626,7 @@ public class TrackSimProbe {
      out("gears_" + t, "ups", p.ups); out("gears_" + t, "downs", p.downs); out("gears_" + t, "skips", p.skips);
      out("gears_" + t, "top", p.gearHi); out("gears_" + t, "topRel", p.speed() / vmax);
      out("gears_" + t, "dipRatio", aBefore > 0 ? aDip / aBefore : 9);
+     if (p.rec != null) dump("gears_" + kind.id, p, "平地 256 RPM 起步：1 → 6 档逐级升档，最终直驱地速", "flat");
     }
     // TR-4 A1 坡上：30° 坡（同 ramp30）自动降到低档，坡上不升档；倒车挂倒档到设定速度
     {
@@ -606,6 +635,7 @@ public class TrackSimProbe {
      TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, ramp, 0.0);
      p.run(1.0); p.measure = true;
      p.rpmL = p.rpmR = p.rpmFor(6); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     if (rep) { p.rec = new ArrayList<>(); p.recEvery = 6; }
      int upsOnRamp = 0, lo = 99;
      for (int i = 0; i < 60 * 25; i++) {
       int before = p.ups; p.tick(); p.trackGear();
@@ -614,6 +644,7 @@ public class TrackSimProbe {
       if (p.pos.y > 68.5) break;
      }
      out("hillgear_" + t, "upsOnRamp", upsOnRamp); out("hillgear_" + t, "lowGear", lo);
+     if (p.rec != null) { dump("hillgear_" + kind.id, p, "6 m/s 冲 30° 坡：上坡掉速自动降到 1–2 档，坡上不升档", "ramp"); }
      TrackSimProbe q = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
      q.run(1.0);
      q.rpmL = q.rpmR = q.rpmFor(-3); q.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
@@ -629,8 +660,12 @@ public class TrackSimProbe {
       double x0 = CarTireMount.anchor(0, (int) BY, 0, new WheelVec(-1, 0, 0), kind).x - W / 2.0;
       Terrain edge = (x, z) -> x < x0 - 0.05 ? 64.0 : 63.0;
       TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, edge, 1.3);
+      p.terrainX0 = x0 - 0.05;
+      if (rep) p.rec = new ArrayList<>();
       p.brake = 1; p.run(4.0);
       String sc = (noWide ? "edgeOld_" : "edge_") + t;
+      if (p.rec != null) dump((noWide ? "edgeOld_" : "edge_") + kind.id, p, noWide ? "改前：只采履带中线（外半边穿进方块）"
+        : "TR-4：履带按整条宽度接地（朝悬空侧倾、不穿）", "edge");
       out(sc, "pen", p.beltPenWide(true)); out(sc, "roll", p.rollPitchDeg()[0]);
       out(sc, "rest", p.vel.length() + p.omega.length());
      }
@@ -657,18 +692,23 @@ public class TrackSimProbe {
      TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
      p.dmg = new int[2 * NC];
      for (int i = NC; i < 2 * NC; i++) p.dmg[i] = f;
+     if (rep) p.rec = new ArrayList<>();
      p.run(1.5); p.measure = true;
      p.rpmL = p.rpmR = p.rpmFor(4); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
      double turned = p.turnFor(6.0);
+     if (p.rec != null) dump(tag + kind.id, p, mode == 0 ? "右侧履带已甩掉（光负重轮、不驱动不刹），两侧同转速 4 m/s"
+       : "右侧主动轮打坏（履带还在、不驱动），两侧同转速 4 m/s", "flat");
      out(tag + t, "turned", Math.abs(turned)); out(tag + t, "rightTurn", turned > 0 ? 1 : 0); out(tag + t, "v", p.speed());
      out(tag + t, "midLift", p.midLiftoffs);
      p.common(tag + t);
      TrackSimProbe q = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
      q.dmg = p.dmg.clone();
+     if (rep && mode == 0) q.rec = new ArrayList<>();
      q.run(1.5);
      WheelVec start = q.pos;
      q.rpmL = q.rpmFor(3); q.rpmR = q.rpmFor(-3); q.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
      q.run(5.0);
+     if (q.rec != null) dump("thrownpiv_" + kind.id, q, "右侧履带甩掉后想原地转向（左进右退）", "flat");
      out(tag + t, "pivotDrift", new WheelVec(q.pos.x - start.x, 0, q.pos.z - start.z).length());
     }
     {
@@ -910,6 +950,8 @@ GATES = [
     ("step1d_", "upVel", "<=", 3.0, "TR-3 上台阶竖直速度 ≤3 m/s"),
     ("pit_", "out", ">=", 1, "TR-3 默认加速度从 1 格深的坑经两级台阶爬出（用户截图场景）"),
     ("pit_", "upVel", "<=", 3.0, "TR-3 爬坑竖直速度 ≤3 m/s"),
+    ("pit_", "pingPong", "<=", 0, "TR-4 自动档：爬坑两级台阶不来回跳（2.5 s 内降 → 升 → 降 0 次，吃着力降档保持 2 s）"),
+    ("step1d_", "pingPong", "<=", 0, "TR-4 自动档：上台阶不来回跳（2.5 s 内降 → 升 → 降 0 次）"),
     ("ramp30_", "top", ">=", 1, "TR-3 默认加速度爬上 30° 光滑坡（5 m 高）"),
     ("ramp30_", "minV", ">=", 1.0, "TR-3 30° 坡上最低速度 ≥1 m/s（目标 3 m/s）"),
     ("hydro_", "riseErr", "<=", 0.02, "TR-3 液气：整车升到最高，车身升高 = 最大升高 ±2 cm"),

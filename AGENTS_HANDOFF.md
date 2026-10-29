@@ -34,7 +34,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-28 Claude：[VW-4](docs/ai/tasks/2026-10-28-vw4-wheel-jitter.md)小车蹦;[TR-3](docs/ai/tasks/2026-10-28-tracks-tr3.md)履带穿模/爬坡/液气;[EM-1 R6](docs/ai/tasks/2026-10-27-emals-deck.md)弹射机头下掉,待验
+- 10-29 Claude：[TR-4](docs/ai/tasks/2026-10-29-tracks-tr4.md)自动档/宽度采样/穿甲断履带+扳手修;[EM-1 R6](docs/ai/tasks/2026-10-27-emals-deck.md)弹射机头;TR-3/VW-4,待验
 - 10-28 Claude：[JH-1](docs/ai/tasks/2026-10-28-jh1-ga-aim.md)jh17按真弹道瞄+[CZ-3](docs/ai/tasks/2026-10-28-cz3-ai-chunk-census.md)区块票普查,待验
 
 ## 去哪里查

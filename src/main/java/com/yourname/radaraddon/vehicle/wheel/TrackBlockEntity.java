@@ -4,6 +4,7 @@ import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.VsWheelInducer;
 import java.util.List;
 import java.util.UUID;
 import javax.annotation.Nullable;
@@ -79,6 +80,14 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			REPAIR_MAX_SPEED = 0.3;
 	/** 松手多久（tick）进度清零。 */
 	private static final long REPAIR_KEEP_TICKS = 600;
+	/** TR-4 变速箱（排尾格从车轮控制器读来同步给客户端：HUD / 发动机声 / 排气烟 / 换档一晃）：档位、换档中、发动机转速比、负荷。 */
+	private int gear = 1;
+	private boolean shifting;
+	private double engine = TrackGearbox.IDLE, load, sentEngine, sentLoad;
+	private int gearSyncCooldown;
+	/** 客户端：上一次同步来的耐久（掉了 = 刚中弹，镜头抖一下）；断带处的环带板序号（渲染用，−1 = 没断）。 */
+	private double seenHp = -1;
+	private int breakLink = -1;
 
 	public TrackBlockEntity(BlockPos pos, BlockState state) {
 		super(RadarAddonMod.TRACK_BE.get(), pos, state);
@@ -232,6 +241,10 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (clientPacket) {
 			tag.putDouble("TrackRepairDone", repairDone);
 			tag.putDouble("TrackRepairNeed", repairNeed);
+			tag.putInt("TrackGear", gear);
+			tag.putBoolean("TrackShift", shifting);
+			tag.putFloat("TrackEngine", (float) engine);
+			tag.putFloat("TrackLoad", (float) load);
 		}
 	}
 
@@ -254,6 +267,15 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			repairDone = tag.getDouble("TrackRepairDone");
 			repairNeed = tag.getDouble("TrackRepairNeed");
 			repairLast = level == null ? 0 : level.getGameTime();
+			gear = tag.getInt("TrackGear");
+			shifting = tag.getBoolean("TrackShift");
+			engine = tag.getFloat("TrackEngine");
+			load = tag.getFloat("TrackLoad");
+			double hpNow = beltHp + roadHp + endHp;
+			if (seenHp >= 0 && hpNow < seenHp - 1e-6 && level != null && level.isClientSide) {
+				com.yourname.radaraddon.client.TrackDriveFx.hit(this);
+			}
+			seenHp = hpNow;
 		}
 	}
 
@@ -270,11 +292,53 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			hydroShownPrev = hydroShown;
 			hydroShown = approach(hydroShown, hydroNow, TrackPose.HYDRO_SPEED * HYDRO_TICK);
 			com.yourname.radaraddon.client.TrackEffects.tick(this);
+			if (isLeader()) com.yourname.radaraddon.client.TrackDriveFx.tick(this);
 		} else {
 			stepHydro();
-			if (isLeader()) stepRow();
+			if (isLeader()) {
+				stepRow();
+				syncGearbox();
+			}
 		}
 	}
+
+	/** 排尾格（服务端）：从车轮控制器读变速箱快照，换档立刻同步、转速 / 负荷变化大时最多每 5 tick 同步一次。 */
+	private void syncGearbox() {
+		VsWheelInducer ind = boundInducer();
+		if (ind == null) return;
+		double[] g = ind.gearboxState();
+		int ng = (int) g[0];
+		boolean ns = g[1] > 0.5;
+		engine = g[2];
+		load = g[3];
+		boolean changed = ng != gear || ns != shifting;
+		gear = ng;
+		shifting = ns;
+		if (gearSyncCooldown > 0) gearSyncCooldown--;
+		if (changed || gearSyncCooldown == 0 && (Math.abs(engine - sentEngine) > 0.06 || Math.abs(load - sentLoad) > 0.15)) {
+			sentEngine = engine;
+			sentLoad = load;
+			gearSyncCooldown = 5;
+			sendData();
+		}
+	}
+
+	@Override
+	protected void addGoggleExtra(List<net.minecraft.network.chat.Component> tooltip) {
+		if (beltOff) {
+			tooltip.add(net.minecraft.network.chat.Component.literal("    ").append(net.minecraft.network.chat.Component.translatable("radaraddon.track.goggle.off")));
+		} else if (damaged()) {
+			tooltip.add(net.minecraft.network.chat.Component.literal("    ").append(net.minecraft.network.chat.Component.translatable(
+					"radaraddon.track.goggle.damage", (int) Math.round(beltHp), (int) Math.round(roadHp),
+					cellType() == TrackPose.MID ? "-" : String.valueOf((int) Math.round(endHp)))));
+		}
+	}
+
+	/** 客户端：同步来的变速箱状态（HUD / 声音）。 */
+	public int gear() { return gear; }
+	public boolean shifting() { return shifting; }
+	public double engine() { return engine; }
+	public double load() { return load; }
 
 	// ---- TR-4 损伤 ----
 
@@ -289,10 +353,24 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return beltOff || beltHp < TrackDamage.FULL || roadHp < TrackDamage.FULL || type != TrackPose.MID && endHp < TrackDamage.FULL;
 	}
 
-	/** 本排履带状态（排尾格汇总）：{@link TrackDamage#OK} / BROKEN / OFF。 */
+	/** 本排履带状态（排尾格汇总）：{@link TrackDamage#OK} / BROKEN / OFF。客户端不同步这个字段，按各格同步来的耐久现算。 */
 	public int rowState() {
-		return leader().rowState;
+		TrackBlockEntity l = leader();
+		if (level == null || !level.isClientSide) return l.rowState;
+		int n = l.rowCells();
+		boolean broken = false;
+		for (int i = 0; i < n; i++) {
+			TrackBlockEntity c = i == n - 1 ? l : l.rowCell(i);
+			if (c == null) continue;
+			if (c.beltOff) return TrackDamage.OFF;
+			if (c.beltHp <= 0) broken = true;
+		}
+		return broken ? TrackDamage.BROKEN : TrackDamage.OK;
 	}
+
+	/** 客户端渲染：断带处是环带上第几块板（断的那一刻定下，之后跟着履带走）；没断 = −1。不存盘。 */
+	public int breakLink() { return breakLink; }
+	public void setBreakLink(int k) { breakLink = k; }
 
 	/** 客户端进度条：已修 s、要修 s、上次推进的 gameTime。 */
 	public double repairDone() { return repairDone; }
