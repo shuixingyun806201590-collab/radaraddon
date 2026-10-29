@@ -10,7 +10,7 @@ import static com.yourname.radaraddon.client.lesson.LessonStage.one;
 import static com.yourname.radaraddon.client.lesson.LessonStage.put;
 
 /**
- * GAL-2 思索：履带载具、起落架与刹车、航母弹射与阻拦索、模块化转台、巨炮/登机梯/调船。
+ * GAL-2 思索：履带载具、起落架与刹车、航母弹射与阻拦索、模块化转台、巨炮/登机梯/调船、雷达操作台入门（PL-008 第一期）。
  * 操作、数值、字样都按整合线源码（见任务卡 2026-10-29-gal2-tutorials 第 2 段）。必须顶层类。
  */
 public final class LessonGal2Ground {
@@ -24,6 +24,7 @@ public final class LessonGal2Ground {
             case "carrier", "emals", "arresting" -> carrier();
             case "tel", "ordinance_tel" -> tel();
             case "naval_misc", "naval_gun", "ladder" -> navalMisc();
+            case "radar_console", "console" -> radarConsole();
             default -> null;
         };
     }
@@ -329,6 +330,80 @@ public final class LessonGal2Ground {
                 new int[0], "", -1, -1, 30f, 20f));
         s.cue(beat(960, "/vote shiptp 船名：把这个名字的船传到你头顶 20 格。重名取最近的，船坞区不行，冷却 2 分钟。空格暂停，R 重播。",
                 new int[0], "ring", -1, -1, 50f, 30f).withActor("hostile"));
+        return s;
+    }
+
+    // ------------------------------------------------------------------ 雷达操作台（PL-008 第一期，TK-007 §4.4/§5/§17）
+
+    public static LessonSpec radarConsole() {
+        LessonSpec s = new LessonSpec("radar_console", "雷达操作台入门");
+        s.yaw = 200f;
+        s.pitch = 26f;
+        s.zoom = 1.0f;
+        LessonStage.ground(s);
+        int core = add(s, 16, 1, 12, "radaraddon:console_core", Direction.NORTH, "console_core");
+        int ant = add(s, 7, 1, 6, "radaraddon:radar_antenna", Direction.UP, "antenna");
+        add(s, 7, 2, 6, "radaraddon:radar_feed", Direction.DOWN, "feed");
+        BlockState dish = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+        put(s, 6, 2, 6, dish, "dish");
+        put(s, 8, 2, 6, dish, "dish");
+        put(s, 7, 2, 5, dish, "dish");
+        int antLast = put(s, 7, 2, 7, dish, "dish");
+        // search_operator 模板，核心朝北作图：框架 (-1..-4,0,0)、台面 (-1..-4,0,-1)、竖板 (-1..-4,1,0)、椅子 (-2/-3,0,-2)
+        int tpl = s.cells.size();
+        for (int dx = -1; dx >= -4; dx--) add(s, 16 + dx, 1, 12, "radaraddon:console_frame", null, "console");
+        for (int dx = -1; dx >= -4; dx--) add(s, 16 + dx, 1, 11, "radaraddon:console_panel_desk", Direction.UP, "console");
+        for (int dx = -1; dx >= -4; dx--) add(s, 16 + dx, 2, 12, "radaraddon:console_panel_wall", Direction.NORTH, "console");
+        int seatA = add(s, 14, 1, 10, "radaraddon:console_seat", Direction.SOUTH, "seat");
+        add(s, 13, 1, 10, "radaraddon:console_seat", Direction.SOUTH, "seat");
+        int tplLast = s.cells.size() - 1;
+        s.actor(LessonActor.parked("hostile", "surf", "GOLIATH", LessonHulls.hostileShip(), 0.40f,
+                3.5f, 1.15f, 20.5f, 30f));
+
+        s.cue(beat(0, "雷达操作台：核心 + 面板 + 部件 + 线缆，自己拼的雷达站。第一期只限创造模式。",
+                LessonStage.range(0, core), "burst", core, core, 200f, 26f));
+        s.cue(beat(130, "空地放核心，面朝自己。附近要有带馈源的搜索天线：就近自动绑，或核心右键开天线页绑。",
+                LessonStage.range(ant, antLast), "burst", ant, ant, 220f, 30f));
+        s.cue(beat(260, "拿「操作台说明书」右键核心。模板选「搜索员席」，下面四行是摆法。",
+                new int[0], "", -1, -1, 200f, 26f)
+                .withGui("console_manual", "core=1;creative=1;btn=", false));
+        float[] place = LessonConsoleManualPainter.at("place");
+        s.cue(beat(390, "点「摆放模板」。",
+                new int[0], "", -1, -1, 200f, 26f)
+                .withGui("console_manual", "btn=place", false)
+                .withCursor(place[0], place[1], true));
+        s.cue(beat(480, "核心左侧 4 列：下排框架、前排台面、上排竖板，台前 2 把椅子；40 个部件、32 条线一次接好。有一格被占就整台不摆。",
+                LessonStage.range(tpl, tplLast), "burst", tpl, tpl, 200f, 30f)
+                .withGui("console_seat", "pwr=1;tx=1;tws=0;warm=0;ok=0;range=2;ctr=0;half=45;hot=;key=;bar=console.msg.built|14|40|32|0", false));
+        s.cue(beat(620, "右键椅子坐下：视角锁向面板，鼠标只移准星。Z 贴近，Shift 离席。PWR、TX 拨杆模板里已经是开。",
+                one(seatA), "burst", seatA, seatA, 200f, 22f)
+                .withGui("console_seat", "warm=1;bar=;key=txt:Z", false));
+        s.cue(beat(740, "预热 3 秒，PWR OK、TX ON 亮，琥珀 PPI 出扫描线和回波。",
+                new int[0], "", -1, -1, 200f, 22f)
+                .withGui("console_seat", "warm=0;ok=1;key=", false)
+                .withActor("hostile"));
+        s.cue(beat(870, "准星点部件就是操作：拨杆点一下翻转，旋钮滚轮换档。RANGE 6 档：75 / 500 / 1500 / 3500 / 5000 / 9000 米。",
+                new int[0], "", -1, -1, 200f, 22f)
+                .withGui("console_seat", "range=4;hot=RANGE;key=txt:滚轮", false));
+        s.cue(beat(1000, "扳 TWS 变扇扫；SECTOR 手轮转扇区中心，WIDTH 手轮改半角。手轮右键按住左右拖。",
+                new int[0], "", -1, -1, 200f, 22f)
+                .withGui("console_seat", "tws=1;ctr=60;half=30;hot=SECTOR;key=", false));
+        s.cue(beat(1130, "PWR 拨下去就关机，TX 拨下去是开机不辐射。不接线什么都不会发生——模板替你接好了。",
+                new int[0], "", -1, -1, 200f, 22f)
+                .withGui("console_seat", "hot=TX", false));
+        float[] repair = LessonConsoleManualPainter.at("repair");
+        s.cue(beat(1260, "台子被炸了：说明书「修复」按核心快照补回面板、部件、线、椅子，不覆盖别的方块。",
+                new int[0], "ring", core, core, 200f, 26f)
+                .withGui("console_manual", "btn=repair", false)
+                .withCursor(repair[0], repair[1], true));
+        float[] save = LessonConsoleManualPainter.at("save");
+        s.cue(beat(1390, "故意改小了台子就点「设为完好」。「只接线」是台子自己搭好了、按模板补线。",
+                new int[0], "", -1, -1, 200f, 26f)
+                .withGui("console_manual", "btn=save", false)
+                .withCursor(save[0], save[1], true));
+        s.cue(beat(1520, "「操作台布局记录」右键核心存整台，到别处右键地面一键摆出。拆核心时线和布局跟着核心物品走。空格暂停，R 重播。",
+                new int[0], "", -1, -1, 200f, 26f)
+                .withGui("console_manual", "btn=", false));
         return s;
     }
 }

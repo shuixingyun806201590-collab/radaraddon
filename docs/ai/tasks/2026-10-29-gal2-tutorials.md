@@ -27,6 +27,7 @@
 | 11 | `tutorial_ship_ai` | `lesson:ship_ai` | 主人/OP、400 m 巡逻、命令/规则/半径 100–5000、跟随槽位、真 CBC 炮、IFF 与「打无IFF」、认领 | `LessonShipCorePainter`（`ShipCoreScreen` 300×214，`ShipOrder/ShipRoe/ShipMode.label`） |
 | 12 | `tutorial_tel` | `lesson:tel` | 朝上/贴墙、短按组装、二级只连朝向面不粘强力胶、≤5 级、设定界面、炮手位任意 Create 座椅、O 键、4 tick 一发 | `LessonTelPainter`（`OrdinanceTelScreen` 248×168） |
 | 13 | `tutorial_misc` | `lesson:naval_misc` | 巨炮 3×3 截面/兼容模式、弹种；战斗机登机梯操作；`/vote shiptp 船名` | 无 GUI（只有场景） |
+| 14 | `tutorial_console` | `lesson:radar_console` | PL-008 雷达操作台入门（主会话 10-29 追加）：说明书→搜索员席一键摆放→坐下→PWR/TX→看琥珀 PPI；RANGE 6 档、TWS 扇区手轮；不接线=关；修复/设为完好/只接线/布局记录 | `LessonConsoleManualPainter`（`ConsoleManualScreen` 268×224 琥珀）+ `LessonConsoleSeatPainter`（坐席视角示意：部件位置/铭牌照 `search_operator.json`，琥珀 PPI 照 `PpiPalette.AMBER`） |
 
 未写（目录第 14 行锁着，后续可开）：声纳、固定相控阵（`naval_*`/爱国者雷达）、重磅炸弹 FAB/GBU-57、机炮吊舱。PL-008 雷达操作台、地面 AI 坦克不在整合线上，未写。
 
@@ -42,6 +43,7 @@
 - ECS-2：`MissileWarningScreen` 页签/模式/底栏/天线页字样；`EcsArmory.SCAN_CHUNK_R=3`；`EcsDoctrine` 默认标准预设、`ciwsAlwaysAuto=true`；`Ecs2Keys.CONFIRM_ALL=\`。en_us 原来缺 `block.radaraddon.missile_warning`（本卡补上）。
 - 舰船 AI 核心：SH-3 已合入整合线（`3276c0d3` 是基线祖先）；`ShipCoreBlockEntity.RADIUS_DEFAULT=400 MIN=100 MAX=5000`；`ShipCoreScreen` 布局；跟随槽位 260/220 m 见 SH-3 卡第 4 段 5b。
 - 转台：`OrdinanceTelScreen` 字样；`OrdinanceTelNestOps.MAX_LEVELS=5`；`OrdinanceTelGunner.FIRE_GAP=4`；`KeyBindings.TEL_GUNNER=O`。
+- 雷达操作台（整合线 `f793fb8e` 合入后）：TK-007 §4.4/§5/§17、`docs/ai/tasks/2026-10-29-pl008-d6-template.md` 第 6 段游戏验收；`ConsoleManualScreen` 字样全走 `console.manual.*`/`console.template.search_operator*`；模板 40 部件/32 线/2 椅；`RadarSetState.RANGE_STEPS={75,500,1500,3500,5000,9000}`、`WARM_UP_TOTAL=60`（3 s）；席位贴近键 `ConsoleSeatClient.ZOOM=Z`；未绑天线自动挑：同船 96、陆上 `AntennaIndex.MAX_BIND_BLOCKS=48`；不接线的 IN 端口=关；路网 RD-1 为战役自动生成，不开章节。
 - 巨炮：`message.radaraddon.naval_hull.blocked/thin`；登机梯 `item.radaraddon.boarding_ladder.tip1-3`；`VoteOps.SHIPTP_COOLDOWN_MS=2 min`，传到头顶 20 格、重名取最近、船坞区拒绝。
 
 ## 3 设计（定死）
@@ -62,6 +64,7 @@
    - d 小测验：选错回到对应讲解节点；选对显示「对。……」并到结尾；结尾「下一章」进入下一章，「教程目录」回 hub，「回大厅对话」回 welcome。
    - e 退出重进后已完成章节的旗标还在（`flag set tutorial_<x>_done`）。
    - f 英文客户端：界面字样走 en_us（ECS 方块名不再是原始键）。
+   - g 第 14 章：创造模式按思索做一遍——说明书右键核心→「摆放模板」得到 14 块/40 部件/32 线；坐椅子 3 s 后 PPI 有回波；旋 RANGE、扳 TWS、转 SECTOR/WIDTH 与教程一致；炸掉一块竖板后「修复」补回。
 
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号：见第 6 段
@@ -81,9 +84,12 @@
 - 替身：思索场景与画家只做了结构检查（静态解析 + 源码常量比对），没有在无头环境里真正渲染。
 - 运行待验：第 4 段 4a–f 全部。
 
+- 10-29 主会话追加：合入 `integrate-20261014@f793fb8e`（PL-008 第一期 + RD-1，交接冲突保留整合线行、本卡行缩短到预算内），新增第 14 章「雷达操作台」（剧本 + 场景 + 2 画家），第 13 章结尾改为「下一章：雷达操作台」；测试 22/22 变异杀死，Forge 类路径 javac 本卡文件 0 错。
+
 ### 需美术（用现有资源顶替）
 - 起落架三种、大轮起落架：方块模型 0 个元素（全靠 BER），思索里用铁栏杆+黑混凝土示意；需要可在思索里静态显示的模型或预览贴图。
 - 战斗机登机梯：是实体不是方块，思索里用云杉楼梯示意。
+- 雷达操作台坐席视角：思索里是 2D 示意（部件位置照模板），不是面板 BER；若要逼真需一张坐席视角参考图。
 - 吊舱画面：思索里是灰度色块示意船影，不是世界渲染；如要逼真需一张吊舱画面底图（TV / 白热 / 黑热各一）。
 - 舰船 AI 核心：方块是 orientable 立方体，可用；无问题。
 

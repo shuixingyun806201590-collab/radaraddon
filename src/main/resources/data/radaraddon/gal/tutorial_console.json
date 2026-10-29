@@ -1,0 +1,135 @@
+{
+  "id": "tutorial_console",
+  "title": "教程·雷达操作台",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第十四课：雷达操作台。不是一个方块一张界面了——核心、面板、部件、线缆，自己拼一台雷达站。第一期只限创造模式。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "先放核心，面朝自己。附近要有带馈源的搜索天线：同船 96 格、陆上 48 格内就近自动绑，或者右键核心开天线页绑。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_console_done",
+      "text": "拿「操作台说明书」右键核心，模板选「搜索员席」，点「摆放模板」：核心左侧 4 列框架、台面、竖板，台前 2 把椅子，40 个部件、32 条线一次接好。",
+      "next": "n3",
+      "media": "lesson:radar_console",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "有一格被占就整台不摆，也不会覆盖你的方块。挪开挡路的东西再点一次。",
+      "next": "n4",
+      "media": "lesson:radar_console",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "右键椅子坐下：视角锁向面板，鼠标只移准星。Z 贴近，Shift 离席。PWR、TX 拨杆模板里已是开，预热 3 秒后 PPI 出回波。",
+      "next": "n5",
+      "media": "lesson:radar_console",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "准星点部件就是操作：拨杆点一下翻，旋钮滚轮换档，手轮右键按住左右拖。RANGE 6 档 75～9000 米，TWS 扇扫，SECTOR、WIDTH 定扇区。",
+      "next": "n6",
+      "media": "lesson:radar_console",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "台子炸了？说明书「修复」按核心快照补回，不覆盖。故意改小了就先「设为完好」。「操作台布局记录」能把整台搬到别处。",
+      "next": "n7",
+      "media": "lesson:radar_console",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。手搭了一台、部件也放了，拨 PWR 没反应。缺什么？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "线没接",
+          "next": "n_ok"
+        },
+        {
+          "label": "天线朝向不对",
+          "next": "n_bad"
+        },
+        {
+          "label": "没坐椅子",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "椅子只锁视角，站着也能点。端口不接线就是关——说明书「只接线」补上。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_console_done",
+      "text": "对。端口不接线就是关。部件用铁砧起好铭牌，「只接线」会按铭牌配对。十四课都上完了。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}

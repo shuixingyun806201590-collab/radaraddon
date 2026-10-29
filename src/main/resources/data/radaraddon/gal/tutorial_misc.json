@@ -95,7 +95,7 @@
       "speaker": "米露",
       "portrait": "smirk",
       "cmd": "flag set tutorial_misc_done",
-      "text": "对。十三课都上完了。以后有新东西，我再开课。",
+      "text": "对。下一章：雷达操作台。",
       "next": "n_end",
       "media": "",
       "choices": []
@@ -108,6 +108,10 @@
       "next": "",
       "media": "",
       "choices": [
+        {
+          "label": "下一章：雷达操作台",
+          "next": "@tutorial_console"
+        },
         {
           "label": "教程目录",
           "next": "@tutorial_hub"

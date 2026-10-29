@@ -39,6 +39,8 @@ public final class LessonConsolePainter {
         LessonEcsPainter.class.getName();
         LessonShipCorePainter.class.getName();
         LessonTelPainter.class.getName();
+        LessonConsoleManualPainter.class.getName();
+        LessonConsoleSeatPainter.class.getName();
     }
 
     /** 假鼠标：真机 GUI 归一化坐标。 */
@@ -156,6 +158,8 @@ public final class LessonConsolePainter {
         if (LessonEcsPainter.uses(p)) return 5;
         if (LessonShipCorePainter.uses(p)) return 6;
         if (LessonTelPainter.uses(p)) return 7;
+        if (LessonConsoleManualPainter.uses(p)) return 8;
+        if (LessonConsoleSeatPainter.uses(p)) return 9;
         return -1;
     }
 
@@ -168,7 +172,9 @@ public final class LessonConsolePainter {
             case 4 -> LessonEmalsPainter.NW;
             case 5 -> LessonEcsPainter.NW;
             case 6 -> LessonShipCorePainter.NW;
-            default -> LessonTelPainter.NW;
+            case 7 -> LessonTelPainter.NW;
+            case 8 -> LessonConsoleManualPainter.NW;
+            default -> LessonConsoleSeatPainter.NW;
         };
     }
 
@@ -181,7 +187,9 @@ public final class LessonConsolePainter {
             case 4 -> LessonEmalsPainter.NH;
             case 5 -> LessonEcsPainter.NH;
             case 6 -> LessonShipCorePainter.NH;
-            default -> LessonTelPainter.NH;
+            case 7 -> LessonTelPainter.NH;
+            case 8 -> LessonConsoleManualPainter.NH;
+            default -> LessonConsoleSeatPainter.NH;
         };
     }
 
@@ -194,7 +202,9 @@ public final class LessonConsolePainter {
             case 4 -> LessonEmalsPainter.paintNative(g, font, p);
             case 5 -> LessonEcsPainter.paintNative(g, font, p);
             case 6 -> LessonShipCorePainter.paintNative(g, font, p);
-            default -> LessonTelPainter.paintNative(g, font, p);
+            case 7 -> LessonTelPainter.paintNative(g, font, p);
+            case 8 -> LessonConsoleManualPainter.paintNative(g, font, p);
+            default -> LessonConsoleSeatPainter.paintNative(g, font, p);
         }
     }
 

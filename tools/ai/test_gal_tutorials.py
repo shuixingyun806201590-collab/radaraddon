@@ -27,9 +27,10 @@ J = REPO / "src/main/java/com/yourname/radaraddon"
 GAL = REPO / "src/main/resources/data/radaraddon/gal"
 LANG = REPO / "src/main/resources/assets/radaraddon/lang"
 GAL2 = ["tutorial_tracks", "tutorial_gear", "tutorial_air_radar", "tutorial_eo_pod", "tutorial_carrier",
-        "tutorial_ecs", "tutorial_ship_ai", "tutorial_tel", "tutorial_misc"]
+        "tutorial_ecs", "tutorial_ship_ai", "tutorial_tel", "tutorial_misc", "tutorial_console"]
 PAINTERS = ["LessonTrackHudPainter", "LessonHudScopePainter", "LessonAirRadarPainter", "LessonEoPainter",
-            "LessonEmalsPainter", "LessonEcsPainter", "LessonShipCorePainter", "LessonTelPainter"]
+            "LessonEmalsPainter", "LessonEcsPainter", "LessonShipCorePainter", "LessonTelPainter",
+            "LessonConsoleManualPainter", "LessonConsoleSeatPainter"]
 SCENES = ["LessonGal2Ground", "LessonGal2Fleet"]
 
 
@@ -53,13 +54,16 @@ def load_world():
                 "radar/AirborneScanCue.java", "radar/AirborneScanRaster.java", "radar/AntennaIndex.java",
                 "eo/OpticalTuning.java", "vote/VoteOps.java", "ordnance/OrdinanceTelNestOps.java",
                 "ordnance/OrdinanceTelGunner.java", "block/entity/LaserTargetingPodBlockEntity.java",
-                "ecs2/EcsArmory.java", "ecs2/EcsDoctrine.java"]:
+                "ecs2/EcsArmory.java", "ecs2/EcsDoctrine.java", "radar/RadarSetState.java",
+                "client/console/ConsoleSeatClient.java"]:
         w["java"][rel] = read(J / rel)
     for name in PAINTERS + SCENES:
         rel = "client/lesson/%s.java" % name
         w["java"][rel] = read(J / rel)
     for f in ["zh_cn", "en_us"]:
         w["lang"][f] = json.loads((LANG / (f + ".json")).read_text(encoding="utf-8"))
+    tpl = REPO / "src/main/resources/data/radaraddon/console_templates/search_operator.json"
+    w["template"] = json.loads(read(tpl) or "{}")
     return w
 
 
@@ -348,6 +352,23 @@ def check_facts(w, fail):
         phrase = fmt % vv if vals else fmt
         if phrase not in text.get(sid, ""):
             fail("%s: fact %r not taught as in source" % (sid, phrase))
+    # 14 雷达操作台（PL-008 第一期）：模板件数、预热、量程档、贴近键、自动绑距离
+    tpl = w.get("template", {})
+    rs = w["java"]["radar/RadarSetState.java"]
+    steps = re.search(r"RANGE_STEPS = \{([^}]*)\}", rs)
+    steps = [int(x) for x in steps.group(1).split(",")] if steps else []
+    warm = const(rs, "WARM_UP_TOTAL")
+    seat = w["java"]["client/console/ConsoleSeatClient.java"]
+    zoom = re.search(r"ZOOM = new KeyMapping\(.*?GLFW_KEY_([A-Z])", seat, re.S)
+    ant = w["java"]["radar/AntennaIndex.java"]
+    for phrase in ["%d 个部件、%d 条线" % (len(tpl.get("parts", [])), len(tpl.get("cables", []))),
+                   "预热 %d 秒" % (int(warm // 20) if warm else -1),
+                   "RANGE %d 档 %d～%d 米" % (len(steps), steps[0] if steps else -1, steps[-1] if steps else -1),
+                   "%s 贴近" % (zoom.group(1) if zoom else "?"),
+                   "同船 %d 格、陆上 %d 格" % (96 if "shipId != 0L ? 96.0" in ant else -1, int(const(ant, "MAX_BIND_BLOCKS") or -1)),
+                   "%d 把椅子" % len(tpl.get("seats", []))]:
+        if phrase not in text.get("tutorial_console", ""):
+            fail("tutorial_console: fact %r not taught as in source" % phrase)
     # numbers that come from expressions rather than one constant
     remote = const(w["java"]["radar/AntennaIndex.java"], "REMOTE_RANGE")
     if remote != 10000.0:
@@ -397,6 +418,8 @@ def mutations(base):
     m("painter not dispatched", lambda w: w["java"].update({"client/lesson/LessonConsolePainter.java": w["java"]["client/lesson/LessonConsolePainter.java"].replace("LessonTelPainter.uses(p)", "false")}))
     m("cue times out of order", lambda w: w["java"].update({"client/lesson/LessonGal2Ground.java": w["java"]["client/lesson/LessonGal2Ground.java"].replace("beat(1230,", "beat(1100,", 1)}))
     m("ECS scan range drift", lambda w: w["java"].update({"ecs2/EcsArmory.java": w["java"]["ecs2/EcsArmory.java"].replace("SCAN_CHUNK_R = 3", "SCAN_CHUNK_R = 4")}))
+    m("console template drift", lambda w: w["template"]["parts"].pop())
+    m("console warm-up drift", lambda w: w["java"].update({"radar/RadarSetState.java": w["java"]["radar/RadarSetState.java"].replace("WARM_UP_TOTAL = 60", "WARM_UP_TOTAL = 100")}))
     m("unknown keycap", lambda w: w["java"].update({"client/lesson/LessonGal2Fleet.java": w["java"]["client/lesson/LessonGal2Fleet.java"].replace("key=eo_laser", "key=eo_lazer", 1)}))
     return out
 

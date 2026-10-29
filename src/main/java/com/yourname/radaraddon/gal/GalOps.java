@@ -25,7 +25,7 @@ public final class GalOps {
     public static final Pattern ID = Pattern.compile("^[a-z][a-z0-9_]{0,23}$");
     public static final String[] BUILTIN_IDS = {"welcome", "tutorial_hub", "tutorial_radar", "tutorial_launch", "tutorial_iff", "tutorial_vls", "tutorial_missile",
             "tutorial_tracks", "tutorial_gear", "tutorial_air_radar", "tutorial_eo_pod", "tutorial_carrier",
-            "tutorial_ecs", "tutorial_ship_ai", "tutorial_tel", "tutorial_misc"};
+            "tutorial_ecs", "tutorial_ship_ai", "tutorial_tel", "tutorial_misc", "tutorial_console"};
 
     private static final Map<String, GalScript> BUILTIN = new LinkedHashMap<>();
 
