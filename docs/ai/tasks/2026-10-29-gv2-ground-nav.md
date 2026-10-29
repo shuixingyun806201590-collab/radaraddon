@@ -63,24 +63,25 @@
 
 ## 4 验收（不许删改；要改先在卡上申请）
 1. `python tools/ai/test_ground_nav.py` 全 PASS：编译（`javac --release 17 -Xlint:all` 无警告）、源码约束（无 MC/Forge/VS 导入、无 lambda/方法引用/匿名内部类、每文件一个顶层类）、41 个场景门全 PASS（到达、碰撞 0、台阶/坡停 0、横坡违规 0、深水 0、未知 0、最小离障 ≥ 0.25 m、路程/参考 ≤ 场景上限、编队中位/折叠/重展、道路占比、坡顶限速、首规划 tick）。
-2. 8 个变异各自至少使一个场景 FAIL（nomargin / noside / step3 / unknownok / nopredict / fordinf / noinvalidate / nogradecap）—— 回归测试"在旧代码（去掉规则）上失败"的证明。
+2. 9 个变异各自至少使一个场景 FAIL（margin0 / nocorner / noside / step3 / unknownok / nopredict / fordinf / noinvalidate / nogradecap）—— 回归测试"在旧代码（去掉规则）上失败"的证明。
 3. 确定性：同一场景两次运行回放字节一致。
 4. 预算：全场景 p50 ≤ 1 ms/tick、p99 ≤ 3.5 ms（本机）；`eight_vehicles`/`large_map` expandMax ≤ 2200、terrainMax ≤ 1024。
 5. 回放：`docs/ai/assets/ground_nav/replays/` 有 `hills_gentle`、`platoon_bridge` 样例，格式按 `replay-format.md`。
 6. 游戏内检查项（交 GV-1/GV-4 整合卡）：`GroundTerrainLevel` 编译；坦克在真实地形 A→B 不下水不撞墙；8 车 `/spark` 或 tick 计时 ≤ 1 ms。
 
 ## 5 自检
-- [x] 已推送，提交号：见第 6 段
+- [x] 已推送：`origin/feat/gv2-nav`，代码提交 `8106ff01`（本卡补记提交号的文档提交在其后）
 - [x] 编译通过：`javac --release 17 -encoding UTF-8 -proc:none -Xlint:all -d … ai/ground/GroundModel.java ai/ground/nav/*.java tools/ai/ground_nav/*.java` → 无输出、rc=0（脚本第 2 项）
 - [x] 相关测试全跑：`python tools/ai/test_ground_nav.py` → 见第 6 段
-- [x] 回归测试在旧代码上失败：8 个变异（脚本第 2 节输出贴第 6 段）
+- [x] 回归测试在旧代码上失败：9 个变异（脚本第 2 节输出见第 6 段）
 - [x] 无吞异常；无静态状态（`GroundNavMap`/`GroundReservations` 每世界一份，由 GV-4/5 持有）
 - [x] 协议 / 存档键 / 注册 ID：未改
 - [x] 与整合线冲突文件：无（全部新文件 + PL-007 一段、交接/索引各一行）
 - [x] 没有违反技术卡不变量（无命中）
 
 ## 6 结果
-- 替身通过：`python tools/ai/test_ground_nav.py` → **pass=59 fail=0**（41 场景门、8 变异、确定性、预算、编译、源码约束；输出见本节末与 `metrics.md`）。
+- 推送：`origin/feat/gv2-nav` @ `8106ff01`（基线 `integrate-20261014@b75e0cf4`，未合并、未开 PR、未部署）。
+- 替身通过：`python tools/ai/test_ground_nav.py` → **pass=60 fail=0**（41 场景门、9 变异、确定性、预算、编译、源码约束；指标表 `metrics.md`）。变异输出摘录：margin0 → maze 碰撞 1211 / bridge_meeting 卡住 / platoon_bridge 深水 921 / large_map 碰撞 401；nocorner → dynamic_wall 碰撞 409 / platoon_bridge 深水 78；noside → hillside 横坡违规 103；step3 → ledge 台阶停 1413；unknownok → 进未知区；nopredict → player_crossing 车人距 −0.13；fordinf → river_bridge 不到达；noinvalidate → dynamic_wall 碰撞 1529；nogradecap → ridge_climb 坡顶 12 m/s。
 - 编译通过：寻路包 + 临时 `GroundModel` + 替身，`-Xlint:all` 无警告。
 - **编译待验**：`ai/ground/GroundTerrainLevel.java`（引用 MC/VS 类型，本机无依赖）；接入时先过 javac。
 - **运行待验**：游戏内全部（GV-1 未接）。
@@ -111,7 +112,7 @@
 - `PIVOT` 意图在陡横坡上是否翻车由 GV-1 保护（本层只在原地转前查拐角净空，不查坡度）。
 - 抽象层只看走廊 1–2 环，远离走廊的道路不会被偏好（`road_preference` 的环路在走廊内）。
 - p99 墙钟含 GC/JIT；游戏内须设 `nanosPerTick`。单次局部决策（≈0.2 ms）不可中断。
-- 规划余量 `margin 0.75 m` 与拐角检查在替身里互为后备（只去其一不撞：中心净空让对准的车身碰不到东西，精确拐角检查让无余量的车身贴面不入），所以门用 `nomargin`（两者同去）；单独的 `margin0` / `nocorner` 保留在替身不设门。余量本意是体素地形与真实船体碰撞形状差异的缓冲，游戏内贴墙刮蹭先调它。
+- 规划余量 `margin 0.75 m` 在开阔林地/村庄不承重（近障代价已让路线离障），只在 maze / bridge_meeting / platoon_bridge / large_map 这类贴墙转弯处承重（去掉就刮墙、下水）；拐角检查在 dynamic_wall / platoon_bridge / platoon_forest_road 承重。变异场景表按此选。
 - 无效试法（勿重复）：惩罚圆盘；惩罚只记在块入口格；让路车"靠边"不限制可回归性（桥头横停）；跟随者直奔站位（桥头 25° 抵岸）；追踪前瞻固定 4 m（侧偏大时陡角并线）；`rules.tanSide` 变异不 `refresh()`；2 格台阶做台阶规则测试（被梯度窗先挡）。
 
 ## 8 审查结论（审查者填）
