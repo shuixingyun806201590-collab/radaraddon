@@ -34,9 +34,9 @@
 7. **VS 船上**：现有屏幕渲染和点击都已做船坞坐标换算，操作台照抄即可；TK-005 的转台嵌套不碰（操作台不转）。
 8. **美术基线**：现有雷达界面是深绿 CRT 风（主绿 #3CFF6A、琥珀 #E8A830、黄铜、海军蓝边）；参考照片是灰绿机柜 + 橙色余辉管。两者可以共存：机柜按照片，荧光默认橙、可切绿。
 
-**对标 SAM Simulator 看到的**（调研，来源见文末）：它把一套苏式防空系统拆成多个席位（搜索引导员、三个坐标跟踪员、发射员），每个席位是一屏实物面板：A 显 / B 显 / PPI、跟踪手轮、手动 / 自动跟踪切换、MTI、增益、IFF 询问、发射开关；流程是"搜索发现 → 指示目标 → 跟踪员用手轮把目标套进门 → 自动跟踪 → 发射 → 制导"。好玩的点在"手轮套门"和"每个开关都有后果"，难点在一个人要来回切席位。**对本模组的启示**：第一期只做搜索员席就能成立；"手轮套门"是火控席（第二期）的核心手感；一人多席靠"相邻席位快速切换"而不是把所有东西塞一屏。
+**对标 SAM Simulator 看到的**（Hpasp 的免费模拟器，S-75 / S-125 / 2K11 / S-200 / 9K33 / ZSU-23-4，**不含 2K12 Kub**；来源见文末）：它不按"人"分席位，而是把火控舱里各岗位的实物面板拆成几块**按热键切换的全屏面板**：开机 / 发射机 / 波束 / 制导方式的"火控军官面板"、玻璃标图板、P-18 远程 PPI（左右键切 90 / 180 / 360 km，拖方位标再"甩给"火控）、仰角与方位两块角–距离指示器（B 显类，带地杂波、目标与导弹回波、35 / 5 km 放大档、MTI 开关和各自的风补偿旋钮）、距离指示器 + 发射面板（备弹 → 陀螺起旋 → 实弹 → 发射架随动 → 三发间隔 6 s → 自毁）。**手轮在模拟器里就是鼠标：在屏幕红色区域按住左键拖动转天线 / 距离门，十字线套住目标时右键进入自动跟踪**。评测说的好玩和难都在同一处："按正确顺序扳开关否则什么都不会发生"、拖动很敏感、要不停切屏、没有新手教程。**对本模组的启示**：① 第一期只做搜索员席就能成立；② "拖动当手轮、套住右键转自动"直接作为我们手轮部件的交互；③ 一人多席靠相邻席位快速切换而不是把所有东西塞一屏；④ 开关顺序是乐趣来源，不要为了省事把电源 / 发射 / 同步合成一个键；⑤ 余辉在它的手册里没写怎么模拟，我们靠现有画法自己做。
 
-**对标其他模组看到的**：机械动力的显示板 / 联动控制器把"小部件放在方块上"做成了物品 + 方块状态；CC: Tweaked 显示器靠"点击表面换算成格坐标"做触控，多方块自动拼接；沉浸工程的多方块是"锤子敲一下按图案成型"。本模组现有屏幕已经是 CC 那条路。没有找到哪个模组做了"把旋钮手轮当小模型放到面板格子上再绑功能"，这是本卡最新的部分，也是风险最集中的部分。
+**对标其他模组看到的**：机械动力的显示板按"控制器方块 + 行索引 = 点击点沿法线推回再取高度"选行，联动控制器按键索引发包每 5 拍心跳；CC: Tweaked 显示器只有原点方块持有数据，点击点减方块坐标再按面轴分格，整屏快照同步并有带宽预算，渲染只在内容变了才重建；OpenComputers 屏幕多方块合并有上限、远处线性淡出；沉浸工程多方块是"锤子敲一下按图案成型"；Create: Radars 的世界内雷达屏是贴图旋转的扫描线 + 单点 5 秒淡出，**没有真拖尾余辉**（我们现有屏幕已经比它强）；VS2 的射线命中点在船上保持船坐标，面板点击换算要留意。**最接近"面板上放部件按点击位置选中"的是沉浸工程附属 Control Engineering**：每个部件有自己的 2D 矩形，点击点换算到面板坐标后逐个命中，旋钮按角度、滑杆按比例算值。本模组现有屏幕已经是 CC 那条路，部件格子照 Control Engineering 做就行，不是无人走过的路。
 
 ## 4 方案（策划填，2–3 个）
 
@@ -120,11 +120,12 @@
 6. 生存：第一期就带配方（D6 含），还是先只创造模式？
 
 **调研来源**：
-- SAM Simulator：官方站 https://sites.google.com/site/samsimulator1972/ （系统列表、手册、席位截图）；相关讨论见 https://forums.eagle.ru/ 与 https://www.reddit.com/r/samsimulator/ 。
-- 机械动力显示板 / 联动控制器：https://create.fandom.com/wiki/Display_Board 、https://create.fandom.com/wiki/Linked_Controller 。
-- CC: Tweaked 显示器（多方块、触控事件、渲染器）：https://tweaked.cc/peripheral/monitor.html 、https://github.com/cc-tweaked/CC-Tweaked 。
-- OpenComputers 屏幕：https://ocdoc.cil.li/block:screen 。
-- 沉浸工程多方块成型：https://github.com/BluSunrize/ImmersiveEngineering 。
+- SAM Simulator：官方站 https://sites.google.com/site/samsimulator1972 ；英文手册全集（SA-2E / SA-3B 等）https://archive.org/download/soviet-air-defense-system-technical-documents/sam%20simulator/ ；系统列表 https://forum.ysfhq.com/viewtopic.php?t=8234 ；评测 https://www.dailykos.com/story/2014/4/6/1289863/-Game-Review-SAM-Simulator 、https://foreignpolicy.com/2014/08/08/think-its-easy-to-shoot-down-an-airliner-with-a-missile/ 。
+- 机械动力（mc1.20.1/dev 源码）：显示板 `FlapDisplayBlockEntity` / `FlapDisplayBlock`、显示链接 `DisplayLinkBlockEntity`、联动控制器 `LinkedControllerClientHandler`，https://github.com/Creators-of-Create/Create/tree/mc1.20.1/dev 。
+- CC: Tweaked（mc-1.20.x）：`MonitorBlockEntity` / `MonitorBlock` / `MonitorWatcher` / `MonitorBlockEntityRenderer`，https://github.com/cc-tweaked/CC-Tweaked/tree/mc-1.20.x ；触控事件 https://tweaked.cc/event/monitor_touch.html 。
+- OpenComputers 屏幕：https://ocdoc.cil.li/block:screen 、https://ocdoc.cil.li/component:screen ；源码 `Screen.scala` / `ScreenRenderer.scala` https://github.com/MightyPirates/OpenComputers/tree/master-MC1.12 。
+- 沉浸工程多方块（1.20.1）：`HammerItem` / `TemplateMultiblock` https://github.com/BluSunrize/ImmersiveEngineering/tree/1.20.1 ；面板部件命中 Control Engineering：`PlacedComponent` / `PanelSelectionShapes` https://github.com/malte0811/ControlEngineering 。
+- Create: Radars 世界内雷达屏（`MonitorRenderer` / `MonitorInputHandler` / `MonitorBlockEntity`）https://github.com/Arsenalists-of-Create/Create-Radar ；VS2 方块实体渲染与射线 `MixinLevelRenderer` / `RaycastUtils.kt` https://github.com/ValkyrienSkies/Valkyrien-Skies-2 ；渲染到纹理先例 SecurityCraft `FrameFeedHandler` / `CameraFeed` https://github.com/Geforce132/SecurityCraft/tree/1.20.1 （着色器包下不显示、Fabulous 需关）。
 - 本仓库先例：`display/`（传感器显示器墙）、`client/display/`（像素画布、PPI 画法、LOD）、`array/`（阵面拼接、独立通道）、TK-005（转台嵌套）、[网络容量](../../../工作经验/lessons/network-capacity.md)。
 
 ## 7 拍板（用户填）
