@@ -29,7 +29,7 @@
 - `虚拟弹无特效 烟预算超限 高度任务代次 ID冲突`→[特效与高度任务](lessons/munition-fx-height.md)；替身过待验。
 - `机炮吊舱 开一炮卡一下 逻辑弹 CBC穿甲高爆 RcwsPerf`→[吊舱CBC弹](lessons/gun-pod-cbc.md)；替身过待验。
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)。
-- `车轮 轮胎`→[车轮](lessons/vs-wheels.md)/[抖溜](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[起落架](lessons/landing-gear.md)/[弹射](lessons/emals-deck.md)/[阻拦](lessons/arresting-gear.md)
+- `车轮 轮胎`→[车轮](lessons/vs-wheels.md)/[抖溜](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[起落架](lessons/landing-gear.md)/[弹射](lessons/emals-deck.md)/[阻拦](lessons/arresting-gear.md)；`地面AI 差速`→[驾驶](lessons/ground-ai-drive.md)
 - `所有船消失 industry dropShips claim 维度`→[跨维度删船](lessons/ship-dimension.md)。
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)；末包已迁出，实机未验。
 - `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)；待验

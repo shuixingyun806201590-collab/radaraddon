@@ -62,6 +62,7 @@
 - `GroundTerrain`（GV-2 拥有）：`height(x,z)`、`cellClass(x,z)`（可通行/水/树叶/硬障碍/未知）、`version(chunk)`；游戏实现只读已加载区块，测试实现是合成地形。
 - `GroundDriveIntent`（GV-2 → GV-1）：期望速度 m/s（可负）、期望航向或曲率、停车点；GV-1 负责执行与保护。
 - 方块 id：`ground_ai_core`（GV-1 注册）；GV-3 生成蓝图时引用它。
+- **GV-1 定稿登记（10-29，GV-1 执行者；只改本段）**：① 方块 id 定为 `radaraddon:ground_ai_core`（`ai/ground/core/GroundCoreRegistry.ID`，方块 / 物品 / 方块实体同名），水平 FACING = 车头（放置时朝玩家视线方向，同 `ship_ai_core`），无 NBT；蓝图里一车一个，与履带同向。② `GroundDriveIntent(speed, heading, curvature, stopX, stopZ)`：航向约定 yaw = atan2(前.x, −前.z)（0 = 北 −Z，右转为正），曲率右转为正，NaN = 不指定；优先级 停车点 > 航向 > 曲率 > 直行；停车点模式 speed 取绝对值为巡航上限、负 = 倒车开过去。上层每拍调 `GroundPilots.post(shipId, intent, gameTime)` = 心跳（2 s 不来就刹）；读结果 `GroundPilots.pilot(id).lastOutput()`（状态 IDLE/DRIVE/PIVOT/ARRIVED/ESCAPE/STUCK/NO_HEARTBEAT、脱困次数、STUCK 时的卡住位置给 GV-2 标高代价）；重规划后调 `GroundPilots.reset(shipId)` 清卡住 / 脱困状态。③ `GroundModel` 另有 `maxSpeed()`、`stopDistance(v)`、`effTrack`、`tipSlopeDeg/tipLatG`、`accel10`；表由 `tools/ai/test_ground_ai.py --write` 生成，GV-3 换真蓝图（方块质量 / 履带格数）后按卡 [GV-1](../tasks/2026-10-29-gv1-ground-drive.md) 第 3 段重辨识。
 
 ## 7 拍板（用户 10-29）
 蓝图程序生成｜真实 CBC 穿甲弹｜真实转动炮塔｜只接战役敌人。其余按本卡推荐执行。

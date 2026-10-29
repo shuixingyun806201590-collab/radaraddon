@@ -161,8 +161,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			caster = -Math.toRadians(held.yawDeg());
 		}
 		lastSpeedAlong = speedAlong;
-		WheelCommand cmd = new WheelCommand(controls.brake(), steerCmd, sequencer.gear(),
-				WheelTuning.driveSpeed(kind, rpm), accel, extensionNow(), caster, trackFlags());
+		// GV-1：本船有新鲜的地面 AI 驱动覆盖 → 用它代替 Create 转速与红石量；否则与原式逐字段相同（GroundDriveOverride.command）
+		WheelCommand cmd = GroundDriveOverride.command(ind.groundDrive(), gameTime, kind, anchorShip, forward, controls.brake(), steerCmd,
+				sequencer.gear(), rpm, accel, extensionNow(), caster, trackFlags());
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
 
