@@ -853,9 +853,12 @@ def wiring():
     check("drone_track_walk" in sounds and ogg.is_file() and ogg.read_bytes()[:4] == b"OggS",
           "履带哗啦声：面包 drone_track_walk 的 .ogg 已进仓库（OggS）")
     # TR-5 R1 履带声换成用户 10-29 给的录音（重型 = 轴心国、轻型 = 法国；车外单声道按距离衰减，车内立体声贴着听者）
+    # 发动机同样换成用户录音（重型 Pershing / 轻型 Vickers；启动一下 + 怠速 / 高转两条循环，全单声道按距离衰减）
     bad = []
-    for name, chans in (("heavy_ext", 1), ("heavy_int", 2), ("light_ext", 1), ("light_int", 2)):
-        ev = f"track_clatter_{name}"
+    clips = [(f"track_clatter_{n}", c) for n, c in (("heavy_ext", 1), ("heavy_int", 2), ("light_ext", 1), ("light_int", 2))]
+    clips += [(f"track_engine_{p}_{k}", 1) for p in ("start", "idle", "throttle") for k in ("heavy", "light")]
+    clips += [(f"track_gear_{d}", 1) for d in ("up", "down")] + [(f"track_repair_{p}", 1) for p in ("start", "use", "end")]
+    for ev, chans in clips:
         f = RES / f"assets/radaraddon/sounds/{ev}.ogg"
         raw = f.read_bytes() if f.is_file() else b""
         i = raw.find(b"\x01vorbis")
@@ -863,10 +866,17 @@ def wiring():
             bad.append(ev)
     dfx = (SRC / "client/TrackDriveFx.java").read_text(encoding="utf-8")
     lsnd = (SRC / "client/TrackLoopSound.java").read_text(encoding="utf-8")
+    dfx2 = (WHEEL / "TrackDamageFx.java").read_text(encoding="utf-8")
     check(not bad and "ModSounds.TRACK_CLATTER_HEAVY_INT" in dfx and "ModSounds.TRACK_CLATTER_LIGHT_EXT" in dfx
-          and "new TrackLoopSound(clatter, st, TrackLoopSound.CLATTER, inside)" in dfx
-          and "this.relative = interior;" in lsnd and "Attenuation.NONE" in lsnd,
-          "履带哗啦声：用户录音 4 段（车外单声道 / 车内立体声）已注册，按车型与是否坐在车上选" + (f"：{bad}" if bad else ""))
+          and "loop(mc, st, st.clatterSound, clatter, TrackLoopSound.CLATTER, inside, now)" in dfx
+          and "new TrackLoopSound(sound, st, mode, interior)" in dfx
+          and "this.relative = interior;" in lsnd and "Attenuation.NONE" in lsnd
+          and "ModSounds.TRACK_ENGINE_START_HEAVY" in dfx and "ModSounds.TRACK_ENGINE_THROTTLE_LIGHT" in dfx and "ModSounds.ENGINE_LOOP" not in dfx
+          and "now - st.firstSeen > START_SETTLE_TICKS" in dfx and "if (!cranking)" in dfx and "static double throttleMix(" in lsnd
+          and "ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN" in dfx and "ModSounds.NUKE_FALL_TICK" not in dfx
+          and "TrackDamageFx.repairStart(sl, here)" in be and "ModSounds.TRACK_REPAIR_USE" in dfx2 and "ModSounds.TRACK_REPAIR_END" in dfx2,
+          "履带车声：用户录音 15 段（履带 4 段车外单声道 / 车内立体声，发动机启动 + 怠速 + 高转，升 / 降档，扳手开修 / 拧动 / 收起），"
+          "按车型 / 坐没坐车上选，发动机从停到响先放启动声、点着火再起循环" + (f"：{bad}" if bad else ""))
     rend = (SRC / "client/TrackRenderer.java").read_text(encoding="utf-8")
     check("linkHide[k]" in rend and "sag(kind" in rend and "breakAt(" in rend and "tilt(model" in rend and "if (off)" in rend,
           "损坏画面：断口跟着履带走、上段塌、打坏的轮子歪 / 黑、甩掉不画环带")
