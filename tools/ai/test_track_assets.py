@@ -98,7 +98,7 @@ public class TrackPoseParity {
   }
 }
 """
-PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose", "TrackLoop"]
+PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial"]
 
 
 def loop_cases(G):

@@ -580,6 +580,186 @@ def _pegs(circles):
     return [(z, y - LOOP_TAU) for z, y in pegs]
 
 
+def _turn(a):
+    """角度差折到 [−π, π)。"""
+    return a - TWO_PI * math.floor(a / TWO_PI + 0.5)
+
+
+def _seg_clear(p, q, c):
+    """线段 p → q 离圆 c 的圆心不近于半径（差 1e-7 内算贴着）。"""
+    dz, dy = q[0] - p[0], q[1] - p[1]
+    ll = dz * dz + dy * dy
+    t = 0.0 if ll < 1e-24 else max(0.0, min(1.0, ((c[0] - p[0]) * dz + (c[1] - p[1]) * dy) / ll))
+    ez, ey = p[0] + dz * t - c[0], p[1] + dy * t - c[1]
+    return ez * ez + ey * ey >= (c[2] - 1e-7) ** 2
+
+
+SOFT_MIN = 1.0   # TR-5 端格压地接地圆最多缩到原半径的这么多倍（板绕它的凸弯半径；1 = 不缩）
+
+
+def _soft_shrink(c, peg):
+    """端格压地接地圆（没画轮子）底点不动、往里缩到让开反弯圆 peg（真履带从低处斜着搭到棱上，不贴着一个虚的圆绕上去）。"""
+    bz, by = c[0], c[1] - c[2]
+    ez, ey = bz - peg[0], by - peg[1]
+    if ey + peg[2] >= 0.0:
+        return c
+    # 缩到比 SOFT_MIN 倍原半径还小 → 凸弯太急（相邻两块板的导向齿 / 内表面角相撞），不缩
+    r = (ez * ez + ey * ey - peg[2] * peg[2]) / (2.0 * (-peg[2] - ey))
+    return c if r >= c[2] or r < SOFT_MIN * c[2] else (bz, by + r, r)
+
+
+def _chain_ok(ch, lo, hi, uppers, lows):
+    """接触链 ch[lo..hi] 一段：相邻两接触有公切线、中间各接触转向对（压着的圆左转、反弯圆右转），各直段不穿进任何压着的圆
+    uppers、不从任何峰 lows 下面过（反弯圆弧上也不）。"""
+    th = []
+    for i in range(lo, hi):
+        a, b = ch[i], ch[i + 1]
+        dz, dy = b[0] - a[0], b[1] - a[1]
+        if math.sqrt(dz * dz + dy * dy) < abs(b[2] - a[2]) - 1e-9:
+            return False
+        t = _gtan(a, b)
+        if t is None:
+            return False
+        th.append(t)
+    for i in range(lo + 1, hi):
+        r = ch[i][2]
+        turn = _turn(th[i - lo] - th[i - lo - 1])
+        if (r > 0.0 and turn < -1e-9) or (r < 0.0 and turn > 1e-9):
+            return False
+        if r < 0.0:
+            # 反弯圆上用到的那段弧（外法线角从 th入 − π/2 顺时针转到 th出 − π/2）：峰不许在弧外面
+            for qz, qy in lows:
+                ez, ey = qz - ch[i][0], qy - ch[i][1]
+                if ez * ez + ey * ey <= r * r + 1e-9:
+                    continue
+                off = _turn(math.atan2(ey, ez) - (th[i - lo - 1] + math.pi / 2))
+                if -1e-9 <= -off <= _turn(th[i - lo - 1] - th[i - lo]) + 1e-9 or abs(off) < 1e-12:
+                    return False
+    for i in range(lo, hi):
+        a, b, t = ch[i], ch[i + 1], th[i - lo]
+        p = (a[0] + a[2] * math.sin(t), a[1] - a[2] * math.cos(t))
+        q = (b[0] + b[2] * math.sin(t), b[1] - b[2] * math.cos(t))
+        for c in uppers:
+            if not _seg_clear(p, q, c):
+                return False
+        dz, dy = q[0] - p[0], q[1] - p[1]
+        ll = dz * dz + dy * dy
+        for qz, qy in lows:
+            u = (qz - p[0]) * dz + (qy - p[1]) * dy
+            if 0.0 <= u <= ll and dz * (qy - p[1]) - dy * (qz - p[0]) > 1e-9 * math.sqrt(ll):
+                return False
+    return True
+
+
+def _round_pegs(circles, ch, soft, lows):
+    """TR-5 下段在峰上尖折（点峰漏斗的结果 ch：(z, y, R) 接触链，soft[i] = 端格压地接地圆）→ 换成过峰的反弯圆 (z, y, −ρ)：
+    整块刚体板过尖棱会顶进轮子、相邻两块胶垫相撞，真履带按几块板分摊着反弯。ρ 最大 = 接地圆半径（一个负重轮大小），圆在峰处的
+    切向在进出走向之间取让画出来的轮子（诱导轮 / 负重轮 / 主动轮）和端格压地点最松的；再二分到整条链合法（有公切线、转向对、
+    直段不穿压着的圆）。端格压地接地圆（没画轮子，虚的）底点不动往里缩到让开反弯圆（真履带从低处斜着搭到棱上），缩到不贴就从链上
+    拿掉。反弯圆只会把下段往上抬，照旧不低于接地外形。"""
+    rho = max([c[2] for c in circles if c[3] in ("contact", "road", "wheel")] or [circles[0][2]])
+    pidx = set(loop_presses(circles))
+    hard = [c[:3] for c in circles if c[3] in ("road", "wheel", "idler", "sprocket")]
+    pts = [(c[0], c[1] - c[2]) for i, c in enumerate(circles) if c[3] == "contact" and i in pidx]
+    softs = [c[:3] for i, c in enumerate(circles) if c[3] == "contact" and i in pidx]
+    ch, soft = list(ch), list(soft)
+    k = 1
+    while k < len(ch) - 1:
+        a = ch[k]
+        if a[2] != 0.0:
+            k += 1
+            continue
+        t_in, t_out = _gtan(ch[k - 1], a), _gtan(a, ch[k + 1])
+        if t_in is None or t_out is None or _turn(t_in - t_out) <= 1e-9:
+            k += 1
+            continue
+        z, y = a[0], a[1]
+
+        def bound(tm):
+            uz, uy = -math.sin(tm), math.cos(tm)
+            r = rho
+            for c in hard:
+                dz, dy = c[0] - z, c[1] - y
+                du = dz * uz + dy * uy
+                if du < c[2]:
+                    r = min(r, max(0.0, (dz * dz + dy * dy - c[2] * c[2]) / (2.0 * (c[2] - du))))
+            for bz, by in pts:
+                ez, ey = bz - z, by - y
+                eu = ez * uz + ey * uy
+                if eu < 0.0:
+                    r = min(r, (ez * ez + ey * ey) / (-2.0 * eu))
+            return r
+
+        # 切向：黄金分割找 bound 最大（各约束对切向单峰）
+        g = (math.sqrt(5.0) - 1.0) / 2.0
+        x0, x1 = t_out, t_in
+        xa, xb = x1 - g * (x1 - x0), x0 + g * (x1 - x0)
+        fa, fb = bound(xa), bound(xb)
+        for _ in range(30):
+            if fa < fb:
+                x0, xa, fa = xa, xb, fb
+                xb = x0 + g * (x1 - x0)
+                fb = bound(xb)
+            else:
+                x1, xb, fb = xb, xa, fa
+                xa = x1 - g * (x1 - x0)
+                fa = bound(xa)
+        tm = (x0 + x1) / 2.0
+        uz, uy = -math.sin(tm), math.cos(tm)
+        r_hi = bound(tm)
+
+        def trial(lam):
+            # lam ∈ [0, 1]：反弯圆半径 lam × r_hi；挨着的端格压地接地圆按 lam × rho 的虚圆缩（硬约束把反弯圆卡小时，虚的接地圆照样
+            # 让开、履带斜着搭过来，折角本身变小）。lam = 0 = 原来的尖折（合法）
+            r = lam * r_hi
+            peg = (z - r * uz, y - r * uy, -r)
+            virt = (z - lam * rho * uz, y - lam * rho * uy, -lam * rho)
+            near = {ch[k - 1][0] if soft[k - 1] else None, ch[k + 1][0] if soft[k + 1] else None}
+            sc = [_soft_shrink(_soft_shrink(c, virt) if c[0] in near else c, peg) for c in softs]
+            c2, s2 = ch[:k] + [peg] + ch[k + 1:], soft[:k] + [False] + soft[k + 1:]
+            for i in range(len(c2)):
+                if s2[i]:
+                    c2[i] = next(d for d in sc if d[0] == c2[i][0])
+            # 缩了以后不贴（转向反了）的端格压地接地圆、整条从上面过去的反弯圆从链上拿掉
+            j, has, moved = k, True, True
+            while moved:
+                moved = False
+                for i in (j - 1, j, j + 1):
+                    is_peg = has and i == j
+                    if not (0 < i < len(c2) - 1) or not (s2[i] or is_peg):
+                        continue
+                    ta, tb = _gtan(c2[i - 1], c2[i]), _gtan(c2[i], c2[i + 1])
+                    if ta is None or tb is None:
+                        continue
+                    turn = _turn(tb - ta)
+                    if (s2[i] and turn < -1e-9) or (is_peg and turn > 1e-9):
+                        del c2[i], s2[i]
+                        if is_peg:
+                            has = False
+                        elif i < j:
+                            j -= 1
+                        moved = True
+                        break
+            ok = _chain_ok(c2, max(0, j - 3), min(len(c2) - 1, j + 3), hard + sc, lows)
+            # 反弯圆拿掉了 → 下一个接触挪到了 j，回来接着看它
+            return (c2, s2, j if has else j - 1, sc) if ok else None
+
+        res = trial(1.0)
+        if res is None:
+            lo_r, hi_r = 0.0, 1.0
+            for _ in range(30):
+                mid = (lo_r + hi_r) / 2.0
+                t = trial(mid)
+                if t is None:
+                    hi_r = mid
+                else:
+                    lo_r, res = mid, t
+        if res is not None:
+            ch, soft, k, softs = res
+        k += 1
+    return ch
+
+
 def _funnel(obs):
     """拉紧的下段：从 obs[0]（诱导轮）到 obs[-1]（主动轮）的最短路，从每个圆下面过（R > 0）、从每个点上面过（R = 0）。
     漏斗法：从当前接触出发，往前的各接触按落点 z 排序，依次收紧走向的上限（圆）/ 下限（点），收不拢就换到定那条限的接触。返回接触序号。"""
@@ -670,16 +850,17 @@ def loop(circles):
     （_pegs：格界凹口等）上面过的最短路——压在每个负重轮底下；某格被顶起时下段沿它的平段走到格界凹口、再斜着垂到下一个负重轮，
     不陷进物理接地挡住的地形（原来取所有圆的凸包：从被顶起那格下面直线穿过去）。上段从主动轮沿凸包绕回诱导轮。静载与原来同形。
     返回 {"els": [(种类, 起点弧长, 长度, 参数...)], "len": 总长, "bottom": 下段（诱导轮上段入点 → 主动轮上段出点）弧长}：
-    弧 ("arc", s, l, z, y, ρ, φ入)，直段 ("seg", s, l, z0, y0, tz, ty)。"""
+    弧 ("arc", s, l, z, y, ρ, φ入)（点 = 圆心 + ρ(cos, sin)(φ入 + 弧长 / ρ)；ρ < 0 = 反弯圆，顺时针），直段 ("seg", s, l, z0, y0, tz, ty)。"""
     n = len(circles)
     if n == 1:
         z, y, r = circles[0][:3]
         return {"els": [("arc", 0.0, TWO_PI * r, z, y, r, -math.pi / 2)], "len": TWO_PI * r, "bottom": TWO_PI * r}
     c0, c1 = circles[0], circles[n - 1]
-    obs = [(c[0], c[1], c[2]) for c in [c0] + [circles[i] for i in loop_presses(circles) if 0 < i < n - 1]]
-    obs += [(z, y, 0.0) for z, y in _pegs(circles)] + [(c1[0], c1[1], c1[2])]
+    press = [circles[i] for i in loop_presses(circles) if 0 < i < n - 1]
+    obs = [(c[0], c[1], c[2]) for c in [c0] + press] + [(z, y, 0.0) for z, y in _pegs(circles)] + [(c1[0], c1[1], c1[2])]
     seq = _funnel(obs)
-    cs = [obs[k] for k in seq]
+    soft = [0 < k <= len(press) and press[k - 1][3] == "contact" for k in seq]
+    cs = _round_pegs(circles, [obs[k] for k in seq], soft, [(o[0], o[1]) for o in obs[1 + len(press):-1]])
     m = len(cs)
     th = [_gtan(cs[k], cs[k + 1]) for k in range(m - 1)]
     if any(t is None for t in th):
@@ -706,6 +887,12 @@ def loop(circles):
             # 压着的圆：左转绕弧（漏斗只会在圆上左转）；点（峰）：不占弧长，下一段直接接着走
             turn = _wrap(th[k + 1] - th[k])
             e = _arc_el(s, cs[k + 1], th[k] - math.pi / 2, 0.0 if math.pi < turn < TWO_PI - 1e-7 else turn)
+            els.append(e)
+            s += e[2]
+        elif 0 < k + 1 < m - 1 and cs[k + 1][2] < 0.0:
+            # 反弯圆：右转绕弧（ρ < 0：弧长 = ρ × 转角，两个负数）
+            turn = _wrap(th[k] - th[k + 1])
+            e = _arc_el(s, cs[k + 1], th[k] - math.pi / 2, 0.0 if math.pi < turn else -turn)
             els.append(e)
             s += e[2]
     e = _arc_el(s, c1, th[-1] - math.pi / 2, _wrap(tphis[0] - (th[-1] - math.pi / 2)))
@@ -764,9 +951,9 @@ def loop_ref(lp, zref):
             if l <= 0:
                 continue
             a = -math.acos(max(-1.0, min(1.0, (zref - z) / r)))
-            off = _wrap(a - phi0)
-            if off <= l / r + EPS:
-                return s0 + min(l, off * r)
+            off = _wrap(a - phi0) if r > 0 else _wrap(phi0 - a)
+            if off <= l / abs(r) + EPS:
+                return s0 + min(l, off * abs(r))
     return 0.0
 
 
@@ -784,17 +971,35 @@ def link_angle(ty, tz):
 def loop_links(kind, us, front_off=(0, 0), rear_off=(0, 0), d=0.0, count=None, lifts=None, lost=None):
     """整排的履带板 [(y, z, rotX)]（右侧坐标，相对排尾格）。d：行驶距离 m（前进为正，下段相对车身向 +z 走）。lost：负重轮打坏的格。"""
     n = len(us)
-    lp = loop(row_circles(kind, us, front_off, rear_off, lifts, lost))
+    circles = row_circles(kind, us, front_off, rear_off, lifts, lost)
+    lp = loop(circles)
     if count is None:
         count = link_count(kind, n, front_off, rear_off)
     ref = loop_ref(lp, -8.0 * (n - 1)) if n > 1 else 0.0
     step = lp["len"] / count
-    return [link_place(lp, ref + P0 + distance_px(d) + k * step, step) for k in range(count)]
+    wheels = drawn_wheels(kind, circles)
+    return [link_place(lp, ref + P0 + distance_px(d) + k * step, step, wheels, belt(kind) / 2.0) for k in range(count)]
 
 
-def link_place(lp, s, step):
+def drawn_wheels(kind, circles):
+    """TR-5 画出来的轮子 [(z, y, 画面半径)]：诱导轮轮缘 / 主动轮齿尖（离履带内表面 0.05）、负重轮（16 边形外接圆 = 履带内表面）。"""
+    out = []
+    for c in circles:
+        if c[3] in ("idler", "sprocket"):
+            out.append((c[0], c[1], c[2] - belt(kind) / 2.0 - 0.05))
+        elif c[3] in ("road", "wheel"):
+            out.append((c[0], c[1], road_r(kind)))
+    return out
+
+
+PUSH_TOL = 0.04   # TR-5 履带板内表面可以碰进画出来的轮子外接圆这么多 px（负重轮 16 边形的平边本来就在外接圆里 0.1 px；推得越多、过渡处板角越往地里扎）
+
+
+def link_place(lp, s, step, wheels=(), half=0.0):
     """TR-5 弧长 s 处的一块履带板 (y, z, rotX)：两头的销在环带 s ∓ 节距/2 上，板朝两销连线（过弯连续转、不跳）；板心在环带上，
-    凸弯（绕轮子）处往里挪到两销连线中点（刚性板两头不伸出环带外面），凹弯（下段越过接地外形的峰）处留在环带上（两头往里收）。"""
+    凸弯（绕轮子）处往里挪到两销连线中点（刚性板两头不伸出环带外面），凹弯（反弯）处留在环带上（两头往里收）。
+    再沿板法线往外推到内表面（半厚 half）让开每个画出来的轮子 wheels（真履带是轮子顶着每块板中间、销在轮外：刚性板绕轮子时两销
+    连线比环带往里一个弓高，不推就压进轮缘）。"""
     y, z, ty, tz = loop_point(lp, s)
     y1, z1, _, _ = loop_point(lp, s - step / 2.0)
     y2, z2, _, _ = loop_point(lp, s + step / 2.0)
@@ -807,6 +1012,15 @@ def link_place(lp, s, step):
     o = ((z1 + z2) / 2.0 - z) * -ty + ((y1 + y2) / 2.0 - y) * tz
     if o > 0.0:
         z, y = z - ty * o, y + tz * o
+    push = 0.0
+    for wz, wy, rw in wheels:
+        u = (wz - z) * cz + (wy - y) * cy
+        v = (wy - y) * cz - (wz - z) * cy
+        e = max(0.0, abs(u) - SHOE_HALF)
+        if v > 0.0 and e < rw:
+            push = max(push, math.sqrt(rw * rw - e * e) + half - v - PUSH_TOL)
+    if push > 0.0:
+        z, y = z + cy * push, y - cz * push
     return y, z, link_angle(cy, cz)
 
 
@@ -1017,14 +1231,15 @@ def build(kind):
     dual_wheel(m, "idler", kind, idler_y(kind), -REST_Z, k["idler_rho"] - b / 2 - 0.05, "rim_idler", "hub_dark", "idler",
                axle_x0=pl + BOOM_X[0] + 0.2)
     # 主动轮：双片齿盘（根圆 16 边形 + 每片 teeth 个齿，齿尖不碰履带板）+ 轮毂贴花
+    # TR-5 齿尖方块的角（不是齿尖中点）离轴 = 履带内表面 − 0.05：绕主动轮的板按轮子顶着板中间摆（link_place），角也不碰板
     rho = sprocket_rho(kind)
-    tip = rho - b / 2 - 0.05
+    tw = 2.0 * rho * math.sin(math.pi / k["teeth"]) * 0.45
+    tip = math.sqrt((rho - b / 2 - 0.05) ** 2 - (tw / 2) ** 2)
     root = tip - k["tooth"]
     sy = sprocket_y(kind)
     (a0, a1), (b0_, b1_) = discs(kind)
     polygon(m, "sprocket", sy, REST_Z, root, a0, a1, "spr_root", "steel", "sprocket")
     polygon(m, "sprocket", sy, REST_Z, root, b0_, b1_, "spr_root", "steel", "sprocket")
-    tw = 2.0 * rho * math.sin(math.pi / k["teeth"]) * 0.45
     for x0d, x1d in ((a0, a1), (b0_, b1_)):
         for t in range(k["teeth"]):
             m.box("sprocket", [x0d + 0.3, sy + root - 0.3, REST_Z - tw / 2], [x1d - 0.3, sy + tip, REST_Z + tw / 2],
