@@ -26,7 +26,8 @@ public final class TrackArmorBridge {
 		if (projectile.level().getBlockEntity(pos) instanceof TrackBlockEntity t && t.rowState() != TrackDamage.OK) return NOT_TRACK;
 		int round = TrackArmor.roundOf(projectile, big);
 		if (round < 0) return IMMUNE;
-		TrackArmor.hit(projectile.level(), pos, at, round, !big && TrackArmor.fast(projectile));
+		// TR-6 H R1 弹丸世界速度（格 / tick → m/s）：端轮被打掉时按弹的动量打飞
+		TrackArmor.hit(projectile.level(), pos, at, round, !big && TrackArmor.fast(projectile), projectile.getDeltaMovement().scale(20.0));
 		return AP_THROUGH;
 	}
 }

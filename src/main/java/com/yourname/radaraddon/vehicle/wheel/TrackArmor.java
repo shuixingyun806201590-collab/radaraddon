@@ -55,6 +55,13 @@ public final class TrackArmor {
 	 * 返回 true = 是履带格（已按穿甲处理，方块不拆）。
 	 */
 	public static boolean hit(Level level, BlockPos pos, @Nullable Vec3 at, int round, boolean fast) {
+		return hit(level, pos, at, round, fast, null);
+	}
+
+	/**
+	 * 同上，{@code vel} = 弹丸世界速度 m/s（TR-6 H R1：端轮被打掉时按弹的动量打飞，{@link TrackWheelKick}；null = 按默认大口径穿甲）。
+	 */
+	public static boolean hit(Level level, BlockPos pos, @Nullable Vec3 at, int round, boolean fast, @Nullable Vec3 vel) {
 		if (level == null || level.isClientSide || round < 0) return false;
 		BlockState s = level.getBlockState(pos);
 		if (!isTrack(s)) return false;
@@ -79,7 +86,7 @@ public final class TrackArmor {
 		double sPx = (in.x * f.getStepX() + in.z * f.getStepZ()) * 16.0;
 		double yPx = (in.y + 0.5) * 16.0;
 		int part = TrackDamage.part(t.kind(), t.cellType(), t.endDy(), t.endDz(), sPx, yPx);
-		t.applyHit(part, TrackDamage.damage(round, fast, skirt), p, round == TrackDamage.HEAT, round == TrackDamage.AUTO_AP);
+		t.applyHit(part, TrackDamage.damage(round, fast, skirt), p, round == TrackDamage.HEAT, round == TrackDamage.AUTO_AP, vel, round);
 		return true;
 	}
 

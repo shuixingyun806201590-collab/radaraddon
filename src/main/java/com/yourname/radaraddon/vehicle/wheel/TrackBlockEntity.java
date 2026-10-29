@@ -674,16 +674,31 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return applyHit(part, dmg, at, heat, false);
 	}
 
-	/** 同上；{@code small} = 机炮小口径（TR-5 R1 命中声分大 / 小口径）。 */
+	/** 同上；{@code small} = 机炮小口径（TR-5 R1 命中声分大 / 小口径）。弹丸速度不知道（调试指令等）：端轮打飞按默认大口径（TR-6 H R1）。 */
 	public boolean applyHit(int part, double dmg, Vec3 at, boolean heat, boolean small) {
+		return applyHit(part, dmg, at, heat, small, null, heat ? TrackDamage.HEAT : small ? TrackDamage.AUTO_AP : TrackDamage.BIG_AP);
+	}
+
+	/**
+	 * 同上；TR-6 H R1 {@code shellVel} = 弹丸世界速度 m/s（null = 不知道 → 默认大口径从外侧前方打来）、{@code round} = 弹种：端轮打到 0 那一发
+	 * 按弹的动量把轮子打飞（{@link ThrownWheelEntity#drop}），同一发断这一排履带，断口在那只端轮的弧上离命中点最近处
+	 * （{@link TrackDamage#knockoffBreaksBelt} / {@link #endArcPoint}，走 TR-5 断带链条）。
+	 */
+	public boolean applyHit(int part, double dmg, Vec3 at, boolean heat, boolean small, @Nullable Vec3 shellVel, int round) {
 		if (!(level instanceof ServerLevel sl) || !(dmg > 0)) return false;
 		boolean end = cellType() != TrackPose.MID;
 		boolean broke;
 		if (part == TrackDamage.END && end) {
 			broke = endHp > 0 && endHp <= dmg;
 			endHp = Math.max(0.0, endHp - dmg);
-			// TR-6 H 端轮打到 0 那一下：轮子掉下车成实物（ThrownWheelEntity）
-			if (broke && !endGone) dropEndWheel(sl);
+			// TR-6 H 端轮打到 0 那一下：轮子被打飞成实物（ThrownWheelEntity）；R1 同一发断履带，断口在这只端轮的弧上
+			if (broke && !endGone) {
+				dropEndWheel(sl, at, shellVel, round);
+				if (TrackDamage.knockoffBreaksBelt(cellType(), rowState())) {
+					beltHp = 0.0;
+					breakHint = endArcPoint(at);
+				}
+			}
 		} else if (part == TrackDamage.ROAD || beltOff) {
 			broke = roadHp > 0 && roadHp <= dmg;
 			roadHp = Math.max(0.0, roadHp - dmg);
@@ -701,11 +716,28 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return true;
 	}
 
-	/** TR-6 H 服务端：本格端轮掉下车（生成 {@link ThrownWheelEntity}，记下 UUID）；单独一格的整圈履带跟着掉（排尾格下一 tick 甩带）。 */
-	private void dropEndWheel(ServerLevel sl) {
-		ThrownWheelEntity e = ThrownWheelEntity.drop(sl, this);
+	/**
+	 * TR-6 H 服务端：本格端轮被打飞（生成 {@link ThrownWheelEntity}，按这一发的命中点 / 弹速 / 弹种，记下 UUID）；单独一格的整圈履带跟着掉
+	 * （排尾格下一 tick 甩带）。
+	 */
+	private void dropEndWheel(ServerLevel sl, Vec3 at, @Nullable Vec3 shellVel, int round) {
+		ThrownWheelEntity e = ThrownWheelEntity.drop(sl, this, at, shellVel, round);
 		endGone = true;
 		endWheelId = e == null ? null : e.getUUID();
+	}
+
+	/**
+	 * TR-6 H R1 本格端轮（履带中心线那一圈：诱导轮 {@link TrackPose#idlerRho} / 主动轮 {@link TrackPose#sprocketRho}）弧上离命中点 {@code at}
+	 * （船坞坐标）最近的那一点，船坞坐标：断带断口提示（排尾格 {@link #breakFraction} 换到环带上取最近的板）。
+	 */
+	private Vec3 endArcPoint(Vec3 at) {
+		Direction f = getBlockState().getValue(TrackBlock.FACING);
+		double bx = -f.getStepX(), bz = -f.getStepZ(), ox = worldPosition.getX() + 0.5, oy = worldPosition.getY(), oz = worldPosition.getZ() + 0.5;
+		double hy = (at.y - oy) * 16.0, hz = ((at.x - ox) * bx + (at.z - oz) * bz) * 16.0;
+		double[] c = endHubPx();
+		boolean front = cellType() == TrackPose.FRONT_END;
+		double[] p = TrackDamage.breakOnWheel(c[1], c[0], front ? TrackPose.idlerRho(kind) : TrackPose.sprocketRho(kind), hz, hy);
+		return new Vec3(ox + bx * p[0] / 16.0, oy + p[1] / 16.0, oz + bz * p[0] / 16.0);
 	}
 
 	/**

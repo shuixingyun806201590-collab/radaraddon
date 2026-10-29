@@ -100,6 +100,25 @@ public final class TrackDamage {
 		return !(k.contains("machine_gun") || k.contains("machinegun") || k.contains("bullet") || k.contains("flak"));
 	}
 
+	/**
+	 * TR-6 H R1 端轮被打飞（耐久打到 0 那一发）同一发断这一排履带（用户 10-29「…同时时肯定会断履」）：车头格 / 车尾格、这一排还完好 → true；
+	 * 断口在被打飞那只端轮的弧上（{@link #breakOnWheel}），走 TR-5 断带链条（不再是诱导轮坏"开 {@link #SLACK_THROW} m 甩带"）。
+	 * 单独一格（整圈只绕主动轮）→ false：整圈跟着掉（排尾格直接甩带）；已经断了 / 甩掉的排不再断。
+	 */
+	public static boolean knockoffBreaksBelt(int type, int rowState) {
+		return (type == TrackPose.FRONT_END || type == TrackPose.REAR_END) && rowState == OK;
+	}
+
+	/**
+	 * TR-6 H R1 断口：端轮（圆心 (cz, cy)、履带中心线半径 ρ，px）弧上离命中点 (hz, hy) 最近的那一点 {z, y}（命中点正在圆心上 → 圆顶）。
+	 * 坐标随调用方（本格模型 / 排环带坐标都行：只要同一套）。
+	 */
+	public static double[] breakOnWheel(double cz, double cy, double rho, double hz, double hy) {
+		double dz = hz - cz, dy = hy - cy, l = Math.sqrt(dz * dz + dy * dy);
+		if (!(l > 1e-9)) return new double[]{cz, cy + rho};
+		return new double[]{cz + rho * dz / l, cy + rho * dy / l};
+	}
+
 	/** TR-5 光负重轮接地外形每个圆的最大压缩（与 {@link #bareShoe} 对应，同 {@link TrackPose#shoeCaps}）。 */
 	public static double[] bareShoeCaps(WheelKind kind, int type, int dy, int dz, boolean skirt) {
 		if (type == TrackPose.SINGLE) return null;
