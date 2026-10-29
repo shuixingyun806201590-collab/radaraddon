@@ -44,6 +44,8 @@
 - 端轮偏移 dy 向上、dz 向排外（px）；装着侧裙时 dy ≤ 挡泥板上限（轻 2 / 重 0，含连接器在弧上翘起的角）；越障 = 端轮中心离地 × 0.9，夹 1..2 格。
 - 减震只动负重轮 + 接地圆（诱导轮、主动轮固定在车体上）；画面上限 = min(0.75 行程, 负重轮顶不碰默认上段)。
 - animcheck 只允许"轮轴插进安装板"；端轮挪出方块 / 抬到方块上方后不要求轮轴入板（挂在车体侧面）。
+- TR-6 H：`idler` / `sprocket` 骨骼里必须正好一块轮轴方块（截面 2 × 2 px、不转，`client.TrackAxleCubes`）：端轮打掉后车上那格只画它（断轴），
+  掉在地上的那只（`ThrownWheelEntity`）画其余方块、不画它；`tools/ai/test_track_wheel_debris.py` 核对。掉下的轮子物理形状（`WheelDebris`）按 `discs` / 轮毂盖同值。
 - Python / Java / JS 三处同式：距离用 `sqrt(x*x + y*y)`（不用 hypot，逐值核对到 1e-9）。
 
 ## 重建

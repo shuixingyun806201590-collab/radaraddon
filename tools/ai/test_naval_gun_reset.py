@@ -385,7 +385,7 @@ def d2():
     for name in ('smokeRing', 'waterDust', 'splash(', 'impact(', 'flash('):
         check('private static void ' + name.rstrip('(') in cl, 'D2: client %s' % name.rstrip('('))
     ext = src('network/ExtNetwork.java')
-    check('PROTOCOL = "6"' in ext and 'NavalGunFxPacket::encode' in ext, 'D2: FX packet on ext channel, protocol 5 -> 6')
+    check(re.search(r'PROTOCOL = "([6-9]|[1-9][0-9])"', ext) and 'NavalGunFxPacket::encode' in ext, 'D2: FX packet on ext channel, protocol >= 6 (7 since SH-3)')
     main = src('network/RadarAddonNetwork.java')
     check('NavalGunFx' not in main and main.count('INSTANCE.registerMessage(') <= 256,
           'D2: FX packet not on the main channel (main stays under 256)')
@@ -483,7 +483,8 @@ def n4():
                    'arrest_sheave', 'tailhook', 'landing_lens',  # AG-1 docs/ai/tasks/2026-10-27-arresting-gear.md
                    'car_tire_small', 'car_tire_medium', 'car_tire_large', 'car_tire',  # CT-1 docs/ai/tasks/2026-10-28-car-tires.md
                    'track_light', 'track_heavy', 'track',  # TR-1 docs/ai/tasks/2026-10-28-tracks.md
-                   'thrown_track'}  # TR-4 docs/ai/tasks/2026-10-29-tracks-tr4.md
+                   'thrown_track',  # TR-4 docs/ai/tasks/2026-10-29-tracks-tr4.md
+                   'thrown_wheel'}  # TR-6 H docs/ai/tasks/2026-10-29-tracks-tr6.md
     check(old_ids and old_ids <= new_ids and (new_ids - old_ids) - later_cards == {'naval_cannon_hull'},
           'N4: only one new registry id (naval_cannon_hull); every old id kept (%d)' % len(old_ids))
     check('noLootTable()' in mod[mod.index('"naval_cannon_hull"'):mod.index('"naval_cannon_hull"') + 600], 'N4: hull drops nothing')

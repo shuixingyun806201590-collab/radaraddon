@@ -183,6 +183,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.TrackRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.THROWN_TRACK.get(),
                 com.yourname.radaraddon.client.ThrownTrackRenderer::new);
+        event.registerEntityRenderer(RadarAddonMod.THROWN_WHEEL.get(),
+                com.yourname.radaraddon.client.ThrownWheelRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.EMALS_TRACK_BE.get(),
                 com.yourname.radaraddon.client.EmalsTrackRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.ARREST_SHEAVE_BE.get(),

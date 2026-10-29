@@ -2,13 +2,13 @@
  "errors": [],
  "models": {
   "light": {
-   "cubes": 93,
-   "bones": 14,
+   "cubes": 96,
+   "bones": 17,
    "item_cubes": 19
   },
   "heavy": {
-   "cubes": 101,
-   "bones": 14,
+   "cubes": 104,
+   "bones": 17,
    "item_cubes": 19
   }
  },
@@ -50,6 +50,8 @@
   "gears_track_l",
   "hillgear_track_h",
   "hillgear_track_l",
+  "idlerShot_track_h",
+  "idlerShot_track_l",
   "kerb_track_h",
   "kerb_track_l",
   "pit_track_h",
@@ -70,6 +72,8 @@
   "thrown_track_l",
   "thrownpiv_track_h",
   "thrownpiv_track_l",
+  "unwindPivot_track_h",
+  "unwindPivot_track_l",
   "unwindTurn_track_h",
   "unwindTurn_track_l",
   "unwind_track_h",

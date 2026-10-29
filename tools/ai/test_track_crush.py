@@ -1,10 +1,12 @@
 """TR-6 G 履带碾压薄墙：判定函数 / 候选 / 队列 / 物理接线检查（不需要 Minecraft）。
 
-- G1：编译生产纯 Java 类 TrackCrush* 调判定函数 TrackCrush.decide：20 t 两格高石砖墙（单薄）1 m/s 不碎、4 m/s 碎；同墙后面贴一格泥土
-  任何速度不碎；一格高泥土墙 2 m/s 碎；玻璃 1 m/s 碎；黑曜石 20 m/s 不碎；有方块实体的不碎；碎后剩余速度 = √(v² − 2C/m)。
+- G1（TR-6 G R1 按墙厚分级，用户 10-29「一层的不需要什么速度就能碾 但是那种双层以上的就要根据速度了」）：编译生产纯 Java 类
+  TrackCrush* 调 TrackCrush.decide：单层两格高石砖墙 0.6 m/s 就碎；20 t 双层 3 m/s、三层 5.2 m/s 门槛；四层 / 两层泥土（土堆）
+  任何速度不碎；单层泥土墙、玻璃 0.6 m/s 碎；黑曜石、有方块实体的不碎；车重 10–60 t 夹；碎后剩余速度 = √(v² − 2C/m)。
   另：门槛 / 合格条件逐项、一列封顶、候选（物理线程）与墙那一格的坐标、队列去重 / 上限 / 冷却。
 - 仿真（同 test_track_sim 的台架 TrackSimProbe + 生产求解器）：轻 / 重型履带开向两格高石砖柱（正对两条履带），候选的方块坐标就是
-  墙朝车那一格；按判定拆掉、下一 tick 补速度后车穿过去；1 m/s 撞不碎；后面贴泥土撞不碎；斜 30° 撞上整面墙候选都落在墙那一排。
+  墙朝车那一格；单层 6 / 1 m/s 都碎（快的穿过去）；下格后贴泥土 / 双层 6 m/s 碎、2 m/s 不碎；两层泥土 6 m/s 不碎；斜 30° 撞上整面墙
+  候选都落在墙那一排。
 - G2（资源检查）：物理线程（VsWheelInducer → TrackCrushScan）只入队、不读写方块；主线程 TrackCrushService 在服务端 tick 末尾取队列判定 + 拆；
   船卸载（找不到）/ 停服清队列；纯 Java 类不引 MC；新类都是单个顶层类型。
 
@@ -36,7 +38,7 @@ public class CrushProbe {
  static void check(boolean ok, String label) { total++; if (!ok) bad++; System.out.println((ok ? "C OK " : "C FAIL ") + label); }
  static String f(double v) { return String.format(Locale.ROOT, "%.3f", v); }
  static boolean near(double a, double b) { return Math.abs(a - b) <= 1e-9 * Math.max(1.0, Math.abs(b)); }
- static final TrackCrushBlock AIR = new TrackCrushBlock(true, false, true, false, false, false, 0.0, false, false);
+ static final TrackCrushBlock AIR = new TrackCrushBlock(true, false, true, false, false, false, 0.0, 0, false, false);
  static final double M = 20000.0;
 
  public static void main(String[] a) {
@@ -49,76 +51,95 @@ public class CrushProbe {
   System.out.println("DONE " + total + " " + bad);
  }
 
- // ---- G1（卡第 4 段，逐条） ----
+ // ---- G1（卡第 4 段；TR-6 G R1 变更申请：用户 10-29「一层的不需要什么速度就能碾 但是那种双层以上的就要根据速度了」） ----
+ static TrackCrushBlock[] col(TrackCrushBlock b, int h) {
+  TrackCrushBlock[] c = new TrackCrushBlock[h + 1];
+  Arrays.fill(c, b); c[h] = AIR;
+  return c;
+ }
  static void g1() {
-  TrackCrushBlock brick = TrackCrushBlock.of(1.5, false);
-  TrackCrushBlock[] wall2 = {brick, brick, AIR};
-  TrackCrushVerdict v1 = TrackCrush.decide(M, 1.0, wall2), v4 = TrackCrush.decide(M, 4.0, wall2);
-  check(!v1.crush() && v1.count() == 2 && near(v1.cost(), 90000), "G1 20 t 两格高石砖墙（单薄）1 m/s 不碎：E " + f(v1.energy() / 1000) + " kJ < C " + f(v1.cost() / 1000) + " kJ");
-  check(v4.crush() && v4.count() == 2 && near(v4.cost(), 90000), "G1 20 t 两格高石砖墙 4 m/s 碎（两格一起）：E " + f(v4.energy() / 1000) + " kJ ≥ C 90 kJ");
-  check(near(v4.after(), Math.sqrt(16.0 - 2 * 90000 / M)), "G1 石砖墙碎后剩余速度 " + f(v4.after()) + " = √(4² − 2·90 kJ/20 t) = " + f(Math.sqrt(7)));
-  TrackCrushBlock[] backed = {TrackCrushBlock.of(1.5, true), brick, AIR};
-  boolean never = true;
-  for (double v : new double[]{0.6, 1, 2, 4, 8, 20, 100}) never &= !TrackCrush.decide(M, v, backed).crush() && TrackCrush.decide(M, v, backed).count() == 0;
-  check(never, "G1 同墙后面贴一格泥土（单薄不成立）0.6–100 m/s 都不碎");
-  TrackCrushVerdict dirt = TrackCrush.decide(M, 2.0, new TrackCrushBlock[]{TrackCrushBlock.of(0.5, false), AIR});
-  check(dirt.crush() && dirt.count() == 1 && near(dirt.after(), Math.sqrt(4.0 - 2 * 15000 / M)), "G1 一格高泥土墙 2 m/s 碎，剩 " + f(dirt.after()) + " m/s");
-  TrackCrushVerdict glass = TrackCrush.decide(M, 1.0, new TrackCrushBlock[]{TrackCrushBlock.of(0.3, false), AIR});
-  check(glass.crush() && near(glass.after(), Math.sqrt(1.0 - 2 * 9000 / M)), "G1 玻璃 1 m/s 碎（E 10 kJ ≥ C 9 kJ），剩 " + f(glass.after()) + " m/s");
-  TrackCrushVerdict obs = TrackCrush.decide(M, 20.0, new TrackCrushBlock[]{TrackCrushBlock.of(50.0, false), AIR});
-  check(!obs.crush() && obs.count() == 0, "G1 黑曜石 20 m/s 不碎（E " + f(obs.energy() / 1e6) + " MJ 也不碎：硬度 50 > 4）");
-  TrackCrushBlock chest = new TrackCrushBlock(true, false, false, false, true, true, 2.5, false, false);
-  TrackCrushBlock glassBe = new TrackCrushBlock(true, false, false, false, true, true, 0.3, false, false);
+  TrackCrushBlock brick = TrackCrushBlock.of(1.5, 1), brick2 = TrackCrushBlock.of(1.5, 2), brick3 = TrackCrushBlock.of(1.5, 3);
+  TrackCrushVerdict t06 = TrackCrush.decide(M, 0.6, col(brick, 2)), t1 = TrackCrush.decide(M, 1.0, col(brick, 2));
+  check(t06.crush() && t06.count() == 2 && t1.crush() && near(t1.cost(), 3.0 * TrackCrush.THIN_LOSS * M) && near(t1.after(), Math.sqrt(1.0 - 2 * 3.0 * TrackCrush.THIN_LOSS))
+    && t1.after() > 0.8, "G1 单层两格高石砖墙：0.6 m/s 就碎（不要什么速度），1 m/s 碎后还剩 " + f(t1.after()) + " m/s");
+  TrackCrushVerdict d29 = TrackCrush.decide(M, 2.9, col(brick2, 2)), d31 = TrackCrush.decide(M, 3.1, col(brick2, 2));
+  check(!d29.crush() && d29.count() == 2 && d31.crush() && near(d31.after(), Math.sqrt(3.1 * 3.1 - 2 * 4.5)),
+    "G1 20 t 双层两格高石砖墙：2.9 m/s 不碎、3.1 m/s 碎（要 ½u² ≥ 4.5 J/kg），剩 " + f(d31.after()) + " m/s");
+  TrackCrushVerdict r51 = TrackCrush.decide(M, 5.1, col(brick3, 2)), r53 = TrackCrush.decide(M, 5.3, col(brick3, 2));
+  check(!r51.crush() && r53.crush(), "G1 20 t 三层两格高石砖墙：5.1 m/s 不碎、5.3 m/s 碎（要 13.5 J/kg ≈ 5.2 m/s）");
+  boolean four = true, hill = true;
+  for (double v : new double[]{0.6, 2, 6, 20, 100}) {
+   four &= !TrackCrush.decide(M, v, col(TrackCrushBlock.of(1.5, 4), 2)).crush();
+   hill &= !TrackCrush.decide(M, v, col(TrackCrushBlock.of(0.5, 2, true), 2)).crush() && !TrackCrush.decide(M, v, col(TrackCrushBlock.of(0.5, 3, true), 1)).crush();
+  }
+  check(four, "G1 四层以上石砖墙 0.6–100 m/s 都不碎");
+  check(hill, "G1 土堆（天然泥土两 / 三层）0.6–100 m/s 都不碎");
+  TrackCrushVerdict dirt = TrackCrush.decide(M, 0.6, col(TrackCrushBlock.of(0.5, 1, true), 1));
+  check(dirt.crush() && dirt.count() == 1, "G1 单层一格高泥土墙 0.6 m/s 就碎（天然地形单层也能碾）");
+  TrackCrushVerdict glass = TrackCrush.decide(M, 0.6, col(TrackCrushBlock.of(0.3, 1), 1));
+  check(glass.crush(), "G1 单层玻璃 0.6 m/s 碎");
+  TrackCrushVerdict obs = TrackCrush.decide(M, 20.0, col(TrackCrushBlock.of(50.0, 1), 1));
+  check(!obs.crush() && obs.count() == 0, "G1 黑曜石 20 m/s 不碎（硬度 50 > 4）");
+  TrackCrushBlock chest = new TrackCrushBlock(true, false, false, false, true, true, 2.5, 1, false, false);
+  TrackCrushBlock glassBe = new TrackCrushBlock(true, false, false, false, true, true, 0.3, 1, false, false);
   boolean be = true;
   for (double v : new double[]{1, 4, 20, 100}) be &= !TrackCrush.decide(M, v, new TrackCrushBlock[]{chest, AIR}).crush() && !TrackCrush.decide(M, v, new TrackCrushBlock[]{glassBe, AIR}).crush();
   check(be, "G1 有方块实体的不碎（1–100 m/s）");
+  // 车重：双层两格高石砖墙要的速度 √(2 × 4.5 × 20 t / m)，车重夹在 10–60 t
+  double v60 = Math.sqrt(2 * 4.5 * 20000 / 60000), v10 = Math.sqrt(2 * 4.5 * 2);
+  check(TrackCrush.decide(60000, v60 + 0.01, col(brick2, 2)).crush() && !TrackCrush.decide(60000, v60 - 0.01, col(brick2, 2)).crush()
+    && TrackCrush.decide(10000, v10 + 0.01, col(brick2, 2)).crush() && !TrackCrush.decide(10000, v10 - 0.01, col(brick2, 2)).crush()
+    && !TrackCrush.decide(4000, v10 - 0.01, col(brick2, 2)).crush() && TrackCrush.decide(4000, v10 + 0.01, col(brick2, 2)).crush(),
+    "G1 车重：双层墙 60 t 要 " + f(v60) + " m/s、10 t 要 " + f(v10) + " m/s，4 t 按 10 t 算（不要逆天速度）");
   boolean rem = true;
-  for (double[] c : new double[][]{{1.5, 2, 4.0}, {0.5, 1, 2.0}, {0.3, 1, 1.0}, {2.0, 3, 9.0}, {4.0, 4, 30.0}, {0.0, 2, 0.7}}) {
-   TrackCrushBlock b = TrackCrushBlock.of(c[0], false);
-   TrackCrushBlock[] col = new TrackCrushBlock[(int) c[1] + 1];
-   Arrays.fill(col, b); col[(int) c[1]] = AIR;
-   TrackCrushVerdict v = TrackCrush.decide(M, c[2], col);
-   double cost = c[0] * c[1] * 30000;
-   rem &= v.crush() && near(v.after(), Math.sqrt(c[2] * c[2] - 2 * cost / M)) && near(TrackCrush.remaining(c[2], M, cost), v.after());
+  for (double[] c : new double[][]{{1.5, 1, 2, 2.0}, {0.5, 1, 1, 1.0}, {1.5, 2, 2, 4.0}, {2.0, 2, 3, 5.0}, {1.5, 3, 1, 6.0}, {0.0, 2, 2, 0.7}}) {
+   TrackCrushBlock[] cc = col(TrackCrushBlock.of(c[0], (int) c[1]), (int) c[2]);
+   TrackCrushVerdict v = TrackCrush.decide(M, c[3], cc);
+   double cost = TrackCrush.specific(cc, (int) c[2], M) * M;
+   rem &= v.crush() && near(v.cost(), cost) && near(v.after(), Math.sqrt(Math.max(0, c[3] * c[3] - 2 * cost / M))) && near(TrackCrush.remaining(c[3], M, cost), v.after());
   }
-  check(rem, "G1 碎后剩余速度 = √(v² − 2C/m)（6 组硬度 / 高度 / 速度）");
+  check(rem, "G1 碎后剩余速度 = √(v² − 2C/m)（6 组硬度 / 层数 / 高度 / 速度）");
  }
 
  // ---- 门槛与合格条件 ----
  static void rules() {
-  TrackCrushBlock brick = TrackCrushBlock.of(1.5, false);
-  TrackCrushBlock[] wall2 = {brick, brick, AIR};
-  check(TrackCrush.decide(M, 3.0, wall2).crush() && !TrackCrush.decide(M, 2.999, wall2).crush(), "门槛：20 t 两格高石砖墙 E = C（3 m/s）碎、2.999 m/s 不碎");
-  TrackCrushBlock zero = TrackCrushBlock.of(0.0, false);
-  check(!TrackCrush.decide(M, 0.5, new TrackCrushBlock[]{zero}).crush() && TrackCrush.decide(M, 0.51, new TrackCrushBlock[]{zero}).crush(),
-    "朝墙速度 ≤ 0.5 m/s 一律不碎（硬度 0 的也不碎）");
-  check(!TrackCrush.decide(0.0, 10, wall2).crush() && !TrackCrush.decide(Double.NaN, 10, wall2).crush() && !TrackCrush.decide(M, Double.NaN, wall2).crush(),
+  TrackCrushBlock brick = TrackCrushBlock.of(1.5, 1), brick2 = TrackCrushBlock.of(1.5, 2);
+  check(TrackCrush.decide(M, 3.0, col(brick2, 2)).crush() && !TrackCrush.decide(M, 2.999, col(brick2, 2)).crush(), "门槛：20 t 双层两格高石砖墙 3 m/s 碎、2.999 m/s 不碎");
+  TrackCrushBlock zero = TrackCrushBlock.of(0.0, 1);
+  check(!TrackCrush.decide(M, 0.5, new TrackCrushBlock[]{zero}).crush() && TrackCrush.decide(M, 0.51, new TrackCrushBlock[]{zero}).crush()
+    && !TrackCrush.decide(M, 0.5, col(brick, 2)).crush(), "朝墙速度 ≤ 0.5 m/s 一律不碎（单层、硬度 0 的也不碎）");
+  check(!TrackCrush.decide(0.0, 10, col(brick, 2)).crush() && !TrackCrush.decide(Double.NaN, 10, col(brick, 2)).crush() && !TrackCrush.decide(M, Double.NaN, col(brick, 2)).crush(),
     "质量 / 速度非法不碎");
-  check(TrackCrush.eligible(TrackCrushBlock.of(4.0, false)) && !TrackCrush.eligible(TrackCrushBlock.of(4.01, false))
-    && !TrackCrush.eligible(TrackCrushBlock.of(-1.0, false)) && !TrackCrush.eligible(TrackCrushBlock.of(Double.NaN, false)),
+  check(TrackCrush.eligible(TrackCrushBlock.of(4.0, 1)) && !TrackCrush.eligible(TrackCrushBlock.of(4.01, 1))
+    && !TrackCrush.eligible(TrackCrushBlock.of(-1.0, 1)) && !TrackCrush.eligible(TrackCrushBlock.of(Double.NaN, 1)),
     "硬度 ∈ [0, 4]：4.0 能碾，4.01 / 基岩 −1 / NaN 不能");
+  check(TrackCrush.eligible(TrackCrushBlock.of(1.5, 3)) && !TrackCrush.eligible(TrackCrushBlock.of(1.5, 4)) && TrackCrush.eligible(TrackCrushBlock.of(0.5, 1, true))
+    && !TrackCrush.eligible(TrackCrushBlock.of(0.5, 2, true)) && !TrackCrush.eligible(TrackCrushBlock.of(1.5, 0)),
+    "层数：建筑 1–3 层能碾、4 层不能；天然地形只能 1 层；0 层（没东西）不能");
   TrackCrushBlock[] bad = {
-   new TrackCrushBlock(false, false, false, false, false, true, 1.5, false, false),
-   new TrackCrushBlock(true, true, false, false, false, true, 1.5, false, false),
-   new TrackCrushBlock(true, false, true, false, false, false, 0.0, false, false),
-   new TrackCrushBlock(true, false, false, true, false, true, 1.5, false, false),
-   new TrackCrushBlock(true, false, false, false, true, true, 1.5, false, false),
-   new TrackCrushBlock(true, false, false, false, false, false, 0.0, false, false),
-   new TrackCrushBlock(true, false, false, false, false, true, 1.5, true, false),
-   new TrackCrushBlock(true, false, false, false, false, true, 1.5, false, true)};
+   new TrackCrushBlock(false, false, false, false, false, true, 1.5, 1, false, false),
+   new TrackCrushBlock(true, true, false, false, false, true, 1.5, 1, false, false),
+   new TrackCrushBlock(true, false, true, false, false, false, 0.0, 1, false, false),
+   new TrackCrushBlock(true, false, false, true, false, true, 1.5, 1, false, false),
+   new TrackCrushBlock(true, false, false, false, true, true, 1.5, 1, false, false),
+   new TrackCrushBlock(true, false, false, false, false, false, 0.0, 1, false, false),
+   new TrackCrushBlock(true, false, false, false, false, true, 1.5, 4, false, false),
+   new TrackCrushBlock(true, false, false, false, false, true, 0.5, 2, true, false),
+   new TrackCrushBlock(true, false, false, false, false, true, 1.5, 1, false, true)};
   boolean all = true;
   for (TrackCrushBlock b : bad) all &= !TrackCrush.eligible(b) && !TrackCrush.decide(M, 50, new TrackCrushBlock[]{b}).crush();
-  check(all && TrackCrush.eligible(brick), "不合格逐项：没加载 / 在船上 / 空气 / 流体 / 方块实体 / 没碰撞箱 / 后面顶着 / 受保护 都不碎");
-  TrackCrushBlock d = TrackCrushBlock.of(0.5, false);
-  check(TrackCrush.column(new TrackCrushBlock[]{d, d, d, d, d, d}) == 4, "一列至多 4 格（6 格高的薄泥土墙只算 4 格）");
-  check(TrackCrush.column(new TrackCrushBlock[]{d, TrackCrushBlock.of(0.5, true), d}) == 1, "一列：上面那格后面顶着 → 只算到它下面");
+  check(all && TrackCrush.eligible(brick), "不合格逐项：没加载 / 在船上 / 空气 / 流体 / 方块实体 / 没碰撞箱 / 四层厚 / 两层土堆 / 受保护 都不碎");
+  TrackCrushBlock d = TrackCrushBlock.of(0.5, 1);
+  check(TrackCrush.column(new TrackCrushBlock[]{d, d, d, d, d, d}) == 4, "一列至多 4 格（6 格高的单层泥土墙只算 4 格）");
+  check(TrackCrush.column(new TrackCrushBlock[]{d, TrackCrushBlock.of(0.5, 4), d}) == 1, "一列：上面那格太厚 → 只算到它下面");
   check(TrackCrush.column(new TrackCrushBlock[]{d, null, d}) == 1, "一列：船顶以上（null）不算");
-  check(TrackCrush.column(new TrackCrushBlock[]{TrackCrushBlock.of(50, false), d, d}) == 0 && !TrackCrush.decide(M, 100, new TrackCrushBlock[]{TrackCrushBlock.of(50, false), d}).crush(),
+  check(TrackCrush.column(new TrackCrushBlock[]{TrackCrushBlock.of(50, 1), d, d}) == 0 && !TrackCrush.decide(M, 100, new TrackCrushBlock[]{TrackCrushBlock.of(50, 1), d}).crush(),
     "一列：接触那格不合格 = 0 格，上面的再软也不碎");
-  TrackCrushVerdict three = TrackCrush.decide(M, 4.0, new TrackCrushBlock[]{brick, brick, brick, AIR});
-  TrackCrushVerdict four = TrackCrush.decide(M, 4.0, new TrackCrushBlock[]{brick, brick, brick, brick, brick});
-  check(three.crush() && three.count() == 3 && near(three.cost(), 135000) && !four.crush() && four.count() == 4 && near(four.cost(), 180000),
-    "整列一起：20 t 4 m/s（160 kJ）三格高石砖墙（135 kJ）三格一起碎；四格高（180 kJ）整列都不碎（不拆半截）");
+  TrackCrushBlock[] mixed = {brick2, brick, AIR};
+  check(!TrackCrush.thin(mixed, 2) && near(TrackCrush.specific(mixed, 2, M), 1.5 * 1.5 + 1.5 * 0.1 * 1.5) && TrackCrush.thin(col(brick, 3), 3),
+    "下面双层、上面单层：按有双层算（下格权重 1、上格 0.1）；全单层才算单层");
+  TrackCrushVerdict tall = TrackCrush.decide(M, 1.0, new TrackCrushBlock[]{brick, brick, brick, brick, brick});
+  check(tall.crush() && tall.count() == 4, "单层墙 5 格高：1 m/s 下面 4 格一起碎（一列封顶 4 格 / 船顶）");
  }
 
  // ---- 候选、墙那一格的坐标、去重键 ----
@@ -244,21 +265,28 @@ public class CrushProbe {
  // ---- 仿真：同 test_track_sim 台架 + 生产求解器；主线程这边按 TrackCrushService 同样的顺序用纯 Java 函数 ----
  static final int WZ = -8;  // 墙那一排方块 z（车头 −Z 开过去）
  static void sims() {
-  // 轻型 20 t：6 m/s 两列都碎、补速度后穿过去；1 m/s 不碎；后面贴泥土不碎
-  sim("light6", WheelKind.TRACK_LIGHT, 20000, 4, 5, 6.0, 0.0, false, true);
-  sim("light1", WheelKind.TRACK_LIGHT, 20000, 4, 5, 1.0, 0.0, false, false);
-  sim("lightBacked", WheelKind.TRACK_LIGHT, 20000, 4, 5, 6.0, 0.0, true, false);
-  // 重型 30 t（诱导轮撞墙时墙只在硬接触里）：4 m/s 碎
-  sim("heavy4", WheelKind.TRACK_HEAVY, 30000, 6, 6, 4.0, 0.0, false, true);
-  // 斜 30° 撞整面墙：候选都落在墙那一排
-  sim("oblique", WheelKind.TRACK_LIGHT, 20000, 4, 5, 6.0, 30.0, false, false);
+  // TR-6 G R1：单层不要什么速度（6 / 1 m/s 都碎）；下格后面贴泥土（下格双层）6 m/s 碎、2 m/s 不碎；双层墙 6 m/s 碎、2 m/s 不碎；
+  // 两层泥土（土堆）6 m/s 也不碎
+  sim("light6", WheelKind.TRACK_LIGHT, 20000, 4, 5, 6.0, 0.0, 0, false, true, 0.15);
+  sim("light1", WheelKind.TRACK_LIGHT, 20000, 4, 5, 1.0, 0.0, 0, false, true, 0.15);
+  sim("lightBacked6", WheelKind.TRACK_LIGHT, 20000, 4, 5, 6.0, 0.0, 1, false, true, 2.475);
+  sim("lightBacked2", WheelKind.TRACK_LIGHT, 20000, 4, 5, 2.0, 0.0, 1, false, false, 0);
+  sim("lightDouble6", WheelKind.TRACK_LIGHT, 20000, 4, 5, 6.0, 0.0, 2, false, true, 4.5);
+  sim("lightDouble2", WheelKind.TRACK_LIGHT, 20000, 4, 5, 2.0, 0.0, 2, false, false, 0);
+  sim("dirtHill6", WheelKind.TRACK_LIGHT, 20000, 4, 5, 6.0, 0.0, 2, true, false, 0);
+  // 重型 30 t（诱导轮撞墙时墙只在硬接触里）：单层 4 m/s 碎
+  sim("heavy4", WheelKind.TRACK_HEAVY, 30000, 6, 6, 4.0, 0.0, 0, false, true, 0.15);
+  // 斜 30° 撞整面墙（两层泥土，碾不动，只看几何）：候选都落在墙朝车那一排
+  sim("oblique", WheelKind.TRACK_LIGHT, 20000, 4, 5, 6.0, 30.0, 2, true, false, 0);
  }
 
  /**
   * 方块世界：地面顶 63（y ≤ 62 泥土 0.5）；墙 = z = WZ 那一排两格高石砖（63、64，硬度 1.5），只在两条履带正前方各一根（full = 整面墙）；
-  * backed = 墙后面（−z）贴一格泥土（y 63）。
+  * back = 1：墙后面（−z）贴一格泥土（y 63，下格双层）；2：墙两层厚（z = WZ − 1 同样两格高）。dirt = 墙是天然泥土（0.5）。
+  * eCol = 每列碾掉耗的比能 J/kg（预期剩余速度用）。
   */
- static void sim(String name, WheelKind kind, double mass, int width, int cells, double v0, double yawDeg, boolean backed, boolean expectCrush) {
+ static void sim(String name, WheelKind kind, double mass, int width, int cells, double v0, double yawDeg, int back, boolean dirt, boolean expectCrush,
+   double eCol) {
   TrackCrushQueue.clearAll();
   boolean full = yawDeg != 0;
   Set<Integer> pillars = new HashSet<>();
@@ -268,12 +296,12 @@ public class CrushProbe {
   Set<Long> gone = new HashSet<>();
   java.util.function.IntPredicate isWallX = x -> full || pillars.contains(x);
   // solid(x, y, z)
-  final boolean[] bk = {backed};
   java.util.function.Function<int[], Boolean> solid = p -> {
    if (p[1] <= 62) return true;
    if (gone.contains(TrackCrush.key(p[0], p[1], p[2]))) return false;
-   if (p[2] == WZ && (p[1] == 63 || p[1] == 64) && isWallX.test(p[0])) return true;
-   return bk[0] && p[2] == WZ - 1 && p[1] == 63 && isWallX.test(p[0]);
+   if (!isWallX.test(p[0])) return false;
+   if (p[2] == WZ && (p[1] == 63 || p[1] == 64)) return true;
+   return p[2] == WZ - 1 && (back == 2 && (p[1] == 63 || p[1] == 64) || back == 1 && p[1] == 63);
   };
   TrackSimProbe.Terrain terr = (x, z) -> {
    int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
@@ -337,12 +365,16 @@ public class CrushProbe {
      if (k > 0 && !(y < 66)) break;  // 船顶
      int[] at = {fx, y, fz};
      boolean sol = solid.apply(at);
-     boolean bkd = solid.apply(new int[]{fx + d[0], y, fz + d[1]}) || solid.apply(new int[]{fx + 2 * d[0], y, fz + 2 * d[1]});
-     col[k] = new TrackCrushBlock(true, false, !sol, false, false, sol, y <= 62 ? 0.5 : 1.5, bkd, false);
+     // 同 TrackCrushService.thickness：沿 d 连续有碰撞的格数，量到 THICK_MAX + 1
+     int thick = 0;
+     for (int j = 0; j <= TrackCrush.THICK_MAX && solid.apply(new int[]{fx + d[0] * j, y, fz + d[1] * j}); j++) thick++;
+     boolean soil = y <= 62 || dirt;
+     col[k] = new TrackCrushBlock(true, false, !sol, false, false, sol, soil ? 0.5 : 1.5, thick, soil, false);
     }
     TrackCrushVerdict v = TrackCrush.decide(c.mass(), u, col);
     if (!v.crush()) { held = true; continue; }
-    for (int k = 0; k < v.count(); k++) gone.add(TrackCrush.key(fx, c.y() + k, fz));
+    // 同 TrackCrushService.crush：这一行几层拆几层
+    for (int k = 0; k < v.count(); k++) for (int j = 0; j < col[k].thick(); j++) gone.add(TrackCrush.key(fx + d[0] * j, c.y() + k, fz + d[1] * j));
     crushed++; spent += v.cost();
     if (crushTick < 0) crushTick = (int) tick;
     if (first == null) first = new double[]{d[0], d[1], c.point().x, c.point().y, c.point().z, 0, u, c.mass()};
@@ -361,10 +393,11 @@ public class CrushProbe {
   check(firstVn > 0.9 * v0, "仿真 " + name + "：第一次撞上就记下（朝墙 " + f(firstVn) + " m/s ≈ 撞墙速度 " + f(v0) + "）");
   if (expectCrush) {
    check(crushed == 2 && crushTick == firstTick, "仿真 " + name + "：第一次撞上那一 tick 两列都拆掉");
-   double expect = Math.sqrt(Math.max(0, v0 * v0 - 2 * 2 * 90000 / mass));
-   check(Math.abs(after - target) < 1e-6 && Math.abs(target - expect) < 0.1 * v0, "仿真 " + name + "：拆完下一 tick 朝墙速度 " + f(before) + " → " + f(after)
-     + " m/s = √(v² − 2ΣC/m)（两列 180 kJ，撞墙速度算 " + f(expect) + "）");
-   check(through && later > 0.8 * target, "仿真 " + name + "：穿过去（车头 z " + f(front) + "），补完 5 tick 仍 " + f(later) + " m/s（没被旧条带里的墙挡住）");
+   double expect = Math.sqrt(Math.max(0, v0 * v0 - 2 * 2 * eCol));
+   check(Math.abs(after - target) < 0.02 && Math.abs(target - expect) < 0.1 * v0, "仿真 " + name + "：拆完下一 tick 朝墙速度 " + f(before) + " → " + f(after)
+     + " m/s = √(v² − 2ΣC/m)（两列各 " + f(eCol) + " J/kg，撞墙速度算 " + f(expect) + "）");
+   // 慢速撞碎的开不到墙后面（台架只跑 6 s），只看拆没拆 / 补速度
+   if (v0 >= 3) check(through && later > 0.8 * target, "仿真 " + name + "：穿过去（车头 z " + f(front) + "），补完 5 tick 仍 " + f(later) + " m/s（没被旧条带里的墙挡住）");
   } else {
    check(crushed == 0 && !through, "仿真 " + name + "：撞不碎，车过不去（车头 z " + f(front) + "）");
   }

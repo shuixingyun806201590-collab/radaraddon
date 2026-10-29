@@ -88,7 +88,8 @@ public class TrackPoseParity {
                 System.out.println("P " + k.id + " " + c + " " + d + " " + r + " " + e + " " + off[0] + " " + off[1] + " " + p.type + " " + p.road + " "
                   + p.roadPosY + " " + p.roadRotX + " " + p.idlerPosY + " " + p.idlerPosZ + " " + p.idlerRotX + " " + p.sprocketPosY + " "
                   + p.sprocketPosZ + " " + p.sprocketRotX + " " + skirt + " " + hydro + " " + p.roadArmPosZ + " " + p.roadArmRotX + " "
-                  + p.roadArmScale + " " + p.idlerArmPosZ + " " + p.idlerArmRotX + " " + p.idlerArmScale + " " + p.idlerArmPosY + " " + p.roadArmPosY + " " + p.boomPosZ + " " + p.boomRotX + " " + p.boomScale);
+                  + p.roadArmScale + " " + p.idlerArmPosZ + " " + p.idlerArmRotX + " " + p.idlerArmScale + " " + p.idlerArmPosY + " " + p.roadArmPosY + " " + p.boomPosZ + " " + p.boomRotX + " " + p.boomScale
+                  + " " + p.hydroPx);
               }
     }
     for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]))) {
@@ -115,7 +116,7 @@ public class TrackPoseParity {
   }
 }
 """
-PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial"]
+PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelKind", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial", "TrackSlackEnd"]
 
 
 def loop_cases(G):
@@ -211,10 +212,14 @@ def java_parity(G, jdk):
             skirt, hydro = f[18] == "true", float(f[19])
             p = G.pose(kind, c, d, right=r, front=front, back=back, off=off, skirt=skirt, hydro=hydro)
             jt, jroad = int(f[8]), f[9] == "true"
-            jv = list(map(float, f[10:18])) + list(map(float, f[20:31]))
+            jv = list(map(float, f[10:18])) + list(map(float, f[20:32]))
             pv = [p["road"][0], p["road"][2], p["idler"][0], p["idler"][1], p["idler"][2], p["sprocket"][0], p["sprocket"][1], p["sprocket"][2],
                   p["road_arm"][1], p["road_arm"][2], p["road_arm"][4], p["idler_arm"][1], p["idler_arm"][2], p["idler_arm"][4], p["idler_arm"][0], p["road_arm"][0],
-                  p["idler_boom"][1], p["idler_boom"][2], p["idler_boom"][4]]
+                  p["idler_boom"][1], p["idler_boom"][2], p["idler_boom"][4],
+                  # TR-6 R1 液气支柱长 = 升程 px（Java hydroPx = Python 支柱骨骼的 h16）
+                  max(0.0, min(G.hydro_max(kind), hydro)) * G.PX]
+            if abs(G.STRUT_UP - 1.2) > 1e-12 or abs(G.STRUT_MIN - 0.05) > 1e-12:
+                worst = float("inf")   # 同 TrackPose.STRUT_UP / STRUT_MIN
             worst = max(worst, max(abs(x - y) for x, y in zip(jv, pv)))
             if jt != p["type"] or jroad != p["road"][3]:
                 worst = float("inf")
@@ -421,7 +426,7 @@ def resources(G):
         used = set(re.findall(r'(?:bone|armBone)\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend))
         # TR-3 加扭杆摆臂 / 端头（负重轮 road_arm / road_tbar，诱导轮 idler_arm / idler_tbar / 内侧撑臂 idler_boom）
         check(used == {"road", "idler", "sprocket", "link", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom",
-                       "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring"} and used <= names,
+                       "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "road_strut", "idler_strut", "bogie_strut"} and used <= names,
               f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
         check(f'"geo/{name}.geo.json"' in geo_model, f"{name}: TrackGeoModel 引用这份 geo")
         bs = json.loads((RES / f"assets/radaraddon/blockstates/{name}.json").read_text(encoding="utf-8"))["variants"]
@@ -846,8 +851,11 @@ def wiring():
         vanilla = re.findall(r"\bParticleTypes\.\w+|\bBlockParticleOption\b|\bDustParticleOptions\b|\bItemParticleOption\b", body)
         check(not vanilla, f"{name}：不用原版粒子 / 方块贴图粒子" + (f"：{sorted(set(vanilla))[:4]}" if vanilla else ""))
     fx = (SRC / "client/TrackEffects.java").read_text(encoding="utf-8")
-    check("ModParticles.ROTOR_SAND" in fx and "ModParticles.ROTOR_DUST" in fx and "SSMOKE_6SMALL" in fx and "setColor(" in fx,
-          "扬尘：本模组 ROTOR_SAND / ROTOR_DUST 染地面色、打滑冒面包 SSMOKE_6SMALL")
+    # TR-5 R1 用户 10-29 截图"这团白的不要"：尘云 ROTOR_DUST、急刹灰烟、排气烟都去掉，只留地面色土粒（原 TR-4 验收 7 这条随之改，见 TR-5 卡 R1）
+    dfx0 = (SRC / "client/TrackDriveFx.java").read_text(encoding="utf-8")
+    check("ModParticles.ROTOR_SAND" in fx and "setColor(" in fx and "ROTOR_DUST.get()" not in fx and "SSMOKE_6SMALL.get()" not in fx
+          and "exhaust(" not in dfx0 and "addParticle(" not in dfx0,
+          "扬尘：只留本模组 ROTOR_SAND 地面色土粒；白色尘云 / 急刹灰烟 / 排气烟去掉")
     sounds = json.loads((RES / "assets/radaraddon/sounds.json").read_text(encoding="utf-8"))
     ogg = RES / "assets/radaraddon/sounds/wu_ren_che_xing_zou_.ogg"
     check("drone_track_walk" in sounds and ogg.is_file() and ogg.read_bytes()[:4] == b"OggS",
@@ -928,6 +936,9 @@ def main():
     # TR-6 G 碾压薄墙：判定函数 G1 / 线程边界 G2 / 仿真（tools/ai/test_track_crush.py）
     for ok, label in load("tr_crush", ROOT / "tools/ai/test_track_crush.py").run(args.jdk or os.environ.get("JAVA_HOME")):
         check(ok, "TR-6 G " + label)
+    # TR-6 H 端轮打坏后脱落：掉下的轮子物理 H1 / 缺端轮环带与接线 H2（tools/ai/test_track_wheel_debris.py）
+    for ok, label in load("tr_debris", ROOT / "tools/ai/test_track_wheel_debris.py").run(args.jdk or os.environ.get("JAVA_HOME")):
+        check(ok, "TR-6 H " + label)
     fails = [l for ok, l in results if not ok]
     for ok, l in results:
         if not ok:

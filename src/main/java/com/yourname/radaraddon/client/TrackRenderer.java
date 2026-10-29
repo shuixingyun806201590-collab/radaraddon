@@ -22,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
 /**
@@ -35,6 +36,8 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
  * ③ 整圈履带：只有排尾格画，按各格当前减震与两端端轮偏移求 {@link TrackLoop} 环带，把唯一的 {@code link} 骨骼沿环带
  * 重复画 N 次（{@link #renderRecursively}），每块用它所在那一格的光照。其他格把 {@code link} 藏起来。
  * 模型按右侧履带做（外侧 +X）；左侧绕 Y 转 180°（{@link #getFacing}）。骨骼名见 {@code art/track/README.md}。
+ * TR-6 H 端轮掉下车（{@link TrackBlockEntity#endGone}）：那格的 {@code idler} / {@code sprocket} 骨骼只画轮轴（断轴，{@link #renderCubesOfBone}），
+ * 环带那头换成松垂折回圆（{@link TrackLoop} 缺端轮那一版），上段塌、不跟驱动张力。
  */
 public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	/** 本帧要画的履带板（排尾格的 preRender 填，renderRecursively 用；渲染线程单线程）。 */
@@ -50,6 +53,9 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private boolean[] linkHide = new boolean[64];
 	private double[] cellBelt = new double[8];
 	private float roadShade = 1f, endShade = 1f;
+	/** TR-6 H 本格端轮掉了：这个骨骼只画轮轴（null = 照常）。 */
+	@Nullable
+	private String stubBone;
 	/** 打坏的轮子歪多少 rad（外倾 / 前束）；断口两头在上段往上翘 / 在弧上往下垂最多 rad；断口拿掉几块板。 */
 	private static final double DEAD_CAMBER = 0.2, DEAD_TOE = 0.1, CURL = 0.5, HANG = 1.2;
 	private static final int GAP_LINKS = 2;
@@ -91,6 +97,12 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		bone(model, "idler_tbar", p.idlerArmPosY, p.idlerArmPosZ, p.idlerArmRotX, p.type != TrackPose.FRONT_END);
 		armBone(model, "idler_arm", p.idlerArmPosY, p.idlerArmPosZ, p.idlerArmRotX, p.idlerArmScale, p.type != TrackPose.FRONT_END);
 		armBone(model, "idler_boom", 0.0, p.boomPosZ, p.boomRotX, p.boomScale, p.type != TrackPose.FRONT_END);
+		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住（用户 10-29：升起来扭杆和车体分开）
+		boolean strut = p.hydroPx > TrackPose.STRUT_MIN;
+		double len = strut ? p.hydroPx + TrackPose.STRUT_UP : 1.0, bh = bg == null ? 0.0 : -bg[0];
+		armBone(model, "road_strut", 0.0, p.roadArmPosZ, TrackPose.STRUT_ROT, len, !strut || !p.road || mate != null);
+		armBone(model, "idler_strut", p.idlerArmPosY + p.hydroPx, p.idlerArmPosZ, TrackPose.STRUT_ROT, len, !strut || p.type != TrackPose.FRONT_END);
+		armBone(model, "bogie_strut", 0.0, bg == null ? 0.0 : bg[1], TrackPose.STRUT_ROT, bh > TrackPose.STRUT_MIN ? bh + TrackPose.STRUT_UP : 1.0, bh <= TrackPose.STRUT_MIN);
 		bone(model, "idler", p.idlerPosY, p.idlerPosZ, p.idlerRotX, p.type != TrackPose.FRONT_END);
 		bone(model, "sprocket", p.sprocketPosY, p.sprocketPosZ, p.sprocketRotX, p.type != TrackPose.REAR_END && p.type != TrackPose.SINGLE);
 		// TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（骨骼是同一模型共用的，每格都重设）
@@ -100,8 +112,10 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		// TR-5 打坏的负重轮不进环带（物理那格不接地），轮子搭在下段履带上（排尾格算的高；还没算到就照本格减震）
 		if (roadDead && p.road && Double.isFinite(be.lostRestPx())) bone(model, "road", be.lostRestPx() - TrackPose.HUB_Y, 0.0, p.roadRotX, false);
 		tilt(model, "road", roadDead);
-		tilt(model, "idler", endDead);
-		tilt(model, "sprocket", endDead);
+		// TR-6 H 端轮掉下车了：那个骨骼只剩断轴（不歪）
+		stubBone = p.type != TrackPose.MID && be.endGone() ? (p.type == TrackPose.FRONT_END ? "idler" : "sprocket") : null;
+		tilt(model, "idler", endDead && stubBone == null);
+		tilt(model, "sprocket", endDead && stubBone == null);
 		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, dist, partialTick, packedLight) : 0);
 		bone(model, "link", 0.0, 0.0, 0.0, linkCount == 0);
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
@@ -143,7 +157,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		if (cellLight.length < n) cellLight = new int[n];
 		if (cellBelt.length < n) cellBelt = new double[n];
 		int dyF = 0, dzF = 0, breakCell = -1;
-		boolean skirtF = false, off = false, idlerDead = false;
+		boolean skirtF = false, off = false, idlerDead = false, goneF = false, goneR = be.endGone();
 		boolean[] lost = new boolean[n];
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
@@ -159,6 +173,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 				dzF = c.endDz();
 				skirtF = skirt(c.getBlockState());
 				idlerDead = n > 1 && !(c.endHp() > 0);
+				goneF = n > 1 && c.endGone();
 			}
 		}
 		// TR-4 履带甩掉了：轮上不画（地上那条是 ThrownTrackEntity）
@@ -172,8 +187,12 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		}
 		int dyR = be.endDy(), dzR = be.endDz();
 		// TR-3 端轮随本格减震上下（与本格 preRender 的 TrackPose 同一个 endLift），环带与轮子画在同一处
+		// TR-6 H 端轮掉了的那头：环带不绕被删掉的轮子（贴地松垂折回圆）；单独一格主动轮没了 → 没有环带（整圈跟着掉）
 		TrackLoop loop = TrackLoop.of(kind, us, dyF, dzF, dyR, dzR, TrackPose.endLift(kind, dyF, us[0], skirtF),
-				TrackPose.endLift(kind, dyR, us[n - 1], skirt(be.getBlockState())), lost);
+				TrackPose.endLift(kind, dyR, us[n - 1], skirt(be.getBlockState())), lost, goneF, goneR);
+		if (loop == null) return 0;
+		// TR-6 H 主动轮掉了：履带同样松了（同诱导轮坏：上段塌、不跟驱动张力；诱导轮掉了本来就是诱导轮坏）
+		if (goneR) idlerDead = true;
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
 			if (c != null) c.setLostRestPx(lost[i] ? loop.rest(-16.0 * (n - 1 - i), TrackPose.contactR(kind)) : Double.NaN);
@@ -314,6 +333,23 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		linkY[k] = ey + sgn * h * -Math.sin(th2);
 		linkZ[k] = ez + sgn * h * Math.cos(th2);
 		linkShade[k] = 0.32f;
+	}
+
+	/** TR-6 H 端轮掉了：那个骨骼只画轮轴方块（断轴，{@link TrackAxleCubes}）；其余照常。 */
+	@Override
+	public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay,
+			float red, float green, float blue, float alpha) {
+		if (stubBone == null || !stubBone.equals(bone.getName())) {
+			super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+			return;
+		}
+		if (bone.isHidden()) return;
+		for (GeoCube cube : bone.getCubes()) {
+			if (!TrackAxleCubes.axle(cube)) continue;
+			poseStack.pushPose();
+			renderCube(poseStack, cube, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+			poseStack.popPose();
+		}
 	}
 
 	/** 排尾格：唯一的 {@code link} 骨骼沿环带画 {@link #linkCount} 次；其余骨骼照常。 */

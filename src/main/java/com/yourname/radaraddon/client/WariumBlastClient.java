@@ -41,9 +41,11 @@ public final class WariumBlastClient {
 				- (tier == WariumBlastTier.COLOSSAL ? 0.0F : (float) (pitchShift / 3.0));
 
 		float rumbleVol = power >= 30.0 ? 800.0F : 200.0F;
-		playAt(level, x, y, z, ModSounds.WARIUM_FARBLAST.get(), rumbleVol, rumblePitch);
-		playAt(level, x, y, z, tier.farSound(), tier.farVol, farPitch);
-		playAt(level, x, y, z, tier.nearSound(), tier.nearVol, nearPitch);
+		if (msg.playAudio) {
+			playAt(level, x, y, z, ModSounds.WARIUM_FARBLAST.get(), rumbleVol, rumblePitch);
+			playAt(level, x, y, z, tier.farSound(), tier.farVol, farPitch);
+			playAt(level, x, y, z, tier.nearSound(), tier.nearVol, nearPitch);
+		}
 
 		ConventionalShockwave.spawn(x, y, z, power);
         // The new independent debris lifecycle replaces the old short-lived chip/soot burst.
@@ -65,7 +67,7 @@ public final class WariumBlastClient {
 			}
 		}
 
-		if (mc.player != null && mc.player.distanceToSqr(x, y, z) < 56.0 * 56.0) {
+		if (msg.playAudio && mc.player != null && mc.player.distanceToSqr(x, y, z) < 56.0 * 56.0) {
 			int n = 2 + rng.nextInt(3);
 			for (int i = 0; i < n; i++) {
 				SoundEvent wizz = switch (rng.nextInt(3)) {

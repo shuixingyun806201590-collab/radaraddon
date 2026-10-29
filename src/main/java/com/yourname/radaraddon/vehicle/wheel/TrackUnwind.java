@@ -1160,7 +1160,10 @@ public final class TrackUnwind {
 						cur.point(sp - sg * top, pt);
 						if (pt[3] > -0.9) break;
 					}
-					double w = Math.max(0.0, Math.min(1.0, ((n - TAIL) * p - L) / (2.0 * p))) * Math.min(1.0, top / (2.0 * step));
+					// 画面上挂着那截比 tick 时送出的长 / 短（拉直 / 抬 D 补的）：环带上的链整段顺着环带挪了，摆动的断头只是平移过去（会离开轮子），挪得多就贴回环带
+					double lo = prevOwed[e] + (owed[e] - prevOwed[e]) * f, slip = Double.isFinite(lo) ? Math.abs(L - lo) : 0.0;
+					double w = Math.max(0.0, Math.min(1.0, ((n - TAIL) * p - L) / (2.0 * p))) * Math.min(1.0, top / (2.0 * step))
+							* Math.max(0.0, 1.0 - slip / (0.25 * p));
 					if (w > 0.0) {
 						double[] q = pin[e], o = pinOld[e];
 						// 摆动的销跟着画的这一刻的挂点（tick 时的挂点与插值后的环带位置差一 tick 送出的链）
@@ -1173,13 +1176,21 @@ public final class TrackUnwind {
 							pZ[k] += (zt - pZ[k]) * w;
 						}
 						// 混出来的自由端那一节往上翘（摆动的与环带上的不一样高）：同 {@link #tails} 绕里面那个销压平，压进轮子就推回去搭在上面
-						double fz = pZ[n] - pZ[n - 1], fy = pY[n] - pY[n - 1];
-						if (fy > 0.0 && Math.abs(fz) > 1e-9) {
-							tw[0] = pZ[n - 1] + Math.copySign(step, fz);
-							tw[1] = pY[n - 1];
+						double fz = pZ[n] - pZ[n - 1], fy = pY[n] - pY[n - 1], uy = fr[4], uz = fr[7], ul = Math.sqrt(uy * uy + uz * uz);
+						uy = ul > 1e-6 ? uy / ul : 1.0;
+						uz = ul > 1e-6 ? uz / ul : 0.0;
+						double wu = fy * uy + fz * uz;
+						if (wu > 0.0) {
+							double hz = uy, hy = -uz;
+							if (hz * fz + hy * fy < 0.0) {
+								hz = -hz;
+								hy = -hy;
+							}
+							tw[0] = pZ[n - 1] + step * hz;
+							tw[1] = pY[n - 1] + step * hy;
 							pushWheels(tw, 0);
 							double gz = tw[0] - pZ[n - 1], gy = tw[1] - pY[n - 1], gl = Math.sqrt(gz * gz + gy * gy);
-							if (gl > 1e-9 && gy < fy) {
+							if (gl > 1e-9 && gy * uy + gz * uz < wu) {
 								pZ[n] = pZ[n - 1] + gz * step / gl;
 								pY[n] = pY[n - 1] + gy * step / gl;
 							}
@@ -1190,7 +1201,8 @@ public final class TrackUnwind {
 				// 不超过 LIFT_RAMP（搭在已铺板 / 台阶边上那一下前后几块一起抬成斜坡，不在一块板上抬出一个台阶把板距拉长）
 				m = m0(n);
 				for (int k = m; k <= n; k++) {
-					double fl = floorAt(pZ[k]), need = Math.max(Double.isFinite(fl) ? fl + thick - pY[k] : 0.0, foldY - pY[k]);
+					// 在 D 处折回只管 D 跟前那几块（往外走远了的、上段 / 断头不抬）
+					double fl = floorAt(pZ[k]), need = Math.max(Double.isFinite(fl) ? fl + thick - pY[k] : 0.0, k <= m + 2 ? foldY - pY[k] : 0.0);
 					lift[k] = Math.max(Math.max(0.0, need), xLift[k]);
 				}
 				for (int k = m - 1; k < n; k++) {
@@ -1717,19 +1729,28 @@ public final class TrackUnwind {
 				q[2 * t] = q[2 * t - 2] + ez * step / l;
 				q[2 * t + 1] = q[2 * t - 1] + ey * step / l;
 			}
-			// 自由端那一节只受重力、没有东西拽着：往上翘就绕里面那个销压平（不超过 TAIL_BEND），压进轮子 / 地面就推回去搭在上面
+			// 自由端那一节只受重力、没有东西拽着：往上翘（世界竖直方向；车身俯仰时不是环带 y）就绕里面那个销压平（不超过 TAIL_BEND），
+			// 压进轮子 / 地面就推回去搭在上面
 			int t = TAIL;
-			double ez = q[2 * t] - q[2 * t - 2], ey = q[2 * t + 1] - q[2 * t - 1];
-			if (ey > 0.0 && Math.abs(ez) > 1e-9) {
+			double ez = q[2 * t] - q[2 * t - 2], ey = q[2 * t + 1] - q[2 * t - 1], upY = frame[4], upZ = frame[7], upL = Math.sqrt(upY * upY + upZ * upZ);
+			upY = upL > 1e-6 ? upY / upL : 1.0;
+			upZ = upL > 1e-6 ? upZ / upL : 0.0;
+			double wu = ey * upY + ez * upZ;
+			if (wu > 0.0) {
 				double pz = t >= 2 ? q[2 * t - 2] - q[2 * t - 4] : inZ, py = t >= 2 ? q[2 * t - 1] - q[2 * t - 3] : inY;
-				double fz = Math.copySign(step, ez), fy = 0.0, ang = Math.atan2(pz * fy - py * fz, pz * fz + py * fy);
+				double hz = upY, hy = -upZ;
+				if (hz * ez + hy * ey < 0.0) {
+					hz = -hz;
+					hy = -hy;
+				}
+				double fz = step * hz, fy = step * hy, ang = Math.atan2(pz * fy - py * fz, pz * fz + py * fy);
 				if (Math.abs(ang) > TAIL_BEND && pz * pz + py * py > 1e-18) {
 					double d = Math.copySign(TAIL_BEND, ang) - ang, c = Math.cos(d), sn = Math.sin(d);
 					double rz = fz * c - fy * sn;
 					fy = fz * sn + fy * c;
 					fz = rz;
 				}
-				if (fy < ey) {
+				if (fy * upY + fz * upZ < wu) {
 					q[2 * t] = q[2 * t - 2] + fz;
 					q[2 * t + 1] = q[2 * t - 1] + fy;
 					collide(q, t, probe);
