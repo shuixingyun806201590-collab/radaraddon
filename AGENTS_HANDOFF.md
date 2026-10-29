@@ -34,7 +34,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-29 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)A段(下段贴地/刚性接地/反弯圆)已合整合线,B/C进行中
+- 10-29 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)贴地防穿模/上段松紧/断带边开边铺,协议track=3,已合,待验
 - 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
 - 10-29 Claude：[TR-4](docs/ai/tasks/2026-10-29-tracks-tr4.md)自动档/宽度采样/穿甲断履带+扳手修,待验
 

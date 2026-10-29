@@ -9,10 +9,13 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * TR-3 履带独立通道 {@code radaraddon:track}（主通道已满 256 包，新功能走独立通道）。
  * 协议 1：0 = {@link TrackConfigPacket}（C2S，履带悬挂界面：通道响应 / 端轮 / 外形 / 侧裙 / 升高归零）；
  * 1 = {@link TrackHydroPacket}（C2S，液气悬挂按键掩码 + 复位）。
- * 协议 2（TR-4）：加 2 = {@link TrackRepairPacket}（C2S，扳手按住修履带，方块坐标）。改包字段 / 编号 / 语义要升协议。
+ * 协议 2（TR-4）：加 2 = {@link TrackRepairPacket}（C2S，扳手按住修履带，方块坐标）。
+ * 协议 3（TR-5 断带链条）：包不变；双端语义变了——{@code ThrownTrackEntity} 生成数据改成逐块（重型、块数、每块板心偏移 xyz + 走向 + 俯仰
+ * 5 个 float）；履带排尾格同步新 NBT 键 {@code TrackUnwindState / TrackBreakAt / TrackLaid}（客户端按同一个 TrackUnwind 铺画面）。
+ * 改包字段 / 编号 / 语义要升协议。
  */
 public final class TrackNetwork {
-	private static final String PROTOCOL = "2";
+	private static final String PROTOCOL = "3";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "track"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 	private static boolean ready;

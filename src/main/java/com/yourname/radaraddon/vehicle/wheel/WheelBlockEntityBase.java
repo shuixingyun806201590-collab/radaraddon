@@ -182,7 +182,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 					ground = deck.ground();
 					deckId = deck.deckId();
 				} else {
-					ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
+					ground = WheelGround.sample(groundProbe(anchor, ownVel.addScaled(heading, -speedAlong)), anchor, heading, speedAlong,
 							groundReach(), kind.travel + extensionNow(), now, stepAssistMax(speedAlong), kind.isTrack(), sampleHalfWidth());
 					deckId = 0;
 				}
@@ -303,6 +303,14 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** TR-3 交给物理线程前给地形条带挂上接地外形：默认不挂（圆轮）；履带格挂整格平段 + 端轮（{@link TrackPose#shoe}）。 */
 	protected WheelGround withShoe(WheelGround g) {
 		return g;
+	}
+
+	/**
+	 * 世界地面的地形高度探针（主线程；{@code anchor} = 挂点世界坐标、{@code lateralVel} = 挂点去掉沿车头分量的速度 m/s）：默认只看方块
+	 * （{@link WheelLevelProbe}）；TR-5 履带格再叠上地上的链条（{@link TrackChainProbe}）。
+	 */
+	protected WheelHeightProbe groundProbe(WheelVec anchor, WheelVec lateralVel) {
+		return new WheelLevelProbe(level);
 	}
 
 	/** 台阶辅助高度（格）：默认 {@link WheelTuning#STEP_ASSIST_MAX}；TR-2 履带按端轮抬高覆盖（{@code speedAlong} 正 = 前进）。 */
