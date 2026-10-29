@@ -37,7 +37,7 @@ AI 船刷出后整船都能看见；若仍缺块，日志里有 `[VSR] heal ship
 - 游戏内（交整合卡）：① 刷 8 艘 AI 船，边开船边看，不再缺块；② 若缺块，`latest.log` 有 `[VSR] Embeddium section probe ready` 和 `[VSR] heal ship`，随后恢复；记下是否有 `pending=`/`recreatedChunks=`；③ `/radar_client ship_redraw` 后立刻恢复；④ F3+A 仍可用；⑤ F3 帧率无明显下降；⑥ `rebuildOrder=false` 对照能否复现缺块。
 
 ## 5 自检
-- [x] 已推送：`fix/vs-ship-render-heal`（提交号见第 6 段）
+- [x] 已推送：`fix/vs-ship-render-heal@7af1f8a8`
 - [x] 编译通过（替代法，非整包）：第 6 段
 - [x] `test_vs_render_heal.py` 通过；变异 28/28 被抓
 - [x] 回归：OrderProbe 在"无补丁"模型上复现饿死（`starvation reproduced without backport`），变异"船段留队尾"被抓
@@ -49,7 +49,7 @@ AI 船刷出后整船都能看见；若仍缺块，日志里有 `[VSR] heal ship
 - **编译通过（替代法）**：临时 ForgeGradle 6 工程取 Forge 1.20.1-47.2.0 official、VS `valkyrienskies-120-forge:2.3.0-beta.10`、core api、Embeddium 0.3.31（modrinth maven）共 104 个 jar；JDK 17.0.21 `javac --release 17 -sourcepath src/main/java -XDshould-stop.ifError=FLOW`：基线 `f793fb8e` 5728 条 = 本分支 5728 条，按"文件+消息"diff 为空（均为缺本地 `libs/`：Create/CBC 等）；新/改文件 0 错。向 `ShipRenderHealClient`、`EmbeddiumSectionProbe`、`MixinEmbeddiumShipRebuildOrder` 各注入一错均报出。
 - **替身通过**：`test_vs_render_heal.py` 全过（Java 探针 4 组 + 契约 + 变异 28/28）。
 - **运行待验**：mixin 实际应用顺序（需在 latest.log 看到无 mixin 报错、补丁命中日志）、真实缺块是否消失、帧率。整包 `reobfJar` 交 Grok。
-- 提交：见分支 `fix/vs-ship-render-heal` HEAD（本卡随代码同一推送）。
+- 提交：代码 `7af1f8a8`（`fix/vs-ship-render-heal`），本行为随后的文档补记。
 
 ## 7 风险与未知（推测，未实机证实）
 - 根因判断：**已证**的是 beta.10 船段排队尾 + 预算共享 + 非 important 标脏不提升；**推测**的是用户场景里世界段一直有活（开船/加载地形/海战方块更新）导致"长期"饿死。若前移后仍缺块且日志无 `pending=`，说明另有原因（看 `recreatedChunks=` 与 EMPTY_MESH 补救是否命中）。
