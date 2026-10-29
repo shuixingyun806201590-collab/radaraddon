@@ -36,7 +36,7 @@ BEVEL_Z = -4.0        # 车头格侧裙下半截从这里开始，前面是 45°
 # TR-3 扭杆悬挂（艾布拉姆斯式）：每个负重轮一根拖曳摆臂，枢轴在轮子前面（arm_len 远、整根臂在本格里，相邻格的臂碰不上；液气升降时
 # 枢轴随支柱一起平移、摆臂只随减震摆；
 # 比静载轮心低 −arm_dy：压到底时枢轴 + 端头仍在下段履带上面）；
-# 诱导轮另有一根曲柄臂，枢轴在诱导轮后面（idler_pivot = (往后, 比诱导轮心高)；按环带余量扫出来的，轻型马克外形下只剩 0.1 px），装在可调的诱导轮座上：随扳手 / 界面的 dy dz 与液气升降
+# 诱导轮另有一根曲柄臂，枢轴在诱导轮后面（idler_pivot = (往后, 比诱导轮心高)；按环带余量扫出来的，轻型马克外形下只剩 0.1 px），装在可调的诱导轮座上：随扳手调的 dy dz 与液气升降
 # 一起挪，曲柄只随减震摆（船体固定的枢轴在液气 + 减震 11 px 的范围里出不了环带）。枢轴处是扭杆端头（八角，随臂转），臂在安装板外侧面与内侧轮片之间。
 ARM_X = (0.6, 1.4)    # 摆臂 x（相对安装板外侧面；内侧轮片从 +1.5 开始）
 BOOM_X = (-2.6, -0.6) # 诱导轮内侧撑臂 x（相对安装板外侧面，在履带内侧：诱导轮挪出方块时看得见，默认位置藏在安装板里）
@@ -44,14 +44,29 @@ BOOM_Z = 6.5          # 撑臂枢轴在车头格前沿往里 1.5 px（船体固�
 BOOM_HALF = 1.0
 ARM_HALF = 0.75       # 摆臂半厚（y）
 TBAR_R = 1.2          # 扭杆端头外接圆
+# TR-6 F 平衡肘双轮转向架（VVSS 式；TrackPose.bogie* 同式）：本排中间格从车头起两两一组挂一个车体支架，组内车头那格画整组。
+# 支架在两格的格界（组内车头格 z +8）、贴安装板外侧面（x 安装板 .. +ARM_X[0]，同扭杆端头那层）；支架下两个销离格界 ±BOGIE_PIN_DZ、
+# 比静载轮心高 bogie_pin_dy；两根摆臂（同扭杆摆臂那层 x）从销转到各自轮心并沿臂拉伸（轮心仍竖直走，与物理一致）；弹簧挂在两臂上
+# 离销 BOGIE_SPRING_AT 处，两臂张开 / 收拢时跟着伸缩。液气：支架随两格液气升高的平均值整组平移（同扭杆枢轴骑在液气支柱上）。
+BOGIE_PIN_DZ = 1.5
+BOGIE_SPRING_AT = 3.0
+BOGIE_HALF_Z = 2.5             # 支架沿车头半宽
+BOGIE_LOW, BOGIE_HIGH = 1.5, 1.9   # 支架从销往下 / 往上（上沿：端轮 dy −2 + 全车下垂时上段离它还有 ≥ 0.1 px）
+BOGIE_EYE_R = 1.1              # 摆臂销孔端（八角）外接圆
+SPRING_R = 0.8                 # 弹簧圈半高
+SPRING_X = (0.7, 1.3)          # 弹簧 x（相对安装板外侧面，夹在两臂那层里、不与臂面共面）
+SPRING_COILS = 5
+BOGIE_BONES = ("bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring")
 
 KINDS = {
     "light": {"id": "track_l", "block": "track_light", "radius": 7.0 / 16, "travel": 0.30, "sag": 0.35, "lat_grip": 0.6,
               "belt": 2.0, "x0": -3.0, "x1": 5.0, "plate": -4.0, "top_y": 11.0, "idler_rho": 6.0, "teeth": 10,
-              "horn": 1.5, "tooth": 1.4, "item_scale": 0.9, "arm_len": 6.5, "arm_dy": -0.3, "idler_pivot": (4.0, -0.5)},
+              "horn": 1.5, "tooth": 1.4, "item_scale": 0.9, "arm_len": 6.5, "arm_dy": -0.3, "idler_pivot": (4.0, -0.5),
+              "bogie_pin_dy": 2.0},
     "heavy": {"id": "track_h", "block": "track_heavy", "radius": 10.0 / 16, "travel": 0.40, "sag": 0.35, "lat_grip": 0.6,
               "belt": 3.0, "x0": -5.0, "x1": 5.0, "plate": -6.0, "top_y": 12.7, "idler_rho": 8.5, "teeth": 14,
-              "horn": 2.0, "tooth": 1.8, "item_scale": 0.66, "arm_len": 6.5, "arm_dy": -3.0, "idler_pivot": (4.0, -0.5)},
+              "horn": 2.0, "tooth": 1.8, "item_scale": 0.66, "arm_len": 6.5, "arm_dy": -3.0, "idler_pivot": (4.0, -0.5),
+              "bogie_pin_dy": 2.5},
 }
 MID, FRONT_END, REAR_END, SINGLE = 0, 1, 2, 3
 FACES = ("north", "south", "east", "west", "up", "down")
@@ -1096,6 +1111,50 @@ def link_pose(kind, link, right=True):
     return y - ry, mz * z - rz, mz * a, True
 
 
+def bogie_mate(i, n):
+    """TR-6 F 本排第 i 格（0 = 车头格）平衡肘的同组格（TrackBogie.mate 同式）：中间格从车头起两两一组 (1, 2)(3, 4)…，
+    两端格、奇数剩下的那格 → −1（照旧扭杆独立）。"""
+    if i < 1 or i > n - 2:
+        return -1
+    j = i + 1 if (i - 1) % 2 == 0 else i - 1
+    return j if 1 <= j <= n - 2 else -1
+
+
+def bogie_pin_y(kind):
+    """支架两个销的高 px（液气 0）：静载轮心上方 bogie_pin_dy。"""
+    return HUB_Y + KINDS[kind]["bogie_pin_dy"]
+
+
+def _bogie_geo(kind, u_f, u_r, h16, mz):
+    """组内车头格模型空间（右侧坐标 × mz）：销高、前 / 后销 z、前 / 后臂（销 → 轮心）向量与长、前 / 后弹簧挂点 (z, y)。"""
+    py = bogie_pin_y(kind) - h16
+    pfz, prz = mz * (8.0 - BOGIE_PIN_DZ), mz * (8.0 + BOGIE_PIN_DZ)
+    dfz, dfy = 0.0 - pfz, HUB_Y + u_f - py
+    drz, dry = mz * 16.0 - prz, HUB_Y + u_r - py
+    lf, lr = math.sqrt(dfz * dfz + dfy * dfy), math.sqrt(drz * drz + dry * dry)
+    s = BOGIE_SPRING_AT
+    sa = (pfz + s * dfz / lf, py + s * dfy / lf)
+    sb = (prz + s * drz / lr, py + s * dry / lr)
+    return py, pfz, prz, dfz, dfy, lf, drz, dry, lr, sa, sb
+
+
+def bogie_pose(kind, u_f, u_r, hydro_f=0.0, hydro_r=0.0, right=True):
+    """TR-6 F 平衡肘一组的骨骼（组内车头格画，TrackPose.bogie 同式）：{骨骼: (posY, posZ, rotX, 显示[, scaleZ])}。
+    u_f / u_r = 前 / 后格轮心画面上移 px（lift_px，已含液气）；hydro_f / hydro_r = 两格液气升高 m（支架按平均值平移）。
+    静止建模（右侧、u 0、液气 0）：前臂从销沿 −z、后臂沿 +z、弹簧从前挂点沿 +z（都水平），姿态转到实际方向并沿长度拉伸。"""
+    mz = 1.0 if right else -1.0
+    hm = hydro_max(kind)
+    h16 = (max(0.0, min(hm, hydro_f)) + max(0.0, min(hm, hydro_r))) / 2.0 * PX
+    py0, pfz0, prz0, _, _, lf0, _, _, lr0, sa0, sb0 = _bogie_geo(kind, 0.0, 0.0, 0.0, 1.0)
+    py, pfz, prz, dfz, dfy, lf, drz, dry, lr, sa, sb = _bogie_geo(kind, u_f, u_r, h16, mz)
+    sz, sy = sb[0] - sa[0], sb[1] - sa[1]
+    ls0 = sb0[0] - sa0[0]
+    return {"bogie_bracket": (py - py0, mz * 8.0 - 8.0, 0.0, True),
+            "bogie_arm_f": (py - py0, pfz - pfz0, math.atan2(dfy, -dfz), True, lf / lf0),
+            "bogie_arm_r": (py - py0, prz - prz0, math.atan2(-dry, drz), True, lr / lr0),
+            "bogie_spring": (sa[1] - sa0[1], sa[0] - sa0[0], math.atan2(-sy, sz), True, math.sqrt(sz * sz + sy * sy) / ls0)}
+
+
 def row_us(kind, comps):
     return [susp_px(kind, c) for c in comps]
 
@@ -1254,6 +1313,24 @@ def build(kind):
         m.box("link", [xa, ry - b / 2 - 0.25, rz + c0], [xb, ry + b / 2 + 0.25, rz + c1], mats("conn"), part="conn", item=True)
     m.box("link", [cx - HORN_HALF, ry + b / 2, rz - 1.0], [cx + HORN_HALF, ry + b / 2 + k["horn"], rz + 1.0], mats("horn"),
           part="horn", item=True)
+    # TR-6 F 平衡肘（组内车头格画整组；静止建模 = 右侧、减震 0、液气 0）：支架贴安装板外侧面（扭杆端头那层）；两臂（扭杆摆臂那层）
+    # 建模沿水平（前臂朝 −z、后臂朝 +z），销孔端八角稍凸出臂面；弹簧从前挂点沿 +z：一根芯杆 + 几圈弹簧圈（骨骼沿 z 拉伸 = 伸缩）
+    py, pfz, prz, _, _, lf, _, _, lr, sa, sb = _bogie_geo(kind, 0.0, 0.0, 0.0, 1.0)
+    m.bone("bogie_bracket", "root", [pl, py, 8.0])
+    m.bone("bogie_arm_f", "root", [pl, py, pfz])
+    m.bone("bogie_arm_r", "root", [pl, py, prz])
+    m.bone("bogie_spring", "root", [pl, sa[1], sa[0]])
+    m.box("bogie_bracket", [pl, py - BOGIE_LOW, 8.0 - BOGIE_HALF_Z], [pl + ax0, py + BOGIE_HIGH, 8.0 + BOGIE_HALF_Z],
+          mats("tan_edge", east="plate_out", up="tan_top", down="tan_dark"), part="bracket")
+    for bone, pz, z0, z1 in (("bogie_arm_f", pfz, pfz - lf, pfz), ("bogie_arm_r", prz, prz, prz + lr)):
+        m.box(bone, [pl + ax0, py - ARM_HALF, z0], [pl + ax1, py + ARM_HALF, z1], mats("arm", z="arm_end"), part="barm")
+        polygon(m, bone, py, pz, BOGIE_EYE_R, pl + ax0 + 0.05, pl + ax1 + 0.1, "tbar", "tbar", "barm")
+    ls = sb[0] - sa[0]
+    m.box("bogie_spring", [pl + 0.85, sa[1] - 0.35, sa[0]], [pl + 1.15, sa[1] + 0.35, sb[0]], mats("axle"), part="spring")
+    for c in range(SPRING_COILS):
+        zc = sa[0] + ls * (c + 1) / (SPRING_COILS + 1)
+        m.box("bogie_spring", [pl + SPRING_X[0], sa[1] - SPRING_R, zc - 0.3], [pl + SPRING_X[1], sa[1] + SPRING_R, zc + 0.3],
+              mats("tbar"), part="spring")
     return m
 
 
@@ -1405,4 +1482,6 @@ def obbs(cubes, frames, shift=(0.0, 0.0, 0.0)):
 
 
 # 允许相交：轮轴插进安装板（主动轮）/ 插进扭杆摆臂（负重轮、诱导轮，TR-3）/ 穿过诱导轮内侧撑臂；撑臂在方块里的那段藏在安装板里
-ALLOWED = {frozenset(("axle", "casing")), frozenset(("axle", "arm")), frozenset(("axle", "boom")), frozenset(("boom", "casing"))}
+ALLOWED = {frozenset(("axle", "casing")), frozenset(("axle", "arm")), frozenset(("axle", "boom")), frozenset(("boom", "casing")),
+           # TR-6 F 平衡肘：负重轮轮轴插进各自的摆臂端；弹簧两头挂在两臂上
+           frozenset(("axle", "barm")), frozenset(("barm", "spring"))}

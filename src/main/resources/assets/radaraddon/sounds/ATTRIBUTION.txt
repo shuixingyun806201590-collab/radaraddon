@@ -44,3 +44,37 @@
 - Author: radaraddon
 - License: CC0
 - Notes: ~90 ms each, not streamed. The nuke fall countdown (user 10-25 "时钟的滴答滴答或者节拍器").
+
+track_clatter_heavy_ext.ogg / track_clatter_heavy_int.ogg / track_clatter_light_ext.ogg / track_clatter_light_int.ogg
+- Source: supplied by the user (modpack owner) 2026-10-29 as "09_AXIS_tracks_EXT_01", "10_AXIS_tracks_INT_01",
+  "11_French_tracks_EXT_01", "12_French_tracks_INT_01"; origin and license as provided by the user
+- Processing (radaraddon): exterior clips down-mixed to mono (positional), interior kept stereo; 50 ms equal-power
+  crossfade into a seamless loop; loudness matched (heavy ext -20 dB, heavy int -19 dB, light ext -22 dB, light int -21 dB
+  mean, limiter at -1 dBFS); Vorbis q5, 48 kHz, not streamed
+- Use: TR-5 R1 track clatter loop (heavy tracks = AXIS set, light tracks = French set; interior set while riding)
+
+track_engine_{start,idle,throttle}_{heavy,light}.ogg
+- Source: supplied by the user (modpack owner) 2026-10-29 as "01_heavy__Pershing_engine_start_ext_01",
+  "01_light__Vickers_engine_ext_start_01", "02_heavy_idle__Pershing_engine_idle_ext_01",
+  "02_heavy_throttle__Pershing_engine_throttle_ext_01", "02_light_idle__Vickers_engine_ext_idle_01",
+  "02_light_throttle__Vickers_engine_ext_throttle_loop_01"; origin and license as provided by the user
+- Processing (radaraddon): all down-mixed to mono; start clips: 5 ms fade-in, gentle compression (3:1) so the starter whine
+  carries, 150 ms fade-out; idle / throttle: 50 ms equal-power crossfade into seamless loops, loudness matched (idle -21 dB,
+  throttle -12 dB mean, limiter at -1 dBFS); Vorbis q5, original sample rates, not streamed
+- Use: TR-5 R1 tracked-vehicle engine (heavy tracks = Pershing, light tracks = Vickers): start once when the engine comes on,
+  then idle and throttle loops cross-faded by rpm / load
+
+track_gear_{up,down}.ogg / track_repair_{start,use,end}.ogg
+- Source: supplied by the user (modpack owner) 2026-10-29 as "03_up__S_Gearbox_Up", "03_down__S_Gearbox_Down",
+  "13_start__Wrench_use_start_01", "13_use__Wrench_use_01", "13_end__Wrench_use_end_01"; origin and license as provided by the user
+- Processing (radaraddon): down-mixed to mono, peak-normalized to -3 dBFS, 30 ms fade-out; Vorbis q5, 48 kHz, not streamed
+- Use: TR-5 R1 automatic gearbox shift up / down; wrench track repair start / every 0.8 s while repairing / done
+
+track_hit_small_1-4 / track_ricochet_1-4 / track_hit_big_1-4 / track_snap_1-7 / track_destroyed_1-4.ogg
+- Source: supplied by the user (modpack owner) 2026-10-29 in "12345.7z": 14mm_shell_ricochet_impact_close_01-04 (user label:
+  small-calibre hit on track), 14mm_shell_ricochet_whizz_close_01-04, Tank_shell_ricochet_mid_01-04,
+  Tank_shell_ricochet_close_01-07 (user label: track hit and broken), Ricochet_impact_hull_INT_01-04 (user label: track block
+  destroyed); origin and license as provided by the user
+- Processing (radaraddon): down-mixed to mono, limiter at -1 dBFS; Vorbis q4, 48 kHz, not streamed
+- Use: TR-5 R1 track hits — autocannon hit (35% with a ricochet whizz), big-calibre / HEAT hit, belt / wheel broken,
+  block of a broken row destroyed by a shell (TrackShellScope lets it go)

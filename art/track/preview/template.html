@@ -103,6 +103,7 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
         <button class="btn" data-shape="1" aria-pressed="false">前伸</button>
         <button class="btn" data-shape="2" aria-pressed="false">马克菱形</button>
         <button class="btn" id="skirtBtn" aria-pressed="true">侧裙</button>
+        <button class="btn" id="bogieBtn" aria-pressed="false">平衡肘</button>
       </div>
       <div class="field"><label for="dyF">诱导轮 ↑</label><input type="range" id="dyF" step="1"><output id="dyFOut"></output></div>
       <div class="field"><label for="dzF">诱导轮 ←</label><input type="range" id="dzF" step="1"><output id="dzFOut"></output></div>
@@ -123,7 +124,7 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
       <span class="label">运动</span>
       <div class="field"><label for="rpm">传动杆</label><input type="range" id="rpm" min="-128" max="128" step="4" value="-32"><output id="rpmOut"></output></div>
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="35"><output id="compOut"></output></div>
-      <p class="note">同朝向、同侧排成一排连成<b>一整圈履带</b>，由排尾那一格按各格减震算环带画出来（游戏里同一套公式）。每个负重轮挂在<b>扭杆摆臂</b>上（枢轴端头是八角花键，随臂转），诱导轮挂在可调座上的<b>扭杆曲柄</b>上；<b>空手右键</b>履带格打开悬挂界面（液气通道 / 端轮 / 外形 / 侧裙）。<b>车头格</b>诱导轮、<b>车尾格</b>主动轮的位置也可用 Create 扳手<b>左键</b>微调：点顶面上移 1 px、点朝外的端面外移 1 px，潜行反向；端轮挪开后端格也露出负重轮。端轮抬过挡泥板会自动拆侧裙；抬得越高越障越高（1 → 约 1.9 格）。<b>内侧面</b>接 Create 传动杆（图中灰色方轴）。车头 = 蓝色箭头方向。</p>
+      <p class="note">同朝向、同侧排成一排连成<b>一整圈履带</b>，由排尾那一格按各格减震算环带画出来（游戏里同一套公式）。每个负重轮挂在<b>扭杆摆臂</b>上（枢轴端头是八角花键，随臂转），诱导轮挂在可调座上的<b>扭杆曲柄</b>上；<b>空手右键</b>履带格看本格悬挂读数；液气按顶面红石升高（潜行空手右 / 左键顶面调本格行程 ±25%）。<b>平衡肘</b>（TR-6）：扳手左键点中间格顶面，整排在扭杆独立与平衡肘双轮转向架之间切换——中间格从车头起两两一组挂一个车体支架，两根摆臂 + 两臂间的横弹簧，过障碍一轮抬一轮压、两轮平分载荷。<b>车头格</b>诱导轮、<b>车尾格</b>主动轮的位置也可用 Create 扳手<b>左键</b>微调：点顶面上移 1 px、点朝外的端面外移 1 px，潜行反向；端轮挪开后端格也露出负重轮。端轮抬过挡泥板会自动拆侧裙；抬得越高越障越高（1 → 约 1.9 格）。<b>内侧面</b>接 Create 传动杆（图中灰色方轴）。车头 = 蓝色箭头方向。</p>
       <table class="read" id="specs"></table>
     </section>
 
@@ -673,6 +674,23 @@ function pose(kind, comp, d, right, front, back, off, skirt) {
                                 return [0, bz + C.BOOM_Z, ba, type === FRONT_END, bs]; })() };
 }
 
+// TR-6 F 平衡肘（TrackBogie.mate / TrackPose.bogie / geometry.py 同式；预览不演示液气）：本排第 i 格的同组格；组内车头格画支架 / 两臂 / 弹簧
+function bogieMate(i, n) { if (i < 1 || i > n - 2) return -1; const j = (i - 1) % 2 === 0 ? i + 1 : i - 1; return j >= 1 && j <= n - 2 ? j : -1; }
+function bogieGeo(kind, uF, uR, mz) {
+  const py = C.HUB_Y + P(kind).bogie_pin_dy, pfz = mz * (8 - C.BOGIE_PIN_DZ), prz = mz * (8 + C.BOGIE_PIN_DZ);
+  const dfz = 0 - pfz, dfy = C.HUB_Y + uF - py, drz = mz * 16 - prz, dry = C.HUB_Y + uR - py;
+  const lf = Math.sqrt(dfz * dfz + dfy * dfy), lr = Math.sqrt(drz * drz + dry * dry), s = C.BOGIE_SPRING_AT;
+  return [py, pfz, prz, dfz, dfy, lf, drz, dry, lr, pfz + s * dfz / lf, py + s * dfy / lf, prz + s * drz / lr, py + s * dry / lr];
+}
+function bogiePose(kind, uF, uR, right) {
+  const mz = right ? 1 : -1, g0 = bogieGeo(kind, 0, 0, 1), g = bogieGeo(kind, uF, uR, mz);
+  const sz = g[11] - g[9], sy = g[12] - g[10], ls0 = g0[11] - g0[9];
+  return { bogie_bracket: [g[0] - g0[0], mz * 8 - 8, 0, true],
+           bogie_arm_f: [g[0] - g0[0], g[1] - g0[1], Math.atan2(g[4], -g[3]), true, g[5] / g0[5]],
+           bogie_arm_r: [g[0] - g0[0], g[2] - g0[2], Math.atan2(-g[7], g[6]), true, g[8] / g0[8]],
+           bogie_spring: [g[10] - g0[10], g[9] - g0[9], Math.atan2(-sy, sz), true, Math.sqrt(sz * sz + sy * sy) / ls0] };
+}
+
 // ---------- 贴图 ----------
 const loader = new THREE.TextureLoader();
 const atlas = loader.load(DATA.texture);
@@ -759,10 +777,11 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
 }
 function applyPose(cell, q) {
   const B = cell.bones;
-  const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom"];
+  const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom",
+                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring"];
   for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); B[n].scale.set(1, 1, 1); }
   const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4]; };
-  for (const n of names) set(n, q[n]);
+  for (const n of names) if (q[n]) set(n, q[n]); else B[n].visible = false;   // TR-6 F 平衡肘骨骼只在组内车头格摆
 }
 // 一排：第 0 格在车头。右侧模型不转（车头 −Z）；左侧绕 Y 转 180°。整圈履带板挂在排尾格（最后一格）的模型空间里
 function buildRow(kind, n, right, skirt, shaftFirst) {
@@ -780,7 +799,14 @@ function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_E
 // override：TR-5 演示回放直接给的画面履带板 [[y, z, rotX], …]（离线仿真同一份 Java 摆的：上段松紧 / 断带挂着的部分），不再按环带算
 function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
   row.cells.forEach((c, i) => {
-    applyPose(c, pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt));
+    const q = pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt);
+    // TR-6 F 平衡肘（row.bogie）：成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧；负重轮打坏的格和它的同组格照旧独立
+    const j = row.bogie ? bogieMate(i, comps.length) : -1;
+    if (j >= 0 && !(dmg && !(dmg.road[i] > 0 && dmg.road[j] > 0))) {
+      q.road_arm = q.road_arm.slice(); q.road_arm[3] = false; q.road_tbar = q.road_tbar.slice(); q.road_tbar[3] = false;
+      if (j > i) Object.assign(q, bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
+    }
+    applyPose(c, q);
     // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackRenderer.tilt / shade）
     const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100;
     tilt(c.bones.road, !(roadHp > 0)); tilt(c.bones.idler, c.type !== MID && !(endHp > 0)); tilt(c.bones.sprocket, c.type !== MID && !(endHp > 0));
@@ -903,7 +929,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 
 const bench = new THREE.Group(); scene.add(bench);
 const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null,
-            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0 };
+            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0, bogie: false };
 function fitsSkirt() { return Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
 function syncSliders() {
   for (const [id, v] of [["dyF", B.fo[0]], ["dzF", B.fo[1]], ["dyR", B.ro[0]], ["dzR", B.ro[1]]]) {
@@ -914,12 +940,14 @@ function syncSliders() {
   }
   document.querySelectorAll("[data-shape]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.shape === B.shape));
   document.getElementById("skirtBtn").setAttribute("aria-pressed", B.skirt);
+  document.getElementById("bogieBtn").setAttribute("aria-pressed", B.bogie);
 }
 function showBench() {
   bench.clear();
   const p = P(B.kind);
   if (!fitsSkirt()) B.skirt = false;
   const row = buildRow(B.kind, B.n, B.right, B.skirt, true);
+  row.bogie = B.bogie;
   bench.add(row.g);
   const ext = new THREE.Group(); ext.position.set(B.right ? -1 : 1, 0.5, 0);
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.25), SHAFT_MAT));
@@ -944,6 +972,7 @@ function specs() {
     ["整圈块数", `${linkCount(B.kind, n, B.fo, B.ro)}`],
     ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0]).toFixed(2)} / ${climb(B.kind, false, B.ro[0]).toFixed(2)} 格` : "1.00 格"],
     ["侧裙", B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
+    ["悬挂", B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : "扭杆独立"],
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 }
@@ -1061,6 +1090,7 @@ const world = new THREE.Group();
 const car = new THREE.Group(); world.add(car);
 let rows = [], terrainGroup = null;
 const SCEN = [
+  ["TR-6 平衡肘", "bogieStep", "平衡肘过台阶", "扳手左键点中间格顶面换成平衡肘：中间格从车头起两两一组挂一个车体支架（格界处），两根摆臂从支架下的销转到各自轮心，两臂间一根横弹簧跟着两臂张开伸缩。停在 1 格台阶前、默认设定起步开上去：组里前轮被台阶顶起、后轮压住，摆角在限位内两轮平分载荷；超出限位支架整组抬起。"],
   ["TR-5 履带链条", "slack", "上段松紧：猛拉松、刹车 / 倒车绷直", "静置 → 两侧 256 RPM 猛拉（后驱：主动轮拉下段，上段是松边，垂到负重轮顶附近）→ 红石满刹（主动轮往回拽上段：绷直）→ 倒车 3 m/s（绷直）。松紧按车身加速度 + 坡度二阶跟随，会过冲晃一下；> 4 m/s 上段沿履带抖。"],
   ["TR-5 履带链条", "unwind", "断带：边开边铺、铺完甩掉", "停着打断右侧履带：断的那一刻还挂在轮上，断口两头垂着、跟着车晃；车一动，断口前段经诱导轮铺到车前、后段经主动轮铺到车后（每铺一块离上一块一个节距），开够挂着部分一半长才整条落地；落地后倒车压回链条：被顶起、不穿。"],
   ["TR-5 履带链条", "unwindTurn", "断带时转弯：链条顺着路弯着铺", "右侧断带、只有左侧驱动 → 车往右拐，铺下的链条按每块落地时的世界位置定住，顺着走过的路弯着铺。"],
@@ -1111,6 +1141,7 @@ function buildCar(rep) {
   box(W / 2 - 0.15, 66.2, N / 2 - 1.5 - 2.8, W / 2 + 0.15, 66.5, N / 2 - 1.5, dark);
   for (const right of [false, true]) {
     const row = buildRow(kind, N, right, skirt, true);
+    row.bogie = !!rep.bogie;   // TR-6 F 平衡肘演示
     row.g.position.set((right ? W - 1 : 0) + 0.5 - com[0], 64 - com[1], 0.5 - com[2]);
     car.add(row.g); rows.push(row);
     // TR-4 损伤标志（WheelCommand.TRACK_*：1 不驱动、2 甩掉光负重轮、4 负重轮没了）→ 同游戏的损伤画面
@@ -1191,7 +1222,7 @@ dustPts.frustumCulled = false; world.add(dustPts);
 function resetFx() { marks.length = 0; trail = [null, null]; dust.length = 0; }
 function loadScenario(key) {
   R.rep = DATA.replays[key]; R.frames = R.rep.frames; R.t0 = R.frames[0][0]; R.t1 = R.frames[R.frames.length - 1][0]; R.t = R.t0;
-  R.noSkirt = key.startsWith("slack_");
+  R.noSkirt = key.startsWith("slack_") || key.startsWith("bogieStep_");   // TR-6 F 平衡肘演示也拆侧裙（支架 / 两臂 / 弹簧在侧裙后面）
   R.kind = buildCar(R.rep); buildTerrain(R.rep); resetFx(); R.lastI = -1; R.lastPos = null;
   const s = SCEN.find(x => key.startsWith(x[1] + "_"));
   document.getElementById("scenarioNote").textContent = (s ? s[3] : "") + (R.rep.note ? "（" + R.rep.note + "）" : "");
@@ -1441,6 +1472,7 @@ document.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => {
   B.shape = +b.dataset.shape; const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice();
   B.skirt = B.shape === 0 ? true : fitsSkirt() && B.skirt; rebuild(); });
 document.getElementById("skirtBtn").onclick = () => { if (!B.skirt && !fitsSkirt()) return; B.skirt = !B.skirt; rebuild(); };
+document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; rebuild(); };
 for (const id of ["dyF", "dzF", "dyR", "dzR"]) document.getElementById(id).addEventListener("input", e => {
   const v = +e.target.value, arr = id[2] === "F" ? B.fo : B.ro; arr[id[1] === "y" ? 0 : 1] = v; B.shape = -1;
   const skirtBefore = B.skirt; if (!fitsSkirt()) B.skirt = false;

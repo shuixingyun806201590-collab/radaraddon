@@ -1,10 +1,12 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * TR-5 R1 CBC 弹丸飞行期间的履带格保护（顶层类，服务端主线程）。{@code MixinAbstractBigCannonProjectile} 只拦得住走大炮基类
@@ -22,7 +24,7 @@ public final class TrackShellScope {
 	private static Thread owner;
 	/** enter 时的 gameTime：弹丸 tick 里抛异常没走到 exit 时，下一个 tick 自动作废（不会一直拦着玩家拆履带）。 */
 	private static long tickAt;
-	private static long lastKey = Long.MIN_VALUE;
+	private static long lastKey = Long.MIN_VALUE, lastDestroyed = Long.MIN_VALUE;
 
 	private TrackShellScope() {}
 
@@ -70,7 +72,14 @@ public final class TrackShellScope {
 		// 同一发还在同一格上（这一发刚把履带打断）：照样护住，不让同一发接着把这一格拆掉
 		long key = 31L * p.getId() + pos.asLong();
 		if (key == lastKey) return true;
-		if (t.rowState() != TrackDamage.OK) return false;
+		if (t.rowState() != TrackDamage.OK) {
+			// TR-5 R1 照常拆：放"履带格被打烂"那一声（同一发同一格一次；不占 lastKey，那是护格用的）
+			if (key != lastDestroyed && level instanceof ServerLevel sl) {
+				lastDestroyed = key;
+				TrackDamageFx.destroyed(sl, TrackDamageFx.world(level, pos, Vec3.atCenterOf(pos)));
+			}
+			return false;
+		}
 		lastKey = key;
 		boolean big = !p.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("autocannon");
 		int round = TrackArmor.roundOf(p, big);

@@ -156,6 +156,7 @@ public final class WheelVehicleSolver {
 			x[i] = Math.max(0.0, travelEff[i] - c.hubDistance());
 			xdot[i] = -b.pointVelocity(c.point()).sub(groundVel[i]).dot(c.normal());
 		}
+		lastContacts = contact;  // TR-6 G：本步接地交给同一物理线程的碾压候选（TrackCrushScan），只读
 		if (contacts == 0) {
 			return new WheelStepResult(WheelVec.ZERO, WheelVec.ZERO, x, new double[n], steer, roll, 0, 0, 0, 0);
 		}
@@ -173,6 +174,10 @@ public final class WheelVehicleSolver {
 			liftedR[i] = r.addScaled(up, WheelTuning.ROLL_LIFT * Math.max(0.0, -r.dot(up)));
 		}
 		double[] colInv = couplingSums(b, specs, contact, on, fPs, sPs, liftedR);
+		// TR-6 F 平衡肘：同组两轮（TrackBogie.mates：履带标志 + 挂点配对）的弹簧 + 阻尼 + 限位块按支架软限位 LCP 一起算，替换下面每轮
+		// 原式的 kx + cv + 限位块；防倾杆 / 回弹封顶 / 上限分档按支架（支点）的压缩与速度（摆角在限位内两轮仍平分），封顶值、硬接触仍按每轮
+		int[] mate = TrackBogie.mates(specs, bearing, nowNanos);
+		double[] bogie = mate == null ? null : bogieSprings(specs, mate, on, x, xdot, travelEff, contact, colInv, dt);
 		for (int i = 0; i < n; i++) {
 			if (!on[i]) continue;
 			WheelSpec s = specs[i];
@@ -185,17 +190,19 @@ public final class WheelVehicleSolver {
 			kk = Math.min(kk, kMax);
 			c = Math.min(c, WheelTuning.DAMP_DT_CAP * mEff / dt);
 			double v = WheelTuning.clamp(xdot[i], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
-			double f = kk * x[i] + c * v;
+			boolean pair = bogie != null && mate[i] >= 0;
+			double f = pair ? bogie[3 * i] : kk * x[i] + c * v, xz = pair ? bogie[3 * i + 1] : x[i];
 			// TR-5 履带外形有压缩上限（挡泥板 / 端轮限位）时限位块按上限起算（重型负重轮 0.286 m，不是 travel 0.4 m）；压到底以后的硬顶见下面硬接触
 			double bumpAt = WheelTuning.BUMP_START * Math.min(travelEff[i], contact[i].cap());
-			if (x[i] > bumpAt) {
+			if (!pair && x[i] > bumpAt) {
 				double gain = Math.min(WheelTuning.BUMP_GAIN, Math.max(0.0, WheelTuning.BUMP_DT_CAP * kMax / kk - 1.0));
 				f += gain * kk * (x[i] - bumpAt);
 			}
 			int j = partner(specs, i, n, on);
-			if (j >= 0) f += WheelTuning.ANTI_ROLL * kk * (x[i] - x[j]);
-			if (xdot[i] < 0) f = Math.min(f, k.reboundCap * w);
-			double cap = (x[i] > bumpAt ? WheelTuning.BUMP_CAP_STATIC : WheelTuning.FORCE_CAP_STATIC) * w;
+			if (j < 0 && pair) j = partner(specs, mate[i], n, on);   // 平衡肘：对面同一处只要有一轮着地就连着防倾杆
+			if (j >= 0) f += WheelTuning.ANTI_ROLL * kk * (xz - (bogie != null && mate[j] >= 0 ? bogie[3 * j + 1] : x[j]));
+			if ((pair ? bogie[3 * i + 2] : xdot[i]) < 0) f = Math.min(f, k.reboundCap * w);
+			double cap = (xz > bumpAt ? WheelTuning.BUMP_CAP_STATIC : WheelTuning.FORCE_CAP_STATIC) * w;
 			// 支柱斜着（收放途中）时只有轴向分量顶得住
 			spring[i] = WheelTuning.clamp(f, 0.0, cap) * Math.max(0.0, strutCos[i]);
 		}
@@ -355,6 +362,44 @@ public final class WheelVehicleSolver {
 		if (!force.finite() || !torque.finite()) return WheelStepResult.empty(n);
 		return new WheelStepResult(force, torque, x, spring, steer, roll, contacts, saturated, demand, deliver,
 				wheelForce, wheelPoint);
+	}
+
+	/**
+	 * TR-6 F 每组平衡肘两轮的悬挂力（{@link TrackBogie#springs}）：k、压缩 / 回弹阻尼、限位块起点与增益取组内着地那几轮的原式值（含 VW-4
+	 * 稳定上限，同 {@link #step} 里每轮的算法）的平均。返回每轮 {力（弹簧 + 阻尼 + 限位块）, 支点压缩, 支点压缩速度} × n；不成组的下标是 0（不用）。
+	 */
+	private double[] bogieSprings(WheelSpec[] specs, int[] mate, boolean[] on, double[] x, double[] xdot, double[] travelEff,
+			WheelContact[] contact, double[] colInv, double dt) {
+		int n = specs.length;
+		double[] out = new double[3 * n], f = new double[4];
+		for (int a = 0; a < n; a++) {
+			int b = mate[a];
+			if (b <= a || !on[a] && !on[b]) continue;
+			double k = 0, cc = 0, cr = 0, bumpAt = 0, gain = 0;
+			int m = 0;
+			for (int q = 0; q < 2; q++) {
+				int i = q == 0 ? a : b;
+				if (!on[i]) continue;
+				WheelKind kind = specs[i].kind();
+				double w = staticLoads[i], k0 = WheelTuning.springRate(w, kind.sag * specs[i].travel());
+				double mEff = 1.0 / colInv[3 * i], cMax = WheelTuning.DAMP_DT_CAP * mEff / dt, kMax = WheelTuning.SPRING_DT_CAP * mEff / (dt * dt);
+				double kk = Math.min(k0, kMax);
+				cc += Math.min(WheelTuning.damping(k0, w, kind.zetaCompress), cMax);
+				cr += Math.min(WheelTuning.damping(k0, w, kind.zetaRebound), cMax);
+				k += kk;
+				bumpAt += WheelTuning.BUMP_START * Math.min(travelEff[i], contact[i].cap());
+				gain += Math.min(WheelTuning.BUMP_GAIN, Math.max(0.0, WheelTuning.BUMP_DT_CAP * kMax / kk - 1.0));
+				m++;
+			}
+			double va = WheelTuning.clamp(xdot[a], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
+			double vb = WheelTuning.clamp(xdot[b], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
+			TrackBogie.springs(on[a], on[b], x[a], x[b], va, vb, k / m, cc / m, cr / m, TrackBogie.swing(specs[a].kind()), bumpAt / m, gain / m, f);
+			out[3 * a] = f[0];
+			out[3 * b] = f[1];
+			out[3 * a + 1] = out[3 * b + 1] = f[2];
+			out[3 * a + 2] = out[3 * b + 2] = f[3];
+		}
+		return out;
 	}
 
 	/**
@@ -553,4 +598,13 @@ public final class WheelVehicleSolver {
 
 	/** 诊断/仿真用：当前各轮静载（N）。 */
 	public double[] staticLoads() { return staticLoads.clone(); }
+
+	/** TR-6 G：最近一次求出接地的那一步每轮的接地（世界系，与 specs 同序；没接地 = {@link WheelContact#MISS}）。 */
+	private WheelContact[] lastContacts = new WheelContact[0];
+
+	/**
+	 * TR-6 G：最近一次求出接地的那一步每轮的接地（物理线程，step 之后同线程读；不复制，调用方不许改）。只有这一步的
+	 * {@link WheelStepResult#contacts()} &gt; 0 时才是这一步的（更早返回的步不更新它）。
+	 */
+	public WheelContact[] lastContacts() { return lastContacts; }
 }

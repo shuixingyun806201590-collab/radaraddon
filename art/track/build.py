@@ -341,7 +341,7 @@ def validate(models, img, items, blocks):
     stats = {}
     for kind, mdl in models.items():
         names = [b["name"] for b in mdl.bones]
-        for b in bones_of(kind):
+        for b in bones_of(kind) + G.BOGIE_BONES:   # TR-6 F 平衡肘骨骼（不进演示动画，游戏里按组摆）
             if b not in names:
                 errs.append(f"{kind}: missing bone {b}")
         for b in mdl.bones:
@@ -379,7 +379,8 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
             "consts": {"HUB_Y": G.HUB_Y, "LINK_PITCH": G.LINK_PITCH, "P0": G.P0, "REST_Z": G.REST_Z, "TEX": G.TEX,
                        "FENDER_Y": G.FENDER_Y, "LINK_MIN": G.LINK_MIN, "END_DY": list(G.END_DY), "END_DZ": list(G.END_DZ),
                        "CLIMB_GAIN": G.CLIMB_GAIN, "CLIMB_MAX": G.CLIMB_MAX, "FLAT_HALF": G.FLAT_HALF, "BOOM_Z": G.BOOM_Z,
-                       "LOOP_TAU": G.LOOP_TAU, "SHOE_HALF": G.SHOE_HALF, "PUSH_TOL": G.PUSH_TOL}}
+                       "LOOP_TAU": G.LOOP_TAU, "SHOE_HALF": G.SHOE_HALF, "PUSH_TOL": G.PUSH_TOL,
+                       "BOGIE_PIN_DZ": G.BOGIE_PIN_DZ, "BOGIE_SPRING_AT": G.BOGIE_SPRING_AT}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:

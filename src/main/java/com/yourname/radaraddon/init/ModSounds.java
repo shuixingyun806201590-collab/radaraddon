@@ -138,6 +138,34 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> WARIUM_BOUNCE = register("warium_bounce");
 
     /**
+     * TR-5 R1 履带行驶哗啦声（用户 10-29 提供的素材，见 sounds/ATTRIBUTION.txt）：重型 = 轴心国那套、轻型 = 法国那套；车外单声道按距离
+     * 衰减（固定听距），坐在这辆车上听车内立体声（{@code TrackLoopSound} 贴着听者、不衰减）。
+     */
+    public static final RegistryObject<SoundEvent> TRACK_CLATTER_HEAVY_EXT = registerFixed("track_clatter_heavy_ext", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_CLATTER_HEAVY_INT = register("track_clatter_heavy_int");
+    public static final RegistryObject<SoundEvent> TRACK_CLATTER_LIGHT_EXT = registerFixed("track_clatter_light_ext", 40f);
+    public static final RegistryObject<SoundEvent> TRACK_CLATTER_LIGHT_INT = register("track_clatter_light_int");
+    /** TR-5 R1 履带车发动机（用户 10-29 素材：重型 = Pershing、轻型 = Vickers）：启动一下，再按转速 / 负荷在怠速与高转两条循环之间混。 */
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_START_HEAVY = registerFixed("track_engine_start_heavy", 64f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_IDLE_HEAVY = registerFixed("track_engine_idle_heavy", 64f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_THROTTLE_HEAVY = registerFixed("track_engine_throttle_heavy", 64f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_START_LIGHT = registerFixed("track_engine_start_light", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_IDLE_LIGHT = registerFixed("track_engine_idle_light", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_ENGINE_THROTTLE_LIGHT = registerFixed("track_engine_throttle_light", 48f);
+    /** TR-5 R1 自动档升 / 降档（用户 10-29 素材）；扳手修履带：拿起、拧动、收起（用户 10-29 素材）。 */
+    public static final RegistryObject<SoundEvent> TRACK_GEAR_UP = registerFixed("track_gear_up", 32f);
+    public static final RegistryObject<SoundEvent> TRACK_GEAR_DOWN = registerFixed("track_gear_down", 32f);
+    public static final RegistryObject<SoundEvent> TRACK_REPAIR_START = register("track_repair_start");
+    public static final RegistryObject<SoundEvent> TRACK_REPAIR_USE = register("track_repair_use");
+    public static final RegistryObject<SoundEvent> TRACK_REPAIR_END = register("track_repair_end");
+    /** TR-5 R1 履带中弹（用户 10-29 素材，每组几段随机）：机炮小口径 / 跳弹呼啸 / 大口径与破甲 / 打断 / 断了的排上的格被打烂拆掉。 */
+    public static final RegistryObject<SoundEvent> TRACK_HIT_SMALL = registerFixed("track_hit_small", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_RICOCHET = registerFixed("track_ricochet", 48f);
+    public static final RegistryObject<SoundEvent> TRACK_HIT_BIG = registerFixed("track_hit_big", 96f);
+    public static final RegistryObject<SoundEvent> TRACK_SNAP = registerFixed("track_snap", 96f);
+    public static final RegistryObject<SoundEvent> TRACK_DESTROYED = registerFixed("track_destroyed", 64f);
+
+    /**
      * 核弹机拦截支线（CZ-1）：防空警报（公有领域录音 Civil-defense-siren-waver，见 sounds/ATTRIBUTION.txt），起转 / 循环 / 收尾三段，
      * 据点周围 5 座塔各放一份（NukeSirenSound，固定听距 1500 格）；核弹下落 22 秒倒计时的时钟滴答（自合成）。
      */
