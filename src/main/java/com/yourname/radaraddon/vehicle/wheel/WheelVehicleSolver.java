@@ -29,6 +29,11 @@ public final class WheelVehicleSolver {
 	private long holdDeck;
 	/** 平滑后的转向（红石开关量 → 连续）。 */
 	private double steerState;
+	/** TR-4 履带车自动变速箱（这辆车有履带在驱动时才走）。 */
+	private final TrackGearbox gearbox = new TrackGearbox();
+
+	/** TR-4：这辆车的变速箱状态（物理线程写；主线程只读档位 / 转速 / 负荷做 HUD 与声音）。 */
+	public TrackGearbox gearbox() { return gearbox; }
 
 	public WheelStepResult step(WheelBodyState b, WheelSpec[] specs, double dt, long nowNanos) {
 		return step(b, specs, null, dt, nowNanos);
@@ -225,7 +230,7 @@ public final class WheelVehicleSolver {
 				: refDeck == null ? b.com().sub(holdAnchor) : b.com().sub(refDeck.toWorld(holdAnchor));
 		double kp = WheelTuning.HOLD_ANCHOR_OMEGA * WheelTuning.HOLD_ANCHOR_OMEGA;
 		double me = mass / contacts;
-		double[] trackDrive = trackDrive(b, specs, contact, on, spring, steer, groundVel, fwdLocal, rightLocal, fwdW, mass, drivenLoad);
+		double[] trackDrive = trackDrive(b, specs, contact, on, spring, steer, groundVel, fwdLocal, rightLocal, fwdW, mass, drivenLoad, vF, dt);
 
 		// ---- 轮胎 ----
 		WheelVec force = WheelVec.ZERO, torque = WheelVec.ZERO;
@@ -284,7 +289,8 @@ public final class WheelVehicleSolver {
 				drive = mass * cmd.driveAccel() * err * load / drivenLoad;
 			} else if (vl != 0) {
 				// VW-4：滚阻一直作用到停（原来 0.05 m/s 以下不作用，碰一下就以几厘米每秒一直溜）；一步不越过零
-				rr = -Math.signum(vl) * Math.min(WheelTuning.ROLLING * load, meLon * Math.abs(vl) * ko);
+				double rolling = cmd.bare() ? WheelTuning.ROLLING_BARE : WheelTuning.ROLLING;  // TR-4 履带甩掉：光负重轮压进地里滚，滚阻大
+				rr = -Math.signum(vl) * Math.min(rolling * load, meLon * Math.abs(vl) * ko);
 			}
 			double lon = drive + brk + rr;
 			double want = Math.abs(drive) + Math.abs(brk);
@@ -362,14 +368,18 @@ public final class WheelVehicleSolver {
 
 	/**
 	 * TR-1 履带驱动：每格按抓地力跟自己的目标地速（μ × 载荷 × 速度差 / 带宽，夹在 ±μ × 载荷），两侧转速不同时偏航力矩够大，
-	 * 滑移转向 / 原地转向转得动；所有履带格的纵向合力再按玩家设的加速度封顶（超出部分按载荷比例从各格扣掉，差速部分不受影响），
-	 * 所以直线起步与车轮手感相同。没有履带在驱动 → null；不是在驱动的履带格 → NaN（照原式）。
+	 * 滑移转向 / 原地转向转得动；所有履带格的纵向合力再按发动机 + 自动变速箱（TR-4 {@link TrackGearbox}）这一步能给的力封顶
+	 * （超出部分按载荷比例从各格扣掉，差速部分不受影响）。上坡掉速自动降档、低档力大，取代 TR-3 的"坡度补力"。
+	 * 顶着墙面（接地法线离竖直 > 60°）的格不出驱动力：越障高度仍由端轮高度定（TR-2），不靠蛮力把车顶上墙。
+	 * 没有履带在驱动 → null；不是在驱动的履带格 → NaN（照原式）。
 	 */
-	private static double[] trackDrive(WheelBodyState b, WheelSpec[] specs, WheelContact[] contact, boolean[] on, double[] spring,
-			double[] steer, WheelVec[] groundVel, WheelVec fwdLocal, WheelVec rightLocal, WheelVec fwdW, double mass, double drivenLoad) {
+	private double[] trackDrive(WheelBodyState b, WheelSpec[] specs, WheelContact[] contact, boolean[] on, double[] spring,
+			double[] steer, WheelVec[] groundVel, WheelVec fwdLocal, WheelVec rightLocal, WheelVec fwdW, double mass, double drivenLoad,
+			double vF, double dt) {
 		int n = specs.length;
 		double[] out = null;
-		double sum = 0, cap = 0, load = 0, push = 0, climbLoad = 0;
+		double sum = 0, load = 0, want = 0, power = 0, vTop = 0;
+		boolean fwd = false, back = false;
 		for (int i = 0; i < n; i++) {
 			WheelSpec s = specs[i];
 			if (!on[i] || !s.kind().isTrack() || !driveActive(s) || !(drivenLoad > 0)) continue;
@@ -377,33 +387,34 @@ public final class WheelVehicleSolver {
 				out = new double[n];
 				java.util.Arrays.fill(out, Double.NaN);
 			}
+			double cmd = s.cmd().driveSpeed();
+			if (Math.abs(cmd) > Math.abs(want)) want = cmd;
+			fwd |= cmd > 0.05;
+			back |= cmd < -0.05;
+			power = Math.max(power, TrackGearbox.specificPower(s.cmd().driveAccel()));
+			vTop = Math.max(vTop, 256.0 * s.kind().speedPerRpm);
+			if (contact[i].normal().dot(WheelVec.UP) < WheelTuning.TRACK_CLIMB_NORMAL_UP) {
+				out[i] = 0.0;
+				continue;
+			}
 			WheelVec fl = s.forwardShip().normalize(fwdLocal);
 			WheelVec rl = fl.cross(WheelVec.UP).normalize(rightLocal);
 			WheelVec heading = b.rot().apply(fl.mul(Math.cos(steer[i])).add(rl.mul(Math.sin(steer[i]))));
 			WheelVec fP = heading.reject(contact[i].normal()).normalize(fwdW);
 			double vl = b.pointVelocity(contact[i].point()).sub(groundVel[i]).dot(fP);
-			double err = WheelTuning.clamp((s.cmd().driveSpeed() - vl) / WheelTuning.DRIVE_BAND, -1, 1);
+			double err = WheelTuning.clamp((cmd - vl) / WheelTuning.DRIVE_BAND, -1, 1);
 			out[i] = WheelTuning.MU * spring[i] * err;
 			sum += out[i];
-			cap += mass * s.cmd().driveAccel() * spring[i] / drivenLoad;
 			load += spring[i];
-			double up = contact[i].normal().dot(WheelVec.UP);
-			if (up >= WheelTuning.TRACK_CLIMB_NORMAL_UP) {
-				push -= spring[i] * contact[i].normal().dot(fwdW);
-				climbLoad += spring[i];
-			}
 		}
-		// TR-3 爬坡：玩家设的加速度是"平地加速多快"；坡道 / 台阶虚拟斜坡上，重力沿车头的分量与地面法向力往后推的分量另外补上
-		// （原来全按设定加速度封顶：默认 2 m/s² 爬不上 1 格台阶的 31° 虚拟坡，要 5.2 m/s² 才停得住），仍受每格 μ × 载荷封顶。
-		// 顶着墙面（接地法线离竖直 > 60°）不补：越障高度仍由端轮高度定（TR-2），不靠蛮力把车顶上墙
-		if (out != null && load > 0) {
-			double grade = (mass * WheelTuning.G * WheelVec.UP.dot(fwdW)) * climbLoad / drivenLoad + push;
-			cap += Math.max(0.0, Math.signum(sum) * grade);
-		}
-		if (out != null && Math.abs(sum) > cap && load > 0) {
+		if (out == null) return null;
+		double cap = gearbox.step(vF, want, fwd && back, vTop, mass, power, dt);
+		if (Math.abs(sum) > cap && load > 0) {
 			double excess = sum - Math.copySign(cap, sum);
-			for (int i = 0; i < n; i++) if (!Double.isNaN(out[i])) out[i] -= excess * spring[i] / load;
+			for (int i = 0; i < n; i++) if (!Double.isNaN(out[i]) && out[i] != 0.0) out[i] -= excess * spring[i] / load;
+			sum = Math.copySign(cap, sum);
 		}
+		gearbox.noteLoad(sum, cap);
 		return out;
 	}
 

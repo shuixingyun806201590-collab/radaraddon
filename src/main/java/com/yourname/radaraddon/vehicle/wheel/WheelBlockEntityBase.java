@@ -180,7 +180,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 					deckId = deck.deckId();
 				} else {
 					ground = WheelGround.sample(new WheelLevelProbe(level), anchor, heading, speedAlong,
-							groundReach(), kind.travel + extensionNow(), now, stepAssistMax(speedAlong), kind.isTrack());
+							groundReach(), kind.travel + extensionNow(), now, stepAssistMax(speedAlong), kind.isTrack(), sampleHalfWidth());
 					deckId = 0;
 				}
 				idleTicks = 0;
@@ -279,6 +279,11 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** TR-3 地形条带沿车头两头至少采多远（m）：默认轮半径；履带格按接地外形（{@link TrackPose#shoeReach}）。 */
 	protected double groundReach() {
 		return kind().radius;
+	}
+
+	/** TR-4 地形条带两侧剖面离中线 m：默认 0（只采中线，圆轮原式）；履带格按履带板宽（{@link TrackPose#sideHalf}）。 */
+	protected double sampleHalfWidth() {
+		return 0.0;
 	}
 
 	/** TR-3 交给物理线程前给地形条带挂上接地外形：默认不挂（圆轮）；履带格挂整格平段 + 端轮（{@link TrackPose#shoe}）。 */

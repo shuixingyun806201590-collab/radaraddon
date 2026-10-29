@@ -96,6 +96,11 @@ public final class TrackPose {
 		return (heavy(kind) ? 10.0 : 8.0) / 16.0;
 	}
 
+	/** TR-4 履带宽度采样：两侧剖面离中线 m（履带板半宽往里收 1 px，压在方块边上那 1 px 不算顶着）。 */
+	public static double sideHalf(WheelKind kind) {
+		return beltWidth(kind) / 2.0 - 1.0 / 16.0;
+	}
+
 	/** 负重轮半径 m。 */
 	public static double roadRadius(WheelKind kind) {
 		return kind.radius - beltPx(kind) / 16.0;

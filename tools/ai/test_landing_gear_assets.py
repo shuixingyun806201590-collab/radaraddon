@@ -392,7 +392,7 @@ def main():
     # 6 顶层类：新增/改动的 Java 文件无嵌套类、匿名类
     files = ["vehicle/wheel/" + n + ".java" for n in (
         "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "WheelSpec",
-        "WheelStepResult", "WheelVehicleSolver", "WheelBlockEntityBase", "StandardWheelBlockEntity", "LandingGearBlockEntity",
+        "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "WheelBlockEntityBase", "StandardWheelBlockEntity", "LandingGearBlockEntity",
         "StandardWheelBlock", "LandingGearBlock", "FlatLandingGearBlock", "WheelBlockUse")] + ["client/LandingGearRenderer.java", "client/LandingGearGeoModel.java",
                                                                        "vs2/VsWheelInducer.java"]
     bad = []

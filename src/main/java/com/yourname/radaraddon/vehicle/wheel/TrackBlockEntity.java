@@ -169,6 +169,11 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	}
 
 	@Override
+	protected double sampleHalfWidth() {
+		return TrackPose.sideHalf(kind());
+	}
+
+	@Override
 	protected WheelGround withShoe(WheelGround g) {
 		return g.withShoe(shoe());
 	}

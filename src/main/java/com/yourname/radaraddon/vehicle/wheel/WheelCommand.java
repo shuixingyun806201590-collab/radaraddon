@@ -14,10 +14,13 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param extension  支柱加长 m（0..{@link WheelTuning#STRUT_EXT_MAX}，玩家设定、液压限速伸缩）：轮子整体再往下伸这么多
  * @param caster     EM-1 R4：前轮挂在弹射器上时自由随动（真机放下弹射杆即断开前轮转向）：轮子没有侧向力、转角 = 这个值 rad
  *                   （右正，= 机头相对轨道偏航取反，轮子和弹射杆顺着轨道）；NaN = 正常转向
+ * @param track      TR-4 履带损伤标志（{@link TrackDamage#flags}）：{@link #TRACK_NO_DRIVE} 不驱动不刹车、{@link #TRACK_BARE} 履带甩掉
+ *                   光负重轮滚（滚阻大）、{@link #TRACK_LOST} 本格负重轮没了（不接地）；其他轮子 0
  */
 public record WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel,
-		double extension, double caster) {
+		double extension, double caster, int track) {
 	public static final WheelCommand FREE = new WheelCommand(0, 0, 1, Double.NaN, 0, 0);
+	public static final int TRACK_NO_DRIVE = 1, TRACK_BARE = 2, TRACK_LOST = 4;
 
 	public WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel) {
 		this(brake, steer, deployed, driveSpeed, driveAccel, 0.0);
@@ -25,6 +28,10 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 
 	public WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel, double extension) {
 		this(brake, steer, deployed, driveSpeed, driveAccel, extension, Double.NaN);
+	}
+
+	public WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel, double extension, double caster) {
+		this(brake, steer, deployed, driveSpeed, driveAccel, extension, caster, 0);
 	}
 
 	public WheelCommand {
@@ -35,7 +42,16 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 		driveAccel = Double.isFinite(driveAccel) ? WheelTuning.clamp(driveAccel, 0, WheelTuning.DRIVE_ACCEL_MAX) : 0.0;
 		if (!Double.isFinite(driveSpeed) || driveAccel <= 0) driveSpeed = Double.NaN;
 		caster = Double.isFinite(caster) ? WheelTuning.clamp(caster, -Math.PI / 2, Math.PI / 2) : Double.NaN;
+		// TR-4 履带断 / 甩掉 / 主动轮坏：主动轮不再拖着履带，这一排不驱动也刹不住；负重轮没了：本格不接地（同收起）
+		if ((track & TRACK_NO_DRIVE) != 0) {
+			driveSpeed = Double.NaN;
+			brake = 0.0;
+		}
+		if ((track & TRACK_LOST) != 0) deployed = 0.0;
 	}
+
+	/** TR-4 履带甩掉、光负重轮在地上滚。 */
+	public boolean bare() { return (track & TRACK_BARE) != 0; }
 
 	public boolean driving() { return !Double.isNaN(driveSpeed); }
 
