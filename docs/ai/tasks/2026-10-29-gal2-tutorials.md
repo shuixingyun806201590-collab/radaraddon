@@ -29,7 +29,11 @@
 | 13 | `tutorial_misc` | `lesson:naval_misc` | 巨炮 3×3 截面/兼容模式、弹种；战斗机登机梯操作；`/vote shiptp 船名` | 无 GUI（只有场景） |
 | 14 | `tutorial_console` | `lesson:radar_console` | PL-008 雷达操作台入门（主会话 10-29 追加）：说明书→搜索员席一键摆放→坐下→PWR/TX→看琥珀 PPI；RANGE 6 档、TWS 扇区手轮；不接线=关；修复/设为完好/只接线/布局记录 | `LessonConsoleManualPainter`（`ConsoleManualScreen` 268×224 琥珀）+ `LessonConsoleSeatPainter`（坐席视角示意：部件位置/铭牌照 `search_operator.json`，琥珀 PPI 照 `PpiPalette.AMBER`） |
 
-未写（目录第 14 行锁着，后续可开）：声纳、固定相控阵（`naval_*`/爱国者雷达）、重磅炸弹 FAB/GBU-57、机炮吊舱。PL-008 雷达操作台、地面 AI 坦克不在整合线上，未写。
+| 15 | `tutorial_sonar` | `lesson:sonar_torpedo` | 被动 750 m / 12° 水听器、主动 1500 m + 400 m 海底、M 切换、点击锁定 / 16 次丢锁；制导鱼雷管 9 发、**红石常开每 1.5 s 一条直到打空**、锁来源 本船→96 格→途中 256 格；直航管上升沿一次 | `LessonSonarPainter`（`SonarScreen` 360×280 自适应布局、同色） |
+| 16 | `tutorial_array` | `lesson:fixed_array` | 面板/直边/切角/核心拼阵面、吸边与潜行、错开一格；阵面设置字段与限值、复制/粘贴、启用/展开；只由机载雷达控制台驱动（同船 48 格自动，别处 ANT 绑），±60° | `LessonArrayPainter`（`ArrayScreen` 310×234）+ `LessonAirRadarPainter` ANT 页 |
+| 17 | `tutorial_heavy` | `lesson:heavy_bombs` | 空挂架手持装弹、任意红石投放、头显 BOMB/PEN 与 , / N / X、GBU-57 GPS/激光且入土停修；机炮吊舱弹药箱 100 发、炮镜绑定后放地上右键、按住左键、需 CBC | `LessonHudScopePainter`（无新界面） |
+
+15–17 为用户 10-29"继续做其他的"追加（原第 14 行"以后的课"）；目录末行改为"等新内容"，锁着。PL-008 雷达操作台、地面 AI 坦克不在整合线上，未写。
 
 ## 2 已证事实（文件:行号）
 - 入口：`CompanyHallScreen.java:152,1032` 播 `welcome`；`welcome` 选「教程」→ `@tutorial_hub`；目录 `GalTutorialToc` 只被 `GalPlayScreen` 用（`tocRail()` 对 `tutorial*` 剧本显示右栏，行高 56、滚轮滑）。内置剧本必须在 `GalOps.BUILTIN_IDS`，从 `/data/radaraddon/gal/<id>.json` 读。
@@ -43,6 +47,7 @@
 - ECS-2：`MissileWarningScreen` 页签/模式/底栏/天线页字样；`EcsArmory.SCAN_CHUNK_R=3`；`EcsDoctrine` 默认标准预设、`ciwsAlwaysAuto=true`；`Ecs2Keys.CONFIRM_ALL=\`。en_us 原来缺 `block.radaraddon.missile_warning`（本卡补上）。
 - 舰船 AI 核心：SH-3 已合入整合线（`3276c0d3` 是基线祖先）；`ShipCoreBlockEntity.RADIUS_DEFAULT=400 MIN=100 MAX=5000`；`ShipCoreScreen` 布局；跟随槽位 260/220 m 见 SH-3 卡第 4 段 5b。
 - 转台：`OrdinanceTelScreen` 字样；`OrdinanceTelNestOps.MAX_LEVELS=5`；`OrdinanceTelGunner.FIRE_GAP=4`；`KeyBindings.TEL_GUNNER=O`。
+- 声纳/鱼雷：`SonarBlockEntity` ACTIVE_RANGE 1500 / PASSIVE_RANGE 750 / HYDROPHONE_HALF_ANGLE 12 / TERRAIN_RANGE 400 / AMBIENT_HEAR_RANGE 128 / LOCK_MISS_MAX 16；`SonarScreen` M 键硬编码；`TorpedoOps.FIRE_INTERVAL=30`、导弹管 ticker 每 tick 判红石>0（**不是一脉冲一发**）；`SonarHoming.SEARCH_RANGE=96`、途中 256；`T` 标记只在墙屏 PPI（`SonarPpiPainter`），声纳界面没有。固定相控阵：`ArrayScreen`、`ArrayPose` 限值、`AntennaIndex` 机载 48 格自动挑、`AesaArrayBlockEntity.FOV_HALF=60`、爱国者展开 40 tick。重磅炸弹：`HeavyBombLoading`、`HeavyBombRackBlock` 红石投放、`LaserPodRackScan` BOMB/PEN、威力 32·∛(装药/306)。机炮吊舱：`RcwsStationBlockEntity.CANNON_BOX=100`、炮镜绑定流程；`HUD_GUN`(U) 现已不进吊舱（死键，未改）；`ammobox_1` 原缺英文名（本卡补 "Autocannon Ammo Box"）。
 - 雷达操作台（整合线 `f793fb8e` 合入后）：TK-007 §4.4/§5/§17、`docs/ai/tasks/2026-10-29-pl008-d6-template.md` 第 6 段游戏验收；`ConsoleManualScreen` 字样全走 `console.manual.*`/`console.template.search_operator*`；模板 40 部件/32 线/2 椅；`RadarSetState.RANGE_STEPS={75,500,1500,3500,5000,9000}`、`WARM_UP_TOTAL=60`（3 s）；席位贴近键 `ConsoleSeatClient.ZOOM=Z`；未绑天线自动挑：同船 96、陆上 `AntennaIndex.MAX_BIND_BLOCKS=48`；不接线的 IN 端口=关；路网 RD-1 为战役自动生成，不开章节。
 - 巨炮：`message.radaraddon.naval_hull.blocked/thin`；登机梯 `item.radaraddon.boarding_ladder.tip1-3`；`VoteOps.SHIPTP_COOLDOWN_MS=2 min`，传到头顶 20 格、重名取最近、船坞区拒绝。
 
@@ -86,9 +91,12 @@
 
 - 10-29 主会话追加：合入 `integrate-20261014@f793fb8e`（PL-008 第一期 + RD-1，交接冲突保留整合线行、本卡行缩短到预算内），新增第 14 章「雷达操作台」（剧本 + 场景 + 2 画家），第 13 章结尾改为「下一章：雷达操作台」；测试 22/22 变异杀死，Forge 类路径 javac 本卡文件 0 错。
 
+- 10-29 用户「继续做其他的」：新增 15 声纳·鱼雷、16 固定相控阵、17 重磅炸弹·机炮吊舱（剧本 + 场景类 `LessonGal2Extra` + 画家 `LessonSonarPainter`/`LessonArrayPainter`），14 章结尾接 15；hub/welcome 改十七章；测试 24/24 变异杀死；Forge 类路径 javac 本卡文件 0 错。游戏内同 4a–f 走一遍 15–17。
+
 ### 需美术（用现有资源顶替）
 - 起落架三种、大轮起落架：方块模型 0 个元素（全靠 BER），思索里用铁栏杆+黑混凝土示意；需要可在思索里静态显示的模型或预览贴图。
 - 战斗机登机梯：是实体不是方块，思索里用云杉楼梯示意。
+- 机炮吊舱方块渲染为不可见，第 17 章思索没画吊舱本体（只有字幕）；挂架用现有 `rack`/`fab9000_rack` 方块。
 - 雷达操作台坐席视角：思索里是 2D 示意（部件位置照模板），不是面板 BER；若要逼真需一张坐席视角参考图。
 - 吊舱画面：思索里是灰度色块示意船影，不是世界渲染；如要逼真需一张吊舱画面底图（TV / 白热 / 黑热各一）。
 - 舰船 AI 核心：方块是 orientable 立方体，可用；无问题。

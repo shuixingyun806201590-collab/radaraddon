@@ -104,7 +104,7 @@
       "speaker": "米露",
       "portrait": "smirk",
       "cmd": "flag set tutorial_console_done",
-      "text": "对。端口不接线就是关。部件用铁砧起好铭牌，「只接线」会按铭牌配对。十四课都上完了。",
+      "text": "对。端口不接线就是关。部件用铁砧起好铭牌，「只接线」会按铭牌配对。下一章：声纳和鱼雷。",
       "next": "n_end",
       "media": "",
       "choices": []
@@ -117,6 +117,10 @@
       "next": "",
       "media": "",
       "choices": [
+        {
+          "label": "下一章：声纳 · 鱼雷",
+          "next": "@tutorial_sonar"
+        },
         {
           "label": "教程目录",
           "next": "@tutorial_hub"

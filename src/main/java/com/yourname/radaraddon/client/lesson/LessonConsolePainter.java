@@ -41,6 +41,8 @@ public final class LessonConsolePainter {
         LessonTelPainter.class.getName();
         LessonConsoleManualPainter.class.getName();
         LessonConsoleSeatPainter.class.getName();
+        LessonSonarPainter.class.getName();
+        LessonArrayPainter.class.getName();
     }
 
     /** 假鼠标：真机 GUI 归一化坐标。 */
@@ -160,6 +162,8 @@ public final class LessonConsolePainter {
         if (LessonTelPainter.uses(p)) return 7;
         if (LessonConsoleManualPainter.uses(p)) return 8;
         if (LessonConsoleSeatPainter.uses(p)) return 9;
+        if (LessonSonarPainter.uses(p)) return 10;
+        if (LessonArrayPainter.uses(p)) return 11;
         return -1;
     }
 
@@ -174,7 +178,9 @@ public final class LessonConsolePainter {
             case 6 -> LessonShipCorePainter.NW;
             case 7 -> LessonTelPainter.NW;
             case 8 -> LessonConsoleManualPainter.NW;
-            default -> LessonConsoleSeatPainter.NW;
+            case 9 -> LessonConsoleSeatPainter.NW;
+            case 10 -> LessonSonarPainter.NW;
+            default -> LessonArrayPainter.NW;
         };
     }
 
@@ -189,7 +195,9 @@ public final class LessonConsolePainter {
             case 6 -> LessonShipCorePainter.NH;
             case 7 -> LessonTelPainter.NH;
             case 8 -> LessonConsoleManualPainter.NH;
-            default -> LessonConsoleSeatPainter.NH;
+            case 9 -> LessonConsoleSeatPainter.NH;
+            case 10 -> LessonSonarPainter.NH;
+            default -> LessonArrayPainter.NH;
         };
     }
 
@@ -204,7 +212,9 @@ public final class LessonConsolePainter {
             case 6 -> LessonShipCorePainter.paintNative(g, font, p);
             case 7 -> LessonTelPainter.paintNative(g, font, p);
             case 8 -> LessonConsoleManualPainter.paintNative(g, font, p);
-            default -> LessonConsoleSeatPainter.paintNative(g, font, p);
+            case 9 -> LessonConsoleSeatPainter.paintNative(g, font, p);
+            case 10 -> LessonSonarPainter.paintNative(g, font, p);
+            default -> LessonArrayPainter.paintNative(g, font, p);
         }
     }
 

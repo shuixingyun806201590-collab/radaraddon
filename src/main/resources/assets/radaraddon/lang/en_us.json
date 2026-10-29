@@ -121,6 +121,7 @@
   "block.radaraddon.cruisemissileblock.description_1": "self-destory in 1min after launched",
   "block.radaraddon.engine_telegraph": "Engine Telegraph",
   "block.radaraddon.ciws": "CIWS Phalanx",
+  "item.radaraddon.ammobox_1": "Autocannon Ammo Box",
   "block.radaraddon.missile_warning": "Shipboard Missile Defence Station ECS",
   "block.radaraddon.ciws.tooltip": "Last-ditch gun: missiles, rockets, torpedoes, and CBC/CBCMS shells",
   "block.radaraddon.ciws.tooltip2": "Place on the ship; ECS AUTO tracks inbound (not autocannon rounds)",

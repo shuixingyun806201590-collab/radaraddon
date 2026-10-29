@@ -27,11 +27,12 @@ J = REPO / "src/main/java/com/yourname/radaraddon"
 GAL = REPO / "src/main/resources/data/radaraddon/gal"
 LANG = REPO / "src/main/resources/assets/radaraddon/lang"
 GAL2 = ["tutorial_tracks", "tutorial_gear", "tutorial_air_radar", "tutorial_eo_pod", "tutorial_carrier",
-        "tutorial_ecs", "tutorial_ship_ai", "tutorial_tel", "tutorial_misc", "tutorial_console"]
+        "tutorial_ecs", "tutorial_ship_ai", "tutorial_tel", "tutorial_misc", "tutorial_console",
+        "tutorial_sonar", "tutorial_array", "tutorial_heavy"]
 PAINTERS = ["LessonTrackHudPainter", "LessonHudScopePainter", "LessonAirRadarPainter", "LessonEoPainter",
             "LessonEmalsPainter", "LessonEcsPainter", "LessonShipCorePainter", "LessonTelPainter",
-            "LessonConsoleManualPainter", "LessonConsoleSeatPainter"]
-SCENES = ["LessonGal2Ground", "LessonGal2Fleet"]
+            "LessonConsoleManualPainter", "LessonConsoleSeatPainter", "LessonSonarPainter", "LessonArrayPainter"]
+SCENES = ["LessonGal2Ground", "LessonGal2Fleet", "LessonGal2Extra"]
 
 
 def read(path):
@@ -55,7 +56,9 @@ def load_world():
                 "eo/OpticalTuning.java", "vote/VoteOps.java", "ordnance/OrdinanceTelNestOps.java",
                 "ordnance/OrdinanceTelGunner.java", "block/entity/LaserTargetingPodBlockEntity.java",
                 "ecs2/EcsArmory.java", "ecs2/EcsDoctrine.java", "radar/RadarSetState.java",
-                "client/console/ConsoleSeatClient.java"]:
+                "client/console/ConsoleSeatClient.java", "block/entity/SonarBlockEntity.java", "torpedo/TorpedoOps.java",
+                "sonar/SonarHoming.java", "rcws/RcwsStationBlockEntity.java", "block/entity/AesaArrayBlockEntity.java",
+                "array/ArrayCoreEntity.java", "client/screen/SonarScreen.java"]:
         w["java"][rel] = read(J / rel)
     for name in PAINTERS + SCENES:
         rel = "client/lesson/%s.java" % name
@@ -77,12 +80,12 @@ def java_strings(src, start_pat, end_pat="};"):
 
 def const(src, name):
     """Numeric constant; simple products such as `2L * 60L * 1000L` are multiplied out."""
-    m = re.search(r"\b%s\s*=\s*([-0-9.LDdF\s*]+?)\s*[,;]" % re.escape(name), src)
+    m = re.search(r"\b%s\s*=\s*([-0-9.LDdFf\s*]+?)\s*[,;]" % re.escape(name), src)
     if not m:
         return None
     v = 1.0
     for part in m.group(1).split("*"):
-        part = part.strip().rstrip("LDdF")
+        part = part.strip().rstrip("LDdFf")
         try:
             v *= float(part)
         except ValueError:
@@ -107,6 +110,8 @@ def lesson_ids(w):
         ids |= switch_keys(w["java"]["client/lesson/LessonGal2Ground.java"], "public static LessonSpec get(")
     if "LessonGal2Fleet.get(key)" in get:
         ids |= switch_keys(w["java"]["client/lesson/LessonGal2Fleet.java"], "public static LessonSpec get(")
+    if "LessonGal2Extra.get(key)" in get:
+        ids |= switch_keys(w["java"]["client/lesson/LessonGal2Extra.java"], "public static LessonSpec get(")
     if "LessonGear.get(key)" in get:
         ids |= switch_keys(w["java"]["client/lesson/LessonGear.java"], "public static LessonSpec get(")
     return ids
@@ -274,6 +279,7 @@ def check_scenes(w, fail):
             at = psrc[psrc.find("public static float[] at("):]
             if '"%s"' % pid not in at[:at.find("default ->")]:
                 fail("%s: %s.at(%r) has no case" % (scene, painter, pid))
+    lang_keys -= {"gui.done", "gui.cancel"}  # vanilla keys (the real ArrayScreen uses them too)
     for key in sorted(lang_keys):
         for f in ["zh_cn", "en_us"]:
             if key not in w["lang"][f]:
@@ -369,6 +375,26 @@ def check_facts(w, fail):
                    "%d 把椅子" % len(tpl.get("seats", []))]:
         if phrase not in text.get("tutorial_console", ""):
             fail("tutorial_console: fact %r not taught as in source" % phrase)
+    # 15-17：声纳 / 鱼雷、固定相控阵、重磅炸弹 / 机炮吊舱
+    sb = w["java"]["block/entity/SonarBlockEntity.java"]
+    to = w["java"]["torpedo/TorpedoOps.java"]
+    sh = w["java"]["sonar/SonarHoming.java"]
+    gi = lambda src, name: int(const(src, name) or -1)
+    for sid, phrase in [
+            ("tutorial_sonar", "扇区半角 %d°，量程 %d 米" % (gi(sb, "HYDROPHONE_HALF_ANGLE"), gi(sb, "PASSIVE_RANGE"))),
+            ("tutorial_sonar", "量程 %d 米，还能扫出 %d 米内的海底" % (gi(sb, "ACTIVE_RANGE"), gi(sb, "TERRAIN_RANGE"))),
+            ("tutorial_sonar", "%d 格内听得见" % gi(sb, "AMBIENT_HEAR_RANGE")),
+            ("tutorial_sonar", "连续 %d 次扫不到" % gi(sb, "LOCK_MISS_MAX")),
+            ("tutorial_sonar", "每 %s 秒发一条" % ("%g" % ((const(to, "FIRE_INTERVAL") or -20) / 20.0))),
+            ("tutorial_sonar", "%d 格内开着并锁着的声纳" % gi(sh, "SEARCH_RANGE")),
+            ("tutorial_sonar", "途中 %d 格内" % (256 if "256.0 * 256.0" in sh else -1)),
+            ("tutorial_array", "前向 ±%d°" % gi(w["java"]["block/entity/AesaArrayBlockEntity.java"], "FOV_HALF")),
+            ("tutorial_array", "同船 %d 格内自动挑" % gi(w["java"]["radar/AntennaIndex.java"], "MAX_BIND_BLOCKS")),
+            ("tutorial_heavy", "一次 %d 发" % gi(w["java"]["rcws/RcwsStationBlockEntity.java"], "CANNON_BOX"))]:
+        if phrase not in text.get(sid, ""):
+            fail("%s: fact %r not taught as in source" % (sid, phrase))
+    if "GLFW_KEY_M" not in w["java"]["client/screen/SonarScreen.java"] or "M 键" not in text.get("tutorial_sonar", ""):
+        fail("tutorial_sonar: mode key M not taught")
     # numbers that come from expressions rather than one constant
     remote = const(w["java"]["radar/AntennaIndex.java"], "REMOTE_RANGE")
     if remote != 10000.0:
@@ -420,6 +446,8 @@ def mutations(base):
     m("ECS scan range drift", lambda w: w["java"].update({"ecs2/EcsArmory.java": w["java"]["ecs2/EcsArmory.java"].replace("SCAN_CHUNK_R = 3", "SCAN_CHUNK_R = 4")}))
     m("console template drift", lambda w: w["template"]["parts"].pop())
     m("console warm-up drift", lambda w: w["java"].update({"radar/RadarSetState.java": w["java"]["radar/RadarSetState.java"].replace("WARM_UP_TOTAL = 60", "WARM_UP_TOTAL = 100")}))
+    m("sonar passive range drift", lambda w: w["java"].update({"block/entity/SonarBlockEntity.java": w["java"]["block/entity/SonarBlockEntity.java"].replace("PASSIVE_RANGE = 750.0", "PASSIVE_RANGE = 800.0")}))
+    m("torpedo interval drift", lambda w: w["java"].update({"torpedo/TorpedoOps.java": w["java"]["torpedo/TorpedoOps.java"].replace("FIRE_INTERVAL = 30", "FIRE_INTERVAL = 40")}))
     m("unknown keycap", lambda w: w["java"].update({"client/lesson/LessonGal2Fleet.java": w["java"]["client/lesson/LessonGal2Fleet.java"].replace("key=eo_laser", "key=eo_lazer", 1)}))
     return out
 
