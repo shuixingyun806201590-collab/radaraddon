@@ -115,8 +115,6 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** TR-5 客户端：同步来的整份断带状态（{@link TrackUnwind#save} 同格式；没有 = null）：本地那份没有 / 对不上时按它重建，不从断口重新铺。 */
 	@Nullable
 	private double[] unwindSync;
-	/** TR-5 客户端：本排断带链条画面平滑（每个排尾格一份；渲染器是共用的）。 */
-	private final TrackUnwindSmooth unwindSmooth = new TrackUnwindSmooth();
 	/** TR-5 服务端：打断本格履带板那一发的命中点（船坞坐标；排尾格开始断带时按它定断口在环带上的位置）。不存盘。 */
 	@Nullable
 	private Vec3 breakHint;
@@ -507,11 +505,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	public void setUnwind(@Nullable TrackUnwind u) {
 		if (level == null || !level.isClientSide || unwind == u) return;
 		unwind = u;
-		unwindSmooth.reset();
 	}
 
-	/** 客户端：本排断带链条画面平滑（client.TrackUnwindView 用）。 */
-	public TrackUnwindSmooth unwindSmooth() { return unwindSmooth; }
 	/** 客户端：同步来的展开状态（{@link TrackUnwind#CIRCULATE} / LAYING / DONE；0 = 没断）、断口位置（−1 = 没有）、已铺块数。 */
 	public int unwindShown() { return unwindShown; }
 	public float breakAtShown() { return breakAtShown; }
@@ -775,9 +770,10 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		TrackLoop lp = unwindLoop(unwind, false, 1f);
 		if (lp == null) return false;
-		int before = unwind.state(), laid = unwind.laidCount();
+		int before = unwind.state(), rev = unwind.revision();
 		unwind.step(lp, fr, HYDRO_TICK, snapProbe(fr), false);
-		if (unwind.laidCount() != laid) setChanged();
+		// 铺下 / 拉开折回 / 被车拖着横滑的板都改存盘的状态
+		if (unwind.revision() != rev) setChanged();
 		return unwind.state() != before;
 	}
 

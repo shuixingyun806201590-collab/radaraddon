@@ -8,25 +8,33 @@ import java.util.Arrays;
  * 坐标：环带坐标 = {@link TrackLoop} 的右侧模型 px（排尾格中心 z 0、车头 −z、y 从方块底面起）。车身位姿用"排架"给：
  * {@code frame} = {Ox, Oy, Oz, Ux, Uy, Uz, Bx, By, Bz}，环带坐标 (y, z) 的世界点 = O + U·y/16 + B·z/16（O = 排尾格挂点正下方、方块底面高、
  * 履带中心线上；U = 车身上方、B = 车尾方向，世界系单位向量）。船坞 → 世界由调用方换（游戏走车轮控制器位姿 / {@code VsPhysics}）。
+ * <p>
+ * 断一处 = 一条链：从自由端 A 到自由端 B 每时每刻都是销连着销的一整条（断口崩掉的 {@link #GAP} 块除外）——车上绕着的、车和地之间
+ * 挂着的、地上铺下的首尾相接，没有第二截。
  * <ul>
- *   <li>断的那一刻记下断口是环带第几块板（{@link #breakLink}，那块崩掉，共 {@link #GAP} 块）；链 = 断口后一块（自由端 A）沿 +s 一直到
- *       断口前一块（自由端 B），链上第 j 块 = 环带第 breakLink + GAP + j 块。</li>
- *   <li>着地区 = 下段从车头格最前一个接地圆底到车尾格最后一个接地圆底；两头各往外 {@link #MARGIN} px 是铺板点（车头前 / 车尾后）。</li>
+ *   <li>断的那一刻记下断口是环带第几块板（{@link #breakLink}）；链 = 断口后一块（自由端 A）沿 +s 一直到断口前一块（自由端 B），
+ *       链上第 j 块 = 环带第 breakLink + GAP + j 块。</li>
+ *   <li>着地区 = 下段从车头格最前一个接地圆底到车尾格最后一个接地圆底；两头各往外 {@link #MARGIN} px 是铺板点 D（车头前 / 车尾后）。</li>
  *   <li>{@link #CIRCULATE}：断口在着地区里 → 照常绕行（整条跟着车沿车头走过的距离转），断口转出着地区边就开始铺。</li>
- *   <li>{@link #LAYING}：着地区里的板（C 段）就地定住（世界坐标，压在负重轮下，不算"落地"块数）；挂着的部分以断口分成前段 F（断口沿 +s
- *       经诱导轮到车头铺板点）与后段 R（沿 −s 经主动轮到车尾铺板点）。每段的链从这段最后定住那块的销（锚）垂到铺板点下面的地上
- *       （{@link #layPiece}）：锚 → 铺板点的路径贴着方块 / 已铺链条（台阶 / 坑边竖直一段），路径变长多少（铺板点走动、过坑边）这段就往外送
- *       多少链（F 沿 +s、R 沿 −s 走），送够一个板距就沿路径定住下一块（两销一个板距，俯仰按落差，搭在棱上就斜着、靠坑壁就竖着）——
- *       顺着铺板点走过的路，转弯就弯着铺（一个销最多往旁边拐 {@link #YAW_MAX}）、过坑顺着坑壁坑底铺；前进时后段、倒车时前段折回叠在
- *       C 段上（真履带甩下来也是在主动轮后折成两层）。</li>
+ *   <li>{@link #LAYING}：着地区里两头销都在区里的板（C 段）就地定住（世界坐标，压在负重轮下）；车上的部分以断口分成前段 F（经诱导轮）
+ *       与后段 R（经主动轮）。每段从这段最后定住那块的外端销（锚）起是一整串销：先是"挂着的那截"（长 {@link #owed}）——沿锚 →
+ *       铺板点正下方的地面路径（贴着方块 / 已铺链条，台阶 / 坑边竖直一段）铺多少算多少，剩下的从那里拉直到 D；过了 D 就是绕在车上的
+ *       （环带 s 从 D 往外，F 沿 −s、R 沿 +s）。车往前开 / 过坑边，路径变长 → 车上的链往外送（一步最多车走的路 + {@link #FEED_FALL} × dt：
+ *       掉进坑的是几 tick 里滑下去的），挂着的那截够一个板距就把它沿路径定住（{@link #layPiece}）：所以挂着的、绕着的、铺下的永远首尾相接，
+ *       最后一块离开车的那一下正好铺下，不会剩几块悬在半空。前进时后段、倒车时前段折回叠在 C 段上（真履带甩下来也在主动轮后折成两层）。</li>
+ *   <li>横向刚度：相邻两块最多往旁边拐 {@link #YAW_MAX}（上下折不限）。铺板方向夹在上一块与车身走向各 YAW_MAX 以内；车转得比链条能弯的
+ *       急 → 压在车底下的板被导齿夹着跟车走、车外没定住的被拖着横着滑（{@link #couple}），不弯成 U、不交叉。</li>
  *   <li>{@link #DONE}：全部定住 = 甩掉（{@link #chain} 交给 {@link ThrownTrackEntity}）。</li>
- *   <li>断头（只给画面，{@code visual}）：两段自由端各 {@link #TAIL} 块受重力 + 车身加速度摆（Verlet，二阶），夹在负重轮 / 端轮 / 地面之上；
- *       只剩 ≤ TAIL 块没铺时挂在最后铺下那块的销上接着摆，一块块铺下去。挂着的上段塌到负重轮顶（TR-4 同式）。</li>
+ *   <li>断头（只给画面，{@code visual}）：两段自由端还绕在车上时各 {@link #TAIL} 块受重力 + 车身加速度摆（Verlet，二阶），夹在负重轮 /
+ *       端轮 / 地面之上；自由端转到离铺板点两个板距以内时渐渐贴回环带（最后几块顺着端轮绕到 D、铺下）。挂着的上段塌到负重轮顶（TR-4 同式）。</li>
  * </ul>
- * 用法：{@link #row} 设本排几何（每次都设）→ {@link #begin} 断带 → 每 tick {@link #step} → 画面 {@link #layout}；存档 {@link #save} / {@link #load}。
+ * 用法：{@link #row} 设本排几何（每次都设）→ {@link #begin} 断带 → 每 tick {@link #step} → 画面 {@link #refloor} + {@link #layout}；
+ * 存档 {@link #save} / {@link #load}。
  */
 public final class TrackUnwind {
 	public static final int NONE = 0, CIRCULATE = 1, LAYING = 2, DONE = 3;
+	/** 画面（{@link #layout} 的 slots）：这块还在车上（环带坐标）/ 挂在车和地之间（世界坐标）；已定住的 = 层里下标（≥ 0）。 */
+	public static final int ON_LOOP = -1, SPAN = -2;
 	/** 断口崩掉几块板。 */
 	public static final int GAP = 1;
 	/** 自由端摆动的板数。 */
@@ -37,6 +45,12 @@ public final class TrackUnwind {
 	public static final double DEADBAND = 1e-3;
 	/** 一步挪动超过这么多 m 当瞬移（传送 / 读档），不铺。 */
 	public static final double MAX_STEP = 2.0;
+	/**
+	 * 相邻两块履带板最多往旁边拐多少 rad（3°）：钢履带板靠销 + 衬套连着，只能绕销上下折；往旁边只有销孔 / 衬套 / 导齿的几毫米间隙，
+	 * 每节最多偏 2–4°（地上的履带最小横向弯曲半径 ≈ 节距 / 0.052 ≈ 19 个节距，轻型 ≈ 5 m；坦克转向时履带是在地上横着滑，不是弯）。
+	 * 原来 24°：原地转向时铺下的链条弯成 1–1.5 格半径的 U，内侧板角叠进去、外侧拉开缝、另一段从上面横穿过去。
+	 */
+	public static final double YAW_MAX = Math.toRadians(3.0);
 	/** 铺板路径水平采样间距 m、两点算"台阶"的高差 m 与陡度（一步最多定住几块见 {@link #MAX_LAY}）。 */
 	private static final double PATH_DS = 0.03, STEP_TOL = 0.03, STEEP = 3.0;
 	/**
@@ -44,22 +58,29 @@ public final class TrackUnwind {
 	 * VIS_TOL：已铺板在这一处的板底（竖着的按最低点）高过此处板底这么多 m 就不算地面（搭在更高处的板在头顶上，链从它下面出来，
 	 * 不是顺着竖着的一摞板一层层爬上去）。
 	 * FOLD_R：锚跟前至少看多远 m（这么近的台阶竖不起来：高出 ≤ 一个板厚 → 起点抬上去，新板平叠上去）。FOLD_DOT：路径朝锚那块板身上走
-	 * （与它朝外方向的点积小于这个）= 折回。FOLD_MIN：铺板点落在锚后面不到这么多个板距 → 照上一块的方向接着铺（上一块的销甩过了一点，不掉头）。
+	 * （与它朝外方向的点积小于这个）= 折回。
 	 */
-	private static final double REST_GROW = 0.01, NEAR_SHRINK = 0.03, VIS_TOL = 0.03, FOLD_R = 0.06, FOLD_DOT = -0.5, FOLD_MIN = 1.0;
-	/** 送出的链最多比锚到铺板点的路径长这么多 m；相邻两块板心三维距离最多几个板距（起点抬高时）；链往下掉最快 m/s。 */
-	private static final double OWED_TOL = 0.03, MAX_GAP = 1.18, FEED_FALL = 4.0;
+	private static final double REST_GROW = 0.01, NEAR_SHRINK = 0.03, VIS_TOL = 0.03, FOLD_R = 0.06, FOLD_DOT = -0.05;
 	/**
-	 * 相邻两块走向最多差多少 rad（往旁边拐；上下折回不算）：履带板宽是节距的 2–2.5 倍，一个销拐过 ~25° 隔一块的两块板角就叠进去
-	 * （原地转向时铺板点甩到旁边，原来一个销拐 90°，下一块钻到上一段底下）。
+	 * OWED_TOL：挂着那截最多比锚 → D 的路径长这么多 m（多的退回车上）。LAY_TOL：挂着那截比一个板距长出这么多 m 才定住下一块（停车时悬挂沉
+	 * 一下不铺）。MAX_GAP：起点抬高时新板板心离上一块板心最多几个板距。FEED_FALL：链往下掉最快 m/s。
 	 */
-	private static final double YAW_MAX = 0.42;
+	private static final double OWED_TOL = 0.03, LAY_TOL = 0.008, MAX_GAP = 1.04, FEED_FALL = 4.0;
+	/**
+	 * 导齿（{@link #couple}）：压在车底下的已铺板离履带中线 COUPLE_LAT m 以内算被夹着；整块平均离中线超过 LAT_TOL m 才跟着车横挪（导齿间隙）；
+	 * 被拖的板挪不到 DRAG_EPS m 就算不用动（往外的都不动）；俯仰超过 DRAG_PITCH 的板（竖着的）跟着走，但不参与算车底下那块偏了多少。
+	 */
+	private static final double COUPLE_LAT = 0.35, LAT_TOL = 0.05, DRAG_EPS = 1e-4, DRAG_PITCH = 0.6;
 	/** 一步最多定住几块（掉进坑那一下几块一起往下铺）。 */
 	private static final int MAX_LAY = 4;
-	/** 断头 Verlet 每步保留的速度比例（20 Hz）。 */
-	private static final double TAIL_KEEP = 0.9;
-	/** 存档格式：版本 2 = 头 21 个数（版本 1 的 17 个 + 前后段已送出 / 待送的链长）+ 每块 8 个数；版本 1 照读（送出的链第一步按路径重算）。 */
-	private static final int SAVE_VERSION = 2, SAVE_HEAD = 21, SAVE_HEAD_V1 = 17, SAVE_PLATE = 8;
+	/** 断头 Verlet 每步保留的速度比例（20 Hz）；相邻两块最多上下折多少 rad（履带板绕销只能折这么多：断头不会对折、隔一块的两块不叠进去）。 */
+	private static final double TAIL_KEEP = 0.9, TAIL_BEND = 0.8;
+	/**
+	 * 存档格式：版本 3 = 头 21 个数（17 个基本量 + 前后段挂着那截长 m + 前后段挂着那截的水平方向角 + {@link #DIR_OFS}（0 = 没有））+ 每块
+	 * 8 个数。版本 1 / 2 照读（挂着那截长第一步按此刻路径重算：版本 2 的"已送出"口径不同）。
+	 */
+	private static final int SAVE_VERSION = 3, SAVE_HEAD = 21, SAVE_HEAD_V1 = 17, SAVE_PLATE = 8;
+	private static final double DIR_OFS = 4.0;
 
 	public final WheelKind kind;
 	/** 整排格数、环带板数、链上板数（= count − GAP）。 */
@@ -69,24 +90,29 @@ public final class TrackUnwind {
 	private double phase, phaseF, phaseR, prevPhase, prevPhaseF, prevPhaseR;
 	/** 链上分段：F = [0, a)、C = [a, b)、R = [b, plates)；F / R 已铺几块。 */
 	private int a, b, laidF, laidR, nextSeq;
-	/** 排中线沿车头走过的路 m（不论前后）、前段 / 后段铺板点走过的路 m、开始铺时挂着部分长 m、开始铺时断口位置（环带比例）。 */
+	/** 排中线沿车头走过的路 m（不论前后）、前段 / 后段往外送过的链 m、开始铺时挂着部分长 m、开始铺时断口位置（环带比例）。 */
 	private double travel, usedF, usedR, hang = Double.NaN, sigmaLay = Double.NaN;
 	private final TrackChainLayer laid;
-	/** 链上第 j 块 → 层里的下标（−1 = 还在车上）、第几个定住的。 */
+	/** 链上第 j 块 → 层里的下标（−1 = 还在车上）、第几个定住的；这一 tick 压在车底下（导齿夹着，{@link #couple}）。 */
 	private final int[] slot, seq;
+	private final boolean[] coupled;
 	private final double[] frame = new double[9], prev = new double[9];
 	private boolean hasFrame;
 	private double velX, velY, velZ, accX, accY, accZ;
 	private boolean hasVel;
 	/** 自由端（0 = A 在前段、1 = B 在后段）的销：0 = 挂点 … TAIL = 端头，{z, y} 交错；Verlet 上一步。 */
 	private final double[][] pin = new double[2][2 * (TAIL + 1)], pinOld = new double[2][2 * (TAIL + 1)];
-	/** 前段 / 后段的锚（这段最后定住那块朝外那头的销，世界 m）、锚到铺板点的路径到过的最长 m、已送出还没定住的链长 m。 */
-	private final double[] anchorX = new double[2], anchorY = new double[2], anchorZ = new double[2], reachMax = new double[2], owed = new double[2],
-			pending = new double[2];
-	/** 上一步排中线沿车头走的路 m、步长 s（送链限速）、两段里送得最多的那段送了多少 m。 */
-	private double lastAlong, lastDt = 0.05, lastFeed;
+	/** 前段 / 后段的锚（这段最后定住那块朝外那头的销，世界 m）、挂着那截长 m（锚 → D 沿链；NaN = 读老档后待算）与上一步（画面插值）。 */
+	private final double[] anchorX = new double[2], anchorY = new double[2], anchorZ = new double[2], owed = new double[2], prevOwed = new double[2];
+	/** 上一步排中线沿车头走的路 m、步长 s（送链限速）。 */
+	private double lastAlong, lastDt = 0.05;
 	/** 读档后锚销待算（要当前环带的板距）：层里第几块（−1 = 不用算）。 */
 	private final int[] anchorSlot = {-1, -1};
+	/** 铺下 / 拖动一次 +1（调用方据此存盘）。 */
+	private int revision;
+	/** 这一 tick 压在车底下（导齿夹着）的链上第 j 块；车身走向（水平）按下一 tick 中间预测。 */
+	private double predX, predZ;
+
 	/**
 	 * 新板（起点 = 锚销（折回时抬到 {@link #pathY0}）→ 水平 r、高 y 的销，长 {@code len} m）板身沿两销连线前后几处若低于那里的落点高
 	 * （方块 / 已铺板上的板心高）→ 绕起点往上转（长度不变、水平方向不变）到刚好不压进去；转到最陡还压着（起点埋在一堆板里）→ 不转。
@@ -129,8 +155,24 @@ public final class TrackUnwind {
 
 	/** 铺板路径（{@link #path}）：水平方向、起点高 m（锚销；折回叠铺时抬一个板厚）、各点水平离锚 m / 高 m；是不是折回（锚那块算地面）。 */
 	private double pathDx, pathDz, pathY0;
-	private boolean foldBack;
+	/** foldBack：锚那块算地面（折回）；restTerrain：{@link #restAt} 只看方块（不看已铺的板）。 */
+	private boolean foldBack, restTerrain;
 	private final double[] pathR = new double[160], pathY = new double[160];
+	/** 铺板方向另夹到车身走向（水平单位向量；长 0 = 不夹）YAW_MAX 以内：路径算之前由调用方按此刻排架设好。 */
+	private double vAxX, vAxZ;
+	/**
+	 * 挂着那截的地面路径（世界 m）：锚 → 铺板点正下方（{@link #path} 存下的，step 里按此刻锚算好；画面每帧沿它摆挂着的板），点数（0 = 待算 →
+	 * 画面按锚 → D 的水平直线）、超出末端的水平延长方向。
+	 */
+	private final double[][] spX = new double[2][162], spY = new double[2][162], spZ = new double[2][162];
+	/** 画面上挂着那截的起点（{@link #layoutPiece}：锚的销与存下的路径起点之间）。 */
+	private final double[] s0X = new double[2], s0Y = new double[2], s0Z = new double[2];
+	private final int[] spN = new int[2];
+	private final double[] spDx = new double[2], spDz = new double[2];
+	/** 读档带回来的挂着那截方向（{@link #spDx} / {@link #spDz}，还没存路径时也算数）。 */
+	private final boolean[] spDirOk = new boolean[2];
+	/** 画面上存下的路径末端再顺着路径方向接多长 m（{@link #spanGround}）。 */
+	private final double[] spExt = new double[2];
 	private final boolean[] tailOn = new boolean[2];
 	private final double[] us;
 	private final boolean[] lost;
@@ -139,9 +181,12 @@ public final class TrackUnwind {
 	/** 当前环带与着地区：环长、板距、下段排中线处弧长、前 / 后铺板点弧长、两铺板点之间弧长。 */
 	private TrackLoop cur;
 	private double len, step, sRef, sLF, sLR, zoneW;
-	private final double[] pt = new double[4], p1 = new double[4], p2 = new double[4], tmp = new double[4];
+	private final double[] pt = new double[4], p1 = new double[4], p2 = new double[4], tmp = new double[4], tw = new double[3];
+	/** 画面摆板用：一段每个销（0 = 锚 … n = 自由端）在不在车上、环带坐标 {y, z}、世界坐标。 */
+	private boolean[] pOn = new boolean[0];
+	private double[] pY = new double[0], pZ = new double[0], pWx = new double[0], pWy = new double[0], pWz = new double[0];
 	/** 画面：本排下方的地面（方块 + 链条取高者），环带坐标 y px，从 floorZ0 起每 {@link #FLOOR_STEP} px 一点（NaN = 没地）。 */
-	private static final double FLOOR_STEP = 4.0;
+	private static final double FLOOR_STEP = 1.0;
 	private double floorZ0;
 	private double[] floorY = new double[0];
 	private int floorN;
@@ -154,6 +199,7 @@ public final class TrackUnwind {
 		this.laid = new TrackChainLayer(kind);
 		this.slot = new int[plates];
 		this.seq = new int[plates];
+		this.coupled = new boolean[plates];
 		Arrays.fill(slot, -1);
 		Arrays.fill(seq, -1);
 		this.us = new double[this.cells];
@@ -199,11 +245,8 @@ public final class TrackUnwind {
 	/** 链上第 j 块在层里的下标（−1 = 还在车上）、第几个定住的（−1 = 没定住）。 */
 	public int slotOf(int j) { return j >= 0 && j < plates ? slot[j] : -1; }
 	public int seqOf(int j) { return j >= 0 && j < plates ? seq[j] : -1; }
-
-	/** 画面平滑用（{@link TrackUnwindSmooth}）：上一步挂着的链相对车身最快多快 m/s（绕行 / 送链；车走的路 + 送出的链）。 */
-	public double chainSpeed() {
-		return (Math.abs(lastAlong) + lastFeed) / lastDt;
-	}
+	/** 铺下 / 拖动过板就变（服务端据此存盘）。 */
+	public int revision() { return revision; }
 
 	/** 最近一次 step / layout 的环带上板距 px（环长 / 板数）。 */
 	public double plateStep() { return step; }
@@ -214,6 +257,11 @@ public final class TrackUnwind {
 		out[0] = pin[end][2 * TAIL];
 		out[1] = pin[end][2 * TAIL + 1];
 		return true;
+	}
+
+	/** 这一端的断头在摆（链上这一头 {@link #TAIL} 块按摆动画；离铺板点近时渐渐贴回环带）。 */
+	public boolean tailActive(int end) {
+		return end >= 0 && end <= 1 && tailOn[end];
 	}
 
 	/** 断口位置（{@link #begin} 的 sigma 口径）：绕行时 = 此刻；开始铺以后 = 开始铺那一刻。 */
@@ -242,19 +290,32 @@ public final class TrackUnwind {
 		if (!inZone(gapS())) startLaying(probe);
 	}
 
-	/** 断口转出着地区（或断在挂着的部分）：着地区里的板就地定住，挂着的分前后两段。 */
+	/**
+	 * 断口转出着地区（或断在挂着的部分）：着地区里两头销都在区里的板（C 段）就地定住；挂着的分前后两段，每段的锚 = C 段那头的外端销
+	 * （在铺板点里面 0..1 个板距），挂着那截 = 锚到铺板点那一小段环带（开始铺的那一下车上的板不跳）。着地区窄过一块板 → 定住离着地区中间
+	 * 最近那一块（两段接在同一块板两头，链不断开）。
+	 */
 	private void startLaying(WheelHeightProbe probe) {
 		phaseF = phaseR = prevPhaseF = prevPhaseR = phase;
 		sigmaLay = fraction(gapS());
 		a = -1;
 		b = -1;
-		// 着地区两头各多算半个板距：挂着的第一块离铺板点至少半个板距（停车时悬挂沉一下不会铺）
 		for (int j = 0; j < plates; j++) {
-			if (!(wrap(sAt(j, phase) - sLF + step / 2.0) < zoneW + step)) continue;
+			if (!(wrap(sAt(j, phase) - step / 2.0 - sLF) <= zoneW - step + 1e-9)) continue;
 			if (a < 0) a = j;
 			b = j + 1;
 		}
-		if (a < 0) a = b = plates / 2;
+		if (a < 0) {
+			double best = Double.POSITIVE_INFINITY;
+			for (int j = 0; j < plates; j++) {
+				double d = Math.abs(wrap(sAt(j, phase) - sLF - zoneW / 2.0 + len / 2.0) - len / 2.0);
+				if (d < best) {
+					best = d;
+					a = j;
+				}
+			}
+			b = a + 1;
+		}
 		hang = (len - zoneW) / 16.0;
 		for (int j = a; j < b; j++) {
 			cur.point(sAt(j, phase), pt);
@@ -263,27 +324,24 @@ public final class TrackUnwind {
 		laidF = laidR = 0;
 		tailOn[0] = tailOn[1] = false;
 		for (int e = 0; e < 2; e++) {
-			cur.point(e == 0 ? sLF : sLR, pt);
-			if (a < b) {
-				int i = slot[e == 0 ? a : b - 1];
-				pinOf(i, e == 0 ? -1.0 : 1.0, e);
-			} else {
-				double wx = frame[0] + (frame[3] * pt[0] + frame[6] * pt[1]) / 16.0, wy = frame[1] + (frame[4] * pt[0] + frame[7] * pt[1]) / 16.0,
-						wz = frame[2] + (frame[5] * pt[0] + frame[8] * pt[1]) / 16.0;
-				anchorX[e] = wx;
-				anchorZ[e] = wz;
-				anchorY[e] = restY(wx, wz, wy, probe);
-			}
-			double tx = frame[0] + (frame[3] * pt[0] + frame[6] * pt[1]) / 16.0, ty = frame[1] + (frame[4] * pt[0] + frame[7] * pt[1]) / 16.0,
-					tz = frame[2] + (frame[5] * pt[0] + frame[8] * pt[1]) / 16.0;
-			reachMax[e] = pathLength(path(e, tx, tz, ty, probe, e == 0 ? a - 1 : b));
-			// 已送出的链 = 环带上这段第一块（着地区边上那块）的板心离铺板点多远（与 layPiece 铺完一块后的相位对齐同一口径：
-			// 送够一个板距那一刻挂着的下一块正好到铺板点，开始铺的那一下挂着的这段不跳）
-			double ds = e == 0 ? sAt(a, phase) - sLF : sLR - sAt(b - 1, phase);
-			owed[e] = (ds - len * Math.rint(ds / len)) / 16.0;
-			pending[e] = 0.0;
+			pinOf(slot[e == 0 ? a : b - 1], e == 0 ? -1.0 : 1.0, e);
+			double ds = e == 0 ? sAt(a, phase) - step / 2.0 - sLF : sLR - sAt(b - 1, phase) - step / 2.0;
+			owed[e] = prevOwed[e] = (ds - len * Math.rint(ds / len)) / 16.0;
+			spN[e] = 0;
+			spDirOk[e] = false;
+			dLastX[e] = dLastZ[e] = Double.NaN;
 		}
 		state = a == 0 && b == plates ? DONE : LAYING;
+		revision++;
+		if (state != LAYING) return;
+		axis(frame);
+		for (int e = 0; e < 2; e++) {
+			int left = e == 0 ? a : plates - b;
+			if (left <= 0) continue;
+			departure(e, frame, probe, tw);
+			int np = path(e, tw[0], tw[2], tw[1], probe, e == 0 ? a - 1 : b);
+			storeSpan(e, np);
+		}
 	}
 
 	/**
@@ -304,6 +362,8 @@ public final class TrackUnwind {
 		prevPhase = phase;
 		prevPhaseF = phaseF;
 		prevPhaseR = phaseR;
+		prevOwed[0] = owed[0];
+		prevOwed[1] = owed[1];
 		if (state == DONE) return;
 		// 排中线处的刚体位移：沿车头 = 下段压在地上、履带转过的距离；速度差分 = 车身加速度（断头摆）
 		double zc = cells > 1 ? -8.0 * (cells - 1) : 0.0;
@@ -315,7 +375,6 @@ public final class TrackUnwind {
 		travel += Math.abs(along);
 		lastAlong = along;
 		lastDt = dt > 0 ? dt : 0.05;
-		lastFeed = 0.0;
 		if (state == CIRCULATE) {
 			phase += 16.0 * along;
 			if (!inZone(gapS())) startLaying(probe);
@@ -331,18 +390,18 @@ public final class TrackUnwind {
 		}
 	}
 
-	/** 两段各自铺（{@link #layPiece}）；读档 / 重建后先按当前板距算锚销。 */
+	/** 先让压在车底下的板跟着车（导齿，{@link #couple}），再两段各自送链 / 铺（{@link #layPiece}）；读档 / 重建后先按当前板距算锚销。 */
 	private void lay(WheelHeightProbe probe, boolean jump) {
-		for (int e = 0; e < 2; e++) {
-			if (anchorSlot[e] < 0) continue;
-			pinOf(anchorSlot[e], e == 0 ? -1.0 : 1.0, e);
-			anchorSlot[e] = -1;
-		}
+		fixAnchors();
 		if (!jump) {
-			cur.point(sLF, pt);
-			layPiece(0, pt[0], pt[1], probe);
-			cur.point(sLR, pt);
-			layPiece(1, pt[0], pt[1], probe);
+			predict();
+			couple(probe);
+			for (int e = 0; e < 2; e++) {
+				int left = e == 0 ? a - laidF : plates - b - laidR, j0 = e == 0 ? a - laidF : b + laidR - 1;
+				if (left > 0 && j0 >= 0 && j0 < plates && slot[j0] >= 0) pinOf(slot[j0], e == 0 ? -1.0 : 1.0, e);
+			}
+			layPiece(0, probe);
+			layPiece(1, probe);
 		}
 		if (laidF == a && laidR == plates - b) {
 			state = DONE;
@@ -350,72 +409,154 @@ public final class TrackUnwind {
 		}
 	}
 
+	/** 车身走向（排架车尾方向的水平分量）按这一 tick 转过的角往前推半个 tick（{@link #predX} / {@link #predZ}；转得离谱 = 瞬移 → 不推）。 */
+	private void predict() {
+		double bx = frame[6], bz = frame[8], bl = Math.sqrt(bx * bx + bz * bz), qx = prev[6], qz = prev[8], ql = Math.sqrt(qx * qx + qz * qz);
+		if (bl < 1e-6) {
+			predX = predZ = 0.0;
+			return;
+		}
+		bx /= bl;
+		bz /= bl;
+		predX = bx;
+		predZ = bz;
+		if (ql < 1e-6) return;
+		qx /= ql;
+		qz /= ql;
+		double turn = Math.atan2(qx * bz - qz * bx, qx * bx + qz * bz);
+		if (Math.abs(turn) >= 0.5) return;
+		double c = Math.cos(0.5 * turn), s = Math.sin(0.5 * turn);
+		predX = bx * c - bz * s;
+		predZ = bx * s + bz * c;
+	}
+
+	private void fixAnchors() {
+		for (int e = 0; e < 2; e++) {
+			if (anchorSlot[e] < 0) continue;
+			pinOf(anchorSlot[e], e == 0 ? -1.0 : 1.0, e);
+			anchorSlot[e] = -1;
+		}
+	}
+
 	/**
-	 * 一段（0 = 前段 F 经诱导轮、1 = 后段 R 经主动轮）：链是一块块销起来的，下一块接在这段最后定住那块（锚）后面一个板距。
-	 * 链从锚垂到铺板点正下方的地面上：路径 = 锚 → 沿水平方向每 {@link #PATH_DS} m 一点、高 = 板平放在那里的板心高（方块 / 已铺链条），
-	 * 台阶 / 坑边处是竖直的一段（离墙半个板厚 + 齿：板靠着墙垂下去 / 爬上去，不悬在坑上、不插进墙里）。路径比此前到过的长 → 挂着的这段
-	 * 往外送那么多（相位）；够一个板距 → 沿路径走一个板距处定住下一块（俯仰 = 锚到它的走向），它当锚。所以转弯顺着铺板点走过的路弯着铺、
-	 * 过坑顺着坑壁坑底铺（多用掉的板 = 竖着的那几段）、相邻块正好一个板距；车停着晃不会越晃越多；倒回去先走回锚，再往另一边铺 =
-	 * 折回叠在已铺链条上。一步最多定住 {@link #MAX_LAY} 块。
-	 * <p>
-	 * 送链（{@link #owed} 已送出没定住、{@link #pending} 待送）：路径比起算点长出的部分进待送，一步最多送"车走的路 + {@link #FEED_FALL} × dt"
-	 * （过坑边那一下路径一下长出一格深，挂着的链几 tick 里滑下去，画面不一下跳一米）；铺板点退回锚这边起算点跟着退；送出的不比此刻路径长出
-	 * {@link #OWED_TOL}（多的退回去：挂着的这段相位跟着退）。送够一个板距才定住一块；定住一块后从新锚重算的路径长只当新的起算点，不算送出
-	 * （新板搭在棱上 / 叠上一层让路径变长不会再送链）：铺板点在一处来回晃（原地转向）不会一块接一块叠成塔。定住后挂着的这段相位 = 刚定住那块
-	 * 在铺板点外还送出的那么多处——与送链一致时不动（原来对齐到"正好在铺板点上"，每铺一块整段挂着的链跳一下，第一块跳 0.35–0.39 m）。
+	 * 一段（0 = 前段 F 经诱导轮、1 = 后段 R 经主动轮）：挂着那截（锚 → D，长 {@link #owed}）跟着此刻的路径（锚 → 铺板点正下方的地面
+	 * 路径 + 从那里到 D）走——路径比挂着那截长 → 车上的链往外送（一步最多车走的路 + {@link #FEED_FALL} × dt）；长出 {@link #OWED_TOL} →
+	 * 退回车上；任何时候不短于锚到 D 的直线（车拽着链走）。挂着那截够一个板距（+ {@link #LAY_TOL}）→ 沿路径在锚外一个板距处定住下一块
+	 * （{@link #setPlate}），它当锚、挂着那截少一个板距——它在画面上本来就躺在路径上，定住那一下不跳。一步最多定住 {@link #MAX_LAY} 块。
+	 * 最后把此刻（从最新的锚起）的路径存下给画面用。
 	 */
-	private void layPiece(int e, double ly, double lz, WheelHeightProbe probe) {
+	private void layPiece(int e, WheelHeightProbe probe) {
 		double target = step / 16.0;
-		double tx = frame[0] + (frame[3] * ly + frame[6] * lz) / 16.0, ty = frame[1] + (frame[4] * ly + frame[7] * lz) / 16.0,
-				tz = frame[2] + (frame[5] * ly + frame[8] * lz) / 16.0;
-		for (int k = 0; k < MAX_LAY; k++) {
+		departure(e, frame, probe, tw);
+		double tx = tw[0], ty = tw[1], tz = tw[2];
+		vAxX = predX;
+		vAxZ = predZ;
+		// D 这一 tick 挪了多少（水平）：往锚那块朝外那边走 = 链被拽直（不折回铺；折回叠着的被拽开 {@link #unfold}）
+		double vdx = Double.isFinite(dLastX[e]) ? tx - dLastX[e] : 0.0, vdz = Double.isFinite(dLastZ[e]) ? tz - dLastZ[e] : 0.0;
+		dLastX[e] = tx;
+		dLastZ[e] = tz;
+		unfold(e, tx, tz, vdx, vdz);
+		for (int k = 0; ; k++) {
 			int left = e == 0 ? a - laidF : plates - b - laidR;
-			if (left <= 0) return;
-			int j = e == 0 ? a - 1 - laidF : b + laidR;
-			int np = path(e, tx, tz, ty, probe, j);
-			double d = pathLength(np);
-			if (Double.isNaN(reachMax[e])) {
-				// 读档 / 客户端按同步来的状态重建后第一步：只记此刻路径多长（老档没存送出的链：挂着的链正好垂到铺板点）
-				reachMax[e] = d;
-				if (!Double.isFinite(owed[e])) owed[e] = d;
+			if (left <= 0) {
+				spN[e] = 0;
 				return;
 			}
-			double gain = 0.0;
+			int j = e == 0 ? a - 1 - laidF : b + laidR;
+			int np = path(e, tx, tz, ty, probe, j);
+			double up = rise(e, np, tx, ty, tz), need = pathLength(np) + up;
+			double cx = tx - anchorX[e], cy = ty - anchorY[e], cz = tz - anchorZ[e], chord = Math.sqrt(cx * cx + cy * cy + cz * cz);
+			if (!Double.isFinite(owed[e])) owed[e] = prevOwed[e] = need;
 			if (k == 0) {
-				// 铺板点退回锚这边：起算点跟着退（再往外走就再送）；路径变长 → 要送的链（一 tick 最多送车走的路 + 链往下掉的
-				// FEED_FALL × dt：铺板点过坑边那一下路径一下长出一格深，挂着的链几 tick 里滑下去，不一下跳一米）
-				reachMax[e] = Math.min(reachMax[e], d + OWED_TOL);
-				gain = d - reachMax[e];
-				if (gain > 0.0) {
-					reachMax[e] = d;
-					pending[e] += gain;
-				}
-				double fa = Math.min(pending[e], Math.abs(lastAlong) + FEED_FALL * lastDt);
-				feed(e, fa);
-				lastFeed = Math.max(lastFeed, fa);
-			} else {
-				reachMax[e] = d;
+				if (owed[e] < need) feed(e, Math.min(need - owed[e], Math.abs(lastAlong) + FEED_FALL * lastDt));
+				else if (owed[e] > need + OWED_TOL) feed(e, need + OWED_TOL - owed[e]);
+				if (owed[e] < chord) feed(e, chord - owed[e]);
 			}
-			// 送出的链不比此刻路径长出 OWED_TOL（多的算没送：挂着的这段退回去）——铺板点在锚跟前打转时不把多送的链一块块叠成塔
-			double over = owed[e] + pending[e] - (d + OWED_TOL);
-			if (over > 0.0) {
-				double p = Math.min(pending[e], over);
-				pending[e] -= p;
-				feed(e, -(over - p));
+			// 定住下一块 = 挂着那截贴地躺够一个板距（拉直到 D 的那段不算）；D 正往外走时不折回铺（折回只在 D 往里走过锚时才有，
+			// 往外走时那截被拽直，{@link #unfold}）
+			if (k >= MAX_LAY || owed[e] - up < target + LAY_TOL || foldBack && pulled(e, vdx, vdz)) {
+				storeSpan(e, np);
+				return;
 			}
-			if (owed[e] < target) return;
-			// 定板用的路径至少探到一个板距再往外一个板厚：路径不够长（铺板点就在锚跟前 / 还没到坑边、墙根）也看得见板外头的坑边 / 墙，
-			// 新板顺着它垂下去 / 在离墙一个板厚处立起来，不平着伸到墙根、伸出坑边
-			double hx = tx - anchorX[e], hz = tz - anchorZ[e], need = target + plateGap() + PATH_DS;
-			if (Math.sqrt(hx * hx + hz * hz) < need) np = path(e, anchorX[e] + pathDx * need, anchorZ[e] + pathDz * need, ty, probe, j);
+			// 定板用的路径至少探到一个板距再往外一个板厚：路径不够长（还没到坑边、墙根）也看得见板外头的坑边 / 墙，新板顺着它垂下去 /
+			// 在离墙一个板厚处立起来，不平着伸到墙根、伸出坑边
+			double hx = tx - anchorX[e], hz = tz - anchorZ[e], ahead = target + plateGap() + PATH_DS;
+			if (Math.sqrt(hx * hx + hz * hz) < ahead) np = path(e, anchorX[e] + pathDx * ahead, anchorZ[e] + pathDz * ahead, ty, probe, j);
 			setPlate(e, j, np, target, ty, probe);
-			// 挂着的这段对齐：刚定住的那块在铺板点外还送出的那么多处（与送链一致时不动，相位连续，取最近的一圈）
 			owed[e] -= target;
-			double want = (e == 0 ? sLF : sLR) - sRef - (double) (breakLink + GAP + j) * step + (e == 0 ? 16.0 : -16.0) * owed[e];
-			if (e == 0) phaseF = want + len * Math.rint((phaseF - want) / len);
-			else phaseR = want + len * Math.rint((phaseR - want) / len);
-			reachMax[e] = Math.max(0.0, d - target);
+			prevOwed[e] -= target;
+			revision++;
 		}
+	}
+
+	/**
+	 * 拉开折回（每 tick 每段最多一块）：这一段最外那块已铺板折回叠在里面那块上面（走向相反、高出半个板厚以上；倒车 / 原地转时铺下的），
+	 * D 又顺着里面那块朝外的方向走（{@link #pulled}，反过来就是逆着折回那块朝外）、走过了它的外端销（锚）→ 链被拽直，叠在上面那块被链拽开：
+	 * 拿掉它（变回挂着那截，锚退回里面那块朝外的销；被拽着时也不再折回铺）。不拉开的话往外开时链只能在它上面再叠一层（Z 字）、再从三层高的垛上竖着垂下去，越叠越高、把车垫起来。
+	 */
+	private void unfold(int e, double tx, double tz, double vdx, double vdz) {
+		if ((e == 0 ? laidF : laidR) <= 0 || !pulled(e, -vdx, -vdz)) return;
+		int j0 = e == 0 ? a - laidF : b + laidR - 1, j1 = e == 0 ? j0 + 1 : j0 - 1;
+		if (j0 < 0 || j0 >= plates || j1 < 0 || j1 >= plates) return;
+		int i0 = slot[j0], i1 = slot[j1];
+		if (i0 < 0 || i1 < 0 || Math.abs(laid.pitch(i0)) > DRAG_PITCH || Math.abs(laid.pitch(i1)) > DRAG_PITCH) return;
+		double sg = e == 0 ? -1.0 : 1.0, o0x = sg * laid.headX(i0), o0z = sg * laid.headZ(i0), o1x = sg * laid.headX(i1), o1z = sg * laid.headZ(i1);
+		if (o0x * o1x + o0z * o1z > FOLD_DOT || laid.y(i0) < laid.y(i1) + 0.5 * (laid.topOff + laid.bottomOff)) return;
+		if ((tx - anchorX[e]) * o1x + (tz - anchorZ[e]) * o1z <= 0.0) return;
+		int moved = laid.remove(i0);
+		if (moved >= 0 && moved < plates) slot[moved] = i0;
+		slot[j0] = -1;
+		seq[j0] = -1;
+		coupled[j0] = false;
+		if (e == 0) laidF--;
+		else laidR--;
+		pinOf(i1, sg, e);
+		owed[e] += step / 16.0;
+		prevOwed[e] += step / 16.0;
+		revision++;
+	}
+
+	/** D 这一 tick 挪的 (vdx, vdz) 顺着第 e 段锚那块朝外的方向走了 ≥ {@link #PULL_EPS}（链被拽直，不是 D 往回走过锚）。 */
+	private boolean pulled(int e, double vdx, double vdz) {
+		int j = e == 0 ? a - laidF : b + laidR - 1, i = j >= 0 && j < plates ? slot[j] : -1;
+		if (i < 0) return false;
+		double sg = e == 0 ? -1.0 : 1.0;
+		return sg * (vdx * laid.headX(i) + vdz * laid.headZ(i)) > PULL_EPS;
+	}
+
+	/**
+	 * 第 e 段链离开车的地方 D（铺板点处的环带点，排架 fr）世界坐标 → out；不低于那里的地面（方块 / 已铺链条，履带宽度左中右取高者）+ 板心到
+	 * 齿尖（光负重轮没压着链条时环带在地面以下；同画面 {@link #pinLift}）。
+	 */
+	private void departure(int e, double[] fr, WheelHeightProbe probe, double[] out) {
+		cur.point(e == 0 ? sLF : sLR, pt);
+		double x = wx(fr, pt[0], pt[1]), y = wy(fr, pt[0], pt[1]), z = wz(fr, pt[0], pt[1]);
+		double lx = fr[4] * fr[8] - fr[5] * fr[7], lz = fr[3] * fr[7] - fr[4] * fr[6], hw = TrackPose.beltWidth(kind) / 2.0, g = Double.NaN;
+		for (int l = -1; l <= 1; l++) {
+			double gg = ground(x + lx * hw * l, z + lz * hw * l, y, probe);
+			if (!(gg <= g)) g = gg;
+		}
+		out[0] = x;
+		out[1] = Double.isFinite(g) ? Math.max(y, g + laid.bottomOff + foldAt(e, fr, x, z) * (laid.topOff + laid.bottomOff)) : y;
+		out[2] = z;
+	}
+
+	/**
+	 * 挂着那截在 D 处折回的程度 0..1：锚在 D 朝外那边（D 往里走过了锚：前进时后段 / 倒车时前段）→ 链从锚往里铺到 D 下面、在 D 处掉头
+	 * 绕回端轮，D 与车上接着的那几块要叠在挂着那截上面一个板厚（不插进去）；锚越过 D 半个板距内渐变（不跳）。
+	 */
+	private double foldAt(int e, double[] fr, double dx, double dz) {
+		cur.point(e == 0 ? sLF : sLR, pt);
+		double sg = e == 0 ? -1.0 : 1.0, ox = sg * (fr[3] * pt[2] + fr[6] * pt[3]), oz = sg * (fr[5] * pt[2] + fr[8] * pt[3]), ol = Math.sqrt(ox * ox + oz * oz);
+		if (ol < 1e-6) return 0.0;
+		double d = ((dx - anchorX[e]) * ox + (dz - anchorZ[e]) * oz) / ol;
+		return Math.max(0.0, Math.min(1.0, -d / (0.5 * step / 16.0)));
+	}
+
+	/** 第 e 段路径（{@link #path}，np 个点）末端（世界）到 (tx, ty, tz) 的直线距离 m。 */
+	private double rise(int e, int np, double tx, double ty, double tz) {
+		double r = pathR[np - 1], dx = anchorX[e] + pathDx * r - tx, dy = pathY[np - 1] - ty, dz = anchorZ[e] + pathDz * r - tz;
+		return Math.sqrt(dx * dx + dy * dy + dz * dz);
 	}
 
 	/** 定住第 e 段链上第 j 块：起点（锚销 / 抬高的起点）→ 沿路径（{@link #path}，np 个点）一个板距处的销；它的外头那个销当新锚。 */
@@ -441,6 +582,8 @@ public final class TrackUnwind {
 			shift = Math.min(0.6 * target, shift + 1.05 * over);
 		}
 		double r = tmp[0], py = tmp[1], y0 = pathY0;
+		// 起点只比落点高一点（爬上坑壁 / 台阶那块的上端销略高过棱）：新板平放在棱上（销处拉开这一点），不翘着一头搭在那块的上端
+		if (!foldBack && py < y0 && y0 - py < STEP_TOL) y0 = py;
 		double px = anchorX[e] + pathDx * r, pz = anchorZ[e] + pathDz * r;
 		double hx = px - anchorX[e], hz = pz - anchorZ[e], hl = Math.sqrt(hx * hx + hz * hz);
 		// 板的走向 = 链上 +s：前段铺下的是从锚往外（链上序号变小）→ 走向反过来；俯仰按两销落差（正上 / 正下 = 竖着靠墙）
@@ -460,9 +603,9 @@ public final class TrackUnwind {
 		anchorZ[e] = pz;
 	}
 
-	/** 第 e 段往外送 m 长的链（负 = 退回去）：挂着的这段相位跟着走。 */
+	/** 第 e 段往外送 m 长的链（负 = 退回车上）：挂着那截变长；相位只记账（存档）。 */
 	private void feed(int e, double m) {
-		if (m == 0.0) return;
+		if (m == 0.0 || !Double.isFinite(m)) return;
 		owed[e] += m;
 		if (e == 0) {
 			phaseF += 16.0 * m;
@@ -473,8 +616,175 @@ public final class TrackUnwind {
 		}
 	}
 
+	/** 铺板方向另夹到的车身走向 = 排架车尾方向的水平分量（{@link #clampDir}）。 */
+	private void axis(double[] fr) {
+		double bx = fr[6], bz = fr[8], bl = Math.sqrt(bx * bx + bz * bz);
+		vAxX = bl > 1e-6 ? bx / bl : 0.0;
+		vAxZ = bl > 1e-6 ? bz / bl : 0.0;
+	}
+
+	/**
+	 * 导齿 + 横向刚度（每 tick，铺板前）：压在这一排底下（沿车身在两个铺板点之间、离履带中线 {@link #COUPLE_LAT} 内、履带底面以下 0.35 m 到以上 0.8 m：叠了几层的也算、坑里的不算）的已铺板
+	 * 被负重轮的导齿夹着——车横着滑 / 转向时它们跟着车走（整块刚体：先转到与车身走向平均差 ≤ YAW_MAX / 2，再横着挪到平均离中线 ≤
+	 * {@link #LAT_TOL}；差得少的不动：直着开一块都不动），沿车身方向不动（负重轮在上面滚）。跟着车动过的那块两头链上相邻、没压在车底下的板
+	 * 被它拖着走（{@link #follow}）：每块从挪过的那头销对着自己原来的另一头销，再夹到离上一块 {@link #YAW_MAX} 以内（刚的那段整段转、松的那段像
+	 * 拖绳子），挪不到 {@link #DRAG_EPS} 的那块往外都不动。所以车转得比链条能弯的急时，没定住（压在车底下 / 被车拖着）的链条横着滑，不弯成 U、
+	 * 不交叉；挂着那截两头（锚那块与车上）的走向差保持在两个销能拐的范围里。车身走向按下一 tick 中间预测（画面插值到下一 tick 前也在范围里）。
+	 */
+	private void couple(WheelHeightProbe probe) {
+		double hx = predX, hz = predZ;
+		if (hx == 0.0 && hz == 0.0) return;
+		double nx = -hz, nz = hx;
+		// 车底下沿车身的范围：两个铺板点之间
+		cur.point(sLF, pt);
+		double ox = wx(frame, pt[0], pt[1]), oy = wy(frame, pt[0], pt[1]), oz = wz(frame, pt[0], pt[1]);
+		cur.point(sLR, pt);
+		double rx = wx(frame, pt[0], pt[1]), ry = wy(frame, pt[0], pt[1]), rz = wz(frame, pt[0], pt[1]);
+		double span = (rx - ox) * hx + (rz - oz) * hz, lo = Math.min(0.0, span) - 0.05, hi = Math.max(0.0, span) + 0.05;
+		// 履带底（下段中心线）高：两个铺板点处的环带点之间按沿车身线性插
+		double slope = Math.abs(span) > 1e-6 ? (ry - oy) / span : 0.0;
+		int n = 0;
+		double sumA = 0.0, sumL = 0.0, sumPhi = 0.0;
+		for (int j = 0; j < plates; j++) {
+			coupled[j] = false;
+			int i = slot[j];
+			if (i < 0) continue;
+			double dx = laid.x(i) - ox, dz = laid.z(i) - oz, along = dx * hx + dz * hz, lat = dx * nx + dz * nz;
+			if (along < lo || along > hi || Math.abs(lat) > COUPLE_LAT) continue;
+			double yb = oy + slope * along;
+			if (laid.y(i) - yb > 0.8 || yb - laid.y(i) > 0.35) continue;
+			double px = laid.headX(i), pz = laid.headZ(i);
+			if (px * hx + pz * hz < 0.0) {
+				px = -px;
+				pz = -pz;
+			}
+			coupled[j] = true;
+			// 竖着 / 陡着的板（叠堆边上垂下来的）跟着整块走，不参与算整块偏了多少
+			if (Math.abs(laid.pitch(i)) > DRAG_PITCH) continue;
+			n++;
+			sumA += along;
+			sumL += lat;
+			sumPhi += Math.atan2(hx * pz - hz * px, hx * px + hz * pz);
+		}
+		if (n == 0) return;
+		double ac = sumA / n, lc = sumL / n, phi = sumPhi / n, play = 0.5 * YAW_MAX;
+		double turn = phi - Math.max(-play, Math.min(play, phi));
+		double shift = lc - Math.max(-LAT_TOL, Math.min(LAT_TOL, lc));
+		if (Math.abs(turn) < 1e-7 && Math.abs(shift) < 1e-6) return;
+		// 两头都压在车底下的那一截（折回叠铺时车后面的回头弯 / 中间一两块没算进来的）跟着整块一起走：两头一起被拖，不各拖各的
+		int jf = -1, jl = -1;
+		for (int j = 0; j < plates; j++) {
+			if (!coupled[j]) continue;
+			if (jf < 0) jf = j;
+			jl = j;
+		}
+		for (int j = jf + 1; j < jl; j++) if (slot[j] >= 0) coupled[j] = true;
+		// 整块绕它的中心转 −turn、再横着挪 −shift
+		double cx = ox + hx * ac + nx * lc, cz = oz + hz * ac + nz * lc, c = Math.cos(-turn), s = Math.sin(-turn);
+		for (int j = 0; j < plates; j++) {
+			if (!coupled[j]) continue;
+			int i = slot[j];
+			double dx = laid.x(i) - cx, dz = laid.z(i) - cz;
+			double px = cx + dx * c - dz * s - nx * shift, pz = cz + dx * s + dz * c - nz * shift;
+			double qx = laid.headX(i) * c - laid.headZ(i) * s, qz = laid.headX(i) * s + laid.headZ(i) * c;
+			double py = Math.abs(laid.pitch(i)) < 0.1 ? settle(i, j, px, pz, qx, qz, probe) : laid.y(i);
+			laid.set(i, px, py, pz, qx, qz, laid.pitch(i));
+		}
+		// 车底下那块两头链上相邻、没压在车底下的板被拖着走
+		for (int j = 0; j < plates; j++) {
+			if (!coupled[j]) continue;
+			if (j > 0 && !coupled[j - 1]) follow(j, -1, probe);
+			if (j + 1 < plates && !coupled[j + 1]) follow(j, 1, probe);
+		}
+		revision++;
+	}
+
+	/**
+	 * 从挪过的第 j 块往链上 dir 那边一块块拖（没压在车底下、平放的已铺板）：每块与上一块共用的销跟着上一块，另一头对着自己原来那头的销，
+	 * 夹到离上一块 {@link #YAW_MAX} 以内（不分正反：折回叠着的两块一正一反）；挪不到 {@link #DRAG_EPS} 就停（往外都不动）。
+	 */
+	private void follow(int j, int dir, WheelHeightProbe probe) {
+		int i = slot[j];
+		double half = step / 32.0 * Math.cos(laid.pitch(i));
+		// 共用销 = 第 j 块朝 dir 那头的销（+s 头 = 板心 + 走向 × 半个板距）
+		double sx = laid.x(i) + dir * laid.headX(i) * half, sz = laid.z(i) + dir * laid.headZ(i) * half, ax = laid.headX(i), az = laid.headZ(i);
+		for (int k = j + dir; k >= 0 && k < plates; k += dir) {
+			int q = slot[k];
+			if (q < 0 || coupled[k]) return;
+			double hq = step / 32.0 * Math.cos(laid.pitch(q)), qx = laid.headX(q), qz = laid.headZ(q);
+			// 这一块近端销（朝 j 那头）/ 远端销
+			double nx = laid.x(q) - dir * qx * hq, nz = laid.z(q) - dir * qz * hq, fx = laid.x(q) + dir * qx * hq, fz = laid.z(q) + dir * qz * hq;
+			double ux = fx - sx, uz = fz - sz, ul = Math.sqrt(ux * ux + uz * uz);
+			if (ul > 1e-9) {
+				ux /= ul;
+				uz /= ul;
+			} else {
+				ux = dir * qx;
+				uz = dir * qz;
+			}
+			double rx = ax, rz = az;
+			if (ux * rx + uz * rz < 0.0) {
+				rx = -rx;
+				rz = -rz;
+			}
+			double cr = rx * uz - rz * ux;
+			if (Math.atan2(Math.abs(cr), rx * ux + rz * uz) > YAW_MAX) {
+				double c = Math.cos(YAW_MAX), s = Math.copySign(Math.sin(YAW_MAX), cr);
+				ux = rx * c - rz * s;
+				uz = rx * s + rz * c;
+			}
+			double gx = sx + 2.0 * hq * ux, gz = sz + 2.0 * hq * uz;
+			if (Math.hypot(gx - fx, gz - fz) < DRAG_EPS && Math.hypot(sx - nx, sz - nz) < DRAG_EPS) return;
+			double cx = 0.5 * (sx + gx), cz = 0.5 * (sz + gz), hx = dir * ux, hz = dir * uz;
+			double cy = Math.abs(laid.pitch(q)) < 0.1 ? settle(q, k, cx, cz, hx, hz, probe) : laid.y(q);
+			laid.set(q, cx, cy, cz, hx, hz, laid.pitch(q));
+			sx = gx;
+			sz = gz;
+			ax = ux;
+			az = uz;
+		}
+	}
+
+	/** 拖动的平板落在新位置的方块 / 已铺链条上（不算自己和链上邻块、不算比它原来板底高的）：板心高 m；没地面 → 原高。 */
+	private double settle(int i, int j, double x, double z, double hx, double hz, WheelHeightProbe probe) {
+		double y0 = laid.y(i), w = TrackPose.sideHalf(kind), lx = -hz * w, lz = hx * w, maxBottom = y0 - laid.bottomOff + VIS_TOL, g = Double.NaN;
+		for (int l = -1; l <= 1; l++) {
+			double qx = x + lx * l, qz = z + lz * l;
+			double t = probe == null ? Double.NaN : probe.top(qx, qz, y0 + 0.6, y0 - 4.0);
+			if (!(t <= g)) g = t;
+			double c = laid.top(qx, qz, REST_GROW, j, l == 0 ? NEAR_SHRINK : -1.0, maxBottom);
+			if (Double.isFinite(c) && !(c <= g)) g = c;
+		}
+		return Double.isFinite(g) ? g + laid.bottomOff : y0;
+	}
+
+	/**
+	 * 存下第 e 段此刻（从锚起）的地面路径（{@link #path}，np 个点）给画面摆挂着的板。起点同 {@link #setPlate}：折回 = 锚销正上方抬一个板厚
+	 * （叠在锚那块上）；起点抬高（爬上一层）= 往回挪到新板板心离锚那块 ≤ {@link #MAX_GAP} 个板距处；否则 = 锚销。
+	 */
+	private void storeSpan(int e, int np) {
+		double[] xs = spX[e], ys = spY[e], zs = spZ[e];
+		double rise = pathY0 - anchorY[e], target = step / 16.0, shift = 0.0;
+		if (!foldBack && rise > STEP_TOL) shift = Math.max(0.0, target - Math.sqrt(Math.max(0.0, MAX_GAP * MAX_GAP * target * target - rise * rise)));
+		int k = 0;
+		xs[k] = anchorX[e] - pathDx * shift;
+		ys[k] = pathY0;
+		zs[k++] = anchorZ[e] - pathDz * shift;
+		for (int i = 0; i < np && k < xs.length; i++) {
+			double x = anchorX[e] + pathDx * pathR[i], y = pathY[i], z = anchorZ[e] + pathDz * pathR[i];
+			if (Math.abs(x - xs[k - 1]) + Math.abs(y - ys[k - 1]) + Math.abs(z - zs[k - 1]) < 1e-9) continue;
+			xs[k] = x;
+			ys[k] = y;
+			zs[k++] = z;
+		}
+		spN[e] = k;
+		spDx[e] = pathDx;
+		spDz[e] = pathDz;
+	}
+
 	/**
 	 * 铺板路径：第 e 段锚 → (tx, tz) 水平方向（{@link #pathDx} / {@link #pathDz}），点 {水平离锚 m, 板心高 m}（{@link #pathR} / {@link #pathY}）。
+	 * 方向先夹（{@link #clampDir}）：离锚那块（折回 = 它的反向）、离车身走向各 {@link #YAW_MAX} 以内。
 	 * 起点 = 锚；锚悬着（坑边垂下的板）→ 先竖直落到它下面；锚跟前（{@link #FOLD_R} 内）高出一点（≤ 一个板厚：折回叠在锚那块上 / 贴着一层
 	 * 已铺的板）→ 起点抬上去（销处拉开，新板平放在上面，不竖起来）；之后每 {@link #PATH_DS} m 一点，板平放在那里的板心高（{@link #restAt}）；
 	 * 相邻两点陡过 {@link #STEEP} → 换成竖直一段（往下：在低的那边离棱一个板厚；往上：在低的这边离棱一个板厚）。返回点数。
@@ -491,34 +801,33 @@ public final class TrackUnwind {
 		}
 		double ds = Math.max(PATH_DS, r / (pathR.length - 12)), gap = plateGap();
 		double yTop = Math.max(yRef, anchorY[e]);
-		// 起点抬高：锚跟前（竖直段放不下的距离内）最高处高出 ≤ 一个板厚（折回叠在锚那块上 / 贴着一层已铺的板）→ 起点抬到那里
 		pathY0 = anchorY[e];
 		int near = e == 0 ? j + 1 : j - 1, ni = near >= 0 && near < plates ? slot[near] : -1;
-		if (ni >= 0 && r < FOLD_MIN * step / 16.0) {
-			// 铺板点就在锚跟前、略落在锚那块身上（上一块的销甩过了一点）：顺着上一块接着往外铺，不为几厘米掉头叠回去
-			double ox = (e == 0 ? -1.0 : 1.0) * laid.headX(ni), oz = (e == 0 ? -1.0 : 1.0) * laid.headZ(ni);
-			if (pathDx * ox + pathDz * oz < 0.0) {
-				pathDx = ox;
-				pathDz = oz;
-			}
+		double ox = 0.0, oz = 0.0;
+		if (ni >= 0) {
+			ox = (e == 0 ? -1.0 : 1.0) * laid.headX(ni);
+			oz = (e == 0 ? -1.0 : 1.0) * laid.headZ(ni);
+		}
+		// 铺板点就在锚正上方附近（不到 1/4 个板距）：方向照上一次的（D 在锚上头晃时折回 / 不折回不来回翻）
+		if (r < 0.25 * step / 16.0 && (spN[e] > 0 || spDirOk[e])) {
+			pathDx = spDx[e];
+			pathDz = spDz[e];
 		}
 		// 锚那块只在折回（朝它板身上走）时算地面；往旁边拐时销处那一角本来就和它叠着，不爬上去
-		foldBack = ni >= 0 && pathDx * laid.headX(ni) * (e == 0 ? -1.0 : 1.0) + pathDz * laid.headZ(ni) * (e == 0 ? -1.0 : 1.0) < FOLD_DOT;
-		if (ni >= 0 && !foldBack) {
-			// 履带板只能上下折、不能往旁边掰：一个销最多往旁边拐 YAW_MAX（铺板点甩到旁边时链条一块块弯过去，不一下拐 90° 钻到上一段底下）
-			double ox = (e == 0 ? -1.0 : 1.0) * laid.headX(ni), oz = (e == 0 ? -1.0 : 1.0) * laid.headZ(ni);
-			double cr = ox * pathDz - oz * pathDx, dt = ox * pathDx + oz * pathDz;
-			if (Math.atan2(Math.abs(cr), dt) > YAW_MAX) {
-				double cy = Math.cos(YAW_MAX), sy = Math.sin(YAW_MAX) * Math.signum(cr == 0.0 ? 1.0 : cr);
-				pathDx = ox * cy - oz * sy;
-				pathDz = oz * cy + ox * sy;
-			}
-		}
-		double rs = Math.max(FOLD_R, gap + PATH_DS), yf = Double.NEGATIVE_INFINITY;
+		foldBack = ni >= 0 && pathDx * ox + pathDz * oz < FOLD_DOT;
+		if (ni >= 0) clampDir(foldBack ? -ox : ox, foldBack ? -oz : oz);
+		// 方向夹过 / 照上一次的：只走到 D 在这个方向上的投影（D 在旁边 / 身后 → 路径短，挂着那截从这里直接到 D，不先顺着这个方向铺出去再折回来）
+		r = Math.max(0.0, dx * pathDx + dz * pathDz);
+		double rs = Math.max(FOLD_R, gap + PATH_DS), yf = Double.NEGATIVE_INFINITY, yt = Double.NEGATIVE_INFINITY;
 		for (double q = PATH_DS; q < rs + 1e-9; q += PATH_DS) {
-			yf = Math.max(yf, restAt(anchorX[e] + pathDx * q, anchorZ[e] + pathDz * q, yTop, anchorY[e], probe, j, Double.NEGATIVE_INFINITY));
+			double qx = anchorX[e] + pathDx * q, qz = anchorZ[e] + pathDz * q;
+			yf = Math.max(yf, restAt(qx, qz, yTop, anchorY[e], probe, j, Double.NEGATIVE_INFINITY));
+			restTerrain = true;
+			yt = Math.max(yt, restAt(qx, qz, yTop, anchorY[e], probe, j, Double.NEGATIVE_INFINITY));
+			restTerrain = false;
 		}
-		double fold = yf > anchorY[e] + STEP_TOL && yf <= anchorY[e] + laid.topOff + laid.bottomOff + STEP_TOL ? yf : Double.NaN;
+		// 只有高出来的是已铺的板（折回 / 叠一层）才抬起点；方块台阶（爬坑壁到顶那一下）照常竖着 / 斜着搭上去，不平着悬在坑边
+		double fold = yf > anchorY[e] + STEP_TOL && yf <= anchorY[e] + laid.topOff + laid.bottomOff + STEP_TOL && yt < yf - 1e-4 ? yf : Double.NaN;
 		int np = 0;
 		if (Double.isFinite(fold)) {
 			pathY0 = fold;
@@ -533,15 +842,24 @@ public final class TrackUnwind {
 				pathY[np++] = y0;
 			}
 		}
-		// 上一段竖直段（或起点）的水平位置：往上的台阶竖直段不早于它
-		double wall = 0.0;
+		// 上一段竖直段（或起点）的水平位置：往上的台阶竖直段不早于它。D 往前一个板厚以内就是往上的台阶（D 贴着坑的远壁 / 墙）：也探出去，
+		// 那一段竖着爬的放进路径（挂着那截顺着壁爬上去再到 D，不斜着贴进壁里）；探出去的别的点最后去掉
+		double wall = 0.0, rEnd = r > 1e-6 ? r + gap + PATH_DS : r;
 		for (int i = 1; np < pathR.length - 4; i++) {
-			double ri = Math.min(r, i * ds), last = pathY[np - 1], lastR = pathR[np - 1];
+			double ri = Math.min(rEnd, i * ds), last = pathY[np - 1], lastR = pathR[np - 1];
+			// D 的投影处一定取一点（路径到那里为止，探出去的最后去掉）
+			if (lastR < r - 1e-9 && ri > r) {
+				ri = r;
+				i--;
+			}
 			if (ri <= lastR) {
-				if (ri >= r) break;
+				if (ri >= rEnd) break;
 				continue;
 			}
+			// 探出 D 之外的只看方块（已铺的板 / 叠着的不算墙）
+			restTerrain = ri > r + 1e-9;
 			double yi = restAt(anchorX[e] + pathDx * ri, anchorZ[e] + pathDz * ri, yTop, last, probe, j, last);
+			restTerrain = false;
 			if (Double.isFinite(fold) && ri <= rs && yi < pathY0) yi = pathY0;
 			double dy = yi - last;
 			if (Math.abs(dy) > STEP_TOL && Math.abs(dy) > STEEP * (ri - lastR)) {
@@ -588,9 +906,38 @@ public final class TrackUnwind {
 				pathR[np] = ri;
 				pathY[np++] = yi;
 			}
-			if (ri >= r) break;
+			if (ri >= rEnd) break;
 		}
+		while (np > 1 && pathR[np - 1] > r + 1e-9) np--;
 		return np;
+	}
+
+	/**
+	 * 履带板只能上下折、往旁边最多拐 {@link #YAW_MAX}：铺板方向夹到离 (rx, rz)（锚那块朝外 / 折回时反向）YAW_MAX 以内，再尽量夹到离车身走向
+	 * （{@link #axis}）YAW_MAX 以内——两个范围有交集取交集（新板接着锚那块、又顺着挂着那截到车上的方向）；没交集 → 锚那块那边离车身最近
+	 * 的那头（剩下的车下一步拖，{@link #couple}）。
+	 */
+	private void clampDir(double rx, double rz) {
+		double th = Math.atan2(rx * pathDz - rz * pathDx, rx * pathDx + rz * pathDz), lo = -YAW_MAX, hi = YAW_MAX;
+		if (vAxX != 0.0 || vAxZ != 0.0) {
+			double vx = vAxX, vz = vAxZ;
+			if (vx * rx + vz * rz < 0.0) {
+				vx = -vx;
+				vz = -vz;
+			}
+			double tv = Math.atan2(rx * vz - rz * vx, rx * vx + rz * vz), l2 = Math.max(lo, tv - YAW_MAX), h2 = Math.min(hi, tv + YAW_MAX);
+			if (l2 <= h2) {
+				lo = l2;
+				hi = h2;
+			} else {
+				lo = hi = tv > 0.0 ? YAW_MAX : -YAW_MAX;
+			}
+		}
+		double tc = Math.max(lo, Math.min(hi, th));
+		if (tc == th) return;
+		double c = Math.cos(tc), s = Math.sin(tc);
+		pathDx = rx * c - rz * s;
+		pathDz = rx * s + rz * c;
 	}
 
 	/** 竖着靠墙 / 坑壁的板离墙多远 m（板心到墙：半个板厚 + 齿 + 1 cm）。 */
@@ -636,37 +983,50 @@ public final class TrackUnwind {
 			double qx = x + lx * l, qz = z + lz * l;
 			double t = probe == null ? Double.NaN : probe.top(qx, qz, yRef + 0.6, yRef - 4.0);
 			if (!(t <= g)) g = t;
+			if (restTerrain) continue;
 			double c = laid.top(qx, qz, REST_GROW, j, l == 0 && foldBack ? NEAR_SHRINK : -1.0, maxBottom);
 			if (Double.isFinite(c) && !(c <= g)) g = c;
 		}
 		return Double.isFinite(g) ? g + laid.bottomOff : fallback;
 	}
 
-	/** 一块板平放在 (x, z) 时板心多高 m（方块 / 已铺链条上齿尖贴地）；没有地面 → yRef。 */
-	private double restY(double x, double z, double yRef, WheelHeightProbe probe) {
-		double g = ground(x, z, yRef, probe);
-		return Double.isFinite(g) ? g + laid.bottomOff : yRef;
-	}
-
-	/** 中途收尾（这一排格数 / 板数变了、强制甩带）：还在车上的板按此刻环带位置落到地上，直接 {@link #DONE}。 */
+	/** 中途收尾（这一排格数 / 板数变了、强制甩带）：还在车上 / 挂着的板按此刻摆的位置落到地上，直接 {@link #DONE}。 */
 	public void finishNow(TrackLoop loop, WheelHeightProbe probe) {
 		if (state == NONE || state == DONE) return;
 		zone(loop);
-		for (int j = 0; j < plates; j++) {
-			if (slot[j] >= 0) continue;
-			double p = state == CIRCULATE ? phase : j < a ? phaseF : phaseR;
-			cur.point(sAt(j, p), pt);
-			freeze(j, pt[0], pt[1], 1.0, probe);
-		}
 		if (state == CIRCULATE) {
+			for (int j = 0; j < plates; j++) {
+				if (slot[j] >= 0) continue;
+				cur.point(sAt(j, phase), pt);
+				freeze(j, pt[0], pt[1], 1.0, probe);
+			}
 			a = 0;
 			b = plates;
 		} else {
+			fixAnchors();
+			double[] ys = new double[plates], zs = new double[plates], rots = new double[plates], w = new double[6 * plates];
+			int[] sl = new int[plates];
+			for (int j = 0; j < plates; j++) sl[j] = slot[j];
+			int fn = floorN;
+			floorN = 0;
+			tailOn[0] = tailOn[1] = false;
+			for (int e = 0; e < 2; e++) layoutPiece(e, 1.0, frame, ys, zs, rots, sl, w);
+			floorN = fn;
+			for (int j = 0; j < plates; j++) {
+				if (slot[j] >= 0) continue;
+				if (sl[j] == SPAN) {
+					toLoop(w[6 * j], w[6 * j + 1], w[6 * j + 2], tmp);
+					freeze(j, tmp[0], tmp[1], 1.0, probe);
+				} else {
+					freeze(j, ys[j], zs[j], 1.0, probe);
+				}
+			}
 			laidF = a;
 			laidR = plates - b;
 		}
 		state = DONE;
 		tailOn[0] = tailOn[1] = false;
+		revision++;
 	}
 
 	/** 整条链（链上顺序，标签 = j）：交给 {@link ThrownTrackEntity}；还在车上的板不在里面。 */
@@ -683,43 +1043,605 @@ public final class TrackUnwind {
 	// ---- 画面 ----
 
 	/**
-	 * 画面：链上第 j 块（0 = 自由端 A … plates − 1 = 自由端 B）。还在车上的 → ys / zs / rots = 环带坐标（右侧 px / link rotX），
-	 * slots[j] = −1；已定住的 → slots[j] = {@link #layer} 里的下标（世界坐标）。{@code partial} 0..1 = 上一 tick → 这一 tick 插值。
-	 * 返回块数（数组至少 {@link #plates} 长）。
+	 * 画面：链上第 j 块（0 = 自由端 A … plates − 1 = 自由端 B）。slots[j] ≥ 0 = 已定住（{@link #layer} 里的下标，世界坐标）；
+	 * {@link #ON_LOOP} = 还在车上（ys / zs / rots = 环带坐标：右侧 px / link rotX）；{@link #SPAN} = 挂在车和地之间（world[6j..6j+5] =
+	 * 板心 x y z m、走向 hx hz（链上 +s，水平单位向量）、俯仰 rad）。{@code fr} = 画的那一刻的排架，{@code partial} 0..1 = 上一 tick →
+	 * 这一 tick 插值。先 {@link #row}、{@link #refloor}。返回块数（ys / zs / rots / slots 至少 {@link #plates} 长，world 6 × plates）。
+	 * <p>
+	 * 铺链时每段从锚起一个销一个销往外摆（相邻两销正好一个板距）：挂着那截（长 = 插值的 {@link #owed}，不短于锚到 D 的直线）先沿存下的
+	 * 地面路径躺、剩下的拉直到 D；再往外绕在车上（环带，上段塌到负重轮顶、不压进地面）；自由端的断头按离 D 多远混合摆动的销。挂着那截的板
+	 * 走向在锚那块与车身走向之间均分（每个销往旁边拐得一样多）。
 	 */
-	public int layout(TrackLoop loop, double partial, double[] ys, double[] zs, double[] rots, int[] slots) {
+	public int layout(TrackLoop loop, double partial, double[] fr, double[] ys, double[] zs, double[] rots, int[] slots, double[] world) {
 		if (state == NONE) return 0;
 		zone(loop);
 		double f = Math.max(0.0, Math.min(1.0, partial));
-		double ph = prevPhase + (phase - prevPhase) * f, phF = prevPhaseF + (phaseF - prevPhaseF) * f,
-				phR = prevPhaseR + (phaseR - prevPhaseR) * f;
+		for (int j = 0; j < plates; j++) slots[j] = slot[j];
+		if (state == LAYING) {
+			for (int e = 0; e < 2; e++) layoutPiece(e, f, fr, ys, zs, rots, slots, world);
+			return plates;
+		}
+		double ph = prevPhase + (phase - prevPhase) * f;
 		for (int j = 0; j < plates; j++) {
-			slots[j] = slot[j];
 			if (slot[j] >= 0) continue;
-			place(sAt(j, state == CIRCULATE ? ph : j < a ? phF : phR), tmp);
+			place(sAt(j, ph), tmp);
 			ys[j] = tmp[0] - sag(tmp[0], tmp[1], tmp[3]);
 			zs[j] = tmp[1];
 			rots[j] = tmp[2];
-			// 铺链时这一排是光负重轮：没压着地的端格接地圆会往下耷拉、车也会转出 C 段，挂着的板贴着地面放（外表面含齿不低于地面）
-			if (state == LAYING) ys[j] += aboveFloor(ys[j], zs[j], rots[j]);
-		}
-		for (int e = 0; e < 2; e++) {
-			if (!tailOn[e]) continue;
-			double[] q = pin[e], o = pinOld[e];
-			for (int u = 0; u < TAIL; u++) {
-				int j = e == 0 ? u : plates - 1 - u, out = TAIL - u, in = out - 1;
-				double zo = o[2 * out] + (q[2 * out] - o[2 * out]) * f, yo = o[2 * out + 1] + (q[2 * out + 1] - o[2 * out + 1]) * f;
-				double zi = o[2 * in] + (q[2 * in] - o[2 * in]) * f, yi = o[2 * in + 1] + (q[2 * in + 1] - o[2 * in + 1]) * f;
-				// 板的走向 = 链上 +s：A 端从端头指向挂点，B 端从挂点指向端头
-				double tz = e == 0 ? zi - zo : zo - zi, ty = e == 0 ? yi - yo : yo - yi, l = Math.sqrt(tz * tz + ty * ty);
-				ys[j] = 0.5 * (yo + yi);
-				zs[j] = 0.5 * (zo + zi);
-				if (l > 1e-9) rots[j] = TrackLoop.linkAngle(ty / l, tz / l);
-				// 画的那一刻的位姿下也不压进地面（销按 tick 的位姿夹过，画面位姿差一 tick 的位移）
-				ys[j] += aboveFloor(ys[j], zs[j], rots[j]);
-			}
 		}
 		return plates;
+	}
+
+	/** 没存路径（刚读档 / 重建、还没 step / refloor）时挂着那截按锚 → D 的水平方向。 */
+	private double fbX, fbZ;
+	/** 车上的销往上抬多少 px（{@link #layoutPiece}）；相邻两销抬的差最多 px。 */
+	private double[] lift = new double[0], xLift = new double[0];
+	private static final double LIFT_RAMP = 0.8;
+
+	/** 这一段第一个在车上的销（{@link #pOn}；没有 = n + 1）。 */
+	private int m0(int n) {
+		int k = 0;
+		while (k <= n && !pOn[k]) k++;
+		return k;
+	}
+	private final double[] tw2 = new double[3];
+	/** 上一 tick 的 D（水平，{@link #layPiece}；NaN = 没有）。 */
+	private final double[] dLastX = {Double.NaN, Double.NaN}, dLastZ = {Double.NaN, Double.NaN};
+	private static final double PULL_EPS = 1e-3;
+	/** {@link #spanBight}：路径上比 U 底高出这么多 m 以上的点算垂下来那条边。 */
+	private static final double BIGHT_MIN = 0.02;
+	/** {@link #taut} 查挂着那截底下已铺的板的步长 m。 */
+	private static final double TAUT_DS = 0.04;
+	/** {@link #taut} 从已铺的板上头过时多留的空 m（斜着过时板底比板心到齿尖低一点）。 */
+	private static final double TAUT_GAP = 0.01;
+
+	private void layoutPiece(int e, double f, double[] fr, double[] ys, double[] zs, double[] rots, int[] slots, double[] world) {
+		int n = e == 0 ? a - laidF : plates - b - laidR, ja = e == 0 ? a - laidF : b + laidR - 1;
+		if (n <= 0 || ja < 0 || ja >= plates || slot[ja] < 0) return;
+		if (pOn.length < n + 1) {
+			int m = Math.max(n + 1, plates + 1);
+			lift = new double[m];
+			pOn = new boolean[m];
+			pY = new double[m];
+			pZ = new double[m];
+			pWx = new double[m];
+			pWy = new double[m];
+			pWz = new double[m];
+			xLift = new double[m];
+		}
+		for (int k = 0; k <= n; k++) xLift[k] = 0.0;
+		double p = step / 16.0, sl = e == 0 ? sLF : sLR, sg = e == 0 ? -1.0 : 1.0, thick = TrackPose.beltPx(kind) / 2.0 + TrackChainLayer.GROUSER_PX;
+		// D（链离开车的地方）：先按它那处的地面抬（在 D 处折回 {@link #foldAt}：不低于挂着那截上面一个板厚）
+		cur.point(sl, pt);
+		double dly = pt[0] - sag(pt[0], pt[1], pt[3]), dlz = pt[1];
+		double fold = foldAt(e, fr, wx(fr, dly, dlz), wz(fr, dly, dlz)), foldY = Double.NEGATIVE_INFINITY, dfl = floorAt(dlz);
+		if (fold > 0.0 && Double.isFinite(dfl)) foldY = dfl + 16.0 * (laid.bottomOff + fold * (laid.topOff + laid.bottomOff));
+		double dLift = Math.max(0.0, Math.max(Double.isFinite(dfl) ? dfl + thick - dly : 0.0, foldY - dly));
+		// 挂着那截起点：存下的路径起点在折回时抬了一个板厚（叠在锚那块上）；D 不在锚那块上头往回那边（挂着那截竖着 / 往外走）时不用抬——按锚 → D
+		// 往回（锚那块朝外的反向）的程度在锚的销与抬起的起点之间取（D 正上方 = 销，往回平着 = 抬起）
+		int ia = slot[ja];
+		double hax = sg * laid.headX(ia), haz = sg * laid.headZ(ia);
+		s0X[e] = anchorX[e];
+		s0Y[e] = anchorY[e];
+		s0Z[e] = anchorZ[e];
+		if (spN[e] > 0) {
+			double vx = wx(fr, dly + dLift, dlz) - anchorX[e], vy = wy(fr, dly + dLift, dlz) - anchorY[e], vz = wz(fr, dly + dLift, dlz) - anchorZ[e];
+			double vl = Math.sqrt(vx * vx + vy * vy + vz * vz), kf = vl > 1e-6 ? Math.max(0.0, Math.min(1.0, -(vx * hax + vz * haz) / vl)) : 1.0;
+			s0X[e] += (spX[e][0] - anchorX[e]) * kf;
+			s0Y[e] += (spY[e][0] - anchorY[e]) * kf;
+			s0Z[e] += (spZ[e][0] - anchorZ[e]) * kf;
+		}
+		double sx = s0X[e], sy = s0Y[e], sz = s0Z[e];
+		double ex = wx(fr, dly + dLift, dlz) - sx, ey = wy(fr, dly + dLift, dlz) - sy, ez = wz(fr, dly + dLift, dlz) - sz;
+		double L = prevOwed[e] + (owed[e] - prevOwed[e]) * f, straight = Math.sqrt(ex * ex + ey * ey + ez * ez);
+		if (!(L >= straight)) L = straight;
+		// 两遍：D 按车上那几块抬完后从锚拉过去比 L 还长（台阶 / 坑的棱绷着）→ L 取那么长再摆一遍（车上的链顺着环带多送出去一点，板距不拉长）。
+		// 外面再一遍：D 跟前车上的板压在挂着那截上面（在 D 处折回）→ 那几个销抬到它上面一个板厚再摆（{@link #overSpan}）
+		double dLift0 = dLift, L0 = L;
+		int m = 0;
+		double dx = 0.0, dy = 0.0, dz = 0.0, xs = 0.0;
+		for (int it = 0; ; it++) {
+			L = L0;
+			for (int pass = 0; pass < 2; pass++) {
+				dLift = dLift0;
+				for (int k = 0; k <= n; k++) {
+					pOn[k] = k * p >= L;
+					if (!pOn[k]) continue;
+					// 先不抬（下面连 D 整段一起抬，相邻两销抬得差不多：板距不拉长）
+					cur.point(sl + sg * 16.0 * (k * p - L), pt);
+					pY[k] = pt[0] - sag(pt[0], pt[1], pt[3]);
+					pZ[k] = pt[1];
+				}
+				// 断头：摆动的销与顺着环带的销按挂点离 D 多远、挂点往里还在上段上多远混合（挂点离 D 两个板距以上、往里两个板距都还在上段上 = 全按
+				// 摆动；挂点到端轮弧上 / 到 D 时全贴回环带：自由端顺着端轮绕着、最后几块顺着端轮铺下，不从端轮上甩下来叠在往里那截链上）
+				if (tailOn[e] && n > TAIL) {
+					double sp = sl + sg * 16.0 * Math.max(0.0, (n - TAIL) * p - L), top = 0.0;
+					for (; top < 2.0 * step; top += 1.0) {
+						cur.point(sp - sg * top, pt);
+						if (pt[3] > -0.9) break;
+					}
+					// 画面上挂着那截比 tick 时送出的长 / 短（拉直 / 抬 D 补的）：环带上的链整段顺着环带挪了，摆动的断头只是平移过去（会离开轮子），挪得多就贴回环带
+					double lo = prevOwed[e] + (owed[e] - prevOwed[e]) * f, slip = Double.isFinite(lo) ? Math.abs(L - lo) : 0.0;
+					double w = Math.max(0.0, Math.min(1.0, ((n - TAIL) * p - L) / (2.0 * p))) * Math.min(1.0, top / (2.0 * step))
+							* Math.max(0.0, 1.0 - slip / (0.25 * p));
+					if (w > 0.0) {
+						double[] q = pin[e], o = pinOld[e];
+						// 摆动的销跟着画的这一刻的挂点（tick 时的挂点与插值后的环带位置差一 tick 送出的链）
+						int kp = n - TAIL;
+						double oz = pZ[kp] - (o[0] + (q[0] - o[0]) * f), oy = pY[kp] - (o[1] + (q[1] - o[1]) * f);
+						for (int t = 1; t <= TAIL; t++) {
+							int k = n - TAIL + t;
+							double zt = o[2 * t] + (q[2 * t] - o[2 * t]) * f + oz, yt = o[2 * t + 1] + (q[2 * t + 1] - o[2 * t + 1]) * f + oy;
+							pY[k] += (yt - pY[k]) * w;
+							pZ[k] += (zt - pZ[k]) * w;
+						}
+						// 混出来的自由端那一节往上翘（摆动的与环带上的不一样高）：同 {@link #tails} 绕里面那个销压平，压进轮子就推回去搭在上面
+						double fz = pZ[n] - pZ[n - 1], fy = pY[n] - pY[n - 1], uy = fr[4], uz = fr[7], ul = Math.sqrt(uy * uy + uz * uz);
+						uy = ul > 1e-6 ? uy / ul : 1.0;
+						uz = ul > 1e-6 ? uz / ul : 0.0;
+						double wu = fy * uy + fz * uz;
+						if (wu > 0.0) {
+							double hz = uy, hy = -uz;
+							if (hz * fz + hy * fy < 0.0) {
+								hz = -hz;
+								hy = -hy;
+							}
+							tw[0] = pZ[n - 1] + step * hz;
+							tw[1] = pY[n - 1] + step * hy;
+							pushWheels(tw, 0);
+							double gz = tw[0] - pZ[n - 1], gy = tw[1] - pY[n - 1], gl = Math.sqrt(gz * gz + gy * gy);
+							if (gl > 1e-9 && gy * uy + gz * uz < wu) {
+								pZ[n] = pZ[n - 1] + gz * step / gl;
+								pY[n] = pY[n - 1] + gy * step / gl;
+							}
+						}
+					}
+				}
+				// 车上的板整块不压进地面（{@link #floor}：两个销与板身中间几处；在 D 处折回时不低于挂着那截上面一个板厚），连 D 在内相邻两销抬的差
+				// 不超过 LIFT_RAMP（搭在已铺板 / 台阶边上那一下前后几块一起抬成斜坡，不在一块板上抬出一个台阶把板距拉长）
+				m = m0(n);
+				for (int k = m; k <= n; k++) {
+					// 在 D 处折回只管 D 跟前那几块（往外走远了的、上段 / 断头不抬）
+					double fl = floorAt(pZ[k]), need = Math.max(Double.isFinite(fl) ? fl + thick - pY[k] : 0.0, k <= m + 2 ? foldY - pY[k] : 0.0);
+					lift[k] = Math.max(Math.max(0.0, need), xLift[k]);
+				}
+				for (int k = m - 1; k < n; k++) {
+					if (k + 1 < m) continue;
+					// 板外表面（销连线往外法向挪半个板厚 + 齿，前中后五处）对地面：竖着的板（端轮弧上贴着坑壁 / 台阶）外表面是水平朝外的，
+					// 台阶侧面也查得到；两个地面采样之间按高的那个（{@link #floorTop}：台阶不抹成斜坡）
+					double y0 = k < m ? dly : pY[k], z0 = k < m ? dlz : pZ[k], ty = sg * (pY[k + 1] - y0), tz = sg * (pZ[k + 1] - z0), sl0 = Math.sqrt(ty * ty + tz * tz), need = 0.0;
+					double ny = sl0 > 1e-9 ? -tz / sl0 : -1.0, nz = sl0 > 1e-9 ? ty / sl0 : 0.0;
+					for (int q = 0; q <= 4; q++) {
+						double t = 0.25 * q, yq = y0 + (pY[k + 1] - y0) * t + ny * thick, zq = z0 + (pZ[k + 1] - z0) * t + nz * thick, fl = floorTop(zq);
+						if (Double.isFinite(fl)) need = Math.max(need, fl - yq);
+					}
+					if (k < m) dLift = Math.max(dLift, need);
+					else lift[k] = Math.max(lift[k], need);
+					lift[k + 1] = Math.max(lift[k + 1], need);
+				}
+				double fr0 = m <= n ? Math.min(1.0, (m * p - L) / p) : 1.0;
+				if (m <= n) lift[m] = Math.max(lift[m], dLift - LIFT_RAMP * fr0);
+				for (int k = m + 1; k <= n; k++) lift[k] = Math.max(lift[k], lift[k - 1] - LIFT_RAMP);
+				for (int k = n - 1; k >= m; k--) lift[k] = Math.max(lift[k], lift[k + 1] - LIFT_RAMP);
+				if (m <= n) dLift = Math.max(dLift, lift[m] - LIFT_RAMP * fr0);
+				for (int k = m; k <= n; k++) {
+					pY[k] += lift[k];
+					// 抬过 / 上段塌在负重轮顶上（{@link #sag}）后相邻两销比板距远 → 往里那个销拉回一个板距（链节不拉长，断头往里收一点）
+					if (k > m) {
+						double qz = pZ[k] - pZ[k - 1], qy = pY[k] - pY[k - 1], l = Math.sqrt(qz * qz + qy * qy);
+						if (l > step) {
+							pZ[k] = pZ[k - 1] + qz * step / l;
+							pY[k] = pY[k - 1] + qy * step / l;
+						}
+					}
+					pWx[k] = wx(fr, pY[k], pZ[k]);
+					pWy[k] = wy(fr, pY[k], pZ[k]);
+					pWz[k] = wz(fr, pY[k], pZ[k]);
+				}
+				// 挂着那截：锚 → 地面路径 → 拉直到（抬好的）D
+				dx = wx(fr, dly + dLift, dlz);
+				dy = wy(fr, dly + dLift, dlz);
+				dz = wz(fr, dly + dLift, dlz);
+				ex = dx - sx;
+				ez = dz - sz;
+				double eh = Math.sqrt(ex * ex + ez * ez), bl = Math.sqrt(fr[6] * fr[6] + fr[8] * fr[8]);
+				fbX = eh > 1e-6 ? ex / eh : bl > 1e-6 ? sg * fr[6] / bl : 1.0;
+				fbZ = eh > 1e-6 ? ez / eh : bl > 1e-6 ? sg * fr[8] / bl : 0.0;
+				// 存下的路径末端到 D 在路径方向上的投影还差多远（路径是上一 tick 的）
+				spExt[e] = 0.0;
+				if (spN[e] > 1) {
+					int nl = spN[e] - 1;
+					spExt[e] = Math.max(0.0, (dx - spX[e][nl]) * spDx[e] + (dz - spZ[e][nl]) * spDz[e]);
+				}
+				// 最短 = 从锚拉直；最长 = 整条存下的路径躺满再拉直到 D（再长的挂不下：多出来的留在车上，不顺着路径伸出去再折回来）
+				double need = spanExcess(e, 0.0, 0.0, dx, dy, dz), most = spN[e] > 1 ? spanExcess(e, spanLength(e), 0.0, dx, dy, dz) : Double.POSITIVE_INFINITY;
+				if (pass > 0) break;
+				if (need > L + 1e-4) L = need;
+				else if (L > most + 1e-4) L = Math.max(need, most);
+				else break;
+			}
+			xs = spanSolve(e, L, dx, dy, dz);
+			for (int k = 0; k < m && k <= n; k++) {
+				spanPin(e, k * p, L, xs, dx, dy, dz, tw);
+				pWx[k] = tw[0];
+				pWy[k] = tw[1];
+				pWz[k] = tw[2];
+			}
+			// 跨着 D 的那块（一头挂着、一头在车上）是直的，D 在它中间拐弯：它从 D 旁边已铺的板（车底下叠着的 / 锚那块）的棱上搭过去，不切进去——
+			// 挂着那头的销抬到板身离棱一个板心到齿尖
+			if (m >= 1 && m <= n && laid.count() > 0) {
+				double raise = 0.0;
+				for (int q = 1; q <= 3; q++) {
+					double t = 0.25 * q, qx = pWx[m - 1] + (pWx[m] - pWx[m - 1]) * t, qy = pWy[m - 1] + (pWy[m] - pWy[m - 1]) * t, qz = pWz[m - 1] + (pWz[m] - pWz[m - 1]) * t;
+					double top = laid.top(qx, qz, -0.01, -1);
+					if (Double.isFinite(top) && top < qy + laid.topOff) raise = Math.max(raise, (top + laid.bottomOff - qy) / (1.0 - t));
+				}
+				pWy[m - 1] += Math.min(raise, 0.5 * p);
+			}
+			if (it >= 3 || !overSpan(e, m, n, fr, sl, sg, L)) break;
+		}
+		// 链头最后一块跨着 D（m == n）、链头那头顺着端轮折回到挂着那截 / 已铺的板上面：挂着那头的销抬到这块板身（斜着按斜着的板厚）在它们上面
+		if (m == n && n >= 2) {
+			// 板斜着时板底到销连线竖直方向是 板心到齿尖 / cos(俯仰)，水平伸出 板心到齿尖 × sin(俯仰)（已铺的板脚印放宽这么多）
+			double raise = 0.0, fx = pWx[n] - pWx[n - 1], fy = pWy[n] - pWy[n - 1], fz = pWz[n] - pWz[n - 1], el = Math.sqrt(fx * fx + fy * fy + fz * fz);
+			double cp = el > 1e-9 ? Math.max(0.3, Math.sqrt(fx * fx + fz * fz) / el) : 1.0;
+			for (int q = 0; q <= 3; q++) {
+				double t = 0.25 * q, qx = pWx[n - 1] + fx * t, qy = pWy[n - 1] + fy * t, qz = pWz[n - 1] + fz * t;
+				double top = n >= 3 ? spanTop(n - 3, qx, qz, fr) : Double.NaN, lt = q > 0 && laid.count() > 0 ? laid.top(qx, qz, laid.bottomOff * Math.sqrt(Math.max(0.0, 1.0 - cp * cp)), 0.0, -1) : Double.NaN;
+				if (!(top >= lt)) top = lt;
+				if (Double.isFinite(top) && top < qy + laid.topOff) raise = Math.max(raise, (top + laid.bottomOff / cp - qy) / (1.0 - t));
+			}
+			pWy[n - 1] += Math.min(raise, 0.5 * p);
+		}
+		// 挂着那截的板走向：锚那块朝外方向 → 车身走向均分
+		double vbx = fr[6], vbz = fr[8], vl = Math.sqrt(vbx * vbx + vbz * vbz), phi = 0.0;
+		if (vl > 1e-6) {
+			vbx /= vl;
+			vbz /= vl;
+			if (vbx * hax + vbz * haz < 0.0) {
+				vbx = -vbx;
+				vbz = -vbz;
+			}
+			phi = Math.atan2(hax * vbz - haz * vbx, hax * vbx + haz * vbz);
+		}
+		double prevSg = sg;
+		for (int k = 0; k < n; k++) {
+			int j = e == 0 ? a - laidF - 1 - k : b + laidR + k;
+			if (pOn[k]) {
+				// 链上 +s：F 从外往里（销 k + 1 → k）、R 从里往外
+				double cy = sg * (pY[k + 1] - pY[k]), cz = sg * (pZ[k + 1] - pZ[k]), cl = Math.sqrt(cy * cy + cz * cz);
+				ys[j] = 0.5 * (pY[k] + pY[k + 1]);
+				zs[j] = 0.5 * (pZ[k] + pZ[k + 1]);
+				rots[j] = cl > 1e-9 ? TrackLoop.linkAngle(cy / cl, cz / cl) : 0.0;
+				slots[j] = ON_LOOP;
+				continue;
+			}
+			double cx = sg * (pWx[k + 1] - pWx[k]), cy = sg * (pWy[k + 1] - pWy[k]), cz = sg * (pWz[k + 1] - pWz[k]);
+			double ang = phi * (k + 1.0) / (m + 1.0), c = Math.cos(ang), s = Math.sin(ang);
+			double ux = hax * c - haz * s, uz = hax * s + haz * c;
+			double hh = Math.sqrt(cx * cx + cz * cz), cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
+			double sgn = hh > 0.2 * cl ? (cx * ux + cz * uz >= 0.0 ? 1.0 : -1.0) : prevSg;
+			prevSg = sgn;
+			double hx = sgn * ux, hz = sgn * uz;
+			world[6 * j] = 0.5 * (pWx[k] + pWx[k + 1]);
+			world[6 * j + 1] = 0.5 * (pWy[k] + pWy[k + 1]);
+			world[6 * j + 2] = 0.5 * (pWz[k] + pWz[k + 1]);
+			world[6 * j + 3] = hx;
+			world[6 * j + 4] = hz;
+			world[6 * j + 5] = Math.atan2(cy, cx * hx + cz * hz);
+			slots[j] = SPAN;
+		}
+	}
+
+	/**
+	 * D 跟前车上的几块（跨着 D 那块与销 m..m+5）有没有压进挂着那截（销 0..m-1，不相邻的板）：车上的板要在挂着的板上面一个板厚（在 D 处折回时车上那截
+	 * 叠在挂着那截上面）；要抬的记进 {@link #xLift}（px，环带 y），有就返回 true。
+	 */
+	private boolean overSpan(int e, int m, int n, double[] fr, double sl, double sg, double L) {
+		if (m < 2 || m > n || !(fr[4] > 0.3)) return false;
+		double h = laid.topOff + laid.bottomOff, hw = laid.halfWidth;
+		boolean any = false;
+		// 从跨着 D 那块（销 m-1 在挂着那截上，只能抬它车上那头）起
+		for (int k = m - 1; k < n && k <= m + 5; k++) {
+			for (int q = k < m ? 1 : 0; q <= 2; q++) {
+				double t = 0.5 * q, qx = pWx[k] + (pWx[k + 1] - pWx[k]) * t, qy = pWy[k] + (pWy[k + 1] - pWy[k]) * t, qz = pWz[k] + (pWz[k + 1] - pWz[k]) * t;
+				double need = 0.0;
+				for (int i = 0; i + 1 < m && i <= k - 2; i++) {
+					double sx = pWx[i + 1] - pWx[i], sz = pWz[i + 1] - pWz[i], l2 = sx * sx + sz * sz;
+					double u = l2 > 1e-12 ? Math.max(0.0, Math.min(1.0, ((qx - pWx[i]) * sx + (qz - pWz[i]) * sz) / l2)) : 0.5;
+					double cx = pWx[i] + sx * u - qx, cz = pWz[i] + sz * u - qz;
+					if (cx * cx + cz * cz > hw * hw) continue;
+					double ysp = pWy[i] + (pWy[i + 1] - pWy[i]) * u;
+					if (qy < ysp) continue;
+					need = Math.max(need, ysp + h - qy);
+				}
+				if (!(need > 1e-3)) continue;
+				double px = need * 16.0 / fr[4];
+				// 断头在摆时只抬下段上、往外再两个销也还在下段上的（抬起来顺着环带斜坡降下去，不把端轮弧上摆着的断头抬离端轮）
+				boolean flat = true;
+				if (tailOn[e])
+				for (int r = k; r <= Math.min(n, k + 3) && flat; r++) {
+					cur.point(sl + sg * 16.0 * (r * step / 16.0 - L), pt);
+					flat = pt[3] > 0.5;
+				}
+				// 抬得不多（不到 LIFT_RAMP：斜坡传不到下一个销）照抬
+				if (!flat && px > LIFT_RAMP) continue;
+				if (q <= 1 && k >= m) xLift[k] = Math.max(xLift[k], lift[k] + px);
+				// 跨着 D 那块：挂着那头不动，车上那头按 need / t 抬
+				if (q >= 1) xLift[k + 1] = Math.max(xLift[k + 1], lift[k + 1] + px * (k < m && q == 1 ? 2.0 : 1.0));
+				any = true;
+			}
+		}
+		return any;
+	}
+
+	/** 挂着那截第 0..last 块（销 pW）在水平 (x, z) 处的上表面 m（脚印 = 两销水平连线 × 板宽，收 1 cm）；没盖住 → NaN。 */
+	private double spanTop(int last, double x, double z, double[] fr) {
+		double best = Double.NaN, hw = laid.halfWidth - 0.01;
+		for (int i = 0; i <= last; i++) {
+			double sx = pWx[i + 1] - pWx[i], sz = pWz[i + 1] - pWz[i], hl = Math.sqrt(sx * sx + sz * sz), ux = hl > 1e-4 ? sx / hl : fr[6], uz = hl > 1e-4 ? sz / hl : fr[8];
+			double ul = Math.sqrt(ux * ux + uz * uz);
+			if (ul < 1e-9) continue;
+			ux /= ul;
+			uz /= ul;
+			double cx = x - 0.5 * (pWx[i] + pWx[i + 1]), cz = z - 0.5 * (pWz[i] + pWz[i + 1]), al = cx * ux + cz * uz, lt = -cx * uz + cz * ux;
+			if (Math.abs(al) > 0.5 * hl + 0.01 || Math.abs(lt) > hw) continue;
+			double y = hl > 0.3 * step / 16.0 ? 0.5 * (pWy[i] + pWy[i + 1]) + (pWy[i + 1] - pWy[i]) * al / hl : Math.max(pWy[i], pWy[i + 1]);
+			y += laid.topOff;
+			if (!(y <= best)) best = y;
+		}
+		return best;
+	}
+
+	/** 第 e 段挂着那截：存下的地面路径上离起点 x m 处（超出末端 = 末端；没存 → 锚 → D 的水平直线）→ out {x, y, z}。 */
+	private void spanGround(int e, double x, double[] out) {
+		int n = spN[e];
+		if (n <= 0) {
+			out[0] = anchorX[e] + fbX * x;
+			out[1] = anchorY[e];
+			out[2] = anchorZ[e] + fbZ * x;
+			return;
+		}
+		double[] xs = spX[e], ys = spY[e], zs = spZ[e];
+		double acc = 0.0;
+		for (int i = 1; i < n; i++) {
+			double x0 = i == 1 ? s0X[e] : xs[i - 1], y0 = i == 1 ? s0Y[e] : ys[i - 1], z0 = i == 1 ? s0Z[e] : zs[i - 1];
+			double dx = xs[i] - x0, dy = ys[i] - y0, dz = zs[i] - z0, l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			if (acc + l >= x && l > 1e-12) {
+				double u = (x - acc) / l;
+				out[0] = x0 + dx * u;
+				out[1] = y0 + dy * u;
+				out[2] = z0 + dz * u;
+				return;
+			}
+			acc += l;
+		}
+		// 超出末端：顺着路径方向接着躺到 D 在这个方向上的投影为止（路径是上一 tick 存的，D 这一刻又往前走了一点），再往外停在那里
+		// （{@link #layoutPiece} 把挂着那截限在路径 + 拉直那么长以内：不顺着路径伸出去再折回来）
+		double r = Math.max(0.0, Math.min(x - acc, spExt[e]));
+		out[0] = (n > 1 ? xs[n - 1] : s0X[e]) + spDx[e] * r;
+		out[1] = n > 1 ? ys[n - 1] : s0Y[e];
+		out[2] = (n > 1 ? zs[n - 1] : s0Z[e]) + spDz[e] * r;
+	}
+
+	/** 第 e 段存下的地面路径（从画面起点 {@link #s0X} 起，含 {@link #spExt}）全长 m。 */
+	private double spanLength(int e) {
+		double acc = spExt[e];
+		for (int i = 1; i < spN[e]; i++) {
+			double ex = spX[e][i] - (i == 1 ? s0X[e] : spX[e][i - 1]), ey = spY[e][i] - (i == 1 ? s0Y[e] : spY[e][i - 1]), ez = spZ[e][i] - (i == 1 ? s0Z[e] : spZ[e][i - 1]);
+			acc += Math.sqrt(ex * ex + ey * ey + ez * ez);
+		}
+		return acc;
+	}
+
+	/**
+	 * 挂着那截长 L 时沿地面躺到哪 x：x + 兜底 + |D − 兜底末端| = L。兜底（{@link #spanBight}）：链还没送够、在坑边垂成一个窄 U 时，往上爬那条边
+	 * 先沿路径方向水平挪开到离垂下来那条边一个板厚 + 2 cm 再拉直到 D：U 的两边不叠进去。
+	 */
+	private double spanSolve(int e, double L, double dx, double dy, double dz) {
+		if (spanExcess(e, 0.0, L, dx, dy, dz) >= 0.0) return 0.0;
+		double lo = 0.0, hi = L;
+		for (int i = 0; i < 30 && hi - lo > 1e-5; i++) {
+			double mid = 0.5 * (lo + hi);
+			if (spanExcess(e, mid, L, dx, dy, dz) < 0.0) lo = mid;
+			else hi = mid;
+		}
+		return lo;
+	}
+
+	private double spanExcess(int e, double x, double L, double dx, double dy, double dz) {
+		spanGround(e, x, tw2);
+		double w = spanBight(e, x, tw2, dx, dy, dz);
+		tw2[0] += spanHx(e) * w;
+		tw2[2] += spanHz(e) * w;
+		return x + w + taut(e, x, tw2, dx, dy, dz) - L;
+	}
+
+	/** 拉直那段（{@link #taut}）：竖直面里的折线 {水平离起点 m, 高 m}，点数 {@link #hullN}；候选点 {@link #candR} / {@link #candY}。 */
+	private final double[] hullR = new double[240], hullY = new double[240], candR = new double[240], candY = new double[240];
+	private int hullN;
+
+	/**
+	 * 挂着那截从地面路径上 x 处（g，已挪开兜底）拉直到 D：不是直线穿过去，是 g → D 竖直面里那些得从上面过的点的上凸包——路径上 x 之后那些点
+	 * （坑壁 / 台阶的棱：车走在链前头、链还没送够时绷在坑的远壁棱上）与 g → D 底下已铺的板（板顶 + 板心到齿尖：挂着那截从锚那块 / 叠着的板
+	 * 上面绕回 D，不从板里穿过去）。返回长度 m，折线存在 {@link #hullR} / {@link #hullY}。
+	 */
+	private double taut(int e, double x, double[] g, double dx, double dy, double dz) {
+		double hx = dx - g[0], hz = dz - g[2], H = Math.sqrt(hx * hx + hz * hz);
+		int n = spN[e], c = 0;
+		if (H > 1e-6) {
+			hx /= H;
+			hz /= H;
+			double acc = 0.0;
+			for (int i = 1; i < n && c < candR.length - 1; i++) {
+				double ex = spX[e][i] - (i == 1 ? s0X[e] : spX[e][i - 1]), ey = spY[e][i] - (i == 1 ? s0Y[e] : spY[e][i - 1]), ez = spZ[e][i] - (i == 1 ? s0Z[e] : spZ[e][i - 1]);
+				acc += Math.sqrt(ex * ex + ey * ey + ez * ez);
+				if (acc <= x + 1e-9) continue;
+				// g 正上方（竖着爬坑壁那段的上端）算在 g 旁边一点点：先竖着爬到棱上再过去，不斜着切进棱里
+				double r = (spX[e][i] - g[0]) * hx + (spZ[e][i] - g[2]) * hz;
+				if (r > -0.02 && r <= 1e-6) r = 1e-6;
+				if (!(r > 0.0) || r >= H - 1e-6) continue;
+				c = cand(c, r, spY[e][i]);
+			}
+			// g → D 底下已铺的板（脚印收 1 cm）
+			if (laid.count() > 0 && H < 2.0) {
+				double ds = Math.max(TAUT_DS, H / 24.0);
+				for (double r = ds; r < H - 1e-6 && c < candR.length - 1; r += ds) {
+					double top = laid.top(g[0] + hx * r, g[2] + hz * r, -0.01, -1);
+					if (Double.isFinite(top)) c = cand(c, r, top + laid.bottomOff + TAUT_GAP);
+				}
+			}
+		}
+		hullR[0] = 0.0;
+		hullY[0] = g[1];
+		hullN = 1;
+		for (int q = 0; q <= c; q++) {
+			double r = q < c ? candR[q] : Math.max(H, 0.0), y = q < c ? candY[q] : dy;
+			while (hullN >= 2) {
+				double ar = hullR[hullN - 1] - hullR[hullN - 2], ay = hullY[hullN - 1] - hullY[hullN - 2];
+				double br = r - hullR[hullN - 2], by = y - hullY[hullN - 2];
+				if (ar * by - ay * br < 0.0) break;
+				hullN--;
+			}
+			hullR[hullN] = r;
+			hullY[hullN++] = y;
+		}
+		double len = 0.0;
+		for (int q = 1; q < hullN; q++) {
+			double ar = hullR[q] - hullR[q - 1], ay = hullY[q] - hullY[q - 1];
+			len += Math.sqrt(ar * ar + ay * ay);
+		}
+		return len;
+	}
+
+	/** 候选点 (r, y) 按 r 插进 {@link #candR} / {@link #candY}（c 个已排好）；返回新个数。 */
+	private int cand(int c, double r, double y) {
+		int q = c;
+		while (q > 0 && candR[q - 1] > r) {
+			candR[q] = candR[q - 1];
+			candY[q] = candY[q - 1];
+			q--;
+		}
+		candR[q] = r;
+		candY[q] = y;
+		return c + 1;
+	}
+
+	/**
+	 * 挂着那截从地面路径上 x 处（g，U 底）到 D 之前先水平挪开多远 m（见 {@link #spanSolve}）：垂下来那条边 = 路径前面与锚往里两块已铺板里比 g 高
+	 * 一个板厚以上的部分；U 底离它水平不到一个板厚 + 2 cm 才挪；往上爬不到一个板厚时按爬的高度渐变。
+	 */
+	private double spanBight(int e, double x, double[] g, double dx, double dy, double dz) {
+		double h = laid.topOff + laid.bottomOff, rise = dy - g[1];
+		int n = spN[e];
+		if (!(rise > 0.0) || n <= 1) return 0.0;
+		double hx = spDx[e], hz = spDz[e], x0 = s0X[e], z0 = s0Z[e], wall = Double.NEGATIVE_INFINITY, acc = 0.0, depth = 0.0;
+		for (int q = 0; q < 3; q++) {
+			int j = e == 0 ? a - laidF + q : b + laidR - 1 - q, i = j >= 0 && j < plates ? slot[j] : -1;
+			if (i >= 0 && laid.y(i) >= g[1] + BIGHT_MIN) {
+				wall = Math.max(wall, (laid.x(i) - x0) * hx + (laid.z(i) - z0) * hz);
+				depth = Math.max(depth, laid.y(i) - g[1]);
+			}
+		}
+		for (int i = 0; i < n && acc <= x; i++) {
+			if (i > 0) {
+				double ex = spX[e][i] - (i == 1 ? s0X[e] : spX[e][i - 1]), ey = spY[e][i] - (i == 1 ? s0Y[e] : spY[e][i - 1]), ez = spZ[e][i] - (i == 1 ? s0Z[e] : spZ[e][i - 1]);
+				acc += Math.sqrt(ex * ex + ey * ey + ez * ez);
+				if (acc > x) break;
+			}
+			if (i > 0 && spY[e][i] >= g[1] + BIGHT_MIN) {
+				wall = Math.max(wall, (spX[e][i] - x0) * hx + (spZ[e][i] - z0) * hz);
+				depth = Math.max(depth, spY[e][i] - g[1]);
+			}
+		}
+		if (wall == Double.NEGATIVE_INFINITY) return 0.0;
+		// U 底（往上爬那段的下端）离垂下来那条边多远；U 浅（往下垂 / 往上爬不到一个板厚）按深浅渐变
+		double need = h + 0.02 - ((g[0] - x0) * hx + (g[2] - z0) * hz - wall);
+		return need > 0.0 ? need * Math.min(1.0, Math.min(rise, depth) / h) : 0.0;
+	}
+
+	private double spanHx(int e) {
+		return spN[e] > 0 ? spDx[e] : fbX;
+	}
+
+	private double spanHz(int e) {
+		return spN[e] > 0 ? spDz[e] : fbZ;
+	}
+
+	/** 挂着那截上离锚 u m 处的销（u ≤ xs 沿地面路径；再水平挪开兜底那么多；之后拉直到 D）。 */
+	private void spanPin(int e, double u, double L, double xs, double dx, double dy, double dz, double[] out) {
+		spanGround(e, Math.min(u, xs), out);
+		if (u <= xs) return;
+		double w = spanBight(e, xs, out, dx, dy, dz), hx = spanHx(e), hz = spanHz(e);
+		if (u <= xs + w) {
+			out[0] += hx * (u - xs);
+			out[2] += hz * (u - xs);
+			return;
+		}
+		out[0] += hx * w;
+		out[2] += hz * w;
+		double len = taut(e, xs, out, dx, dy, dz);
+		double t = L > xs + w + 1e-9 ? Math.min(1.0, (u - xs - w) / (L - xs - w)) : 1.0;
+		if (hullN <= 2) {
+			out[0] += (dx - out[0]) * t;
+			out[1] += (dy - out[1]) * t;
+			out[2] += (dz - out[2]) * t;
+			return;
+		}
+		// 沿上凸包走 t × 全长（水平沿 g → D）
+		double gx = out[0], gz = out[2], ux = dx - gx, uz = dz - gz, H = Math.sqrt(ux * ux + uz * uz), want = t * len;
+		ux /= H;
+		uz /= H;
+		for (int q = 1; q < hullN; q++) {
+			double ar = hullR[q] - hullR[q - 1], ay = hullY[q] - hullY[q - 1], l = Math.sqrt(ar * ar + ay * ay);
+			if (want <= l || q == hullN - 1) {
+				double v = l > 1e-12 ? Math.min(1.0, want / l) : 1.0, r = hullR[q - 1] + ar * v;
+				out[0] = gx + ux * r;
+				out[1] = hullY[q - 1] + ay * v;
+				out[2] = gz + uz * r;
+				return;
+			}
+			want -= l;
+		}
+	}
+
+	/** 环带上一个销（上段塌到负重轮顶、不压进地面）：out = {y, z} px。 */
+	private void loopPin(double s, double[] out) {
+		cur.point(s, pt);
+		double y = pt[0] - sag(pt[0], pt[1], pt[3]);
+		out[0] = y + pinLift(y, pt[1]);
+		out[1] = pt[1];
+	}
+
+	/**
+	 * 环带上一个销要往上挪多少 px 才不压进地面（{@link #floor}，按销处插值：履带中心线离地 ≥ 半个板厚 + 齿）。铺链时这一排是光负重轮：
+	 * 没压着链条的端格接地圆底下的环带在地面以下，那里的销抬到地面上。
+	 */
+	private double pinLift(double y, double z) {
+		double fl = floorAt(z);
+		if (!Double.isFinite(fl)) return 0.0;
+		double need = fl + TrackPose.beltPx(kind) / 2.0 + TrackChainLayer.GROUSER_PX - y;
+		return need > 0.0 ? need : 0.0;
+	}
+
+	/** 画面地面（{@link #floor}）在环带 z 处插值的高 px；没有 → NaN。 */
+	/** 同 {@link #floorAt}，两个采样之间取高的那个（台阶 / 坑壁是竖直的，不抹成斜坡）。 */
+	private double floorTop(double z) {
+		if (floorN <= 1) return Double.NaN;
+		double u = (z - floorZ0) / FLOOR_STEP;
+		if (!(u >= 0.0) || u > floorN - 1) return Double.NaN;
+		int k = Math.min(floorN - 2, (int) Math.floor(u));
+		double fa = floorY[k], fb = floorY[k + 1];
+		return Double.isFinite(fa) && Double.isFinite(fb) ? Math.max(fa, fb) : Double.isFinite(fa) ? fa : fb;
+	}
+
+	private double floorAt(double z) {
+		if (floorN <= 1) return Double.NaN;
+		double u = (z - floorZ0) / FLOOR_STEP;
+		if (!(u >= 0.0) || u > floorN - 1) return Double.NaN;
+		int k = Math.min(floorN - 2, (int) Math.floor(u));
+		double fa = floorY[k], fb = floorY[k + 1], w = u - k;
+		return Double.isFinite(fa) && Double.isFinite(fb) ? fa + (fb - fa) * w : Double.isFinite(fa) ? fa : fb;
 	}
 
 	// ---- 断头摆动（Verlet） ----
@@ -734,16 +1656,14 @@ public final class TrackUnwind {
 		double az = 16.0 * (gx * frame[6] + gy * frame[7] + gz * frame[8]), ay = 16.0 * (gx * frame[3] + gy * frame[4] + gz * frame[5]);
 		double h = Math.max(1e-3, dt), kz = az * h * h, ky = ay * h * h;
 		for (int e = 0; e < 2; e++) {
-			int onLoop = e == 0 ? a - laidF : plates - b - laidR;
-			if (onLoop <= 0) {
+			int n = e == 0 ? a - laidF : plates - b - laidR;
+			if (n <= TAIL) {
 				tailOn[e] = false;
 				continue;
 			}
-			// 挂点：挂着的多于 TAIL 块 → 环带上（端头往里第 TAIL 个销）；只剩 ≤ TAIL 块 → 这段最后定住那块的销（锚），剩下的几块接着从锚上
-			// 垂着一块块铺下去（原来这时断头关掉、几块板一下跳回环带上 = 画面里断头"瞬移"）
-			int p0 = Math.max(0, TAIL - onLoop);
-			double sPivot = e == 0 ? sAt(TAIL, phaseF) - step / 2.0 : sAt(plates - 1 - TAIL, phaseR) + step / 2.0;
-			double dir = e == 0 ? -1.0 : 1.0;
+			// 挂点 = 自由端往里第 TAIL 个销（在车上；落进挂着那截时按 D——那时画面已全按环带摆）
+			double dir = e == 0 ? -1.0 : 1.0, L = Double.isFinite(owed[e]) ? owed[e] : 0.0;
+			double sPivot = (e == 0 ? sLF : sLR) + dir * 16.0 * Math.max(0.0, (n - TAIL) * step / 16.0 - L);
 			double[] q = pin[e], o = pinOld[e];
 			if (!tailOn[e]) {
 				for (int t = 0; t <= TAIL; t++) {
@@ -754,18 +1674,18 @@ public final class TrackUnwind {
 				}
 				System.arraycopy(q, 0, o, 0, q.length);
 				tailOn[e] = true;
-				if (p0 == 0) continue;
+				continue;
 			}
-			if (p0 > 0) toLoop(anchorX[e], anchorY[e], anchorZ[e], tmp);
-			else collapsed(sPivot, tmp);
-			for (int t = 0; t <= p0; t++) {
-				o[2 * t] = q[2 * t];
-				o[2 * t + 1] = q[2 * t + 1];
-				q[2 * t] = tmp[1];
-				q[2 * t + 1] = tmp[0];
-			}
-			if (p0 == 0) onGround(q, 0, probe);
-			for (int t = p0 + 1; t <= TAIL; t++) {
+			collapsed(sPivot, tmp);
+			o[0] = q[0];
+			o[1] = q[1];
+			q[0] = tmp[1];
+			q[1] = tmp[0];
+			onGround(q, 0, probe);
+			// 挂点往里那个销（环带上）：断头在挂点处也折不过 TAIL_BEND（不对折回来叠在车上那截上）
+			collapsed(sPivot - dir * step, tmp);
+			double inZ = q[0] - tmp[1], inY = q[1] - tmp[0];
+			for (int t = 1; t <= TAIL; t++) {
 				double vz = (q[2 * t] - o[2 * t]) * TAIL_KEEP, vy = (q[2 * t + 1] - o[2 * t + 1]) * TAIL_KEEP;
 				o[2 * t] = q[2 * t];
 				o[2 * t + 1] = q[2 * t + 1];
@@ -773,11 +1693,11 @@ public final class TrackUnwind {
 				q[2 * t + 1] += vy + ky;
 			}
 			for (int it = 0; it < 4; it++) {
-				for (int t = p0 + 1; t <= TAIL; t++) {
+				for (int t = 1; t <= TAIL; t++) {
 					double ez = q[2 * t] - q[2 * t - 2], ey = q[2 * t + 1] - q[2 * t - 1], l = Math.sqrt(ez * ez + ey * ey);
 					if (l < 1e-9) continue;
 					double c = (l - step) / l;
-					if (t == p0 + 1) {
+					if (t == 1) {
 						q[2 * t] -= ez * c;
 						q[2 * t + 1] -= ey * c;
 					} else {
@@ -787,19 +1707,95 @@ public final class TrackUnwind {
 						q[2 * t + 1] -= 0.5 * ey * c;
 					}
 				}
-				for (int t = p0 + 1; t <= TAIL; t++) collide(q, t, probe);
+				// 绕销折不过 TAIL_BEND：外面那几个销整段绕这个销转回来（长度不变）
+				for (int t = 0; t < TAIL; t++) {
+					double sz = t == 0 ? inZ : q[2 * t] - q[2 * t - 2], sy = t == 0 ? inY : q[2 * t + 1] - q[2 * t - 1];
+					double bz = q[2 * t + 2] - q[2 * t], by = q[2 * t + 3] - q[2 * t + 1];
+					double ang = Math.atan2(sz * by - sy * bz, sz * bz + sy * by);
+					if (Math.abs(ang) <= TAIL_BEND || sz * sz + sy * sy < 1e-18) continue;
+					double d = Math.copySign(TAIL_BEND, ang) - ang, c = Math.cos(d), sn = Math.sin(d);
+					for (int m = t + 1; m <= TAIL; m++) {
+						double rz = q[2 * m] - q[2 * t], ry = q[2 * m + 1] - q[2 * t + 1];
+						q[2 * m] = q[2 * t] + rz * c - ry * sn;
+						q[2 * m + 1] = q[2 * t + 1] + rz * sn + ry * c;
+					}
+				}
+				for (int t = 1; t <= TAIL; t++) collide(q, t, probe);
+			}
+			// 最后从挂点往外逐个按板距放回去（推出轮子 / 地面后板距不变：断头始终是一个销一个销连着）
+			for (int t = 1; t <= TAIL; t++) {
+				double ez = q[2 * t] - q[2 * t - 2], ey = q[2 * t + 1] - q[2 * t - 1], l = Math.sqrt(ez * ez + ey * ey);
+				if (l < 1e-9) continue;
+				q[2 * t] = q[2 * t - 2] + ez * step / l;
+				q[2 * t + 1] = q[2 * t - 1] + ey * step / l;
+			}
+			// 自由端那一节只受重力、没有东西拽着：往上翘（世界竖直方向；车身俯仰时不是环带 y）就绕里面那个销压平（不超过 TAIL_BEND），
+			// 压进轮子 / 地面就推回去搭在上面
+			int t = TAIL;
+			double ez = q[2 * t] - q[2 * t - 2], ey = q[2 * t + 1] - q[2 * t - 1], upY = frame[4], upZ = frame[7], upL = Math.sqrt(upY * upY + upZ * upZ);
+			upY = upL > 1e-6 ? upY / upL : 1.0;
+			upZ = upL > 1e-6 ? upZ / upL : 0.0;
+			double wu = ey * upY + ez * upZ;
+			if (wu > 0.0) {
+				double pz = t >= 2 ? q[2 * t - 2] - q[2 * t - 4] : inZ, py = t >= 2 ? q[2 * t - 1] - q[2 * t - 3] : inY;
+				double hz = upY, hy = -upZ;
+				if (hz * ez + hy * ey < 0.0) {
+					hz = -hz;
+					hy = -hy;
+				}
+				double fz = step * hz, fy = step * hy, ang = Math.atan2(pz * fy - py * fz, pz * fz + py * fy);
+				if (Math.abs(ang) > TAIL_BEND && pz * pz + py * py > 1e-18) {
+					double d = Math.copySign(TAIL_BEND, ang) - ang, c = Math.cos(d), sn = Math.sin(d);
+					double rz = fz * c - fy * sn;
+					fy = fz * sn + fy * c;
+					fz = rz;
+				}
+				if (fy * upY + fz * upZ < wu) {
+					q[2 * t] = q[2 * t - 2] + fz;
+					q[2 * t + 1] = q[2 * t - 1] + fy;
+					collide(q, t, probe);
+					ez = q[2 * t] - q[2 * t - 2];
+					ey = q[2 * t + 1] - q[2 * t - 1];
+					double l = Math.sqrt(ez * ez + ey * ey);
+					if (l > 1e-9) {
+						q[2 * t] = q[2 * t - 2] + ez * step / l;
+						q[2 * t + 1] = q[2 * t - 1] + ey * step / l;
+					}
+				}
 			}
 		}
 	}
 
 	/**
-	 * 画面：按画的那一刻的排架重算挂着的板贴的地面（{@link #layout} 前调；step 里按 tick 的位姿算过一次，车身颠起来时
-	 * 画面位姿与它差一 tick 的竖直位移）。先 {@link #row}。
+	 * 画面：按画的那一刻的排架重算挂着的板贴的地面（{@link #layout} 前调；step 里按 tick 的位姿算过一次，车身颠起来时画面位姿与它差一 tick
+	 * 的竖直位移）；刚读档 / 重建（还没 step）时顺带按这一刻算出锚销与挂着那截的地面路径。先 {@link #row}。
 	 */
 	public void refloor(TrackLoop loop, double[] drawFrame, WheelHeightProbe probe) {
 		if (state != LAYING) return;
 		zone(loop);
 		floor(drawFrame, probe);
+		fixAnchors();
+		for (int e = 0; e < 2; e++) {
+			int left = e == 0 ? a - laidF : plates - b - laidR;
+			if (left <= 0 || spN[e] > 0) continue;
+			departure(e, drawFrame, probe, tw);
+			axis(drawFrame);
+			int np = path(e, tw[0], tw[2], tw[1], probe, e == 0 ? a - 1 - laidF : b + laidR);
+			storeSpan(e, np);
+		}
+	}
+
+	/** 排架 f 下环带坐标 (ly, lz) px 的世界点。 */
+	private static double wx(double[] f, double ly, double lz) {
+		return f[0] + (f[3] * ly + f[6] * lz) / 16.0;
+	}
+
+	private static double wy(double[] f, double ly, double lz) {
+		return f[1] + (f[4] * ly + f[7] * lz) / 16.0;
+	}
+
+	private static double wz(double[] f, double ly, double lz) {
+		return f[2] + (f[5] * ly + f[8] * lz) / 16.0;
 	}
 
 	private void floor(WheelHeightProbe probe) {
@@ -832,26 +1828,14 @@ public final class TrackUnwind {
 		}
 	}
 
-	/** 一块挂着的板（环带坐标）要往上挪多少 px 才不压进地面：外表面（含抓地齿）前中后三点对 {@link #floor}。 */
-	private double aboveFloor(double y, double z, double rot) {
-		if (floorN <= 1) return 0.0;
-		double ny = -Math.cos(rot), nz = -Math.sin(rot), ty = -Math.sin(rot), tz = Math.cos(rot);
-		double thick = TrackPose.beltPx(kind) / 2.0 + TrackChainLayer.GROUSER_PX, h = TrackPose.LINK_PITCH / 2.0, need = 0.0;
-		for (int e = -1; e <= 1; e++) {
-			double zp = z + nz * thick + tz * e * h, yp = y + ny * thick + ty * e * h;
-			double u = (zp - floorZ0) / FLOOR_STEP;
-			if (!(u >= 0.0) || u > floorN - 1) continue;
-			int k = Math.min(floorN - 2, (int) Math.floor(u));
-			double fa = floorY[k], fb = floorY[k + 1];
-			// 两个采样点之间按高的那个算（坑边 / 台阶是竖直的：线性插值会把台阶抹成斜坡，板插进台阶侧面）
-			double f = Double.isFinite(fa) && Double.isFinite(fb) ? Math.max(fa, fb) : Double.isFinite(fa) ? fa : fb;
-			if (f - yp > need) need = f - yp;
-		}
-		return need;
-	}
-
 	/** 断头第 t 个销推出负重轮 / 端轮（履带中心线离轮心 ≥ 轮半径 + 半个板厚）、抬到地面（方块 / 已铺链条）之上。 */
 	private void collide(double[] q, int t, WheelHeightProbe probe) {
+		pushWheels(q, t);
+		onGround(q, t, probe);
+	}
+
+	/** 销 t（环带系 {z, y} 交错存）推出负重轮 / 端轮（销所在的圆：轮半径 + 半个板厚）。 */
+	private void pushWheels(double[] q, int t) {
 		double rr = TrackPose.roadRadius(kind) * 16.0 + TrackPose.beltPx(kind) / 2.0;
 		if (cells > 1) {
 			for (int i = 0; i < cells; i++) {
@@ -863,7 +1847,6 @@ public final class TrackUnwind {
 		} else {
 			push(q, t, 0.0, TrackPose.singleCentre(kind, us[0]), TrackPose.sprocketRho(kind));
 		}
-		onGround(q, t, probe);
 	}
 
 	/** 销 t 抬到地面（方块 / 已铺链条）之上：履带中心线与两边（车身侧倾时一高一低）离地 ≥ 半个板厚 + 齿高。 */
@@ -1152,7 +2135,7 @@ public final class TrackUnwind {
 
 	// ---- 存档 ----
 
-	/** 全部状态（服务端存档；位姿不存，读回后第一步只记位姿）。 */
+	/** 全部状态（服务端存档 / 同步给客户端；位姿不存，读回后第一步只记位姿）。 */
 	public double[] save() {
 		int n = laid.count();
 		double[] o = new double[SAVE_HEAD + SAVE_PLATE * n];
@@ -1175,8 +2158,8 @@ public final class TrackUnwind {
 		o[16] = sigmaLay;
 		o[17] = owed[0];
 		o[18] = owed[1];
-		o[19] = pending[0];
-		o[20] = pending[1];
+		// 挂着那截的方向（D 在锚正上方附近时照它，{@link #path}）：客户端重建后与服务端一样
+		for (int e = 0; e < 2; e++) o[19 + e] = spN[e] > 0 || spDirOk[e] ? Math.atan2(spDz[e], spDx[e]) + DIR_OFS : 0.0;
 		for (int i = 0; i < n; i++) {
 			int k = SAVE_HEAD + SAVE_PLATE * i, j = laid.tag(i);
 			o[k] = j;
@@ -1194,7 +2177,7 @@ public final class TrackUnwind {
 	/** 读回 {@link #save}；对不上（版本 / 格数 / 板数 / 分段）→ null（调用方重新断带）。 */
 	public static TrackUnwind load(WheelKind kind, double[] d) {
 		if (d == null || d.length < SAVE_HEAD_V1) return null;
-		int ver = (int) d[0], head = ver == SAVE_VERSION ? SAVE_HEAD : ver == 1 ? SAVE_HEAD_V1 : -1;
+		int ver = (int) d[0], head = ver == SAVE_VERSION || ver == 2 ? SAVE_HEAD : ver == 1 ? SAVE_HEAD_V1 : -1;
 		if (head < 0 || d.length < head || (d.length - head) % SAVE_PLATE != 0) return null;
 		int st = (int) d[1];
 		if (st != CIRCULATE && st != LAYING && st != DONE) return null;
@@ -1214,12 +2197,18 @@ public final class TrackUnwind {
 		u.usedR = d[14];
 		u.hang = d[15];
 		u.sigmaLay = d[16];
-		u.owed[0] = head > 17 ? d[17] : Double.NaN;
-		u.owed[1] = head > 18 ? d[18] : Double.NaN;
-		u.pending[0] = head > 19 && Double.isFinite(d[19]) ? Math.max(0.0, d[19]) : 0.0;
-		u.pending[1] = head > 20 && Double.isFinite(d[20]) ? Math.max(0.0, d[20]) : 0.0;
+		// 挂着那截长：版本 3 存的；老档口径不同 → 第一步按此刻路径重算
+		u.owed[0] = u.prevOwed[0] = ver == SAVE_VERSION ? d[17] : Double.NaN;
+		u.owed[1] = u.prevOwed[1] = ver == SAVE_VERSION ? d[18] : Double.NaN;
+		for (int e = 0; e < 2; e++) {
+			double th = ver == SAVE_VERSION ? d[19 + e] - DIR_OFS : Double.NaN;
+			if (!(Math.abs(th) <= Math.PI + 1e-6)) continue;
+			u.spDx[e] = Math.cos(th);
+			u.spDz[e] = Math.sin(th);
+			u.spDirOk[e] = true;
+		}
 		int n = (d.length - head) / SAVE_PLATE;
-		if (st != CIRCULATE && (u.a < 0 || u.a > u.b || u.b > u.plates || u.laidF < 0 || u.laidF > u.a || u.laidR < 0
+		if (st != CIRCULATE && (u.a < 0 || u.a >= u.b || u.b > u.plates || u.laidF < 0 || u.laidF > u.a || u.laidR < 0
 				|| u.laidR > u.plates - u.b || n != u.b - u.a + u.laidF + u.laidR)) return null;
 		if (st == CIRCULATE && n != 0) return null;
 		for (int i = 0; i < n; i++) {
@@ -1231,11 +2220,10 @@ public final class TrackUnwind {
 		}
 		if (st == LAYING) {
 			for (int e = 0; e < 2; e++) {
-				int c = e == 0 ? (u.laidF > 0 ? u.a - u.laidF : u.a) : (u.laidR > 0 ? u.b + u.laidR - 1 : u.b - 1);
+				int c = e == 0 ? u.a - u.laidF : u.b + u.laidR - 1;
 				int i = c >= 0 && c < u.plates ? u.slot[c] : -1;
 				if (i < 0) return null;
 				u.anchorSlot[e] = i;
-				u.reachMax[e] = Double.NaN;
 			}
 		}
 		return u;

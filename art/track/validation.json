@@ -72,6 +72,8 @@
   "thrown_track_l",
   "thrownpiv_track_h",
   "thrownpiv_track_l",
+  "unwindPivot_track_h",
+  "unwindPivot_track_l",
   "unwindTurn_track_h",
   "unwindTurn_track_l",
   "unwind_track_h",
