@@ -21,10 +21,8 @@
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
-- 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
 - GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md)，GV-1/2/3 分支进行中。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
-
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
@@ -37,7 +35,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-29 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)A段(下段贴地/刚性接地/反弯圆)已合整合线,B/C进行中
-- 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20,已合,待验
+- 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
 - 10-29 Claude：[TR-4](docs/ai/tasks/2026-10-29-tracks-tr4.md)自动档/宽度采样/穿甲断履带+扳手修,待验
 
 ## 去哪里查
