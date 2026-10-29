@@ -448,6 +448,21 @@ def wiring():
         check('Class.forName("com.yourname.radaraddon.vehicle.wheel.TrackArmorBridge"' in t and "import com.yourname.radaraddon.vehicle.wheel" not in t
               and "radar$trackHit(self, blockHitResult.getBlockPos(), blockHitResult.getLocation()" in t and "KinematicOutcome.PENETRATE" in t,
               f"{name}：履带命中走字符串桥，穿甲 = 穿过不拆方块")
+    # TR-5 R1 CBCMS 等自己重写穿甲的弹一发拆格：任何 CBC 弹丸 tick 期间（反射进出作用域）Level.setBlock 开头拦完好排的履带格；
+    # 断带 / 甩掉的排照常拆（先打断，再打中才拆）
+    scope = (mixdir / "MixinCannonProjectileTrackScope.java").read_text(encoding="utf-8")
+    sguard = (SRC / "mixin/MixinTrackShellGuard.java").read_text(encoding="utf-8")
+    sscope = (WHEEL / "TrackShellScope.java").read_text(encoding="utf-8")
+    bridge = (WHEEL / "TrackArmorBridge.java").read_text(encoding="utf-8")
+    mixcfg = json.loads((RES / "mixins.radaraddon.json").read_text(encoding="utf-8"))
+    mixall = mixcfg.get("mixins", []) + mixcfg.get("server", []) + mixcfg.get("client", [])
+    check('Class.forName("com.yourname.radaraddon.vehicle.wheel.TrackShellScope"' in scope and "import com.yourname.radaraddon" not in scope
+          and '"m_8119_"' in scope and '@At("HEAD")' in scope and '@At("RETURN")' in scope
+          and '"m_6933_(' in sguard and "cir.setReturnValue(false)" in sguard
+          and "if (t.rowState() != TrackDamage.OK) return false;" in sscope and "TrackArmor.hit(level, pos" in sscope
+          and "t.rowState() != TrackDamage.OK) return NOT_TRACK;" in bridge
+          and "MixinTrackShellGuard" in mixall and "cbc.MixinCannonProjectileTrackScope" in mixall,
+          "CBC 弹丸 tick 期间完好排履带格不被拆（按穿甲扣耐久）；断带 / 甩掉的排照常拆")
     pbd = (mixdir / "MixinPartialBlockDamageManager.java").read_text(encoding="utf-8")
     check("radar$isTrack(state)" in pbd and '"track_light".equals(id.getPath())' in pbd and '"track_heavy".equals(id.getPath())' in pbd,
           "部分伤害兜底：履带格不攒 CBC 裂纹（按注册名判）")
@@ -469,6 +484,10 @@ def wiring():
     check("REPAIR_SECONDS = 8.0, SPLICE_SECONDS = 16.0, RELAY_RANGE = 6.0" in be and "REPAIR_KEEP_TICKS = 600" in be
           and '"radaraddon.track.repair.moving"' in be and '"radaraddon.track.repair.far"' in be and "thrown.discard()" in be,
           "修理：8 s、找不到地上那条 16 s、离地上那条 ≤ 6 m、车在动修不了、松手保留 30 s、接回去删实体")
+    dbg = (WHEEL / "TrackDebugCommands.java").read_text(encoding="utf-8")
+    check('Commands.literal("trackbreak")' in dbg and dbg.count(".requires(s -> s.hasPermission(2))") == 2
+          and "getChunkNow(" in dbg and "public void repairRowNow()" in be,
+          "测试指令 /trackbreak（OP）：只扫已加载区块已有方块实体，打断 / 打坏 / 整排修好最近一排")
     # TR-5 C 取代 TR-4 的"断带开 1.5 m 整条甩掉"：断带边开边铺（TrackUnwind），全部铺完才甩；诱导轮坏开 4 m 甩带不变
     check("if (unwind != null && unwind.state() == TrackUnwind.DONE) throwTrack(unwind);" in be
           and "else if (slackMove >= TrackDamage.SLACK_THROW) throwTrack(null);" in be

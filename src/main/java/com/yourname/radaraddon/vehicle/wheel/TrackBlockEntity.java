@@ -774,6 +774,30 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return relay ? "radaraddon.track.repair.relaid" : "radaraddon.track.repair.done";
 	}
 
+	/** TR-5 R1 测试指令（{@code /trackbreak repair}，服务端）：整排立即修好（耐久回满、甩掉的接回去、地上那条消失）。排里任何一格调用。 */
+	public void repairRowNow() {
+		if (!(level instanceof ServerLevel sl)) return;
+		TrackBlockEntity lead = leader();
+		int n = lead.rowCells();
+		for (int i = 0; i < n; i++) {
+			TrackBlockEntity c = i == n - 1 ? lead : lead.rowCell(i);
+			if (c == null) continue;
+			c.beltOff = false;
+			c.beltHp = c.roadHp = c.endHp = TrackDamage.FULL;
+			c.repairDone = 0.0;
+			c.repairLast = Long.MIN_VALUE;
+			c.setChanged();
+			c.sendData();
+		}
+		if (lead.thrownId != null && sl.getEntity(lead.thrownId) instanceof ThrownTrackEntity t) t.discard();
+		lead.thrownId = null;
+		lead.unwind = null;
+		lead.setChanged();
+		lead.sendData();
+		long id = boundShipId();
+		if (id > 0) VsPhysics.wakeById(id);
+	}
+
 	// ---- TR-3 液气悬挂 ----
 
 	@Override
