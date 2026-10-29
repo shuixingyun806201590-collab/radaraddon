@@ -71,12 +71,24 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 		this.noPhysics = true;
 	}
 
-	/**
-	 * 服务端：端格 {@code cell} 的端轮刚被打坏（耐久到 0 那一下），在轮心世界位姿生成一只掉下来的轮子并加进世界；不是端格 / 不在活世界 → null。
-	 * 初速 = 车身在轮心的速度 + 朝外 1–2 m/s + 往上 0.3–0.8 m/s；角速度 = 轮子当时转速（履带线速度 / 端轮半径）+ 少量随机翻滚。
-	 */
+	/** 同下，不知道是哪一发打的（默认大口径从外侧前方打来，命中点 = 轮心）。 */
 	@Nullable
 	public static ThrownWheelEntity drop(ServerLevel level, TrackBlockEntity cell) {
+		return drop(level, cell, null, null, TrackDamage.BIG_AP);
+	}
+
+	/**
+	 * 服务端：端格 {@code cell} 的端轮刚被打坏（耐久到 0 那一下），在轮心世界位姿生成一只被打飞的轮子并加进世界；不是端格 / 不在活世界 → null。
+	 * 初速 = 车身在轮心的速度 + TR-6 H R1 炮弹冲量给的那份（{@link TrackWheelKick#impulse}：η × 弹重 × 弹速 / 轮重，沿弹道、去掉朝车体 / 车身的分量）
+	 * + 固定往外 / 往上（{@link TrackWheelKick#velocity}）；角速度 = 轮子当时转速（履带线速度 / 端轮半径）+ 偏心命中的翻滚（命中点离轮心 r × 冲量，
+	 * {@link WheelDebris#kick}）+ 少量随机。
+	 *
+	 * @param hitShip  命中点（船坞坐标；null = 轮心）
+	 * @param shellVel 弹丸世界速度 m/s（null = 没有弹丸：调试指令 / 破甲射流 → 默认大口径）
+	 * @param round    {@link TrackDamage#BIG_AP} / AUTO_AP / HEAT
+	 */
+	@Nullable
+	public static ThrownWheelEntity drop(ServerLevel level, TrackBlockEntity cell, @Nullable Vec3 hitShip, @Nullable Vec3 shellVel, int round) {
 		BlockState s = cell.getBlockState();
 		if (!(s.getBlock() instanceof TrackBlock) || !VsPhysics.isLiveLevel(level)) return null;
 		int type = cell.cellType();
@@ -89,9 +101,10 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 		Vec3 outS = new Vec3(out.getStepX(), 0, out.getStepZ()), upS = new Vec3(0, 1, 0), fwdS = new Vec3(f.getStepX(), 0, f.getStepZ());
 		Vec3 local = new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5).add(outS.scale(WheelDebris.hubX(kind) / 16.0))
 				.add(upS.scale(hub[0] / 16.0)).add(fwdS.scale(-hub[1] / 16.0));
-		Vec3 pos = local, ex = outS, ey = upS, fw = fwdS, vel = Vec3.ZERO;
+		Vec3 pos = local, ex = outS, ey = upS, fw = fwdS, vel = Vec3.ZERO, hitW = hitShip;
 		Object sh = VsPhysics.shipAt(level, p);
 		if (sh != null) {
+			hitW = hitShip == null ? null : VsPhysics.pointToWorld(sh, hitShip, false);
 			Vec3 w = VsPhysics.pointToWorld(sh, local, false), a = VsPhysics.directionToWorld(sh, outS, false),
 					b = VsPhysics.directionToWorld(sh, upS, false), c = VsPhysics.directionToWorld(sh, fwdS, false);
 			if (w != null && a != null && b != null && c != null && a.lengthSqr() > 1e-9 && b.lengthSqr() > 1e-9 && c.lengthSqr() > 1e-9) {
@@ -103,18 +116,28 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 			}
 		}
 		ey = ey.subtract(ex.scale(ey.dot(ex))).normalize();
+		fw = fw.subtract(ex.scale(fw.dot(ex))).subtract(ey.scale(fw.dot(ey))).normalize();
 		Vec3 ez = ex.cross(ey);
 		RandomSource rnd = level.random;
-		Vec3 v = vel.add(ex.scale(1.0 + rnd.nextDouble())).add(ey.scale(0.3 + 0.5 * rnd.nextDouble()));
+		WheelDebris d = new WheelDebris(kind, idler);
+		// TR-6 H R1 炮弹冲量那份（去掉朝车体 / 车身的分量）+ 固定往外 / 往上
+		double[] outW = {ex.x, ex.y, ex.z}, upW = {ey.x, ey.y, ey.z};
+		double[] imp = TrackWheelKick.impulse(shellVel == null ? null : new double[]{shellVel.x, shellVel.y, shellVel.z}, round, d.mass(), outW,
+				new double[]{fw.x, fw.y, fw.z}, idler);
+		double[] all = TrackWheelKick.velocity(imp, outW, upW);
+		Vec3 v = vel.add(all[0] - imp[0], all[1] - imp[1], all[2] - imp[2]);
 		double rc = (idler ? TrackPose.idlerRho(kind) - TrackPose.beltPx(kind) / 2.0 : TrackPose.sprocketRho(kind)) / 16.0;
 		Vec3 spin = ey.cross(fw).scale(cell.beltSpeed() / rc);
-		Vec3 om = spin.add(ey.scale((rnd.nextDouble() - 0.5) * 3.0)).add(fw.scale((rnd.nextDouble() - 0.5) * 3.0));
+		Vec3 om = spin.add(ey.scale((rnd.nextDouble() - 0.5) * 2.0)).add(fw.scale((rnd.nextDouble() - 0.5) * 2.0));
 		ThrownWheelEntity e = new ThrownWheelEntity(RadarAddonMod.THROWN_WHEEL.get(), level);
 		e.heavy = kind == WheelKind.TRACK_HEAVY;
 		e.idler = idler;
-		WheelDebris d = new WheelDebris(kind, idler);
 		d.place(pos.x, pos.y, pos.z, WheelDebris.quat(new double[]{ex.x, ex.y, ex.z}, new double[]{ey.x, ey.y, ey.z}, new double[]{ez.x, ez.y, ez.z}),
 				new double[]{v.x, v.y, v.z}, new double[]{om.x, om.y, om.z}, rnd.nextBoolean() ? 1.0 : -1.0);
+		// 偏心命中：冲量打在命中点（离轮心最多一个轮半径）上 → 翻滚
+		Vec3 r = hitW == null ? Vec3.ZERO : hitW.subtract(pos);
+		if (r.length() > d.radius) r = r.scale(d.radius / r.length());
+		d.kick(r.x, r.y, r.z, imp[0], imp[1], imp[2]);
 		e.body = d;
 		e.ship = VsPhysics.shipId(sh);
 		TrackBlockEntity lead = cell.rowCell(cell.rowCells() - 1);

@@ -61,7 +61,7 @@ public final class NavalApImpact {
 		// TR-4 履带格：巨口径穿甲一发打断 / 打坏（不拆方块，弹照常穿过去、不耗本层预算）
 		if (!level.isClientSide && com.yourname.radaraddon.vehicle.wheel.TrackArmor.isTrack(state)) {
 			com.yourname.radaraddon.vehicle.wheel.TrackArmor.hit(level, pos, hitLoc,
-					com.yourname.radaraddon.vehicle.wheel.TrackDamage.BIG_AP, false);
+					com.yourname.radaraddon.vehicle.wheel.TrackDamage.BIG_AP, false, self.getDeltaMovement().add(accel).scale(20.0));
 			return new AbstractCannonProjectile.ImpactResult(AbstractCannonProjectile.ImpactResult.KinematicOutcome.PENETRATE, false);
 		}
 		BlockArmorPropertiesProvider blockArmor = BlockArmorPropertiesHandler.getProperties(state);

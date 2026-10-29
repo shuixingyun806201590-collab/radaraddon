@@ -129,6 +129,31 @@ public final class DestructionJob {
     private int settleIndex;
     private boolean settled;
 
+    /**
+     * TR-6 H R1 (track plates): where the jet line (request direction from this cell's domain origin) enters the cell, in that domain's
+     * coordinates (shipyard for a ship); null when there is no jet line or it misses the cell (absolute-zone cells): the track then
+     * takes the hit at the cell centre as before.
+     */
+    Vec3 jetEntry(DestructionCell cell){
+        Vec3 wd=request.direction();
+        if(wd==null||wd.lengthSqr()<1e-12)return null;
+        BlockPos pos=cell.ref.pos();
+        for(var frame:domains){
+            if(frame.shipId!=cell.ref.shipId()||!frame.dimension.equals(cell.ref.dimension()))continue;
+            Vec3 o=frame.origin,d=frame.vector(wd.normalize());
+            double[] lo={pos.getX(),pos.getY(),pos.getZ()},od={o.x,o.y,o.z},dd={d.x,d.y,d.z};
+            double t0=Double.NEGATIVE_INFINITY,t1=Double.POSITIVE_INFINITY;
+            for(int a=0;a<3;a++){
+                if(Math.abs(dd[a])<1e-12){if(od[a]<lo[a]||od[a]>lo[a]+1)return null;continue;}
+                double ta=(lo[a]-od[a])/dd[a],tb=(lo[a]+1-od[a])/dd[a];
+                t0=Math.max(t0,Math.min(ta,tb));t1=Math.min(t1,Math.max(ta,tb));
+            }
+            if(t1<Math.max(t0,0))return null;
+            return o.add(d.scale(Math.max(t0,0)));
+        }
+        return null;
+    }
+
     DestructionJob(DestructionRequest request,long tick){
         this.request=request;createdTick=tick;
         jetPending=request.profile().penetration()>0&&request.direction()!=null&&request.direction().lengthSqr()>1e-12;

@@ -80,6 +80,8 @@ public final class TrackDriveState {
 			if (type != TrackPose.MID) worst = Math.min(worst, c.endHp() / TrackDamage.FULL);
 			if ((type == TrackPose.REAR_END || type == TrackPose.SINGLE) && c.endHp() <= 0) drive = false;
 		}
+		// TR-6 H R1 ③ 履带耐久按块记：这一侧 = 最差那块
+		worst = Math.min(worst, lead.plateWorst() / TrackDamage.FULL);
 		if (lead.rightSide()) {
 			hasRight = true;
 			rightState = state;

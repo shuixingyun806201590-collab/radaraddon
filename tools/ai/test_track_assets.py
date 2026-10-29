@@ -815,7 +815,7 @@ def wiring():
     wds = (SRC / "destruction/WeaponDestructionService.java").read_text(encoding="utf-8")
     check("ExplosionEvent.Detonate" in guard and "instanceof com.yourname.radaraddon.destruction.DestructionExplosion) return;" in guard
           and "TrackExplosionGuard.filter(level, explosion.getToBlow())" in hooks
-          and "TrackArmor.isTrack(cell.state)" in wds and "if(cell.bored)com.yourname.radaraddon.vehicle.wheel.TrackArmor.heat(level,pos);" in wds,
+          and "TrackArmor.isTrack(cell.state)" in wds and "if(cell.bored)com.yourname.radaraddon.vehicle.wheel.TrackArmor.heat(level,pos,job.jetEntry(cell));" in wds,
           "爆炸不拆履带：Detonate / CBC 爆炸钩子剔除、自有爆炸逐格跳过、破甲射流按破甲扣")
     nap = (SRC / "munitions/big_cannon/NavalApImpact.java").read_text(encoding="utf-8")
     rcws = (SRC / "rcws/RcwsShellFlight.java").read_text(encoding="utf-8")
@@ -890,7 +890,7 @@ def wiring():
           and "ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN" in dfx and "ModSounds.NUKE_FALL_TICK" not in dfx
           and "TrackDamageFx.repairStart(sl, here)" in be and "ModSounds.TRACK_REPAIR_USE" in dfx2 and "ModSounds.TRACK_REPAIR_END" in dfx2
           and "ModSounds.TRACK_SNAP" in dfx2 and "ModSounds.TRACK_HIT_SMALL" in dfx2 and "TrackDamageFx.destroyed(sl" in sscope
-          and "round == TrackDamage.AUTO_AP);" in (WHEEL / "TrackArmor.java").read_text(encoding="utf-8"),
+          and "round == TrackDamage.AUTO_AP, vel, round);" in (WHEEL / "TrackArmor.java").read_text(encoding="utf-8"),
           "履带车声：用户录音 38 段（履带 4 段车外单声道 / 车内立体声，发动机启动 + 怠速 + 高转，升 / 降档，扳手开修 / 拧动 / 收起，"
           "中弹小 / 大口径 + 跳弹、打断、打烂各组随机），"
           "按车型 / 坐没坐车上选，发动机从停到响先放启动声、点着火再起循环" + (f"：{bad}" if bad else ""))
