@@ -1190,7 +1190,8 @@ function buildCar(rep) {
     car.add(row.g); rows.push(row);
     // TR-4 损伤标志（WheelCommand.TRACK_*：1 不驱动、2 甩掉光负重轮、4 负重轮没了）→ 同游戏的损伤画面
     const f = rep.dmg ? rep.dmg.slice((right ? 1 : 0) * N, (right ? 1 : 0) * N + N) : new Array(N).fill(0);
-    const off = f.every(x => x & 2), noDrive = f.some(x => x & 1);
+    // 带每帧板（R.plates：断带 / 打掉端轮的回放）时断带 / 甩掉 / 不驱动按帧看（那一侧这一帧没有板 = 还完好），静态标志只取负重轮没了（4）
+    const live = !!rep.plates, off = !live && f.every(x => x & 2), noDrive = !live && f.some(x => x & 1);
     row.dmg = { belt: new Array(N).fill(100), road: f.map(x => (x & 4) ? 0 : 100), end: new Array(N).fill(100), off, breakLink: -1 };
     if (noDrive && !off) row.dmg.end[N - 1] = 0;
     row.status = off ? "off" : noDrive ? "nodrive" : "ok";
@@ -1417,7 +1418,7 @@ function driveHud(r, speed) {
   // TR-6 H 端轮掉了（回放 wheel 掩码：侧 × 2 + 0 诱导轮 / 1 主动轮）
   const gm = R.rep.wheel ? R.rep.wheel[Math.max(0, R.lastI)][0] : 0;
   const side = (name, row, s) => {
-    const st = row.status === "off" ? ["甩掉", "bad"] : (gm >> (2 * s + 1)) & 1 ? ["主动轮掉", "warn"] : row.status === "nodrive" ? ["主动轮坏", "warn"]
+    const st = row.status === "off" ? ["甩掉", "bad"] : row.status === "broken" ? ["断带", "bad"] : (gm >> (2 * s + 1)) & 1 ? ["主动轮掉", "warn"] : row.status === "nodrive" ? ["主动轮坏", "warn"]
       : (gm >> (2 * s)) & 1 ? ["诱导轮掉", "warn"] : ["完好", ""];
     return `<span class="${st[1]}">${name} ${st[0]}</span>`;
   };
@@ -1489,6 +1490,8 @@ function updateReplay(dt) {
   }
   car.position.set(r[1], r[2], r[3]);
   qq.set(r[4], r[5], r[6], r[7]); car.quaternion.copy(qq);
+  // 带每帧板的回放：这一侧这一帧没有板 = 完好；板全铺下 / 没了 = 甩掉；其余 = 断带（HUD 用）
+  if (R.plates) rows.forEach((row, s) => { const a = R.plates[i][s]; row.status = a === null ? "ok" : a.every((v, k) => k % 3 !== 2 || v === 99) ? "off" : "broken"; });
   rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg,
     R.plates ? platesOf(i, R.t, s) : undefined));
   if (R.plates) poseLaid(i);
