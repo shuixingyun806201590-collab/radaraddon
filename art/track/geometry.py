@@ -51,7 +51,11 @@ STRUT_X = (-0.6, 0.0)  # 支柱 x（相对安装板外侧面）
 STRUT_HALF = 0.6
 STRUT_MIN = 0.05       # 升程 px 不到这么多就不画
 STRUT_ROT = math.pi / 2
-STRUT_UP = TBAR_R      # 支柱上端比静止枢轴高这么多（重型枢轴本来就在方块底下 1 px，上端得插进安装板里才连得上）
+STRUT_UP = TBAR_R      # 支柱上端比静止枢轴高这么多（= 静止端头上沿，插在安装板里）
+# M1（用户 10-30「悬空在底盘上」）：枢轴都在安装板外侧面里（方块高 0..PLATE_TOP、前后 ±PLATE_HALF；八角端头整个在板面里）。重型扭杆
+# 枢轴原来 arm_dy −3（端头 −2.2..0.2 px 挂在板下面、液气 0 没支柱），改 −0.3 同轻型；诱导轮座（曲柄枢轴）夹在板面里（seat_z / seat_y），
+# 端轮挪出方块 / 抬到方块上面时曲柄从板边拉长到轮心。
+PLATE_TOP, PLATE_HALF = 16.0, 8.0
 # TR-6 F 平衡肘双轮转向架（VVSS 式；TrackPose.bogie* 同式）：本排中间格从车头起两两一组挂一个车体支架，组内车头那格画整组。
 # 支架在两格的格界（组内车头格 z +8）、贴安装板外侧面（x 安装板 .. +ARM_X[0]，同扭杆端头那层）；支架下两个销离格界 ±BOGIE_PIN_DZ、
 # 比静载轮心高 bogie_pin_dy；两根摆臂（同扭杆摆臂那层 x）从销转到各自轮心并沿臂拉伸（轮心仍竖直走，与物理一致）；弹簧挂在两臂上
@@ -74,7 +78,7 @@ KINDS = {
               "bogie_pin_dy": 2.0},
     "heavy": {"id": "track_h", "block": "track_heavy", "radius": 10.0 / 16, "travel": 0.40, "sag": 0.35, "lat_grip": 0.6,
               "belt": 3.0, "x0": -5.0, "x1": 5.0, "plate": -6.0, "top_y": 12.7, "idler_rho": 8.5, "teeth": 14,
-              "horn": 2.0, "tooth": 1.8, "item_scale": 0.66, "arm_len": 6.5, "arm_dy": -3.0, "idler_pivot": (4.0, -0.5),
+              "horn": 2.0, "tooth": 1.8, "item_scale": 0.66, "arm_len": 6.5, "arm_dy": -0.3, "idler_pivot": (4.0, -0.5),
               "bogie_pin_dy": 2.5},
 }
 MID, FRONT_END, REAR_END, SINGLE = 0, 1, 2, 3
@@ -268,6 +272,16 @@ def idler_pivot(kind):
     """诱导轮曲柄枢轴 (z, y)（右侧坐标，端轮偏移 0、液气 0 时；随诱导轮座 dy dz 与液气一起挪）。"""
     ip, idy = KINDS[kind]["idler_pivot"]
     return ip, idler_y(kind) + idy
+
+
+def seat_z(z):
+    """M1 诱导轮座（曲柄枢轴，液气 0）前后 z 夹在安装板面里（TrackPose.seatZ）。"""
+    return max(-(PLATE_HALF - TBAR_R), min(PLATE_HALF - TBAR_R, z))
+
+
+def seat_y(y):
+    """M1 诱导轮座高 y 夹在安装板面里（TrackPose.seatY）。"""
+    return max(TBAR_R, min(PLATE_TOP - TBAR_R, y))
 
 
 def arm_aim(pz, py, hz, hy, length):
@@ -1104,7 +1118,8 @@ def pose(kind, compression, distance, right=True, front=True, back=True, off=(0,
     pz = (-1.0 if ctype == FRONT_END else 1.0) * mz * apz
     ra, rs = arm_aim(pz, apy - h16, 0.0, HUB_Y + u, k["arm_len"])
     ipz, ipy = idler_pivot(kind)
-    iz, iy = mz * ipz - mz * dz, ipy + dy - h16
+    sy = seat_y(ipy + dy)
+    iz, iy = seat_z(mz * ipz - mz * dz), sy - h16
     ia, isc = arm_aim(iz, iy, -mz * dz, idler_y(kind) + dy + lift, ipz)
     # 诱导轮内侧撑臂：枢轴船体固定（在履带内侧，不受环带限制），转到指向诱导轮心并拉伸
     bz = -mz * BOOM_Z
@@ -1114,7 +1129,7 @@ def pose(kind, compression, distance, right=True, front=True, back=True, off=(0,
             "road_arm": (-h16, pz - apz, ra, road, rs),
             "road_tbar": (-h16, pz - apz, ra, road),
             "road_strut": (0.0, pz - apz, STRUT_ROT, road and h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0),
-            "idler_strut": (dy, iz - ipz, STRUT_ROT, ctype == FRONT_END and h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0),
+            "idler_strut": (sy - ipy, iz - ipz, STRUT_ROT, ctype == FRONT_END and h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0),
             "idler_arm": (iy - ipy, iz - ipz, ia, ctype == FRONT_END, isc),
             "idler_tbar": (iy - ipy, iz - ipz, ia, ctype == FRONT_END),
             "road": (u, 0.0, sign * d16 / road_r(kind), road),
@@ -1176,6 +1191,89 @@ def bogie_pose(kind, u_f, u_r, hydro_f=0.0, hydro_r=0.0, right=True):
             "bogie_spring": (sa[1] - sa0[1], sa[0] - sa0[0], math.atan2(-sy, sz), True, math.sqrt(sz * sz + sy * sy) / ls0),
             # TR-6 R1 液气支柱：支架随液气平均升程往下平移，从安装板里伸下来接住它
             "bogie_strut": (0.0, mz * 8.0 - 8.0, STRUT_ROT, h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0)}
+
+
+DEAD_TILT = 0.22   # 打坏的轮子歪在轴上多少 rad（≈ 原来外倾 0.2 + 前束 0.1 合起来；TrackBones 同值），歪的方向见 dead_tilt
+# 打坏的轮子顺轴往外滑多少 px：沿臂转的轴两边总有一半轮片往里，臂宽 ±0.75 那一条最多往里 0.16 px（内侧轮片离臂只有 0.1）；
+# 滑 0.2 后轮轴仍插在臂里 ≥ 0.3 px、臂远端离轮轴 ≤ 0.3 px。GeckoLib posX 取反：骨骼 posX = −DEAD_SLIDE。
+DEAD_SLIDE = 0.2
+ARM_MID_X, BOOM_MID_X = (ARM_X[0] + ARM_X[1]) / 2.0, (BOOM_X[0] + BOOM_X[1]) / 2.0   # 臂 / 撑臂与轮轴的接点 x（相对安装板外侧面）
+RENDER_BONES = ("road", "road_arm", "road_tbar", "road_strut", "idler", "idler_arm", "idler_tbar", "idler_boom", "idler_strut", "sprocket",
+                "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut")
+
+
+def dead_tilt(dz, dy):
+    """M1 打坏的轮子歪在轴上（TrackBones.tilt）：绕轮心、绕 y-z 面里沿臂方向（轮心 → 臂枢轴 (dz, dy)；没有臂 = 车头方向 −z）的轴转 DEAD_TILT，
+    上沿往外（外倾）。沿臂那一条不动、臂那一层的轮轴接点往轮片往外走的那一边挪 → 内侧轮片（离扭杆臂只有 0.1 px）不切进臂；原来固定
+    rotZ −0.2 / rotY +0.1：右侧负重轮前缘往里 0.5 px、诱导轮下缘往里切曲柄（马克外形 0.8 px）。
+    返回 (rotX 加多少（滚转相位，看不出）, rotY, rotZ, R10, R20)：GeckoLib Rz(rotZ)·Ry(rotY)·Rx(Δ) = 这个转动，R10 / R20 = 它把轮轴 (1, 0, 0) 转到的 y / z。"""
+    n = math.hypot(dz, dy)
+    uz, uy = (dz / n, dy / n) if n > 1e-9 else (-1.0, 0.0)
+    th = DEAD_TILT if uz <= 0.0 else -DEAD_TILT
+    s, c = math.sin(th), math.cos(th)
+    return math.atan2((1.0 - c) * uy * uz, c + (1.0 - c) * uz * uz), math.asin(s * uy), math.atan2(s * uz, c), s * uz, -s * uy
+
+
+def tilt_joint(hz, hy, dx, tilt=None):
+    """轮心 (hz, hy) 的轮子上离轮心 dx px（沿轮轴，往里为负）那一点画出来的 (z, y)；tilt = dead_tilt(...)（None = 不歪）。TrackBones.joint。"""
+    if not tilt:
+        return hz, hy
+    return hz + dx * tilt[4], hy + dx * tilt[3]
+
+
+def render_pose(kind, p, right=True, paired=False, bogie=None, road_dead=False, road_rest=None, end_dead=False, end_gone=False):
+    """M1 渲染器最终骨骼姿态（vehicle.wheel.TrackBones 同式，test_track_assets 逐值核对）：{骨骼: (posY, posZ, rotX, 显示, scaleZ, rotY, rotZ, posX)}
+    （posX 按 GeckoLib：模型里往 −posX 挪）
+    + "stub"（端轮掉了只画轮轴的骨骼名 / None）。p = pose()；paired = 平衡肘组里；bogie = 组内车头格的 bogie_pose()（其余 None）；
+    road_rest = 打坏的负重轮搭在下段履带上的轮心高 px（loop_rest；None = 照本格减震）。所有臂对准画出来的轮轴上自己那层的接点（歪的轮子按歪后的轴）。"""
+    k = KINDS[kind]
+    ctype, cx, pl = p["type"], x_c(kind), k["plate"]
+    front, spr = ctype == FRONT_END, ctype in (REAR_END, SINGLE)
+    end_tilt = ctype != MID and end_dead and not end_gone
+    out = {"stub": ("idler" if front else "sprocket") if ctype != MID and end_gone else None}
+
+    def put(name, y, z, rx, vis, sc=1.0, tilt=None):
+        out[name] = (y, z, rx + (tilt[0] if tilt else 0.0), vis, sc, tilt[1] if tilt else 0.0, tilt[2] if tilt else 0.0,
+                     -DEAD_SLIDE if tilt else 0.0)
+
+    def arm(name, y, z, pz, py, j, length, vis):
+        ra, rs = arm_aim(pz, py, j[0], j[1], length)
+        put(name, y, z, ra, vis, rs)
+
+    road, ra = p["road"], p["road_arm"]
+    road_y = road_rest - HUB_Y if road_dead and road[3] and road_rest is not None else road[0]
+    apz, apy = arm_pivot(kind)
+    pz, py = ra[1] + apz, apy + ra[0]
+    rt = dead_tilt(pz, py - HUB_Y - road_y) if road_dead else None
+    put("road", road_y, 0.0, road[2], road[3], tilt=rt)
+    j = tilt_joint(0.0, HUB_Y + road_y, pl + ARM_MID_X - cx, rt)
+    arm_vis = road[3] and not paired
+    arm("road_arm", ra[0], ra[1], pz, py, j, k["arm_len"], arm_vis)
+    arm("road_tbar", ra[0], ra[1], pz, py, j, k["arm_len"], arm_vis)
+    out["road_tbar"] = out["road_tbar"][:4] + (1.0,) + out["road_tbar"][5:]
+    idl, ia = p["idler"], p["idler_arm"]
+    ihz, ihy = idl[1] - REST_Z, idler_y(kind) + idl[0]
+    ipz, ipy = idler_pivot(kind)
+    it = dead_tilt(ipz + ia[1] - ihz, ipy + ia[0] - ihy) if end_tilt and front else None
+    put("idler", idl[0], idl[1], idl[2], idl[3], tilt=it)
+    jc = tilt_joint(ihz, ihy, pl + ARM_MID_X - cx, it)
+    arm("idler_arm", ia[0], ia[1], ipz + ia[1], ipy + ia[0], jc, ipz, front)
+    arm("idler_tbar", ia[0], ia[1], ipz + ia[1], ipy + ia[0], jc, ipz, front)
+    out["idler_tbar"] = out["idler_tbar"][:4] + (1.0,) + out["idler_tbar"][5:]
+    bm = p["idler_boom"]
+    jb = tilt_joint(ihz, ihy, pl + BOOM_MID_X - cx, it)
+    arm("idler_boom", 0.0, bm[1], bm[1] - BOOM_Z, idler_y(kind), jb, BOOM_Z, front)
+    sp = p["sprocket"]
+    put("sprocket", sp[0], sp[1], sp[2], sp[3], tilt=dead_tilt(-1.0, 0.0) if end_tilt and spr else None)
+    for name in BOGIE_BONES[:4]:
+        v = bogie[name] if bogie else (0.0, 0.0, 0.0, False)
+        put(name, v[0], v[1], v[2], v[3], v[4] if len(v) > 4 else 1.0)
+    bs = bogie["bogie_strut"] if bogie else (0.0, 0.0, STRUT_ROT, False, 1.0)
+    put("bogie_strut", bs[0], bs[1], bs[2], bs[3], bs[4])
+    rs, ist = p["road_strut"], p["idler_strut"]
+    put("road_strut", rs[0], rs[1], rs[2], rs[3] and not paired, rs[4])
+    put("idler_strut", ist[0], ist[1], ist[2], ist[3], ist[4])
+    return out
 
 
 def row_us(kind, comps):
@@ -1475,9 +1573,13 @@ def bone_frames(mdl, p):
         b = bones[name]
         rx, py, pz = bone_xform(name, p)
         R = mm(_rx(rx), [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, bone_scale(name, p)]])
+        v = p.get(name)
+        if isinstance(v, tuple) and len(v) > 6 and (v[5] or v[6]):
+            R = mm(_rz(v[6]), mm(_ry(v[5]), R))   # M1 render_pose：GeckoLib Rz·Ry·Rx·缩放（打坏的轮子歪在轴上）
+        px = v[7] if isinstance(v, tuple) and len(v) > 7 else 0.0   # GeckoLib posX 取反
         piv = b["pivot"]
         rp = mv(R, piv)
-        t = (piv[0] - rp[0], piv[1] - rp[1] + py, piv[2] - rp[2] + pz)
+        t = (piv[0] - rp[0] - px, piv[1] - rp[1] + py, piv[2] - rp[2] + pz)
         if b["parent"]:
             PR, Pt = get(b["parent"])
             out[name] = (mm(PR, R), tuple(mv(PR, t)[i] + Pt[i] for i in range(3)))

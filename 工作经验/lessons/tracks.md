@@ -3,7 +3,7 @@
 - 状态：离线仿真 / 资源检查已过；游戏待验
 - 适用范围：`vehicle/wheel/Track*`、`WheelGround`（接地外形）、`WheelVehicleSolver.trackDrive`、`client.Track*`；Create 0.5.1.j、GeckoLib 4.7；2026-10-28
 - 检索词：履带 坦克 原地转向 环带 诱导轮 越障 急刹 履带印 穿模 爬坡 接地外形 雪层 扭杆 液气 硬接触
-- 来源：[TR-1](../../docs/ai/tasks/2026-10-28-tracks.md)、[TR-2](../../docs/ai/tasks/2026-10-28-tracks-tr2.md)、[TR-3](../../docs/ai/tasks/2026-10-28-tracks-tr3.md)；TR-4 → [断履带](track-damage.md)；TR-5 → [环带几何](track-loop.md) / [断带链条](track-unwind.md)；TR-6 H → [硬接触](track-hard-contact.md) / [打飞 / 板平衡](track-wheel-kick.md)（测试见"验证"）
+- 来源：[TR-1](../../docs/ai/tasks/2026-10-28-tracks.md)、[TR-2](../../docs/ai/tasks/2026-10-28-tracks-tr2.md)、[TR-3](../../docs/ai/tasks/2026-10-28-tracks-tr3.md)；TR-4 → [断履带](track-damage.md)；TR-5 → [环带几何](track-loop.md) / [断带链条](track-unwind.md)；TR-6 H → [硬接触](track-hard-contact.md) / [打飞 / 板平衡](track-wheel-kick.md)；M1 → [扭杆画面](track-torsion-render.md)
 
 ## 事实与根因
 - 原驱动力 = 车重 × 加速度 × 速度差：原地转向 5 s 只转 0.29 rad。Create 沿排传动：覆盖 `addPropagationLocations` + `propagateRotationTo`。
@@ -15,8 +15,8 @@
 - 有效：履带格按 μ × 载荷 × 速度差跟目标地速，合力再按加速度封顶 + 坡度阻力（重力沿车头 + 能爬的面上法向后推，墙面不算）。
 - 有效（TR-2）：整排圆求凸包环带，排尾格把 `link` 骨骼在 `renderRecursively` 里重复画；Python / Java / JS 同式，用 `sqrt` 不用 `hypot`。
 - 有效（TR-3）：`WheelGround.withShoe` 接地外形（每格 ±7.5 px 两圆 + 端轮，插值圆 = 凸包），画面环带同一组圆；只对可爬落差膨胀采样一个间距。
-- 有效（TR-3 扭杆）：摆臂骨骼转到指向轮心 + 沿臂拉伸，轮心仍竖直走（与物理一致）；枢轴随液气平移、臂只随减震摆。
-- 无效：接地点取最近一个圆（平段两端来回跳，停车抖）；不分面平均法线 / 全部落差都膨胀 / 墙面也补力（重型默认顶上 1.5 格墙）；
+- 有效（TR-3 扭杆）：摆臂骨骼转到指向轮心 + 沿臂拉伸，轮心竖直走（同物理）；枢轴随液气平移、臂只随减震摆。
+- 无效：接地点取最近一个圆（两端跳、停车抖）；不分面平均法线 / 全部落差都膨胀 / 墙面也补力（重型默认顶上 1.5 格墙）；
   船体固定的扭杆枢轴（液气 + 减震 11 px 里露出环带），臂长过半格（相邻格叠）。
 - 放弃：3 格宽深沟当越障演示；重型端轮往里收（会碰）→ dz 下限 0。
 
