@@ -1,6 +1,6 @@
 # BLAST-6（卡死）武器破坏队列卡死：等待无上限 + F1 让行链，重启才恢复
 
-- 状态：待审（编译见第 5 段；替身通过；运行待验）
+- 状态：待审（替身编译与替身测试通过；Forge 全量编译待 Grok；运行待验）
 - 来源：用户 2026-10-30 "我们服务器昨天晚上是有过武器的破坏和造成伤害的线程又卡死一直卡死的情况的（但是还好重启能解决）"。0.1.4C 专用服，build `08663662deec`（`origin/release/0.1.4C-20261028`）。
 - 执行：Claude（本会话）；审查：主会话 Claude。不合整合线、不开 PR、不部署。
 - 基线：`integrate-20261014`｜分支：`fix/blast6-destruction-wedge`。`destruction/` 在 0.1.4C 与整合线之间 **无差异**（`git diff origin/release/0.1.4C-20261028 origin/integrate-20261014 -- …/destruction` 为空），审计结论直接适用于服务器上的 jar。
@@ -71,7 +71,7 @@
   - 0.1.4C 原代码（`origin/release/0.1.4C-20261028`）：ship、lease、cookoff 三种都"永远不落地"。
 - **回归（替身）**：`test_weapon_destruction`、`_commit`、`_queue`、`_backlog`、`_rays`、`_settle`、`_parent_veto`、`check_destruction_inventory`、`test_destruction_drops`、`test_vs_destruction_ship_index`、`test_munition_terrain`、`test_ship_damage`、`test_ai_ship_damage`、`test_chunk_index`、`test_perf2_saveddata`、`test_perf3_pilot_tickets`、`test_campaign_kill_hud`、`test_munition_same_launcher`、`test_campaign_scars`、`test_campaign_aa_damage`、`test_campaign_cbc_damage`、`test_cluster_sub_ops`、`test_hull_contact_fuze` 全过。
   - 基线就失败、本分支失败信息逐字相同：`test_legacy_blast_shield`（FarMissileexplodeProcedure has no hurt）、`test_perf2_iteration`（缺 fastutil jar）、`test_ur77_line_charge`（主通道检查）、`test_campaign_cookoff`（shrapnel/knockback）。`test_acm_r2_applied_damage` 写死 Windows JDK 路径，本环境不能跑。
-- **编译**：见第 8 段。
+- **编译（部分）**：真实 Forge 类路径 javac **未做**：临时 ForgeGradle 工程两次被 Maven Central 429（Too Many Requests）挡住，拿不到类路径。已做：替身夹具 javac 编译改动后的生产类 `WeaponDestructionService`/`DestructionJob`/`DestructionSchedule`（所有 destruction 测试都编它们）0 错。`DestructionCommands`（新，brigadier/Forge 命令 API）、`WeaponDestruction`/`WeaponEntityBlast`（各加一个计数）只经人工核对，**需 Grok 构建时确认**。
 - **运行待验**：全部游戏行为。
 
 ## 6 游戏验收（部署后，运行待验）
@@ -87,4 +87,4 @@
 - 下次卡住请收集：`/radar_destruction status` 全部输出（卡住时和 `kick` 后各一次）、`/radar_munition` 状态、该时段 latest.log 中 `[weapon-destruction]`（含 `stalled`/`watchdog`）全部行、spark 一份、哪些武器打什么目标不掉血/不破坏、船是否刚离开视距/有人下线。
 
 ## 8 结果
-- 提交：见分支 `fix/blast6-destruction-wedge` 最新提交。
+- 提交：代码与文档 `c62a4943`；本行与编译说明为随后补记。
