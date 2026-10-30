@@ -254,10 +254,15 @@ public final class RoadPlanner {
                     log.append("reroute ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
                     continue;
                 }
-                e.kind = new byte[e.px.length];
-                for (int[] w : waterSpans(e)) if (w[0] > p.bridgeMaxSpan) for (int i = w[1]; i <= w[2]; i++) e.kind[i] = RoadKind.GAP; // every over-long crossing, not just the longest
-                e.state = RoadEdge.FERRY;
-                log.append("ferry ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
+                if (span[0] <= p.builtSpan()) { // RD-3: no detour avoids it, but it is short enough for a sea bridge (piers to the floor)
+                    e.state = RoadEdge.PLANNED;
+                    log.append("sea bridge ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
+                } else {
+                    e.kind = new byte[e.px.length];
+                    for (int[] w : waterSpans(e)) if (w[0] > p.builtSpan()) for (int i = w[1]; i <= w[2]; i++) e.kind[i] = RoadKind.GAP; // every over-long crossing, not just the longest
+                    e.state = RoadEdge.FERRY;
+                    log.append("ferry ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
+                }
             } else e.state = RoadEdge.PLANNED;
             RoadProfile.design(e, heights, p);
             result.edges.add(e);

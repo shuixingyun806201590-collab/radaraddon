@@ -9,9 +9,23 @@ public final class RoadKind {
 
     // construction op kinds (RoadSection → builder palette)
     public static final int OP_SURFACE = 0, OP_SURFACE_EDGE = 1, OP_SHOULDER = 2, OP_FILL = 3, OP_WALL = 4, OP_CLEAR = 5,
-            OP_DECK = 6, OP_RAIL = 7, OP_PIER = 8, OP_DRAIN = 9;
-    public static final int OPS = 10;
-    public static final String[] OP_NAMES = {"surface", "edge", "shoulder", "fill", "wall", "clear", "deck", "rail", "pier", "drain"};
+            OP_DECK = 6, OP_RAIL = 7, OP_PIER = 8, OP_DRAIN = 9,
+            // RD-3 dressing (user 10-30 reference: stone arch bridge): a rail post on every pier with a lantern on it; upside-down
+            // stairs for the deck cornice and the arch soffit between piers (OP_STAIR_TOP + facing: 0 north, 1 east, 2 south, 3 west,
+            // the stair's full back toward that side); a top slab at the crown of each arch.
+            OP_POST = 10, OP_LANTERN = 11, OP_STAIR_TOP = 12, OP_SLAB_TOP = 16,
+            // RD-3 tunnels (user 10-30 reference: stone portal): bore lining, portal headwall, the arch trim round the opening, a
+            // lantern hanging from the crown
+            OP_LINING = 17, OP_PORTAL = 18, OP_PORTAL_TRIM = 19, OP_LIGHT = 20;
+    public static final int OPS = 21;
+    public static final String[] OP_NAMES = {"surface", "edge", "shoulder", "fill", "wall", "clear", "deck", "rail", "pier", "drain", "post", "lantern",
+            "stair-n", "stair-e", "stair-s", "stair-w", "slab", "lining", "portal", "trim", "light"};
+
+    /** Facing index (0 N, 1 E, 2 S, 3 W) of a horizontal vector (Minecraft: north = -Z, east = +X). */
+    public static int facing(double fx, double fz) {
+        if (Math.abs(fx) > Math.abs(fz)) return fx > 0 ? 1 : 3;
+        return fz > 0 ? 2 : 0;
+    }
 
     public static boolean elevated(byte k) {
         return k == BRIDGE || k == VIADUCT;

@@ -109,8 +109,9 @@ final class CampaignRoadBuilder {
      */
     int tick(ServerLevel l, RoadGraph g, CampaignRoadJournal journal, CampaignRoadGround ground, int budget, boolean[] dirty) {
         int written = 0;
-        int looked = 0;
-        while (written < budget && (curOps != null || !pending.isEmpty()) && looked < 64) {
+        int looked = 0, scanned = 0;
+        // RD-3: a rebuild walks sections that are mostly built already (nothing to write): reads count too, 1/16 of a write each
+        while (written < budget && scanned < budget * 16 && (curOps != null || !pending.isEmpty()) && looked < 64) {
             if (curOps == null) {
                 looked++;
                 if (cursor >= pending.size()) cursor = 0;
@@ -127,7 +128,7 @@ final class CampaignRoadBuilder {
                     blockedTotal++;
                     setDone(e, section);
                     dirty[0] = true;
-                    if (e.blockedSections <= 3) RadarAddonMod.LOGGER.info("Campaign road {} zone {} section {} stopped: a kept block in its footprint near {},{}", e.id, zone, section, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION]);
+                    if (e.blockedSections <= 3) RadarAddonMod.LOGGER.info("Campaign road {} zone {} section {} stopped: a kept block in its footprint near {},{} ({})", e.id, zone, section, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION], ground.lastKeep());
                     continue;
                 }
                 curEdge = edgeId;
@@ -141,18 +142,20 @@ final class CampaignRoadBuilder {
             RoadLine line = e == null ? null : line(e);
             if (e == null || !loaded(l, line, curSection)) { curOps = null; if (e != null) { pending.add(curEdge); pending.add(curSection); } continue; } // chunk went away: redo later (ops are idempotent)
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            while (curIndex < curCount && written < budget) {
+            int sea = l.getSeaLevel();
+            while (curIndex < curCount && written < budget && scanned < budget * 16) {
                 int o = curIndex * 5;
                 int x = curOps[o], y = curOps[o + 1], z = curOps[o + 2], kind = curOps[o + 3];
                 curIndex++;
+                scanned++;
                 pos.set(x, y, z);
                 if (CampaignProtection.locked(l, pos)) continue;
                 BlockState cur = l.getBlockState(pos);
-                BlockState want = CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z);
-                if (cur == want || (kind == RoadKind.OP_CLEAR && cur.isAir())) continue;
+                BlockState want = CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z, curOps[o + 4], sea);
+                if (cur == want || (kind == RoadKind.OP_CLEAR && cur.isAir())) { journal.keep(pos); continue; }
                 if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty() && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) continue; // waterlogged: not ours
                 journal.note(pos, cur, want);
-                if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL ? RAIL_FLAGS : FLAGS)) { written++; if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++; }
+                if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS : FLAGS)) { written++; if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++; }
             }
             if (curIndex >= curCount) {
                 setDone(e, curSection);
@@ -179,10 +182,37 @@ final class CampaignRoadBuilder {
     private boolean loaded(ServerLevel l, RoadLine line, int section) {
         int from = section * RoadSection.SECTION, to = Math.min(line.n, from + RoadSection.SECTION);
         if (from >= to) return true;
-        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE, r = params.halfWidth + 2;
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE, r = reach();
         for (int i = from; i < to; i++) { minX = Math.min(minX, line.x[i] - r); maxX = Math.max(maxX, line.x[i] + r); minZ = Math.min(minZ, line.z[i] - r); maxZ = Math.max(maxZ, line.z[i] + r); }
         for (int cx = minX >> 4; cx <= maxX >> 4; cx++) for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) if (l.getChunkSource().getChunkNow(cx, cz) == null) return false;
         return true;
+    }
+
+    /** RD-3 rebuild: recomputes the chunks a pending (or the current) section of this zone can still touch (once a tick, before teardown). */
+    void refreshBusy(RoadGraph g) {
+        busyChunks.clear();
+        for (int k = 0; k + 1 < pending.size(); k += 2) chunks(g, pending.getInt(k), pending.getInt(k + 1));
+        if (curOps != null) chunks(g, curEdge, curSection);
+    }
+
+    /** Stale blocks in such a chunk wait for the builder. */
+    boolean busy(long chunk) {
+        return busyChunks.contains(chunk);
+    }
+
+    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet busyChunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
+    private void chunks(RoadGraph g, int edgeId, int section) {
+        RoadEdge e = g == null ? null : g.edge(edgeId);
+        if (e == null || !e.usable()) return;
+        RoadLine line = line(e);
+        int from = section * RoadSection.SECTION, to = Math.min(line.n, from + RoadSection.SECTION), r = reach();
+        for (int i = from; i < to; i += 4) for (int dx = -r; dx <= r + 3; dx += 4) for (int dz = -r; dz <= r + 3; dz += 4) busyChunks.add(net.minecraft.world.level.ChunkPos.asLong((line.x[i] + dx) >> 4, (line.z[i] + dz) >> 4));
+    }
+
+    /** Footprint half-width a section can touch (RD-3: verge, batter, felled trees, portal headwall). */
+    private int reach() {
+        return params.halfWidth + 3 + Math.max(params.verge + Math.max(params.batter, params.treeReach), params.treeReach + 1);
     }
 
     String status() {

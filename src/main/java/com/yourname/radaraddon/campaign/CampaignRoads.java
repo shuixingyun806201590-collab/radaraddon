@@ -9,7 +9,10 @@ import com.yourname.radaraddon.campaign.road.RoadParams;
 import com.yourname.radaraddon.campaign.road.RoadPlanner;
 import com.yourname.radaraddon.campaign.road.RoadTerrain;
 import com.yourname.radaraddon.campaign.road.RoadVertex;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
@@ -41,6 +44,8 @@ public final class CampaignRoads {
     private static final CampaignRoadJournal[] JOURNALS = new CampaignRoadJournal[ZONES];
     private static final long[] RETRY_AT = new long[ZONES];
     private static final boolean[] UNDO = new boolean[ZONES];
+    /** RD-3: a plan made by this planner is in place (a rebuild's teardown waits for it, never restores the old roads without a new plan). */
+    private static final boolean[] FRESH_PLAN = new boolean[ZONES];
     private static CampaignRoadJob job;
     private static boolean loaded;
     private static int nextZone;
@@ -91,7 +96,8 @@ public final class CampaignRoads {
             if (now >= RETRY_AT[zone] && !UNDO[zone]) {
                 List<RoadVertex> vs = vertices(l, d, zone);
                 RoadGraph g = rd.graphs[zone];
-                if (vs.size() >= 2 && (g == null || g.signature != RoadGraph.signature(vs))) start(l, d, rd, zone, vs, "vertex set changed");
+                if (vs.size() >= 2 && g != null && g.signature == RoadGraph.legacySignature(vs) && journal(l, zone).size() > 0) rebuild(l, d, rd, zone, vs, "planner upgraded (RD-3)");
+                else if (vs.size() >= 2 && (g == null || g.signature != RoadGraph.signature(vs))) start(l, d, rd, zone, vs, g != null && g.signature == RoadGraph.legacySignature(vs) ? "planner upgraded (RD-3)" : "vertex set changed", g != null && g.signature == RoadGraph.legacySignature(vs));
             }
         }
         // undo, then construction
@@ -115,6 +121,16 @@ public final class CampaignRoads {
                 boolean[] dirty = {false};
                 budget -= b.tick(l, rd.graphs[z], journal(l, z), ground, budget, dirty);
                 if (dirty[0]) rd.setDirty();
+            }
+            // RD-3 rebuild: what the old plan placed and the new one did not rewrite goes back to what it was, chunk by chunk once the
+            // builder has nothing left to do there
+            for (int z = 0; z < ZONES && budget > 0; z++) {
+                CampaignRoadJournal j = JOURNALS[z];
+                if (j == null || j.stale.isEmpty() || UNDO[z] || !FRESH_PLAN[z] || (job != null && job.zone == z) || rd.graphs[z] == null) continue;
+                CampaignRoadBuilder b = builder(z);
+                b.refreshBusy(rd.graphs[z]);
+                budget -= j.teardown(l, budget, b::busy);
+                if (j.stale.isEmpty()) RadarAddonMod.LOGGER.info("Campaign roads: zone {} rebuild finished (old road blocks cleared)", z);
             }
         }
         lastTickNanos = System.nanoTime() - t0;
@@ -157,6 +173,11 @@ public final class CampaignRoads {
 
     /** Starts the zone's planning job (one at a time). Returns a status line for the command. */
     static String start(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, int zone, List<RoadVertex> vs, String why) {
+        return start(l, d, rd, zone, vs, why, false);
+    }
+
+    /** {@code fresh}: plan every pair again (RD-3 rebuild / planner upgrade) instead of keeping the edges of the saved plan. */
+    static String start(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, int zone, List<RoadVertex> vs, String why, boolean fresh) {
         if (job != null) return "已有规划任务在跑：区 " + job.zone + " " + job.progress();
         RoadArea area = area(d, zone);
         long startedAt = l.getGameTime();
@@ -168,7 +189,7 @@ public final class CampaignRoads {
         worker.setPriority(Thread.NORM_PRIORITY);
         CampaignRoadNoise noise = CampaignRoadNoise.capture(l, area, worker);
         RoadTerrain terrain = noise != null ? noise : new CampaignRoadLevelTerrain(l, area);
-        RoadPlanner planner = new RoadPlanner(vs, rd.graphs[zone], terrain, PARAMS.copy());
+        RoadPlanner planner = new RoadPlanner(vs, fresh ? null : rd.graphs[zone], terrain, PARAMS.copy());
         made[0] = new CampaignRoadJob(zone, planner, noise != null ? worker : null, startedAt);
         job = made[0];
         RadarAddonMod.LOGGER.info("Campaign roads: planning zone {} ({} vertices, {}, {})", zone, vs.size(), noise != null ? "worker thread" : "server-thread slices", why);
@@ -188,10 +209,43 @@ public final class CampaignRoads {
         RoadGraph g = j.result();
         rd.put(j.zone, g);
         builder(j.zone).reset(g);
+        FRESH_PLAN[j.zone] = true;
         RoadMetrics m = RoadMetrics.of(g, PARAMS);
         String took = String.format("took %d ticks, %d s, %d probes (%.2f ms/probe)", l.getGameTime() - j.startedAt, j.elapsedMs() / 1000, j.probes(), j.msPerProbe());
         rd.lastRun[j.zone] = m.line() + " " + took;
         RadarAddonMod.LOGGER.info("Campaign roads: zone {} planned: {} {} ({})", j.zone, m.line(), took, j.planner.log().replace('\n', ' '));
+    }
+
+    /**
+     * RD-3 rebuild: plans the zone from scratch with the current planner (sea / tall arch bridges, tunnels, verge, felled trees), keeps
+     * building on, and marks every block the old plan placed as stale; the new build takes over what it rewrites, the rest is
+     * restored once its chunk has nothing left to build.
+     */
+    static String rebuild(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, int zone, List<RoadVertex> vs, String why) {
+        if (job != null && job.zone != zone) return "已有规划任务在跑：区 " + job.zone + " " + job.progress() + "（等它完再翻新）";
+        if (job != null) { job.cancel(); job = null; }
+        UNDO[zone] = false;
+        FRESH_PLAN[zone] = false;
+        journal(l, zone).markStale();
+        rd.build[zone] = true;
+        rd.setDirty();
+        String started = start(l, d, rd, zone, vs, why, true);
+        RadarAddonMod.LOGGER.info("Campaign roads: zone {} rebuild ({}): {} old road blocks marked; {}", zone, why, journal(l, zone).stale.size(), started);
+        return "区 " + zone + " 翻新：按新规划重建（海桥/高拱桥/隧道/拓宽/伐树），旧路 " + journal(l, zone).stale.size() + " 格待新路接管或复原。" + started;
+    }
+
+    /** RD-3: a built bridge deck covers this column (ship chart: look under the deck, CampaignTerrain.underBridge). */
+    static boolean bridgeColumn(int x, int z) {
+        for (CampaignRoadBuilder b : BUILDERS) if (b != null && b.bridges.test(x, z)) return true;
+        return false;
+    }
+
+    /** RD-3: a block at {@code pos} that one of the zones' roads placed and that is still exactly what it placed. */
+    static boolean placedByRoads(ServerLevel l, BlockPos pos, BlockState s) {
+        long k = pos.asLong();
+        int id = Block.getId(s);
+        for (CampaignRoadJournal j : JOURNALS) if (j != null && j.placed.get(k) == id) return true;
+        return false;
     }
 
     /** /campaign roads undo: tears down the zone's roads (journal restore, budgeted, loaded chunks only) and stops building there. */
@@ -256,6 +310,7 @@ public final class CampaignRoads {
         java.util.Arrays.fill(JOURNALS, null);
         java.util.Arrays.fill(RETRY_AT, 0);
         java.util.Arrays.fill(UNDO, false);
+        java.util.Arrays.fill(FRESH_PLAN, false);
         loaded = false;
         nextZone = 0;
     }

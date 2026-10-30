@@ -110,6 +110,7 @@
 | G7 | 500格低速射程返修 | 两型分别从Y=500投向Y=64海面，先静止挂架、再20/40/80m/s；清GPS测最大滑程，再设前方2500格GPS点 | 无点水平距离≥2500格；有点落向2500格目标并记录误差；零速地面弹不凭空起飞。近看翼面和背梁有干净像素面板，弹体原材质/模型不变 |
 
 - **G1 PERF2**（`feat/perf2-terrain-spawn`，合线后测）刷 AI 舰时无 >500 ms 尖峰：`/campaign` 让舰船增援在 1.8 km 外成真；看 `latest.log` 有 `Campaign spawn of … took N ms in TAOV`、其后不再紧跟第二个 `Campaign tick >500 ms` 与 `Can't keep up`（单艘 9 Mt 级大船本身仍可能 >1 s，属 TAOV 建船、见[卡](2026-10-30-perf2-terrain-taov-spawn.md)第 7 段）。spark 对比：同存档同场景（4 艘以上 AI 舰远离玩家巡航 5 min），旧 jar 与新 jar 各 `/spark profiler start --thread *` 300 s，比 `CampaignTerrain.genHeight`/`seaFloor` 占服务端线程百分比（旧 3.7%/2.4%）和 `radaraddon-base-height-ship` 线程是否出现；`/spark tickmonitor` 记 >500 ms tick 数。
+- **G2 RD-3 路网返修**（`feat/rd3-road-clear-bridge`，合线后测；首次进档已建的区会自动翻新，日志 `zone N rebuild (planner upgraded (RD-3))`）：① 森林路两侧约 6 列与头顶无树、开挖处无悬空草、路肩加宽、高边坡呈台阶；② 原来接不上的海峡/海湾（≤768 格）有桥，湖/内海上桥面高约 20、带大拱，坐船能从拱下过，海里旧残桥消失（`rebuild finished`）；③ 深挖方变成石砖洞门 + 衬砌隧道 + 吊灯；④ 小河桥有檐口、浅拱、灯柱灯笼，桥墩水下深板岩；⑤ 仍有断路时把 `section … stopped … (kept <方块> at x,y,z)` 日志发回；⑥ `/campaign roads rebuild <区>` 可手动翻新。[卡](2026-10-30-rd3-road-trees-bridges-tunnels.md)
 
 ## 反馈方式
 每条写"过 / 不过 + 现象"，不过的附截图和 `latest.log`（09:00 后整段）；性能问题附 spark 链接。

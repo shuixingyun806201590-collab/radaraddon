@@ -13,6 +13,11 @@ public interface RoadGroundProbe {
     /** What stands at a block: AIR, FLUID, PLANT (replaceable / leaves / logs), NATURAL (dirt, stone, sand...), KEEP (player, block entity, protected, bedrock). */
     int classify(int x, int y, int z);
 
+    /** RD-3: a natural tree block (log or non-persistent leaves) the road may fell; never true for a KEEP block. */
+    default boolean tree(int x, int y, int z) {
+        return false;
+    }
+
     /** Lowest and highest buildable y. */
     int minY();
 
