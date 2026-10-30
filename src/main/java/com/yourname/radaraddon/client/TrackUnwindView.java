@@ -23,9 +23,10 @@ import software.bernie.geckolib.cache.object.GeoBone;
  *       （{@code TrackUnwindData}）建，已铺的板 / C 段与服务端同一份；还在绕行 → 按同步来的断口位置起铺（断的那一刻相位 = 画面行驶距离，
  *       板不跳）。之后按本地看到的车身位姿（{@link TrackBlockEntity#unwindFrame}，VsPhysics）推进——铺下的板按世界坐标定住；全部铺完以后
  *       服务端甩出 {@code ThrownTrackEntity}、这一排变"甩掉"，以服务端实体为准（两边铺的是同一条路，位置对得上）。</li>
- *   <li>{@link #layout}：渲染器每帧把链上每块摆到排尾格模型空间（{@link TrackUnwind#layout} 同一份摆法，离线仿真逐帧量的就是它）——还在车上的
+ *   <li>{@link #layout}：渲染器每帧把链上每块摆到排尾格模型空间——每 tick 推进完按 {@link TrackUnwind#layout} 摆一份记下（离线仿真每 tick
+ *       验的就是这一份），每帧在上一 tick 与这一 tick 的两份之间按 partialTick 逐块插值（{@link TrackUnwind#render}，C R9）；还在车上的
  *       按环带（右侧坐标 → 左侧 z / 角取反），挂在车和地之间的与铺下的按世界坐标经画面插值位姿换到模型空间（posX = 横向偏移、rotY = 走向、
- *       rotX = 俯仰）。不再另外平滑：链是一整条，每帧首尾相接，铺下那一下板本来就在路径上。</li>
+ *       rotX = 俯仰）。</li>
  * </ul>
  */
 public class TrackUnwindView {
@@ -61,18 +62,34 @@ public class TrackUnwindView {
 			if (s != null && s.cells == n && s.count == count) {
 				be.setUnwind(s);
 				TrackLoop lp = be.unwindLoop(s, true, 1f);
-				if (lp != null) s.step(lp, fr, 0.05, probe, true);
+				if (lp != null) {
+					s.step(lp, fr, 0.05, probe, true);
+					snapshot(s, lp, fr, probe);
+				}
 				return;
 			}
 			u = new TrackUnwind(be.kind(), n, count);
 			TrackLoop lp = be.unwindLoop(u, true, 1f);
 			if (lp == null) return;
 			u.begin(lp, be.breakAtShown(), TrackPose.P0 + 16.0 * be.renderDistance(1f), fr, probe);
+			snapshot(u, lp, fr, probe);
 			be.setUnwind(u);
 			return;
 		}
 		TrackLoop lp = be.unwindLoop(u, true, 1f);
-		if (lp != null) u.step(lp, fr, 0.05, probe, true);
+		if (lp != null) {
+			u.step(lp, fr, 0.05, probe, true);
+			snapshot(u, lp, fr, probe);
+		}
+	}
+
+	/**
+	 * C R9：这一 tick 推进完按 tick 时的环带 / 排架摆一份整条链画面记下（{@link TrackUnwind#snapshot}）；渲染每帧在上一 tick 与这一 tick 的
+	 * 两份之间按 partialTick 逐块插值（{@link #layout}），不再每帧拿插值的输入现摆（那样滚落折线 20 Hz 一跳、铺下一块那一帧整段弹一下）。
+	 */
+	private static void snapshot(TrackUnwind u, TrackLoop lp, double[] fr, WheelLevelProbe probe) {
+		u.refloor(lp, fr, probe);
+		u.snapshot(lp, fr);
 	}
 
 	/** 本帧要画几块（{@link #layout} 返回 true 之后）。 */
@@ -93,8 +110,9 @@ public class TrackUnwindView {
 		if (lp == null || fr == null) return false;
 		int m = u.plates;
 		grow(m);
-		u.refloor(lp, fr, new WheelLevelProbe(level));
-		u.layout(lp, partial, fr, ys, zs, rots, slots, world);
+		// 上一 tick → 这一 tick 的两份画面逐块插值（C R9）；还没记过（刚建）才按插值的输入现摆
+		if (u.snapshots() == 0) u.refloor(lp, fr, new WheelLevelProbe(level));
+		u.render(lp, partial, fr, ys, zs, rots, slots, world);
 		// 模型空间（GeoBlockRenderer 按 getFacing 转好的排尾格本地）：原点方块底面中心，右侧 −Z = 车头、+X = 外侧；左侧绕 Y 转 180°
 		Direction f = be.getBlockState().hasProperty(TrackBlock.FACING) ? be.getBlockState().getValue(TrackBlock.FACING) : Direction.NORTH;
 		boolean right = be.rightSide();
