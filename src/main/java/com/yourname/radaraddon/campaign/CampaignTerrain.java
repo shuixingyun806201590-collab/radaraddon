@@ -140,7 +140,7 @@ public final class CampaignTerrain {
      * under it; a pier (road blocks down to the ground, no water met) or anything not ours keeps the heightmap answer.
      */
     static int underBridge(ServerLevel l,net.minecraft.world.level.chunk.LevelChunk c,int x,int z,int top){
-        BlockPos.MutableBlockPos p=new BlockPos.MutableBlockPos();int lim=Math.max(l.getMinBuildHeight(),top-80);
+        BlockPos.MutableBlockPos p=new BlockPos.MutableBlockPos();int lim=Math.max(l.getMinBuildHeight(),top-140); // deck 60 over the sea + truss
         for(int y=top;y>lim;y--){var b=c.getBlockState(p.set(x,y,z));
             if(!b.getFluidState().isEmpty()){for(int w=y;w>lim;w--){var f=c.getBlockState(p.set(x,w,z));if(f.getFluidState().isEmpty())return f.blocksMotion()?w:top;}return top;}
             if(!b.isAir()&&!CampaignRoads.placedByRoads(l,p,b))return top;}

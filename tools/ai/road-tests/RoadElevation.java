@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * RD-3 side elevation of what the builder lays on one edge (offline, synthetic ground): ground and water along the centerline,
  * then every op projected onto the road's length (interior first, the outer face last so it stays visible), 3 px per block.
- * Usage: java RoadElevation outDir. Writes rd3-island-bridge.png (tall arch sea bridge) and rd3-ridge-tunnel.png.
+ * Usage: java RoadElevation outDir. Writes rd3-island-bridge.png (tall arch sea bridge), rd3-strait-truss.png (steel truss) and rd3-ridge-tunnel.png.
  */
 public final class RoadElevation {
     public static void main(String[] args) throws Exception {
@@ -19,16 +19,16 @@ public final class RoadElevation {
         dir.mkdirs();
         RoadParams p = new RoadParams();
         for (RoadScene s : RoadChecks.scenes()) {
-            if (!s.name.equals("island") && !s.name.equals("ridge")) continue;
+            if (!s.name.equals("island") && !s.name.equals("ridge") && !s.name.equals("strait")) continue;
             RoadGraph g = RoadChecks.plan(s, p, null);
             RoadEdge best = null;
             int bestScore = -1;
             for (RoadEdge e : g.edges) {
                 if (!e.usable()) continue;
-                int score = s.name.equals("island") ? e.bridgeBlocks : e.cutBlocks;
+                int score = s.name.equals("ridge") ? e.cutBlocks : e.bridgeBlocks;
                 if (score > bestScore) { bestScore = score; best = e; }
             }
-            if (best != null) render(s, best, p, new File(dir, s.name.equals("island") ? "rd3-island-bridge.png" : "rd3-ridge-tunnel.png"));
+            if (best != null) render(s, best, p, new File(dir, s.name.equals("island") ? "rd3-island-bridge.png" : s.name.equals("strait") ? "rd3-strait-truss.png" : "rd3-ridge-tunnel.png"));
         }
     }
 
@@ -36,6 +36,9 @@ public final class RoadElevation {
         if (kind == RoadKind.OP_PIER) return y < sea - 1 ? new Color(70, 70, 80) : new Color(128, 128, 128);
         if (kind == RoadKind.OP_DECK || kind == RoadKind.OP_LINING || kind == RoadKind.OP_PORTAL) return new Color(150, 150, 150);
         if (kind == RoadKind.OP_PORTAL_TRIM) return new Color(205, 205, 205);
+        if (kind == RoadKind.OP_TRUSS_CHORD) return new Color(200, 110, 70);
+        if (kind == RoadKind.OP_TRUSS_WEB) return new Color(60, 60, 66);
+        if (kind == RoadKind.OP_GIRDER) return new Color(80, 80, 88);
         if (kind == RoadKind.OP_RAIL) return new Color(120, 120, 120);
         if (kind == RoadKind.OP_POST) return new Color(175, 170, 160);
         if (kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT) return new Color(255, 200, 80);
@@ -52,7 +55,7 @@ public final class RoadElevation {
         for (int sec = 0; sec < line.sections(RoadSection.SECTION); sec++)
             RoadSection.ops(line, sec, p, s, e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
-        for (int i = 0; i < line.n; i++) { minY = Math.min(minY, s.floor(line.x[i], line.z[i])); maxY = Math.max(maxY, Math.max(line.y[i] + 12, s.floor(line.x[i], line.z[i]) + 8)); }
+        for (int i = 0; i < line.n; i++) { minY = Math.min(minY, s.floor(line.x[i], line.z[i])); maxY = Math.max(maxY, Math.max(line.y[i] + 14, s.floor(line.x[i], line.z[i]) + 8)); }
         minY -= 4;
         int px = 3, w = line.n * px, h = (maxY - minY + 1) * px;
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);

@@ -42,6 +42,8 @@ final class CampaignRoadBuilder {
     private int curCount;
     /** Built columns (sections finished) for GV queries; rebuilt from done bits on load. */
     final RoadMask built = new RoadMask(), bridges = new RoadMask();
+    /** RD-3: every column a built bridge covers, rails and truss panels included (ship chart looks under them; CampaignRoads.bridgeColumn). */
+    final RoadMask chart = new RoadMask();
     long placedTotal, clearedTotal;
     int blockedTotal;
 
@@ -56,6 +58,7 @@ final class CampaignRoadBuilder {
         lines.clear();
         built.clear();
         bridges.clear();
+        chart.clear();
         cursor = 0;
         curEdge = -1;
         curOps = null;
@@ -91,7 +94,7 @@ final class CampaignRoadBuilder {
         for (int i = from; i < to; i++) {
             if (!RoadKind.built(line.kind[i])) continue;
             built.disc(line.x[i], line.z[i], params.halfWidth + 0.5);
-            if (RoadKind.elevated(line.kind[i])) bridges.disc(line.x[i], line.z[i], params.halfWidth + 2.5);   // the whole 9-wide deck (GV-2 BRIDGE)
+            if (RoadKind.elevated(line.kind[i])) { bridges.disc(line.x[i], line.z[i], params.halfWidth + 2.5); chart.disc(line.x[i], line.z[i], params.halfWidth + 3.5); }   // the whole 9-wide deck (GV-2 BRIDGE)
         }
     }
 

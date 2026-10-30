@@ -21,14 +21,20 @@ public final class RoadParams {
      * RD-3 (user 10-30 "跨海大桥"): a crossing longer than bridgeMaxSpan that no detour avoids is still bridged up to this length
      * (piers to the sea floor); only longer water stays a ferry gap. 0 = RD-2 behaviour (every crossing over bridgeMaxSpan is a gap).
      */
-    public int seaBridgeMaxSpan = 768;
+    public int seaBridgeMaxSpan = 800;
+    /**
+     * RD-3 (user 10-30 reference: railway truss bridge): an elevated run at least trussMin long is a steel truss bridge (trussSpan
+     * between 3-thick piers, truss panels on both sides, cross beams overhead); at most trussPerZone crossings longer than trussMin
+     * per zone ("不能生成太多"), any more stay ferries.
+     */
+    public int trussMin = 300, trussSpan = 48, trussPerZone = 2;
     /** Half the paved width, in blocks (pavement = 2*halfWidth+1; shoulders add one each side). 2 → 5 paved + 2 shoulders = 7. */
     public int halfWidth = 2;
     /**
      * RD-3 (user 10-30: wide water must not block boats): water at least grandSpan long is crossed by a tall arch bridge whose deck
      * stands navClearance above the water (approaches climb at maxGrade); arches of grandArch samples between 3-thick piers.
      */
-    public int grandSpan = 80, navClearance = 20, grandArch = 32;
+    public int grandSpan = 80, navClearance = 60, grandArch = 32;
     /** RD-3: dry pits up to pitWindow wide and deeper than pitDepth are bridged at rim level (tall arch viaduct) instead of descended. */
     public double pitWindow = 160;
     public int pitDepth = 12;
@@ -140,7 +146,9 @@ public final class RoadParams {
             /** wide water is crossed at the old deck height (water + 2): a boat cannot pass under. */
             MUT_LOW_DECK = 17,
             /** no tunnels: a deep cut is an open trench (overhang left above its cap), ridges are climbed. */
-            MUT_NO_TUNNEL = 18;
+            MUT_NO_TUNNEL = 18,
+            /** no truss: a 300–800 block crossing is a row of stone arches and the per-zone limit is off. */
+            MUT_NO_TRUSS = 19;
 
     /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
     public int builtSpan() {
@@ -163,7 +171,7 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;

@@ -115,7 +115,22 @@ public final class RoadSection {
                     if (buf == null) return false;
                     n = cnt[0];
                 }
-                if (lateral == hw + 3) {
+                int[] rn = run(line, i);
+                boolean tr = truss(rn, p);
+                if (lateral == hw + 3 && tr) {
+                    // RD-3 truss panel: bottom chord on the deck edge, a vertical every 4 samples, N-pattern diagonals, bowed top chord
+                    int tm = spanPos(i, rn, p.trussSpan), th = trussHeight(tm, p.trussSpan), d = tm % 4;
+                    for (int yy = y; yy <= y + th; yy++) {
+                        int op;
+                        if (yy == y || yy == y + th) op = RoadKind.OP_TRUSS_CHORD;
+                        else if (d == 0) op = RoadKind.OP_TRUSS_WEB;
+                        else if (yy == y + (int) Math.round(((tm / 4) % 2 == 0 ? d : 4 - d) * th / 4.0)) op = RoadKind.OP_TRUSS_WEB;
+                        else continue;
+                        cls = ground.classify(x, yy, z);
+                        if (cls == RoadGroundProbe.KEEP) return false;
+                        buf = add(buf, n++, x, yy, z, op, lateral);
+                    }
+                } else if (lateral == hw + 3) {
                     cls = ground.classify(x, y, z);
                     if (cls == RoadGroundProbe.KEEP) return false;
                     if (m == 0) { // RD-3: a post with a lantern over every pier
@@ -130,7 +145,8 @@ public final class RoadSection {
                         if (cls == RoadGroundProbe.KEEP) return false;
                         if (cls != RoadGroundProbe.AIR) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                     }
-                    if (lateral == hw + 2 && (y - 2 - fr > p.abutment || ground.classify(x, y - 2, z) == RoadGroundProbe.FLUID || ground.classify(x, fr, z) == RoadGroundProbe.FLUID)) { // RD-3: cornice under the deck edge, its full back toward the road
+                    if (tr && spanPos(i, rn, p.trussSpan) % 8 == 4) buf = add(buf, n++, x, y + trussHeight(spanPos(i, rn, p.trussSpan), p.trussSpan), z, RoadKind.OP_TRUSS_CHORD, lateral); // overhead bracing
+                    if (!tr && lateral == hw + 2 && (y - 2 - fr > p.abutment || ground.classify(x, y - 2, z) == RoadGroundProbe.FLUID || ground.classify(x, fr, z) == RoadGroundProbe.FLUID)) { // RD-3: cornice under the deck edge, its full back toward the road
                         cls = ground.classify(x, y - 2, z);
                         if (cls == RoadGroundProbe.AIR) buf = add(buf, n++, x, y - 2, z, RoadKind.OP_STAIR_TOP + RoadKind.facing(line.x[i] - x, line.z[i] - z), lateral);
                     }
@@ -144,6 +160,12 @@ public final class RoadSection {
                 }
                 if (elevated) {
                     buf = add(buf, n++, x, y - 1, z, RoadKind.OP_DECK, lateral);
+                    int[] rn = run(line, i);
+                    if (truss(rn, p) && spanPos(i, rn, p.trussSpan) % 8 == 4) { // RD-3: truss cross beam over the road
+                        int bh = y + trussHeight(spanPos(i, rn, p.trussSpan), p.trussSpan);
+                        if (ground.classify(x, bh, z) == RoadGroundProbe.KEEP) return false;
+                        buf = add(buf, n++, x, bh, z, RoadKind.OP_TRUSS_CHORD, lateral);
+                    }
                     cnt[0] = n;
                     buf = under(line, i, x, z, y, fr, lateral, p, ground, buf, cnt);
                     if (buf == null) return false;
@@ -211,6 +233,28 @@ public final class RoadSection {
         }
         for (int k = 0; k < n; k++) out.op(buf[k * 5], buf[k * 5 + 1], buf[k * 5 + 2], buf[k * 5 + 3], buf[k * 5 + 4]);
         return true;
+    }
+
+    /** {run start, run length} of the elevated run containing sample i. */
+    static int[] run(RoadLine line, int i) {
+        int rs = i, re = i;
+        while (rs > 0 && RoadKind.elevated(line.kind[rs - 1])) rs--;
+        while (re + 1 < line.n && RoadKind.elevated(line.kind[re + 1])) re++;
+        return new int[]{rs, re - rs + 1};
+    }
+
+    static boolean truss(int[] run, RoadParams p) {
+        return run[1] >= p.trussMin && !p.mut(RoadParams.MUT_NO_TRUSS);
+    }
+
+    /** Position of sample i inside its span (piers at 0..2), spans of {@code span} samples centred on the run. */
+    static int spanPos(int i, int[] run, int span) {
+        return Math.floorMod(i - run[0] - ((run[1] - 3) % span) / 2, span);
+    }
+
+    /** Height of the truss top chord above the deck at span position m: 7 at the piers rising to 11 mid-span (a bowed top chord). */
+    static int trussHeight(int m, int span) {
+        return 7 + (int) Math.round(4 * Math.sin(Math.PI * m / span));
     }
 
     /** Free height of the bore at a lateral offset: a round-shouldered vault, 6 in the middle, 5 over the pavement, 4 at the shoulders. */
@@ -285,6 +329,20 @@ public final class RoadSection {
                 if (cls == RoadGroundProbe.KEEP) return null;
                 if (cls != RoadGroundProbe.NATURAL) buf = add(buf, cnt[0]++, x, yy, z, RoadKind.OP_PIER, lateral);
             }
+            return buf;
+        }
+        int[] rn = new int[]{rs, len};
+        if (truss(rn, p)) {
+            // RD-3 truss bridge: 3-thick piers every trussSpan down to the floor, a girder under the rest of the deck
+            int tm = spanPos(i, rn, p.trussSpan);
+            if (tm < 3 && lateral <= hw + 1) {
+                for (int yy = y - 2; yy >= Math.max(ground.minY(), fr - 1) && yy >= y - 2 - 120; yy--) {
+                    int cls = ground.classify(x, yy, z);
+                    if (cls == RoadGroundProbe.KEEP) return null;
+                    buf = add(buf, cnt[0]++, x, yy, z, RoadKind.OP_PIER, lateral);
+                    if (cls == RoadGroundProbe.NATURAL) break;
+                }
+            } else if (ground.classify(x, y - 2, z) == RoadGroundProbe.AIR) buf = add(buf, cnt[0]++, x, y - 2, z, RoadKind.OP_GIRDER, lateral);
             return buf;
         }
         if (lateral > (grand ? hw + 1 : hw)) return buf;

@@ -123,6 +123,8 @@ public final class RoadPlanner {
     private RoadHeights coarseHeights;
     private RoadMask corridor;
     private boolean wide, ferryMode;
+    /** RD-3: sea bridges longer than trussMin planned in this zone so far. */
+    private int trussBridges;
     private Set<Long> coarseForbidden = new HashSet<>();
     private int edgeProbes0 = -1;
     /** Vertices joined by land roads (planned or kept, not ferries) and component pairs a short-crossing search failed between. */
@@ -254,12 +256,17 @@ public final class RoadPlanner {
                     log.append("reroute ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
                     continue;
                 }
-                if (span[0] <= p.builtSpan()) { // RD-3: no detour avoids it, but it is short enough for a sea bridge (piers to the floor)
+                boolean overLimit = span[0] > p.trussMin && !p.mut(RoadParams.MUT_NO_TRUSS) && trussBridges >= p.trussPerZone;
+                if (span[0] <= p.builtSpan() && !overLimit) { // RD-3: no detour avoids it, but it is short enough for a sea bridge (piers to the floor)
+                    if (span[0] > p.trussMin) trussBridges++;
                     e.state = RoadEdge.PLANNED;
                     log.append("sea bridge ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
                 } else {
                     e.kind = new byte[e.px.length];
-                    for (int[] w : waterSpans(e)) if (w[0] > p.builtSpan()) for (int i = w[1]; i <= w[2]; i++) e.kind[i] = RoadKind.GAP; // every over-long crossing, not just the longest
+                    int limit = overLimit ? p.trussMin : p.builtSpan(); // over the zone's truss allowance: crossings past trussMin stay ferries
+                    // every over-long crossing, not just the longest; RD-3: on a ferry edge no wide water is bridged either (a 60-high deck
+                    // with 240-block ramps leading to a ferry gap is a 2 km viaduct to nowhere, full-size zone1-seed1)
+                    for (int[] w : waterSpans(e)) if (w[0] > limit || (w[0] >= p.grandSpan && !p.mut(RoadParams.MUT_LOW_DECK))) for (int i = w[1]; i <= w[2]; i++) e.kind[i] = RoadKind.GAP;
                     e.state = RoadEdge.FERRY;
                     log.append("ferry ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
                 }

@@ -237,7 +237,7 @@ public final class CampaignRoads {
 
     /** RD-3: a built bridge deck covers this column (ship chart: look under the deck, CampaignTerrain.underBridge). */
     static boolean bridgeColumn(int x, int z) {
-        for (CampaignRoadBuilder b : BUILDERS) if (b != null && b.bridges.test(x, z)) return true;
+        for (CampaignRoadBuilder b : BUILDERS) if (b != null && b.chart.test(x, z)) return true;
         return false;
     }
 
