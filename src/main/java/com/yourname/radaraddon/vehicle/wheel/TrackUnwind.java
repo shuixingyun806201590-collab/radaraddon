@@ -316,22 +316,34 @@ public final class TrackUnwind {
 	/** 已定住的板（世界坐标，标签 = 链上第几块）。 */
 	public TrackChainLayer layer() { return laid; }
 
-	// ---- C R10 同步：服务端说了算铺下的结果 ----
+	// ---- C R10 / R11 同步：服务端说了算铺下的结果 ----
 
 	/** 同步事件（滑落段开始落 / 落完铺下）计数：服务端这个数变了就同步一次（{@code TrackBlockEntity.stepUnwind}）。 */
 	private int syncEvents;
-	/** 客户端：上次照着跟的那份同步数据（同一份不重复跟）；已铺的块要挪到的服务端位姿 {x, y, z, hx, hz, 俯仰}（按链上第几块）。 */
+	/** 客户端（跟着服务端）：滑落段的块自己不铺，只等服务端铺下的结果（{@link #follow}）滑过去再铺。 */
+	private boolean follower;
+	/** 客户端：上次照着跟的那份同步数据（同一份不重复跟）；服务端已铺下、这边还在空中的块要滑到的位姿 {x, y, z, hx, hz, 俯仰}（按链上第几块）。 */
 	private double[] followed;
 	private double[] followTo = new double[0];
 	private boolean[] followOn = new boolean[0];
-	/** 客户端已铺的块往服务端位姿挪，一 tick 最多 m（渲染逐帧插值：每帧 ≤ 2 cm）。 */
-	private static final double FOLLOW_STEP = 0.06;
+	/** 客户端在空中的块往服务端位置滑的快慢 m/s（在空中那段里算：fallRel / frameLump 照管）。 */
+	private static final double GLIDE_V = 1.0;
+	/** 硬铺（落了 {@link #PBD_MAX_AGE} 还没落定）次数：验收 forcedLay = 0。 */
+	private int forcedLays;
 
 	public int syncEvents() { return syncEvents; }
 
+	public int forcedLays() { return forcedLays; }
+
+	/** 客户端建的那份：滑落段（PBD）的块自己不铺，等服务端的结果（{@link #follow}）。 */
+	public void follower(boolean on) {
+		follower = on;
+	}
+
 	/**
 	 * 客户端：服务端同步来的整份状态（{@link #save}，版本 4）。正在落的段（PBD）：块数对得上就按服务端那份接着算（同一起始状态，开始落那一刻
-	 * 服务端同步一次）；服务端已铺下、客户端也铺了的块：记下服务端的位姿，之后每 tick 往那挪（{@link #followStep}，不一下跳过去）。
+	 * 服务端同步一次）；服务端已铺下、这边还没铺的块：记下服务端的位姿——在空中时它的销滑过去，到了再按服务端的位姿铺（{@link #pbdFollow}）。
+	 * 这边已经铺下的块不动（铺下的板定住）。
 	 */
 	public void follow(double[] d) {
 		// PBD 关着（照旧按固定快慢滚）：客户端照旧自己铺，不跟
@@ -345,7 +357,7 @@ public final class TrackUnwind {
 		}
 		for (int i = 0; i < n; i++) {
 			int k = SAVE_HEAD_V4 + SAVE_PLATE * i, j = (int) d[k];
-			if (j < 0 || j >= plates || slot[j] < 0) continue;
+			if (j < 0 || j >= plates || slot[j] >= 0) continue;
 			System.arraycopy(d, k + 2, followTo, 6 * j, 6);
 			followOn[j] = true;
 		}
@@ -356,7 +368,7 @@ public final class TrackUnwind {
 			t += 2;
 			if (m <= 0 || t + SAVE_PIN * m > d.length) continue;
 			int left = e == 0 ? a - laidF : plates - b - laidR;
-			if (PBD_CURL && m == left + 1) {
+			if (m == left + 1) {
 				pbdGrow(m);
 				for (int i = 0; i < m; i++) {
 					int q = t + SAVE_PIN * i;
@@ -379,30 +391,52 @@ public final class TrackUnwind {
 		}
 	}
 
-	/** 客户端每 tick（推进之后）：已铺的块往服务端位姿挪一步（{@link #follow}）。 */
-	public void followStep() {
-		for (int j = 0; j < plates && j < followOn.length; j++) {
-			if (!followOn[j]) continue;
-			int i = slot[j];
-			if (i < 0) {
-				followOn[j] = false;
-				continue;
-			}
-			double[] g = followTo;
+	/**
+	 * 客户端第 e 段在空中：服务端已铺下的块，它远头的销往服务端那块的远头滑（{@link TrackChainPbd#glide}）；从锚起头一块的销滑到了就按服务端的位姿
+	 * 铺下（与服务端同一块逐块一致），接着看下一块。
+	 */
+	private void pbdFollow(int e) {
+		TrackChainPbd c = pbd[e];
+		if (followOn.length < plates) return;
+		double hl = laid.halfLen;
+		for (int k = 0; k + 1 < c.pins(); k++) {
+			int j = e == 0 ? a - laidF - 1 - k : b + laidR + k;
+			if (j < 0 || j >= plates || !followOn[j] || c.gliding(k + 1)) continue;
 			int o = 6 * j;
-			// 走向正反不同（同一块板两种写法）：翻过来比
-			if (g[o + 3] * laid.headX(i) + g[o + 4] * laid.headZ(i) < 0.0) {
-				g[o + 3] = -g[o + 3];
-				g[o + 4] = -g[o + 4];
-				g[o + 5] = -g[o + 5];
-			}
-			double dx = g[o] - laid.x(i), dy = g[o + 1] - laid.y(i), dz = g[o + 2] - laid.z(i), d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			double f = d <= FOLLOW_STEP ? 1.0 : FOLLOW_STEP / d;
-			double hx = laid.headX(i) + (g[o + 3] - laid.headX(i)) * f, hz = laid.headZ(i) + (g[o + 4] - laid.headZ(i)) * f, pt = laid.pitch(i) + (g[o + 5] - laid.pitch(i)) * f;
-			laid.set(i, laid.x(i) + dx * f, laid.y(i) + dy * f, laid.z(i) + dz * f, hx, hz, pt);
-			if (f >= 1.0) followOn[j] = false;
+			double[] g = followTo;
+			double cp = Math.cos(g[o + 5]), tx = g[o + 3] * cp * hl, ty = Math.sin(g[o + 5]) * hl, tz = g[o + 4] * cp * hl;
+			// 远头 = 离近端销（锚 / 上一块远头）远的那头
+			double nx = c.x(k), ny = c.y(k), nz = c.z(k);
+			double d1 = Math.pow(g[o] + tx - nx, 2) + Math.pow(g[o + 1] + ty - ny, 2) + Math.pow(g[o + 2] + tz - nz, 2);
+			double d2 = Math.pow(g[o] - tx - nx, 2) + Math.pow(g[o + 1] - ty - ny, 2) + Math.pow(g[o + 2] - tz - nz, 2);
+			double sg = d1 >= d2 ? 1.0 : -1.0;
+			c.glide(k + 1, g[o] + sg * tx, g[o + 1] + sg * ty, g[o + 2] + sg * tz, GLIDE_V);
+		}
+		while (c.pins() > 1 && c.arrived(1)) {
+			int j = e == 0 ? a - 1 - laidF : b + laidR, o = 6 * j;
+			double[] g = followTo;
+			slot[j] = laid.add(g[o], g[o + 1], g[o + 2], g[o + 3], g[o + 4], g[o + 5], j);
+			seq[j] = nextSeq++;
+			followOn[j] = false;
+			if (e == 0) laidF++;
+			else laidR++;
+			anchorX[e] = c.x(1);
+			anchorY[e] = c.y(1);
+			anchorZ[e] = c.z(1);
+			owed[e] -= step / 16.0;
+			prevOwed[e] -= step / 16.0;
+			c.dropFirst();
+			revision++;
+		}
+		int left = e == 0 ? a - laidF : plates - b - laidR;
+		if (left <= 0) {
+			pbdOn[e] = false;
+			spN[e] = 0;
+			curlU[e] = Double.NaN;
+			swingA[e] = Double.NaN;
 		}
 	}
+
 	/** 链上第 j 块在层里的下标（−1 = 还在车上）、第几个定住的（−1 = 没定住）。 */
 	public int slotOf(int j) { return j >= 0 && j < plates ? slot[j] : -1; }
 	public int seqOf(int j) { return j >= 0 && j < plates ? seq[j] : -1; }
@@ -448,7 +482,9 @@ public final class TrackUnwind {
 		hasFrame = true;
 		hasVel = false;
 		state = CIRCULATE;
-		if (!inZone(gapS())) startLaying(probe);
+		// C R11 悬空断（车离地，环带哪儿都够不着地）：整条链按 PBD 从轮上滑落（下一 tick 有了车身速度再开始，{@link #freeStart}）
+		freePending = PBD_CURL && airborne(probe);
+		if (!freePending && !inZone(gapS())) startLaying(probe);
 	}
 
 	/**
@@ -533,6 +569,14 @@ public final class TrackUnwind {
 		prevOwed[0] = owed[0];
 		prevOwed[1] = owed[1];
 		if (state == DONE) return;
+		if (freePending) {
+			freeStart(probe, dt > 0 ? dt : 0.05);
+			return;
+		}
+		if (freeOn) {
+			freeStep(probe, dt > 0 ? dt : 0.05);
+			return;
+		}
 		// 排中线处的刚体位移：沿车头 = 下段压在地上、履带转过的距离；速度差分 = 车身加速度（断头摆）
 		double zc = cells > 1 ? -8.0 * (cells - 1) : 0.0;
 		double dx = moveX(TrackPose.HUB_Y, zc), dy = moveY(TrackPose.HUB_Y, zc), dz = moveZ(TrackPose.HUB_Y, zc);
@@ -1407,6 +1451,10 @@ public final class TrackUnwind {
 		zone(loop);
 		double f = Math.max(0.0, Math.min(1.0, partial));
 		for (int j = 0; j < plates; j++) slots[j] = slot[j];
+		if (freeOn) {
+			freeDraw(slots, world);
+			return plates;
+		}
 		if (state == LAYING) {
 			buildDrapes(fr);
 			for (int e = 0; e < 2; e++) layoutPiece(e, f, fr, ys, zs, rots, slots, world);
@@ -2533,7 +2581,7 @@ public final class TrackUnwind {
 	 * 的竖直位移）；刚读档 / 重建（还没 step）时顺带按这一刻算出锚销与挂着那截的地面路径。先 {@link #row}。
 	 */
 	public void refloor(TrackLoop loop, double[] drawFrame, WheelHeightProbe probe) {
-		if (state != LAYING) return;
+		if (state != LAYING || freeOn) return;
 		zone(loop);
 		// 锚销先算（地面里锚那块按锚销斜着算）
 		fixAnchors();
@@ -3002,6 +3050,11 @@ public final class TrackUnwind {
 		}
 		if (pbdActive(e)) {
 			pbdShape(e, probe, true);
+			// 客户端：自己不铺，等服务端铺下的结果滑过去再铺（C R11）
+			if (follower) {
+				pbdFollow(e);
+				return true;
+			}
 			// 从锚起一块块铺：头一块的远销落定（这一 tick 挪得不到 {@link #CURL_SETTLE}、托在地面 / 已铺的链上）就铺下它
 			while (!curlSettled[e] && pbd[e].pins() > 2 && pbd[e].resting(1) && pbd[e].movedPin(1) < CURL_SETTLE && pbd[e].age() >= PBD_MIN_AGE) {
 				pbdLay(e, 1);
@@ -3126,15 +3179,211 @@ public final class TrackUnwind {
 		return pbdPin(j) >= 0;
 	}
 
-	/** {@link #inFlight} 那块开始落以来板心到过的最高处 m（两个销的平均；不在空中 → NaN）。 */
-	public double fallTop(int j) {
+	/** {@link #inFlight} 那块所在那段离开车以来任一个销落下得最多的 m（验收 fallRel 的 H；不在空中 → NaN）。 */
+	public double fallDrop(int j) {
 		int k = pbdPin(j), e = j < a ? 0 : 1;
-		return k < 0 ? Double.NaN : 0.5 * (pbd[e].top(k) + pbd[e].top(k + 1));
+		if (k >= 0 && freeOn) return freeC.drop();
+		return k < 0 ? Double.NaN : pbd[e].drop();
+	}
+
+	// ---- C R11：悬空断，整条链按 PBD 从轮上滑落（airUnwind）----
+
+	/** 悬空断：下一 tick 开始整条落（{@link #begin} 记下）、正整条落着；整条链的销（0..plates，第 j 块在销 j、j+1 之间）。 */
+	private boolean freePending, freeOn;
+	private final TrackChainPbd freeC = new TrackChainPbd();
+	private int freeCalm;
+	/** 环带最低处离地超过它 m = 车悬空；整条落最长 s（到了照样按此刻的销铺，记硬铺）、落定前至少 s。 */
+	private static final double AIR_GAP = 0.3, FREE_MAX_AGE = 2.9, FREE_MIN_AGE = 0.3;
+
+	/** 环带上每一处（2 px 一点）都比它下面的地面（方块 + 地上的链）高出 {@link #AIR_GAP} 以上（底下 4 m 内没地面也算）。 */
+	private boolean airborne(WheelHeightProbe probe) {
+		for (double sv = 0.0; sv < len; sv += 2.0) {
+			cur.point(sv, pt);
+			double ly = pt[0] - sag(pt[0], pt[1], pt[3]), x = wx(frame, ly, pt[1]), y = wy(frame, ly, pt[1]), z = wz(frame, ly, pt[1]);
+			double g = ground(x, z, y + 0.3, probe);
+			if (Double.isFinite(g) && y - laid.bottomOff - g < AIR_GAP) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * 开始整条落：此刻环带上每块（{@link #layout}，绕行时的摆法）的两头 = 销（相邻两块共用的取平均），速度 = 那一点跟着车走的速度；两头都不定
+	 * （{@link TrackChainPbd#free}）。状态记成"在铺"（a = 0、b = 1，没有一块定住），落定后一次铺完（{@link #freeStep}）。
+	 */
+	private void freeStart(WheelHeightProbe probe, double dt) {
+		freePending = false;
+		int n = plates;
+		double[] ys = new double[n], zs = new double[n], rots = new double[n], wd = new double[6 * n];
+		int[] sl = new int[n];
+		layout(cur, 1.0, frame, ys, zs, rots, sl, wd);
+		double[] cx = new double[n], cy = new double[n], cz = new double[n], tx = new double[n], ty = new double[n], tz = new double[n];
+		for (int j = 0; j < n; j++) {
+			cx[j] = wx(frame, ys[j], zs[j]);
+			cy[j] = wy(frame, ys[j], zs[j]);
+			cz[j] = wz(frame, ys[j], zs[j]);
+			double uy = -Math.sin(rots[j]), uz = Math.cos(rots[j]);
+			tx[j] = frame[3] * uy + frame[6] * uz;
+			ty[j] = frame[4] * uy + frame[7] * uz;
+			tz[j] = frame[5] * uy + frame[8] * uz;
+		}
+		// 板的走向按链上 j 往 j+1 的方向
+		for (int j = 0; j < n; j++) {
+			double dx = j + 1 < n ? cx[j + 1] - cx[j] : cx[j] - cx[j - 1], dy = j + 1 < n ? cy[j + 1] - cy[j] : cy[j] - cy[j - 1], dz = j + 1 < n ? cz[j + 1] - cz[j] : cz[j] - cz[j - 1];
+			if (tx[j] * dx + ty[j] * dy + tz[j] * dz < 0.0) {
+				tx[j] = -tx[j];
+				ty[j] = -ty[j];
+				tz[j] = -tz[j];
+			}
+		}
+		double hl = laid.halfLen;
+		pbdGrow(n + 1);
+		for (int k = 0; k <= n; k++) {
+			double px, py, pz;
+			if (k == 0) {
+				px = cx[0] - tx[0] * hl;
+				py = cy[0] - ty[0] * hl;
+				pz = cz[0] - tz[0] * hl;
+			} else if (k == n) {
+				px = cx[n - 1] + tx[n - 1] * hl;
+				py = cy[n - 1] + ty[n - 1] * hl;
+				pz = cz[n - 1] + tz[n - 1] * hl;
+			} else {
+				px = 0.5 * (cx[k - 1] + tx[k - 1] * hl + cx[k] - tx[k] * hl);
+				py = 0.5 * (cy[k - 1] + ty[k - 1] * hl + cy[k] - ty[k] * hl);
+				pz = 0.5 * (cz[k - 1] + tz[k - 1] * hl + cz[k] - tz[k] * hl);
+			}
+			pbdX[k] = px;
+			pbdY[k] = py;
+			pbdZ[k] = pz;
+			double ly = 16.0 * ((px - frame[0]) * frame[3] + (py - frame[1]) * frame[4] + (pz - frame[2]) * frame[5]);
+			double lz = 16.0 * ((px - frame[0]) * frame[6] + (py - frame[1]) * frame[7] + (pz - frame[2]) * frame[8]);
+			pbdV[3 * k] = (px - wx(prev, ly, lz)) / dt;
+			pbdV[3 * k + 1] = (py - wy(prev, ly, lz)) / dt;
+			pbdV[3 * k + 2] = (pz - wz(prev, ly, lz)) / dt;
+		}
+		freeC.free(true);
+		freeC.start(pbdX, pbdY, pbdZ, pbdV, null, n + 1, 0.0, dt);
+		sigmaLay = fraction(gapS());
+		phaseF = phaseR = prevPhaseF = prevPhaseR = phase;
+		a = 0;
+		b = 1;
+		laidF = laidR = 0;
+		state = LAYING;
+		freeOn = true;
+		freeCalm = 0;
+		tailOn[0] = tailOn[1] = false;
+		revision++;
+		syncEvents++;
+		freeColliders(probe);
+	}
+
+	/** 整条落的这一 tick：地面高度格（方块 + 地上的链）、车上还在的轮子（负重轮 / 端轮，整圈挡）。 */
+	private void freeColliders(WheelHeightProbe probe) {
+		TrackChainPbd c = freeC;
+		int m = c.pins();
+		double x0 = Double.POSITIVE_INFINITY, x1 = Double.NEGATIVE_INFINITY, z0 = Double.POSITIVE_INFINITY, z1 = Double.NEGATIVE_INFINITY, top = Double.NEGATIVE_INFINITY;
+		for (int i = 0; i < m; i++) {
+			x0 = Math.min(x0, c.x(i));
+			x1 = Math.max(x1, c.x(i));
+			z0 = Math.min(z0, c.z(i));
+			z1 = Math.max(z1, c.z(i));
+			top = Math.max(top, c.y(i));
+		}
+		x0 -= PBD_PAD;
+		x1 += PBD_PAD;
+		z0 -= PBD_PAD;
+		z1 += PBD_PAD;
+		double cell = PBD_CELL;
+		while (Math.ceil((x1 - x0) / cell) * Math.ceil((z1 - z0) / cell) > PBD_MAX_CELLS) cell *= 1.25;
+		int gx = (int) Math.ceil((x1 - x0) / cell), gz = (int) Math.ceil((z1 - z0) / cell);
+		if (pbdG.length < gx * gz) pbdG = new double[gx * gz];
+		for (int iz = 0; iz < gz; iz++)
+			for (int ix = 0; ix < gx; ix++) pbdG[ix + gx * iz] = ground(x0 + (ix + 0.5) * cell, z0 + (iz + 0.5) * cell, top + 0.3, probe);
+		c.grid(x0, z0, cell, gx, gz, pbdG);
+		double lx = frame[4] * frame[8] - frame[5] * frame[7], lz = frame[3] * frame[7] - frame[4] * frame[6];
+		c.wheel(0.0, 0.0, 0.0, lx, lz, 0.0, laid.halfWidth);
+		double rr = TrackPose.contactR(kind) / 16.0;
+		for (int i = 1; i + 1 < cells; i++) {
+			if (lost[i]) continue;
+			double wzL = -16.0 * (cells - 1 - i), wyL = TrackPose.HUB_Y + us[i];
+			c.addWheel(wx(frame, wyL, wzL), wy(frame, wyL, wzL), wz(frame, wyL, wzL), lx, lz, rr, laid.halfWidth, true);
+		}
+		for (int e = 0; e < 2; e++) {
+			if (gone(e) || cells < 2) continue;
+			double[] w = endWheel(e);
+			c.addWheel(wx(frame, w[1], w[0]), wy(frame, w[1], w[0]), wz(frame, w[1], w[0]), lx, lz, w[2] / 16.0, laid.halfWidth, true);
+		}
+	}
+
+	/** 整条落着：推进一 tick；连着几 tick 都不动 → 一次铺完（每块在它两个销之间）；落了 {@link #FREE_MAX_AGE} 还没落定 → 硬铺（记一次）。 */
+	private void freeStep(WheelHeightProbe probe, double dt) {
+		freeColliders(probe);
+		TrackChainPbd c = freeC;
+		c.step(dt, step / 16.0, laid.topOff + laid.bottomOff + 0.01, laid.bottomOff, laid.halfWidth, YAW_MAX);
+		freeCalm = c.moved() < CURL_SETTLE ? freeCalm + 1 : 0;
+		boolean calm = freeCalm >= 2 && c.age() >= FREE_MIN_AGE;
+		if (!calm && c.age() < FREE_MAX_AGE) return;
+		if (!calm) forcedLays++;
+		double phx = Double.NaN, phz = 0.0;
+		for (int j = 0; j < plates; j++) {
+			double dx = c.x(j + 1) - c.x(j), dy = c.y(j + 1) - c.y(j), dz = c.z(j + 1) - c.z(j), hh = Math.sqrt(dx * dx + dz * dz), cl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			double hx, hz;
+			if (hh > 0.2 * cl || !Double.isFinite(phx)) {
+				hx = hh > 1e-9 ? dx / hh : 1.0;
+				hz = hh > 1e-9 ? dz / hh : 0.0;
+			} else {
+				hx = phx;
+				hz = phz;
+			}
+			slot[j] = laid.add(0.5 * (c.x(j) + c.x(j + 1)), 0.5 * (c.y(j) + c.y(j + 1)), 0.5 * (c.z(j) + c.z(j + 1)), hx, hz, Math.atan2(dy, dx * hx + dz * hz), j);
+			seq[j] = nextSeq++;
+			phx = hx;
+			phz = hz;
+		}
+		// 全铺下了：a = 0、b = 1 那块当"着地区"，其余算后段铺下的（存档口径：块数 = b − a + laidF + laidR）
+		laidF = 0;
+		laidR = plates - 1;
+		freeOn = false;
+		state = DONE;
+		revision++;
+		syncEvents++;
+	}
+
+	/** 画面：整条落着的每块画在它两个销之间（走向按两销连线的水平方向，竖着的按上一块，相邻两块横向夹角夹到 {@link #YAW_MAX}）。 */
+	private void freeDraw(int[] slots, double[] world) {
+		TrackChainPbd c = freeC;
+		double phx = Double.NaN, phz = 0.0;
+		for (int j = 0; j < plates && j + 1 < c.pins(); j++) {
+			double cx = c.x(j + 1) - c.x(j), cy = c.y(j + 1) - c.y(j), cz = c.z(j + 1) - c.z(j);
+			double hh = Math.sqrt(cx * cx + cz * cz), cl = Math.sqrt(cx * cx + cy * cy + cz * cz), hx = phx, hz = phz;
+			if (!Double.isFinite(phx)) {
+				hx = hh > 1e-9 ? cx / hh : 1.0;
+				hz = hh > 1e-9 ? cz / hh : 0.0;
+			} else if (hh > 0.2 * cl) {
+				yawClamp(phx, phz, cx / hh, cz / hh, curlDraw);
+				hx = curlDraw[0];
+				hz = curlDraw[1];
+				if (hx * phx + hz * phz < 0.0) {
+					hx = -hx;
+					hz = -hz;
+				}
+			}
+			world[6 * j] = 0.5 * (c.x(j) + c.x(j + 1));
+			world[6 * j + 1] = 0.5 * (c.y(j) + c.y(j + 1));
+			world[6 * j + 2] = 0.5 * (c.z(j) + c.z(j + 1));
+			world[6 * j + 3] = hx;
+			world[6 * j + 4] = hz;
+			world[6 * j + 5] = Math.atan2(cy, cx * hx + cz * hz);
+			slots[j] = SPAN;
+			phx = hx;
+			phz = hz;
+		}
 	}
 
 	/** 第 j 块在它那段 PBD 里是第几块（近锚那个销的下标）；不在空中 → −1。 */
 	private int pbdPin(int j) {
 		if (j < 0 || j >= plates || slot[j] >= 0 || state != LAYING) return -1;
+		if (freeOn) return j + 1 < freeC.pins() ? j : -1;
 		int e = j < a ? 0 : j >= b ? 1 : -1;
 		if (e < 0 || !pbdActive(e)) return -1;
 		int k = e == 0 ? a - laidF - 1 - j : j - b - laidR;
@@ -3220,10 +3469,9 @@ public final class TrackUnwind {
 		c.wheel(wx(frame, w[1], w[0]), wy(frame, w[1], w[0]), wz(frame, w[1], w[0]), lx, lz, w[2] / 16.0, laid.halfWidth);
 		double thick = laid.topOff + laid.bottomOff + 0.01;
 		if (advance) {
-			double vx = frame[0] - prev[0], vy = frame[1] - prev[1], vz = frame[2] - prev[2];
-			c.step(dt, p, thick, laid.bottomOff, laid.halfWidth, Math.sqrt(vx * vx + vy * vy + vz * vz) / dt, YAW_MAX);
+			c.step(dt, p, thick, laid.bottomOff, laid.halfWidth, YAW_MAX);
 			pbdCalm[e] = c.moved() < CURL_SETTLE ? pbdCalm[e] + 1 : 0;
-		}
+		} else if (c.age() <= 0.0) c.settle(p, thick, laid.bottomOff, laid.halfWidth, YAW_MAX);
 		double[] xs = spX[e], ys = spY[e], zs = spZ[e];
 		double len = 0.0;
 		for (int i = 0; i < m && i < xs.length; i++) {
@@ -3233,7 +3481,10 @@ public final class TrackUnwind {
 			if (i > 0) len += Math.sqrt(Math.pow(xs[i] - xs[i - 1], 2) + Math.pow(ys[i] - ys[i - 1], 2) + Math.pow(zs[i] - zs[i - 1], 2));
 		}
 		spN[e] = Math.min(m, xs.length);
-		curlSettled[e] = advance && (pbdCalm[e] >= 2 && c.age() >= PBD_MIN_AGE || c.age() >= PBD_MAX_AGE);
+		// 落定 = 连着几 tick 都不动（托在地面 / 已铺的链 / 自己上面）；落了 {@link #PBD_MAX_AGE} 还没落定就硬铺（记一次，验收 forcedLay = 0）
+		boolean calm = pbdCalm[e] >= 2 && c.age() >= PBD_MIN_AGE;
+		curlSettled[e] = advance && !follower && (calm || c.age() >= PBD_MAX_AGE);
+		if (curlSettled[e] && !calm) forcedLays++;
 		swingF[e][0] = c.x(m - 1);
 		swingF[e][1] = c.y(m - 1);
 		swingF[e][2] = c.z(m - 1);

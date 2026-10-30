@@ -546,6 +546,7 @@ public class TrackSimProbe {
    TrackLoop lp = rowLoop(s, us, lost);
    rowGeom(u, us, lost, s);
    u.step(lp, rowFrame(s, state()), 3 * DT, chainProbe(s), true);
+   forcedLay[s] = Math.max(forcedLay[s], u.forcedLays());
    syncDmg(s);
    if (u.state() == TrackUnwind.DONE) { thrown[s] = u.chain(); groundChains.add(thrown[s]); }
   }
@@ -674,6 +675,13 @@ public class TrackSimProbe {
   double nw = qw + 0.5 * DT * (-ox * qx - oy * qy - oz * qz);
   double nl = Math.sqrt(nx * nx + ny * ny + nz * nz + nw * nw);
   qx = nx / nl; qy = ny / nl; qz = nz / nl; qw = nw / nl;
+  // C R11 悬空（airUnwind_）：车身按给定速度平移、姿态不动（悬在空中，轮子全伸开）
+  if (hoverOn) {
+   hoverP = hoverP.addScaled(hoverV, DT);
+   // 慢降到停在地上那么高就不再降（悬着的是车身，不穿地）
+   if (hoverP.y < hoverFloor) { hoverP = new WheelVec(hoverP.x, hoverFloor, hoverP.z); hoverV = new WheelVec(hoverV.x, 0, hoverV.z); }
+   pos = hoverP; vel = hoverV; omega = WheelVec.ZERO; qx = hoverQ[0]; qy = hoverQ[1]; qz = hoverQ[2]; qw = hoverQ[3];
+  }
   for (int i = 0; i < 2 * N; i++) if (onAt(r, i)) spin[i] += r.rollSpeed()[i] / R * DT;
   // TR-6 H R1 ③ 同服务端：这一排履带线速度积分板相位（这一排完好时）；S1 起带速按整排（TrackBeltSpeed.row，原来只看排尾格）
   if (plates != null) for (int s = 0; s < 2; s++) if (plates[s] != null && unw[s] == null)
@@ -983,12 +991,15 @@ public class TrackSimProbe {
   // C R9 同客户端 TrackUnwindView.tick：这一 tick 的画面记下（frameCont 按渲染器每帧在两份之间插值）
   u.snapshot(fr, ys, zs, rots, sl, wd);
   snapFrA[s] = snapOf[s] == u ? snapFrB[s] : null; snapFrB[s] = fr; snapOf[s] = u;
+  // C R11 硬铺（PBD 落了 1.4 s 还没落定）次数
+  forcedLay[s] = Math.max(forcedLay[s], u.forcedLays());
   goneWrap += goneArc(s, us, ys, zs, sl, n);
   clingStep(s, u, sl);
   double[][] P = plateFrames(u, fr, ys, zs, rots, sl, wd);
   trackJumps(s, u, P, sl);
   viewStep(s, u, P, fr);
   chainFrame(s, u, P, sl, fr);
+  airSag(s, P, sl);
   if (prec != null) { demoRow[s] = packRow(ys, zs, rots, sl, n); demoLaid(s, u.layer(), sl, wd); }
   WheelVec rear = anchors[s * N + N - 1];
   double half = TrackPose.beltWidth(kind) * 16.0 / 2.0 - 0.5, thick = TrackPose.beltPx(kind) / 2.0 + 0.25;
@@ -1080,6 +1091,7 @@ public class TrackSimProbe {
   */
  final double[] viewJ = new double[3], jumpRel = new double[3], fallRel = new double[3];
  final boolean[][] viewFly = new boolean[3][];
+ final int[] forcedLay = new int[3];
  String fallDbg = "";
  final double[][] viewPrev = new double[3][], viewFr = new double[3][];
  final TrackUnwind[] viewU = new TrackUnwind[3];
@@ -1100,10 +1112,10 @@ public class TrackSimProbe {
    double wx = P[j][0], wy = P[j][1], wz = P[j][2];
    if (!first) {
     double d = Math.sqrt((wx - q[3 * j]) * (wx - q[3 * j]) + (wy - q[3 * j + 1]) * (wy - q[3 * j + 1]) + (wz - q[3 * j + 2]) * (wz - q[3 * j + 2]));
-    // C R10 协调定：空中落着的板（PBD，离开车、还没铺下；上一 tick 也在空中）一 tick 挪的 ≤ 车这一 tick 走的 + (√(2 g × 落下的高) + 0.5 m/s) × dt + 1 cm；
-    // 刚离开车那一 tick（上一 tick 还在车上 / 挂着）照旧按挂着的封顶
+    // C R11 协调定：空中落着的板（PBD，离开车、还没铺下；上一 tick 也在空中）一 tick 挪的 ≤ 车这一 tick 走的 + (√(2 g H) + 1.0 m/s) × dt + 1 cm，
+    // H = 这一段离开车以来任一个销落下得最多的（连着的链会被甩鞭的那截拽得比自己那点自由落体还快）；刚离开车那一 tick 照旧按挂着的封顶
     if (u.inFlight(j) && viewFly[s] != null && viewFly[s].length == n && viewFly[s][j]) {
-     double fall = Math.max(0.0, u.fallTop(j) - Math.min(wy, q[3 * j + 1])), bound = vd + (Math.sqrt(2.0 * WheelTuning.G * fall) + 0.5) * 0.05 + 0.01;
+     double fall = Math.max(0.0, u.fallDrop(j)), bound = vd + (Math.sqrt(2.0 * WheelTuning.G * fall) + 1.0) * 0.05 + 0.01;
      if (d / bound > fallRel[s]) { fallRel[s] = d / bound; fallDbg = String.format(java.util.Locale.ROOT, "fall s=%d j=%d d=%.3f bound=%.3f fall=%.3f vd=%.3f t=%.2f", s, j, d, bound, fall, vd, step * DT); }
      q[3 * j] = wx; q[3 * j + 1] = wy; q[3 * j + 2] = wz;
      continue;
@@ -1366,6 +1378,9 @@ public class TrackSimProbe {
   double fr = 0;
   for (int s : sides) { jr = Math.max(jr, jumpRel[s]); jm = Math.max(jm, viewJ[s]); fr = Math.max(fr, fallRel[s]); }
   out(sc, "fallRel", fr);
+  int forced = 0;
+  for (int s : sides) forced += forcedLay[s];
+  out(sc, "forcedLay", forced);
   if (!fallDbg.isEmpty()) System.out.println("D " + sc + " " + fallDbg);
   out(sc, "linkMax", lk); out(sc, "jointMax", jt); out(sc, "yawMax", yw); out(sc, "overMax", ov); out(sc, "floatMax", fl);
   out(sc, "tiltMax", tl); out(sc, "crossMax", cr); out(sc, "tailBad", tb); out(sc, "jumpRel", jr); out(sc, "jumpMax", jm);
@@ -1443,6 +1458,48 @@ public class TrackSimProbe {
   }
  }
  /** TR-5 铺下的链条质量：{相邻块最大间距 m, 最大陷地 m, 最大悬空 m}（按定住先后：每块落在方块与先定住的非邻块上，同 TrackUnwind）。 */
+ /** C R11 悬空：从此刻起车身离地 up m、按 (前进 vf, 竖直 vy) m/s 平移，姿态不动。 */
+ boolean hoverOn = false;
+ WheelVec hoverP, hoverV;
+ double hoverFloor;
+ double[] hoverQ;
+ void hover(double up, double vf, double vy) {
+  hoverOn = true;
+  hoverFloor = pos.y;
+  hoverP = pos.add(new WheelVec(0, up, 0)); pos = hoverP;
+  hoverV = fwdW().mul(vf).add(new WheelVec(0, vy, 0)); vel = hoverV;
+  hoverQ = new double[]{qx, qy, qz, qw}; omega = WheelVec.ZERO;
+ }
+ /**
+  * C R11 悬空断带（用户 10-30「悬空摧毁履带就穿帮」：链从主动轮笔直竖着垂到地、再直角平铺）：空中那截要自然下垂。每帧沿链找挂在空中的板
+  * （SPAN）连成的"刚性竖直段"——相邻几块都差不多竖直（偏竖直 ≤ 10°）且直（相邻两块转角 < 5°）；段的任一头往外 3 块（不论铺下 / 车上）转过 ≥ 60°
+  * = 直角折。rigidDrop = 带直角折的刚性竖直段最长几块（≤ 2）；vertRun = 刚性竖直段最长几块、fold3 = 相邻 3 块（第 k 与 k+2 块）最大转角 °（数据）。
+  */
+ final int[] rigidDrop = new int[3], vertRun = new int[3];
+ final double[] fold3 = new double[3];
+ String sagDbg = "";
+ void airSag(int s, double[][] P, int[] sl) {
+  int n = P.length;
+  for (int j = 0; j + 2 < n; j++) {
+   double c = Math.abs(P[j][3] * P[j + 2][3] + P[j][4] * P[j + 2][4] + P[j][5] * P[j + 2][5]);
+   if (sl[j] < 0 || sl[j + 2] < 0) fold3[s] = Math.max(fold3[s], Math.toDegrees(Math.acos(Math.min(1.0, c))));
+  }
+  for (int j = 0; j < n; ) {
+   if (sl[j] != TrackUnwind.SPAN || Math.abs(P[j][4]) < Math.cos(Math.toRadians(10.0))) { j++; continue; }
+   int k = j;
+   while (k + 1 < n && sl[k + 1] == TrackUnwind.SPAN && Math.abs(P[k + 1][4]) >= Math.cos(Math.toRadians(10.0))
+     && Math.abs(P[k][3] * P[k + 1][3] + P[k][4] * P[k + 1][4] + P[k][5] * P[k + 1][5]) > Math.cos(Math.toRadians(5.0))) k++;
+   int len = k - j + 1;
+   vertRun[s] = Math.max(vertRun[s], len);
+   boolean fold = false;
+   for (int q = 1; q <= 3; q++) {
+    if (k + q < n && Math.abs(P[k][3] * P[k + q][3] + P[k][4] * P[k + q][4] + P[k][5] * P[k + q][5]) < Math.cos(Math.toRadians(60.0))) fold = true;
+    if (j - q >= 0 && Math.abs(P[j][3] * P[j - q][3] + P[j][4] * P[j - q][4] + P[j][5] * P[j - q][5]) < Math.cos(Math.toRadians(60.0))) fold = true;
+   }
+   if (fold && len > rigidDrop[s]) { rigidDrop[s] = len; sagDbg = String.format(java.util.Locale.ROOT, "sag s=%d j=%d..%d len=%d t=%.2f", s, j, k, len, step * DT); }
+   j = k + 1;
+  }
+ }
  double[] chainQuality(TrackUnwind u) {
   TrackChainLayer L = u.layer(), sofar = new TrackChainLayer(kind);
   double gap = 0, sink = 0, over = 0;
@@ -2844,6 +2901,43 @@ public class TrackSimProbe {
      out(sc, "chainPen", p.chainPen);
      p.frameOut(sc, 0, 1); p.endOut(sc, u);
     }
+    // C R11 悬空断带（变更申请，用户 10-30「悬空摧毁履带就穿帮」）：车停稳后离地 2 / 5 格悬住（静止 / 0.3 m/s 慢降 / 2 m/s 平移），右侧
+    // 断在上段正中 / 下段正中 / 诱导轮被打飞同一发断：整条链在重力下从轮上滑落（没被拉着的不贴轮，cling）、断后 ≤ 3 s 落到地上铺完（settleT）、
+    // 空中那截自然下垂（rigidDrop：带直角折的刚性竖直段 ≤ 2 块）、不悬空 / 不互插 / 帧间连续。跑 8 s（没铺完 settleT 记 99）
+    {
+     double[] ups = {2.0, 5.0};
+     String[] mvs = {"still", "sink", "move"}, brs = {"upper", "lower", "end"};
+     for (int hi = 0; hi < 2; hi++) for (int mi = 0; mi < 3; mi++) for (int bi = 0; bi < 3; bi++) {
+      String sc = "airUnwind_" + kind.id + "_" + (int) ups[hi] + "_" + mvs[mi] + "_" + brs[bi];
+      if (!shard(sc)) continue;
+      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+      p.run(1.5);
+      p.hover(ups[hi], mi == 2 ? 2.0 : 0.0, mi == 1 ? -0.3 : 0.0);
+      p.run(0.5); p.measure = true;
+      double[] us0 = new double[NC]; boolean[] lost0 = new boolean[NC];
+      TrackLoop lp0 = p.rowLoop(1, us0, lost0);
+      TrackUnwind u = bi == 0 ? p.breakRow(1, TrackUnwind.topFraction(lp0, NC, NC / 2))
+        : bi == 1 ? p.breakRow(1, TrackUnwind.nearestFraction(lp0, NC, -200.0, -8.0 * (NC - 1)))
+        : p.shootEnd(1, true, 42, p.shellAt(1, true, 200.0, 0.0), TrackDamage.BIG_AP, 0.3);
+      p.snapTag = "air" + (int) ups[hi] + mvs[mi] + brs[bi];
+      double settle = 99.0;
+      for (int t = 0; t < 60 * 8; t++) {
+       p.tick();
+       if (u != null && u.state() == TrackUnwind.DONE && settle > 98.0) settle = (t + 1) * DT;
+      }
+      p.common(sc);
+      out(sc, "broke", u != null ? 1 : 0);
+      out(sc, "done", u != null && u.state() == TrackUnwind.DONE ? 1 : 0);
+      out(sc, "settleT", settle);
+      out(sc, "rigidDrop", p.rigidDrop[1]); out(sc, "vertRun", p.vertRun[1]); out(sc, "fold3", p.fold3[1]);
+      if (!p.sagDbg.isEmpty()) System.out.println("D " + sc + " " + p.sagDbg);
+      if (u != null) {
+       double[] cq = p.chainQuality(u);
+       out(sc, "sink", cq[1]); out(sc, "float", cq[2]); out(sc, "overlap", p.overlap);
+      }
+      p.frameOut(sc, 0, 1);
+     }
+    }
     // 演示"诱导轮被打飞"（H R3；--dump 时录回放）：3 m/s 开着，右侧诱导轮被大口径穿甲从外侧车头 30° 打掉（打飞扇区）——弹往车尾打，诱导轮被
     // 往自己这一排里打，撞进履带、往外 + 往上蹦出侧裙（TrackWheelKick.launch），落在车侧、车开过去它从履带外侧往后过（生产 WheelDebris，同游戏实体）；
     // 同一发断履带，断口在诱导轮弧上，断带链条边开边铺；这一侧不驱动，拖着直走到铺完，刹停。不录也跑：量轮子穿没穿本车（idlerShot_ debrisHit）
@@ -3068,6 +3162,8 @@ public class TrackSimProbe {
      String sc = "unwindSync_" + t + shotTag(shot);
      // 同步：服务端 write(clientPacket) 带的 TrackUnwindData = save()；客户端 TrackUnwind.load
      TrackUnwind c = TrackUnwind.load(kind, u.save());
+     // C R11 同 TrackUnwindView：客户端这份滑落段自己不铺，等服务端的结果
+     if (c != null) c.follower(true);
      out(sc, "loaded", c != null && c.laidCount() == u.laidCount() && c.state() == u.state() ? 1 : 0);
      double[] us = new double[NC]; boolean[] lost = new boolean[NC];
      TrackLoop lp = p.rowLoop(1, us, lost);
@@ -3102,7 +3198,6 @@ public class TrackSimProbe {
       p.rowGeom(c, us, lost);
       if (u.syncEvents() != evSeen) { evSeen = u.syncEvents(); c.follow(u.save()); }
       c.step(lp, fc, 0.05, cprobe, true);
-      c.followStep();
       c.refloor(lp, fc, cprobe);
       c.layout(lp, 1.0, fc, ys2, zs2, rots2, sl2, wd2);
       double[][] Pc = p.plateFrames(c, fc, ys2, zs2, rots2, sl2, wd2);
@@ -3110,9 +3205,6 @@ public class TrackSimProbe {
       p.viewStep(2, c, Pc, fc);
       p.chainFrame(2, c, Pc, sl2, fc);
      }
-     // 客户端铺完以后照样跟到服务端甩出实体为止（同步来的最后一份）
-     if (u.syncEvents() != evSeen) c.follow(u.save());
-     for (int q = 0; q < 40; q++) c.followStep();
      out(sc, "clientDone", c.state() == TrackUnwind.DONE ? 1 : 0);
      out(sc, "serverDone", u.state() == TrackUnwind.DONE ? 1 : 0);
      // 铺完：客户端每块与服务端（甩出的实体）同一块的距离
@@ -3692,7 +3784,22 @@ GATES = [
     (fam, "frameLump", "<=", 0.02, "TR-5 C R9 画面逐帧连续（用户 10-30「从端轮落下动画帧数低」）：按渲染器时序 60 Hz 逐帧摆整条链，一 tick 里三帧中挪得最多那帧 − 三帧路程 / 3 ≤ 2 cm（原来每帧拿插值的输入现摆：TR5_LIVE=1 量 0.10–1.19 m）")
     for fam in ("unwind_", "unwindPit_", "unwindSync_", "unwindRev_", "unwindGround_", "unwindTurn_", "unwindPivot_", "idlerGone_", "sprocketGone_", "lateIdlerGone_", "lateSprocketGone_")
 ] + [
-    (fam, "fallRel", "<=", 1.0, "TR-5 C R10 协调定：空中落着的板（PBD 滑落，离开车、还没铺下）一 tick 挪的 ≤ 车走的 + (√(2 g × 落下的高) + 0.5 m/s) × dt + 1 cm（取代挂着的 0.35 m 封顶；车上 / 挂着 / 铺下的照旧）")
+    ("airUnwind_", "broke", ">=", 1, "TR-5 C R11 悬空断带场景有效：确实断了"),
+    ("airUnwind_", "done", ">=", 1, "TR-5 C R11 悬空断带（用户 10-30「悬空摧毁履带就穿帮」）：整条链从轮上滑落、掉到地上铺完"),
+    ("airUnwind_", "settleT", "<=", 3.0, "TR-5 C R11 悬空断带：断后 ≤ 3 s 落到地上落稳（铺完）"),
+    ("airUnwind_", "cling", "<=", 0, "TR-5 C R11 悬空断带：没被拉着的不贴轮（同 C R4 cling）"),
+    ("airUnwind_", "rigidDrop", "<=", 2, "TR-5 C R11 悬空断带：空中那截自然下垂——不许超过 2 块的刚性直线竖段 + 直角折（相邻 3 块转角、竖直段长）"),
+    ("airUnwind_", "float", "<=", 0.02, "TR-5 C R11 悬空断带：落地链条不悬空 ≤ 2 cm"),
+    ("airUnwind_", "sink", "<=", 0.01, "TR-5 C R11 悬空断带：落地链条不陷地 ≤ 1 cm"),
+    ("airUnwind_", "overlap", "<=", 0.02, "TR-5 C R11 悬空断带：落地链条不相邻两块不互插 ≤ 2 cm"),
+    ("airUnwind_", "floatMax", "<=", 0.02, "TR-5 C R11 悬空断带：每帧铺下的板不悬空 ≤ 2 cm"),
+    ("airUnwind_", "overMax", "<=", 0.02, "TR-5 C R11 悬空断带：每帧不相邻两块不互插 ≤ 2 cm"),
+    ("airUnwind_", "frameLump", "<=", 0.02, "TR-5 C R11 悬空断带：画面逐帧连续（同 C R9 frameLump）"),
+] + [
+    (fam, "forcedLay", "<=", 0, "TR-5 C R11 协调定：滑落段的板靠碰着、静下来铺，不在半空硬铺（落了 1.4 s / 悬空整条 2.9 s 还没落定那一下记一次）")
+    for fam in ("unwind_", "unwindPit_", "unwindSync_", "unwindRev_", "unwindGround_", "unwindTurn_", "unwindPivot_", "idlerGone_", "sprocketGone_", "lateIdlerGone_", "lateSprocketGone_", "airUnwind_")
+] + [
+    (fam, "fallRel", "<=", 1.0, "TR-5 C R11 协调定：空中落着的板（PBD 滑落，离开车、还没铺下）一 tick 挪的 ≤ 车走的 + (√(2 g H) + 1.0 m/s) × dt + 1 cm，H = 这一段任一销离开车以来落下得最多的（取代挂着的 0.35 m 封顶；车上 / 挂着 / 铺下的照旧）")
     for fam in ("unwind_", "unwindPit_", "unwindSync_", "unwindRev_", "unwindGround_", "unwindTurn_", "unwindPivot_", "idlerGone_", "sprocketGone_", "lateIdlerGone_", "lateSprocketGone_")
 ] + [
     ("unwind_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),

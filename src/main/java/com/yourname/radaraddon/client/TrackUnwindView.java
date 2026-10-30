@@ -60,6 +60,8 @@ public class TrackUnwindView {
 			double[] sync = be.unwindSync();
 			TrackUnwind s = sync == null || be.unwindShown() < TrackUnwind.LAYING ? null : TrackUnwind.load(be.kind(), sync);
 			if (s != null && s.cells == n && s.count == count) {
+				// C R11：客户端这份滑落段自己不铺，等服务端的结果
+				s.follower(true);
 				be.setUnwind(s);
 				TrackLoop lp = be.unwindLoop(s, true, 1f);
 				if (lp != null) {
@@ -69,6 +71,7 @@ public class TrackUnwindView {
 				return;
 			}
 			u = new TrackUnwind(be.kind(), n, count);
+		u.follower(true);
 			TrackLoop lp = be.unwindLoop(u, true, 1f);
 			if (lp == null) return;
 			u.begin(lp, be.breakAtShown(), TrackPose.P0 + 16.0 * be.renderDistance(1f), fr, probe);
@@ -78,10 +81,9 @@ public class TrackUnwindView {
 		}
 		TrackLoop lp = be.unwindLoop(u, true, 1f);
 		if (lp != null) {
-			// C R10：服务端说了算铺下的结果——同步来的新一份：正在落的按服务端那份接着算，已铺的往服务端位姿挪
+			// C R11：服务端说了算铺下的结果——同步来的新一份：正在落的按服务端那份接着算，服务端已铺下的块在空中滑过去再铺
 			u.follow(be.unwindSync());
 			u.step(lp, fr, 0.05, probe, true);
-			u.followStep();
 			snapshot(u, lp, fr, probe);
 		}
 	}
