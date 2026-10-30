@@ -145,8 +145,20 @@ public class WheelDebrisProbe {
  static final int ROW_CELLS = 4;
  /** 侧裙下沿 px（方块底面起，art/track/geometry.py SKIRT y0）。 */
  static final double SKIRT_Y0 = 3.0;
- /** H R5 侧面掉下停在断轴多远以内 m（协调 10-30）。 */
- static final double SIDE_STOP_MAX = 1.5;
+ /** H R5 / R7 侧面掉下停在断轴多远以内 m（协调 10-30：轻 1.5、重 1.75）。 */
+ static final double SIDE_STOP_MAX = 1.5, SIDE_STOP_MAX_HEAVY = 1.75;
+ /** H R7 极端偏航检查：kickDrop 第一次着地那一刻把轮子绕竖直转这么多度、水平速度与角动量清零（NaN = 不做）。 */
+ static double FORCE_YAW = Double.NaN;
+ /** 绕世界竖直把轮子转 deg 度（四元数左乘），水平速度与角动量清零（= 落地停住、偏航，车照开过去）。 */
+ static void forceYaw(WheelDebris w, double deg) {
+  double[] s = w.save();
+  double a = Math.toRadians(deg) / 2.0, cy = Math.cos(a), sy = Math.sin(a);
+  double qw = s[6], qx = s[7], qy = s[8], qz = s[9];
+  s[6] = cy * qw - sy * qy; s[7] = cy * qx + sy * qz; s[8] = cy * qy + sy * qw; s[9] = cy * qz - sy * qx;
+  s[3] = 0.0; s[5] = 0.0;
+  s[10] = s[11] = s[12] = 0.0;
+  w.load(s);
+ }
  /**
   * TR-6 H R3 一次打掉（同 ThrownWheelEntity.drop）：外侧 out、车头 −z、轮心离地 hubH（端轮在本格中心，dz = 0 最紧），车速 vf 沿车头；
   * 离车初速 TrackWheelKick.launch（shell = 弹丸世界速度），初速 = 车速 + launch 去掉冲量那份，再在命中点（轮心逆着弹道退一个外缘半径、
@@ -200,7 +212,7 @@ public class WheelDebrisProbe {
     if (row || hull) hit = true;
    }
    if (hit) { overlap++; if (Double.isNaN(firstHit)) firstHit = tt; }
-   if (Double.isNaN(tdLat) && w.contacts() > 0) { tdLat = (w.x() - x0) * outX; tdFwd = -w.z(); }
+   if (Double.isNaN(tdLat) && w.contacts() > 0) { tdLat = (w.x() - x0) * outX; tdFwd = -w.z(); if (!Double.isNaN(FORCE_YAW)) forceYaw(w, FORCE_YAW); }
    if (stepEdge) maxPen = Math.max(maxPen, w.segmentPenetration(0, 64, w.z() - 2, 0, 64, w.z() + 2));
    if (terr.depth(w.x(), w.y(), w.z()) > 0) inside = 1;
    if (w.asleep() && Double.isNaN(sleepAt)) {
@@ -269,6 +281,7 @@ public class WheelDebrisProbe {
    double sideFar = 0, sideTd = 0, worstSign = 0, weakFar = 0, sideIn = Double.POSITIVE_INFINITY;
    String hitAt = "", movAt = "", signAt = "", sideMovAt = "";
    double[] vfs = {0.0, 6.0, 3.0, -3.0, -6.0};
+   double stopMax = kind == WheelKind.TRACK_HEAVY ? SIDE_STOP_MAX_HEAVY : SIDE_STOP_MAX;
    for (int di = 0; di < degs.length; di++) for (int in = 0; in < 2; in++) for (int k = 0; k < 3; k++) for (int s = 0; s < vfs.length; s++) {
     double deg = degs[di];
     boolean inboard = in == 1;
@@ -293,8 +306,8 @@ public class WheelDebrisProbe {
     if (sec == TrackWheelKick.SIDE) {
      sideRuns++;
      sideFar = Math.max(sideFar, r[4]); sideTd = Math.max(sideTd, Math.hypot(r[11], r[12])); sideIn = Math.min(sideIn, r[14]);
-     // H R5：停在断轴 1.5 m 内、整个在本排外包络（侧裙外侧面）外再留半 px
-     if (r[5] > 1e-12 || !(r[4] <= SIDE_STOP_MAX) || !(r[14] >= TrackWheelKick.ROW_OUT_PX + 0.5)) sideBad++;
+     // H R5 / R7：停在断轴 1.5 m（重 1.75 m）内、整个在本排外包络（侧裙外侧面）外再留半 px
+     if (r[5] > 1e-12 || !(r[4] <= stopMax) || !(r[14] >= TrackWheelKick.ROW_OUT_PX + 0.5)) sideBad++;
      continue;
     }
     // 打飞（冲量那份 ≥ 1 m/s；机炮最后一发不到 1 m/s 是掉下来，只记落点）：顺排方向（往本排里）被挡住时只看前后不朝来弹、横向不往里；
@@ -318,10 +331,22 @@ public class WheelDebrisProbe {
      + "平地静止；" + hits + " / " + runs + (hitAt.isEmpty() ? "" : "，" + hitAt) + "）");
    check(signBad == 0 && flyRuns > 0 && blockedRuns > 0, "H R3 " + wn + " 前 / 后方来弹（冲量 ≥ 1 m/s）顺着弹走：没被本排挡住时水平位移 · 弹道 ≥ 0；"
      + "被挡住（诱导轮被往车尾打 / 主动轮被往车头打）时前后不朝来弹、横向只往外（静止，容 5 cm；违例 " + signBad + (signAt.isEmpty() ? "" : "，" + signAt) + "）");
-   check(sideBad == 0 && sideRuns > 0, "H R5 " + wn + " 侧面来弹（45°–135°）只掉下：冲量 0、停在断轴 " + f(SIDE_STOP_MAX) + " m 内、停下整个在侧裙外侧面外 ≥ 0.5 px（着地 ≤ "
+   check(sideBad == 0 && sideRuns > 0, "H R5 " + wn + " 侧面来弹（45°–135°）只掉下：冲量 0、停在断轴 " + f(stopMax) + " m 内、停下整个在侧裙外侧面外 ≥ 0.5 px（着地 ≤ "
      + f(sideTd) + " m、停 ≤ " + f(sideFar) + " m、最靠里 " + f(sideIn) + " px；违例 " + sideBad + " / " + sideRuns + "）");
    check(sideMovHits == 0 && sideMovRuns > 0, "H R5 " + wn + " 侧面来弹、车照开（±3 / ±6 m/s）：掉下的轮子不被本车开过去碰上（本排其余格 / 车体；"
      + sideMovHits + " / " + sideMovRuns + (sideMovAt.isEmpty() ? "" : "，" + sideMovAt) + "）");
+   // H R7 极端偏航：正横大口径打掉，第一次着地那一刻强制偏航 ±45°、停住（水平速度 / 角动量清零），车照开 ±3 / ±6 m/s 开过去不碰
+   int yawHits = 0, yawRuns = 0;
+   String yawAt = "";
+   for (double yd : new double[]{45.0, -45.0}) for (double vf : new double[]{3.0, -3.0, 6.0, -6.0}) {
+    FORCE_YAW = yd;
+    double[] r = kickDrop(kind, idler, flat(), false, 0.0, hubPx / 16.0, vf, 1.0, shellVel(1.0, 90.0, false, 0.0, 200.0), TrackDamage.BIG_AP, 0.0, 1);
+    FORCE_YAW = Double.NaN;
+    yawRuns++;
+    if (r[8] > 0) { yawHits++; if (yawAt.isEmpty()) yawAt = "偏航 " + yd + "°、车速 " + vf + " m/s：" + f(r[13]) + " s"; }
+   }
+   check(yawHits == 0, "H R7 " + wn + " 侧面掉下落地强制偏航 ±45°（停住）、车照开 ±3 / ±6 m/s：不被本车开过去碰上（偏航余量 " + f(TrackWheelKick.yawSweepPx(wd))
+     + " px；" + yawHits + " / " + yawRuns + (yawAt.isEmpty() ? "" : "，" + yawAt) + "）");
    // ③ 地形稳
    String[] tn = {"flat", "step", "slope", "wall"};
    int[] rounds = {TrackDamage.AUTO_AP, TrackDamage.BIG_AP, TrackDamage.BIG_AP, TrackDamage.BIG_AP};
@@ -401,10 +426,11 @@ public class WheelDebrisProbe {
    boolean ok = vo >= TrackWheelKick.OUT_BASE - 1e-9 && jo >= -1e-9 && j[0] * d[0] + j[1] * d[1] + j[2] * d[2] >= -1e-9;
    if (sec == TrackWheelKick.SIDE) {
     sides++;
-    // H R5：往外 = 立着落地时内侧面到 SIDE_LAND_PX 要的速度（至少 OUT_BASE）、往上 UP_BASE、不顺排
-    double so = Math.max(TrackWheelKick.OUT_BASE, TrackWheelKick.sideLateral(wd) / TrackWheelKick.flightTime(TrackWheelKick.UP_BASE, TrackWheelKick.dropHeight(wd)));
-    ok &= j[0] == 0 && j[1] == 0 && j[2] == 0 && Math.abs(v[0] - sgn * so) < 1e-12 && Math.abs(v[1] - TrackWheelKick.UP_BASE) < 1e-12
-      && Math.abs(v[2]) < 1e-12 && so > TrackWheelKick.OUT_BASE;
+    // H R5–R7：往外 = 立着落地时内侧面到 SIDE_LAND_PX + 偏航余量要的速度（至少 OUT_BASE）、往上 SIDE_UP、顺排往排外 SIDE_ALONG_OUT
+    double so = Math.max(TrackWheelKick.OUT_BASE, TrackWheelKick.sideLateral(wd) / TrackWheelKick.flightTime(TrackWheelKick.SIDE_UP, TrackWheelKick.dropHeight(wd)));
+    double sa = front ? TrackWheelKick.SIDE_ALONG_OUT : -TrackWheelKick.SIDE_ALONG_OUT;
+    ok &= j[0] == 0 && j[1] == 0 && j[2] == 0 && Math.abs(v[0] - sgn * so) < 1e-12 && Math.abs(v[1] - TrackWheelKick.SIDE_UP) < 1e-12
+      && Math.abs(v[2] + sa) < 1e-12 && so > TrackWheelKick.OUT_BASE;
    } else if (d[2] * rowS > 1e-9) {
     blocks++;
     double kap = TrackWheelKick.alongFree(wd) / TrackWheelKick.clearLateral(wd);

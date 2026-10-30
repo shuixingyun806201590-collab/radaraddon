@@ -32,6 +32,18 @@ public final class WheelDebris {
 	/** 滚阻系数（滚阻力矩 = 系数 × 法向力 × 半径）。 */
 	public static final double ROLL_RESIST = 0.25;
 	/**
+	 * H R6 胎面着地时绕接触法线的自旋摩擦：力矩 ≤ {@link #FRICTION} × 法向力 × 平均力臂（胎面一条线长 2 × 半宽，力臂 半宽 / 2）。立着的轮子
+	 * 采样常常只落在胎面一点上，点接触绕法线没有摩擦力矩，原来会在原地陀螺似地打转 2 s（倒下力矩推转着的轮子 → 进动），轮缘前后斜出来扫进车旁。
+	 * 只在轮轴差不多平行地面（轮轴 · 平均接触法线 &lt; 这个值）时加；歪着 / 躺着时多点接触自己有。
+	 */
+	public static final double PIVOT_AXLE = 0.25;
+	/**
+	 * H R7 歪过 {@link #TIP_FLAT} 以后（轮缘 / 端面着地）绕水平轴的摆动角动量（垂直于轮轴那份）再按这个衰减 1/s：倒平那一下拍地、平躺在端面轮缘上
+	 * 来回摇的。H R6 加自旋摩擦后滚上 30° 坡的轮子不再原地打转着侧倒，而是滚回坡底才倒（物理上对），倒平后摇 1.7 s 才睡，H1 最慢 9.8 s；
+	 * 加这个后 ≤ 8.1 s。只动摆动，不动绕轮轴的转与滑动。
+	 */
+	public static final double ROCK_DAMP = 6.0;
+	/**
 	 * 倒下：地速 m/s 以下、轮轴朝上分量以下才加；倍数（× 轮缘线接触的扶正角加速度 g·半宽 / I）；每次慢下来最多加几 s。
 	 * H R5 试过加大倍数（2 / 2.5 / 3）：推得猛了绕质心转、内侧轮缘甩进侧裙下沿，结果随倍数乱跳，3 还让打飞 40 m 的轮子坡上 10 s 睡不下；不改。
 	 */
@@ -424,6 +436,31 @@ public final class WheelDebris {
 			lx += d * ax;
 			ly += d * ay;
 			lz += d * az;
+			// H R6 胎面着地的自旋摩擦：绕平均接触法线的角动量按 μ × 法向冲量 × 半宽 / 2 往 0 减（不反向）
+			double nx = 0.0, ny = 0.0, nz = 0.0;
+			for (int c = 0; c < nc; c++) {
+				nx += cNx[c] * cLn[c];
+				ny += cNy[c] * cLn[c];
+				nz += cNz[c] * cLn[c];
+			}
+			double nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+			if (nl > 1e-12 && Math.abs(ax * nx + ay * ny + az * nz) / nl < PIVOT_AXLE) {
+				nx /= nl;
+				ny /= nl;
+				nz /= nl;
+				double lp = lx * nx + ly * ny + lz * nz, pc = FRICTION * total * halfWidth / 2.0;
+				double dp = Math.abs(lp) <= pc ? -lp : -Math.copySign(pc, lp);
+				lx += dp * nx;
+				ly += dp * ny;
+				lz += dp * nz;
+			}
+			// H R7 歪过 TIP_FLAT（轮缘 / 端面着地）：垂直于轮轴的摆动角动量衰减
+			if (Math.abs(ay) >= TIP_FLAT) {
+				double la2 = ax * lx + ay * ly + az * lz, kr = Math.min(1.0, ROCK_DAMP * h);
+				lx -= (lx - la2 * ax) * kr;
+				ly -= (ly - la2 * ay) * kr;
+				lz -= (lz - la2 * az) * kr;
+			}
 			// 快停了 / 斜着用轮缘棱着地：再加一点阻尼帮它落定
 			boolean settle = speed() < SETTLE_V && Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]) < SETTLE_W;
 			boolean edge = Math.abs(ay) >= TIP_FLAT && Math.abs(ay) < 0.99;

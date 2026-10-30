@@ -331,6 +331,8 @@ public class TrackSimProbe {
   double[] fr = rowFrame(s, b);
   WheelVec hub = new WheelVec(fr[0] + (fr[3] * y + fr[6] * z) / 16.0, fr[1] + (fr[4] * y + fr[7] * z) / 16.0, fr[2] + (fr[5] * y + fr[8] * z) / 16.0);
   WheelVec ex = b.rot().apply(new WheelVec(rightSide[c] ? 1 : -1, 0, 0)), ey = new WheelVec(fr[3], fr[4], fr[5]), fw = new WheelVec(-fr[6], -fr[7], -fr[8]);
+  // H R6 同 ThrownWheelEntity.drop：轮心再往外 WheelDebris.hubX（两片轮中点；轻型 1 px，原来仿真少了这 1 px）
+  hub = hub.addScaled(ex, WheelDebris.hubX(kind) / 16.0);
   WheelVec ez = ex.cross(ey);
   double[] out = {ex.x, ex.y, ex.z}, up = {ey.x, ey.y, ey.z}, fwd = {fw.x, fw.y, fw.z};
   debris = new WheelDebris(kind, front);
@@ -1186,13 +1188,17 @@ public class TrackSimProbe {
   h[0] = L.halfLen * tl * 0.95; h[1] = L.halfWidth * 0.95;
   return new double[][]{{tx / tl, tz / tl}, {lx / ll, lz / ll}};
  }
- /** 铺下的第 i 块（链上 j）离下面支承（方块 / 层里别的板，邻块收窄 3 cm 也算）最近多少 m（沿板 9 处 × 横向 3 处取最小）。 */
+ /**
+  * 铺下的第 i 块（链上 j）离下面支承（方块 / 层里别的板，邻块收窄 3 cm 也算）最近多少 m（沿板 9 处 × 横向 3 处取最小）。
+  * C R6（协调定 10-30 ①）：两头端面 / 角也量——端面上齿尖 / 中间 / 上表面三处 × 横向三处的真实位置（斜放的板端面跟着斜）竖直离下面支承
+  * （端角搭在坎沿 / 棱上算挨着）；端面那头是链上邻块的销，邻块不算支承。门 2 cm 不变，不另豁免"搭桥"。
+  */
  double supportGap(TrackChainLayer L, int i, int j) {
-  double c = Math.cos(L.pitch(i)), sn = Math.sin(L.pitch(i)), best = 9;
+  double c = Math.cos(L.pitch(i)), sn = Math.sin(L.pitch(i)), best = 9, w = TrackPose.sideHalf(kind);
   for (int e = -4; e <= 4; e++) {
    double f = e / 8.0 * 0.9 * TrackPose.LINK_PITCH / 16.0;
    double px = L.x(i) + L.headX(i) * c * f, pz = L.z(i) + L.headZ(i) * c * f;
-   double bottom = L.y(i) + sn * f - L.bottomOff, sup = Double.NEGATIVE_INFINITY, w = TrackPose.sideHalf(kind);
+   double bottom = L.y(i) + sn * f - L.bottomOff, sup = Double.NEGATIVE_INFINITY;
    for (int l = -1; l <= 1; l++) {
     double qx = px - L.headZ(i) * w * l, qz = pz + L.headX(i) * w * l;
     sup = Math.max(sup, terrain.h(qx, qz));
@@ -1200,6 +1206,16 @@ public class TrackSimProbe {
     if (ct > sup) sup = ct;
    }
    best = Math.min(best, bottom - sup);
+  }
+  for (int s = -1; s <= 1; s += 2) for (int m = 0; m < 3; m++) {
+   double fn = m == 0 ? -L.bottomOff : m == 1 ? 0.5 * (L.topOff - L.bottomOff) : L.topOff, fa = s * L.halfLen;
+   double ex = L.x(i) + L.headX(i) * (c * fa - sn * fn), ey = L.y(i) + sn * fa + c * fn, ez = L.z(i) + L.headZ(i) * (c * fa - sn * fn);
+   for (int l = -1; l <= 1; l++) {
+    double qx = ex - L.headZ(i) * w * l, qz = ez + L.headX(i) * w * l, sup = terrain.h(qx, qz);
+    double ct = L.top(qx, qz, 0.01, j, -1.0, ey + 0.05);
+    if (ct > sup) sup = ct;
+    best = Math.min(best, ey - sup);
+   }
   }
   return best;
  }
@@ -1367,22 +1383,8 @@ public class TrackSimProbe {
   for (int j = 0; j < n; j++) {
    int i = u.slotOf(j);
    if (i < 0) { ok[j] = true; continue; }
-   double c = Math.cos(L.pitch(i)), sn = Math.sin(L.pitch(i));
-   near[j] = 9;
-   for (int e = -4; e <= 4; e++) {
-    // 沿板轴 9 处（两头各收 5 %）：板轴高 − 齿尖到板心（同 TrackUnwind 铺板：板心不低于支承 + bottomOff）
-    double f = e / 8.0 * 0.9 * TrackPose.LINK_PITCH / 16.0;
-    double px = L.x(i) + L.headX(i) * c * f, pz = L.z(i) + L.headZ(i) * c * f;
-    double bottom = L.y(i) + sn * f - L.bottomOff, sup = Double.NEGATIVE_INFINITY, w = TrackPose.sideHalf(kind);
-    // 刚性板：中线与两边三处取高者（同 TrackUnwind.restAt）
-    for (int l = -1; l <= 1; l++) {
-     double qx = px - L.headZ(i) * w * l, qz = pz + L.headX(i) * w * l;
-     sup = Math.max(sup, terrain.h(qx, qz));
-     double ct = L.top(qx, qz, 0.01, j, l == 0 ? 0.03 : -1.0, bottom + 0.05);
-     if (ct > sup) sup = ct;
-    }
-    near[j] = Math.min(near[j], bottom - sup);
-   }
+   // 沿板轴 9 处（两头各收 5 %）× 横向三处（刚性板，同 TrackUnwind.restAt）+ 两头端面 / 角（同每帧悬空，supportGap）
+   near[j] = supportGap(L, i, j);
    ok[j] = near[j] <= 0.02;
   }
   for (boolean ch = true; ch; ) {
@@ -2609,11 +2611,12 @@ public class TrackSimProbe {
    // 轮子（goneWrap：还按环带摆的车上板在被删轮子外上那段弧上的块数，H2 R1）。
    // （断带链条场景：--tr5 也跑）
    // C R4：重型诱导轮打飞过坎（idlerGone_track_h_kerb）再按拖车速度 1.8 / 1.9 / 2.1 / 2.2 m/s 各跑一遍（名字后缀 @速度，门同一组）——铺在坎上
-   // 的那几块落在哪是一 tick 一块地定的，只在 2.0 m/s 这一个落点上过门不算数
+   // 的那几块落在哪是一 tick 一块地定的，只在 2.0 m/s 这一个落点上过门不算数。H R6（协调 10-30）：轻 / 重 × 诱导轮 / 主动轮过坎都扫这五档
+   // （侧面掉下的轮子 debrisHit / debrisAirPen 每档都要过；C 的链条门同组）
    {
     double m0 = masses[ki][0];
     double[] tows = {2.0, 1.8, 1.9, 2.1, 2.2};
-    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 && e == 0 && ki == 1 ? tows.length : 1); ti++) {
+    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 ? tows.length : 1); ti++) {
      boolean front = e == 0;
      final double kerbZ = sc0 == 3 ? NC / 2.0 + 1.5 : -10.5;
      Terrain tr = sc0 == 0 ? flat() : sc0 == 2 ? (x, z) -> z < -NC / 2.0 - 1.5 ? 64.0 : 63.0
