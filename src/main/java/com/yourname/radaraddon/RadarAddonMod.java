@@ -2217,7 +2217,7 @@ public class RadarAddonMod {
          "com.yourname.radaraddon.compat.cbcms.CbcMsDualShell",
          "com.yourname.radaraddon.compat.cbcms.CbcMsDualProps",
          "com.yourname.radaraddon.munitions.big_cannon.NavalShellTrailGate",
-         "com.yourname.radaraddon.munitions.big_cannon.NavalShellTrail",
+         // NavalShellTrail is client-only (NavalShellTrailGate reflects into it on the client): not preloaded here (LOG-1).
          "com.yourname.radaraddon.cannon.CannonScopeGpsHold",
          "com.yourname.radaraddon.cannon.CannonScopeGps",
          "com.yourname.radaraddon.cannon.CannonScopeOccupancy",

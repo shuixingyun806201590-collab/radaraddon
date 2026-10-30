@@ -297,7 +297,7 @@ public final class ClientPacketHooks {
 
    public static void rackVisualShift(com.yourname.radaraddon.network.RackVisualShiftSyncPacket pkt) {
       if (pkt == null || pkt.pos == null) return;
-      com.yourname.radaraddon.aam.RackVisualShift.applyClient(pkt.pos, pkt.packed);
+      RackVisualShiftClient.apply(pkt.pos, pkt.packed);
    }
 
    public static void searchHandoffSync(com.yourname.radaraddon.network.SearchHandoffSyncPacket pkt) {
@@ -829,8 +829,29 @@ public final class ClientPacketHooks {
       }
    }
 
+   /** LOG-1: the body lived in DroneStationSyncPacket (a common class) with Minecraft in its constant pool; client code stays here. */
    public static void droneStationSync(com.yourname.radaraddon.network.DroneStationSyncPacket pkt) {
-      com.yourname.radaraddon.network.DroneStationSyncPacket.applyClient(pkt);
+      com.yourname.radaraddon.client.WingmanHudClient.accept(pkt);
+      net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+      if (mc.player != null && mc.player.containerMenu instanceof com.yourname.radaraddon.wingman.DroneStationMenu m
+            && pkt.pos.equals(m.getBlockPos())) {
+         m.bound = pkt.bound;
+         m.mode = com.yourname.radaraddon.wingman.WingmanMode.byOrdinal(pkt.modeOrd);
+         m.status = pkt.status;
+         m.selected = pkt.selected;
+         m.boundCount = pkt.wingmen.size();
+         m.fireAsk = pkt.fireAsk;
+         m.behaviorOrd = pkt.behaviorOrd;
+         m.strips = pkt.strips;
+         m.hasGps = pkt.hasGps;
+         m.gpsX = pkt.gpsX;
+         m.gpsY = pkt.gpsY;
+         m.gpsZ = pkt.gpsZ;
+         m.iffCode = pkt.iffCode;
+         m.profileOrd = pkt.profileOrd;
+         m.cruiseAlt = pkt.cruiseAlt;
+         m.selectedMask = pkt.selectedMask;
+      }
    }
 
    public static void wingmanTacticalEnter(com.yourname.radaraddon.network.WingmanTacticalEnterPacket pkt) {

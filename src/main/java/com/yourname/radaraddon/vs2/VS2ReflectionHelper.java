@@ -1977,20 +1977,13 @@ public class VS2ReflectionHelper {
      */
     public static boolean aabbMixesShipyardAndWorld(AABB box) {
         if (box == null) return false;
-        if (!Double.isFinite(box.minX) || !Double.isFinite(box.maxX)
-                || !Double.isFinite(box.minZ) || !Double.isFinite(box.maxZ)) {
-            return true;
-        }
-        boolean minYard = Math.abs(box.minX) >= 100_000.0 || Math.abs(box.minZ) >= 100_000.0;
-        boolean maxYard = Math.abs(box.maxX) >= 100_000.0 || Math.abs(box.maxZ) >= 100_000.0;
-        return minYard != maxYard;
+        return VsEntityQueryBox.mixesShipyardAndWorld(box.minX, box.minZ, box.maxX, box.maxZ);
     }
 
     /** VS Get Entities Mixin：边长约 1000+ 会 new Exception 并返回空列表。 */
     public static boolean aabbTooBigForVsGetEntities(AABB box) {
         if (box == null) return true;
-        if (aabbMixesShipyardAndWorld(box)) return true;
-        return box.getXsize() > 900.0 || box.getYsize() > 900.0 || box.getZsize() > 900.0;
+        return VsEntityQueryBox.tooBig(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
     }
 
     /** 分块查询用的单片边长，必须低于 mixin 的 ~1000。 */
