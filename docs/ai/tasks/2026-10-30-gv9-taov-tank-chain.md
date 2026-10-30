@@ -65,3 +65,4 @@ GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create
 - 最终结果（代码 `e674b3e9`；串行跑，非并行）：`test_ground_blueprint` **51/51、变异 16/16**；`test_ground_gunnery` **81/81、变异 12/12**；`test_ground_campaign` **126/126**（含全部变异，防饿死变异由 `camp_eight_8_starve` 与固定顺序两处都抓到）；`test_ground_tac` 208/208；`test_ground_ai` 189/189；`test_ground_chain` 134/134；`test_ground_nav` 60/60；`workspace.py check` PASS。`mount_servo` 第一版第二个命令恰好是第一个命令的对跖点（−120°），未学方向的变异停在那里假过，已改为 −150°（`e674b3e9`）。
 
 **待用户实机（需要含 `405c8443` 的 jar）**：`/cai spawn default T72` → `/radar_gv3 adopt` → `target me` / `fire`；`/radar_gv3 spawn`；日志找 `[GV-9]`。
+- 审查补充（主会话 15:54：合入 integrate@5923fea2 的 405c8443 上 `mount-servo-never-learns` 存活）：原因是 `mount_servo` 第二个命令 −120° 恰为第一个命令 60° 的对跖点，未学方向的伺服反向转到那里误差为 0。`e674b3e9` 改为 −150°；`859cf9d3` 再加门 `mount_servo:flips ≥ 1`（方位轴初始方向反，必须学到），变异按两道门检查。`test_ground_gunnery` **82/82、变异 12/12**（被 yawErr 与 flips 两门同时抓到）；`workspace.py check` PASS；战役台本次无改动（上一轮 126/126）。
