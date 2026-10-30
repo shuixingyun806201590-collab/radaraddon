@@ -18,6 +18,7 @@
 | A12 | AI 舰浮力一体化（ext 协议 8） | 不放任何 TAOV AI 方块、排水不够的船放 `ship_ai_core`；界面调目标吃水 −/+；把船压歪；再试船上保留 TAOV 浮子/`ai_manager`/`ai_helm` | ~20 s 浮到设定吃水不下沉，拆核心恢复原状；吃水/浮力系数读数随调整变化；歪了自动回正；有 TAOV 方块时核心让出、不抖不打转；航行/开炮同 A8；战役舰船不变 | [SH-4](2026-10-29-sh4-ai-core-all-in-one.md) 第 4 段 5a–f |
 | A13 | 音爆只响一次、100 m/s 才响 | 让 jh17 高阻弹通场加速；自己开飞机从 90 m/s 加速到 110 m/s 再减速；站在地面看一架超音速飞机掠过 | AI 加力本身不再响音爆、不再喷凝结云；只有真到 100 m/s 才出凝结云和音爆；每次只响一声（没有紧跟的第二声）；同一次掠过不会再补一声 | 10-30 用户要求 |
 | A14 | 武器破坏卡死自愈（BLAST-6 卡死） | 多人长时间交战；交战中让打过的船离开视距/有人下线；OP 输 `/radar_destruction status`、`/radar_destruction kick` | 破坏持续生效不再整片卡住；卡住的作业约 60 s 内自动放弃够不着的格子并打 WARN（`[weapon-destruction] ... stalled`/`watchdog`）；`status` 显示队列/等待原因/租约/实体伤害计数；`kick` 不重启即恢复。再卡住时把 `status` 输出、对应 latest.log、spark 发回 | [BLAST-6 卡死](2026-10-30-blast6-destruction-wedge.md) |
+| A15 | 服务器日志三类报错（LOG-1） | 专用服跑一晚多人交战（含坐在 VS 载具里的玩家、TAOV 刷 AI 船、工业维） | `Collision box is too big!` 的船坞/世界混合盒基本消失（纯世界大盒判为 TAOV 自身，可能仍有少量）；TAOV 刷船时 `invalid dist DEDICATED_SERVER` 明显减少；不再有 `[industry] cannot strip out-of-bounds tickets`；坐载具的玩家仍会被战役船当目标打 | [LOG-1](2026-10-30-log1-server-log-errors.md) |
 | A7 | 战役舰船打移动船 | 开船机动接近战役 AI 舰 | 炮弹落点跟着你的航迹提前（以前提前量小 20 倍、总落在身后） | ship-lead（`929a81fb`） |
 | A11 | 巨炮新音效（主通道 373） | 在 0/100/500/1000/2000 格听巨炮开火；巨炮 HE、AP 打船/打地 | 开火近处干脆、远处闷雷是独立素材；HE/AP 终爆是新巨炮爆音且只响一次（不再叠通用爆音）；画面、伤害、击退不变；导弹、航弹仍是旧声 | [巨炮音效](2026-10-29-naval-cannon-audio.md)（GPT 素材，主会话移植） |
 | A9 | jh17 多轮攻击 | 让 jh17 连续攻击你 4 轮以上 | 第 2 轮起不打高、第 3/4 轮照常开火；AGM 起始 8 发，俯冲外约 20 s 回 1 发 | JH-2（`f105c042`，GPT 合） |
