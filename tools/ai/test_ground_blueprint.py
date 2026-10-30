@@ -6,19 +6,29 @@ CBC 炮身连接与装药规则（初速 / 应力 / 散布 / 卡膛）、Create 
 尺寸（BlueprintIO 内置蓝图上限）、低矮炮塔、楔形前装甲、炮塔 360° × 俯仰 −6…+14° 炮身不碰车体（俯角表）、出膛点与首 tick
 弹道段在车体外、炮口高度与伸出。
 
+GV-8（炮塔装不上）：VS 建船逐格搬方块时 CBC onRemoveCannon 清掉还在世界里的邻块 Connections（替身复现：7 对全断、CBC 从耳轴组炮
+invalidCannon、炮管留在车体上）；GroundTankBuild 建船后按蓝图在船坞重写 BE 数据（源码顺序静态校验 + 替身按源码顺序重放）；
+GroundTurretWhy 把 OrdinanceTelBlockEntity.assemble() 的四条静默返回分清（javac 跑单元表）。源码变异必须被抓到。
+
 Run: python tools/ai/test_ground_blueprint.py [--verbose]
 """
 from __future__ import annotations
 
 import argparse
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ground_blueprint as gb  # noqa: E402
 
 JAVA_SPEC = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunSpec.java"
+BODY = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/body"
+BUILD_JAVA = BODY / "GroundTankBuild.java"
+WHY_JAVA = BODY / "GroundTurretWhy.java"
 
 
 def run_checks(blocks, meta=None):
@@ -72,6 +82,91 @@ def mutate(name):
     raise ValueError(name)
 
 
+def build_restamps(src):
+    """GroundTankBuild 源码：place() 里 createShipWithBlocks 之后、进 step 1（转向 / 补胶 / 组装）之前调 restampData()，
+    且 restampData 把蓝图数据并进船坞 BE 再 load。"""
+    m = re.search(r"private void place\(\) \{(.*?)\n\t\}\n", src, re.S)
+    body = m.group(1) if m else ""
+    i_ship, i_re, i_step = body.find("createShipWithBlocks"), body.find("restampData();"), body.rfind("step = 1;")
+    r = re.search(r"private void restampData\(\) \{(.*?)\n\t\}\n", src, re.S)
+    rb = r.group(1) if r else ""
+    return 0 <= i_ship < i_re < i_step and "ExistingBlockEntities.get(yard, p)" in rb and "tag.merge(data);" in rb and "be.load(tag);" in rb
+
+
+def relocate_rows(blocks, src):
+    """(ok, name, info)：VS 搬运替身复现 + 按 GroundTankBuild 源码顺序重放。"""
+    rows = []
+    moved = gb.vs_relocate(blocks)
+    ok_c, n_c = gb.cbc_cannon(moved)
+    cap = gb.create_capture(moved)
+    want = {b.key() for b in blocks if b.group in ("turret", "gun", "mount")}
+    rows.append((gb.broken_links(moved) >= 1 and not ok_c, "vs-relocate-repro",
+                 f"不重写时：断 {gb.broken_links(moved)}/7 对、CBC 组炮 {'成' if ok_c else 'invalidCannon'}（{n_c} 格）、"
+                 f"Create 吃 {len(cap)}/{len(want)} 格（少 {sorted(want - cap)}）"))
+    stamp = build_restamps(src)
+    rows.append((stamp, "java:restamp-after-ship", "GroundTankBuild.place：createShipWithBlocks → restampData（并蓝图数据、load）→ step 1"))
+    final = gb.restamp(moved, blocks) if stamp else moved
+    ok_f, n_f = gb.cbc_cannon(final)
+    cap_f = gb.create_capture(final)
+    rows.append((gb.broken_links(final) == 0 and ok_f and n_f == 8 and cap_f == want, "vs-relocate-restamped",
+                 f"按源码顺序：断 {gb.broken_links(final)} 对、CBC 组炮 {'成' if ok_f else '失败'} {n_f} 格、Create 吃 {len(cap_f)}/{len(want)}"))
+    return rows
+
+
+WHY_CASES = [
+    # telFound, live, bearing, running, movedAlive, exception, anchorAir, guard, dryOk -> code
+    ((False, True, True, False, False, "", False, False, True), "tel-missing"),
+    ((True, False, True, False, False, "", False, False, True), "not-live-level"),
+    ((True, True, False, False, False, "", False, False, True), "not-bearing"),
+    ((True, True, True, True, False, "", False, False, True), "assembled-then-lost"),
+    ((True, True, True, False, False, "create.gui.assembly.exception.chunkNotLoaded[1, 2, 3] @1, 2, 3", False, True, False), "create-exception"),
+    ((True, True, True, False, False, "", True, True, False), "anchor-empty"),
+    ((True, True, True, False, False, "", False, True, False), "campaign-guard"),
+    ((True, True, True, False, False, "", False, False, False), "create-empty"),
+    ((True, True, True, False, False, "", False, False, True), "nest-prep"),
+]
+
+
+def why_rows(why_src):
+    """GroundTurretWhy 单元表：javac 编纯类 + 临时 main，逐例比对返回码。"""
+    javac = shutil.which("javac")
+    if not javac:
+        return [(False, "java:turret-why", "no javac")]
+    java = str(Path(javac).with_name("java"))
+    cases = "\n".join(
+        "        r(" + ", ".join(("true" if v else "false") if isinstance(v, bool) else '"' + v + '"' for v in args) + f', "{code}");'
+        for args, code in WHY_CASES)
+    main = ("import com.yourname.radaraddon.ai.ground.body.GroundTurretWhy;\n"
+            "public class WhyBench {\n    static int bad;\n"
+            "    static void r(boolean a, boolean b, boolean c, boolean d, boolean e, String x, boolean f, boolean g, boolean h, String want) {\n"
+            "        String got = GroundTurretWhy.classify(a, b, c, d, e, x, f, g, h);\n"
+            "        if (!got.equals(want) || GroundTurretWhy.text(got).isEmpty()) { bad++; System.out.println(\"MISS \" + want + \" got \" + got); }\n    }\n"
+            "    public static void main(String[] s) {\n" + cases + "\n        System.out.println(\"BAD \" + bad);\n    }\n}\n")
+    with tempfile.TemporaryDirectory(prefix="radar-why-") as d:
+        pkg = Path(d) / "com/yourname/radaraddon/ai/ground/body"
+        pkg.mkdir(parents=True)
+        (pkg / "GroundTurretWhy.java").write_text(why_src, encoding="utf-8")
+        (Path(d) / "WhyBench.java").write_text(main, encoding="utf-8")
+        c = subprocess.run([javac, "--release", "17", "-encoding", "UTF-8", "-d", d, str(pkg / "GroundTurretWhy.java"), str(Path(d) / "WhyBench.java")],
+                           capture_output=True, text=True)
+        if c.returncode != 0:
+            return [(False, "java:turret-why", "javac: " + c.stderr[-200:])]
+        r = subprocess.run([java, "-cp", d, "WhyBench"], capture_output=True, text=True)
+        ok = r.returncode == 0 and r.stdout.strip().endswith("BAD 0")
+        return [(ok, "java:turret-why", f"四条静默返回 + 护栏 / 锚点 / 嵌套准备共 {len(WHY_CASES)} 例" + ("" if ok else ": " + r.stdout.strip()[-200:]))]
+
+
+# GV-8 源码变异：(名称, 文件, 原文, 改成, 必须挂的检查)
+SRC_MUTATIONS = [
+    ("no-restamp", BUILD_JAVA, "\t\trestampData();\n", "", ["vs-relocate-restamped", "java:restamp-after-ship"]),
+    ("restamp-no-merge", BUILD_JAVA, "\t\t\ttag.merge(data);\n\t\t\ttag.putInt(\"x\", p.getX());", "\t\t\ttag.putInt(\"x\", p.getX());",
+     ["vs-relocate-restamped"]),
+    ("why-guard-before-anchor", WHY_JAVA, "\t\tif (anchorAir) return ANCHOR_EMPTY;\n\t\tif (guard) return CAMPAIGN_GUARD;\n",
+     "\t\tif (guard) return CAMPAIGN_GUARD;\n\t\tif (anchorAir) return ANCHOR_EMPTY;\n", ["java:turret-why"]),
+    ("why-ignores-exception", WHY_JAVA, "if (createException != null && !createException.isEmpty()) return CREATE_EXCEPTION;", "", ["java:turret-why"]),
+]
+
+
 MUTATIONS = ["drop-right-track-cell", "core-faces-back", "flat-glacis", "cannon-not-connected", "track-sides-swapped",
              "heavy-block-one-side", "short-gun", "hull-block-in-turret", "mount-blocked-above"]
 
@@ -114,6 +209,10 @@ def main():
     # 预览图存在
     for n in ("t72_preview.png", "t72_iso.png", "t72_side.png", "t72_front.png", "t72_top.png"):
         rows.append(((gb.REPO / gb.ART_REL / n).is_file(), f"art:{n}", ""))
+    # GV-8：VS 搬运替身 + 源码顺序 + 失败分类
+    build_src, why_src = BUILD_JAVA.read_text(encoding="utf-8"), WHY_JAVA.read_text(encoding="utf-8")
+    rows += relocate_rows(blocks, build_src)
+    rows += why_rows(why_src)
     fails = [r for r in rows if not r[0]]
     for ok, n, info in rows:
         if a.verbose or not ok:
@@ -129,8 +228,19 @@ def main():
         gb.VS_MASS.update(saved)
         print(f"MUTATION {name}: " + ("killed by " + ", ".join(broke) if broke else "SURVIVED"))
         killed += 1 if broke else 0
-    print(f"MUTATIONS killed {killed}/{len(MUTATIONS)}")
-    return 0 if not fails and killed == len(MUTATIONS) else 1
+    for name, path, old, new, must in SRC_MUTATIONS:
+        src = path.read_text(encoding="utf-8")
+        if src.count(old) != 1:
+            print(f"MUTATION {name}: anchor not found once ({src.count(old)}) -> counts as SURVIVED")
+            continue
+        mut = src.replace(old, new)
+        mrows = relocate_rows(blocks, mut if path == BUILD_JAVA else build_src) + why_rows(mut if path == WHY_JAVA else why_src)
+        broke = [n for ok, n, _ in mrows if n in must and not ok]
+        print(f"MUTATION {name}: " + ("killed by " + ", ".join(broke) if broke else "SURVIVED"))
+        killed += 1 if broke else 0
+    total = len(MUTATIONS) + len(SRC_MUTATIONS)
+    print(f"MUTATIONS killed {killed}/{total}")
+    return 0 if not fails and killed == total else 1
 
 
 if __name__ == "__main__":

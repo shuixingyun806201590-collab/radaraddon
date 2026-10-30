@@ -9,6 +9,8 @@ import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -21,18 +23,24 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * GV-3 L9 → VS: one AI tank being built from a {@link GroundBlueprint}, a few server ticks long (PL-007: our own path, no
  * TAOV pool ship). Steps, one per tick:
  * <ol>
  * <li>place the blocks (with the CBC cannon BE data) in the world, nose south, onto air / replaceable cells only, then
- * {@code createShipWithBlocks};</li>
+ * {@code createShipWithBlocks}, then write the BE data again in the shipyard (GV-8: VS moves the blocks one by one and every CBC cannon
+ * block taken out of the world clears its neighbours' Connections, {@code BigCannonBaseBlock.onRemove → onRemoveCannon}, before they
+ * are copied; without this the gun reaches the shipyard unlinked and CBC cannot assemble it);</li>
  * <li>turn the hull to the requested heading (VS teleport about its own centre; blocks stay unrotated in the shipyard,
  * so no block state or BE direction is rewritten);</li>
  * <li>super glue the turret boxes in the shipyard (VS keeps create:super_glue there);</li>
- * <li>assemble the {@code ordinance_tel}: TK-005 peels the CBC mount and assembles the gun as the nested elevation level.</li>
+ * <li>assemble the {@code ordinance_tel}: TK-005 peels the CBC mount and assembles the gun as the nested elevation level. A failed
+ * attempt is explained by {@link GroundTurretProbe} (which silent return of {@code assemble()}, Create's exception text, TEL state /
+ * facing, telYard against the TEL actually found, anchor, glue, gun links): logged on the first miss and in the final result.</li>
  * </ol>
  * Overworld only (DIM-1 rule for campaign units). Top-level class.
  */
@@ -56,6 +64,10 @@ public final class GroundTankBuild {
 	String result = "";
 	boolean done;
 	boolean ok;
+	/** GV-8: blocks whose BE data was written again in the shipyard; the hull was made but the turret would not assemble (and why). */
+	int restamped;
+	boolean turretFailed;
+	String turretWhy = "";
 
 	GroundTankBuild(ServerLevel level, GroundBlueprint bp, Vec3 ground, double headingDeg) {
 		this.level = level;
@@ -145,7 +157,75 @@ public final class GroundTankBuild {
 		shipId = VsPhysics.shipId(ship);
 		telYard = BlueprintBlockNbt.toShipyardPos(ship, center, center);
 		VS2ShipOps.renameShip(ship, "ai_ground_" + bp.name + "_" + shipId);
+		restampData();
 		step = 1;
+	}
+
+	private ServerLevel yard() {
+		ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, level);
+		return yard == null ? level : yard;
+	}
+
+	private BlockPos yardPos(int i) {
+		return BlueprintBlockNbt.toShipyardPos(ship, center, placed.get(i));
+	}
+
+	/**
+	 * GV-8: VS {@code relocateBlock} saves a block's BE, then sets its world cell to air: CBC {@code onRemoveCannon} clears the
+	 * Connections face of each cannon neighbour still in the world, and those neighbours are copied that way. All blocks are in the
+	 * shipyard now (nothing more is removed), so the blueprint data written here stays.
+	 */
+	private void restampData() {
+		ServerLevel yard = yard();
+		for (int i = 0; i < bp.positions.size(); i++) {
+			CompoundTag data = bp.data.get(i);
+			if (data == null) {
+				continue;
+			}
+			BlockPos p = yardPos(i);
+			BlockEntity be = ExistingBlockEntities.get(yard, p);
+			if (be == null) {
+				continue;
+			}
+			CompoundTag tag = be.saveWithFullMetadata();
+			tag.merge(data);
+			tag.putInt("x", p.getX());
+			tag.putInt("y", p.getY());
+			tag.putInt("z", p.getZ());
+			be.load(tag);
+			be.setChanged();
+			BlockState st = yard.getBlockState(p);
+			yard.sendBlockUpdated(p, st, st, Block.UPDATE_CLIENTS);
+			restamped++;
+		}
+		int broken = cannonLinksBroken(yard);
+		if (broken > 0) {
+			LOG.warn("[GV-8] tank {} ship {}: {} gun blocks still differ from the blueprint Connections after the restamp", bp.name, shipId, broken);
+		}
+	}
+
+	/** Gun blocks whose BE Connections in the shipyard differ from the blueprint's (0 = the gun is linked as built). */
+	int cannonLinksBroken(ServerLevel yard) {
+		int broken = 0;
+		for (int i = 0; i < bp.positions.size() && i < placed.size(); i++) {
+			CompoundTag data = bp.data.get(i);
+			if (data == null || !data.contains("Connections", Tag.TAG_LIST)) {
+				continue;
+			}
+			BlockEntity be = ExistingBlockEntities.get(yard, yardPos(i));
+			if (be == null || !names(be.saveWithoutMetadata().getList("Connections", Tag.TAG_STRING)).equals(names(data.getList("Connections", Tag.TAG_STRING)))) {
+				broken++;
+			}
+		}
+		return broken;
+	}
+
+	private static Set<String> names(ListTag l) {
+		Set<String> out = new HashSet<>();
+		for (int i = 0; i < l.size(); i++) {
+			out.add(l.getString(i));
+		}
+		return out;
 	}
 
 	private void turn() {
@@ -162,10 +242,7 @@ public final class GroundTankBuild {
 	}
 
 	private void glue() {
-		ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, level);
-		if (yard == null) {
-			yard = level;
-		}
+		ServerLevel yard = yard();
 		BlockPos o = origin();
 		for (int[] b : bp.glue) {
 			BlockPos lo = BlueprintBlockNbt.toShipyardPos(ship, center, o.offset(b[0], b[1], b[2]));
@@ -178,23 +255,37 @@ public final class GroundTankBuild {
 	}
 
 	private void assemble() {
-		ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, level);
-		if (yard == null) {
-			yard = level;
-		}
+		ServerLevel yard = yard();
 		BlockEntity be = ExistingBlockEntities.get(yard, telYard);
 		if (be instanceof OrdinanceTelBlockEntity tel) {
 			if (!tel.taov$isAssembled()) {
 				tel.assemble();
 			}
 			if (tel.taov$isAssembled()) {
-				finish(true, "ship " + shipId + " turret assembled");
+				if (!GroundTurretProbe.gunMounted(tel)) {
+					// TK-005 assembles the gun in the same call; none riding = CBC refused it (e.g. unlinked Connections): no gun to fire
+					turretFailed = true;
+					turretWhy = GroundTurretWhy.GUN_MISSING;
+					finish(false, "turret did not assemble: " + turretWhy + " (" + GroundTurretWhy.text(turretWhy) + ") | telYard " + telYard.toShortString()
+							+ " | cannon links broken " + cannonLinksBroken(yard) + " (restamped " + restamped + ")");
+					return;
+				}
+				finish(true, "ship " + shipId + " turret assembled" + (tries > 0 ? " on attempt " + (tries + 1) : ""));
 				return;
 			}
 		}
-		if (++tries >= ASSEMBLE_TRIES) {
-			finish(false, "turret did not assemble (TEL " + (be == null ? "not loaded" : be.getClass().getSimpleName()) + ")");
+		++tries;
+		if (tries != 1 && tries < ASSEMBLE_TRIES) {
+			return;
 		}
+		String[] why = GroundTurretProbe.explain(this, yard);
+		if (tries == 1) {
+			LOG.warn("[GV-8] tank {} ship {}: turret assembly attempt 1 failed: {} ({}) | {}", bp.name, shipId, why[0], GroundTurretWhy.text(why[0]), why[1]);
+			return;
+		}
+		turretFailed = true;
+		turretWhy = why[0];
+		finish(false, "turret did not assemble after " + tries + " attempts: " + why[0] + " (" + GroundTurretWhy.text(why[0]) + ") | " + why[1]);
 	}
 
 	private void finish(boolean success, String why) {

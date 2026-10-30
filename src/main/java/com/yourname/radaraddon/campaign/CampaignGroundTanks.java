@@ -11,6 +11,7 @@ import com.yourname.radaraddon.ai.ground.GroundTerrainLevel;
 import com.yourname.radaraddon.ai.ground.body.GroundBlueprint;
 import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import com.yourname.radaraddon.ai.ground.body.GroundTurretWhy;
 import com.yourname.radaraddon.ai.ground.camp.GroundCampLedger;
 import com.yourname.radaraddon.ai.ground.camp.GroundCampPlan;
 import com.yourname.radaraddon.ai.ground.camp.GroundCampPlatoons;
@@ -117,6 +118,13 @@ public final class CampaignGroundTanks {
 	private static GroundSightBudget sightBudget;
 	private static GroundTacSight sight;
 	private static GroundTacRules tacRules;
+	/**
+	 * GV-8 turret breaker (runtime only; a restart tries again): builds in a row whose turret would not assemble, breaker trips in a row,
+	 * campaign clock until which ground AI pauses like {@code ground_ai 0} (static T-72 blocks), and the last failure's reason.
+	 */
+	static int turretFailsInRow, turretTrips;
+	static long pauseUntil = Long.MIN_VALUE;
+	static String pauseWhy = "";
 	/** Report: ticks with live tanks, director ns over them, the worst tick, rays used, denied at the last report. */
 	static long statTicks, statNanos, statWorst, statRays, statRayMax, statDenied0;
 
@@ -127,9 +135,28 @@ public final class CampaignGroundTanks {
 	private CampaignGroundTanks() {
 	}
 
-	/** The campaign runs its T-72s as ground AI tanks (config ground_ai, default 1). */
+	/** The campaign runs its T-72s as ground AI tanks (config ground_ai, default 1), unless the GV-8 turret breaker paused it. */
 	public static boolean enabled(CampaignSavedData d) {
-		return d.config.get("ground_ai") >= 0.5;
+		return d.config.get("ground_ai") >= 0.5 && d.clock >= pauseUntil;
+	}
+
+	/** GV-8: a build whose hull was made but whose turret would not assemble; three in a row pause ground AI (static T-72s). */
+	private static void turretFailed(CampaignSavedData d, CampaignGroundTank rt, String why) {
+		turretFailsInRow++;
+		if (!GroundCampLedger.turretTrips(RULES, turretFailsInRow)) return;
+		long pause = GroundCampLedger.turretPause(RULES, turretTrips);
+		turretTrips++;
+		turretFailsInRow = 0;
+		pauseUntil = d.clock + pause;
+		pauseWhy = why;
+		RadarAddonMod.LOGGER.warn("[GV-8] {} T-72 turrets in a row did not assemble (last: T-72 {} {}): ground AI paused {} s, node T-72s back to static blocks",
+				RULES.turretTripFails, rt.contact, why, pause / 20);
+	}
+
+	/** GV-8: the turret breaker's status line (empty when it is closed). */
+	static String pauseStatus(CampaignSavedData d) {
+		if (d.clock >= pauseUntil) return "";
+		return String.format(Locale.ROOT, "炮塔装配连续失败，地面 AI 暂停 %d s（静态 T-72）：%s", (pauseUntil - d.clock) / 20, pauseWhy);
 	}
 
 	/** This unit is a ground AI tank (not a static block) under the current config. */
@@ -444,6 +471,7 @@ public final class CampaignGroundTanks {
 			rt.build = null;
 			CampaignGroundPlatoon p = PLATOONS.get(rt.platoon);
 			int verdict = GroundCampLedger.buildDone(GroundTankSpawner.ok(b), u != null && u.alive(), p != null && p.real, enabled(d));
+			if (GroundTankSpawner.turretFailed(b)) turretFailed(d, rt, GroundTankSpawner.turretWhy(b));
 			if (verdict != GroundCampLedger.BIND) {
 				if (sid > 0) deleteHull(l, sid, GroundTankSpawner.telYard(b) == null ? 0L : GroundTankSpawner.telYard(b).asLong());
 				if (u != null) {
@@ -453,7 +481,7 @@ public final class CampaignGroundTanks {
 				if (verdict == GroundCampLedger.DELETE_RETRY) {
 					p.fails++;
 					p.retryAt = d.clock + GroundCampLedger.retryDelay(RULES, p.fails);
-					rt.why = "建造失败：" + GroundTankSpawner.result(b);
+					rt.why = "建造失败：" + (GroundTankSpawner.turretFailed(b) ? "炮塔没装上 " + GroundTankSpawner.turretWhy(b) + "（" + GroundTurretWhy.text(GroundTankSpawner.turretWhy(b)) + "）" : GroundTankSpawner.result(b));
 					RadarAddonMod.LOGGER.warn("[GV-5] T-72 {} build failed: {}", rt.contact, GroundTankSpawner.result(b));
 				}
 				continue;
@@ -466,6 +494,8 @@ public final class CampaignGroundTanks {
 			d.shipsChanged();
 			d.setDirty();
 			p.fails = 0;
+			turretFailsInRow = 0;
+			turretTrips = 0;
 			createTac(l, u, rt, sid, GroundTankSpawner.telYard(b), GroundTankSpawner.blueprintOf(b));
 			RadarAddonMod.LOGGER.info("[GV-5] T-72 {} is real: ship {}", u.contact, sid);
 		}
@@ -986,11 +1016,13 @@ public final class CampaignGroundTanks {
 		double avg = statTicks == 0 ? 0 : statNanos / 1.0e6 / statTicks;
 		double perTank = real == 0 ? 0 : avg / real;
 		long denied = sightBudget == null ? 0 : sightBudget.raysDenied - statDenied0;
+		String pause = pauseStatus(d);
 		return String.format(Locale.ROOT,
 				"地面 AI 坦克（ground_ai=%s）：实体 %d / 建造中 %d / 虚拟 %d；排 %d（实体 %d）；主线程 %.3f ms/tick（每车 %.3f，最差 %.2f ms）；"
-						+ "射线 %.2f/tick（峰 %d，配额 %d，拒 %d）；导航预算 %.1f ms/tick",
+						+ "射线 %.2f/tick（峰 %d，配额 %d，拒 %d）；导航预算 %.1f ms/tick%s",
 				enabled(d) ? "1" : "0", real, building, virt, PLATOONS.size(), platoonsReal, avg, perTank, statWorst / 1.0e6,
-				statTicks == 0 ? 0.0 : (double) statRays / statTicks, statRayMax, RULES.raysPerTick, denied, RULES.navNanosPerTick / 1.0e6);
+				statTicks == 0 ? 0.0 : (double) statRays / statTicks, statRayMax, RULES.raysPerTick, denied, RULES.navNanosPerTick / 1.0e6,
+				pause.isEmpty() ? "" : "；" + pause);
 	}
 
 	public static String tankStatus(CampaignGroundTank rt) {
@@ -1030,7 +1062,7 @@ public final class CampaignGroundTanks {
 	/** OP: make this platoon real now (still within maxLive). */
 	public static String spawn(ServerLevel l, CampaignGroundPlatoon p) {
 		CampaignSavedData d = CampaignSavedData.get(l);
-		if (!enabled(d)) return "ground_ai=0（静态 T-72）";
+		if (!enabled(d)) return pauseStatus(d).isEmpty() ? "ground_ai=0（静态 T-72）" : pauseStatus(d);
 		if (p.real) return "该排已是实体";
 		int live = 0;
 		for (CampaignGroundTank rt : TANKS.values()) if (rt.shipId != 0 || rt.build != null) live++;
@@ -1112,5 +1144,8 @@ public final class CampaignGroundTanks {
 		sightBudget = null;
 		sight = null;
 		statTicks = statNanos = statWorst = statRays = statRayMax = statDenied0 = 0;
+		turretFailsInRow = turretTrips = 0;
+		pauseUntil = Long.MIN_VALUE;
+		pauseWhy = "";
 	}
 }
