@@ -1,4 +1,4 @@
-# 履带 TR-4：自动档防跳档、宽度采样、只吃穿甲的断履带
+# TR-4：换档、宽度采样与履带穿甲
 
 - 状态：离线仿真 / 资源检查 / 全源码 javac 已过；游戏待验
 - 适用范围：`TrackGearbox`、`WheelGround`（两侧剖面）、`TrackDamage / TrackArmor / ThrownTrackEntity`、CBC 命中钩子；2026-10-29

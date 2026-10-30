@@ -104,6 +104,7 @@ public final class HeliPilot {
 		HeliMode was = memory.mode;
 		HeliCommand c = HeliPlanner.plan(p, memory);
         aimGun(ship, c);
+		aimRockets(l, ship, c);
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		body.step(c.vel, c.yaw, c.pitch);
 		double floor = TacSense.ground(l, body.pos.x, body.pos.z) + FLOOR_CLEAR;
@@ -222,6 +223,17 @@ public final class HeliPilot {
         if(d!=null&&kind!=HeliPlanner.KIND_RK){c.yaw=Math.atan2(d.x,d.z);c.pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));}
     }
 
+	private void aimRockets(ServerLevel level, Object ship, HeliCommand c) {
+		if (kind != HeliPlanner.KIND_RK || c.rocketAim == null || target == null) return;
+		Vec3 nose = vec(body.nose());
+		Vec3 d = HeliWeapons.rocketLay(level,ship,vec(body.pos),nose,target,-side);
+		double r = target.pos.distanceTo(vec(body.pos));
+		c.fireRockets = d != null && r >= HeliPlanner.ROCKET_MIN
+				&& r <= (c.mode == HeliMode.RUN ? HeliPlanner.ROCKET_RUN : HeliPlanner.ROCKET_HOVER)
+				&& nose.dot(d) >= Math.cos(HeliPlanner.ROCKET_CONE);
+		if (d != null) { c.yaw = Math.atan2(d.x,d.z); c.pitch = Math.atan2(d.y,Math.hypot(d.x,d.z)); }
+	}
+
 	private void fire(ServerLevel l, Object ship, HeliCommand c, long now) {
 		Vec3 own = vec(body.pos), nose = vec(body.nose());
 		if (c.fireAgm && agm > 0 && target != null) {
@@ -248,7 +260,7 @@ public final class HeliPilot {
 		}
 		if (c.fireRockets && c.rocketAim != null && now - lastRocket >= ROCKET_EVERY) {
 			side = -side;
-			if (GaWeapons.rocket(l, ship, own, nose, vec(c.rocketAim), side)) {
+			if (HeliWeapons.rocket(l, ship, own, nose, target, side)) {
 				lastRocket = now;
 				rockets++;
 			}

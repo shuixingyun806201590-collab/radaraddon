@@ -275,6 +275,26 @@ public final class GaDriver {
 		return PILOTS.get(sid);
 	}
 
+	/** A real pool return ends this sortie, including its loadout and formation identity. */
+	public static void returnedToPool(long sid) {
+		var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+		if (server == null) return;
+		if (!server.isSameThread()) { server.execute(() -> returnedToPool(sid)); return; }
+		if (!com.yourname.radaraddon.arena.TaovAiBridge.availableNow().contains(sid)) return;
+		String world = WORLD.remove(sid);
+		if (world != null) for (ServerLevel level : server.getAllLevels()) {
+			if (!world.equals(TaovAirFlightBridge.worldKey(level))) continue;
+			com.yourname.radaraddon.compat.taov.TaovPilotAuthority.release(world, sid,
+					com.yourname.radaraddon.compat.taov.TaovPilotOwner.PROGRAM, level.getGameTime(), "攻击机回池");
+		}
+		PILOTS.remove(sid);
+		SPENT.remove(sid);
+		if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
+		for (GaFlightBook book : BOOKS.values()) book.forget(sid);
+		GaRoster.activate(sid, false);
+		GaRoster.name(sid, false);
+	}
+
 	@SubscribeEvent
 	public static void onStop(ServerStoppingEvent e) {
 		PILOTS.clear();

@@ -837,9 +837,13 @@ const GA = (() => {
         if (imp != null && len(vh) > 1 && p.agl < C.BOMB_AGL + C.BOMB_GATE && Math.abs(p.vel[1]) < C.BOMB_LEVEL) {
           vh = unit(vh);
           const along = (imp[0] - aim[0]) * vh[0] + (imp[1] - aim[2]) * vh[2];
-          if (along >= (C.BOMB_STICK - p.bombs - (C.BOMB_STICK - 1) / 2) * C.STICK_STEP) {
+          const slot = (C.BOMB_STICK - p.bombs - (C.BOMB_STICK - 1) / 2) * C.STICK_STEP;
+          const cross = Math.abs((imp[0] - aim[0]) * vh[2] - (imp[1] - aim[2]) * vh[0]);
+          const window = Math.max(2, len(flat(p.vel)) / 20 + 1);
+          if (along >= slot && along <= slot + window && cross <= 5) {
             c.fireBomb = true; c.bombAim = aim;
           }
+          else if (along > slot + window) { endPass(p,m,nose,false); c.why = "错过投放窗口，重新进入"; }
         }
         return c;
       }
@@ -1024,7 +1028,7 @@ const GA = (() => {
     const c = Math.cos(max), sn = Math.sin(max);
     return [(ax * c + px / pn * sn) * s, (ay * c + py / pn * sn) * s, (az * c + pz / pn * sn) * s];
   }
-  const impact = (p, k0) => bbImpact(p.pos[0], p.pos[1] - C.BOMB_DROP, p.pos[2], p.vel[0] / 20, p.vel[1] / 20, p.vel[2] / 20, p.tpos[1], k0, C.BALLISTIC_TICKS);
+  const impact = (p, k0) => { const at=p.bombPos || add(p.pos,[0,-C.BOMB_DROP,0]), v=p.bombVel || p.vel; return bbImpact(at[0],at[1],at[2],v[0]/20,v[1]/20,v[2]/20,p.tpos[1],k0,C.BALLISTIC_TICKS); };
 
   function areaOffset(relH, walk, t) {
     const f = unit(relH);

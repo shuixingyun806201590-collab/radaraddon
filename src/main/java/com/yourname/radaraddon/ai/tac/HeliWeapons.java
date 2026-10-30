@@ -16,6 +16,20 @@ import net.minecraft.world.phys.Vec3;
 final class HeliWeapons {
     private HeliWeapons() {}
 
+    /** One shared solve for attitude and release; never aim at an already compensated virtual point. */
+    static Vec3 rocketLay(ServerLevel level, Object ship, Vec3 own, Vec3 nose, GaTarget target, int side) {
+        if (!VsPhysics.isLiveLevel(level) || target == null || nose == null) return null;
+        Vec3 at = GaWeapons.muzzle(level, ship, own, nose, side);
+        TacV d = GaBallistics.solve(GaBallistics.POD, TacSense.v(at), TacSense.v(VsPhysics.pointVelocity(ship,at)),
+                TacSense.v(target.pos), TacSense.v(target.vel), null);
+        return d == null ? null : new Vec3(d.x,d.y,d.z);
+    }
+    static boolean rocket(ServerLevel level, Object ship, Vec3 own, Vec3 nose, GaTarget target, int side) {
+        Vec3 d = rocketLay(level,ship,own,nose,target,side);
+        if (d == null || nose.dot(d) < Math.cos(HeliPlanner.ROCKET_CONE)) return false;
+        return GaWeapons.podRocket(level,ship,GaWeapons.muzzle(level,ship,own,nose,side),d,side);
+    }
+
     static boolean agm(ServerLevel level,Object ship,long host,GaTarget target) {
         if(!VsPhysics.isLiveLevel(level)||ship==null||target==null)return false;
         Vec3 nose=VsPhysics.directionToWorld(ship,new Vec3(0,0,1),false);
