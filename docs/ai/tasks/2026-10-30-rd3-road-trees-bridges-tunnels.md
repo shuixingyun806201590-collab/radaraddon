@@ -150,3 +150,6 @@
 - 隧道洞门是平面门墙，没有做八字翼墙；山体表面坡度大时，门墙可能凸出山坡。
 
 ## 8 审查结论（审查者填）
+
+### 10-30 GPT 发布编译修补
+整合树522e498a完整Forge编译失败：CampaignRoadBuilder.java:163 illegal start of statement。setBlock后的行注释误吞if执行体（written/clearedTotal/placedTotal），离线路网核心测试不编译此Minecraft入口，未覆盖该错误。把说明移到前一行并恢复花括号与原计数，不改变放置标志、预算及道路规则；以完整reobfJar编译验证，构建/覆盖结果见部署记录，游戏待验。
