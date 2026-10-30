@@ -909,8 +909,8 @@ def wiring():
           and "loop(mc, st, st.clatterSound, clatter, TrackLoopSound.CLATTER, inside, now)" in dfx
           and "new TrackLoopSound(sound, st, mode, interior)" in dfx
           and "this.relative = interior;" in lsnd and "Attenuation.NONE" in lsnd
-          and "ModSounds.TRACK_ENGINE_START_HEAVY" in dfx and "ModSounds.TRACK_ENGINE_THROTTLE_LIGHT" in dfx and "ModSounds.ENGINE_LOOP" not in dfx
-          and "now - st.firstSeen > START_SETTLE_TICKS" in dfx and "if (!cranking)" in dfx and "static double throttleMix(" in lsnd
+          and "ModSounds.TRACK_ENGINE_START_HEAVY" not in dfx and "ModSounds.TRACK_ENGINE_START_LIGHT" not in dfx and "ModSounds.TRACK_ENGINE_THROTTLE_LIGHT" in dfx and "ModSounds.ENGINE_LOOP" not in dfx
+          and "START_SETTLE_TICKS" not in dfx and "cranking" not in dfx and "static double throttleMix(" in lsnd
           and "ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN" in dfx and "ModSounds.NUKE_FALL_TICK" not in dfx
           and "TrackDamageFx.repairStart(sl, here)" in be and "ModSounds.TRACK_REPAIR_USE" in dfx2 and "ModSounds.TRACK_REPAIR_END" in dfx2
           and "ModSounds.TRACK_SNAP" in dfx2 and "ModSounds.TRACK_HIT_SMALL" in dfx2 and "TrackDamageFx.destroyed(sl" in sscope

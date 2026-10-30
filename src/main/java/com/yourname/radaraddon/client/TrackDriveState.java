@@ -19,8 +19,7 @@ public final class TrackDriveState {
 	/** 上次报到 / 换档 / 有人在开（转速离了怠速、吃力或在走）/ 在走的 gameTime。 */
 	public long seen, gearChangedAt = Long.MIN_VALUE, activeAt = Long.MIN_VALUE, movingAt = Long.MIN_VALUE;
 	/** TR-5 R1 第一次报到的 gameTime（刚加载 / 刚进视野的车不放启动声）；发动机这次放启动声的 gameTime；发动机声该不该响（上一 tick）。 */
-	public long firstSeen = Long.MIN_VALUE, engineStartAt = Long.MIN_VALUE;
-	public boolean engineOn;
+	public long firstSeen = Long.MIN_VALUE;
 	public int gear = 1, prevGear = 1;
 	public boolean shifting;
 	/** 有一排是重型履带（履带声用轴心国那套；只置不清，排的种类不会变，避免一 tick 里先报轻排时声音来回换）。 */
