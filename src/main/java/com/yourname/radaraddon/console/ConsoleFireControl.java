@@ -3,6 +3,7 @@ package com.yourname.radaraddon.console;
 import com.yourname.radaraddon.FcrStrikeTracker;
 import com.yourname.radaraddon.GuidanceMode;
 import com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity;
+import com.yourname.radaraddon.firecontrol.FcrDirector;
 import com.yourname.radaraddon.radar.AntennaIndex;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.IffRegistry;
@@ -53,6 +54,11 @@ public final class ConsoleFireControl {
     private float manAz, manEl = 5f, gateM;
     private boolean inGate;
     private long gateTarget;
+    /** FC-3 敌我识别：最近一次询问 */
+    private long iffTick = Long.MIN_VALUE;
+    /** FC-3 视线随动：本台正在写 {@link FcrDirector} */
+    private boolean directing;
+    private boolean iffFriend;
 
     ConsoleFireControl(ConsoleCoreBlockEntity core) {
         this.core = core;
@@ -81,6 +87,7 @@ public final class ConsoleFireControl {
         nextBind = Long.MIN_VALUE;
         manual = false;
         inGate = false;
+        directing = false; // 旧火控的视线点 HOLD_TICKS 后自然作废
     }
 
     // ---------------------------------------------------------------- 绑定
@@ -132,6 +139,7 @@ public final class ConsoleFireControl {
         }
         if (wiredPulse(in, "ext.fc_unlock")) fcr.unlock();
         manualStep(sl, fcr, in, now);
+        directorStep(sl, fcr, in);
         if (wiredPulse(in, "ext.fc_lock") && manual) {
             // 手动：捕获波门里的目标 → 转自动跟踪
             if (gateTarget != 0L) {
@@ -148,6 +156,19 @@ public final class ConsoleFireControl {
             }
         }
         if (wiredPulse(in, "ext.fc_fire")) fire(sl, fcr, in, now);
+        // FC-3 敌我识别：拨轮码 → 本船应答机码（0 不改）；询问 → 友方 / 无应答灯 3 s
+        if (wiredChange(in, "ext.fc_iff_code")) {
+            int code = ConsoleFireControlPorts.iffCode(in.value("ext.fc_iff_code"));
+            if (code != 0 && code != fcr.getIffCode()) fcr.setIffCode(code, 0L);
+        }
+        if (wiredPulse(in, "ext.fc_iff")) {
+            long target = ConsoleFireControlPorts.iffTarget(fcr.getLockedShipId(), manual, gateTarget, core.radarSet().selected);
+            if (target != 0L) {
+                long mine = ScanContext.ownShipId(sl, fcrPos);
+                iffFriend = mine != 0L && IffRegistry.isFriend(sl, mine, target);
+                iffTick = now;
+            }
+        }
     }
 
     /**
@@ -196,6 +217,23 @@ public final class ConsoleFireControl {
         int i = ConsoleFireControlPorts.pickInGate(cand, manAz, manEl, gateM, half);
         inGate = i >= 0;
         gateTarget = inGate ? ids.get(i) : 0L;
+    }
+
+    /**
+     * FC-3 视线随动：{@code ext.fc_slave} 接着且为开、正在手动跟踪时，把火控视线点交给 {@link FcrDirector}，
+     * TAOV 视线火控在没有锁时据此拧炮座 / 发射架。锁定后走原火控锁联动（手动随之退出）。
+     */
+    private void directorStep(ServerLevel sl, TrackingRadarBlockEntity fcr, ConsoleCoreInputs in) {
+        boolean want = manual && in.connected("ext.fc_slave") && in.bool("ext.fc_slave");
+        Vec3 o = want ? fcr.getWorldPos() : null;
+        if (o == null) {
+            if (directing) FcrDirector.clear(sl, fcrPos);
+            directing = false;
+            return;
+        }
+        double[] p = ConsoleFireControlPorts.directorPoint(o.x, o.y, o.z, manAz, manEl, gateM);
+        FcrDirector.set(sl, fcrPos, ScanContext.ownShipId(sl, fcrPos), new Vec3(p[0], p[1], p[2]));
+        directing = true;
     }
 
     private void fire(ServerLevel sl, TrackingRadarBlockEntity fcr, ConsoleCoreInputs in, long now) {
@@ -266,7 +304,7 @@ public final class ConsoleFireControl {
             else miss = st.tick();
         }
         return new ConsoleFcLive(true, on, fcr.isLocked(), fcr.isLockSettled(), fcr.getTrackQuality(), range, hold(sl, fcr), ready, firedTick,
-                manual, az, el, manual ? gateM : range, inGate, ttg, hit, miss);
+                manual, az, el, manual ? gateM : range, inGate, ttg, hit, miss, iffTick, iffFriend);
     }
 
     private void refreshWeapons(ServerLevel sl, long now, boolean force) {

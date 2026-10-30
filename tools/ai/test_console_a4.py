@@ -23,7 +23,7 @@ public class A4Checks {
   String[] ids={"guarded_button","lit_button","selector","key_switch","annunciator","buzzer","joystick","slider","lamp_row","crt_e"};
   int[][] sz={{1,1},{1,1},{1,1},{1,1},{2,1},{1,1},{2,2},{1,2},{2,1},{2,2}};
   List<ConsolePartType> all=new ArrayList<>(ConsolePartTypes.all());
-  req(all.size()==23,"23 types");
+  req(all.size()==24,"24 types (A4 + FC-3 iff_panel)");req(all.get(23).id.equals("iff_panel")&&all.get(23).w==2&&all.get(23).h==1,"FC-3 iff_panel appended last, 2x1");
   for(int i=0;i<ids.length;i++){ConsolePartType t=all.get(13+i);req(t.id.equals(ids[i])&&t.w==sz[i][0]&&t.h==sz[i][1],"A4 type "+i+" appended in order: "+t);}
   req(all.get(12).id.equals("label"),"phase-1 order untouched");
   // ---- guarded button
@@ -94,17 +94,29 @@ public class A4Checks {
    if(id.equals("joystick"))req(back.getFloat("X")==0.5f&&back.getFloat("Y")==-0.25f,"stick round trip");
    if(id.equals("annunciator"))req("JAM".equals(back.getString("Text")),"legend round trip");
    if(id.equals("lamp_row"))req(back.getByte("Bits")==9,"bits round trip");}
+  // ---- FC-3 IFF panel
+  {ConsolePartType I=ConsolePartTypes.IFF_PANEL;CompoundTag f=st(I);
+   req(I.read(f,"code")==0f&&I.read(f,"interrogate")==0f,"fresh: code 0, not pressed");
+   req(I.write(f,ConsoleAct.KNOB_TO,1234,1)&&I.read(f,"code")==1234f,"thumbwheels set the code");
+   req(!I.write(f,ConsoleAct.KNOB_TO,10000,2)&&!I.write(f,ConsoleAct.KNOB_TO,-1,2)&&I.read(f,"code")==1234f,"code outside 0..9999 refused");
+   req(I.write(f,ConsoleAct.PRESS,0,3)&&I.read(f,"interrogate")==1f,"button interrogates");
+   req(!I.serverSettle(f,4)&&I.serverSettle(f,3+ConsoleAct.BUTTON_HOLD_TICKS+1)&&I.read(f,"interrogate")==0f,"auto release like a button");
+   req(I.setInput(f,"friend",1f)&&I.read(f,"friend")==1f&&I.read(f,"unknown")==0f&&I.setInput(f,"unknown",1f)&&I.read(f,"unknown")==1f,"lamps driven by inputs");
+   req(!I.setInput(f,"code",5f),"code is an output");
+   req(I.port("code").signal()==ConsolePartPortSpec.SIG_N&&I.port("interrogate").signal()==ConsolePartPortSpec.SIG_E&&I.port("friend").signal()==ConsolePartPortSpec.SIG_B&&!I.port("friend").output(),"ports N/E/B");
+   req(!I.write(f,ConsoleAct.TOGGLE_TO,1,5),"no toggle action");}
   System.out.println("A4 OK "+n+" checks");
  }
 }
 '''
 
 MUTATIONS = {
+    "iff code unbounded": ("console/ConsolePartType.java", "if (code < 0 || code > 9999) return false;", "if (code < 0) return false;"),
     "cover ignored": ("console/ConsolePartType.java", 'if (action == ConsoleAct.PRESS && !s.getBoolean("Cover")) return false;', 'if (false) return false;'),
     "stick never springs": ("console/ConsolePartType.java", 'tick - s.getLong("StickAt") > ConsoleAct.STICK_HOLD_TICKS', 'tick < 0'),
     "selector unbounded": ("console/ConsolePartType.java", 'setByteIfValid(s, "Pos", Math.round(value), 0, Math.max(2, s.getByte("Count")) - 1)', 'setByteIfValid(s, "Pos", Math.round(value), 0, 7)'),
     "lamp row wrong bit": ("console/ConsolePartType.java", "int b = port.charAt(2) - '1';", "int b = port.charAt(2) - '0';"),
-    "video E refused": ("console/ConsolePartType.java", 'setByteIfValid(s, "Video", Math.round(value), 0, 4)', 'setByteIfValid(s, "Video", Math.round(value), 0, 3)'),
+    "video E refused": ("console/ConsolePartType.java", 'setByteIfValid(s, "Video", Math.round(value), 0, 5)', 'setByteIfValid(s, "Video", Math.round(value), 0, 3)'),
 }
 
 

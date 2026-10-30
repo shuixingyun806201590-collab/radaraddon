@@ -435,10 +435,50 @@ public final class ConsolePartMesh {
                 }
                 break;
             }
+            case "iff_panel": {
+                // FC-3 敌我识别器：灰绿框 + 4 个拨轮（码）+ 黑询问钮 + 友方绿 / 无应答琥珀两灯
+                if (detail >= 1) frameT(m, 0, 0, W, H, 1, 2, ConsolePartSprite.HOUSING);
+                else bx(m, 0, 0, 0, W, H, 1, ConsolePartSprite.HOUSING, WHITE, false, false);
+                flatT(m, 1, 1, W - 1, H - 1, 1.01, ConsolePartSprite.BAKELITE, WHITE, false);
+                int code = Math.max(0, Math.min(9999, Math.round(s.getFloat("Code"))));
+                String digits = String.format(java.util.Locale.ROOT, "%04d", code);
+                for (int i = 0; i < 4; i++) {
+                    double x = iffWheelX(i);
+                    bx(m, x, 2, 1, x + 2, 6, 1.75, ConsolePartSprite.WHEEL, 0xFFBDB8AA, false, false);
+                    if (detail >= 2) text(m, digits.substring(i, i + 1), x + 0.4, 2.9, 1.76, 0.4, 1.6, 0xFF1A1A18, false);
+                }
+                boolean down = s.getBoolean("Down");
+                bx(m, 11.5, 2, 1, 13.5, 4.5, down ? 1.5 : 2.5, ConsolePartSprite.BUTTON_BLACK, WHITE, false, false);
+                boolean fr = s.getBoolean("Friend") && powered, un = s.getBoolean("Unknown") && powered;
+                bx(m, 14, 4.5, 1, 15, 6, 2, ConsolePartSprite.LENS, fr ? 0xFF3FCF5A : dimmed(0xFF3FCF5A, 0.35f), fr, false);
+                bx(m, 14, 2, 1, 15, 3.5, 2, ConsolePartSprite.LENS, un ? 0xFFFFAA30 : dimmed(0xFFFFAA30, 0.35f), un, false);
+                break;
+            }
             default:
                 bx(m, 1, 1, 0, W - 1, H - 1, 1, ConsolePartSprite.BAKELITE, WHITE, false, false);
         }
         m.dim = dimWas;
+    }
+
+    /** 敌我识别器第 i 个拨轮（0 = 千位）的左沿（texel）；点击换算与网格共用。 */
+    public static double iffWheelX(int i) {
+        return 1.5 + i * 2.5;
+    }
+
+    /** 点在敌我识别器上的横向 texel → 拨轮序号 0..3；按钮区 → 4；其余 → −1。 */
+    public static int iffHit(double tx) {
+        for (int i = 0; i < 4; i++) if (tx >= iffWheelX(i) - 0.25 && tx < iffWheelX(i) + 2.25) return i;
+        if (tx >= 11.25 && tx < 13.75) return 4;
+        return -1;
+    }
+
+    /** 码 {@code code} 的第 i 位（千位起）加 d（环绕 0..9）。 */
+    public static int iffBump(int code, int i, int d) {
+        int c = Math.max(0, Math.min(9999, code));
+        int pow = (int) Math.pow(10, 3 - i);
+        int digit = (c / pow) % 10;
+        int nd = Math.floorMod(digit + d, 10);
+        return c + (nd - digit) * pow;
     }
 
     /** 方框（texel 坐标）：四条方体围成，内孔 = 外框缩进 b。 */

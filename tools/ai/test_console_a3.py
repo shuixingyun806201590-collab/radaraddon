@@ -426,8 +426,8 @@ def assets_checks():
             bad.append(f"{p.name}: parent {d.get('parent')} (want builtin/entity, not item/generated)")
         if "gui" not in d.get("display", {}):
             bad.append(f"{p.name}: no gui display transform")
-    if n != 24:
-        bad.append(f"{n} part item models (want 24 = 14 + A4 10)")
+    if n != 25:
+        bad.append(f"{n} part item models (want 25 = 14 + A4 10 + FC-3 iff_panel)")
     item = (fx.JAVA / fx.PKG / "console/ConsolePartItem.java").read_text(encoding="utf-8")
     if "initializeClient" not in item or "ConsolePartItemExtension" not in item:
         bad.append("ConsolePartItem not wired to the BEWLR")

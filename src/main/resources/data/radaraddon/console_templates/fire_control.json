@@ -1,5 +1,5 @@
 {
-  "_comment": "PL-008 FC-1 火控席：核心右侧 3 列梯形台（下框架 / 前台面 / 上 30° 斜台），核心左面 ext.fc_* 接同船 48 格内最近的火控雷达。靠核心一列 = 指示雷达（搜索 + 标记目标），中列 = 火控操作，最外一列 = E 显与告警（操作员看去：右 → 左）。 FC-2：最外第 4 列 = 手动跟踪（手动开关、操纵杆、距离门推子、火控序号）+ 火控画面 + TTG / 命中 / 未命中 / 波门有目标。",
+  "_comment": "PL-008 FC-1 火控席：核心右侧 3 列梯形台（下框架 / 前台面 / 上 30° 斜台），核心左面 ext.fc_* 接同船 48 格内最近的火控雷达。靠核心一列 = 指示雷达（搜索 + 标记目标），中列 = 火控操作，最外一列 = E 显与告警（操作员看去：右 → 左）。 FC-2：最外第 4 列 = 手动跟踪（手动开关、操纵杆、距离门推子、火控序号）+ 火控画面 + TTG / 命中 / 未命中 / 波门有目标。 FC-3：第 4 列斜台加敌我识别器（拨轮码 → 本船应答机码，询问 → 友方 / 无应答灯）；中列台面加 SLAVE（手动跟踪时炮座 / 发射架跟火控视线）。",
   "format": 1,
   "core_facing": "north",
   "blocks": [
@@ -556,6 +556,29 @@
         0
       ],
       "label": "FC SCOPE"
+    },
+    {
+      "id": "iff",
+      "on": "s4",
+      "type": "iff_panel",
+      "cell": [
+        0,
+        3
+      ],
+      "label": "IFF",
+      "state": {
+        "Code": 1234
+      }
+    },
+    {
+      "id": "slave",
+      "on": "d3",
+      "type": "toggle2",
+      "cell": [
+        2,
+        3
+      ],
+      "label": "SLAVE"
     }
   ],
   "cables": [
@@ -702,6 +725,26 @@
     {
       "from": "core.out.video_fc",
       "to": "fcscope.video"
+    },
+    {
+      "from": "iff.code",
+      "to": "core.ext.fc_iff_code"
+    },
+    {
+      "from": "iff.interrogate",
+      "to": "core.ext.fc_iff"
+    },
+    {
+      "from": "core.ext.fc_iff_friend",
+      "to": "iff.friend"
+    },
+    {
+      "from": "core.ext.fc_iff_unknown",
+      "to": "iff.unknown"
+    },
+    {
+      "from": "slave.on",
+      "to": "core.ext.fc_slave"
     }
   ]
 }

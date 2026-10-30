@@ -25,19 +25,23 @@ STUBS = {
     "com.yourname.radaraddon.radar.AntennaIndex": "import java.util.*;public final class AntennaIndex{public static final Map<net.minecraft.core.BlockPos,com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity> DISH=new HashMap<>();"
         "public static com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity findForConsole(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){return DISH.get(p);}}",
     "com.yourname.radaraddon.vs2.VsShipCache": "import java.util.*;public final class VsShipCache{public record CachedShip(long id,net.minecraft.world.phys.Vec3 pos){}public static final List<CachedShip> SHIPS=new ArrayList<>();"
-        "public static List<CachedShip> queryAround(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 o,double r,double minY){List<CachedShip> out=new ArrayList<>();for(CachedShip c:SHIPS)if(c.pos().distanceTo(o)<=r)out.add(c);return out;}}",
+        "public static net.minecraft.world.phys.Vec3 getBlockWorldPos(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){return new net.minecraft.world.phys.Vec3(p.getX(),p.getY(),p.getZ());}public static List<CachedShip> queryAround(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 o,double r,double minY){List<CachedShip> out=new ArrayList<>();for(CachedShip c:SHIPS)if(c.pos().distanceTo(o)<=r)out.add(c);return out;}}",
     "com.yourname.radaraddon.carrier.GhostAircraftRegistry": "import java.util.*;public final class GhostAircraftRegistry{public record Contact(long id,net.minecraft.world.phys.Vec3 pos){}"
         "public static List<Contact> inRange(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 o,double r){return List.of();}}",
+    "net.minecraft.resources.ResourceKey": "public final class ResourceKey<T>{}",
+    "com.yourname.radaraddon.vs2.VS2ReflectionHelper": "public final class VS2ReflectionHelper{public static Object getShipManagingPos(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){Long s=com.yourname.radaraddon.radar.ScanContext.SHIP.get(p);return s==null||s==0L?null:s;}"
+        "public static long getShipId(Object o){return (Long)o;}}",
+    "com.yourname.radaraddon.firecontrol.FireControlTarget": "public final class FireControlTarget{public static final double SEARCH=96.0;}",
     "com.yourname.radaraddon.client.console.ConsoleClientHooks": "public final class ConsoleClientHooks{public static void radarSync(Object p){}}",
     "net.minecraft.core.BlockPos": fx.BLOCKPOS.replace("public String toShortString()", "public double distSqr(BlockPos o){double a=x-o.x,b=y-o.y,c=z-o.z;return a*a+b*b+c*c;}\n public String toShortString()"),
-    "net.minecraft.world.phys.Vec3": "public class Vec3{public final double x,y,z;public Vec3(double a,double b,double c){x=a;y=b;z=c;}public double distanceTo(Vec3 o){return Math.sqrt((x-o.x)*(x-o.x)+(y-o.y)*(y-o.y)+(z-o.z)*(z-o.z));}}",
+    "net.minecraft.world.phys.Vec3": "public class Vec3{public static final Vec3 ZERO=new Vec3(0,0,0);public final double x,y,z;public Vec3(double a,double b,double c){x=a;y=b;z=c;}public double distanceToSqr(Vec3 o){double d=distanceTo(o);return d*d;}public double distanceTo(Vec3 o){return Math.sqrt((x-o.x)*(x-o.x)+(y-o.y)*(y-o.y)+(z-o.z)*(z-o.z));}}",
     "net.minecraft.network.chat.Component": "public class Component{public final String key;Component(String k){key=k;}public static Component translatable(String k){return new Component(k);}}",
     "net.minecraft.server.level.ServerPlayer": "public class ServerPlayer{public net.minecraft.core.BlockPos seatedAt;public java.util.List<String> msgs=new java.util.ArrayList<>();public void displayClientMessage(net.minecraft.network.chat.Component c,boolean bar){msgs.add(c.key);}}",
     "net.minecraft.world.level.block.entity.BlockEntity": "public class BlockEntity{protected net.minecraft.core.BlockPos pos;public boolean removed;public net.minecraft.core.BlockPos getBlockPos(){return pos;}public boolean isRemoved(){return removed;}}",
     "net.minecraft.world.level.chunk.LevelChunk": "import java.util.*;public class LevelChunk{public final Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> bes=new LinkedHashMap<>();public Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> getBlockEntities(){return bes;}}",
     "net.minecraft.server.level.ServerChunkCache": "import java.util.*;public class ServerChunkCache{public final Map<Long,net.minecraft.world.level.chunk.LevelChunk> chunks=new HashMap<>();public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return chunks.get(((long)x<<32)^(z&0xFFFFFFFFL));}}",
     "net.minecraft.server.level.ServerLevel": "import java.util.*;public class ServerLevel extends net.minecraft.world.level.Level{public long time;public final List<ServerPlayer> players=new ArrayList<>();public final ServerChunkCache cache=new ServerChunkCache();"
-        "public int getMinBuildHeight(){return -64;}public long getGameTime(){return time;}public List<ServerPlayer> players(){return players;}public ServerChunkCache getChunkSource(){return cache;}"
+        "public static final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> DIM=new net.minecraft.resources.ResourceKey<>();public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension(){return DIM;}public int getMinBuildHeight(){return -64;}public long getGameTime(){return time;}public List<ServerPlayer> players(){return players;}public ServerChunkCache getChunkSource(){return cache;}"
         "public void put(net.minecraft.world.level.block.entity.BlockEntity be){net.minecraft.core.BlockPos p=be.getBlockPos();long k=((long)(p.getX()>>4)<<32)^((p.getZ()>>4)&0xFFFFFFFFL);cache.chunks.computeIfAbsent(k,q->new net.minecraft.world.level.chunk.LevelChunk()).bes.put(p,be);}}",
     "com.yourname.radaraddon.world.ExistingBlockEntities": "public final class ExistingBlockEntities{public static net.minecraft.world.level.block.entity.BlockEntity get(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){"
         "if(!(l instanceof net.minecraft.server.level.ServerLevel sl))return null;var c=sl.cache.getChunkNow(p.getX()>>4,p.getZ()>>4);return c==null?null:c.bes.get(p);}}",
@@ -57,7 +61,7 @@ STUBS = {
         "public void setGuidanceMode(com.yourname.radaraddon.GuidanceMode g){guid=g;log.add(\"guid\"+g);}public void unlock(){locked=0;log.add(\"unlock\");}public void addToQueue(long id){log.add(\"q\"+id);}"
         "public void lock(long id,Object actor){if(powered){locked=id;log.add(\"lock\"+id);}}public boolean isPowered(){return powered;}public boolean isWarmingUp(){return warming;}public boolean isCoolingDown(){return cooling;}"
         "public boolean isLocked(){return locked!=0;}public long getLockedShipId(){return locked;}public boolean isLockSettled(){return locked!=0&&settled;}public float getTrackQuality(){return quality;}"
-        "public long manualAt=Long.MIN_VALUE;public void markManual(long t){manualAt=t;}public double getLockRange(){return 2000;}"
+        "public int iff;public int getIffCode(){return iff;}public void setIffCode(int c,long ship){iff=c;log.add(\"iff\"+c);}public long manualAt=Long.MIN_VALUE;public void markManual(long t){manualAt=t;}public double getLockRange(){return 2000;}"
         "public net.minecraft.world.phys.Vec3 lockedTargetPos(net.minecraft.server.level.ServerLevel sl){return locked==0?null:target;}public net.minecraft.world.phys.Vec3 getWorldPos(){return new net.minecraft.world.phys.Vec3(pos.getX(),pos.getY(),pos.getZ());}}",
 }
 
@@ -172,6 +176,47 @@ public class FcChecks {
   BlockPos cpos=core;TrackingRadarBlockEntity near=fcr(sl,new BlockPos(0,64,3),7L);ConsoleCoreInputs si=in();set(si,"ext.fc_sel",1);sl.time+=100;fc.tick(sl,si);
   req(fc.fcrPos()!=null&&!near.getBlockPos().equals(fc.fcrPos()),"sel 1 = second nearest: "+fc.fcrPos());
   set(si,"ext.fc_sel",0);sl.time++;fc.tick(sl,si);req(near.getBlockPos().equals(fc.fcrPos()),"sel change rebinds at once; 0 = nearest: "+fc.fcrPos());
+  // ================= FC-3 IFF
+  req(ConsoleFireControlPorts.iffCode(1234.4)==1234&&ConsoleFireControlPorts.iffCode(0)==0&&ConsoleFireControlPorts.iffCode(10000)==0&&ConsoleFireControlPorts.iffCode(Double.NaN)==0&&ConsoleFireControlPorts.iffCode(-3)==0,"iff code 1..9999, else 0 = keep");
+  req(ConsoleFireControlPorts.iffTarget(5,true,6,7)==5&&ConsoleFireControlPorts.iffTarget(0,true,6,7)==6&&ConsoleFireControlPorts.iffTarget(0,false,6,7)==7&&ConsoleFireControlPorts.iffTarget(0,true,0,7)==7,"interrogate: lock > gate > mark");
+  {ConsoleFcLive ifl=new ConsoleFcLive(true,true,false,false,0,0,false,0,Long.MIN_VALUE,false,0,0,0,false,0,Long.MIN_VALUE,Long.MIN_VALUE,500,true);
+   ConsoleCorePorts.Spec fr=ConsoleCorePorts.byId("ext.fc_iff_friend"),un2=ConsoleCorePorts.byId("ext.fc_iff_unknown");
+   req(fr!=null&&un2!=null&&fr.output()&&un2.output()&&!ConsoleCorePorts.byId("ext.fc_iff").output()&&!ConsoleCorePorts.byId("ext.fc_iff_code").output(),"IFF ports: 2 IN / 2 OUT");
+   req(ConsoleFireControlPorts.isFcPort("ext.fc_iff_friend"),"IFF OUT read from the FC snapshot");
+   req(ConsoleFireControlPorts.out(fr,ifl,501)==1&&ConsoleFireControlPorts.out(un2,ifl,501)==0&&ConsoleFireControlPorts.out(fr,ifl,500+ConsoleFireControlPorts.AWAY_TICKS)==0,"friend lamp 3 s");
+   req(ConsoleFireControlPorts.out(fr,ConsoleFcLive.NONE,0)==0&&ConsoleFireControlPorts.out(un2,ConsoleFcLive.NONE,0)==0,"never interrogated: both dark");}
+  {near.log.clear();near.iff=0;ConsoleCoreInputs ii=in();ii.values[ConsoleCorePorts.byId("ext.fc_iff_code").code()]=4321;ii.changed[ConsoleCorePorts.byId("ext.fc_iff_code").code()]=true;sl.time++;fc.tick(sl,ii);
+   req(near.iff==0,"code without a cable: transponder untouched");
+   set(ii,"ext.fc_iff_code",4321);sl.time++;fc.tick(sl,ii);req(near.iff==4321,"wired code sets the FCR transponder: "+near.log);
+   quiet(ii);set(ii,"ext.fc_iff_code",0);near.log.clear();sl.time++;fc.tick(sl,ii);req(near.iff==4321&&near.log.isEmpty(),"code 0 never clears the ship code");
+   near.locked=6060;IffRegistry.FRIENDS.add(6060L);quiet(ii);ii.values[ConsoleCorePorts.byId("ext.fc_iff").code()]=1;ii.changed[ConsoleCorePorts.byId("ext.fc_iff").code()]=true;sl.time++;fc.tick(sl,ii);
+   req(cb.live.iffTick()==Long.MIN_VALUE,"interrogate pulse without a cable: nothing");
+   quiet(ii);set(ii,"ext.fc_iff",1);sl.time++;fc.tick(sl,ii);long t0=sl.time;
+   req(cb.live.iffTick()==t0&&cb.live.iffFriend(),"interrogating a friendly lock -> FRIEND");
+   IffRegistry.FRIENDS.clear();quiet(ii);set(ii,"ext.fc_iff",1);sl.time++;fc.tick(sl,ii);
+   req(cb.live.iffTick()==sl.time&&!cb.live.iffFriend()&&ConsoleFireControlPorts.out(ConsoleCorePorts.byId("ext.fc_iff_unknown"),cb.live,sl.time)==1,"no reply -> UNKNOWN lamp");
+   near.locked=0;cb.set.selected=0;long before=cb.live.iffTick();quiet(ii);set(ii,"ext.fc_iff",1);sl.time++;fc.tick(sl,ii);req(cb.live.iffTick()==before,"nothing to ask: lamps keep the last answer");}
+  // ================= FC-3 slave (line-of-sight director)
+  {double[] dp=ConsoleFireControlPorts.directorPoint(0,64,0,90f,0f,1000f);req(Math.abs(dp[0])<1e-6&&Math.abs(dp[2]-1000)<1e-6&&Math.abs(dp[1]-64)<1e-6,"director point: az 90 = south, gate distance");
+   dp=ConsoleFireControlPorts.directorPoint(0,0,0,0f,30f,50f);req(Math.abs(Math.hypot(dp[0],dp[1])-ConsoleFireControlPorts.DIRECTOR_MIN_M)<1e-3&&Math.abs(dp[1]-100)<1e-3,"short gate -> 200 m, elevation applied");
+   req(com.yourname.radaraddon.firecontrol.FcrDirector.fresh(10,14)&&!com.yourname.radaraddon.firecontrol.FcrDirector.fresh(10,15)&&!com.yourname.radaraddon.firecontrol.FcrDirector.fresh(10,9),"director fresh 4 ticks");
+   req(com.yourname.radaraddon.firecontrol.FcrDirector.eligible(7,7,1e9)&&!com.yourname.radaraddon.firecontrol.FcrDirector.eligible(7,8,1)&&com.yourname.radaraddon.firecontrol.FcrDirector.eligible(0,0,96*96)&&!com.yourname.radaraddon.firecontrol.FcrDirector.eligible(0,0,97*97),"ship mounts: same ship any range; ground: 96 blocks");
+   BlockPos mount=new BlockPos(near.getBlockPos().getX()+30,64,near.getBlockPos().getZ());ScanContext.SHIP.put(mount,7L);
+   java.util.function.Supplier<java.util.Optional<com.yourname.radaraddon.firecontrol.FireControlTrack>> look=()->com.yourname.radaraddon.firecontrol.FcrDirector.nearest(sl,mount);
+   near.locked=0;near.powered=true;com.yourname.radaraddon.radar.AntennaIndex.DISH.put(near.getBlockPos(),dish);
+   ConsoleCoreInputs di=in();set(di,"ext.fc_man",1);set(di,"ext.fc_gate",0.5);sl.time+=10;fc.tick(sl,di);
+   req(cb.live.manual()&&look.get().isEmpty(),"manual without SLAVE wired: mounts not driven");
+   {ConsoleCoreInputs u=in();set(u,"ext.fc_man",1);u.values[ConsoleCorePorts.byId("ext.fc_slave").code()]=1;sl.time++;fc.tick(sl,u);req(look.get().isEmpty(),"slave value without a cable: nothing");}
+   set(di,"ext.fc_slave",1);sl.time++;fc.tick(sl,di);var tk=look.get();
+   req(tk.isPresent()&&near.getBlockPos().equals(tk.get().radarPos()),"SLAVE on in manual: mounts get this FCR's line of sight");
+   net.minecraft.world.phys.Vec3 w0=near.getWorldPos();double[] want=ConsoleFireControlPorts.directorPoint(w0.x,w0.y,w0.z,cb.live.az(),cb.live.el(),cb.live.gateM());
+   req(Math.abs(tk.get().pos().x-want[0])<1e-6&&Math.abs(tk.get().pos().z-want[2])<1e-6&&tk.get().vel().x==0,"aim point on the dish line of sight at the gate, no lead");
+   ScanContext.SHIP.put(mount,9L);req(look.get().isEmpty(),"other ship's mounts ignore it");ScanContext.SHIP.put(mount,7L);
+   sl.time+=com.yourname.radaraddon.firecontrol.FcrDirector.HOLD_TICKS+1;req(look.get().isEmpty(),"stale line of sight dropped");
+   sl.time++;fc.tick(sl,di);req(look.get().isPresent(),"refreshed every tick");
+   quiet(di);set(di,"ext.fc_slave",0);sl.time++;fc.tick(sl,di);req(look.get().isEmpty(),"SLAVE off clears at once");
+   set(di,"ext.fc_slave",1);sl.time++;fc.tick(sl,di);req(look.get().isPresent(),"back on");
+   quiet(di);set(di,"ext.fc_man",0);sl.time++;fc.tick(sl,di);req(look.get().isEmpty()&&!cb.live.manual(),"leaving manual clears (lock path is the FCR's own)");}
   // packet 7 fire-control section
   cb.fc=fc;ConsoleFcLive lv=new ConsoleFcLive(true,true,false,false,0,0,false,0,0,true,123.46f,7.04f,1000.4f,true,0,0,0);cb.live=lv;
   ConsoleRadarSyncPacket pk=ConsoleRadarSyncPacket.of(cb);net.minecraft.network.FriendlyByteBuf bb=new net.minecraft.network.FriendlyByteBuf();ConsoleRadarSyncPacket.encode(pk,bb);byte[] by=bb.bytes();
@@ -185,7 +230,8 @@ public class FcChecks {
 '''
 
 REAL = ["console/ConsoleRadarSyncPacket.java", "console/ConsoleFireControl.java", "console/ConsoleFireControlPorts.java", "console/ConsoleFcLive.java",
-        "console/ConsoleRadarPorts.java", "console/ConsoleRadarLive.java", "GuidanceMode.java", "radar/RadarSetState.java"]
+        "console/ConsoleRadarPorts.java", "console/ConsoleRadarLive.java", "GuidanceMode.java", "radar/RadarSetState.java",
+        "firecontrol/FcrDirector.java", "firecontrol/FcrDirectorAim.java", "firecontrol/FireControlTrack.java"]
 
 MUTATIONS = {
     "unwired inputs act": ("console/ConsoleFireControl.java", "return in.connected(id) && in.changed(id);", "return in.changed(id);"),
@@ -196,6 +242,14 @@ MUTATIONS = {
     "manual ignores wiring": ("console/ConsoleFireControl.java", 'boolean want = in.connected("ext.fc_man") && in.bool("ext.fc_man")', 'boolean want = in.bool("ext.fc_man")'),
     "gate never matches": ("console/ConsoleFireControlPorts.java", "return daz <= GATE_HALF_DEG && Math.abs(tEl - el) <= GATE_HALF_DEG", "return daz <= 0 && Math.abs(tEl - el) <= GATE_HALF_DEG"),
     "compass angles": ("console/ConsoleFireControlPorts.java", "double az = Math.toDegrees(Math.atan2(dz, dx));", "double az = Math.toDegrees(Math.atan2(dx, -dz));"),
+    "iff code unwired": ("console/ConsoleFireControl.java", 'if (wiredChange(in, "ext.fc_iff_code")) {', 'if (in.changed("ext.fc_iff_code")) {'),
+    "iff code 0 clears": ("console/ConsoleFireControl.java", "if (code != 0 && code != fcr.getIffCode())", "if (code != fcr.getIffCode())"),
+    "iff lamp swapped": ("console/ConsoleFireControlPorts.java", 'case "ext.fc_iff_friend": return b(l.bound() && l.iffFriend()', 'case "ext.fc_iff_friend": return b(l.bound() && !l.iffFriend()'),
+    "iff mark first": ("console/ConsoleFireControlPorts.java", "        if (locked != 0L) return locked;\n        if (manual", "        if (marked != 0L) return marked;\n        if (locked != 0L) return locked;\n        if (manual"),
+    "slave ignores wiring": ("console/ConsoleFireControl.java", 'boolean want = manual && in.connected("ext.fc_slave") && in.bool("ext.fc_slave");', 'boolean want = manual && in.bool("ext.fc_slave");'),
+    "slave never clears": ("console/ConsoleFireControl.java", "            if (directing) FcrDirector.clear(sl, fcrPos);\n", ""),
+    "director other ship": ("firecontrol/FcrDirector.java", "if (ownShip != 0L) return aimShip == ownShip;", "if (ownShip != 0L) return true;"),
+    "director never stale": ("firecontrol/FcrDirector.java", "return now >= tick && now - tick <= HOLD_TICKS;", "return now >= tick;"),
     "sel ignored": ("console/ConsoleFireControl.java", "int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);", "int i = ConsoleFireControlPorts.chooseNth(cand, 0);"),
 }
 

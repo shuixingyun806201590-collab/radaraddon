@@ -547,3 +547,15 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 测试：`test_console_fc.py` 85 项 + 9 变异（F 段）；`test_console_template` 校验第 4 列与 FC-2 端口全接；`ports/radar/a4/members/net/seat` 按协议 6、背面端口更新。
 - 未做：碟的物理俯仰（Create 轴承单轴，需新天线方块）；火控画面里的回波幅度 / 杂波（跟踪包里没有）；多台火控同时绑定。
 
+## 22 FC-3 敌我识别器 / 波形模拟 / 视线随动（10-30，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`，基于 `feat/pl008-fc2-manual-track@e7e53f1f`；**待 A 档复核**）
+
+- 卡：[FC-3](../../docs/ai/tasks/2026-10-30-pl008-fc3-iff-wave.md)。用户 10-30"不用做双轴，数据就行；做波的模拟；加 IFF 小部件；做 CBC 炮座 / TAOV 视线火控联动"。
+- **部件 `iff_panel`**（2×1，类型序号 23，只追加）：NBT `Code`(f 0..9999)/`Down`/`Friend`/`Unknown`；口 OUT `code`(N)、`interrogate`(E)，IN `friend`/`unknown`(B)；动作 KNOB_TO（发新码）/ PRESS / RELEASE（同按钮，自动松开）。客户端：点拨轮那一位 +1、滚轮 ±1；按钮 = 询问。网格同 A3（4 拨轮像素字 + 黑按钮 + 绿 / 琥珀两灯）。
+- **核心右面 11..15**（四面至此全满，再加口要改面数或复用）：IN `ext.fc_iff`(E)、`ext.fc_iff_code`(N 0..9999)、`ext.fc_slave`(B)；OUT `ext.fc_iff_friend`/`ext.fc_iff_unknown`(B，询问后 60 tick)。console **PROTOCOL "6" → "7"**（端口表变；包体不变）。
+- IFF 规则：拨轮码接着且变 → 非 0 才 `fcr.setIffCode(code, 0)`（**0 在 `IffRegistry` 是删码**，拨轮未拨不能清本船码）；询问脉冲接着 → 对象 = 锁定 > 手动波门目标 > 本台标记，`IffRegistry.isFriend(本船, 对象)`，没有对象不改灯。
+- **波形模拟（纯客户端，不改包）**：`client/display/FcSignalModel` 纯函数——波束主瓣 cos²(πu/4)（u = 偏轴/半宽，u=1 −3 dB、u=2 零点）+ 旁瓣 0.05·sin²(πu/2)/(u−1) 到 8 倍；幅度只来自内核 `RadarSpan.snr`（snr/(snr+4)，与 A 显同曲线）；地杂波 = 核心搜索馈送 `ClutterSample` 按方位格取最强、只在 0° 仰角按波束衰减；噪声底 平静 0.05 / 雨 +0.05 / 雷暴 +0.08 / 干扰 0.30（烧穿减半）。`FcScopePainter` 上 ~74 % 方位–仰角接收机视频（逐像素叠加、LOW 隔点）、底部 A 显条沿当前指向画距离扫迹 + 距离门缺口；干扰时目标方位竖向噪声频闪。回波源 = 本台核心搜索馈送 spans（无 span 的扫描结果按 SNR 4）+ 火控队列 / 锁定（SNR 6），同船去重；搜索雷达与火控视差（≤48 格）忽略。碟 −3 dB 半宽 = `RadarAperture.halfDeg` 的一半，画面夹 1.5..6°。不产生新目标、不改探测结论。
+- **视线随动**：原视线火控是拉模型——TAOV `PlayerCannonControllerBlockEntity.scheduleAim` 的 Mixin 依次问 CIC / 炮队镜 / `FcrAaSlewBridge`，后者 `TurretRadarBind.trackFor` 找同船（或 96 格内）**已锁**火控并带提前量拧控制器与已链 TEL。所以火控席 LOCK 后本来就联动（没改）。FC-3 补"手动跟踪时跟视线"：`ext.fc_slave` 接着且开、正在手动 → 每 tick `firecontrol/FcrDirector.set(火控, 本船, 视线点)`，视线点 = 火控世界坐标沿（手动方位, 仰角）走 max(门, 200 m)；`FcrAaSlewBridgeInner` 在 `trackFor` 两次都空时才读 `FcrDirector.nearest(炮位)`（选点规则同 `FireControlTarget`，4 tick 不续作废，只存内存不进 NBT）。**锁定永远优先**；CIC 关随动（`cicSlew=false`）、控制器没开、炮镜接管时同原规则不动。合格炮位不变：防空 / 弹道发射架、TEL；**普通 CBC 炮弹炮不在原 FCR 随动名单里**（原样保留）。
+- 模板 `fire_control` 加：第 4 列斜台 IFF（码 1234，4 线全接）、中列台面 SLAVE 拨杆；共 39 部件 41 线。
+- 测试：`test_console_fcwave.py`（新，26 项 + 8 变异，`--preview` 出 `art/radar_console/a3/fc3_scope_*.png`）；`test_console_fc` 112 项 + 17 变异（IFF 码 / 询问 / 灯，随动接线 / 同船 / 过期 / 清除）；`a4` IFF 部件 + 变异；`parts/ports/template/a3/members/net/seat` 计数与协议 7。
+- 未做：碟物理俯仰（用户确认只要数据）；随动状态回读灯（核心口已满）；普通 CBC 炮弹炮随动。
+

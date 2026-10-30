@@ -113,7 +113,7 @@ public final class ConsoleCrtRenderer {
             SensorFeedCache.TrackingFeed tfeed = fcd != null ? SensorFeedCache.getTracking(fcd.fcr()) : null;
             if (ref.kind() == ConsoleVideoKind.FC) {
                 if (fcd != null && gate.animate()) maybeWatch(fcd.fcr());
-                gen = (tfeed == null ? 0L : tfeed.generation) * 31L + vh
+                gen = (tfeed == null ? 0L : tfeed.generation) * 31L + vh + (feed == null ? 0L : feed.generation) * 7919L
                         + (fcd == null ? 0 : java.util.Objects.hash(fcd.az(), fcd.el(), fcd.gateM(), fcd.manual(), fcd.inGate())) * 131L;
             }
             String key = "v_" + core.getX() + "_" + core.getY() + "_" + core.getZ() + "_" + ref.kind().name()
@@ -131,7 +131,7 @@ public final class ConsoleCrtRenderer {
                     case A -> AScopePainter.paint(c, feed, animKey, view, now);
                     case B -> BScopePainter.paint(c, feed, animKey, view, now);
                     case E -> com.yourname.radaraddon.client.display.EScopePainter.paint(c, feed, animKey, view, now);
-                    case FC -> com.yourname.radaraddon.client.display.FcScopePainter.paint(c, tfeed, fcd, view, now);
+                    case FC -> com.yourname.radaraddon.client.display.FcScopePainter.paint(c, tfeed, feed, fcd, view, now);
                 }
                 view.palette().phosphor.finish(c, view.level(), lod);
             });

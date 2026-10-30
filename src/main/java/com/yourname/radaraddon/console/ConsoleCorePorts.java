@@ -70,6 +70,13 @@ public final class ConsoleCorePorts {
         out(8, "out.dlink_ok", ConsoleSignal.B, 0, 1, 0);
         out(9, "out.iff_reply", ConsoleSignal.E, 0, 1, 0);
         out(10, "out.tgt_sel", ConsoleSignal.T, 0, 1, 0);
+        // FC-3 火控席敌我识别（右面 11..14；左 / 后面已满）
+        reg(new Spec(FACE_OUT, 11, "ext.fc_iff", false, ConsoleSignal.E, 0, 1, 0));
+        reg(new Spec(FACE_OUT, 12, "ext.fc_iff_code", false, ConsoleSignal.N, 0, 9999, 0));
+        reg(new Spec(FACE_OUT, 13, "ext.fc_iff_friend", true, ConsoleSignal.B, 0, 1, 0));
+        reg(new Spec(FACE_OUT, 14, "ext.fc_iff_unknown", true, ConsoleSignal.B, 0, 1, 0));
+        // FC-3 视线随动：手动跟踪时炮座 / 发射架跟火控视线（右面最后一格；四面至此全满）
+        reg(new Spec(FACE_OUT, 15, "ext.fc_slave", false, ConsoleSignal.B, 0, 1, 0));
         // 后 0..2：视频
         reg(new Spec(FACE_VIDEO, 0, "out.video_ppi", true, ConsoleSignal.V, 0, 3, VIDEO_PPI));
         reg(new Spec(FACE_VIDEO, 1, "out.video_a", true, ConsoleSignal.V, 0, 3, VIDEO_A));

@@ -164,8 +164,8 @@ public class GraphChecks {
    req(bytes.length<=1+ge.size()*32,"cable <= 32 B on the wire: "+bytes.length+" for "+ge.size());
    for(int i=0;i<bytes.length;i++){boolean rej=false;try{ConsoleGraph.read(new FriendlyByteBuf(Arrays.copyOf(bytes,i)));}catch(RuntimeException e){rej=true;}req(rej,"truncated at "+i+" rejected");}
    FriendlyByteBuf o=new FriendlyByteBuf();o.writeVarInt(193);boolean rej=false;try{ConsoleGraph.read(o);}catch(RuntimeException e){rej=true;}req(rej,"193 cables rejected");
-   o=new FriendlyByteBuf();o.writeVarInt(1);o.writeByte(0);o.writeByte(0);o.writeByte(0);o.writeBoolean(true);o.writeByte(31);o.writeByte(0);o.writeByte(0);o.writeByte(0);o.writeBoolean(true);o.writeByte(0);o.writeByte(0);
-   rej=false;try{ConsoleGraph.read(o);}catch(RuntimeException e){rej=true;}req(rej,"core port code 31 (unassigned cell) rejected (63 is ext.fc_away since FC-1)");
+   o=new FriendlyByteBuf();o.writeVarInt(1);o.writeByte(0);o.writeByte(0);o.writeByte(0);o.writeBoolean(true);o.writeByte(64);o.writeByte(0);o.writeByte(0);o.writeByte(0);o.writeBoolean(true);o.writeByte(0);o.writeByte(0);
+   rej=false;try{ConsoleGraph.read(o);}catch(RuntimeException e){rej=true;}req(rej,"core port code 64 (past the 4x16 table) rejected (all 64 cells assigned since FC-3)");
    FriendlyByteBuf bb=new FriendlyByteBuf();big.write(bb);req(bb.bytes().length<=4096,"192 cables <= 4 KB: "+bb.bytes().length);}
   // ---- core port -> end mapping
   ConsoleCableEnd ce=core("set.freq").end();req(ce.core()&&ce.code()==15&&ce.dx()==0&&ConsoleCorePorts.of(ce).id().equals("set.freq"),"core end code = face*16+cell");

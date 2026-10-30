@@ -41,6 +41,8 @@ public final class ConsoleFireControlPorts {
             case "ext.fc_in_gate": return b(l.bound() && l.manual() && l.inGate());
             case "ext.fc_az": return l.bound() ? wrap360(l.az()) : 0;
             case "ext.fc_el": return l.bound() ? l.el() : 0;
+            case "ext.fc_iff_friend": return b(l.bound() && l.iffFriend() && recent(l.iffTick(), gameTime));
+            case "ext.fc_iff_unknown": return b(l.bound() && !l.iffFriend() && recent(l.iffTick(), gameTime));
             case "ext.fc_away": return b(l.firedTick() != Long.MIN_VALUE && gameTime - l.firedTick() >= 0 && gameTime - l.firedTick() < AWAY_TICKS);
             default: return 0;
         }
@@ -138,6 +140,30 @@ public final class ConsoleFireControlPorts {
         if (!weaponExists) return NO_WEAPON;
         if (holdFire) return HOLD_FIRE;
         return OK;
+    }
+
+    /** {@code ext.fc_iff_code}：应答机码 1..9999；0 / 非法 = 不改（0 在 IffRegistry 里是"删码"，不能因为拨轮没拨就把本船码清掉）。 */
+    public static int iffCode(double v) {
+        if (!Double.isFinite(v)) return 0;
+        long c = Math.round(v);
+        return c >= 1 && c <= 9999 ? (int) c : 0;
+    }
+
+    /** 视线随动点的最近距离（m）：门太近时炮口不至于指着自己船上。 */
+    public static final float DIRECTOR_MIN_M = 200f;
+
+    /** 火控视线点：从 {@code o} 沿（方位 PPI 数学角 0 东 / 90 南，仰角）走 max(门, {@link #DIRECTOR_MIN_M})。 */
+    public static double[] directorPoint(double ox, double oy, double oz, float az, float el, float gateM) {
+        double d = Math.max(DIRECTOR_MIN_M, Float.isFinite(gateM) ? gateM : 0f);
+        double a = Math.toRadians(az), e = Math.toRadians(el);
+        return new double[]{ox + Math.cos(a) * Math.cos(e) * d, oy + Math.sin(e) * d, oz + Math.sin(a) * Math.cos(e) * d};
+    }
+
+    /** 询问对象：锁定目标 > 手动波门目标 > 本台标记目标；都没有 → 0。 */
+    public static long iffTarget(long locked, boolean manual, long gateTarget, long marked) {
+        if (locked != 0L) return locked;
+        if (manual && gateTarget != 0L) return gateTarget;
+        return marked;
     }
 
     /** {@code ext.fc_sel}：火控序号 0..7（四舍五入、夹限）。 */

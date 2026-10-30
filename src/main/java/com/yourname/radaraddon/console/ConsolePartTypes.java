@@ -122,6 +122,15 @@ public final class ConsolePartTypes {
     public static final ConsolePartType CRT_E = reg(new ConsolePartType("crt_e", 2, 2, sz(2, 2),
             CRT_FIELDS, CRT_PORTS, true, CRT_ACTIONS, 3));
 
+    /**
+     * FC-3 敌我识别器（2×1）：4 位拨轮码（应答机码 0..9999，0 = 不改）+ 询问按钮 + 友方（绿）/ 无应答（琥珀）两灯。
+     * 点拨轮那一位 +1、滚轮 ±1（KNOB_TO 发新码）；点按钮 = 询问（按下 / 松开同按钮）。
+     */
+    public static final ConsolePartType IFF_PANEL = reg(new ConsolePartType("iff_panel", 2, 1, sz(2, 1),
+            List.of(f("Code"), bool("Down"), bool("Friend"), bool("Unknown")),
+            List.of(out("code", SIG_N), out("interrogate", SIG_E), in("friend", SIG_B), in("unknown", SIG_B)),
+            false, mask(ConsoleAct.PRESS, ConsoleAct.RELEASE, ConsoleAct.KNOB_TO), 0));
+
     /** TK-007 §1.4：部件 / 台 */
     public static final int MAX_PER_CONSOLE = 128;
     /** TK-007 §1.4：CRT 部件 / 台 */

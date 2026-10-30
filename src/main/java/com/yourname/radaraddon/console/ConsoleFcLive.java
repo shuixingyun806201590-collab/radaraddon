@@ -21,18 +21,30 @@ package com.yourname.radaraddon.console;
  * @param ttg       最近一发在飞弹药剩余时间（s；无 0）
  * @param hitTick   最近一次命中结算的 gameTime
  * @param missTick  最近一次未命中结算的 gameTime
+ * @param iffTick   FC-3 最近一次询问的 gameTime
+ * @param iffFriend 那次询问有友方应答
  */
 public record ConsoleFcLive(boolean bound, boolean on, boolean locked, boolean settled, float quality,
                             float rangeM, boolean hold, int ready, long firedTick,
                             boolean manual, float az, float el, float gateM, boolean inGate,
-                            float ttg, long hitTick, long missTick) {
+                            float ttg, long hitTick, long missTick, long iffTick, boolean iffFriend) {
 
     public static final ConsoleFcLive NONE = new ConsoleFcLive(false, false, false, false, 0f, 0f, false, 0, Long.MIN_VALUE,
-            false, 0f, 0f, 0f, false, 0f, Long.MIN_VALUE, Long.MIN_VALUE);
+            false, 0f, 0f, 0f, false, 0f, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, false);
+
+    /** FC-2 字段的构造（FC-3 敌我识别取空）。 */
+    public ConsoleFcLive(boolean bound, boolean on, boolean locked, boolean settled, float quality,
+                         float rangeM, boolean hold, int ready, long firedTick,
+                         boolean manual, float az, float el, float gateM, boolean inGate,
+                         float ttg, long hitTick, long missTick) {
+        this(bound, on, locked, settled, quality, rangeM, hold, ready, firedTick, manual, az, el, gateM, inGate, ttg, hitTick, missTick,
+                Long.MIN_VALUE, false);
+    }
 
     /** FC-1 字段的构造（FC-2 字段取空）。 */
     public ConsoleFcLive(boolean bound, boolean on, boolean locked, boolean settled, float quality,
                          float rangeM, boolean hold, int ready, long firedTick) {
-        this(bound, on, locked, settled, quality, rangeM, hold, ready, firedTick, false, 0f, 0f, 0f, false, 0f, Long.MIN_VALUE, Long.MIN_VALUE);
+        this(bound, on, locked, settled, quality, rangeM, hold, ready, firedTick, false, 0f, 0f, 0f, false, 0f, Long.MIN_VALUE, Long.MIN_VALUE,
+                Long.MIN_VALUE, false);
     }
 }
