@@ -321,28 +321,35 @@ public final class TrackPose {
 	}
 
 	/**
-	 * 平衡肘两臂相对摆角的软限位 D：每轮 ±D px（组内两轮压缩差的一半 |xa − xb| / 2 ≤ D 时两轮平分载荷，超出由 {@link TrackBogie#STOP}
-	 * 倍刚度顶住）。取轻 0.75 / 重 1.0 px（离线仿真 {@code test_track_sim.py} bogieStep：1 格台阶 16 种起步方式 / 落点合计选的）：
-	 * 再大，轻型（一排只有一组）一轮被顶起时支架把另一轮拉离地面的比例就超过扭杆独立，过台阶顶上那一下车身在支点上翘得多、车尾多弹一次；
-	 * 再小，重型过台阶峰值 g 回到扭杆独立的水平。静载起再压 D 也碰不到限位块（{@link WheelTuning#BUMP_START} 处：轻 1.9 / 重 1.2 px）。
+	 * 平衡肘两臂相对摆角的软限位 D：每轮 ±D px（组内两轮压缩差的一半 |xa − xb| / 2 ≤ D 时两轮平分载荷，超出由 {@link TrackBogie#stop}
+	 * 倍刚度顶住）。TR-6 F R4 取轻 0.5 / 重 2.0 px（原 0.75 / 1.0；离线仿真 {@code test_track_sim.py} bogieStep / bogieBump 选的）：
+	 * <ul>
+	 *   <li>轻型 8 m/s 过坎：车头那组前轮被坎顶起比后轮多 2.2 px，越过 D 以后限位软（6k）时一半压到后轮，前轮只 23 kN（扭杆 42），车头抬得慢、
+	 *       诱导轮顶到硬接触多 12 kN；D 0.5 + 限位 16k（{@link TrackBogie#stop}）后前轮自己扛，峰值 3.793 → 3.595 g（扭杆 3.693），
+	 *       坎往前挪 8 档里平衡肘更差的从 4 档降到 1 档；</li>
+	 *   <li>重型：臂下垂 3 px 后（{@link #bogieDroop}）D 1.0 时过台阶最大峰值 2.801 g 超过扭杆 2.749（同组后轮垂下去够着地，越限的刚度一下子
+	 *       把两轮一起顶起来）；D 2.0 → 2.678，离地 178 → 130（扭杆 160）。</li>
+	 * </ul>
 	 */
 	public static double bogieSwing(WheelKind kind) {
-		return heavy(kind) ? 1.0 : 0.75;
+		return heavy(kind) ? 2.0 : 0.5;
 	}
 
 	/**
 	 * TR-6 F R3 平衡肘臂的下垂行程 px：平衡肘格的轮子可比独立扭杆臂的全伸位置（压缩 0）再往下伸这么多——组内一轮被顶起、支架一摆，另一轮
-	 * 往下够着地（真 VVSS 两轮都着地靠的就是这个；原模型每轮压缩 ≥ 0 把它卡掉了）。按几何定：组内一轮压到画面上限 {@link #suspMax}、支架绕
-	 * 静载支点镜像摆，另一轮比静载低同样多，扣掉独立臂本来就能伸的静载压缩 → 轻 3.12 − 1.68 = 1.44 px（9.0 cm）；重型挡泥板把上限截在
-	 * 2.34 px，镜像只多 0.10 px，按下限 {@link #BOGIE_DROOP_MIN}（0.5 px = 3.1 cm）。物理按它找接地（{@link TrackBogie#droopOf}），
+	 * 往下够着地（真 VVSS 两轮都着地靠的就是这个；原模型每轮压缩 ≥ 0 把它卡掉了）。物理按它找接地（{@link TrackBogie#droopOf}），
 	 * 画面减震下限跟着放（{@link #susp}）；art/track/geometry.py `bogie_droop` 同式。
+	 * <p>
+	 * TR-6 F R4 两型都取 {@link #BOGIE_DROOP} = 3 px（18.75 cm；R3 按镜像几何轻 1.44 / 重 0.5 px）：过 1 格台阶时组内一轮爬上斜坡，车身在这组
+	 * 那里抬起来，另一轮要比独立臂全伸再往下够 2.5–3 px 才着得到地。轻型组内另一轮离地比例（扭杆 0.012）下垂 1.44 / 2 / 2.5 / 3 px 时
+	 * 0.176 / 0.039 / 0.004 / 0；重型离地次数（扭杆 160）0.5 / 2 / 2.5 / 3 px 时 178 / 178 / 162 / 130。
 	 */
 	public static double bogieDroop(WheelKind kind) {
-		return Math.max(BOGIE_DROOP_MIN, suspMax(kind) - kind.sag * kind.travel * 16.0);
+		return BOGIE_DROOP;
 	}
 
-	/** 平衡肘臂下垂行程下限 px（≥ 2–3 cm，协调 10-30 定）。 */
-	public static final double BOGIE_DROOP_MIN = 0.5;
+	/** TR-6 F R4 平衡肘臂下垂行程 px（两型同）。 */
+	public static final double BOGIE_DROOP = 3.0;
 
 	/**
 	 * TR-6 F 平衡肘一组的骨骼姿态（组内车头格的模型空间；右侧坐标，左侧 z / 角取反）：

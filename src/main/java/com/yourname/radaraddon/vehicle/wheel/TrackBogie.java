@@ -9,14 +9,20 @@ package com.yourname.radaraddon.vehicle.wheel;
  *       （{@link WheelCommand#TRACK_BOGIE_FRONT} / {@link WheelCommand#TRACK_BOGIE_REAR}，走 {@link WheelCommand#track} 同一条路），
  *       求解器按挂点把两格配成一组（{@link #mates}）；</li>
  *   <li>物理（{@link #springs}）：组内两轮挂在一个车体支架上：支点刚度 2k（k = 每轮原式刚度）、两臂相对摆角软限位每轮 ±D
- *       （{@link TrackPose#bogieSwing}）、限位外刚度 ks = {@link #STOP}·k 的软限位 LCP；阻尼按两轮压缩速度的平均（两轮阻尼力平均后平分）；
+ *       （{@link TrackPose#bogieSwing}）、限位外刚度 ks = {@link #stop}·k 的软限位 LCP；阻尼按两轮压缩速度的平均（两轮阻尼力平均后平分）；
  *       限位块挂在支架上（按支点压缩）。之后回弹封顶 / 上限分档按支点，封顶值、防倾杆、硬接触仍按每轮原式（{@link WheelVehicleSolver}）。
  *       TR-6 F R2 重型（{@link #armStops}）限位块挂在每只臂上（两臂平均后平分）、上限分档按压得深的那只臂、回弹封顶只在两臂都在伸时。</li>
  * </ul>
  */
 public final class TrackBogie {
-	/** 软限位外刚度 = STOP × 每轮刚度 k。 */
+	/** 软限位外刚度 = STOP × 每轮刚度 k（重型；{@link #springs} 不带 stop 的重载用它）。 */
 	public static final double STOP = 6.0;
+	/**
+	 * TR-6 F R4 轻型支架摆角限位刚度（× k）：轻型 8 m/s 过 0.25 m 坎，车头那组前轮比后轮多压 2.2 px、越过限位 D；限位 6k 时越限那段一半压到
+	 * 后轮（前轮 23 kN、后轮 13 kN，扭杆 42 / 3），车头抬得慢、诱导轮顶硬接触多 12 kN，峰值 3.793 g（扭杆 3.693）。16k（配 D 0.5 px）时前轮
+	 * 自己扛（34 / 0 kN），3.595 g；限位内两轮仍平分（载荷差门不变）。重型照 6k：16 / 32k 时过台阶峰值 2.73–2.90 g，更差。
+	 */
+	public static final double STOP_LIGHT = 16.0;
 	/** {@link #springs} 的组态：两轮都着地 / 只有 a 着地 / 只有 b 着地 / 都不着地。 */
 	public static final int BOTH = 0, A_ONLY = 1, B_ONLY = 2, NONE = 3;
 	/** 求解器配对：同组车尾那格的挂点离"车头那格挂点往车尾一格"不超过这么多 m（同一排相邻格正好差一格）。 */
@@ -41,6 +47,11 @@ public final class TrackBogie {
 	/** 一排 n 格能配成几组。 */
 	public static int pairs(int n) {
 		return Math.max(0, (n - 2) / 2);
+	}
+
+	/** 支架摆角限位刚度（× k）：轻型 {@link #STOP_LIGHT}、重型 {@link #STOP}。 */
+	public static double stop(WheelKind kind) {
+		return kind == WheelKind.TRACK_LIGHT ? STOP_LIGHT : STOP;
 	}
 
 	/** 软限位 D（m）。 */
@@ -136,9 +147,15 @@ public final class TrackBogie {
 	 */
 	public static int springs(boolean onA, boolean onB, double xa, double xb, double va, double vb, double k, double cc, double cr, double d,
 			double bumpAt, double gain, boolean arms, double[] out) {
+		return springs(onA, onB, xa, xb, va, vb, k, cc, cr, d, bumpAt, gain, arms, STOP, out);
+	}
+
+	/** 同上，摆角限位刚度 {@code stop} × k（{@link #stop}；TR-6 F R4 轻型 {@link #STOP_LIGHT}）。 */
+	public static int springs(boolean onA, boolean onB, double xa, double xb, double va, double vb, double k, double cc, double cr, double d,
+			double bumpAt, double gain, boolean arms, double stop, double[] out) {
 		for (int i = 0; i < 4; i++) out[i] = 0.0;
 		if (!(k > 0)) return NONE;
-		double ks = STOP * k;
+		double ks = stop * k;
 		if (onA && onB) {
 			double p = 0.5 * (xa + xb), h = 0.5 * (xa - xb), e = Math.signum(h) * Math.max(0.0, Math.abs(h) - d);
 			double fa = k * p + 0.5 * ks * e, fb = k * p - 0.5 * ks * e;
