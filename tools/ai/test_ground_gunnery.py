@@ -583,6 +583,7 @@ GATES = [
     ("mount_servo", "yawErr", "<=", 0.5, "GV-9 炮座：方位轴转向与速度相反也能学出来并压到目标"),
     ("mount_servo", "pitchErr", "<=", 0.5, "GV-9 炮座：俯仰压到目标"),
     ("mount_servo", "flips", "<=", 2, "GV-9 炮座：只翻一次方位方向，不来回翻"),
+    ("mount_servo", "flips", ">=", 1, "GV-9 炮座：方位轴初始方向反，必须学到（翻一次）"),
     ("swing", "frontPitch", "<=", -5.9, "正前方压到 -6°"),
     ("beyond_600", "shots", "==", 0, "600 m 超出 +14° 射界：不开炮"),
     ("beyond_600", "reasonOk", "==", 1, "报 above elevation limit（给 GV-4 换位）"),
@@ -642,7 +643,7 @@ MUTATIONS = [
     ("fire-without-laying", "GroundGunnery.java", "if (stable < STABLE_TICKS) {", "if (stable < 0) {",
      ["ss_350_tank:firstHit", "cruise_300:firstHit", "rough_250:firstHit"]),
     ("mount-servo-never-learns", "GroundMountServo.java", "static final int FLIP_AFTER = 3;", "static final int FLIP_AFTER = 1000000;",
-     ["mount_servo:yawErr"]),
+     ["mount_servo:yawErr", "mount_servo:flips"]),
     ("yaw-sign-flipped", "GroundGunFrame.java", "return Math.toDegrees(Math.atan2(-d[0], d[2]));",
      "return Math.toDegrees(Math.atan2(d[0], d[2]));", ["C:frame-dir-matches-solver", "ss_350_tank:firstHit"]),
 ]
