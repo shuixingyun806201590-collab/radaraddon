@@ -24,6 +24,11 @@ public final class GroundNavBridge {
 	public static final double FINAL_APPROACH = 10.0;
 	/** 导航已到达后驾驶员停准最后 ≤ 2.5 m 的巡航上限 m/s。 */
 	public static final double ARRIVE_SPEED = 2.0;
+	/**
+	 * GV-7：导航已到达后停车点离车超过这么远（m，到达半径 2.5 + 0.5）就不交给驾驶员、原地刹停。停准只对到达半径内的最后一小段成立；
+	 * "arrived partial"（PARTIAL 路线终点重规划后不能更近）带的是上一条路线的终点（4 车台实测 4.4 m 外）。
+	 */
+	public static final double ARRIVE_SETTLE_MAX = 3.0;
 
 	private GroundNavBridge() {
 	}
@@ -64,6 +69,8 @@ public final class GroundNavBridge {
 	public static GroundDriveIntent toDrive(com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent in, GroundNavState own, boolean navArrived) {
 		if (in == null) return GroundDriveIntent.STOP;
 		if (navArrived && in.mode == com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent.STOP && Double.isFinite(in.stopX) && Double.isFinite(in.stopZ)) {
+			// GV-7 驾驶员停车点模式直开 / 原地转向对准停车点，不过 GV-2 局部避撞：停车点附近有车（in.stopClear 假）或停车点已远就原地刹停
+			if (!in.stopClear || own != null && Math.hypot(in.stopX - own.x, in.stopZ - own.z) > ARRIVE_SETTLE_MAX) return GroundDriveIntent.STOP;
 			return GroundDriveIntent.toPoint(in.stopX, in.stopZ, ARRIVE_SPEED);
 		}
 		if (in.mode == com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent.PIVOT) {
@@ -74,7 +81,8 @@ public final class GroundNavBridge {
 		if (hasStop && in.speed > 0.0) {
 			double left = in.stopDistance;
 			if (own != null) left = Math.min(left, Math.hypot(in.stopX - own.x, in.stopZ - own.z));
-			if (left <= FINAL_APPROACH) return GroundDriveIntent.toPoint(in.stopX, in.stopZ, in.speed);
+			// GV-7 停车点附近有车：仍下发局部层校核过的曲率意图（驾驶员的停车点模式不避车）
+			if (left <= FINAL_APPROACH && in.stopClear) return GroundDriveIntent.toPoint(in.stopX, in.stopZ, in.speed);
 		}
 		return GroundDriveIntent.curvature(navTurnToDrive(in.curvature), in.speed);
 	}

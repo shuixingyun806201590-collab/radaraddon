@@ -24,6 +24,11 @@ public final class GroundTacRules {
 	/** The target's eye over its box centre for the cover test (a person's eye is 1.6 m up, box centre 0.9). */
 	public double targetEye = 0.7;
 	public double rangeMax = 380.0, rangePrefer = 300.0, rangeMin = 60.0;
+	/**
+	 * GV-7: the hull counts as on its firing position within this radius (m); candidates keep {@code rangeMin} plus this from the target, so
+	 * a hull that stops anywhere on the spot is still outside the minimum range (a spot on the 60 m ring parked the hull at 58 m: no shot).
+	 */
+	public double atPosRadius = 4.0;
 	/** Frontal armour toward the threat: re-face when the bearing error exceeds this. */
 	public double faceArc = Math.toRadians(30.0), faceHyst = Math.toRadians(12.0);
 	// ---- shoot and scoot ----

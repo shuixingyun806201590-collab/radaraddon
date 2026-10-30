@@ -127,31 +127,44 @@ public final class GroundPlanner {
 			centreZ = tp[2] + Math.cos(preferBearing) * rules.flankRange;
 			flank = true;
 		}
-		boolean atPos = m.hasFirePos() && Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) < 4.0;
+		// GV-7: within atPosRadius of the spot the hull only halts where it can fire: outside the minimum range (a hull 2 m short of a spot on
+		// the 60 m ring stood 58 m out) and with the target in sight, or once the nav has arrived on the spot itself (3.9 m short of a spot
+		// past a wall corner the corner hid the target, the re-search found the same spot and the hull halted there again for 40 s);
+		// otherwise it drives on to the spot
+		double fpDist = m.hasFirePos() ? Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) : Double.POSITIVE_INFINITY;
+		boolean atPos = onSpot(fpDist, r, visible, p);
 		boolean scoot = m.hasFirePos() && m.shotsAtPos >= rules.scootShots;
 		boolean targetMoved = m.hasFirePos() && Math.hypot(tp[0] - fpTargetX, tp[2] - fpTargetZ) > 60.0;
 		boolean stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / rules.engageSpeed;
 		boolean noLosHere = atPos && !visible && t.losState == GroundTrack.LOS_BLOCKED && now - m.firePosTick > rules.firePosRefresh;
 		boolean flankStart = flank && m.hasFirePos() && !m.firePosFlank && (lastSearchTick == Long.MIN_VALUE || now - lastSearchTick >= rules.searchRetry);
-		boolean needPos = !m.hasFirePos() || scoot || targetMoved || stale || noLosHere || flankStart;
+		// GV-7: arrived on the spot and still inside the minimum range (the target came closer): a spot further out
+		boolean tooClose = fpDist < rules.atPosRadius && r < rules.rangeMin && p.navArrived;
+		boolean needPos = !m.hasFirePos() || scoot || targetMoved || stale || noLosHere || flankStart || tooClose;
 		// a search that found nothing is retried after searchRetry ticks or 20 m of travel, not every planning tick (budget)
 		if (needPos && !m.hasFirePos() && lastSearchTick != Long.MIN_VALUE && now - lastSearchTick < rules.searchRetry && Math.hypot(p.x - lastSearchX, p.z - lastSearchZ) < 20.0) {
 			needPos = false;
 		}
 		GroundMode mode = flank ? GroundMode.FLANK : GroundMode.ENGAGE;
 		if (needPos) {
-			double avoidX = Double.NaN, avoidZ = Double.NaN;
+			double avoidX = Double.NaN, avoidZ = Double.NaN, avoidR = rules.scootMin;
 			if (scoot) {
 				avoidX = m.firePosX;
 				avoidZ = m.firePosZ;
 				m.scoots++;
 				mode = GroundMode.SCOOT;
+			} else if (noLosHere) {
+				// GV-7: the spot's heightmap line passed the search but the sight line from the hull standing on it is blocked (edge of a wall's
+				// shadow): leave it out, or the search picks it again and the hull stands there blind
+				avoidX = m.firePosX;
+				avoidZ = m.firePosZ;
+				avoidR = 2.0 * rules.atPosRadius;
 			}
 			m.firePosSearches++;
 			lastSearchTick = now;
 			lastSearchX = p.x;
 			lastSearchZ = p.z;
-			boolean found = firePos.search(sight, drv, p.x, p.z, centreX, centreZ, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, preferBearing, preferRange, avoidX, avoidZ, rules.scootMin, rules.laneCost);
+			boolean found = firePos.search(sight, drv, p.x, p.z, centreX, centreZ, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, preferBearing, preferRange, avoidX, avoidZ, avoidR, rules.laneCost);
 			if (found) {
 				m.firePosX = firePos.bestX;
 				m.firePosZ = firePos.bestZ;
@@ -200,7 +213,7 @@ public final class GroundPlanner {
 		o.firePosX = m.firePosX;
 		o.firePosZ = m.firePosZ;
 		o.hullDown = m.firePosHullDown;
-		atPos = Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) < 4.0;
+		atPos = onSpot(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z), r, visible, p);
 		if (!atPos && !(p.navArrived && Math.hypot(m.goalX - m.firePosX, m.goalZ - m.firePosZ) < 1.0)) {
 			setGoal(m, o, m.firePosX, m.firePosZ, p);
 			o.speedCap = rules.engageSpeed * 1.5;
@@ -381,4 +394,10 @@ public final class GroundPlanner {
 	static double wrap(double a) {
 		return Math.atan2(Math.sin(a), Math.cos(a));
 	}
+
+	/** GV-7: the hull may stand and fight here: near its firing position, outside the minimum range, and the target in sight or the nav arrived. */
+	private boolean onSpot(double fpDist, double r, boolean visible, GroundPicture p) {
+		return fpDist < rules.atPosRadius && r >= rules.rangeMin && (visible || p.navArrived);
+	}
+
 }

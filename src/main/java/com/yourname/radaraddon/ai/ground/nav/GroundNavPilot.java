@@ -153,8 +153,39 @@ public final class GroundNavPilot {
 		lastEventTick = tick;
 	}
 
+	/**
+	 * GV-7: clearance (m) between the hull's sweep along the straight line to the stop point (a circle of the half diagonal, so a turn in
+	 * place is covered too) and a contact's circle, below which {@link GroundDriveIntent#stopClear} is false.
+	 */
+	public double stopClearMargin = 1.0;
+
 	/** Runs the navigation for this tick; {@code contacts[0..n)} are the dynamic obstacles within range (friends carry reservations). */
 	public GroundDriveIntent tick(GroundNavState state, GroundContact[] contacts, int nContacts, GroundNavBudget budget) {
+		GroundDriveIntent in = step(state, contacts, nContacts, budget);
+		in.stopClear = stopClear(in.stopX, in.stopZ, contacts, nContacts);
+		return in;
+	}
+
+	/**
+	 * GV-7: the drive layer runs its own point approach on the last metres (stop precisely) and after arrival (settle); that run is not
+	 * checked against traffic by the local layer. It is only handed over when the segment from the hull to the stop point keeps a hull
+	 * sweep plus {@link #stopClearMargin} off every contact (4-tank bench after TR-6: route ends 1 m beside a parked mate, the driver
+	 * pivoted / drove straight into it while the local layer had vetted a different trajectory).
+	 */
+	private boolean stopClear(double sx, double sz, GroundContact[] contacts, int n) {
+		if (!Double.isFinite(sx) || !Double.isFinite(sz)) return true;
+		double dx = sx - own.x, dz = sz - own.z, len2 = dx * dx + dz * dz;
+		for (int i = 0; i < n; i++) {
+			GroundContact c = contacts[i];
+			if (c.id == id && c.kind == GroundContact.FRIEND) continue;
+			double u = len2 < 1.0e-9 ? 0.0 : GroundNavMath.clamp(((c.x - own.x) * dx + (c.z - own.z) * dz) / len2, 0.0, 1.0);
+			double need = rules.halfDiag + c.radius + stopClearMargin;
+			if (GroundNavMath.hypot(own.x + dx * u - c.x, own.z + dz * u - c.z) < need) return false;
+		}
+		return true;
+	}
+
+	private GroundDriveIntent step(GroundNavState state, GroundContact[] contacts, int nContacts, GroundNavBudget budget) {
 		long tick = budget.tick;
 		own.set(state.x, state.z, state.y, state.heading, state.speed, state.yawRate);
 		own.driverStuck = state.driverStuck;

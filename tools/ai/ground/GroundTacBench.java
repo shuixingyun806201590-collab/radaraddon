@@ -122,6 +122,8 @@ public final class GroundTacBench {
 		int immobileTank = -1;
 		double immobileAt = Double.NaN;
 		boolean replay;
+		/** GV-7: seed of a start-pose jitter (±0.3 m per tank, deterministic); 0 = none. */
+		long jitter;
 
 		Scen(String name) {
 			this.name = name;
@@ -170,11 +172,7 @@ public final class GroundTacBench {
 		s.tank(-30, 60, ScenarioLib.EAST).target(foot(1, new Mover("player", 0.5, 5.0, 0.0, 250, -30, 250, 150, 250, -30, 250, 150)));
 		l.add(s);
 		// 3 person behind a wall (3 m high SOLID, 20 m long): no shot without a line of sight, reposition to get one
-		s = new Scen("tac_cover_1");
-		s.terrain = ScenarioLib.std().fill(248, 48, 251, 73, GroundCell.SOLID);
-		s.tank(-30, 60, ScenarioLib.EAST).target(foot(1, still(258, 60)));
-		s.timeLimit = 120.0;
-		l.add(s);
+		l.add(cover("tac_cover_1", 0));
 		// 4 player in a vehicle, 8 m/s along z at x = 300
 		s = new Scen("tac_vehicle_1");
 		s.terrain = ScenarioLib.std();
@@ -189,22 +187,7 @@ public final class GroundTacBench {
 		s.replay = true;
 		l.add(s);
 		// 6 four tanks march along a road; a vehicle appears off the road
-		s = new Scen("tac_platoon4_march");
-		s.terrain = new SynthTerrain(-128, -96, 448, 320, ScenarioLib.FORD).fill(-64, 56, 300, 64, GroundCell.ROAD);
-		s.tank(-60, 60, ScenarioLib.EAST).tank(-75, 60, ScenarioLib.EAST).tank(-90, 60, ScenarioLib.EAST).tank(-105, 60, ScenarioLib.EAST);
-		s.platoon = 3;
-		s.homeX = -60;
-		s.marchX = 230;
-		s.marchZ = 60;
-		s.roads = new GroundRoadGraph();
-		int a = s.roads.addVertex(-60, 60), b = s.roads.addVertex(120, 60), c = s.roads.addVertex(290, 60);
-		s.roads.addEdge(a, b, null);
-		s.roads.addEdge(b, c, null);
-		Tgt tv = vehicle(1, still(300, 190));
-		tv.appearAt = 25.0;
-		s.target(tv);
-		s.timeLimit = 150.0;
-		l.add(s);
+		l.add(march("tac_platoon4_march", 0));
 		// 7 hull-down: a 1.5 m crest 60 m ahead of the tank (its own spot sees the target but is not covered: beyond hullCoverMax); the spot
 		// 25 m ahead hides the running gear behind the crest with the gun still clearing it
 		s = new Scen("tac_hulldown");
@@ -266,7 +249,40 @@ public final class GroundTacBench {
 		s.platoon = 1;
 		s.timeLimit = 90.0;
 		l.add(s);
+		// GV-7: the same fights from starts jittered by ±0.3 m (the bench is chaotic: after TR-6 the 4-tank march met mates in 6 of 10 jittered
+		// starts; seeds 1 / 5 / 10 collided 577 / 81 / 722 ticks before GV-7, the wall fight with seed 4 parked blind before the on-spot rule)
+		for (long j : new long[] {1, 5, 10}) l.add(march("tac_platoon4_march_j" + j, j));
+		l.add(cover("tac_cover_1_j4", 4));
 		return l;
+	}
+
+	static Scen cover(String name, long jitter) {
+		Scen s = new Scen(name);
+		s.terrain = ScenarioLib.std().fill(248, 48, 251, 73, GroundCell.SOLID);
+		s.tank(-30, 60, ScenarioLib.EAST).target(foot(1, still(258, 60)));
+		s.timeLimit = 120.0;
+		s.jitter = jitter;
+		return s;
+	}
+
+	static Scen march(String name, long jitter) {
+		Scen s = new Scen(name);
+		s.terrain = new SynthTerrain(-128, -96, 448, 320, ScenarioLib.FORD).fill(-64, 56, 300, 64, GroundCell.ROAD);
+		s.tank(-60, 60, ScenarioLib.EAST).tank(-75, 60, ScenarioLib.EAST).tank(-90, 60, ScenarioLib.EAST).tank(-105, 60, ScenarioLib.EAST);
+		s.platoon = 3;
+		s.homeX = -60;
+		s.marchX = 230;
+		s.marchZ = 60;
+		s.roads = new GroundRoadGraph();
+		int a = s.roads.addVertex(-60, 60), b = s.roads.addVertex(120, 60), c = s.roads.addVertex(290, 60);
+		s.roads.addEdge(a, b, null);
+		s.roads.addEdge(b, c, null);
+		Tgt tv = vehicle(1, still(300, 190));
+		tv.appearAt = 25.0;
+		s.target(tv);
+		s.timeLimit = 150.0;
+		s.jitter = jitter;
+		return s;
 	}
 
 	// ------------------------------------------------------------------ bench ports
@@ -642,7 +658,13 @@ public final class GroundTacBench {
 		for (int i = 0; i < n; i++) {
 			double[] v = sc.tanks.get(i);
 			pilots[i] = new GroundNavPilot(i, model, map, res);
-			tanks[i] = new GroundBench.Tank(terrain, v[0], v[1], GroundNavBridge.navHeadingToYaw(v[2]), 0.0);
+			double jx = 0.0, jz = 0.0;
+			if (sc.jitter != 0) {
+				Random jr = new Random(sc.jitter * 31 + i);
+				jx = (jr.nextDouble() - 0.5) * 0.6;
+				jz = (jr.nextDouble() - 0.5) * 0.6;
+			}
+			tanks[i] = new GroundBench.Tank(terrain, v[0] + jx, v[1] + jz, GroundNavBridge.navHeadingToYaw(v[2]), 0.0);
 			tanks[i].intent = GroundDriveIntent.STOP;
 			states[i] = new GroundNavState();
 			tacs[i] = new GroundTactician(i, tr);

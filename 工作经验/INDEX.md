@@ -27,7 +27,7 @@
 - `虚拟弹/扫射特效 烟预算 高度代次 ID冲突`→[特效与高度任务](lessons/munition-fx-height.md)；替身过待验
 - `机炮吊舱 开一炮卡一下 逻辑弹 CBC穿甲高爆 RcwsPerf`→[吊舱CBC弹](lessons/gun-pod-cbc.md)；替身过待验
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)；`舰船AI核心 玩家 敌我 炮塔`→[SH-3](lessons/ship-ai-player-core.md)
-- `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)；`AI坦克`→[驶](lessons/ground-ai-drive.md)/[炮](lessons/ground-turret.md)/[路](lessons/ground-nav.md)/[战](lessons/groundtac.md)/[营](lessons/ground-campaign.md)
+- `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)；`AI坦克`→[驶](lessons/ground-ai-drive.md)/[炮](lessons/ground-turret.md)/[路](lessons/ground-nav.md)/[战](lessons/groundtac.md)/[营](lessons/ground-campaign.md)/[调](lessons/ground-tr6-retune.md)
 - `所有船消失 industry dropShips claim 维度`→[跨维度删船](lessons/ship-dimension.md)
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)；末包已迁出，实机未验
 - `机载雷达自锁 附属船 AESA 串台 ANT 光栅`→[本机](lessons/airborne-own-airframe.md)/[AR-ANT](lessons/airborne-ant-crosstalk.md)/[AR-1](lessons/airborne-radar-raster.md)

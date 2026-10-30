@@ -94,6 +94,27 @@ public final class GroundNavMath {
 		return true;
 	}
 
+	/**
+	 * GV-7: gap between two oriented rectangles along the best separating edge normal (metres; negative = they overlap, then minus the
+	 * shallowest penetration). A lower bound on their true distance that grows when they move apart or turn a corner away; 0 on contact.
+	 */
+	public static double boxGap(double ax, double az, double ah, double al, double aw, double bx, double bz, double bh, double bl, double bw) {
+		double dx = bx - ax, dz = bz - az;
+		double afx = Math.sin(ah), afz = Math.cos(ah), arx = -Math.cos(ah), arz = Math.sin(ah);
+		double bfx = Math.sin(bh), bfz = Math.cos(bh), brx = -Math.cos(bh), brz = Math.sin(bh);
+		double g = gapAlong(dx, dz, afx, afz, al, aw, afx, afz, arx, arz, bl, bw, bfx, bfz, brx, brz);
+		g = Math.max(g, gapAlong(dx, dz, arx, arz, al, aw, afx, afz, arx, arz, bl, bw, bfx, bfz, brx, brz));
+		g = Math.max(g, gapAlong(dx, dz, bfx, bfz, al, aw, afx, afz, arx, arz, bl, bw, bfx, bfz, brx, brz));
+		return Math.max(g, gapAlong(dx, dz, brx, brz, al, aw, afx, afz, arx, arz, bl, bw, bfx, bfz, brx, brz));
+	}
+
+	private static double gapAlong(double dx, double dz, double nx, double nz, double al, double aw, double afx, double afz, double arx,
+			double arz, double bl, double bw, double bfx, double bfz, double brx, double brz) {
+		double ra = al * Math.abs(afx * nx + afz * nz) + aw * Math.abs(arx * nx + arz * nz);
+		double rb = bl * Math.abs(bfx * nx + bfz * nz) + bw * Math.abs(brx * nx + brz * nz);
+		return Math.abs(dx * nx + dz * nz) - ra - rb;
+	}
+
 	private static boolean separated(double dx, double dz, double nx, double nz, double al, double aw, double afx, double afz, double arx,
 			double arz, double bl, double bw, double bfx, double bfz, double brx, double brz) {
 		double ra = al * Math.abs(afx * nx + afz * nz) + aw * Math.abs(arx * nx + arz * nz);

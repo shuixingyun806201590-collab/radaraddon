@@ -30,7 +30,9 @@ BENCH = REPO / "tools/ai/ground/GroundTacBench.java"
 REPLAYS = REPO / "docs/ai/assets/ground_nav/replays"
 
 SINGLE = ["tac_still_1", "tac_moving_1", "tac_cover_1", "tac_vehicle_1", "tac_hulldown", "tac_scoot", "tac_lost_search", "tac_immobile", "tac_highground", "tac_heli_low"]
-SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"]
+# GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
+MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
+SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"]
 ALL = SHOOTING + ["tac_exempt", "tac_heli_high"]
 GATES = [
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
@@ -78,6 +80,11 @@ GATES = [
     ("tac_platoon4_march", "shooters", ">=", 3, "4 车行军遇敌：≥ 3 车开火"),
     ("tac_platoon4_march", "vehGapMin", ">=", 6.0, "4 车全程中心距 ≥ 6 m（5 m 宽车并排不贴）"),
     ("tac_platoon2_lane", "laneRefusals", ">=", 1, "友车在射击走廊内时拒绝开火 ≥ 1 次"),
+    *[(s, "vehOverlap", "<=", 0, "GV-7 起点抖动 ±0.3 m：车体盒从不重叠") for s in MARCH_J],
+    *[(s, "vehGapMin", ">=", 6.0, "GV-7 起点抖动 ±0.3 m：4 车全程中心距 ≥ 6 m") for s in MARCH_J],
+    *[(s, "shooters", ">=", 3, "GV-7 起点抖动 ±0.3 m：≥ 3 车开火") for s in MARCH_J],
+    ("tac_cover_1_j4", "firstShotT", "<=", 100.0, "GV-7 起点抖动 ±0.3 m：墙后目标 100 s 内开火"),
+    ("tac_cover_1_j4", "hits", ">=", 1, "GV-7 起点抖动 ±0.3 m：墙后目标最终被命中 ≥ 1"),
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [

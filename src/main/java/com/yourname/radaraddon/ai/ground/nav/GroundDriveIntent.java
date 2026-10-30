@@ -12,7 +12,9 @@ package com.yourname.radaraddon.ai.ground.nav;
  * <li>{@link #PIVOT}: turn in place to {@code heading} (speed 0); the driver reports done through the state it feeds back.</li>
  * </ul>
  * {@code stopX/stopZ} is the point the route ends at and {@code stopDistance} the arc length left to it (so the driver can plan its own
- * braking); {@code urgent} marks an emergency brake (collision ahead) rather than a plan.
+ * braking); {@code urgent} marks an emergency brake (collision ahead) rather than a plan. {@code stopClear} (GV-7) says whether the
+ * straight line from the hull to the stop point is clear of every contact's hull sweep, i.e. whether the driver may run its own point
+ * approach there (it is not checked against contacts by anything else).
  */
 public final class GroundDriveIntent {
 	public static final int STOP = 0, DRIVE = 1, PIVOT = 2;
@@ -20,6 +22,8 @@ public final class GroundDriveIntent {
 	public double speed, curvature, heading;
 	public double stopX, stopZ, stopDistance;
 	public boolean urgent;
+	/** GV-7: the straight run (and a turn in place) from the hull to {@code stopX/stopZ} keeps clear of every contact ({@link GroundNavPilot#tick}). */
+	public boolean stopClear = true;
 	/** Short constant reason for logs / replay ("route", "pivot", "yield", "blocked", "arrived", ...). */
 	public String why = "idle";
 
