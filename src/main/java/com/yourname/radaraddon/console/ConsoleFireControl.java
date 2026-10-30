@@ -59,6 +59,8 @@ public final class ConsoleFireControl {
     /** 没绑到火控时的提示：每 {@link #NO_FCR_TELL_TICKS} 最多一次 */
     static final long NO_FCR_TELL_TICKS = 40L;
     private long noFcrToldAt = Long.MIN_VALUE / 2;
+    /** 上次找火控时 48 格内有机载火控雷达（不能接火控席）——提示用 */
+    private boolean sawAirborneFcr;
     /** FC-3 视线随动：本台正在写 {@link FcrDirector} */
     private boolean directing;
     private boolean iffFriend;
@@ -85,7 +87,7 @@ public final class ConsoleFireControl {
             // 火控席没绑到火控：动了火控席的开关却什么都不发生时，告诉坐着的人为什么
             noFcrToldAt = now;
             ServerPlayer op = operator(sl);
-            if (op != null) op.displayClientMessage(Component.translatable("console.fc.no_fcr"), true);
+            if (op != null) op.displayClientMessage(Component.translatable(sawAirborneFcr ? "console.fc.no_fcr_airborne" : "console.fc.no_fcr"), true);
         }
         if (now % ConsoleAntPanel.REFRESH_TICKS == 0) ConsoleAntPanel.refreshAll(sl, core, fcr == null ? null : fcrPos); // FC-4 天线部件显示
         core.setFcLive(snapshot(sl, fcr, in, now));
@@ -114,6 +116,7 @@ public final class ConsoleFireControl {
         nextBind = now + REBIND_TICKS;
         BlockPos c = core.getBlockPos();
         long myShip = ScanContext.ownShipId(sl, c);
+        sawAirborneFcr = false;
         List<TrackingRadarBlockEntity> found = new ArrayList<>();
         List<double[]> cand = new ArrayList<>();
         int r = (int) Math.ceil(ConsoleFireControlPorts.BIND_RADIUS / 16.0);
@@ -123,6 +126,10 @@ public final class ConsoleFireControl {
                 LevelChunk ch = sl.getChunkSource().getChunkNow(ccx + dx, ccz + dz);
                 if (ch == null) continue;
                 for (BlockEntity be : ch.getBlockEntities().values()) {
+                    if (be instanceof com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity && !be.isRemoved()
+                            && be.getBlockPos().distSqr(c) <= ConsoleFireControlPorts.BIND_RADIUS * ConsoleFireControlPorts.BIND_RADIUS) {
+                        sawAirborneFcr = true; // 只用来提示：机载火控雷达接不了火控席
+                    }
                     if (!(be instanceof TrackingRadarBlockEntity t) || t.isRemoved()) continue;
                     BlockPos p = t.getBlockPos();
                     found.add(t);

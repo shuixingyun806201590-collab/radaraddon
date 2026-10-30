@@ -580,4 +580,5 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 界面数据类型全部顶层（`ConsoleManualData/Template/Shot/Row/Wire/Scenario/Line/RowBox`）。数据读不到时只剩摆放页。
 - 测试：`tools/ai/test_console_manual.py`（静态 1471 项：行 = 模板（模板改了没重导出即失败）、贴图 / 帧尺寸、编号在图内且只在自己那面、每个部件至少一处有编号、界面用到的语言键中英齐全、无嵌套 record）。界面本身运行待验；布局示意见 `art/radar_console/manual/mock_*.png`（按代码同几何离线画，非游戏截图）。
 - **操作反馈（10-30 用户实测"按 MARK / FCR 没反应"）**：两钮本来生效但台上无回显。包 7 末尾加 MARK 选中目标（`selected`，console **PROTOCOL 7 → 8**，包 ≤ 73 B），客户端 `ConsoleCoreDisplay.selected` → PPI 上闪框（`CrtOverlay.ppiSelected`）；`RadarSetHost.tell` 默认空，操作台实现为给坐在席位上的人发动作栏：MARK 选中 / 无回波，TO FC 已交 / 未标记 / 失败（`handOff` 静默路径的返回值）。火控席没绑到火控时，动了 `ext.fc_*` 开关提示 `console.fc.no_fcr`（2 s 一次）；ANT 名牌窗无火控时常显 NO FCR。
+- **"火控雷达"的名字**（10-30 用户放了"火控雷达"仍 NO FCR）：火控席认的是 `TrackingRadarBlockEntity`，中文名「跟踪雷达」（`tracking_radar`）；模组里叫"火控雷达"的只有「机载火控雷达」（`airborne_fcr`，`AirborneFcrBlockEntity`），火控席不认。提示 / 手册改写成「跟踪雷达」；48 格内只有机载火控雷达时提示 `console.fc.no_fcr_airborne`。
 

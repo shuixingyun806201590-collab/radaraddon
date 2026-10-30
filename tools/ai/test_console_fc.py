@@ -30,6 +30,7 @@ STUBS = {
         "public static List<Contact> inRange(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 o,double r){return List.of();}}",
     "com.yourname.radaraddon.console.ConsoleAntPanel": "public final class ConsoleAntPanel{public static final long REFRESH_TICKS=20L;public static int refreshes;public static net.minecraft.core.BlockPos lastFcr;"
         "public static void refreshAll(net.minecraft.server.level.ServerLevel sl,ConsoleCoreBlockEntity c,net.minecraft.core.BlockPos fcr){refreshes++;lastFcr=fcr;}}",
+    "com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity": "public class AirborneFcrBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity{public AirborneFcrBlockEntity(net.minecraft.core.BlockPos p){pos=p;}}",
     "net.minecraft.resources.ResourceKey": "public final class ResourceKey<T>{}",
     "com.yourname.radaraddon.vs2.VS2ReflectionHelper": "public final class VS2ReflectionHelper{public static Object getShipManagingPos(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){Long s=com.yourname.radaraddon.radar.ScanContext.SHIP.get(p);return s==null||s==0L?null:s;}"
         "public static long getShipId(Object o){return (Long)o;}}",
@@ -84,6 +85,12 @@ public class FcChecks {
   req(ins==8&&outs==8,"8 in / 8 out");
   ConsoleCoreInputs ri=in();set(ri,"ext.fc_pwr",1);set(ri,"set.pwr",1);Map<String,Object> drv=ConsoleRadarPorts.changedInputs(ri,null);
   req(drv.containsKey("set.pwr")&&drv.keySet().stream().noneMatch(k->k.startsWith("ext.")),"radar driver never sees ext.*: "+drv.keySet());
+  // ---------------- B0: nothing but an airborne FCR nearby -> no binding, operator told which block is missing
+  {ServerLevel s0=new ServerLevel();BlockPos c0=new BlockPos(0,64,0);ConsoleCoreBlockEntity cb0=new ConsoleCoreBlockEntity(c0);ConsoleFireControl f0=new ConsoleFireControl(cb0);
+   s0.put(new com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity(new BlockPos(3,64,0)));ServerPlayer o0=new ServerPlayer();o0.seatedAt=c0;s0.players.add(o0);
+   ConsoleCoreInputs i0=in();set(i0,"ext.fc_pwr",1);s0.time=100;f0.tick(s0,i0);
+   req(f0.fcrPos()==null&&o0.msgs.contains("console.fc.no_fcr_airborne"),"airborne FCR is not a seat FCR; operator told: "+o0.msgs);
+   quiet(i0);s0.time=101;f0.tick(s0,i0);req(o0.msgs.size()==1,"no repeat without a new input");}
   // ---------------- B: binding
   ServerLevel sl=new ServerLevel();BlockPos core=new BlockPos(0,64,0);ScanContext.SHIP.put(core,7L);
   ConsoleCoreBlockEntity cb=new ConsoleCoreBlockEntity(core);ConsoleFireControl fc=new ConsoleFireControl(cb);
@@ -258,6 +265,7 @@ MUTATIONS = {
     "director other ship": ("firecontrol/FcrDirector.java", "if (ownShip != 0L) return aimShip == ownShip;", "if (ownShip != 0L) return true;"),
     "director never stale": ("firecontrol/FcrDirector.java", "return now >= tick && now - tick <= HOLD_TICKS;", "return now >= tick;"),
     "ant never refreshed": ("console/ConsoleFireControl.java", "if (now % ConsoleAntPanel.REFRESH_TICKS == 0) ConsoleAntPanel.refreshAll(", "if (false) ConsoleAntPanel.refreshAll("),
+    "airborne hint dropped": ("console/ConsoleFireControl.java", "sawAirborneFcr ? \"console.fc.no_fcr_airborne\" : \"console.fc.no_fcr\"", "\"console.fc.no_fcr\""),
     "sel ignored": ("console/ConsoleFireControl.java", "int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);", "int i = ConsoleFireControlPorts.chooseNth(cand, 0);"),
 }
 
