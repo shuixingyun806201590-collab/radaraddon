@@ -127,6 +127,17 @@ final class CampaignRoadCommands {
                 + direction(x - px, z - pz) + " " + Math.round(dist) + " 格，(" + x + ", " + y + ", " + z + ")，" + RoadKind.name(line.kind[i]) + "，"
                 + (done ? "已建" : "待建") + "，区块" + (loaded ? "已加载" : "未加载");
         s.sendSuccess(() -> Component.literal(text), false);
+        // RD-3 diagnostics: why this road may look broken
+        int gap = 0;
+        for (int k = 0; k < line.n; k++) if (line.kind[k] == RoadKind.GAP) gap++;
+        CampaignRoadBuilder b = CampaignRoads.builder(at[0]);
+        int sections = line.sections(com.yourname.radaraddon.campaign.road.RoadSection.SECTION), pend = b.pendingFor(e.id);
+        String why = b.stopWhy.get(e.id);
+        final int g = gap;
+        String diag = "  该路：" + sections + " 段，待建 " + pend + "（区块未加载或尚未轮到），被挡 " + e.blockedSections
+                + (g > 0 ? "，渡口缺口 " + g + " 格（水面太长或本区桁架桥名额已满，不建）" : "")
+                + (why != null ? "，最近被挡：" + why : "");
+        s.sendSuccess(() -> Component.literal(diag), false);
     }
 
     private static int build(CommandSourceStack s, int zone, boolean on) {

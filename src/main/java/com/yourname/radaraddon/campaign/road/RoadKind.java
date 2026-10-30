@@ -19,10 +19,12 @@ public final class RoadKind {
             OP_LINING = 17, OP_PORTAL = 18, OP_PORTAL_TRIM = 19, OP_LIGHT = 20,
             // RD-3 steel truss sea bridge (user 10-30 reference: railway truss bridge): chords and cross beams, web members, the girder
             // under the deck
-            OP_TRUSS_CHORD = 21, OP_TRUSS_WEB = 22, OP_GIRDER = 23;
-    public static final int OPS = 24;
+            OP_TRUSS_CHORD = 21, OP_TRUSS_WEB = 22, OP_GIRDER = 23,
+            // RD-3: a bottom slab on the low side of a one-block step in the pavement (two half steps instead of one full block)
+            OP_STEP_SLAB = 24;
+    public static final int OPS = 25;
     public static final String[] OP_NAMES = {"surface", "edge", "shoulder", "fill", "wall", "clear", "deck", "rail", "pier", "drain", "post", "lantern",
-            "stair-n", "stair-e", "stair-s", "stair-w", "slab", "lining", "portal", "trim", "light", "chord", "web", "girder"};
+            "stair-n", "stair-e", "stair-s", "stair-w", "slab", "lining", "portal", "trim", "light", "chord", "web", "girder", "step"};
 
     /** Facing index (0 N, 1 E, 2 S, 3 W) of a horizontal vector (Minecraft: north = -Z, east = +X). */
     public static int facing(double fx, double fz) {

@@ -92,6 +92,10 @@ final class CampaignRoadStyle {
             return Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, f)
                     .setValue(net.minecraft.world.level.block.StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP);
         }
+        if (op == RoadKind.OP_STEP_SLAB) {
+            Block slab = switch (style) { case SAND -> Blocks.SMOOTH_SANDSTONE_SLAB; case STONE -> Blocks.STONE_BRICK_SLAB; case GRAVEL -> Blocks.ANDESITE_SLAB; default -> Blocks.MUD_BRICK_SLAB; };
+            return slab.defaultBlockState();
+        }
         boolean middle = lateral == 0, rut = lateral == 1;
         return switch (style) {
             case SAND -> switch (op) {
@@ -129,7 +133,8 @@ final class CampaignRoadStyle {
                 // RD-3
                 || b == Blocks.ROOTED_DIRT || b == Blocks.STONE || b == Blocks.CHISELED_STONE_BRICKS || b == Blocks.STONE_BRICK_STAIRS || b == Blocks.STONE_BRICK_SLAB
                 || b == Blocks.LANTERN || b == Blocks.SMOOTH_STONE || b == Blocks.COBBLED_DEEPSLATE || b == Blocks.DEEPSLATE_BRICKS
-                || b == Blocks.WAXED_CUT_COPPER || b == Blocks.DEEPSLATE_TILES || b == Blocks.POLISHED_DEEPSLATE;
+                || b == Blocks.WAXED_CUT_COPPER || b == Blocks.DEEPSLATE_TILES || b == Blocks.POLISHED_DEEPSLATE
+                || b == Blocks.SMOOTH_SANDSTONE_SLAB || b == Blocks.ANDESITE_SLAB || b == Blocks.MUD_BRICK_SLAB;
     }
 
     static String name(BlockState s) {

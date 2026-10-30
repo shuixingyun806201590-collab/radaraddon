@@ -46,6 +46,32 @@ public final class CampaignRoads {
     private static final boolean[] UNDO = new boolean[ZONES];
     /** RD-3: a plan made by this planner is in place (a rebuild's teardown waits for it, never restores the old roads without a new plan). */
     private static final boolean[] FRESH_PLAN = new boolean[ZONES];
+    /**
+     * RD-3 (user 10-30: roads broke at villages; "go round it like a ring road"): where a section stopped at a kept block (a village
+     * house, a player's build), a no-go circle of OBSTACLE_R; once none has been added for OBSTACLE_WAIT ticks the zone is re-planned
+     * round them (at most OBSTACLE_REPLANS times a session). Not saved: the plan made round them stays, so nothing is lost on restart.
+     */
+    static final double OBSTACLE_R = 40;
+    static final long OBSTACLE_WAIT = 600;
+    static final int OBSTACLE_REPLANS = 3, OBSTACLES_MAX = 64;
+    @SuppressWarnings("unchecked")
+    private static final List<double[]>[] OBSTACLES = new List[ZONES];
+    private static final long[] OBSTACLE_AT = new long[ZONES];
+    private static final int[] OBSTACLE_REPLANNED = new int[ZONES];
+    static {
+        for (int z = 0; z < ZONES; z++) OBSTACLES[z] = new ArrayList<>();
+    }
+
+    /** A section of {@code zone} stopped at a kept block near (x, z): remember it (skipped near a vertex: a node must stay reachable). */
+    static void obstacle(ServerLevel l, int zone, int x, int z) {
+        if (OBSTACLES[zone].size() >= OBSTACLES_MAX || OBSTACLE_REPLANNED[zone] >= OBSTACLE_REPLANS) return;
+        RoadGraph g = CampaignRoadData.get(l).graphs[zone];
+        if (g != null) for (RoadVertex v : g.vertices) if (Math.hypot(v.x - x, v.z - z) < OBSTACLE_R + 20) return;
+        for (double[] o : OBSTACLES[zone]) if (Math.hypot(o[0] - x, o[1] - z) < OBSTACLE_R) return;
+        OBSTACLES[zone].add(new double[]{x, z, OBSTACLE_R});
+        OBSTACLE_AT[zone] = l.getGameTime();
+        RadarAddonMod.LOGGER.info("Campaign roads: zone {} will route round a building at {},{} ({} so far)", zone, x, z, OBSTACLES[zone].size());
+    }
     private static CampaignRoadJob job;
     private static boolean loaded;
     private static int nextZone;
@@ -90,6 +116,12 @@ public final class CampaignRoads {
             if (!job.async()) job.stepMain();
             if (now % 20 == 0 && !job.done()) job.watch();
             if (job.done()) finishJob(l, rd);
+        } else if (on && now % 20 == 0 && obstacleDue(now) >= 0) {
+            int zone = obstacleDue(now);
+            OBSTACLE_AT[zone] = 0;
+            OBSTACLE_REPLANNED[zone]++;
+            List<RoadVertex> vs = vertices(l, d, zone);
+            if (vs.size() >= 2 && !UNDO[zone]) rebuild(l, d, rd, zone, vs, "route round " + OBSTACLES[zone].size() + " buildings");
         } else if (on && now % PLAN_CHECK == 0) {
             int zone = nextZone;
             nextZone = (nextZone + 1) % ZONES;
@@ -169,6 +201,7 @@ public final class CampaignRoads {
         RoadArea a = new RoadArea(r.x, r.z, 96);
         for (var h : r.exclusions) a.circle(h.x, h.z, h.y);
         for (var ruin : d.ruins) a.circle(ruin.x, ruin.z, ruin.y);
+        for (double[] o : OBSTACLES[zone]) a.circle(o[0], o[1], o[2]); // RD-3: villages / buildings a section stopped at
         return a;
     }
 
@@ -233,6 +266,11 @@ public final class CampaignRoads {
         String started = start(l, d, rd, zone, vs, why, true);
         RadarAddonMod.LOGGER.info("Campaign roads: zone {} rebuild ({}): {} old road blocks marked; {}", zone, why, journal(l, zone).stale.size(), started);
         return "区 " + zone + " 翻新：按新规划重建（海桥/高拱桥/隧道/拓宽/伐树），旧路 " + journal(l, zone).stale.size() + " 格待新路接管或复原。" + started;
+    }
+
+    private static int obstacleDue(long now) {
+        for (int z = 0; z < ZONES; z++) if (OBSTACLE_AT[z] > 0 && now - OBSTACLE_AT[z] >= OBSTACLE_WAIT) return z;
+        return -1;
     }
 
     /** RD-3: a built bridge deck covers this column (ship chart: look under the deck, CampaignTerrain.underBridge). */
@@ -312,6 +350,9 @@ public final class CampaignRoads {
         java.util.Arrays.fill(RETRY_AT, 0);
         java.util.Arrays.fill(UNDO, false);
         java.util.Arrays.fill(FRESH_PLAN, false);
+        for (int z = 0; z < ZONES; z++) OBSTACLES[z].clear();
+        java.util.Arrays.fill(OBSTACLE_AT, 0);
+        java.util.Arrays.fill(OBSTACLE_REPLANNED, 0);
         loaded = false;
         nextZone = 0;
     }

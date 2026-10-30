@@ -56,6 +56,7 @@ final class CampaignRoadBuilder {
     void reset(RoadGraph g) {
         pending.clear();
         lines.clear();
+        stopWhy.clear();
         built.clear();
         bridges.clear();
         chart.clear();
@@ -98,6 +99,16 @@ final class CampaignRoadBuilder {
         }
     }
 
+    /** RD-3 diagnostics (/campaign roads nearest): the last section of an edge stopped by a kept block, and why. */
+    final Map<Integer, String> stopWhy = new HashMap<>();
+
+    /** Sections of one edge still waiting to be built (their chunks not all loaded yet, or not reached). */
+    int pendingFor(int edgeId) {
+        int c = 0;
+        for (int k = 0; k + 1 < pending.size(); k += 2) if (pending.getInt(k) == edgeId) c++;
+        return c + (curOps != null && curEdge == edgeId ? 1 : 0);
+    }
+
     int pendingSections() {
         return pending.size() / 2;
     }
@@ -131,6 +142,8 @@ final class CampaignRoadBuilder {
                     blockedTotal++;
                     setDone(e, section);
                     dirty[0] = true;
+                    stopWhy.put(e.id, "#" + section + " (" + line.x[section * RoadSection.SECTION] + "," + line.z[section * RoadSection.SECTION] + ") " + ground.lastKeep());
+                    if (ground.lastKeep().startsWith("kept")) CampaignRoads.obstacle(l, zone, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION]);
                     if (e.blockedSections <= 3) RadarAddonMod.LOGGER.info("Campaign road {} zone {} section {} stopped: a kept block in its footprint near {},{} ({})", e.id, zone, section, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION], ground.lastKeep());
                     continue;
                 }
