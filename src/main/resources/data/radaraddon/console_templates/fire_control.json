@@ -1,82 +1,707 @@
 {
-  "_comment": "PL-008 FC-1 火控席：核心右侧 3 列梯形台（下框架 / 前台面 / 上 30° 斜台），核心左面 ext.fc_* 接同船 48 格内最近的火控雷达。靠核心一列 = 指示雷达（搜索 + 标记目标），中列 = 火控操作，最外一列 = E 显与告警（操作员看去：右 → 左）。",
+  "_comment": "PL-008 FC-1 火控席：核心右侧 3 列梯形台（下框架 / 前台面 / 上 30° 斜台），核心左面 ext.fc_* 接同船 48 格内最近的火控雷达。靠核心一列 = 指示雷达（搜索 + 标记目标），中列 = 火控操作，最外一列 = E 显与告警（操作员看去：右 → 左）。 FC-2：最外第 4 列 = 手动跟踪（手动开关、操纵杆、距离门推子、火控序号）+ 火控画面 + TTG / 命中 / 未命中 / 波门有目标。",
   "format": 1,
   "core_facing": "north",
   "blocks": [
-    {"id": "f1", "kind": "frame", "at": [1, 0, 0]},
-    {"id": "f2", "kind": "frame", "at": [2, 0, 0]},
-    {"id": "f3", "kind": "frame", "at": [3, 0, 0]},
-    {"id": "d1", "kind": "desk", "at": [1, 0, -1], "facing": "south"},
-    {"id": "d2", "kind": "desk", "at": [2, 0, -1], "facing": "south"},
-    {"id": "d3", "kind": "desk", "at": [3, 0, -1], "facing": "south"},
-    {"id": "s1", "kind": "slant", "at": [1, 1, 0], "facing": "north"},
-    {"id": "s2", "kind": "slant", "at": [2, 1, 0], "facing": "north"},
-    {"id": "s3", "kind": "slant", "at": [3, 1, 0], "facing": "north"}
+    {
+      "id": "f1",
+      "kind": "frame",
+      "at": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "f2",
+      "kind": "frame",
+      "at": [
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "f3",
+      "kind": "frame",
+      "at": [
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "d1",
+      "kind": "desk",
+      "at": [
+        1,
+        0,
+        -1
+      ],
+      "facing": "south"
+    },
+    {
+      "id": "d2",
+      "kind": "desk",
+      "at": [
+        2,
+        0,
+        -1
+      ],
+      "facing": "south"
+    },
+    {
+      "id": "d3",
+      "kind": "desk",
+      "at": [
+        3,
+        0,
+        -1
+      ],
+      "facing": "south"
+    },
+    {
+      "id": "s1",
+      "kind": "slant",
+      "at": [
+        1,
+        1,
+        0
+      ],
+      "facing": "north"
+    },
+    {
+      "id": "s2",
+      "kind": "slant",
+      "at": [
+        2,
+        1,
+        0
+      ],
+      "facing": "north"
+    },
+    {
+      "id": "s3",
+      "kind": "slant",
+      "at": [
+        3,
+        1,
+        0
+      ],
+      "facing": "north"
+    },
+    {
+      "id": "f4",
+      "kind": "frame",
+      "at": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "d4",
+      "kind": "desk",
+      "at": [
+        4,
+        0,
+        -1
+      ],
+      "facing": "south"
+    },
+    {
+      "id": "s4",
+      "kind": "slant",
+      "at": [
+        4,
+        1,
+        0
+      ],
+      "facing": "north"
+    }
   ],
   "seats": [
-    {"at": [2, 0, -2], "facing": "south"}
+    {
+      "at": [
+        2,
+        0,
+        -2
+      ],
+      "facing": "south"
+    }
   ],
   "parts": [
-    {"id": "pwr", "on": "d1", "type": "toggle2", "cell": [0, 3], "label": "PWR", "state": {"Pos": 1}},
-    {"id": "tx", "on": "d1", "type": "toggle2", "cell": [1, 3], "label": "TX", "state": {"Pos": 1}},
-    {"id": "range", "on": "d1", "type": "knob", "cell": [2, 3], "label": "RANGE", "state": {"Detents": 6, "Val": 0.6}},
-    {"id": "mark", "on": "d1", "type": "button", "cell": [3, 3], "label": "MARK"},
-    {"id": "az", "on": "d1", "type": "wheel", "cell": [0, 0], "label": "AZ"},
-    {"id": "rng", "on": "d1", "type": "knob", "cell": [2, 1], "label": "RNG"},
-    {"id": "ppi", "on": "s1", "type": "crt_ppi", "cell": [0, 1], "size": [3, 3], "label": "PPI"},
-    {"id": "lab1", "on": "s1", "type": "label", "cell": [3, 3], "label": "SEARCH"},
-
-    {"id": "fcpwr", "on": "d2", "type": "toggle2", "cell": [0, 3], "label": "FC PWR"},
-    {"id": "tws", "on": "d2", "type": "toggle2", "cell": [1, 3], "label": "TWS"},
-    {"id": "guid", "on": "d2", "type": "selector", "cell": [2, 3], "label": "GUID", "state": {"Count": 3}},
-    {"id": "lock", "on": "d2", "type": "lit_button", "cell": [0, 1], "label": "LOCK", "state": {"Color": 1}},
-    {"id": "unlock", "on": "d2", "type": "button", "cell": [1, 1], "label": "UNLOCK"},
-    {"id": "wpn", "on": "d2", "type": "selector", "cell": [2, 1], "label": "WPN", "state": {"Count": 8}},
-
-    {"id": "arm", "on": "d3", "type": "key_switch", "cell": [0, 3], "label": "ARM"},
-    {"id": "fire", "on": "d3", "type": "guarded_button", "cell": [1, 3], "label": "FIRE"},
-    {"id": "rng_dig", "on": "d3", "type": "digits", "cell": [0, 1], "label": "RANGE M"},
-    {"id": "rdy_dig", "on": "d3", "type": "digits", "cell": [2, 1], "label": "READY"},
-
-    {"id": "escope", "on": "s2", "type": "crt_e", "cell": [0, 0], "label": "E"},
-    {"id": "trk", "on": "s2", "type": "annunciator", "cell": [0, 2], "label": "TRACK", "state": {"Color": 2}},
-    {"id": "qual", "on": "s2", "type": "meter", "cell": [2, 2], "label": "QUAL"},
-    {"id": "fcon", "on": "s2", "type": "lamp", "cell": [3, 3], "label": "FC ON", "state": {"Color": 1}},
-    {"id": "lockann", "on": "s2", "type": "annunciator", "cell": [2, 0], "label": "LOCK", "state": {"Color": 0}},
-
-    {"id": "hold", "on": "s3", "type": "annunciator", "cell": [0, 2], "label": "HOLD FIRE", "state": {"Color": 1}},
-    {"id": "away", "on": "s3", "type": "annunciator", "cell": [2, 2], "label": "MSL AWAY", "state": {"Color": 0}},
-    {"id": "buzz", "on": "s3", "type": "buzzer", "cell": [0, 0], "label": "HORN", "state": {"Tone": 1}},
-    {"id": "lab3", "on": "s3", "type": "label", "cell": [3, 0], "label": "FIRE CTRL"}
+    {
+      "id": "pwr",
+      "on": "d1",
+      "type": "toggle2",
+      "cell": [
+        0,
+        3
+      ],
+      "label": "PWR",
+      "state": {
+        "Pos": 1
+      }
+    },
+    {
+      "id": "tx",
+      "on": "d1",
+      "type": "toggle2",
+      "cell": [
+        1,
+        3
+      ],
+      "label": "TX",
+      "state": {
+        "Pos": 1
+      }
+    },
+    {
+      "id": "range",
+      "on": "d1",
+      "type": "knob",
+      "cell": [
+        2,
+        3
+      ],
+      "label": "RANGE",
+      "state": {
+        "Detents": 6,
+        "Val": 0.6
+      }
+    },
+    {
+      "id": "mark",
+      "on": "d1",
+      "type": "button",
+      "cell": [
+        3,
+        3
+      ],
+      "label": "MARK"
+    },
+    {
+      "id": "az",
+      "on": "d1",
+      "type": "wheel",
+      "cell": [
+        0,
+        0
+      ],
+      "label": "AZ"
+    },
+    {
+      "id": "rng",
+      "on": "d1",
+      "type": "knob",
+      "cell": [
+        2,
+        1
+      ],
+      "label": "RNG"
+    },
+    {
+      "id": "ppi",
+      "on": "s1",
+      "type": "crt_ppi",
+      "cell": [
+        0,
+        1
+      ],
+      "size": [
+        3,
+        3
+      ],
+      "label": "PPI"
+    },
+    {
+      "id": "lab1",
+      "on": "s1",
+      "type": "label",
+      "cell": [
+        3,
+        3
+      ],
+      "label": "SEARCH"
+    },
+    {
+      "id": "fcpwr",
+      "on": "d2",
+      "type": "toggle2",
+      "cell": [
+        0,
+        3
+      ],
+      "label": "FC PWR"
+    },
+    {
+      "id": "tws",
+      "on": "d2",
+      "type": "toggle2",
+      "cell": [
+        1,
+        3
+      ],
+      "label": "TWS"
+    },
+    {
+      "id": "guid",
+      "on": "d2",
+      "type": "selector",
+      "cell": [
+        2,
+        3
+      ],
+      "label": "GUID",
+      "state": {
+        "Count": 3
+      }
+    },
+    {
+      "id": "lock",
+      "on": "d2",
+      "type": "lit_button",
+      "cell": [
+        0,
+        1
+      ],
+      "label": "LOCK",
+      "state": {
+        "Color": 1
+      }
+    },
+    {
+      "id": "unlock",
+      "on": "d2",
+      "type": "button",
+      "cell": [
+        1,
+        1
+      ],
+      "label": "UNLOCK"
+    },
+    {
+      "id": "wpn",
+      "on": "d2",
+      "type": "selector",
+      "cell": [
+        2,
+        1
+      ],
+      "label": "WPN",
+      "state": {
+        "Count": 8
+      }
+    },
+    {
+      "id": "arm",
+      "on": "d3",
+      "type": "key_switch",
+      "cell": [
+        0,
+        3
+      ],
+      "label": "ARM"
+    },
+    {
+      "id": "fire",
+      "on": "d3",
+      "type": "guarded_button",
+      "cell": [
+        1,
+        3
+      ],
+      "label": "FIRE"
+    },
+    {
+      "id": "rng_dig",
+      "on": "d3",
+      "type": "digits",
+      "cell": [
+        0,
+        1
+      ],
+      "label": "RANGE M"
+    },
+    {
+      "id": "rdy_dig",
+      "on": "d3",
+      "type": "digits",
+      "cell": [
+        2,
+        1
+      ],
+      "label": "READY"
+    },
+    {
+      "id": "escope",
+      "on": "s2",
+      "type": "crt_e",
+      "cell": [
+        0,
+        0
+      ],
+      "label": "E"
+    },
+    {
+      "id": "trk",
+      "on": "s2",
+      "type": "annunciator",
+      "cell": [
+        0,
+        2
+      ],
+      "label": "TRACK",
+      "state": {
+        "Color": 2
+      }
+    },
+    {
+      "id": "qual",
+      "on": "s2",
+      "type": "meter",
+      "cell": [
+        2,
+        2
+      ],
+      "label": "QUAL"
+    },
+    {
+      "id": "fcon",
+      "on": "s2",
+      "type": "lamp",
+      "cell": [
+        3,
+        3
+      ],
+      "label": "FC ON",
+      "state": {
+        "Color": 1
+      }
+    },
+    {
+      "id": "lockann",
+      "on": "s2",
+      "type": "annunciator",
+      "cell": [
+        2,
+        0
+      ],
+      "label": "LOCK",
+      "state": {
+        "Color": 0
+      }
+    },
+    {
+      "id": "hold",
+      "on": "s3",
+      "type": "annunciator",
+      "cell": [
+        0,
+        2
+      ],
+      "label": "HOLD FIRE",
+      "state": {
+        "Color": 1
+      }
+    },
+    {
+      "id": "away",
+      "on": "s3",
+      "type": "annunciator",
+      "cell": [
+        2,
+        2
+      ],
+      "label": "MSL AWAY",
+      "state": {
+        "Color": 0
+      }
+    },
+    {
+      "id": "buzz",
+      "on": "s3",
+      "type": "buzzer",
+      "cell": [
+        0,
+        0
+      ],
+      "label": "HORN",
+      "state": {
+        "Tone": 1
+      }
+    },
+    {
+      "id": "lab3",
+      "on": "s3",
+      "type": "label",
+      "cell": [
+        3,
+        0
+      ],
+      "label": "FIRE CTRL"
+    },
+    {
+      "id": "stick",
+      "on": "d4",
+      "type": "joystick",
+      "cell": [
+        0,
+        0
+      ],
+      "label": "TRACK"
+    },
+    {
+      "id": "gate",
+      "on": "d4",
+      "type": "slider",
+      "cell": [
+        3,
+        0
+      ],
+      "label": "GATE",
+      "state": {
+        "Val": 0.5
+      }
+    },
+    {
+      "id": "fcsel",
+      "on": "d4",
+      "type": "selector",
+      "cell": [
+        2,
+        1
+      ],
+      "label": "FCR",
+      "state": {
+        "Count": 2
+      }
+    },
+    {
+      "id": "man",
+      "on": "d4",
+      "type": "toggle2",
+      "cell": [
+        2,
+        3
+      ],
+      "label": "MAN"
+    },
+    {
+      "id": "ingate",
+      "on": "d4",
+      "type": "lamp",
+      "cell": [
+        3,
+        3
+      ],
+      "label": "IN GATE",
+      "state": {
+        "Color": 2
+      }
+    },
+    {
+      "id": "ttg",
+      "on": "d4",
+      "type": "digits",
+      "cell": [
+        0,
+        3
+      ],
+      "label": "TTG"
+    },
+    {
+      "id": "fcscope",
+      "on": "s4",
+      "type": "crt_b",
+      "cell": [
+        0,
+        1
+      ],
+      "label": "FC"
+    },
+    {
+      "id": "hit",
+      "on": "s4",
+      "type": "annunciator",
+      "cell": [
+        2,
+        3
+      ],
+      "label": "HIT",
+      "state": {
+        "Color": 2
+      }
+    },
+    {
+      "id": "miss",
+      "on": "s4",
+      "type": "annunciator",
+      "cell": [
+        2,
+        2
+      ],
+      "label": "MISS",
+      "state": {
+        "Color": 1
+      }
+    },
+    {
+      "id": "lab4",
+      "on": "s4",
+      "type": "label",
+      "cell": [
+        2,
+        0
+      ],
+      "label": "FC SCOPE"
+    }
   ],
   "cables": [
-    {"from": "pwr.on", "to": "core.set.pwr"},
-    {"from": "tx.on", "to": "core.set.tx"},
-    {"from": "range.val", "to": "core.set.range"},
-    {"from": "mark.press", "to": "core.set.mark"},
-    {"from": "az.ang", "to": "core.set.az_mark"},
-    {"from": "rng.val", "to": "core.set.rng_mark"},
-    {"from": "core.out.video_ppi", "to": "ppi.video"},
-    {"from": "core.out.video_e", "to": "escope.video"},
-
-    {"from": "fcpwr.on", "to": "core.ext.fc_pwr"},
-    {"from": "tws.on", "to": "core.ext.fc_tws"},
-    {"from": "guid.val", "to": "core.ext.fc_guid"},
-    {"from": "lock.press", "to": "core.ext.fc_lock"},
-    {"from": "unlock.press", "to": "core.ext.fc_unlock"},
-    {"from": "wpn.val", "to": "core.ext.fc_wpn"},
-    {"from": "arm.on", "to": "core.ext.fc_arm"},
-    {"from": "fire.press", "to": "core.ext.fc_fire"},
-
-    {"from": "core.ext.fc_on", "to": "fcon.on"},
-    {"from": "core.ext.fc_locked", "to": "lockann.on"},
-    {"from": "core.ext.fc_locked", "to": "lock.lamp"},
-    {"from": "core.ext.fc_track", "to": "trk.on"},
-    {"from": "core.ext.fc_quality", "to": "qual.val"},
-    {"from": "core.ext.fc_range", "to": "rng_dig.val"},
-    {"from": "core.ext.fc_ready", "to": "rdy_dig.val"},
-    {"from": "core.ext.fc_hold", "to": "hold.on"},
-    {"from": "core.ext.fc_hold", "to": "buzz.on"},
-    {"from": "core.ext.fc_away", "to": "away.on"}
+    {
+      "from": "pwr.on",
+      "to": "core.set.pwr"
+    },
+    {
+      "from": "tx.on",
+      "to": "core.set.tx"
+    },
+    {
+      "from": "range.val",
+      "to": "core.set.range"
+    },
+    {
+      "from": "mark.press",
+      "to": "core.set.mark"
+    },
+    {
+      "from": "az.ang",
+      "to": "core.set.az_mark"
+    },
+    {
+      "from": "rng.val",
+      "to": "core.set.rng_mark"
+    },
+    {
+      "from": "core.out.video_ppi",
+      "to": "ppi.video"
+    },
+    {
+      "from": "core.out.video_e",
+      "to": "escope.video"
+    },
+    {
+      "from": "fcpwr.on",
+      "to": "core.ext.fc_pwr"
+    },
+    {
+      "from": "tws.on",
+      "to": "core.ext.fc_tws"
+    },
+    {
+      "from": "guid.val",
+      "to": "core.ext.fc_guid"
+    },
+    {
+      "from": "lock.press",
+      "to": "core.ext.fc_lock"
+    },
+    {
+      "from": "unlock.press",
+      "to": "core.ext.fc_unlock"
+    },
+    {
+      "from": "wpn.val",
+      "to": "core.ext.fc_wpn"
+    },
+    {
+      "from": "arm.on",
+      "to": "core.ext.fc_arm"
+    },
+    {
+      "from": "fire.press",
+      "to": "core.ext.fc_fire"
+    },
+    {
+      "from": "core.ext.fc_on",
+      "to": "fcon.on"
+    },
+    {
+      "from": "core.ext.fc_locked",
+      "to": "lockann.on"
+    },
+    {
+      "from": "core.ext.fc_locked",
+      "to": "lock.lamp"
+    },
+    {
+      "from": "core.ext.fc_track",
+      "to": "trk.on"
+    },
+    {
+      "from": "core.ext.fc_quality",
+      "to": "qual.val"
+    },
+    {
+      "from": "core.ext.fc_range",
+      "to": "rng_dig.val"
+    },
+    {
+      "from": "core.ext.fc_ready",
+      "to": "rdy_dig.val"
+    },
+    {
+      "from": "core.ext.fc_hold",
+      "to": "hold.on"
+    },
+    {
+      "from": "core.ext.fc_hold",
+      "to": "buzz.on"
+    },
+    {
+      "from": "core.ext.fc_away",
+      "to": "away.on"
+    },
+    {
+      "from": "man.on",
+      "to": "core.ext.fc_man"
+    },
+    {
+      "from": "stick.x",
+      "to": "core.ext.fc_az_rate"
+    },
+    {
+      "from": "stick.y",
+      "to": "core.ext.fc_el_rate"
+    },
+    {
+      "from": "gate.val",
+      "to": "core.ext.fc_gate"
+    },
+    {
+      "from": "fcsel.val",
+      "to": "core.ext.fc_sel"
+    },
+    {
+      "from": "core.ext.fc_ttg",
+      "to": "ttg.val"
+    },
+    {
+      "from": "core.ext.fc_hit",
+      "to": "hit.on"
+    },
+    {
+      "from": "core.ext.fc_miss",
+      "to": "miss.on"
+    },
+    {
+      "from": "core.ext.fc_in_gate",
+      "to": "ingate.on"
+    },
+    {
+      "from": "core.out.video_fc",
+      "to": "fcscope.video"
+    }
   ]
 }

@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.console;
 
+import com.yourname.radaraddon.FcrStrikeTracker;
 import com.yourname.radaraddon.GuidanceMode;
+import com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity;
+import com.yourname.radaraddon.radar.AntennaIndex;
+import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;
 import com.yourname.radaraddon.network.FcrWeaponActionPacket;
@@ -42,6 +46,13 @@ public final class ConsoleFireControl {
     private List<FcrWeaponListEntry> weapons = List.of();
     private long weaponsAt = Long.MIN_VALUE;
     private long firedTick = Long.MIN_VALUE;
+    /** FC-2：绑定时用的序号（{@code ext.fc_sel}），变了立即重绑 */
+    private int boundSel;
+    /** FC-2 手动跟踪状态：方位（PPI 数学角 0 东 / 90 南，与碟同制）、仰角（逻辑波门，碟只有一个转轴）、门中心（m） */
+    private boolean manual;
+    private float manAz, manEl = 5f, gateM;
+    private boolean inGate;
+    private long gateTarget;
 
     ConsoleFireControl(ConsoleCoreBlockEntity core) {
         this.core = core;
@@ -54,6 +65,11 @@ public final class ConsoleFireControl {
 
     void tick(ServerLevel sl, ConsoleCoreInputs in) {
         long now = sl.getGameTime();
+        int sel = in != null && in.connected("ext.fc_sel") ? ConsoleFireControlPorts.selIndex(in.value("ext.fc_sel")) : 0;
+        if (sel != boundSel) {
+            boundSel = sel;
+            forget();
+        }
         TrackingRadarBlockEntity fcr = resolve(sl, now);
         if (fcr != null && in != null) apply(sl, fcr, in, now);
         core.setFcLive(snapshot(sl, fcr, in, now));
@@ -63,6 +79,8 @@ public final class ConsoleFireControl {
         fcrPos = null;
         weapons = List.of();
         nextBind = Long.MIN_VALUE;
+        manual = false;
+        inGate = false;
     }
 
     // ---------------------------------------------------------------- 绑定
@@ -95,7 +113,7 @@ public final class ConsoleFireControl {
                 }
             }
         }
-        int i = ConsoleFireControlPorts.choose(cand);
+        int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);
         if (i < 0) return null;
         fcrPos = found.get(i).getBlockPos().immutable();
         weaponsAt = Long.MIN_VALUE;
@@ -113,7 +131,15 @@ public final class ConsoleFireControl {
             fcr.setGuidanceMode(GuidanceMode.values()[ConsoleFireControlPorts.guidanceIndex(in.value("ext.fc_guid"))]);
         }
         if (wiredPulse(in, "ext.fc_unlock")) fcr.unlock();
-        if (wiredPulse(in, "ext.fc_lock")) {
+        manualStep(sl, fcr, in, now);
+        if (wiredPulse(in, "ext.fc_lock") && manual) {
+            // 手动：捕获波门里的目标 → 转自动跟踪
+            if (gateTarget != 0L) {
+                fcr.addToQueue(gateTarget);
+                fcr.lock(gateTarget, null);
+                if (fcr.isLocked()) manual = false;
+            }
+        } else if (wiredPulse(in, "ext.fc_lock")) {
             long id = core.radarSet().selected;
             if (id != 0L) {
                 fcr.addToQueue(id);
@@ -122,6 +148,54 @@ public final class ConsoleFireControl {
             }
         }
         if (wiredPulse(in, "ext.fc_fire")) fire(sl, fcr, in, now);
+    }
+
+    /**
+     * 手动跟踪一拍：手动开关接着且为开、火控开机、未锁定时，速率积分出方位 / 仰角，碟按方位凝视（每 tick 续，
+     * 优先级同锁定跟踪；并标记火控"手动用碟"让搜索台让路），门 = {@code ext.fc_gate} × 锁定距离；在门里挑目标。
+     */
+    private void manualStep(ServerLevel sl, TrackingRadarBlockEntity fcr, ConsoleCoreInputs in, long now) {
+        boolean want = in.connected("ext.fc_man") && in.bool("ext.fc_man") && fcr.isPowered() && !fcr.isLocked();
+        RadarAntennaBlockEntity ant = want ? AntennaIndex.findForConsole(sl, fcrPos) : null;
+        if (!want || ant == null) {
+            manual = false;
+            inGate = false;
+            gateTarget = 0L;
+            return;
+        }
+        if (!manual) {
+            manAz = ConsoleFireControlPorts.wrap360((float) ant.headingDegWorld());
+            manEl = 5f;
+        }
+        manual = true;
+        float[] a = ConsoleFireControlPorts.steer(manAz, manEl,
+                in.connected("ext.fc_az_rate") ? in.value("ext.fc_az_rate") : 0, in.connected("ext.fc_el_rate") ? in.value("ext.fc_el_rate") : 0);
+        manAz = a[0];
+        manEl = a[1];
+        ant.commandStare(RadarAntennaBlockEntity.PRI_TRACK_STARE, ant.headingFromWorldAzimuth(manAz), fcrPos);
+        fcr.markManual(now);
+        float range = (float) fcr.getLockRange();
+        double gate = in.connected("ext.fc_gate") ? in.value("ext.fc_gate") : 0.5;
+        gateM = (float) (Math.max(0, Math.min(1, gate)) * range);
+        float half = ConsoleFireControlPorts.gateHalfM(range);
+        Vec3 o = fcr.getWorldPos();
+        List<double[]> cand = new ArrayList<>();
+        List<Long> ids = new ArrayList<>();
+        long own = ScanContext.ownShipId(sl, fcrPos);
+        if (o != null) {
+            for (VsShipCache.CachedShip c : VsShipCache.queryAround(sl, o, range + half, sl.getMinBuildHeight())) {
+                if (c.id() == own) continue;
+                cand.add(ConsoleFireControlPorts.aimOf(c.pos().x - o.x, c.pos().y - o.y, c.pos().z - o.z));
+                ids.add(c.id());
+            }
+            for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(sl, o, range + half)) {
+                cand.add(ConsoleFireControlPorts.aimOf(g.pos().x - o.x, g.pos().y - o.y, g.pos().z - o.z));
+                ids.add(g.id());
+            }
+        }
+        int i = ConsoleFireControlPorts.pickInGate(cand, manAz, manEl, gateM, half);
+        inGate = i >= 0;
+        gateTarget = inGate ? ids.get(i) : 0L;
     }
 
     private void fire(ServerLevel sl, TrackingRadarBlockEntity fcr, ConsoleCoreInputs in, long now) {
@@ -169,7 +243,30 @@ public final class ConsoleFireControl {
             if (t != null && o != null) range = (float) t.distanceTo(o);
         }
         boolean on = fcr.isPowered() && !fcr.isWarmingUp() && !fcr.isCoolingDown();
-        return new ConsoleFcLive(true, on, fcr.isLocked(), fcr.isLockSettled(), fcr.getTrackQuality(), range, hold(sl, fcr), ready, firedTick);
+        // 方位 / 仰角：手动 = 手动指向；锁定 = 目标方向；否则 = 碟当前方位
+        float az = manAz, el = manEl;
+        if (!manual) {
+            Vec3 t = fcr.isLocked() ? fcr.lockedTargetPos(sl) : null, o = fcr.getWorldPos();
+            if (t != null && o != null) {
+                double[] a = ConsoleFireControlPorts.aimOf(t.x - o.x, t.y - o.y, t.z - o.z);
+                az = (float) a[0];
+                el = (float) a[1];
+            } else {
+                RadarAntennaBlockEntity ant = AntennaIndex.findForConsole(sl, fcrPos);
+                az = ant != null ? ConsoleFireControlPorts.wrap360((float) ant.headingDegWorld()) : 0f;
+                el = 0f;
+            }
+        }
+        FcrStrikeTracker.Latest st = FcrStrikeTracker.latest(sl, fcrPos);
+        float ttg = 0f;
+        long hit = Long.MIN_VALUE, miss = Long.MIN_VALUE;
+        if (st != null) {
+            if (st.result() < 0) ttg = ConsoleFireControlPorts.ttgNow(st.ttg(), st.tick(), now);
+            else if (st.result() == 1) hit = st.tick();
+            else miss = st.tick();
+        }
+        return new ConsoleFcLive(true, on, fcr.isLocked(), fcr.isLockSettled(), fcr.getTrackQuality(), range, hold(sl, fcr), ready, firedTick,
+                manual, az, el, manual ? gateM : range, inGate, ttg, hit, miss);
     }
 
     private void refreshWeapons(ServerLevel sl, long now, boolean force) {

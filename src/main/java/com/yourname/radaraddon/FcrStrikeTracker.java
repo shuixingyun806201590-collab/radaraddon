@@ -211,6 +211,7 @@ public final class FcrStrikeTracker {
                 }
             } catch (Throwable ignored) {
             }
+            note(p, 0f, hit ? 1 : 0);
             PENDING.remove(id);
             if (++settled >= 8) break;
         }
@@ -245,8 +246,31 @@ public final class FcrStrikeTracker {
             remain = Math.max(0.2f, totalEta - elapsed);
         }
 
+        note(p, remain, -1);
         RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p.player),
                 pack(p, remain, true, (byte) -1, -1f, -1f, -1f, progress));
+    }
+
+    // ---------------------------------------------------------------- 操作台火控席（PL-008 FC-2）只读
+
+    /** 某台火控最近一发的状态：{@code result} −1 在飞 / 1 命中 / 0 未命中；{@code ttg} 秒（在飞时）；{@code tick} 记录时的 gameTime。 */
+    public record Latest(float ttg, int result, long tick) {}
+
+    private static final Map<String, Latest> LATEST = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void note(Pending p, float ttg, int result) {
+        try {
+            if (p.level == null || p.fcrPos == null) return;
+            LATEST.put(p.level.dimension().location() + "|" + p.fcrPos.asLong(), new Latest(ttg, result, p.level.getGameTime()));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 操作台读：这台火控最近一发（没有 → null）。只读，不影响打击结算。 */
+    @org.jetbrains.annotations.Nullable
+    public static Latest latest(ServerLevel sl, BlockPos fcrPos) {
+        if (sl == null || fcrPos == null || LATEST.isEmpty()) return null;
+        return LATEST.get(sl.dimension().location() + "|" + fcrPos.asLong());
     }
 
     /** Rounds from this rack the FCR still follows (not yet settled hit / miss): the heavy-SAM panel's "在飞" count. */

@@ -22,6 +22,11 @@ TABLE = [
     (1, 9, "out.iff_reply", "OUT", "E", 0, 1), (1, 10, "out.tgt_sel", "OUT", "T", 0, 1),
     (2, 0, "out.video_ppi", "OUT", "V", 0, 3), (2, 1, "out.video_a", "OUT", "V", 0, 3), (2, 2, "out.video_b", "OUT", "V", 0, 3),
     (2, 3, "out.video_e", "OUT", "V", 0, 4),
+    # FC-2：背面 4..15
+    (2, 4, "ext.fc_man", "IN", "B", 0, 1), (2, 5, "ext.fc_az_rate", "IN", "N", -1, 1), (2, 6, "ext.fc_el_rate", "IN", "N", -1, 1),
+    (2, 7, "ext.fc_gate", "IN", "N", 0, 1), (2, 8, "ext.fc_sel", "IN", "N", 0, 7), (2, 9, "ext.fc_ttg", "OUT", "N", 0, 600),
+    (2, 10, "ext.fc_hit", "OUT", "B", 0, 1), (2, 11, "ext.fc_miss", "OUT", "B", 0, 1), (2, 12, "ext.fc_in_gate", "OUT", "B", 0, 1),
+    (2, 13, "ext.fc_az", "OUT", "N", 0, 360), (2, 14, "ext.fc_el", "OUT", "N", -10, 90), (2, 15, "out.video_fc", "OUT", "V", 0, 5),
     # FC-1 火控席：左面 ext.fc_*（0..7 IN，8..15 OUT）
     (3, 0, "ext.fc_pwr", "IN", "B", 0, 1), (3, 1, "ext.fc_lock", "IN", "E", 0, 1), (3, 2, "ext.fc_unlock", "IN", "E", 0, 1),
     (3, 3, "ext.fc_tws", "IN", "B", 0, 1), (3, 4, "ext.fc_guid", "IN", "N", 0, 2), (3, 5, "ext.fc_wpn", "IN", "N", 0, 15),
@@ -41,7 +46,7 @@ public class PortChecks {
 HARNESS_TAIL = r'''
  };
  public static void main(String[] a){
-  req(ConsoleCorePorts.count()==TABLE.length&&TABLE.length==47,"47 ports = 16 IN + 11 OUT + 4 video + 16 ext.fc (FC-1)");
+  req(ConsoleCorePorts.count()==TABLE.length&&TABLE.length==59,"59 ports = 16 IN + 11 OUT + 4 video + 16 ext.fc (FC-1) + 12 back (FC-2)");
   Set<String> ids=new HashSet<>();Set<Integer> codes=new HashSet<>();
   for(ConsoleCorePorts.Spec s:ConsoleCorePorts.all()){req(ids.add(s.id()),"duplicate id "+s.id());req(codes.add(s.code()),"duplicate cell "+s.face()+"/"+s.cell());}
   for(String[] row:TABLE){int face=Integer.parseInt(row[0]),cell=Integer.parseInt(row[1]);ConsoleCorePorts.Spec s=ConsoleCorePorts.at(face,cell);
@@ -54,7 +59,7 @@ HARNESS_TAIL = r'''
   }
   for(int c=0;c<16;c++)req(ConsoleCorePorts.at(3,c)!=null&&ConsoleCorePorts.at(3,c).id().startsWith("ext.fc_")&&ConsoleCorePorts.at(3,c).output()==(c>=8),"left face cell "+c+" = ext.fc_* (IN 0..7, OUT 8..15)");
   for(int c=11;c<16;c++)req(ConsoleCorePorts.at(1,c)==null,"right face spare cell "+c);
-  for(int c=4;c<16;c++)req(ConsoleCorePorts.at(2,c)==null,"back face spare cell "+c+" (A4 took 3 for video E)");
+  for(int c=4;c<16;c++)req(ConsoleCorePorts.at(2,c)!=null,"back face cell "+c+" used by FC-2");
   req(ConsoleCorePorts.at(4,0)==null&&ConsoleCorePorts.at(-1,0)==null&&ConsoleCorePorts.byCode(64)==null&&ConsoleCorePorts.byId("ext.x")==null,"out of table -> null");
   req(ConsoleCorePorts.byId("out.video_ppi").dflt()==ConsoleCorePorts.VIDEO_PPI&&ConsoleCorePorts.byId("out.video_a").dflt()==ConsoleCorePorts.VIDEO_A&&ConsoleCorePorts.byId("out.video_b").dflt()==ConsoleCorePorts.VIDEO_B,"V outputs carry their kind (1/2/3)");
   req(ConsoleCorePorts.RANGE_STEPS==6&&ConsoleCorePorts.byId("set.range").max()==5,"range 0..5 = 6 steps");

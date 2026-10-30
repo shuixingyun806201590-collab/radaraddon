@@ -108,6 +108,14 @@ public final class ConsoleCrtRenderer {
             if (gate.animate()) maybeWatch(core);
             int vh = viewHash(view);
             long gen = (feed == null ? 0L : feed.generation) * 31L + vh;
+            // FC-2：火控画面读绑定火控的跟踪包（操作台订阅该火控）+ 包 7 火控席段
+            ConsoleFcDisplayCache.FcDisplay fcd = ref.kind() == ConsoleVideoKind.FC ? ConsoleFcDisplayCache.get(core) : null;
+            SensorFeedCache.TrackingFeed tfeed = fcd != null ? SensorFeedCache.getTracking(fcd.fcr()) : null;
+            if (ref.kind() == ConsoleVideoKind.FC) {
+                if (fcd != null && gate.animate()) maybeWatch(fcd.fcr());
+                gen = (tfeed == null ? 0L : tfeed.generation) * 31L + vh
+                        + (fcd == null ? 0 : java.util.Objects.hash(fcd.az(), fcd.el(), fcd.gateM(), fcd.manual(), fcd.inGate())) * 131L;
+            }
             String key = "v_" + core.getX() + "_" + core.getY() + "_" + core.getZ() + "_" + ref.kind().name()
                     + "_" + Integer.toHexString(vh) + "_" + lod.name();
             BlockPos animKey = ref.animKey();
@@ -123,6 +131,7 @@ public final class ConsoleCrtRenderer {
                     case A -> AScopePainter.paint(c, feed, animKey, view, now);
                     case B -> BScopePainter.paint(c, feed, animKey, view, now);
                     case E -> com.yourname.radaraddon.client.display.EScopePainter.paint(c, feed, animKey, view, now);
+                    case FC -> com.yourname.radaraddon.client.display.FcScopePainter.paint(c, tfeed, fcd, view, now);
                 }
                 view.palette().phosphor.finish(c, view.level(), lod);
             });

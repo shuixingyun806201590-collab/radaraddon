@@ -27,7 +27,7 @@ public record ConsoleVideoHandle(BlockPos corePos, int kind) {
         if (panel == null || crt == null || !crt.type.isCrt()) return null;
         BlockPos core = panel.corePos();
         int kind = crt.state.getByte("Video");
-        if (core == null || kind <= ConsoleCorePorts.VIDEO_NONE || kind > ConsoleCorePorts.VIDEO_E) return null;
+        if (core == null || kind <= ConsoleCorePorts.VIDEO_NONE || kind > ConsoleCorePorts.VIDEO_FC) return null;
         return new ConsoleVideoHandle(core, kind);
     }
 }

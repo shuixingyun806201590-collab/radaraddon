@@ -159,16 +159,19 @@ public class Probe {
    ConsoleTemplate fc=loaded.get("fire_control");
    ok(fc!=null,"fire_control template loads and validates");
    ConsoleBlueprint fb=fc.blueprint;
-   ok(fb.panelCount()==6&&fb.frameCount()==3&&fb.seats.size()==1&&fb.partCount()==27&&fb.cables.size()==26,"fire_control: 6 panels + 3 frames + 1 seat, 27 parts, 26 cables: "+fb.panelCount()+"/"+fb.frameCount()+"/"+fb.partCount()+"/"+fb.cables.size());
+   ok(fb.panelCount()==8&&fb.frameCount()==4&&fb.seats.size()==1&&fb.partCount()==37&&fb.cables.size()==36,"fire_control (FC-1 + FC-2 column): 8 panels + 4 frames + 1 seat, 37 parts, 36 cables: "+fb.panelCount()+"/"+fb.frameCount()+"/"+fb.partCount()+"/"+fb.cables.size());
    Set<String> fcIn=new TreeSet<>(),fcOut=new TreeSet<>(),fcAll=new TreeSet<>();
    for(ConsoleCable c:fb.cables){if(c.in().core())fcIn.add(c.in().port());if(c.out().core())fcOut.add(c.out().port());}
    for(ConsoleCorePorts.Spec sp:ConsoleCorePorts.all())if(sp.face()==ConsoleCorePorts.FACE_EXT)fcAll.add(sp.id());
    Set<String> wired=new TreeSet<>(fcIn);wired.addAll(fcOut);
    ok(wired.containsAll(fcAll)&&fcAll.size()==16,"fire_control wires all 16 ext.fc_* ports: missing "+diff(fcAll,wired));
+   if(ConsoleCorePorts.byId("ext.fc_man")!=null){Set<String> fc2=new TreeSet<>(List.of("ext.fc_man","ext.fc_az_rate","ext.fc_el_rate","ext.fc_gate","ext.fc_sel","ext.fc_ttg","ext.fc_hit","ext.fc_miss","ext.fc_in_gate","out.video_fc"));
+    ok(wired.containsAll(fc2)||(fcIn.containsAll(fc2.stream().filter(x->!ConsoleCorePorts.byId(x).output()).toList())&&fcOut.containsAll(fc2.stream().filter(x->ConsoleCorePorts.byId(x).output()).toList())),"fire_control wires the FC-2 ports: missing "+diff(fc2,wired));
+    Set<String> w2=new TreeSet<>(fcIn);w2.addAll(fcOut);ok(w2.containsAll(fc2),"FC-2 ports wired: missing "+diff(fc2,w2));}
    ok(ConsoleTemplates.BUILTIN.contains("fire_control"),"manual lists fire_control");}
   Set<String> ins=new TreeSet<>(), outs=new TreeSet<>(), allIn=new TreeSet<>(), allOut=new TreeSet<>();
   for(ConsoleCable c:bp.cables){ if(c.in().core()) ins.add(c.in().port()); if(c.out().core()) outs.add(c.out().port()); }
-  for(ConsoleCorePorts.Spec s:ConsoleCorePorts.all()) if(s.face()!=ConsoleCorePorts.FACE_EXT) (s.output()?allOut:allIn).add(s.id()); // ext.fc_* 属火控席模板
+  for(ConsoleCorePorts.Spec s:ConsoleCorePorts.all()) if(s.face()!=ConsoleCorePorts.FACE_EXT&&!s.id().startsWith("ext.")&&!s.id().equals("out.video_fc")) (s.output()?allOut:allIn).add(s.id()); // ext.fc_* / 火控画面属火控席模板
   ok(ins.equals(allIn) && allIn.size()==16, "every TK-007 4.2 IN port is wired (16): missing "+diff(allIn,ins));
   allOut.remove("out.video_e"); // A4 追加的 E 显视频不属第一期搜索员模板
   ok(outs.equals(allOut) && allOut.size()==14, "every OUT port is wired (14): missing "+diff(allOut,outs));

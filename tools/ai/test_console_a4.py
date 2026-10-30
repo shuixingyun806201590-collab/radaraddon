@@ -82,7 +82,7 @@ public class A4Checks {
   req(R.setInput(r,"on1",0)&&r.getByte("Bits")==4&&!R.setInput(r,"on5",1)&&!R.setInput(r,"on1",0),"clear bit; bad port refused; idempotent");
   // ---- crt_e + core video E
   ConsolePartType E=ConsolePartTypes.CRT_E;CompoundTag e=st(E);
-  req(E.isCrt()&&E.setInput(e,"video",ConsoleCorePorts.VIDEO_E)&&E.read(e,"video")==4f&&!E.setInput(e,"video",5),"crt_e takes video kind E");
+  req(E.isCrt()&&E.setInput(e,"video",ConsoleCorePorts.VIDEO_E)&&E.read(e,"video")==4f&&!E.setInput(e,"video",6),"crt_e takes video kind E (5 = FC since FC-2)");
   ConsoleCorePorts.Spec ve=ConsoleCorePorts.byId("out.video_e");
   req(ve!=null&&ve.face()==ConsoleCorePorts.FACE_VIDEO&&ve.cell()==3&&ve.output()&&ve.type()==ConsoleSignal.V&&ve.dflt()==ConsoleCorePorts.VIDEO_E,"core out.video_e on back cell 3");
   // ---- wire round trip of every A4 state

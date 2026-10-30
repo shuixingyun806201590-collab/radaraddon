@@ -292,6 +292,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 | 后 | 1 | `out.video_a` | OUT:V | `{corePos, A}` | — |
 | 后 | 2 | `out.video_b` | OUT:V | `{corePos, B}` | — |
 | 后 | 3 | `out.video_e`（A4） | OUT:V | `{corePos, E}`（仰角–距离） | — |
+| 后 | 4..15 | FC-2（§21）：4 `ext.fc_man` B、5 `ext.fc_az_rate` N −1..1、6 `ext.fc_el_rate` N、7 `ext.fc_gate` N 0..1、8 `ext.fc_sel` N 0..7 入；9 `ext.fc_ttg` N s、10 `ext.fc_hit` B、11 `ext.fc_miss` B、12 `ext.fc_in_gate` B、13 `ext.fc_az` N、14 `ext.fc_el` N、15 `out.video_fc` V=5 出 | | 火控席 | — |
 | 左 | 0..15 | `ext.fc_*`（FC-1，§20）：0 `fc_pwr` B、1 `fc_lock` E、2 `fc_unlock` E、3 `fc_tws` B、4 `fc_guid` N 0..2、5 `fc_wpn` N 0..15、6 `fc_arm` B、7 `fc_fire` E；8 `fc_on` B、9 `fc_locked` B、10 `fc_track` B、11 `fc_quality` N、12 `fc_range` N m、13 `fc_hold` B、14 `fc_ready` N、15 `fc_away` B | IN 0..7 / OUT 8..15 | 火控席 | — |
 
 ### 4.3 `RadarSetState`（雷达机状态，D3 从 `SearchRadarBlockEntity` 抽出）
@@ -531,4 +532,18 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 网络 / 存档：console 协议仍 **5**（包格式不变，端口码表在包 3 里本就是数字）；无新 NBT 键；主通道不动。
 - 未做（FC-2 候选）：手动跟踪（火控后端只能按 id 锁）、火控画面作视频端口、TTG / 命中结果 OUT 端口（现只发给操作员客户端）、绑定多台 / 手动指定火控。
 - 测试：`tools/ai/test_console_fc.py`（61 项 + 5 变异）；`test_console_template` 加载 `fire_control`；`test_console_a3` 两个模板都跑走线检查；`test_console_ports/graph/members` 按左面启用更新。
+
+## 21 FC-2 火控席第二期登记（10-30，Claude 云会话，分支 `feat/pl008-fc2-manual-track`，基于 `feat/pl008-fc1-fire-control@232bc2dc`；**待 A 档复核**）
+
+- 卡：[FC-2](../../docs/ai/tasks/2026-10-30-pl008-fc2-manual-track.md)。用户 10-30"第二期"。端口在核心背面 4..15（§4.2 后行）。
+- **手动跟踪**：`ext.fc_man` 接着且为开、火控开机、未锁定 → 手动。方位 / 仰角 = 速率（−1..1）积分（满杆 2° / 1° 每 tick，仰角 −5..85），初值 = 碟当前方位。**碟只有一个转轴**（Create 轴承），所以只指方位：每 tick `commandStare(PRI_TRACK_STARE, headingFromWorldAzimuth(az))`（凝视 8 tick 不续即失效），并 `TrackingRadarBlockEntity.markManual` 让 `isLockedUsingDish` 认为在用碟（搜索台让路）；**仰角是逻辑波门**。距离门 = `ext.fc_gate` × 锁定距离（未接线 0.5）。波门 ±4°、距离 ±max(6 % 锁定距离, 40 m)；候选 = `VsShipCache.queryAround` + `GhostAircraftRegistry.inRange`（不含本船），误差最小者。手动时 LOCK 脉冲 = 捕获波门目标（入队 + `lock`，锁上即退出手动）；非手动时 LOCK 仍 = 本台标记目标（FC-1）。
+- 角制：全部 PPI 数学角（0 东 = +X、90 南 = +Z），与碟、`set.az_mark` 一致（`ConsoleFireControlPorts.aimOf`）。
+- **打击结果**：`FcrStrikeTracker` 加只读 `latest(sl, fcrPos)`（每台火控最近一发：在飞 ttg / 命中 / 未命中 + gameTime；在原进度同步与结算处顺手记，不改结算逻辑）。`ext.fc_ttg` = 记录值减去流逝时间（2 s 不更新视为 0），`ext.fc_hit/miss` 结算后亮 60 tick。
+- **选火控**：`ext.fc_sel` 序号，按 §20 绑定规则排第 n 台（`chooseNth`），序号变即重绑。
+- **火控画面** `out.video_fc`（`ConsoleVideoKind.FC`，CRT `Video` = 5）：客户端 `client/display/FcScopePainter`——方位 ±30°（以当前指向为中心）× 仰角 −5..45°，波门框（手动跟着杆、锁定套在目标上、波门有目标时闪），队列目标点 + 锁定目标亮块；数据 = 火控跟踪包（CRT 以观众身份 `WatchSensorFeedPacket(fcrPos)`）+ 包 7 火控席段（客户端 `ConsoleFcDisplayCache`）。
+- **包 7 追加火控席段**：`fcFlags(b: 1 已绑 / 2 手动 / 4 波门有目标), fcr(l), fcAz, fcEl, fcGate(f)`，方位 / 仰角 0.1° 量化、门 1 m 量化（拖杆时 ≤ 1 包 / tick / 台，静止不发），总 ≤ 65 B。console **PROTOCOL "5" → "6"**。
+- 共享文件改动（只加）：`TrackingRadarBlockEntity`（`manualUntil` + `markManual`，`isLockedUsingDish` 认手动）、`FcrStrikeTracker`（`Latest` / `latest` / `note`）。
+- 模板 `fire_control` 加第 4 列（框架 / 台面 / 斜台）：操纵杆（方位 / 仰角速率）、距离门推子、手动拨杆、火控序号旋转开关（2 档）、波门有目标灯、TTG 数码、火控画面（B 显框）、HIT / MISS 字牌；共 8 面板 4 框架 1 席、37 部件 36 线。
+- 测试：`test_console_fc.py` 85 项 + 9 变异（F 段）；`test_console_template` 校验第 4 列与 FC-2 端口全接；`ports/radar/a4/members/net/seat` 按协议 6、背面端口更新。
+- 未做：碟的物理俯仰（Create 轴承单轴，需新天线方块）；火控画面里的回波幅度 / 杂波（跟踪包里没有）；多台火控同时绑定。
 

@@ -300,10 +300,10 @@ def main():
     im.save(outdir / "console_wiring.png")
     # 3c. fire-control seat template (FC-1)
     if "fc_front" in scenes:
-        fcc = np.array([2.0, 1.0, 0.0])
-        fb = block_quads(blocks["fc_front"]) + ground(-0.0005, -3, 7)
+        fcc = np.array([2.5, 1.0, 0.0])
+        fb = block_quads(blocks["fc_front"]) + ground(-0.0005, -3, 8)
         im = render(scenes["fc_front"] + fb, look_at(fcc + [-0.6, 1.4, -4.6], fcc + [0, 0.1, 0]), 1400, 900)
-        label(im, "火控席模板（FC-1，操作员视角）：右 = 指示雷达（靠核心）/ 中 = 火控操作 / 左 = E 显与告警")
+        label(im, "火控席模板（FC-1+FC-2，操作员视角）：右起 指示雷达 / 火控操作 / E 显与告警 / 手动跟踪 + 火控画面")
         im.save(outdir / "fire_control_front.png")
         im = render(scenes["fc_front"] + fb, look_at(fcc + [-1.6, 0.9, -2.1], fcc + [-0.2, 0.0, -0.6]), 1400, 900)
         label(im, "火控席台面特写：钥匙总保险、罩盖发射、制导 / 武器旋转开关、锁定带灯按钮")

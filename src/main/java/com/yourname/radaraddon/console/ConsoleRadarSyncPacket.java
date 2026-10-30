@@ -12,18 +12,35 @@ import net.minecraftforge.network.NetworkEvent;
 /**
  * 包 7（S2C，PL-008 D3b）：核心雷达机里<b>只影响画面</b>的那几项 + 开关状态，供 CRT 显示参数未接线时回退
  * （用户 D0 第 ③ 条；客户端 {@code ConsoleCoreDisplayCache}）。不带回波、不带像素（不变量 8：画面数据只走 {@code SensorFeedCache}）。
- * 线上：{@code pos(l), flags(b), range(varint), gain, bright, azMark, rngMark, sectorCtr, sectorHalf(f), iffUntil(l)} = 42..44 B。
+ * 线上：{@code pos(l), flags(b), range(varint), gain, bright, azMark, rngMark, sectorCtr, sectorHalf(f), iffUntil(l),
+ * fcFlags(b), fcr(l), fcAz, fcEl, fcGate(f)} = 63..65 B（FC-2 追加火控席段：绑定的火控坐标与手动波门，供 FC 画面；协议 6）。
+ * fcFlags：1 已绑火控、2 手动跟踪、4 波门有目标。
  * flags：1 开机完成、2 预热、4 冷却、8 发射、16 MTI、32 扇扫、64 数据链。
  * 发送：状态变化的 tick（≤ 1 包/tick/台）、区块开始追踪。
  */
 public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float gain, float bright, float azMark,
-                                     float rngMark, float sectorCtr, float sectorHalf, long iffUntil) {
+                                     float rngMark, float sectorCtr, float sectorHalf, long iffUntil,
+                                     int fcFlags, long fcr, float fcAz, float fcEl, float fcGate) {
+
+    public static final int FC_BOUND = 1, FC_MAN = 2, FC_IN_GATE = 4, FC_ALL = 7;
+
+    public ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float gain, float bright, float azMark,
+                                  float rngMark, float sectorCtr, float sectorHalf, long iffUntil) {
+        this(pos, flags, range, gain, bright, azMark, rngMark, sectorCtr, sectorHalf, iffUntil, 0, 0L, 0f, 0f, 0f);
+    }
 
     public static final int F_ACTIVE = 1, F_WARM = 2, F_COOL = 4, F_TX = 8, F_MTI = 16, F_TWS = 32, F_DLINK = 64;
     public static final int F_ALL = 127;
 
     public static ConsoleRadarSyncPacket of(ConsoleCoreBlockEntity core) {
-        return of(core.getBlockPos(), core.radarSet());
+        ConsoleRadarSyncPacket p = of(core.getBlockPos(), core.radarSet());
+        ConsoleFcLive l = core.fcLive();
+        BlockPos fcr = core.fireControl().fcrPos();
+        if (fcr == null || !l.bound()) return p;
+        int ff = FC_BOUND | (l.manual() ? FC_MAN : 0) | (l.inGate() ? FC_IN_GATE : 0);
+        // 0.1° / 1 m 量化：拨杆拖动时每 tick 最多一包，静止不发
+        return new ConsoleRadarSyncPacket(p.pos, p.flags, p.range, p.gain, p.bright, p.azMark, p.rngMark, p.sectorCtr, p.sectorHalf, p.iffUntil,
+                ff, fcr.asLong(), Math.round(l.az() * 10f) / 10f, Math.round(l.el() * 10f) / 10f, Math.round(l.gateM()));
     }
 
     public static ConsoleRadarSyncPacket of(BlockPos pos, RadarSetState s) {
@@ -69,6 +86,11 @@ public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float g
         buf.writeFloat(p.sectorCtr);
         buf.writeFloat(p.sectorHalf);
         buf.writeLong(p.iffUntil);
+        buf.writeByte(p.fcFlags & FC_ALL);
+        buf.writeLong(p.fcr);
+        buf.writeFloat(p.fcAz);
+        buf.writeFloat(p.fcEl);
+        buf.writeFloat(p.fcGate);
     }
 
     /** 未知标志位 / 非有限浮点 → {@link IllegalArgumentException}（坏包）。 */
@@ -81,7 +103,11 @@ public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float g
         float az = finite(buf.readFloat()), rng = finite(buf.readFloat());
         float secC = finite(buf.readFloat()), secW = finite(buf.readFloat());
         long iffU = buf.readLong();
-        return new ConsoleRadarSyncPacket(pos, flags, range, gain, bright, az, rng, secC, secW, iffU);
+        int ff = buf.readByte() & 0xFF;
+        if ((ff & ~FC_ALL) != 0) throw new IllegalArgumentException("console fc flags " + ff);
+        long fcr = buf.readLong();
+        float fAz = finite(buf.readFloat()), fEl = finite(buf.readFloat()), fGate = finite(buf.readFloat());
+        return new ConsoleRadarSyncPacket(pos, flags, range, gain, bright, az, rng, secC, secW, iffU, ff, fcr, fAz, fEl, fGate);
     }
 
     private static float finite(float v) {

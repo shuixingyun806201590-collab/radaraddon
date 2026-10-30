@@ -359,7 +359,7 @@ public final class ConsolePartType {
             }
             case "crt_ppi": case "crt_a": case "crt_b": case "crt_e":
                 switch (port) {
-                    case "video": return setByteIfValid(s, "Video", Math.round(value), 0, 4); // ConsoleCorePorts.VIDEO_E（A4）
+                    case "video": return setByteIfValid(s, "Video", Math.round(value), 0, 5); // ConsoleCorePorts.VIDEO_FC（FC-2）
                     case "az_mark": return setFloat(s, "AzMark", wrap360(value));
                     case "rng_mark": return setFloat(s, "RngMark", clamp(value, 0f, 1f));
                     case "bright": return setFloat(s, "Bright", clamp(value, 0f, 1f));

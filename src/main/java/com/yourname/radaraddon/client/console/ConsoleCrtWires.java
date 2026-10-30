@@ -36,6 +36,7 @@ public final class ConsoleCrtWires {
             case ConsoleCorePorts.VIDEO_A: return ConsoleVideoKind.A;
             case ConsoleCorePorts.VIDEO_B: return ConsoleVideoKind.B;
             case ConsoleCorePorts.VIDEO_E: return ConsoleVideoKind.E;
+            case ConsoleCorePorts.VIDEO_FC: return ConsoleVideoKind.FC;
             default: return null;
         }
     }

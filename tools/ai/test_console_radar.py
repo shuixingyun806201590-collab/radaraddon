@@ -369,7 +369,7 @@ public class RadarChecks {
   // ================= G: packet 7 + CRT wires
   {RadarSetState rs=ConsoleRadarPorts.offState();rs.powered=true;rs.tx=true;rs.mti=true;rs.gain=0.25f;rs.bright=0.5f;rs.azMark=33f;rs.rngMark=0.4f;rs.iffUntil=123456789L;rs.tws=true;rs.sectorCtr=10f;rs.sectorHalf=40f;
    ConsoleRadarSyncPacket pk=ConsoleRadarSyncPacket.of(p(7,8,9),rs);net.minecraft.network.FriendlyByteBuf b=new net.minecraft.network.FriendlyByteBuf();ConsoleRadarSyncPacket.encode(pk,b);byte[] by=b.bytes();
-   ok(by.length<=44,"G: packet 7 <= 44 B: "+by.length);
+   ok(by.length<=65,"G: packet 7 <= 65 B (FC-2 fire-control section): "+by.length);
    ConsoleRadarSyncPacket back=ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(by));ok(back.equals(pk),"G: packet 7 round trip");
    CompoundTag tag=back.toTag();ok(tag.getBoolean("Mti")&&near(tag.getFloat("Gain"),0.25)&&near(tag.getFloat("Bright"),0.5)&&near(tag.getFloat("AzM"),33)&&near(tag.getFloat("RngM"),0.4)&&tag.getLong("IffU")==123456789L&&tag.getBoolean("Pwr"),"G: client tag carries the CRT fallback keys (Gain/Bright/Mti/AzM/RngM/IffU)");
    for(int i=0;i<by.length;i++){boolean rej=false;try{ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(Arrays.copyOf(by,i)));}catch(RuntimeException e){rej=true;}ok(rej,"G: truncated at "+i+" rejected");}
@@ -393,7 +393,7 @@ public class RadarChecks {
    ok(Float.valueOf(1f).equals(ConsoleCrtWires.wired(core.graph(),C,PB,c,"mti")),"G: wired mti = 1");
    net.minecraft.network.FriendlyByteBuf b=new net.minecraft.network.FriendlyByteBuf();ConsolePartTypes.CRT_PPI.encodeState(b,c.state);CompoundTag cs=ConsolePartTypes.CRT_PPI.decodeState(new net.minecraft.network.FriendlyByteBuf(b.bytes()));
    ok(Math.abs(cs.getFloat("AzMark")-250f)<0.01f&&cs.getBoolean("Mti")&&cs.getByte("Video")==2,"G: CRT wired values ride on the part sync (packets 2/4)");
-   ok(ConsoleCrtWires.kindOf(0)==null&&ConsoleCrtWires.kindOf(1)==ConsoleVideoKind.PPI&&ConsoleCrtWires.kindOf(3)==ConsoleVideoKind.B&&ConsoleCrtWires.kindOf(4)==ConsoleVideoKind.E&&ConsoleCrtWires.kindOf(5)==null,"G: kind table (A4: 4 = E)");}
+   ok(ConsoleCrtWires.kindOf(0)==null&&ConsoleCrtWires.kindOf(1)==ConsoleVideoKind.PPI&&ConsoleCrtWires.kindOf(3)==ConsoleVideoKind.B&&ConsoleCrtWires.kindOf(4)==ConsoleVideoKind.E&&ConsoleCrtWires.kindOf(5)==ConsoleVideoKind.FC&&ConsoleCrtWires.kindOf(6)==null,"G: kind table (A4: 4 = E, FC-2: 5 = FC)");}
 
   System.out.println("PASS console radar "+n+" assertions (A off / B 16 IN ports / C 14 OUT ports / D held / E idle+seat / F NBT / G packet 7 + CRT wires; live Minecraft NOT_RUN)");
  }
