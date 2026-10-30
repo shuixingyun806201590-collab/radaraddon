@@ -11,7 +11,9 @@
 - TR-5 B 上段松紧（客户端 TrackChain，同步 / 插值按游戏同式模拟）：静置 / 猛拉 / 满刹 / 倒车的下垂，0 / 4 / 8 m/s 的抖动，
   过坎 / 上台阶 / 极端姿态扫描里上段刚体板不进轮子、不顶挡泥板、链条不断开；合成输入的目标 / 过冲 / 抖幅 / 帧率无关。
 - TR-6 F 平衡肘（生产 TrackBogie）：静置载荷差 / 不晃；1 格台阶（停着起步 + 3 m/s 冲，各 8 个落点合计）与过坎，和同一辆车扭杆独立比
-  峰值 g / 离地次数 / 组内一轮被顶起时另一轮离地的比例，摆角在限位内两轮载荷差。
+  峰值 g / 离地次数 / 组内一轮被顶起时另一轮离地的比例，摆角在限位内两轮载荷差。台阶峰值 g 按 H R3 口径：负重轮过台阶段（车头端轮过棱 →
+  车尾端轮到棱）不劣于扭杆，全程（含端轮撞台阶）≤ 扭杆 × 1.03；--verbose 逐次打出窗口和两处峰值落在哪，F R1 起另打窗口内中间格
+  外形顶到上限（硬接触）的次数 / 最大力和离上限 < 2 cm 的格·步（midHard / midNear，只留数据）。
 - TR-6 H 端轮被打飞（R1：生产 TrackWheelKick 按弹的动量打飞 + 同一发断履带，断口在那只端轮的弧上，走 TR-5 断带链条）：右侧诱导轮 / 主动轮，
   平地 / 过坎 / 上台阶后倒拖 / 倒车过坎，画面履带 drawPen 照总门、断带链条还按环带摆的板不绕被删的轮子（goneWrap）；掉下来的轮子本身的物理在
   test_track_wheel_debris.py。
@@ -401,6 +403,55 @@ public class TrackSimProbe {
   boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
   u.row(us, lost, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), gone[2 * s], gone[2 * s + 1]);
  }
+ /**
+  * TR-6 F1 口径（卡上变更申请 F1 口径，H R3）：负重轮过台阶段 = 车头两只端轮（诱导轮，履带外表面圆）后沿都越过台阶棱之后、到车尾任一端轮
+  * （主动轮）前沿到棱为止（车往 −z 开，台阶 z < stepEdge；NaN = 不量）。窗口内单独记峰值 g；窗口内峰值与全程峰值那一刻各记两头端轮离棱的
+  * 水平余量（> 0 = 端轮够不着台阶面 / 棱）和每格接地力，看端轮撞台阶在不在窗里。
+  */
+ double stepEdge = Double.NaN, winT0 = Double.NaN, winT1 = Double.NaN, winPeak = 0, winPeakT = Double.NaN, allPeakT = Double.NaN;
+ String winAt = "", allAt = "";
+ /**
+  * TR-6 F R1 诊断（只留数据，不设门）：窗口内中间格（两端格不算）外形顶到上限的步数 / 最大力（硬接触 ≈ 接地合力 − 弹簧力 &gt; 50 kN）、
+  * 离上限 &lt; 2 cm 的格·步数（{@link WheelContact#capGap}）。
+  */
+ int winHard = 0, winNearCap = 0;
+ double winHardMax = 0;
+ /** 第 s 侧车头（front）/ 车尾端轮履带外表面圆的世界 z 沿（sign = +1 取 z 大的后沿，−1 前沿）；端轮位姿同画面（shootEnd）。 */
+ double endRim(int s, boolean front, double sign, WheelBodyState b) {
+  int[] pr = TrackPose.presets(kind)[shape];
+  boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
+  int c = s * N + (front ? 0 : N - 1);
+  double u = TrackPose.lift(kind, last == null ? kind.sag * TRAVEL : last.compression()[c], hydro == null ? 0.0 : hydro[c]);
+  double y = (front ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + pr[0] + TrackPose.endLift(kind, pr[0], u, skirt);
+  double z = front ? -16.0 * (N - 1) - pr[1] : pr[1];
+  double[] fr = rowFrame(s, b);
+  double r = ((front ? TrackPose.idlerRho(kind) : TrackPose.sprocketRho(kind)) + TrackPose.beltPx(kind) / 2.0) / 16.0;
+  return fr[2] + (fr[5] * y + fr[8] * z) / 16.0 + sign * r * Math.hypot(fr[5], fr[8]);
+ }
+ /** 这一刻在哪：两头端轮离棱余量 m（车头端轮后沿过棱多远 / 车尾端轮前沿离棱多远）+ 每格接地力 kN（左排车头→车尾 | 右排）。 */
+ String stepWhere(double frontBack, double rearFront) {
+  StringBuilder sb = new StringBuilder(String.format(java.util.Locale.ROOT, "front %+.2f rear %+.2f kN", stepEdge - frontBack, rearFront - stepEdge));
+  for (int i = 0; i < 2 * N; i++) sb.append(i == N ? " |" : "").append(String.format(java.util.Locale.ROOT, " %.0f", last.wheelForce()[i].length() / 1000.0));
+  return sb.toString();
+ }
+ void stepWindow(double g) {
+  WheelBodyState b = state();
+  double t = step * DT;
+  double frontBack = Math.max(endRim(0, true, 1, b), endRim(1, true, 1, b)), rearFront = Math.min(endRim(0, false, -1, b), endRim(1, false, -1, b));
+  if (g > peakAccelG) { allPeakT = t; allAt = stepWhere(frontBack, rearFront); }
+  if (Double.isNaN(winT0) && frontBack < stepEdge) winT0 = t;
+  if (!Double.isNaN(winT0) && Double.isNaN(winT1) && rearFront <= stepEdge) winT1 = t;
+  if (Double.isNaN(winT0) || !Double.isNaN(winT1)) return;
+  if (g > winPeak) { winPeak = g; winPeakT = t; winAt = stepWhere(frontBack, rearFront); }
+  WheelContact[] lc = solver.lastContacts();
+  for (int i = 0; i < 2 * N && i < lc.length; i++) {
+   int k = i % N;
+   if (k == 0 || k == N - 1 || lc[i] == null || !lc[i].hit() || !(lc[i].capGap() < Double.POSITIVE_INFINITY)) continue;
+   if (lc[i].capGap() < 0.02) winNearCap++;
+   double hard = last.wheelForce()[i].length() - last.normalLoad()[i];
+   if (hard > 50000) { winHard++; winHardMax = Math.max(winHardMax, hard); }
+  }
+ }
  /** 排架（同 TrackBlockEntity：环带 (y, z) 的世界点 = O + U·y/16 + B·z/16，O = 排尾格挂点正下方方块底面高）。 */
  double[] rowFrame(int s, WheelBodyState b) {
   WheelVec rear = anchors[s * N + N - 1];
@@ -563,6 +614,7 @@ public class TrackSimProbe {
   if (chains != null) chainTick();
   if (measure) {
    if (step % 3 == 0) measureDraw();
+   if (!Double.isNaN(stepEdge)) stepWindow(contactF.length() / mass / WheelTuning.G);
    peakAccelG = Math.max(peakAccelG, contactF.length() / mass / WheelTuning.G);
    maxUpVel = Math.max(maxUpVel, vel.y);
    double[] rp = rollPitchDeg();
@@ -1543,6 +1595,7 @@ public class TrackSimProbe {
   Terrain tr = mode == 3 ? (x, z) -> (z < -30 - off && z > -36 - off) ? 63.25 : 63.0 : (x, z) -> z < edge ? 64.0 : 63.0;
   TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, tr, 0.0);
   p.bogie = bogie; p.pairStats = true;
+  if (mode != 3) p.stepEdge = edge;
   p.run(1.0); p.measure = true;
   if (mode == 1) { p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT; }
   else { double v = mode == 2 ? 3 : 8; p.vel = new WheelVec(0, 0, -v); p.rpmL = p.rpmR = p.rpmFor(v); p.accel = mode == 2 ? 4.0 : 2.0; }
@@ -2156,8 +2209,9 @@ public class TrackSimProbe {
      for (int sk = 0; sk < 2; sk++) {
       boolean stepSc = sk == 0;
       double[] gSum = new double[2], gMax = new double[2], lift = new double[2], raw = new double[2], up = new double[2], drop = new double[2];
+      double[] wSum = new double[2], wMax = new double[2], hardN = new double[2], hardMax = new double[2], nearCap = new double[2];
       double diffIn = 0, pen = 0, wpen = 0, upAll = 1;
-      int pairs = 0, runs = 0;
+      int pairs = 0, runs = 0, windows = 0;
       for (int bg = 0; bg < 2; bg++) for (int mode = stepSc ? 1 : 3; mode <= (stepSc ? 2 : 3); mode++) for (int q = 0; q < (stepSc ? 8 : 1); q++) {
        TrackSimProbe p = bogieRun(kind, m, W, NC, bg == 1, mode, q * 0.125);
        if (rep && stepSc && bg == 1 && mode == 1 && q == 0) { p.rec = new ArrayList<>(); p.recEvery = 6; }
@@ -2165,6 +2219,16 @@ public class TrackSimProbe {
        if (p.rec != null) dump("bogieStep_" + kind.id, p, "平衡肘，拆了侧裙看支架", "step1");
        gSum[bg] += p.peakAccelG; gMax[bg] = Math.max(gMax[bg], p.peakAccelG); lift[bg] += p.liftDeb; raw[bg] += p.liftoffs;
        up[bg] += p.pairUp; drop[bg] += p.pairDrop;
+       // F1 口径（H R3）：负重轮过台阶段的峰值；窗口与两处峰值落在哪（端轮离棱余量、每格接地力）逐次打出来（--verbose）
+       if (stepSc) {
+        wSum[bg] += p.winPeak; wMax[bg] = Math.max(wMax[bg], p.winPeak);
+        hardN[bg] += p.winHard; hardMax[bg] = Math.max(hardMax[bg], p.winHardMax); nearCap[bg] += p.winNearCap;
+        if (!Double.isNaN(p.winT0) && !Double.isNaN(p.winT1)) windows++;
+        boolean allIn = p.allPeakT >= p.winT0 && p.allPeakT < p.winT1;
+        System.out.println(String.format(java.util.Locale.ROOT, "D bogieStep_%s %s mode=%d q=%d window=[%.2f, %.2f] s road=%.3f g @%.2f s (%s) | all=%.3f g @%.2f s %s (%s) | midCap hard=%d max=%.0f kN near2cm=%d",
+          kind.id, bg == 1 ? "bogie" : "torsion", mode, q, p.winT0, p.winT1, p.winPeak, p.winPeakT, p.winAt, p.peakAccelG, p.allPeakT, allIn ? "IN" : "out", p.allAt,
+          p.winHard, p.winHardMax / 1000, p.winNearCap));
+       }
        if (bg == 1) {
         runs++;
         diffIn = Math.max(diffIn, p.pairDiffIn); pairs += p.pairIn; pen = Math.max(pen, p.drawPen); wpen = Math.max(wpen, p.wheelPen);
@@ -2173,7 +2237,13 @@ public class TrackSimProbe {
        }
       }
       String sc = (stepSc ? "bogieStep_" : "bogieBump_") + kind.id;
-      if (stepSc) { out(sc, "up", upAll); out(sc, "runs", runs); }
+      if (stepSc) {
+       out(sc, "up", upAll); out(sc, "runs", runs); out(sc, "windows", windows);
+       out(sc, "roadG", wSum[1] / 16); out(sc, "roadGRef", wSum[0] / 16); out(sc, "roadMax", wMax[1]); out(sc, "roadMaxRef", wMax[0]);
+       // F R1 诊断（不设门）：窗口内中间格顶上限的次数 / 最大力 kN、离上限 < 2 cm 的格·步（16 次合计）
+       out(sc, "midHard", hardN[1]); out(sc, "midHardRef", hardN[0]); out(sc, "midHardMax", hardMax[1] / 1000); out(sc, "midHardMaxRef", hardMax[0] / 1000);
+       out(sc, "midNear", nearCap[1]); out(sc, "midNearRef", nearCap[0]);
+      }
       out(sc, "diffIn", diffIn); out(sc, "pairs", pairs); out(sc, "drawPen", pen); out(sc, "wheelPen", wpen);
       out(sc, "mateOff", up[1] > 0 ? drop[1] / up[1] : 0); out(sc, "mateOffRef", up[0] > 0 ? drop[0] / up[0] : 0);
       out(sc, "pushedUp", up[1]);
@@ -3132,8 +3202,10 @@ GATES = [
     ("bogieStep_", "diffIn", "<=", 0.10, "TR-6 F1 过台阶：摆角在限位内（两轮都着地）时组内两轮载荷差 ≤ 10%"),
     ("bogieStep_", "pairs", ">=", 1, "TR-6 F1 场景有效：过台阶时量到摆角在限位内的组"),
     ("bogieStep_", "mateOff", "ratio_le", ("mateOffRef", 1.0), "TR-6 F1 过台阶：组内一轮被顶起（≥ 2 px）时另一轮离地的比例不高于扭杆独立同两格"),
-    ("bogieStep_", "peakG", "ratio_le", ("peakGRef", 1.0), "TR-6 F1 过台阶：峰值 g（16 次平均）不劣于扭杆独立同场景"),
-    ("bogieStep_", "peakMax", "ratio_le", ("peakMaxRef", 1.0), "TR-6 F1 过台阶：峰值 g（16 次最大）不劣于扭杆独立同场景"),
+    ("bogieStep_", "windows", ">=", 32, "TR-6 F1 场景有效：32 次（两种样式 × 16）都量到负重轮过台阶段（车头端轮过棱 → 车尾端轮到棱）"),
+    ("bogieStep_", "roadG", "ratio_le", ("roadGRef", 1.0), "TR-6 F1 过台阶：负重轮过台阶段（车头端轮后沿过棱之后、车尾端轮前沿到棱之前）峰值 g（16 次平均）不劣于扭杆独立同场景"),
+    ("bogieStep_", "roadMax", "ratio_le", ("roadMaxRef", 1.0), "TR-6 F1 过台阶：负重轮过台阶段峰值 g（16 次最大）不劣于扭杆独立同场景"),
+    ("bogieStep_", "peakG", "ratio_le", ("peakGRef", 1.03), "TR-6 F1 过台阶：全程峰值 g（16 次平均，含端轮撞台阶，两种样式同一个件）≤ 扭杆独立 × 1.03（落点抖动；卡上变更申请 F1 口径）"),
     ("bogieStep_", "lift", "ratio_le", ("liftRef", 1.0), "TR-6 F1 过台阶：离地次数（着地 ≥ 0.1 s 后离地，16 次合计）不劣于扭杆独立同场景"),
     ("bogieBump_", "diffIn", "<=", 0.10, "TR-6 F1 过坎：摆角在限位内时组内两轮载荷差 ≤ 10%"),
     ("bogieBump_", "peakG", "ratio_le", ("peakGRef", 1.0 + 1e-9), "TR-6 F1 8 m/s 过 0.25 m 坎：峰值 g 不劣于扭杆独立同场景（重型峰值在车头格撞坎那一下，两者同一下，差 1e-11 的浮点并列算平）"),
