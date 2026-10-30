@@ -267,17 +267,53 @@ public class TrackSimProbe {
  /** TR-6 H 演示：掉下来的端轮（生产 WheelDebris，20 Hz 同游戏实体，地面 = 场景地形）与回放每帧 [掉了哪头的掩码, x y z, qw qx qy qz]。 */
  WheelDebris debris;
  List<double[]> wheelRec = null;
+ /**
+  * TR-6 H R3 掉下来的端轮穿没穿本车（轮子实体不与船碰撞，画面上不许穿）：每 3 tick 用 3 倍密的采样点在船坞系查第 debrisSide 侧——本排其余格
+  * （侧裙下沿以上、侧裙外侧面以内；侧裙下沿以下只有履带 + 负重轮那一条 x0..x1）、本格安装板以内、方块底面以上（车体）；记进了的 tick 数
+  * （debrisHit 全程；debrisAir 只算第一次着地前 = 打出去飞的那段弹道，着地后车再开过去碰上的不算；debrisAirPen 飞的那段最深进了多少 px
+  * = 退出体积最近的面：顺排退回本格、往外 / 往下出那一条）。轮子按游戏 tick 一次先走 3 步，车身追到轮子同一时刻（debrisStep）再查，
+  * 不拿超前 / 落后几步的车身比。
+  */
+ int debrisSide = -1;
+ long debrisStep;
+ boolean debrisFront, debrisLanded;
+ WheelDebris debrisDense;
+ double debrisHit = 0, debrisAir = 0, debrisAirPen = 0;
+ void debrisCheck(WheelBodyState b) {
+  if (debris == null || debrisSide < 0) return;
+  if (debris.contacts() > 0) debrisLanded = true;
+  debrisDense.load(debris.save());
+  double x0 = kind == WheelKind.TRACK_HEAVY ? -5.0 : -3.0, x1 = 5.0, pf = TrackPose.plateFace(kind);
+  int own = debrisSide * N + (debrisFront ? 0 : N - 1);
+  double pen = 0.0;
+  for (int k = 0; k < debrisDense.points(); k++) {
+   double[] pw = debrisDense.point(k);
+   WheelVec q = b.toShip(new WheelVec(pw[0], pw[1], pw[2]));
+   for (int i = 0; i < N; i++) {
+    int c = debrisSide * N + i;
+    double dz = (q.z - anchors[c].z) * 16.0, lat = (q.x - anchors[c].x) * 16.0 * (rightSide[c] ? 1.0 : -1.0), y = (q.y - BY) * 16.0;
+    if (Math.abs(dz) >= 8.0) continue;
+    double d;
+    if (c == own) d = y > 0.0 && lat < pf ? Math.min(pf - lat, y) : 0.0;
+    else if (y >= 3.0 && y < 16.0 && lat < 8.0) d = Math.min(8.0 - Math.abs(dz), Math.min(Math.min(8.0 - lat, 16.0 - y), lat >= x1 ? y - 3.0 : 99.0));
+    else if (y >= 0.0 && y < 3.0 && lat < x1) d = Math.min(8.0 - Math.abs(dz), Math.min(x1 - lat, lat < x0 ? y : 99.0));
+    else if (y < 0.0 && lat >= x0 && lat < x1) d = Math.min(8.0 - Math.abs(dz), Math.min(x1 - lat, lat - x0));
+    else d = 0.0;
+    pen = Math.max(pen, d);
+   }
+  }
+  if (pen > 0.0) { debrisHit++; if (!debrisLanded) { debrisAir++; debrisAirPen = Math.max(debrisAirPen, pen); } }
+ }
  /** TR-6 H R1 打飞量（场景输出）：冲量那份速度 m/s、离开车身的速度（相对车身在轮心的点速度）m/s、断口离环带最近的距离 px。 */
  double kickImp = Double.NaN, kickRel = Double.NaN, breakOff = Double.NaN;
  /**
   * TR-6 H R1 打掉第 s 侧车头诱导轮（front）/ 车尾主动轮，同 ThrownWheelEntity.drop + TrackBlockEntity.applyHit：轮心（画面端轮位置）世界位姿；
-  * 冲量 TrackWheelKick.impulse（shell = 弹丸世界速度 m/s，null = 没有弹丸：默认大口径从外侧前方 45°），初速 = 车身点速度 + TrackWheelKick.velocity
-  * 去掉冲量那份，再在命中点（轮心逆着弹道退一个外缘半径、往上 hitUp 个外缘半径）WheelDebris.kick 冲量那份（偏心 → 翻滚）；转速 = 履带线速度 /
-  * 端轮半径 + 随机翻滚。同一发断这一排（TrackDamage.knockoffBreaksBelt）：断口 = 端轮弧上离命中点最近处（TrackDamage.breakOnWheel）→
+  * 离车初速 TrackWheelKick.launch（H R3：shell = 弹丸世界速度 m/s，null = 没有弹丸：默认大口径从外侧车头 30°；侧面来弹只掉下，前 / 后方来弹
+  * 顺弹道打飞），初速 = 车身点速度 + launch 去掉冲量那份，再在命中点（轮心逆着弹道退一个外缘半径、往上 hitUp 个外缘半径）WheelDebris.kick
+  * 冲量那份（TrackWheelKick.hitArm：只留绕轮轴那份偏心 → 翻滚）；转速 = 履带线速度 / 端轮半径（H R3 不加随机翻滚，seed 不再用）。同一发断这一排（TrackDamage.knockoffBreaksBelt）：断口 = 端轮弧上离命中点最近处（TrackDamage.breakOnWheel）→
   * TrackUnwind.nearestFraction → breakRow。返回断带链条（没断 = null）。
   */
  TrackUnwind shootEnd(int s, boolean front, long seed, double[] shell, int round, double hitUp) {
-  Random rnd = new Random(seed);
   WheelBodyState b = state();
   int[] pr = TrackPose.presets(kind)[shape];
   boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
@@ -291,17 +327,19 @@ public class TrackSimProbe {
   WheelVec ez = ex.cross(ey);
   double[] out = {ex.x, ex.y, ex.z}, up = {ey.x, ey.y, ey.z}, fwd = {fw.x, fw.y, fw.z};
   debris = new WheelDebris(kind, front);
-  double[] imp = TrackWheelKick.impulse(shell, round, debris.mass(), out, fwd, front), all = TrackWheelKick.velocity(imp, out, up);
+  debrisDense = new WheelDebris(kind, front, 3); debrisSide = s; debrisFront = front; debrisLanded = false; debrisHit = debrisAir = debrisAirPen = 0; debrisStep = step;
+  double[] kick = TrackWheelKick.launch(shell, round, debris, out, fwd, up);
+  double[] imp = {kick[0], kick[1], kick[2]}, all = {kick[3], kick[4], kick[5]};
   WheelVec pv = b.pointVelocity(hub), v = pv.add(new WheelVec(all[0] - imp[0], all[1] - imp[1], all[2] - imp[2]));
   double rc = (front ? TrackPose.idlerRho(kind) - TrackPose.beltPx(kind) / 2.0 : TrackPose.sprocketRho(kind)) / 16.0;
-  WheelVec om = ey.cross(fw).mul((last == null ? 0.0 : last.rollSpeed()[c]) / rc).addScaled(ey, (rnd.nextDouble() - 0.5) * 2.0).addScaled(fw, (rnd.nextDouble() - 0.5) * 2.0);
-  debris.place(hub.x, hub.y, hub.z, WheelDebris.quat(out, up, new double[]{ez.x, ez.y, ez.z}), new double[]{v.x, v.y, v.z}, new double[]{om.x, om.y, om.z},
-    rnd.nextBoolean() ? 1 : -1);
+  WheelVec om = ey.cross(fw).mul((last == null ? 0.0 : last.rollSpeed()[c]) / rc);
+  debris.place(hub.x, hub.y, hub.z, WheelDebris.quat(out, up, new double[]{ez.x, ez.y, ez.z}), new double[]{v.x, v.y, v.z}, new double[]{om.x, om.y, om.z}, -1.0);
   double[] d = TrackWheelKick.shellDir(shell, round, out, fwd);
   double R = debris.radius;
   WheelVec r = new WheelVec(-d[0] + up[0] * hitUp, -d[1] + up[1] * hitUp, -d[2] + up[2] * hitUp).mul(R);
   if (r.length() > R) r = r.mul(R / r.length());
-  debris.kick(r.x, r.y, r.z, imp[0], imp[1], imp[2]);
+  double[] arm = TrackWheelKick.hitArm(new double[]{r.x, r.y, r.z}, imp, out);
+  debris.kick(arm[0], arm[1], arm[2], imp[0], imp[1], imp[2]);
   kickImp = Math.sqrt(imp[0] * imp[0] + imp[1] * imp[1] + imp[2] * imp[2]);
   kickRel = Math.sqrt(all[0] * all[0] + all[1] * all[1] + all[2] * all[2]);
   gone[2 * s + (front ? 0 : 1)] = true;
@@ -315,6 +353,14 @@ public class TrackSimProbe {
   breakOff = Double.POSITIVE_INFINITY;
   for (double q = 0.0; q < lp.length; q += 0.05) { lp.point(q, pt); breakOff = Math.min(breakOff, Math.hypot(pt[0] - bp[1], pt[1] - bp[0])); }
   return breakRow(s, TrackUnwind.nearestFraction(lp, N, bp[1], bp[0]));
+ }
+ /** TR-6 H R3 弹丸世界速度 m/s：从第 s 侧外侧、来向角 deg（0° 正前、90° 正横、180° 正后，水平）打来。 */
+ double[] shellFrom(int s, double deg, double speed) {
+  WheelFrame f = rot();
+  WheelVec out = f.apply(new WheelVec(rightSide[s * N] ? 1 : -1, 0, 0));
+  double a = Math.toRadians(deg);
+  WheelVec dv = fwdW().mul(-Math.cos(a)).addScaled(out, -Math.sin(a)).mul(speed);
+  return new double[]{dv.x, dv.y, dv.z};
  }
  /** 弹丸世界速度 m/s：从第 s 侧外侧、车头方向（front；false = 车尾方向）45° 打进来，再往下 down（× 水平那份）。 */
  double[] shellAt(int s, boolean front, double speed, double down) {
@@ -517,7 +563,8 @@ public class TrackSimProbe {
  WheelBodyState solved;
  void tick() {
   if (step % 3 == 0) refresh();
-  if (debris != null && step % 3 == 0) debris.step(3 * DT, baseProbe());
+  if (debris != null && measure && step == debrisStep) debrisCheck(state());
+  if (debris != null && step % 3 == 0) { debris.step(3 * DT, baseProbe()); debrisStep += 3; }
   WheelBodyState b = state();
   solved = b;
   for (int i = 0; i < 2 * N; i++) specs[i] = specs[i].withCmd(cmd(i));
@@ -2300,7 +2347,8 @@ public class TrackSimProbe {
     out("dmgpart_" + t, "sprocket", TrackDamage.part(kind, TrackPose.REAR_END, pr[0], pr[1], -pr[1], TrackPose.sprocketY(kind) + pr[0]) == TrackDamage.END ? 1 : 0);
    }
    // TR-6 H R1 端轮被打飞、同一发断履带（用户 10-29「…被动能打飞出去的 而且同时时肯定会断履」）：右侧诱导轮 / 主动轮被大口径穿甲 200 m/s
-   // 从外侧车头方向（主动轮：外侧车尾方向）45° 打掉 → 轮子按弹的动量打飞（生产 TrackWheelKick + WheelDebris），断口在它的弧上离命中点最近那块板
+   // 从外侧车头方向（主动轮：外侧车尾方向）45° 打掉 → 轮子掉下（生产 TrackWheelKick + WheelDebris；H R3：45° 在侧面扇区边界上，只掉下不打飞，
+   // 命中点 / 断口不变；debrisAirPen = 着地前进本车多深，debrisHit 含着地后车拖过去碰上的），断口在它的弧上离命中点最近那块板
    // （TrackDamage.breakOnWheel → TrackUnwind.nearestFraction），断带链条边开边铺。平地 / 0.375 m 坎 / 倒车过坎：开着被打，之后断的那侧不驱动，
    // 拖着直走（同 TR-5"开 1 m"口径）；台阶：先开上 1 格台阶停稳再被打，倒着拖下台阶。画面 drawPen 照 "*" 门；断带链条在缺轮那头不绕没了的
    // 轮子（goneWrap：还按环带摆的车上板在被删轮子外上那段弧上的块数，H2 R1）。
@@ -2332,7 +2380,7 @@ public class TrackSimProbe {
      out(sc, "broke", u != null ? 1 : 0);
      out(sc, "done", u != null && u.state() == TrackUnwind.DONE ? 1 : 0);
      out(sc, "breakOff", p.breakOff);
-     out(sc, "kickImp", p.kickImp); out(sc, "kickRel", p.kickRel);
+     out(sc, "kickImp", p.kickImp); out(sc, "kickRel", p.kickRel); out(sc, "debrisHit", p.debrisHit); out(sc, "debrisAir", p.debrisAir); out(sc, "debrisAirPen", p.debrisAirPen);
      out(sc, "goneWrap", p.goneWrap);
      out(sc, "moved", p.pos.sub(st).length());
      // R3：断带链条在缺轮那头整条连着、不悬空、不叠进去、画面不跳（同 TR-5 断带链条每帧门）
@@ -2369,23 +2417,25 @@ public class TrackSimProbe {
      out(sc, "chainPen", p.chainPen);
      p.frameOut(sc, 0, 1); p.endOut(sc, u);
     }
-    // 演示（--dump）"诱导轮被打飞"：3 m/s 开着，右侧诱导轮被大口径穿甲从外侧车头方向打掉——弹往车尾、车体里打，轮子撞上车体 / 履带只弹回
-    // TrackWheelKick.REBOUND 倍（H R2），朝外侧掉出去三四米（往前那段多是 3 m/s 车速带着滚的）、落地翻滚侧躺睡下（生产 WheelDebris，同游戏实体）；同一发断履带，断口在诱导轮弧上，断带链条边开边铺；这一侧不驱动，拖着直走到铺完，刹停
-    if (dumping) {
+    // 演示"诱导轮被打飞"（H R3；--dump 时录回放）：3 m/s 开着，右侧诱导轮被大口径穿甲从外侧车头 30° 打掉（打飞扇区）——弹往车尾打，诱导轮被
+    // 往自己这一排里打，撞进履带、往外 + 往上蹦出侧裙（TrackWheelKick.launch），落在车侧、车开过去它从履带外侧往后过（生产 WheelDebris，同游戏实体）；
+    // 同一发断履带，断口在诱导轮弧上，断带链条边开边铺；这一侧不驱动，拖着直走到铺完，刹停。不录也跑：量轮子穿没穿本车（idlerShot_ debrisHit）
+    {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(1.5); p.measure = true;
-     p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); p.wheelRec = new ArrayList<>();
+     if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); p.wheelRec = new ArrayList<>(); }
      p.rpmL = p.rpmR = p.rpmFor(3); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
      p.run(2.0);
-     TrackUnwind u = p.shootEnd(1, true, 42, p.shellAt(1, true, 200.0, 0.0), TrackDamage.BIG_AP, 0.3);
+     TrackUnwind u = p.shootEnd(1, true, 42, p.shellFrom(1, 30.0, 200.0), TrackDamage.BIG_AP, 0.3);
      p.rpmL = p.rpmR = 0;
      p.towSpeed = 2.0; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      for (int t = 0; t < 60 * 3 || u != null && u.state() != TrackUnwind.DONE && t < 60 * 12; t++) p.tick();
      p.towSpeed = Double.NaN; p.brake = 1;
      p.run(2.5);
-     dump("idlerShot_" + kind.id, p, "3 m/s 开着右侧诱导轮被大口径穿甲从外侧车头方向打掉：弹往车尾、车体里打，轮子撞上车体 / 履带只弹回一点（0.35 倍），"
-       + "朝外侧掉出去三四米（往前那段多是车速带着滚的）、落地翻滚侧躺；同一发断履带，断口在诱导轮弧上，"
-       + "断带链条边开边铺；这一侧不驱动，拖着直走到铺完、刹停", "flat");
+     String sc = "idlerShot_" + kind.id;
+     out(sc, "debrisHit", p.debrisHit); out(sc, "debrisAir", p.debrisAir); out(sc, "debrisAirPen", p.debrisAirPen); out(sc, "kickImp", p.kickImp); out(sc, "kickRel", p.kickRel);
+     if (dumping) dump(sc, p, "3 m/s 开着右侧诱导轮被大口径穿甲从外侧车头 30° 打掉：弹往车尾打，诱导轮被往自己这排里打、撞进履带，往外往上蹦出侧裙，"
+       + "落在车侧，车开过去它从履带外侧往后过；同一发断履带，断口在诱导轮弧上，断带链条边开边铺；这一侧不驱动，拖着直走到铺完、刹停", "flat");
     }
    }
    // TR-6 H R1 ③ 每块履带板记耐久、跟着履带转（用户 10-29「…真实的打哪哪断」）：纯函数单测 + 机炮打几发断 + 开着车打同一块板两次：
@@ -3034,6 +3084,9 @@ GATES = [
     ("sprocketGone_", "breakOff", "<=", 1.0, "TR-6 H R1 断口在被打飞那只端轮的弧上"),
     ("idlerGone_", "done", ">=", 1, "TR-6 H R1 断带链条拖着铺完（整条落地）"),
     ("sprocketGone_", "done", ">=", 1, "TR-6 H R1 断带链条拖着铺完（整条落地）"),
+    ("idlerShot_", "debrisHit", "<=", 0, "TR-6 H R3 演示：3 m/s 开着从外侧车头 30° 打掉的诱导轮飞出去、落地、车开过去全程不穿本车（本排其余格负重轮 / 履带 / 侧裙、安装板以内车体；与车身同一时刻查）"),
+    ("idlerGone_", "debrisAirPen", "<=", 0.5, "TR-6 H R3 打掉的诱导轮着地前不穿本车（≤ 0.5 px：打掉后车速变了、轮子顺排漂过去擦边；着地后车再开过去碰上只记 debrisHit：轮子实体不与船碰撞）"),
+    ("sprocketGone_", "debrisAirPen", "<=", 0.5, "TR-6 H R3 打掉的主动轮着地前不穿本车（同上）"),
     ("platesunit_", "mapErr", "<=", 1e-3, "TR-6 H R1 ③ 命中点 → 板号：打在第 k 块板心算第 k 块（板坐标误差 ≤ 0.001 块；20 组随机减震）"),
     ("platesunit_", "splitErr", "<=", 1e-3, "TR-6 H R1 ③ 离销 0.2 节距以内两块分伤：销上各半、离销 0.1 分 1/4、板心 ±0.25 内全归这块"),
     ("platesunit_", "drawErr", "<=", 0.15, "TR-6 H R1 ③ 渲染器按板相位摆出来的第 k 块就是记耐久的第 k 块（变暗跟着那块走；板坐标差 ≤ 0.15 块）"),

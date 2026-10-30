@@ -33,6 +33,11 @@ public final class WheelDebris {
 	public static final double ROLL_RESIST = 0.25;
 	/** 倒下：地速 m/s 以下、轮轴朝上分量以下才加；倍数（× 轮缘线接触的扶正角加速度 g·半宽 / I）；每次慢下来最多加几 s。 */
 	public static final double TIP_SPEED = 1.5, TIP_FLAT = 0.6, TIP_GAIN = 1.25, TIP_TIME = 2.0;
+	/**
+	 * H R3 倒向：轮轴朝上分量在这以内（歪不到 ~15°）按生成时给的倒向倒（打掉的端轮给"往外"：轮子就在履带旁，往车上倒会穿过
+	 * 履带 / 车体；落地磕一下歪的那一点不算数），歪得更多才顺着已经歪的那边倒。
+	 */
+	public static final double TIP_BIAS = 0.25;
 	/** 快停了（地速 / 角速度以下）再加一点阻尼（1/s），帮它落定。 */
 	public static final double SETTLE_V = 0.25, SETTLE_W = 1.0, SETTLE_RATE = 3.0;
 	/** 斜着用轮缘棱着地（轮轴朝上分量 ≥ TIP_FLAT、还没躺平）时棱啃地的阻尼（1/s）：不像硬币那样在地上转圈晃很久（欧拉盘）。 */
@@ -75,7 +80,7 @@ public final class WheelDebris {
 	private boolean asleep;
 	private double still, age, tipTime;
 	private int contacts, sleepCheck;
-	/** 立着正好竖直时往哪边倒（生成时随机定）。 */
+	/** 立着（轮轴朝上分量 ≤ {@link #TIP_BIAS}）时往哪边倒（生成时给定；打掉的端轮 = 往外）。 */
 	private double tipSign = 1.0;
 
 	// 每小步的接触（世界系）：点离质心 r、法线 n、穿深、累加法向冲量 / 摩擦冲量、反弹目标
@@ -349,7 +354,7 @@ public final class WheelDebris {
 		if (sp > TIP_SPEED) tipTime = 0.0;
 		if (contacts > 0 && Math.abs(ay) < TIP_FLAT && sp < TIP_SPEED && tipTime < TIP_TIME) {
 			// 往轮轴变竖直的方向转：ω 沿 −s·(up × a) 时 a_y 往 s 那边变；up × a = (az, 0, −ax)
-			double s = Math.abs(ay) > 1e-3 ? Math.signum(ay) : tipSign, kx = rot[6], kz = -rot[0], kl = Math.sqrt(kx * kx + kz * kz);
+			double s = Math.abs(ay) > TIP_BIAS ? Math.signum(ay) : tipSign, kx = rot[6], kz = -rot[0], kl = Math.sqrt(kx * kx + kz * kz);
 			if (kl > 1e-9) {
 				double a = TIP_GAIN * G * halfWidth * (1.0 - sp / TIP_SPEED) * h;
 				lx += -s * kx / kl * a;
