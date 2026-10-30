@@ -53,7 +53,7 @@ public final class TrackChainProbe implements WheelHeightProbe {
 		double g = base == null ? Double.NaN : base.top(x, z, yTop, yBottom);
 		for (TrackChainLayer l : layers) {
 			if (l == null) continue;
-			double c = l.top(x, z, ramp, -1);
+			double c = l.topPending(x, z, ramp);
 			if (c <= yTop && c >= yBottom && !(c <= g)) g = c;
 		}
 		return g;

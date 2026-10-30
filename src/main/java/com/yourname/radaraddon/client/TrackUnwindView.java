@@ -116,7 +116,8 @@ public class TrackUnwindView {
 		for (int j = 0; j < m; j++) {
 			int i = slots[j];
 			boolean end = j == 0 || j == m - 1;
-			shade[j] = end ? 0.4f : 1.0f;
+			// 断头两块焦黑；其余按它在履带上时的耐久（TR-6 H R1 ③：链上第 j 块 = 记耐久的第 ringPlate(j) 块）
+			shade[j] = Math.min(end ? 0.4f : 1.0f, TrackRenderer.shade(be.plateHp(u.ringPlate(j))));
 			if (i == TrackUnwind.ON_LOOP) {
 				// 还在车上：环带坐标（右侧）→ 模型（左侧 z / 角取反）
 				posX[j] = 0f;

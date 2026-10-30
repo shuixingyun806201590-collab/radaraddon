@@ -1,25 +1,26 @@
-# 履带平衡肘（VVSS 式双轮转向架）：软限位 LCP、按支点算的限位 / 阻尼、多落点比较
+# 履带平衡肘（VVSS 式双轮转向架）：按支点的限位 / 封顶、过台阶顶上限
 
-- 状态：离线仿真 / 资源检查已过；游戏待验
-- 适用范围：`TrackBogie`、`WheelVehicleSolver.bogieSprings`、`TrackPose.bogie`、`TrackBlockEntity`（NBT `TrackBogie`）、`client.TrackRenderer`；2026-10-29
-- 检索词：履带 平衡肘 转向架 VVSS 支架 摆臂 横弹簧 软限位 载荷差 离地次数 落点
-- 来源：[TR-6](../../docs/ai/tasks/2026-10-29-tracks-tr6.md) F；母经验 [履带](tracks.md)；`test_track_sim.py`（bogie*）、`test_track_assets.py`、`animcheck.py`
+- 状态：离线仿真除 F1 roadG / roadMax 外已过（F R1 变更申请待定）；游戏待验
+- 适用范围：`TrackBogie`、`WheelVehicleSolver.bogieSprings`、`TrackPose.bogie`、`TrackBlockEntity`（NBT `TrackBogie`）；2026-10-29
+- 检索词：履带 平衡肘 转向架 VVSS 软限位 载荷差 顶上限 硬接触 锯齿 台阶辅助
+- 来源：[TR-6](../../docs/ai/tasks/2026-10-29-tracks-tr6.md) F / F R1；`test_track_sim.py`（bogie*，`--verbose` 的 midHard / midNear）
 
 ## 事实与根因
-- 卡上的 LCP 只替换 kx + cv；限位块、回弹封顶（xdot < 0）、防倾杆照每轮算 → 摆角在限位内两轮载荷差 25–200%（一压一伸那轮先封顶、对面那组离地时防倾杆只拉一轮）。
-- 阻尼按平均速度取一个 c（压缩 / 回弹）→ 一压一伸时比两只独立轮多出来，台阶顶撞那一下峰值多 0.3%。
-- 单次过台阶的峰值 g / 离地次数随落点抖 ±30%（扭杆独立自己 3.2–4.7 g），一次跑比不出平衡肘本身的好坏；组里后轮碰台阶棱 1–5 帧也算一次离地。
+- LCP 只换 kx + cv、限位块 / 回弹封顶 / 防倾杆照每轮算 → 限位内两轮载荷差 25–200%，所以 F 把三者改按支点。
+- 代价（F R1）：重型翘在台阶斜坡上每轮 ≈ 3× 静载、组内高差 2h ≈ 1.8 px；限位块按支点 P 起作用（凸性），P ≈ 3.6 px，领先轮
+  P + h ≈ 4.5 px，挡泥板上限 4.58（静载起只剩 2.34 px）；回弹封顶按支点速度，车身绕领先轮点头时整组被封到 1.5× 静载。
+  窗内中间格顶上限 199 次、次次 491 kN（HARD_CAP）vs 扭杆 8 次 ≤ 218 kN。H 推测的"D 太小"不成立（D 0–2 px 都 4.3–4.5）。
+- 触发：台阶辅助斜坡建在随轮走的 0.25 m 采样格上，轮下斜坡每 0.25 m 跳一次（≤ 15 cm / 步，实测 5–9 cm），余量小于一跳就硬顶。
+- 峰值 g = |ΣF| / m：平衡肘线性段 Fa + Fb 与扭杆同，只去掉组内 ±D 的俯仰刚度 / 阻尼；16 次合计也随规则抖 ±20%。
 
 ## 修复与反例
-- 有效：限位块挂在支架上（按支点 P）、回弹封顶 / 上限分档 / 防倾杆按支点、对面那组任一轮着地就连；阻尼 = 两轮阻尼力（各按自己压缩 / 回弹取 c）的平均，两轮各一份。
-- 有效：比较用 16 次（停着起步 / 3 m/s × 8 个落点）合计，离地只算着地 ≥ 0.1 s 以后的；求解器按标志 + 挂点配对，负重轮没了 `TRACK_LOST` 清平衡肘位。
-- 无效：D 加大（轻型 ≥ 1.5 px）支架把另一轮拉离地更多（轻型一排只有一组，台阶顶上车身在支点上翘）；离地那臂靠伸到底限位（单轮式改 xb = 0）不改善。
-- 现取 D 轻 0.75 / 重 1.0 px（`TrackPose.bogieSwing`）；轻型"另一轮离地比例"只比独立好 1%，改求解器后先跑 bogieStep。
-- 坑：`WheelVehicleSolver` 引了 `TrackBogie` 后，其余 6 个车轮仿真（vs_wheel / landing_gear / car_tire / deck_wheel，emals / arrest 复用 deck）
-  的 PURE 列表没加它 → javac 失败、从 F 合入起没跑；求解器加新依赖要同步加进这 4 个列表并全跑。
+- 有效（F）：三者按支点、阻尼取两轮阻尼力平均、16 次合计、离地只算着地 ≥ 0.1 s 后。
+- 无效（F R1）：D / STOP 扫；每臂限位块（重 4.61、载荷差 136%）；每臂限位块经平衡肘平分 + 两臂都伸才封（重 2.88、轻 5 项退）；
+  只给重型 + D 0.25（重 2.67 / 3.25，仍 > 2.42）；限位 / 阻尼 / 封顶全按每轮（重 2.55、轻 2.83）；支点限位块提前 D（重 5.20）；
+  轻型只改回弹规则 roadG 过但 mateOff 0.208–0.210 > 0.190。
+- 去锯齿实验（世界对齐采样）后重型平分每臂限位块全过，轻型 mateOff 0.318 vs 0.075：轻型一排一组在支点上翘是平衡肘本身。
+- 坑：求解器加新依赖要同步 4 个车轮仿真 PURE 列表并全跑。
 
-## 验证
-全部车轮类仿真 + `test_track_sim.py`（bogieRest / bogieStep / bogieBump）、`test_track_assets.py`（姿态三份同式、配对、LCP 单元）、`animcheck.py`（4 / 5 格平衡肘满摆角）。
-
-## 定位
-`TrackBogie.springs/mates/role`、`WheelVehicleSolver.bogieSprings`、`TrackBlockEntity.bogieMate/trackFlags`、`TrackAdjust.toggleBogie`、`geometry.bogie_pose`、预览 `bogiePose`。
+## 验证 / 定位
+全部车轮类仿真 + `test_track_sim.py`（bogieRest / Step / Bump）、`test_track_assets.py`、`animcheck.py`；
+`TrackBogie.springs/mates/role`、`WheelVehicleSolver.bogieSprings`、`WheelGround.line`（采样格）、`geometry.bogie_pose`。

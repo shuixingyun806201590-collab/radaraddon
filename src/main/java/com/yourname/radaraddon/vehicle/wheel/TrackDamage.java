@@ -23,8 +23,23 @@ public final class TrackDamage {
 	public static final double THROW_AFTER = 1.5;
 	/** 诱导轮坏了以后再开这么多 m 脱带。 */
 	public static final double SLACK_THROW = 4.0;
-	/** 每发伤害：大炮穿甲 / 破甲射流一发打断（> FULL），机炮穿甲 4 发、高速穿甲（APDS / 脱壳）3 发。 */
-	public static final double DMG_BIG = 120.0, DMG_HEAT = 120.0, DMG_AUTO = 25.0, DMG_AUTO_FAST = 35.0;
+	/**
+	 * 每发伤害：大炮穿甲 / 破甲射流一发打断（> FULL）；机炮穿甲 / 高速穿甲（APDS / 脱壳）打同一块板心都是 3 发。
+	 * <p>TR-6 H R4 机炮平衡（协调 10-30，用户授权）：板按块记、跟着履带转，一发再波及前后相邻一块 {@link TrackPlates#SPLASH}。测法 =
+	 * {@code test_track_sim.py autoHits}：静载环带（轻 5 格 / 重 6 格），瞄下段第 2 格，命中点沿履带正态散布 σ，打到某块到 0 为止，2000 次平均；
+	 * 开动 = 车 3 m/s、每 0.25 s 一发（瞄点跟着车身，履带在下面走）。结果（轻 / 重）：
+	 * <ul>
+	 *   <li>机炮 38（原 25、无波及）：静止同一块板心 3 发（原 4）；散布 0.25 m 静止 4.7 / 4.7（原 9.8 / 9.8）；开动散布 0.25 m 27.4 / 33.3（原 67 / 83）；
+	 *       侧裙后（× 0.6）散布 0.25 m 静止 7.8 / 7.9（× 1.67，原 × 1.74）、板心 5 发、开动 56 / 71；</li>
+	 *   <li>高速穿甲 45（原 35）：板心 3 发、散布 0.25 m 静止 3.9、开动 20.7 / 24.8（原 39 / 47）；≥ 50 板心就 2 发了（TR-4 机炮 3–5 发）；</li>
+	 *   <li>大口径穿甲照旧一发断命中那块：同一瞄点、板相位随机一发断的比例 100%（原 73% / 72%：打在销附近两块各分 60 都不到 0；
+	 *       {@link TrackPlates#hit} 一发够断的不再分伤）。</li>
+	 * </ul>
+	 * 目标里"散布 0.25 m 静止 6–8 发"与"板心 3 发""开动 25–35 发"冲突：带波及时板心 3 发要每发 ≥ 33.4，这时散布静止已只有 5.3、重型开动 39.9；
+	 * 散布静止 ≥ 6 要每发 ≤ 30（板心变 4 发）。开动 / 静止散布之比实测轻 5.3–6.1、重 6.3–8.6（不带波及、每发 35 时 5.8 / 7.1），两个都满足要
+	 * ≤ 35 / 6 ≈ 5.8。取板心 3 发与开动（用户原问的是行驶中 67–83 发才断），散布静止 4.7。
+	 */
+	public static final double DMG_BIG = 120.0, DMG_HEAT = 120.0, DMG_AUTO = 38.0, DMG_AUTO_FAST = 45.0;
 	/** 侧裙挡掉的比例：破甲射流 60%、机炮弹 40%（大炮穿甲不挡）。 */
 	public static final double SKIRT_HEAT = 0.6, SKIRT_AUTO = 0.4;
 
@@ -98,6 +113,25 @@ public final class TrackDamage {
 				|| k.endsWith(":shot");
 		if (!ap) return false;
 		return !(k.contains("machine_gun") || k.contains("machinegun") || k.contains("bullet") || k.contains("flak"));
+	}
+
+	/**
+	 * TR-6 H R1 端轮被打飞（耐久打到 0 那一发）同一发断这一排履带（用户 10-29「…同时时肯定会断履」）：车头格 / 车尾格、这一排还完好 → true；
+	 * 断口在被打飞那只端轮的弧上（{@link #breakOnWheel}），走 TR-5 断带链条（不再是诱导轮坏"开 {@link #SLACK_THROW} m 甩带"）。
+	 * 单独一格（整圈只绕主动轮）→ false：整圈跟着掉（排尾格直接甩带）；已经断了 / 甩掉的排不再断。
+	 */
+	public static boolean knockoffBreaksBelt(int type, int rowState) {
+		return (type == TrackPose.FRONT_END || type == TrackPose.REAR_END) && rowState == OK;
+	}
+
+	/**
+	 * TR-6 H R1 断口：端轮（圆心 (cz, cy)、履带中心线半径 ρ，px）弧上离命中点 (hz, hy) 最近的那一点 {z, y}（命中点正在圆心上 → 圆顶）。
+	 * 坐标随调用方（本格模型 / 排环带坐标都行：只要同一套）。
+	 */
+	public static double[] breakOnWheel(double cz, double cy, double rho, double hz, double hy) {
+		double dz = hz - cz, dy = hy - cy, l = Math.sqrt(dz * dz + dy * dy);
+		if (!(l > 1e-9)) return new double[]{cz, cy + rho};
+		return new double[]{cz + rho * dz / l, cy + rho * dy / l};
 	}
 
 	/** TR-5 光负重轮接地外形每个圆的最大压缩（与 {@link #bareShoe} 对应，同 {@link TrackPose#shoeCaps}）。 */

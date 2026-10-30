@@ -83,7 +83,7 @@ public final class TrackShellScope {
 		lastKey = key;
 		boolean big = !p.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("autocannon");
 		int round = TrackArmor.roundOf(p, big);
-		if (round >= 0) TrackArmor.hit(level, pos, p.position(), round, !big && TrackArmor.fast(p));
+		if (round >= 0) TrackArmor.hit(level, pos, p.position(), round, !big && TrackArmor.fast(p), p.getDeltaMovement().scale(20.0));
 		return true;
 	}
 }

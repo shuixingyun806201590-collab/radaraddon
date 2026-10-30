@@ -31,7 +31,10 @@ public final class WheelDebris {
 	public static final double FRICTION = 0.7;
 	/** 滚阻系数（滚阻力矩 = 系数 × 法向力 × 半径）。 */
 	public static final double ROLL_RESIST = 0.25;
-	/** 倒下：地速 m/s 以下、轮轴朝上分量以下才加；倍数（× 轮缘线接触的扶正角加速度 g·半宽 / I）；每次慢下来最多加几 s。 */
+	/**
+	 * 倒下：地速 m/s 以下、轮轴朝上分量以下才加；倍数（× 轮缘线接触的扶正角加速度 g·半宽 / I）；每次慢下来最多加几 s。
+	 * H R5 试过加大倍数（2 / 2.5 / 3）：推得猛了绕质心转、内侧轮缘甩进侧裙下沿，结果随倍数乱跳，3 还让打飞 40 m 的轮子坡上 10 s 睡不下；不改。
+	 */
 	public static final double TIP_SPEED = 1.5, TIP_FLAT = 0.6, TIP_GAIN = 1.25, TIP_TIME = 2.0;
 	/** 快停了（地速 / 角速度以下）再加一点阻尼（1/s），帮它落定。 */
 	public static final double SETTLE_V = 0.25, SETTLE_W = 1.0, SETTLE_RATE = 3.0;
@@ -45,6 +48,13 @@ public final class WheelDebris {
 	private static final double PROBE_E = 0.06, STEP_SLOPE = 1.2;
 	/** 整数格线两侧列高差超过这么多 m 才算一条台阶棱（半砖 0.5 也算）。 */
 	private static final double EDGE_MIN = 0.05;
+	/**
+	 * TR-6 H R1 轮重（打飞初速 = 冲量 / 轮重，{@link TrackWheelKick}）：钢 7850 kg/m³ × 外缘圆柱体积 × 实心率 0.1（两片压制轮盘 + 轮毂，
+	 * 中间是空的）——轻型诱导轮约 103 kg、重型约 261 kg，轻 / 重主动轮约 119 / 293 kg（同量级真车的诱导轮 / 主动轮）。
+	 */
+	public static final double STEEL_DENSITY = 7850.0, FILL = 0.1;
+	/** 打飞时偏心冲量给的翻滚角速度上限 rad/s。 */
+	public static final double SPIN_MAX = 30.0;
 	/** art/track/geometry.py KINDS 的 x0 / x1（px）、GAP、主动轮齿高（同值，测试核对）。 */
 	static final double LIGHT_X0 = -3.0, LIGHT_X1 = 5.0, HEAVY_X0 = -5.0, HEAVY_X1 = 5.0, GAP = 0.75, LIGHT_TOOTH = 1.4, HEAVY_TOOTH = 1.8;
 
@@ -68,7 +78,10 @@ public final class WheelDebris {
 	private boolean asleep;
 	private double still, age, tipTime;
 	private int contacts, sleepCheck;
-	/** 立着正好竖直时往哪边倒（生成时随机定）。 */
+	/**
+	 * 慢下来要倒（轮轴朝上分量 &lt; {@link #TIP_FLAT}）时往哪边倒（生成时给定；打掉的端轮 = 往外）。H R5 一律按它倒：轮子就在履带旁，原来歪过 ~15°
+	 * 就顺着歪的那边倒（H R3 TIP_BIAS），落地磕得往里歪的轮子会边滚边往车那边拐、再往车上倒。
+	 */
 	private double tipSign = 1.0;
 
 	// 每小步的接触（世界系）：点离质心 r、法线 n、穿深、累加法向冲量 / 摩擦冲量、反弹目标
@@ -156,6 +169,34 @@ public final class WheelDebris {
 	/** 上一小步的接触数（测试 / 调试）。 */
 	public int contacts() { return contacts; }
 
+	/** 轮重 kg（{@link #STEEL_DENSITY} × π R² × 两片轮总宽 × {@link #FILL}）。 */
+	public double mass() {
+		return STEEL_DENSITY * Math.PI * radius * radius * 2.0 * halfWidth * FILL;
+	}
+
+	/**
+	 * TR-6 H R1 一次冲量：世界点（离质心 r m）上给速度 Δv（= 冲量 / 轮重，m/s）：线速度加 Δv、角动量加 r × Δv（偏心命中翻滚），角速度大小夹到
+	 * {@link #SPIN_MAX}。醒过来。先 {@link #place}。
+	 */
+	public void kick(double rx, double ry, double rz, double dvx, double dvy, double dvz) {
+		vx += dvx;
+		vy += dvy;
+		vz += dvz;
+		lx += ry * dvz - rz * dvy;
+		ly += rz * dvx - rx * dvz;
+		lz += rx * dvy - ry * dvx;
+		double[] w = omega();
+		double sp = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+		if (sp > SPIN_MAX) {
+			double k = SPIN_MAX / sp;
+			lx *= k;
+			ly *= k;
+			lz *= k;
+		}
+		asleep = false;
+		still = 0.0;
+	}
+
 	/** 质心在车上模型里的 x px（两片轮中点 = {@code x_c}）：生成 / 画面用。 */
 	public static double hubX(WheelKind kind) {
 		return kind == WheelKind.TRACK_HEAVY ? (HEAVY_X0 + HEAVY_X1) / 2.0 : (LIGHT_X0 + LIGHT_X1) / 2.0;
@@ -178,7 +219,8 @@ public final class WheelDebris {
 	}
 
 	/**
-	 * 放到世界里：位置（质心）、朝向（本体 → 世界四元数 w x y z）、线速度、角速度（世界系 rad/s）；醒着。{@code tipSide} 决定正好竖直时往哪边倒。
+	 * 放到世界里：位置（质心）、朝向（本体 → 世界四元数 w x y z）、线速度、角速度（世界系 rad/s）；醒着。{@code tipSide} 决定慢下来倒的时候往哪边倒
+	 * （正 = 本体 +x 那端朝上，H R5 起不管已经往哪边歪）。
 	 */
 	public void place(double x, double y, double z, double[] q, double[] v, double[] w, double tipSide) {
 		px = x;
@@ -314,7 +356,7 @@ public final class WheelDebris {
 		if (sp > TIP_SPEED) tipTime = 0.0;
 		if (contacts > 0 && Math.abs(ay) < TIP_FLAT && sp < TIP_SPEED && tipTime < TIP_TIME) {
 			// 往轮轴变竖直的方向转：ω 沿 −s·(up × a) 时 a_y 往 s 那边变；up × a = (az, 0, −ax)
-			double s = Math.abs(ay) > 1e-3 ? Math.signum(ay) : tipSign, kx = rot[6], kz = -rot[0], kl = Math.sqrt(kx * kx + kz * kz);
+			double s = tipSign, kx = rot[6], kz = -rot[0], kl = Math.sqrt(kx * kx + kz * kz);
 			if (kl > 1e-9) {
 				double a = TIP_GAIN * G * halfWidth * (1.0 - sp / TIP_SPEED) * h;
 				lx += -s * kx / kl * a;
