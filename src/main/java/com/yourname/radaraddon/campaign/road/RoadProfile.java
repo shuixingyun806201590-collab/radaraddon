@@ -145,7 +145,7 @@ public final class RoadProfile {
             else if (diff > 0) k = RoadKind.FILL;
             else if (diff < 0) k = RoadKind.CUT;
             else k = RoadKind.GROUND;
-            if (!p.mut(RoadParams.MUT_NO_APRON) && (Math.hypot(e.px[i] - e.px[0], e.pz[i] - e.pz[0]) < p.apron || Math.hypot(e.px[i] - e.px[n - 1], e.pz[i] - e.pz[n - 1]) < p.apron)) k = RoadKind.APRON;
+            if (e.a != e.b && !p.mut(RoadParams.MUT_NO_APRON) && (Math.hypot(e.px[i] - e.px[0], e.pz[i] - e.pz[0]) < p.apron || Math.hypot(e.px[i] - e.px[n - 1], e.pz[i] - e.pz[n - 1]) < p.apron)) k = RoadKind.APRON; // a ring (a == b) joins built roads: no apron
             if (e.kind.length == n && e.kind[i] == RoadKind.GAP) k = RoadKind.GAP; // ferry gap set by the planner
             kind[i] = k;
             double span = i == 0 ? 0 : dist[i] - dist[i - 1];

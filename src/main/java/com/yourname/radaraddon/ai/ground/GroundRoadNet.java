@@ -33,6 +33,7 @@ public final class GroundRoadNet {
 		for (int i = 0; i < g.vertices.size(); i++) index[i] = graph.addVertex(g.vertices.get(i).x + 0.5, g.vertices.get(i).z + 0.5);
 		for (RoadEdge e : g.edges) {
 			if (e == null || !e.usable()) continue;
+			if (e.a == e.b) continue; // RD-3 ring round a node (both ends on the same vertex): not a link between vertices
 			int a = -1, b = -1;
 			for (int i = 0; i < g.vertices.size(); i++) {
 				if (g.vertices.get(i).id == e.a) a = i;

@@ -123,7 +123,7 @@ public final class RoadPlanner {
     private RoadRouter coarse;
     private RoadHeights coarseHeights;
     private RoadMask corridor;
-    private boolean wide, ferryMode;
+    private boolean wide, ferryMode, detour;
     /** RD-3: sea bridges longer than trussMin planned in this zone so far. */
     private int trussBridges;
     private Set<Long> coarseForbidden = new HashSet<>();
@@ -160,7 +160,10 @@ public final class RoadPlanner {
                 else {
                     // bounded by the pair's length: a search that floods a land component looking for a short crossing gives up early
                     int cells = (int) Math.ceil(a.dist(b) / (p.cell * COARSE));
-                    coarse.limit(p.coarseMaxExpansions).probeLimit(Math.max(3000, cells * p.coarseProbesPerCell)).ferry(ferryMode);
+                    int probes = Math.max(3000, cells * p.coarseProbesPerCell);
+                    // RD-3 (screenshot: a coast the road could have followed was crossed as a ferry): the retry looks further round
+                    if (detour) probes = probes + Math.min(probes * (p.coastDetourFactor - 1), 8000); // bounded: a sea that really separates must still leave the ferry search its budget
+                    coarse.limit(detour ? p.coarseMaxExpansions * p.coastDetourFactor : p.coarseMaxExpansions).probeLimit(probes).ferry(ferryMode);
                     if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) coarse.spanLimit(p.bridgeMaxSpan);
                 }
                 stage = ferryMode ? "coarse-ferry" : "coarse";
@@ -175,7 +178,13 @@ public final class RoadPlanner {
                     corridor = corridorOf(coarsePath, p.corridor);
                     wide = false;
                 } else if (p.mut(RoadParams.MUT_FULL_GRID)) log.append("coarse miss ").append(a).append('-').append(b).append('\n');
-                else if (!ferryMode) { // no way round with crossings ≤ bridgeMaxSpan within budget: route over the water, ferry gap
+                else if (!ferryMode && !detour && pairIndex < mstPairs && !p.mut(RoadParams.MUT_NO_SEA_BRIDGE)) {
+                    // RD-3: before giving the pair up to the water, search once more with a larger budget: along the coast round a bay
+                    log.append("coast detour ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append('\n');
+                    detour = true;
+                    coarse = null;
+                    continue;
+                } else if (!ferryMode) { // no way round with crossings ≤ bridgeMaxSpan within budget: route over the water, ferry gap
                     separated.add(new int[]{pr[0], pr[1]});
                     if (pairIndex >= mstPairs) { // a loop that needs a ferry adds no redundancy
                         log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", loop dropped\n");
@@ -185,6 +194,7 @@ public final class RoadPlanner {
                     }
                     log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", ferry route\n");
                     ferryMode = true;
+                    if (detour) edgeProbes0 = heights.probes(); // RD-3: the ferry search gets its own budget after a failed coast detour
                     coarse = null;
                     continue;
                 } else { unroutable(a, b, "coarse miss after " + coarse.expansions()); coarse = null; return; }
@@ -380,6 +390,7 @@ public final class RoadPlanner {
         coarsePath = null;
         wide = false;
         ferryMode = false;
+        detour = false;
         forbidden = new HashSet<>();
         coarseForbidden = new HashSet<>();
         edgeProbes0 = -1;
@@ -408,10 +419,74 @@ public final class RoadPlanner {
     }
 
     private void finish() {
+        if (!p.mut(RoadParams.MUT_NO_RING)) rings();
         result.planNanos = System.nanoTime() - started;
         result.planExpansions = totalExpansions;
         result.planProbes = heights.probes();
         result.invalidate();
+    }
+
+    /**
+     * RD-3 (user 10-30: roads stopped short of every node, two lines that never met): at each vertex the edges' first built samples
+     * (just past the apron) are joined by arcs round the vertex, like a ring road round a town, leaving out the widest gap between
+     * neighbouring ends (half a ring or more, never a full circle through the open side). A ring edge has both ends on the vertex
+     * (a == b), no apron, and takes the heights of the roads it joins (shared cells); an arc over a blocked cell is left out.
+     */
+    private void rings() {
+        result.edges.removeIf(x -> x.a == x.b && x.done.length == 0); // re-made every plan (a built one stays until rebuilt)
+        for (RoadVertex v : vertices) {
+            List<double[]> ends = new ArrayList<>(); // angle, x, z, radius
+            for (RoadEdge e : result.edges) {
+                if (!e.usable() || e.a == e.b || (e.a != v.id && e.b != v.id) || e.px.length < 2) continue;
+                boolean fromA = e.a == v.id;
+                for (int k = 0; k < e.px.length; k++) {
+                    int i = fromA ? k : e.px.length - 1 - k;
+                    double r = Math.hypot(e.px[i] - v.x, e.pz[i] - v.z);
+                    if (r < p.apron + p.ringOffset) continue; // outside the node's pads, with room for the ring's own verge and batter
+                    if (i < e.kind.length && !RoadKind.built(e.kind[i])) break; // the road leaves this node over a ferry gap
+                    ends.add(new double[]{Math.atan2(e.pz[i] - v.z, e.px[i] - v.x), e.px[i], e.pz[i], r, i < e.py.length ? e.py[i] : 0});
+                    break;
+                }
+            }
+            if (ends.size() < 2) continue;
+            ends.sort((u, w) -> Double.compare(u[0], w[0]));
+            int m = ends.size(), skip = 0;
+            double widest = -1;
+            for (int j = 0; j < m; j++) {
+                double gap = j + 1 < m ? ends.get(j + 1)[0] - ends.get(j)[0] : ends.get(0)[0] + 2 * Math.PI - ends.get(j)[0];
+                if (gap > widest) { widest = gap; skip = j; }
+            }
+            for (int j = 0; j < m; j++) {
+                if (j == skip) continue;
+                double[] s0 = ends.get(j), s1 = ends.get((j + 1) % m);
+                double a0 = s0[0], a1 = s1[0] < a0 ? s1[0] + 2 * Math.PI : s1[0];
+                if (a1 - a0 < 1e-3 || a1 - a0 > 2 * Math.PI - 1e-3) continue; // two roads leave the node at the same spot: they meet already
+                double r0 = s0[3], r1 = s1[3], arc = (a1 - a0) * (r0 + r1) / 2;
+                if (arc < 6) continue; // the two roads already meet here
+                if (Math.abs(s0[4] - s1[4]) > arc * p.maxGrade * 0.8) continue; // ends too far apart in height for the grade (a bridge ramp beside a ground road)
+                int n = Math.max(2, (int) Math.ceil(arc / FINE)) + 1;
+                int[] xs = new int[n], zs = new int[n];
+                boolean ok = true;
+                for (int k = 0; k < n && ok; k++) {
+                    double t = k / (double) (n - 1), an = a0 + (a1 - a0) * t, r = r0 + (r1 - r0) * t;
+                    xs[k] = k == 0 ? (int) s0[1] : k == n - 1 ? (int) s1[1] : (int) Math.round(v.x + Math.cos(an) * r);
+                    zs[k] = k == 0 ? (int) s0[2] : k == n - 1 ? (int) s1[2] : (int) Math.round(v.z + Math.sin(an) * r);
+                    if (heights.at(heights.cellOf(xs[k]), heights.cellOf(zs[k]))[2] != 0) ok = false;
+                }
+                if (!ok) continue;
+                RoadEdge e = new RoadEdge();
+                e.id = result.nextEdge++;
+                e.a = e.b = v.id;
+                e.px = xs;
+                e.pz = zs;
+                e.kind = new byte[n];
+                e.state = RoadEdge.PLANNED;
+                e.straight = Math.hypot(xs[n - 1] - xs[0], zs[n - 1] - zs[0]);
+                RoadProfile.design(e, heights, p, reuseY);
+                result.edges.add(e);
+                log.append("ring ").append(v).append(' ').append(Math.round(arc)).append("b\n");
+            }
+        }
     }
 
     public RoadHeights heights() {

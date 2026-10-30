@@ -64,6 +64,8 @@ public final class RoadParams {
     public int pierSpacing = 8;
     /** Dips narrower than this (blocks along the road) are bridged at rim level; ridges narrower than it and lower than 2×cutLimit are cut through. */
     public double dipWindow = 48;
+    /** RD-3: the ring road joining the roads at a node runs this far outside the apron. */
+    public int ringOffset = 12;
     /** Last blocks of an edge next to a node are not built (the node's own pads sit there). */
     public int apron = 20;
 
@@ -112,6 +114,8 @@ public final class RoadParams {
      * looking for a way round with crossings ≤ bridgeMaxSpan means "no short crossing": the pair is routed as a ferry.
      */
     public int coarseProbesPerCell = 64;
+    /** RD-3: a pair whose coarse search found no short crossing is searched once more with this many times the budget (a way round a bay) before it becomes a ferry. */
+    public int coastDetourFactor = 3;
     /** Coarse-grid expansions cap (expansions over memoised cells are cheap; {@link #coarseProbesPerCell} is the real limit). */
     public int coarseMaxExpansions = 60_000;
     /** Corridor half-width in coarse cells; a miss retries once at the wide half-width, never the whole zone. */
@@ -152,7 +156,9 @@ public final class RoadParams {
             /** no truss: a 300–800 block crossing is a row of stone arches and the per-zone limit is off. */
             MUT_NO_TRUSS = 19,
             /** open cuts capped at 2×cutLimit+clearance again (earth left hanging over the road) and no half-slab at steps. */
-            MUT_OVERHANG = 20;
+            MUT_OVERHANG = 20,
+            /** no ring roads: every edge stops at its node's apron and the roads round a node never meet. */
+            MUT_NO_RING = 21;
 
     /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
     public int builtSpan() {
@@ -175,11 +181,11 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;
-        p.heuristicWeight = heuristicWeight; p.fineHeuristicWeight = fineHeuristicWeight; p.loopHeuristicWeight = loopHeuristicWeight; p.coarseProbesPerCell = coarseProbesPerCell; p.coarseMaxExpansions = coarseMaxExpansions; p.corridor = corridor; p.corridorWide = corridorWide; p.maxEdgeProbes = maxEdgeProbes;
+        p.heuristicWeight = heuristicWeight; p.fineHeuristicWeight = fineHeuristicWeight; p.loopHeuristicWeight = loopHeuristicWeight; p.coarseProbesPerCell = coarseProbesPerCell; p.coastDetourFactor = coastDetourFactor; p.coarseMaxExpansions = coarseMaxExpansions; p.corridor = corridor; p.corridorWide = corridorWide; p.maxEdgeProbes = maxEdgeProbes;
         p.mutation = mutation;
         return p;
     }

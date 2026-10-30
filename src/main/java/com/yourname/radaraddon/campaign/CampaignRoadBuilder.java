@@ -143,6 +143,7 @@ final class CampaignRoadBuilder {
                     setDone(e, section);
                     dirty[0] = true;
                     stopWhy.put(e.id, "#" + section + " (" + line.x[section * RoadSection.SECTION] + "," + line.z[section * RoadSection.SECTION] + ") " + ground.lastKeep());
+                    if (ground.lastKeep().startsWith("kept")) CampaignRoads.obstacle(l, zone, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION]);
                     if (e.blockedSections <= 3) RadarAddonMod.LOGGER.info("Campaign road {} zone {} section {} stopped: a kept block in its footprint near {},{} ({})", e.id, zone, section, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION], ground.lastKeep());
                     continue;
                 }

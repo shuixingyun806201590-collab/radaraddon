@@ -49,9 +49,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -124,6 +124,11 @@ public final class RoadChecks {
         for (int x = 300; x < 720; x++) for (int z = 0; z < 1024; z++) { int i = x * 1024 + z; strait.floor[i] = 45; strait.water[i] = 63; }
         strait.vertex(0, 150, 500, RoadVertex.NODE).vertex(1, 880, 520, RoadVertex.NODE);
         out.add(strait);
+        // RD-3: a 300-block bay 1700 deep between two nodes 800 apart (detour about 5x): the road follows the coast round it (no ferry, no sea bridge)
+        RoadScene bay = new RoadScene("bay", 2048, 25).terrain(70, 3, 200, 3);
+        for (int x = 700; x < 1000; x++) for (int z = 0; z < 1700; z++) { int i = x * 2048 + z; bay.floor[i] = 50; bay.water[i] = 63; }
+        bay.vertex(0, 450, 200, RoadVertex.NODE).vertex(1, 1250, 200, RoadVertex.NODE);
+        out.add(bay);
         RoadScene ring = new RoadScene("ring", 1024, 19).terrain(70, 5, 200, 4);
         for (int i = 0; i < 6; i++) ring.vertex(i, 512 + (int) (380 * Math.cos(i * Math.PI / 3)), 512 + (int) (380 * Math.sin(i * Math.PI / 3)), RoadVertex.NODE);
         out.add(ring);
@@ -146,6 +151,7 @@ public final class RoadChecks {
         int post, lantern, stair, slab, verge, batter, treesLeft, floating, treeColumns, lining, portal, light, chord, web, girder;
         String floatingAt = "";
         int unstable, overhang, steps;
+        final List<int[]> blockedAt = new ArrayList<>();
         final RoadMask pavement = new RoadMask();
     }
 
@@ -164,7 +170,7 @@ public final class RoadChecks {
                 List<int[]> ops = new ArrayList<>();
                 boolean ok = RoadSection.ops(line, sec, p, s, e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
                 b.sections++;
-                if (!ok) { b.blockedSections++; blocked.add(e.id * 100_000L + sec); continue; }
+                if (!ok) { b.blockedSections++; blocked.add(e.id * 100_000L + sec); b.blockedAt.add(new int[]{line.x[sec * RoadSection.SECTION], line.z[sec * RoadSection.SECTION]}); continue; }
                 b.ops += ops.size();
                 b.maxSectionOps = Math.max(b.maxSectionOps, ops.size());
                 Map<Long, Integer> lastYPerColumn = new HashMap<>();
@@ -360,7 +366,19 @@ public final class RoadChecks {
                 case "canyon" -> { check(m.components == 1, "canyon: connected"); check(m.bridges >= 1 || m.fillBlocks > 0, "canyon: crossing built"); }
                 case "coast" -> { check(m.components == 1, "coast: connected over land"); check(m.ferries == 0, "coast: no ferry needed"); check(s.sandy, "coast: sandy ground (RD-3 falling-sand gate)"); }
                 case "forest" -> { check(m.components == 1, "forest: connected"); check(b.clear > 200, "forest: trees cleared " + b.clear); check(b.treeColumns > 50, "forest: corridor met trees (" + b.treeColumns + ")"); }
-                case "village" -> { check(m.components == 1, "village: connected"); check(b.blockedSections > 0, "village: sections stopped at houses"); check(b.blockedSections < b.sections / 4, "village: most of the road still built " + b.blockedSections + "/" + b.sections); }
+                case "village" -> { check(m.components == 1, "village: connected"); check(b.blockedSections > 0, "village: sections stopped at houses"); check(b.blockedSections < b.sections / 4, "village: most of the road still built " + b.blockedSections + "/" + b.sections);
+                    // RD-3: the game marks where sections stopped (CampaignRoads.obstacle, 40-block circles, none near a vertex) and re-plans round them
+                    int added = 0;
+                    for (int[] at : b.blockedAt) {
+                        boolean near = false;
+                        for (RoadVertex v : s.vertices) if (Math.hypot(v.x - at[0], v.z - at[1]) < 60) near = true;
+                        for (double[] c : s.area.circles) if (Math.hypot(c[0] - at[0], c[1] - at[1]) < 40) near = true;
+                        if (!near) { s.area.circle(at[0], at[1], 40); added++; }
+                    }
+                    RoadGraph vg = plan(s, p, null);
+                    RoadMetrics vm = RoadMetrics.of(vg, p);
+                    Build vb = build(s, vg, p);
+                    check(added > 0 && vm.components == 1 && vb.blockedSections < b.blockedSections, "village: RD-3 re-planned round " + added + " buildings, still connected, blocked sections " + b.blockedSections + " -> " + vb.blockedSections); }
                 case "player-base" -> { check(m.components == 1, "player-base: connected"); check(b.blockedSections == 0, "player-base: router went round, nothing blocked"); check(m.detour > 1.03, "player-base: the detour round the base shows in the length " + m.detour); }
                 case "lake" -> { check(m.components == 1, "lake: connected"); check(m.bridgeBlocks < 100, "lake: went round instead of bridging " + m.bridgeBlocks); }
                 case "island" -> {
@@ -407,7 +425,11 @@ public final class RoadChecks {
                     check(nm.ferries == 1 && nm.components == 2, "strait: with trussPerZone 0 the crossing stays a ferry (ferries " + nm.ferries + ")");
                     check(nb.deck == 0 && nb.sections > 0, "strait: the ferry's shore roads end on land, no bridge stub into the water (deck " + nb.deck + ")");
                 }
-                case "ring" -> { check(m.components == 1, "ring: connected"); check(m.usable >= s.vertices.size(), "ring: redundancy closes the loop (edges " + m.usable + ")"); }
+                case "bay" -> check(m.components == 1 && m.ferries == 0 && m.maxBridgeSpan <= p.bridgeMaxSpan, "bay: RD-3 round the bay along the coast (ferries " + m.ferries + ", span " + m.maxBridgeSpan + ", detour " + m.detour + ")");
+                case "ring" -> {
+                    int rings = 0; for (RoadEdge e : g.edges) if (e.usable() && e.a == e.b) rings++;
+                    check(rings >= 1, "ring: RD-3 ring roads join the roads at a node (" + rings + ")"); check(m.components == 1, "ring: connected"); int links = 0; for (RoadEdge e : g.edges) if (e.usable() && e.a != e.b) links++;
+                    check(links >= s.vertices.size(), "ring: redundancy closes the loop (edges between vertices " + links + ")"); }
                 default -> {}
             }
             if (preview) RoadPreview.render(s, g, p, new File(previewDir, s.name + ".png"), 1);
