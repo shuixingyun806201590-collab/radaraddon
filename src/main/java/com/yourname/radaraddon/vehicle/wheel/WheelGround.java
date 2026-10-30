@@ -23,6 +23,23 @@ public final class WheelGround {
 	private static final int BISECT_STEPS = 18;
 	/** TR-5 墙 / 沟边位置二分次数（0.25 m / 2^12 ≈ 0.06 mm）。 */
 	private static final int EDGE_STEPS = 12;
+	/**
+	 * TR-6 F R2 爬得上的台阶边二分次数（0.25 m / 2^8 ≈ 1 mm；台阶边多、每条剖面每 tick 都要找，比墙少几次）、比它小的落差不当台阶 m、
+	 * 探针高度"就是这一头"的容差 m。
+	 */
+	private static final int STEP_BISECT = 8;
+	private static final double STEP_MIN = 1e-3, STEP_TOL = 1e-4;
+	/**
+	 * TR-6 F R2 台阶辅助斜坡脚的圆滑长度 m（{@link #footBlend}）：抛物线曲率半径 = 长度 / 坡度 = 1.25 m ≥ 中号轮胎半径 1.0 m，轮子贴着圆滑段
+	 * 滚过去、轮心轨迹没有折角（短于轮半径 × 坡度时轮子同时压着平地和斜坡跨过去，等于没圆：0.25 / 0.5 m 时中号轮胎 10 m/s 过 0.5 m 坎 5.11 g）。
+	 */
+	public static final double FOOT_BLEND = 0.75;
+	/**
+	 * TR-6 F R2 履带（dilate）把爬得上的台阶顶往低的那边加宽 m（{@link #widenEdges}）= 一格：原来 dilate 把落差旁低的那个采样点整个抬到顶
+	 * （随采样格加宽 0–0.25 m），锯齿还像棘轮一样白送爬升。取平均 0.125 m 时轻型爬半格楼梯起点挪 8 档峰值 g 均值 5.99 → 8.09（车体前下角撞台阶面），
+	 * 取一格 4.90；台阶 / 坑两种车型都不差于原来。
+	 */
+	public static final double DILATE_EDGE = SPACING;
 	/** 履带外形相邻两圆之间插值圆的间距 m（平段扇形凹 &lt; 5 mm）。 */
 	private static final double SHOE_STEP = 0.0625;
 	/** 履带外形接地点加权的间隙带宽 m 与"同一个面"的法线夹角余弦（cos 20°）（{@link #shoeGap}）。 */
@@ -43,10 +60,18 @@ public final class WheelGround {
 	 */
 	public final double[] shoeCap;
 	/**
-	 * TR-5 墙 / 沟边：相邻两点落差超过能爬的台阶（或一边没地面）时，第 k 段里落差的准确位置 s（探针二分出来，误差 &lt; 0.1 mm）；
-	 * NaN = 这段没有；null = 都没有。剖面在这里是竖直的一面（原来线性插值成 0.25 m 宽的斜坡：车轮 / 履带压在墙脚、沟边时陷进棱里）。
+	 * 采样点之间的折点（TR-5 墙 / 沟边起；TR-6 F R2 推广）：第 k 段（采样点 k 到 k + 1）的折点是 {@link #knotS} / {@link #knotY} 里
+	 * [knotOff[k], knotOff[k + 1]) 那几个，按 s 从小到大；剖面 = (s_k, h_k) → 各折点 → (s_k+1, h_k+1)，同一 s 的两个折点 = 竖直一面，
+	 * 折点高 NaN = 那一侧没有地面。null = 没有折点（采样点之间线性插值，原式）。
+	 * <ul>
+	 *   <li>TR-5 墙 / 沟边（落差超过能爬的台阶，或一边没地面）：探针二分出的准确位置上一对折点（原来线性插值成 0.25 m 宽的斜坡，
+	 *       车轮 / 履带压在墙脚、沟边时陷进棱里）；</li>
+	 *   <li>TR-6 F R2 爬得上的台阶边：准确位置上一对折点（低侧 = 斜坡顶、高侧 = 台阶顶，被更高一级的斜坡盖住时取盖住后的高度）、
+	 *       斜坡脚、两条斜坡相交处各一个折点 → 台阶辅助后的剖面在这些点之间都是直线，采样格怎么挪剖面都不变。</li>
+	 * </ul>
 	 */
-	public final double[] edges;
+	public final int[] knotOff;
+	public final double[] knotS, knotY;
 
 	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos) {
 		this(ox, oz, dx, dz, s0, heights, stampNanos, null);
@@ -63,11 +88,11 @@ public final class WheelGround {
 
 	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos, double[] shoe,
 			WheelGround[] sides, double halfWidth, double[] shoeCap) {
-		this(ox, oz, dx, dz, s0, heights, stampNanos, shoe, sides, halfWidth, shoeCap, null);
+		this(ox, oz, dx, dz, s0, heights, stampNanos, shoe, sides, halfWidth, shoeCap, null, null, null);
 	}
 
 	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos, double[] shoe,
-			WheelGround[] sides, double halfWidth, double[] shoeCap, double[] edges) {
+			WheelGround[] sides, double halfWidth, double[] shoeCap, int[] knotOff, double[] knotS, double[] knotY) {
 		this.ox = ox;
 		this.oz = oz;
 		this.dx = dx;
@@ -79,7 +104,11 @@ public final class WheelGround {
 		this.sides = sides != null && sides.length == 2 && sides[0] != null && sides[1] != null && halfWidth > 0 ? sides : null;
 		this.halfWidth = this.sides == null ? 0.0 : halfWidth;
 		this.shoeCap = this.shoe != null && shoeCap != null && shoeCap.length == this.shoe.length / 3 ? shoeCap : null;
-		this.edges = edges != null && heights != null && edges.length == heights.length - 1 ? edges : null;
+		boolean knots = knotOff != null && knotS != null && knotY != null && heights != null && knotOff.length == heights.length
+				&& knotS.length == knotY.length && knotOff[heights.length - 1] == knotS.length;
+		this.knotOff = knots ? knotOff : null;
+		this.knotS = knots ? knotS : null;
+		this.knotY = knots ? knotY : null;
 	}
 
 	/** 同一条带换一个接地外形（null = 圆轮）；两侧剖面一起换。 */
@@ -90,7 +119,7 @@ public final class WheelGround {
 	/** 同上，带每个圆的最大压缩（{@link #shoeCap}）。 */
 	public WheelGround withShoe(double[] next, double[] caps) {
 		WheelGround[] sd = sides == null ? null : new WheelGround[]{sides[0].withShoe(next, caps), sides[1].withShoe(next, caps)};
-		return new WheelGround(ox, oz, dx, dz, s0, heights, stampNanos, next, sd, halfWidth, caps, edges);
+		return new WheelGround(ox, oz, dx, dz, s0, heights, stampNanos, next, sd, halfWidth, caps, knotOff, knotS, knotY);
 	}
 
 	/**
@@ -112,9 +141,10 @@ public final class WheelGround {
 	}
 
 	/**
-	 * 同上；{@code dilate}（TR-3 履带格）= 每个采样点取自己与左右相邻采样点的最高值（只对 ≤ stepMax 的落差）再做台阶辅助：
-	 * 方块边缘落在两个采样点之间时，线性插值会把竖直边变成 0.25 m 的斜边，整段平着压地的履带在边上陷进去 0.1 m 多；
-	 * 膨胀一个间距后剖面处处不低于方块（代价：履带在边前 ≤ 0.25 m 就开始抬）。圆轮不用（原式）。
+	 * 同上；{@code dilate}（TR-3 履带格）= 缓的落差（缓坡、链条四边的斜边）两采样点里低的那个抬到高的那头：免得线性插值削进斜边顶、
+	 * 平着压地的履带陷进去。TR-6 F R2 起竖直的台阶边不再按采样格膨胀（原来把台阶边按采样格挪 0–0.25 m，采样格又跟着轮子走，正是轮下斜坡每
+	 * 0.25 m 跳一次的来源之一），改为按探针二分出的准确位置往低的那边加宽固定的 {@link #DILATE_EDGE}（{@link #widenEdges}）、再建斜坡并在
+	 * 棱角放折点（{@link #knotS}）。圆轮不膨胀（原式）。
 	 */
 	public static WheelGround sample(WheelHeightProbe probe, WheelVec anchor, WheelVec heading, double speedAlong,
 			double radius, double travel, long stampNanos, double stepMax, boolean dilate) {
@@ -132,14 +162,17 @@ public final class WheelGround {
 		WheelVec right = new WheelVec(-c.dz, 0, c.dx);
 		WheelGround l = line(probe, anchor.addScaled(right, -halfWidth), heading, speedAlong, radius, travel, stampNanos, stepMax, dilate);
 		WheelGround r = line(probe, anchor.addScaled(right, halfWidth), heading, speedAlong, radius, travel, stampNanos, stepMax, dilate);
-		return new WheelGround(c.ox, c.oz, c.dx, c.dz, c.s0, c.heights, stampNanos, null, new WheelGround[]{l, r}, halfWidth);
+		// TR-6 F R2 中线也带折点（原来这里丢了中线的墙 / 沟边：中线的棱被两采样点的连线削掉，削多少随采样格位置变）
+		return new WheelGround(c.ox, c.oz, c.dx, c.dz, c.s0, c.heights, stampNanos, null, new WheelGround[]{l, r}, halfWidth, null, c.knotOff,
+				c.knotS, c.knotY);
 	}
 
 	private static WheelGround line(WheelHeightProbe probe, WheelVec anchor, WheelVec heading, double speedAlong,
 			double radius, double travel, long stampNanos, double stepMax, boolean dilate) {
 		double hx = heading.x, hz = heading.z, hl = Math.sqrt(hx * hx + hz * hz);
 		if (hl < 1e-6) { hx = 1; hz = 0; } else { hx /= hl; hz /= hl; }
-		double reach = stepMax / WheelTuning.STEP_ASSIST_SLOPE;
+		// 斜坡（含坡脚圆滑那半段、履带加宽的那段）够得着轮子的落差都要在条带里，且落差两边都有采样点（二分要两头）→ 多留一格
+		double reach = stepMax / WheelTuning.STEP_ASSIST_SLOPE + 0.5 * FOOT_BLEND + (dilate ? DILATE_EDGE : 0.0) + SPACING;
 		double back = radius + 0.25 + Math.min(MAX_AHEAD, Math.max(0, -speedAlong) * LOOKAHEAD_SECONDS) + reach;
 		double ahead = radius + 0.25 + Math.min(MAX_AHEAD, Math.max(0, speedAlong) * LOOKAHEAD_SECONDS) + reach;
 		int n = (int) Math.ceil((back + ahead) / SPACING) + 1;
@@ -149,74 +182,241 @@ public final class WheelGround {
 			double s = -back + k * SPACING;
 			raw[k] = probe.top(anchor.x + hx * s, anchor.z + hz * s, yTop, yBottom);
 		}
-		double[] h = stepAssist(dilate ? dilate(raw, stepMax) : raw, stepMax);
-		return new WheelGround(anchor.x, anchor.z, hx, hz, -back, h, stampNanos, null, null, 0.0, null,
-				edges(probe, anchor.x, anchor.z, hx, hz, -back, h, yTop, yBottom, stepMax));
+		// TR-6 F R2 台阶边按准确位置：采样格跟着挂点走，原来按格点铺斜坡（履带再 dilate 膨胀一格）→ 台阶在格里的位置一变，轮下斜坡原地
+		// 不动走 0.25 m、再一步跳回 ≤ 坡度 × 0.25 m（1 格台阶 15 cm / 步，过台阶的硬顶都由它触发）。现在落差处一律二分出世界里的准确位置，
+		// 斜坡从那里起算（格点只是取样），棱角 / 斜坡脚 / 两坡相交处放折点 → 地形不动时剖面不随采样格变（同一处只差二分误差 ≈ 1 mm × 坡度）
+		double sStart = -back;
+		double[] edgeS = edgePositions(probe, anchor.x, anchor.z, hx, hz, sStart, raw, yTop, yBottom, stepMax);
+		double[] base = raw;
+		if (dilate) {
+			base = dilateGradual(raw, edgeS, stepMax);
+			edgeS = widenEdges(base, raw, edgeS, sStart, stepMax);
+		}
+		double[] h = base.clone();
+		for (int k = 0; k < n; k++) if (Double.isFinite(base[k])) h[k] = assisted(sStart + k * SPACING, base[k], base, edgeS, sStart, stepMax);
+		return knotted(anchor.x, anchor.z, hx, hz, sStart, base, h, edgeS, stepMax, stampNanos);
 	}
 
-	/** TR-5 每段落差超过 stepMax（墙 / 沟边）或一边没地面时，用探针二分出落差的准确位置（{@link #edges}）。 */
-	static double[] edges(WheelHeightProbe probe, double x0, double z0, double hx, double hz, double sStart, double[] h, double yTop,
+	/**
+	 * TR-3 dilate 对爬得上的竖直台阶边的连续版（TR-6 F R2）：原来低的那个采样点抬到高的那头 = 台阶顶往低的那边加宽 0–0.25 m（随采样格变，
+	 * 平均半格），履带过台阶靠它多垫一点（坑里起步时车体前下角才擦得过台阶棱）。现在按世界里固定的 {@link #DILATE_EDGE} 加宽：落差位置往低的
+	 * 那边挪，挪过低侧采样点时把那个采样点抬到顶、落差改记在旁边那段（就是原来 dilate 的做法，只是位置准确）。墙（&gt; stepMax）照旧不加宽；
+	 * 旁边那段自己有落差、或低侧那两采样点不平（链条斜边）时只挪到本段边上。
+	 */
+	private static double[] widenEdges(double[] base, double[] raw, double[] edgeS, double sStart, double stepMax) {
+		if (edgeS == null) return null;
+		int n = raw.length;
+		double[] out = edgeS.clone();
+		for (int m = 0; m < n - 1; m++) {
+			double e = edgeS[m], a = raw[m], b = raw[m + 1];
+			if (!Double.isFinite(e) || !Double.isFinite(a) || !Double.isFinite(b) || Math.abs(b - a) > stepMax + 1e-9) continue;
+			boolean rise = b > a;
+			int low = rise ? m : m + 1, q = rise ? m - 1 : m + 1, far = rise ? m - 1 : m + 2;
+			double sLow = sStart + low * SPACING, ee = rise ? e - DILATE_EDGE : e + DILATE_EDGE;
+			if (rise ? ee > sLow + 1e-6 : ee < sLow - 1e-6) {
+				out[m] = ee;
+				continue;
+			}
+			boolean move = q >= 0 && q <= n - 2 && !Double.isFinite(out[q]) && Double.isFinite(raw[far]) && Math.abs(raw[far] - raw[low]) <= STEP_MIN;
+			if (!move) {
+				out[m] = rise ? sLow + 1e-6 : sLow - 1e-6;
+				continue;
+			}
+			base[low] = Math.max(base[low], Math.max(a, b));
+			out[q] = rise ? Math.min(ee, sLow - 1e-6) : Math.max(ee, sLow + 1e-6);
+			out[m] = Double.NaN;
+		}
+		return out;
+	}
+
+	/**
+	 * TR-3 dilate 只留给缓的落差（{@link #edgePositions} 没认成竖直边的：缓坡、链条四边的斜边）：低的那个采样点抬到高的那头，免得
+	 * 两采样点连线削进斜边顶（链条只有几厘米厚，削进去就穿）。缓的地面随采样格平滑变化，抬过以后也还是连续的；竖直的台阶边按准确位置
+	 * 加宽（{@link #widenEdges}）。
+	 */
+	private static double[] dilateGradual(double[] raw, double[] edgeS, double stepMax) {
+		int n = raw.length;
+		double[] out = raw.clone();
+		for (int k = 0; k < n - 1; k++) {
+			double a = raw[k], b = raw[k + 1];
+			if (!Double.isFinite(a) || !Double.isFinite(b) || edgeS != null && Double.isFinite(edgeS[k])) continue;
+			double d = b - a;
+			if (Math.abs(d) > stepMax + 1e-9) continue;
+			if (d > 0) out[k] = Math.max(out[k], b);
+			else if (d < 0) out[k + 1] = Math.max(out[k + 1], a);
+		}
+		return out;
+	}
+
+	/**
+	 * 采样点之间的落差（TR-5 墙 / 沟边 + TR-6 F R2 爬得上的台阶边）在世界里的准确位置 s（探针二分），每段一个，NaN = 这段没有：
+	 * <ul>
+	 *   <li>一边没地面、或两边落差 &gt; stepMax（墙 / 沟边）：照 TR-5 二分 {@link #EDGE_STEPS} 次；</li>
+	 *   <li>落差 ∈ ({@link #STEP_MIN}, stepMax]（爬得上的台阶）：二分 {@link #STEP_BISECT} 次，只认真正的竖直边（探到的高度不是这一头就是
+	 *       那一头）；缓坡 / 链条斜边（中间高度在两者之间）第一次就放弃，照原来的采样点插值（采样连续变化的地面本来就连续）。</li>
+	 * </ul>
+	 * 原来墙 / 沟边按台阶辅助后的高度判；现在按探到的原高度判（斜坡要从准确的墙边起算，不能先有斜坡再找墙）。
+	 */
+	static double[] edgePositions(WheelHeightProbe probe, double x0, double z0, double hx, double hz, double sStart, double[] raw, double yTop,
 			double yBottom, double stepMax) {
-		int n = h.length;
-		if (n < 2) return null;
+		int n = raw.length;
 		double[] out = null;
 		for (int k = 0; k < n - 1; k++) {
-			double a = h[k], b = h[k + 1];
+			double a = raw[k], b = raw[k + 1];
 			boolean fa = Double.isFinite(a), fb = Double.isFinite(b);
-			if (fa == fb && !(fa && Math.abs(a - b) > stepMax + 1e-9)) continue;
+			if (!fa && !fb) continue;
+			double d = fa && fb ? Math.abs(b - a) : Double.POSITIVE_INFINITY;
+			if (!(d > STEP_MIN)) continue;
 			double lo = sStart + k * SPACING, hi = lo + SPACING;
-			for (int i = 0; i < EDGE_STEPS; i++) {
-				double mid = 0.5 * (lo + hi);
-				double p = probe.top(x0 + hx * mid, z0 + hz * mid, yTop, yBottom);
-				boolean sideA = fa ? Double.isFinite(p) && (!fb || Math.abs(p - a) <= Math.abs(p - b)) : !Double.isFinite(p);
-				if (sideA) lo = mid; else hi = mid;
+			if (d > stepMax + 1e-9) {
+				for (int i = 0; i < EDGE_STEPS; i++) {
+					double mid = 0.5 * (lo + hi);
+					double p = probe.top(x0 + hx * mid, z0 + hz * mid, yTop, yBottom);
+					boolean sideA = fa ? Double.isFinite(p) && (!fb || Math.abs(p - a) <= Math.abs(p - b)) : !Double.isFinite(p);
+					if (sideA) lo = mid; else hi = mid;
+				}
+			} else {
+				boolean genuine = true;
+				for (int i = 0; i < STEP_BISECT && genuine; i++) {
+					double mid = 0.5 * (lo + hi);
+					double p = probe.top(x0 + hx * mid, z0 + hz * mid, yTop, yBottom);
+					if (Math.abs(p - a) <= STEP_TOL) lo = mid;
+					else if (Math.abs(p - b) <= STEP_TOL) hi = mid;
+					else genuine = false;
+				}
+				if (!genuine) continue;
 			}
-			if (out == null) {
-				out = new double[n - 1];
-				java.util.Arrays.fill(out, Double.NaN);
-			}
+			if (out == null) out = nanArray(n - 1);
 			out[k] = 0.5 * (lo + hi);
 		}
 		return out;
 	}
 
-	/** 每点取自己与相邻点（有限值）的最高值，只膨胀 ≤ stepMax 的落差（爬得上的台阶 / 坎）；更高的墙照原样（膨胀会把墙顶往车这边挪）；全空点保持空。 */
-	static double[] dilate(double[] raw, double stepMax) {
-		int n = raw.length;
-		double[] out = raw.clone();
-		for (int k = 0; k < n; k++) {
-			if (!Double.isFinite(raw[k])) continue;
-			for (int j = k - 1; j <= k + 1; j += 2) {
-				if (j < 0 || j >= n || !Double.isFinite(raw[j])) continue;
-				double rise = raw[j] - raw[k];
-				if (rise > 0 && rise <= stepMax + 1e-9) out[k] = Math.max(out[k], raw[j]);
-			}
-		}
-		return out;
+	private static double[] nanArray(int n) {
+		double[] a = new double[n];
+		java.util.Arrays.fill(a, Double.NaN);
+		return a;
 	}
 
-	static double[] stepAssist(double[] raw) {
-		return stepAssist(raw, WheelTuning.STEP_ASSIST_MAX);
+	/** 一道落差的斜坡（含坡脚圆滑那半段）最远够到几格外（多算一格：落差在格里任意位置）。 */
+	private static int rampCells(double stepMax) {
+		return (int) Math.ceil((stepMax / WheelTuning.STEP_ASSIST_SLOPE + 0.5 * FOOT_BLEND) / SPACING) + 1;
+	}
+
+	/** 第 m 段落差处高的那一头（一边没地面 = 有地那一头）。 */
+	private static double edgeTop(double[] raw, int m) {
+		double a = raw[m], b = raw[m + 1];
+		return Double.isFinite(a) ? (Double.isFinite(b) ? Math.max(a, b) : a) : b;
 	}
 
 	/**
-	 * 台阶辅助：≤ {@code stepMax} 的台阶两侧铺一段 {@link WheelTuning#STEP_ASSIST_SLOPE}
-	 * 的虚拟斜坡（锥形膨胀），更高的落差保持为墙。车体碰撞仍按真实方块（VS）。
+	 * 台阶辅助后 s 处的高度（这里的原地面高 {@code base}）：比它高、但高出不超过 {@code stepMax} 的地方向两侧铺
+	 * {@link WheelTuning#STEP_ASSIST_SLOPE} 的虚拟斜坡（锥形膨胀），更高的落差保持为墙；车体碰撞仍按真实方块（VS）。斜坡的源 =
+	 * 落差处的准确位置（{@link #edgePositions}，高的那头）+ 各采样点（缓坡只靠采样点；真落差那边的采样点总比落差处远，压不过它）。
+	 * {@code raw} = 各采样点的原地面高（履带：dilate 过的）。
 	 */
-	static double[] stepAssist(double[] raw, double stepMax) {
-		int n = raw.length;
-		double[] out = raw.clone();
-		int reach = (int) Math.ceil(stepMax / WheelTuning.STEP_ASSIST_SLOPE / SPACING);
-		for (int k = 0; k < n; k++) {
-			if (!Double.isFinite(raw[k])) continue;
-			for (int j = Math.max(0, k - reach); j <= Math.min(n - 1, k + reach); j++) {
-				double rise = raw[j] - raw[k];
+	static double assisted(double s, double base, double[] raw, double[] edgeS, double sStart, double stepMax) {
+		double slope = WheelTuning.STEP_ASSIST_SLOPE, v = base;
+		int n = raw.length, reach = rampCells(stepMax), c = (int) Math.floor((s - sStart) / SPACING);
+		for (int j = Math.max(0, c - reach); j <= Math.min(n - 1, c + reach + 1); j++) {
+			double rise = raw[j] - base;
+			if (!(rise > 0) || rise > stepMax + 1e-9) continue;
+			v = Math.max(v, raw[j] - slope * Math.abs(sStart + j * SPACING - s));
+		}
+		if (edgeS != null) {
+			for (int m = Math.max(0, c - reach); m <= Math.min(n - 2, c + reach + 1); m++) {
+				if (!Double.isFinite(edgeS[m])) continue;
+				double top = edgeTop(raw, m), rise = top - base;
 				if (!(rise > 0) || rise > stepMax + 1e-9) continue;
-				double v = raw[j] - WheelTuning.STEP_ASSIST_SLOPE * Math.abs(j - k) * SPACING;
-				if (v > out[k]) out[k] = v;
+				v = Math.max(v, Math.min(top, base + slope * footBlend(rise / slope - Math.abs(edgeS[m] - s))));
 			}
 		}
-		return out;
+		return v;
+	}
+
+	/**
+	 * 斜坡脚圆滑（离坡脚 x，正 = 往台阶那边、斜坡上）：|x| ≤ {@link #FOOT_BLEND} / 2 内用抛物线从平地接到斜坡（高 = 坡度 × 返回值），
+	 * 外面就是平地（0）/ 斜坡（x）。原来坡脚落在两采样点之间，连线顺带把它削圆一点（削多少随采样格变）；准确位置的坡脚是个尖角，
+	 * 圆轮 10 m/s 碾上去竖直速度一下变 5 m/s，按世界位置固定圆一段。只在坡脚（凹角，抬高的是虚拟斜坡）；台阶顶的棱角不圆（会削进方块）。
+	 */
+	private static double footBlend(double x) {
+		double hb = 0.5 * FOOT_BLEND;
+		if (x <= -hb) return 0.0;
+		if (x >= hb) return x;
+		return (x + hb) * (x + hb) / (2.0 * FOOT_BLEND);
+	}
+
+	/** s 处的原地面高：所在段有落差 → 落差哪一侧就是哪一头；没有 → 两采样点线性插值；没地面 = NaN。 */
+	private static double baseAt(double s, double[] raw, double[] edgeS, double sStart) {
+		int n = raw.length, k = Math.max(0, Math.min(n - 2, (int) Math.floor((s - sStart) / SPACING)));
+		if (edgeS != null && Double.isFinite(edgeS[k])) return s < edgeS[k] ? raw[k] : raw[k + 1];
+		double a = raw[k], b = raw[k + 1];
+		if (!Double.isFinite(a) || !Double.isFinite(b)) return Double.NaN;
+		return a + (b - a) * ((s - sStart) / SPACING - k);
+	}
+
+	/**
+	 * 组装剖面：采样点 = 台阶辅助后的高度；折点（{@link #knotS}）= 每个落差处一对（两侧各按自己那头的原地面高算台阶辅助）、
+	 * 每个落差的斜坡落到附近各级地面的坡脚、两个落差的斜坡相交处。方块地形上台阶辅助后的剖面只在这些点拐弯，点之间是直线。
+	 */
+	private static WheelGround knotted(double ox, double oz, double hx, double hz, double sStart, double[] raw, double[] h, double[] edgeS,
+			double stepMax, long stampNanos) {
+		int n = raw.length;
+		if (edgeS == null || n < 2) return new WheelGround(ox, oz, hx, hz, sStart, h, stampNanos, null, null, 0.0, null);
+		double slope = WheelTuning.STEP_ASSIST_SLOPE, sEnd = sStart + (n - 1) * SPACING;
+		int reach = rampCells(stepMax);
+		// {s, y, 排序次序} — 同一 s 的一对：先靠 k 那头、再靠 k + 1 那头
+		java.util.List<double[]> ks = new java.util.ArrayList<>();
+		for (int m = 0; m < n - 1; m++) {
+			double e = edgeS[m];
+			if (!Double.isFinite(e)) continue;
+			ks.add(new double[]{e, Double.isFinite(raw[m]) ? assisted(e, raw[m], raw, edgeS, sStart, stepMax) : Double.NaN, 0});
+			ks.add(new double[]{e, Double.isFinite(raw[m + 1]) ? assisted(e, raw[m + 1], raw, edgeS, sStart, stepMax) : Double.NaN, 1});
+			double top = edgeTop(raw, m);
+			// 坡脚：这道斜坡落到附近每一级（比顶低、低出不超过 stepMax）地面的位置，两侧都试；圆滑段（footBlend）里放 9 个点（折线代抛物线
+			// 差 ≤ 坡度 / 长度 × (长度 / 8)² / 8 ≈ 1 mm）
+			for (int j = Math.max(0, m - reach); j <= Math.min(n - 1, m + 1 + reach); j++) {
+				double rise = top - raw[j];
+				if (!(rise > STEP_MIN) || rise > stepMax + 1e-9) continue;
+				for (int q = -4; q <= 4; q++) {
+					double d = rise / slope - 0.125 * q * FOOT_BLEND;
+					if (!(d > 1e-6)) continue;
+					for (int side = -1; side <= 1; side += 2) addKnot(ks, e + side * d, raw, edgeS, sStart, sEnd, stepMax);
+				}
+			}
+			// 两道斜坡相交（相向下坡的 V）：只配后面的落差，免得重复
+			for (int q = m + 1; q <= Math.min(n - 2, m + 2 * reach + 1); q++) {
+				if (!Double.isFinite(edgeS[q])) continue;
+				double sx = (top - edgeTop(raw, q)) / (2.0 * slope) + 0.5 * (e + edgeS[q]);
+				if (sx > e && sx < edgeS[q]) addKnot(ks, sx, raw, edgeS, sStart, sEnd, stepMax);
+			}
+		}
+		ks.sort((p, q) -> p[0] != q[0] ? Double.compare(p[0], q[0]) : Double.compare(p[2], q[2]));
+		int[] off = new int[n];
+		double[] s = new double[ks.size()], y = new double[ks.size()];
+		int seg = 0;
+		for (int i = 0; i < ks.size(); i++) {
+			double[] p = ks.get(i);
+			int k = Math.max(0, Math.min(n - 2, (int) Math.floor((p[0] - sStart) / SPACING)));
+			// 落差处那一对必须落在它自己那段（二分结果严格在段内）；其余折点按 s 归段
+			while (seg < k) off[++seg] = i;
+			s[i] = p[0];
+			y[i] = p[1];
+		}
+		while (seg < n - 1) off[++seg] = ks.size();
+		return new WheelGround(ox, oz, hx, hz, sStart, h, stampNanos, null, null, 0.0, null, off, s, y);
+	}
+
+	/** 在 s 处加一个普通折点（台阶辅助后的高度）；出了条带、或离采样点 / 落差太近（那里已经有点）就不加。 */
+	private static void addKnot(java.util.List<double[]> ks, double s, double[] raw, double[] edgeS, double sStart, double sEnd, double stepMax) {
+		if (!(s > sStart + 1e-6) || !(s < sEnd - 1e-6)) return;
+		double u = (s - sStart) / SPACING;
+		if (Math.abs(u - Math.rint(u)) * SPACING < 1e-6) return;
+		int k = (int) Math.floor(u);
+		if (edgeS != null && Double.isFinite(edgeS[k]) && Math.abs(edgeS[k] - s) < 1e-6) return;
+		double base = baseAt(s, raw, edgeS, sStart);
+		if (!Double.isFinite(base)) return;
+		ks.add(new double[]{s, assisted(s, base, raw, edgeS, sStart, stepMax), 0.5});
 	}
 
 	/**
@@ -463,9 +663,14 @@ public final class WheelGround {
 		int k = (int) Math.floor(u);
 		k = Math.max(0, Math.min(heights.length - 2, k));
 		double a = heights[k], b = heights[k + 1];
-		if (edges != null && Double.isFinite(edges[k])) {
-			double v = s < edges[k] ? a : b;
-			return Double.isFinite(v) ? v : Double.NEGATIVE_INFINITY;
+		if (knotOff != null && knotOff[k + 1] > knotOff[k]) {
+			double ps = s0 + k * SPACING, py = a;
+			for (int i = knotOff[k]; i < knotOff[k + 1]; i++) {
+				if (s < knotS[i]) return lerp(ps, py, knotS[i], knotY[i], s);
+				ps = knotS[i];
+				py = knotY[i];
+			}
+			return lerp(ps, py, s0 + (k + 1) * SPACING, b, s);
 		}
 		if (!Double.isFinite(a) || !Double.isFinite(b)) return Double.NEGATIVE_INFINITY;
 		return a + (b - a) * (u - k);
@@ -510,20 +715,18 @@ public final class WheelGround {
 				prevY = py;
 				started = true;
 			}
-			// TR-5 墙 / 沟边：这段里先平着走到落差处，竖直一面下 / 上到下一点的高度
-			if (edges != null && k >= 0 && k < n - 1 && Double.isFinite(edges[k])) {
-				double e = edges[k], nb = heights[k + 1];
-				if (started) {
-					segment(s, y, prevS, prevY, e, prevY, best);
-					prevS = e;
-				}
-				if (Double.isFinite(nb)) {
-					if (started) segment(s, y, prevS, prevY, e, nb, best);
-					prevS = e;
-					prevY = nb;
+			// 这段里的折点（TR-5 墙 / 沟边：平着到落差处、竖直到下一点的高度；TR-6 F R2 台阶边 / 坡脚 / 两坡相交）
+			if (knotOff != null && k >= 0 && k < n - 1) {
+				for (int i = knotOff[k]; i < knotOff[k + 1]; i++) {
+					double qs = knotS[i], qy = knotY[i];
+					if (!Double.isFinite(qy)) {
+						started = false;
+						continue;
+					}
+					if (started) segment(s, y, prevS, prevY, qs, qy, best);
+					prevS = qs;
+					prevY = qy;
 					started = true;
-				} else {
-					started = false;
 				}
 			}
 		}
@@ -547,6 +750,12 @@ public final class WheelGround {
 		}
 	}
 
+
+	/** (ps, py) → (qs, qy) 在 s 处的高度；任一头没地面 = −∞，竖直一段取后一头。 */
+	private static double lerp(double ps, double py, double qs, double qy, double s) {
+		if (!Double.isFinite(py) || !Double.isFinite(qy)) return Double.NEGATIVE_INFINITY;
+		return qs - ps > 1e-12 ? py + (qy - py) * (s - ps) / (qs - ps) : qy;
+	}
 
 	private int firstFinite() {
 		for (int k = 0; k < heights.length; k++) if (Double.isFinite(heights[k])) return k;

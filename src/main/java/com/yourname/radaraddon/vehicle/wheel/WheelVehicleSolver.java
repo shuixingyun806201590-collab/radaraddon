@@ -175,7 +175,8 @@ public final class WheelVehicleSolver {
 		}
 		double[] colInv = couplingSums(b, specs, contact, on, fPs, sPs, liftedR);
 		// TR-6 F 平衡肘：同组两轮（TrackBogie.mates：履带标志 + 挂点配对）的弹簧 + 阻尼 + 限位块按支架软限位 LCP 一起算，替换下面每轮
-		// 原式的 kx + cv + 限位块；防倾杆 / 回弹封顶 / 上限分档按支架（支点）的压缩与速度（摆角在限位内两轮仍平分），封顶值、硬接触仍按每轮
+		// 原式的 kx + cv + 限位块；防倾杆 / 回弹封顶 / 上限分档按支架（支点）的压缩与速度（摆角在限位内两轮仍平分；TR-6 F R2 重型限位块 /
+		// 上限分档按每只臂、回弹封顶只在两臂都在伸时，TrackBogie.armStops），封顶值、硬接触仍按每轮
 		int[] mate = TrackBogie.mates(specs, bearing, nowNanos);
 		double[] bogie = mate == null ? null : bogieSprings(specs, mate, on, x, xdot, travelEff, contact, colInv, dt);
 		for (int i = 0; i < n; i++) {
@@ -201,8 +202,12 @@ public final class WheelVehicleSolver {
 			int j = partner(specs, i, n, on);
 			if (j < 0 && pair) j = partner(specs, mate[i], n, on);   // 平衡肘：对面同一处只要有一轮着地就连着防倾杆
 			if (j >= 0) f += WheelTuning.ANTI_ROLL * kk * (xz - (bogie != null && mate[j] >= 0 ? bogie[3 * j + 1] : x[j]));
-			if ((pair ? bogie[3 * i + 2] : xdot[i]) < 0) f = Math.min(f, k.reboundCap * w);
-			double cap = (xz > bumpAt ? WheelTuning.BUMP_CAP_STATIC : WheelTuning.FORCE_CAP_STATIC) * w;
+			// TR-6 F R2 重型平衡肘（TrackBogie.armStops）：回弹封顶只在两臂都在伸时（同组那轮离地 = 只看自己）、上限分档按压得深的那只臂
+			boolean arms = pair && TrackBogie.armStops(k);
+			double rebound = !pair ? xdot[i] : arms ? Math.max(xdot[i], on[mate[i]] ? xdot[mate[i]] : xdot[i]) : bogie[3 * i + 2];
+			if (rebound < 0) f = Math.min(f, k.reboundCap * w);
+			double deep = arms ? Math.max(x[i], on[mate[i]] ? x[mate[i]] : 0.0) : xz;
+			double cap = (deep > bumpAt ? WheelTuning.BUMP_CAP_STATIC : WheelTuning.FORCE_CAP_STATIC) * w;
 			// 支柱斜着（收放途中）时只有轴向分量顶得住
 			spring[i] = WheelTuning.clamp(f, 0.0, cap) * Math.max(0.0, strutCos[i]);
 		}
@@ -432,7 +437,8 @@ public final class WheelVehicleSolver {
 			}
 			double va = WheelTuning.clamp(xdot[a], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
 			double vb = WheelTuning.clamp(xdot[b], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
-			TrackBogie.springs(on[a], on[b], x[a], x[b], va, vb, k / m, cc / m, cr / m, TrackBogie.swing(specs[a].kind()), bumpAt / m, gain / m, f);
+			TrackBogie.springs(on[a], on[b], x[a], x[b], va, vb, k / m, cc / m, cr / m, TrackBogie.swing(specs[a].kind()), bumpAt / m, gain / m,
+					TrackBogie.armStops(specs[a].kind()), f);
 			out[3 * a] = f[0];
 			out[3 * b] = f[1];
 			out[3 * a + 1] = out[3 * b + 1] = f[2];

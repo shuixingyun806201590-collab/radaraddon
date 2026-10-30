@@ -1,26 +1,27 @@
-# 履带平衡肘（VVSS 式双轮转向架）：按支点的限位 / 封顶、过台阶顶上限
+# 履带平衡肘（VVSS 式）与台阶辅助斜坡锯齿
 
-- 状态：离线仿真除 F1 roadG / roadMax 外已过（F R1 变更申请待定）；游戏待验
-- 适用范围：`TrackBogie`、`WheelVehicleSolver.bogieSprings`、`TrackPose.bogie`、`TrackBlockEntity`（NBT `TrackBogie`）；2026-10-29
-- 检索词：履带 平衡肘 转向架 VVSS 软限位 载荷差 顶上限 硬接触 锯齿 台阶辅助
-- 来源：[TR-6](../../docs/ai/tasks/2026-10-29-tracks-tr6.md) F / F R1；`test_track_sim.py`（bogie*，`--verbose` 的 midHard / midNear）
+- 状态：锯齿已修、重型改每臂限位块（仿真已过除 F1 重 2 项 / 轻 3 项，F R2 申请）；游戏待验
+- 适用范围：`WheelGround.line`、`TrackBogie`、`WheelVehicleSolver.bogieSprings`、`TrackPose.bogie`；2026-10-30
+- 检索词：履带 平衡肘 转向架 VVSS 软限位 载荷差 顶上限 硬接触 锯齿 台阶辅助 斜坡 采样格 dilate 坡脚
+- 来源：[TR-6](../../docs/ai/tasks/2026-10-29-tracks-tr6.md) F / F R1 / F R2；`test_track_sim.py`（groundramp_、groundShift、bogie*）
 
 ## 事实与根因
-- LCP 只换 kx + cv、限位块 / 回弹封顶 / 防倾杆照每轮算 → 限位内两轮载荷差 25–200%，所以 F 把三者改按支点。
-- 代价（F R1）：重型翘在台阶斜坡上每轮 ≈ 3× 静载、组内高差 2h ≈ 1.8 px；限位块按支点 P 起作用（凸性），P ≈ 3.6 px，领先轮
-  P + h ≈ 4.5 px，挡泥板上限 4.58（静载起只剩 2.34 px）；回弹封顶按支点速度，车身绕领先轮点头时整组被封到 1.5× 静载。
-  窗内中间格顶上限 199 次、次次 491 kN（HARD_CAP）vs 扭杆 8 次 ≤ 218 kN。H 推测的"D 太小"不成立（D 0–2 px 都 4.3–4.5）。
-- 触发：台阶辅助斜坡建在随轮走的 0.25 m 采样格上，轮下斜坡每 0.25 m 跳一次（≤ 15 cm / 步，实测 5–9 cm），余量小于一跳就硬顶。
-- 峰值 g = |ΣF| / m：平衡肘线性段 Fa + Fb 与扭杆同，只去掉组内 ±D 的俯仰刚度 / 阻尼；16 次合计也随规则抖 ±20%。
+- 锯齿：条带采样格跟着挂点走、斜坡按格点铺（履带 dilate 再挪一格）→ 轮下斜坡不动走 0.25 m 再跳 ≤ 15 cm，像棘轮白送爬升。
+  去掉后履带要补加宽：取旧 dilate 平均 0.125 m 时轻型爬半格楼梯车体前下角撞台阶面（8 个起点峰值 g 均值 5.99 → 8.09）。
+- 平衡肘限位块 / 回弹封顶按支点：重型一臂上斜坡时支点只压一半，那臂顶挡泥板（新地面仍硬顶 230 次 / 295 kN，扭杆 0）。
+- 平分载荷把被斜坡顶起那轮的力分给同组后轮，支撑后移、车尾被抬：重 / 轻后端轮每次多离地 1 次（lift 192 / 120 vs 160 / 112）。
+- 轻型 mateOff 结构性：每轮比静载只能再伸 0.105 m；平分 + 共享阻尼让被顶那轮多压约 4 mm、卡在"静载 + 2 px"门槛上，同组前轮
+  翻过棱离地。D 0.1–4 px、STOP 2–12、按支点 / 每臂、每臂阻尼都 0.16–0.60 vs 扭杆 0.012。
 
 ## 修复与反例
-- 有效（F）：三者按支点、阻尼取两轮阻尼力平均、16 次合计、离地只算着地 ≥ 0.1 s 后。
-- 无效（F R1）：D / STOP 扫；每臂限位块（重 4.61、载荷差 136%）；每臂限位块经平衡肘平分 + 两臂都伸才封（重 2.88、轻 5 项退）；
-  只给重型 + D 0.25（重 2.67 / 3.25，仍 > 2.42）；限位 / 阻尼 / 封顶全按每轮（重 2.55、轻 2.83）；支点限位块提前 D（重 5.20）；
-  轻型只改回弹规则 roadG 过但 mateOff 0.208–0.210 > 0.190。
-- 去锯齿实验（世界对齐采样）后重型平分每臂限位块全过，轻型 mateOff 0.318 vs 0.075：轻型一排一组在支点上翘是平衡肘本身。
-- 坑：求解器加新依赖要同步 4 个车轮仿真 PURE 列表并全跑。
+- 有效：落差二分准确位置（台阶 8 次、墙 12 次），斜坡从那里起算，棱 / 坡脚 / 两坡相交放折点；坡脚抛物线 0.75 m（曲率半径
+  1.25 m ≥ 中号轮胎）；履带台阶顶往低侧加宽一格 0.25 m；条带多留斜坡 + 半段圆滑 + 加宽 + 一格。重型 `armStops`：每臂限位块
+  平均平分、上限分档按深的臂、两臂都伸才封回弹 → 硬顶 0、roadG 2.77 → 2.15（扭杆 2.09）。
+- 无效：完全不 dilate（43 条退：链条斜边削穿）；圆滑 0.25 / 0.5（轮胎跨过去等于没圆，中号胎过坎 5.11 g）；不加宽（坑里
+  pingPong）；轻型用每臂限位块（峰值 g 3.05 → 3.93）；每臂阻尼（载荷差 200%）；重型 D / STOP / 阻尼 30 组。
+- 坑：C 的断带场景门对时机敏感（旧地面开火挪 1–8 tick 挂 8–12 条，不挪 3 条）；条带要含圆滑半段，不然坡脚偶尔没折点；
+  缓坡（链条斜边、解析坡）仍按格膨胀，坡顶折角处 groundShift 3 cm（MC 方块只有竖直边）。
 
 ## 验证 / 定位
-全部车轮类仿真 + `test_track_sim.py`（bogieRest / Step / Bump）、`test_track_assets.py`、`animcheck.py`；
-`TrackBogie.springs/mates/role`、`WheelVehicleSolver.bogieSprings`、`WheelGround.line`（采样格）、`geometry.bogie_pose`。
+`test_track_sim.py`（groundramp_ 单元 + groundShift）、6 个车轮仿真、`test_track_assets.py`；
+`WheelGround.edgePositions/widenEdges/assisted/knotted`、`TrackBogie.springs/armStops`、`WheelVehicleSolver.bogieSprings`。
