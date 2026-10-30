@@ -4,7 +4,9 @@ Reads: data/radaraddon/console_templates/{search_operator,fire_control}.json (pa
 port names), shots.json + JPEGs from render_shots.py (real-mesh renders with projected part numbers).
 Writes: manual.html next to this file. Everything per-part (number, label, type, panel, wiring) is generated from the
 template data; only the type usage notes and the procedures are written by hand below.
-Usage: python3 build_manual.py
+Usage: python3 build_manual.py [--game [FRAMES_DIR]]
+  --game also writes the in-game manual assets (textures/gui/console_manual + console_manual/data.json); FRAMES_DIR =
+  animation frames {solo,ab}_NN.png captured from art/radar_console/a3/fc_search_to_lock.html (window.__renderAt).
 """
 import html
 import json
@@ -330,6 +332,73 @@ footer {{ font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule
 '''
 
 
+
+
+# ---------------------------------------------------------------- in-game manual (console_manual item)
+GAME_TEX = RES / "assets/radaraddon/textures/gui/console_manual"
+GAME_DATA = RES / "assets/radaraddon/console_manual/data.json"
+GAME_W = 640
+ANIM = {"fps": 2, "frames": 52, "scenarios": {"solo": [0, 6, 8, 12, 14, 17, 18.5, 22.5], "ab": [0, 5, 7.5, 11, 13.5, 17, 18.5, 22.5]}}
+
+
+def quant_png(im, path, colors=192):
+    im.convert("RGB").quantize(colors=colors, method=2, dither=0).save(path, optimize=True)
+
+
+def game_assets(frames_dir=None):
+    """Writes the textures + data.json the in-game manual (ConsoleManualScreen) reads. Texts come from lang keys."""
+    from PIL import Image
+    GAME_TEX.mkdir(parents=True, exist_ok=True)
+    GAME_DATA.parent.mkdir(parents=True, exist_ok=True)
+    out = {"templates": [], "anim": {"fps": ANIM["fps"], "frames": ANIM["frames"], "w": 0, "h": 0, "scenarios": []}}
+    for name, _title, _intro, shots in TEMPLATES:
+        tpl = json.loads((RES / f"data/radaraddon/console_templates/{name}.json").read_text(encoding="utf-8"))
+        blocks = {b["id"]: b for b in tpl["blocks"]}
+        cols = sorted({abs(b["at"][0]) for b in tpl["blocks"]})
+        rows = []
+        for i, p in enumerate(tpl["parts"], 1):
+            wires = []
+            for c in tpl["cables"]:
+                for here, there, outward in ((c["from"], c["to"], 1), (c["to"], c["from"], 0)):
+                    pid, _, port = here.partition(".")
+                    if pid == p["id"] and there.startswith("core."):
+                        wires.append([port, outward, there[5:]])
+            b = blocks[p["on"]]
+            rows.append({"n": i, "id": p["id"], "label": p.get("label", p["id"]), "type": p["type"],
+                         "col": cols.index(abs(b["at"][0])) + 1, "kind": b["kind"], "wires": wires})
+        num = {r["id"] for r in rows}
+        kinds = {r["id"]: ("desk" if r["kind"] == "desk" else "slant") for r in rows}
+        sh_out = []
+        for sh in shots:
+            d = SHOTS[sh]
+            key = sh.split("_", 1)[1]
+            im = Image.open(HERE / d["image"])
+            h = round(im.height * GAME_W / im.width)
+            quant_png(im.resize((GAME_W, h), Image.LANCZOS), GAME_TEX / f"{sh}.png")
+            marks = {pid: [x, y] for pid, (x, y, vis) in d["anchors"].items()
+                     if vis and pid in num and key != "overview" and kinds[pid] == key}
+            sh_out.append({"key": key, "tex": f"textures/gui/console_manual/{sh}.png", "w": GAME_W, "h": h, "marks": marks})
+        out["templates"].append({"id": name, "shots": sh_out, "rows": rows})
+    if frames_dir:
+        fd = Path(frames_dir)
+        (GAME_TEX / "anim").mkdir(exist_ok=True)
+        for sc, phases in ANIM["scenarios"].items():
+            for i in range(ANIM["frames"]):
+                im = Image.open(fd / f"{sc}_{i:02d}.png")
+                im = im.resize((512, round(im.height * 512 / im.width)), Image.LANCZOS)
+                out["anim"]["w"], out["anim"]["h"] = im.width, im.height
+                quant_png(im, GAME_TEX / "anim" / f"{sc}_{i:02d}.png", 128)
+            out["anim"]["scenarios"].append({"id": sc, "phases": phases})
+    elif GAME_DATA.exists():
+        out["anim"] = json.loads(GAME_DATA.read_text(encoding="utf-8"))["anim"]
+    GAME_DATA.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("game manual assets written")
+
+
 if __name__ == "__main__":
+    import sys
     (HERE / "manual.html").write_text(page(), encoding="utf-8")
     print("manual.html written")
+    if "--game" in sys.argv:  # --game [FRAMES_DIR]: textures + data.json for the in-game manual
+        i = sys.argv.index("--game")
+        game_assets(sys.argv[i + 1] if len(sys.argv) > i + 1 else None)

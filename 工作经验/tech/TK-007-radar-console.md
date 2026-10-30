@@ -573,3 +573,10 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 测试：`test_console_ant.py`（新，21 项 + 9 变异：候选排序 / IFF / 独占 / 距离、席位、授权、EXC≠SHR、REMOTE、结果码清除、只在变化时标脏、源码挂点）；`a4` ant 部件 + 2 变异；`fc` 20 tick 刷新 + 变异；`parts/a3/template` 计数。动画加「A射B导」模式（`fc_search_to_lock.html` 切换，导出 `fc_a_fire_b_guide.mp4/.gif`）。
 - 未做 / 运行待验：真机两船联调（远程绑、照射、FTT 全链）；名牌窗只显示 6 字符（长呼号截断）；候选按呼号绑，同名呼号由原 `callsignTaken` 保证唯一。
 
+## 24 游戏内说明书（10-30，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 用户 10-30"把手册做成游戏里的说明书物品，而且动画呢"。`console_manual` 物品界面（`client/console/ConsoleManualScreen`）由一页扩成五页：**摆放**（原 D6 四个入口，不变）/ **搜索席** / **火控席**（真实部件网格的离线渲染图 + 编号 + 可滚动部件表：类型、第几列哪块板、接到核心哪个端口、怎么操作；悬停编号 / 行互相高亮，点编号滚到行，点行切到能看见它的视角）/ **流程**（摆台、搜索、火控单舰、A射B导、常见提示）/ **动画**（单舰、A射B导各 26 s，2 帧/s，阶段按钮 + 说明）。
+- 数据：`assets/radaraddon/console_manual/data.json` 只有结构（行、编号位置、帧数、阶段），由 `art/radar_console/manual/build_manual.py --game [帧目录]` 从模板导出；文字全走语言键 `console.manual.*`（中英各 119 条），部件 / 端口名复用 `item.*` 与 `console.port.*`（CRT 共用 `crt` 前缀，同 `ConsolePartPorts`）。贴图 `textures/gui/console_manual/`：6 张渲染图（640 宽）+ 104 帧（512 宽，128 色），共 ≈ 1 MB；界面关闭时 `TextureManager.release` 释放。
+- 界面数据类型全部顶层（`ConsoleManualData/Template/Shot/Row/Wire/Scenario/Line/RowBox`）。数据读不到时只剩摆放页。
+- 测试：`tools/ai/test_console_manual.py`（静态 1471 项：行 = 模板（模板改了没重导出即失败）、贴图 / 帧尺寸、编号在图内且只在自己那面、每个部件至少一处有编号、界面用到的语言键中英齐全、无嵌套 record）。界面本身运行待验；布局示意见 `art/radar_console/manual/mock_*.png`（按代码同几何离线画，非游戏截图）。
+
