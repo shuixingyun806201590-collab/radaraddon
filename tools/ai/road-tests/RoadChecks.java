@@ -138,6 +138,7 @@ public final class RoadChecks {
         int ops, sections, blockedSections, maxSectionOps, clear, fill, surface, deck, pier, rail, wall, keepHits, aboveMax, orderViolations, uncovered;
         // RD-3
         int post, lantern, stair, slab, verge, batter, treesLeft, floating, treeColumns, lining, portal, light;
+        String floatingAt = "";
         final RoadMask pavement = new RoadMask();
     }
 
@@ -147,7 +148,7 @@ public final class RoadChecks {
 
     static Build build(RoadScene s, RoadGraph g, RoadParams p) {
         Build b = new Build();
-        java.util.Set<Long> cleared = new java.util.HashSet<>(), blocked = new java.util.HashSet<>();
+        java.util.Set<Long> cleared = new java.util.HashSet<>(), removed = new java.util.HashSet<>(), blocked = new java.util.HashSet<>();
         for (RoadEdge e : g.edges) {
             if (!e.usable()) continue;
             RoadLine line = RoadCenterline.build(e, p);
@@ -180,6 +181,7 @@ public final class RoadChecks {
                         default -> { if (o[3] >= RoadKind.OP_STAIR_TOP && o[3] < RoadKind.OP_STAIR_TOP + 4) b.stair++; }
                     }
                     cleared.add(key3(o[0], o[1], o[2]));
+                    if (o[3] == RoadKind.OP_CLEAR) removed.add(key3(o[0], o[1], o[2]));
                     int hardG = p.halfWidth + p.shoulders();
                     if (o[4] == p.halfWidth + 2 && (o[3] == RoadKind.OP_SHOULDER || o[3] == RoadKind.OP_DRAIN || o[3] == RoadKind.OP_WALL)) b.verge++;
                     if (o[3] == RoadKind.OP_CLEAR && o[4] > hardG && s.classify(o[0], o[1], o[2]) == RoadGroundProbe.NATURAL) b.batter++;
@@ -197,7 +199,8 @@ public final class RoadChecks {
                     if (RoadSection.ops(line, sec, p, s, e.id * 977L, (x, y, z, kind, lateral) -> probe.add(new int[]{x})) ) b.uncovered++;
                 }
         }
-        // RD-3 audit: no natural tree block left in the felling corridor of a built ground section; nothing standing on removed ground
+        // RD-3 audit: no natural tree block left in the felling corridor of a built ground section; nothing standing on ground the
+        // road removed (a block replaced by road masonry still holds what stands on it)
         int reach = p.halfWidth + p.shoulders() + p.treeReach;
         java.util.Set<Long> seen = new java.util.HashSet<>();
         for (RoadEdge e : g.edges) {
@@ -215,7 +218,7 @@ public final class RoadChecks {
                         b.treeColumns++;
                         for (int y = f; y < f + t && y <= Math.max(f, line.y[i]) + p.treeHeight; y++) if (s.tree(x, y, z) && !cleared.contains(key3(x, y, z))) { b.treesLeft++; break; }
                     }
-                    if (cleared.contains(key3(x, f - 1, z)) && s.classify(x, f, z) == RoadGroundProbe.PLANT && !cleared.contains(key3(x, f, z))) b.floating++;
+                    if (removed.contains(key3(x, f - 1, z)) && s.classify(x, f, z) == RoadGroundProbe.PLANT && !cleared.contains(key3(x, f, z))) { if (b.floating++ == 0) b.floatingAt = x + "," + f + "," + z + " road y " + line.y[i] + " kind " + RoadKind.name(line.kind[i]) + " lateral " + l; }
                 }
             }
         }
@@ -288,7 +291,7 @@ public final class RoadChecks {
             check(m.unroutable == 0, s.name + ": unroutable edges " + m.unroutable);
             check(m.ferries == 0, s.name + ": ferries " + m.ferries + " (RD-3: the island crossing is a sea bridge)");
             check(b.treesLeft == 0, s.name + ": trees left standing in the felling corridor " + b.treesLeft + "/" + b.treeColumns);
-            check(b.floating == 0, s.name + ": plants floating over removed ground " + b.floating);
+            check(b.floating == 0, s.name + ": plants floating over removed ground " + b.floating + (b.floating > 0 ? " first at " + b.floatingAt : ""));
             check(m.maxGrade <= p.maxGrade + 1e-9, s.name + ": centerline grade " + m.maxGrade + " > " + p.maxGrade);
             check(waypointGrade(g) <= p.maxGrade + 1e-9, s.name + ": waypoint grade " + waypointGrade(g));
             check(m.maxBridgeSpan <= p.builtSpan(), s.name + ": bridge span " + m.maxBridgeSpan + " > " + p.builtSpan());

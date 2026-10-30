@@ -75,7 +75,7 @@ public final class RoadSection {
             if (!elevated && i - from + 2 >= 0 && i - from + 2 < tun.length && tun[i - from + 2]) {
                 boolean portal = i - from + 1 < 0 || !tun[i - from + 1] || i - from + 3 >= tun.length || !tun[i - from + 3];
                 cnt[0] = n;
-                buf = tunnel(x, y, z, lateral, i, portal, p, ground, salt, buf, cnt);
+                buf = tunnel(x, y, z, fr, lateral, i, portal, p, ground, salt, buf, cnt, lift);
                 if (buf == null) return false;
                 n = cnt[0];
                 continue;
@@ -204,7 +204,7 @@ public final class RoadSection {
      * walls one column out, a lantern hanging from the crown every 12 samples; at a portal sample a headwall up to y+9 across
      * hw+4 columns with a trim ring round the opening. Columns beyond are left alone (no batter or felling inside a hill).
      */
-    private static int[] tunnel(int x, int y, int z, int lateral, int i, boolean portal, RoadParams p, RoadGroundProbe ground, long salt, int[] buf, int[] cnt) {
+    private static int[] tunnel(int x, int y, int z, int fr, int lateral, int i, boolean portal, RoadParams p, RoadGroundProbe ground, long salt, int[] buf, int[] cnt, boolean lift) {
         int hw = p.halfWidth;
         if (lateral > (portal ? hw + 4 : hw + 2)) return buf;
         if (portal) {
@@ -234,6 +234,8 @@ public final class RoadSection {
             if (cls == RoadGroundProbe.KEEP) return null;
             if (cls != RoadGroundProbe.AIR) buf = add(buf, cnt[0]++, x, yy, z, RoadKind.OP_CLEAR, lateral);
         }
+        // a thin-covered column the majority vote counted in: the bore reached the surface, plants on it go too
+        if (lift && y + h - 1 == fr - 1) { buf = plants(ground, x, fr, z, buf, cnt, lateral); if (buf == null) return null; }
         if (ground.classify(x, y + h, z) == RoadGroundProbe.KEEP || ground.classify(x, y - 1, z) == RoadGroundProbe.KEEP) return null;
         buf = add(buf, cnt[0]++, x, y + h, z, RoadKind.OP_LINING, lateral);
         if (lateral == 0 && i % 12 == 0) buf = add(buf, cnt[0]++, x, y + h - 1, z, RoadKind.OP_LIGHT, lateral);
