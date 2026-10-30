@@ -295,10 +295,14 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return g.withShoe(shoe(), shoeCaps());
 	}
 
-	/** TR-5 链条是实物：方块与地上的链条（甩掉的履带 + 本排正在铺的）取较高者；链条边的斜边按本格横向速度加宽。 */
+	/**
+	 * TR-5 链条是实物：方块与地上的链条（甩掉的履带 + 本排正在铺的）取较高者；链条边的斜边按本格横向速度加宽。
+	 * TR-6 F R3 方块那层一次采样里同一方块列只扫一次（{@link WheelColumnMemo}：台阶边二分、履带加宽、两侧剖面都落在同几列上）；
+	 * 链条高度随格内位置变，不进缓存。
+	 */
 	@Override
 	protected WheelHeightProbe groundProbe(WheelVec anchor, WheelVec lateralVel) {
-		WheelHeightProbe base = super.groundProbe(anchor, lateralVel);
+		WheelHeightProbe base = new WheelColumnMemo(super.groundProbe(anchor, lateralVel));
 		List<TrackChainLayer> layers = ThrownTrackEntity.layersNear(level, anchor.x, anchor.z, CHAIN_RANGE);
 		TrackBlockEntity l = leader();
 		if (l.unwind != null && l.unwind.state() == TrackUnwind.LAYING) layers.add(l.unwind.layer());

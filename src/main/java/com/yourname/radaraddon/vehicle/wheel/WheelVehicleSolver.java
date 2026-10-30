@@ -122,6 +122,9 @@ public final class WheelVehicleSolver {
 		for (int i = 0; i < n; i++) {
 			WheelSpec s = specs[i];
 			contact[i] = WheelContact.MISS;
+			// TR-6 F R3 平衡肘臂（TrackBogie.droopOf）可比独立臂全伸再往下伸 droop：接地范围放到 travel + droop，压缩可为负；没着地报 −droop
+			double droop = TrackBogie.droopOf(s);
+			x[i] = -droop;
 			if (!bearing[i] || s.ground() == null || nowNanos - s.refreshNanos() > WheelTuning.STALE_NANOS) continue;
 			if (s.deckId() > 0 && deckOf[i] == null) continue;  // 条带在甲板船坞坐标里，没有甲板快照就不能用
 			// 收放途中：支柱绕挂点折叠并缩短，与画面（LandingGearPose）同一几何；放下锁定时 α = 0、不缩短
@@ -139,11 +142,11 @@ public final class WheelVehicleSolver {
 			// TR-3 履带格的接地外形沿船体车头摆（带俯仰）；圆轮不用
 			WheelVec bodyFwd = b.rot().apply(s.forwardShip());
 			if (dk == null) {
-				c = s.ground().contact(root, strut, bodyFwd, travelEff[i], s.radius());
+				c = s.ground().contact(root, strut, bodyFwd, travelEff[i], s.radius(), droop);
 			} else {
 				// 甲板船：条带在其船坞坐标 → 挂点/支柱转到甲板本地求接地，再把接地点与法线转回世界
 				WheelContact cl = s.ground().contact(dk.toShip(root), dk.dirToShip(strut).normalize(WheelVec.UP.mul(-1)),
-						dk.dirToShip(bodyFwd), travelEff[i], s.radius());
+						dk.dirToShip(bodyFwd), travelEff[i], s.radius(), droop);
 				c = cl.hit() ? new WheelContact(true, cl.hubDistance(), dk.dirToWorld(cl.normal()).normalize(up), dk.toWorld(cl.point()), cl.cap(), cl.capGap(),
 						dk.toWorld(cl.capPoint()), dk.dirToWorld(cl.capNormal()).normalize(up))
 						: cl;
@@ -153,7 +156,7 @@ public final class WheelVehicleSolver {
 			on[i] = true;
 			contacts++;
 			groundVel[i] = dk == null ? WheelVec.ZERO : dk.pointVelocity(c.point());
-			x[i] = Math.max(0.0, travelEff[i] - c.hubDistance());
+			x[i] = Math.max(-droop, travelEff[i] - c.hubDistance());
 			xdot[i] = -b.pointVelocity(c.point()).sub(groundVel[i]).dot(c.normal());
 		}
 		lastContacts = contact;  // TR-6 G：本步接地交给同一物理线程的碾压候选（TrackCrushScan），只读

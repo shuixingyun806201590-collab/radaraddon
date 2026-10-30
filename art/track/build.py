@@ -397,7 +397,7 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
         data["kinds"][kind] = {"params": dict(k, x_c=G.x_c(kind), static=G.static_comp(kind), road_r=G.road_r(kind),
                                               r=G.r_px(kind), y_b0=G.y_b0(kind), rho_s=G.sprocket_rho(kind),
                                               y_i=G.idler_y(kind), y_s=G.sprocket_y(kind), contact_r=G.contact_r(kind),
-                                              susp_max=G.susp_max(kind), fender_dy=G.fender_dy_max(kind),
+                                              susp_max=G.susp_max(kind), fender_dy=G.fender_dy_max(kind), bogie_droop=G.bogie_droop(kind),
                                               wheel_ri=G.end_wheel_r(kind, True), wheel_rs=G.end_wheel_r(kind, False),
                                               presets=[list(p) for p in G.PRESETS[kind]],
                                               speed_per_rpm=2 * math.pi * G.drive_radius(kind) / 60),

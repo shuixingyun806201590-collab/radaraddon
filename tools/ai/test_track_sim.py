@@ -84,7 +84,7 @@ public class TrackSimProbe {
   WheelVec up = b.rot().apply(new WheelVec(0, 1, 0)), f = b.rot().apply(new WheelVec(0, 0, -1)), rt = b.rot().apply(new WheelVec(1, 0, 0));
   int[] pr = TrackPose.presets(kind)[shape];
   for (int i = 0; i < 2 * N; i++) {
-   if (last == null || !all && !(last.compression()[i] > 0)) continue;
+   if (last == null || !all && !onAt(last, i)) continue;
    double comp = kind.sag * TRAVEL + TrackPose.susp(kind, last.compression()[i]) / 16.0;
    WheelVec hub = b.toWorld(anchors[i]).addScaled(up, -(TRAVEL - comp + (hydro == null ? 0.0 : TrackPose.clampHydro(kind, hydro[i])))).addScaled(rt, lateral);
    double[] sh = goneAt(i) ? TrackSlackEnd.shoe(kind, cellType(i), pr[0], pr[1]) : TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
@@ -395,6 +395,8 @@ public class TrackSimProbe {
   * （|xa − xb| / 2 ≤ D）且平均载荷 ≥ 静载 1/4 时载荷差 / 平均载荷的最大值与步数；一轮被顶起（压缩比静载多 ≥ 2 px）的步数、其中同组另一轮离地的步数。
   */
  boolean pairStats = false;
+ /** TR-6 F R3 这只轮子着地：压缩 > 0；平衡肘格（TrackBogie.droopOf：臂可再往下伸）压缩 > −下垂行程（没着地报 −下垂行程）。 */
+ boolean onAt(WheelStepResult r, int i) { return r.compression()[i] > -TrackBogie.droopOf(specs[i]); }
  double pairDiffIn = 0;
  int pairIn = 0, pairUp = 0, pairDrop = 0;
  void bogieMeasure(WheelStepResult r) {
@@ -404,7 +406,7 @@ public class TrackSimProbe {
    if (TrackBogie.mate(i % N, N) != i % N + 1) continue;
    int j = i + 1;
    double xa = r.compression()[i], xb = r.compression()[j], fa = r.normalLoad()[i], fb = r.normalLoad()[j];
-   boolean oa = xa > 0, ob = xb > 0;
+   boolean oa = onAt(r, i), ob = onAt(r, j);
    if (bogie && oa && ob && Math.abs(xa - xb) / 2 <= d && (fa + fb) / 2 >= 0.25 * (st[i] + st[j]) / 2) {
     pairIn++;
     pairDiffIn = Math.max(pairDiffIn, Math.abs(fa - fb) / ((fa + fb) / 2));
@@ -672,11 +674,11 @@ public class TrackSimProbe {
   double nw = qw + 0.5 * DT * (-ox * qx - oy * qy - oz * qz);
   double nl = Math.sqrt(nx * nx + ny * ny + nz * nz + nw * nw);
   qx = nx / nl; qy = ny / nl; qz = nz / nl; qw = nw / nl;
-  for (int i = 0; i < 2 * N; i++) if (r.compression()[i] > 0) spin[i] += r.rollSpeed()[i] / R * DT;
+  for (int i = 0; i < 2 * N; i++) if (onAt(r, i)) spin[i] += r.rollSpeed()[i] / R * DT;
   // TR-6 H R1 ③ 同服务端：排尾格履带线速度积分板相位（这一排完好时）
   if (plates != null) for (int s = 0; s < 2; s++) if (plates[s] != null && unw[s] == null) plates[s].advance(r.rollSpeed()[s * N + N - 1] * DT, restStepS[s]);
   // 急刹：接地格里履带线速度 = 0（抱死）的比例
-  if (speed() > 1.0 && brake >= 1) for (int i = 0; i < 2 * N; i++) if (r.compression()[i] > 0) { slideSteps++; if (Math.abs(r.rollSpeed()[i]) < 1e-9) lockSteps++; }
+  if (speed() > 1.0 && brake >= 1) for (int i = 0; i < 2 * N; i++) if (onAt(r, i)) { slideSteps++; if (Math.abs(r.rollSpeed()[i]) < 1e-9) lockSteps++; }
   step++;
   trackGear();
   if (chains != null) chainTick();
@@ -693,18 +695,18 @@ public class TrackSimProbe {
    if (r.contacts() == 0) { airtime += DT; maxAirtime = Math.max(maxAirtime, airtime); } else airtime = 0;
    satSteps += r.saturated(); wheelSteps += Math.max(1, r.contacts());
    for (int i = 0; i < 2 * N; i++) {
-    boolean on = r.compression()[i] > 0;
+    boolean on = onAt(r, i);
     if (wasOn[i] && !on) { liftoffs++; if (cellType(i) == TrackPose.MID) midLiftoffs++; }
     wasOn[i] = on;
    }
    for (int i = 0; i < 2 * N; i++) {
-    boolean on = r.compression()[i] > 0;
+    boolean on = onAt(r, i);
     if (!on && onRun[i] >= 6) liftDeb++;
     onRun[i] = on ? onRun[i] + 1 : 0;
    }
    if (pairStats) bogieMeasure(r);
   } else {
-   for (int i = 0; i < 2 * N; i++) wasOn[i] = r.compression()[i] > 0;
+   for (int i = 0; i < 2 * N; i++) wasOn[i] = onAt(r, i);
    for (int i = 0; i < 2 * N; i++) onRun[i] = wasOn[i] ? onRun[i] + 1 : 0;
   }
   // 回放帧录在量完画面之后（演示画的履带板与这一帧同一时刻）
@@ -2005,6 +2007,33 @@ public class TrackSimProbe {
   }
   out(sc, "cases", cases); out(sc, "samples", samples);
   out(sc, "hubJump", hubJump); out(sc, "worldShift", worldShift); out(sc, "below", below); out(sc, "rampErr", rampErr);
+  // TR-6 F R3 主线程省采样：WheelColumnMemo（同一方块列只扫一次）结果与不缓存逐值相同（每格交替高低 / 随机 0–1 格 / 1 格台阶，
+  // 方块对齐地形，每步 1 cm，斜 7° 走）
+  double memoDiff = 0;
+  for (int tc = 0; tc < 3; tc++) {
+   final int t = tc;
+   final java.util.Random rnd = new java.util.Random(11 + tc);
+   final double[] rh = new double[400];
+   for (int i = 0; i < 400; i++) rh[i] = rnd.nextInt(2);
+   // 同 WheelLevelProbe：从 ⌊top⌋ 那格往下扫到 ⌊bottom⌋，第一块实心方块的顶（地面以下全实心）
+   WheelHeightProbe probe = (x, z, top, bottom) -> {
+    int bz = (int) Math.floor(z) + 200, bx = (int) Math.floor(x);
+    int g = t == 0 ? 63 + ((bz + bx) & 1) : t == 1 ? 63 + (int) rh[Math.floorMod(bz * 7 + bx, 400)] : (bz < 200 ? 64 : 63);
+    int y0 = (int) Math.floor(top), y1 = (int) Math.floor(bottom);
+    return g - 1 > y0 ? y0 + 1.0 : g - 1 >= y1 ? g : Double.NaN;
+   };
+   double ang = Math.toRadians(7);
+   WheelVec hd = new WheelVec(-Math.sin(ang), 0, -Math.cos(ang));
+   for (int i = 0; i <= 600; i++) {
+    double along = 3.0 - i * 0.01;
+    WheelVec a = new WheelVec(0.31 + Math.sin(ang) * along, 64.6, 0.13 + Math.cos(ang) * along);
+    WheelGround fresh = WheelGround.sample(probe, a, hd, 3.0, 0.75, 0.4, 0L, 1.0, true, 0.35);
+    WheelGround memo = WheelGround.sample(new WheelColumnMemo(probe), a, hd, 3.0, 0.75, 0.4, 0L, 1.0, true, 0.35);
+    for (int k = 0; k < fresh.heights.length; k++) memoDiff = Math.max(memoDiff, Double.compare(fresh.heights[k], memo.heights[k]) == 0 ? 0 : 1);
+    if (fresh.knotS != null) for (int k = 0; k < fresh.knotS.length; k++) memoDiff = Math.max(memoDiff, fresh.knotS[k] == memo.knotS[k] ? 0 : 1);
+   }
+  }
+  out(sc, "memoDiff", memoDiff);
  }
 
  /** TR-6 H R4 大口径穿甲一发：同一瞄点（下段第 2 格）、板相位随机（含打在销上），一发打断的比例（2000 次）。 */
@@ -3241,7 +3270,7 @@ public class TrackSimProbe {
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
-        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates"]
+        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates", "WheelColumnMemo"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
@@ -3421,6 +3450,7 @@ GATES = [
     ("groundramp_", "hubJump", "<=", 0.002, "TR-6 F R2 轮心沿车头挪 1 cm 重采条带：轮下剖面高度变化 ≤ 坡度 × 1 cm + 2 mm（改前 0.144 m：斜坡按随轮走的采样格铺）"),
     ("groundramp_", "worldShift", "<=", 0.002, "TR-6 F R2 地形不动时同一世界点前后两次采的剖面差 ≤ 2 mm（改前 0.14–0.50 m）"),
     ("groundramp_", "below", "<=", 0.002, "TR-6 F R2 剖面不低于真方块顶（棱角不被两采样点连线削掉；改前不膨胀时 0.14 m）"),
+    ("groundramp_", "memoDiff", "<=", 0, "TR-6 F R3 WheelColumnMemo（同一方块列一次采样里只扫一次）与不缓存逐值相同（每格交替 / 随机 / 台阶三种方块地形，600 步）"),
     ("groundramp_", "rampErr", "<=", 0.005, "TR-6 F R2 剖面 = 解析台阶辅助（地面与各棱 0.6 斜坡取最高、坡脚圆滑 0.75 m、履带台阶顶加宽 0.25 m）误差 ≤ 5 mm（改前 0.15 m）"),
     ("step1_", "groundShift", "<=", 0.005, "TR-6 F R2 3 m/s 上 1 格台阶：每次重采条带同一处剖面差 ≤ 5 mm（剖面不随采样格跳）"),
     ("step1d_", "groundShift", "<=", 0.005, "TR-6 F R2 停着起步上 1 格台阶：每次重采条带同一处剖面差 ≤ 5 mm"),

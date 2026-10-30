@@ -48,6 +48,21 @@ public final class TrackBogie {
 		return TrackPose.bogieSwing(kind) / 16.0;
 	}
 
+	/** TR-6 F R3 平衡肘臂下垂行程 m（{@link TrackPose#bogieDroop}）。 */
+	public static double droop(WheelKind kind) {
+		return TrackPose.bogieDroop(kind) / 16.0;
+	}
+
+	/**
+	 * TR-6 F R3 这只轮子比独立臂全伸位置还能往下伸多少 m：带平衡肘标志（{@link WheelCommand#TRACK_BOGIE_FRONT} / REAR）的履带格 =
+	 * {@link #droop}，其余 0。"着地"约定只在这些轮子上扩展：压缩 ∈ (−droop, travel] = 着地，未着地报 −droop（臂垂到下垂限位）；
+	 * 其余轮子照旧（压缩 &gt; 0 = 着地，未着地 0）。压缩为负时弹簧力由 {@link #springs} 给（支点 P = 两轮平均，P ≤ 0 时为 0）。
+	 */
+	public static double droopOf(WheelSpec s) {
+		return s.kind().isTrack() && (s.cmd().track() & (WheelCommand.TRACK_BOGIE_FRONT | WheelCommand.TRACK_BOGIE_REAR)) != 0
+				? droop(s.kind()) : 0.0;
+	}
+
 	/**
 	 * TR-6 F R2 限位块 / 回弹封顶按每臂（重型）：重型中间格的臂压到挡泥板限位（{@link TrackPose#shoeCaps}，0.286 m &lt; 行程 0.4 m）比支点
 	 * 早得多——一臂上台阶斜坡、另一臂还在平地时支点只压了一半，按支点的限位块不起作用，那一臂顶到挡泥板硬接触（F R1 根因；F R2 斜坡修好后
