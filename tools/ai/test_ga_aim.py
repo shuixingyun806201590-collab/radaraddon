@@ -160,24 +160,34 @@ def fly_pod(muzzle, carrier_mps, d, ground):
     return None
 
 
-def fly_s25(muzzle, carrier_mps, d, ground):
-    """FleetLaunch S25RocketEntity: shoot 3.4, + carrier (ballistic inertia), stepped .55; S25OPhysics.step from age 0; fuze: armed from age
-    12 (BreadMissileVsSafety.isArmed), descending faster than .02 b/t and within 5 blocks over the ground -> bursts; contact as backup."""
-    v = add(sc(d, 3.4), sc(carrier_mps, 1 / 20))
+# Read the independent replay's inputs from the actual projectile, never from the aiming solver.
+# The constant-equality check below still detects any drift in GaBallistics' pure numeric copy.
+_s25_source = src('fleet/S25OPhysics.java')
+S25_GAME = {name: const(_s25_source, name) for name in (
+    'MUZZLE_SPEED', 'MAX_SPEED', 'THRUST', 'GRAVITY', 'DRAG', 'BURN_TICKS', 'MAX_AGE', 'ARM_TICKS')}
+assert all(value is not None for value in S25_GAME.values()), 'S25OPhysics authoritative constants missing'
+
+
+def fly_s25(muzzle, carrier_mps, d, ground, *, return_time=False):
+    """FleetLaunch S25RocketEntity: projectile-authoritative launch speed + carrier inertia, stepped .55;
+    S25OPhysics dry-flight step from age 0. Fuze: descending faster than .02 b/t and within five blocks
+    after ARM_TICKS; contact as backup. With return_time, also returns flight ticks; legacy callers still receive only the position."""
+    v = add(sc(d, S25_GAME['MUZZLE_SPEED']), sc(carrier_mps, 1 / 20))
     p = add(muzzle, sc(d, 0.55))
-    for age in range(0, 900):
+    for age in range(0, int(S25_GAME['MAX_AGE'])):
         s = ln(v)
-        f = 0.9985
-        if age < 50 and s > 1e-8:
-            f += min(0.075, max(0.0, 6.4 - s)) / s
-        v = [v[0] * f, v[1] * f - 0.0245, v[2] * f]
+        f = S25_GAME['DRAG']
+        if age < S25_GAME['BURN_TICKS'] and s > 1e-8:
+            f += min(S25_GAME['THRUST'], max(0.0, S25_GAME['MAX_SPEED'] - s)) / s
+        v = [v[0] * f, v[1] * f - S25_GAME['GRAVITY'], v[2] * f]
         q = add(p, v)
         if q[1] <= ground:
             u = (p[1] - ground) / (p[1] - q[1])
-            return add(p, sc(sub(q, p), u))
+            at = add(p, sc(sub(q, p), u))
+            return (at, age + u) if return_time else at
         p = q
-        if age + 1 >= 12 and v[1] < -0.02 and p[1] - ground <= 5:
-            return p
+        if age + 1 >= S25_GAME['ARM_TICKS'] and v[1] < -0.02 and p[1] - ground <= 5:
+            return (p, age + 1) if return_time else p
     return None
 
 
@@ -338,21 +348,27 @@ def prepare(sc_list, aims=None):
 def land(s, kind, d):
     """Fly one round; return (miss from the strike point, miss from the target, along, across) on the ground at the target's height, or None."""
     g = s['tpos'][1]
+    flight_seconds = None
     if d is None:
         return None
     if kind == 'r':
         at = fly_pod(s['rm'], s['vel'], d, g)
         strike0 = add(s['tpos'], s['off'])
     elif kind == 'h':
-        at = fly_s25(s['hm'], s['vel'], d, g)
+        hit = fly_s25(s['hm'], s['vel'], d, g, return_time=True)
+        if hit is None:
+            return None
+        at, flight_ticks = hit
+        flight_seconds = flight_ticks / 20.0
         strike0 = add(s['tpos'], s['hoff'])
     else:
         at = fly_gun(s['gm'], d, g)
         strike0 = add(s['tpos'], s['off'])
     if at is None:
         return None
-    # where the target (and its rectangle) is when the round gets there: its true velocity over the round's flight (~ distance / speed)
-    tof = ln(sub(at, s['own'])) / (140.0 if kind == 'r' else 120.0 if kind == 'h' else 250.0)
+    # S-25 uses the independent projectile replay's actual flight clock, not the old 120 m/s guess.
+    # The pod/gun fixture remains unchanged by this S-25 recalibration.
+    tof = flight_seconds if flight_seconds is not None else ln(sub(at, s['own'])) / (140.0 if kind == 'r' else 250.0)
     move = sc(s['tvel'], tof)
     strike = add(strike0, move)
     tgt = add(s['tpos'], move)
@@ -412,6 +428,55 @@ def in_area(x, margin):
     return abs(x[2]) <= AREA_LEN / 2 + margin and abs(x[3]) <= AREA_WID / 2 + margin
 
 
+def viewer_s25_parity(text, tmp, scenes, java_results):
+    """Compare the actual viewer port with Java on identical inputs, without replacing either shot path."""
+    node = shutil.which('node')
+    if node is None:
+        return False, 'node missing'
+    blocks = []
+    for name in ('taov_flight_model', 'tac_planner', 'ga_planner', 'ga_sim'):
+        match = re.search(r'// BEGIN %s\n(.*?)// END %s' % (name, name), text, re.S)
+        if match is None:
+            return False, f'viewer block missing: {name}'
+        blocks.append(match.group(0))
+    fuze = const(src('ai/tac/GaBallistics.java'), 'S25_FUZE')
+    if fuze is None:
+        return False, 'Java fuze height missing'
+    data = []
+    for scene in scenes:
+        strike = add(add(scene['tpos'], scene['hoff']), [0, fuze, 0])
+        data.append({'from': scene['hm'], 'carrier': scene['vel'], 'strike': strike, 'tvel': scene['seenNew']})
+    inputs = tmp / 's25_port_inputs.json'
+    inputs.write_text(json.dumps(data), encoding='utf-8')
+    script = tmp / 's25_port.js'
+    script.write_text('\n'.join(blocks) + r"""
+const inputs = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
+console.log(JSON.stringify(inputs.map(s => GASIM.s25Solve(s.from, s.carrier, s.strike, s.tvel))));
+""", encoding='utf-8')
+    result = subprocess.run([node, str(script), str(inputs)], capture_output=True, text=True, encoding='utf-8')
+    if result.returncode != 0:
+        return False, result.stderr[-500:]
+    actual = json.loads(result.stdout)
+    if len(actual) != len(java_results):
+        return False, f'port result count {len(actual)} != Java {len(java_results)}'
+    worst = 0.0
+    nulls = 0
+    for index, (ported, java) in enumerate(zip(actual, java_results)):
+        expected = java['newH']
+        if (ported is None) != (expected is None):
+            return False, f'null mismatch at scene {index}'
+        if expected is None:
+            nulls += 1
+            continue
+        if len(ported) != 3 or not all(math.isfinite(axis) for axis in ported):
+            return False, f'nonfinite/malformed port direction at scene {index}'
+        error = max(abs(ported[axis] - expected[axis]) for axis in range(3))
+        worst = max(worst, error)
+        if error > 1e-9:
+            return False, f'scene {index} max axis difference {error:.12g} > 1e-9'
+    return True, f'{len(actual)} scenes, null pairs {nulls}, max axis difference {worst:.3g}'
+
+
 def closed_loop(text, tmp):
     """Viewer closed loop (TAOV law): the shots it fires on ga_player / ga_one / ga_heavy_player, with the target velocity the old code sees."""
     node = shutil.which('node')
@@ -427,7 +492,7 @@ def closed_loop(text, tmp):
     hooks = {
         'const dir = unit(sub(c.rocketAim, s.p)), right = unit([dir[2], 0, -dir[0]]);':
             "globalThis.SHOTS.push({w:'r',t,own:s.p.slice(),vel:s.v.slice(),nose:nose.slice(),tpos:cur.p.slice(),tvel:cur.v.slice(),kind:cur.kind});",
-        'const dir = unit(sub(c.heavyAim, s.p)), right = unit([dir[2], 0, -dir[0]]);':
+        'lastHeavy = k; heavyLeft--; stats.heavy++; side = -side;':
             "globalThis.SHOTS.push({w:'h',t,own:s.p.slice(),vel:s.v.slice(),nose:nose.slice(),tpos:cur.p.slice(),tvel:cur.v.slice(),kind:cur.kind,heavy:heavyLeft+1});",
         'if (c.fireGun) stats.gunTime += TICK;':
             "if (c.fireGun && cur) globalThis.SHOTS.push({w:'g',t,own:s.p.slice(),vel:s.v.slice(),nose:nose.slice(),tpos:cur.p.slice(),tvel:cur.v.slice(),kind:cur.kind});",
@@ -524,6 +589,8 @@ def run():
         for i, s in enumerate(scenes):
             s['kind_w'] = 'h' if i % 3 == 1 else 'r'
         res = run_harness(out, prepare(scenes, run_harness(out, prepare(scenes), tmp)), tmp)
+        port_ok, port_details = viewer_s25_parity(viewer_text(), tmp, scenes, res)
+        check(port_ok, 'viewer S-25 solve matches Java on the same 3000 random scenes: ' + port_details)
         print('随机俯冲 3000 局（斜距 200–400 m，视线俯角 8–30°，机头误差 ±3°，速度偏机头 ±6°）：')
         ev = evaluate(scenes, res)
         rows = summary('随机', ev)
@@ -573,3 +640,4 @@ if __name__ == '__main__':
     run()
     print(f'ga_aim {passed} passed, {len(failed)} failed' + (' (--old ' + OLD_REV + ')' if OLD else ''))
     sys.exit(1 if failed else 0)
+

@@ -26,7 +26,8 @@ public final class GaBallistics {
 	static final int POD_MOTOR = 14;
 	/** AbstractArrow keeps 0.99F of its speed a tick (in air); Rocket_trailProcedure divides by the double 0.99. */
 	static final double ARROW_DRAG = 0.99F, TRAIL_UNDO = 0.99, LAUNCH_STEP = 0.55;
-	static final double S25_SPEED = 3.4, S25_MAX = 6.4, S25_THRUST = 0.075, S25_GRAVITY = 0.0245, S25_DRAG = 0.9985;
+	// S25OPhysics game-scale motor; test_ga_aim checks this pure solver copy against the authority.
+	static final double S25_SPEED = 3.4, S25_MAX = 9.0, S25_THRUST = 0.13, S25_GRAVITY = 0.0245, S25_DRAG = 0.9985;
 	static final int S25_BURN = 50;
 	/** Blocks over the point the S-25O is aimed (its fuze bursts it descending within 5 blocks of the ground: S25RocketEntity). */
 	public static final double S25_FUZE = 4;
