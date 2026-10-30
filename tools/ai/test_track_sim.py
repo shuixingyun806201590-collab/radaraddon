@@ -1169,13 +1169,17 @@ public class TrackSimProbe {
   h[0] = L.halfLen * tl * 0.95; h[1] = L.halfWidth * 0.95;
   return new double[][]{{tx / tl, tz / tl}, {lx / ll, lz / ll}};
  }
- /** 铺下的第 i 块（链上 j）离下面支承（方块 / 层里别的板，邻块收窄 3 cm 也算）最近多少 m（沿板 9 处 × 横向 3 处取最小）。 */
+ /**
+  * 铺下的第 i 块（链上 j）离下面支承（方块 / 层里别的板，邻块收窄 3 cm 也算）最近多少 m（沿板 9 处 × 横向 3 处取最小）。
+  * C R6（协调定 10-30 ①）：两头端面 / 角也量——端面上齿尖 / 中间 / 上表面三处 × 横向三处的真实位置（斜放的板端面跟着斜）竖直离下面支承
+  * （端角搭在坎沿 / 棱上算挨着）；端面那头是链上邻块的销，邻块不算支承。门 2 cm 不变，不另豁免"搭桥"。
+  */
  double supportGap(TrackChainLayer L, int i, int j) {
-  double c = Math.cos(L.pitch(i)), sn = Math.sin(L.pitch(i)), best = 9;
+  double c = Math.cos(L.pitch(i)), sn = Math.sin(L.pitch(i)), best = 9, w = TrackPose.sideHalf(kind);
   for (int e = -4; e <= 4; e++) {
    double f = e / 8.0 * 0.9 * TrackPose.LINK_PITCH / 16.0;
    double px = L.x(i) + L.headX(i) * c * f, pz = L.z(i) + L.headZ(i) * c * f;
-   double bottom = L.y(i) + sn * f - L.bottomOff, sup = Double.NEGATIVE_INFINITY, w = TrackPose.sideHalf(kind);
+   double bottom = L.y(i) + sn * f - L.bottomOff, sup = Double.NEGATIVE_INFINITY;
    for (int l = -1; l <= 1; l++) {
     double qx = px - L.headZ(i) * w * l, qz = pz + L.headX(i) * w * l;
     sup = Math.max(sup, terrain.h(qx, qz));
@@ -1183,6 +1187,16 @@ public class TrackSimProbe {
     if (ct > sup) sup = ct;
    }
    best = Math.min(best, bottom - sup);
+  }
+  for (int s = -1; s <= 1; s += 2) for (int m = 0; m < 3; m++) {
+   double fn = m == 0 ? -L.bottomOff : m == 1 ? 0.5 * (L.topOff - L.bottomOff) : L.topOff, fa = s * L.halfLen;
+   double ex = L.x(i) + L.headX(i) * (c * fa - sn * fn), ey = L.y(i) + sn * fa + c * fn, ez = L.z(i) + L.headZ(i) * (c * fa - sn * fn);
+   for (int l = -1; l <= 1; l++) {
+    double qx = ex - L.headZ(i) * w * l, qz = ez + L.headX(i) * w * l, sup = terrain.h(qx, qz);
+    double ct = L.top(qx, qz, 0.01, j, -1.0, ey + 0.05);
+    if (ct > sup) sup = ct;
+    best = Math.min(best, ey - sup);
+   }
   }
   return best;
  }
@@ -1350,22 +1364,8 @@ public class TrackSimProbe {
   for (int j = 0; j < n; j++) {
    int i = u.slotOf(j);
    if (i < 0) { ok[j] = true; continue; }
-   double c = Math.cos(L.pitch(i)), sn = Math.sin(L.pitch(i));
-   near[j] = 9;
-   for (int e = -4; e <= 4; e++) {
-    // 沿板轴 9 处（两头各收 5 %）：板轴高 − 齿尖到板心（同 TrackUnwind 铺板：板心不低于支承 + bottomOff）
-    double f = e / 8.0 * 0.9 * TrackPose.LINK_PITCH / 16.0;
-    double px = L.x(i) + L.headX(i) * c * f, pz = L.z(i) + L.headZ(i) * c * f;
-    double bottom = L.y(i) + sn * f - L.bottomOff, sup = Double.NEGATIVE_INFINITY, w = TrackPose.sideHalf(kind);
-    // 刚性板：中线与两边三处取高者（同 TrackUnwind.restAt）
-    for (int l = -1; l <= 1; l++) {
-     double qx = px - L.headZ(i) * w * l, qz = pz + L.headX(i) * w * l;
-     sup = Math.max(sup, terrain.h(qx, qz));
-     double ct = L.top(qx, qz, 0.01, j, l == 0 ? 0.03 : -1.0, bottom + 0.05);
-     if (ct > sup) sup = ct;
-    }
-    near[j] = Math.min(near[j], bottom - sup);
-   }
+   // 沿板轴 9 处（两头各收 5 %）× 横向三处（刚性板，同 TrackUnwind.restAt）+ 两头端面 / 角（同每帧悬空，supportGap）
+   near[j] = supportGap(L, i, j);
    ok[j] = near[j] <= 0.02;
   }
   for (boolean ch = true; ch; ) {
