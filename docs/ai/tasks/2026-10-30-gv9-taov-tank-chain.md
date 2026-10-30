@@ -42,3 +42,26 @@ GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create
 1. 平地上 `/radar_gv3 layout`：前方 12 格出现 T-72（车头朝南）。看：炮座在车体层中间，左边贴 cannon_companion，炮座正上方一格是炮塔地板，炮在再上一格，两颊装甲；胶可见。
 2. 不对的地方直接在游戏里改（摆法以你的为准），改了告诉我改了哪几格，我同步回生成器。
 3. 右键车尾左侧 `ai_schematic` 存蓝图（名字建议 `t72`，命名空间 `radaraddon`），把 `ai_schematics` 文件夹下对应 .nbt 发回。
+
+## 7 阶段 2（用户存的 default:T72 已打包；GV 接管）
+**证据**
+- 用户 10-30 存的 `default-T72.nbt` 与生成器逐格一致（63 格；炮座 / companion / 核心 / 炮位置相同）；胶只差一块：用户删了 companion↔地板那块、加了 u=2 f=0 一排（两颊 + 耳轴）。以用户文件为准打包：`jar_ai_blueprint.py add --type ship`（weight 0：只供指令 / GV，不自然刷新），提交 `ad25d104`。
+- 用户 10-30 22:55 实机（jar `build=6e073c50`，整合线，**不含**本阶段 `405c8443`）：`/radar_gv3 spawn` → `[GV-8] … tel-missing | … at telYard CannonMountBlockEntity`。根因：GV-9 蓝图已没有 ordinance_tel（bp.tel 处是 CBC 炮座），旧建造路径仍去那里找 OrdinanceTelBlockEntity。同一行也证明炮座落在预期位置。
+- 同日 `/cai spawn default T72`（船 20）：生成成功、GV 地面核心挂上（`[GroundAI] core removed on ship 20` 发生在用户 `/cai reset` 时）；没人开车、没人组炮座 = 旧 jar 预期。"蹦蹦跳跳" 日志里没有可定位的信息，待新 jar 再看。
+
+**改动（`405c8443` 起）**
+- `GroundTaovSpawn`：`CampaignBodies.find("default:T72")` + `TaovAISpawningUtils.spawnVehicleFromUnit`（与 `/cai spawn`、战役飞机同一入口；先 `TaovAiBridge.ensurePoolSlot`）。
+- `GroundTankBuild` TAOV 模式（`GroundTankSpawner` 对 t72 且 TAOV 认得 default:T72 时开）：生成 → 等船体（≤ 10 s）→ 转向 → 在船坞盒里找 CBC 炮座（`ICannonAccess`、非 tel，≤ 2 s）→ `taov$assemble()` → 炮座组装且有 CBC 炮才算成；失败一行写炮座状态 / 组装 / 炮 / CBC 最后的 AssemblyException / 炮座上 2 格方块。TAOV 不认得蓝图时退回旧路径（必然 tel-missing → GV-8 熔断）。
+- `GroundTurretMount`：炮座（非 tel）时按炮座 yaw / pitch 接口转速瞄准，闭环在读回的炮膛方向上，`GroundMountServo` 自学两轴方向（不依赖 TAOV / CBC 角度与转速正负约定）；装填 / 开火照旧（CBC `bigCannonInsert` / `fireShot`）。不用 `ai_big_cannon_controller`、不填炮弹 nbt。
+- `/radar_gv3 adopt`：把 32 m 内带 CBC 炮座的船（如 `/cai spawn default T72`）交给 GV-3（组装炮座、登记火控）。
+- `CampaignGroundTanks.findTel / deleteHull` 认 CBC 炮座。
+
+**测试**
+- `test_ground_blueprint`：新增 `build:legacy-tel-missing-repro`（蓝图 bp.tel 处是炮座、无 tel → 旧路径必然 tel-missing）与 `build:t72-takes-taov-path`（spawner 把 t72 交给 TAOV 路径；taovTick 生成 → 转向 → 找炮座 → 组装 → 炮在）；变异"t72 留在 tel 路径""TAOV 路径找 tel"被抓。部署 jar 对应的 `6e073c50` 上 `build:t72-takes-taov-path` 不过（复现实机）。
+- `test_ground_campaign`：新增静态 `gv9:campaign-builds-taov-t72`、`gv9:campaign-mount-hooks`。
+- GV-5 防饿死变异：新增 `camp_eight_8_starve`（局部决策计数预算每拍 0，每次到期决策都被拒）：有 `localStarveTicks` 互撞 0 拍、撤掉 140 拍——不依赖蓝图 / 开火时机 / tick 顺序；原固定顺序门保留；其它门未放宽。该变异两处都列。
+- `test_ground_gunnery`：`mount_servo`（方位转向与速度相反、俯仰同向，两次换命令）误差 ≤ 0.5°、只翻一次；变异"永不学方向"被抓。
+- 编译：临时 Forge 类路径；本阶段文件只剩缺 TAOV jar 的错误（本机没有 TAOV），其余 0 错——TAOV 调用照抄 `CampaignBodies` / `ShipGunAccess` 现有写法，**整包编译交 Grok**。
+- 结果表见下一次提交。
+
+**待用户实机（需要含 `405c8443` 的 jar）**：`/cai spawn default T72` → `/radar_gv3 adopt` → `target me` / `fire`；`/radar_gv3 spawn`；日志找 `[GV-9]`。

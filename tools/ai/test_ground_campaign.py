@@ -258,6 +258,14 @@ def static_checks():
     rows.append(("gv8:why-in-result", "turret did not assemble after \" + tries + \" attempts: \" + why[0]" in build
                  and "GroundTurretProbe.explain(this, yard)" in build,
                  "GV-8：炮塔失败结果写出具体返回路径与证据（不再是一句 turret did not assemble）"))
+    spawner = (SRC / "ai/ground/body/GroundTankSpawner.java").read_text(encoding="utf-8")
+    rows.append(("gv9:campaign-builds-taov-t72", 'public static final String BLUEPRINT = "t72";' in tanks
+                 and "GroundTankSpawner.request(l, BLUEPRINT, ground, 0.0)" in tanks
+                 and 'b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);' in spawner,
+                 "GV-9：战役 T-72 由 GroundTankSpawner 走 TAOV 路径（default:T72 → 找 CBC 炮座组装），不再在 bp.tel 找 ordinance_tel（实机 tel-missing）"))
+    rows.append(("gv9:campaign-mount-hooks", "instanceof com.verr1.taov.mixinduck.ICannonAccess) return p.immutable();" in tanks
+                 and "instanceof com.verr1.taov.mixinduck.ICannonAccess t && t.taov$isAssembled()" in tanks,
+                 "GV-9：读档找炮（findTel）与删船前拆炮（deleteHull）认 CBC 炮座"))
     hits = (SRC / "campaign/CampaignCbcHits.java").read_text(encoding="utf-8")
     rows.append(("kill:kinetic-ledger", "CampaignGroundTanks.hullUnit(l,pos)" in hits and "TrackArmor.isTrack" in hits,
                  "真坦克车体吃 CBC 动能弹 = 旧 T-72 同一伤害式；履带格交给 TR-4"))

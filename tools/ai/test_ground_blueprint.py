@@ -29,6 +29,28 @@ JAVA_SPEC = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun/Groun
 BODY = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/body"
 BUILD_JAVA = BODY / "GroundTankBuild.java"
 WHY_JAVA = BODY / "GroundTurretWhy.java"
+SPAWNER_JAVA = BODY / "GroundTankSpawner.java"
+
+
+def build_path_rows(blocks, build_src, spawner_src):
+    """GV-9：蓝图与建造路径一致。蓝图里没有 ordinance_tel 时，旧路径（建船 → 在 bp.tel 找 OrdinanceTelBlockEntity 组装）必然
+    tel-missing（用户 10-30 22:55 实机：at telYard CannonMountBlockEntity）；所以 t72 必须走 TAOV 路径：TAOV 生成船体 → 在船里找
+    CBC 炮座（ICannonAccess、不是 tel）→ taov$assemble → 炮在才算成。"""
+    has_tel = any(b.name == gb.TEL_ID for b in blocks)
+    at_tel = next((b for b in blocks if b.key() == gb.TEL), None)
+    legacy_fails = not has_tel and at_tel is not None and at_tel.name == gb.MOUNT_ID
+    rows = [(legacy_fails, "build:legacy-tel-missing-repro",
+             f"蓝图 bp.tel 处是 {at_tel.name if at_tel else '无'}、ordinance_tel {'有' if has_tel else '无'} → 旧路径必然 tel-missing")]
+    routed = 'b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);' in spawner_src
+    m = re.search(r"private void taovTick\(\) \{(.*?)\n\t\}\n", build_src, re.S)
+    body = m.group(1) if m else ""
+    fm = re.search(r"static BlockPos findMount\(ServerLevel yard, Object ship\) \{(.*?)\n\t\}\n", build_src, re.S)
+    finds = bool(fm) and "instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)" in fm.group(1)
+    flow = all(k in body for k in ("GroundTaovSpawn.spawn(", "turn();", "findMount(", "acc.taov$assemble();", "GroundTurretProbe.mountGun(acc) != null"))
+    dispatch = "if (taov) {\n\t\t\t\ttaovTick();" in build_src
+    rows.append((has_tel or (routed and finds and flow and dispatch), "build:t72-takes-taov-path",
+                 "无 tel 的蓝图：GroundTankSpawner 把 t72 交给 TAOV 路径；taovTick 生成 → 转向 → 找 CBC 炮座 → 组装 → 炮在"))
+    return rows
 
 
 def run_checks(blocks, meta=None):
@@ -172,6 +194,10 @@ SRC_MUTATIONS = [
      ["vs-relocate-restamped"]),
     ("why-guard-before-anchor", WHY_JAVA, "\t\tif (anchorAir) return ANCHOR_EMPTY;\n\t\tif (guard) return CAMPAIGN_GUARD;\n",
      "\t\tif (guard) return CAMPAIGN_GUARD;\n\t\tif (anchorAir) return ANCHOR_EMPTY;\n", ["java:turret-why"]),
+    ("t72-stays-on-tel-path", SPAWNER_JAVA, 'b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);', "b.taov = false;",
+     ["build:t72-takes-taov-path"]),
+    ("taov-path-looks-for-tel", BUILD_JAVA, "instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)", "instanceof OrdinanceTelBlockEntity",
+     ["build:t72-takes-taov-path"]),
     ("why-ignores-exception", WHY_JAVA, "if (createException != null && !createException.isEmpty()) return CREATE_EXCEPTION;", "", ["java:turret-why"]),
 ]
 
@@ -223,6 +249,8 @@ def main():
     build_src, why_src = BUILD_JAVA.read_text(encoding="utf-8"), WHY_JAVA.read_text(encoding="utf-8")
     rows += relocate_rows(blocks, build_src)
     rows += why_rows(why_src)
+    spawner_src = SPAWNER_JAVA.read_text(encoding="utf-8")
+    rows += build_path_rows(blocks, build_src, spawner_src)
     fails = [r for r in rows if not r[0]]
     for ok, n, info in rows:
         if a.verbose or not ok:
@@ -244,7 +272,9 @@ def main():
             print(f"MUTATION {name}: anchor not found once ({src.count(old)}) -> counts as SURVIVED")
             continue
         mut = src.replace(old, new)
-        mrows = relocate_rows(blocks, mut if path == BUILD_JAVA else build_src) + why_rows(mut if path == WHY_JAVA else why_src)
+        mrows = relocate_rows(blocks, mut if path == BUILD_JAVA else build_src) + why_rows(mut if path == WHY_JAVA else why_src) \
+            + build_path_rows(blocks, mut if path == BUILD_JAVA else build_src,
+                              mut if path == SPAWNER_JAVA else SPAWNER_JAVA.read_text(encoding="utf-8"))
         broke = [n for ok, n, _ in mrows if n in must and not ok]
         print(f"MUTATION {name}: " + ("killed by " + ", ".join(broke) if broke else "SURVIVED"))
         killed += 1 if broke else 0
