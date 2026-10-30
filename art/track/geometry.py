@@ -179,13 +179,13 @@ def susp_px(kind, compression):
     return max(-sc * PX - bogie_droop(kind), min(susp_max(kind), (compression - sc) * PX))
 
 
-BOGIE_DROOP_MIN = 0.5
+BOGIE_DROOP = 3.0
 
 
 def bogie_droop(kind):
-    """TR-6 F R3 平衡肘臂下垂行程 px（TrackPose.bogieDroop 同式）：组内一轮压到 susp_max、支架绕静载支点镜像摆，另一轮比静载低同样多，
-    扣掉独立臂本来能伸的静载压缩；不小于 BOGIE_DROOP_MIN（重型挡泥板截住上限，镜像只多 0.1 px）。"""
-    return max(BOGIE_DROOP_MIN, susp_max(kind) - static_comp(kind) * PX)
+    """平衡肘臂下垂行程 px（TrackPose.bogieDroop 同式）：TR-6 F R4 两型都 3 px（过 1 格台阶时组内另一轮要比独立臂全伸再往下够 2.5–3 px
+    才着得到地；R3 按镜像几何轻 1.44 / 重 0.5 px 时轻型组内离地比例 0.176、重型离地次数 178，扭杆 0.012 / 160）。"""
+    return BOGIE_DROOP
 
 
 # ---------------- 端轮可调 + 整圈履带（TR-2；vehicle/wheel/TrackLoop.java / TrackPose.java 同式） ----------------
