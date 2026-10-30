@@ -171,8 +171,12 @@ final class CampaignRoadBuilder {
                 if (cur == want || (kind == RoadKind.OP_CLEAR && cur.isAir())) { journal.keep(pos); continue; }
                 if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty() && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) continue; // waterlogged: not ours
                 journal.note(pos, cur, want);
+                // RD-3: a felled trunk tells its leaves, which then decay as in vanilla instead of floating.
                 if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
-                        : kind == RoadKind.OP_CLEAR && cur.is(net.minecraft.tags.BlockTags.LOGS) ? Block.UPDATE_ALL : FLAGS)) // RD-3: a felled trunk tells its leaves, which then decay as in vanilla instead of floating { written++; if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++; }
+                        : kind == RoadKind.OP_CLEAR && cur.is(net.minecraft.tags.BlockTags.LOGS) ? Block.UPDATE_ALL : FLAGS)) {
+                    written++;
+                    if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++;
+                }
             }
             if (curIndex >= curCount) {
                 setDone(e, curSection);
@@ -227,9 +231,9 @@ final class CampaignRoadBuilder {
         for (int i = from; i < to; i += 4) for (int dx = -r; dx <= r + 3; dx += 4) for (int dz = -r; dz <= r + 3; dz += 4) busyChunks.add(net.minecraft.world.level.ChunkPos.asLong((line.x[i] + dx) >> 4, (line.z[i] + dz) >> 4));
     }
 
-    /** Footprint half-width a section can touch (RD-3: verge, batter, felled trees, portal headwall). */
+    /** Footprint half-width a section can touch (RD-3: verge, flat shelf + batter, felled trees, portal headwall; + 1 for missed-column fill). */
     private int reach() {
-        return params.halfWidth + 3 + Math.max(params.verge + Math.max(params.batter, params.treeReach), params.treeReach + 1);
+        return params.halfWidth + 4 + Math.max(params.verge + Math.max(params.cutWiden + params.batterCols(), params.treeReach), params.treeReach + 1);
     }
 
     String status() {

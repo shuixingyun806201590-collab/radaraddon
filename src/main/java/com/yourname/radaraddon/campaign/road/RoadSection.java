@@ -32,7 +32,7 @@ public final class RoadSection {
             // hard footprint: bridges 9-wide deck + a rail column each side, ground roads pavement + shoulders (RD-3: + verge);
             // soft footprint beyond it (RD-3): stepped batter and felled trees, skipped column by column instead of blocking the section
             int hard = RoadKind.elevated(k) ? hw + 3 : hw + sh;
-            int soft = hard + (RoadKind.elevated(k) ? (trees ? p.treeReach : 0) : Math.max(bat ? p.cutWiden + p.batter : 0, trees ? p.treeReach : 0));
+            int soft = hard + (RoadKind.elevated(k) ? (trees ? p.treeReach : 0) : Math.max(bat ? p.cutWiden + p.batterCols() : 0, trees ? p.treeReach : 0));
             for (int l = -soft; l <= soft; l++) {
                 int x = (int) Math.round(line.x[i] + nx * l), z = (int) Math.round(line.z[i] + nz * l);
                 put(cols, x, z, Math.abs(l), line.y[i], k, i);
@@ -48,6 +48,19 @@ public final class RoadSection {
             put(cols, x, z + 1, c[0] + 1, c[1], (byte) c[2], c[3]);
             put(cols, x, z - 1, c[0] + 1, c[1], (byte) c[2], c[3]);
         }
+        // RD-3 round 6 (screenshot: pillars left in a cut): rounded cross-sections of a diagonal road miss columns beyond the
+        // pavement too, and at a section end a far sample of the curve may hold a column with a big lateral: every column is at most
+        // its neighbour's lateral + 1 (two passes: steep diagonals miss two columns side by side)
+        for (int pass = 0; pass < 2 && !p.mut(RoadParams.MUT_SHORT_BATTER); pass++)
+            for (int[] c : cols.values().toArray(new int[0][])) {
+                if (c[0] <= hw || RoadKind.elevated((byte) c[2])) continue;
+                int x = c[4], z = c[5], l = c[0] + 1, y = c[1], i = c[3];
+                byte k = (byte) c[2];
+                put(cols, x + 1, z, l, y, k, i);
+                put(cols, x - 1, z, l, y, k, i);
+                put(cols, x, z + 1, l, y, k, i);
+                put(cols, x, z - 1, l, y, k, i);
+            }
         // RD-3 tunnels: a ground sample with tunnelCover blocks of earth over its clearance (majority of 5 samples, so the bore does not
         // flicker); the first and last tunnel samples carry the portal
         boolean[] tun = new boolean[to - from + 4];
@@ -93,8 +106,8 @@ public final class RoadSection {
                 boolean keep = false;
                 int k2 = lateral - hard;
                 int cleared = Integer.MIN_VALUE; // highest y removed down to the real ground (plants on it go too)
-                if (!elevated && bat && k2 <= p.cutWiden + p.batter) {
-                    int bank = k2 <= p.cutWiden ? y : y + (k2 - p.cutWiden), cap = Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax));
+                if (!elevated && bat && k2 <= p.cutWiden + p.batterCols()) {
+                    int bank = k2 <= p.cutWiden ? y : y + p.bankRise(k2 - p.cutWiden), cap = Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax));
                     for (int yy = bank; yy <= cap && !keep; yy++) {
                         int cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) keep = true;
@@ -192,12 +205,14 @@ public final class RoadSection {
                 if (lift && !elevated && top == fr - 1) { cnt[0] = n; buf = plants(ground, x, top + 1, z, buf, cnt, lateral); if (buf == null) return false; n = cnt[0]; }
                 if (trees) for (int yy = top + 1; yy <= y + p.treeHeight; yy++) if (ground.tree(x, yy, z)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
             } else if (!elevated) {
-                // shoulder column: vegetation cleared, a step cut into a bank, fill or wall below when the road stands proud
-                int shoulderTop = Math.min(top, y + 1);
+                // shoulder column: vegetation cleared, a bank opened to the sky like the pavement (RD-3 round 6, screenshot: only the
+                // road-level layer was cut and the bank hung over the drain), fill or wall below when the road stands proud
+                boolean one = p.mut(RoadParams.MUT_SHORT_BATTER);
+                int shoulderTop = one ? Math.min(top, y + 1) : top;
                 for (int yy = y; yy <= shoulderTop; yy++) {
                     int cls = ground.classify(x, yy, z);
                     if (cls == RoadGroundProbe.KEEP) return false;
-                    if (cls == RoadGroundProbe.PLANT || (cls == RoadGroundProbe.NATURAL && yy == y)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
+                    if (cls == RoadGroundProbe.PLANT || (cls == RoadGroundProbe.NATURAL && (yy == y || !one))) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                 }
                 if (fr <= y) {
                     int fillHeight = y - 1 - fr;
@@ -216,7 +231,7 @@ public final class RoadSection {
                     if (cls == RoadGroundProbe.KEEP) return false;
                     buf = add(buf, n++, x, y - 1, z, RoadKind.OP_DRAIN, lateral);
                 }
-                if (lift && fr == y + 1) { cnt[0] = n; buf = plants(ground, x, fr, z, buf, cnt, lateral); if (buf == null) return false; n = cnt[0]; }
+                if (lift && (one ? fr == y + 1 : fr > y && shoulderTop >= fr - 1)) { cnt[0] = n; buf = plants(ground, x, fr, z, buf, cnt, lateral); if (buf == null) return false; n = cnt[0]; }
                 if (trees) for (int yy = shoulderTop + 1; yy <= y + p.treeHeight; yy++) if (ground.tree(x, yy, z)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
             }
         }

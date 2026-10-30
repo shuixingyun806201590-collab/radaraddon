@@ -30,6 +30,56 @@ public final class RoadElevation {
             }
             if (best != null) render(s, best, p, new File(dir, s.name.equals("island") ? "rd3-island-bridge.png" : s.name.equals("strait") ? "rd3-strait-truss.png" : "rd3-ridge-tunnel.png"));
         }
+        for (RoadScene s : RoadChecks.scenes()) if (s.name.equals("hills")) crossSection(s, RoadChecks.plan(s, p, null), p, new File(dir, "rd3-hill-cut.png"));
+    }
+
+    /**
+     * RD-3 round 6: cross-section of the deepest open cut in the hills scene, 8 px per block: natural ground (green, removed ground
+     * drawn pale), then the road's ops in the plane across the road at that sample.
+     */
+    static void crossSection(RoadScene s, RoadGraph g, RoadParams p, File out) throws Exception {
+        RoadEdge be = null;
+        int bi = -1, bd = -1;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            RoadLine line = RoadCenterline.build(e, p);
+            for (int i = 8; i + 8 < line.n; i++) {
+                if (line.kind[i] != RoadKind.CUT && line.kind[i] != RoadKind.GROUND) continue;
+                double nx = -line.dz[i], nz = line.dx[i];
+                int side = Math.max(s.floor((int) Math.round(line.x[i] + nx * 6), (int) Math.round(line.z[i] + nz * 6)), s.floor((int) Math.round(line.x[i] - nx * 6), (int) Math.round(line.z[i] - nz * 6))) - line.y[i];
+                if (side > bd && side < p.clearance + p.tunnelCover) { bd = side; bi = i; be = e; }
+            }
+        }
+        if (be == null) return;
+        RoadLine line = RoadCenterline.build(be, p);
+        double nx = -line.dz[bi], nz = line.dx[bi];
+        int half = 30, y0 = line.y[bi];
+        java.util.Map<Long, Integer> ops = new java.util.HashMap<>();
+        int sec = bi / RoadSection.SECTION;
+        for (int sc = Math.max(0, sec - 1); sc <= Math.min(line.sections(RoadSection.SECTION) - 1, sec + 1); sc++)
+            RoadSection.ops(line, sc, p, s, be.id * 977L, (x, y, z, kind, lateral) -> ops.merge(RoadChecks.key3(x, y, z), kind, (a, b) -> a == RoadKind.OP_CLEAR ? b : a));
+        int top = y0;
+        for (int l = -half; l <= half; l++) top = Math.max(top, s.floor((int) Math.round(line.x[bi] + nx * l), (int) Math.round(line.z[bi] + nz * l)));
+        int minY = y0 - 6, maxY = Math.min(y0 + 34, top + 4), px = 8;
+        BufferedImage img = new BufferedImage((2 * half + 1) * px, (maxY - minY + 1) * px, BufferedImage.TYPE_INT_RGB);
+        Graphics2D gr = img.createGraphics();
+        gr.setColor(new Color(170, 205, 240));
+        gr.fillRect(0, 0, img.getWidth(), img.getHeight());
+        for (int l = -half; l <= half; l++) {
+            int x = (int) Math.round(line.x[bi] + nx * l), z = (int) Math.round(line.z[bi] + nz * l), f = s.floor(x, z);
+            for (int y = minY; y <= maxY; y++) {
+                Integer k = ops.get(RoadChecks.key3(x, y, z));
+                Color c = null;
+                if (k != null && k != RoadKind.OP_CLEAR) c = color(k, y, 63);
+                else if (y < f) c = k != null ? new Color(225, 235, 215) : (y == f - 1 ? new Color(95, 150, 70) : new Color(130, 100, 70));
+                if (c == null) continue;
+                gr.setColor(c);
+                gr.fillRect((l + half) * px, (maxY - y) * px, px - 1, px - 1);
+            }
+        }
+        gr.dispose();
+        ImageIO.write(img, "png", out);
+        System.out.println("wrote " + out + " (edge " + be.id + " sample " + bi + ", bank " + bd + " over the road)");
     }
 
     static Color color(int kind, int y, int sea) {
