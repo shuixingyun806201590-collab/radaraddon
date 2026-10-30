@@ -62,6 +62,6 @@ GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create
 - GV-5 防饿死变异：新增 `camp_eight_8_starve`（局部决策计数预算每拍 0，每次到期决策都被拒）：有 `localStarveTicks` 互撞 0 拍、撤掉 140 拍——不依赖蓝图 / 开火时机 / tick 顺序；原固定顺序门保留；其它门未放宽。该变异两处都列。
 - `test_ground_gunnery`：`mount_servo`（方位转向与速度相反、俯仰同向，两次换命令）误差 ≤ 0.5°、只翻一次；变异"永不学方向"被抓。
 - 编译：临时 Forge 类路径；本阶段文件只剩缺 TAOV jar 的错误（本机没有 TAOV），其余 0 错——TAOV 调用照抄 `CampaignBodies` / `ShipGunAccess` 现有写法，**整包编译交 Grok**。
-- 结果表见下一次提交。
+- 最终结果（代码 `e674b3e9`；串行跑，非并行）：`test_ground_blueprint` **51/51、变异 16/16**；`test_ground_gunnery` **81/81、变异 12/12**；`test_ground_campaign` **126/126**（含全部变异，防饿死变异由 `camp_eight_8_starve` 与固定顺序两处都抓到）；`test_ground_tac` 208/208；`test_ground_ai` 189/189；`test_ground_chain` 134/134；`test_ground_nav` 60/60；`workspace.py check` PASS。`mount_servo` 第一版第二个命令恰好是第一个命令的对跖点（−120°），未学方向的变异停在那里假过，已改为 −150°（`e674b3e9`）。
 
 **待用户实机（需要含 `405c8443` 的 jar）**：`/cai spawn default T72` → `/radar_gv3 adopt` → `target me` / `fire`；`/radar_gv3 spawn`；日志找 `[GV-9]`。
