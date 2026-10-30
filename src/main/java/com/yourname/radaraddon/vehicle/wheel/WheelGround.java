@@ -365,6 +365,7 @@ public final class WheelGround {
 		if (edgeS == null || n < 2) return new WheelGround(ox, oz, hx, hz, sStart, h, stampNanos, null, null, 0.0, null);
 		double slope = WheelTuning.STEP_ASSIST_SLOPE, sEnd = sStart + (n - 1) * SPACING;
 		int reach = rampCells(stepMax);
+		double[] seen = new double[reach + 2];
 		// {s, y, 排序次序} — 同一 s 的一对：先靠 k 那头、再靠 k + 1 那头
 		java.util.List<double[]> ks = new java.util.ArrayList<>();
 		for (int m = 0; m < n - 1; m++) {
@@ -373,22 +374,41 @@ public final class WheelGround {
 			ks.add(new double[]{e, Double.isFinite(raw[m]) ? assisted(e, raw[m], raw, edgeS, sStart, stepMax) : Double.NaN, 0});
 			ks.add(new double[]{e, Double.isFinite(raw[m + 1]) ? assisted(e, raw[m + 1], raw, edgeS, sStart, stepMax) : Double.NaN, 1});
 			double top = edgeTop(raw, m);
-			// 坡脚：这道斜坡落到附近每一级（比顶低、低出不超过 stepMax）地面的位置，两侧都试；圆滑段（footBlend）里放 9 个点（折线代抛物线
-			// 差 ≤ 坡度 / 长度 × (长度 / 8)² / 8 ≈ 1 mm）
-			for (int j = Math.max(0, m - reach); j <= Math.min(n - 1, m + 1 + reach); j++) {
-				double rise = top - raw[j];
-				if (!(rise > STEP_MIN) || rise > stepMax + 1e-9) continue;
-				for (int q = -4; q <= 4; q++) {
-					double d = rise / slope - 0.125 * q * FOOT_BLEND;
-					if (!(d > 1e-6)) continue;
-					for (int side = -1; side <= 1; side += 2) addKnot(ks, e + side * d, raw, edgeS, sStart, sEnd, stepMax);
+			// 坡脚：这道斜坡落到附近每一级（比顶低、低出不超过 stepMax）地面的位置——那一级在哪一侧就放哪一侧、同一级只放一次；圆滑段
+			// （footBlend）里放 9 个点（折线代抛物线差 ≤ 坡度 / 长度 × (长度 / 8)² / 8 ≈ 1 mm）。那一侧更近处有顶不低于本顶、对这一级也
+			// 爬得上的落差时，过了它的坡脚被它的斜坡盖住（更高、更近），不放（每格高低交替的地形上折点少一个量级）
+			for (int side = -1; side <= 1; side += 2) {
+				int nSeen = 0;
+				for (int j = side < 0 ? Math.max(0, m - reach) : m + 1; j <= (side < 0 ? m : Math.min(n - 1, m + 1 + reach)); j++) {
+					double level = raw[j], rise = top - level;
+					if (!(rise > STEP_MIN) || rise > stepMax + 1e-9) continue;
+					boolean dup = false;
+					for (int u = 0; u < nSeen && !dup; u++) dup = Math.abs(seen[u] - level) < 1e-6;
+					if (dup) continue;
+					seen[nSeen++] = level;
+					double lim = side * Double.POSITIVE_INFINITY;
+					for (int r = m + side; r >= 0 && r <= n - 2 && Math.abs(r - m) <= reach + 1; r += side) {
+						if (!Double.isFinite(edgeS[r])) continue;
+						double tr = edgeTop(raw, r);
+						if (tr >= top - 1e-9 && tr - level <= stepMax + 1e-9) {
+							lim = edgeS[r];
+							break;
+						}
+					}
+					for (int q = -4; q <= 4; q++) {
+						double d = rise / slope - 0.125 * q * FOOT_BLEND, p = e + side * d;
+						if (d > 1e-6 && side * (p - lim) < 0) addKnot(ks, p, raw, edgeS, sStart, sEnd, stepMax);
+					}
 				}
 			}
-			// 两道斜坡相交（相向下坡的 V）：只配后面的落差，免得重复
+			// 两道斜坡相交（相向下坡的 V）：只配后面的落差，免得重复；中间有顶不低于两者的落差时交点被它盖住，不放
+			double between = Double.NEGATIVE_INFINITY;
 			for (int q = m + 1; q <= Math.min(n - 2, m + 2 * reach + 1); q++) {
 				if (!Double.isFinite(edgeS[q])) continue;
-				double sx = (top - edgeTop(raw, q)) / (2.0 * slope) + 0.5 * (e + edgeS[q]);
-				if (sx > e && sx < edgeS[q]) addKnot(ks, sx, raw, edgeS, sStart, sEnd, stepMax);
+				double tq = edgeTop(raw, q);
+				double sx = (top - tq) / (2.0 * slope) + 0.5 * (e + edgeS[q]);
+				if (between < Math.max(top, tq) - 1e-9 && sx > e && sx < edgeS[q]) addKnot(ks, sx, raw, edgeS, sStart, sEnd, stepMax);
+				between = Math.max(between, tq);
 			}
 		}
 		ks.sort((p, q) -> p[0] != q[0] ? Double.compare(p[0], q[0]) : Double.compare(p[2], q[2]));
@@ -424,8 +444,13 @@ public final class WheelGround {
 	 * 在 [−radius, travel] 内找第一次碰到地面的位置。
 	 */
 	public WheelContact contact(WheelVec anchor, WheelVec strut, double travel, double radius) {
+		return contact(anchor, strut, travel, radius, 0.0);
+	}
+
+	/** 同上，TR-6 F R3 平衡肘臂可再往下伸 {@code droop} m：在 [−radius, travel + droop] 内找（轮心到挂点距离可以超过 travel）。 */
+	public WheelContact contact(WheelVec anchor, WheelVec strut, double travel, double radius, double droop) {
 		if (heights.length == 0) return WheelContact.MISS;
-		double hi = travel;
+		double hi = travel + Math.max(0.0, droop);
 		if (gap(anchor, strut, hi, radius) >= 0) return WheelContact.MISS;
 		double lo = -radius;
 		if (gap(anchor, strut, lo, radius) < 0) {
@@ -462,8 +487,17 @@ public final class WheelGround {
 	 * 找外形第一次碰到地面的位置，接地点 / 法线取最先碰到的那一处。{@code forward} = 船体车头（世界系，可带俯仰）。
 	 */
 	public WheelContact contact(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius) {
-		if (sides != null && forward != null) return contactWide(anchor, strut, forward, travel, radius);
-		return contactLine(anchor, strut, forward, travel, radius);
+		return contact(anchor, strut, forward, travel, radius, 0.0);
+	}
+
+	/**
+	 * 同上，TR-6 F R3 平衡肘臂（{@link TrackBogie#droopOf}）可比独立臂全伸位置再往下伸 {@code droop} m：找接地的范围放到 travel + droop，
+	 * 外形各圆的压缩上限（{@link #shoeCap}）仍按 travel 算（压缩 = travel − 轮心距离，下垂时为负）。
+	 */
+	public WheelContact contact(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius, double droop) {
+		double dr = Math.max(0.0, droop);
+		if (sides != null && forward != null) return contactWide(anchor, strut, forward, travel, radius, dr);
+		return contactLine(anchor, strut, forward, travel, radius, dr);
 	}
 
 	/**
@@ -471,13 +505,13 @@ public final class WheelGround {
 	 * 的那条（hub 距离最小 = 顶得最高）说了算；几条差在 {@link #SHOE_TIE} 以内的按差值加权平均（压在方块边上、车身微倾时接地点连续
 	 * 挪向高的一边，不在两边之间跳）。左右两边都着地时法线去掉沿两接地点连线的分量（带上横坡）。
 	 */
-	private WheelContact contactWide(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius) {
+	private WheelContact contactWide(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius, double droop) {
 		WheelVec up = strut.mul(-1.0);
 		WheelVec right = forward.cross(up).normalize(new WheelVec(-dz, 0, dx));
 		WheelContact[] c = {
-				sides[0].contactLine(anchor.addScaled(right, -halfWidth), strut, forward, travel, radius),
-				contactLine(anchor, strut, forward, travel, radius),
-				sides[1].contactLine(anchor.addScaled(right, halfWidth), strut, forward, travel, radius)};
+				sides[0].contactLine(anchor.addScaled(right, -halfWidth), strut, forward, travel, radius, droop),
+				contactLine(anchor, strut, forward, travel, radius, droop),
+				sides[1].contactLine(anchor.addScaled(right, halfWidth), strut, forward, travel, radius, droop)};
 		double best = Double.POSITIVE_INFINITY;
 		for (WheelContact w : c) if (w.hit()) best = Math.min(best, w.hubDistance());
 		if (best == Double.POSITIVE_INFINITY) return WheelContact.MISS;
@@ -512,13 +546,13 @@ public final class WheelGround {
 				deep.capNormal());
 	}
 
-	private WheelContact contactLine(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius) {
-		if (shoe == null || forward == null) return contact(anchor, strut, travel, radius);
+	private WheelContact contactLine(WheelVec anchor, WheelVec strut, WheelVec forward, double travel, double radius, double droop) {
+		if (shoe == null || forward == null) return contact(anchor, strut, travel, radius, droop);
 		if (heights.length == 0) return WheelContact.MISS;
 		WheelVec up = strut.mul(-1.0);
 		WheelVec f = forward.reject(up).normalize(WheelVec.ZERO);
-		if (f == WheelVec.ZERO) return contact(anchor, strut, travel, radius);
-		double hi = travel;
+		if (f == WheelVec.ZERO) return contact(anchor, strut, travel, radius, droop);
+		double hi = travel + droop;
 		if (shoeGap(anchor, strut, up, f, hi, null, travel) >= 0) return WheelContact.MISS;
 		double lo = -radius;
 		// TR-5 压到底（各圆停在上限处）的外形：离地间隙 + 最近 / 最深那一处（求解器在那里加硬接触）

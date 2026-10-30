@@ -67,6 +67,7 @@ public class TrackPoseParity {
         + TrackPose.teeth(k) + " " + TrackPose.contactR(k) + " " + TrackPose.suspMax(k) + " " + TrackPose.fenderDyMax(k) + " "
         + TrackPose.bottomY(k) + " " + TrackPose.beltWidth(k) + " "
         + k.steerable + " " + k.brakeable + " " + k.retractable + " " + k.frontSteer() + " " + k.isGear() + " " + k.isTire() + " " + k.isTrack());
+      System.out.println("D " + k.id + " " + TrackPose.bogieDroop(k));
       StringBuilder pr = new StringBuilder("S " + k.id);
       for (int[] p : TrackPose.presets(k)) pr.append(" ").append(p[0]).append(" ").append(p[1]);
       System.out.println(pr);
@@ -192,6 +193,10 @@ def java_parity(G, jdk):
                   f"{kind}: 上段高 / 诱导轮 / 齿数 / 接地圆 / 减震上限 / 挡泥板上限 {G.fender_dy_max(kind)} px / 下段高 / 履带宽 = geometry.py")
             check(flags == ["false", "true", "false", "false", "false", "false", "true"],
                   f"{kind}: 不转向 / 可刹 / 不收 / 不按前轴转向 / 不是起落架 / 不是轮胎 / 是履带")
+        elif f[0] == "D":
+            kind = by_id[f[1]]
+            check(abs(float(f[2]) - G.bogie_droop(kind)) < 1e-12 and float(f[2]) >= 0.5,
+                  f"{kind}: TR-6 F R3 平衡肘臂下垂行程 TrackPose.bogieDroop {float(f[2]):.3f} px = geometry.bogie_droop（镜像几何，≥ 0.5 px ≈ 3 cm）")
         elif f[0] == "S":
             kind = by_id[f[1]]
             vals = list(map(int, f[2:]))
@@ -651,17 +656,21 @@ def js_bogie(G):
     t = (ART / "preview" / "template.html").read_text(encoding="utf-8")
     js = t[t.index("// ---------- 姿态与环带"):t.index("// ---------- 贴图")]
     consts = B.preview_payload({}, "", [], "")["consts"]
-    kinds = {kind: {"params": dict(k)} for kind, k in G.KINDS.items()}
-    us = [-2.24, -1.68, 0.0, 0.7, 2.338, 3.12]
+    kinds = {kind: {"params": dict(k, static=G.static_comp(kind), susp_max=G.susp_max(kind), bogie_droop=G.bogie_droop(kind))}
+             for kind, k in G.KINDS.items()}
+    # F R3：满下垂（−静载 − 下垂行程）也查
+    us = [-2.24 - 0.5, -1.68 - 1.44, -2.24, -1.68, 0.0, 0.7, 2.338, 3.12]
     cases = [(kind, uf, ur, r) for kind in G.KINDS for uf in us for ur in us for r in (True, False)]
+    comps = [(kind, c) for kind in G.KINDS for c in (-1.0, -0.1, -0.09, -0.03, -0.01, 0.0, 0.05, 0.2, 0.3, 0.45)]
     src = ("const PI = Math.PI, TWO_PI = 2 * Math.PI, EPS = 1e-9;\nconst DATA = " + json.dumps({"consts": consts, "kinds": kinds}) +
            ";\nconst C = DATA.consts;\n" + js + "\nconst cases = " + json.dumps(cases) +
            ";\nconst mates = []; for (let n = 1; n <= 9; n++) for (let i = 0; i < n; i++) mates.push(bogieMate(i, n));"
-           "\nconsole.log(JSON.stringify([cases.map(c => bogiePose(c[0], c[1], c[2], c[3])), mates]));\n")
+           "\nconst comps = " + json.dumps(comps) + ";"
+           "\nconsole.log(JSON.stringify([cases.map(c => bogiePose(c[0], c[1], c[2], c[3])), mates, comps.map(c => susp(c[0], c[1]))]));\n")
     with tempfile.TemporaryDirectory(prefix="radar-track-js-bogie-") as folder:
         f = Path(folder) / "b.js"
         f.write_text(src, encoding="utf-8")
-        res, mates = json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, check=True).stdout)
+        res, mates, susps = json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, check=True).stdout)
     worst = 0.0
     for (kind, uf, ur, r), jp in zip(cases, res):
         p = G.bogie_pose(kind, uf, ur, 0.0, 0.0, r)
@@ -669,6 +678,8 @@ def js_bogie(G):
             worst = max(worst, max(abs(x - y) for x, y in zip(jp[b], v) if not isinstance(y, bool)))
     want = [G.bogie_mate(i, n) for n in range(1, 10) for i in range(n)]
     check(worst < 1e-9 and mates == want, f"F 预览 JS 平衡肘姿态 / 配对与 geometry 逐值一致（{len(cases)} 组，最大差 {worst:.1e}）")
+    sw = max(abs(js - G.susp_px(kind, c)) for (kind, c), js in zip(comps, susps))
+    check(sw < 1e-9, f"F R3 预览 JS 减震（含平衡肘臂下垂到 −静载 − 下垂行程）与 geometry.susp_px 逐值一致（{len(comps)} 个，最大差 {sw:.1e}）")
 
 
 def bogie_wiring():
@@ -898,8 +909,8 @@ def wiring():
           and "loop(mc, st, st.clatterSound, clatter, TrackLoopSound.CLATTER, inside, now)" in dfx
           and "new TrackLoopSound(sound, st, mode, interior)" in dfx
           and "this.relative = interior;" in lsnd and "Attenuation.NONE" in lsnd
-          and "ModSounds.TRACK_ENGINE_START_HEAVY" in dfx and "ModSounds.TRACK_ENGINE_THROTTLE_LIGHT" in dfx and "ModSounds.ENGINE_LOOP" not in dfx
-          and "now - st.firstSeen > START_SETTLE_TICKS" in dfx and "if (!cranking)" in dfx and "static double throttleMix(" in lsnd
+          and "ModSounds.TRACK_ENGINE_START_HEAVY" not in dfx and "ModSounds.TRACK_ENGINE_START_LIGHT" not in dfx and "ModSounds.TRACK_ENGINE_THROTTLE_LIGHT" in dfx and "ModSounds.ENGINE_LOOP" not in dfx
+          and "START_SETTLE_TICKS" not in dfx and "cranking" not in dfx and "static double throttleMix(" in lsnd
           and "ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN" in dfx and "ModSounds.NUKE_FALL_TICK" not in dfx
           and "TrackDamageFx.repairStart(sl, here)" in be and "ModSounds.TRACK_REPAIR_USE" in dfx2 and "ModSounds.TRACK_REPAIR_END" in dfx2
           and "ModSounds.TRACK_SNAP" in dfx2 and "ModSounds.TRACK_HIT_SMALL" in dfx2 and "TrackDamageFx.destroyed(sl" in sscope

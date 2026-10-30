@@ -181,11 +181,14 @@ public final class TrackPose {
 		return susp(kind, compression) - clampHydro(kind, hydro) * 16.0;
 	}
 
-	/** 减震 px = (压缩 − 静载压缩) × 16，夹在 −静载 .. {@link #suspMax}。 */
+	/**
+	 * 减震 px = (压缩 − 静载压缩) × 16，夹在 −静载 − {@link #bogieDroop} .. {@link #suspMax}（TR-6 F R3：平衡肘格的压缩可到 −下垂行程；
+	 * 其他格的压缩不会小于 0，下限放宽对它们没影响）。
+	 */
 	public static double susp(WheelKind kind, double compression) {
 		double sc = kind.sag * kind.travel;
 		double c = Double.isFinite(compression) ? compression : sc;
-		return Math.max(-sc * 16.0, Math.min(suspMax(kind), (c - sc) * 16.0));
+		return Math.max(-sc * 16.0 - bogieDroop(kind), Math.min(suspMax(kind), (c - sc) * 16.0));
 	}
 
 	/** TR-3 液气悬挂最大升高 m（轮心相对车身再往下伸，车身升高）：轻 6 px、重 8 px。只升不降到原高度以下（扭杆 / 挡泥板留不出空间）。 */
@@ -317,6 +320,20 @@ public final class TrackPose {
 	public static double bogieSwing(WheelKind kind) {
 		return heavy(kind) ? 1.0 : 0.75;
 	}
+
+	/**
+	 * TR-6 F R3 平衡肘臂的下垂行程 px：平衡肘格的轮子可比独立扭杆臂的全伸位置（压缩 0）再往下伸这么多——组内一轮被顶起、支架一摆，另一轮
+	 * 往下够着地（真 VVSS 两轮都着地靠的就是这个；原模型每轮压缩 ≥ 0 把它卡掉了）。按几何定：组内一轮压到画面上限 {@link #suspMax}、支架绕
+	 * 静载支点镜像摆，另一轮比静载低同样多，扣掉独立臂本来就能伸的静载压缩 → 轻 3.12 − 1.68 = 1.44 px（9.0 cm）；重型挡泥板把上限截在
+	 * 2.34 px，镜像只多 0.10 px，按下限 {@link #BOGIE_DROOP_MIN}（0.5 px = 3.1 cm）。物理按它找接地（{@link TrackBogie#droopOf}），
+	 * 画面减震下限跟着放（{@link #susp}）；art/track/geometry.py `bogie_droop` 同式。
+	 */
+	public static double bogieDroop(WheelKind kind) {
+		return Math.max(BOGIE_DROOP_MIN, suspMax(kind) - kind.sag * kind.travel * 16.0);
+	}
+
+	/** 平衡肘臂下垂行程下限 px（≥ 2–3 cm，协调 10-30 定）。 */
+	public static final double BOGIE_DROOP_MIN = 0.5;
 
 	/**
 	 * TR-6 F 平衡肘一组的骨骼姿态（组内车头格的模型空间；右侧坐标，左侧 z / 角取反）：

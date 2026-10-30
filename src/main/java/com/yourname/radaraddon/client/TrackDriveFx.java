@@ -44,12 +44,6 @@ import net.minecraftforge.fml.common.Mod;
 public final class TrackDriveFx {
 	private static final Map<Long, TrackDriveState> SHIPS = new HashMap<>();
 	private static final double SOUND_RANGE = 64.0;
-	/**
-	 * TR-5 R1 启动声：车第一次报到后这么多 tick 内发动机就已经在响 = 本来就在跑（刚加载 / 刚进视野），不放启动声；启动声里点着火的时刻
-	 * （重型 Pershing 1.3 s、轻型 Vickers 0.8 s），到了再起怠速 / 高转循环（循环自己约 0.5 s 淡入，压在启动声尾巴下面）。
-	 */
-	private static final long START_SETTLE_TICKS = 40, START_CATCH_HEAVY = 26, START_CATCH_LIGHT = 16;
-
 	private TrackDriveFx() {}
 
 	/** 排尾格每个客户端 tick。 */
@@ -74,18 +68,7 @@ public final class TrackDriveFx {
 		}
 		st.report(lead, level.getGameTime(), world, rough / n * 20.0);
 		boolean near = world.distanceToSqr(mc.player.position()) < SOUND_RANGE * SOUND_RANGE;
-		long now = level.getGameTime();
-		boolean on = audible(st, now, TrackLoopSound.ENGINE);
-		if (on != st.engineOn) {
-			st.engineOn = on;
-			// TR-5 R1 发动机从停着到响（有人坐上 / 开始开）：先放启动声，点着火（START_CATCH_*）再起怠速 / 高转循环；
-			// 刚加载 / 刚进视野、本来就在跑的车不放（每 tick 各排都来，只有发生变化的那一下进这里）
-			if (on && near && now - st.firstSeen > START_SETTLE_TICKS) {
-				SoundEvent start = (st.heavy ? ModSounds.TRACK_ENGINE_START_HEAVY : ModSounds.TRACK_ENGINE_START_LIGHT).get();
-				level.playLocalSound(world.x, world.y, world.z, start, SoundSource.BLOCKS, 1.0f, 1.0f, false);
-				st.engineStartAt = now;
-			}
-		}
+		// TR-6 R1 不放启动声（用户 10-30：空车动一下就响一遍太假）：发动机循环直接按转速 / 负荷淡入（TrackLoopSound 自己约 0.5 s 淡入）
 		if (near) sounds(mc, st);
 		if (st.gear != before && st.gearChangedAt == level.getGameTime()) {
 			// TR-5 R1 换档声换成用户给的升 / 降档录音（换向 / 掉档都算降）
@@ -115,15 +98,11 @@ public final class TrackDriveFx {
 
 	private static void sounds(Minecraft mc, TrackDriveState st) {
 		long now = mc.level == null ? 0 : mc.level.getGameTime();
-		// TR-5 R1 发动机换成用户给的录音（重型 Pershing / 轻型 Vickers）：怠速、高转两条一起放，TrackLoopSound 按转速 / 负荷混；
-		// 刚放了启动声的，等点着火再起
-		boolean cranking = st.engineStartAt != Long.MIN_VALUE && now - st.engineStartAt < (st.heavy ? START_CATCH_HEAVY : START_CATCH_LIGHT);
-		if (!cranking) {
-			st.engineSound = loop(mc, st, st.engineSound, (st.heavy ? ModSounds.TRACK_ENGINE_IDLE_HEAVY : ModSounds.TRACK_ENGINE_IDLE_LIGHT).get(),
-					TrackLoopSound.ENGINE, false, now);
-			st.throttleSound = loop(mc, st, st.throttleSound,
-					(st.heavy ? ModSounds.TRACK_ENGINE_THROTTLE_HEAVY : ModSounds.TRACK_ENGINE_THROTTLE_LIGHT).get(), TrackLoopSound.THROTTLE, false, now);
-		}
+		// TR-5 R1 发动机换成用户给的录音（重型 Pershing / 轻型 Vickers）：怠速、高转两条一起放，TrackLoopSound 按转速 / 负荷混
+		st.engineSound = loop(mc, st, st.engineSound, (st.heavy ? ModSounds.TRACK_ENGINE_IDLE_HEAVY : ModSounds.TRACK_ENGINE_IDLE_LIGHT).get(),
+				TrackLoopSound.ENGINE, false, now);
+		st.throttleSound = loop(mc, st, st.throttleSound,
+				(st.heavy ? ModSounds.TRACK_ENGINE_THROTTLE_HEAVY : ModSounds.TRACK_ENGINE_THROTTLE_LIGHT).get(), TrackLoopSound.THROTTLE, false, now);
 		// TR-5 R1 履带声换成用户给的录音：重型 / 轻型各一套，坐在这辆车上听车内的；上下车 / 车型变了就换一份
 		boolean inside = riding(mc) == st;
 		SoundEvent clatter = (st.heavy ? inside ? ModSounds.TRACK_CLATTER_HEAVY_INT : ModSounds.TRACK_CLATTER_HEAVY_EXT

@@ -165,7 +165,7 @@ function cellType(front, back) { return front && back ? MID : back ? FRONT_END :
 const VARIANT = ["mid", "front", "rear", "single"];
 function P(kind) { return DATA.kinds[kind].params; }
 function suspMax(kind) { return P(kind).susp_max; }
-function susp(kind, comp) { const p = P(kind); return Math.max(-p.static * 16, Math.min(suspMax(kind), (comp - p.static) * 16)); }
+function susp(kind, comp) { const p = P(kind); return Math.max(-p.static * 16 - p.bogie_droop, Math.min(suspMax(kind), (comp - p.static) * 16)); }
 function singleCentre(kind, u) { const p = P(kind); return Math.min(p.y_b0 + u + p.rho_s, C.FENDER_Y - 0.8 - p.belt / 2 - p.rho_s); }
 function endRoad(kind, front, dy, dz) {
   const p = P(kind), ey = (front ? p.y_i : p.y_s) + dy - C.HUB_Y;
