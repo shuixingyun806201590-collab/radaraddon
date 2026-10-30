@@ -800,8 +800,10 @@ def static_checks():
                 and "else if (n == 1 && endGone && state == TrackDamage.OK) throwTrack(null);" in be
                 and "else if (slackMove >= TrackDamage.SLACK_THROW) throwTrack(null);" in be,
                 "H2 物理：端轮掉了那格的接地外形换成环带同一个折回圆、越障回到 1 格、没剩轮子的格不接地；单独一格整圈甩掉；诱导轮坏开 4 m 甩带照旧"))
-    rend = _text(SRC / "client/TrackRenderer.java")
-    out.append(('stubBone = p.type != TrackPose.MID && be.endGone() ? (p.type == TrackPose.FRONT_END ? "idler" : "sprocket") : null;' in rend
+    rend, bones = _text(SRC / "client/TrackRenderer.java"), _text(WHEEL / "TrackBones.java")
+    # M1 断轴骨骼由 TrackBones 定（臂对准断轴那段轴，test_track_assets 按模型几何核对）
+    out.append(("if (p.type != TrackPose.MID && endGone) b.stub = front ? IDLER : SPROCKET;" in bones
+                and "be.endGone()," in rend and "stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];" in rend
                 and "public void renderCubesOfBone(" in rend and "if (!TrackAxleCubes.axle(cube)) continue;" in rend
                 and "lost, goneF, goneR);" in rend and "if (loop == null) return 0;" in rend and "if (goneR) idlerDead = true;" in rend,
                 "H1/H2 车上：端轮掉了那格只画断轴（轮轴方块）、环带用缺端轮那一版（那头松垂）、上段塌不跟驱动张力"))

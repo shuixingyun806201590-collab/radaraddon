@@ -664,15 +664,45 @@ function pose(kind, comp, d, right, front, back, off, skirt) {
   const aim = (pz, py, hz, hy, len) => [Math.atan2(-(hy - py), hz - pz), Math.sqrt((hz - pz) * (hz - pz) + (hy - py) * (hy - py)) / len];
   const apz = -p.arm_len, apy = C.HUB_Y + p.arm_dy, pz = (type === FRONT_END ? -1 : 1) * mz * apz;
   const [ra, rs] = aim(pz, apy, 0, C.HUB_Y + u, p.arm_len);
-  const ipz = p.idler_pivot[0], ipy = p.y_i + p.idler_pivot[1], iz = mz * ipz - mz * dz, iy = ipy + dy;
+  // M1 诱导轮座（曲柄枢轴）夹在安装板面里（TrackPose.seatZ / seatY）
+  const seat = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const ipz = p.idler_pivot[0], ipy = p.y_i + p.idler_pivot[1];
+  const iz = seat(mz * ipz - mz * dz, -(C.PLATE_HALF - C.TBAR_R), C.PLATE_HALF - C.TBAR_R), iy = seat(ipy + dy, C.TBAR_R, C.PLATE_TOP - C.TBAR_R);
   const [ia, is] = aim(iz, iy, -mz * dz, p.y_i + dy + lift, ipz);
   return { type, u, road: [u, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
            sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single],
            road_arm: [0, pz - apz, ra, road, rs], road_tbar: [0, pz - apz, ra, road],
-           road_strut: [0, pz - apz, Math.PI / 2, false, 1], idler_strut: [dy, iz - ipz, Math.PI / 2, false, 1],
+           road_strut: [0, pz - apz, Math.PI / 2, false, 1], idler_strut: [iy - ipy, iz - ipz, Math.PI / 2, false, 1],
            idler_arm: [iy - ipy, iz - ipz, ia, type === FRONT_END, is], idler_tbar: [iy - ipy, iz - ipz, ia, type === FRONT_END],
            idler_boom: (() => { const bz = -mz * C.BOOM_Z, [ba, bs] = aim(bz, p.y_i, -mz * dz, p.y_i + dy + lift, C.BOOM_Z);
                                 return [0, bz + C.BOOM_Z, ba, type === FRONT_END, bs]; })() };
+}
+// M1 打坏的轮子歪在轴上（TrackBones.tilt / geometry.dead_tilt 同式）：绕沿臂方向（轮心 → 臂枢轴）的轴转、上沿往外、顺轴往外滑；
+// 臂对准歪后的轮轴接点（预览的打坏负重轮不挪到履带上，照本格减震）。返回 [Δrx, rotY, rotZ, R10, R20]
+function deadTilt(dz, dy) {
+  const n = Math.hypot(dz, dy), uz = n > 1e-9 ? dz / n : -1, uy = n > 1e-9 ? dy / n : 0;
+  const th = uz <= 0 ? C.DEAD_TILT : -C.DEAD_TILT, s = Math.sin(th), c = Math.cos(th);
+  return [Math.atan2((1 - c) * uy * uz, c + (1 - c) * uz * uz), Math.asin(s * uy), Math.atan2(s * uz, c), s * uz, -s * uy];
+}
+function deadPose(kind, q, roadDead, endTilt) {
+  const p = P(kind), dxArm = p.plate + C.ARM_MID_X - p.x_c, dxBoom = p.plate + C.BOOM_MID_X - p.x_c;
+  const reaim = (n, pz, py, hz, hy, len) => { const dz = hz - pz, dy = hy - py, v = q[n].slice();
+    v[2] = Math.atan2(-dy, dz); if (v.length > 4) v[4] = Math.hypot(dz, dy) / len; q[n] = v; };
+  const tilted = (v, t) => [v[0], v[1], v[2] + t[0], v[3], v.length > 4 ? v[4] : 1, t[1], t[2], -C.DEAD_SLIDE];
+  if (roadDead) {
+    const ra = q.road_arm, pz = ra[1] - p.arm_len, py = C.HUB_Y + p.arm_dy + ra[0], hy = C.HUB_Y + q.road[0];
+    const t = deadTilt(pz, py - hy);
+    q.road = tilted(q.road, t);
+    for (const n of ["road_arm", "road_tbar"]) reaim(n, pz, py, dxArm * t[4], hy + dxArm * t[3], p.arm_len);
+  }
+  if (endTilt && q.type === FRONT_END) {
+    const ia = q.idler_arm, iz = p.idler_pivot[0] + ia[1], iy = p.y_i + p.idler_pivot[1] + ia[0];
+    const hz = q.idler[1] - C.REST_Z, hy = p.y_i + q.idler[0], t = deadTilt(iz - hz, iy - hy);
+    q.idler = tilted(q.idler, t);
+    for (const n of ["idler_arm", "idler_tbar"]) reaim(n, iz, iy, hz + dxArm * t[4], hy + dxArm * t[3], p.idler_pivot[0]);
+    reaim("idler_boom", q.idler_boom[1] - C.BOOM_Z, p.y_i, hz + dxBoom * t[4], hy + dxBoom * t[3], C.BOOM_Z);
+  }
+  if (endTilt && (q.type === REAR_END || q.type === SINGLE)) q.sprocket = tilted(q.sprocket, deadTilt(-1, 0));
 }
 
 // TR-6 F 平衡肘（TrackBogie.mate / TrackPose.bogie / geometry.py 同式；预览不演示液气）：本排第 i 格的同组格；组内车头格画支架 / 两臂 / 弹簧
@@ -801,14 +831,17 @@ function buildDebris(kind, idler) {
 }
 // TR-6 H 回放帧 i、时刻 t：掉了的端轮那格只画断轴；掉下来的轮子按回放位姿（Java WheelDebris 算的，帧间线性 / 球面插值）
 const qd = new THREE.Quaternion(), qe = new THREE.Quaternion();
+// 回放帧 i 第 s 侧那格的端轮掉没掉（poseRow 先读它：掉了的不歪、臂对准断轴）
+function goneAt(i, s, c) {
+  const end = c.type === FRONT_END ? 0 : c.type === MID ? -1 : 1;
+  return end >= 0 && R.rep.wheel && ((R.rep.wheel[i][0] >> (2 * s + end)) & 1) === 1;
+}
 function poseGone(i, t) {
   const W = R.rep.wheel, f = R.frames, j = Math.min(W.length - 1, i + 1), a = W[i], b = W[j];
   rows.forEach((row, s) => row.cells.forEach(c => {
-    const end = c.type === FRONT_END ? 0 : c.type === MID ? -1 : 1;
-    if (end < 0) return;
-    const gone = ((a[0] >> (2 * s + end)) & 1) === 1, bone = c.bones[end === 0 ? "idler" : "sprocket"];
+    if (c.type === MID) return;
+    const gone = goneAt(i, s, c), bone = c.bones[c.type === FRONT_END ? "idler" : "sprocket"];
     bone.traverse(o => { if (o.isMesh) o.visible = !gone || o.userData.axle; });
-    if (gone) tilt(bone, false);
   }));
   if (!R.debris) return;
   R.debris.visible = a[0] !== 0;
@@ -821,8 +854,10 @@ function applyPose(cell, q) {
   const B = cell.bones;
   const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom", "road_strut", "idler_strut",
                  "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut"];
-  for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); B[n].scale.set(1, 1, 1); }
-  const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4]; };
+  for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0, "ZYX"); B[n].scale.set(1, 1, 1); }
+  // M1 打坏歪的轮子：[…, rotY, rotZ, posX]（GeckoLib posX 取反：模型里往 −posX 挪）
+  const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4];
+    if (v.length > 7) { B[n].rotation.y = v[5]; B[n].rotation.z = v[6]; B[n].position.x -= v[7]; } };
   for (const n of names) if (q[n]) set(n, q[n]); else B[n].visible = false;   // TR-6 F 平衡肘骨骼只在组内车头格摆
 }
 // 一排：第 0 格在车头。右侧模型不转（车头 −Z）；左侧绕 Y 转 180°。整圈履带板挂在排尾格（最后一格）的模型空间里
@@ -848,10 +883,10 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
       q.road_arm = q.road_arm.slice(); q.road_arm[3] = false; q.road_tbar = q.road_tbar.slice(); q.road_tbar[3] = false;
       if (j > i) Object.assign(q, bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
     }
+    // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackBones / TrackRenderer.shade）；TR-6 H 端轮掉了只剩断轴、不歪
+    const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100, gone = !!(dmg && dmg.gone && dmg.gone[i]);
+    deadPose(kind, q, !(roadHp > 0), c.type !== MID && !(endHp > 0) && !gone);
     applyPose(c, q);
-    // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackRenderer.tilt / shade）
-    const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100;
-    tilt(c.bones.road, !(roadHp > 0)); tilt(c.bones.idler, c.type !== MID && !(endHp > 0)); tilt(c.bones.sprocket, c.type !== MID && !(endHp > 0));
     paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
   });
   const us = comps.map(c => susp(kind, c)), n = us.length;
@@ -890,7 +925,6 @@ function shadeMat(s) {
 }
 function hpShade(hp) { return !(hp > 0) ? 0.32 : hp >= 100 ? 1 : 0.55 + 0.4 * hp / 100; }
 function paint(obj, mat) { obj.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && o.material !== SHAFT_MAT && o.material !== SHAFT_DARK) o.material = mat; }); }
-function tilt(bone, dead) { bone.rotation.order = "ZYX"; bone.rotation.z = dead ? -0.2 : 0; bone.rotation.y = dead ? 0.1 : 0; }
 function cellOf(z, n) { return Math.max(0, Math.min(n - 1, Math.round(n - 1 + z / 16))); }
 function sag(kind, us, lk) {
   const p = P(kind), n = us.length;
@@ -1492,8 +1526,10 @@ function updateReplay(dt) {
   qq.set(r[4], r[5], r[6], r[7]); car.quaternion.copy(qq);
   // 带每帧板的回放：这一侧这一帧没有板 = 完好；板全铺下 / 没了 = 甩掉；其余 = 断带（HUD 用）
   if (R.plates) rows.forEach((row, s) => { const a = R.plates[i][s]; row.status = a === null ? "ok" : a.every((v, k) => k % 3 !== 2 || v === 99) ? "off" : "broken"; });
-  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg,
-    R.plates ? platesOf(i, R.t, s) : undefined));
+  rows.forEach((row, s) => {
+    if (row.dmg) row.dmg.gone = row.cells.map(c => goneAt(i, s, c));
+    poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg, R.plates ? platesOf(i, R.t, s) : undefined);
+  });
   if (R.plates) poseLaid(i);
   if (R.rep.wheel) poseGone(i, R.t);
   drawFx();
