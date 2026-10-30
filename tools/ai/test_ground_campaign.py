@@ -31,6 +31,8 @@ BENCH = REPO / "tools/ai/ground/GroundCampBench.java"
 BASE = "76a82f88"
 # after the branch merged the integration line, shared files are compared with whichever base is closer
 BASES = (BASE, "origin/integrate-20261014")
+GV_TIP = "3dae80e3"   # feat/gv-int tip merged into integrate (GV-5 + GV-7)
+GV_INT_BASE = "ce9f2dab"   # integrate commit GV-5 merged (RD-1 / console / GAL-2 / VSR-1 / TR-6 R1)
 GAME_RAYS = 8   # GroundCampRules.raysPerTick (checked below against the source)
 
 CYCLE = "camp_cycle"
@@ -210,11 +212,17 @@ def static_checks():
                  "CampaignUnit 只加两个可选键（为 0 不写；旧档读成 0）"))
     cfg = (SRC / "campaign/CampaignConfig.java").read_text(encoding="utf-8")
     rows.append(("config:switch", 'Map.entry("ground_ai",1d)' in cfg, "配置开关 ground_ai 默认 1（新坦克），0 = 回退静态"))
-    track = (SRC / "vehicle/wheel/TrackBlockEntity.java").read_text(encoding="utf-8")
-    track_base = closest_base("src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackBlockEntity.java", track)[0] or ""
+    track_rel = "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackBlockEntity.java"
+    track_live = (SRC / "vehicle/wheel/TrackBlockEntity.java").read_text(encoding="utf-8")
+    # scope is GV-5's own edit: once the track line keeps changing this file on integrate, check the version GV delivered
+    # (feat/gv-int@GV_TIP) against its closer base (GV-5's own base or the integrate commit it merged), and that the hook is still wired in the live file
+    track = git_show(GV_TIP, track_rel) or track_live
+    track_base = min((git_show(r, track_rel) or "" for r in (BASE, GV_INT_BASE)),
+                     key=lambda old: len(set(old.splitlines()) ^ set(track.splitlines())))
     t_added = [l for l in track.splitlines() if l not in track_base.splitlines()]
     t_removed = [l for l in track_base.splitlines() if l not in track.splitlines()]
-    rows.append(("tr4:hook-only", not t_removed and len(t_added) <= 8 and any("TrackRowWatch.report" in l for l in t_added),
+    rows.append(("tr4:hook-only", not t_removed and len(t_added) <= 8 and any("TrackRowWatch.report" in l for l in t_added)
+                 and "TrackRowWatch.report" in track_live,
                  "TR-4 履带：只加一个排状态钩子（不改物理）"))
     rules = (CAMP / "GroundCampRules.java").read_text(encoding="utf-8")
     m = re.search(r"public int raysPerTick = (\d+)", rules)
