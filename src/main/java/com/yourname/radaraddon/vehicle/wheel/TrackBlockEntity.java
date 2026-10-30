@@ -1024,11 +1024,12 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		TrackLoop lp = unwindLoop(unwind, false, 1f);
 		if (lp == null) return false;
-		int before = unwind.state(), rev = unwind.revision();
+		int before = unwind.state(), rev = unwind.revision(), ev = unwind.syncEvents();
 		unwind.step(lp, fr, HYDRO_TICK, snapProbe(fr), false);
 		// 铺下 / 拉开折回 / 被车拖着横滑的板都改存盘的状态
 		if (unwind.revision() != rev) setChanged();
-		return unwind.state() != before;
+		// C R10 滑落段开始落 / 落完铺下：同步一次（客户端从同一起始状态算、已铺的往服务端位姿挪）
+		return unwind.state() != before || unwind.syncEvents() != ev;
 	}
 
 	/** TR-5 铺板落地用的地面：方块 + 附近甩掉的履带（不含本排正在铺的：TrackUnwind 自己垫）。 */

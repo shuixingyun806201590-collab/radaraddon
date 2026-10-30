@@ -1050,6 +1050,7 @@ public class TrackSimProbe {
  final double[][] jumpPrev = new double[3][];
  final boolean[][] jumpLaid = new boolean[3][];
  final TrackUnwind[] jumpU = new TrackUnwind[3];
+ final boolean[][] jumpFly = new boolean[3][];
  void trackJumps(int s, TrackUnwind u, double[][] P, int[] sl) {
   int n = u.plates;
   boolean first = jumpU[s] != u || jumpPrev[s] == null || jumpPrev[s].length != 3 * n;
@@ -1059,13 +1060,17 @@ public class TrackSimProbe {
    double[] q = jumpPrev[s];
    if (!first) {
     double d = Math.sqrt((wx - q[3 * j]) * (wx - q[3 * j]) + (wy - q[3 * j + 1]) * (wy - q[3 * j + 1]) + (wz - q[3 * j + 2]) * (wz - q[3 * j + 2]));
-    if (sl[j] < 0) { if (d > hangJ[s]) hangDbg = String.format(java.util.Locale.ROOT, "hang s=%d j=%d type=%d d=%.3f t=%.2f to=(%.3f,%.3f,%.3f)", s, j, sl[j], d, step * DT, wx, wy, wz); hangJ[s] = Math.max(hangJ[s], d); }
+    // C R10 协调定：空中落着的板（PBD）不按挂着的 0.35 m 封顶，按物理上限量（viewStep 的 fallRel）
+    if (sl[j] < 0 && u.inFlight(j) && jumpFly[s] != null && jumpFly[s].length == n && jumpFly[s][j]) { }
+    else if (sl[j] < 0) { if (d > hangJ[s]) hangDbg = String.format(java.util.Locale.ROOT, "hang s=%d j=%d type=%d d=%.3f t=%.2f to=(%.3f,%.3f,%.3f)", s, j, sl[j], d, step * DT, wx, wy, wz); hangJ[s] = Math.max(hangJ[s], d); }
     else if (!jumpLaid[s][j]) layJ[s] = Math.max(layJ[s], d);
     else { if (d > laidJ[s]) laidDbg = String.format(java.util.Locale.ROOT, "laid s=%d j=%d d=%.4f t=%.2f at=(%.3f,%.3f,%.3f)", s, j, d, step * DT, wx, wy, wz); laidJ[s] = Math.max(laidJ[s], d); }
    }
    q[3 * j] = wx; q[3 * j + 1] = wy; q[3 * j + 2] = wz;
    jumpLaid[s][j] = sl[j] >= 0;
   }
+  if (jumpFly[s] == null || jumpFly[s].length != n) jumpFly[s] = new boolean[n];
+  for (int j = 0; j < n; j++) jumpFly[s][j] = u.inFlight(j);
  }
  /**
   * TR-5 客户端画面同式（TrackUnwindView：refloor → layout → 每块画出来）：每 tick 一帧，任何一块（车上 / 挂着 / 铺下）显示出来的世界位置
@@ -1073,7 +1078,9 @@ public class TrackSimProbe {
   * R3 按车速量（jumpRel）：这一 tick 车走的（这一排两头那两点挪得多的那个 vd）→ 一块最多挪 max(0.15, 2 vd + 4 m/s × 0.05)：车上的板跟着车走 vd、
   * 再顺着环带往外送（送链限速 = 车沿车头走的 + TrackUnwind.FEED_FALL 4 m/s × dt），掉下去的板按 4 m/s 落；比值 = 挪的 / 这个上限（≤ 1）。
   */
- final double[] viewJ = new double[3], jumpRel = new double[3];
+ final double[] viewJ = new double[3], jumpRel = new double[3], fallRel = new double[3];
+ final boolean[][] viewFly = new boolean[3][];
+ String fallDbg = "";
  final double[][] viewPrev = new double[3][], viewFr = new double[3][];
  final TrackUnwind[] viewU = new TrackUnwind[3];
  String relDbg = "";
@@ -1093,11 +1100,21 @@ public class TrackSimProbe {
    double wx = P[j][0], wy = P[j][1], wz = P[j][2];
    if (!first) {
     double d = Math.sqrt((wx - q[3 * j]) * (wx - q[3 * j]) + (wy - q[3 * j + 1]) * (wy - q[3 * j + 1]) + (wz - q[3 * j + 2]) * (wz - q[3 * j + 2]));
+    // C R10 协调定：空中落着的板（PBD，离开车、还没铺下；上一 tick 也在空中）一 tick 挪的 ≤ 车这一 tick 走的 + (√(2 g × 落下的高) + 0.5 m/s) × dt + 1 cm；
+    // 刚离开车那一 tick（上一 tick 还在车上 / 挂着）照旧按挂着的封顶
+    if (u.inFlight(j) && viewFly[s] != null && viewFly[s].length == n && viewFly[s][j]) {
+     double fall = Math.max(0.0, u.fallTop(j) - Math.min(wy, q[3 * j + 1])), bound = vd + (Math.sqrt(2.0 * WheelTuning.G * fall) + 0.5) * 0.05 + 0.01;
+     if (d / bound > fallRel[s]) { fallRel[s] = d / bound; fallDbg = String.format(java.util.Locale.ROOT, "fall s=%d j=%d d=%.3f bound=%.3f fall=%.3f vd=%.3f t=%.2f", s, j, d, bound, fall, vd, step * DT); }
+     q[3 * j] = wx; q[3 * j + 1] = wy; q[3 * j + 2] = wz;
+     continue;
+    }
     viewJ[s] = Math.max(viewJ[s], d);
     if (d / allow > jumpRel[s]) { jumpRel[s] = d / allow; relDbg = String.format(java.util.Locale.ROOT, "rel s=%d j=%d type=%d d=%.3f vd=%.3f t=%.2f", s, j, (int) P[j][12], d, vd, step * DT); }
    }
    q[3 * j] = wx; q[3 * j + 1] = wy; q[3 * j + 2] = wz;
   }
+  if (viewFly[s] == null || viewFly[s].length != n) viewFly[s] = new boolean[n];
+  for (int j = 0; j < n; j++) viewFly[s][j] = u.inFlight(j);
   viewFr[s] = fr.clone();
  }
  /**
@@ -1346,7 +1363,10 @@ public class TrackSimProbe {
    fl = Math.max(fl, floatMax[s]); tl = Math.max(tl, tiltMax[s]); cr = Math.max(cr, crossMax[s]); tb += tailBad[s];
   }
   double jr = 0, jm = 0;
-  for (int s : sides) { jr = Math.max(jr, jumpRel[s]); jm = Math.max(jm, viewJ[s]); }
+  double fr = 0;
+  for (int s : sides) { jr = Math.max(jr, jumpRel[s]); jm = Math.max(jm, viewJ[s]); fr = Math.max(fr, fallRel[s]); }
+  out(sc, "fallRel", fr);
+  if (!fallDbg.isEmpty()) System.out.println("D " + sc + " " + fallDbg);
   out(sc, "linkMax", lk); out(sc, "jointMax", jt); out(sc, "yawMax", yw); out(sc, "overMax", ov); out(sc, "floatMax", fl);
   out(sc, "tiltMax", tl); out(sc, "crossMax", cr); out(sc, "tailBad", tb); out(sc, "jumpRel", jr); out(sc, "jumpMax", jm);
   int cl = 0;
@@ -3070,6 +3090,8 @@ public class TrackSimProbe {
      // 之后：客户端按滞后 LAG tick 的位姿每 tick 推进、画（自己的地面探针不含服务端甩出的那条：游戏里客户端只探方块）
      WheelHeightProbe cprobe = p.baseProbe();
      guard = 0;
+     // C R10 同 TrackBlockEntity.stepUnwind / TrackUnwindView.tick：服务端滑落段开始落 / 落完铺下时同步一份，客户端跟（PBD 关着时不跟）
+     int evSeen = u.syncEvents();
      while (c.state() != TrackUnwind.DONE && guard++ < 60 * 60) {
       p.tick();
       if (p.step % 3 != 0) continue;
@@ -3078,7 +3100,9 @@ public class TrackSimProbe {
       double[] fc = frames.peek();
       lp = p.rowLoop(1, us, lost);
       p.rowGeom(c, us, lost);
+      if (u.syncEvents() != evSeen) { evSeen = u.syncEvents(); c.follow(u.save()); }
       c.step(lp, fc, 0.05, cprobe, true);
+      c.followStep();
       c.refloor(lp, fc, cprobe);
       c.layout(lp, 1.0, fc, ys2, zs2, rots2, sl2, wd2);
       double[][] Pc = p.plateFrames(c, fc, ys2, zs2, rots2, sl2, wd2);
@@ -3086,6 +3110,9 @@ public class TrackSimProbe {
       p.viewStep(2, c, Pc, fc);
       p.chainFrame(2, c, Pc, sl2, fc);
      }
+     // 客户端铺完以后照样跟到服务端甩出实体为止（同步来的最后一份）
+     if (u.syncEvents() != evSeen) c.follow(u.save());
+     for (int q = 0; q < 40; q++) c.followStep();
      out(sc, "clientDone", c.state() == TrackUnwind.DONE ? 1 : 0);
      out(sc, "serverDone", u.state() == TrackUnwind.DONE ? 1 : 0);
      // 铺完：客户端每块与服务端（甩出的实体）同一块的距离
@@ -3663,6 +3690,9 @@ GATES = [
     ("lateSprocketGone_", "cling", "<=", 0, "TR-5 C R4 不粘轮：链头过了还在的端轮顶（上段没链拉着）第 2 tick 起，这一段贴着环带跟着轮子转的块数 = 0（剩下那截从轮上滚落 / 滑落）"),
 ] + [
     (fam, "frameLump", "<=", 0.02, "TR-5 C R9 画面逐帧连续（用户 10-30「从端轮落下动画帧数低」）：按渲染器时序 60 Hz 逐帧摆整条链，一 tick 里三帧中挪得最多那帧 − 三帧路程 / 3 ≤ 2 cm（原来每帧拿插值的输入现摆：TR5_LIVE=1 量 0.10–1.19 m）")
+    for fam in ("unwind_", "unwindPit_", "unwindSync_", "unwindRev_", "unwindGround_", "unwindTurn_", "unwindPivot_", "idlerGone_", "sprocketGone_", "lateIdlerGone_", "lateSprocketGone_")
+] + [
+    (fam, "fallRel", "<=", 1.0, "TR-5 C R10 协调定：空中落着的板（PBD 滑落，离开车、还没铺下）一 tick 挪的 ≤ 车走的 + (√(2 g × 落下的高) + 0.5 m/s) × dt + 1 cm（取代挂着的 0.35 m 封顶；车上 / 挂着 / 铺下的照旧）")
     for fam in ("unwind_", "unwindPit_", "unwindSync_", "unwindRev_", "unwindGround_", "unwindTurn_", "unwindPivot_", "idlerGone_", "sprocketGone_", "lateIdlerGone_", "lateSprocketGone_")
 ] + [
     ("unwind_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),

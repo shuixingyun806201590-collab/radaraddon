@@ -78,7 +78,10 @@ public class TrackUnwindView {
 		}
 		TrackLoop lp = be.unwindLoop(u, true, 1f);
 		if (lp != null) {
+			// C R10：服务端说了算铺下的结果——同步来的新一份：正在落的按服务端那份接着算，已铺的往服务端位姿挪
+			u.follow(be.unwindSync());
 			u.step(lp, fr, 0.05, probe, true);
+			u.followStep();
 			snapshot(u, lp, fr, probe);
 		}
 	}
