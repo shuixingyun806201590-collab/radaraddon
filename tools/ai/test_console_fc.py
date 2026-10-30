@@ -154,8 +154,9 @@ public class FcChecks {
   FcrWeaponActionPacket.LIST=new ArrayList<>(List.of(new FcrWeaponListEntry(new BlockPos(3,64,3),true,(byte)4),new FcrWeaponListEntry(new BlockPos(4,64,3),false,(byte)0)));
   quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty(),"not armed: no fire");
   quiet(w);set(w,"ext.fc_arm",1);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.isEmpty(),"armed but nobody seated: no fire (nobody near: nobody told)");
-  op.near=true;quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);
-  req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.equals(List.of("console.fc.no_operator")),"standing at the console pressing FIRE: told to sit down: "+op.msgs);op.near=false;op.msgs.clear();
+  op.near=true;f.powered=false;quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);
+  req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.equals(List.of("console.fc.fcr_off")),"standing at the console (not seated) is the operator: gets past the seat gate, told the next reason: "+op.msgs);
+  f.powered=true;op.near=false;op.msgs.clear();
   op.seatedAt=core;f.powered=false;quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.contains("console.fc.fcr_off"),"FCR off refused + told: "+op.msgs);
   f.powered=true;f.locked=777;IffRegistry.FRIENDS.add(777L);ScanContext.SHIP.put(f.getBlockPos(),7L);quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);
   req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.contains("console.fc.hold_fire"),"IFF friend -> hold fire");
@@ -280,7 +281,7 @@ public class FcChecks {
 }
 '''
 
-REAL = ["console/ConsoleRadarSyncPacket.java", "console/ConsoleFireControl.java", "console/ConsoleFireControlPorts.java", "console/ConsoleFcLive.java",
+REAL = ["console/ConsoleRadarSyncPacket.java", "console/ConsoleFireControl.java", "console/ConsoleOperator.java", "console/ConsoleFireControlPorts.java", "console/ConsoleFcLive.java",
         "console/ConsoleRadarPorts.java", "console/ConsoleRadarLive.java", "GuidanceMode.java", "radar/RadarSetState.java",
         "firecontrol/FcrDirector.java", "firecontrol/FcrDirectorAim.java", "firecontrol/FireControlTrack.java"]
 
@@ -311,7 +312,8 @@ MUTATIONS = {
     "own-lock flag dropped": ("console/ConsoleRadarSyncPacket.java", "(l.locked() && fcr.equals(core.getBlockPos()) ? FC_OWN_LOCK : 0)", "0"),
     "wake ignores switch": ("console/ConsoleFireControl.java", "        if (in != null && in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) return;\n        own.setPowered(true);", "        own.setPowered(true);"),
     "starts on despite switch": ("console/ConsoleFireControl.java", "if (in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) own.setPowered(false);", ""),
-    "standing presser not told": ("console/ConsoleFireControl.java", "if (com.yourname.radaraddon.vs2.ShipBlockAccess.isPlayerNear(p, sl, core.getBlockPos(), TELL_NEAR)) {", "if (false) {"),
+    "standing operator ignored": ("console/ConsoleOperator.java", "if (!out.contains(p) && ShipBlockAccess.isPlayerNear(p, sl, core, NEAR)) out.add(p);", ""),
+    "seated not first": ("console/ConsoleOperator.java", "        for (ServerPlayer p : sl.players()) if (ConsoleSeats.isSeatedAt(p, core)) out.add(p);\n", ""),
     "sel ignored": ("console/ConsoleFireControl.java", "int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);", "int i = ConsoleFireControlPorts.chooseNth(cand, 0);"),
 }
 

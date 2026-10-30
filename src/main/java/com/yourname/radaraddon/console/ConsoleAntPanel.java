@@ -95,7 +95,7 @@ public final class ConsoleAntPanel {
     }
 
     private static int press(ServerLevel sl, ServerPlayer player, BlockPos corePos, BlockPos fcr, CompoundTag s) {
-        if (!ConsoleSeats.isSeatedAt(player, corePos)) return ConsoleAntMsg.NOT_SEATED;
+        // 不要求坐着（10-30 用户）：能点到面板（ConsoleActServer 已核过够得着）就算在操作本台
         int btn = s.getByte("Btn");
         AntennaBindOps.Result r;
         if (btn == BTN_CLR) {

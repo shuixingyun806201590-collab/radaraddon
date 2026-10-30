@@ -307,7 +307,7 @@ public final class ConsoleFireControl {
         boolean armed = in.connected("ext.fc_arm") && in.bool("ext.fc_arm");
         int verdict = ConsoleFireControlPorts.fireVerdict(true, armed, op != null, fcr.isPowered(), w != null, hold(sl, fcr));
         if (verdict != ConsoleFireControlPorts.OK) {
-            tell(sl, "console.fc." + ConsoleFireControlPorts.verdictName(verdict)); // 没人坐时（NO_OPERATOR）告诉台边按按钮的人
+            tell(sl, "console.fc." + ConsoleFireControlPorts.verdictName(verdict));
             return;
         }
         if (FcrWeaponActionPacket.fire(sl, op, fcr, fcrPos, w.rackPos(), true)) {
@@ -323,21 +323,10 @@ public final class ConsoleFireControl {
         tell(sl, "console.fc." + why);
     }
 
-    /** 动作栏提示：发给坐在席位上的人；没人坐时发给核心 {@link #TELL_NEAR} 格内的人（站着按按钮的就是他，否则"按了没反应"）。 */
+    /** 动作栏提示操作员（坐着的或台边站着的，{@link ConsoleOperator}）。 */
     private void tell(ServerLevel sl, String key) {
-        ServerPlayer op = operator(sl);
-        if (op != null) {
-            op.displayClientMessage(Component.translatable(key), true);
-            return;
-        }
-        for (ServerPlayer p : sl.players()) {
-            if (com.yourname.radaraddon.vs2.ShipBlockAccess.isPlayerNear(p, sl, core.getBlockPos(), TELL_NEAR)) {
-                p.displayClientMessage(Component.translatable(key), true);
-            }
-        }
+        for (ServerPlayer p : ConsoleOperator.at(sl, core.getBlockPos())) p.displayClientMessage(Component.translatable(key), true);
     }
-
-    static final double TELL_NEAR = 8.0;
 
     private static boolean wiredChange(ConsoleCoreInputs in, String id) {
         return in.connected(id) && in.changed(id);
@@ -347,11 +336,10 @@ public final class ConsoleFireControl {
         return in.connected(id) && in.pulse(id);
     }
 
-    /** 坐在本台席位上的操作员（多人取第一个）。 */
+    /** 操作员：坐在本台席位上的优先，否则核心 8 格内站着的人（不要求坐着）。 */
     @Nullable
     private ServerPlayer operator(ServerLevel sl) {
-        for (ServerPlayer p : sl.players()) if (ConsoleSeats.isSeatedAt(p, core.getBlockPos())) return p;
-        return null;
+        return ConsoleOperator.first(sl, core.getBlockPos());
     }
 
     // ---------------------------------------------------------------- OUT

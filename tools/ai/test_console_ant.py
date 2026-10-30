@@ -96,8 +96,8 @@ public class AntChecks {
   req(s.getString("Name").equals("BRAVO")&&s.getByte("Msg")==0,"knob shows BRAVO");
   // ---- C buttons
   part.type.write(s,ConsoleAct.PRESS,ConsoleAntMsg.BTN_SHR,2);ConsoleAntPanel.onAct(sl,panel,part,op,ConsoleAct.PRESS);
-  req(AntennaBindOps.CALLS.isEmpty()&&s.getByte("Msg")==ConsoleAntMsg.NOT_SEATED&&ConsoleAntMsg.text(s.getByte("Msg")).equals("SEAT"),"not seated: refused, SEAT shown");
-  part.type.serverSettle(s,100);ConsoleSeats.SEATED.add(op);
+  req(AntennaBindOps.CALLS.equals(List.of("SHARE:BRAVO@grant"))&&s.getByte("Msg")==ConsoleAntMsg.OK,"not seated (standing at the panel): SHR works: "+AntennaBindOps.CALLS);
+  AntennaBindOps.CALLS.clear();part.type.serverSettle(s,100);ConsoleSeats.SEATED.add(op);
   part.type.write(s,ConsoleAct.PRESS,ConsoleAntMsg.BTN_SHR,101);ConsoleAntPanel.onAct(sl,panel,part,op,ConsoleAct.PRESS);
   req(AntennaBindOps.CALLS.equals(List.of("SHARE:BRAVO@grant")),"SHR = share-bind BRAVO by callsign under the console grant: "+AntennaBindOps.CALLS);
   req(s.getByte("Msg")==ConsoleAntMsg.OK&&s.getString("Bound").equals("BRAVO")&&s.getBoolean("Remote")&&part.type.read(s,"remote")==1f&&part.type.read(s,"bound")==1f,"bound to B's dish: BOUND + REMOTE lamps (RF REMOTE)");
@@ -128,7 +128,6 @@ MUTATIONS = {
     "remote first": ("console/ConsoleAntPanel.java", "Comparator.comparing((ConsoleAntChoice c) -> !c.own())", "Comparator.comparing((ConsoleAntChoice c) -> c.own())"),
     "exclusive ignored": ("console/ConsoleAntPanel.java", "return present && iffOk && !exclusiveOther && dist <= AntennaIndex.REMOTE_RANGE;", "return present && iffOk && dist <= AntennaIndex.REMOTE_RANGE;"),
     "iff ignored": ("console/ConsoleAntPanel.java", "if (!eligible(ant != null, AntennaBindOps.iffAllows(sl, fcr, e.pos(), null, remote), exclOther, d)) continue;", "if (!eligible(ant != null, true, exclOther, d)) continue;"),
-    "no seat check": ("console/ConsoleAntPanel.java", "if (!ConsoleSeats.isSeatedAt(player, corePos)) return ConsoleAntMsg.NOT_SEATED;", ""),
     "no grant": ("console/ConsoleAntPanel.java", "r = AntennaBindOps.withConsoleGrant(fcr, () -> AntennaBindOps.applyByCallsign(player, fcr, sel.callsign(), mode));", "r = AntennaBindOps.applyByCallsign(player, fcr, sel.callsign(), mode);"),
     "exc as share": ("console/ConsoleAntPanel.java", "AntennaBindOps.Mode mode = btn == BTN_EXC ? AntennaBindOps.Mode.EXCL : AntennaBindOps.Mode.SHARE;", "AntennaBindOps.Mode mode = AntennaBindOps.Mode.SHARE;"),
     "remote never": ("console/ConsoleAntPanel.java", "        if (sa != 0L || sb != 0L) return sa == sb;\n", "        if (sa != 0L || sb != 0L) return true;\n"),
