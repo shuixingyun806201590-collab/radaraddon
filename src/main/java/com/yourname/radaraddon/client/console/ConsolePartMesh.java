@@ -211,15 +211,14 @@ public final class ConsolePartMesh {
             }
             case "toggle2": case "toggle3": {
                 int p = s.getByte("Pos");
-                // A3 r7（用户"拨杆长了点"、"细一点"）：方座 4×4 + 半像素台阶的六角螺母 + 细杆 1 texel + 小球头，总长约旧版 2/3
+                // A3 r7（用户"拨杆长了点"、"细一点"）：方座 4×4 + 半像素台阶的六角螺母 + 细杆 1 texel，总长约旧版 2/3
                 bx(m, cx - 2, cy - 2, 0, cx + 2, cy + 2, 0.5, ConsolePartSprite.CHROME, WHITE, false, false);
                 if (detail >= 2) prism(m, cx, cy, 0.5, 1.5, 1.5, 6, ConsolePartSprite.CHROME, 0xFFC8CCCC, false);
                 m.push();
                 m.translate(t(cx), t(cy), t(1.5));
                 m.rotX(toggleTilt(t.id, p));
-                bx(m, -0.5, -0.5, 0, 0.5, 0.5, 3, ConsolePartSprite.CHROME, WHITE, false, false);
-                if (detail >= 2) bx(m, -1, -1, 3, 1, 1, 4, ConsolePartSprite.CHROME, 0xFFDDE2E1, false, false);
-                else bx(m, -0.5, -0.5, 3, 0.5, 0.5, 3.5, ConsolePartSprite.CHROME, WHITE, false, false);
+                // A3 r8（用户"拨杆不需要顶部的那个头"）：只留一根细杆
+                bx(m, -0.5, -0.5, 0, 0.5, 0.5, 3.5, ConsolePartSprite.CHROME, WHITE, false, false);
                 m.pop();
                 break;
             }
