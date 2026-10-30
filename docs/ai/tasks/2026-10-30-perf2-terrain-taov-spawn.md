@@ -7,7 +7,7 @@
 - 执行：Claude（本执行会话）；允许替代：无
 - 准入：推送 GitHub；离线 javac 台
 - 审查：主会话 Claude；不是执行会话
-- 基线：`integrate-20261014@b6ddde54` ｜ 分支：`feat/perf2-terrain-spawn`
+- 基线：`integrate-20261014@bf59988b` ｜ 分支：`feat/perf2-terrain-spawn`
 - 构建负责人：Grok 4.6（合整合线后 `reobfJar --offline` 含 sealCores）｜ 源码提交：见第 6 段
 - 部署：本卡不部署、不合线、不开 PR
 - 相关技术卡：已查 [技术卡索引](../../../工作经验/tech/INDEX.md)，无地形/刷船条目；经验：[server-perf-patches](../../../工作经验/lessons/server-perf-patches.md)、[ai-terrain-tickets](../../../工作经验/lessons/ai-terrain-tickets.md)、[chunk-holder-scans](../../../工作经验/lessons/chunk-holder-scans.md)、[campaign-shell](../../../工作经验/lessons/campaign-shell.md)

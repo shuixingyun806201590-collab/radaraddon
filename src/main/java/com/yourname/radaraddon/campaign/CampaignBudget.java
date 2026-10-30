@@ -43,7 +43,11 @@ final class CampaignBudget {
 
     /** May a heavy operation run now: inside the budget, or the first one this tick. False counts it as deferred. */
     static boolean take() {
-        if (holdTicks > 0 || heavyDone && !room()) {
+        if (holdTicks > 0) { // PERF2-S: catch-up ticks after a big TAOV spawn
+            deferred++;
+            return false;
+        }
+        if (heavyDone && !room()) {
             deferred++;
             return false;
         }

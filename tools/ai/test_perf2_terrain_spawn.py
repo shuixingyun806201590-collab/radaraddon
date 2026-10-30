@@ -162,7 +162,7 @@ def source_checks():
           and "CampaignBudget.spike(hold)" in sched, "sources: schedule asks CampaignSpawnPace before the budget and reports the TAOV time")
     check("spawnNs=Math.max(1,System.nanoTime()-t0)" in bodies and "TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb)" in bodies,
           "sources: materialize times TAOV's own spawn call (also when it throws)")
-    check("if (holdTicks > 0 || heavyDone && !room())" in budget and "static void spike(int ticks)" in budget and "holdTicks == 0 && !heavyDone && !spiked" in budget,
+    check("if (holdTicks > 0) {" in budget and "if (heavyDone && !room())" in budget and "static void spike(int ticks)" in budget and "holdTicks == 0 && !heavyDone && !spiked" in budget,
           "sources: CampaignBudget holds heavy work through the catch-up ticks after a big spawn")
     check("GEN_CACHE.clear()" not in terrain and "new CampaignHeightMemo(GEN_CACHE_LIMIT)" in terrain and terrain.count("getGenerator().getBaseHeight") == 1
           and "clearCache(ServerLevel l)" in terrain and "CampaignTerrain.clearCache(l);" in rd("campaign/CampaignRuntime.java"),
