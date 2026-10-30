@@ -20,4 +20,4 @@
 `python tools/ai/test_vs_wheel_sim.py --verbose`、`test_car_tire_sim.py`、`test_car_tire_assets.py`；游戏内按方案卡附录 G / CT-1 第 6 段（双端同 jar），日志搜 `[RadarWheel]`。
 
 ## 定位入口
-`WheelVehicleSolver.step`、`WheelGround.contact/stepAssist`、`WheelTuning`、`VsWheelInducer.applyForces`、`WheelBlockEntityBase.serverWheelTick`、`CarTireMount`、`CarTirePose`、`CarTireRenderer`。
+`WheelVehicleSolver.step`、`WheelGround.contact/assisted`（斜坡锯齿见[肘](track-bogie.md)）、`WheelTuning`、`VsWheelInducer.applyForces`、`WheelBlockEntityBase.serverWheelTick`、`CarTireMount`、`CarTirePose`、`CarTireRenderer`。
