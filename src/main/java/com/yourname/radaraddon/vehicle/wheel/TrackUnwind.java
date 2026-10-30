@@ -574,6 +574,13 @@ public final class TrackUnwind {
 			// 定住下一块 = 挂着那截贴地躺够一个板距（拉直到 D 的那段不算）；D 正往外走时不折回铺（折回只在 D 往里走过锚时才有，
 			// 往外走时那截被拽直，{@link #unfold}）
 			if (k >= MAX_LAY || owed[e] - up < target + LAY_TOL || foldBack && pulled(e, vdx, vdz)) {
+				// C R7：这一 tick 铺过板：锚按刚铺那块朝外那头的销重算（同下一 tick {@link #lay} 开头），路径跟着重算。铺板时的远销在路径上，两销连线比
+				// 板距短的那块（起点抬高往回挪）远销落在板身里头——不重算的话铺下那一帧挂着那截从板身里头起、拉直时把刚铺那块伸出去的那截当成
+				// 要翻过去的板，在 D 跟前拱成尖压上去（倒车上坎 3.20 s：4.3 cm），下一 tick 锚跳到板头又落回去
+				if (k > 0 && slot[j + (e == 0 ? 1 : -1)] >= 0 && Math.abs(laid.pitch(slot[j + (e == 0 ? 1 : -1)])) < CURL_STEEP_ANCHOR) {
+					pinOf(slot[j + (e == 0 ? 1 : -1)], e == 0 ? -1.0 : 1.0, e);
+					np = path(e, tx, tz, ty, probe, j);
+				}
 				// 端轮没了那头折回着铺（D 在最外一个轮子外侧、半空里，挂着那截竖着垂下来再折回锚）：那个轮子正往前压上贴地躺着的那截（折回那个弯
 				// 总在它前下方）——还不够一整块不铺，但压着轮子了就让物理先看见下一块（{@link TrackChainLayer#pending}），轮子顺着被顶起来；
 				// 不然等够一整块才铺，板直接出现在轮子底下 12 cm，轮子顶到头、车身来不及抬：光负重轮穿进链条。换锚前一直交着（不一会儿有一会儿没有）
@@ -2899,7 +2906,8 @@ public final class TrackUnwind {
 			for (int w = -1; w <= 1; w++) {
 				if (deep && w != 0) continue;
 				int r = Math.max(0, Math.min(k - 1, q + w * hw));
-				double g2 = ground(xs[r], zs[r], ys[q] + 0.3, probe, curlJ[q]);
+				// C R7：头顶上的已铺板不算（锚挂在竖着下台阶那一列板的底下：列的脚印里这一点的地面不是列顶，原来整截头几块被抬回列顶、叠在列上）
+				double g2 = ground(xs[r], zs[r], ys[q] + 0.3, probe, curlJ[q], ys[q] - laid.bottomOff + VIS_TOL);
 				if (!(g2 <= gq)) gq = g2;
 			}
 			// 多留 {@link #CURL_GAP}（板是两销间的直线：搭在斜着的板上时比折线上那几点往里切一点）
@@ -3447,8 +3455,16 @@ public final class TrackUnwind {
 
 	/** (x, z) 处的地面 m：方块（探针，从 yRef 上 0.6 m 往下找）与本层已定住的板（脚印放宽 1 cm；skip ≥ 0 时跳过链上第 skip 块的邻块）取高者；都没有 → NaN。 */
 	private double ground(double x, double z, double yRef, WheelHeightProbe probe, int skip) {
+		return ground(x, z, yRef, probe, skip, Double.POSITIVE_INFINITY);
+	}
+
+	/**
+	 * 同上，已定住的陡板（竖着贴坑壁 / 台阶面的那一列）只算最低点不高过 {@code maxBottom} 的：列的脚印里、列底下那一点的地面不是列顶（头顶上的）；
+	 * 平放 / 斜放的照算（叠在已铺链上的照抬）。
+	 */
+	private double ground(double x, double z, double yRef, WheelHeightProbe probe, int skip, double maxBottom) {
 		double g = probe == null ? Double.NaN : probe.top(x, z, yRef + 0.6, yRef - 4.0);
-		double c = laid.top(x, z, REST_GROW, 0.0, skip);
+		double c = laid.topSteepBelow(x, z, REST_GROW, skip, maxBottom);
 		if (c <= yRef + 0.6 && !(c <= g)) g = c;
 		return g;
 	}
