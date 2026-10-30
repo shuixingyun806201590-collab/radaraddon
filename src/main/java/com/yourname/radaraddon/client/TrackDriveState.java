@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client;
 
+import com.yourname.radaraddon.vehicle.wheel.TrackBeltSpeed;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
 import com.yourname.radaraddon.vehicle.wheel.TrackGearbox;
@@ -63,9 +64,9 @@ public final class TrackDriveState {
 		if (lead.kind() == WheelKind.TRACK_HEAVY) heavy = true;
 		engine = lead.engine();
 		load = lead.load();
-		speed = Math.max(speed, Math.abs(lead.beltSpeed()));
+		speed = Math.max(speed, Math.abs(lead.rowBelt()));
 		rough = Math.max(rough, roughRow);
-		if (speed > 0.3) movingAt = tick;
+		if (speed > TrackBeltSpeed.MOVING) movingAt = tick;
 		if (speed > 0.3 || load > 0.02 || engine > TrackGearbox.IDLE + 0.02) activeAt = tick;
 		int state = lead.rowState();
 		double worst = 1.0;

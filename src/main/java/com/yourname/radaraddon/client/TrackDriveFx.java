@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
 import com.yourname.radaraddon.init.ModSounds;
+import com.yourname.radaraddon.vehicle.wheel.TrackBeltSpeed;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
@@ -89,10 +90,10 @@ public final class TrackDriveFx {
 
 	/**
 	 * 循环声该不该响：发动机 = 最近 15 s 有人开过（或本机玩家正坐在这辆车上，怠速也响），停着没人管的车不一直怠速；
-	 * 履带声 = 最近 2 s 在走。
+	 * 履带声 = 最近 2 s 这一车哪一排的带速过了门（S1：{@link TrackBeltSpeed#clatterOn}，带速按整排，{@link TrackBlockEntity#rowBelt}）。
 	 */
 	static boolean audible(TrackDriveState st, long now, int mode) {
-		if (mode == TrackLoopSound.CLATTER) return now - st.movingAt <= 40;
+		if (mode == TrackLoopSound.CLATTER) return TrackBeltSpeed.clatterOn(now, st.movingAt);
 		return now - st.activeAt <= 300 || riding(Minecraft.getInstance()) == st;
 	}
 
@@ -115,6 +116,8 @@ public final class TrackDriveFx {
 	private static TrackLoopSound loop(Minecraft mc, TrackDriveState st, @Nullable TrackLoopSound cur, SoundEvent sound, int mode,
 			boolean interior, long now) {
 		if (cur != null && !cur.isStopped() && !cur.getLocation().equals(sound.getLocation())) cur.requestStop();
+		// S1 声音引擎没接（没空声道 / 设备重置）或已经丢掉的那份不会再 tick、自己的 stopped 永远不置：不在放了就换一份
+		if (cur != null && !cur.isStopped() && !mc.getSoundManager().isActive(cur)) cur.requestStop();
 		if ((cur == null || cur.isStopped()) && audible(st, now, mode)) {
 			cur = new TrackLoopSound(sound, st, mode, interior);
 			mc.getSoundManager().play(cur);
