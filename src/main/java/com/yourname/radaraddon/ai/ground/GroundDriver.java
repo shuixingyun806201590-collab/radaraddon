@@ -92,6 +92,8 @@ public final class GroundDriver {
 	private int targetSign;
 	// 卡住
 	private double slowTime, noTurnTime, progressBest = Double.POSITIVE_INFINITY, progressClock;
+	/** GV-7：慢判据的参考速度（指令速度，但从实际速度起按模型加速度上升）。 */
+	private double slowRef;
 	private int attempts;
 	private double stuckX = Double.NaN, stuckZ = Double.NaN, stuckDist = Double.NaN;
 	private boolean stuckLatched;
@@ -133,6 +135,7 @@ public final class GroundDriver {
 
 	private void clearStuck() {
 		slowTime = 0;
+		slowRef = 0;
 		noTurnTime = 0;
 		progressBest = Double.POSITIVE_INFINITY;
 		progressClock = 0;
@@ -325,7 +328,12 @@ public final class GroundDriver {
 	}
 
 	private void stuckChecks(GroundState s, double vCmd, double w, double dist, boolean pivot, double dt) {
-		if (!pivot && Math.abs(vCmd) >= SLOW_CMD && Math.abs(s.speed()) < SLOW_RATIO * Math.abs(vCmd)) {
+		// GV-7：比的是模型说这时能有的速度（指令速度，从实际速度起按模型加速度 m.accel 上升），不是指令速度本身。TR-5 R1 起变速箱停车时
+		// 冻着的"降档保持"会把起步压在 1 档调速器 1.57 m/s 近 2 s（指令 12 m/s），按指令比 2.5 s 就判卡住、倒车脱困（GV-4 墙后场景丢 25 s）；
+		// 真卡住（实际几乎 0）参考一离开 0 就算慢，判据时间不变
+		double cmd = Math.abs(vCmd), sp = Math.abs(s.speed());
+		slowRef = pivot || cmd < SLOW_CMD ? sp : Math.min(cmd, Math.max(slowRef, sp) + m.accel() * dt);
+		if (!pivot && cmd >= SLOW_CMD && sp < SLOW_RATIO * slowRef) {
 			slowTime += dt;
 		} else {
 			slowTime = Math.max(0.0, slowTime - dt);

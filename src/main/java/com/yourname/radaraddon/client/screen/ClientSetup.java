@@ -183,6 +183,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.TrackRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.THROWN_TRACK.get(),
                 com.yourname.radaraddon.client.ThrownTrackRenderer::new);
+        event.registerEntityRenderer(RadarAddonMod.THROWN_WHEEL.get(),
+                com.yourname.radaraddon.client.ThrownWheelRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.EMALS_TRACK_BE.get(),
                 com.yourname.radaraddon.client.EmalsTrackRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.ARREST_SHEAVE_BE.get(),
@@ -325,6 +327,8 @@ public class ClientSetup {
                     com.yourname.radaraddon.client.screen.OrdinanceTankScreen::new);
             MenuScreens.register(RadarAddonMod.ORDINANCE_TEL_MENU.get(),
                     com.yourname.radaraddon.client.screen.OrdinanceTelScreen::new);
+            MenuScreens.register(RadarAddonMod.SHIP_AI_CORE_MENU.get(),
+                    com.yourname.radaraddon.client.screen.ShipCoreScreen::new);
             // === ?????Screen?? ===
             MenuScreens.register(RadarAddonMod.SUBMERSIBLE_CONTROLLER_MENU.get(), SubmersibleControllerScreen::new);
             MenuScreens.register(RadarAddonMod.HELI_ROTOR_MENU.get(),

@@ -58,11 +58,18 @@ public final class GroundFirePos {
 				double a = 2 * Math.PI * (bi + 0.5 * (ri & 1)) / nb;
 				double cx = cx0 + Math.sin(a) * rad, cz = cz0 + Math.cos(a) * rad;
 				tried++;
+				// GV-7: a candidate inside rangeMin + atPosRadius is moved out along the line from the target to that range, so a hull stopping
+				// anywhere on the spot stays outside the minimum range (a spot on the 60 m ring parked the hull at 58 m: never fired)
+				double r = Math.hypot(tx - cx, tz - cz), rMin = rules.rangeMin + rules.atPosRadius;
+				if (r < rMin) {
+					if (r < 1.0e-6) continue;
+					cx = tx + (cx - tx) * rMin / r;
+					cz = tz + (cz - tz) * rMin / r;
+					r = rMin;
+				}
 				if (!Double.isNaN(avoidX) && Math.hypot(cx - avoidX, cz - avoidZ) < avoidR) continue;
 				double g = sight.ground(cx, cz);
 				if (Double.isNaN(g) || !drv.drivable(cx, cz)) continue;
-				double r = Math.hypot(tx - cx, tz - cz);
-				if (r < rules.rangeMin) continue;
 				double gunY = g + rules.gunHeight;
 				double reach = Math.min(rules.rangeMax + Math.max(0.0, GroundBallistics.maxRange(ty - gunY) - GroundBallistics.flatRange()), GroundBallistics.maxRange(ty - gunY));
 				if (r > reach - 5.0) continue;

@@ -18,7 +18,10 @@ import net.minecraftforge.fml.common.Mod;
  * <ul>
  *   <li>{@code ground goto <x y z> [速度]}：开到该点停住（速度 m/s，默认 6；负 = 倒车开过去）；</li>
  *   <li>{@code ground stop}：刹停驻车；</li>
- *   <li>{@code ground status}：状态 / 车速 / 姿态 / 两侧指令 / 距停车点 / 脱困次数 / 主线程平均耗时。</li>
+ *   <li>{@code ground status}：状态 / 车速 / 姿态 / 两侧指令 / 距停车点 / 脱困次数 / 主线程平均耗时；战役坦克另加 GV-4 战术行与所在排；</li>
+ *   <li>GV-5 战役坦克（作用于离执行者最近的排，虚拟的也算）：{@code ground campaign} 总览（实体 / 建造 / 虚拟数、每车 ms/tick、射线 / tick）、
+ *       {@code ground platoon} 排与各车状态、{@code ground spawn} 立刻实体化该排（仍受 8 车上限）、{@code ground clear} 所有实体排回虚拟
+ *       （不算击杀、不留残骸）、{@code ground reset_stats} 清零计时（spark 实测前用）。</li>
  * </ul>
  * 调试意图一直有效（指令自己当心跳源），上层（GV-2 / GV-4）一 {@code post} 就接管。不加任何刷物品类指令。顶层类。
  */
@@ -40,7 +43,12 @@ public final class GroundCommands {
 								.then(Commands.argument("speed", DoubleArgumentType.doubleArg(-8.0, 15.0))
 										.executes(c -> go(c.getSource(), Vec3Argument.getVec3(c, "pos"), DoubleArgumentType.getDouble(c, "speed"))))))
 						.then(Commands.literal("stop").executes(c -> stop(c.getSource())))
-						.then(Commands.literal("status").executes(c -> status(c.getSource())))));
+						.then(Commands.literal("status").executes(c -> status(c.getSource())))
+						.then(Commands.literal("campaign").executes(c -> campaign(c.getSource())))
+						.then(Commands.literal("platoon").executes(c -> platoon(c.getSource())))
+						.then(Commands.literal("spawn").executes(c -> spawn(c.getSource())))
+						.then(Commands.literal("clear").executes(c -> clear(c.getSource())))
+						.then(Commands.literal("reset_stats").executes(c -> resetStats(c.getSource())))));
 	}
 
 	private static void say(CommandSourceStack src, String msg) {
@@ -86,6 +94,56 @@ public final class GroundCommands {
 			return 1;
 		}
 		say(src, p.describe(src.getLevel().getGameTime()));
+		com.yourname.radaraddon.campaign.CampaignGroundTank rt = com.yourname.radaraddon.campaign.CampaignGroundTanks.byShip(sid);
+		if (rt != null) {
+			say(src, com.yourname.radaraddon.campaign.CampaignGroundTanks.tankStatus(rt));
+			com.yourname.radaraddon.campaign.CampaignGroundPlatoon pl = com.yourname.radaraddon.campaign.CampaignGroundTanks.platoonOf(rt);
+			if (pl != null) say(src, com.yourname.radaraddon.campaign.CampaignGroundTanks.platoonStatus(pl));
+		}
+		return 1;
+	}
+
+	/** GV-5：战役坦克总览。 */
+	private static int campaign(CommandSourceStack src) {
+		say(src, com.yourname.radaraddon.campaign.CampaignGroundTanks.summary(src.getLevel()));
+		return 1;
+	}
+
+	@org.jetbrains.annotations.Nullable
+	private static com.yourname.radaraddon.campaign.CampaignGroundPlatoon nearestPlatoon(CommandSourceStack src) {
+		Vec3 at = src.getPosition();
+		com.yourname.radaraddon.campaign.CampaignGroundPlatoon p = com.yourname.radaraddon.campaign.CampaignGroundTanks.nearestPlatoon(src.getLevel(), at.x, at.z);
+		if (p == null) src.sendFailure(Component.literal("没有战役坦克排（战役未开、不在主世界，或 ground_ai=0）"));
+		return p;
+	}
+
+	/** GV-5：最近一排与各车状态。 */
+	private static int platoon(CommandSourceStack src) {
+		com.yourname.radaraddon.campaign.CampaignGroundPlatoon p = nearestPlatoon(src);
+		if (p == null) return 0;
+		say(src, com.yourname.radaraddon.campaign.CampaignGroundTanks.platoonStatus(p));
+		for (com.yourname.radaraddon.campaign.CampaignGroundTank rt : p.members) say(src, "  " + com.yourname.radaraddon.campaign.CampaignGroundTanks.tankStatus(rt));
+		return 1;
+	}
+
+	/** GV-5：立刻实体化最近一排。 */
+	private static int spawn(CommandSourceStack src) {
+		com.yourname.radaraddon.campaign.CampaignGroundPlatoon p = nearestPlatoon(src);
+		if (p == null) return 0;
+		say(src, com.yourname.radaraddon.campaign.CampaignGroundTanks.spawn(src.getLevel(), p));
+		return 1;
+	}
+
+	/** GV-5：所有实体排回虚拟。 */
+	private static int clear(CommandSourceStack src) {
+		int n = com.yourname.radaraddon.campaign.CampaignGroundTanks.clearAll(src.getLevel());
+		say(src, n + " 个排回到虚拟（车体删除，单位保留）");
+		return 1;
+	}
+
+	private static int resetStats(CommandSourceStack src) {
+		com.yourname.radaraddon.campaign.CampaignGroundTanks.resetStats();
+		say(src, "地面 AI 坦克计时已清零");
 		return 1;
 	}
 }

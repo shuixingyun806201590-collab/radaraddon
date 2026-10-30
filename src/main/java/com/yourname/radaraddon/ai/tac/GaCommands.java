@@ -26,7 +26,8 @@ import java.util.List;
  * <li>{@code strike on <ship>} / {@code strike off <ship>} / {@code strike off all} (all = every blueprint too, until restart)</li>
  * <li>{@code strike near <blueprint> [radius=1500]}: name every loaded hull of that TAOV blueprint around the caller</li>
  * <li>{@code strike blueprint add|remove <name>}</li>
- * <li>{@code strike show <ship>}: mode, reason, target, magazine, recent decisions</li>
+ * <li>{@code strike show <ship>}: mode, reason, target, magazine, recent decisions (JH-2: each pass's turn-in geometry and its shots)</li>
+ * <li>{@code strike agm_refill [seconds]}: show / set the AGM refill (one round every that many s out of a pass; GaAgmStock)</li>
  * </ul>
  * Top-level class.
  */
@@ -57,7 +58,10 @@ public final class GaCommands {
 								.then(Commands.literal("remove").then(Commands.argument("name", StringArgumentType.string())
 										.executes(c -> blueprint(c.getSource(), StringArgumentType.getString(c, "name"), false)))))
 						.then(Commands.literal("show").then(Commands.argument("ship", LongArgumentType.longArg(1L))
-								.executes(c -> show(c.getSource(), LongArgumentType.getLong(c, "ship")))))));
+								.executes(c -> show(c.getSource(), LongArgumentType.getLong(c, "ship")))))
+						.then(Commands.literal("agm_refill").executes(c -> agmRefill(c.getSource(), Double.NaN))
+								.then(Commands.argument("seconds", DoubleArgumentType.doubleArg(GaAgmStock.MIN_EVERY, GaAgmStock.MAX_EVERY))
+										.executes(c -> agmRefill(c.getSource(), DoubleArgumentType.getDouble(c, "seconds")))))));
 	}
 
 	private static void say(CommandSourceStack src, String msg, boolean broadcast) {
@@ -127,6 +131,18 @@ public final class GaCommands {
 		say(src, (add ? "名单加入蓝图 " : "名单移除蓝图 ") + name + (changed ? "" : "（原本就" + (add ? "在" : "不在") + "）")
 				+ (add ? "：下次扫描（2 秒内）接管本维度所有该蓝图飞机" : "：下次扫描交还原 AI"), true);
 		return changed ? 1 : 0;
+	}
+
+	/** JH-2: the AGM refill interval (s a round, out of a pass), every GA aircraft; back to the default on server stop. */
+	private static int agmRefill(CommandSourceStack src, double seconds) {
+		if (Double.isNaN(seconds)) {
+			say(src, "对地攻击机 AGM：脱离/盘旋/巡逻时每 " + GaAgmStock.every() + " 秒补回 1 发，最多 " + GaAgmStock.ROUNDS + " 发（默认 "
+					+ GaAgmStock.DEFAULT_EVERY + "，重启恢复）", false);
+			return (int) Math.round(GaAgmStock.every());
+		}
+		GaAgmStock.setEvery(seconds);
+		say(src, "对地攻击机 AGM 补弹改为每 " + GaAgmStock.every() + " 秒 1 发（脱离/盘旋/巡逻时；重启恢复 " + GaAgmStock.DEFAULT_EVERY + "）", true);
+		return 1;
 	}
 
 	private static int show(CommandSourceStack src, long sid) {

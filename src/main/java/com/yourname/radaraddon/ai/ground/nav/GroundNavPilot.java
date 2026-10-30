@@ -38,6 +38,10 @@ public final class GroundNavPilot {
 	public double stuckRadius = 8.0, stuckCost = 40.0, blockCost = 3.0, seekDirect = 120.0, seekReplanDist = 8.0, seekGain = 0.3;
 	public double joinBackGain = 2.0, joinBackMax = 12.0;
 	public int seekReplanEvery = 40, escapeDuration = 80, escapeMin = 20;
+	/** GV-5: ticks a due local decision may stay refused by the shared budgets before the next due one ignores them (safety over throughput). */
+	public int localStarveTicks = 2;
+	/** GV-5: first tick a due local decision was refused by the shared budgets (−1 = none pending). */
+	private long deferredSince = -1;
 	/** Replans allowed from the end of a PARTIAL route before the task fails. */
 	public int partialReplanLimit = 3;
 	private int partialReplans;
@@ -149,8 +153,39 @@ public final class GroundNavPilot {
 		lastEventTick = tick;
 	}
 
+	/**
+	 * GV-7: clearance (m) between the hull's sweep along the straight line to the stop point (a circle of the half diagonal, so a turn in
+	 * place is covered too) and a contact's circle, below which {@link GroundDriveIntent#stopClear} is false.
+	 */
+	public double stopClearMargin = 1.0;
+
 	/** Runs the navigation for this tick; {@code contacts[0..n)} are the dynamic obstacles within range (friends carry reservations). */
 	public GroundDriveIntent tick(GroundNavState state, GroundContact[] contacts, int nContacts, GroundNavBudget budget) {
+		GroundDriveIntent in = step(state, contacts, nContacts, budget);
+		in.stopClear = stopClear(in.stopX, in.stopZ, contacts, nContacts);
+		return in;
+	}
+
+	/**
+	 * GV-7: the drive layer runs its own point approach on the last metres (stop precisely) and after arrival (settle); that run is not
+	 * checked against traffic by the local layer. It is only handed over when the segment from the hull to the stop point keeps a hull
+	 * sweep plus {@link #stopClearMargin} off every contact (4-tank bench after TR-6: route ends 1 m beside a parked mate, the driver
+	 * pivoted / drove straight into it while the local layer had vetted a different trajectory).
+	 */
+	private boolean stopClear(double sx, double sz, GroundContact[] contacts, int n) {
+		if (!Double.isFinite(sx) || !Double.isFinite(sz)) return true;
+		double dx = sx - own.x, dz = sz - own.z, len2 = dx * dx + dz * dz;
+		for (int i = 0; i < n; i++) {
+			GroundContact c = contacts[i];
+			if (c.id == id && c.kind == GroundContact.FRIEND) continue;
+			double u = len2 < 1.0e-9 ? 0.0 : GroundNavMath.clamp(((c.x - own.x) * dx + (c.z - own.z) * dz) / len2, 0.0, 1.0);
+			double need = rules.halfDiag + c.radius + stopClearMargin;
+			if (GroundNavMath.hypot(own.x + dx * u - c.x, own.z + dz * u - c.z) < need) return false;
+		}
+		return true;
+	}
+
+	private GroundDriveIntent step(GroundNavState state, GroundContact[] contacts, int nContacts, GroundNavBudget budget) {
 		long tick = budget.tick;
 		own.set(state.x, state.z, state.y, state.heading, state.speed, state.yawRate);
 		own.driverStuck = state.driverStuck;
@@ -402,7 +437,15 @@ public final class GroundNavPilot {
 		// every decideEvery ticks on a phase set by the id (vehicles that started together do not all sample on the same tick), and every
 		// tick while stopped (a stop must be re-examined at once)
 		boolean decide = (tick - lastDecideTick >= decideEvery && (tick + id) % decideEvery == 0) || intent.mode == GroundDriveIntent.STOP;
-		if (decide && budget.localLeft() && budget.timeLeft()) {
+		// GV-5: collision avoidance is not time-sliced. The 1 ms wall-clock cap throttles searches and map builds only (8-tank bench with the
+		// in-game cap: a tank drove 2 s blind at 11 m/s through mates that had stopped, because the time was always spent before its turn;
+		// with the cap applied but late decisions it still met mates at 2–5 m/s). The deterministic local count budget still applies, and a
+		// due decision it refused localStarveTicks ago is taken anyway (fixed tick order: the last tank starved on the count budget too).
+		boolean afford = budget.localLeft();
+		if (decide && !afford && deferredSince < 0) deferredSince = tick;
+		boolean starved = deferredSince >= 0 && tick - deferredSince >= localStarveTicks;
+		if (decide && (afford || starved)) {
+			deferredSince = -1;
 			lastDecideTick = tick;
 			long t2 = System.nanoTime();
 			local.decide(own, targetX, targetZ, targetHeading, targetSpeed, cap, fol, map, contacts, nContacts, reservations, id, priority, budget, intent);

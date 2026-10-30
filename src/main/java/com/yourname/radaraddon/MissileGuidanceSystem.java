@@ -1285,6 +1285,11 @@ public class MissileGuidanceSystem {
                 if (distAim <= gate && ShipAimContact.proximity(sl, missile, sid, radius)) {
                     return aam ? "aam_anchor_proximity" : "he_anchor_proximity";
                 }
+                // BAL1: a player's AAM at a live campaign aircraft also bursts on the real hull (the anchor is one voxel).
+                if (aam && distAim <= gate
+                        && com.yourname.radaraddon.campaign.PlayerAirFuze.hullPass(sl, missile, sid)) {
+                    return "aam_hull_proximity";
+                }
                 if (VS2ReflectionHelper.getLoadedShipById(sl, sid) == null && distAim <= radius) {
                     return "unloaded_target_fallback";
                 }

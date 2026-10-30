@@ -13,7 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class ExtNetwork {
 
-    private static final String PROTOCOL = "6"; // 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock); 5: TelGunnerAction; 6: NavalGunFx (NG-D2)
+    private static final String PROTOCOL = "7"; // 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock); 5: TelGunnerAction; 6: NavalGunFx (NG-D2); 7: ShipCoreCommand (SH-3 ship AI core screen)
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "ext"),
@@ -52,6 +52,9 @@ public final class ExtNetwork {
         CHANNEL.registerMessage(id++, NavalGunFxPacket.class,
                 NavalGunFxPacket::encode, NavalGunFxPacket::decode, NavalGunFxPacket::handle,
                 java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(id++, ShipCoreCommandPacket.class,
+                ShipCoreCommandPacket::encode, ShipCoreCommandPacket::decode, ShipCoreCommandPacket::handle,
+                java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER));
     }
 
     public static <T> void sendToClient(ServerPlayer player, T packet) {

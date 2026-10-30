@@ -34,7 +34,7 @@ GROUND = SRC / "ai/ground"
 BENCH = REPO / "tools/ai/ground/GroundBench.java"
 PURE_WHEEL = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe", "WheelGround", "WheelKind",
               "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "WheelSpec", "WheelBodyState",
-              "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial",
+              "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial", "TrackBogie", "TrackSlackEnd",
               "TrackDamage", "GroundDriveOverride"]
 PURE_GROUND = ["GroundState", "GroundDriveIntent", "GroundDriveOutput", "GroundModel", "GroundDriver"]
 # GV-INT：GV-3 真蓝图的车体表（ground_blueprint.py gen 生成，test_ground_blueprint.py 查一致），台架坦克按它建

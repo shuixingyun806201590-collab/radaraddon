@@ -95,4 +95,17 @@ public final class GroundTankSpawner {
 	public static ServerLevel level(GroundTankBuild b) {
 		return b.level;
 	}
+
+	/** GV-5: the build has ended (then {@link #ok} / {@link #shipId} / {@link #telYard} are final). */
+	public static boolean done(GroundTankBuild b) {
+		return b.done;
+	}
+
+	/** GV-5: world cells a {@link #request} at {@code ground} would place blocks in (spawn-spot checks before asking for a build). */
+	public static List<net.minecraft.core.BlockPos> footprint(GroundBlueprint bp, Vec3 ground) {
+		net.minecraft.core.BlockPos o = GroundTankBuild.origin(bp, ground);
+		List<net.minecraft.core.BlockPos> out = new ArrayList<>(bp.positions.size());
+		for (net.minecraft.core.BlockPos rel : bp.positions) out.add(o.offset(rel));
+		return out;
+	}
 }

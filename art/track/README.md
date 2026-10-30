@@ -10,6 +10,7 @@
 - **车头格**：抬高的诱导轮（暗色轮盘 / 轮毂）；**车尾格**：抬高的带齿主动轮（后驱，两片 8 边形齿盘 + 齿 + 八角轮毂）。
   TR-2：两个端轮可用扳手调（dy −2..32、dz 0..24 px）；挪开到碰不到本格负重轮时端格也画负重轮。
 - **单独一格**：主动轮外包一整圈履带。
+- **平衡肘**（TR-6 F，整排样式，扳手左键中间格顶面切换）：中间格从车头起两两一组，组内车头格多画 `bogie_bracket`（格界处的车体支架，贴安装板外侧面）、`bogie_arm_f` / `bogie_arm_r`（支架下两个销 → 各自轮心，随轮心转并拉伸）、`bogie_spring`（两臂间的横弹簧，随两臂张开伸缩）；成组的两格不画扭杆臂。姿态 `geometry.bogie_pose` = `TrackPose.bogie` = 预览 `bogiePose`。
 - **整圈履带**（TR-2）：一排各格的圆（诱导轮 / 接地圆 / 负重轮 / 主动轮）的凸包环带，由排尾格把唯一的 `link` 骨骼沿环带重复画 N 次。
   预设外形：默认（R2 外形）/ 前伸（诱导轮前移）/ 马克菱形（两端高翘，履带整圈绕过车顶高度，要拆侧裙）。
 - **履带板**：板 + 外表面两块胶垫 + 两侧端连接器（跨到下一块）+ 内侧导向齿；节距 4 px（整圈块数按静载环长取整，节距随减震微伸缩）。
@@ -25,7 +26,7 @@
 | `texture.py` | 64×64 像素贴图（每模型像素 1 贴图像素，全不透明）+ 履带印贴图；区域按固定顺序货架排布 |
 | `build.py` | 生成下面所有文件；`--check` 只核对（确定性、与仓库逐字节一致、不再生成的旧文件也报出来） |
 | `animcheck.py` | 整排 1–4 格 × 端轮偏移 × 减震 × 相位：环带包住所有圆 / 节距、穿模、轮轴入板、贴图闪烁（约 100 s） |
-| `assets/radaraddon/geo/track_{light,heavy}.geo.json` | GeckoLib 活动件：`road` / `idler` / `sprocket` / `link`（一块，整排由排尾格重复画） |
+| `assets/radaraddon/geo/track_{light,heavy}.geo.json` | GeckoLib 活动件：`road` / `idler` / `sprocket` / `link`（一块，整排由排尾格重复画）+ 扭杆 / 平衡肘骨骼 |
 | `assets/radaraddon/models/block/track_*_{mid,front,rear,single}[_m].json`、`track_*_bare.json` | 静态模型，每种 8 个（`_m` = 左侧用的 z 镜像）+ 拆侧裙 1 个 |
 | `assets/radaraddon/models/item/track_*.json` | 物品图标（中间格：安装板 + 侧裙 + 负重轮 + 下段 4 块，只用合法旋转） |
 | `assets/radaraddon/blockstates/track_*.json` | 64 个变体：车头 × 左右 × front × back × skirt → 8 个静态模型 + bare |
@@ -43,6 +44,8 @@
 - 端轮偏移 dy 向上、dz 向排外（px）；装着侧裙时 dy ≤ 挡泥板上限（轻 2 / 重 0，含连接器在弧上翘起的角）；越障 = 端轮中心离地 × 0.9，夹 1..2 格。
 - 减震只动负重轮 + 接地圆（诱导轮、主动轮固定在车体上）；画面上限 = min(0.75 行程, 负重轮顶不碰默认上段)。
 - animcheck 只允许"轮轴插进安装板"；端轮挪出方块 / 抬到方块上方后不要求轮轴入板（挂在车体侧面）。
+- TR-6 H：`idler` / `sprocket` 骨骼里必须正好一块轮轴方块（截面 2 × 2 px、不转，`client.TrackAxleCubes`）：端轮打掉后车上那格只画它（断轴），
+  掉在地上的那只（`ThrownWheelEntity`）画其余方块、不画它；`tools/ai/test_track_wheel_debris.py` 核对。掉下的轮子物理形状（`WheelDebris`）按 `discs` / 轮毂盖同值。
 - Python / Java / JS 三处同式：距离用 `sqrt(x*x + y*y)`（不用 hypot，逐值核对到 1e-9）。
 
 ## 重建

@@ -8,6 +8,7 @@ import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
 import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
 import com.yourname.radaraddon.vehicle.catapult.CatapultTuning;
 import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
+import com.yourname.radaraddon.vehicle.wheel.TrackCrushScan;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
 import com.yourname.radaraddon.vehicle.wheel.WheelControlBus;
 import com.yourname.radaraddon.vehicle.wheel.WheelControls;
@@ -207,6 +208,14 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	/** GV-1：地面 AI 写驱动覆盖（主线程，经 {@code VsPhysics.groundDrive}）；null = 撤掉。 */
 	public void setGroundDrive(@Nullable GroundDriveOverride o) { groundDrive = o; }
 
+	/** TR-6 G：本船履带碾碎墙后主线程加一（{@link #touchTerrain}）；车轮方块实体见它变了就重采地形条带（静止时也采）。 */
+	private transient volatile long terrainEpoch;
+
+	public long terrainEpoch() { return terrainEpoch; }
+
+	/** TR-6 G（主线程）：地形被本船拆了，所有车轮下一 tick 重采。 */
+	public void touchTerrain() { terrainEpoch = terrainEpoch + 1; }
+
 	/** TR-4 履带车变速箱快照 {档位（负 = 倒档）, 换档中 1/0, 发动机转速比 0..1, 负荷 0..1}（主线程只读）。 */
 	public double[] gearboxState() { return gearbox.clone(); }
 
@@ -287,6 +296,14 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
 		lastKeys = keys;
 		lastResult = r;
+		// TR-6 G：履带格顶到世界地形墙面且够快 → 记碾压候选进本船队列（物理线程只入队，判定 / 拆方块 / 补速度在主线程 TrackCrushService）
+		if (r.contacts() > 0) {
+			try {
+				TrackCrushScan.offer(shipId, state, specs, solver.lastContacts(), dt, now);
+			} catch (RuntimeException e) {
+				logOnce("trackCrush", e);  // 候选出错不能连累这一步的车轮力
+			}
+		}
 		com.yourname.radaraddon.vehicle.wheel.TrackGearbox gb = solver.gearbox();
 		gearbox = new double[]{gb.gear(), gb.shifting() ? 1 : 0, gb.engine(), gb.load()};
 		WheelVec f = r.force(), t = r.torque();

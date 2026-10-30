@@ -1,0 +1,130 @@
+{
+  "id": "tutorial_tel",
+  "title": "教程·模块化转台",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第十二课：模块化转台。自己搭炮塔用的。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "它是强力胶轴承：朝上放水平转，贴墙放俯仰转。空手短按右键，组装或拆开前面的结构。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_tel_done",
+      "text": "多级：一级结构上再放二级转台，或者直接放 CBC 炮座。只连它自己朝向那一面，别用强力胶跟一级粘在一起。最多 5 级。",
+      "next": "n3",
+      "media": "lesson:tel",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "长按右键或潜行右键开设定：目标角、转速、最小角、最大角，点「应用」。底下是 组装 / 拆开 / 开火。",
+      "next": "n4",
+      "media": "lesson:tel",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "炮手位：转台结构上任何一个 Create 座椅，坐下自动接管。看哪打哪：左右转一级，上下转二级，按住左键 4 tick 一发。O 键接管 / 释放。",
+      "next": "n5",
+      "media": "lesson:tel",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "也能用 TAOV 视线火控右键绑定，或者 CC、控制学拧角度开火。舰船 AI 核心也会自己驱动它。",
+      "next": "n6",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。二级转台死活不转，最可能？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "跟一级用强力胶粘一起了",
+          "next": "n_ok"
+        },
+        {
+          "label": "转速填太小",
+          "next": "n_bad"
+        },
+        {
+          "label": "没坐炮手位",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "转速小也会慢慢转。粘在一起它就成了一级的一块。拆开，只连朝向那面。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_tel_done",
+      "text": "对。最后一章：巨炮、登机梯、调船。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：巨炮 · 登机梯",
+          "next": "@tutorial_misc"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}

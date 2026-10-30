@@ -66,6 +66,10 @@ public final class GroundTankBuild {
 
 	/** Blueprint origin so that the turret column stands on {@code ground}, hull one block up (tracks drop 0.5 m). */
 	BlockPos origin() {
+		return origin(bp, ground);
+	}
+
+	static BlockPos origin(GroundBlueprint bp, Vec3 ground) {
 		return BlockPos.containing(ground.x - bp.tel.getX(), Math.floor(ground.y) + 1 - bp.tel.getY(), ground.z - bp.tel.getZ());
 	}
 

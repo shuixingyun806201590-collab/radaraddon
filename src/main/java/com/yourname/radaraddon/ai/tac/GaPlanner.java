@@ -19,8 +19,9 @@ import com.yourname.radaraddon.munition.BombDrag;
  * ground checks look DIVE_LOOK s ahead (GaPicture.aglNear), not FLOOR_LOOK: the 4 s look ended an 18-35 degree dive 330-480 m out.</li>
  * <li>EGRESS: fly on over the target on the pass heading, climbing, at full speed, flares every EGRESS_FLARE_GAP s for EGRESS_FLARE_TIME
  * s, until EGRESS_RANGE (800) m beyond it; after a blocked pass the heading is SIDE_BREAK off to GaPicture.breakSide, climbing BLOCK_CLIMB.</li>
- * <li>ORBIT at ORBIT_RADIUS m and ORBIT_AGL, alternately one way and the other, until the bearing from the target is REATTACK_TURN off
- * the one we left by (a new angle every pass), then DIVE again.</li>
+ * <li>ORBIT at ORBIT_RADIUS m, alternately one way and the other, ENTRY_LOS over the target (JH-2; ORBIT_AGL only for the formation
+ * hold), until the bearing from the target is REATTACK_TURN off the one we left by (a new angle every pass) and the line of sight is
+ * no steeper than ENTRY_MAX, then DIVE again.</li>
  * </ol>
  * JDAM toss (GA-5, jh17-jdam / noxes-jdam, user 10-25 "离目标还有600m时 拉起机头 大仰角 到一个高度 丢下JDAM炸弹 ... 不会飞跃目标 而是U形
  * 转弯然后俯冲下高回正常高度拉开距离"): the run in (DIVE) is level at JDAM_AGL; LOFT_RANGE m out the nose comes up to LOFT_PITCH, and the
@@ -76,6 +77,16 @@ public final class GaPlanner {
 	static final double PULL_RANGE = 200, PULL_FLOOR = 40, BLOCK_EARLY = 100, SIDE_BREAK = 75 * DEG, BLOCK_CLIMB = 0.35;
 	static final double EGRESS_RANGE = 800, EGRESS_CLIMB = 0.2, EGRESS_FLARE_TIME = 3, EGRESS_FLARE_GAP = 0.7, EGRESS_MAX = 25;
 	static final double ORBIT_RADIUS = 800, ORBIT_AGL = 450, ORBIT_MIN = 4, ORBIT_MAX = 40, REATTACK_TURN = 90 * DEG, TURN_IN_TOL = 20 * DEG;
+	/**
+	 * JH-2 (player 10-29: "第 1 轮完全正常；第 2 轮武器打高；第 3、4 轮什么都不打了"): the dive family's orbit is flown at ENTRY_LOS over the
+	 * target (its height above the target = the orbit's range x tan ENTRY_LOS, in proportion ORBIT_K, at least ORBIT_FLOOR m over the ground),
+	 * and the turn-in waits for the line of sight to be no steeper than ENTRY_MAX; after ENTRY_WAIT s it extends outward instead of bypassing the gate. Before, the orbit held
+	 * ORBIT_AGL +-60/120 m over the ground under the jet, anything from 390 to 570 m was left alone and the turn-in came 480-830 m out: the
+	 * dive from the orbit started 25-50 degrees down, past DIVE_MAX (35) and the rockets' 4 / gun's 8 degree gates, and each steeper dive
+	 * pulled out higher, so the next orbit sat higher still (bench: pass 1 from the approach at 18 degrees always fine, then 37, 38, 39
+	 * degrees: gun along the nose 36 / 72 m long, then nothing). Pass 1 (from APPROACH) is unchanged.
+	 */
+	static final double ENTRY_LOS = 25 * DEG, ENTRY_MAX = 30 * DEG, ORBIT_FLOOR = 250, ORBIT_K = 0.004, ORBIT_SINK = 0.35, ENTRY_WAIT = 80;
 	static final double JDAM_AGL = 250, LOFT_RANGE = 600, LOFT_PITCH = 45 * DEG, LOFT_CLIMB = 300, LOFT_MIN_VY = 8, LOFT_GRACE = 1.5, LOFT_MAX = 8;
 	/** JDAM run in and the U-turn's dive come down to JDAM_RUN_AGL (a low-level toss); the approach, egress and orbit are at JDAM_AGL. */
 	static final double JDAM_RUN_AGL = 100;
@@ -386,9 +397,14 @@ public final class GaPlanner {
 		// ORBIT: round the target until the bearing comes to the new attack angle, then turn in
 		boolean low = p.jdam || p.bomb || p.nuke;
 		double since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = p.hold ? HOLD_RANGE : low ? JDAM_ORBIT : ORBIT_RADIUS;
-		if (!p.hold && since >= ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < TURN_IN_TOL || since > ORBIT_MAX)) {
+		// JH-2: a dive from here must start no steeper than ENTRY_MAX (the orbit's height is brought there first)
+		boolean entry = low || Math.atan2(p.pos.y - p.tpos.y, rh) <= ENTRY_MAX;
+		// Deep valleys / excess lift may prevent descending safely. Gain horizontal distance, never waive the angle limit.
+		if (!low && !p.hold && !entry && since >= ENTRY_WAIT)
+			return new GaCommand(GaMode.ORBIT, out.add(new TacV(0, orbitHold(p, rh), 0)).unit(), cruise, "进场过陡，拉开后重试");
+		if (!p.hold && since >= ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < TURN_IN_TOL || since > ORBIT_MAX) && entry) {
 			// let go from the formation hold, far out: approach first, the pass starts DIVE_START m out as ever
-			if (rh > DIVE_START * HOLD_APPROACH) {
+			if (rh > DIVE_START * HOLD_APPROACH && (low || since < ENTRY_WAIT)) {
 				setPhase(m, GaMode.APPROACH, p.t);
 				return new GaCommand(GaMode.APPROACH, relH.unit().add(new TacV(0, low ? jdamHold(p.agl) : hold(p.agl, APPROACH_AGL), 0)).unit(), cruise + APPROACH_ADD,
 						"编队集结完毕，进场 " + Math.round(rh) + " m");
@@ -398,8 +414,9 @@ public final class GaPlanner {
 		}
 		TacV tangent = new TacV(out.z, 0, -out.x).scale(m.orbitSide);
 		TacV dirH = tangent.add(out.scale((radius - rh) / radius)).unit();
-		return new GaCommand(GaMode.ORBIT, dirH.add(new TacV(0, low ? jdamHold(p.agl) : hold(p.agl, ORBIT_AGL), 0)).unit(), p.hold ? cruise - HOLD_SLOW : cruise,
-				"盘旋 " + Math.round(rh) + " m，离进入角还差 " + Math.round(Math.abs(diff) / DEG) + "°");
+		double climb = low ? jdamHold(p.agl) : p.hold ? hold(p.agl, ORBIT_AGL) : orbitHold(p, rh);
+		return new GaCommand(GaMode.ORBIT, dirH.add(new TacV(0, climb, 0)).unit(), p.hold ? cruise - HOLD_SLOW : cruise,
+				"盘旋 " + Math.round(rh) + " m，离进入角还差 " + Math.round(Math.abs(diff) / DEG) + "°，高出目标 " + Math.round(p.pos.y - p.tpos.y) + " m");
 	}
 
 	static void setPhase(GaMemory m, GaMode phase, double t) {
@@ -465,6 +482,17 @@ public final class GaPlanner {
 
 	static double hold(double agl, double want) {
 		return agl < want - HOLD_BAND ? 0.2 : agl > want + 2 * HOLD_BAND ? -0.12 : 0;
+	}
+
+	/**
+	 * JH-2, the dive family's orbit: to rh x tan ENTRY_LOS over the target (the turn-in's line of sight), at least ORBIT_FLOOR m over the
+	 * ground under us, in proportion ORBIT_K, climbing at most 0.2, sinking at most ORBIT_SINK.
+	 * Moving targets reserve horizontal closing distance during turn-in; static targets retain the original orbit height.
+	 */
+	static double orbitHold(GaPicture p, double rh) {
+		double leadRange = rh / (1 + p.tvel.flat().len() / Math.max(1, cruise(p)));
+		double want = Math.max(p.tpos.y + leadRange * Math.tan(ENTRY_LOS), p.pos.y - p.agl + ORBIT_FLOOR);
+		return TacPlanner.clamp((want - p.pos.y) * ORBIT_K, -ORBIT_SINK, 0.2);
 	}
 
 	/** JDAM loadout: back to JDAM_AGL in proportion, diving at most UTURN_DESCEND ("俯冲下高回正常高度"), climbing at most 0.2. */

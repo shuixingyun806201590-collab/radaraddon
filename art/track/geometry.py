@@ -36,7 +36,7 @@ BEVEL_Z = -4.0        # 车头格侧裙下半截从这里开始，前面是 45°
 # TR-3 扭杆悬挂（艾布拉姆斯式）：每个负重轮一根拖曳摆臂，枢轴在轮子前面（arm_len 远、整根臂在本格里，相邻格的臂碰不上；液气升降时
 # 枢轴随支柱一起平移、摆臂只随减震摆；
 # 比静载轮心低 −arm_dy：压到底时枢轴 + 端头仍在下段履带上面）；
-# 诱导轮另有一根曲柄臂，枢轴在诱导轮后面（idler_pivot = (往后, 比诱导轮心高)；按环带余量扫出来的，轻型马克外形下只剩 0.1 px），装在可调的诱导轮座上：随扳手 / 界面的 dy dz 与液气升降
+# 诱导轮另有一根曲柄臂，枢轴在诱导轮后面（idler_pivot = (往后, 比诱导轮心高)；按环带余量扫出来的，轻型马克外形下只剩 0.1 px），装在可调的诱导轮座上：随扳手调的 dy dz 与液气升降
 # 一起挪，曲柄只随减震摆（船体固定的枢轴在液气 + 减震 11 px 的范围里出不了环带）。枢轴处是扭杆端头（八角，随臂转），臂在安装板外侧面与内侧轮片之间。
 ARM_X = (0.6, 1.4)    # 摆臂 x（相对安装板外侧面；内侧轮片从 +1.5 开始）
 BOOM_X = (-2.6, -0.6) # 诱导轮内侧撑臂 x（相对安装板外侧面，在履带内侧：诱导轮挪出方块时看得见，默认位置藏在安装板里）
@@ -44,14 +44,38 @@ BOOM_Z = 6.5          # 撑臂枢轴在车头格前沿往里 1.5 px（船体固�
 BOOM_HALF = 1.0
 ARM_HALF = 0.75       # 摆臂半厚（y）
 TBAR_R = 1.2          # 扭杆端头外接圆
+# TR-6 R1 液气支柱（用户 10-29：液气升起来扭杆和车体分开）：扭杆 / 曲柄端头与平衡肘支架随液气往下平移（环带跟着降，船体固定的枢轴会被
+# 降下来的上段扫到），从安装板里伸一根支柱下去接住它们：建模沿 +z 长 1 px、骨骼转 90° 朝下、沿 z 拉到液气升程。x 在安装板里
+# （方块高度内藏住，只有降到方块底下的那段露出来），履带进不到安装板里，碰不上。
+STRUT_X = (-0.6, 0.0)  # 支柱 x（相对安装板外侧面）
+STRUT_HALF = 0.6
+STRUT_MIN = 0.05       # 升程 px 不到这么多就不画
+STRUT_ROT = math.pi / 2
+STRUT_UP = TBAR_R      # 支柱上端比静止枢轴高这么多（重型枢轴本来就在方块底下 1 px，上端得插进安装板里才连得上）
+# TR-6 F 平衡肘双轮转向架（VVSS 式；TrackPose.bogie* 同式）：本排中间格从车头起两两一组挂一个车体支架，组内车头那格画整组。
+# 支架在两格的格界（组内车头格 z +8）、贴安装板外侧面（x 安装板 .. +ARM_X[0]，同扭杆端头那层）；支架下两个销离格界 ±BOGIE_PIN_DZ、
+# 比静载轮心高 bogie_pin_dy；两根摆臂（同扭杆摆臂那层 x）从销转到各自轮心并沿臂拉伸（轮心仍竖直走，与物理一致）；弹簧挂在两臂上
+# 离销 BOGIE_SPRING_AT 处，两臂张开 / 收拢时跟着伸缩。液气：支架随两格液气升高的平均值整组平移（同扭杆枢轴骑在液气支柱上）。
+BOGIE_PIN_DZ = 1.5
+BOGIE_SPRING_AT = 3.0
+BOGIE_HALF_Z = 2.5             # 支架沿车头半宽
+BOGIE_LOW, BOGIE_HIGH = 1.5, 1.9   # 支架从销往下 / 往上（上沿：端轮 dy −2 + 全车下垂时上段离它还有 ≥ 0.1 px）
+BOGIE_EYE_R = 1.1              # 摆臂销孔端（八角）外接圆
+SPRING_R = 0.8                 # 弹簧圈半高
+SPRING_X = (0.7, 1.3)          # 弹簧 x（相对安装板外侧面，夹在两臂那层里、不与臂面共面）
+SPRING_COILS = 5
+BOGIE_BONES = ("bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut")
+STRUT_BONES = ("road_strut", "idler_strut")
 
 KINDS = {
     "light": {"id": "track_l", "block": "track_light", "radius": 7.0 / 16, "travel": 0.30, "sag": 0.35, "lat_grip": 0.6,
               "belt": 2.0, "x0": -3.0, "x1": 5.0, "plate": -4.0, "top_y": 11.0, "idler_rho": 6.0, "teeth": 10,
-              "horn": 1.5, "tooth": 1.4, "item_scale": 0.9, "arm_len": 6.5, "arm_dy": -0.3, "idler_pivot": (4.0, -0.5)},
+              "horn": 1.5, "tooth": 1.4, "item_scale": 0.9, "arm_len": 6.5, "arm_dy": -0.3, "idler_pivot": (4.0, -0.5),
+              "bogie_pin_dy": 2.0},
     "heavy": {"id": "track_h", "block": "track_heavy", "radius": 10.0 / 16, "travel": 0.40, "sag": 0.35, "lat_grip": 0.6,
               "belt": 3.0, "x0": -5.0, "x1": 5.0, "plate": -6.0, "top_y": 12.7, "idler_rho": 8.5, "teeth": 14,
-              "horn": 2.0, "tooth": 1.8, "item_scale": 0.66, "arm_len": 6.5, "arm_dy": -3.0, "idler_pivot": (4.0, -0.5)},
+              "horn": 2.0, "tooth": 1.8, "item_scale": 0.66, "arm_len": 6.5, "arm_dy": -3.0, "idler_pivot": (4.0, -0.5),
+              "bogie_pin_dy": 2.5},
 }
 MID, FRONT_END, REAR_END, SINGLE = 0, 1, 2, 3
 FACES = ("north", "south", "east", "west", "up", "down")
@@ -594,18 +618,16 @@ def _seg_clear(p, q, c):
     return ez * ez + ey * ey >= (c[2] - 1e-7) ** 2
 
 
-SOFT_MIN = 1.0   # TR-5 端格压地接地圆最多缩到原半径的这么多倍（板绕它的凸弯半径；1 = 不缩）
-
-
-def _soft_shrink(c, peg):
-    """端格压地接地圆（没画轮子）底点不动、往里缩到让开反弯圆 peg（真履带从低处斜着搭到棱上，不贴着一个虚的圆绕上去）。"""
-    bz, by = c[0], c[1] - c[2]
-    ez, ey = bz - peg[0], by - peg[1]
-    if ey + peg[2] >= 0.0:
+def _soft_lift(c, peg):
+    """端格压地接地圆（没画轮子，虚的）半径不变、往上挪到让开反弯圆 peg：真履带从棱上斜着搭下去，不贴着虚圆绕上去（缩半径会让
+    凸弯太急，相邻两块板的导向齿相撞）。只在它比峰那边低（悬空 / 下垂那格）时才会碰上，抬起来是离开它的接地底点，不往地里扎。"""
+    if peg[2] >= 0.0:
         return c
-    # 缩到比 SOFT_MIN 倍原半径还小 → 凸弯太急（相邻两块板的导向齿 / 内表面角相撞），不缩
-    r = (ez * ez + ey * ey - peg[2] * peg[2]) / (2.0 * (-peg[2] - ey))
-    return c if r >= c[2] or r < SOFT_MIN * c[2] else (bz, by + r, r)
+    dz, dy, rr = c[0] - peg[0], c[1] - peg[1], c[2] - peg[2]
+    if dz * dz + dy * dy >= rr * rr or dz * dz >= rr * rr:
+        return c
+    t = math.sqrt(rr * rr - dz * dz) - dy
+    return c if t <= 0.0 else (c[0], c[1] + t, c[2])
 
 
 def _chain_ok(ch, lo, hi, uppers, lows):
@@ -655,7 +677,7 @@ def _round_pegs(circles, ch, soft, lows):
     """TR-5 下段在峰上尖折（点峰漏斗的结果 ch：(z, y, R) 接触链，soft[i] = 端格压地接地圆）→ 换成过峰的反弯圆 (z, y, −ρ)：
     整块刚体板过尖棱会顶进轮子、相邻两块胶垫相撞，真履带按几块板分摊着反弯。ρ 最大 = 接地圆半径（一个负重轮大小），圆在峰处的
     切向在进出走向之间取让画出来的轮子（诱导轮 / 负重轮 / 主动轮）和端格压地点最松的；再二分到整条链合法（有公切线、转向对、
-    直段不穿压着的圆）。端格压地接地圆（没画轮子，虚的）底点不动往里缩到让开反弯圆（真履带从低处斜着搭到棱上），缩到不贴就从链上
+    直段不穿压着的圆）。端格压地接地圆（没画轮子，虚的）半径不变往上挪到让开反弯圆（真履带从棱上斜着搭下去），挪到不贴就从链上
     拿掉。反弯圆只会把下段往上抬，照旧不低于接地外形。"""
     rho = max([c[2] for c in circles if c[3] in ("contact", "road", "wheel")] or [circles[0][2]])
     pidx = set(loop_presses(circles))
@@ -709,13 +731,13 @@ def _round_pegs(circles, ch, soft, lows):
         r_hi = bound(tm)
 
         def trial(lam):
-            # lam ∈ [0, 1]：反弯圆半径 lam × r_hi；挨着的端格压地接地圆按 lam × rho 的虚圆缩（硬约束把反弯圆卡小时，虚的接地圆照样
+            # lam ∈ [0, 1]：反弯圆半径 lam × r_hi；挨着的端格压地接地圆按 lam × rho 的虚圆抬（硬约束把反弯圆卡小时，虚的接地圆照样
             # 让开、履带斜着搭过来，折角本身变小）。lam = 0 = 原来的尖折（合法）
             r = lam * r_hi
             peg = (z - r * uz, y - r * uy, -r)
             virt = (z - lam * rho * uz, y - lam * rho * uy, -lam * rho)
             near = {ch[k - 1][0] if soft[k - 1] else None, ch[k + 1][0] if soft[k + 1] else None}
-            sc = [_soft_shrink(_soft_shrink(c, virt) if c[0] in near else c, peg) for c in softs]
+            sc = [_soft_lift(_soft_lift(c, virt) if c[0] in near else c, peg) for c in softs]
             c2, s2 = ch[:k] + [peg] + ch[k + 1:], soft[:k] + [False] + soft[k + 1:]
             for i in range(len(c2)):
                 if s2[i]:
@@ -1081,6 +1103,8 @@ def pose(kind, compression, distance, right=True, front=True, back=True, off=(0,
             "idler_boom": (0.0, bz + BOOM_Z, ba, ctype == FRONT_END, bs),
             "road_arm": (-h16, pz - apz, ra, road, rs),
             "road_tbar": (-h16, pz - apz, ra, road),
+            "road_strut": (0.0, pz - apz, STRUT_ROT, road and h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0),
+            "idler_strut": (dy, iz - ipz, STRUT_ROT, ctype == FRONT_END and h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0),
             "idler_arm": (iy - ipy, iz - ipz, ia, ctype == FRONT_END, isc),
             "idler_tbar": (iy - ipy, iz - ipz, ia, ctype == FRONT_END),
             "road": (u, 0.0, sign * d16 / road_r(kind), road),
@@ -1096,6 +1120,52 @@ def link_pose(kind, link, right=True):
     mz = 1.0 if right else -1.0
     ry, rz = link_rest(kind)
     return y - ry, mz * z - rz, mz * a, True
+
+
+def bogie_mate(i, n):
+    """TR-6 F 本排第 i 格（0 = 车头格）平衡肘的同组格（TrackBogie.mate 同式）：中间格从车头起两两一组 (1, 2)(3, 4)…，
+    两端格、奇数剩下的那格 → −1（照旧扭杆独立）。"""
+    if i < 1 or i > n - 2:
+        return -1
+    j = i + 1 if (i - 1) % 2 == 0 else i - 1
+    return j if 1 <= j <= n - 2 else -1
+
+
+def bogie_pin_y(kind):
+    """支架两个销的高 px（液气 0）：静载轮心上方 bogie_pin_dy。"""
+    return HUB_Y + KINDS[kind]["bogie_pin_dy"]
+
+
+def _bogie_geo(kind, u_f, u_r, h16, mz):
+    """组内车头格模型空间（右侧坐标 × mz）：销高、前 / 后销 z、前 / 后臂（销 → 轮心）向量与长、前 / 后弹簧挂点 (z, y)。"""
+    py = bogie_pin_y(kind) - h16
+    pfz, prz = mz * (8.0 - BOGIE_PIN_DZ), mz * (8.0 + BOGIE_PIN_DZ)
+    dfz, dfy = 0.0 - pfz, HUB_Y + u_f - py
+    drz, dry = mz * 16.0 - prz, HUB_Y + u_r - py
+    lf, lr = math.sqrt(dfz * dfz + dfy * dfy), math.sqrt(drz * drz + dry * dry)
+    s = BOGIE_SPRING_AT
+    sa = (pfz + s * dfz / lf, py + s * dfy / lf)
+    sb = (prz + s * drz / lr, py + s * dry / lr)
+    return py, pfz, prz, dfz, dfy, lf, drz, dry, lr, sa, sb
+
+
+def bogie_pose(kind, u_f, u_r, hydro_f=0.0, hydro_r=0.0, right=True):
+    """TR-6 F 平衡肘一组的骨骼（组内车头格画，TrackPose.bogie 同式）：{骨骼: (posY, posZ, rotX, 显示[, scaleZ])}。
+    u_f / u_r = 前 / 后格轮心画面上移 px（lift_px，已含液气）；hydro_f / hydro_r = 两格液气升高 m（支架按平均值平移）。
+    静止建模（右侧、u 0、液气 0）：前臂从销沿 −z、后臂沿 +z、弹簧从前挂点沿 +z（都水平），姿态转到实际方向并沿长度拉伸。"""
+    mz = 1.0 if right else -1.0
+    hm = hydro_max(kind)
+    h16 = (max(0.0, min(hm, hydro_f)) + max(0.0, min(hm, hydro_r))) / 2.0 * PX
+    py0, pfz0, prz0, _, _, lf0, _, _, lr0, sa0, sb0 = _bogie_geo(kind, 0.0, 0.0, 0.0, 1.0)
+    py, pfz, prz, dfz, dfy, lf, drz, dry, lr, sa, sb = _bogie_geo(kind, u_f, u_r, h16, mz)
+    sz, sy = sb[0] - sa[0], sb[1] - sa[1]
+    ls0 = sb0[0] - sa0[0]
+    return {"bogie_bracket": (py - py0, mz * 8.0 - 8.0, 0.0, True),
+            "bogie_arm_f": (py - py0, pfz - pfz0, math.atan2(dfy, -dfz), True, lf / lf0),
+            "bogie_arm_r": (py - py0, prz - prz0, math.atan2(-dry, drz), True, lr / lr0),
+            "bogie_spring": (sa[1] - sa0[1], sa[0] - sa0[0], math.atan2(-sy, sz), True, math.sqrt(sz * sz + sy * sy) / ls0),
+            # TR-6 R1 液气支柱：支架随液气平均升程往下平移，从安装板里伸下来接住它
+            "bogie_strut": (0.0, mz * 8.0 - 8.0, STRUT_ROT, h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0)}
 
 
 def row_us(kind, comps):
@@ -1196,6 +1266,11 @@ def dual_wheel(mdl, bone, kind, cy, cz, circ, rim_mat, hub_mat, part, item=False
     mdl.box(bone, [x0, cy - AXLE_R, cz - AXLE_R], [x_c(kind), cy + AXLE_R, cz + AXLE_R], mats("axle"), part="axle", item=item)
 
 
+def strut(m, bone, py, pz, pl):
+    """TR-6 R1 液气支柱：从静止枢轴上方 STRUT_UP（py, pz）沿 +z 长 1 px（姿态转 90° 朝下、沿 z 拉到升程 + STRUT_UP），x 在安装板里。"""
+    m.box(bone, [pl + STRUT_X[0], py - STRUT_HALF, pz], [pl + STRUT_X[1], py + STRUT_HALF, pz + 1.0], mats("arm", z="arm_end"), part="strut")
+
+
 def build(kind):
     k = KINDS[kind]
     m = Model(kind)
@@ -1210,6 +1285,8 @@ def build(kind):
     m.bone("idler_tbar", "root", [k["plate"], ipy, ipz])
     m.bone("idler_arm", "root", [k["plate"], ipy, ipz])
     m.bone("idler_boom", "root", [k["plate"], idler_y(kind), -BOOM_Z])
+    m.bone("road_strut", "root", [k["plate"], apy + STRUT_UP, apz])
+    m.bone("idler_strut", "root", [k["plate"], ipy + STRUT_UP, ipz])
     m.bone("road", "root", [cx, HUB_Y, 0])
     m.bone("idler", "root", [cx, idler_y(kind), -REST_Z])
     m.bone("sprocket", "root", [cx, sprocket_y(kind), REST_Z])
@@ -1221,6 +1298,7 @@ def build(kind):
     for bone, (pz, py), length in (("road", (apz, apy), k["arm_len"]), ("idler", (ipz, ipy), ipz)):
         polygon(m, bone + "_tbar", py, pz, TBAR_R, pl, pl + ax0, "tbar", "tbar", "tbar")
         m.box(bone + "_arm", [pl + ax0, py - ARM_HALF, pz], [pl + ax1, py + ARM_HALF, pz + length], mats("arm", z="arm_end"), part="arm")
+        strut(m, bone + "_strut", py + STRUT_UP, pz, pl)
     iy0 = idler_y(kind)
     m.box("idler_boom", [pl + BOOM_X[0], iy0 - BOOM_HALF, -BOOM_Z], [pl + BOOM_X[1], iy0 + BOOM_HALF, 0.0], mats("arm", z="arm_end"),
           part="boom")
@@ -1256,6 +1334,26 @@ def build(kind):
         m.box("link", [xa, ry - b / 2 - 0.25, rz + c0], [xb, ry + b / 2 + 0.25, rz + c1], mats("conn"), part="conn", item=True)
     m.box("link", [cx - HORN_HALF, ry + b / 2, rz - 1.0], [cx + HORN_HALF, ry + b / 2 + k["horn"], rz + 1.0], mats("horn"),
           part="horn", item=True)
+    # TR-6 F 平衡肘（组内车头格画整组；静止建模 = 右侧、减震 0、液气 0）：支架贴安装板外侧面（扭杆端头那层）；两臂（扭杆摆臂那层）
+    # 建模沿水平（前臂朝 −z、后臂朝 +z），销孔端八角稍凸出臂面；弹簧从前挂点沿 +z：一根芯杆 + 几圈弹簧圈（骨骼沿 z 拉伸 = 伸缩）
+    py, pfz, prz, _, _, lf, _, _, lr, sa, sb = _bogie_geo(kind, 0.0, 0.0, 0.0, 1.0)
+    m.bone("bogie_bracket", "root", [pl, py, 8.0])
+    m.bone("bogie_arm_f", "root", [pl, py, pfz])
+    m.bone("bogie_arm_r", "root", [pl, py, prz])
+    m.bone("bogie_spring", "root", [pl, sa[1], sa[0]])
+    m.bone("bogie_strut", "root", [pl, py + STRUT_UP, 8.0])
+    strut(m, "bogie_strut", py + STRUT_UP, 8.0, pl)
+    m.box("bogie_bracket", [pl, py - BOGIE_LOW, 8.0 - BOGIE_HALF_Z], [pl + ax0, py + BOGIE_HIGH, 8.0 + BOGIE_HALF_Z],
+          mats("tan_edge", east="plate_out", up="tan_top", down="tan_dark"), part="bracket")
+    for bone, pz, z0, z1 in (("bogie_arm_f", pfz, pfz - lf, pfz), ("bogie_arm_r", prz, prz, prz + lr)):
+        m.box(bone, [pl + ax0, py - ARM_HALF, z0], [pl + ax1, py + ARM_HALF, z1], mats("arm", z="arm_end"), part="barm")
+        polygon(m, bone, py, pz, BOGIE_EYE_R, pl + ax0 + 0.05, pl + ax1 + 0.1, "tbar", "tbar", "barm")
+    ls = sb[0] - sa[0]
+    m.box("bogie_spring", [pl + 0.85, sa[1] - 0.35, sa[0]], [pl + 1.15, sa[1] + 0.35, sb[0]], mats("axle"), part="spring")
+    for c in range(SPRING_COILS):
+        zc = sa[0] + ls * (c + 1) / (SPRING_COILS + 1)
+        m.box("bogie_spring", [pl + SPRING_X[0], sa[1] - SPRING_R, zc - 0.3], [pl + SPRING_X[1], sa[1] + SPRING_R, zc + 0.3],
+              mats("tbar"), part="spring")
     return m
 
 
@@ -1407,4 +1505,8 @@ def obbs(cubes, frames, shift=(0.0, 0.0, 0.0)):
 
 
 # 允许相交：轮轴插进安装板（主动轮）/ 插进扭杆摆臂（负重轮、诱导轮，TR-3）/ 穿过诱导轮内侧撑臂；撑臂在方块里的那段藏在安装板里
-ALLOWED = {frozenset(("axle", "casing")), frozenset(("axle", "arm")), frozenset(("axle", "boom")), frozenset(("boom", "casing"))}
+ALLOWED = {frozenset(("axle", "casing")), frozenset(("axle", "arm")), frozenset(("axle", "boom")), frozenset(("boom", "casing")),
+           # TR-6 F 平衡肘：负重轮轮轴插进各自的摆臂端；弹簧两头挂在两臂上
+           frozenset(("axle", "barm")), frozenset(("barm", "spring")),
+           # TR-6 R1 液气支柱在安装板里、下端接住扭杆 / 曲柄端头和平衡肘支架
+           frozenset(("strut", "casing")), frozenset(("strut", "tbar")), frozenset(("strut", "bracket"))}

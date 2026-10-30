@@ -32,8 +32,15 @@ public final class WheelTuning {
 	// ---- 轮胎 ----
 	public static final double MU = 1.0;
 	public static final double ROLLING = 0.015;
-	/** TR-4 履带甩掉后光负重轮在地上滚的滚阻系数。 */
-	public static final double ROLLING_BARE = 0.06;
+	/** TR-4 履带甩掉后光负重轮在地上滚的滚阻系数（TR-5 R1 0.06 → 0.2：没有履带的负重轮压进地里犁着走，断带不该还跑得动）。 */
+	public static final double ROLLING_BARE = 0.2;
+	/** TR-5 R1 主动轮坏 / 断带但履带还挂在轮子上：这一排不驱动、被车拖着走（链节销、坏掉的主动轮摩擦），比好履带自由滚大得多。 */
+	public static final double ROLLING_DEAD_TRACK = 0.1;
+	/**
+	 * TR-5 R1 一侧履带断 / 甩掉 / 主动轮坏后另一侧的目标地速比例（跛行）：转向差速器把动力漏给空转的那边，好的一侧只跟到这个
+	 * 比例（用户 10-29：断带后还跑得一样快）；滚阻再大，力封顶也压不住平地稳态速度，只能压目标地速。
+	 */
+	public static final double TRACK_LIMP = 0.35;
 	/** 简化 Pacejka：峰值侧偏角 8°，形状 C=1.3（滑出后仍保留约 89% 抓地）。 */
 	public static final double SLIP_PEAK = Math.toRadians(8.0);
 	public static final double PAC_C = 1.3;

@@ -79,7 +79,7 @@ public final class TrackArmor {
 		double sPx = (in.x * f.getStepX() + in.z * f.getStepZ()) * 16.0;
 		double yPx = (in.y + 0.5) * 16.0;
 		int part = TrackDamage.part(t.kind(), t.cellType(), t.endDy(), t.endDz(), sPx, yPx);
-		t.applyHit(part, TrackDamage.damage(round, fast, skirt), p, round == TrackDamage.HEAT);
+		t.applyHit(part, TrackDamage.damage(round, fast, skirt), p, round == TrackDamage.HEAT, round == TrackDamage.AUTO_AP);
 		return true;
 	}
 

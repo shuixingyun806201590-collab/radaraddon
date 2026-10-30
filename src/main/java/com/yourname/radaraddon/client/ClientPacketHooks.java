@@ -743,6 +743,8 @@ public final class ClientPacketHooks {
          air.updateAntennaDirectory(pkt);
       } else if (sc instanceof MissileWarningScreen ecs && ecs.getMenu().getBlockPos().equals(pkt.console)) {
          ecs.updateAntennaDirectory(pkt);
+      } else {
+         com.yourname.radaraddon.client.console.ConsoleClientHooks.antennaDirectory(pkt);
       }
    }
 

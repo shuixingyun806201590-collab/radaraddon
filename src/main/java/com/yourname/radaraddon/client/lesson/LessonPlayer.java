@@ -1,7 +1,9 @@
 package com.yourname.radaraddon.client.lesson;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** 播放头：时间轴、显隐、镜头、粒子、控制台、假鼠标。 */
 public final class LessonPlayer {
@@ -69,6 +71,8 @@ public final class LessonPlayer {
     public boolean gpsManual;
     public boolean gpsActive;
     public int vlsSalvo;
+    /** GAL-2 新课的画家状态：cue 里写 {@code 键=值}，多条用 {@code ;} 隔开。 */
+    public final Map<String, String> vals = new HashMap<>();
     private int cueIndex;
     private int scanPhase;
 
@@ -149,6 +153,7 @@ public final class LessonPlayer {
         gpsManual = false;
         gpsActive = false;
         vlsSalvo = 0;
+        vals.clear();
         dishYaw = 0f;
         cursor.rewind();
         for (LessonActor a : actors) a.reset();
@@ -342,7 +347,14 @@ public final class LessonPlayer {
         outline = c.outline;
         outlineUntil = c.outline >= 0 ? tick + 58 : 0;
         if (!c.gui.isBlank()) gui = c.gui;
-        if (!c.cmd.isBlank()) applyCmd(c.cmd);
+        if (!c.cmd.isBlank()) {
+            for (String one : c.cmd.split(";")) {
+                String cmd = one.trim();
+                int eq = cmd.indexOf('=');
+                if (eq > 0) vals.put(cmd.substring(0, eq).trim(), cmd.substring(eq + 1).trim());
+                else if (!cmd.isEmpty()) applyCmd(cmd);
+            }
+        }
         if (c.guiZoom > 0.2f) {
             wantGuiZoom = c.guiZoom;
             wantGuiPanX = c.guiPanX;
@@ -850,6 +862,25 @@ public final class LessonPlayer {
         for (LessonContact c : contacts) c.locked = c == pick;
         locked = true;
         selected = 0;
+    }
+
+    public String val(String key, String fallback) {
+        String v = vals.get(key);
+        return v == null ? fallback : v;
+    }
+
+    public int num(String key, int fallback) {
+        String v = vals.get(key);
+        if (v == null) return fallback;
+        try {
+            return Integer.parseInt(v);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    public boolean on(String key) {
+        return "1".equals(vals.get(key));
     }
 
     public boolean consoleOpen() {

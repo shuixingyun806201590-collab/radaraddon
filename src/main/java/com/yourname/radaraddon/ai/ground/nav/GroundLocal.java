@@ -111,6 +111,12 @@ public final class GroundLocal {
 	// contacts already inside our margin at the current pose (deadlock escape: moving apart from them is allowed, closing is not)
 	private boolean[] touching = new boolean[16];
 	private double[] touchDist = new double[16];
+	// GV-7: box gap (GroundNavMath.boxGap, no margin) to touching friend hulls at the current pose
+	private double[] touchGap = new double[16];
+	/** GV-7: sub-steps per sample at which hulls we are touching are checked (a turning hull sweeps its nose ~0.6 m per 0.4 s sample). */
+	public int touchSubSteps = 4;
+	/** GV-7: floor gap (m, hull to hull, no margin) kept to a touching friend. */
+	public double touchFloor = 0.15;
 	// predicted contact poses per rollout step (x, z, heading, margin), filled once per decision: the candidate loop only reads them
 	private double[] cpx = new double[16 * (STEPS + 1)], cpz = new double[16 * (STEPS + 1)], cph = new double[16 * (STEPS + 1)], cpm = new double[16 * (STEPS + 1)];
 
@@ -174,6 +180,7 @@ public final class GroundLocal {
 		if (touching.length < nContacts) {
 			touching = new boolean[nContacts + 8];
 			touchDist = new double[nContacts + 8];
+			touchGap = new double[nContacts + 8];
 			cpx = new double[(nContacts + 8) * (STEPS + 1)];
 			cpz = new double[(nContacts + 8) * (STEPS + 1)];
 			cph = new double[(nContacts + 8) * (STEPS + 1)];
@@ -186,6 +193,7 @@ public final class GroundLocal {
 				touching[i] = false;
 			}
 			for (int i = 0; i < nContacts; i++) touching[i] = contactHit(i, own.x, own.z, own.heading, 0, false);
+			for (int i = 0; i < nContacts; i++) if (touching[i] && friendBox(i)) touchGap[i] = gapAt(i, own.x, own.z, own.heading, 0, 1.0);
 		}
 		// pivot rule: large heading error at low speed
 		double aim = GroundNavMath.headingOf(tx - own.x, tz - own.z);
@@ -368,7 +376,7 @@ public final class GroundLocal {
 					if (crossBad || alongBad) hit = true;
 				}
 			}
-			if (!hit && nContacts > 0 && dynamicHit(x, z, h, k)) {
+			if (!hit && nContacts > 0 && dynamicHit(prevX, prevZ, prevH, x, z, h, k)) {
 				hit = true;
 				dynamicHit = true;
 				anyDynamicHit = true;
@@ -561,9 +569,16 @@ public final class GroundLocal {
 	 * pose, margin {@code friendMargin}; a lower-priority friend that will adapt gets {@code lowerPriorityMargin}), everything else as a
 	 * circle around the hull's circumscribed circle with the time-growing margin.
 	 */
-	private boolean dynamicHit(double x, double z, double h, int k) {
+	private boolean dynamicHit(double px, double pz, double ph, double x, double z, double h, int k) {
 		for (int i = 0; i < nContacts; i++) {
 			if (contactHit(i, x, z, h, k, touching[i])) return true;
+			if (touching[i] && friendBox(i)) {
+				// GV-7: between samples too (a reversing turn 7.4 m from a parked mate swept its nose into it between two samples)
+				for (int q = 1; q < touchSubSteps; q++) {
+					double f = (double) q / touchSubSteps;
+					if (touchGapHit(i, px + (x - px) * f, pz + (z - pz) * f, ph + GroundNavMath.wrap(h - ph) * f, k, f)) return true;
+				}
+			}
 		}
 		return false;
 	}
@@ -616,7 +631,12 @@ public final class GroundLocal {
 		int at = i * (STEPS + 1) + k;
 		double px = cpx[at], pz = cpz[at], m = cpm[at];
 		double dx = px - x, dz = pz - z;
-		if (apart) return GroundNavMath.hypot(dx, dz) < touchDist[i] + 0.05 * k * dt;
+		if (apart) {
+			if (GroundNavMath.hypot(dx, dz) < touchDist[i] + 0.05 * k * dt) return true;
+			// GV-7: backing away while turning moves the centres apart and can still swing a corner into the friend's hull (4-tank bench, 7
+			// ticks of overlap): the hulls themselves keep a floor gap as well
+			return friendBox(i) && touchGapHit(i, x, z, h, k, 1.0);
+		}
 		if (c.kind == GroundContact.FRIEND && c.halfLength > 0.0) {
 			double reach = rules.halfDiag + c.radius + m;
 			if (dx * dx + dz * dz >= reach * reach) return false;
@@ -624,5 +644,26 @@ public final class GroundLocal {
 		}
 		double need = rules.halfDiag + c.radius + m;
 		return dx * dx + dz * dz < need * need;
+	}
+
+	private boolean friendBox(int i) {
+		return contacts[i].kind == GroundContact.FRIEND && contacts[i].halfLength > 0.0;
+	}
+
+	/** GV-7: hull gap to friend contact i, its pose interpolated a fraction f from step k − 1 to step k. */
+	private double gapAt(int i, double x, double z, double h, int k, double f) {
+		GroundContact c = contacts[i];
+		int at = i * (STEPS + 1) + k, pr = k > 0 ? at - 1 : at;
+		double cx0 = cpx[pr] + (cpx[at] - cpx[pr]) * f, cz0 = cpz[pr] + (cpz[at] - cpz[pr]) * f;
+		double ch0 = cph[pr] + GroundNavMath.wrap(cph[at] - cph[pr]) * f;
+		return GroundNavMath.boxGap(x, z, h, rules.halfLength, rules.halfWidth, cx0, cz0, ch0, c.halfLength, c.halfWidth);
+	}
+
+	/**
+	 * GV-7: a touching friend hull (inside the margin now) is never brought closer than {@code touchFloor} m, or than it is now when it is
+	 * already closer (backing off a one-lane bridge nose to nose the gap may dip a little while the centres separate: only the floor holds).
+	 */
+	private boolean touchGapHit(int i, double x, double z, double h, int k, double f) {
+		return gapAt(i, x, z, h, k, f) < Math.min(touchFloor, touchGap[i] - 0.02);
 	}
 }

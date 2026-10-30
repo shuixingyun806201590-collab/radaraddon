@@ -256,7 +256,7 @@ public final class NavalGunFxClient {
 		}
 	}
 
-	/** 只放一层；类别 BLOCKS；不再叠 notify。没有新 ogg：同一文件按层改音调（见任务卡新音效规格）。 */
+	/** 只放一层；类别 BLOCKS；不再叠 notify。近/中层用近距开火素材，远层用独立远距素材（10-29 Squad 44）。 */
 	private static void sound(ClientLevel level, NavalGunFxPending e) {
 		if (e.kind() == NavalGunFxKinds.FIRE) {
 			int layer = e.layer();
