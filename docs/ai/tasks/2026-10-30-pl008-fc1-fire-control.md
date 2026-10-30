@@ -38,6 +38,7 @@
 - [x] `workspace.py check` 0
 
 ## 6 结果
+- 提交：`e8c0647f`（`feat/pl008-fc1-fire-control`，基于 `0e86475d`）。
 - 编译通过（替代法）、替身通过；运行待验（第 4 段 1–5）。
 - 效果图：`art/radar_console/a3/fire_control_front.png`、`fire_control_desk.png`、`fire_control_back.png`（离线光栅化真网格 + 真走线）。
 - 已知限制：手动跟踪（操纵杆 / 手轮直接驱动火控方位、仰角、距离门）火控后端不支持（只能按 id 锁），留 FC-2；E 显画的是本台搜索雷达回波（火控自己的画面未接成视频端口）；打击 TTG / 命中结果只发给坐席操作员的客户端（火控原机制），没有做成 OUT 端口。
