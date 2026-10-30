@@ -1,0 +1,23 @@
+{
+  "errors": [],
+  "stats": [
+    {
+      "id": "fab3000",
+      "problems": [],
+      "triangles": 1184,
+      "bad": 0,
+      "degenerate": 0,
+      "sequenceSamples": 49
+    },
+    {
+      "id": "fab9000",
+      "problems": [],
+      "triangles": 784,
+      "bad": 0,
+      "degenerate": 0,
+      "sequenceSamples": 49
+    }
+  ],
+  "animationComplete": true,
+  "scope": "asset geometry, preview sequence and sampled wing/rack vertical clearance; no game simulation"
+}

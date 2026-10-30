@@ -1,0 +1,10 @@
+{
+  "name": "fab9000_animated",
+  "triangles": 784,
+  "meshes": 12,
+  "groups": 14,
+  "animations": [
+    "release_and_roll"
+  ],
+  "finite": true
+}

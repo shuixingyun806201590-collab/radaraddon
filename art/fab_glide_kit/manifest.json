@@ -1,0 +1,96 @@
+[
+  {
+    "name": "fab3000_animated",
+    "triangles": 1184,
+    "meshes": 12,
+    "groups": 14,
+    "animations": [
+      "release_and_roll"
+    ],
+    "finite": true,
+    "body_source": "fab3000",
+    "state": "animated",
+    "original_body_shape_unchanged": true,
+    "mounting_eyes": "rigidly placed opposite kit",
+    "mounted_kit": "below",
+    "flight_kit": "above",
+    "scope": "stylized game exterior; no flight behavior or real engineering specification"
+  },
+  {
+    "name": "fab3000_open",
+    "triangles": 1184,
+    "meshes": 12,
+    "groups": 14,
+    "animations": [],
+    "finite": true,
+    "body_source": "fab3000",
+    "state": "open",
+    "original_body_shape_unchanged": true,
+    "mounting_eyes": "rigidly placed opposite kit",
+    "mounted_kit": "below",
+    "flight_kit": "above",
+    "scope": "stylized game exterior; no flight behavior or real engineering specification"
+  },
+  {
+    "name": "fab3000_folded",
+    "triangles": 1184,
+    "meshes": 12,
+    "groups": 14,
+    "animations": [],
+    "finite": true,
+    "body_source": "fab3000",
+    "state": "folded",
+    "original_body_shape_unchanged": true,
+    "mounting_eyes": "rigidly placed opposite kit",
+    "mounted_kit": "below",
+    "flight_kit": "above",
+    "scope": "stylized game exterior; no flight behavior or real engineering specification"
+  },
+  {
+    "name": "fab9000_animated",
+    "triangles": 784,
+    "meshes": 12,
+    "groups": 14,
+    "animations": [
+      "release_and_roll"
+    ],
+    "finite": true,
+    "body_source": "fab9000",
+    "state": "animated",
+    "original_body_shape_unchanged": true,
+    "mounting_eyes": "rigidly placed opposite kit",
+    "mounted_kit": "below",
+    "flight_kit": "above",
+    "scope": "stylized game exterior; no flight behavior or real engineering specification"
+  },
+  {
+    "name": "fab9000_open",
+    "triangles": 784,
+    "meshes": 12,
+    "groups": 14,
+    "animations": [],
+    "finite": true,
+    "body_source": "fab9000",
+    "state": "open",
+    "original_body_shape_unchanged": true,
+    "mounting_eyes": "rigidly placed opposite kit",
+    "mounted_kit": "below",
+    "flight_kit": "above",
+    "scope": "stylized game exterior; no flight behavior or real engineering specification"
+  },
+  {
+    "name": "fab9000_folded",
+    "triangles": 784,
+    "meshes": 12,
+    "groups": 14,
+    "animations": [],
+    "finite": true,
+    "body_source": "fab9000",
+    "state": "folded",
+    "original_body_shape_unchanged": true,
+    "mounting_eyes": "rigidly placed opposite kit",
+    "mounted_kit": "below",
+    "flight_kit": "above",
+    "scope": "stylized game exterior; no flight behavior or real engineering specification"
+  }
+]
