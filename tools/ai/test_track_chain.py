@@ -1,12 +1,12 @@
 """TR-5 C R14 / R15 断带链条求解器单测（生产纯 Java 类 TrackChainPbd，不需要 Minecraft）。
 
 协调定 C R14：销距按质量精确解（三对角直接解），接触 / 摩擦 / 横向 3° / 反折上限按 XPBD 另算，速度由位置差得；C R15：反折上限 90°；C R16：
-冻前试探删掉，不稳的平衡由撤冻复查（拷一份、全部解冻、2 mm 挪动、算 1 s）查。这里单独拿求解器跑：
+冻前试探删掉，不稳的平衡由撤冻复查（拷一份、全部解冻、2 mm 挪动、算 1 s）查；C R17：整条一起睡、静摩擦放到位置层。这里单独拿求解器跑：
 - 悬空整条落（42 节椭圆环，两头不定）：2 / 5 m 高平落；竖着从 3 m 落（最下面先着地）；带车轮（两只端轮 + 四只负重轮，整圈挡、车身振 2 mm / 10 Hz、
   反折上限开着）的环 2 / 5 m 高 × 上段 / 下段正中断；
-- 一头锚在地上、搭过端轮（上半圆柱）的一截；
+- 一头锚在地上、搭过端轮（上半圆柱）的一截；平落 2 / 5 m、竖着 3 m 落的 5 s 内整条睡着、撤冻复查 ≤ 2 cm（C R17）；
 - 不稳的平衡（2 mm 初始不对称起步）：地上立着的三块（顶头自由）、Π（不限反折）要么倒了、要么撤冻复查 > 2 cm；Π（反折 90° 开着，只记数据）；
-  搭过 1 m 宽深坑的下垂冻在半空、不掉进坑。
+  搭过 1 m 宽深坑的下垂按物理（拉得住搭着、拉不住滑进坑），睡着后撤冻复查 ≤ 2 cm。
 每 tick 量：销距（|相邻两销| / 板距，全程最大）、不相邻两块中线最近距（落地 0.5 s 以后全程最小，对板厚）、有没有往上甩（全程最高的销不高过起始
 最高 + 一块板长：链头那块从轮顶滑走时绕下一个销翻起，反折 90° 最多翻到竖着）、一 tick 挪的不超过 1.1 × (√(2 g H) + 1 m/s) × dt（H = 起始最高离地；
 甩鞭的链头略快）、机械能（每销 ½v² + g·y）不比起始高 1 % 以上、没有 NaN。
@@ -103,19 +103,20 @@ public final class TrackChainProbeT {
   check(name + " 销距全程 ≤ 1.01 板距", linkMax <= 1.01, linkMax);
   check(name + " 机械能不涨（≤ 起始 + 1 %）", eMax <= e0 + 0.01 * scale, (eMax - e0) / scale);
   check(name + " 没有 NaN", !nan, nan ? 1 : 0);
-  if (!name.equals("pi_rev")) check(name + " 5 s 内每个销都冻住", frozen == n, frozen);
-  if (gap) {
-   // 稳的下垂：冻住时还搭在坑上（坑上那几个销冻在地面以下的半空里），没掉进坑
-   boolean sag = true;
-   for (int i = 9; i < 13; i++) sag &= c.frozen(i) && c.y(i) < REST - 0.05 && c.y(i) > -1.0;
-   check(name + " 搭在坑上的下垂是稳的：坑上的销冻在半空（下垂、没掉进坑）", sag && yMin > -1.0, yMin);
-  }
+  check(name + " 5 s 内整条睡着", frozen == n, frozen);
   double rel = release(c);
+  if (gap) {
+   // C R17 ②：物理说了算——地上那截的摩擦拉得住就搭在坑上，拉不住就滑进坑；不论哪种，静下来睡着后撤冻复查 ≤ 2 cm（不是冻在半空）
+   boolean held = true;
+   for (int i = 9; i < 13; i++) held &= c.y(i) < REST - 0.05 && c.y(i) > -1.0;
+   check(name + " 搭在坑上的下垂按物理：睡着后撤冻复查 ≤ 2 cm（拉得住就搭着、拉不住就滑进坑）", frozen == n && rel <= 0.02, rel);
+   System.out.println(String.format(java.util.Locale.ROOT, "M gap %s", held ? "拉得住：搭在坑上" : "拉不住：滑进坑"));
+  }
   if (!gap && !name.equals("pi_rev")) {
    boolean fell = yTop <= REST + 2.0 * THICK + 0.005;
    check(name + " 不稳的平衡：倒了（最高的销 ≤ 板心离地 + 两层板厚）或撤冻复查查得出（> 2 cm）", fell || rel > 0.02, fell ? yTop - REST : rel);
   }
-  System.out.println(String.format(java.util.Locale.ROOT, "M %s 冻住 %d / %d（%.2f s）最高 %.3f m，撤冻复查最远挪 %.3f m", name, frozen, n,
+  System.out.println(String.format(java.util.Locale.ROOT, "M %s 睡着 %d / %d（%.2f s）最高 %.3f m，撤冻复查最远挪 %.3f m", name, frozen, n,
     at < 0 ? -1.0 : (at + 1) * 0.05, yTop - REST, rel));
  }
 
@@ -213,7 +214,10 @@ public final class TrackChainProbeT {
   check(name + " 一 tick 挪的 ≤ 1.1 × (√(2gH) + 1 m/s)·dt（甩鞭的链头比自由落体略快）", mvMax <= 1.1 * bound, mvMax / bound);
   check(name + " 机械能不涨（≤ 起始 + 1 %）", eMax <= e0 + 0.01 * scale, (eMax - e0) / scale);
   check(name + " 没有 NaN", !nan, nan ? 1 : 0);
-  System.out.println(String.format(java.util.Locale.ROOT, "M %s 5 s 后冻住 %d / %d，最高比起始高 %.3f m，撤冻复查最远挪 %.3f m", name, frozen, n, yMax - y0max, release(c)));
+  double rel = release(c);
+  // C R17：平落一摊 / 竖着 3 m 落，5 s 内整条睡着、撤冻复查 ≤ 2 cm
+  if (name.startsWith("drop") || name.equals("vertical3")) check(name + " 5 s 内整条睡着（每个销冻住）、撤冻复查 ≤ 2 cm", frozen == n && rel <= 0.02, frozen == n ? rel : -frozen);
+  System.out.println(String.format(java.util.Locale.ROOT, "M %s 5 s 后睡着 %d / %d，最高比起始高 %.3f m，撤冻复查最远挪 %.3f m", name, frozen, n, yMax - y0max, rel));
  }
 
  static void setWheels(TrackChainPbd c, double[][] wl, boolean anchored) {

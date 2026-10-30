@@ -11,9 +11,11 @@ package com.yourname.radaraddon.vehicle.wheel;
  *       解 {@link #LEN_PASS} 遍收非线性（快速投影，Goldenthal 2007；头发的整链直接解）——不把误差推到链头。</li>
  *   <li>速度 = 这一子步挪的 / 子步长；碰着的去掉法向速度（不弹），地面 / 叠着的链按库仑摩擦（去掉的切向 ≤ μ × 法向推开量 / 子步长，够不着就停），
  *       轮子与链小摩擦（库仑，协调定 C R12）；空气阻尼。</li>
- *   <li>落稳（C R13）：托在不动的东西上（地面 / 已铺的链 / 冻住的链 / 锚那块）、不搭在轮上、连着 {@link #SLEEP_N} 子步慢于 {@link #SLEEP_V} →
- *       这个销冻住（之后逆质量 0）；铺下就按冻住的位置。C R15 的冻前稳定性试探删了（C R16 ③：离线撤冻复查自带同一个 2 mm 挪动，不稳的平衡
- *       在复查里查出来；关掉不比开着差）。</li>
+ *   <li>睡（C R17，取代 R13 / R14 的逐销冻住）：整条一起睡——每个销都慢下来（均方根速度 < {@link #SLEEP_V}、最快的 < {@link #SLEEP_VMAX}）
+ *       连着 {@link #SLEEP_T} s 才整条一起冻住，此前一个销也不冻；碰着车轮的不睡（车会动、会振）。铺下就按冻住的位置。撤冻复查（离线量 float）
+ *       放开后自带 2 mm 挪动，不稳的平衡在复查里查出来（C R15 的冻前试探已删）。</li>
+ *   <li>静摩擦在位置层（C R17）：每遍接触投影里，接触点这一子步的切向位移 &lt; μs × 这一子步的法向推开量 → 整段收回（粘住），否则按 μk 收回——
+ *       只在速度层去切向挡不住销距那一遍每次再推出来的切向位移（堆一直蠕动）。</li>
  * </ul>
  */
 public final class TrackChainPbd {
@@ -25,6 +27,8 @@ public final class TrackChainPbd {
 	private static final double DAMP = 0.9995, G = 9.81;
 	/** 库仑摩擦：地面 / 叠着的链（钢板履齿对土、对钢）、轮子对链（协调定 C R12 小摩擦）。 */
 	private static final double MU_GROUND = 0.6, MU_WHEEL = 0.1;
+	/** 位置层摩擦（C R17）：静摩擦（粘住）、动摩擦系数（地面与板压板同用）。 */
+	private static final double MU_S = 0.6, MU_K = 0.5;
 	/**
 	 * 反折（往环带外侧折）上限 rad（协调定 C R13：不叠 Z 字塔、≤ 2 层；C R15：角度按门在 60°–90° 里取，取 90°——45° / 60° 时堆里立着的拱 / Π 靠它
 	 * 撑住的更多）；横向 / 折角每遍转回超出部分的比例（柔度）。
@@ -32,9 +36,11 @@ public final class TrackChainPbd {
 	private static final double REV_MAX = Math.toRadians(90.0), ANGLE_K = 0.5;
 	/** 夹角每遍最多收回 rad。 */
 	private static final double ANGLE_STEP = 0.01;
-	/** 落稳：连着这么多子步慢于 SLEEP_V m/s、托在不动的东西上、不搭在轮上 → 这个销冻住。 */
-	private static final double SLEEP_V = 0.05;
-	private static final int SLEEP_N = 12;
+	/**
+	 * 整条一起睡（协调定 C R17，按动能取）：整条活销的均方根速度 < SLEEP_V m/s、最快的销 < SLEEP_VMAX m/s，连着 SLEEP_T s 都这样（其间碰着车轮
+	 * 就从头数）→ 整条一起冻住。
+	 */
+	private static final double SLEEP_V = 0.01, SLEEP_VMAX = 0.03, SLEEP_T = 0.5;
 	/** 撤冻复查（{@link #release}）每个销挪多少 m（协调定 C R15 / R16：确定性 2 mm）。 */
 	private static final double NUDGE = 0.002;
 	/**
@@ -48,13 +54,15 @@ public final class TrackChainPbd {
 	private double[] x = new double[0], y = new double[0], z = new double[0], vx = new double[0], vy = new double[0], vz = new double[0];
 	/** 子步开始时的位置、这一 tick 开始时的位置、开始落下以来到过的最高处、逆质量。 */
 	private double[] px = new double[0], py = new double[0], pz = new double[0], x0 = new double[0], y0 = new double[0], z0 = new double[0], top = new double[0], w = new double[0];
-	/** touch = 这一子步托在地面 / 链上；still = 托在不动的东西上；frozen = 落稳冻住；locked = 客户端正往服务端位置滑。 */
-	private boolean[] touch = new boolean[0], still = new boolean[0], frozen = new boolean[0], locked = new boolean[0], wheelHit = new boolean[0];
-	private int[] calm = new int[0];
+	/** touch = 这一子步托在地面 / 链上；frozen = 睡着冻住；locked = 客户端正往服务端位置滑。 */
+	private boolean[] touch = new boolean[0], frozen = new boolean[0], locked = new boolean[0], wheelHit = new boolean[0];
+	/** 整条静着多久 s（{@link #sleepCheck}）；这一子步有销碰着车轮。 */
+	private double quiet;
+	private boolean wheelNow;
 	/** 撤冻复查（{@link #release}）：不再冻住；下一子步开头挪一下。 */
 	private boolean loose, nudge;
 	/** 这一子步碰撞的法向累加（去法向速度）、往上托的量（地面 / 链的库仑摩擦）、被轮子推开的位移（轮子摩擦）。 */
-	private double[] cnx = new double[0], cny = new double[0], cnz = new double[0], up = new double[0], nWx = new double[0], nWy = new double[0], nWz = new double[0];
+	private double[] cnx = new double[0], cny = new double[0], cnz = new double[0], up = new double[0], dnG = new double[0], dnC = new double[0], nWx = new double[0], nWy = new double[0], nWz = new double[0];
 	/** 销距直接解的工作量：每节单位方向、违反量、三对角（主对角 / 与下一节的副对角）、右端、解。 */
 	private double[] ex = new double[0], ey = new double[0], ez = new double[0], cc = new double[0], da = new double[0], du = new double[0], rb = new double[0], lam = new double[0];
 	/** 客户端：正往服务端位置滑的销的目标、快慢 m/s。 */
@@ -124,11 +132,10 @@ public final class TrackChainPbd {
 	public void dropFirst() {
 		if (n <= 1) return;
 		n--;
-		double[][] ds = {x, y, z, vx, vy, vz, px, py, pz, x0, y0, z0, top, w, cnx, cny, cnz, up, nWx, nWy, nWz, gx1, gy1, gz1};
+		double[][] ds = {x, y, z, vx, vy, vz, px, py, pz, x0, y0, z0, top, w, cnx, cny, cnz, up, dnG, dnC, nWx, nWy, nWz, gx1, gy1, gz1};
 		for (double[] d : ds) System.arraycopy(d, 1, d, 0, n);
-		boolean[][] bs = {touch, still, frozen, locked, wheelHit};
+		boolean[][] bs = {touch, frozen, locked, wheelHit};
 		for (boolean[] b : bs) System.arraycopy(b, 1, b, 0, n);
-		System.arraycopy(calm, 1, calm, 0, n);
 		locked[0] = false;
 	}
 
@@ -144,10 +151,8 @@ public final class TrackChainPbd {
 		for (int k = 0; k < src.length; k++) System.arraycopy(src[k], 0, dst[k], 0, m);
 		System.arraycopy(o.frozen, 0, frozen, 0, m);
 		System.arraycopy(o.locked, 0, locked, 0, m);
-		for (int i = 0; i < m; i++) {
-			touch[i] = still[i] = wheelHit[i] = false;
-			calm[i] = 0;
-		}
+		for (int i = 0; i < m; i++) touch[i] = wheelHit[i] = false;
+		quiet = 0.0;
 		loose = o.loose;
 		nudge = o.nudge;
 		glideV = o.glideV;
@@ -185,10 +190,8 @@ public final class TrackChainPbd {
 	public void release() {
 		loose = true;
 		nudge = true;
-		for (int i = 0; i < n; i++) {
-			frozen[i] = locked[i] = false;
-			calm[i] = 0;
-		}
+		for (int i = 0; i < n; i++) frozen[i] = locked[i] = false;
+		quiet = 0.0;
 	}
 
 	/** 第 i 个销开始落下以来到过的最高处 m。 */
@@ -225,9 +228,9 @@ public final class TrackChainPbd {
 			vy[i] = pin ? 0.0 : v[3 * i + 1];
 			vz[i] = pin ? 0.0 : v[3 * i + 2];
 			top[i] = tops == null ? y[i] : Math.max(y[i], tops[i]);
-			touch[i] = still[i] = frozen[i] = locked[i] = wheelHit[i] = false;
-			calm[i] = 0;
+			touch[i] = frozen[i] = locked[i] = wheelHit[i] = false;
 		}
+		quiet = 0.0;
 		loose = nudge = false;
 		drop = 0.0;
 		for (int i = 1; i < count; i++) drop = Math.max(drop, top[i] - y[i]);
@@ -254,6 +257,8 @@ public final class TrackChainPbd {
 		cny = new double[m];
 		cnz = new double[m];
 		up = new double[m];
+		dnG = new double[m];
+		dnC = new double[m];
 		nWx = new double[m];
 		nWy = new double[m];
 		nWz = new double[m];
@@ -269,11 +274,9 @@ public final class TrackChainPbd {
 		gy1 = new double[m];
 		gz1 = new double[m];
 		touch = new boolean[m];
-		still = new boolean[m];
 		frozen = new boolean[m];
 		locked = new boolean[m];
 		wheelHit = new boolean[m];
-		calm = new int[m];
 		next = new int[m];
 		hcx = new int[m];
 		hcy = new int[m];
@@ -437,6 +440,7 @@ public final class TrackChainPbd {
 				}
 				velocity(i, h);
 			}
+			sleepCheck(h);
 			for (int i = first; i < n; i++) {
 				top[i] = Math.max(top[i], y[i]);
 				if (w[i] > 0.0) drop = Math.max(drop, top[i] - y[i]);
@@ -476,15 +480,22 @@ public final class TrackChainPbd {
 			x[i] += sg * NUDGE * tx / hl;
 			z[i] += sg * NUDGE * tz / hl;
 		}
-		for (int i = 0; i < n; i++) w[i] = i < first ? 0.0 : 1.0;
+		for (int i = 0; i < n; i++) {
+			w[i] = i < first ? 0.0 : 1.0;
+			// 摩擦按挪完的位置算（不把这一下当滑动收回去）
+			px[i] = x[i];
+			py[i] = y[i];
+			pz[i] = z[i];
+		}
 		project(link, thick, rest, halfWidth, yawMax);
 	}
 
-	/** 一子步的投影：清碰撞记账、建哈希，{@link #ITER} 遍（碰撞 → 夹角 → 销距直接解），最后再解一遍销距。 */
+	/** 一子步的投影：清碰撞记账、建哈希，{@link #ITER} 遍（碰撞 → 夹角 → 销距直接解），最后再过一遍接触（含位置层摩擦）、把个别拉长的节拉回。 */
 	private void project(double link, double thick, double rest, double halfWidth, double yawMax) {
+		wheelNow = false;
 		for (int i = 0; i < n; i++) {
-			touch[i] = still[i] = false;
-			cnx[i] = cny[i] = cnz[i] = up[i] = 0.0;
+			touch[i] = false;
+			cnx[i] = cny[i] = cnz[i] = up[i] = dnG[i] = dnC[i] = 0.0;
 			nWx[i] = nWy[i] = nWz[i] = 0.0;
 		}
 		cell = Math.max(link, thick);
@@ -496,6 +507,31 @@ public final class TrackChainPbd {
 			floor(rest, hw);
 			angles(yawMax, fwd, link, rest, thick);
 			lengths(link);
+		}
+		// 最后再过一遍接触（含位置层摩擦）：销距那一遍推出来的切向位移在这里按静摩擦收回，不留到速度里
+		self(thick);
+		floor(rest, hw);
+		clampLinks(link);
+	}
+
+	/**
+	 * 最后那遍接触把个别节拉长了的（> 0.5 %）按质量拉回到 0.5 % 以内：只动超了的那几节，不把整条再按三对角解一遍（那样又把切向位移推出来，
+	 * 堆接着蠕动）。
+	 */
+	private void clampLinks(double link) {
+		double lim = 1.005 * link;
+		for (int j = 0; j + 1 < n; j++) {
+			double wa = w[j], wb = w[j + 1];
+			if (wa + wb <= 0.0) continue;
+			double dx = x[j + 1] - x[j], dy = y[j + 1] - y[j], dz = z[j + 1] - z[j], l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			if (l <= lim) continue;
+			double c = (l - lim) / (l * (wa + wb));
+			x[j] += wa * dx * c;
+			y[j] += wa * dy * c;
+			z[j] += wa * dz * c;
+			x[j + 1] -= wb * dx * c;
+			y[j + 1] -= wb * dy * c;
+			z[j + 1] -= wb * dz * c;
 		}
 	}
 
@@ -622,15 +658,14 @@ public final class TrackChainPbd {
 		z[i + 1] += w[i + 1] * gbz * l;
 	}
 
-	/** 记一次碰撞：法向累加；n 朝上 = 托着（stat = 托在不动的东西上），up = 往上托了多少（摩擦用）。 */
-	private void contact(int i, double nx, double ny, double nz, double d, boolean stat) {
+	/** 记一次碰撞：法向累加；n 朝上 = 托着，up = 往上托了多少（速度层摩擦用）。 */
+	private void contact(int i, double nx, double ny, double nz, double d) {
 		cnx[i] += nx * d;
 		cny[i] += ny * d;
 		cnz[i] += nz * d;
 		if (ny > 0.5) {
 			touch[i] = true;
 			up[i] += ny * d;
-			if (stat) still[i] = true;
 		}
 	}
 
@@ -655,6 +690,7 @@ public final class TrackChainPbd {
 				cny[i] += ny * push;
 				cnz[i] += nz * push;
 				wheelHit[i] = true;
+				wheelNow = true;
 			}
 		}
 	}
@@ -675,8 +711,10 @@ public final class TrackChainPbd {
 				g = gp;
 				if (y[i] >= g + rest) continue;
 			}
-			contact(i, 0.0, 1.0, 0.0, g + rest - y[i], true);
+			double dd = g + rest - y[i];
+			contact(i, 0.0, 1.0, 0.0, dd);
 			y[i] = g + rest;
+			groundFriction(i, dd);
 		}
 		for (int i = 0; i + 1 < n; i++) {
 			double wa = w[i], wb = w[i + 1];
@@ -701,9 +739,33 @@ public final class TrackChainPbd {
 			double l = worst / den;
 			y[i] += wa * ca * l;
 			y[i + 1] += wb * cb * l;
-			if (wa > 0.0) contact(i, 0.0, 1.0, 0.0, wa * ca * l, true);
-			if (wb > 0.0) contact(i + 1, 0.0, 1.0, 0.0, wb * cb * l, true);
+			if (wa > 0.0) {
+				contact(i, 0.0, 1.0, 0.0, wa * ca * l);
+				groundFriction(i, wa * ca * l);
+			}
+			if (wb > 0.0) {
+				contact(i + 1, 0.0, 1.0, 0.0, wb * cb * l);
+				groundFriction(i + 1, wb * cb * l);
+			}
 		}
+	}
+
+	/**
+	 * 地面的位置层摩擦（协调定 C R17）：销这一子步的水平位移（相对子步开始时）≤ μs × 这一子步地面往上推它的总量 → 整段收回（粘住）；否则收回
+	 * μk × 这一遍推的量。
+	 */
+	private void groundFriction(int i, double d) {
+		dnG[i] += d;
+		double tx = x[i] - px[i], tz = z[i] - pz[i], tl = Math.sqrt(tx * tx + tz * tz);
+		if (tl < 1e-12) return;
+		if (tl <= MU_S * dnG[i]) {
+			x[i] = px[i];
+			z[i] = pz[i];
+			return;
+		}
+		double k = Math.min(1.0, MU_K * d / tl);
+		x[i] -= tx * k;
+		z[i] -= tz * k;
 	}
 
 	/** 空间哈希：按这一子步走完那一步时每块的中点进桶（投影挪的远小于格宽，查时看四周 27 格）。 */
@@ -788,37 +850,51 @@ public final class TrackChainPbd {
 		// 下一遍销距又拉回来，立着的板柱被这样一下下弹回去、倒不下来，还凭空加速度
 		if (k < K_MIN) return;
 		double l = (thick - d) / k;
-		boolean statJ = wj + wj1 == 0.0, statI = wi + wi1 == 0.0;
-		move(i, nx, ny, nz, wi * (1 - s) * l, statJ);
-		move(i + 1, nx, ny, nz, wi1 * s * l, statJ);
+		move(i, nx, ny, nz, wi * (1 - s) * l);
+		move(i + 1, nx, ny, nz, wi1 * s * l);
 		if (j >= 0) {
-			move(j, -nx, -ny, -nz, wj * (1 - t) * l, statI);
-			move(j + 1, -nx, -ny, -nz, wj1 * t * l, statI);
+			move(j, -nx, -ny, -nz, wj * (1 - t) * l);
+			move(j + 1, -nx, -ny, -nz, wj1 * t * l);
+		}
+		// 板压板的位置层摩擦（协调定 C R17）：两块接触点这一子步的相对位移（相对子步开始时）去掉法向分量，≤ μs × 这一子步在这里推开的总量 →
+		// 整段收回（粘住），否则收回 μk × 这一遍推的量；按同一个质量分配到四个销
+		double rx2 = (1 - s) * (x[i] - px[i]) + s * (x[i + 1] - px[i + 1]), ry2 = (1 - s) * (y[i] - py[i]) + s * (y[i + 1] - py[i + 1]), rz2 = (1 - s) * (z[i] - pz[i]) + s * (z[i + 1] - pz[i + 1]);
+		if (j >= 0) {
+			rx2 -= (1 - t) * (x[j] - px[j]) + t * (x[j + 1] - px[j + 1]);
+			ry2 -= (1 - t) * (y[j] - py[j]) + t * (y[j + 1] - py[j + 1]);
+			rz2 -= (1 - t) * (z[j] - pz[j]) + t * (z[j + 1] - pz[j + 1]);
+		}
+		double rn = rx2 * nx + ry2 * ny + rz2 * nz, tx = rx2 - rn * nx, ty = ry2 - rn * ny, tz = rz2 - rn * nz, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+		if (tl < 1e-12) return;
+		double acc = Math.max((1 - s) * dnC[i] + s * dnC[i + 1], j >= 0 ? (1 - t) * dnC[j] + t * dnC[j + 1] : 0.0);
+		double cut = tl <= MU_S * acc ? tl : Math.min(tl, MU_K * (thick - d));
+		double lt = cut / k, ux = tx / tl, uy = ty / tl, uz = tz / tl;
+		shift(i, ux, uy, uz, -wi * (1 - s) * lt);
+		shift(i + 1, ux, uy, uz, -wi1 * s * lt);
+		if (j >= 0) {
+			shift(j, ux, uy, uz, wj * (1 - t) * lt);
+			shift(j + 1, ux, uy, uz, wj1 * t * lt);
 		}
 	}
 
-	private void move(int i, double nx, double ny, double nz, double d, boolean stat) {
+	private void shift(int i, double ux, double uy, double uz, double d) {
+		x[i] += ux * d;
+		y[i] += uy * d;
+		z[i] += uz * d;
+	}
+
+	private void move(int i, double nx, double ny, double nz, double d) {
 		if (d <= 0.0) return;
 		x[i] += nx * d;
 		y[i] += ny * d;
 		z[i] += nz * d;
-		contact(i, nx, ny, nz, d, stat);
-	}
-
-	/**
-	 * 第 i 个销两边沿链往外都先碰到定住的销（夹在两个落稳的销之间那一截里）：静下来就是吊在两头之间的稳定姿态，也算落稳（不然吊着那个销
-	 * 不碰东西、永远冻不住，整条铺不下去）。
-	 */
-	private boolean held(int i) {
-		int l = i - 1, r = i + 1;
-		while (l >= 0 && w[l] > 0.0) l--;
-		while (r < n && w[r] > 0.0) r++;
-		return l >= 0 && r < n;
+		dnC[i] += d;
+		contact(i, nx, ny, nz, d);
 	}
 
 	/**
 	 * 一子步投影完：速度 = 挪的 / h；碰着的去掉法向速度（不弹）；托着的按库仑摩擦去切向（≤ μ × 托起量 / h，够不着就停）；轮子库仑小摩擦；
-	 * 托在不动的东西上 / 夹在两个冻住的销之间、不搭轮、慢 → 记数，够了冻住（撤冻复查时不冻）。
+	 * 睡不睡整条一起看（{@link #sleepCheck}）。
 	 */
 	private void velocity(int i, double h) {
 		double nvx = (x[i] - px[i]) / h, nvy = (y[i] - py[i]) / h, nvz = (z[i] - pz[i]) / h;
@@ -848,10 +924,28 @@ public final class TrackChainPbd {
 		vx[i] = nvx;
 		vy[i] = nvy;
 		vz[i] = nvz;
+	}
+
+	/**
+	 * 整条一起睡（协调定 C R17）：这一子步整条活销的均方根速度 < {@link #SLEEP_V}、最快的 < {@link #SLEEP_VMAX}、没有销碰着车轮 → 静着的时间
+	 * 加 h，否则清零；静够 {@link #SLEEP_T} s → 整条一起冻住（之后铺下）。撤冻复查时不睡。
+	 */
+	private void sleepCheck(double h) {
 		if (loose) return;
-		boolean slow = nvx * nvx + nvy * nvy + nvz * nvz < SLEEP_V * SLEEP_V;
-		calm[i] = (still[i] || held(i)) && !wheelHit[i] && slow ? calm[i] + 1 : 0;
-		if (calm[i] >= SLEEP_N) freeze(i);
+		double e = 0.0, vmax = 0.0;
+		int m = 0;
+		for (int i = first; i < n; i++) {
+			if (w[i] == 0.0) continue;
+			double v2 = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i];
+			e += v2;
+			vmax = Math.max(vmax, v2);
+			m++;
+		}
+		if (m == 0) return;
+		boolean calm = !wheelNow && e < m * SLEEP_V * SLEEP_V && vmax < SLEEP_VMAX * SLEEP_VMAX;
+		quiet = calm ? quiet + h : 0.0;
+		if (quiet < SLEEP_T - 1e-9) return;
+		for (int i = first; i < n; i++) if (!locked[i]) freeze(i);
 	}
 
 	private void freeze(int i) {
