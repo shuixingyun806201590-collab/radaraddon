@@ -13,8 +13,8 @@ import java.util.List;
  * 纵轴仰角 −5..45°；波门十字框（±4°）在手动时跟着拨杆走、锁定时套在目标上；队列目标画点、锁定目标画亮块。
  * 数据：火控跟踪包（{@link SensorFeedCache#getTracking}，操作台以观众身份订阅）+ 包 7 火控席段。角制同碟（0 东 / 90 南）。
  * <p>FC-3 波形：画面是接收机视频而不是符号——本台核心搜索馈送里的内核回波（{@code RadarSpan.snr}、杂波格、干扰 / 雨 / 雷暴）
- * 经 {@link FcSignalModel} 按火控碟的波束图摊开（主瓣 + 旁瓣），低仰角有地杂波带，底噪随干扰抬高；底部一条 A 显沿当前指向画距离扫迹，
- * 波门处开缺口。符号（队列点、锁定块、波门框）叠在上面。只读馈送，不产生新目标。
+ * 经 {@link FcSignalModel} 按火控碟的波束图摊开（主瓣 + 旁瓣），低仰角有地杂波带，底噪随干扰抬高；符号（队列点、锁定块、波门框）叠在上面。
+ * 距离扫迹在另一块屏：同一路视频接到 A 显框时画 {@link #paintRange}。只读馈送，不产生新目标。
  */
 public final class FcScopePainter {
 
@@ -36,9 +36,7 @@ public final class FcScopePainter {
         int m = Math.max(3, Math.min(w, h) / 20);
         int textH = PpiText.lineHeight() + 2;
         int x0 = m, x1 = w - m - 1, yTop = m + textH, yFoot = h - m - textH;
-        // 底部 A 显条占 ~26%
-        int stripH = Math.max(8, (yFoot - yTop) * 26 / 100);
-        int yBot = yFoot - stripH - 2;
+        int yBot = yFoot - 2;
         int pw = x1 - x0 + 1, ph = yBot - yTop;
         if (pw < 8 || ph < 8) return;
         c.fill(x0 - 1, yTop - 1, x1 + 2, yBot + 2, pal.diskEdge);
@@ -127,12 +125,58 @@ public final class FcScopePainter {
                 }
             }
         }
-        // ---- A 显条：沿当前指向的距离扫迹，波门缺口
-        int sy0 = yBot + 3, sy1 = yFoot - 1;
-        c.fill(x0 - 1, sy0 - 1, x1 + 2, sy1 + 2, pal.diskEdge);
-        c.fill(x0, sy0, x1 + 1, sy1 + 1, pal.bg);
+        String head = locked ? "FC TRK" : d.manual() ? "FC MAN" : "FC STBY";
+        PpiText.draw(c, head, x0, m, pal.text);
+        String g = Math.round(d.gateM()) + "M";
+        PpiText.draw(c, g, x1 - PpiText.measure(g), m, pal.muted);
+        PpiText.drawTiny(c, String.format(java.util.Locale.ROOT, "AZ %03.0f EL %02.0f", AScopePainter.wrap360(gAz), gEl), x0, yFoot + 3, pal.muted);
+        if (d.inGate()) PpiText.drawTiny(c, "IN GATE", x1 - 30, yFoot + 3, pal.text);
+        if (jammed) PpiText.drawTiny(c, f.burnThrough ? "B/T" : "JAM", (x0 + x1) / 2 - 6, yFoot + 3, pal.warn);
+    }
+
+    /**
+     * 火控 A 显（距离屏）：同一路 {@code out.video_fc} 接到 A 显框（2×1）时画这张——沿当前指向（锁定时 = 目标方向）的距离扫迹，
+     * 横轴 0..量程（每 km 刻度），主波、回波、杂波按 {@link FcSignalModel#trace}，噪声底同方位–仰角屏，距离门缺口 + 门标线。
+     */
+    public static void paintRange(PixelCanvas c, SensorFeedCache.TrackingFeed f, SensorFeedCache.SearchFeed sf, ConsoleFcDisplayCache.FcDisplay d,
+                                  CrtView v, long nowMs) {
+        PpiPalette pal = v.palette();
+        PpiText.begin(c);
+        int w = c.width, h = c.height;
+        c.clear(pal.bg);
+        int m = Math.max(3, Math.min(w, h) / 16);
+        int textH = PpiText.lineHeight() + 2;
+        int x0 = m, x1 = w - m - 1, yTop = m + textH, yBot = h - m - textH;
+        int pw = x1 - x0 + 1, ph = yBot - yTop;
+        if (pw < 8 || ph < 6) return;
+        c.fill(x0 - 1, yTop - 1, x1 + 2, yBot + 2, pal.diskEdge);
+        c.fill(x0, yTop, x1 + 1, yBot + 1, pal.bg);
+        String standby = d == null ? "NO FCR" : f == null ? "NO DATA" : !f.powered ? (f.warmingUp ? "FC WARM" : "FC OFF") : null;
+        if (standby != null) {
+            PpiText.drawCentered(c, standby, w / 2, (yTop + yBot) / 2 - 3, pal.text);
+            return;
+        }
+        int rgb = pal.accent & 0xFFFFFF;
+        boolean locked = f.lockedShipId != 0;
+        float gAz = d.az(), gEl = d.el();
+        if (locked) {
+            double[] a = aim(f.lockRelX, f.lockRelY, f.lockRelZ);
+            gAz = (float) a[0];
+            gEl = (float) a[1];
+        }
+        float half = beamHalf(f);
+        List<FcSignalModel.Echo> echoes = echoes(f, sf);
+        boolean jammed = f.jamHint || (sf != null && sf.jammed);
+        float floor = FcSignalModel.noiseFloor(jammed, f.burnThrough, sf != null && sf.raining, sf != null && sf.thunderNoise);
+        double rangeMax = rangeScale(f, sf, d);
+        long frame = nowMs / AScopePainter.TRACE_SPACING_MS;
+        // 每 km 刻度
+        for (int km = 1; km * 1000.0 < rangeMax; km++) {
+            int gx = x0 + (int) Math.round(km * 1000.0 / rangeMax * (pw - 1));
+            for (int y = yTop; y <= yBot; y += 3) c.blend(gx, y, PpiPalette.a(0x44, pal.grid));
+        }
         float[] amp = FcSignalModel.trace(echoes, sf == null ? null : sf.clutter, sf == null ? 1 : sf.radius, gAz, gEl, half, rangeMax, pw);
-        int base = sy1 - 1, ampPx = Math.max(3, sy1 - sy0 - 2);
+        int base = yBot - 2, ampPx = Math.max(3, ph - 4);
         int prev = -1;
         for (int i = 0; i < pw; i++) {
             float a = Math.min(1f, amp[i] + FcSignalModel.noise(frame * 13 + 1, i, 0) * floor);
@@ -144,20 +188,21 @@ public final class FcScopePainter {
             float gh = gateHalfPx(rangeMax, pw);
             int gc0 = x0 + Math.round((float) (d.gateM() / rangeMax) * (pw - 1));
             int lo = Math.max(x0, Math.round(gc0 - gh)), hi = Math.min(x1, Math.round(gc0 + gh));
-            int notch = PpiPalette.a(0xCC, pal.select);
+            int ga = d.inGate() && (nowMs / 250) % 2 == 0 ? 0xFF : 0xCC;
+            int notch = PpiPalette.a(ga, pal.select);
             for (int x = lo; x <= hi; x++) c.blend(x, base + 1, notch);
-            c.vLine(lo, base - 2, base + 1, notch);
-            c.vLine(hi, base - 2, base + 1, notch);
+            c.vLine(lo, base - 3, base + 1, notch);
+            c.vLine(hi, base - 3, base + 1, notch);
+            for (int y = yTop; y < base - 3; y += 2) c.blend(gc0, y, PpiPalette.a(0x66, pal.select));
         }
-        String head = locked ? "FC TRK" : d.manual() ? "FC MAN" : "FC STBY";
-        PpiText.draw(c, head, x0, m, pal.text);
+        PpiText.draw(c, locked ? "FC RNG TRK" : "FC RNG", x0, m, pal.text);
         String g = Math.round(d.gateM()) + "M";
         PpiText.draw(c, g, x1 - PpiText.measure(g), m, pal.muted);
-        PpiText.drawTiny(c, String.format(java.util.Locale.ROOT, "AZ %03.0f EL %02.0f", AScopePainter.wrap360(gAz), gEl), x0, yFoot + 3, pal.muted);
         String rs = Math.round(rangeMax / 100.0) / 10.0 + "KM";
-        if (d.inGate()) PpiText.drawTiny(c, "IN GATE", x1 - 30, yFoot + 3, pal.text);
-        else PpiText.drawTiny(c, rs, x1 - PpiText.measure(rs), yFoot + 3, pal.muted);
-        if (jammed) PpiText.drawTiny(c, f.burnThrough ? "B/T" : "JAM", (x0 + x1) / 2 - 6, yFoot + 3, pal.warn);
+        PpiText.drawTiny(c, "0", x0, yBot + 3, pal.muted);
+        PpiText.drawTiny(c, rs, x1 - PpiText.measure(rs), yBot + 3, pal.muted);
+        if (d.inGate()) PpiText.drawTiny(c, "IN GATE", (x0 + x1) / 2 - 14, yBot + 3, pal.text);
+        else if (jammed) PpiText.drawTiny(c, f.burnThrough ? "B/T" : "JAM", (x0 + x1) / 2 - 6, yBot + 3, pal.warn);
     }
 
     /** 火控碟 −3 dB 半宽（°）：内核 {@code RadarAperture.halfDeg} 是覆盖半角（≈ 第一零点），取一半；画面夹 1.5..6。 */

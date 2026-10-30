@@ -13,6 +13,7 @@ import com.yourname.radaraddon.client.display.SearchPpiPainter;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
 import com.yourname.radaraddon.console.ConsolePanelBlockEntity;
 import com.yourname.radaraddon.console.ConsolePart;
+import com.yourname.radaraddon.console.ConsolePartTypes;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.WatchSensorFeedPacket;
 import net.minecraft.client.Minecraft;
@@ -116,7 +117,9 @@ public final class ConsoleCrtRenderer {
                 gen = (tfeed == null ? 0L : tfeed.generation) * 31L + vh + (feed == null ? 0L : feed.generation) * 7919L
                         + (fcd == null ? 0 : java.util.Objects.hash(fcd.az(), fcd.el(), fcd.gateM(), fcd.manual(), fcd.inGate())) * 131L;
             }
-            String key = "v_" + core.getX() + "_" + core.getY() + "_" + core.getZ() + "_" + ref.kind().name()
+            // FC-3：火控视频接到 A 显框（2×1）= 距离屏，其余框 = 方位–仰角屏
+            boolean fcRange = ref.kind() == ConsoleVideoKind.FC && part.type == ConsolePartTypes.CRT_A;
+            String key = "v_" + core.getX() + "_" + core.getY() + "_" + core.getZ() + "_" + ref.kind().name() + (fcRange ? "R" : "")
                     + "_" + Integer.toHexString(vh) + "_" + lod.name();
             BlockPos animKey = ref.animKey();
             ConsoleVideoKind kind = ref.kind();
@@ -131,7 +134,10 @@ public final class ConsoleCrtRenderer {
                     case A -> AScopePainter.paint(c, feed, animKey, view, now);
                     case B -> BScopePainter.paint(c, feed, animKey, view, now);
                     case E -> com.yourname.radaraddon.client.display.EScopePainter.paint(c, feed, animKey, view, now);
-                    case FC -> com.yourname.radaraddon.client.display.FcScopePainter.paint(c, tfeed, feed, fcd, view, now);
+                    case FC -> {
+                        if (fcRange) com.yourname.radaraddon.client.display.FcScopePainter.paintRange(c, tfeed, feed, fcd, view, now);
+                        else com.yourname.radaraddon.client.display.FcScopePainter.paint(c, tfeed, feed, fcd, view, now);
+                    }
                 }
                 view.palette().phosphor.finish(c, view.level(), lod);
             });

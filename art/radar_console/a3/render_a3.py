@@ -56,7 +56,16 @@ def crt_picture(kind, n=128):
 def tex(name):
     if name.startswith("__"):
         if name not in _tex:
-            _tex[name] = crt_picture(name)
+            here = Path(__file__).resolve().parent
+            fc = here / ("fc3_scope_clean.png" if name == "__fcscope" else "fc3_range_clean.png")
+            if name in ("__fcscope", "__fcrange") and fc.is_file():
+                # FC-3：火控两屏贴 test_console_fcwave --preview 出的真画面（FcScopePainter.paint / paintRange 输出）
+                im = np.asarray(Image.open(fc).convert("RGB").resize((128, 128), Image.NEAREST), np.float32) / 255.0
+                pad = np.ones((128, 128, 4), np.float32)
+                pad[..., :3] = im
+                _tex[name] = pad
+            else:
+                _tex[name] = crt_picture(name)
         return _tex[name]
     if name not in _tex:
         _tex[name] = np.asarray(Image.open(TEX / f"{name}.png").convert("RGBA"), dtype=np.float32) / 255.0
@@ -100,7 +109,7 @@ def load(path):
                 argb = cur[0][9] & 0xFFFFFFFF
                 col = np.array([(argb >> 16) & 255, (argb >> 8) & 255, argb & 255]) / 255.0
                 sp = cur[0][0]
-                name = SPRITES[sp] if sp < 1000 else ("__ppi", "__ascope", "__bscope", "__escope")[sp - 1000]
+                name = SPRITES[sp] if sp < 1000 else ("__ppi", "__ascope", "__bscope", "__escope", "__fcscope", "__fcrange")[sp - 1000]
                 scenes[s].append(Quad(p, uv, np.array(cur[0][6:9]), name, col, cur[0][10] == 1, cur[0][11]))
                 cur = []
     return scenes, blocks, sizes
@@ -303,11 +312,14 @@ def main():
         fcc = np.array([2.5, 1.0, 0.0])
         fb = block_quads(blocks["fc_front"]) + ground(-0.0005, -3, 8)
         im = render(scenes["fc_front"] + fb, look_at(fcc + [-0.6, 1.4, -4.6], fcc + [0, 0.1, 0]), 1400, 900)
-        label(im, "火控席模板（FC-1+FC-2，操作员视角）：右起 指示雷达 / 火控操作 / E 显与告警 / 手动跟踪 + 火控画面")
+        label(im, "火控席（FC-1~3）：右起 指示雷达 / 火控操作+SLAVE / E 显告警 / 手动跟踪+方位仰角屏+距离屏+IFF")
         im.save(outdir / "fire_control_front.png")
         im = render(scenes["fc_front"] + fb, look_at(fcc + [-1.6, 0.9, -2.1], fcc + [-0.2, 0.0, -0.6]), 1400, 900)
-        label(im, "火控席台面特写：钥匙总保险、罩盖发射、制导 / 武器旋转开关、锁定带灯按钮")
+        label(im, "火控席台面特写：钥匙总保险、罩盖发射、SLAVE 随动拨杆、制导 / 武器旋转开关、锁定带灯按钮")
         im.save(outdir / "fire_control_desk.png")
+        im = render(scenes["fc_front"] + fb, look_at(np.array([4.3, 2.3, -2.5]), np.array([4.25, 1.3, 0.3])), 1400, 900)
+        label(im, "FC-3 第 4 列特写：IFF（拨轮 1234 / 友方灯）、方位–仰角接收机屏 + 距离屏（FcScopePainter 实画）、操纵杆 / 门推子")
+        im.save(outdir / "fire_control_fc3.png")
         im = render(scenes["fc_back"] + fb, look_at(fcc + [-1.0, 2.0, 4.6], fcc + [0, 0.4, 0.5]), 1400, 900)
         label(im, "火控席背面：线走背面，含核心左面 ext.fc_* 端口的线")
         im.save(outdir / "fire_control_back.png")

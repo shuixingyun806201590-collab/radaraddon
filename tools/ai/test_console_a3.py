@@ -123,7 +123,7 @@ public class A3Checks {
  static final Map<String,Panel> TP=new LinkedHashMap<>();static final Map<String,Object[]> TPART=new LinkedHashMap<>();
  static void loadTemplate(){List<int[]> fr=new ArrayList<>();for(String[] b:T_BLOCKS){if(b[1].equals("frame")){fr.add(new int[]{Integer.parseInt(b[2]),Integer.parseInt(b[3]),Integer.parseInt(b[4])});continue;}TP.put(b[0],panel(b[0],b[1],Integer.parseInt(b[2]),Integer.parseInt(b[3]),Integer.parseInt(b[4]),b[5]));}
   for(String[] p:T_PARTS){ConsolePartType t=ConsolePartTypes.byId(p[2]);int w=Integer.parseInt(p[5]),h=Integer.parseInt(p[6]);if(w==0){w=t.w;h=t.h;}
-   CompoundTag s=st(t);String js=p[7];if(js.contains("'Pos': 1"))s.putByte("Pos",(byte)1);if(js.contains("'Val'")){}
+   CompoundTag s=st(t);String js=p[7];if(js.contains("'Pos': 1"))s.putByte("Pos",(byte)1);{java.util.regex.Matcher mc=java.util.regex.Pattern.compile("'Code': ([0-9]+)").matcher(js);if(mc.find())s.putFloat("Code",Float.parseFloat(mc.group(1)));}if(js.contains("'Val'")){}
    if(t.id.equals("label")||t.id.equals("annunciator"))s.putString("Text",p[8]);
    TPART.put(p[0],new Object[]{TP.get(p[1]),new ConsolePart(ConsoleHit.cell(Integer.parseInt(p[3]),Integer.parseInt(p[4])),t,w,h,s,p[0])});}FRAMES=fr.toArray(new int[0][]);}
  static ConsoleCablePath.End tEnd(String ref,boolean[] isCore){if(ref.startsWith("core.")){isCore[0]=true;return coreEnd(ConsoleCorePorts.byId(ref.substring(5)).code());}
@@ -348,9 +348,10 @@ def dump_helpers():
  static void partOn(Dump d,Panel p,ConsolePart part,int detail){ConsoleFaceFrame f=p.f;float c=0.25f,cu=(float)(f.upLen/4);
   double ox=f.ox+p.bx+f.rx*part.cx()*c+f.ux*part.cy()*cu+f.nx*0.002,oy=f.oy+p.by+f.ry*part.cx()*c+f.uy*part.cy()*cu+f.ny*0.002,oz=f.oz+p.bz+f.rz*part.cx()*c+f.uz*part.cy()*cu+f.nz*0.002;
   d.m=new double[]{f.rx*c,f.ux*cu,f.nx*c,ox,f.ry*c,f.uy*cu,f.ny*c,oy,f.rz*c,f.uz*cu,f.nz*c,oz};
-  ConsolePartMesh.build(part,detail,true,new ConsoleMesh(d));screen(d,part.type,part.w,part.h);d.m=null;}
+  ConsolePartMesh.build(part,detail,true,new ConsoleMesh(d));screen(d,part.type,part.w,part.h,"fcscope".equals(part.label)?1:"fcrng".equals(part.label)?2:0);d.m=null;}
  /** preview only: where ConsoleCrtRenderer pastes the amber picture (sprite 1000+kind) */
- static void screen(Dump d,ConsolePartType t,int w,int h){if(!t.isCrt())return;int k=t.id.equals("crt_ppi")?1000:t.id.equals("crt_a")?1001:t.id.equals("crt_e")?1003:1002;
+ static void screen(Dump d,ConsolePartType t,int w,int h){screen(d,t,w,h,0);}
+ static void screen(Dump d,ConsolePartType t,int w,int h,int fc){if(!t.isCrt())return;int k=fc==1?1004:fc==2?1005:t.id.equals("crt_ppi")?1000:t.id.equals("crt_a")?1001:t.id.equals("crt_e")?1003:1002;
   float i=ConsolePartMesh.SCREEN_INSET,z=ConsolePartMesh.CRT_SCREEN_Z;
   d.vertex(k,i,i,z,0,16,0,0,1,-1,true);d.vertex(k,w-i,i,z,16,16,0,0,1,-1,true);d.vertex(k,w-i,h-i,z,16,0,0,0,1,-1,true);d.vertex(k,i,h-i,z,0,0,0,0,1,-1,true);}
  static void blocks(List<Panel> ps,int[][] frames,boolean core){for(Panel p:ps)W.printf(java.util.Locale.ROOT,"block %s %s %d %d %d %s %s%n",scene,p.f.kind,p.bx,p.by,p.bz,p.f.facing,p.f.orientation);
@@ -360,7 +361,7 @@ def dump_helpers():
   for(String sc:new String[]{"front","back","wiring"}){begin(tag+sc);blocks(tps,frames,true);
    for(Object[] o:TPART.values()){ConsolePart part=(ConsolePart)o[1];if(part.type.id.equals("lamp")){part.state.putBoolean("On",part.label.hashCode()%2==0);}
     if(part.type.id.equals("knob"))part.state.putFloat("Val",0.35f);if(part.type.id.equals("wheel"))part.state.putFloat("Ang",40f);if(part.type.id.equals("digits"))part.state.putFloat("Val",125f);
-    if(part.type.id.equals("meter"))part.state.putFloat("Val",0.6f);partOn(d,(Panel)o[0],part,2);}
+    if(part.type.id.equals("meter"))part.state.putFloat("Val",0.6f);if(part.type.id.equals("iff_panel"))part.state.putBoolean("Friend",true);partOn(d,(Panel)o[0],part,2);}
    int i=0;for(String[] c:T_CABLES){boolean[] x=new boolean[1];ConsoleCablePath.End a=tEnd(c[0],x),b=tEnd(c[1],x);ConsoleSignal t=tType(c[0]);double[] r=routes.get(c[0]+">"+c[1]);
     ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.backPlug(mm,r,true,t);ConsoleCableMesh.backPlug(mm,r,false,t);
     if(sc.endsWith("wiring")){d.alpha=0.45f;ConsoleCableMesh.ghost(new ConsoleMesh(d),ConsoleCablePath.points(a.port(),a.normal(),b.port(),b.normal(),false),t,t.ring!=0?t.ring:t.body);d.alpha=1;}i++;}}

@@ -7,7 +7,7 @@
   D  noise floor: calm < rain < jam; burn-through halves the jam floor; noise deterministic per frame/pixel.
   E  painter: echoes come from the console core's search feed (spans/results) + FCR queue, one per ship; the jammed
      scope is noisier than the clean one; LOW detail still paints; standby texts.
---mutate: each source mutation must make the harness fail.  --preview DIR: FC scope PNGs (clean / jammed / green).
+--mutate: each source mutation must make the harness fail.  --preview DIR: FC scope PNGs (az-el clean / jammed / green, range clean / jammed).
 Stub harness only ("替身通过"); nothing here starts Minecraft.
 """
 import sys
@@ -102,8 +102,19 @@ public class FcWave {
   SensorFeedCache.TrackingFeed tOff=new SensorFeedCache.TrackingFeed();tOff.powered=false;PixelCanvas oc=new PixelCanvas(128,96);FcScopePainter.paint(oc,tOff,sf,d,v,5000);
   FcScopePainter.paint(oc,tf,sf,null,v,5000);
   FcScopePainter.paint(green,tf,sf,new ConsoleFcDisplayCache.FcDisplay(new BlockPos(1,64,1),true,false,96f,4f,3600f),new CrtView(PpiPalette.CRT_GREEN,Float.NaN,0.74f,false,true,CrtPhosphor.level(0.8f)),5000);
+  // split screens: range scope on the A-scope frame
+  PixelCanvas rc=new PixelCanvas(256,128),rj=new PixelCanvas(256,128),rn=new PixelCanvas(256,128);
+  FcScopePainter.paintRange(rc,tf,sf,d,v,5000);FcScopePainter.paintRange(rj,tj,scene(true),d,v,5000);FcScopePainter.paintRange(rn,tf,null,d,v,5000);
+  req(lit(rj)>lit(rc),"jammed range trace noisier: "+lit(rj)+" vs "+lit(rc));
+  req(lit(rc)>lit(rn),"range trace gains core-feed echoes: "+lit(rc)+" vs "+lit(rn));
+  {double rmax=FcScopePainter.rangeScale(tf,sf,d);int m=Math.max(3,128/16),pw=256-2*m;int ex=m+(int)Math.round(2400/rmax*(pw-1));
+   long sOn=0,sOff=0;for(int y=0;y<128;y++){sOn+=rc.get(ex,y)&0xFF00;sOff+=rc.get(ex+30,y)&0xFF00;}req(sOn>sOff,"echo spike column at 2400 m brighter than empty range: "+sOn+" vs "+sOff);}
+  {PixelCanvas sc=new PixelCanvas(256,192);FcScopePainter.paint(sc,tf,sf,d,v,5000);long bottom=0;for(int x=20;x<236;x++)bottom+=sc.get(x,170)&0xFF00;
+   PixelCanvas blank=new PixelCanvas(256,192);FcScopePainter.paint(blank,tf,null,new ConsoleFcDisplayCache.FcDisplay(new BlockPos(1,64,1),true,false,100f,40f,2400f),v,5000);
+   req(bottom>0,"az-el screen uses the full height (no strip)");}
   if(a.length>0){CrtPhosphor ph=PpiPalette.AMBER.phosphor;ph.finish(clean,v.level(),PpiDetail.HIGH);ph.finish(jamc,v.level(),PpiDetail.HIGH);PpiPalette.CRT_GREEN.phosphor.finish(green,v.level(),PpiDetail.HIGH);
-   png(clean,a[0]+"/fc3_scope_clean.png",3);png(jamc,a[0]+"/fc3_scope_jammed.png",3);png(green,a[0]+"/fc3_scope_green.png",3);System.out.println("previews -> "+a[0]);}
+   png(clean,a[0]+"/fc3_scope_clean.png",3);png(jamc,a[0]+"/fc3_scope_jammed.png",3);png(green,a[0]+"/fc3_scope_green.png",3);
+   ph.finish(rc,v.level(),PpiDetail.HIGH);ph.finish(rj,v.level(),PpiDetail.HIGH);png(rc,a[0]+"/fc3_range_clean.png",3);png(rj,a[0]+"/fc3_range_jammed.png",3);System.out.println("previews -> "+a[0]);}
   System.out.println("FCWAVE OK "+n+" checks");
  }
 }
@@ -117,6 +128,7 @@ MUTATIONS = {
     "trace ignores elevation": ("client/display/FcSignalModel.java", "float a = amplitude(e.snr()) * beam2(az - e.az(), el - e.el(), half);", "float a = amplitude(e.snr()) * beam(norm(az - e.az()), half);"),
     "jam floor ignored": ("client/display/FcSignalModel.java", "if (jammed) k = Math.max(k, burnThrough ? NOISE_JAM * 0.5f : NOISE_JAM);", ""),
     "search feed dropped": ("client/display/FcScopePainter.java", "if (sf != null && sf.radarWorldPos != null) {", "if (false) {"),
+    "range screen drops feed": ("client/display/FcScopePainter.java", "float[] amp = FcSignalModel.trace(echoes, sf == null ? null : sf.clutter, sf == null ? 1 : sf.radius, gAz, gEl, half, rangeMax, pw);", "float[] amp = new float[pw];"),
     "duplicate ships": ("client/display/FcScopePainter.java", "if (r == null || r.center == null || !seen.add(r.shipId)) continue;", "if (r == null || r.center == null) continue;"),
 }
 
