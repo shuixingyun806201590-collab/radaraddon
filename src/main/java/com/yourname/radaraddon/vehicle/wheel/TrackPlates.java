@@ -10,7 +10,7 @@ import java.util.Arrays;
  *       {@link TrackLoop#links}）。履带相对车身走 → 按线速度积分（{@link #advance}，按静载节距折块数，服务端 / 客户端同式）。板跟着环带伸缩、
  *       序号不变（原来按累计行驶距离取模：开远了环长一变整圈板就换了号）；渲染器按 {@link #distance} 摆板，第 k 块就在这里的第 k 块；</li>
  *   <li>命中（{@link #hit}）：命中点（侧视，环带坐标 y / z px）→ 环带上最近处 → 板坐标；离销 {@link #SPLIT} 节距以内两块按离销远近分伤
- *       （正在销上各一半）；</li>
+ *       （正在销上各一半）；H R4 分完以后各自再波及前后相邻一块 {@link #SPLASH}（销 / 崩落）；</li>
  *   <li>每块耐久 0..{@link TrackDamage#FULL}；打到 0 = 断在那块此刻的位置（{@link #position}，排尾格照 TR-5 断带）；</li>
  *   <li>修理：此刻在那一格的板修好（{@link #repairCell}）；老档按格记的履带耐久折到当时在那格的板上（{@link #fold}）。</li>
  * </ul>
@@ -18,6 +18,11 @@ import java.util.Arrays;
 public final class TrackPlates {
 	/** 离销多近（节距）两块分伤。 */
 	public static final double SPLIT = 0.2;
+	/**
+	 * TR-6 H R4 销 / 崩落波及（协调 10-30，用户授权平衡）：一发分到某块的伤，它前后相邻各一块再受这个比例（分伤以后各自算，同一块收到的
+	 * 加在一起）。
+	 */
+	public static final double SPLASH = 0.4;
 	/** 找环带上最近处：先每这么多 px 取一点，再在两边细找。 */
 	private static final double SCAN = 0.25;
 	private final int n;
@@ -137,24 +142,55 @@ public final class TrackPlates {
 		w[1] = o;
 	}
 
-	/** 一发打在 (y, z)（侧视，环带坐标 px）扣 {@code dmg}：返回这一发打到 0 的那块（两块都到 0 取分到多的那块；没有 = −1）。 */
+	/**
+	 * 一发打在 (y, z)（侧视，环带坐标 px）扣 {@code dmg}：离销近两块按 {@link #spread} 分伤，H R4 分完以后各自再给前后相邻一块
+	 * {@link #SPLASH} 倍（同一块收到的加在一起）。一发就够打断一块的（≥ {@link TrackDamage#FULL}：大口径穿甲、没过侧裙的破甲射流）不分伤，
+	 * 整发给最近那块（TR-4 一发断；原来打在销附近两块分完都不到 0）。返回这一发打到 0 的那块（几块都到 0 取这一发给得最多的；没有 = −1）。
+	 */
 	public int hit(TrackLoop loop, double y, double z, double dmg) {
 		if (!(dmg > 0)) return -1;
 		int[] idx = new int[2];
 		double[] w = new double[2];
 		spread(coord(loop, nearestArc(loop, y, z)), n, idx, w);
+		if (dmg >= TrackDamage.FULL) {
+			w[0] = 1.0;
+			w[1] = 0.0;
+		}
+		int[] at = new int[6];
+		double[] got = new double[6];
+		int m = 0;
+		for (int i = 0; i < 2; i++) {
+			double d = dmg * w[i];
+			if (!(d > 0)) continue;
+			m = gather(at, got, m, idx[i], d);
+			m = gather(at, got, m, (int) wrap(idx[i] - 1.0, n), d * SPLASH);
+			m = gather(at, got, m, (int) wrap(idx[i] + 1.0, n), d * SPLASH);
+		}
 		int dead = -1;
 		double most = 0.0;
-		for (int i = 0; i < 2; i++) {
-			double d = dmg * w[i], before = hp(idx[i]);
-			if (!(d > 0) || !(before > 0)) continue;
-			set(idx[i], Math.max(0.0, before - d));
+		for (int i = 0; i < m; i++) {
+			double d = got[i], before = hp(at[i]);
+			if (!(before > 0)) continue;
+			set(at[i], Math.max(0.0, before - d));
 			if (before <= d && d > most) {
 				most = d;
-				dead = idx[i];
+				dead = at[i];
 			}
 		}
 		return dead;
+	}
+
+	/** 第 k 块再收 d：{@code at / got} 前 m 项里有就加上，没有就添一项；返回项数。 */
+	private static int gather(int[] at, double[] got, int m, int k, double d) {
+		for (int i = 0; i < m; i++) {
+			if (at[i] == k) {
+				got[i] += d;
+				return m;
+			}
+		}
+		at[m] = k;
+		got[m] = d;
+		return m + 1;
 	}
 
 	/** 第 k 块的耐久（没记 = 完好）。 */
