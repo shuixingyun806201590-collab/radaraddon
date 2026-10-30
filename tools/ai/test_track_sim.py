@@ -2657,12 +2657,21 @@ public class TrackSimProbe {
      p.towSpeed = sc0 >= 2 ? -2.0 : tows[ti]; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      WheelVec st = p.pos;
      int need = (int) Math.round(60 * (sc0 == 1 ? 7.0 : 4.0));
-     for (int t = 0; t < need || u != null && u.state() != TrackUnwind.DONE && t < 60 * 25; t++) p.tick();
+     // C R8（协调定 10-30）：链没铺完之前车停住（水平速度 < 0.1 m/s 连着 ≥ 2 s）= 残车拖不动是真实结果：done / endLink / endYaw 不适用（记 stalled、
+     // 照记数据），每帧门照查
+     int still = 0;
+     boolean stalled = false;
+     for (int t = 0; t < need || u != null && u.state() != TrackUnwind.DONE && t < 60 * 25; t++) {
+      p.tick();
+      still = Math.hypot(p.vel.x, p.vel.z) < 0.1 ? still + 1 : 0;
+      if (still >= 120 && u != null && u.state() != TrackUnwind.DONE) stalled = true;
+     }
      String sc = (front ? "idlerGone_" : "sprocketGone_") + kind.id + "_" + new String[]{"flat", "kerb", "step", "revKerb"}[sc0] + (ti > 0 ? "@" + tows[ti] : "") + shotTag(shot);
      p.common(sc);
      out(sc, "knocked", p.gone[2 + e] ? 1 : 0);
      out(sc, "broke", u != null ? 1 : 0);
      out(sc, "done", u != null && u.state() == TrackUnwind.DONE ? 1 : 0);
+     out(sc, "stalled", stalled && (u == null || u.state() != TrackUnwind.DONE) ? 1 : 0);
      out(sc, "breakOff", p.breakOff);
      out(sc, "kickImp", p.kickImp); out(sc, "kickRel", p.kickRel); out(sc, "debrisHit", p.debrisHit); out(sc, "debrisAir", p.debrisAir); out(sc, "debrisAirPen", p.debrisAirPen);
      out(sc, "goneWrap", p.goneWrap);
@@ -3724,6 +3733,9 @@ GATES = [
 ]
 
 
+STALL_EXEMPT = ("done", "endLink", "endYaw")
+
+
 def check(metrics):
     fails, rows = [], []
     for prefix, key, op, thr, label in GATES:
@@ -3734,6 +3746,11 @@ def check(metrics):
             continue
         for s in scen:
             m = metrics[s]
+            # C R8（协调定 10-30）：链没铺完之前车停住（残车拖不动）的那次运行，done / endLink / endYaw 不适用（只记数据）；每帧门照查
+            if key in STALL_EXEMPT and m.get("stalled", 0) >= 1:
+                shown = f"n/a (stalled; {m[key]:.4g})" if key in m else "n/a (stalled)"
+                rows.append((True, s, key, shown, label))
+                continue
             if key not in m:
                 fails.append(f"missing {s}.{key}")
                 continue
