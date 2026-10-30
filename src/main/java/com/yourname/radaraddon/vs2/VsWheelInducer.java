@@ -9,6 +9,8 @@ import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
 import com.yourname.radaraddon.vehicle.catapult.CatapultTuning;
 import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushScan;
+import com.yourname.radaraddon.vehicle.wheel.TrackHullFace;
+import com.yourname.radaraddon.vehicle.wheel.TrackHullShape;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
 import com.yourname.radaraddon.vehicle.wheel.WheelControlBus;
 import com.yourname.radaraddon.vehicle.wheel.WheelControls;
@@ -216,6 +218,26 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	/** TR-6 G（主线程）：地形被本船拆了，所有车轮下一 tick 重采。 */
 	public void touchTerrain() { terrainEpoch = terrainEpoch + 1; }
 
+	/** TR-6 G R2：车体正面快照（主线程 TrackHullSampler 写、物理线程只读）；null = 没在动 / 没有。 */
+	private transient volatile TrackHullFace hullFace;
+	/** TR-6 G R2（主线程）：本船船形（车头 / 车尾面）与上次采样的 tick。 */
+	private transient TrackHullShape hullShape;
+	private transient long hullTick = Long.MIN_VALUE;
+
+	public void setHullFace(@Nullable TrackHullFace face) { hullFace = face; }
+
+	@Nullable
+	public TrackHullShape hullShape() { return hullShape; }
+
+	public void setHullShape(@Nullable TrackHullShape shape) { hullShape = shape; }
+
+	/** TR-6 G R2（主线程）：这一 tick 还没采过就记下并返回 true（一船一 tick 只采一次）。 */
+	public boolean claimHullTick(long gameTime) {
+		if (hullTick == gameTime) return false;
+		hullTick = gameTime;
+		return true;
+	}
+
 	/** TR-4 履带车变速箱快照 {档位（负 = 倒档）, 换档中 1/0, 发动机转速比 0..1, 负荷 0..1}（主线程只读）。 */
 	public double[] gearboxState() { return gearbox.clone(); }
 
@@ -296,13 +318,14 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
 		lastKeys = keys;
 		lastResult = r;
-		// TR-6 G：履带格顶到世界地形墙面且够快 → 记碾压候选进本船队列（物理线程只入队，判定 / 拆方块 / 补速度在主线程 TrackCrushService）
-		if (r.contacts() > 0) {
-			try {
-				TrackCrushScan.offer(shipId, state, specs, solver.lastContacts(), dt, now);
-			} catch (RuntimeException e) {
-				logOnce("trackCrush", e);  // 候选出错不能连累这一步的车轮力
-			}
+		// TR-6 G：履带格顶到世界地形墙面且够快 → 记碾压候选进本船队列（物理线程只入队，判定 / 拆方块 / 补速度在主线程 TrackCrushService）；
+		// G R2 车体正面（主线程采好的快照）同样只入队
+		try {
+			if (r.contacts() > 0) TrackCrushScan.offer(shipId, state, specs, solver.lastContacts(), dt, now);
+			TrackHullFace hull = hullFace;
+			if (hull != null) TrackCrushScan.offerHull(shipId, state, hull, dt, now);
+		} catch (RuntimeException e) {
+			logOnce("trackCrush", e);  // 候选出错不能连累这一步的车轮力
 		}
 		com.yourname.radaraddon.vehicle.wheel.TrackGearbox gb = solver.gearbox();
 		gearbox = new double[]{gb.gear(), gb.shifting() ? 1 : 0, gb.engine(), gb.load()};

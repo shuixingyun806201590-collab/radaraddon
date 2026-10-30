@@ -138,6 +138,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 		WheelVec forward = new WheelVec(facing.getStepX(), 0, facing.getStepZ());
 		WheelVec anchorShip = anchorShip(kind, forward);
+		// TR-6 G R2：履带车的车体正面碾压——一船一 tick 采一次车头 / 车尾面前方的世界格给物理线程
+		if (kind.isTrack()) TrackHullSampler.tick(level, ship, ind, forward, gameTime);
 		WheelBodyState pose = ind.lastState();
 		WheelVec anchor, heading;
 		double speedAlong = 0;
