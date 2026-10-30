@@ -397,7 +397,7 @@ public class GroundGunSimProbe {
   double yaw = 0, pitch = 0;           // the mount: yaw turns against the speed sign, pitch with it (conventions unknown to GV)
   sv.cmdYaw = 60; sv.cmdPitch = 10;
   for (int k = 0; k < 400; k++) {
-   if (k == 200) { sv.cmdYaw = -120; sv.cmdPitch = -4; }
+   if (k == 200) { sv.cmdYaw = -150; sv.cmdPitch = -4; }   // not the first command's antipode (-120): an unlearned axis parks there
    double[] v = sv.step(yaw, pitch);
    yaw = GroundGunFrame.wrap(yaw - 0.03 * v[0]);
    pitch += 0.02 * v[1];
