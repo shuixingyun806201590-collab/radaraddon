@@ -55,7 +55,7 @@
 ## D 10-29 下午合入：路网 + 雷达操作台
 | # | 项 | 怎么测 | 通过标准 | 卡 |
 |---|---|---|---|---|
-| D1 | 控制区路网 | OP 开战役；`/campaign roads status`；飞到某条边附近 `/campaign roads preview` 等 1 分钟 | 日志 `Campaign roads: planning zone N` → `planned`；7 宽弯曲道路、河上石砖桥（护栏桥墩）、坡上每 4 格一级；spark 里 `CampaignRoads.tick` ≤ 0.5 ms | [RD-1](2026-10-29-rd1-campaign-roads.md) 第 4 段 8a–f |
+| D1 | 控制区路网 | OP 开战役；进档后每 1–2 分钟 `/campaign roads status`（首行：阶段、总进度%、探针数与 ms/针、A*、已用/预计剩余 s、CPU%，卡住会标【卡住？】；其它区 `[待规划（排队：等区 N 规划完）]`）；规划完后 `/campaign roads nearest`，飞到它给的坐标 `/campaign roads preview` 等 1 分钟 | 日志 `planning zone N` → 每分钟一行 `zone N planning … 预计还要 … s` → 单区 ≤5 分钟 `zone N planned: … took … s, … probes (… ms/probe)`；无 `made no progress` / `over its 300 s budget` WARN；`nearest` 规划前说"还没有任何已规划路段"，规划后给方位/距离/坐标/已建待建/区块是否加载；7 宽弯曲道路、河上石砖桥（护栏桥墩）、坡上每 4 格一级；spark 里 `CampaignRoads.tick` ≤ 0.5 ms。**回报 status 首行的 ms/针 与 CPU%** | [RD-1](2026-10-29-rd1-campaign-roads.md) 第 4 段 8a–f、[RD-2](2026-10-30-rd2-roads-ingame.md) 第 4 段 7a–d |
 | D2 | 路网撤销/开关 | `/campaign roads undo 0`；`/campaign config roads 0` | 道路方块按原样复原、箱子等玩家方块不动；关掉后不再施工 | RD-1 |
 | D3 | 一键摆搜索席 | 创造模式拿说明书右键核心→摆放模板（附近放带馈源天线） | 8 面板 40 部件 32 线摆好；坐下 CRT 有琥珀色回波；有格子被占时一块都不摆并报格数 | [D6](2026-10-29-pl008-d6-template.md) |
 | D4 | 接线与部件 | 拆一根线、换一个旋钮档位、拨电源/发射开关 | 不接线对应功能就不工作；量程 6 档、扇区/方位手轮生效；电源预热约 3 s | [D2b](2026-10-29-pl008-d2b-wiring.md)/[D3b](2026-10-29-pl008-d3b-radar.md) |

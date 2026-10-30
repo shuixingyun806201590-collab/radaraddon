@@ -58,6 +58,13 @@ public final class RoadCenterline {
             }
         }
         int len = chain.size();
+        // RD-2: the spline is shorter than the waypoint polyline (corners and zig-zags cut), so the waypoint profile can be
+        // steeper per centerline block than planned; lift (never lower: bridge decks stay above water) to the max-envelope
+        // with maxGrade per sample, which is grade-feasible by construction
+        if (!p.mut(RoadParams.MUT_NO_GRADE)) {
+            for (int i = 1; i < len; i++) ys.set(i, Math.max(ys.get(i), ys.get(i - 1) - p.maxGrade));
+            for (int i = len - 2; i >= 0; i--) ys.set(i, Math.max(ys.get(i), ys.get(i + 1) - p.maxGrade));
+        }
         line.n = len;
         line.x = new int[len]; line.z = new int[len]; line.y = new int[len]; line.kind = new byte[len]; line.dx = new float[len]; line.dz = new float[len];
         int step = p.stepBlocks(), y = (int) Math.round(ys.get(0)), lastStep = -step, steps = 0;

@@ -41,12 +41,13 @@ public final class RoadGraph {
         return h;
     }
 
-    /** Coarse road cells of the usable edges (router reuse memo). */
+    /** Coarse road cells of the usable edges (router reuse memo); ferry gaps excluded, or a later route would ride them as road. */
     public RoadMask cellMask(int cell) {
         RoadMask m = new RoadMask();
         for (RoadEdge e : edges) {
             if (!e.usable()) continue;
-            for (int i = 0; i < e.px.length; i++) m.set(Math.floorDiv(e.px[i], cell), Math.floorDiv(e.pz[i], cell));
+            for (int i = 0; i < e.px.length; i++)
+                if (i >= e.kind.length || e.kind[i] != RoadKind.GAP) m.set(Math.floorDiv(e.px[i], cell), Math.floorDiv(e.pz[i], cell)); // a ferry gap is not road
         }
         return m;
     }

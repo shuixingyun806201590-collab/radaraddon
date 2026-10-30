@@ -30,6 +30,12 @@ import java.util.List;
 public final class CampaignRoads {
     static final int ZONES = 4, GATE_ID = 200, SITE_ID = 1000, GATE_INSET = 48;
     static final long RETRY_TICKS = 20 * 60 * 10, PLAN_CHECK = 100;
+    /**
+     * RD-2 watchdog: progress log each minute; warning after STALL_MS without a probe or A* expansion (with the worker's stack);
+     * warning past SOFT_BUDGET_MS (full-size zones model 80–235 s of worker time at the measured 2.5 ms per noise column);
+     * failure past HARD_TIMEOUT_MS (→ failed branch, retry in RETRY_TICKS); a worker that ignores the interrupt is abandoned 30 s later.
+     */
+    static final long STALL_MS = 60_000, SOFT_BUDGET_MS = 300_000, HARD_TIMEOUT_MS = 20 * 60_000;
     static final RoadParams PARAMS = new RoadParams();
     private static final CampaignRoadBuilder[] BUILDERS = new CampaignRoadBuilder[ZONES];
     private static final CampaignRoadJournal[] JOURNALS = new CampaignRoadJournal[ZONES];
@@ -77,6 +83,7 @@ public final class CampaignRoads {
         // planning job
         if (job != null) {
             if (!job.async()) job.stepMain();
+            if (now % 20 == 0 && !job.done()) job.watch();
             if (job.done()) finishJob(l, rd);
         } else if (on && now % PLAN_CHECK == 0) {
             int zone = nextZone;
@@ -156,7 +163,9 @@ public final class CampaignRoads {
         CampaignRoadJob[] made = new CampaignRoadJob[1];
         Thread worker = new Thread(() -> made[0].run(), "radaraddon-campaign-roads");
         worker.setDaemon(true);
-        worker.setPriority(Thread.MIN_PRIORITY);
+        // RD-1 used MIN_PRIORITY (Windows THREAD_PRIORITY_LOWEST: starved while chunk generation saturates the cores). One thread
+        // at normal priority takes at most one core; status shows its CPU share so starvation is visible either way.
+        worker.setPriority(Thread.NORM_PRIORITY);
         CampaignRoadNoise noise = CampaignRoadNoise.capture(l, area, worker);
         RoadTerrain terrain = noise != null ? noise : new CampaignRoadLevelTerrain(l, area);
         RoadPlanner planner = new RoadPlanner(vs, rd.graphs[zone], terrain, PARAMS.copy());
@@ -172,7 +181,7 @@ public final class CampaignRoads {
         job = null;
         if (j.failed()) {
             RETRY_AT[j.zone] = l.getGameTime() + RETRY_TICKS;
-            rd.lastRun[j.zone] = "failed: " + j.error();
+            rd.lastRun[j.zone] = "failed: " + j.error() + " (" + j.elapsedMs() / 1000 + " s, " + j.probes() + " probes)";
             RadarAddonMod.LOGGER.warn("Campaign roads: zone {} planning failed ({}); retry in {} ticks", j.zone, j.error(), RETRY_TICKS);
             return;
         }
@@ -180,8 +189,9 @@ public final class CampaignRoads {
         rd.put(j.zone, g);
         builder(j.zone).reset(g);
         RoadMetrics m = RoadMetrics.of(g, PARAMS);
-        rd.lastRun[j.zone] = m.line() + " took " + (l.getGameTime() - j.startedAt) + " ticks";
-        RadarAddonMod.LOGGER.info("Campaign roads: zone {} planned: {} ({})", j.zone, m.line(), j.planner.log().replace('\n', ' '));
+        String took = String.format("took %d ticks, %d s, %d probes (%.2f ms/probe)", l.getGameTime() - j.startedAt, j.elapsedMs() / 1000, j.probes(), j.msPerProbe());
+        rd.lastRun[j.zone] = m.line() + " " + took;
+        RadarAddonMod.LOGGER.info("Campaign roads: zone {} planned: {} {} ({})", j.zone, m.line(), took, j.planner.log().replace('\n', ' '));
     }
 
     /** /campaign roads undo: tears down the zone's roads (journal restore, budgeted, loaded chunks only) and stops building there. */
@@ -195,10 +205,22 @@ public final class CampaignRoads {
 
     static String status(ServerLevel l) {
         CampaignRoadData rd = CampaignRoadData.get(l);
+        CampaignSavedData d = CampaignSavedData.get(l);
         StringBuilder sb = new StringBuilder("路网 ").append(job != null ? "规划中 区" + job.zone + " " + job.progress() : "空闲").append(" tick=").append(lastTickNanos / 1000).append("µs\n");
+        long now = l.getGameTime();
         for (int z = 0; z < ZONES; z++) {
             RoadGraph g = rd.graphs[z];
             sb.append("区").append(z).append(' ').append(rd.build[z] ? "施工开" : "施工关").append(UNDO[z] ? " 拆除中" : "").append(' ');
+            // queue state: does the saved plan match the zone's current vertex set, and when will the scheduler look at it
+            String queue = "";
+            if (job != null && job.zone == z) queue = "规划中";
+            else if (d.initialized && d.regions.size() == ZONES) {
+                List<RoadVertex> vs = vertices(l, d, z);
+                if (vs.size() < 2) queue = "节点不足 2 个，不规划";
+                else if (g == null || g.signature != RoadGraph.signature(vs))
+                    queue = (g == null ? "待规划" : "节点变了，待重规划") + (RETRY_AT[z] > now ? "（失败后 " + (RETRY_AT[z] - now) / 20 + " s 再试）" : job != null ? "（排队：等区 " + job.zone + " 规划完）" : "（≤" + PLAN_CHECK * ZONES / 20 + " s 内开始）");
+            }
+            if (!queue.isEmpty()) sb.append('[').append(queue).append("] ");
             if (g == null) sb.append("未规划");
             else sb.append(RoadMetrics.of(g, PARAMS).line()).append(' ').append(builder(z).status()).append(" 日志").append(JOURNALS[z] == null ? 0 : JOURNALS[z].size()).append("格");
             if (!rd.lastRun[z].isEmpty()) sb.append(" | ").append(rd.lastRun[z]);

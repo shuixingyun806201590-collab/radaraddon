@@ -33,18 +33,24 @@ public final class RoadChecks {
         RoadParams prod = new RoadParams();
         if (onlyMutation >= 0) {
             prod.mutation = onlyMutation;
-            runAll(prod, false, previewDir);
+            if (onlyMutation < RoadParams.MUT_SPLIT_COLUMN) runAll(prod, false, previewDir);
+            RoadZoneChecks.run(prod, true);
             System.out.println((failed == 0 ? "PASS" : "FAIL") + " checks=" + checks + " failed=" + failed + " (mutation " + onlyMutation + ")");
             System.exit(failed == 0 ? 0 : 1);
         }
         System.out.println("== production ==");
         runAll(prod, preview, previewDir);
+        System.out.println("== full-size zones (RD-2) ==");
+        RoadZoneChecks.run(prod, true);
         int prodChecks = checks, prodFailed = failed;
         List<String> prodFailures = new ArrayList<>(failures);
         // mutations: each must break at least one gate
+        // RD-1 mutations run the scene gates; RD-2 mutations (the in-game stall's root causes) run the full-size zone gates
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
-                RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON};
-        String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron"};
+                RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
+                RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H};
+        String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -52,7 +58,10 @@ public final class RoadChecks {
             RoadParams mp = new RoadParams();
             mp.mutation = muts[m];
             System.out.println("== mutation " + names[m] + " ==");
-            try { runAll(mp, false, previewDir); } catch (RuntimeException ex) { failed++; failures.add("exception " + ex); }
+            try {
+                if (muts[m] < RoadParams.MUT_SPLIT_COLUMN) runAll(mp, false, previewDir);
+                else RoadZoneChecks.run(mp, false);
+            } catch (RuntimeException ex) { failed++; failures.add("exception " + ex); }
             boolean detected = failed > 0;
             if (detected) caught++;
             table.append(String.format("| %-16s | %s | %s |%n", names[m], detected ? "caught" : "MISSED", failures.isEmpty() ? "" : failures.get(0)));
