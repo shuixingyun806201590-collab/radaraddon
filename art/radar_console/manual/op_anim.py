@@ -66,7 +66,7 @@ SCENES = {
                  "az_meter": {"Val": f(0)}, "rng_meter": {"Val": f(0)}, "az_dig": {"Val": f(0)}, "cnt_dig": {"Val": f(0)}, "rng_dig": {"Val": f(0)}},
         "screens": {"ppi": "off", "bscope": "off", "ascope": "off"},
         "steps": [
-            S("坐到席位上。台子刚摆好，整台还没通电。", "Take the seat. The console is built but not powered.", None, 2.0),
+            S("站到台前（坐椅子也行）。台子刚摆好，整台还没通电。", "Stand at the console (or sit). It is built but not powered.", None, 2.0),
             S("PWR 拨杆扳上：雷达开机，WARM 灯亮，开始预热。", "Flip PWR up: the radar powers on and WARM lights while it warms up.", "pwr", 2.2,
               {"pwr": {"Pos": b(1)}, "warm": {"On": z(1)}}),
             S("预热完成：WARM 灭，PWR OK 亮。", "Warm-up done: WARM goes out, PWR OK lights.", "pwr_ok", 1.8,

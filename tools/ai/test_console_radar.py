@@ -56,6 +56,11 @@ STUBS[_SEATS] = STUBS[_SEATS].replace(
     "public static boolean isSeatedAt(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos c){return seated;}").replace(
     "public class ConsoleSeats{",
     "public class ConsoleSeats{public static boolean seated;public static boolean anySeated(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos c){return seated&&ConsoleWorld.core(sl,c)!=null;}")
+# operator = seated or standing within 8 blocks (real rule tested in test_console_fc with the real ConsoleOperator)
+STUBS["com/yourname/radaraddon/console/ConsoleOperator.java"] = (
+    "package com.yourname.radaraddon.console;public final class ConsoleOperator{public static boolean near;"
+    "public static java.util.List<net.minecraft.server.level.ServerPlayer> at(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos c){"
+    "java.util.List<net.minecraft.server.level.ServerPlayer> o=new java.util.ArrayList<>();for(net.minecraft.server.level.ServerPlayer p:sl.players())if(near||ConsoleSeats.isSeatedAt(p,c))o.add(p);return o;}}")
 _AI = "com/yourname/radaraddon/radar/AntennaIndex.java"
 
 
@@ -285,8 +290,8 @@ public class RadarChecks {
   wire(pp(pb,am,"ang"),cp("set.az_mark"));wire(pp(pb,rm,"val"),cp("set.rng_mark"));
   ConsolePart rk2=put(pb,ConsolePartTypes.KNOB,3,0);rk2.state.putByte("Detents",(byte)6);rk2.state.putFloat("Val",1f);wire(pp(pb,rk2,"val"),cp("set.range"));
   tick();ok(s().selected==0L,"no mark before the press");
-  // operator feedback (MARK / TO FC have no lamp of their own): action-bar messages to the seated operator
-  net.minecraft.server.level.ServerPlayer opr=new net.minecraft.server.level.ServerPlayer();net.minecraft.server.level.ServerLevel.PLAYERS.add(opr);boolean wasSeated=ConsoleSeats.seated;ConsoleSeats.seated=true;
+  // operator feedback (MARK / TO FC have no lamp of their own): action-bar messages to the operator standing at the console (no seat needed)
+  net.minecraft.server.level.ServerPlayer opr=new net.minecraft.server.level.ServerPlayer();net.minecraft.server.level.ServerLevel.PLAYERS.add(opr);boolean wasSeated=ConsoleSeats.seated;ConsoleOperator.near=true;
   fb.state.putBoolean("Down",true);tick();ok(net.minecraft.server.level.ServerPlayer.MSGS.equals(List.of("console.radar.handoff_nomark"))&&LockShipPacket.HANDOFFS.isEmpty(),"TO FC with nothing marked: told, nothing handed off: "+net.minecraft.server.level.ServerPlayer.MSGS);
   fb.state.putBoolean("Down",false);tick();
   mb.state.putBoolean("Down",true);tick();ok(s().selected==21L,"B mark: press selects the contact nearest the az x range mark crossing: "+s().selected);
@@ -295,7 +300,7 @@ public class RadarChecks {
   fb.state.putBoolean("Down",true);tick();ok(LockShipPacket.HANDOFFS.equals(List.of(23L)),"B send_fcr: press hands the selected target to the FCR: "+LockShipPacket.HANDOFFS);
   ticks(3);ok(LockShipPacket.HANDOFFS.size()==1,"B send_fcr: one hand-off per press");
   ok(net.minecraft.server.level.ServerPlayer.MSGS.get(net.minecraft.server.level.ServerPlayer.MSGS.size()-1).equals("console.radar.handoff_ok"),"TO FC tells the operator it was handed off");
-  ConsoleSeats.seated=wasSeated;net.minecraft.server.level.ServerLevel.PLAYERS.clear();
+  ConsoleSeats.seated=wasSeated;ConsoleOperator.near=false;net.minecraft.server.level.ServerLevel.PLAYERS.clear();
   mb.state.putBoolean("Down",false);fb.state.putBoolean("Down",false);tick();cut("set.mark");cut("set.send_fcr");
   am.state.putFloat("Ang",90f);mb.state.putBoolean("Down",true);fb.state.putBoolean("Down",true);ticks(3);
   ok(s().selected==23L&&LockShipPacket.HANDOFFS.size()==1,"B mark/send_fcr: cut -> presses do nothing");
