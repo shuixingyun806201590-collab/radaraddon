@@ -2237,9 +2237,8 @@ public class TrackSimProbe {
   sweepWorker = SHARD_K > 0 || System.getenv("TR5_ONLY") != null;
   // C R9 原型对比：TR5_PBD = 滑落那截按位置约束链（TrackChainPbd）
   TrackUnwind.PBD_CURL = System.getenv("TR5_PBD") != null;
-  // C R13 试验：PBD 里每子步按跟随引导放准销距、落地一带夹反折（默认关，见 TR-5 卡 C R13）
-  TrackChainPbd.FTL = System.getenv("TR5_FTL") != null;
-  TrackChainPbd.BEND = System.getenv("TR5_BEND") != null;
+  // C R14 分阶段：TR5_AIR = 只在整条离地（悬空断）时用物理链，贴地照现规则铺法
+  TrackUnwind.PBD_AIR = System.getenv("TR5_AIR") != null;
   boolean dumping = args.length > 0 && args[0].equals("dump");
   if (!(args.length > 0 && args[0].equals("tr5")) && !sweepWorker) groundRamp();
   // --tr5：只跑 TR-5 断带链条场景（开发时快速看；完整验收跑全部）

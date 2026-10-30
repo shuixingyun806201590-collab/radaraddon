@@ -347,7 +347,7 @@ public final class TrackUnwind {
 	 */
 	public void follow(double[] d) {
 		// PBD 关着（照旧按固定快慢滚）：客户端照旧自己铺，不跟
-		if (!PBD_CURL || d == null || d == followed || state < LAYING || d.length < SAVE_HEAD_V4 || (int) d[0] != SAVE_VERSION) return;
+		if (!(PBD_CURL || PBD_AIR) || d == null || d == followed || state < LAYING || d.length < SAVE_HEAD_V4 || (int) d[0] != SAVE_VERSION) return;
 		followed = d;
 		int tail = (int) d[SAVE_HEAD], n = (d.length - SAVE_HEAD_V4 - tail) / SAVE_PLATE;
 		if (tail < 0 || n < 0 || SAVE_HEAD_V4 + SAVE_PLATE * n + tail != d.length) return;
@@ -483,7 +483,7 @@ public final class TrackUnwind {
 		hasVel = false;
 		state = CIRCULATE;
 		// C R11 悬空断（车离地，环带哪儿都够不着地）：整条链按 PBD 从轮上滑落（下一 tick 有了车身速度再开始，{@link #freeStart}）
-		freePending = PBD_CURL && airborne(probe);
+		freePending = (PBD_CURL || PBD_AIR) && airborne(probe);
 		if (!freePending && !inZone(gapS())) startLaying(probe);
 	}
 
@@ -3158,6 +3158,11 @@ public final class TrackUnwind {
 	 * 全扫描不劣于现状才打开（TR-5 卡 C R10）；离线仿真 TR5_PBD 打开对比。
 	 */
 	static boolean PBD_CURL = false;
+	/**
+	 * C R14 分阶段上线（包内，台架 TR5_AIR）：只在整条离地（悬空断：环带没一处离地 < {@link #AIR_GAP}）时用物理链（{@link #freeStart}），
+	 * 贴地断照现规则铺法（滑落段的 PBD 是下一阶段，{@link #PBD_CURL}）。
+	 */
+	static boolean PBD_AIR = false;
 	private final TrackChainPbd[] pbd = {new TrackChainPbd(), new TrackChainPbd()};
 	/** 第 e 段正按 PBD 滑落；连续几 tick 挪得不到 {@link #CURL_SETTLE}。 */
 	private final boolean[] pbdOn = new boolean[2];
@@ -3382,8 +3387,16 @@ public final class TrackUnwind {
 		freeCalm = c.moved() < CURL_SETTLE ? freeCalm + 1 : 0;
 		boolean onCar = false;
 		for (int i = 0; i < c.pins() && !onCar; i++) onCar = c.onWheel(i);
-		// 落定 = 连着几 tick 不动、而且没有一处还搭在车的轮子上（搭着的振着会滑下来）
-		boolean calm = freeCalm >= 2 && c.age() >= FREE_MIN_AGE && !onCar;
+		// 落定 = 每个销都落稳冻住了（C R13 / R14：托在地面 / 已铺 / 冻住的链上静下来）；只看"这一 tick 挪得少"会在一圈立着的链刚开始塌、还慢的时候就铺
+		boolean all = true;
+		for (int i = 0; i < c.pins() && all; i++) all = c.frozen(i);
+		boolean calm = all && c.age() >= FREE_MIN_AGE && !onCar;
+		// 客户端那份（C R14 第一阶段）：自己不铺，等服务端铺完的结果到了，每个销以 {@link #GLIDE_V} 滑到服务端那块的两头，全到了按服务端位姿铺
+		// （服务端的结果一直没来：到期限后再等 4 s，自己铺）
+		if (follower && c.age() < FREE_MAX_AGE + 4.0) {
+			freeFollow(c);
+			return;
+		}
 		// 还搭在车上（协调定 C R12：被轮子托着的不算悬空）：不到期限也不硬铺——铺下就定在半空，车一走就悬着；接着按 PBD 挂在车上，滑下来再铺
 		if (!calm && (c.age() < FREE_MAX_AGE || onCar)) return;
 		if (!calm) forcedLays++;
@@ -3410,6 +3423,39 @@ public final class TrackUnwind {
 		state = DONE;
 		revision++;
 		syncEvents++;
+	}
+
+	/**
+	 * 客户端：服务端那份整条铺完了（{@link #follow} 记下了每块的位姿）——每个销往服务端对应那块的端头滑（第 i 个销 = 第 i 块近头 /
+	 * 最后一个 = 末块远头；近头取离此刻这个销近的那头），全都滑到了就一次按服务端的位姿铺完（与服务端逐块一致）。
+	 */
+	private void freeFollow(TrackChainPbd c) {
+		if (followOn.length < plates || c.pins() != plates + 1) return;
+		for (int j = 0; j < plates; j++) if (!followOn[j]) return;
+		double hl = 0.5 * step / 16.0;
+		boolean all = true;
+		for (int i = 0; i <= plates; i++) {
+			int j = Math.min(i, plates - 1), o = 6 * j;
+			double[] g = followTo;
+			double cp = Math.cos(g[o + 5]), tx = g[o + 3] * cp * hl, ty = Math.sin(g[o + 5]) * hl, tz = g[o + 4] * cp * hl;
+			double d1 = Math.pow(g[o] + tx - c.x(i), 2) + Math.pow(g[o + 1] + ty - c.y(i), 2) + Math.pow(g[o + 2] + tz - c.z(i), 2);
+			double d2 = Math.pow(g[o] - tx - c.x(i), 2) + Math.pow(g[o + 1] - ty - c.y(i), 2) + Math.pow(g[o + 2] - tz - c.z(i), 2);
+			double sg = d1 <= d2 ? 1.0 : -1.0;
+			if (!c.gliding(i)) c.glide(i, g[o] + sg * tx, g[o + 1] + sg * ty, g[o + 2] + sg * tz, GLIDE_V);
+			all &= c.arrived(i);
+		}
+		if (!all) return;
+		for (int j = 0; j < plates; j++) {
+			int o = 6 * j;
+			slot[j] = laid.add(followTo[o], followTo[o + 1], followTo[o + 2], followTo[o + 3], followTo[o + 4], followTo[o + 5], j);
+			seq[j] = nextSeq++;
+			followOn[j] = false;
+		}
+		laidF = 0;
+		laidR = plates - 1;
+		freeOn = false;
+		state = DONE;
+		revision++;
 	}
 
 	/** 画面：整条落着的每块画在它两个销之间（走向按两销连线的水平方向，竖着的按上一块，相邻两块横向夹角夹到 {@link #YAW_MAX}）。 */
