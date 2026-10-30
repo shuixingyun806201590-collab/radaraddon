@@ -66,6 +66,16 @@ public final class GroundCampLedger {
 		return hadRuntime || shipId != 0 || groundMode && !pendingMigration;
 	}
 
+	/** GV-8: the turret breaker opens on this failure ({@code turretFailsInRow} counts it; a bound tank resets it). */
+	public static boolean turretTrips(GroundCampRules r, int turretFailsInRow) {
+		return turretFailsInRow >= r.turretTripFails;
+	}
+
+	/** GV-8: how long ground AI pauses (static T-72s) when the breaker opens for the {@code trips}-th time in a row (0 = first). */
+	public static long turretPause(GroundCampRules r, int trips) {
+		return Math.min(r.turretPauseMax, (long) r.turretPauseBase << Math.min(4, Math.max(0, trips)));
+	}
+
 	/** Backoff after {@code fails} failed builds (ticks). */
 	public static long retryDelay(GroundCampRules r, int fails) {
 		return Math.min(r.retryMax, (long) r.retryBase << Math.min(5, Math.max(0, fails)));

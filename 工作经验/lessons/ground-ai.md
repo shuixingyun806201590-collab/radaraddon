@@ -1,12 +1,13 @@
 # 地面 AI 坦克经验入口（GV / RD）
 
 - 状态：入口页｜2026-10-30｜计划 [PL-007](../../docs/ai/plans/PL-007-ground-ai-tank-20261029.md)
-- 关键词：AI坦克 T-72 履带驾驶 炮塔 寻路 路网 桥 战术 战役 TR-6 回退 ground_ai
+- 关键词：AI坦克 T-72 履带驾驶 炮塔 寻路 路网 桥 战术 战役 TR-6 回退 ground_ai turret did not assemble 熔断
 
 | 主题 | 经验 |
 |---|---|
 | 驾驶 / 履带输出 | [ground-ai-drive](ground-ai-drive.md) |
 | 炮塔 / 射击 | [ground-turret](ground-turret.md) |
+| 炮塔装不上 / 刷了又没 / VS 建船断开 CBC 炮链 / 熔断（GV-8） | [ground-turret-assemble](ground-turret-assemble.md) |
 | 寻路 | [ground-nav](ground-nav.md) |
 | 战术（排、掩体、侧翼） | [groundtac](groundtac.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |

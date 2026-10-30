@@ -695,6 +695,23 @@ def evaluate(metrics, checks):
     return rows
 
 
+BUILD_JAVA = REPO / "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java"
+
+
+def gv8_gun_row(build_src):
+    """GV-8：火控瞄的那门炮在建船后真的还是一门 CBC 炮。VS 逐格搬方块 → CBC onRemoveCannon 断开 Connections → 炮座从耳轴组炮
+    invalidCannon（替身见 ground_blueprint.vs_relocate）；按 GroundTankBuild 源码顺序（建船后 restampData）重放，CBC 组炮须成 8 格。"""
+    import ground_blueprint as gb
+    import test_ground_blueprint as tb
+    _, blocks = gb.decode((gb.REPO / gb.NBT_REL).read_bytes())
+    gb.regroup(blocks)
+    moved = gb.vs_relocate(blocks)
+    final = gb.restamp(moved, blocks) if tb.build_restamps(build_src) else moved
+    ok, n = gb.cbc_cannon(final)
+    return (ok and n == 8, "static:gv8-gun-assembles-after-ship",
+            f"建船后 CBC 从耳轴组炮 {'成' if ok else 'invalidCannon'}（{n} 格；不重写 BE 时 {gb.cbc_cannon(moved)[1]} 格）")
+
+
 def static_checks():
     rows = []
     gun_dir = GUN
@@ -716,6 +733,7 @@ def static_checks():
              "src/main/java/com/yourname/radaraddon/mixin/cbc", "src/main/java/com/yourname/radaraddon/firecontrol",
              "src/main/java/com/yourname/radaraddon/client/OrdinanceTelRenderer.java"]
     d = subprocess.run(["git", "diff", "--stat", base, "--", *paths], cwd=REPO, capture_output=True, text=True)
+    rows.append(gv8_gun_row(BUILD_JAVA.read_text(encoding="utf-8")))
     rows.append((d.returncode == 0 and not d.stdout.strip(), "static:tel-untouched",
                  "ordnance/、mixin/create、mixin/cbc、firecontrol/ 与 " + base + " 无差异" + (" " + d.stdout.strip() if d.stdout.strip() else "")))
     return rows
@@ -771,8 +789,13 @@ def main():
         broke = [m for m in must if m in mrows and not mrows[m][0]]
         print(f"MUTATION {name}: " + ("killed by " + ", ".join(broke) if broke else "SURVIVED " + str({m: mrows.get(m) for m in must})))
         killed += 1 if broke else 0
-    print(f"MUTATIONS killed {killed}/{len(MUTATIONS)}")
-    return 0 if killed == len(MUTATIONS) else 1
+    # GV-8 源码变异（静态门）：去掉建船后的 BE 重写 → 火控那门炮组不起来
+    src = BUILD_JAVA.read_text(encoding="utf-8")
+    gv8_ok = src.count("\t\trestampData();\n") == 1 and not gv8_gun_row(src.replace("\t\trestampData();\n", ""))[0]
+    print("MUTATION gv8-no-restamp: " + ("killed by static:gv8-gun-assembles-after-ship" if gv8_ok else "SURVIVED"))
+    killed += 1 if gv8_ok else 0
+    print(f"MUTATIONS killed {killed}/{len(MUTATIONS) + 1}")
+    return 0 if killed == len(MUTATIONS) + 1 else 1
 
 
 if __name__ == "__main__":

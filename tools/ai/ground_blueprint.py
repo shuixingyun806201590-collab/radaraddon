@@ -458,8 +458,22 @@ def meta_for(blocks, profile):
 
 # ---------------- 校验 ----------------
 
+def is_cannon(b):
+    return b.name in (BREECH_ID, CHAMBER_ID, BARREL_ID)
+
+
+def conn(b, face):
+    return face in ((b.nbt or {}).get("Connections") or [])
+
+
+def linked(a, c, df):
+    """CBC CBCChecks.attachedCheckCannons / isConnectedToCannon：两块炮身沿轴相邻且 BE Connections 互相朝对方（df = c.f − a.f）。"""
+    fa, fc = ("south", "north") if df > 0 else ("north", "south")
+    return is_cannon(a) and is_cannon(c) and conn(a, fa) and conn(c, fc)
+
+
 def create_capture(blocks):
-    """模拟 Create 组装一级转台：从转台正上方一格起，按强力胶（两格同在一个胶盒里）与 CBC 炮身沿轴相连泛洪。"""
+    """模拟 Create 组装一级转台：从转台正上方一格起，按强力胶（两格同在一个胶盒里）与 CBC 炮身沿轴相连（Connections 互指）泛洪。"""
     by = {b.key(): b for b in blocks}
     start = (TEL[0], TEL[1] + 1, TEL[2])
 
@@ -469,9 +483,6 @@ def create_capture(blocks):
                 return True
         return False
 
-    def cannon(b):
-        return b.name in (BREECH_ID, CHAMBER_ID, BARREL_ID)
-
     seen, q = {start}, [start]
     while q:
         cur = q.pop()
@@ -480,11 +491,89 @@ def create_capture(blocks):
             if n in seen or n not in by or n == TEL:
                 continue
             a, c = by[cur], by[n]
-            axis = d[2] != 0 and cannon(a) and cannon(c)
+            axis = d[2] != 0 and linked(a, c, d[2])
             if glued(cur, n) or axis:
                 seen.add(n)
                 q.append(n)
     return seen
+
+
+# ---------------- GV-8：VS 建船搬方块 × CBC 拆块回调 ----------------
+
+def vs_order(blocks):
+    """VS 2.3.0-beta.10 createNewShipWithBlocks 的搬运顺序（同一区块段内）：下标 x + 16y + 256z，字节升序、字节内位 7→0。
+    顺序只影响谁先谁后；任何顺序下每对相邻炮身块都会断一侧。"""
+    def idx(b):
+        x, y, z = to_struct(b.r, b.u, b.f)
+        i = x + 16 * y + 256 * z
+        return (i // 8, -(i % 8))
+    return sorted(blocks, key=idx)
+
+
+def vs_relocate(blocks):
+    """模拟 VS RelocationUtilKt.relocateBlock 逐格：先存 BE NBT、removeBlockEntity，再 LevelChunk.setBlockState(from, AIR) →
+    服务端 onRemove → CBC BigCannonBaseBlock.onRemoveCannon：沿炮轴两侧、仍在世界里的同材质炮身块，把朝这一格的 Connections
+    清掉（setConnectedFace(·, false)）。搬到船坞的是各自被存下时的 NBT。返回船坞里的方块（新 Block，nbt 深拷贝）。"""
+    import copy
+    world = {b.key(): copy.deepcopy(b) for b in blocks}
+    yard = {}
+    for b in vs_order(blocks):
+        w = world.pop(b.key())
+        yard[b.key()] = copy.deepcopy(w)
+        if not is_cannon(w):
+            continue
+        for df, face in ((1, "north"), (-1, "south")):   # 邻块朝这一格的面
+            n = world.get((w.r, w.u, w.f + df))
+            if n is not None and is_cannon(n) and conn(n, face):
+                n.nbt = dict(n.nbt)
+                n.nbt["Connections"] = [x for x in n.nbt["Connections"] if x != face]
+    return [yard[b.key()] for b in blocks]
+
+
+def restamp(moved, blueprint):
+    """GroundTankBuild.restampData：建船后按蓝图把 BE 数据在船坞里再写一遍（此后不再有方块被移出世界）。"""
+    import copy
+    src = {b.key(): b for b in blueprint}
+    out = []
+    for b in moved:
+        b = copy.deepcopy(b)
+        if src[b.key()].nbt is not None:
+            b.nbt = copy.deepcopy(src[b.key()].nbt)
+        out.append(b)
+    return out
+
+
+def broken_links(blocks):
+    """炮身相邻对里 Connections 不互指的对数。"""
+    by = {b.key(): b for b in blocks}
+    n = 0
+    for b in blocks:
+        c = by.get((b.r, b.u, b.f + 1))
+        if is_cannon(b) and c is not None and is_cannon(c) and not linked(b, c, 1):
+            n += 1
+    return n
+
+
+def cbc_cannon(blocks):
+    """CBC MountedBigCannonContraption.collectCannonBlocks（炮座组炮，TK-005 assemblyPos = 耳轴格）：从耳轴沿炮轴两头走，
+    只走 Connections 互指的炮身块；两头开口类型相同（都 OPEN）→ invalidCannon。返回 (组成, 炮长)。"""
+    by = {b.key(): b for b in blocks}
+    start = by.get(TRUNNION)
+    if start is None or not is_cannon(start):
+        return False, 0
+    length, ends = 1, []
+    for df in (1, -1):
+        cur, end = start, "OPEN"
+        while True:
+            nxt = by.get((cur.r, cur.u, cur.f + df))
+            if nxt is None or not linked(cur, nxt, df):
+                break
+            cur, length = nxt, length + 1
+            end = "CLOSED" if cur.name == BREECH_ID else "OPEN"
+            if end != "OPEN":
+                break
+        ends.append(end)
+    return ends[0] != ends[1], length
 
 
 def check(blocks, meta=None, verbose=False):

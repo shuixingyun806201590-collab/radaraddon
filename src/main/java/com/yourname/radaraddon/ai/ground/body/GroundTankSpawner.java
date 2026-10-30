@@ -80,6 +80,15 @@ public final class GroundTankSpawner {
 		return b.result;
 	}
 
+	/** GV-8: the hull was made but the turret would not assemble ({@link GroundTurretWhy} code in {@link #turretWhy}). */
+	public static boolean turretFailed(GroundTankBuild b) {
+		return b.turretFailed;
+	}
+
+	public static String turretWhy(GroundTankBuild b) {
+		return b.turretWhy;
+	}
+
 	public static long shipId(GroundTankBuild b) {
 		return b.shipId;
 	}

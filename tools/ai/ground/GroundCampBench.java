@@ -62,6 +62,7 @@ public final class GroundCampBench {
 		StringBuilder sb = new StringBuilder();
 		if (mode.equals("all") || mode.equals("unit")) unit(sb);
 		if (mode.equals("all") || mode.equals("cycle")) cycle(sb);
+		if (mode.equals("all") || mode.equals("cycle") || mode.equals("turret")) turret(sb);
 		if (mode.equals("all") || mode.equals("eight")) {
 			m(sb, "camp_calib", "ms", GroundNavHarness.calibrate());
 			String list = args.length > 1 ? args[1] : "6,8,1000,8c,8f";
@@ -194,6 +195,9 @@ public final class GroundCampBench {
 				&& !GroundCampLedger.layWreck(false, false, 0, true, true));
 		c(sb, "ledger_static_block", GroundCampLedger.removeStaticBlock(true, true, false) && !GroundCampLedger.removeStaticBlock(false, true, false)
 				&& !GroundCampLedger.removeStaticBlock(true, true, true) && !GroundCampLedger.removeStaticBlock(true, false, false));
+		c(sb, "ledger_turret_breaker", !GroundCampLedger.turretTrips(r, 2) && GroundCampLedger.turretTrips(r, 3)
+				&& GroundCampLedger.turretPause(r, 0) == 12000 && GroundCampLedger.turretPause(r, 1) == 24000
+				&& GroundCampLedger.turretPause(r, 3) == 72000 && GroundCampLedger.turretPause(r, 9) == 72000);
 		c(sb, "ledger_retry", GroundCampLedger.retryDelay(r, 1) == 200 && GroundCampLedger.retryDelay(r, 5) == 2400 && GroundCampLedger.retryDelay(r, 9) == 2400);
 	}
 
@@ -325,7 +329,8 @@ public final class GroundCampBench {
 	static final class SimBuild {
 		long hull, start, doneAt;
 		int owner;
-		boolean fail;
+		/** {@code turret}: GV-8 — the hull was made, the turret would not assemble (GV-3 gives up after 40 attempts). */
+		boolean fail, turret;
 	}
 
 	/** Runtime (CampaignGroundTank): lost on a restart. */
@@ -372,6 +377,11 @@ public final class GroundCampBench {
 		double playerX = -3000, playerZ = 0;
 		boolean player = true;
 		int buildFailOnce = -1;
+		/** GV-8: every build's turret fails; the breaker (CampaignGroundTanks.turretFailed) mirrored. */
+		boolean turretFailAlways;
+		int turretFailsInRow, turretTrips;
+		long pauseUntil = Long.MIN_VALUE, lastPause;
+		int hullsWhilePaused;
 		/** After a restart, hulls are visible only from this tick (VS loads ships lazily). */
 		long hullsVisibleAt;
 		// metrics
@@ -402,10 +412,15 @@ public final class GroundCampBench {
 			hulls.remove(id);
 		}
 
+		/** CampaignGroundTanks.enabled: config on and the GV-8 turret breaker closed. */
+		boolean enabled() {
+			return groundAi && clock >= pauseUntil;
+		}
+
 		/** One campaign tick. */
 		void tick() {
 			clock++;
-			if (!groundAi) {
+			if (!enabled()) {
 				if (!rts.isEmpty() && clock % 20 == 0) revertAll();
 				sweepAbandoned();
 				// CampaignBases: static blocks laid for T-72s near a player (one a second)
@@ -467,6 +482,9 @@ public final class GroundCampBench {
 			maxLive = Math.max(maxLive, live);
 			if (!groundAi && clock - offAt > 40) {
 				for (SimHull h : hulls.values()) if (!h.elsewhere && !abandonedInFlight(h.id)) hullsWhileOff++;
+			}
+			if (groundAi && clock < pauseUntil && clock - (pauseUntil - lastPause) > 40) {
+				for (SimHull h : hulls.values()) if (!h.elsewhere && !abandonedInFlight(h.id)) hullsWhilePaused++;
 			}
 		}
 
@@ -660,7 +678,16 @@ public final class GroundCampBench {
 				if (clock < b.doneAt) continue;
 				rt.build = null;
 				SimPlatoon p = platoons.get(rt.platoon);
-				int v = GroundCampLedger.buildDone(!b.fail, u.alive, p != null && p.real, groundAi);
+				int v = GroundCampLedger.buildDone(!b.fail, u.alive, p != null && p.real, enabled());
+				if (b.turret) {   // CampaignGroundTanks.turretFailed
+					turretFailsInRow++;
+					if (GroundCampLedger.turretTrips(r, turretFailsInRow)) {
+						lastPause = GroundCampLedger.turretPause(r, turretTrips);
+						pauseUntil = clock + lastPause;
+						turretTrips++;
+						turretFailsInRow = 0;
+					}
+				}
 				if (v != GroundCampLedger.BIND) {
 					if (b.fail) hulls.remove(b.hull);   // a failed GV-3 build leaves its hull: the director deletes it
 					else deleteHull(b.hull);
@@ -677,6 +704,8 @@ public final class GroundCampBench {
 				u.gvBuild = 0;
 				rt.tac = true;
 				p.fails = 0;
+				turretFailsInRow = 0;
+				turretTrips = 0;
 			}
 			for (SimPlatoon p : platoons.values()) {
 				if (!p.real || clock < p.retryAt) continue;
@@ -689,8 +718,10 @@ public final class GroundCampBench {
 					b.start = clock;
 					b.owner = u.id;
 					b.doneAt = clock + 8;
-					b.fail = u.id == buildFailOnce;
-					if (b.fail) buildFailOnce = -1;
+					b.fail = u.id == buildFailOnce || turretFailAlways;
+					if (u.id == buildFailOnce) buildFailOnce = -1;
+					b.turret = turretFailAlways;
+					if (b.turret) b.doneAt = clock + 4 + 40;   // GV-3: 3 steps, then 40 assembly attempts
 					rt.build = b;
 					buildsStarted++;
 					active++;
@@ -718,7 +749,7 @@ public final class GroundCampBench {
 				u.shipId = 0;
 			}
 			if (rt != null && rt.build != null) abandon(rt);
-			boolean lay = GroundCampLedger.layWreck(laid, rt != null, sid, groundAi, u.staticBlock);
+			boolean lay = GroundCampLedger.layWreck(laid, rt != null, sid, enabled(), u.staticBlock);
 			u.live = false;
 			if (!lay) return;
 			u.diag = "gv_wreck";
@@ -900,6 +931,34 @@ public final class GroundCampBench {
 		int far1 = 0;
 		for (SimUnit u : w.units) if (u.node == 1 && u.live) far1++;
 		m(sb, s, "node1LiveEver", far1);
+	}
+
+	/**
+	 * GV-8: every turret fails (an environment fault, the same on each tank): the breaker pauses ground AI (static T-72s, no hulls)
+	 * instead of deleting and rebuilding hulls every few seconds; once the fault is gone the tanks come back after the pause.
+	 */
+	static void turret(StringBuilder sb) {
+		String s = "camp_turret";
+		Sim w = new Sim();
+		double[][] at0 = {{-150, 40}, {-100, -60}, {-40, 120}, {60, -100}, {130, 30}};
+		for (int i = 0; i < 5; i++) w.units.add(new SimUnit(i, 0, at0[i][0], at0[i][1]));
+		w.roads = new GroundRoadGraph();
+		w.playerX = -450;
+		w.playerZ = 0;
+		w.turretFailAlways = true;
+		w.run(36000);   // 30 min
+		m(sb, s, "builds30min", w.buildsStarted);
+		m(sb, s, "trips", w.turretTrips);
+		m(sb, s, "hullsWhilePaused", w.hullsWhilePaused);
+		m(sb, s, "staticWhilePaused", w.staticPlaced);
+		m(sb, s, "maxHullsPerUnit", w.maxHullsPerUnit);
+		m(sb, s, "orphansPaused", w.orphans());
+		// the fault is fixed: after the running pause the static blocks come off and the five become real
+		w.turretFailAlways = false;
+		w.run(Math.max(0, w.pauseUntil - w.clock) + 2400);
+		m(sb, s, "liveAfterFix", w.liveUnits());
+		m(sb, s, "staticBesideLive", staticBesideLive(w));
+		m(sb, s, "tripsAfterFix", w.turretTrips);
 	}
 
 	static int count(Sim w, boolean staticBlock, int node) {

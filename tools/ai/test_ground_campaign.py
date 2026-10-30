@@ -6,6 +6,8 @@
   2. cycle：替身世界上的 GV-5 生命周期（生成、虚拟化往返、重载挂接（船体晚到）、建造中停服、旧静态 T-72 迁移、击杀残骸一次、
      ground_ai 开关回退、DIM-1 异维度船体不删），每步决策都来自与游戏侧 CampaignGroundTanks 相同的纯类；
   3. eight：8 辆真车（2 排 × 4，GV-1/2/3/4 全链）对 3 个脚本玩家的主线程预算：每车 ms/拍、寻路合计 ms/tick、射线 / tick 与配额；
+  2b. turret（GV-8）：每辆的炮塔都装不上（环境故障）时，3 次连续失败熔断：暂停地面 AI（静态 T-72、不留船体）并加倍退避，
+     不再每十几秒删船重建；故障消失后暂停到期，坦克重新实体化；
   4. static：DIM-1 / FakeLevel / 顶层类无 lambda / 不加主通道 / 不改注册 / 存档只加可选键 / 物理线程无新增工作；
   5. mutants：改坏一处，对应门必须失败。
 Run: python tools/ai/test_ground_campaign.py [--verbose] [--no-mutants]
@@ -70,6 +72,18 @@ GATES = [
     (CYCLE, "node0VirtualEnd", "<=", 0, "结束时节点 0 全部实体（玩家在旁）"),
     (CYCLE, "node1LiveEver", "<=", 0, "3 km 外的节点 1 从未实体化"),
 ]
+TURRET = "camp_turret"
+GATES += [
+    (TURRET, "builds30min", "<=", 12, "炮塔总装不上：30 min 内建造 ≤ 12 次（熔断 10 → 20 min；不熔断约 75 次）"),
+    (TURRET, "trips", ">=", 2, "连续 3 次炮塔失败就熔断（30 min 内两次）"),
+    (TURRET, "hullsWhilePaused", "<=", 0, "暂停期间不留船体"),
+    (TURRET, "staticWhilePaused", ">=", 4, "暂停期间节点退回静态 T-72（与 ground_ai 0 同路径）"),
+    (TURRET, "maxHullsPerUnit", "<=", 1, "每单位最多一条船体"),
+    (TURRET, "orphansPaused", "<=", 0, "无孤儿船体"),
+    (TURRET, "liveAfterFix", ">=", 5, "故障消失：暂停到期后 5 车重新实体化"),
+    (TURRET, "staticBesideLive", "<=", 0, "静态方块与真坦克不并存"),
+    (TURRET, "tripsAfterFix", "<=", 0, "建成一辆即清零熔断计数"),
+]
 EIGHT = f"camp_eight_{GAME_RAYS}"
 EIGHT_CAP = f"camp_eight_{GAME_RAYS}_cap"
 # 墙钟门按 GV-2 的机器校准折算（test_ground_nav.py：CALIB = 固定地形派生层构建 ms，作者机参考 38 ms；门槛 × max(1, CALIB / 38)）
@@ -113,6 +127,10 @@ MUTANTS = [
     ("不拆旧静态方块", CAMP / "GroundCampLedger.java", "return loaded && isT72Block && !wreck;", "return false;",
      [("unit", "ledger_static_block"), (CYCLE, "migrated")]),
     ("残骸不止一次", CAMP / "GroundCampLedger.java", "if (alreadyLaid) return false;", "", [("unit", "ledger_wreck"), (CYCLE, "wrecks")]),
+    ("GV-8 炮塔失败不熔断（照旧删船重建）", CAMP / "GroundCampLedger.java", "return turretFailsInRow >= r.turretTripFails;", "return false;",
+     [("unit", "ledger_turret_breaker"), (TURRET, "builds30min")]),
+    ("GV-8 熔断不加倍", CAMP / "GroundCampLedger.java", "(long) r.turretPauseBase << Math.min(4, Math.max(0, trips))", "(long) r.turretPauseBase",
+     [("unit", "ledger_turret_breaker")]),
     ("射线不跳过本车", CAMP / "GroundRayTrim.java", "\t\treturn t[1];\n", "\t\treturn 0.0;\n", [("unit", "ray_start_inside"), ("unit", "ray_sight_own_hull")]),
     ("打到目标载具自己的船体算挡住", CAMP / "GroundRayTrim.java", "if (hitShip != 0 && endInHitShip) return CLEAR;", "",
      [("unit", "ray_verdict"), ("unit", "ray_sight_own_hull")]),
@@ -229,6 +247,14 @@ def static_checks():
     rows.append(("rules:rays", m is not None and int(m.group(1)) == GAME_RAYS, f"GroundCampRules.raysPerTick = {GAME_RAYS}（由 eight 台的配额对比选定）"))
     rows.append(("rules:nav-1ms", "navNanosPerTick = 1_000_000L" in rules and "navBudget.nanosPerTick = RULES.navNanosPerTick" in tanks,
                  "游戏内 GroundNavBudget.nanosPerTick = 1 ms"))
+    rows.append(("gv8:breaker-wired", "GroundCampLedger.turretTrips(RULES, turretFailsInRow)" in tanks
+                 and "d.config.get(\"ground_ai\") >= 0.5 && d.clock >= pauseUntil" in tanks
+                 and "if (GroundTankSpawner.turretFailed(b)) turretFailed(d, rt, GroundTankSpawner.turretWhy(b));" in tanks
+                 and "turretFailsInRow = 0;\n\t\t\tturretTrips = 0;" in tanks,
+                 "GV-8：游戏侧熔断与替身同一条规则（失败计数、enabled 暂停、建成清零）"))
+    rows.append(("gv8:why-in-result", "turret did not assemble after \" + tries + \" attempts: \" + why[0]" in build
+                 and "GroundTurretProbe.explain(this, yard)" in build,
+                 "GV-8：炮塔失败结果写出具体返回路径与证据（不再是一句 turret did not assemble）"))
     hits = (SRC / "campaign/CampaignCbcHits.java").read_text(encoding="utf-8")
     rows.append(("kill:kinetic-ledger", "CampaignGroundTanks.hullUnit(l,pos)" in hits and "TrackArmor.isTrack" in hits,
                  "真坦克车体吃 CBC 动能弹 = 旧 T-72 同一伤害式；履带格交给 TR-4"))
@@ -240,7 +266,7 @@ def run_mutant(javac, java, mut):
     text = path.read_text(encoding="utf-8")
     if text.count(old) != 1:
         return False, f"mutation anchor not found once ({text.count(old)})"
-    modes = sorted({"unit" if s == "unit" else "cycle" if s == CYCLE else "eight" for s, _ in expect})
+    modes = sorted({"unit" if s == "unit" else "cycle" if s == CYCLE else "turret" if s == TURRET else "eight" for s, _ in expect})
     with tempfile.TemporaryDirectory(prefix="radar-camp-mut-") as folder:
         mf = Path(folder) / path.name
         mf.write_text(text.replace(old, new), encoding="utf-8")

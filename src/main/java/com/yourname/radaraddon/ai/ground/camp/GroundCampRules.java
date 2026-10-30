@@ -25,6 +25,12 @@ public final class GroundCampRules {
 	public double marchStep = 40.0, marchSnap = 400.0;
 	/** A build that fails waits this long (ticks, doubling up to {@link #retryMax}) before the platoon tries again. */
 	public int retryBase = 100, retryMax = 2400;
+	/**
+	 * GV-8 turret breaker: this many builds in a row whose hull was made but whose turret would not assemble (no tank bound in between)
+	 * pause ground AI like {@code ground_ai 0} (static T-72 blocks) for {@link #turretPauseBase} ticks, doubling per trip up to
+	 * {@link #turretPauseMax}; a failure that repeats on every tank is not retried every few seconds.
+	 */
+	public int turretTripFails = 3, turretPauseBase = 12000, turretPauseMax = 72000;
 	/** Spawn spot search round the virtual position: rings every {@link #spotStep} m out to {@link #spotRings}, 8 bearings a ring. */
 	public double spotStep = 6.0;
 	public int spotRings = 4;
