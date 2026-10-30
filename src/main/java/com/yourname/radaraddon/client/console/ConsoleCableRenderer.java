@@ -29,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * 核心 BER：一次画全台线缆（TK-007 §3.10，A3 修订）。<b>线走背面</b>：端子 → 穿过面板 → 背面 / 台下直角线槽 → 目标背面 → 穿出，
- * 正面只画端子上的插头；颜色按 {@link ConsoleSignal}（A+ 整根信号色，V 黑身 + 琥珀环），E 脉冲闪白 100 ms。
+ * 正面不画插头 / 端子座（A3 r5：接线座在背面穿出处）；颜色按 {@link ConsoleSignal}（A+ 整根信号色，V 黑身 + 琥珀环），E 脉冲闪白 100 ms。
  * <b>接线示意</b>：手持线缆 / 剪线钳时另用半透明缓冲在正面画旧悬链（便于点选、剪线），平时不画。
  * 折线缓存按 {@code graph.version()} 重建；&gt; 48 格不画线缆，&gt; 96 格整台不画；近（&lt; 24 格）方管 4 面，远 2 面。
  * 船上：全部用方块局部坐标画在核心 BER 的 PoseStack 里（不变量 10）；距离判断用 {@link SensorDisplayRenderer#blockWorldCenter}。
@@ -107,9 +107,10 @@ public final class ConsoleCableRenderer implements BlockEntityRenderer<ConsoleCo
                 if (cable.type() == ConsoleSignal.E && flashing(mc.level, core, c, cable, now)) colour = C_FLASH;
                 if (cable == hoverCable) colour = C_HILITE;
                 ConsoleCableMesh.route(mesh, c.paths.get(i), cable.type(), colour, near);
-                double[][] ends = c.plugs.get(i);
-                if (near) for (double[] e : ends) {
-                    ConsoleCableMesh.plug(mesh, new double[]{e[0], e[1], e[2]}, new double[]{e[3], e[4], e[5]}, cable.type(), colour);
+                if (near) {
+                    // A3 r5：接线座在背面穿出处，正面不画插头
+                    ConsoleCableMesh.backPlug(mesh, c.paths.get(i), true, cable.type());
+                    ConsoleCableMesh.backPlug(mesh, c.paths.get(i), false, cable.type());
                 }
             }
             if (wiring && !c.cables.isEmpty()) {

@@ -151,7 +151,7 @@ def block_quads(blocks):
             texname = "panel_side"
             if kind == "FRAME":
                 texname = "frame"
-            elif kind == "CORE" and name == facing.lower():
+            elif kind == "CORE" and name in ("north", "south", "east", "west"):
                 texname = "core_front"
             elif kind == "WALL" and name == facing.lower():
                 texname = "panel_face"

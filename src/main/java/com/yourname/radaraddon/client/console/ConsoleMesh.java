@@ -129,8 +129,9 @@ public final class ConsoleMesh {
             e1x = cx - ax; e1y = cy - ay; e1z = cz - az; e2x = dx - ax; e2y = dy - ay; e2z = dz - az;
             nx = e1y * e2z - e1z * e2y; ny = e1z * e2x - e1x * e2z; nz = e1x * e2y - e1y * e2x;
         }
-        if (sp.material) {
-            float[] uv = worldUv(nx, ny, nz, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
+        {
+            // A3 r5：所有贴图都按几何 1:1 取像素（32 texel/方块）；材质起点按位置错开，贴花从贴图左上角取
+            float[] uv = worldUv(sp.material, nx, ny, nz, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
             au = uv[0]; av = uv[1]; bu = uv[2]; bv = uv[3]; cu = uv[4]; cv = uv[5]; du = uv[6]; dv = uv[7];
         }
         int s = sp.ordinal(), c = glow ? argb : shade(argb);
@@ -141,14 +142,15 @@ public final class ConsoleMesh {
         quads++;
     }
 
-    /** 材质 texel 密度：每单位（部件 = 1 格）8 texel */
-    public static final float TEXELS_PER_UNIT = 8f;
+    /** 贴图密度：每单位（部件 = 1 格 = 1/4 方块）4 texel = 16 texel/方块，与原版方块同（A3 r6，用户"改成 16x16"） */
+    public static final float TEXELS_PER_UNIT = 4f;
 
     /**
-     * 材质 UV：按局部法线主轴把四点投到面上（Z 面 = x,−y；X 面 = y,−z；Y 面 = x,−z），乘恒定密度；
-     * 起点按位置错开（取模 8）免得每块都从同一角取样；超出 16 texel 的面整体等比缩进贴图（不拉伸）。
+     * UV：按局部法线主轴把四点投到面上（Z 面 = x,−y；X 面 = y,−z；Y 面 = x,−z），乘恒定密度（4 texel/格 = 16/方块）；
+     * 材质起点按位置错开（取模 8）免得每块都从同一角取样，贴花从 (0,0) 起（贴图左上角画成该面的实际像素尺寸）；
+     * 超出 16 texel 的面整体等比缩进贴图。
      */
-    static float[] worldUv(float nx, float ny, float nz, float... p) {
+    static float[] worldUv(boolean material, float nx, float ny, float nz, float... p) {
         float ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
         float[] u = new float[4], v = new float[4];
         for (int i = 0; i < 4; i++) {
@@ -160,17 +162,17 @@ public final class ConsoleMesh {
             v[i] *= TEXELS_PER_UNIT;
         }
         float[] out = new float[8];
-        fit(u, out, 0);
-        fit(v, out, 1);
+        fit(u, out, 0, material);
+        fit(v, out, 1, material);
         return out;
     }
 
-    private static void fit(float[] c, float[] out, int k) {
+    private static void fit(float[] c, float[] out, int k, boolean material) {
         float lo = Math.min(Math.min(c[0], c[1]), Math.min(c[2], c[3]));
         float hi = Math.max(Math.max(c[0], c[1]), Math.max(c[2], c[3]));
         float ext = hi - lo;
         float scale = ext > 16f ? 16f / ext : 1f;
-        float start = (float) Math.floorMod((int) Math.floor(lo), 8);
+        float start = material ? (float) Math.floorMod((int) Math.floor(lo), 8) : 0f;
         if (start + ext * scale > 16f) start = Math.max(0f, 16f - ext * scale);
         for (int i = 0; i < 4; i++) out[i * 2 + k] = start + (c[i] - lo) * scale;
     }
