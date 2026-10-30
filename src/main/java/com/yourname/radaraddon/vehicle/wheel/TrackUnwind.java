@@ -253,6 +253,7 @@ public final class TrackUnwind {
 		this.count = Math.max(GAP + TAIL + 2, count);
 		this.plates = this.count - GAP;
 		this.laid = new TrackChainLayer(kind);
+		this.live = new TrackChainLayer(kind);
 		this.slot = new int[plates];
 		this.seq = new int[plates];
 		this.coupled = new boolean[plates];
@@ -318,6 +319,15 @@ public final class TrackUnwind {
 	public double hangLength() { return hang; }
 	/** 已定住的板（世界坐标，标签 = 链上第几块）。 */
 	public TrackChainLayer layer() { return laid; }
+
+	/**
+	 * 正在整条落的物理链里托在地面 / 链上的板（两头的销都落着、都没搭在车轮上——被轮子从上面压着的照算）：车的接地里同已铺的板（协调定 C R20：
+	 * 车慢降落在链上，不压穿）；
+	 * 没在整条落 = null。每 tick {@link #freeStep} 重建。
+	 */
+	public TrackChainLayer liveLayer() {
+		return freeOn && live.count() > 0 ? live : null;
+	}
 
 	// ---- C R10 / R11 同步：服务端说了算铺下的结果 ----
 
@@ -3234,10 +3244,10 @@ public final class TrackUnwind {
 		return freeUsed && Double.isFinite(a) ? Math.max(0.0, freeC.age() - a) : 0.0;
 	}
 
-	/** 整条落着、这一 tick 有销碰着车（车轮）：离线 settleT 从整条离开车那一刻起量（协调定 C R19）。 */
+	/** 整条落着、这一 tick 有销搭在车上（车轮；被停着的车压在下面的不算，C R20）：离线 settleT 从整条离开车那一刻起量（协调定 C R19）。 */
 	boolean onVehicle() {
 		if (!freeOn) return false;
-		for (int i = 0; i < freeC.pins(); i++) if (freeC.onWheel(i)) return true;
+		for (int i = 0; i < freeC.pins(); i++) if (freeC.onWheelTop(i)) return true;
 		return false;
 	}
 
@@ -3258,7 +3268,7 @@ public final class TrackUnwind {
 	boolean drapedRest() {
 		if (!freeOn || freeC.pins() < 2) return false;
 		boolean wheel = false;
-		for (int i = 0; i < freeC.pins() && !wheel; i++) wheel = freeC.onWheel(i);
+		for (int i = 0; i < freeC.pins() && !wheel; i++) wheel = freeC.onWheelTop(i);
 		return wheel && freeC.grounded(0) && freeC.grounded(freeC.pins() - 1) && freeC.moved() < 0.01;
 	}
 
@@ -3299,6 +3309,8 @@ public final class TrackUnwind {
 	private int[] runTag = new int[0];
 	private final TrackChainPbd freeC = new TrackChainPbd();
 	private int freeCalm;
+	/** {@link #liveLayer}（瞬态，不存盘）。 */
+	private final TrackChainLayer live;
 	/**
 	 * 整条落：最后一次有销碰着车（车轮）是在哪一刻（{@link TrackChainPbd#age} 口径，s；断那一刻 = 0）。硬铺的钟从整条离开车那一刻起（协调定 C R19：
 	 * 还碰着车的绝不硬铺，搭着 / 被车带着走是物理，照算）。不存盘：读档接着落时从读回那一刻重新起。
@@ -3430,6 +3442,16 @@ public final class TrackUnwind {
 		}
 	}
 
+	/** {@link #liveLayer}：两头的销都托在地面 / 链上（或睡着）、都没搭在车轮上的板，按铺下同样的摆法。 */
+	private void liveRebuild(TrackChainPbd c) {
+		live.clear();
+		for (int j = 0; j + 1 < c.pins(); j++) {
+			if (!c.grounded(j) || !c.grounded(j + 1) || c.onWheelTop(j) || c.onWheelTop(j + 1)) continue;
+			double dx = c.x(j + 1) - c.x(j), dy = c.y(j + 1) - c.y(j), dz = c.z(j + 1) - c.z(j), hh = Math.sqrt(dx * dx + dz * dz);
+			live.add(0.5 * (c.x(j) + c.x(j + 1)), 0.5 * (c.y(j) + c.y(j + 1)), 0.5 * (c.z(j) + c.z(j + 1)), hh > 1e-9 ? dx : 1.0, hh > 1e-9 ? dz : 0.0, Math.atan2(dy, hh), j);
+		}
+	}
+
 	/** 整条落的这一 tick：地面高度格（方块 + 地上的链）、车上还在的轮子（负重轮 / 端轮，整圈挡）。 */
 	private void freeColliders(WheelHeightProbe probe) {
 		TrackChainPbd c = freeC;
@@ -3487,9 +3509,11 @@ public final class TrackUnwind {
 		// 存盘的状态每 tick 都变了（方块实体记改动：区块卸载 / 存档时存的是此刻的销，读回从这里接着落，不是早先存的那一刻）
 		revision++;
 		freeCalm = c.moved() < CURL_SETTLE ? freeCalm + 1 : 0;
+		// 链还在车上 = 有销搭在 / 贴着车轮（C R20：睡着搭在停着的车上的照算，车一动就醒；被停着的车压在下面的不算——那是车停在链上）
 		boolean onCar = false;
-		for (int i = 0; i < c.pins() && !onCar; i++) onCar = c.onWheel(i);
+		for (int i = 0; i < c.pins() && !onCar; i++) onCar = c.onWheelTop(i);
 		if (onCar) freeLeft = c.age();
+		liveRebuild(c);
 		// 落定 = 每个销都落稳冻住了（C R13 / R14：托在地面 / 已铺 / 冻住的链上静下来）；只看"这一 tick 挪得少"会在一圈立着的链刚开始塌、还慢的时候就铺
 		boolean all = true;
 		for (int i = 0; i < c.pins() && all; i++) all = c.frozen(i);

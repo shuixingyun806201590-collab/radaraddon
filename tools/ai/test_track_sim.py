@@ -439,7 +439,12 @@ public class TrackSimProbe {
  /** ramp = 链条四边斜边宽（同 TrackBlockEntity：按这一格横向速度加宽，TrackChainProbe.ramp）。 */
  WheelHeightProbe chainProbe(int skip, double ramp) {
   List<TrackChainLayer> ls = new ArrayList<>(groundChains);
-  for (int s = 0; s < 2; s++) if (s != skip && unw[s] != null && unw[s].state() == TrackUnwind.LAYING) ls.add(unw[s].layer());
+  for (int s = 0; s < 2; s++) if (s != skip && unw[s] != null && unw[s].state() == TrackUnwind.LAYING) {
+   ls.add(unw[s].layer());
+   // C R20 同 TrackBlockEntity.groundProbe：正在整条落、托在地上的物理链也是接地
+   TrackChainLayer live = unw[s].liveLayer();
+   if (live != null) ls.add(live);
+  }
   return TrackChainProbe.wrap(baseProbe(), ls, ramp);
  }
  /** 本侧环带（同 measureDraw：画面减震、端轮随减震、负重轮没了不进环带）；us / lost 回填。 */
@@ -678,6 +683,8 @@ public class TrackSimProbe {
   qx = nx / nl; qy = ny / nl; qz = nz / nl; qw = nw / nl;
   // C R11 悬空（airUnwind_）：车身按给定速度平移、姿态不动（悬在空中，轮子全伸开）
   if (hoverOn) {
+   // C R20：慢降按接地停——轮子托住车（接地力 ≥ 车重）就不再降（接地含正在整条落、托在地上的物理链，车落在链上不压穿），不写死降到底
+   if (hoverV.y < 0 && contactF.y >= mass * WheelTuning.G) hoverV = new WheelVec(hoverV.x, 0, hoverV.z);
    hoverP = hoverP.addScaled(hoverV, DT);
    // 慢降到停在地上那么高就不再降（悬着的是车身，不穿地）
    if (hoverP.y < hoverFloor) { hoverP = new WheelVec(hoverP.x, hoverFloor, hoverP.z); hoverV = new WheelVec(hoverV.x, 0, hoverV.z); }
@@ -1545,6 +1552,15 @@ public class TrackSimProbe {
    over = Math.max(over, Math.max(boxPen(L, i, k), boxPen(L, k, i)));
   }
   double hp = 0.4 * TrackPose.LINK_PITCH / 16.0;
+  // C R20 ④：物理链整堆同一刻铺下，先后 = 链上序号、不是谁压谁 → 支承按几何：脚印盖住这一点、上表面低于这块板这一点中线的非邻块里最高的那个面
+  boolean geo = u.physical();
+  TrackChainLayer[] one = new TrackChainLayer[geo ? u.plates : 0];
+  for (int q = 0; q < one.length; q++) {
+   int iq = u.slotOf(q);
+   if (iq < 0) continue;
+   one[q] = new TrackChainLayer(kind);
+   one[q].add(L.x(iq), L.y(iq), L.z(iq), L.headX(iq), L.headZ(iq), L.pitch(iq), q);
+  }
   // 陷：按定住先后，每块沿板轴前中后三点板底（齿尖）不低于下面的方块 / 先定住的非邻块（板底以下的）
   for (int sq = 0; sq < u.plates; sq++) {
    int j = -1;
@@ -1555,7 +1571,15 @@ public class TrackSimProbe {
    for (int e = -1; e <= 1; e++) {
     double px = L.x(i) + L.headX(i) * c * hp * e, pz = L.z(i) + L.headZ(i) * c * hp * e;
     double bottom = L.y(i) + sn * hp * e - L.bottomOff * c;
-    double sup = terrain.h(px, pz), ct = sofar.top(px, pz, 0.01, j, -1.0, bottom + 0.05);
+    double sup = terrain.h(px, pz), ct = Double.NaN;
+    if (geo) {
+     double yc = L.y(i) + sn * hp * e;
+     for (int q = 0; q < one.length; q++) {
+      if (Math.abs(q - j) < 2 || one[q] == null) continue;
+      double tq = one[q].top(px, pz, 0.01, -1, -1.0, Double.POSITIVE_INFINITY);
+      if (tq < yc && !(tq <= ct)) ct = tq;
+     }
+    } else ct = sofar.top(px, pz, 0.01, j, -1.0, bottom + 0.05);
     if (ct > sup) sup = ct;
     sink = Math.max(sink, sup - bottom);
    }
@@ -2952,7 +2976,7 @@ public class TrackSimProbe {
         : p.shootEnd(1, true, 42, p.shellAt(1, true, 200.0, 0.0), TrackDamage.BIG_AP, 0.3);
       p.snapTag = "air" + (int) ups[hi] + mvs[mi] + brs[bi];
       // C R13 协调定 ①：下段正中断、静止 / 慢降、两边差 ≤ 1 块 → 挂在车上是物理真实，免 done / settleT（照查不悬空 / 不互插）；
-      // ②：5 格端轮断、静止 / 慢降 → settleT 上限 = (滑完上段 + 自由落体) × 1.3，不超 6 s
+      // ②（5 格端轮断 settleT 上限按滑完上段 + 自由落体放宽）C R20 作废：settleT 从离开车起量，已不含滑上段，回到 3 s
       {
        double[] q = new double[4];
        double zmin = 1e9, zmax = -1e9, ymin = 1e9, ymax = -1e9, zc = -8.0 * (NC - 1), best = 1e18, sb = 0.0, topY = -1e9, st = 0.0;
@@ -2967,11 +2991,6 @@ public class TrackSimProbe {
        boolean sym = Math.abs(l1 - l2) <= TrackPose.LINK_PITCH + 1e-6;
        out(sc, "drape", bi == 1 && mi != 2 && sym ? 1 : 0);
        out(sc, "drapeDiff", Math.abs(l1 - l2) / TrackPose.LINK_PITCH);
-       if (hi == 1 && bi == 2 && mi != 2) {
-        double hh = ups[hi] + (ymax - ymin) / 16.0, lt = (zmax - zmin) / 16.0, ll = lp0.length / 16.0, acc = WheelTuning.G * hh / ll;
-        double est = Math.sqrt(2.0 * lt / acc) + Math.sqrt(2.0 * hh / WheelTuning.G);
-        out(sc, "settleBound", Math.min(6.0, 1.3 * est));
-       }
       }
       double settle = 99.0, leftT = 0.0;
       // C R19：搭着 / 被车带着走的链照算不铺，场景加长到 24 s（不算放宽）
@@ -3937,7 +3956,7 @@ GATES = [
 ] + [
     ("airUnwind_", "broke", ">=", 1, "TR-5 C R11 悬空断带场景有效：确实断了"),
     ("airUnwind_", "done", ">=", 1, "TR-5 C R11 悬空断带（用户 10-30「悬空摧毁履带就穿帮」）：整条链从轮上滑落、掉到地上铺完"),
-    ("airUnwind_", "settleT", "<=", 3.0, "TR-5 C R11 悬空断带：断后 ≤ 3 s 落到地上落稳（铺完）（C R19：从整条离开车那一刻起量到静下来；C R13：5 格端轮断静止 / 慢降按 (滑完上段 + 自由落体) × 1.3、≤ 6 s；下段正中对称断静止 / 慢降免）"),
+    ("airUnwind_", "settleT", "<=", 3.0, "TR-5 C R11 悬空断带：断后 ≤ 3 s 落到地上落稳（铺完）（C R19：从整条离开车那一刻起量到静下来；C R20：5 格端轮断的放宽作废；下段正中对称断静止 / 慢降免）"),
     ("airUnwind_", "cling", "<=", 0, "TR-5 C R11 悬空断带：没被拉着的不贴轮（同 C R4 cling）"),
     ("airUnwind_", "rigidDrop", "<=", 2, "TR-5 C R11 悬空断带：空中那截自然下垂——不许超过 2 块的刚性直线竖段 + 直角折（相邻 3 块转角、竖直段长）"),
     ("airUnwind_", "float", "<=", 0.02, "TR-5 C R11 悬空断带：落地链条不悬空 ≤ 2 cm"),
@@ -4180,9 +4199,6 @@ def check(metrics):
                 continue
             v = m[key]
             th = thr
-            # C R13 协调定：5 格端轮断静止 / 慢降的 settleT 上限 = 物理估计 × 1.3（≤ 6 s），按场景给
-            if key == "settleT" and op == "<=" and "settleBound" in m:
-                th = round(m["settleBound"], 3)
             if op == "<=":
                 ok, shown = v <= th, f"{v:.4g} ≤ {th}"
             elif op == ">=":

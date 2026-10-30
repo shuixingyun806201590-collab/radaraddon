@@ -12,7 +12,7 @@ package com.yourname.radaraddon.vehicle.wheel;
  *   <li>速度 = 这一子步挪的 / 子步长；碰着的去掉法向速度（不弹），地面 / 叠着的链按库仑摩擦（去掉的切向 ≤ μ × 法向推开量 / 子步长，够不着就停），
  *       轮子与链小摩擦（库仑，协调定 C R12）；空气阻尼。</li>
  *   <li>睡（C R17，取代 R13 / R14 的逐销冻住）：整条一起睡——每个销都慢下来（均方根速度 < {@link #SLEEP_V}、最快的 < {@link #SLEEP_VMAX}）
- *       连着 {@link #SLEEP_T} s 才整条一起冻住，此前一个销也不冻；碰着车轮的不睡（车会动、会振）。铺下就按冻住的位置。撤冻复查（离线量 float）
+ *       连着 {@link #SLEEP_T} s 才整条一起冻住，此前一个销也不冻；碰着车轮的只在车停着时睡（C R20，车一动就醒）。铺下就按冻住的位置。撤冻复查（离线量 float）
  *       放开后自带 2 mm 挪动，不稳的平衡在复查里查出来（C R15 的冻前试探已删）。</li>
  *   <li>静摩擦在位置层（C R17）：每遍接触投影里，接触点这一子步的切向位移 &lt; μs × 这一子步的法向推开量 → 整段收回（粘住），否则按 μk 收回——
  *       只在速度层去切向挡不住销距那一遍每次再推出来的切向位移（堆一直蠕动）。C R18：堆里几样约束互相顶，剩下的蠕动加低速接触阻尼缓解
@@ -34,10 +34,18 @@ public final class TrackChainPbd {
 	private static final double MU_S = 0.6, MU_K = 0.5;
 	/**
 	 * 低速接触阻尼（协调定 C R18 允许的**缓解**，不是根治）：碰着地面 / 别的板（不算车轮）、这一子步挪得慢于 LOW_V m/s 的销，这一子步的挪动收回
-	 * LOW_DAMP。堆里销距 / 夹角与板厚接触互相顶（卡死的姿态里几样约束同时满足不了），每子步每销来回顶 3–4 mm，剩下的一点每子步重新由投影产生、
-	 * 成了蠕动——只在速度层阻尼挡不住，所以按位置收。
+	 * LOW_DAMP（C R20 试过平滑过渡——0–0.2 m/s 线性、0.1–0.2 m/s 线性——悬空场景没过的条数不降、竖着落 3 m 那堆 5 s 睡不着，没采用，见任务卡）。堆里销距 / 夹角与板厚接触互相顶（卡死的姿态里几样约束同时满足
+	 * 不了），每子步每销来回顶 3–4 mm，剩下的一点每子步重新由投影产生、成了蠕动——只在速度层阻尼挡不住，所以按位置收。
 	 */
 	private static final double LOW_V = 0.1, LOW_DAMP = 0.8;
+	/**
+	 * 关节阻尼 1/s（协调定 C R20：真履带销轴干摩擦 / 橡胶衬套有迟滞，挂着的链晃不了几下）：相邻两块的相对转速按它粘性衰减（隐式，只耗能、守动量，
+	 * 整条平移 / 刚体转不受影响）；只管悬着的那几截——三个销里有碰着东西（车轮 / 地面 / 别的板）的关节不管：在轮上滑照样滑，堆里交给接触与摩擦。
+	 * 只在悬空整条落。**现为 0（关）**：要晃的 e 倍时间 ≤ 2 s 得 80 以上，那时单测甩鞭那条超限、悬空场景没过的条数反而多（见任务卡 C R20），待定。
+	 */
+	public static final double JOINT_DAMP = 0.0;
+	/** 车（轮子）这一睡的窗口里挪得不超过它 m = 车停着（协调定 C R20：车停在链上 / 链搭在停着的车上可以睡）。 */
+	private static final double WHEEL_STILL = 0.01;
 	/**
 	 * 反折（往环带外侧折）上限 rad（协调定 C R13：不叠 Z 字塔、≤ 2 层；C R15：角度按门在 60°–90° 里取，取 90°——45° / 60° 时堆里立着的拱 / Π 靠它
 	 * 撑住的更多）；横向 / 折角每遍转回超出部分的比例（柔度）。
@@ -46,8 +54,8 @@ public final class TrackChainPbd {
 	/** 夹角每遍最多收回 rad。 */
 	private static final double ANGLE_STEP = 0.01;
 	/**
-	 * 整条一起睡（协调定 C R17，按动能取）：整条活销的均方根速度 < SLEEP_V m/s、最快的销 < SLEEP_VMAX m/s，连着 SLEEP_T s 都这样（其间碰着车轮
-	 * 就从头数）→ 整条一起冻住。
+	 * 整条一起睡（协调定 C R17，按动能取）：整条活销的均方根速度 < SLEEP_V m/s、最快的销 < SLEEP_VMAX m/s，连着 SLEEP_T s 都这样（其间碰着车轮、
+	 * 车又在动就从头数）→ 整条一起冻住。
 	 */
 	private static final double SLEEP_V = 0.01, SLEEP_VMAX = 0.03, SLEEP_T = 0.5;
 	/** 撤冻复查（{@link #release}）每个销挪多少 m（协调定 C R15 / R16：确定性 2 mm）。 */
@@ -63,11 +71,18 @@ public final class TrackChainPbd {
 	private double[] x = new double[0], y = new double[0], z = new double[0], vx = new double[0], vy = new double[0], vz = new double[0];
 	/** 子步开始时的位置、这一 tick 开始时的位置、开始落下以来到过的最高处、逆质量。 */
 	private double[] px = new double[0], py = new double[0], pz = new double[0], x0 = new double[0], y0 = new double[0], z0 = new double[0], top = new double[0], w = new double[0];
-	/** touch = 这一子步托在地面 / 链上；frozen = 睡着冻住；locked = 客户端正往服务端位置滑。 */
-	private boolean[] touch = new boolean[0], frozen = new boolean[0], locked = new boolean[0], wheelHit = new boolean[0];
+	/**
+	 * touch = 这一子步托在地面 / 链上；frozen = 睡着冻住；locked = 客户端正往服务端位置滑；wheelHit / hangHit = 这一 tick 碰过车轮 / 搭在车轮上
+	 * （不是被轮子从上面压着：链在车上）——悬空整条落睡着时保留睡下那一刻的（冻住的销不再碰轮子）。
+	 */
+	private boolean[] touch = new boolean[0], frozen = new boolean[0], locked = new boolean[0], wheelHit = new boolean[0], hangHit = new boolean[0];
 	/** 整条静着多久 s（{@link #sleepCheck}）；睡着时是从哪一刻（{@link #age} 口径）静下来的（没睡 = NaN）；这一子步有销碰着车轮。 */
 	private double quiet, stillAt = Double.NaN;
 	private boolean wheelNow;
+	/** 车停着时可以睡（协调定 C R20）：睡的窗口里碰过车轮、睡下时碰过（车一动就醒，{@link #wakeIfMoved}）；窗口开头的轮心。 */
+	private boolean quietWheel, sleptWheel;
+	private final double[] wqx = new double[24], wqy = new double[24], wqz = new double[24];
+	private int wqN;
 	/** 撤冻复查（{@link #release}）：不再冻住；下一子步开头挪一下。 */
 	private boolean loose, nudge;
 	/** 这一子步碰撞的法向累加（去法向速度）、往上托的量（地面 / 链的库仑摩擦）、被轮子推开的位移（轮子摩擦）。 */
@@ -152,7 +167,7 @@ public final class TrackChainPbd {
 		n--;
 		double[][] ds = {x, y, z, vx, vy, vz, px, py, pz, x0, y0, z0, top, w, cnx, cny, cnz, up, dnG, dnC, nWx, nWy, nWz, nWf, gx1, gy1, gz1};
 		for (double[] d : ds) System.arraycopy(d, 1, d, 0, n);
-		boolean[][] bs = {touch, frozen, locked, wheelHit};
+		boolean[][] bs = {touch, frozen, locked, wheelHit, hangHit};
 		for (boolean[] b : bs) System.arraycopy(b, 1, b, 0, n);
 		locked[0] = false;
 	}
@@ -169,7 +184,7 @@ public final class TrackChainPbd {
 		for (int k = 0; k < src.length; k++) System.arraycopy(src[k], 0, dst[k], 0, m);
 		System.arraycopy(o.frozen, 0, frozen, 0, m);
 		System.arraycopy(o.locked, 0, locked, 0, m);
-		for (int i = 0; i < m; i++) touch[i] = wheelHit[i] = false;
+		for (int i = 0; i < m; i++) touch[i] = wheelHit[i] = hangHit[i] = false;
 		quiet = 0.0;
 		loose = o.loose;
 		nudge = o.nudge;
@@ -261,12 +276,13 @@ public final class TrackChainPbd {
 			vy[i] = pin ? 0.0 : v[3 * i + 1];
 			vz[i] = pin ? 0.0 : v[3 * i + 2];
 			top[i] = tops == null ? y[i] : Math.max(y[i], tops[i]);
-			touch[i] = frozen[i] = locked[i] = wheelHit[i] = false;
+			touch[i] = frozen[i] = locked[i] = wheelHit[i] = hangHit[i] = false;
 		}
 		quiet = 0.0;
 		stillAt = Double.NaN;
 		loose = nudge = false;
 		wPrevN = 0;
+		quietWheel = sleptWheel = false;
 		drop = 0.0;
 		for (int i = 1; i < count; i++) drop = Math.max(drop, top[i] - y[i]);
 		moved = Double.POSITIVE_INFINITY;
@@ -317,6 +333,7 @@ public final class TrackChainPbd {
 		frozen = new boolean[m];
 		locked = new boolean[m];
 		wheelHit = new boolean[m];
+		hangHit = new boolean[m];
 		next = new int[m];
 		hcx = new int[m];
 		hcy = new int[m];
@@ -453,11 +470,13 @@ public final class TrackChainPbd {
 			x0[i] = x[i];
 			y0[i] = y[i];
 			z0[i] = z[i];
-			wheelHit[i] = false;
+			// 悬空整条落睡着的销保留睡下时碰没碰车轮（{@link #onWheelTop}：搭在停着的车上的不铺）
+			if (first != 0 || !frozen[i]) wheelHit[i] = hangHit[i] = false;
 		}
 		double h = dt / SUB;
 		subH = h;
 		wheelMotion(dt);
+		wakeIfMoved();
 		for (int s = 0; s < SUB; s++) {
 			subT = age + s * h;
 			for (int k = 0; k < wheelN; k++) {
@@ -497,6 +516,7 @@ public final class TrackChainPbd {
 				}
 				velocity(i, h);
 			}
+			if (first == 0) jointDamp(h);
 			sleepCheck(h);
 			for (int i = first; i < n; i++) {
 				top[i] = Math.max(top[i], y[i]);
@@ -801,6 +821,8 @@ public final class TrackChainPbd {
 				cnz[i] += nz * push;
 				wheelHit[i] = true;
 				wheelNow = true;
+				// 不是被轮子从上面压着（法向朝下）的 = 链搭在车上
+				if (ny > -0.5) hangHit[i] = true;
 			}
 		}
 	}
@@ -1047,8 +1069,8 @@ public final class TrackChainPbd {
 	}
 
 	/**
-	 * 整条一起睡（协调定 C R17）：这一子步整条活销的均方根速度 < {@link #SLEEP_V}、最快的 < {@link #SLEEP_VMAX}、没有销碰着车轮 → 静着的时间
-	 * 加 h，否则清零；静够 {@link #SLEEP_T} s → 整条一起冻住（之后铺下）。撤冻复查时不睡。
+	 * 整条一起睡（协调定 C R17）：这一子步整条活销的均方根速度 < {@link #SLEEP_V}、最快的 < {@link #SLEEP_VMAX}、没有销碰着车轮（悬空整条落：
+	 * 或碰着的车轮这一窗口里没挪过 {@link #WHEEL_STILL}，C R20）→ 静着的时间加 h，否则清零；静够 {@link #SLEEP_T} s → 整条一起冻住（之后铺下）。撤冻复查时不睡。
 	 */
 	private void sleepCheck(double h) {
 		if (loose) return;
@@ -1062,11 +1084,90 @@ public final class TrackChainPbd {
 			m++;
 		}
 		if (m == 0) return;
-		boolean calm = !wheelNow && e < m * SLEEP_V * SLEEP_V && vmax < SLEEP_VMAX * SLEEP_VMAX;
+		boolean calm = e < m * SLEEP_V * SLEEP_V && vmax < SLEEP_VMAX * SLEEP_VMAX;
+		if (calm && quiet <= 0.0) {
+			// 睡的窗口开头：记下轮心
+			wqN = wheelN;
+			for (int k = 0; k < wheelN; k++) {
+				wqx[k] = wsx[k];
+				wqy[k] = wsy[k];
+				wqz[k] = wsz[k];
+			}
+			quietWheel = false;
+		}
+		// 碰着车轮的只在悬空整条落、车停着（窗口里轮子挪得 ≤ WHEEL_STILL）时算静（协调定 C R20；车在动 / 链在轮上滑 → 照算不睡）
+		if (calm && wheelNow && (first != 0 || wheelsMoved(wsx, wsy, wsz))) calm = false;
 		quiet = calm ? quiet + h : 0.0;
+		if (!calm) return;
+		quietWheel |= wheelNow;
 		if (quiet < SLEEP_T - 1e-9) return;
 		stillAt = subT + h - quiet;
+		sleptWheel = quietWheel;
 		for (int i = first; i < n; i++) if (!locked[i]) freeze(i);
+	}
+
+	/** 轮心比睡的窗口开头挪了 &gt; {@link #WHEEL_STILL}（只数变了也算挪了）。 */
+	private boolean wheelsMoved(double[] ax, double[] ay, double[] az) {
+		if (wqN != wheelN) return true;
+		for (int k = 0; k < wheelN; k++) {
+			double dx = ax[k] - wqx[k], dy = ay[k] - wqy[k], dz = az[k] - wqz[k];
+			if (dx * dx + dy * dy + dz * dz > WHEEL_STILL * WHEEL_STILL) return true;
+		}
+		return false;
+	}
+
+	/** 睡着时碰着车轮（停着的车压在链上 / 链搭在停着的车上）、车又动了（轮心离睡下时 &gt; {@link #WHEEL_STILL}）→ 整条醒（撤冻接着算）。 */
+	private void wakeIfMoved() {
+		if (!sleptWheel || loose || !wheelsMoved(wcx, wcy, wcz)) return;
+		for (int i = first; i < n; i++) frozen[i] = false;
+		sleptWheel = false;
+		quiet = 0.0;
+		stillAt = Double.NaN;
+	}
+
+	/**
+	 * 第 i 个销这一 tick 搭在车轮上 / 贴着车轮（不是被轮子从上面压着；悬空整条落睡着时 = 睡下那一刻的）：链还在车上（{@link TrackUnwind} 不铺、
+	 * 离开车的钟不起，协调定 C R19 / R20）；被停着的车压在下面的链不算。
+	 */
+	public boolean onWheelTop(int i) {
+		return i >= 0 && i < n && hangHit[i];
+	}
+
+	/**
+	 * 关节阻尼（{@link #JOINT_DAMP}，协调定 C R20）：每个关节（销 i 连着前后两块）相对转动的速度 = 销 i 相对两边销平均的速度、垂直于两边销连线的
+	 * 分量；隐式按 JOINT_DAMP × h / (1 + JOINT_DAMP × h) 收掉，按逆质量分给三个销（守动量，只减动能）。三个销里有碰着东西的不管。
+	 */
+	private void jointDamp(double h) {
+		if (!(JOINT_DAMP > 0.0)) return;
+		double d = JOINT_DAMP * h / (1.0 + JOINT_DAMP * h);
+		for (int i = first + 1; i + 1 < n; i++) {
+			if (w[i] == 0.0 || touching(i - 1) || touching(i) || touching(i + 1)) continue;
+			double cx = x[i + 1] - x[i - 1], cy = y[i + 1] - y[i - 1], cz = z[i + 1] - z[i - 1], cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
+			if (cl < 1e-9) continue;
+			cx /= cl;
+			cy /= cl;
+			cz /= cl;
+			double bx = vx[i] - 0.5 * (vx[i - 1] + vx[i + 1]), by = vy[i] - 0.5 * (vy[i - 1] + vy[i + 1]), bz = vz[i] - 0.5 * (vz[i - 1] + vz[i + 1]);
+			double bc = bx * cx + by * cy + bz * cz;
+			bx -= bc * cx;
+			by -= bc * cy;
+			bz -= bc * cz;
+			double wa = w[i - 1], wb = w[i + 1], k = d / (1.0 + 0.25 * (wa + wb));
+			vx[i] -= k * bx;
+			vy[i] -= k * by;
+			vz[i] -= k * bz;
+			vx[i - 1] += 0.5 * wa * k * bx;
+			vy[i - 1] += 0.5 * wa * k * by;
+			vz[i - 1] += 0.5 * wa * k * bz;
+			vx[i + 1] += 0.5 * wb * k * bx;
+			vy[i + 1] += 0.5 * wb * k * by;
+			vz[i + 1] += 0.5 * wb * k * bz;
+		}
+	}
+
+	/** 这一子步碰过东西（车轮 / 地面 / 别的板：推开量累加还在，{@link #velocity} 之后照样有效）。 */
+	private boolean touching(int i) {
+		return cnx[i] * cnx[i] + cny[i] * cny[i] + cnz[i] * cnz[i] > 0.0;
 	}
 
 	private void freeze(int i) {
