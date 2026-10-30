@@ -2153,6 +2153,8 @@ public class TrackSimProbe {
  public static void main(String[] args) {
   for (int i = 0; i + 2 < args.length; i++) if (args[i].equals("shard")) { SHARD_K = Integer.parseInt(args[i + 1]); SHARD_N = Integer.parseInt(args[i + 2]); }
   sweepWorker = SHARD_K > 0 || System.getenv("TR5_ONLY") != null;
+  // C R9 原型对比：TR5_PBD = 滑落那截按位置约束链（TrackChainPbd）
+  TrackUnwind.PBD_CURL = System.getenv("TR5_PBD") != null;
   boolean dumping = args.length > 0 && args[0].equals("dump");
   if (!(args.length > 0 && args[0].equals("tr5")) && !sweepWorker) groundRamp();
   // --tr5：只跑 TR-5 断带链条场景（开发时快速看；完整验收跑全部）
@@ -3358,7 +3360,7 @@ public class TrackSimProbe {
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
-        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates", "WheelColumnMemo"]
+        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates", "WheelColumnMemo", "TrackChainPbd"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [

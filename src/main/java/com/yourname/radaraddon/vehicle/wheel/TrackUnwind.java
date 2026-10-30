@@ -2904,6 +2904,15 @@ public final class TrackUnwind {
 			swingA[e] = Double.NaN;
 			return false;
 		}
+		if (PBD_CURL) {
+			pbdShape(e, probe, true);
+			if (curlSettled[e]) {
+				pbdLay(e);
+				curlU[e] = Double.NaN;
+				swingA[e] = Double.NaN;
+			}
+			return true;
+		}
 		curlU[e] = Math.min(curlC[e][5], Math.max(0.0, curlU[e]) + CURL_SPEED * lastDt);
 		curlShape(e, probe);
 		if (curlU[e] >= curlC[e][5] && curlSettled[e]) {
@@ -2983,7 +2992,168 @@ public final class TrackUnwind {
 		swingHz[e] = oz;
 		curlU[e] = 0.0;
 		swingA[e] = 0.5;
-		curlShape(e, probe);
+		if (PBD_CURL) pbdStart(e, probe);
+		else curlShape(e, probe);
+	}
+
+	// ---- C R9 原型：滑落那截按位置约束链（默认关）----
+
+	/**
+	 * C R9 原型开关（包内，只有离线仿真 TR5_PBD 打开对比；游戏里没人改 = 关 = 照旧按固定快慢往外滚）：端轮还在、链头过了端轮顶以后剩下那截按
+	 * {@link TrackChainPbd} 算（重力、销距、端轮 / 地面 / 已铺的链 / 自己碰撞），落定后每块铺在它两个销之间（{@link #pbdLay}）。
+	 * 未过全扫描（见 TR-5 卡 C R9 ②），不上线。
+	 */
+	static boolean PBD_CURL = false;
+	private final TrackChainPbd[] pbd = {new TrackChainPbd(), new TrackChainPbd()};
+	/** 原型：滑落面原点（开始滑落时的锚）与走向（水平单位向量）；连续几 tick 挪得不到 {@link #CURL_SETTLE}。 */
+	private final double[][] pbdO = new double[2][4];
+	private final int[] pbdCalm = new int[2];
+	private double[] pbdT = new double[162], pbdY = new double[162], pbdG = new double[0];
+	/** 原型：最多滑多久 s（到了照样按此刻的销铺）。 */
+	private static final double PBD_MAX_AGE = 4.0;
+
+	/** 原型：开始滑落——起始折线（画面那一刻的销）投到过锚、沿滑落方向的竖直面里，初速度 = 车此刻的速度（销跟着车走）。 */
+	private void pbdStart(int e, WheelHeightProbe probe) {
+		double ox = swingHx[e], oz = swingHz[e];
+		pbdO[e][0] = anchorX[e];
+		pbdO[e][1] = anchorZ[e];
+		pbdO[e][2] = ox;
+		pbdO[e][3] = oz;
+		int m = curlPN[e];
+		if (pbdT.length < m) {
+			pbdT = new double[m];
+			pbdY = new double[m];
+		}
+		for (int i = 0; i < m; i++) {
+			pbdT[i] = (curlPX[e][i] - anchorX[e]) * ox + (curlPZ[e][i] - anchorZ[e]) * oz;
+			pbdY[i] = curlPY[e][i];
+		}
+		double dt = lastDt > 0 ? lastDt : 0.05, vx = (frame[0] - prev[0]) / dt, vy = (frame[1] - prev[1]) / dt, vz = (frame[2] - prev[2]) / dt;
+		pbd[e].start(pbdT, pbdY, m, vx * ox + vz * oz, vy, dt);
+		pbdCalm[e] = 0;
+		pbdShape(e, probe, false);
+	}
+
+	/**
+	 * 原型：落定了——每块就铺在它两个销之间（近端销 = 上一块的远端销，远端销顺着两销方向取一个板距），走向 = 滑落面走向（相邻两块侧弯夹
+	 * {@link #YAW_MAX}）；不按 {@link #layAlong} 沿折线找"离近端销一个板距的点"（折成 Z 字叠着时会跳到后面那段上）。
+	 */
+	private void pbdLay(int e) {
+		TrackChainPbd c = pbd[e];
+		int left = e == 0 ? a - laidF : plates - b - laidR;
+		double p = step / 16.0, sg = e == 0 ? -1.0 : 1.0, x0 = pbdO[e][0], z0 = pbdO[e][1], dx = pbdO[e][2], dz = pbdO[e][3];
+		for (int k = 0; k < left && k + 1 < c.pins(); k++) {
+			int j = e == 0 ? a - 1 - laidF : b + laidR, jp = e == 0 ? j + 1 : j - 1, ip = jp >= 0 && jp < plates ? slot[jp] : -1;
+			if (ip >= 0) yawClamp(laid.headX(ip), laid.headZ(ip), dx, dz, curlTmp2);
+			else {
+				curlTmp2[0] = dx;
+				curlTmp2[1] = dz;
+			}
+			double tx = curlTmp2[0], tz = curlTmp2[1], ax = anchorX[e], ay = anchorY[e], az = anchorZ[e];
+			double qx = x0 + dx * c.t(k + 1), qy = c.y(k + 1), qz = z0 + dz * c.t(k + 1);
+			double hd = (qx - ax) * tx + (qz - az) * tz, vd = qy - ay, l = Math.sqrt(hd * hd + vd * vd);
+			if (l < 1e-6) {
+				hd = p;
+				vd = 0.0;
+				l = p;
+			}
+			hd *= p / l;
+			vd *= p / l;
+			double fx = ax + tx * hd, fy = ay + vd, fz = az + tz * hd, hs = hd >= 0.0 ? 1.0 : -1.0, pitch = Math.atan2(vd, Math.abs(hd));
+			slot[j] = laid.add(0.5 * (ax + fx), 0.5 * (ay + fy), 0.5 * (az + fz), sg * hs * tx, sg * hs * tz, sg * pitch, j);
+			seq[j] = nextSeq++;
+			if (e == 0) laidF++;
+			else laidR++;
+			anchorX[e] = fx;
+			anchorY[e] = fy;
+			anchorZ[e] = fz;
+			owed[e] -= p;
+			prevOwed[e] -= p;
+		}
+		spN[e] = 0;
+		revision++;
+	}
+
+	/** 原型：推进一 tick（advance）并把销写成挂着那截的折线（{@link #spX}，画面沿它摆；D = 链头），同 {@link #curlShape} 的输出。 */
+	private void pbdShape(int e, WheelHeightProbe probe, boolean advance) {
+		TrackChainPbd c = pbd[e];
+		int n = e == 0 ? a - laidF : plates - b - laidR, m = c.pins();
+		double p = step / 16.0, x0 = pbdO[e][0], z0 = pbdO[e][1], dx = pbdO[e][2], dz = pbdO[e][3];
+		if (m != n + 1) {
+			// 销数对不上（不该有）：照旧那份
+			curlShape(e, probe);
+			return;
+		}
+		// 走线 = 过原点的直线（摊开那截走向全按它，侧弯 0°）
+		curlBX[e][0] = anchorX[e];
+		curlBZ[e][0] = anchorZ[e];
+		curlBL[e][0] = 0.0;
+		curlBN[e] = 1;
+		curlBDx[e] = dx;
+		curlBDz[e] = dz;
+		c.anchor((anchorX[e] - x0) * dx + (anchorZ[e] - z0) * dz, anchorY[e]);
+		// 地面剖面（方块 + 已铺的链；锚那块的邻块在锚跟前一个板距内不算：头一块与锚那块销在一起）
+		double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY, top = curlTop[e];
+		for (int i = 0; i < m; i++) {
+			lo = Math.min(lo, c.t(i));
+			hi = Math.max(hi, c.t(i));
+			top = Math.max(top, c.y(i));
+		}
+		lo -= 0.6;
+		hi += 0.6 + n * p;
+		int cnt = (int) Math.ceil((hi - lo) / TrackChainPbd.PROFILE_STEP) + 2;
+		if (pbdG.length < cnt) pbdG = new double[cnt];
+		double ta = c.t(0), side = 0.0;
+		int skip = e == 0 ? a - laidF - 1 : b + laidR, ja = e == 0 ? a - laidF : b + laidR - 1, ia = ja >= 0 && ja < plates ? slot[ja] : -1;
+		// 锚那块在锚销哪一边：另一边一个板距内不算它（头一块与它销在一起，搭在它脚印放宽的边上会被抬）；它那一边照算（折回压在它上面）
+		if (ia >= 0) side = Math.signum((laid.x(ia) - x0) * dx + (laid.z(ia) - z0) * dz - ta);
+		for (int i = 0; i < cnt; i++) {
+			double t = lo + i * TrackChainPbd.PROFILE_STEP, rt = t - ta;
+			boolean free = Math.abs(rt) < p && rt * side <= 0.0;
+			pbdG[i] = ground(x0 + dx * t, z0 + dz * t, top + 0.3, probe, free ? skip : -1);
+		}
+		c.ground(lo, pbdG, cnt);
+		double[] w = endWheel(e);
+		double cx = wx(frame, w[1], w[0]), cy = wy(frame, w[1], w[0]), cz = wz(frame, w[1], w[0]);
+		if (advance) {
+			c.step(lastDt > 0 ? lastDt : 0.05, p, laid.topOff + laid.bottomOff + 0.01, laid.bottomOff, (cx - x0) * dx + (cz - z0) * dz, cy, w[2] / 16.0);
+			pbdCalm[e] = c.moved() < CURL_SETTLE ? pbdCalm[e] + 1 : 0;
+		}
+		double[] xs = spX[e], ys = spY[e], zs = spZ[e];
+		double len = 0.0;
+		for (int i = 0; i < m; i++) {
+			xs[i] = x0 + dx * c.t(i);
+			ys[i] = c.y(i);
+			zs[i] = z0 + dz * c.t(i);
+			if (i > 0) len += Math.sqrt(Math.pow(xs[i] - xs[i - 1], 2) + Math.pow(ys[i] - ys[i - 1], 2) + Math.pow(zs[i] - zs[i - 1], 2));
+		}
+		// 锚那一点按此刻的锚（直线外的锚：车拖着已铺的链横滑）
+		xs[0] = anchorX[e];
+		zs[0] = anchorZ[e];
+		double want = n * p + 2e-3;
+		if (m >= 2 && len < want) {
+			double lx = xs[m - 1] - xs[m - 2], ly = ys[m - 1] - ys[m - 2], lz = zs[m - 1] - zs[m - 2], ll = Math.sqrt(lx * lx + ly * ly + lz * lz);
+			if (ll > 1e-9) {
+				double f = (want - len) / ll;
+				xs[m - 1] += lx * f;
+				ys[m - 1] += ly * f;
+				zs[m - 1] += lz * f;
+				len = want;
+			}
+		}
+		spN[e] = m;
+		spDx[e] = dx;
+		spDz[e] = dz;
+		curlTc[e] = n * p + 1.0;
+		curlSettled[e] = advance && (pbdCalm[e] >= 2 || c.age() >= PBD_MAX_AGE);
+		swingF[e][0] = xs[m - 1];
+		swingF[e][1] = ys[m - 1];
+		swingF[e][2] = zs[m - 1];
+		curlLen[e] = len;
+		tailOn[e] = false;
+		pieceSl(e, owed[e], frame);
+		dLastX[e] = swingF[e][0];
+		dLastZ[e] = swingF[e][2];
 	}
 
 	/**
