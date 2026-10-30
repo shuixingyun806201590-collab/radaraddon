@@ -4,7 +4,7 @@
 维护前重读根 AGENTS，仅改自己条目。
 
 ## 当前任务与范围
-- 本会话：[FAB-UMPK](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)，低速短射程/套件UV返修中；仅推分支，实机待验。
+- 本会话：[FAB-UMPK](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)，低速短程/套件UV返修7ce03856已推；未部署，待实机。
 - 扫射FX / GPT：[扫射FX](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)，CBC机炮/小榴弹独立网格，不用MC粒子；26c17f31已合78748922，封装过，未部署/实机待验。
 - JH-2 / GPT复核：[超时绕门/移动余量/补弹时序](docs/ai/reviews/2026-10-29-jh2-gpt.md)，fix/jh2-multipass@83f3c89c，合线f105c042；编译/离线通过，未部署，实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
