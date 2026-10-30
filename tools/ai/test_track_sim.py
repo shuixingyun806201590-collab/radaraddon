@@ -325,6 +325,8 @@ public class TrackSimProbe {
   double[] fr = rowFrame(s, b);
   WheelVec hub = new WheelVec(fr[0] + (fr[3] * y + fr[6] * z) / 16.0, fr[1] + (fr[4] * y + fr[7] * z) / 16.0, fr[2] + (fr[5] * y + fr[8] * z) / 16.0);
   WheelVec ex = b.rot().apply(new WheelVec(rightSide[c] ? 1 : -1, 0, 0)), ey = new WheelVec(fr[3], fr[4], fr[5]), fw = new WheelVec(-fr[6], -fr[7], -fr[8]);
+  // H R6 同 ThrownWheelEntity.drop：轮心再往外 WheelDebris.hubX（两片轮中点；轻型 1 px，原来仿真少了这 1 px）
+  hub = hub.addScaled(ex, WheelDebris.hubX(kind) / 16.0);
   WheelVec ez = ex.cross(ey);
   double[] out = {ex.x, ex.y, ex.z}, up = {ey.x, ey.y, ey.z}, fwd = {fw.x, fw.y, fw.z};
   debris = new WheelDebris(kind, front);
@@ -2504,11 +2506,12 @@ public class TrackSimProbe {
    // 轮子（goneWrap：还按环带摆的车上板在被删轮子外上那段弧上的块数，H2 R1）。
    // （断带链条场景：--tr5 也跑）
    // C R4：重型诱导轮打飞过坎（idlerGone_track_h_kerb）再按拖车速度 1.8 / 1.9 / 2.1 / 2.2 m/s 各跑一遍（名字后缀 @速度，门同一组）——铺在坎上
-   // 的那几块落在哪是一 tick 一块地定的，只在 2.0 m/s 这一个落点上过门不算数
+   // 的那几块落在哪是一 tick 一块地定的，只在 2.0 m/s 这一个落点上过门不算数。H R6（协调 10-30）：轻 / 重 × 诱导轮 / 主动轮过坎都扫这五档
+   // （侧面掉下的轮子 debrisHit / debrisAirPen 每档都要过；C 的链条门同组）
    {
     double m0 = masses[ki][0];
     double[] tows = {2.0, 1.8, 1.9, 2.1, 2.2};
-    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 && e == 0 && ki == 1 ? tows.length : 1); ti++) {
+    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 ? tows.length : 1); ti++) {
      boolean front = e == 0;
      final double kerbZ = sc0 == 3 ? NC / 2.0 + 1.5 : -10.5;
      Terrain tr = sc0 == 0 ? flat() : sc0 == 2 ? (x, z) -> z < -NC / 2.0 - 1.5 ? 64.0 : 63.0
