@@ -6,7 +6,9 @@ package com.yourname.radaraddon.vehicle.wheel;
  * R2 回弹）：
  * <ul>
  *   <li>来向角 θ（{@link #sector}）= 弹从哪来（弹道反方向）与车头在车身水平面里的夹角：0° 正前、90° 正横、180° 正后。
- *       45° ≤ θ ≤ 135°（侧面来弹）或弹几乎竖直 → 不打飞，只从断轴上掉下：往外 {@link #OUT_BASE}、往上 {@link #UP_BASE}；</li>
+ *       45° ≤ θ ≤ 135°（侧面来弹）或弹几乎竖直 → 不打飞，只从断轴上掉下：往上 {@link #UP_BASE}，往外只给够（H R5，{@link #sideLateral}）
+ *       立着落地时轮子内侧面到 {@link #SIDE_LAND_PX}（侧裙外侧面外半 px；重型为停点 ≤ {@link #SIDE_STOP_MAX} 少给一点），之后往外滑、
+ *       往外倒（{@link WheelDebris#place} 倒向）只会更远——车接着开也不从它身上过去（轮子实体不与船碰撞）；</li>
  *   <li>θ &lt; 45° / &gt; 135° → 顺着弹的飞行方向打飞：J = η · 等效弹重（{@link #shellMass}）× 弹速 / 轮重（{@link WheelDebris#mass}），
  *       夹 [0, {@link #KICK_MAX}]，沿弹道；朝车体里的横向分量去掉（不反弹），不朝来弹方向；再往上 {@link #UP_BASE} + {@link #UP_FRAC} × |J|，
  *       往外不到 {@link #OUT_BASE}（机炮最后一发）就沿垂直于弹道的那个方向补（朝排外 + 顺弹道，仍不朝来弹方向）；</li>
@@ -38,6 +40,18 @@ public final class TrackWheelKick {
 	public static final double CLEAR_UP = 1.5, CLEAR_OUT_MAX = 5.0;
 	/** 本排外包络：侧裙外侧面 px（方块外侧边，art/track/geometry.py SKIRT x1）、一格半长 px；离它再留 m。 */
 	public static final double ROW_OUT_PX = 8.0, CELL_HALF_PX = 8.0, CLEAR_MARGIN = 0.03;
+	/**
+	 * H R5 侧面掉下：立着落地那一刻轮子内侧面的横向 px（方块中心起、往外为正）= 侧裙外侧面 {@link #ROW_OUT_PX} 再往外半 px，之后往外滑 /
+	 * 往外倒只会更远。测：落地正到侧裙外侧面（8 px）时轻型在仿真断带拖车里仍擦 0.1–0.2 px（拖着的车偏航几度，立着的轮子前后缘斜出来）；
+	 * 落地到 7 px 车照开 3 m/s 开过去会碰上立着滚的轮子。
+	 */
+	public static final double SIDE_LAND_PX = 8.5;
+	/**
+	 * H R5 侧面掉下停点上限 m（离断轴，协调 10-30）与留量 m：往外倒平的停点按"落地轮心 + 半宽 + 外缘半径"估（实测还往回少 1.5–3.4 cm）。
+	 * 重型轮宽 + 半径大，落地到 {@link #SIDE_LAND_PX} 再往外倒平会停到 1.51–1.52 m，就少给一点往外（{@link #sideLateral}；重诱导轮 / 主动轮
+	 * 落地内侧面 ≈ 7.9 / 7.5 px，测车照开 ±3 / ±6 m/s 与断带拖车都不碰上，约 7 px 以下才碰）。
+	 */
+	public static final double SIDE_STOP_MAX = 1.5, SIDE_STOP_SPARE = 0.01;
 	/** 没有弹丸时的默认弹速 m/s（大口径穿甲）与来向角（外侧车头这么多度）。 */
 	public static final double DEFAULT_SPEED = 200.0, DEFAULT_FROM_DEG = 30.0;
 	/** {@link #sector}：侧面（只掉下）/ 前方来弹 / 后方来弹。 */
@@ -92,6 +106,15 @@ public final class TrackWheelKick {
 		return (ROW_OUT_PX - WheelDebris.hubX(w.kind())) / 16.0 + w.extent + CLEAR_MARGIN;
 	}
 
+	/**
+	 * H R5 侧面掉下轮心横向要离开断轴多远 m：立着的轮子（轮轴横着）内侧面从断轴处到 {@link #SIDE_LAND_PX}；往外倒平后停点（落地轮心 + 半宽 +
+	 * 外缘半径）不超 {@link #SIDE_STOP_MAX} − {@link #SIDE_STOP_SPARE}（只有重型卡到）。
+	 */
+	public static double sideLateral(WheelDebris w) {
+		double clear = (SIDE_LAND_PX - WheelDebris.hubX(w.kind())) / 16.0 + w.halfWidth;
+		return Math.min(clear, SIDE_STOP_MAX - SIDE_STOP_SPARE - w.halfWidth - w.radius);
+	}
+
 	/** 顺排方向（诱导轮往车尾 / 主动轮往车头）走多远 m 轮缘就进下一格（端轮在本格中心、dz = 0 最紧）。 */
 	public static double alongFree(WheelDebris w) {
 		return (CELL_HALF_PX - TrackPose.endWheelR(w.kind(), w.idler())) / 16.0;
@@ -122,8 +145,9 @@ public final class TrackWheelKick {
 		boolean shell = hasShell(shellVel, round);
 		double[] d = shellDir(shellVel, round, out, fwd);
 		if (sector(d, fwd, up) == SIDE) {
-			// 侧面来弹：不打飞，只从断轴上掉下
-			return new double[]{0.0, 0.0, 0.0, out[0] * OUT_BASE + up[0] * UP_BASE, out[1] * OUT_BASE + up[1] * UP_BASE, out[2] * OUT_BASE + up[2] * UP_BASE};
+			// 侧面来弹：不打飞，只从断轴上掉下；往外只给够立着落地时内侧面到侧裙外侧面边上（H R5）
+			double so = Math.max(OUT_BASE, sideLateral(w) / flightTime(UP_BASE, dropHeight(w)));
+			return new double[]{0.0, 0.0, 0.0, out[0] * so + up[0] * UP_BASE, out[1] * so + up[1] * UP_BASE, out[2] * so + up[2] * UP_BASE};
 		}
 		double k = speed(shell ? round : TrackDamage.BIG_AP, shell ? Math.sqrt(dot(shellVel, shellVel)) : DEFAULT_SPEED, w.mass());
 		double[] j = {d[0] * k, d[1] * k, d[2] * k};
