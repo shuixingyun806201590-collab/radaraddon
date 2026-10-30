@@ -241,7 +241,7 @@ def static_checks():
     cmds = rd(GROUND / "GroundCommands.java")
     plan = rd(REPO / "docs/ai/plans/PL-007-ground-ai-tank-20261029.md")
     res = REPO / "src/main/resources"
-    base_old = subprocess.run(["git", "show", "origin/integrate-20261014:src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelBlockEntityBase.java"],
+    base_old = subprocess.run(["git", "show", "9de4c203:src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelBlockEntityBase.java"],
                               cwd=REPO, capture_output=True, text=True, encoding="utf-8").stdout
     old_expr = "new WheelCommand(controls.brake(), steerCmd, sequencer.gear(),\n\t\t\t\tWheelTuning.driveSpeed(kind, rpm), accel, extensionNow(), caster, trackFlags());"
     apply_forces = method_body(ind, "public void applyForces(PhysShip physShip)")
