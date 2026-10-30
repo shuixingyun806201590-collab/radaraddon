@@ -73,6 +73,11 @@ public final class TrackUnwind {
 	private static final double COUPLE_LAT = 0.35, LAT_TOL = 0.05, DRAG_EPS = 1e-4, DRAG_PITCH = 0.6;
 	/** 一步最多定住几块（掉进坑那一下几块一起往下铺）。 */
 	private static final int MAX_LAY = 4;
+	/**
+	 * C R6 往上搭的板落到碰着（{@link #drop}）：整块（板底 + 远头端面）离下面支承超过 DROP_TOL m 才落；只落俯仰不到 DROP_PITCH rad 的
+	 * （竖着爬墙的那串照旧）；每次往下转 DROP_STEP rad 找碰着的那一下再二分。
+	 */
+	private static final double DROP_TOL = 0.015, DROP_PITCH = 1.0, DROP_STEP = 0.02;
 	/** 断头 Verlet 每步保留的速度比例（20 Hz）；相邻两块最多上下折多少 rad（履带板绕销只能折这么多：断头不会对折、隔一块的两块不叠进去）。 */
 	private static final double TAIL_KEEP = 0.9, TAIL_BEND = 0.8;
 	/**
@@ -132,6 +137,50 @@ public final class TrackUnwind {
 		}
 		out[0] = len * Math.cos(hi);
 		out[1] = y0 + len * Math.sin(hi);
+	}
+
+	/**
+	 * C R6（协调定 10-30 ①）：往上搭的板（远销比起点高、不陡）整块悬着——板底与远头端面离下面的支承（方块 / 非邻块的已铺板）都超过
+	 * {@link #DROP_TOL}（倒车时从两层垛的末块往坎上铺：路径在离坎面一个板厚处竖直爬上去，一块板够不到坎顶，远头悬在坑缝上方）→ 绕起点
+	 * （链上的销）往下转到刚好碰着（远头那一角搭在坎沿上 / 板底压在棱上），两销距离不变；转到水平还碰不着就不动。io = {r, y}。
+	 */
+	private void drop(int e, int j, double yRef, WheelHeightProbe probe, double[] io) {
+		double y0 = pathY0, dy = io[1] - y0, d = Math.sqrt(io[0] * io[0] + dy * dy), hi = Math.atan2(dy, io[0]);
+		if (dy <= STEP_TOL || hi >= DROP_PITCH || plateClear(e, io[0], io[1], yRef, probe, j) <= DROP_TOL) return;
+		double lo = Double.NaN;
+		for (double th = hi - DROP_STEP; th >= 0.0; th -= DROP_STEP) {
+			if (plateClear(e, d * Math.cos(th), y0 + d * Math.sin(th), yRef, probe, j) <= 0.0) {
+				lo = th;
+				break;
+			}
+			hi = th;
+		}
+		if (!Double.isFinite(lo)) return;
+		for (int i = 0; i < 12; i++) {
+			double mid = 0.5 * (lo + hi);
+			if (plateClear(e, d * Math.cos(mid), y0 + d * Math.sin(mid), yRef, probe, j) <= 0.0) lo = mid;
+			else hi = mid;
+		}
+		io[0] = d * Math.cos(hi);
+		io[1] = y0 + d * Math.sin(hi);
+	}
+
+	/**
+	 * 起点 (0, {@link #pathY0}) 到销 (r, y) 那块板（板心在两销中点、长一个节距，同 {@link #setPlate}）真实板体离下面支承最近多少 m（负 = 压进去）：
+	 * 板底沿板 9 处 + 远头端面（齿尖 / 中间 / 上表面）三处；支承 = {@link #restAt} − 板心到齿尖。
+	 */
+	private double plateClear(int e, double r, double y, double yRef, WheelHeightProbe probe, int j) {
+		double dy = y - pathY0, d = Math.sqrt(r * r + dy * dy);
+		if (d < 1e-6) return Double.POSITIVE_INFINITY;
+		double c = r / d, sn = dy / d, cr = 0.5 * r, cy = 0.5 * (y + pathY0), hl = laid.halfLen, best = Double.POSITIVE_INFINITY;
+		for (int k = -4; k <= 6; k++) {
+			// k ≤ 4：板底（齿尖）沿板 9 处；5 / 6：远头端面中间 / 上表面（端面齿尖那一角 = k 4）
+			double s = k <= 4 ? 0.25 * k * hl : hl, m = k <= 4 ? -laid.bottomOff : k == 5 ? 0.5 * (laid.topOff - laid.bottomOff) : laid.topOff;
+			double rr = cr + s * c - m * sn, yy = cy + s * sn + m * c;
+			double sup = restAt(anchorX[e] + pathDx * rr, anchorZ[e] + pathDz * rr, Math.max(yRef, yy), yy + laid.bottomOff, probe, j, Double.NEGATIVE_INFINITY);
+			best = Math.min(best, yy - (sup - laid.bottomOff));
+		}
+		return best;
 	}
 
 	/** 从起点按俯仰 th 伸出长 len 的板：板身中线上 4 处比那里的落点高低多少（正 = 压进去）里最大的 m。 */
@@ -724,6 +773,8 @@ public final class TrackUnwind {
 			if (!(over > 1e-3) || shift >= 0.6 * target) break;
 			shift = Math.min(0.6 * target, shift + 1.05 * over);
 		}
+		// C R6：往上搭、整块悬着的板绕起点落到碰着（{@link #drop}）
+		if (!foldBack) drop(e, j, ty, probe, tmp);
 		double r = tmp[0], py = tmp[1], y0 = pathY0;
 		// 起点只比落点高一点（爬上坑壁 / 台阶那块的上端销略高过棱）：新板平放在棱上（销处拉开这一点），不翘着一头搭在那块的上端
 		if (!foldBack && py < y0 && y0 - py < STEP_TOL) y0 = py;
@@ -1562,8 +1613,16 @@ public final class TrackUnwind {
 				for (int k = m + 1; k <= n; k++) lift[k] = Math.max(lift[k], lift[k - 1] - LIFT_RAMP);
 				for (int k = n - 1; k >= m; k--) lift[k] = Math.max(lift[k], lift[k + 1] - LIFT_RAMP);
 				if (m <= n) dLift = Math.max(dLift, lift[m] - LIFT_RAMP * fr0);
+				double pullZ = 0.0, pullY = 0.0;
 				for (int k = m; k <= n; k++) {
 					pY[k] += lift[k];
+					double z0 = pZ[k], y0 = pY[k];
+					// C R6：摆着的断头（挂点往外那几个销，形状是 tick 里摆出来的）跟着挂点整段平移，不一节节往里拉——挂点被拉回时（上段塌在负重轮
+					// 之间、挂点离环带上往里那个销远出一截）一节节拉每节都往拉的方向转，端头那节翘起来（倒车过坎 5.25 s：端头高出里面那个销 2.3 cm）
+					if (k > m && tailW > 0.0 && k > n - TAIL) {
+						pZ[k] += pullZ;
+						pY[k] += pullY;
+					}
 					// 抬过 / 上段塌在负重轮顶上（{@link #sag}）后相邻两销比板距远 → 往里那个销拉回一个板距（链节不拉长，断头往里收一点）
 					if (k > m) {
 						double qz = pZ[k] - pZ[k - 1], qy = pY[k] - pY[k - 1], l = Math.sqrt(qz * qz + qy * qy);
@@ -1572,6 +1631,8 @@ public final class TrackUnwind {
 							pY[k] = pY[k - 1] + qy * step / l;
 						}
 					}
+					pullZ = pZ[k] - z0;
+					pullY = pY[k] - y0;
 					pWx[k] = wx(fr, pY[k], pZ[k]);
 					pWy[k] = wy(fr, pY[k], pZ[k]);
 					pWz[k] = wz(fr, pY[k], pZ[k]);
@@ -1679,7 +1740,7 @@ public final class TrackUnwind {
 	 */
 	private boolean overSpan(int e, int m, int n, double[] fr, double sl, double sg, double L, int it) {
 		if (m < 2 || m > n || !(fr[4] > 0.3)) return false;
-		double h = laid.topOff + laid.bottomOff, hw = laid.halfWidth;
+		double hw = laid.halfWidth;
 		boolean any = false;
 		// 从跨着 D 那块（销 m-1 在挂着那截上，只能抬它车上那头）起
 		for (int k = m - 1; k < n && k <= m + 5; k++) {
@@ -1695,8 +1756,12 @@ public final class TrackUnwind {
 					double ux = ll > 1e-4 ? sx / ll : fbX, uz = ll > 1e-4 ? sz / ll : fbZ, mx = qx - 0.5 * (pWx[i] + pWx[i + 1]), mz = qz - 0.5 * (pWz[i] + pWz[i + 1]);
 					if (Math.abs(mx * ux + mz * uz) > 0.5 * ll + laid.bottomOff + 0.01 || Math.abs(-mx * uz + mz * ux) > hw) continue;
 					double ysp = pWy[i] + (pWy[i + 1] - pWy[i]) * u;
-					if (qy < ysp || !(ysp + h - qy > need)) continue;
-					need = ysp + h - qy;
+					// 挂着那块的上表面（同 TrackChainLayer.plateTop）：斜着的按 销连线 + 板心到上表面 / cos，不高过上端销 + 板心到上表面 × cos
+					// （陡的那块——倒车爬上坎、D 跟前竖着的那块——上端那一角比两销连线高；只按销连线算会少抬 2–3 cm）
+					double dyi = Math.abs(pWy[i + 1] - pWy[i]), cth = ll > 1e-6 || dyi > 1e-6 ? ll / Math.sqrt(ll * ll + dyi * dyi) : 1.0;
+					double topY = Math.min(ysp + laid.topOff / Math.max(cth, 1e-3), Math.max(pWy[i], pWy[i + 1]) + laid.topOff * cth);
+					if (qy < ysp || !(topY + laid.bottomOff - qy > need)) continue;
+					need = topY + laid.bottomOff - qy;
 					// 车上这块水平走向与挂着那块相反（在 D 处折回压在它上面），不是车转过来横着压在它脚印上
 					back = kl > 1e-4 ? -(kx * ux + kz * uz) / kl : 0.0;
 				}

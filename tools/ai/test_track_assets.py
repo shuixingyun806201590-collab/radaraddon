@@ -535,26 +535,34 @@ public class TrackBogieCheck {
     System.out.println("C " + lc.track() + " " + lc.stowed());
     double k = 1000.0, cc = 40.0, cr = 90.0, d = TrackBogie.swing(WheelKind.TRACK_LIGHT), ks = TrackBogie.STOP * k;
     double[] o = new double[4], o2 = new double[4];
-    int r1 = TrackBogie.springs(true, true, 0.12, 0.09, 0, 0, k, cc, cr, d, 9, 0, o);
+    int r1 = TrackBogie.springs(true, true, 0.12, 0.09, 0, 0, k, cc, cr, d, 9, 0, false, o);
     System.out.println("S inLimit " + r1 + " " + o[0] + " " + o[1] + " " + k * 0.105);
-    int r2 = TrackBogie.springs(true, true, 0.20, 0.05, 0, 0, k, cc, cr, d, 9, 0, o);
+    int r2 = TrackBogie.springs(true, true, 0.20, 0.05, 0, 0, k, cc, cr, d, 9, 0, false, o);
     double e = 0.075 - d;
     System.out.println("S beyond " + r2 + " " + o[0] + " " + o[1] + " " + (k * 0.125 + 0.5 * ks * e) + " " + (k * 0.125 - 0.5 * ks * e));
-    int r3 = TrackBogie.springs(true, false, 0.20, 0, 0, 0, k, cc, cr, d, 9, 0, o);
+    int r3 = TrackBogie.springs(true, false, 0.20, 0, 0, 0, k, cc, cr, d, 9, 0, false, o);
     System.out.println("S single " + r3 + " " + o[0] + " " + o[1] + " " + 2 * k * ks * (0.20 - d) / (2 * k + ks));
-    int r4 = TrackBogie.springs(true, false, 0.5 * d, 0, 0, 0, k, cc, cr, d, 9, 0, o);
+    int r4 = TrackBogie.springs(true, false, 0.5 * d, 0, 0, 0, k, cc, cr, d, 9, 0, false, o);
     System.out.println("S slack " + r4 + " " + o[0]);
     // 两轮式 Fb = k·P − ks·e/2 正好 0 的那一点：k(xa + xb) = ks((xa − xb)/2 − D) → xb；两轮式与单轮式的 Fa 在这里连续
     double xa = 0.25, xb = (ks * (xa / 2 - d) - k * xa) / (k + ks / 2);
-    TrackBogie.springs(true, true, xa, xb, 0, 0, k, cc, cr, d, 9, 0, o);
-    TrackBogie.springs(true, false, xa, 0, 0, 0, k, cc, cr, d, 9, 0, o2);
+    TrackBogie.springs(true, true, xa, xb, 0, 0, k, cc, cr, d, 9, 0, false, o);
+    TrackBogie.springs(true, false, xa, 0, 0, 0, k, cc, cr, d, 9, 0, false, o2);
     System.out.println("S switch " + xb + " " + o[0] + " " + o[1] + " " + o2[0]);
-    TrackBogie.springs(true, true, 0.12, 0.09, 0.1, 0.3, k, cc, cr, d, 9, 0, o);
+    TrackBogie.springs(true, true, 0.12, 0.09, 0.1, 0.3, k, cc, cr, d, 9, 0, false, o);
     System.out.println("S dampSame " + (o[0] - k * 0.105) + " " + (o[1] - k * 0.105) + " " + cc * 0.2 + " " + o[3]);
-    TrackBogie.springs(true, true, 0.12, 0.09, 0.3, -0.1, k, cc, cr, d, 9, 0, o);
+    TrackBogie.springs(true, true, 0.12, 0.09, 0.3, -0.1, k, cc, cr, d, 9, 0, false, o);
     System.out.println("S dampMixed " + (o[0] - k * 0.105) + " " + (o[1] - k * 0.105) + " " + 0.5 * (cc * 0.3 - cr * 0.1) + " " + o[3]);
-    TrackBogie.springs(true, true, 0.30, 0.26, 0, 0, k, cc, cr, d, 0.2, 4.0, o);
+    TrackBogie.springs(true, true, 0.30, 0.26, 0, 0, k, cc, cr, d, 0.2, 4.0, false, o);
     System.out.println("S bump " + o[0] + " " + o[1] + " " + (k * 0.28 + 4.0 * k * 0.08) + " " + o[2]);
+    // F R2 重型限位块挂在每只臂上：一臂过 bumpAt、支点没过 → 两臂的限位块力平均后平分；只一轮着地 → 那只臂自己的
+    double ea = 0.10 - d, fa0 = k * 0.20 + 0.5 * ks * ea, fb0 = k * 0.20 - 0.5 * ks * ea;
+    TrackBogie.springs(true, true, 0.30, 0.10, 0, 0, k, cc, cr, d, 0.2, 4.0, true, o);
+    TrackBogie.springs(true, true, 0.30, 0.10, 0, 0, k, cc, cr, d, 0.2, 4.0, false, o2);
+    System.out.println("S armBump " + (o[0] - fa0) + " " + (o[1] - fb0) + " " + 0.5 * 4.0 * k * 0.10 + " " + (o2[0] - fa0) + " " + (o2[1] - fb0));
+    TrackBogie.springs(true, false, 0.30, 0, 0, 0, k, cc, cr, d, 0.2, 4.0, true, o);
+    System.out.println("S armSingle " + o[0] + " " + (2 * k * ks * (0.30 - d) / (2 * k + ks) + 4.0 * k * 0.10));
+    System.out.println("S armKinds " + (TrackBogie.armStops(WheelKind.TRACK_HEAVY) ? 1 : 0) + " " + (TrackBogie.armStops(WheelKind.TRACK_LIGHT) ? 1 : 0));
   }
 }
 """
@@ -625,6 +633,11 @@ def bogie_checks(G, jdk):
           and abs(S["dampMixed"][0] - S["dampMixed"][2]) < 1e-9 and abs(S["dampMixed"][1] - S["dampMixed"][2]) < 1e-9
           and abs(S["bump"][0] - S["bump"][2]) < 1e-9 and abs(S["bump"][1] - S["bump"][2]) < 1e-9 and abs(S["bump"][3] - 0.28) < 1e-12)
     check(ok, "F 阻尼按两轮压缩速度的平均（同向 = c·(va+vb)/2；一压一伸各按自己的压缩 / 回弹系数再平均）两轮各一份；限位块挂在支架上（按支点压缩），两轮平分")
+    ok = (abs(S["armBump"][0] - S["armBump"][2]) < 1e-9 and abs(S["armBump"][1] - S["armBump"][2]) < 1e-9
+          and abs(S["armBump"][3]) < 1e-9 and abs(S["armBump"][4]) < 1e-9
+          and abs(S["armSingle"][0] - S["armSingle"][1]) < 1e-9 and S["armKinds"] == [1.0, 0.0])
+    check(ok, "F R2 重型限位块挂在每只臂上（TrackBogie.armStops：重型是、轻型否）：一臂过限位块起点、支点没过时两臂的限位块力平均后平分"
+              "（按支点为 0）；只一轮着地时那只臂自己的限位块")
 
 
 def js_bogie(G):

@@ -10,7 +10,8 @@ package com.yourname.radaraddon.vehicle.wheel;
  *       求解器按挂点把两格配成一组（{@link #mates}）；</li>
  *   <li>物理（{@link #springs}）：组内两轮挂在一个车体支架上：支点刚度 2k（k = 每轮原式刚度）、两臂相对摆角软限位每轮 ±D
  *       （{@link TrackPose#bogieSwing}）、限位外刚度 ks = {@link #STOP}·k 的软限位 LCP；阻尼按两轮压缩速度的平均（两轮阻尼力平均后平分）；
- *       限位块挂在支架上（按支点压缩）。之后回弹封顶 / 上限分档按支点，封顶值、防倾杆、硬接触仍按每轮原式（{@link WheelVehicleSolver}）。</li>
+ *       限位块挂在支架上（按支点压缩）。之后回弹封顶 / 上限分档按支点，封顶值、防倾杆、硬接触仍按每轮原式（{@link WheelVehicleSolver}）。
+ *       TR-6 F R2 重型（{@link #armStops}）限位块挂在每只臂上（两臂平均后平分）、上限分档按压得深的那只臂、回弹封顶只在两臂都在伸时。</li>
  * </ul>
  */
 public final class TrackBogie {
@@ -45,6 +46,18 @@ public final class TrackBogie {
 	/** 软限位 D（m）。 */
 	public static double swing(WheelKind kind) {
 		return TrackPose.bogieSwing(kind) / 16.0;
+	}
+
+	/**
+	 * TR-6 F R2 限位块 / 回弹封顶按每臂（重型）：重型中间格的臂压到挡泥板限位（{@link TrackPose#shoeCaps}，0.286 m &lt; 行程 0.4 m）比支点
+	 * 早得多——一臂上台阶斜坡、另一臂还在平地时支点只压了一半，按支点的限位块不起作用，那一臂顶到挡泥板硬接触（F R1 根因；F R2 斜坡修好后
+	 * 过台阶 16 次中间格仍硬顶 221 次、最大 295 kN，扭杆 0 次）。改为：限位块挂在每只臂上、两臂的限位块力平均后平分（摆角在限位内两轮仍
+	 * 等载）、力上限分档也按两臂里压得深的那只；回弹封顶只在两臂都在伸时（一压一伸是支架在摆，不是整组回弹；原来按支点速度，同组那轮伸得快
+	 * 就把压着的这轮也封住）。轻型照原式（按支点）：轻型中间格过台阶从不顶到挡泥板（硬顶 0 次），改按每臂后过坎峰值 3.59 → 3.95 g、过台阶
+	 * 3.05 → 3.93 g（扭杆 3.69 / 3.54），反而更差。
+	 */
+	public static boolean armStops(WheelKind kind) {
+		return kind == WheelKind.TRACK_HEAVY;
 	}
 
 	/**
@@ -90,7 +103,8 @@ public final class TrackBogie {
 	 *   <li>只有 a 着地：P = ks·(xa − D) / (2k + ks)（xa ≤ D → 0：支架不动，另一臂自由垂下）、Fa = 2k·P、Fb = 0；
 	 *       支点速度 = ks / (2k + ks)·va，支点阻尼 2c × 支点速度全给 a；b 同理；</li>
 	 *   <li>限位块（原式每轮 kx 之外的那段，{@link WheelTuning#BUMP_START} 起）挂在支架上：支点压缩过 bumpAt 后支点多 2·gain·k·(P − bumpAt)，
-	 *       同弹簧一样分给着地的轮子（摆角在限位内时两轮仍平分）。</li>
+	 *       同弹簧一样分给着地的轮子（摆角在限位内时两轮仍平分）；{@code arms}（{@link #armStops}，重型）= 限位块挂在每只臂上：两轮都着地时
+	 *       各 gain·k·(x − bumpAt)⁺ 平均后平分，只一轮着地时那只臂自己的 gain·k·(x − bumpAt)⁺。</li>
 	 * </ul>
 	 *
 	 * @param xa     a 轮压缩 m（照原式由接触算；不着地的那轮不用）
@@ -101,11 +115,12 @@ public final class TrackBogie {
 	 * @param d      软限位 D m
 	 * @param bumpAt 支架限位块起点 m（支点压缩）
 	 * @param gain   限位块增益（× k）
+	 * @param arms   限位块挂在每只臂上（{@link #armStops}）；false = 挂在支架上（按支点）
 	 * @param out    {Fa, Fb, 支点压缩 P, 支点压缩速度}
 	 * @return 组态 {@link #BOTH} / {@link #A_ONLY} / {@link #B_ONLY} / {@link #NONE}
 	 */
 	public static int springs(boolean onA, boolean onB, double xa, double xb, double va, double vb, double k, double cc, double cr, double d,
-			double bumpAt, double gain, double[] out) {
+			double bumpAt, double gain, boolean arms, double[] out) {
 		for (int i = 0; i < 4; i++) out[i] = 0.0;
 		if (!(k > 0)) return NONE;
 		double ks = STOP * k;
@@ -114,7 +129,8 @@ public final class TrackBogie {
 			double fa = k * p + 0.5 * ks * e, fb = k * p - 0.5 * ks * e;
 			if (fa >= 0.0 && fb >= 0.0) {
 				double rate = 0.5 * (va + vb);
-				double extra = 0.5 * ((va > 0 ? cc : cr) * va + (vb > 0 ? cc : cr) * vb) + gain * k * Math.max(0.0, p - bumpAt);
+				double bump = arms ? 0.5 * gain * k * (Math.max(0.0, xa - bumpAt) + Math.max(0.0, xb - bumpAt)) : gain * k * Math.max(0.0, p - bumpAt);
+				double extra = 0.5 * ((va > 0 ? cc : cr) * va + (vb > 0 ? cc : cr) * vb) + bump;
 				out[0] = fa + extra;
 				out[1] = fb + extra;
 				out[2] = p;
@@ -128,7 +144,8 @@ public final class TrackBogie {
 		double xs = onA ? xa : xb, vs = onA ? va : vb;
 		double g = xs > d ? ks / (2.0 * k + ks) : 0.0;
 		double p = g * (xs - d), rate = g * vs;
-		out[onA ? 0 : 1] = 2.0 * (k * p + (rate > 0 ? cc : cr) * rate + gain * k * Math.max(0.0, p - bumpAt));
+		double bump = arms ? gain * k * Math.max(0.0, xs - bumpAt) : 2.0 * gain * k * Math.max(0.0, p - bumpAt);
+		out[onA ? 0 : 1] = 2.0 * (k * p + (rate > 0 ? cc : cr) * rate) + bump;
 		out[2] = p;
 		out[3] = rate;
 		return onA ? A_ONLY : B_ONLY;
