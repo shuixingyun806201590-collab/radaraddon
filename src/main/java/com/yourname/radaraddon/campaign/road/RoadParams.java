@@ -41,8 +41,13 @@ public final class RoadParams {
     public double tunnelWindow = 256;
     /** RD-3: extra flat shoulder columns each side of a ground road (user: the hillside cut was too narrow). */
     public int verge = 1;
-    /** RD-3: columns of 1:2 stepped batter cut back beyond the verge where the bank stands higher (no sheer wall at the shoulder). */
-    public int batter = 2;
+    /**
+     * RD-3 (screenshot: "两侧高中间低的路面很窄"): where the bank stands higher, cutWiden more columns beyond the verge are cut flat at
+     * road level, then batter columns step back 1:1 (no sheer wall at the shoulder).
+     */
+    public int cutWiden = 2, batter = 4;
+    /** RD-3: a bridge deck at most this high above the ground is carried on a solid abutment (fill down to the ground), not on piers. */
+    public int abutment = 6;
     /** RD-3: trees (natural logs / leaves only) are felled this many columns beyond the verge, and from road level up to treeHeight. */
     public int treeReach = 3, treeHeight = 30;
     /** Free height kept above the pavement. */
@@ -158,7 +163,7 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.batter = batter; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;

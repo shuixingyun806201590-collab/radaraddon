@@ -93,6 +93,7 @@ public final class RoadChecks {
                 .vertex(0, 140, 500, RoadVertex.NODE).vertex(1, 900, 420, RoadVertex.NODE).vertex(2, 880, 900, RoadVertex.NODE));
         RoadScene coast = new RoadScene("coast", 1024, 15).terrain(66, 30, 360, 4).sea(63);
         coast.vertex(0, 760, 90, RoadVertex.NODE).vertex(1, 860, 200, RoadVertex.NODE).vertex(2, 500, 880, RoadVertex.NODE).vertex(3, 160, 860, RoadVertex.DEPOT).vertex(4, 300, 560, RoadVertex.NODE);
+        coast.sandy = true;
         out.add(coast);
         out.add(new RoadScene("forest", 1024, 16).terrain(74, 16, 240, 4).forest(0.08, 5)
                 .vertex(0, 150, 150, RoadVertex.NODE).vertex(1, 870, 170, RoadVertex.NODE).vertex(2, 500, 880, RoadVertex.NODE));
@@ -139,6 +140,7 @@ public final class RoadChecks {
         // RD-3
         int post, lantern, stair, slab, verge, batter, treesLeft, floating, treeColumns, lining, portal, light;
         String floatingAt = "";
+        int unstable;
         final RoadMask pavement = new RoadMask();
     }
 
@@ -218,6 +220,7 @@ public final class RoadChecks {
                         b.treeColumns++;
                         for (int y = f; y < f + t && y <= Math.max(f, line.y[i]) + p.treeHeight; y++) if (s.tree(x, y, z) && !cleared.contains(key3(x, y, z))) { b.treesLeft++; break; }
                     }
+                    for (int y = Math.max(0, f - 8); y < f; y++) if (removed.contains(key3(x, y, z)) && !cleared.contains(key3(x, y + 1, z)) && s.falls(x, y + 1, z)) b.unstable++;
                     if (removed.contains(key3(x, f - 1, z)) && s.classify(x, f, z) == RoadGroundProbe.PLANT && !cleared.contains(key3(x, f, z))) { if (b.floating++ == 0) b.floatingAt = x + "," + f + "," + z + " road y " + line.y[i] + " kind " + RoadKind.name(line.kind[i]) + " lateral " + l; }
                 }
             }
@@ -291,6 +294,7 @@ public final class RoadChecks {
             check(m.unroutable == 0, s.name + ": unroutable edges " + m.unroutable);
             check(m.ferries == 0, s.name + ": ferries " + m.ferries + " (RD-3: the island crossing is a sea bridge)");
             check(b.treesLeft == 0, s.name + ": trees left standing in the felling corridor " + b.treesLeft + "/" + b.treeColumns);
+            check(b.unstable == 0, s.name + ": sand left hanging over a cut " + b.unstable);
             check(b.floating == 0, s.name + ": plants floating over removed ground " + b.floating + (b.floating > 0 ? " first at " + b.floatingAt : ""));
             check(m.maxGrade <= p.maxGrade + 1e-9, s.name + ": centerline grade " + m.maxGrade + " > " + p.maxGrade);
             check(waypointGrade(g) <= p.maxGrade + 1e-9, s.name + ": waypoint grade " + waypointGrade(g));
@@ -320,7 +324,7 @@ public final class RoadChecks {
                 case "river" -> { check(m.components == 1, "river: connected"); check(m.bridges >= 1, "river: needs a bridge"); check(b.pier > 0 && b.rail > 0 && b.deck > 0, "river: bridge has deck, rails and piers");
                     check(b.post > 0 && b.lantern == b.post && b.stair > 0, "river: RD-3 dressing (posts " + b.post + ", lanterns " + b.lantern + ", cornice/arch stairs " + b.stair + ")"); }
                 case "canyon" -> { check(m.components == 1, "canyon: connected"); check(m.bridges >= 1 || m.fillBlocks > 0, "canyon: crossing built"); }
-                case "coast" -> { check(m.components == 1, "coast: connected over land"); check(m.ferries == 0, "coast: no ferry needed"); }
+                case "coast" -> { check(m.components == 1, "coast: connected over land"); check(m.ferries == 0, "coast: no ferry needed"); check(s.sandy, "coast: sandy ground (RD-3 falling-sand gate)"); }
                 case "forest" -> { check(m.components == 1, "forest: connected"); check(b.clear > 200, "forest: trees cleared " + b.clear); check(b.treeColumns > 50, "forest: corridor met trees (" + b.treeColumns + ")"); }
                 case "village" -> { check(m.components == 1, "village: connected"); check(b.blockedSections > 0, "village: sections stopped at houses"); check(b.blockedSections < b.sections / 4, "village: most of the road still built " + b.blockedSections + "/" + b.sections); }
                 case "player-base" -> { check(m.components == 1, "player-base: connected"); check(b.blockedSections == 0, "player-base: router went round, nothing blocked"); check(m.detour > 1.03, "player-base: the detour round the base shows in the length " + m.detour); }

@@ -60,7 +60,13 @@ final class CampaignRoadGround implements RoadGroundProbe {
         if (VS2ReflectionHelper.isShipyardClaimChunk(level, x >> 4, z >> 4)) return keep("shipyard chunk", net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         BlockState s = c.getBlockState(pos);
         if (s.isAir()) return AIR;
-        if (!s.getFluidState().isEmpty()) return s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock ? FLUID : keep("waterlogged", s); // waterlogged = somebody's block
+        if (!s.getFluidState().isEmpty()) {
+            if (s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) return FLUID;
+            // RD-3 (screenshot 10-30: a sea bridge in pieces): seagrass, kelp, sea pickles and coral on the sea floor carry water too.
+            // They grew there: water to build through, not a player's waterlogged block (every pier section used to stop on them).
+            if (waterPlant(s)) return FLUID;
+            return keep("waterlogged", s); // waterlogged = somebody's block
+        }
         if (CampaignProtection.locked(level, pos)) return keep("protected", s);
         // RD-3: a block our own roads placed (bridge bricks, walls, stairs where two roads meet) is ours to rebuild, not a player's
         // (log 10-30: sections stopped where a new road met an older one, gaps in the road)
@@ -79,9 +85,38 @@ final class CampaignRoadGround implements RoadGroundProbe {
         BlockState s = c.getBlockState(pos);
         if (s.is(BlockTags.LEAVES)) {
             if (s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) return false;
+        } else if (s.is(net.minecraft.world.level.block.Blocks.BAMBOO) || s.is(net.minecraft.world.level.block.Blocks.VINE) || s.is(net.minecraft.world.level.block.Blocks.COCOA)) {
+            // RD-3 (jungle screenshot): bamboo, vines and cocoa hang over the road like the canopy
         } else if (!s.is(BlockTags.LOGS)) return false;
-        else if (s.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) && s.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) != net.minecraft.core.Direction.Axis.Y) return false; // a trunk stands upright; a log wall lies
+        else if (s.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) && s.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) != net.minecraft.core.Direction.Axis.Y
+                && !nextToLeaves(c, x, y, z)) return false; // a trunk stands upright; a lying log is a branch only among leaves (jungle), else a wall
         return !CampaignProtection.locked(level, pos) && CampaignBases.clearable(s);
+    }
+
+    private boolean nextToLeaves(LevelChunk c, int x, int y, int z) {
+        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+        int[][] d = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (int[] o : d) {
+            int nx = x + o[0], nz = z + o[2];
+            LevelChunk cc = (nx >> 4) == (x >> 4) && (nz >> 4) == (z >> 4) ? c : chunk(nx, nz);
+            if (cc != null && cc.getBlockState(q.set(nx, y + o[1], nz)).is(BlockTags.LEAVES)) return true;
+        }
+        return false;
+    }
+
+    static boolean waterPlant(BlockState s) {
+        return s.is(net.minecraft.world.level.block.Blocks.SEAGRASS) || s.is(net.minecraft.world.level.block.Blocks.TALL_SEAGRASS) || s.is(net.minecraft.world.level.block.Blocks.KELP)
+                || s.is(net.minecraft.world.level.block.Blocks.KELP_PLANT) || s.is(net.minecraft.world.level.block.Blocks.SEA_PICKLE) || s.is(BlockTags.CORALS)
+                || s.is(BlockTags.CORAL_PLANTS) || s.is(BlockTags.WALL_CORALS);
+    }
+
+    /** RD-3: sand, gravel and the like (they fall into a cut when what held them is removed). */
+    @Override public boolean falls(int x, int y, int z) {
+        if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) return false;
+        LevelChunk c = chunk(x, z);
+        if (c == null) return false;
+        BlockState s = c.getBlockState(pos.set(x, y, z));
+        return s.getBlock() instanceof net.minecraft.world.level.block.FallingBlock && CampaignBases.clearable(s) && !CampaignProtection.locked(level, pos);
     }
 
     @Override public int minY() { return level.getMinBuildHeight(); }

@@ -96,8 +96,9 @@ public final class CampaignRoads {
             if (now >= RETRY_AT[zone] && !UNDO[zone]) {
                 List<RoadVertex> vs = vertices(l, d, zone);
                 RoadGraph g = rd.graphs[zone];
-                if (vs.size() >= 2 && g != null && g.signature == RoadGraph.legacySignature(vs) && journal(l, zone).size() > 0) rebuild(l, d, rd, zone, vs, "planner upgraded (RD-3)");
-                else if (vs.size() >= 2 && (g == null || g.signature != RoadGraph.signature(vs))) start(l, d, rd, zone, vs, g != null && g.signature == RoadGraph.legacySignature(vs) ? "planner upgraded (RD-3)" : "vertex set changed", g != null && g.signature == RoadGraph.legacySignature(vs));
+                boolean older = g != null && vs.size() >= 2 && RoadGraph.older(g.signature, vs);
+                if (older && journal(l, zone).size() > 0) rebuild(l, d, rd, zone, vs, "planner upgraded (RD-3)");
+                else if (vs.size() >= 2 && (g == null || g.signature != RoadGraph.signature(vs))) start(l, d, rd, zone, vs, older ? "planner upgraded (RD-3)" : "vertex set changed", older);
             }
         }
         // undo, then construction

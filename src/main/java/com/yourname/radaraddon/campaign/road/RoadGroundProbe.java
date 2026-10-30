@@ -18,6 +18,11 @@ public interface RoadGroundProbe {
         return false;
     }
 
+    /** RD-3: a natural block that falls when unsupported (sand, gravel): a cut must not leave one over a removed block. */
+    default boolean falls(int x, int y, int z) {
+        return false;
+    }
+
     /** Lowest and highest buildable y. */
     int minY();
 
