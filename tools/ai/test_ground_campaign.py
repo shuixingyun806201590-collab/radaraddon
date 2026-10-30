@@ -74,7 +74,7 @@ GATES = [
 ]
 TURRET = "camp_turret"
 GATES += [
-    (TURRET, "builds30min", "<=", 12, "炮塔总装不上：30 min 内建造 ≤ 12 次（熔断 10 → 20 min；不熔断约 75 次）"),
+    (TURRET, "builds30min", "<=", 12, "炮塔总装不上：30 min 内建造 ≤ 12 次（熔断 10 → 20 min；不熔断 64 次）"),
     (TURRET, "trips", ">=", 2, "连续 3 次炮塔失败就熔断（30 min 内两次）"),
     (TURRET, "hullsWhilePaused", "<=", 0, "暂停期间不留船体"),
     (TURRET, "staticWhilePaused", ">=", 4, "暂停期间节点退回静态 T-72（与 ground_ai 0 同路径）"),

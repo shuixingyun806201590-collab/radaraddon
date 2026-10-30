@@ -384,9 +384,16 @@ public class GroundGunSimProbe {
  }
 
  // ---------------- depression sweep: low front target then one behind ----------------
+ // GV-9: the T-72 table is flat (-6 deg all round: the gun sits two blocks over the TAOV mount), which would make the sweep clamp
+ // untestable; the swing runs on a fixed uneven fixture (the GV-3 low-turret profile) because the clamp rule itself is table-agnostic.
+ static final double[] SWING_TABLE = {-6.0, -6.0, -5.25, -5.25, -2.0, -2.0, -1.75, -1.75, -1.75, -2.0, -2.25, -2.5, -2.75, -3.0, -3.25,
+  -3.5, -3.5, -4.0, -4.0, -4.0, -3.5, -3.5, -3.25, -3.0, -2.75, -2.5, -2.25, -2.0, -1.75, -1.75, -1.75, -1.75, -1.5, -1.5, -1.5, -1.5,
+  -2.25, -1.5, -1.5, -1.5, -1.5, -1.75, -1.75, -1.75, -1.75, -2.0, -2.25, -2.5, -2.75, -3.0, -3.25, -3.5, -3.5, -4.0, -4.0, -4.0, -3.5,
+  -3.5, -3.25, -3.0, -2.75, -2.5, -2.25, -2.0, -1.75, -1.75, -1.75, -2.0, -2.0, -5.25, -5.25, -6.0};
+
  static void swing() {
   Hull hull = new Hull("static", 30, 5, 0);
-  Sim sim = new Sim(hull, 5); GroundGunSpec spec = GroundGunSpec.t72(null); sim.spec = spec;
+  Sim sim = new Sim(hull, 5); GroundGunSpec spec = GroundGunSpec.t72(SWING_TABLE); sim.spec = spec;
   GroundGunnery g = new GroundGunnery(sim, spec, 5);
   double worstLow = 0;
   for (int k = 0; k < 20 * 30; k++) {

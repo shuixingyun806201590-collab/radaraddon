@@ -955,7 +955,7 @@ public final class GroundCampBench {
 		m(sb, s, "orphansPaused", w.orphans());
 		// the fault is fixed: after the running pause the static blocks come off and the five become real
 		w.turretFailAlways = false;
-		w.run(Math.max(0, w.pauseUntil - w.clock) + 2400);
+		w.run((w.pauseUntil > w.clock ? w.pauseUntil - w.clock : 0) + 2400);   // pauseUntil is Long.MIN_VALUE when it never tripped
 		m(sb, s, "liveAfterFix", w.liveUnits());
 		m(sb, s, "staticBesideLive", staticBesideLive(w));
 		m(sb, s, "tripsAfterFix", w.turretTrips);
@@ -977,6 +977,12 @@ public final class GroundCampBench {
 
 	/** @param capped GV-2 wall-clock cap 1 ms/tick for all tanks together, as in the game (CampaignGroundTanks: navNanosPerTick) */
 	/** @param fixed tanks always ticked in the same order (worst case for the shared local budget: the last tank starves first) */
+	/** GV-3 low-turret depression table (before the GV-9 TAOV turret), kept for the fixed-order stress repro. */
+	static final double[] GV3_DEPRESSION = {-6.0, -6.0, -5.25, -5.25, -2.0, -2.0, -1.75, -1.75, -1.75, -2.0, -2.25, -2.5, -2.75, -3.0, -3.25,
+			-3.5, -3.5, -4.0, -4.0, -4.0, -3.5, -3.5, -3.25, -3.0, -2.75, -2.5, -2.25, -2.0, -1.75, -1.75, -1.75, -1.75, -1.5, -1.5, -1.5, -1.5,
+			-2.25, -1.5, -1.5, -1.5, -1.5, -1.75, -1.75, -1.75, -1.75, -2.0, -2.25, -2.5, -2.75, -3.0, -3.25, -3.5, -3.5, -4.0, -4.0, -4.0, -3.5,
+			-3.5, -3.25, -3.0, -2.75, -2.5, -2.25, -2.0, -1.75, -1.75, -1.75, -2.0, -2.0, -5.25, -5.25, -6.0};
+
 	static void eight(StringBuilder sb, int raysPerTick, boolean capped, boolean fixed) {
 		String s = "camp_eight_" + raysPerTick + (capped ? "_cap" : "") + (fixed ? "_fixed" : "");
 		boolean rotate = ROTATE && !fixed;
@@ -1007,7 +1013,9 @@ public final class GroundCampBench {
 		GroundTacBench.Gun[] gunPorts = new GroundTacBench.Gun[n];
 		GroundPicture[] pics = new GroundPicture[n];
 		List<GroundTacBench.Shell> shells = new ArrayList<>();
-		GroundGunSpec spec = new GroundGunSpec(24.0, 6.0, -6.0, 14.0, GroundGunSpec.T72_DEPRESSION, 5, 180.0, 150, 8.0, -0.05, 0.01, true, 200, 4.0, 39);
+		// GV-9: the fixed-order run is the GV-2 starvation stress repro (29 overlap ticks without localStarveTicks); it was tuned on the
+		// GV-3 hull profile and keeps that fixed table, so a blueprint change does not silently retune the repro. Other runs: the real table.
+		GroundGunSpec spec = new GroundGunSpec(24.0, 6.0, -6.0, 14.0, fixed ? GV3_DEPRESSION : GroundGunSpec.T72_DEPRESSION, 5, 180.0, 150, 8.0, -0.05, 0.01, true, 200, 4.0, 39);
 		double[][] start = {{-60, 0}, {-75, 12}, {-75, -12}, {-90, 0}, {-60, 220}, {-75, 232}, {-75, 208}, {-90, 220}};
 		for (int i = 0; i < n; i++) {
 			pilots[i] = new GroundNavPilot(i, model, map, res);

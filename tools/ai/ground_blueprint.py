@@ -44,6 +44,10 @@ GLACIS_SLAB = "minecraft:deepslate_tile_slab"
 HATCH_ID = "minecraft:iron_trapdoor"
 TURRET_ID = "minecraft:deepslate_tiles"
 DRUM_ID = "minecraft:barrel"
+# GV-9：TAOV 结构炮塔 + AI 蓝图方块（用户 10-30：炮座 + cannon_companion 贴侧面、强力胶粘炮塔与炮管、炮在炮座上方第 2 格、ai_schematic 存蓝图）
+COMPANION_ID = "taov_core:cannon_companion"
+SCHEMATIC_ID = "taov_core:ai_schematic"
+MANAGER_ID = "taov_core:ai_manager"
 
 # VS 2.3.0-beta.10 data/valkyrienskies/vs_mass（kg）；未列出 = 1000
 VS_MASS = {
@@ -103,7 +107,11 @@ def cannon_nbt(f, f0, f1):
 
 
 def build_model():
-    """T-72 外形：7 格车体（含楔形前装甲）+ 两侧 7 格重型履带 + 低矮单层炮塔 + 8 格 CBC 速射炮。"""
+    """T-72 外形：7 格车体（含楔形前装甲）+ 两侧 7 格重型履带 + 炮塔 + 8 格 CBC 速射炮。
+
+    GV-9 炮塔按 TAOV 结构炮塔搭（参照 jar 内 default-xgetl：炮座 y、y+1 普通方块、炮在 y+2）：
+    车体层炮座（垂直朝下，CBC 在其上方第 2 格组炮）、左侧贴 cannon_companion（朝上，炮塔装甲用胶粘在它上面跟着方位转），
+    炮座正上方一格是炮塔地板，炮在 u=2；炮管另用一块胶粘住。车体层还有 ai_schematic（蓝图原点）与 ai_manager。"""
     b = []
     b += track_row(2, "right")    # r=+2 在车头右侧；右侧外侧 = 朝向顺时针 = 西
     b += track_row(-2, "left")
@@ -111,50 +119,63 @@ def build_model():
         b.append(Block(r, 0, 3, GLACIS_SLAB, {"type": "bottom", "waterlogged": "false"}))
         b.append(Block(r, 0, 2, GLACIS_STAIRS, {"facing": "north", "half": "bottom", "shape": "straight",
                                                 "waterlogged": "false"}))
-        for f in (-3, -2):
-            b.append(Block(r, 0, f, HULL_ID))
-    # 炮塔篮：炮塔下面的车体格（转台、核心、炮座除外）都填实，炮塔斜着转时从上面看不到洞
+        b.append(Block(r, 0, -2, HULL_ID))
+    # 车尾一排：两侧 TAOV 蓝图原点 / AI 管理器，中间车体
+    b.append(Block(-1, 0, -3, SCHEMATIC_ID, {"facing": "north"}))
+    b.append(Block(0, 0, -3, HULL_ID))
+    b.append(Block(1, 0, -3, MANAGER_ID, {"facing": "north"}))
+    # 炮塔篮：炮座、companion、核心，其余车体填实
     for r in (-1, 0, 1):
         for f in (-1, 0, 1):
-            if (r, f) == (0, 0):
-                b.append(Block(0, 0, 0, TEL_ID, {"facing": "up"}, group="hull"))
-            elif (r, f) == (0, 1):
-                b.append(Block(0, 0, 1, MOUNT_ID, {"facing": "south", "vertical_direction": "down",
-                                                   "assembly_powered": "false", "fire_powered": "false"}, group="mount"))
-            elif (r, f) == (1, 0):
-                b.append(Block(1, 0, 0, CORE_ID, {"facing": "south"}))
+            if (r, f) == MOUNT[::2]:
+                b.append(Block(0, 0, 0, MOUNT_ID, {"facing": "south", "vertical_direction": "down",
+                                                   "assembly_powered": "false", "fire_powered": "false"}))
+            elif (r, f) == COMPANION[::2]:
+                b.append(Block(r, 0, f, COMPANION_ID, {"facing": "up", "axis_along_first": "true", "flipped": "false"}))
+            elif (r, f) == CORE[::2]:
+                b.append(Block(r, 0, f, CORE_ID, {"facing": "south"}))
             else:
                 b.append(Block(r, 0, f, HULL_ID))
     # 车尾两个油桶（T-72 标志）
     for r in (-1, 1):
         b.append(Block(r, 0, -4, DRUM_ID, {"facing": "east", "open": "false"}))
-    # 炮塔层：两侧装甲、前颊斜面、后部收圆
-    for r in (-1, 1):
-        b.append(Block(r, 1, 0, TURRET_ID, group="turret"))
+    # 炮塔地板 u=1（含炮座正上方那格）：两侧与炮座上方实心，前颊斜面；炮闩 / 药筒室正下方留空（抬炮时炮尾下沉）
+    for r in (-1, 0, 1):
+        for f in (-1, 0):
+            if r == 0 and f == -1:
+                continue
+            b.append(Block(r, 1, f, TURRET_ID, group="turret"))
         b.append(Block(r, 1, 1, GLACIS_STAIRS, {"facing": "north", "half": "bottom", "shape": "straight",
                                                 "waterlogged": "false"}, group="turret"))
-        b.append(Block(r, 1, -1, GLACIS_STAIRS, {"facing": "south", "half": "bottom", "shape": "straight",
-                                                 "waterlogged": "false"}, group="turret"))
-        b.append(Block(r, 2, 0, HATCH_ID, {"facing": "south", "half": "bottom", "open": "false", "powered": "false",
-                                           "waterlogged": "false"}, group="turret"))
-    b.append(Block(0, 1, -2, GLACIS_STAIRS, {"facing": "south", "half": "bottom", "shape": "straight",
-                                             "waterlogged": "false"}, group="turret"))
-    # 主炮：炮闩 f=-1、药筒室 f=0、弹室（耳轴，压在炮座正上方）f=1、炮管 f=2..6
-    f0, f1 = -1, 6
-    b.append(Block(0, 1, -1, BREECH_ID, {"facing": "south", "axis_along_first": "true"}, cannon_nbt(-1, f0, f1), "gun"))
-    for f in (0, 1):
-        b.append(Block(0, 1, f, CHAMBER_ID, {"facing": "south"}, cannon_nbt(f, f0, f1), "gun"))
-    for f in range(2, 7):
-        b.append(Block(0, 1, f, BARREL_ID, {"facing": "south"}, cannon_nbt(f, f0, f1), "gun"))
+        if r != 0:
+            b.append(Block(r, 1, -2, GLACIS_STAIRS, {"facing": "south", "half": "bottom", "shape": "straight",
+                                                     "waterlogged": "false"}, group="turret"))
+    # 炮塔两颊 u=2（炮两侧）
+    for r in (-1, 1):
+        b.append(Block(r, 2, 0, TURRET_ID, group="turret"))
+        b.append(Block(r, 2, -1, TURRET_ID, group="turret"))
+        b.append(Block(r, 2, 1, GLACIS_SLAB, {"type": "bottom", "waterlogged": "false"}, group="turret"))
+        b.append(Block(r, 2, -2, GLACIS_SLAB, {"type": "bottom", "waterlogged": "false"}, group="turret"))
+    # 主炮 u=2：炮闩 f=-2、药筒室 f=-1、弹室（耳轴，炮座正上方第 2 格）f=0、炮管 f=1..5
+    f0, f1 = -2, 5
+    b.append(Block(0, 2, f0, BREECH_ID, {"facing": "south", "axis_along_first": "true"}, cannon_nbt(f0, f0, f1), "gun"))
+    for f in (-1, 0):
+        b.append(Block(0, 2, f, CHAMBER_ID, {"facing": "south"}, cannon_nbt(f, f0, f1), "gun"))
+    for f in range(1, f1 + 1):
+        b.append(Block(0, 2, f, BARREL_ID, {"facing": "south"}, cannon_nbt(f, f0, f1), "gun"))
     return b
 
 
-# 强力胶（车体系，含两端格）：炮塔层整片 + 炮座那一列。车体层其余格不在胶里，转台组装只吃炮塔。
-GLUE = [((-1, 1, -2), (1, 2, 1)), ((0, 0, 1), (0, 1, 1))]
-TEL = (0, 0, 0)
-MOUNT = (0, 0, 1)
+# 强力胶（车体系，含两端格）：companion 连地板、地板整层、两颊各一块（不碰炮那一列）、炮管一块。
+# 地板与炮、两颊与炮都不在同一胶盒里 → companion 只带走装甲，炮由炮座单独组。
+GLUE = [((-1, 0, 0), (-1, 1, 0)), ((-1, 1, -2), (1, 1, 1)), ((-1, 1, -2), (-1, 2, 1)), ((1, 1, -2), (1, 2, 1)),
+        ((0, 2, -2), (0, 2, 5))]
+GUN_GLUE = 4
+MOUNT = (0, 0, 0)
+COMPANION = (-1, 0, 0)
 CORE = (1, 0, 0)
-TRUNNION = (0, 1, 1)
+TRUNNION = (0, 2, 0)
+TEL = MOUNT   # 兼容旧元数据键 tel：转台中心 = 炮座
 
 
 def to_struct(r, u, f):
@@ -364,9 +385,11 @@ def hull_boxes(blocks, skip_basket=True):
 
 
 def turret_boxes(blocks):
+    """炮塔外壳（炮塔系）。炮座正上方那格（耳轴正下方）不算：弹室绕自己中心俯仰，方块角必然扫过下面一格，CBC 炮座本来如此。"""
+    under = (TRUNNION[0], TRUNNION[1] - 1, TRUNNION[2])
     out = []
     for b in blocks:
-        if b.group == "turret":
+        if b.group == "turret" and b.key() != under:
             out += shapes(b)
     return out
 
@@ -473,26 +496,29 @@ def linked(a, c, df):
 
 
 def create_capture(blocks):
-    """模拟 Create 组装一级转台：从转台正上方一格起，按强力胶（两格同在一个胶盒里）与 CBC 炮身沿轴相连（Connections 互指）泛洪。"""
+    """模拟 TAOV cannon_companion（Create 轴承式）组装：从它正上方一格起，只按强力胶（两格同在一个胶盒里）泛洪；
+    炮身另由炮座组，这里不吃（所以胶盒不能把炮和装甲放在一起）。"""
     by = {b.key(): b for b in blocks}
-    start = (TEL[0], TEL[1] + 1, TEL[2])
+    start = (COMPANION[0], COMPANION[1] + 1, COMPANION[2])
 
     def glued(a, c):
-        for lo, hi in GLUE:
-            if all(lo[i] <= a[i] <= hi[i] for i in range(3)) and all(lo[i] <= c[i] <= hi[i] for i in range(3)):
+        for i, (lo, hi) in enumerate(GLUE):
+            if i == GUN_GLUE:
+                continue
+            if all(lo[i2] <= a[i2] <= hi[i2] for i2 in range(3)) and all(lo[i2] <= c[i2] <= hi[i2] for i2 in range(3)):
                 return True
         return False
 
+    if start not in by:
+        return set()
     seen, q = {start}, [start]
     while q:
         cur = q.pop()
         for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
             n = (cur[0] + d[0], cur[1] + d[1], cur[2] + d[2])
-            if n in seen or n not in by or n == TEL:
+            if n in seen or n not in by or n == COMPANION or n == MOUNT:
                 continue
-            a, c = by[cur], by[n]
-            axis = d[2] != 0 and linked(a, c, d[2])
-            if glued(cur, n) or axis:
+            if glued(cur, n):
                 seen.add(n)
                 q.append(n)
     return seen
@@ -611,19 +637,24 @@ def check(blocks, meta=None, verbose=False):
     cores = [b for b in blocks if b.name == CORE_ID]
     add(len(cores) == 1 and cores[0].props.get("facing") == "south" and cores[0].key() == CORE and cores[0].u == 0,
         "core-forward", f"核心 {[c.key() for c in cores]}")
-    tels = [b for b in blocks if b.name == TEL_ID]
-    add(len(tels) == 1 and tels[0].key() == TEL and tels[0].props.get("facing") == "up", "tel-up-under-turret")
+    comps = [b for b in blocks if b.name == COMPANION_ID]
+    beside = len(comps) == 1 and comps[0].u == MOUNT[1] and abs(comps[0].r - MOUNT[0]) + abs(comps[0].f - MOUNT[2]) == 1
+    add(beside and comps[0].props.get("facing") == "up" and not any(b.name == TEL_ID for b in blocks), "companion-beside-mount",
+        f"cannon_companion 朝上、水平贴炮座 {[c.key() for c in comps]}（不再用 ordinance_tel）")
+    add(sum(b.name == SCHEMATIC_ID for b in blocks) == 1 and sum(b.name == MANAGER_ID for b in blocks) == 1
+        and all(b.u == 0 for b in blocks if b.name in (SCHEMATIC_ID, MANAGER_ID)), "taov-ai-blocks",
+        "车体层各一个 ai_schematic（蓝图原点）与 ai_manager")
     mount = by.get(MOUNT)
     add(mount is not None and mount.name == MOUNT_ID and mount.props.get("vertical_direction") == "down"
         and mount.props.get("facing") == "south", "mount-floor-facing")
     above2 = (MOUNT[0], MOUNT[1] + 2, MOUNT[2])
     above1 = (MOUNT[0], MOUNT[1] + 1, MOUNT[2])
-    add(above2 not in by and above1 in by and by[above1].name == CHAMBER_ID, "mount-assembles-trunnion",
-        "炮座上 2 格空 → TK-005 assemblyPos 取上 1 格（弹室 = 耳轴）")
+    add(above1 in by and not is_cannon(by[above1]) and above2 == TRUNNION and above2 in by and by[above2].name == CHAMBER_ID,
+        "mount-assembles-trunnion", "CBC 炮座在上方第 2 格组炮（上 1 格是炮塔地板，上 2 格弹室 = 耳轴）")
     # 炮身
     gun = sorted([b for b in blocks if b.name in (BREECH_ID, CHAMBER_ID, BARREL_ID)], key=lambda x: x.f)
     fs = [g.f for g in gun]
-    line = all(g.r == 0 and g.u == 1 for g in gun) and fs == list(range(fs[0], fs[-1] + 1))
+    line = all(g.r == 0 and g.u == TRUNNION[1] for g in gun) and fs == list(range(fs[0], fs[-1] + 1))
     add(line and gun[0].name == BREECH_ID and gun[-1].name == BARREL_ID
         and [g.name for g in gun[1:3]] == [CHAMBER_ID, CHAMBER_ID] and all(g.name == BARREL_ID for g in gun[3:]),
         "gun-layout", " ".join(g.name.split(":")[1] for g in gun))
@@ -636,10 +667,15 @@ def check(blocks, meta=None, verbose=False):
     gp = gun_physics(blocks)
     add(gp["safe"] and not gp["squib"] and gp["spread"] <= STEEL_MIN_SPREAD + 1e-9 and gp["muzzle_bpt"] == 8.0,
         "gun-cbc-rules", f"初速 {gp['muzzle_bpt']} 格/tick、应力 {gp['stress']}≤{QF_BREECH_STRENGTH}、散布 {gp['spread']}、卡膛 {gp['squib']}")
-    # 组装：Create 泛洪只吃炮塔 + 炮
+    # 组装：companion 泛洪只吃炮塔装甲；炮由炮座单独组成 8 格；炮管胶盒正好盖住炮身、不碰装甲
     cap = create_capture(blocks)
-    want = {b.key() for b in blocks if b.group in ("turret", "gun", "mount")}
+    want = {b.key() for b in blocks if b.group == "turret"}
     add(cap == want, "turret-capture-exact", f"多吃 {sorted(cap - want)} 少吃 {sorted(want - cap)}")
+    ok_c, n_c = cbc_cannon(blocks)
+    add(ok_c and n_c == len(gun), "cbc-gun-from-mount", f"炮座从耳轴组炮 {'成' if ok_c else '失败'} {n_c} 格")
+    lo, hi = GLUE[GUN_GLUE]
+    in_gun_box = {b.key() for b in blocks if all(lo[i] <= b.key()[i] <= hi[i] for i in range(3))}
+    add(in_gun_box == {g.key() for g in gun}, "gun-glued", f"炮管胶盒 {lo}..{hi} 只含炮身 {len(in_gun_box)}/{len(gun)} 格")
     # 质量 / 重心
     m_hull, c_hull = com([b for b in blocks if b.group == "hull"])
     m_all, c_all = com(blocks)
@@ -649,7 +685,7 @@ def check(blocks, meta=None, verbose=False):
         add(abs(c[0]) <= 0.05, f"com-lateral[{tag[:3]}]", f"r={c[0]:+.3f} m")
         add(track_f[0] - 0.5 + 1.0 <= c[2] <= track_f[1] + 0.5 - 1.0, f"com-between-wheels[{tag[:3]}]",
             f"f={c[2]:+.2f} m（接地 {track_f[0] - 0.5}..{track_f[1] + 0.5}）")
-        add(c[1] <= 1.6, f"com-low[{tag[:3]}]", f"h={c[1]:.2f} m，质量 {m / 1000:.1f} t")
+        add(c[1] <= (1.6 if tag.startswith("组装后") else 2.0), f"com-low[{tag[:3]}]", f"h={c[1]:.2f} m，质量 {m / 1000:.1f} t")
     add(35000 <= m_hull <= 60000, "mass-hull-range", f"{m_hull / 1000:.1f} t（TR 仿真重型已验 30–60 t；T-72 41.5 t）")
     # 尺寸（BlueprintIO 内置蓝图上限；BOUNDARIES：玩家船无尺寸上限，这里不放宽任何上限）
     keys = [b.key() for b in blocks]
@@ -657,7 +693,7 @@ def check(blocks, meta=None, verbose=False):
     add(len(blocks) <= 2500 and ext[2] <= 64 and ext[0] <= 48 and ext[1] <= 24, "size-within-limits",
         f"{len(blocks)} 格，宽 {ext[0]} 高 {ext[1]} 长 {ext[2]}")
     hmax = max(s[4] for b in blocks if b.group != "gun" for s in shapes(b))
-    add(2.4 <= hmax <= 3.0, "low-turret", f"车高 {hmax:.2f} m（T-72 2.23 m）")
+    add(2.4 <= hmax <= 3.6, "low-turret", f"车高 {hmax:.2f} m（TAOV 炮在炮座上 2 格，比 T-72 2.23 m 高一层）")
     width = ext[0]
     length_hull = max(b.f for b in blocks if b.group == "hull" and b.name != DRUM_ID) - min(
         b.f for b in blocks if b.group == "hull" and b.name != DRUM_ID) + 1
@@ -693,8 +729,8 @@ def check(blocks, meta=None, verbose=False):
                     break
     add(bad == 0, "spawn-clear-of-hull", f"出膛点 + 首 tick 8 m 段落在车体里 {bad} 次")
     mz = muzzle_point(0, 0)
-    add(abs(mz[1] - 2.0) < 1e-6 and 6.0 <= mz[2] <= 7.0, "muzzle-height-reach",
-        f"炮口高 {mz[1]:.2f} m，炮口在转台前 {mz[2]:.2f} m（T-72 约 1.8–2.0 m、6 m）")
+    add(abs(mz[1] - (GROUND_CLEAR + TRUNNION[1] + 0.5)) < 1e-6 and 5.0 <= mz[2] <= 6.0, "muzzle-height-reach",
+        f"炮口高 {mz[1]:.2f} m，炮口在转台前 {mz[2]:.2f} m")
     if verbose:
         for ok, n, info in res:
             print(("PASS " if ok else "FAIL ") + n + ("  " + info if info else ""))
@@ -915,8 +951,6 @@ def regroup(blocks):
     for b in blocks:
         if b.name in (BREECH_ID, CHAMBER_ID, BARREL_ID):
             b.group = "gun"
-        elif b.key() == MOUNT:
-            b.group = "mount"
         elif b.u >= 1:
             b.group = "turret"
         else:

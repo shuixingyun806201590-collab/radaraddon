@@ -1,0 +1,39 @@
+# GV-9 AI 坦克改走 TAOV 链路：结构炮塔蓝图 → ai_schematic 存档 → TAOV 生成 → GV AI 驾驶与火控
+
+> 给执行者：第 4 段验收不许删改。
+
+- 状态：阶段 1 已交付待审（蓝图重排 + 游戏内摆放指令），阶段 2 等用户存的 .nbt
+- 来源：用户 10-30 实机（GV-8 诊断后）："蓝图就是错的……炮塔要动起来是先用 taov_core:cannon_companion 贴着 createbigcannons:cannon_mount，还要用 create:super_glue 把炮管沾上……火炮底座是本格往上的第 3 格才构建那一层的火炮，目前低了一层……要用 taov_core:ai_schematic 这个方块保存成蓝图他才能变成 TAOV 的 ai 野怪"。用户拍板（同日问答）：①开车 / 寻路 / 战术 / 瞄准开火仍由 GV AI；②TAOV 格式蓝图由我出摆放指令、用户在游戏里用 ai_schematic 保存；③companion 贴炮座侧面，炮塔装甲粘在 companion 上
+- 执行：Claude（GV-8 同会话）；审查：主会话 Claude
+- 基线：`feat/gv8-turret-assemble`（GV-8 之上）｜分支同名
+- 部署：不部署、不合线、不开 PR
+- 相关：[GV-8](2026-10-30-gv8-turret-assemble.md)、[SH-3](2026-10-29-sh3-player-ship-ai.md)（TAOV 结构炮塔 `ICannonAccess` 驱动）、经验 [ship-ai-player-core](../../../工作经验/lessons/ship-ai-player-core.md)、`docs/ai/JAR-AI-BLUEPRINTS.md`（jar 内 TAOV 蓝图打包）
+
+## 1 为什么改
+GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create-exception … unmovableBlock … steel_cannon_chamber`——整合包的改版 CBC 不让 Create 轴承搬"没被炮座组装过的"炮身块，所以 `ordinance_tel` 一级转台吃炮身那条路在这个包里根本走不通。用户给的正确搭法就是 TAOV 自己的"结构炮塔"（jar 内 `default-xgetl` 实证：炮座在 y、y+1 普通方块、炮在 y+2；`cannon_companion` 只跟随方位）。
+
+## 2 新链路
+1. **蓝图**（阶段 1，本次）：`tools/ai/ground_blueprint.py` 重排 T-72——车体层 (0,0,0) CBC 炮座（垂直朝下、朝南）、(-1,0,0) `cannon_companion`（朝上）、(1,0,0) 地面 AI 核心；炮塔地板 u=1（炮座正上方一格是地板，炮闩 / 药筒室下方留空）、两颊 u=2；炮 u=2（炮闩 f=-2、药筒室、弹室 = 耳轴 f=0、炮管 f=1..5，共 8 格，Connections 互指）；车尾 (-1,0,-3) `ai_schematic`、(1,0,-3) `ai_manager`。胶 5 块：companion↔地板、地板层、左颊、右颊、炮管一块；地板 / 两颊与炮不同盒 → companion 只带装甲，炮由炮座组。不再有 `ordinance_tel`。
+2. **游戏内摆放**（阶段 1，本次）：OP `/radar_gv3 layout` 在前方 12 格按蓝图放方块（带炮身 BE 数据）和胶实体，不建船。用户检查后右键 `ai_schematic` 存为 TAOV 蓝图，把 `ai_schematics/<namespace>-<name>.nbt` 发回。
+3. **打包**（阶段 2）：`python tools/ai/jar_ai_blueprint.py add <文件> --type ship --no-pool`（只进 jar，不进 TAOV 随机生成池）。
+4. **生成**（阶段 2）：`CampaignGroundTanks` 不再 `createShipWithBlocks`，改走 `CampaignBodies` 已用的 `TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, level, blackboard)`；TAOV 负责放方块、写 BE、胶、组炮座与 companion。
+5. **控制**（阶段 2）：GV-1/2/4 照旧（`ground_ai_core` 在蓝图里）；GV-3 火控的炮塔端口从 `ordinance_tel` 换成 TAOV `ICannonAccess`（SH-3 `ShipGuns` 同一驱动：`YawInterface/PitchInterface.setSpeed`、`taov$fire`），装填仍走 CBC `bigCannonInsert`。TAOV 自己的 AI 方块（ai_helm 等）不放，避免和 GV 抢方向盘。
+6. **熔断 / 诊断**：GV-8 的熔断与 `[GV-8]` 诊断保留，阶段 2 把诊断换成"炮座 / companion 是否组装、炮是否在"。
+
+## 3 阶段 1 现状（过渡期行为）
+- 战役（`ground_ai=1`）和 `/radar_gv3 spawn` 仍走旧建造路径；新蓝图没有 `ordinance_tel`，炮塔必失败（`tel-missing`），GV-8 熔断后节点退回静态 T-72。这与当前实机（unmovableBlock 必失败）结果相同，只是原因换了；阶段 2 接上 TAOV 生成后消失。
+- 车高 3.5 m（炮在炮座上 2 格，比原 T-72 高一层）；炮口 3.0 m；俯角全向 −6°（炮高过车体）。
+
+## 4 验收（不许删改）
+1. 蓝图离线校验全过，含新增：companion 水平贴炮座、ai_schematic / ai_manager 各一、炮座上 1 格非炮身且上 2 格为耳轴弹室、companion 泛洪恰好只吃炮塔装甲、炮座从耳轴组成 8 格炮、炮管胶盒只含炮身；变异"炮低一层""companion 不贴炮座"被抓。
+2. GV-3 / GV-1 / 战役台在新蓝图上不回归（俯角表、车体表重生成）。
+3. `/radar_gv3 layout` 摆出的方块与胶和蓝图一致（游戏内待验）。
+4. 阶段 2：TAOV 生成 → GV AI 接管 → 炮塔转、CBC 炮开火（游戏内待验）。
+
+## 5 结果
+（阶段 1 见下）
+
+## 6 用户游戏内步骤（阶段 1）
+1. 平地上 `/radar_gv3 layout`：前方 12 格出现 T-72（车头朝南）。看：炮座在车体层中间，左边贴 cannon_companion，炮座正上方一格是炮塔地板，炮在再上一格，两颊装甲；胶可见。
+2. 不对的地方直接在游戏里改（摆法以你的为准），改了告诉我改了哪几格，我同步回生成器。
+3. 右键车尾左侧 `ai_schematic` 存蓝图（名字建议 `t72`，命名空间 `radaraddon`），把 `ai_schematics` 文件夹下对应 .nbt 发回。

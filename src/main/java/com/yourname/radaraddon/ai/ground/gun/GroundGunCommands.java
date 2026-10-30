@@ -2,7 +2,9 @@ package com.yourname.radaraddon.ai.ground.gun;
 
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.ground.body.GroundBlueprint;
 import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
+import com.yourname.radaraddon.ai.ground.body.GroundTankLayout;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -20,6 +22,8 @@ import org.jetbrains.annotations.Nullable;
  * OP {@code /radar_gv3} (GV-3 acceptance; GV-4 / GV-5 replace it with the tactical layer and campaign spawning):
  * <ul>
  * <li>{@code spawn}: builds the T-72 blueprint 12 m in front of you, nose along your view (overworld only);</li>
+ * <li>{@code layout}: GV-9 — lays the same blueprint out 12 m ahead as plain blocks with its glue (nose south, no ship), to check the
+ * TAOV structure turret and save it with the {@code ai_schematic} block;</li>
  * <li>{@code target me|at <pos>|none}: the nearest GV-3 tank tracks you / a point / nothing;</li>
  * <li>{@code fire}: one round if the gate allows (else says why); {@code auto <on|off>}: fire whenever ready;</li>
  * <li>{@code status}: per tank — gate, aim error, range, time of flight, rounds, hull rate.</li>
@@ -37,6 +41,7 @@ public final class GroundGunCommands {
 		event.getDispatcher().register(Commands.literal("radar_gv3")
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.literal("spawn").executes(c -> spawn(c.getSource())))
+				.then(Commands.literal("layout").executes(c -> layout(c.getSource())))
 				.then(Commands.literal("target")
 						.then(Commands.literal("me").executes(c -> targetMe(c.getSource())))
 						.then(Commands.literal("none").executes(c -> targetNone(c.getSource())))
@@ -70,6 +75,28 @@ public final class GroundGunCommands {
 			return 0;
 		}
 		say(src, "GV-3：在前方 " + (int) SPAWN_AHEAD + " 格造 T-72（车头 " + (int) heading + "°），结果看日志 [GV-3] 或 /radar_gv3 status");
+		return 1;
+	}
+
+	private static int layout(CommandSourceStack src) {
+		Entity e = src.getEntity();
+		ServerLevel level = src.getLevel();
+		if (e == null) {
+			src.sendFailure(Component.literal("要由玩家执行"));
+			return 0;
+		}
+		GroundBlueprint bp = GroundTankSpawner.blueprint(level, "t72");
+		if (bp == null) {
+			src.sendFailure(Component.literal("蓝图读不到"));
+			return 0;
+		}
+		Vec3 at = e.position().add(Vec3.directionFromRotation(0.0F, e.getYRot()).scale(SPAWN_AHEAD));
+		String why = GroundTankLayout.place(level, bp, new Vec3(Math.floor(at.x) + 0.5, Math.floor(e.getY()), Math.floor(at.z) + 0.5));
+		if (why != null) {
+			src.sendFailure(Component.literal("没摆：" + why));
+			return 0;
+		}
+		say(src, "GV-9：前方 " + (int) SPAWN_AHEAD + " 格摆好 T-72（车头朝南，带胶）。检查炮座 / cannon_companion / 炮后，右键车尾左侧 ai_schematic 存蓝图，把 ai_schematics 下的 .nbt 发回");
 		return 1;
 	}
 
