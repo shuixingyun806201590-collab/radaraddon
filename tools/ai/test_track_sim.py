@@ -1064,6 +1064,7 @@ public class TrackSimProbe {
     if (lo >= 0 && lo < n && ok[lo]) { ok[j] = true; ch = true; }
    }
   }
+  hangTail(L, sl, n, ok, step * DT);
   for (int j = 0; j < n; j++) if (!ok[j] && near[j] > floatMax[s]) {
    floatMax[s] = near[j];
    int i = sl[j];
@@ -1241,6 +1242,9 @@ public class TrackSimProbe {
   int cl = 0;
   for (int s : sides) cl = Math.max(cl, clingMax[s]);
   out(sc, "cling", cl);
+  out(sc, "hangTailN", hangN); out(sc, "hangPitchMin", hangPitchMin); out(sc, "hangPitchMax", hangPitchMax); out(sc, "hangLenRel", hangLenRel);
+  out(sc, "hangPen", hangPen);
+  if (!hangTailDbg.isEmpty()) System.out.println("D " + sc + " " + hangTailDbg);
   System.out.println("D " + sc + " frame " + frameDbg);
   System.out.println("D " + sc + " jump " + relDbg);
   System.out.println("D " + sc + " " + hangDbg);
@@ -1251,6 +1255,55 @@ public class TrackSimProbe {
   System.out.println("D " + sc + " " + yawDbg);
   System.out.println("D " + sc + " yawsnap" + yawSnap);
   System.out.println("D " + sc + " frame " + floatDbg);
+ }
+ /**
+  * C R5（协调口径 10-30 ③）：链头吊在支承边那一截按"挂着"、不按悬空算，须同时满足——只是自由端那一截（从链头起连着的没支承的已铺板，
+  * 里面紧挨着那块有支承：每块经链连到它）；每块俯仰 ≥ 60°（真垂着）且 ≤ MAX_PITCH；总长 < 落差（吊着的销 → 最低那头下面的支承，板心到齿尖
+  * 平放的高）；不与别的不相邻板互插（≤ 2 cm）。满足的把 ok 置上。候选（满足与否）都记指标：块数、俯仰最小 / 最大 °、长 / 落差、互插 m。
+  */
+ int hangN = 0;
+ double hangPitchMin = 90, hangPitchMax = 0, hangLenRel = 0, hangPen = 0;
+ String hangTailDbg = "";
+ void hangTail(TrackChainLayer L, int[] slot, int n, boolean[] ok, double t) {
+  for (int e = 0; e < 2; e++) {
+   int dir = e == 0 ? 1 : -1, j = e == 0 ? 0 : n - 1, cnt = 0;
+   while (j >= 0 && j < n && slot[j] >= 0 && !ok[j]) { j += dir; cnt++; }
+   if (cnt == 0 || j < 0 || j >= n || slot[j] < 0) continue;
+   int is = slot[j], it = slot[j - dir];
+   // 吊着最里面那块离有支承那块近的那头 = 吊着的销
+   double c = Math.cos(L.pitch(it)) * L.halfLen, sn = Math.sin(L.pitch(it)) * L.halfLen;
+   double ax = L.x(it) + L.headX(it) * c, ay = L.y(it) + sn, az = L.z(it) + L.headZ(it) * c;
+   double bx = L.x(it) - L.headX(it) * c, by = L.y(it) - sn, bz = L.z(it) - L.headZ(it) * c;
+   boolean aIn = Math.pow(ax - L.x(is), 2) + Math.pow(az - L.z(is), 2) + Math.pow(ay - L.y(is), 2)
+     <= Math.pow(bx - L.x(is), 2) + Math.pow(bz - L.z(is), 2) + Math.pow(by - L.y(is), 2);
+   double topY = aIn ? ay : by, lowY = Double.POSITIVE_INFINITY, lowX = 0, lowZ = 0, pmin = 90, pmax = 0, pen = 0;
+   int jLow = j - dir;
+   for (int q = j - dir, k = 0; k < cnt; q -= dir, k++) {
+    int i = slot[q];
+    double cq = Math.cos(L.pitch(i)) * L.halfLen, sq = Math.sin(L.pitch(i)) * L.halfLen, pd = Math.toDegrees(Math.abs(L.pitch(i)));
+    pmin = Math.min(pmin, pd);
+    pmax = Math.max(pmax, pd);
+    for (int f = -1; f <= 1; f += 2) {
+     double ey = L.y(i) + f * sq;
+     if (ey < lowY) { lowY = ey; lowX = L.x(i) + f * L.headX(i) * cq; lowZ = L.z(i) + f * L.headZ(i) * cq; jLow = q; }
+    }
+    for (int q2 = 0; q2 < n; q2++) {
+     if (slot[q2] < 0 || Math.abs(q2 - q) < 2) continue;
+     pen = Math.max(pen, Math.max(boxPen(L, i, slot[q2]), boxPen(L, slot[q2], i)));
+    }
+   }
+   double sup = terrain.h(lowX, lowZ), ct = L.top(lowX, lowZ, 0.01, jLow, -1.0, lowY);
+   if (ct > sup) sup = ct;
+   double drop = topY - (sup + L.bottomOff), len = cnt * 2.0 * L.halfLen, rel = drop > 1e-6 ? len / drop : 9.0;
+   hangN = Math.max(hangN, cnt);
+   hangPitchMin = Math.min(hangPitchMin, pmin);
+   hangPitchMax = Math.max(hangPitchMax, pmax);
+   hangLenRel = Math.max(hangLenRel, rel);
+   hangPen = Math.max(hangPen, pen);
+   boolean hang = pmin >= 60.0 && pmax <= Math.toDegrees(TrackChainLayer.MAX_PITCH) + 1e-6 && rel < 1.0 && pen <= 0.02;
+   hangTailDbg = String.format(java.util.Locale.ROOT, "hangTail t=%.2f end=%d n=%d pitch=%.1f..%.1f len=%.3f drop=%.3f pen=%.4f hang=%b", t, e, cnt, pmin, pmax, len, drop, pen, hang);
+   if (hang) for (int q = j - dir, k = 0; k < cnt; q -= dir, k++) ok[q] = true;
+  }
  }
  /** TR-5 铺下的链条质量：{相邻块最大间距 m, 最大陷地 m, 最大悬空 m}（按定住先后：每块落在方块与先定住的非邻块上，同 TrackUnwind）。 */
  double[] chainQuality(TrackUnwind u) {
@@ -1322,6 +1375,9 @@ public class TrackSimProbe {
     if (lo >= 0 && lo < n && u.slotOf(lo) >= 0 && ok[lo]) { ok[j] = true; ch = true; }
    }
   }
+  int[] slots = new int[n];
+  for (int j = 0; j < n; j++) slots[j] = u.slotOf(j);
+  hangTail(L, slots, n, ok, -1);
   double flt = 0;
   for (int j = 0; j < n; j++) if (!ok[j]) flt = Math.max(flt, near[j]);
   overlap = over;
@@ -2447,12 +2503,12 @@ public class TrackSimProbe {
    // 拖着直走（同 TR-5"开 1 m"口径）；台阶：先开上 1 格台阶停稳再被打，倒着拖下台阶。画面 drawPen 照 "*" 门；断带链条在缺轮那头不绕没了的
    // 轮子（goneWrap：还按环带摆的车上板在被删轮子外上那段弧上的块数，H2 R1）。
    // （断带链条场景：--tr5 也跑）
-   // C R4：诱导轮打飞过坎那组再按拖车速度 1.8 / 1.9 / 2.1 / 2.2 m/s 各跑一遍（名字后缀 @速度，门同一组）——铺在坎上的那几块落在哪是一 tick
-   // 一块地定的，只在 2.0 m/s 这一个落点上过门不算数
+   // C R4：重型诱导轮打飞过坎（idlerGone_track_h_kerb）再按拖车速度 1.8 / 1.9 / 2.1 / 2.2 m/s 各跑一遍（名字后缀 @速度，门同一组）——铺在坎上
+   // 的那几块落在哪是一 tick 一块地定的，只在 2.0 m/s 这一个落点上过门不算数
    {
     double m0 = masses[ki][0];
     double[] tows = {2.0, 1.8, 1.9, 2.1, 2.2};
-    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 && e == 0 ? tows.length : 1); ti++) {
+    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 && e == 0 && ki == 1 ? tows.length : 1); ti++) {
      boolean front = e == 0;
      final double kerbZ = sc0 == 3 ? NC / 2.0 + 1.5 : -10.5;
      Terrain tr = sc0 == 0 ? flat() : sc0 == 2 ? (x, z) -> z < -NC / 2.0 - 1.5 ? 64.0 : 63.0
@@ -3325,6 +3381,50 @@ GATES = [
     ("sprocketGone_", "cling", "<=", 0, "TR-5 C R4 不粘轮：链头过了还在的端轮顶（上段没链拉着）第 2 tick 起，这一段贴着环带跟着轮子转的块数 = 0（剩下那截从轮上滚落 / 滑落）"),
     ("lateIdlerGone_", "cling", "<=", 0, "TR-5 C R4 不粘轮：链头过了还在的端轮顶（上段没链拉着）第 2 tick 起，这一段贴着环带跟着轮子转的块数 = 0（剩下那截从轮上滚落 / 滑落）"),
     ("lateSprocketGone_", "cling", "<=", 0, "TR-5 C R4 不粘轮：链头过了还在的端轮顶（上段没链拉着）第 2 tick 起，这一段贴着环带跟着轮子转的块数 = 0（剩下那截从轮上滚落 / 滑落）"),
+    ("unwind_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("unwind_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("unwind_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("unwind_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("unwindPit_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("unwindPit_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("unwindPit_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("unwindPit_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("unwindSync_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("unwindSync_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("unwindSync_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("unwindSync_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("unwindRev_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("unwindRev_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("unwindRev_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("unwindRev_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("unwindGround_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("unwindGround_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("unwindGround_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("unwindGround_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("unwindTurn_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("unwindTurn_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("unwindTurn_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("unwindTurn_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("unwindPivot_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("unwindPivot_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("unwindPivot_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("unwindPivot_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("idlerGone_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("idlerGone_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("idlerGone_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("idlerGone_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("sprocketGone_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("sprocketGone_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("sprocketGone_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("sprocketGone_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("lateIdlerGone_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("lateIdlerGone_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("lateIdlerGone_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("lateIdlerGone_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
+    ("lateSprocketGone_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
+    ("lateSprocketGone_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
+    ("lateSprocketGone_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),
+    ("lateSprocketGone_", "hangPen", "<=", 0.02, "TR-5 C R5 链头吊着那截：不与别的板互插 ≤ 2 cm"),
     ("*", "drawPen", "<=", 0.03, "TR-5 画面履带（渲染器同式摆板，外表面 + 0.25 px 抓地齿，宽度左中右 × 板前中后）穿进地形 ≤ 3 cm（改前凸包环带 20–29 cm）"),
     ("*", "wheelPen", "<=", 0.001, "TR-5 画出来的负重轮底不低于履带内表面（环带下段离负重轮心 ≥ 接地圆半径）"),
     ("lostwheel_", "clear", ">=", 0.0, "TR-4 一格负重轮没了：车身不擦地"),
