@@ -85,7 +85,10 @@ public final class TrackUnwind {
 	 * 8 个数。版本 1 / 2 照读（挂着那截长第一步按此刻路径重算：版本 2 的"已送出"口径不同）。
 	 */
 	private static final int SAVE_VERSION = 4, SAVE_HEAD = 21, SAVE_HEAD_V1 = 17, SAVE_PLATE = 8;
-	/** 版本 4（C R10）：头多一项 = 板后面跟着的滑落段（PBD）数据长；每段 {销数, 已落 s, 每销 x y z vx vy vz 到过的最高处}（没在落 = 销数 0）。 */
+	/**
+	 * 版本 4（C R10）：头多一项 = 板后面跟着的滑落段（PBD）数据长；每段 {销数, 已落 s, 每销 x y z vx vy vz 到过的最高处}（没在落 = 销数 0）。
+	 * 悬空整条落着（C R11 / R15）：同一格式，第一段 = 整条链（销数 = 块数 + 1；状态"在铺"、a = 0、b = 1、一块没铺），第二段销数 0——不加键、不改版本。
+	 */
 	private static final int SAVE_HEAD_V4 = 22, SAVE_PIN = 7;
 	private static final double DIR_OFS = 4.0;
 
@@ -3215,6 +3218,16 @@ public final class TrackUnwind {
 		return true;
 	}
 
+	/** 悬空整条落那条链的冻前稳定性试探记数（{@link TrackChainPbd#probeStat}；离线报数用）。 */
+	int freeProbeStat(int k) {
+		return freeC.probeStat(k);
+	}
+
+	/** 悬空整条落着（离线仿真读档往返用）。 */
+	boolean freeFalling() {
+		return freeOn;
+	}
+
 	/** {@link #inFlight} 那块所在那段离开车以来任一个销落下得最多的 m（验收 fallRel 的 H；不在空中 → NaN）。 */
 	public double fallDrop(int j) {
 		int k = pbdPin(j), e = j < a ? 0 : 1;
@@ -3226,6 +3239,8 @@ public final class TrackUnwind {
 
 	/** 悬空断：下一 tick 开始整条落（{@link #begin} 记下）、正整条落着；整条链的销（0..plates，第 j 块在销 j、j+1 之间）。 */
 	private boolean freePending, freeOn;
+	/** 读档接着整条落：正折方向还没按环带定（{@link #freeStep} 第一步定）。 */
+	private boolean freeSense;
 	private final TrackChainPbd freeC = new TrackChainPbd();
 	private int freeCalm;
 	/**
@@ -3383,7 +3398,13 @@ public final class TrackUnwind {
 	private void freeStep(WheelHeightProbe probe, double dt) {
 		freeColliders(probe);
 		TrackChainPbd c = freeC;
+		if (freeSense) {
+			c.bendSense(loopSense());
+			freeSense = false;
+		}
 		c.step(dt, step / 16.0, laid.topOff + laid.bottomOff + 0.01, laid.bottomOff, laid.halfWidth, YAW_MAX);
+		// 存盘的状态每 tick 都变了（方块实体记改动：区块卸载 / 存档时存的是此刻的销，读回从这里接着落，不是早先存的那一刻）
+		revision++;
 		freeCalm = c.moved() < CURL_SETTLE ? freeCalm + 1 : 0;
 		boolean onCar = false;
 		for (int i = 0; i < c.pins() && !onCar; i++) onCar = c.onWheel(i);
@@ -4433,7 +4454,7 @@ public final class TrackUnwind {
 	/** 全部状态（服务端存档 / 同步给客户端；位姿不存，读回后第一步只记位姿）。 */
 	public double[] save() {
 		int n = laid.count(), tail = 0;
-		for (int e = 0; e < 2; e++) tail += 2 + (pbdActive(e) ? SAVE_PIN * pbd[e].pins() : 0);
+		for (int e = 0; e < 2; e++) tail += 2 + SAVE_PIN * savedPins(e);
 		double[] o = new double[SAVE_HEAD_V4 + SAVE_PLATE * n + tail];
 		o[0] = SAVE_VERSION;
 		o[1] = state;
@@ -4468,11 +4489,11 @@ public final class TrackUnwind {
 			o[k + 6] = laid.headZ(i);
 			o[k + 7] = laid.pitch(i);
 		}
-		// C R10 正在落的那段：此刻（= 开始落那一刻 / 客户端中途建的那一刻）各销的位置、速度，客户端从这份接着算
+		// C R10 正在落的那段：此刻（= 开始落那一刻 / 客户端中途建的那一刻）各销的位置、速度，客户端从这份接着算；悬空整条落着 = 第一段存整条
 		int t = SAVE_HEAD_V4 + SAVE_PLATE * n;
 		for (int e = 0; e < 2; e++) {
-			TrackChainPbd c = pbd[e];
-			int m = pbdActive(e) ? c.pins() : 0;
+			TrackChainPbd c = freeOn ? freeC : pbd[e];
+			int m = savedPins(e);
 			o[t++] = m;
 			o[t++] = m > 0 ? c.age() : 0.0;
 			for (int i = 0; i < m; i++) {
@@ -4486,6 +4507,12 @@ public final class TrackUnwind {
 			}
 		}
 		return o;
+	}
+
+	/** 存档第 e 段存几个销：悬空整条落着 = 第一段整条链、第二段 0；滑落段在落 = 那段的销数。 */
+	private int savedPins(int e) {
+		if (freeOn) return e == 0 ? freeC.pins() : 0;
+		return pbdActive(e) ? pbd[e].pins() : 0;
 	}
 
 	/** 读回 {@link #save}；对不上（版本 / 格数 / 板数 / 分段）→ null（调用方重新断带）。 */
@@ -4525,6 +4552,26 @@ public final class TrackUnwind {
 			u.spDirOk[e] = true;
 		}
 		int n = (d.length - head - tail) / SAVE_PLATE;
+		// 悬空整条落着存的（{@link #save}：在铺、a = 0、b = 1、一块没铺、第一段 = 整条链的销）：从存的那一刻接着落（不从轮上重落一遍）
+		int t0 = head + SAVE_PLATE * n, m0 = st == LAYING && n == 0 && t0 + 2 <= d.length ? (int) d[t0] : 0;
+		if (m0 == u.plates + 1 && u.a == 0 && u.b == 1 && u.laidF == 0 && u.laidR == 0 && t0 + 2 + SAVE_PIN * m0 <= d.length) {
+			u.pbdGrow(m0);
+			for (int i = 0, q = t0 + 2; i < m0; i++, q += SAVE_PIN) {
+				u.pbdX[i] = d[q];
+				u.pbdY[i] = d[q + 1];
+				u.pbdZ[i] = d[q + 2];
+				u.pbdV[3 * i] = d[q + 3];
+				u.pbdV[3 * i + 1] = d[q + 4];
+				u.pbdV[3 * i + 2] = d[q + 5];
+				u.pbdTop[i] = d[q + 6];
+			}
+			u.freeC.free(true);
+			u.freeC.start(u.pbdX, u.pbdY, u.pbdZ, u.pbdV, u.pbdTop, m0, d[t0 + 1], 0.05);
+			u.freeOn = true;
+			// 正折方向按环带（读档时还没有环带：第一步再定，{@link #freeStep}）
+			u.freeSense = true;
+			return u;
+		}
 		if (st != CIRCULATE && (u.a < 0 || u.a >= u.b || u.b > u.plates || u.laidF < 0 || u.laidF > u.a || u.laidR < 0
 				|| u.laidR > u.plates - u.b || n != u.b - u.a + u.laidF + u.laidR)) return null;
 		if (st == CIRCULATE && n != 0) return null;

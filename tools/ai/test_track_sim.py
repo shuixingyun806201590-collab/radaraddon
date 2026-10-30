@@ -2964,8 +2964,67 @@ public class TrackSimProbe {
       if (u != null) {
        double[] cq = p.chainQuality(u);
        out(sc, "sink", cq[1]); out(sc, "float", cq[2]); out(sc, "overlap", p.overlap);
+       // C R15 冻前稳定性试探报数（只记数据）：挪了几次、回来了冻住、偏离长了接着算、到期没静 / 没托着、试够了照 R14 冻的
+       out(sc, "probes", u.freeProbeStat(0)); out(sc, "probeHeld", u.freeProbeStat(1)); out(sc, "probeFell", u.freeProbeStat(2));
+       out(sc, "probeOpen", u.freeProbeStat(3)); out(sc, "probeCap", u.freeProbeStat(4));
       }
       p.frameOut(sc, 0, 1);
+     }
+    }
+    // C R15 ④ 悬空整条落到一半存档 / 区块卸载再读回（冻住的销、试探这些物理状态不存；不加 NBT 键、不改 TrackUnwindData 版本）：2 / 5 格悬住、
+    // 静止、诱导轮同一发断，落下得最多的销落过悬高一半那一刻（PBD 关着照规则铺时：断后 1 s）按存档往返重建（TrackUnwind.save → load，同
+    // TrackBlockEntity.write / read）；读不回 → 同方块实体重新断带（链从轮上重落一遍）。量读回那一下画面跳了多远（resumed = 读回了、≤ 1 cm）、
+    // 之后铺完没有（done、settleT 从断起算）、落地链条悬空 / 陷地 / 互插
+    for (int hi = 0; hi < 2; hi++) {
+     double up = hi == 0 ? 2.0 : 5.0;
+     String sc = "airSave_" + kind.id + "_" + (int) up;
+     if (!shard(sc)) continue;
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+     p.run(1.5);
+     p.hover(up, 0.0, 0.0);
+     p.engineOn = true;
+     p.run(0.5); p.measure = true;
+     TrackUnwind u = p.shootEnd(1, true, 42, p.shellAt(1, true, 200.0, 0.0), TrackDamage.BIG_AP, 0.3);
+     p.snapTag = "airSave" + (int) up;
+     double settle = 99.0, saveAt = -1, jump = Double.NaN;
+     int reloaded = 0, freeAtSave = 0;
+     for (int t = 0; t < 60 * 8 && u != null; t++) {
+      p.tick();
+      double fd = u.fallDrop(0);
+      if (saveAt < 0 && u.state() == TrackUnwind.LAYING && (fd >= 0.5 * up || !(fd >= 0.0) && t + 1 >= 60)) {
+       saveAt = (t + 1) * DT;
+       freeAtSave = u.freeFalling() ? 1 : 0;
+       double[] us = new double[NC]; boolean[] lost = new boolean[NC];
+       TrackLoop lp = p.rowLoop(1, us, lost);
+       int n = u.plates;
+       double[] ys = new double[n], zs = new double[n], rots = new double[n], wd = new double[6 * n];
+       int[] sl = new int[n];
+       double[] frNow = p.rowFrame(1, p.state());
+       p.rowGeom(u, us, lost); u.refloor(lp, frNow, p.baseProbe()); u.layout(lp, 1.0, frNow, ys, zs, rots, sl, wd);
+       double[][] P1 = p.plateFrames(u, frNow, ys, zs, rots, sl, wd);
+       TrackUnwind c = TrackUnwind.load(kind, u.save());
+       if (c != null) reloaded = 1;
+       // 读不回：同 TrackBlockEntity.stepUnwind（unwind == null → 新建、begin）
+       else c = p.breakRow(1, u.breakFraction());
+       p.unw[1] = c;
+       u = c;
+       p.rowGeom(u, us, lost); u.refloor(lp, frNow, p.baseProbe()); u.layout(lp, 1.0, frNow, ys, zs, rots, sl, wd);
+       double[][] P2 = p.plateFrames(u, frNow, ys, zs, rots, sl, wd);
+       jump = 0;
+       // 断头（照规则铺时两头各 TAIL 块）只是画面上的摆动、不存：同 unwindSync_ 不比
+       int skip = freeAtSave == 1 ? 0 : TrackUnwind.TAIL;
+       for (int j = skip; j < n - skip; j++) jump = Math.max(jump, Math.sqrt(Math.pow(P1[j][0] - P2[j][0], 2) + Math.pow(P1[j][1] - P2[j][1], 2) + Math.pow(P1[j][2] - P2[j][2], 2)));
+      }
+      if (u.state() == TrackUnwind.DONE && settle > 98.0) settle = (t + 1) * DT;
+     }
+     p.common(sc);
+     out(sc, "saveAt", saveAt); out(sc, "freeAtSave", freeAtSave); out(sc, "reloaded", reloaded); out(sc, "saveJump", jump);
+     out(sc, "resumed", reloaded == 1 && jump <= 0.01 ? 1 : 0);
+     out(sc, "done", u != null && u.state() == TrackUnwind.DONE ? 1 : 0);
+     out(sc, "settleT", settle);
+     if (u != null) {
+      double[] cq = p.chainQuality(u);
+      out(sc, "sink", cq[1]); out(sc, "float", cq[2]); out(sc, "overlap", p.overlap);
      }
     }
     // 演示"诱导轮被打飞"（H R3；--dump 时录回放）：3 m/s 开着，右侧诱导轮被大口径穿甲从外侧车头 30° 打掉（打飞扇区）——弹往车尾打，诱导轮被
@@ -3825,6 +3884,9 @@ GATES = [
     ("airUnwind_", "floatMax", "<=", 0.02, "TR-5 C R11 悬空断带：每帧铺下的板不悬空 ≤ 2 cm"),
     ("airUnwind_", "overMax", "<=", 0.02, "TR-5 C R11 悬空断带：每帧不相邻两块不互插 ≤ 2 cm"),
     ("airUnwind_", "frameLump", "<=", 0.02, "TR-5 C R11 悬空断带：画面逐帧连续（同 C R9 frameLump）"),
+    ("airSave_", "resumed", ">=", 1, "TR-5 C R15 ④ 悬空整条落到一半存档 / 区块卸载再读回：读得回、画面不跳（≤ 1 cm）——不从轮上重落一遍"),
+    ("airSave_", "done", ">=", 1, "TR-5 C R15 ④ 悬空整条落到一半存档往返：读回后接着落、铺完（不卡在半空）"),
+    ("airSave_", "float", "<=", 0.02, "TR-5 C R15 ④ 悬空整条落到一半存档往返：落地链条不悬空 ≤ 2 cm"),
 ] + [
     (fam, "forcedLay", "<=", 0, "TR-5 C R11 协调定：滑落段的板靠碰着、静下来铺，不在半空硬铺（落了 1.4 s / 悬空整条 2.9 s 还没落定那一下记一次）")
     for fam in ("unwind_", "unwindPit_", "unwindSync_", "unwindRev_", "unwindGround_", "unwindTurn_", "unwindPivot_", "idlerGone_", "sprocketGone_", "lateIdlerGone_", "lateSprocketGone_", "airUnwind_")

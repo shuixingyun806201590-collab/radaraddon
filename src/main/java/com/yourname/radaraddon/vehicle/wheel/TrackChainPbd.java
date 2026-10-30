@@ -12,7 +12,8 @@ package com.yourname.radaraddon.vehicle.wheel;
  *   <li>速度 = 这一子步挪的 / 子步长；碰着的去掉法向速度（不弹），地面 / 叠着的链按库仑摩擦（去掉的切向 ≤ μ × 法向推开量 / 子步长，够不着就停），
  *       轮子与链小摩擦（库仑，协调定 C R12）；空气阻尼。</li>
  *   <li>落稳（C R13）：托在不动的东西上（地面 / 已铺的链 / 冻住的链 / 锚那块）、不搭在轮上、连着 {@link #SLEEP_N} 子步慢于 {@link #SLEEP_V} →
- *       这个销冻住（之后逆质量 0）；铺下就按冻住的位置。</li>
+ *       这个销冻住（之后逆质量 0）；铺下就按冻住的位置。没碰东西的（吊在两个冻住的销之间那截）冻之前先做一次稳定性试探（C R15，{@link #probe}）：
+ *       挪 2 mm 看回不回来，立着的拱 / Π 这类不稳的平衡一碰就倒，接着算。</li>
  * </ul>
  */
 public final class TrackChainPbd {
@@ -24,13 +25,27 @@ public final class TrackChainPbd {
 	private static final double DAMP = 0.9995, G = 9.81;
 	/** 库仑摩擦：地面 / 叠着的链（钢板履齿对土、对钢）、轮子对链（协调定 C R12 小摩擦）。 */
 	private static final double MU_GROUND = 0.6, MU_WHEEL = 0.1;
-	/** 反折（往环带外侧折）上限 rad（协调定 C R13：真履带销反向只弯一点，不叠 Z 字塔）；横向 / 折角每遍转回超出部分的比例（柔度）。 */
-	private static final double REV_MAX = Math.toRadians(45.0), ANGLE_K = 0.5;
+	/**
+	 * 反折（往环带外侧折）上限 rad（协调定 C R13：不叠 Z 字塔、≤ 2 层；C R15：角度按门在 60°–90° 里取，取 90°——45° / 60° 时堆里立着的拱 / Π 靠它
+	 * 撑住的更多）；横向 / 折角每遍转回超出部分的比例（柔度）。
+	 */
+	private static final double REV_MAX = Math.toRadians(90.0), ANGLE_K = 0.5;
 	/** 夹角每遍最多收回 rad。 */
 	private static final double ANGLE_STEP = 0.01;
 	/** 落稳：连着这么多子步慢于 SLEEP_V m/s、托在不动的东西上、不搭在轮上 → 这个销冻住。 */
 	private static final double SLEEP_V = 0.05;
 	private static final int SLEEP_N = 12;
+	/**
+	 * 冻前稳定性试探（协调定 C R15）：挪一次多少 m；之后看多少子步（0.2 s；偏离长过 1.5 × 挪完放准后的偏离 + 0.5 mm = 不稳——稳的从静止晃
+	 * 不过挪的那么多，一块板高的 Π 0.2 s 里偏离长到约 1.8 倍）；同一销最多试几次（试够了照 R14：夹着 / 托着静下来就冻）。
+	 */
+	private static final double PROBE_D = 0.002;
+	private static final int PROBE_K = 48, PROBE_MAX = 3;
+	/**
+	 * 自己碰撞：接触点处两块合起来的可动量（Σ w × 重心坐标²）低于它 = 接触点贴着定住的销、推不开，不推（按 1 / k 推，远头的活销被杠杆放大一下挪出去
+	 * 几十 cm、下一遍销距又拉回来——C R15 查到立着的板柱这样被一下下弹回去，一子步十几 m/s，凭空加能量）。0.04 = 放大不超过 5 倍。
+	 */
+	private static final double K_MIN = 0.04;
 	/** 自己碰撞的空间哈希桶数（2 的幂）。 */
 	private static final int HASH = 512;
 
@@ -40,6 +55,12 @@ public final class TrackChainPbd {
 	/** touch = 这一子步托在地面 / 链上；still = 托在不动的东西上；frozen = 落稳冻住；locked = 客户端正往服务端位置滑。 */
 	private boolean[] touch = new boolean[0], still = new boolean[0], frozen = new boolean[0], locked = new boolean[0], wheelHit = new boolean[0];
 	private int[] calm = new int[0];
+	/** 试探（{@link #probe}）：下一子步开头挪、挪了几子步（−1 = 没在试）、试过几次、挪之前的位置、挪完放准后离那里多远。 */
+	private boolean[] probeAsk = new boolean[0];
+	private int[] probeT = new int[0], probeN = new int[0];
+	private double[] pox = new double[0], poy = new double[0], poz = new double[0], pd0 = new double[0];
+	/** 等着挪的销数；试探记数：挪了几次、回来了冻住、偏离长了接着算、到期没静 / 没托着、试够了照 R14 冻的。 */
+	private int asks, probes, probeHeld, probeFell, probeOpen, probeCap;
 	/** 这一子步碰撞的法向累加（去法向速度）、往上托的量（地面 / 链的库仑摩擦）、被轮子推开的位移（轮子摩擦）。 */
 	private double[] cnx = new double[0], cny = new double[0], cnz = new double[0], up = new double[0], nWx = new double[0], nWy = new double[0], nWz = new double[0];
 	/** 销距直接解的工作量：每节单位方向、违反量、三对角（主对角 / 与下一节的副对角）、右端、解。 */
@@ -111,12 +132,18 @@ public final class TrackChainPbd {
 	public void dropFirst() {
 		if (n <= 1) return;
 		n--;
-		double[][] ds = {x, y, z, vx, vy, vz, px, py, pz, x0, y0, z0, top, w, cnx, cny, cnz, up, nWx, nWy, nWz, gx1, gy1, gz1};
+		double[][] ds = {x, y, z, vx, vy, vz, px, py, pz, x0, y0, z0, top, w, cnx, cny, cnz, up, nWx, nWy, nWz, gx1, gy1, gz1, pox, poy, poz, pd0};
 		for (double[] d : ds) System.arraycopy(d, 1, d, 0, n);
-		boolean[][] bs = {touch, still, frozen, locked, wheelHit};
+		boolean[][] bs = {touch, still, frozen, locked, wheelHit, probeAsk};
 		for (boolean[] b : bs) System.arraycopy(b, 1, b, 0, n);
-		System.arraycopy(calm, 1, calm, 0, n);
+		int[][] is = {calm, probeT, probeN};
+		for (int[] b : is) System.arraycopy(b, 1, b, 0, n);
 		locked[0] = false;
+	}
+
+	/** 冻前稳定性试探记数（C R15）：k = 0 挪了几次、1 回来了冻住、2 偏离长了接着算、3 到期没静 / 没托着、4 试够了照 R14 冻的。 */
+	public int probeStat(int k) {
+		return k == 0 ? probes : k == 1 ? probeHeld : k == 2 ? probeFell : k == 3 ? probeOpen : probeCap;
 	}
 
 	/** 第 i 个销开始落下以来到过的最高处 m。 */
@@ -153,9 +180,11 @@ public final class TrackChainPbd {
 			vy[i] = pin ? 0.0 : v[3 * i + 1];
 			vz[i] = pin ? 0.0 : v[3 * i + 2];
 			top[i] = tops == null ? y[i] : Math.max(y[i], tops[i]);
-			touch[i] = still[i] = frozen[i] = locked[i] = wheelHit[i] = false;
-			calm[i] = 0;
+			touch[i] = still[i] = frozen[i] = locked[i] = wheelHit[i] = probeAsk[i] = false;
+			calm[i] = probeN[i] = 0;
+			probeT[i] = -1;
 		}
+		asks = probes = probeHeld = probeFell = probeOpen = probeCap = 0;
 		drop = 0.0;
 		for (int i = 1; i < count; i++) drop = Math.max(drop, top[i] - y[i]);
 		moved = Double.POSITIVE_INFINITY;
@@ -201,6 +230,13 @@ public final class TrackChainPbd {
 		locked = new boolean[m];
 		wheelHit = new boolean[m];
 		calm = new int[m];
+		probeAsk = new boolean[m];
+		probeT = new int[m];
+		probeN = new int[m];
+		pox = new double[m];
+		poy = new double[m];
+		poz = new double[m];
+		pd0 = new double[m];
 		next = new int[m];
 		hcx = new int[m];
 		hcy = new int[m];
@@ -217,6 +253,7 @@ public final class TrackChainPbd {
 		if (i < first || i >= n) return;
 		locked[i] = true;
 		frozen[i] = false;
+		probeT[i] = -1;
 		gx1[i] = tx;
 		gy1[i] = ty;
 		gz1[i] = tz;
@@ -334,6 +371,7 @@ public final class TrackChainPbd {
 		subH = h;
 		for (int s = 0; s < SUB; s++) {
 			subT = age + s * h;
+			if (asks > 0) probe(link, thick, rest, halfWidth, yawMax);
 			for (int i = 0; i < n; i++) {
 				px[i] = x[i];
 				py[i] = y[i];
@@ -385,6 +423,45 @@ public final class TrackChainPbd {
 		}
 		project(link, thick, rest, halfWidth, yawMax);
 		for (int i = first; i < n; i++) top[i] = Math.max(top[i], y[i]);
+	}
+
+	/**
+	 * 冻前稳定性试探（协调定 C R15；依据：销孔间隙 / 落地余振，真东西一碰就倒）：这一子步开头把要试的销各挪 {@link #PROBE_D}——顺链走向的水平方向
+	 *（竖直面内；链在这里竖着就按车身走向）、正负按销号散列（不用随机数）——再投影一遍放准；位置改、速度不改（挪的那一下不变成速度，不加能量）。
+	 * 记下挪之前的位置与放准后离它多远，之后 {@link #velocity} 看偏离长不长。
+	 */
+	private void probe(double link, double thick, double rest, double halfWidth, double yawMax) {
+		for (int i = 0; i < n; i++) w[i] = i < first || frozen[i] || locked[i] ? 0.0 : 1.0;
+		for (int i = 0; i < n; i++) {
+			if (!probeAsk[i]) continue;
+			probeAsk[i] = false;
+			if (w[i] == 0.0) continue;
+			int a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+			double tx = x[b] - x[a], ty = y[b] - y[a], tz = z[b] - z[a], hl = Math.sqrt(tx * tx + tz * tz);
+			if (hl < 1e-9 || hl < 0.2 * Math.sqrt(tx * tx + ty * ty + tz * tz)) {
+				tx = waz;
+				tz = -wax;
+				hl = 1.0;
+			}
+			// 正负按这一截（夹在定住的销之间、连着的活销）头一个销的销号散列（黄金比 Weyl 散列的最高位）：同一截一起挪同一边——各挪各的正负会
+			// 互相抵掉（Π 的两个顶角一左一右，放准后正好回原位，歪不起来）
+			int g0 = i;
+			while (g0 > 0 && w[g0 - 1] > 0.0) g0--;
+			double sg = g0 * 0x9E3779B1 < 0 ? -1.0 : 1.0;
+			pox[i] = x[i];
+			poy[i] = y[i];
+			poz[i] = z[i];
+			x[i] += sg * PROBE_D * tx / hl;
+			z[i] += sg * PROBE_D * tz / hl;
+			probeT[i] = 0;
+		}
+		asks = 0;
+		project(link, thick, rest, halfWidth, yawMax);
+		for (int i = 0; i < n; i++) {
+			if (probeT[i] != 0) continue;
+			double dx = x[i] - pox[i], dy = y[i] - poy[i], dz = z[i] - poz[i];
+			pd0[i] = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		}
 	}
 
 	/** 一子步的投影：清碰撞记账、建哈希，{@link #ITER} 遍（碰撞 → 夹角 → 销距直接解），最后再解一遍销距。 */
@@ -691,7 +768,9 @@ public final class TrackChainPbd {
 		}
 		double wi = w[i], wi1 = w[i + 1], wj = j < 0 ? 0.0 : w[j], wj1 = j < 0 ? 0.0 : w[j + 1];
 		double k = wi * (1 - s) * (1 - s) + wi1 * s * s + wj * (1 - t) * (1 - t) + wj1 * t * t;
-		if (k < 1e-9) return;
+		// 接触点贴着定住的销（这一处两块都几乎挪不动）：推不开，不推——按 1 / k 推会让远头的活销一下挪出去几十 cm（杠杆放大），
+		// 下一遍销距又拉回来，立着的板柱被这样一下下弹回去、倒不下来，还凭空加速度
+		if (k < K_MIN) return;
 		double l = (thick - d) / k;
 		boolean statJ = wj + wj1 == 0.0, statI = wi + wi1 == 0.0;
 		move(i, nx, ny, nz, wi * (1 - s) * l, statJ);
@@ -723,7 +802,7 @@ public final class TrackChainPbd {
 
 	/**
 	 * 一子步投影完：速度 = 挪的 / h；碰着的去掉法向速度（不弹）；托着的按库仑摩擦去切向（≤ μ × 托起量 / h，够不着就停）；轮子库仑小摩擦；
-	 * 托在不动的东西上、不搭轮、慢 → 记数，够了冻住。
+	 * 托在不动的东西上、不搭轮、慢 → 记数，够了冻住；没碰东西的静下来先试探（{@link #probe}），回来了才冻。
 	 */
 	private void velocity(int i, double h) {
 		double nvx = (x[i] - px[i]) / h, nvy = (y[i] - py[i]) / h, nvz = (z[i] - pz[i]) / h;
@@ -753,11 +832,68 @@ public final class TrackChainPbd {
 		vx[i] = nvx;
 		vy[i] = nvy;
 		vz[i] = nvz;
-		boolean slow = nvx * nvx + nvy * nvy + nvz * nvz < SLEEP_V * SLEEP_V;
-		calm[i] = (still[i] || held(i)) && !wheelHit[i] && slow ? calm[i] + 1 : 0;
-		if (calm[i] >= SLEEP_N) {
-			frozen[i] = true;
-			vx[i] = vy[i] = vz[i] = 0.0;
+		boolean rest = nvx * nvx + nvy * nvy + nvz * nvz < SLEEP_V * SLEEP_V && !wheelHit[i];
+		if (probeT[i] >= 0) {
+			// 试探中（C R15）：偏离长了 = 不稳的平衡（立着的拱 / Π），接着算；到期没长、还静着、托着 / 夹着 = 稳的（搭在坑上的下垂），冻住
+			probeT[i]++;
+			double dx = x[i] - pox[i], dy = y[i] - poy[i], dz = z[i] - poz[i], dev = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			if (dev > 1.5 * pd0[i] + 0.25 * PROBE_D) {
+				// 这一截都在动：同一截里正在试的都作废（接着算），不让离定住的销近、自己挪得少的先冻住把整截撑住
+				int a = i, b = i;
+				while (a > 0 && w[a - 1] > 0.0) a--;
+				while (b + 1 < n && w[b + 1] > 0.0) b++;
+				for (int j = a; j <= b; j++) {
+					if (probeT[j] < 0 && j != i) continue;
+					probeT[j] = -1;
+					calm[j] = 0;
+					probeFell++;
+				}
+			} else if (probeT[i] >= PROBE_K || pd0[i] < 0.1 * PROBE_D) {
+				// 放准后几乎没挪（这个方向被两头定住的销卡死）不用等
+				probeT[i] = -1;
+				if (rest && (still[i] || held(i))) {
+					freeze(i);
+					probeHeld++;
+				} else {
+					calm[i] = 0;
+					probeOpen++;
+				}
+			}
+			return;
 		}
+		// 没碰东西（不托在地面 / 链上、不搭轮）静下来的：冻之前先试探；托在不动的东西上的直接冻
+		boolean air = !touch[i];
+		calm[i] = rest && (still[i] || held(i) || air) ? calm[i] + 1 : 0;
+		if (calm[i] < SLEEP_N) return;
+		if (air && probeN[i] < PROBE_MAX) {
+			// 整截一起试：这一截（夹在定住的销之间、连着的活销）都静下来了、没有正在试的，才一起挪（一个一个挪会互相晃，谁也冻不住）；
+			// 等了 4 × SLEEP_N 子步这一截还没全静下来（一头吊着还在晃）→ 只试这一个
+			int a = i, b = i;
+			while (a > 0 && w[a - 1] > 0.0) a--;
+			while (b + 1 < n && w[b + 1] > 0.0) b++;
+			boolean ready = true;
+			for (int j = a; j <= b && ready; j++) ready = probeT[j] < 0 && !probeAsk[j] && (still[j] || calm[j] >= (j < i ? SLEEP_N : SLEEP_N - 1));
+			if (!ready && calm[i] < 4 * SLEEP_N) return;
+			if (!ready) {
+				a = i;
+				b = i;
+			}
+			for (int j = a; j <= b; j++) {
+				if (still[j] || probeN[j] >= PROBE_MAX) continue;
+				probeAsk[j] = true;
+				probeN[j]++;
+				asks++;
+				probes++;
+				calm[j] = 0;
+			}
+		} else if (still[i] || held(i)) {
+			if (air) probeCap++;
+			freeze(i);
+		}
+	}
+
+	private void freeze(int i) {
+		frozen[i] = true;
+		vx[i] = vy[i] = vz[i] = 0.0;
 	}
 }

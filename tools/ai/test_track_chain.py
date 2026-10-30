@@ -1,11 +1,14 @@
-"""TR-5 C R14 断带链条求解器单测（生产纯 Java 类 TrackChainPbd，不需要 Minecraft）。
+"""TR-5 C R14 / R15 断带链条求解器单测（生产纯 Java 类 TrackChainPbd，不需要 Minecraft）。
 
-协调定 C R14：销距按质量精确解（三对角直接解），接触 / 摩擦 / 横向 3° / 反折上限按 XPBD 另算，速度由位置差得。这里单独拿求解器跑：
+协调定 C R14：销距按质量精确解（三对角直接解），接触 / 摩擦 / 横向 3° / 反折上限按 XPBD 另算，速度由位置差得；C R15：反折上限 90°、冻前稳定性
+试探（没碰东西的销冻之前挪 2 mm，偏离长了 = 不稳、接着算）。这里单独拿求解器跑：
 - 悬空整条落（42 节椭圆环，两头不定）：2 / 5 m 高平落；竖着从 3 m 落（最下面先着地）；带车轮（两只端轮 + 四只负重轮，整圈挡、车身振 2 mm / 10 Hz、
-  反折 45° 开着）的环 2 / 5 m 高 × 上段 / 下段正中断；
-- 一头锚在地上、搭过端轮（上半圆柱）的一截。
+  反折上限开着）的环 2 / 5 m 高 × 上段 / 下段正中断；
+- 一头锚在地上、搭过端轮（上半圆柱）的一截；
+- 试探：地上立着的三块（顶头自由）、Π（不限反折）一碰就倒、倒完冻住；Π（反折 90° 开着，只记数据）；搭过 1 m 宽深坑的下垂冻在半空、不掉进坑。
 每 tick 量：销距（|相邻两销| / 板距，全程最大）、不相邻两块中线最近距（落地 0.5 s 以后全程最小，对板厚）、有没有往上甩（全程最高的销不高过起始
-最高 + 15 cm：链头从轮顶滑走时顺切向翘一下）、一 tick 挪的不超过 1.1 × (√(2 g H) + 1 m/s) × dt（H = 起始最高离地；甩鞭的链头略快）、机械能（每销 ½v² + g·y）不比起始高 1 % 以上、没有 NaN。
+最高 + 一块板长：链头那块从轮顶滑走时绕下一个销翻起，反折 90° 最多翻到竖着）、一 tick 挪的不超过 1.1 × (√(2 g H) + 1 m/s) × dt（H = 起始最高离地；
+甩鞭的链头略快）、机械能（每销 ½v² + g·y）不比起始高 1 % 以上、没有 NaN。
 
 Run: python tools/ai/test_track_chain.py [--jdk <JDK directory>]
 """
@@ -35,7 +38,80 @@ public final class TrackChainProbeT {
   run("wheels2_lower", "loop", 2.0, 2.0, true, false);
   run("wheels5_lower", "loop", 5.0, 2.0, true, false);
   run("anchored_endwheel", "anchor", 1.0, 0.0, true, true);
+  // C R15 冻前稳定性试探：不稳的平衡（竖着立在地上的一截、Π）一碰就倒、倒完冻住；稳的（搭在坑上的下垂）照冻、不掉进坑
+  shape("post", 0);
+  shape("pi", 0);
+  shape("pi_rev", -1);
+  shape("gap", -1);
   System.out.println("DONE");
+ }
+
+ /**
+  * 试探场景（静止起步，地面 y = 0）：post = 地上两块 + 竖着立的三块（顶头自由）；pi / pi_rev = 地上两块 + Π（两根一块高的柱 + 一块横板）+ 地上两块
+  *（pi 不限反折，pi_rev 反折上限开着——Π 的两个顶角正好是反折 90°，只记数据）；gap = 地上 2 m + 搭过 1 m 宽深坑的五块（预先下垂）+ 地上 2 m。
+  */
+ static void shape(String name, double sense) {
+  java.util.List<double[]> ps = new java.util.ArrayList<>();
+  boolean gap = name.equals("gap");
+  if (name.equals("post")) {
+   for (int k = -2; k <= 0; k++) ps.add(new double[]{k * L, REST});
+   for (int k = 1; k <= 3; k++) ps.add(new double[]{0.0, REST + k * L});
+  } else if (gap) {
+   for (int k = -8; k <= 0; k++) ps.add(new double[]{k * L, REST});
+   // 弦 1 m、弧长 5 块的圆弧（sinθ / θ = 0.8）
+   double th = 1.1311, rr = 0.5 / Math.sin(th), yc = REST + rr * Math.cos(th);
+   for (int k = 1; k < 5; k++) { double f = -th + 2.0 * th * k / 5.0; ps.add(new double[]{0.5 + rr * Math.sin(f), yc - rr * Math.cos(f)}); }
+   for (int k = 0; k <= 8; k++) ps.add(new double[]{1.0 + k * L, REST});
+  } else {
+   for (int k = -2; k <= 0; k++) ps.add(new double[]{k * L, REST});
+   ps.add(new double[]{0.0, REST + L});
+   ps.add(new double[]{L, REST + L});
+   for (int k = 1; k <= 3; k++) ps.add(new double[]{k * L, REST});
+  }
+  int n = ps.size();
+  double[] px = new double[n], py = new double[n], pz = new double[n];
+  for (int i = 0; i < n; i++) { pz[i] = ps.get(i)[0]; py[i] = ps.get(i)[1]; }
+  TrackChainPbd c = new TrackChainPbd();
+  c.free(true);
+  c.start(px, py, pz, new double[3 * n], null, n, 0.0, 0.05);
+  double[] g = new double[400 * 400];
+  if (gap) for (int iz = 0; iz < 400; iz++) { double zc = -10.0 + (iz + 0.5) * 0.05; if (zc > 0.02 && zc < 0.98) for (int ix = 0; ix < 400; ix++) g[ix + 400 * iz] = -3.0; }
+  c.grid(-10, -10, 0.05, 400, 400, g);
+  c.wheel(0, -100, 0, 1, 0, 0.0, HW);
+  c.bendSense(sense);
+  c.settle(L, THICK, REST, HW, YAW);
+  double e0 = energy(c), eMax = e0, linkMax = 0, yMin = 1e9;
+  boolean nan = false;
+  int frozen = 0, at = -1;
+  for (int t = 0; t < 100; t++) {
+   c.step(0.05, L, THICK, REST, HW, YAW);
+   frozen = 0;
+   for (int i = 0; i < n; i++) {
+    nan |= !Double.isFinite(c.x(i) + c.y(i) + c.z(i));
+    yMin = Math.min(yMin, c.y(i));
+    if (c.frozen(i)) frozen++;
+    if (i + 1 < n) linkMax = Math.max(linkMax, Math.sqrt(Math.pow(c.x(i + 1) - c.x(i), 2) + Math.pow(c.y(i + 1) - c.y(i), 2) + Math.pow(c.z(i + 1) - c.z(i), 2)) / L);
+   }
+   if (frozen == n && at < 0) at = t;
+   eMax = Math.max(eMax, energy(c));
+  }
+  double yTop = -1e9;
+  for (int i = 0; i < n; i++) yTop = Math.max(yTop, c.y(i));
+  double scale = Math.max(1.0, Math.abs(e0));
+  check(name + " 销距全程 ≤ 1.01 板距", linkMax <= 1.01, linkMax);
+  check(name + " 机械能不涨（≤ 起始 + 1 %；试探挪的不加能量）", eMax <= e0 + 0.01 * scale, (eMax - e0) / scale);
+  check(name + " 没有 NaN", !nan, nan ? 1 : 0);
+  if (!name.equals("pi_rev")) check(name + " 5 s 内每个销都冻住", frozen == n, frozen);
+  if (gap) {
+   // 稳的下垂：冻住时还搭在坑上（坑上那几个销冻在地面以下的半空里），没掉进坑
+   boolean sag = true;
+   for (int i = 9; i < 13; i++) sag &= c.frozen(i) && c.y(i) < REST - 0.05 && c.y(i) > -1.0;
+   check(name + " 搭在坑上的下垂是稳的：坑上的销冻在半空（下垂、没掉进坑）", sag && yMin > -1.0, yMin);
+  } else if (!name.equals("pi_rev")) {
+   check(name + " 不稳的平衡倒了：最后最高的销 ≤ 板心离地 + 两层板厚（倒在地上 / 搭在旁边的链上）", yTop <= REST + 2.0 * THICK + 0.005, yTop - REST);
+  }
+  System.out.println(String.format(java.util.Locale.ROOT, "M %s 冻住 %d / %d（%.2f s）最高 %.3f m 试探 %d：回来冻住 %d、偏离长了 %d、未定 %d、试够照冻 %d", name, frozen, n,
+    at < 0 ? -1.0 : (at + 1) * 0.05, yTop - REST, c.probeStat(0), c.probeStat(1), c.probeStat(2), c.probeStat(3), c.probeStat(4)));
  }
 
  /** 场景：mode = loop（椭圆环，off = 断口沿环的位置 m）/ vert / anchor；wheels = 带车轮；anchored = 销 0 锚在地上。 */
@@ -114,11 +190,13 @@ public final class TrackChainProbeT {
   double scale = Math.max(1.0, Math.abs(e0));
   check(name + " 销距全程 ≤ 1.01 板距", linkMax <= 1.01, linkMax);
   check(name + " 不相邻两块不互插（中线最近 ≥ 0.9 × 板厚）", segMin >= 0.9 * THICK, segMin);
-  check(name + " 没往上甩（最高不过起始最高 + 15 cm：链头从轮顶滑走时顺着切向翘一下）", yMax <= y0max + 0.15, yMax - y0max);
+  // 链头那块从轮顶滑走时绕着下一个销往上翻（反折上限 C R15 放到 90°：最多翻到竖着，高出一块板长 × sin 90°）；整条不往上甩
+  check(name + " 没往上甩（最高不过起始最高 + 一块板长 × sin(反折上限 90°)：链头那块从轮顶滑走时翻起来）", yMax <= y0max + L * Math.sin(Math.toRadians(90.0)), yMax - y0max);
   check(name + " 一 tick 挪的 ≤ 1.1 × (√(2gH) + 1 m/s)·dt（甩鞭的链头比自由落体略快）", mvMax <= 1.1 * bound, mvMax / bound);
   check(name + " 机械能不涨（≤ 起始 + 1 %）", eMax <= e0 + 0.01 * scale, (eMax - e0) / scale);
   check(name + " 没有 NaN", !nan, nan ? 1 : 0);
-  System.out.println(String.format(java.util.Locale.ROOT, "M %s 5 s 后冻住 %d / %d", name, frozen, n));
+  System.out.println(String.format(java.util.Locale.ROOT, "M %s 5 s 后冻住 %d / %d，最高比起始高 %.3f m，试探 %d：回来冻住 %d、偏离长了 %d、未定 %d、试够照冻 %d", name, frozen, n,
+    yMax - y0max, c.probeStat(0), c.probeStat(1), c.probeStat(2), c.probeStat(3), c.probeStat(4)));
  }
 
  static void setWheels(TrackChainPbd c, double[][] wl, boolean anchored) {
