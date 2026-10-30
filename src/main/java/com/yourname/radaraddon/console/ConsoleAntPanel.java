@@ -137,6 +137,12 @@ public final class ConsoleAntPanel {
             for (ConsolePart part : panel.parts().list()) {
                 if (part.type != ConsolePartTypes.ANT_PANEL) continue;
                 boolean changed = fcr == null ? writeDisplay(part.state, List.of(), "", false) : refresh(sl, part.state, fcr);
+                // 没绑到火控时名牌窗常显 NO FCR（不用先按钮才知道）；绑上后清掉
+                int want = fcr == null ? ConsoleAntMsg.NO_FCR : (part.state.getByte("Msg") == ConsoleAntMsg.NO_FCR ? ConsoleAntMsg.NONE : part.state.getByte("Msg"));
+                if (part.state.getByte("Msg") != want) {
+                    part.state.putByte("Msg", (byte) want);
+                    changed = true;
+                }
                 if (changed) {
                     panel.markPartDirty(part.cell);
                     panel.setChanged();

@@ -20,13 +20,20 @@ import net.minecraftforge.network.NetworkEvent;
  */
 public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float gain, float bright, float azMark,
                                      float rngMark, float sectorCtr, float sectorHalf, long iffUntil,
-                                     int fcFlags, long fcr, float fcAz, float fcEl, float fcGate) {
+                                     int fcFlags, long fcr, float fcAz, float fcEl, float fcGate, long selected) {
 
     public static final int FC_BOUND = 1, FC_MAN = 2, FC_IN_GATE = 4, FC_ALL = 7;
 
     public ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float gain, float bright, float azMark,
                                   float rngMark, float sectorCtr, float sectorHalf, long iffUntil) {
-        this(pos, flags, range, gain, bright, azMark, rngMark, sectorCtr, sectorHalf, iffUntil, 0, 0L, 0f, 0f, 0f);
+        this(pos, flags, range, gain, bright, azMark, rngMark, sectorCtr, sectorHalf, iffUntil, 0, 0L, 0f, 0f, 0f, 0L);
+    }
+
+    /** FC-2 字段的构造（MARK 选中目标取 0）。 */
+    public ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float gain, float bright, float azMark,
+                                  float rngMark, float sectorCtr, float sectorHalf, long iffUntil,
+                                  int fcFlags, long fcr, float fcAz, float fcEl, float fcGate) {
+        this(pos, flags, range, gain, bright, azMark, rngMark, sectorCtr, sectorHalf, iffUntil, fcFlags, fcr, fcAz, fcEl, fcGate, 0L);
     }
 
     public static final int F_ACTIVE = 1, F_WARM = 2, F_COOL = 4, F_TX = 8, F_MTI = 16, F_TWS = 32, F_DLINK = 64;
@@ -40,14 +47,15 @@ public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float g
         int ff = FC_BOUND | (l.manual() ? FC_MAN : 0) | (l.inGate() ? FC_IN_GATE : 0);
         // 0.1° / 1 m 量化：拨杆拖动时每 tick 最多一包，静止不发
         return new ConsoleRadarSyncPacket(p.pos, p.flags, p.range, p.gain, p.bright, p.azMark, p.rngMark, p.sectorCtr, p.sectorHalf, p.iffUntil,
-                ff, fcr.asLong(), Math.round(l.az() * 10f) / 10f, Math.round(l.el() * 10f) / 10f, Math.round(l.gateM()));
+                ff, fcr.asLong(), Math.round(l.az() * 10f) / 10f, Math.round(l.el() * 10f) / 10f, Math.round(l.gateM()), p.selected);
     }
 
     public static ConsoleRadarSyncPacket of(BlockPos pos, RadarSetState s) {
         int f = (s.active() ? F_ACTIVE : 0) | (s.warmingUp ? F_WARM : 0) | (s.coolingDown ? F_COOL : 0)
                 | (s.tx ? F_TX : 0) | (s.mti ? F_MTI : 0) | (s.tws ? F_TWS : 0) | (s.dlink ? F_DLINK : 0);
+        // 末项 = MARK 选中的目标（客户端在 PPI 上框出来；0 = 没选中）
         return new ConsoleRadarSyncPacket(pos, f, s.searchRadius, s.gain, s.bright, s.azMark, s.rngMark,
-                s.sectorCtr, s.sectorHalf, s.iffUntil);
+                s.sectorCtr, s.sectorHalf, s.iffUntil, 0, 0L, 0f, 0f, 0f, s.selected);
     }
 
     public boolean has(int flag) {
@@ -72,6 +80,7 @@ public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float g
         t.putFloat("Bright", bright);
         t.putBoolean("Mti", has(F_MTI));
         t.putLong("IffU", iffUntil);
+        t.putLong("Sel", selected);
         return t;
     }
 
@@ -91,6 +100,7 @@ public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float g
         buf.writeFloat(p.fcAz);
         buf.writeFloat(p.fcEl);
         buf.writeFloat(p.fcGate);
+        buf.writeLong(p.selected);
     }
 
     /** 未知标志位 / 非有限浮点 → {@link IllegalArgumentException}（坏包）。 */
@@ -107,7 +117,8 @@ public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float g
         if ((ff & ~FC_ALL) != 0) throw new IllegalArgumentException("console fc flags " + ff);
         long fcr = buf.readLong();
         float fAz = finite(buf.readFloat()), fEl = finite(buf.readFloat()), fGate = finite(buf.readFloat());
-        return new ConsoleRadarSyncPacket(pos, flags, range, gain, bright, az, rng, secC, secW, iffU, ff, fcr, fAz, fEl, fGate);
+        long sel = buf.readLong();
+        return new ConsoleRadarSyncPacket(pos, flags, range, gain, bright, az, rng, secC, secW, iffU, ff, fcr, fAz, fEl, fGate, sel);
     }
 
     private static float finite(float v) {

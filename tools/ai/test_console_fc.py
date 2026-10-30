@@ -226,8 +226,11 @@ public class FcChecks {
   ConsoleRadarSyncPacket pk=ConsoleRadarSyncPacket.of(cb);net.minecraft.network.FriendlyByteBuf bb=new net.minecraft.network.FriendlyByteBuf();ConsoleRadarSyncPacket.encode(pk,bb);byte[] by=bb.bytes();
   ConsoleRadarSyncPacket back=ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(by));
   req(back.equals(pk)&&back.fcr()==fc.fcrPos().asLong()&&back.fcFlags()==(ConsoleRadarSyncPacket.FC_BOUND|ConsoleRadarSyncPacket.FC_MAN|ConsoleRadarSyncPacket.FC_IN_GATE)&&Math.abs(back.fcAz()-123.5f)<1e-4&&back.fcGate()==1000f,"packet 7 FC section round trip, quantised");
-  req(by.length<=65,"packet 7 <= 65 B: "+by.length);
-  byte[] bad=by.clone();bad[by.length-21]=(byte)0x80;boolean rej=false;try{ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(bad));}catch(RuntimeException ex){rej=true;}req(rej,"unknown fc flag rejected");
+  req(by.length<=73,"packet 7 <= 73 B (FC section + MARK selection): "+by.length);
+  byte[] bad=by.clone();bad[by.length-29]=(byte)0x80;boolean rej=false;try{ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(bad));}catch(RuntimeException ex){rej=true;}req(rej,"unknown fc flag rejected");
+  {ConsoleRadarSyncPacket sp=new ConsoleRadarSyncPacket(new BlockPos(1,2,3),0,3000,0.5f,0.8f,90f,0.3f,0f,45f,0L,0,0L,0f,0f,0f,987654321L);
+   net.minecraft.network.FriendlyByteBuf bs=new net.minecraft.network.FriendlyByteBuf();ConsoleRadarSyncPacket.encode(sp,bs);ConsoleRadarSyncPacket r2=ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(bs.bytes()));
+   req(r2.selected()==987654321L&&r2.toTag().getLong("Sel")==987654321L,"MARK selection travels in packet 7 to the client cache");}
   System.out.println("FC OK "+n+" checks");
  }
 }

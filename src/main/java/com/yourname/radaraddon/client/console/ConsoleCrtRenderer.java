@@ -109,7 +109,9 @@ public final class ConsoleCrtRenderer {
             SensorFeedCache.SearchFeed feed = SensorFeedCache.getSearch(core);
             if (gate.animate()) maybeWatch(core);
             int vh = viewHash(view);
-            long gen = (feed == null ? 0L : feed.generation) * 31L + vh;
+            ConsoleCoreDisplay cd = ConsoleCoreDisplayCache.get(core);
+            long selected = cd == null ? 0L : cd.selected();
+            long gen = (feed == null ? 0L : feed.generation) * 31L + vh + selected * 1_000_003L;
             // FC-2：火控画面读绑定火控的跟踪包（操作台订阅该火控）+ 包 7 火控席段
             ConsoleFcDisplayCache.FcDisplay fcd = ref.kind() == ConsoleVideoKind.FC ? ConsoleFcDisplayCache.get(core) : null;
             SensorFeedCache.TrackingFeed tfeed = fcd != null ? SensorFeedCache.getTracking(fcd.fcr()) : null;
@@ -133,6 +135,7 @@ public final class ConsoleCrtRenderer {
                         case PPI -> {
                             SearchPpiPainter.paint(c, feed, animKey, view.ppiOpts());
                             CrtOverlay.ppiMarks(c, view);
+                            CrtOverlay.ppiSelected(c, view, feed, selected, now);
                         }
                         case A -> AScopePainter.paint(c, feed, animKey, view, now);
                         case B -> BScopePainter.paint(c, feed, animKey, view, now);

@@ -421,6 +421,17 @@ public final class ConsoleRadar implements RadarSetHost {
         syncDue = true;
     }
 
+    /** 动作栏提示坐在本台席位上的人（MARK / TO FC 的结果；按钮本身在台上没有回显）。 */
+    @Override
+    public void tell(String langKey, Object... args) {
+        if (!(core.getLevel() instanceof ServerLevel sl)) return;
+        for (net.minecraft.server.level.ServerPlayer p : sl.players()) {
+            if (ConsoleSeats.isSeatedAt(p, core.getBlockPos())) {
+                p.displayClientMessage(net.minecraft.network.chat.Component.translatable(langKey, args), true);
+            }
+        }
+    }
+
     /** {@code set.mark}：方位标线 × 距离标线交点最近的回波（{@link ConsoleRadarPorts#pickMark}）。 */
     @Override
     public long markTarget() {

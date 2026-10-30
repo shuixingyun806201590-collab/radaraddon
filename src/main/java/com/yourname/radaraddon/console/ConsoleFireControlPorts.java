@@ -142,6 +142,15 @@ public final class ConsoleFireControlPorts {
         return OK;
     }
 
+    /** 本拍有没有接了线的火控席 IN 口（{@code ext.fc_*}）变化——"动了火控席的开关"。 */
+    public static boolean anyWiredInputChanged(ConsoleCoreInputs in) {
+        for (ConsoleCorePorts.Spec s : ConsoleCorePorts.all()) {
+            if (s.output() || !isFcPort(s.id())) continue;
+            if (in.connected(s.id()) && in.changed(s.id())) return true;
+        }
+        return false;
+    }
+
     /** {@code ext.fc_iff_code}：应答机码 1..9999；0 / 非法 = 不改（0 在 IffRegistry 里是"删码"，不能因为拨轮没拨就把本船码清掉）。 */
     public static int iffCode(double v) {
         if (!Double.isFinite(v)) return 0;

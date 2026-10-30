@@ -112,7 +112,8 @@ public class AntChecks {
   fcr.bound=new BlockPos(2000,64,0);ConsoleAntPanel.refreshAll(sl,core,fcrPos);req(s.getString("Bound").equals("BRAVO")&&s.getBoolean("Remote"),"refresh follows a binding made in the FCR's own GUI");
   core.fc.fcr=null;part.type.serverSettle(s,500);part.type.write(s,ConsoleAct.PRESS,ConsoleAntMsg.BTN_SHR,501);int calls=AntennaBindOps.CALLS.size();ConsoleAntPanel.onAct(sl,panel,part,op,ConsoleAct.PRESS);
   req(AntennaBindOps.CALLS.size()==calls&&s.getByte("Msg")==ConsoleAntMsg.NO_FCR&&s.getString("Name").isEmpty()&&s.getByte("Count")==0,"no FCR: NO FCR, nothing sent");
-  ConsoleAntPanel.refreshAll(sl,core,null);req(s.getString("Bound").isEmpty(),"unbound seat: lamps dark");
+  s.putByte("Msg",(byte)0);ConsoleAntPanel.refreshAll(sl,core,null);req(s.getString("Bound").isEmpty()&&s.getByte("Msg")==ConsoleAntMsg.NO_FCR,"unbound seat: lamps dark, window shows NO FCR without a press");
+  core.fc.fcr=fcrPos;ConsoleAntPanel.refreshAll(sl,core,fcrPos);req(s.getByte("Msg")==0,"FCR found again: NO FCR cleared");
   System.out.println("ANT OK "+n+" checks");
  }
 }
@@ -127,6 +128,7 @@ MUTATIONS = {
     "exc as share": ("console/ConsoleAntPanel.java", "AntennaBindOps.Mode mode = btn == BTN_EXC ? AntennaBindOps.Mode.EXCL : AntennaBindOps.Mode.SHARE;", "AntennaBindOps.Mode mode = AntennaBindOps.Mode.SHARE;"),
     "remote never": ("console/ConsoleAntPanel.java", "        if (sa != 0L || sb != 0L) return sa == sb;\n", "        if (sa != 0L || sb != 0L) return true;\n"),
     "knob keeps result": ("console/ConsoleAntPanel.java", "if (action == ConsoleAct.KNOB_TO) s.putByte(\"Msg\", (byte) ConsoleAntMsg.NONE);", ""),
+    "no-fcr hint never shown": ("console/ConsoleAntPanel.java", "int want = fcr == null ? ConsoleAntMsg.NO_FCR :", "int want = fcr == null ? part.state.getByte(\"Msg\") :"),
     "always dirty": ("console/ConsoleAntPanel.java", "                if (changed) {\n                    panel.markPartDirty(part.cell);", "                if (true) {\n                    panel.markPartDirty(part.cell);"),
 }
 

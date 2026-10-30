@@ -30,6 +30,34 @@ public final class CrtOverlay {
     }
 
     /** PPI 方位标线（从中心到边）与距离标线（虚线圈）。 */
+    /**
+     * MARK 选中的目标：在 PPI 上按它的扫描位置画一个闪烁方框（几何同 {@link #ppiMarks}：量程 = 馈送半径）。
+     * 选中的不在本帧扫描结果里（已出量程 / 丢失）就不画。
+     */
+    public static void ppiSelected(PixelCanvas c, CrtView v, @org.jetbrains.annotations.Nullable SensorFeedCache.SearchFeed feed, long selected, long nowMs) {
+        if (selected == 0L || feed == null || feed.results == null || feed.radarWorldPos == null || feed.radius <= 0) return;
+        for (com.yourname.radaraddon.vs2.ShipScanResult r : feed.results) {
+            if (r == null || r.shipId != selected || r.center == null) continue;
+            int size = c.size;
+            int pad = Math.max(4, size / 40);
+            int scope = size - pad * 2;
+            int cx = pad + scope / 2, cy = pad + scope / 2;
+            int R = scope / 2 - 4;
+            double dx = (r.center.x - feed.radarWorldPos.x) / feed.radius, dz = (r.center.z - feed.radarWorldPos.z) / feed.radius;
+            if (dx * dx + dz * dz > 1.0) return;
+            int px = cx + (int) Math.round(dx * R), py = cy + (int) Math.round(dz * R);
+            int h = Math.max(4, size / 40);
+            int col = PpiPalette.a((nowMs / 300) % 2 == 0 ? 0xFF : 0x99, v.palette().select & 0xFFFFFF);
+            for (int i = -h; i <= h; i++) {
+                c.blend(px + i, py - h, col);
+                c.blend(px + i, py + h, col);
+                c.blend(px - h, py + i, col);
+                c.blend(px + h, py + i, col);
+            }
+            return;
+        }
+    }
+
     public static void ppiMarks(PixelCanvas c, CrtView v) {
         if (!v.hasAzMark() && !v.hasRngMark()) return;
         PpiPalette pal = v.palette();

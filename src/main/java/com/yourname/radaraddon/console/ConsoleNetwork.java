@@ -24,7 +24,7 @@ import java.util.Optional;
  */
 public final class ConsoleNetwork {
 
-    public static final String PROTOCOL = "7"; // A4：部件 13 → 23 种、动作 STICK_TO、视频 E；FC-2：包 7 加火控席段；FC-3：敌我识别器部件
+    public static final String PROTOCOL = "8"; // 包 7 末尾加 MARK 选中目标； A4：部件 13 → 23 种、动作 STICK_TO、视频 E；FC-2：包 7 加火控席段；FC-3：敌我识别器部件
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ConsoleContent.id("console"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 

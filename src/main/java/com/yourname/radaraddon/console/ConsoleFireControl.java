@@ -56,6 +56,9 @@ public final class ConsoleFireControl {
     private long gateTarget;
     /** FC-3 敌我识别：最近一次询问 */
     private long iffTick = Long.MIN_VALUE;
+    /** 没绑到火控时的提示：每 {@link #NO_FCR_TELL_TICKS} 最多一次 */
+    static final long NO_FCR_TELL_TICKS = 40L;
+    private long noFcrToldAt = Long.MIN_VALUE / 2;
     /** FC-3 视线随动：本台正在写 {@link FcrDirector} */
     private boolean directing;
     private boolean iffFriend;
@@ -78,6 +81,12 @@ public final class ConsoleFireControl {
         }
         TrackingRadarBlockEntity fcr = resolve(sl, now);
         if (fcr != null && in != null) apply(sl, fcr, in, now);
+        if (fcr == null && in != null && ConsoleFireControlPorts.anyWiredInputChanged(in) && now - noFcrToldAt > NO_FCR_TELL_TICKS) {
+            // 火控席没绑到火控：动了火控席的开关却什么都不发生时，告诉坐着的人为什么
+            noFcrToldAt = now;
+            ServerPlayer op = operator(sl);
+            if (op != null) op.displayClientMessage(Component.translatable("console.fc.no_fcr"), true);
+        }
         if (now % ConsoleAntPanel.REFRESH_TICKS == 0) ConsoleAntPanel.refreshAll(sl, core, fcr == null ? null : fcrPos); // FC-4 天线部件显示
         core.setFcLive(snapshot(sl, fcr, in, now));
     }
