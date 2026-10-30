@@ -109,17 +109,19 @@ public final class CombatRangeConfig {
     public static final float VLS_SAM_FLY = FAR_AAM_FLY;
     public static final float VLS_SAM_LOCK = FAR_AAM_FLY;
     /**
-     * 垂发防空自身极速（格/tick）。对照火控模块 SAM {@code OrdinanceBallisticFlight.SAM_SPEED=6.85}，
-     * 不要拿高空突防 {@code HIGH_CRUISE}/{@code HIGH_MAX}（16.8/32）当 SAM 极速。
+     * 垂发防空自身极速（格/tick）。对照火控模块 SAM {@code OrdinanceBallisticFlight.SAM_SPEED=7.0}，
+     * 不要拿高空突防 {@code HIGH_CRUISE}/{@code HIGH_MAX}（12/18）当 SAM 极速。
      */
-    public static final double VLS_SAM_MAX_BPT = 6.25;
-    public static final double VLS_SAM_THRUST = 0.16;
-    /** 远距空空：加速度与垂发防空相同；自身极速更低，再叠发射平台 VS 速度。 */
-    public static final double FAR_AAM_MAX_BPT = 5.70;
+    // Game Mach 1 = 100 m/s; authored BPT precedes WORLD_DEFAULT (2.5 speed / 2 accel).
+    // Default caps: SAM 350, far AAM 400, medium AAM 300, IR 330 m/s.
+    public static final double VLS_SAM_MAX_BPT = 7.00;
+    public static final double VLS_SAM_THRUST = 0.18;
+    /** 远距空空：加速度与垂发防空相同；默认自身上限400 m/s，再叠发射平台 VS 速度。 */
+    public static final double FAR_AAM_MAX_BPT = 8.00;
     public static final double FAR_AAM_THRUST = VLS_SAM_THRUST;
     /** 近距/中距空空：加速度慢于远距空空。 */
-    public static final double AAM_MAX_BPT = 5.25;
-    public static final double AAM_THRUST = 0.08;
+    public static final double AAM_MAX_BPT = 6.00;
+    public static final double AAM_THRUST = 0.10;
     /** 红外格斗弹与舰空双模（红外+雷达）自身极速。 */
     public static final double IR_AAM_MAX_BPT = 6.60;
     public static final float VLS_FULL_FLY = VLS_HE_FLY;
@@ -142,3 +144,4 @@ public final class CombatRangeConfig {
 
     public static final byte KIND_MEDIUM_AAM = 20;
 }
+

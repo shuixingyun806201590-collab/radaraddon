@@ -121,11 +121,12 @@ public final class MunitionProfile {
         return state;
     }
 
-    /** Deliberately isolated prototype values, not replacements for existing ammunition balance. */
+    /** Normal bomb, 115 m/s game terminal speed. This rigid kernel uses 10 blocks/s^2 gravity,
+     * so Cd = 2 * mass * gravity / (sea-level density * area * speed^2). No engine or speed hold. */
     public static MunitionProfile prototypeBomb() {
         return new MunitionProfile("radaraddon:prototype_bomb", 1, 180, 12, 0,
                 1.6, 1.6, .2, 0, 0, 0,
-                .035, .32, 2.0, .2, .1, .06, .22, .05,
+                .035, 2.0 * 12.0 * 10.0 / (1.225 * .035 * 115.0 * 115.0), 2.0, .2, .1, .06, .22, .05,
                 0, 0, 100, new double[0], new double[0], new double[0]);
     }
 
@@ -136,7 +137,7 @@ public final class MunitionProfile {
     public static MunitionProfile prototypeMediumBomb() {
         return new MunitionProfile("radaraddon:prototype_medium_bomb", 1, 180, 12, 0,
                 1.6, 1.6, .2, 0, 0, 0,
-                .035, .32, 2.0, .2, .1, .06, .22, .05,
+                .035, 2.0 * 12.0 * 10.0 / (1.225 * .035 * 115.0 * 115.0), 2.0, .2, .1, .06, .22, .05,
                 0, 0, 100, new double[0], new double[0], new double[0]);
     }
 
@@ -205,3 +206,4 @@ public final class MunitionProfile {
         if (!Double.isFinite(value) || value < 0) throw new IllegalArgumentException("nonnegative finite profile value required");
     }
 }
+
