@@ -67,7 +67,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
     private static final double MAX_TURN_RATE_PER_TICK = 3.0; // 最大角速度（度/tick）
     private static final double MAX_TURN_RATE_RAD = Math.toRadians(MAX_TURN_RATE_PER_TICK);
     private static final double THRUST_PER_TICK = 0.06;       // 沿当前方向加速
-    private static final double MAX_SPEED = 20.0;             // 基础上限，格/tick
+    private static final double MAX_SPEED = 6.0;             // 世界默认2.5倍后300m/s；仅限制继续加速，不抹掉炮口惯性
     private static final double MAX_DIVE_ANGLE = 60.0;        // 最大俯冲角
     // === 近炸引信 ===
     private static final double DETONATION_RANGE = 5.0;
@@ -301,10 +301,12 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
 
         // 7. 沿新方向加速（矢量喷口转向）
         var tuning = com.yourname.radaraddon.flight.MissileTuning.get(this);
-        Vec3 newVel = newDir.scale(speed + THRUST_PER_TICK * tuning.acceleration());
+        double authoredCap = MAX_SPEED * tuning.speed();
+        double motorDelta = Math.min(THRUST_PER_TICK * tuning.acceleration(), Math.max(0, authoredCap - speed));
+        Vec3 newVel = newDir.scale(speed + motorDelta);
 
         // 8. 限制最大速度
-        double maxSpeed = MAX_SPEED * tuning.speed();
+        double maxSpeed = Math.max(speed, authoredCap);
         if (newVel.length() > maxSpeed) {
             newVel = newVel.normalize().scale(maxSpeed);
         }
@@ -419,3 +421,4 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
         return props;
     }
 }
+

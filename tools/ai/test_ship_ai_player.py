@@ -54,12 +54,12 @@ def read(rel):
 PURE = ["ai/tac/TacV.java", "ai/ship/ShipHelmModel.java", "ai/ship/ShipMode.java", "ai/ship/ShipOrder.java", "ai/ship/ShipRoe.java",
         "ai/ship/ShipLoadout.java", "ai/ship/ShipPicture.java", "ai/ship/ShipMemory.java", "ai/ship/ShipCommand.java", "ai/ship/ShipPlanner.java",
         "ai/ship/ShipNavDrive.java", "ai/ship/ShipFleet.java", "ai/ship/ShipIffFacts.java", "ai/ship/ShipIffVerdict.java", "ai/ship/ShipIffRule.java",
-        "ai/ship/ShipGunMath.java"]
+        "ai/ship/ShipGunMath.java", "ai/ship/ShipBuoyancyLaw.java"]
 NAV = sorted(str(p.relative_to(SRC)).replace("\\", "/") for p in (SRC / "ai/ship/nav").glob("*.java"))
 # production game-side classes compiled against the stubs
 GAME = ["ai/ship/ShipTargetPolicy.java", "ai/ship/ShipCampaignPolicy.java", "ai/ship/ShipOwnerPolicy.java", "ai/ship/ShipIff.java",
         "ai/ship/ShipAttackLog.java", "ai/ship/ShipIncomingFilter.java", "ai/ship/ShipGunAccess.java", "ai/ship/ShipGunCollector.java",
-        "ai/ship/ShipGuns.java", "ai/ship/ShipSense.java", "ai/ship/ShipTarget.java", "ai/ship/ShipPilot.java", "ai/ship/ShipDriver.java",
+        "ai/ship/ShipGuns.java", "ai/ship/ShipHelm.java", "ai/ship/ShipSense.java", "ai/ship/ShipTarget.java", "ai/ship/ShipPilot.java", "ai/ship/ShipDriver.java",
         "ai/ship/core/ShipCores.java", "ai/ship/core/ShipCoreSpot.java", "ai/ship/core/ShipCoreBlockEntity.java",
         "network/ShipCoreCommandPacket.java", "network/ShipCoreCommandWork.java", "menu/ShipCoreData.java",
         "firecontrol/FireControlSolver.java", "firecontrol/FireControlSolution.java", "firecontrol/FireControlSimHit.java", "firecontrol/FireControlPitchResult.java",
@@ -237,6 +237,7 @@ public class VsPhysics {
  public static Vec3 directionToLocal(Object s,Vec3 w,boolean r){return w;}
  public static Vec3 pointToWorld(Object s,Vec3 local,boolean r){return s instanceof stub.StubShip h?h.toWorld(local):local;}
  public static boolean isLiveLevel(Level l){return true;}
+ public static VsHelmInducer helmController(Object s){return s instanceof stub.StubShip h?h.inducer():null;} public static VsHelmInducer helmControllerIfPresent(Object s){return helmController(s);}
 }""",
     "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": """package com.yourname.radaraddon.vs2;
 import net.minecraft.world.phys.*; import net.minecraft.world.level.Level; import java.util.*;
@@ -261,10 +262,12 @@ import net.minecraft.world.level.block.entity.BlockEntity; import net.minecraft.
 public class ExistingBlockEntities { public static BlockEntity get(Level l,BlockPos p){return stub.World.of(l).bes.get(p);}
  public static void forEachBox(Level l,int ax,int ay,int az,int bx,int by,int bz,java.util.function.Consumer<BlockEntity> c){for(BlockEntity be:new java.util.ArrayList<>(stub.World.of(l).bes.values())){BlockPos p=be.getBlockPos();if(p.getX()>=ax&&p.getX()<=bx&&p.getY()>=ay&&p.getY()<=by&&p.getZ()>=az&&p.getZ()<=bz)c.accept(be);}} }""",
     "com/yourname/radaraddon/IffRegistry.java": """package com.yourname.radaraddon; public class IffRegistry { public static final java.util.Map<Long,Integer> CODES=new java.util.HashMap<>(); public static int get(net.minecraft.server.level.ServerLevel l,long s){return CODES.getOrDefault(s,0);} }""",
+    "com/yourname/radaraddon/arena/TaovAiBridge.java": """package com.yourname.radaraddon.arena; public class TaovAiBridge { public static final java.util.Set<Long> POOLED=new java.util.HashSet<>(); public static boolean pooled(long id){return POOLED.contains(id);} }""",
     "com/yourname/radaraddon/ai/AiInfoName.java": """package com.yourname.radaraddon.ai; public class AiInfoName { public static String of(Object s){return s instanceof stub.StubShip h&&h.taov!=null?h.taov:"";} }""",
     "com/yourname/radaraddon/compat/taov/TaovAllyIff.java": """package com.yourname.radaraddon.compat.taov; import java.util.*;
 public class TaovAllyIff { public static final Set<Long> ALLY=new HashSet<>(), PLAYER_SIDE=new HashSet<>();
  public static boolean isSameTeamOrAlly(net.minecraft.server.level.ServerLevel l,long a,long b){return ALLY.contains(b);} public static boolean isPlayerSideAi(net.minecraft.server.level.ServerLevel l,long b){return PLAYER_SIDE.contains(b);} }""",
+    "com/yourname/radaraddon/compat/taov/TaovBuoyancyProbe.java": """package com.yourname.radaraddon.compat.taov; public class TaovBuoyancyProbe { public static final java.util.Set<Long> TAOV=new java.util.HashSet<>(); public static boolean taovBuoyant(Object s){return s instanceof stub.StubShip h&&TAOV.contains(h.id);} }""",
     "com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java": """package com.yourname.radaraddon.compat.taov; public class TaovAirFlightBridge { public static String worldKey(net.minecraft.server.level.ServerLevel l){return l.key;} }""",
     "com/yourname/radaraddon/campaign/CampaignUnit.java": """package com.yourname.radaraddon.campaign; public class CampaignUnit { public boolean dead; public boolean alive(){return !dead;} }""",
     "com/yourname/radaraddon/campaign/CampaignRuntime.java": """package com.yourname.radaraddon.campaign; public class CampaignRuntime { public static final java.util.Map<Long,CampaignUnit> UNITS=new java.util.HashMap<>(); public static CampaignUnit unit(net.minecraft.server.level.ServerLevel l,long id){return UNITS.get(id);} }""",
@@ -296,10 +299,17 @@ public class OrdinanceTelBlockEntity extends net.minecraft.world.level.block.ent
  public double taov$getCannonAddedLifetime(){return 400;} public void taov$setAllowFireByRedstone(boolean b){} public boolean taov$getAllowFireByRedstone(){return true;} }""",
     "com/yourname/radaraddon/ai/ship/core/ShipCoreRegistry.java": """package com.yourname.radaraddon.ai.ship.core; public class ShipCoreRegistry { public static final Reg CORE_BE=new Reg(); public static class Reg { public net.minecraft.world.level.block.entity.BlockEntityType<ShipCoreBlockEntity> get(){return null;} } }""",
     "com/yourname/radaraddon/ai/ship/core/ShipCoreBlock.java": """package com.yourname.radaraddon.ai.ship.core; public class ShipCoreBlock extends net.minecraft.world.level.block.Block { public static final ShipCoreBlock INSTANCE=new ShipCoreBlock(); }""",
-    "com/yourname/radaraddon/ai/ship/ShipHelm.java": """package com.yourname.radaraddon.ai.ship; import net.minecraft.server.level.ServerLevel;
-final class ShipHelm { static double[] bow(ServerLevel l,Object ship,long sid){return com.yourname.radaraddon.ai.ship.core.ShipCores.bow(l,sid);} static boolean core(ServerLevel l,long sid){return bow(l,null,sid)!=null;}
- static boolean drive(ServerLevel l,Object ship,long sid,double[] bow,double thrust,double pivot,ShipLoadout lo){stub.StubShip s=(stub.StubShip)ship;s.thrust=thrust;s.pivot=pivot;s.helmWrites++;return true;}
- static void release(ServerLevel l,Object ship){if(ship instanceof stub.StubShip s)s.released++;} }""",
+    "com/yourname/radaraddon/compat/taov/TaovPilotOwner.java": """package com.yourname.radaraddon.compat.taov; public enum TaovPilotOwner { SHIP }""",
+    "com/yourname/radaraddon/compat/taov/TaovHelmBridge.java": """package com.yourname.radaraddon.compat.taov; import net.minecraft.server.level.ServerLevel;
+public class TaovHelmBridge { public static final java.util.Set<Long> HELM=new java.util.HashSet<>(); public static int drives, releases;
+ public static double[] probe(ServerLevel l,Object ship){return ship instanceof stub.StubShip s&&HELM.contains(s.id)?new double[]{0,0,1}:null;}
+ public static boolean drive(ServerLevel l,Object ship,TaovPilotOwner o,double thrust,double pivot){drives++;stub.StubShip s=(stub.StubShip)ship;s.thrust=thrust;s.pivot=pivot;s.taovHelmWrites++;return true;}
+ public static boolean release(ServerLevel l,Object ship,TaovPilotOwner o){releases++;return true;} }""",
+    "com/yourname/radaraddon/vs2/VsHelmInducer.java": """package com.yourname.radaraddon.vs2;
+public class VsHelmInducer { public final stub.StubShip ship; VsHelmInducer(stub.StubShip s){ship=s;}
+ public void command(double thrust,double pivot,double fx,double fy,double fz,double a,double b,double c,double d){ship.thrust=thrust;ship.pivot=pivot;ship.helmWrites++;}
+ public void buoyancy(double sub,double draft,boolean yield){ship.buoySub=sub;ship.buoyDraft=draft;ship.buoyTaov=yield;ship.buoyWrites++;}
+ public void stop(){ship.released++;} public double buoyantFactor(){return 1;} }""",
     "com/yourname/radaraddon/ai/ship/ShipNav.java": """package com.yourname.radaraddon.ai.ship; import com.yourname.radaraddon.ai.ship.nav.*; import net.minecraft.server.level.ServerLevel; import java.util.*;
 public final class ShipNav { public static final ShipNavBudget BUDGET=new ShipNavBudget(512,4000); private static final Map<String,ShipNavMap> MAPS=new HashMap<>();
  static ShipNavMap map(ServerLevel l){return MAPS.computeIfAbsent(l.key,k->new ShipNavMap(new stub.Deep(),63));}
@@ -311,7 +321,7 @@ final class ShipWeapons { static int virtualGun, missiles; static String gun(Ser
     # ---------------- the stub world ----------------
     "stub/Deep.java": """package stub; public class Deep implements com.yourname.radaraddon.ai.ship.nav.ShipDepthSource { public double floorY(int x,int z){return 23;} }""",
     "stub/StubShip.java": """package stub; import net.minecraft.world.phys.*;
-public class StubShip { public final long id; public final net.minecraft.world.level.Level level; public Vec3 pos, vel=Vec3.ZERO; public AABB yard; public String taov; public double thrust,pivot; public int helmWrites,released;
+public class StubShip { public double buoySub=Double.NaN,buoyDraft; public boolean buoyTaov; public int buoyWrites,taovHelmWrites; private com.yourname.radaraddon.vs2.VsHelmInducer ind; public com.yourname.radaraddon.vs2.VsHelmInducer inducer(){if(ind==null)ind=stub.Inducers.make(this);return ind;} public final long id; public final net.minecraft.world.level.Level level; public Vec3 pos, vel=Vec3.ZERO; public AABB yard; public String taov; public double thrust,pivot; public int helmWrites,released;
  public StubShip(long id,net.minecraft.world.level.Level l,Vec3 pos,AABB yard){this.id=id;level=l;this.pos=pos;this.yard=yard;}
  public Vec3 toWorld(Vec3 local){return local.subtract(yard.getCenter()).add(pos);}
  public AABB worldBox(){Vec3 h=new Vec3(yard.getXsize()/2,yard.getYsize()/2,yard.getZsize()/2);return new AABB(pos.subtract(h),pos.add(h));}
@@ -332,6 +342,7 @@ public class StubMount extends CannonMountBlockEntity implements com.verr1.taov.
  public ItemStack taov$reloadCannon(ItemStack s,boolean sim){return s;} public CannonMountInterfaceBlockEntity taov$getPitchInterface(){return pitchIf;} public CannonMountInterfaceBlockEntity taov$getYawInterface(){return yawIf;}
  public Direction taovmod$facing(){return dir;} public double taovmod$offset(){return 0;} public double taov$getReloadTime(){return 5;} public boolean taov$setExtraSpread(float f){return true;} public boolean taov$canAutoControl(){return poce!=null;}
  public double taov$getCannonAddedLifetime(){return 400;} public void taov$setAllowFireByRedstone(boolean b){} public boolean taov$getAllowFireByRedstone(){return true;} }""",
+    "stub/Inducers.java": """package stub; public class Inducers { public static com.yourname.radaraddon.vs2.VsHelmInducer make(StubShip s){try{java.lang.reflect.Constructor<com.yourname.radaraddon.vs2.VsHelmInducer> c=com.yourname.radaraddon.vs2.VsHelmInducer.class.getDeclaredConstructor(StubShip.class);c.setAccessible(true);return c.newInstance(s);}catch(Exception e){throw new RuntimeException(e);}} }""",
     "stub/CannonCompanionBlockEntity.java": """package stub; public class CannonCompanionBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity { public CannonCompanionBlockEntity(net.minecraft.core.BlockPos p){super(null,p,null);} }""",
 }
 
@@ -412,14 +423,15 @@ public class ShipAiPlayerSim {
     StubShip s1 = ship(1, 0, 0, 10000, 10000); ShipCoreBlockEntity c1 = core(s1, OWNER);
     StubShip s2 = ship(2, 300, -300, 20000, 20000); StubMount g2 = mount(s2, 10, true, false);
     StubShip s3 = ship(3, -9000, 300, 30000, 30000); core(s3, OWNER); com.yourname.radaraddon.campaign.CampaignRuntime.UNITS.put(3L, new com.yourname.radaraddon.campaign.CampaignUnit());
-    StubShip s4 = ship(4, 9000, -300, 40000, 40000); s4.taov = "noxes"; core(s4, OWNER);
+    StubShip s4 = ship(4, 9000, -300, 40000, 40000); s4.taov = "noxes"; core(s4, OWNER); com.yourname.radaraddon.arena.TaovAiBridge.POOLED.add(4L);
+    StubShip s13 = ship(13, 9000, -600, 130000, 130000); s13.taov = "xgetl"; core(s13, OWNER); // built from a TAOV blueprint, not pooled: the owner's
     StubShip s8 = ship(8, 500, 500, 80000, 80000); core(s8, null); // a core without an owner: not taken
     StubShip s10 = ship(10, 9000, 9000, 100000, 100000); core(s10, OWNER); // a sister core of the same owner, far away
     StubMount g1 = mount(s1, 10, true, false), gT = mount(s1, 20, true, true), gE = mount(s1, 30, false, false);
     com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity t1 = tel(s1, 5, true), tNest = tel(s1, 35, false);
 
     tick(45, null);
-    R.put("flies1", ShipDriver.flies(1)); R.put("flies2", ShipDriver.flies(2)); R.put("flies3", ShipDriver.flies(3)); R.put("flies4", ShipDriver.flies(4)); R.put("flies8", ShipDriver.flies(8));
+    R.put("flies13", ShipDriver.flies(13)); R.put("flies1", ShipDriver.flies(1)); R.put("flies2", ShipDriver.flies(2)); R.put("flies3", ShipDriver.flies(3)); R.put("flies4", ShipDriver.flies(4)); R.put("flies8", ShipDriver.flies(8));
     ShipPilot p1 = ShipDriver.pilot(1);
     R.put("owner1", p1 != null && OWNER.equals(p1.owner)); R.put("order1", p1 == null ? "-" : p1.order().name());
     R.put("centreSet", c1.centreSet()); R.put("status1", ShipDriver.ownedStatus(w, 1, c1)); R.put("status3", ShipDriver.ownedStatus(w, 3, (ShipCoreBlockEntity) world.bes.get(new BlockPos(30020, 70, 30010))));
@@ -529,6 +541,15 @@ public class ShipAiPlayerSim {
     R.put("toLocal", num(loc[0]) + "," + num(loc[1]) + "," + num(loc[2]));
     R.put("yawDeg", num(ShipGunMath.yawDeg(-1, 0)) + "/" + num(ShipGunMath.yawDeg(0, 1)) + "/" + num(ShipGunMath.pitchDeg(0, 1, 1)));
 
+    // SH-4 buoyancy: a flown hull with a core gets its draft measured and handed to the helm's buoyancy every tick; the core's draft setting is the target
+    R.put("buoyWrites1", s1.buoyWrites > 0); R.put("buoySub1", num(s1.buoySub)); R.put("buoyDraft1", num(s1.buoyDraft)); R.put("buoyTaov1", s1.buoyTaov);
+    c1.setDraft(70); tick(3, null); R.put("buoyDraftSet", num(s1.buoyDraft));
+    R.put("buoyWrites2", s2.buoyWrites);
+    com.yourname.radaraddon.compat.taov.TaovBuoyancyProbe.TAOV.add(1L); tick(205, null); R.put("buoyTaovYield", s1.buoyTaov); com.yourname.radaraddon.compat.taov.TaovBuoyancyProbe.TAOV.remove(1L);
+    StubShip s14 = ship(14, 9000, 3000, 140000, 140000); core(s14, OWNER); com.yourname.radaraddon.compat.taov.TaovHelmBridge.HELM.add(14L);
+    tick(45, null); R.put("flies14", ShipDriver.flies(14)); R.put("taovHelmDrive14", s14.taovHelmWrites > 0 && s14.helmWrites == 0); R.put("taovHelmYield14", s14.buoyTaov);
+    R.put("subFormula", num(ShipBuoyancyLaw.submersion(58, 68, 63)) + "/" + num(ShipBuoyancyLaw.submersion(70, 80, 63)) + "/" + num(ShipBuoyancyLaw.submersion(40, 50, 63)));
+    buoyancySim();
     orders();
     StringBuilder b = new StringBuilder("{");
     boolean first = true;
@@ -540,6 +561,29 @@ public class ShipAiPlayerSim {
       else b.append(v);
     }
     System.out.println(b.append("}"));
+  }
+
+  /** The buoyancy law against a model of VS's buoyancy (force = factor x submerged fraction, scaled so factor 1 balances gravity at the hull's natural draft). */
+  static void buoyancySim() {
+    List<String> rows = new ArrayList<>();
+    for (double natural : new double[]{2.5, 1.2, 0.3}) for (double target : new double[]{0.45, 0.7}) {
+      double H = 10, sea = 63, minY = sea - 0.2 * H, vy = 0, factor = ShipBuoyancyLaw.FACTOR_START, dt = 1.0 / 60, g = 9.8, nat = natural;
+      double settle = -1, errLate = 0, errAfterMass = 0, maxF = 0;
+      for (int k = 0; k < 180 * 60; k++) {
+        if (k == 100 * 60) nat = natural * 1.5; // the hull gets 50 % heavier (damage flooding, cargo)
+        double sub = ShipBuoyancyLaw.submersion(minY, minY + H, sea);
+        factor = ShipBuoyancyLaw.step(factor, sub, target, dt);
+        double cmd = ShipBuoyancyLaw.command(factor, vy); maxF = Math.max(maxF, cmd);
+        double acc = g * cmd * Math.min(sub, 1.0) / nat - g + ShipBuoyancyLaw.heaveDamp(vy) - 0.3 * vy;
+        vy += acc * dt; minY += vy * dt;
+        if (settle < 0 && k > 60 && Math.abs(sub - target) < 0.03 && Math.abs(vy) < 0.05) settle = k / 60.0;
+        if (k > 80 * 60 && k < 100 * 60) errLate = Math.max(errLate, Math.abs(sub - target));
+        if (k > 170 * 60) errAfterMass = Math.max(errAfterMass, Math.abs(sub - target));
+      }
+      rows.add(natural + "/" + target + "/" + num(settle) + "/" + num(errLate) + "/" + num(errAfterMass) + "/" + num(maxF));
+    }
+    R.put("buoySim", rows);
+    R.put("buoyClamp", num(ShipBuoyancyLaw.clamp(1e9)) + "/" + num(ShipBuoyancyLaw.clamp(-5)) + "/" + num(ShipBuoyancyLaw.clamp(Double.NaN)) + "/" + num(ShipBuoyancyLaw.clampDraft(5)));
   }
 
   /** The orders in a closed loop through the real navigation and TAOV's helm law (ShipHelmModel). */
@@ -589,6 +633,11 @@ MUTATIONS = [
     ("M7 ShipPlanner: weapons ignore the rules of engagement", "ai/ship/ShipPlanner.java", "		if (!p.mayFire) return;\n", ""),
     ("M8 ShipGunMath: hull velocity handed to the solver in m/s", "ai/ship/ShipGunMath.java", "		return metresPerSecond / 20.0;", "		return metresPerSecond;"),
     ("M9 ShipPilot: a switched-off core keeps the hull", "ai/ship/ShipPilot.java", "		if (core == null || !core.on()) return false;", "		if (core == null) return false;"),
+    ("M11 ShipBuoyancyLaw: integrator sign flipped", "ai/ship/ShipBuoyancyLaw.java", "		double f = factor + GAIN * e * dt;", "		double f = factor - GAIN * e * dt;"),
+    ("M12 ShipBuoyancyLaw: no heave velocity feed", "ai/ship/ShipBuoyancyLaw.java", "		return clamp(factor - VEL_GAIN * vy);", "		return clamp(factor);"),
+    ("M13 ShipPilot: the core's draft ignored", "ai/ship/ShipPilot.java", "		draft = core.draft() / 100.0;\n", ""),
+    ("M14 ShipPilot: TAOV buoyancy not probed", "ai/ship/ShipPilot.java", "			taovBuoyant = com.yourname.radaraddon.compat.taov.TaovBuoyancyProbe.taovBuoyant(ship) || ShipHelm.taovHelm(l, ship);", "			taovBuoyant = ShipHelm.taovHelm(l, ship);"),
+    ("M15 ShipHelm: the core drives beside a TAOV helm (two force sources)", "ai/ship/ShipHelm.java", "		if (core(l, sid) && !taovHelm(l, ship)) {", "		if (core(l, sid)) {"),
     ("M10 ShipGuns: fire without waiting for the turret to be laid", "ai/ship/ShipGuns.java", "			if (!on) {\n				g.why = \"转向中\";\n				no = g.why;\n				continue;\n			}\n", ""),
 ]
 
@@ -645,7 +694,8 @@ def checks(d):
     c("A1", d["flies1"], "an owned core on a VS hull: the ship AI takes the hull")
     c("A2", not d["flies2"] and d["helm2"] == 0 and d["drive2"] == 0 and d["shots2"] == 0, "a hull with no core is never flown, its helm never written, its gun never driven or fired")
     c("A3", not d["flies3"] and d["status3"] == 3, "a campaign hull with an owned core is the campaign's (not taken by the owned path)")
-    c("A4", not d["flies4"] and d["status4"] == 4, "a TAOV AI hull with an owned core stays TAOV's")
+    c("A4", not d["flies4"] and d["status4"] == 4, "a pooled TAOV AI hull with an owned core stays TAOV's")
+    c("A4b", d["flies13"], "a hull that only carries TAOV's AI_INFO (built from a TAOV blueprint) is taken for its owner")
     c("A5", not d["flies8"] and d["status8"] == 6, "a core without an owner is not taken (screen says: claim it)")
     c("A6", d["owner1"] and d["order1"] == "PATROL" and d["centreSet"] and d["status1"] == 1, "the pilot carries the owner, starts in PATROL, sets the centre where the hull is")
     c("B1", d["gunsFound"] == 4 and sorted(d["gunKinds"]) == sorted(["炮座@10010", "结构炮塔@10020", "炮座@10030", "转台@10005"]),
@@ -699,6 +749,19 @@ def checks(d):
     c("K2", float(d["gotoArrived"]) > 0 and float(d["gotoEnd"]) < 80 and d["gotoEndMode"] == "HOLD", "GOTO reaches the point (%.0f s) and holds there (%.0f m)" % (float(d["gotoArrived"]), float(d["gotoEnd"])))
     c("K3", 700 <= float(d["patrolFarLate"]) <= 1250 and float(d["patrolFar"]) <= 1300, "PATROL keeps the set 1000 m radius (max %.0f m, later %.0f m)" % (float(d["patrolFar"]), float(d["patrolFarLate"])))
     c("K4", float(d["followMedianErr"]) <= 100 and d["followModeSim"] == "FORM", "FOLLOW holds its slot behind a moving lead (median error %.0f m)" % float(d["followMedianErr"]))
+    c("L1", d["buoyWrites1"] and 0 <= float(d["buoySub1"]) <= 1 and abs(float(d["buoyDraft1"]) - 0.45) < 1e-6 and not d["buoyTaov1"],
+      "buoyancy: a flown hull with a core hands its measured draft and the core's target (45 %%) to the helm's buoyancy (draft %s)" % d["buoySub1"])
+    c("L2", abs(float(d["buoyDraftSet"]) - 0.70) < 1e-6, "buoyancy: the core's draft setting is the target (70 %)")
+    c("L3", d["buoyWrites2"] == 0, "buoyancy: a hull without a core never gets a buoyancy command")
+    c("L4", d["buoyTaovYield"], "buoyancy: a hull with TAOV's own buoyancy (floaters / ai_manager) is flagged so the core yields the factor")
+    c("L5", d["subFormula"] == "0.5000/0.0000/1.0000", "buoyancy: draft = fraction of the hull height under the sea level (%s)" % d["subFormula"])
+    sims = [r.split("/") for r in d["buoySim"]]
+    c("L6", all(float(r[2]) > 0 and float(r[2]) <= 40 for r in sims), "buoyancy law: heavy (sinks at factor 1), medium and light hulls settle at 45 %% / 70 %% draft within 40 s: %s" % [r[2] for r in sims])
+    c("L7", all(float(r[3]) <= 0.03 for r in sims), "buoyancy law: holds the draft within 3 %% (%s)" % [r[3] for r in sims])
+    c("L8", all(float(r[4]) <= 0.03 for r in sims), "buoyancy law: re-settles after the hull gets 50 %% heavier (%s)" % [r[4] for r in sims])
+    c("L9", all(float(r[5]) <= 25 for r in sims) and d["buoyClamp"] == "25.0000/0.2000/1.0000/0.9000", "buoyancy law: the factor stays within its bounds (%s)" % d["buoyClamp"])
+    c("L10", d["flies14"] and d["taovHelmDrive14"], "coexistence: a hull with a core and a TAOV ai_helm is taken, driven through the TAOV helm only (no second force source)")
+    c("L11", d["taovHelmYield14"], "coexistence: with a TAOV helm on the hull the core's buoyancy / righting yield")
     c("K5", d["noFireGun"] == 0 and d["noFireAsm"] == 0 and d["noFireMode"] == "PATROL", "no leave to fire: no gun, no missile, no manoeuvre on the target")
     return out
 
@@ -711,15 +774,23 @@ def contracts():
             bad.append(what)
 
     drv = read("ai/ship/ShipDriver.java")
-    need("ShipCores.owned(l)" in drv and "adoptOwned(" in drv and "AiInfoName.of(ship).isEmpty()" in drv, "ShipDriver takes hulls only through ShipCores.owned, refuses TAOV AI hulls")
+    need("ShipCores.owned(l)" in drv and "adoptOwned(" in drv and "TaovAiBridge.pooled(sid)" in drv, "ShipDriver takes hulls only through ShipCores.owned, refuses only pooled TAOV AI hulls")
     need("isLiveMinecraftLevel(l)" in drv and "isLiveMinecraftLevel(l)" in read("ai/ship/ShipAttackLog.java"), "FakeLevel guard before any VS lookup (ShipDriver, ShipAttackLog)")
     guns = read("ai/ship/ShipGuns.java")
     need("ExistingBlockEntities.forEachBox(" in guns and "getBlockEntity(" not in guns and "getBlockEntity(" not in read("ai/ship/ShipGunCollector.java"), "gun roster reads only existing block entities in loaded chunks")
     need("solveCbc(muzzle, gunVelPerTick, t.pos, t.vel," in guns and "ShipGunMath.perTick(1.0)" in guns, "solver fed the hull velocity in blocks/tick and the target velocity in m/s")
     need("taov$fire(15, true)" in read("ai/ship/ShipGunAccess.java") and "taov$reloadCannon" not in read("ai/ship/ShipGunAccess.java"), "guns fired with TAOV's redstone pulse, never loaded by the AI")
+    net = read("network/ExtNetwork.java")
+    helm = read("vs2/VsHelmInducer.java")
+    need("setBuoyantFactor" in helm and "ShipBuoyancyLaw.step(" in helm and "if (buoy && !buoyYield)" in helm and "ShipBuoyancyLaw.FACTOR_START);" in helm,
+         "VsHelmInducer: buoyancy factor from ShipBuoyancyLaw on the physics thread, not written while TAOV's buoyancy is on the hull, put back when it stops")
+    need("rot.mul(ROT_STAB * inertia * tilt)" in helm and "if (!drive && !buoy) return;" in helm, "VsHelmInducer: righting torque also while only the buoyancy is live")
+    need("ShipHelm.buoyancy(l, ship, sid, submersion, draft, taovBuoyant)" in read("ai/ship/ShipPilot.java") and "l.getSeaLevel()" in read("ai/ship/ShipPilot.java"), "ShipPilot measures the draft against the sea level every tick")
+    need("Class.forName(\"com.verr1.taov" in read("compat/taov/TaovBuoyancyProbe.java") and "import com.verr1" not in read("compat/taov/TaovBuoyancyProbe.java"), "TaovBuoyancyProbe: reflection only, no hard TAOV reference")
+    need('PROTOCOL = "8"' in net, "ext channel protocol 8 (draft field)")
     need("VsHelmInducer" not in guns and "applyForce" not in guns and "VS2ReflectionHelper.getShipOmega" in guns, "guns touch no physics, only read the hull's yaw rate")
     net = read("network/ExtNetwork.java")
-    need('PROTOCOL = "7"' in net and "ShipCoreCommandPacket.class" in net, "ext channel protocol 7 with ShipCoreCommandPacket")
+    need("ShipCoreCommandPacket.class" in net, "ext channel carries ShipCoreCommandPacket")
     need("SHIP_AI_CORE_MENU" in read("RadarAddonMod.java") and "ShipCoreScreen::new" in read("client/screen/ClientSetup.java"), "ship_ai_core menu and screen registered")
     main = read("network/RadarAddonNetwork.java")
     need("ShipCore" not in main, "nothing added to the main channel")

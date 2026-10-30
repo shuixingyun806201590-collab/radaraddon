@@ -157,7 +157,10 @@ public final class CampaignBodies {
         // A helicopter on a person: that player is its only target (TAOV's own gun aims at players); no ships.
         if(players){CampaignUnit hunter=CampaignRuntime.unit(l,id);ServerPlayer prey=hunter==null?null:personFocus(l,hunter);if(prey!=null)return permits(l,id,0)?java.util.List.of(prey):java.util.List.of();}
         else{CampaignUnit hunter=CampaignRuntime.unit(l,id);if(hunter!=null&&personFocus(l,hunter)!=null)return java.util.List.of();}
-        if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();CampaignUnit u=CampaignRuntime.unit(l,id);ServerPlayer p=u==null||u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);return p==null?java.util.List.of():java.util.List.of(p);}
+        // LOG-1 (server logs 10-30): a player seated on a VS vehicle stands in the shipyard (the seat lives there). TAOV paired that raw position
+        // with its own world position and VS refused the box ("Collision box is too big", ~1650 times in five logs). That player is a target
+        // through its hull (the ships list below); hand TAOV only players whose own position is in the world.
+        if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();CampaignUnit u=CampaignRuntime.unit(l,id);ServerPlayer p=u==null||u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);return p==null||!CampaignIntel.inWorld(p.position())?java.util.List.of():java.util.List.of(p);}
         return ship!=null&&permits(l,id,target)?java.util.List.of(ship):java.util.List.of();
     }
     /** /campaign debug: would holdsPilot keep the stick right now (no side effects). */

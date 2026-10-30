@@ -137,7 +137,7 @@ public final class ShipDriver {
 		if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) return "船未加载或不在本维度";
 		if (OFF.contains(sid)) return "已用指令关闭";
 		if (CampaignRuntime.unit(l, sid) != null) return "战役舰船（由战役接管）";
-		if (!AiInfoName.of(ship).isEmpty()) return "TAOV AI 船";
+		if (taovOwned(l, sid, ship)) return "TAOV AI 船（TAOV 池中的 AI 船）";
 		if (ShipHelm.bow(l, ship, sid) == null) return "核心不在船上";
 		Vec3 p = VsPhysics.worldPos(ship);
 		if (p == null) return "船无位置";
@@ -150,6 +150,16 @@ public final class ShipDriver {
 		return null;
 	}
 
+	/**
+	 * A hull TAOV's own AI owns: one in TAOV's pool (its arena / spawned enemies) that is not hired by players. A hull that merely carries
+	 * TAOV's AI_INFO (built from a TAOV blueprint, a hired escort) belongs to whoever places a core on it (user 10-29: the core refused
+	 * their own blueprint-built ship as "TAOV AI 船").
+	 */
+	static boolean taovOwned(ServerLevel l, long sid, Object ship) {
+		if (AiInfoName.of(ship).isEmpty()) return false;
+		return com.yourname.radaraddon.arena.TaovAiBridge.pooled(sid) && !com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(l, sid);
+	}
+
 	/** For the core's screen (ShipCoreData.FLOWN_*): is the hull under this core flown, and if not, why. */
 	public static int ownedStatus(ServerLevel l, long sid, ShipCoreBlockEntity core) {
 		if (sid <= 0) return ShipCoreData.FLOWN_NO_HULL;
@@ -159,7 +169,7 @@ public final class ShipDriver {
 		if (core.owner() == null) return ShipCoreData.FLOWN_NO_OWNER;
 		if (!core.on()) return ShipCoreData.FLOWN_OFF;
 		Object ship = VsPhysics.shipById(l, sid);
-		if (ship != null && !AiInfoName.of(ship).isEmpty()) return ShipCoreData.FLOWN_TAOV;
+		if (ship != null && taovOwned(l, sid, ship)) return ShipCoreData.FLOWN_TAOV;
 		return ShipCoreData.FLOWN_NO;
 	}
 

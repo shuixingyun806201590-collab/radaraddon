@@ -5,16 +5,8 @@ import com.yourname.radaraddon.ai.AiFarKeep;
 import com.yourname.radaraddon.ai.AiNoseGun;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.compat.taov.TaovPilotOwner;
-import com.yourname.radaraddon.init.ModParticles;
-import com.yourname.radaraddon.init.ModSounds;
-import net.minecraft.core.Holder;
-import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.RegistryObject;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -49,12 +41,10 @@ public final class GaPilot {
 	static final double JDAM_LEAD_MIN = 20;
 	/**
 	 * High-drag bomb loadout (GA-6, user 10-25 "低空通场飞跃目标 投下两侧机翼下方的高阻炸弹 一共6颗", "低通通场时直接再加速 播放音爆效果
-	 * 直至拉开了距离后结束"): BOMB_ROUNDS a pass (GaPlanner.BOMB_STICK), one a tick at most; when the boost starts, a sonic boom heard by
-	 * every player within BOOM_FAR m (near / mid / far band by their distance, a second crack BOOM_GAP ticks later); while it lasts, vapour
-	 * puffs every VAPOUR_EVERY ticks within VAPOUR_RANGE m.
+	 * 直至拉开了距离后结束"): BOMB_ROUNDS a pass (GaPlanner.BOMB_STICK), one a tick at most, then the boost. User 10-30 ("ai机 不再因加力就
+	 * 播放了 现在音爆改成100m/s 才会音爆"): the boost itself plays nothing; SonicBoomClient booms once if the jet really passes 100 m/s.
 	 */
-	static final int BOMB_ROUNDS = GaPlanner.BOMB_STICK, BOOM_GAP = 3, VAPOUR_EVERY = 2;
-	static final double BOOM_NEAR = 360, BOOM_MID = 900, BOOM_FAR = 2000, VAPOUR_RANGE = 512;
+	static final int BOMB_ROUNDS = GaPlanner.BOMB_STICK;
 	/**
 	 * Nuke loadout (GA-7, user 10-25 "JH17核弹只有一发", "撤离后消失", "先做成打击VS船 但是要留打击节点中心"): one nuke, never reloaded, at VS
 	 * hulls only (or the fixed point GaDriver.nukeAt gives); once it has burst and we are NUKE_GONE m from it, or NUKE_GONE_T s after the
@@ -100,11 +90,11 @@ public final class GaPilot {
 	long jdamShots;
 	/**
 	 * High-drag bomb loadout (GaRoster.BOMB_BLUEPRINTS): no AGM, rockets or gun; bombs left this pass (loaded from the start: a dive begun
-	 * straight from the approach is planned before the reload, and with none left the planner would end it at once); boosting; second crack due.
+	 * straight from the approach is planned before the reload, and with none left the planner would end it at once); boosting.
 	 */
 	final boolean bomb;
 	int bombsLeft = BOMB_ROUNDS, wing = 1;
-	long bombShots, booms, crackAt = -1;
+	long bombShots, boosts;
 	boolean boosting;
 	/** Nuke loadout: nukes left (one), when it went (game tick), the bomb, where it burst, the fixed strike point if any. */
 	final boolean nuke;
@@ -370,38 +360,17 @@ public final class GaPilot {
 		return true;
 	}
 
-	/** The boost's sonic boom on its rising edge (and the second crack), vapour puffs while it lasts; nothing once it ends. */
+	/**
+	 * The boost: only a note on its edges. User 10-30: AI jets no longer boom because they light the afterburner (one boom, and
+	 * only at 100 m/s); the boom and vapour now come only from SonicBoomClient, by the craft's real speed.
+	 */
 	private void boost(ServerLevel l, boolean on, Vec3 own) {
-		long now = l.getGameTime();
 		if (on && !boosting) {
-			boom(l, own);
-			booms++;
-			crackAt = now + BOOM_GAP;
-			note(l, "加速通场，音爆");
-		} else if (crackAt >= 0 && now >= crackAt) {
-			crackAt = -1;
-			boom(l, own);
+			boosts++;
+			note(l, "加速通场");
 		}
 		if (!on && boosting) note(l, "拉开距离，结束加速");
 		boosting = on;
-		if (!on || ticks % VAPOUR_EVERY != 0) return;
-		for (ServerPlayer pl : l.players()) {
-			if (pl.distanceToSqr(own) > VAPOUR_RANGE * VAPOUR_RANGE) continue;
-			// count 0: dx is the puff's size (SonicBoomVaporParticle), the puffs stay put behind us
-			l.sendParticles(pl, ModParticles.SONIC_BOOM_VAPOR.get(), true, own.x, own.y, own.z, 0, 14.0, 0, 0, 1.0);
-		}
-	}
-
-	/** One boom at our position: each player within BOOM_FAR hears the band for their distance (SonicBoomClient's bands). */
-	private static void boom(ServerLevel l, Vec3 at) {
-		long seed = l.getRandom().nextLong();
-		for (ServerPlayer pl : l.players()) {
-			double d = Math.sqrt(pl.distanceToSqr(at));
-			if (d > BOOM_FAR) continue;
-			RegistryObject<SoundEvent> snd = d < BOOM_NEAR ? ModSounds.SONIC_BOOM_NEAR : d < BOOM_MID ? ModSounds.SONIC_BOOM_MID : ModSounds.SONIC_BOOM_FAR;
-			Holder<SoundEvent> h = snd.getHolder().orElseGet(() -> Holder.direct(snd.get()));
-			pl.connection.send(new ClientboundSoundPacket(h, SoundSource.WEATHER, at.x, at.y, at.z, 1.0F, 1.0F, seed));
-		}
 	}
 
 	/** The GPS point of each bomb still tracking: its target where it is now, led by the bomb's time to it. */
@@ -458,7 +427,7 @@ public final class GaPilot {
 		out.add("  目标 " + (target == null ? "无" : target.label() + " " + Math.round(target.dist) + " m") + "，视野内地面目标 " + seen.size()
 				+ "，AGM " + agm.rounds + "/" + AGM_ROUNDS + "（每 " + Math.round(GaAgmStock.every()) + " 秒补 1）" + (heavy ? "，S-25O 本轮剩 " + heavyLeft + "/" + HEAVY_ROUNDS : "")
 				+ (bomb ? "，高阻弹本轮剩 " + bombsLeft + "/" + BOMB_ROUNDS + (boosting ? "，加速中" : "") : "") + "；累计 AGM " + shotsAgm
-				+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? " 高阻弹 " + bombShots + " 音爆 " + booms
+				+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? " 高阻弹 " + bombShots + " 加速 " + boosts
 				: nuke ? " 核弹 " + (1 - nukesLeft) + (burstAt != null ? "（已爆）" : "") : " 火箭 " + rockets) + " 炮弹 " + gunRounds + " 干扰 " + flares);
 		if (flight.role != GaWing.SOLO)
 			out.add("  编队：" + (flight.role == GaWing.LEAD ? "长机" : flight.rank + " 号僚机") + "，共 " + flight.size + " 架" + (flight.role == GaWing.LEAD

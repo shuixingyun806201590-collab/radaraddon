@@ -17,13 +17,13 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * C2S (ext channel, protocol 7, SH-3): a change to a ship AI core from its screen. The server takes it only from the core's owner or an
+ * C2S (ext channel, protocol 7, SH-3; 8: the draft, SH-4): a change to a ship AI core from its screen. The server takes it only from the core's owner or an
  * operator standing within reach (ShipBlockAccess.isPlayerNear), and only for a loaded core (ExistingBlockEntities, never getBlockEntity
  * on an unloaded shipyard chunk). Fields: on/off, order, rules of engagement, patrol radius, engage-unset switch, the GOTO point, the
  * patrol centre (here, or given), claiming an ownerless core. Top-level class.
  */
 public final class ShipCoreCommandPacket {
-	public static final int F_ON = 0, F_ORDER = 1, F_ROE = 2, F_RADIUS = 3, F_UNSET = 4, F_GOAL = 5, F_CENTRE_HERE = 6, F_CENTRE = 7, F_CLAIM = 8;
+	public static final int F_ON = 0, F_ORDER = 1, F_ROE = 2, F_RADIUS = 3, F_UNSET = 4, F_GOAL = 5, F_CENTRE_HERE = 6, F_CENTRE = 7, F_CLAIM = 8, F_DRAFT = 9;
 
 	public final BlockPos pos;
 	public final int field, value, x, z;
@@ -72,6 +72,7 @@ public final class ShipCoreCommandPacket {
 			case F_ORDER -> core.setOrder(ShipOrder.of(pkt.value));
 			case F_ROE -> core.setRoe(ShipRoe.of(pkt.value));
 			case F_RADIUS -> core.setRadius(pkt.value);
+			case F_DRAFT -> core.setDraft(pkt.value);
 			case F_UNSET -> core.setEngageUnset(pkt.value != 0);
 			case F_GOAL -> core.setGoal(pkt.x, pkt.z);
 			case F_CENTRE -> core.setCentre(pkt.x, pkt.z);

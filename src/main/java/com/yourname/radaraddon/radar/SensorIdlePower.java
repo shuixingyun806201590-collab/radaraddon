@@ -8,6 +8,9 @@ import com.yourname.radaraddon.block.entity.MissileWarningBlockEntity;
 import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.SonarBlockEntity;
 import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;
+import com.yourname.radaraddon.console.ConsoleCoreBlockEntity;
+import com.yourname.radaraddon.console.ConsoleCoreMenu;
+import com.yourname.radaraddon.console.ConsoleSeats;
 import com.yourname.radaraddon.display.SensorFeedWatchRegistry;
 import com.yourname.radaraddon.menu.AirborneFcrMenu;
 import com.yourname.radaraddon.menu.AirborneRadarMenu;
@@ -32,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 雷达 10 分钟无人使用自动关机；墙屏/战术电脑对应应用可远程唤醒。
+ * 操作台核心（PL-008 D3b）：有人坐在本台席位上、开着核心面板、或有 CRT/墙屏在看（观众登记）都算"在用"。
  */
 public final class SensorIdlePower {
 
@@ -72,6 +76,8 @@ public final class SensorIdlePower {
             if (!r.isPowered()) r.setPowered(true);
         } else if (be instanceof CoordinateDesignatorBlockEntity r) {
             if (!r.isPowered()) r.setPowered(true);
+        } else if (be instanceof ConsoleCoreBlockEntity c) {
+            c.wake();
         }
     }
 
@@ -106,7 +112,8 @@ public final class SensorIdlePower {
     public static boolean isGuiOrWatch(ServerLevel sl, BlockPos pos) {
         if (sl == null || pos == null) return false;
         if (SensorFeedWatchRegistry.hasWatchers(sl, pos)) return true;
-        return guiOpen(sl, pos);
+        if (guiOpen(sl, pos)) return true;
+        return ConsoleSeats.anySeated(sl, pos);
     }
 
     public static boolean airborneHudOrUse(ServerLevel sl, BlockPos pos) {
@@ -178,6 +185,7 @@ public final class SensorIdlePower {
         else if (be instanceof ESMBlockEntity r) r.setPowered(false);
         else if (be instanceof MissileWarningBlockEntity r) r.setPowered(false);
         else if (be instanceof CoordinateDesignatorBlockEntity r) r.setPowered(false);
+        else if (be instanceof ConsoleCoreBlockEntity c) c.idleSleep();
     }
 
     private static boolean guiOpen(ServerLevel sl, BlockPos pos) {
@@ -202,6 +210,7 @@ public final class SensorIdlePower {
         if (m instanceof ESMMenu x) return x.getBlockPos();
         if (m instanceof MissileWarningMenu x) return x.getBlockPos();
         if (m instanceof CoordinateDesignatorMenu x) return x.getBlockPos();
+        if (m instanceof ConsoleCoreMenu x) return x.getBlockPos();
         return null;
     }
 }

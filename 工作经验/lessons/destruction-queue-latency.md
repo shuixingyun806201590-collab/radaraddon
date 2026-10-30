@@ -2,6 +2,7 @@
 
 - 状态：编译通过、替身测试通过（含旧代码反例）；游戏待验
 - 适用：WeaponDestructionService / DestructionJob / AmmoChunkLeases；latest.log 10-27、spark w3zWH1LOrx；卡 BLAST-3
+- 卡死到重启（不是晚到）：见 [破坏队列卡死](destruction-wedge.md) / [TK-009](../tech/TK-009-destruction-wedge.md)
 - 检索词：`炸了5分钟才坏` `ticks=` `heldBack` `rays=128` `OWNER_TTL` `ACTIVE_PER_DIMENSION` `radaraddon_weapon_destruction_v1`
 
 ## 事实

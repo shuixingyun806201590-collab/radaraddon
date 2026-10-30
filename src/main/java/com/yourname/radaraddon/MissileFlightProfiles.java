@@ -6,7 +6,7 @@ import com.yourname.radaraddon.guidance.aam.AamKind;
 import net.minecraft.world.entity.Entity;
 
 /**
- * 导弹运动学唯一参数表。速度单位为格/tick，加速度为格/tick²，结构过载为格/s²。
+ * 导弹运动学家族参数表（具体型号见 FleetRound）。游戏音速 100 m/s；此处为世界倍率前的基础值。速度单位为格/tick，加速度为格/tick²，结构过载为格/s²。
  */
 public final class MissileFlightProfiles {
 
@@ -34,15 +34,15 @@ public final class MissileFlightProfiles {
     }
 
     public static MissileFlightProfile ordinanceSam() {
-        return p(5.5, 0.10, 6.85, 1.45, 88.0, false, false,
+        return p(5.5, 0.10, 7.0, 1.45, 88.0, false, false,
                 48, 1200, 1.25, 0.9994, 0.99955, 0.045, 175, 220, 1.20,
-                FlightAeroCoeff.balance(0.10, 6.85), FlightAeroCoeff.SAM_INDUCED);
+                FlightAeroCoeff.balance(0.10, 7.0), FlightAeroCoeff.SAM_INDUCED);
     }
 
     public static MissileFlightProfile ordinanceHigh() {
-        return p(2.2, 0.12, 32.0, 0.35, 89.0, true, true,
+        return p(2.2, 0.42, 18.0, 0.35, 89.0, true, true,
                 48, 1800, 1.10, 0.9997, 0.99975, 0.018, 95, 125, 1.0,
-                FlightAeroCoeff.balance(0.12, 32.0), 0.001);
+                FlightAeroCoeff.balance(0.42, 18.0), 0.001);
     }
 
     private static MissileFlightProfile resolve(String className, AamKind kind, boolean manpads) {
@@ -64,9 +64,9 @@ public final class MissileFlightProfiles {
                     FlightAeroCoeff.balance(0.02, 3.5), 0.002);
         }
         if (manpads) {
-            return p(8.0, 0.075, 3.25, 1.35, 82.0, false, false,
+            return p(8.0, 0.09, 4.0, 1.35, 82.0, false, false,
                     30, 300, 1.35, 0.9992, 0.990, 0.070, 210, 242, 1.15,
-                    FlightAeroCoeff.balance(0.075, 3.25), 0.0022);
+                    FlightAeroCoeff.balance(0.09, 4.0), 0.0022);
         }
         if (kind == AamKind.VLS_SAM) {
             return p(8.0, CombatRangeConfig.VLS_SAM_THRUST, CombatRangeConfig.VLS_SAM_MAX_BPT,
@@ -108,40 +108,40 @@ public final class MissileFlightProfiles {
                     FlightAeroCoeff.AAM_IR_INDUCED);
         }
         if (arm) {
-            return p(6.0, 0.055, 4.2, 1.25, 80.0, false, false,
+            return p(6.0, 0.065, 5.0, 1.25, 80.0, false, false,
                     55, 760, 1.25, 0.9994, 0.990, 0.030,
                     FlightAeroCoeff.ARM_G_MID, FlightAeroCoeff.ARM_G_TERM, 1.25,
-                    FlightAeroCoeff.balance(0.055, 4.2), FlightAeroCoeff.ARM_INDUCED);
+                    FlightAeroCoeff.balance(0.065, 5.0), FlightAeroCoeff.ARM_INDUCED);
         }
         if (agm || className.contains("tvguided")) {
             boolean topAttack = com.yourname.radaraddon.guidance.AgmFamily.topAttack(className);
-            return p(8.5, 0.050, 3.8, 1.05, 82.0, false, topAttack,
-                    45, 500, 1.25, 0.9992, 0.993, 0.014,
+            return p(8.5, 0.035, 2.4, 1.05, 82.0, false, topAttack,
+                    45, 800, 1.25, 0.9992, 0.993, 0.014,
                     FlightAeroCoeff.AGM_G_MID, FlightAeroCoeff.AGM_G_TERM, 2.2,
-                    FlightAeroCoeff.balance(0.050, 3.8), FlightAeroCoeff.AGM_INDUCED);
+                    FlightAeroCoeff.balance(0.035, 2.4), FlightAeroCoeff.AGM_INDUCED);
         }
         if (className.contains("groundmissile") || className.contains("groundnuclear")) {
-            return p(6.0, 0.050, 4.0, 1.15, 75.0, false, false,
-                    70, 800, 1.20, 0.9994, 0.994, 0.016,
+            return p(6.0, 0.04, 3.0, 1.15, 75.0, false, false,
+                    70, 1100, 1.20, 0.9994, 0.994, 0.016,
                     FlightAeroCoeff.GROUND_G_MID, FlightAeroCoeff.GROUND_G_TERM, 3.0,
-                    FlightAeroCoeff.balance(0.050, 4.0), FlightAeroCoeff.GROUND_INDUCED);
+                    FlightAeroCoeff.balance(0.04, 3.0), FlightAeroCoeff.GROUND_INDUCED);
         }
         if (cruise) {
-            return p(6.0, 0.035, 3.2, 1.15,
+            return p(6.0, 0.0175, 1.6, 1.15,
                     45.0, false, false,
-                    80, 1000, 1.25, 0.9995, 0.994, 0.012,
+                    80, 2000, 1.25, 0.9995, 0.994, 0.012,
                     FlightAeroCoeff.CRUISE_G_MID, FlightAeroCoeff.CRUISE_G_TERM, 2.0,
-                    FlightAeroCoeff.balance(0.035, 3.2), FlightAeroCoeff.CRUISE_INDUCED);
+                    FlightAeroCoeff.balance(0.0175, 1.6), FlightAeroCoeff.CRUISE_INDUCED);
         }
         if (vls) {
-            return p(2.8, 0.070, 4.5, 1.0, 72.0, false, false,
+            return p(2.8, 0.06, 4.0, 1.0, 72.0, false, false,
                     70, 800, 1.20, 0.9994, 0.99950, 0.025, 96, 124, 0.90,
-                    FlightAeroCoeff.balance(0.070, 4.5), 0.0045);
+                    FlightAeroCoeff.balance(0.06, 4.0), 0.0045);
         }
         if (close) {
-            return p(6.0, 0.060, 4.0, 1.20, 80.0, false, false,
+            return p(6.0, 0.055, 3.6, 1.20, 80.0, false, false,
                     40, 360, 1.30, 0.9991, 0.990, 0.045, 128, 160, 1.20,
-                    FlightAeroCoeff.balance(0.060, 4.0), 0.0055);
+                    FlightAeroCoeff.balance(0.055, 3.6), 0.0055);
         }
         if (rocket) {
             return p(2.8, 0.070, 4.5, 0.90, 70.0, false, false,
@@ -168,3 +168,4 @@ public final class MissileFlightProfiles {
                 gMid, gTerminal, minControlSpeed, dragCoeff, inducedCoeff);
     }
 }
+

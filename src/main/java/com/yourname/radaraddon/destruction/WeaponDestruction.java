@@ -13,6 +13,8 @@ import com.yourname.radaraddon.munitions.TaovNukeStrike;
 /** Thin migration boundary. Explicit child events get their own UUID, never position-based dedupe. */
 public final class WeaponDestruction {
     private WeaponDestruction(){}
+    /** BLAST-6 status only: blasts an ExplosionEvent.Start listener cancelled (no blocks and no living damage for them). */
+    static long startCancelled;
     public static boolean highExplosive(LevelAccessor world,Entity source,double x,double y,double z,double power){
         if(!Double.isFinite(power)||power<=0)return false;
         return submit(world,source,new Vec3(x,y,z),Vec3.ZERO,WarheadDestructionProfile.he(power),null);
@@ -147,6 +149,7 @@ public final class WeaponDestruction {
         if(source!=null&&source.getPersistentData().contains("radaraddon_destruction_start"))return source.getPersistentData().getBoolean("radaraddon_destruction_start");
         boolean allowed=!net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.level.ExplosionEvent.Start(level,new DestructionExplosion(level,source,center,(float)power)));
         if(source!=null)source.getPersistentData().putBoolean("radaraddon_destruction_start",allowed);
+        if(!allowed)startCancelled++;
         // Computed once per weapon: a listener cancelling it (own-ship safety, a protection mod) means no blast at all.
         if(!allowed)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
                 "[weapon-destruction] blast start cancelled by an ExplosionEvent.Start listener: source=%s at %.1f %.1f %.1f",

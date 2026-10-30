@@ -1,0 +1,63 @@
+package com.yourname.radaraddon.ai.ground.tac;
+
+/**
+ * GV-4 L5 line of sight (pure, stateless): a coarse pass over the heightmap first, the block ray only when the coarse pass cannot rule the
+ * line out and the global budget has a ray left.
+ * <ul>
+ * <li>Coarse: the segment is sampled every {@link #STEP} m between {@link #END_SKIP} m from either end; a sample under the surface by more
+ * than {@link #UNDER} m is a hill / wall in the way → BLOCKED, no ray (CampaignSight's rule). An unloaded column (NaN) is skipped: unknown
+ * terrain neither blocks nor clears. A wall thinner than {@link #STEP} can slip between samples: the ray is the final word, the coarse
+ * pass only an early out.</li>
+ * <li>Final: one block ray a → b when a ray is left this tick → CLEAR / BLOCKED; otherwise UNKNOWN (the caller keeps its last verdict).</li>
+ * </ul>
+ * {@link #coarseClear} alone (no ray, no budget) is also what the tactical layer scores firing positions with. Top-level class.
+ */
+public final class GroundLos {
+	public static final double STEP = 2.0, END_SKIP = 2.0, UNDER = 0.3;
+
+	private GroundLos() {
+	}
+
+	/** Coarse heightmap verdict only: false when the line runs under the surface somewhere between the ends. */
+	public static boolean coarseClear(GroundSight sight, double ax, double ay, double az, double bx, double by, double bz) {
+		return clearAbove(sight, ax, ay, az, bx, by, bz, -UNDER);
+	}
+
+	/**
+	 * Heightmap walk with a margin: false when the line passes lower than {@code surface + margin} at a sample (margin &lt; 0 = the lenient
+	 * coarse pass; the firing-position search asks for the gun line to clear the ground by a positive margin).
+	 */
+	public static boolean clearAbove(GroundSight sight, double ax, double ay, double az, double bx, double by, double bz, double margin) {
+		double dx = bx - ax, dy = by - ay, dz = bz - az;
+		double len = Math.sqrt(dx * dx + dz * dz);
+		if (len <= 2 * END_SKIP) return true;
+		int n = (int) Math.ceil((len - 2 * END_SKIP) / STEP);
+		for (int i = 0; i <= n; i++) {
+			double s = END_SKIP + (len - 2 * END_SKIP) * i / n;
+			double f = s / len;
+			double g = sight.ground(ax + dx * f, az + dz * f);
+			if (Double.isNaN(g)) continue;
+			if (ay + dy * f < g + margin) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Full check against the budget. Returns {@link GroundTrack#LOS_CLEAR}, {@link GroundTrack#LOS_BLOCKED} or {@link GroundTrack#LOS_UNKNOWN}
+	 * (no coarse walk or ray left this tick).
+	 */
+	public static int check(GroundSight sight, GroundSightBudget budget, double ax, double ay, double az, double bx, double by, double bz) {
+		if (!budget.coarseLeft()) return GroundTrack.LOS_UNKNOWN;
+		budget.takeCoarse();
+		if (!coarseClear(sight, ax, ay, az, bx, by, bz)) {
+			budget.coarseBlocked();
+			return GroundTrack.LOS_BLOCKED;
+		}
+		if (!budget.rayLeft()) {
+			budget.denyRay();
+			return GroundTrack.LOS_UNKNOWN;
+		}
+		budget.takeRay();
+		return sight.rayClear(ax, ay, az, bx, by, bz) ? GroundTrack.LOS_CLEAR : GroundTrack.LOS_BLOCKED;
+	}
+}

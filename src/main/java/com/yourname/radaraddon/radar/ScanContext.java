@@ -6,7 +6,6 @@ import com.yourname.radaraddon.RadarSeaMask;
 import com.yourname.radaraddon.block.entity.AesaArrayBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity;
-import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;
 import com.yourname.radaraddon.sensor.RadarQuery;
 import com.yourname.radaraddon.sensor.SensorMath;
@@ -144,7 +143,7 @@ public final class ScanContext {
                 ant, ant.feedGhz(), (float) ant.effectiveArea());
     }
 
-    public static ScanContext forSearch(SearchRadarBlockEntity be, ServerLevel level, BlockPos pos) {
+    public static ScanContext forSearch(RadarSetHost be, ServerLevel level, BlockPos pos) {
         long shipId = ownShipId(level, pos);
         Vec3 fallback = VsShipCache.getBlockWorldPos(level, pos);
         RadarAntennaBlockEntity ant = AntennaIndex.findForConsole(level, pos);
@@ -154,7 +153,8 @@ public final class ScanContext {
         boolean feedOk = false;
         int aperture = 1;
         float physHalf = 40f;
-        double range = be.getSearchRadius();
+        RadarSetState set = be.radarSet();
+        double range = set.searchRadius;
         float freqGhz = com.yourname.radaraddon.radar.RadarFeedOps.DEFAULT_GHZ;
         float aEff = 1f;
         if (ant != null) {
@@ -177,13 +177,13 @@ public final class ScanContext {
         origin = sanitizeOrigin(level, pos, origin);
         boolean dishBound = dish && feedOk;
         int sea = RadarSeaMask.seaLevel(level, origin);
-        boolean tws = be.getRadarMode() == SearchRadarBlockEntity.RadarMode.TWS;
+        boolean tws = set.tws;
         if (tws) {
-            double heading = be.getManualScanAngle();
+            double heading = set.sectorCtr;
             Vec3 face = ant != null ? ant.viewVectorWorld() : headingToDir(heading);
             Vec3 beam = dirFromHeadingPitch(heading, pitchOf(face));
             return stampRf(new ScanContext(level, pos, origin, shipId, sea, be.getRadarBand(), heading,
-                    SearchRadarBlockEntity.TWS_HALF_ANGLE, range, beam,
+                    set.sectorHalf, range, beam,
                     false, dishBound, false, antPos, feedOk, aperture, physHalf,
                     be.peekLastScanHeading(), SEARCH_FAN_UP, SEARCH_FAN_DOWN, RadarQuery.EL_FAN),
                     ant, freqGhz, aEff);

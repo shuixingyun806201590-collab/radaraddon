@@ -2,7 +2,9 @@ package com.yourname.radaraddon.fleet;
 
 /** Game units only. Short motor, ballistic coast; never accepts a target or steering command. */
 public final class S25OPhysics {
-    public static final double MUZZLE_SPEED=3.4, MAX_SPEED=6.4, THRUST=.075;
+    // 180 m/s game motor ceiling. The short burn reaches it from a stationary launcher;
+    // this is a thrust ceiling, not a hard clamp of inherited aircraft velocity.
+    public static final double MUZZLE_SPEED=3.4, MAX_SPEED=9.0, THRUST=.13;
     public static final double GRAVITY=.0245, DRAG=.9985, RANGE=3000;
     public static final int BURN_TICKS=50, MAX_AGE=900, ARM_TICKS=12;
     public static final float POWER=12;
@@ -17,3 +19,4 @@ public final class S25OPhysics {
         return new double[]{x*factor,y*factor-GRAVITY,z*factor};
     }
 }
+

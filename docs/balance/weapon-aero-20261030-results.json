@@ -1,0 +1,333 @@
+{
+  "base": "4a0eebe65b8a9a1002a74635d239ae3219c97bb9",
+  "passed": true,
+  "game_sound_mps": 100,
+  "reference_jet_mps": 105,
+  "reference_prop_mps": 60,
+  "world_defaults": {
+    "speed": 2.5,
+    "acceleration": 2
+  },
+  "method": "production legacy kernel, sea level, straight flight, pre-step drag .99, no gravity/turning/seeker/fuze; ceiling differs from measured speed",
+  "flights": [
+    {
+      "id": "HARPOON",
+      "cap_mps": 80.0,
+      "measured_peak_mps": 69.819484,
+      "peak_time_seconds": 4.0,
+      "burn_seconds": 100.0
+    },
+    {
+      "id": "SPIKE",
+      "cap_mps": 70.0,
+      "measured_peak_mps": 70.0,
+      "peak_time_seconds": 1.5,
+      "burn_seconds": 60.35
+    },
+    {
+      "id": "ONIKS",
+      "cap_mps": 280.0,
+      "measured_peak_mps": 164.65096,
+      "peak_time_seconds": 62.15,
+      "burn_seconds": 62.15
+    },
+    {
+      "id": "TERMIT",
+      "cap_mps": 90.0,
+      "measured_peak_mps": 62.427804,
+      "peak_time_seconds": 56.7,
+      "burn_seconds": 77.8
+    },
+    {
+      "id": "ESSM",
+      "cap_mps": 350.0,
+      "measured_peak_mps": 242.775034,
+      "peak_time_seconds": 40.0,
+      "burn_seconds": 40.0
+    },
+    {
+      "id": "SM6",
+      "cap_mps": 400.0,
+      "measured_peak_mps": 273.454459,
+      "peak_time_seconds": 58.85,
+      "burn_seconds": 60.0
+    },
+    {
+      "id": "KH38MT",
+      "cap_mps": 220.0,
+      "measured_peak_mps": 145.960971,
+      "peak_time_seconds": 40.0,
+      "burn_seconds": 40.0
+    },
+    {
+      "id": "LD10",
+      "cap_mps": 230.0,
+      "measured_peak_mps": 158.304838,
+      "peak_time_seconds": 55.0,
+      "burn_seconds": 55.0
+    },
+    {
+      "id": "KH58",
+      "cap_mps": 300.0,
+      "measured_peak_mps": 206.672971,
+      "peak_time_seconds": 56.95,
+      "burn_seconds": 77.5
+    },
+    {
+      "id": "KH31P",
+      "cap_mps": 320.0,
+      "measured_peak_mps": 226.330266,
+      "peak_time_seconds": 55.45,
+      "burn_seconds": 61.1
+    },
+    {
+      "id": "AIM54",
+      "cap_mps": 400.0,
+      "measured_peak_mps": 265.18015,
+      "peak_time_seconds": 62.45,
+      "burn_seconds": 62.5
+    },
+    {
+      "id": "AIM260",
+      "cap_mps": 450.0,
+      "measured_peak_mps": 318.277414,
+      "peak_time_seconds": 54.45,
+      "burn_seconds": 55.0
+    },
+    {
+      "id": "R37M",
+      "cap_mps": 500.0,
+      "measured_peak_mps": 338.303045,
+      "peak_time_seconds": 57.7,
+      "burn_seconds": 70.0
+    },
+    {
+      "id": "S400_40N6",
+      "cap_mps": 450.0,
+      "measured_peak_mps": 300.321232,
+      "peak_time_seconds": 62.0,
+      "burn_seconds": 70.0
+    },
+    {
+      "id": "S400_48N6",
+      "cap_mps": 400.0,
+      "measured_peak_mps": 285.047816,
+      "peak_time_seconds": 52.95,
+      "burn_seconds": 60.0
+    },
+    {
+      "id": "S400_9M96E2",
+      "cap_mps": 350.0,
+      "measured_peak_mps": 272.216584,
+      "peak_time_seconds": 40.05,
+      "burn_seconds": 45.0
+    },
+    {
+      "id": "PAC2",
+      "cap_mps": 350.0,
+      "measured_peak_mps": 251.208627,
+      "peak_time_seconds": 50.0,
+      "burn_seconds": 50.0
+    },
+    {
+      "id": "PAC3_MSE",
+      "cap_mps": 400.0,
+      "measured_peak_mps": 314.345673,
+      "peak_time_seconds": 38.0,
+      "burn_seconds": 47.5
+    },
+    {
+      "id": "KH35U",
+      "cap_mps": 85.0,
+      "measured_peak_mps": 68.665178,
+      "peak_time_seconds": 3.5,
+      "burn_seconds": 110.0
+    },
+    {
+      "id": "KH32",
+      "cap_mps": 450.0,
+      "measured_peak_mps": 290.095778,
+      "peak_time_seconds": 70.35,
+      "burn_seconds": 75.0
+    },
+    {
+      "id": "VIKHR",
+      "cap_mps": 180.0,
+      "measured_peak_mps": 133.984855,
+      "peak_time_seconds": 17.35,
+      "burn_seconds": 17.35
+    },
+    {
+      "id": "GENERIC_IR",
+      "cap_mps": 330.0,
+      "measured_peak_mps": 221.049261,
+      "peak_time_seconds": 16.0,
+      "burn_seconds": 16.0
+    },
+    {
+      "id": "GENERIC_MEDIUM",
+      "cap_mps": 300.0,
+      "measured_peak_mps": 208.092678,
+      "peak_time_seconds": 32.5,
+      "burn_seconds": 32.5
+    },
+    {
+      "id": "GENERIC_FAR",
+      "cap_mps": 400.0,
+      "measured_peak_mps": 304.10231,
+      "peak_time_seconds": 43.75,
+      "burn_seconds": 45.0
+    },
+    {
+      "id": "GENERIC_SAM",
+      "cap_mps": 350.0,
+      "measured_peak_mps": 290.209315,
+      "peak_time_seconds": 3.5,
+      "burn_seconds": 42.0
+    },
+    {
+      "id": "GENERIC_ARM",
+      "cap_mps": 250.0,
+      "measured_peak_mps": 157.387248,
+      "peak_time_seconds": 38.0,
+      "burn_seconds": 38.0
+    },
+    {
+      "id": "GENERIC_AGM",
+      "cap_mps": 120.0,
+      "measured_peak_mps": 79.214698,
+      "peak_time_seconds": 40.0,
+      "burn_seconds": 40.0
+    },
+    {
+      "id": "GENERIC_TOP_ATTACK",
+      "cap_mps": 120.0,
+      "measured_peak_mps": 79.214698,
+      "peak_time_seconds": 40.0,
+      "burn_seconds": 40.0
+    },
+    {
+      "id": "GENERIC_CRUISE",
+      "cap_mps": 80.0,
+      "measured_peak_mps": 47.830808,
+      "peak_time_seconds": 4.0,
+      "burn_seconds": 100.0
+    },
+    {
+      "id": "GENERIC_GROUND",
+      "cap_mps": 150.0,
+      "measured_peak_mps": 95.461705,
+      "peak_time_seconds": 55.0,
+      "burn_seconds": 55.0
+    },
+    {
+      "id": "GENERIC_CLOSE",
+      "cap_mps": 180.0,
+      "measured_peak_mps": 120.964716,
+      "peak_time_seconds": 18.0,
+      "burn_seconds": 18.0
+    },
+    {
+      "id": "GENERIC_MANPADS",
+      "cap_mps": 200.0,
+      "measured_peak_mps": 152.049945,
+      "peak_time_seconds": 15.0,
+      "burn_seconds": 15.0
+    },
+    {
+      "id": "ORDINANCE_SAM",
+      "cap_mps": 350.0,
+      "measured_peak_mps": 229.162272,
+      "peak_time_seconds": 60.0,
+      "burn_seconds": 60.0
+    }
+  ],
+  "chases": [
+    {
+      "id": "GENERIC_IR",
+      "target_mps": 60.0,
+      "closure_seconds": 3.168545,
+      "measured_peak_mps": 215.295098
+    },
+    {
+      "id": "GENERIC_MEDIUM",
+      "target_mps": 60.0,
+      "closure_seconds": 3.324925,
+      "measured_peak_mps": 208.093355
+    },
+    {
+      "id": "GENERIC_FAR",
+      "target_mps": 60.0,
+      "closure_seconds": 2.408138,
+      "measured_peak_mps": 299.740711
+    },
+    {
+      "id": "GENERIC_SAM",
+      "target_mps": 60.0,
+      "closure_seconds": 3.032876,
+      "measured_peak_mps": 281.563931
+    },
+    {
+      "id": "ESSM",
+      "target_mps": 60.0,
+      "closure_seconds": 3.914015,
+      "measured_peak_mps": 225.346629
+    },
+    {
+      "id": "SM6",
+      "target_mps": 60.0,
+      "closure_seconds": 3.487058,
+      "measured_peak_mps": 262.778102
+    },
+    {
+      "id": "AIM260",
+      "target_mps": 60.0,
+      "closure_seconds": 2.441612,
+      "measured_peak_mps": 291.228781
+    },
+    {
+      "id": "GENERIC_IR",
+      "target_mps": 105.0,
+      "closure_seconds": 4.443414,
+      "measured_peak_mps": 218.071692
+    },
+    {
+      "id": "GENERIC_MEDIUM",
+      "target_mps": 105.0,
+      "closure_seconds": 4.776253,
+      "measured_peak_mps": 208.093355
+    },
+    {
+      "id": "GENERIC_FAR",
+      "target_mps": 105.0,
+      "closure_seconds": 2.959366,
+      "measured_peak_mps": 302.18557
+    },
+    {
+      "id": "GENERIC_SAM",
+      "target_mps": 105.0,
+      "closure_seconds": 3.78229,
+      "measured_peak_mps": 290.209315
+    },
+    {
+      "id": "ESSM",
+      "target_mps": 105.0,
+      "closure_seconds": 5.31599,
+      "measured_peak_mps": 234.840563
+    },
+    {
+      "id": "SM6",
+      "target_mps": 105.0,
+      "closure_seconds": 4.466343,
+      "measured_peak_mps": 267.269895
+    },
+    {
+      "id": "AIM260",
+      "target_mps": 105.0,
+      "closure_seconds": 3.01823,
+      "measured_peak_mps": 299.253575
+    }
+  ],
+  "minecraft_runtime": "NOT_RUN",
+  "forge_build": "NOT_RUN: local pinned dependency jars and Gradle cache unavailable"
+}

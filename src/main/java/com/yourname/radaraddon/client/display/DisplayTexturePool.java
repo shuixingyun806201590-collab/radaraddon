@@ -18,6 +18,7 @@ import java.util.Map;
  *   <li>未绑定：不动画</li>
  *   <li>可按组装尺寸申请更大贴图（最多 768）</li>
  *   <li>远距 LOD 缩小贴图尺寸</li>
+ *   <li>PL-008 D4：操作台 CRT 走独立 LRU（{@link #crtTexture}，可矩形，≤ {@link #CRT_MAX_SIDE}），不挤占墙屏的 16 张</li>
  * </ul>
  */
 public final class DisplayTexturePool {
@@ -27,6 +28,13 @@ public final class DisplayTexturePool {
     private static final int MAX_ENTRIES = 16;
     private static final long ANIM_REPAINT_MS = 100;
     private static final long VISIBLE_TTL_MS = 400;
+    /** 操作台 CRT 贴图上限（6 CRT/台 × 4 台） */
+    public static final int CRT_MAX_ENTRIES = 24;
+    /** CRT 画布边长上限（TK-007 §1.4：每 CRT ≤ 384²；FC-3 近看档 ≤ 640²，只在 ≤ 5 格且在视锥内时用） */
+    public static final int CRT_MAX_SIDE = 640;
+    /** 每个时间片（{@link #CRT_BUCKET_MS}）最多重画几块 CRT；首帧不受限 */
+    public static final int CRT_PAINTS_PER_BUCKET = 3;
+    public static final long CRT_BUCKET_MS = 16L;
 
     private static final class Entry {
         final int size;
@@ -44,9 +52,19 @@ public final class DisplayTexturePool {
             String safe = key.replace(',', '_').replace('|', '_').replace('-', '_');
             location = new ResourceLocation(RadarAddonMod.MOD_ID, "dynamic/sensor_display/" + safe);
         }
+
+        /** 操作台 CRT（可矩形） */
+        Entry(String key, int w, int h) {
+            this.size = w;
+            canvas = new PixelCanvas(w, h);
+            location = new ResourceLocation(RadarAddonMod.MOD_ID, "dynamic/console_crt/" + crtSafe(key));
+        }
     }
 
     private static final LinkedHashMap<String, Entry> POOL = new LinkedHashMap<>(16, 0.75f, true);
+    private static final LinkedHashMap<String, Entry> CRT_POOL = new LinkedHashMap<>(16, 0.75f, true);
+    private static long crtBucket = Long.MIN_VALUE;
+    private static int crtBucketPaints;
     private static int seq = 0;
 
     private DisplayTexturePool() {}
@@ -187,6 +205,81 @@ public final class DisplayTexturePool {
         };
     }
 
+    /**
+     * 操作台 CRT 画布（PL-008 D4）。只在渲染线程调用。
+     *
+     * @param key        同一 key 共用一张贴图（同核心、同视频种类、同显示参数的 CRT 共用）
+     * @param generation 数据代号；变了就重画
+     * @param repaintMs  可见时的动画重画间隔（0 = 只按代号）
+     * @param visible    在视锥内（不可见只保留上次画面，不重画）
+     * @param painter    画到画布上（不负责 upload）
+     */
+    public static ResourceLocation crtTexture(String key, int w, int h, long generation, long repaintMs,
+                                              boolean visible, java.util.function.Consumer<PixelCanvas> painter) {
+        int cw = Math.max(16, Math.min(CRT_MAX_SIDE, w));
+        int ch = Math.max(16, Math.min(CRT_MAX_SIDE, h));
+        String k = key + "_" + cw + "x" + ch;
+        Entry e = CRT_POOL.get(k);
+        if (e == null) {
+            evictCrtIfNeeded();
+            e = new Entry(k + "_" + (seq++), cw, ch);
+            CRT_POOL.put(k, e);
+        }
+        long now = System.currentTimeMillis();
+        e.lastUseMs = now;
+        if (visible) e.lastVisibleMs = now;
+        boolean first = e.paintedGeneration < 0;
+        boolean genChanged = e.paintedGeneration != generation;
+        boolean due = visible && repaintMs > 0 && (now - e.lastPaintMs) >= repaintMs;
+        if (first || ((genChanged || due) && visible && takeCrtBudget(now))) {
+            painter.accept(e.canvas);
+            e.canvas.upload();
+            e.paintedGeneration = generation;
+            e.lastPaintMs = now;
+        }
+        ensureRegistered(e);
+        return e.location;
+    }
+
+    /** 当前 CRT 贴图数（诊断 / 测试）。 */
+    public static int crtEntryCount() {
+        return CRT_POOL.size();
+    }
+
+    private static boolean takeCrtBudget(long now) {
+        long b = now / CRT_BUCKET_MS;
+        if (b != crtBucket) {
+            crtBucket = b;
+            crtBucketPaints = 0;
+        }
+        if (crtBucketPaints >= CRT_PAINTS_PER_BUCKET) return false;
+        crtBucketPaints++;
+        return true;
+    }
+
+    static String crtSafe(String key) {
+        StringBuilder sb = new StringBuilder(key.length());
+        for (int i = 0; i < key.length(); i++) {
+            char ch = Character.toLowerCase(key.charAt(i));
+            sb.append((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '.' ? ch : '_');
+        }
+        return sb.toString();
+    }
+
+    private static void evictCrtIfNeeded() {
+        Minecraft mc = Minecraft.getInstance();
+        while (CRT_POOL.size() >= CRT_MAX_ENTRIES) {
+            Iterator<Map.Entry<String, Entry>> it = CRT_POOL.entrySet().iterator();
+            if (!it.hasNext()) break;
+            Entry e = it.next().getValue();
+            if (e.registered && mc != null && mc.getTextureManager() != null) {
+                mc.getTextureManager().release(e.location);
+            }
+            e.canvas.close();
+            it.remove();
+        }
+    }
+
     private static void ensureRegistered(Entry e) {
         if (e.registered) return;
         Minecraft mc = Minecraft.getInstance();
@@ -224,5 +317,12 @@ public final class DisplayTexturePool {
             e.canvas.close();
         }
         POOL.clear();
+        for (Entry e : CRT_POOL.values()) {
+            if (e.registered && mc != null && mc.getTextureManager() != null) {
+                mc.getTextureManager().release(e.location);
+            }
+            e.canvas.close();
+        }
+        CRT_POOL.clear();
     }
 }

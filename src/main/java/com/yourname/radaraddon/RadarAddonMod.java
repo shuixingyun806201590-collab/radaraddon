@@ -1976,6 +1976,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
       com.yourname.radaraddon.linecharge.LineChargeRegistry.register(bus);
       com.yourname.radaraddon.ai.ship.core.ShipCoreRegistry.register(bus); // SH-2 ship AI core block
+      com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
       com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
       ModParticles.PARTICLE_TYPES.register(bus);
@@ -2001,6 +2002,10 @@ public class RadarAddonMod {
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
             com.yourname.radaraddon.client.rcws.RcwsClientConfig.SPEC,
             com.yourname.radaraddon.client.rcws.RcwsClientConfig.FILE);
+         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+            net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+            com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.SPEC,
+            com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.FILE);
       }
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(
@@ -2213,7 +2218,7 @@ public class RadarAddonMod {
          "com.yourname.radaraddon.compat.cbcms.CbcMsDualShell",
          "com.yourname.radaraddon.compat.cbcms.CbcMsDualProps",
          "com.yourname.radaraddon.munitions.big_cannon.NavalShellTrailGate",
-         "com.yourname.radaraddon.munitions.big_cannon.NavalShellTrail",
+         // NavalShellTrail is client-only (NavalShellTrailGate reflects into it on the client): not preloaded here (LOG-1).
          "com.yourname.radaraddon.cannon.CannonScopeGpsHold",
          "com.yourname.radaraddon.cannon.CannonScopeGps",
          "com.yourname.radaraddon.cannon.CannonScopeOccupancy",

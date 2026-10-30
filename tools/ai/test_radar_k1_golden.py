@@ -53,6 +53,13 @@ def copy_sources(dest):
     seal_target = seal / "SealLoad.java"
     shutil.copyfile(SEAL, seal_target)
     files.append(seal_target)
+    # SensorCore calls debug.TickOccupancyProbe (919181ea); it and DebugProbe are plain JDK code, so compile the real files.
+    debug = dest / "com/yourname/radaraddon/debug"
+    debug.mkdir(parents=True)
+    for name in ("TickOccupancyProbe.java", "DebugProbe.java"):
+        probe = debug / name
+        shutil.copyfile(SEAL.parent.parent / "debug" / name, probe)
+        files.append(probe)
     return files
 
 

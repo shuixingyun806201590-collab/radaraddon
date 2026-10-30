@@ -1,0 +1,328 @@
+import com.yourname.radaraddon.campaign.road.*;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * RD-1 offline checks: plan every scene with the real planner, build every section with the real cross-section code against the
+ * scene's ground, assert the regression gates, print the metrics table, render previews, then prove each mutation breaks a gate.
+ * Usage: java RoadChecks [previewDir] [--no-preview] [--mutation N]
+ */
+public final class RoadChecks {
+    static int checks, failed;
+    static final List<String> failures = new ArrayList<>();
+
+    static void check(boolean ok, String what) {
+        checks++;
+        if (!ok) { failed++; failures.add(what); System.out.println("  FAIL " + what); }
+    }
+
+    public static void main(String[] args) throws Exception {
+        File previewDir = null;
+        boolean preview = true;
+        int onlyMutation = -1;
+        for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--no-preview")) preview = false;
+            else if (args[i].equals("--mutation")) onlyMutation = Integer.parseInt(args[++i]);
+            else previewDir = new File(args[i]);
+        }
+        if (previewDir == null) previewDir = new File("docs/ai/previews/rd1-roads");
+        RoadParams prod = new RoadParams();
+        if (onlyMutation >= 0) {
+            prod.mutation = onlyMutation;
+            runAll(prod, false, previewDir);
+            System.out.println((failed == 0 ? "PASS" : "FAIL") + " checks=" + checks + " failed=" + failed + " (mutation " + onlyMutation + ")");
+            System.exit(failed == 0 ? 0 : 1);
+        }
+        System.out.println("== production ==");
+        runAll(prod, preview, previewDir);
+        int prodChecks = checks, prodFailed = failed;
+        List<String> prodFailures = new ArrayList<>(failures);
+        // mutations: each must break at least one gate
+        int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
+                RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON};
+        String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron"};
+        int caught = 0;
+        StringBuilder table = new StringBuilder();
+        for (int m = 0; m < muts.length; m++) {
+            checks = 0; failed = 0; failures.clear();
+            RoadParams mp = new RoadParams();
+            mp.mutation = muts[m];
+            System.out.println("== mutation " + names[m] + " ==");
+            try { runAll(mp, false, previewDir); } catch (RuntimeException ex) { failed++; failures.add("exception " + ex); }
+            boolean detected = failed > 0;
+            if (detected) caught++;
+            table.append(String.format("| %-16s | %s | %s |%n", names[m], detected ? "caught" : "MISSED", failures.isEmpty() ? "" : failures.get(0)));
+        }
+        System.out.println("\n== mutation table ==\n" + table);
+        System.out.println("production: checks=" + prodChecks + " failed=" + prodFailed + (prodFailures.isEmpty() ? "" : " " + prodFailures));
+        System.out.println("mutations caught: " + caught + "/" + muts.length);
+        boolean pass = prodFailed == 0 && caught == muts.length;
+        System.out.println(pass ? "PASS" : "FAIL");
+        System.exit(pass ? 0 : 1);
+    }
+
+    // ------------------------------------------------------------------ scenes
+    static List<RoadScene> scenes() {
+        List<RoadScene> out = new ArrayList<>();
+        out.add(new RoadScene("plains", 1024, 11).terrain(70, 4, 180, 4)
+                .vertex(0, 120, 140, RoadVertex.NODE).vertex(1, 880, 200, RoadVertex.NODE).vertex(2, 520, 860, RoadVertex.NODE).vertex(3, 160, 820, RoadVertex.DEPOT).vertex(200, 512, 40, RoadVertex.GATE));
+        out.add(new RoadScene("hills", 1024, 12).terrain(80, 38, 260, 5)
+                .vertex(0, 110, 130, RoadVertex.NODE).vertex(1, 900, 180, RoadVertex.NODE).vertex(2, 560, 900, RoadVertex.NODE).vertex(3, 120, 880, RoadVertex.DEPOT).vertex(200, 980, 980, RoadVertex.GATE));
+        out.add(new RoadScene("river", 1024, 13).terrain(72, 14, 220, 4).river(520, 90, 9, 4)
+                .vertex(0, 120, 200, RoadVertex.NODE).vertex(1, 900, 260, RoadVertex.NODE).vertex(2, 860, 860, RoadVertex.NODE).vertex(3, 180, 800, RoadVertex.DEPOT));
+        out.add(new RoadScene("canyon", 1024, 14).terrain(90, 10, 300, 4).canyon(500, 7, 26)
+                .vertex(0, 140, 500, RoadVertex.NODE).vertex(1, 900, 420, RoadVertex.NODE).vertex(2, 880, 900, RoadVertex.NODE));
+        RoadScene coast = new RoadScene("coast", 1024, 15).terrain(66, 30, 360, 4).sea(63);
+        coast.vertex(0, 760, 90, RoadVertex.NODE).vertex(1, 860, 200, RoadVertex.NODE).vertex(2, 500, 880, RoadVertex.NODE).vertex(3, 160, 860, RoadVertex.DEPOT).vertex(4, 300, 560, RoadVertex.NODE);
+        out.add(coast);
+        out.add(new RoadScene("forest", 1024, 16).terrain(74, 16, 240, 4).forest(0.08, 5)
+                .vertex(0, 150, 150, RoadVertex.NODE).vertex(1, 870, 170, RoadVertex.NODE).vertex(2, 500, 880, RoadVertex.NODE));
+        RoadScene village = new RoadScene("village", 1024, 17).terrain(70, 6, 200, 4).village(440, 420, 120, 100);
+        village.vertex(0, 120, 480, RoadVertex.NODE).vertex(1, 880, 470, RoadVertex.NODE).vertex(2, 980, 520, RoadVertex.NODE);
+        out.add(village);
+        RoadScene base = new RoadScene("player-base", 1024, 18).terrain(72, 3, 240, 4).village(470, 470, 60, 60);
+        base.area.circle(500, 500, 140);
+        base.vertex(0, 120, 500, RoadVertex.NODE).vertex(1, 900, 500, RoadVertex.NODE).vertex(2, 900, 860, RoadVertex.NODE);
+        out.add(base);
+        // a lake wider than the bridge limit right between two nodes: the road must go round it (or, without the limit, bridge it)
+        RoadScene lake = new RoadScene("lake", 1024, 20).terrain(70, 5, 220, 4);
+        for (int x = 0; x < 1024; x++) for (int z = 0; z < 1024; z++) { double d = Math.hypot(x - 512, z - 512); if (d < 110) { int i = x * 1024 + z; lake.floor[i] = 60 - (int) ((110 - d) / 20); lake.water[i] = 69; } }
+        lake.vertex(0, 140, 512, RoadVertex.NODE).vertex(1, 880, 512, RoadVertex.NODE).vertex(2, 512, 140, RoadVertex.NODE);
+        out.add(lake);
+        // an island node 200 blocks off shore: no bridge, the edge ends at both shores (ferry)
+        RoadScene island = new RoadScene("island", 1024, 22).terrain(72, 6, 220, 4);
+        for (int x = 0; x < 1024; x++) for (int z = 0; z < 1024; z++) { if (x > 600 && !(Math.hypot(x - 860, z - 512) < 90)) { int i = x * 1024 + z; island.floor[i] = 50; island.water[i] = 70; } }
+        island.vertex(0, 140, 512, RoadVertex.NODE).vertex(1, 860, 512, RoadVertex.NODE).vertex(2, 300, 200, RoadVertex.NODE);
+        out.add(island);
+        RoadScene ring = new RoadScene("ring", 1024, 19).terrain(70, 5, 200, 4);
+        for (int i = 0; i < 6; i++) ring.vertex(i, 512 + (int) (380 * Math.cos(i * Math.PI / 3)), 512 + (int) (380 * Math.sin(i * Math.PI / 3)), RoadVertex.NODE);
+        out.add(ring);
+        return out;
+    }
+
+    static RoadGraph plan(RoadScene s, RoadParams p, RoadGraph previous) {
+        RoadPlanner planner = new RoadPlanner(s.vertices, previous, s, p);
+        int slices = 0;
+        while (!planner.step(2_000_000L)) slices++;   // 2 ms slices, as the in-game server-thread fallback would run
+        RoadGraph g = planner.result();
+        if (!planner.log().isEmpty()) System.out.print("  log: " + planner.log().replace("\n", "; ") + "\n");
+        return g;
+    }
+
+    // ------------------------------------------------------------------ construction simulation
+    static final class Build {
+        int ops, sections, blockedSections, maxSectionOps, clear, fill, surface, deck, pier, rail, wall, keepHits, aboveMax, orderViolations, uncovered;
+        final RoadMask pavement = new RoadMask();
+    }
+
+    static Build build(RoadScene s, RoadGraph g, RoadParams p) {
+        Build b = new Build();
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            RoadLine line = RoadCenterline.build(e, p);
+            int sections = line.sections(RoadSection.SECTION);
+            for (int sec = 0; sec < sections; sec++) {
+                List<int[]> ops = new ArrayList<>();
+                boolean ok = RoadSection.ops(line, sec, p, s, e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
+                b.sections++;
+                if (!ok) { b.blockedSections++; continue; }
+                b.ops += ops.size();
+                b.maxSectionOps = Math.max(b.maxSectionOps, ops.size());
+                Map<Long, Integer> lastYPerColumn = new HashMap<>();
+                for (int[] o : ops) {
+                    if (s.classify(o[0], o[1], o[2]) == RoadGroundProbe.KEEP) b.keepHits++;
+                    if (o[1] > s.maxY() || o[1] < s.minY()) b.aboveMax++;
+                    switch (o[3]) {
+                        case RoadKind.OP_CLEAR -> b.clear++;
+                        case RoadKind.OP_FILL -> b.fill++;
+                        case RoadKind.OP_SURFACE, RoadKind.OP_SURFACE_EDGE -> { b.surface++; b.pavement.set(o[0], o[2]); }
+                        case RoadKind.OP_DECK -> { b.deck++; b.pavement.set(o[0], o[2]); }
+                        case RoadKind.OP_PIER -> b.pier++;
+                        case RoadKind.OP_RAIL -> b.rail++;
+                        case RoadKind.OP_WALL -> b.wall++;
+                        default -> {}
+                    }
+                    // within a column, fill (below) must come before the pavement
+                    long col = RoadScene.key(o[0], o[2]);
+                    if (o[3] == RoadKind.OP_SURFACE || o[3] == RoadKind.OP_SURFACE_EDGE || o[3] == RoadKind.OP_DECK) lastYPerColumn.put(col, 1);
+                    else if (o[3] == RoadKind.OP_FILL && lastYPerColumn.containsKey(col)) b.orderViolations++;
+                }
+            }
+            // every built centerline sample must have pavement under it
+            for (int i = 0; i < line.n; i++)
+                if (RoadKind.built(line.kind[i]) && !b.pavement.test(line.x[i], line.z[i])) {
+                    int sec = i / RoadSection.SECTION;
+                    List<int[]> probe = new ArrayList<>();
+                    if (RoadSection.ops(line, sec, p, s, e.id * 977L, (x, y, z, kind, lateral) -> probe.add(new int[]{x})) ) b.uncovered++;
+                }
+        }
+        return b;
+    }
+
+    static double headingKinks(RoadGraph g, RoadParams p) {
+        int kinks = 0, n = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            RoadLine line = RoadCenterline.build(e, p);
+            for (int i = 4; i + 4 < line.n; i++) {
+                double a0 = Math.atan2(line.z[i] - line.z[i - 4], line.x[i] - line.x[i - 4]), a1 = Math.atan2(line.z[i + 4] - line.z[i], line.x[i + 4] - line.x[i]);
+                double d = Math.abs(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)));
+                n++;
+                if (d > Math.toRadians(30)) kinks++;
+            }
+        }
+        return n == 0 ? 0 : kinks / (double) n;
+    }
+
+    static boolean entersCircle(RoadScene s, RoadGraph g, RoadParams p) {
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            RoadLine line = RoadCenterline.build(e, p);
+            for (int i = 0; i < line.n; i++) for (double[] c : s.area.circles) if (Math.hypot(line.x[i] - c[0], line.z[i] - c[1]) < c[2] - 1) return true;
+        }
+        return false;
+    }
+
+    static double waypointGrade(RoadGraph g) {
+        double worst = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            for (int i = 1; i < e.px.length; i++) worst = Math.max(worst, Math.abs(e.py[i] - e.py[i - 1]) / Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]));
+        }
+        return worst;
+    }
+
+    static String apronWhere = "";
+
+    static int minOpDistanceToVertex(RoadScene s, RoadGraph g, RoadParams p) {
+        int[] best = {Integer.MAX_VALUE};
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            RoadLine line = RoadCenterline.build(e, p);
+            for (int sec = 0; sec < line.sections(RoadSection.SECTION); sec++)
+                RoadSection.ops(line, sec, p, s, 1, (x, y, z, kind, lateral) -> {
+                    for (RoadVertex v : s.vertices) { int d = (int) Math.hypot(x - v.x, z - v.z); if (d < best[0]) { best[0] = d; apronWhere = e + " op(" + x + "," + y + "," + z + " " + RoadKind.OP_NAMES[kind] + " lat" + lateral + ") near " + v; } }
+                });
+        }
+        return best[0];
+    }
+
+    // ------------------------------------------------------------------ the run
+    static void runAll(RoadParams p, boolean preview, File previewDir) throws Exception {
+        System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
+        Map<String, RoadGraph> graphs = new HashMap<>();
+        Map<String, Build> builds = new HashMap<>();
+        int budget = 160;
+        for (RoadScene s : scenes()) {
+            RoadGraph g = plan(s, p, null);
+            RoadMetrics m = RoadMetrics.of(g, p);
+            Build b = build(s, g, p);
+            graphs.put(s.name, g);
+            builds.put(s.name, b);
+            System.out.printf("%-12s %5d %5d %4d %6d %6.2f %6.3f %5d %7s %7d %8d %8d %6d %6d %7d %7d %7d%n", s.name, m.vertices, m.usable, m.components, (int) m.roadLength, m.detour, m.maxGrade, m.steps,
+                    m.bridges + "/" + m.bridgeBlocks, m.maxBridgeSpan, m.cutBlocks, m.fillBlocks, m.planMillis, m.planProbes, b.ops, b.sections, b.blockedSections);
+            // ---- gates common to all scenes
+            check(m.unroutable == 0, s.name + ": unroutable edges " + m.unroutable);
+            check(m.ferries == (s.name.equals("island") ? 1 : 0), s.name + ": ferries " + m.ferries);
+            check(m.maxGrade <= p.maxGrade + 1e-9, s.name + ": centerline grade " + m.maxGrade + " > " + p.maxGrade);
+            check(waypointGrade(g) <= p.maxGrade + 1e-9, s.name + ": waypoint grade " + waypointGrade(g));
+            check(m.maxBridgeSpan <= p.bridgeMaxSpan, s.name + ": bridge span " + m.maxBridgeSpan + " > " + p.bridgeMaxSpan);
+            check(b.keepHits == 0, s.name + ": ops on player blocks " + b.keepHits);
+            check(b.aboveMax == 0, s.name + ": ops outside world height");
+            check(b.orderViolations == 0, s.name + ": fill after pavement in a column");
+            check(b.uncovered == 0, s.name + ": centerline samples without pavement " + b.uncovered);
+            check(b.maxSectionOps <= 2600, s.name + ": section ops " + b.maxSectionOps);
+            check(headingKinks(g, p) <= 0.02, s.name + ": heading kinks " + headingKinks(g, p));
+            check(!entersCircle(s, g, p), s.name + ": road enters a no-go circle");
+            int apronDist = minOpDistanceToVertex(s, g, p);
+            check(apronDist >= p.apron - p.halfWidth - 3, s.name + ": construction " + apronDist + " blocks from a vertex (apron " + p.apron + ") " + apronWhere);
+            // serial round trip
+            RoadGraph back = RoadSerial.fromBytes(RoadSerial.toBytes(g));
+            check(back.edges.size() == g.edges.size() && back.signature == g.signature && java.util.Arrays.equals(back.edges.get(0).py, g.edges.get(0).py), s.name + ": serial round trip");
+            // block mask agrees with construction
+            RoadMask mask = g.blockMask(p);
+            int missing = 0;
+            for (RoadEdge e : g.edges) { if (!e.usable()) continue; RoadLine line = RoadCenterline.build(e, p); for (int i = 0; i < line.n; i++) if (RoadKind.built(line.kind[i]) && !mask.test(line.x[i], line.z[i])) missing++; }
+            check(missing == 0, s.name + ": block mask misses centerline");
+            // ---- scene-specific gates
+            switch (s.name) {
+                case "plains" -> { check(m.components == 1, "plains: connected"); check(m.detour <= 1.35, "plains: detour " + m.detour); check((m.cutBlocks + m.fillBlocks) / Math.max(1, m.roadLength) <= 3, "plains: earthwork per block " + (m.cutBlocks + m.fillBlocks) / m.roadLength); }
+                case "hills" -> { check(m.components == 1, "hills: connected"); check(m.detour <= 2.2, "hills: detour " + m.detour); }
+                case "river" -> { check(m.components == 1, "river: connected"); check(m.bridges >= 1, "river: needs a bridge"); check(b.pier > 0 && b.rail > 0 && b.deck > 0, "river: bridge has deck, rails and piers"); }
+                case "canyon" -> { check(m.components == 1, "canyon: connected"); check(m.bridges >= 1 || m.fillBlocks > 0, "canyon: crossing built"); }
+                case "coast" -> { check(m.components == 1, "coast: connected over land"); check(m.ferries == 0, "coast: no ferry needed"); }
+                case "forest" -> { check(m.components == 1, "forest: connected"); check(b.clear > 200, "forest: trees cleared " + b.clear); }
+                case "village" -> { check(m.components == 1, "village: connected"); check(b.blockedSections > 0, "village: sections stopped at houses"); check(b.blockedSections < b.sections / 4, "village: most of the road still built " + b.blockedSections + "/" + b.sections); }
+                case "player-base" -> { check(m.components == 1, "player-base: connected"); check(b.blockedSections == 0, "player-base: router went round, nothing blocked"); check(m.detour > 1.03, "player-base: the detour round the base shows in the length " + m.detour); }
+                case "lake" -> { check(m.components == 1, "lake: connected"); check(m.bridgeBlocks < 100, "lake: went round instead of bridging " + m.bridgeBlocks); }
+                case "island" -> { check(m.components == 2, "island: island stays separate (ferry)"); check(b.sections > 0 && b.deck == 0, "island: no bridge built, shore roads are"); }
+                case "ring" -> { check(m.components == 1, "ring: connected"); check(m.usable >= s.vertices.size(), "ring: redundancy closes the loop (edges " + m.usable + ")"); }
+                default -> {}
+            }
+            if (preview) RoadPreview.render(s, g, p, new File(previewDir, s.name + ".png"), 1);
+        }
+        // ---- incremental update: move one vertex, add one; kept edges keep id and points
+        RoadScene s = scenes().get(0);
+        RoadGraph first = graphs.get("plains");
+        for (RoadEdge e : first.edges) if (e.usable() && (e.a == 1 || e.b == 1)) { e.done = new long[]{1L}; break; }   // a road to the moved node was partly built
+        List<RoadVertex> moved = new ArrayList<>(s.vertices);
+        moved.set(1, new RoadVertex(1, 700, 300, RoadVertex.NODE));
+        moved.add(new RoadVertex(4, 820, 760, RoadVertex.NODE));
+        RoadPlanner planner = new RoadPlanner(moved, first, s, p);
+        while (!planner.step(2_000_000L)) {}
+        RoadGraph second = planner.result();
+        int keptSame = 0, retired = 0, fresh = 0;
+        for (RoadEdge e : second.edges) {
+            RoadEdge old = first.edge(e.id);
+            if (e.state == RoadEdge.RETIRED) retired++;
+            else if (old != null && old.a == e.a && old.b == e.b && java.util.Arrays.equals(old.px, e.px)) keptSame++;
+            else fresh++;
+        }
+        RoadMetrics m2 = RoadMetrics.of(second, p);
+        System.out.println("incremental: kept=" + keptSame + " retired=" + retired + " new=" + fresh + " " + m2.line());
+        check(m2.components == 1, "incremental: connected");
+        check(keptSame >= 2, "incremental: unchanged edges kept (" + keptSame + ")");
+        check(retired >= 1, "incremental: the built road to the moved node is retired, not torn up (" + retired + ")");
+        check(fresh >= 1, "incremental: new edges routed");
+        check(second.nextEdge > first.nextEdge, "incremental: ids advance");
+        for (RoadEdge e : second.edges) if (e.state == RoadEdge.RETIRED) check(e.done.length > 0 || RoadPlanner.progress(e) > 0, "incremental: retired edge kept only when built");
+        if (preview) RoadPreview.render(s, second, p, new File(previewDir, "plains-incremental.png"), 1);
+        // ---- same vertices again: nothing new
+        RoadPlanner again = new RoadPlanner(second.vertices, second, s, p);
+        while (!again.step(2_000_000L)) {}
+        check(again.pairsTotal() == 0, "incremental: unchanged set plans nothing (" + again.pairsTotal() + ")");
+        // ---- construction budget: ticks for the plains network at 160 blocks/tick
+        Build pb = builds.get("plains");
+        System.out.println("budget: plains ops=" + pb.ops + " at " + budget + "/tick = " + (pb.ops + budget - 1) / budget + " ticks (" + ((pb.ops + budget - 1) / budget / 20) + " s of loaded chunks); max section " + pb.maxSectionOps + " ops");
+        // ---- reuse: an edge planned next to an existing road shares it
+        // a 70-block river already bridged: the redundant link added later drives over the existing bridge instead of building a second one
+        RoadScene twin = new RoadScene("twin", 1024, 21).terrain(70, 4, 240, 4).river(520, 0, 35, 4);
+        twin.vertex(0, 120, 512, RoadVertex.NODE).vertex(1, 900, 512, RoadVertex.NODE);
+        RoadGraph one = plan(twin, p, null);
+        twin.vertex(2, 120, 800, RoadVertex.NODE).vertex(3, 900, 800, RoadVertex.NODE);
+        RoadGraph two = plan(twin, p, one);
+        RoadMetrics tm = RoadMetrics.of(two, p);
+        RoadMask elevated = new RoadMask();
+        for (RoadEdge e : two.edges) { if (!e.usable()) continue; RoadLine line = RoadCenterline.build(e, p); for (int i = 0; i < line.n; i++) if (RoadKind.elevated(line.kind[i])) elevated.disc(line.x[i], line.z[i], p.halfWidth + 0.5); }
+        System.out.println("reuse: " + tm.line() + " elevatedColumns=" + elevated.count());
+        check(tm.components == 1 && tm.usable >= 3, "reuse: network connected (" + tm.usable + " edges)");
+        check(elevated.count() <= 600, "reuse: one bridge shared, elevated columns " + elevated.count());
+        if (preview) RoadPreview.render(twin, two, p, new File(previewDir, "twin-reuse.png"), 1);
+        // ---- full-scale timing: 6 km scene, nodes 2–4 km apart
+        RoadScene big = new RoadScene("fullscale", 6144, 31).terrain(80, 36, 700, 5).river(3000, 400, 10, 4).sea(58);
+        big.vertex(0, 900, 1100, RoadVertex.NODE).vertex(1, 3900, 900, RoadVertex.NODE).vertex(2, 5200, 3300, RoadVertex.NODE).vertex(3, 2600, 4800, RoadVertex.NODE).vertex(4, 1200, 3400, RoadVertex.DEPOT).vertex(200, 3072, 5900, RoadVertex.GATE);
+        long t0 = System.nanoTime();
+        RoadGraph bg = plan(big, p, null);
+        RoadMetrics bm = RoadMetrics.of(bg, p);
+        Build bb = build(big, bg, p);
+        System.out.println("fullscale: " + bm.line() + " wall=" + (System.nanoTime() - t0) / 1_000_000 + "ms ops=" + bb.ops + " sections=" + bb.sections + " blocked=" + bb.blockedSections);
+        check(bm.components == 1, "fullscale: connected");
+        check(bm.maxGrade <= p.maxGrade + 1e-9, "fullscale: grade");
+        check(bm.planProbes <= 400_000, "fullscale: generator probes " + bm.planProbes);
+        if (preview) RoadPreview.render(big, bg, p, new File(previewDir, "fullscale.png"), 4);
+    }
+}

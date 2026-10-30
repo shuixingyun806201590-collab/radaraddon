@@ -262,8 +262,10 @@ public final class AntennaIndex {
         return ant.isOwner(console) || ant.isShareUser(console);
     }
 
+    /** 操作台核心是搜索雷达机，同样不自动拿只给火控用的碟。 */
     private static boolean isSearchConsole(@Nullable BlockEntity be) {
-        return AntennaBindOps.kindOf(be) == AntennaBindOps.Kind.SEARCH;
+        AntennaBindOps.Kind k = AntennaBindOps.kindOf(be);
+        return k == AntennaBindOps.Kind.SEARCH || k == AntennaBindOps.Kind.CONSOLE;
     }
 
     /** 碟上登记的控制台全是火控（独占 FC 已由独占规则挡掉）。区块没加载的用户不算火控。 */
@@ -411,6 +413,7 @@ public final class AntennaIndex {
         if (be instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity a) {
             return a.getBoundAntennaPos();
         }
+        if (be instanceof com.yourname.radaraddon.console.ConsoleCoreBlockEntity c) return c.getBoundAntennaPos();
         return null;
     }
 
