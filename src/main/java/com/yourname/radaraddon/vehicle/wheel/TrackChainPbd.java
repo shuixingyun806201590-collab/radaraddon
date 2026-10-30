@@ -1118,7 +1118,11 @@ public final class TrackChainPbd {
 
 	/** 睡着时碰着车轮（停着的车压在链上 / 链搭在停着的车上）、车又动了（轮心离睡下时 &gt; {@link #WHEEL_STILL}）→ 整条醒（撤冻接着算）。 */
 	private void wakeIfMoved() {
-		if (!sleptWheel || loose || !wheelsMoved(wcx, wcy, wcz)) return;
+		if (sleptWheel && !loose && wheelsMoved(wcx, wcy, wcz)) wake();
+	}
+
+	/** 整条醒（撤冻接着算）：车动了（{@link #wakeIfMoved}），或 {@link TrackUnwind} 铺之前撤冻复查没过（睡下的只是一时慢，C R21）。 */
+	public void wake() {
 		for (int i = first; i < n; i++) frozen[i] = false;
 		sleptWheel = false;
 		quiet = 0.0;

@@ -321,8 +321,8 @@ public final class TrackUnwind {
 	public TrackChainLayer layer() { return laid; }
 
 	/**
-	 * 正在整条落的物理链里托在地面 / 链上的板（两头的销都落着、都没搭在车轮上——被轮子从上面压着的照算）：车的接地里同已铺的板（协调定 C R20：
-	 * 车慢降落在链上，不压穿）；
+	 * 正在整条落的物理链里没搭在车上的板（两头的销都没搭在 / 贴着车轮；被轮子从上面压着的、托着的、还在落的都算）：车的接地里同已铺的板
+	 * （协调定 C R20：车慢降落在链上，不压穿；C R21：不按"托着"逐 tick 进出，免得车的接地一跳一跳）；
 	 * 没在整条落 = null。每 tick {@link #freeStep} 重建。
 	 */
 	public TrackChainLayer liveLayer() {
@@ -3172,10 +3172,10 @@ public final class TrackUnwind {
 	 */
 	static boolean PBD_CURL = false;
 	/**
-	 * C R14 分阶段上线（包内，台架 TR5_AIR）：只在整条离地（悬空断：环带没一处离地 < {@link #AIR_GAP}）时用物理链（{@link #freeStart}），
-	 * 贴地断照现规则铺法（滑落段的 PBD 是下一阶段，{@link #PBD_CURL}）。
+	 * C R14 分阶段上线（包内）：只在整条离地（悬空断：环带没一处离地 < {@link #AIR_GAP}）时用物理链（{@link #freeStart}），贴地断照现规则铺法
+	 * （滑落段的 PBD 是下一阶段，{@link #PBD_CURL}）。C R21 第一阶段上线：默认开（台架同，TR5_AIR_OFF 关掉对照）。
 	 */
-	static boolean PBD_AIR = false;
+	static boolean PBD_AIR = true;
 	private final TrackChainPbd[] pbd = {new TrackChainPbd(), new TrackChainPbd()};
 	/** 第 e 段正按 PBD 滑落；连续几 tick 挪得不到 {@link #CURL_SETTLE}。 */
 	private final boolean[] pbdOn = new boolean[2];
@@ -3262,19 +3262,26 @@ public final class TrackUnwind {
 	}
 
 	/**
-	 * 整条落着、搭在车的轮子上、两头着地、静着（离线：协调定 C R13 ① / R16 ②"挂在车上是物理真实"，免 done / settleT）：有销碰着轮子、头尾两个销
-	 * 托在地面 / 链上或冻住、这一 tick 挪得最多的 < 1 cm。
+	 * 链静着搭在车上（离线免 done / settleT，协调定 C R16 ② / C R21）：有销搭在 / 贴着车轮上（{@link TrackChainPbd#onWheelTop}），整条睡着或这一 tick
+	 * 挪得 &lt; 1 cm——两头着地的搭法、平躺在负重轮顶上中性平衡的都算；车停着由场景定（平移的不免）。车一动就醒、接着滑（{@code airDrape_} 照量）。
 	 */
 	boolean drapedRest() {
 		if (!freeOn || freeC.pins() < 2) return false;
 		boolean wheel = false;
 		for (int i = 0; i < freeC.pins() && !wheel; i++) wheel = freeC.onWheelTop(i);
-		return wheel && freeC.grounded(0) && freeC.grounded(freeC.pins() - 1) && freeC.moved() < 0.01;
+		return wheel && (freeAsleep() || freeC.moved() < 0.01);
+	}
+
+	/** 这条物理链整条睡着（冻住，C R21：撤冻复查只量冻住 / 铺下的）；没用过物理链 = false。 */
+	boolean freeAsleep() {
+		if (!freeUsed || freeC.pins() < 1) return false;
+		for (int i = 0; i < freeC.pins(); i++) if (!freeC.frozen(i)) return false;
+		return true;
 	}
 
 	/**
-	 * 撤冻复查（离线量 float，协调定 C R16）：这条物理链此刻（铺下前那一刻 / 还没铺）拷一份、全部解冻、加试探同一个 2 mm 确定性挪动，再算 1 s；
-	 * 返回任一销离此刻位置最远挪了多少 m（> 2 cm = 只靠冻住挂在半空）。没用过物理链 → NaN。
+	 * 撤冻复查（离线量 float，协调定 C R16）：这条物理链此刻（铺下前那一刻 / 睡着还没铺）拷一份、全部解冻、加试探同一个 2 mm 确定性挪动，再算 1 s；
+	 * 返回任一销离此刻位置最远挪了多少 m（C R21：超过一块板厚 = 只靠冻住挂在半空；还活着的链不量）。没用过物理链 → NaN。
 	 */
 	double releaseTest() {
 		if (!freeUsed || freeC.pins() < 2) return Double.NaN;
@@ -3321,6 +3328,10 @@ public final class TrackUnwind {
 	 * forcedLay = 0）、落定前至少 s。
 	 */
 	private static final double AIR_GAP = 0.3, FREE_MAX_AGE = 6.0, FREE_MIN_AGE = 0.3;
+	/**
+	 * 撤冻复查放开 1 s 挪得不超过它 m 才铺（协调定 C R21 的门："一块板厚" 0.11 m；按齿尖到上表面算，轻型实为 0.14、重型 0.20，取门值 0.11 偏严）。
+	 */
+	private static final double HOLD_TOL = 0.11;
 	/** 主动轮（连着传动）对链的切向摩擦系数（协调定 C R12 / R18）；负重轮 / 诱导轮按 {@link TrackChainPbd#MU_ROLL}。 */
 	private static final double SPROCKET_MU = 0.1;
 
@@ -3442,11 +3453,13 @@ public final class TrackUnwind {
 		}
 	}
 
-	/** {@link #liveLayer}：两头的销都托在地面 / 链上（或睡着）、都没搭在车轮上的板，按铺下同样的摆法。 */
+	/** {@link #liveLayer}：两头的销都没搭在 / 贴着车轮的板（车底下的链，同已铺的），按铺下同样的摆法。 */
 	private void liveRebuild(TrackChainPbd c) {
 		live.clear();
 		for (int j = 0; j + 1 < c.pins(); j++) {
-			if (!c.grounded(j) || !c.grounded(j + 1) || c.onWheelTop(j) || c.onWheelTop(j + 1)) continue;
+			// 只去掉搭在 / 贴着车轮的（链在车上，车不能站在自己搭着的链上）；别的不看托没托着（C R21：按"托着"逐 tick 进出，车的接地跟着一跳一跳、
+			// 减震一 tick 来回 0.2 m，轮子把链踢得 3 m/s 乱跳，夹在端轮与地面之间的那块进不了接地 → 车照降、把它压穿）
+			if (c.onWheelTop(j) || c.onWheelTop(j + 1)) continue;
 			double dx = c.x(j + 1) - c.x(j), dy = c.y(j + 1) - c.y(j), dz = c.z(j + 1) - c.z(j), hh = Math.sqrt(dx * dx + dz * dz);
 			live.add(0.5 * (c.x(j) + c.x(j + 1)), 0.5 * (c.y(j) + c.y(j + 1)), 0.5 * (c.z(j) + c.z(j + 1)), hh > 1e-9 ? dx : 1.0, hh > 1e-9 ? dz : 0.0, Math.atan2(dy, hh), j);
 		}
@@ -3523,6 +3536,13 @@ public final class TrackUnwind {
 		if (follower && (c.age() - freeLeft < FREE_MAX_AGE + 4.0 || onCar)) {
 			freeFollow(c);
 			return;
+		}
+		// 睡着要铺之前先撤冻复查（协调定 C R21：放开 1 s 挪过 {@link #HOLD_TOL} = 靠冻住撑着）：慢慢塌的高柱、刚好卡住的斜靠睡下时只是一时慢，
+		// 醒了接着算，并加复查里那同一下 2 mm 挪动（只差这一下就塌的刚好平衡，在链上也照样破开，不然睡回原样又过不了；到期限还过不了照硬铺，记 forcedLay）
+		if (calm && releaseTest() > HOLD_TOL) {
+			c.wake();
+			c.nudgeOnce();
+			calm = false;
 		}
 		// 还搭在车上（协调定 C R12：被轮子托着的不算悬空）：不到期限也不硬铺——铺下就定在半空，车一走就悬着；接着按 PBD 挂在车上，滑下来再铺。
 		// 期限从整条离开车那一刻起算（C R19）

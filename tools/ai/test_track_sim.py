@@ -1518,9 +1518,15 @@ public class TrackSimProbe {
   */
  void physFloat(String sc, TrackUnwind u) {
   if (!u.physical()) return;
-  double rel = u.releaseTest();
+  out(sc, "freeChain", 1);
+  // C R21：撤冻复查只量冻住 / 铺下的链（硬铺的照量）；还活着的（搭在车上、在轮上滑 / 荡）是在算的，不是靠冻住挂着，不量（live = 1，免 float）
+  boolean held = u.state() == TrackUnwind.DONE || u.freeAsleep();
+  out(sc, "live", held ? 0 : 1);
   out(sc, "floatSupport", u.state() == TrackUnwind.DONE ? chainQuality(u)[2] : 0.0);
-  out(sc, "float", rel); out(sc, "floatMax", rel); out(sc, "release", rel);
+  if (held) {
+   double rel = u.releaseTest();
+   out(sc, "float", rel); out(sc, "floatMax", rel); out(sc, "release", rel);
+  }
   TrackChainLayer L = u.layer();
   double hh = 0;
   int[] tall = new int[3];
@@ -2284,8 +2290,8 @@ public class TrackSimProbe {
   sweepWorker = SHARD_K > 0 || System.getenv("TR5_ONLY") != null;
   // C R9 原型对比：TR5_PBD = 滑落那截按位置约束链（TrackChainPbd）
   TrackUnwind.PBD_CURL = System.getenv("TR5_PBD") != null;
-  // C R14 分阶段：TR5_AIR = 只在整条离地（悬空断）时用物理链，贴地照现规则铺法
-  TrackUnwind.PBD_AIR = System.getenv("TR5_AIR") != null;
+  // C R14 分阶段：只在整条离地（悬空断）时用物理链，贴地照现规则铺法；C R21 第一阶段上线：台架默认跟游戏（开），TR5_AIR_OFF = 关（对照现规则铺法）
+  TrackUnwind.PBD_AIR = System.getenv("TR5_AIR_OFF") == null;
   boolean dumping = args.length > 0 && args[0].equals("dump");
   if (!(args.length > 0 && args[0].equals("tr5")) && !sweepWorker) groundRamp();
   // --tr5：只跑 TR-5 断带链条场景（开发时快速看；完整验收跑全部）
@@ -4167,8 +4173,13 @@ STALL_EXEMPT = ("done", "endLink", "endYaw")
 # C R13 协调定：PBD 开着（physical = 1）这几条不适用——可交叉不许互插（overMax 管）、板斜搭坎沿 / 坑沿是稳定姿态（仍查 float / drawPen）、
 # 架在坑口 / 不顺远壁爬是规则铺法的形状
 PHYS_EXEMPT = ("crossMax", "hangPitchMin", "hangLenRel", "pitBridge", "wallFar")
-# C R13 协调定：悬空下段正中对称断、静止 / 慢降（drape = 1）挂在车上是物理真实；C R16 ②：链落定后搭在轮上、两头着地、静着的同样免
+# C R13 协调定：悬空下段正中对称断、静止 / 慢降（drape = 1）挂在车上是物理真实；C R16 ②：链落定后搭在轮上、两头着地、静着的同样免；
+# C R21：平躺在停着的车的负重轮顶上（中性平衡）的也算"搭在停着的车上"
 DRAPE_EXEMPT = ("done", "settleT")
+# C R21 协调定：物理链还活着（搭在车上、在轮上滑 / 荡，没冻住也没铺）不做撤冻复查；冻住 / 铺下的撤冻复查门 = 一块板厚（冻住后 1 s 挪不到一块
+# 板厚 = 画面上与静止分不出；原 2 cm 是从旧"离支承"门照抄的）
+LIVE_EXEMPT = ("float", "floatMax")
+RELEASE_TOL = 0.11
 
 
 def check(metrics):
@@ -4190,6 +4201,10 @@ def check(metrics):
                 shown = f"n/a (physical chain; {m[key]:.4g})" if key in m else "n/a (physical chain)"
                 rows.append((True, s, key, shown, label))
                 continue
+            if key in LIVE_EXEMPT and m.get("live", 0) >= 1:
+                shown = f"n/a (live chain; {m[key]:.4g})" if key in m else "n/a (live chain)"
+                rows.append((True, s, key, shown, label))
+                continue
             if key in DRAPE_EXEMPT and m.get("drape", 0) >= 1:
                 shown = f"n/a (drape on wheels; {m[key]:.4g})" if key in m else "n/a (drape on wheels)"
                 rows.append((True, s, key, shown, label))
@@ -4199,6 +4214,8 @@ def check(metrics):
                 continue
             v = m[key]
             th = thr
+            if key in LIVE_EXEMPT and m.get("freeChain", 0) >= 1:
+                th = RELEASE_TOL
             if op == "<=":
                 ok, shown = v <= th, f"{v:.4g} ≤ {th}"
             elif op == ">=":
