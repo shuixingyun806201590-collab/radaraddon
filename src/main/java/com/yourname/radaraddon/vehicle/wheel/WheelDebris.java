@@ -38,6 +38,12 @@ public final class WheelDebris {
 	 */
 	public static final double PIVOT_AXLE = 0.25;
 	/**
+	 * H R7 歪过 {@link #TIP_FLAT} 以后（轮缘 / 端面着地）绕水平轴的摆动角动量（垂直于轮轴那份）再按这个衰减 1/s：倒平那一下拍地、平躺在端面轮缘上
+	 * 来回摇的。H R6 加自旋摩擦后滚上 30° 坡的轮子不再原地打转着侧倒，而是滚回坡底才倒（物理上对），倒平后摇 1.7 s 才睡，H1 最慢 9.8 s；
+	 * 加这个后 ≤ 8.1 s。只动摆动，不动绕轮轴的转与滑动。
+	 */
+	public static final double ROCK_DAMP = 6.0;
+	/**
 	 * 倒下：地速 m/s 以下、轮轴朝上分量以下才加；倍数（× 轮缘线接触的扶正角加速度 g·半宽 / I）；每次慢下来最多加几 s。
 	 * H R5 试过加大倍数（2 / 2.5 / 3）：推得猛了绕质心转、内侧轮缘甩进侧裙下沿，结果随倍数乱跳，3 还让打飞 40 m 的轮子坡上 10 s 睡不下；不改。
 	 */
@@ -447,6 +453,13 @@ public final class WheelDebris {
 				lx += dp * nx;
 				ly += dp * ny;
 				lz += dp * nz;
+			}
+			// H R7 歪过 TIP_FLAT（轮缘 / 端面着地）：垂直于轮轴的摆动角动量衰减
+			if (Math.abs(ay) >= TIP_FLAT) {
+				double la2 = ax * lx + ay * ly + az * lz, kr = Math.min(1.0, ROCK_DAMP * h);
+				lx -= (lx - la2 * ax) * kr;
+				ly -= (ly - la2 * ay) * kr;
+				lz -= (lz - la2 * az) * kr;
 			}
 			// 快停了 / 斜着用轮缘棱着地：再加一点阻尼帮它落定
 			boolean settle = speed() < SETTLE_V && Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]) < SETTLE_W;
