@@ -44,6 +44,8 @@ public final class RoadParams {
      * profile are tunnelled under instead of climbed.
      */
     public int tunnelCover = 6, tunnelMaxRise = 48;
+    /** RD-3 (screenshots: overhangs over the cut): an open cut is dug to the ground surface up to this height above the road (was 2×cutLimit+clearance = 16, leaving earth hanging over the road); deeper ground is a tunnel. */
+    public int openCutMax = 40;
     public double tunnelWindow = 256;
     /** RD-3: extra flat shoulder columns each side of a ground road (user: the hillside cut was too narrow). */
     public int verge = 1;
@@ -148,7 +150,9 @@ public final class RoadParams {
             /** no tunnels: a deep cut is an open trench (overhang left above its cap), ridges are climbed. */
             MUT_NO_TUNNEL = 18,
             /** no truss: a 300–800 block crossing is a row of stone arches and the per-zone limit is off. */
-            MUT_NO_TRUSS = 19;
+            MUT_NO_TRUSS = 19,
+            /** open cuts capped at 2×cutLimit+clearance again (earth left hanging over the road) and no half-slab at steps. */
+            MUT_OVERHANG = 20;
 
     /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
     public int builtSpan() {
@@ -171,7 +175,7 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;

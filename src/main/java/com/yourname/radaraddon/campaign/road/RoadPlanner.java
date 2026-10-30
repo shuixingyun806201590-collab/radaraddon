@@ -107,6 +107,7 @@ public final class RoadPlanner {
         mstPairs = treeCount[0];
         reuse = result.cellMask(p.cell);
         reuseCoarse = result.cellMask(p.cell * COARSE);
+        for (RoadEdge e : result.edges) if (e.usable()) noteHeights(e);
         phase = pairs.isEmpty() ? DONE : ROUTE;
         if (phase == DONE) finish();
     }
@@ -271,8 +272,9 @@ public final class RoadPlanner {
                     log.append("ferry ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
                 }
             } else e.state = RoadEdge.PLANNED;
-            RoadProfile.design(e, heights, p);
+            RoadProfile.design(e, heights, p, reuseY);
             result.edges.add(e);
+            noteHeights(e);
             if (e.state == RoadEdge.FERRY) { // the water gap is not road: a later route must not ride it as one
                 for (int i = 0; i < e.px.length; i++) if (e.kind[i] != RoadKind.GAP) { int cx = heights.cellOf(e.px[i]), cz = heights.cellOf(e.pz[i]); reuse.set(cx, cz); reuseCoarse.set(Math.floorDiv(cx, COARSE), Math.floorDiv(cz, COARSE)); }
             } else for (int[] c : RoadRouter.touched(cells)) { reuse.set(c[0], c[1]); reuseCoarse.set(Math.floorDiv(c[0], COARSE), Math.floorDiv(c[1], COARSE)); }
@@ -280,6 +282,18 @@ public final class RoadPlanner {
             next();
             return;
         }
+    }
+
+    /**
+     * RD-3 (screenshot: a bridge above, a tunnel below on the same corridor): deck height of the roads already planned, per fine cell.
+     * A new edge that rides an existing road takes that height there instead of designing its own profile under or over it.
+     */
+    private final java.util.HashMap<Long, Integer> reuseY = new java.util.HashMap<>();
+
+    private void noteHeights(RoadEdge e) {
+        if (e.py == null || e.kind == null || p.mut(RoadParams.MUT_NO_REUSE)) return;
+        for (int i = 0; i < e.px.length && i < e.py.length; i++)
+            if (i < e.kind.length && RoadKind.built(e.kind[i])) reuseY.putIfAbsent(RoadHeights.key(heights.cellOf(e.px[i]), heights.cellOf(e.pz[i])), e.py[i]);
     }
 
     private List<int[]> coarsePath;

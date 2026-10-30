@@ -56,9 +56,15 @@ public final class RoadSection {
             for (int j = 0; j < deep.length; j++) {
                 int i = from - 4 + j;
                 if (i < 0 || i >= line.n || !RoadKind.built(line.kind[i]) || RoadKind.elevated(line.kind[i])) continue;
-                deep[j] = ground.floor(line.x[i], line.z[i]) - 1 - (line.y[i] + p.clearance) >= p.tunnelCover;
+                // cover over the centerline and over both sides (one column past the lining): a thin side would open the bore to the sky
+                double nx = -line.dz[i], nz = line.dx[i];
+                int side = hw + 3, roof = line.y[i] + p.clearance;
+                deep[j] = ground.floor(line.x[i], line.z[i]) - 1 - roof >= p.tunnelCover
+                        && ground.floor((int) Math.round(line.x[i] + nx * side), (int) Math.round(line.z[i] + nz * side)) - 1 - roof >= p.tunnelCover - 2
+                        && ground.floor((int) Math.round(line.x[i] - nx * side), (int) Math.round(line.z[i] - nz * side)) - 1 - roof >= p.tunnelCover - 2;
             }
-            for (int j = 0; j < tun.length; j++) { int c = 0; for (int d = 0; d < 5; d++) if (deep[j + d]) c++; tun[j] = c >= 3; }
+            // a tunnel sample needs cover on itself and both neighbours (screenshots: the old majority vote bored half-open "tunnels")
+            for (int j = 0; j < tun.length; j++) tun[j] = deep[j + 1] && deep[j + 2] && deep[j + 3];
         }
         int[] buf = new int[64 * 5];
         int n = 0;
@@ -71,7 +77,7 @@ public final class RoadSection {
             int fr = ground.floor(x, z);
             boolean elevated = RoadKind.elevated(k);
             int hard = elevated ? hw + 3 : hw + sh;
-            int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + 2 * p.cutLimit + p.clearance));
+            int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax)));
             int m = i % ps;
             if (!elevated && i - from + 2 >= 0 && i - from + 2 < tun.length && tun[i - from + 2]) {
                 boolean portal = i - from + 1 < 0 || !tun[i - from + 1] || i - from + 3 >= tun.length || !tun[i - from + 3];
@@ -88,7 +94,7 @@ public final class RoadSection {
                 int k2 = lateral - hard;
                 int cleared = Integer.MIN_VALUE; // highest y removed down to the real ground (plants on it go too)
                 if (!elevated && bat && k2 <= p.cutWiden + p.batter) {
-                    int bank = k2 <= p.cutWiden ? y : y + (k2 - p.cutWiden), cap = Math.min(fr - 1, y + 2 * p.cutLimit + p.clearance);
+                    int bank = k2 <= p.cutWiden ? y : y + (k2 - p.cutWiden), cap = Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax));
                     for (int yy = bank; yy <= cap && !keep; yy++) {
                         int cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) keep = true;
@@ -181,6 +187,7 @@ public final class RoadSection {
                     if (cls == RoadGroundProbe.KEEP) return false;
                     boolean edge = lateral == hw ? hash(x, z, salt) % 10 < 4 : lateral == hw - 1 && hash(x, z, salt) % 10 == 0;
                     buf = add(buf, n++, x, y - 1, z, edge ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE, lateral);
+                    if (step(line, i, y) && !p.mut(RoadParams.MUT_OVERHANG)) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
                 }
                 if (lift && !elevated && top == fr - 1) { cnt[0] = n; buf = plants(ground, x, top + 1, z, buf, cnt, lateral); if (buf == null) return false; n = cnt[0]; }
                 if (trees) for (int yy = top + 1; yy <= y + p.treeHeight; yy++) if (ground.tree(x, yy, z)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
@@ -233,6 +240,13 @@ public final class RoadSection {
         }
         for (int k = 0; k < n; k++) out.op(buf[k * 5], buf[k * 5 + 1], buf[k * 5 + 2], buf[k * 5 + 3], buf[k * 5 + 4]);
         return true;
+    }
+
+    /** RD-3: the pavement rises one block right after (or right before) sample i: its low side gets a half slab. */
+    static boolean step(RoadLine line, int i, int y) {
+        for (int j = i - 1; j <= i + 1; j += 2)
+            if (j >= 0 && j < line.n && RoadKind.built(line.kind[j]) && !RoadKind.elevated(line.kind[j]) && line.y[j] == y + 1) return true;
+        return false;
     }
 
     /** {run start, run length} of the elevated run containing sample i. */
