@@ -558,4 +558,6 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 模板 `fire_control` 加：第 4 列斜台 IFF（码 1234，4 线全接）、距离屏 FC RNG（A 显框，`out.video_fc` 扇出第 2 路）、中列台面 SLAVE 拨杆；共 40 部件 42 线。
 - 测试：`test_console_fcwave.py`（新，30 项 + 9 变异，`--preview` 出 `art/radar_console/a3/fc3_scope_*.png`、`fc3_range_*.png`）；`test_console_fc` 112 项 + 17 变异（IFF 码 / 询问 / 灯，随动接线 / 同船 / 过期 / 清除）；`a4` IFF 部件 + 变异；`parts/ports/template/a3/members/net/seat` 计数与协议 7。
 - 未做：碟物理俯仰（用户确认只要数据）；随动状态回读灯（核心口已满）；普通 CBC 炮弹炮随动。
+- **CRT 近看档**（用户 10-30"贴脸看分辨率再高一点"）：`ConsoleCrtGate` 在视锥内且 ≤ 5 格 → `zoom` 2，每格 320 px、单边 ≤ 640（**§1.4 的 384 上限只对常规档**；池上限 `CRT_MAX_SIDE` 随之 640）；`PpiText.setZoom` 让像素字 / `drawTiny` ×2，字实际大小不变、线条噪声回波细一倍；`ConsoleCrtRenderer` 画前设、画后 finally 复位，贴图键加 `Z`。zoom 1 时旧画面逐像素不变（`test_console_crt` legacy 19 场景）。最坏显存：24 张 × 640² × 4 B ≈ 39 MB（实际只有 5 格内几块屏）。
+- 动画：`art/radar_console/a3/fc_search_to_lock.html`（three.js 示意，时间轴按本节逻辑）与离线导出 `fc_search_to_lock.mp4/.gif`；不是游戏录屏。
 

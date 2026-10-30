@@ -9,6 +9,7 @@ import com.yourname.radaraddon.client.display.CrtView;
 import com.yourname.radaraddon.client.display.DisplayTexturePool;
 import com.yourname.radaraddon.client.display.PpiDetail;
 import com.yourname.radaraddon.client.display.PpiPalette;
+import com.yourname.radaraddon.client.display.PpiText;
 import com.yourname.radaraddon.client.display.SearchPpiPainter;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
 import com.yourname.radaraddon.console.ConsolePanelBlockEntity;
@@ -120,26 +121,31 @@ public final class ConsoleCrtRenderer {
             // FC-3：火控视频接到 A 显框（2×1）= 距离屏，其余框 = 方位–仰角屏
             boolean fcRange = ref.kind() == ConsoleVideoKind.FC && part.type == ConsolePartTypes.CRT_A;
             String key = "v_" + core.getX() + "_" + core.getY() + "_" + core.getZ() + "_" + ref.kind().name() + (fcRange ? "R" : "")
-                    + "_" + Integer.toHexString(vh) + "_" + lod.name();
+                    + "_" + Integer.toHexString(vh) + "_" + lod.name() + (gate.zoom() > 1 ? "Z" : "");
             BlockPos animKey = ref.animKey();
             ConsoleVideoKind kind = ref.kind();
             tex = DisplayTexturePool.crtTexture(key, gate.texW(), gate.texH(), gen, gate.repaintMs(), gate.animate(), c -> {
                 PpiDetail.set(lod);
-                long now = System.currentTimeMillis();
-                switch (kind) {
-                    case PPI -> {
-                        SearchPpiPainter.paint(c, feed, animKey, view.ppiOpts());
-                        CrtOverlay.ppiMarks(c, view);
+                PpiText.setZoom(gate.zoom()); // FC-3 近看档：像素字随贴图 ×2
+                try {
+                    long now = System.currentTimeMillis();
+                    switch (kind) {
+                        case PPI -> {
+                            SearchPpiPainter.paint(c, feed, animKey, view.ppiOpts());
+                            CrtOverlay.ppiMarks(c, view);
+                        }
+                        case A -> AScopePainter.paint(c, feed, animKey, view, now);
+                        case B -> BScopePainter.paint(c, feed, animKey, view, now);
+                        case E -> com.yourname.radaraddon.client.display.EScopePainter.paint(c, feed, animKey, view, now);
+                        case FC -> {
+                            if (fcRange) com.yourname.radaraddon.client.display.FcScopePainter.paintRange(c, tfeed, feed, fcd, view, now);
+                            else com.yourname.radaraddon.client.display.FcScopePainter.paint(c, tfeed, feed, fcd, view, now);
+                        }
                     }
-                    case A -> AScopePainter.paint(c, feed, animKey, view, now);
-                    case B -> BScopePainter.paint(c, feed, animKey, view, now);
-                    case E -> com.yourname.radaraddon.client.display.EScopePainter.paint(c, feed, animKey, view, now);
-                    case FC -> {
-                        if (fcRange) com.yourname.radaraddon.client.display.FcScopePainter.paintRange(c, tfeed, feed, fcd, view, now);
-                        else com.yourname.radaraddon.client.display.FcScopePainter.paint(c, tfeed, feed, fcd, view, now);
-                    }
+                    view.palette().phosphor.finish(c, view.level(), lod);
+                } finally {
+                    PpiText.setZoom(1);
                 }
-                view.palette().phosphor.finish(c, view.level(), lod);
             });
         }
         float x0 = ConsoleCrtGate.SCREEN_INSET, y0 = ConsoleCrtGate.SCREEN_INSET;

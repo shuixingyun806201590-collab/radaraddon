@@ -1,0 +1,610 @@
+<title>火控席：搜索到锁定</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+SC:wght@400;600&family=Share+Tech+Mono&display=swap">
+<style>
+/* Layout: 3D viewport + console strip of three CRTs and a lamp row; a phase timeline underneath. Single dark CRT-room look. */
+:root {
+  --room: #0f1311;
+  --panel: #1b221e;
+  --steel: #7d8c80;
+  --line: #2c3730;
+  --text: #d9e2d6;
+  --muted: #8a9a8c;
+  --amber: #ffa826;
+  --phosphor: #3cff9a;
+  --warn: #ff6644;
+  --display: "Chakra Petch", "Noto Sans SC", system-ui, sans-serif;
+  --body: "Noto Sans SC", system-ui, sans-serif;
+  --mono: "Share Tech Mono", ui-monospace, "Cascadia Mono", monospace;
+  color-scheme: dark;
+}
+html, body { height: auto; }
+body {
+  background: var(--room);
+  color: var(--text);
+  font: 15px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 32px;
+}
+.wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+h1 { font: 700 clamp(22px, 3.2vw, 34px)/1.15 var(--display); letter-spacing: 0.02em; margin: 0; text-wrap: balance; }
+h1 span { color: var(--amber); }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+@media (max-width: 960px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+
+.view { position: relative; aspect-ratio: 16 / 9; max-width: 100%; background: #0a0e0d; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.view canvas { display: block; width: 100%; height: 100%; }
+.hud { position: absolute; left: 12px; top: 10px; right: 12px; display: flex; justify-content: space-between; gap: 12px; pointer-events: none;
+  font: 13px/1.3 var(--mono); color: var(--phosphor); text-shadow: 0 0 6px rgba(60, 255, 154, 0.35); }
+.hud .ph { color: var(--amber); }
+
+.console { display: grid; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+@media (max-width: 960px) { .console { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
+.crt { display: grid; gap: 4px; min-width: 0; }
+.crt label { font: 12px/1 var(--mono); color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.crt canvas { width: 100%; height: auto; image-rendering: pixelated; background: #0e0b07; border: 3px solid #3d4a41; border-radius: 4px; box-shadow: inset 0 0 12px #000; }
+.lamps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lamp { font: 12px/1 var(--mono); text-align: center; padding: 7px 2px; border-radius: 3px; background: #2a2416; color: #5c5037; border: 1px solid #3d4a41; letter-spacing: 0.04em; }
+.lamp.on.g { background: #12361f; color: var(--phosphor); box-shadow: 0 0 10px rgba(60, 255, 154, 0.35); }
+.lamp.on.a { background: #3b2a0c; color: var(--amber); box-shadow: 0 0 10px rgba(255, 168, 38, 0.4); }
+.digits { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dig { background: #0e0b07; border: 1px solid #3d4a41; border-radius: 3px; padding: 4px 8px; font: 20px/1.1 var(--mono); color: var(--amber); font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; align-items: baseline; }
+.dig small { font-size: 11px; color: var(--muted); }
+
+.timeline { display: grid; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+button { font: 600 14px var(--body); color: var(--room); background: var(--amber); border: 0; border-radius: 4px; padding: 7px 14px; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--phosphor); outline-offset: 2px; }
+#scrub { flex: 1 1 220px; min-width: 0; accent-color: var(--amber); }
+.clock { font: 15px var(--mono); color: var(--phosphor); font-variant-numeric: tabular-nums; min-width: 7ch; }
+.chk { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 14px; }
+ol.phases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 760px) { ol.phases { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+ol.phases li { border-top: 3px solid var(--line); padding-top: 6px; font-size: 13px; color: var(--muted); cursor: pointer; min-width: 0; }
+ol.phases li b { display: block; font: 700 12px var(--mono); color: var(--muted); }
+ol.phases li.done { border-color: #5c5037; }
+ol.phases li.cur { border-color: var(--amber); color: var(--text); }
+ol.phases li.cur b { color: var(--amber); }
+.explain { display: grid; gap: 4px; min-height: 5.5em; }
+.explain h2 { font: 700 18px var(--display); margin: 0; color: var(--amber); }
+.explain p { margin: 0; max-width: 80ch; }
+.explain code { font: 13px var(--mono); color: var(--phosphor); }
+.note { color: var(--muted); font-size: 13px; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .lamp { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>火控席：<span>从搜索到锁定</span></h1>
+    <p class="sub">PL-008 操作台火控席（FC-1~3）一次完整拦截：核心搜索雷达发现目标，操作员标记、手动跟踪进波门、IFF 询问、锁定，发射架随动、发射、命中。拖动 3D 视图可换角度。</p>
+  </header>
+
+  <section class="stage">
+    <div class="view" id="view">
+      <div class="hud"><span id="hudL">SEARCH</span><span class="ph" id="hudR">T+00.0</span></div>
+    </div>
+    <aside class="console" aria-label="操作台屏幕与指示灯">
+      <div class="crt"><label for="ppi">PPI · 搜索 (out.video_ppi)</label><canvas id="ppi" width="200" height="200"></canvas></div>
+      <div class="crt"><label for="fcaz">FC · 方位–仰角 (out.video_fc → B 显框)</label><canvas id="fcaz" width="240" height="150"></canvas></div>
+      <div class="crt"><label for="fcr">FC RNG · 距离 (out.video_fc → A 显框)</label><canvas id="fcr" width="240" height="84"></canvas></div>
+      <div class="lamps" id="lamps">
+        <div class="lamp g" data-k="ingate">IN GATE</div>
+        <div class="lamp g" data-k="friend">IFF FRND</div>
+        <div class="lamp a" data-k="unknown">IFF UNKN</div>
+        <div class="lamp g" data-k="lock">LOCK</div>
+        <div class="lamp a" data-k="away">MSL AWAY</div>
+        <div class="lamp g" data-k="hit">HIT</div>
+      </div>
+      <div class="digits">
+        <div class="dig"><small>RANGE M</small><span id="dRange">----</span></div>
+        <div class="dig"><small>TTG S</small><span id="dTtg">--</span></div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="timeline">
+    <div class="controls">
+      <button id="play" type="button">暂停</button>
+      <input id="scrub" type="range" min="0" max="26" step="0.05" value="0" aria-label="时间轴">
+      <span class="clock" id="clock">00.0 s</span>
+      <label class="chk"><input id="follow" type="checkbox" checked> 跟随镜头</label>
+      <label class="chk"><input id="slow" type="checkbox"> 半速</label>
+    </div>
+    <ol class="phases" id="phases"></ol>
+    <div class="explain" aria-live="polite"><h2 id="exTitle"></h2><p id="exText"></p></div>
+    <p class="note">示意动画：时间轴与判定按 FC-1~3 的实现编排（波门 ±4°、距离门、IFF 码 0 不清码、锁定优先于 SLAVE），世界距离按 1:25 缩放、目标模型放大 4 倍；不是游戏录屏。火控碟只有方位一个转轴，图中波束的仰角是逻辑波门。</p>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+  const LOOP = 26;
+  const D2R = Math.PI / 180;
+  const SCALE = 1 / 25;                 // world m -> scene units
+  const PHASES = [
+    { t: 0,    k: "SEARCH", n: "搜索", d: "核心搜索雷达约 6 秒一圈。PPI 上的亮点来自雷达内核的回波（SNR），扫过一次刷新一次，之后慢慢变暗。" },
+    { t: 6,    k: "MARK",   n: "标记", d: "操作员在 PPI 上选中目标并按 MARK，核心记下这个目标，方位标线 <code>set.az_mark</code> 指过去。" },
+    { t: 8,    k: "MAN",    n: "手动跟踪", d: "MAN 拨杆开（<code>ext.fc_man</code>），操纵杆带火控碟转方位，GATE 推子推距离门。方位–仰角屏上波门框向回波靠拢，距离屏的门缺口移向回波尖峰。SLAVE 开着（<code>ext.fc_slave</code>），发射架先沿火控视线预指。目标进波门：IN GATE 亮。" },
+    { t: 12,   k: "IFF",    n: "IFF 询问", d: "按 IFF 面板的询问钮（<code>ext.fc_iff</code>），询问对象按 锁定 &gt; 波门目标 &gt; 标记 选取。无应答，琥珀灯 IFF UNKN 亮 3 秒；如果是友方，绿灯亮，之后 FIRE 会被 HOLD FIRE 拦下。" },
+    { t: 14,   k: "LOCK",   n: "锁定", d: "手动时按 LOCK（<code>ext.fc_lock</code>）捕获波门里的目标，转自动跟踪，手动退出。原视线火控接管发射架：同船火控有锁，就按估算提前量拧控制器（锁定优先于 SLAVE）。" },
+    { t: 17,   k: "FIRE",   n: "发射", d: "钥匙 ARM、掀罩按 FIRE（<code>ext.fc_fire</code>），要求有人坐在席位上、火控开机、有武器、不是友方。走原火控发射路径，MSL AWAY 亮。" },
+    { t: 18.5, k: "GUIDE",  n: "制导", d: "火控持续照射目标，TTG 数码管倒数（<code>ext.fc_ttg</code>），方位–仰角屏上锁定框套住目标。" },
+    { t: 22.5, k: "HIT",    n: "命中", d: "结算命中，HIT 字牌亮 3 秒（<code>ext.fc_hit</code>）。目标从屏幕和 PPI 上消失，火控回到待机。" },
+  ];
+  const T_HIT = 22.5, T_FIRE = 17.6, LOCK_RANGE = 3000;
+
+  // ---------------------------------------------------------------- scenario (pure functions of t)
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const smooth = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  const wrap = a => ((a % 360) + 360) % 360;
+  const dAng = (a, b) => { let d = wrap(b - a); if (d > 180) d -= 360; return d; };
+  const lerpAng = (a, b, w) => wrap(a + dAng(a, b) * w);
+  const phaseAt = t => { let i = 0; for (let k = 0; k < PHASES.length; k++) if (t >= PHASES[k].t) i = k; return i; };
+
+  // target in metres relative to the FCR (x east, y up, z south)
+  function target(t) {
+    const az = 58 - t * 0.25, rh = 3600 - 112 * t, alt = 420 - 2 * t;
+    return { az, rh, alt, x: Math.cos(az * D2R) * rh, y: alt, z: Math.sin(az * D2R) * rh,
+             r: Math.hypot(rh, alt), el: Math.atan2(alt, rh) / D2R };
+  }
+
+  function scenario(t) {
+    const tg = target(t), alive = t < T_HIT;
+    const s = { t, tg, alive, ph: phaseAt(t) };
+    s.searchAz = wrap(t * 60 + 200);
+    // FCR dish: idle 200°, manual slew 8..11.4, lock 14+
+    const manW = smooth(8, 11.4, t);
+    const gateR = 1500 + (tg.r - 1500) * smooth(8.6, 11.6, t);
+    s.manual = t >= 8 && t < 14;
+    s.locked = t >= 14 && alive;
+    if (t < 8) { s.dishAz = 200; s.dishEl = 5; s.gateM = 1500; }
+    else if (s.manual) { s.dishAz = lerpAng(200, tg.az + 1.2, manW); s.dishEl = 5 + (tg.el - 5) * manW; s.gateM = gateR; }
+    else if (s.locked) { s.dishAz = tg.az; s.dishEl = tg.el; s.gateM = tg.r; }
+    else { s.dishAz = lerpAng(tg.az, 200, smooth(T_HIT + 0.8, LOOP - 0.5, t)); s.dishEl = 5; s.gateM = 1500; }
+    const halfM = Math.max(40, LOCK_RANGE * 0.06);
+    s.inGate = s.manual && Math.abs(dAng(s.dishAz, tg.az)) <= 4 && Math.abs(s.dishEl - tg.el) <= 4 && Math.abs(s.gateM - tg.r) <= halfM;
+    s.marked = t >= 6.6 && alive;
+    s.iffAsk = t >= 12.4 && t < 12.4 + 0.6;
+    s.unknown = t >= 12.6 && t < 12.6 + 3;
+    s.friend = false;
+    s.away = t >= T_FIRE && t < T_FIRE + 3;
+    s.hit = t >= T_HIT && t < T_HIT + 3;
+    s.ttg = t >= T_FIRE && t < T_HIT ? T_HIT - t : null;
+    s.slave = t >= 8;
+    // launcher: rest 0/0, SLAVE line of sight (manual), lead point (locked), back to rest after the hit
+    const rest = { az: 0, el: 0 };
+    const los = { az: s.dishAz, el: s.dishEl };
+    const lead = target(Math.min(t + 2.2, T_HIT));
+    const leadA = { az: lead.az, el: Math.atan2(lead.y + 40, lead.rh) / D2R };
+    let aim = rest;
+    if (t >= 8 && t < 14) aim = blendAim(rest, los, smooth(8, 9.6, t));
+    else if (t >= 14 && t < T_HIT) aim = blendAim(blendAim(rest, los, 1), leadA, smooth(14, 15.4, t));
+    else if (t >= T_HIT) aim = blendAim(leadA, rest, smooth(T_HIT + 0.5, LOOP - 0.8, t));
+    s.launch = aim;
+    return s;
+  }
+  function blendAim(a, b, w) { return { az: lerpAng(a.az, b.az, w), el: a.el + (b.el - a.el) * w }; }
+
+  // ---------------------------------------------------------------- 3D scene
+  const view = document.getElementById("view");
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  view.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1013);
+  scene.fog = new THREE.Fog(0x0b1013, 120, 330);
+  const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.5, 1200);
+  camera.position.set(-55, 30, -45);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.target.set(6, 4, 10);
+  controls.maxPolarAngle = Math.PI * 0.49;
+
+  scene.add(new THREE.HemisphereLight(0xb8c8d0, 0x1a2420, 0.75));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 0.9);
+  sun.position.set(-40, 60, -20);
+  scene.add(sun);
+
+  const mat = c => new THREE.MeshLambertMaterial({ color: c });
+  const box = (w, h, d, c) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
+  function add(parent, mesh, x, y, z) { mesh.position.set(x, y, z); parent.add(mesh); return mesh; }
+
+  // sea + grid
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ color: 0x10242c }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -2.2; scene.add(sea);
+  const grid = new THREE.GridHelper(1400, 140, 0x1c3a40, 0x15303a);
+  grid.position.y = -2.15; scene.add(grid);
+
+  // ship (voxel style; FCR at the origin)
+  const ship = new THREE.Group(); scene.add(ship);
+  add(ship, box(34, 3, 9, 0x56645a), 0, -1.6, 0);
+  add(ship, box(6, 3, 6.5, 0x56645a), 19, -1.6, 0).rotation.y = Math.PI / 4;
+  add(ship, box(30, 0.3, 8.4, 0x6f7d70), 0, 0, 0);
+  const bridge = add(ship, box(8, 5, 7, 0x7d8c80), -8, 2.6, 0);
+  add(ship, box(8.2, 0.9, 7.2, 0x2a3530), -8, 4.2, 0);          // bridge windows
+  add(ship, box(1, 7, 1, 0x6f7d70), -8, 8.6, 0);                // mast
+  const searchRot = new THREE.Group(); searchRot.position.set(-8, 12.4, 0); ship.add(searchRot);
+  add(searchRot, box(7, 1.1, 0.4, 0xb8c2b4), 0, 0, 0);
+  add(searchRot, box(0.6, 0.6, 0.6, 0x3d4a41), 0, -0.7, 0);
+  // search beam: thin vertical fan
+  const fanGeo = new THREE.PlaneGeometry(150, 12);
+  const fan = new THREE.Mesh(fanGeo, new THREE.MeshBasicMaterial({ color: 0xffa826, transparent: true, opacity: 0.045, side: THREE.DoubleSide, depthWrite: false }));
+  fan.position.set(78, 0, 0); searchRot.add(fan);
+
+  // FCR at origin
+  add(ship, box(2, 1.6, 2, 0x7d8c80), 0, 1, 0);
+  const dish = new THREE.Group(); dish.position.set(0, 2.6, 0); ship.add(dish);
+  const dishFace = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.3, 8), mat(0xc9d1c4));
+  dishFace.rotation.z = Math.PI / 2 - 10 * D2R; dishFace.position.set(0.5, 0.6, 0); dish.add(dishFace);
+  add(dish, box(1.2, 0.4, 0.4, 0x3d4a41), 1.3, 0.75, 0);
+  // FCR beam (logical gate direction)
+  const beamGeo = new THREE.ConeGeometry(4.6, 140, 16, 1, true);
+  beamGeo.translate(0, -70, 0); beamGeo.rotateZ(Math.PI / 2);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0x3cff9a, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false });
+  const beam = new THREE.Mesh(beamGeo, beamMat);
+  const beamPivot = new THREE.Group(); beamPivot.position.set(0, 2.9, 0); beamPivot.add(beam); ship.add(beamPivot);
+
+  // launcher (TAOV-style 4-cell box) forward
+  const lBase = new THREE.Group(); lBase.position.set(11, 0.6, 0); ship.add(lBase);
+  add(lBase, box(2.4, 1, 2.4, 0x6f7d70), 0, 0, 0);
+  const lPitch = new THREE.Group(); lPitch.position.set(0, 1.4, 0); lBase.add(lPitch);
+  add(lPitch, box(3.6, 1.6, 1.8, 0x8d9a8c), 0.6, 0, 0);
+  for (let i = 0; i < 4; i++) add(lPitch, box(0.1, 0.55, 0.55, i === 0 ? 0x111111 : 0x2a2a2a), 2.45, i < 2 ? 0.35 : -0.35, i % 2 ? 0.4 : -0.4);
+
+  // console cabin marker on the bridge
+  add(ship, box(2, 1.4, 2, 0x3d4a41), -3.5, 1, -2.6);
+
+  // target aircraft
+  const tgt = new THREE.Group(); scene.add(tgt);
+  const tScale = 4 * SCALE * 25 / 25;
+  const plane = new THREE.Group(); tgt.add(plane); plane.scale.setScalar(1.6);
+  add(plane, box(3.2, 0.5, 0.5, 0x9aa3a8), 0, 0, 0);
+  add(plane, box(0.9, 0.12, 4.4, 0x8b949a), 0.2, 0, 0);
+  add(plane, box(0.5, 0.9, 0.1, 0x8b949a), -1.4, 0.45, 0);
+  add(plane, box(0.5, 0.1, 1.6, 0x8b949a), -1.4, 0, 0);
+  const tBlink = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff6644 }));
+  tgt.add(tBlink);
+  // IFF pulse rings
+  const rings = [0, 1, 2].map(() => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffa826, transparent: true, opacity: 0 }));
+    scene.add(m); return m;
+  });
+  // missile + trail
+  const missile = new THREE.Group(); scene.add(missile);
+  add(missile, new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.2, 6), mat(0xdedede)), 0, 0, 0).rotation.z = Math.PI / 2;
+  add(missile, new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd28a })), -1.3, 0, 0);
+  const TRAIL_N = 60;
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
+  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xcfd6d0, transparent: true, opacity: 0.6 }));
+  scene.add(trail);
+  // explosion
+  const boom = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffa826, transparent: true, opacity: 0 }));
+  scene.add(boom);
+  const debris = [...Array(8)].map((_, i) => { const m = box(0.6, 0.3, 0.6, 0x5a5f62); scene.add(m); m.userData.v = [Math.cos(i) * 6, 4 + (i % 3) * 2, Math.sin(i * 1.7) * 6]; return m; });
+  // marker ring around the target when marked / locked
+  const lockRing = new THREE.Mesh(new THREE.TorusGeometry(5, 0.18, 4, 4), new THREE.MeshBasicMaterial({ color: 0x3cff9a, transparent: true, opacity: 0 }));
+  scene.add(lockRing);
+
+  const toScene = (x, y, z) => new THREE.Vector3(x * SCALE, y * SCALE + 2.9, z * SCALE);
+  const launcherWorld = () => { const v = new THREE.Vector3(); lPitch.getWorldPosition(v); return v; };
+  const bez = (a, b, c, u) => a.clone().multiplyScalar((1 - u) * (1 - u)).add(b.clone().multiplyScalar(2 * u * (1 - u))).add(c.clone().multiplyScalar(u * u));
+
+  function missileAt(t) {
+    const u = clamp((t - T_FIRE) / (T_HIT - T_FIRE), 0, 1);
+    const tg = target(t), end = toScene(tg.x, tg.y, tg.z);
+    const p0 = new THREE.Vector3(11, 2.6, 0);
+    const a = target(T_FIRE + 2.2);
+    const dir = toScene(a.x, a.y + 40, a.z).sub(p0).normalize();
+    const p1 = p0.clone().add(dir.multiplyScalar(26)).add(new THREE.Vector3(0, 10, 0));
+    return bez(p0, p1, end, 1 - Math.pow(1 - u, 1.6));
+  }
+
+  // camera keyframes per phase: [pos, target]
+  const CAM = [
+    [[-55, 30, -45], [10, 5, 15]],
+    [[-40, 22, -40], [20, 8, 30]],
+    [[-6, 12, -24], [8, 3, 4]],
+    [[-10, 16, -30], [30, 10, 40]],
+    [[2, 9, -20], [10, 3, 2]],
+    [[16, 8, -18], [12, 3, 2]],
+    [[-20, 22, -30], [40, 14, 60]],
+    [[-10, 26, -20], [50, 16, 70]],
+  ];
+  let follow = true;
+  controls.addEventListener("start", () => { follow = false; document.getElementById("follow").checked = false; });
+  const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3();
+  function cameraFor(t, snap) {
+    const i = phaseAt(t), j = Math.min(i + 1, CAM.length - 1);
+    const t0 = PHASES[i].t, t1 = i + 1 < PHASES.length ? PHASES[i + 1].t : LOOP;
+    const w = smooth(t1 - Math.min(1.6, (t1 - t0) * 0.5), t1, t);
+    const lp = (a, b) => new THREE.Vector3(...a).lerp(new THREE.Vector3(...b), w);
+    camPos.copy(lp(CAM[i][0], CAM[j][0])); camTgt.copy(lp(CAM[i][1], CAM[j][1]));
+    if (snap) { camera.position.copy(camPos); controls.target.copy(camTgt); }
+    else { camera.position.lerp(camPos, 0.08); controls.target.lerp(camTgt, 0.08); }
+  }
+
+  function update3D(s, snap) {
+    const t = s.t;
+    searchRot.rotation.y = -s.searchAz * D2R;
+    dish.rotation.y = -s.dishAz * D2R;
+    beamPivot.rotation.set(0, -s.dishAz * D2R, s.dishEl * D2R);
+    beamMat.color.set(s.locked ? 0x3cff9a : 0x7fd3ff);
+    beamMat.opacity = t < 8 ? 0.03 : s.locked ? 0.16 : 0.1;
+    lBase.rotation.y = -s.launch.az * D2R;
+    lPitch.rotation.z = s.launch.el * D2R;
+
+    const tp = toScene(s.tg.x, s.tg.y, s.tg.z);
+    tgt.visible = s.alive;
+    tgt.position.copy(tp);
+    tgt.rotation.y = -(s.tg.az + 180) * D2R;
+    tBlink.visible = Math.floor(t * 3) % 2 === 0;
+
+    // IFF rings travel along the beam toward the target
+    rings.forEach((r, i) => {
+      const u = (t - 12.4 - i * 0.18) / 0.9;
+      const on = u > 0 && u < 1;
+      r.material.opacity = on ? 0.7 * (1 - u) : 0;
+      if (on) {
+        const p = new THREE.Vector3(0, 2.9, 0).lerp(tp, u);
+        r.position.copy(p); r.lookAt(tp); r.scale.setScalar(1 + u * 5);
+      }
+    });
+    // lock ring
+    lockRing.position.copy(tp); lockRing.lookAt(camera.position);
+    lockRing.material.opacity = s.locked ? 0.9 : s.inGate ? 0.5 : 0;
+    lockRing.material.color.set(s.locked ? 0x3cff9a : 0x7fd3ff);
+    lockRing.rotation.z = s.locked ? Math.PI / 4 : 0;
+
+    // missile + trail
+    const flying = t >= T_FIRE && t < T_HIT;
+    missile.visible = flying;
+    trail.visible = t >= T_FIRE && t < T_HIT + 2.5;
+    if (trail.visible) {
+      const arr = trailGeo.attributes.position.array;
+      const tEnd = Math.min(t, T_HIT);
+      for (let k = 0; k < TRAIL_N; k++) {
+        const tk = T_FIRE + (tEnd - T_FIRE) * (k / (TRAIL_N - 1));
+        const p = missileAt(tk); arr[k * 3] = p.x; arr[k * 3 + 1] = p.y; arr[k * 3 + 2] = p.z;
+      }
+      trailGeo.attributes.position.needsUpdate = true;
+      trailGeo.computeBoundingSphere();
+      trail.material.opacity = t < T_HIT ? 0.6 : 0.6 * (1 - (t - T_HIT) / 2.5);
+    }
+    if (flying) {
+      const p = missileAt(t), q = missileAt(t + 0.05);
+      missile.position.copy(p);
+      missile.lookAt(q); missile.rotateY(-Math.PI / 2);
+    }
+    // explosion + debris
+    const e = t - T_HIT;
+    const hp = toScene(target(T_HIT).x, target(T_HIT).y, target(T_HIT).z);
+    boom.position.copy(hp);
+    boom.material.opacity = e > 0 && e < 1.6 ? 0.9 * (1 - e / 1.6) : 0;
+    boom.scale.setScalar(1 + Math.max(0, e) * 9);
+    debris.forEach(m => {
+      m.visible = e > 0 && e < 3.4;
+      if (m.visible) { const v = m.userData.v; m.position.set(hp.x + v[0] * e, hp.y + v[1] * e - 9.8 * e * e, hp.z + v[2] * e); m.rotation.set(e * 3, e * 2, 0); }
+    });
+    if (follow) cameraFor(t, snap);
+  }
+
+  // ---------------------------------------------------------------- CRT screens (same beam model as FcSignalModel)
+  const AMBER = [255, 168, 38], BG = [14, 11, 7];
+  const hash = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; h ^= h >>> 16; return ((h >>> 0) % 65536) / 65535; };
+  const noise = (f, x, y) => { const r = hash(f, x, y); return r * r; };
+  const HALF = 2.4, SIDELOBE = 0.05;
+  function beamGain(off) {
+    const u = Math.abs(off) / HALF;
+    if (u < 2) { const c = Math.cos(Math.PI * u / 4); return c * c; }
+    if (u >= 8) return 0;
+    const s = Math.sin(Math.PI * u / 2); return SIDELOBE * s * s / (u - 1);
+  }
+  const snrAt = r => 6 * Math.pow(2600 / Math.max(300, r), 4);
+  const ampOf = snr => Math.min(1, snr / (snr + 4));
+  const clutterAz = az => 0.25 + 0.35 * hash(Math.floor(wrap(az) / 7.5), 9, 3);
+
+  function crt(id) { const c = document.getElementById(id); const g = c.getContext("2d"); return { c, g, w: c.width, h: c.height, img: g.createImageData(c.width, c.height) }; }
+  const ppi = crt("ppi"), fcaz = crt("fcaz"), fcr = crt("fcr");
+  function put(img, x, y, a) {
+    if (x < 0 || y < 0 || x >= img.width || y >= img.height || a <= 0) return;
+    const i = (y * img.width + x) * 4, k = Math.min(1, a);
+    img.data[i] = Math.max(img.data[i], BG[0] + (AMBER[0] - BG[0]) * k);
+    img.data[i + 1] = Math.max(img.data[i + 1], BG[1] + (AMBER[1] - BG[1]) * k);
+    img.data[i + 2] = Math.max(img.data[i + 2], BG[2] + (AMBER[2] - BG[2]) * k);
+    img.data[i + 3] = 255;
+  }
+  function clear(sc) { const d = sc.img.data; for (let i = 0; i < d.length; i += 4) { d[i] = BG[0]; d[i + 1] = BG[1]; d[i + 2] = BG[2]; d[i + 3] = 255; } }
+  const txt = (g, s, x, y, c, al) => { g.font = "10px 'Share Tech Mono', monospace"; g.fillStyle = c || "#ffa826"; g.textAlign = al || "left"; g.fillText(s, x, y); };
+
+  function drawPPI(s) {
+    clear(ppi);
+    const { w, h, img } = ppi, cx = w / 2, cy = h / 2, R = w / 2 - 6, RMAX = 4000, f = Math.floor(s.t * 12);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy);
+      if (r > R) continue;
+      const az = wrap(Math.atan2(dy, dx) / D2R);
+      const behind = wrap(s.searchAz - az);                       // degrees since the sweep passed
+      let a = 0.05 * noise(f, x, y);
+      if (behind < 50) a += 0.22 * (1 - behind / 50);
+      if (Math.abs(r - R * 0.25) < 0.5 || Math.abs(r - R * 0.5) < 0.5 || Math.abs(r - R * 0.75) < 0.5) a += 0.22;
+      if (r < R * 0.16) a += clutterAz(az) * 0.6 * (1 - r / (R * 0.16)) * Math.exp(-behind / 120);
+      put(img, x, y, a);
+    }
+    // target blip: painted when the sweep passed it, then decays
+    if (s.alive) {
+      const ago = wrap(s.searchAz - s.tg.az) / 60;
+      const rr = s.tg.rh / RMAX * R, bx = cx + Math.cos(s.tg.az * D2R) * rr, by = cy + Math.sin(s.tg.az * D2R) * rr;
+      const a = Math.exp(-ago / 2.5);
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) put(img, Math.round(bx + dx), Math.round(by + dy), a * Math.exp(-(dx * dx) / 5 - (dy * dy) / 2));
+    }
+    ppi.g.putImageData(img, 0, 0);
+    const g = ppi.g;
+    if (s.marked || (s.t >= 6 && s.alive)) {
+      const rr = s.tg.rh / RMAX * R, bx = cx + Math.cos(s.tg.az * D2R) * rr, by = cy + Math.sin(s.tg.az * D2R) * rr;
+      g.strokeStyle = "#ffee66"; g.lineWidth = 1;
+      g.strokeRect(Math.round(bx) - 6.5, Math.round(by) - 6.5, 13, 13);
+      if (s.marked) { g.setLineDash([2, 3]); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(s.tg.az * D2R) * R, cy + Math.sin(s.tg.az * D2R) * R); g.stroke(); g.setLineDash([]); }
+    }
+    if (s.t >= 8 && s.t < T_HIT + 1) {   // FCR heading tick on the rim
+      g.strokeStyle = s.locked ? "#3cff9a" : "#7fd3ff"; g.beginPath();
+      g.moveTo(cx + Math.cos(s.dishAz * D2R) * (R - 8), cy + Math.sin(s.dishAz * D2R) * (R - 8));
+      g.lineTo(cx + Math.cos(s.dishAz * D2R) * (R + 2), cy + Math.sin(s.dishAz * D2R) * (R + 2)); g.stroke();
+    }
+    txt(g, "SCAN 4KM", 6, 12); txt(g, s.marked ? "MARK" : "", w - 6, 12, "#ffee66", "right");
+  }
+
+  function drawFcAz(s) {
+    clear(fcaz);
+    const { w, h, img, g } = fcaz, x0 = 6, x1 = w - 7, yT = 16, yB = h - 14, pw = x1 - x0, ph = yB - yT, f = Math.floor(s.t * 12);
+    const standby = s.t < 8 && !s.locked;
+    const center = s.dishAz;
+    const echo = s.alive ? ampOf(snrAt(s.tg.r)) : 0;
+    const floor = 0.05;
+    if (!standby || true) {
+      for (let y = yT; y <= yB; y++) {
+        const el = -5 + (yB - y) / ph * 50;
+        for (let x = x0; x <= x1; x++) {
+          const az = center - 30 + (x - x0) / pw * 60;
+          let a = echo * beamGain(dAng(s.tg.az, az)) * beamGain(el - s.tg.el);
+          a += clutterAz(az) * 0.4 * beamGain(el);
+          a += noise(f, x, y) * floor;
+          put(img, x, y, a * (standby ? 0.55 : 1));
+        }
+      }
+    }
+    g.putImageData(img, 0, 0);
+    g.strokeStyle = "rgba(255,168,38,0.18)";
+    for (let e = 0; e <= 40; e += 10) { const y = yB - (e + 5) / 50 * ph; g.beginPath(); g.moveTo(x0, y + 0.5); g.lineTo(x1, y + 0.5); g.stroke(); }
+    for (let a = -20; a <= 20; a += 10) { const x = x0 + (a + 30) / 60 * pw; g.beginPath(); g.moveTo(x + 0.5, yT); g.lineTo(x + 0.5, yB); g.stroke(); }
+    const col = az => x0 + (dAng(center, az) + 30) / 60 * pw, row = el => yB - (clamp(el, -5, 45) + 5) / 50 * ph;
+    const gAz = s.locked ? s.tg.az : s.dishAz, gEl = s.locked ? s.tg.el : s.dishEl;
+    if (s.t >= 8 && s.t < T_HIT + 0.2) {
+      const blink = s.inGate && Math.floor(s.t * 4) % 2 === 0;
+      g.strokeStyle = blink ? "#ffffff" : "#ffee66";
+      const gx0 = col(gAz - 4), gx1 = col(gAz + 4), gy0 = row(gEl + 4), gy1 = row(gEl - 4);
+      g.strokeRect(Math.round(gx0) + 0.5, Math.round(gy0) + 0.5, Math.round(gx1 - gx0), Math.round(gy1 - gy0));
+      if (s.locked) { g.fillStyle = "#ffa826"; g.fillRect(Math.round(col(s.tg.az)) - 2, Math.round(row(s.tg.el)) - 2, 5, 5); }
+    }
+    txt(g, standby ? "FC STBY" : s.locked ? "FC TRK" : s.manual ? "FC MAN" : "FC STBY", 6, 11);
+    txt(g, Math.round(s.gateM) + "M", w - 6, 11, "#c8a060", "right");
+    txt(g, "AZ " + String(Math.round(wrap(gAz))).padStart(3, "0") + " EL " + String(Math.round(gEl)).padStart(2, "0"), 6, h - 3, "#c8a060");
+    if (s.inGate) txt(g, "IN GATE", w - 6, h - 3, "#ffa826", "right");
+  }
+
+  function drawFcRange(s) {
+    clear(fcr);
+    const { w, h, img, g } = fcr, x0 = 6, x1 = w - 7, yT = 14, yB = h - 13, pw = x1 - x0, ph = yB - yT, f = Math.floor(s.t * 12);
+    const RMAX = Math.max(2000, Math.max(s.gateM, s.locked ? s.tg.r : 0) * 1.6);
+    const azP = s.locked ? s.tg.az : s.dishAz, elP = s.locked ? s.tg.el : s.dishEl;
+    const gain = s.alive && s.t >= 8 ? ampOf(snrAt(s.tg.r)) * beamGain(dAng(s.tg.az, azP)) * beamGain(elP - s.tg.el) : 0;
+    const cell = Math.max(20, RMAX * 0.015);
+    const amp = new Float32Array(pw + 1);
+    for (let i = 0; i <= pw; i++) {
+      const r = i / pw * RMAX;
+      let a = i < pw * 0.03 ? 1 - i / (pw * 0.03) * 0.85 : 0;
+      a += clutterAz(azP) * 0.4 * beamGain(elP) * Math.exp(-r / 500);
+      if (Math.abs(r - s.tg.r) <= cell) a += gain;
+      a += noise(f, i, 0) * 0.05;
+      amp[i] = Math.min(1, a);
+    }
+    for (let km = 1; km * 1000 < RMAX; km++) { const x = Math.round(x0 + km * 1000 / RMAX * pw); for (let y = yT; y <= yB; y += 3) put(img, x, y, 0.18); }
+    let prev = null;
+    for (let i = 0; i <= pw; i++) {
+      const y = Math.round(yB - 2 - amp[i] * (ph - 4)), x = x0 + i;
+      if (prev !== null) for (let yy = Math.min(prev, y); yy <= Math.max(prev, y); yy++) put(img, x, yy, 0.95);
+      prev = y;
+    }
+    g.putImageData(img, 0, 0);
+    if (s.t >= 8 && s.t < T_HIT + 0.2) {
+      const gx = x0 + s.gateM / RMAX * pw, gh = Math.max(1.5, cell / RMAX * pw);
+      g.strokeStyle = s.inGate && Math.floor(s.t * 4) % 2 === 0 ? "#ffffff" : "#ffee66";
+      g.beginPath(); g.moveTo(gx - gh, yB - 3); g.lineTo(gx - gh, yB + 1); g.lineTo(gx + gh, yB + 1); g.lineTo(gx + gh, yB - 3); g.stroke();
+      g.setLineDash([1, 2]); g.beginPath(); g.moveTo(gx, yT); g.lineTo(gx, yB - 4); g.stroke(); g.setLineDash([]);
+    }
+    txt(g, s.locked ? "FC RNG TRK" : "FC RNG", 6, 10);
+    txt(g, "0", 6, h - 3, "#c8a060"); txt(g, (Math.round(RMAX / 100) / 10).toFixed(1) + "KM", w - 6, h - 3, "#c8a060", "right");
+  }
+
+  // ---------------------------------------------------------------- panel + timeline
+  const lamps = [...document.querySelectorAll(".lamp")];
+  const dRange = document.getElementById("dRange"), dTtg = document.getElementById("dTtg");
+  const hudL = document.getElementById("hudL"), hudR = document.getElementById("hudR");
+  const phasesEl = document.getElementById("phases");
+  PHASES.forEach((p, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = "<b>" + String(i + 1).padStart(2, "0") + " " + p.k + "</b>" + p.n;
+    li.tabIndex = 0;
+    const go = () => setTime(p.t + 0.01, true);
+    li.addEventListener("click", go);
+    li.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    phasesEl.appendChild(li);
+  });
+  const items = [...phasesEl.children];
+  const exTitle = document.getElementById("exTitle"), exText = document.getElementById("exText");
+  let lastPh = -1;
+  function updatePanel(s) {
+    const st = { ingate: s.inGate, friend: s.friend, unknown: s.unknown, lock: s.locked, away: s.away, hit: s.hit };
+    lamps.forEach(l => l.classList.toggle("on", !!st[l.dataset.k]));
+    dRange.textContent = s.locked || s.inGate ? String(Math.round(s.tg.r)).padStart(4, "0") : "----";
+    dTtg.textContent = s.ttg !== null ? s.ttg.toFixed(1) : "--";
+    hudL.textContent = PHASES[s.ph].k + (s.slave && s.t < T_HIT ? " · SLAVE" : "");
+    hudR.textContent = "T+" + s.t.toFixed(1).padStart(4, "0");
+    if (s.ph !== lastPh) {
+      lastPh = s.ph;
+      items.forEach((li, i) => { li.classList.toggle("cur", i === s.ph); li.classList.toggle("done", i < s.ph); });
+      exTitle.textContent = String(s.ph + 1).padStart(2, "0") + " · " + PHASES[s.ph].n;
+      exText.innerHTML = PHASES[s.ph].d;
+    }
+  }
+
+  // ---------------------------------------------------------------- loop
+  let t = 0, playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches, last = performance.now();
+  const playBtn = document.getElementById("play"), scrub = document.getElementById("scrub"), clock = document.getElementById("clock");
+  const slow = document.getElementById("slow"), followBox = document.getElementById("follow");
+  playBtn.textContent = playing ? "暂停" : "播放";
+  playBtn.addEventListener("click", () => { playing = !playing; playBtn.textContent = playing ? "暂停" : "播放"; last = performance.now(); });
+  scrub.addEventListener("input", () => setTime(parseFloat(scrub.value), true));
+  followBox.addEventListener("change", () => { follow = followBox.checked; if (follow) cameraFor(t, false); });
+
+  function render(snap) {
+    const s = scenario(t);
+    update3D(s, snap);
+    drawPPI(s); drawFcAz(s); drawFcRange(s);
+    updatePanel(s);
+    controls.update();
+    renderer.render(scene, camera);
+    scrub.value = t.toFixed(2);
+    clock.textContent = t.toFixed(1).padStart(4, "0") + " s";
+  }
+  function setTime(v, snap) { t = clamp(v, 0, LOOP - 0.001); render(snap); }
+
+  function resize() {
+    const r = view.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false);
+    camera.aspect = r.width / Math.max(1, r.height);
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(() => { resize(); render(false); }).observe(view);
+  resize();
+  cameraFor(0, true);
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (playing) { t += dt * (slow.checked ? 0.5 : 1); if (t >= LOOP) { t -= LOOP; lastPh = -1; } render(t < 0.15); }
+    else { controls.update(); renderer.render(scene, camera); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // capture hook (offline GIF export): render one exact time, paused
+  window.__renderAt = v => { playing = false; follow = true; setTime(v, true); };
+})();
+</script>

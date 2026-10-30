@@ -112,8 +112,12 @@ public class FcWave {
   {PixelCanvas sc=new PixelCanvas(256,192);FcScopePainter.paint(sc,tf,sf,d,v,5000);long bottom=0;for(int x=20;x<236;x++)bottom+=sc.get(x,170)&0xFF00;
    PixelCanvas blank=new PixelCanvas(256,192);FcScopePainter.paint(blank,tf,null,new ConsoleFcDisplayCache.FcDisplay(new BlockPos(1,64,1),true,false,100f,40f,2400f),v,5000);
    req(bottom>0,"az-el screen uses the full height (no strip)");}
+  {PixelCanvas zc=new PixelCanvas(512,384);PpiText.setZoom(2);FcScopePainter.paint(zc,tf,sf,d,v,5000);PpiText.setZoom(1);
+   req(lit(zc)>3*lit(clean),"close tier: 4x the pixels, same picture (lit "+lit(zc)+" vs "+lit(clean)+")");}
   if(a.length>0){CrtPhosphor ph=PpiPalette.AMBER.phosphor;ph.finish(clean,v.level(),PpiDetail.HIGH);ph.finish(jamc,v.level(),PpiDetail.HIGH);PpiPalette.CRT_GREEN.phosphor.finish(green,v.level(),PpiDetail.HIGH);
    png(clean,a[0]+"/fc3_scope_clean.png",3);png(jamc,a[0]+"/fc3_scope_jammed.png",3);png(green,a[0]+"/fc3_scope_green.png",3);
+   PixelCanvas zc=new PixelCanvas(512,384),zr=new PixelCanvas(512,192);PpiText.setZoom(2);FcScopePainter.paint(zc,tf,sf,d,v,5000);FcScopePainter.paintRange(zr,tf,sf,d,v,5000);PpiText.setZoom(1);
+   ph.finish(zc,v.level(),PpiDetail.HIGH);ph.finish(zr,v.level(),PpiDetail.HIGH);png(zc,a[0]+"/fc3_scope_close.png",1);png(zr,a[0]+"/fc3_range_close.png",1);
    ph.finish(rc,v.level(),PpiDetail.HIGH);ph.finish(rj,v.level(),PpiDetail.HIGH);png(rc,a[0]+"/fc3_range_clean.png",3);png(rj,a[0]+"/fc3_range_jammed.png",3);System.out.println("previews -> "+a[0]);}
   System.out.println("FCWAVE OK "+n+" checks");
  }

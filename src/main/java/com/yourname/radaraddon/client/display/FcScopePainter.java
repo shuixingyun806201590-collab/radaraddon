@@ -46,6 +46,7 @@ public final class FcScopePainter {
             return;
         }
         int rgb = pal.accent & 0xFFFFFF;
+        int z = PpiText.zoom(); // 近看档：标记按像素倍率放大，实际大小不变
         float center = d.az();
         boolean locked = f.lockedShipId != 0;
         float gAz = d.az(), gEl = d.el();
@@ -88,13 +89,13 @@ public final class FcScopePainter {
                 double[] a = aim(k.relX, k.relY, k.relZ);
                 int px = col((float) a[0], center, x0, pw), py = row((float) a[1], yTop, ph);
                 if (px < x0 || px > x1 || py < yTop || py > yBot) continue;
-                BScopePainter.blendRect(c, px - 1, py - 1, px + 2, py + 2, (0x99 << 24) | rgb);
+                BScopePainter.blendRect(c, px - z, py - z, px + 2 * z, py + 2 * z, (0x99 << 24) | rgb);
             }
         }
         // 锁定目标
         if (locked) {
             int px = col(gAz, center, x0, pw), py = row(gEl, yTop, ph);
-            BScopePainter.blendRect(c, px - 2, py - 2, px + 3, py + 3, 0xFF000000 | rgb);
+            BScopePainter.blendRect(c, px - 2 * z, py - 2 * z, px + 3 * z, py + 3 * z, 0xFF000000 | rgb);
         }
         // 波门
         int gx0 = col(gAz - GATE, center, x0, pw), gx1 = col(gAz + GATE, center, x0, pw);
@@ -110,8 +111,8 @@ public final class FcScopePainter {
             c.blend(gx1, y, gc);
         }
         int cx = col(gAz, center, x0, pw), cy = row(gEl, yTop, ph);
-        BScopePainter.blendRect(c, cx - 1, cy, cx + 2, cy + 1, gc);
-        BScopePainter.blendRect(c, cx, cy - 1, cx + 1, cy + 2, gc);
+        BScopePainter.blendRect(c, cx - z, cy, cx + 2 * z, cy + z, gc);
+        BScopePainter.blendRect(c, cx, cy - z, cx + z, cy + 2 * z, gc);
         // 干扰：自卫干扰机跟着目标 → 目标方位一条竖向噪声频闪（烧穿时变淡）
         if (jammed) {
             int sx = col(locked ? gAz : center, center, x0, pw);
