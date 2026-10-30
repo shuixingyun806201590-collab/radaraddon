@@ -575,8 +575,8 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 
 ## 24 游戏内说明书（10-30，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
 
-- 用户 10-30"把手册做成游戏里的说明书物品，而且动画呢"。`console_manual` 物品界面（`client/console/ConsoleManualScreen`）由一页扩成五页：**摆放**（原 D6 四个入口，不变）/ **搜索席** / **火控席**（真实部件网格的离线渲染图 + 编号 + 可滚动部件表：类型、第几列哪块板、接到核心哪个端口、怎么操作；悬停编号 / 行互相高亮，点编号滚到行，点行切到能看见它的视角）/ **流程**（摆台、搜索、火控单舰、A射B导、常见提示）/ **动画**（单舰、A射B导各 26 s，2 帧/s，阶段按钮 + 说明）。
-- 数据：`assets/radaraddon/console_manual/data.json` 只有结构（行、编号位置、帧数、阶段），由 `art/radar_console/manual/build_manual.py --game [帧目录]` 从模板导出；文字全走语言键 `console.manual.*`（中英各 119 条），部件 / 端口名复用 `item.*` 与 `console.port.*`（CRT 共用 `crt` 前缀，同 `ConsolePartPorts`）。贴图 `textures/gui/console_manual/`：6 张渲染图（640 宽）+ 104 帧（512 宽，128 色），共 ≈ 1 MB；界面关闭时 `TextureManager.release` 释放。
+- 用户 10-30"把手册做成游戏里的说明书物品，而且动画呢"。`console_manual` 物品界面（`client/console/ConsoleManualScreen`）由一页扩成五页：**摆放**（原 D6 四个入口，不变）/ **搜索席** / **火控席**（真实部件网格的离线渲染图 + 编号 + 可滚动部件表：类型、第几列哪块板、接到核心哪个端口、怎么操作；悬停编号 / 行互相高亮，点编号滚到行，点行切到能看见它的视角）/ **流程**（摆台、搜索、火控单舰、A射B导、常见提示）/ **动画**（10-30 用户纠正：要的是「操作台被操作」的动画）：搜索席 15 步、火控席 17 步、ANT 远程绑碟 6 步，真实部件模型逐步渲染（拨杆 / 旋钮 / 手轮 / 按钮 / 灯 / 数码 / 屏随操作变化，黄圈标当前操作的部件），4 帧/s，上一步 / 下一步 + 每步说明。
+- 数据：`assets/radaraddon/console_manual/data.json` 只有结构（行、编号位置、帧数、阶段），由 `art/radar_console/manual/build_manual.py --game [帧目录]` 从模板导出；文字全走语言键 `console.manual.*`（中英各 119 条），部件 / 端口名复用 `item.*` 与 `console.port.*`（CRT 共用 `crt` 前缀，同 `ConsolePartPorts`）。贴图 `textures/gui/console_manual/`：6 张渲染图（640 宽）+ 操作动画帧（512 宽，128 色）；动画由 `art/radar_console/manual/op_anim.py` 生成（步骤表 → 各部件状态变体 → A3 测试夹具 `A3_ANIM_SCRIPT` 导出真实网格 → 逐帧渲染；同时出带中文字幕的 `op_*.mp4`，并写步骤语言键）；界面关闭时 `TextureManager.release` 释放。
 - 界面数据类型全部顶层（`ConsoleManualData/Template/Shot/Row/Wire/Scenario/Line/RowBox`）。数据读不到时只剩摆放页。
 - 测试：`tools/ai/test_console_manual.py`（静态 1471 项：行 = 模板（模板改了没重导出即失败）、贴图 / 帧尺寸、编号在图内且只在自己那面、每个部件至少一处有编号、界面用到的语言键中英齐全、无嵌套 record）。界面本身运行待验；布局示意见 `art/radar_console/manual/mock_*.png`（按代码同几何离线画，非游戏截图）。
 

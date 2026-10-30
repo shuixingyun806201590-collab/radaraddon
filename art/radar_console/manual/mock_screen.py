@@ -78,22 +78,21 @@ for r in rows:
     y+=hh
 im.save(str(OUT / 'mock_fc.png'))
 # ---- anim page
-im,g,fill,text=base(4); A=D['anim']; sc=A['scenarios'][1]; t=9.6
+im,g,fill,text=base(4); A=D['anim']; sc=A['scenarios'][1]; t=sc['phases'][min(11,len(sc['phases'])-1)]+1.0
 x=left+6
-for i,s in enumerate(A['scenarios']): button(g,fill,text,x,y0,66,14,tr('console.manual.anim.'+s['id']),i!=1); x+=68
-button(g,fill,text,x+6,y0,46,14,tr('console.manual.anim.pause'),True)
-px=left+w-6-len(sc['phases'])*18
-for i in range(len(sc['phases'])): button(g,fill,text,px+i*18,y0,16,14,str(i+1),True)
+for i,s_ in enumerate(A['scenarios']): button(g,fill,text,x,y0,78,14,tr('console.manual.anim.'+s_['id']),i!=1); x+=80
+bx=left+w-6-46-2-2*20
+button(g,fill,text,bx,y0,18,14,'<',True); button(g,fill,text,bx+20,y0,46,14,tr('console.manual.anim.pause'),True); button(g,fill,text,bx+68,y0,18,14,'>',True)
 availH=top+h-6-46-(y0+18); iw=w-12; ih=round(iw*A['h']/A['w'])
 if ih>availH: ih=availH; iw=round(ih*A['w']/A['h'])
 ix=left+(w-iw)//2; iy=y0+18
 fill(ix-1,iy-1,ix+iw+1,iy+ih+1,DIM)
-f=int(t*A['fps']); pic=Image.open(R+f"textures/gui/console_manual/anim/{sc['id']}_{f:02d}.png").convert('RGB').resize((iw*S,ih*S)); im.paste(pic,(ix*S,iy*S))
-by=iy+ih+2; length=A['frames']/A['fps']; fill(ix,by,ix+iw,by+2,PANEL); fill(ix,by,ix+int(iw*t/length),by+2,AMBER)
+f=min(sc['frames']-1,int(t*A['fps'])); pic=Image.open(R+f"textures/gui/console_manual/anim/{sc['id']}_{f:02d}.png").convert('RGB').resize((iw*S,ih*S)); im.paste(pic,(ix*S,iy*S))
+by=iy+ih+2; length=sc['frames']/A['fps']; fill(ix,by,ix+iw,by+2,PANEL); fill(ix,by,ix+int(iw*t/length),by+2,AMBER)
 p=max(i for i,v in enumerate(sc['phases']) if t>=v)
-text(f"{p+1} · {tr('console.manual.anim.ab.'+str(p))}   T+{t:04.1f}",left+8,by+5,AMBER)
+text(f"{tr('console.manual.anim.'+sc['id'])} · {tr('console.manual.anim.'+sc['id']+'.'+str(p))}",left+8,by+5,AMBER)
 ty=by+16
-for s in split(tr(f'console.manual.anim.ab.{p}.d'),w-16): text(s,left+8,ty,TEXT); ty+=10
+for s_ in split(tr(f"console.manual.anim.{sc['id']}.{p}.d"),w-16): text(s_,left+8,ty,TEXT); ty+=10
 text(tr('console.manual.anim.note'),left+6,top+h-12,MUTED)
 im.save(str(OUT / 'mock_anim.png'))
 print('ok')

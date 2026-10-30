@@ -15,23 +15,22 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * 游戏内说明书数据（{@code assets/radaraddon/console_manual/data.json}，由 {@code build_manual.py --game} 从模板生成）：
- * 两个模板的渲染图 + 编号位置 + 部件表结构，动画帧数与阶段。文字全部走语言键，这里只有结构。读一次缓存；读不到返回 null（界面只剩摆放页）。
+ * 两个模板的渲染图 + 编号位置 + 部件表结构，操作动画各段帧数与各步起始秒。文字全部走语言键，这里只有结构。读一次缓存；读不到返回 null（界面只剩摆放页）。
  */
 public final class ConsoleManualData {
 
     public static final ResourceLocation FILE = new ResourceLocation("radaraddon", "console_manual/data.json");
 
     public final List<ConsoleManualTemplate> templates;
-    public final int fps, frames, animW, animH;
+    public final int fps, animW, animH;
     public final List<ConsoleManualScenario> scenarios;
 
     private static ConsoleManualData cached;
     private static boolean tried;
 
-    private ConsoleManualData(List<ConsoleManualTemplate> templates, int fps, int frames, int animW, int animH, List<ConsoleManualScenario> scenarios) {
+    private ConsoleManualData(List<ConsoleManualTemplate> templates, int fps, int animW, int animH, List<ConsoleManualScenario> scenarios) {
         this.templates = templates;
         this.fps = fps;
-        this.frames = frames;
         this.animW = animW;
         this.animH = animH;
         this.scenarios = scenarios;
@@ -85,9 +84,9 @@ public final class ConsoleManualData {
             JsonArray p = s.getAsJsonArray("phases");
             float[] ph = new float[p.size()];
             for (int i = 0; i < ph.length; i++) ph[i] = p.get(i).getAsFloat();
-            sc.add(new ConsoleManualScenario(s.get("id").getAsString(), ph));
+            sc.add(new ConsoleManualScenario(s.get("id").getAsString(), s.get("frames").getAsInt(), ph));
         }
-        return new ConsoleManualData(tpls, a.get("fps").getAsInt(), a.get("frames").getAsInt(), a.get("w").getAsInt(), a.get("h").getAsInt(), sc);
+        return new ConsoleManualData(tpls, a.get("fps").getAsInt(), a.get("w").getAsInt(), a.get("h").getAsInt(), sc);
     }
 
     /** 动画第 i 帧贴图。 */

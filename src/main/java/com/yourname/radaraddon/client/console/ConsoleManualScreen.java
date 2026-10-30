@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 操作台说明书界面（PL-008 D6；手册页 10-30）：琥珀 α 配色（荧光 #FFA826 / 底 #0E0B07，与 CRT 琥珀同源）。
  * 五页：摆放（原 D6 四个入口，发包 1 后关界面）/ 搜索席 / 火控席（真实部件模型的渲染图 + 编号 + 部件表：接线、操作）/
- * 流程（操作步骤与常见提示）/ 动画（单舰、A射B导两段逐帧）。图与表结构来自 {@link ConsoleManualData}，文字全走语言键。
+ * 流程（操作步骤与常见提示）/ 动画（操作台被一步步操作：搜索席、火控席、ANT 远程绑碟；逐帧 + 每步说明，可上一步 / 下一步）。图与表结构来自 {@link ConsoleManualData}，文字全走语言键。
  * 没对着核心打开、或不是创造模式时摆放按钮灰掉（服务端仍会再判）。
  */
 public class ConsoleManualScreen extends Screen {
@@ -377,22 +377,18 @@ public class ConsoleManualScreen extends Screen {
                 scenario = s;
                 animT = 0;
                 rebuildWidgets();
-            }).bounds(x, y0, 66, 14).build());
+            }).bounds(x, y0, 78, 14).build());
             b.active = scenario != i;
-            x += 68;
+            x += 80;
         }
+        int bx = left + w - 6 - 46 - 2 - 2 * 20;
+        addRenderableWidget(Button.builder(Component.literal("<"), z -> stepBy(-1)).bounds(bx, y0, 18, 14).build());
         addRenderableWidget(Button.builder(Component.translatable(playing ? "console.manual.anim.pause" : "console.manual.anim.play"), z -> {
             playing = !playing;
             lastNanos = 0;
             z.setMessage(Component.translatable(playing ? "console.manual.anim.pause" : "console.manual.anim.play"));
-        }).bounds(x + 6, y0, 46, 14).build());
-        float[] ph = data.scenarios.get(scenario).phases();
-        int px = left + w - 6 - ph.length * 18;
-        for (int i = 0; i < ph.length; i++) {
-            final float t = ph[i];
-            addRenderableWidget(Button.builder(Component.literal(Integer.toString(i + 1)), z -> animT = t + 0.01)
-                    .bounds(px + i * 18, y0, 16, 14).build());
-        }
+        }).bounds(bx + 20, y0, 46, 14).build());
+        addRenderableWidget(Button.builder(Component.literal(">"), z -> stepBy(1)).bounds(bx + 68, y0, 18, 14).build());
         int availH = top + h - 6 - 46 - (y0 + 18);
         imgW = w - 12;
         imgH = Math.round(imgW * data.animH / (float) data.animW);
@@ -404,14 +400,29 @@ public class ConsoleManualScreen extends Screen {
         imgY = y0 + 18;
     }
 
+    /** 当前步（按各步起始秒）。 */
+    private int currentStep(ConsoleManualScenario sc) {
+        int p = 0;
+        for (int i = 0; i < sc.phases().length; i++) if (animT >= sc.phases()[i]) p = i;
+        return p;
+    }
+
+    /** 上一步 / 下一步：跳到那一步的开头（循环）。 */
+    private void stepBy(int d) {
+        if (data == null || data.scenarios.isEmpty()) return;
+        ConsoleManualScenario sc = data.scenarios.get(scenario);
+        int n = sc.phases().length;
+        animT = sc.phases()[Math.floorMod(currentStep(sc) + d, n)] + 0.01;
+    }
+
     private void renderAnim(GuiGraphics g) {
         if (data == null || data.scenarios.isEmpty()) return;
         long now = System.nanoTime();
-        double length = data.frames / (double) data.fps;
+        ConsoleManualScenario sc = data.scenarios.get(scenario);
+        double length = sc.frames() / (double) data.fps;
         if (playing && lastNanos != 0) animT = (animT + (now - lastNanos) / 1e9) % length;
         lastNanos = playing ? now : 0;
-        ConsoleManualScenario sc = data.scenarios.get(scenario);
-        int f = Math.max(0, Math.min(data.frames - 1, (int) Math.floor(animT * data.fps)));
+        int f = Math.max(0, Math.min(sc.frames() - 1, (int) Math.floor(animT * data.fps)));
         ResourceLocation tex = ConsoleManualData.frame(sc.id(), f);
         usedTex.add(tex);
         g.fill(imgX - 1, imgY - 1, imgX + imgW + 1, imgY + imgH + 1, AMBER_DIM);
@@ -420,11 +431,10 @@ public class ConsoleManualScreen extends Screen {
         int barY = imgY + imgH + 2;
         g.fill(imgX, barY, imgX + imgW, barY + 2, PANEL);
         g.fill(imgX, barY, imgX + (int) (imgW * animT / length), barY + 2, AMBER);
-        int p = 0;
-        for (int i = 0; i < sc.phases().length; i++) if (animT >= sc.phases()[i]) p = i;
+        int p = currentStep(sc);
         int ty = barY + 5;
-        g.drawString(font, (p + 1) + " · " + Component.translatable("console.manual.anim." + sc.id() + "." + p).getString()
-                + String.format(java.util.Locale.ROOT, "   T+%04.1f", animT), left + 8, ty, AMBER, false);
+        g.drawString(font, Component.translatable("console.manual.anim." + sc.id()).getString() + " · "
+                + Component.translatable("console.manual.anim." + sc.id() + "." + p).getString(), left + 8, ty, AMBER, false);
         ty += 11;
         ty += wrapped(g, Component.translatable("console.manual.anim." + sc.id() + "." + p + ".d"), left + 8, ty, w - 16, TEXT);
         line(g, top + h - 12, Component.translatable("console.manual.anim.note"), MUTED);

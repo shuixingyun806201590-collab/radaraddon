@@ -5,7 +5,8 @@
      change without re-running `art/radar_console/manual/build_manual.py --game` fails here.
   B  every shot texture exists with the declared size; marks only reference listed parts, lie inside the picture, only on
      their own surface (desk / slant), none on the overview; every part is numbered on at least one shot.
-  C  animation: each scenario has `frames` PNGs of the declared size; phases ascending inside the loop.
+  C  operating animations (search / fc / ant): each has its `frames` PNGs of the declared size; step starts ascending
+     inside the loop; one caption key pair per step (art/radar_console/manual/op_anim.py).
   D  every language key the screen builds (tabs, shots, kinds, use.<type>, part / core port names, procedures with the
      counts hard-coded in ConsoleManualScreen, troubles, animation phases) exists in zh_cn and en_us.
 Static checks only; the GUI itself is "运行待验".
@@ -98,12 +99,13 @@ def main():
             key(f"console.manual.shot.{s['key']}")
     # ---- C animation
     a = data["anim"]
-    req(a["fps"] > 0 and a["frames"] > 0 and a["w"] > 0 and a["h"] > 0, f"anim header {a}")
-    req([s["id"] for s in a["scenarios"]] == ["solo", "ab"], "scenarios solo / ab")
+    req(a["fps"] > 0 and a["w"] > 0 and a["h"] > 0, f"anim header {a}")
+    req([s["id"] for s in a["scenarios"]] == ["search", "fc", "ant"], "operating animations search / fc / ant")
     for s in a["scenarios"]:
         ph = s["phases"]
-        req(ph == sorted(ph) and ph[0] == 0 and ph[-1] < a["frames"] / a["fps"], f"{s['id']} phases {ph}")
-        for i in range(a["frames"]):
+        req(s["frames"] > 0 and ph == sorted(ph) and ph[0] == 0 and ph[-1] < s["frames"] / a["fps"], f"{s['id']} phases {ph}")
+        req(f"console.manual.anim.{s['id']}.{len(ph)}" not in langs["zh_cn"], f"{s['id']}: more step captions than steps")
+        for i in range(s["frames"]):
             p = ASSETS / f"textures/gui/console_manual/anim/{s['id']}_{i:02d}.png"
             req(p.is_file() and png_size(p) == (a["w"], a["h"]), f"frame {p.name} missing or wrong size")
         key(f"console.manual.anim.{s['id']}")
