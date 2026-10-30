@@ -5,7 +5,7 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
-- HA-3/GA-B / GPT：D:/5-jh2-multipass，fix/heli-agm-rk-20261029；[AGM/RK/投弹](docs/ai/tasks/2026-10-29-air-strike-accuracy.md)，f32e100d；离线通过，0.1.5构建/覆盖中。
+- HA-3/GA-B / GPT：[AGM/RK/投弹](docs/ai/tasks/2026-10-29-air-strike-accuracy.md)已合f835cd48；0.1.5封存包8D84971E覆盖海猴，旧包已备份；离线过，游戏待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - JH-2 / GPT：[复核](docs/ai/reviews/2026-10-29-jh2-gpt.md)已合f105c042，离线过、实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。

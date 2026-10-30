@@ -91,13 +91,13 @@ def main():
         txt = r.stdout
         print(txt)
         val = lambda k: float(re.search(k + r" (-?[\d.]+)", txt).group(1))
-    check(abs(val("VT_LOW") - 553) < 15 and abs(val("VT_NORMAL") - 395) < 12 and abs(val("VT_HIGH") - 118) < 5,
-          "terminal speeds at sea level: low ~553, normal ~395, high ~118 m/s")
+    check(abs(val("VT_LOW") - 160) < 1 and abs(val("VT_NORMAL") - 115) < 1 and abs(val("VT_HIGH") - 35) < 1,
+          "terminal speeds at sea level: 0.1.5 low ~160, normal ~115, high ~35 m/s")
     old_level, old_toss = arrow_range(0), arrow_range(30)
     print(f"old arrow model: level {old_level:.0f} toss {old_toss:.0f}")
     check(old_toss <= old_level * 1.05, "positive control: with the old arrow physics a 30 degree toss carried no further than a level drop")
-    check(val("TOSS_LOW") > 1.8 * val("LEVEL_LOW") and val("TOSS_LOW") > 4000, "low drag: a 30 degree toss at 250 m/s from 500 m carries over 4 km, far past a level release")
-    check(val("TOSS_NORMAL") > 1.5 * val("LEVEL_NORMAL"), "normal drag: tossing still pays")
+    check(val("TOSS_LOW") > 1.5 * val("LEVEL_LOW") and 3200 < val("TOSS_LOW") < 3400, "low drag: a 30 degree toss at 250 m/s from 500 m carries 3.2-3.4 km with 0.1.5 drag, farther than level")
+    check(val("TOSS_NORMAL") > 1.3 * val("LEVEL_NORMAL") and 2300 < val("TOSS_NORMAL") < 2500, "normal drag: tossing still pays")
     check(val("LEVEL_HIGH") < 0.8 * val("LEVEL_LOW") and val("DIVE_HIGH") > val("DIVE_LOW") + 15 and val("FALL_HIGH") > val("FALL_LOW"),
           "high drag (retarded) lands short, steeper and later than a low-drag bomb from the same release")
     check(abs(val("TURN") - val("MAXTURN")) < 1e-3 and 0 < val("MAXTURN") < 3 and abs(val("SPEED_AFTER") - 12.5) < 1e-6,

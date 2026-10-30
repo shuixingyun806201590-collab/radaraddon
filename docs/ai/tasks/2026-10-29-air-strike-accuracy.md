@@ -32,7 +32,7 @@ JDAM 仿真预测自由抛物线，实际 JdamGpsSteer 却不断压向 LOS 固�
 - [x] 保留原行为断言。heli_planner入口改为新调用；HA-2替身只截取其AGM方法，GaWeapons/GaPlanner已变更由专项及GA回归覆盖；随机投弹少于旧数量因拒绝了错投，补了第2/3/5颗精确窗口案例，不降低覆盖数量门槛。
 - [x] 修复树 compileJava --offline 通过（最终新增GA回池后随整合树重编）；初次被基线 CampaignRoadCommands 的lambda捕获阻断。上游已修，最终采用上游修法。
 - [x] workspace.py check退出0；基线INDEX超限及track-damage标题超24字节，只压缩冗余状态/标题，保留事实与链接。
-- [ ] 合并树完整reobfJar/seal与部署，结果补第6段。
+- [x] 合并树完整reobfJar/seal与海猴部署，详见下方0.1.5记录。
 
 ## 6 结果
 - JDAM 81组：55/100/180m/s，80/160/250m相对高度，0/20/40°抛角，纵偏-5/0/+10格兼侧偏。旧中位26.083/p90 316.775/max382.588；新0.001/0.070/2.312格。低速低空+10格投放误差的余差保留，未加舵力。初设2格门未过，查明在原气动限制下仍余2.312，报告并以3格作本组离线门，不能称全案例2格内。
@@ -54,3 +54,7 @@ JDAM 仿真预测自由抛物线，实际 JdamGpsSteer 却不断压向 LOS 固�
 - JDAM迭代加入误差下降线搜索；只接受预测误差减小的步长。完整飞行测试从600延长至1200拍：新阻力下两个高抛案例600拍仍在下降，不能把测试超时认定为脱靶；生产滚动预测仍600拍，3格误差门未放宽。
 - HA-2入口28/数学105、GA aim29、planner202、flight28+32、heli planner68、JH-2复核9、扫射FX39及CBC签名通过。旧整文件守卫基准分别更新到上游气动698a09f9（仅MissileFlightProfiles）和已授权GA改动f32e100d；其余仍逐字保持旧基线。
 - 发布补齐：保留海猴现包已有的Flak父类字段启动修补；RackVisualShift改用已存在的安全客户端分发，修复上游删除applyClient后残留调用。无新增包字段。
+
+- 新气动旧实现反例：`--before`退出1，14个行为断言及入口接线失败。旧bomb_ballistics三个速度/射程断言仍使用10-23标尺，现按上游0.1.5终速160/115/35与抛投区间同步，其他断言保留，ALL PASS；不修改生产阻力。
+- 发布：integrate-20261014@f835cd48d1b3；reobfJar --offline含sealCores成功。jar版本0.1.5、dirty=false、CRC通过、f/r/p封存且无三个Work.class，真实CBC的Flak父类/构造/字段检查通过。
+- 已覆盖海猴mods/early-warning-0.1.5.jar，73498532字节，SHA256 `8D84971E429F12B3BB08FADD5951894AA031197C2371CC0A5423D17912A2E077`。旧0.1.4C备份在海猴radaraddon-jar-backups/20261030-0.1.5。替换前无游戏进程。只覆盖海猴；专服未同步，实际启动/命中效果待游戏验收。
