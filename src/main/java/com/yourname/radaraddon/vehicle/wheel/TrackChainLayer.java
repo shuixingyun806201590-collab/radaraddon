@@ -199,10 +199,22 @@ public final class TrackChainLayer {
 	 * &lt; 0 时不算；只算这一处板底（齿尖；竖着的板按最低点）不高过 {@code maxBottom} 的板（搭在更高处、"头顶上"的板不是这里的地面）。
 	 */
 	public double top(double qx, double qz, double grow, int skipTag, double nearShrink, double maxBottom) {
-		return top(qx, qz, grow, 0.0, skipTag, nearShrink, maxBottom);
+		return top(qx, qz, grow, 0.0, skipTag, nearShrink, maxBottom, false);
+	}
+
+	/**
+	 * 同上，{@code maxBottom} 只管陡的板（俯仰超过 {@link #NEAR_PITCH}：竖着贴坑壁 / 台阶面的那一列，最低点高过这里 = 在头顶上）；平放 / 斜放的照算
+	 * （TR-5 C R7 滚落折线抬：叠在已铺链上的照抬，列底下的不抬到列顶）。
+	 */
+	public double topSteepBelow(double qx, double qz, double grow, int skipTag, double maxBottom) {
+		return top(qx, qz, grow, 0.0, skipTag, -1.0, maxBottom, true);
 	}
 
 	private double top(double qx, double qz, double grow, double ramp, int skipTag, double nearShrink, double maxBottom) {
+		return top(qx, qz, grow, ramp, skipTag, nearShrink, maxBottom, false);
+	}
+
+	private double top(double qx, double qz, double grow, double ramp, int skipTag, double nearShrink, double maxBottom, boolean steepOnly) {
 		if (n == 0) return Double.NaN;
 		ramp = Math.max(0.0, ramp);
 		double g = Math.max(grow, 0.0) + ramp;
@@ -220,7 +232,8 @@ public final class TrackChainLayer {
 				ew = halfWidth - nearShrink;
 				near = true;
 			}
-			double h = plateTop(dx, dz, y[i], hx[i], hz[i], pitch[i], el, ew, near, ramp, maxBottom);
+			double h = plateTop(dx, dz, y[i], hx[i], hz[i], pitch[i], el, ew, near, ramp,
+					steepOnly && Math.abs(pitch[i]) <= NEAR_PITCH ? Double.POSITIVE_INFINITY : maxBottom);
 			if (h > best || Double.isNaN(best)) best = h;
 		}
 		return best;

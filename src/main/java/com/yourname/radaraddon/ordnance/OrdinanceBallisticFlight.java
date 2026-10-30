@@ -104,13 +104,18 @@ public final class OrdinanceBallisticFlight {
 	public static final int HIGH_LOFT_TICKS = 140;
 	public static final int LIFE_TICKS = 18000;
 	public static final int AGILITY_DECAY_TICKS = 12 * 20;
-	public static final double LOW_SPEED = 3.85;
-	public static final double HIGH_CRUISE = 16.8;
-	public static final double HIGH_DASH = 22.0;
-	public static final double HIGH_MAX = 32.0;
-	public static final double HIGH_THRUST = 0.12;
-	public static final double SAM_SPEED = 6.85;
-	public static final double AUTO_SPEED = 3.35;
+	/** Game scale (Mach 1 = 100 m/s). Authored BPT before the saved operator multiplier.
+	 * At the default speed x2.5: low 90, auto 80, SAM 350, high 600/750/900 m/s.
+	 * HIGH_DASH remains a compatibility constant; current flyHigh selects cruise or max.
+	 * Ordinary HE/AP assemblies use OrdinanceModuleMap instead of these guided envelopes. */
+	public static final double LOW_SPEED = 1.80;
+	public static final double HIGH_CRUISE = 12.0;
+	public static final double HIGH_DASH = 15.0;
+	public static final double HIGH_MAX = 18.0;
+	/** Game-only longitudinal retune: reaches the high-flight envelope against existing drag/turn loss. */
+	public static final double HIGH_THRUST = 0.42;
+	public static final double SAM_SPEED = 7.00;
+	public static final double AUTO_SPEED = 1.60;
 	public static final double BOOST_ACCEL = 0.10;
 	public static final double GRAVITY = 0.035;
 	public static final double PROXIMITY = 3.6;
@@ -688,7 +693,9 @@ public final class OrdinanceBallisticFlight {
 		boolean gps = tgt != null;
 		Vec3 vel = missile.getDeltaMovement();
 		if (age <= BOOST_TICKS) {
-			double spd = Math.min(AUTO_SPEED * MissileTuning.get(missile).speed(), vel.length() + BOOST_ACCEL * MissileTuning.get(missile).acceleration());
+			// Motor adds speed below its envelope; inherited overspeed is removed only by existing drag.
+			double spd = Math.max(vel.length(), Math.min(AUTO_SPEED * MissileTuning.get(missile).speed(),
+					vel.length() + BOOST_ACCEL * MissileTuning.get(missile).acceleration()));
 			Vec3 dir = vel.lengthSqr() > 1.0e-6 ? vel.normalize() : launch;
 			if (gps && age > 18) {
 				Vec3 loft = loftPoint(missile.position(), tgt, 0.32, 48.0, 220.0);
@@ -716,7 +723,9 @@ public final class OrdinanceBallisticFlight {
 	private static void steerLow(OrdinanceMissileEntity missile, CompoundTag nbt, @Nullable Vec3 tgt, Vec3 launch, int age) {
 		Vec3 vel = missile.getDeltaMovement();
 		if (age <= 18) {
-			double spd = Math.min(LOW_SPEED * MissileTuning.get(missile).speed(), vel.length() + BOOST_ACCEL * 0.85 * MissileTuning.get(missile).acceleration());
+			// Motor adds speed below its envelope; inherited overspeed is removed only by existing drag.
+			double spd = Math.max(vel.length(), Math.min(LOW_SPEED * MissileTuning.get(missile).speed(),
+					vel.length() + BOOST_ACCEL * 0.85 * MissileTuning.get(missile).acceleration()));
 			Vec3 dir = vel.lengthSqr() > 1.0e-6 ? vel.normalize() : launch;
 			dir = dir.lerp(launch, 0.28).normalize();
 			missile.setDeltaMovement(dir.scale(spd));
@@ -1040,9 +1049,10 @@ public final class OrdinanceBallisticFlight {
 		double angle = Math.acos(Mth.clamp(dir.dot(wantN), -1.0, 1.0));
 		double used = Math.min(1.0, angle / Math.max(0.01, Math.toRadians(18.0)));
 		Vec3 next = dir.lerp(wantN, Mth.clamp((float) turn, 0.02F, 0.45F)).normalize();
-		double spd2 = Mth.lerp(MissileTuning.get(e).isDefault() ? Mth.clamp((float) accel, 0.08F, 0.55F)
+		// Cruise thrust must not become an active brake on inherited platform momentum.
+		double spd2 = Math.max(spd, Mth.lerp(MissileTuning.get(e).isDefault() ? Mth.clamp((float) accel, 0.08F, 0.55F)
                 : Math.min(1, Mth.clamp((float) accel, 0.08F, 0.55F) * MissileTuning.get(e).acceleration() / MissileTuning.get(e).speed()),
-                spd, speedTarget * MissileTuning.get(e).speed());
+                spd, speedTarget * MissileTuning.get(e).speed()));
 		spd2 *= MissileDynamics.effectiveDrag(e, MissileTuning.get(e).linearDrag(0.9994)) * (1.0 - 0.025 * used * used);
 		e.setDeltaMovement(next.scale(spd2));
 	}
@@ -1088,3 +1098,4 @@ public final class OrdinanceBallisticFlight {
 		return h + LOW_AGL;
 	}
 }
+

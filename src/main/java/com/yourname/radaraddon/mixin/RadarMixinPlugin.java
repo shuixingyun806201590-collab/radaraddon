@@ -140,6 +140,13 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             }
             return true;
         }
+        if (mixinClassName.contains("MixinEmbeddiumShipRebuildOrder")) {
+            // VSR-1：VS 2.4.0 起官方按距离排序（类里有 getSquaredDistance）；2.3 beta.10..12 只 addAll 到队尾才需要补丁
+            String vsMixin = "org/valkyrienskies/mod/mixin/mod_compat/sodium/MixinRenderSectionManager.class";
+            return resourcePresent("me/jellysquid/mods/sodium/client/render/chunk/RenderSectionManager.class")
+                    && resourcePresent(vsMixin)
+                    && !resourceHasUtf8(vsMixin, "getSquaredDistance");
+        }
         if (mixinClassName.contains(".embeddium.")) {
             // 禁止 Class.forName(DefaultChunkRenderer)：会提前加载目标 → MixinTargetAlreadyLoadedException
             return resourcePresent("me/jellysquid/mods/sodium/client/SodiumClientMod.class")

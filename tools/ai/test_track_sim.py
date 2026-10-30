@@ -2024,11 +2024,31 @@ public class TrackSimProbe {
   return broke / 2000.0;
  }
 
+ /**
+  * C R7（协调定 10-30）开火时机扫描：`*Gone_ / late*Gone_ / unwind*` 各族打断 / 打掉端轮那一发晚 0 / 1 / 2 / 3 / 5 / 8 tick 各跑一遍（名字后缀
+  * ~tick，门同组；回放只录 0 那一档）。tick = 游戏 tick（20 Hz = 这里 3 步）：游戏里打中 / 断开在服务端 tick 里处理，损伤标志与地面条带同一 tick
+  * 一起交给物理（WheelBlockEntityBase：WheelSpec 里 cmd 与 ground 一起放）；这里地面只在 step % 3 == 0 重采，按 1 步挪会出现"标志已变、地面还是
+  * 上一 tick 的"（光负重轮在还没进条带的链条上掉 1 个齿高 = 0.0156 m），游戏里没有这一相位。扫描分给几个进程并行（Python 起 --jobs 个 JVM）：每个扫描项按出现顺序编号，第 SHARD_K 个进程跑编号
+  * 模 SHARD_N 余 SHARD_K 的；SHARD_K > 0 的进程只跑扫描项（sweepWorker）。
+  */
+ static final int[] SHOTS = {0, 1, 2, 3, 5, 8};
+ static int SHARD_K = 0, SHARD_N = 1, shardSeq = 0;
+ static boolean sweepWorker = false;
+ /** 这一扫描项（名字 sc）归不归本进程跑；调试时环境变量 TR5_ONLY = 正则只跑名字匹配的（--tr5 时其余缺的门不算失败）。 */
+ static boolean shard(String sc) {
+  String only = System.getenv("TR5_ONLY");
+  if (only != null && !sc.matches(only)) return false;
+  return shardSeq++ % SHARD_N == SHARD_K;
+ }
+ static String shotTag(int shot) { return shot == 0 ? "" : "~" + shot; }
+
  public static void main(String[] args) {
+  for (int i = 0; i + 2 < args.length; i++) if (args[i].equals("shard")) { SHARD_K = Integer.parseInt(args[i + 1]); SHARD_N = Integer.parseInt(args[i + 2]); }
+  sweepWorker = SHARD_K > 0 || System.getenv("TR5_ONLY") != null;
   boolean dumping = args.length > 0 && args[0].equals("dump");
-  if (!(args.length > 0 && args[0].equals("tr5"))) groundRamp();
+  if (!(args.length > 0 && args[0].equals("tr5")) && !sweepWorker) groundRamp();
   // --tr5：只跑 TR-5 断带链条场景（开发时快速看；完整验收跑全部）
-  boolean only5 = args.length > 0 && args[0].equals("tr5");
+  boolean only5 = args.length > 0 && args[0].equals("tr5") || sweepWorker;
   WheelKind[] kinds = {WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY};
   int[] widths = {4, 5};
   int[] cellsN = {5, 6};
@@ -2538,7 +2558,7 @@ public class TrackSimProbe {
     }
    }
    // TR-5 B 车速 0 / 4 / 8 m/s 匀速：上段抖动（同一帧去掉波的差）；抖动只在 > 4 m/s 出、幅值 ∝ 车速²
-   {
+   if (!sweepWorker) {
     String sc = "chainwave_" + kind.id;
     double[] acc = chainAccNew();
     for (int vi = 0; vi < 3; vi++) {
@@ -2555,7 +2575,7 @@ public class TrackSimProbe {
    }
    // TR-5 B 极端姿态扫一遍（2–6 格 × 三种预设 × 减震全压到底 / 全伸 / 交错 / 液气最高 / 随机 × 下垂 0–6 倍静载 × 波 0 / 0.6 / 最大 × 相位 × 行驶距离；
    // 侧裙全装 / 全拆 / 交错）：上段板不进轮子、不顶挡泥板、链条不断开
-   {
+   if (!sweepWorker) {
     double[] acc = chainAccNew();
     Random rnd = new Random(7);
     double smax = TrackPose.suspMax(kind), droop = -kind.sag * kind.travel * 16.0, hyd = TrackPose.hydroMax(kind) * 16.0;
@@ -2580,7 +2600,7 @@ public class TrackSimProbe {
    }
    // TR-5 B 纯状态（合成输入，帧率 60）：静置 / 猛加速（过冲）/ 上坡匀速 / 下坡匀速 / 倒车 / 抱死滑行（履带停、车身滑）/ 0–12 m/s 抖幅；
    // 同一条输入 30 / 60 / 144 帧下垂比差（帧率无关）
-   {
+   if (!sweepWorker) {
     String sc = "chainunit_" + kind.id;
     out(sc, "restTarget", unitRun(60, 0, 0.0, 0.0, 3.0)[1]);
     double[] up = unitRun(60, 1, 2.0, 0.0, 3.0);
@@ -2616,7 +2636,8 @@ public class TrackSimProbe {
    {
     double m0 = masses[ki][0];
     double[] tows = {2.0, 1.8, 1.9, 2.1, 2.2};
-    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 ? tows.length : 1); ti++) {
+    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 ? tows.length : 1); ti++) for (int shot : SHOTS) {
+     if (!shard((e == 0 ? "idlerGone_" : "sprocketGone_") + kind.id + "_" + new String[]{"flat", "kerb", "step", "revKerb"}[sc0] + (ti > 0 ? "@" + tows[ti] : "") + shotTag(shot))) continue;
      boolean front = e == 0;
      final double kerbZ = sc0 == 3 ? NC / 2.0 + 1.5 : -10.5;
      Terrain tr = sc0 == 0 ? flat() : sc0 == 2 ? (x, z) -> z < -NC / 2.0 - 1.5 ? 64.0 : 63.0
@@ -2629,14 +2650,15 @@ public class TrackSimProbe {
       while (p.pos.z > -NC - 2.5 && guard++ < 60 * 15) p.tick();
       p.rpmL = p.rpmR = 0; p.brake = 1; p.run(2.0); p.brake = 0;
      } else p.run(1.0);
+     for (int q = 0; q < 3 * shot; q++) p.tick();
      TrackUnwind u = p.shootEnd(1, front, 42 + sc0, p.shellAt(1, front, 200.0, 0.0), TrackDamage.BIG_AP, 0.3);
-     p.snapTag = (front ? "idler" : "sprocket") + sc0 + (ti > 0 ? "@" + tows[ti] : "");
+     p.snapTag = (front ? "idler" : "sprocket") + sc0 + (ti > 0 ? "@" + tows[ti] : "") + shotTag(shot);
      p.rpmL = p.rpmR = 0;
      p.towSpeed = sc0 >= 2 ? -2.0 : tows[ti]; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      WheelVec st = p.pos;
      int need = (int) Math.round(60 * (sc0 == 1 ? 7.0 : 4.0));
      for (int t = 0; t < need || u != null && u.state() != TrackUnwind.DONE && t < 60 * 25; t++) p.tick();
-     String sc = (front ? "idlerGone_" : "sprocketGone_") + kind.id + "_" + new String[]{"flat", "kerb", "step", "revKerb"}[sc0] + (ti > 0 ? "@" + tows[ti] : "");
+     String sc = (front ? "idlerGone_" : "sprocketGone_") + kind.id + "_" + new String[]{"flat", "kerb", "step", "revKerb"}[sc0] + (ti > 0 ? "@" + tows[ti] : "") + shotTag(shot);
      p.common(sc);
      out(sc, "knocked", p.gone[2 + e] ? 1 : 0);
      out(sc, "broke", u != null ? 1 : 0);
@@ -2653,15 +2675,18 @@ public class TrackSimProbe {
     // 没了的轮子——铺板点在那头的那段从最外一个还在的轮子外侧离开车（TrackUnwind.pieceSl），原来绕在没了的轮子上的那截掉到地上铺开
     // （pile），车上的板不挪；链头绕过那一点后顺着竖直那截滑下去再铺掉。之后拖到铺完。
     // 被打飞那一下（链从没了的轮子上掉下来：车上那截不动，绕在它上面的 1.4–2 m 落地）是事件，每帧的量从 2 个铺链 tick 以后起量
-    for (int e = 0; e < 2; e++) {
+    for (int e = 0; e < 2; e++) for (int shot : SHOTS) {
+     if (!shard((e == 0 ? "lateIdlerGone_" : "lateSprocketGone_") + kind.id + shotTag(shot))) continue;
      boolean front = e == 0;
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = front ? "lateIdler" : "lateSprocket";
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = (front ? "lateIdler" : "lateSprocket") + shotTag(shot);
      p.run(0.5);
      p.towSpeed = 1.0; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      int guard = 0;
      while (u.travel() < 1.0 && guard++ < 60 * 10) p.tick();
+     // C R7 开火时机扫描：打掉端轮那一发晚 shot 个 tick
+     for (int q = 0; q < 3 * shot; q++) p.tick();
      p.shootEnd(1, front, 7, p.shellAt(1, front, 200.0, 0.0), TrackDamage.BIG_AP, 0.3);
      for (int t = 0; t < 6; t++) p.tick();
      // 打掉轮子那一下（链从没了的轮子上掉下来 / 铺板点在那头的那段落地）是事件：每帧的量从下一 tick 起
@@ -2669,7 +2694,7 @@ public class TrackSimProbe {
      p.linkMax[1] = 0; p.jointMax[1] = 0; p.yawMax[1] = 0; p.overMax[1] = 0; p.floatMax[1] = 0; p.tiltMax[1] = 0; p.crossMax[1] = 0; p.tailBad[1] = 0;
      guard = 0;
      while (u.state() != TrackUnwind.DONE && guard++ < 60 * 40) p.tick();
-     String sc = (front ? "lateIdlerGone_" : "lateSprocketGone_") + kind.id;
+     String sc = (front ? "lateIdlerGone_" : "lateSprocketGone_") + kind.id + shotTag(shot);
      p.common(sc);
      out(sc, "knocked", p.gone[2 + e] ? 1 : 0);
      out(sc, "done", u.state() == TrackUnwind.DONE ? 1 : 0);
@@ -2682,7 +2707,7 @@ public class TrackSimProbe {
     // 演示"诱导轮被打飞"（H R3；--dump 时录回放）：3 m/s 开着，右侧诱导轮被大口径穿甲从外侧车头 30° 打掉（打飞扇区）——弹往车尾打，诱导轮被
     // 往自己这一排里打，撞进履带、往外 + 往上蹦出侧裙（TrackWheelKick.launch），落在车侧、车开过去它从履带外侧往后过（生产 WheelDebris，同游戏实体）；
     // 同一发断履带，断口在诱导轮弧上，断带链条边开边铺；这一侧不驱动，拖着直走到铺完，刹停。不录也跑：量轮子穿没穿本车（idlerShot_ debrisHit）
-    {
+    if (!sweepWorker) {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(1.5); p.measure = true;
      if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); p.wheelRec = new ArrayList<>(); }
@@ -2801,12 +2826,14 @@ public class TrackSimProbe {
     double pitchM = TrackPose.LINK_PITCH / 16.0, hc = TrackChainLayer.height(kind);
     // 停着断在挂着部分正中 → 0 块落地、断头下垂；拖着直走 1 m → 落地 ≈ 2 × 1 m / 节距；开够挂着部分一半长才整条落地；
     // 落地链条相邻块 ≤ 1.2 节距、不陷地 / 不悬空；铺链期间光负重轮压在自己铺下的链条上；甩掉后倒车压回链条（被顶起、不穿）
-    {
+    for (int shot : SHOTS) {
+     if (!shard("unwind_" + t + shotTag(shot))) continue;
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
-     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "unwind";
-     String sc = "unwind_" + t;
+     if (dumping && shot == 0) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
+     for (int q = 0; q < 3 * shot; q++) p.tick();
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "unwind" + shotTag(shot);
+     String sc = "unwind_" + t + shotTag(shot);
      p.run(0.2);
      double[] a0 = new double[2], b0 = new double[2], tp = new double[2];
      boolean hasA = u.tailTip(0, a0), hasB = u.tailTip(1, b0);
@@ -2839,7 +2866,7 @@ public class TrackSimProbe {
      out(sc, "chainPen", p.chainPen); out(sc, "hangJump", p.hangJump()); out(sc, "layJump", p.layJump()); out(sc, "laidJump", p.laidJump()); out(sc, "viewJump", Math.max(p.viewJ[0], p.viewJ[1]));
      p.frameOut(sc, 0, 1); p.endOut(sc, u); out(sc, "laneOff", p.laneOff(u.layer()));
      p.common(sc);
-     String sb = "chainBack_" + t;
+     String sb = "chainBack_" + t + shotTag(shot);
      p.chainPen = 0; p.chainRise = 0; p.drawPen = 0; p.wheelPen = 0;
      p.towSpeed = -1.0;
      WheelVec st = p.pos;
@@ -2851,17 +2878,19 @@ public class TrackSimProbe {
     }
     // 过坑（用户截图：沙地里 1 格深、2 格宽的坑横在车前）：断在上段车尾格上方（前段 ≈ 整个挂着部分，够铺过整个坑）→ 拖着直走过坑：
     // 前段顺着近坑壁竖着垂下去、平铺在坑底、顺着远坑壁爬上来，不平着悬在坑上（不留"一条搭在坑口、一条在坑底"），坑两头不乱堆
-    {
+    for (int shot : SHOTS) {
+     if (!shard("unwindPit_" + t + shotTag(shot))) continue;
      double zA = -NC / 2.0 - 0.5, zB = zA - 2.0;
      Terrain pit = (x, z) -> (z < zA && z > zB) ? 62.0 : 63.0;
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, pit, 0.0);
      p.run(2.0); p.measure = true;
+     for (int q = 0; q < 3 * shot; q++) p.tick();
      double[] us0 = new double[NC]; boolean[] lost0 = new boolean[NC];
-     TrackUnwind u = p.breakRow(1, TrackUnwind.topFraction(p.rowLoop(1, us0, lost0), NC, NC - 1)); p.snapTag = "pit";
+     TrackUnwind u = p.breakRow(1, TrackUnwind.topFraction(p.rowLoop(1, us0, lost0), NC, NC - 1)); p.snapTag = "pit" + shotTag(shot);
      p.towSpeed = 1.5; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      int guard = 0;
      while (u.state() != TrackUnwind.DONE && guard++ < 60 * 40) p.tick();
-     String sc = "unwindPit_" + t;
+     String sc = "unwindPit_" + t + shotTag(shot);
      TrackChainLayer L = u.layer();
      int bottom = 0, bridge = 0, wallN = 0, wallF = 0;
      for (int i = 0; i < L.count(); i++) {
@@ -2884,17 +2913,19 @@ public class TrackSimProbe {
     // 客户端中途重建（进入视距 / 区块重载 / 方块实体重建）：服务端铺到三分之一时，客户端按同步来的整份状态（TrackUnwindData，同存档格式）
     // 建本地那份，之后按滞后 LAG tick 的车身位姿接着铺：重建那一刻画面与服务端一致（不从头 begin、不把 C 段重新冻在车下），之后每 tick 板
     // 不瞬移，铺完两边每块位置一致（服务端甩出的实体换上来时不跳）
-    {
+    for (int shot : SHOTS) {
+     if (!shard("unwindSync_" + t + shotTag(shot))) continue;
      final int LAG = 2;
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "sync";
+     for (int q = 0; q < 3 * shot; q++) p.tick();
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "sync" + shotTag(shot);
      p.run(0.5);
      p.towSpeed = 1.5; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      java.util.ArrayDeque<double[]> frames = new java.util.ArrayDeque<>();
      int guard = 0, total = u.frontPlates() + u.rearPlates();
      while (u.laidCount() * 3 < total && guard++ < 60 * 40) { p.tick(); if (p.step % 3 == 0) frames.add(p.rowFrame(1, p.state())); }
-     String sc = "unwindSync_" + t;
+     String sc = "unwindSync_" + t + shotTag(shot);
      // 同步：服务端 write(clientPacket) 带的 TrackUnwindData = save()；客户端 TrackUnwind.load
      TrackUnwind c = TrackUnwind.load(kind, u.save());
      out(sc, "loaded", c != null && c.laidCount() == u.laidCount() && c.state() == u.state() ? 1 : 0);
@@ -2953,25 +2984,29 @@ public class TrackSimProbe {
      p.common(sc);
     }
     // 倒车同样两头各铺（不论前后）
-    {
+    for (int shot : SHOTS) {
+     if (!shard("unwindRev_" + t + shotTag(shot))) continue;
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "rev";
+     for (int q = 0; q < 3 * shot; q++) p.tick();
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "rev" + shotTag(shot);
      p.run(0.5);
      p.towSpeed = -1.0; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
      int guard = 0;
      while (u.travel() < 1.0 && guard++ < 60 * 10) p.tick();
-     String sc = "unwindRev_" + t;
+     String sc = "unwindRev_" + t + shotTag(shot);
      out(sc, "laid1mRel", u.laidCount() / (2.0 * 16.0 / u.plateStep()));
      p.frameOut(sc, 0, 1);
      p.common(sc);
     }
     // 断在着地区（下段排中线处）：照常绕行、0 块落地，断口转到着地区边上才开始铺（前段整条经诱导轮铺到车前）
-    {
+    for (int shot : SHOTS) {
+     if (!shard("unwindGround_" + t + shotTag(shot))) continue;
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     TrackUnwind u = p.breakRow(1, 0.0); p.snapTag = "ground";
-     String sc = "unwindGround_" + t;
+     for (int q = 0; q < 3 * shot; q++) p.tick();
+     TrackUnwind u = p.breakRow(1, 0.0); p.snapTag = "ground" + shotTag(shot);
+     String sc = "unwindGround_" + t + shotTag(shot);
      out(sc, "circulate", u.state() == TrackUnwind.CIRCULATE ? 1 : 0);
      double edge = u.gapToRearEdge();
      p.towSpeed = 1.0; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos;
@@ -2997,16 +3032,18 @@ public class TrackSimProbe {
      p.common(sc);
     }
     // 边铺边转弯（只有左侧驱动，右侧断了往右拐）：铺下的链条顺着走过的路弯着铺
-    {
+    for (int shot : SHOTS) {
+     if (!shard("unwindTurn_" + t + shotTag(shot))) continue;
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
-     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "turn";
+     if (dumping && shot == 0) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
+     for (int q = 0; q < 3 * shot; q++) p.tick();
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "turn" + shotTag(shot);
      p.rpmL = p.rpmFor(2.5); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
      double yaw0 = p.yaw();
      int guard = 0;
      while (u.state() != TrackUnwind.DONE && guard++ < 60 * 30) p.tick();
-     String sc = "unwindTurn_" + t;
+     String sc = "unwindTurn_" + t + shotTag(shot);
      // 整条铺下的链条走向转过多少（不分正反：折回叠铺的一正一反）。R2：履带横向刚（TrackUnwind.YAW_MAX），这一排绕着自己原地转（半径远小于
      // 最小横向弯曲半径）时没定住的整段被车拖着转、不在前段里弯成弧，所以按整条量（原来只量前段）
      double bend = 0;
@@ -3027,11 +3064,13 @@ public class TrackSimProbe {
     // 边铺边原地急转（用户截图：转得比链条能弯的急，铺下的链条弯成 1–1.5 格半径的 U、板扇开叠在一起、另一段横穿过去）：拖着 0.5 m/s
     // 往前、外力拧着右转 0.8 rad/s 转 90°（转弯半径 0.6 m，远小于链条最小横向弯曲半径），再直着拖到铺完。链条不折成 U、不交叉、
     // 相邻两块横向 ≤ YAW_MAX（没定住的被车拖着横滑）
-    {
+    for (int shot : SHOTS) {
+     if (!shard("unwindPivot_" + t + shotTag(shot))) continue;
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.run(2.0); p.measure = true;
-     if (dumping) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
-     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "pivot";
+     if (dumping && shot == 0) { p.rec = new ArrayList<>(); p.recEvery = 3; p.prec = new ArrayList<>(); }
+     for (int q = 0; q < 3 * shot; q++) p.tick();
+     TrackUnwind u = p.breakRow(1, Double.NaN); p.snapTag = "pivot" + shotTag(shot);
      p.run(0.5);
      p.towSpeed = 0.5; p.yawRate = -0.8;
      double yaw0 = p.yaw(), turned = 0;
@@ -3045,7 +3084,7 @@ public class TrackSimProbe {
      p.yawRate = Double.NaN; p.yawHold = 4.0; p.headHold = p.yaw(); p.laneHold = p.pos; p.towSpeed = 1.0;
      guard = 0;
      while (u.state() != TrackUnwind.DONE && guard++ < 60 * 40) p.tick();
-     String sc = "unwindPivot_" + t;
+     String sc = "unwindPivot_" + t + shotTag(shot);
      out(sc, "done", u.state() == TrackUnwind.DONE ? 1 : 0); out(sc, "turned", turned);
      double[] cq = p.chainQuality(u);
      out(sc, "gap", cq[0] / pitchM); out(sc, "overlap", p.overlap); out(sc, "sink", cq[1]); out(sc, "float", cq[2]);
@@ -3056,7 +3095,7 @@ public class TrackSimProbe {
     }
     // 验收 5：履带 / 光负重轮压上横在路上的链条（被顶起、不穿）；原地转向压在链条上不穿
     double xR = CarTireMount.anchor(W - 1, (int) BY, 0, new WheelVec(1, 0, 0), kind).x - W / 2.0;
-    for (int bare = 0; bare < 2; bare++) {
+    for (int bare = 0; bare < 2 && !sweepWorker; bare++) {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
      p.groundChains.add(p.straightChain(xR - 1.2, -NC / 2.0 - 2.5, 1, 0, 10));
      if (bare == 1) { p.dmg = new int[2 * NC]; for (int i = NC; i < 2 * NC; i++) p.dmg[i] = WheelCommand.TRACK_NO_DRIVE | WheelCommand.TRACK_BARE; }
@@ -3068,7 +3107,7 @@ public class TrackSimProbe {
      out(sc, "chainPen", p.chainPen); out(sc, "riseRel", p.chainRise / hc); out(sc, "past", -p.pos.z > NC / 2.0 + 3.5 ? 1 : 0);
      p.common(sc);
     }
-    for (int bare = 0; bare < 2; bare++) {
+    for (int bare = 0; bare < 2 && !sweepWorker; bare++) {
      TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.3);
      p.groundChains.add(p.straightChain(xR, NC / 2.0 + 1.0, 0, -1, (NC + 2) * 4 + 1));
      if (bare == 1) { p.dmg = new int[2 * NC]; for (int i = NC; i < 2 * NC; i++) p.dmg[i] = WheelCommand.TRACK_NO_DRIVE | WheelCommand.TRACK_BARE; }
@@ -3105,6 +3144,8 @@ public class TrackSimProbe {
    // 主动轮节圆 = 主动轮半径 × 16（直驱口径与画面一致）
    out("pose_" + kind.id, "sprocketPitch", Math.abs(TrackPose.sprocketRho(kind) - kind.driveRadius * 16));
   }
+  // 扫描进程只跑扫描项
+  if (sweepWorker) { System.out.println("DONE"); return; }
   // 其他种类 latGrip = 1、driveRadius = radius（求解器原式不变）
   {
    double worst = 0;
@@ -3790,6 +3831,7 @@ def main():
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--dump", help="把回放写到这个 JSON（art/track/preview/replays.json）")
     parser.add_argument("--tr5", action="store_true", help="只跑 TR-5 断带链条场景（开发用；缺的门不算失败）")
+    parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1), help="开火时机扫描分几个 JVM 并行（默认 CPU 数，最多 4）")
     args = parser.parse_args()
     jdk = args.jdk or os.environ.get("JAVA_HOME")
     suffix = ".exe" if os.name == "nt" else ""
@@ -3807,7 +3849,29 @@ def main():
         harness.write_text(SOURCE, encoding="utf-8")
         subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, files), str(harness)], check=True)
         cmd = [java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackSimProbe"] + (["dump"] if args.dump else ["tr5"] if args.tr5 else [])
-        out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+        # C R7：开火时机扫描分给 --jobs 个 JVM 并行（第 0 个跑全部其余场景 + 它那份扫描；其余只跑扫描，TrackSimProbe.shard）
+        jobs = max(1, args.jobs)
+        procs = []
+        for k in range(jobs):
+            fo = open(Path(folder) / f"out{k}.txt", "w", encoding="utf-8")
+            fe = open(Path(folder) / f"err{k}.txt", "w", encoding="utf-8")
+            procs.append((subprocess.Popen(cmd + ["shard", str(k), str(jobs)], stdout=fo, stderr=fe, text=True, encoding="utf-8"), fo, fe, k))
+        outs = []
+        for proc, fo, fe, k in procs:
+            proc.wait()
+            fo.close()
+            fe.close()
+            text = (Path(folder) / f"out{k}.txt").read_text(encoding="utf-8")
+            if proc.returncode != 0:
+                print(text[-4000:])
+                print((Path(folder) / f"err{k}.txt").read_text(encoding="utf-8")[-4000:])
+                print(f"FAILED: harness shard {k} exited {proc.returncode}")
+                sys.exit(1)
+            outs.append(text)
+        # 每个 JVM 都得跑完（任一个没打 DONE = 没跑完）
+        out = "\n".join(o if "DONE" in o else o + "\nUNFINISHED" for o in outs)
+        if not all("DONE" in o for o in outs):
+            out = out.replace("DONE", "")
         compiled = Path(folder) / "com/yourname/radaraddon/vehicle/wheel"
         nested = [c.name for c in compiled.glob("*$*.class") if not c.name.startswith("TrackSimProbe")]
     metrics, replays = {}, {}

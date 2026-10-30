@@ -1,0 +1,242 @@
+package com.yourname.radaraddon.ai.ground.gun;
+
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
+import com.yourname.radaraddon.ordnance.OrdinanceTelNestOps;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+/**
+ * GV-3: {@link GroundTurretPort} on a real turret — the blueprint's {@code ordinance_tel} (azimuth, server-authoritative
+ * servo, TK-005) carrying a CBC cannon mount (elevation) on a VS hull. Server only.
+ * <ul>
+ * <li>Commands go through the same entry points as a seated gunner / TAOV controller ({@code taov$setYaw/Pitch}, ship
+ * frame), so the TEL's sync, save and nesting behave exactly as for players.</li>
+ * <li>Gun direction and trunnion are read back from the CBC contraption itself ({@code toGlobalVector(…, 0)}, the call CBC
+ * fires with); its shipyard frame is the ship frame, and the trunnion goes through {@link VsPhysics#pointToWorld} before
+ * anything uses it (TK-001).</li>
+ * </ul>
+ * Top-level class.
+ */
+public final class GroundTurretMount implements GroundTurretPort {
+	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+	private static final java.util.Set<String> WARNED = new java.util.HashSet<>();
+	/** Contraption-local point on the bore axis this far ahead of the trunnion centre (inside the last barrel block). */
+	static final double BORE_PROBE = 5.0;
+
+	private final ServerLevel level;
+	private final long shipId;
+	private final BlockPos telYard;
+	private final float yawSlew;
+	@Nullable
+	private Object ship;
+	@Nullable
+	private OrdinanceTelBlockEntity tel;
+	@Nullable
+	private PitchOrientedContraptionEntity poce;
+	@Nullable
+	private MountedBigCannonContraption cannon;
+	private double sentYaw = Double.NaN, sentPitch = Double.NaN;
+	private long resolvedAt = Long.MIN_VALUE;
+
+	public GroundTurretMount(ServerLevel level, long shipId, BlockPos telYard, double yawSlewDps) {
+		this.level = level;
+		this.shipId = shipId;
+		this.telYard = telYard.immutable();
+		this.yawSlew = (float) yawSlewDps;
+	}
+
+	public long shipId() {
+		return shipId;
+	}
+
+	public BlockPos telYard() {
+		return telYard;
+	}
+
+	/** Re-finds hull, TEL and gun once per tick (they can be unloaded, reassembled or shot away at any time). */
+	private void resolve() {
+		long now = level.getGameTime();
+		if (resolvedAt == now) {
+			return;
+		}
+		resolvedAt = now;
+		ship = VsPhysics.loadedShipById(level, shipId);
+		tel = null;
+		poce = null;
+		cannon = null;
+		if (ship == null) {
+			return;
+		}
+		Level yard = VsPhysics.shipLevel(level, ship);
+		BlockEntity be = ExistingBlockEntities.get(yard, telYard);
+		if (!(be instanceof OrdinanceTelBlockEntity t) || !t.taov$isAssembled()) {
+			return;
+		}
+		tel = t;
+		for (AbstractContraptionEntity e : OrdinanceTelNestOps.tree(t.moved())) {
+			if (e instanceof PitchOrientedContraptionEntity p && p.isAlive()
+					&& p.getContraption() instanceof MountedBigCannonContraption c) {
+				poce = p;
+				cannon = c;
+				break;
+			}
+		}
+		if (cannon != null && Math.abs(t.slewDegPerSec() - yawSlew) > 0.01F) {
+			t.setServo(t.targetAngle(), yawSlew, -180.0F, 180.0F);
+		}
+	}
+
+	@Override
+	public boolean alive() {
+		resolve();
+		return ship != null && tel != null && poce != null && cannon != null;
+	}
+
+	@Override
+	public long gameTime() {
+		return level.getGameTime();
+	}
+
+	@Override
+	public double[] shipRotation() {
+		resolve();
+		Quaterniond q = VsPhysics.rotation(ship);
+		return new double[] {q.x, q.y, q.z, q.w};
+	}
+
+	@Override
+	public double[] shipOmega() {
+		resolve();
+		Vec3 w = ship == null ? Vec3.ZERO : VS2ReflectionHelper.getShipOmega(ship);
+		return new double[] {w.x, w.y, w.z};
+	}
+
+	@Override
+	public double[] shipWorld() {
+		resolve();
+		Vec3 p = VsPhysics.worldPos(ship);
+		return p == null ? null : new double[] {p.x, p.y, p.z};
+	}
+
+	@Override
+	public double[] pointVelocity(double[] worldPoint) {
+		resolve();
+		Vec3 v = VsPhysics.pointVelocity(ship, new Vec3(worldPoint[0], worldPoint[1], worldPoint[2]));
+		return new double[] {v.x, v.y, v.z};
+	}
+
+	@Override
+	public double[] trunnionWorld() {
+		resolve();
+		Vec3 yard = trunnionYard();
+		Vec3 w = yard == null || ship == null ? null : VsPhysics.pointToWorld(ship, yard, false);
+		return w == null ? null : new double[] {w.x, w.y, w.z};
+	}
+
+	@Override
+	public double gunYawLocal() {
+		double[] d = boreLocal();
+		return d == null ? 0.0 : GroundGunFrame.yawDeg(d);
+	}
+
+	@Override
+	public double gunPitchLocal() {
+		double[] d = boreLocal();
+		return d == null ? 0.0 : GroundGunFrame.pitchDeg(d);
+	}
+
+	@Override
+	public void command(double yawLocal, double pitchLocal, double yawSlewDps, boolean urgent) {
+		resolve();
+		OrdinanceTelBlockEntity t = tel;
+		if (t == null) {
+			return;
+		}
+		// Same entry points (and frame) as the gunner seat / TAOV controller; each TEL target change is one BE packet.
+		if (Double.isNaN(sentYaw) || Math.abs(GroundGunFrame.wrap(yawLocal - sentYaw)) > 1.0e-4) {
+			t.taov$setYaw((float) yawLocal);
+			sentYaw = yawLocal;
+		}
+		if (Double.isNaN(sentPitch) || Math.abs(pitchLocal - sentPitch) > 1.0e-6) {
+			t.taov$setPitch((float) pitchLocal);
+			sentPitch = pitchLocal;
+		}
+	}
+
+	@Override
+	public int bore() {
+		resolve();
+		return GroundGunLoader.bore(cannon);
+	}
+
+	@Override
+	public boolean insert(boolean cartridge) {
+		resolve();
+		try {
+			return GroundGunLoader.insert(cannon, poce, cartridge);
+		} catch (RuntimeException e) {
+			warnOnce("insert", e);
+			return false;
+		}
+	}
+
+	@Override
+	public boolean fire() {
+		resolve();
+		if (cannon == null || poce == null || bore() != BORE_READY || !(poce.level() instanceof ServerLevel sl)) {
+			return false;
+		}
+		try {
+			cannon.fireShot(sl, poce);
+		} catch (RuntimeException e) {
+			warnOnce("fireShot", e);
+			return false;
+		}
+		return GroundGunLoader.bore(cannon) != BORE_READY;
+	}
+
+	@Nullable
+	private Vec3 trunnionYard() {
+		PitchOrientedContraptionEntity p = poce;
+		return p == null ? null : p.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO), 0.0F);
+	}
+
+	/** Bore axis in the ship frame (the shipyard axes), measured from the contraption: what CBC will fire along. */
+	@Nullable
+	private double[] boreLocal() {
+		resolve();
+		PitchOrientedContraptionEntity p = poce;
+		MountedBigCannonContraption c = cannon;
+		if (p == null || c == null || c.initialOrientation() == null) {
+			return null;
+		}
+		Direction d = c.initialOrientation();
+		Vec3 a = p.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO), 0.0F);
+		Vec3 b = p.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO).add(d.getStepX() * BORE_PROBE, d.getStepY() * BORE_PROBE,
+				d.getStepZ() * BORE_PROBE), 0.0F);
+		Vec3 v = b.subtract(a);
+		double len = v.length();
+		return len < 1.0e-6 ? null : new double[] {v.x / len, v.y / len, v.z / len};
+	}
+
+	static void warnOnce(String where, Throwable t) {
+		synchronized (WARNED) {
+			if (!WARNED.add(where)) {
+				return;
+			}
+		}
+		LOG.warn("[GV-3] turret {} failed", where, t);
+	}
+}

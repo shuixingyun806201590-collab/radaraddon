@@ -264,38 +264,6 @@ public final class RackVisualShift {
 		return true;
 	}
 
-	/** 客户端：写入缓存并强制重建该格网格。状态没变时原版 setBlock 不会重画。 */
-	public static void applyClient(BlockPos pos, int packed) {
-		remember(pos, packed);
-		if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
-			return;
-		}
-		try {
-			net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-			if (mc.level == null || mc.levelRenderer == null || pos == null) {
-				return;
-			}
-			int x = pos.getX(), y = pos.getY(), z = pos.getZ();
-			mc.levelRenderer.setBlocksDirty(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
-			BlockEntity be = mc.level.getBlockEntity(pos);
-			if (be != null) {
-				writeForge(be, packed);
-				be.requestModelDataUpdate();
-			}
-			try {
-				Class<?> wr = Class.forName("me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer");
-				Object inst = wr.getMethod("instance").invoke(null);
-				if (inst != null) {
-					wr.getMethod("scheduleRebuildForBlockArea",
-							int.class, int.class, int.class, int.class, int.class, int.class, boolean.class)
-							.invoke(inst, x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, true);
-				}
-			} catch (Throwable ignored) {
-			}
-		} catch (Throwable ignored) {
-		}
-	}
-
 	public static void forgetWorld(Level level, BlockPos pos) {
 		if (pos == null) {
 			return;

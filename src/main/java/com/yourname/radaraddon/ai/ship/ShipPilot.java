@@ -90,6 +90,11 @@ public final class ShipPilot {
 	public boolean dead;
 	/** SH-3: the core is switched off or no longer on the hull: hand it back (may be taken again when a core is back). */
 	public boolean coreGone;
+	/** SH-4 buoyancy: the hull's measured draft this tick, the wanted draft, and whether TAOV's own buoyancy is on the hull (probed every PROBE_EVERY). */
+	private double submersion = Double.NaN, draft = ShipBuoyancyLaw.DRAFT_DEFAULT;
+	private boolean taovBuoyant;
+	private long buoyProbedAt = -1;
+	double buoyFactor;
 	private final ArrayDeque<String> log = new ArrayDeque<>();
 
 	ShipPilot(long sid, ShipLoadout loadout, Vec3 home, long source, ShipTargetPolicy policy, UUID owner) {
@@ -180,7 +185,25 @@ public final class ShipPilot {
 			return;
 		}
 		refusals = 0;
+		buoyancy(l, ship, now);
 		fire(l, ship, now, v);
+	}
+
+	/**
+	 * SH-4: keep a hull with a core afloat at the wanted draft (ShipHelm.buoyancy, then VsHelmInducer with ShipBuoyancyLaw): the draft is measured
+	 * from the hull's world box against the sea level; a hull that carries TAOV's own buoyancy (floaters / ai_manager, probed every
+	 * PROBE_EVERY ticks), or TAOV's own helm (which rights the hull itself), keeps them: the core applies nothing twice.
+	 */
+	private void buoyancy(ServerLevel l, Object ship, long now) {
+		AABB box = VsPhysics.worldBounds(ship);
+		if (box == null) return;
+		submersion = ShipBuoyancyLaw.submersion(box.minY, box.maxY, l.getSeaLevel());
+		if (buoyProbedAt < 0 || now - buoyProbedAt >= PROBE_EVERY) {
+			buoyProbedAt = now;
+			taovBuoyant = com.yourname.radaraddon.compat.taov.TaovBuoyancyProbe.taovBuoyant(ship) || ShipHelm.taovHelm(l, ship);
+		}
+		ShipHelm.buoyancy(l, ship, sid, submersion, draft, taovBuoyant);
+		buoyFactor = ShipHelm.buoyantFactor(ship);
 	}
 
 	/**
@@ -194,6 +217,7 @@ public final class ShipPilot {
 		home = new Vec3(core.centreX() + 0.5, p.y, core.centreZ() + 0.5);
 		pic.order = core.order();
 		pic.patrolRadius = core.radius();
+		draft = core.draft() / 100.0;
 		pic.goal = core.goalSet() ? new TacV(core.goalX() + 0.5, p.y, core.goalZ() + 0.5) : tv(p);
 		if (policy instanceof ShipOwnerPolicy op) {
 			op.roe = core.roe();
@@ -352,6 +376,20 @@ public final class ShipPilot {
 		return heading;
 	}
 
+	/** SH-4: the hull's measured draft (0..1; NaN before the first tick). */
+	public double submersion() {
+		return submersion;
+	}
+
+	/** SH-4: the buoyancy factor the core's inducer has settled on (1 = the hull's own displacement; 0 without an inducer). */
+	public double buoyantFactor() {
+		return buoyFactor;
+	}
+
+	public boolean taovBuoyant() {
+		return taovBuoyant;
+	}
+
 	public double speed() {
 		return speed;
 	}
@@ -400,6 +438,8 @@ public final class ShipPilot {
 		b.append("，反舰 ").append(asm).append("/").append(loadout.asmRounds).append("，防空 ").append(sam).append("/").append(loadout.samRounds);
 		b.append("，舰队 ").append(lead != null ? "随舰#" + slotIndex + "（旗舰 " + lead.sid + "）" : extLead ? "护航#" + slotIndex + "（主人）" : "旗舰/单舰");
 		b.append("，thrust ").append(String.format("%.1f", thrust)).append(" pivot ").append(String.format("%.3f", pivot)).append("（符号 ").append(pivotSign).append("）");
+		if (!Double.isNaN(submersion)) b.append("，吃水 ").append(Math.round(submersion * 100)).append("%/目标 ").append(Math.round(draft * 100)).append("%，浮力系数 ")
+				.append(String.format("%.2f", buoyFactor)).append(taovBuoyant ? "（TAOV 浮力，核心只扶正）" : "");
 		if (!steer.isEmpty()) b.append("，").append(steer);
 		if (!gunWhy.isEmpty()) b.append("，主炮：").append(gunWhy);
 		if (guns.total > 0) b.append("，火炮 ").append(guns.describe());

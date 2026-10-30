@@ -1,0 +1,97 @@
+package com.yourname.radaraddon.ai.ground.tac;
+
+/**
+ * GV-4: what one AI tank carries between ticks: its tracks (L5) and the tactical state (L6). Pure data; the planner mutates it.
+ * Top-level class.
+ */
+public final class GroundMemory {
+	public final GroundTrack[] tracks;
+	/** Primary target (track id, 0 = none) and when it was chosen. */
+	public long targetId;
+	public long targetSince = -1;
+	public GroundMode mode = GroundMode.IDLE;
+	public long modeSince = -1;
+	/** Firing position being driven to / held (NaN = none), its hull-down flag, shots fired from it and when it was chosen. */
+	public double firePosX = Double.NaN, firePosZ = Double.NaN;
+	public boolean firePosHullDown;
+	public int shotsAtPos;
+	public long firePosTick = -1;
+	/** Goal last handed to the navigation (NaN = none). */
+	public double goalX = Double.NaN, goalZ = Double.NaN;
+	/** Search: where the lost target was last predicted and since when the search runs. */
+	public double searchX, searchZ;
+	public long searchSince = -1, searchArrived = -1;
+	/** The firing position was chosen under the flank rule (a follower re-searches when the rule starts to apply). */
+	public boolean firePosFlank;
+	/** Report: planning ticks a shot was withheld for a mate in the lane. */
+	public int laneBlocks;
+	/** Patrol angle round home (rad); march waypoint index along the road route. */
+	public double patrolAngle;
+	public int marchIdx = -1;
+	public double[] marchX = new double[0], marchZ = new double[0];
+	public double marchGoalX = Double.NaN, marchGoalZ = Double.NaN;
+	/** Flank side (+1 right of the leader–target line, −1 left), chosen once per engagement. */
+	public int flankSide;
+	/** Last tick the planner ran, and the fire-position search count (report). */
+	public long lastPlanTick = -1;
+	public int scoots, firePosSearches, shots;
+	/** Report: ticks spent engaging and hull-down while engaging. */
+	public int engageTicks, hullDownTicks;
+	/** Last sense tick this vehicle ran (phase by id). */
+	public long lastSenseTick = Long.MIN_VALUE;
+
+	public GroundMemory(int maxTracks) {
+		tracks = new GroundTrack[Math.max(1, maxTracks)];
+		for (int i = 0; i < tracks.length; i++) tracks[i] = new GroundTrack();
+	}
+
+	public GroundTrack track(long id) {
+		if (id == 0) return null;
+		for (GroundTrack t : tracks) if (t.used && t.id == id) return t;
+		return null;
+	}
+
+	public GroundTrack target() {
+		return track(targetId);
+	}
+
+	/** A free slot, or the oldest track when full. */
+	public GroundTrack allocate(long id, long now) {
+		GroundTrack oldest = null;
+		for (GroundTrack t : tracks) {
+			if (!t.used) {
+				t.clear();
+				t.used = true;
+				t.id = id;
+				t.firstSeen = now;
+				return t;
+			}
+			if (oldest == null || t.lastSeen < oldest.lastSeen) oldest = t;
+		}
+		oldest.clear();
+		oldest.used = true;
+		oldest.id = id;
+		oldest.firstSeen = now;
+		return oldest;
+	}
+
+	public void setMode(GroundMode m, long now) {
+		if (mode != m) {
+			mode = m;
+			modeSince = now;
+		}
+	}
+
+	public void clearFirePos() {
+		firePosX = Double.NaN;
+		firePosZ = Double.NaN;
+		firePosHullDown = false;
+		firePosFlank = false;
+		shotsAtPos = 0;
+		firePosTick = -1;
+	}
+
+	public boolean hasFirePos() {
+		return !Double.isNaN(firePosX);
+	}
+}

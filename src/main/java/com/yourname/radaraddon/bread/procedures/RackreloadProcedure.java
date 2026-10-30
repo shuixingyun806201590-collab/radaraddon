@@ -19,7 +19,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
-import net.minecraft.client.Minecraft;
 
 import com.yourname.radaraddon.bread.cannon.RackLoadMap;
 import com.yourname.radaraddon.bread.cannon.RocketpodOps;

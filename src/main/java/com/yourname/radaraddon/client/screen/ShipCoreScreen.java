@@ -21,10 +21,10 @@ import net.minecraft.world.entity.player.Inventory;
  * owner or an operator may press (the server refuses anyone else; the buttons are greyed for them). Top-level class.
  */
 public class ShipCoreScreen extends AbstractContainerScreen<ShipCoreMenu> {
-	private static final int W = 300, H = 214, LEFT = 10, RIGHT = 150;
+	private static final int W = 300, H = 236, LEFT = 10, RIGHT = 150;
 	private EditBox xBox, zBox;
 	private Button[] orders, roes;
-	private Button onBtn, unsetBtn, claimBtn, gotoBtn, centreBtn, radMinus, radPlus;
+	private Button onBtn, unsetBtn, claimBtn, gotoBtn, centreBtn, radMinus, radPlus, draftMinus, draftPlus;
 
 	public ShipCoreScreen(ShipCoreMenu menu, Inventory inv, Component title) {
 		super(menu, inv, title);
@@ -56,6 +56,11 @@ public class ShipCoreScreen extends AbstractContainerScreen<ShipCoreMenu> {
 				b -> send(ShipCoreCommandPacket.F_RADIUS, menu.get(ShipCoreData.RADIUS) - 100, 0, 0)));
 		radPlus = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 118, y, 18, 18, Component.literal("+"),
 				b -> send(ShipCoreCommandPacket.F_RADIUS, menu.get(ShipCoreData.RADIUS) + 100, 0, 0)));
+		y += 22;
+		draftMinus = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 60, y, 18, 18, Component.literal("-"),
+				b -> send(ShipCoreCommandPacket.F_DRAFT, menu.get(ShipCoreData.DRAFT) - 5, 0, 0)));
+		draftPlus = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 118, y, 18, 18, Component.literal("+"),
+				b -> send(ShipCoreCommandPacket.F_DRAFT, menu.get(ShipCoreData.DRAFT) + 5, 0, 0)));
 		y += 24;
 		xBox = box(x + 14, y, 44, String.valueOf(menu.get(ShipCoreData.GOAL_SET) != 0 ? menu.getInt(ShipCoreData.GOAL_X_HI, ShipCoreData.GOAL_X_LO) : 0));
 		zBox = box(x + 72, y, 44, String.valueOf(menu.get(ShipCoreData.GOAL_SET) != 0 ? menu.getInt(ShipCoreData.GOAL_Z_HI, ShipCoreData.GOAL_Z_LO) : 0));
@@ -106,6 +111,8 @@ public class ShipCoreScreen extends AbstractContainerScreen<ShipCoreMenu> {
 		for (int i = 0; i < roes.length; i++) roes[i].active = edit && i != roe;
 		radMinus.active = edit;
 		radPlus.active = edit;
+		draftMinus.active = edit;
+		draftPlus.active = edit;
 		gotoBtn.active = edit;
 		centreBtn.active = edit;
 		onBtn.active = edit;
@@ -157,14 +164,19 @@ public class ShipCoreScreen extends AbstractContainerScreen<ShipCoreMenu> {
 		y += 12;
 		boolean gs = menu.get(ShipCoreData.GOAL_SET) != 0;
 		line(g, x, y, "gui.radaraddon.ship_ai_core.goal", gs ? menu.getInt(ShipCoreData.GOAL_X_HI, ShipCoreData.GOAL_X_LO) + ", " + menu.getInt(ShipCoreData.GOAL_Z_HI, ShipCoreData.GOAL_Z_LO) : "-");
+		y += 12;
+		int sub = menu.get(ShipCoreData.SUBMERSION);
+		line(g, x, y, "gui.radaraddon.ship_ai_core.buoyancy", sub < 0 ? "-" : sub + " % / ×" + String.format("%.1f", menu.get(ShipCoreData.BUOY_FACTOR10) / 10.0));
 
 		int rx = leftPos + RIGHT;
 		g.drawString(font, Component.translatable("gui.radaraddon.ship_ai_core.order"), rx, topPos + 20, RadarWorkstationUi.MIL_MUTED, false);
 		g.drawString(font, Component.translatable("gui.radaraddon.ship_ai_core.roe"), rx, topPos + 66, RadarWorkstationUi.MIL_MUTED, false);
 		g.drawString(font, Component.translatable("gui.radaraddon.ship_ai_core.radius"), rx, topPos + 107, RadarWorkstationUi.MIL_MUTED, false);
 		g.drawCenteredString(font, menu.get(ShipCoreData.RADIUS) + " m", rx + 98, topPos + 107, RadarWorkstationUi.MIL_TEXT);
-		g.drawString(font, "X", rx + 4, topPos + 130, RadarWorkstationUi.MIL_MUTED, false);
-		g.drawString(font, "Z", rx + 62, topPos + 130, RadarWorkstationUi.MIL_MUTED, false);
+		g.drawString(font, Component.translatable("gui.radaraddon.ship_ai_core.draft"), rx, topPos + 129, RadarWorkstationUi.MIL_MUTED, false);
+		g.drawCenteredString(font, menu.get(ShipCoreData.DRAFT) + " %", rx + 98, topPos + 129, RadarWorkstationUi.MIL_TEXT);
+		g.drawString(font, "X", rx + 4, topPos + 152, RadarWorkstationUi.MIL_MUTED, false);
+		g.drawString(font, "Z", rx + 62, topPos + 152, RadarWorkstationUi.MIL_MUTED, false);
 		super.render(g, mx, my, pt);
 	}
 

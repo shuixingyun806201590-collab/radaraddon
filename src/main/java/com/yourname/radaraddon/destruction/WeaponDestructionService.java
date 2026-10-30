@@ -68,6 +68,13 @@ public final class WeaponDestructionService extends SavedData {
     private final PriorityQueue<DestructionJob> wake=new PriorityQueue<>((a,b)->Long.compare(a.seq,b.seq));
     private long nextSeq;
     private int listed,freshCursor,oldCursor,freshSlots,oldSlots,leasing;
+    /**
+     * BLAST-6 wedge watchdog: last tick a job made progress (or the queue was empty), last tick a job finished, next watchdog look;
+     * jobs expired by the stall timeout, by an OP (kicked), cells they skipped, expiries since the last watchdog line, logged expiries
+     * in this watchdog period.
+     */
+    long lastProgress,lastFinish=Long.MIN_VALUE,nextWatch,expired,kicked,skippedCells;
+    private int expiredSinceWatch,expireLines;
 
     public static WeaponDestructionService get(ServerLevel level){
         return LIVE.computeIfAbsent(level,l->l.getDataStorage().computeIfAbsent(n->load(n,l),WeaponDestructionService::new,KEY));
@@ -168,16 +175,26 @@ public final class WeaponDestructionService extends SavedData {
     }
     boolean prepareCookoff(ServerLevel root,DestructionJob job){
         var ref=job.deferredCookoff;ServerLevel level=dimension(root,ref.dimension());
-        if(level==null)return false;
+        if(level==null){
+            // BLAST-6: an expired pulse with no dimension to happen in is abandoned like one whose ship is gone.
+            if(job.expired){job.deferredCookoff=null;job.ray=job.request.profile().rays();job.skipped++;skippedCells++;return true;}
+            job.waitReason=DestructionJob.WAIT_DIMENSION;return false;
+        }
         Vec3 center=Vec3.atCenterOf(ref.pos());
         if(ref.shipId()!=0){
             Object ship=VsPhysics.shipById(level,ref.shipId());
             if(ship==null){
                 // Magazine's ship was destroyed/recycled: its remaining pulses have nowhere to happen.
                 if(shipGone(level,job,ref.shipId())){job.deferredCookoff=null;job.ray=job.request.profile().rays();return true;}
-                unknown++;return false;
+                // BLAST-6: an unloaded ship waits for its reload only until the job expires.
+                if(job.expired){job.deferredCookoff=null;job.ray=job.request.profile().rays();job.skipped++;skippedCells++;return true;}
+                unknown++;job.waitReason=DestructionJob.WAIT_COOKOFF;return false;
             }
-            center=VsPhysics.pointToWorld(ship,center,false);if(center==null){unknown++;return false;}
+            center=VsPhysics.pointToWorld(ship,center,false);
+            if(center==null){
+                if(job.expired){job.deferredCookoff=null;job.ray=job.request.profile().rays();job.skipped++;skippedCells++;return true;}
+                unknown++;job.waitReason=DestructionJob.WAIT_TRANSFORM;return false;
+            }
         }
         var old=job.request;job.request=new DestructionRequest(old.id(),old.source(),old.owner(),old.seed(),center,old.direction(),old.profile(),old.incident(),old.snapshot());
         hold.add(job); // BLAST-3: it now holds overlapping blasts around its real centre
@@ -201,7 +218,8 @@ public final class WeaponDestructionService extends SavedData {
 
     boolean resolveDomains(ServerLevel level,DestructionJob job){
         var iterator=job.pendingShips.iterator();
-        boolean over=shipWaitOver(level,job);
+        boolean over=shipWaitOver(level,job)||job.expired;
+        job.waitReason=DestructionJob.WAIT_SHIPS;
         while(iterator.hasNext()){
             long id=iterator.next();Object ship=VsPhysics.shipById(level,id);
             if(ship==null){
@@ -245,10 +263,15 @@ public final class WeaponDestructionService extends SavedData {
         if(job.wasAir(domain,pos))return EMPTY;
         ServerLevel level=domain.bound!=null?domain.bound:dimension(root,domain.dimension);
         if(level!=null)domain.bound=level;
-        if(level==null)return null;
+        if(level==null){
+            if(job.expired){job.skipped++;skippedCells++;job.rememberAir(domain,pos);return EMPTY;}
+            job.waitReason=DestructionJob.WAIT_DIMENSION;return null;
+        }
         if(!level.isOutsideBuildHeight(pos)&&!ready(level,job,domain.shipId,pos)){
             // Ship chunks get no lease; after the wait an unloaded ship cell counts as empty instead of stalling.
             if(shipGone(level,job,domain.shipId)||domain.shipId!=0&&shipWaitOver(level,job)){job.rememberAir(domain,pos);return EMPTY;}
+            // BLAST-6: an expired job reads what it still cannot reach as empty (counted) instead of waiting on it for ever.
+            if(job.expired){job.skipped++;skippedCells++;job.rememberAir(domain,pos);return EMPTY;}
             return null;
         }
         var state=level.isOutsideBuildHeight(pos)?Blocks.AIR.defaultBlockState():level.getBlockState(pos);
@@ -302,13 +325,18 @@ public final class WeaponDestructionService extends SavedData {
     private boolean ready(ServerLevel level,DestructionJob job,long shipId,BlockPos pos){
         if(level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)!=null)return true;
         unknown++;
-        if(shipId==0){
+        job.waitReason=shipId!=0?DestructionJob.WAIT_SHIP:DestructionJob.WAIT_TERRAIN;
+        // BLAST-6: an expired job skips the cell; parking it again would leave it unstepped (the wedge itself).
+        if(shipId==0&&!job.expired){
             // BLAST-3: the job parks on this chunk. One already leasing adds it; one from the save waits for a lease slot.
             long chunk=ChunkPos.asLong(pos.getX()>>4,pos.getZ()>>4);
-            job.park(level.dimension().location().toString(),chunk);
+            String dim=level.dimension().location().toString();
+            job.park(dim,chunk);
             if(!job.leased.isEmpty()||!job.background||leasing<DestructionSchedule.MAX_LEASING_JOBS){
                 if(leaseChunk(level,job,chunk,level.getGameTime())&&job.background)leasing++;
             }
+            var mine=job.leased.get(dim);
+            job.waitReason=mine!=null&&mine.contains(chunk)?DestructionJob.WAIT_TERRAIN:DestructionJob.WAIT_LEASE;
         }
         return false;
     }
@@ -357,7 +385,10 @@ public final class WeaponDestructionService extends SavedData {
             if(job.notBeforeTick>now)continue;
             if(job.parked()){
                 boolean look=!job.background||((now+job.seq)&(DestructionSchedule.PARK_POLL-1))==0;
-                if(!look||stillParked(level,job)){
+                // BLAST-6: a job from the save waiting for a lease slot is queueing, not stalled: its clock starts with its lease.
+                if(job.background&&job.leased.isEmpty()&&before>=DestructionSchedule.MAX_LEASING_JOBS&&job.stallSince!=Long.MIN_VALUE)job.stallSince=now;
+                if(!job.expired&&DestructionSchedule.stallOver(now,job.stallSince))expire(level,job,now,false); // unparked: it runs now and skips what it cannot reach
+                else if(!look||stillParked(level,job)){
                     // From the save, only while last tick left a lease slot (the rest wait their turn).
                     if(job.leased.isEmpty()&&now>=job.leaseRenew&&(!job.background||before<DestructionSchedule.MAX_LEASING_JOBS)){if(unleased==null)unleased=new ArrayList<>();unleased.add(job);}
                     continue;
@@ -440,9 +471,13 @@ public final class WeaponDestructionService extends SavedData {
         for(var cell:job.commits){
             if(cell.committed||cell.stale)continue;
             ServerLevel level=dimension(root,cell.ref.dimension());
-            if(level==null)return false;
+            if(level==null){
+                if(job.expired){cell.stale=true;job.skipped++;skippedCells++;continue;}
+                job.waitReason=DestructionJob.WAIT_DIMENSION;return false;
+            }
             if(!ready(level,job,cell.ref.shipId(),cell.ref.pos())){
                 if(shipGone(level,job,cell.ref.shipId())||cell.ref.shipId()!=0&&shipWaitOver(level,job)){cell.stale=true;continue;}
+                if(job.expired){cell.stale=true;job.skipped++;skippedCells++;continue;}
                 return false;
             }
         }
@@ -464,10 +499,18 @@ public final class WeaponDestructionService extends SavedData {
 
     boolean commit(ServerLevel root,DestructionJob job,DestructionCell cell){
         if(cell.stale||!(cell.kinetic?allowedContact():allowed())){stale++;return true;}
-        ServerLevel level=dimension(root,cell.ref.dimension());if(level==null)return false;
+        ServerLevel level=dimension(root,cell.ref.dimension());
+        if(level==null){
+            if(job.expired){stale++;job.skipped++;skippedCells++;return true;}
+            job.waitReason=DestructionJob.WAIT_DIMENSION;return false;
+        }
         BlockPos pos=cell.ref.pos();
         if(!ready(level,job,cell.ref.shipId(),pos)){
             if(shipGone(level,job,cell.ref.shipId())){stale++;return true;}
+            // BLAST-6: the ship wait (TK-001 invariant 3) filterEvents and sample apply to these cells; commit had none, so a hull
+            // that unloaded mid-commit (still listed by VS) kept the job, its leases and its F1 hold for ever.
+            if(cell.ref.shipId()!=0&&shipWaitOver(level,job)){stale++;return true;}
+            if(job.expired){stale++;job.skipped++;skippedCells++;return true;}
             return false;
         }
         if(level.getBlockState(pos)!=cell.state){stale++;return true;}
@@ -480,7 +523,11 @@ public final class WeaponDestructionService extends SavedData {
         if(cell.ref.shipId()!=0){
             Object ship=VsPhysics.shipAt(level,pos);
             if(VsPhysics.shipId(ship)!=cell.ref.shipId()||!VsPhysics.isShipInDimension(level,ship)){stale++;return true;}
-            world=VsPhysics.pointToWorld(ship,world,false);if(world==null)return false;
+            world=VsPhysics.pointToWorld(ship,world,false);
+            if(world==null){
+                if(shipWaitOver(level,job)||job.expired){stale++;return true;} // BLAST-6: a hull with no transform, as an unloaded one
+                job.waitReason=DestructionJob.WAIT_TRANSFORM;return false;
+            }
         }
         if(!MiluStrikeOps.mayBreakAt(root,world)||StrikeZoneOps.protectsBlocks(root,world.x,world.z)
             ||cell.state.getDestroySpeed(level,pos)<0||cell.fluid||!cell.absolute&&cell.dose<1)return true;
@@ -618,6 +665,10 @@ public final class WeaponDestructionService extends SavedData {
             visits++;if(job.commit>before)commits++;
             if(job.bfFire){job.bfFire=false;BackfaceEffect.fire(level,job);}
             service.setDirty();
+            // BLAST-6: the stall clock runs over waiting steps only; one step of progress resets it.
+            if(done||job.waits==waits){job.stallSince=Long.MIN_VALUE;job.waitReason=null;service.lastProgress=now;}
+            else if(job.stallSince==Long.MIN_VALUE)job.stallSince=now;
+            else if(!job.expired&&DestructionSchedule.stallOver(now,job.stallSince))service.expire(level,job,now,false);
             if(done){
                 if(!job.contact)trace(level,job);
                 reportBlocks(level,job);
@@ -625,15 +676,83 @@ public final class WeaponDestructionService extends SavedData {
                 service.jobs.remove(job);service.hold.remove(job);service.listed--;service.finished++;job.gone=true;service.left(job,now);
                 // Contact ids are random and never deduplicated; keeping them would evict terminal/nuke ids.
                 if(job.contact)service.pendingContacts.values().remove(job);else service.remember(job.request.id());
-                service.maxDelay=Math.max(service.maxDelay,level.getGameTime()-job.createdTick);
+                service.maxDelay=Math.max(service.maxDelay,level.getGameTime()-job.createdTick);service.lastFinish=now;
                 for(var l:levels)AmmoChunkLeases.release(l,job.request.id(),LeasePurpose.EVENT);
                 service.retire(level,now,pool,index,activeFresh,activeOld,owners);
             }else if(job.waits>waits){job.benched=now;service.retire(level,now,pool,index,activeFresh,activeOld,owners);} // next tick (on an unloaded terrain chunk it parks)
         }
         for(var job:activeFresh){job.running=false;job.urgent=false;}
         for(var job:activeOld)job.running=false;
+        for(var level:levels)get(level).watch(level,level.getGameTime());
         long elapsed=System.nanoTime()-start;
         for(var level:levels){var service=get(level);service.lastNanos=elapsed;service.maxNanos=Math.max(service.maxNanos,elapsed);service.lastVisits=visits;service.lastCommits=commits;if(visits>0){service.timings[service.timingCursor++%512]=elapsed;service.timingCount=Math.min(512,service.timingCount+1);}}
+    }
+
+    /**
+     * BLAST-6: the job stops waiting. Whatever it still cannot reach is skipped and counted (sample/filterEvents/commit/prepareCookoff),
+     * so it finishes within a few steps and releases its leases and its F1 hold. Cells it can reach still break exactly as before.
+     */
+    void expire(ServerLevel level,DestructionJob job,long now,boolean kick){
+        if(job.expired)return;
+        job.expired=true;job.unpark();
+        if(kick)kicked++;else expired++;
+        expiredSinceWatch++;
+        if(expireLines<8){
+            expireLines++;
+            var c=job.request.center();
+            RadarAddonMod.LOGGER.warn(String.format(Locale.ROOT,"[weapon-destruction] job %s %s at %.1f %.1f %.1f %s: waited %ds on %s (%s, age %ds); unreachable cells are skipped from now on",
+                job.request.id().toString().substring(0,8),job.kind(),c.x,c.y,c.z,kick?"kicked":"stalled",
+                job.stallSince==Long.MIN_VALUE?0:(now-job.stallSince)/20,job.waitReason==null?"held":job.waitReason,job.phase(),(now-job.createdTick)/20));
+        }
+    }
+
+    /** BLAST-6 (/radar_destruction kick): expire every job that is waiting (or every job with {@code all}); returns how many. */
+    public int kick(ServerLevel level,boolean all){
+        long now=level.getGameTime();int n=0;
+        for(var job:jobs)if(!job.expired&&(all||job.stallSince!=Long.MIN_VALUE||job.parked())){expire(level,job,now,true);n++;}
+        if(n>0)setDirty();
+        return n;
+    }
+
+    /** BLAST-6: one WARN a watchdog period when jobs are queued but none progressed for that long, or jobs were expired in it. */
+    void watch(ServerLevel level,long now){
+        if(jobs.isEmpty()||nextWatch==0)lastProgress=now; // nextWatch 0: first look of this session (jobs loaded from the save)
+        if(nextWatch==0)nextWatch=now+DestructionSchedule.WATCH_TICKS;
+        if(now<nextWatch)return;
+        nextWatch=now+DestructionSchedule.WATCH_TICKS;
+        boolean stuck=!jobs.isEmpty()&&now-lastProgress>=DestructionSchedule.WATCH_TICKS;
+        if(stuck||expiredSinceWatch>0)
+            RadarAddonMod.LOGGER.warn("[weapon-destruction] watchdog: "+(stuck?"no progress for "+(now-lastProgress)/20+"s, ":"")
+                +expiredSinceWatch+" job(s) expired in the last "+DestructionSchedule.WATCH_TICKS/20+"s; "+status(level,now));
+        expiredSinceWatch=0;expireLines=0;
+    }
+
+    /** BLAST-6: one-line queue state for the watchdog and /radar_destruction status. */
+    public String status(ServerLevel level,long now){
+        int fresh=0,saved=0,parked=0,held=0,waiting=0,expiring=0;Map<String,Integer> reasons=new TreeMap<>();DestructionJob oldest=null,stalled=null;
+        for(var job:jobs){
+            if(job.background)saved++;else fresh++;
+            if(job.parked())parked++;
+            if(job.expired)expiring++;
+            String why=job.waitReason;
+            if(job.stallSince!=Long.MIN_VALUE){waiting++;if(stalled==null||job.stallSince<stalled.stallSince)stalled=job;}
+            else if(!job.contact&&hold.holder(job,now)!=null){held++;why="f1-hold";}
+            if(why!=null)reasons.merge(why,1,Integer::sum);
+            if(oldest==null||job.createdTick<oldest.createdTick)oldest=job;
+        }
+        StringBuilder b=new StringBuilder();
+        b.append("queue=").append(jobs.size()).append(" fresh=").append(fresh).append(" saved=").append(saved).append(" parked=").append(parked)
+            .append(" waiting=").append(waiting).append(" held=").append(held).append(" expiring=").append(expiring).append(" reasons=").append(reasons)
+            .append(" submitted=").append(submitted).append(" finished=").append(finished).append(" expired=").append(expired).append(" kicked=").append(kicked)
+            .append(" skippedCells=").append(skippedCells).append(" stallTimeout=").append(DestructionSchedule.stallTicks()/20).append('s')
+            .append(" lastFinish=").append(lastFinish==Long.MIN_VALUE?"never":(now-lastFinish)/20+"s ago");
+        if(oldest!=null)b.append(" oldest=").append(describe(oldest,now));
+        if(stalled!=null&&stalled!=oldest)b.append(" longestWait=").append(describe(stalled,now));
+        return b.toString();
+    }
+    private static String describe(DestructionJob job,long now){
+        return job.request.id().toString().substring(0,8)+"("+job.kind()+" "+job.phase()+" age="+(now-job.createdTick)/20+"s"
+            +(job.stallSince==Long.MIN_VALUE?"":" waiting="+(now-job.stallSince)/20+"s on "+job.waitReason)+(job.expired?" expired":"")+")";
     }
 
     /** One line when a blast reached a ship or broke nothing it dosed; see DestructionTrace. */

@@ -53,6 +53,8 @@ public final class CampaignRuntime {
         CampaignWreck.tick(l,d); // shot-down aircraft spiral down before they are removed
         t=CampaignBudget.mark(CampaignBudget.WRECK,t);
         CampaignMlrs.tick(l,d); // the MLRS side mission's batteries ripple their salvos round by round
+        CampaignGroundTanks.tick(l,d); // GV-5: node T-72s as ground AI tanks (real near players, virtual elsewhere)
+        t=CampaignBudget.mark(CampaignBudget.UNITS,t);
         if(d.clock%20!=0)return;
         if(d.nodes.values().stream().filter(n->!n.depot()).count()<12)createNode(l,d);
         if(d.clock%200==0)rebalance(l,d);

@@ -66,6 +66,8 @@
 - 运行待验：第 4 段 5a–f 全部（本机无游戏）。
 
 ## 7 风险与未知
+- 10-29 用户实测①：自己的（TAOV 蓝图造的）船显示"未接管：TAOV AI 船"。根因：按 AI_INFO 名字非空拒收；已改为只拒 TAOV 池中且非玩家雇佣的船（`ShipDriver.taovOwned`），测试 A4b。若该船还带 `naval_navigator`+`ai_helm`，TAOV 脑未静音会与核心争舵，待验。
+- 10-29 用户实测②"没有浮力管制"：核心不管浮力（SH-2 设计），`VsHelmInducer` 驱动时关闭 VS 流体阻力但不碰浮力；具体现象待用户说明（下沉/上浮/潜艇深度？）后另开卡。
 - CBC 炮座 `setSpeed` 的量纲与实际转速由 CBC 决定（未反编译 CBC）；本层照抄 TAOV 的律（100/20），若实机转得过快/过慢可调 `ShipGunAccess.ROT_SPEED/SMOOTH`。就位容差 3°，CBC 自己的 pitch 限位会让解算超限的炮永远"转向中"而不开火（符合"打不到不打"）。
 - `taov$fire` 脉冲在空膛时 CBC 是否会空放药：本层先读膛（`MunitionProbe`）空膛不发脉冲；若探测标签格式变化（`CBC药…×n shell`），`loaded()` 会把带 `×0` 或 `?` 弹种判为未装填。
 - 玩家船若同时放了 TAOV 火控方块链接同一炮座，两者都写 setSpeed，本层在 LevelTick END 后写、赢一拍；建议别同时用。

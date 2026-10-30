@@ -1,0 +1,139 @@
+{
+  "id": "tutorial_carrier",
+  "title": "教程·弹射·阻拦索",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第九课：航母甲板。弹出去，钩回来。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "电磁弹射轨道朝车头方向铺一条直线，一条就是一台。8～128 格，最后 3 格是梭车刹车区。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_carrier_done",
+      "text": "控制台放旁边，贴着轨道就自动用。远一点就点「绑定轨道」，30 秒内空手右键轨道，512 米以内。",
+      "next": "n3",
+      "media": "lesson:carrier",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "飞机滑到起点：前轮离起点 1.5 米内、偏中线 1 米内、速度 ≤2 m/s，停 1 秒自动挂钩，也可以按 \\。头显上 HOOK → ALGN → LNCH。",
+      "next": "n4",
+      "media": "lesson:carrier",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "LNCH 亮了再按 \\ 弹射。V60 钮换末速 40～80 m/s，UNH 脱钩。超 5 g 或 20 MN 会拒绝。控制台按钮、红石上升沿也能弹。",
+      "next": "n5",
+      "media": "lesson:carrier",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "回收：两个阻拦索滑轮座面对面放，相距 8～64 格。空手右键换冲程 40 / 60 / 80 / 100 m，潜行右键上线 / 下线。",
+      "next": "n6",
+      "media": "lesson:carrier",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "尾钩放机腹下一格、朝机头，- 键或红石放下。≥10 m/s 才挂得住；钩上 TRAP，没钩上闪 BOLT。冲过头断索，换索 20 秒。透镜要 7×3 空地。",
+      "next": "n7",
+      "media": "lesson:carrier",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。飞机停在起点半天不挂钩，最可能？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "停得不够正",
+          "next": "n_ok"
+        },
+        {
+          "label": "末速太低",
+          "next": "n_bad"
+        },
+        {
+          "label": "没放透镜",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "末速和透镜都是后面的事。先看前轮：1.5 米、1 米、2 m/s。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_carrier_done",
+      "text": "对。挂钩只看前轮停的位置和速度。下一章：ECS 反导。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：ECS 反导",
+          "next": "@tutorial_ecs"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}

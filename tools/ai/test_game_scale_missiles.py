@@ -1,0 +1,198 @@
+"""100 m/s gameplay-scale contract and real production-kernel speed regressions.
+
+Run with JDK 17 on PATH; --source-root selects another checkout for a negative control.
+The class-name classifier, profiles and integrator are production code. Entity/NBT/log
+boundaries use test doubles. This is a speed/energy test, NOT an in-game hit-rate test:
+straight tail chases suppress gravity/turning, use 0.99 pre-step entity drag, and detect
+relative longitudinal crossing without a proximity fuse. Live registration, seekers,
+terrain, inherited velocity transforms and the separate rigid IR path need game QA.
+"""
+from pathlib import Path
+import argparse
+import json
+import shutil
+import subprocess
+import tempfile
+import test_fleet_flight as fleet
+
+ROOT = Path(__file__).resolve().parents[2]
+FLEET_CAPS = {
+    'HARPOON': 80, 'SPIKE': 70, 'ONIKS': 280, 'TERMIT': 90, 'ESSM': 350, 'SM6': 400,
+    'KH38MT': 220, 'LD10': 230, 'KH58': 300, 'KH31P': 320, 'AIM54': 400, 'AIM260': 450,
+    'R37M': 500, 'S400_40N6': 450, 'S400_48N6': 400, 'S400_9M96E2': 350, 'PAC2': 350,
+    'PAC3_MSE': 400, 'KH35U': 85, 'KH32': 450, 'VIKHR': 180,
+}
+STUBS = dict(fleet.STUBS)
+# AamKind and AgmFamily themselves are compiled; these are only MC storage/API doubles.
+STUBS['net/minecraft/nbt/CompoundTag.java'] = '''package net.minecraft.nbt;
+public class CompoundTag {
+ private final java.util.Map<String,Object> data=new java.util.HashMap<>();
+ public boolean getBoolean(String k){return Boolean.TRUE.equals(data.get(k));}
+ public void putBoolean(String k,boolean v){data.put(k,v);}
+ public String getString(String k){return data.get(k) instanceof String s?s:"";}
+ public void putString(String k,String v){data.put(k,v);}
+ public void remove(String k){data.remove(k);}
+}'''
+STUBS['net/minecraft/world/entity/Entity.java'] = '''package net.minecraft.world.entity;
+public class Entity {private final net.minecraft.nbt.CompoundTag tag=new net.minecraft.nbt.CompoundTag();
+ public net.minecraft.nbt.CompoundTag getPersistentData(){return tag;}}
+'''
+HARNESS = r'''package com.yourname.radaraddon.flight;
+import com.yourname.radaraddon.MissileFlightProfile;
+import com.yourname.radaraddon.MissileFlightProfiles;
+import com.yourname.radaraddon.fleet.FleetRound;
+import java.util.*;
+public class GameScaleProbe {
+ static int checks;
+ static void check(boolean ok,String message){checks++;if(!ok)throw new AssertionError(message);}
+ static void near(double a,double b,double tolerance,String message){check(Double.isFinite(a)&&Math.abs(a-b)<=tolerance,message+" actual="+a+" expected="+b);}
+ static double speed(FlightWrite w){return Math.sqrt(w.vx*w.vx+w.vy*w.vy+w.vz*w.vz);}
+ static FlightSample sample(MissileFlightProfile p,int tick,double velocity,boolean air,double platform){
+  var s=new FlightSample();s.aero=true;s.powered=tick<p.burnTicks();s.engineTicks=tick;s.gameTime=tick;
+  s.py=63;s.vx=velocity;s.bodyX=1;s.desiredX=1;s.gravity=true; // isolate propulsion; no gravity in this straight test
+  s.aam=air;s.speedStack=platform;s.turnScale=1;s.distAim=1e9;s.maxAoADeg=20;s.overshootRad=Math.PI;
+  s.maxSpeed=p.maxSpeed();s.minSpeed=p.minSpeed();s.thrustPerTick=p.thrustPerTick();
+  s.boostTicks=p.boostTicks();s.burnTicks=p.burnTicks();s.boostThrustMultiplier=p.boostThrustMultiplier();
+  s.poweredDrag=p.poweredDrag();s.coastDrag=p.coastDrag();s.turnEnergyLoss=p.turnEnergyLoss();
+  s.structG=p.structGMid();s.minControlSpeed=p.minControlSpeed();s.maxTurnDegPerTick=p.maxTurnDegPerTick();
+  s.maxDiveAngleDeg=p.maxDiveAngleDeg();s.dragCoeff=p.dragCoeff();s.inducedCoeff=p.inducedCoeff();
+  // Fresh authored sample every tick: tuning happens once, never compounded onto a prior sample.
+  return MissileFlightScale.WORLD_DEFAULT.apply(s);
+ }
+ static void profile(String id,MissileFlightProfile p,double expected){
+  var s=sample(p,0,1,false,0);near(s.maxSpeed*20,expected,1e-8,id+" default game cap");
+  near(s.thrustPerTick,p.thrustPerTick()*2,1e-12,id+" acceleration once");
+  near(s.dragCoeff,FlightAeroCoeff.balance(p.thrustPerTick(),p.maxSpeed())*2/6.25,1e-12,id+" authored drag balance");
+  near(s.vx,1,0,id+" no instant velocity change");
+  double velocity=1,peak=20,peakTime=0;int ticks=Math.max(3600,p.burnTicks()+1200);
+  for(int t=0;t<ticks;t++){
+   var step=sample(p,t,velocity*.99,false,0);var w=FlightKernelWork.integrate(step,1);double next=speed(w);
+   check(Double.isFinite(w.px+w.py+w.pz+w.vx+w.vy+w.vz),id+" finite at "+t);
+   check(next<=expected/20+1e-8,id+" actual speed bounded at "+t);
+   if(t>=p.burnTicks())check(next<=velocity+1e-10,id+" unpowered cannot gain energy at "+t);
+   if(next*20>peak){peak=next*20;peakTime=(t+1)/20.0;}velocity=next;
+  }
+  // Compare at the same speed: passive coefficients must actually decelerate, not merely avoid NaN.
+  var coast=sample(p,p.burnTicks(),expected/20*.7,false,0);double initial=coast.vx;
+  check(speed(FlightKernelWork.integrate(coast,1))<initial,id+" drag removes energy");
+  System.out.printf(Locale.ROOT,"FLIGHT %s %.6f %.6f %.6f %.6f%n",id,expected,peak,peakTime,p.burnTicks()/20.0);
+ }
+ static void chase(String id,MissileFlightProfile p,boolean air,double targetMps){
+  double platform=air?105.0/20:0;double velocity=air?platform:1;
+  double targetX=400,missileX=0,peak=velocity*20,elapsed=Double.NaN,remaining=400;
+  for(int tick=0;tick<p.burnTicks();tick++){
+   var s=sample(p,tick,velocity*.99,air,platform);var w=FlightKernelWork.integrate(s,1);
+   double next=speed(w),nextTarget=targetX+targetMps/20,nextMissile=missileX+w.vx;
+   check(Double.isFinite(next+nextTarget+nextMissile),id+" finite tail chase");
+   check(next<=s.maxSpeed+(air?platform:0)+1e-8,id+" chase cap");
+   peak=Math.max(peak,next*20);double nextRemaining=nextTarget-nextMissile;
+   if(nextRemaining<=0){
+    // Relative segment crossing, zero artificial fuse radius; moving target included in both endpoints.
+    double fraction=remaining/(remaining-nextRemaining);elapsed=(tick+fraction)/20;break;
+   }
+   remaining=nextRemaining;targetX=nextTarget;missileX=nextMissile;velocity=next;
+  }
+  check(Double.isFinite(elapsed),id+" closes 400m tail gap on "+targetMps+"m/s before burnout");
+  check(peak>targetMps,id+" has positive closing speed");
+  System.out.printf(Locale.ROOT,"CHASE %s %.6f %.6f %.6f%n",id,targetMps,elapsed,peak);
+ }
+ static void platform(){
+  var p=MissileFlightProfiles.forClass("Missile2tansheEntity");var s=sample(p,0,5.25,true,5.25);
+  near(s.speedStack,5.25,0,"105m/s platform cap contribution is unscaled");near(s.vx,5.25,0,"inherited velocity is unscaled");
+  near(s.maxSpeed+s.speedStack,300.0/20+5.25,1e-10,"platform added after authored cap scale");
+  var authored=new FlightSample();authored.speedStack=5.25;authored.coastCap=7.75;authored.vx=5.25;
+  MissileFlightScale.WORLD_DEFAULT.apply(authored);near(authored.coastCap,7.75,0,"measured coast cap unscaled");
+  near(authored.speedStack,5.25,0,"platform does not get a second factor");
+ }
+ public static void main(String[] args){
+  near(MissileFlightScale.WORLD_DEFAULT.speed(),2.5,0,"world preset speed unchanged");
+  near(MissileFlightScale.WORLD_DEFAULT.acceleration(),2,0,"world preset acceleration unchanged");
+  Map<FleetRound,Double> targets=new EnumMap<>(FleetRound.class);
+  __FLEET_TARGETS__
+  check(targets.size()==21,"21 guided Fleet rounds covered");
+  for(var r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided()){
+   check(targets.containsKey(r),"new guided round needs a target: "+r);profile(r.name(),r.profile(),targets.get(r));
+  }
+  var near=MissileFlightProfiles.forClass("Closemissile1tansheEntity");
+  var medium=MissileFlightProfiles.forClass("Missile2tansheEntity");
+  var far=MissileFlightProfiles.forClass("Farmissile1tansheEntity");
+  var sam=MissileFlightProfiles.forClass("Groundmissile3tansheEntity");
+  profile("GENERIC_IR",near,330);profile("GENERIC_MEDIUM",medium,300);profile("GENERIC_FAR",far,400);profile("GENERIC_SAM",sam,350);
+  profile("GENERIC_ARM",MissileFlightProfiles.forClass("ArmmissiletansheEntity"),250);
+  profile("GENERIC_AGM",MissileFlightProfiles.forClass("Agm1tansheEntity"),120);
+  profile("GENERIC_TOP_ATTACK",MissileFlightProfiles.forClass("Agm2tansheEntity"),120);
+  check(MissileFlightProfiles.forClass("Agm2tansheEntity").topAttack(),"AGM top attack classification preserved");
+  profile("GENERIC_CRUISE",MissileFlightProfiles.forClass("CruisemissiletansheEntity"),80);
+  profile("GENERIC_GROUND",MissileFlightProfiles.forClass("Groundmissile1tansheEntity"),150);
+  profile("GENERIC_CLOSE",MissileFlightProfiles.forClass("AntitanktansheEntity"),180);
+  var launcher=new net.minecraft.world.entity.Entity();launcher.getPersistentData().putBoolean("radaraddon_manpads",true);
+  profile("GENERIC_MANPADS",MissileFlightProfiles.forEntity(launcher),200);
+  profile("ORDINANCE_SAM",MissileFlightProfiles.ordinanceSam(),350);
+  var fallback=MissileFlightProfiles.forClass("UnknownProjectile");near(fallback.maxSpeed(),4,0,"fallback base cap unchanged");near(fallback.thrustPerTick(),.05,0,"fallback thrust unchanged");
+  var bomb=MissileFlightProfiles.forClass("BombtansheEntity");near(bomb.thrustPerTick(),0,0,"legacy bomb unpowered");
+  var rigidBomb=MunitionProfile.prototypeBomb();check(rigidBomb.withFlightScale(2.5,2)==rigidBomb,"unpowered rigid profile unchanged by scale");
+  platform();
+  for(double target:new double[]{60,105}){
+   chase("GENERIC_IR",near,true,target);chase("GENERIC_MEDIUM",medium,true,target);chase("GENERIC_FAR",far,true,target);
+   chase("GENERIC_SAM",sam,false,target);chase("ESSM",FleetRound.ESSM.profile(),false,target);
+   chase("SM6",FleetRound.SM6.profile(),false,target);chase("AIM260",FleetRound.AIM260.profile(),true,target);
+  }
+  System.out.println("PASS "+checks+" game-scale assertions; no Minecraft runtime or full guidance hit-rate claim");
+ }
+}'''
+
+
+def source_contracts(source):
+    """Glue is not executed by the harness; protect its one-scaling ownership explicitly."""
+    publisher = (source / 'flight/FlightPublisher.java').read_text(encoding='utf8')
+    tuning = (source / 'flight/MissileTuning.java').read_text(encoding='utf8')
+    assert publisher.count('MissileTuning.sample(') == 3, 'hold/stepUnlocked/steerNow each own one scaling call; review any pipeline change'
+    assert 's.maxSpeed = profile.maxSpeed();' in publisher, 'capture starts from authored profile'
+    assert 'return get(e).apply(s);' in tuning, 'tuning applies one world snapshot at boundary'
+    assert 's.speedStack = s.aam && kind != AamKind.VLS_SAM ? BreadMissileVsSafety.launchSpeedStackBpt(missile) : 0.0;' in publisher, 'unscaled platform contribution captured separately'
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--source-root', type=Path, default=ROOT)
+    ap.add_argument('--report', type=Path)
+    args = ap.parse_args()
+    source = args.source_root.resolve() / 'src/main/java/com/yourname/radaraddon'
+    source_contracts(source)
+    names = list(dict.fromkeys(fleet.names + ['MissileFlightProfiles.java', 'combat/CombatRangeConfig.java',
+        'flight/MissileFlightScale.java', 'guidance/aam/AamKind.java', 'guidance/AgmFamily.java']))
+    java_targets = '\n'.join('targets.put(FleetRound.%s,%.1f);' % (key, value) for key, value in FLEET_CAPS.items())
+    with tempfile.TemporaryDirectory(prefix='game-scale-missiles-') as tmp:
+        tmp = Path(tmp)
+        files = [source / n for n in names]
+        for name, content in STUBS.items():
+            f = tmp / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(content, encoding='utf8')
+            files.append(f)
+        f = tmp / 'GameScaleProbe.java'
+        f.write_text(HARNESS.replace('__FLEET_TARGETS__', java_targets), encoding='utf8')
+        subprocess.run([shutil.which('javac'), '-encoding', 'UTF-8', '-d', str(tmp), *map(str, files), str(f)], check=True)
+        result = subprocess.run([shutil.which('java'), '-cp', str(tmp), 'com.yourname.radaraddon.flight.GameScaleProbe'],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        print(result.stdout, end='')
+        flights, chases = [], []
+        for line in result.stdout.splitlines():
+            p = line.split()
+            if p and p[0] == 'FLIGHT':
+                flights.append(dict(id=p[1], cap_mps=float(p[2]), measured_peak_mps=float(p[3]),
+                    peak_time_seconds=float(p[4]), burn_seconds=float(p[5])))
+            if p and p[0] == 'CHASE':
+                chases.append(dict(id=p[1], target_mps=float(p[2]), closure_seconds=float(p[3]), measured_peak_mps=float(p[4])))
+        if args.report:
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+            args.report.write_text(json.dumps(dict(passed=result.returncode == 0, source_root=str(args.source_root.resolve()),
+                method='production aero kernel; straight sea-level flight; 0.99 pre-step drag; no gravity/turning/seeker/fuze',
+                fleet_guided_count=21, flights=flights, chases=chases, minecraft_runtime='NOT_RUN',
+                limitations=['Separate rigid IR runtime not simulated', 'Entity/NBT/log boundaries stubbed; live registration not exercised',
+                    'Tail closure is not a guided intercept or a combat hit-rate result']), ensure_ascii=False, indent=2))
+        raise SystemExit(result.returncode)
+
+
+if __name__ == '__main__':
+    main()

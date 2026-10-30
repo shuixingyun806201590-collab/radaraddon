@@ -15,7 +15,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
-import net.minecraft.client.Minecraft;
 
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
@@ -110,9 +109,9 @@ public class Mixed_bomb_rack_reloadProcedure {
 	private static boolean checkGamemode(Entity entity) {
 		if (entity instanceof ServerPlayer _serverPlayer) {
 			return _serverPlayer.gameMode.getGameModeForPlayer() == GameType.CREATIVE;
-		} else if (entity.level().isClientSide() && entity instanceof Player _player) {
-			return Minecraft.getInstance().getConnection().getPlayerInfo(_player.getGameProfile().getId()) != null
-					&& Minecraft.getInstance().getConnection().getPlayerInfo(_player.getGameProfile().getId()).getGameMode() == GameType.CREATIVE;
+		} else if (entity instanceof Player _player) {
+			// Player.isCreative() is the client player's game mode too (LOG-1: no Minecraft in a class the server loads).
+			return _player.isCreative();
 		}
 		return false;
 	}

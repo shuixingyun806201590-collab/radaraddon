@@ -1,0 +1,88 @@
+package com.yourname.radaraddon.ai.ground.gun;
+
+/**
+ * GV-3 gun / turret constants of one AI tank type. Pure. Defaults are the T-72 blueprint (tools/ai/ground_blueprint.py):
+ * steel quick-firing CBC gun, full big cartridge (power 4 → 8 blocks/tick), AP shot (gravity -0.05, drag 0.01 × |v|).
+ * Top-level class.
+ */
+public final class GroundGunSpec {
+	/** Turret traverse (T-72: about 24°/s). */
+	public final double yawSlewDps;
+	/** Elevation drive incl. stabiliser (the CBC mount itself would jump; the gunnery rate-limits its commands). */
+	public final double elevSlewDps;
+	public final double elevMin;
+	public final double elevMax;
+	/** Minimum elevation every {@link #profileStep}° of turret azimuth relative to the hull nose (barrel clears the hull). */
+	private final double[] depression;
+	public final int profileStep;
+	/** Hull nose in the ship frame (MC yaw); the blueprint is never rotated in its shipyard, so this is 0 (south). */
+	public final double hullYawLocal;
+	public final int reloadTicks;
+	public final double muzzleBpt;
+	public final double gravity;
+	public final double drag;
+	/** FireControlSolver flag: true = drag × |v|, which is CBC's non-quadratic drag (MunitionLoadout.solverQuadratic). */
+	public final boolean solverQuadratic;
+	public final int maxFlightTicks;
+	/** Distance from the trunnion to the CBC spawn point (one block behind the last barrel block). */
+	public final double spawnOffset;
+	public final int magazine;
+
+	public GroundGunSpec(double yawSlewDps, double elevSlewDps, double elevMin, double elevMax, double[] depression,
+			int profileStep, double hullYawLocal, int reloadTicks, double muzzleBpt, double gravity, double drag,
+			boolean solverQuadratic, int maxFlightTicks, double spawnOffset, int magazine) {
+		this.yawSlewDps = yawSlewDps;
+		this.elevSlewDps = elevSlewDps;
+		this.elevMin = elevMin;
+		this.elevMax = elevMax;
+		this.depression = depression == null || depression.length == 0 ? new double[] {elevMin} : depression.clone();
+		this.profileStep = Math.max(1, profileStep);
+		this.hullYawLocal = hullYawLocal;
+		this.reloadTicks = reloadTicks;
+		this.muzzleBpt = muzzleBpt;
+		this.gravity = gravity;
+		this.drag = drag;
+		this.solverQuadratic = solverQuadratic;
+		this.maxFlightTicks = maxFlightTicks;
+		this.spawnOffset = spawnOffset;
+		this.magazine = magazine;
+	}
+
+	/** Blueprint table (tools/ai/ground_blueprint.py check): front -6°, sides -4°, over the engine deck -1.5°. */
+	public static final double[] T72_DEPRESSION = {
+			-6.0, -6.0, -5.25, -5.25, -2.0, -2.0, -1.75, -1.75, -1.75, -2.0, -2.25, -2.5, -2.75, -3.0, -3.25, -3.5, -3.5,
+			-4.0, -4.0, -4.0, -3.5, -3.5, -3.25, -3.0, -2.75, -2.5, -2.25, -2.0, -1.75, -1.75, -1.75, -1.75, -1.5, -1.5,
+			-1.5, -1.5, -2.25, -1.5, -1.5, -1.5, -1.5, -1.75, -1.75, -1.75, -1.75, -2.0, -2.25, -2.5, -2.75, -3.0, -3.25,
+			-3.5, -3.5, -4.0, -4.0, -4.0, -3.5, -3.5, -3.25, -3.0, -2.75, -2.5, -2.25, -2.0, -1.75, -1.75, -1.75, -2.0,
+			-2.0, -5.25, -5.25, -6.0};
+
+	/** T-72: 24°/s traverse, 6°/s elevation, -6°..+14°, 7.5 s reload, 39 rounds (22 carousel + 17 stowed). */
+	public static GroundGunSpec t72(double[] depression) {
+		return new GroundGunSpec(24.0, 6.0, -6.0, 14.0, depression == null ? T72_DEPRESSION : depression, 5, 0.0, 150,
+				8.0, -0.05, 0.01, true, 200, 4.0, 39);
+	}
+
+	/** Lowest allowed elevation at a turret azimuth relative to the hull nose (right positive), linear between entries. */
+	public double minElev(double relAzDeg) {
+		double a = relAzDeg % 360.0;
+		if (a < 0) {
+			a += 360.0;
+		}
+		double idx = a / profileStep;
+		int i0 = (int) Math.floor(idx) % depression.length;
+		int i1 = (i0 + 1) % depression.length;
+		double t = idx - Math.floor(idx);
+		return Math.max(elevMin, Math.min(elevMax, depression[i0] * (1.0 - t) + depression[i1] * t));
+	}
+
+	/** Highest {@link #minElev} along the shorter traverse from {@code fromAz} to {@code toAz} (1° steps, ends included). */
+	public double minElevAlong(double fromAz, double toAz) {
+		double d = GroundGunFrame.wrap(toAz - fromAz);
+		int n = (int) Math.ceil(Math.abs(d));
+		double m = Math.max(minElev(fromAz), minElev(toAz));
+		for (int i = 1; i < n; i++) {
+			m = Math.max(m, minElev(fromAz + d * i / n));
+		}
+		return m;
+	}
+}

@@ -38,7 +38,7 @@ import java.util.Map;
  * Sonic booms and vapour cones, all client-side (user 10-23 redo; the old version played once when a hull crossed
  * 340 m/s, and AI fighters also boomed from the server whenever they lit the afterburner).
  * - Boom: every VS craft and this mod's rounds keep a 20 s flight path (SonicBoomTrack); the listener hears the shock
- *   when the Mach cone of a supersonic stretch sweeps the camera, once per pass, as a double crack (N-wave head and tail),
+ *   when the Mach cone of a supersonic stretch sweeps the camera, once per pass, as a single crack (user 10-30: "应该只音爆一次"),
  *   loudness by Mach, body length and distance. The pilot of that craft hears nothing; subsonic bodies never boom.
  * - Vapour: a transonic condensation cone rides the hull while it flies at about Mach 0.93-1.05, thicker in rain or
  *   over water and thinner high up: a milky cone drawn by SonicVapourRenderer.
@@ -148,7 +148,7 @@ public final class SonicBoomClient {
 			Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
 			double cloud = vapour(level, id, id == rideId, t, pos, vel, yard, sx, sy, sz);
 			dust(level, t, pos, sx, sy, sz);
-			if (t.barrier(now, cloud > 0)) barrier(level, t, id == rideId, cam, pos, now);
+			if (t.barrier(now, t.speed() >= soundMps)) barrier(level, t, id == rideId, cam, pos, now);
 			if (id != rideId) listen(level, t, cam, now, from, "#" + id);
 		}
 	}
@@ -181,7 +181,6 @@ public final class SonicBoomClient {
 		float vol = volume(loud, band), pitch = (float) (0.94 + level.random.nextFloat() * 0.1);
 		float shake = loud > 0.6 ? (float) Math.min(1.6, 0.9 * loud) : 0;
 		queue(tick, hit[4], hit[5], hit[6], band, vol, pitch, shake);
-		queue(tick + SonicBoomTrack.crackGapTicks(t.length), hit[4], hit[5], hit[6], band, vol * 0.85f, pitch * 0.97f, 0);
 		if (debug) {
 			String line = String.format(java.util.Locale.ROOT, "[SonicBoom] %s M%.2f 距航迹 %.0f 格 延迟 %.1f s 响度 %.2f", who, mach,
 					dist, hit[1] - hit[0], loud);
@@ -191,7 +190,7 @@ public final class SonicBoomClient {
 	}
 
 	/**
-	 * SB-02: the vapour cloud just showed on this body. Its boom is heard after distance / c (at most 3 s); the pilot hears a
+	 * SB-02 / 10-30: this body just reached 100 m/s (game Mach 1). Its boom is heard after distance / c (at most 3 s); the pilot hears a
 	 * muffled one at once. A cone boom of the same pass is then quiet for QUIET_S.
 	 */
 	private static void barrier(ClientLevel level, SonicBoomTrack t, boolean ridden, Vec3 cam, Vec3 pos, double now) {
@@ -206,7 +205,6 @@ public final class SonicBoomClient {
 		Vec3 src = ridden ? cam : pos;
 		long due = tick + Math.round(delay * 20);
 		queue(due, src.x, src.y, src.z, band, vol, pitch, shake);
-		queue(due + SonicBoomTrack.crackGapTicks(t.length), src.x, src.y, src.z, band, vol * 0.85f, pitch * 0.97f, 0);
 		if (debug) {
 			String line = String.format(java.util.Locale.ROOT, "[SonicBoom] 凝结云出现 %s 距 %.0f 格 延迟 %.1f s 响度 %.2f",
 					ridden ? "本机" : "", dist, delay, loud);
@@ -270,7 +268,7 @@ public final class SonicBoomClient {
 							   double sx, double sy, double sz) {
 		double mach = t.speed() / soundMps;
 		boolean moving = vel != null && vel.lengthSqr() > 1e-4;
-		double strength = !moving || mach < 0.9 || mach > 1.08 ? 0
+		double strength = !moving || mach < 1.0 || mach > 1.08 ? 0
 				: SonicBoomTrack.vapour(mach, humidity(level, pos), pos.y - level.getSeaLevel());
 		if (strength < 0.05) strength = 0;
 		SonicVapourState s = strength > 0 ? SonicVapourRenderer.state(id) : SonicVapourRenderer.peek(id);

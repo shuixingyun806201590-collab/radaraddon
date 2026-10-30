@@ -7,6 +7,7 @@ import com.yourname.radaraddon.vehicle.arrest.TailhookSpec;
 import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
 import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
 import com.yourname.radaraddon.vehicle.catapult.CatapultTuning;
+import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushScan;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
 import com.yourname.radaraddon.vehicle.wheel.WheelControlBus;
@@ -69,6 +70,8 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	/** HUD 刹车：按住期间客户端每 10 tick 续一次，到期（{@link #HUD_BRAKE_HOLD_TICKS} 没续）自动松开；停机刹车是锁存。 */
 	public static final long HUD_BRAKE_HOLD_TICKS = 20;
 	private transient volatile long hudBrakeUntil = Long.MIN_VALUE;
+	/** GV-1 地面 AI 驱动覆盖（主线程写、主线程读：车轮方块实体构造 WheelCommand 时用；物理线程不读）。 */
+	private transient volatile GroundDriveOverride groundDrive;
 	private transient volatile boolean hudPark;
 	private transient volatile WheelBodyState lastState;
 	private transient volatile WheelStepResult lastResult;
@@ -197,6 +200,13 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	public boolean hudHookDown() { return hudHookDown; }
 
 	public double massHint() { return massHint; }
+
+	/** GV-1：地面 AI 本 tick 的驱动覆盖（{@link GroundDriveOverride#command}）；没有 = null。主线程。 */
+	@Nullable
+	public GroundDriveOverride groundDrive() { return groundDrive; }
+
+	/** GV-1：地面 AI 写驱动覆盖（主线程，经 {@code VsPhysics.groundDrive}）；null = 撤掉。 */
+	public void setGroundDrive(@Nullable GroundDriveOverride o) { groundDrive = o; }
 
 	/** TR-6 G：本船履带碾碎墙后主线程加一（{@link #touchTerrain}）；车轮方块实体见它变了就重采地形条带（静止时也采）。 */
 	private transient volatile long terrainEpoch;

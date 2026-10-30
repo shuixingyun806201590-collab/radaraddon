@@ -13,7 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class ExtNetwork {
 
-    private static final String PROTOCOL = "7"; // 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock); 5: TelGunnerAction; 6: NavalGunFx (NG-D2); 7: ShipCoreCommand (SH-3 ship AI core screen)
+    private static final String PROTOCOL = "8"; // 8: ShipCoreCommand field 9 = draft (SH-4); 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock); 5: TelGunnerAction; 6: NavalGunFx (NG-D2); 7: ShipCoreCommand (SH-3 ship AI core screen)
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "ext"),

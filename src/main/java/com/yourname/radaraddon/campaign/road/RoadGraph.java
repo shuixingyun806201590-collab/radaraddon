@@ -1,0 +1,85 @@
+package com.yourname.radaraddon.campaign.road;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** A zone's road network: vertices, edges, and the vertex-set signature the plan was made for. Pure data. */
+public final class RoadGraph {
+    public final List<RoadVertex> vertices = new ArrayList<>();
+    public final List<RoadEdge> edges = new ArrayList<>();
+    public int nextEdge = 1;
+    /** Signature of the vertex set this graph was planned for (RoadPlanner.signature); the game re-plans when it changes. */
+    public long signature;
+    /** Planner statistics of the last run. */
+    public long planNanos;
+    public int planExpansions, planProbes;
+    private RoadMask blockMask;
+    private int blockMaskHalf = -1;
+
+    public RoadVertex vertex(int id) {
+        for (RoadVertex v : vertices) if (v.id == id) return v;
+        return null;
+    }
+
+    public RoadEdge edge(int id) {
+        for (RoadEdge e : edges) if (e.id == id) return e;
+        return null;
+    }
+
+    public List<RoadEdge> edgesOf(int v) {
+        List<RoadEdge> out = new ArrayList<>();
+        for (RoadEdge e : edges) if (e.usable() && (e.a == v || e.b == v)) out.add(e);
+        return out;
+    }
+
+    public static long signature(List<RoadVertex> vs) {
+        long h = 0x9E3779B97F4A7C15L;
+        List<Long> keys = new ArrayList<>();
+        for (RoadVertex v : vs) keys.add(v.key());
+        keys.sort(null);
+        for (long k : keys) { h ^= k; h *= 0xC2B2AE3D27D4EB4FL; h ^= h >>> 29; }
+        return h;
+    }
+
+    /** Coarse road cells of the usable edges (router reuse memo). */
+    public RoadMask cellMask(int cell) {
+        RoadMask m = new RoadMask();
+        for (RoadEdge e : edges) {
+            if (!e.usable()) continue;
+            for (int i = 0; i < e.px.length; i++) m.set(Math.floorDiv(e.px[i], cell), Math.floorDiv(e.pz[i], cell));
+        }
+        return m;
+    }
+
+    /** Per-block mask of the built-or-planned pavement (GV terrain queries). Cached until invalidate(). */
+    public RoadMask blockMask(RoadParams p) {
+        if (blockMask != null && blockMaskHalf == p.halfWidth) return blockMask;
+        RoadMask m = new RoadMask();
+        for (RoadEdge e : edges) {
+            if (!e.usable()) continue;
+            RoadLine line = RoadCenterline.build(e, p);
+            for (int i = 0; i < line.n; i++) if (RoadKind.built(line.kind[i])) m.disc(line.x[i], line.z[i], p.halfWidth + 0.5);
+        }
+        blockMask = m;
+        blockMaskHalf = p.halfWidth;
+        return m;
+    }
+
+    public void invalidate() {
+        blockMask = null;
+    }
+
+    public RoadGraph copy() {
+        RoadGraph g = new RoadGraph();
+        g.vertices.addAll(vertices);
+        for (RoadEdge e : edges) g.edges.add(e.copyMeta());
+        g.nextEdge = nextEdge; g.signature = signature; g.planNanos = planNanos; g.planExpansions = planExpansions; g.planProbes = planProbes;
+        return g;
+    }
+
+    public int usableEdges() {
+        int n = 0;
+        for (RoadEdge e : edges) if (e.usable()) n++;
+        return n;
+    }
+}
