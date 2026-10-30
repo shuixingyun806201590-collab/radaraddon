@@ -45,7 +45,7 @@ public enum ConsolePartSprite {
     public final String path;
     /**
      * 材质贴图（胶木 / 镀铬 / 橡胶 / 漆面…）：UV 按几何<b>世界投影</b>、恒定 8 texel/格（= 32 texel/方块，A1 规格），
-     * 不按面大小拉伸（A3 r4，用户"色块拉伸"）。非材质 = 贴花（旋钮顶、灯罩、表盘…），按给定矩形整张贴。
+     * 不按面大小拉伸（A3 r4，用户"色块拉伸"；r6 起密度 16 texel/方块）。非材质 = 贴花（旋钮顶、灯罩、表盘…），按给定矩形整张贴。
      */
     public final boolean material;
 

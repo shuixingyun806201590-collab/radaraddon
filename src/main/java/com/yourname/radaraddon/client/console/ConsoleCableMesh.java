@@ -10,8 +10,9 @@ import com.yourname.radaraddon.console.ConsoleSignal;
  */
 public final class ConsoleCableMesh {
 
-    /** 插头：方截面宽、伸出端口点的长度 */
-    public static final float PLUG_W = 1.6f / 16f;
+    /** 背面接线座：方截面宽（2 texel = 1/16 方块），从穿出点往方块里伸的长度 */
+    public static final float PLUG_W = 2f / 32f;
+    public static final float BACK_PLUG_LEN = 0.3f;
     public static final float PLUG_OUT = 0.03f;
     /** V 色环 */
     static final float RING_LEN = 0.06f;
@@ -66,7 +67,29 @@ public final class ConsoleCableMesh {
                 w * 1.4f, ConsolePartSprite.PAINT, colour, ConsoleMesh.blend(colour, 0xFF000000), false, 4);
     }
 
-    /** 正面插头：端口点处沿法线的一截信号色方柱（从面到端口点再伸出 {@link #PLUG_OUT}）+ 黑色端面。 */
+    /**
+     * 背面接线座（A3 r5：焊点不在正面）：线缆在面板背面 / 台下穿出处套一截信号色方座，从穿出点往方块里伸
+     * {@link #BACK_PLUG_LEN}（露在外面的只有离面那一小段）。{@code atStart}：A 端（段 1 的末端）/ B 端（段 n−3 的起点）。
+     */
+    public static void backPlug(ConsoleMesh m, double[] pts, boolean atStart, ConsoleSignal type) {
+        int n = pts.length / 3;
+        if (n < 4) return;
+        int seg = atStart ? 1 : n - 3;
+        double ax = pts[seg * 3], ay = pts[seg * 3 + 1], az = pts[seg * 3 + 2];
+        double bx = pts[seg * 3 + 3], by = pts[seg * 3 + 4], bz = pts[seg * 3 + 5];
+        // 穿出点 X 与指向方块外的方向
+        double xx = atStart ? bx : ax, xy = atStart ? by : ay, xz = atStart ? bz : az;
+        double dx = atStart ? bx - ax : ax - bx, dy = atStart ? by - ay : ay - by, dz = atStart ? bz - az : az - bz;
+        double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (l < 1e-6) return;
+        dx /= l; dy /= l; dz /= l;
+        double k = Math.min(BACK_PLUG_LEN, l);
+        int c = type.ring != 0 ? type.ring : type.body;
+        m.tube((float) (xx - dx * k), (float) (xy - dy * k), (float) (xz - dz * k), (float) (xx + dx * 0.01), (float) (xy + dy * 0.01), (float) (xz + dz * 0.01),
+                PLUG_W, ConsolePartSprite.PAINT, c, ConsoleMesh.blend(c, 0xFF000000), false, 4);
+    }
+
+    /** （A3 r5 起正面不再画）旧正面插头：端口点处沿法线的一截信号色方柱 + 黑色端面；保留给接线示意高亮。 */
     public static void plug(ConsoleMesh m, double[] port, double[] n, ConsoleSignal type, int colour) {
         double back = ConsolePortGeometry.LIFT;
         float ax = (float) (port[0] - n[0] * back), ay = (float) (port[1] - n[1] * back), az = (float) (port[2] - n[2] * back);
