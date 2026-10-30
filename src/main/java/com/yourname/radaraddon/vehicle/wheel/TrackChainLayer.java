@@ -27,6 +27,12 @@ public final class TrackChainLayer {
 	private int[] tag = new int[16];
 	private double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY, minZ = Double.POSITIVE_INFINITY,
 			maxZ = Double.NEGATIVE_INFINITY;
+	/**
+	 * TR-5 C R4 每段一块"压在轮子底下、还没铺下的板"（{@link TrackUnwind#pending}）{x, y, z, hx, hz, 俯仰} × 2：不在层里（不算块数、不存档、
+	 * 不画、铺板不当地面），只有物理采样（{@link #topPending}）看得见。
+	 */
+	private final double[] pend = new double[12];
+	private final boolean[] pendOn = new boolean[2];
 
 	public TrackChainLayer(WheelKind kind) {
 		this.kind = kind;
@@ -112,7 +118,44 @@ public final class TrackChainLayer {
 		return tag[i];
 	}
 
+	/** 第 k 段（0 / 1）压在轮子底下、还没铺下的板（{@link #pend}）；位置 / 走向 / 俯仰同 {@link #add}。 */
+	public void pending(int k, double px, double py, double pz, double headX, double headZ, double pitch) {
+		if (k < 0 || k > 1) return;
+		double l = Math.sqrt(headX * headX + headZ * headZ);
+		int o = 6 * k;
+		pend[o] = px;
+		pend[o + 1] = py;
+		pend[o + 2] = pz;
+		pend[o + 3] = l > 1e-9 ? headX / l : 1.0;
+		pend[o + 4] = l > 1e-9 ? headZ / l : 0.0;
+		pend[o + 5] = Double.isFinite(pitch) ? Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch)) : 0.0;
+		pendOn[k] = Double.isFinite(px) && Double.isFinite(py) && Double.isFinite(pz);
+	}
+
+	public void clearPending(int k) {
+		if (k >= 0 && k <= 1) pendOn[k] = false;
+	}
+
+	public boolean hasPending(int k) {
+		return k >= 0 && k <= 1 && pendOn[k];
+	}
+
+	/** 物理采样（{@link TrackChainProbe}）：同 {@link #top(double, double, double, int)}（margin = ramp），另算压在轮子底下、还没铺下的板（{@link #pend}）。 */
+	public double topPending(double qx, double qz, double ramp) {
+		double best = top(qx, qz, ramp, -1);
+		ramp = Math.max(0.0, ramp);
+		for (int k = 0; k < 2; k++) {
+			if (!pendOn[k]) continue;
+			int o = 6 * k;
+			double h = plateTop(qx - pend[o], qz - pend[o + 2], pend[o + 1], pend[o + 3], pend[o + 4], pend[o + 5], halfLen, halfWidth, false, ramp,
+					Double.POSITIVE_INFINITY);
+			if (h > best || Double.isNaN(best)) best = h;
+		}
+		return best;
+	}
+
 	public void clear() {
+		pendOn[0] = pendOn[1] = false;
 		n = 0;
 		minX = minZ = Double.POSITIVE_INFINITY;
 		maxX = maxZ = Double.NEGATIVE_INFINITY;
@@ -164,33 +207,44 @@ public final class TrackChainLayer {
 		ramp = Math.max(0.0, ramp);
 		double g = Math.max(grow, 0.0) + ramp;
 		if (qx < minX - g || qx > maxX + g || qz < minZ - g || qz > maxZ + g) return Double.NaN;
-		double best = Double.NaN, r = halfLen + halfWidth + 2.0 * g, full = topOff + bottomOff;
+		double best = Double.NaN, r = halfLen + halfWidth + 2.0 * g;
 		for (int i = 0; i < n; i++) {
 			double dx = qx - x[i], dz = qz - z[i];
 			if (dx > r || dx < -r || dz > r || dz < -r) continue;
-			double c = Math.cos(pitch[i]), sn = Math.sin(pitch[i]);
-			double el = halfLen + grow, ew = halfWidth + grow, elp = el * c + topOff * Math.abs(sn);
+			double el = halfLen + grow, ew = halfWidth + grow;
+			boolean near = false;
 			if (skipTag >= 0 && Math.abs(tag[i] - skipTag) <= 1) {
 				// 邻块：同一个销连着，只有平放的、收窄（也不算斜放时板厚伸出销外那一截）才算——折回平叠在它上面
 				if (tag[i] == skipTag || nearShrink < 0.0 || Math.abs(pitch[i]) > NEAR_PITCH) continue;
 				el = halfLen - nearShrink;
 				ew = halfWidth - nearShrink;
-				elp = el * c;
+				near = true;
 			}
-			double u = dx * hx[i] + dz * hz[i], v = -dx * hz[i] + dz * hx[i];
-			double ou = Math.max(0.0, Math.abs(u) - elp), ov = Math.max(0.0, Math.abs(v) - ew);
-			double out = ou > 0.0 && ov > 0.0 ? Math.sqrt(ou * ou + ov * ov) : ou + ov;
-			if (out > ramp || out > 0.0 && ramp <= 0.0) continue;
-			// 斜放 / 竖着靠墙的板：水平脚印 = 半长 × cos + 板厚 × sin；上表面不高过板的上端
-			double hlc = halfLen * c;
-			double uc = Math.max(-hlc, Math.min(hlc, u));
-			double h = Math.min(y[i] + uc * sn / Math.max(c, 1e-3) + topOff / Math.max(c, 1e-3), y[i] + halfLen * Math.abs(sn) + topOff * c);
-			// 这一处板底（斜放的按这一处；竖着的按最低点）高过 maxBottom = 搭在头顶上的，不算
-			if (maxBottom < Double.POSITIVE_INFINITY
-					&& Math.max(y[i] - halfLen * Math.abs(sn) - bottomOff * c, h - full / Math.max(c, 1e-3)) > maxBottom) continue;
-			if (out > 0.0) h -= full * out / ramp;
-			if (!(h <= best)) best = h;
+			double h = plateTop(dx, dz, y[i], hx[i], hz[i], pitch[i], el, ew, near, ramp, maxBottom);
+			if (h > best || Double.isNaN(best)) best = h;
 		}
 		return best;
+	}
+
+	/**
+	 * 一块板（板心离采样点 (dx, dz)、板心高 py、走向 (phx, phz)、俯仰 pp；脚印半长 el / 半宽 ew，near = 邻块不算板厚伸出销外那一截）
+	 * 在采样点的上表面；脚印外 / 斜边外 / 板底高过 maxBottom → NaN。
+	 */
+	private double plateTop(double dx, double dz, double py, double phx, double phz, double pp, double el, double ew, boolean near, double ramp,
+			double maxBottom) {
+		double c = Math.cos(pp), sn = Math.sin(pp), full = topOff + bottomOff, elp = near ? el * c : el * c + topOff * Math.abs(sn);
+		double u = dx * phx + dz * phz, v = -dx * phz + dz * phx;
+		double ou = Math.max(0.0, Math.abs(u) - elp), ov = Math.max(0.0, Math.abs(v) - ew);
+		double out = ou > 0.0 && ov > 0.0 ? Math.sqrt(ou * ou + ov * ov) : ou + ov;
+		if (out > ramp || out > 0.0 && ramp <= 0.0) return Double.NaN;
+		// 斜放 / 竖着靠墙的板：水平脚印 = 半长 × cos + 板厚 × sin；上表面不高过板的上端
+		double hlc = halfLen * c;
+		double uc = Math.max(-hlc, Math.min(hlc, u));
+		double h = Math.min(py + uc * sn / Math.max(c, 1e-3) + topOff / Math.max(c, 1e-3), py + halfLen * Math.abs(sn) + topOff * c);
+		// 这一处板底（斜放的按这一处；竖着的按最低点）高过 maxBottom = 搭在头顶上的，不算
+		if (maxBottom < Double.POSITIVE_INFINITY
+				&& Math.max(py - halfLen * Math.abs(sn) - bottomOff * c, h - full / Math.max(c, 1e-3)) > maxBottom) return Double.NaN;
+		if (out > 0.0) h -= full * out / ramp;
+		return h;
 	}
 }
