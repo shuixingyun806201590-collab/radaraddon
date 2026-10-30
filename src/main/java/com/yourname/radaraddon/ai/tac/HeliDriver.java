@@ -165,6 +165,29 @@ public final class HeliDriver {
 		return PILOTS.get(sid);
 	}
 
+	/** AIPool has actually retired this incarnation. Do not teleport its parked hull
+	 * back to the old HeliBody pose; just relinquish the lease and forget its death. */
+	public static void returnedToPool(long sid) {
+		var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+		if (server == null) return;
+		if (!server.isSameThread()) { server.execute(() -> returnedToPool(sid)); return; }
+		if (!com.yourname.radaraddon.arena.TaovAiBridge.availableNow().contains(sid)) return;
+		String world = WORLD.remove(sid);
+		if (world != null) for (ServerLevel level : server.getAllLevels()) {
+			if (!world.equals(TaovAirFlightBridge.worldKey(level))) continue;
+			// AIPool already restored/parked the hull. Never reapply a previous incarnation's snapshot.
+			com.yourname.radaraddon.compat.taov.TaovPilotAuthority.release(world, sid,
+					com.yourname.radaraddon.compat.taov.TaovPilotOwner.PROGRAM, level.getGameTime(), "直升机回池");
+			com.yourname.radaraddon.vs2.KinematicShipVelocity.remove(sid);
+		}
+		PILOTS.remove(sid);
+		DOWN.remove(sid);
+		if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
+		SEEN.values().forEach(ids -> ids.remove(sid));
+		HeliRoster.activate(sid, false);
+		HeliRoster.name(sid, false);
+	}
+
 	/** Every hull back to physics before the world saves (VS saves "static" with the ship), then the defaults. */
 	@SubscribeEvent
 	public static void onStop(ServerStoppingEvent e) {

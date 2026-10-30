@@ -8,6 +8,8 @@ public final class GaPicture {
 	/** Game time, seconds. */
 	public double t;
 	public TacV pos = TacV.ZERO, vel = TacV.ZERO, nose = new TacV(0, 0, 1);
+	/** Optional real release sample for BOMB/JDAM; velocity in m/s, same as the launch stamp. */
+	public TacV bombPos, bombVel;
 	/** Height above the ground under us, and the least clearance along the next TacPlanner.FLOOR_LOOK s of flight (TacSense.own). */
 	public double agl = 500, aglAhead = 500;
 	/** Least clearance over the next GaPlanner.DIVE_LOOK s (the dive's ground check). */

@@ -1,0 +1,124 @@
+package com.yourname.radaraddon.ai.tac;
+import com.yourname.radaraddon.munition.*;
+import net.minecraft.world.phys.Vec3;
+import java.util.*;
+
+public class StrikeChecks {
+ static int checks,failed; static boolean before;
+ static void check(boolean ok,String label){checks++;if(!ok){failed++;System.out.println("FAIL "+label);}}
+ static void stats(String name,List<Double> a){Collections.sort(a);System.out.printf(Locale.ROOT,"%s n=%d median=%.3f p90=%.3f max=%.3f%n",name,a.size(),a.get(a.size()/2),a.get((a.size()-1)*9/10),a.get(a.size()-1));}
+ static double bomb(double speed,double angle,double height,double offset){
+  double a=Math.toRadians(angle); Vec3 p=new Vec3(0,64+height,0),v=new Vec3(speed/20*Math.cos(a),speed/20*Math.sin(a),0);
+  double[] hit=BombBallistics.impact(p.x,p.y,p.z,v.x,v.y,v.z,64,BombDrag.LOW.k0,600);
+  Vec3 t=new Vec3(hit[0]+offset,64,offset/3);
+  ProbeBomb b=new ProbeBomb();
+  for(int i=0;i<600;i++){
+   Vec3 q=p.add(v);if(q.y<=64){double f=(p.y-64)/(p.y-q.y);return p.add(v.scale(f)).distanceTo(t);}
+   p=q;double[] x={v.x,v.y,v.z};BombBallistics.step(x,p.y,BombDrag.LOW.k0);v=new Vec3(x[0],x[1],x[2]);
+   if(i<10)continue;
+   b.p=p;b.v=v;JdamGpsSteer.steerTo(b,t.x,t.y,t.z);
+   double[] out=new double[3];BombBallistics.steer(x,new double[]{b.v.x,b.v.y,b.v.z},p.y,BombDrag.LOW.k0,out);
+   check(Math.abs(new Vec3(out[0],out[1],out[2]).length()-v.length())<1e-8,"JDAM steering adds no speed");
+   v=new Vec3(out[0],out[1],out[2]);
+  }return 1e6;
+ }
+ static GaPicture picture(){
+  GaPicture p=new GaPicture();p.t=20;p.pos=new TacV(0,144,0);p.vel=new TacV(100,0,0);p.nose=new TacV(1,0,0);
+  p.agl=p.aglAhead=p.aglNear=80;p.bomb=true;p.light=false;p.gun=false;p.hasTarget=true;p.bombs=6;p.tpos=new TacV(0,64,0);return p;
+ }
+ static GaMemory memory(){GaMemory m=new GaMemory();m.phase=GaMode.DIVE;m.phaseSince=1;return m;}
+ static void gates(){
+  GaPicture p=picture();double[] imp=GaPlanner.impact(p,BombDrag.HIGH.k0);
+  p.tpos=new TacV(imp[0]+25,64,0);check(GaPlanner.plan(p,memory()).fireBomb,"normal first bomb window");
+  p.tpos=new TacV(imp[0]-300,64,0);check(!GaPlanner.plan(p,memory()).fireBomb,"300-block late release rejected");
+  p.tpos=new TacV(imp[0]+25,64,50);check(!GaPlanner.plan(p,memory()).fireBomb,"50-block lateral miss rejected");
+  p=picture();p.tpos=new TacV(imp[0]+25,64,0);GaMemory m=memory();int shots=0;
+  for(int tick=0;tick<35&&shots<6;tick++){p.t+=.05;GaCommand c=GaPlanner.plan(p,m);if(c.fireBomb){shots++;p.bombs--;}p.pos=p.pos.add(p.vel.scale(.05));}
+  check(shots==6,"normal six-bomb stick retained");
+  try{
+   p=picture();TacV at=new TacV(0,130,3),velocity=new TacV(100,0,2);
+   GaPicture.class.getField("bombPos").set(p,at);GaPicture.class.getField("bombVel").set(p,velocity);
+   double[] actual=GaPlanner.impact(p,BombDrag.HIGH.k0),expected=BombBallistics.impact(at.x,at.y,at.z,velocity.x/20,velocity.y/20,velocity.z/20,p.tpos.y,BombDrag.HIGH.k0,600);
+   check(Math.hypot(actual[0]-expected[0],actual[1]-expected[1])<1e-9,"planner uses real release point and point velocity");
+  }catch(ReflectiveOperationException e){check(false,"real release geometry fields present");}
+ }
+ static void otherGuidance(){
+  for(double y:new double[]{70,200,500})for(double speed:new double[]{0,2,8})for(double tx:new double[]{-400,400}){
+   ProbeBomb a=new ProbeBomb(),b=new ProbeBomb();a.ai=b.ai=false;a.p=b.p=new Vec3(0,y,0);a.v=b.v=new Vec3(speed,.3,.1);
+   JdamGpsSteer.steerTo(a,tx,64,50);BaselineGpsSteer.steerTo(b,tx,64,50);
+   check(a.v.distanceTo(b.v)<1e-12,"player JDAM direction unchanged");
+  }
+  check(GaBombGuide.direction(new TacV(0,64,0),new TacV(3,0,0),new TacV(10,65,0))==null,"below target: no invented surface intercept");
+  check(GaBombGuide.direction(TacV.ZERO,new TacV(Double.NaN,0,0),TacV.ZERO)==null,"nonfinite guidance rejected");
+ }
+ static double rocket(double r,double h,double carrier,double move){
+  TacV own=new TacV(0,h+65,0),cv=new TacV(30,0,carrier),target=new TacV(r,65,0),tv=new TacV(0,0,move);
+  TacV muzzle=own.add(new TacV(13,-2,3)),dir;
+  if(before)dir=GaPlanner.rocketLaunch(own,cv,GaPlanner.rocketLead(own,cv,target,tv)).sub(own).unit();
+  else dir=GaBallistics.solve(GaBallistics.POD,muzzle,cv,target,tv,null);
+  if(dir==null)return 1e6;
+  // Actual pod tick order, independent from GaBallistics.cross and its aim-plane iteration.
+  TacV p=muzzle.add(dir.scale(.55)),v=dir.scale(3.4).add(cv.scale(.05));double cap=4.6+cv.len()/20,min=1e9;
+  for(int i=1;i<=250;i++){
+   TacV rel=p.sub(target.add(tv.scale((i-1)*.05))),dv=v.sub(tv.scale(.05));double u=Math.max(0,Math.min(1,-rel.dot(dv)/dv.dot(dv)));
+   min=Math.min(min,rel.add(dv.scale(u)).len());p=p.add(v);if(p.y<64)break;
+   v=v.scale(.99F);double speed=v.len(),next=i<=14?Math.min(speed/.99+.10,cap):Math.min(speed/.99*.998,cap);
+   v=v.scale(next/speed).add(new TacV(0,i<=14?0:-.005,0));
+  }return min;
+ }
+ static void pool(){
+  HeliRoster.name(497,true);
+  PoolDriver.DOWN.add(497L);PoolDriver.PILOTS.put(497L,new Object());PoolDriver.WORLD.put(497L,"world");PoolDriver.ADOPTED.add(497L);
+  PoolDriver.SEEN.put("world",new HashSet<>(Set.of(497L)));PoolDriver.returnedToPool(497);
+  check(PoolDriver.DOWN.contains(497L),"unpooled wreck still rejected");
+  Pool.ids.add(497L);PoolDriver.returnedToPool(497);
+  check(!PoolDriver.DOWN.contains(497L),"reused pool id not permanently dead");
+  check(!HeliRoster.named(497),"old explicit helicopter enlistment does not follow a different pooled loadout");
+  check(!PoolDriver.PILOTS.containsKey(497L)&&!PoolDriver.ADOPTED.contains(497L)&&!PoolDriver.WORLD.containsKey(497L),"pooled pilot retired");
+  check(!PoolDriver.SEEN.get("world").contains(497L),"new incarnation needs new enrol observations");
+  check(Authority.releases==1&&Velocity.removed==1&&CampaignAiPilots.removed==1,"lease/velocity/campaign released without restoring parked hull");
+  PoolDriver.returnedToPool(497);check(Authority.releases==1,"pool callback idempotent");
+  GaPoolDriver.SPENT.add(497L);GaPoolDriver.PILOTS.put(497L,new Object());GaPoolDriver.WORLD.put(497L,"world");
+  GaRoster.name(497,true);GaRoster.activate(497,true);
+  GaFlightBook book=new GaFlightBook();
+  book.update(1,List.of(new GaFlightMember(497,GaFlight.BOMB,"a",TacV.ZERO,true),
+    new GaFlightMember(498,GaFlight.BOMB,"a",new TacV(30,0,0),true),
+    new GaFlightMember(600,GaFlight.JDAM,"b",TacV.ZERO,true),
+    new GaFlightMember(601,GaFlight.JDAM,"b",new TacV(30,0,0),true)));
+  book.markReady(497);book.markReady(600);GaPoolDriver.BOOKS.put("world",book);
+  check(book.leadOf(497)==497&&book.ready(600),"two independent flights established");
+  GaPoolDriver.returnedToPool(497);
+  check(!GaPoolDriver.SPENT.contains(497L)&&!GaPoolDriver.PILOTS.containsKey(497L),"old bomb loadout and spent flag retired before reuse");
+  check(!GaRoster.named(497)&&!GaRoster.flies(497),"old attack roster does not steal reused helicopter");
+  check(book.leadOf(497)==0&&book.leadOf(498)==0,"old flight does not attach to new incarnation");
+  check(book.leadOf(601)==600&&book.ready(600),"unrelated flight readiness retained");
+  GaPoolDriver.returnedToPool(497);check(Authority.releases==2,"both drivers retire idempotently");
+ }
+ public static void main(String[]args){before=Boolean.parseBoolean(args[0]);pool();gates();otherGuidance();
+  List<Double> bombs=new ArrayList<>(),rockets=new ArrayList<>();
+  for(double s:new double[]{55,100,180})for(double h:new double[]{80,160,250})for(double a:new double[]{0,20,40})for(double off:new double[]{-5,0,10}){double e=bomb(s,a,h,off);bombs.add(e);if(e>2)System.out.printf(Locale.ROOT,"JDAM residual speed=%.0f height=%.0f angle=%.0f offset=%.0f error=%.3f%n",s,h,a,off,e);}
+  for(double r:new double[]{150,300,450,600})for(double h:new double[]{40,80})for(double carrier:new double[]{-20,0,20})for(double move:new double[]{0,5,15})rockets.add(rocket(r,h,carrier,move));
+  stats("JDAM",bombs);stats("RK",rockets);check(Collections.max(bombs)<3,"JDAM max <3 on tested envelope, original fin limits retained");check(Collections.max(rockets)<.5,"RK max <.5 before spread/collision");
+  System.out.printf("%s air-strike %d checks %d failed%n",failed==0?"PASS":"FAIL",checks,failed);if(failed>0)System.exit(1);
+ }
+}
+class ProbeBomb {boolean ai=true;Vec3 p,v;Vec3 position(){return p;}Vec3 getDeltaMovement(){return v;}void setDeltaMovement(Vec3 n){v=n;}void setDeltaMovement(double x,double y,double z){v=new Vec3(x,y,z);}double getX(){return p.x;}double getY(){return p.y;}double getZ(){return p.z;}ProbeTag getPersistentData(){return new ProbeTag(ai);}}
+class ProbeTag {final boolean ai;ProbeTag(boolean a){ai=a;}boolean getBoolean(String s){return !s.equals("ai_controlled")||ai;}double getDouble(String s){return 0;}}
+class PoolDriver {
+ static Set<Long> DOWN=new HashSet<>(),ADOPTED=new HashSet<>();static Map<Long,Object>PILOTS=new HashMap<>();static Map<Long,String>WORLD=new HashMap<>();static Map<String,Set<Long>>SEEN=new HashMap<>();
+ /* POOL */
+}
+class GaPoolDriver {
+ static Set<Long>SPENT=new HashSet<>(),ADOPTED=new HashSet<>();static Map<Long,Object>PILOTS=new HashMap<>();static Map<Long,String>WORLD=new HashMap<>();static Map<String,GaFlightBook>BOOKS=new HashMap<>();
+ /* GA_POOL */
+}
+class Pool {static Set<Long>ids=new HashSet<>();static Set<Long>availableNow(){return ids;}}
+class Lifecycle {static Server getCurrentServer(){return new Server();}}
+class Server {boolean isSameThread(){return true;}void execute(Runnable r){r.run();}List<ServerLevel>getAllLevels(){return List.of(new ServerLevel());}}
+class ServerLevel {long getGameTime(){return 1;}}
+class Authority {static int releases;static void release(String w,long s,Owner o,long t,String why){releases++;}}
+class Velocity {static int removed;static void remove(long s){removed++;}}
+class CampaignAiPilots {static int removed;static void letGo(long s){removed++;}}
+class VsPhysics {static Object shipById(ServerLevel l,long id){return new Object();}static void setStatic(Object s,boolean b){}}
+class TaovAirFlightBridge {static int releases;static String worldKey(ServerLevel l){return "world";}static void release(ServerLevel l,Object s,Owner o){releases++;}}
+enum Owner {PROGRAM}

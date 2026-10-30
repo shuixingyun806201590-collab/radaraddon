@@ -163,6 +163,14 @@ public final class GaPilot {
 		p.pos = tp.pos;
 		p.vel = tp.vel;
 		p.nose = tp.nose;
+		if (bomb || jdam) {
+			Vec3 at = GaWeapons.bombOrigin(ship, nose, bomb ? -wing : 0);
+			if (at != null) {
+				p.bombPos = TacSense.v(at);
+				Vec3 v = com.yourname.radaraddon.vs2.VsPhysics.pointVelocity(ship, at);
+				p.bombVel = TacSense.v(v.lengthSqr() > 320*320 ? v.normalize().scale(320) : v);
+			}
+		}
 		p.agl = tp.agl;
 		p.aglAhead = tp.aglAhead;
 		p.aglNear = GaSense.aglNear(l, tp.pos, tp.vel);

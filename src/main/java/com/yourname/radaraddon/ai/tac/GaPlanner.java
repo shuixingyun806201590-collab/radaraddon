@@ -303,9 +303,17 @@ public final class GaPlanner {
 				if (imp != null && vh.len() > 1 && p.agl < BOMB_AGL + BOMB_GATE && Math.abs(p.vel.y) < BOMB_LEVEL) {
 					vh = vh.unit();
 					double along = (imp[0] - aim.x) * vh.x + (imp[1] - aim.z) * vh.z;
-					if (along >= (BOMB_STICK - p.bombs - (BOMB_STICK - 1) / 2.0) * STICK_STEP) {
+					double slot = (BOMB_STICK - p.bombs - (BOMB_STICK - 1) / 2.0) * STICK_STEP;
+					double cross = Math.abs((imp[0] - aim.x) * vh.z - (imp[1] - aim.z) * vh.x);
+					// A lower bound alone releases every remaining bomb after a late/sideways entry.
+					double window = Math.max(2, p.vel.flat().len() / 20.0 + 1);
+					if (along >= slot && along <= slot + window && cross <= 5) {
 						c.fireBomb = true;
 						c.bombAim = aim;
+					}
+					else if (along > slot + window) {
+						endPass(p, m, nose, false);
+						c.why = "错过投放窗口，重新进入";
 					}
 				}
 				return c;
@@ -507,7 +515,9 @@ public final class GaPlanner {
 
 	/** Where a bomb let go now (BOMB_DROP m under us, our velocity) lands on the target's height: {x, z, ticks} (BombBallistics), or null. */
 	static double[] impact(GaPicture p, double k0) {
-		return BombBallistics.impact(p.pos.x, p.pos.y - BOMB_DROP, p.pos.z, p.vel.x / 20.0, p.vel.y / 20.0, p.vel.z / 20.0, p.tpos.y, k0, BALLISTIC_TICKS);
+		TacV at = p.bombPos == null ? p.pos.add(new TacV(0, -BOMB_DROP, 0)) : p.bombPos;
+		TacV v = p.bombVel == null ? p.vel : p.bombVel;
+		return BombBallistics.impact(at.x, at.y, at.z, v.x / 20.0, v.y / 20.0, v.z / 20.0, p.tpos.y, k0, BALLISTIC_TICKS);
 	}
 
 	static double wrap(double a) {

@@ -28,6 +28,18 @@ public final class JdamGpsSteer {
 
     public static void steerTo(Entity bomb, double tx, double ty, double tz) {
         if (bomb == null) return;
+        // Only virtual AI JDAM2: BombAero interprets this as fin-limited direction,
+        // not the old fixed-speed pursuit (which spoils an otherwise correct toss).
+        if (bomb instanceof com.yourname.radaraddon.bread.entity.Jdam2TansheEntity
+                && bomb.getPersistentData().getBoolean("ai_controlled")) {
+            Vec3 p = bomb.position(), v = bomb.getDeltaMovement();
+            var d = com.yourname.radaraddon.ai.tac.GaBombGuide.direction(
+                    new com.yourname.radaraddon.ai.tac.TacV(p.x,p.y,p.z),
+                    new com.yourname.radaraddon.ai.tac.TacV(v.x,v.y,v.z),
+                    new com.yourname.radaraddon.ai.tac.TacV(tx,ty,tz));
+            if (d != null) bomb.setDeltaMovement(d.x*v.length(), d.y*v.length(), d.z*v.length());
+            return;
+        }
         double dx = tx - bomb.getX();
         double dz = tz - bomb.getZ();
         double horiz = Math.hypot(dx, dz);
