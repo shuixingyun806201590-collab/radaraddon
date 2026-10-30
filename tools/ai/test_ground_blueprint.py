@@ -68,17 +68,26 @@ def mutate(name):
         gb.VS_MASS["minecraft:iron_block"] = 7840.0
         return b, ["com-lateral[组装后]"]
     if name == "short-gun":
-        b = [x for x in b if not (x.name == gb.BARREL_ID and x.f == 6)]
+        b = [x for x in b if not (x.name == gb.BARREL_ID and x.f == 5)]
         for x in b:
-            if x.name == gb.BARREL_ID and x.f == 5:
+            if x.name == gb.BARREL_ID and x.f == 4:
                 x.nbt = {"Connections": ["north"], "Welds": []}
         return b, ["gun-cbc-rules", "gun-layout"]
     if name == "hull-block-in-turret":
-        b.append(gb.Block(1, 1, 2, gb.HULL_ID))   # 车体甲板上一块，紧贴炮塔前颊
+        b.append(gb.Block(0, 1, 2, gb.HULL_ID))   # 车体甲板上一块，在炮管正下方紧贴炮塔前颊
         return b, ["depression-profile"]
-    if name == "mount-blocked-above":
-        b.append(gb.Block(0, 2, 1, gb.HATCH_ID, {"facing": "south", "half": "bottom", "open": "false"}, group="turret"))
+    if name == "gun-one-low":   # 用户 10-30 实机：炮比炮座组炮层低一层（炮座上 1 格就是炮身）
+        for x in b:
+            if x.key() == (0, 1, 0):
+                x.name, x.group, x.nbt, x.props = gb.CHAMBER_ID, "gun", {"Connections": [], "Welds": []}, {"facing": "south"}
         return b, ["mount-assembles-trunnion"]
+    if name == "companion-off-mount":   # companion 不贴炮座（斜对角）
+        for x in b:
+            if x.key() == (-1, 0, 0):
+                x.name, x.props = gb.HULL_ID, {}
+            elif x.key() == (-1, 0, 1):
+                x.name, x.props = gb.COMPANION_ID, {"facing": "up", "axis_along_first": "true", "flipped": "false"}
+        return b, ["companion-beside-mount"]
     raise ValueError(name)
 
 
@@ -99,7 +108,7 @@ def relocate_rows(blocks, src):
     moved = gb.vs_relocate(blocks)
     ok_c, n_c = gb.cbc_cannon(moved)
     cap = gb.create_capture(moved)
-    want = {b.key() for b in blocks if b.group in ("turret", "gun", "mount")}
+    want = {b.key() for b in blocks if b.group == "turret"}
     rows.append((gb.broken_links(moved) >= 1 and not ok_c, "vs-relocate-repro",
                  f"不重写时：断 {gb.broken_links(moved)}/7 对、CBC 组炮 {'成' if ok_c else 'invalidCannon'}（{n_c} 格）、"
                  f"Create 吃 {len(cap)}/{len(want)} 格（少 {sorted(want - cap)}）"))
@@ -168,7 +177,7 @@ SRC_MUTATIONS = [
 
 
 MUTATIONS = ["drop-right-track-cell", "core-faces-back", "flat-glacis", "cannon-not-connected", "track-sides-swapped",
-             "heavy-block-one-side", "short-gun", "hull-block-in-turret", "mount-blocked-above"]
+             "heavy-block-one-side", "short-gun", "hull-block-in-turret", "gun-one-low", "companion-off-mount"]
 
 
 def java_table():
@@ -201,7 +210,8 @@ def main():
     ok_spec = bool(t72) and float(t72.group(1)) == meta.get("elevMin") and float(t72.group(2)) == meta.get("elevMax") \
         and int(t72.group(3)) == meta.get("profileStep") and float(t72.group(5)) == meta.get("muzzleBpt")
     rows.append((ok_spec, "java:t72-spec", "俯仰限位 / 表步长 / 初速与蓝图一致"))
-    rows.append((meta.get("tel") == [2, 0, 4] and meta.get("forward") == "south", "nbt:meta-frame", "转台在结构 (2,0,4)，车头南"))
+    rows.append((meta.get("tel") == [2, 0, 4] and meta.get("mount") == [2, 0, 4] and meta.get("forward") == "south", "nbt:meta-frame",
+                 "转台中心 = 炮座在结构 (2,0,4)，车头南"))
     # GV-1 闭环台的车体表（GV-INT）= 蓝图 hull 组（组装后 VS 质量），与 .nbt 同源
     hull_java = gb.REPO / gb.HULL_JAVA_REL
     rows.append((hull_java.is_file() and hull_java.read_text(encoding="utf-8") == gb.hull_java(blocks), "java:t72-hull-table",
