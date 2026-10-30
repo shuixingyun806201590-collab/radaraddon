@@ -2326,7 +2326,7 @@
   "console.fc.lock_off": "Cannot lock: fire control is off or still warming up",
   "console.fc.lock_fail": "Cannot lock: target not visible, beyond lock range or jammed",
   "console.fc.not_armed": "Master arm is off",
-  "console.fc.no_operator": "Nobody in the seat — cannot fire",
+  "console.fc.no_operator": "Cannot fire: sit in this fire-control console's chair first (right-click the chair)",
   "console.radar.mark_ok": "Target #%s selected (blinking box on the PPI)",
   "console.radar.mark_none": "Nothing to mark: no echoes yet; adjust range / sector until targets show",
   "console.radar.handoff_nomark": "No target selected: put the marks on an echo and press MARK first",

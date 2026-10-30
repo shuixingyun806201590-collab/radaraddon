@@ -2388,7 +2388,7 @@
   "console.fc.lock_off": "锁不上：火控未开机或还在预热",
   "console.fc.lock_fail": "锁不上：目标看不到、超出锁定距离或被干扰压制",
   "console.fc.not_armed": "总保险未接通",
-  "console.fc.no_operator": "席位上没人，不能发射",
+  "console.fc.no_operator": "不能发射：要坐到本台火控席的椅子上再按（右键椅子入座）",
   "console.radar.mark_ok": "已选中目标 #%s（PPI 上闪框）",
   "console.radar.mark_none": "没有可选的回波：屏上还没有目标，先调量程 / 扇扫找到回波",
   "console.radar.handoff_nomark": "还没有选中目标：先把标线对到回波上按 MARK",

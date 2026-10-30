@@ -39,7 +39,10 @@ STUBS = {
     "net.minecraft.core.BlockPos": fx.BLOCKPOS.replace("public String toShortString()", "public double distSqr(BlockPos o){double a=x-o.x,b=y-o.y,c=z-o.z;return a*a+b*b+c*c;}\n public String toShortString()"),
     "net.minecraft.world.phys.Vec3": "public class Vec3{public static final Vec3 ZERO=new Vec3(0,0,0);public final double x,y,z;public Vec3(double a,double b,double c){x=a;y=b;z=c;}public double distanceToSqr(Vec3 o){double d=distanceTo(o);return d*d;}public double distanceTo(Vec3 o){return Math.sqrt((x-o.x)*(x-o.x)+(y-o.y)*(y-o.y)+(z-o.z)*(z-o.z));}}",
     "net.minecraft.network.chat.Component": "public class Component{public final String key;Component(String k){key=k;}public static Component translatable(String k){return new Component(k);}}",
-    "net.minecraft.server.level.ServerPlayer": "public class ServerPlayer{public net.minecraft.core.BlockPos seatedAt;public java.util.List<String> msgs=new java.util.ArrayList<>();public void displayClientMessage(net.minecraft.network.chat.Component c,boolean bar){msgs.add(c.key);}}",
+    "net.minecraft.world.entity.player.Player": "public class Player{}",
+    "com.yourname.radaraddon.vs2.ShipBlockAccess": "public final class ShipBlockAccess{public static boolean isPlayerNear(net.minecraft.world.entity.player.Player p,net.minecraft.world.level.Level l,net.minecraft.core.BlockPos pos,double r){"
+        "return p instanceof net.minecraft.server.level.ServerPlayer sp&&sp.near&&r>=8;}}",
+    "net.minecraft.server.level.ServerPlayer": "public class ServerPlayer extends net.minecraft.world.entity.player.Player{public boolean near;public net.minecraft.core.BlockPos seatedAt;public java.util.List<String> msgs=new java.util.ArrayList<>();public void displayClientMessage(net.minecraft.network.chat.Component c,boolean bar){msgs.add(c.key);}}",
     "net.minecraft.world.level.block.entity.BlockEntity": "public class BlockEntity{protected net.minecraft.core.BlockPos pos;public boolean removed;public net.minecraft.core.BlockPos getBlockPos(){return pos;}public boolean isRemoved(){return removed;}}",
     "net.minecraft.world.level.chunk.LevelChunk": "import java.util.*;public class LevelChunk{public final Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> bes=new LinkedHashMap<>();public Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> getBlockEntities(){return bes;}}",
     "net.minecraft.server.level.ServerChunkCache": "import java.util.*;public class ServerChunkCache{public final Map<Long,net.minecraft.world.level.chunk.LevelChunk> chunks=new HashMap<>();public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return chunks.get(((long)x<<32)^(z&0xFFFFFFFFL));}}",
@@ -150,7 +153,9 @@ public class FcChecks {
   ServerPlayer op=new ServerPlayer();sl.players.add(op);
   FcrWeaponActionPacket.LIST=new ArrayList<>(List.of(new FcrWeaponListEntry(new BlockPos(3,64,3),true,(byte)4),new FcrWeaponListEntry(new BlockPos(4,64,3),false,(byte)0)));
   quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty(),"not armed: no fire");
-  quiet(w);set(w,"ext.fc_arm",1);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty(),"armed but nobody seated: no fire");
+  quiet(w);set(w,"ext.fc_arm",1);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.isEmpty(),"armed but nobody seated: no fire (nobody near: nobody told)");
+  op.near=true;quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);
+  req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.equals(List.of("console.fc.no_operator")),"standing at the console pressing FIRE: told to sit down: "+op.msgs);op.near=false;op.msgs.clear();
   op.seatedAt=core;f.powered=false;quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.contains("console.fc.fcr_off"),"FCR off refused + told: "+op.msgs);
   f.powered=true;f.locked=777;IffRegistry.FRIENDS.add(777L);ScanContext.SHIP.put(f.getBlockPos(),7L);quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);
   req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.contains("console.fc.hold_fire"),"IFF friend -> hold fire");
@@ -306,6 +311,7 @@ MUTATIONS = {
     "own-lock flag dropped": ("console/ConsoleRadarSyncPacket.java", "(l.locked() && fcr.equals(core.getBlockPos()) ? FC_OWN_LOCK : 0)", "0"),
     "wake ignores switch": ("console/ConsoleFireControl.java", "        if (in != null && in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) return;\n        own.setPowered(true);", "        own.setPowered(true);"),
     "starts on despite switch": ("console/ConsoleFireControl.java", "if (in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) own.setPowered(false);", ""),
+    "standing presser not told": ("console/ConsoleFireControl.java", "if (com.yourname.radaraddon.vs2.ShipBlockAccess.isPlayerNear(p, sl, core.getBlockPos(), TELL_NEAR)) {", "if (false) {"),
     "sel ignored": ("console/ConsoleFireControl.java", "int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);", "int i = ConsoleFireControlPorts.chooseNth(cand, 0);"),
 }
 

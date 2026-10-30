@@ -109,8 +109,7 @@ public final class ConsoleFireControl {
         if (fcr == null && in != null && ConsoleFireControlPorts.anyWiredInputChanged(in) && now - noFcrToldAt > NO_FCR_TELL_TICKS) {
             // 火控席没绑到火控：动了火控席的开关却什么都不发生时，告诉坐着的人为什么
             noFcrToldAt = now;
-            ServerPlayer op = operator(sl);
-            if (op != null) op.displayClientMessage(Component.translatable(sawAirborneFcr ? "console.fc.no_fcr_airborne" : "console.fc.no_fcr"), true);
+            tell(sl, sawAirborneFcr ? "console.fc.no_fcr_airborne" : "console.fc.no_fcr");
         }
         if (now % ConsoleAntPanel.REFRESH_TICKS == 0) ConsoleAntPanel.refreshAll(sl, core, fcr == null ? null : fcrPos); // FC-4 天线部件显示
         core.setFcLive(snapshot(sl, fcr, in, now));
@@ -308,7 +307,7 @@ public final class ConsoleFireControl {
         boolean armed = in.connected("ext.fc_arm") && in.bool("ext.fc_arm");
         int verdict = ConsoleFireControlPorts.fireVerdict(true, armed, op != null, fcr.isPowered(), w != null, hold(sl, fcr));
         if (verdict != ConsoleFireControlPorts.OK) {
-            if (op != null) op.displayClientMessage(Component.translatable("console.fc." + ConsoleFireControlPorts.verdictName(verdict)), true);
+            tell(sl, "console.fc." + ConsoleFireControlPorts.verdictName(verdict)); // 没人坐时（NO_OPERATOR）告诉台边按按钮的人
             return;
         }
         if (FcrWeaponActionPacket.fire(sl, op, fcr, fcrPos, w.rackPos(), true)) {
@@ -324,10 +323,21 @@ public final class ConsoleFireControl {
         tell(sl, "console.fc." + why);
     }
 
+    /** 动作栏提示：发给坐在席位上的人；没人坐时发给核心 {@link #TELL_NEAR} 格内的人（站着按按钮的就是他，否则"按了没反应"）。 */
     private void tell(ServerLevel sl, String key) {
         ServerPlayer op = operator(sl);
-        if (op != null) op.displayClientMessage(Component.translatable(key), true);
+        if (op != null) {
+            op.displayClientMessage(Component.translatable(key), true);
+            return;
+        }
+        for (ServerPlayer p : sl.players()) {
+            if (com.yourname.radaraddon.vs2.ShipBlockAccess.isPlayerNear(p, sl, core.getBlockPos(), TELL_NEAR)) {
+                p.displayClientMessage(Component.translatable(key), true);
+            }
+        }
     }
+
+    static final double TELL_NEAR = 8.0;
 
     private static boolean wiredChange(ConsoleCoreInputs in, String id) {
         return in.connected(id) && in.changed(id);
