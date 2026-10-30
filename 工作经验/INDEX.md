@@ -13,7 +13,7 @@
 - `缺面 开翼 挂架 垂发 翻转`→[模型渲染占位](lessons/fleet-model-rendering.md)；替身过待验。→[贴图闪](lessons/zfight.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)；`5分钟才坏 卡死 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电发射](lessons/eo-observation-authority.md)；替身过待验
-- `FAB UMPK 倒挂展翼 无点滑翔`→[滑翔重弹](lessons/fab-umpk-glide.md)；游戏待验
+- `FAB UMPK 倒挂展翼 低速短程 材质`→[滑翔重弹](lessons/fab-umpk-glide.md)；游戏待验
 - `导弹过靶 AGM回追 关车悬停`→[气动能量](lessons/missile-aero-energy.md)
 - `玩家弹打AI机 箔条每tick 锚点近炸`→[BAL1](lessons/player-missile-vs-ai.md)；待验
 - `工坊 dsDeploy 船坞 假发射`→[部署与传输](lessons/ds-workbench-deployment.md)；V2未放行
