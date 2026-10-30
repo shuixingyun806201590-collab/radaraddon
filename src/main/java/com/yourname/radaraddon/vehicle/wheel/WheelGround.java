@@ -34,8 +34,12 @@ public final class WheelGround {
 	 * 滚过去、轮心轨迹没有折角（短于轮半径 × 坡度时轮子同时压着平地和斜坡跨过去，等于没圆：0.25 / 0.5 m 时中号轮胎 10 m/s 过 0.5 m 坎 5.11 g）。
 	 */
 	public static final double FOOT_BLEND = 0.75;
-	/** TR-6 F R2 履带（dilate）把爬得上的台阶顶往低的那边加宽 m（{@link #widenEdges}；= 原来 dilate 随采样格 0–0.25 m 的平均）。 */
-	public static final double DILATE_EDGE = 0.5 * SPACING;
+	/**
+	 * TR-6 F R2 履带（dilate）把爬得上的台阶顶往低的那边加宽 m（{@link #widenEdges}）= 一格：原来 dilate 把落差旁低的那个采样点整个抬到顶
+	 * （随采样格加宽 0–0.25 m），锯齿还像棘轮一样白送爬升。取平均 0.125 m 时轻型爬半格楼梯起点挪 8 档峰值 g 均值 5.99 → 8.09（车体前下角撞台阶面），
+	 * 取一格 4.90；台阶 / 坑两种车型都不差于原来。
+	 */
+	public static final double DILATE_EDGE = SPACING;
 	/** 履带外形相邻两圆之间插值圆的间距 m（平段扇形凹 &lt; 5 mm）。 */
 	private static final double SHOE_STEP = 0.0625;
 	/** 履带外形接地点加权的间隙带宽 m 与"同一个面"的法线夹角余弦（cos 20°）（{@link #shoeGap}）。 */
