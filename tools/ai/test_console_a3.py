@@ -361,7 +361,7 @@ def dump_helpers():
   for(String sc:new String[]{"front","back","wiring"}){begin(tag+sc);blocks(tps,frames,true);
    for(Object[] o:TPART.values()){ConsolePart part=(ConsolePart)o[1];if(part.type.id.equals("lamp")){part.state.putBoolean("On",part.label.hashCode()%2==0);}
     if(part.type.id.equals("knob"))part.state.putFloat("Val",0.35f);if(part.type.id.equals("wheel"))part.state.putFloat("Ang",40f);if(part.type.id.equals("digits"))part.state.putFloat("Val",125f);
-    if(part.type.id.equals("meter"))part.state.putFloat("Val",0.6f);if(part.type.id.equals("iff_panel"))part.state.putBoolean("Friend",true);partOn(d,(Panel)o[0],part,2);}
+    if(part.type.id.equals("meter"))part.state.putFloat("Val",0.6f);if(part.type.id.equals("iff_panel"))part.state.putBoolean("Friend",true);if(part.type.id.equals("ant_panel")){part.state.putString("Name","BRAVO");part.state.putString("Bound","BRAVO");part.state.putBoolean("Remote",true);part.state.putByte("Count",(byte)3);part.state.putByte("Pos",(byte)2);}partOn(d,(Panel)o[0],part,2);}
    int i=0;for(String[] c:T_CABLES){boolean[] x=new boolean[1];ConsoleCablePath.End a=tEnd(c[0],x),b=tEnd(c[1],x);ConsoleSignal t=tType(c[0]);double[] r=routes.get(c[0]+">"+c[1]);
     ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.backPlug(mm,r,true,t);ConsoleCableMesh.backPlug(mm,r,false,t);
     if(sc.endsWith("wiring")){d.alpha=0.45f;ConsoleCableMesh.ghost(new ConsoleMesh(d),ConsoleCablePath.points(a.port(),a.normal(),b.port(),b.normal(),false),t,t.ring!=0?t.ring:t.body);d.alpha=1;}i++;}}
@@ -372,12 +372,15 @@ def dump_helpers():
    {"digits","Val","88.8"},{"terminal","Type","3"},{"label","Text","RANGE"},{"crt_ppi","Bright","1"},{"crt_a","Bright","1"},{"crt_b","Bright","1"},
    {"guarded_button","Cover","0"},{"guarded_button","Cover","1"},{"lit_button","On","0"},{"lit_button","On","1"},{"selector","Pos","0"},{"selector","Pos","2"},
    {"key_switch","Pos","0"},{"key_switch","Pos","1"},{"annunciator","On","0"},{"annunciator","On","1"},{"buzzer","On","1"},{"joystick","X","0.8"},
-   {"slider","Val","0.7"},{"lamp_row","Bits","11"},{"crt_e","Bright","1"}};
+   {"slider","Val","0.7"},{"lamp_row","Bits","11"},{"crt_e","Bright","1"},
+   {"iff_panel","Code","1234"},{"ant_panel","Name","OWN1"},{"ant_panel","Name","BRAVO"}};
   for(String[] s:shots){ConsolePartType t=ConsolePartTypes.byId(s[0]);begin("part_"+s[0]+"_"+s[1]+"_"+s[2]);CompoundTag st=st(t);
    if(s[1].equals("Val")||s[1].equals("Ang")||s[1].equals("X")||s[1].equals("Y"))st.putFloat(s[1],Float.parseFloat(s[2]));else if(s[1].equals("Text"))st.putString("Text",s[2]);
    else if(s[1].equals("Pos")||s[1].equals("Type")||s[1].equals("Bits"))st.putByte(s[1],(byte)Integer.parseInt(s[2]));else if(s[1].equals("Down")||s[1].equals("On")||s[1].equals("Cover"))st.putBoolean(s[1],s[2].equals("1"));
    if(t.id.equals("annunciator"))st.putString("Text","LOCK ON");if(t.id.equals("joystick"))st.putFloat("Y",0.5f);if(t.id.equals("selector"))st.putByte("Count",(byte)5);
-   if(t.id.equals("digits"))st.putByte("Fmt",(byte)1);int w=t.id.equals("crt_ppi")?3:t.w,h=t.id.equals("crt_ppi")?3:t.h;
+   if(t.id.equals("digits"))st.putByte("Fmt",(byte)1);
+   if(t.id.equals("iff_panel")){st.putFloat("Code",1234f);st.putBoolean("Unknown",true);}
+   if(t.id.equals("ant_panel")){st.putString("Name",s[2]);st.putByte("Count",(byte)3);boolean rem=s[2].equals("BRAVO");st.putByte("Pos",(byte)(rem?2:0));st.putString("Bound",s[2]);st.putBoolean("Remote",rem);if(rem)st.putByte("Btn",(byte)1);}int w=t.id.equals("crt_ppi")?3:t.w,h=t.id.equals("crt_ppi")?3:t.h;
    W.printf("size %s %d %d%n",scene,w,h);ConsolePartMesh.build(t,w,h,st,2,true,new ConsoleMesh(d));screen(d,t,w,h);}
   for(ConsolePartType t:ConsolePartTypes.all())for(int[] sz:t.sizes){begin("item_"+t.id+"_"+sz[0]);W.printf("size %s %d %d%n",scene,sz[0],sz[1]);
    ConsoleMesh mm=new ConsoleMesh(d);float tt=ConsoleMesh.PX;mm.box(-0.08f,-0.08f,-tt,sz[0]+0.08f,sz[1]+0.08f,0f,ConsolePartSprite.PAINT,ConsoleMesh.FULL,ConsoleMesh.FULL,0xFF5F6B61,false,true);
@@ -427,8 +430,8 @@ def assets_checks():
             bad.append(f"{p.name}: parent {d.get('parent')} (want builtin/entity, not item/generated)")
         if "gui" not in d.get("display", {}):
             bad.append(f"{p.name}: no gui display transform")
-    if n != 25:
-        bad.append(f"{n} part item models (want 25 = 14 + A4 10 + FC-3 iff_panel)")
+    if n != 26:
+        bad.append(f"{n} part item models (want 26 = 14 + A4 10 + FC-3 iff_panel + FC-4 ant_panel)")
     item = (fx.JAVA / fx.PKG / "console/ConsolePartItem.java").read_text(encoding="utf-8")
     if "initializeClient" not in item or "ConsolePartItemExtension" not in item:
         bad.append("ConsolePartItem not wired to the BEWLR")

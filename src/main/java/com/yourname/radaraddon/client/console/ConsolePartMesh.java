@@ -454,10 +454,63 @@ public final class ConsolePartMesh {
                 bx(m, 14, 2, 1, 15, 3.5, 2, ConsolePartSprite.LENS, un ? 0xFFFFAA30 : dimmed(0xFFFFAA30, 0.35f), un, false);
                 break;
             }
+            case "ant_panel": {
+                // FC-4 天线部件：选择钮（候选碟）+ 名牌窗（呼号 / 结果）+ SHR 白 / EXC 红 / CLR 黑三钮 + BOUND 绿 / REMOTE 琥珀两灯
+                if (detail >= 1) frameT(m, 0, 0, W, H, 1, 2, ConsolePartSprite.HOUSING);
+                else bx(m, 0, 0, 0, W, H, 1, ConsolePartSprite.HOUSING, WHITE, false, false);
+                flatT(m, 1, 1, W - 1, H - 1, 1.01, ConsolePartSprite.BAKELITE, WHITE, false);
+                int n = Math.max(1, s.getByte("Count")), pos = s.getByte("Pos");
+                prism(m, 2, 4, 1, 1.5, 1.5, 8, ConsolePartSprite.CHROME, WHITE, false);
+                m.push();
+                m.translate(t(2), t(4), t(1.5));
+                m.rotZ(selectorAngle(Math.min(pos, Math.max(1, n) - 1), Math.max(2, n)));
+                bx(m, -0.5, -1.5, 0, 0.5, 1.5, 1, ConsolePartSprite.BAKELITE, 0xFF8E8A80, false, false);
+                if (detail >= 1) bx(m, -0.5, 0.5, 1, 0.5, 1.5, 1.5, ConsolePartSprite.PAINT, C_POINTER, false, false);
+                m.pop();
+                // 名牌窗：结果码优先，否则所选碟呼号；没有候选显示 ----
+                bx(m, ANT_WIN_X0, 4.5, 1, ANT_WIN_X1, 7, 1.5, ConsolePartSprite.DIGITS_WINDOW, WHITE, false, false);
+                if (detail >= 2) {
+                    String msg = com.yourname.radaraddon.console.ConsoleAntMsg.text(s.getByte("Msg"));
+                    String name = s.getString("Name");
+                    String shown = !msg.isEmpty() ? msg : name.isEmpty() ? "----" : name;
+                    if (shown.length() > 6) shown = shown.substring(0, 6);
+                    text(m, shown.toUpperCase(java.util.Locale.ROOT), ANT_WIN_X0 + 0.5, 5, 1.51, 0.25, 1.15,
+                            powered ? 0xFFFFA826 : 0xFF4A3A1C, powered);
+                }
+                int btn = s.getByte("Btn");
+                ConsolePartSprite[] caps = {ConsolePartSprite.PAINT, ConsolePartSprite.BUTTON_RED, ConsolePartSprite.BUTTON_BLACK};
+                int[] tint = {0xFFE8E4D8, WHITE, WHITE};
+                for (int i = 0; i < 3; i++) {
+                    double x = antButtonX(i);
+                    boolean down = btn == i + 1;
+                    bx(m, x, 1.5, 1, x + 2, 3.5, down ? 1.5 : 2.25, caps[i], tint[i], false, false);
+                }
+                boolean bound = !s.getString("Bound").isEmpty() && powered, remote = s.getBoolean("Remote") && powered;
+                bx(m, 13, 4.5, 1, 15, 6.5, 2, ConsolePartSprite.LENS, bound ? 0xFF3FCF5A : dimmed(0xFF3FCF5A, 0.35f), bound, false);
+                bx(m, 13, 1.5, 1, 15, 3.5, 2, ConsolePartSprite.LENS, remote ? 0xFFFFAA30 : dimmed(0xFFFFAA30, 0.35f), remote, false);
+                break;
+            }
             default:
                 bx(m, 1, 1, 0, W - 1, H - 1, 1, ConsolePartSprite.BAKELITE, WHITE, false, false);
         }
         m.dim = dimWas;
+    }
+
+    /** 天线部件名牌窗横向范围（texel） */
+    static final double ANT_WIN_X0 = 4.5, ANT_WIN_X1 = 12;
+
+    /** 天线部件第 i 个按钮（0 SHR / 1 EXC / 2 CLR）左沿（texel）；点击换算与网格共用。 */
+    public static double antButtonX(int i) {
+        return 4.5 + i * 2.5;
+    }
+
+    /**
+     * 点在天线部件上的 texel（x 向右、y 向上，16×8）→ 0 = 选择钮，1..3 = SHR / EXC / CLR，−1 = 其他。
+     */
+    public static int antHit(double tx, double ty) {
+        if (tx < 4.0) return 0;
+        if (ty < 4.0) for (int i = 0; i < 3; i++) if (tx >= antButtonX(i) - 0.25 && tx < antButtonX(i) + 2.25) return i + 1;
+        return -1;
     }
 
     /** 敌我识别器第 i 个拨轮（0 = 千位）的左沿（texel）；点击换算与网格共用。 */

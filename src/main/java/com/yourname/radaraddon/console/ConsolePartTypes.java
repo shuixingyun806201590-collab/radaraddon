@@ -131,6 +131,15 @@ public final class ConsolePartTypes {
             List.of(out("code", SIG_N), out("interrogate", SIG_E), in("friend", SIG_B), in("unknown", SIG_B)),
             false, mask(ConsoleAct.PRESS, ConsoleAct.RELEASE, ConsoleAct.KNOB_TO), 0));
 
+    /**
+     * FC-4 天线部件（2×1）：选择钮（候选碟序号）+ 名牌窗（所选碟呼号 / 结果）+ SHR / EXC / CLR 三钮 + BOUND / REMOTE 两灯。
+     * 操作的是火控席绑定那台火控的天线页（{@code ConsoleAntPanel}）；名牌、灯由服务端写，绑定仍存在火控雷达上。
+     */
+    public static final ConsolePartType ANT_PANEL = reg(new ConsolePartType("ant_panel", 2, 1, sz(2, 1),
+            List.of(b("Pos"), b("Count"), b("Btn"), b("Msg"), text("Name"), text("Bound"), bool("Remote")),
+            List.of(out("bound", SIG_B), out("remote", SIG_B)),
+            false, mask(ConsoleAct.PRESS, ConsoleAct.RELEASE, ConsoleAct.KNOB_TO), 0));
+
     /** TK-007 §1.4：部件 / 台 */
     public static final int MAX_PER_CONSOLE = 128;
     /** TK-007 §1.4：CRT 部件 / 台 */

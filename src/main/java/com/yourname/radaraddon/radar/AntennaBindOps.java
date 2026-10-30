@@ -60,6 +60,23 @@ public final class AntennaBindOps {
 
     private AntennaBindOps() {}
 
+    /**
+     * PL-008 FC-4：操作台火控席已核过"坐在席位上且本台绑的就是这台火控"，借它的天线部件操作火控天线页时，
+     * {@link #operatesConsole} 对这台火控放行（地面火控原规则只认开着界面）。只在本线程这一次调用里有效。
+     */
+    private static final ThreadLocal<BlockPos> CONSOLE_GRANT = new ThreadLocal<>();
+
+    public static <T> T withConsoleGrant(BlockPos console, java.util.function.Supplier<T> op) {
+        BlockPos was = CONSOLE_GRANT.get();
+        CONSOLE_GRANT.set(console);
+        try {
+            return op.get();
+        } finally {
+            if (was == null) CONSOLE_GRANT.remove();
+            else CONSOLE_GRANT.set(was);
+        }
+    }
+
     public static boolean iffAllows(ServerLevel sl, BlockPos console, BlockPos dish,
                                     @Nullable ServerPlayer player) {
         boolean remote = sl != null && console != null && dish != null
@@ -97,6 +114,7 @@ public final class AntennaBindOps {
             return true;
         }
         BlockPos cp = console.getBlockPos();
+        if (cp.equals(CONSOLE_GRANT.get())) return true;
         BlockPos mp = menuPos(player);
         if (mp != null) {
             if (mp.equals(cp) || mp.equals(asked)) return true;

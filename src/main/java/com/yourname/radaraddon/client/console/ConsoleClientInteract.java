@@ -135,6 +135,19 @@ public final class ConsoleClientInteract {
                 }
                 break;
             }
+            case "ant_panel": {
+                // FC-4 天线部件：选择钮 → 下一个候选碟；SHR / EXC / CLR → 按下（服务端绑到火控席的火控上）
+                double tx = (hit.s * ConsoleFaceFrame.CELLS - part.cx()) / part.w * 16.0;
+                double ty = (hit.t * ConsoleFaceFrame.CELLS - part.cy()) / part.h * 8.0;
+                int k = ConsolePartMesh.antHit(tx, ty);
+                if (k == 0) {
+                    int n = Math.max(1, part.state.getByte("Count"));
+                    send(pos, part.cell, ConsoleAct.KNOB_TO, (part.state.getByte("Pos") + 1) % n);
+                } else if (k > 0) {
+                    send(pos, part.cell, ConsoleAct.PRESS, k); // 一次性命令钮：服务端到时自动弹起，不续按
+                }
+                break;
+            }
             case "selector": {
                 int n = Math.max(2, part.state.getByte("Count"));
                 send(pos, part.cell, ConsoleAct.KNOB_TO, (part.state.getByte("Pos") + 1) % n);
@@ -227,6 +240,12 @@ public final class ConsoleClientInteract {
                 case "slider":
                     handled = guarded(panel, pos, part, mc) && send(pos, part.cell, ConsoleAct.WHEEL_DELTA, dir * ConsoleAct.KNOB_SCROLL_STEP);
                     break;
+                case "ant_panel": {
+                    int n = Math.max(1, part.state.getByte("Count"));
+                    int next = Math.max(0, Math.min(n - 1, part.state.getByte("Pos") + dir));
+                    handled = guarded(panel, pos, part, mc) && send(pos, part.cell, ConsoleAct.KNOB_TO, next);
+                    break;
+                }
                 case "iff_panel": {
                     double tx = (hit.s * ConsoleFaceFrame.CELLS - part.cx()) / part.w * 16.0;
                     int k = ConsolePartMesh.iffHit(tx);

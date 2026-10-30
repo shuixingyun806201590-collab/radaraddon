@@ -23,7 +23,7 @@ public class A4Checks {
   String[] ids={"guarded_button","lit_button","selector","key_switch","annunciator","buzzer","joystick","slider","lamp_row","crt_e"};
   int[][] sz={{1,1},{1,1},{1,1},{1,1},{2,1},{1,1},{2,2},{1,2},{2,1},{2,2}};
   List<ConsolePartType> all=new ArrayList<>(ConsolePartTypes.all());
-  req(all.size()==24,"24 types (A4 + FC-3 iff_panel)");req(all.get(23).id.equals("iff_panel")&&all.get(23).w==2&&all.get(23).h==1,"FC-3 iff_panel appended last, 2x1");
+  req(all.size()==25,"25 types (A4 + FC-3 iff_panel + FC-4 ant_panel)");req(all.get(23).id.equals("iff_panel")&&all.get(23).w==2&&all.get(23).h==1,"FC-3 iff_panel appended, 2x1");req(all.get(24).id.equals("ant_panel")&&all.get(24).w==2&&all.get(24).h==1,"FC-4 ant_panel appended last, 2x1");
   for(int i=0;i<ids.length;i++){ConsolePartType t=all.get(13+i);req(t.id.equals(ids[i])&&t.w==sz[i][0]&&t.h==sz[i][1],"A4 type "+i+" appended in order: "+t);}
   req(all.get(12).id.equals("label"),"phase-1 order untouched");
   // ---- guarded button
@@ -105,12 +105,29 @@ public class A4Checks {
    req(!I.setInput(f,"code",5f),"code is an output");
    req(I.port("code").signal()==ConsolePartPortSpec.SIG_N&&I.port("interrogate").signal()==ConsolePartPortSpec.SIG_E&&I.port("friend").signal()==ConsolePartPortSpec.SIG_B&&!I.port("friend").output(),"ports N/E/B");
    req(!I.write(f,ConsoleAct.TOGGLE_TO,1,5),"no toggle action");}
+  // ---- FC-4 antenna selector
+  {ConsolePartType A=ConsolePartTypes.ANT_PANEL;CompoundTag t=st(A);
+   req(A.read(t,"bound")==0f&&A.read(t,"remote")==0f&&t.getString("Name").isEmpty(),"fresh: nothing bound, no name");
+   req(!A.write(t,ConsoleAct.KNOB_TO,1,1),"no candidates: selector stays at 0");
+   t.putByte("Count",(byte)3);req(A.write(t,ConsoleAct.KNOB_TO,2,2)&&t.getByte("Pos")==2&&!A.write(t,ConsoleAct.KNOB_TO,3,3),"selector bounded by the server's candidate count");
+   t.putByte("Count",(byte)20);req(!A.write(t,ConsoleAct.KNOB_TO,8,3)&&A.write(t,ConsoleAct.KNOB_TO,7,3),"at most 8 positions");
+   req(!A.write(t,ConsoleAct.PRESS,0,4)&&!A.write(t,ConsoleAct.PRESS,4,4),"press value must be SHR/EXC/CLR");
+   req(A.write(t,ConsoleAct.PRESS,ConsoleAntMsg.BTN_EXC,5)&&t.getByte("Btn")==ConsoleAntMsg.BTN_EXC,"EXC pressed");
+   req(!A.write(t,ConsoleAct.PRESS,ConsoleAntMsg.BTN_SHR,6),"one command at a time (no re-press while down)");
+   req(!A.serverSettle(t,6)&&A.serverSettle(t,5+ConsoleAct.BUTTON_HOLD_TICKS+1)&&t.getByte("Btn")==0,"auto release");
+   A.write(t,ConsoleAct.PRESS,ConsoleAntMsg.BTN_CLR,40);req(A.write(t,ConsoleAct.RELEASE,0,41)&&t.getByte("Btn")==0,"release");
+   t.putString("Bound","ALPHA");t.putBoolean("Remote",true);req(A.read(t,"bound")==1f&&A.read(t,"remote")==1f,"lamps from server-written state");
+   req(A.port("bound").output()&&A.port("remote").output()&&A.port("bound").signal()==ConsolePartPortSpec.SIG_B,"ports B out");
+   req(!A.write(t,ConsoleAct.TOGGLE_TO,1,50)&&!A.write(t,ConsoleAct.CONFIG_TO,0,50),"no toggle / config");
+   req(ConsoleAntMsg.text(ConsoleAntMsg.DENY_IFF).equals("IFF")&&ConsoleAntMsg.text(ConsoleAntMsg.NO_FCR).equals("NO FCR")&&ConsoleAntMsg.text(99).isEmpty()&&ConsoleAntMsg.text(ConsoleAntMsg.BUSY).length()<=6,"result texts fit the 6-char window");}
   System.out.println("A4 OK "+n+" checks");
  }
 }
 '''
 
 MUTATIONS = {
+    "ant selector unbounded": ("console/ConsolePartType.java", 'Math.max(0, Math.min(ConsoleAntMsg.MAX_CHOICES, s.getByte("Count")) - 1)', '7'),
+    "ant re-press": ("console/ConsolePartType.java", '|| s.getByte("Btn") != 0) return false;', ') return false;'),
     "iff code unbounded": ("console/ConsolePartType.java", "if (code < 0 || code > 9999) return false;", "if (code < 0) return false;"),
     "cover ignored": ("console/ConsolePartType.java", 'if (action == ConsoleAct.PRESS && !s.getBoolean("Cover")) return false;', 'if (false) return false;'),
     "stick never springs": ("console/ConsolePartType.java", 'tick - s.getLong("StickAt") > ConsoleAct.STICK_HOLD_TICKS', 'tick < 0'),

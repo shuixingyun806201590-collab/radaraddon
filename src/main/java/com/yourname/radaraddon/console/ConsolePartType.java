@@ -87,6 +87,9 @@ public final class ConsolePartType {
             case "label": s.putString("Text", ""); break;
             case "guarded_button": s.putBoolean("Cover", false); s.putBoolean("Down", false); break;
             case "iff_panel": s.putFloat("Code", 0f); s.putBoolean("Down", false); s.putBoolean("Friend", false); s.putBoolean("Unknown", false); break;
+            case "ant_panel":
+                s.putByte("Pos", (byte) 0); s.putByte("Count", (byte) 0); s.putByte("Btn", (byte) 0); s.putByte("Msg", (byte) 0);
+                s.putString("Name", ""); s.putString("Bound", ""); s.putBoolean("Remote", false); break;
             case "lit_button": s.putBoolean("Down", false); s.putBoolean("On", false); s.putByte("Color", (byte) 0); break;
             case "selector": s.putByte("Pos", (byte) 0); s.putByte("Count", (byte) 3); break;
             case "key_switch": s.putByte("Pos", (byte) 0); break;
@@ -143,6 +146,24 @@ public final class ConsolePartType {
                 if (action == ConsoleAct.RELEASE) {
                     boolean was = s.getBoolean("Down");
                     s.putBoolean("Down", false);
+                    return was;
+                }
+                return false;
+            case "ant_panel":
+                if (action == ConsoleAct.KNOB_TO) {
+                    // 档位上限按候选数（服务端写 Count）；没有候选时只有 0 档
+                    return setByteIfValid(s, "Pos", Math.round(value), 0, Math.max(0, Math.min(ConsoleAntMsg.MAX_CHOICES, s.getByte("Count")) - 1));
+                }
+                if (action == ConsoleAct.PRESS) {
+                    int btn = Math.round(value);
+                    if (btn < ConsoleAntMsg.BTN_SHR || btn > ConsoleAntMsg.BTN_CLR || s.getByte("Btn") != 0) return false;
+                    s.putByte("Btn", (byte) btn);
+                    s.putLong("DownAt", tick);
+                    return true;
+                }
+                if (action == ConsoleAct.RELEASE) {
+                    boolean was = s.getByte("Btn") != 0;
+                    s.putByte("Btn", (byte) 0);
                     return was;
                 }
                 return false;
@@ -258,6 +279,12 @@ public final class ConsolePartType {
                     return true;
                 }
                 return false;
+            case "ant_panel":
+                if (s.getByte("Btn") != 0 && tick - s.getLong("DownAt") > ConsoleAct.BUTTON_HOLD_TICKS) {
+                    s.putByte("Btn", (byte) 0);
+                    return true;
+                }
+                return false;
             case "button": case "guarded_button": case "lit_button": case "iff_panel":
                 if (s.getBoolean("Down") && tick - s.getLong("DownAt") > ConsoleAct.BUTTON_HOLD_TICKS) {
                     s.putBoolean("Down", false);
@@ -290,6 +317,9 @@ public final class ConsolePartType {
                 if ("friend".equals(port)) return s.getBoolean("Friend") ? 1f : 0f;
                 if ("unknown".equals(port)) return s.getBoolean("Unknown") ? 1f : 0f;
                 return s.getBoolean("Down") ? 1f : 0f;
+            case "ant_panel":
+                if ("remote".equals(port)) return s.getBoolean("Remote") ? 1f : 0f;
+                return s.getString("Bound").isEmpty() ? 0f : 1f;
             case "selector":
                 return s.getByte("Pos");
             case "key_switch":

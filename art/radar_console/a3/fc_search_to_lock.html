@@ -56,6 +56,13 @@ h1 span { color: var(--amber); }
 .dig { background: #0e0b07; border: 1px solid #3d4a41; border-radius: 3px; padding: 4px 8px; font: 20px/1.1 var(--mono); color: var(--amber); font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; align-items: baseline; }
 .dig small { font-size: 11px; color: var(--muted); }
 
+.antbox { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+.antlbl { font: 12px/1 var(--mono); color: var(--muted); letter-spacing: 0.08em; }
+.antwin { background: #0e0b07; border: 1px solid #3d4a41; border-radius: 3px; padding: 5px 8px; font: 15px/1 var(--mono); color: var(--amber); min-width: 0; overflow: hidden; white-space: nowrap; }
+.lamp.mini { padding: 7px 6px; font-size: 11px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.seg button { background: transparent; color: var(--muted); border-radius: 0; padding: 7px 12px; font-weight: 600; }
+.seg button.on { background: var(--phosphor); color: var(--room); }
 .timeline { display: grid; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
 .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
 button { font: 600 14px var(--body); color: var(--room); background: var(--amber); border: 0; border-radius: 4px; padding: 7px 14px; cursor: pointer; }
@@ -81,7 +88,7 @@ ol.phases li.cur b { color: var(--amber); }
 <div class="wrap">
   <header>
     <h1>火控席：<span>从搜索到锁定</span></h1>
-    <p class="sub">PL-008 操作台火控席（FC-1~3）一次完整拦截：核心搜索雷达发现目标，操作员标记、手动跟踪进波门、IFF 询问、锁定，发射架随动、发射、命中。拖动 3D 视图可换角度。</p>
+    <p class="sub">PL-008 操作台火控席（FC-1~4）一次完整拦截。「单舰」：本台搜索发现、标记、手动跟踪进波门、IFF、锁定、发射架随动、发射、命中。「A射B导」：B 船搜索并分享天线、TO FC 交航迹，A 船火控席用 ANT 部件远程绑 B 的碟，A 射弹、B 照射。拖动 3D 视图可换角度。</p>
   </header>
 
   <section class="stage">
@@ -104,11 +111,19 @@ ol.phases li.cur b { color: var(--amber); }
         <div class="dig"><small>RANGE M</small><span id="dRange">----</span></div>
         <div class="dig"><small>TTG S</small><span id="dTtg">--</span></div>
       </div>
+      <div class="antbox" aria-label="ANT 天线选择器">
+        <span class="antlbl">ANT</span><span class="antwin" id="antName">OWN1</span>
+        <span class="lamp g mini" data-k="bound">BOUND</span><span class="lamp a mini" data-k="remote">REMOTE</span>
+      </div>
     </aside>
   </section>
 
   <section class="timeline">
     <div class="controls">
+      <div class="seg" role="group" aria-label="场景">
+        <button type="button" class="on" data-mode="solo" aria-pressed="true">单舰</button>
+        <button type="button" data-mode="ab" aria-pressed="false">A射B导</button>
+      </div>
       <button id="play" type="button">暂停</button>
       <input id="scrub" type="range" min="0" max="26" step="0.05" value="0" aria-label="时间轴">
       <span class="clock" id="clock">00.0 s</span>
@@ -117,7 +132,7 @@ ol.phases li.cur b { color: var(--amber); }
     </div>
     <ol class="phases" id="phases"></ol>
     <div class="explain" aria-live="polite"><h2 id="exTitle"></h2><p id="exText"></p></div>
-    <p class="note">示意动画：时间轴与判定按 FC-1~3 的实现编排（波门 ±4°、距离门、IFF 码 0 不清码、锁定优先于 SLAVE），世界距离按 1:25 缩放、目标模型放大 4 倍；不是游戏录屏。火控碟只有方位一个转轴，图中波束的仰角是逻辑波门。</p>
+    <p class="note">示意动画：时间轴与判定按 FC-1~4 的实现编排（波门 ±4°、距离门、IFF 码 0 不清码、锁定优先于 SLAVE、远程绑碟要求对方已分享且 IFF 同码），世界距离按 1:25 缩放、目标模型放大 4 倍；不是游戏录屏。火控碟只有方位一个转轴，图中波束的仰角是逻辑波门。</p>
   </section>
 </div>
 
@@ -128,7 +143,7 @@ ol.phases li.cur b { color: var(--amber); }
   const LOOP = 26;
   const D2R = Math.PI / 180;
   const SCALE = 1 / 25;                 // world m -> scene units
-  const PHASES = [
+  const PHASES_SOLO = [
     { t: 0,    k: "SEARCH", n: "搜索", d: "核心搜索雷达约 6 秒一圈。PPI 上的亮点来自雷达内核的回波（SNR），扫过一次刷新一次，之后慢慢变暗。" },
     { t: 6,    k: "MARK",   n: "标记", d: "操作员在 PPI 上选中目标并按 MARK，核心记下这个目标，方位标线 <code>set.az_mark</code> 指过去。" },
     { t: 8,    k: "MAN",    n: "手动跟踪", d: "MAN 拨杆开（<code>ext.fc_man</code>），操纵杆带火控碟转方位，GATE 推子推距离门。方位–仰角屏上波门框向回波靠拢，距离屏的门缺口移向回波尖峰。SLAVE 开着（<code>ext.fc_slave</code>），发射架先沿火控视线预指。目标进波门：IN GATE 亮。" },
@@ -138,7 +153,19 @@ ol.phases li.cur b { color: var(--amber); }
     { t: 18.5, k: "GUIDE",  n: "制导", d: "火控持续照射目标，TTG 数码管倒数（<code>ext.fc_ttg</code>），方位–仰角屏上锁定框套住目标。" },
     { t: 22.5, k: "HIT",    n: "命中", d: "结算命中，HIT 字牌亮 3 秒（<code>ext.fc_hit</code>）。目标从屏幕和 PPI 上消失，火控回到待机。" },
   ];
+  const PHASES_AB = [
+    { t: 0,    k: "B SRCH", n: "B 船搜索", d: "B 船（BRAVO）的搜索雷达绑着自己的碟，并在天线页按 SHR 共享出来；两船写成同一个非零 IFF 码，远程绑碟和数据链才认。B 扫到目标。" },
+    { t: 5,    k: "TO FC",  n: "交航迹", d: "B 船选中目标按 TO FC（操作台上是 <code>set.send_fcr</code>），航迹交到火控队列。蓝色虚线是两船之间的数据链。" },
+    { t: 7.5,  k: "ANT",    n: "远程绑碟", d: "A 船火控席的 ANT 部件：转选择钮到 BRAVO（候选＝本船碟 + 10 km 内 IFF 同码、没被独占的分享碟），按 SHR。A 的火控远程绑上 B 的碟：BOUND 绿灯 + REMOTE 琥珀灯（原界面的 RF REMOTE）。要坐在席位上才能按。" },
+    { t: 11,   k: "IFF",    n: "IFF 询问", d: "按 IFF 面板询问，询问经 B 的碟发出。无应答，IFF UNKN 亮。" },
+    { t: 13.5, k: "LOCK",   n: "锁定", d: "A 按 LOCK 锁定 B 交来的目标。B 的碟停转、凝视目标照射；A 船发射架按原视线火控转到提前量。" },
+    { t: 17,   k: "FIRE",   n: "A 发射", d: "A 船 ARM + FIRE，弹从 A 的发射架离架，不是从 B。MSL AWAY 亮。" },
+    { t: 18.5, k: "FTT",    n: "B 导", d: "B 的碟持续照射（绿锥），航迹经数据链导给 A 的弹（蓝虚线，FTT）。TTG 倒数。" },
+    { t: 22.5, k: "HIT",    n: "命中", d: "命中，HIT 亮。B 的碟恢复转圈搜索。" },
+  ];
+  let mode = "solo", PHASES = PHASES_SOLO;
   const T_HIT = 22.5, T_FIRE = 17.6, LOCK_RANGE = 3000;
+  const BSHIP = { x: 900, z: 1150 };       // B ship (metres from A's FCR), toward the threat
 
   // ---------------------------------------------------------------- scenario (pure functions of t)
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -156,6 +183,7 @@ ol.phases li.cur b { color: var(--amber); }
   }
 
   function scenario(t) {
+    if (mode === "ab") return scenarioAB(t);
     const tg = target(t), alive = t < T_HIT;
     const s = { t, tg, alive, ph: phaseAt(t) };
     s.searchAz = wrap(t * 60 + 200);
@@ -188,8 +216,46 @@ ol.phases li.cur b { color: var(--amber); }
     else if (t >= 14 && t < T_HIT) aim = blendAim(blendAim(rest, los, 1), leadA, smooth(14, 15.4, t));
     else if (t >= T_HIT) aim = blendAim(leadA, rest, smooth(T_HIT + 0.5, LOOP - 0.8, t));
     s.launch = aim;
+    s.antName = "OWN1"; s.antBound = true; s.antRemote = false; s.antMsg = "";
     return s;
   }
+  function rel(tg, o) {
+    const dx = tg.x - o.x, dz = tg.z - o.z, rh = Math.hypot(dx, dz);
+    return { az: wrap(Math.atan2(dz, dx) / D2R), el: Math.atan2(tg.y, rh) / D2R, r: Math.hypot(rh, tg.y) };
+  }
+  function scenarioAB(t) {
+    const tg = target(t), alive = t < T_HIT;
+    const s = { t, tg, alive, ph: phaseAt(t), ab: true };
+    s.searchAz = wrap(t * 60 + 200);
+    const fromB = rel(tg, BSHIP);
+    const spin = wrap(t * 60 + 30);
+    s.locked = t >= 13.5 && alive;
+    s.manual = false; s.inGate = false; s.slave = false;
+    s.bAz = t < 13.5 ? spin : alive ? lerpAng(spin, fromB.az, smooth(13.5, 14.3, t)) : lerpAng(fromB.az, spin, smooth(T_HIT + 0.5, T_HIT + 2, t));
+    s.bEl = s.locked ? fromB.el : 4;
+    s.dishAz = s.locked ? tg.az : 200; s.dishEl = s.locked ? tg.el : 5;  // A's own dish is not used; screens follow the track
+    s.gateM = s.locked ? tg.r : 1500;
+    s.marked = t >= 5.6 && alive;
+    s.handoff = t >= 5.2 && t < 7.5;
+    s.ftt = t >= T_FIRE && t < T_HIT;
+    s.iffAsk = t >= 11.4 && t < 12;
+    s.unknown = t >= 11.6 && t < 14.6;
+    s.friend = false;
+    s.away = t >= T_FIRE && t < T_FIRE + 3;
+    s.hit = t >= T_HIT && t < T_HIT + 3;
+    s.ttg = t >= T_FIRE && t < T_HIT ? T_HIT - t : null;
+    s.antName = t < 8.2 ? "OWN1" : "BRAVO";
+    s.antBound = true;
+    s.antRemote = t >= 9.2;
+    s.antMsg = t >= 9.2 && t < 10.6 ? "OK" : "";
+    s.antPress = t >= 9.2 && t < 9.5;
+    const lead = target(Math.min(t + 2.2, T_HIT));
+    const leadA = { az: lead.az, el: Math.atan2(lead.y + 40, lead.rh) / D2R };
+    const rest = { az: 0, el: 0 };
+    s.launch = t < 14 ? rest : t < T_HIT ? blendAim(rest, leadA, smooth(14, 15.4, t)) : blendAim(leadA, rest, smooth(T_HIT + 0.5, LOOP - 0.8, t));
+    return s;
+  }
+
   function blendAim(a, b, w) { return { az: lerpAng(a.az, b.az, w), el: a.el + (b.el - a.el) * w }; }
 
   // ---------------------------------------------------------------- 3D scene
@@ -261,6 +327,33 @@ ol.phases li.cur b { color: var(--amber); }
   // console cabin marker on the bridge
   add(ship, box(2, 1.4, 2, 0x3d4a41), -3.5, 1, -2.6);
 
+  // ship B (BRAVO): search + shared dish, forward picket toward the threat
+  const shipB = new THREE.Group(); shipB.position.set(BSHIP.x * SCALE, 0, BSHIP.z * SCALE); scene.add(shipB);
+  add(shipB, box(24, 3, 7, 0x56645a), 0, -1.6, 0);
+  add(shipB, box(24, 0.3, 6.6, 0x6f7d70), 0, 0, 0);
+  add(shipB, box(6, 4, 5.5, 0x7d8c80), -3, 2.1, 0);
+  add(shipB, box(0.9, 6, 0.9, 0x6f7d70), -3, 7, 0);
+  const bRot = new THREE.Group(); bRot.position.set(-3, 10.4, 0); shipB.add(bRot);
+  add(bRot, box(6, 1.1, 0.4, 0xb8c2b4), 0, 0, 0);
+  const fanB = new THREE.Mesh(new THREE.PlaneGeometry(150, 12), new THREE.MeshBasicMaterial({ color: 0xffa826, transparent: true, opacity: 0.045, side: THREE.DoubleSide, depthWrite: false }));
+  fanB.position.set(78, 0, 0); bRot.add(fanB);
+  const beamBGeo = new THREE.ConeGeometry(4.6, 140, 16, 1, true); beamBGeo.translate(0, -70, 0); beamBGeo.rotateZ(Math.PI / 2);
+  const beamBMat = new THREE.MeshBasicMaterial({ color: 0x3cff9a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+  const beamB = new THREE.Mesh(beamBGeo, beamBMat);
+  const beamBPivot = new THREE.Group(); beamBPivot.position.set(-3, 10.4, 0); beamBPivot.add(beamB); shipB.add(beamBPivot);
+  const bLabel = makeLabel("BRAVO (B)"); bLabel.position.set(-3, 15, 0); shipB.add(bLabel);
+  const aLabel = makeLabel("ALPHA (A)"); aLabel.position.set(0, 9, 0); ship.add(aLabel);
+  // data link A <-> B
+  const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 2.9, 0), new THREE.Vector3(BSHIP.x * SCALE - 3, 10.4, BSHIP.z * SCALE)]);
+  const link = new THREE.Line(linkGeo, new THREE.LineDashedMaterial({ color: 0x5fb6ff, dashSize: 1.6, gapSize: 1.0, transparent: true, opacity: 0.9 }));
+  link.computeLineDistances(); scene.add(link);
+  function makeLabel(text) {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 64;
+    const g = c.getContext("2d"); g.font = "28px 'Share Tech Mono', monospace"; g.fillStyle = "#3cff9a"; g.textAlign = "center"; g.fillText(text, 128, 42);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, sizeAttenuation: false }));
+    sp.scale.set(0.16, 0.04, 1); return sp;
+  }
+
   // target aircraft
   const tgt = new THREE.Group(); scene.add(tgt);
   const tScale = 4 * SCALE * 25 / 25;
@@ -308,7 +401,17 @@ ol.phases li.cur b { color: var(--amber); }
   }
 
   // camera keyframes per phase: [pos, target]
-  const CAM = [
+  const CAM_AB = [
+    [[-34, 30, -34], [26, 4, 36]],
+    [[-22, 24, -26], [18, 4, 22]],
+    [[7, 9, -15], [6, 3, 8]],
+    [[-18, 20, -24], [40, 10, 50]],
+    [[26, 24, 16], [62, 14, 80]],
+    [[16, 8, -18], [12, 3, 2]],
+    [[-22, 28, -26], [40, 14, 60]],
+    [[-10, 28, -20], [50, 16, 70]],
+  ];
+  const CAM_SOLO = [
     [[-55, 30, -45], [10, 5, 15]],
     [[-40, 22, -40], [20, 8, 30]],
     [[-6, 12, -24], [8, 3, 4]],
@@ -318,6 +421,7 @@ ol.phases li.cur b { color: var(--amber); }
     [[-20, 22, -30], [40, 14, 60]],
     [[-10, 26, -20], [50, 16, 70]],
   ];
+  let CAM = CAM_SOLO;
   let follow = true;
   controls.addEventListener("start", () => { follow = false; document.getElementById("follow").checked = false; });
   const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3();
@@ -333,11 +437,25 @@ ol.phases li.cur b { color: var(--amber); }
 
   function update3D(s, snap) {
     const t = s.t;
+    const ab = !!s.ab;
+    shipB.visible = ab; aLabel.visible = ab;
+    if (ab) {
+      bRot.rotation.y = -s.bAz * D2R;
+      fanB.visible = !s.locked;
+      beamBPivot.rotation.set(0, -s.bAz * D2R, s.bEl * D2R);
+      beamB.visible = s.locked || (t >= 9.2 && t < 13.5);
+      beamBMat.opacity = s.locked ? 0.16 : 0.05;
+      link.visible = s.handoff || s.ftt || (t >= 9.2 && t < 10.6);
+      link.material.opacity = 0.5 + 0.4 * Math.abs(Math.sin(t * 6));
+    } else {
+      link.visible = false;
+    }
     searchRot.rotation.y = -s.searchAz * D2R;
     dish.rotation.y = -s.dishAz * D2R;
     beamPivot.rotation.set(0, -s.dishAz * D2R, s.dishEl * D2R);
     beamMat.color.set(s.locked ? 0x3cff9a : 0x7fd3ff);
     beamMat.opacity = t < 8 ? 0.03 : s.locked ? 0.16 : 0.1;
+    beam.visible = !ab;
     lBase.rotation.y = -s.launch.az * D2R;
     lPitch.rotation.z = s.launch.el * D2R;
 
@@ -349,11 +467,12 @@ ol.phases li.cur b { color: var(--amber); }
 
     // IFF rings travel along the beam toward the target
     rings.forEach((r, i) => {
-      const u = (t - 12.4 - i * 0.18) / 0.9;
+      const u = (t - (ab ? 11.4 : 12.4) - i * 0.18) / 0.9;
       const on = u > 0 && u < 1;
       r.material.opacity = on ? 0.7 * (1 - u) : 0;
       if (on) {
-        const p = new THREE.Vector3(0, 2.9, 0).lerp(tp, u);
+        const o = ab ? new THREE.Vector3(BSHIP.x * SCALE - 3, 10.4, BSHIP.z * SCALE) : new THREE.Vector3(0, 2.9, 0);
+        const p = o.lerp(tp, u);
         r.position.copy(p); r.lookAt(tp); r.scale.setScalar(1 + u * 5);
       }
     });
@@ -535,9 +654,12 @@ ol.phases li.cur b { color: var(--amber); }
 
   // ---------------------------------------------------------------- panel + timeline
   const lamps = [...document.querySelectorAll(".lamp")];
-  const dRange = document.getElementById("dRange"), dTtg = document.getElementById("dTtg");
+  const dRange = document.getElementById("dRange"), dTtg = document.getElementById("dTtg"), antName = document.getElementById("antName");
   const hudL = document.getElementById("hudL"), hudR = document.getElementById("hudR");
   const phasesEl = document.getElementById("phases");
+  let items = [];
+  function buildPhases() {
+  phasesEl.innerHTML = "";
   PHASES.forEach((p, i) => {
     const li = document.createElement("li");
     li.innerHTML = "<b>" + String(i + 1).padStart(2, "0") + " " + p.k + "</b>" + p.n;
@@ -547,15 +669,19 @@ ol.phases li.cur b { color: var(--amber); }
     li.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
     phasesEl.appendChild(li);
   });
-  const items = [...phasesEl.children];
+  items = [...phasesEl.children];
+  }
+  buildPhases();
   const exTitle = document.getElementById("exTitle"), exText = document.getElementById("exText");
   let lastPh = -1;
   function updatePanel(s) {
-    const st = { ingate: s.inGate, friend: s.friend, unknown: s.unknown, lock: s.locked, away: s.away, hit: s.hit };
+    const st = { ingate: s.inGate, friend: s.friend, unknown: s.unknown, lock: s.locked, away: s.away, hit: s.hit,
+                 bound: s.antBound, remote: s.antRemote };
+    antName.textContent = s.antMsg || s.antName;
     lamps.forEach(l => l.classList.toggle("on", !!st[l.dataset.k]));
     dRange.textContent = s.locked || s.inGate ? String(Math.round(s.tg.r)).padStart(4, "0") : "----";
     dTtg.textContent = s.ttg !== null ? s.ttg.toFixed(1) : "--";
-    hudL.textContent = PHASES[s.ph].k + (s.slave && s.t < T_HIT ? " · SLAVE" : "");
+    hudL.textContent = (s.ab ? "A射B导 · " : "") + PHASES[s.ph].k + (s.slave && s.t < T_HIT ? " · SLAVE" : "");
     hudR.textContent = "T+" + s.t.toFixed(1).padStart(4, "0");
     if (s.ph !== lastPh) {
       lastPh = s.ph;
@@ -572,6 +698,13 @@ ol.phases li.cur b { color: var(--amber); }
   playBtn.textContent = playing ? "暂停" : "播放";
   playBtn.addEventListener("click", () => { playing = !playing; playBtn.textContent = playing ? "暂停" : "播放"; last = performance.now(); });
   scrub.addEventListener("input", () => setTime(parseFloat(scrub.value), true));
+  const segBtns = [...document.querySelectorAll(".seg button")];
+  function setMode(m) {
+    mode = m; PHASES = m === "ab" ? PHASES_AB : PHASES_SOLO; CAM = m === "ab" ? CAM_AB : CAM_SOLO;
+    segBtns.forEach(b => { const on = b.dataset.mode === m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    buildPhases(); lastPh = -1; follow = true; followBox.checked = true; setTime(0, true);
+  }
+  segBtns.forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
   followBox.addEventListener("change", () => { follow = followBox.checked; if (follow) cameraFor(t, false); });
 
   function render(snap) {
@@ -605,6 +738,6 @@ ol.phases li.cur b { color: var(--amber); }
   requestAnimationFrame(frame);
 
   // capture hook (offline GIF export): render one exact time, paused
-  window.__renderAt = v => { playing = false; follow = true; setTime(v, true); };
+  window.__renderAt = (v, m) => { playing = false; if (m && m !== mode) setMode(m); follow = true; setTime(v, true); };
 })();
 </script>

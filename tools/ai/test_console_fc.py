@@ -28,6 +28,8 @@ STUBS = {
         "public static net.minecraft.world.phys.Vec3 getBlockWorldPos(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){return new net.minecraft.world.phys.Vec3(p.getX(),p.getY(),p.getZ());}public static List<CachedShip> queryAround(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 o,double r,double minY){List<CachedShip> out=new ArrayList<>();for(CachedShip c:SHIPS)if(c.pos().distanceTo(o)<=r)out.add(c);return out;}}",
     "com.yourname.radaraddon.carrier.GhostAircraftRegistry": "import java.util.*;public final class GhostAircraftRegistry{public record Contact(long id,net.minecraft.world.phys.Vec3 pos){}"
         "public static List<Contact> inRange(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 o,double r){return List.of();}}",
+    "com.yourname.radaraddon.console.ConsoleAntPanel": "public final class ConsoleAntPanel{public static final long REFRESH_TICKS=20L;public static int refreshes;public static net.minecraft.core.BlockPos lastFcr;"
+        "public static void refreshAll(net.minecraft.server.level.ServerLevel sl,ConsoleCoreBlockEntity c,net.minecraft.core.BlockPos fcr){refreshes++;lastFcr=fcr;}}",
     "net.minecraft.resources.ResourceKey": "public final class ResourceKey<T>{}",
     "com.yourname.radaraddon.vs2.VS2ReflectionHelper": "public final class VS2ReflectionHelper{public static Object getShipManagingPos(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){Long s=com.yourname.radaraddon.radar.ScanContext.SHIP.get(p);return s==null||s==0L?null:s;}"
         "public static long getShipId(Object o){return (Long)o;}}",
@@ -217,6 +219,8 @@ public class FcChecks {
    quiet(di);set(di,"ext.fc_slave",0);sl.time++;fc.tick(sl,di);req(look.get().isEmpty(),"SLAVE off clears at once");
    set(di,"ext.fc_slave",1);sl.time++;fc.tick(sl,di);req(look.get().isPresent(),"back on");
    quiet(di);set(di,"ext.fc_man",0);sl.time++;fc.tick(sl,di);req(look.get().isEmpty()&&!cb.live.manual(),"leaving manual clears (lock path is the FCR's own)");}
+  {int r0=ConsoleAntPanel.refreshes;sl.time=((sl.time/20)+1)*20;fc.tick(sl,in());req(ConsoleAntPanel.refreshes==r0+1&&fc.fcrPos().equals(ConsoleAntPanel.lastFcr),"FC-4: ant panels refreshed every 20 ticks with the bound FCR");
+   sl.time++;fc.tick(sl,in());req(ConsoleAntPanel.refreshes==r0+1,"not every tick");}
   // packet 7 fire-control section
   cb.fc=fc;ConsoleFcLive lv=new ConsoleFcLive(true,true,false,false,0,0,false,0,0,true,123.46f,7.04f,1000.4f,true,0,0,0);cb.live=lv;
   ConsoleRadarSyncPacket pk=ConsoleRadarSyncPacket.of(cb);net.minecraft.network.FriendlyByteBuf bb=new net.minecraft.network.FriendlyByteBuf();ConsoleRadarSyncPacket.encode(pk,bb);byte[] by=bb.bytes();
@@ -250,6 +254,7 @@ MUTATIONS = {
     "slave never clears": ("console/ConsoleFireControl.java", "            if (directing) FcrDirector.clear(sl, fcrPos);\n", ""),
     "director other ship": ("firecontrol/FcrDirector.java", "if (ownShip != 0L) return aimShip == ownShip;", "if (ownShip != 0L) return true;"),
     "director never stale": ("firecontrol/FcrDirector.java", "return now >= tick && now - tick <= HOLD_TICKS;", "return now >= tick;"),
+    "ant never refreshed": ("console/ConsoleFireControl.java", "if (now % ConsoleAntPanel.REFRESH_TICKS == 0) ConsoleAntPanel.refreshAll(", "if (false) ConsoleAntPanel.refreshAll("),
     "sel ignored": ("console/ConsoleFireControl.java", "int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);", "int i = ConsoleFireControlPorts.chooseNth(cand, 0);"),
 }
 

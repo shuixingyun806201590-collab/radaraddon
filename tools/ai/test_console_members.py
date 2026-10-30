@@ -20,7 +20,7 @@ PROD = ['ConsoleNodeKind', 'ConsoleScan', 'ConsoleMeasure', 'ConsolePlaceVerdict
         'ConsoleNetwork', 'ConsolePanelSyncPacket', 'ConsoleCoreSyncPacket',
         # D2a part layer, needed by the merged panel BE / channel (feat/pl008-int)
         'ConsolePanelKind', 'ConsoleFaceFrame', 'ConsoleHit', 'ConsolePartPortSpec', 'ConsolePartField', 'ConsoleAct',
-        'ConsolePartType', 'ConsolePartTypes', 'ConsolePart', 'ConsolePanelParts', 'ConsolePartLease',
+        'ConsolePartType', 'ConsolePartTypes', 'ConsoleAntMsg', 'ConsolePart', 'ConsolePanelParts', 'ConsolePartLease',
         'ConsoleActPacket', 'ConsoleValueEntry', 'ConsoleValuePacket', 'ConsoleValueFlush', 'ConsolePartCensus',
         # D2b wiring layer held by the core BE (feat/pl008-d2b-wiring)
         'ConsoleSignal', 'ConsoleCableEnd', 'ConsoleCable', 'ConsolePort', 'ConsoleCorePorts', 'ConsoleCoreInputs',

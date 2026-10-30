@@ -78,6 +78,7 @@ public final class ConsoleFireControl {
         }
         TrackingRadarBlockEntity fcr = resolve(sl, now);
         if (fcr != null && in != null) apply(sl, fcr, in, now);
+        if (now % ConsoleAntPanel.REFRESH_TICKS == 0) ConsoleAntPanel.refreshAll(sl, core, fcr == null ? null : fcrPos); // FC-4 天线部件显示
         core.setFcLive(snapshot(sl, fcr, in, now));
     }
 

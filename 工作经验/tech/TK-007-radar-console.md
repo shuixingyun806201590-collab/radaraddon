@@ -561,3 +561,15 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - **CRT 近看档**（用户 10-30"贴脸看分辨率再高一点"）：`ConsoleCrtGate` 在视锥内且 ≤ 5 格 → `zoom` 2，每格 320 px、单边 ≤ 640（**§1.4 的 384 上限只对常规档**；池上限 `CRT_MAX_SIDE` 随之 640）；`PpiText.setZoom` 让像素字 / `drawTiny` ×2，字实际大小不变、线条噪声回波细一倍；`ConsoleCrtRenderer` 画前设、画后 finally 复位，贴图键加 `Z`。zoom 1 时旧画面逐像素不变（`test_console_crt` legacy 19 场景）。最坏显存：24 张 × 640² × 4 B ≈ 39 MB（实际只有 5 格内几块屏）。
 - 动画：`art/radar_console/a3/fc_search_to_lock.html`（three.js 示意，时间轴按本节逻辑）与离线导出 `fc_search_to_lock.mp4/.gif`；不是游戏录屏。
 
+## 23 FC-4 火控天线选择器 / A射B导（10-30，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 卡：[FC-4](../../docs/ai/tasks/2026-10-30-pl008-fc4-ant.md)。用户 10-30 问"ANT 和 A射B导呢"，定做实体部件。
+- 现状对照：搜索一侧的 ANT 早有（核心 = 第五种控制台，右键核心面板就是原天线页；TO FC = `set.send_fcr` → `LockShipPacket.handOff`）。缺的是**火控一侧**：火控席绑的那台火控自己绑哪面碟、要不要远程绑 B 船分享的碟。核心 64 口已满，所以做成部件、不占核心口。
+- **部件 `ant_panel`**（2×1，类型序号 24，只追加）：NBT `Pos`/`Count`/`Btn`/`Msg`(b)、`Name`/`Bound`(text)、`Remote`(bool)；口 OUT `bound`、`remote`(B)；动作 KNOB_TO（选择钮，档数 = 服务端写的 `Count`，≤ 8）、PRESS（value 1 SHR / 2 EXC / 3 CLR，按下期间不能再按，`BUTTON_HOLD_TICKS` 后自动弹起）、RELEASE。常量在无依赖的 `ConsoleAntMsg`（部件层测试不拖世界类）。
+- **服务端 `ConsoleAntPanel`**：`ConsoleActServer` 动作 OK 后交给它（同端子改类型的挂法）。候选 = 火控 10 km 内、已加载、`AntennaBindOps.iffAllows`（同船 / 地面近距 / 双方同非零码）、没被别的控制台独占的碟；本船在前再按距离，截 8。按钮须**坐在本台席位**；SHR / EXC → `applyByCallsign`（本船、远程都按呼号走原逻辑：范围、IFF、独占、tryShare），CLR → `apply(UNBIND)`。原 `operatesConsole` 对地面火控只认开着界面，所以加了 `AntennaBindOps.withConsoleGrant(fcrPos, op)`：ThreadLocal，只在这一次调用里对这台火控放行（席位已核过）。结果码进名牌窗（OK / IFF / RANGE / BUSY / LOST / NONE / NO FCR / SEAT），转钮清。火控席 tick 每 20 tick `refreshAll`：显示跟着火控自己的绑定（火控界面里改的也会同步），只在变化时标脏。
+- 绑定仍存在火控雷达上（NBT、协议都没改）；部件只显示 + 发命令。
+- **A射B导在操作台上的走法**：B 船（搜索台或原搜索雷达）绑自己的碟并 SHR，两船 IFF 同码 → B TO FC → A 火控席 ANT 选 BRAVO 按 SHR（BOUND + REMOTE 亮）→ A LOCK（经 B 的碟照射）→ A ARM + FIRE（弹从 A 架出）→ B 持续照射、FTT。后段全是原火控逻辑，操作台没改。
+- 模板 `fire_control` 第 4 列台面加 ANT（d4 [2,2]），41 部件 / 42 线。
+- 测试：`test_console_ant.py`（新，21 项 + 9 变异：候选排序 / IFF / 独占 / 距离、席位、授权、EXC≠SHR、REMOTE、结果码清除、只在变化时标脏、源码挂点）；`a4` ant 部件 + 2 变异；`fc` 20 tick 刷新 + 变异；`parts/a3/template` 计数。动画加「A射B导」模式（`fc_search_to_lock.html` 切换，导出 `fc_a_fire_b_guide.mp4/.gif`）。
+- 未做 / 运行待验：真机两船联调（远程绑、照射、FTT 全链）；名牌窗只显示 6 字符（长呼号截断）；候选按呼号绑，同名呼号由原 `callsignTaken` 保证唯一。
+
