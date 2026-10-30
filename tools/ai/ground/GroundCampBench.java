@@ -955,7 +955,7 @@ public final class GroundCampBench {
 		m(sb, s, "orphansPaused", w.orphans());
 		// the fault is fixed: after the running pause the static blocks come off and the five become real
 		w.turretFailAlways = false;
-		w.run(Math.max(0, w.pauseUntil - w.clock) + 2400);
+		w.run((w.pauseUntil > w.clock ? w.pauseUntil - w.clock : 0) + 2400);   // pauseUntil is Long.MIN_VALUE when it never tripped
 		m(sb, s, "liveAfterFix", w.liveUnits());
 		m(sb, s, "staticBesideLive", staticBesideLive(w));
 		m(sb, s, "tripsAfterFix", w.turretTrips);
