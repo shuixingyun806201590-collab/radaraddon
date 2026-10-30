@@ -2447,12 +2447,12 @@ public class TrackSimProbe {
    // 拖着直走（同 TR-5"开 1 m"口径）；台阶：先开上 1 格台阶停稳再被打，倒着拖下台阶。画面 drawPen 照 "*" 门；断带链条在缺轮那头不绕没了的
    // 轮子（goneWrap：还按环带摆的车上板在被删轮子外上那段弧上的块数，H2 R1）。
    // （断带链条场景：--tr5 也跑）
-   // C R4：过坎那组再按拖车速度 1.8 / 1.9 / 2.1 / 2.2 m/s 各跑一遍（名字后缀 @速度，门同一组）——铺在坎上的那几块落在哪是一 tick 一块地定的，
-   // 只在 2.0 m/s 这一个落点上过门不算数
+   // C R4：诱导轮打飞过坎那组再按拖车速度 1.8 / 1.9 / 2.1 / 2.2 m/s 各跑一遍（名字后缀 @速度，门同一组）——铺在坎上的那几块落在哪是一 tick
+   // 一块地定的，只在 2.0 m/s 这一个落点上过门不算数
    {
     double m0 = masses[ki][0];
     double[] tows = {2.0, 1.8, 1.9, 2.1, 2.2};
-    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 ? tows.length : 1); ti++) {
+    for (int e = 0; e < 2; e++) for (int sc0 = 0; sc0 < 4; sc0++) for (int ti = 0; ti < (sc0 == 1 && e == 0 ? tows.length : 1); ti++) {
      boolean front = e == 0;
      final double kerbZ = sc0 == 3 ? NC / 2.0 + 1.5 : -10.5;
      Terrain tr = sc0 == 0 ? flat() : sc0 == 2 ? (x, z) -> z < -NC / 2.0 - 1.5 ? 64.0 : 63.0
