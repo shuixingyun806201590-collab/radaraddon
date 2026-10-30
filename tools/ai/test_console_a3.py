@@ -28,6 +28,7 @@ import console_fixtures as fx
 ROOT = fx.ROOT
 OLD_REV_A3 = "792bf38c"
 TEMPLATE = ROOT / "src/main/resources/data/radaraddon/console_templates/search_operator.json"
+FC_TEMPLATE = ROOT / "src/main/resources/data/radaraddon/console_templates/fire_control.json"
 ASSETS = ROOT / "src/main/resources/assets/radaraddon"
 
 A3_REAL = ["client/console/ConsoleSlantGeometry.java", "client/console/ConsolePartMeshCache.java", "client/console/ConsoleMeshSink.java", "client/console/ConsoleMesh.java", "client/console/ConsolePartSprite.java",
@@ -45,8 +46,8 @@ STUBS = {
 }
 
 
-def template_java():
-    d = json.loads(TEMPLATE.read_text(encoding="utf-8"))
+def template_java(path=None):
+    d = json.loads((path or TEMPLATE).read_text(encoding="utf-8"))
     q = lambda s: '"' + str(s) + '"'
     blocks = ",".join("{" + ",".join(q(x) for x in (b["id"], b["kind"], *b["at"], b.get("facing", "north"))) + "}" for b in d["blocks"])
     parts = []
@@ -55,11 +56,13 @@ def template_java():
         st = p.get("state", {})
         parts.append("{" + ",".join(q(x) for x in (p["id"], p["on"], p["type"], *p["cell"], *size, json.dumps(st).replace('"', "'"))) + "}")
     cables = ",".join("{" + q(c["from"]) + "," + q(c["to"]) + "}" for c in d["cables"])
-    return blocks, ",".join(parts), cables
+    upper = sum(1 for c in d["cables"] for ref in (c["from"], c["to"])
+                if not ref.startswith("core.") and next(b for b in d["blocks"] if b["id"] == next(p for p in d["parts"] if p["id"] == ref.split(".")[0])["on"])["kind"] in ("wall", "slant"))
+    return blocks, ",".join(parts), cables, len(d["cables"]), upper
 
 
-def harness(dump=None):
-    blocks, parts, cables = template_java()
+def harness(dump=None, path=None, tag=""):
+    blocks, parts, cables, n_cables, n_upper = template_java(path)
     return r'''
 import com.yourname.radaraddon.console.*;import com.yourname.radaraddon.client.console.*;import net.minecraft.core.*;import net.minecraft.nbt.*;import java.util.*;
 public class A3Checks {
@@ -236,7 +239,7 @@ public class A3Checks {
   Map<String,double[]> tRoutes=new LinkedHashMap<>();int ci=0;
   for(String[] cab:T_CABLES){boolean[] ca=new boolean[1],cb=new boolean[1];ConsolePartTypes.all();
    ConsoleCablePath.End a=tEnd(cab[0],ca),b=tEnd(cab[1],cb);double[] r=checkRoute("template "+cab[0]+"->"+cab[1],a,b,ci%ConsoleCablePath.LANES,tps);tRoutes.put(cab[0]+">"+cab[1],r);ci++;}
-  req(tRoutes.size()==T_CABLES.length&&T_CABLES.length==32,"template: 32 cables routed");
+  req(tRoutes.size()==T_CABLES.length&&T_CABLES.length=='''+str(n_cables)+'''&&T_CABLES.length>=26,"template: all cables routed");
   // visible on the back: every cable with a wall-panel end has trunk >= 0.5 block outside all solid blocks and behind the wall row (z > 1)
   {int wallEnded=0;for(String[] cab:T_CABLES){boolean wallEnd=false;for(String ref:cab){if(ref.startsWith("core."))continue;Panel p=(Panel)TPART.get(ref.split("[.]",2)[0])[0];if(p.f.kind==ConsolePanelKind.WALL||p.f.kind==ConsolePanelKind.SLANT)wallEnd=true;}
    if(!wallEnd)continue;wallEnded++;double[] r=tRoutes.get(cab[0]+">"+cab[1]);double exposed=0;
@@ -244,7 +247,7 @@ public class A3Checks {
     double inside=0;for(int[] b:solids(tps))inside+=ConsoleCablePath.buried(new double[]{0,0,0,0,0,0,r[i*3],r[i*3+1],r[i*3+2],r[i*3+3],r[i*3+4],r[i*3+5],0,0,0,0,0,0},List.of(b));
     if(Math.min(r[i*3+2],r[i*3+5])>1.0)exposed+=len-inside;}
    req(exposed>=0.5,"template "+cab[0]+"->"+cab[1]+": back run visible behind the panels ("+exposed+")");}
-   req(wallEnded>=12,"template has >= 12 upper-row (wall/slant) cables: "+wallEnded);}
+   req(wallEnded=='''+str(n_upper)+'''&&wallEnded>=6,"template upper-row (wall/slant) cables: "+wallEnded);}
   // all-pairs on extra layouts
   String[][][] L={
    {{"w1","wall","1","0","0","north"},{"w2","wall","2","0","0","north"},{"w3","wall","3","0","0","north"},{"w4","wall","4","0","0","north"}},
@@ -280,6 +283,7 @@ public class A3Checks {
    req(Double.isNaN(ConsoleCablePath.rayHit(ghost,ex,ey+3,ez,0,0,1,6)),"miss ray does not hit ghost");}
   req(hitF==T_CABLES.length,"wiring-mode ghost hit for every template cable: "+hitF);
   req(hitB==T_CABLES.length,"back route hit for every template cable: "+hitB);
+  if(BUDGET){
   // ================= G: vertex budget (old placeholder vs A3) — template x4 = 128 parts / 192 cables
   List<ConsolePart> parts=new ArrayList<>();for(Object[] o:TPART.values())parts.add((ConsolePart)o[1]);
   long[] oldP=new long[3],newP=new long[3];
@@ -309,18 +313,20 @@ public class A3Checks {
    long a0=System.nanoTime();for(int f=0;f<300;f++){int k=0;while(k<128)for(ConsolePart p:parts){if(k++>=128)break;oldPart(p,2);}}long a1=System.nanoTime();
    for(int f=0;f<300;f++){int k=0;while(k<128)for(ConsolePart p:parts){if(k++>=128)break;ConsolePartMeshCache.draw(p,2,true,nul);}}long a2=System.nanoTime();t0=a1-a0;t1=a2-a1;}
    System.out.println("CPU-PROXY us/frame old "+t0/300/1000+" new(cached) "+t1/300/1000+" (stub PoseStack is free, so old is understated)");}
-'''+(dump_code(dump) if dump else "")+r'''
+  } // BUDGET: only on the phase-1 template (the old placeholder never drew A4 parts)
+'''+(dump_code(dump, tag) if dump else "")+r'''
   System.out.println("A3 OK "+n+" checks ("+routeChecks+" routes)");
  }
  /** near LOD may cost up to 1.4x the old placeholder's vertices (true 3D + UV; offset by the mesh cache, see the card); mid / far must not exceed it */
  static final double BUDGET_NEAR=1.4;
+ static final boolean BUDGET='''+("true" if path is None else "false")+r''';
 '''+(dump_helpers() if dump else "")+r'''
 }
 '''
 
 
-def dump_code(path):
-    return r'''  dumpAll("''' + str(path).replace("\\", "/") + r'''",tRoutes,tps);
+def dump_code(path, tag=""):
+    return r'''  dumpAll("''' + str(path).replace("\\", "/") + r'''",tRoutes,tps,"''' + tag + r'''");
 '''
 
 
@@ -344,15 +350,16 @@ def dump_helpers():
   d.vertex(k,i,i,z,0,16,0,0,1,-1,true);d.vertex(k,w-i,i,z,16,16,0,0,1,-1,true);d.vertex(k,w-i,h-i,z,16,0,0,0,1,-1,true);d.vertex(k,i,h-i,z,0,0,0,0,1,-1,true);}
  static void blocks(List<Panel> ps,int[][] frames,boolean core){for(Panel p:ps)W.printf(java.util.Locale.ROOT,"block %s %s %d %d %d %s %s%n",scene,p.f.kind,p.bx,p.by,p.bz,p.f.facing,p.f.orientation);
   for(int[] f:frames)W.printf("block %s FRAME %d %d %d NORTH NORTH%n",scene,f[0],f[1],f[2]);if(core)W.printf("block %s CORE 0 0 0 NORTH NORTH%n",scene);}
- static void dumpAll(String path,Map<String,double[]> routes,List<Panel> tps)throws Exception{W=new java.io.PrintWriter(path,"UTF-8");Dump d=new Dump();
-  int[][] frames={{-1,0,0},{-2,0,0},{-3,0,0},{-4,0,0}};
-  for(String sc:new String[]{"front","back","wiring"}){begin(sc);blocks(tps,frames,true);
+ static void dumpAll(String path,Map<String,double[]> routes,List<Panel> tps,String tag)throws Exception{W=new java.io.PrintWriter(path,"UTF-8");Dump d=new Dump();
+  int[][] frames=FRAMES;
+  for(String sc:new String[]{"front","back","wiring"}){begin(tag+sc);blocks(tps,frames,true);
    for(Object[] o:TPART.values()){ConsolePart part=(ConsolePart)o[1];if(part.type.id.equals("lamp")){part.state.putBoolean("On",part.label.hashCode()%2==0);}
     if(part.type.id.equals("knob"))part.state.putFloat("Val",0.35f);if(part.type.id.equals("wheel"))part.state.putFloat("Ang",40f);if(part.type.id.equals("digits"))part.state.putFloat("Val",125f);
     if(part.type.id.equals("meter"))part.state.putFloat("Val",0.6f);if(part.type.id.equals("label"))part.state.putString("Text",part.label.toUpperCase());partOn(d,(Panel)o[0],part,2);}
    int i=0;for(String[] c:T_CABLES){boolean[] x=new boolean[1];ConsoleCablePath.End a=tEnd(c[0],x),b=tEnd(c[1],x);ConsoleSignal t=tType(c[0]);double[] r=routes.get(c[0]+">"+c[1]);
     ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.plug(mm,a.port(),a.normal(),t,t.body);ConsoleCableMesh.plug(mm,b.port(),b.normal(),t,t.body);
-    if(sc.equals("wiring")){d.alpha=0.45f;ConsoleCableMesh.ghost(new ConsoleMesh(d),ConsoleCablePath.points(a.port(),a.normal(),b.port(),b.normal(),false),t,t.ring!=0?t.ring:t.body);d.alpha=1;}i++;}}
+    if(sc.endsWith("wiring")){d.alpha=0.45f;ConsoleCableMesh.ghost(new ConsoleMesh(d),ConsoleCablePath.points(a.port(),a.normal(),b.port(),b.normal(),false),t,t.ring!=0?t.ring:t.body);d.alpha=1;}i++;}}
+  if(!tag.isEmpty()){W.close();return;}
   // close-ups: each part type, states
   String[][] shots={{"knob","Val","0"},{"knob","Val","0.5"},{"knob","Val","1"},{"toggle2","Pos","0"},{"toggle2","Pos","1"},{"toggle3","Pos","-1"},{"toggle3","Pos","0"},{"toggle3","Pos","1"},
    {"button","Down","0"},{"button","Down","1"},{"lamp","On","0"},{"lamp","On","1"},{"wheel","Ang","0"},{"wheel","Ang","60"},{"meter","Val","0.1"},{"meter","Val","0.9"},
@@ -390,7 +397,7 @@ MUTATIONS = {
 }
 
 
-def tree(rev=None, mutations=None, dump=None):
+def tree(rev=None, mutations=None, dump=None, path=None, tag=""):
     t = fx.real_tree(rev)
     mutations = mutations or {}
     for k, v in STUBS.items():
@@ -400,7 +407,7 @@ def tree(rev=None, mutations=None, dump=None):
     old = fx.source("client/console/ConsolePartModels.java", OLD_REV_A3)
     old = old.replace("public final class ConsolePartModels", "public final class OldPartModels").replace("private ConsolePartModels()", "private OldPartModels()")
     t.files[fx.PKG + "client/console/OldPartModels.java"] = old
-    t.files["A3Checks.java"] = harness(dump)
+    t.files["A3Checks.java"] = harness(dump, path, tag)
     return t
 
 
@@ -463,6 +470,14 @@ def preview(outdir):
     if not ok:
         print(log)
         sys.exit(1)
+    dump_fc = out / "_mesh_fc.txt"
+    ok, log = fx.compile_run(tree(dump=dump_fc, path=FC_TEMPLATE, tag="fc_"), "A3Checks", timeout=300)
+    if not ok:
+        print(log)
+        sys.exit(1)
+    with open(dump, "a", encoding="utf-8") as f:
+        f.write(dump_fc.read_text(encoding="utf-8"))
+    dump_fc.unlink(missing_ok=True)
     r = subprocess.run([sys.executable, str(ROOT / "art/radar_console/a3/render_a3.py"), str(dump), str(out)])
     dump.unlink(missing_ok=True)
     sys.exit(r.returncode)
@@ -489,6 +504,9 @@ def main():
         print("ASSET FAIL", b)
     ok, out = fx.compile_run(tree(), "A3Checks", timeout=300)
     print(out.strip())
+    ok2, out2 = fx.compile_run(tree(path=FC_TEMPLATE), "A3Checks", timeout=300)
+    print("fire_control template: " + (out2.strip().splitlines()[-1] if out2.strip() else ""))
+    ok = ok and ok2
     print(f"assets: {na} checks, {len(bad)} failures")
     sys.exit(0 if ok and not bad else 1)
 

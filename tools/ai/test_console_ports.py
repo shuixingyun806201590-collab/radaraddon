@@ -1,7 +1,7 @@
 """PL-008 D2b: the REAL ConsoleCorePorts table (TK-007 §4.1 / §4.2, §9 test_console_ports).
 
 (face, cell) <-> id mapping has no duplicates and matches the §4.2 table literal below (id, dir, type, range, face, cell);
-face 3 is fully reserved (ext.*); unwired IN defaults are all 0 (TK-007 invariant 2); V outputs carry the video kind;
+face 3 carries the FC-1 ext.fc_* fire-control ports; unwired IN defaults are all 0 (TK-007 invariant 2); V outputs carry the video kind;
 face order = FACING then clockwise from above; core click -> (face, cell) for all four facings; id/cell cross-check in
 ConsoleCorePorts.of; end <-> port record. --old: absent on feat/pl008-int. --mutate: each table/hit mutation must fail.
 """
@@ -22,6 +22,13 @@ TABLE = [
     (1, 9, "out.iff_reply", "OUT", "E", 0, 1), (1, 10, "out.tgt_sel", "OUT", "T", 0, 1),
     (2, 0, "out.video_ppi", "OUT", "V", 0, 3), (2, 1, "out.video_a", "OUT", "V", 0, 3), (2, 2, "out.video_b", "OUT", "V", 0, 3),
     (2, 3, "out.video_e", "OUT", "V", 0, 4),
+    # FC-1 火控席：左面 ext.fc_*（0..7 IN，8..15 OUT）
+    (3, 0, "ext.fc_pwr", "IN", "B", 0, 1), (3, 1, "ext.fc_lock", "IN", "E", 0, 1), (3, 2, "ext.fc_unlock", "IN", "E", 0, 1),
+    (3, 3, "ext.fc_tws", "IN", "B", 0, 1), (3, 4, "ext.fc_guid", "IN", "N", 0, 2), (3, 5, "ext.fc_wpn", "IN", "N", 0, 15),
+    (3, 6, "ext.fc_arm", "IN", "B", 0, 1), (3, 7, "ext.fc_fire", "IN", "E", 0, 1),
+    (3, 8, "ext.fc_on", "OUT", "B", 0, 1), (3, 9, "ext.fc_locked", "OUT", "B", 0, 1), (3, 10, "ext.fc_track", "OUT", "B", 0, 1),
+    (3, 11, "ext.fc_quality", "OUT", "N", 0, 1), (3, 12, "ext.fc_range", "OUT", "N", 0, 20000), (3, 13, "ext.fc_hold", "OUT", "B", 0, 1),
+    (3, 14, "ext.fc_ready", "OUT", "N", 0, 64), (3, 15, "ext.fc_away", "OUT", "B", 0, 1),
 ]
 
 HARNESS_HEAD = r'''
@@ -34,7 +41,7 @@ public class PortChecks {
 HARNESS_TAIL = r'''
  };
  public static void main(String[] a){
-  req(ConsoleCorePorts.count()==TABLE.length&&TABLE.length==31,"31 ports = 16 IN + 11 OUT + 4 video (A4: E)");
+  req(ConsoleCorePorts.count()==TABLE.length&&TABLE.length==47,"47 ports = 16 IN + 11 OUT + 4 video + 16 ext.fc (FC-1)");
   Set<String> ids=new HashSet<>();Set<Integer> codes=new HashSet<>();
   for(ConsoleCorePorts.Spec s:ConsoleCorePorts.all()){req(ids.add(s.id()),"duplicate id "+s.id());req(codes.add(s.code()),"duplicate cell "+s.face()+"/"+s.cell());}
   for(String[] row:TABLE){int face=Integer.parseInt(row[0]),cell=Integer.parseInt(row[1]);ConsoleCorePorts.Spec s=ConsoleCorePorts.at(face,cell);
@@ -45,7 +52,7 @@ HARNESS_TAIL = r'''
    req(ConsoleCorePorts.byId(row[2])==s&&ConsoleCorePorts.byCode(ConsoleCorePorts.code(face,cell))==s,row[2]+" id/code lookups agree");
    if(!s.output())req(s.dflt()==0,"unwired IN default is 0/off (invariant 2): "+row[2]);
   }
-  for(int c=0;c<16;c++)req(ConsoleCorePorts.at(3,c)==null,"left face reserved ext.* cell "+c);
+  for(int c=0;c<16;c++)req(ConsoleCorePorts.at(3,c)!=null&&ConsoleCorePorts.at(3,c).id().startsWith("ext.fc_")&&ConsoleCorePorts.at(3,c).output()==(c>=8),"left face cell "+c+" = ext.fc_* (IN 0..7, OUT 8..15)");
   for(int c=11;c<16;c++)req(ConsoleCorePorts.at(1,c)==null,"right face spare cell "+c);
   for(int c=4;c<16;c++)req(ConsoleCorePorts.at(2,c)==null,"back face spare cell "+c+" (A4 took 3 for video E)");
   req(ConsoleCorePorts.at(4,0)==null&&ConsoleCorePorts.at(-1,0)==null&&ConsoleCorePorts.byCode(64)==null&&ConsoleCorePorts.byId("ext.x")==null,"out of table -> null");
@@ -61,14 +68,14 @@ HARNESS_TAIL = r'''
   req(ConsoleCorePorts.faceDirection(Direction.WEST,1)==Direction.NORTH&&ConsoleCorePorts.faceOf(Direction.WEST,Direction.NORTH)==1&&ConsoleCorePorts.faceOf(Direction.WEST,Direction.UP)==-1,"west: right = north; top is no face");
   // click -> (face, cell) for every facing: cell (0,0) is bottom-left when looking at the face
   for(Direction f:new Direction[]{Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST}){
-   for(int face=0;face<3;face++){Direction side=ConsoleCorePorts.faceDirection(f,face);ConsoleFaceFrame fr=ConsoleCorePorts.frame(f,face);
+   for(int face=0;face<4;face++){Direction side=ConsoleCorePorts.faceDirection(f,face);ConsoleFaceFrame fr=ConsoleCorePorts.frame(f,face);
     double[] bl=fr.faceToLocal(0.125,0.125,0.0),tr=fr.faceToLocal(0.875,0.875,0.0);
     ConsoleCorePorts.Spec s0=ConsoleCorePorts.hit(f,side,bl[0],bl[1],bl[2]);ConsoleCorePorts.Spec s15=ConsoleCorePorts.hit(f,side,tr[0],tr[1],tr[2]);
     req(s0==ConsoleCorePorts.at(face,0),"facing "+f+" face "+face+" bottom-left -> cell 0");
     req(s15==ConsoleCorePorts.at(face,15),"facing "+f+" face "+face+" top-right -> cell 15 ("+(s15==null?"null":s15.id())+")");
     req(bl[1]<tr[1],"up is +y on every side");
    }
-   req(ConsoleCorePorts.hit(f,Direction.UP,0.5,1.0,0.5)==null&&ConsoleCorePorts.hit(f,ConsoleCorePorts.faceDirection(f,3),0.5,0.5,0.5)==null,"top and reserved left face -> no port");
+   req(ConsoleCorePorts.hit(f,Direction.UP,0.5,1.0,0.5)==null,"top face -> no port");
   }
   // north-facing core, front face: cell 2 (set.range) is the third from the left when looking south at the north face
   ConsoleFaceFrame front=ConsoleCorePorts.frame(Direction.NORTH,0);double[] c2=front.faceToLocal((2+0.5)/4,0.125,0);

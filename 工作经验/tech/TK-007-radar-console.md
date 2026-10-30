@@ -292,7 +292,7 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 | 后 | 1 | `out.video_a` | OUT:V | `{corePos, A}` | — |
 | 后 | 2 | `out.video_b` | OUT:V | `{corePos, B}` | — |
 | 后 | 3 | `out.video_e`（A4） | OUT:V | `{corePos, E}`（仰角–距离） | — |
-| 左 | 0..15 | 预留 `ext.*` | — | 第二期外部设备 | — |
+| 左 | 0..15 | `ext.fc_*`（FC-1，§20）：0 `fc_pwr` B、1 `fc_lock` E、2 `fc_unlock` E、3 `fc_tws` B、4 `fc_guid` N 0..2、5 `fc_wpn` N 0..15、6 `fc_arm` B、7 `fc_fire` E；8 `fc_on` B、9 `fc_locked` B、10 `fc_track` B、11 `fc_quality` N、12 `fc_range` N m、13 `fc_hold` B、14 `fc_ready` N、15 `fc_away` B | IN 0..7 / OUT 8..15 | 火控席 | — |
 
 ### 4.3 `RadarSetState`（雷达机状态，D3 从 `SearchRadarBlockEntity` 抽出）
 
@@ -515,4 +515,18 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 测试：`tools/ai/test_console_a4.py`（87 项 + 5 变异；行为 / 线上编码 / 核心端口）；`test_console_a3` 加 C2（新部件几何动画）、C3（材质 UV 密度恒定 = 不拉伸）；`test_console_parts/ports/members/net/seat/radar/template` 计数与协议按追加更新（模板测试把 `out.video_e` 排除在"第一期模板接满全部 OUT"之外）。
 - **还缺的是"火控后端"不是部件**：核心现在只是搜索雷达机。现有火控窗口的锁定 / 解锁 / STT-TWS / 制导方式 / 选架发射 / 数据链频道 / TTG 与命中 / 弹药就绪，以及 SAM Sim 的手动跟踪（手轮 / 杆驱动方位仰角距离门）在核心上没有端口，新部件暂只能接已有端口或互接。需第二期"火控席"卡（PL-008 §7 第二期）：核心 `ext.*` 面绑定火控雷达 / 发射架，加 `fc.*` 端口。
 - **梯形台（用户 10-30 定 30°）**：斜台 `console_panel_slant` 换成平滑楔形烘焙模型 `client/console/ConsoleSlantModel`（几何纯类 `ConsoleSlantGeometry`：斜面 = `ConsoleFaceFrame` SLANT 平面，侧面梯形，顶深 1 − tan30；`ModelEvent.ModifyBakingResult` 包四个朝向 + 物品）；碰撞箱仍是台阶。`search_operator` 上排 w1–w4 由竖板改斜台（部件格子 / 线缆不变，模板测试相应改）。
+
+## 20 FC-1 火控席登记（10-30，Claude 云会话，分支 `feat/pl008-fc1-fire-control`，基于 `art/pl008-a3-aplus-3d@0e86475d`；**待 A 档复核**）
+
+- 卡：[FC-1](../../docs/ai/tasks/2026-10-30-pl008-fc1-fire-control.md)。用户 10-30"可以开火控席"。
+- **核心左面 = `ext.fc_*`**（§4.2 左行；原"预留 ext.*"）。`ConsoleRadarPorts.changedInputs` 跳过左面（雷达机不收）。
+- **绑定**：`ConsoleFireControl` 每 40 tick（未绑时）在核心 ±3 区块的**已加载区块已有 BE** 里找 `TrackingRadarBlockEntity`，`ConsoleFireControlPorts.choose`：同船（`ScanContext.ownShipId` 相等，地面都为 0）、≤ 48 格、最近、同距按 `asLong` 小者。不存档；BE 没了即解绑重找。
+- **输入只认接着线的**（`ConsoleCoreInputs.connected`）——不变量 2 的例外：火控有自己的窗口，未接线的操作台不能因为"默认关"把附近火控关掉 / 改模式。B/N 变化才下发，E 脉冲当拍下发。锁定目标 = 本台雷达机 `selected`（`set.mark` 选中）；已锁别的先解锁再锁。
+- **发射**：门槛 `fireVerdict` 次序：有火控 → 总保险 → **有人坐在本台席位** → 火控开机 → 选中序号有武器 → 锁定目标非友军（`IffRegistry.isFriend`，火控界面原先只显示 HOLD FIRE、服务端不拦）；不过给操作员 `console.fc.<码>` action bar。过了以该操作员调 `FcrWeaponActionPacket.fire(sl, op, fcr, fcrPos, rackPos, console=true)`——由原 action 1 lambda 原样抽出，`console` 只免"开着本火控界面"一门，其余（射击计算机占用、`denyReason`、Kh-38MT、IR 自主捕获、锁定要求、SAM 意图、打击追踪 / TOI 包发给该操作员）不变。武器清单 `FcrWeaponActionPacket.buildList`（原 `syncList` 内部）每 10 tick 刷新。
+- **火控 BE 只加只读**：`getTrackQuality / getLockSettleTicks / isLockSettled / lockedTargetPos(ServerLevel)`。
+- **OUT**：`ConsoleFcLive` 每 tick 末快照；`fc_away` 成功发射后亮 60 tick（B，字牌用；E 不能接灯）。
+- **模板** `fire_control`（`ConsoleTemplates.BUILTIN` 第二个）：核心右侧 3 列梯形台（框架 / 台面 / 30° 斜台），核心左面露出接 ext；靠核心一列指示雷达（PWR/TX/6 档量程/MARK/方位手轮/距离旋钮/PPI 3×3），中列火控（FC PWR、TWS、制导 3 档、LOCK 带灯、UNLOCK、武器 8 档、钥匙 ARM、罩盖 FIRE、斜距 / 就绪数码），外列（E 显、TRACK / LOCK / HOLD FIRE / MSL AWAY 字牌、质量表、FC ON 灯、警笛）；1 席；27 部件 26 线。
+- 网络 / 存档：console 协议仍 **5**（包格式不变，端口码表在包 3 里本就是数字）；无新 NBT 键；主通道不动。
+- 未做（FC-2 候选）：手动跟踪（火控后端只能按 id 锁）、火控画面作视频端口、TTG / 命中结果 OUT 端口（现只发给操作员客户端）、绑定多台 / 手动指定火控。
+- 测试：`tools/ai/test_console_fc.py`（61 项 + 5 变异）；`test_console_template` 加载 `fire_control`；`test_console_a3` 两个模板都跑走线检查；`test_console_ports/graph/members` 按左面启用更新。
 

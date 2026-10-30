@@ -64,6 +64,9 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
     private final ConsoleRadar radar = new ConsoleRadar(this);
     /** 上一 tick 末的雷达机实况（核心 OUT 端口读，§3.5） */
     private ConsoleRadarLive radarLive = ConsoleRadarLive.NONE;
+    /** FC-1 火控席：绑定的火控雷达与 OUT 快照（不存档，读档后按同一规则重找） */
+    final ConsoleFireControl fireControl = new ConsoleFireControl(this);
+    private ConsoleFcLive fcLive = ConsoleFcLive.NONE;
     /** 上次发出的包 7（只发变化） */
     @Nullable
     private ConsoleRadarSyncPacket radarSent;
@@ -128,6 +131,7 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         be.evaluateGraph(sl);
         be.radar.apply(sl, be.inputs());
         be.radar.tick(sl);
+        be.fireControl.tick(sl, be.inputs());
         be.syncRadar(sl);
         boolean beat = gt - be.dirBeatGt >= 40L;
         if (beat) be.dirBeatGt = gt;
@@ -307,6 +311,9 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
     /** D3b：核心 OUT ← 上一 tick 末的雷达机状态与实况（V = 画面种类常量）。 */
     @Override
     public double coreOut(ConsoleCorePorts.Spec spec) {
+        if (spec != null && ConsoleFireControlPorts.isFcPort(spec.id())) {
+            return ConsoleFireControlPorts.out(spec, fcLive, level != null ? level.getGameTime() : 0L);
+        }
         return ConsoleRadarPorts.out(spec, radarSet, radarLive, level != null ? level.getGameTime() : 0L);
     }
 
@@ -431,6 +438,18 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
 
     public ConsoleRadarLive radarLive() {
         return radarLive;
+    }
+
+    public ConsoleFcLive fcLive() {
+        return fcLive;
+    }
+
+    void setFcLive(ConsoleFcLive live) {
+        fcLive = live == null ? ConsoleFcLive.NONE : live;
+    }
+
+    public ConsoleFireControl fireControl() {
+        return fireControl;
     }
 
     void setRadarLive(ConsoleRadarLive live) {

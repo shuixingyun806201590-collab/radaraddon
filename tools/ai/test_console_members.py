@@ -31,7 +31,9 @@ PROD = ['ConsoleNodeKind', 'ConsoleScan', 'ConsoleMeasure', 'ConsolePlaceVerdict
         # D3b: the core holds a RadarSetState (pure, radar/) and reads OUT ports from ConsoleRadarPorts; packet 7
         'ConsoleRadarPorts', 'ConsoleRadarLive', 'ConsoleRadarSyncPacket',
         # D6: packet 1 is registered by ConsoleNetwork; the core writes Layout.Seats through ConsoleBlueprint.seatTag
-        'ConsoleTemplatePacket', 'ConsoleBlueprint']
+        'ConsoleTemplatePacket', 'ConsoleBlueprint',
+        # FC-1: the core holds the fire-control OUT snapshot and reads ext.fc_* OUT ports from the pure table
+        'ConsoleFcLive', 'ConsoleFireControlPorts']
 # real classes outside console/ (path relative to the mod package)
 PROD_EXTRA = ['radar/RadarSetState']
 
@@ -149,6 +151,9 @@ STUBS.update({
     'com/yourname/radaraddon/console/ConsoleRadar.java': 'package com.yourname.radaraddon.console;public class ConsoleRadar{public static int ticks;ConsoleRadar(ConsoleCoreBlockEntity c){}'
         'void apply(net.minecraft.server.level.ServerLevel sl,ConsoleCoreInputs in){}void tick(net.minecraft.server.level.ServerLevel sl){ticks++;}void idleSleep(){}void wake(){}void onBroken(net.minecraft.server.level.ServerLevel sl){}'
         'static int clampIff(int c){return c;}static String sanitizeCallsign(String s){return s;}}',
+    # FC-1 fire-control glue (needs the FCR block entity / weapons): the core's calls into it only
+    'com/yourname/radaraddon/console/ConsoleFireControl.java': 'package com.yourname.radaraddon.console;public class ConsoleFireControl{public static int ticks;ConsoleFireControl(ConsoleCoreBlockEntity c){}'
+        'void tick(net.minecraft.server.level.ServerLevel sl,ConsoleCoreInputs in){ticks++;}void forget(){}public net.minecraft.core.BlockPos fcrPos(){return null;}}',
     'com/yourname/radaraddon/client/console/ConsoleClientSync.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientSync{public static Object last;public static void applyPanel(Object p){last=p;}public static void applyValues(Object p){last=p;}public static void feedback(Object p){last=p;}}',
     'com/yourname/radaraddon/console/ConsoleActServer.java': 'package com.yourname.radaraddon.console;public class ConsoleActServer{public static void handle(ConsoleActPacket p,net.minecraft.server.level.ServerPlayer s){}}',
     'com/yourname/radaraddon/console/ConsoleTemplateServer.java': 'package com.yourname.radaraddon.console;public class ConsoleTemplateServer{public static void handle(ConsoleTemplatePacket p,net.minecraft.server.level.ServerPlayer s){}}',

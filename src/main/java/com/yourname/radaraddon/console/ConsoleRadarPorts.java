@@ -45,6 +45,7 @@ public final class ConsoleRadarPorts {
         if (in == null) return out;
         for (ConsoleCorePorts.Spec s : ConsoleCorePorts.all()) {
             if (s.output() || !in.changed(s.id())) continue;
+            if (s.face() == ConsoleCorePorts.FACE_EXT) continue; // ext.* 外部设备（FC-1 火控席）不进雷达机
             if (!in.connected(s.id()) && graph != null && graph.inbound(s.port().end()) != null) continue;
             if (s.type() == ConsoleSignal.N) out.put(s.id(), in.value(s.id()));
             else out.put(s.id(), in.bool(s.id()));

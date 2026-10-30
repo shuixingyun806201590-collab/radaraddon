@@ -37,6 +37,7 @@ import test_console_members as tm
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src/main/java/com/yourname/radaraddon/console'
 TEMPLATE_JSON = ROOT / 'src/main/resources/data/radaraddon/console_templates/search_operator.json'
+FC_JSON = ROOT / 'src/main/resources/data/radaraddon/console_templates/fire_control.json'
 BASE_REV = 'b6dd3b45'  # feat/pl008-int head when D6 started (D3b merged): no ConsoleTemplate / ConsoleBuild
 PROD = tm.PROD + ['ConsoleTemplate', 'ConsoleTemplates', 'ConsoleBuild', 'ConsoleBuildSite']
 
@@ -145,6 +146,8 @@ public class Probe {
   // ================= A: the shipped search operator template
   Map<String,JsonElement> files=new LinkedHashMap<>(); files.put("search_operator", JsonParser.parseString(Files.readString(Paths.get(a[0]))));
   files.put("broken", JsonParser.parseString("{\"format\":2}"));
+  boolean hasFc=a.length>2&&Files.exists(Paths.get(a[2]));
+  if(hasFc)files.put("fire_control", JsonParser.parseString(Files.readString(Paths.get(a[2]))));
   Map<String,ConsoleTemplate> loaded=ConsoleTemplates.load(files);
   ok(loaded.containsKey("search_operator") && !loaded.containsKey("broken"), "loader keeps the good template, skips the broken one");
   ok(com.yourname.radaraddon.RadarAddonLog.LINES.stream().anyMatch(l->l.contains("template broken rejected")), "broken template logged once with reason");
@@ -152,9 +155,20 @@ public class Probe {
   ok(bp.coreFacing==Direction.NORTH && bp.panelCount()==8 && bp.frameCount()==4 && bp.seats.size()==2, "search operator: 8 panels + 4 frames + 2 seats: "+bp.panelCount()+"/"+bp.frameCount());
   ok(bp.partCount()==40 && bp.cables.size()==32, "40 parts, 32 cables: "+bp.partCount()+"/"+bp.cables.size());
   ok(ConsoleTemplates.BUILTIN.contains("search_operator"), "manual lists search_operator");
+  if(hasFc&&ConsoleCorePorts.byId("ext.fc_fire")!=null){ // FC-1 火控席模板
+   ConsoleTemplate fc=loaded.get("fire_control");
+   ok(fc!=null,"fire_control template loads and validates");
+   ConsoleBlueprint fb=fc.blueprint;
+   ok(fb.panelCount()==6&&fb.frameCount()==3&&fb.seats.size()==1&&fb.partCount()==27&&fb.cables.size()==26,"fire_control: 6 panels + 3 frames + 1 seat, 27 parts, 26 cables: "+fb.panelCount()+"/"+fb.frameCount()+"/"+fb.partCount()+"/"+fb.cables.size());
+   Set<String> fcIn=new TreeSet<>(),fcOut=new TreeSet<>(),fcAll=new TreeSet<>();
+   for(ConsoleCable c:fb.cables){if(c.in().core())fcIn.add(c.in().port());if(c.out().core())fcOut.add(c.out().port());}
+   for(ConsoleCorePorts.Spec sp:ConsoleCorePorts.all())if(sp.face()==ConsoleCorePorts.FACE_EXT)fcAll.add(sp.id());
+   Set<String> wired=new TreeSet<>(fcIn);wired.addAll(fcOut);
+   ok(wired.containsAll(fcAll)&&fcAll.size()==16,"fire_control wires all 16 ext.fc_* ports: missing "+diff(fcAll,wired));
+   ok(ConsoleTemplates.BUILTIN.contains("fire_control"),"manual lists fire_control");}
   Set<String> ins=new TreeSet<>(), outs=new TreeSet<>(), allIn=new TreeSet<>(), allOut=new TreeSet<>();
   for(ConsoleCable c:bp.cables){ if(c.in().core()) ins.add(c.in().port()); if(c.out().core()) outs.add(c.out().port()); }
-  for(ConsoleCorePorts.Spec s:ConsoleCorePorts.all()) (s.output()?allOut:allIn).add(s.id());
+  for(ConsoleCorePorts.Spec s:ConsoleCorePorts.all()) if(s.face()!=ConsoleCorePorts.FACE_EXT) (s.output()?allOut:allIn).add(s.id()); // ext.fc_* 属火控席模板
   ok(ins.equals(allIn) && allIn.size()==16, "every TK-007 4.2 IN port is wired (16): missing "+diff(allIn,ins));
   allOut.remove("out.video_e"); // A4 追加的 E 显视频不属第一期搜索员模板
   ok(outs.equals(allOut) && allOut.size()==14, "every OUT port is wired (14): missing "+diff(allOut,outs));
@@ -548,7 +562,7 @@ def build(out, mutate=None, rev=None):
     if c.returncode:
         return False, 'COMPILE\n' + c.stdout + c.stderr
     env = {k: v for k, v in os.environ.items() if k != 'JAVA_TOOL_OPTIONS'}
-    r = subprocess.run(['java', '-ea', '-cp', str(out / 'classes') + os.pathsep + gj, 'Probe', str(TEMPLATE_JSON), str(fixtures_file)],
+    r = subprocess.run(['java', '-ea', '-cp', str(out / 'classes') + os.pathsep + gj, 'Probe', str(TEMPLATE_JSON), str(fixtures_file), str(FC_JSON)],
                        capture_output=True, text=True, env=env, timeout=120)
     return r.returncode == 0, r.stdout + r.stderr
 

@@ -76,6 +76,23 @@ public final class ConsoleCorePorts {
         reg(new Spec(FACE_VIDEO, 2, "out.video_b", true, ConsoleSignal.V, 0, 3, VIDEO_B));
         // A4 追加：E 显（仰角–距离）
         reg(new Spec(FACE_VIDEO, 3, "out.video_e", true, ConsoleSignal.V, 0, 4, VIDEO_E));
+        // FC-1 火控席（PL-008 第二期）：左面 = ext 外部设备座，绑定同船 48 格内最近的火控雷达
+        ext(0, "ext.fc_pwr", false, ConsoleSignal.B, 0, 1);
+        ext(1, "ext.fc_lock", false, ConsoleSignal.E, 0, 1);
+        ext(2, "ext.fc_unlock", false, ConsoleSignal.E, 0, 1);
+        ext(3, "ext.fc_tws", false, ConsoleSignal.B, 0, 1);
+        ext(4, "ext.fc_guid", false, ConsoleSignal.N, 0, 2);
+        ext(5, "ext.fc_wpn", false, ConsoleSignal.N, 0, 15);
+        ext(6, "ext.fc_arm", false, ConsoleSignal.B, 0, 1);
+        ext(7, "ext.fc_fire", false, ConsoleSignal.E, 0, 1);
+        ext(8, "ext.fc_on", true, ConsoleSignal.B, 0, 1);
+        ext(9, "ext.fc_locked", true, ConsoleSignal.B, 0, 1);
+        ext(10, "ext.fc_track", true, ConsoleSignal.B, 0, 1);
+        ext(11, "ext.fc_quality", true, ConsoleSignal.N, 0, 1);
+        ext(12, "ext.fc_range", true, ConsoleSignal.N, 0, 20000);
+        ext(13, "ext.fc_hold", true, ConsoleSignal.B, 0, 1);
+        ext(14, "ext.fc_ready", true, ConsoleSignal.N, 0, 64);
+        ext(15, "ext.fc_away", true, ConsoleSignal.B, 0, 1);
         ALL = Collections.unmodifiableList(List.copyOf(BY_ID.values()));
     }
 
@@ -87,6 +104,10 @@ public final class ConsoleCorePorts {
 
     private static void out(int cell, String id, ConsoleSignal type, float min, float max, float dflt) {
         reg(new Spec(FACE_OUT, cell, id, true, type, min, max, dflt));
+    }
+
+    private static void ext(int cell, String id, boolean output, ConsoleSignal type, float min, float max) {
+        reg(new Spec(FACE_EXT, cell, id, output, type, min, max, 0));
     }
 
     private static void reg(Spec s) {

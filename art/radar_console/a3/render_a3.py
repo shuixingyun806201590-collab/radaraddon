@@ -298,6 +298,19 @@ def main():
     im = render(scenes["wiring"] + base, cam, 1400, 900)
     label(im, "A3 接线模式（手持线缆 / 剪线钳）：正面半透明接线示意，可点选 / 剪线")
     im.save(outdir / "console_wiring.png")
+    # 3c. fire-control seat template (FC-1)
+    if "fc_front" in scenes:
+        fcc = np.array([2.0, 1.0, 0.0])
+        fb = block_quads(blocks["fc_front"]) + ground(-0.0005, -3, 7)
+        im = render(scenes["fc_front"] + fb, look_at(fcc + [-0.6, 1.4, -4.6], fcc + [0, 0.1, 0]), 1400, 900)
+        label(im, "火控席模板（FC-1，操作员视角）：右 = 指示雷达（靠核心）/ 中 = 火控操作 / 左 = E 显与告警")
+        im.save(outdir / "fire_control_front.png")
+        im = render(scenes["fc_front"] + fb, look_at(fcc + [-1.6, 0.9, -2.1], fcc + [-0.2, 0.0, -0.6]), 1400, 900)
+        label(im, "火控席台面特写：钥匙总保险、罩盖发射、制导 / 武器旋转开关、锁定带灯按钮")
+        im.save(outdir / "fire_control_desk.png")
+        im = render(scenes["fc_back"] + fb, look_at(fcc + [-1.0, 2.0, 4.6], fcc + [0, 0.4, 0.5]), 1400, 900)
+        label(im, "火控席背面：线走背面，含核心左面 ext.fc_* 端口的线")
+        im.save(outdir / "fire_control_back.png")
     # 4. part close-ups
     shots = [k for k in scenes if k.startswith("part_")]
     cols, cw, ch = 6, 300, 260
