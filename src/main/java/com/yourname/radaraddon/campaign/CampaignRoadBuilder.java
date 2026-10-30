@@ -42,6 +42,8 @@ final class CampaignRoadBuilder {
     private int curCount;
     /** Built columns (sections finished) for GV queries; rebuilt from done bits on load. */
     final RoadMask built = new RoadMask(), bridges = new RoadMask();
+    /** RD-3: every column a built bridge covers, rails and truss panels included (ship chart looks under them; CampaignRoads.bridgeColumn). */
+    final RoadMask chart = new RoadMask();
     long placedTotal, clearedTotal;
     int blockedTotal;
 
@@ -56,6 +58,7 @@ final class CampaignRoadBuilder {
         lines.clear();
         built.clear();
         bridges.clear();
+        chart.clear();
         cursor = 0;
         curEdge = -1;
         curOps = null;
@@ -91,7 +94,7 @@ final class CampaignRoadBuilder {
         for (int i = from; i < to; i++) {
             if (!RoadKind.built(line.kind[i])) continue;
             built.disc(line.x[i], line.z[i], params.halfWidth + 0.5);
-            if (RoadKind.elevated(line.kind[i])) bridges.disc(line.x[i], line.z[i], params.halfWidth + 2.5);   // the whole 9-wide deck (GV-2 BRIDGE)
+            if (RoadKind.elevated(line.kind[i])) { bridges.disc(line.x[i], line.z[i], params.halfWidth + 2.5); chart.disc(line.x[i], line.z[i], params.halfWidth + 3.5); }   // the whole 9-wide deck (GV-2 BRIDGE)
         }
     }
 
@@ -155,7 +158,8 @@ final class CampaignRoadBuilder {
                 if (cur == want || (kind == RoadKind.OP_CLEAR && cur.isAir())) { journal.keep(pos); continue; }
                 if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty() && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) continue; // waterlogged: not ours
                 journal.note(pos, cur, want);
-                if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS : FLAGS)) { written++; if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++; }
+                if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
+                        : kind == RoadKind.OP_CLEAR && cur.is(net.minecraft.tags.BlockTags.LOGS) ? Block.UPDATE_ALL : FLAGS)) // RD-3: a felled trunk tells its leaves, which then decay as in vanilla instead of floating { written++; if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++; }
             }
             if (curIndex >= curCount) {
                 setDone(e, curSection);

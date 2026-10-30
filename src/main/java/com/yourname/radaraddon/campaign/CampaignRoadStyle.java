@@ -80,6 +80,9 @@ final class CampaignRoadStyle {
             case RoadKind.OP_LINING: return (n > 0.8 ? Blocks.CRACKED_STONE_BRICKS : n < 0.18 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
             case RoadKind.OP_PORTAL: return (n < 0.15 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
             case RoadKind.OP_PORTAL_TRIM: return Blocks.SMOOTH_STONE.defaultBlockState();
+            case RoadKind.OP_TRUSS_CHORD: return Blocks.WAXED_CUT_COPPER.defaultBlockState();   // waxed: stays copper-orange, no BE
+            case RoadKind.OP_TRUSS_WEB: return Blocks.DEEPSLATE_TILES.defaultBlockState();
+            case RoadKind.OP_GIRDER: return Blocks.POLISHED_DEEPSLATE.defaultBlockState();
             case RoadKind.OP_WALL: return (n < 0.4 ? Blocks.MOSSY_COBBLESTONE : Blocks.COBBLESTONE).defaultBlockState();
             case RoadKind.OP_DRAIN: return (n < 0.15 ? Blocks.MOSSY_COBBLESTONE : Blocks.GRAVEL).defaultBlockState();
             default: break;
@@ -125,7 +128,8 @@ final class CampaignRoadStyle {
                 || b == Blocks.SMOOTH_SANDSTONE || b == Blocks.SANDSTONE || b == Blocks.CUT_SANDSTONE
                 // RD-3
                 || b == Blocks.ROOTED_DIRT || b == Blocks.STONE || b == Blocks.CHISELED_STONE_BRICKS || b == Blocks.STONE_BRICK_STAIRS || b == Blocks.STONE_BRICK_SLAB
-                || b == Blocks.LANTERN || b == Blocks.SMOOTH_STONE || b == Blocks.COBBLED_DEEPSLATE || b == Blocks.DEEPSLATE_BRICKS;
+                || b == Blocks.LANTERN || b == Blocks.SMOOTH_STONE || b == Blocks.COBBLED_DEEPSLATE || b == Blocks.DEEPSLATE_BRICKS
+                || b == Blocks.WAXED_CUT_COPPER || b == Blocks.DEEPSLATE_TILES || b == Blocks.POLISHED_DEEPSLATE;
     }
 
     static String name(BlockState s) {

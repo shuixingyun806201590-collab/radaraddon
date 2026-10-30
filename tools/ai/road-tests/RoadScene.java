@@ -17,7 +17,8 @@ public final class RoadScene implements RoadTerrain, RoadGroundProbe {
     public final int[] floor, water;      // first free y ignoring water; water surface y (== floor when dry)
     public final Map<Long, Integer> trees = new HashMap<>();   // column -> trunk height
     public final Set<Long> keep = new HashSet<>();
-    public final Set<Long> grass = new HashSet<>();            // RD-3: a one-block plant on the ground (tall grass), not a tree            // player columns (house walls etc.), full height floor..floor+6
+    public final Set<Long> grass = new HashSet<>();
+    public boolean sandy;                                      // RD-3: the top 6 blocks of ground are sand (fall when unsupported)            // RD-3: a one-block plant on the ground (tall grass), not a tree            // player columns (house walls etc.), full height floor..floor+6
     public final RoadArea area = RoadArea.open();
     public final List<RoadVertex> vertices = new ArrayList<>();
     public final long seed;
@@ -56,6 +57,11 @@ public final class RoadScene implements RoadTerrain, RoadGroundProbe {
         if (t != null && y < f + t) return PLANT;
         if (y == f && grass.contains(key(x, z))) return PLANT;
         return AIR;
+    }
+    @Override public boolean falls(int x, int y, int z) {
+        if (!sandy || x < 0 || z < 0 || x >= size || z >= size || keep.contains(key(x, z))) return false;
+        int f = floor(x, z);
+        return y < f && y >= f - 6;
     }
     @Override public boolean tree(int x, int y, int z) {
         if (x < 0 || z < 0 || x >= size || z >= size || keep.contains(key(x, z))) return false;
