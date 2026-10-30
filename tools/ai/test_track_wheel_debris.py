@@ -1,14 +1,16 @@
 """TR-6 H 端轮打坏后脱落：掉下的轮子物理 / 缺轮那头的环带 / 接线检查（不需要 Minecraft）。
 
 - H1（编译生产纯 Java 类 WheelDebris 调用）：轻 / 重 × 诱导轮 / 主动轮，从车上轮心高度（静载）掉到平地 / 1 格台阶边 / 30° 坡
-  （× 轮轴两个朝向 × 车速 0 / 3 / 6 m/s × 2 个随机种子，初速 = 车速 + 朝外 1–2 m/s + 往上 0.4、角速度 = 滚动转速 + 随机翻滚，同
-  ThrownWheelEntity.drop）：穿地 ≤ 1 cm（用 3 倍密的同形状表面点按解析地形量；台阶再量那条棱压进轮子圆柱多深）、10 s 内睡下、睡下后
-  5 s 位移 ≤ 1 mm/s、最后侧躺或停稳（睡着）；存档读回同一状态接着算轨迹一样、睡着的读回还在原处；四元数换算。
-- H1 R1 打飞（生产 TrackWheelKick + WheelDebris.kick）：机炮 / 大口径三档弹速 × 水平 45° / 正横 / 往下 35° × 车速 0 / 6 m/s，平地 / 台阶边 /
-  30° 坡（坡上、坡下）/ 1.5 m 外 3 格墙：穿地 ≤ 1 cm、轮心不进实心（不穿过去）、10 s 内睡下、睡后不动；打飞速度表（大口径 200 m/s 在 5 m/s 到上限、
-  机炮最后一发离车 1–2 m/s）、方向（H R2：朝车体 / 车身的分量撞车体只弹回 REBOUND 倍，朝外的不变）、默认弹、偏心翻滚；大口径 200 m/s 从外侧
-  车头 45° / 正横 / 外侧车尾 45° 打（轻 / 重 × 诱导轮 / 主动轮）停在 1–8 m（离开履带看得见）；同一发断履带的判定
-  （TrackDamage.knockoffBreaksBelt）与断口（breakOnWheel）。
+  （× 轮轴两个朝向 × 车速 0 / 3 / 6 m/s × 2 个随机种子，初速 = 车速 + 朝外 1–2 m/s + 往上 0.4、角速度 = 滚动转速 + 随机翻滚：R1 口径，
+  留作刚体物理压力测试；H R3 起 ThrownWheelEntity 不加随机翻滚）：穿地 ≤ 1 cm（用 3 倍密的同形状表面点按解析地形量；台阶再量那条棱压进
+  轮子圆柱多深）、10 s 内睡下、睡下后 5 s 位移 ≤ 1 mm/s、最后侧躺或停稳（睡着）；存档读回同一状态接着算轨迹一样、睡着的读回还在原处；四元数换算。
+- H R3 打飞方向（生产 TrackWheelKick + WheelDebris.kick）：来向扇区（弹道与车头的水平夹角 < 45° / > 135° 顺弹道打飞，45°–135° 含边界只掉下）、
+  打飞冲量 = 弹道 × 弹重 × 弹速 × η / 轮重（夹上限，去掉朝车体里的横向、从不朝来弹方向）、顺弹道会撞进本排时只够出侧裙的往外 + 往上、没有弹丸 =
+  大口径 200 m/s 外侧车头 30°、偏心只留绕轮轴的翻滚（4000 组随机弹道）；方向扫描（来向 11 档 × 两侧 × 机炮 140 / 大口径 200 / 300 m/s × 车速
+  0 / 6 m/s）：静止时飞 / 掉的路上不进本排其余格的负重轮 / 履带 / 侧裙与安装板以内的车体（车速 6 m/s 车照开过去碰上的只记数：轮子实体不与船碰撞）、
+  打飞的位移 · 弹道 ≥ 0、侧面停在断轴 1 m 内；扇区表（外侧车头 30° / 正横 / 外侧车尾 30°，轻 / 重 × 诱导轮 / 主动轮）给着地 / 停的位置；
+  平地 / 台阶边 / 30° 坡（坡上、坡下）/ 1.5 m 外 3 格墙：穿地 ≤ 1 cm、轮心不进实心（不穿过去）、10 s 内睡下、睡后不动；打飞速度表（大口径 200 m/s
+  在 5 m/s 到上限、机炮最后一发冲量 ≤ 1 m/s）；同一发断履带的判定（TrackDamage.knockoffBreaksBelt）与断口（breakOnWheel）。
 - H R1 ③ 每块履带板记耐久（TrackPlates）的接线：NBT 只新增 / 老档折算、按板扣与断口、修理、客户端相位跟随与渲染、破甲射流进格点（纯函数与场景在
   test_track_sim.py）。
 - H2（同一份生产 TrackLoop / TrackSlackEnd）：缺端轮那头环带不绕被删的轮子（它外上那四分之一圈 ±1 px 没有板；预设 × 格数 × 随机减震 ×
@@ -112,7 +114,7 @@ public class WheelDebrisProbe {
   WheelDebris w = new WheelDebris(kind, idler), dense = new WheelDebris(kind, idler, 3);
   WheelHeightProbe g = probe(terr);
   double y0 = terr.h(x0, 0) + hubH;
-  // 车头 −z（axleZ：车头 +x、轮轴 = 外侧 = +z）；同 ThrownWheelEntity.drop：外侧 1–2 m/s + 往上，转速 = 地速 / 半径，随机翻滚
+  // 车头 −z（axleZ：车头 +x、轮轴 = 外侧 = +z）；R1 口径 ThrownWheelEntity.drop：外侧 1–2 m/s + 往上，转速 = 地速 / 半径，随机翻滚（刚体物理压力测试）
   double[] q = axleZ ? new double[]{Math.cos(-Math.PI / 4), 0, Math.sin(-Math.PI / 4), 0} : new double[]{1, 0, 0, 0};
   double out = 1.0 + rnd.nextDouble();
   double[] v = axleZ ? new double[]{vf, 0.4, out} : new double[]{out, 0.4, -vf};
@@ -139,110 +141,196 @@ public class WheelDebrisProbe {
  /** 与 ThrownWheelEntity.IMPACT_SOUND 同值（实体类引 MC，测试不编译它；资源检查核对两边一致）。 */
  static final double ThrownWheelEntity_IMPACT = 2.0;
 
+ /** 掉下来的轮子相对本排：排有几格（测试车）。 */
+ static final int ROW_CELLS = 4;
+ /** 侧裙下沿 px（方块底面起，art/track/geometry.py SKIRT y0）。 */
+ static final double SKIRT_Y0 = 3.0;
  /**
-  * TR-6 H R1 一次打飞（同 ThrownWheelEntity.drop）：外侧 out、车头 −z、轮心离地 hubH，车速 vf 沿车头；冲量 TrackWheelKick.impulse（shell = 弹丸世界速度），
-  * 初速 = 车速 + TrackWheelKick.velocity 去掉冲量那份，再在命中点（轮心逆着弹道退一个外缘半径、往上 hitUp 个）WheelDebris.kick 冲量那份。
-  * 返回 {最大穿深 m, 睡下时刻 s（没睡 NaN）, 睡后 5 s 平均位移 m/s, 轮心进了实心 1 / 0, 睡下时水平离开 m, 冲量那份 m/s, 离车速度 m/s, 末了轮轴朝上分量}。
+  * TR-6 H R3 一次打掉（同 ThrownWheelEntity.drop）：外侧 out、车头 −z、轮心离地 hubH（端轮在本格中心，dz = 0 最紧），车速 vf 沿车头；
+  * 离车初速 TrackWheelKick.launch（shell = 弹丸世界速度），初速 = 车速 + launch 去掉冲量那份，再在命中点（轮心逆着弹道退一个外缘半径、
+  * 往上 hitUp 个）WheelDebris.kick 冲量那份。平地时每 tick 用 3 倍密的采样点在车身系（车照 vf 一直往前开）里查有没有进本车：
+  * 本排其余格（离开本格往排里、侧裙外侧面以内、方块顶以下：负重轮 / 履带 / 侧裙）或安装板以内（车体）。
+  * 返回 {最大穿深 m, 睡下时刻 s（没睡 NaN）, 睡后 5 s 平均位移 m/s, 轮心进了实心 1 / 0, 睡下时水平离开 m, 冲量那份 m/s, 离车速度 m/s,
+  * 末了轮轴朝上分量, 进本车的 tick 数, 睡下时横向 m（往外为正）, 睡下时前后 m（往车头为正）, 第一次着地横向 m, 第一次着地前后 m, 第一次进本车的时刻 s}。
   */
  static double[] kickDrop(WheelKind kind, boolean idler, Terrain terr, boolean stepEdge, double x0, double hubH, double vf, double outX,
    double[] shell, int round, double hitUp, long seed) {
-  Random rnd = new Random(seed);
   WheelDebris w = new WheelDebris(kind, idler), dense = new WheelDebris(kind, idler, 3);
   WheelHeightProbe g = probe(terr);
-  double y0 = terr.h(x0, 0) + hubH;
+  double g0 = terr.h(x0, 0), y0 = g0 + hubH;
   double[] out = {outX, 0, 0}, up = {0, 1, 0}, fwd = {0, 0, -1}, ez = {0, 0, -outX};
-  double[] imp = TrackWheelKick.impulse(shell, round, w.mass(), out, fwd, idler), all = TrackWheelKick.velocity(imp, out, up);
+  double[] kick = TrackWheelKick.launch(shell, round, w, out, fwd, up);
+  double[] imp = {kick[0], kick[1], kick[2]}, all = {kick[3], kick[4], kick[5]};
   double[] v = {all[0] - imp[0], all[1] - imp[1], all[2] - imp[2] - vf};
-  // 转速 = 地速 / 外缘半径（绕 up × fwd），再加随机翻滚
+  // 转速 = 地速 / 外缘半径（绕 up × fwd）
   double spin = vf / w.radius;
-  double[] om = {-spin + (rnd.nextDouble() - 0.5) * 2.0, (rnd.nextDouble() - 0.5) * 2.0, (rnd.nextDouble() - 0.5) * 2.0};
-  w.place(x0, y0, 0.0, WheelDebris.quat(out, up, ez), v, om, rnd.nextBoolean() ? 1 : -1);
+  // 同 ThrownWheelEntity（H R3）：不加随机翻滚，立着时往外倒（左侧 quat 给的本体 x 朝里，倒向跟着取反）
+  double[] om = {-spin, 0.0, 0.0};
+  w.place(x0, y0, 0.0, WheelDebris.quat(out, up, ez), v, om, -outX);
   double[] d = TrackWheelKick.shellDir(shell, round, out, fwd);
   double rx = (-d[0] + up[0] * hitUp) * w.radius, ry = (-d[1] + up[1] * hitUp) * w.radius, rz = (-d[2] + up[2] * hitUp) * w.radius, rl = Math.sqrt(rx * rx + ry * ry + rz * rz);
   if (rl > w.radius) { rx *= w.radius / rl; ry *= w.radius / rl; rz *= w.radius / rl; }
-  w.kick(rx, ry, rz, imp[0], imp[1], imp[2]);
-  double maxPen = 0, sleepAt = Double.NaN, inside = 0;
+  double[] arm = TrackWheelKick.hitArm(new double[]{rx, ry, rz}, imp, out);
+  w.kick(arm[0], arm[1], arm[2], imp[0], imp[1], imp[2]);
+  boolean flatT = terr.depth(x0 + 3.0, g0 - 0.5, 3.0) > 0 && terr.depth(x0 - 3.0, g0 - 0.5, -3.0) > 0 && terr.h(x0 + 3.0, 3.0) == g0 && terr.h(x0 - 3.0, -3.0) == g0;
+  double rowEnd = TrackWheelKick.CELL_HALF_PX + 16.0 * (ROW_CELLS - 1) + 16.0, groundPx = TrackPose.HUB_Y - kind.radius * 16.0;
+  double maxPen = 0, sleepAt = Double.NaN, inside = 0, overlap = 0, firstHit = Double.NaN, tdLat = Double.NaN, tdFwd = Double.NaN;
   double[] sx = null;
   for (int t = 0; t < 20 * 25; t++) {
    w.step(0.05, g);
+   double tt = (t + 1) * 0.05;
    dense.load(w.save());
-   for (int i = 0; i < dense.points(); i++) { double[] p = dense.point(i); maxPen = Math.max(maxPen, terr.depth(p[0], p[1], p[2])); }
+   boolean hit = false;
+   for (int i = 0; i < dense.points(); i++) {
+    double[] p = dense.point(i);
+    maxPen = Math.max(maxPen, terr.depth(p[0], p[1], p[2]));
+    if (!flatT) continue;
+    // 车身系（车往 −z 开了 vf·t）：顺排 px（往本排里为正）、横向 px（方块中心起、往外为正）、高 px（方块底面起）
+    double zv = p[2] + vf * tt, along = (idler ? zv : -zv) * 16.0, lat = (p[0] - x0) * outX * 16.0 + WheelDebris.hubX(kind), ypx = (p[1] - g0) * 16.0 + groundPx;
+    if (ypx <= groundPx + 1e-9) continue;
+    // 本排其余格：侧裙下沿（SKIRT_Y0）以上到方块顶、侧裙外侧面以内（侧裙 / 挡泥板 / 上段履带 / 负重轮 / 安装板）；侧裙下沿以下只有
+    // 履带 + 负重轮那一条（x0..x1，履带板宽）；安装板以内、方块底面以上是车体（底下是离地间隙）
+    double beltOut = kind == WheelKind.TRACK_HEAVY ? WheelDebris.HEAVY_X1 : WheelDebris.LIGHT_X1;
+    boolean row = along > TrackWheelKick.CELL_HALF_PX && along < rowEnd
+      && (ypx >= SKIRT_Y0 && ypx < 16.0 && lat < TrackWheelKick.ROW_OUT_PX || ypx < SKIRT_Y0 && lat < beltOut);
+    boolean hull = lat < TrackPose.plateFace(kind) && ypx > 0.0 && along > -TrackWheelKick.CELL_HALF_PX && along < rowEnd;
+    if (row || hull) hit = true;
+   }
+   if (hit) { overlap++; if (Double.isNaN(firstHit)) firstHit = tt; }
+   if (Double.isNaN(tdLat) && w.contacts() > 0) { tdLat = (w.x() - x0) * outX; tdFwd = -w.z(); }
    if (stepEdge) maxPen = Math.max(maxPen, w.segmentPenetration(0, 64, w.z() - 2, 0, 64, w.z() + 2));
    if (terr.depth(w.x(), w.y(), w.z()) > 0) inside = 1;
-   if (w.asleep() && Double.isNaN(sleepAt)) { sleepAt = (t + 1) * 0.05; sx = new double[]{w.x(), w.y(), w.z()}; }
-   if (!Double.isNaN(sleepAt) && (t + 1) * 0.05 >= sleepAt + 5.0) break;
+   if (w.asleep() && Double.isNaN(sleepAt)) { sleepAt = tt; sx = new double[]{w.x(), w.y(), w.z()}; }
+   if (!Double.isNaN(sleepAt) && tt >= sleepAt + 5.0) break;
   }
-  double drift = Double.NaN, away = Double.NaN;
+  double drift = Double.NaN, away = Double.NaN, rLat = Double.NaN, rFwd = Double.NaN;
   if (sx != null) {
    double dx = w.x() - sx[0], dy = w.y() - sx[1], dz = w.z() - sx[2];
    drift = Math.sqrt(dx * dx + dy * dy + dz * dz) / 5.0;
    away = Math.hypot(sx[0] - x0, sx[2]);
+   rLat = (sx[0] - x0) * outX;
+   rFwd = -sx[2];
   }
   return new double[]{maxPen, sleepAt, drift, inside, away, Math.sqrt(imp[0] * imp[0] + imp[1] * imp[1] + imp[2] * imp[2]),
-    Math.sqrt(all[0] * all[0] + all[1] * all[1] + all[2] * all[2]), w.axisUp()};
+    Math.sqrt(all[0] * all[0] + all[1] * all[1] + all[2] * all[2]), w.axisUp(), overlap, rLat, rFwd, tdLat, tdFwd, firstHit};
  }
- /** 弹丸世界速度：从外侧（out）、车头方向（front；false = 车尾方向）打进来（mode 0 = 水平 45°、1 = 正横、2 = 往下 35° 的 45°），速度 sp m/s。 */
- static double[] shellVel(double outX, boolean front, int mode, double sp) {
-  double fz = front ? 1.0 : -1.0;
-  double[] d = mode == 1 ? new double[]{-outX, 0, 0} : new double[]{-outX / Math.sqrt(2), 0, fz / Math.sqrt(2)};
-  if (mode == 2) { double c = Math.cos(Math.toRadians(35)), s = Math.sin(Math.toRadians(35)); d = new double[]{d[0] * c, -s, d[2] * c}; }
-  return new double[]{d[0] * sp, d[1] * sp, d[2] * sp};
+ /**
+  * TR-6 H R3 弹丸世界速度：来向角 deg（0° 正前、90° 正横、180° 正后），从外侧（inboard = 从车另一侧）打来，往下 down 度，速度 sp m/s
+  * （外侧 = +x × outX、车头 = −z）。
+  */
+ static double[] shellVel(double outX, double deg, boolean inboard, double down, double sp) {
+  double a = Math.toRadians(deg), c = Math.cos(Math.toRadians(down)), s = Math.sin(Math.toRadians(down));
+  double fromX = Math.sin(a) * outX * (inboard ? -1.0 : 1.0), fromZ = -Math.cos(a);
+  return new double[]{-fromX * c * sp, -s * sp, -fromZ * c * sp};
  }
+ static String fm(double v) { return String.format(java.util.Locale.ROOT, "%+.2f", v); }
 
- /** H1 R1 打飞：轻 / 重 × 诱导轮 / 主动轮 × 平地 / 台阶边（往外飞下 1 格）/ 30° 坡（往坡上、往坡下）/ 1.5 m 外 3 格高的墙 × 机炮 / 大口径三档弹速 × 三个方向 × 车速 0 / 6。 */
+ /**
+  * H1 R3 打掉（用户 10-29「导轮被击飞出去的方向是不是和炮弹飞来的方向相反…从45度到135度飞来时大概率就不会飞导轮了」）：
+  * ① 扇区表：轻 / 重 × 诱导轮 / 主动轮 × 外侧车头 30° / 正横 / 外侧车尾 30°（150°）× 大口径 200 m/s 与机炮 140 m/s，平地静止，落点（第一次着地、睡下）与方向；
+  * ② 来向 0–180° 11 档 × 从外侧 / 从车另一侧 × 机炮 140 / 大口径 200 / 300 m/s × 车速 0 / 6：
+  *    静止时飞 / 掉的路上不进本车（车速 6 m/s、车照开时掉在车旁被整排开过去的只记数），打飞扇区顺着弹走（不朝来弹方向）、侧面只掉下（停在断轴 1 m 内）；
+  * ③ 平地 / 台阶边 / 30° 坡 / 1.5 m 外 3 格墙 × 三个扇区 + 往下 35° × 四档弹速 × 车速 0 / 6：穿地 ≤ 1 cm、不穿过去、10 s 内睡下、睡后不动。
+  */
  static void h1Kick() {
-  String[] tn = {"flat", "step", "slope", "wall"};
-  int[] rounds = {TrackDamage.AUTO_AP, TrackDamage.BIG_AP, TrackDamage.BIG_AP, TrackDamage.BIG_AP};
-  double[] speeds = {140.0, 80.0, 150.0, 300.0};
+  double[] degs = {0, 20, 40, 45, 60, 90, 120, 135, 140, 160, 180};
+  int[] rr = {TrackDamage.AUTO_AP, TrackDamage.BIG_AP, TrackDamage.BIG_AP};
+  double[] sp = {140.0, 200.0, 300.0};
   for (WheelKind kind : new WheelKind[]{WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY}) for (int e = 0; e < 2; e++) {
    boolean idler = e == 0;
    double hubPx = (idler ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) - (TrackPose.HUB_Y - kind.radius * 16.0);
-   StringBuilder tab = new StringBuilder();
-   for (int k = 0; k < 4; k++) {
-    double[] r = kickDrop(kind, idler, flat(), false, 0.0, hubPx / 16.0, 0.0, 1.0, shellVel(1.0, idler, 0, speeds[k]), rounds[k], 0.0, 1);
-    tab.append(k == 0 ? "机炮" : "大口径").append(' ').append((int) speeds[k]).append(" m/s → 冲量 ").append(f(r[5])).append(" / 离车 ").append(f(r[6]))
-      .append(" m/s、停在 ").append(f(r[4])).append(" m；");
-   }
-   data("H1 R1 " + kind.id + " " + (idler ? "idler" : "sprocket") + " 打飞（轮重 " + f(new WheelDebris(kind, idler).mass()) + " kg，平地静止、水平 45°，"
-     + (idler ? "外侧车头" : "外侧车尾") + "方向打来 = 朝车身）：" + tab);
-   // H R2 落点（用户 / 协调 10-29：外侧车头方向打来诱导轮 8 m/s 飞回射手那边不对）：大口径 200 m/s、平地静止，外侧车头 45° / 正横 / 外侧车尾 45°
-   // 三个方向打来停在哪：都离开履带看得见（≥ 1 m），朝车身 / 车体那份只弹回 REBOUND 倍，不再飞出近 10 m
-   StringBuilder dir = new StringBuilder();
-   String[] dn = {"外侧车头 45°", "正横", "外侧车尾 45°"};
-   double near = Double.POSITIVE_INFINITY, farD = 0.0;
-   for (int q = 0; q < 3; q++) {
-    double[] r = kickDrop(kind, idler, flat(), false, 0.0, hubPx / 16.0, 0.0, 1.0, shellVel(1.0, q == 0, q == 1 ? 1 : 0, 200.0), TrackDamage.BIG_AP, 0.0, 1);
-    dir.append(dn[q]).append(" → 冲量 ").append(f(r[5])).append(" / 离车 ").append(f(r[6])).append(" m/s、停在 ").append(f(r[4])).append(" m；");
-    near = Math.min(near, Double.isNaN(r[4]) ? 0.0 : r[4]);
-    farD = Math.max(farD, Double.isNaN(r[4]) ? Double.POSITIVE_INFINITY : r[4]);
-   }
    String wn = kind.id + " " + (idler ? "idler" : "sprocket");
-   data("H R2 " + wn + " 大口径 200 m/s 三个方向打来（平地静止）：" + dir);
-   check(near >= 1.0 && farD <= 8.0, "H R2 " + wn + " 大口径 200 m/s 外侧车头 45° / 正横 / 外侧车尾 45° 打飞：都离开履带看得见、不飞回老远（停在 1–8 m："
-     + f(near) + "–" + f(farD) + " m）");
+   WheelDebris wd = new WheelDebris(kind, idler);
+   // ① 扇区表
+   String[] dn = {"外侧车头 30°", "正横", "外侧车尾 30°"};
+   double[] dd = {30.0, 90.0, 150.0};
+   for (int k = 0; k < 2; k++) {
+    StringBuilder tab = new StringBuilder();
+    for (int q = 0; q < 3; q++) {
+     double[] r = kickDrop(kind, idler, flat(), false, 0.0, hubPx / 16.0, 0.0, 1.0, shellVel(1.0, dd[q], false, 0.0, k == 0 ? 200.0 : 140.0),
+       k == 0 ? TrackDamage.BIG_AP : TrackDamage.AUTO_AP, 0.0, 1);
+     tab.append(dn[q]).append(" → 冲量 ").append(f(r[5])).append(" / 离车 ").append(f(r[6])).append(" m/s、着地 (外 ").append(fm(r[11])).append(", 前 ")
+       .append(fm(r[12])).append(") m、停在 (外 ").append(fm(r[9])).append(", 前 ").append(fm(r[10])).append(") m = ").append(f(r[4])).append(" m；");
+    }
+    data("H R3 " + wn + " " + (k == 0 ? "大口径 200 m/s" : "机炮 140 m/s") + "（平地静止，轮重 " + f(wd.mass()) + " kg，横向出侧裙要 "
+      + f(TrackWheelKick.clearLateral(wd)) + " m、顺排最多 " + f(TrackWheelKick.alongFree(wd)) + " m）：" + tab);
+   }
+   // ② 方向 / 不进本车
+   int runs = 0, hits = 0, movHits = 0, signBad = 0, sideBad = 0, sideRuns = 0, flyRuns = 0, blockedRuns = 0, weakRuns = 0;
+   double sideFar = 0, sideTd = 0, worstSign = 0, weakFar = 0;
+   String hitAt = "", movAt = "", signAt = "";
+   for (double deg : degs) for (int in = 0; in < 2; in++) for (int k = 0; k < 3; k++) for (int s = 0; s < 2; s++) {
+    boolean inboard = in == 1;
+    double vf = s * 6.0;
+    double[] sh = shellVel(1.0, deg, inboard, 0.0, sp[k]);
+    long seed = 31L * runs + (idler ? 0 : 7001) + kind.ordinal() * 9001L;
+    double[] r = kickDrop(kind, idler, flat(), false, 0.0, hubPx / 16.0, vf, 1.0, sh, rr[k], (new Random(seed).nextDouble() - 0.5), seed);
+    runs++;
+    String at = "来向 " + deg + "°" + (inboard ? "（另一侧）" : "") + " " + sp[k] + " m/s：" + f(r[13]) + " s";
+    if (s != 0) {
+     if (r[8] > 0) { movHits++; if (movAt.isEmpty()) movAt = at; }
+     continue;
+    }
+    if (r[8] > 0) { hits++; if (hitAt.isEmpty()) hitAt = at; }
+    double[] out = {1, 0, 0}, up = {0, 1, 0}, fwd = {0, 0, -1};
+    double[] d = TrackWheelKick.shellDir(sh, rr[k], out, fwd);
+    int sec = TrackWheelKick.sector(d, fwd, up);
+    if (sec == TrackWheelKick.SIDE) {
+     sideRuns++;
+     sideFar = Math.max(sideFar, r[4]); sideTd = Math.max(sideTd, Math.hypot(r[11], r[12]));
+     if (r[5] > 1e-12 || !(r[4] <= 1.0)) sideBad++;
+     continue;
+    }
+    // 打飞（冲量那份 ≥ 1 m/s；机炮最后一发不到 1 m/s 是掉下来，只记落点）：顺排方向（往本排里）被挡住时只看前后不朝来弹、横向不往里；
+    // 没挡住时整个水平位移 · 弹道 ≥ 0
+    if (TrackWheelKick.speed(rr[k], sp[k], wd.mass()) < 1.0) { weakRuns++; weakFar = Math.max(weakFar, r[4]); continue; }
+    double rowS = idler ? 1.0 : -1.0;          // 往本排里 = 诱导轮往车尾（+z）/ 主动轮往车头（−z）
+    double dRow = d[2] * rowS, dispRow = idler ? -r[10] : r[10];
+    boolean blocked = dRow > 1e-9;
+    double sgn;
+    if (blocked) { blockedRuns++; sgn = Math.min(dispRow * Math.signum(dRow), r[9]); }
+    else { flyRuns++; double dl = Math.hypot(d[0], d[2]); sgn = (r[9] * d[0] + (-r[10]) * d[2]) / dl; }
+    if (sgn < -0.05) { signBad++; if (signAt.isEmpty()) signAt = "来向 " + deg + "°" + (inboard ? "（另一侧）" : "") + " " + sp[k] + " m/s：" + f(sgn) + " m"; }
+    worstSign = Math.min(worstSign, sgn);
+   }
+   data("H R3 " + wn + " 方向扫描：" + runs + " 次（静止：打飞 " + flyRuns + " + 被本排挡住 " + blockedRuns + "、机炮冲量 < 1 m/s " + weakRuns + "（最远停 "
+     + f(weakFar) + " m）、侧面 " + sideRuns + "；另一半车速 6 m/s），"
+     + "静止进本车 " + hits + " 次；侧面只掉下最远着地 " + f(sideTd) + " / 停在 " + f(sideFar) + " m；顺弹道最差 " + f(worstSign) + " m；车速 6 m/s 且车照开时"
+     + "轮子掉在车旁、整排开过去碰上的 " + movHits + " / " + runs / 2 + " 次" + (movAt.isEmpty() ? "" : "（第一次：" + movAt + "）") + "（轮子实体不与船碰撞，只记数）");
+   check(hits == 0, "H R3 " + wn + " 打掉后飞 / 掉的路上不穿本车（本排其余格的负重轮 / 履带 / 侧裙、安装板以内的车体；来向 11 档 × 两侧 × 三档弹速，"
+     + "平地静止；" + hits + " / " + runs / 2 + (hitAt.isEmpty() ? "" : "，" + hitAt) + "）");
+   check(signBad == 0 && flyRuns > 0 && blockedRuns > 0, "H R3 " + wn + " 前 / 后方来弹（冲量 ≥ 1 m/s）顺着弹走：没被本排挡住时水平位移 · 弹道 ≥ 0；"
+     + "被挡住（诱导轮被往车尾打 / 主动轮被往车头打）时前后不朝来弹、横向只往外（静止，容 5 cm；违例 " + signBad + (signAt.isEmpty() ? "" : "，" + signAt) + "）");
+   check(sideBad == 0 && sideRuns > 0, "H R3 " + wn + " 侧面来弹（45°–135°）只掉下：冲量 0、停在断轴 1 m 内（着地 ≤ " + f(sideTd) + " m、停 ≤ " + f(sideFar)
+     + " m；违例 " + sideBad + " / " + sideRuns + "）");
+   // ③ 地形稳
+   String[] tn = {"flat", "step", "slope", "wall"};
+   int[] rounds = {TrackDamage.AUTO_AP, TrackDamage.BIG_AP, TrackDamage.BIG_AP, TrackDamage.BIG_AP};
+   double[] speeds = {140.0, 80.0, 150.0, 300.0};
+   double[][] modes = {{30.0, 0.0}, {90.0, 0.0}, {150.0, 0.0}, {30.0, 35.0}};
    for (int ti = 0; ti < 4; ti++) {
-    double pen = 0, sleep = 0, drift = 0, far = 0; int awake = 0, runs = 0, inside = 0;
-    for (int o = 0; o < (ti == 2 ? 2 : 1); o++) for (int k = 0; k < 4; k++) for (int m = 0; m < 3; m++) for (int s = 0; s < 2; s++) {
+    double pen = 0, sleep = 0, drift = 0, far = 0; int awake = 0, n = 0, inside = 0;
+    for (int o = 0; o < (ti == 2 ? 2 : 1); o++) for (int k = 0; k < 4; k++) for (int m = 0; m < 4; m++) for (int s = 0; s < 2; s++) {
      double outX = o == 0 ? 1.0 : -1.0, vf = s * 6.0;
      Terrain terr = ti == 0 ? flat() : ti == 1 ? step() : ti == 2 ? slope() : wall(1.5);
      double x0 = ti == 1 ? -0.3 : 0.0;
      long seed = 977L * ti + 131L * k + 17L * m + s + 7L * o + (idler ? 0 : 5003) + kind.ordinal() * 9001L;
      double hitUp = (new Random(seed).nextDouble() - 0.5);
-     double[] r = kickDrop(kind, idler, terr, ti == 1, x0, hubPx / 16.0, vf, outX, shellVel(outX, idler, m, speeds[k]), rounds[k], hitUp, seed);
-     runs++;
+     double[] r = kickDrop(kind, idler, terr, ti == 1, x0, hubPx / 16.0, vf, outX, shellVel(outX, modes[m][0], false, modes[m][1], speeds[k]), rounds[k], hitUp, seed);
+     n++;
      pen = Math.max(pen, r[0]);
      if (Double.isNaN(r[1])) awake++; else sleep = Math.max(sleep, r[1]);
      if (!Double.isNaN(r[2])) drift = Math.max(drift, r[2]);
      if (r[3] > 0) inside++;
      if (!Double.isNaN(r[4])) far = Math.max(far, r[4]);
     }
-    String sc = kind.id + " " + (idler ? "idler" : "sprocket") + " " + tn[ti];
-    data("H1 R1 打飞 " + sc + "：" + runs + " 次，最大穿地 " + f(pen * 100) + " cm，最慢睡下 " + f(sleep) + " s，睡后最大位移 " + f(drift * 1000)
+    String sc = wn + " " + tn[ti];
+    data("H1 R3 打掉 " + sc + "：" + n + " 次，最大穿地 " + f(pen * 100) + " cm，最慢睡下 " + f(sleep) + " s，睡后最大位移 " + f(drift * 1000)
       + " mm/s，最远停在 " + f(far) + " m");
-    check(pen <= 0.01, "H1 R1 打飞 " + sc + " 穿地 ≤ 1 cm（" + f(pen * 100) + " cm）");
-    check(inside == 0, "H1 R1 打飞 " + sc + " 不穿过去（轮心从没进过实心方块；" + inside + " / " + runs + "）");
-    check(awake == 0 && sleep <= 10.0, "H1 R1 打飞 " + sc + " 10 s 内睡下（最慢 " + f(sleep) + " s，没睡 " + awake + "）");
-    check(drift <= 0.001, "H1 R1 打飞 " + sc + " 睡下后不动（≤ 1 mm/s：" + f(drift * 1000) + " mm/s）");
+    check(pen <= 0.01, "H1 R3 打掉 " + sc + " 穿地 ≤ 1 cm（" + f(pen * 100) + " cm）");
+    check(inside == 0, "H1 R3 打掉 " + sc + " 不穿过去（轮心从没进过实心方块；" + inside + " / " + n + "）");
+    check(awake == 0 && sleep <= 10.0, "H1 R3 打掉 " + sc + " 10 s 内睡下（最慢 " + f(sleep) + " s，没睡 " + awake + "）");
+    check(drift <= 0.001, "H1 R3 打掉 " + sc + " 睡下后不动（≤ 1 mm/s：" + f(drift * 1000) + " mm/s）");
    }
   }
  }
@@ -252,46 +340,89 @@ public class WheelDebrisProbe {
   WheelKind[] ks = {WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY};
   boolean big = true, auto = true, clamp = true;
   for (WheelKind kind : ks) for (int e = 0; e < 2; e++) {
-   double m = new WheelDebris(kind, e == 0).mass();
+   WheelDebris wd = new WheelDebris(kind, e == 0);
+   double m = wd.mass();
    double sb = TrackWheelKick.speed(TrackDamage.BIG_AP, 200.0, m);
    big &= sb >= 5.0 - 1e-9 && sb <= TrackWheelKick.KICK_MAX + 1e-12;
    double[] out = {1, 0, 0}, up = {0, 1, 0}, fwd = {0, 0, -1};
-   double[] imp = TrackWheelKick.impulse(new double[]{-99, 0, 99}, TrackDamage.AUTO_AP, m, out, fwd, e == 0), all = TrackWheelKick.velocity(imp, out, up);
-   double va = Math.sqrt(all[0] * all[0] + all[1] * all[1] + all[2] * all[2]);
-   auto &= va >= 1.0 && va <= 2.0;
+   double[] l = TrackWheelKick.launch(new double[]{-50, 0, 99}, TrackDamage.AUTO_AP, wd, out, fwd, up);
+   auto &= Math.sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) <= 1.0;
    clamp &= TrackWheelKick.speed(TrackDamage.BIG_AP, 1e5, m) == TrackWheelKick.KICK_MAX && TrackWheelKick.speed(TrackDamage.BIG_AP, 0.0, m) == 0.0;
   }
-  check(big, "H1 R1 大口径穿甲 200 m/s：四种端轮打飞速度都在 5 m/s 到上限 " + TrackWheelKick.KICK_MAX + " m/s 之间");
-  check(auto, "H1 R1 机炮穿甲 140 m/s（最后一发）：离车速度 1–2 m/s（基本是掉下来）");
+  check(big, "H1 R1 大口径穿甲 200 m/s：四种端轮冲量那份速度都在 5 m/s 到上限 " + TrackWheelKick.KICK_MAX + " m/s 之间");
+  check(auto, "H1 R3 机炮穿甲 140 m/s（最后一发）：冲量那份 ≤ 1 m/s（基本是掉下来）");
   check(clamp, "H1 R1 打飞速度夹在 [0, 上限]（弹速 0 → 0、极快 → 上限）");
-  // 方向：随机弹道 × 诱导轮 / 主动轮 × 两侧：冲量不朝车体里（· 外侧 ≥ 0）、不朝车身（诱导轮 · 车头 ≥ 0 / 主动轮 ≤ 0）；H R2 朝车体里 / 朝车身的
-  // 分量 = −REBOUND × 弹道那份，朝外 / 朝排外的和竖直的 = 弹道那份（× speed()）；往外 / 往上 ≥ 固定那份
+  // H R3 扇区：来向角边界（45° / 135° 含在侧面）、竖直来弹算侧面
+  double[] o1 = {1, 0, 0}, u1 = {0, 1, 0}, f1 = {0, 0, -1};
+  double[][] sd = {{0, 1}, {44.9, 1}, {45, 0}, {90, 0}, {135, 0}, {135.1, 2}, {180, 2}};
+  boolean secOk = TrackWheelKick.sector(new double[]{0, -1, 0}, f1, u1) == TrackWheelKick.SIDE;
+  for (double[] q : sd) for (int sgn = -1; sgn <= 1; sgn += 2) {
+   double a = Math.toRadians(q[0]);
+   double[] dir = {-Math.sin(a) * sgn, 0, Math.cos(a)};
+   secOk &= TrackWheelKick.sector(dir, f1, u1) == (int) q[1];
+  }
+  check(secOk, "H R3 来向扇区：θ < 45° 前方、45°–135°（含边界）侧面、> 135° 后方，两侧对称；竖直来弹算侧面");
+  // H R3 方向：随机弹道 × 诱导轮 / 主动轮 × 两侧 × 轻 / 重：侧面冲量 0、往外出侧裙；打飞冲量 = 弹道 × speed() 去掉朝车体里的横向；
+  // 冲量从不朝来弹方向；没被本排挡住时离车速度水平 · 弹道 ≥ 0；被挡住时顺排 ≤ alongFree / clearLateral × 往外；往外都 ≥ OUT_BASE
   Random rnd = new Random(3);
-  int bad = 0;
-  for (int i = 0; i < 2000; i++) {
+  int bad = 0, sides = 0, flies = 0, blocks = 0;
+  for (int i = 0; i < 4000; i++) {
    double sgn = i % 2 == 0 ? 1.0 : -1.0;
    double[] out = {sgn, 0, 0}, up = {0, 1, 0}, fwd = {0, 0, -1};
    boolean front = (i / 2) % 2 == 0;
-   double[] sh = {rnd.nextGaussian() * 200, rnd.nextGaussian() * 200, rnd.nextGaussian() * 200};
+   WheelDebris wd = new WheelDebris((i / 4) % 2 == 0 ? WheelKind.TRACK_LIGHT : WheelKind.TRACK_HEAVY, front);
+   double[] sh = {rnd.nextGaussian() * 200, rnd.nextGaussian() * 60, rnd.nextGaussian() * 200};
    int round = i % 3 == 0 ? TrackDamage.AUTO_AP : TrackDamage.BIG_AP;
-   double m = 100 + rnd.nextDouble() * 200;
-   double[] imp = TrackWheelKick.impulse(sh, round, m, out, fwd, front), all = TrackWheelKick.velocity(imp, out, up);
-   double k = Math.sqrt(imp[0] * imp[0] + imp[1] * imp[1] + imp[2] * imp[2]), vs = Math.sqrt(sh[0] * sh[0] + sh[1] * sh[1] + sh[2] * sh[2]);
-   double io = imp[0] * out[0], ifw = -imp[2] * (front ? 1 : -1), kv = TrackWheelKick.speed(round, vs, m);
-   double so = sh[0] * out[0] / vs, sf = -sh[2] * (front ? 1 : -1) / vs;
-   double eo = (so < 0 ? -TrackWheelKick.REBOUND * so : so) * kv, ef = (sf < 0 ? -TrackWheelKick.REBOUND * sf : sf) * kv;
-   if (io < -1e-9 || ifw < -1e-9 || Math.abs(io - eo) > 1e-9 || Math.abs(ifw - ef) > 1e-9 || Math.abs(imp[1] - sh[1] / vs * kv) > 1e-9 || k > kv + 1e-9
-     || Math.abs(all[1] - imp[1] - TrackWheelKick.UP_BASE - TrackWheelKick.UP_FRAC * k) > 1e-9 || all[0] * out[0] < TrackWheelKick.OUT_BASE - 1e-9) bad++;
+   double[] l = TrackWheelKick.launch(sh, round, wd, out, fwd, up);
+   double[] j = {l[0], l[1], l[2]}, v = {l[3], l[4], l[5]};
+   double vs = Math.sqrt(sh[0] * sh[0] + sh[1] * sh[1] + sh[2] * sh[2]), kv = TrackWheelKick.speed(round, vs, wd.mass());
+   double[] d = {sh[0] / vs, sh[1] / vs, sh[2] / vs};
+   int sec = TrackWheelKick.sector(d, fwd, up);
+   double vo = v[0] * sgn, jo = j[0] * sgn, rowS = front ? 1.0 : -1.0;
+   boolean ok = vo >= TrackWheelKick.OUT_BASE - 1e-9 && jo >= -1e-9 && j[0] * d[0] + j[1] * d[1] + j[2] * d[2] >= -1e-9;
+   if (sec == TrackWheelKick.SIDE) {
+    sides++;
+    ok &= j[0] == 0 && j[1] == 0 && j[2] == 0 && Math.abs(v[0] - sgn * TrackWheelKick.OUT_BASE) < 1e-12 && Math.abs(v[1] - TrackWheelKick.UP_BASE) < 1e-12
+      && Math.abs(v[2]) < 1e-12;
+   } else if (d[2] * rowS > 1e-9) {
+    blocks++;
+    double kap = TrackWheelKick.alongFree(wd) / TrackWheelKick.clearLateral(wd);
+    ok &= v[2] * rowS <= kap * vo + 1e-9 && v[2] * rowS >= -1e-9 && Math.abs(j[1] - d[1] * kv) < 1e-9;
+   } else {
+    flies++;
+    double so = d[0] * sgn;
+    double[] e = {(so < 0 ? 0 : d[0]) * kv, d[1] * kv, d[2] * kv};
+    ok &= Math.abs(j[0] - e[0]) < 1e-9 && Math.abs(j[1] - e[1]) < 1e-9 && Math.abs(j[2] - e[2]) < 1e-9 && v[0] * d[0] + v[2] * d[2] >= -1e-9;
+   }
+   if (!ok) bad++;
   }
-  check(bad == 0, "H R2 打飞方向：冲量 = 弹道方向 × 弹重 × 弹速 × η / 轮重（夹上限），朝车体里 / 朝车身的分量撞车体只弹回 " + TrackWheelKick.REBOUND
-    + " 倍、朝外 / 朝排外和竖直的不变；往外 ≥ 固定那份、往上加固定 + 按冲量那份（往下打的弹照样往下压；2000 组随机弹道；违例 " + bad + "）");
-  double[] out = {1, 0, 0}, fwd = {0, 0, -1};
-  double m = new WheelDebris(WheelKind.TRACK_HEAVY, true).mass();
-  double[] dn = TrackWheelKick.impulse(null, TrackDamage.BIG_AP, m, out, fwd, true), dh = TrackWheelKick.impulse(new double[]{-150, 0, 150}, TrackDamage.HEAT, m, out, fwd, true);
-  double kd = TrackWheelKick.speed(TrackDamage.BIG_AP, TrackWheelKick.DEFAULT_SPEED, m), r2 = Math.sqrt(0.5) * TrackWheelKick.REBOUND;
-  check(Math.abs(dn[0] - kd * r2) < 1e-9 && Math.abs(dn[1]) < 1e-12 && Math.abs(dn[2] + kd * r2) < 1e-9 && Arrays.equals(dn, dh),
-    "H1 R1 没有弹丸（调试指令 / 破甲射流）：按大口径 " + TrackWheelKick.DEFAULT_SPEED + " m/s 从外侧车头方向 45° 打进来（两个分量都朝车体 / 车身，"
-    + "撞车体各弹回 " + TrackWheelKick.REBOUND + " 倍，朝外前方）");
+  check(bad == 0 && sides > 0 && flies > 0 && blocks > 0, "H R3 打掉方向（4000 组随机弹道：侧面 " + sides + "、打飞 " + flies + "、被本排挡住 " + blocks
+    + "）：侧面冲量 0、往外往上蹦出侧裙；打飞冲量 = 弹道 × 弹重 × 弹速 × η / 轮重（夹上限）、去掉朝车体里的横向、从不朝来弹方向，离车速度水平 · 弹道 ≥ 0；"
+    + "被本排挡住时顺排 ≤ 顺排余量 / 横向距离 × 往外（其余撞进履带）；往外 ≥ " + TrackWheelKick.OUT_BASE + " m/s（违例 " + bad + "）");
+  double[] out = {1, 0, 0}, fwd = {0, 0, -1}, up0 = {0, 1, 0};
+  WheelDebris wh = new WheelDebris(WheelKind.TRACK_HEAVY, false);
+  double a30 = Math.toRadians(TrackWheelKick.DEFAULT_FROM_DEG);
+  double[] dn = TrackWheelKick.launch(null, TrackDamage.BIG_AP, wh, out, fwd, up0), dh = TrackWheelKick.launch(new double[]{-150, 0, 150}, TrackDamage.HEAT, wh, out, fwd, up0);
+  double[] de = TrackWheelKick.launch(new double[]{-Math.sin(a30) * 200, 0, Math.cos(a30) * 200}, TrackDamage.BIG_AP, wh, out, fwd, up0);
+  double kd = TrackWheelKick.speed(TrackDamage.BIG_AP, TrackWheelKick.DEFAULT_SPEED, wh.mass());
+  boolean same = true;
+  for (int i = 0; i < 6; i++) same &= Math.abs(dn[i] - dh[i]) < 1e-9 && Math.abs(dn[i] - de[i]) < 1e-9;
+  check(same && Math.abs(dn[2] - kd * Math.cos(a30)) < 1e-9 && Math.abs(dn[0]) < 1e-12,
+    "H R3 没有弹丸（调试指令 / 破甲射流）：按大口径 " + TrackWheelKick.DEFAULT_SPEED + " m/s 从外侧车头 " + TrackWheelKick.DEFAULT_FROM_DEG
+    + "° 打来（打飞扇区：主动轮顺弹道往车尾飞，朝车体里的横向去掉）");
+  // H R3 偏心翻滚只留绕轮轴那份：hitArm(r, J, out) × J = L' 垂直于 J 的部分，L' = ((r × J) · out) out；J ⊥ 轮轴时正好绕轮轴；J = 0 → 力臂 0
+  int armBad = 0;
+  Random ra = new Random(5);
+  for (int i = 0; i < 500; i++) {
+   double s = i % 2 == 0 ? 1.0 : -1.0;
+   double[] ax = {s, 0, 0}, r = {ra.nextGaussian(), ra.nextGaussian(), ra.nextGaussian()}, j = {i % 4 < 2 ? 0.0 : ra.nextGaussian() * 5, ra.nextGaussian() * 5, ra.nextGaussian() * 5};
+   double[] a = TrackWheelKick.hitArm(r, j, ax);
+   double lo = (r[1] * j[2] - r[2] * j[1]) * ax[0], jj = j[0] * j[0] + j[1] * j[1] + j[2] * j[2], lj = lo * ax[0] * j[0] / jj;
+   double[] t = {a[1] * j[2] - a[2] * j[1], a[2] * j[0] - a[0] * j[2], a[0] * j[1] - a[1] * j[0]};
+   if (Math.abs(t[0] - (lo * ax[0] - lj * j[0])) > 1e-9 || Math.abs(t[1] + lj * j[1]) > 1e-9 || Math.abs(t[2] + lj * j[2]) > 1e-9) armBad++;
+  }
+  double[] a0 = TrackWheelKick.hitArm(new double[]{0.1, 0.2, 0.3}, new double[]{0, 0, 0}, new double[]{1, 0, 0});
+  check(armBad == 0 && a0[0] == 0 && a0[1] == 0 && a0[2] == 0, "H R3 命中偏心只留绕轮轴的翻滚（力臂 × 冲量 = (r × J) 在轮轴上那份去掉顺 J 的部分，冲量没有横向时正好绕轮轴；冲量 0 → 力臂 0；违例 " + armBad + " / 500）");
   // 同一发断履带：车头 / 车尾端格、这一排完好才断；单独一格 / 中间格 / 已断 / 已甩掉不断
   check(TrackDamage.knockoffBreaksBelt(TrackPose.FRONT_END, TrackDamage.OK) && TrackDamage.knockoffBreaksBelt(TrackPose.REAR_END, TrackDamage.OK)
     && !TrackDamage.knockoffBreaksBelt(TrackPose.SINGLE, TrackDamage.OK) && !TrackDamage.knockoffBreaksBelt(TrackPose.MID, TrackDamage.OK)
@@ -572,12 +703,13 @@ def static_checks():
     out.append(("return drop(level, cell, null, null, TrackDamage.BIG_AP);" in _method(ent, "public static ThrownWheelEntity drop(ServerLevel level, TrackBlockEntity cell)")
                 and "VsPhysics.isLiveLevel(level)" in dropm and "VsPhysics.pointToWorld(sh, local, false)" in dropm and "VsPhysics.directionToWorld(sh, outS, false)" in dropm
                 and "VsPhysics.pointVelocity(sh, w)" in dropm and "VsPhysics.pointToWorld(sh, hitShip, false)" in dropm and "cell.endHubPx()" in dropm
-                and "TrackWheelKick.impulse(" in dropm and "d.mass()" in dropm and "TrackWheelKick.velocity(imp, outW, upW)" in dropm
-                and "Vec3 v = vel.add(all[0] - imp[0], all[1] - imp[1], all[2] - imp[2]);" in dropm
-                and "d.kick(r.x, r.y, r.z, imp[0], imp[1], imp[2]);" in dropm and "if (r.length() > d.radius)" in dropm
+                and "TrackWheelKick.launch(" in dropm and "round, d, outW," in dropm and "double[] imp = {kick[0], kick[1], kick[2]};" in dropm
+                and "Vec3 v = vel.add(kick[3] - imp[0], kick[4] - imp[1], kick[5] - imp[2]);" in dropm
+                and "TrackWheelKick.hitArm(new double[]{r.x, r.y, r.z}, imp, outW)" in dropm and "d.kick(arm[0], arm[1], arm[2], imp[0], imp[1], imp[2]);" in dropm
+                and "if (r.length() > d.radius)" in dropm and "Vec3 om = spin;" in dropm and "new double[]{om.x, om.y, om.z}, -1.0);" in dropm
                 and "cell.beltSpeed() / rc" in dropm and "level.addFreshEntity(e)" in dropm,
-                "H1 R1 生成：轮心（端轮偏移 / 减震 / 液气，同画面）船坞 → 世界走 VsPhysics；初速 = 车身点速度 + 弹的动量打飞那份（TrackWheelKick：冲量 / 轮重、"
-                "朝车体 / 车身的分量撞车体只弹回 REBOUND 倍、夹上限）+ 固定往外 / 往上；命中点偏心 → 翻滚；转速 = 履带线速度 / 端轮半径 + 随机"))
+                "H1 R3 生成：轮心（端轮偏移 / 减震 / 液气，同画面）船坞 → 世界走 VsPhysics；初速 = 车身点速度 + TrackWheelKick.launch（侧面来弹只掉下、"
+                "前 / 后方来弹顺弹道打飞、横向出侧裙）；命中点偏心 → 按真正给到的冲量只留绕轮轴的翻滚；转速 = 履带线速度 / 端轮半径（不加随机翻滚、立着往外倒）"))
     arm, bridge = _text(WHEEL / "TrackArmor.java"), _text(WHEEL / "TrackArmorBridge.java")
     scope, nap = _text(WHEEL / "TrackShellScope.java"), _text(SRC / "munitions/big_cannon/NavalApImpact.java")
     rcws = _text(SRC / "rcws/RcwsShellFlight.java")
