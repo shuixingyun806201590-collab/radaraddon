@@ -1,0 +1,71 @@
+package com.yourname.radaraddon.vehicle.wheel;
+
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.VsWheelInducer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * TR-6 G R2 车体正面碾压的主线程采样（用户 10-30「他履带两侧能推倒中间没履带的部分推不倒那就没意义了」）。顶层类，无状态
+ * （每船的东西挂在 {@link VsWheelInducer} 上，船卸载随附件一起没）。
+ * <p>
+ * 由履带方块实体每 tick 调（一船一 tick 只做一次）：隔 {@link #RESHAPE_TICKS} tick（或船坞外框变了）扫一遍本船有碰撞箱的方块
+ * 建 {@link TrackHullShape}（船坞坐标，只读已加载区块，超 {@link TrackHullShape#SCAN_MAX} 格不建）；车沿车头在动就按物理线程最近
+ * 的位姿采运动方向前方的世界格（{@link TrackHullFace#sample}，只读已加载区块）交给物理线程。世界格只按世界坐标读，船坞里的方块
+ * （本船、别的船）不会被当成墙。
+ */
+public final class TrackHullSampler {
+	/** 船形多久重扫一次 tick（装卸方块后最多这么久跟上）。 */
+	public static final int RESHAPE_TICKS = 40;
+
+	private TrackHullSampler() {}
+
+	/** 履带方块实体（服务端主线程）调：forwardShip = 这格的车头（船坞坐标水平单位）。 */
+	public static void tick(Level level, Object ship, VsWheelInducer ind, WheelVec forwardShip, long gameTime) {
+		if (!(level instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(level) || ship == null || ind == null) return;
+		if (!ind.claimHullTick(gameTime)) return;
+		// 车头的正负不要紧（船形前后两面都有，采哪面按车速、墙段按朝墙那面）：取正，各履带格朝向正反不一时不会每 tick 重扫
+		int fx = Math.abs((int) Math.round(forwardShip.x)), fz = Math.abs((int) Math.round(forwardShip.z));
+		TrackHullShape shape = ind.hullShape();
+		AABB yard = VsPhysics.localBounds(ship);
+		if (yard == null || Math.abs(fx) + Math.abs(fz) != 1) {
+			ind.setHullShape(null);
+			ind.setHullFace(null);
+			return;
+		}
+		// 外框各边多扫一格（VS 船坞外框端点含不含不一定）
+		int[] bounds = {(int) Math.floor(yard.minX) - 1, (int) Math.floor(yard.minY) - 1, (int) Math.floor(yard.minZ) - 1,
+				(int) Math.ceil(yard.maxX) + 1, (int) Math.ceil(yard.maxY) + 1, (int) Math.ceil(yard.maxZ) + 1};
+		// 过期 / 船坞外框变了（装卸方块）才重扫；车头轴不同的履带格混装时也只按时重扫（不每 tick 来回扫）
+		if (shape == null || gameTime - shape.tick >= RESHAPE_TICKS || gameTime < shape.tick || !java.util.Arrays.equals(shape.bounds, bounds)) {
+			ServerLevel yardLevel = VsPhysics.shipLevel(sl, ship) instanceof ServerLevel yl ? yl : sl;
+			TrackHullShape next = scan(new TrackCrushLevel(yardLevel), bounds, fx, fz, gameTime);
+			if (next != null || shape == null) shape = next;  // 区块没加载扫不全：先留着旧的
+			ind.setHullShape(shape);
+		}
+		WheelBodyState pose = ind.lastState();
+		ind.setHullFace(shape == null || pose == null ? null : TrackHullFace.sample(shape, pose, new TrackCrushLevel(sl), System.nanoTime()));
+	}
+
+	/** 船坞外框里有碰撞箱的方块 → 船形；太大 / 哪个区块没加载 → null。 */
+	static TrackHullShape scan(TrackCrushWorld yard, int[] b, int fx, int fz, long tick) {
+		long volume = (long) (b[3] - b[0] + 1) * (b[4] - b[1] + 1) * (b[5] - b[2] + 1);
+		if (volume <= 0 || volume > TrackHullShape.SCAN_MAX) return null;
+		int[] blocks = new int[96];
+		int n = 0;
+		for (int x = b[0]; x <= b[3]; x++) {
+			for (int z = b[2]; z <= b[5]; z++) {
+				if (!yard.loaded(x, b[1], z)) return null;
+				for (int y = b[1]; y <= b[4]; y++) {
+					if (!yard.solid(x, y, z)) continue;
+					if (n + 3 > blocks.length) blocks = java.util.Arrays.copyOf(blocks, blocks.length * 2);
+					blocks[n++] = x;
+					blocks[n++] = y;
+					blocks[n++] = z;
+				}
+			}
+		}
+		return TrackHullShape.of(java.util.Arrays.copyOf(blocks, n), fx, fz, b, tick);
+	}
+}
