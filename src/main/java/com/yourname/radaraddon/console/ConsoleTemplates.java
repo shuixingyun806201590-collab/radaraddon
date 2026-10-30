@@ -21,7 +21,7 @@ public final class ConsoleTemplates extends SimpleJsonResourceReloadListener {
 
     public static final String DIR = "console_templates";
     /** 说明书界面列出的模板（客户端没有数据包，按 ID 列；服务端找不到 → {@code NO_TEMPLATE}）。 */
-    public static final List<String> BUILTIN = List.of("search_operator");
+    public static final List<String> BUILTIN = List.of("search_operator", "fire_control");
 
     private static final Gson GSON = new Gson();
     private static volatile Map<String, ConsoleTemplate> loaded = Map.of();

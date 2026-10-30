@@ -30,8 +30,8 @@ public final class DisplayTexturePool {
     private static final long VISIBLE_TTL_MS = 400;
     /** 操作台 CRT 贴图上限（6 CRT/台 × 4 台） */
     public static final int CRT_MAX_ENTRIES = 24;
-    /** CRT 画布边长上限（TK-007 §1.4：每 CRT ≤ 384²） */
-    public static final int CRT_MAX_SIDE = 384;
+    /** CRT 画布边长上限（TK-007 §1.4：每 CRT ≤ 384²；FC-3 近看档 ≤ 640²，只在 ≤ 5 格且在视锥内时用） */
+    public static final int CRT_MAX_SIDE = 640;
     /** 每个时间片（{@link #CRT_BUCKET_MS}）最多重画几块 CRT；首帧不受限 */
     public static final int CRT_PAINTS_PER_BUCKET = 3;
     public static final long CRT_BUCKET_MS = 16L;

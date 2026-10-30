@@ -64,6 +64,7 @@ public final class ConsoleClientCable {
         feedbackCode = -1;
         CORES.clear();
         ConsoleCableRenderer.clearCache();
+        ConsoleFcDisplayCache.clear();
     }
 
     public static void noteCore(BlockPos core) {
@@ -276,7 +277,7 @@ public final class ConsoleClientCable {
             case E: return "·";
             case V: {
                 int k = Math.round(v);
-                return k == ConsoleCorePorts.VIDEO_PPI ? "PPI" : k == ConsoleCorePorts.VIDEO_A ? "A" : k == ConsoleCorePorts.VIDEO_B ? "B" : k == ConsoleCorePorts.VIDEO_E ? "E" : "—";
+                return k == ConsoleCorePorts.VIDEO_PPI ? "PPI" : k == ConsoleCorePorts.VIDEO_A ? "A" : k == ConsoleCorePorts.VIDEO_B ? "B" : k == ConsoleCorePorts.VIDEO_E ? "E" : k == ConsoleCorePorts.VIDEO_FC ? "FC" : "—";
             }
             default: return "—";
         }

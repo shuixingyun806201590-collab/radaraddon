@@ -56,7 +56,16 @@ def crt_picture(kind, n=128):
 def tex(name):
     if name.startswith("__"):
         if name not in _tex:
-            _tex[name] = crt_picture(name)
+            here = Path(__file__).resolve().parent
+            fc = here / ("fc3_scope_clean.png" if name == "__fcscope" else "fc3_range_clean.png")
+            if name in ("__fcscope", "__fcrange") and fc.is_file():
+                # FC-3：火控两屏贴 test_console_fcwave --preview 出的真画面（FcScopePainter.paint / paintRange 输出）
+                im = np.asarray(Image.open(fc).convert("RGB").resize((128, 128), Image.NEAREST), np.float32) / 255.0
+                pad = np.ones((128, 128, 4), np.float32)
+                pad[..., :3] = im
+                _tex[name] = pad
+            else:
+                _tex[name] = crt_picture(name)
         return _tex[name]
     if name not in _tex:
         _tex[name] = np.asarray(Image.open(TEX / f"{name}.png").convert("RGBA"), dtype=np.float32) / 255.0
@@ -100,7 +109,7 @@ def load(path):
                 argb = cur[0][9] & 0xFFFFFFFF
                 col = np.array([(argb >> 16) & 255, (argb >> 8) & 255, argb & 255]) / 255.0
                 sp = cur[0][0]
-                name = SPRITES[sp] if sp < 1000 else ("__ppi", "__ascope", "__bscope", "__escope")[sp - 1000]
+                name = SPRITES[sp] if sp < 1000 else ("__ppi", "__ascope", "__bscope", "__escope", "__fcscope", "__fcrange")[sp - 1000]
                 scenes[s].append(Quad(p, uv, np.array(cur[0][6:9]), name, col, cur[0][10] == 1, cur[0][11]))
                 cur = []
     return scenes, blocks, sizes
@@ -151,7 +160,7 @@ def block_quads(blocks):
             texname = "panel_side"
             if kind == "FRAME":
                 texname = "frame"
-            elif kind == "CORE" and name == facing.lower():
+            elif kind == "CORE" and name in ("north", "south", "east", "west"):
                 texname = "core_front"
             elif kind == "WALL" and name == facing.lower():
                 texname = "panel_face"
@@ -298,15 +307,22 @@ def main():
     im = render(scenes["wiring"] + base, cam, 1400, 900)
     label(im, "A3 接线模式（手持线缆 / 剪线钳）：正面半透明接线示意，可点选 / 剪线")
     im.save(outdir / "console_wiring.png")
-    # 3b. trapezoid mock-up: upper row as 30° slant panels
-    if "trapezoid" in scenes:
-        tb = block_quads(blocks["trapezoid"]) + ground(-0.0005)
-        im = render(scenes["trapezoid"] + tb, look_at(centre + [0.4, 1.4, -5.2], centre + [0, 0.1, 0]), 1400, 900)
-        label(im, "方案预览：上排竖板换成 30° 斜台（梯形台体），线仍走背面")
-        im.save(outdir / "console_trapezoid_front.png")
-        im = render(scenes["trapezoid"] + tb, look_at(centre + [-4.6, 1.6, -2.4], centre + [0, 0.4, 0]), 1400, 900)
-        label(im, "方案预览：侧视，上排后仰成梯形")
-        im.save(outdir / "console_trapezoid_side.png")
+    # 3c. fire-control seat template (FC-1)
+    if "fc_front" in scenes:
+        fcc = np.array([2.5, 1.0, 0.0])
+        fb = block_quads(blocks["fc_front"]) + ground(-0.0005, -3, 8)
+        im = render(scenes["fc_front"] + fb, look_at(fcc + [-0.6, 1.4, -4.6], fcc + [0, 0.1, 0]), 1400, 900)
+        label(im, "火控席（FC-1~4）：右起 指示雷达 / 火控操作+SLAVE / E 显告警 / 手动跟踪+ANT+两屏+IFF")
+        im.save(outdir / "fire_control_front.png")
+        im = render(scenes["fc_front"] + fb, look_at(fcc + [-1.6, 0.9, -2.1], fcc + [-0.2, 0.0, -0.6]), 1400, 900)
+        label(im, "火控席台面特写：钥匙总保险、罩盖发射、SLAVE 随动拨杆、制导 / 武器旋转开关、锁定带灯按钮")
+        im.save(outdir / "fire_control_desk.png")
+        im = render(scenes["fc_front"] + fb, look_at(np.array([4.35, 2.2, -2.6]), np.array([4.3, 1.1, 0.1])), 1400, 900)
+        label(im, "第 4 列特写：IFF（1234 / 友方灯）、ANT（远程绑 BRAVO：BOUND + REMOTE）、方位–仰角屏 + 距离屏、操纵杆 / 门推子")
+        im.save(outdir / "fire_control_fc3.png")
+        im = render(scenes["fc_back"] + fb, look_at(fcc + [-1.0, 2.0, 4.6], fcc + [0, 0.4, 0.5]), 1400, 900)
+        label(im, "火控席背面：线走背面，含核心左面 ext.fc_* 端口的线")
+        im.save(outdir / "fire_control_back.png")
     # 4. part close-ups
     shots = [k for k in scenes if k.startswith("part_")]
     cols, cw, ch = 6, 300, 260

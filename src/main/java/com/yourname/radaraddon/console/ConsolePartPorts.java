@@ -58,6 +58,8 @@ public final class ConsolePartPorts {
                 return new float[]{0f, Math.max(1, part.state.getByte("Count") - 1)};
             case "joystick":
                 return new float[]{-1f, 1f};
+            case "iff_panel":
+                return "code".equals(portId) ? new float[]{0f, 9999f} : new float[]{0f, 1f};
             default:
                 return new float[]{0f, 1f};
         }

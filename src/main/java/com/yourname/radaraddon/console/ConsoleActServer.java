@@ -64,6 +64,10 @@ public final class ConsoleActServer {
                     && panel.getLevel() instanceof ServerLevel psl) {
                 ConsoleCables.onPartRetyped(psl, panel, part);
             }
+            // FC-4 天线部件：选碟 / 绑碟落到火控席绑定的火控上
+            if (part.type == ConsolePartTypes.ANT_PANEL && panel.getLevel() instanceof ServerLevel asl) {
+                ConsoleAntPanel.onAct(asl, panel, part, player, p.action());
+            }
             return;
         }
         if (ConsoleActRules.userVisible(code)) feedback(player, code, nowMs);

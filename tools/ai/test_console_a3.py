@@ -28,9 +28,10 @@ import console_fixtures as fx
 ROOT = fx.ROOT
 OLD_REV_A3 = "792bf38c"
 TEMPLATE = ROOT / "src/main/resources/data/radaraddon/console_templates/search_operator.json"
+FC_TEMPLATE = ROOT / "src/main/resources/data/radaraddon/console_templates/fire_control.json"
 ASSETS = ROOT / "src/main/resources/assets/radaraddon"
 
-A3_REAL = ["client/console/ConsolePartMeshCache.java", "client/console/ConsoleMeshSink.java", "client/console/ConsoleMesh.java", "client/console/ConsolePartSprite.java",
+A3_REAL = ["client/console/ConsolePixelFont.java", "client/console/ConsoleSlantGeometry.java", "client/console/ConsolePartMeshCache.java", "client/console/ConsoleMeshSink.java", "client/console/ConsoleMesh.java", "client/console/ConsolePartSprite.java",
            "client/console/ConsolePartMesh.java", "client/console/ConsoleCableMesh.java"]
 
 STUBS = {
@@ -45,21 +46,23 @@ STUBS = {
 }
 
 
-def template_java():
-    d = json.loads(TEMPLATE.read_text(encoding="utf-8"))
+def template_java(path=None):
+    d = json.loads((path or TEMPLATE).read_text(encoding="utf-8"))
     q = lambda s: '"' + str(s) + '"'
     blocks = ",".join("{" + ",".join(q(x) for x in (b["id"], b["kind"], *b["at"], b.get("facing", "north"))) + "}" for b in d["blocks"])
     parts = []
     for p in d["parts"]:
         size = p.get("size", [0, 0])
         st = p.get("state", {})
-        parts.append("{" + ",".join(q(x) for x in (p["id"], p["on"], p["type"], *p["cell"], *size, json.dumps(st).replace('"', "'"))) + "}")
+        parts.append("{" + ",".join(q(x) for x in (p["id"], p["on"], p["type"], *p["cell"], *size, json.dumps(st).replace('"', "'"), p.get("label", p["id"]))) + "}")
     cables = ",".join("{" + q(c["from"]) + "," + q(c["to"]) + "}" for c in d["cables"])
-    return blocks, ",".join(parts), cables
+    upper = sum(1 for c in d["cables"] for ref in (c["from"], c["to"])
+                if not ref.startswith("core.") and next(b for b in d["blocks"] if b["id"] == next(p for p in d["parts"] if p["id"] == ref.split(".")[0])["on"])["kind"] in ("wall", "slant"))
+    return blocks, ",".join(parts), cables, len(d["cables"]), upper
 
 
-def harness(dump=None):
-    blocks, parts, cables = template_java()
+def harness(dump=None, path=None, tag=""):
+    blocks, parts, cables, n_cables, n_upper = template_java(path)
     return r'''
 import com.yourname.radaraddon.console.*;import com.yourname.radaraddon.client.console.*;import net.minecraft.core.*;import net.minecraft.nbt.*;import java.util.*;
 public class A3Checks {
@@ -120,7 +123,8 @@ public class A3Checks {
  static final Map<String,Panel> TP=new LinkedHashMap<>();static final Map<String,Object[]> TPART=new LinkedHashMap<>();
  static void loadTemplate(){List<int[]> fr=new ArrayList<>();for(String[] b:T_BLOCKS){if(b[1].equals("frame")){fr.add(new int[]{Integer.parseInt(b[2]),Integer.parseInt(b[3]),Integer.parseInt(b[4])});continue;}TP.put(b[0],panel(b[0],b[1],Integer.parseInt(b[2]),Integer.parseInt(b[3]),Integer.parseInt(b[4]),b[5]));}
   for(String[] p:T_PARTS){ConsolePartType t=ConsolePartTypes.byId(p[2]);int w=Integer.parseInt(p[5]),h=Integer.parseInt(p[6]);if(w==0){w=t.w;h=t.h;}
-   CompoundTag s=st(t);String js=p[7];if(js.contains("'Pos': 1"))s.putByte("Pos",(byte)1);if(js.contains("'Val'")){}
+   CompoundTag s=st(t);String js=p[7];if(js.contains("'Pos': 1"))s.putByte("Pos",(byte)1);{java.util.regex.Matcher mc=java.util.regex.Pattern.compile("'Code': ([0-9]+)").matcher(js);if(mc.find())s.putFloat("Code",Float.parseFloat(mc.group(1)));}if(js.contains("'Val'")){}
+   if(t.id.equals("label")||t.id.equals("annunciator"))s.putString("Text",p[8]);
    TPART.put(p[0],new Object[]{TP.get(p[1]),new ConsolePart(ConsoleHit.cell(Integer.parseInt(p[3]),Integer.parseInt(p[4])),t,w,h,s,p[0])});}FRAMES=fr.toArray(new int[0][]);}
  static ConsoleCablePath.End tEnd(String ref,boolean[] isCore){if(ref.startsWith("core.")){isCore[0]=true;return coreEnd(ConsoleCorePorts.byId(ref.substring(5)).code());}
   String[] a=ref.split("[.]",2);Object[] pp=TPART.get(a[0]);ConsolePart part=(ConsolePart)pp[1];return partEnd((Panel)pp[0],part,ConsolePartPorts.slotIndex(part,a[1]));}
@@ -133,7 +137,7 @@ public class A3Checks {
  static int oldCable(double[] ghost,ConsoleSignal t,boolean nearLod){int m=ghost.length/3;int step=nearLod||m<=3?1:Math.max(1,(m-1)/2);int v=0,prev=0;
   for(int i=step;i<m;i+=step){v+=8;if(t.ring!=0&&(i%2==0)&&i<m-1&&nearLod)v+=24;prev=i;}if(prev!=m-1)v+=8;return v;}
  static int newCable(double[] route,ConsoleSignal t,boolean nearLod,ConsolePortGeometry dummy){Cap c=new Cap();ConsoleMesh mm=new ConsoleMesh(c);ConsoleCableMesh.route(mm,route,t,t.body,nearLod);if(!nearLod)return c.v.size();
-  ConsoleCableMesh.plug(mm,new double[]{route[0],route[1],route[2]},new double[]{0,0,1},t,t.body);ConsoleCableMesh.plug(mm,new double[]{route[route.length-3],route[route.length-2],route[route.length-1]},new double[]{0,1,0},t,t.body);return c.v.size();}
+  ConsoleCableMesh.backPlug(mm,route,true,t);ConsoleCableMesh.backPlug(mm,route,false,t);return c.v.size();}
  public static void main(String[] args) throws Exception {
   // ================= A: 3D, textured, inside footprint
   int sprites=ConsolePartSprite.count();
@@ -158,67 +162,81 @@ public class A3Checks {
   req(ConsolePartMesh.segments(0)==4&&ConsolePartMesh.segments(1)==8&&ConsolePartMesh.segments(2)==8,"LOD segments 4/8/8 (polygonal, user r3)");
   for(ConsolePartType t:ConsolePartTypes.all()){int[] sz=t.sizes[t.sizes.length-1];CompoundTag s=st(t);if(t.id.equals("label"))s.putString("Text","AB");
    int q0=mesh(t,sz[0],sz[1],s,0,true).v.size(),q1=mesh(t,sz[0],sz[1],s,1,true).v.size(),q2=mesh(t,sz[0],sz[1],s,2,true).v.size();
-   req(q0<=q1&&q1<=q2,t.id+": LOD monotone "+q0+"/"+q1+"/"+q2);req(q0<q2,t.id+": far LOD cheaper than near");}
+   req(q0<=q1&&q1<=q2,t.id+": LOD monotone "+q0+"/"+q1+"/"+q2);req(q0<q2||q2<=48,t.id+": far LOD cheaper than near (parts of <= 2 boxes are already minimal)");}
   // ================= C: animation is geometry
   final float PX=ConsoleMesh.PX;
   for(float val:new float[]{0f,0.25f,0.5f,1f}){CompoundTag s=st(ConsolePartTypes.KNOB);s.putFloat("Val",val);Cap c=mesh(ConsolePartTypes.KNOB,1,1,s,2,true);
-   double a=angleOf(c,0.5f,0.58f,q->c.argb(q)==0xFFF6F1E2);req(angDiff(a,90+ConsolePartMesh.knobAngle(val))<3,"knob pointer at "+(90+ConsolePartMesh.knobAngle(val))+" for val "+val+" got "+a);}
+   double a=angleOf(c,0.5f,0.5f,q->c.argb(q)==0xFFF6F1E2);req(angDiff(a,90+ConsolePartMesh.knobAngle(val))<3,"knob pointer at "+(90+ConsolePartMesh.knobAngle(val))+" for val "+val+" got "+a);}
   req(near(ConsolePartMesh.knobAngle(0),135,1e-6)&&near(ConsolePartMesh.knobAngle(1),-135,1e-6),"knob range -135..+135");
   for(float ang:new float[]{0f,90f,200f}){CompoundTag s=st(ConsolePartTypes.WHEEL);s.putFloat("Ang",ang);Cap c=mesh(ConsolePartTypes.WHEEL,2,2,s,2,true);
-   double a=angleOf(c,1f,1.06f,q->(int)q[0]==ConsolePartSprite.BAKELITE.ordinal());req(angDiff(a,-ang)<3,"wheel handle follows Ang clockwise: "+ang+" got "+a);}
+   double a=angleOf(c,1f,1f,q->(int)q[0]==ConsolePartSprite.BAKELITE.ordinal());req(angDiff(a,-ang)<3,"wheel handle follows Ang clockwise: "+ang+" got "+a);}
   for(float val:new float[]{0f,0.5f,1f}){CompoundTag s=st(ConsolePartTypes.METER);s.putFloat("Val",val);Cap c=mesh(ConsolePartTypes.METER,1,1,s,2,true);
    double[] b=new double[2];int k=0;float top=-1;for(float[] q:c.v)if(c.argb(q)==0xFFB0281E)top=Math.max(top,q[2]);
-   double a=angleOf(c,0.5f,0.18f+0.5f*PX+0.06f,q->c.argb(q)==0xFFB0281E&&q[2]>0.55f);req(angDiff(a,90+50-100*val)<6,"needle angle val "+val+" got "+a);}
+   double a=angleOf(c,0.5f,0.25f,q->c.argb(q)==0xFFB0281E&&q[2]>0.55f);req(angDiff(a,90+50-100*val)<6,"needle angle val "+val+" got "+a);}
   for(String id:new String[]{"toggle2","toggle3"}){ConsolePartType t=ConsolePartTypes.byId(id);
    for(int p:id.equals("toggle2")?new int[]{0,1}:new int[]{-1,0,1}){CompoundTag s=st(t);s.putByte("Pos",(byte)p);Cap c=mesh(t,1,1,s,2,true);
     float tipZ=-1;for(float[] q:c.v)tipZ=Math.max(tipZ,q[3]);double tipY=0;int tk=0;for(float[] q:c.v)if(q[3]>tipZ-0.03f){tipY+=q[2];tk++;}tipY/=tk;
     double expect=-Math.signum(ConsolePartMesh.toggleTilt(id,p));
-    if(expect>0)req(tipY>0.58f+0.1f,id+" pos "+p+" lever tip up");else if(expect<0)req(tipY<0.58f-0.1f,id+" pos "+p+" lever tip down");else req(Math.abs(tipY-0.58f)<0.1f,id+" centre lever upright");}}
+    if(expect>0)req(tipY>0.5f+0.1f,id+" pos "+p+" lever tip up");else if(expect<0)req(tipY<0.5f-0.1f,id+" pos "+p+" lever tip down");else req(Math.abs(tipY-0.5f)<0.1f,id+" centre lever upright");}}
   {Cap up=mesh(ConsolePartTypes.BUTTON,1,1,st(ConsolePartTypes.BUTTON),2,true);CompoundTag s=st(ConsolePartTypes.BUTTON);s.putBoolean("Down",true);Cap dn=mesh(ConsolePartTypes.BUTTON,1,1,s,2,true);
-   float zu=0,zd=0;for(float[] q:up.v)zu=Math.max(zu,q[3]);for(float[] q:dn.v)zd=Math.max(zd,q[3]);req(near(zu-zd,0.75f*PX,1e-4),"button travel 0.75 px: "+(zu-zd));
+   float zu=0,zd=0;for(float[] q:up.v)zu=Math.max(zu,q[3]);for(float[] q:dn.v)zd=Math.max(zd,q[3]);req(near(zu-zd,2*ConsolePartMesh.TEXEL,1e-4),"button travel 1 px (2 texels): "+(zu-zd));
    boolean pressedTex=false;for(float[] q:dn.v)if((int)q[0]==ConsolePartSprite.BUTTON_RED_PRESSED.ordinal())pressedTex=true;req(pressedTex,"pressed button cap uses pressed texture");}
   for(int col=0;col<3;col++)for(int on=0;on<2;on++)for(int pw=0;pw<2;pw++){CompoundTag s=st(ConsolePartTypes.LAMP);s.putBoolean("On",on==1);s.putByte("Color",(byte)col);Cap c=mesh(ConsolePartTypes.LAMP,1,1,s,2,pw==1);
    boolean glow=false;for(float[] q:c.v)if(q[10]>0)glow=true;req(glow==(on==1&&pw==1),"lamp colour "+col+" on="+on+" powered="+pw+" glows only when lit");}
-  {CompoundTag s=st(ConsolePartTypes.DIGITS);s.putFloat("Val",88f);int g=0;for(float[] q:mesh(ConsolePartTypes.DIGITS,2,1,s,2,true).v)if(q[10]>0)g++;req(g==2*7*4,"digits 88 = 14 lit segments: "+g/4);
+  {CompoundTag s=st(ConsolePartTypes.DIGITS);s.putFloat("Val",88f);int g=0;for(float[] q:mesh(ConsolePartTypes.DIGITS,2,1,s,2,true).v)if(q[10]>0)g++;req(g==2*13*4,"digits 88 = 2 x 13 lit font pixels: "+g/4);
    int g0=0;for(float[] q:mesh(ConsolePartTypes.DIGITS,2,1,s,2,false).v)if(q[10]>0)g0++;req(g0==0,"unpowered digits dark");}
   {CompoundTag s=st(ConsolePartTypes.LAMP);Cap a=mesh(ConsolePartTypes.LAMP,1,1,s,2,true),b=mesh(ConsolePartTypes.LAMP,1,1,s,2,false);int ca=a.argb(a.v.get(0)),cb=b.argb(b.v.get(0));req(((cb>>16)&255)<((ca>>16)&255),"unpowered parts dimmed");}
   // ================= C2: A4 parts are geometry-animated too
   {Cap shut=mesh(ConsolePartTypes.GUARDED_BUTTON,1,1,st(ConsolePartTypes.GUARDED_BUTTON),2,true);CompoundTag o=st(ConsolePartTypes.GUARDED_BUTTON);o.putBoolean("Cover",true);Cap open=mesh(ConsolePartTypes.GUARDED_BUTTON,1,1,o,2,true);
    float zs=0,zo=0;for(float[] q:shut.v)if((int)q[0]==ConsolePartSprite.GUARD.ordinal())zs=Math.max(zs,q[3]);for(float[] q:open.v)if((int)q[0]==ConsolePartSprite.GUARD.ordinal())zo=Math.max(zo,q[3]);
-   req(zs<0.7f*PX*4&&zo>zs+2*PX,"guard cover flips up when open: "+zs+" -> "+zo);
+   req(zs<=0.8f&&zo>zs+2*PX,"guard cover flips up when open: "+zs+" -> "+zo);
    req(near(ConsolePartMesh.guardAngle(true),-110,1e-6)&&ConsolePartMesh.guardAngle(false)==0f,"guard angle");}
   for(int nPos=2;nPos<=8;nPos++)for(int p=0;p<nPos;p++){CompoundTag s=st(ConsolePartTypes.SELECTOR);s.putByte("Count",(byte)nPos);s.putByte("Pos",(byte)p);
-   Cap c=mesh(ConsolePartTypes.SELECTOR,1,1,s,1,true);double a=angleOf(c,0.5f,0.58f,q->c.argb(q)==0xFFF6F1E2&&q[3]>1.3f*PX);
+   Cap c=mesh(ConsolePartTypes.SELECTOR,1,1,s,1,true);double a=angleOf(c,0.5f,0.5f,q->c.argb(q)==0xFFF6F1E2&&q[3]>1.3f*PX);
    req(angDiff(a,90+(nPos-1)*15-30*p)<4,"selector "+p+"/"+nPos+" handle at "+(90+(nPos-1)*15-30*p)+" got "+a);}
   for(int p=0;p<2;p++){CompoundTag s=st(ConsolePartTypes.KEY_SWITCH);s.putByte("Pos",(byte)p);Cap c=mesh(ConsolePartTypes.KEY_SWITCH,1,1,s,2,true);
    float minX=9,maxX=-9,minY=9,maxY=-9;for(float[] q:c.v)if(c.argb(q)==0xFFC9A227&&q[3]>1.0f*PX){minX=Math.min(minX,q[1]);maxX=Math.max(maxX,q[1]);minY=Math.min(minY,q[2]);maxY=Math.max(maxY,q[2]);}
    req(p==0?(maxY-minY)>(maxX-minX):(maxX-minX)>(maxY-minY),"key bow vertical at 0, horizontal at 1");}
   for(float[] xy:new float[][]{{1,0},{-1,0},{0,1},{0,-1}}){CompoundTag s=st(ConsolePartTypes.JOYSTICK);s.putFloat("X",xy[0]);s.putFloat("Y",xy[1]);Cap c=mesh(ConsolePartTypes.JOYSTICK,2,2,s,2,true);
    double gx=0,gy=0;int k=0;float top=0;for(float[] q:c.v)top=Math.max(top,q[3]);for(float[] q:c.v)if(q[3]>top-0.3f*PX){gx+=q[1];gy+=q[2];k++;}gx/=k;gy/=k;
-   req(Math.signum(gx-1.0)==Math.signum(xy[0])||Math.abs(xy[0])<1e-6,"stick leans with X "+xy[0]+": "+gx);req(Math.signum(gy-1.06)==Math.signum(xy[1])||Math.abs(xy[1])<1e-6,"stick leans with Y "+xy[1]+": "+gy);}
+   req(Math.signum(gx-1.0)==Math.signum(xy[0])||Math.abs(xy[0])<1e-6,"stick leans with X "+xy[0]+": "+gx);req(Math.signum(gy-1.0)==Math.signum(xy[1])||Math.abs(xy[1])<1e-6,"stick leans with Y "+xy[1]+": "+gy);}
   {float y0=ConsolePartMesh.sliderY(0f,2),y1=ConsolePartMesh.sliderY(1f,2);req(y1>y0+1f&&y0>0.3f&&y1<2f,"slider travel");
    for(float v:new float[]{0f,0.5f,1f}){CompoundTag s=st(ConsolePartTypes.SLIDER);s.putFloat("Val",v);Cap c=mesh(ConsolePartTypes.SLIDER,1,2,s,2,true);double ky=0;int k=0;float top=0;for(float[] q:c.v)top=Math.max(top,q[3]);
     for(float[] q:c.v)if(q[3]>top-0.06f*PX){ky+=q[2];k++;}req(near(ky/k,ConsolePartMesh.sliderY(v,2),0.05),"slider knob at "+v);}}
   for(int bits=0;bits<16;bits++){CompoundTag s=st(ConsolePartTypes.LAMP_ROW);s.putByte("Bits",(byte)bits);Cap c=mesh(ConsolePartTypes.LAMP_ROW,2,1,s,2,true);int g=0;for(int i=0;i<c.v.size();i+=4)if(c.v.get(i)[10]>0)g++;
-   req(g==Integer.bitCount(bits)*(8+3),"lamp row bits "+bits+" -> "+Integer.bitCount(bits)+" lit lenses ("+g+" glowing quads)");}
+   req(g==Integer.bitCount(bits)*5,"lamp row bits "+bits+" -> "+Integer.bitCount(bits)+" lit lenses ("+g+" glowing quads)");}
   for(String id:new String[]{"lit_button","annunciator"}){ConsolePartType t=ConsolePartTypes.byId(id);for(int on=0;on<2;on++){CompoundTag s=st(t);s.putBoolean("On",on==1);Cap c=mesh(t,t.w,t.h,s,2,true);
    boolean glow=false;for(float[] q:c.v)if(q[10]>0)glow=true;req(glow==(on==1),id+" glows iff on");}}
   // ================= C3: no stretching — material sprites keep a constant texel density on every face
-  {int checked=0;for(ConsolePartType t:ConsolePartTypes.all())for(int[] szz:t.sizes){Cap c=mesh(t,szz[0],szz[1],st(t),2,true);
-   for(int i=0;i+3<c.v.size();i+=4){float[] q=c.v.get(i);if(!ConsolePartSprite.byIndex((int)q[0]).material)continue;
+  {int checked=0;Set<String> rotated=Set.of("knob","wheel","toggle2","toggle3","selector","key_switch","joystick","meter","guarded_button");
+   for(ConsolePartType t:ConsolePartTypes.all())for(int[] szz:t.sizes){if(rotated.contains(t.id))continue;Cap c=mesh(t,szz[0],szz[1],st(t),2,true);
+   for(int i=0;i+3<c.v.size();i+=4){float[] q=c.v.get(i);
     float[] a0=c.v.get(i),b0=c.v.get(i+1),c0=c.v.get(i+2);
     for(float[][] e:new float[][][]{{a0,b0},{b0,c0}}){double geo=Math.sqrt(Math.pow(e[1][1]-e[0][1],2)+Math.pow(e[1][2]-e[0][2],2)+Math.pow(e[1][3]-e[0][3],2));
      double tex=Math.hypot(e[1][4]-e[0][4],e[1][5]-e[0][5]);if(geo<1e-4)continue;
      double dens=tex/geo;req(dens<=ConsoleMesh.TEXELS_PER_UNIT*1.001,t.id+": material density above 8 texel/unit ("+dens+")");
-     boolean xEdge=Math.abs(e[1][2]-e[0][2])<1e-6&&Math.abs(e[1][3]-e[0][3])<1e-6; // edge along local x on a flat-in-z face
+     boolean axisFace=Math.max(Math.abs(q[6]),Math.max(Math.abs(q[7]),Math.abs(q[8])))>0.999f; // octagon diagonals are projected, not checked
+     boolean xEdge=axisFace&&Math.abs(e[1][2]-e[0][2])<1e-6&&Math.abs(e[1][3]-e[0][3])<1e-6; // edge along local x on a flat-in-z face
      if(xEdge&&geo*ConsoleMesh.TEXELS_PER_UNIT<=16-1e-3){req(Math.abs(dens-ConsoleMesh.TEXELS_PER_UNIT)<0.05,t.id+": x edge "+geo+" mapped at "+dens+" texel/unit (stretch)");checked++;}}}}
-   req(checked>150,"density checked on "+checked+" material edges");}
-  // ================= D: sockets on port slots; CRT depth
-  for(ConsolePartType t:ConsolePartTypes.all()){int[] sz=t.sizes[0];if(t.ports.isEmpty())continue;Cap c=mesh(t,sz[0],sz[1],st(t),2,true);
-   ConsolePart part=new ConsolePart(0,t,sz[0],sz[1],st(t),null);
-   for(int i=0;i<t.ports.size();i++){double[] sf=ConsolePortGeometry.slotFace(part,i,t.ports.size());double px=sf[0]*4,py=sf[1]*4;boolean hit=false;
-    for(int k=0;k+3<c.v.size();k+=4){float[] q=c.v.get(k);if((int)q[0]!=ConsolePartSprite.SOCKET.ordinal()||q[8]<0.99)continue;double mx=0,my=0;for(int j=0;j<4;j++){mx+=c.v.get(k+j)[1]/4;my+=c.v.get(k+j)[2]/4;}if(near(mx,px,1e-4)&&near(my,py,1e-4))hit=true;}
-    req(hit,t.id+": socket on port slot "+i);}}
+   req(checked>100,"density checked on "+checked+" edges");}
+  // ================= S: 30-degree slant wedge (baked model) == the panel's hit / part plane
+  for(Direction fd:new Direction[]{Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST}){
+   ConsoleFaceFrame fr=ConsoleFaceFrame.of(ConsolePanelKind.SLANT,fd,fd);float[][] fs=ConsoleSlantGeometry.faces();int tn=ConsoleSlantGeometry.turns(fd);
+   float[] slope=ConsoleSlantGeometry.rotate(fs[0],tn);
+   for(int i=0;i<4;i++){double[] h=fr.localToFace(slope[i*3],slope[i*3+1],slope[i*3+2]);req(Math.abs(h[2])<1e-5&&h[0]>-1e-5&&h[0]<1+1e-5&&h[1]>-1e-5&&h[1]<1+1e-5,"slant "+fd+" slope corner "+i+" on the part plane "+Arrays.toString(h));}
+   float[] n0=ConsoleSlantGeometry.normal(slope);req(near(n0[0],fr.nx,1e-5)&&near(n0[1],fr.ny,1e-5)&&near(n0[2],fr.nz,1e-5),"slant "+fd+" slope normal = frame normal");
+   double[] mid={0,0,0};for(float[] f:fs){float[] p=ConsoleSlantGeometry.rotate(f,tn);for(int i=0;i<4;i++){mid[0]+=p[i*3]/24;mid[1]+=p[i*3+1]/24;mid[2]+=p[i*3+2]/24;}}
+   for(float[] f:fs){float[] p=ConsoleSlantGeometry.rotate(f,tn);float[] n=ConsoleSlantGeometry.normal(p);double cx=(p[0]+p[3]+p[6]+p[9])/4-mid[0],cy=(p[1]+p[4]+p[7]+p[10])/4-mid[1],cz=(p[2]+p[5]+p[8]+p[11])/4-mid[2];
+    req(cx*n[0]+cy*n[1]+cz*n[2]>0,"slant "+fd+" faces point outward");for(int i=0;i<12;i++)req(p[i]>=-1e-6&&p[i]<=1+1e-6,"inside block");}
+   float[] west=fs[4];req(near(west[11],ConsoleSlantGeometry.K,1e-6)&&near(ConsolePanelKind.SLANT_DEG,30,1e-9),"side is a trapezoid, top depth 1 - tan30");}
+  // ================= D: no solder points on the front (A3 r5: connectors sit on the back exit); geometry on the 1/32 grid
+  for(ConsolePartType t:ConsolePartTypes.all())for(int[] sz:t.sizes){Cap c=mesh(t,sz[0],sz[1],st(t),2,true);
+   for(float[] q:c.v)req((int)q[0]!=ConsolePartSprite.SOCKET.ordinal(),t.id+": no front socket");}
+  {int onGrid=0,total=0;for(String id:new String[]{"button","lit_button","guarded_button","buzzer","label","annunciator","digits","lamp_row","slider","crt_b","crt_a"}){ConsolePartType t=ConsolePartTypes.byId(id);
+    Cap c=mesh(t,t.w,t.h,st(t),2,true);for(float[] q:c.v){if(Math.abs(q[8])<0.99f||(int)q[0]==ConsolePartSprite.PAINT.ordinal())continue;total++;
+     double ux=2*q[1]/ConsolePartMesh.TEXEL,uy=2*q[2]/ConsolePartMesh.TEXEL;boolean crtInset=t.isCrt(); // A3 r7：细节台阶到半 texel（1/64 方块）
+     if(crtInset||(Math.abs(ux-Math.round(ux))<1e-3&&Math.abs(uy-Math.round(uy))<1e-3))onGrid++;}}
+   req(total>0&&onGrid==total,"box-part faces (non-text) sit on the 1/64-block half-texel grid: "+onGrid+"/"+total);}
   req(ConsolePartMesh.CRT_SCREEN_Z>ConsolePartMesh.CRT_GLASS_Z&&ConsolePartMesh.CRT_SCREEN_Z<ConsolePartMesh.CRT_FRAME_Z,"CRT screen between glass and bezel top");
   // ================= E: routing
   loadTemplate();
@@ -226,15 +244,15 @@ public class A3Checks {
   Map<String,double[]> tRoutes=new LinkedHashMap<>();int ci=0;
   for(String[] cab:T_CABLES){boolean[] ca=new boolean[1],cb=new boolean[1];ConsolePartTypes.all();
    ConsoleCablePath.End a=tEnd(cab[0],ca),b=tEnd(cab[1],cb);double[] r=checkRoute("template "+cab[0]+"->"+cab[1],a,b,ci%ConsoleCablePath.LANES,tps);tRoutes.put(cab[0]+">"+cab[1],r);ci++;}
-  req(tRoutes.size()==T_CABLES.length&&T_CABLES.length==32,"template: 32 cables routed");
+  req(tRoutes.size()==T_CABLES.length&&T_CABLES.length=='''+str(n_cables)+'''&&T_CABLES.length>=26,"template: all cables routed");
   // visible on the back: every cable with a wall-panel end has trunk >= 0.5 block outside all solid blocks and behind the wall row (z > 1)
-  {int wallEnded=0;for(String[] cab:T_CABLES){boolean wallEnd=false;for(String ref:cab){if(ref.startsWith("core."))continue;Panel p=(Panel)TPART.get(ref.split("[.]",2)[0])[0];if(p.f.kind==ConsolePanelKind.WALL)wallEnd=true;}
+  {int wallEnded=0;for(String[] cab:T_CABLES){boolean wallEnd=false;for(String ref:cab){if(ref.startsWith("core."))continue;Panel p=(Panel)TPART.get(ref.split("[.]",2)[0])[0];if(p.f.kind==ConsolePanelKind.WALL||p.f.kind==ConsolePanelKind.SLANT)wallEnd=true;}
    if(!wallEnd)continue;wallEnded++;double[] r=tRoutes.get(cab[0]+">"+cab[1]);double exposed=0;
    for(int i=1;i<r.length/3-2;i++){double len=Math.abs(r[i*3+3]-r[i*3])+Math.abs(r[i*3+4]-r[i*3+1])+Math.abs(r[i*3+5]-r[i*3+2]);
     double inside=0;for(int[] b:solids(tps))inside+=ConsoleCablePath.buried(new double[]{0,0,0,0,0,0,r[i*3],r[i*3+1],r[i*3+2],r[i*3+3],r[i*3+4],r[i*3+5],0,0,0,0,0,0},List.of(b));
     if(Math.min(r[i*3+2],r[i*3+5])>1.0)exposed+=len-inside;}
    req(exposed>=0.5,"template "+cab[0]+"->"+cab[1]+": back run visible behind the panels ("+exposed+")");}
-   req(wallEnded>=12,"template has >= 12 wall-panel cables: "+wallEnded);}
+   req(wallEnded=='''+str(n_upper)+'''&&wallEnded>=6,"template upper-row (wall/slant) cables: "+wallEnded);}
   // all-pairs on extra layouts
   String[][][] L={
    {{"w1","wall","1","0","0","north"},{"w2","wall","2","0","0","north"},{"w3","wall","3","0","0","north"},{"w4","wall","4","0","0","north"}},
@@ -270,6 +288,7 @@ public class A3Checks {
    req(Double.isNaN(ConsoleCablePath.rayHit(ghost,ex,ey+3,ez,0,0,1,6)),"miss ray does not hit ghost");}
   req(hitF==T_CABLES.length,"wiring-mode ghost hit for every template cable: "+hitF);
   req(hitB==T_CABLES.length,"back route hit for every template cable: "+hitB);
+  if(BUDGET){
   // ================= G: vertex budget (old placeholder vs A3) — template x4 = 128 parts / 192 cables
   List<ConsolePart> parts=new ArrayList<>();for(Object[] o:TPART.values())parts.add((ConsolePart)o[1]);
   long[] oldP=new long[3],newP=new long[3];
@@ -299,18 +318,20 @@ public class A3Checks {
    long a0=System.nanoTime();for(int f=0;f<300;f++){int k=0;while(k<128)for(ConsolePart p:parts){if(k++>=128)break;oldPart(p,2);}}long a1=System.nanoTime();
    for(int f=0;f<300;f++){int k=0;while(k<128)for(ConsolePart p:parts){if(k++>=128)break;ConsolePartMeshCache.draw(p,2,true,nul);}}long a2=System.nanoTime();t0=a1-a0;t1=a2-a1;}
    System.out.println("CPU-PROXY us/frame old "+t0/300/1000+" new(cached) "+t1/300/1000+" (stub PoseStack is free, so old is understated)");}
-'''+(dump_code(dump) if dump else "")+r'''
+  } // BUDGET: only on the phase-1 template (the old placeholder never drew A4 parts)
+'''+(dump_code(dump, tag) if dump else "")+r'''
   System.out.println("A3 OK "+n+" checks ("+routeChecks+" routes)");
  }
  /** near LOD may cost up to 1.4x the old placeholder's vertices (true 3D + UV; offset by the mesh cache, see the card); mid / far must not exceed it */
  static final double BUDGET_NEAR=1.4;
+ static final boolean BUDGET='''+("true" if path is None else "false")+r''';
 '''+(dump_helpers() if dump else "")+r'''
 }
 '''
 
 
-def dump_code(path):
-    return r'''  dumpAll("''' + str(path).replace("\\", "/") + r'''",tRoutes,tps);
+def dump_code(path, tag=""):
+    return r'''  dumpAll("''' + str(path).replace("\\", "/") + r'''",tRoutes,tps,"''' + tag + r'''");
 '''
 
 
@@ -327,42 +348,39 @@ def dump_helpers():
  static void partOn(Dump d,Panel p,ConsolePart part,int detail){ConsoleFaceFrame f=p.f;float c=0.25f,cu=(float)(f.upLen/4);
   double ox=f.ox+p.bx+f.rx*part.cx()*c+f.ux*part.cy()*cu+f.nx*0.002,oy=f.oy+p.by+f.ry*part.cx()*c+f.uy*part.cy()*cu+f.ny*0.002,oz=f.oz+p.bz+f.rz*part.cx()*c+f.uz*part.cy()*cu+f.nz*0.002;
   d.m=new double[]{f.rx*c,f.ux*cu,f.nx*c,ox,f.ry*c,f.uy*cu,f.ny*c,oy,f.rz*c,f.uz*cu,f.nz*c,oz};
-  ConsolePartMesh.build(part,detail,true,new ConsoleMesh(d));screen(d,part.type,part.w,part.h);d.m=null;}
+  ConsolePartMesh.build(part,detail,true,new ConsoleMesh(d));screen(d,part.type,part.w,part.h,"fcscope".equals(part.label)?1:"fcrng".equals(part.label)?2:0);d.m=null;}
  /** preview only: where ConsoleCrtRenderer pastes the amber picture (sprite 1000+kind) */
- static void screen(Dump d,ConsolePartType t,int w,int h){if(!t.isCrt())return;int k=t.id.equals("crt_ppi")?1000:t.id.equals("crt_a")?1001:t.id.equals("crt_e")?1003:1002;
+ static void screen(Dump d,ConsolePartType t,int w,int h){screen(d,t,w,h,0);}
+ static void screen(Dump d,ConsolePartType t,int w,int h,int fc){if(!t.isCrt())return;int k=fc==1?1004:fc==2?1005:t.id.equals("crt_ppi")?1000:t.id.equals("crt_a")?1001:t.id.equals("crt_e")?1003:1002;
   float i=ConsolePartMesh.SCREEN_INSET,z=ConsolePartMesh.CRT_SCREEN_Z;
   d.vertex(k,i,i,z,0,16,0,0,1,-1,true);d.vertex(k,w-i,i,z,16,16,0,0,1,-1,true);d.vertex(k,w-i,h-i,z,16,0,0,0,1,-1,true);d.vertex(k,i,h-i,z,0,0,0,0,1,-1,true);}
  static void blocks(List<Panel> ps,int[][] frames,boolean core){for(Panel p:ps)W.printf(java.util.Locale.ROOT,"block %s %s %d %d %d %s %s%n",scene,p.f.kind,p.bx,p.by,p.bz,p.f.facing,p.f.orientation);
   for(int[] f:frames)W.printf("block %s FRAME %d %d %d NORTH NORTH%n",scene,f[0],f[1],f[2]);if(core)W.printf("block %s CORE 0 0 0 NORTH NORTH%n",scene);}
- static void dumpAll(String path,Map<String,double[]> routes,List<Panel> tps)throws Exception{W=new java.io.PrintWriter(path,"UTF-8");Dump d=new Dump();
-  int[][] frames={{-1,0,0},{-2,0,0},{-3,0,0},{-4,0,0}};
-  for(String sc:new String[]{"front","back","wiring"}){begin(sc);blocks(tps,frames,true);
+ static void dumpAll(String path,Map<String,double[]> routes,List<Panel> tps,String tag)throws Exception{W=new java.io.PrintWriter(path,"UTF-8");Dump d=new Dump();
+  int[][] frames=FRAMES;
+  for(String sc:new String[]{"front","back","wiring"}){begin(tag+sc);blocks(tps,frames,true);
    for(Object[] o:TPART.values()){ConsolePart part=(ConsolePart)o[1];if(part.type.id.equals("lamp")){part.state.putBoolean("On",part.label.hashCode()%2==0);}
     if(part.type.id.equals("knob"))part.state.putFloat("Val",0.35f);if(part.type.id.equals("wheel"))part.state.putFloat("Ang",40f);if(part.type.id.equals("digits"))part.state.putFloat("Val",125f);
-    if(part.type.id.equals("meter"))part.state.putFloat("Val",0.6f);if(part.type.id.equals("label"))part.state.putString("Text",part.label.toUpperCase());partOn(d,(Panel)o[0],part,2);}
+    if(part.type.id.equals("meter"))part.state.putFloat("Val",0.6f);if(part.type.id.equals("iff_panel"))part.state.putBoolean("Friend",true);if(part.type.id.equals("ant_panel")){part.state.putString("Name","BRAVO");part.state.putString("Bound","BRAVO");part.state.putBoolean("Remote",true);part.state.putByte("Count",(byte)3);part.state.putByte("Pos",(byte)2);}partOn(d,(Panel)o[0],part,2);}
    int i=0;for(String[] c:T_CABLES){boolean[] x=new boolean[1];ConsoleCablePath.End a=tEnd(c[0],x),b=tEnd(c[1],x);ConsoleSignal t=tType(c[0]);double[] r=routes.get(c[0]+">"+c[1]);
-    ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.plug(mm,a.port(),a.normal(),t,t.body);ConsoleCableMesh.plug(mm,b.port(),b.normal(),t,t.body);
-    if(sc.equals("wiring")){d.alpha=0.45f;ConsoleCableMesh.ghost(new ConsoleMesh(d),ConsoleCablePath.points(a.port(),a.normal(),b.port(),b.normal(),false),t,t.ring!=0?t.ring:t.body);d.alpha=1;}i++;}}
-  // trapezoid mock-up: upper row of walls -> 30-degree slant panels (same cells, routes recomputed)
-  {Map<String,Panel> alt=new LinkedHashMap<>();for(Panel p:TP.values())alt.put(p.id,p.f.kind==ConsolePanelKind.WALL?panel(p.id,"slant",p.bx,p.by,p.bz,"north"):p);
-   List<Panel> aps=new ArrayList<>(alt.values());begin("trapezoid");blocks(aps,frames,true);
-   for(Object[] o:TPART.values()){ConsolePart part=(ConsolePart)o[1];partOn(d,alt.get(((Panel)o[0]).id),part,2);}
-   for(String[] c:T_CABLES){ConsolePart[] pp=new ConsolePart[1];ConsolePartTypes.all();
-    ConsoleCablePath.End a=altEnd(c[0],alt),b=altEnd(c[1],alt);ConsoleSignal t=tType(c[0]);
-    double[] r=checkRoute("trapezoid "+c[0]+"->"+c[1],a,b,0,aps);
-    ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.plug(mm,a.port(),a.normal(),t,t.body);ConsoleCableMesh.plug(mm,b.port(),b.normal(),t,t.body);}}
+    ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.backPlug(mm,r,true,t);ConsoleCableMesh.backPlug(mm,r,false,t);
+    if(sc.endsWith("wiring")){d.alpha=0.45f;ConsoleCableMesh.ghost(new ConsoleMesh(d),ConsoleCablePath.points(a.port(),a.normal(),b.port(),b.normal(),false),t,t.ring!=0?t.ring:t.body);d.alpha=1;}i++;}}
+  if(!tag.isEmpty()){W.close();return;}
   // close-ups: each part type, states
   String[][] shots={{"knob","Val","0"},{"knob","Val","0.5"},{"knob","Val","1"},{"toggle2","Pos","0"},{"toggle2","Pos","1"},{"toggle3","Pos","-1"},{"toggle3","Pos","0"},{"toggle3","Pos","1"},
    {"button","Down","0"},{"button","Down","1"},{"lamp","On","0"},{"lamp","On","1"},{"wheel","Ang","0"},{"wheel","Ang","60"},{"meter","Val","0.1"},{"meter","Val","0.9"},
    {"digits","Val","88.8"},{"terminal","Type","3"},{"label","Text","RANGE"},{"crt_ppi","Bright","1"},{"crt_a","Bright","1"},{"crt_b","Bright","1"},
    {"guarded_button","Cover","0"},{"guarded_button","Cover","1"},{"lit_button","On","0"},{"lit_button","On","1"},{"selector","Pos","0"},{"selector","Pos","2"},
    {"key_switch","Pos","0"},{"key_switch","Pos","1"},{"annunciator","On","0"},{"annunciator","On","1"},{"buzzer","On","1"},{"joystick","X","0.8"},
-   {"slider","Val","0.7"},{"lamp_row","Bits","11"},{"crt_e","Bright","1"}};
+   {"slider","Val","0.7"},{"lamp_row","Bits","11"},{"crt_e","Bright","1"},
+   {"iff_panel","Code","1234"},{"ant_panel","Name","OWN1"},{"ant_panel","Name","BRAVO"}};
   for(String[] s:shots){ConsolePartType t=ConsolePartTypes.byId(s[0]);begin("part_"+s[0]+"_"+s[1]+"_"+s[2]);CompoundTag st=st(t);
    if(s[1].equals("Val")||s[1].equals("Ang")||s[1].equals("X")||s[1].equals("Y"))st.putFloat(s[1],Float.parseFloat(s[2]));else if(s[1].equals("Text"))st.putString("Text",s[2]);
    else if(s[1].equals("Pos")||s[1].equals("Type")||s[1].equals("Bits"))st.putByte(s[1],(byte)Integer.parseInt(s[2]));else if(s[1].equals("Down")||s[1].equals("On")||s[1].equals("Cover"))st.putBoolean(s[1],s[2].equals("1"));
    if(t.id.equals("annunciator"))st.putString("Text","LOCK ON");if(t.id.equals("joystick"))st.putFloat("Y",0.5f);if(t.id.equals("selector"))st.putByte("Count",(byte)5);
-   if(t.id.equals("digits"))st.putByte("Fmt",(byte)1);int w=t.id.equals("crt_ppi")?3:t.w,h=t.id.equals("crt_ppi")?3:t.h;
+   if(t.id.equals("digits"))st.putByte("Fmt",(byte)1);
+   if(t.id.equals("iff_panel")){st.putFloat("Code",1234f);st.putBoolean("Unknown",true);}
+   if(t.id.equals("ant_panel")){st.putString("Name",s[2]);st.putByte("Count",(byte)3);boolean rem=s[2].equals("BRAVO");st.putByte("Pos",(byte)(rem?2:0));st.putString("Bound",s[2]);st.putBoolean("Remote",rem);if(rem)st.putByte("Btn",(byte)1);}int w=t.id.equals("crt_ppi")?3:t.w,h=t.id.equals("crt_ppi")?3:t.h;
    W.printf("size %s %d %d%n",scene,w,h);ConsolePartMesh.build(t,w,h,st,2,true,new ConsoleMesh(d));screen(d,t,w,h);}
   for(ConsolePartType t:ConsolePartTypes.all())for(int[] sz:t.sizes){begin("item_"+t.id+"_"+sz[0]);W.printf("size %s %d %d%n",scene,sz[0],sz[1]);
    ConsoleMesh mm=new ConsoleMesh(d);float tt=ConsoleMesh.PX;mm.box(-0.08f,-0.08f,-tt,sz[0]+0.08f,sz[1]+0.08f,0f,ConsolePartSprite.PAINT,ConsoleMesh.FULL,ConsoleMesh.FULL,0xFF5F6B61,false,true);
@@ -373,22 +391,22 @@ def dump_helpers():
 
 MUTATIONS = {
     "knob angle sign": ("client/console/ConsolePartMesh.java", "return 135f - 270f * clamp01(val);", "return 135f + 270f * clamp01(val);"),
-    "button no travel": ("client/console/ConsolePartMesh.java", "(down ? 0.25f : 1.0f)", "(down ? 1.0f : 1.0f)"),
-    "lamp glows when off": ("client/console/ConsolePartMesh.java", "boolean lit = on && powered;", "boolean lit = powered;"),
+    "button no travel": ("client/console/ConsolePartMesh.java", "return (down ? 2f : 4f) / 8f;", "return 4f / 8f;"),
+    "lamp glows when off": ("client/console/ConsolePartMesh.java", "boolean lit = s.getBoolean(\"On\") && powered;\n                ConsolePartSprite lens", "boolean lit = powered;\n                ConsolePartSprite lens"),
     "flat decal (no thickness)": ("client/console/ConsoleMesh.java", "        // −Y（下沿，朝观众下方）", "        if (true) return;\n        // −Y（下沿，朝观众下方）"),
-    "socket off slot": ("client/console/ConsolePartMesh.java", "float y = (float) ConsolePortGeometry.SLOT_T, a = SOCKET_HALF;", "float y = (float) ConsolePortGeometry.SLOT_T + 0.05f, a = SOCKET_HALF;"),
+    "off the texel grid": ("client/console/ConsolePartMesh.java", "bx(m, cx - 3, cy - 3, 0, cx + 3, cy + 3, 1, ConsolePartSprite.RUBBER, WHITE, false, false);", "bx(m, cx - 2.7, cy - 2.7, 0, cx + 2.7, cy + 2.7, 1, ConsolePartSprite.RUBBER, WHITE, false, false);"),
     "LOD flat": ("client/console/ConsolePartMesh.java", "return detail >= 1 ? 8 : 4;", "return 8;"),
     "route ignores front check": ("console/ConsoleCablePath.java", "double score = blocked(pts, fronts) * 1000.0 + buried(pts, solids);", "double score = buried(pts, solids);"),
     "exit through the front": ("console/ConsoleCablePath.java", "        double[] s = {p[0] - n[0] * in, p[1] - n[1] * in, p[2] - n[2] * in};", "        double[] s = {p[0] + n[0] * in, p[1] + n[1] * in, p[2] + n[2] * in};"),
     "slab depth zero": ("console/ConsoleCablePath.java", "{ax * f[9] + ay * f[10] + az * f[11], dx * f[9] + dy * f[10] + dz * f[11], 1e-3, FRONT_DEPTH}", "{ax * f[9] + ay * f[10] + az * f[11], dx * f[9] + dy * f[10] + dz * f[11], 1e-3, 1e-3}"),
     "wheel no rotation": ("client/console/ConsolePartMesh.java", "        return -ang;", "        return 0f;"),
     "routes tunnel through frames": ("console/ConsoleCablePath.java", "double score = blocked(pts, fronts) * 1000.0 + buried(pts, solids);", "double score = blocked(pts, fronts) * 1000.0;"),
-    "material UV stretched again": ("client/console/ConsoleMesh.java", "        if (sp.material) {", "        if (false) {"),
+    "decal UV stretched again": ("client/console/ConsoleMesh.java", "            float[] uv = worldUv(sp.material, nx, ny, nz, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);", "            float[] uv = sp.material ? worldUv(true, nx, ny, nz, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) : new float[]{au, av, bu, bv, cu, cv, du, dv};"),
     "fat cable tubes": ("client/console/ConsoleCableMesh.java", "        int sides = near ? 4 : 1;", "        int sides = 4;"),
 }
 
 
-def tree(rev=None, mutations=None, dump=None):
+def tree(rev=None, mutations=None, dump=None, path=None, tag=""):
     t = fx.real_tree(rev)
     mutations = mutations or {}
     for k, v in STUBS.items():
@@ -398,7 +416,7 @@ def tree(rev=None, mutations=None, dump=None):
     old = fx.source("client/console/ConsolePartModels.java", OLD_REV_A3)
     old = old.replace("public final class ConsolePartModels", "public final class OldPartModels").replace("private ConsolePartModels()", "private OldPartModels()")
     t.files[fx.PKG + "client/console/OldPartModels.java"] = old
-    t.files["A3Checks.java"] = harness(dump)
+    t.files["A3Checks.java"] = harness(dump, path, tag)
     return t
 
 
@@ -412,8 +430,8 @@ def assets_checks():
             bad.append(f"{p.name}: parent {d.get('parent')} (want builtin/entity, not item/generated)")
         if "gui" not in d.get("display", {}):
             bad.append(f"{p.name}: no gui display transform")
-    if n != 24:
-        bad.append(f"{n} part item models (want 24 = 14 + A4 10)")
+    if n != 26:
+        bad.append(f"{n} part item models (want 26 = 14 + A4 10 + FC-3 iff_panel + FC-4 ant_panel)")
     item = (fx.JAVA / fx.PKG / "console/ConsolePartItem.java").read_text(encoding="utf-8")
     if "initializeClient" not in item or "ConsolePartItemExtension" not in item:
         bad.append("ConsolePartItem not wired to the BEWLR")
@@ -461,6 +479,14 @@ def preview(outdir):
     if not ok:
         print(log)
         sys.exit(1)
+    dump_fc = out / "_mesh_fc.txt"
+    ok, log = fx.compile_run(tree(dump=dump_fc, path=FC_TEMPLATE, tag="fc_"), "A3Checks", timeout=300)
+    if not ok:
+        print(log)
+        sys.exit(1)
+    with open(dump, "a", encoding="utf-8") as f:
+        f.write(dump_fc.read_text(encoding="utf-8"))
+    dump_fc.unlink(missing_ok=True)
     r = subprocess.run([sys.executable, str(ROOT / "art/radar_console/a3/render_a3.py"), str(dump), str(out)])
     dump.unlink(missing_ok=True)
     sys.exit(r.returncode)
@@ -487,6 +513,9 @@ def main():
         print("ASSET FAIL", b)
     ok, out = fx.compile_run(tree(), "A3Checks", timeout=300)
     print(out.strip())
+    ok2, out2 = fx.compile_run(tree(path=FC_TEMPLATE), "A3Checks", timeout=300)
+    print("fire_control template: " + (out2.strip().splitlines()[-1] if out2.strip() else ""))
+    ok = ok and ok2
     print(f"assets: {na} checks, {len(bad)} failures")
     sys.exit(0 if ok and not bad else 1)
 

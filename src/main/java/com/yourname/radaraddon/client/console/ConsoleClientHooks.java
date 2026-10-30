@@ -26,6 +26,7 @@ public final class ConsoleClientHooks {
     public static void radarSync(ConsoleRadarSyncPacket p) {
         if (p == null) return;
         ConsoleCoreDisplayCache.put(p.pos(), p.toTag());
+        ConsoleFcDisplayCache.put(p);
         if (Minecraft.getInstance().level != null
                 && ExistingBlockEntities.get(Minecraft.getInstance().level, p.pos()) instanceof ConsoleCoreBlockEntity core) {
             core.clientMirror(p);

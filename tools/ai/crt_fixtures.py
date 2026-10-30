@@ -33,7 +33,7 @@ CONSOLE_D4 = [
 CONSOLE_PURE = [
     "console/ConsolePanelKind.java", "console/ConsoleFaceFrame.java", "console/ConsoleHit.java",
     "console/ConsolePartPortSpec.java", "console/ConsolePartField.java", "console/ConsoleAct.java",
-    "console/ConsolePartType.java", "console/ConsolePartTypes.java", "console/ConsolePart.java",
+    "console/ConsolePartType.java", "console/ConsolePartTypes.java", "console/ConsolePart.java", "console/ConsoleAntMsg.java",
     "console/ConsolePanelParts.java",
 ]
 CLOCK = ("System.currentTimeMillis()", "com.yourname.radaraddon.client.display.TestClock.now()")

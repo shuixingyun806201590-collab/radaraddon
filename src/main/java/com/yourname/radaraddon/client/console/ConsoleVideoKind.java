@@ -11,7 +11,9 @@ public enum ConsoleVideoKind {
     A("out.video_a"),
     B("out.video_b"),
     /** A4：E 显（仰角–距离） */
-    E("out.video_e");
+    E("out.video_e"),
+    /** FC-2：绑定火控雷达的方位–仰角画面（波门十字 + 锁定目标） */
+    FC("out.video_fc");
 
     /** 核心端口 ID（存档接口，不改名） */
     public final String corePort;

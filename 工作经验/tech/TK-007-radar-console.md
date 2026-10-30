@@ -292,7 +292,8 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 | 后 | 1 | `out.video_a` | OUT:V | `{corePos, A}` | — |
 | 后 | 2 | `out.video_b` | OUT:V | `{corePos, B}` | — |
 | 后 | 3 | `out.video_e`（A4） | OUT:V | `{corePos, E}`（仰角–距离） | — |
-| 左 | 0..15 | 预留 `ext.*` | — | 第二期外部设备 | — |
+| 后 | 4..15 | FC-2（§21）：4 `ext.fc_man` B、5 `ext.fc_az_rate` N −1..1、6 `ext.fc_el_rate` N、7 `ext.fc_gate` N 0..1、8 `ext.fc_sel` N 0..7 入；9 `ext.fc_ttg` N s、10 `ext.fc_hit` B、11 `ext.fc_miss` B、12 `ext.fc_in_gate` B、13 `ext.fc_az` N、14 `ext.fc_el` N、15 `out.video_fc` V=5 出 | | 火控席 | — |
+| 左 | 0..15 | `ext.fc_*`（FC-1，§20）：0 `fc_pwr` B、1 `fc_lock` E、2 `fc_unlock` E、3 `fc_tws` B、4 `fc_guid` N 0..2、5 `fc_wpn` N 0..15、6 `fc_arm` B、7 `fc_fire` E；8 `fc_on` B、9 `fc_locked` B、10 `fc_track` B、11 `fc_quality` N、12 `fc_range` N m、13 `fc_hold` B、14 `fc_ready` N、15 `fc_away` B | IN 0..7 / OUT 8..15 | 火控席 | — |
 
 ### 4.3 `RadarSetState`（雷达机状态，D3 从 `SearchRadarBlockEntity` 抽出）
 
@@ -514,4 +515,61 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 只追加：`ConsolePartTypes` 序号 13..22、`ConsoleAct.STICK_TO = 8`（`COUNT 9`）、核心后面 3 号 `out.video_e`（`VIDEO_E = 4`）、`ConsoleVideoKind.E` + `client/display/EScopePainter`（横距离、纵仰角 0..30°、方位标线 ±15° 窗口）、贴图 `part_guard/lens/annunciator`。console **PROTOCOL "4" → "5"**（部件表、动作码、视频种类都进包 0/2/4）。NBT 新键只在新部件上；旧部件 / 旧键不变。
 - 测试：`tools/ai/test_console_a4.py`（87 项 + 5 变异；行为 / 线上编码 / 核心端口）；`test_console_a3` 加 C2（新部件几何动画）、C3（材质 UV 密度恒定 = 不拉伸）；`test_console_parts/ports/members/net/seat/radar/template` 计数与协议按追加更新（模板测试把 `out.video_e` 排除在"第一期模板接满全部 OUT"之外）。
 - **还缺的是"火控后端"不是部件**：核心现在只是搜索雷达机。现有火控窗口的锁定 / 解锁 / STT-TWS / 制导方式 / 选架发射 / 数据链频道 / TTG 与命中 / 弹药就绪，以及 SAM Sim 的手动跟踪（手轮 / 杆驱动方位仰角距离门）在核心上没有端口，新部件暂只能接已有端口或互接。需第二期"火控席"卡（PL-008 §7 第二期）：核心 `ext.*` 面绑定火控雷达 / 发射架，加 `fc.*` 端口。
+- **梯形台（用户 10-30 定 30°）**：斜台 `console_panel_slant` 换成平滑楔形烘焙模型 `client/console/ConsoleSlantModel`（几何纯类 `ConsoleSlantGeometry`：斜面 = `ConsoleFaceFrame` SLANT 平面，侧面梯形，顶深 1 − tan30；`ModelEvent.ModifyBakingResult` 包四个朝向 + 物品）；碰撞箱仍是台阶。`search_operator` 上排 w1–w4 由竖板改斜台（部件格子 / 线缆不变，模板测试相应改）。
+- **r5–r6 体素统一（用户 10-30："小部件和台的体素大小不一样"、"焊点不该在台上"、"贴图脏，改成 16x16"）**：部件几何改到 1/32 方块网格（`ConsolePartMesh.TEXEL`，1×1 件中心 = 格中心）；**所有**贴图按局部坐标 1:1 取像素，密度 16 texel/方块（`ConsoleMesh.TEXELS_PER_UNIT = 4`/格），与面板及原版方块一致；材质改纯色，贴花按实际像素画（按钮 / 灯 / 旋钮顶 2×2、表盘 3×3），面板 / 台面 / 框架 / 核心重画为干净 16×16（倒角 + 铆钉，核心四个端口面 = 4×4 端口座）；铭牌 / 字牌 / 数码管用 3×5 像素字体 `ConsolePixelFont` 显示真字。**正面不再有端子座 / 插头**：端口点移到部件中线（`ConsolePortGeometry.slotFace`），线缆背面 / 台下穿出处画信号色接线座 `ConsoleCableMesh.backPlug`。近档顶点 1.16×。
+- **r7（用户 10-30："旋钮高了点、上下开关长了点、体素可以小一点精细一点，风格不变"）**：细节台阶允许半 texel（1/64 方块）；旋钮总高 4.5 → 2.5 texel（薄裙座 + 帽 + 收顶），拨杆细杆 1 texel、长 3.5、无球头（r8 用户去掉顶头；旧 2×2 粗、长 6），螺母改六角、按钮胶圈加一级台阶；贴图仍 16 texel/方块纯色。
+
+## 20 FC-1 火控席登记（10-30，Claude 云会话，分支 `feat/pl008-fc1-fire-control`，基于 `art/pl008-a3-aplus-3d@0e86475d`；**待 A 档复核**）
+
+- 卡：[FC-1](../../docs/ai/tasks/2026-10-30-pl008-fc1-fire-control.md)。用户 10-30"可以开火控席"。
+- **核心左面 = `ext.fc_*`**（§4.2 左行；原"预留 ext.*"）。`ConsoleRadarPorts.changedInputs` 跳过左面（雷达机不收）。
+- **绑定**：`ConsoleFireControl` 每 40 tick（未绑时）在核心 ±3 区块的**已加载区块已有 BE** 里找 `TrackingRadarBlockEntity`，`ConsoleFireControlPorts.choose`：同船（`ScanContext.ownShipId` 相等，地面都为 0）、≤ 48 格、最近、同距按 `asLong` 小者。不存档；BE 没了即解绑重找。
+- **输入只认接着线的**（`ConsoleCoreInputs.connected`）——不变量 2 的例外：火控有自己的窗口，未接线的操作台不能因为"默认关"把附近火控关掉 / 改模式。B/N 变化才下发，E 脉冲当拍下发。锁定目标 = 本台雷达机 `selected`（`set.mark` 选中）；已锁别的先解锁再锁。
+- **发射**：门槛 `fireVerdict` 次序：有火控 → 总保险 → **有人坐在本台席位** → 火控开机 → 选中序号有武器 → 锁定目标非友军（`IffRegistry.isFriend`，火控界面原先只显示 HOLD FIRE、服务端不拦）；不过给操作员 `console.fc.<码>` action bar。过了以该操作员调 `FcrWeaponActionPacket.fire(sl, op, fcr, fcrPos, rackPos, console=true)`——由原 action 1 lambda 原样抽出，`console` 只免"开着本火控界面"一门，其余（射击计算机占用、`denyReason`、Kh-38MT、IR 自主捕获、锁定要求、SAM 意图、打击追踪 / TOI 包发给该操作员）不变。武器清单 `FcrWeaponActionPacket.buildList`（原 `syncList` 内部）每 10 tick 刷新。
+- **火控 BE 只加只读**：`getTrackQuality / getLockSettleTicks / isLockSettled / lockedTargetPos(ServerLevel)`。
+- **OUT**：`ConsoleFcLive` 每 tick 末快照；`fc_away` 成功发射后亮 60 tick（B，字牌用；E 不能接灯）。
+- **模板** `fire_control`（`ConsoleTemplates.BUILTIN` 第二个）：核心右侧 3 列梯形台（框架 / 台面 / 30° 斜台），核心左面露出接 ext；靠核心一列指示雷达（PWR/TX/6 档量程/MARK/方位手轮/距离旋钮/PPI 3×3），中列火控（FC PWR、TWS、制导 3 档、LOCK 带灯、UNLOCK、武器 8 档、钥匙 ARM、罩盖 FIRE、斜距 / 就绪数码），外列（E 显、TRACK / LOCK / HOLD FIRE / MSL AWAY 字牌、质量表、FC ON 灯、警笛）；1 席；27 部件 26 线。
+- 网络 / 存档：console 协议仍 **5**（包格式不变，端口码表在包 3 里本就是数字）；无新 NBT 键；主通道不动。
+- 未做（FC-2 候选）：手动跟踪（火控后端只能按 id 锁）、火控画面作视频端口、TTG / 命中结果 OUT 端口（现只发给操作员客户端）、绑定多台 / 手动指定火控。
+- 测试：`tools/ai/test_console_fc.py`（61 项 + 5 变异）；`test_console_template` 加载 `fire_control`；`test_console_a3` 两个模板都跑走线检查；`test_console_ports/graph/members` 按左面启用更新。
+
+## 21 FC-2 火控席第二期登记（10-30，Claude 云会话，分支 `feat/pl008-fc2-manual-track`，基于 `feat/pl008-fc1-fire-control@232bc2dc`；**待 A 档复核**）
+
+- 卡：[FC-2](../../docs/ai/tasks/2026-10-30-pl008-fc2-manual-track.md)。用户 10-30"第二期"。端口在核心背面 4..15（§4.2 后行）。
+- **手动跟踪**：`ext.fc_man` 接着且为开、火控开机、未锁定 → 手动。方位 / 仰角 = 速率（−1..1）积分（满杆 2° / 1° 每 tick，仰角 −5..85），初值 = 碟当前方位。**碟只有一个转轴**（Create 轴承），所以只指方位：每 tick `commandStare(PRI_TRACK_STARE, headingFromWorldAzimuth(az))`（凝视 8 tick 不续即失效），并 `TrackingRadarBlockEntity.markManual` 让 `isLockedUsingDish` 认为在用碟（搜索台让路）；**仰角是逻辑波门**。距离门 = `ext.fc_gate` × 锁定距离（未接线 0.5）。波门 ±4°、距离 ±max(6 % 锁定距离, 40 m)；候选 = `VsShipCache.queryAround` + `GhostAircraftRegistry.inRange`（不含本船），误差最小者。手动时 LOCK 脉冲 = 捕获波门目标（入队 + `lock`，锁上即退出手动）；非手动时 LOCK 仍 = 本台标记目标（FC-1）。
+- 角制：全部 PPI 数学角（0 东 = +X、90 南 = +Z），与碟、`set.az_mark` 一致（`ConsoleFireControlPorts.aimOf`）。
+- **打击结果**：`FcrStrikeTracker` 加只读 `latest(sl, fcrPos)`（每台火控最近一发：在飞 ttg / 命中 / 未命中 + gameTime；在原进度同步与结算处顺手记，不改结算逻辑）。`ext.fc_ttg` = 记录值减去流逝时间（2 s 不更新视为 0），`ext.fc_hit/miss` 结算后亮 60 tick。
+- **选火控**：`ext.fc_sel` 序号，按 §20 绑定规则排第 n 台（`chooseNth`），序号变即重绑。
+- **火控画面** `out.video_fc`（`ConsoleVideoKind.FC`，CRT `Video` = 5）：客户端 `client/display/FcScopePainter`——方位 ±30°（以当前指向为中心）× 仰角 −5..45°，波门框（手动跟着杆、锁定套在目标上、波门有目标时闪），队列目标点 + 锁定目标亮块；数据 = 火控跟踪包（CRT 以观众身份 `WatchSensorFeedPacket(fcrPos)`）+ 包 7 火控席段（客户端 `ConsoleFcDisplayCache`）。
+- **包 7 追加火控席段**：`fcFlags(b: 1 已绑 / 2 手动 / 4 波门有目标), fcr(l), fcAz, fcEl, fcGate(f)`，方位 / 仰角 0.1° 量化、门 1 m 量化（拖杆时 ≤ 1 包 / tick / 台，静止不发），总 ≤ 65 B。console **PROTOCOL "5" → "6"**。
+- 共享文件改动（只加）：`TrackingRadarBlockEntity`（`manualUntil` + `markManual`，`isLockedUsingDish` 认手动）、`FcrStrikeTracker`（`Latest` / `latest` / `note`）。
+- 模板 `fire_control` 加第 4 列（框架 / 台面 / 斜台）：操纵杆（方位 / 仰角速率）、距离门推子、手动拨杆、火控序号旋转开关（2 档）、波门有目标灯、TTG 数码、火控画面（B 显框）、HIT / MISS 字牌；共 8 面板 4 框架 1 席、37 部件 36 线。
+- 测试：`test_console_fc.py` 85 项 + 9 变异（F 段）；`test_console_template` 校验第 4 列与 FC-2 端口全接；`ports/radar/a4/members/net/seat` 按协议 6、背面端口更新。
+- 未做：碟的物理俯仰（Create 轴承单轴，需新天线方块）；火控画面里的回波幅度 / 杂波（跟踪包里没有）；多台火控同时绑定。
+
+## 22 FC-3 敌我识别器 / 波形模拟 / 视线随动（10-30，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`，基于 `feat/pl008-fc2-manual-track@e7e53f1f`；**待 A 档复核**）
+
+- 卡：[FC-3](../../docs/ai/tasks/2026-10-30-pl008-fc3-iff-wave.md)。用户 10-30"不用做双轴，数据就行；做波的模拟；加 IFF 小部件；做 CBC 炮座 / TAOV 视线火控联动"。
+- **部件 `iff_panel`**（2×1，类型序号 23，只追加）：NBT `Code`(f 0..9999)/`Down`/`Friend`/`Unknown`；口 OUT `code`(N)、`interrogate`(E)，IN `friend`/`unknown`(B)；动作 KNOB_TO（发新码）/ PRESS / RELEASE（同按钮，自动松开）。客户端：点拨轮那一位 +1、滚轮 ±1；按钮 = 询问。网格同 A3（4 拨轮像素字 + 黑按钮 + 绿 / 琥珀两灯）。
+- **核心右面 11..15**（四面至此全满，再加口要改面数或复用）：IN `ext.fc_iff`(E)、`ext.fc_iff_code`(N 0..9999)、`ext.fc_slave`(B)；OUT `ext.fc_iff_friend`/`ext.fc_iff_unknown`(B，询问后 60 tick)。console **PROTOCOL "6" → "7"**（端口表变；包体不变）。
+- IFF 规则：拨轮码接着且变 → 非 0 才 `fcr.setIffCode(code, 0)`（**0 在 `IffRegistry` 是删码**，拨轮未拨不能清本船码）；询问脉冲接着 → 对象 = 锁定 > 手动波门目标 > 本台标记，`IffRegistry.isFriend(本船, 对象)`，没有对象不改灯。
+- **波形模拟（纯客户端，不改包）**：`client/display/FcSignalModel` 纯函数——波束主瓣 cos²(πu/4)（u = 偏轴/半宽，u=1 −3 dB、u=2 零点）+ 旁瓣 0.05·sin²(πu/2)/(u−1) 到 8 倍；幅度只来自内核 `RadarSpan.snr`（snr/(snr+4)，与 A 显同曲线）；地杂波 = 核心搜索馈送 `ClutterSample` 按方位格取最强、只在 0° 仰角按波束衰减；噪声底 平静 0.05 / 雨 +0.05 / 雷暴 +0.08 / 干扰 0.30（烧穿减半）。**两块屏**（用户 10-30 要求拆开）：同一路 `out.video_fc` 接 B 显 / PPI 框 → `FcScopePainter.paint` 全屏方位–仰角接收机视频（逐像素叠加、LOW 隔点）；接 A 显框（2×1）→ `paintRange` 沿当前指向（锁定 = 目标方向）的距离扫迹 + 每 km 刻度 + 距离门缺口（`ConsoleCrtRenderer` 按部件类型分、贴图键加 `R`，不加端口）；干扰时目标方位竖向噪声频闪。回波源 = 本台核心搜索馈送 spans（无 span 的扫描结果按 SNR 4）+ 火控队列 / 锁定（SNR 6），同船去重；搜索雷达与火控视差（≤48 格）忽略。碟 −3 dB 半宽 = `RadarAperture.halfDeg` 的一半，画面夹 1.5..6°。不产生新目标、不改探测结论。
+- **视线随动**：原视线火控是拉模型——TAOV `PlayerCannonControllerBlockEntity.scheduleAim` 的 Mixin 依次问 CIC / 炮队镜 / `FcrAaSlewBridge`，后者 `TurretRadarBind.trackFor` 找同船（或 96 格内）**已锁**火控并带提前量拧控制器与已链 TEL。所以火控席 LOCK 后本来就联动（没改）。FC-3 补"手动跟踪时跟视线"：`ext.fc_slave` 接着且开、正在手动 → 每 tick `firecontrol/FcrDirector.set(火控, 本船, 视线点)`，视线点 = 火控世界坐标沿（手动方位, 仰角）走 max(门, 200 m)；`FcrAaSlewBridgeInner` 在 `trackFor` 两次都空时才读 `FcrDirector.nearest(炮位)`（选点规则同 `FireControlTarget`，4 tick 不续作废，只存内存不进 NBT）。**锁定永远优先**；CIC 关随动（`cicSlew=false`）、控制器没开、炮镜接管时同原规则不动。合格炮位不变：防空 / 弹道发射架、TEL；**普通 CBC 炮弹炮不在原 FCR 随动名单里**（原样保留）。
+- 模板 `fire_control` 加：第 4 列斜台 IFF（码 1234，4 线全接）、距离屏 FC RNG（A 显框，`out.video_fc` 扇出第 2 路）、中列台面 SLAVE 拨杆；共 40 部件 42 线。
+- 测试：`test_console_fcwave.py`（新，30 项 + 9 变异，`--preview` 出 `art/radar_console/a3/fc3_scope_*.png`、`fc3_range_*.png`）；`test_console_fc` 112 项 + 17 变异（IFF 码 / 询问 / 灯，随动接线 / 同船 / 过期 / 清除）；`a4` IFF 部件 + 变异；`parts/ports/template/a3/members/net/seat` 计数与协议 7。
+- 未做：碟物理俯仰（用户确认只要数据）；随动状态回读灯（核心口已满）；普通 CBC 炮弹炮随动。
+- **CRT 近看档**（用户 10-30"贴脸看分辨率再高一点"）：`ConsoleCrtGate` 在视锥内且 ≤ 5 格 → `zoom` 2，每格 320 px、单边 ≤ 640（**§1.4 的 384 上限只对常规档**；池上限 `CRT_MAX_SIDE` 随之 640）；`PpiText.setZoom` 让像素字 / `drawTiny` ×2，字实际大小不变、线条噪声回波细一倍；`ConsoleCrtRenderer` 画前设、画后 finally 复位，贴图键加 `Z`。zoom 1 时旧画面逐像素不变（`test_console_crt` legacy 19 场景）。最坏显存：24 张 × 640² × 4 B ≈ 39 MB（实际只有 5 格内几块屏）。
+- 动画：`art/radar_console/a3/fc_search_to_lock.html`（three.js 示意，时间轴按本节逻辑）与离线导出 `fc_search_to_lock.mp4/.gif`；不是游戏录屏。
+
+## 23 FC-4 火控天线选择器 / A射B导（10-30，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 卡：[FC-4](../../docs/ai/tasks/2026-10-30-pl008-fc4-ant.md)。用户 10-30 问"ANT 和 A射B导呢"，定做实体部件。
+- 现状对照：搜索一侧的 ANT 早有（核心 = 第五种控制台，右键核心面板就是原天线页；TO FC = `set.send_fcr` → `LockShipPacket.handOff`）。缺的是**火控一侧**：火控席绑的那台火控自己绑哪面碟、要不要远程绑 B 船分享的碟。核心 64 口已满，所以做成部件、不占核心口。
+- **部件 `ant_panel`**（2×1，类型序号 24，只追加）：NBT `Pos`/`Count`/`Btn`/`Msg`(b)、`Name`/`Bound`(text)、`Remote`(bool)；口 OUT `bound`、`remote`(B)；动作 KNOB_TO（选择钮，档数 = 服务端写的 `Count`，≤ 8）、PRESS（value 1 SHR / 2 EXC / 3 CLR，按下期间不能再按，`BUTTON_HOLD_TICKS` 后自动弹起）、RELEASE。常量在无依赖的 `ConsoleAntMsg`（部件层测试不拖世界类）。
+- **服务端 `ConsoleAntPanel`**：`ConsoleActServer` 动作 OK 后交给它（同端子改类型的挂法）。候选 = 火控 10 km 内、已加载、`AntennaBindOps.iffAllows`（同船 / 地面近距 / 双方同非零码）、没被别的控制台独占的碟；本船在前再按距离，截 8。按钮须**坐在本台席位**；SHR / EXC → `applyByCallsign`（本船、远程都按呼号走原逻辑：范围、IFF、独占、tryShare），CLR → `apply(UNBIND)`。原 `operatesConsole` 对地面火控只认开着界面，所以加了 `AntennaBindOps.withConsoleGrant(fcrPos, op)`：ThreadLocal，只在这一次调用里对这台火控放行（席位已核过）。结果码进名牌窗（OK / IFF / RANGE / BUSY / LOST / NONE / NO FCR / SEAT），转钮清。火控席 tick 每 20 tick `refreshAll`：显示跟着火控自己的绑定（火控界面里改的也会同步），只在变化时标脏。
+- 绑定仍存在火控雷达上（NBT、协议都没改）；部件只显示 + 发命令。
+- **A射B导在操作台上的走法**：B 船（搜索台或原搜索雷达）绑自己的碟并 SHR，两船 IFF 同码 → B TO FC → A 火控席 ANT 选 BRAVO 按 SHR（BOUND + REMOTE 亮）→ A LOCK（经 B 的碟照射）→ A ARM + FIRE（弹从 A 架出）→ B 持续照射、FTT。后段全是原火控逻辑，操作台没改。
+- 模板 `fire_control` 第 4 列台面加 ANT（d4 [2,2]），41 部件 / 42 线。
+- 测试：`test_console_ant.py`（新，21 项 + 9 变异：候选排序 / IFF / 独占 / 距离、席位、授权、EXC≠SHR、REMOTE、结果码清除、只在变化时标脏、源码挂点）；`a4` ant 部件 + 2 变异；`fc` 20 tick 刷新 + 变异；`parts/a3/template` 计数。动画加「A射B导」模式（`fc_search_to_lock.html` 切换，导出 `fc_a_fire_b_guide.mp4/.gif`）。
+- 未做 / 运行待验：真机两船联调（远程绑、照射、FTT 全链）；名牌窗只显示 6 字符（长呼号截断）；候选按呼号绑，同名呼号由原 `callsignTaken` 保证唯一。
 

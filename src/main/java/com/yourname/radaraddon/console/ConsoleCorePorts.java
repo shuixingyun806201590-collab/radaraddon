@@ -21,7 +21,7 @@ public final class ConsoleCorePorts {
     public static final int FACE_IN = 0, FACE_OUT = 1, FACE_VIDEO = 2, FACE_EXT = 3;
 
     /** 视频句柄的 kind 值（V 端口 OUT 常量；CRT 状态 {@code Video}）。 */
-    public static final int VIDEO_NONE = 0, VIDEO_PPI = 1, VIDEO_A = 2, VIDEO_B = 3, VIDEO_E = 4;
+    public static final int VIDEO_NONE = 0, VIDEO_PPI = 1, VIDEO_A = 2, VIDEO_B = 3, VIDEO_E = 4, VIDEO_FC = 5;
 
     /** 量程档位数（{@code set.range} 0..5 → {75,500,1500,3500,5000,9000}）。 */
     public static final int RANGE_STEPS = 6;
@@ -70,12 +70,49 @@ public final class ConsoleCorePorts {
         out(8, "out.dlink_ok", ConsoleSignal.B, 0, 1, 0);
         out(9, "out.iff_reply", ConsoleSignal.E, 0, 1, 0);
         out(10, "out.tgt_sel", ConsoleSignal.T, 0, 1, 0);
+        // FC-3 火控席敌我识别（右面 11..14；左 / 后面已满）
+        reg(new Spec(FACE_OUT, 11, "ext.fc_iff", false, ConsoleSignal.E, 0, 1, 0));
+        reg(new Spec(FACE_OUT, 12, "ext.fc_iff_code", false, ConsoleSignal.N, 0, 9999, 0));
+        reg(new Spec(FACE_OUT, 13, "ext.fc_iff_friend", true, ConsoleSignal.B, 0, 1, 0));
+        reg(new Spec(FACE_OUT, 14, "ext.fc_iff_unknown", true, ConsoleSignal.B, 0, 1, 0));
+        // FC-3 视线随动：手动跟踪时炮座 / 发射架跟火控视线（右面最后一格；四面至此全满）
+        reg(new Spec(FACE_OUT, 15, "ext.fc_slave", false, ConsoleSignal.B, 0, 1, 0));
         // 后 0..2：视频
         reg(new Spec(FACE_VIDEO, 0, "out.video_ppi", true, ConsoleSignal.V, 0, 3, VIDEO_PPI));
         reg(new Spec(FACE_VIDEO, 1, "out.video_a", true, ConsoleSignal.V, 0, 3, VIDEO_A));
         reg(new Spec(FACE_VIDEO, 2, "out.video_b", true, ConsoleSignal.V, 0, 3, VIDEO_B));
         // A4 追加：E 显（仰角–距离）
         reg(new Spec(FACE_VIDEO, 3, "out.video_e", true, ConsoleSignal.V, 0, 4, VIDEO_E));
+        // FC-2 手动跟踪 / 打击结果 / 火控画面 / 选火控（后面 4..15；左面 ext 已满）
+        reg(new Spec(FACE_VIDEO, 4, "ext.fc_man", false, ConsoleSignal.B, 0, 1, 0));
+        reg(new Spec(FACE_VIDEO, 5, "ext.fc_az_rate", false, ConsoleSignal.N, -1, 1, 0));
+        reg(new Spec(FACE_VIDEO, 6, "ext.fc_el_rate", false, ConsoleSignal.N, -1, 1, 0));
+        reg(new Spec(FACE_VIDEO, 7, "ext.fc_gate", false, ConsoleSignal.N, 0, 1, 0));
+        reg(new Spec(FACE_VIDEO, 8, "ext.fc_sel", false, ConsoleSignal.N, 0, 7, 0));
+        reg(new Spec(FACE_VIDEO, 9, "ext.fc_ttg", true, ConsoleSignal.N, 0, 600, 0));
+        reg(new Spec(FACE_VIDEO, 10, "ext.fc_hit", true, ConsoleSignal.B, 0, 1, 0));
+        reg(new Spec(FACE_VIDEO, 11, "ext.fc_miss", true, ConsoleSignal.B, 0, 1, 0));
+        reg(new Spec(FACE_VIDEO, 12, "ext.fc_in_gate", true, ConsoleSignal.B, 0, 1, 0));
+        reg(new Spec(FACE_VIDEO, 13, "ext.fc_az", true, ConsoleSignal.N, 0, 360, 0));
+        reg(new Spec(FACE_VIDEO, 14, "ext.fc_el", true, ConsoleSignal.N, -10, 90, 0));
+        reg(new Spec(FACE_VIDEO, 15, "out.video_fc", true, ConsoleSignal.V, 0, 5, VIDEO_FC));
+        // FC-1 火控席（PL-008 第二期）：左面 = ext 外部设备座，绑定同船 48 格内最近的火控雷达
+        ext(0, "ext.fc_pwr", false, ConsoleSignal.B, 0, 1);
+        ext(1, "ext.fc_lock", false, ConsoleSignal.E, 0, 1);
+        ext(2, "ext.fc_unlock", false, ConsoleSignal.E, 0, 1);
+        ext(3, "ext.fc_tws", false, ConsoleSignal.B, 0, 1);
+        ext(4, "ext.fc_guid", false, ConsoleSignal.N, 0, 2);
+        ext(5, "ext.fc_wpn", false, ConsoleSignal.N, 0, 15);
+        ext(6, "ext.fc_arm", false, ConsoleSignal.B, 0, 1);
+        ext(7, "ext.fc_fire", false, ConsoleSignal.E, 0, 1);
+        ext(8, "ext.fc_on", true, ConsoleSignal.B, 0, 1);
+        ext(9, "ext.fc_locked", true, ConsoleSignal.B, 0, 1);
+        ext(10, "ext.fc_track", true, ConsoleSignal.B, 0, 1);
+        ext(11, "ext.fc_quality", true, ConsoleSignal.N, 0, 1);
+        ext(12, "ext.fc_range", true, ConsoleSignal.N, 0, 20000);
+        ext(13, "ext.fc_hold", true, ConsoleSignal.B, 0, 1);
+        ext(14, "ext.fc_ready", true, ConsoleSignal.N, 0, 64);
+        ext(15, "ext.fc_away", true, ConsoleSignal.B, 0, 1);
         ALL = Collections.unmodifiableList(List.copyOf(BY_ID.values()));
     }
 
@@ -87,6 +124,10 @@ public final class ConsoleCorePorts {
 
     private static void out(int cell, String id, ConsoleSignal type, float min, float max, float dflt) {
         reg(new Spec(FACE_OUT, cell, id, true, type, min, max, dflt));
+    }
+
+    private static void ext(int cell, String id, boolean output, ConsoleSignal type, float min, float max) {
+        reg(new Spec(FACE_EXT, cell, id, output, type, min, max, 0));
     }
 
     private static void reg(Spec s) {

@@ -243,9 +243,17 @@ public class CrtChecks {
   ConsoleCrtGate h=ConsoleCrtGate.decide(10*10,true,true,2,2),m=ConsoleCrtGate.decide(30*30,true,true,2,2),l=ConsoleCrtGate.decide(60*60,true,true,2,2);
   req(h.lod()==PpiDetail.HIGH&&m.lod()==PpiDetail.MED&&l.lod()==PpiDetail.LOW,"LOD 3 tiers (18/48)");
   req(h.texW()==256&&h.texH()==256&&m.texW()==192&&l.texW()==128,"2x2 tex 256/192/128");
-  ConsoleCrtGate h3=ConsoleCrtGate.decide(1,true,true,3,3),ha=ConsoleCrtGate.decide(1,true,true,2,1),la=ConsoleCrtGate.decide(60*60,true,true,2,1);
+  ConsoleCrtGate h3=ConsoleCrtGate.decide(10*10,true,true,3,3),ha=ConsoleCrtGate.decide(10*10,true,true,2,1),la=ConsoleCrtGate.decide(60*60,true,true,2,1);
   req(h3.texW()==384&&h3.texH()==384&&ha.texW()==256&&ha.texH()==96&&la.texH()==48,"3x3 = 384, A 2x1 = 256x96 (rect)");
   req(h.repaintMs()==100&&m.repaintMs()==150&&l.repaintMs()==300,"repaint 100/150/300 ms");
+  // FC-3 close tier: in view and <= 5 blocks -> zoom 2, 320 px/cell, <= 640
+  ConsoleCrtGate z2=ConsoleCrtGate.decide(4*4,true,true,2,2),z3=ConsoleCrtGate.decide(1,true,true,3,3),zo=ConsoleCrtGate.decide(4*4,true,false,2,2),z6=ConsoleCrtGate.decide(6*6,true,true,2,2),za=ConsoleCrtGate.decide(1,true,true,2,1);
+  req(z2.zoom()==2&&z2.texW()==512&&z3.texW()==640&&za.texW()==512&&za.texH()==192,"close tier: 2x2 = 512, 3x3 capped 640, A 2x1 = 512x192: "+z2.texW()+"/"+z3.texW()+"/"+za.texW()+"x"+za.texH());
+  req(zo.zoom()==1&&zo.texW()==256&&z6.zoom()==1&&z6.texW()==256&&h.zoom()==1,"off-view or > 5 blocks: normal tier");
+  {int s1;PpiText.setZoom(1);PpiText.begin(new PixelCanvas(256));s1=PpiText.lineHeight();PpiText.setZoom(2);PpiText.begin(new PixelCanvas(512));
+   req(PpiText.lineHeight()==2*s1&&PpiText.zoom()==2,"zoom 2: glyphs twice the pixels on a twice-as-big canvas (same physical size)");
+   java.util.function.IntSupplier tiny=()->{PixelCanvas tc=new PixelCanvas(64);tc.clear(0xFF000000);PpiText.drawTiny(tc,"I",4,4,0xFFFFFFFF);int k=0;for(int y=0;y<64;y++)for(int x=0;x<64;x++)if((tc.get(x,y)&0xFF)>0x80)k++;return k;};
+   int t2=tiny.getAsInt();PpiText.setZoom(1);int t1=tiny.getAsInt();req(t1>0&&t2==4*t1,"drawTiny scales with zoom: "+t1+" -> "+t2);}
   // ---- CRT 贴图池
   int[] paints={0};java.util.function.Consumer<PixelCanvas> p=c->{paints[0]++;};
   TestClock.t=10_000_000L;DisplayTexturePool.crtTexture("k1",256,256,1,100,false,p);req(paints[0]==1,"first paint even if not visible");
@@ -254,7 +262,7 @@ public class CrtChecks {
   TestClock.t+=101;DisplayTexturePool.crtTexture("k1",256,256,2,100,false,p);req(paints[0]==2,"not visible: keep last frame");
   TestClock.t+=1;DisplayTexturePool.crtTexture("k1",256,256,3,0,true,p);req(paints[0]==3,"gen change while visible: repaint");
   int[] dims=new int[2];DisplayTexturePool.crtTexture("rect",256,96,0,0,false,c->{dims[0]=c.width;dims[1]=c.height;});req(dims[0]==256&&dims[1]==96,"rect canvas 256x96");
-  DisplayTexturePool.crtTexture("big",900,1000,0,0,false,c->{dims[0]=c.width;dims[1]=c.height;});req(dims[0]==384&&dims[1]==384,"canvas clamped to 384");
+  DisplayTexturePool.crtTexture("big",900,1000,0,0,false,c->{dims[0]=c.width;dims[1]=c.height;});req(dims[0]==640&&dims[1]==640,"canvas clamped to 640 (FC-3 close tier)");
   DisplayTexturePool.crtTexture("v_-12_70_33_PPI_ab_HIGH",64,64,0,0,false,c->{});req(true,"negative coords / upper case -> valid ResourceLocation");
   DisplayTexturePool.clearAll();req(DisplayTexturePool.crtEntryCount()==0,"clearAll empties CRT pool");
   TestClock.t=20_000_000L;paints[0]=0;for(int i=0;i<10;i++)DisplayTexturePool.crtTexture("b"+i,64,64,1,0,true,p);req(paints[0]==10,"first paints not budgeted");
@@ -327,6 +335,8 @@ MUTATIONS = {
     "slow tail uses tau1": ("client/display/CrtPhosphor.java", "(1.0 - a) * Math.exp(-t / tau2)", "(1.0 - a) * Math.exp(-t / tau1)"),
     "no scanlines": ("client/display/CrtPhosphor.java", "(y & 1) == 1 ? 1f - scanline : 1f", "1f"),
     "gate 96->128": ("client/console/ConsoleCrtGate.java", "MAX_DIST_SQ = 96.0 * 96.0", "MAX_DIST_SQ = 128.0 * 128.0"),
+    "close tier ignores view": ("client/console/ConsoleCrtGate.java", "int zoom = inView && distSq <= CLOSE_DIST * CLOSE_DIST ? 2 : 1;", "int zoom = distSq <= CLOSE_DIST * CLOSE_DIST ? 2 : 1;"),
+    "tiny text ignores zoom": ("client/display/PpiText.java", "draw(c, text, x, y, color, zoom);", "draw(c, text, x, y, color, 1);"),
     "gate back face ignored": ("client/console/ConsoleCrtGate.java", "if (!frontFacing) return SKIP;", ""),
     "wired az ignored": ("client/console/ConsoleCrtParams.java", 'Float wAz = wired.apply("az_mark");', "Float wAz = null;"),
     "IFF off ignored": ("client/display/SearchPpiPainter.java", "boolean fr = ship.iffFriend && iffOn;", "boolean fr = ship.iffFriend;"),

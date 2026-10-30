@@ -23,7 +23,7 @@ OLD_REV_D2B = "adb5dfc6"
 REAL = [
     "console/ConsolePanelKind.java", "console/ConsoleFaceFrame.java", "console/ConsoleHit.java",
     "console/ConsolePartPortSpec.java", "console/ConsolePartField.java", "console/ConsoleAct.java",
-    "console/ConsolePartType.java", "console/ConsolePartTypes.java", "console/ConsolePart.java",
+    "console/ConsolePartType.java", "console/ConsolePartTypes.java", "console/ConsolePart.java", "console/ConsoleAntMsg.java",
     "console/ConsolePanelParts.java", "console/ConsoleActGate.java", "console/ConsolePartLease.java",
     "console/ConsoleActRules.java", "console/ConsoleActPacket.java", "console/ConsolePanelSyncPacket.java",
     "console/ConsoleValueEntry.java", "console/ConsoleValuePacket.java", "console/ConsolePartCensus.java",

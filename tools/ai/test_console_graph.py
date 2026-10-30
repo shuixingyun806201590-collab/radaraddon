@@ -164,8 +164,8 @@ public class GraphChecks {
    req(bytes.length<=1+ge.size()*32,"cable <= 32 B on the wire: "+bytes.length+" for "+ge.size());
    for(int i=0;i<bytes.length;i++){boolean rej=false;try{ConsoleGraph.read(new FriendlyByteBuf(Arrays.copyOf(bytes,i)));}catch(RuntimeException e){rej=true;}req(rej,"truncated at "+i+" rejected");}
    FriendlyByteBuf o=new FriendlyByteBuf();o.writeVarInt(193);boolean rej=false;try{ConsoleGraph.read(o);}catch(RuntimeException e){rej=true;}req(rej,"193 cables rejected");
-   o=new FriendlyByteBuf();o.writeVarInt(1);o.writeByte(0);o.writeByte(0);o.writeByte(0);o.writeBoolean(true);o.writeByte(63);o.writeByte(0);o.writeByte(0);o.writeByte(0);o.writeBoolean(true);o.writeByte(0);o.writeByte(0);
-   rej=false;try{ConsoleGraph.read(o);}catch(RuntimeException e){rej=true;}req(rej,"core port code 63 (reserved face) rejected");
+   o=new FriendlyByteBuf();o.writeVarInt(1);o.writeByte(0);o.writeByte(0);o.writeByte(0);o.writeBoolean(true);o.writeByte(64);o.writeByte(0);o.writeByte(0);o.writeByte(0);o.writeBoolean(true);o.writeByte(0);o.writeByte(0);
+   rej=false;try{ConsoleGraph.read(o);}catch(RuntimeException e){rej=true;}req(rej,"core port code 64 (past the 4x16 table) rejected (all 64 cells assigned since FC-3)");
    FriendlyByteBuf bb=new FriendlyByteBuf();big.write(bb);req(bb.bytes().length<=4096,"192 cables <= 4 KB: "+bb.bytes().length);}
   // ---- core port -> end mapping
   ConsoleCableEnd ce=core("set.freq").end();req(ce.core()&&ce.code()==15&&ce.dx()==0&&ConsoleCorePorts.of(ce).id().equals("set.freq"),"core end code = face*16+cell");
@@ -180,7 +180,7 @@ public class GraphChecks {
    req(Double.isNaN(ConsoleCablePath.rayHit(c,2,-2,0,0,1,0,1.0)),"ray too short misses");}
   {ConsolePanelParts pp=new ConsolePanelParts();ConsolePart c3=pp.place(ConsolePartTypes.CRT_PPI,1,0,3,3,null);ConsoleFaceFrame f=ConsoleFaceFrame.of(ConsolePanelKind.WALL,Direction.NORTH,Direction.NORTH);
    double[] p0=ConsolePortGeometry.partLocal(f,c3,0,6),p5=ConsolePortGeometry.partLocal(f,c3,5,6);
-   req(p0[1]<p5[1]+1e-9&&near(p0[1],(0+0.12)/4,1e-9)&&p0[0]>p5[0]&&near(p0[2],-1.0/16,1e-9),"6 CRT ports along the bottom edge, left to right (north wall: +x is left), lifted 1/16");
+   req(p0[1]<p5[1]+1e-9&&near(p0[1],(0+1.5)/4,1e-9)&&p0[0]>p5[0]&&near(p0[2],-1.0/16,1e-9),"6 CRT ports along the part centre line (A3 r5), left to right (north wall: +x is left), lifted 1/16");
    ConsoleHit hit=ConsoleHit.of(f,Direction.NORTH,1-(1+2.9)/4,0.1,-0.01);req(hit!=null&&ConsolePortGeometry.slotOf(c3,hit,6)==5,"click at the right end of the CRT -> slot 5");
    double[] cl=ConsolePortGeometry.coreLocal(Direction.NORTH,ConsoleCorePorts.code(1,5));req(near(cl[0],1+1.0/16,1e-9)&&near(cl[1],(1+0.5)/4,1e-9),"core right face (east for north-facing) cell 5 -> x=1+1/16, y=1.5/4");}
   // ---- feedback lang table complete
