@@ -71,6 +71,38 @@ public final class DestructionSchedule {
 		return power * gain / 0.65 + 1.0;
 	}
 
+	/**
+	 * BLAST-6 wedge (user 10-30 "破坏和造成伤害的线程又卡死…重启能解决"): a job that waits this many ticks in a row without one step of
+	 * progress is expired: what it still cannot reach (an unloaded chunk or ship, a missing dimension, a refused lease) is skipped and
+	 * counted, and it finishes. Every wait was unbounded before, and a started job holds every later overlapping blast (F1), so one stuck
+	 * job froze a whole battle area until restart. {@code -Dradaraddon.destructionStallSeconds} (default 60, 0 = off);
+	 * {@code /radar_destruction timeout} changes it for the session.
+	 */
+	private static volatile int stallTicks = initialStallTicks();
+	/** BLAST-6: watchdog period; a WARN when jobs are queued but none progressed for as long. */
+	public static final int WATCH_TICKS = 1200;
+
+	private static int initialStallTicks() {
+		try {
+			return Math.max(0, Integer.parseInt(System.getProperty("radaraddon.destructionStallSeconds", "60").trim())) * 20;
+		} catch (NumberFormatException e) {
+			return 60 * 20;
+		}
+	}
+
+	public static int stallTicks() {
+		return stallTicks;
+	}
+
+	public static void setStallSeconds(int seconds) {
+		stallTicks = Math.max(0, seconds) * 20;
+	}
+
+	/** The wait that began at {@code since} (Long.MIN_VALUE: not waiting) has run out; never with the timeout off. */
+	public static boolean stallOver(long now, long since) {
+		return stallTicks > 0 && since != Long.MIN_VALUE && now - since >= stallTicks;
+	}
+
 	public static boolean knownSchema(int schema) {
 		return schema == 1 || schema == 2;
 	}
