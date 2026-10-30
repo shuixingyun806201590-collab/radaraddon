@@ -854,7 +854,7 @@ check("new NuclearbombtansheEntity(MianbaosModernwarfareModEntities.NUCLEARBOMBT
       and "p.nukes = nuke ? nukesLeft : 0;" in gp and "p.gun = !jdam && !bomb && !nuke;" in gp and "if (!nuke || g.shipId > 0)" in gp,
       "nuke: one virtual nuclear bomb (its own blast, BombAero LOW) from under the hull with our velocity, marked as the AI's, never reloaded; "
       "VS hulls only (\"先做成打击VS船\"); no AGM / rockets / gun")
-check("boost(l, bomb && c.boost, own);" in gp, "the boost's sonic boom and vapour stay the bomb loadout's (the nuke run in is boosted silently)")
+check("boost(l, bomb && c.boost, own);" in gp, "the boost stays the bomb loadout's (the nuke run in is boosted silently)")
 gdr = (SRC / "ai/tac/GaDriver.java").read_text(encoding="utf-8")
 check("NUKE_GONE = 3000, NUKE_GONE_T = 90;" in gp and "burstAt != null && own.distanceTo(burstAt) >= NUKE_GONE || now - nukeAt > NUKE_GONE_T * 20" in gp
       and "if (p.gone()) {" in gdr and "AiCombatMass.discardAi(l, sid);" in gdr and "VS2ShipOps.deleteShipById(l, sid);" in gdr
@@ -901,13 +901,14 @@ check("new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHR
       and "BOMB_ROUNDS = GaPlanner.BOMB_STICK" in gp and "bombsLeft = BOMB_ROUNDS;" in gp and "int bombsLeft = BOMB_ROUNDS," in gp
       and "let bombLeft = BOMB_STICK," in VIEWER.read_text(encoding="utf-8") and "p.bombs = bomb ? bombsLeft : 0;" in gp,
       "bombs: the virtual high-resistance bomb (its own blast, BombAero HIGH) from under alternate wings 3 m out with our velocity, six reloaded each pass")
-check("if (on && !boosting) {" in gp and "crackAt = now + BOOM_GAP;" in gp and "boost(l, bomb && c.boost, own);" in gp
-      and all(x in gp for x in ("ModSounds.SONIC_BOOM_NEAR", "ModSounds.SONIC_BOOM_MID", "ModSounds.SONIC_BOOM_FAR", "BOOM_NEAR = 360, BOOM_MID = 900, BOOM_FAR = 2000"))
-      and "if (!on || ticks % VAPOUR_EVERY != 0) return;" in gp and "ModParticles.SONIC_BOOM_VAPOR.get(), true," in gp,
-      "boost: a sonic boom (near / mid / far by each player's distance, as SonicBoomClient's bands, and a second crack) when it starts; vapour only while it lasts")
+# User 10-30 ("ai机 不再因加力就播放了 现在音爆改成100m/s 才会音爆"): the boost plays no boom and no vapour from the server;
+# SonicBoomClient booms once if the jet really passes 100 m/s.
+check("if (on && !boosting) {" in gp and "boost(l, bomb && c.boost, own);" in gp
+      and not any(x in gp for x in ("SONIC_BOOM_NEAR", "SONIC_BOOM_MID", "SONIC_BOOM_FAR", "SONIC_BOOM_VAPOR", "crackAt", "BOOM_GAP")),
+      "boost: no server sonic boom or vapour on afterburner (the client booms by real speed, 100 m/s)")
 _snd = (SRC / "init/ModSounds.java").read_text(encoding="utf-8")
 check('registerFixed("sonic_boom_near", 360f)' in _snd and 'registerFixed("sonic_boom_mid", 900f)' in _snd and 'registerFixed("sonic_boom_far", 2000f)' in _snd,
-      "the three sonic boom sounds' hearing ranges are the bands GaPilot picks by")
+      "the three sonic boom sounds' hearing ranges (SonicBoomClient bands)")
 for new, src_ in (("jh17-jdam", "jh17"), ("noxes-jdam", "noxes"), ("jh17-bomb", "jh17"), ("noxes-bomb", "noxes"), ("jh17-nuke", "jh17")):
     _, bp = __import__("jar_ai_blueprint").read_nbt((res / f"ai_schematics/default-{new}.nbt").read_bytes())
     _, og = __import__("jar_ai_blueprint").read_nbt((res / f"ai_schematics/default-{src_}.nbt").read_bytes())
