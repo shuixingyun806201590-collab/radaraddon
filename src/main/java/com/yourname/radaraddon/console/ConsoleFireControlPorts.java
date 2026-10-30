@@ -143,6 +143,14 @@ public final class ConsoleFireControlPorts {
     }
 
     /** 本拍有没有接了线的火控席 IN 口（{@code ext.fc_*}）变化——"动了火控席的开关"。 */
+    /** 接了任一火控输入端口 = 本台是火控席（FC-5：核心才当火控雷达）。 */
+    public static boolean anyWiredInput(ConsoleCoreInputs in) {
+        for (ConsoleCorePorts.Spec s : ConsoleCorePorts.all()) {
+            if (!s.output() && isFcPort(s.id()) && in.connected(s.id())) return true;
+        }
+        return false;
+    }
+
     public static boolean anyWiredInputChanged(ConsoleCoreInputs in) {
         for (ConsoleCorePorts.Spec s : ConsoleCorePorts.all()) {
             if (s.output() || !isFcPort(s.id())) continue;

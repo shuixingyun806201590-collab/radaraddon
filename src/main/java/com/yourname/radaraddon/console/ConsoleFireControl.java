@@ -23,10 +23,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 操作台火控席（PL-008 FC-1，TK-007 §20）：核心左面 {@code ext.fc_*} 端口 ↔ 一台现有火控雷达（{@link TrackingRadarBlockEntity}）。
+ * 操作台火控席（PL-008 FC-1，TK-007 §20）：核心左面 {@code ext.fc_*} 端口 ↔ 一台跟踪雷达（{@link TrackingRadarBlockEntity}）。
  * <ul>
- *   <li>绑定：同船（或同在地面）、核心 48 格内最近的火控雷达，按已加载区块里<b>已有的方块实体</b>找（不新建、不加载区块），
- *       没绑上每 40 tick 再找一次；不存档（读档后重找，同一规则同一结果）。</li>
+ *   <li>FC-5（§25）：核心<b>自己就是火控雷达</b>——接了任一火控端口，序号 0 就是核心内嵌的 {@link ConsoleFcrRadar}
+ *       （用核心绑的天线），火控台 + 天线即可用；序号 1、2… 依次是同船（或同在地面）、核心 48 格内的跟踪雷达方块
+ *       （按已加载区块里<b>已有的方块实体</b>找，不新建、不加载区块），没绑上每 40 tick 再找一次；不存档。</li>
  *   <li>IN：只认<b>接着线</b>的端口（火控有自己的窗口，没接线的操作台不能抢它）：开机、锁定（锁本台雷达机 {@code set.mark} 选中的目标）、
  *       解锁、STT/TWS、制导方式、武器序号、总保险、发射。</li>
  *   <li>发射：核心先判门槛（{@link ConsoleFireControlPorts#fireVerdict}：总保险、<b>有人坐在本台席位</b>、火控开机、选中武器存在、非友军），
@@ -61,6 +62,9 @@ public final class ConsoleFireControl {
     private long noFcrToldAt = Long.MIN_VALUE / 2;
     /** 上次找火控时 48 格内有机载火控雷达（不能接火控席）——提示用 */
     private boolean sawAirborneFcr;
+    /** FC-5 核心自带的跟踪雷达（只在被选用时存在） */
+    @Nullable
+    private ConsoleFcrRadar own;
     /** FC-3 视线随动：本台正在写 {@link FcrDirector} */
     private boolean directing;
     private boolean iffFriend;
@@ -74,6 +78,24 @@ public final class ConsoleFireControl {
         return fcrPos;
     }
 
+    /** FC-5：在用的核心自带跟踪雷达（{@code TrackingRadarBlockEntity.of(核心)} 取的就是它）；用的是外部跟踪雷达或没当火控席时为 null。 */
+    @Nullable
+    public TrackingRadarBlockEntity hosted() {
+        return own != null && !own.isRemoved() ? own : null;
+    }
+
+    /** 唤醒（{@code SensorIdlePower.wake}）：自带跟踪雷达闲置关了机、开机开关没接或为开 → 开机。 */
+    void wake(@Nullable ConsoleCoreInputs in) {
+        if (own == null || own.isPowered() || own.isWarmingUp()) return;
+        if (in != null && in.connected("ext.fc_pwr") && !in.bool("ext.fc_pwr")) return;
+        own.setPowered(true);
+    }
+
+    /** 核心拆除 / 卸载。 */
+    void dispose() {
+        forget();
+    }
+
     void tick(ServerLevel sl, ConsoleCoreInputs in) {
         long now = sl.getGameTime();
         int sel = in != null && in.connected("ext.fc_sel") ? ConsoleFireControlPorts.selIndex(in.value("ext.fc_sel")) : 0;
@@ -81,7 +103,8 @@ public final class ConsoleFireControl {
             boundSel = sel;
             forget();
         }
-        TrackingRadarBlockEntity fcr = resolve(sl, now);
+        TrackingRadarBlockEntity fcr = resolve(sl, now, in);
+        if (fcr == own && own != null) own.tickOnce(sl); // 同跟踪雷达方块的服务端 tick
         if (fcr != null && in != null) apply(sl, fcr, in, now);
         if (fcr == null && in != null && ConsoleFireControlPorts.anyWiredInputChanged(in) && now - noFcrToldAt > NO_FCR_TELL_TICKS) {
             // 火控席没绑到火控：动了火控席的开关却什么都不发生时，告诉坐着的人为什么
@@ -94,6 +117,10 @@ public final class ConsoleFireControl {
     }
 
     void forget() {
+        if (own != null) {
+            own.dispose();
+            own = null;
+        }
         fcrPos = null;
         weapons = List.of();
         nextBind = Long.MIN_VALUE;
@@ -105,7 +132,13 @@ public final class ConsoleFireControl {
     // ---------------------------------------------------------------- 绑定
 
     @Nullable
-    private TrackingRadarBlockEntity resolve(ServerLevel sl, long now) {
+    private TrackingRadarBlockEntity resolve(ServerLevel sl, long now, @Nullable ConsoleCoreInputs in) {
+        boolean seat = in != null && ConsoleFireControlPorts.anyWiredInput(in);
+        if (!seat) {
+            if (fcrPos != null) forget(); // 不当火控席了：放掉自带 / 外部火控
+            return null;
+        }
+        if (own != null && fcrPos != null) return own;
         if (fcrPos != null) {
             BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, fcrPos);
             if (be instanceof TrackingRadarBlockEntity t && !t.isRemoved()) return t;
@@ -119,6 +152,9 @@ public final class ConsoleFireControl {
         sawAirborneFcr = false;
         List<TrackingRadarBlockEntity> found = new ArrayList<>();
         List<double[]> cand = new ArrayList<>();
+        // 序号 0 = 核心自己（距离 0、同船；chooseNth 按距离排，它总在最前）
+        found.add(null);
+        cand.add(new double[]{0, 1, c.asLong()});
         int r = (int) Math.ceil(ConsoleFireControlPorts.BIND_RADIUS / 16.0);
         int ccx = c.getX() >> 4, ccz = c.getZ() >> 4;
         for (int dx = -r; dx <= r; dx++) {
@@ -139,8 +175,14 @@ public final class ConsoleFireControl {
         }
         int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);
         if (i < 0) return null;
-        fcrPos = found.get(i).getBlockPos().immutable();
         weaponsAt = Long.MIN_VALUE;
+        if (found.get(i) == null) {
+            own = new ConsoleFcrRadar(sl, c);
+            if (in.connected("ext.fc_pwr") && !in.bool("ext.fc_pwr")) own.setPowered(false); // 开机开关接着且为关：照开关
+            fcrPos = c.immutable();
+            return own;
+        }
+        fcrPos = found.get(i).getBlockPos().immutable();
         return found.get(i);
     }
 
@@ -163,13 +205,19 @@ public final class ConsoleFireControl {
                 fcr.addToQueue(gateTarget);
                 fcr.lock(gateTarget, null);
                 if (fcr.isLocked()) manual = false;
+                else tellLockFail(sl, fcr);
+            } else {
+                tell(sl, "console.fc.lock_nogate");
             }
         } else if (wiredPulse(in, "ext.fc_lock")) {
             long id = core.radarSet().selected;
-            if (id != 0L) {
+            if (id == 0L) {
+                tell(sl, "console.fc.lock_nomark");
+            } else {
                 fcr.addToQueue(id);
                 if (fcr.isLocked() && fcr.getLockedShipId() != id) fcr.unlock();
                 if (!fcr.isLocked()) fcr.lock(id, null);
+                if (!fcr.isLocked()) tellLockFail(sl, fcr);
             }
         }
         if (wiredPulse(in, "ext.fc_fire")) fire(sl, fcr, in, now);
@@ -267,6 +315,18 @@ public final class ConsoleFireControl {
             firedTick = now;
             weaponsAt = Long.MIN_VALUE;
         }
+    }
+
+    /** 锁不上的原因（跟踪雷达 {@code lock} 本身不说话）：没天线 / 没开机 / 看不到或超出锁定距离。 */
+    private void tellLockFail(ServerLevel sl, TrackingRadarBlockEntity fcr) {
+        String why = AntennaIndex.findForConsole(sl, fcrPos) == null ? "no_antenna"
+                : !fcr.isPowered() || fcr.isWarmingUp() ? "lock_off" : "lock_fail";
+        tell(sl, "console.fc." + why);
+    }
+
+    private void tell(ServerLevel sl, String key) {
+        ServerPlayer op = operator(sl);
+        if (op != null) op.displayClientMessage(Component.translatable(key), true);
     }
 
     private static boolean wiredChange(ConsoleCoreInputs in, String id) {

@@ -54,7 +54,8 @@ STUBS = {
         "public static boolean isSeatedAt(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos c){return SEATED.contains(p);}}",
     "com.yourname.radaraddon.console.ConsoleFireControl": "public final class ConsoleFireControl{public net.minecraft.core.BlockPos fcr;public net.minecraft.core.BlockPos fcrPos(){return fcr;}}",
     "com.yourname.radaraddon.console.ConsoleCoreBlockEntity": "import java.util.*;public class ConsoleCoreBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity{public final Set<net.minecraft.core.BlockPos> members=new HashSet<>();"
-        "public final ConsoleFireControl fc=new ConsoleFireControl();public Set<net.minecraft.core.BlockPos> members(){return members;}public ConsoleFireControl fireControl(){return fc;}}",
+        "public final ConsoleFireControl fc=new ConsoleFireControl();public Set<net.minecraft.core.BlockPos> members(){return members;}public ConsoleFireControl fireControl(){return fc;}"
+        "public net.minecraft.core.BlockPos bound;public net.minecraft.core.BlockPos getBoundAntennaPos(){return bound;}}",
     "com.yourname.radaraddon.console.ConsolePanelBlockEntity": "public class ConsolePanelBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity{public final ConsolePanelParts parts=new ConsolePanelParts();"
         "public net.minecraft.core.BlockPos core;public int dirty,changed;public ConsolePanelParts parts(){return parts;}public net.minecraft.core.BlockPos corePos(){return core;}"
         "public void markPartDirty(int c){dirty++;}public void setChanged(){changed++;}public net.minecraft.core.BlockPos getBlockPos(){return null;}}",
@@ -114,6 +115,10 @@ public class AntChecks {
   req(AntennaBindOps.CALLS.size()==calls&&s.getByte("Msg")==ConsoleAntMsg.NO_FCR&&s.getString("Name").isEmpty()&&s.getByte("Count")==0,"no FCR: NO FCR, nothing sent");
   s.putByte("Msg",(byte)0);ConsoleAntPanel.refreshAll(sl,core,null);req(s.getString("Bound").isEmpty()&&s.getByte("Msg")==ConsoleAntMsg.NO_FCR,"unbound seat: lamps dark, window shows NO FCR without a press");
   core.fc.fcr=fcrPos;ConsoleAntPanel.refreshAll(sl,core,fcrPos);req(s.getByte("Msg")==0,"FCR found again: NO FCR cleared");
+  // ---- F FC-5: the core itself is the fire-control radar -> the window shows the core's own dish
+  core.fc.fcr=corePos;core.bound=new BlockPos(5,64,0);ConsoleAntPanel.refreshAll(sl,core,corePos);
+  req(s.getString("Bound").equals("OWN1")&&!s.getBoolean("Remote")&&s.getByte("Msg")==0,"core as FCR: BOUND shows the core's own dish: "+s.getString("Bound"));
+  core.bound=null;ConsoleAntPanel.refreshAll(sl,core,corePos);req(s.getString("Bound").isEmpty()&&part.type.read(s,"bound")==0f,"core without a dish: BOUND dark");
   System.out.println("ANT OK "+n+" checks");
  }
 }
@@ -129,6 +134,7 @@ MUTATIONS = {
     "remote never": ("console/ConsoleAntPanel.java", "        if (sa != 0L || sb != 0L) return sa == sb;\n", "        if (sa != 0L || sb != 0L) return true;\n"),
     "knob keeps result": ("console/ConsoleAntPanel.java", "if (action == ConsoleAct.KNOB_TO) s.putByte(\"Msg\", (byte) ConsoleAntMsg.NONE);", ""),
     "no-fcr hint never shown": ("console/ConsoleAntPanel.java", "int want = fcr == null ? ConsoleAntMsg.NO_FCR :", "int want = fcr == null ? part.state.getByte(\"Msg\") :"),
+    "core dish ignored": ("console/ConsoleAntPanel.java", "be instanceof ConsoleCoreBlockEntity c ? c.getBoundAntennaPos()", "be instanceof ConsoleCoreBlockEntity c ? null"),
     "always dirty": ("console/ConsoleAntPanel.java", "                if (changed) {\n                    panel.markPartDirty(part.cell);", "                if (true) {\n                    panel.markPartDirty(part.cell);"),
 }
 

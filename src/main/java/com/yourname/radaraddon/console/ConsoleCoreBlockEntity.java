@@ -465,6 +465,21 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         radarSet.tws = p.has(ConsoleRadarSyncPacket.F_TWS);
         radarSet.sectorCtr = p.sectorCtr();
         radarSet.setSectorHalf(p.sectorHalf());
+        // FC-5：核心自带火控锁定中 → 客户端碟盯目标方位（同跟踪雷达方块 clientMirrorLock；包只在变化时来，40 tick 没续就放）
+        if ((p.fcFlags() & ConsoleRadarSyncPacket.FC_OWN_LOCK) != 0) {
+            clientStareAz = p.fcAz();
+            clientStareUntil = level.getGameTime() + 40L;
+        } else {
+            clientStareUntil = Long.MIN_VALUE;
+        }
+    }
+
+    private float clientStareAz;
+    private long clientStareUntil = Long.MIN_VALUE;
+
+    /** 客户端：自带火控锁定中（包 7 {@code FC_OWN_LOCK} 40 tick 内续过）→ 碟该盯的世界方位，否则 NaN（{@link ConsoleFcStare}）。 */
+    public float clientStareAz(long gameTime) {
+        return gameTime <= clientStareUntil ? clientStareAz : Float.NaN;
     }
 
     /** 包 7：CRT 回退用的显示状态，变了才发（≤ 1 包/tick/台）。 */
@@ -483,6 +498,14 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
     /** {@code SensorIdlePower.wake}（墙屏 / CRT 观众）：电源端口接着且为开才开机。 */
     public void wake() {
         radar.wake();
+        fireControl.wake(inputs());
+    }
+
+    /** 拆除或区块卸载：自带跟踪雷达脱锁、注销（它不在区块里，不会自己收到 setRemoved）。 */
+    @Override
+    public void setRemoved() {
+        if (level != null && !level.isClientSide) fireControl.dispose();
+        super.setRemoved();
     }
 
     /** 席位表（{@link ConsoleSeats} 读写；D2b 把它加进包 3 时注意这是活对象）。 */

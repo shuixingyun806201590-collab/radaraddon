@@ -153,7 +153,7 @@ STUBS.update({
         'static int clampIff(int c){return c;}static String sanitizeCallsign(String s){return s;}}',
     # FC-1 fire-control glue (needs the FCR block entity / weapons): the core's calls into it only
     'com/yourname/radaraddon/console/ConsoleFireControl.java': 'package com.yourname.radaraddon.console;public class ConsoleFireControl{public static int ticks;ConsoleFireControl(ConsoleCoreBlockEntity c){}'
-        'void tick(net.minecraft.server.level.ServerLevel sl,ConsoleCoreInputs in){ticks++;}void forget(){}public net.minecraft.core.BlockPos fcrPos(){return null;}}',
+        'void tick(net.minecraft.server.level.ServerLevel sl,ConsoleCoreInputs in){ticks++;}void forget(){}void dispose(){}void wake(ConsoleCoreInputs in){}public net.minecraft.core.BlockPos fcrPos(){return null;}}',
     'com/yourname/radaraddon/client/console/ConsoleClientSync.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientSync{public static Object last;public static void applyPanel(Object p){last=p;}public static void applyValues(Object p){last=p;}public static void feedback(Object p){last=p;}}',
     'com/yourname/radaraddon/console/ConsoleActServer.java': 'package com.yourname.radaraddon.console;public class ConsoleActServer{public static void handle(ConsoleActPacket p,net.minecraft.server.level.ServerPlayer s){}}',
     'com/yourname/radaraddon/console/ConsoleTemplateServer.java': 'package com.yourname.radaraddon.console;public class ConsoleTemplateServer{public static void handle(ConsoleTemplatePacket p,net.minecraft.server.level.ServerPlayer s){}}',
@@ -358,7 +358,7 @@ public class Probe {
   // ---------------- channel skeleton (TK-007 3.8)
   ConsoleNetwork.register();
   var ch=ConsoleNetwork.CHANNEL;
-  ok(ConsoleNetwork.PROTOCOL.equals("8") && ch.version.equals("8") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 5 (D2b+D5+D3b+D6, A4 parts/STICK_TO/video E)");
+  ok(ConsoleNetwork.PROTOCOL.equals("9") && ch.version.equals("9") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 5 (D2b+D5+D3b+D6, A4 parts/STICK_TO/video E)");
   ok(ch.reg.keySet().equals(Set.of(0,1,2,3,4,5,6,7)) && ch.reg.get(1)==ConsoleTemplatePacket.class && ch.reg.get(7)==ConsoleRadarSyncPacket.class && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
      && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class && ch.reg.get(5)==ConsoleFeedbackPacket.class
      && ch.reg.get(6)==ConsoleSeatPacket.class, "D1+D2a+D2b+D5+D3b+D6 register exactly 0..7 at TK ids: "+ch.reg);

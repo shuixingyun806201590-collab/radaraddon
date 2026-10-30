@@ -582,3 +582,14 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - **操作反馈（10-30 用户实测"按 MARK / FCR 没反应"）**：两钮本来生效但台上无回显。包 7 末尾加 MARK 选中目标（`selected`，console **PROTOCOL 7 → 8**，包 ≤ 73 B），客户端 `ConsoleCoreDisplay.selected` → PPI 上闪框（`CrtOverlay.ppiSelected`）；`RadarSetHost.tell` 默认空，操作台实现为给坐在席位上的人发动作栏：MARK 选中 / 无回波，TO FC 已交 / 未标记 / 失败（`handOff` 静默路径的返回值）。火控席没绑到火控时，动了 `ext.fc_*` 开关提示 `console.fc.no_fcr`（2 s 一次）；ANT 名牌窗无火控时常显 NO FCR。
 - **"火控雷达"的名字**（10-30 用户放了"火控雷达"仍 NO FCR）：火控席认的是 `TrackingRadarBlockEntity`，中文名「跟踪雷达」（`tracking_radar`）；模组里叫"火控雷达"的只有「机载火控雷达」（`airborne_fcr`，`AirborneFcrBlockEntity`），火控席不认。提示 / 手册改写成「跟踪雷达」；48 格内只有机载火控雷达时提示 `console.fc.no_fcr_airborne`。
 
+## 25 FC-5 火控席核心即火控雷达（10-30，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 卡：[FC-5](../../docs/ai/tasks/2026-10-30-pl008-fc5-core-fcr.md)。用户 10-30：火控台 + 天线就该能用；选「核心直接当火控雷达」（对称搜索席：核心 = 搜索雷达机）。
+- **`ConsoleFcrRadar`**（console 包，`extends TrackingRadarBlockEntity`）：复用跟踪雷达全部服务端逻辑（干扰 / 诱饵脱锁 / RWR / 回波投影 / 半主动照射 / 登记 `RadarRegistry`、`ACTIVE_TRACKING`、`NavalFcSlewBridge.noteFcr`）。不放进区块、不存档；`setLevel` 后由 `ConsoleFireControl.tick` 每拍调原静态 `tick`；`setChanged` 空实现（不给核心邻居发比较器更新）；`dispose` = 脱锁 + `setRemoved`。坐标 = 核心坐标，所以 `AntennaIndex.findForConsole(核心)` 就是核心绑的碟，`LaserPodRackScan` / `FcrStrikeTracker` 也以核心为准。
+- **绑定**：只在接了任一 `ext.fc_*` 输入（`ConsoleFireControlPorts.anyWiredInput`）时算火控席；候选表第 0 项 = 核心自己（距离 0、同船），其后才是 48 格内跟踪雷达方块，`chooseNth(ext.fc_sel)` 照旧 → FCR 0 = 本台，1+ = 外部。不是火控席 / 换选 / 核心 `setRemoved`（拆除或卸载）→ `forget` → `dispose`。开机开关接着且为关时新建即关；`SensorIdlePower.wake` → 核心 `wake` → 开关没接或为开时开机。
+- **按坐标找火控**：`TrackingRadarBlockEntity.of(be)`（返回 `BlockEntity`，调用处 `of(be) instanceof TrackingRadarBlockEntity t`，Java 17 不收无条件模式）对核心返回 `fireControl().hosted()`。改了 13 处：三种制导弹体、`WeaponAssignment`、`FireControlTarget`×2、`TurretRadarBind`×2、`LockShipPacket`×3（TO FC 交接）、`SensorHandoffPacket`、`SendManualToTrackingPacket`、`PeriscopeMarkPacket`、`AntiRadiationHelper`×2、`EmitterWatch`、`ChaffDipole`、`CarrierStrikeTarget`。GUI 包（火控界面、电源、模式）不改：核心没有跟踪雷达界面。
+- **客户端碟**：包 7 `fcFlags` 加 `FC_OWN_LOCK = 8`（自带火控锁定中，`FC_ALL` 15，console **PROTOCOL 8 → 9**，长度不变）；客户端核心记 fcAz 40 tick，`ConsoleFcStare.drive` 让碟以 `PRI_TRACK_STARE` 盯过去，否则照旧 `clientDrive`。
+- **提示**：LOCK 无 MARK → `console.fc.lock_nomark`；手动波门空 → `lock_nogate`；锁不上 → `no_antenna` / `lock_off` / `lock_fail`；`no_fcr*` 改为「所选序号不存在」。ANT 部件在火控 = 核心时显示核心的天线。手册（语言键、`build_manual.py`、`op_anim.py` 字幕）同步改写。
+- 取舍：搜索与火控共用核心那一面碟，锁定期间 PPI 停扫（同原共享碟让路 `isLockedUsingDish`）；辐射源表里核心同坐标后写者为准，火控开着时显示为跟踪雷达；读档后锁定丢失（同 FC-1 绑定不存档）。
+- 测试：`test_console_fc.py` 新 B5 段 + 13 处查找静态检查，变异 27/27；`test_console_ant.py` F 段 + 1 变异；net/seat/members 协议 9。运行待验见卡。
+

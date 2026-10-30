@@ -114,7 +114,9 @@ public final class ConsoleAntPanel {
     /** 刷新一个天线部件的显示；返回是否有变化。 */
     public static boolean refresh(ServerLevel sl, CompoundTag s, BlockPos fcr) {
         BlockEntity be = ExistingBlockEntities.get(sl, fcr);
-        BlockPos bound = be instanceof TrackingRadarBlockEntity t ? t.getBoundAntennaPos() : null;
+        // FC-5：火控 = 核心自己时，天线就是核心绑的那面
+        BlockPos bound = be instanceof ConsoleCoreBlockEntity c ? c.getBoundAntennaPos()
+                : be instanceof TrackingRadarBlockEntity t ? t.getBoundAntennaPos() : null;
         String boundName = "";
         boolean remote = false;
         if (bound != null) {

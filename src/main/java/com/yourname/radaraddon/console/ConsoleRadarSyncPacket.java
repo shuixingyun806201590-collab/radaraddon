@@ -14,7 +14,7 @@ import net.minecraftforge.network.NetworkEvent;
  * （用户 D0 第 ③ 条；客户端 {@code ConsoleCoreDisplayCache}）。不带回波、不带像素（不变量 8：画面数据只走 {@code SensorFeedCache}）。
  * 线上：{@code pos(l), flags(b), range(varint), gain, bright, azMark, rngMark, sectorCtr, sectorHalf(f), iffUntil(l),
  * fcFlags(b), fcr(l), fcAz, fcEl, fcGate(f)} = 63..65 B（FC-2 追加火控席段：绑定的火控坐标与手动波门，供 FC 画面；协议 6）。
- * fcFlags：1 已绑火控、2 手动跟踪、4 波门有目标。
+ * fcFlags：1 已绑火控、2 手动跟踪、4 波门有目标、8 核心自带火控锁定中（FC-5：客户端碟照 fcAz 盯目标；协议 9）。
  * flags：1 开机完成、2 预热、4 冷却、8 发射、16 MTI、32 扇扫、64 数据链。
  * 发送：状态变化的 tick（≤ 1 包/tick/台）、区块开始追踪。
  */
@@ -22,7 +22,7 @@ public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float g
                                      float rngMark, float sectorCtr, float sectorHalf, long iffUntil,
                                      int fcFlags, long fcr, float fcAz, float fcEl, float fcGate, long selected) {
 
-    public static final int FC_BOUND = 1, FC_MAN = 2, FC_IN_GATE = 4, FC_ALL = 7;
+    public static final int FC_BOUND = 1, FC_MAN = 2, FC_IN_GATE = 4, FC_OWN_LOCK = 8, FC_ALL = 15;
 
     public ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float gain, float bright, float azMark,
                                   float rngMark, float sectorCtr, float sectorHalf, long iffUntil) {
@@ -44,7 +44,8 @@ public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float g
         ConsoleFcLive l = core.fcLive();
         BlockPos fcr = core.fireControl().fcrPos();
         if (fcr == null || !l.bound()) return p;
-        int ff = FC_BOUND | (l.manual() ? FC_MAN : 0) | (l.inGate() ? FC_IN_GATE : 0);
+        int ff = FC_BOUND | (l.manual() ? FC_MAN : 0) | (l.inGate() ? FC_IN_GATE : 0)
+                | (l.locked() && fcr.equals(core.getBlockPos()) ? FC_OWN_LOCK : 0);
         // 0.1° / 1 m 量化：拨杆拖动时每 tick 最多一包，静止不发
         return new ConsoleRadarSyncPacket(p.pos, p.flags, p.range, p.gain, p.bright, p.azMark, p.rngMark, p.sectorCtr, p.sectorHalf, p.iffUntil,
                 ff, fcr.asLong(), Math.round(l.az() * 10f) / 10f, Math.round(l.el() * 10f) / 10f, Math.round(l.gateM()), p.selected);

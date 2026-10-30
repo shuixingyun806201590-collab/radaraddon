@@ -121,6 +121,18 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
         super(RadarAddonMod.TRACKING_RADAR_ENTITY.get(), pos, state);
     }
 
+    /**
+     * 按坐标取到的方块实体 → 跟踪雷达：本身是跟踪雷达方块，或操作台火控席核心自带的那台（PL-008 FC-5，坐标 = 核心）。
+     * 按坐标找火控（制导、随动、交接、反辐射）都走这里，否则核心火控打出去的弹找不到照射源。
+     * 返回类型故意是 {@link BlockEntity}：调用处写 {@code of(be) instanceof TrackingRadarBlockEntity t}（Java 17 不收无条件模式）。
+     */
+    @Nullable
+    public static BlockEntity of(@Nullable BlockEntity be) {
+        if (be instanceof TrackingRadarBlockEntity t) return t;
+        if (be instanceof com.yourname.radaraddon.console.ConsoleCoreBlockEntity c) return c.fireControl().hosted();
+        return null;
+    }
+
     public static Set<TrackingRadarBlockEntity> getActiveRadars(ServerLevel level) {
         return ACTIVE_TRACKING.computeIfAbsent(level.dimension(), k -> ConcurrentHashMap.newKeySet());
     }

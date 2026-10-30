@@ -110,7 +110,7 @@ SCENES = {
             S("AZ 手轮把方位线转到目标，RNG 旋钮放距离线。", "AZ wheel onto the target bearing, RNG knob onto its range.", "az", 2.4,
               {"az": {"Ang": f(135)}, "rng": {"Val": f(0.62)}}, {"az": {"Ang": (0, 135)}, "rng": {"Val": (0.5, 0.62)}}, {"ppi": "mark"}),
             S("按 MARK：标记目标。", "Press MARK to mark the target.", "mark", 2.0, {"mark": {"Down": z(1)}}, screens={"ppi": "select"}),
-            S("FC PWR 扳上：同船 48 格内最近的跟踪雷达（火控雷达）开机，FC ON 亮。", "FC PWR up: the nearest tracking (fire-control) radar on the ship powers on; FC ON lights.", "fcpwr", 2.4,
+            S("FC PWR 扳上：本台自带的火控雷达（用核心绑的天线）开机，FC ON 亮。", "FC PWR up: the console's own fire-control radar (on the core's antenna) powers up, FC ON lights.", "fcpwr", 2.4,
               {"mark": {"Down": z(0)}, "fcpwr": {"Pos": b(1)}, "fcon": {"On": z(1)}}, screens={"escope": "on"}),
             S("MAN 拨杆扳上：转手动跟踪。火控两屏亮起。", "MAN up: manual tracking. Both FC scopes light up.", "man", 2.2,
               {"man": {"Pos": b(1)}}, screens={"fcscope": "scope", "fcrng": "range"}),
