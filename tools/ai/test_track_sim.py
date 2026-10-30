@@ -1516,8 +1516,16 @@ public class TrackSimProbe {
   out(sc, "float", rel); out(sc, "floatMax", rel); out(sc, "release", rel);
   TrackChainLayer L = u.layer();
   double hh = 0;
-  for (int i = 0; i < L.count(); i++) hh = Math.max(hh, L.y(i) - terrain.h(L.x(i), L.z(i)));
+  int[] tall = new int[3];
+  for (int i = 0; i < L.count(); i++) {
+   double hi = L.y(i) - terrain.h(L.x(i), L.z(i));
+   hh = Math.max(hh, hi);
+   // C R18：高堆（板心离地 > 1 m）是链的哪一截堆出来的（断的那一刻在下段 / 上段 / 绕端轮那截）
+   int r = u.runOf(L.tag(i));
+   if (hi > 1.0 && r >= 0) tall[r]++;
+  }
   out(sc, "heapH", hh);
+  out(sc, "tallLower", tall[0]); out(sc, "tallUpper", tall[1]); out(sc, "tallEnd", tall[2]);
  }
  double[] chainQuality(TrackUnwind u) {
   TrackChainLayer L = u.layer(), sofar = new TrackChainLayer(kind);
@@ -2968,7 +2976,8 @@ public class TrackSimProbe {
       double settle = 99.0;
       for (int t = 0; t < 60 * 8; t++) {
        p.tick();
-       if (u != null && u.state() == TrackUnwind.DONE && settle > 98.0) settle = (t + 1) * DT;
+       // C R18：settleT 量到整条静下来那一刻（睡的窗口开始；规则铺法 = 铺完那一刻）
+       if (u != null && u.state() == TrackUnwind.DONE && settle > 98.0) settle = (t + 1) * DT - u.sinceStill();
       }
       // C R16 ②：链搭在车的轮子上、两头着地、静着（静止 / 慢降）= 挂在车上是物理真实，同 R13 ① 免 done / settleT
       if (u != null && mi != 2 && u.state() != TrackUnwind.DONE && u.drapedRest()) out(sc, "drape", 1);
@@ -3030,7 +3039,7 @@ public class TrackSimProbe {
        int skip = freeAtSave == 1 ? 0 : TrackUnwind.TAIL;
        for (int j = skip; j < n - skip; j++) jump = Math.max(jump, Math.sqrt(Math.pow(P1[j][0] - P2[j][0], 2) + Math.pow(P1[j][1] - P2[j][1], 2) + Math.pow(P1[j][2] - P2[j][2], 2)));
       }
-      if (u.state() == TrackUnwind.DONE && settle > 98.0) settle = (t + 1) * DT;
+      if (u.state() == TrackUnwind.DONE && settle > 98.0) settle = (t + 1) * DT - u.sinceStill();
      }
      p.common(sc);
      out(sc, "saveAt", saveAt); out(sc, "freeAtSave", freeAtSave); out(sc, "reloaded", reloaded); out(sc, "saveJump", jump);
@@ -3065,7 +3074,7 @@ public class TrackSimProbe {
       for (int t = 0; t < 60 * 6; t++) {
        if (t == 60 * 2) p.hoverV = WheelVec.ZERO;
        p.tick();
-       if (u.state() == TrackUnwind.DONE) { moveDone = (t + 1) * DT; break; }
+       if (u.state() == TrackUnwind.DONE) { moveDone = Math.max(0.0, (t + 1) * DT - u.sinceStill()); break; }
       }
      }
      p.common(sc);

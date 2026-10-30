@@ -3223,6 +3223,17 @@ public final class TrackUnwind {
 		return freeOn;
 	}
 
+	/** 离线报堆高：第 j 块断的那一刻在环带哪一截（0 下段、1 上段、2 绕端轮那截；没整条落 = −1）。 */
+	int runOf(int j) {
+		return freeUsed && j >= 0 && j < runTag.length ? runTag[j] : -1;
+	}
+
+	/** 整条落睡着后，铺下这一刻离它静下来过了多少 s（离线 settleT 按"静下来那一刻"量，协调定 C R18）；没睡 = 0。 */
+	double sinceStill() {
+		double a = freeC.stillAt();
+		return freeUsed && Double.isFinite(a) ? Math.max(0.0, freeC.age() - a) : 0.0;
+	}
+
 	/** 这一回断带用过物理链整条落（离线量门换口径用：float 走撤冻复查、rigidDrop 只量落定的堆）。 */
 	boolean physical() {
 		return freeUsed;
@@ -3278,6 +3289,7 @@ public final class TrackUnwind {
 	private boolean freePending, freeOn;
 	/** 读档接着整条落：正折方向还没按环带定（{@link #freeStep} 第一步定）；这一回用过物理链整条落（不存盘，离线量门用）。 */
 	private boolean freeSense, freeUsed;
+	private int[] runTag = new int[0];
 	private final TrackChainPbd freeC = new TrackChainPbd();
 	private int freeCalm;
 	/**
@@ -3285,6 +3297,8 @@ public final class TrackUnwind {
 	 * 半空，2.9 s 就硬铺 = 定在半空。验收 settleT ≤ 3 s 照量，这里只是兜底）、落定前至少 s。
 	 */
 	private static final double AIR_GAP = 0.3, FREE_MAX_AGE = 6.0, FREE_MIN_AGE = 0.3;
+	/** 主动轮（连着传动）对链的切向摩擦系数（协调定 C R12 / R18）；负重轮 / 诱导轮按 {@link TrackChainPbd#MU_ROLL}。 */
+	private static final double SPROCKET_MU = 0.1;
 
 	/** 环带上每一处（2 px 一点）都比它下面的地面（方块 + 地上的链）高出 {@link #AIR_GAP} 以上（底下 4 m 内没地面也算）。 */
 	private boolean airborne(WheelHeightProbe probe) {
@@ -3386,6 +3400,21 @@ public final class TrackUnwind {
 		freeColliders(probe);
 		// 起始销按板距放好、推出碰撞（速度不变）
 		freeC.settle(step / 16.0, laid.topOff + laid.bottomOff + 0.01, laid.bottomOff, laid.halfWidth, YAW_MAX);
+		// 协调定 C R18：断那一刻加一次确定性 2 mm 不对称，正好平衡的挂法靠它（和车身振动）破
+		freeC.nudgeOnce();
+		// 离线报堆高：每块断的那一刻在环带哪一截（0 下段、1 上段、2 绕端轮那截）
+		if (runTag.length < n) runTag = new int[n];
+		double yLo = Double.POSITIVE_INFINITY, yHi = Double.NEGATIVE_INFINITY, zLo = Double.POSITIVE_INFINITY, zHi = Double.NEGATIVE_INFINITY;
+		for (int j = 0; j < n; j++) {
+			yLo = Math.min(yLo, ys[j]);
+			yHi = Math.max(yHi, ys[j]);
+			zLo = Math.min(zLo, zs[j]);
+			zHi = Math.max(zHi, zs[j]);
+		}
+		for (int j = 0; j < n; j++) {
+			boolean end = zs[j] < zLo + 0.35 * (yHi - yLo) || zs[j] > zHi - 0.35 * (yHi - yLo);
+			runTag[j] = end ? 2 : ys[j] > 0.5 * (yLo + yHi) ? 1 : 0;
+		}
 	}
 
 	/** 整条落的这一 tick：地面高度格（方块 + 地上的链）、车上还在的轮子（负重轮 / 端轮，整圈挡）。 */
@@ -3423,12 +3452,13 @@ public final class TrackUnwind {
 		for (int i = 1; i + 1 < cells; i++) {
 			if (lost[i]) continue;
 			double wzL = -16.0 * (cells - 1 - i), wyL = TrackPose.HUB_Y + us[i];
-			c.addWheel(wx(frame, wyL, wzL), wy(frame, wyL, wzL), wz(frame, wyL, wzL), lx, lz, rr, laid.halfWidth, true);
+			c.addWheel(wx(frame, wyL, wzL), wy(frame, wyL, wzL), wz(frame, wyL, wzL), lx, lz, rr, laid.halfWidth, true, TrackChainPbd.MU_ROLL);
 		}
 		for (int e = 0; e < 2; e++) {
 			if (gone(e) || cells < 2) continue;
 			double[] w = endWheel(e);
-			c.addWheel(wx(frame, w[1], w[0]), wy(frame, w[1], w[0]), wz(frame, w[1], w[0]), lx, lz, w[2] / 16.0, laid.halfWidth, true);
+			// 协调定 C R18：诱导轮自由转（滚阻），主动轮连着传动
+			c.addWheel(wx(frame, w[1], w[0]), wy(frame, w[1], w[0]), wz(frame, w[1], w[0]), lx, lz, w[2] / 16.0, laid.halfWidth, true, e == 1 ? SPROCKET_MU : TrackChainPbd.MU_ROLL);
 		}
 	}
 
