@@ -204,6 +204,12 @@ public class TrackSimProbe {
  int liftoffs = 0, midLiftoffs = 0;
  boolean[] wasOn;
  boolean measure = false;
+ /**
+  * TR-6 F R2 每次重采条带（20 Hz）时，同一世界点（各格挂点前后 ±0.75 m 五点）新旧两条中线剖面的高度差最大值 m：地形不动时剖面不该
+  * 随采样格变（改前过 1 格台阶 0.1–0.15 m）。车头方向变了（转弯）不比；离竖直边 3 mm 内取旁边 ±3 mm 里差得最少的（二分误差）。
+  */
+ double groundShift = 0;
+ WheelGround[] lastLine;
 
  /** 左侧履带在 x = 0、右侧在 x = W − 1，各 N 格（z 0..N−1，车头 −Z）。 */
  TrackSimProbe(WheelKind kind, double mass, int width, int cells, Terrain terrain, double drop) {
@@ -515,6 +521,19 @@ public class TrackSimProbe {
    double climb = along >= 0 ? (gone[2 * (i / N)] ? WheelTuning.STEP_ASSIST_MAX : climbF) : (gone[2 * (i / N) + 1] ? WheelTuning.STEP_ASSIST_MAX : climbR);
    WheelGround g = WheelGround.sample(probe, a, fwd, along, TrackPose.shoeReach(kind, sh), TRAVEL + ext, nanos(), climb, !noShoe,
      noWide ? 0.0 : TrackPose.sideHalf(kind));
+   if (lastLine == null) lastLine = new WheelGround[2 * N];
+   WheelGround old = lastLine[i];
+   if (measure && old != null && unw[0] == null && unw[1] == null && groundChains.isEmpty() && g.dx * old.dx + g.dz * old.dz > 0.99999) {
+    for (int q = -2; q <= 2; q++) {
+     double px = a.x + g.dx * 0.375 * q, pz = a.z + g.dz * 0.375 * q;
+     double hn = g.heightAt((px - g.ox) * g.dx + (pz - g.oz) * g.dz), so = (px - old.ox) * old.dx + (pz - old.oz) * old.dz;
+     if (!Double.isFinite(hn)) continue;
+     double d = Double.POSITIVE_INFINITY;
+     for (int e = -1; e <= 1; e++) { double ho = old.heightAt(so + 0.003 * e); if (Double.isFinite(ho)) d = Math.min(d, Math.abs(hn - ho)); }
+     if (d < Double.POSITIVE_INFINITY) groundShift = Math.max(groundShift, d);
+    }
+   }
+   lastLine[i] = g;
    boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
    double[] caps = noShoe ? null : bare ? TrackDamage.bareShoeCaps(kind, cellType(i), pr[0], pr[1], skirt)
      : goneAt(i) ? TrackSlackEnd.shoeCaps(kind, cellType(i), pr[0], pr[1], skirt) : TrackPose.shoeCaps(kind, cellType(i), pr[0], pr[1], skirt);
@@ -1532,6 +1551,7 @@ public class TrackSimProbe {
   out(s, "pen", maxPen); out(s, "peakG", peakAccelG); out(s, "upVel", maxUpVel); out(s, "roll", maxRollDeg);
   out(s, "pitch", maxPitchDeg); out(s, "air", maxAirtime); out(s, "liftoffs", liftoffs);
   out(s, "slip", wheelSteps > 0 ? satSteps / wheelSteps : 0);
+  out(s, "groundShift", groundShift);
  }
 
  static Terrain flat() { return (x, z) -> 63.0; }
@@ -1741,8 +1761,93 @@ public class TrackSimProbe {
   return total / 2000.0;
  }
 
+ /**
+  * TR-6 F R2 台阶辅助斜坡跟着轮子走是连续的（生产 WheelGround.sample）：挂点沿 heading 每次挪 Δ = 1 cm 重采一次条带（同游戏每 tick 重采），
+  * hubJump = 轮心正下方剖面高度一步的变化超出 坡度 × Δ 的部分；worldShift = 同一世界点前后两次采的剖面高度差（剖面不随采样格变）；
+  * below = 剖面低于真方块顶多少（棱角不被削）；rampErr = 与解析斜坡 max(地面, 顶 − 坡度 × 到棱的距离，坡脚按 FOOT_BLEND 抛物线圆滑；
+  * dilate 时棱先往低的那边挪 DILATE_EDGE、挪过的那段算台阶顶) 的差。地形：1 格台阶上 / 下、
+  * 0.25 m 坎（2 m 长）、两级楼梯（每级 1 m；hubJump / rampErr 不算——楼梯本身在下一级棱上就有一道竖直边）、斜 30° 过 1 格台阶、
+  * 1 m 宽 1 格深的沟（两道斜坡相交）；棱都不在 0.25 m 整数倍上；stepMax 1 / 1.9（端轮抬高）× dilate 开关 × 中线 / 三线宽度采样；
+  * 每次在轮心 ±0.85 m（轮半径 + 0.25 m）内每 5 cm 一点。
+  * 改前（采样格跟着挂点、dilate 膨胀一格）同场景 hubJump / worldShift ≈ 0.1–0.15 m。
+  */
+ static void groundRamp() {
+  String sc = "groundramp_unit";
+  double slope = WheelTuning.STEP_ASSIST_SLOPE, step = 0.01, e0 = 0.37;
+  double hubJump = 0, worldShift = 0, below = 0, rampErr = 0;
+  int cases = 0, samples = 0;
+  for (int tc = 0; tc < 6; tc++) for (double stepMax : new double[]{1.0, 1.9}) for (int mode = 0; mode < 3; mode++) {
+   final int t = tc;
+   Terrain ter = (x, z) -> {
+    switch (t) {
+     case 1: return z < e0 ? 63.0 : 64.0;
+     case 2: return z < e0 && z > e0 - 2.0 ? 63.25 : 63.0;
+     case 3: return z < e0 - 1.0 ? 65.0 : z < e0 ? 64.0 : 63.0;
+     case 5: return z < e0 && z > e0 - 1.0 ? 63.0 : 64.0;
+     default: return z < e0 ? 64.0 : 63.0;
+    }
+   };
+   WheelHeightProbe probe = (x, z, top, bottom) -> { double g = ter.h(x, z); return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN; };
+   double ang = tc == 4 ? Math.toRadians(30) : 0.0;
+   WheelVec hd = new WheelVec(-Math.sin(ang), 0, -Math.cos(ang));
+   boolean stairs = tc == 3;
+   cases++;
+   WheelGround prev = null;
+   double prevHub = Double.NaN, cHub = 0, cWorld = 0, cBelow = 0, cRamp = 0, wAt = Double.NaN, rAt = Double.NaN;
+   int nStep = (int) Math.round(7.0 / step);
+   for (int i = 0; i <= nStep; i++) {
+    double along = 3.5 - i * step;   // 沿 heading 到棱（z = e0 那条线）的有符号距离：正 = 还没到
+    WheelVec a = new WheelVec(0.3 + Math.sin(ang) * along, 64.6, e0 + Math.cos(ang) * along);
+    WheelGround g = WheelGround.sample(probe, a, hd, 3.0, 0.6, 0.4, 0L, stepMax, mode == 1, mode == 2 ? 0.3 : 0.0);
+    double hub = g.heightAt(0.0);
+    if (!Double.isNaN(prevHub) && !stairs) cHub = Math.max(cHub, Math.abs(hub - prevHub) - slope * step);
+    prevHub = hub;
+    // 量轮子够得着的那段（轮半径 + 0.25 m 内；条带两头另多采了前瞻 + 斜坡长，再远的斜坡源可能已出条带）；离竖直边 3 mm 内的点不比
+    // （楼梯第一级棱上本来就有一道竖直边：低侧斜坡顶 64、踏面被上一级斜坡盖到 64.4；二分误差 ≈ 1 mm 内哪一侧都对）
+    double wz = mode == 1 ? WheelGround.DILATE_EDGE * Math.cos(ang) : 0.0;   // 履带 dilate：台阶顶往低的那边加宽（沿剖面 DILATE_EDGE）
+    for (double o = -0.85; o <= 0.85 + 1e-9; o += 0.05) {
+     WheelVec p = a.addScaled(hd, o);
+     if (stairs && (Math.abs(p.z - e0 - wz) < 0.003 || Math.abs(p.z - (e0 - 1.0) - wz) < 0.003)) continue;
+     double s = (p.x - g.ox) * g.dx + (p.z - g.oz) * g.dz, hp = g.heightAt(s);
+     double real = ter.h(p.x, p.z);
+     cBelow = Math.max(cBelow, real - hp);
+     samples++;
+     if (prev != null) {
+      double sp = (p.x - prev.ox) * prev.dx + (p.z - prev.oz) * prev.dz, dw = Math.abs(hp - prev.heightAt(sp));
+      if (dw > cWorld) { cWorld = dw; wAt = (p.z - e0) / Math.cos(ang); }
+     }
+     if (!stairs) {
+      // 解析：到每道棱（沿剖面线的距离）的斜坡取最高，台阶辅助只认比本处高、高出不超过 stepMax 的那头；{棱 z, 顶, 低的那边 ±z}，
+      // dilate 时棱往低的那边挪 wz、挪过的那段算台阶顶
+      double zz = p.z, ds = 1.0 / Math.cos(ang), base = real;
+      double[][] eg = t == 2 ? new double[][]{{e0, 63.25, 1}, {e0 - 2.0, 63.25, -1}} : t == 5 ? new double[][]{{e0, 64.0, -1}, {e0 - 1.0, 64.0, 1}}
+        : t == 1 ? new double[][]{{e0, 64.0, -1}} : new double[][]{{e0, 64.0, 1}};
+      for (double[] q : eg) { double u = (zz - q[0]) * q[2]; if (u >= 0 && u < wz) base = Math.max(base, q[1]); }
+      double want = base;
+      for (double[] q : eg) {
+       double rise = q[1] - base;
+       if (!(rise > 0) || rise > stepMax + 1e-9) continue;
+       // 坡脚按 WheelGround.FOOT_BLEND 抛物线接平地（这里独立写一遍）
+       double x = rise / slope - Math.abs(zz - q[0] - q[2] * wz) * ds, hb = 0.5 * WheelGround.FOOT_BLEND;
+       double f = x <= -hb ? 0.0 : x >= hb ? x : (x + hb) * (x + hb) / (2.0 * WheelGround.FOOT_BLEND);
+       want = Math.max(want, Math.min(q[1], base + slope * f));
+      }
+      if (Math.abs(hp - want) > cRamp) { cRamp = Math.abs(hp - want); rAt = (zz - e0) * ds; }
+     }
+    }
+    prev = g;
+   }
+   hubJump = Math.max(hubJump, cHub); worldShift = Math.max(worldShift, cWorld); below = Math.max(below, cBelow); rampErr = Math.max(rampErr, cRamp);
+   System.out.println(String.format(java.util.Locale.ROOT, "D %s terrain=%d stepMax=%.1f mode=%d hubJump=%.5f worldShift=%.5f @%+.3f below=%.5f rampErr=%.5f @%+.3f",
+     sc, tc, stepMax, mode, cHub, cWorld, wAt, cBelow, cRamp, rAt));
+  }
+  out(sc, "cases", cases); out(sc, "samples", samples);
+  out(sc, "hubJump", hubJump); out(sc, "worldShift", worldShift); out(sc, "below", below); out(sc, "rampErr", rampErr);
+ }
+
  public static void main(String[] args) {
   boolean dumping = args.length > 0 && args[0].equals("dump");
+  if (!(args.length > 0 && args[0].equals("tr5"))) groundRamp();
   // --tr5：只跑 TR-5 断带链条场景（开发时快速看；完整验收跑全部）
   boolean only5 = args.length > 0 && args[0].equals("tr5");
   WheelKind[] kinds = {WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY};
@@ -2210,7 +2315,7 @@ public class TrackSimProbe {
       boolean stepSc = sk == 0;
       double[] gSum = new double[2], gMax = new double[2], lift = new double[2], raw = new double[2], up = new double[2], drop = new double[2];
       double[] wSum = new double[2], wMax = new double[2], hardN = new double[2], hardMax = new double[2], nearCap = new double[2];
-      double diffIn = 0, pen = 0, wpen = 0, upAll = 1;
+      double diffIn = 0, pen = 0, wpen = 0, upAll = 1, gShift = 0;
       int pairs = 0, runs = 0, windows = 0;
       for (int bg = 0; bg < 2; bg++) for (int mode = stepSc ? 1 : 3; mode <= (stepSc ? 2 : 3); mode++) for (int q = 0; q < (stepSc ? 8 : 1); q++) {
        TrackSimProbe p = bogieRun(kind, m, W, NC, bg == 1, mode, q * 0.125);
@@ -2218,7 +2323,7 @@ public class TrackSimProbe {
        p.run(mode == 1 ? 15.0 : mode == 2 ? 9.0 : 6.0);
        if (p.rec != null) dump("bogieStep_" + kind.id, p, "平衡肘，拆了侧裙看支架", "step1");
        gSum[bg] += p.peakAccelG; gMax[bg] = Math.max(gMax[bg], p.peakAccelG); lift[bg] += p.liftDeb; raw[bg] += p.liftoffs;
-       up[bg] += p.pairUp; drop[bg] += p.pairDrop;
+       up[bg] += p.pairUp; drop[bg] += p.pairDrop; gShift = Math.max(gShift, p.groundShift);
        // F1 口径（H R3）：负重轮过台阶段的峰值；窗口与两处峰值落在哪（端轮离棱余量、每格接地力）逐次打出来（--verbose）
        if (stepSc) {
         wSum[bg] += p.winPeak; wMax[bg] = Math.max(wMax[bg], p.winPeak);
@@ -2244,7 +2349,7 @@ public class TrackSimProbe {
        out(sc, "midHard", hardN[1]); out(sc, "midHardRef", hardN[0]); out(sc, "midHardMax", hardMax[1] / 1000); out(sc, "midHardMaxRef", hardMax[0] / 1000);
        out(sc, "midNear", nearCap[1]); out(sc, "midNearRef", nearCap[0]);
       }
-      out(sc, "diffIn", diffIn); out(sc, "pairs", pairs); out(sc, "drawPen", pen); out(sc, "wheelPen", wpen);
+      out(sc, "diffIn", diffIn); out(sc, "pairs", pairs); out(sc, "drawPen", pen); out(sc, "wheelPen", wpen); out(sc, "groundShift", gShift);
       out(sc, "mateOff", up[1] > 0 ? drop[1] / up[1] : 0); out(sc, "mateOffRef", up[0] > 0 ? drop[0] / up[0] : 0);
       out(sc, "pushedUp", up[1]);
       int nr = stepSc ? 16 : 1;
@@ -3054,6 +3159,15 @@ GATES = [
     ("sprocketGone_", "breakOff", "<=", 1.0, "TR-6 H R1 断口在被打飞那只端轮的弧上"),
     ("idlerGone_", "done", ">=", 1, "TR-6 H R1 断带链条拖着铺完（整条落地）"),
     ("sprocketGone_", "done", ">=", 1, "TR-6 H R1 断带链条拖着铺完（整条落地）"),
+    ("groundramp_", "cases", ">=", 36, "TR-6 F R2 台阶辅助斜坡单元：6 种地形 × stepMax 1 / 1.9 × dilate 开关 / 宽度采样都跑到"),
+    ("groundramp_", "hubJump", "<=", 0.002, "TR-6 F R2 轮心沿车头挪 1 cm 重采条带：轮下剖面高度变化 ≤ 坡度 × 1 cm + 2 mm（改前 0.144 m：斜坡按随轮走的采样格铺）"),
+    ("groundramp_", "worldShift", "<=", 0.002, "TR-6 F R2 地形不动时同一世界点前后两次采的剖面差 ≤ 2 mm（改前 0.14–0.50 m）"),
+    ("groundramp_", "below", "<=", 0.002, "TR-6 F R2 剖面不低于真方块顶（棱角不被两采样点连线削掉；改前不膨胀时 0.14 m）"),
+    ("groundramp_", "rampErr", "<=", 0.005, "TR-6 F R2 剖面 = 解析台阶辅助（地面与各棱 0.6 斜坡取最高、坡脚圆滑 0.75 m、履带台阶顶加宽 0.125 m）误差 ≤ 5 mm（改前 0.15 m）"),
+    ("step1_", "groundShift", "<=", 0.005, "TR-6 F R2 3 m/s 上 1 格台阶：每次重采条带同一处剖面差 ≤ 5 mm（剖面不随采样格跳）"),
+    ("step1d_", "groundShift", "<=", 0.005, "TR-6 F R2 停着起步上 1 格台阶：每次重采条带同一处剖面差 ≤ 5 mm"),
+    ("climb_", "groundShift", "<=", 0.005, "TR-6 F R2 爬楼梯坡：每次重采条带同一处剖面差 ≤ 5 mm"),
+    ("bogieStep_", "groundShift", "<=", 0.005, "TR-6 F R2 F1 过台阶 32 次：每次重采条带同一处剖面差 ≤ 5 mm"),
     ("platesunit_", "mapErr", "<=", 1e-3, "TR-6 H R1 ③ 命中点 → 板号：打在第 k 块板心算第 k 块（板坐标误差 ≤ 0.001 块；20 组随机减震）"),
     ("platesunit_", "splitErr", "<=", 1e-3, "TR-6 H R1 ③ 离销 0.2 节距以内两块分伤：销上各半、离销 0.1 分 1/4、板心 ±0.25 内全归这块"),
     ("platesunit_", "drawErr", "<=", 0.15, "TR-6 H R1 ③ 渲染器按板相位摆出来的第 k 块就是记耐久的第 k 块（变暗跟着那块走；板坐标差 ≤ 0.15 块）"),
