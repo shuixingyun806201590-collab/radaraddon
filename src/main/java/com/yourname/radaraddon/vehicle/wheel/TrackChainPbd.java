@@ -88,6 +88,15 @@ public final class TrackChainPbd {
 	private final double[] wcx = new double[24], wcy = new double[24], wcz = new double[24], wcr = new double[24], wcm = new double[24];
 	private final boolean[] wfull = new boolean[24];
 	private int wheelN;
+	/**
+	 * 悬空整条落（协调定 C R19）：上一 tick 末的轮心（按 {@link #addWheel} 的次序）和几只、这一 tick 轮心的速度 m/s、这一子步的轮心。轮子跟着车
+	 * 走 / 慢降时在子步里匀速走过去（不在 tick 开头一下跳过去），碰着的销按相对轮子的速度算。别的模式轮子不动。
+	 */
+	private final double[] wpx = new double[24], wpy = new double[24], wpz = new double[24], wvx = new double[24], wvy = new double[24], wvz = new double[24];
+	private final double[] wsx = new double[24], wsy = new double[24], wsz = new double[24];
+	private int wPrevN;
+	/** 这一子步推开各销的轮子速度（按推开量加权累加，{@link #velocity} 除以总推开量 = 相对哪个速度去法向）。 */
+	private double[] pwx = new double[0], pwy = new double[0], pwz = new double[0], pwn = new double[0];
 	private double wax = 1.0, waz, whl;
 	/** 头一个受力的销（1 = 销 0 是锚；0 = 悬空整条落，两头都不定）。 */
 	private int first = 1;
@@ -181,6 +190,10 @@ public final class TrackChainPbd {
 		System.arraycopy(o.wcr, 0, wcr, 0, wheelN);
 		System.arraycopy(o.wcm, 0, wcm, 0, wheelN);
 		System.arraycopy(o.wfull, 0, wfull, 0, wheelN);
+		System.arraycopy(o.wpx, 0, wpx, 0, wpx.length);
+		System.arraycopy(o.wpy, 0, wpy, 0, wpy.length);
+		System.arraycopy(o.wpz, 0, wpz, 0, wpz.length);
+		wPrevN = o.wPrevN;
 		wax = o.wax;
 		waz = o.waz;
 		whl = o.whl;
@@ -253,6 +266,7 @@ public final class TrackChainPbd {
 		quiet = 0.0;
 		stillAt = Double.NaN;
 		loose = nudge = false;
+		wPrevN = 0;
 		drop = 0.0;
 		for (int i = 1; i < count; i++) drop = Math.max(drop, top[i] - y[i]);
 		moved = Double.POSITIVE_INFINITY;
@@ -284,6 +298,10 @@ public final class TrackChainPbd {
 		nWy = new double[m];
 		nWz = new double[m];
 		nWf = new double[m];
+		pwx = new double[m];
+		pwy = new double[m];
+		pwz = new double[m];
+		pwn = new double[m];
 		ex = new double[m];
 		ey = new double[m];
 		ez = new double[m];
@@ -439,8 +457,15 @@ public final class TrackChainPbd {
 		}
 		double h = dt / SUB;
 		subH = h;
+		wheelMotion(dt);
 		for (int s = 0; s < SUB; s++) {
 			subT = age + s * h;
+			for (int k = 0; k < wheelN; k++) {
+				double back = dt - (s + 1) * h;
+				wsx[k] = wcx[k] - wvx[k] * back;
+				wsy[k] = wcy[k] - wvy[k] * back;
+				wsz[k] = wcz[k] - wvz[k] * back;
+			}
 			if (nudge) nudgeAll(link, thick, rest, halfWidth, yawMax);
 			for (int i = 0; i < n; i++) {
 				px[i] = x[i];
@@ -481,12 +506,38 @@ public final class TrackChainPbd {
 		moved = 0.0;
 		for (int i = first; i < n; i++) moved = Math.max(moved, movedPin(i));
 		age += dt;
+		for (int k = 0; k < wheelN; k++) {
+			wpx[k] = wcx[k];
+			wpy[k] = wcy[k];
+			wpz[k] = wcz[k];
+		}
+		wPrevN = wheelN;
+	}
+
+	/**
+	 * 悬空整条落（协调定 C R19）：这一 tick 轮子从上一 tick 末的位置匀速走到这一 tick 的（车平移 / 慢降）；只数和上一 tick 一样、挪得不到 1 m 的
+	 * 才算同一批轮子，否则这一 tick 不动。别的模式（锚着的断头）轮子不动。
+	 */
+	private void wheelMotion(double dt) {
+		boolean same = first == 0 && wPrevN == wheelN;
+		for (int k = 0; k < wheelN; k++) {
+			double dx = wcx[k] - wpx[k], dy = wcy[k] - wpy[k], dz = wcz[k] - wpz[k];
+			boolean ok = same && dx * dx + dy * dy + dz * dz < 1.0;
+			wvx[k] = ok ? dx / dt : 0.0;
+			wvy[k] = ok ? dy / dt : 0.0;
+			wvz[k] = ok ? dz / dt : 0.0;
+		}
 	}
 
 	/**
 	 * 开始落那一刻先把起始销推出地面 / 车轮 / 自身、销距放准（画面上的销可能差一点压进去），速度不变：不让碰撞一推变成初速度。
 	 */
 	public void settle(double link, double thick, double rest, double halfWidth, double yawMax) {
+		for (int k = 0; k < wheelN; k++) {
+			wsx[k] = wcx[k];
+			wsy[k] = wcy[k];
+			wsz[k] = wcz[k];
+		}
 		for (int i = 0; i < n; i++) {
 			px[i] = x[i];
 			py[i] = y[i];
@@ -530,6 +581,7 @@ public final class TrackChainPbd {
 			touch[i] = false;
 			cnx[i] = cny[i] = cnz[i] = up[i] = dnG[i] = dnC[i] = 0.0;
 			nWx[i] = nWy[i] = nWz[i] = nWf[i] = 0.0;
+			pwx[i] = pwy[i] = pwz[i] = pwn[i] = 0.0;
 		}
 		cell = Math.max(link, thick);
 		buildHash();
@@ -541,7 +593,9 @@ public final class TrackChainPbd {
 			angles(yawMax, fwd, link, rest, thick);
 			lengths(link);
 		}
-		// 最后再过一遍接触（含位置层摩擦）：销距那一遍推出来的切向位移在这里按静摩擦收回，不留到速度里
+		// 最后再过一遍接触（含位置层摩擦）：销距那一遍推出来的切向位移在这里按静摩擦收回，不留到速度里；悬空整条落连轮子也过一遍（C R19：
+		// 不然销距那一遍把搭在轮上的销拉进轮里 2 mm、下一子步再推出来，一子步来回 2 mm 折成 0.5 m/s）
+		if (first == 0 && wheelN > 0) wheels();
 		self(thick);
 		floor(rest, hw);
 		clampLinks(link);
@@ -715,10 +769,15 @@ public final class TrackChainPbd {
 		}
 	}
 
-	/** 销不进车轮圆柱（离轴近于半径、在轴向半长以内 → 垂直于轴推出去；只挡上半的只管轮心以上）。轮子不动（逆质量 0）。 */
+	/**
+	 * 销不进车轮圆柱（离轴近于半径、在轴向半长以内 → 垂直于轴推出去；只挡上半的只管轮心以上）。轮子不受链推（逆质量 0）；悬空整条落时按这一子步的
+	 * 轮心（{@link #wheelMotion}），记下推开它的轮子速度（{@link #velocity} 去相对法向速度用）。
+	 */
 	private void wheels() {
+		// 振动的轮子这一子步走了多少（相对轮子的速度按它算：上一子步的位置 → 这一子步的）
+		double vib = vibA > 0.0 ? vibA * Math.sin(2.0 * Math.PI * vibF * subT) : 0.0, vibV = vibA > 0.0 ? (vib - vibA * Math.sin(2.0 * Math.PI * vibF * (subT - subH))) / subH : 0.0;
 		for (int k = 0; k < wheelN; k++) {
-			double cx = wcx[k], cy = wcy[k] + (vibA > 0.0 ? vibA * Math.sin(2.0 * Math.PI * vibF * subT) : 0.0), cz = wcz[k], r = wcr[k];
+			double cx = wsx[k], cy = wsy[k] + vib, cz = wsz[k], r = wcr[k];
 			for (int i = 0; i < n; i++) {
 				if (w[i] == 0.0) continue;
 				double dx = x[i] - cx, dy = y[i] - cy, dz = z[i] - cz, a = dx * wax + dz * waz;
@@ -733,6 +792,10 @@ public final class TrackChainPbd {
 				nWy[i] += ny * push;
 				nWz[i] += nz * push;
 				nWf[i] += wcm[k] * push;
+				pwx[i] += wvx[k] * push;
+				pwy[i] += (wvy[k] + vibV) * push;
+				pwz[i] += wvz[k] * push;
+				pwn[i] += push;
 				cnx[i] += nx * push;
 				cny[i] += ny * push;
 				cnz[i] += nz * push;
@@ -960,7 +1023,17 @@ public final class TrackChainPbd {
 			nvz *= k;
 		}
 		double wn = Math.sqrt(nWx[i] * nWx[i] + nWy[i] * nWy[i] + nWz[i] * nWz[i]);
-		if (wn > 0.0) {
+		if (wn > 0.0 && first == 0 && pwn[i] > 0.0) {
+			// 悬空整条落（协调定 C R19）：碰着轮子的销去掉相对轮子的法向速度（两个方向都去：贴着轮子跟着轮子走，不弹也不往里钻），切向只按轮子的
+			// 小摩擦收（搭着的照样滑）
+			double ux = pwx[i] / pwn[i], uy = pwy[i] / pwn[i], uz = pwz[i] / pwn[i], rx = nvx - ux, ry = nvy - uy, rz = nvz - uz;
+			double nx = nWx[i] / wn, ny = nWy[i] / wn, nz = nWz[i] / wn, vn = rx * nx + ry * ny + rz * nz;
+			double tx = rx - vn * nx, ty = ry - vn * ny, tz = rz - vn * nz, m = Math.sqrt(tx * tx + ty * ty + tz * tz);
+			double k = m > 1e-12 ? Math.max(0.0, m - nWf[i] / h) / m : 0.0;
+			nvx = ux + tx * k;
+			nvy = uy + ty * k;
+			nvz = uz + tz * k;
+		} else if (wn > 0.0) {
 			double nx = nWx[i] / wn, ny = nWy[i] / wn, nz = nWz[i] / wn, vn = nvx * nx + nvy * ny + nvz * nz;
 			double tx = nvx - vn * nx, ty = nvy - vn * ny, tz = nvz - vn * nz, m = Math.sqrt(tx * tx + ty * ty + tz * tz);
 			double k = m > 1e-12 ? Math.max(0.0, m - nWf[i] / h) / m : 0.0;

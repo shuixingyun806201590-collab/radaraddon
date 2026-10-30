@@ -3234,6 +3234,13 @@ public final class TrackUnwind {
 		return freeUsed && Double.isFinite(a) ? Math.max(0.0, freeC.age() - a) : 0.0;
 	}
 
+	/** 整条落着、这一 tick 有销碰着车（车轮）：离线 settleT 从整条离开车那一刻起量（协调定 C R19）。 */
+	boolean onVehicle() {
+		if (!freeOn) return false;
+		for (int i = 0; i < freeC.pins(); i++) if (freeC.onWheel(i)) return true;
+		return false;
+	}
+
 	/** 这一回断带用过物理链整条落（离线量门换口径用：float 走撤冻复查、rigidDrop 只量落定的堆）。 */
 	boolean physical() {
 		return freeUsed;
@@ -3293,8 +3300,13 @@ public final class TrackUnwind {
 	private final TrackChainPbd freeC = new TrackChainPbd();
 	private int freeCalm;
 	/**
-	 * 环带最低处离地超过它 m = 车悬空；整条落最长 s（到了照样按此刻的销铺，记硬铺；C R12：5 格高端轮那头断要先滑过整段上段再落 5 m，3 s 时还在
-	 * 半空，2.9 s 就硬铺 = 定在半空。验收 settleT ≤ 3 s 照量，这里只是兜底）、落定前至少 s。
+	 * 整条落：最后一次有销碰着车（车轮）是在哪一刻（{@link TrackChainPbd#age} 口径，s；断那一刻 = 0）。硬铺的钟从整条离开车那一刻起（协调定 C R19：
+	 * 还碰着车的绝不硬铺，搭着 / 被车带着走是物理，照算）。不存盘：读档接着落时从读回那一刻重新起。
+	 */
+	private double freeLeft;
+	/**
+	 * 环带最低处离地超过它 m = 车悬空；整条离开车以后最长 s（C R19：从最后一个销不再碰车那一刻起；到了照样按此刻的销铺，记硬铺——兜底，验收
+	 * forcedLay = 0）、落定前至少 s。
 	 */
 	private static final double AIR_GAP = 0.3, FREE_MAX_AGE = 6.0, FREE_MIN_AGE = 0.3;
 	/** 主动轮（连着传动）对链的切向摩擦系数（协调定 C R12 / R18）；负重轮 / 诱导轮按 {@link TrackChainPbd#MU_ROLL}。 */
@@ -3394,6 +3406,7 @@ public final class TrackUnwind {
 		freeOn = true;
 		freeUsed = true;
 		freeCalm = 0;
+		freeLeft = 0.0;
 		tailOn[0] = tailOn[1] = false;
 		revision++;
 		syncEvents++;
@@ -3462,7 +3475,7 @@ public final class TrackUnwind {
 		}
 	}
 
-	/** 整条落着：推进一 tick；连着几 tick 都不动 → 一次铺完（每块在它两个销之间）；落了 {@link #FREE_MAX_AGE} 还没落定 → 硬铺（记一次）。 */
+	/** 整条落着：推进一 tick；整条睡着 → 一次铺完（每块在它两个销之间）；整条离开车 {@link #FREE_MAX_AGE} 还没落定 → 硬铺（记一次）。 */
 	private void freeStep(WheelHeightProbe probe, double dt) {
 		freeColliders(probe);
 		TrackChainPbd c = freeC;
@@ -3476,18 +3489,20 @@ public final class TrackUnwind {
 		freeCalm = c.moved() < CURL_SETTLE ? freeCalm + 1 : 0;
 		boolean onCar = false;
 		for (int i = 0; i < c.pins() && !onCar; i++) onCar = c.onWheel(i);
+		if (onCar) freeLeft = c.age();
 		// 落定 = 每个销都落稳冻住了（C R13 / R14：托在地面 / 已铺 / 冻住的链上静下来）；只看"这一 tick 挪得少"会在一圈立着的链刚开始塌、还慢的时候就铺
 		boolean all = true;
 		for (int i = 0; i < c.pins() && all; i++) all = c.frozen(i);
 		boolean calm = all && c.age() >= FREE_MIN_AGE && !onCar;
 		// 客户端那份（C R14 第一阶段）：自己不铺，等服务端铺完的结果到了，每个销以 {@link #GLIDE_V} 滑到服务端那块的两头，全到了按服务端位姿铺
 		// （服务端的结果一直没来：到期限后再等 4 s，自己铺）
-		if (follower && c.age() < FREE_MAX_AGE + 4.0) {
+		if (follower && (c.age() - freeLeft < FREE_MAX_AGE + 4.0 || onCar)) {
 			freeFollow(c);
 			return;
 		}
-		// 还搭在车上（协调定 C R12：被轮子托着的不算悬空）：不到期限也不硬铺——铺下就定在半空，车一走就悬着；接着按 PBD 挂在车上，滑下来再铺
-		if (!calm && (c.age() < FREE_MAX_AGE || onCar)) return;
+		// 还搭在车上（协调定 C R12：被轮子托着的不算悬空）：不到期限也不硬铺——铺下就定在半空，车一走就悬着；接着按 PBD 挂在车上，滑下来再铺。
+		// 期限从整条离开车那一刻起算（C R19）
+		if (!calm && (c.age() - freeLeft < FREE_MAX_AGE || onCar)) return;
 		if (!calm) forcedLays++;
 		double phx = Double.NaN, phz = 0.0;
 		for (int j = 0; j < plates; j++) {
@@ -4637,6 +4652,7 @@ public final class TrackUnwind {
 			u.freeC.start(u.pbdX, u.pbdY, u.pbdZ, u.pbdV, u.pbdTop, m0, d[t0 + 1], 0.05);
 			u.freeOn = true;
 			u.freeUsed = true;
+			u.freeLeft = d[t0 + 1];
 			// 正折方向按环带（读档时还没有环带：第一步再定，{@link #freeStep}）
 			u.freeSense = true;
 			return u;

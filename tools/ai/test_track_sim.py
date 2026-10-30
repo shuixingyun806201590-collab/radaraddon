@@ -2932,7 +2932,7 @@ public class TrackSimProbe {
     }
     // C R11 悬空断带（变更申请，用户 10-30「悬空摧毁履带就穿帮」）：车停稳后离地 2 / 5 格悬住（静止 / 0.3 m/s 慢降 / 2 m/s 平移），右侧
     // 断在上段正中 / 下段正中 / 诱导轮被打飞同一发断：整条链在重力下从轮上滑落（没被拉着的不贴轮，cling）、断后 ≤ 3 s 落到地上铺完（settleT）、
-    // 空中那截自然下垂（rigidDrop：带直角折的刚性竖直段 ≤ 2 块）、不悬空 / 不互插 / 帧间连续。跑 8 s（没铺完 settleT 记 99）
+    // 空中那截自然下垂（rigidDrop：带直角折的刚性竖直段 ≤ 2 块）、不悬空 / 不互插 / 帧间连续。跑 24 s（C R19 加长；没铺完 settleT 记 99）
     {
      double[] ups = {2.0, 5.0};
      String[] mvs = {"still", "sink", "move"}, brs = {"upper", "lower", "end"};
@@ -2973,11 +2973,13 @@ public class TrackSimProbe {
         out(sc, "settleBound", Math.min(6.0, 1.3 * est));
        }
       }
-      double settle = 99.0;
-      for (int t = 0; t < 60 * 8; t++) {
+      double settle = 99.0, leftT = 0.0;
+      // C R19：搭着 / 被车带着走的链照算不铺，场景加长到 24 s（不算放宽）
+      for (int t = 0; t < 60 * 24; t++) {
        p.tick();
-       // C R18：settleT 量到整条静下来那一刻（睡的窗口开始；规则铺法 = 铺完那一刻）
-       if (u != null && u.state() == TrackUnwind.DONE && settle > 98.0) settle = (t + 1) * DT - u.sinceStill();
+       // C R19：settleT 从整条离开车（最后一个销不再碰车轮）那一刻起量；C R18：量到整条静下来那一刻（睡的窗口开始；规则铺法 = 铺完那一刻）
+       if (u != null && u.onVehicle()) leftT = (t + 1) * DT;
+       if (u != null && u.state() == TrackUnwind.DONE && settle > 98.0) settle = Math.max(0.0, (t + 1) * DT - u.sinceStill() - leftT);
       }
       // C R16 ②：链搭在车的轮子上、两头着地、静着（静止 / 慢降）= 挂在车上是物理真实，同 R13 ① 免 done / settleT
       if (u != null && mi != 2 && u.state() != TrackUnwind.DONE && u.drapedRest()) out(sc, "drape", 1);
@@ -2998,7 +3000,7 @@ public class TrackSimProbe {
     // C R15 ④ 悬空整条落到一半存档 / 区块卸载再读回（冻住的销、试探这些物理状态不存；不加 NBT 键、不改 TrackUnwindData 版本）：2 / 5 格悬住、
     // 静止、诱导轮同一发断，落下得最多的销落过悬高一半那一刻（PBD 关着照规则铺时：断后 1 s）按存档往返重建（TrackUnwind.save → load，同
     // TrackBlockEntity.write / read）；读不回 → 同方块实体重新断带（链从轮上重落一遍）。量读回那一下画面跳了多远（resumed = 读回了、≤ 1 cm）、
-    // 之后铺完没有（done、settleT 从断起算）、落地链条悬空 / 陷地 / 互插
+    // 之后铺完没有（done、settleT 从整条离开车起算，C R19）、落地链条悬空 / 陷地 / 互插
     for (int hi = 0; hi < 2; hi++) {
      double up = hi == 0 ? 2.0 : 5.0;
      String sc = "airSave_" + kind.id + "_" + (int) up;
@@ -3010,10 +3012,11 @@ public class TrackSimProbe {
      p.run(0.5); p.measure = true;
      TrackUnwind u = p.shootEnd(1, true, 42, p.shellAt(1, true, 200.0, 0.0), TrackDamage.BIG_AP, 0.3);
      p.snapTag = "airSave" + (int) up;
-     double settle = 99.0, saveAt = -1, jump = Double.NaN;
+     double settle = 99.0, saveAt = -1, jump = Double.NaN, leftT = 0.0;
      int reloaded = 0, freeAtSave = 0;
-     for (int t = 0; t < 60 * 8 && u != null; t++) {
+     for (int t = 0; t < 60 * 24 && u != null; t++) {
       p.tick();
+      if (u.onVehicle()) leftT = (t + 1) * DT;
       double fd = u.fallDrop(0);
       if (saveAt < 0 && u.state() == TrackUnwind.LAYING && (fd >= 0.5 * up || !(fd >= 0.0) && t + 1 >= 60)) {
        saveAt = (t + 1) * DT;
@@ -3039,7 +3042,7 @@ public class TrackSimProbe {
        int skip = freeAtSave == 1 ? 0 : TrackUnwind.TAIL;
        for (int j = skip; j < n - skip; j++) jump = Math.max(jump, Math.sqrt(Math.pow(P1[j][0] - P2[j][0], 2) + Math.pow(P1[j][1] - P2[j][1], 2) + Math.pow(P1[j][2] - P2[j][2], 2)));
       }
-      if (u.state() == TrackUnwind.DONE && settle > 98.0) settle = (t + 1) * DT - u.sinceStill();
+      if (u.state() == TrackUnwind.DONE && settle > 98.0) settle = Math.max(0.0, (t + 1) * DT - u.sinceStill() - leftT);
      }
      p.common(sc);
      out(sc, "saveAt", saveAt); out(sc, "freeAtSave", freeAtSave); out(sc, "reloaded", reloaded); out(sc, "saveJump", jump);
@@ -3934,7 +3937,7 @@ GATES = [
 ] + [
     ("airUnwind_", "broke", ">=", 1, "TR-5 C R11 悬空断带场景有效：确实断了"),
     ("airUnwind_", "done", ">=", 1, "TR-5 C R11 悬空断带（用户 10-30「悬空摧毁履带就穿帮」）：整条链从轮上滑落、掉到地上铺完"),
-    ("airUnwind_", "settleT", "<=", 3.0, "TR-5 C R11 悬空断带：断后 ≤ 3 s 落到地上落稳（铺完）（C R13：5 格端轮断静止 / 慢降按 (滑完上段 + 自由落体) × 1.3、≤ 6 s；下段正中对称断静止 / 慢降免）"),
+    ("airUnwind_", "settleT", "<=", 3.0, "TR-5 C R11 悬空断带：断后 ≤ 3 s 落到地上落稳（铺完）（C R19：从整条离开车那一刻起量到静下来；C R13：5 格端轮断静止 / 慢降按 (滑完上段 + 自由落体) × 1.3、≤ 6 s；下段正中对称断静止 / 慢降免）"),
     ("airUnwind_", "cling", "<=", 0, "TR-5 C R11 悬空断带：没被拉着的不贴轮（同 C R4 cling）"),
     ("airUnwind_", "rigidDrop", "<=", 2, "TR-5 C R11 悬空断带：空中那截自然下垂——不许超过 2 块的刚性直线竖段 + 直角折（相邻 3 块转角、竖直段长）"),
     ("airUnwind_", "float", "<=", 0.02, "TR-5 C R11 悬空断带：落地链条不悬空 ≤ 2 cm"),
