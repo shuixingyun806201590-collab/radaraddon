@@ -3,7 +3,7 @@
 - 状态：实现及离线验证完成，待主会话审查、实机验收；来源：用户 10-30 本轮完整执行指令，直接授权实现。
 - 执行：本会话；审查：主会话 Claude（未审）；构建负责人：本会话（临时类路径对照，不部署）。
 - 基线：`integrate-20261014@698a09f9b48e6289a0c4898f91147442056d80f3`；分支 `feat/fab-umpk`，已 merge `origin/art/fab-glide-kit@c8dc340b`，不改历史。
-- 源码提交：本卡所在 `feat/fab-umpk` 提交；美术合并 `abf7766f`。只推本分支，不合整合线/main，不开 PR、不部署。
+- 源码提交：`feat/fab-umpk@ed633a42` 已推；美术合并 `abf7766f`。只推本分支，不合整合线/main，不开 PR、不部署。
 - owner/范围：`munitions/heavy/`、新资源、`LaserPodRackScan` 的重弹分类、`AirborneRackFirePacket` 无点投放门、`MissileGuidanceSystem.register` GPS-only 排除、`RadarAddonNetwork` 协议标识、测试/美术转换/本卡及索引。AI/战役/旧弹气动、旧模型和旧注册 ID 不改。
 - 技术卡已查：TK-008 游戏速度；模型/能量/GPS/网络经验已读。专责数值由本会话实现并提交主会话审查，不冒充独立验收。
 
@@ -37,7 +37,7 @@
 8. 整合测试名单G节：倒挂、展翼滚转、GPS、无点、旧弹不变；实机均待验。
 
 ## 5 自检
-- [ ] 推送；[x] 编译对照；[x] 数值/接线/资产/变异；[x] 回归（含基线失败核对）；[x] workspace预算；[x] 经验/交接；[x] 游戏清单。独立审查及实机待验。
+- [x] 推送；[x] 编译对照；[x] 数值/接线/资产/变异；[x] 回归（含基线失败核对）；[x] workspace预算；[x] 经验/交接；[x] 游戏清单。独立审查及实机待验。
 
 ## 6 结果
 证据及复跑命令：[验证目录](evidence/2026-10-30-fab-umpk/README.md)。
