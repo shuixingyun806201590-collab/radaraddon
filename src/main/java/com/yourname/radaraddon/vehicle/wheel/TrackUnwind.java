@@ -2742,6 +2742,7 @@ public final class TrackUnwind {
 		double rc = curlC[e][3], sA = curlC[e][4], ox = swingHx[e], oz = swingHz[e], u = curlU[e], uc = Math.max(u, sA);
 		double total = Math.max(0.0, n * step / 16.0), top = curlTop[e], tc = uc - sA;
 		curlBase(e, ja, ox, oz, total + 4.0 * rc);
+		boolean steepAnchor = curlBN[e] > 1 && ia >= 0 && Math.abs(laid.pitch(ia)) > CURL_STEEP_ANCHOR;
 		curlTc[e] = tc;
 		curlBaseAt(e, tc, curlTmp2);
 		double cbx = curlTmp2[0], cbz = curlTmp2[1], ctx = curlTmp2[2], ctz = curlTmp2[3];
@@ -2759,6 +2760,8 @@ public final class TrackUnwind {
 			double lam = total * i / ns, qx, qy, qz;
 			// 这一点在第几块上（链上邻块不算支承：锚那块与挂着的头一块销在一起）
 			int jj = (int) Math.min(n - 1, Math.floor(lam / (2.0 * hp)));
+			// 折回叠在一块斜着的锚板上（倒车过坎时搭上坎的那块）：头一块该在的位置里锚那块算支承（平的锚板照旧不算：销在一起）
+			int jt = jj == 0 && steepAnchor ? -1 : e == 0 ? a - laidF - 1 - jj : b + laidR + jj;
 			jj = e == 0 ? a - laidF - 1 - jj : b + laidR + jj;
 			if (i == 0) {
 				qx = anchorX[e];
@@ -2779,7 +2782,7 @@ public final class TrackUnwind {
 				curlBaseAt(e, lam, curlTmp2);
 				qx = curlTmp2[0];
 				qz = curlTmp2[1];
-				qy = curlRest(qx, qz, top, probe, jj);
+				qy = curlRest(qx, qz, top, probe, jt);
 			} else {
 				double t = (lam - tc) / rc;
 				qx = cbx + ctx * rc * Math.sin(t);
@@ -2834,7 +2837,8 @@ public final class TrackUnwind {
 				double g2 = ground(xs[r], zs[r], ys[q] + 0.3, probe, curlJ[q]);
 				if (!(g2 <= gq)) gq = g2;
 			}
-			curlLift[q] = q == 0 || !Double.isFinite(gq) ? 0.0 : Math.max(0.0, gq + laid.bottomOff - ys[q]);
+			// 多留 {@link #CURL_GAP}（板是两销间的直线：搭在斜着的板上时比折线上那几点往里切一点）
+			curlLift[q] = q == 0 || !Double.isFinite(gq) ? 0.0 : Math.max(0.0, gq + laid.bottomOff + CURL_GAP - ys[q]);
 		}
 		for (int pass = 0; pass < 2; pass++) {
 			for (int q = 1; q < k; q++) {
@@ -3069,6 +3073,10 @@ public final class TrackUnwind {
 	/** {@link #curlStart}：锚比 D 低过 {@link #CURL_DEEP} m（垂在坑里）= 不滚、顺着地面路径躺（{@link #curlShape}）。 */
 	private final boolean[] curlDeep = new boolean[2];
 	private static final double CURL_DEEP = 0.15;
+	/** {@link #curlShape}：锚板俯仰过这么多 rad 算斜着（折回叠上去时它算支承）。 */
+	private static final double CURL_STEEP_ANCHOR = 0.3;
+	/** {@link #curlShape}：折线离下面的地面 / 已铺的板多留的 m。 */
+	private static final double CURL_GAP = 0.004;
 	/** {@link #curlShape}：上一 tick 的折线（抬之前，世界 m，按离锚的长等分）、点数（0 = 刚开始，取起始折线）；这一 tick 各点都已到该在的地方。 */
 	private final double[][] curlQX = new double[2][162], curlQY = new double[2][162], curlQZ = new double[2][162];
 	private final int[] curlQN = new int[2];
