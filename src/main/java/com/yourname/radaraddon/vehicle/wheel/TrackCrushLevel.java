@@ -1,0 +1,79 @@
+package com.yourname.radaraddon.vehicle.wheel;
+
+import com.yourname.radaraddon.destruction.WeaponDestructionService;
+import com.yourname.radaraddon.radionet.MiluStrikeOps;
+import com.yourname.radaraddon.strike.StrikeZoneOps;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.fml.ModList;
+
+/**
+ * TR-6 G R2 {@link TrackCrushWorld} 的游戏实现：服务端主线程，一个真实世界（调用方先 {@code VsPhysics.isLiveLevel}），
+ * 只读已加载区块（{@code getChunkNow}，不为查询去加载）。顶层类，用完即弃（不跨 tick 存）。
+ * <p>
+ * 方块事实（原 TrackCrushService.facts，G R1 起）：在不在船上（{@link VsPhysics#shipAt}：船坞方块一律不拆，本船、别的船都一样）、
+ * 空气 / 流体 / 方块实体 / 碰撞箱 / 硬度、天然地形、项目破坏保护（米卢打击区、打击区、装了 CBC 再看它的禁止方块破坏）。
+ */
+public final class TrackCrushLevel implements TrackCrushWorld {
+	private final ServerLevel level;
+	private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+	public TrackCrushLevel(ServerLevel level) {
+		this.level = level;
+	}
+
+	@Override
+	public boolean loaded(int x, int y, int z) {
+		return level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null;
+	}
+
+	@Override
+	public boolean solid(int x, int y, int z) {
+		if (!loaded(x, y, z)) return false;
+		cursor.set(x, y, z);
+		BlockState st = level.getBlockState(cursor);
+		return !st.isAir() && !st.getCollisionShape(level, cursor).isEmpty();
+	}
+
+	@Override
+	public double top(int x, int y, int z) {
+		if (!loaded(x, y, z)) return 0.0;
+		cursor.set(x, y, z);
+		BlockState st = level.getBlockState(cursor);
+		if (st.isAir()) return 0.0;
+		VoxelShape shape = st.getCollisionShape(level, cursor);
+		return shape.isEmpty() ? 0.0 : shape.max(Direction.Axis.Y);
+	}
+
+	@Override
+	public TrackCrushBlock block(int x, int y, int z, int thick) {
+		if (!loaded(x, y, z)) return new TrackCrushBlock(false, false, false, false, false, false, -1.0, TrackCrush.THICK_MAX + 1, false, true);
+		BlockPos p = new BlockPos(x, y, z);
+		BlockState st = level.getBlockState(p);
+		boolean air = st.isAir();
+		boolean solid = !air && !st.getCollisionShape(level, p).isEmpty();
+		return new TrackCrushBlock(true, VsPhysics.shipAt(level, p) != null, air, !st.getFluidState().isEmpty(), st.hasBlockEntity(), solid,
+				st.getDestroySpeed(level, p), thick, terrain(st), guarded(p));
+	}
+
+	/** TR-6 G R1 天然地形方块（土堆 / 山坡的料）：泥土类、沙、天然石头（含深板岩 / 下界岩）、菌岩、砂砾、黏土、泥巴、雪块、灵魂沙土、末地石、方解石。 */
+	static boolean terrain(BlockState st) {
+		return st.is(BlockTags.DIRT) || st.is(BlockTags.SAND) || st.is(BlockTags.BASE_STONE_OVERWORLD) || st.is(BlockTags.BASE_STONE_NETHER)
+				|| st.is(BlockTags.NYLIUM) || st.is(Blocks.GRAVEL) || st.is(Blocks.CLAY) || st.is(Blocks.MUD) || st.is(Blocks.SNOW_BLOCK)
+				|| st.is(Blocks.SOUL_SAND) || st.is(Blocks.SOUL_SOIL) || st.is(Blocks.END_STONE) || st.is(Blocks.CALCITE);
+	}
+
+	/** 项目破坏服务的保护：米卢打击区、打击区；装了 CBC 再看它的"禁止方块破坏"（同 WeaponDestructionService.mayAlterSurface）。 */
+	private boolean guarded(BlockPos p) {
+		Vec3 c = Vec3.atCenterOf(p);
+		if (!MiluStrikeOps.mayBreakAt(level, c) || StrikeZoneOps.protectsBlocks(level, c.x, c.z)) return true;
+		return ModList.get().isLoaded("createbigcannons") && !WeaponDestructionService.mayAlterSurface(level, p);
+	}
+}
