@@ -20,6 +20,8 @@
 
 - [TK-007](TK-007-radar-console.md)：DIY 雷达操作台架构（面板 4×4 格、核心唯一 tick、部件清单、接线模型：5 种信号/端口/扇入扇出/无环/全量求值、`radaraddon:console` 通道 7 包、新 NBT 键、核心端口表、席位、CRT 琥珀调色板）；PL-008 D1–D6 的唯一事实来源；A3 线走背面 + 3D 部件见 §3.10/§18。
 
+- [TK-008](TK-008-game-scale-speeds.md)：游戏尺度速度口径（用户 10-30）：喷气战斗机约 100 m/s、螺旋桨飞机约 60 m/s、音速 100 m/s、音爆只在 100 m/s 响一声；只记数据，AI 速度未按此改。
+
 ## 美术参考
 
 - [TK-ART-001：MC 像素材质与配色](TK-ART-001-minecraft-pixel-materials.md)：Create Palettes、四阶外壳、像素色阶、UV、登机梯不贴合 MC；用户参考已记录，模型视觉仍待确认。
