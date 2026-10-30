@@ -108,5 +108,7 @@
 | G5 | 旧型号回归 | 同一机速/高度/朝向分别投原 FAB-3000、FAB-9000、GBU-57，GBU再测GPS/激光 | 旧模型/贴图/自由落体/GBU制导与改前一致，没有新增翼面；旧存档型号不串 |
 | G6 | 多人/重载 | 飞行超过36 tick后让另一玩家进入追踪范围；保存退出再加载仍在飞行的新弹 | 新观察者直接看到展开朝上姿态，不重播折翼；服务器掌握位移、双端姿态平滑；水中/入土后不被滑翔速度覆盖 |
 
+- **G1 PERF2**（`feat/perf2-terrain-spawn`，合线后测）刷 AI 舰时无 >500 ms 尖峰：`/campaign` 让舰船增援在 1.8 km 外成真；看 `latest.log` 有 `Campaign spawn of … took N ms in TAOV`、其后不再紧跟第二个 `Campaign tick >500 ms` 与 `Can't keep up`（单艘 9 Mt 级大船本身仍可能 >1 s，属 TAOV 建船、见[卡](2026-10-30-perf2-terrain-taov-spawn.md)第 7 段）。spark 对比：同存档同场景（4 艘以上 AI 舰远离玩家巡航 5 min），旧 jar 与新 jar 各 `/spark profiler start --thread *` 300 s，比 `CampaignTerrain.genHeight`/`seaFloor` 占服务端线程百分比（旧 3.7%/2.4%）和 `radaraddon-base-height-ship` 线程是否出现；`/spark tickmonitor` 记 >500 ms tick 数。
+
 ## 反馈方式
 每条写"过 / 不过 + 现象"，不过的附截图和 `latest.log`（09:00 后整段）；性能问题附 spark 链接。

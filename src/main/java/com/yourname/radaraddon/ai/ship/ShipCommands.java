@@ -46,6 +46,7 @@ public final class ShipCommands {
 	private static int list(CommandSourceStack src) {
 		List<Long> active = ShipDriver.active();
 		say(src, "舰船 AI 在驾驶 " + active.size() + " 艘船（战役舰 + 玩家核心舰）" + (active.isEmpty() ? "" : "：" + active));
+		say(src, ShipDepth.stats(src.getLevel())); // PERF2-T: chart probes on the server thread vs the worker
 		return active.size();
 	}
 
