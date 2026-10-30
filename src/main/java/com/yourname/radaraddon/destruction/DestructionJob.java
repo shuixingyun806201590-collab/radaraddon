@@ -128,6 +128,17 @@ public final class DestructionJob {
     private Map<String,Set<Long>> brokenAt;
     private int settleIndex;
     private boolean settled;
+    /**
+     * BLAST-6 wedge watchdog, transient. stallSince: the tick the current run of waiting steps began (Long.MIN_VALUE: its last step
+     * made progress). waitReason: what the last wait was on (WAIT_*). expired: the stall timeout ran out or an OP kicked it; from then
+     * on a cell it cannot reach is skipped (counted in skipped) instead of waited on, so it finishes and releases its leases and F1 hold.
+     */
+    long stallSince=Long.MIN_VALUE;
+    String waitReason;
+    boolean expired;
+    int skipped;
+    static final String WAIT_TERRAIN="terrain-chunk",WAIT_LEASE="terrain-lease",WAIT_SHIP="ship-chunk",WAIT_TRANSFORM="ship-transform",
+        WAIT_SHIPS="ship-domain",WAIT_COOKOFF="cookoff-ship",WAIT_DIMENSION="dimension";
 
     /**
      * TR-6 H R1 (track plates): where the jet line (request direction from this cell's domain origin) enters the cell, in that domain's
@@ -193,6 +204,18 @@ public final class DestructionJob {
         double ar=job.request.profile().radius(),br=x.request.profile().radius();Vec3 a=job.request.center(),b=x.request.center();
         if(!DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))return false;
         return x.started()||x.createdTick<job.createdTick||x.createdTick==job.createdTick&&x.seq<job.seq;
+    }
+
+    /** BLAST-6: status label. */
+    String kind(){return contact?"contact":deferredCookoff!=null?"cookoff":background?"saved":"blast";}
+    /** BLAST-6: status label: the phase and its cursor. */
+    String phase(){
+        if(deferredCookoff!=null)return "cookoff";
+        if(!pendingShips.isEmpty())return "ships";
+        if(ray<request.profile().rays())return "rays "+ray+"/"+request.profile().rays();
+        if(commits==null||!eventsFiltered)return "filter";
+        if(commit<commits.size())return "commit "+commit+"/"+commits.size();
+        return "settle";
     }
 
     /** BLAST-3: waiting on terrain chunk {@code chunk} of {@code dim}; the scheduler leaves it alone until that chunk is loaded. */

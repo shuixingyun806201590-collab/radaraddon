@@ -18,7 +18,9 @@
 
 - [TK-006](TK-006-taov-ai-flight-control.md)：TAOV AI/飞控（池船体、AI_INFO 蓝图名、同队不打、接管与单位、虚空挂架 vs 实体、飞控律 wm/推力/抗重力、已纠正旧结论）；已按反编译核实，S0 持杆者已推。
 
-- [TK-007](TK-007-radar-console.md)：DIY 雷达操作台架构（面板 4×4 格、核心唯一 tick、部件清单、接线模型：5 种信号/端口/扇入扇出/无环/全量求值、`radaraddon:console` 通道 7 包、新 NBT 键、核心端口表、席位、CRT 琥珀调色板）；PL-008 D1–D6 的唯一事实来源，无代码。
+- [TK-007](TK-007-radar-console.md)：DIY 雷达操作台架构（面板 4×4 格、核心唯一 tick、部件清单、接线模型：5 种信号/端口/扇入扇出/无环/全量求值、`radaraddon:console` 通道 7 包、新 NBT 键、核心端口表、席位、CRT 琥珀调色板）；PL-008 D1–D6 的唯一事实来源；A3 线走背面 + 3D 部件见 §3.10/§18。
+
+- [TK-008](TK-008-game-scale-speeds.md)：游戏尺度速度口径（用户 10-30）：喷气战斗机约 100 m/s、螺旋桨飞机约 60 m/s、音速 100 m/s、音爆只在 100 m/s 响一声；只记数据，AI 速度未按此改。
 
 ## 美术参考
 
@@ -29,5 +31,7 @@
 - 网络包编号超 256 → [网络容量](../lessons/network-capacity.md)
 - CBC/TAOV 炮弹鱼雷在船坞坐标里消失 → [飞行弹坐标](../lessons/projectile-shipyard.md)
 - 吊舱视线与服务端不一致、锁不上、丢锁 → [吊舱稳像/跟踪](../lessons/eo-gimbal-stab-track.md)
+
+- [TK-009](TK-009-destruction-wedge.md)：破坏队列卡死到重启（不破坏、船不掉块）；等待无上限 + F1 让行链 + 租约续不完；停滞超时/看门狗/`/radar_destruction`，替身通过，实机待验。
 
 - [TK-ACM](TK-ACM-native-lifetime.md)：体素原生页租约/超时/重复关闭，源码回归通过，游戏待验。

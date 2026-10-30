@@ -1,0 +1,20 @@
+package com.yourname.radaraddon.campaign.road;
+
+/**
+ * The real ground a section is built on (loaded chunks in the game, the synthetic height field offline). Column classes
+ * follow CampaignBases.clearable: natural blocks may be cleared or replaced, anything that looks like a player's stays.
+ */
+public interface RoadGroundProbe {
+    int AIR = 0, FLUID = 1, PLANT = 2, NATURAL = 3, KEEP = 4;
+
+    /** First free y above the real ground (through vegetation and leaves; water counts as free). */
+    int floor(int x, int z);
+
+    /** What stands at a block: AIR, FLUID, PLANT (replaceable / leaves / logs), NATURAL (dirt, stone, sand...), KEEP (player, block entity, protected, bedrock). */
+    int classify(int x, int y, int z);
+
+    /** Lowest and highest buildable y. */
+    int minY();
+
+    int maxY();
+}

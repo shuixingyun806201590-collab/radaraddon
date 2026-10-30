@@ -1,0 +1,113 @@
+package com.yourname.radaraddon.ai.ground.tac;
+
+/**
+ * GV-4: one AI tank's sense + tactics facade (pure), ticked every game tick by the game side ({@code GroundTacUnit}) or the bench:
+ * <ol>
+ * <li>every {@code sensePeriod} ticks (phase by vehicle id): {@link GroundSense#tick} on this tick's candidates, platoon share
+ * ({@link GroundPlatoonNet#report} / {@link GroundPlatoonNet#merge}), then {@link GroundPlanner#plan};</li>
+ * <li>every tick: the order is applied — gun on the predicted target (or travel lock), {@code fire()} when the order permits and the gunnery
+ * is ready (shots counted per firing position), goTo / halt / face / cap to the nav port when they changed.</li>
+ * </ol>
+ * Wall-clock of both parts is accumulated in {@link #nanos} (PL-007 budget: ≤ 0.15 ms per vehicle per tick on average). Top-level class.
+ */
+public final class GroundTactician {
+	public final int id;
+	public final GroundTacRules rules;
+	public final GroundMemory memory;
+	public final GroundSense sense;
+	public final GroundPlanner planner;
+	public final GroundOrder order = new GroundOrder();
+	private final double[] aim = new double[3];
+	private double faceSent = Double.NaN, capSent = Double.NaN;
+	/** Report: wall-clock (ns) and ticks of the sense + tactics work; shots, shots refused by the lane rule, shots without own line of sight. */
+	public long nanos, ticks, shots, laneRefusals;
+
+	public GroundTactician(int id, GroundTacRules rules) {
+		this.id = id;
+		this.rules = rules;
+		this.memory = new GroundMemory(rules.maxTracks);
+		this.sense = new GroundSense(rules);
+		this.planner = new GroundPlanner(rules);
+	}
+
+	/**
+	 * One game tick.
+	 * @param p      this tick's picture (own state; the tactician reads the gun fields from {@code gun} itself)
+	 * @param obs    candidates (already friend-or-foe filtered), {@code nObs} of them; only read on sense ticks
+	 * @param net    platoon share (null when alone); {@code member} this vehicle's index in it
+	 * @return true when the planner ran this tick
+	 */
+	public boolean tick(GroundPicture p, GroundObs[] obs, int nObs, GroundSight sight, GroundSightBudget budget, GroundDrivable drv, GroundRoadGraph roads,
+			GroundPlatoonNet net, int member, GroundGunPort gun, GroundNavPort nav) {
+		long t0 = System.nanoTime();
+		long now = p.t;
+		ticks++;
+		p.gunReady = gun.ready();
+		p.ammo = gun.ammo();
+		p.aimError = gun.aimError();
+		p.navArrived = nav.arrived();
+		p.navFailed = nav.failed();
+		p.navDriving = nav.driving();
+		boolean planned = false;
+		if (now - memory.lastSenseTick >= rules.sensePeriod && Math.floorMod(now + id, rules.sensePeriod) == 0 || memory.lastSenseTick == Long.MIN_VALUE) {
+			double g = sight.ground(p.x, p.z);
+			double eyeY = (Double.isNaN(g) ? p.y - 1.0 : g) + rules.eyeHeight;
+			sense.tick(memory, now, p.x, eyeY, p.z, obs, nObs, sight, budget);
+			if (net != null) {
+				net.position(member, p.x, p.z);
+				net.report(member, memory, now, rules.memoryTtl);
+				net.merge(member, memory, now, rules.memoryTtl);
+			}
+			planner.plan(p, memory, order, sight, drv, roads, net, member);
+			if (net != null) net.report(member, memory, now, rules.memoryTtl);   // the mode just chosen (engaging whom) for the flank rule
+			planned = true;
+			// movement orders are applied on planning ticks only (goTo re-plans the route)
+			if (order.halt) nav.halt();
+			if (order.newGoal && !Double.isNaN(order.goalX)) nav.goTo(order.goalX, order.goalZ);
+			if (!sameAngle(order.faceHeading, faceSent)) {
+				nav.face(order.faceHeading);
+				faceSent = order.faceHeading;
+			}
+			if (!(Double.isNaN(order.speedCap) && Double.isNaN(capSent)) && order.speedCap != capSent) {
+				nav.cap(order.speedCap);
+				capSent = order.speedCap;
+			}
+		}
+		// every tick: the gun
+		GroundTrack t = memory.target();
+		if (t != null && order.aimId == t.id && t.age(now) <= rules.memoryTtl) {
+			t.predict(now, rules.maxLead, aim);
+			order.aimVel[0] = t.vx;
+			order.aimVel[1] = t.vy;
+			order.aimVel[2] = t.vz;
+			gun.aimAt(aim, order.aimVel, t.radius);
+			if (order.fire && gun.ready()) {
+				if (planner.laneClear(p, aim[0], aim[2])) {
+					if (gun.fire()) {
+						shots++;
+						memory.shots++;
+						memory.shotsAtPos++;
+						t.shots++;
+					}
+				} else {
+					laneRefusals++;
+				}
+			}
+		} else {
+			gun.hold();
+		}
+		nanos += System.nanoTime() - t0;
+		return planned;
+	}
+
+	private static boolean sameAngle(double a, double b) {
+		if (Double.isNaN(a) && Double.isNaN(b)) return true;
+		if (Double.isNaN(a) || Double.isNaN(b)) return false;
+		return Math.abs(GroundPlanner.wrap(a - b)) < 1.0e-9;
+	}
+
+	/** Average wall-clock per tick (ms). */
+	public double msPerTick() {
+		return ticks == 0 ? 0.0 : nanos / 1.0e6 / ticks;
+	}
+}

@@ -14,9 +14,12 @@ import net.minecraftforge.event.level.ExplosionEvent;
 /** Vanilla living-damage curve without running the vanilla block ray solver a second time. */
 public final class WeaponEntityBlast {
     private WeaponEntityBlast(){}
+    /** BLAST-6 status only (/radar_destruction status): living-damage blasts applied, entities hurt, game tick of the last one. */
+    static long applied,hurt,lastTick=Long.MIN_VALUE;
     public static void apply(ServerLevel level,Entity source,Vec3 center,float power){
         double reach=power*2;
         if(reach<=0)return;
+        applied++;lastTick=level.getGameTime();
         var explosion=new DestructionExplosion(level,source,center,power);
         var entities=new ArrayList<>(level.getEntities((Entity)null,new AABB(center,center).inflate(reach),e->e!=source));
         MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Detonate(level,explosion,entities));
@@ -25,6 +28,7 @@ public final class WeaponEntityBlast {
             double distance=Math.sqrt(entity.distanceToSqr(center))/reach;if(distance>1)continue;
             Vec3 direction=new Vec3(entity.getX()-center.x,entity.getEyeY()-center.y,entity.getZ()-center.z).normalize();
             double strength=(1-distance)*Explosion.getSeenPercent(center,entity);
+            hurt++;
             entity.hurt(level.damageSources().explosion(source,explosion.getIndirectSourceEntity()),(float)((strength*strength+strength)*.5*7*reach+1));
             double knock=entity instanceof LivingEntity living?ProtectionEnchantment.getExplosionKnockbackAfterDampener(living,strength):strength;
             entity.setDeltaMovement(entity.getDeltaMovement().add(direction.scale(knock)));

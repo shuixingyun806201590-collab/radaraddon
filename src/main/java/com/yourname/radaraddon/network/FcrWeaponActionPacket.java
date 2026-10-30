@@ -68,242 +68,254 @@ public class FcrWeaponActionPacket {
                 syncList(sl, player, pkt.fcrPos);
                 return;
             }
-            if (!fcr.isPowered()) {
-                player.displayClientMessage(Component.literal("§c火控未开机"), true);
-                return;
-            }
-
-            // 校验挂架仍在本船清单内（先取 kind，反辐射可无锁定）
-            List<LaserPodRackScan.Slot> slots = LaserPodRackScan.scan(sl, pkt.fcrPos, LaserPodRackScan.FCR_MAX_SLOTS);
-            LaserPodRackScan.Slot hit = null;
-            for (LaserPodRackScan.Slot s : slots) {
-                if (s.pos().equals(pkt.rackPos) && s.loaded()) {
-                    hit = s;
-                    break;
-                }
-            }
-            if (hit == null) {
-                player.displayClientMessage(Component.literal("§c武器不可用"), true);
-                syncList(sl, player, pkt.fcrPos);
-                return;
-            }
-            if (LaserPodRackScan.isOrdinanceKind(hit.kind())
-                    && com.yourname.radaraddon.navalfc.OrdinanceCicClaim.claimed(sl, pkt.rackPos)) {
-                player.displayClientMessage(Component.literal("§c该弹体已被射击计算机任务占用，先删除任务"), true);
-                syncList(sl, player, pkt.fcrPos);
-                return;
-            }
-            String deny = com.yourname.radaraddon.munition.MunitionLoad.denyReason(sl, pkt.rackPos, hit);
-            if (deny != null) {
-                player.displayClientMessage(Component.literal(deny), true);
-                syncList(sl, player, pkt.fcrPos);
-                return;
-            }
-
-            // Kh-38MT launches only on an infrared lock from the targeting pod (its launcher refuses anything else);
-            // say so instead of a bare "发射失败".
-            if (hit.kind() == LaserPodRackScan.KIND_KH38MT) {
-                player.displayClientMessage(Component.literal("§eKh-38MT 需在光电吊舱里红外锁定后发射（进吊舱 → 热像 → F 锁定 → 开火）"), true);
-                return;
-            }
-            // Fleet rounds carry their own kind (60..77); fire / lock rules follow the old kind they shared (FleetRackKinds.base).
-            byte baseKind = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind());
-            boolean isArm = baseKind == 15;
-            boolean isAaLauncher = baseKind == 21;
-            boolean isOrdinance = LaserPodRackScan.isOrdinanceKind(hit.kind());
-            boolean isRocket = LaserPodRackScan.isRocketKind(hit.kind());
-            boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
-            boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
-            boolean isLineCharge = LaserPodRackScan.isLineChargeKind(hit.kind());
-            boolean irAam = hit.kind() == 13 || hit.kind() == 16;
-            long targetId = fcr.getLockedShipId();
-            boolean permitted = player.containerMenu instanceof com.yourname.radaraddon.menu.TrackingRadarMenu menu
-                    && pkt.fcrPos.equals(menu.getBlockPos())
-                    && menu.stillValid(player);
-            com.yourname.radaraddon.guidance.aam.IrLaunchDecision ir = null;
-            if (irAam) {
-                // 火控席没有 HUD 捕获会话（旧版永远"预热中"发不出去）：按挂架光轴自主捕获，
-                // 没捕获就无锁发射，弹上导引头飞行中自己找热点（IR-R1）。
-                ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(sl, pkt.rackPos, (byte) hit.kind());
-                targetId = ir.captured() ? ir.targetId : 0L;
-                if (!ir.captured()) player.displayClientMessage(Component.literal("§e红外未捕获：无锁发射，导引头飞行中自寻"), true);
-            }
-            if (!permitted) {
-                player.displayClientMessage(Component.literal("§c不在火控席"), true);
-                return;
-            }
-            // 反辐射 / 舰载防空 / 火箭巢 / 热诱弹 / 非制导航弹 / 模块化弹 / 排雷索：允许无锁定发射
-            if (targetId == 0L && !irAam && !isArm && !isAaLauncher && !isRocket && !isDecoy && !isDumb && !isOrdinance && !isLineCharge) {
-                player.displayClientMessage(Component.literal("§c请先锁定目标"), true);
-                return;
-            }
-            if (targetId != 0L) {
-                player.getPersistentData().putLong("locked_ship", targetId);
-            }
-
-            Vec3 bindGps = targetId != 0L
-                    ? VsShipCache.get(sl, targetId).map(c -> c.pos()).orElse(null)
-                    : null;
-            com.yourname.radaraddon.airborne.PendingPgBind.begin(bindGps, targetId,
-                    ir != null ? ir.shotId : 0L, ir != null && ir.captured() ? ir.irCue : null);
-            var samIntent=new com.yourname.radaraddon.fleet.SamRadarIntent(player.getUUID(),pkt.fcrPos);
-            com.yourname.radaraddon.fleet.SamRadarScope.begin(samIntent);
-            boolean ok;
-            try {
-            if (LaserPodRackScan.isOrdinanceKind(hit.kind())) {
-                ok = com.yourname.radaraddon.ordnance.OrdinanceLaunch.tryFire(sl, pkt.rackPos,
-                        com.yourname.radaraddon.ordnance.OrdinanceFirePlan.sam(
-                                fcr.getGuidanceMode(), targetId, bindGps));
-                if (!ok) ok = LaserPodRackScan.fire(sl, pkt.rackPos);
-            } else {
-                ok = LaserPodRackScan.fire(sl, pkt.rackPos);
-                if (!ok) ok = LaserPodRackFire.fireDirect(sl, pkt.rackPos);
-            }
-            } finally {
-                com.yourname.radaraddon.airborne.PendingPgBind.end();
-                com.yourname.radaraddon.fleet.SamRadarScope.end();
-            }
-            if(ok && samIntent.reserved){
-                LaserPodRackScan.invalidateCacheNear(pkt.fcrPos);
-                player.displayClientMessage(Component.literal("§a发射程序已启动 → #"+targetId),true);
-                syncList(sl,player,pkt.fcrPos);
-                return;
-            }
-            Entity irSpawned = com.yourname.radaraddon.airborne.PendingPgBind.spawned();
-            if (!ok) {
-                player.displayClientMessage(Component.literal("§c发射失败"), true);
-                return;
-            }
-            if (irAam && ir != null && ir.captured()) {
-                if (!com.yourname.radaraddon.airborne.PendingPgBind.committed()) {
-                    com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "missing");
-                    player.displayClientMessage(Component.literal("§c红外未交接"), true);
-                    return;
-                }
-                com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(irSpawned);
-                com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "bind", "entity");
-                LaserPodRackScan.invalidateCacheNear(pkt.fcrPos);
-                player.displayClientMessage(Component.literal("§a红外已交接"), true);
-                return;
-            }
-            LaserPodRackScan.invalidateCacheNear(pkt.fcrPos);
-            com.yourname.radaraddon.BreadMissileVsSafety.scheduleUnstickIfRidingMunition(sl, player);
-
-            Vec3 radarPos = VsShipCache.getBlockWorldPos(sl, pkt.fcrPos);
-            double range = 200;
-            if (targetId != 0L) {
-                Object ship = VS2ReflectionHelper.getShipById(sl, targetId);
-                if (ship != null) {
-                    AABB aabb = VS2ReflectionHelper.getShipAABB(ship);
-                    if (aabb != null) {
-                        Vec3 c = aabb.getCenter();
-                        range = radarPos.distanceTo(c);
-                    }
-                }
-            }
-
-            Entity munition = null;
-            if (isRocket || isDecoy || isDumb) {
-                // 无制导 / 诱饵 / 自由落体航弹，不绑雷达锁
-            } else if (isArm) {
-                munition = tagArmNearby(sl, pkt.rackPos, targetId);
-                if (munition == null) {
-                    final BlockPos rack = pkt.rackPos;
-                    final long tid = targetId;
-                    sl.getServer().tell(new net.minecraft.server.TickTask(sl.getServer().getTickCount() + 1, () -> {
-                        Entity late = tagArmNearby(sl, rack, tid);
-                        if (late != null) FcrStrikeTracker.attach(sl, player, pkt.fcrPos, late);
-                    }));
-                }
-            } else {
-                munition = tagNearby(sl, pkt.rackPos, targetId);
-                if (munition != null) {
-                    com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(munition);
-                    if (LaserPodRackScan.isOrdinanceKind(hit.kind())) {
-                        com.yourname.radaraddon.ordnance.OrdinanceLaunch.stampFromRadar(
-                                munition, fcr.getGuidanceMode(), targetId, bindGps);
-                    }
-                    ShipAimSelector.stampAim(sl, munition, targetId, null);
-                    if ((baseKind == 14 || baseKind == 17)
-                            && range > com.yourname.radaraddon.combat.CombatRangeConfig.FAR_AAM_ACTIVE_AFTER) {
-                        com.yourname.radaraddon.combat.MunitionFlightBudget.markFarActiveIns(munition);
-                    }
-                } else {
-                    final BlockPos rack = pkt.rackPos;
-                    final long tid = targetId;
-                    final byte kind = hit.kind();
-                    final byte lateBase = baseKind;
-                    final double fireRange = range;
-                    sl.getServer().tell(new net.minecraft.server.TickTask(sl.getServer().getTickCount() + 1, () -> {
-                        Entity late = tagNearby(sl, rack, tid);
-                        if (late != null) {
-                            try {
-                                if ((lateBase == 14 || lateBase == 17) && fireRange > com.yourname.radaraddon.combat.CombatRangeConfig.FAR_AAM_ACTIVE_AFTER) {
-                                    com.yourname.radaraddon.combat.MunitionFlightBudget.markFarActiveIns(late);
-                                }
-                                com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(late);
-                                if (LaserPodRackScan.isOrdinanceKind(kind)) {
-                                    com.yourname.radaraddon.ordnance.OrdinanceLaunch.stampFromRadar(
-                                            late, fcr.getGuidanceMode(), tid, bindGps);
-                                }
-                                ShipAimSelector.stampAim(sl, late, tid, null);
-                                FcrStrikeTracker.attach(sl, player, pkt.fcrPos, late);
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                    }));
-                }
-            }
-            // 与 MissileGuidanceSystem FlightProfile 大致对齐的有效地速 (m/s ≈ blocks/tick * 20)
-            // Named fleet rounds: their own range, speed and minimum safe range decide the envelope (FleetRackKinds, same as the heavy-SAM panel).
-            com.yourname.radaraddon.fleet.FleetRound named = sl.getBlockEntity(pkt.rackPos)
-                    instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity launcher ? launcher.kind().round : null;
-            float speed = named != null && named.speed > 0 ? (float) (named.speed * 20.0) : missileCruiseSpeedMps(hit.kind());
-            float etaSec = named != null && named.speed > 0
-                    ? com.yourname.radaraddon.fleet.FleetRackKinds.etaSec(named.speed, range)
-                    : (float) Math.max(1.2, Math.min(480.0, range / Math.max(8f, speed)));
-            if (hit.kind() == 8) etaSec *= 1.20f; // 攻顶弹道略长
-            if (hit.kind() == 3 || hit.kind() == 4 || hit.kind() == 6 || LaserPodRackScan.isBombKind(hit.kind())) etaSec *= 1.15f;
-            float maxR = named != null && named.range > 0 ? (float) named.range : weaponMaxRange(hit.kind(), sl, pkt.rackPos);
-            float minR = com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(hit.kind())
-                    ? com.yourname.radaraddon.fleet.FleetRackKinds.minRange(hit.kind()) : weaponMinRange(hit.kind());
-            // 明显超射程 / 安全距离内：TOI 仍播完，但结局直接判未命中
-            boolean preMiss = targetId != 0L
-                    && com.yourname.radaraddon.fleet.FleetRackKinds.envelope(maxR, minR, range) != 0;
-            long toiTarget = targetId != 0L ? targetId : -1L;
-            int munId = munition != null ? munition.getId() : 0;
-            UUID munUuid = munition != null ? munition.getUUID() : null;
-            float rx = Float.NaN, ry = Float.NaN, rz = Float.NaN, vx = 0f, vz = 0f;
-            if (munition != null) {
-                Vec3 r = munition.position().subtract(radarPos);
-                rx = (float) r.x;
-                ry = (float) r.y;
-                rz = (float) r.z;
-                Vec3 v = munition.getDeltaMovement().scale(20.0);
-                vx = (float) v.x;
-                vz = (float) v.z;
-            }
-            RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
-                    new FcrStrikeStatusPacket(pkt.fcrPos, toiTarget, hit.label(), etaSec, true, (byte) -1,
-                            -1f, -1f, -1f, 0f, munId, rx, ry, rz, vx, vz));
-            if ((isArm || isAaLauncher || isRocket || isDecoy || isDumb) && targetId == 0L) {
-                player.displayClientMessage(Component.literal("§a发射 " + hit.label()
-                        + (isDecoy ? " → 喷洒诱饵" : (isDumb ? " → 无制导投放" : (isRocket ? " → 无制导直射" : (isArm ? " → 自主寻源" : " → 红外/自主"))))
-                        + String.format("  TOI≈%.0fs", etaSec)), true);
-            } else {
-                player.displayClientMessage(Component.literal("§a发射 " + hit.label() + " → #" + targetId
-                        + String.format("  TOI %.0fs%s", etaSec, preMiss ? " §c(射程/安全距不利)" : "")), true);
-            }
-            syncList(sl, player, pkt.fcrPos);
-
-            // 超时兜底：实体还在时 tracker 不会按时钟结算
-            int delayTicks = Math.max(80, (int) (etaSec * 20f * 2.2f));
-            if (targetId != 0L && !isRocket && !isDecoy && !isDumb) {
-                FcrStrikeTracker.schedule(sl, player, pkt.fcrPos, targetId, hit.label(), delayTicks,
-                        munId, range, maxR, minR, speed, pkt.rackPos, munUuid);
-            }
+            fire(sl, player, fcr, pkt.fcrPos, pkt.rackPos, false);
         });
         ctx.get().setPacketHandled(true);
+    }
+
+    /**
+     * 发射一具挂架（原 action 1 全部流程，FC-1 抽出供操作台火控席复用）。{@code console = true}：由操作台核心代坐在席位上的
+     * 操作员发出，免"开着本火控界面"一门（距离 / 席位由核心自己校验）；其余检查（开机、挂架在本船清单、弹药就绪、
+     * 锁定要求、射击计算机占用、IR 自主捕获）与界面发射完全相同，提示照发给该操作员。
+     *
+     * @return 发射成功（含重型防空的"发射程序已启动"）
+     */
+    public static boolean fire(ServerLevel sl, ServerPlayer player, TrackingRadarBlockEntity fcr, BlockPos fcrPos, BlockPos rackPos, boolean console) {
+        if (!fcr.isPowered()) {
+            player.displayClientMessage(Component.literal("§c火控未开机"), true);
+            return false;
+        }
+
+        // 校验挂架仍在本船清单内（先取 kind，反辐射可无锁定）
+        List<LaserPodRackScan.Slot> slots = LaserPodRackScan.scan(sl, fcrPos, LaserPodRackScan.FCR_MAX_SLOTS);
+        LaserPodRackScan.Slot hit = null;
+        for (LaserPodRackScan.Slot s : slots) {
+            if (s.pos().equals(rackPos) && s.loaded()) {
+                hit = s;
+                break;
+            }
+        }
+        if (hit == null) {
+            player.displayClientMessage(Component.literal("§c武器不可用"), true);
+            syncList(sl, player, fcrPos);
+            return false;
+        }
+        if (LaserPodRackScan.isOrdinanceKind(hit.kind())
+                && com.yourname.radaraddon.navalfc.OrdinanceCicClaim.claimed(sl, rackPos)) {
+            player.displayClientMessage(Component.literal("§c该弹体已被射击计算机任务占用，先删除任务"), true);
+            syncList(sl, player, fcrPos);
+            return false;
+        }
+        String deny = com.yourname.radaraddon.munition.MunitionLoad.denyReason(sl, rackPos, hit);
+        if (deny != null) {
+            player.displayClientMessage(Component.literal(deny), true);
+            syncList(sl, player, fcrPos);
+            return false;
+        }
+
+        // Kh-38MT launches only on an infrared lock from the targeting pod (its launcher refuses anything else);
+        // say so instead of a bare "发射失败".
+        if (hit.kind() == LaserPodRackScan.KIND_KH38MT) {
+            player.displayClientMessage(Component.literal("§eKh-38MT 需在光电吊舱里红外锁定后发射（进吊舱 → 热像 → F 锁定 → 开火）"), true);
+            return false;
+        }
+        // Fleet rounds carry their own kind (60..77); fire / lock rules follow the old kind they shared (FleetRackKinds.base).
+        byte baseKind = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind());
+        boolean isArm = baseKind == 15;
+        boolean isAaLauncher = baseKind == 21;
+        boolean isOrdinance = LaserPodRackScan.isOrdinanceKind(hit.kind());
+        boolean isRocket = LaserPodRackScan.isRocketKind(hit.kind());
+        boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
+        boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
+        boolean isLineCharge = LaserPodRackScan.isLineChargeKind(hit.kind());
+        boolean irAam = hit.kind() == 13 || hit.kind() == 16;
+        long targetId = fcr.getLockedShipId();
+        boolean permitted = player.containerMenu instanceof com.yourname.radaraddon.menu.TrackingRadarMenu menu
+                && fcrPos.equals(menu.getBlockPos())
+                && menu.stillValid(player);
+        com.yourname.radaraddon.guidance.aam.IrLaunchDecision ir = null;
+        if (irAam) {
+            // 火控席没有 HUD 捕获会话（旧版永远"预热中"发不出去）：按挂架光轴自主捕获，
+            // 没捕获就无锁发射，弹上导引头飞行中自己找热点（IR-R1）。
+            ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(sl, rackPos, (byte) hit.kind());
+            targetId = ir.captured() ? ir.targetId : 0L;
+            if (!ir.captured()) player.displayClientMessage(Component.literal("§e红外未捕获：无锁发射，导引头飞行中自寻"), true);
+        }
+        if (!permitted && !console) {
+            player.displayClientMessage(Component.literal("§c不在火控席"), true);
+            return false;
+        }
+        // 反辐射 / 舰载防空 / 火箭巢 / 热诱弹 / 非制导航弹 / 模块化弹 / 排雷索：允许无锁定发射
+        if (targetId == 0L && !irAam && !isArm && !isAaLauncher && !isRocket && !isDecoy && !isDumb && !isOrdinance && !isLineCharge) {
+            player.displayClientMessage(Component.literal("§c请先锁定目标"), true);
+            return false;
+        }
+        if (targetId != 0L) {
+            player.getPersistentData().putLong("locked_ship", targetId);
+        }
+
+        Vec3 bindGps = targetId != 0L
+                ? VsShipCache.get(sl, targetId).map(c -> c.pos()).orElse(null)
+                : null;
+        com.yourname.radaraddon.airborne.PendingPgBind.begin(bindGps, targetId,
+                ir != null ? ir.shotId : 0L, ir != null && ir.captured() ? ir.irCue : null);
+        var samIntent=new com.yourname.radaraddon.fleet.SamRadarIntent(player.getUUID(),fcrPos);
+        com.yourname.radaraddon.fleet.SamRadarScope.begin(samIntent);
+        boolean ok;
+        try {
+        if (LaserPodRackScan.isOrdinanceKind(hit.kind())) {
+            ok = com.yourname.radaraddon.ordnance.OrdinanceLaunch.tryFire(sl, rackPos,
+                    com.yourname.radaraddon.ordnance.OrdinanceFirePlan.sam(
+                            fcr.getGuidanceMode(), targetId, bindGps));
+            if (!ok) ok = LaserPodRackScan.fire(sl, rackPos);
+        } else {
+            ok = LaserPodRackScan.fire(sl, rackPos);
+            if (!ok) ok = LaserPodRackFire.fireDirect(sl, rackPos);
+        }
+        } finally {
+            com.yourname.radaraddon.airborne.PendingPgBind.end();
+            com.yourname.radaraddon.fleet.SamRadarScope.end();
+        }
+        if(ok && samIntent.reserved){
+            LaserPodRackScan.invalidateCacheNear(fcrPos);
+            player.displayClientMessage(Component.literal("§a发射程序已启动 → #"+targetId),true);
+            syncList(sl,player,fcrPos);
+            return true;
+        }
+        Entity irSpawned = com.yourname.radaraddon.airborne.PendingPgBind.spawned();
+        if (!ok) {
+            player.displayClientMessage(Component.literal("§c发射失败"), true);
+            return false;
+        }
+        if (irAam && ir != null && ir.captured()) {
+            if (!com.yourname.radaraddon.airborne.PendingPgBind.committed()) {
+                com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "missing");
+                player.displayClientMessage(Component.literal("§c红外未交接"), true);
+                return false;
+            }
+            com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(irSpawned);
+            com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "bind", "entity");
+            LaserPodRackScan.invalidateCacheNear(fcrPos);
+            player.displayClientMessage(Component.literal("§a红外已交接"), true);
+            return true;
+        }
+        LaserPodRackScan.invalidateCacheNear(fcrPos);
+        com.yourname.radaraddon.BreadMissileVsSafety.scheduleUnstickIfRidingMunition(sl, player);
+
+        Vec3 radarPos = VsShipCache.getBlockWorldPos(sl, fcrPos);
+        double range = 200;
+        if (targetId != 0L) {
+            Object ship = VS2ReflectionHelper.getShipById(sl, targetId);
+            if (ship != null) {
+                AABB aabb = VS2ReflectionHelper.getShipAABB(ship);
+                if (aabb != null) {
+                    Vec3 c = aabb.getCenter();
+                    range = radarPos.distanceTo(c);
+                }
+            }
+        }
+
+        Entity munition = null;
+        if (isRocket || isDecoy || isDumb) {
+            // 无制导 / 诱饵 / 自由落体航弹，不绑雷达锁
+        } else if (isArm) {
+            munition = tagArmNearby(sl, rackPos, targetId);
+            if (munition == null) {
+                final BlockPos rack = rackPos;
+                final long tid = targetId;
+                sl.getServer().tell(new net.minecraft.server.TickTask(sl.getServer().getTickCount() + 1, () -> {
+                    Entity late = tagArmNearby(sl, rack, tid);
+                    if (late != null) FcrStrikeTracker.attach(sl, player, fcrPos, late);
+                }));
+            }
+        } else {
+            munition = tagNearby(sl, rackPos, targetId);
+            if (munition != null) {
+                com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(munition);
+                if (LaserPodRackScan.isOrdinanceKind(hit.kind())) {
+                    com.yourname.radaraddon.ordnance.OrdinanceLaunch.stampFromRadar(
+                            munition, fcr.getGuidanceMode(), targetId, bindGps);
+                }
+                ShipAimSelector.stampAim(sl, munition, targetId, null);
+                if ((baseKind == 14 || baseKind == 17)
+                        && range > com.yourname.radaraddon.combat.CombatRangeConfig.FAR_AAM_ACTIVE_AFTER) {
+                    com.yourname.radaraddon.combat.MunitionFlightBudget.markFarActiveIns(munition);
+                }
+            } else {
+                final BlockPos rack = rackPos;
+                final long tid = targetId;
+                final byte kind = hit.kind();
+                final byte lateBase = baseKind;
+                final double fireRange = range;
+                sl.getServer().tell(new net.minecraft.server.TickTask(sl.getServer().getTickCount() + 1, () -> {
+                    Entity late = tagNearby(sl, rack, tid);
+                    if (late != null) {
+                        try {
+                            if ((lateBase == 14 || lateBase == 17) && fireRange > com.yourname.radaraddon.combat.CombatRangeConfig.FAR_AAM_ACTIVE_AFTER) {
+                                com.yourname.radaraddon.combat.MunitionFlightBudget.markFarActiveIns(late);
+                            }
+                            com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(late);
+                            if (LaserPodRackScan.isOrdinanceKind(kind)) {
+                                com.yourname.radaraddon.ordnance.OrdinanceLaunch.stampFromRadar(
+                                        late, fcr.getGuidanceMode(), tid, bindGps);
+                            }
+                            ShipAimSelector.stampAim(sl, late, tid, null);
+                            FcrStrikeTracker.attach(sl, player, fcrPos, late);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }));
+            }
+        }
+        // 与 MissileGuidanceSystem FlightProfile 大致对齐的有效地速 (m/s ≈ blocks/tick * 20)
+        // Named fleet rounds: their own range, speed and minimum safe range decide the envelope (FleetRackKinds, same as the heavy-SAM panel).
+        com.yourname.radaraddon.fleet.FleetRound named = sl.getBlockEntity(rackPos)
+                instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity launcher ? launcher.kind().round : null;
+        float speed = named != null && named.speed > 0 ? (float) (named.speed * 20.0) : missileCruiseSpeedMps(hit.kind());
+        float etaSec = named != null && named.speed > 0
+                ? com.yourname.radaraddon.fleet.FleetRackKinds.etaSec(named.speed, range)
+                : (float) Math.max(1.2, Math.min(480.0, range / Math.max(8f, speed)));
+        if (hit.kind() == 8) etaSec *= 1.20f; // 攻顶弹道略长
+        if (hit.kind() == 3 || hit.kind() == 4 || hit.kind() == 6 || LaserPodRackScan.isBombKind(hit.kind())) etaSec *= 1.15f;
+        float maxR = named != null && named.range > 0 ? (float) named.range : weaponMaxRange(hit.kind(), sl, rackPos);
+        float minR = com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(hit.kind())
+                ? com.yourname.radaraddon.fleet.FleetRackKinds.minRange(hit.kind()) : weaponMinRange(hit.kind());
+        // 明显超射程 / 安全距离内：TOI 仍播完，但结局直接判未命中
+        boolean preMiss = targetId != 0L
+                && com.yourname.radaraddon.fleet.FleetRackKinds.envelope(maxR, minR, range) != 0;
+        long toiTarget = targetId != 0L ? targetId : -1L;
+        int munId = munition != null ? munition.getId() : 0;
+        UUID munUuid = munition != null ? munition.getUUID() : null;
+        float rx = Float.NaN, ry = Float.NaN, rz = Float.NaN, vx = 0f, vz = 0f;
+        if (munition != null) {
+            Vec3 r = munition.position().subtract(radarPos);
+            rx = (float) r.x;
+            ry = (float) r.y;
+            rz = (float) r.z;
+            Vec3 v = munition.getDeltaMovement().scale(20.0);
+            vx = (float) v.x;
+            vz = (float) v.z;
+        }
+        RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
+                new FcrStrikeStatusPacket(fcrPos, toiTarget, hit.label(), etaSec, true, (byte) -1,
+                        -1f, -1f, -1f, 0f, munId, rx, ry, rz, vx, vz));
+        if ((isArm || isAaLauncher || isRocket || isDecoy || isDumb) && targetId == 0L) {
+            player.displayClientMessage(Component.literal("§a发射 " + hit.label()
+                    + (isDecoy ? " → 喷洒诱饵" : (isDumb ? " → 无制导投放" : (isRocket ? " → 无制导直射" : (isArm ? " → 自主寻源" : " → 红外/自主"))))
+                    + String.format("  TOI≈%.0fs", etaSec)), true);
+        } else {
+            player.displayClientMessage(Component.literal("§a发射 " + hit.label() + " → #" + targetId
+                    + String.format("  TOI %.0fs%s", etaSec, preMiss ? " §c(射程/安全距不利)" : "")), true);
+        }
+        syncList(sl, player, fcrPos);
+
+        // 超时兜底：实体还在时 tracker 不会按时钟结算
+        int delayTicks = Math.max(80, (int) (etaSec * 20f * 2.2f));
+        if (targetId != 0L && !isRocket && !isDecoy && !isDumb) {
+            FcrStrikeTracker.schedule(sl, player, fcrPos, targetId, hit.label(), delayTicks,
+                    munId, range, maxR, minR, speed, rackPos, munUuid);
+        }
+        return true;
     }
 
     /** 有效巡航地速 m/s，对齐制导 maxSpeed≈blocks/tick */
@@ -392,6 +404,12 @@ public class FcrWeaponActionPacket {
     }
 
     private static void syncList(ServerLevel sl, ServerPlayer player, BlockPos fcrPos) {
+        RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
+                new FcrWeaponListPacket(fcrPos, buildList(sl, fcrPos)));
+    }
+
+    /** 火控武器清单（界面 WEAPONS 列表同源；FC-1 操作台火控席按序号选用）。 */
+    public static java.util.List<FcrWeaponListEntry> buildList(ServerLevel sl, BlockPos fcrPos) {
         List<LaserPodRackScan.Slot> slots = LaserPodRackScan.scan(sl, fcrPos, LaserPodRackScan.FCR_MAX_SLOTS);
         java.util.ArrayList<FcrWeaponListEntry> entries = new java.util.ArrayList<>();
         for (LaserPodRackScan.Slot s : slots) {
@@ -410,8 +428,7 @@ public class FcrWeaponActionPacket {
                     h.armingPct(), h.ready(), h.tubes(), h.fuelPct(), h.fuelTgt(),
                     com.yourname.radaraddon.aam.AamRackSettings.readCall(sl, s.pos()), cellState(sl, s)));
         }
-        RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
-                new FcrWeaponListPacket(fcrPos, entries));
+        return entries;
     }
 
     /** Heavy-SAM panel data (FCR-W1): the launcher's cells, launch sequence and the rounds the FCR still tracks from it. */

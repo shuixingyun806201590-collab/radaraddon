@@ -1,0 +1,135 @@
+{
+  "id": "tutorial_heavy",
+  "title": "教程·重磅炸弹·机炮吊舱",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第十七课：重磅炸弹，和轻型机炮吊舱。都是挂在飞机上的东西。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "FAB-3000、FAB-9000、GBU-57，一枚一组，在「重型航弹」创造栏。机腹放空挂架，手拿炸弹右键装上。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_heavy_done",
+      "text": "任何红石信号都会投下，挂架变回空的。飞的时候用头显：, / N 换挂架，FAB 显示 BOMB、GBU-57 显示 PEN，X 投弹。",
+      "next": "n3",
+      "media": "lesson:heavy_bombs",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "FAB 不制导，按 CCRP 算落点。GBU-57 能制导：吊舱装定的 GPS 点或激光；钻进第一层方块后就不再修正。",
+      "next": "n4",
+      "media": "lesson:heavy_bombs",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "威力：FAB-3000 53、FAB-9000 77、GBU-57 64。GBU-57 是钻地弹，炸的是里面。",
+      "next": "n5",
+      "media": "lesson:heavy_bombs",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "轻型机炮吊舱：手拿机炮弹药箱右键装填，打空了才能再装，一次 100 发。",
+      "next": "n6",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "拿现代炮镜右键吊舱绑定，把炮镜放在地上再右键它进遥控画面，按住左键开火。要装 CBC 才有机炮弹。",
+      "next": "n7",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。GBU-57 投下去，什么时候不再修正？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "钻进第一层方块后",
+          "next": "n_ok"
+        },
+        {
+          "label": "落地前 10 米",
+          "next": "n_bad"
+        },
+        {
+          "label": "一直修正到爆炸",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……它是钻地弹，一碰到方块就只管往里钻，不再拐了。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_heavy_done",
+      "text": "对。十七课都上完了。以后有新东西，我再开课。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}

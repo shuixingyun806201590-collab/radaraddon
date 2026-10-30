@@ -2,7 +2,6 @@ package com.yourname.radaraddon.bread.procedures;
 
 import com.yourname.radaraddon.bread.cannon.AaLauncherAmmo;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -95,10 +94,9 @@ public class AntiairmissilelauncherreloadProcedure {
 		if (ent instanceof ServerPlayer sp) {
 			return sp.gameMode.getGameModeForPlayer() == GameType.CREATIVE;
 		}
-		if (ent.level().isClientSide() && ent instanceof Player player) {
-			return Minecraft.getInstance().getConnection() != null
-					&& Minecraft.getInstance().getConnection().getPlayerInfo(player.getGameProfile().getId()) != null
-					&& Minecraft.getInstance().getConnection().getPlayerInfo(player.getGameProfile().getId()).getGameMode() == GameType.CREATIVE;
+		// Player.isCreative() is the client player's game mode too (LOG-1: no Minecraft in a class the server loads).
+		if (ent instanceof Player player) {
+			return player.isCreative();
 		}
 		return false;
 	}

@@ -3,33 +3,34 @@ package com.yourname.radaraddon.fleet;
 import com.yourname.radaraddon.MissileFlightProfile;
 import com.yourname.radaraddon.flight.FlightAeroCoeff;
 import net.minecraft.world.entity.Entity;
-/** Game balance only; BPT, ticks, blocks. No real weapon performance claim. */
+/** Game balance only: Mach 1 = 100 m/s. Authored BPT precedes world speed 2.5 / accel 2.
+ * WORLD_DEFAULT is applied once by the flight publisher, never here. No real performance claim. */
 public enum FleetRound {
-    HARPOON("rgm84_harpoon", 3.2, .035, 80, 1000, 8000, 20),
-    SPIKE("spike_nlos", 2.6, .040, 30, 650, 2400, 3),
-    ONIKS("p800_oniks", 5.8, .065, 60, 1200, 9000, 24),
-    TERMIT("p15_termit", 2.8, .030, 55, 1000, 6000, 22),
-    ESSM("rim162_essm", 6.0, .10, 45, 800, 4800, 6),
-    SM6("sm6_standard", 7.5, .12, 65, 1200, 9000, 9),
+    HARPOON("rgm84_harpoon", 1.6, 0.04, 80, 2000, 8000, 20),
+    SPIKE("spike_nlos", 1.4, 0.10, 30, 1207, 2400, 3),
+    ONIKS("p800_oniks", 5.6, 0.062759, 60, 1243, 9000, 24),
+    TERMIT("p15_termit", 1.8, 0.03, 55, 1556, 6000, 22),
+    ESSM("rim162_essm", 7, 0.116667, 45, 800, 4800, 6),
+    SM6("sm6_standard", 8, 0.128, 65, 1200, 9000, 9),
     MK62("mk62_quickstrike", 0, 0, 0, 0, 0, 10),
-    KH38MT("kh38mt", 4.4, .065, 45, 800, 4500, 12),
-    LD10("ld10",4.6,.075,35,1100,4500,6),
-    KH58("kh58",5.2,.085,60,1550,7000,15),
-    KH31P("kh31p",6.8,.12,50,1150,6500,13),
-    AIM54("aim54c",7.8,.115,60,1250,8500,8),
-    AIM260("aim260a",8.5,.15,40,1100,8000,6),
-    R37M("r37m",9.0,.14,70,1400,11000,10),
-    S400_40N6("s400_40n6",8.0,.12,70,1400,10500,10),
-    S400_48N6("s400_48n6",7.2,.13,60,1200,8500,9),
-    S400_9M96E2("s400_9m96e2",6.5,.16,45,900,6200,5),
-    PAC2("patriot_pac2",6.5,.12,50,1000,7200,8),
-    PAC3_MSE("patriot_pac3_mse",7.0,.18,45,950,6500,5),
+    KH38MT("kh38mt", 4.4, 0.065, 45, 800, 4500, 12),
+    LD10("ld10",4.6, 0.075, 35, 1100,4500,6),
+    KH58("kh58",6, 0.098077, 60, 1550,7000,15),
+    KH31P("kh31p",6.4, 0.112941, 50, 1222,6500,13),
+    AIM54("aim54c",8, 0.117949, 60, 1250,8500,8),
+    AIM260("aim260a",9, 0.158824, 40, 1100,8000,6),
+    R37M("r37m",10, 0.155556, 70, 1400,11000,10),
+    S400_40N6("s400_40n6",9, 0.135, 70, 1400,10500,10),
+    S400_48N6("s400_48n6",8, 0.144444, 60, 1200,8500,9),
+    S400_9M96E2("s400_9m96e2",7, 0.172308, 45, 900,6200,5),
+    PAC2("patriot_pac2",7, 0.129231, 50, 1000,7200,8),
+    PAC3_MSE("patriot_pac3_mse",8, 0.205714, 45, 950,6500,5),
     // 10-21 art-branch meshes (art/kh35u, art/kh32, art/vikhr). Scaled against the existing anti-ship set:
     // Kh-35U ~ Harpoon class (subsonic sea-skimmer, 145 kg vs 221 kg warhead), Kh-32 above Oniks (Mach 4+, 500 kg),
     // Vikhr a fast laser ATGM (~600 m/s, 10 km, 8 kg tandem HEAT: small blast, armour jet from WarheadPenetration).
-    KH35U("kh35u",3.4,.036,70,1100,8500,18),
-    KH32("kh32",8.0,.11,60,1500,11000,30),
-    VIKHR("vikhr",4.8,.10,18,260,2200,5),
+    KH35U("kh35u",1.7, 0.036, 70, 2200,8500,18),
+    KH32("kh32",9, 0.12375, 60, 1500,11000,30),
+    VIKHR("vikhr",3.6, 0.075, 18, 347,2200,5),
     S25O("s25o",S25OPhysics.MAX_SPEED,S25OPhysics.THRUST,0,S25OPhysics.BURN_TICKS,S25OPhysics.RANGE,S25OPhysics.POWER);
     public final String id;
     public final double speed, thrust, range;
@@ -55,8 +56,25 @@ public enum FleetRound {
     public byte legacyRackKind() { return (byte)(this==S25O?48:sam()?12:antiRadiation()?15:airToAir()?17:this==KH38MT?46:this==VIKHR?47:this==MK62?1:this==SPIKE?33:5); }
     public MissileFlightProfile profile() {
         return new MissileFlightProfile(airDefense()?10:this==VIKHR?9:this==KH38MT?7:this==SPIKE?6:4,thrust,speed,.8,75,false,false,
-            boost,burn,1.25,.9995,.994,.012,airDefense()?140:this==SPIKE?110:85,airDefense()?160:this==SPIKE?135:110,.4,
+            boost,burn,1.25,.9995,.994,.012,midAcceleration(),terminalAcceleration(),.4,
             FlightAeroCoeff.balance(thrust,speed),.003);
+    }
+    /** Game lateral acceleration in blocks/s²; not a multiplier or degrees/tick. */
+    private double midAcceleration() {
+        if (this==PAC3_MSE || this==S400_9M96E2 || this==ESSM) return 300;
+        if (airDefense()) return 250;
+        if (this==SPIKE || this==VIKHR || this==KH38MT) return 100;
+        if (this==HARPOON || this==KH35U || this==TERMIT) return 35;
+        if (this==KH32) return 110;
+        return 90;
+    }
+    private double terminalAcceleration() {
+        if (this==PAC3_MSE || this==S400_9M96E2 || this==ESSM) return 380;
+        if (airDefense()) return 320;
+        if (this==SPIKE || this==VIKHR || this==KH38MT) return 140;
+        if (this==HARPOON || this==KH35U || this==TERMIT) return 50;
+        if (this==KH32) return 145;
+        return 120;
     }
     public static FleetRound byId(String id) {
         if (id == null) return null;
@@ -70,3 +88,4 @@ public enum FleetRound {
         return null;
     }
 }
+

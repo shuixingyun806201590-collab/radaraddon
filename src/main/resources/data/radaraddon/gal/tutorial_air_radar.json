@@ -1,0 +1,139 @@
+{
+  "id": "tutorial_air_radar",
+  "title": "教程·机载雷达",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第七课：机载雷达。战斗机的眼睛，跟舰上那台不一样。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "机头放有源相控阵，朝前，不用馈源；或者机械天线加馈源。座舱放机载雷达，朝机头。飞机得是组装好的 VS 船——没组装的话找不到同机的碟。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_air_radar_done",
+      "text": "右键雷达开屏，顺便上电。底栏 ANT：同机 96 格内自动挑碟；ID 栏输编号点 SHR / EXC 能远程绑，10 km 内。",
+      "next": "n3",
+      "media": "lesson:air_radar",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "模式钮循环：TWS → SCR → STT → HMS。TWS 扫 ±60°×±20°，SCR 是 ±20°×±10° 小框。距离 2 / 4 / 8 km。",
+      "next": "n4",
+      "media": "lesson:air_radar",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "点 PPI 上的回波锁定。锁上后扫描框自己跟着目标走，SLEW AUTO。波束丢 4.5 秒才断锁。",
+      "next": "n5",
+      "media": "lesson:air_radar",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "底栏 HMD 开头显。之后不开屏也行：F 锁、G 换模式、Y 换距离、[ ] 左右挪、PgUp / PgDn 上下、Home / End 改扫描宽高。",
+      "next": "n6",
+      "media": "lesson:air_radar",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "; 开光电头瞄——同机要有光电吊舱。框住 400 格内的非友方船按 F，变绿 EO LCK。友军、自家机身、被挡住都锁不上。",
+      "next": "n7",
+      "media": "lesson:air_radar",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。ANT 页空空的，写 NO DISH。最可能是？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "飞机没组装成 VS 船",
+          "next": "n_ok"
+        },
+        {
+          "label": "雷达没朝北",
+          "next": "n_bad"
+        },
+        {
+          "label": "距离没切到 8",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……朝向和距离都不管找碟。先组装成船，再开 ANT。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_air_radar_done",
+      "text": "对。没组装的飞机不算一条船，自动挑碟挑不到。下一章：光电吊舱。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：光电吊舱",
+          "next": "@tutorial_eo_pod"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}

@@ -9,8 +9,19 @@ public final class PpiText {
 
     private PpiText() {}
 
+    /** 像素倍率（操作台 CRT 近看档 = 2，其余 1）；1 时画面与旧版逐像素相同。 */
+    private static int zoom = 1;
+
+    public static void setZoom(int z) {
+        zoom = Math.max(1, Math.min(4, z));
+    }
+
+    public static int zoom() {
+        return zoom;
+    }
+
     public static void begin(PixelCanvas c) {
-        currentScale = scaleFor(c == null ? 256 : c.size);
+        currentScale = scaleFor((c == null ? 256 : c.size) / zoom) * zoom;
     }
 
     public static int scaleFor(int canvasSize) {
@@ -48,7 +59,7 @@ public final class PpiText {
 
     public static void draw(PixelCanvas c, String text, int x, int y, int color, int scale) {
         if (c == null || text == null || text.isEmpty()) return;
-        int s = Math.max(1, Math.min(3, scale));
+        int s = Math.max(1, Math.min(3 * zoom, scale));
         int cx = x;
         for (int i = 0; i < text.length(); i++) {
             char ch = Character.toUpperCase(text.charAt(i));
@@ -72,7 +83,7 @@ public final class PpiText {
 
     /** Tiny 1px labels for crowded blip tags (always scale 1). */
     public static void drawTiny(PixelCanvas c, String text, int x, int y, int color) {
-        draw(c, text, x, y, color, 1);
+        draw(c, text, x, y, color, zoom);
     }
 
     private static int[] glyph(char ch) {

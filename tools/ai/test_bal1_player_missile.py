@@ -93,7 +93,8 @@ def contracts(f, check):
                        ("pm_evade", "PlayerAirFeel.EVADE"), ("pm_chaff", "PlayerAirFeel.CHAFF")):
         check('Map.entry("%s",%s)' % (key, const) in cfg, "CampaignConfig default " + key)
     check('PlayerAirFeel.of(get("pm_feel"),get("pm_fuze"),get("pm_decoy"),get("pm_flare"),get("pm_evade"),get("pm_chaff"))' in cfg, "CampaignConfig.playerAirFeel")
-    check('|engage_creative|shell")||key.equals("pm_feel");' in cfg and 'if(key.equals("pm_feel")&&value>1)return false;' in cfg and 'if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;' in cfg,
+    # RD-1 (10-29) appends "|roads" to the same weight regex; either form keeps pm_feel a 0/1 weight.
+    check(('|engage_creative|shell")||key.equals("pm_feel");' in cfg or '|engage_creative|shell|roads")||key.equals("pm_feel");' in cfg) and 'if(key.equals("pm_feel")&&value>1)return false;' in cfg and 'if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;' in cfg,
           "CampaignConfig: pm_feel 0/1, fractions 0..1")
     pf = g("campaign/PlayerAirFuze.java")
     check("!com.yourname.radaraddon.guidance.SeekerGLimit.isAi(m)\n" in pf and 'm.getPersistentData().getLong("CampaignSource") == 0 && CampaignCombat.owner(m) != null' in pf,

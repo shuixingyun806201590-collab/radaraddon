@@ -33,7 +33,7 @@ public final class SonicBoomTrack {
     /** A vapour-onset boom is heard after distance / c, at most this late (it belongs with the cloud the player sees). */
     static final double MAX_BARRIER_DELAY_S = 3;
     /** Cone booms of the same body arriving within this long after a vapour-onset boom are the same pass. */
-    static final double QUIET_S = 3;
+    static final double QUIET_S = 20;
     /** Mach used for the loudness of a vapour-onset boom (the cloud shows just below Mach 1, where the rule gives zero). */
     public static final double BARRIER_MACH = 1.2;
 
@@ -160,17 +160,12 @@ public final class SonicBoomTrack {
         return Math.pow(mach * mach - 1, 0.125) * Math.pow(Math.max(1, length), 0.75) * Math.pow(Math.max(5, distance), -0.75) / ref;
     }
 
-    /** Gap between the two cracks of the N-wave (head and tail shock), ticks: grows with body length. */
-    public static int crackGapTicks(double length) {
-        return (int) Math.max(2, Math.min(6, Math.round(length / 8)));
-    }
-
     /**
-     * Transonic vapour cone strength 0..1: condensation in the low-pressure region shows only near Mach 1
-     * (about 0.93-1.05), strongest just below it, thicker in humid air and thinner high up.
+     * Vapour cone strength 0..1, only once the body is at or past the game-scale Mach 1 (user 10-30: boom and cloud from 100 m/s):
+     * Mach 1.00-1.06, strongest at 1.03, thicker in humid air and thinner high up.
      */
     public static double vapour(double mach, double humidity, double heightAboveSea) {
-        double band = 1 - Math.abs(mach - 0.99) / 0.06;
+        double band = 1 - Math.abs(mach - 1.03) / 0.03;
         if (band <= 0) return 0;
         double air = Math.exp(-Math.max(0, heightAboveSea) / 2000);
         return Math.max(0, Math.min(1, band * humidity * air));

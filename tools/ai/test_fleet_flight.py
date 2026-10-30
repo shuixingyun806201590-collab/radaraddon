@@ -66,7 +66,9 @@ public class FleetFlightProbe {
   double closest=1e9; boolean acquired=false; int hit=-1;double terrainSlope=Double.NEGATIVE_INFINITY;double[] lastCommand=null;double top=round==FleetRound.SPIKE?SpikeAttackPath.height(Math.hypot(distance,lateral)):0,maxY=height;
   FleetTerrainSampler ground=(x,z)->(int)(64+(hill?40*Math.max(0,1-Math.abs(x*dx+z*dz-160)/60):0));
   var pass=new com.yourname.radaraddon.guidance.SurfacePassSnap();
-  for(int tick=0;tick<600;tick++){
+  // Slower authored profiles need travel time beyond the former fixed 30 s.
+  int travelTicks=Math.max(600,(int)Math.ceil(Math.hypot(distance,lateral)/(p.maxSpeed()*.6))+200);
+  for(int tick=0;tick<travelTicks;tick++){
    s.engineTicks=tick;s.gameTime=tick;s.powered=tick<p.burnTicks();
    s.vx*=.99;s.vy*=.99;s.vz*=.99;
    double lx=tx-s.px,ly=ty-s.py,lz=tz-s.pz;
@@ -137,3 +139,4 @@ def main():
   subprocess.run([javac,'-encoding','UTF-8','-d',tmp,*map(str,files)],check=True)
   subprocess.run([java,'-cp',tmp,'com.yourname.radaraddon.flight.FleetFlightProbe'],check=True)
 if __name__=='__main__':main()
+

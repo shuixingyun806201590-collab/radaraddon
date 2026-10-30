@@ -39,7 +39,6 @@ import net.minecraftforge.event.level.PistonEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -64,7 +63,6 @@ public final class IndustryOps {
 
 	private static boolean ticketsHeld;
 
-	private static Field distanceManagerField;
 	private static Field ticketsField;
 	private static Method removeTicketMethod;
 	private static boolean ticketReflectFailed;
@@ -393,24 +391,21 @@ public final class IndustryOps {
 		return false;
 	}
 
+	/**
+	 * LOG-1 (0.1.4 server log): this used to look up {@code ServerChunkCache.distanceManager} by name, a field that does not exist (the
+	 * distance manager lives on {@code ChunkMap}), so it threw UnableToFindFieldException on the first call and never ran again: out-of-bounds
+	 * tickets in the industry dimension were never stripped. Now the distance manager comes from {@code chunkMap.getDistanceManager()} (as
+	 * ActivityLiveRestore), and the private ticket map / removeTicket are resolved by production SRG name first, then the dev name (as
+	 * MixinDistanceManagerNullPlayerSet / MixinDistanceManagerCensus). Anything unresolved: one WARN and the strip stays off (only cost: chunks
+	 * outside the industry bounds stay loaded by whoever ticketed them).
+	 */
 	@SuppressWarnings("unchecked")
 	private static void stripForeignTickets(ServerLevel level) {
 		if (ticketReflectFailed) return;
 		try {
-			if (distanceManagerField == null) {
-				distanceManagerField = ObfuscationReflectionHelper.findField(ServerChunkCache.class, "distanceManager");
-				distanceManagerField.setAccessible(true);
-			}
-			if (ticketsField == null) {
-				ticketsField = ObfuscationReflectionHelper.findField(DistanceManager.class, "tickets");
-				ticketsField.setAccessible(true);
-			}
-			if (removeTicketMethod == null) {
-				removeTicketMethod = ObfuscationReflectionHelper.findMethod(
-						DistanceManager.class, "removeTicket", long.class, Ticket.class);
-				removeTicketMethod.setAccessible(true);
-			}
-			DistanceManager dm = (DistanceManager) distanceManagerField.get(level.getChunkSource());
+			if (ticketsField == null) ticketsField = ticketMapField();
+			if (removeTicketMethod == null) removeTicketMethod = removeTicketMethod();
+			DistanceManager dm = level.getChunkSource().chunkMap.getDistanceManager();
 			if (dm == null) return;
 			it.unimi.dsi.fastutil.longs.Long2ObjectMap<net.minecraft.util.SortedArraySet<Ticket<?>>> map =
 					(it.unimi.dsi.fastutil.longs.Long2ObjectMap<net.minecraft.util.SortedArraySet<Ticket<?>>>) ticketsField.get(dm);
@@ -436,9 +431,49 @@ public final class IndustryOps {
 			}
 		} catch (Throwable t) {
 			ticketReflectFailed = true;
-			RadarAddonMod.LOGGER.warn("[industry] cannot strip out-of-bounds tickets: {}", t.toString());
+			RadarAddonMod.LOGGER.warn("[industry] cannot strip out-of-bounds tickets (strip disabled): {}", t.toString());
 		}
 	}
+
+	/** {@code DistanceManager.tickets}: SRG f_140773_ (as ActivityLiveRestore), dev "tickets"; must be a Long2ObjectMap. */
+	private static Field ticketMapField() throws NoSuchFieldException {
+		for (String name : TICKETS_FIELD_NAMES) {
+			try {
+				Field f = DistanceManager.class.getDeclaredField(name);
+				if (!it.unimi.dsi.fastutil.longs.Long2ObjectMap.class.isAssignableFrom(f.getType())) continue;
+				f.setAccessible(true);
+				return f;
+			} catch (NoSuchFieldException ignored) {
+			}
+		}
+		// Names unknown to this runtime: the first declared Long2ObjectMap<SortedArraySet<Ticket>> (generic signatures survive SRG renaming).
+		// That is "tickets"; "forcedTickets" is declared after it, and a removeTicket on a ticket not in "tickets" changes nothing.
+		for (Field f : DistanceManager.class.getDeclaredFields()) {
+			if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+			if (!it.unimi.dsi.fastutil.longs.Long2ObjectMap.class.isAssignableFrom(f.getType())) continue;
+			String g = f.getGenericType().getTypeName();
+			if (!g.contains("SortedArraySet") || !g.contains("Ticket")) continue;
+			f.setAccessible(true);
+			return f;
+		}
+		throw new NoSuchFieldException("DistanceManager tickets " + String.join("/", TICKETS_FIELD_NAMES));
+	}
+
+	/** {@code DistanceManager.removeTicket(long, Ticket)}: SRG m_140818_, dev "removeTicket". */
+	private static Method removeTicketMethod() throws NoSuchMethodException {
+		for (String name : REMOVE_TICKET_NAMES) {
+			try {
+				Method m = DistanceManager.class.getDeclaredMethod(name, long.class, Ticket.class);
+				m.setAccessible(true);
+				return m;
+			} catch (NoSuchMethodException ignored) {
+			}
+		}
+		throw new NoSuchMethodException("DistanceManager removeTicket " + String.join("/", REMOVE_TICKET_NAMES));
+	}
+
+	static final String[] TICKETS_FIELD_NAMES = {"f_140773_", "tickets"};
+	static final String[] REMOVE_TICKET_NAMES = {"m_140818_", "removeTicket"};
 
 	private static void saveHome(ServerPlayer player) {
 		CompoundTag data = player.getPersistentData();

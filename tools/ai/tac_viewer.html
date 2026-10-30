@@ -984,7 +984,7 @@ const GA = (() => {
   const orbitHold = (p, rh) => clamp((Math.max(p.tpos[1] + rh / (1 + len(flat(p.tvel)) / Math.max(1, cruiseOf(p))) * Math.tan(C.ENTRY_LOS), p.pos[1] - p.agl + C.ORBIT_FLOOR) - p.pos[1]) * C.ORBIT_K, -C.ORBIT_SINK, 0.2);
   const lowHold = (agl, want) => clamp((want - agl) * C.JDAM_HOLD_K, -C.UTURN_DESCEND, 0.2);
   // munition/BombBallistics + BombDrag, line for line (blocks, ticks): quadratic drag by class, 9.81 m/s^2, air thinning with height
-  const BB = { G: 9.81 / 400.0, LOW: 3.2e-5, NORMAL: 6.3e-5, HIGH: 7.0e-4, LIFT_PER_DRAG: 8.0, MAX_LATERAL: 4 * (9.81 / 400.0) };
+  const BB = { G: 9.81 / 400.0, LOW: 9.81 / (160.0 * 160.0), NORMAL: 9.81 / (115.0 * 115.0), HIGH: 9.81 / (35.0 * 35.0), LIFT_PER_DRAG: 8.0, MAX_LATERAL: 4 * (9.81 / 400.0) };
   const density = y => Math.max(.05, Math.exp(-Math.max(0, y - 63) / 2300));
   function bbStep(v, y, k0) {
     const s = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
@@ -1097,8 +1097,88 @@ const GASIM = (() => {
   const angle = (a, b) => { const la = len(a), lb = len(b); return la < 1e-9 || lb < 1e-9 ? 0 : Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (la * lb)))); };
   // GaPilot: AGM_ROUNDS virtual AGMs, second round SALVO_GAP ticks after the first; rockets every ROCKET_EVERY ticks
   const HEAVY_ROUNDS = 4, HEAVY_GAP = 5;
-  // S25OPhysics (b/t): muzzle 3.4, motor to 6.4 for 50 ticks, gravity .0245, drag .9985, armed after 12 ticks, bursts 5 m over ground
-  const S25 = { MUZZLE: 3.4, MAX: 6.4, THRUST: .075, G: .0245, DRAG: .9985, BURN: 50, ARM: 12, FUZE: 5, HIT: 10 };
+  // S25OPhysics (b/t): muzzle 3.4, motor to 9.0 for 50 ticks, gravity .0245, drag .9985, armed after 12 ticks, bursts 5 m over ground
+  const S25 = { MUZZLE: 3.4, MAX: 9.0, THRUST: .13, G: .0245, DRAG: .9985, BURN: 50, ARM: 12, FUZE: 5, HIT: 10 };
+  // GaBallistics' S25 subset: the steering lead is only a fire gate; GaWeapons lays the round from its real muzzle.
+  // The solver and displayed flight share S25 above so a motor change cannot leave the preview's aim on the old trajectory.
+  const S25_AIM = { FUZE: 4, LAUNCH_STEP: .55, MAX_TICKS: 240, NEWTON: 8, LEAD_PASSES: 4, PROBE: .002, CLOSE: .05 };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const finite = v => v && v.every(Number.isFinite);
+  const s25Launch = (from, carrier, dir) => ({ p: add(from, scale(dir, S25_AIM.LAUNCH_STEP)), v: add(scale(dir, S25.MUZZLE), carrier), age: 0 });
+  function s25Step(h) {
+    const sp = len(h.v);
+    let f = S25.DRAG;
+    if (h.age < S25.BURN && sp > 1e-8) f += Math.min(S25.THRUST, Math.max(0, S25.MAX - sp)) / sp;
+    h.v = [h.v[0] * f, h.v[1] * f - S25.G, h.v[2] * f];
+    h.p = add(h.p, h.v); h.age++;
+  }
+  function s25Cross(from, carrier, dir, aim, n) {
+    const h = s25Launch(from, carrier, dir);
+    let was = dot(sub(h.p, aim), n);
+    if (was >= 0) return null;
+    for (let age = 0; age <= S25_AIM.MAX_TICKS; age++) {
+      const p = h.p;
+      s25Step(h);
+      const now = dot(sub(h.p, aim), n);
+      if (now >= 0) {
+        const u = was / (was - now), at = add(p, scale(sub(h.p, p), u));
+        return Number.isFinite(at[0] + at[1] + at[2]) ? { p: at, ticks: age + u } : null;
+      }
+      if (h.p[1] < aim[1] - 200 || !Number.isFinite(now)) return null;
+      was = now;
+    }
+    return null;
+  }
+  function s25AimAt(from, carrier, aim, dir) {
+    const n = unit(sub(aim, from));
+    if (len(n) < .5) return null;
+    let a = unit(cross(n, [0, 1, 0]));
+    if (len(a) < .5) a = [1, 0, 0];
+    const b = unit(cross(a, n)), probe = S25_AIM.PROBE;
+    if (!dir || len(dir) < .5 || dot(dir, n) < .5) dir = n;
+    for (let it = 0; it < S25_AIM.NEWTON; it++) {
+      const x = s25Cross(from, carrier, dir, aim, n);
+      if (!x) return null;
+      const error = sub(x.p, aim), ea = dot(error, a), eb = dot(error, b);
+      if (Math.hypot(ea, eb) < S25_AIM.CLOSE) return { dir, ticks: x.ticks };
+      const xa = s25Cross(from, carrier, unit(add(dir, scale(a, probe))), aim, n);
+      const xb = s25Cross(from, carrier, unit(add(dir, scale(b, probe))), aim, n);
+      if (!xa || !xb) return null;
+      const da = sub(xa.p, x.p), db = sub(xb.p, x.p);
+      const j11 = dot(da, a) / probe, j21 = dot(da, b) / probe, j12 = dot(db, a) / probe, j22 = dot(db, b) / probe;
+      const det = j11 * j22 - j12 * j21;
+      if (!Number.isFinite(det) || Math.abs(det) < 1e-9) return null;
+      let ta = (-ea * j22 + eb * j12) / det, tb = (-eb * j11 + ea * j21) / det;
+      const m = Math.max(Math.abs(ta), Math.abs(tb));
+      if (m > .2) { ta *= .2 / m; tb *= .2 / m; }
+      dir = unit(add(add(dir, scale(a, ta)), scale(b, tb)));
+      if (!finite(dir) || len(dir) < .5) return null;
+    }
+    const hit = s25Cross(from, carrier, dir, aim, n);
+    return hit ? { dir, ticks: hit.ticks } : null;
+  }
+  function s25Solve(from, carrier, strike, tvel) {
+    if (!finite(from) || !finite(strike)) return null;
+    const c = finite(carrier) ? scale(carrier, TICK) : [0, 0, 0], tv = finite(tvel) ? scale(tvel, TICK) : [0, 0, 0];
+    let aim = strike, dir = unit(sub(strike, from));
+    for (let pass = 0; pass < S25_AIM.LEAD_PASSES; pass++) {
+      const hit = s25AimAt(from, c, aim, dir);
+      if (!hit) return null;
+      dir = hit.dir;
+      const next = add(strike, scale(tv, hit.ticks));
+      if (len(sub(next, aim)) < S25_AIM.CLOSE) break;
+      aim = next;
+    }
+    return dir;
+  }
+  function heavyMuzzle(own, nose, side) {
+    // GaWeapons.muzzle on the viewer's jh17 hull (18 x 6 x 28), matching test_ga_aim.rocket_muzzle.
+    const n = unit(nose), x = hlen(n) > 1e-6 ? unit([n[2], 0, -n[0]]) : [1, 0, 0], y = cross(n, x);
+    const size = n.map((_, i) => Math.abs(x[i]) * 18 + Math.abs(y[i]) * 6 + Math.abs(n[i]) * 28);
+    const half = Math.abs(n[0]) * size[0] / 2 + Math.abs(n[1]) * size[1] / 2 + Math.abs(n[2]) * size[2] / 2;
+    const right = hlen(n) < 1e-3 ? [1, 0, 0] : unit([-n[2], 0, n[0]]);
+    return add(add(add(own, scale(n, half + 6)), scale(right, 2.5 * side)), n);
+  }
   const AGM_ROUNDS = 8, SALVO_GAP = 20, ROCKET_EVERY = 3, CRUISE = 55, BLOCK_RANGE = 1000, SECOND_CONE = 60 * Math.PI / 180, SECOND_MAX = 900;
   // GaSense
   const CORRIDOR = 300, CORRIDOR_STEP = 20, CORRIDOR_RISE = 40, LOS_STEP = 10, LOS_SHORT = 15, BREAK_LOOK = 300;
@@ -1287,13 +1367,18 @@ const GASIM = (() => {
         // GaWeapons.rocket: muzzle speed along dir plus ours (ballistic inertia); the motor then speeds it up along that to about ours + ROCKET_SPEED
         rockets.push({ p: add(add(s.p, scale(nose, 8)), scale(right, 2 * side)), v: scale(unit(add(s.v, scale(dir, GA.C.ROCKET_MUZZLE))), len(s.v) + GA.C.ROCKET_SPEED), born: t, done: null, frame: passFrame() });
       }
-      if (heavyOn && c.fireHeavy && c.heavyAim && heavyLeft > 0 && k - lastHeavy >= HEAVY_GAP) {
-        lastHeavy = k; heavyLeft--; stats.heavy++; side = -side;
-        if (cur) stats.heavyMaxR = Math.max(stats.heavyMaxR, rNow);
-        const dir = unit(sub(c.heavyAim, s.p)), right = unit([dir[2], 0, -dir[0]]);
-        // FleetLaunch.spawn: muzzle speed along dir plus the aircraft's velocity (applyLaunchInertiaNowBallistic), in blocks per tick
-        heavies.push({ p: add(add(s.p, scale(nose, 8)), scale(right, 2.5 * side)), v: add(scale(s.v, TICK), scale(dir, S25.MUZZLE)), age: 0, done: null, frame: passFrame() });
-        events.push({ t, kind: "shot", msg: "S-25O 第 " + (HEAVY_ROUNDS - heavyLeft) + " 发，" + Math.round(rNow) + " m" });
+      if (heavyOn && c.fireHeavy && c.heavyAt && heavyLeft > 0 && k - lastHeavy >= HEAVY_GAP) {
+        // Targets in this viewer are point markers, with no VS hull collision surface. Aim the fuze above the actual height-map
+        // surface at the strike point; a marker's display height must not create an invisible raised surface for the solver.
+        const at = heavyMuzzle(s.p, nose, -side), strike = [c.heavyAt[0], ground(c.heavyAt[0], c.heavyAt[2]) + S25_AIM.FUZE, c.heavyAt[2]];
+        // GaWeapons.laid falls back to the line from the muzzle only when the numerical flight cannot reach the point.
+        const line = sub(strike, at), dir = s25Solve(at, s.v, strike, cur ? cur.v : null) || (dot(line, line) < 1e-6 ? null : unit(line));
+        if (dir) {
+          lastHeavy = k; heavyLeft--; stats.heavy++; side = -side;
+          if (cur) stats.heavyMaxR = Math.max(stats.heavyMaxR, rNow);
+          heavies.push({ ...s25Launch(at, scale(s.v, TICK), dir), done: null, frame: passFrame() });
+          events.push({ t, kind: "shot", msg: "S-25O 第 " + (HEAVY_ROUNDS - heavyLeft) + " 发，" + Math.round(rNow) + " m" });
+        }
       }
       if (jdamOn && c.fireJdam && cur) {
         // GaPilot: one JDAM at the pass target
@@ -1420,13 +1505,9 @@ const GASIM = (() => {
       }
       for (const h of heavies) {
         if (h.done) continue;
-        const sp = len(h.v);
-        let f = S25.DRAG;
-        if (h.age < S25.BURN && sp > 1e-8) f += Math.min(S25.THRUST, Math.max(0, S25.MAX - sp)) / sp;
-        h.v = [h.v[0] * f, h.v[1] * f - S25.G, h.v[2] * f];
-        h.p = add(h.p, h.v); h.age++;
+        s25Step(h);
         const gh = ground(h.p[0], h.p[2]);
-        if (h.age >= S25.ARM && (h.p[1] <= gh || h.v[1] < 0 && h.p[1] - gh <= S25.FUZE) || h.age > 900) {
+        if (h.age >= S25.ARM && (h.p[1] <= gh || h.v[1] < -.02 && h.p[1] - gh <= S25.FUZE) || h.age > 900) {
           h.done = "burst"; impact(h, h.p);
           for (const g of targets) if (len(sub(h.p, g.p)) < S25.HIT) { stats.heavyHits++; g.hits++; break; }
         }
@@ -1456,7 +1537,7 @@ const GASIM = (() => {
     return { frames, events, modes, stats, opts: o, targets, blocks: BLOCKS, heavy: heavyOn, jdam: jdamOn, bomb: bombOn, nuke: nukeOn };
   }
 
-  return { run, SCENES, AGM_ROUNDS, SALVO_GAP, ROCKET_EVERY, CRUISE, HEAVY_ROUNDS };
+  return { run, SCENES, AGM_ROUNDS, SALVO_GAP, ROCKET_EVERY, CRUISE, HEAVY_ROUNDS, s25Solve, heavyMuzzle };
 })();
 // END ga_sim
 // BEGIN ga_flight
@@ -2558,3 +2639,4 @@ function loop(now) {
 }
 resize(); runSim(); requestAnimationFrame(loop);
 </script>
+

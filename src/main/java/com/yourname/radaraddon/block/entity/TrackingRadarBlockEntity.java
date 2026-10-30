@@ -151,7 +151,7 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
         if (set != null) {
             for (TrackingRadarBlockEntity t : set) {
                 if (t == null || t.isRemoved() || t.level != level) continue;
-                if (!t.powered || t.lockedShipId == 0L) continue;
+                if (!t.powered || (t.lockedShipId == 0L && level.getGameTime() > t.manualUntil)) continue;
                 RadarAntennaBlockEntity ant = AntennaIndex.findForConsole(level, t.worldPosition);
                 if (ant != null && dish.equals(ant.getBlockPos())) return true;
             }
@@ -1110,6 +1110,23 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
 
     public boolean isLocked() { return lockedShipId != 0; }
     public long getLockedShipId() { return lockedShipId; }
+    /** 操作台火控席手动跟踪（PL-008 FC-2）：手动指向期间搜索台让出共享碟（同已锁定）。操作台每 tick 续一次。 */
+    private long manualUntil = Long.MIN_VALUE;
+
+    public void markManual(long gameTime) {
+        manualUntil = gameTime + 10;
+        if (level != null) ACTIVE_TRACKING.computeIfAbsent(level.dimension(), k -> ConcurrentHashMap.newKeySet()).add(this);
+    }
+
+    /** 操作台火控席（PL-008 FC-1）只读：跟踪质量 0..1。 */
+    public float getTrackQuality() { return trackQuality; }
+    /** 操作台火控席只读：锁定后稳定还剩几 tick（0 = 已稳定跟踪）。 */
+    public int getLockSettleTicks() { return lockSettleTicks; }
+    /** 操作台火控席只读：锁定且已过稳定期。 */
+    public boolean isLockSettled() { return lockedShipId != 0 && lockSettleTicks <= 0; }
+    /** 操作台火控席只读：锁定目标世界坐标（无锁 / 丢失 → null）。 */
+    @Nullable
+    public Vec3 lockedTargetPos(ServerLevel sl) { return lockedShipId == 0 ? null : lockedWorldPos(sl); }
     public double getAntennaAngle() { return normalizeAngle(antennaAngle); }
     public double getLockRange() { return lockRange; }
 

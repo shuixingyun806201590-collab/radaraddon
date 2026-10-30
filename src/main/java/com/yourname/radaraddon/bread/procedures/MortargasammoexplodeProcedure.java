@@ -25,7 +25,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.CommandSource;
-import net.minecraft.client.Minecraft;
 
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModMobEffects;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;

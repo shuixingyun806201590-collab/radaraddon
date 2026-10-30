@@ -65,8 +65,8 @@ public class BoomHarness {
     System.out.println("CLOSE_N "+close.size());
     System.out.printf("LOUD_100 %.3f%nLOUD_1000 %.3f%nLOUD_BIG %.3f%nLOUD_SUB %.3f%n",
       SonicBoomTrack.loudness(1.4,15,100),SonicBoomTrack.loudness(1.4,15,1000),SonicBoomTrack.loudness(1.4,60,1000),SonicBoomTrack.loudness(0.95,15,100));
-    System.out.printf("VAP_085 %.2f%nVAP_099 %.2f%nVAP_120 %.2f%nVAP_HIGH %.2f%nVAP_DRY %.2f%n",
-      SonicBoomTrack.vapour(0.85,1,0),SonicBoomTrack.vapour(0.99,1,0),SonicBoomTrack.vapour(1.2,1,0),SonicBoomTrack.vapour(0.99,1,4000),SonicBoomTrack.vapour(0.99,0.55,0));
+    System.out.printf("VAP_085 %.2f%nVAP_099 %.2f%nVAP_120 %.2f%nVAP_HIGH %.2f%nVAP_DRY %.2f%nVAP_097 %.2f%n",
+      SonicBoomTrack.vapour(0.85,1,0),SonicBoomTrack.vapour(1.03,1,0),SonicBoomTrack.vapour(1.2,1,0),SonicBoomTrack.vapour(1.03,1,4000),SonicBoomTrack.vapour(1.03,0.55,0),SonicBoomTrack.vapour(0.97,1,0));
     // SB-02: game Mach 1 = 100 m/s. Jittery client positions: every 4th update missed (stall), the next one catches up.
     double g=100, gv=1.3*g;
     var jit=fly(t->{ int n=(int)Math.round(t*20); int seen=(n%4==3)?n-1:n; return new double[]{-2000+gv*seen/20.0,60,0}; },0,40,obs,g,15);
@@ -137,8 +137,9 @@ def main():
     check(val("CLOSE_N") == 1, "a missile skimming 5 m past still cracks once (the minimum is confirmed a few samples late)")
     check(val("LOUD_100") > val("LOUD_1000") > 0 and val("LOUD_BIG") > val("LOUD_1000") and val("LOUD_SUB") == 0,
           "loudness falls with distance, rises with body size, zero when subsonic")
-    check(val("VAP_085") == 0 and val("VAP_120") == 0 and val("VAP_099") > 0.9 and val("VAP_HIGH") < val("VAP_099") and val("VAP_DRY") < val("VAP_099"),
-          "vapour cone only near Mach 1, thinner high up and in dry air")
+    # VAP_099 is now sampled at Mach 1.03 (user 10-30: cloud and boom only from 100 m/s); VAP_097 = Mach 0.97 must show nothing
+    check(val("VAP_085") == 0 and val("VAP_097") == 0 and val("VAP_120") == 0 and val("VAP_099") > 0.9 and val("VAP_HIGH") < val("VAP_099") and val("VAP_DRY") < val("VAP_099"),
+          "vapour cone only from Mach 1 (100 m/s) to 1.06, none below Mach 1, thinner high up and in dry air")
     check(val("JITTER_N") == 1, "Mach 1.3 pass with every 4th client update missed still booms once (path speed over the window)")
     check(abs(val("JITTER_SPEED") - 130) < 15, "recent speed (median of 5 steps) rides through a missed update (cloud does not flicker)")
     check(val("BARRIER_N") == 2, "vapour onset booms once, not again within 6 s, again on a later onset")
@@ -149,9 +150,10 @@ def main():
     check("if (id != rideId) listen(" in cl, "the pilot of a craft does not hear its own boom")
     check("rounds(mc.level, cam, now, from)" in cl and "RadarAddonMod.MOD_ID.equals(key.getNamespace())" in cl, "this mod's supersonic rounds boom too")
     check("WARIUM_SHOCK_RING" not in cl, "no explosion-style shock ring at the nose (a shock is invisible)")
-    check("queue(tick + SonicBoomTrack.crackGapTicks(t.length)" in cl, "double crack (N-wave head and tail shock)")
+    check("crackGapTicks" not in cl and cl.count("queue(") == 3, "single crack per boom (user 10-30: \"应该只音爆一次\"; was a double N-wave crack)")
     check("DEFAULT_SOUND_MPS = 100.0" in cl, "game-scale speed of sound 100 m/s (user 10-27)")
-    check("if (t.barrier(now, cloud > 0)) barrier(level, t, id == rideId, cam, pos, now);" in cl, "every craft showing the vapour cloud booms, the pilot included")
+    check("if (t.barrier(now, t.speed() >= soundMps)) barrier(level, t, id == rideId, cam, pos, now);" in cl, "a craft booms when it reaches 100 m/s (user 10-30), the pilot included")
+    check("static final double QUIET_S = 20;" in rd("client/SonicBoomTrack.java"), "after the 100 m/s boom, the cone boom of the same pass stays quiet (one boom)")
     check("ChaseableMunitions.isChaseable(e)" in cl, "rounds: missiles/rockets/guided shells/bombs only, no bullets")
     check("double now = tick / 20.0" in cl and "getTickPositionInWorld(ship)" in cl, "tick clock with the ship's tick transform for speed")
     check("catch (Throwable ignored)" not in cl and "[SonicBoom] client tick failed" in cl, "a failing tick is logged, not swallowed")
