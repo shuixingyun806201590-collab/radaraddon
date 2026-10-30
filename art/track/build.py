@@ -380,7 +380,9 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
                        "FENDER_Y": G.FENDER_Y, "LINK_MIN": G.LINK_MIN, "END_DY": list(G.END_DY), "END_DZ": list(G.END_DZ),
                        "CLIMB_GAIN": G.CLIMB_GAIN, "CLIMB_MAX": G.CLIMB_MAX, "FLAT_HALF": G.FLAT_HALF, "BOOM_Z": G.BOOM_Z,
                        "LOOP_TAU": G.LOOP_TAU, "SHOE_HALF": G.SHOE_HALF, "PUSH_TOL": G.PUSH_TOL,
-                       "BOGIE_PIN_DZ": G.BOGIE_PIN_DZ, "BOGIE_SPRING_AT": G.BOGIE_SPRING_AT}}
+                       "BOGIE_PIN_DZ": G.BOGIE_PIN_DZ, "BOGIE_SPRING_AT": G.BOGIE_SPRING_AT,
+                       "TBAR_R": G.TBAR_R, "PLATE_TOP": G.PLATE_TOP, "PLATE_HALF": G.PLATE_HALF, "DEAD_TILT": G.DEAD_TILT,
+                       "DEAD_SLIDE": G.DEAD_SLIDE, "ARM_MID_X": G.ARM_MID_X, "BOOM_MID_X": G.BOOM_MID_X}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:
