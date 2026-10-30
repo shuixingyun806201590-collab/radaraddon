@@ -675,8 +675,9 @@ public class TrackSimProbe {
   double nl = Math.sqrt(nx * nx + ny * ny + nz * nz + nw * nw);
   qx = nx / nl; qy = ny / nl; qz = nz / nl; qw = nw / nl;
   for (int i = 0; i < 2 * N; i++) if (onAt(r, i)) spin[i] += r.rollSpeed()[i] / R * DT;
-  // TR-6 H R1 ③ 同服务端：排尾格履带线速度积分板相位（这一排完好时）
-  if (plates != null) for (int s = 0; s < 2; s++) if (plates[s] != null && unw[s] == null) plates[s].advance(r.rollSpeed()[s * N + N - 1] * DT, restStepS[s]);
+  // TR-6 H R1 ③ 同服务端：这一排履带线速度积分板相位（这一排完好时）；S1 起带速按整排（TrackBeltSpeed.row，原来只看排尾格）
+  if (plates != null) for (int s = 0; s < 2; s++) if (plates[s] != null && unw[s] == null)
+   plates[s].advance(TrackBeltSpeed.row(java.util.Arrays.copyOfRange(r.rollSpeed(), s * N, s * N + N), N) * DT, restStepS[s]);
   // 急刹：接地格里履带线速度 = 0（抱死）的比例
   if (speed() > 1.0 && brake >= 1) for (int i = 0; i < 2 * N; i++) if (onAt(r, i)) { slideSteps++; if (Math.abs(r.rollSpeed()[i]) < 1e-9) lockSteps++; }
   step++;
@@ -3279,7 +3280,7 @@ public class TrackSimProbe {
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
-        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates", "WheelColumnMemo"]
+        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates", "WheelColumnMemo", "TrackBeltSpeed"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [

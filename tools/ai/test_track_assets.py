@@ -909,8 +909,8 @@ def wiring():
           and "loop(mc, st, st.clatterSound, clatter, TrackLoopSound.CLATTER, inside, now)" in dfx
           and "new TrackLoopSound(sound, st, mode, interior)" in dfx
           and "this.relative = interior;" in lsnd and "Attenuation.NONE" in lsnd
-          and "ModSounds.TRACK_ENGINE_START_HEAVY" in dfx and "ModSounds.TRACK_ENGINE_THROTTLE_LIGHT" in dfx and "ModSounds.ENGINE_LOOP" not in dfx
-          and "now - st.firstSeen > START_SETTLE_TICKS" in dfx and "if (!cranking)" in dfx and "static double throttleMix(" in lsnd
+          and "ModSounds.TRACK_ENGINE_START_HEAVY" not in dfx and "ModSounds.TRACK_ENGINE_START_LIGHT" not in dfx and "ModSounds.TRACK_ENGINE_THROTTLE_LIGHT" in dfx and "ModSounds.ENGINE_LOOP" not in dfx
+          and "START_SETTLE_TICKS" not in dfx and "cranking" not in dfx and "static double throttleMix(" in lsnd
           and "ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN" in dfx and "ModSounds.NUKE_FALL_TICK" not in dfx
           and "TrackDamageFx.repairStart(sl, here)" in be and "ModSounds.TRACK_REPAIR_USE" in dfx2 and "ModSounds.TRACK_REPAIR_END" in dfx2
           and "ModSounds.TRACK_SNAP" in dfx2 and "ModSounds.TRACK_HIT_SMALL" in dfx2 and "TrackDamageFx.destroyed(sl" in sscope
@@ -938,6 +938,83 @@ def wiring():
               f"{name}: 只有一个顶层类、无枚举、无匿名类")
 
 
+
+BELT_HARNESS = r"""
+package com.yourname.radaraddon.vehicle.wheel;
+public class TrackBeltCheck {
+  public static void main(String[] a) {
+    System.out.println("R " + TrackBeltSpeed.row(new double[]{2.0, 2.0, 2.0, 2.0, 0.0}, 5) + " " + TrackBeltSpeed.row(new double[]{0, 0, 0}, 3)
+      + " " + TrackBeltSpeed.row(new double[]{-1.5, 0.2, -3.0, Double.NaN}, 4) + " " + TrackBeltSpeed.pick(2.0, -2.0));
+    // 2 m/s 走 100 tick，排尾格（主动轮，排里最后一格）第 20..79 tick 悬空（例：车尾挂在方块边外）、其余格着地：
+    // 履带声门关了几 tick、板相位走了多远（同 TrackBlockEntity.stepPlates：每 tick 带速 × 0.05 s）
+    long movingAt = Long.MIN_VALUE; int closed = 0; double travel = 0;
+    for (long t = 1000; t < 1100; t++) {
+      boolean rearOff = t >= 1020 && t < 1080;
+      double[] r = {2.0, 2.0, 2.0, 2.0, rearOff ? 0.0 : 2.0};
+      double belt = TrackBeltSpeed.row(r, 5);
+      travel += belt * 0.05;
+      if (Math.abs(belt) > TrackBeltSpeed.MOVING) movingAt = t;
+      if (!TrackBeltSpeed.clatterOn(t, movingAt)) closed++;
+    }
+    System.out.println("G " + closed + " " + travel + " " + (TrackBeltSpeed.clatterOn(5000, Long.MIN_VALUE) ? 1 : 0)
+      + " " + (TrackBeltSpeed.clatterOn(5000, 4960) ? 1 : 0) + " " + (TrackBeltSpeed.clatterOn(5000, 4959) ? 1 : 0));
+    System.out.println("V " + TrackBeltSpeed.clatterVolume(0) + " " + TrackBeltSpeed.clatterVolume(1.33) + " " + TrackBeltSpeed.clatterVolume(6.0)
+      + " " + TrackBeltSpeed.clatterVolume(-20) + " " + TrackBeltSpeed.clatterPitch(1.0) + " " + TrackBeltSpeed.clatterPitch(30));
+  }
+}
+"""
+
+
+def belt_unit(jdk):
+    """S1 履带声 / 板相位的带速（调生产 TrackBeltSpeed，纯 Java）：整排各格取绝对值最大（排尾格一格悬空不算停）；履带声门从没走过 = 关
+    （旧式 now − Long.MIN_VALUE 溢出算成刚走过）、停 40 tick 内开；音量开方（1.33 m/s ≥ 0.4，旧式 v / 6 只有 0.2）。
+    旧代码只看排尾格（visRoll）、没有 TrackBeltSpeed → 编译不过 → 记失败。"""
+    suffix = ".exe" if os.name == "nt" else ""
+    javac = str(Path(jdk) / "bin" / ("javac" + suffix)) if jdk else shutil.which("javac")
+    if not javac or not Path(javac).is_file():
+        javac = shutil.which("javac")
+    if not javac:
+        check(False, "javac available for TrackBeltSpeed unit test")
+        return
+    java = str(Path(javac).with_name("java" + suffix))
+    src = [WHEEL / f"{n}.java" for n in ["TrackBeltSpeed"]]
+    with tempfile.TemporaryDirectory(prefix="radar-track-belt-") as folder:
+        h = Path(folder) / "TrackBeltCheck.java"
+        h.write_text(BELT_HARNESS, encoding="utf-8")
+        missing = [p.name for p in src if not p.is_file()]
+        r = None if missing else subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, src), str(h)], capture_output=True, text=True)
+        if missing or r.returncode != 0:
+            check(False, "S1 TrackBeltSpeed 生产函数编译（row / clatterOn / clatterVolume）：" + (f"缺 {missing}" if missing else r.stderr[-600:]))
+            return
+        out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackBeltCheck"],
+                             check=True, capture_output=True, text=True).stdout
+    L = {line.split()[0]: [float(x) for x in line.split()[1:]] for line in out.splitlines() if line.strip()}
+    check(L["R"] == [2.0, 0.0, -3.0, 2.0], f"S1 一排带速 = 各格取绝对值最大（排尾格悬空 0、其余 2.0 → 2.0；全排 0 → 0；NaN 不算）：{L['R']}")
+    g = L["G"]
+    check(g[0] == 0 and abs(g[1] - 10.0) < 1e-9,
+          f"S1 排尾格悬空 60 tick、其余格着地 2 m/s：履带声门一直开（关 {g[0]:.0f} tick；旧式只看排尾格关 20 tick）、板相位走 {g[1]:.2f} m（= 10；旧式 4）")
+    check(g[2:] == [0.0, 1.0, 0.0], f"S1 履带声门：从没走过 = 关（旧式 now − Long.MIN_VALUE 溢出 = 开）、停 40 tick 内开、41 tick 关：{g[2:]}")
+    v = L["V"]
+    check(v[0] == 0.0 and v[1] >= 0.4 and abs(v[2] - 0.9) < 1e-12 and abs(v[3] - 0.9) < 1e-12 and abs(v[4] - 0.75) < 1e-12 and abs(v[5] - 1.35) < 1e-12,
+          f"S1 履带声音量按带速开方：0 → 0、1.33 m/s → {v[1]:.3f}（≥ 0.4；旧式 v / 6 × 0.9 = 0.20、车内 0.17）、≥ 6 m/s → 0.9；音调 0.7 + 0.05 v 夹 1.35")
+
+
+def belt_wiring():
+    """S1 接线：板相位（服务端 / 客户端）、履带声、HUD 车速都用整排带速；履带声门用 clatterOn；声音引擎丢掉的那份会换新的。"""
+    be = (WHEEL / "TrackBlockEntity.java").read_text(encoding="utf-8")
+    ds = text_or_empty(ROOT / "src/main/java/com/yourname/radaraddon/client/TrackDriveState.java")
+    fx = text_or_empty(ROOT / "src/main/java/com/yourname/radaraddon/client/TrackDriveFx.java")
+    ls = text_or_empty(ROOT / "src/main/java/com/yourname/radaraddon/client/TrackLoopSound.java")
+    check(be.count("p.advance(rowBelt() * HYDRO_TICK, restStepPx);") == 2 and "p.advance(visRoll" not in be and "public double rowBelt()" in be
+          and "TrackBeltSpeed.pick(v, c.visRoll)" in be,
+          "S1 板相位（服务端 stepPlates / 客户端 clientPlates）按整排带速 rowBelt 走，不再只看排尾格 visRoll（排尾格悬空时板不停）")
+    check("speed = Math.max(speed, Math.abs(lead.rowBelt()));" in ds and "speed > TrackBeltSpeed.MOVING" in ds
+          and "TrackBeltSpeed.clatterOn(now, st.movingAt)" in fx and "now - st.movingAt" not in fx,
+          "S1 履带声 / HUD 车速按整排带速，履带声门用 TrackBeltSpeed.clatterOn（不再 now − movingAt 溢出）")
+    check("!mc.getSoundManager().isActive(cur)" in fx and "TrackBeltSpeed.clatterVolume(state.speed)" in ls,
+          "S1 循环声：声音引擎没接 / 丢掉的那份（自己的 stopped 不会置）换新的；履带声音量按带速开方")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--jdk")
@@ -950,6 +1027,7 @@ def main():
     check(not probs, f"animcheck：穿模 / 脱开 / 相邻格 / 闪烁 {len(probs)} 条")
     java_parity(G, args.jdk or os.environ.get("JAVA_HOME"))
     hydro_unit(args.jdk or os.environ.get("JAVA_HOME"))
+    belt_unit(args.jdk or os.environ.get("JAVA_HOME"))
     bogie_checks(G, args.jdk or os.environ.get("JAVA_HOME"))
     js_parity(G)
     js_bogie(G)
@@ -957,6 +1035,7 @@ def main():
     resources(G)
     wiring()
     bogie_wiring()
+    belt_wiring()
     # TR-6 G 碾压薄墙：判定函数 G1 / 线程边界 G2 / 仿真（tools/ai/test_track_crush.py）
     for ok, label in load("tr_crush", ROOT / "tools/ai/test_track_crush.py").run(args.jdk or os.environ.get("JAVA_HOME")):
         check(ok, "TR-6 G " + label)
