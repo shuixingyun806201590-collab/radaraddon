@@ -30,8 +30,13 @@ GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create
 3. `/radar_gv3 layout` 摆出的方块与胶和蓝图一致（游戏内待验）。
 4. 阶段 2：TAOV 生成 → GV AI 接管 → 炮塔转、CBC 炮开火（游戏内待验）。
 
-## 5 结果
-（阶段 1 见下）
+## 5 结果（阶段 1）
+- 提交：`e1e85583`（蓝图 + layout 指令）、`ec56bef7`（swing 用固定不平俯角表）、`ef695608`（`GroundModel.T72` 按新车体重辨识）；中间 `288480a5` 试过让 8 车固定顺序跑用旧俯角表，无效，已 `73f37309` 撤回。
+- 蓝图：`ground_blueprint.py gen` 35 项全过；车高 3.50 m、炮口高 3.00 m、炮口在转台前 5.5 m、俯角全向 −6°、组装后 50.0 t、重心 h 1.00 m（组装前 98.1 t、h 1.74 m，门放宽到 2.0 m：只在生成到组装那一下）。
+- 测试：`test_ground_blueprint` 49 项、变异 14/14（新增"炮低一层""companion 不贴炮座"）；`test_ground_gunnery` 73、变异 11/11（swing 改用固定的 GV-3 不平俯角表——T-72 表变平后"不按扫过区间夹俯角"的变异等价，测不出）；`test_ground_ai` 189（`--write` 重辨识后）；`test_ground_tac` 208；`test_ground_chain` 134；`test_ground_nav` 60/60。
+- **`test_ground_campaign` 121/122**：所有真实门全过（8 车各跑互撞 0、误伤 0、翻车 0），挂的是变异"撤掉 GV-5 防饿死"不再被抓。GV-8 末端提交上能抓到（16/16）；换成新车体后，8 车固定顺序跑在没有防饿死时也不再互撞（时序复现依赖车重 / 炮塔高度 / 开火时机）。改用旧俯角表无效（已撤）。防饿死代码未动；这是回归守卫变弱，不是行为回归。待办：为 GV-2 饿死另做不依赖蓝图的确定性复现（例如台架里直接把局部预算设成必然先耗尽的顺序），本阶段未做。
+- 编译：临时 Forge 类路径编 `GroundGunCommands / GroundTankLayout / GroundGunSpec / GroundTankBuild`：与基线同为 249 错（全在未改文件），GV 文件 0 错。非整包。
+- 过渡期：战役与 `/radar_gv3 spawn` 仍走旧建造，新蓝图没有 `ordinance_tel` → `tel-missing`，GV-8 熔断后退回静态 T-72（与实机现状同结果）。
 
 ## 6 用户游戏内步骤（阶段 1）
 1. 平地上 `/radar_gv3 layout`：前方 12 格出现 T-72（车头朝南）。看：炮座在车体层中间，左边贴 cannon_companion，炮座正上方一格是炮塔地板，炮在再上一格，两颊装甲；胶可见。
