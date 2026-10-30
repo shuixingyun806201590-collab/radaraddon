@@ -24,7 +24,7 @@
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md) GV-1…7 + [RD-1 路网](docs/ai/tasks/2026-10-29-rd1-campaign-roads.md) 已合整合线（`ground_ai` 默认 1，0 回退静态 T-72），实机待验。
-- 已合整合线、实机待验 / Claude 10-29/30：GAL-2、SH-3/SH-4（ext8）、VSR-1、[BLAST-6卡死](docs/ai/tasks/2026-10-30-blast6-destruction-wedge.md)、[LOG-1](docs/ai/tasks/2026-10-30-log1-server-log-errors.md)；卡在 `docs/ai/tasks/2026-10-29/30-*`。
+- 已合整合线、实机待验 / Claude 10-29/30：GAL-2、SH-3/SH-4（ext8）、VSR-1、[BLAST-6卡死](docs/ai/tasks/2026-10-30-blast6-destruction-wedge.md)、[LOG-1](docs/ai/tasks/2026-10-30-log1-server-log-errors.md)、GPT [武器气动100m/s](docs/ai/tasks/2026-10-30-weapon-aero-game-scale.md)；卡在 `docs/ai/tasks/2026-10-29/30-*`。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线

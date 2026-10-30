@@ -79,5 +79,15 @@
 | E9 | 8 车性能 | 两排同时交战（`/radar_ai ground spawn`），`reset_stats` 后 spark 60 s | MSPT 增量 ≤3 ms；`campaign` 行主线程 ≤1.2 ms/tick、每车 ≤0.15 ms；无互撞/翻车 | [GV-5](2026-10-29-gv5-campaign.md) 9 |
 | E10 | 音效 | 听坦克开火、命中、炮塔转动 | 履带/引擎声由履带自带、开火走 CBC 炮声；专属音效只列了需求表、未做，没有专属声属正常 | [音效表](2026-10-29-gv-sound-list.md) |
 
+## F 10-30 合入：武器气动按 100 m/s 音速重标定（GPT）
+旧存档里手调过的 `/radarmissile` 倍率继续生效；要默认值先 `/radarmissile reset`。参数见 [报告](../../balance/weapon-aero-20261030.md)。
+
+| # | 项 | 怎么测 | 通过标准 | 卡 |
+|---|---|---|---|---|
+| F1 | 舰空/空空弹速 | 垂发 SAM、远/中距空空、红外弹各打一架 ~105 m/s 的 AI 战斗机 | 能追上并命中或近炸；上限约 SAM 350 / 远距 400 / 中距 300 / 红外 330 m/s；不出现"比飞机还慢" | [气动卡](2026-10-30-weapon-aero-game-scale.md) |
+| F2 | 炸弹/火箭/S-25O | jh17 投普通炸弹、打 S-25O 与火箭巢 | 落点与 AI 瞄准一致（GA 三轮以上照常开火）；炸弹终速约 115 m/s | [气动卡](2026-10-30-weapon-aero-game-scale.md) |
+| F3 | 炮射导弹/近距垂发 | CBC 炮射导弹、近距 VLS 拦截 | 出膛不减速突变、能转向命中；近距不扑空 | [气动卡](2026-10-30-weapon-aero-game-scale.md) |
+| F4 | 倍率 | `/radarmissile` 查看、改、`reset` | 默认 2.5/2 只乘一次；重置后数值不叠乘 | [气动卡](2026-10-30-weapon-aero-game-scale.md) |
+
 ## 反馈方式
 每条写"过 / 不过 + 现象"，不过的附截图和 `latest.log`（09:00 后整段）；性能问题附 spark 链接。
