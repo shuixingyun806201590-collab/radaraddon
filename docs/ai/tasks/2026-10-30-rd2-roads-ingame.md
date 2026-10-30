@@ -75,13 +75,13 @@ RD-1 日志里还有 `unroutable … after 600001`（5 个区）。⇒ 实机 3 
    d. spark：`CampaignRoads.tick` ≤ 0.5 ms/tick；`radaraddon-campaign-roads` 线程只占一个核。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：见第 6 段
+- [x] 已推送 `origin/feat/rd2-roads-ingame`：代码 + 文档 `3c924b04`，本行补号提交见 git log
 - [x] 编译：纯核心 + 测试 javac（road_checks 内）通过；游戏侧 4 个改动类对 vanilla 1.20.1（Mojang 名）+ 其库 javac：除 Forge 包缺失外 0 错误，4 处注入错误（`getBlockX`、`getChunkNowX`、`getThreadCpuTimeX`、`watchX`）全被报出 ⇒ 方法体确实编到。**未做 Forge 全量编译**，交 Grok `reobfJar --offline`。
 - [x] 相关测试全跑，见第 6 段
 - [x] 回归测试在旧行为上失败：4 个 RD-2 变异
 - [x] 无吞异常：超时 / 中断走 failed 分支并记日志；卡住 WARN 带栈；新静态状态沿用 RD-1 的 clear()
 - [x] 协议 / 存档键 / 注册 ID：未改
-- [x] 与整合线冲突文件：见第 6 段
+- [x] 与整合线冲突文件：`git merge-tree --write-tree origin/integrate-20261014 HEAD`（整合线已到 `ac518636`）无冲突
 - [x] 不违反不变量：worker 只碰自建生成器，不读 live level、不加载区块；`nearest` 只 `getChunkNow`
 
 ## 6 结果（执行者填）
