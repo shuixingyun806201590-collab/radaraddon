@@ -32,4 +32,6 @@
 - CBC/TAOV 炮弹鱼雷在船坞坐标里消失 → [飞行弹坐标](../lessons/projectile-shipyard.md)
 - 吊舱视线与服务端不一致、锁不上、丢锁 → [吊舱稳像/跟踪](../lessons/eo-gimbal-stab-track.md)
 
+- [TK-009](TK-009-destruction-wedge.md)：破坏队列卡死到重启（不破坏、船不掉块）；等待无上限 + F1 让行链 + 租约续不完；停滞超时/看门狗/`/radar_destruction`，替身通过，实机待验。
+
 - [TK-ACM](TK-ACM-native-lifetime.md)：体素原生页租约/超时/重复关闭，源码回归通过，游戏待验。
