@@ -343,6 +343,14 @@ def dump_helpers():
   double X=x,Y=y,Z=z,NX=nx,NY=ny,NZ=nz;if(m!=null){X=m[0]*x+m[1]*y+m[2]*z+m[3];Y=m[4]*x+m[5]*y+m[6]*z+m[7];Z=m[8]*x+m[9]*y+m[10]*z+m[11];NX=m[0]*nx+m[1]*ny+m[2]*nz;NY=m[4]*nx+m[5]*ny+m[6]*nz;NZ=m[8]*nx+m[9]*ny+m[10]*nz;double L=Math.sqrt(NX*NX+NY*NY+NZ*NZ);if(L>1e-9){NX/=L;NY/=L;NZ/=L;}}
   W.printf(java.util.Locale.ROOT,"v %s %d %.5f %.5f %.5f %.4f %.4f %.4f %.4f %.4f %d %d %.3f%n",scene,s,X,Y,Z,u,v,NX,NY,NZ,argb,glow?1:0,alpha);}}
  static void begin(String s){scene=s;W.println("scene "+s);}
+ /** operating animation (art/radar_console/manual/op_anim.py): A3_ANIM_SCRIPT lines "variant <tag|-> <vid> <part> key=t:value ..."
+  *  (t = f float / b byte / z bool / s string) -> one scene "<tag>pv_<vid>" per part state, from the template's own state. */
+ static void animVariants(Dump d,String tag,Map<String,CompoundTag> pristine)throws Exception{String sp=System.getenv("A3_ANIM_SCRIPT");if(sp==null)return;
+  for(String line:java.nio.file.Files.readAllLines(java.nio.file.Path.of(sp))){String[] t=line.trim().split(" ");if(t.length<4||!t[0].equals("variant")||!t[1].equals(tag.isEmpty()?"-":tag))continue;
+   Object[] o=TPART.get(t[3]);if(o==null)throw new IllegalArgumentException("anim: no part "+t[3]);ConsolePart base=(ConsolePart)o[1];CompoundTag st=pristine.get(t[3]).copy();
+   for(int i=4;i<t.length;i++){String[] kv=t[i].split("=",2);String ty=kv[1].substring(0,1),v=kv[1].substring(2);
+    switch(ty){case "f"->st.putFloat(kv[0],Float.parseFloat(v));case "b"->st.putByte(kv[0],(byte)Integer.parseInt(v));case "z"->st.putBoolean(kv[0],v.equals("1"));default->st.putString(kv[0],v.replace('_',' '));}}
+   begin(tag+"pv_"+t[2]);partOn(d,(Panel)o[0],new ConsolePart(base.cell,base.type,base.w,base.h,st,base.label),2);}}
  static ConsoleCablePath.End altEnd(String ref,Map<String,Panel> alt){if(ref.startsWith("core."))return coreEnd(ConsoleCorePorts.byId(ref.substring(5)).code());
   String[] a=ref.split("[.]",2);Object[] pp=TPART.get(a[0]);ConsolePart part=(ConsolePart)pp[1];return partEnd(alt.get(((Panel)pp[0]).id),part,ConsolePartPorts.slotIndex(part,a[1]));}
  /** part placed on a panel face (block coords) */
@@ -361,6 +369,8 @@ def dump_helpers():
   for(int[] f:frames)W.printf("block %s FRAME %d %d %d NORTH NORTH%n",scene,f[0],f[1],f[2]);if(core)W.printf("block %s CORE 0 0 0 NORTH NORTH%n",scene);}
  static void dumpAll(String path,Map<String,double[]> routes,List<Panel> tps,String tag)throws Exception{W=new java.io.PrintWriter(path,"UTF-8");Dump d=new Dump();
   int[][] frames=FRAMES;
+  Map<String,CompoundTag> pristine=new HashMap<>();for(Map.Entry<String,Object[]> e:TPART.entrySet())pristine.put(e.getKey(),((ConsolePart)e.getValue()[1]).state.copy());
+  animVariants(d,tag,pristine);
   for(String sc:new String[]{"front","back","wiring"}){begin(tag+sc);blocks(tps,frames,true);
    for(Object[] o:TPART.values()){ConsolePart part=(ConsolePart)o[1];if(part.type.id.equals("lamp")){part.state.putBoolean("On",part.label.hashCode()%2==0);}
     if(part.type.id.equals("knob"))part.state.putFloat("Val",0.35f);if(part.type.id.equals("wheel"))part.state.putFloat("Ang",40f);if(part.type.id.equals("digits"))part.state.putFloat("Val",125f);
