@@ -4,18 +4,28 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.road.RoadGraph;
 import com.yourname.radaraddon.campaign.road.RoadPlanner;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
+
 /**
  * One zone's planning run. On a vanilla noise world the planner runs to completion on its own daemon thread (pure data, its own
  * generator copy, no level access); otherwise it is stepped on the server thread MAIN_SLICE_NS per tick. Top-level class.
+ * RD-2: live progress for /campaign roads status (probes, ms per probe, A* expansions, stage, ETA, worker CPU share) and the
+ * watchdog CampaignRoads runs on it (progress log, stall warning with the worker's stack, hard timeout → failed branch).
  */
 final class CampaignRoadJob {
     static final long WORKER_SLICE_NS = 50_000_000L, MAIN_SLICE_NS = 1_500_000L;
+    private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
     final int zone;
     final long startedAt;
+    final long startedNanos = System.nanoTime();
     final RoadPlanner planner;
     private final Thread thread;
     private volatile boolean done, failed;
     private volatile String error = "";
+    /** Watchdog state (server thread only). */
+    private long lastWork = -1, lastWorkNanos = System.nanoTime(), nextLogNanos = System.nanoTime() + 60_000_000_000L;
+    private boolean stallWarned, budgetWarned;
 
     CampaignRoadJob(int zone, RoadPlanner planner, Thread thread, long startedAt) {
         this.zone = zone;
@@ -27,7 +37,8 @@ final class CampaignRoadJob {
     /** Worker body: step until complete; any throwable ends the job as failed (logged with its stack, nothing swallowed). */
     void run() {
         try {
-            while (!planner.step(WORKER_SLICE_NS)) if (Thread.currentThread().isInterrupted()) { failed = true; error = "interrupted"; break; }
+            while (!planner.step(WORKER_SLICE_NS)) if (Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; break; }
+            if (!failed && Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; } // planner.step ends early on interrupt
         } catch (Throwable t) {
             failed = true;
             error = t.toString();
@@ -56,5 +67,93 @@ final class CampaignRoadJob {
 
     void cancel() { if (thread != null) thread.interrupt(); }
 
-    String progress() { return (async() ? "worker" : "server-thread") + " " + planner.pairsDone() + "/" + planner.pairsTotal() + " edges"; }
+    /** Hard timeout: stop the worker and end as failed (CampaignRoads.finishJob logs it and schedules the retry). */
+    void timeout(String why) {
+        error = why;
+        failed = true;
+        if (thread != null) thread.interrupt();
+        else done = true;
+    }
+
+    long elapsedMs() { return (System.nanoTime() - startedNanos) / 1_000_000; }
+
+    int probes() { return planner.heights().probes(); }
+
+    /** Mean generator probe (noise column) time, ms; NaN before the first. */
+    double msPerProbe() {
+        int n = probes();
+        return n == 0 ? Double.NaN : planner.heights().probeNanos() / 1e6 / n;
+    }
+
+    /** Worker CPU time / wall time since start (0..1); -1 when unknown (server-thread job or no thread CPU clock). */
+    double cpuShare() {
+        if (thread == null || !THREADS.isThreadCpuTimeSupported()) return -1;
+        try {
+            long cpu = THREADS.getThreadCpuTime(thread.getId());
+            long wall = System.nanoTime() - startedNanos;
+            return cpu < 0 || wall <= 0 ? -1 : Math.min(1, cpu / (double) wall);
+        } catch (UnsupportedOperationException ex) { return -1; }
+    }
+
+    /** Seconds still to go by the fraction done so far; -1 while too early to tell. */
+    long etaSeconds() {
+        double f = planner.fraction();
+        if (f < 0.03) return -1;
+        return Math.round(elapsedMs() / 1000.0 * (1 - f) / f);
+    }
+
+    /** Milliseconds since the planner last fetched a probe or expanded an A* node (watchdog). */
+    long idleMs() {
+        long work = (long) probes() + planner.expansionsSoFar() + planner.pairsDone();
+        long now = System.nanoTime();
+        if (work != lastWork) { lastWork = work; lastWorkNanos = now; }
+        return (now - lastWorkNanos) / 1_000_000;
+    }
+
+    boolean stalled() { return !done && idleMs() >= CampaignRoads.STALL_MS; }
+
+    /** One status line: mode, edges, stage and its progress, probes (ms each), A* expansions, elapsed, CPU share, ETA, stall flag. */
+    String progress() {
+        double ms = msPerProbe(), cpu = cpuShare();
+        long eta = etaSeconds();
+        return (async() ? "后台线程" : "主线程时间片") + " 边 " + planner.pairsDone() + "/" + planner.pairsTotal()
+                + " 阶段 " + planner.stage() + " 总进度 " + Math.round(planner.fraction() * 100) + "%"
+                + " 探针 " + probes() + (Double.isNaN(ms) ? "" : String.format("（%.2f ms/针）", ms))
+                + " A* " + planner.expansionsSoFar() + " 已用 " + elapsedMs() / 1000 + " s"
+                + (cpu >= 0 ? " CPU " + Math.round(cpu * 100) + "%" : "")
+                + " 预计还要 " + (eta < 0 ? "?" : eta + " s")
+                + (stalled() ? " 【卡住？" + idleMs() / 1000 + " s 无进展】" : "");
+    }
+
+    /**
+     * Server-thread watchdog, called every tick the job runs: a progress line each minute, one warning (with the worker's stack
+     * and state) when nothing moved for STALL_MS, one when the job passes SOFT_BUDGET_MS, and the hard timeout.
+     */
+    void watch() {
+        long now = System.nanoTime();
+        if (now >= nextLogNanos) {
+            nextLogNanos = now + 60_000_000_000L;
+            RadarAddonMod.LOGGER.info("Campaign roads: zone {} planning … {}", zone, progress());
+        }
+        if (stalled() && !stallWarned) {
+            stallWarned = true;
+            Throwable where = new Throwable("road planner worker stack (not an error)");
+            if (thread != null) where.setStackTrace(thread.getStackTrace());
+            RadarAddonMod.LOGGER.warn("Campaign roads: zone {} planning made no progress for {} s (worker {}): {}", zone, idleMs() / 1000,
+                    thread == null ? "server thread" : thread.getState(), progress(), where);
+        }
+        if (!budgetWarned && elapsedMs() >= CampaignRoads.SOFT_BUDGET_MS) {
+            budgetWarned = true;
+            RadarAddonMod.LOGGER.warn("Campaign roads: zone {} planning over its {} s budget: {}", zone, CampaignRoads.SOFT_BUDGET_MS / 1000, progress());
+        }
+        if (elapsedMs() >= CampaignRoads.HARD_TIMEOUT_MS && !failed) {
+            String why = "timeout after " + elapsedMs() / 1000 + " s (" + probes() + " probes, " + planner.pairsDone() + "/" + planner.pairsTotal() + " edges, stage " + planner.stage() + ")";
+            RadarAddonMod.LOGGER.error("Campaign roads: zone {} planning {}", zone, why);
+            timeout(why);
+        } else if (failed && !done && elapsedMs() >= CampaignRoads.HARD_TIMEOUT_MS + 30_000) {
+            // the worker did not answer the interrupt (blocked inside the generator?): let the zone queue move on without it
+            RadarAddonMod.LOGGER.error("Campaign roads: zone {} planning worker ignored the interrupt ({}); abandoned", zone, thread == null ? "-" : thread.getState());
+            done = true;
+        }
+    }
 }

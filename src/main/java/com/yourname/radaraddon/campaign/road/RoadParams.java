@@ -53,6 +53,32 @@ public final class RoadParams {
     public int maxEdgeLength = 9000;
     /** A* expansions before an edge is given up. */
     public int maxExpansions = 600_000;
+    /**
+     * Coarse-pass A* heuristic = straight distance × this. 1.0 is admissible, but new road costs ≥ newRoadCost per block, so
+     * the search floods an ellipse round the pair. Weighted A* (route ≤ this × optimum) only picks the corridor; the fine pass
+     * re-routes inside it. RD-2 sweep (16 full-size zones + the 1024² gates): coarse 3 / fine 2 keeps every quality gate;
+     * fine 2.5–3 breaks the heading-kink gate.
+     */
+    public double heuristicWeight = 3.0;
+    /** Heuristic weight inside the corridor (the coarse pass already chose the way; the fine pass only refines it). */
+    public double fineHeuristicWeight = 2.0;
+    /**
+     * Both passes of a loop-closing pair: whether the loop is "served" by roads already planned (servedShare) needs the
+     * near-optimal route, which a greedy search misses (it would build a parallel road and a second bridge, RD-1 reuse gate).
+     * 1.6 = newRoadCost: exact on new ground, only optimistic-by-design where existing road (1.0/block) is reused.
+     */
+    public double loopHeuristicWeight = 1.6;
+    /**
+     * Generator columns a coarse search may fetch per coarse cell of straight distance (at least 3000). Running out while
+     * looking for a way round with crossings ≤ bridgeMaxSpan means "no short crossing": the pair is routed as a ferry.
+     */
+    public int coarseProbesPerCell = 64;
+    /** Coarse-grid expansions cap (expansions over memoised cells are cheap; {@link #coarseProbesPerCell} is the real limit). */
+    public int coarseMaxExpansions = 60_000;
+    /** Corridor half-width in coarse cells; a miss retries once at the wide half-width, never the whole zone. */
+    public int corridor = 2, corridorWide = 6;
+    /** Generator columns one edge may use before it is given up as unroutable (≈ 100 s at 2.5 ms per column). */
+    public int maxEdgeProbes = 40_000;
     /** Re-routes allowed when a water crossing exceeds bridgeMaxSpan. */
     public int rerouteTries = 3;
     /** Douglas–Peucker tolerance (blocks) before spline smoothing. */
@@ -61,7 +87,16 @@ public final class RoadParams {
     /** Test-only mutation switch (0 = production). Each constant re-creates one old/wrong behaviour so a check can prove it fails. */
     public int mutation;
     public static final int MUT_NONE = 0, MUT_NO_GRADE = 1, MUT_NO_BRIDGE_LIMIT = 2, MUT_NO_REDUNDANCY = 3, MUT_NO_BLOCKED = 4,
-            MUT_NO_SMOOTH = 5, MUT_NO_REUSE = 6, MUT_NO_INCREMENTAL = 7, MUT_NO_APRON = 8;
+            MUT_NO_SMOOTH = 5, MUT_NO_REUSE = 6, MUT_NO_INCREMENTAL = 7, MUT_NO_APRON = 8,
+            // RD-2 root causes of the in-game stall (each re-creates the RD-1 behaviour):
+            /** floor and surface fetched as two generator columns (two getBaseHeight calls) instead of one. */
+            MUT_SPLIT_COLUMN = 9,
+            /** the coarse router prices 32-block cells as if they were 8 blocks (grades ×4: false cliffs, coarse misses). */
+            MUT_COARSE_AS_FINE = 10,
+            /** a corridor miss or the last bridge re-route searches the whole zone on the fine grid. */
+            MUT_FULL_GRID = 11,
+            /** admissible heuristic (×1.0) against ≥1.6 per block: the search floods an ellipse. */
+            MUT_ADMISSIBLE_H = 12;
 
     public boolean mut(int m) {
         return mutation == m;
@@ -78,6 +113,7 @@ public final class RoadParams {
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;
+        p.heuristicWeight = heuristicWeight; p.fineHeuristicWeight = fineHeuristicWeight; p.loopHeuristicWeight = loopHeuristicWeight; p.coarseProbesPerCell = coarseProbesPerCell; p.coarseMaxExpansions = coarseMaxExpansions; p.corridor = corridor; p.corridorWide = corridorWide; p.maxEdgeProbes = maxEdgeProbes;
         p.mutation = mutation;
         return p;
     }
