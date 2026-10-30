@@ -3179,6 +3179,37 @@ public final class TrackUnwind {
 		return pbdPin(j) >= 0;
 	}
 
+	/** 发动机开着（车身在振：PBD 里轮子圆柱上下振 2 mm、10 Hz，协调定 C R12）。 */
+	private boolean engine;
+
+	public void engineOn(boolean on) {
+		engine = on;
+	}
+
+	private void vibrate(TrackChainPbd c) {
+		c.vibration(engine ? 0.002 : 0.0, 10.0);
+	}
+
+	/**
+	 * 链上第 j 块在空中、而且是自由的一截（协调定 C R12）：从它两头沿链往外走，经过的都是没托着的销，碰到托在地面 / 链上的销就停——这一路上没有一个销
+	 * 搭在车的轮子上（不是被车拽着 / 挂在轮上绷着）。
+	 */
+	public boolean freeFlight(int j) {
+		int k = pbdPin(j);
+		if (k < 0) return false;
+		TrackChainPbd c = freeOn ? freeC : pbd[j < a ? 0 : 1];
+		int m = c.pins(), lo = freeOn ? 0 : 1;
+		for (int i = k; i >= lo; i--) {
+			if (c.onWheel(i)) return false;
+			if (c.grounded(i)) break;
+		}
+		for (int i = k + 1; i < m; i++) {
+			if (c.onWheel(i)) return false;
+			if (c.grounded(i)) break;
+		}
+		return true;
+	}
+
 	/** {@link #inFlight} 那块所在那段离开车以来任一个销落下得最多的 m（验收 fallRel 的 H；不在空中 → NaN）。 */
 	public double fallDrop(int j) {
 		int k = pbdPin(j), e = j < a ? 0 : 1;
@@ -3192,8 +3223,11 @@ public final class TrackUnwind {
 	private boolean freePending, freeOn;
 	private final TrackChainPbd freeC = new TrackChainPbd();
 	private int freeCalm;
-	/** 环带最低处离地超过它 m = 车悬空；整条落最长 s（到了照样按此刻的销铺，记硬铺）、落定前至少 s。 */
-	private static final double AIR_GAP = 0.3, FREE_MAX_AGE = 2.9, FREE_MIN_AGE = 0.3;
+	/**
+	 * 环带最低处离地超过它 m = 车悬空；整条落最长 s（到了照样按此刻的销铺，记硬铺；C R12：5 格高端轮那头断要先滑过整段上段再落 5 m，3 s 时还在
+	 * 半空，2.9 s 就硬铺 = 定在半空。验收 settleT ≤ 3 s 照量，这里只是兜底）、落定前至少 s。
+	 */
+	private static final double AIR_GAP = 0.3, FREE_MAX_AGE = 6.0, FREE_MIN_AGE = 0.3;
 
 	/** 环带上每一处（2 px 一点）都比它下面的地面（方块 + 地上的链）高出 {@link #AIR_GAP} 以上（底下 4 m 内没地面也算）。 */
 	private boolean airborne(WheelHeightProbe probe) {
@@ -3298,10 +3332,16 @@ public final class TrackUnwind {
 		int gx = (int) Math.ceil((x1 - x0) / cell), gz = (int) Math.ceil((z1 - z0) / cell);
 		if (pbdG.length < gx * gz) pbdG = new double[gx * gz];
 		for (int iz = 0; iz < gz; iz++)
-			for (int ix = 0; ix < gx; ix++) pbdG[ix + gx * iz] = ground(x0 + (ix + 0.5) * cell, z0 + (iz + 0.5) * cell, top + 0.3, probe);
+			for (int ix = 0; ix < gx; ix++) {
+				// 悬得高（5 格）的车底下地面在最高的销 4 m 以下：一段段往下找（最多 16 m）
+				double g = Double.NaN, px = x0 + (ix + 0.5) * cell, pz = z0 + (iz + 0.5) * cell;
+				for (int q = 0; q < 4 && !Double.isFinite(g); q++) g = ground(px, pz, top + 0.3 - 4.0 * q, probe);
+				pbdG[ix + gx * iz] = g;
+			}
 		c.grid(x0, z0, cell, gx, gz, pbdG);
 		double lx = frame[4] * frame[8] - frame[5] * frame[7], lz = frame[3] * frame[7] - frame[4] * frame[6];
 		c.wheel(0.0, 0.0, 0.0, lx, lz, 0.0, laid.halfWidth);
+		vibrate(c);
 		double rr = TrackPose.contactR(kind) / 16.0;
 		for (int i = 1; i + 1 < cells; i++) {
 			if (lost[i]) continue;
@@ -3321,8 +3361,12 @@ public final class TrackUnwind {
 		TrackChainPbd c = freeC;
 		c.step(dt, step / 16.0, laid.topOff + laid.bottomOff + 0.01, laid.bottomOff, laid.halfWidth, YAW_MAX);
 		freeCalm = c.moved() < CURL_SETTLE ? freeCalm + 1 : 0;
-		boolean calm = freeCalm >= 2 && c.age() >= FREE_MIN_AGE;
-		if (!calm && c.age() < FREE_MAX_AGE) return;
+		boolean onCar = false;
+		for (int i = 0; i < c.pins() && !onCar; i++) onCar = c.onWheel(i);
+		// 落定 = 连着几 tick 不动、而且没有一处还搭在车的轮子上（搭着的振着会滑下来）
+		boolean calm = freeCalm >= 2 && c.age() >= FREE_MIN_AGE && !onCar;
+		// 还搭在车上（协调定 C R12：被轮子托着的不算悬空）：不到期限也不硬铺——铺下就定在半空，车一走就悬着；接着按 PBD 挂在车上，滑下来再铺
+		if (!calm && (c.age() < FREE_MAX_AGE || onCar)) return;
 		if (!calm) forcedLays++;
 		double phx = Double.NaN, phz = 0.0;
 		for (int j = 0; j < plates; j++) {
@@ -3468,6 +3512,7 @@ public final class TrackUnwind {
 		double lx = frame[4] * frame[8] - frame[5] * frame[7], lz = frame[3] * frame[7] - frame[4] * frame[6];
 		c.wheel(wx(frame, w[1], w[0]), wy(frame, w[1], w[0]), wz(frame, w[1], w[0]), lx, lz, w[2] / 16.0, laid.halfWidth);
 		double thick = laid.topOff + laid.bottomOff + 0.01;
+		vibrate(c);
 		if (advance) {
 			c.step(dt, p, thick, laid.bottomOff, laid.halfWidth, YAW_MAX);
 			pbdCalm[e] = c.moved() < CURL_SETTLE ? pbdCalm[e] + 1 : 0;

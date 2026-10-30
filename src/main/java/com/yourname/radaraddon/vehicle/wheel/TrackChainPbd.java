@@ -4,10 +4,10 @@ package com.yourname.radaraddon.vehicle.wheel;
  * TR-5 C R10：断带链条从端轮上滑落那截按位置约束链（PBD）算（{@link TrackUnwind} 的滑落段；纯 Java，服务端 / 客户端 / 离线仿真同一份）。
  * <ul>
  *   <li>销 = 三维质点（0 = 锚，跟着锚那块走，不受力）；板 = 相邻两销间的刚板，宽一个履带板宽。</li>
- *   <li>每 tick 分 {@link #SUB} 个子步：Verlet 积分（重力、空气阻尼；着地的销按摩擦去掉一部分水平速度），每子步 {@link #ITER} 遍约束：
+ *   <li>每 tick 分 {@link #SUB} 个子步：Verlet 积分（重力、空气阻尼；着地的销按摩擦去掉一部分水平速度，慢到一定就停），每子步 {@link #ITER} 遍约束：
  *       不进端轮（圆柱上半，环带半径）；不相邻的两块之间、与锚那块之间至少隔一个板厚（只在竖直面里推开，折回叠一层）；板身（含板宽两边）
  *       不进地面（高度格：方块 + 已铺的链，板心离地 = 板心到齿尖；横着撞上台阶 / 坑壁的推回去）；相邻两块横向夹角 ≤ yawMax（上下折回不算）；
- *       相邻两销距 = 板距。</li>
+ *       相邻两销距 = 板距；约束完轮子与链之间按库仑摩擦去掉切向速度（去掉的 ≤ μ × 这一子步被轮子推开的量）。</li>
  *   <li>运动只由重力、约束、碰撞决定（协调定 C R11：落体速度上限只是验收口径，不在这里夹）。客户端（{@link #glide}）：服务端已铺下的块，
  *       它的销按给定快慢滑到服务端的位置（不受力、别的约束当它不动），到了再铺。</li>
  * </ul>
@@ -15,8 +15,18 @@ package com.yourname.radaraddon.vehicle.wheel;
 public final class TrackChainPbd {
 	/** 每 tick 子步数、每子步约束遍数。 */
 	private static final int SUB = 12, ITER = 8;
-	/** 每子步留下的速度比例（空气阻尼）、着地的销每子步去掉的水平速度比例（摩擦）、重力 m/s²。 */
-	private static final double DAMP = 0.998, FRICTION = 0.35, G = 9.81;
+	/** 每子步留下的速度比例（空气阻尼，C R12 由 0.998 改：钢链的空气阻力可略）、着地的销每子步去掉的水平速度比例（履齿抓地）、重力 m/s²。 */
+	private static final double DAMP = 0.9998, FRICTION = 0.35, G = 9.81;
+	/** 着地的销水平速度低于它 m/s 就停住（静摩擦）。 */
+	private static final double STATIC_V = 0.08;
+	/**
+	 * 协调定 C R12 轮子与链之间的小摩擦（库仑）：每子步切向速度最多去掉 μ × 被轮子推开的量（压在轮上的销每子步被推回 g·h² 量级，即减速 μ·g）。
+	 * 按每遍约束比例去速度（R12 头一版）= 粘稠：链挂在轮上 1.5 m/s 匀速爬、对称搭着的永远停不下来。
+	 */
+	private static final double MU_WHEEL = 0.1;
+	/** 整条睡：连着这么多子步所有销都挪得比 SLEEP_V m/s 慢 → 定住（不积分、速度清零）；被约束推动超过 WAKE m 就醒。 */
+	private static final double SLEEP_V = 0.05, WAKE = 0.001;
+	private static final int SLEEP_N = 6;
 
 	private double[] x = new double[0], y = new double[0], z = new double[0], ox = new double[0], oy = new double[0], oz = new double[0];
 	private double[] x0 = new double[0], y0 = new double[0], z0 = new double[0], top = new double[0];
@@ -38,6 +48,13 @@ public final class TrackChainPbd {
 	private double wax = 1.0, waz, whl;
 	/** 头一个受力的销（1 = 销 0 是锚；0 = 悬空整条落，两头都不定）。 */
 	private int first = 1;
+	/** 车身振动（发动机开着）：轮子圆柱上下振幅 m、频率 Hz（协调定 C R12：约 2 mm、10 Hz）；这一 tick 碰过轮子的销；整条睡着了、连着几子步静。 */
+	private double vibA, vibF, subT;
+	private boolean[] wheelHit = new boolean[0];
+	/** 这一子步各销被轮子推开的位移 m（向量，摩擦按它定法向和大小）。 */
+	private double[] nWx = new double[0], nWy = new double[0], nWz = new double[0];
+	private boolean sleeping;
+	private int calmSub;
 	/** 地面高度格：西北角 (gx, gz)、格宽、格数、高 m（NaN = 没有）。 */
 	private double gx, gz, gc = 1.0;
 	private int gnx, gnz;
@@ -90,6 +107,7 @@ public final class TrackChainPbd {
 		System.arraycopy(gx1, 1, gx1, 0, n);
 		System.arraycopy(gy1, 1, gy1, 0, n);
 		System.arraycopy(gz1, 1, gz1, 0, n);
+		System.arraycopy(wheelHit, 1, wheelHit, 0, n);
 		locked[0] = false;
 	}
 
@@ -128,6 +146,10 @@ public final class TrackChainPbd {
 			top = new double[count];
 			touch = new boolean[count];
 			locked = new boolean[count];
+			wheelHit = new boolean[count];
+			nWx = new double[count];
+			nWy = new double[count];
+			nWz = new double[count];
 			gx1 = new double[count];
 			gy1 = new double[count];
 			gz1 = new double[count];
@@ -145,9 +167,12 @@ public final class TrackChainPbd {
 			top[i] = tops == null ? y[i] : Math.max(y[i], tops[i]);
 			touch[i] = false;
 			locked[i] = false;
+			nWx[i] = nWy[i] = nWz[i] = 0.0;
 		}
 		drop = 0.0;
 		for (int i = 1; i < count; i++) drop = Math.max(drop, top[i] - y[i]);
+		sleeping = false;
+		calmSub = 0;
 		moved = Double.POSITIVE_INFINITY;
 		age = since;
 	}
@@ -218,6 +243,28 @@ public final class TrackChainPbd {
 		if (on) anchorSeg = false;
 	}
 
+	/** 车身振动（发动机开着：amp m、freq Hz；0 = 不振）：加在轮子圆柱上（协调定 C R12）。 */
+	public void vibration(double amp, double freq) {
+		vibA = amp;
+		vibF = freq;
+	}
+
+	/** 这一 tick 有销碰过轮子（还搭在车上：振动着就不睡）。 */
+	private boolean onAnyWheel() {
+		for (int i = 0; i < n; i++) if (wheelHit[i]) return true;
+		return false;
+	}
+
+	/** 第 i 个销这一 tick 碰过轮子（挂在车上 / 被轮子托着）。 */
+	public boolean onWheel(int i) {
+		return i >= 0 && i < n && wheelHit[i];
+	}
+
+	/** 第 i 个销最后一子步托在地面 / 链上（{@link #resting}）或整条睡着了。 */
+	public boolean grounded(int i) {
+		return i >= 0 && i < n && (touch[i] || sleeping);
+	}
+
 	/** 地面高度格：西北角 (x0, z0)、格宽 cell、nx × nz 格（h[ix + nx·iz]，NaN = 没有地面）。 */
 	public void grid(double x0, double z0, double cell, int nx, int nz, double[] h) {
 		if (gh.length < nx * nz) gh = new double[nx * nz];
@@ -229,10 +276,10 @@ public final class TrackChainPbd {
 		gnz = nz;
 	}
 
-	/** (px, pz) 处的地面（最近那一格）；格外 / 没有 → NaN。 */
+	/** (px, pz) 处的地面（最近那一格；甩出格外的按最近的边上那格，不让甩得快的链头掉穿地面）；没有地面 → NaN。 */
 	public double groundAt(double px, double pz) {
-		int ix = (int) Math.floor((px - gx) / gc), iz = (int) Math.floor((pz - gz) / gc);
-		if (ix < 0 || iz < 0 || ix >= gnx || iz >= gnz) return Double.NaN;
+		if (gnx <= 0 || gnz <= 0) return Double.NaN;
+		int ix = Math.max(0, Math.min(gnx - 1, (int) Math.floor((px - gx) / gc))), iz = Math.max(0, Math.min(gnz - 1, (int) Math.floor((pz - gz) / gc)));
 		return gh[ix + gnx * iz];
 	}
 
@@ -248,7 +295,9 @@ public final class TrackChainPbd {
 		}
 		double h = dt / SUB, gy = G * h * h;
 		subH = h;
+		for (int i = 0; i < n; i++) wheelHit[i] = false;
 		for (int s = 0; s < SUB; s++) {
+			subT = age + s * h;
 			for (int i = first; i < n; i++) {
 				double px = x[i], py = y[i], pz = z[i];
 				if (locked[i]) {
@@ -257,11 +306,16 @@ public final class TrackChainPbd {
 					x[i] += dx * f;
 					y[i] += dy * f;
 					z[i] += dz * f;
-				} else {
+				} else if (!sleeping) {
 					double vx = (x[i] - ox[i]) * DAMP, vy = (y[i] - oy[i]) * DAMP, vz = (z[i] - oz[i]) * DAMP;
 					if (touch[i]) {
 						vx *= 1.0 - FRICTION;
 						vz *= 1.0 - FRICTION;
+						// 静摩擦：慢到这个份上就停住
+						if (vx * vx + vz * vz < STATIC_V * h * STATIC_V * h) {
+							vx = 0.0;
+							vz = 0.0;
+						}
 					}
 					x[i] += vx;
 					y[i] += vy - gy;
@@ -270,7 +324,7 @@ public final class TrackChainPbd {
 				ox[i] = px;
 				oy[i] = py;
 				oz[i] = pz;
-				touch[i] = false;
+				if (!sleeping) touch[i] = false;
 			}
 			for (int it = 0; it < ITER; it++) {
 				if (wheelN > 0) wheelOut();
@@ -279,9 +333,31 @@ public final class TrackChainPbd {
 				yaw(yawMax, 0.2 * link);
 				links(link);
 			}
+			friction();
 			for (int i = first; i < n; i++) {
 				top[i] = Math.max(top[i], y[i]);
 				if (!locked[i]) drop = Math.max(drop, top[i] - y[i]);
+			}
+			// 整条睡：所有销这一子步都挪得很慢、连着 SLEEP_N 子步 → 定住（速度清零，不再积分）；睡着时被推动（碰到的东西变了）就醒
+			double fast = 0.0;
+			for (int i = first; i < n; i++) {
+				if (locked[i]) {
+					fast = Double.POSITIVE_INFINITY;
+					continue;
+				}
+				double dx = x[i] - ox[i], dy = y[i] - oy[i], dz = z[i] - oz[i];
+				fast = Math.max(fast, Math.sqrt(dx * dx + dy * dy + dz * dz));
+			}
+			if (sleeping && fast > WAKE) sleeping = false;
+			calmSub = fast < SLEEP_V * h ? calmSub + 1 : 0;
+			// 搭在轮上的：车身振着（发动机开着）就不睡；不振的照样睡（车一动轮子推它就醒）
+			if (!sleeping && calmSub >= SLEEP_N && (vibA <= 0.0 || !onAnyWheel())) {
+				sleeping = true;
+				for (int i = first; i < n; i++) {
+					ox[i] = x[i];
+					oy[i] = y[i];
+					oz[i] = z[i];
+				}
 			}
 		}
 		moved = 0.0;
@@ -313,6 +389,7 @@ public final class TrackChainPbd {
 			oy[i] = y[i] - (y0[i] - oy[i]);
 			oz[i] = z[i] - (z0[i] - oz[i]);
 			top[i] = Math.max(top[i], y[i]);
+			nWx[i] = nWy[i] = nWz[i] = 0.0;
 		}
 	}
 
@@ -380,7 +457,7 @@ public final class TrackChainPbd {
 	 */
 	private void wheelOut() {
 		for (int k = 0; k < wheelN; k++) {
-			double wx = wcx[k], wy = wcy[k], wz = wcz[k], wr = wcr[k];
+			double wx = wcx[k], wy = wcy[k] + (vibA > 0.0 ? vibA * Math.sin(2.0 * Math.PI * vibF * subT) : 0.0), wz = wcz[k], wr = wcr[k];
 			for (int i = first; i < n; i++) {
 				double dx = x[i] - wx, dy = y[i] - wy, dz = z[i] - wz, a = dx * wax + dz * waz;
 				if (locked[i] || Math.abs(a) > whl || dy < 0.0 && !wfull[k]) continue;
@@ -391,6 +468,35 @@ public final class TrackChainPbd {
 				y[i] = wy + dy * f;
 				z[i] = wz + waz * a + pz * f;
 				inelastic(i, px / d, dy / d, pz / d);
+				// 推开的位移记下（摩擦按它定法向和大小）
+				double push = wr - d;
+				nWx[i] += px / d * push;
+				nWy[i] += dy / d * push;
+				nWz[i] += pz / d * push;
+				wheelHit[i] = true;
+			}
+		}
+	}
+
+	/**
+	 * 轮子与链的库仑摩擦（协调定 C R12）：这一子步被轮子推开过的销，切向速度（垂直于推开方向）去掉 min(|切向|, μ × 推开量)，去掉以后清零记账。
+	 */
+	private void friction() {
+		for (int i = first; i < n; i++) {
+			if (locked[i]) {
+				nWx[i] = nWy[i] = nWz[i] = 0.0;
+				continue;
+			}
+			double wn = Math.sqrt(nWx[i] * nWx[i] + nWy[i] * nWy[i] + nWz[i] * nWz[i]);
+			if (wn > 0.0) {
+				double nx = nWx[i] / wn, ny = nWy[i] / wn, nz = nWz[i] / wn;
+				double vx = x[i] - ox[i], vy = y[i] - oy[i], vz = z[i] - oz[i], vn = vx * nx + vy * ny + vz * nz;
+				double tx = vx - vn * nx, ty = vy - vn * ny, tz = vz - vn * nz, m = Math.sqrt(tx * tx + ty * ty + tz * tz);
+				double k = m > 1e-12 ? Math.max(0.0, m - MU_WHEEL * wn) / m : 0.0;
+				ox[i] = x[i] - (vn * nx + tx * k);
+				oy[i] = y[i] - (vn * ny + ty * k);
+				oz[i] = z[i] - (vn * nz + tz * k);
+				nWx[i] = nWy[i] = nWz[i] = 0.0;
 			}
 		}
 	}

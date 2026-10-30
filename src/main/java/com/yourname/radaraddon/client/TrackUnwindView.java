@@ -83,6 +83,7 @@ public class TrackUnwindView {
 		if (lp != null) {
 			// C R11：服务端说了算铺下的结果——同步来的新一份：正在落的按服务端那份接着算，服务端已铺下的块在空中滑过去再铺
 			u.follow(be.unwindSync());
+			u.engineOn(be.engine() > 0.05);
 			u.step(lp, fr, 0.05, probe, true);
 			snapshot(u, lp, fr, probe);
 		}

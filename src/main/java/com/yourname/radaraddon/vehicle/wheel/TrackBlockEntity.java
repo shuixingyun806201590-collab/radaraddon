@@ -1024,6 +1024,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		TrackLoop lp = unwindLoop(unwind, false, 1f);
 		if (lp == null) return false;
+		// C R12 发动机开着车身在振（PBD 滑落 / 悬空整条落的轮子圆柱跟着振）
+		unwind.engineOn(engine > 0.05);
 		int before = unwind.state(), rev = unwind.revision(), ev = unwind.syncEvents();
 		unwind.step(lp, fr, HYDRO_TICK, snapProbe(fr), false);
 		// 铺下 / 拉开折回 / 被车拖着横滑的板都改存盘的状态

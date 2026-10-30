@@ -545,6 +545,7 @@ public class TrackSimProbe {
    double[] us = new double[N]; boolean[] lost = new boolean[N];
    TrackLoop lp = rowLoop(s, us, lost);
    rowGeom(u, us, lost, s);
+   u.engineOn(engineOn);
    u.step(lp, rowFrame(s, state()), 3 * DT, chainProbe(s), true);
    forcedLay[s] = Math.max(forcedLay[s], u.forcedLays());
    syncDmg(s);
@@ -999,7 +1000,7 @@ public class TrackSimProbe {
   trackJumps(s, u, P, sl);
   viewStep(s, u, P, fr);
   chainFrame(s, u, P, sl, fr);
-  airSag(s, P, sl);
+  airSag(s, u, P, sl);
   if (prec != null) { demoRow[s] = packRow(ys, zs, rots, sl, n); demoLaid(s, u.layer(), sl, wd); }
   WheelVec rear = anchors[s * N + N - 1];
   double half = TrackPose.beltWidth(kind) * 16.0 / 2.0 - 0.5, thick = TrackPose.beltPx(kind) / 2.0 + 0.25;
@@ -1072,7 +1073,7 @@ public class TrackSimProbe {
    if (!first) {
     double d = Math.sqrt((wx - q[3 * j]) * (wx - q[3 * j]) + (wy - q[3 * j + 1]) * (wy - q[3 * j + 1]) + (wz - q[3 * j + 2]) * (wz - q[3 * j + 2]));
     // C R10 协调定：空中落着的板（PBD）不按挂着的 0.35 m 封顶，按物理上限量（viewStep 的 fallRel）
-    if (sl[j] < 0 && u.inFlight(j) && jumpFly[s] != null && jumpFly[s].length == n && jumpFly[s][j]) { }
+    if (sl[j] < 0 && u.freeFlight(j) && jumpFly[s] != null && jumpFly[s].length == n && jumpFly[s][j]) { }
     else if (sl[j] < 0) { if (d > hangJ[s]) hangDbg = String.format(java.util.Locale.ROOT, "hang s=%d j=%d type=%d d=%.3f t=%.2f to=(%.3f,%.3f,%.3f)", s, j, sl[j], d, step * DT, wx, wy, wz); hangJ[s] = Math.max(hangJ[s], d); }
     else if (!jumpLaid[s][j]) layJ[s] = Math.max(layJ[s], d);
     else { if (d > laidJ[s]) laidDbg = String.format(java.util.Locale.ROOT, "laid s=%d j=%d d=%.4f t=%.2f at=(%.3f,%.3f,%.3f)", s, j, d, step * DT, wx, wy, wz); laidJ[s] = Math.max(laidJ[s], d); }
@@ -1081,7 +1082,7 @@ public class TrackSimProbe {
    jumpLaid[s][j] = sl[j] >= 0;
   }
   if (jumpFly[s] == null || jumpFly[s].length != n) jumpFly[s] = new boolean[n];
-  for (int j = 0; j < n; j++) jumpFly[s][j] = u.inFlight(j);
+  for (int j = 0; j < n; j++) jumpFly[s][j] = u.freeFlight(j);
  }
  /**
   * TR-5 客户端画面同式（TrackUnwindView：refloor → layout → 每块画出来）：每 tick 一帧，任何一块（车上 / 挂着 / 铺下）显示出来的世界位置
@@ -1114,7 +1115,7 @@ public class TrackSimProbe {
     double d = Math.sqrt((wx - q[3 * j]) * (wx - q[3 * j]) + (wy - q[3 * j + 1]) * (wy - q[3 * j + 1]) + (wz - q[3 * j + 2]) * (wz - q[3 * j + 2]));
     // C R11 协调定：空中落着的板（PBD，离开车、还没铺下；上一 tick 也在空中）一 tick 挪的 ≤ 车这一 tick 走的 + (√(2 g H) + 1.0 m/s) × dt + 1 cm，
     // H = 这一段离开车以来任一个销落下得最多的（连着的链会被甩鞭的那截拽得比自己那点自由落体还快）；刚离开车那一 tick 照旧按挂着的封顶
-    if (u.inFlight(j) && viewFly[s] != null && viewFly[s].length == n && viewFly[s][j]) {
+    if (u.freeFlight(j) && viewFly[s] != null && viewFly[s].length == n && viewFly[s][j]) {
      double fall = Math.max(0.0, u.fallDrop(j)), bound = vd + (Math.sqrt(2.0 * WheelTuning.G * fall) + 1.0) * 0.05 + 0.01;
      if (d / bound > fallRel[s]) { fallRel[s] = d / bound; fallDbg = String.format(java.util.Locale.ROOT, "fall s=%d j=%d d=%.3f bound=%.3f fall=%.3f vd=%.3f t=%.2f", s, j, d, bound, fall, vd, step * DT); }
      q[3 * j] = wx; q[3 * j + 1] = wy; q[3 * j + 2] = wz;
@@ -1126,7 +1127,7 @@ public class TrackSimProbe {
    q[3 * j] = wx; q[3 * j + 1] = wy; q[3 * j + 2] = wz;
   }
   if (viewFly[s] == null || viewFly[s].length != n) viewFly[s] = new boolean[n];
-  for (int j = 0; j < n; j++) viewFly[s][j] = u.inFlight(j);
+  for (int j = 0; j < n; j++) viewFly[s][j] = u.freeFlight(j);
   viewFr[s] = fr.clone();
  }
  /**
@@ -1459,7 +1460,7 @@ public class TrackSimProbe {
  }
  /** TR-5 铺下的链条质量：{相邻块最大间距 m, 最大陷地 m, 最大悬空 m}（按定住先后：每块落在方块与先定住的非邻块上，同 TrackUnwind）。 */
  /** C R11 悬空：从此刻起车身离地 up m、按 (前进 vf, 竖直 vy) m/s 平移，姿态不动。 */
- boolean hoverOn = false;
+ boolean hoverOn = false, engineOn = false;
  WheelVec hoverP, hoverV;
  double hoverFloor;
  double[] hoverQ;
@@ -1471,23 +1472,24 @@ public class TrackSimProbe {
   hoverQ = new double[]{qx, qy, qz, qw}; omega = WheelVec.ZERO;
  }
  /**
-  * C R11 悬空断带（用户 10-30「悬空摧毁履带就穿帮」：链从主动轮笔直竖着垂到地、再直角平铺）：空中那截要自然下垂。每帧沿链找挂在空中的板
-  * （SPAN）连成的"刚性竖直段"——相邻几块都差不多竖直（偏竖直 ≤ 10°）且直（相邻两块转角 < 5°）；段的任一头往外 3 块（不论铺下 / 车上）转过 ≥ 60°
+  * C R11 悬空断带（用户 10-30「悬空摧毁履带就穿帮」：链从主动轮笔直竖着垂到地、再直角平铺）：空中那截要自然下垂。每帧沿链找挂在空中、自由的板
+  * （SPAN 且 TrackUnwind.freeFlight，C R12）连成的"刚性竖直段"——相邻几块都差不多竖直（偏竖直 ≤ 10°）且直（相邻两块转角 < 5°）；段的任一头往外 3 块（不论铺下 / 车上）转过 ≥ 60°
   * = 直角折。rigidDrop = 带直角折的刚性竖直段最长几块（≤ 2）；vertRun = 刚性竖直段最长几块、fold3 = 相邻 3 块（第 k 与 k+2 块）最大转角 °（数据）。
   */
  final int[] rigidDrop = new int[3], vertRun = new int[3];
  final double[] fold3 = new double[3];
  String sagDbg = "";
- void airSag(int s, double[][] P, int[] sl) {
+ void airSag(int s, TrackUnwind u, double[][] P, int[] sl) {
   int n = P.length;
   for (int j = 0; j + 2 < n; j++) {
    double c = Math.abs(P[j][3] * P[j + 2][3] + P[j][4] * P[j + 2][4] + P[j][5] * P[j + 2][5]);
    if (sl[j] < 0 || sl[j + 2] < 0) fold3[s] = Math.max(fold3[s], Math.toDegrees(Math.acos(Math.min(1.0, c))));
   }
   for (int j = 0; j < n; ) {
-   if (sl[j] != TrackUnwind.SPAN || Math.abs(P[j][4]) < Math.cos(Math.toRadians(10.0))) { j++; continue; }
+   // C R12 协调定：只量自由的那截（两头都不连着车：不是从轮子上绷着垂下来的）
+   if (sl[j] != TrackUnwind.SPAN || !u.freeFlight(j) || Math.abs(P[j][4]) < Math.cos(Math.toRadians(10.0))) { j++; continue; }
    int k = j;
-   while (k + 1 < n && sl[k + 1] == TrackUnwind.SPAN && Math.abs(P[k + 1][4]) >= Math.cos(Math.toRadians(10.0))
+   while (k + 1 < n && sl[k + 1] == TrackUnwind.SPAN && u.freeFlight(k + 1) && Math.abs(P[k + 1][4]) >= Math.cos(Math.toRadians(10.0))
      && Math.abs(P[k][3] * P[k + 1][3] + P[k][4] * P[k + 1][4] + P[k][5] * P[k + 1][5]) > Math.cos(Math.toRadians(5.0))) k++;
    int len = k - j + 1;
    vertRun[s] = Math.max(vertRun[s], len);
@@ -2913,6 +2915,8 @@ public class TrackSimProbe {
       TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
       p.run(1.5);
       p.hover(ups[hi], mi == 2 ? 2.0 : 0.0, mi == 1 ? -0.3 : 0.0);
+      // C R12：悬着的车发动机开着（车身在振）
+      p.engineOn = true;
       p.run(0.5); p.measure = true;
       double[] us0 = new double[NC]; boolean[] lost0 = new boolean[NC];
       TrackLoop lp0 = p.rowLoop(1, us0, lost0);
