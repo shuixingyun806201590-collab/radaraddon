@@ -401,10 +401,11 @@ public class WheelDebrisProbe {
    boolean ok = vo >= TrackWheelKick.OUT_BASE - 1e-9 && jo >= -1e-9 && j[0] * d[0] + j[1] * d[1] + j[2] * d[2] >= -1e-9;
    if (sec == TrackWheelKick.SIDE) {
     sides++;
-    // H R5：往外 = 立着落地时内侧面到 SIDE_LAND_PX 要的速度（至少 OUT_BASE）、往上 UP_BASE、不顺排
+    // H R5 / R6：往外 = 立着落地时内侧面到 SIDE_LAND_PX + 偏航余量要的速度（至少 OUT_BASE）、往上 UP_BASE、顺排往排外 SIDE_ALONG_OUT
     double so = Math.max(TrackWheelKick.OUT_BASE, TrackWheelKick.sideLateral(wd) / TrackWheelKick.flightTime(TrackWheelKick.UP_BASE, TrackWheelKick.dropHeight(wd)));
+    double sa = front ? TrackWheelKick.SIDE_ALONG_OUT : -TrackWheelKick.SIDE_ALONG_OUT;
     ok &= j[0] == 0 && j[1] == 0 && j[2] == 0 && Math.abs(v[0] - sgn * so) < 1e-12 && Math.abs(v[1] - TrackWheelKick.UP_BASE) < 1e-12
-      && Math.abs(v[2]) < 1e-12 && so > TrackWheelKick.OUT_BASE;
+      && Math.abs(v[2] + sa) < 1e-12 && so > TrackWheelKick.OUT_BASE;
    } else if (d[2] * rowS > 1e-9) {
     blocks++;
     double kap = TrackWheelKick.alongFree(wd) / TrackWheelKick.clearLateral(wd);
