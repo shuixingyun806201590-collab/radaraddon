@@ -107,6 +107,7 @@
 | G4 | 无点滑翔 | 清除GPS点与任务腿，不锁目标，HUD X及红石各投一次；再从静止地面架投放 | 空中沿投放航向滑翔、自然掉高，不飞向世界原点、不凭空加速到巡航；静止放弹会落地 |
 | G5 | 旧型号回归 | 同一机速/高度/朝向分别投原 FAB-3000、FAB-9000、GBU-57，GBU再测GPS/激光 | 旧模型/贴图/自由落体/GBU制导与改前一致，没有新增翼面；旧存档型号不串 |
 | G6 | 多人/重载 | 飞行超过36 tick后让另一玩家进入追踪范围；保存退出再加载仍在飞行的新弹 | 新观察者直接看到展开朝上姿态，不重播折翼；服务器掌握位移、双端姿态平滑；水中/入土后不被滑翔速度覆盖 |
+| G7 | 500格低速射程返修 | 两型分别从Y=500投向Y=64海面，先静止挂架、再20/40/80m/s；清GPS测最大滑程，再设前方2500格GPS点 | 无点水平距离≥2500格；有点落向2500格目标并记录误差；零速地面弹不凭空起飞。近看翼面和背梁有干净像素面板，弹体原材质/模型不变 |
 
 - **G1 PERF2**（`feat/perf2-terrain-spawn`，合线后测）刷 AI 舰时无 >500 ms 尖峰：`/campaign` 让舰船增援在 1.8 km 外成真；看 `latest.log` 有 `Campaign spawn of … took N ms in TAOV`、其后不再紧跟第二个 `Campaign tick >500 ms` 与 `Can't keep up`（单艘 9 Mt 级大船本身仍可能 >1 s，属 TAOV 建船、见[卡](2026-10-30-perf2-terrain-taov-spawn.md)第 7 段）。spark 对比：同存档同场景（4 艘以上 AI 舰远离玩家巡航 5 min），旧 jar 与新 jar 各 `/spark profiler start --thread *` 300 s，比 `CampaignTerrain.genHeight`/`seaFloor` 占服务端线程百分比（旧 3.7%/2.4%）和 `radaraddon-base-height-ship` 线程是否出现；`/spark tickmonitor` 记 >500 ms tick 数。
 

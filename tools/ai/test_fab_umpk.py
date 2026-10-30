@@ -51,6 +51,23 @@ public class UmpkHarness {
   double last=-1;for(double h:new double[]{300,1000,3000}){double low=-1;for(double speed:new double[]{60,105,150}){double[]out=run(h,speed,false,0,0);check(Math.abs(out[1])<1e-9,"saved launch heading");check(out[0]>h*6&&out[0]<h*8,"glide ratio 6-8");check(out[0]>low,"release speed affects range");low=out[0];if(h>=1000)check(out[3]>70&&out[3]<90,"cruise speed range");System.out.printf(Locale.ROOT,"RANGE %.0f %.0f %.3f %.2f %.3f%n",h,speed,out[0],out[2],out[3]);}check(low>last,"height increases range");last=low;}
   for(double[]c:new double[][]{{300,105,1200,0},{1000,105,4000,1000},{3000,150,1000,0},{3000,150,5000,0},{3000,150,12000,0},{3000,150,18000,0}}){double[]out=run(c[0],c[1],true,c[2],c[3]);double err=Math.hypot(out[0]-c[2],out[1]-c[3]);check(err<10,"reachable GPS landing error <10 blocks");System.out.printf(Locale.ROOT,"GPS %.0f %.0f %.0f %.0f %.6f%n",c[0],c[1],c[2],c[3],err);}
   double[]behind=run(1000,105,true,-4000,0);check(behind[0]>6000,"passed/behind point never turns into return homing");
+  // User repro: actual Y=500 -> sea Y=64, including the rack's downward / forward eject, not 500 AGL.
+  for(HeavyBombType type:new HeavyBombType[]{HeavyBombType.FAB3000_UMPK,HeavyBombType.FAB9000_UMPK})
+   for(double shipSpeed:new double[]{0,10,20,40,60,80,105,150})for(boolean gps:new boolean[]{false,true}){
+    Level world=new Level();HeavyBombEntity bomb=new HeavyBombEntity(null,world);bomb.setKind(type);bomb.setPos(0,500,0);
+    bomb.setDeltaMovement(shipSpeed/20+.12,-.32,0);CompoundTag point=new CompoundTag();point.putBoolean("坐标模式",gps);
+    point.putDouble("target_x",2500);point.putDouble("target_y",64);point.putDouble("target_z",0);UmpkFlight.prepare(bomb,point);
+    int tick=0;double land=0;
+    while(bomb.getY()>64&&tick++<12000){
+     Vec3 incoming=bomb.getDeltaMovement();double oldX=bomb.getX(),oldY=bomb.getY();
+     double energy=.5*incoming.lengthSqr()+BombBallistics.G*oldY;boolean wing=UmpkDeployment.open(bomb.glideAge(0));
+     bomb.tick();world.time++;double after=.5*bomb.getDeltaMovement().lengthSqr()+BombBallistics.G*bomb.getY();
+     if(wing)check(after<=energy+.5*BombBallistics.G*BombBallistics.G+1e-9,"low-release has no powered lift");
+     if(bomb.getY()<=64)land=oldX+(bomb.getX()-oldX)*(oldY-64)/(oldY-bomb.getY());
+    }
+    check(tick<12000,"low release eventually lands");check(gps?Math.abs(land-2500)<10:land>=2500,"Y500 to Y64 reaches 2500, including stationary rack");
+    System.out.printf(Locale.ROOT,"LOW_RELEASE %s %.0f %s %.3f %.2f%n",type,shipSpeed,gps,land,tick/20.0);
+   }
   Level l=new Level();HeavyBombEntity b=new HeavyBombEntity(null,l);b.setKind(HeavyBombType.FAB9000_UMPK);b.setPos(0,1000,0);b.setDeltaMovement(4,-.5,0);
   CompoundTag bad=new CompoundTag();bad.putDouble("target_x",1);bad.putDouble("target_y",1);bad.putDouble("target_z",1);UmpkFlight.prepare(b,bad);check(!UmpkFlight.hasGps(b.getPersistentData()),"stale rack values without mode ignored");
   bad.putBoolean("坐标模式",true);bad.putDouble("target_x",0);bad.putDouble("target_y",0);bad.putDouble("target_z",0);UmpkFlight.prepare(b,bad);check(UmpkFlight.hasGps(b.getPersistentData()),"explicit origin is a valid point");bad.putDouble("target_x",Double.NaN);check(!UmpkFlight.hasGps(bad),"NaN point rejected");bad.remove("target_x");check(!UmpkFlight.hasGps(bad),"partial point rejected");
@@ -153,6 +170,36 @@ def asset_check(root,overrides=None):
         assert 'release_motion' not in json.dumps(doc);count+=1
     return count
 
+def kit_texture_check(root,overrides=None):
+    # Sample the actual diffuse PNG through the shipped UVs; a file-existing assertion misses single-color swatches.
+    from PIL import Image
+    checks=0
+    for base in ['fab3000','fab9000']:
+        doc=(overrides or {}).get(base) or json.loads((root/'src/main/resources/assets/radaraddon/sam_models'/(base+'_umpk.json')).read_text())
+        im=Image.open(root/'src/main/resources/assets/radaraddon/textures/sam'/(base+'_umpk.png')).convert('RGBA')
+        def walk(n):
+            yield n
+            for c in n['children']:yield from walk(c)
+        for n in walk(doc['nodes'][0]):
+            if not n['q'] or not n['name'].startswith(('kit_wing_','kit_spine_','kit_rear_cover_')):continue
+            colors=set();us=[];vs=[]
+            for q in n['q']:
+                if abs(q[7])<.9:continue # art Y -> Sam Z normal (broad faces)
+                uv=[q[i+3:i+5] for i in [0,8,16]];us.extend(u*512 for u,v in uv);vs.extend(v*512 for u,v in uv)
+                for a in range(65):
+                    for b in range(65-a):
+                        weights=[a/64,b/64,1-(a+b)/64];u,v=[sum(w*p[k] for w,p in zip(weights,uv)) for k in [0,1]]
+                        pixel=im.getpixel((int(u*im.width),int(v*im.height)));assert pixel[3]==255,(base,n['name'],'transparent panel');colors.add(pixel)
+            assert us and max(us)-min(us)>20 and max(vs)-min(vs)>=4,(base,n['name'],'single-pixel kit mapping')
+            assert len(colors)>=3,(base,n['name'],'flat kit material',colors)
+            checks+=1
+        # Body and original fittings UVs must remain exactly as imported before this material correction.
+        original=json.loads(subprocess.check_output(['git','show','790150fd:src/main/resources/assets/radaraddon/sam_models/'+base+'_umpk.json'],cwd=root,text=True))
+        old={n['name']:n for n in walk(original['nodes'][0])}
+        for n in walk(doc['nodes'][0]):
+            if not n['name'].startswith('kit_'):assert n['q']==old[n['name']]['q'],(base,n['name'],'original body changed')
+    return checks
+
 RENDER_HARNESS = 'import com.google.gson.*;import com.mojang.blaze3d.vertex.*;\nimport com.yourname.radaraddon.fleet.client.SamNode;\nimport java.io.*;import java.nio.file.*;import java.util.*;\nclass UmpkVertices implements VertexConsumer {\n final List<Double> xyz=new ArrayList<>();\n public VertexConsumer vertex(double x,double y,double z){xyz.add(x);xyz.add(y);xyz.add(z);return this;}\n public VertexConsumer color(int r,int g,int b,int a){return this;}\n public VertexConsumer uv(float u,float v){return this;}\n public VertexConsumer overlayCoords(int u,int v){return this;}\n public VertexConsumer uv2(int u,int v){return this;}\n public VertexConsumer normal(float x,float y,float z){return this;}\n public void endVertex(){}public void defaultColor(int r,int g,int b,int a){}public void unsetDefaultColor(){}\n}\npublic class UmpkRenderHarness {\n public static void main(String[] args)throws Exception{\n  try(DataOutputStream out=new DataOutputStream(new FileOutputStream(args[1]))){\n   for(String base:new String[]{"fab3000","fab9000"}){\n    var document=JsonParser.parseString(Files.readString(Path.of(args[0],base+"_umpk.json"))).getAsJsonObject();\n    List<SamNode>nodes=new ArrayList<>();for(var node:document.getAsJsonArray("nodes"))nodes.add(new SamNode(node.getAsJsonObject()));\n    for(float t:new float[]{-1,0,.5f,.65f,1,1.4f,1.8f,2.4f}){\n     PoseStack stack=new PoseStack();UmpkVertices vertices=new UmpkVertices();\n     for(SamNode node:nodes)node.draw(stack,vertices,0,0,-1,t<0?null:new float[]{t*20});\n     out.writeInt(vertices.xyz.size());for(double value:vertices.xyz)out.writeDouble(value);\n    }\n   }\n  }\n }\n}\n'
 
 def real_render_check(jdk,classpath):
@@ -204,7 +251,8 @@ def main():
             math_file=NEW[0];flight_file=NEW[2]
             mutants={
              'powered-turn':{math_file:[('v[0]=(ax*c+px*sn)*s;','v[0]=(ax*c+px*sn)*s*1.1;')]},
-             'wrong-glide-ratio':{math_file:[('GLIDE_RATIO = 7.0','GLIDE_RATIO = 2.0')]},
+             'wrong-glide-ratio':{math_file:[('GLIDE_RATIO = 7.5','GLIDE_RATIO = 2.0')]},
+             'cruise-speed-control-stall':{math_file:[('CONTROL_MPS = 30.0','CONTROL_MPS = 80.0')]},
              'ignore-target-flag':{math_file:[('if (target && finite && forward)','if (finite && forward)')]},
              'unlimited-turn':{math_file:[('double angle=Math.acos(dot), limit=maxTurn(s);','double angle=Math.acos(dot), limit=3.14;')]},
              'folded-has-lift':{NEW[1]:[('return age >= OPEN;','return true;')]},
@@ -219,19 +267,27 @@ def main():
                 reason=next(s for s in killed.stderr.splitlines() if 'AssertionError' in s)
                 report['mutations'].append({'name':name,'caught':reason});print('PASS mutation',name,reason)
     report['asset_gates']=asset_check(ROOT);print('PASS asset gates',report['asset_gates'])
+    report['kit_texture_gates']=kit_texture_check(ROOT);print('PASS kit texture gates',report['kit_texture_gates'])
     if not args.skip_mutations:
         import copy
         asset=json.loads((ROOT/'src/main/resources/assets/radaraddon/sam_models/fab3000_umpk.json').read_text())
         def nodes(n):
             yield n
             for c in n['children']:yield from nodes(c)
-        for name in ['wrong-roll-axis','wrong-hinge','demo-translation']:
+        for name in ['wrong-roll-axis','wrong-hinge','demo-translation','single-color-kit']:
             changed=copy.deepcopy(asset);roll=changed['nodes'][0]
             if name=='wrong-roll-axis':
                 for key in roll['launch']['r']:key[1],key[2]=key[2],key[1]
             elif name=='wrong-hinge':next(n for n in nodes(roll) if n['name']=='kit_wing_left')['p'][0]+=.5
-            else:roll['launch']['p']=[[0,0,0,0],[1,0,0,-2]]
-            try:asset_check(ROOT,{'fab3000':changed})
+            elif name=='demo-translation':roll['launch']['p']=[[0,0,0,0],[1,0,0,-2]]
+            else:
+                for n in nodes(roll):
+                    if n['name'].startswith('kit_wing_'):
+                        for q in n['q']:
+                            for i in [0,8,16,24]:q[i+3:i+5]=[101/512,3/512]
+            try:
+                asset_check(ROOT,{'fab3000':changed})
+                if name=='single-color-kit':kit_texture_check(ROOT,{'fab3000':changed})
             except AssertionError:report['mutations'].append({'name':name,'caught':'GLTF/SamNode transform mismatch'});print('PASS mutation',name)
             else:raise AssertionError('asset mutation escaped '+name)
     # Unchanged legacy source/resources (in addition to the actual legacy tick parity above).

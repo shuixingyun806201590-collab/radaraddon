@@ -8,11 +8,14 @@ import com.yourname.radaraddon.munition.BombBallistics;
  * a steering rotation preserves speed, drag/cap can only remove it. No engine or minimum-speed clamp.
  */
 public final class UmpkGlideMath {
-    public static final double GLIDE_RATIO = 7.0;
+    public static final double GLIDE_RATIO = 7.5;
     public static final double CRUISE_MPS = 80.0, MAX_MPS = 95.0;
-    public static final double MAX_TURN_G = 2.0;
+    public static final double MAX_TURN_G = 3.0;
+    /** Wings gain useful control well below cruise; using cruise here consumed almost all of a low release's height. */
+    public static final double CONTROL_MPS = 30.0;
     public static final double TERMINAL_RATIO = 2.5;
     private static final double CRUISE = CRUISE_MPS / 20.0;
+    private static final double CONTROL = CONTROL_MPS / 20.0;
     private static final double G = BombBallistics.G;
     private UmpkGlideMath() {}
 
@@ -21,7 +24,7 @@ public final class UmpkGlideMath {
     /** Fin authority vanishes at zero airspeed; lateral acceleration, not fixed degrees per tick. */
     public static double maxTurn(double speed) {
         if (speed < 1e-9) return 0;
-        double lift = MAX_TURN_G * G * Math.min(1.0, speed*speed/(CRUISE*CRUISE));
+        double lift = MAX_TURN_G * G * Math.min(1.0, speed*speed/(CONTROL*CONTROL));
         return lift / speed;
     }
 
@@ -58,7 +61,7 @@ public final class UmpkGlideMath {
         turn(v, wx, wy, wz);
         double s=speed(v);
         if (s < 1e-12) return;
-        // A game-scale wing drag curve gives ~80 m/s at 7:1 descent, independent of map altitude.
+        // A game-scale wing drag curve gives ~80 m/s at the configured descent ratio, independent of map altitude.
         double loss=G/GLIDE_RATIO * s*s/(CRUISE*CRUISE);
         double next=Math.min(MAX_MPS/20.0, Math.max(0, s-loss));
         double factor=next/s;
