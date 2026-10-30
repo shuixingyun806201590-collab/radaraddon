@@ -18,14 +18,16 @@ final class CampaignBudget {
             "intel", "raids", "rewards", "pool"};
     private static final long[] SPENT = new long[PART.length];
     private static long start, lastLog = Long.MIN_VALUE / 2;
-    private static boolean heavyDone;
-    private static int deferred;
+    private static boolean heavyDone, spiked;
+    private static int deferred, holdTicks;
 
     static void begin() {
         start = System.nanoTime();
         java.util.Arrays.fill(SPENT, 0);
         heavyDone = false;
+        spiked = false;
         deferred = 0;
+        if (holdTicks > 0) holdTicks--;
     }
 
     /** Charges the time since {@code since} to a part; returns now. */
@@ -36,12 +38,12 @@ final class CampaignBudget {
     }
 
     static boolean room() {
-        return System.nanoTime() - start < BUDGET_NS;
+        return !spiked && System.nanoTime() - start < BUDGET_NS;
     }
 
     /** May a heavy operation run now: inside the budget, or the first one this tick. False counts it as deferred. */
     static boolean take() {
-        if (heavyDone && !room()) {
+        if (holdTicks > 0 || heavyDone && !room()) {
             deferred++;
             return false;
         }
@@ -51,7 +53,22 @@ final class CampaignBudget {
 
     /** Nothing heavy ran this tick and there is room: optional work (pool warm-up) only then. */
     static boolean idle() {
-        return !heavyDone && room();
+        return holdTicks == 0 && !heavyDone && room();
+    }
+
+    /** Nothing heavy has run yet this tick (the light per-tick work does not count) and no catch-up hold: a big spawn may go (CampaignSpawnPace). */
+    static boolean fresh() {
+        return holdTicks == 0 && !heavyDone && !spiked;
+    }
+
+    /**
+     * PERF2-S: a heavy TAOV spawn just ran. The rest of this tick's heavy work waits, and so does the next {@code ticks} ticks' (the
+     * server runs them back to back to catch up; heavy work there only deepens the lag).
+     */
+    static void spike(int ticks) {
+        heavyDone = true;
+        spiked = true;
+        holdTicks = Math.max(holdTicks, ticks);
     }
 
     static void end(long clock) {

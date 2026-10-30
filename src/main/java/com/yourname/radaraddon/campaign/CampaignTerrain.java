@@ -84,13 +84,24 @@ public final class CampaignTerrain {
      */
     static int genHeight(ServerLevel l,int x,int z,Heightmap.Types type){
         long key=(((long)(x>>2))<<32)^((z>>2)&0xffffffffL)^((long)type.ordinal()<<60);
-        Integer hit=GEN_CACHE.get(key);if(hit!=null)return hit;
-        long now=l.getGameTime();if(now!=probeTick){probeTick=now;probes=0;}probes++;
-        int h=l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());
-        if(GEN_CACHE.size()>GEN_CACHE_MAX)GEN_CACHE.clear();GEN_CACHE.put(key,h);return h;
+        CampaignHeightMemo memo=GEN_CACHE.get(l);if(memo==null){memo=new CampaignHeightMemo(GEN_CACHE_LIMIT);GEN_CACHE.put(l,memo);}
+        int hit=memo.get(key);if(hit!=CampaignHeightMemo.ABSENT)return hit;
+        chargeProbe(l);
+        int h=generator(l,x,z,type);
+        memo.put(key,h);return h;
     }
-    private static final java.util.Map<Long,Integer> GEN_CACHE=new java.util.HashMap<>();static final int GEN_CACHE_MAX=200_000;
-    static void clearCache(){GEN_CACHE.clear();}
+    /**
+     * PERF2-T (spark 10-30, genHeight 3.7 % of the server thread): one memo per world (it was one map for every dimension), two
+     * generations of GEN_CACHE_LIMIT keys instead of a boxed map cleared whole at 200 000 (CampaignHeightMemo). The ship chart's probes
+     * no longer pass through it (ShipDepthBook keeps them; they never hit here and pushed the aircraft and road keys out).
+     */
+    private static final java.util.Map<ServerLevel,CampaignHeightMemo> GEN_CACHE=new java.util.IdentityHashMap<>();static final int GEN_CACHE_LIMIT=100_000;
+    static void clearCache(ServerLevel l){GEN_CACHE.remove(l);}
+    /** One generator probe of this tick's shared count (aircraft defer theirs past PROBES_PER_TICK); the ship chart charges its probes here too. */
+    public static void chargeProbe(ServerLevel l){long now=l.getGameTime();if(now!=probeTick){probeTick=now;probes=0;}probes++;}
+    /** Ship chart (ShipDepthBook): the generator sea floor at (x, z), unmemoised and uncharged (the book keeps and charges it). */
+    public static double seaFloorGen(ServerLevel l,int x,int z){return generator(l,x,z,Heightmap.Types.OCEAN_FLOOR_WG);}
+    private static int generator(ServerLevel l,int x,int z,Heightmap.Types type){return l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());}
     /** Virtual aircraft terrain probe: interval, grid, and generator probes (cache misses) allowed per tick before aircraft defer theirs. */
     static final int AIR_PROBE_TICKS=100,AIR_CELL=64,PROBES_PER_TICK=2;
     private static long probeTick=-1;private static int probes;
