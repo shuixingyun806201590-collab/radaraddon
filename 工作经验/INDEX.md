@@ -8,11 +8,11 @@
 - 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删怪](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR→[链路](lessons/campaign-asm-chain.md)
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[可动阵面](lessons/fixed-array-modeling.md)；游戏待验
 - `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)
-- `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备`→[R2武器事实](lessons/ds-weapon-facts.md)；替身过待验
+- `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备`→[R2武器事实](lessons/ds-weapon-facts.md)；待验
 - `远距尾烟 硬色带 余烟`→[尾烟柔边](lessons/missile-far-trail.md)
 - `模型透明/缺面 负缩放 悬盖 开翼 挂架 多方块 红石不发射 锁定坠地 垂发不转弯 翻转 黑影`→[模型渲染占位](lessons/fleet-model-rendering.md)；待验。→[贴图闪](lessons/zfight.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)；`5分钟才坏 卡死 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
-- `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电发射](lessons/eo-observation-authority.md)；替身过待验
+- `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电发射](lessons/eo-observation-authority.md)；待验
 - `导弹过靶 AGM回追 关车悬停`→[气动能量](lessons/missile-aero-energy.md)
 - `玩家弹打AI机 箔条每tick 锚点近炸`→[BAL1](lessons/player-missile-vs-ai.md)；待验
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署与传输](lessons/ds-workbench-deployment.md)；V2未放行

@@ -1,4 +1,4 @@
-# 地面 AI 坦克寻路（GV-2）：分层 A*、DWA 局部、编队与卡住反馈；真车（5 m）接入后的坑
+# GV-2 坦克寻路：分层 A*、DWA、编队、卡住反馈与5m真车接入
 
 - 状态：替身 + 真车闭环（GV-INT `test_ground_chain.py`）已验证；游戏内未验
 - 适用范围：`ai/ground/nav/`（纯规则）、`tools/ai/ground_nav/` 替身、`ai/ground/GroundNavBridge`；2026-10-29

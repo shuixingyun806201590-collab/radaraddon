@@ -6,8 +6,8 @@
 
 ## 当前任务与范围
 - HA-3/GA-B / GPT：D:/5-jh2-multipass，fix/heli-agm-rk-20261029；[AGM/RK/投弹](docs/ai/tasks/2026-10-29-air-strike-accuracy.md)，f32e100d；离线通过，0.1.5构建/覆盖中。
-- 扫射FX / GPT：[扫射FX](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)，CBC机炮/小榴弹独立网格，不用MC粒子；26c17f31已合78748922，封装过，未部署/实机待验。
-- JH-2 / GPT复核：[超时绕门/移动余量/补弹时序](docs/ai/reviews/2026-10-29-jh2-gpt.md)，fix/jh2-multipass@83f3c89c，合线f105c042；编译/离线通过，未部署，实机待验。
+- 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
+- JH-2 / GPT：[复核](docs/ai/reviews/2026-10-29-jh2-gpt.md)已合f105c042，离线过、实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
 - ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。

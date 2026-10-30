@@ -255,7 +255,9 @@ public final class RackVisualShift {
 			}
 		}
 		if (level.isClientSide) {
-			applyClient(pos, next);
+			com.yourname.radaraddon.network.SafeClientDispatch.run("rackVisualShift",
+					com.yourname.radaraddon.network.RackVisualShiftSyncPacket.class,
+					new com.yourname.radaraddon.network.RackVisualShiftSyncPacket(pos, next));
 		}
 		if (player != null) {
 			player.displayClientMessage(net.minecraft.network.chat.Component.literal(shiftHud(state, next)), true);
