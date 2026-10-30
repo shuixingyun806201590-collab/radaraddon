@@ -19,6 +19,7 @@ ConsoleCablePath …) next to the console_fixtures stubs and checks:
 Nothing here starts Minecraft: "stub-harness passes", never "game verified".
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -348,6 +349,8 @@ def dump_helpers():
  static void partOn(Dump d,Panel p,ConsolePart part,int detail){ConsoleFaceFrame f=p.f;float c=0.25f,cu=(float)(f.upLen/4);
   double ox=f.ox+p.bx+f.rx*part.cx()*c+f.ux*part.cy()*cu+f.nx*0.002,oy=f.oy+p.by+f.ry*part.cx()*c+f.uy*part.cy()*cu+f.ny*0.002,oz=f.oz+p.bz+f.rz*part.cx()*c+f.uz*part.cy()*cu+f.nz*0.002;
   d.m=new double[]{f.rx*c,f.ux*cu,f.nx*c,ox,f.ry*c,f.uy*cu,f.ny*c,oy,f.rz*c,f.uz*cu,f.nz*c,oz};
+  if(scene!=null&&scene.endsWith("front")&&part.label!=null){double lx=part.w*0.5,ly=part.h*0.5,lz=0.35;double[] m=d.m; // manual: part centre for numbered callouts
+   W.printf(java.util.Locale.ROOT,"anchor %s %s %.4f %.4f %.4f%n",scene,part.label,m[0]*lx+m[1]*ly+m[2]*lz+m[3],m[4]*lx+m[5]*ly+m[6]*lz+m[7],m[8]*lx+m[9]*ly+m[10]*lz+m[11]);}
   ConsolePartMesh.build(part,detail,true,new ConsoleMesh(d));screen(d,part.type,part.w,part.h,"fcscope".equals(part.label)?1:"fcrng".equals(part.label)?2:0);d.m=null;}
  /** preview only: where ConsoleCrtRenderer pastes the amber picture (sprite 1000+kind) */
  static void screen(Dump d,ConsolePartType t,int w,int h){screen(d,t,w,h,0);}
@@ -488,7 +491,8 @@ def preview(outdir):
         f.write(dump_fc.read_text(encoding="utf-8"))
     dump_fc.unlink(missing_ok=True)
     r = subprocess.run([sys.executable, str(ROOT / "art/radar_console/a3/render_a3.py"), str(dump), str(out)])
-    dump.unlink(missing_ok=True)
+    if not os.environ.get("A3_KEEP_MESH"):  # the manual builder (art/radar_console/manual) re-renders from the dump
+        dump.unlink(missing_ok=True)
     sys.exit(r.returncode)
 
 
