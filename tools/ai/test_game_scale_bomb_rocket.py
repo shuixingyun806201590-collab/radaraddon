@@ -5,6 +5,8 @@ BombBallistics, S25OPhysics, MunitionProfile and FlightKernelWork are production
 This is an offline numerical check, not Minecraft/CBC/VS acceptance.
 """
 import argparse
+import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -81,11 +83,29 @@ public final class GameScaleBombRocketChecks {
 '''
 
 
+def resolve_jdk(explicit, parser):
+    """Prefer --jdk, then JAVA_HOME, then the JDK providing javac on PATH."""
+    if explicit is not None:
+        candidates = [explicit]
+    else:
+        candidates = [Path(os.environ["JAVA_HOME"])] if os.environ.get("JAVA_HOME") else []
+        compiler = shutil.which("javac")
+        if compiler:
+            candidates.append(Path(compiler).resolve().parent.parent)
+    for home in candidates:
+        suffix = ".exe" if os.name == "nt" else ""
+        if (home / ("bin/javac" + suffix)).is_file() and (home / ("bin/java" + suffix)).is_file():
+            return home
+    source = "--jdk" if explicit is not None else "JAVA_HOME/PATH"
+    parser.error(f"No usable JDK found via {source}; supply --jdk <JDK home>, set JAVA_HOME, or put javac on PATH")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--jdk", type=Path, required=True)
+    parser.add_argument("--jdk", type=Path, help="JDK home; default JAVA_HOME, then javac on PATH")
     parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[2])
     args = parser.parse_args()
+    args.jdk = resolve_jdk(args.jdk, parser)
     src = args.source_root / "src/main/java/com/yourname/radaraddon"
     names = ("FlightSample", "FlightWrite", "FlightKernelWork", "MunitionProfile", "MunitionState",
              "FlightCommand", "FlightGuidance", "ControlSurfaceProfile", "FlightMassCenters",

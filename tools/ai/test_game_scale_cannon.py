@@ -5,6 +5,8 @@ motor/clamp statements and MissileFlightScale are compiled unchanged. This check
 motor update only, not CBC muzzle ballistics, collision, guidance or Minecraft runtime.
 """
 import argparse
+import os
+import shutil
 from pathlib import Path
 import re
 import subprocess
@@ -61,11 +63,29 @@ public final class CannonMotorCheck {
 '''
 
 
+def resolve_jdk(explicit, parser):
+    """Prefer --jdk, then JAVA_HOME, then the JDK providing javac on PATH."""
+    if explicit is not None:
+        candidates = [explicit]
+    else:
+        candidates = [Path(os.environ["JAVA_HOME"])] if os.environ.get("JAVA_HOME") else []
+        compiler = shutil.which("javac")
+        if compiler:
+            candidates.append(Path(compiler).resolve().parent.parent)
+    for home in candidates:
+        suffix = ".exe" if os.name == "nt" else ""
+        if (home / ("bin/javac" + suffix)).is_file() and (home / ("bin/java" + suffix)).is_file():
+            return home
+    source = "--jdk" if explicit is not None else "JAVA_HOME/PATH"
+    parser.error(f"No usable JDK found via {source}; supply --jdk <JDK home>, set JAVA_HOME, or put javac on PATH")
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--jdk',type=Path,required=True)
+    p.add_argument('--jdk',type=Path,help='JDK home; default JAVA_HOME, then javac on PATH')
     p.add_argument('--source-root',type=Path,default=Path(__file__).resolve().parents[2])
     args=p.parse_args()
+    args.jdk=resolve_jdk(args.jdk,p)
     src=args.source_root/'src/main/java/com/yourname/radaraddon'
     text=(src/'munitions/big_cannon/CannonMissileProjectile.java').read_text(encoding='utf-8')
     constants=[]
