@@ -1370,6 +1370,8 @@ public class TrackSimProbe {
  }
  /** 每帧量的整条链指标写出来（下标 = 侧；sync 场景含客户端那份 2）。 */
  void frameOut(String sc, int... sides) {
+  // C R13 协调定：PBD 开着铺的是物理链——crossMax / hangPitchMin / hangLenRel / pitBridge / wallFar 不适用（check() 按它免，数照记）
+  out(sc, "physical", TrackUnwind.PBD_CURL ? 1 : 0);
   double lk = 0, jt = 0, yw = 0, ov = 0, fl = 0, tl = 0, cr = 0, tb = 0;
   for (int s : sides) {
    lk = Math.max(lk, linkMax[s]); jt = Math.max(jt, jointMax[s]); yw = Math.max(yw, yawMax[s]); ov = Math.max(ov, overMax[s]);
@@ -2235,6 +2237,9 @@ public class TrackSimProbe {
   sweepWorker = SHARD_K > 0 || System.getenv("TR5_ONLY") != null;
   // C R9 原型对比：TR5_PBD = 滑落那截按位置约束链（TrackChainPbd）
   TrackUnwind.PBD_CURL = System.getenv("TR5_PBD") != null;
+  // C R13 试验：PBD 里每子步按跟随引导放准销距、落地一带夹反折（默认关，见 TR-5 卡 C R13）
+  TrackChainPbd.FTL = System.getenv("TR5_FTL") != null;
+  TrackChainPbd.BEND = System.getenv("TR5_BEND") != null;
   boolean dumping = args.length > 0 && args[0].equals("dump");
   if (!(args.length > 0 && args[0].equals("tr5")) && !sweepWorker) groundRamp();
   // --tr5：只跑 TR-5 断带链条场景（开发时快速看；完整验收跑全部）
@@ -2924,6 +2929,28 @@ public class TrackSimProbe {
         : bi == 1 ? p.breakRow(1, TrackUnwind.nearestFraction(lp0, NC, -200.0, -8.0 * (NC - 1)))
         : p.shootEnd(1, true, 42, p.shellAt(1, true, 200.0, 0.0), TrackDamage.BIG_AP, 0.3);
       p.snapTag = "air" + (int) ups[hi] + mvs[mi] + brs[bi];
+      // C R13 协调定 ①：下段正中断、静止 / 慢降、两边差 ≤ 1 块 → 挂在车上是物理真实，免 done / settleT（照查不悬空 / 不互插）；
+      // ②：5 格端轮断、静止 / 慢降 → settleT 上限 = (滑完上段 + 自由落体) × 1.3，不超 6 s
+      {
+       double[] q = new double[4];
+       double zmin = 1e9, zmax = -1e9, ymin = 1e9, ymax = -1e9, zc = -8.0 * (NC - 1), best = 1e18, sb = 0.0, topY = -1e9, st = 0.0;
+       for (double sv = 0.0; sv < lp0.length; sv += 0.25) {
+        lp0.point(sv, q);
+        zmin = Math.min(zmin, q[1]); zmax = Math.max(zmax, q[1]); ymin = Math.min(ymin, q[0]); ymax = Math.max(ymax, q[0]);
+        double d = (q[0] + 200.0) * (q[0] + 200.0) + (q[1] - zc) * (q[1] - zc);
+        if (d < best) { best = d; sb = sv; }
+        if (Math.abs(q[1] - zc) < 1.0 && q[0] > topY) { topY = q[0]; st = sv; }
+       }
+       double l1 = ((st - sb) % lp0.length + lp0.length) % lp0.length, l2 = lp0.length - l1;
+       boolean sym = Math.abs(l1 - l2) <= TrackPose.LINK_PITCH + 1e-6;
+       out(sc, "drape", bi == 1 && mi != 2 && sym ? 1 : 0);
+       out(sc, "drapeDiff", Math.abs(l1 - l2) / TrackPose.LINK_PITCH);
+       if (hi == 1 && bi == 2 && mi != 2) {
+        double hh = ups[hi] + (ymax - ymin) / 16.0, lt = (zmax - zmin) / 16.0, ll = lp0.length / 16.0, acc = WheelTuning.G * hh / ll;
+        double est = Math.sqrt(2.0 * lt / acc) + Math.sqrt(2.0 * hh / WheelTuning.G);
+        out(sc, "settleBound", Math.min(6.0, 1.3 * est));
+       }
+      }
       double settle = 99.0;
       for (int t = 0; t < 60 * 8; t++) {
        p.tick();
@@ -3790,7 +3817,7 @@ GATES = [
 ] + [
     ("airUnwind_", "broke", ">=", 1, "TR-5 C R11 悬空断带场景有效：确实断了"),
     ("airUnwind_", "done", ">=", 1, "TR-5 C R11 悬空断带（用户 10-30「悬空摧毁履带就穿帮」）：整条链从轮上滑落、掉到地上铺完"),
-    ("airUnwind_", "settleT", "<=", 3.0, "TR-5 C R11 悬空断带：断后 ≤ 3 s 落到地上落稳（铺完）"),
+    ("airUnwind_", "settleT", "<=", 3.0, "TR-5 C R11 悬空断带：断后 ≤ 3 s 落到地上落稳（铺完）（C R13：5 格端轮断静止 / 慢降按 (滑完上段 + 自由落体) × 1.3、≤ 6 s；下段正中对称断静止 / 慢降免）"),
     ("airUnwind_", "cling", "<=", 0, "TR-5 C R11 悬空断带：没被拉着的不贴轮（同 C R4 cling）"),
     ("airUnwind_", "rigidDrop", "<=", 2, "TR-5 C R11 悬空断带：空中那截自然下垂——不许超过 2 块的刚性直线竖段 + 直角折（相邻 3 块转角、竖直段长）"),
     ("airUnwind_", "float", "<=", 0.02, "TR-5 C R11 悬空断带：落地链条不悬空 ≤ 2 cm"),
@@ -3992,6 +4019,11 @@ GATES = [
 
 
 STALL_EXEMPT = ("done", "endLink", "endYaw")
+# C R13 协调定：PBD 开着（physical = 1）这几条不适用——可交叉不许互插（overMax 管）、板斜搭坎沿 / 坑沿是稳定姿态（仍查 float / drawPen）、
+# 架在坑口 / 不顺远壁爬是规则铺法的形状
+PHYS_EXEMPT = ("crossMax", "hangPitchMin", "hangLenRel", "pitBridge", "wallFar")
+# C R13 协调定：悬空下段正中对称断、静止 / 慢降（drape = 1）挂在车上是物理真实
+DRAPE_EXEMPT = ("done", "settleT")
 
 
 def check(metrics):
@@ -4009,18 +4041,30 @@ def check(metrics):
                 shown = f"n/a (stalled; {m[key]:.4g})" if key in m else "n/a (stalled)"
                 rows.append((True, s, key, shown, label))
                 continue
+            if key in PHYS_EXEMPT and m.get("physical", 0) >= 1:
+                shown = f"n/a (physical chain; {m[key]:.4g})" if key in m else "n/a (physical chain)"
+                rows.append((True, s, key, shown, label))
+                continue
+            if key in DRAPE_EXEMPT and m.get("drape", 0) >= 1:
+                shown = f"n/a (symmetric drape; {m[key]:.4g})" if key in m else "n/a (symmetric drape)"
+                rows.append((True, s, key, shown, label))
+                continue
             if key not in m:
                 fails.append(f"missing {s}.{key}")
                 continue
             v = m[key]
+            th = thr
+            # C R13 协调定：5 格端轮断静止 / 慢降的 settleT 上限 = 物理估计 × 1.3（≤ 6 s），按场景给
+            if key == "settleT" and op == "<=" and "settleBound" in m:
+                th = round(m["settleBound"], 3)
             if op == "<=":
-                ok, shown = v <= thr, f"{v:.4g} ≤ {thr}"
+                ok, shown = v <= th, f"{v:.4g} ≤ {th}"
             elif op == ">=":
-                ok, shown = v >= thr, f"{v:.4g} ≥ {thr}"
+                ok, shown = v >= th, f"{v:.4g} ≥ {th}"
             elif op == "range":
-                ok, shown = thr[0] <= v <= thr[1], f"{v:.4g} ∈ [{thr[0]}, {thr[1]}]"
+                ok, shown = th[0] <= v <= th[1], f"{v:.4g} ∈ [{th[0]}, {th[1]}]"
             else:
-                ref = m[thr[0]] * thr[1]
+                ref = m[th[0]] * th[1]
                 ok, shown = v <= ref, f"{v:.4g} ≤ {ref:.4g}"
             rows.append((ok, s, key, shown, label))
             if not ok:

@@ -3055,8 +3055,8 @@ public final class TrackUnwind {
 				pbdFollow(e);
 				return true;
 			}
-			// 从锚起一块块铺：头一块的远销落定（这一 tick 挪得不到 {@link #CURL_SETTLE}、托在地面 / 已铺的链上）就铺下它
-			while (!curlSettled[e] && pbd[e].pins() > 2 && pbd[e].resting(1) && pbd[e].movedPin(1) < CURL_SETTLE && pbd[e].age() >= PBD_MIN_AGE) {
+			// 从锚起一块块铺：头一块的远销落稳冻住了（托在地面 / 已铺的链上静下来，C R13）就按冻住的位置铺下它（不再挪位交接）
+			while (!curlSettled[e] && pbd[e].pins() > 2 && pbd[e].frozen(1)) {
 				pbdLay(e, 1);
 				pbd[e].dropFirst();
 			}
@@ -3241,6 +3241,22 @@ public final class TrackUnwind {
 	}
 
 	/**
+	 * 环带 s 增大时绕车身横轴（{@link TrackChainPbd#wheel} 的轴 = 上 × 车头）转的方向（±1）：环带在车身侧面 (z, y) 里绕一圈的有向面积取反号
+	 *（绕轮子那个方向 = 链的正折，C R13 反折上限按它分）。
+	 */
+	private double loopSense() {
+		if (cur == null || !(len > 0.0)) return 0.0;
+		double area = 0.0, pz = Double.NaN, py = 0.0;
+		for (double sv = 0.0; sv <= len; sv += 2.0) {
+			cur.point(Math.min(sv, len - 1e-6), pt);
+			if (Double.isFinite(pz)) area += pz * pt[0] - pt[1] * py;
+			pz = pt[1];
+			py = pt[0];
+		}
+		return area > 0.0 ? -1.0 : area < 0.0 ? 1.0 : 0.0;
+	}
+
+	/**
 	 * 开始整条落：此刻环带上每块（{@link #layout}，绕行时的摆法）的两头 = 销（相邻两块共用的取平均），速度 = 那一点跟着车走的速度；两头都不定
 	 * （{@link TrackChainPbd#free}）。状态记成"在铺"（a = 0、b = 1，没有一块定住），落定后一次铺完（{@link #freeStep}）。
 	 */
@@ -3297,6 +3313,7 @@ public final class TrackUnwind {
 		}
 		freeC.free(true);
 		freeC.start(pbdX, pbdY, pbdZ, pbdV, null, n + 1, 0.0, dt);
+		freeC.bendSense(loopSense());
 		sigmaLay = fraction(gapS());
 		phaseF = phaseR = prevPhaseF = prevPhaseR = phase;
 		a = 0;
@@ -3309,6 +3326,8 @@ public final class TrackUnwind {
 		revision++;
 		syncEvents++;
 		freeColliders(probe);
+		// 起始销按板距放好、推出碰撞（速度不变）
+		freeC.settle(step / 16.0, laid.topOff + laid.bottomOff + 0.01, laid.bottomOff, laid.halfWidth, YAW_MAX);
 	}
 
 	/** 整条落的这一 tick：地面高度格（方块 + 地上的链）、车上还在的轮子（负重轮 / 端轮，整圈挡）。 */
@@ -3451,6 +3470,8 @@ public final class TrackUnwind {
 			pbdV[3 * i + 2] = i == 0 ? 0.0 : (pz - wz(prev, ly, lz)) / dt;
 		}
 		pbd[e].start(pbdX, pbdY, pbdZ, pbdV, null, m, 0.0, dt);
+		// 销从锚往外数：后段（e = 1）顺着环带 s 增大的方向，前段反过来
+		pbd[e].bendSense(e == 0 ? -loopSense() : loopSense());
 		pbdOn[e] = true;
 		pbdCalm[e] = 0;
 		// 开始落那一刻同步一次（客户端从同一份起始状态接着算）

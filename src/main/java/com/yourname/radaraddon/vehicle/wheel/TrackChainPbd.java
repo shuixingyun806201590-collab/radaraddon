@@ -10,6 +10,8 @@ package com.yourname.radaraddon.vehicle.wheel;
  *       相邻两销距 = 板距；约束完轮子与链之间按库仑摩擦去掉切向速度（去掉的 ≤ μ × 这一子步被轮子推开的量）。</li>
  *   <li>运动只由重力、约束、碰撞决定（协调定 C R11：落体速度上限只是验收口径，不在这里夹）。客户端（{@link #glide}）：服务端已铺下的块，
  *       它的销按给定快慢滑到服务端的位置（不受力、别的约束当它不动），到了再铺。</li>
+ *   <li>C R13：销托在不动的东西上（地面 / 已铺的链 / 冻住的链 / 锚那块）、不搭在轮上、慢下来 → 这个销冻住（之后约束当它不动）；
+ *       {@link TrackUnwind} 铺下就按冻住的位置（不再挪位交接）。协调定的跟随引导核心（DFTL）试过没稳住，见 TR-5 卡 C R13。</li>
  * </ul>
  */
 public final class TrackChainPbd {
@@ -24,9 +26,16 @@ public final class TrackChainPbd {
 	 * 按每遍约束比例去速度（R12 头一版）= 粘稠：链挂在轮上 1.5 m/s 匀速爬、对称搭着的永远停不下来。
 	 */
 	private static final double MU_WHEEL = 0.1;
-	/** 整条睡：连着这么多子步所有销都挪得比 SLEEP_V m/s 慢 → 定住（不积分、速度清零）；被约束推动超过 WAKE m 就醒。 */
-	private static final double SLEEP_V = 0.05, WAKE = 0.001;
-	private static final int SLEEP_N = 6;
+	/** 落稳：托在地面 / 已铺 / 冻住的链上、不搭在轮上、连着 SLEEP_N 子步慢于 SLEEP_V m/s → 这个销冻住。 */
+	private static final double SLEEP_V = 0.05;
+	private static final int SLEEP_N = 12;
+	/**
+	 * C R13 试验开关（包内，默认关；离线仿真 TR5_FTL / TR5_BEND 打开）：每子步约束完按跟随引导放准销距（{@link #follow}）、落地一带夹反折（{@link #bends}）。
+	 * 全量对比两个都开着更差（销距准了，但放准那一下把误差整截推到链头 → 跳；反折夹和轮子推打架），见 TR-5 卡 C R13。
+	 */
+	static boolean FTL = false, BEND = false;
+	/** 协调定 C R13：反折（往环带外侧折）上限 rad——真履带销反向只弯一点，不叠 Z 字塔；折角约束每遍收回超出的这一份。 */
+	private static final double REV_MAX = Math.toRadians(45.0), BEND_K = 0.5;
 
 	private double[] x = new double[0], y = new double[0], z = new double[0], ox = new double[0], oy = new double[0], oz = new double[0];
 	private double[] x0 = new double[0], y0 = new double[0], z0 = new double[0], top = new double[0];
@@ -53,8 +62,11 @@ public final class TrackChainPbd {
 	private boolean[] wheelHit = new boolean[0];
 	/** 这一子步各销被轮子推开的位移 m（向量，摩擦按它定法向和大小）。 */
 	private double[] nWx = new double[0], nWy = new double[0], nWz = new double[0];
-	private boolean sleeping;
-	private int calmSub;
+	/** C R13：落稳冻住的销（托在不动的东西上、慢、不搭在轮上，连着 {@link #SLEEP_N} 子步）——之后就是定住的，铺下就按此刻的位置；托在不动的东西上。 */
+	private boolean[] frozen = new boolean[0], still = new boolean[0];
+	private int[] calm = new int[0];
+	/** 正折的方向（销号增大时绕车身横轴转的正负，{@link #bendSense}；0 = 不限反折）。 */
+	private double sense;
 	/** 地面高度格：西北角 (gx, gz)、格宽、格数、高 m（NaN = 没有）。 */
 	private double gx, gz, gc = 1.0;
 	private int gnx, gnz;
@@ -85,7 +97,7 @@ public final class TrackChainPbd {
 
 	/** 第 i 个销最后一子步落在地面 / 已铺的链上（高度格托着）。 */
 	public boolean resting(int i) {
-		return touch[i];
+		return touch[i] || frozen[i];
 	}
 
 	/** 头一块铺下了：去掉销 0（销 1 成了新的锚）。 */
@@ -108,6 +120,9 @@ public final class TrackChainPbd {
 		System.arraycopy(gy1, 1, gy1, 0, n);
 		System.arraycopy(gz1, 1, gz1, 0, n);
 		System.arraycopy(wheelHit, 1, wheelHit, 0, n);
+		System.arraycopy(frozen, 1, frozen, 0, n);
+		System.arraycopy(still, 1, still, 0, n);
+		System.arraycopy(calm, 1, calm, 0, n);
 		locked[0] = false;
 	}
 
@@ -147,6 +162,9 @@ public final class TrackChainPbd {
 			touch = new boolean[count];
 			locked = new boolean[count];
 			wheelHit = new boolean[count];
+			frozen = new boolean[count];
+			still = new boolean[count];
+			calm = new int[count];
 			nWx = new double[count];
 			nWy = new double[count];
 			nWz = new double[count];
@@ -167,12 +185,12 @@ public final class TrackChainPbd {
 			top[i] = tops == null ? y[i] : Math.max(y[i], tops[i]);
 			touch[i] = false;
 			locked[i] = false;
+			frozen[i] = still[i] = false;
+			calm[i] = 0;
 			nWx[i] = nWy[i] = nWz[i] = 0.0;
 		}
 		drop = 0.0;
 		for (int i = 1; i < count; i++) drop = Math.max(drop, top[i] - y[i]);
-		sleeping = false;
-		calmSub = 0;
 		moved = Double.POSITIVE_INFINITY;
 		age = since;
 	}
@@ -186,6 +204,7 @@ public final class TrackChainPbd {
 	public void glide(int i, double tx, double ty, double tz, double speed) {
 		if (i <= 0 || i >= n) return;
 		locked[i] = true;
+		frozen[i] = false;
 		gx1[i] = tx;
 		gy1[i] = ty;
 		gz1[i] = tz;
@@ -249,20 +268,29 @@ public final class TrackChainPbd {
 		vibF = freq;
 	}
 
-	/** 这一 tick 有销碰过轮子（还搭在车上：振动着就不睡）。 */
-	private boolean onAnyWheel() {
-		for (int i = 0; i < n; i++) if (wheelHit[i]) return true;
-		return false;
-	}
-
 	/** 第 i 个销这一 tick 碰过轮子（挂在车上 / 被轮子托着）。 */
 	public boolean onWheel(int i) {
 		return i >= 0 && i < n && wheelHit[i];
 	}
 
-	/** 第 i 个销最后一子步托在地面 / 链上（{@link #resting}）或整条睡着了。 */
+	/** 第 i 个销最后一子步托在地面 / 链上（{@link #resting}）或已落稳冻住。 */
 	public boolean grounded(int i) {
-		return i >= 0 && i < n && (touch[i] || sleeping);
+		return i >= 0 && i < n && (touch[i] || frozen[i]);
+	}
+
+	/** 第 i 个销落稳冻住了（C R13：铺下就按此刻的位置，不再挪位交接）。 */
+	public boolean frozen(int i) {
+		return i >= 0 && i < n && frozen[i];
+	}
+
+	/** 正折的方向（协调定 C R13 反折上限）：销号增大时链绕车身横轴 (wax, 0, waz) 往哪边转算正折（= 原来绕在轮子上那个方向：±1）；0 = 不限。 */
+	public void bendSense(double s) {
+		sense = Math.signum(s);
+	}
+
+	/** 不受力的销（约束当它不动）：客户端正往服务端位置滑的、落稳冻住的。 */
+	private boolean pinned(int i) {
+		return locked[i] || frozen[i];
 	}
 
 	/** 地面高度格：西北角 (x0, z0)、格宽 cell、nx × nz 格（h[ix + nx·iz]，NaN = 没有地面）。 */
@@ -306,7 +334,7 @@ public final class TrackChainPbd {
 					x[i] += dx * f;
 					y[i] += dy * f;
 					z[i] += dz * f;
-				} else if (!sleeping) {
+				} else if (!frozen[i]) {
 					double vx = (x[i] - ox[i]) * DAMP, vy = (y[i] - oy[i]) * DAMP, vz = (z[i] - oz[i]) * DAMP;
 					if (touch[i]) {
 						vx *= 1.0 - FRICTION;
@@ -324,36 +352,32 @@ public final class TrackChainPbd {
 				ox[i] = px;
 				oy[i] = py;
 				oz[i] = pz;
-				if (!sleeping) touch[i] = false;
+				if (!frozen[i]) touch[i] = false;
+				still[i] = false;
 			}
 			for (int it = 0; it < ITER; it++) {
 				if (wheelN > 0) wheelOut();
 				self(thick);
 				floor(rest, halfWidth);
 				yaw(yawMax, 0.2 * link);
+				if (BEND && sense != 0.0) bends(thick, link);
 				links(link);
 			}
+			// C R13 试验：最后按跟随引导把销距放准（只挪位置、速度不变）
+			if (FTL) follow(link, rest);
 			friction();
 			for (int i = first; i < n; i++) {
 				top[i] = Math.max(top[i], y[i]);
 				if (!locked[i]) drop = Math.max(drop, top[i] - y[i]);
 			}
-			// 整条睡：所有销这一子步都挪得很慢、连着 SLEEP_N 子步 → 定住（速度清零，不再积分）；睡着时被推动（碰到的东西变了）就醒
-			double fast = 0.0;
+			// 落稳：托在不动的东西上（地面 / 已铺 / 冻住的链 / 锚那块）、不搭在轮上、慢于 SLEEP_V 连着 SLEEP_N 子步 → 冻住（不积分、别的当它不动）
 			for (int i = first; i < n; i++) {
-				if (locked[i]) {
-					fast = Double.POSITIVE_INFINITY;
-					continue;
-				}
+				if (pinned(i)) continue;
 				double dx = x[i] - ox[i], dy = y[i] - oy[i], dz = z[i] - oz[i];
-				fast = Math.max(fast, Math.sqrt(dx * dx + dy * dy + dz * dz));
-			}
-			if (sleeping && fast > WAKE) sleeping = false;
-			calmSub = fast < SLEEP_V * h ? calmSub + 1 : 0;
-			// 搭在轮上的：车身振着（发动机开着）就不睡；不振的照样睡（车一动轮子推它就醒）
-			if (!sleeping && calmSub >= SLEEP_N && (vibA <= 0.0 || !onAnyWheel())) {
-				sleeping = true;
-				for (int i = first; i < n; i++) {
+				boolean slow = dx * dx + dy * dy + dz * dz < SLEEP_V * h * SLEEP_V * h;
+				calm[i] = still[i] && !wheelHit[i] && slow ? calm[i] + 1 : 0;
+				if (calm[i] >= SLEEP_N) {
+					frozen[i] = true;
 					ox[i] = x[i];
 					oy[i] = y[i];
 					oz[i] = z[i];
@@ -401,7 +425,7 @@ public final class TrackChainPbd {
 				double dx = x[i + 1] - x[i], dy = y[i + 1] - y[i], dz = z[i + 1] - z[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
 				if (d < 1e-9) continue;
 				// 锚销、正往服务端位置滑的销不动（权重 0），另一头全挪
-				double wa = i < first || locked[i] ? 0.0 : 1.0, wb = locked[i + 1] ? 0.0 : 1.0;
+				double wa = i < first || pinned(i) ? 0.0 : 1.0, wb = pinned(i + 1) ? 0.0 : 1.0;
 				if (wa + wb <= 0.0) continue;
 				double c = (d - link) / d / (wa + wb);
 				x[i] += wa * dx * c;
@@ -412,6 +436,87 @@ public final class TrackChainPbd {
 				z[i + 1] -= wb * dz * c;
 			}
 		}
+	}
+
+	/**
+	 * 协调定 C R13 折角：相邻两块绕横轴转的角（正 = 原来绕在轮子上那个方向）不超过 [−{@link #REV_MAX}, 两块贴着叠起来那个角]；超了把两头的销
+	 * 绕中间那个销各转回一份（{@link #BEND_K}，不动的销不转）。横轴取前一块水平走向的横向（与车身横轴同号），竖着的按车身横轴。
+	 */
+	private void bends(double thick, double link) {
+		double fwd = Math.PI - 2.0 * Math.asin(Math.min(1.0, thick / (2.0 * link))), minH = 0.2 * link;
+		for (int i = 1; i + 1 < n; i++) {
+			// 只在落到地上 / 堆上那一带夹（叠 Z 字塔是落地那一下）；搭在轮子上的不夹（轮子往外推、折角往回拉，两个打架越打越快）
+			if (wheelHit[i - 1] || wheelHit[i] || wheelHit[i + 1]) continue;
+			double gi = groundAt(x[i], z[i]);
+			if (!(touch[i - 1] || touch[i] || touch[i + 1] || Double.isFinite(gi) && y[i] - gi < 3.0 * thick)) continue;
+			double ax = x[i] - x[i - 1], ay = y[i] - y[i - 1], az = z[i] - z[i - 1], bx = x[i + 1] - x[i], by = y[i + 1] - y[i], bz = z[i + 1] - z[i];
+			double ah = Math.sqrt(ax * ax + az * az), lx = wax, lz = waz;
+			if (ah > minH) {
+				lx = -az / ah;
+				lz = ax / ah;
+				if (lx * wax + lz * waz < 0.0) {
+					lx = -lx;
+					lz = -lz;
+				}
+			}
+			double e1x = lz, e1z = -lx, tA = Math.atan2(ay, ax * e1x + az * e1z), tB = Math.atan2(by, bx * e1x + bz * e1z), beta = tB - tA;
+			while (beta > Math.PI) beta -= 2.0 * Math.PI;
+			while (beta < -Math.PI) beta += 2.0 * Math.PI;
+			double bend = sense * beta, over = bend < -REV_MAX ? bend + REV_MAX : bend > fwd ? bend - fwd : 0.0;
+			if (over == 0.0) continue;
+			// 转回 over（按正折的正负换成绕横轴的角）：后一块转 −w1·over、前一块转 +w0·over
+			boolean f0 = i - 1 < first || pinned(i - 1), f1 = pinned(i + 1);
+			if (f0 && f1) continue;
+			double w0 = f0 ? 0.0 : f1 ? 1.0 : 0.5, w1 = 1.0 - w0, ang = -sense * over * BEND_K;
+			if (w1 > 0.0) turn(i + 1, i, lx, lz, ang * w1);
+			if (w0 > 0.0) turn(i - 1, i, lx, lz, -ang * w0);
+		}
+	}
+
+	/** 销 p 绕销 c、水平轴 (lx, 0, lz) 转 ang rad（右手）。 */
+	private void turn(int p, int c, double lx, double lz, double ang) {
+		double vx = x[p] - x[c], vy = y[p] - y[c], vz = z[p] - z[c], cs = Math.cos(ang), sn = Math.sin(ang);
+		// Rodrigues：v cosθ + (k × v) sinθ + k (k·v)(1 − cosθ)，k = (lx, 0, lz)
+		double kv = lx * vx + lz * vz, cx = -lz * vy, cy = lz * vx - lx * vz, cz = lx * vy;
+		x[p] = x[c] + vx * cs + cx * sn + lx * kv * (1.0 - cs);
+		y[p] = y[c] + vy * cs + cy * sn;
+		z[p] = z[c] + vz * cs + cz * sn + lz * kv * (1.0 - cs);
+	}
+
+	/**
+	 * 协调定 C R13 跟随引导（follow-the-leader）放准销距：从定住的销（锚 / 冻住 / 正在滑的）起往外，每个销放到离前一个正好一个板距、朝它此刻的位置；
+	 * 两头都定的一段从左头放（误差落在右头那一节）；一个都不定（悬空整条落）从中间那个销往两头。只挪位置——上一子步的位置跟着一起挪（速度不变，
+	 * 不把放准那一下变成速度）；放完压进地面的抬回地面上。
+	 */
+	private void follow(double link, double rest) {
+		int lead = -1;
+		for (int i = 0; i < n; i++) if (i < first || pinned(i)) {
+			lead = i;
+			break;
+		}
+		if (lead < 0) {
+			int m = n / 2;
+			for (int i = m + 1; i < n; i++) put(i, i - 1, link, rest);
+			for (int i = m - 1; i >= 0; i--) put(i, i + 1, link, rest);
+			return;
+		}
+		for (int i = lead - 1; i >= 0; i--) if (!(i < first || pinned(i))) put(i, i + 1, link, rest);
+		for (int i = lead + 1; i < n; i++) if (!pinned(i)) put(i, i - 1, link, rest);
+	}
+
+	/** 销 i 放到离销 k 正好 link、朝它此刻的位置；上一子步位置一起挪（速度不变）；压进地面的抬上来。 */
+	private void put(int i, int k, double link, double rest) {
+		double dx = x[i] - x[k], dy = y[i] - y[k], dz = z[i] - z[k], l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		if (l < 1e-9) return;
+		double nx = x[k] + dx * link / l, ny = y[k] + dy * link / l, nz = z[k] + dz * link / l;
+		double g = groundAt(nx, nz);
+		if (Double.isFinite(g) && ny < g + rest) ny = g + rest;
+		ox[i] += nx - x[i];
+		oy[i] += ny - y[i];
+		oz[i] += nz - z[i];
+		x[i] = nx;
+		y[i] = ny;
+		z[i] = nz;
 	}
 
 	/**
@@ -437,7 +542,7 @@ public final class TrackChainPbd {
 					sz = -sz;
 				}
 				double cr = sx * uz - sz * ux, dt = sx * ux + sz * uz;
-				if (!locked[i + 1] && Math.atan2(Math.abs(cr), dt) > yawMax) {
+				if (!pinned(i + 1) && Math.atan2(Math.abs(cr), dt) > yawMax) {
 					double s2 = Math.copySign(sn, cr), nx = sx * c - sz * s2, nz = sx * s2 + sz * c;
 					x[i + 1] = x[i] + nx * l;
 					z[i + 1] = z[i] + nz * l;
@@ -460,7 +565,7 @@ public final class TrackChainPbd {
 			double wx = wcx[k], wy = wcy[k] + (vibA > 0.0 ? vibA * Math.sin(2.0 * Math.PI * vibF * subT) : 0.0), wz = wcz[k], wr = wcr[k];
 			for (int i = first; i < n; i++) {
 				double dx = x[i] - wx, dy = y[i] - wy, dz = z[i] - wz, a = dx * wax + dz * waz;
-				if (locked[i] || Math.abs(a) > whl || dy < 0.0 && !wfull[k]) continue;
+				if (pinned(i) || Math.abs(a) > whl || dy < 0.0 && !wfull[k]) continue;
 				double px = dx - wax * a, pz = dz - waz * a, d = Math.sqrt(px * px + dy * dy + pz * pz);
 				if (d >= wr || d < 1e-9) continue;
 				double f = wr / d;
@@ -483,7 +588,7 @@ public final class TrackChainPbd {
 	 */
 	private void friction() {
 		for (int i = first; i < n; i++) {
-			if (locked[i]) {
+			if (pinned(i)) {
 				nWx[i] = nWy[i] = nWz[i] = 0.0;
 				continue;
 			}
@@ -505,7 +610,7 @@ public final class TrackChainPbd {
 	 * 碰撞推开以后销沿推开方向的速度去掉（不弹：PBD 里推开的那一下会算成速度，压进 1 cm、子步 4 ms 就是 2.5 m/s 往外弹）。
 	 */
 	private void inelastic(int i, double nx, double ny, double nz) {
-		if (i < first || locked[i]) return;
+		if (i < first || pinned(i)) return;
 		double vn = (x[i] - ox[i]) * nx + (y[i] - oy[i]) * ny + (z[i] - oz[i]) * nz;
 		ox[i] += nx * vn;
 		oy[i] += ny * vn;
@@ -521,7 +626,7 @@ public final class TrackChainPbd {
 		if (anchorSeg && n > 1) {
 			// 头一块（销 0 → 1）与锚那块共用销 0：折到底时销 1 离锚那块远头至少 thick
 			double dx = x[1] - fx, dy = y[1] - fy, dz = z[1] - fz, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			if (d < thick && !locked[1]) {
+			if (d < thick && !pinned(1)) {
 				double nx = d < 1e-9 ? 0.0 : dx / d, ny = d < 1e-9 ? 1.0 : dy / d, nz = d < 1e-9 ? 0.0 : dz / d;
 				x[1] += nx * (thick - d);
 				y[1] += ny * (thick - d);
@@ -540,7 +645,7 @@ public final class TrackChainPbd {
 		double dx = x[i] - x[j], dy = y[i] - y[j], dz = z[i] - z[j], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
 		if (d >= thick) return;
 		double nx = d < 1e-9 ? 0.0 : dx / d, ny = d < 1e-9 ? 1.0 : dy / d, nz = d < 1e-9 ? 0.0 : dz / d, push = thick - d;
-		boolean fi = locked[i], fj = j < first || locked[j];
+		boolean fi = pinned(i), fj = j < first || pinned(j);
 		if (fi && fj) return;
 		double wi = fi ? 0.0 : fj ? 1.0 : 0.5;
 		x[i] += nx * push * wi;
@@ -595,16 +700,27 @@ public final class TrackChainPbd {
 				nz /= nl;
 			}
 		}
-		if (j < 0) moveSeg(i, s, nx, ny, nz, push);
+		// 托在不动的那块上（锚那块 / 冻住的）算托在不动的东西上
+		boolean stI = j < 0 || pinned(j) && pinned(j + 1), stJ = pinned(i) && pinned(i + 1);
+		if (j < 0 || stI) moveSeg(i, s, nx, ny, nz, push);
+		else if (stJ) moveSeg(j, t, -nx, -ny, -nz, push);
 		else {
 			moveSeg(i, s, nx, ny, nz, 0.5 * push);
 			moveSeg(j, t, -nx, -ny, -nz, 0.5 * push);
+		}
+		if (stI && ny > 0.5) {
+			if (i >= first) still[i] = true;
+			still[i + 1] = true;
+		}
+		if (j >= 0 && stJ && ny < -0.5) {
+			if (j >= first) still[j] = true;
+			still[j + 1] = true;
 		}
 	}
 
 	/** 段 i（销 i → i+1）上参数 s 那一点沿 (nx, ny, nz) 挪 d：两头的销按权重分（锚销不动，另一头多挪，最多 3 倍）。 */
 	private void moveSeg(int i, double s, double nx, double ny, double nz, double d) {
-		double wa = i < first || locked[i] ? 0.0 : 1.0 - s, wb = locked[i + 1] ? 0.0 : s, den = wa * wa + wb * wb;
+		double wa = i < first || pinned(i) ? 0.0 : 1.0 - s, wb = pinned(i + 1) ? 0.0 : s, den = wa * wa + wb * wb;
 		if (den < 1e-6 || d <= 0.0) return;
 		double ka = Math.min(3.0, wa / den) * d, kb = Math.min(3.0, wb / den) * d;
 		// 被托着（往上推：叠在自己 / 地面上）的算着地，下一子步按摩擦去掉水平速度（叠着的那层也能静下来）
@@ -630,7 +746,7 @@ public final class TrackChainPbd {
 	 */
 	private void floor(double rest, double halfWidth) {
 		for (int i = first; i < n; i++) {
-			double g = locked[i] ? Double.NaN : groundAt(x[i], z[i]);
+			double g = pinned(i) ? Double.NaN : groundAt(x[i], z[i]);
 			if (!Double.isFinite(g) || y[i] >= g + rest) continue;
 			double gp = groundAt(ox[i], oz[i]);
 			if (Double.isFinite(gp) && gp < g - 0.02 && oy[i] < g + rest - 0.02) {
@@ -642,6 +758,7 @@ public final class TrackChainPbd {
 			y[i] = g + rest;
 			inelastic(i, 0.0, 1.0, 0.0);
 			touch[i] = true;
+			still[i] = true;
 		}
 		double hw = Math.max(0.0, halfWidth - 0.01);
 		for (int i = 0; i + 1 < n; i++) {
@@ -663,8 +780,12 @@ public final class TrackChainPbd {
 			}
 			if (worst <= 0.0) continue;
 			moveSeg(i, wt, 0.0, 1.0, 0.0, worst);
-			if (i >= first) touch[i] = true;
+			if (i >= first) {
+				touch[i] = true;
+				still[i] = true;
+			}
 			touch[i + 1] = true;
+			still[i + 1] = true;
 		}
 	}
 }
