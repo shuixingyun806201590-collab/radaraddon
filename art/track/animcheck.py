@@ -6,7 +6,8 @@
   + 整排履带板，变成有向包围盒做分离轴测试：不同件穿入 > TOL 且不在 geometry.ALLOWED 里 → 记一条。履带板之间只查环上相邻两块。
   侧裙装着时端轮只到 geometry.fender_dy_max（再高游戏里会自动拆侧裙）。
 - 轮轴都插在安装板里。
-- TR-6 F 平衡肘：4 / 5 格一排按平衡肘再扫一遍（含组内一格压到底、一格伸到底的满摆角，两个方向 × 液气）：支架 / 两臂 / 弹簧不穿履带板与负重轮。
+- TR-6 F 平衡肘：4 / 5 格一排按平衡肘再扫一遍（含组内一格压到底、一格伸到底的满摆角，两个方向 × 液气；F R3 再加组内两轮垂到下垂限位、
+  一轮压到底另一轮垂到下垂限位）：支架 / 两臂 / 弹簧不穿履带板与负重轮。
 - 闪烁：四种格 × 左右 × 默认 / 前伸，静态元素只查它画出来的面（tools/ai/zfight_lib.find）。
 用法：python art/track/animcheck.py [--verbose]；tools/ai/test_track_assets.py 会调用。
 """
@@ -210,11 +211,18 @@ def check(kind, verbose=False):
             pats = comp_patterns(kind, n, hash((kind, n, of, orr, "bogie")) & 0xffff)
             top = G.KINDS[kind]["travel"]
             pats.append(("zagzig", [0.0 if i % 2 else top for i in range(n)]))
+            # TR-6 F R3 平衡肘臂下垂行程：组内两轮都垂到下垂限位（压缩 −bogie_droop）、一轮压到底另一轮垂到底（满摆 + 满下垂，两个方向）
+            dr, sc = -G.bogie_droop(kind) / G.PX, G.static_comp(kind)
+            inpair = [G.bogie_mate(i, n) >= 0 for i in range(n)]
+            pats.append(("pairDroop", [dr if inpair[i] else 0.0 for i in range(n)]))
+            pats.append(("swingDroop", [(top if G.bogie_mate(i, n) > i else dr) if inpair[i] else sc for i in range(n)]))
+            pats.append(("droopSwing", [(dr if G.bogie_mate(i, n) > i else top) if inpair[i] else sc for i in range(n)]))
             for pname, comps in pats:
                 name = f"bogie n={n} F{of} R{orr} {pname}"
                 for d in (0.0, 1.3 / 16):
-                    for right in ((True, False) if pname in ("static", "zigzag") else (True,)):
-                        for hydro in ((0.0, G.hydro_max(kind)) if pname in ("static", "droop", "bump", "zigzag", "zagzig") else (0.0,)):
+                    for right in ((True, False) if pname in ("static", "zigzag", "swingDroop") else (True,)):
+                        for hydro in ((0.0, G.hydro_max(kind)) if pname in ("static", "droop", "bump", "zigzag", "zagzig", "pairDroop", "swingDroop",
+                                                                             "droopSwing") else (0.0,)):
                             items, links, _ = row_items(mdl, kind, comps, of, orr, d, right, by_bone, hydro, bogie=True)
                             rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
                             scan(items, len(links), worst, f"{'R' if right else 'L'} {name} d={d * 16:.1f}px h={hydro:.2f}", rots)

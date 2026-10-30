@@ -5,7 +5,8 @@ package com.yourname.radaraddon.vehicle.wheel;
  *
  * @param force        合力 N
  * @param torque       合力矩 N·m
- * @param compression  每轮压缩量 m（未接地 = 0）
+ * @param compression  每轮压缩量 m（未接地 = 0）；TR-6 F R3 平衡肘格（{@link TrackBogie#droopOf} &gt; 0）臂可再往下伸：着地 ∈ (−下垂行程, 行程]，
+ *                     未接地 = −下垂行程（"着地"约定只在这些轮子上扩展）
  * @param normalLoad   每轮法向力 N
  * @param steerAngle   每轮转角 rad（右正）
  * @param rollSpeed    每轮接地点沿轮子朝向的地速 m/s（未接地 = 0；客户端据此转轮子）；TR-2 履带 = 履带线速度（急刹抱死 = 0，
