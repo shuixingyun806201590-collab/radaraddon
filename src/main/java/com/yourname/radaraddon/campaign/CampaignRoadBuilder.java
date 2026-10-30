@@ -91,7 +91,7 @@ final class CampaignRoadBuilder {
         for (int i = from; i < to; i++) {
             if (!RoadKind.built(line.kind[i])) continue;
             built.disc(line.x[i], line.z[i], params.halfWidth + 0.5);
-            if (RoadKind.elevated(line.kind[i])) bridges.disc(line.x[i], line.z[i], params.halfWidth + 0.5);
+            if (RoadKind.elevated(line.kind[i])) bridges.disc(line.x[i], line.z[i], params.halfWidth + 2.5);   // the whole 9-wide deck (GV-2 BRIDGE)
         }
     }
 

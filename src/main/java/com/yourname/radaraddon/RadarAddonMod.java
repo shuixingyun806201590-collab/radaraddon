@@ -1976,6 +1976,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
       com.yourname.radaraddon.linecharge.LineChargeRegistry.register(bus);
       com.yourname.radaraddon.ai.ship.core.ShipCoreRegistry.register(bus); // SH-2 ship AI core block
+      com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
       com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
       ModParticles.PARTICLE_TYPES.register(bus);

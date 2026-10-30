@@ -1954,6 +1954,8 @@
   "gui.radaraddon.ship_ai_core.draft": "Draft target",
   "gui.radaraddon.ship_ai_core.buoyancy": "Draft / buoyancy",
   "gui.radaraddon.ship_ai_core.claim": "Claim as my core",
+  "block.radaraddon.ground_ai_core": "Ground AI Core",
+  "block.radaraddon.ground_ai_core.tooltip": "Campaign AI blueprints only: one block lets the ground AI drive a tracked vehicle; the arrow faces the front. Breaking it releases the AI and parks the vehicle",
   "radaraddon.track.hud.speed": "%s km/h",
   "radaraddon.track.hud.ok": "track OK",
   "radaraddon.track.hud.damaged": "damaged %s%%",

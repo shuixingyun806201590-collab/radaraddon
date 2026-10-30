@@ -2016,6 +2016,8 @@
   "gui.radaraddon.ship_ai_core.draft": "目标吃水",
   "gui.radaraddon.ship_ai_core.buoyancy": "吃水/浮力系数",
   "gui.radaraddon.ship_ai_core.claim": "认领为我的核心",
+  "block.radaraddon.ground_ai_core": "地面 AI 核心",
+  "block.radaraddon.ground_ai_core.tooltip": "仅用于战役 AI 蓝图：一个方块让履带载具由地面 AI 驾驶，箭头朝向车头；打掉后 AI 放手、车刹停",
   "radaraddon.track.hud.speed": "%s km/h",
   "radaraddon.track.hud.ok": "履带完好",
   "radaraddon.track.hud.damaged": "受损 %s%%",

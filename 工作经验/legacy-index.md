@@ -15,6 +15,9 @@
 - 舰载模型落地/整合缺类 → [接入](lessons/naval-model-integration.md)、[目录](lessons/fleet-catalog-runtime.md)、[水雷轨道与旋翼](lessons/fleet-visual-rework.md)。（10-26 自索引移入）
 - `副本刷物品` → [剥物品](lessons/shipyard-copy-strip.md)。（10-28 自索引移入，索引超预算）
 - `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)。（10-28 自索引移入，索引超预算）
+- `旋翼别人看不转 扬尘不一致` → [旋翼同步](lessons/rotor-sync.md)；待验。（10-29 自索引移入，索引超预算）
+- `AI打自己人` → [互射](lessons/ai-friendly-fire.md)。（10-29 自索引移入，索引超预算）
+- `武器栏合并 舰空绑垂发 rackKind` → [自有kind](lessons/fleet-rack-kinds.md)；待验。（10-29 自索引移入，索引超预算）
 - `pfm No chunk exists` → [PFM邻读](lessons/pfm-worldgen-neighbor-read.md)。（10-26 自索引移入）
 - `CNF NoClassDefFoundError FakeLevel getBlockEntity Already building Tesselator` → [运行边界](lessons/runtime-boundaries.md)；`错配BE KH38崩` → [换块](lessons/contraption-be-mismatch.md)。（10-26 自索引移入）
 - `log刷屏 VMod Copycats 蓝图预览 AssertionError` → [待修记录](../docs/ai/tasks/2026-10-12-stability-followup.md)；未验。（10-26 自索引移入）

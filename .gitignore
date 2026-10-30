@@ -38,6 +38,7 @@
 !/art/car_tire/
 !/art/track/
 !/art/radar_console/
+!/art/ground/
 
 **/.env
 **/mcp.json

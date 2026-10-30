@@ -81,6 +81,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** 排尾格：整排履带状态、这一排主动轮坏了（每 tick 算，其他格来读）；断带 / 诱导轮坏后累计行驶 m；地上那条履带。 */
 	private int rowState = TrackDamage.OK;
 	private boolean rowNoDrive;
+	/** 排尾格：上次报给 {@link TrackRowWatch} 的"这一排不驱动"（GV-5 地面 AI 据此判断断履带；不存盘，读档后第一拍重报）。 */
+	private boolean rowReported;
 	private double slackMove;
 	@Nullable
 	private UUID thrownId;
@@ -725,6 +727,11 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		int state = off ? TrackDamage.OFF : broken ? TrackDamage.BROKEN : TrackDamage.OK;
 		rowNoDrive = sprocketDead;
+		boolean noDrive = state != TrackDamage.OK || sprocketDead;
+		if (noDrive != rowReported) {
+			rowReported = noDrive;
+			TrackRowWatch.report(boundShipId(), worldPosition.asLong(), noDrive);
+		}
 		double ds = Math.abs(lastSpeedAlong) * HYDRO_TICK;
 		slackMove = state == TrackDamage.OK && idlerDead ? slackMove + ds : 0.0;
 		boolean changed = state != rowState;

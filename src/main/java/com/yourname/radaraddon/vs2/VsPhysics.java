@@ -378,6 +378,17 @@ public final class VsPhysics {
       return VsWheelInducer.peek(ship);
    }
 
+   /**
+    * GV-1：给这艘船写地面 AI 驱动覆盖（主线程；车轮方块实体构造 WheelCommand 时读，物理线程不读）。
+    * 船上没有车轮控制器（没有车轮 / 履带）→ false。
+    */
+   public static boolean groundDrive(@Nullable Object ship, @Nullable com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride o) {
+      VsWheelInducer ind = VsWheelInducer.peek(ship);
+      if (ind == null) return false;
+      ind.setGroundDrive(o);
+      return true;
+   }
+
    /** EM-1：让这艘船发布甲板快照、接收反作用力（弹射器轨道所在船 / 有飞机站上来的船）。 */
    @Nullable
    public static VsDeckInducer deckController(@Nullable Object ship) {

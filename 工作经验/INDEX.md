@@ -28,7 +28,7 @@
 - `虚拟弹/扫射特效 烟预算 高度代次 ID冲突`→[特效高度](lessons/munition-fx-height.md)；替身过待验。
 - `机炮吊舱 开一炮卡一下 CBC穿甲高爆`→[吊舱CBC弹](lessons/gun-pod-cbc.md)；替身过待验。
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[飞行弹坐标](lessons/projectile-shipyard.md)；`巨炮没坑 多方块`→[重置](lessons/naval-gun-reset.md)；`舰船AI核心 敌我 炮塔`→[SH-3](lessons/ship-ai-player-core.md)/`浮力`→[SH-4](lessons/ship-ai-buoyancy.md)。
-- `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)
+- `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)；`AI坦克 路网 桥`→[GV](lessons/ground-ai.md)
 - `所有船消失 industry dropShips claim 维度`→[删船](lessons/ship-dimension.md)；`box too big DISTXFORM 票`→[LOG-1](lessons/server-log-vs-box-dist.md)
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)；实机未验
 - `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)；待验
@@ -42,5 +42,5 @@
 - 未验留卡，保留反例/版本
 - 守AGENTS；经验≤3KiB，索引≤6KiB
 - `吊舱手感 甩鼠标 跟踪跳动 热像剪纸`→[吊舱](lessons/eo-tgp-feel.md)；待验
-- `打船不破坏 低伤害 船坞坐标 copycat`→[船坐标](lessons/destruction-ship-coords.md)/[船体](lessons/vs-weapon-damage.md)；`路网 桥`→[RD-1](lessons/campaign-roads.md)
+- `打船不破坏 低伤害 船坞坐标 copycat`→[船坐标](lessons/destruction-ship-coords.md)/[船体](lessons/vs-weapon-damage.md)
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验

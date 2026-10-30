@@ -29,7 +29,7 @@ public final class CampaignBases {
         // only its own pad is laid, the standing components are not touched.
         else if(n.placed&&!n.placing&&!n.disabled&&d.clock>=n.seatRetryAt&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance"))){
             Set<CampaignUnit> missing=new LinkedHashSet<>();
-            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u))missing.add(u); // side-mission vehicles kilometres out: laid by the branch below when a player nears them
+            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u)&&!CampaignGroundTanks.owns(d,u))missing.add(u); // GV-5: T-72s are ground AI tanks (ground_ai=1), never laid as blocks // side-mission vehicles kilometres out: laid by the branch below when a player nears them
             // Vehicles (200-800 blocks out) are laid one at a time: one on bad ground must not hold up the pads or the others.
             Set<CampaignUnit> pads=new LinkedHashSet<>();CampaignUnit vehicle=null;
             for(CampaignUnit u:missing)if(!CampaignVehicles.vehicle(u.kind))pads.add(u);else if(vehicle==null)vehicle=u;
@@ -387,6 +387,7 @@ public final class CampaignBases {
             if(CampaignVehicles.vehicle(u.kind)&&row.getKey().equals(root)&&l.getBlockState(root).getBlock() instanceof CampaignVehicleBlock){l.setBlock(root,l.getBlockState(root).setValue(CampaignVehicleBlock.WRECK,true),3);if(l.getBlockEntity(root) instanceof CampaignVehicleBlockEntity be)be.markWreck(l);}
             else if((row.getKey().equals(root)&&expected!=null&&l.getBlockState(root).is(expected.getBlock()))||FleetStructure.owns(l,row.getKey(),root))l.removeBlock(row.getKey(),false);n.blocks.remove(row.getKey());}
         CampaignVehicles.forget(l,u);
+        if(u.kind==CampaignKind.T72)CampaignGroundTanks.died(l,d,u); // GV-5: a ground AI tank's hull goes and leaves the same wreck block (once)
         if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,BlockPos.containing(u.pos));CampaignEmcon.forget(u.id);}
     }
 }
