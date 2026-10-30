@@ -231,9 +231,9 @@ public class A3Checks {
    for(float[] q:c.v)req((int)q[0]!=ConsolePartSprite.SOCKET.ordinal(),t.id+": no front socket");}
   {int onGrid=0,total=0;for(String id:new String[]{"button","lit_button","guarded_button","buzzer","label","annunciator","digits","lamp_row","slider","crt_b","crt_a"}){ConsolePartType t=ConsolePartTypes.byId(id);
     Cap c=mesh(t,t.w,t.h,st(t),2,true);for(float[] q:c.v){if(Math.abs(q[8])<0.99f||(int)q[0]==ConsolePartSprite.PAINT.ordinal())continue;total++;
-     double ux=q[1]/ConsolePartMesh.TEXEL,uy=q[2]/ConsolePartMesh.TEXEL;boolean crtInset=t.isCrt();
+     double ux=2*q[1]/ConsolePartMesh.TEXEL,uy=2*q[2]/ConsolePartMesh.TEXEL;boolean crtInset=t.isCrt(); // A3 r7：细节台阶到半 texel（1/64 方块）
      if(crtInset||(Math.abs(ux-Math.round(ux))<1e-3&&Math.abs(uy-Math.round(uy))<1e-3))onGrid++;}}
-   req(total>0&&onGrid==total,"box-part faces (non-text) sit on the 1/32-block texel grid: "+onGrid+"/"+total);}
+   req(total>0&&onGrid==total,"box-part faces (non-text) sit on the 1/64-block half-texel grid: "+onGrid+"/"+total);}
   req(ConsolePartMesh.CRT_SCREEN_Z>ConsolePartMesh.CRT_GLASS_Z&&ConsolePartMesh.CRT_SCREEN_Z<ConsolePartMesh.CRT_FRAME_Z,"CRT screen between glass and bezel top");
   // ================= E: routing
   loadTemplate();

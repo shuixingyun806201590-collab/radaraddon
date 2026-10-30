@@ -204,30 +204,35 @@ public final class ConsolePartMesh {
             case "button": {
                 boolean down = s.getBoolean("Down");
                 bx(m, cx - 3, cy - 3, 0, cx + 3, cy + 3, 1, ConsolePartSprite.RUBBER, WHITE, false, false);
+                if (detail >= 2) bx(m, cx - 2.5, cy - 2.5, 1, cx + 2.5, cy + 2.5, 1.5, ConsolePartSprite.RUBBER, 0xFFD0D0D0, false, false);
                 bx(m, cx - 2, cy - 2, 1, cx + 2, cy + 2, buttonCapTop(down) / TEXEL,
                         down ? ConsolePartSprite.BUTTON_RED_PRESSED : ConsolePartSprite.BUTTON_RED, WHITE, false, false);
                 break;
             }
             case "toggle2": case "toggle3": {
                 int p = s.getByte("Pos");
-                bx(m, cx - 2, cy - 2, 0, cx + 2, cy + 2, 1, ConsolePartSprite.CHROME, WHITE, false, false);
-                if (detail >= 2) bx(m, cx - 1, cy - 1, 1, cx + 1, cy + 1, 2, ConsolePartSprite.CHROME, 0xFFC8CCCC, false, false);
+                // A3 r7（用户"拨杆长了点"、"细一点"）：方座 4×4 + 半像素台阶的六角螺母 + 细杆 1 texel + 小球头，总长约旧版 2/3
+                bx(m, cx - 2, cy - 2, 0, cx + 2, cy + 2, 0.5, ConsolePartSprite.CHROME, WHITE, false, false);
+                if (detail >= 2) prism(m, cx, cy, 0.5, 1.5, 1.5, 6, ConsolePartSprite.CHROME, 0xFFC8CCCC, false);
                 m.push();
-                m.translate(t(cx), t(cy), t(2));
+                m.translate(t(cx), t(cy), t(1.5));
                 m.rotX(toggleTilt(t.id, p));
-                bx(m, -1, -1, 0, 1, 1, 5, ConsolePartSprite.CHROME, WHITE, false, false);
-                if (detail >= 2) bx(m, -1, -1, 5, 1, 1, 6, ConsolePartSprite.CHROME, 0xFFDDE2E1, false, false);
+                bx(m, -0.5, -0.5, 0, 0.5, 0.5, 3, ConsolePartSprite.CHROME, WHITE, false, false);
+                if (detail >= 2) bx(m, -1, -1, 3, 1, 1, 4, ConsolePartSprite.CHROME, 0xFFDDE2E1, false, false);
+                else bx(m, -0.5, -0.5, 3, 0.5, 0.5, 3.5, ConsolePartSprite.CHROME, WHITE, false, false);
                 m.pop();
                 break;
             }
             case "knob": {
                 float val = s.getFloat("Val");
-                if (detail >= 2) prism(m, cx, cy, 0, 1, 3, seg, ConsolePartSprite.CHROME, WHITE, false);
+                // A3 r7（用户"旋钮高了点"）：薄裙座 0.5 + 帽 1.5 + 半像素收顶，总高 2.5 texel（旧 4.5）
+                if (detail >= 2) prism(m, cx, cy, 0, 0.5, 3, seg, ConsolePartSprite.CHROME, WHITE, false);
                 m.push();
-                m.translate(t(cx), t(cy), t(1));
+                m.translate(t(cx), t(cy), t(0.5));
                 m.rotZ(knobAngle(val));
-                prism(m, 0, 0, 0, 3, 2, seg, ConsolePartSprite.KNOB_TOP, WHITE, false);
-                if (detail >= 1) bx(m, -0.5, 0, 3, 0.5, 2, 3.5, ConsolePartSprite.PAINT, C_POINTER, false, false);
+                prism(m, 0, 0, 0, 1.5, 2, seg, ConsolePartSprite.KNOB_TOP, WHITE, false);
+                if (detail >= 2) prism(m, 0, 0, 1.5, 2, 1.5, seg, ConsolePartSprite.KNOB_TOP, WHITE, false);
+                if (detail >= 1) bx(m, -0.5, 0, detail >= 2 ? 2 : 1.5, 0.5, 2, detail >= 2 ? 2.25 : 1.75, ConsolePartSprite.PAINT, C_POINTER, false, false);
                 m.pop();
                 break;
             }
