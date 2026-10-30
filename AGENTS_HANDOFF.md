@@ -4,7 +4,7 @@
 维护前重读根 AGENTS，仅改自己条目。
 
 ## 当前任务与范围
-- HA-3/GA-B / GPT：[AGM/RK/投弹](docs/ai/tasks/2026-10-29-air-strike-accuracy.md)已合f835cd48；0.1.5封存包8D84971E覆盖海猴，旧包已备份；离线过，游戏待验。
+- HA-3/发布 / GPT：[卡](docs/ai/tasks/2026-10-29-air-strike-accuracy.md)；0.1.5@8b9eb9f6封存包BD17E096覆盖海猴，含GV8/PERF2/履带，旧包备份；游戏待验。
 - FAB-UMPK / GPT：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合整合线（main 374），离线过、实机待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - JH-2 / GPT：[复核](docs/ai/reviews/2026-10-29-jh2-gpt.md)已合f105c042，离线过、实机待验。
