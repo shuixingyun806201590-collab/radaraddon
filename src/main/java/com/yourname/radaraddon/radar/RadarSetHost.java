@@ -22,6 +22,9 @@ public interface RadarSetHost {
 
     RadarSetState radarSet();
 
+    /** 给操作这台雷达的人一句动作栏提示（操作台核心：坐在席位上的人）；默认不提示。 */
+    default void tell(String langKey, Object... args) {}
+
     /** 雷达机键：搜索雷达 = 方块坐标，核心 = 核心坐标。天线绑定、数据链、包都用它。 */
     BlockPos radarSetPos();
 

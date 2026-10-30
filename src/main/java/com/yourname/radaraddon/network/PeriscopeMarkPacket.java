@@ -95,7 +95,7 @@ public class PeriscopeMarkPacket {
                             bestSonar = distSq;
                             nearestSonar = sonar;
                         }
-                        if (other instanceof TrackingRadarBlockEntity trk && distSq < bestTrk) {
+                        if (TrackingRadarBlockEntity.of(other) instanceof TrackingRadarBlockEntity trk && distSq < bestTrk) {
                             bestTrk = distSq;
                             nearestTrk = trk;
                         }

@@ -331,7 +331,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
 
             BlockEntity be = sl.getBlockEntity(bpos);
             boolean valid = false;
-            if (be instanceof TrackingRadarBlockEntity radar) {
+            if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity radar) {
                 if (radar.isPowered() && radar.isLocked() && radar.getLockedShipId() == shipId) {
                     valid = true;
                 }

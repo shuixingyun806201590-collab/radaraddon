@@ -30,6 +30,7 @@ STUBS = {
         "public static List<Contact> inRange(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 o,double r){return List.of();}}",
     "com.yourname.radaraddon.console.ConsoleAntPanel": "public final class ConsoleAntPanel{public static final long REFRESH_TICKS=20L;public static int refreshes;public static net.minecraft.core.BlockPos lastFcr;"
         "public static void refreshAll(net.minecraft.server.level.ServerLevel sl,ConsoleCoreBlockEntity c,net.minecraft.core.BlockPos fcr){refreshes++;lastFcr=fcr;}}",
+    "com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity": "public class AirborneFcrBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity{public AirborneFcrBlockEntity(net.minecraft.core.BlockPos p){pos=p;}}",
     "net.minecraft.resources.ResourceKey": "public final class ResourceKey<T>{}",
     "com.yourname.radaraddon.vs2.VS2ReflectionHelper": "public final class VS2ReflectionHelper{public static Object getShipManagingPos(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){Long s=com.yourname.radaraddon.radar.ScanContext.SHIP.get(p);return s==null||s==0L?null:s;}"
         "public static long getShipId(Object o){return (Long)o;}}",
@@ -57,6 +58,10 @@ STUBS = {
     "com.yourname.radaraddon.network.FcrWeaponActionPacket": "import java.util.*;public class FcrWeaponActionPacket{public static List<FcrWeaponListEntry> LIST=new ArrayList<>();public static List<String> FIRED=new ArrayList<>();public static boolean OK=true;"
         "public static List<FcrWeaponListEntry> buildList(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){return new ArrayList<>(LIST);}"
         "public static boolean fire(net.minecraft.server.level.ServerLevel sl,net.minecraft.server.level.ServerPlayer pl,com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity f,net.minecraft.core.BlockPos fp,net.minecraft.core.BlockPos rp,boolean console){FIRED.add(rp+\"|\"+console+\"|\"+(pl!=null));return OK;}}",
+    # FC-5: the core's own tracking radar; the real class only adapts TrackingRadarBlockEntity (javac-checked), its lock needs the core's dish like the real lock
+    "com.yourname.radaraddon.console.ConsoleFcrRadar": "public final class ConsoleFcrRadar extends com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity{public static int made;public int ticks;"
+        "ConsoleFcrRadar(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){super(p);powered=true;made++;}void tickOnce(net.minecraft.server.level.ServerLevel sl){ticks++;}"
+        "void dispose(){if(removed)return;if(isLocked())unlock();removed=true;}public void lock(long id,Object a){if(com.yourname.radaraddon.radar.AntennaIndex.DISH.containsKey(pos))super.lock(id,a);}}",
     "com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity": "import java.util.*;public class TrackingRadarBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity{public enum TrackMode{STT,TWS}"
         "public boolean powered,warming,cooling,settled;public long locked;public float quality;public TrackMode mode=TrackMode.STT;public com.yourname.radaraddon.GuidanceMode guid=com.yourname.radaraddon.GuidanceMode.PROPORTIONAL;public List<String> log=new ArrayList<>();public net.minecraft.world.phys.Vec3 target;"
         "public TrackingRadarBlockEntity(net.minecraft.core.BlockPos p){pos=p;}public void setPowered(boolean b){powered=b;log.add(\"pwr\"+b);}public void setTrackMode(TrackMode m){mode=m;log.add(\"mode\"+m);}"
@@ -73,7 +78,9 @@ import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;import com.
 import net.minecraft.core.BlockPos;import net.minecraft.server.level.*;import java.util.*;
 public class FcChecks {
  static int n;static void req(boolean c,String m){if(!c)throw new AssertionError(m);n++;}
- static ConsoleCoreInputs in(){return new ConsoleCoreInputs();}
+ /** an FC seat driving the nearest external Tracking Radar block (sel 1; FC-5: sel 0 = the core's own radar) */
+ static ConsoleCoreInputs in(){ConsoleCoreInputs i=new ConsoleCoreInputs();set(i,"ext.fc_sel",1);i.changed[ConsoleCorePorts.byId("ext.fc_sel").code()]=false;return i;}
+ static ConsoleCoreInputs bare(){return new ConsoleCoreInputs();}
  /** wire (fed) a port with a value; changed = true */
  static void set(ConsoleCoreInputs i,String id,double v){ConsoleCorePorts.Spec s=ConsoleCorePorts.byId(id);i.values[s.code()]=v;i.fed[s.code()]=true;i.changed[s.code()]=true;}
  static void quiet(ConsoleCoreInputs i){Arrays.fill(i.changed,false);for(ConsoleCorePorts.Spec s:ConsoleCorePorts.all())if(s.type()==ConsoleSignal.E)i.values[s.code()]=0;}
@@ -84,6 +91,37 @@ public class FcChecks {
   req(ins==8&&outs==8,"8 in / 8 out");
   ConsoleCoreInputs ri=in();set(ri,"ext.fc_pwr",1);set(ri,"set.pwr",1);Map<String,Object> drv=ConsoleRadarPorts.changedInputs(ri,null);
   req(drv.containsKey("set.pwr")&&drv.keySet().stream().noneMatch(k->k.startsWith("ext.")),"radar driver never sees ext.*: "+drv.keySet());
+  // ---------------- B0: sel 1 with nothing but an airborne FCR nearby -> no binding, operator told which block is missing
+  {ServerLevel s0=new ServerLevel();BlockPos c0=new BlockPos(0,64,0);ConsoleCoreBlockEntity cb0=new ConsoleCoreBlockEntity(c0);ConsoleFireControl f0=new ConsoleFireControl(cb0);
+   s0.put(new com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity(new BlockPos(3,64,0)));ServerPlayer o0=new ServerPlayer();o0.seatedAt=c0;s0.players.add(o0);
+   ConsoleCoreInputs i0=in();set(i0,"ext.fc_pwr",1);s0.time=100;f0.tick(s0,i0);
+   req(f0.fcrPos()==null&&o0.msgs.contains("console.fc.no_fcr_airborne"),"airborne FCR is not a seat FCR; operator told: "+o0.msgs);
+   quiet(i0);s0.time=101;f0.tick(s0,i0);req(o0.msgs.size()==1,"no repeat without a new input");}
+  // ---------------- B5 (FC-5): the core itself is the fire-control radar -> console + antenna is enough
+  {ServerLevel s5=new ServerLevel();BlockPos c5=new BlockPos(100,64,100);ScanContext.SHIP.put(c5,3L);ConsoleCoreBlockEntity cb5=new ConsoleCoreBlockEntity(c5);ConsoleFireControl f5=new ConsoleFireControl(cb5);cb5.fc=f5;
+   ServerPlayer o5=new ServerPlayer();o5.seatedAt=c5;s5.players.add(o5);
+   s5.time=10;f5.tick(s5,bare());req(f5.fcrPos()==null&&f5.hosted()==null&&ConsoleFcrRadar.made==0,"no fire-control port wired: not an FC seat, no radar");
+   ConsoleCoreInputs i5=bare();set(i5,"ext.fc_pwr",1);s5.time=11;f5.tick(s5,i5);
+   TrackingRadarBlockEntity own=f5.hosted();
+   req(c5.equals(f5.fcrPos())&&own instanceof ConsoleFcrRadar&&own.getBlockPos().equals(c5)&&cb5.live.bound(),"FC seat with no Tracking Radar block: sel 0 = the core's own radar at the core: "+f5.fcrPos());
+   req(((ConsoleFcrRadar)own).ticks==1,"own radar ticked with the core");
+   quiet(i5);s5.time=12;f5.tick(s5,i5);req(f5.hosted()==own&&((ConsoleFcrRadar)own).ticks==2&&ConsoleFcrRadar.made==1,"kept, not rebuilt, ticked every tick");
+   cb5.set.selected=0;set(i5,"ext.fc_lock",1);s5.time=13;f5.tick(s5,i5);req(!own.isLocked()&&o5.msgs.contains("console.fc.lock_nomark"),"LOCK with nothing marked: told to MARK: "+o5.msgs);
+   quiet(i5);cb5.set.selected=4242;set(i5,"ext.fc_lock",1);s5.time=14;f5.tick(s5,i5);req(!own.isLocked()&&o5.msgs.contains("console.fc.no_antenna"),"no dish on the core: lock refused, told why: "+o5.msgs);
+   com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity d5=new com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity();com.yourname.radaraddon.radar.AntennaIndex.DISH.put(c5,d5);
+   own.powered=false;quiet(i5);set(i5,"ext.fc_lock",1);s5.time=15;f5.tick(s5,i5);req(!own.isLocked()&&o5.msgs.contains("console.fc.lock_off"),"radar off: told: "+o5.msgs);
+   own.powered=true;quiet(i5);set(i5,"ext.fc_lock",1);s5.time=16;f5.tick(s5,i5);req(own.getLockedShipId()==4242&&cb5.live.locked(),"with the core's dish: LOCK on the MARK works");
+   ConsoleRadarSyncPacket p5=ConsoleRadarSyncPacket.of(cb5);req((p5.fcFlags()&ConsoleRadarSyncPacket.FC_OWN_LOCK)!=0&&p5.fcr()==c5.asLong(),"packet 7 tells the client the core's own radar is locked (client dish stares)");
+   {net.minecraft.network.FriendlyByteBuf b5=new net.minecraft.network.FriendlyByteBuf();ConsoleRadarSyncPacket.encode(p5,b5);req(ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(b5.bytes())).equals(p5),"own-lock flag round trip");}
+   FcrWeaponActionPacket.LIST=new ArrayList<>(List.of(new FcrWeaponListEntry(new BlockPos(101,64,101),true,(byte)2)));FcrWeaponActionPacket.FIRED.clear();
+   quiet(i5);set(i5,"ext.fc_arm",1);set(i5,"ext.fc_fire",1);s5.time=17;f5.tick(s5,i5);req(FcrWeaponActionPacket.FIRED.equals(List.of(new BlockPos(101,64,101)+"|true|true")),"fires through the core's own radar: "+FcrWeaponActionPacket.FIRED);
+   FcrWeaponActionPacket.FIRED.clear();FcrWeaponActionPacket.LIST=new ArrayList<>();
+   own.powered=false;f5.wake(bare());req(own.powered,"wake: switch not wired -> back on");
+   own.powered=false;ConsoleCoreInputs off=bare();set(off,"ext.fc_pwr",0);f5.wake(off);req(!own.powered,"wake respects a wired OFF switch");
+   own.powered=true;s5.time=18;f5.tick(s5,bare());req(f5.hosted()==null&&own.removed&&!own.isLocked()&&f5.fcrPos()==null,"all fire-control cables removed: own radar unlocked and disposed");
+   ConsoleCoreInputs pz=bare();set(pz,"ext.fc_pwr",0);quiet(pz);s5.time=19;f5.tick(s5,pz);req(f5.hosted()!=null&&f5.hosted()!=own&&!f5.hosted().powered,"rebuilt with a wired OFF power switch: starts off");
+   f5.dispose();req(f5.hosted()==null&&f5.fcrPos()==null,"core removed / unloaded: own radar disposed");
+   com.yourname.radaraddon.radar.AntennaIndex.DISH.remove(c5);}
   // ---------------- B: binding
   ServerLevel sl=new ServerLevel();BlockPos core=new BlockPos(0,64,0);ScanContext.SHIP.put(core,7L);
   ConsoleCoreBlockEntity cb=new ConsoleCoreBlockEntity(core);ConsoleFireControl fc=new ConsoleFireControl(cb);
@@ -175,9 +213,10 @@ public class FcChecks {
   req(ConsoleFireControlPorts.out(ConsoleCorePorts.byId("ext.fc_hit"),cb.live,sl.time)==1&&ConsoleFireControlPorts.out(ConsoleCorePorts.byId("ext.fc_miss"),cb.live,sl.time)==0
    &&ConsoleFireControlPorts.out(ConsoleCorePorts.byId("ext.fc_hit"),cb.live,sl.time+ConsoleFireControlPorts.AWAY_TICKS)==0,"HIT for 3 s");
   // FCR selection by wire
-  BlockPos cpos=core;TrackingRadarBlockEntity near=fcr(sl,new BlockPos(0,64,3),7L);ConsoleCoreInputs si=in();set(si,"ext.fc_sel",1);sl.time+=100;fc.tick(sl,si);
-  req(fc.fcrPos()!=null&&!near.getBlockPos().equals(fc.fcrPos()),"sel 1 = second nearest: "+fc.fcrPos());
-  set(si,"ext.fc_sel",0);sl.time++;fc.tick(sl,si);req(near.getBlockPos().equals(fc.fcrPos()),"sel change rebinds at once; 0 = nearest: "+fc.fcrPos());
+  BlockPos cpos=core;TrackingRadarBlockEntity near=fcr(sl,new BlockPos(0,64,3),7L);ConsoleCoreInputs si=in();set(si,"ext.fc_sel",2);sl.time+=100;fc.tick(sl,si);
+  req(fc.fcrPos()!=null&&!near.getBlockPos().equals(fc.fcrPos())&&!core.equals(fc.fcrPos()),"sel 2 = second nearest block: "+fc.fcrPos());
+  set(si,"ext.fc_sel",0);sl.time++;fc.tick(sl,si);req(core.equals(fc.fcrPos())&&fc.hosted()!=null,"sel change rebinds at once; 0 = the core's own radar: "+fc.fcrPos());
+  set(si,"ext.fc_sel",1);sl.time++;fc.tick(sl,si);req(near.getBlockPos().equals(fc.fcrPos())&&fc.hosted()==null,"1 = nearest block; own radar dropped: "+fc.fcrPos());
   // ================= FC-3 IFF
   req(ConsoleFireControlPorts.iffCode(1234.4)==1234&&ConsoleFireControlPorts.iffCode(0)==0&&ConsoleFireControlPorts.iffCode(10000)==0&&ConsoleFireControlPorts.iffCode(Double.NaN)==0&&ConsoleFireControlPorts.iffCode(-3)==0,"iff code 1..9999, else 0 = keep");
   req(ConsoleFireControlPorts.iffTarget(5,true,6,7)==5&&ConsoleFireControlPorts.iffTarget(0,true,6,7)==6&&ConsoleFireControlPorts.iffTarget(0,false,6,7)==7&&ConsoleFireControlPorts.iffTarget(0,true,0,7)==7,"interrogate: lock > gate > mark");
@@ -226,8 +265,11 @@ public class FcChecks {
   ConsoleRadarSyncPacket pk=ConsoleRadarSyncPacket.of(cb);net.minecraft.network.FriendlyByteBuf bb=new net.minecraft.network.FriendlyByteBuf();ConsoleRadarSyncPacket.encode(pk,bb);byte[] by=bb.bytes();
   ConsoleRadarSyncPacket back=ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(by));
   req(back.equals(pk)&&back.fcr()==fc.fcrPos().asLong()&&back.fcFlags()==(ConsoleRadarSyncPacket.FC_BOUND|ConsoleRadarSyncPacket.FC_MAN|ConsoleRadarSyncPacket.FC_IN_GATE)&&Math.abs(back.fcAz()-123.5f)<1e-4&&back.fcGate()==1000f,"packet 7 FC section round trip, quantised");
-  req(by.length<=65,"packet 7 <= 65 B: "+by.length);
-  byte[] bad=by.clone();bad[by.length-21]=(byte)0x80;boolean rej=false;try{ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(bad));}catch(RuntimeException ex){rej=true;}req(rej,"unknown fc flag rejected");
+  req(by.length<=73,"packet 7 <= 73 B (FC section + MARK selection): "+by.length);
+  byte[] bad=by.clone();bad[by.length-29]=(byte)0x80;boolean rej=false;try{ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(bad));}catch(RuntimeException ex){rej=true;}req(rej,"unknown fc flag rejected");
+  {ConsoleRadarSyncPacket sp=new ConsoleRadarSyncPacket(new BlockPos(1,2,3),0,3000,0.5f,0.8f,90f,0.3f,0f,45f,0L,0,0L,0f,0f,0f,987654321L);
+   net.minecraft.network.FriendlyByteBuf bs=new net.minecraft.network.FriendlyByteBuf();ConsoleRadarSyncPacket.encode(sp,bs);ConsoleRadarSyncPacket r2=ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(bs.bytes()));
+   req(r2.selected()==987654321L&&r2.toTag().getLong("Sel")==987654321L,"MARK selection travels in packet 7 to the client cache");}
   System.out.println("FC OK "+n+" checks");
  }
 }
@@ -255,6 +297,15 @@ MUTATIONS = {
     "director other ship": ("firecontrol/FcrDirector.java", "if (ownShip != 0L) return aimShip == ownShip;", "if (ownShip != 0L) return true;"),
     "director never stale": ("firecontrol/FcrDirector.java", "return now >= tick && now - tick <= HOLD_TICKS;", "return now >= tick;"),
     "ant never refreshed": ("console/ConsoleFireControl.java", "if (now % ConsoleAntPanel.REFRESH_TICKS == 0) ConsoleAntPanel.refreshAll(", "if (false) ConsoleAntPanel.refreshAll("),
+    "airborne hint dropped": ("console/ConsoleFireControl.java", "sawAirborneFcr ? \"console.fc.no_fcr_airborne\" : \"console.fc.no_fcr\"", "\"console.fc.no_fcr\""),
+    "own fcr never offered": ("console/ConsoleFireControl.java", "        found.add(null);\n        cand.add(new double[]{0, 1, c.asLong()});\n", ""),
+    "own fcr not ticked": ("console/ConsoleFireControl.java", "if (fcr == own && own != null) own.tickOnce(sl);", ""),
+    "non-seat keeps fcr": ("console/ConsoleFireControl.java", "            if (fcrPos != null) forget(); // 不当火控席了", "            if (false) forget(); // 不当火控席了"),
+    "lock failure silent": ("console/ConsoleFireControl.java", "                if (!fcr.isLocked()) tellLockFail(sl, fcr);\n", ""),
+    "no-mark silent": ("console/ConsoleFireControl.java", "                tell(sl, \"console.fc.lock_nomark\");", ""),
+    "own-lock flag dropped": ("console/ConsoleRadarSyncPacket.java", "(l.locked() && fcr.equals(core.getBlockPos()) ? FC_OWN_LOCK : 0)", "0"),
+    "wake ignores switch": ("console/ConsoleFireControl.java", "        if (in != null && in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) return;\n        own.setPowered(true);", "        own.setPowered(true);"),
+    "starts on despite switch": ("console/ConsoleFireControl.java", "if (in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) own.setPowered(false);", ""),
     "sel ignored": ("console/ConsoleFireControl.java", "int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);", "int i = ConsoleFireControlPorts.chooseNth(cand, 0);"),
 }
 
@@ -284,8 +335,22 @@ def main():
             killed += 0 if ok else 1
         print(f"MUTATION-KILLED {killed}/{len(MUTATIONS)}")
         sys.exit(0 if killed == len(MUTATIONS) else 3)
+    # FC-5: lookups "tracking radar at this position" must also accept the console core (its own radar sits at the core)
+    lookups = {"munitions/big_cannon/CannonMissileProjectile.java": 1, "munitions/big_cannon/GuidedShellProjectile.java": 1,
+               "munitions/big_cannon/ClusterMunitionProjectile.java": 1, "guidance/WeaponAssignment.java": 1,
+               "firecontrol/FireControlTarget.java": 2, "cannon/TurretRadarBind.java": 2, "network/LockShipPacket.java": 3,
+               "network/SensorHandoffPacket.java": 1, "network/SendManualToTrackingPacket.java": 1, "AntiRadiationHelper.java": 2,
+               "guidance/EmitterWatch.java": 1, "guidance/aam/ChaffDipole.java": 1, "carrier/CarrierStrikeTarget.java": 1}
+    bad = [f"{f} ({(fx.JAVA / fx.PKG / f).read_text(encoding='utf-8').count('TrackingRadarBlockEntity.of(')}/{k})" for f, k in lookups.items()
+           if (fx.JAVA / fx.PKG / f).read_text(encoding="utf-8").count("TrackingRadarBlockEntity.of(") < k]
+    trb = (fx.JAVA / fx.PKG / "block/entity/TrackingRadarBlockEntity.java").read_text(encoding="utf-8")
+    if bad or "instanceof com.yourname.radaraddon.console.ConsoleCoreBlockEntity c) return c.fireControl().hosted();" not in trb:
+        print("FAIL FC-5 lookups not via TrackingRadarBlockEntity.of: " + ", ".join(bad))
+        sys.exit(1)
     ok, out = fx.compile_run(tree(), "com.yourname.radaraddon.console.FcChecks")
     print(out.strip())
+    if ok:
+        print(f"PASS FC-5 static: {len(lookups)} position lookups accept the console core's own radar")
     sys.exit(0 if ok else 1)
 
 

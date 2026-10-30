@@ -100,7 +100,7 @@ public final class TurretRadarBind {
             for (int cz = cz0; cz <= cz1; cz++) {
                 if (!sl.hasChunk(cx, cz)) continue;
                 for (BlockEntity be : sl.getChunk(cx, cz).getBlockEntities().values()) {
-                    if (!(be instanceof TrackingRadarBlockEntity)) continue;
+                    if (!(TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity)) continue;
                     BlockPos rp = be.getBlockPos();
                     if (own != 0L && shipId(sl, rp) != own) continue;
                     double d = rp.distSqr(turret);
@@ -117,7 +117,7 @@ public final class TurretRadarBind {
     public static boolean radarOnSameShip(ServerLevel sl, BlockPos turret, BlockPos radar) {
         if (sl == null || turret == null || radar == null) return false;
         BlockEntity be = ExistingBlockEntities.get(sl, radar);
-        if (!(be instanceof TrackingRadarBlockEntity)) return false;
+        if (!(TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity)) return false;
         long a = shipId(sl, turret);
         long b = shipId(sl, radar);
         return a == 0L || b == 0L || a == b;
