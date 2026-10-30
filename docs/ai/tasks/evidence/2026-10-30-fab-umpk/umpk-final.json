@@ -1,0 +1,64 @@
+{
+  "baseline": "698a09f9",
+  "scope": "production Java with world stand-ins; no game runtime",
+  "mutations": [
+    {
+      "name": "powered-turn",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: turn adds no speed"
+    },
+    {
+      "name": "wrong-glide-ratio",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: glide ratio 6-8"
+    },
+    {
+      "name": "ignore-target-flag",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: invalid GPS falls back to inertial"
+    },
+    {
+      "name": "unlimited-turn",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: limited lateral turn"
+    },
+    {
+      "name": "folded-has-lift",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: late tracking and deployment gate"
+    },
+    {
+      "name": "ground-overwrite",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: ground stops glide"
+    },
+    {
+      "name": "collision-overwrite",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: collision velocity not overwritten"
+    },
+    {
+      "name": "stale-coordinate",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: stale rack values without mode ignored"
+    },
+    {
+      "name": "wrong-roll-axis",
+      "caught": "GLTF/SamNode transform mismatch"
+    },
+    {
+      "name": "wrong-hinge",
+      "caught": "GLTF/SamNode transform mismatch"
+    },
+    {
+      "name": "demo-translation",
+      "caught": "GLTF/SamNode transform mismatch"
+    }
+  ],
+  "java": "RANGE 300 60 1973.675 29.25 73.479\nRANGE 300 105 2173.767 24.10 86.697\nRANGE 300 150 2254.694 24.15 86.669\nRANGE 1000 60 6881.570 93.00 79.641\nRANGE 1000 105 7074.931 83.75 81.095\nRANGE 1000 150 7156.958 83.80 81.091\nRANGE 3000 60 20893.311 269.10 80.361\nRANGE 3000 105 21076.871 259.50 80.364\nRANGE 3000 150 21160.792 259.50 80.364\nGPS 300 105 1200 0 0.000000\nGPS 1000 105 4000 1000 0.000000\nGPS 3000 150 1000 0 0.000000\nGPS 3000 150 5000 0 0.000000\nGPS 3000 150 12000 0 0.000000\nGPS 3000 150 18000 0 0.000000\nPASS Java gates 69843\n",
+  "legacy_bitwise_traces": "FAB3000 false 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nFAB3000 true 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nFAB9000 false 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nFAB9000 true 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nGBU57 false 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nGBU57 true 2009.024304940090 301.467222945177 407 ac469ecc9c46a0038d44506c650a64d904e93b9e3f4b5878a2473e26ca94842c\n",
+  "old_feature": {
+    "baseline_exit": 1,
+    "baseline_error": "Exception in thread \"main\" java.lang.IllegalArgumentException: No enum constant com.yourname.radaraddon.munitions.heavy.HeavyBombType.FAB3000_UMPK",
+    "new_exit": 0
+  },
+  "asset_gates": 88,
+  "real_renderer": {
+    "frames": 16,
+    "production": "SamNode.draw + SamTrack + actual Forge PoseStack/Axis/JOML",
+    "max_tolerance": 4e-06
+  },
+  "passed": true
+}

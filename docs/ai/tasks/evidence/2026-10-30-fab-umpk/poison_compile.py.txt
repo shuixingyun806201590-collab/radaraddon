@@ -1,0 +1,13 @@
+from pathlib import Path
+import json,subprocess,re
+out=Path('/workspace/fab-umpk-validation');root=Path('/workspace/fab-umpk');sources=json.loads((out/'compile-comparison.json').read_text())['sources'];poison=Path('/workspace/fab-umpk-build/poison')
+for rel in sources:
+ p=poison/rel;p.parent.mkdir(parents=True,exist_ok=True);s=(root/rel).read_text();i=s.rfind('}');p.write_text(s[:i]+'\nprivate static final int UMPK_COMPILE_PROBE = UMPK_UNDEFINED_SYMBOL;\n'+s[i:])
+cp=Path('/workspace/fab-umpk-build/full-classpath.txt').read_text();dest=poison/'classes';dest.mkdir(exist_ok=True)
+r=subprocess.run(['/workspace/java-tools/jdk-17.0.21+9/bin/javac','--release','17','-encoding','UTF-8','-proc:none','-implicit:none','-Xmaxerrs','10000','-cp',cp,'-sourcepath',str(poison/'src/main/java')+':'+str(root/'src/main/java'),'-d',str(dest),*[str(poison/s) for s in sources]],capture_output=True,text=True,timeout=240)
+(out/'poison-compile.log').write_text(r.stderr)
+found=[]
+for rel in sources:
+ pattern=re.escape(str(poison/rel))+r':\d+: error: [^\n]*\n[^\n]*UMPK_UNDEFINED_SYMBOL'
+ if re.search(pattern,r.stderr):found.append(rel)
+report={'sources':len(sources),'caught':len(found),'files':found,'exit':r.returncode};(out/'poison-compile.json').write_text(json.dumps(report,indent=2));print(json.dumps(report));assert len(found)==len(sources)

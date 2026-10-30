@@ -15,7 +15,10 @@ package com.yourname.radaraddon.munitions.heavy;
 public enum HeavyBombType {
     FAB3000("fab3000", 3067, 1387, 3.3, -0.1815, 0.457122, 2.0F, 4, 32.0F, false),
     FAB9000("fab9000", 9407, 4297, 5.05, -0.27775, 0.731742, 3.0F, 6, 40.0F, false),
-    GBU57("gbu57", 13608, 2404, 6.2484, -0.535, 0.447363, 14.0F, 5, 36.0F, true);
+    GBU57("gbu57", 13608, 2404, 6.2484, -0.535, 0.447363, 14.0F, 5, 36.0F, true),
+    // Append only: the first three ordinals are existing saved/synced types.
+    FAB3000_UMPK("fab3000_umpk", FAB3000, 180),
+    FAB9000_UMPK("fab9000_umpk", FAB9000, 400);
 
     /** BLU-113 (GBU-28) fill, the mod's earth penetrator reference. */
     public static final double PENETRATOR_FILL_KG = 306;
@@ -41,6 +44,14 @@ public enum HeavyBombType {
         this.rackMid = rackMid; this.rackHeight = rackHeight; this.ironLayers = ironLayers;
         this.ringCount = ringCount; this.ringPower = ringPower; this.guided = guided;
     }
+
+    HeavyBombType(String id, HeavyBombType base, int kitMassKg) {
+        this(id, base.massKg + kitMassKg, base.fillKg, base.lengthM, base.rackMid, base.rackHeight,
+                base.ironLayers, base.ringCount, base.ringPower, false);
+    }
+
+    /** GPS-only wing kit; distinct from the legacy laser/MITL tail guidance flag. */
+    public boolean glide() { return this == FAB3000_UMPK || this == FAB9000_UMPK; }
 
     public double scale() { return Math.cbrt(fillKg / PENETRATOR_FILL_KG); }
     /** Scaled power: AI mass debit and ship impulse use it in full; the central crater is capped at 40. */

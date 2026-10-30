@@ -1,0 +1,18 @@
+{
+  "sources": 11,
+  "caught": 11,
+  "files": [
+    "src/main/java/com/yourname/radaraddon/LaserPodRackScan.java",
+    "src/main/java/com/yourname/radaraddon/MissileGuidanceSystem.java",
+    "src/main/java/com/yourname/radaraddon/munitions/heavy/HeavyBombDrop.java",
+    "src/main/java/com/yourname/radaraddon/munitions/heavy/HeavyBombEntity.java",
+    "src/main/java/com/yourname/radaraddon/munitions/heavy/HeavyBombType.java",
+    "src/main/java/com/yourname/radaraddon/munitions/heavy/UmpkDeployment.java",
+    "src/main/java/com/yourname/radaraddon/munitions/heavy/UmpkFlight.java",
+    "src/main/java/com/yourname/radaraddon/munitions/heavy/UmpkGlideMath.java",
+    "src/main/java/com/yourname/radaraddon/munitions/heavy/client/HeavyBombRenderer.java",
+    "src/main/java/com/yourname/radaraddon/network/AirborneRackFirePacket.java",
+    "src/main/java/com/yourname/radaraddon/network/RadarAddonNetwork.java"
+  ],
+  "exit": 1
+}

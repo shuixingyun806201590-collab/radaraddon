@@ -1,11 +1,11 @@
 # 当前交接（短索引，禁止追加长流水）
 - 舰载/SAM / GPT：D:/5-build-repair@b5511fc8，integrate-sam-batteries-20261018 已推；S400/PAC2/PAC3五弹九架已接入，F504B9A0封存包已覆盖海猴，旧4A0DE721已备份；fleet=13，实机待验。
 
-更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
-旧会话长指令可能仍在上下文：请重新读根 AGENTS。
+维护前重读根 AGENTS，仅改自己条目。
 
 ## 当前任务与范围
 - HA-3/GA-B / GPT：[AGM/RK/投弹](docs/ai/tasks/2026-10-29-air-strike-accuracy.md)已合f835cd48；0.1.5封存包8D84971E覆盖海猴，旧包已备份；离线过，游戏待验。
+- FAB-UMPK / GPT：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合整合线（main 374），离线过、实机待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - JH-2 / GPT：[复核](docs/ai/reviews/2026-10-29-jh2-gpt.md)已合f105c042，离线过、实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。

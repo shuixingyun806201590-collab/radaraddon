@@ -1,0 +1,19 @@
+from pathlib import Path
+import subprocess,json,re,collections
+cp=Path('/workspace/fab-umpk-build/full-classpath.txt').read_text()
+root=Path('/workspace/fab-umpk');base=Path('/workspace/fab-umpk-baseline');out=Path('/workspace/fab-umpk-validation')
+changed=subprocess.check_output(['git','diff','--name-only','698a09f9'],cwd=root,text=True).splitlines()
+changed+=[str(p.relative_to(root)) for p in (root/'src/main/java/com/yourname/radaraddon/munitions/heavy').glob('Umpk*.java')]
+changed=sorted(set(p for p in changed if p.endswith('.java')))
+reports={}
+for label,tree in [('baseline',base),('candidate',root)]:
+ files=[str(tree/p) for p in changed if (tree/p).exists()];dest=out/(label+'-classes');dest.mkdir(exist_ok=True)
+ command=['/workspace/java-tools/jdk-17.0.21+9/bin/javac','--release','17','-encoding','UTF-8','-proc:none','-implicit:none','-Xmaxerrs','10000','-cp',cp,'-sourcepath',str(tree/'src/main/java'),'-d',str(dest),*files]
+ result=subprocess.run(command,capture_output=True,text=True,timeout=240)
+ (out/(label+'-compile.log')).write_text(result.stdout+result.stderr)
+ errors=re.findall(r'([^\n]+\.java):\d+: error: ([^\n]+)',result.stderr)
+ grouped=collections.Counter((str(Path(p).relative_to(tree)),msg) for p,msg in errors)
+ reports[label]={'returncode':result.returncode,'count':len(errors),'errors':[{'file':p,'message':m,'count':n} for (p,m),n in grouped.items()]}
+ print(label,result.returncode,len(errors),flush=True)
+reports['sources']=changed
+(out/'compile-comparison.json').write_text(json.dumps(reports,indent=2))

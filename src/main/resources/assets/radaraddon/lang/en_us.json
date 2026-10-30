@@ -2195,5 +2195,9 @@
   "console.port.core.ext.fc_in_gate": "FC · target in gate",
   "console.port.core.ext.fc_az": "FC · azimuth",
   "console.port.core.ext.fc_el": "FC · elevation",
-  "console.port.core.out.video_fc": "VIDEO FIRE CONTROL"
+  "console.port.core.out.video_fc": "VIDEO FIRE CONTROL",
+  "item.radaraddon.fab3000_umpk": "FAB-3000 UMPK Glide Bomb",
+  "block.radaraddon.fab3000_umpk_rack": "FAB-3000 UMPK Glide Bomb Rack",
+  "item.radaraddon.fab9000_umpk": "FAB-9000 UMPK Glide Bomb",
+  "block.radaraddon.fab9000_umpk_rack": "FAB-9000 UMPK Glide Bomb Rack"
 }
