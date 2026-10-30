@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client;
 
+import com.yourname.radaraddon.vehicle.wheel.TrackBeltSpeed;
 import com.yourname.radaraddon.vehicle.wheel.TrackGearbox;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -73,9 +74,9 @@ public class TrackLoopSound extends AbstractTickableSoundInstance {
 			pit = (float) (mode == ENGINE ? 1.0 + 0.45 * r : 0.75 + 0.4 * r);
 			vol = (float) (level * (mode == ENGINE ? Math.cos(x * Math.PI / 2) : Math.sin(x * Math.PI / 2)));
 		} else {
-			double v = state.speed;
-			vol = (float) Mth.clamp(v / 6.0, 0.0, 1.0) * (interior ? 0.75f : 0.9f);
-			pit = (float) Mth.clamp(0.7 + v * 0.05, 0.7, 1.35);
+			// S1 音量按整排带速开方（TrackBeltSpeed.clatterVolume）：原来线性 v / 6，低速被发动机录音盖住
+			vol = (float) TrackBeltSpeed.clatterVolume(state.speed);
+			pit = (float) TrackBeltSpeed.clatterPitch(state.speed);
 		}
 		volume = Mth.lerp(0.15f, volume, vol);
 		pitch = Mth.lerp(0.2f, pitch, pit);

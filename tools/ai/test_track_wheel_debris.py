@@ -822,9 +822,9 @@ def static_checks():
                 "③ NBT 只新增（排尾格 TrackPlateDmg 受损板 / TrackBeltPhase 相位，存盘 + 同步）；老键 TrackBeltHp 照写照读，老档按格耐久由排尾格折到当时在那格的板上"))
     out.append(("broke = beltPlateHit(at, dmg);" in hit and "p.hit(lp, (at.y - y0) * 16.0, ((at.x - a.x) * bx + (at.z - a.z) * bz) * 16.0, dmg)" in bph
                 and "p.position(lp, k, q);" in bph and "c.beltHp = 0.0;" in bph and "c.breakHint = new Vec3(" in bph
-                and "TrackPlates.cellOf(q[1], lp.cells)" in bph and "if (rowState == TrackDamage.OK) p.advance(visRoll * HYDRO_TICK, restStepPx);" in step,
+                and "TrackPlates.cellOf(q[1], lp.cells)" in bph and "if (rowState == TrackDamage.OK) p.advance(rowBelt() * HYDRO_TICK, restStepPx);" in step,
                 "③ 打在履带板上：排尾格按命中点扣那块（离销近两块分）；某块到 0 → 它此刻所在的格记断、断口提示 = 它此刻的位置（排尾格照 TR-5 断带）；"
-                "相位按排尾格履带线速度走，断了 / 甩掉不走"))
+                "相位按这一排履带线速度走（S1 起整排带速 rowBelt，原来只看排尾格），断了 / 甩掉不走"))
     out.append(("repairPlatesHere(brokenHere);" in rep and "p.repairDeadNear(lp, rowIndex())" in be and "if (lead.plates != null) lead.plates.repairAll();" in rep
                 and "if (lead.plates != null) lead.plates.repairAll();" in now and "|| plateHp() < TrackDamage.FULL;" in be
                 and "Math.min(beltHp, plateHp())" in be,
