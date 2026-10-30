@@ -57,7 +57,10 @@ def main():
     # Shared weapon behaviours: exact baseline source hashes, not reimplemented assertions.
     unchanged=['ai/AiNoseGun.java','ai/AiHeliAgmLegacy.java','ai/AiHeliGunLegacy.java','ai/tac/GaSense.java','ai/tac/HeliPlanner.java','MissileFlightProfiles.java','flight/FlightKernelWork.java','flight/MissileTuning.java']
     for path in unchanged:
-        if read(path)!=read(path,True):raise AssertionError('shared path changed: '+path)
+        # 0.1.5 upstream aero profiles changed; this feature must preserve them exactly.
+        baseline = '698a09f9' if path == 'MissileFlightProfiles.java' else BASE
+        expected=subprocess.check_output(['git','show',f'{baseline}:src/main/java/com/yourname/radaraddon/{path}'],cwd=ROOT).decode('utf-8')
+        if read(path)!=expected:raise AssertionError('shared path changed: '+path)
     print('PASS shared weapon/core baseline unchanged',len(unchanged))
     pilot=read('ai/tac/HeliPilot.java',BEFORE)
     wiring='HeliWeapons.agm(' in pilot and 'gun.lay(lay)' in pilot and 'aimGun(ship, c)' in pilot and 'HeliSense.campaign(' in pilot

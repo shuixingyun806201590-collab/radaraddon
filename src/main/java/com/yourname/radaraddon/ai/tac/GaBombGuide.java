@@ -25,9 +25,20 @@ public final class GaBombGuide {
             double bx = (b[0] - hit[0]) / probe, bz = (b[1] - hit[1]) / probe;
             double det = ax * bz - az * bx;
             if (!Double.isFinite(det) || Math.abs(det) < 1e-8) return null;
-            pitch += TacPlanner.clamp((-ex * bz + ez * bx) / det, -.15, .15);
-            yaw += TacPlanner.clamp((-ez * ax + ex * az) / det, -.15, .15);
-            pitch = TacPlanner.clamp(pitch, -Math.PI * .499, Math.PI * .49);
+            double dp = TacPlanner.clamp((-ex * bz + ez * bx) / det, -.15, .15);
+            double dy = TacPlanner.clamp((-ez * ax + ex * az) / det, -.15, .15);
+            boolean improved = false;
+            // Near maximum toss range the derivative changes sign. Never chase an
+            // unreachable point by repeatedly raising the nose on a worse solution.
+            for (double fraction = 1; fraction >= .125; fraction *= .5) {
+                double np = TacPlanner.clamp(pitch + dp * fraction, -Math.PI * .499, Math.PI * .49);
+                double ny = yaw + dy * fraction;
+                double[] next = hit(pos, speed, np, ny, target.y);
+                if (next != null && Math.hypot(next[0]-target.x,next[1]-target.z) < Math.hypot(ex,ez)) {
+                    pitch = np; yaw = ny; improved = true; break;
+                }
+            }
+            if (!improved) break;
         }
         return axis(pitch, yaw);
     }

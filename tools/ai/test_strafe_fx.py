@@ -60,6 +60,8 @@ assert 'hit.deflectSound() : hit.impactSound()' in s
 print('Independent mesh, depth, sound contracts PASS')
 # Server weapon code is byte-for-byte identical to the reviewed integration.
 for rel in ['ai/AiNoseGun.java','ai/tac/GaWeapons.java','ai/tac/GaPlanner.java','mixin/cbc/MixinAbstractAutocannonProjectile.java']:
-    old=subprocess.run(['git','show','f46f64e1:src/main/java/com/yourname/radaraddon/'+rel],cwd=ROOT,capture_output=True,check=True).stdout
+    # HA-3 deliberately changes GA aiming; keep the FX/server-isolation guard against that feature commit.
+    baseline='f32e100d' if rel in ['ai/tac/GaWeapons.java','ai/tac/GaPlanner.java'] else 'f46f64e1'
+    old=subprocess.run(['git','show',baseline+':src/main/java/com/yourname/radaraddon/'+rel],cwd=ROOT,capture_output=True,check=True).stdout
     assert old.replace(b'\r\n',b'\n')==(SOURCE/rel).read_bytes().replace(b'\r\n',b'\n'),rel
 print('Server trajectory / fire rate / damage files unchanged PASS')

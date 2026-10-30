@@ -1,4 +1,4 @@
-# 履带：转向、环带、接地防穿模
+# 履带：转向、环带、防穿模
 
 - 状态：离线仿真 / 资源检查已过；游戏待验
 - 适用范围：`vehicle/wheel/Track*`、`WheelGround`（接地外形）、`WheelVehicleSolver.trackDrive`、`client.Track*`；Create 0.5.1.j、GeckoLib 4.7；2026-10-28
