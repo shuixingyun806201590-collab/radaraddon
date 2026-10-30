@@ -65,10 +65,10 @@ public final class GroundCampBench {
 		if (mode.equals("all") || mode.equals("cycle") || mode.equals("turret")) turret(sb);
 		if (mode.equals("all") || mode.equals("eight")) {
 			m(sb, "camp_calib", "ms", GroundNavHarness.calibrate());
-			String list = args.length > 1 ? args[1] : "6,8,1000,8c,8f";
+			String list = args.length > 1 ? args[1] : "6,8,1000,8c,8f,8s";
 			for (String r : list.split(",")) {
-				boolean cap = r.endsWith("c"), fixed = r.endsWith("f");
-				eight(sb, Integer.parseInt(cap || fixed ? r.substring(0, r.length() - 1) : r), cap, fixed);
+				boolean cap = r.endsWith("c"), fixed = r.endsWith("f"), starve = r.endsWith("s");
+				eight(sb, Integer.parseInt(cap || fixed || starve ? r.substring(0, r.length() - 1) : r), cap, fixed, starve);
 			}
 		}
 		sb.append("DONE\n");
@@ -977,8 +977,14 @@ public final class GroundCampBench {
 
 	/** @param capped GV-2 wall-clock cap 1 ms/tick for all tanks together, as in the game (CampaignGroundTanks: navNanosPerTick) */
 	/** @param fixed tanks always ticked in the same order (worst case for the shared local budget: the last tank starves first) */
-	static void eight(StringBuilder sb, int raysPerTick, boolean capped, boolean fixed) {
-		String s = "camp_eight_" + raysPerTick + (capped ? "_cap" : "") + (fixed ? "_fixed" : "");
+	/**
+	 * @param starve GV-5 / GV-9: the GV-2 local-decision count budget is 0 every tick, so every due local decision is refused and only the
+	 *               anti-starvation rule (GroundNavPilot localStarveTicks) lets a tank decide at all: a deterministic repro of local
+	 *               starvation that does not hang on the blueprint, firing timing or tick order (the fixed-order run's overlap repro
+	 *               stopped reproducing after the GV-9 hull change)
+	 */
+	static void eight(StringBuilder sb, int raysPerTick, boolean capped, boolean fixed, boolean starve) {
+		String s = "camp_eight_" + raysPerTick + (capped ? "_cap" : "") + (fixed ? "_fixed" : "") + (starve ? "_starve" : "");
 		boolean rotate = ROTATE && !fixed;
 		GroundCampRules cr = new GroundCampRules();
 		SynthTerrain t = new SynthTerrain(-160, -160, 640, 560, ScenarioLib.FORD);
@@ -988,6 +994,7 @@ public final class GroundCampBench {
 		GroundNavRules rules = new GroundNavRules(model);
 		GroundNavBudget budget = new GroundNavBudget();   // count budgets: reproducible (GV-2 lesson); wall clock measured below
 		if (capped) budget.nanosPerTick = cr.navNanosPerTick;
+		if (starve) budget.localPerTick = 0;
 		GroundNavMap map = new GroundNavMap(t, rules);
 		GroundTacRules tr = new GroundTacRules();
 		GroundSightBudget sight = new GroundSightBudget();
@@ -1248,6 +1255,9 @@ public final class GroundCampBench {
 		m(sb, s, "blockedShots", blocked);
 		m(sb, s, "friendlyHits", friendly);
 		m(sb, s, "overlapTicks", overlap);
+		double movedMin = Double.MAX_VALUE;
+		for (int i = 0; i < n; i++) movedMin = Math.min(movedMin, Math.hypot(pics[i].x - start[i][0], pics[i].z - start[i][1]));
+		m(sb, s, "movedMin", movedMin);
 		m(sb, s, "flip", flipped);
 	}
 

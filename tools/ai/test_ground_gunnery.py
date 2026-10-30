@@ -29,7 +29,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 GUN = REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun"
 FC = REPO / "src/main/java/com/yourname/radaraddon/firecontrol"
-PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery"]
+PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery", "GroundMountServo"]
 FC_FILES = ["FireControlSolver", "FireControlSolution", "FireControlPitchResult", "FireControlSimHit",
             "FireControlWarmStart", "FireControlWarmEntry"]
 
@@ -391,6 +391,22 @@ public class GroundGunSimProbe {
   -2.25, -1.5, -1.5, -1.5, -1.5, -1.75, -1.75, -1.75, -1.75, -2.0, -2.25, -2.5, -2.75, -3.0, -3.25, -3.5, -3.5, -4.0, -4.0, -4.0, -3.5,
   -3.5, -3.25, -3.0, -2.75, -2.5, -2.25, -2.0, -1.75, -1.75, -1.75, -2.0, -2.0, -5.25, -5.25, -6.0};
 
+ // ---------------- GV-9: CBC mount laid by interface speeds, axis directions unknown (learned) ----------------
+ static void mountServo() {
+  GroundMountServo sv = new GroundMountServo();
+  double yaw = 0, pitch = 0;           // the mount: yaw turns against the speed sign, pitch with it (conventions unknown to GV)
+  sv.cmdYaw = 60; sv.cmdPitch = 10;
+  for (int k = 0; k < 400; k++) {
+   if (k == 200) { sv.cmdYaw = -120; sv.cmdPitch = -4; }
+   double[] v = sv.step(yaw, pitch);
+   yaw = GroundGunFrame.wrap(yaw - 0.03 * v[0]);
+   pitch += 0.02 * v[1];
+  }
+  out("mount_servo", "yawErr", Math.abs(GroundGunFrame.wrap(sv.cmdYaw - yaw)));
+  out("mount_servo", "pitchErr", Math.abs(sv.cmdPitch - pitch));
+  out("mount_servo", "flips", sv.flips);
+ }
+
  static void swing() {
   Hull hull = new Hull("static", 30, 5, 0);
   Sim sim = new Sim(hull, 5); GroundGunSpec spec = GroundGunSpec.t72(SWING_TABLE); sim.spec = spec;
@@ -525,6 +541,7 @@ public class GroundGunSimProbe {
   frames();
   reload();
   swing();
+  mountServo();
   stab("stab_static", "static", 4);
   stab("stab_cruise", "cruise", 6);
   stab("stab_rough", "rough", 6);
@@ -563,6 +580,9 @@ GATES = [
     ("reload", "ammoLeft", "==", 0, "弹仓计数"),
     ("reload", "emptyReason", "==", 1, "打光报 out of ammo"),
     ("swing", "violations", "==", 0, "转炮塔时炮管不穿车体（俯角表 + 先抬炮）"),
+    ("mount_servo", "yawErr", "<=", 0.5, "GV-9 炮座：方位轴转向与速度相反也能学出来并压到目标"),
+    ("mount_servo", "pitchErr", "<=", 0.5, "GV-9 炮座：俯仰压到目标"),
+    ("mount_servo", "flips", "<=", 2, "GV-9 炮座：只翻一次方位方向，不来回翻"),
     ("swing", "frontPitch", "<=", -5.9, "正前方压到 -6°"),
     ("beyond_600", "shots", "==", 0, "600 m 超出 +14° 射界：不开炮"),
     ("beyond_600", "reasonOk", "==", 1, "报 above elevation limit（给 GV-4 换位）"),
@@ -621,6 +641,8 @@ MUTATIONS = [
      ["swing:violations"]),
     ("fire-without-laying", "GroundGunnery.java", "if (stable < STABLE_TICKS) {", "if (stable < 0) {",
      ["ss_350_tank:firstHit", "cruise_300:firstHit", "rough_250:firstHit"]),
+    ("mount-servo-never-learns", "GroundMountServo.java", "static final int FLIP_AFTER = 3;", "static final int FLIP_AFTER = 1000000;",
+     ["mount_servo:yawErr"]),
     ("yaw-sign-flipped", "GroundGunFrame.java", "return Math.toDegrees(Math.atan2(-d[0], d[2]));",
      "return Math.toDegrees(Math.atan2(d[0], d[2]));", ["C:frame-dir-matches-solver", "ss_350_tank:firstHit"]),
 ]

@@ -620,6 +620,7 @@ public final class CampaignGroundTanks {
 		for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
 			BlockEntity be = ExistingBlockEntities.get(yard, p);
 			if (be instanceof OrdinanceTelBlockEntity) return p.immutable();
+			if (be instanceof com.verr1.taov.mixinduck.ICannonAccess) return p.immutable();   // GV-9: TAOV hull, CBC mount
 		}
 		return null;
 	}
@@ -872,7 +873,7 @@ public final class CampaignGroundTanks {
 		Object ship = VsPhysics.shipById(l, sid);
 		if (ship == null) return;
 		ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, l);
-		if (tel != 0 && yard != null && ExistingBlockEntities.get(yard, BlockPos.of(tel)) instanceof OrdinanceTelBlockEntity t && t.taov$isAssembled()) {
+		if (tel != 0 && yard != null && ExistingBlockEntities.get(yard, BlockPos.of(tel)) instanceof com.verr1.taov.mixinduck.ICannonAccess t && t.taov$isAssembled()) {
 			try {
 				t.taov$disassemble();
 			} catch (RuntimeException e) {

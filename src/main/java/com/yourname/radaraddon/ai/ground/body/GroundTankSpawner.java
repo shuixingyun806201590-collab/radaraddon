@@ -35,6 +35,9 @@ public final class GroundTankSpawner {
 			return null;
 		}
 		GroundTankBuild b = new GroundTankBuild(level, bp, ground, headingDeg);
+		// GV-9: the T-72 hull comes from the bundled TAOV schematic when TAOV knows it (the old place-and-glue path cannot assemble a
+		// gun in this pack: CBC refuses loose cannon blocks to a Create bearing, GV-8)
+		b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);
 		ACTIVE.add(b);
 		return b;
 	}

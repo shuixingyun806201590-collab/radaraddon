@@ -90,6 +90,32 @@ public final class GroundTurretProbe {
 		return new String[] {code, sb.toString()};
 	}
 
+	/** GV-9: the CBC gun of an assembled mount (TAOV duck), null when none. */
+	@Nullable
+	public static PitchOrientedContraptionEntity mountGun(com.verr1.taov.mixinduck.ICannonAccess acc) {
+		PitchOrientedContraptionEntity p = acc.taov$getContraption();
+		return p != null && p.isAlive() && p.getContraption() instanceof MountedBigCannonContraption ? p : null;
+	}
+
+	public static String mountWhyPublic(@Nullable BlockEntity be, ServerLevel yard, BlockPos mount) {
+		return mountWhy(be, yard, mount);
+	}
+
+	/** GV-9: one line on a mount that will not assemble: BE, assembled, gun, CBC's last assembly exception, the cell two above. */
+	static String mountWhy(@Nullable BlockEntity be, ServerLevel yard, BlockPos mount) {
+		StringBuilder sb = new StringBuilder("mount ").append(mount.toShortString()).append(' ').append(id(yard.getBlockState(mount)));
+		if (!(be instanceof com.verr1.taov.mixinduck.ICannonAccess acc)) {
+			return sb.append(" BE ").append(be == null ? "none" : be.getClass().getSimpleName()).toString();
+		}
+		sb.append(" assembled ").append(acc.taov$isAssembled()).append(" gun ").append(mountGun(acc) != null);
+		if (be instanceof com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions d) {
+			String t = text(d.getLastAssemblyException());
+			sb.append(" | CBC last ").append(t.isEmpty() ? "-" : t);
+		}
+		BlockPos two = mount.above(2);
+		return sb.append(" | above2 ").append(id(yard.getBlockState(two))).toString();
+	}
+
 	/** GV-3's condition (GroundTurretMount.resolve): a CBC gun rides the assembled TEL. */
 	static boolean gunMounted(OrdinanceTelBlockEntity tel) {
 		for (AbstractContraptionEntity e : OrdinanceTelNestOps.tree(tel.moved())) {
