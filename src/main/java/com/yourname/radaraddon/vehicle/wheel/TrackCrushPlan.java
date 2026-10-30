@@ -1,0 +1,252 @@
+package com.yourname.radaraddon.vehicle.wheel;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * TR-6 G / G R1 / G R2 服务端主线程一艘船一 tick 的碾压安排（纯 Java：方块事实走 {@link TrackCrushWorld}，冷却记在
+ * {@link TrackCrushQueue}；游戏里 {@link TrackCrushService} 照着拆，离线仿真同一份）。顶层类，结果不可变。
+ * <ol>
+ *   <li>候选（履带接地 / 车体正面）按朝墙速度 u 从快到慢；过期、斜擦（u ≤ {@link TrackCrush#SPEED_MIN}）的不看；</li>
+ *   <li>候选 → 墙朝车那一层的那一格（{@link #resolve}）；</li>
+ *   <li>G R2 墙段：同一层墙面上、车运动方向那一面（车体 + 两排履带，{@link TrackHullShape}）离这层墙不超过 {@link #SEGMENT_REACH}
+ *       的每个横向位置，在车那一面的高度范围里找最低一格朝车露着的墙（{@link #segment}）——履带和中间车体前面那段是同一段；</li>
+ *   <li>每列照 G / G R1 判（{@link TrackCrush#decide}：整车质量、同一个 u）；一段里<b>每一列都碾得动</b>才整段拆，有一列碾不动
+ *       （太厚 / 天然土堆 / 黑曜石 / 方块实体 / 保护区 / 冷却中还立着）就整段都不拆（用户 10-30：两边碾开中间推不倒没有意义）；</li>
+ *   <li>拆掉的总代价 ΣC 从最快那段扣速度 √(u² − 2ΣC/m)（扣光就停）；还有一段没拆动就不补速度（车还被它顶着）。</li>
+ * </ol>
+ */
+public final class TrackCrushPlan {
+	/**
+	 * 墙段横向范围：车那一面的采样点离这层墙面（沿碾压方向）不超过这么多 m 的才算同一段（马克外形诱导轮伸出车体 1.4 m：履带先撞上时
+	 * 车体那几列也一起判；斜着开过来时远端还没到的不提前拆）。
+	 */
+	public static final double SEGMENT_REACH = 1.6;
+	/** 车那一面已经越过这层墙面多深 m 的采样点还算（贴着 / 稍微压进去）。 */
+	public static final double SEGMENT_BEHIND = 1.0;
+
+	/** 本 tick 要拆的格 {x, y, z}，按执行顺序（每列从上往下、每行从后往前）。 */
+	public final List<int[]> breaks;
+	/** 下一 tick 补的速度 {dx, dz, 接触点 x, y, z, 目标朝墙速度, 撞墙时朝墙速度}；null = 不补。 */
+	public final double[] impulse;
+	/** 判了几段、拆了几段。 */
+	public final int segments, crushed;
+	/** 有一段没拆动。 */
+	public final boolean held;
+
+	private TrackCrushPlan(List<int[]> breaks, double[] impulse, int segments, int crushed, boolean held) {
+		this.breaks = Collections.unmodifiableList(breaks);
+		this.impulse = impulse;
+		this.segments = segments;
+		this.crushed = crushed;
+		this.held = held;
+	}
+
+	/**
+	 * 一艘船这一 tick：{@code list} = 刚从队列取出的候选；{@code shipTop} = 船世界外框顶 y（NaN = 读不到，一列只看最下那格）；
+	 * {@code shape} / {@code pose} = 车体前后面（null = 只按候选自己那一列，G 原式）。冷却在 q 上记（判过的墙脚、拆掉的每一格）。
+	 */
+	public static TrackCrushPlan plan(TrackCrushWorld w, TrackCrushQueue q, long tick, List<TrackCrushCandidate> list, long nowNanos,
+			double shipTop, TrackHullShape shape, WheelBodyState pose) {
+		List<int[]> breaks = new ArrayList<>();
+		if (w == null || q == null || list == null || list.isEmpty()) return new TrackCrushPlan(breaks, null, 0, 0, false);
+		List<double[]> order = new ArrayList<>(list.size());
+		for (int i = 0; i < list.size(); i++) {
+			TrackCrushCandidate c = list.get(i);
+			if (nowNanos - c.nanos() > TrackCrush.STALE_NANOS) continue;  // 主线程卡了：车早不在那儿了
+			double u = TrackCrush.approach(c.vn(), c.velocity(), TrackCrush.axis(c.normal()));
+			// 斜着擦过墙面（沿真墙面法线的分量不到门槛）不算撞：不判、不冷却、不算"还被顶着"
+			if (u > TrackCrush.SPEED_MIN) order.add(new double[]{u, i});
+		}
+		order.sort((a, b) -> a[0] != b[0] ? Double.compare(b[0], a[0]) : Long.compare(list.get((int) a[1]).key(), list.get((int) b[1]).key()));
+		Set<Long> gone = new HashSet<>(), judged = new HashSet<>();
+		double spent = 0.0, mass = 0.0;
+		boolean held = false;
+		double[] first = null;
+		int segments = 0, crushed = 0;
+		for (double[] e : order) {
+			TrackCrushCandidate c = list.get((int) e[1]);
+			double u = e[0];
+			int[] d = TrackCrush.axis(c.normal());
+			int[] cell = resolve(w, gone, c.x(), c.y(), c.z(), c.point().y, d);
+			if (cell == null) continue;  // 那里已经没有挡着的东西了（同一 tick 前一段刚拆掉 / 接触点落在空处）
+			List<int[]> bases = new ArrayList<>();
+			for (int[] b : segment(w, gone, cell, c.point().y, d, shape, pose)) if (judged.add(TrackCrush.key(b[0], b[1], b[2]))) bases.add(b);
+			if (bases.isEmpty()) continue;  // 同一段这一 tick 已经判过
+			segments++;
+			boolean cooling = false;
+			for (int[] b : bases) cooling |= q.cooling(TrackCrush.key(b[0], b[1], b[2]), tick);
+			if (cooling) {
+				held = true;  // 刚判过没拆动、还立着（冷却不续期：顶着反复弹的小撞击不把它一直续下去）
+				continue;
+			}
+			boolean ok = true;
+			List<TrackCrushBlock[]> cols = new ArrayList<>(bases.size());
+			List<TrackCrushVerdict> verdicts = new ArrayList<>(bases.size());
+			for (int[] b : bases) {
+				q.cool(TrackCrush.key(b[0], b[1], b[2]), tick);
+				if (!ok) continue;
+				TrackCrushBlock[] up = column(w, gone, b, d, shipTop);
+				TrackCrushVerdict v = TrackCrush.decide(c.mass(), u, up);
+				cols.add(up);
+				verdicts.add(v);
+				if (!v.crush()) ok = false;
+			}
+			if (!ok) {
+				held = true;
+				continue;
+			}
+			// 整段拆：每列从上往下、每行这一行几层拆几层（G R1：两 / 三层的墙整块撞穿），从后往前
+			for (int i = 0; i < bases.size(); i++) {
+				int[] b = bases.get(i);
+				TrackCrushBlock[] up = cols.get(i);
+				TrackCrushVerdict v = verdicts.get(i);
+				for (int k = v.count() - 1; k >= 0; k--) {
+					for (int j = up[k].thick() - 1; j >= 0; j--) {
+						int x = b[0] + d[0] * j, y = b[1] + k, z = b[2] + d[1] * j;
+						long key = TrackCrush.key(x, y, z);
+						if (!gone.add(key)) continue;
+						breaks.add(new int[]{x, y, z});
+						q.cool(key, tick);
+					}
+				}
+				spent += v.cost();
+			}
+			crushed++;
+			if (first == null) {
+				first = new double[]{d[0], d[1], c.point().x, c.point().y, c.point().z, 0.0, u};
+				mass = c.mass();
+			}
+		}
+		double[] impulse = null;
+		if (first != null && !held) {
+			// 掉速按这一 tick 拆掉的总代价从最快那段扣：√(u² − 2ΣC/m)，不够扣就停（不会凭空多出速度）
+			first[5] = TrackCrush.remaining(first[6], mass, spent);
+			impulse = first;
+		}
+		return new TrackCrushPlan(breaks, impulse, segments, crushed, held);
+	}
+
+	/** 这一格挡路（本 tick 已安排拆掉的不算）。 */
+	static boolean solid(TrackCrushWorld w, Set<Long> gone, int x, int y, int z) {
+		return !gone.contains(TrackCrush.key(x, y, z)) && w.solid(x, y, z);
+	}
+
+	/**
+	 * 这一格本身挡路 → 它；本身空、下面那格高过一格的碰撞箱（围墙 / 栅栏 1.5）够得着接触点高 contactY → 下面那格；否则 null。
+	 */
+	static int[] faceAt(TrackCrushWorld w, Set<Long> gone, int x, int y, int z, double contactY) {
+		if (solid(w, gone, x, y, z)) return new int[]{x, y, z};
+		if (!solid(w, gone, x, y - 1, z)) return null;
+		double top = w.top(x, y - 1, z);
+		return top > 1.0 && TrackCrush.touchesBelow(contactY, y, top) ? new int[]{x, y - 1, z} : null;
+	}
+
+	/**
+	 * 候选 → 墙朝车那一层的那一格：沿碾压方向 d 从车那边（往回 {@link TrackCrush#FACE_BACK} 格）看到往前 {@link TrackCrush#FACE_AHEAD}
+	 * 格，取第一格挡路的（{@link TrackCrush#firstFace}）。高速撞墙接触点压进墙里一格多、或提前记下时接触点还在墙外，都落回朝车那一层。
+	 * 最靠车那格前面还有碰撞（整块实心里）/ 一路都空 / 碰到没加载的区块 → null。
+	 */
+	public static int[] resolve(TrackCrushWorld w, Set<Long> gone, int x, int y, int z, double contactY, int[] d) {
+		int n = TrackCrush.FACE_BACK + TrackCrush.FACE_AHEAD + 1;
+		int[][] faces = new int[n][];
+		boolean[] has = new boolean[n];
+		for (int i = 0; i < n; i++) {
+			int j = i - TrackCrush.FACE_BACK, cx = x + d[0] * j, cz = z + d[1] * j;
+			if (!w.loaded(cx, y, cz)) return null;
+			faces[i] = faceAt(w, gone, cx, y, cz, contactY);
+			has[i] = faces[i] != null;
+		}
+		boolean beforeSolid = false;
+		if (has[0]) {
+			int bx = x - d[0] * (TrackCrush.FACE_BACK + 1), bz = z - d[1] * (TrackCrush.FACE_BACK + 1);
+			beforeSolid = !w.loaded(bx, y, bz) || solid(w, gone, bx, y, bz);
+		}
+		int i = TrackCrush.firstFace(has, beforeSolid);
+		return i < 0 ? null : faces[i];
+	}
+
+	/**
+	 * G R2 墙段的各列墙脚：这层墙（cell 所在、垂直于 d 的那一层）上，车运动方向那一面每个横向位置（离墙面 −{@link #SEGMENT_BEHIND}..
+	 * {@link #SEGMENT_REACH} m 的采样点）在那一面的高度范围里从下往上第一格朝车露着（往车那边一格不挡路：不是从车底下连过来的地面）的墙；
+	 * 加上 cell 自己那一列。没有船形 / 位姿 → 只有 cell 那一列（G 原式）。按横向位置排好序。
+	 */
+	public static List<int[]> segment(TrackCrushWorld w, Set<Long> gone, int[] cell, double contactY, int[] d, TrackHullShape shape,
+			WheelBodyState pose) {
+		boolean alongX = d[0] != 0;
+		int sign = alongX ? d[0] : d[1];
+		int layer = alongX ? cell[0] : cell[2];
+		// 横向位置 → {最低格, 最高格, 最低采样点高 ×1000}
+		TreeMap<Integer, double[]> lat = new TreeMap<>();
+		lat.put(alongX ? cell[2] : cell[0], new double[]{cell[1], cell[1], contactY});
+		if (shape != null && pose != null) {
+			WheelVec fwd = shape.heading(pose, true);
+			double toward = fwd.x * d[0] + fwd.z * d[1];
+			if (Math.abs(toward) > 0.5) {
+				double[] pts = shape.world(pose, toward > 0);
+				double nearFace = sign > 0 ? layer : layer + 1.0;
+				for (int i = 0; i + 2 < pts.length; i += 3) {
+					double a = alongX ? pts[i] : pts[i + 2];
+					double gap = (nearFace - a) * sign;
+					if (gap < -SEGMENT_BEHIND || gap > SEGMENT_REACH) continue;
+					// 采样点代表它那块面上下 SPAN：两行合起来盖住整块面（方块顶伸进上一格 0.15 m 也算那一格挡着）
+					int l = (int) Math.floor(alongX ? pts[i + 2] : pts[i]);
+					double ylo = pts[i + 1] - TrackHullShape.SPAN, yhi = pts[i + 1] + TrackHullShape.SPAN;
+					double[] r = lat.get(l);
+					if (r == null) lat.put(l, new double[]{Math.floor(ylo), Math.floor(yhi), ylo});
+					else {
+						r[0] = Math.min(r[0], Math.floor(ylo));
+						r[1] = Math.max(r[1], Math.floor(yhi));
+						r[2] = Math.min(r[2], ylo);
+					}
+				}
+			}
+		}
+		List<int[]> out = new ArrayList<>();
+		for (var en : lat.entrySet()) {
+			int l = en.getKey();
+			double[] r = en.getValue();
+			for (int y = (int) r[0]; y <= (int) r[1]; y++) {
+				int x = alongX ? layer : l, z = alongX ? l : layer;
+				if (!w.loaded(x, y, z)) break;
+				int[] f = faceAt(w, gone, x, y, z, y == (int) r[0] ? r[2] : y);
+				if (f == null) continue;
+				// 朝车露着：往车那边一格不挡路（地面从车底下连过来的不是墙）
+				if (solid(w, gone, f[0] - d[0], f[1], f[2] - d[1])) continue;
+				out.add(f);
+				break;
+			}
+		}
+		return out;
+	}
+
+	/** 墙在这一高度有几层：从 (x, y, z) 起沿 d 连续挡路的格数，量到 {@link TrackCrush#THICK_MAX} + 1；中途没加载 = 按太厚算。 */
+	public static int thickness(TrackCrushWorld w, Set<Long> gone, int x, int y, int z, int[] d) {
+		int n = 0;
+		for (int k = 0; k <= TrackCrush.THICK_MAX; k++) {
+			int cx = x + d[0] * k, cz = z + d[1] * k;
+			if (!w.loaded(cx, y, cz)) return TrackCrush.THICK_MAX + 1;
+			if (!solid(w, gone, cx, y, cz)) break;
+			n++;
+		}
+		return n;
+	}
+
+	/** 从墙脚 b 往上的一列方块事实：至多 {@link TrackCrush#COLUMN_MAX} 格，船世界外框顶 shipTop 以上的不算（NaN = 只看墙脚）。 */
+	public static TrackCrushBlock[] column(TrackCrushWorld w, Set<Long> gone, int[] b, int[] d, double shipTop) {
+		TrackCrushBlock[] up = new TrackCrushBlock[TrackCrush.COLUMN_MAX];
+		for (int k = 0; k < up.length; k++) {
+			int y = b[1] + k;
+			if (k > 0 && !(y < shipTop)) break;
+			up[k] = gone.contains(TrackCrush.key(b[0], y, b[2]))
+					? new TrackCrushBlock(true, false, true, false, false, false, 0.0, 0, false, false)
+					: w.block(b[0], y, b[2], thickness(w, gone, b[0], y, b[2], d));
+			if (!TrackCrush.eligible(up[k])) break;  // 不合格这一列就到它下面为止，再往上不用读
+		}
+		return up;
+	}
+}
