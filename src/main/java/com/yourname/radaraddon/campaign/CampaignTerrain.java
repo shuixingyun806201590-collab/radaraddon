@@ -131,8 +131,20 @@ public final class CampaignTerrain {
     /** SH-1 ship AI: the first free y above the sea floor (loaded heightmap; else the generator when {@code probe}, memoised), NaN when unknown. */
     public static double seaFloor(ServerLevel l,int x,int z,boolean probe){
         var c=l.getChunkSource().getChunkNow(x>>4,z>>4);
-        if(c!=null)return c.getHeight(Heightmap.Types.OCEAN_FLOOR,x&15,z&15)+1;
+        if(c!=null){int top=c.getHeight(Heightmap.Types.OCEAN_FLOOR,x&15,z&15);return CampaignRoads.bridgeColumn(x,z)?underBridge(l,c,x,z,top)+1:top+1;}
         return probe?genHeight(l,x,z,Heightmap.Types.OCEAN_FLOOR_WG):Double.NaN;
+    }
+    /**
+     * RD-3: a road bridge deck over water tops the OCEAN_FLOOR heightmap, and the ship chart would read the whole bridge as land
+     * (user 10-30: tall arch bridges must not block boats). Down through blocks the roads placed and air to the water, then to the floor
+     * under it; a pier (road blocks down to the ground, no water met) or anything not ours keeps the heightmap answer.
+     */
+    static int underBridge(ServerLevel l,net.minecraft.world.level.chunk.LevelChunk c,int x,int z,int top){
+        BlockPos.MutableBlockPos p=new BlockPos.MutableBlockPos();int lim=Math.max(l.getMinBuildHeight(),top-80);
+        for(int y=top;y>lim;y--){var b=c.getBlockState(p.set(x,y,z));
+            if(!b.getFluidState().isEmpty()){for(int w=y;w>lim;w--){var f=c.getBlockState(p.set(x,w,z));if(f.getFluidState().isEmpty())return f.blocksMotion()?w:top;}return top;}
+            if(!b.isAir()&&!CampaignRoads.placedByRoads(l,p,b))return top;}
+        return top;
     }
     public static boolean spawnShip(ServerLevel l,CampaignSavedData d,CampaignNode n){
         // Bug fix (10-19): only loaded chunks were checked, so ships almost never spawned away from players. Use the generator noise probe instead.

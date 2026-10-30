@@ -17,8 +17,34 @@ public final class RoadParams {
     public int shallowFill = 1;
     /** Longest bridge over water (blocks). A longer crossing is re-routed; if nothing else works the edge ends at both shores (ferry). */
     public int bridgeMaxSpan = 96;
+    /**
+     * RD-3 (user 10-30 "跨海大桥"): a crossing longer than bridgeMaxSpan that no detour avoids is still bridged up to this length
+     * (piers to the sea floor); only longer water stays a ferry gap. 0 = RD-2 behaviour (every crossing over bridgeMaxSpan is a gap).
+     */
+    public int seaBridgeMaxSpan = 768;
     /** Half the paved width, in blocks (pavement = 2*halfWidth+1; shoulders add one each side). 2 → 5 paved + 2 shoulders = 7. */
     public int halfWidth = 2;
+    /**
+     * RD-3 (user 10-30: wide water must not block boats): water at least grandSpan long is crossed by a tall arch bridge whose deck
+     * stands navClearance above the water (approaches climb at maxGrade); arches of grandArch samples between 3-thick piers.
+     */
+    public int grandSpan = 80, navClearance = 20, grandArch = 32;
+    /** RD-3: dry pits up to pitWindow wide and deeper than pitDepth are bridged at rim level (tall arch viaduct) instead of descended. */
+    public double pitWindow = 160;
+    public int pitDepth = 12;
+    /**
+     * RD-3 (user 10-30 "埋得很深的路做成隧道"): a ground section with at least tunnelCover blocks of earth above its clearance is bored
+     * as a lined tunnel with portals instead of an open cut; ridges up to tunnelWindow wide and tunnelMaxRise above the opened
+     * profile are tunnelled under instead of climbed.
+     */
+    public int tunnelCover = 6, tunnelMaxRise = 48;
+    public double tunnelWindow = 256;
+    /** RD-3: extra flat shoulder columns each side of a ground road (user: the hillside cut was too narrow). */
+    public int verge = 1;
+    /** RD-3: columns of 1:2 stepped batter cut back beyond the verge where the bank stands higher (no sheer wall at the shoulder). */
+    public int batter = 2;
+    /** RD-3: trees (natural logs / leaves only) are felled this many columns beyond the verge, and from road level up to treeHeight. */
+    public int treeReach = 3, treeHeight = 30;
     /** Free height kept above the pavement. */
     public int clearance = 4;
     /** Pier spacing along a bridge (blocks). */
@@ -96,7 +122,30 @@ public final class RoadParams {
             /** a corridor miss or the last bridge re-route searches the whole zone on the fine grid. */
             MUT_FULL_GRID = 11,
             /** admissible heuristic (×1.0) against ≥1.6 per block: the search floods an ellipse. */
-            MUT_ADMISSIBLE_H = 12;
+            MUT_ADMISSIBLE_H = 12,
+            // RD-3 in-game fixes (each re-creates the RD-2 behaviour):
+            /** a separated pair keeps its ferry gaps (no sea bridge). */
+            MUT_NO_SEA_BRIDGE = 13,
+            /** only the clearance band over the pavement is cleared: trees beside and canopy over the road stay. */
+            MUT_NO_TREE = 14,
+            /** a cut leaves the plants that stood on the removed ground floating (tall grass over the cut). */
+            MUT_FLOATING_PLANTS = 15,
+            /** no verge and no batter: the shoulder meets a sheer bank. */
+            MUT_NARROW = 16,
+            /** wide water is crossed at the old deck height (water + 2): a boat cannot pass under. */
+            MUT_LOW_DECK = 17,
+            /** no tunnels: a deep cut is an open trench (overhang left above its cap), ridges are climbed. */
+            MUT_NO_TUNNEL = 18;
+
+    /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
+    public int builtSpan() {
+        return mut(MUT_NO_SEA_BRIDGE) ? bridgeMaxSpan : Math.max(bridgeMaxSpan, seaBridgeMaxSpan);
+    }
+
+    /** Shoulder columns of a ground road beyond the pavement (1 + verge). */
+    public int shoulders() {
+        return mut(MUT_NARROW) ? 1 : 1 + verge;
+    }
 
     public boolean mut(int m) {
         return mutation == m;
@@ -109,7 +158,7 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.batter = batter; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;

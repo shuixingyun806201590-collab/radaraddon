@@ -59,13 +59,38 @@ public final class RoadProfile {
             t[i] = depth[i] > p.shallowFill ? h[1] + 2 : depth[i] > 0 ? h[1] : h[0];
             if (i > 0) dist[i] = dist[i - 1] + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
         }
+        // RD-3: wide water (a run at least grandSpan long) gets a deck navClearance above the surface so boats pass under the arches
+        if (!p.mut(RoadParams.MUT_LOW_DECK))
+            for (int i = 0; i < n; ) {
+                if (depth[i] <= p.shallowFill) { i++; continue; }
+                int j = i;
+                while (j + 1 < n && depth[j + 1] > p.shallowFill) j++;
+                if (dist[j] - dist[i] + 1 >= p.grandSpan) for (int k = i; k <= j; k++) if (e.kind.length != n || e.kind[k] != RoadKind.GAP) t[k] = floor[k] + depth[k] + p.navClearance; // a ferry gap is not built: no climb to it
+                i = j + 1;
+            }
         if (!p.mut(RoadParams.MUT_NO_GRADE)) {
             // narrow dips (gullies, canyons) are bridged at rim level rather than half-descended: morphological closing of the
             // target; narrow ridges no taller than a double cut are cut through: limited opening (Galin: bridges over dips, cuts through rises)
+            double[] ridge = p.mut(RoadParams.MUT_NO_TUNNEL) ? t : opening(t, dist, p.tunnelWindow);
+            // RD-3: a ridge more than a double cut above the opened profile is tunnelled; the whole ridge (its flanks within half the
+            // window of the core) comes down to the opened level, so the road runs under it instead of climbing to a short bore at the top
+            if (!p.mut(RoadParams.MUT_NO_TUNNEL)) {
+                boolean[] core = new boolean[n];
+                for (int i = 0; i < n; i++) core[i] = depth[i] == 0 && t[i] - ridge[i] > 2 * p.cutLimit && t[i] - ridge[i] <= p.tunnelMaxRise;
+                double[] low = t.clone();
+                for (int i = 0, lo = 0; i < n; i++) {
+                    if (!core[i]) continue;
+                    while (dist[i] - dist[lo] > p.tunnelWindow / 2) lo++;
+                    for (int j = lo; j < n && dist[j] - dist[i] <= p.tunnelWindow / 2; j++) if (depth[j] == 0 && t[j] > ridge[j]) low[j] = ridge[j];
+                }
+                System.arraycopy(low, 0, t, 0, n);
+            }
             double[] closed = closing(t, dist, p.dipWindow);
             double[] opened = opening(t, dist, p.dipWindow);
+            double[] pit = p.mut(RoadParams.MUT_LOW_DECK) ? closed : closing(t, dist, p.pitWindow);
             for (int i = 0; i < n; i++) {
                 if (depth[i] == 0 && closed[i] - t[i] > p.fillLimit) t[i] = closed[i];
+                else if (depth[i] == 0 && pit[i] - t[i] > p.pitDepth) t[i] = pit[i]; // RD-3: a big pit is spanned at rim level (tall viaduct)
                 else if (depth[i] == 0 && t[i] - opened[i] > 0 && t[i] - opened[i] <= 2 * p.cutLimit) t[i] = opened[i];
             }
         }
@@ -92,7 +117,7 @@ public final class RoadProfile {
         }
         // bridge decks never dip into the water even after rounding; approaches are lifted (never decks lowered) to keep the grade
         boolean lifted = false;
-        for (int i = 0; i < n; i++) if (depth[i] > p.shallowFill && py[i] < floor[i] + depth[i] + 2) { py[i] = floor[i] + depth[i] + 2; lifted = true; }
+        for (int i = 0; i < n; i++) { int want = (int) Math.max(floor[i] + depth[i] + 2, depth[i] > p.shallowFill ? Math.ceil(t[i]) : 0); if (depth[i] > p.shallowFill && py[i] < want) { py[i] = want; lifted = true; } }
         if (lifted && !p.mut(RoadParams.MUT_NO_GRADE)) {
             for (int i = n - 2; i >= 0; i--) { int s = (int) Math.floor(p.maxGrade * (dist[i + 1] - dist[i])); py[i] = Math.max(py[i], py[i + 1] - s); }
             for (int i = 1; i < n; i++) { int s = (int) Math.floor(p.maxGrade * (dist[i] - dist[i - 1])); py[i] = Math.max(py[i], py[i - 1] - s); }

@@ -40,6 +40,7 @@ final class CampaignRoadCommands {
                 .then(Commands.literal("on").executes(c -> build(c.getSource(), IntegerArgumentType.getInteger(c, "zone"), true)))
                 .then(Commands.literal("off").executes(c -> build(c.getSource(), IntegerArgumentType.getInteger(c, "zone"), false)))))
             .then(Commands.literal("preview").executes(c -> preview(c.getSource(), -1)).then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> preview(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
+            .then(Commands.literal("rebuild").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> rebuild(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
             .then(Commands.literal("undo").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> undo(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
             .then(Commands.literal("png").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> png(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))));
     }
@@ -52,6 +53,19 @@ final class CampaignRoadCommands {
         List<RoadVertex> vs = CampaignRoads.vertices(l, d, zone);
         if (vs.size() < 2) { s.sendFailure(Component.literal("区 " + zone + " 节点不足 2 个")); return 0; }
         String text = CampaignRoads.start(l, d, CampaignRoadData.get(l), zone, vs, "command");
+        s.sendSuccess(() -> Component.literal(text), true);
+        return 1;
+    }
+
+    /** RD-3: re-plan a zone from scratch with the current planner and rebuild its roads; old blocks the new road does not reuse are restored. */
+    private static int rebuild(CommandSourceStack s, int zone) {
+        ServerLevel l = s.getServer().overworld();
+        CampaignSavedData d = CampaignSavedData.get(l);
+        if (!CampaignRoads.enabled(l, d)) { s.sendFailure(Component.literal("战役未启用或 roads=0（/campaign config roads 1）")); return 0; }
+        if (CampaignRoads.undoing(zone)) { s.sendFailure(Component.literal("该区正在拆除，等拆完再翻新")); return 0; }
+        List<RoadVertex> vs = CampaignRoads.vertices(l, d, zone);
+        if (vs.size() < 2) { s.sendFailure(Component.literal("区 " + zone + " 节点不足 2 个")); return 0; }
+        String text = CampaignRoads.rebuild(l, d, CampaignRoadData.get(l), zone, vs, "command");
         s.sendSuccess(() -> Component.literal(text), true);
         return 1;
     }

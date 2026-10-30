@@ -60,7 +60,7 @@ final class RoadZoneChecks {
             check(m.unroutable == 0, z.name + ": no unroutable edge (" + m.unroutable + ")");
             check(ferryConnected(g) == 1, z.name + ": every vertex reached by road or ferry");
             check(m.maxGrade <= p.maxGrade + 1e-9, z.name + ": grade " + m.maxGrade);
-            check(m.maxBridgeSpan <= p.bridgeMaxSpan, z.name + ": bridge span " + m.maxBridgeSpan);
+            check(m.maxBridgeSpan <= p.builtSpan(), z.name + ": bridge span " + m.maxBridgeSpan);
             check(overheadUs <= MAX_OVERHEAD_US, z.name + ": planner CPU per column " + String.format("%.1f", overheadUs) + " µs ≤ " + MAX_OVERHEAD_US);
         }
         double mean = n == 0 ? 0 : sum / (double) n;

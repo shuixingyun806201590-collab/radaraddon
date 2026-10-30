@@ -35,9 +35,55 @@ final class CampaignRoadJournal {
         placed.defaultReturnValue(-1);
     }
 
+    /**
+     * RD-3 rebuild: blocks the previous plan placed that the new plan has not written yet. The builder's writes take keys out
+     * ({@link #note}); {@link #teardown} restores the rest where nothing is left to build. Not saved: a restart mid-rebuild leaves
+     * the remaining old blocks in place (running the rebuild again picks them up).
+     */
+    final it.unimi.dsi.fastutil.longs.LongOpenHashSet stale = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+    private long[] staleKeys;
+    private int stalePos;
+
+    void markStale() {
+        stale.addAll(placed.keySet());
+        staleKeys = null;
+    }
+
+    /**
+     * Restores up to {@code budget} stale blocks (highest first) in loaded chunks where {@code busy} says no section of the new plan
+     * is still waiting (so a road under rebuild does not open a hole the builder fills a moment later); returns blocks handled.
+     */
+    int teardown(ServerLevel l, int budget, java.util.function.LongPredicate busy) {
+        if (stale.isEmpty()) return 0;
+        if (staleKeys == null || stalePos >= staleKeys.length) { staleKeys = stale.toLongArray(); java.util.Arrays.sort(staleKeys); stalePos = 0; }
+        int n = 0, looked = 0;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (; stalePos < staleKeys.length && n < budget && looked < 4096; stalePos++, looked++) {
+            long k = staleKeys[staleKeys.length - 1 - stalePos];
+            if (!stale.contains(k)) continue;
+            p.set(k);
+            if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null || busy.test(net.minecraft.world.level.ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4))) continue;
+            n++;
+            stale.remove(k);
+            BlockState mine = Block.stateById(placed.get(k)), want = Block.stateById(prior.get(k)), cur = l.getBlockState(p);
+            placed.remove(k);
+            prior.remove(k);
+            dirty = true;
+            if (mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
+            l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+        }
+        return n;
+    }
+
+    /** The builder found {@code pos} already as the new plan wants it: it is current, not stale. */
+    void keep(BlockPos pos) {
+        if (!stale.isEmpty()) stale.remove(pos.asLong());
+    }
+
     /** Before the builder writes {@code pos}. */
     void note(BlockPos pos, BlockState before, BlockState after) {
         long k = pos.asLong();
+        stale.remove(k);
         if (prior.size() < CAP) prior.putIfAbsent(k, Block.getId(before));
         placed.put(k, Block.getId(after));
         dirty = true;
