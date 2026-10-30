@@ -1,6 +1,6 @@
 """Game exterior art: original bomb meshes plus separate stylized folding kit."""
 from pathlib import Path
-import sys, json, copy, math
+import sys, json, copy, math, shutil
 import numpy as np
 from PIL import Image
 ROOT=Path(__file__).resolve().parent
@@ -37,7 +37,12 @@ for name,L,r in [('fab3000',3.3,.41),('fab9000',5.05,.69)]:
   y,x=np.argwhere(np.all(pixels==c,axis=2))[0]
   return float(x)+.25,float(y)+.25,.5,.5
  kit.tile=tile
- # Two simple mounting bands and a shallow dorsal fairing; original suspension eyes stay.
+ # Flight-space kit is above; mounting eyes must be on the opposite side.
+ # Rigidly reposition the original eye group, preserving its shape and UVs.
+ for part in body:
+  if part['group']=='fittings':
+   part['vertices'][:,1:]*=-1;part['normals'][:,1:]*=-1
+ # Two mounting bands and a shallow dorsal fairing.
  for x in [-L*.19,L*.10]:
   kit.ring(x-.045,x+.045,r+.03,.035,'metal','kit_bands',sides=12)
   kit.box([x,r+.07,0],[.16,.14,hinge_z*2+.10],'metal','kit_saddles')
@@ -55,22 +60,37 @@ for name,L,r in [('fab3000',3.3,.41),('fab9000',5.05,.69)]:
    p['vertices'][:,2]*=s;p['vertices']+=root;p['normals'][:,2]*=s
    if s<0:p['faces']=p['faces'][:,::-1];p['uv']=p['uv'][:,::-1]
   kit.box(root,[L*.105,.11,.14],'metal','kit_hinges')
-  tracks.append((g,'rotation',[0,.15,1.35],[[0,s*math.pi/2,0],[0,s*math.pi/2,0],[0,0,0]]))
+  tracks.append((g,'rotation',[0,.5,1.8,2.4],[[0,s*math.pi/2,0],[0,s*math.pi/2,0],[0,0,0],[0,0,0]]))
  parts=body+kit.parts
  for p in parts:pivots.setdefault(p['group'],np.zeros(3))
- parent={g:None for g in pivots}
+ parent={g:'bomb_roll' for g in pivots}
+ pivots['bomb_roll']=np.zeros(3);parent['bomb_roll']='release_motion'
+ pivots['release_motion']=np.zeros(3);parent['release_motion']=None
+ clearance=3*r+.7
+ tracks.extend([
+  ('bomb_roll','rotation',[0,.65,1.0,1.4,1.8,2.4],[[math.pi,0,0],[math.pi,0,0],[math.pi*.8,0,0],[math.pi*.3,0,0],[0,0,0],[0,0,0]]),
+  ('release_motion','translation',[0,.2,.65,1.8,2.4],[[0,0,0],[0,0,0],[0,-clearance,0],[0,-clearance-.3,0],[0,-clearance-.5,0]])
+ ])
+ # Rack stays stationary and is not parented to the rolling bomb.
+ rack_out=ROOT/'models'/f'{name}_rack';rack_out.mkdir(parents=True,exist_ok=True)
+ shutil.copy2(SOURCE/'models'/f'{name}_rack'/'model.glb',rack_out/'model.glb')
  for state in ['animated','open','folded']:
-  mesh=copy.deepcopy(parts)
+  mesh=copy.deepcopy(parts);state_pivots=copy.deepcopy(pivots)
   if state=='folded':
    for g,path,t,v in tracks:
+    if not g.startswith('kit_wing_'):continue
     angle=v[0][1];c=math.cos(angle);s=math.sin(angle);rot=np.array([[c,0,s],[0,1,0],[-s,0,c]])
     for p in mesh:
      if p['group']==g:p['vertices']=(p['vertices']-pivots[g])@rot.T+pivots[g];p['normals']=p['normals']@rot.T
-  report=export(ROOT/'models',name+'_'+state,mesh,copy.deepcopy(pivots),parent,[('deploy',1.35,tracks)] if state=='animated' else [],atlas)
+   # Mounted asset is the whole bomb inverted, with the kit below.
+   for part in mesh:part['vertices'][:,1:]*=-1;part['normals'][:,1:]*=-1
+   for pivot in state_pivots.values():pivot[1:]*=-1
+  report=export(ROOT/'models',name+'_'+state,mesh,state_pivots,parent,[('release_and_roll',2.4,tracks)] if state=='animated' else [],atlas)
   # Exact source geometry/UV/normal identity, before folding kit-only parts.
   for a,b in zip(body,parts):
    for k in ['vertices','faces','uv','normals']:assert np.array_equal(a[k],b[k])
-  report.update(body_source=name,state=state,original_body_unchanged=True,scope='stylized game exterior; no flight behavior or real engineering specification')
+  report.update(body_source=name,state=state,original_body_shape_unchanged=True,mounting_eyes='rigidly placed opposite kit',mounted_kit='below',flight_kit='above',scope='stylized game exterior; no flight behavior or real engineering specification')
   reports.append(report)
+(ROOT/'release_sequence.json').write_text(json.dumps({'duration':2.4,'axes':'art: nose -X, up +Y; roll about X','stages':[{'time':0,'state':'mounted, folded, kit below, eyes above'},{'time':.2,'state':'release begins; rack remains fixed'},{'time':.5,'state':'wings start opening after separation'},{'time':.65,'state':'whole bomb begins longitudinal half-roll'},{'time':1.8,'state':'wings open, kit above, half-roll complete'},{'time':2.4,'state':'end'}],'scope':'presentation animation only; translation and timing are not flight simulation'},indent=2))
 (ROOT/'manifest.json').write_text(json.dumps(reports,indent=2))
 print(json.dumps(reports,indent=2))

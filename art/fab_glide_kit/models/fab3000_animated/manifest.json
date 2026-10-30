@@ -2,9 +2,9 @@
   "name": "fab3000_animated",
   "triangles": 1184,
   "meshes": 12,
-  "groups": 12,
+  "groups": 14,
   "animations": [
-    "deploy"
+    "release_and_roll"
   ],
   "finite": true
 }
