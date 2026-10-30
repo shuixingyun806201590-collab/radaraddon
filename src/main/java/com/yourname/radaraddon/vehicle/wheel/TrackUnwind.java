@@ -1731,9 +1731,12 @@ public final class TrackUnwind {
 			double sgn = hh > 0.2 * cl ? (cx * ux + cz * uz >= 0.0 ? 1.0 : -1.0) : prevSg;
 			prevSg = sgn;
 			double hx = sgn * ux, hz = sgn * uz;
-			world[6 * j] = 0.5 * (pWx[k] + pWx[k + 1]);
-			world[6 * j + 1] = 0.5 * (pWy[k] + pWy[k + 1]);
-			world[6 * j + 2] = 0.5 * (pWz[k] + pWz[k + 1]);
+			// C R8：挂着的头一块两销隔得比半个板距还近（链在锚上就折到 D）：板从锚销起顺着两销方向伸一个板距（板是刚的、挂在锚销上），
+			// 不按这条短弦居中画（居中时 0.25 m 的板两头各伸出弦外、斜着的下端插进地里：打掉主动轮后 2 tick 3.6 cm）
+			double cf = k == 0 && cl > 1e-6 && cl < 0.25 * p ? 0.5 * p / cl : 0.5;
+			world[6 * j] = pWx[k] + (pWx[k + 1] - pWx[k]) * cf;
+			world[6 * j + 1] = pWy[k] + (pWy[k + 1] - pWy[k]) * cf;
+			world[6 * j + 2] = pWz[k] + (pWz[k + 1] - pWz[k]) * cf;
 			world[6 * j + 3] = hx;
 			world[6 * j + 4] = hz;
 			world[6 * j + 5] = Math.atan2(cy, cx * hx + cz * hz);
