@@ -553,7 +553,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	private void stepPlates() {
 		TrackPlates p = plates();
 		if (p == null) return;
-		if (rowState == TrackDamage.OK) p.advance(visRoll * HYDRO_TICK, restStepPx);
+		if (rowState == TrackDamage.OK) p.advance(rowBelt() * HYDRO_TICK, restStepPx);
 		if (level.getGameTime() % 20 != 0 || !rowLoaded()) return;
 		int n = rowCells();
 		TrackLoop lp = null;
@@ -585,7 +585,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		double before = p.phase();
 		phaseRunPrev = phaseRun;
-		if (rowState() == TrackDamage.OK) p.advance(visRoll * HYDRO_TICK, restStepPx);
+		if (rowState() == TrackDamage.OK) p.advance(rowBelt() * HYDRO_TICK, restStepPx);
 		if (Double.isFinite(phaseSync)) {
 			if (p.follow(phaseSync, phaseSnap, PHASE_SNAP)) {
 				// 直接对齐：这一 tick 不插值（板、主动轮一起跳到位；主动轮转角与板相位同 TrackPose 口径：相位 0 = 转角 0）
@@ -1329,9 +1329,24 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return visContact;
 	}
 
-	/** 履带线速度 m/s（前进为正；急刹抱死 = 0、驱动打滑 = 目标地速，见 WheelVehicleSolver）。 */
+	/** 本格履带线速度 m/s（前进为正；急刹抱死 = 0、驱动打滑 = 目标地速，见 WheelVehicleSolver；本格没接地 = 0）。 */
 	public double beltSpeed() {
 		return visRoll;
+	}
+
+	/**
+	 * S1 这一排履带的线速度 m/s（{@link TrackBeltSpeed#row}：排里各格的 {@link #beltSpeed} 取绝对值最大的）：板相位（服务端 / 客户端）、
+	 * 履带声、HUD 车速都用它。原来只看排尾格一格，它一离地板就停、带速掉到 0。
+	 */
+	public double rowBelt() {
+		TrackBlockEntity lead = leader();
+		int n = Math.max(1, lead.rowCells());
+		double v = 0.0;
+		for (int i = 0; i < n; i++) {
+			TrackBlockEntity c = i == n - 1 ? lead : lead.rowCell(i);
+			if (c != null) v = TrackBeltSpeed.pick(v, c.visRoll);
+		}
+		return v;
 	}
 
 	// ---- 整排：排尾格（画整圈履带）/ 车头格 ----

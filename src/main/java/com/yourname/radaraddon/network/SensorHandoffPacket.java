@@ -85,7 +85,7 @@ public class SensorHandoffPacket {
                 return;
             }
             BlockEntity be = AntennaIndex.existingBlockEntity(sl, pkt.destPos);
-            TrackingRadarBlockEntity track = be instanceof TrackingRadarBlockEntity t ? t : null;
+            TrackingRadarBlockEntity track = TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity t ? t : null;
             if (track == null) {
                 sender.sendSystemMessage(Component.literal("附近没有火控雷达"));
                 ack(sender, pkt, false, "NO FC");

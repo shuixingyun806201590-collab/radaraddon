@@ -84,7 +84,7 @@ public final class EmitterWatch {
             if (ship == null) continue;
             if (VS2ReflectionHelper.getShipId(ship) != shipId) continue;
             BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof TrackingRadarBlockEntity tr) {
+            if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity tr) {
                 if (tr.isPowered() || tr.isWarmingUp()) return pos.immutable();
             } else if (be instanceof AirborneRadarBlockEntity ar) {
                 if (ar.isPowered()) return pos.immutable();

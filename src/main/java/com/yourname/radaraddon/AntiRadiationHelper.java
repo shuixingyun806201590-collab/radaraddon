@@ -78,7 +78,7 @@ public final class AntiRadiationHelper {
         }
         if (!level.isLoaded(emitterPos)) return true; // 未知 ≠ 关机
         BlockEntity be = level.getBlockEntity(emitterPos);
-        if (be instanceof TrackingRadarBlockEntity tr) {
+        if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity tr) {
             return tr.isPowered() || tr.isWarmingUp();
         }
         if (be instanceof AirborneRadarBlockEntity ar) {
@@ -143,7 +143,7 @@ public final class AntiRadiationHelper {
         }
         if (fromTrackingRadar != null) {
             BlockEntity be = level.getBlockEntity(fromTrackingRadar);
-            if (be instanceof TrackingRadarBlockEntity tr) {
+            if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity tr) {
                 BlockPos bound = tr.getRadarSourceEmitter(targetId);
                 if (bound != null) return bound;
             }

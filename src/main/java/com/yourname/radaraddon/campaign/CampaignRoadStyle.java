@@ -38,41 +38,82 @@ final class CampaignRoadStyle {
         return (int) (h & 0x7fffffff);
     }
 
+    /** Smooth 0..1 value noise on a {@code scale}-block lattice: wear comes in patches, not a per-block checkerboard (RD-3, Conquest/WesterosCraft gradient rules). */
+    static double patch(int x, int z, int scale, int salt) {
+        double fx = x / (double) scale, fz = z / (double) scale;
+        int x0 = Math.floorDiv(x, scale), z0 = Math.floorDiv(z, scale);
+        double tx = fx - x0, tz = fz - z0;
+        tx = tx * tx * (3 - 2 * tx);
+        tz = tz * tz * (3 - 2 * tz);
+        double a = hash(x0, salt, z0) / (double) Integer.MAX_VALUE, b = hash(x0 + 1, salt, z0) / (double) Integer.MAX_VALUE;
+        double c = hash(x0, salt, z0 + 1) / (double) Integer.MAX_VALUE, d = hash(x0 + 1, salt, z0 + 1) / (double) Integer.MAX_VALUE;
+        return (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz;
+    }
+
     static BlockState block(int style, int op, int x, int y, int z) {
+        return block(style, op, x, y, z, 0, Integer.MIN_VALUE);
+    }
+
+    /**
+     * RD-3 palette. Pavement: a clean middle, ruts one column out, rough edges, all in patches (value noise, ~0.15 jitter) and ordered by
+     * brightness so neighbours never jump a shade; no cobblestone sprinkled down a dirt road. Bridges: stone bricks with cracked
+     * patches, piers in deepslate below the water, mossy at the water line, chiseled posts with lanterns, upside-down stair cornice
+     * and arch soffit. Tunnels: stone brick lining, stone brick portal with a smooth stone trim, lanterns hanging from the crown.
+     * {@code lateral} = columns from the centerline, {@code sea} = sea level (MIN_VALUE when unknown).
+     */
+    static BlockState block(int style, int op, int x, int y, int z, int lateral, int sea) {
         int r = hash(x, y, z) % 100;
+        double n = patch(x, z, 7, 11) + (r - 50) / 330.0;
         switch (op) {
             case RoadKind.OP_CLEAR: return Blocks.AIR.defaultBlockState();
-            case RoadKind.OP_DECK: return (r < 12 ? Blocks.CRACKED_STONE_BRICKS : r < 20 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
+            case RoadKind.OP_DECK: return (n > 0.82 ? Blocks.CRACKED_STONE_BRICKS : n < 0.12 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
             case RoadKind.OP_RAIL: return Blocks.STONE_BRICK_WALL.defaultBlockState();
-            case RoadKind.OP_PIER: return (r < 30 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
-            case RoadKind.OP_WALL: return (r < 35 ? Blocks.MOSSY_COBBLESTONE : Blocks.COBBLESTONE).defaultBlockState();
-            case RoadKind.OP_DRAIN: return Blocks.GRAVEL.defaultBlockState();
+            case RoadKind.OP_POST: return Blocks.CHISELED_STONE_BRICKS.defaultBlockState();
+            case RoadKind.OP_LANTERN: return Blocks.LANTERN.defaultBlockState();
+            case RoadKind.OP_LIGHT: return Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true);
+            case RoadKind.OP_SLAB_TOP: return Blocks.STONE_BRICK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.TOP);
+            case RoadKind.OP_PIER: {
+                if (sea != Integer.MIN_VALUE && y < sea - 1) return (n < 0.5 ? Blocks.COBBLED_DEEPSLATE : Blocks.DEEPSLATE_BRICKS).defaultBlockState();
+                if (sea != Integer.MIN_VALUE && y <= sea + 1) return (r < 70 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
+                return (n < 0.2 ? Blocks.MOSSY_STONE_BRICKS : n > 0.85 ? Blocks.CRACKED_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
+            }
+            case RoadKind.OP_LINING: return (n > 0.8 ? Blocks.CRACKED_STONE_BRICKS : n < 0.18 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
+            case RoadKind.OP_PORTAL: return (n < 0.15 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
+            case RoadKind.OP_PORTAL_TRIM: return Blocks.SMOOTH_STONE.defaultBlockState();
+            case RoadKind.OP_WALL: return (n < 0.4 ? Blocks.MOSSY_COBBLESTONE : Blocks.COBBLESTONE).defaultBlockState();
+            case RoadKind.OP_DRAIN: return (n < 0.15 ? Blocks.MOSSY_COBBLESTONE : Blocks.GRAVEL).defaultBlockState();
             default: break;
         }
+        if (op >= RoadKind.OP_STAIR_TOP && op < RoadKind.OP_STAIR_TOP + 4) {
+            net.minecraft.core.Direction f = switch (op - RoadKind.OP_STAIR_TOP) { case 0 -> net.minecraft.core.Direction.NORTH; case 1 -> net.minecraft.core.Direction.EAST; case 2 -> net.minecraft.core.Direction.SOUTH; default -> net.minecraft.core.Direction.WEST; };
+            return Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, f)
+                    .setValue(net.minecraft.world.level.block.StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP);
+        }
+        boolean middle = lateral == 0, rut = lateral == 1;
         return switch (style) {
             case SAND -> switch (op) {
-                case RoadKind.OP_SURFACE -> (r < 70 ? Blocks.SMOOTH_SANDSTONE : r < 90 ? Blocks.SANDSTONE : Blocks.CUT_SANDSTONE).defaultBlockState();
-                case RoadKind.OP_SURFACE_EDGE -> (r < 50 ? Blocks.SANDSTONE : Blocks.SAND).defaultBlockState();
+                case RoadKind.OP_SURFACE -> (rut ? (n < 0.55 ? Blocks.SANDSTONE : Blocks.SMOOTH_SANDSTONE) : n < 0.85 ? Blocks.SMOOTH_SANDSTONE : Blocks.SANDSTONE).defaultBlockState();
+                case RoadKind.OP_SURFACE_EDGE -> (n < 0.6 ? Blocks.CUT_SANDSTONE : Blocks.SANDSTONE).defaultBlockState();
                 case RoadKind.OP_SHOULDER -> Blocks.SAND.defaultBlockState();
                 default -> Blocks.SANDSTONE.defaultBlockState();
             };
             case STONE -> switch (op) {
-                case RoadKind.OP_SURFACE -> (r < 60 ? Blocks.STONE_BRICKS : r < 80 ? Blocks.CRACKED_STONE_BRICKS : r < 92 ? Blocks.MOSSY_STONE_BRICKS : Blocks.COBBLESTONE).defaultBlockState();
-                case RoadKind.OP_SURFACE_EDGE -> (r < 50 ? Blocks.COBBLESTONE : r < 75 ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState();
-                case RoadKind.OP_SHOULDER -> (r < 60 ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState();
+                case RoadKind.OP_SURFACE -> (n > 0.84 ? Blocks.CRACKED_STONE_BRICKS : n < (rut ? 0.3 : 0.14) ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState();
+                case RoadKind.OP_SURFACE_EDGE -> (n < 0.45 ? Blocks.MOSSY_COBBLESTONE : Blocks.COBBLESTONE).defaultBlockState();
+                case RoadKind.OP_SHOULDER -> (n < 0.5 ? Blocks.COARSE_DIRT : Blocks.GRAVEL).defaultBlockState();
                 default -> Blocks.COBBLESTONE.defaultBlockState();
             };
             case GRAVEL -> switch (op) {
-                case RoadKind.OP_SURFACE -> (r < 55 ? Blocks.GRAVEL : r < 80 ? Blocks.COBBLESTONE : r < 92 ? Blocks.ANDESITE : Blocks.STONE).defaultBlockState();
-                case RoadKind.OP_SURFACE_EDGE -> (r < 50 ? Blocks.GRAVEL : r < 80 ? Blocks.COARSE_DIRT : Blocks.COBBLESTONE).defaultBlockState();
-                case RoadKind.OP_SHOULDER -> (r < 60 ? Blocks.COARSE_DIRT : Blocks.GRAVEL).defaultBlockState();
+                case RoadKind.OP_SURFACE -> (middle ? (n < 0.7 ? Blocks.ANDESITE : Blocks.STONE) : rut ? (n < 0.55 ? Blocks.GRAVEL : Blocks.ANDESITE) : n < 0.5 ? Blocks.ANDESITE : Blocks.GRAVEL).defaultBlockState();
+                case RoadKind.OP_SURFACE_EDGE -> (n < 0.5 ? Blocks.GRAVEL : n < 0.8 ? Blocks.COBBLESTONE : Blocks.COARSE_DIRT).defaultBlockState();
+                case RoadKind.OP_SHOULDER -> (n < 0.6 ? Blocks.COARSE_DIRT : Blocks.GRAVEL).defaultBlockState();
                 default -> Blocks.COBBLESTONE.defaultBlockState();
             };
             default -> switch (op) {
-                case RoadKind.OP_SURFACE -> (r < 55 ? Blocks.DIRT_PATH : r < 78 ? Blocks.GRAVEL : r < 90 ? Blocks.COARSE_DIRT : Blocks.COBBLESTONE).defaultBlockState();
-                case RoadKind.OP_SURFACE_EDGE -> (r < 45 ? Blocks.COARSE_DIRT : r < 70 ? Blocks.DIRT_PATH : r < 85 ? Blocks.GRAVEL : Blocks.GRASS_BLOCK).defaultBlockState();
-                case RoadKind.OP_SHOULDER -> (r < 55 ? Blocks.COARSE_DIRT : r < 80 ? Blocks.GRASS_BLOCK : Blocks.GRAVEL).defaultBlockState();
-                default -> (r < 70 ? Blocks.DIRT : Blocks.COBBLESTONE).defaultBlockState();
+                case RoadKind.OP_SURFACE -> (middle ? (n < 0.88 ? Blocks.DIRT_PATH : Blocks.COARSE_DIRT) : rut ? (n < 0.45 ? Blocks.COARSE_DIRT : n < 0.7 ? Blocks.ROOTED_DIRT : Blocks.DIRT_PATH) : n < 0.75 ? Blocks.DIRT_PATH : Blocks.COARSE_DIRT).defaultBlockState();
+                case RoadKind.OP_SURFACE_EDGE -> (n < 0.45 ? Blocks.COARSE_DIRT : n < 0.75 ? Blocks.DIRT_PATH : Blocks.GRASS_BLOCK).defaultBlockState();
+                case RoadKind.OP_SHOULDER -> (n < 0.7 ? Blocks.GRASS_BLOCK : Blocks.COARSE_DIRT).defaultBlockState();
+                default -> (n < 0.8 ? Blocks.DIRT : Blocks.COARSE_DIRT).defaultBlockState();
             };
         };
     }
@@ -81,7 +122,10 @@ final class CampaignRoadStyle {
     static boolean roadBlock(Block b) {
         return b == Blocks.DIRT_PATH || b == Blocks.GRAVEL || b == Blocks.COARSE_DIRT || b == Blocks.COBBLESTONE || b == Blocks.MOSSY_COBBLESTONE || b == Blocks.ANDESITE
                 || b == Blocks.STONE_BRICKS || b == Blocks.CRACKED_STONE_BRICKS || b == Blocks.MOSSY_STONE_BRICKS || b == Blocks.STONE_BRICK_WALL
-                || b == Blocks.SMOOTH_SANDSTONE || b == Blocks.SANDSTONE || b == Blocks.CUT_SANDSTONE;
+                || b == Blocks.SMOOTH_SANDSTONE || b == Blocks.SANDSTONE || b == Blocks.CUT_SANDSTONE
+                // RD-3
+                || b == Blocks.ROOTED_DIRT || b == Blocks.STONE || b == Blocks.CHISELED_STONE_BRICKS || b == Blocks.STONE_BRICK_STAIRS || b == Blocks.STONE_BRICK_SLAB
+                || b == Blocks.LANTERN || b == Blocks.SMOOTH_STONE || b == Blocks.COBBLED_DEEPSLATE || b == Blocks.DEEPSLATE_BRICKS;
     }
 
     static String name(BlockState s) {

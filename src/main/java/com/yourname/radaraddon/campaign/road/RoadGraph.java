@@ -32,7 +32,23 @@ public final class RoadGraph {
         return out;
     }
 
+    /**
+     * Planner generation folded into the signature (RD-3: sea / tall arch bridges, tunnels, wider verge): a plan saved by an older
+     * planner no longer matches, and the game re-plans and rebuilds that zone once ({@link #legacySignature} recognises it).
+     */
+    public static final long PLAN_VERSION = 3;
+
     public static long signature(List<RoadVertex> vs) {
+        return mix(legacySignature(vs) ^ (PLAN_VERSION * 0xD1B54A32D192ED03L));
+    }
+
+    private static long mix(long h) {
+        h ^= h >>> 31; h *= 0x7FB5D329728EA185L; h ^= h >>> 27;
+        return h;
+    }
+
+    /** The RD-1/RD-2 signature (no planner generation): a saved plan with it predates RD-3. */
+    public static long legacySignature(List<RoadVertex> vs) {
         long h = 0x9E3779B97F4A7C15L;
         List<Long> keys = new ArrayList<>();
         for (RoadVertex v : vs) keys.add(v.key());
@@ -41,12 +57,13 @@ public final class RoadGraph {
         return h;
     }
 
-    /** Coarse road cells of the usable edges (router reuse memo). */
+    /** Coarse road cells of the usable edges (router reuse memo); ferry gaps excluded, or a later route would ride them as road. */
     public RoadMask cellMask(int cell) {
         RoadMask m = new RoadMask();
         for (RoadEdge e : edges) {
             if (!e.usable()) continue;
-            for (int i = 0; i < e.px.length; i++) m.set(Math.floorDiv(e.px[i], cell), Math.floorDiv(e.pz[i], cell));
+            for (int i = 0; i < e.px.length; i++)
+                if (i >= e.kind.length || e.kind[i] != RoadKind.GAP) m.set(Math.floorDiv(e.px[i], cell), Math.floorDiv(e.pz[i], cell)); // a ferry gap is not road
         }
         return m;
     }

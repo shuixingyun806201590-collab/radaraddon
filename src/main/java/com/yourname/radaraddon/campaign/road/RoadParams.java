@@ -17,8 +17,34 @@ public final class RoadParams {
     public int shallowFill = 1;
     /** Longest bridge over water (blocks). A longer crossing is re-routed; if nothing else works the edge ends at both shores (ferry). */
     public int bridgeMaxSpan = 96;
+    /**
+     * RD-3 (user 10-30 "跨海大桥"): a crossing longer than bridgeMaxSpan that no detour avoids is still bridged up to this length
+     * (piers to the sea floor); only longer water stays a ferry gap. 0 = RD-2 behaviour (every crossing over bridgeMaxSpan is a gap).
+     */
+    public int seaBridgeMaxSpan = 768;
     /** Half the paved width, in blocks (pavement = 2*halfWidth+1; shoulders add one each side). 2 → 5 paved + 2 shoulders = 7. */
     public int halfWidth = 2;
+    /**
+     * RD-3 (user 10-30: wide water must not block boats): water at least grandSpan long is crossed by a tall arch bridge whose deck
+     * stands navClearance above the water (approaches climb at maxGrade); arches of grandArch samples between 3-thick piers.
+     */
+    public int grandSpan = 80, navClearance = 20, grandArch = 32;
+    /** RD-3: dry pits up to pitWindow wide and deeper than pitDepth are bridged at rim level (tall arch viaduct) instead of descended. */
+    public double pitWindow = 160;
+    public int pitDepth = 12;
+    /**
+     * RD-3 (user 10-30 "埋得很深的路做成隧道"): a ground section with at least tunnelCover blocks of earth above its clearance is bored
+     * as a lined tunnel with portals instead of an open cut; ridges up to tunnelWindow wide and tunnelMaxRise above the opened
+     * profile are tunnelled under instead of climbed.
+     */
+    public int tunnelCover = 6, tunnelMaxRise = 48;
+    public double tunnelWindow = 256;
+    /** RD-3: extra flat shoulder columns each side of a ground road (user: the hillside cut was too narrow). */
+    public int verge = 1;
+    /** RD-3: columns of 1:2 stepped batter cut back beyond the verge where the bank stands higher (no sheer wall at the shoulder). */
+    public int batter = 2;
+    /** RD-3: trees (natural logs / leaves only) are felled this many columns beyond the verge, and from road level up to treeHeight. */
+    public int treeReach = 3, treeHeight = 30;
     /** Free height kept above the pavement. */
     public int clearance = 4;
     /** Pier spacing along a bridge (blocks). */
@@ -53,6 +79,32 @@ public final class RoadParams {
     public int maxEdgeLength = 9000;
     /** A* expansions before an edge is given up. */
     public int maxExpansions = 600_000;
+    /**
+     * Coarse-pass A* heuristic = straight distance × this. 1.0 is admissible, but new road costs ≥ newRoadCost per block, so
+     * the search floods an ellipse round the pair. Weighted A* (route ≤ this × optimum) only picks the corridor; the fine pass
+     * re-routes inside it. RD-2 sweep (16 full-size zones + the 1024² gates): coarse 3 / fine 2 keeps every quality gate;
+     * fine 2.5–3 breaks the heading-kink gate.
+     */
+    public double heuristicWeight = 3.0;
+    /** Heuristic weight inside the corridor (the coarse pass already chose the way; the fine pass only refines it). */
+    public double fineHeuristicWeight = 2.0;
+    /**
+     * Both passes of a loop-closing pair: whether the loop is "served" by roads already planned (servedShare) needs the
+     * near-optimal route, which a greedy search misses (it would build a parallel road and a second bridge, RD-1 reuse gate).
+     * 1.6 = newRoadCost: exact on new ground, only optimistic-by-design where existing road (1.0/block) is reused.
+     */
+    public double loopHeuristicWeight = 1.6;
+    /**
+     * Generator columns a coarse search may fetch per coarse cell of straight distance (at least 3000). Running out while
+     * looking for a way round with crossings ≤ bridgeMaxSpan means "no short crossing": the pair is routed as a ferry.
+     */
+    public int coarseProbesPerCell = 64;
+    /** Coarse-grid expansions cap (expansions over memoised cells are cheap; {@link #coarseProbesPerCell} is the real limit). */
+    public int coarseMaxExpansions = 60_000;
+    /** Corridor half-width in coarse cells; a miss retries once at the wide half-width, never the whole zone. */
+    public int corridor = 2, corridorWide = 6;
+    /** Generator columns one edge may use before it is given up as unroutable (≈ 100 s at 2.5 ms per column). */
+    public int maxEdgeProbes = 40_000;
     /** Re-routes allowed when a water crossing exceeds bridgeMaxSpan. */
     public int rerouteTries = 3;
     /** Douglas–Peucker tolerance (blocks) before spline smoothing. */
@@ -61,7 +113,39 @@ public final class RoadParams {
     /** Test-only mutation switch (0 = production). Each constant re-creates one old/wrong behaviour so a check can prove it fails. */
     public int mutation;
     public static final int MUT_NONE = 0, MUT_NO_GRADE = 1, MUT_NO_BRIDGE_LIMIT = 2, MUT_NO_REDUNDANCY = 3, MUT_NO_BLOCKED = 4,
-            MUT_NO_SMOOTH = 5, MUT_NO_REUSE = 6, MUT_NO_INCREMENTAL = 7, MUT_NO_APRON = 8;
+            MUT_NO_SMOOTH = 5, MUT_NO_REUSE = 6, MUT_NO_INCREMENTAL = 7, MUT_NO_APRON = 8,
+            // RD-2 root causes of the in-game stall (each re-creates the RD-1 behaviour):
+            /** floor and surface fetched as two generator columns (two getBaseHeight calls) instead of one. */
+            MUT_SPLIT_COLUMN = 9,
+            /** the coarse router prices 32-block cells as if they were 8 blocks (grades ×4: false cliffs, coarse misses). */
+            MUT_COARSE_AS_FINE = 10,
+            /** a corridor miss or the last bridge re-route searches the whole zone on the fine grid. */
+            MUT_FULL_GRID = 11,
+            /** admissible heuristic (×1.0) against ≥1.6 per block: the search floods an ellipse. */
+            MUT_ADMISSIBLE_H = 12,
+            // RD-3 in-game fixes (each re-creates the RD-2 behaviour):
+            /** a separated pair keeps its ferry gaps (no sea bridge). */
+            MUT_NO_SEA_BRIDGE = 13,
+            /** only the clearance band over the pavement is cleared: trees beside and canopy over the road stay. */
+            MUT_NO_TREE = 14,
+            /** a cut leaves the plants that stood on the removed ground floating (tall grass over the cut). */
+            MUT_FLOATING_PLANTS = 15,
+            /** no verge and no batter: the shoulder meets a sheer bank. */
+            MUT_NARROW = 16,
+            /** wide water is crossed at the old deck height (water + 2): a boat cannot pass under. */
+            MUT_LOW_DECK = 17,
+            /** no tunnels: a deep cut is an open trench (overhang left above its cap), ridges are climbed. */
+            MUT_NO_TUNNEL = 18;
+
+    /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
+    public int builtSpan() {
+        return mut(MUT_NO_SEA_BRIDGE) ? bridgeMaxSpan : Math.max(bridgeMaxSpan, seaBridgeMaxSpan);
+    }
+
+    /** Shoulder columns of a ground road beyond the pavement (1 + verge). */
+    public int shoulders() {
+        return mut(MUT_NARROW) ? 1 : 1 + verge;
+    }
 
     public boolean mut(int m) {
         return mutation == m;
@@ -74,10 +158,11 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.batter = batter; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;
+        p.heuristicWeight = heuristicWeight; p.fineHeuristicWeight = fineHeuristicWeight; p.loopHeuristicWeight = loopHeuristicWeight; p.coarseProbesPerCell = coarseProbesPerCell; p.coarseMaxExpansions = coarseMaxExpansions; p.corridor = corridor; p.corridorWide = corridorWide; p.maxEdgeProbes = maxEdgeProbes;
         p.mutation = mutation;
         return p;
     }

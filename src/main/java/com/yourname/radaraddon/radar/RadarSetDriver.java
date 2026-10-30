@@ -48,10 +48,18 @@ public final class RadarSetDriver {
                     if (bool(v)) s.iffUntil = level.getGameTime() + IFF_SHOW_TICKS;
                 }
                 case "set.mark" -> {
-                    if (bool(v)) s.selected = h.markTarget();
+                    if (bool(v)) {
+                        s.selected = h.markTarget();
+                        if (s.selected != 0L) h.tell("console.radar.mark_ok", s.selected);
+                        else h.tell("console.radar.mark_none");
+                    }
                 }
                 case "set.send_fcr" -> {
-                    if (bool(v) && s.selected != 0L) LockShipPacket.handOff(level, pos, s.selected, null);
+                    if (bool(v)) {
+                        if (s.selected == 0L) h.tell("console.radar.handoff_nomark");
+                        else if (LockShipPacket.handOff(level, pos, s.selected, null)) h.tell("console.radar.handoff_ok", s.selected);
+                        else h.tell("console.radar.handoff_fail");
+                    }
                 }
                 case "set.dlink" -> {
                     s.dlink = bool(v);

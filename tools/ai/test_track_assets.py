@@ -7,6 +7,8 @@
 - 正向运动学：静载负重轮心 / 接地点 = 物理；默认诱导轮 / 主动轮抬离地面；轮子外缘线速度 = 履带速度；履带中线 = anchorSide；
 - 方块状态 64 个变体（车头 × 左右 × 前后 × 侧裙 → 8 个静态模型 + 拆侧裙 1 个）；渲染器用到的骨骼名都存在；GeckoLib 资源名对得上；
 - 新增 Java 文件无嵌套 / 匿名类、无枚举 switch（顶层类约束）；
+- M1：渲染器骨骼最终姿态（生产 TrackBones，含打坏 / 掉轮 / 甩带 / 平衡肘 / 液气 / 挡泥板）= geometry.render_pose，且按模型几何每根画出来的臂
+  远端都在画出来的轮轴上（≤ 0.5 px）、枢轴在安装板上；
 - TR-6 E：液气目标（顶面红石 × 本格行程比例）/ 行程比例档位 / 刹车只读内侧面，纯 Java 调生产 TrackHydro；去界面 / 按键后履带通道协议 4、
   只剩修理包、删掉的类无残留引用、语言键两种齐全。
 
@@ -424,11 +426,14 @@ def kinematics(G):
 def resources(G):
     rend = (SRC / "client/TrackRenderer.java").read_text(encoding="utf-8")
     geo_model = (SRC / "client/TrackGeoModel.java").read_text(encoding="utf-8")
+    # M1 活动件骨骼由 TrackBones 算、渲染器按 TrackBones.NAMES 逐个照搬
+    tb = re.search(r"NAMES = \{([^}]*)\}", (WHEEL / "TrackBones.java").read_text(encoding="utf-8"))
+    tb_names = set(re.findall(r'"([a-z_]+)"', tb.group(1))) if tb and "TrackBones.NAMES.length; i++) apply(model, b, i);" in rend else set()
     for kind, k in G.KINDS.items():
         name = k["block"]
         geo = json.loads((RES / f"assets/radaraddon/geo/{name}.geo.json").read_text(encoding="utf-8"))
         names = {b["name"] for b in geo["minecraft:geometry"][0]["bones"]}
-        used = set(re.findall(r'(?:bone|armBone)\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend))
+        used = set(re.findall(r'(?:bone|armBone)\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend)) | tb_names
         # TR-3 加扭杆摆臂 / 端头（负重轮 road_arm / road_tbar，诱导轮 idler_arm / idler_tbar / 内侧撑臂 idler_boom）
         check(used == {"road", "idler", "sprocket", "link", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom",
                        "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "road_strut", "idler_strut", "bogie_strut"} and used <= names,
@@ -573,6 +578,106 @@ public class TrackBogieCheck {
 """
 
 
+BONES_HARNESS = r"""
+package com.yourname.radaraddon.vehicle.wheel;
+public class TrackBonesCheck {
+  public static void main(String[] a) throws Exception {
+    System.out.println("C " + TrackBones.DEAD_TILT + " " + TrackBones.DEAD_SLIDE + " " + TrackBones.ARM_MID_X + " " + TrackBones.BOOM_MID_X + " "
+      + TrackPose.TBAR_R + " " + TrackPose.PLATE_TOP + " " + TrackPose.PLATE_HALF + " " + String.join(",", TrackBones.NAMES));
+    for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]))) {
+      String[] f = line.trim().split(" ");
+      WheelKind k = f[0].equals("track_h") ? WheelKind.TRACK_HEAVY : WheelKind.TRACK_LIGHT;
+      boolean right = f[2].equals("1"), front = f[3].equals("1"), back = f[4].equals("1"), skirt = f[7].equals("1"), paired = f[9].equals("1");
+      double comp = Double.parseDouble(f[1]), hydro = Double.parseDouble(f[8]), bc = Double.parseDouble(f[10]), bh = Double.parseDouble(f[11]);
+      TrackPose p = TrackPose.of(k, comp, 0.37, right, front, back, Integer.parseInt(f[5]), Integer.parseInt(f[6]), skirt, hydro);
+      // 同 TrackRenderer.preRender：组内车头格的平衡肘按后一格自己的画面减震 / 液气
+      double[] bg = Double.isNaN(bc) ? null : TrackPose.bogie(k, p.roadPosY, TrackPose.lift(k, bc, bh), hydro, bh, right);
+      TrackBones b = TrackBones.of(k, p, right, paired, bg, f[12].equals("1"), Double.parseDouble(f[13]), f[14].equals("1"), f[15].equals("1"), Double.NaN);
+      StringBuilder sb = new StringBuilder("B " + b.stub);
+      for (int i = 0; i < TrackBones.NAMES.length; i++)
+        sb.append(" ").append(b.posY[i]).append(" ").append(b.posZ[i]).append(" ").append(b.rotX[i]).append(" ").append(b.hidden[i] ? 0 : 1)
+          .append(" ").append(b.scaleZ[i]).append(" ").append(b.rotY[i]).append(" ").append(b.rotZ[i]).append(" ").append(b.posX[i]);
+      System.out.println(sb);
+    }
+  }
+}
+"""
+
+
+def bones_checks(AC, jdk):
+    """M1 渲染器骨骼最终姿态（调生产 TrackBones，纯 Java；TrackRenderer 逐骨骼照搬它）：animcheck.mount_cases 全表（每种格 × 左右 × 端轮偏移
+    × 减震 × 液气 0 / 半 / 满 × 挡泥板 × 完好 / 端轮打坏歪 / 端轮掉了断轴 / 负重轮打坏（甩带光轮 / 搭在履带上）+ 平衡肘组）逐值 = geometry.render_pose；
+    再拿 Java 的输出按模型几何（animcheck.Mount）断言：每根画出来的臂远端离它那个轮子画出来的轮轴 ≤ 0.5 px、液气支柱接住端头、枢轴在安装板上。"""
+    G = AC.G
+    suffix = ".exe" if os.name == "nt" else ""
+    javac = str(Path(jdk) / "bin" / ("javac" + suffix)) if jdk else shutil.which("javac")
+    if not javac or not Path(javac).is_file():
+        javac = shutil.which("javac")
+    if not javac:
+        check(False, "javac available for TrackBones checks")
+        return
+    java = str(Path(javac).with_name("java" + suffix))
+    cells, index = [], []
+    for kind in G.KINDS:
+        for name, c, m in AC.mount_cases(kind):
+            index.append((kind, name, len(cells), len(cells) + 1 if m else None))
+            cells.append((kind, c))
+            if m:
+                cells.append((kind, m))
+    b01 = lambda v: "1" if v else "0"
+    lines = []
+    for kind, c in cells:
+        bc, bh = c["bogie"] if c["bogie"] is not None else (float("nan"), float("nan"))
+        rest = c["road_rest"] if c["road_rest"] is not None else float("nan")
+        lines.append(f"{G.KINDS[kind]['id']} {c['comp']!r} {b01(c['right'])} {b01(c['front'])} {b01(c['back'])} {c['off'][0]} {c['off'][1]} "
+                     f"{b01(c['skirt'])} {c['hydro']!r} {b01(c['paired'])} {bc!r} {bh!r} {b01(c['road_dead'])} {rest!r} {b01(c['end_dead'])} "
+                     f"{b01(c['end_gone'])}".replace("nan", "NaN"))
+    src = [WHEEL / f"{n}.java" for n in PURE + ["TrackBones"]]
+    with tempfile.TemporaryDirectory(prefix="radar-track-bones-") as folder:
+        h = Path(folder) / "TrackBonesCheck.java"
+        h.write_text(BONES_HARNESS, encoding="utf-8")
+        cfg = Path(folder) / "cells.txt"
+        cfg.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        missing = [str(p) for p in src if not p.is_file()]
+        r = None if missing else subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, src), str(h)], capture_output=True, text=True)
+        if r is None or r.returncode != 0:
+            check(False, "M1 TrackBones 编译：" + (f"缺 {missing}" if missing else r.stderr[-600:]))
+            return
+        out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackBonesCheck", str(cfg)],
+                             check=True, capture_output=True, text=True).stdout.splitlines()
+    f = out[0].split()
+    names = f[8].split(",")
+    check(abs(float(f[1]) - G.DEAD_TILT) < 1e-12 and abs(float(f[2]) - G.DEAD_SLIDE) < 1e-12 and abs(float(f[3]) - G.ARM_MID_X) < 1e-12
+          and abs(float(f[4]) - G.BOOM_MID_X) < 1e-12 and abs(float(f[5]) - G.TBAR_R) < 1e-12 and float(f[6]) == G.PLATE_TOP
+          and float(f[7]) == G.PLATE_HALF and tuple(names) == G.RENDER_BONES,
+          "M1 TrackBones 常数 = geometry（打坏歪多少 / 顺轴滑出、臂 / 撑臂接点层、八角端头、安装板范围、骨骼表）")
+    poses, worst, bad = [], 0.0, 0
+    for (kind, c), line in zip(cells, out[1:]):
+        v = line.split()
+        stub = int(v[1])
+        rp = {"stub": names[stub] if stub >= 0 else None}
+        for i, n in enumerate(names):
+            y, z, rx, vis, sc, ry, rz, px = v[2 + 8 * i: 10 + 8 * i]
+            rp[n] = (float(y), float(z), float(rx), vis == "1", float(sc), float(ry), float(rz), float(px))
+        poses.append(rp)
+        pp = AC.cell_pose(kind, c)
+        if pp["stub"] != rp["stub"] or any(pp[n][3] != rp[n][3] for n in names):
+            bad += 1
+            continue
+        for n in names:
+            a, b = pp[n], rp[n]
+            worst = max(worst, *(abs(a[j] - b[j]) for j in (0, 1, 2, 4, 5, 6, 7)))
+    check(len(out) == len(cells) + 1 and bad == 0 and worst < 1e-9,
+          f"M1 TrackBones 与 geometry.render_pose 逐值一致（{len(cells)} 格：骨骼位置 / 转角 / 歪 / 拉伸 / 显隐 / 断轴，最大差 {worst:.1e}，不符 {bad}）")
+    for kind in G.KINDS:
+        rows = [(poses[ic], poses[im] if im is not None else None) for k, _, ic, im in index if k == kind]
+        probs, gaps, n = AC.mount_sweep(kind, poses=rows)
+        g = "，".join(f"{a} {gaps[a]:.2f}" for a in ("road_arm", "idler_arm", "idler_boom", "bogie_arm_f", "bogie_arm_r") if a in gaps)
+        check(not probs and n == len(rows) and all(x <= AC.ARM_TOL for x in gaps.values()),
+              f"M1 {kind}: 生产 TrackBones {n} 个状态每根画出来的臂远端都在画出来的轮轴上（最大 px：{g}；≤ {AC.ARM_TOL}）、"
+              f"支柱接住端头、扭杆 / 曲柄端头 / 撑臂枢轴 / 平衡肘支架在安装板上" + ("" if not probs else "：" + "；".join(probs[:4])))
+
+
 def bogie_checks(G, jdk):
     """TR-6 F 平衡肘（调生产 TrackPose.bogie / TrackBogie，纯 Java）：画面姿态 Java = geometry.bogie_pose 逐值；配对 / 角色（F2：负重轮打坏的格
     不配、同组那格回独立；求解器按挂点配对、负重轮没了 / 没刷新的配不上）；软限位 LCP（限位内平分、越限、单轮式、两式连续、阻尼、支架限位块）。"""
@@ -682,6 +787,50 @@ def js_bogie(G):
     check(sw < 1e-9, f"F R3 预览 JS 减震（含平衡肘臂下垂到 −静载 − 下垂行程）与 geometry.susp_px 逐值一致（{len(comps)} 个，最大差 {sw:.1e}）")
 
 
+def js_bones(G):
+    """M1 预览 template.html 的扭杆姿态（JS pose + deadPose：诱导轮座夹在安装板上、打坏的轮子绕沿臂的轴歪 + 顺轴滑出、臂对准歪后的轮轴）
+    与 geometry.render_pose 逐值一致（第三份同式；预览不演示液气，打坏的负重轮照本格减震）。"""
+    import json
+    node = shutil.which("node")
+    if not node:
+        check(False, "node available for preview JS torsion parity")
+        return
+    B = load("tr_build", ART / "build.py")
+    t = (ART / "preview" / "template.html").read_text(encoding="utf-8")
+    js = t[t.index("// ---------- 姿态与环带"):t.index("// ---------- 贴图")]
+    data = B.preview_payload({kind: G.build(kind) for kind in G.KINDS}, "", [], "")
+    cases = []
+    for kind in G.KINDS:
+        offs = [tuple(p) for p in G.PRESETS[kind]] + [(G.END_DY[0], G.END_DZ[0]), (G.END_DY[1], G.END_DZ[1]), (G.END_DY[1], 0), (8, 6)]
+        for front, back in ((True, True), (False, True), (True, False), (False, False)):
+            for off in offs if front != back else [(0, 0)]:
+                for comp in (0.0, G.static_comp(kind), G.KINDS[kind]["travel"]):
+                    for right in (True, False):
+                        for rd, ed in ((False, False), (True, False), (False, True), (True, True)):
+                            cases.append((kind, comp, right, front, back, list(off), off[0] <= G.fender_dy_max(kind), rd, ed))
+    src = ("const PI = Math.PI, TWO_PI = 2 * Math.PI, EPS = 1e-9;\nconst DATA = " + json.dumps({"consts": data["consts"], "kinds": data["kinds"]}) +
+           ";\nconst C = DATA.consts;\n" + js + "\nconst cases = " + json.dumps(cases) +
+           ";\nconsole.log(JSON.stringify(cases.map(c => { const q = pose(c[0], c[1], 0.37, c[2], c[3], c[4], c[5], c[6]);"
+           " deadPose(c[0], q, c[7], q.type !== MID && c[8]); return q; })));\n")
+    with tempfile.TemporaryDirectory(prefix="radar-track-js-bones-") as folder:
+        f = Path(folder) / "t.js"
+        f.write_text(src, encoding="utf-8")
+        res = json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, check=True).stdout)
+    worst, bad = 0.0, 0
+    for (kind, comp, right, front, back, off, skirt, rd, ed), q in zip(cases, res):
+        p = G.pose(kind, comp, 0.37, right, front, back, tuple(off), skirt)
+        rp = G.render_pose(kind, p, right, road_dead=rd, end_dead=ed)
+        for n in ("road", "road_arm", "road_tbar", "idler", "idler_arm", "idler_tbar", "idler_boom", "sprocket"):
+            v, w = q[n], rp[n]
+            if bool(v[3]) != bool(w[3]):
+                bad += 1
+                continue
+            jv = [v[0], v[1], v[2]] + ([v[4]] if len(v) > 4 else [w[4]]) + (list(v[5:8]) if len(v) > 7 else [0.0, 0.0, 0.0])
+            worst = max(worst, max(abs(a - b) for a, b in zip(jv, [w[0], w[1], w[2], w[4], w[5], w[6], w[7]])))
+    check(bad == 0 and worst < 1e-9, f"M1 预览 JS 扭杆姿态（座夹板、打坏歪 + 滑出、臂对准歪后的轮轴）与 geometry.render_pose 逐值一致"
+                                     f"（{len(cases)} 格，最大差 {worst:.1e}，显隐不符 {bad}）")
+
+
 def bogie_wiring():
     """TR-6 F 接线：NBT 键 TrackBogie 存盘 + 同步、整排切换、新格抄相邻格；交给物理的角色走损伤标志；求解器 / 渲染 / 回显 / 语言键。"""
     be = (WHEEL / "TrackBlockEntity.java").read_text(encoding="utf-8")
@@ -706,8 +855,10 @@ def bogie_wiring():
     check("TrackBogie.mates(specs, bearing, nowNanos)" in solver and "TrackBogie.springs(on[a], on[b]" in solver
           and "double f = pair ? bogie[3 * i] : kk * x[i] + c * v" in solver,
           "F 求解器：同组两轮的弹簧按软限位 LCP 替换，其余车轮照原式")
-    check("be.bogieMate()" in rend and "TrackPose.bogie(be.kind()" in rend and "!p.road || mate != null" in rend
-          and all(f'"{b}"' in rend for b in ("bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring")),
+    bones = (WHEEL / "TrackBones.java").read_text(encoding="utf-8")
+    check("be.bogieMate()" in rend and "TrackPose.bogie(be.kind()" in rend and "TrackBones.of(be.kind(), p, be.rightSide(), mate != null, bg," in rend
+          and "boolean noArm = !p.road || paired;" in bones
+          and all(f'"{b}"' in bones for b in ("bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring")),
           "F3 渲染：成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧（TrackPose.bogie 实时）")
     lang = {n: json.loads((RES / f"assets/radaraddon/lang/{n}.json").read_text(encoding="utf-8")) for n in ("zh_cn", "en_us")}
     need = ("radaraddon.track.bogie.on", "radaraddon.track.bogie.off", "radaraddon.track.bogie.none", "radaraddon.track.bogie.style.0",
@@ -718,7 +869,7 @@ def bogie_wiring():
 
 
 def wiring():
-    for name in ("TrackBlock", "TrackBlockEntity", "TrackPose", "TrackLoop", "TrackAdjust", "TrackWrenchEvents"):
+    for name in ("TrackBlock", "TrackBlockEntity", "TrackPose", "TrackLoop", "TrackAdjust", "TrackWrenchEvents", "TrackBones"):
         t = (WHEEL / f"{name}.java").read_text(encoding="utf-8")
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", t, flags=re.S)
         top = body.count("class ") + body.count("enum ") + body.count("interface ") + body.count("record ")
@@ -909,8 +1060,8 @@ def wiring():
           and "loop(mc, st, st.clatterSound, clatter, TrackLoopSound.CLATTER, inside, now)" in dfx
           and "new TrackLoopSound(sound, st, mode, interior)" in dfx
           and "this.relative = interior;" in lsnd and "Attenuation.NONE" in lsnd
-          and "ModSounds.TRACK_ENGINE_START_HEAVY" in dfx and "ModSounds.TRACK_ENGINE_THROTTLE_LIGHT" in dfx and "ModSounds.ENGINE_LOOP" not in dfx
-          and "now - st.firstSeen > START_SETTLE_TICKS" in dfx and "if (!cranking)" in dfx and "static double throttleMix(" in lsnd
+          and "ModSounds.TRACK_ENGINE_START_HEAVY" not in dfx and "ModSounds.TRACK_ENGINE_START_LIGHT" not in dfx and "ModSounds.TRACK_ENGINE_THROTTLE_LIGHT" in dfx and "ModSounds.ENGINE_LOOP" not in dfx
+          and "START_SETTLE_TICKS" not in dfx and "cranking" not in dfx and "static double throttleMix(" in lsnd
           and "ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN" in dfx and "ModSounds.NUKE_FALL_TICK" not in dfx
           and "TrackDamageFx.repairStart(sl, here)" in be and "ModSounds.TRACK_REPAIR_USE" in dfx2 and "ModSounds.TRACK_REPAIR_END" in dfx2
           and "ModSounds.TRACK_SNAP" in dfx2 and "ModSounds.TRACK_HIT_SMALL" in dfx2 and "TrackDamageFx.destroyed(sl" in sscope
@@ -919,7 +1070,9 @@ def wiring():
           "中弹小 / 大口径 + 跳弹、打断、打烂各组随机），"
           "按车型 / 坐没坐车上选，发动机从停到响先放启动声、点着火再起循环" + (f"：{bad}" if bad else ""))
     rend = (SRC / "client/TrackRenderer.java").read_text(encoding="utf-8")
-    check("linkHide[k]" in rend and "sag(kind" in rend and "breakAt(" in rend and "tilt(model" in rend and "if (off)" in rend,
+    # M1 打坏的轮子歪在轴上挪进 TrackBones（渲染器照搬它的骨骼）
+    tilt_ok = "TrackBones.of(" in rend and "private double[] tilt(int i, double dz, double dy)" in (WHEEL / "TrackBones.java").read_text(encoding="utf-8")
+    check("linkHide[k]" in rend and "sag(kind" in rend and "breakAt(" in rend and tilt_ok and "if (off)" in rend,
           "损坏画面：断口跟着履带走、上段塌、打坏的轮子歪 / 黑、甩掉不画环带")
     for name, path in (("TrackDriveFx", SRC / "client/TrackDriveFx.java"), ("TrackDriveState", SRC / "client/TrackDriveState.java"),
                        ("TrackLoopSound", SRC / "client/TrackLoopSound.java"), ("TrackRepairClient", SRC / "client/TrackRepairClient.java"),
@@ -938,6 +1091,83 @@ def wiring():
               f"{name}: 只有一个顶层类、无枚举、无匿名类")
 
 
+
+BELT_HARNESS = r"""
+package com.yourname.radaraddon.vehicle.wheel;
+public class TrackBeltCheck {
+  public static void main(String[] a) {
+    System.out.println("R " + TrackBeltSpeed.row(new double[]{2.0, 2.0, 2.0, 2.0, 0.0}, 5) + " " + TrackBeltSpeed.row(new double[]{0, 0, 0}, 3)
+      + " " + TrackBeltSpeed.row(new double[]{-1.5, 0.2, -3.0, Double.NaN}, 4) + " " + TrackBeltSpeed.pick(2.0, -2.0));
+    // 2 m/s 走 100 tick，排尾格（主动轮，排里最后一格）第 20..79 tick 悬空（例：车尾挂在方块边外）、其余格着地：
+    // 履带声门关了几 tick、板相位走了多远（同 TrackBlockEntity.stepPlates：每 tick 带速 × 0.05 s）
+    long movingAt = Long.MIN_VALUE; int closed = 0; double travel = 0;
+    for (long t = 1000; t < 1100; t++) {
+      boolean rearOff = t >= 1020 && t < 1080;
+      double[] r = {2.0, 2.0, 2.0, 2.0, rearOff ? 0.0 : 2.0};
+      double belt = TrackBeltSpeed.row(r, 5);
+      travel += belt * 0.05;
+      if (Math.abs(belt) > TrackBeltSpeed.MOVING) movingAt = t;
+      if (!TrackBeltSpeed.clatterOn(t, movingAt)) closed++;
+    }
+    System.out.println("G " + closed + " " + travel + " " + (TrackBeltSpeed.clatterOn(5000, Long.MIN_VALUE) ? 1 : 0)
+      + " " + (TrackBeltSpeed.clatterOn(5000, 4960) ? 1 : 0) + " " + (TrackBeltSpeed.clatterOn(5000, 4959) ? 1 : 0));
+    System.out.println("V " + TrackBeltSpeed.clatterVolume(0) + " " + TrackBeltSpeed.clatterVolume(1.33) + " " + TrackBeltSpeed.clatterVolume(6.0)
+      + " " + TrackBeltSpeed.clatterVolume(-20) + " " + TrackBeltSpeed.clatterPitch(1.0) + " " + TrackBeltSpeed.clatterPitch(30));
+  }
+}
+"""
+
+
+def belt_unit(jdk):
+    """S1 履带声 / 板相位的带速（调生产 TrackBeltSpeed，纯 Java）：整排各格取绝对值最大（排尾格一格悬空不算停）；履带声门从没走过 = 关
+    （旧式 now − Long.MIN_VALUE 溢出算成刚走过）、停 40 tick 内开；音量开方（1.33 m/s ≥ 0.4，旧式 v / 6 只有 0.2）。
+    旧代码只看排尾格（visRoll）、没有 TrackBeltSpeed → 编译不过 → 记失败。"""
+    suffix = ".exe" if os.name == "nt" else ""
+    javac = str(Path(jdk) / "bin" / ("javac" + suffix)) if jdk else shutil.which("javac")
+    if not javac or not Path(javac).is_file():
+        javac = shutil.which("javac")
+    if not javac:
+        check(False, "javac available for TrackBeltSpeed unit test")
+        return
+    java = str(Path(javac).with_name("java" + suffix))
+    src = [WHEEL / f"{n}.java" for n in ["TrackBeltSpeed"]]
+    with tempfile.TemporaryDirectory(prefix="radar-track-belt-") as folder:
+        h = Path(folder) / "TrackBeltCheck.java"
+        h.write_text(BELT_HARNESS, encoding="utf-8")
+        missing = [p.name for p in src if not p.is_file()]
+        r = None if missing else subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, src), str(h)], capture_output=True, text=True)
+        if missing or r.returncode != 0:
+            check(False, "S1 TrackBeltSpeed 生产函数编译（row / clatterOn / clatterVolume）：" + (f"缺 {missing}" if missing else r.stderr[-600:]))
+            return
+        out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackBeltCheck"],
+                             check=True, capture_output=True, text=True).stdout
+    L = {line.split()[0]: [float(x) for x in line.split()[1:]] for line in out.splitlines() if line.strip()}
+    check(L["R"] == [2.0, 0.0, -3.0, 2.0], f"S1 一排带速 = 各格取绝对值最大（排尾格悬空 0、其余 2.0 → 2.0；全排 0 → 0；NaN 不算）：{L['R']}")
+    g = L["G"]
+    check(g[0] == 0 and abs(g[1] - 10.0) < 1e-9,
+          f"S1 排尾格悬空 60 tick、其余格着地 2 m/s：履带声门一直开（关 {g[0]:.0f} tick；旧式只看排尾格关 20 tick）、板相位走 {g[1]:.2f} m（= 10；旧式 4）")
+    check(g[2:] == [0.0, 1.0, 0.0], f"S1 履带声门：从没走过 = 关（旧式 now − Long.MIN_VALUE 溢出 = 开）、停 40 tick 内开、41 tick 关：{g[2:]}")
+    v = L["V"]
+    check(v[0] == 0.0 and v[1] >= 0.4 and abs(v[2] - 0.9) < 1e-12 and abs(v[3] - 0.9) < 1e-12 and abs(v[4] - 0.75) < 1e-12 and abs(v[5] - 1.35) < 1e-12,
+          f"S1 履带声音量按带速开方：0 → 0、1.33 m/s → {v[1]:.3f}（≥ 0.4；旧式 v / 6 × 0.9 = 0.20、车内 0.17）、≥ 6 m/s → 0.9；音调 0.7 + 0.05 v 夹 1.35")
+
+
+def belt_wiring():
+    """S1 接线：板相位（服务端 / 客户端）、履带声、HUD 车速都用整排带速；履带声门用 clatterOn；声音引擎丢掉的那份会换新的。"""
+    be = (WHEEL / "TrackBlockEntity.java").read_text(encoding="utf-8")
+    ds = text_or_empty(ROOT / "src/main/java/com/yourname/radaraddon/client/TrackDriveState.java")
+    fx = text_or_empty(ROOT / "src/main/java/com/yourname/radaraddon/client/TrackDriveFx.java")
+    ls = text_or_empty(ROOT / "src/main/java/com/yourname/radaraddon/client/TrackLoopSound.java")
+    check(be.count("p.advance(rowBelt() * HYDRO_TICK, restStepPx);") == 2 and "p.advance(visRoll" not in be and "public double rowBelt()" in be
+          and "TrackBeltSpeed.pick(v, c.visRoll)" in be,
+          "S1 板相位（服务端 stepPlates / 客户端 clientPlates）按整排带速 rowBelt 走，不再只看排尾格 visRoll（排尾格悬空时板不停）")
+    check("speed = Math.max(speed, Math.abs(lead.rowBelt()));" in ds and "speed > TrackBeltSpeed.MOVING" in ds
+          and "TrackBeltSpeed.clatterOn(now, st.movingAt)" in fx and "now - st.movingAt" not in fx,
+          "S1 履带声 / HUD 车速按整排带速，履带声门用 TrackBeltSpeed.clatterOn（不再 now − movingAt 溢出）")
+    check("!mc.getSoundManager().isActive(cur)" in fx and "TrackBeltSpeed.clatterVolume(state.speed)" in ls,
+          "S1 循环声：声音引擎没接 / 丢掉的那份（自己的 stopped 不会置）换新的；履带声音量按带速开方")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--jdk")
@@ -950,13 +1180,17 @@ def main():
     check(not probs, f"animcheck：穿模 / 脱开 / 相邻格 / 闪烁 {len(probs)} 条")
     java_parity(G, args.jdk or os.environ.get("JAVA_HOME"))
     hydro_unit(args.jdk or os.environ.get("JAVA_HOME"))
+    belt_unit(args.jdk or os.environ.get("JAVA_HOME"))
     bogie_checks(G, args.jdk or os.environ.get("JAVA_HOME"))
+    bones_checks(AC, args.jdk or os.environ.get("JAVA_HOME"))
     js_parity(G)
     js_bogie(G)
+    js_bones(G)
     kinematics(G)
     resources(G)
     wiring()
     bogie_wiring()
+    belt_wiring()
     # TR-6 G 碾压薄墙：判定函数 G1 / 线程边界 G2 / 仿真（tools/ai/test_track_crush.py）
     for ok, label in load("tr_crush", ROOT / "tools/ai/test_track_crush.py").run(args.jdk or os.environ.get("JAVA_HOME")):
         check(ok, "TR-6 G " + label)

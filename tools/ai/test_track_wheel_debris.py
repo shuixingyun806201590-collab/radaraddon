@@ -800,8 +800,10 @@ def static_checks():
                 and "else if (n == 1 && endGone && state == TrackDamage.OK) throwTrack(null);" in be
                 and "else if (slackMove >= TrackDamage.SLACK_THROW) throwTrack(null);" in be,
                 "H2 物理：端轮掉了那格的接地外形换成环带同一个折回圆、越障回到 1 格、没剩轮子的格不接地；单独一格整圈甩掉；诱导轮坏开 4 m 甩带照旧"))
-    rend = _text(SRC / "client/TrackRenderer.java")
-    out.append(('stubBone = p.type != TrackPose.MID && be.endGone() ? (p.type == TrackPose.FRONT_END ? "idler" : "sprocket") : null;' in rend
+    rend, bones = _text(SRC / "client/TrackRenderer.java"), _text(WHEEL / "TrackBones.java")
+    # M1 断轴骨骼由 TrackBones 定（臂对准断轴那段轴，test_track_assets 按模型几何核对）
+    out.append(("if (p.type != TrackPose.MID && endGone) b.stub = front ? IDLER : SPROCKET;" in bones
+                and "be.endGone()," in rend and "stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];" in rend
                 and "public void renderCubesOfBone(" in rend and "if (!TrackAxleCubes.axle(cube)) continue;" in rend
                 and "lost, goneF, goneR);" in rend and "if (loop == null) return 0;" in rend and "if (goneR) idlerDead = true;" in rend,
                 "H1/H2 车上：端轮掉了那格只画断轴（轮轴方块）、环带用缺端轮那一版（那头松垂）、上段塌不跟驱动张力"))
@@ -820,9 +822,9 @@ def static_checks():
                 "③ NBT 只新增（排尾格 TrackPlateDmg 受损板 / TrackBeltPhase 相位，存盘 + 同步）；老键 TrackBeltHp 照写照读，老档按格耐久由排尾格折到当时在那格的板上"))
     out.append(("broke = beltPlateHit(at, dmg);" in hit and "p.hit(lp, (at.y - y0) * 16.0, ((at.x - a.x) * bx + (at.z - a.z) * bz) * 16.0, dmg)" in bph
                 and "p.position(lp, k, q);" in bph and "c.beltHp = 0.0;" in bph and "c.breakHint = new Vec3(" in bph
-                and "TrackPlates.cellOf(q[1], lp.cells)" in bph and "if (rowState == TrackDamage.OK) p.advance(visRoll * HYDRO_TICK, restStepPx);" in step,
+                and "TrackPlates.cellOf(q[1], lp.cells)" in bph and "if (rowState == TrackDamage.OK) p.advance(rowBelt() * HYDRO_TICK, restStepPx);" in step,
                 "③ 打在履带板上：排尾格按命中点扣那块（离销近两块分）；某块到 0 → 它此刻所在的格记断、断口提示 = 它此刻的位置（排尾格照 TR-5 断带）；"
-                "相位按排尾格履带线速度走，断了 / 甩掉不走"))
+                "相位按这一排履带线速度走（S1 起整排带速 rowBelt，原来只看排尾格），断了 / 甩掉不走"))
     out.append(("repairPlatesHere(brokenHere);" in rep and "p.repairDeadNear(lp, rowIndex())" in be and "if (lead.plates != null) lead.plates.repairAll();" in rep
                 and "if (lead.plates != null) lead.plates.repairAll();" in now and "|| plateHp() < TrackDamage.FULL;" in be
                 and "Math.min(beltHp, plateHp())" in be,

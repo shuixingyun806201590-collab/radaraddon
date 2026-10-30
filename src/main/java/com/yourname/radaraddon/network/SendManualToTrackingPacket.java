@@ -57,7 +57,7 @@ public class SendManualToTrackingPacket {
                 for (var d : dests) {
                     if (d == null || d.kind() != NavalFcSlewBridge.HandoffDest.FCR) continue;
                     BlockEntity checkBe = AntennaIndex.existingBlockEntity(sl, d.pos());
-                    if (!(checkBe instanceof TrackingRadarBlockEntity radar)) continue;
+                    if (!(TrackingRadarBlockEntity.of(checkBe) instanceof TrackingRadarBlockEntity radar)) continue;
                     long lockId = ship;
                     if (lockId == 0L) {
                         lockId = VirtualTargetRegistry.createVirtualTarget(sl, pkt.pos, target);

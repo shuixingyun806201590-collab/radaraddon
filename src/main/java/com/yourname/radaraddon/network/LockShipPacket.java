@@ -124,14 +124,14 @@ public class LockShipPacket {
     /** 火控台本身、同船 LIVE_FCR、已 tick 的火控；最后才扫已有 BE（不新建）。 */
     private static TrackingRadarBlockEntity findTracking(Level level, BlockPos source) {
         BlockEntity atSource = ExistingBlockEntities.sensorAt(level, source);
-        if (atSource instanceof TrackingRadarBlockEntity track) {
+        if (TrackingRadarBlockEntity.of(atSource) instanceof TrackingRadarBlockEntity track) {
             return track;
         }
         if (level instanceof ServerLevel sl) {
             for (var d : NavalFcSlewBridge.handoffDests(sl, source)) {
                 if (d.kind() != NavalFcSlewBridge.HandoffDest.FCR) continue;
                 BlockEntity be = ExistingBlockEntities.sensorAt(sl, d.pos());
-                if (be instanceof TrackingRadarBlockEntity track) return track;
+                if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity track) return track;
             }
             long sid = ScanContext.ownShipId(sl, source);
             TrackingRadarBlockEntity best = null;
@@ -151,7 +151,7 @@ public class LockShipPacket {
         TrackingRadarBlockEntity[] found = {null};
         double[] nd = {Double.MAX_VALUE};
         ExistingBlockEntities.forEach(level, source, 64, 32, 64, be -> {
-            if (!(be instanceof TrackingRadarBlockEntity t) || t.isRemoved()) return;
+            if (!(TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity t) || t.isRemoved()) return;
             double dist = source.distSqr(t.getBlockPos());
             if (dist < nd[0]) {
                 nd[0] = dist;

@@ -109,6 +109,7 @@ public final class ShipNav {
 		if (e.getLevel() instanceof ServerLevel l) {
 			String world = TaovAirFlightBridge.worldKey(l);
 			MAPS.remove(world);
+			ShipDepth.forget(l);
 			HULLS.remove(world);
 			HULLS_AT.remove(world);
 		}

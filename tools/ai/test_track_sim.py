@@ -675,8 +675,9 @@ public class TrackSimProbe {
   double nl = Math.sqrt(nx * nx + ny * ny + nz * nz + nw * nw);
   qx = nx / nl; qy = ny / nl; qz = nz / nl; qw = nw / nl;
   for (int i = 0; i < 2 * N; i++) if (onAt(r, i)) spin[i] += r.rollSpeed()[i] / R * DT;
-  // TR-6 H R1 ③ 同服务端：排尾格履带线速度积分板相位（这一排完好时）
-  if (plates != null) for (int s = 0; s < 2; s++) if (plates[s] != null && unw[s] == null) plates[s].advance(r.rollSpeed()[s * N + N - 1] * DT, restStepS[s]);
+  // TR-6 H R1 ③ 同服务端：这一排履带线速度积分板相位（这一排完好时）；S1 起带速按整排（TrackBeltSpeed.row，原来只看排尾格）
+  if (plates != null) for (int s = 0; s < 2; s++) if (plates[s] != null && unw[s] == null)
+   plates[s].advance(TrackBeltSpeed.row(java.util.Arrays.copyOfRange(r.rollSpeed(), s * N, s * N + N), N) * DT, restStepS[s]);
   // 急刹：接地格里履带线速度 = 0（抱死）的比例
   if (speed() > 1.0 && brake >= 1) for (int i = 0; i < 2 * N; i++) if (onAt(r, i)) { slideSteps++; if (Math.abs(r.rollSpeed()[i]) < 1e-9) lockSteps++; }
   step++;
@@ -684,6 +685,7 @@ public class TrackSimProbe {
   if (chains != null) chainTick();
   if (measure) {
    if (step % 3 == 0) measureDraw();
+   if (unw[0] != null || unw[1] != null) for (int s = 0; s < 2; s++) frameCont(s);
    if (!Double.isNaN(stepEdge)) stepWindow(contactF.length() / mass / WheelTuning.G);
    peakAccelG = Math.max(peakAccelG, contactF.length() / mass / WheelTuning.G);
    maxUpVel = Math.max(maxUpVel, vel.y);
@@ -880,6 +882,74 @@ public class TrackSimProbe {
   }
  }
  /**
+  * C R9（用户 10-30「履带从诱导轮或者主动轮下落的时候那个动画帧数低」）：画面每帧连续。按渲染器的时序逐帧（60 Hz = 这里每一步）摆整条链：
+  * measureDraw 每 tick 摆的那份（离线验的就是它）记成快照（同客户端 TrackUnwindView.tick 推进完记的），之后三帧 partialTick f = 0、1/3、2/3
+  * 在上一份与这一份之间插值（TrackUnwind.render，同 TrackUnwindView.layout），车身位姿按两份快照的排架同样插值（MC 渲染落后一 tick）。
+  * 每块每帧挪的不该比这一 tick 里三帧挪的路程匀到 3 帧多：frameLump = 一 tick 里三帧中挪得最多那一帧 − 三帧路程和 / 3（m，取全程最大；
+  * 匀速直线 / 匀速绕圈 = 0；每 tick 一跳 = 2/3 × 跳的；一帧弹出去下一帧弹回来 = 1/3 × 弹的）。lumpN = 超过 2 cm 的块·tick 数。
+  * 环境变量 TR5_LIVE（开发对比用）= 按原来的渲染（每帧拿插值的输入现摆、车身按这一刻的位姿）量。
+  */
+ final double[] frameLump = new double[2];
+ final int[] lumpN = new int[2];
+ String lumpDbg = "";
+ double[][] lumpPrev = new double[2][], lumpTick = new double[2][];
+ double[][] lumpMax = new double[2][], lumpSum = new double[2][];
+ final int[] lumpCnt = new int[2];
+ /** drawUnwind 记快照时的排架（A = 上一 tick、B = 这一 tick；snapOf = 记的是哪一条链）。 */
+ double[][] snapFrA = new double[2][], snapFrB = new double[2][];
+ TrackUnwind[] snapOf = new TrackUnwind[2];
+ static final boolean LIVE_FRAMES = System.getenv("TR5_LIVE") != null;
+ void frameCont(int s) {
+  TrackUnwind u = unw[s];
+  if (u == null || thrown[s] != null || u.state() == TrackUnwind.NONE || u.state() == TrackUnwind.DONE || solved == null || snapOf[s] != u) { lumpPrev[s] = null; lumpTick[s] = null; lumpCnt[s] = 0; return; }
+  int k = (int) (step % 3);
+  double[] us = new double[N]; boolean[] lost = new boolean[N];
+  TrackLoop lp = rowLoop(s, us, lost);
+  rowGeom(u, us, lost, s);
+  int n = u.plates;
+  double[] ys = new double[n], zs = new double[n], rots = new double[n], wd = new double[6 * n];
+  int[] sl = new int[n];
+  double[] fr;
+  if (LIVE_FRAMES) {
+   // 原来：这一刻的车身位姿、f = 这一 tick 里第几步 / 3（tick 帧 k = 0 measureDraw 刚按同一位姿 refloor 过）
+   fr = rowFrame(s, solved);
+   if (k != 0) u.refloor(lp, fr, chainProbe(s));
+   u.layout(lp, k == 0 ? 1.0 : k / 3.0, fr, ys, zs, rots, sl, wd);
+  } else {
+   double f = k / 3.0;
+   double[] fa = snapFrA[s] == null || u.snapshots() < 2 ? snapFrB[s] : snapFrA[s], fb = snapFrB[s];
+   fr = new double[9];
+   for (int i = 0; i < 9; i++) fr[i] = fa[i] + (fb[i] - fa[i]) * f;
+   u.render(lp, f, fr, ys, zs, rots, sl, wd);
+  }
+  double[][] P = plateFrames(u, fr, ys, zs, rots, sl, wd);
+  double[] cur = new double[3 * n];
+  for (int j = 0; j < n; j++) { cur[3 * j] = P[j][0]; cur[3 * j + 1] = P[j][1]; cur[3 * j + 2] = P[j][2]; }
+  if (lumpPrev[s] != null && lumpPrev[s].length == cur.length) {
+   if (lumpMax[s] == null || lumpMax[s].length != n) { lumpMax[s] = new double[n]; lumpSum[s] = new double[n]; lumpCnt[s] = 0; }
+   for (int j = 0; j < n; j++) {
+    double d = Math.sqrt(sq(cur[3 * j] - lumpPrev[s][3 * j]) + sq(cur[3 * j + 1] - lumpPrev[s][3 * j + 1]) + sq(cur[3 * j + 2] - lumpPrev[s][3 * j + 2]));
+    lumpMax[s][j] = Math.max(lumpMax[s][j], d);
+    lumpSum[s][j] += d;
+   }
+   lumpCnt[s]++;
+   if (k == 0 && lumpCnt[s] == 3 && lumpTick[s] != null && lumpTick[s].length == cur.length) {
+    for (int j = 0; j < n; j++) {
+     double dt = Math.sqrt(sq(cur[3 * j] - lumpTick[s][3 * j]) + sq(cur[3 * j + 1] - lumpTick[s][3 * j + 1]) + sq(cur[3 * j + 2] - lumpTick[s][3 * j + 2]));
+     double lump = lumpMax[s][j] - lumpSum[s][j] / 3.0;
+     if (lump > 0.02) lumpN[s]++;
+     if (lump > frameLump[s]) { frameLump[s] = lump; lumpDbg = String.format(java.util.Locale.ROOT, "lump s=%d j=%d type=%d lump=%.3f path=%.3f tick=%.3f t=%.2f", s, j, (int) P[j][12], lump, lumpSum[s][j], dt, step * DT); }
+    }
+   }
+  }
+  if (k == 0) {
+   lumpTick[s] = cur;
+   if (lumpMax[s] != null) { java.util.Arrays.fill(lumpMax[s], 0.0); java.util.Arrays.fill(lumpSum[s], 0.0); }
+   lumpCnt[s] = 0;
+  }
+  lumpPrev[s] = cur;
+ }
+ /**
   * C R4 不粘轮（协调口径 10-30）：链头过了还在的那只端轮的顶（{@link TrackUnwind#pastTop}：上段没有链再拉着它）起第 2 tick 开始，这一段
   * 还按环带摆（ON_LOOP）的块数；clingMax = 每帧最大（应为 0：剩下那截从轮上滚落 / 滑落，不贴着轮子跟着转）。
   */
@@ -910,6 +980,9 @@ public class TrackSimProbe {
   double[] fr = rowFrame(s, b);
   u.refloor(lp, fr, chainProbe(s));
   u.layout(lp, 1.0, fr, ys, zs, rots, sl, wd);
+  // C R9 同客户端 TrackUnwindView.tick：这一 tick 的画面记下（frameCont 按渲染器每帧在两份之间插值）
+  u.snapshot(fr, ys, zs, rots, sl, wd);
+  snapFrA[s] = snapOf[s] == u ? snapFrB[s] : null; snapFrB[s] = fr; snapOf[s] = u;
   goneWrap += goneArc(s, us, ys, zs, sl, n);
   clingStep(s, u, sl);
   double[][] P = plateFrames(u, fr, ys, zs, rots, sl, wd);
@@ -1279,6 +1352,13 @@ public class TrackSimProbe {
   int cl = 0;
   for (int s : sides) cl = Math.max(cl, clingMax[s]);
   out(sc, "cling", cl);
+  double lu = 0;
+  for (int s : sides) if (s < 2) lu = Math.max(lu, frameLump[s]);
+  out(sc, "frameLump", lu);
+  int ln = 0;
+  for (int s : sides) if (s < 2) ln += lumpN[s];
+  out(sc, "lumpN", ln);
+  if (!lumpDbg.isEmpty()) System.out.println("D " + sc + " " + lumpDbg);
   out(sc, "hangTailN", hangN); out(sc, "hangPitchMin", hangPitchMin); out(sc, "hangPitchMax", hangPitchMax); out(sc, "hangLenRel", hangLenRel);
   out(sc, "hangPen", hangPen);
   if (!hangTailDbg.isEmpty()) System.out.println("D " + sc + " " + hangTailDbg);
@@ -2074,6 +2154,8 @@ public class TrackSimProbe {
  public static void main(String[] args) {
   for (int i = 0; i + 2 < args.length; i++) if (args[i].equals("shard")) { SHARD_K = Integer.parseInt(args[i + 1]); SHARD_N = Integer.parseInt(args[i + 2]); }
   sweepWorker = SHARD_K > 0 || System.getenv("TR5_ONLY") != null;
+  // C R9 原型对比：TR5_PBD = 滑落那截按位置约束链（TrackChainPbd）
+  TrackUnwind.PBD_CURL = System.getenv("TR5_PBD") != null;
   boolean dumping = args.length > 0 && args[0].equals("dump");
   if (!(args.length > 0 && args[0].equals("tr5")) && !sweepWorker) groundRamp();
   // --tr5：只跑 TR-5 断带链条场景（开发时快速看；完整验收跑全部）
@@ -3279,7 +3361,8 @@ public class TrackSimProbe {
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
-        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates", "WheelColumnMemo"]
+        "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates", "WheelColumnMemo", "TrackBeltSpeed",
+        "TrackChainPbd"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
@@ -3578,6 +3661,10 @@ GATES = [
     ("sprocketGone_", "cling", "<=", 0, "TR-5 C R4 不粘轮：链头过了还在的端轮顶（上段没链拉着）第 2 tick 起，这一段贴着环带跟着轮子转的块数 = 0（剩下那截从轮上滚落 / 滑落）"),
     ("lateIdlerGone_", "cling", "<=", 0, "TR-5 C R4 不粘轮：链头过了还在的端轮顶（上段没链拉着）第 2 tick 起，这一段贴着环带跟着轮子转的块数 = 0（剩下那截从轮上滚落 / 滑落）"),
     ("lateSprocketGone_", "cling", "<=", 0, "TR-5 C R4 不粘轮：链头过了还在的端轮顶（上段没链拉着）第 2 tick 起，这一段贴着环带跟着轮子转的块数 = 0（剩下那截从轮上滚落 / 滑落）"),
+] + [
+    (fam, "frameLump", "<=", 0.02, "TR-5 C R9 画面逐帧连续（用户 10-30「从端轮落下动画帧数低」）：按渲染器时序 60 Hz 逐帧摆整条链，一 tick 里三帧中挪得最多那帧 − 三帧路程 / 3 ≤ 2 cm（原来每帧拿插值的输入现摆：TR5_LIVE=1 量 0.10–1.19 m）")
+    for fam in ("unwind_", "unwindPit_", "unwindSync_", "unwindRev_", "unwindGround_", "unwindTurn_", "unwindPivot_", "idlerGone_", "sprocketGone_", "lateIdlerGone_", "lateSprocketGone_")
+] + [
     ("unwind_", "hangPitchMin", ">=", 60, "TR-5 C R5 链头吊在支承边那一截（协调口径 10-30）：每块俯仰 ≥ 60°（真垂着，不许浅角架空）"),
     ("unwind_", "hangPitchMax", "<=", 83.08, "TR-5 C R5 链头吊着那截：每块俯仰 ≤ MAX_PITCH（1.45 rad）"),
     ("unwind_", "hangLenRel", "<=", 0.999, "TR-5 C R5 链头吊着那截：总长 < 落差（够得着就该躺下）"),

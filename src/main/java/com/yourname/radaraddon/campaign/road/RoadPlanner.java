@@ -22,8 +22,9 @@ public final class RoadPlanner {
     private final RoadParams p;
     private final RoadGraph result = new RoadGraph();
     private final long started = System.nanoTime();
-    private int phase = INIT, pairIndex, tries, totalExpansions;
-    private List<int[]> pairs = new ArrayList<>();
+    private volatile int phase = INIT, pairIndex;
+    private int tries, totalExpansions;
+    private volatile List<int[]> pairs = new ArrayList<>();
     /** Pairs [0, mstPairs) are tree edges (always routed); the rest close loops and may be dropped when already served. */
     private int mstPairs;
     private RoadMask reuse, reuseCoarse;
@@ -34,7 +35,7 @@ public final class RoadPlanner {
     public RoadPlanner(List<RoadVertex> vertices, RoadGraph previous, RoadTerrain terrain, RoadParams p) {
         this.vertices = new ArrayList<>(vertices);
         this.previous = previous;
-        this.heights = new RoadHeights(terrain, p.cell);
+        this.heights = new RoadHeights(terrain, p.cell, new RoadHeights.Columns(), p);
         this.p = p;
     }
 
@@ -98,6 +99,9 @@ public final class RoadPlanner {
                 }
             }
         }
+        land = new int[vertices.size()];
+        for (int i = 0; i < land.length; i++) land[i] = i;
+        for (int k : kept) RoadTopology.union(land, k / 4096, k % 4096);
         int[] treeCount = new int[1];
         pairs = RoadTopology.plan(vertices, kept, p, treeCount);
         mstPairs = treeCount[0];
@@ -114,43 +118,99 @@ public final class RoadPlanner {
     }
 
     /** Coarse cells are COARSE× the fine cell: the coarse pass finds a corridor on few probes, the fine pass refines inside it. */
-    static final int COARSE = 4, CORRIDOR = 2;
+    static final int COARSE = 4;
     private RoadRouter coarse;
     private RoadHeights coarseHeights;
     private RoadMask corridor;
+    private boolean wide, ferryMode;
+    private Set<Long> coarseForbidden = new HashSet<>();
+    private int edgeProbes0 = -1;
+    /** Vertices joined by land roads (planned or kept, not ferries) and component pairs a short-crossing search failed between. */
+    private int[] land;
+    private final List<int[]> separated = new ArrayList<>();
+    /** Live progress for /campaign roads status (written by the planning thread, read by the server thread). */
+    private volatile String stage = "init";
+    private volatile double edgeProgress;
+
 
     private void routeSlice(long until) {
         if (pairIndex >= pairs.size()) { phase = DONE; finish(); return; }
         int[] pr = pairs.get(pairIndex);
         RoadVertex a = vertices.get(pr[0]), b = vertices.get(pr[1]);
-        if (coarseHeights == null) coarseHeights = new RoadHeights(heights.terrain(), p.cell * COARSE);
+        if (coarseHeights == null) coarseHeights = heights.withCell(p.cell * COARSE);
+        if (edgeProbes0 < 0) {
+            edgeProbes0 = heights.probes();
+            // the search for a short crossing already failed between these land components: do not flood them again
+            if (!p.mut(RoadParams.MUT_FULL_GRID) && separated(pr[0], pr[1])) {
+                if (pairIndex >= mstPairs) { log.append("separated ").append(a).append('-').append(b).append(", loop dropped\n"); next(); return; }
+                log.append("separated ").append(a).append('-').append(b).append(", ferry route\n");
+                ferryMode = true;
+            }
+        }
         while (System.nanoTime() < until) {
+            if (!p.mut(RoadParams.MUT_FULL_GRID) && heights.probes() - edgeProbes0 > p.maxEdgeProbes) { unroutable(a, b, "probe budget " + (heights.probes() - edgeProbes0)); return; }
             // stage 1: coarse corridor
-            if (router == null && corridor == null && coarse == null && true) {
-                Set<Long> coarseForbidden = new HashSet<>();
-                for (long k : forbidden) coarseForbidden.add(RoadHeights.key(Math.floorDiv((int) (k >> 32), COARSE), Math.floorDiv((int) k, COARSE)));
-                coarse = new RoadRouter(coarseHeights, p, reuseCoarse, coarseForbidden, coarseHeights.cellOf(a.x), coarseHeights.cellOf(a.z), coarseHeights.cellOf(b.x), coarseHeights.cellOf(b.z)).avoid(avoid(a, b));
+            if (router == null && corridor == null && coarse == null) {
+                coarse = new RoadRouter(coarseHeights, p, reuseCoarse, coarseForbidden, coarseHeights.cellOf(a.x), coarseHeights.cellOf(a.z), coarseHeights.cellOf(b.x), coarseHeights.cellOf(b.z))
+                        .avoid(avoid(a, b)).weight(pairIndex >= mstPairs ? p.loopHeuristicWeight : p.heuristicWeight);
+                if (p.mut(RoadParams.MUT_FULL_GRID)) coarse.limit(p.maxExpansions);
+                else {
+                    // bounded by the pair's length: a search that floods a land component looking for a short crossing gives up early
+                    int cells = (int) Math.ceil(a.dist(b) / (p.cell * COARSE));
+                    coarse.limit(p.coarseMaxExpansions).probeLimit(Math.max(3000, cells * p.coarseProbesPerCell)).ferry(ferryMode);
+                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) coarse.spanLimit(p.bridgeMaxSpan);
+                }
+                stage = ferryMode ? "coarse-ferry" : "coarse";
             }
             if (coarse != null) {
-                if (!coarse.step(256)) continue;
+                boolean fin = coarse.step(256);
+                edgeProgress = 0.3 * coarse.progress();
+                if (!fin) continue;
                 totalExpansions += coarse.expansions();
                 if (coarse.found()) {
-                    corridor = new RoadMask();
-                    for (int[] c : coarse.path()) for (int dx = -CORRIDOR; dx <= CORRIDOR; dx++) for (int dz = -CORRIDOR; dz <= CORRIDOR; dz++) corridor.set(c[0] + dx, c[1] + dz);
-                } else log.append("coarse miss ").append(a).append('-').append(b).append('\n');
+                    coarsePath = coarse.path();
+                    corridor = corridorOf(coarsePath, p.corridor);
+                    wide = false;
+                } else if (p.mut(RoadParams.MUT_FULL_GRID)) log.append("coarse miss ").append(a).append('-').append(b).append('\n');
+                else if (!ferryMode) { // no way round with crossings ≤ bridgeMaxSpan within budget: route over the water, ferry gap
+                    separated.add(new int[]{pr[0], pr[1]});
+                    if (pairIndex >= mstPairs) { // a loop that needs a ferry adds no redundancy
+                        log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", loop dropped\n");
+                        coarse = null;
+                        next();
+                        return;
+                    }
+                    log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", ferry route\n");
+                    ferryMode = true;
+                    coarse = null;
+                    continue;
+                } else { unroutable(a, b, "coarse miss after " + coarse.expansions()); coarse = null; return; }
                 coarse = null;
             }
             if (router == null) {
                 router = new RoadRouter(heights, p, reuse, forbidden, heights.cellOf(a.x), heights.cellOf(a.z), heights.cellOf(b.x), heights.cellOf(b.z)).avoid(avoid(a, b));
-                if (corridor != null && tries < p.rerouteTries) router.corridor(corridor, COARSE); // the last re-route searches the whole grid
+                // RD-1 searched the whole zone on the last re-route; RD-2 keeps every fine search inside a corridor
+                if (corridor != null && !(p.mut(RoadParams.MUT_FULL_GRID) && tries >= p.rerouteTries)) router.corridor(corridor, COARSE);
+                if (!p.mut(RoadParams.MUT_FULL_GRID)) {
+                    router.weight(pairIndex >= mstPairs ? p.loopHeuristicWeight : p.fineHeuristicWeight).ferry(ferryMode);
+                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) router.spanLimit(p.bridgeMaxSpan);
+                } else router.weight(p.heuristicWeight);
+                stage = (ferryMode ? "ferry-" : "") + (wide ? "fine-wide" : tries > 0 ? "fine-reroute" + tries : "fine");
             }
-            if (!router.step(256)) continue;
+            boolean fin = router.step(256);
+            edgeProgress = 0.3 + 0.7 * router.progress();
+            if (!fin) continue;
             totalExpansions += router.expansions();
-            if (!router.found() && corridor != null) { // the corridor was too tight (forbidden cells, cliffs the coarse grid missed): search freely
-                log.append("corridor miss ").append(a).append('-').append(b).append('\n');
-                corridor = null;
-                router = new RoadRouter(heights, p, reuse, forbidden, heights.cellOf(a.x), heights.cellOf(a.z), heights.cellOf(b.x), heights.cellOf(b.z)).avoid(avoid(a, b));
-                continue;
+            if (!router.found() && corridor != null) { // the corridor was too tight (forbidden cells, cliffs the coarse grid missed)
+                log.append("corridor miss ").append(a).append('-').append(b).append(wide ? " (wide)" : "").append('\n');
+                if (p.mut(RoadParams.MUT_FULL_GRID)) { // old: search freely
+                    corridor = null;
+                    router = new RoadRouter(heights, p, reuse, forbidden, heights.cellOf(a.x), heights.cellOf(a.z), heights.cellOf(b.x), heights.cellOf(b.z)).avoid(avoid(a, b));
+                    continue;
+                }
+                if (!wide && coarsePath != null) { corridor = corridorOf(coarsePath, p.corridorWide); wide = true; router = null; continue; }
+                if (!ferryMode && pairIndex >= mstPairs) { log.append("fine miss ").append(a).append('-').append(b).append(", loop dropped\n"); next(); return; }
+                if (!ferryMode) { log.append("fine miss ").append(a).append('-').append(b).append(", ferry route\n"); ferryMode = true; router = null; corridor = null; coarsePath = null; wide = false; continue; }
             }
             RoadEdge e = new RoadEdge();
             e.id = result.nextEdge++;
@@ -174,30 +234,92 @@ public final class RoadPlanner {
                     return;
                 }
             }
+            stage = "profile";
             densify(e, cells, a, b);
             // bridge spans over water: re-route round a crossing longer than the limit, else leave it unbuilt (ferry)
             int[] span = longestWaterSpan(e);
             if (span[0] > p.bridgeMaxSpan && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) {
-                if (tries < p.rerouteTries) {
-                    for (int i = span[1]; i <= span[2]; i++) forbidden.add(RoadHeights.key(heights.cellOf(e.px[i]), heights.cellOf(e.pz[i])));
+                if (tries < p.rerouteTries && !ferryMode) {
+                    // forbid the crossing on both grids and find a new corridor (cheap coarse search), never the whole zone
+                    for (int i = span[1]; i <= span[2]; i++) {
+                        forbidden.add(RoadHeights.key(heights.cellOf(e.px[i]), heights.cellOf(e.pz[i])));
+                        coarseForbidden.add(RoadHeights.key(coarseHeights.cellOf(e.px[i]), coarseHeights.cellOf(e.pz[i])));
+                    }
                     tries++;
                     result.nextEdge--;
                     router = null;
                     corridor = null;
+                    coarsePath = null;
+                    wide = false;
                     log.append("reroute ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
                     continue;
                 }
-                e.kind = new byte[e.px.length];
-                for (int i = span[1]; i <= span[2]; i++) e.kind[i] = RoadKind.GAP;
-                e.state = RoadEdge.FERRY;
-                log.append("ferry ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
+                if (span[0] <= p.builtSpan()) { // RD-3: no detour avoids it, but it is short enough for a sea bridge (piers to the floor)
+                    e.state = RoadEdge.PLANNED;
+                    log.append("sea bridge ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
+                } else {
+                    e.kind = new byte[e.px.length];
+                    for (int[] w : waterSpans(e)) if (w[0] > p.builtSpan()) for (int i = w[1]; i <= w[2]; i++) e.kind[i] = RoadKind.GAP; // every over-long crossing, not just the longest
+                    e.state = RoadEdge.FERRY;
+                    log.append("ferry ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
+                }
             } else e.state = RoadEdge.PLANNED;
             RoadProfile.design(e, heights, p);
             result.edges.add(e);
-            for (int[] c : RoadRouter.touched(cells)) { reuse.set(c[0], c[1]); reuseCoarse.set(Math.floorDiv(c[0], COARSE), Math.floorDiv(c[1], COARSE)); }
+            if (e.state == RoadEdge.FERRY) { // the water gap is not road: a later route must not ride it as one
+                for (int i = 0; i < e.px.length; i++) if (e.kind[i] != RoadKind.GAP) { int cx = heights.cellOf(e.px[i]), cz = heights.cellOf(e.pz[i]); reuse.set(cx, cz); reuseCoarse.set(Math.floorDiv(cx, COARSE), Math.floorDiv(cz, COARSE)); }
+            } else for (int[] c : RoadRouter.touched(cells)) { reuse.set(c[0], c[1]); reuseCoarse.set(Math.floorDiv(c[0], COARSE), Math.floorDiv(c[1], COARSE)); }
+            if (e.state == RoadEdge.PLANNED) RoadTopology.union(land, pr[0], pr[1]);
             next();
             return;
         }
+    }
+
+    private List<int[]> coarsePath;
+
+    private static RoadMask corridorOf(List<int[]> path, int half) {
+        RoadMask m = new RoadMask();
+        for (int[] c : path) for (int dx = -half; dx <= half; dx++) for (int dz = -half; dz <= half; dz++) m.set(c[0] + dx, c[1] + dz);
+        return m;
+    }
+
+    private boolean separated(int i, int j) {
+        int ri = RoadTopology.find(land, i), rj = RoadTopology.find(land, j);
+        for (int[] s : separated) {
+            int sa = RoadTopology.find(land, s[0]), sb = RoadTopology.find(land, s[1]);
+            if ((sa == ri && sb == rj) || (sa == rj && sb == ri)) return true;
+        }
+        return false;
+    }
+
+    private void unroutable(RoadVertex a, RoadVertex b, String why) {
+        RoadEdge e = new RoadEdge();
+        e.id = result.nextEdge++;
+        e.a = a.id; e.b = b.id; e.straight = a.dist(b); e.state = RoadEdge.UNROUTABLE;
+        log.append("unroutable ").append(a).append('-').append(b).append(' ').append(why).append('\n');
+        result.edges.add(e);
+        next();
+    }
+
+    /** Live progress line: stage of the current pair, its 0..1 progress, probes and A* expansions so far. */
+    public String stage() {
+        return stage;
+    }
+
+    /** Fraction of the job done (pairs done + the current pair's front progress), 0..1. */
+    public double fraction() {
+        int total = pairs.size();
+        if (phase == DONE) return 1;
+        if (total == 0) return 0;
+        return Math.min(1, (pairIndex + edgeProgress) / total);
+    }
+
+    public int expansionsSoFar() {
+        int live = 0;
+        RoadRouter r = router, c = coarse;
+        if (r != null) live += r.expansions();
+        if (c != null) live += c.expansions();
+        return totalExpansions + live;
     }
 
     /** Aprons of every vertex but the two ends, as (x, z, radius) discs the router keeps out of. */
@@ -234,20 +356,34 @@ public final class RoadPlanner {
         router = null;
         coarse = null;
         corridor = null;
+        coarsePath = null;
+        wide = false;
+        ferryMode = false;
         forbidden = new HashSet<>();
+        coarseForbidden = new HashSet<>();
+        edgeProbes0 = -1;
+        edgeProgress = 0;
         if (pairIndex >= pairs.size()) { phase = DONE; finish(); }
     }
 
     /** {length in blocks, first index, last index} of the longest run of deep-water waypoints. */
     int[] longestWaterSpan(RoadEdge e) {
-        int best = 0, bs = -1, be = -1, runStart = -1;
+        int[] best = {0, -1, -1};
+        for (int[] w : waterSpans(e)) if (w[0] > best[0]) best = w;
+        return best;
+    }
+
+    /** Every run of deep-water waypoints as {length in blocks, first index, last index}. */
+    List<int[]> waterSpans(RoadEdge e) {
+        List<int[]> out = new ArrayList<>();
+        int runStart = -1;
         double run = 0;
         for (int i = 0; i <= e.px.length; i++) {
             boolean deep = i < e.px.length && heights.fine(e.px[i], e.pz[i])[1] - heights.fine(e.px[i], e.pz[i])[0] > p.shallowFill;
             if (deep) { if (runStart < 0) { runStart = i; run = 0; } else run += Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]); }
-            else if (runStart >= 0) { int len = (int) Math.round(run) + p.cell; if (len > best) { best = len; bs = runStart; be = i - 1; } runStart = -1; }
+            else if (runStart >= 0) { out.add(new int[]{(int) Math.round(run) + p.cell, runStart, i - 1}); runStart = -1; }
         }
-        return new int[]{best, bs, be};
+        return out;
     }
 
     private void finish() {

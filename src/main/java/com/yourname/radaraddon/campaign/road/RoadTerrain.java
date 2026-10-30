@@ -13,6 +13,14 @@ public interface RoadTerrain {
     /** Player ground, campaign exclusions, deny zones, fallout: the road never enters. */
     boolean blocked(int x, int z);
 
+    /**
+     * {floor, surface} of one column. A generator probe is one noise column for both (RD-2: getBaseColumn ≈ 2.5 ms on vanilla
+     * 1.20.1 vs 2 × getBaseHeight ≈ 4.5 ms); the default asks the two heights separately (cheap terrains, loaded chunks).
+     */
+    default int[] column(int x, int z) {
+        return new int[]{floor(x, z), surface(x, z)};
+    }
+
     default int waterDepth(int x, int z) {
         return Math.max(0, surface(x, z) - floor(x, z));
     }

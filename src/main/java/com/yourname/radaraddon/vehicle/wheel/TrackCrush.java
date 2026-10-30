@@ -6,7 +6,7 @@ package com.yourname.radaraddon.vehicle.wheel;
  * <ul>
  *   <li>候选（物理线程，{@link TrackCrushScan}）：履带格接地法线是墙面（竖直分量 &lt; {@link WheelTuning#TRACK_CLIMB_NORMAL_UP}，
  *       同求解器）且朝墙速度 vn = −v·n &gt; {@link #SPEED_MIN} → 记下墙那一格（{@link #cell}）；</li>
- *   <li>判定（主线程，{@link TrackCrushService} 读好方块事实 {@link TrackCrushBlock} 后调 {@link #decide}）：从接触那格往上连续
+ *   <li>判定（主线程，{@link TrackCrushPlan} 按 {@link TrackCrushWorld} 读好方块事实 {@link TrackCrushBlock} 后调 {@link #decide}）：从接触那格往上连续
  *       {@link #eligible 合格}的方块（至多 {@link #COLUMN_MAX} 格、不超过船顶）算一列，整列一起拆或不拆。</li>
  * </ul>
  * TR-6 G R1（用户 10-29 试玩：「速度过于逆天了 我的意思是这种一层的不需要什么速度就能碾 但是那种双层以上的就要根据速度了」）按墙厚分级：
@@ -39,8 +39,8 @@ public final class TrackCrush {
 	public static final int COLUMN_MAX = 4;
 	/** 同一格判过以后多少 tick 不再判。 */
 	public static final int COOLDOWN_TICKS = 20;
-	/** 每船队列上限（每格每 tick 一条）。 */
-	public static final int QUEUE_MAX = 32;
+	/** 每船队列上限（每格每 tick 一条；G R2 车体正面一段墙几十格）。 */
+	public static final int QUEUE_MAX = 128;
 	/** 候选在队列里放超过这么久（主线程卡顿）就丢掉 ns：车早不在那儿了。 */
 	public static final long STALE_NANOS = 500_000_000L;
 	/**
@@ -198,12 +198,12 @@ public final class TrackCrush {
 
 	/**
 	 * 拆完以后给车的速度变化 m/s（沿 d）：把朝墙速度从现在的 now 变成 target = √(u² − 2C/m)。候选提前一点记下时墙在车到之前就拆了，
-	 * 这里是减速；车已被硬接触 / 方块碰撞刹停、弹回（离线仿真：正撞 4 m/s 两个物理步内停住）时是"还回去"一部分。夹在 ±u0
-	 * （撞墙时的朝墙速度）以内。
+	 * 这里是减速；车已被硬接触 / 方块碰撞刹停、弹回（离线仿真：正撞 4 m/s 两个物理步内停住；G R2 车体方块顶墙弹回 −1.2 m/s）时是
+	 * "还回去"。夹在 [−u0, target + u0]（u0 = 撞墙时的朝墙速度；弹回不会比撞上来还快，所以最多把弹回的那份和 target 一起还回去）。
 	 */
 	public static double restore(double target, double now, double u0) {
 		double dv = target - now;
-		if (!Double.isFinite(dv) || !(u0 > 0)) return 0.0;
-		return Math.max(-u0, Math.min(u0, dv));
+		if (!Double.isFinite(dv) || !(u0 > 0) || !Double.isFinite(target)) return 0.0;
+		return Math.max(-u0, Math.min(target + u0, dv));
 	}
 }

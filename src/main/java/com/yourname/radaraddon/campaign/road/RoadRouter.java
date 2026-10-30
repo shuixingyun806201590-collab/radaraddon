@@ -33,6 +33,19 @@ public final class RoadRouter {
     /** Discs (block x, block z, radius) the route must not enter: the aprons of vertices that are not this edge's ends. */
     private double[][] avoid = new double[0][];
     private final int sx, sz, gx, gz;
+    /** Block size of this router's cells (8 fine, 32 coarse); every length, grade and heuristic is in blocks. */
+    private final int cellSize;
+    private double hWeight;
+    private int limit;
+    private double startH, bestH;
+    /** Longest run of deep water a path may cross (blocks), 0 = no limit; set by {@link #spanLimit}. */
+    private int spanLimit;
+    /** Set by moveCost: the move ends over (or crosses) water deeper than shallowFill. */
+    private boolean lastDeep;
+    /** Generator columns this search may fetch (0 = no limit); expansions over memoised cells are cheap, probes are not. */
+    private int probeLimit, probes0 = -1;
+    /** Ferry route: the crossing will not be built, so water is priced like rough ground and the search goes nearly straight. */
+    private boolean ferry;
     private final HashMap<Long, RoadNode> nodes = new HashMap<>();
     private final PriorityQueue<RoadNode> open = new PriorityQueue<>((a, b) -> Double.compare(a.f, b.f));
     private RoadNode goal;
@@ -45,10 +58,54 @@ public final class RoadRouter {
         this.reuse = reuse;
         this.forbidden = forbidden == null ? new HashSet<>() : forbidden;
         this.sx = sx; this.sz = sz; this.gx = gx; this.gz = gz;
+        this.cellSize = p.mut(RoadParams.MUT_COARSE_AS_FINE) ? p.cell : heights.cell();
+        this.hWeight = p.mut(RoadParams.MUT_ADMISSIBLE_H) ? 1.0 : Math.max(1.0, p.heuristicWeight);
+        this.limit = p.maxExpansions;
+        startH = bestH = Math.hypot(sx - gx, sz - gz) * cellSize;
         RoadNode s = node(sx, sz);
         s.g = 0;
         s.f = h(sx, sz);
         open.add(s);
+    }
+
+    /** Heuristic weight of this search (≥ 1; the admissible-heuristic mutation keeps 1.0). Call before the first step. */
+    public RoadRouter weight(double w) {
+        if (!p.mut(RoadParams.MUT_ADMISSIBLE_H)) {
+            hWeight = Math.max(1.0, w);
+            for (RoadNode n : open) n.f = n.g + h(n.cx, n.cz);
+        }
+        return this;
+    }
+
+    public RoadRouter probeLimit(int columns) {
+        this.probeLimit = columns;
+        return this;
+    }
+
+    public RoadRouter ferry(boolean on) {
+        this.ferry = on;
+        return this;
+    }
+
+    /** Expansion cap of this search (default {@link RoadParams#maxExpansions}). */
+    public RoadRouter limit(int expansions) {
+        this.limit = expansions;
+        return this;
+    }
+
+    /**
+     * Prunes paths whose continuous deep-water run would exceed {@code blocks} (RD-2): the coarse corridor search then never picks a
+     * crossing longer than the bridge limit, instead of finding one, forbidding it and searching again until the whole land
+     * component is flooded. Per-cell labels, so it is a heuristic prune, not an exact constrained shortest path.
+     */
+    public RoadRouter spanLimit(int blocks) {
+        this.spanLimit = blocks;
+        return this;
+    }
+
+    /** 0..1: how far toward the goal the search front has got (straight-line, for progress / ETA only). */
+    public double progress() {
+        return found ? 1 : startH <= 0 ? 1 : Math.max(0, Math.min(1, 1 - bestH / startH));
     }
 
     public RoadRouter avoid(double[][] discs) {
@@ -58,7 +115,7 @@ public final class RoadRouter {
 
     private boolean avoided(int cx, int cz) {
         if (avoid.length == 0) return false;
-        double x = cx * (double) p.cell + p.cell / 2.0, z = cz * (double) p.cell + p.cell / 2.0;
+        double x = cx * (double) cellSize + cellSize / 2.0, z = cz * (double) cellSize + cellSize / 2.0;
         for (double[] a : avoid) if (Math.hypot(x - a[0], z - a[1]) < a[2]) return true;
         return false;
     }
@@ -75,7 +132,7 @@ public final class RoadRouter {
     }
 
     private double h(int cx, int cz) {
-        return Math.hypot(cx - gx, cz - gz) * p.cell;
+        return Math.hypot(cx - gx, cz - gz) * cellSize * hWeight;
     }
 
     /** Runs up to {@code n} expansions; true when finished (found or failed). */
@@ -87,17 +144,24 @@ public final class RoadRouter {
             if (cur.closed) continue;
             cur.closed = true;
             if (cur.cx == gx && cur.cz == gz) { goal = cur; done = found = true; return true; }
-            if (++expansions > p.maxExpansions) { done = true; return true; }
+            if (++expansions > limit) { done = true; return true; }
+            if (probes0 < 0) probes0 = heights.probes();
+            if (probeLimit > 0 && heights.probes() - probes0 > probeLimit) { done = true; return true; }
+            double rest = Math.hypot(cur.cx - gx, cur.cz - gz) * cellSize;
+            if (rest < bestH) bestH = rest;
             for (int d = 0; d < 16; d++) {
                 int nx = cur.cx + DX[d], nz = cur.cz + DZ[d];
                 RoadNode nb = nodes.get(RoadHeights.key(nx, nz));
                 if (nb != null && nb.closed) continue;
                 double c = moveCost(cur.cx, cur.cz, d);
                 if (c == Double.POSITIVE_INFINITY) continue;
+                double wet = lastDeep ? cur.wet + LEN[d] * cellSize : 0;
+                if (spanLimit > 0 && lastDeep && wet + cellSize > spanLimit) continue;
                 double g = cur.g + c;
                 if (nb == null) nb = node(nx, nz);
                 if (g < nb.g) {
                     nb.g = g;
+                    nb.wet = wet;
                     nb.f = g + h(nx, nz);
                     nb.parent = cur;
                     open.add(nb);
@@ -114,17 +178,21 @@ public final class RoadRouter {
     }
 
     double moveCost(int cx, int cz, int d) {
+        lastDeep = false;
         int nx = cx + DX[d], nz = cz + DZ[d];
         if (corridor != null && !corridor.test(Math.floorDiv(nx, corridorScale), Math.floorDiv(nz, corridorScale))) return Double.POSITIVE_INFINITY;
+        // no-go tests are pure math: they come before the generator probe (a noise column per new cell)
+        if (!p.mut(RoadParams.MUT_NO_BLOCKED) && heights.blocked(nx, nz)) return Double.POSITIVE_INFINITY;
+        if (forbidden.contains(RoadHeights.key(nx, nz)) || avoided(nx, nz)) return Double.POSITIVE_INFINITY;
         int[] h1 = heights.at(nx, nz);
         if (h1[2] != 0 && !p.mut(RoadParams.MUT_NO_BLOCKED)) return Double.POSITIVE_INFINITY;
         if (forbidden.contains(RoadHeights.key(nx, nz)) || avoided(nx, nz)) return Double.POSITIVE_INFINITY;
-        double len = LEN[d] * p.cell;
+        double len = LEN[d] * cellSize;
         // cells the segment crosses, in order: a knight move passes two intermediate cells, a diagonal none (corner)
         int steps = LEN[d] > 1.5 ? 3 : 1;
         int[] prev = heights.at(cx, cz);
         // an existing road cell is driven on as it is: no new bridge, cut or fill to price (its own grade was checked when it was planned)
-        if (!p.mut(RoadParams.MUT_NO_REUSE) && reuse != null && reuse.test(nx, nz) && reuse.test(cx, cz)) return len;
+        if (!p.mut(RoadParams.MUT_NO_REUSE) && reuse != null && reuse.test(nx, nz) && reuse.test(cx, cz)) return len; // an existing bridge is not a new crossing
         double cost = p.newRoadCost * len + p.wobble * len * wobble(nx, nz);
         int worstDepth = 0;
         double ground = 0;          // follow the terrain cell by cell (cut/fill at each step)
@@ -136,6 +204,8 @@ public final class RoadRouter {
             else {
                 int ax = DX[d], az = DZ[d], sx = Integer.signum(ax), sz = Integer.signum(az);
                 int ix = s == 1 ? (Math.abs(ax) == 2 ? cx + sx : cx) : cx + sx, iz = s == 1 ? (Math.abs(az) == 2 ? cz + sz : cz) : cz + sz;
+                if (!p.mut(RoadParams.MUT_NO_BLOCKED) && heights.blocked(ix, iz)) return Double.POSITIVE_INFINITY;
+                if (forbidden.contains(RoadHeights.key(ix, iz))) return Double.POSITIVE_INFINITY;
                 cur = heights.at(ix, iz);
                 if (cur[2] != 0 && !p.mut(RoadParams.MUT_NO_BLOCKED)) return Double.POSITIVE_INFINITY;
                 if (forbidden.contains(RoadHeights.key(ix, iz))) return Double.POSITIVE_INFINITY;
@@ -168,7 +238,8 @@ public final class RoadRouter {
         }
         if (!groundOk && span == Double.POSITIVE_INFINITY && !p.mut(RoadParams.MUT_NO_GRADE)) return Double.POSITIVE_INFINITY;
         cost += groundOk ? Math.min(ground, span) : span;
-        if (worstDepth > p.shallowFill) cost += p.bridgeWeight * len;
+        lastDeep = worstDepth > p.shallowFill;
+        if (worstDepth > p.shallowFill) cost += (ferry ? 1.0 : p.bridgeWeight) * len;
         else if (worstDepth > 0) cost += p.causewayWeight * worstDepth * len;
         return cost;
     }

@@ -2,7 +2,7 @@
 
 - 用途：Grok 4.6 从这个提交构建部署后，用户/测试者按本表进游戏逐条验。上一条部署记录是 `705981b7`（10-27 0.1.4），以下是之后合入、**游戏内都还没验**的内容。
 - **不在本版本**：地面 AI 坦克 GV（`feat/gv-int`，等 GV-5）、SH-4 AI 舰核心集成 TAOV 全部 AI 方块（进行中）、PL-008 A3 美术（进行中）。RD-1 路网、PL-008 雷达操作台第一期、GAL-2 米露教程 17 章已于 10-29 下午合入（见 D 段）。
-- 通道协议：主通道 **373**、履带 `radaraddon:track` **4**、ext **8**、操作台 `radaraddon:console` **7**、旋翼 `radaraddon:rotor` 1。**服务端与所有客户端必须同一个 jar，全部退出再进。**
+- 通道协议：主通道 **374**、履带 `radaraddon:track` **4**、ext **8**、操作台 `radaraddon:console` **9**、旋翼 `radaraddon:rotor` 1。**服务端与所有客户端必须同一个 jar，全部退出再进。**
 - 构建注意：BAL-1、DIM-1 等几张卡在子会话里没跑完整 Gradle 编译，`reobfJar --offline`（含 sealCores）必须全过；编译报错把文件名和行号发回主会话。
 
 ## A 高优先（今天改的、玩家最常碰到）
@@ -55,7 +55,7 @@
 ## D 10-29 下午合入：路网 + 雷达操作台
 | # | 项 | 怎么测 | 通过标准 | 卡 |
 |---|---|---|---|---|
-| D1 | 控制区路网 | OP 开战役；`/campaign roads status`；飞到某条边附近 `/campaign roads preview` 等 1 分钟 | 日志 `Campaign roads: planning zone N` → `planned`；7 宽弯曲道路、河上石砖桥（护栏桥墩）、坡上每 4 格一级；spark 里 `CampaignRoads.tick` ≤ 0.5 ms | [RD-1](2026-10-29-rd1-campaign-roads.md) 第 4 段 8a–f |
+| D1 | 控制区路网 | OP 开战役；进档后每 1–2 分钟 `/campaign roads status`（首行：阶段、总进度%、探针数与 ms/针、A*、已用/预计剩余 s、CPU%，卡住会标【卡住？】；其它区 `[待规划（排队：等区 N 规划完）]`）；规划完后 `/campaign roads nearest`，飞到它给的坐标 `/campaign roads preview` 等 1 分钟 | 日志 `planning zone N` → 每分钟一行 `zone N planning … 预计还要 … s` → 单区 ≤5 分钟 `zone N planned: … took … s, … probes (… ms/probe)`；无 `made no progress` / `over its 300 s budget` WARN；`nearest` 规划前说"还没有任何已规划路段"，规划后给方位/距离/坐标/已建待建/区块是否加载；7 宽弯曲道路、河上石砖桥（护栏桥墩）、坡上每 4 格一级；spark 里 `CampaignRoads.tick` ≤ 0.5 ms。**回报 status 首行的 ms/针 与 CPU%** | [RD-1](2026-10-29-rd1-campaign-roads.md) 第 4 段 8a–f、[RD-2](2026-10-30-rd2-roads-ingame.md) 第 4 段 7a–d |
 | D2 | 路网撤销/开关 | `/campaign roads undo 0`；`/campaign config roads 0` | 道路方块按原样复原、箱子等玩家方块不动；关掉后不再施工 | RD-1 |
 | D3 | 一键摆搜索席 | 创造模式拿说明书右键核心→摆放模板（附近放带馈源天线） | 8 面板 40 部件 32 线摆好；坐下 CRT 有琥珀色回波；有格子被占时一块都不摆并报格数 | [D6](2026-10-29-pl008-d6-template.md) |
 | D4 | 接线与部件 | 拆一根线、换一个旋钮档位、拨电源/发射开关 | 不接线对应功能就不工作；量程 6 档、扇区/方位手轮生效；电源预热约 3 s | [D2b](2026-10-29-pl008-d2b-wiring.md)/[D3b](2026-10-29-pl008-d3b-radar.md) |
@@ -95,6 +95,22 @@
 | F2 | 炸弹/火箭/S-25O | jh17 投普通炸弹、打 S-25O 与火箭巢 | 落点与 AI 瞄准一致（GA 三轮以上照常开火）；炸弹终速约 115 m/s | [气动卡](2026-10-30-weapon-aero-game-scale.md) |
 | F3 | 炮射导弹/近距垂发 | CBC 炮射导弹、近距 VLS 拦截 | 出膛不减速突变、能转向命中；近距不扑空 | [气动卡](2026-10-30-weapon-aero-game-scale.md) |
 | F4 | 倍率 | `/radarmissile` 查看、改、`reset` | 默认 2.5/2 只乘一次；重置后数值不叠乘 | [气动卡](2026-10-30-weapon-aero-game-scale.md) |
+
+## G FAB-UMPK 滑翔重弹
+仅在审查并合入本功能后测试；当前交付分支 `feat/fab-umpk`，未部署。详见[任务卡](2026-10-30-fab-umpk-glide.md)。
+
+| # | 项 | 怎么测 | 通过标准 |
+|---|---|---|---|
+| G1 | 挂载倒挂 | 创造栏“重型航弹”取两款 UMPK，右键空挂架；分别查四朝向和 VS 飞机上的挂架 | 吊耳向上、套件向下、机翼收拢；原挂架不缩放、不穿弹体；质量含套件 |
+| G2 | 离架展翼/滚转 | 分别红石、HUD X 投放，近距离录像慢放 | 实体继承飞机运动；约10 tick展翼、13 tick开始沿弹轴半圈滚转、36 tick完成且套件朝上；翼铰点不漂、挂架不跟转、无额外演示位移 |
+| G3 | GPS到点 | 用现有 FCR/吊舱GPS地图或任务腿选地面固定点，不开激光；1000格高、105m/s，目标前方4000格/侧方1000格 | GPS点传到新弹，展翼后滑向该点，末段下俯并按重弹结算；再开激光移瞄及切雷达锁舰，已投弹不被拉走；记录实际误差 |
+| G4 | 无点滑翔 | 清除GPS点与任务腿，不锁目标，HUD X及红石各投一次；再从静止地面架投放 | 空中沿投放航向滑翔、自然掉高，不飞向世界原点、不凭空加速到巡航；静止放弹会落地 |
+| G5 | 旧型号回归 | 同一机速/高度/朝向分别投原 FAB-3000、FAB-9000、GBU-57，GBU再测GPS/激光 | 旧模型/贴图/自由落体/GBU制导与改前一致，没有新增翼面；旧存档型号不串 |
+| G6 | 多人/重载 | 飞行超过36 tick后让另一玩家进入追踪范围；保存退出再加载仍在飞行的新弹 | 新观察者直接看到展开朝上姿态，不重播折翼；服务器掌握位移、双端姿态平滑；水中/入土后不被滑翔速度覆盖 |
+| G7 | 500格低速射程返修 | 两型分别从Y=500投向Y=64海面，先静止挂架、再20/40/80m/s；清GPS测最大滑程，再设前方2500格GPS点 | 无点水平距离≥2500格；有点落向2500格目标并记录误差；零速地面弹不凭空起飞。近看翼面和背梁有干净像素面板，弹体原材质/模型不变 |
+
+- **G1 PERF2**（`feat/perf2-terrain-spawn`，合线后测）刷 AI 舰时无 >500 ms 尖峰：`/campaign` 让舰船增援在 1.8 km 外成真；看 `latest.log` 有 `Campaign spawn of … took N ms in TAOV`、其后不再紧跟第二个 `Campaign tick >500 ms` 与 `Can't keep up`（单艘 9 Mt 级大船本身仍可能 >1 s，属 TAOV 建船、见[卡](2026-10-30-perf2-terrain-taov-spawn.md)第 7 段）。spark 对比：同存档同场景（4 艘以上 AI 舰远离玩家巡航 5 min），旧 jar 与新 jar 各 `/spark profiler start --thread *` 300 s，比 `CampaignTerrain.genHeight`/`seaFloor` 占服务端线程百分比（旧 3.7%/2.4%）和 `radaraddon-base-height-ship` 线程是否出现；`/spark tickmonitor` 记 >500 ms tick 数。
+- **G2 RD-3 路网返修**（`feat/rd3-road-clear-bridge`，合线后测；首次进档已建的区会自动翻新，日志 `zone N rebuild (planner upgraded (RD-3))`）：① 森林路两侧约 6 列与头顶无树、开挖处无悬空草、路肩加宽、高边坡呈台阶；② 原来接不上的海峡/海湾（≤768 格）有桥，湖/内海上桥面高约 20、带大拱，坐船能从拱下过，海里旧残桥消失（`rebuild finished`）；③ 深挖方变成石砖洞门 + 衬砌隧道 + 吊灯；④ 小河桥有檐口、浅拱、灯柱灯笼，桥墩水下深板岩；⑤ 仍有断路时把 `section … stopped … (kept <方块> at x,y,z)` 日志发回；⑥ `/campaign roads rebuild <区>` 可手动翻新。[卡](2026-10-30-rd3-road-trees-bridges-tunnels.md)
 
 ## 反馈方式
 每条写"过 / 不过 + 现象"，不过的附截图和 `latest.log`（09:00 后整段）；性能问题附 spark 链接。

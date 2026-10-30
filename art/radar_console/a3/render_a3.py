@@ -18,6 +18,7 @@ TEX = ROOT / "src/main/resources/assets/radaraddon/textures/block/console"
 SPRITE_SRC = ROOT / "src/main/java/com/yourname/radaraddon/client/console/ConsolePartSprite.java"
 SPRITES = re.findall(r'\("(part_[a-z_]+)"', SPRITE_SRC.read_text(encoding="utf-8"))
 _tex = {}
+ANCHORS = {}  # scene -> part id -> world centre (manual callouts)
 
 
 def crt_picture(kind, n=128):
@@ -98,6 +99,8 @@ def load(path):
             scenes.setdefault(t[1], [])
         elif t[0] == "block":
             blocks.setdefault(t[1], []).append((t[2], int(t[3]), int(t[4]), int(t[5]), t[6], t[7]))
+        elif t[0] == "anchor":
+            ANCHORS.setdefault(t[1], {})[t[2]] = np.array([float(t[3]), float(t[4]), float(t[5])])
         elif t[0] == "size":
             sizes[t[1]] = (int(t[2]), int(t[3]))
         elif t[0] == "v":
@@ -187,7 +190,7 @@ def look_at(eye, target, up=(0, 1, 0)):
     return eye, r, u, f
 
 
-def render(quads, cam, W, H, fov=50.0, ortho=None, bg=(24, 26, 24), ss=2):
+def render(quads, cam, W, H, fov=50.0, ortho=None, bg=(24, 26, 24), ss=2, zout=None):
     eye, r, u, f = cam
     w, h = W * ss, H * ss
     img = np.zeros((h, w, 3), np.float32)
@@ -215,6 +218,8 @@ def render(quads, cam, W, H, fov=50.0, ortho=None, bg=(24, 26, 24), ss=2):
             shade = 1.0 if q.glow else (n[0] ** 2 * 0.6 + n[1] ** 2 * (1.0 if n[1] > 0 else 0.5) + n[2] ** 2 * 0.8)
             for tri in ((0, 1, 2), (0, 2, 3)):
                 raster(img, zbuf, P[list(tri)], q.uv[list(tri)], q, shade, blend)
+    if zout is not None:  # manual callouts: depth buffer (supersampled) for visibility tests
+        zout.append((zbuf, focal, ss))
     out = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
     return out.resize((W, H), Image.LANCZOS) if ss > 1 else out
 

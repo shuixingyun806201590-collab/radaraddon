@@ -22,7 +22,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * /campaign roads … (OP only): status | plan <zone> | build <zone> on|off | preview [zone] | undo <zone> | png <zone>.
+ * /campaign roads … (OP only): status | nearest | plan <zone> | build <zone> on|off | preview [zone] | undo <zone> | png <zone>.
+ * nearest (RD-2) tells "planning not finished" apart from "the roads are not near you": the closest planned road sample and the
+ * closest built one, with compass direction, distance, kind and whether its chunk is loaded (construction needs a loaded chunk).
  * preview draws particles along the centerlines within 160 blocks of the player; png writes a top-down map of the zone's
  * plan to the world folder (radaraddon_roads_zone<zone>.png).
  */
@@ -32,11 +34,13 @@ final class CampaignRoadCommands {
     static LiteralArgumentBuilder<CommandSourceStack> node() {
         return Commands.literal("roads").requires(s -> s.hasPermission(2))
             .then(Commands.literal("status").executes(c -> { for (String line : CampaignRoads.status(c.getSource().getServer().overworld()).split("\n")) c.getSource().sendSuccess(() -> Component.literal(line), false); return 1; }))
+            .then(Commands.literal("nearest").executes(c -> nearest(c.getSource())))
             .then(Commands.literal("plan").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> plan(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
             .then(Commands.literal("build").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3))
                 .then(Commands.literal("on").executes(c -> build(c.getSource(), IntegerArgumentType.getInteger(c, "zone"), true)))
                 .then(Commands.literal("off").executes(c -> build(c.getSource(), IntegerArgumentType.getInteger(c, "zone"), false)))))
             .then(Commands.literal("preview").executes(c -> preview(c.getSource(), -1)).then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> preview(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
+            .then(Commands.literal("rebuild").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> rebuild(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
             .then(Commands.literal("undo").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> undo(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
             .then(Commands.literal("png").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> png(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))));
     }
@@ -51,6 +55,78 @@ final class CampaignRoadCommands {
         String text = CampaignRoads.start(l, d, CampaignRoadData.get(l), zone, vs, "command");
         s.sendSuccess(() -> Component.literal(text), true);
         return 1;
+    }
+
+    /** RD-3: re-plan a zone from scratch with the current planner and rebuild its roads; old blocks the new road does not reuse are restored. */
+    private static int rebuild(CommandSourceStack s, int zone) {
+        ServerLevel l = s.getServer().overworld();
+        CampaignSavedData d = CampaignSavedData.get(l);
+        if (!CampaignRoads.enabled(l, d)) { s.sendFailure(Component.literal("战役未启用或 roads=0（/campaign config roads 1）")); return 0; }
+        if (CampaignRoads.undoing(zone)) { s.sendFailure(Component.literal("该区正在拆除，等拆完再翻新")); return 0; }
+        List<RoadVertex> vs = CampaignRoads.vertices(l, d, zone);
+        if (vs.size() < 2) { s.sendFailure(Component.literal("区 " + zone + " 节点不足 2 个")); return 0; }
+        String text = CampaignRoads.rebuild(l, d, CampaignRoadData.get(l), zone, vs, "command");
+        s.sendSuccess(() -> Component.literal(text), true);
+        return 1;
+    }
+
+    private static final String[] COMPASS = {"北", "东北", "东", "东南", "南", "西南", "西", "西北"};
+
+    /** Minecraft compass: north = -Z, east = +X. Bearing in degrees clockwise from north. */
+    static String direction(double dx, double dz) {
+        double bearing = (Math.toDegrees(Math.atan2(dx, -dz)) + 360) % 360;
+        return COMPASS[(int) Math.round(bearing / 45) % 8] + "（" + Math.round(bearing) + "°）";
+    }
+
+    private static int nearest(CommandSourceStack s) {
+        ServerPlayer p = s.getPlayer();
+        if (p == null) { s.sendFailure(Component.literal("只能由玩家执行")); return 0; }
+        ServerLevel l = s.getServer().overworld();
+        if (p.level() != l) { s.sendFailure(Component.literal("路网只在主世界")); return 0; }
+        CampaignRoadData rd = CampaignRoadData.get(l);
+        double px = p.getX(), pz = p.getZ();
+        // {dist², zone, edge index, sample} for the closest planned sample and the closest built one
+        double bestAny = Double.MAX_VALUE, bestBuilt = Double.MAX_VALUE;
+        int[] any = null, built = null;
+        RoadLine anyLine = null, builtLine = null;
+        RoadEdge anyEdge = null, builtEdge = null;
+        int planned = 0;
+        for (int z = 0; z < CampaignRoads.ZONES; z++) {
+            RoadGraph g = rd.graphs[z];
+            if (g == null) continue;
+            for (RoadEdge e : g.edges) {
+                if (!e.usable() || e.px.length == 0) continue;
+                planned++;
+                RoadLine line = CampaignRoads.builder(z).line(e);
+                for (int i = 0; i < line.n; i++) {
+                    if (!RoadKind.built(line.kind[i])) continue; // apron and ferry gap: never built
+                    double dx = line.x[i] - px, dz = line.z[i] - pz, d2 = dx * dx + dz * dz;
+                    if (d2 < bestAny) { bestAny = d2; any = new int[]{z, i}; anyLine = line; anyEdge = e; }
+                    if (d2 < bestBuilt && CampaignRoadBuilder.isDone(e, i / com.yourname.radaraddon.campaign.road.RoadSection.SECTION)) { bestBuilt = d2; built = new int[]{z, i}; builtLine = line; builtEdge = e; }
+                }
+            }
+        }
+        if (any == null) {
+            String first = CampaignRoads.status(l).split("\n")[0];
+            s.sendSuccess(() -> Component.literal("还没有任何已规划路段（不是路不在附近，是规划没出结果）。" + first), false);
+            return 0;
+        }
+        final int edges = planned;
+        s.sendSuccess(() -> Component.literal("已规划 " + edges + " 条路（全部控制区）；你在 (" + Math.round(px) + ", " + Math.round(pz) + ")"), false);
+        report(s, l, "最近已规划路段", any, anyLine, anyEdge, px, pz, Math.sqrt(bestAny));
+        if (built == null) s.sendSuccess(() -> Component.literal("还没有已建路段：施工只在已加载区块进行（每 tick ≤ road_blocks_tick 格）；走到上面那处附近让区块加载即可开工"), false);
+        else report(s, l, "最近已建路段", built, builtLine, builtEdge, px, pz, Math.sqrt(bestBuilt));
+        return 1;
+    }
+
+    private static void report(CommandSourceStack s, ServerLevel l, String title, int[] at, RoadLine line, RoadEdge e, double px, double pz, double dist) {
+        int i = at[1], x = line.x[i], y = line.y[i], z = line.z[i];
+        boolean done = CampaignRoadBuilder.isDone(e, i / com.yourname.radaraddon.campaign.road.RoadSection.SECTION);
+        boolean loaded = l.getChunkSource().getChunkNow(x >> 4, z >> 4) != null;
+        String text = title + "：区 " + at[0] + " e" + e.id + "（" + e.a + "→" + e.b + " " + RoadEdge.STATES[Math.max(0, Math.min(RoadEdge.STATES.length - 1, e.state))] + "）在你"
+                + direction(x - px, z - pz) + " " + Math.round(dist) + " 格，(" + x + ", " + y + ", " + z + ")，" + RoadKind.name(line.kind[i]) + "，"
+                + (done ? "已建" : "待建") + "，区块" + (loaded ? "已加载" : "未加载");
+        s.sendSuccess(() -> Component.literal(text), false);
     }
 
     private static int build(CommandSourceStack s, int zone, boolean on) {

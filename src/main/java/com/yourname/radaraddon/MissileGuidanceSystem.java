@@ -129,6 +129,8 @@ public class MissileGuidanceSystem {
     /** 由 ServerEvents 在写入 target_ship 后调用，避免与 Join 事件竞态漏注册。 */
     public static void register(Entity entity, long shipId) {
         if (shipId == 0 || entity == null) return;
+        // A wing-kit heavy bomb owns a fixed GPS/inertial path, never a moving radar ship lock.
+        if (entity instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombEntity h && h.kind().glide()) return;
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity)) return;
         // 纯红外：发射捕获只当导引头初始指向，不进雷达航迹（IR-R1）
         if (com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(entity)) {

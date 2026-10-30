@@ -33,8 +33,12 @@ public final class TrackPose {
 		return 6.5;
 	}
 
+	/**
+	 * M1（用户 10-30「悬空在底盘上」）：两种都 −0.3 px（枢轴高 1.7 px，八角端头 0.5..2.9 px 整个贴在安装板外侧面上）。原来重型 −3.0：
+	 * 枢轴在方块底下 1 px、端头 −2.2..0.2 px 挂在安装板下面，液气 0 时又没有支柱 → 悬空。重型下段履带压到底时连接器顶 −2.41 px，离端头仍有 2.9 px。
+	 */
 	public static double armDy(WheelKind kind) {
-		return heavy(kind) ? -3.0 : -0.3;
+		return -0.3;
 	}
 
 	public static double idlerPivotZ(WheelKind kind) {
@@ -46,11 +50,11 @@ public final class TrackPose {
 	}
 
 	/** 摆臂骨骼（建模：枢轴起沿 +z 长 length）转到指向 (hz, hy) 的 rotX；GeckoLib 绕 +X 右手转 θ：(0,0,1) → (0, −sin θ, cos θ)。 */
-	private static double aimRot(double pz, double py, double hz, double hy) {
+	static double aimRot(double pz, double py, double hz, double hy) {
 		return Math.atan2(-(hy - py), hz - pz);
 	}
 
-	private static double aimScale(double pz, double py, double hz, double hy, double length) {
+	static double aimScale(double pz, double py, double hz, double hy, double length) {
 		double dz = hz - pz, dy = hy - py;
 		return Math.sqrt(dz * dz + dy * dy) / length;
 	}
@@ -74,6 +78,11 @@ public final class TrackPose {
 	 */
 	public static final double STRUT_ROT = Math.PI / 2, STRUT_MIN = 0.05, STRUT_UP = 1.2;
 	public static final double BOOM_Z = 6.5;
+	/**
+	 * M1 扭杆 / 曲柄八角端头外接圆 px（geometry.TBAR_R）；安装板外侧面 = 方块高 0..{@link #PLATE_TOP}、前后 ±{@link #PLATE_HALF}（各种格、拆没拆侧裙
+	 * 都一样）。诱导轮座（曲柄枢轴）夹在这块板上：端头整个在板面里，端轮挪出方块 / 抬到方块上面时曲柄从板边拉长到轮心，不再悬空。
+	 */
+	public static final double TBAR_R = 1.2, PLATE_TOP = 16.0, PLATE_HALF = 8.0;
 
 	private TrackPose(int type, boolean road, double roadPosY, double roadRotX, double idlerPosY, double idlerPosZ, double idlerRotX,
 			double sprocketPosY, double sprocketPosZ, double sprocketRotX) {
@@ -419,9 +428,9 @@ public final class TrackPose {
 		p.roadArmPosZ = pz - apz;
 		p.roadArmRotX = aimRot(pz, apy - h16, 0.0, HUB_Y + u);
 		p.roadArmScale = aimScale(pz, apy - h16, 0.0, HUB_Y + u, armLen(kind));
-		// 曲柄枢轴装在诱导轮座上：随 dy dz 与液气一起挪，曲柄只随减震摆
+		// 曲柄枢轴装在诱导轮座上：随 dy dz 与液气一起挪，曲柄只随减震摆；M1 座夹在安装板面里（端头不出板），液气照旧由支柱接住
 		double ipz = idlerPivotZ(kind), ipy = idlerY(kind) + idlerPivotDy(kind);
-		double iz = mz * ipz - mz * dz, iy = ipy + dy - h16;
+		double iz = seatZ(mz * ipz - mz * dz), iy = seatY(ipy + dy) - h16;
 		p.idlerArmPosY = iy - ipy;
 		p.idlerArmPosZ = iz - ipz;
 		p.idlerArmRotX = aimRot(iz, iy, -mz * dz, idlerY(kind) + dy + lift);
@@ -432,5 +441,15 @@ public final class TrackPose {
 		p.boomRotX = aimRot(bz, idlerY(kind), -mz * dz, idlerY(kind) + dy + lift);
 		p.boomScale = aimScale(bz, idlerY(kind), -mz * dz, idlerY(kind) + dy + lift, BOOM_Z);
 		return p;
+	}
+
+	/** M1 诱导轮座（曲柄枢轴，液气 0）前后 z px 夹在安装板面里：八角端头不出板的前后沿。 */
+	public static double seatZ(double z) {
+		return Math.max(-(PLATE_HALF - TBAR_R), Math.min(PLATE_HALF - TBAR_R, z));
+	}
+
+	/** M1 诱导轮座高 y px 夹在安装板面里：八角端头不出板的上下沿。 */
+	public static double seatY(double y) {
+		return Math.max(TBAR_R, Math.min(PLATE_TOP - TBAR_R, y));
 	}
 }

@@ -16,7 +16,8 @@ public final class RoadScene implements RoadTerrain, RoadGroundProbe {
     public final int size;
     public final int[] floor, water;      // first free y ignoring water; water surface y (== floor when dry)
     public final Map<Long, Integer> trees = new HashMap<>();   // column -> trunk height
-    public final Set<Long> keep = new HashSet<>();            // player columns (house walls etc.), full height floor..floor+6
+    public final Set<Long> keep = new HashSet<>();
+    public final Set<Long> grass = new HashSet<>();            // RD-3: a one-block plant on the ground (tall grass), not a tree            // player columns (house walls etc.), full height floor..floor+6
     public final RoadArea area = RoadArea.open();
     public final List<RoadVertex> vertices = new ArrayList<>();
     public final long seed;
@@ -53,7 +54,14 @@ public final class RoadScene implements RoadTerrain, RoadGroundProbe {
         if (y < s) return FLUID;
         Integer t = trees.get(key(x, z));
         if (t != null && y < f + t) return PLANT;
+        if (y == f && grass.contains(key(x, z))) return PLANT;
         return AIR;
+    }
+    @Override public boolean tree(int x, int y, int z) {
+        if (x < 0 || z < 0 || x >= size || z >= size || keep.contains(key(x, z))) return false;
+        int f = floor(x, z);
+        Integer t = trees.get(key(x, z));
+        return t != null && y >= Math.max(f, surface(x, z)) && y < f + t;
     }
     @Override public int minY() { return 0; }
     @Override public int maxY() { return 319; }
@@ -129,6 +137,7 @@ public final class RoadScene implements RoadTerrain, RoadGroundProbe {
         for (int x = 0; x < size; x++)
             for (int z = 0; z < size; z++)
                 if (water[x * size + z] == floor[x * size + z] && hash(seed ^ 77, x, z) < density) trees.put(key(x, z), trunk + (int) (hash(seed ^ 78, x, z) * 3));
+                else if (water[x * size + z] == floor[x * size + z] && hash(seed ^ 79, x, z) < 0.3) grass.add(key(x, z));
         return this;
     }
 

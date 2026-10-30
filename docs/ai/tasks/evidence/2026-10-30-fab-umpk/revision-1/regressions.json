@@ -1,0 +1,161 @@
+[
+  {
+    "name": "test_game_scale_bomb_rocket.py",
+    "exit": 0,
+    "result": "PASS 10034 numerical assertions; offline production math only"
+  },
+  {
+    "name": "test_game_scale_missiles.py",
+    "exit": 0,
+    "result": "PASS 322708 game-scale assertions; no Minecraft runtime or full guidance hit-rate claim"
+  },
+  {
+    "name": "test_heavy_bombs.py",
+    "exit": 0,
+    "result": "PASS 87 heavy bomb checks"
+  },
+  {
+    "name": "test_heavy_bombs_hud.py",
+    "exit": 0,
+    "result": "PASS heavy_bombs_hud 12 passed, 0 failed"
+  },
+  {
+    "name": "test_bomb_ballistics.py",
+    "exit": 1,
+    "baseline_exit": 1,
+    "identical_failure_signatures": true,
+    "failure_signatures": [
+      "FAILED: terminal speeds at sea level: low ~553, normal ~395, high ~118 m/s; low drag: a 30 degree toss at 250 m/s from 500 m carries over 4 km, far past a level release; normal drag: tossing still pays"
+    ]
+  },
+  {
+    "name": "test_munition_client_fx.py",
+    "exit": 1,
+    "baseline_exit": 1,
+    "identical_failure_signatures": true,
+    "failure_signatures": [
+      "<repo>/src/main/java/com/yourname/radaraddon/client/MunitionDisplay.java:46: error: cannot find symbol",
+      "  symbol:   class ServerClock",
+      "  location: class MunitionDisplay",
+      "<repo>/src/main/java/com/yourname/radaraddon/client/MunitionDisplay.java:46: error: cannot find symbol",
+      "  symbol:   class ServerClock",
+      "  location: class MunitionDisplay",
+      "<repo>/src/main/java/com/yourname/radaraddon/munition/MissileSmokeBudget.java:114: error: package com.yourname.radaraddon.deadlystrike does not exist",
+      "<repo>/src/main/java/com/yourname/radaraddon/bread/procedures/Rocket_trailProcedure.java:51: error: cannot find symbol",
+      "  symbol:   class ServerVel",
+      "  location: package com.yourname.radaraddon.munition"
+    ]
+  },
+  {
+    "name": "test_munition_client_smooth.py",
+    "exit": 0,
+    "result": "PASS munition_client_smooth"
+  },
+  {
+    "name": "test_munition_farflight_runtime.py",
+    "exit": 0,
+    "result": "PASS 41 actual-runtime far-flight assertions (stubbed world/VS)"
+  },
+  {
+    "name": "test_munition_final_runtime.py",
+    "exit": 1,
+    "baseline_exit": 1,
+    "identical_failure_signatures": true,
+    "failure_signatures": [
+      "<test-world>/com/yourname/radaraddon/MissileGuidanceSystem.java:15: error: package com.yourname.radaraddon.guidance.ir does not exist",
+      "<test-world>/com/yourname/radaraddon/MissileGuidanceSystem.java:15: error: package com.yourname.radaraddon.guidance.ir does not exist"
+    ]
+  },
+  {
+    "name": "test_munition_g2_boundary.py",
+    "exit": 0,
+    "result": "PASS 18 G2 observation/storage checks; Minecraft boundaries doubled"
+  },
+  {
+    "name": "test_munition_g2_core.py",
+    "exit": 1,
+    "baseline_exit": 1,
+    "identical_failure_signatures": true,
+    "failure_signatures": [
+      "<repo>/src/main/java/com/yourname/radaraddon/flight/FlightKernelWork.java:563: error: package com.yourname.radaraddon.deadlystrike does not exist",
+      "<repo>/src/main/java/com/yourname/radaraddon/flight/FlightKernelWork.java:597: error: package com.yourname.radaraddon.guidance does not exist",
+      "<repo>/src/main/java/com/yourname/radaraddon/flight/FlightKernelWork.java:601: error: package com.yourname.radaraddon.deadlystrike does not exist"
+    ]
+  },
+  {
+    "name": "test_munition_g3_lifecycle.py",
+    "exit": 0,
+    "result": "PASS 59 G3 + far-flight assertions (stubbed world/VS)"
+  },
+  {
+    "name": "test_munition_g4_core.py",
+    "exit": 1,
+    "baseline_exit": 1,
+    "identical_failure_signatures": true,
+    "failure_signatures": [
+      "<repo>/src/main/java/com/yourname/radaraddon/flight/FlightKernelWork.java:563: error: package com.yourname.radaraddon.deadlystrike does not exist",
+      "<repo>/src/main/java/com/yourname/radaraddon/flight/FlightKernelWork.java:597: error: package com.yourname.radaraddon.guidance does not exist",
+      "<repo>/src/main/java/com/yourname/radaraddon/flight/FlightKernelWork.java:601: error: package com.yourname.radaraddon.deadlystrike does not exist"
+    ]
+  },
+  {
+    "name": "test_munition_g4_runtime.py",
+    "exit": 0,
+    "result": "PASS 19 G4 actual-runtime/codec contact assertions (world doubles)"
+  },
+  {
+    "name": "test_munition_kernel.py",
+    "exit": 1,
+    "baseline_exit": 1,
+    "identical_failure_signatures": true,
+    "failure_signatures": [
+      "<repo>/src/main/java/com/yourname/radaraddon/flight/FlightKernelWork.java:563: error: package com.yourname.radaraddon.deadlystrike does not exist",
+      "<repo>/src/main/java/com/yourname/radaraddon/flight/FlightKernelWork.java:597: error: package com.yourname.radaraddon.guidance does not exist",
+      "<repo>/src/main/java/com/yourname/radaraddon/flight/FlightKernelWork.java:601: error: package com.yourname.radaraddon.deadlystrike does not exist"
+    ]
+  },
+  {
+    "name": "test_munition_registry.py",
+    "exit": 0,
+    "result": "PASS 65 registry/migration/wire assertions; test-only third type; API doubles"
+  },
+  {
+    "name": "test_munition_runtime.py",
+    "exit": 0,
+    "result": "PASS: 76 runtime codec/storage/representation checks (boundary stubs; game lifecycle not validated)."
+  },
+  {
+    "name": "test_munition_same_launcher.py",
+    "exit": 0,
+    "result": "PASS munition_same_launcher 15 passed, 0 failed"
+  },
+  {
+    "name": "test_munition_smoothing.py",
+    "exit": 0,
+    "result": "ALL PASS"
+  },
+  {
+    "name": "test_munition_spatial_index.py",
+    "exit": 1,
+    "baseline_exit": 1,
+    "identical_failure_signatures": true,
+    "failure_signatures": [
+      "<repo>/src/main/java/com/yourname/radaraddon/ActiveMissileIndex.java:53: error: package com.yourname.radaraddon.campaign does not exist"
+    ]
+  },
+  {
+    "name": "test_munition_stress.py",
+    "exit": 0,
+    "result": "ALL PASS"
+  },
+  {
+    "name": "test_munition_sync_policy.py",
+    "exit": 0,
+    "result": "OK"
+  },
+  {
+    "name": "test_munition_terrain.py",
+    "exit": 0,
+    "result": "PASS 178 terrain/lease assertions; stubbed Minecraft/Forge, not an integration test"
+  }
+]

@@ -139,7 +139,7 @@ public final class ChaffDipole {
     private static double ghzOfRadar(ServerLevel level, BlockPos pos) {
         BlockEntity be = ExistingBlockEntities.get(level, pos);
         RadarBand band = null;
-        if (be instanceof TrackingRadarBlockEntity tracking) {
+        if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity tracking) {
             band = tracking.getRadarBand();
         } else if (be instanceof SearchRadarBlockEntity search) {
             band = search.getRadarBand();
