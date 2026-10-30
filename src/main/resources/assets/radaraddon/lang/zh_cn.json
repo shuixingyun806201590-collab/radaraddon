@@ -2257,5 +2257,9 @@
   "console.port.core.ext.fc_in_gate": "火控 · 波门有目标",
   "console.port.core.ext.fc_az": "火控 · 方位",
   "console.port.core.ext.fc_el": "火控 · 仰角",
-  "console.port.core.out.video_fc": "视频 火控画面"
+  "console.port.core.out.video_fc": "视频 火控画面",
+  "item.radaraddon.fab3000_umpk": "FAB-3000 UMPK 滑翔炸弹",
+  "block.radaraddon.fab3000_umpk_rack": "FAB-3000 UMPK 滑翔炸弹挂架",
+  "item.radaraddon.fab9000_umpk": "FAB-9000 UMPK 滑翔炸弹",
+  "block.radaraddon.fab9000_umpk_rack": "FAB-9000 UMPK 滑翔炸弹挂架"
 }

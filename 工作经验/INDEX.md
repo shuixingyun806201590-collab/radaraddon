@@ -10,17 +10,18 @@
 - `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)
 - `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备`→[R2武器事实](lessons/ds-weapon-facts.md)；替身过待验
 - `远距尾烟 硬色带 余烟`→[尾烟柔边](lessons/missile-far-trail.md)
-- `模型透明/缺面 负缩放 悬盖 开翼 挂架 多方块 红石不发射 锁定坠地 垂发不转弯 翻转 黑影`→[模型渲染占位](lessons/fleet-model-rendering.md)；替身过待验。→[贴图闪](lessons/zfight.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
+- `缺面 开翼 挂架 垂发 翻转`→[模型渲染占位](lessons/fleet-model-rendering.md)；替身过待验。→[贴图闪](lessons/zfight.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)；`5分钟才坏 卡死 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电发射](lessons/eo-observation-authority.md)；替身过待验
+- `FAB UMPK 倒挂展翼 无点滑翔`→[滑翔重弹](lessons/fab-umpk-glide.md)；游戏待验
 - `导弹过靶 AGM回追 关车悬停`→[气动能量](lessons/missile-aero-energy.md)
 - `玩家弹打AI机 箔条每tick 锚点近炸`→[BAL1](lessons/player-missile-vs-ai.md)；待验
-- `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署与传输](lessons/ds-workbench-deployment.md)；V2未放行
+- `工坊 dsDeploy 船坞 假发射`→[部署与传输](lessons/ds-workbench-deployment.md)；V2未放行
 - `jh17多轮/VS/AGM`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配审查](lessons/munition-adapter-audit.md)；待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)；待验。
 - `旋翼别人看不转 扬尘不一致`→[旋翼同步](lessons/rotor-sync.md)；待验。
-- `spark CC广播 getNow toDrop 票普查 存档`→[性能](lessons/server-perf-patches.md)/[区块](lessons/chunk-holder-scans.md)/[普查](lessons/chunk-ticket-census.md)；`AI交界减速`→[地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)。实机待验。
+- `spark 票普查 存档`→[性能](lessons/server-perf-patches.md)/[区块](lessons/chunk-holder-scans.md)/[普查](lessons/chunk-ticket-census.md)；`AI交界减速`→[地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)。实机待验。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制预测](lessons/munition-control-prediction.md)；待验。
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴`→[逻辑弹](lessons/munition-runtime.md)；替身过待验。
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3`→[EVENT一票](lessons/munition-event-leases.md)；替身过，G1/G2待验。

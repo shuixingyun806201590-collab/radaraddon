@@ -134,6 +134,8 @@ public class AirborneRackFirePacket {
             boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
             boolean isBomb = LaserPodRackScan.isBombKind(hit.kind());
             boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
+            boolean isUmpk = sl.getBlockState(pkt.rackPos).getBlock() instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombRackBlock heavy
+                    && heavy.type.glide();
             boolean isLineCharge = LaserPodRackScan.isLineChargeKind(hit.kind());
             boolean isAgm = LaserPodRackScan.isAgmKind(hit.kind());
             boolean isOptical = LaserPodRackScan.isOpticalMitlKind(hit.kind());
@@ -173,7 +175,7 @@ public class AirborneRackFirePacket {
                 targetId = pkt.seekerShipId;
             }
             boolean gpsCoordOk = fcr != null && fcr.hasGps() && gpsShip == 0L && gpsCapable;
-            if (targetId == 0L && !irAam && !isArm && !isAa && !isRocket && !isDecoy && !isOptical && !isDumb && !isLineCharge && !gpsCoordOk) {
+            if (targetId == 0L && !irAam && !isArm && !isAa && !isRocket && !isDecoy && !isOptical && !isDumb && !isUmpk && !isLineCharge && !gpsCoordOk) {
                 player.displayClientMessage(Component.literal("§c请先锁定目标"), true);
                 return;
             }
@@ -263,6 +265,20 @@ public class AirborneRackFirePacket {
                 return;
             }
             Vec3 missionAim = fcr != null ? fcr.pgBoard().consumeManualFire(sl, fcr, pkt.rackPos) : null;
+            if (isUmpk) {
+                // Same GPS mission/store sources, but no point is also a valid unpowered release.
+                Vec3 fixedAim = missionAim != null ? missionAim : pendingAim;
+                if (spawned != null) {
+                    if (fixedAim != null) com.yourname.radaraddon.airborne.AirbornePgBoard.applyGps(spawned, fixedAim);
+                    spawned.getPersistentData().putBoolean("radaraddon_gps_only", true);
+                    MissileGuidanceSystem.releaseToBreadGps(spawned);
+                }
+                player.displayClientMessage(Component.literal("§a投放滑翔炸弹"), true);
+                if (radar != null) radar.forceSync();
+                if (fcr != null) fcr.forceSync();
+                ctx.get().setPacketHandled(true);
+                return;
+            }
             if (missionAim != null) {
                 // 任务腿已 bindAndTag：勿再用 FCR 锁舰 register，否则 GPS AGM 被抢舵
             } else if (isArm && armEmitter != null) {

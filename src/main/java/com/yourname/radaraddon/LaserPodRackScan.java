@@ -795,6 +795,8 @@ public final class LaserPodRackScan {
         if (b instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombRackBlock hb) {
             // HB-2 (user 10-25: FAB-3000/9000 not in the airborne radar HUD). No new kind, protocol unchanged: the GBU-57 rides the
             // earth penetrator's kind 6 (GPS, or laser when lased), the FABs the free-fall bomb's 23 (no lock, CCRP).
+            // Wing-kit heavy bombs use the GPS-only JDAM lane, never the dual laser/glide lane.
+            if (hb.type.glide()) return new Slot(p, true, 1, (byte) 3);
             return new Slot(p, true, 1, hb.type.guided ? (byte) 6 : (byte) 23);
         }
         if (b == MianbaosModernwarfareModBlocks.AGM_MISSILE_1RACK.get()

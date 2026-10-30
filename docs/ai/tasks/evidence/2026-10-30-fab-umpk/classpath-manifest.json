@@ -1,0 +1,662 @@
+[
+  {
+    "file": "forge-1.20.1-47.2.0_mapped_official_1.20.1.jar",
+    "bytes": 19274882,
+    "sha256": "369b8c0815b9562ef1f55d90b8e6f637d25393d604224ca03435550775017755"
+  },
+  {
+    "file": "client-extra.jar",
+    "bytes": 10436626,
+    "sha256": "f43d1ac034a8907edab190a17501fd4ca2b0af107d4231da364eeca8ab5ee317"
+  },
+  {
+    "file": "fmlloader-1.20.1-47.2.0.jar",
+    "bytes": 264245,
+    "sha256": "ed24dc77caa01a715021b0f47217ba46296949ea6b92046986c1be0573f0a93a"
+  },
+  {
+    "file": "JarJarSelector-0.3.19.jar",
+    "bytes": 17374,
+    "sha256": "f7acfbafc9a715ee7d7ce2d539815b3ebccebc5064e0a7252c4a6a1c71d1e740"
+  },
+  {
+    "file": "JarJarMetadata-0.3.19.jar",
+    "bytes": 15895,
+    "sha256": "6141c710b5b7b673bd544740a31339f0754d7a794cc46b952b7ef7897b7ce265"
+  },
+  {
+    "file": "guava-31.1-jre.jar",
+    "bytes": 2959479,
+    "sha256": "a42edc9cab792e39fe39bb94f3fca655ed157ff87a8af78e1d6ba5b07c4a00ab"
+  },
+  {
+    "file": "jsr305-3.0.2.jar",
+    "bytes": 19936,
+    "sha256": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7"
+  },
+  {
+    "file": "java-objc-bridge-1.1.jar",
+    "bytes": 1330045,
+    "sha256": "77e34a13bccffc6c8b1a0e3ed46ddb0ea7dd56f2104ecdfacaaec9e4054ac332"
+  },
+  {
+    "file": "forgespi-7.0.1.jar",
+    "bytes": 29831,
+    "sha256": "2298eaba25d066afd9b329de7f75e7bf78ef47f3045e6ecb0e40428d875e4b84"
+  },
+  {
+    "file": "mergetool-1.1.5-api.jar",
+    "bytes": 2572,
+    "sha256": "39d9a3d9277c1402b8e7b97f917ce278241cf1796312aec85b87f19a376dd99a"
+  },
+  {
+    "file": "annotations-24.0.1.jar",
+    "bytes": 30651,
+    "sha256": "61666dbce7e42e6c85b43c04fcfb8293a21dcb55b3c80e869270ce42c01a6b35"
+  },
+  {
+    "file": "securejarhandler-2.1.10.jar",
+    "bytes": 88749,
+    "sha256": "7ec9207f47bc8847a16566b9a3b4ced8d073c49592897eb30ce2aaf643fdfcab"
+  },
+  {
+    "file": "modlauncher-10.0.9.jar",
+    "bytes": 130343,
+    "sha256": "a9b3dcde1434d02702a251ef1d0671dbc90250b349778e1c27151d86c2a4aa81"
+  },
+  {
+    "file": "nashorn-core-15.3.jar",
+    "bytes": 2167288,
+    "sha256": "efc4f1e6164377a6a347dae255cf764fb3e5461cafd859abbdfb39e2dc831b62"
+  },
+  {
+    "file": "asm-commons-9.5.jar",
+    "bytes": 72209,
+    "sha256": "72eee9fbafb9de8d9463f20dd584a48ceeb7e5152ad4c987bfbe17dd4811c9ae"
+  },
+  {
+    "file": "asm-util-9.5.jar",
+    "bytes": 91076,
+    "sha256": "c467f1bb3c08888f47243e2d475209b34a772d627e44fca06752e18bb038bd74"
+  },
+  {
+    "file": "asm-analysis-9.5.jar",
+    "bytes": 33978,
+    "sha256": "39f1cf1791335701c3b02cae7b2bc21057ec9a55b2240789cb6d552b2b2c62fa"
+  },
+  {
+    "file": "asm-tree-9.5.jar",
+    "bytes": 51944,
+    "sha256": "3c33a648191079aeaeaeb7c19a49b153952f9e40fe86fbac5205554ddd9acd94"
+  },
+  {
+    "file": "asm-9.5.jar",
+    "bytes": 121863,
+    "sha256": "b62e84b5980729751b0458c534cf1366f727542bb8d158621335682a460f0353"
+  },
+  {
+    "file": "accesstransformers-8.0.4.jar",
+    "bytes": 77756,
+    "sha256": "3225e2a513f658df686fe8b2ae5b4808525851a2c238ce65e38847cc4ffc6441"
+  },
+  {
+    "file": "antlr4-4.9.1.jar",
+    "bytes": 1231658,
+    "sha256": "e6bd18f14126ab85a42dcb80ba5f67da2f35ba164ec5a64d40024bd0e7436584"
+  },
+  {
+    "file": "antlr4-runtime-4.9.1.jar",
+    "bytes": 337868,
+    "sha256": "a80502c3140ae7acfbb1f57847c8eb1c101461a969215ec38c3f1ebdff61ac29"
+  },
+  {
+    "file": "fmlcore-1.20.1-47.2.0.jar",
+    "bytes": 117589,
+    "sha256": "e3085cb83e160e237f9632c645dc787a1f58579f622945c167be86bde01214ad"
+  },
+  {
+    "file": "eventbus-6.0.5.jar",
+    "bytes": 53985,
+    "sha256": "ae8bd4ea6b32509ace6dba904698b52e13d222625488c8291a05ab870e66c1dd"
+  },
+  {
+    "file": "coremods-5.0.1.jar",
+    "bytes": 24199,
+    "sha256": "a0678f4d444c9d9ac816f91638308604576aa1297168e33a154538d1acc0c1ac"
+  },
+  {
+    "file": "unsafe-0.2.0.jar",
+    "bytes": 2834,
+    "sha256": "946937e182ab3b518b5b88264f367e1f35ac12bc83abed220490c60c717be239"
+  },
+  {
+    "file": "toml-3.6.4.jar",
+    "bytes": 31816,
+    "sha256": "3cb3d0ef3352e204cda68215fbe41afdc7f56425ef4fd8e84006964a656117d4"
+  },
+  {
+    "file": "core-3.6.4.jar",
+    "bytes": 199834,
+    "sha256": "1bc71c67b54ba9c8e5030b3ddaef7dee16ae43fee6850368f76b0cffef819700"
+  },
+  {
+    "file": "maven-artifact-3.8.5.jar",
+    "bytes": 58077,
+    "sha256": "91172bc294d6eab02fc9f45f4ea01fd0e418962d128cf489abea7b6957d988ee"
+  },
+  {
+    "file": "typetools-0.6.3.jar",
+    "bytes": 18281,
+    "sha256": "408300867804be05d1083cc0287dd3a21295a9e76090e288013ba5a4182dc96d"
+  },
+  {
+    "file": "terminalconsoleappender-1.2.0.jar",
+    "bytes": 15977,
+    "sha256": "912e432c9355c4b2025d788ed87fd72bb95542e2fc967ad6875fbbeb6e1c7a1c"
+  },
+  {
+    "file": "jline-reader-3.12.1.jar",
+    "bytes": 150765,
+    "sha256": "4d1037c7110027ed64816c510fad2afa0a5aa9bbc38fb9f0e772870823fcad2a"
+  },
+  {
+    "file": "jline-terminal-3.12.1.jar",
+    "bytes": 211712,
+    "sha256": "eb6115680f732562f0e8e6777f127dece81e23b25015925f3c4a2a900d48cc9e"
+  },
+  {
+    "file": "mixin-0.8.5.jar",
+    "bytes": 1089277,
+    "sha256": "ca15a907e4d1f6b38cefed51d7df96a83347dcfb0bc8ced53111519e991d887d"
+  },
+  {
+    "file": "bootstraplauncher-1.1.2.jar",
+    "bytes": 8284,
+    "sha256": "853b61fd165caf4103b5b969afbc5b2b037abc310ed644518cd967b50d5189a4"
+  },
+  {
+    "file": "JarJarFileSystems-0.3.19.jar",
+    "bytes": 32195,
+    "sha256": "beaa1875dd433f2dd152395c3e3c52ef2bb99f20b74860a07d70f7c4626e56d4"
+  },
+  {
+    "file": "fmlearlydisplay-1.20.1-47.2.0.jar",
+    "bytes": 170333,
+    "sha256": "62045bddd8b7e959d4449f63bc052f06c7cbd7e954a8d6de80016984ac530d80"
+  },
+  {
+    "file": "javafmllanguage-1.20.1-47.2.0.jar",
+    "bytes": 16371,
+    "sha256": "55c3d3e02c711ade58b3790eac94d1d6cff7f9fe5c089505c85909e36fa883b7"
+  },
+  {
+    "file": "lowcodelanguage-1.20.1-47.2.0.jar",
+    "bytes": 7397,
+    "sha256": "fea575aaae873c6f409559d72fe083dbf22c722b4b0b610a0a321e3490bfda6e"
+  },
+  {
+    "file": "mclanguage-1.20.1-47.2.0.jar",
+    "bytes": 4996,
+    "sha256": "da4f82aff217eec3c9f23710e02dbaed659e9b9798396604d708a0ef9fadd7fa"
+  },
+  {
+    "file": "oshi-core-6.2.2.jar",
+    "bytes": 947865,
+    "sha256": "efbca93df18f3eb16964a92d8342f0674dd5d90da575ef8e04ef2e4eabec6910"
+  },
+  {
+    "file": "gson-2.10.jar",
+    "bytes": 286235,
+    "sha256": "0cdd163ce3598a20fc04eee71b140b24f6f2a3b35f0a499dbbdd9852e83fbfaf"
+  },
+  {
+    "file": "failureaccess-1.0.1.jar",
+    "bytes": 4617,
+    "sha256": "a171ee4c734dd2da837e4b16be9df4661afab72a41adaf31eb84dfdaf936ca26"
+  },
+  {
+    "file": "icu4j-71.1.jar",
+    "bytes": 13963762,
+    "sha256": "91c4f8ebf0ceb489547098fe9d5c09a65eb419caea6ed714867f5280800bcf1a"
+  },
+  {
+    "file": "authlib-4.0.43.jar",
+    "bytes": 121766,
+    "sha256": "697043d19e0b84b04f011dbec1bec3d80c04d8c468e7e4c6b221c0183bc1c0ef"
+  },
+  {
+    "file": "blocklist-1.0.10.jar",
+    "bytes": 964,
+    "sha256": "830bfd639c8db49236bbd8e45d3a2b8c96c56ff654a10118654958a6235d4c44"
+  },
+  {
+    "file": "brigadier-1.1.8.jar",
+    "bytes": 77121,
+    "sha256": "cf65afa612fffbe4dc976115dac0312f48b9c84b3ddaf58bec8018a9454440d7"
+  },
+  {
+    "file": "datafixerupper-6.0.8.jar",
+    "bytes": 689960,
+    "sha256": "6e38e9fc5404be7e45189aa14ca6058bc85df20d6760a212b6d48e666abf0fef"
+  },
+  {
+    "file": "logging-1.1.1.jar",
+    "bytes": 15343,
+    "sha256": "c1756eaf0685da94142bacc84309bb7ccddf65e004638c3299ab645710b5938c"
+  },
+  {
+    "file": "patchy-2.2.10.jar",
+    "bytes": 4439,
+    "sha256": "16d70e7968b45caffc81576268eb000f473fb60bf257182d3447dea8ec919d5a"
+  },
+  {
+    "file": "text2speech-1.17.9.jar",
+    "bytes": 12243,
+    "sha256": "c2a95b499e76fada7dd63e9b0ec797b678d411c2b0ee6f37f4dc674662bfb0af"
+  },
+  {
+    "file": "httpclient-4.5.13.jar",
+    "bytes": 780321,
+    "sha256": "6fe9026a566c6a5001608cf3fc32196641f6c1e5e1986d1037ccdbd5f31ef743"
+  },
+  {
+    "file": "commons-codec-1.15.jar",
+    "bytes": 353793,
+    "sha256": "b3e9f6d63a790109bf0d056611fbed1cf69055826defeb9894a71369d246ed63"
+  },
+  {
+    "file": "commons-io-2.11.0.jar",
+    "bytes": 327135,
+    "sha256": "961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908"
+  },
+  {
+    "file": "commons-logging-1.2.jar",
+    "bytes": 61829,
+    "sha256": "daddea1ea0be0f56978ab3006b8ac92834afeefbd9b7e4e6316fca57df0fa636"
+  },
+  {
+    "file": "netty-handler-4.1.82.Final.jar",
+    "bytes": 538569,
+    "sha256": "31015505983dc57eec491ad4873411ba51f0f3beb24d22d509336c72511019cb"
+  },
+  {
+    "file": "netty-codec-4.1.82.Final.jar",
+    "bytes": 339155,
+    "sha256": "170c0ce091c2e1cc1d952d87a6a30deb773922507bbc609b962b539f03f53407"
+  },
+  {
+    "file": "netty-transport-native-epoll-4.1.82.Final-linux-aarch_64.jar",
+    "bytes": 39489,
+    "sha256": "c9551f4622b4c44c9e7dc8c6dc17874b4ddb953a943f402740e64126180ee85e"
+  },
+  {
+    "file": "netty-transport-native-epoll-4.1.82.Final-linux-x86_64.jar",
+    "bytes": 37922,
+    "sha256": "d4651f6082fb60f4218f100322de33e350184f5287900d163698298cf72ddbe7"
+  },
+  {
+    "file": "netty-transport-classes-epoll-4.1.82.Final.jar",
+    "bytes": 142066,
+    "sha256": "73f827fca18870959b9581c6875130576e5de684cfb4e6f346f8c1c266840ba3"
+  },
+  {
+    "file": "netty-transport-native-unix-common-4.1.82.Final.jar",
+    "bytes": 43684,
+    "sha256": "1096f16527a51dd5f44ced90636110a429cc7359a9a8a91db25000b747793429"
+  },
+  {
+    "file": "netty-transport-4.1.82.Final.jar",
+    "bytes": 485752,
+    "sha256": "c210069be4ab4120f5ac7cb5e4a126d3a007e78a64fd44c9971220e013dbaef1"
+  },
+  {
+    "file": "netty-buffer-4.1.82.Final.jar",
+    "bytes": 304664,
+    "sha256": "a7ce7f6d8c1e82b044cd56765dab4338251596416de03b1f9a05d7402429c29d"
+  },
+  {
+    "file": "netty-resolver-4.1.82.Final.jar",
+    "bytes": 37776,
+    "sha256": "4cfeba7ec535964a35722178aeecc87ec186dba0203d04389a850e8e62575383"
+  },
+  {
+    "file": "netty-common-4.1.82.Final.jar",
+    "bytes": 653880,
+    "sha256": "d5923db1cc68b26baf5368f1f76ec2c6100d12db8406c6de00eb6dbc08052550"
+  },
+  {
+    "file": "fastutil-8.5.9.jar",
+    "bytes": 23376043,
+    "sha256": "9578bf2a1700cf20d21746a2ee89e57ba1abbd37fa9feda68ff5e9a28473a7f9"
+  },
+  {
+    "file": "jna-platform-5.12.1.jar",
+    "bytes": 1356627,
+    "sha256": "8ce969116cac95bd61b07a8d5e07174b352e63301473caac72c395e3c08488d2"
+  },
+  {
+    "file": "jna-5.12.1.jar",
+    "bytes": 1866196,
+    "sha256": "91a814ac4f40d60dee91d842e1a8ad874c62197984403d0e3c30d39e55cf53b3"
+  },
+  {
+    "file": "jopt-simple-5.0.4.jar",
+    "bytes": 78146,
+    "sha256": "df26cc58f235f477db07f753ba5a3ab243ebe5789d9f89ecf68dd62ea9a66c28"
+  },
+  {
+    "file": "commons-compress-1.21.jar",
+    "bytes": 1018316,
+    "sha256": "6aecfd5459728a595601cfa07258d131972ffc39b492eb48bdd596577a2f244a"
+  },
+  {
+    "file": "commons-lang3-3.12.0.jar",
+    "bytes": 587402,
+    "sha256": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e"
+  },
+  {
+    "file": "httpcore-4.4.15.jar",
+    "bytes": 328324,
+    "sha256": "3cbaed088c499a10f96dde58f39dc0e7985171abd88138ca1655a872011bb142"
+  },
+  {
+    "file": "log4j-core-2.19.0.jar",
+    "bytes": 1864386,
+    "sha256": "b4a1796fab7bfc36df015c1b4052459147997e8d215a7199d71d05f9e747e4f4"
+  },
+  {
+    "file": "log4j-slf4j2-impl-2.19.0.jar",
+    "bytes": 27721,
+    "sha256": "825605eacb2d5605b105c53d4108c18125e0f82f62960d0be583278b9c524f3c"
+  },
+  {
+    "file": "log4j-api-2.19.0.jar",
+    "bytes": 317566,
+    "sha256": "5ccb24ad9f92e768d0bc456d3061a737951262df803e004d2cad096b75a88d60"
+  },
+  {
+    "file": "joml-1.10.5.jar",
+    "bytes": 712082,
+    "sha256": "cac9f22f83a7aa33eebda73c16ff5261e3cb4911b6bafcf4c79ea486099d0c9a"
+  },
+  {
+    "file": "lwjgl-glfw-3.3.1.jar",
+    "bytes": 128801,
+    "sha256": "08bbc34eb752f863e37f83ab1c7b0c22f7cb26d0f8fb0a4a4a8c6028ac45b385"
+  },
+  {
+    "file": "lwjgl-glfw-3.3.1-natives-linux.jar",
+    "bytes": 119817,
+    "sha256": "65ed04bff7d07fec9b7fde7c3b11c405286c8d66e4eb4f4c9b792e267ece5b06"
+  },
+  {
+    "file": "lwjgl-jemalloc-3.3.1.jar",
+    "bytes": 36601,
+    "sha256": "ee49fc0a8d9456452e54cd6f777823eda666e2c63fc14d65b2fd2cc2cfed5dbe"
+  },
+  {
+    "file": "lwjgl-jemalloc-3.3.1-natives-linux.jar",
+    "bytes": 166524,
+    "sha256": "9b79af5c7fd0d94906ee1d2a53a3420a27507d66224b4ff46b9f6772645ded34"
+  },
+  {
+    "file": "lwjgl-openal-3.3.1.jar",
+    "bytes": 88237,
+    "sha256": "7325ee1b91a8a10c0626c69b557a88f2df6ac1bdca0e52e2a92d324249f2cad0"
+  },
+  {
+    "file": "lwjgl-openal-3.3.1-natives-linux.jar",
+    "bytes": 476825,
+    "sha256": "0b7381f51edc610cb607245dc34a762d2b21b7447814044068a1a6003bb87838"
+  },
+  {
+    "file": "lwjgl-opengl-3.3.1.jar",
+    "bytes": 921563,
+    "sha256": "e436d2144f3a36fff772fd64233316809b795f390defd4d55660fc686e7c2834"
+  },
+  {
+    "file": "lwjgl-opengl-3.3.1-natives-linux.jar",
+    "bytes": 79125,
+    "sha256": "bcfcd9f8dfd229488ad9ec353d48c7b02de5ca21badd4092f1902239a1ed0690"
+  },
+  {
+    "file": "lwjgl-stb-3.3.1.jar",
+    "bytes": 112380,
+    "sha256": "64e5ccce2fc7cbcf0c834a5be8642d9e2498ce3fe31c14ff1df741878a3f8121"
+  },
+  {
+    "file": "lwjgl-stb-3.3.1-natives-linux.jar",
+    "bytes": 227237,
+    "sha256": "f81b998e8c5d623d571e2fcd46fcb87b7d30ed25df77de63aec8cfedb34c4a70"
+  },
+  {
+    "file": "lwjgl-tinyfd-3.3.1.jar",
+    "bytes": 6767,
+    "sha256": "488f51ed95f0fac48d1d87cb0e3bac08c012dcbf6ef3c1688685d708cdbccd56"
+  },
+  {
+    "file": "lwjgl-tinyfd-3.3.1-natives-linux.jar",
+    "bytes": 45389,
+    "sha256": "7bd70b28233f46219da1989ac3e9f6eef72ebf211ce3752ff1e645cea418a4cf"
+  },
+  {
+    "file": "lwjgl-3.3.1.jar",
+    "bytes": 724243,
+    "sha256": "cf83f90e32fb973ff5edfca4ef35f55ca51bb70a579b6a1f290744f552e8e484"
+  },
+  {
+    "file": "lwjgl-3.3.1-natives-linux.jar",
+    "bytes": 110704,
+    "sha256": "22ef2afa31a1740a337ec9c6806c6b8d97e931a63e2c43270cbaf14fb3f6fc4e"
+  },
+  {
+    "file": "noexception-1.7.1.jar",
+    "bytes": 250861,
+    "sha256": "3d70aaea3904918587a21bdf99ab6ade9ab1dd0eaf6119344ba513f60f575816"
+  },
+  {
+    "file": "slf4j-api-2.0.1.jar",
+    "bytes": 61388,
+    "sha256": "b36b99b8d99ea7857554d9b25dfdbd1fb25378c926f7b9e0249983c99335b2c4"
+  },
+  {
+    "file": "plexus-utils-3.3.0.jar",
+    "bytes": 263253,
+    "sha256": "76d174792540e2775af94d03d10fb2d3c776e2cd0ac0ebf427d3e570072bb9ce"
+  },
+  {
+    "file": "listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar",
+    "bytes": 2199,
+    "sha256": "b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99"
+  },
+  {
+    "file": "checker-qual-3.12.0.jar",
+    "bytes": 208835,
+    "sha256": "ff10785ac2a357ec5de9c293cb982a2cbb605c0309ea4cc1cb9b9bc6dbe7f3cb"
+  },
+  {
+    "file": "error_prone_annotations-2.11.0.jar",
+    "bytes": 15979,
+    "sha256": "721cb91842b46fa056847d104d5225c8b8e1e8b62263b993051e1e5a0137b7ec"
+  },
+  {
+    "file": "j2objc-annotations-1.3.jar",
+    "bytes": 8781,
+    "sha256": "21af30c92267bd6122c0e0b4d20cccb6641a37eaf956c6540ec471d584e64a7b"
+  },
+  {
+    "file": "ST4-4.3.jar",
+    "bytes": 251104,
+    "sha256": "28547dba48cfceb77b6efbfe069aebe9ed3324ae60dbd52093d13a1d636ed069"
+  },
+  {
+    "file": "antlr-runtime-3.5.2.jar",
+    "bytes": 167761,
+    "sha256": "ce3fc8ecb10f39e9a3cddcbb2ce350d272d9cd3d0b1e18e6fe73c3b9389c8734"
+  },
+  {
+    "file": "org.abego.treelayout.core-1.0.3.jar",
+    "bytes": 26773,
+    "sha256": "fa5e31395c39c2e7d46aca0f81f72060931607b2fa41bd36038eb2cb6fb93326"
+  },
+  {
+    "file": "javax.json-1.0.4.jar",
+    "bytes": 85147,
+    "sha256": "0e1dec40a1ede965941251eda968aeee052cc4f50378bc316cc48e8159bdbeb4"
+  },
+  {
+    "file": "javax.inject-1.jar",
+    "bytes": 2497,
+    "sha256": "91c77044a50c481636c32d916fd89c9118a72195390452c81065080f957de7ff"
+  },
+  {
+    "file": "jsonschema-generator-4.25.0.jar",
+    "bytes": 121392,
+    "sha256": "4b4a9362e7ac4ece70defd0fe83cdcb47655e2c1c2c086f5173da8504489e3df"
+  },
+  {
+    "file": "jsonschema-module-jackson-4.25.0.jar",
+    "bytes": 23083,
+    "sha256": "53514842ec2975cf751db8101edbab049b825f10afbc507b26582657d59041fa"
+  },
+  {
+    "file": "jackson-databind-2.14.0.jar",
+    "bytes": 1618273,
+    "sha256": "54377fa855f52ed87e8f689b35249971840b16870dee76806d5d200cbcd66f27"
+  },
+  {
+    "file": "valkyrienskies-120-2.3.0-beta.10.jar",
+    "bytes": 13825774,
+    "sha256": "3e32913a84bf7094e2d28903f5ea0d2b4b885d9e25286ed72ecf477a289ae5ca"
+  },
+  {
+    "file": "geckolib-forge-1.20.1-4.7.4.jar",
+    "bytes": 1013210,
+    "sha256": "6ccdc4001520a098f0af16cebcabc2edde655a64ca39f7acd1e4c90e31bc5164"
+  },
+  {
+    "file": "mixinextras-forge-0.2.0.jar",
+    "bytes": 135673,
+    "sha256": "3b1cdbd088cda421c8419ee5b32214d9bdee488819cfa0867d79ee9dfca6401f"
+  },
+  {
+    "file": "Registrate-MC1.20-1.3.3.jar",
+    "bytes": 164480,
+    "sha256": "226862d4638b77273f4627fbac871aa0b3af584dde377f4ce2cb0c7cc228cf00"
+  },
+  {
+    "file": "api-1.1.0+cf6990a85d.jar",
+    "bytes": 46266,
+    "sha256": "4fe071e671496d4c50e58c160f093fca0e8b50b425c07c6de2c127d75c8a9982"
+  },
+  {
+    "file": "jackson-module-parameter-names-2.14.0.jar",
+    "bytes": 9454,
+    "sha256": "9022863dca199b2f30f8f684eeb049af8c60de5d9c8a04122d7b96f62f90681d"
+  },
+  {
+    "file": "zjsonpatch-0.4.11.jar",
+    "bytes": 33867,
+    "sha256": "bc785c6d2850e8a15203e354e1aa7233a246d157c055927c6097092e8e467b28"
+  },
+  {
+    "file": "createbigcannons-5.8.2-mc.1.20.1-forge.jar",
+    "bytes": 4053590,
+    "sha256": "66455fe5c503f018056e69efc462f418957957bfa5d9d7068873a02386190c9e"
+  },
+  {
+    "file": "jackson-module-kotlin-2.14.0-rubyfork.jar",
+    "bytes": 145479,
+    "sha256": "94cb703fa9da12113cf0af2c6e87e3327d5b22338d5d7199a4f51f3f033477e8"
+  },
+  {
+    "file": "cloth-config-forge-11.1.106.jar",
+    "bytes": 1168375,
+    "sha256": "29cc609a80f3cf27a8e53a43473b71ff24ecb3a6eb480c610017f8a98429e867"
+  },
+  {
+    "file": "joml-primitives-1.10.0.jar",
+    "bytes": 107579,
+    "sha256": "2d621bb19703bfd966bf8cc66dc76ff90fe3aaca4b83598ae372ce37b37cdcc6"
+  },
+  {
+    "file": "mclib-20.jar",
+    "bytes": 54407,
+    "sha256": "74fac6a10e6e365045c220370c86a4f7739cf89d2a2ad8b63e0cebebc947b949"
+  },
+  {
+    "file": "itu-1.7.0.jar",
+    "bytes": 29072,
+    "sha256": "55ceb418c9e8138c4fcf62e213c4c814d89e8a84c827d395407cbecba5d791e7"
+  },
+  {
+    "file": "commons-collections4-4.3.jar",
+    "bytes": 753996,
+    "sha256": "62f8db7da73e551f82d70fd533834177af6bd953de4b5e85c44dc2100de4beb8"
+  },
+  {
+    "file": "flywheel-forge-1.20.1-0.6.11-13.jar",
+    "bytes": 541594,
+    "sha256": "fd71ef28c2fc2694e661366a254ce1519791a39e7ec660a87a07212173aff178"
+  },
+  {
+    "file": "jackson-annotations-2.14.0.jar",
+    "bytes": 76091,
+    "sha256": "efaff8693acbae673468d251b5e5ea8fc7ce1b852327bccf1cce72244c2e5f1c"
+  },
+  {
+    "file": "classmate-1.5.1.jar",
+    "bytes": 67815,
+    "sha256": "aab4de3006808c09d25dd4ff4a3611cfb63c95463cfd99e73d2e1680d229a33b"
+  },
+  {
+    "file": "util-1.1.0+cf6990a85d.jar",
+    "bytes": 43234,
+    "sha256": "f46462cb42a65b598d414b2cd2712c428a6fe856c8d13d7d69647f010a797948"
+  },
+  {
+    "file": "mixinextras-forge-0.3.5.jar",
+    "bytes": 159983,
+    "sha256": "ecb098aa13e308b9f6a48777a0408ea2b91a25a738cd0ac639a9d7a430ae9fe5"
+  },
+  {
+    "file": "create-1.20.1-0.5.1.j.jar",
+    "bytes": 15583566,
+    "sha256": "a18763be04f6a7921d2e3bc5e9150b0bb5bc89b5ef45a607e93939972021f932"
+  },
+  {
+    "file": "json-schema-validator-1.0.71.jar",
+    "bytes": 247966,
+    "sha256": "ccba0dfded493866cf704561f13f2c3e927811a0cd9a9e66e0255cf216dbfed6"
+  },
+  {
+    "file": "jackson-kotlin-dsl-1.2.0.jar",
+    "bytes": 9079,
+    "sha256": "e3edb2ac4424032c7743cb4677ae17f11ff9fb3dfaebe524202d9881538dc3a6"
+  },
+  {
+    "file": "jackson-core-2.14.0.jar",
+    "bytes": 458975,
+    "sha256": "ab4793e5df4fbfae445ca55e9e1439311c80fa8b34fc13162c1260902b4dbea0"
+  },
+  {
+    "file": "commons-math3-3.6.1.jar",
+    "bytes": 2213560,
+    "sha256": "1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308"
+  },
+  {
+    "file": "jackson-dataformat-cbor-2.14.0.jar",
+    "bytes": 63995,
+    "sha256": "f93c35d8b48ebc8bfe96a9d9e6d7e473f4744eb74819213e1d3af6ba40c940d2"
+  },
+  {
+    "file": "ritchiesprojectilelib-2.0.0-dev+mc.1.20.1-forge-build.182.jar",
+    "bytes": 130759,
+    "sha256": "84f7fc5fbe05f0f1d37bb3d78ef10da71550ddc02a12f5e4a279f428afb2e975"
+  },
+  {
+    "file": "dagger-2.43.2.jar",
+    "bytes": 36932,
+    "sha256": "c89681f7cbbf8c527bf4ac2748515d617fdb54a1d425c08d914fdc28192b5fe4"
+  }
+]
