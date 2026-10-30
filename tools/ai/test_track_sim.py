@@ -1488,10 +1488,10 @@ public class TrackSimProbe {
    if (sl[j] < 0 || sl[j + 2] < 0) fold3[s] = Math.max(fold3[s], Math.toDegrees(Math.acos(Math.min(1.0, c))));
   }
   for (int j = 0; j < n; ) {
-   // C R12 协调定：只量自由的那截（两头都不连着车：不是从轮子上绷着垂下来的）
-   if (sl[j] != TrackUnwind.SPAN || !u.freeFlight(j) || Math.abs(P[j][4]) < Math.cos(Math.toRadians(10.0))) { j++; continue; }
+   // C R12 协调定：只量自由的那截（两头都不连着车：不是从轮子上绷着垂下来的）；C R16：物理链只量落定的堆（两头销都冻住），自由下落 / 挂在轮上的竖段不算
+   if (sl[j] != TrackUnwind.SPAN || !u.freeFlight(j) || u.physical() && !u.settledPlate(j) || Math.abs(P[j][4]) < Math.cos(Math.toRadians(10.0))) { j++; continue; }
    int k = j;
-   while (k + 1 < n && sl[k + 1] == TrackUnwind.SPAN && u.freeFlight(k + 1) && Math.abs(P[k + 1][4]) >= Math.cos(Math.toRadians(10.0))
+   while (k + 1 < n && sl[k + 1] == TrackUnwind.SPAN && u.freeFlight(k + 1) && !(u.physical() && !u.settledPlate(k + 1)) && Math.abs(P[k + 1][4]) >= Math.cos(Math.toRadians(10.0))
      && Math.abs(P[k][3] * P[k + 1][3] + P[k][4] * P[k + 1][4] + P[k][5] * P[k + 1][5]) > Math.cos(Math.toRadians(5.0))) k++;
    int len = k - j + 1;
    vertRun[s] = Math.max(vertRun[s], len);
@@ -1503,6 +1503,21 @@ public class TrackSimProbe {
    if (fold && len > rigidDrop[s]) { rigidDrop[s] = len; sagDbg = String.format(java.util.Locale.ROOT, "sag s=%d j=%d..%d len=%d t=%.2f", s, j, k, len, step * DT); }
    j = k + 1;
   }
+ }
+ /**
+  * C R16 ①：物理链的 float / floatMax 按撤冻复查（TrackUnwind.releaseTest：铺下前那一刻 / 还没铺的此刻拷一份、全部解冻、加 2 mm 确定性挪动、
+  * 算 1 s，任一销最远挪多少 m；> 2 cm = 只靠冻住挂在半空）；原来的"离支承 ≤ 2 cm"记 floatSupport（数据）。另报堆高 heapH = 铺下的每块板心离
+  * 正下方地面最高多少 m（只记数据，不设门）。规则铺法不动。
+  */
+ void physFloat(String sc, TrackUnwind u) {
+  if (!u.physical()) return;
+  double rel = u.releaseTest();
+  out(sc, "floatSupport", u.state() == TrackUnwind.DONE ? chainQuality(u)[2] : 0.0);
+  out(sc, "float", rel); out(sc, "floatMax", rel); out(sc, "release", rel);
+  TrackChainLayer L = u.layer();
+  double hh = 0;
+  for (int i = 0; i < L.count(); i++) hh = Math.max(hh, L.y(i) - terrain.h(L.x(i), L.z(i)));
+  out(sc, "heapH", hh);
  }
  double[] chainQuality(TrackUnwind u) {
   TrackChainLayer L = u.layer(), sofar = new TrackChainLayer(kind);
@@ -2955,6 +2970,8 @@ public class TrackSimProbe {
        p.tick();
        if (u != null && u.state() == TrackUnwind.DONE && settle > 98.0) settle = (t + 1) * DT;
       }
+      // C R16 ②：链搭在车的轮子上、两头着地、静着（静止 / 慢降）= 挂在车上是物理真实，同 R13 ① 免 done / settleT
+      if (u != null && mi != 2 && u.state() != TrackUnwind.DONE && u.drapedRest()) out(sc, "drape", 1);
       p.common(sc);
       out(sc, "broke", u != null ? 1 : 0);
       out(sc, "done", u != null && u.state() == TrackUnwind.DONE ? 1 : 0);
@@ -2964,11 +2981,9 @@ public class TrackSimProbe {
       if (u != null) {
        double[] cq = p.chainQuality(u);
        out(sc, "sink", cq[1]); out(sc, "float", cq[2]); out(sc, "overlap", p.overlap);
-       // C R15 冻前稳定性试探报数（只记数据）：挪了几次、回来了冻住、偏离长了接着算、到期没静 / 没托着、试够了照 R14 冻的
-       out(sc, "probes", u.freeProbeStat(0)); out(sc, "probeHeld", u.freeProbeStat(1)); out(sc, "probeFell", u.freeProbeStat(2));
-       out(sc, "probeOpen", u.freeProbeStat(3)); out(sc, "probeCap", u.freeProbeStat(4));
       }
       p.frameOut(sc, 0, 1);
+      if (u != null) p.physFloat(sc, u);
      }
     }
     // C R15 ④ 悬空整条落到一半存档 / 区块卸载再读回（冻住的销、试探这些物理状态不存；不加 NBT 键、不改 TrackUnwindData 版本）：2 / 5 格悬住、
@@ -3025,6 +3040,41 @@ public class TrackSimProbe {
      if (u != null) {
       double[] cq = p.chainQuality(u);
       out(sc, "sink", cq[1]); out(sc, "float", cq[2]); out(sc, "overlap", p.overlap);
+      p.physFloat(sc, u);
+     }
+    }
+    // C R16 ②：2 格高、诱导轮同一发断、静止 / 慢降，链落定后还搭在负重轮 / 端轮上、两头着地（挂在车上是物理真实，airUnwind_ 里免 done / settleT）
+    // → 车 2 m/s 平移 2 s：搭着的那截醒、滑下来接着落，动起来后 ≤ 3 s 铺完（moveDone），撤冻复查 float 照查。断后 8 s 已经铺完的记 draped 0、moveDone 0
+    for (int mi = 0; mi < 2; mi++) {
+     String sc = "airDrape_" + kind.id + "_" + (mi == 0 ? "still" : "sink");
+     if (!shard(sc)) continue;
+     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
+     p.run(1.5);
+     p.hover(2.0, 0.0, mi == 1 ? -0.3 : 0.0);
+     p.engineOn = true;
+     p.run(0.5); p.measure = true;
+     TrackUnwind u = p.shootEnd(1, true, 42, p.shellAt(1, true, 200.0, 0.0), TrackDamage.BIG_AP, 0.3);
+     p.snapTag = "airDrape" + mi;
+     for (int t = 0; t < 60 * 8 && u != null && u.state() != TrackUnwind.DONE; t++) p.tick();
+     int draped = u != null && u.state() != TrackUnwind.DONE ? 1 : 0;
+     out(sc, "draped", draped); out(sc, "drapedRest", u != null && u.drapedRest() ? 1 : 0);
+     double moveDone = 0.0;
+     if (draped == 1) {
+      p.hoverV = p.fwdW().mul(2.0);
+      moveDone = 99.0;
+      for (int t = 0; t < 60 * 6; t++) {
+       if (t == 60 * 2) p.hoverV = WheelVec.ZERO;
+       p.tick();
+       if (u.state() == TrackUnwind.DONE) { moveDone = (t + 1) * DT; break; }
+      }
+     }
+     p.common(sc);
+     out(sc, "done", u != null && u.state() == TrackUnwind.DONE ? 1 : 0);
+     out(sc, "moveDone", moveDone);
+     if (u != null) {
+      double[] cq = p.chainQuality(u);
+      out(sc, "sink", cq[1]); out(sc, "float", cq[2]); out(sc, "overlap", p.overlap);
+      p.physFloat(sc, u);
      }
     }
     // 演示"诱导轮被打飞"（H R3；--dump 时录回放）：3 m/s 开着，右侧诱导轮被大口径穿甲从外侧车头 30° 打掉（打飞扇区）——弹往车尾打，诱导轮被
@@ -3886,7 +3936,10 @@ GATES = [
     ("airUnwind_", "frameLump", "<=", 0.02, "TR-5 C R11 悬空断带：画面逐帧连续（同 C R9 frameLump）"),
     ("airSave_", "resumed", ">=", 1, "TR-5 C R15 ④ 悬空整条落到一半存档 / 区块卸载再读回：读得回、画面不跳（≤ 1 cm）——不从轮上重落一遍"),
     ("airSave_", "done", ">=", 1, "TR-5 C R15 ④ 悬空整条落到一半存档往返：读回后接着落、铺完（不卡在半空）"),
-    ("airSave_", "float", "<=", 0.02, "TR-5 C R15 ④ 悬空整条落到一半存档往返：落地链条不悬空 ≤ 2 cm"),
+    ("airSave_", "float", "<=", 0.02, "TR-5 C R15 ④ 悬空整条落到一半存档往返：落地链条不悬空 ≤ 2 cm（物理链按撤冻复查，C R16 ①）"),
+    ("airDrape_", "done", ">=", 1, "TR-5 C R16 ② 链搭在负重轮 / 端轮上两头着地静着，车一动（2 m/s 平移）搭着的那截醒、滑下来铺完"),
+    ("airDrape_", "moveDone", "<=", 3.0, "TR-5 C R16 ② 车动起来后 ≤ 3 s 铺完"),
+    ("airDrape_", "float", "<=", 0.02, "TR-5 C R16 ② 车动起来滑下来铺完的链不悬空（撤冻复查）"),
 ] + [
     (fam, "forcedLay", "<=", 0, "TR-5 C R11 协调定：滑落段的板靠碰着、静下来铺，不在半空硬铺（落了 1.4 s / 悬空整条 2.9 s 还没落定那一下记一次）")
     for fam in ("unwind_", "unwindPit_", "unwindSync_", "unwindRev_", "unwindGround_", "unwindTurn_", "unwindPivot_", "idlerGone_", "sprocketGone_", "lateIdlerGone_", "lateSprocketGone_", "airUnwind_")
@@ -4083,7 +4136,7 @@ STALL_EXEMPT = ("done", "endLink", "endYaw")
 # C R13 协调定：PBD 开着（physical = 1）这几条不适用——可交叉不许互插（overMax 管）、板斜搭坎沿 / 坑沿是稳定姿态（仍查 float / drawPen）、
 # 架在坑口 / 不顺远壁爬是规则铺法的形状
 PHYS_EXEMPT = ("crossMax", "hangPitchMin", "hangLenRel", "pitBridge", "wallFar")
-# C R13 协调定：悬空下段正中对称断、静止 / 慢降（drape = 1）挂在车上是物理真实
+# C R13 协调定：悬空下段正中对称断、静止 / 慢降（drape = 1）挂在车上是物理真实；C R16 ②：链落定后搭在轮上、两头着地、静着的同样免
 DRAPE_EXEMPT = ("done", "settleT")
 
 
@@ -4107,7 +4160,7 @@ def check(metrics):
                 rows.append((True, s, key, shown, label))
                 continue
             if key in DRAPE_EXEMPT and m.get("drape", 0) >= 1:
-                shown = f"n/a (symmetric drape; {m[key]:.4g})" if key in m else "n/a (symmetric drape)"
+                shown = f"n/a (drape on wheels; {m[key]:.4g})" if key in m else "n/a (drape on wheels)"
                 rows.append((True, s, key, shown, label))
                 continue
             if key not in m:

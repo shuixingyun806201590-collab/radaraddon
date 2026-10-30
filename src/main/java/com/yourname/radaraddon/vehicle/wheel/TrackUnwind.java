@@ -3218,14 +3218,51 @@ public final class TrackUnwind {
 		return true;
 	}
 
-	/** 悬空整条落那条链的冻前稳定性试探记数（{@link TrackChainPbd#probeStat}；离线报数用）。 */
-	int freeProbeStat(int k) {
-		return freeC.probeStat(k);
-	}
-
 	/** 悬空整条落着（离线仿真读档往返用）。 */
 	boolean freeFalling() {
 		return freeOn;
+	}
+
+	/** 这一回断带用过物理链整条落（离线量门换口径用：float 走撤冻复查、rigidDrop 只量落定的堆）。 */
+	boolean physical() {
+		return freeUsed;
+	}
+
+	/** 物理链上第 j 块两头的销都落稳冻住了（离线 rigidDrop 只量落定的堆，协调定 C R16）。 */
+	boolean settledPlate(int j) {
+		return freeOn && freeC.frozen(j) && freeC.frozen(j + 1);
+	}
+
+	/**
+	 * 整条落着、搭在车的轮子上、两头着地、静着（离线：协调定 C R13 ① / R16 ②"挂在车上是物理真实"，免 done / settleT）：有销碰着轮子、头尾两个销
+	 * 托在地面 / 链上或冻住、这一 tick 挪得最多的 < 1 cm。
+	 */
+	boolean drapedRest() {
+		if (!freeOn || freeC.pins() < 2) return false;
+		boolean wheel = false;
+		for (int i = 0; i < freeC.pins() && !wheel; i++) wheel = freeC.onWheel(i);
+		return wheel && freeC.grounded(0) && freeC.grounded(freeC.pins() - 1) && freeC.moved() < 0.01;
+	}
+
+	/**
+	 * 撤冻复查（离线量 float，协调定 C R16）：这条物理链此刻（铺下前那一刻 / 还没铺）拷一份、全部解冻、加试探同一个 2 mm 确定性挪动，再算 1 s；
+	 * 返回任一销离此刻位置最远挪了多少 m（> 2 cm = 只靠冻住挂在半空）。没用过物理链 → NaN。
+	 */
+	double releaseTest() {
+		if (!freeUsed || freeC.pins() < 2) return Double.NaN;
+		TrackChainPbd c = new TrackChainPbd();
+		c.copyFrom(freeC);
+		c.release();
+		int m = c.pins();
+		double worst = 0.0;
+		for (int t = 0; t < 20; t++) {
+			c.step(0.05, step / 16.0, laid.topOff + laid.bottomOff + 0.01, laid.bottomOff, laid.halfWidth, YAW_MAX);
+			for (int i = 0; i < m; i++) {
+				double dx = c.x(i) - freeC.x(i), dy = c.y(i) - freeC.y(i), dz = c.z(i) - freeC.z(i);
+				worst = Math.max(worst, Math.sqrt(dx * dx + dy * dy + dz * dz));
+			}
+		}
+		return worst;
 	}
 
 	/** {@link #inFlight} 那块所在那段离开车以来任一个销落下得最多的 m（验收 fallRel 的 H；不在空中 → NaN）。 */
@@ -3239,8 +3276,8 @@ public final class TrackUnwind {
 
 	/** 悬空断：下一 tick 开始整条落（{@link #begin} 记下）、正整条落着；整条链的销（0..plates，第 j 块在销 j、j+1 之间）。 */
 	private boolean freePending, freeOn;
-	/** 读档接着整条落：正折方向还没按环带定（{@link #freeStep} 第一步定）。 */
-	private boolean freeSense;
+	/** 读档接着整条落：正折方向还没按环带定（{@link #freeStep} 第一步定）；这一回用过物理链整条落（不存盘，离线量门用）。 */
+	private boolean freeSense, freeUsed;
 	private final TrackChainPbd freeC = new TrackChainPbd();
 	private int freeCalm;
 	/**
@@ -3341,6 +3378,7 @@ public final class TrackUnwind {
 		laidF = laidR = 0;
 		state = LAYING;
 		freeOn = true;
+		freeUsed = true;
 		freeCalm = 0;
 		tailOn[0] = tailOn[1] = false;
 		revision++;
@@ -4568,6 +4606,7 @@ public final class TrackUnwind {
 			u.freeC.free(true);
 			u.freeC.start(u.pbdX, u.pbdY, u.pbdZ, u.pbdV, u.pbdTop, m0, d[t0 + 1], 0.05);
 			u.freeOn = true;
+			u.freeUsed = true;
 			// 正折方向按环带（读档时还没有环带：第一步再定，{@link #freeStep}）
 			u.freeSense = true;
 			return u;
