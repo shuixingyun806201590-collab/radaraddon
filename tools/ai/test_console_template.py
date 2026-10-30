@@ -188,7 +188,7 @@ public class Probe {
   ok(r.arg().equals("14,40,32,0"), "feedback arg blocks,parts,cables,skipped");
   ok(core.members().size()==12 && core.panelCount()==8 && core.frameCount()==4, "members after placement: "+core.members().size());
   ok(core.rawSeats().size()==2, "both seats registered with the core");
-  ok(world.states.get(c0.offset(-1,1,0)).name().equals("radaraddon:console_panel_wall") && world.states.get(c0.offset(-1,1,0)).facing()==Direction.NORTH, "wall at (-1,1,0) facing north");
+  ok(world.states.get(c0.offset(-1,1,0)).name().equals("radaraddon:console_panel_slant") && world.states.get(c0.offset(-1,1,0)).facing()==Direction.NORTH, "upper row = 30-degree slant at (-1,1,0) facing north (A3 trapezoid, user 10-30)");
   ok(world.states.get(c0.offset(-2,0,-1)).name().endsWith("console_panel_desk") && world.states.get(c0.offset(-2,0,-1)).facing()==Direction.SOUTH, "desk orientation south");
   ConsolePart ppi=partLabeled(core,"PPI");
   ok(ppi!=null && ppi.type==ConsolePartTypes.CRT_PPI && ppi.w==3 && ppi.h==3, "3x3 PPI placed");

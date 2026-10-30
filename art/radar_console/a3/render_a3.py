@@ -298,15 +298,6 @@ def main():
     im = render(scenes["wiring"] + base, cam, 1400, 900)
     label(im, "A3 接线模式（手持线缆 / 剪线钳）：正面半透明接线示意，可点选 / 剪线")
     im.save(outdir / "console_wiring.png")
-    # 3b. trapezoid mock-up: upper row as 30° slant panels
-    if "trapezoid" in scenes:
-        tb = block_quads(blocks["trapezoid"]) + ground(-0.0005)
-        im = render(scenes["trapezoid"] + tb, look_at(centre + [0.4, 1.4, -5.2], centre + [0, 0.1, 0]), 1400, 900)
-        label(im, "方案预览：上排竖板换成 30° 斜台（梯形台体），线仍走背面")
-        im.save(outdir / "console_trapezoid_front.png")
-        im = render(scenes["trapezoid"] + tb, look_at(centre + [-4.6, 1.6, -2.4], centre + [0, 0.4, 0]), 1400, 900)
-        label(im, "方案预览：侧视，上排后仰成梯形")
-        im.save(outdir / "console_trapezoid_side.png")
     # 4. part close-ups
     shots = [k for k in scenes if k.startswith("part_")]
     cols, cw, ch = 6, 300, 260

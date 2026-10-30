@@ -11,10 +11,10 @@
     {"id": "d2", "kind": "desk", "at": [-2, 0, -1], "facing": "south"},
     {"id": "d3", "kind": "desk", "at": [-3, 0, -1], "facing": "south"},
     {"id": "d4", "kind": "desk", "at": [-4, 0, -1], "facing": "south"},
-    {"id": "w1", "kind": "wall", "at": [-1, 1, 0], "facing": "north"},
-    {"id": "w2", "kind": "wall", "at": [-2, 1, 0], "facing": "north"},
-    {"id": "w3", "kind": "wall", "at": [-3, 1, 0], "facing": "north"},
-    {"id": "w4", "kind": "wall", "at": [-4, 1, 0], "facing": "north"}
+    {"id": "w1", "kind": "slant", "at": [-1, 1, 0], "facing": "north"},
+    {"id": "w2", "kind": "slant", "at": [-2, 1, 0], "facing": "north"},
+    {"id": "w3", "kind": "slant", "at": [-3, 1, 0], "facing": "north"},
+    {"id": "w4", "kind": "slant", "at": [-4, 1, 0], "facing": "north"}
   ],
   "seats": [
     {"at": [-2, 0, -2], "facing": "south"},

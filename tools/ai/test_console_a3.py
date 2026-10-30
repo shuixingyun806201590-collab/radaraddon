@@ -30,7 +30,7 @@ OLD_REV_A3 = "792bf38c"
 TEMPLATE = ROOT / "src/main/resources/data/radaraddon/console_templates/search_operator.json"
 ASSETS = ROOT / "src/main/resources/assets/radaraddon"
 
-A3_REAL = ["client/console/ConsolePartMeshCache.java", "client/console/ConsoleMeshSink.java", "client/console/ConsoleMesh.java", "client/console/ConsolePartSprite.java",
+A3_REAL = ["client/console/ConsoleSlantGeometry.java", "client/console/ConsolePartMeshCache.java", "client/console/ConsoleMeshSink.java", "client/console/ConsoleMesh.java", "client/console/ConsolePartSprite.java",
            "client/console/ConsolePartMesh.java", "client/console/ConsoleCableMesh.java"]
 
 STUBS = {
@@ -213,6 +213,16 @@ public class A3Checks {
      boolean xEdge=Math.abs(e[1][2]-e[0][2])<1e-6&&Math.abs(e[1][3]-e[0][3])<1e-6; // edge along local x on a flat-in-z face
      if(xEdge&&geo*ConsoleMesh.TEXELS_PER_UNIT<=16-1e-3){req(Math.abs(dens-ConsoleMesh.TEXELS_PER_UNIT)<0.05,t.id+": x edge "+geo+" mapped at "+dens+" texel/unit (stretch)");checked++;}}}}
    req(checked>150,"density checked on "+checked+" material edges");}
+  // ================= S: 30-degree slant wedge (baked model) == the panel's hit / part plane
+  for(Direction fd:new Direction[]{Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST}){
+   ConsoleFaceFrame fr=ConsoleFaceFrame.of(ConsolePanelKind.SLANT,fd,fd);float[][] fs=ConsoleSlantGeometry.faces();int tn=ConsoleSlantGeometry.turns(fd);
+   float[] slope=ConsoleSlantGeometry.rotate(fs[0],tn);
+   for(int i=0;i<4;i++){double[] h=fr.localToFace(slope[i*3],slope[i*3+1],slope[i*3+2]);req(Math.abs(h[2])<1e-5&&h[0]>-1e-5&&h[0]<1+1e-5&&h[1]>-1e-5&&h[1]<1+1e-5,"slant "+fd+" slope corner "+i+" on the part plane "+Arrays.toString(h));}
+   float[] n0=ConsoleSlantGeometry.normal(slope);req(near(n0[0],fr.nx,1e-5)&&near(n0[1],fr.ny,1e-5)&&near(n0[2],fr.nz,1e-5),"slant "+fd+" slope normal = frame normal");
+   double[] mid={0,0,0};for(float[] f:fs){float[] p=ConsoleSlantGeometry.rotate(f,tn);for(int i=0;i<4;i++){mid[0]+=p[i*3]/24;mid[1]+=p[i*3+1]/24;mid[2]+=p[i*3+2]/24;}}
+   for(float[] f:fs){float[] p=ConsoleSlantGeometry.rotate(f,tn);float[] n=ConsoleSlantGeometry.normal(p);double cx=(p[0]+p[3]+p[6]+p[9])/4-mid[0],cy=(p[1]+p[4]+p[7]+p[10])/4-mid[1],cz=(p[2]+p[5]+p[8]+p[11])/4-mid[2];
+    req(cx*n[0]+cy*n[1]+cz*n[2]>0,"slant "+fd+" faces point outward");for(int i=0;i<12;i++)req(p[i]>=-1e-6&&p[i]<=1+1e-6,"inside block");}
+   float[] west=fs[4];req(near(west[11],ConsoleSlantGeometry.K,1e-6)&&near(ConsolePanelKind.SLANT_DEG,30,1e-9),"side is a trapezoid, top depth 1 - tan30");}
   // ================= D: sockets on port slots; CRT depth
   for(ConsolePartType t:ConsolePartTypes.all()){int[] sz=t.sizes[0];if(t.ports.isEmpty())continue;Cap c=mesh(t,sz[0],sz[1],st(t),2,true);
    ConsolePart part=new ConsolePart(0,t,sz[0],sz[1],st(t),null);
@@ -228,13 +238,13 @@ public class A3Checks {
    ConsoleCablePath.End a=tEnd(cab[0],ca),b=tEnd(cab[1],cb);double[] r=checkRoute("template "+cab[0]+"->"+cab[1],a,b,ci%ConsoleCablePath.LANES,tps);tRoutes.put(cab[0]+">"+cab[1],r);ci++;}
   req(tRoutes.size()==T_CABLES.length&&T_CABLES.length==32,"template: 32 cables routed");
   // visible on the back: every cable with a wall-panel end has trunk >= 0.5 block outside all solid blocks and behind the wall row (z > 1)
-  {int wallEnded=0;for(String[] cab:T_CABLES){boolean wallEnd=false;for(String ref:cab){if(ref.startsWith("core."))continue;Panel p=(Panel)TPART.get(ref.split("[.]",2)[0])[0];if(p.f.kind==ConsolePanelKind.WALL)wallEnd=true;}
+  {int wallEnded=0;for(String[] cab:T_CABLES){boolean wallEnd=false;for(String ref:cab){if(ref.startsWith("core."))continue;Panel p=(Panel)TPART.get(ref.split("[.]",2)[0])[0];if(p.f.kind==ConsolePanelKind.WALL||p.f.kind==ConsolePanelKind.SLANT)wallEnd=true;}
    if(!wallEnd)continue;wallEnded++;double[] r=tRoutes.get(cab[0]+">"+cab[1]);double exposed=0;
    for(int i=1;i<r.length/3-2;i++){double len=Math.abs(r[i*3+3]-r[i*3])+Math.abs(r[i*3+4]-r[i*3+1])+Math.abs(r[i*3+5]-r[i*3+2]);
     double inside=0;for(int[] b:solids(tps))inside+=ConsoleCablePath.buried(new double[]{0,0,0,0,0,0,r[i*3],r[i*3+1],r[i*3+2],r[i*3+3],r[i*3+4],r[i*3+5],0,0,0,0,0,0},List.of(b));
     if(Math.min(r[i*3+2],r[i*3+5])>1.0)exposed+=len-inside;}
    req(exposed>=0.5,"template "+cab[0]+"->"+cab[1]+": back run visible behind the panels ("+exposed+")");}
-   req(wallEnded>=12,"template has >= 12 wall-panel cables: "+wallEnded);}
+   req(wallEnded>=12,"template has >= 12 upper-row (wall/slant) cables: "+wallEnded);}
   // all-pairs on extra layouts
   String[][][] L={
    {{"w1","wall","1","0","0","north"},{"w2","wall","2","0","0","north"},{"w3","wall","3","0","0","north"},{"w4","wall","4","0","0","north"}},
@@ -343,14 +353,6 @@ def dump_helpers():
    int i=0;for(String[] c:T_CABLES){boolean[] x=new boolean[1];ConsoleCablePath.End a=tEnd(c[0],x),b=tEnd(c[1],x);ConsoleSignal t=tType(c[0]);double[] r=routes.get(c[0]+">"+c[1]);
     ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.plug(mm,a.port(),a.normal(),t,t.body);ConsoleCableMesh.plug(mm,b.port(),b.normal(),t,t.body);
     if(sc.equals("wiring")){d.alpha=0.45f;ConsoleCableMesh.ghost(new ConsoleMesh(d),ConsoleCablePath.points(a.port(),a.normal(),b.port(),b.normal(),false),t,t.ring!=0?t.ring:t.body);d.alpha=1;}i++;}}
-  // trapezoid mock-up: upper row of walls -> 30-degree slant panels (same cells, routes recomputed)
-  {Map<String,Panel> alt=new LinkedHashMap<>();for(Panel p:TP.values())alt.put(p.id,p.f.kind==ConsolePanelKind.WALL?panel(p.id,"slant",p.bx,p.by,p.bz,"north"):p);
-   List<Panel> aps=new ArrayList<>(alt.values());begin("trapezoid");blocks(aps,frames,true);
-   for(Object[] o:TPART.values()){ConsolePart part=(ConsolePart)o[1];partOn(d,alt.get(((Panel)o[0]).id),part,2);}
-   for(String[] c:T_CABLES){ConsolePart[] pp=new ConsolePart[1];ConsolePartTypes.all();
-    ConsoleCablePath.End a=altEnd(c[0],alt),b=altEnd(c[1],alt);ConsoleSignal t=tType(c[0]);
-    double[] r=checkRoute("trapezoid "+c[0]+"->"+c[1],a,b,0,aps);
-    ConsoleMesh mm=new ConsoleMesh(d);ConsoleCableMesh.route(mm,r,t,t.body,true);ConsoleCableMesh.plug(mm,a.port(),a.normal(),t,t.body);ConsoleCableMesh.plug(mm,b.port(),b.normal(),t,t.body);}}
   // close-ups: each part type, states
   String[][] shots={{"knob","Val","0"},{"knob","Val","0.5"},{"knob","Val","1"},{"toggle2","Pos","0"},{"toggle2","Pos","1"},{"toggle3","Pos","-1"},{"toggle3","Pos","0"},{"toggle3","Pos","1"},
    {"button","Down","0"},{"button","Down","1"},{"lamp","On","0"},{"lamp","On","1"},{"wheel","Ang","0"},{"wheel","Ang","60"},{"meter","Val","0.1"},{"meter","Val","0.9"},

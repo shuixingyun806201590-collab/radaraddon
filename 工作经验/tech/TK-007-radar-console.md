@@ -514,4 +514,5 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 只追加：`ConsolePartTypes` 序号 13..22、`ConsoleAct.STICK_TO = 8`（`COUNT 9`）、核心后面 3 号 `out.video_e`（`VIDEO_E = 4`）、`ConsoleVideoKind.E` + `client/display/EScopePainter`（横距离、纵仰角 0..30°、方位标线 ±15° 窗口）、贴图 `part_guard/lens/annunciator`。console **PROTOCOL "4" → "5"**（部件表、动作码、视频种类都进包 0/2/4）。NBT 新键只在新部件上；旧部件 / 旧键不变。
 - 测试：`tools/ai/test_console_a4.py`（87 项 + 5 变异；行为 / 线上编码 / 核心端口）；`test_console_a3` 加 C2（新部件几何动画）、C3（材质 UV 密度恒定 = 不拉伸）；`test_console_parts/ports/members/net/seat/radar/template` 计数与协议按追加更新（模板测试把 `out.video_e` 排除在"第一期模板接满全部 OUT"之外）。
 - **还缺的是"火控后端"不是部件**：核心现在只是搜索雷达机。现有火控窗口的锁定 / 解锁 / STT-TWS / 制导方式 / 选架发射 / 数据链频道 / TTG 与命中 / 弹药就绪，以及 SAM Sim 的手动跟踪（手轮 / 杆驱动方位仰角距离门）在核心上没有端口，新部件暂只能接已有端口或互接。需第二期"火控席"卡（PL-008 §7 第二期）：核心 `ext.*` 面绑定火控雷达 / 发射架，加 `fc.*` 端口。
+- **梯形台（用户 10-30 定 30°）**：斜台 `console_panel_slant` 换成平滑楔形烘焙模型 `client/console/ConsoleSlantModel`（几何纯类 `ConsoleSlantGeometry`：斜面 = `ConsoleFaceFrame` SLANT 平面，侧面梯形，顶深 1 − tan30；`ModelEvent.ModifyBakingResult` 包四个朝向 + 物品）；碰撞箱仍是台阶。`search_operator` 上排 w1–w4 由竖板改斜台（部件格子 / 线缆不变，模板测试相应改）。
 
