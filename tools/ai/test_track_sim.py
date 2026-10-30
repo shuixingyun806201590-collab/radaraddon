@@ -1646,8 +1646,8 @@ public class TrackSimProbe {
   double rs = TrackPlates.restStep(kind, cells, pr[0], pr[1], pr[0], pr[1]);
   boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
   Random rnd = new Random(7);
-  double mapErr = 0, splitErr = 0, phaseErr = 0, drawErr = 0, wrapJump = 0;
-  int foldBad = 0, repairBad = 0, packBad = 0, foldN = Integer.MAX_VALUE;
+  double mapErr = 0, splitErr = 0, phaseErr = 0, drawErr = 0, wrapJump = 0, splashErr = 0;
+  int foldBad = 0, repairBad = 0, packBad = 0, foldN = Integer.MAX_VALUE, splashBad = 0;
   int[] idx = new int[2]; double[] w = new double[2], q = new double[2], q2 = new double[2], pt = new double[4];
   for (int it = 0; it < 20; it++) {
    double[] us = new double[cells];
@@ -1701,9 +1701,36 @@ public class TrackSimProbe {
    tr.setPhase(tp.phase());
    for (int k = 0; k < count; k++) { tr.position(lp, k, q); tr.hit(lp, q[0], q[1], 10.0); }
    tr.repairCell(lp, 1);
+   // 每块板心各打一发 10（H R4：自己 10 + 前后两块各波及 0.4 × 10）
+   double left = TrackDamage.FULL - 10.0 * (1.0 + 2.0 * TrackPlates.SPLASH);
    for (int k = 0; k < count; k++) {
     tr.position(lp, k, q);
-    if (Math.abs(tr.hp(k) - (TrackPlates.cellOf(q[1], cells) == 1 ? TrackDamage.FULL : 90.0)) > 1e-9) repairBad++;
+    if (Math.abs(tr.hp(k) - (TrackPlates.cellOf(q[1], cells) == 1 ? TrackDamage.FULL : left)) > 1e-9) repairBad++;
+   }
+   // H R4 波及：板心一发 20 → 那块 −20、前后相邻各 −0.4 × 20、再远不动；正打在销上 → 两块各 −(10 + 0.4 × 10)、外侧两块各 −0.4 × 10；
+   // 一发够断的（150 ≥ FULL）打在销上不分伤：断最近那块，前后相邻各 −0.4 × 150
+   {
+    double sp = TrackPlates.SPLASH;
+    int ks = new Random(31 + it).nextInt(count), km = (int) TrackPlates.wrap(ks - 1, count), kp = (int) TrackPlates.wrap(ks + 1, count);
+    int km2 = (int) TrackPlates.wrap(ks - 2, count), kp2 = (int) TrackPlates.wrap(ks + 2, count);
+    TrackPlates ts = new TrackPlates(count);
+    ts.setPhase(tp.phase());
+    ts.position(lp, ks, q);
+    ts.hit(lp, q[0], q[1], 20.0);
+    splashErr = Math.max(splashErr, Math.abs(ts.hp(ks) - 80.0) + Math.abs(ts.hp(km) - (100.0 - 20.0 * sp)) + Math.abs(ts.hp(kp) - (100.0 - 20.0 * sp))
+      + Math.abs(ts.hp(km2) - 100.0) + Math.abs(ts.hp(kp2) - 100.0));
+    TrackPlates tn = new TrackPlates(count);
+    tn.setPhase(tp.phase());
+    lp.point(TrackPlates.arc(lp, count, tn.phase(), ks + 0.5), pt);
+    tn.hit(lp, pt[0], pt[1], 20.0);
+    double pin = 100.0 - 10.0 - 10.0 * sp, outer = 100.0 - 10.0 * sp;
+    splashErr = Math.max(splashErr, Math.abs(tn.hp(ks) - pin) + Math.abs(tn.hp(kp) - pin) + Math.abs(tn.hp(km) - outer) + Math.abs(tn.hp(kp2) - outer));
+    TrackPlates tl = new TrackPlates(count);
+    tl.setPhase(tp.phase());
+    int kl = tl.hit(lp, pt[0], pt[1], 150.0);
+    int ko = kl == ks ? kp : ks, kf = kl == ks ? km : kp2, kn = kl == ks ? kp2 : km;
+    if (kl != ks && kl != kp || tl.hp(kl) != 0.0 || Math.abs(tl.hp(ko) - (100.0 - 150.0 * sp)) > 1e-9 || Math.abs(tl.hp(kf) - (100.0 - 150.0 * sp)) > 1e-9
+      || tl.hp(kn) != TrackDamage.FULL) splashBad++;
    }
    // 修断在第 2 格的那一处：断的那块（在第 2 格）修好；离得远的格（第 0 格）修不到它
    TrackPlates td = new TrackPlates(count);
@@ -1739,15 +1766,17 @@ public class TrackSimProbe {
    if (tick > 40) syncErr = Math.max(syncErr, Math.abs(TrackPlates.wrapSym(cli.phase() - hist[(tick + 1) % 3], count)));
   }
   out(sc, "mapErr", mapErr); out(sc, "splitErr", splitErr); out(sc, "drawErr", drawErr); out(sc, "phaseErr", phaseErr); out(sc, "wrapJump", wrapJump);
+  out(sc, "splashErr", splashErr); out(sc, "splashBad", splashBad);
   out(sc, "foldBad", foldBad); out(sc, "foldCell", foldN); out(sc, "repairBad", repairBad); out(sc, "packBad", packBad); out(sc, "syncErr", syncErr);
  }
 
  /**
-  * TR-6 H R1 ③ 机炮穿甲打履带打几发断（报告用）：静载环带，瞄下段第 2 格，命中点沿履带正态散布 σ（m），每发 TrackDamage.damage（机炮 25，侧裙后 15），
-  * 打到某块到 0 为止；moving = 车 3 m/s、每 0.25 s 一发（瞄点跟着车身，履带在瞄点下面走）；centre = 瞄点正好在一块板心上（否则板相位随机，
-  * 瞄点可能落在销附近、两块分伤）。2000 次平均。
+  * TR-6 H R1 ③ / H R4 机炮穿甲打履带打几发断（H R4 调伤害的测法，TrackDamage 注释同）：静载环带，瞄下段第 2 格，命中点沿履带正态散布 σ（m），
+  * 每发 dmg（TrackDamage.damage：机炮 / 高速穿甲，侧裙后 × 0.6；TrackPlates.hit 离销近两块分伤、再波及前后相邻一块），打到某块到 0 为止；
+  * speed = 车速 m/s、每 0.25 s 一发（瞄点跟着车身，履带在瞄点下面走）；centre = 瞄点正好在一块板心上（否则板相位随机，瞄点可能落在销附近、
+  * 两块分伤）。2000 次平均。
   */
- static double autoHits(WheelKind kind, int cells, double sigma, double speed, boolean skirt, boolean centre, long seed) {
+ static double autoHits(WheelKind kind, int cells, double sigma, double speed, double dmg, boolean centre, long seed) {
   int[] pr = TrackPose.presets(kind)[0];
   int count = TrackLoop.linkCount(kind, cells, pr[0], pr[1], pr[0], pr[1]);
   double rs = TrackPlates.restStep(kind, cells, pr[0], pr[1], pr[0], pr[1]);
@@ -1756,7 +1785,7 @@ public class TrackSimProbe {
   double zAim = -16.0 * (cells - 1 - 2);
   double sAim = TrackPlates.nearestArc(lp, 0.0, zAim);
   Random rnd = new Random(seed);
-  double dmg = TrackDamage.damage(TrackDamage.AUTO_AP, false, skirt), total = 0;
+  double total = 0;
   for (int trial = 0; trial < 2000; trial++) {
    TrackPlates tp = new TrackPlates(count);
    tp.setPhase(rnd.nextDouble() * count);
@@ -1771,6 +1800,23 @@ public class TrackSimProbe {
    total += hits;
   }
   return total / 2000.0;
+ }
+
+ /** TR-6 H R4 大口径穿甲一发：同一瞄点（下段第 2 格）、板相位随机（含打在销上），一发打断的比例（2000 次）。 */
+ static double bigOnce(WheelKind kind, int cells, long seed) {
+  int[] pr = TrackPose.presets(kind)[0];
+  int count = TrackLoop.linkCount(kind, cells, pr[0], pr[1], pr[0], pr[1]);
+  TrackLoop lp = TrackLoop.of(kind, new double[cells], pr[0], pr[1], pr[0], pr[1]);
+  double[] pt = new double[4];
+  lp.point(TrackPlates.nearestArc(lp, 0.0, -16.0 * (cells - 1 - 2)), pt);
+  Random rnd = new Random(seed);
+  int broke = 0;
+  for (int trial = 0; trial < 2000; trial++) {
+   TrackPlates tp = new TrackPlates(count);
+   tp.setPhase(rnd.nextDouble() * count);
+   if (tp.hit(lp, pt[0], pt[1], TrackDamage.damage(TrackDamage.BIG_AP, false, false)) >= 0) broke++;
+  }
+  return broke / 2000.0;
  }
 
  public static void main(String[] args) {
@@ -2444,13 +2490,24 @@ public class TrackSimProbe {
    if (!only5) {
     platesUnit(kind, NC);
     String sa = "autohits_" + kind.id;
-    out(sa, "s0", autoHits(kind, NC, 0.0, 0.0, false, true, 11));
-    out(sa, "pin0", autoHits(kind, NC, 0.0, 0.0, false, false, 17));
-    out(sa, "s10", autoHits(kind, NC, 0.1, 0.0, false, false, 12));
-    out(sa, "s25", autoHits(kind, NC, 0.25, 0.0, false, false, 13));
-    out(sa, "s50", autoHits(kind, NC, 0.5, 0.0, false, false, 14));
-    out(sa, "mv25", autoHits(kind, NC, 0.25, 3.0, false, false, 15));
-    out(sa, "skirt25", autoHits(kind, NC, 0.25, 0.0, true, false, 16));
+    double da = TrackDamage.damage(TrackDamage.AUTO_AP, false, false), ds = TrackDamage.damage(TrackDamage.AUTO_AP, false, true);
+    double df = TrackDamage.damage(TrackDamage.AUTO_AP, true, false);
+    out(sa, "s0", autoHits(kind, NC, 0.0, 0.0, da, true, 11));
+    out(sa, "pin0", autoHits(kind, NC, 0.0, 0.0, da, false, 17));
+    out(sa, "s10", autoHits(kind, NC, 0.1, 0.0, da, false, 12));
+    double s25 = autoHits(kind, NC, 0.25, 0.0, da, false, 13), sk25 = autoHits(kind, NC, 0.25, 0.0, ds, false, 16);
+    out(sa, "s25", s25);
+    out(sa, "s50", autoHits(kind, NC, 0.5, 0.0, da, false, 14));
+    out(sa, "mv25", autoHits(kind, NC, 0.25, 3.0, da, false, 15));
+    out(sa, "skirt25", sk25);
+    // H R4：侧裙后 / 静止散布之比、侧裙后板心、侧裙后开动；高速穿甲；大口径一发断的比例
+    out(sa, "skirtR", sk25 / s25);
+    out(sa, "skirt0", autoHits(kind, NC, 0.0, 0.0, ds, true, 11));
+    out(sa, "mvSkirt", autoHits(kind, NC, 0.25, 3.0, ds, false, 18));
+    out(sa, "fast0", autoHits(kind, NC, 0.0, 0.0, df, true, 11));
+    out(sa, "fast25", autoHits(kind, NC, 0.25, 0.0, df, false, 13));
+    out(sa, "mvFast", autoHits(kind, NC, 0.25, 3.0, df, false, 15));
+    out(sa, "bigOnce", bigOnce(kind, NC, 21));
     double m0 = masses[ki][0];
     TrackSimProbe p = new TrackSimProbe(kind, m0, W, NC, flat(), 0.0);
     p.run(1.5); p.measure = true;
@@ -3089,6 +3146,8 @@ GATES = [
     ("sprocketGone_", "debrisAirPen", "<=", 0.5, "TR-6 H R3 打掉的主动轮着地前不穿本车（同上）"),
     ("platesunit_", "mapErr", "<=", 1e-3, "TR-6 H R1 ③ 命中点 → 板号：打在第 k 块板心算第 k 块（板坐标误差 ≤ 0.001 块；20 组随机减震）"),
     ("platesunit_", "splitErr", "<=", 1e-3, "TR-6 H R1 ③ 离销 0.2 节距以内两块分伤：销上各半、离销 0.1 分 1/4、板心 ±0.25 内全归这块"),
+    ("platesunit_", "splashErr", "<=", 1e-3, "TR-6 H R4 波及：板心一发 → 前后相邻各 0.4 倍、再远不动；正打在销上两块先各半再各自波及"),
+    ("platesunit_", "splashBad", "<=", 0, "TR-6 H R4 一发够断的（≥ FULL）打在销上不分伤：断最近那块，前后相邻各受 0.4 倍"),
     ("platesunit_", "drawErr", "<=", 0.15, "TR-6 H R1 ③ 渲染器按板相位摆出来的第 k 块就是记耐久的第 k 块（变暗跟着那块走；板坐标差 ≤ 0.15 块）"),
     ("platesunit_", "phaseErr", "<=", 1e-6, "TR-6 H R1 ③ 履带走 N 块后第 k 块正在原来第 k + N 块的位置"),
     ("platesunit_", "wrapJump", "<=", 1e-5, "TR-6 H R1 ③ 相位跨圈不跳"),
@@ -3097,8 +3156,12 @@ GATES = [
     ("platesunit_", "repairBad", "<=", 0, "TR-6 H R1 ③ 修一格只修此刻在那格的板；断在那格的那块一起修好（远处的格修不到）"),
     ("platesunit_", "packBad", "<=", 0, "TR-6 H R1 ③ 存盘 / 同步读回逐块同；换块数（格数 / 端轮偏移变了）最差那块不变"),
     ("platesunit_", "syncErr", "<=", 2.0, "TR-6 H R1 ③ 客户端板相位跟服务端：3% 速度差、每 2 s 同步一次、晚 2 tick，差 ≤ 2 块"),
-    ("autohits_", "s0", "range", (4.0, 4.0), "TR-6 H R1 ③ 机炮穿甲都打在同一块板心上：4 发断（同 TR-4）"),
-    ("autohits_", "pin0", "range", (4.0, 8.0), "TR-6 H R1 ③ 同一点、板相位随机（可能打在销上两块分伤）：4–8 发"),
+    ("autohits_", "s0", "range", (3.0, 3.0), "TR-6 H R4 机炮穿甲都打在同一块板心上：3 发断（原 H R1 ③ 4 发）"),
+    ("autohits_", "pin0", "range", (3.0, 4.0), "TR-6 H R4 同一点、板相位随机（可能打在销上两块分伤，再波及相邻）：3–4 发"),
+    ("autohits_", "mv25", "range", (25.0, 35.0), "TR-6 H R4 车 3 m/s、每 0.25 s 一发、散布 0.25 m：25–35 发断（原 67 / 83）"),
+    ("autohits_", "skirtR", "range", (1.5, 1.9), "TR-6 H R4 侧裙后（散布 0.25 m 静止）约 × 1.7"),
+    ("autohits_", "fast0", "range", (3.0, 3.0), "TR-6 H R4 高速穿甲打同一块板心 3 发（TR-4 机炮 3–5 发；≥ 50 就 2 发）"),
+    ("autohits_", "bigOnce", ">=", 1.0, "TR-6 H R4 大口径穿甲一发断命中那块：板相位随机（含打在销上）2000 次全断"),
     ("autohits_", "s25", ">=", 4.0, "TR-6 H R1 ③ 机炮散布 0.25 m：伤分到好几块，要打更多发（报告数）"),
     ("plateBreak_", "firstKept", ">=", 1, "TR-6 H R1 ③ 机炮一发只伤命中点下那块（75），不断"),
     ("plateBreak_", "moved", ">=", 10, "TR-6 H R1 ③ 场景有效：两发之间履带走了 ≥ 10 块"),
@@ -3329,7 +3392,7 @@ GATES = [
     ("dmgrules", "heatSkirtHits", ">=", 2, "TR-4 侧裙挡破甲射流：一发打不断"),
     ("dmgrules", "autoHits", "range", (3, 5), "TR-4 机炮穿甲 3–5 发打断"),
     ("dmgrules", "autoFastHits", "range", (3, 5), "TR-4 机炮脱壳穿甲 3–5 发打断"),
-    ("dmgrules", "autoSkirtHits", ">=", 6, "TR-4 侧裙挡机炮弹：要 6 发以上"),
+    ("dmgrules", "autoSkirtHits", ">=", 5, "TR-4 侧裙挡机炮弹（验收 5 = 侧裙减伤）：H R4 板心 3 发 → 侧裙后 5 发（侧裙比例不变，约 × 1.7；原 4 → 7）"),
     ("dmgrules", "bigSkirtHits", "<=", 1, "TR-4 侧裙不挡大炮穿甲"),
     ("dmgrules", "flags", ">=", 1, "TR-4 交给物理的标志：断 / 甩掉 / 主动轮坏 = 不驱动不刹，甩掉 = 光负重轮，负重轮没了 = 本格不接地"),
     ("create", "visualVsShaft", "<=", 1e-9, "4 朝向 × 左右 × 轻重：画面主动轮角速度 = Create 传动杆角速度"),

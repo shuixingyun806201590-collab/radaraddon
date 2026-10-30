@@ -3,7 +3,7 @@
 - 状态：离线仿真 / 资源检查已过；游戏待验
 - 适用范围：`vehicle/wheel/Track*`、`WheelGround`（接地外形）、`WheelVehicleSolver.trackDrive`、`client.Track*`；Create 0.5.1.j、GeckoLib 4.7；2026-10-28
 - 检索词：履带 坦克 原地转向 环带 诱导轮 越障 急刹 履带印 穿模 爬坡 接地外形 雪层 扭杆 液气 硬接触
-- 来源：[TR-1](../../docs/ai/tasks/2026-10-28-tracks.md)、[TR-2](../../docs/ai/tasks/2026-10-28-tracks-tr2.md)、[TR-3](../../docs/ai/tasks/2026-10-28-tracks-tr3.md)；TR-4 → [断履带](track-damage.md)；TR-5 → [环带几何](track-loop.md) / [断带链条](track-unwind.md)；TR-6 H → [硬接触](track-hard-contact.md) / [打飞](track-wheel-kick.md)（测试见"验证"）
+- 来源：[TR-1](../../docs/ai/tasks/2026-10-28-tracks.md)、[TR-2](../../docs/ai/tasks/2026-10-28-tracks-tr2.md)、[TR-3](../../docs/ai/tasks/2026-10-28-tracks-tr3.md)；TR-4 → [断履带](track-damage.md)；TR-5 → [环带几何](track-loop.md) / [断带链条](track-unwind.md)；TR-6 H → [硬接触](track-hard-contact.md) / [打飞 / 板平衡](track-wheel-kick.md)（测试见"验证"）
 
 ## 事实与根因
 - 原驱动力 = 车重 × 加速度 × 速度差：原地转向 5 s 只转 0.29 rad。Create 沿排传动：覆盖 `addPropagationLocations` + `propagateRotationTo`。
