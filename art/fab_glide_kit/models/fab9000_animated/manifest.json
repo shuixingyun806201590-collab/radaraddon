@@ -1,0 +1,10 @@
+{
+  "name": "fab9000_animated",
+  "triangles": 784,
+  "meshes": 12,
+  "groups": 12,
+  "animations": [
+    "deploy"
+  ],
+  "finite": true
+}
