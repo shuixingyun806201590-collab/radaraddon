@@ -3,7 +3,7 @@
 - 状态：离线已验（编译 / 仿真 / 契约）；游戏待验
 - 适用范围：`WheelDamage` / `WheelRepair` / `WheelArmor` / `WheelDamageFx` / `client.WheelHitFx`、`WheelVehicleSolver` 爆胎分支、九处炮弹 / 爆炸钩子；2026-10-31
 - 检索词：车轮 轮胎 起落架 爆胎 打飞 修理 扳手 穿甲 钩子 协议6 goneAtTick
-- 来源：[WD-1](../../docs/ai/tasks/2026-10-31-wheel-damage.md)；`test_wheel_damage.py`
+- 来源：[WD-1](../../docs/ai/tasks/2026-10-31-wheel-damage.md)；`test_wheel_damage.py`；调校 / 下移见 [TU-1](wheel-tune.md)
 
 ## 事实
 - 原来 13 种车轮方块没有任何防护：CBC 穿甲 / 局部伤害 / 爆炸 / RCWS 当普通方块拆；全部防护只认 `TrackBlock` 或 `track_*` 注册名。
