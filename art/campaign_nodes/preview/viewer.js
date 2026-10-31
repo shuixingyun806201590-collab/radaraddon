@@ -4,7 +4,7 @@ const scene=new T.Scene();scene.background=new T.Color('#bcc4c3');scene.fog=new 
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
 const camera=new T.PerspectiveCamera(35,innerWidth/innerHeight,.1,500),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=12;controls.maxDistance=240;controls.maxPolarAngle=Math.PI*.49;
 scene.add(new T.HemisphereLight(0xe7f0f4,0x737b70,2.2));const sun=new T.DirectionalLight(0xffedcf,2.6);sun.position.set(-55,90,-40);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-100,right:100,top:100,bottom:-100,near:1,far:300});sun.shadow.bias=-.0004;scene.add(sun);
-const root=new T.Group();scene.add(root);let current='PAC_0',turn=false,angle=0,dirty=true;controls.addEventListener('change',()=>dirty=true);const layoutDocument=await(await fetch('layouts.json')).json(),layouts=layoutDocument.plans;
+const root=new T.Group();scene.add(root);let current='DEPOT_0',turn=false,angle=0,dirty=true;controls.addEventListener('change',()=>dirty=true);const layoutDocument=await(await fetch('layouts.json')).json(),layouts=layoutDocument.plans;
 const source='../../../src/main/resources/data/radaraddon/campaign_structures/',assets={},roadDocuments=new Map(),sceneMetrics=new Map();
 async function loadAsset(id){if(!assets[id]){const response=await fetch(source+id+'.json');if(!response.ok)throw Error('Missing production structure '+id);assets[id]=await response.json()}return assets[id]}
 for(const plan of Object.values(layouts)){for(const[id]of plan.pieces)await loadAsset(id);for(const u of plan.battery?.units||[])if(u.fortification)await loadAsset(u.fortification);if(plan.roads?.file&&!roadDocuments.has(plan.roads.file))roadDocuments.set(plan.roads.file,await(await fetch(plan.roads.file)).json())}
@@ -35,15 +35,18 @@ function surface(x,z,plan=layouts[current]) {
   throw Error('Unsupported exported terrain formula: '+formula);
 }
 function ground(x,z,plan=layouts[current]){return surface(x,z,plan)-1-roadData(plan).base}
+function modulePoses(plan=layouts[current]) {
+  return plan.pieces.map(([id,cx,cz,q,floorY,group])=>{const d=assets[id];if(floorY===undefined)throw Error('Missing actual Java module floor: '+id);return {id,cx,cz,q,d,group,floor:floorY-roadData(plan).base,front:rotate(0,-1,q),right:rotate(1,0,q)}});
+}
 function compoundPose(plan=layouts[current]) {
-  const[id,cx,cz,q]=plan.pieces[0],d=assets[id];let floor=-Infinity;
-  for(let x=0;x<d.size[0];x++)for(let z=0;z<d.size[2];z++){const[dx,dz]=rotate(x-Math.floor(d.size[0]/2),z-Math.floor(d.size[2]/2),q);floor=Math.max(floor,ground(cx+dx,cz+dz,plan))}
-  if(plan.floorY!==undefined)floor=plan.floorY-roadData(plan).base;
-  return {id,cx,cz,q,d,floor,front:rotate(0,-1,q),right:rotate(1,0,q)};
+  const modules=modulePoses(plan),corners=modules.flatMap(p=>{const hx=Math.floor((p.q%2?p.d.size[2]:p.d.size[0])/2),hz=Math.floor((p.q%2?p.d.size[0]:p.d.size[2])/2);return [[p.cx-hx,p.cz-hz],[p.cx+hx+1,p.cz+hz+1]]});
+  const minX=Math.min(...corners.map(p=>p[0])),maxX=Math.max(...corners.map(p=>p[0])),minZ=Math.min(...corners.map(p=>p[1])),maxZ=Math.max(...corners.map(p=>p[1]));
+  const q=plan.cluster.quarter,frontQ=modules.find(p=>p.group===0)?.q??q,floor=Math.min(...modules.map(p=>p.floor));
+  return {id:'clusters/'+plan.cluster.key,cx:(minX+maxX)/2,cz:(minZ+maxZ)/2,q,floor,front:rotate(0,-1,frontQ),right:rotate(1,0,frontQ),modules,minX,maxX,minZ,maxZ,d:{size:[maxX-minX,Math.max(...modules.map(p=>p.floor+p.d.size[1]))-floor,maxZ-minZ],buildings:modules}};
 }
 function sceneBounds(plan) {
-  const {cx,cz}=compoundPose(plan),units=plan.battery.units;
-  return {minX:Math.floor(Math.min(-62,cx-33,...units.map(u=>u.root[0]-u.extent-23))),maxX:Math.ceil(Math.max(62,cx+33,...units.map(u=>u.root[0]+u.extent+23))),minZ:Math.floor(Math.min(-62,cz-33,...units.map(u=>u.root[2]-u.extent-23))),maxZ:Math.ceil(Math.max(62,cz+33,...units.map(u=>u.root[2]+u.extent+23)))};
+  const p=compoundPose(plan),units=plan.battery.units;
+  return {minX:Math.floor(Math.min(-62,p.minX-15,...units.map(u=>u.root[0]-u.extent-23))),maxX:Math.ceil(Math.max(62,p.maxX+15,...units.map(u=>u.root[0]+u.extent+23))),minZ:Math.floor(Math.min(-62,p.minZ-15,...units.map(u=>u.root[2]-u.extent-23))),maxZ:Math.ceil(Math.max(62,p.maxZ+15,...units.map(u=>u.root[2]+u.extent+23)))};
 }
 function within(x,z,b){return x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ}
 function roadColumns(plan,bounds) {
@@ -66,14 +69,8 @@ function displayTerrain(plan,bounds,roads,pose) {
   const roadClear=layoutDocument.roadParams.sceneryClear;
   for(const c of roads.values())rectangle(c.x-roadClear,c.z-roadClear,c.x+roadClear,c.z+roadClear);
   for(const u of plan.battery.units)rectangle(u.root[0]-14,u.root[2]-14,u.root[0]+14,u.root[2]+14);
-  const {cx,cz,q,d}=pose,hx=Math.floor((q%2?d.size[2]:d.size[0])/2),hz=Math.floor((q%2?d.size[0]:d.size[2])/2);
-  rectangle(cx-hx-11,cz-hz-11,cx+hx+11,cz+hz+11);
-  const[ex,ez]=rotate(d.entrance[0]-Math.floor(d.size[0]/2),d.entrance[2]-Math.floor(d.size[2]/2),q),forward=rotate(0,-1,q);
-  let x=cx+ex,z=cz+ez;
-  if(plan.roadTarget)for(let step=1;step<128;step++){
-    if(step<=2){x+=forward[0];z+=forward[1]}else if(x!==plan.roadTarget[0])x+=Math.sign(plan.roadTarget[0]-x);else if(z!==plan.roadTarget[1])z+=Math.sign(plan.roadTarget[1]-z);else break;
-    rectangle(x-10,z-10,x+10,z+10);if(roads.has(x+','+z))break;
-  }
+  for(const p of pose.modules){const hx=Math.floor((p.q%2?p.d.size[2]:p.d.size[0])/2),hz=Math.floor((p.q%2?p.d.size[0]:p.d.size[2])/2);rectangle(p.cx-hx-4,p.cz-hz-4,p.cx+hx+4,p.cz+hz+4)}
+  for(const[x,,z]of plan.pathBlocks)rectangle(x-4,z-4,x+4,z+4);
   const distance=new Map(),queue=[];
   for(const key of protectedColumns){const[x,z]=key.split(',').map(Number);distance.set(key,0);queue.push([x,z,0])}
   for(let i=0;i<queue.length;i++){const[x,z,n]=queue[i];if(n>=10)continue;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){if(!dx&&!dz)continue;const ax=x+dx,az=z+dz,key=ax+','+az;if(ax<bounds.minX-1||ax>bounds.maxX+1||az<bounds.minZ-1||az>bounds.maxZ+1||distance.has(key))continue;distance.set(key,n+1);queue.push([ax,az,n+1])}}
@@ -86,7 +83,7 @@ function displayTerrain(plan,bounds,roads,pose) {
 }
 function addScene(plan) {
   const blocks=[],pose=compoundPose(plan),{cx,cz,q,d,floor}=pose,bounds=sceneBounds(plan),roads=roadColumns(plan,bounds),base=roadData(plan).base;
-  const metrics={roads:roads.size,units:plan.battery.units.length,fortifications:0,fortificationBlocks:0,skippedFortColumns:0,terrainChangedColumns:0,terrainProtectionMismatches:0};
+  const metrics={roads:roads.size,units:plan.battery.units.length,groups:plan.cluster.groups,branchBlocks:plan.pathBlocks.length,fortifications:0,fortificationBlocks:0,skippedFortColumns:0,terrainChangedColumns:0,terrainProtectionMismatches:0};
   const terrain=displayTerrain(plan,bounds,roads,pose);
   const mx=(bounds.minX+bounds.maxX)/2,mz=(bounds.minZ+bounds.maxZ)/2,rx=(bounds.maxX-bounds.minX)/2,rz=(bounds.maxZ-bounds.minZ)/2;
   for(let x=bounds.minX;x<=bounds.maxX;x++)for(let z=bounds.minZ;z<=bounds.maxZ;z++) {
@@ -100,13 +97,13 @@ function addScene(plan) {
     for(let h=Math.min(gy,y);h<=y;h++)blocks.push([c.x,h,c.z,h===y?top:'cobblestone']);
     for(let h=y+1;h<=gy;h++)blocks.push([c.x,h,c.z,'air']);
   }
-  // The exact central compound is unchanged; only shallow foundations follow its actual placement rule.
+  // Each independent template uses the exact center, floor and rotation accepted by real CampaignVillages.tick.
   const compoundColumns=new Set();
-  for(const[x,y,z,i]of d.blocks) {
-    const[dx,dz]=rotate(x-Math.floor(d.size[0]/2),z-Math.floor(d.size[2]/2),q),wx=cx+dx,wz=cz+dz;
-    compoundColumns.add(wx+','+wz);blocks.push([wx,floor+y,wz,d.palette[i],q]);
-    if(y===0)for(let h=ground(wx,wz,plan)+1;h<floor;h++)blocks.push([wx,h,wz,'cobblestone']);
+  for(const p of pose.modules)for(const[x,y,z,i]of p.d.blocks) {
+    const[dx,dz]=rotate(x-Math.floor(p.d.size[0]/2),z-Math.floor(p.d.size[2]/2),p.q),wx=p.cx+dx,wz=p.cz+dz;
+    compoundColumns.add(wx+','+wz);blocks.push([wx,p.floor+y,wz,p.d.palette[i],p.q]);
   }
+  for(const[x,y,z,state]of plan.foundationBlocks)blocks.push([x,y-base,z,state]);
   // Existing CampaignBases natural ground clearing and 7x7 support, not a made-up gravel pad.
   for(const unit of plan.battery.units) {
     const[ux,wy,uz]=unit.root,uy=wy-base;
@@ -127,16 +124,8 @@ function addScene(plan) {
     }
     metrics.skippedFortColumns+=skipped.size;
   }
-  // Compound access follows CampaignVillages' cardinal doorway route to a real exported pavement column.
-  const[ex,ez]=rotate(d.entrance[0]-Math.floor(d.size[0]/2),d.entrance[2]-Math.floor(d.size[2]/2),q);
-  let x=cx+ex,z=cz+ez,y=floor;const candidates=[...roads.values()].filter(c=>c.lateral<=roadData(plan).data.half_width).sort((a,b)=>(a.x-x)**2+(a.z-z)**2-((b.x-x)**2+(b.z-z)**2));
-  if(candidates.length){const target=plan.roadTarget?{x:plan.roadTarget[0],z:plan.roadTarget[1]}:candidates[0],forward=rotate(0,-1,q);for(let step=1;step<128;step++) {
-    const ox=x,oz=z;if(step<=2){x+=forward[0];z+=forward[1]}else if(x!==target.x)x+=Math.sign(target.x-x);else if(z!==target.z)z+=Math.sign(target.z-z);else break;
-    if(roads.has(x+','+z))break;
-    if(plan.battery.units.some(u=>Math.abs(u.root[0]-x)<=u.extent+3&&Math.abs(u.root[2]-z)<=u.extent+3))break;
-    const dx=x-ox,dz=z-oz,next=Math.max(ground(x,z,plan),y-1),faceX=next>y?dx:-dx,faceZ=next>y?dz:-dz,facing=faceX>0?'east':faceX<0?'west':faceZ>0?'south':'north';
-    for(let width=-2;width<=2;width++){const px=x+(dx===0?width:0),pz=z+(dx===0?0:width);if(roads.has(px+','+pz))continue;for(let h=ground(px,pz,plan);h<=next;h++)blocks.push([px,h,pz,h===next&&next!==y?`cobblestone_stairs[facing=${facing},half=bottom,shape=straight]`:'cobblestone'])}y=next;
-  }}
+  // These are the production journal's successful path writes, including real stair facings. No browser route synthesis.
+  for(const[x,y,z,state]of plan.pathBlocks)blocks.push([x,y-base,z,state]);
   sceneMetrics.set(plan.type+'_'+plan.variant,metrics);return blocks;
 }
 async function weapon(id){try{const d=await(await fetch('../../../src/main/resources/assets/radaraddon/sam_models/'+id+'.json')).json(),texture=await new T.TextureLoader().loadAsync('../../../src/main/resources/assets/radaraddon/textures/sam/'+id+'.png');texture.flipY=false;texture.magFilter=T.NearestFilter;texture.colorSpace=T.SRGBColorSpace;const mat=new T.MeshStandardMaterial({map:texture,side:T.DoubleSide,roughness:1});function walk(n,parent){const node=new T.Group();parent.add(node);const p=n.p,r=n.r,track=n.ready;const move=track.p.length?track.p[0].slice(1):[0,0,0],scale=track.s.length?track.s[0].slice(1):[1,1,1];node.position.set(p[0]+move[0],p[1]+move[1],p[2]+move[2]);node.scale.set(...scale);let rot=track.r.length?track.r[0].slice(1):[0,0,0];node.rotation.set((r[0]+rot[0])*Math.PI/180,(r[1]+rot[1])*Math.PI/180,(r[2]+rot[2])*Math.PI/180,'ZYX');const contents=new T.Group();contents.position.set(-p[0],-p[1],-p[2]);node.add(contents);if(n.q.length){let v=[],u=[],normal=[];for(const q of n.q)for(const i of [0,8,16,0,16,24]){v.push(...q.slice(i,i+3));u.push(...q.slice(i+3,i+5));normal.push(...q.slice(i+5,i+8));}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));const mesh=new T.Mesh(g,mat);mesh.castShadow=true;mesh.receiveShadow=true;contents.add(mesh);}n.children.forEach(c=>walk(c,contents))}const g=new T.Group();d.nodes.forEach(n=>walk(n,g));g.updateMatrixWorld(true);const parts=[];g.traverse(n=>{if(n.isMesh)parts.push(n.geometry.clone().applyMatrix4(n.matrixWorld))});const merged=new T.Mesh(mergeGeometries(parts),mat);merged.castShadow=true;merged.receiveShadow=true;return merged}catch(e){console.warn(e);return new T.Group()}}
@@ -149,7 +138,7 @@ async function unitVisual(unit,plan) {
   else if(role==='CIWS')mesh=await ciwsModel();
   else if(role==='ASM')mesh=await oniksModel();
   else {const block={COMMAND:'lodestone',SUPPLY:'iron_block',ENGINEER:'smithing_table'}[role];if(!block)throw Error('Unmapped production unit '+role);mesh=await compile([[-.5,0,-.5,block]])}
-  mesh.rotation.y=unit.modelYawDegrees!==null?unit.modelYawDegrees*Math.PI/180:(role==='CIWS'||role==='ASM'?-unit.quarter*Math.PI/2:0);group.add(mesh);return group;
+  mesh.rotation.y=Number.isFinite(unit.modelYawDegrees)?unit.modelYawDegrees*Math.PI/180:(role==='CIWS'||role==='ASM'?-unit.quarter*Math.PI/2:0);group.add(mesh);return group;
 }
 const cached=new Map();
 async function select(id) {
@@ -158,29 +147,54 @@ async function select(id) {
   root.clear();root.add(cached.get(id));
   const {cx,cz}=compoundPose(plan);sun.position.set(cx*.5-65,120,cz*.5-70);sun.target.position.set(cx*.5,0,cz*.5);scene.add(sun.target);
   renderer.shadowMap.needsUpdate=true;dirty=true;
-  document.querySelector('#title').textContent=plan.name;document.querySelector('#sub').textContent='集中院区 · 疏散部署与低护墙 · 布局 '+(plan.variant+1);
+  document.querySelector('#title').textContent=plan.name;document.querySelector('#sub').textContent='组合 '+String.fromCharCode(65+plan.variant)+' · '+plan.pieces.length+' 栋 / '+plan.cluster.groups+' 组';
   document.querySelectorAll('[data-id]').forEach(b=>b.classList.toggle('active',b.dataset.id===plan.type));
   view();document.querySelector('#load').style.display='none';window.ready=true;
 }
+function frameBuildings(position,forward,right,elevation=0.78,padding=1.15,minDistance=0) {
+  const {cx,cz,floor,modules}=position,target=new T.Vector3(cx,floor+3,cz),direction=new T.Vector3(forward[0]+right[0]*.95,elevation,forward[1]+right[1]*.95).normalize();
+  const cameraRight=new T.Vector3().crossVectors(direction,new T.Vector3(0,1,0)).normalize(),cameraUp=new T.Vector3().crossVectors(cameraRight,direction).normalize();
+  const vtan=Math.tan(camera.fov*Math.PI/360),htan=vtan*camera.aspect;let distance=Math.max(20,minDistance);
+  for(const p of modules)for(const x of [-p.d.size[0]/2,p.d.size[0]/2])for(const z of [-p.d.size[2]/2,p.d.size[2]/2])for(const y of [0,p.d.size[1]]){
+    const[dx,dz]=rotate(x,z,p.q),v=new T.Vector3(p.cx+dx,p.floor+y,p.cz+dz).sub(target),depth=v.dot(direction);
+    distance=Math.max(distance,depth+Math.abs(v.dot(cameraRight))/htan*padding,depth+Math.abs(v.dot(cameraUp))/vtan*padding);
+  }
+  camera.position.copy(target).addScaledVector(direction,distance);controls.target.copy(target);return distance;
+}
+function laneFrame(plan) {
+  const p=compoundPose(plan),axis=rotate(1,0,p.q),cross=rotate(0,-1,p.q),anchor=plan.cluster.anchor,along=(p.cx-anchor[0])*axis[0]+(p.cz-anchor[1])*axis[1];
+  return {pose:{...p,cx:anchor[0]+axis[0]*along,cz:anchor[1]+axis[1]*along},forward:axis.map(n=>-n),right:cross.map(n=>n*-.40)};
+}
+function heroDistance(plan) {
+  // A/B/C of the same node type use one camera distance and local viewing angle.
+  return Math.max(...Object.values(layouts).filter(p=>p.type===plan.type).map(p=>{const f=laneFrame(p);return frameBuildings(f.pose,f.forward,f.right,.75,1.12)}));
+}
 function view(which='hero') {
-  turn=false;const p=compoundPose(),{cx,cz,floor,front,right}=p,plan=layouts[current];
-  if(which==='street') {camera.position.set(cx+front[0]*43+right[0]*12,floor+12,cz+front[1]*43+right[1]*12);controls.target.set(cx+front[0]*5,floor+3,cz+front[1]*5)}
-  else if(which==='site') {const b=sceneBounds(plan),x=(b.minX+b.maxX)/2,z=(b.minZ+b.maxZ)/2;camera.position.set(x+125,104,z-133);controls.target.set(x,2,z)}
+  turn=false;camera.fov=which==='hero'?45:which==='street'?50:35;camera.updateProjectionMatrix();const p=compoundPose(),{cx,cz,floor,front,right}=p,plan=layouts[current];
+  if(which==='street') {
+    const group=plan.cluster.detailGroup??(plan.type==='DEPOT'&&plan.variant===1?2:0),modules=p.modules.filter(m=>m.group===group),focus=(modules.length?modules:p.modules).slice(0,2);
+    const x=focus.reduce((n,m)=>n+m.cx,0)/focus.length,z=focus.reduce((n,m)=>n+m.cz,0)/focus.length,y=Math.min(...focus.map(m=>m.floor)),f=focus[0].front,r=focus[0].right;
+    const depth=Math.max(...focus.map(m=>m.d.size[2]))/2+11,side=24;
+    camera.position.set(x+f[0]*depth+r[0]*side,y+11,z+f[1]*depth+r[1]*side);controls.target.set(x,y+3,z);
+  }else if(which==='site') {const b=sceneBounds(plan),x=(b.minX+b.maxX)/2,z=(b.minZ+b.maxZ)/2;camera.position.set(x+135,120,z-145);controls.target.set(x,2,z)}
   else if(which==='fortification') {
     const u=plan.battery.units.find(u=>u.role==='PAC2')||plan.battery.units.find(u=>u.fortification);
     if(!u){view();return}const f=rotate(0,-1,u.quarter),r=rotate(1,0,u.quarter),[x,wy,z]=u.root,y=wy-roadData(plan).base;
     camera.position.set(x+f[0]*34+r[0]*27,y+26,z+f[1]*34+r[1]*27);controls.target.set(x,y+2.5,z);
-  }else {camera.position.set(cx+front[0]*48+right[0]*44,floor+43,cz+front[1]*48+right[1]*44);controls.target.set(cx,floor+3,cz)}
+  }else {
+    const distance=heroDistance(plan),f=laneFrame(plan);frameBuildings(f.pose,f.forward,f.right,.75,1.12,distance);
+  }
   controls.update();dirty=true;
 }
 for(const t of ['PAC','DEPOT','STRIKE','RADAR','COASTAL']) {const button=document.createElement('button');button.textContent=layouts[t+'_0'].name;button.dataset.id=t;button.onclick=()=>select(t+'_0');document.querySelector('#nav').append(button)}
-const variant=document.createElement('button');variant.textContent='换一组布局';variant.onclick=()=>select(layouts[current].type+'_'+((layouts[current].variant+1)%3));document.querySelector('#nav').append(variant);
+const variant=document.createElement('button');variant.textContent='比较另一组合';variant.onclick=()=>select(layouts[current].type+'_'+((layouts[current].variant+1)%3));document.querySelector('#nav').append(variant);
 document.querySelector('#hero').onclick=()=>view();document.querySelector('#street').onclick=()=>view('street');document.querySelector('#site').onclick=()=>view('site');document.querySelector('#fort').onclick=()=>view('fortification');
 document.querySelector('#spin').onclick=()=>{turn=!turn;const p=compoundPose();angle=Math.atan2(camera.position.x-p.cx,camera.position.z-p.cz)};
 Object.assign(window,{select,view,scene,camera,controls,renderer,layouts});
-window.stats=()=>({plan:current,resource:compoundPose().id,compoundSize:compoundPose().d.size,buildingCount:compoundPose().d.buildings?.length,...sceneMetrics.get(current),roadPlannerVersion:roadData().data.planner_version,textureFallback,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls});
-window.orbit=a=>{const p=compoundPose();camera.position.set(p.cx+Math.sin(a)*66,p.floor+43,p.cz+Math.cos(a)*66);controls.target.set(p.cx,p.floor+3,p.cz);controls.update()};
-window.orbitOffset=a=>{const p=compoundPose(),base=Math.atan2(p.front[0]+p.right[0],p.front[1]+p.right[1]);window.orbit(base+a)};
+function nonFiniteTransforms(){root.updateMatrixWorld(true);let count=0;root.traverse(n=>{if(n.matrixWorld.elements.some(v=>!Number.isFinite(v)))count++});return count}
+window.stats=()=>({plan:current,nonFiniteTransforms:nonFiniteTransforms(),resource:compoundPose().id,clusterSize:compoundPose().d.size,buildingCount:modulePoses().length,buildingIds:modulePoses().map(p=>p.id),combinationKey:layouts[current].cluster.key,layoutSeed:layouts[current].cluster.layoutSeed,verifiedTemplateCells:layouts[current].cluster.verifiedTemplateCells,...sceneMetrics.get(current),roadPlannerVersion:roadData().data.planner_version,textureFallback,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls});
+window.orbit=a=>{camera.fov=45;camera.updateProjectionMatrix();const plan=layouts[current],distance=heroDistance(plan),f=laneFrame(plan);frameBuildings(f.pose,[Math.sin(a),Math.cos(a)],[0,0],.75,1.12,distance);controls.update()};
+window.orbitOffset=a=>{const f=laneFrame(layouts[current]),base=Math.atan2(f.forward[0]+f.right[0]*.95,f.forward[1]+f.right[1]*.95);window.orbit(base+a)};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);dirty=true});
 function frame(){requestAnimationFrame(frame);if(turn){angle+=.0018;window.orbit(angle)}controls.update();if(dirty){renderer.render(scene,camera);dirty=false}}
 await select(current);frame();

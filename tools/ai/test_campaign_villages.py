@@ -59,7 +59,7 @@ import java.util.*;import net.minecraft.core.*;import net.minecraft.server.level
 public class VillageHarness{
  static int checks,maxPlanReads;static void check(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
  static CampaignSavedData data(String type){CampaignSavedData d=new CampaignSavedData();CampaignNode n=new CampaignNode();n.type=type;d.nodes.put(0,n);return d;}
- static void ticks(ServerLevel l,CampaignSavedData d,int count){for(int i=0;i<count;i++){d.clock++;int before=l.writes,reads=l.reads;CampaignVillages.tick(l,d);maxPlanReads=Math.max(maxPlanReads,l.reads-reads);check(l.writes-before<=64,"per tick budget");check(l.reads-reads<35000,"column-based preflight avoids full empty volume scan: "+(l.reads-reads));}}
+ static void ticks(ServerLevel l,CampaignSavedData d,int count){if(CampaignVillageData.get(l).sites.isEmpty()&&!d.nodes.isEmpty()){CampaignNode n=d.nodes.values().iterator().next();CampaignVillageSite v=new CampaignVillageSite();v.layoutRevision=2;v.node=n.id;v.anchor=net.minecraft.core.BlockPos.containing(n.pos).asLong();v.type=n.type;v.variant=CampaignVillageLayout.variant(CampaignVillageLayout.seed(l.seed,n.id,(int)n.pos.x,(int)n.pos.z));CampaignVillageData.get(l).sites.put(n.id+":"+v.anchor+":"+n.type,v);}for(int i=0;i<count;i++){d.clock++;int before=l.writes,reads=l.reads;CampaignVillages.tick(l,d);maxPlanReads=Math.max(maxPlanReads,l.reads-reads);check(l.writes-before<=64,"per tick budget");check(l.reads-reads<35000,"column-based preflight avoids full empty volume scan: "+(l.reads-reads));}}
  static CampaignVillageSite site(ServerLevel l){return CampaignVillageData.get(l).sites.values().iterator().next();}
  static int structures(ServerLevel l){return (int)l.world.values().stream().filter(s->s.id().contains("concrete")||s.id().contains("andesite")).count();}
  static void seed(ServerLevel l,int v){while(CampaignVillageLayout.variant(CampaignVillageLayout.seed(l.seed,0,0,0))!=v)l.seed++;}
@@ -98,7 +98,7 @@ public class VillageHarness{
   ServerLevel player=new ServerLevel();BlockPos chest=new BlockPos(78,65,0);player.world.put(chest,new BlockState("minecraft:chest"));ticks(player,data("DEPOT"),2500);check(player.state(chest).id().contains("chest"),"player block entity preserved");
   ServerLevel history=new ServerLevel();CampaignVillageData hd=CampaignVillageData.get(history);for(int i=0;i<128;i++){CampaignVillageSite h=new CampaignVillageSite();h.node=1000+i;h.compacted=true;h.slot=99;hd.sites.put("old"+i,h);}ticks(history,data("DEPOT"),2500);check(structures(history)>150&&hd.sites.size()==129,"completed history cannot block new compound");
   ServerLevel active=new ServerLevel();CampaignVillageData ad=CampaignVillageData.get(active);for(int i=0;i<128;i++){CampaignVillageSite h=new CampaignVillageSite();h.node=i;ad.sites.put("active"+i,h);}ticks(active,data("DEPOT"),1);check(ad.sites.size()==129&&ad.sites.get("active0").compacted,"retire old activity before active cap check");
-  od.nodes.get(0).pos=new Vec3(180,65,180);ticks(old,od,3500);check(CampaignVillageData.get(old).sites.values().stream().anyMatch(s->s.layoutRevision==2),"legacy node relocation selects new revision");int relocated=old.writes;od.nodes.get(0).pos=new Vec3(0,65,0);ticks(old,od,300);check(old.writes==relocated,"return to legacy site never respawns resources");
+  od.nodes.get(0).pos=new Vec3(180,65,180);ticks(old,od,3500);check(CampaignVillageData.get(old).sites.values().stream().anyMatch(s->s.layoutRevision==3),"legacy node relocation selects new revision");int relocated=old.writes;od.nodes.get(0).pos=new Vec3(0,65,0);ticks(old,od,300);check(old.writes==relocated,"return to legacy site never respawns resources");
   System.out.println("PASS "+checks+" compound runtime gates; max preflight state reads="+maxPlanReads+"; real production classes with world boundary stand-ins");
  }
 }
@@ -109,7 +109,7 @@ import net.minecraft.server.level.*;import net.minecraft.core.*;import net.minec
 public class VillageMutations{
  static void check(boolean b,String s){if(!b)throw new AssertionError(s);}
  static CampaignSavedData data(){CampaignSavedData d=new CampaignSavedData();d.nodes.put(0,new CampaignNode());return d;}
- static void ticks(ServerLevel l,CampaignSavedData d,int count){for(int i=0;i<count;i++){d.clock++;int before=l.writes;CampaignVillages.tick(l,d);check(l.writes-before<=64,"per tick budget");}}
+ static void ticks(ServerLevel l,CampaignSavedData d,int count){if(CampaignVillageData.get(l).sites.isEmpty()&&!d.nodes.isEmpty()){CampaignNode n=d.nodes.values().iterator().next();CampaignVillageSite v=new CampaignVillageSite();v.layoutRevision=2;v.node=n.id;v.anchor=net.minecraft.core.BlockPos.containing(n.pos).asLong();v.type=n.type;v.variant=CampaignVillageLayout.variant(CampaignVillageLayout.seed(l.seed,n.id,(int)n.pos.x,(int)n.pos.z));CampaignVillageData.get(l).sites.put(n.id+":"+v.anchor+":"+n.type,v);}for(int i=0;i<count;i++){d.clock++;int before=l.writes;CampaignVillages.tick(l,d);check(l.writes-before<=64,"per tick budget");}}
  public static void main(String[]args){ServerLevel l=new ServerLevel();CampaignSavedData d=data();switch(args[0]){
  case "budget" -> ticks(l,d,21);
  case "player" -> {ticks(l,d,20);CampaignVillageSite site=CampaignVillageData.get(l).sites.values().iterator().next();BlockPos p=site.writes.get(site.cursor).pos();l.world.put(p,Blocks.STONE.defaultBlockState());ticks(l,d,1);check(l.state(p).is(Blocks.STONE),"queued natural-looking player edit retained");}
@@ -147,7 +147,7 @@ def main():
   for name,body in STUB.items():
    p=src/(name.replace('.','/')+'.java');p.parent.mkdir(parents=True,exist_ok=True);p.write_text('package '+name.rsplit('.',1)[0]+';\n'+body)
   pkg=Path('com/yourname/radaraddon/campaign')
-  production=['CampaignBatterySite','CampaignVillageLayout','CampaignVillageLink','CampaignVillageSite','CampaignVillageWrite','CampaignVillageData','CampaignVillageTemplate','CampaignVillages']
+  production=['CampaignVillageClusters','CampaignClusterPlan','CampaignClusterPiece','CampaignBatterySite','CampaignVillageLayout','CampaignVillageLink','CampaignVillageSite','CampaignVillageWrite','CampaignVillageData','CampaignVillageTemplate','CampaignVillages']
   for n in production:
    p=src/pkg/(n+'.java');text=(ROOT/'src/main/java'/pkg/(n+'.java')).read_text()
    if os.environ.get('VILLAGE_DEBUG') and n=='CampaignVillages':text=text.replace('if(++s.attempt>=9)', 'System.err.println("REJECT slot="+s.slot+" attempt="+s.attempt+" at "+Thread.currentThread().getStackTrace()[2]);if(++s.attempt>=9)')

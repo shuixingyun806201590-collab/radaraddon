@@ -1,0 +1,16 @@
+{
+  "oldTestFileSha256": "565907a9e791b05e9f15e7597a681772788a81e981eda4e9335cd860b11f9a27",
+  "newTestFileSha256": "e485a29f15a36db28495d623dec711c8396bfcd5dc5fc7d0c6b99b48e4b3397f",
+  "oldSourceRecovery": "Previous HARNESS constant recovered from Python bytecode cache; reconstructed complete source SHA256 exactly matches original captured input hash.",
+  "stubSourceByteIdentical": true,
+  "stubSourceSha256": "99554802a5ffe9d542ddbbf3c3d04ad82de772fadaa0f029418401563934029d",
+  "plansIdentical": true,
+  "sceneCount": 15,
+  "changedProductionInputs": {
+    "tools/ai/test_campaign_villages.py": [
+      "565907a9e791b05e9f15e7597a681772788a81e981eda4e9335cd860b11f9a27",
+      "e485a29f15a36db28495d623dec711c8396bfcd5dc5fc7d0c6b99b48e4b3397f"
+    ]
+  },
+  "screenshots": "All10 screenshots actually recaptured after final35000 threshold restore and non-finite transform fix."
+}
