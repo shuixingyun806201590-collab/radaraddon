@@ -3,7 +3,7 @@
 - 状态：实现与离线验证完成，待主会话审查/实机；来源：用户直接要求美化战役节点、结合Claude近期公路网、原版村庄式多样，并给3D渲染演示。
 - 执行：本会话（用户直接授权）；资产和运行时分文件并行；审查：主会话Claude（未审）。
 - 构建负责人：本会话做真实类路径编译对照；整包封装/部署交整合会话，不在本轮部署。
-- 基线：`integrate-20261014@bd547ad0`；分支 `feat/campaign-node-villages`；源码提交：待交付。
+- 基线：`integrate-20261014@bd547ad0`；分支 `feat/campaign-node-villages`；源码提交：`f572bc8e`（功能与证据）；文档收尾提交见本分支HEAD。
 - owner/范围：新增建筑JSON/生成工具/预览，campaign节点建筑规划与限速施工，CampaignBases/Runtime/Scars必要接线，测试和本文。RD-3公路规划/道路存档、武器逻辑/经济、旧Registry和旧节点字段不改。
 - 已读：AGENTS/交接/WORKFLOW/MODULES/经验与技术索引；命中campaign-roads、campaign-shell、perf2-terrain-spawn、RD-2/RD-3。没有专门的节点建筑技术卡。
 
@@ -33,7 +33,7 @@ PAC/RADAR/COASTAL防御阵地与DEPOT维修补给点、STRIKE战区都有真实�
 7. 工作经验与交接、workspace预算/链接检查；只推本分支，不合线、不开PR、不部署。
 
 ## 5 自检
-- [x] 资产/预览；[x] 生产接线与放置；[x] 新增测试/变异；[x] 编译对照；[x] 相关回归（基线失败/超时见下）；[x] workspace；[ ] 推送。
+- [x] 资产/预览；[x] 生产接线与放置；[x] 新增测试/变异；[x] 编译对照；[x] 相关回归（基线失败/超时见下）；[x] workspace；[x] 推送（仅本分支）。
 
 ## 6 结果
 

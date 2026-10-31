@@ -1,4 +1,4 @@
-production 0 PASS real CampaignScars explosion/heal/retire/queued restore paths 
+production 0 PASS real CampaignScars explosion/heal/retire/queued restore paths
 mutation_noteBreak 1  Exception in thread "main" java.lang.AssertionError: village explosion not journaled
 	at com.yourname.radaraddon.campaign.ScarHarness.check(ScarHarness.java:4)
 	at com.yourname.radaraddon.campaign.ScarHarness.main(ScarHarness.java:9)

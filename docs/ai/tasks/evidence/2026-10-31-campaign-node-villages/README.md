@@ -1,6 +1,6 @@
 # CNV-1 验证证据
 
-2026-10-31；基线 `integrate-20261014@bd547ad0`。参见[任务卡](../../2026-10-31-campaign-node-villages.md)。全部为离线验证，未运行Minecraft客户端/专服。
+2026-10-31；基线 `integrate-20261014@bd547ad0`。参见[任务卡](../../2026-10-31-campaign-node-villages.md)。全部为离线验证，未运行Minecraft客户端/专服。日志仅去掉行尾空白以通过Git格式检查，未改结果。
 
 - `final-runtime.log`：真实7个Village生产类配世界/API替身，实际9份建筑JSON、15布局、逐块断言及8项运行时变异。`tools/ai/test_campaign_villages.py` exit 0。
 - `final-scars.log`：真实Scars三类的爆炸/维修/退役路径；生产exit 0，两个变异exit 1是预期被断言捕获。`tools/ai/test_campaign_village_scars.py`整体exit 0。

@@ -1,152 +1,152 @@
 == production ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     68   4455   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760    177   8663   71754     228       0
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     34   5840   31381     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     14   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     16   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     27   4981   48747     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      2    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47     13   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      3   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      8   1890   39033      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     12   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     17   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0    130   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303     55   3073   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=23ms exp=1027 probes=2086
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=29ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=141ms exp=13912 probes=24602 wall=1036ms ops=163447 sections=891 blocked=0
 == full-size zones (RD-2) ==
 zone             v pairs edge  ferry unrout    len   det  grd span   cols model s   wall ovh us maxPr
 zone0-seed1      5     4    7      0      0  13790  1.06 0.25   90  38039      95    331    7.4 10164
-  log: ring v0(-12489,-10420) 70b; ring v1(-10944,-6955) 46b; ring v3(-8442,-6969) 98b; 
+  log: ring v0(-12489,-10420) 70b; ring v1(-10944,-6955) 46b; ring v3(-8442,-6969) 98b;
 zone1-seed1      5     5    6      1      0  17354  1.09 0.25   83  97019     243   1123   11.0  9524
-  log: coast detour v1(7511,-10420)-v201(6239,-3486) after 12804; no short crossing v1(7511,-10420)-v201(6239,-3486) after 33811, ferry route; ferry v1(7511,-10420)-v201(6239,-3486) span 3046; served v0(11964,-8565)-v1(7511,-10420) 817/1180; ring v1(7511,-10420) 98b; ring v3(8232,-12744) 33b; 
+  log: coast detour v1(7511,-10420)-v201(6239,-3486) after 12804; no short crossing v1(7511,-10420)-v201(6239,-3486) after 33811, ferry route; ferry v1(7511,-10420)-v201(6239,-3486) span 3046; served v0(11964,-8565)-v1(7511,-10420) 817/1180; ring v1(7511,-10420) 98b; ring v3(8232,-12744) 33b;
 zone2-seed1      5     4    6      0      0  16914  1.04 0.25   79  45463     114    297    6.2 10489
-  log: ring v1(-12489,9580) 95b; ring v2(-10944,13045) 27b; 
+  log: ring v1(-12489,9580) 95b; ring v2(-10944,13045) 27b;
 zone3-seed1      5     4    7      1      0  16568  1.16 0.25   63  83922     210    784    8.9 10319
-  log: coast detour v0(11138,12932)-v2(7037,8739) after 12016; no short crossing v0(11138,12932)-v2(7037,8739) after 30790, ferry route; ferry v0(11138,12932)-v2(7037,8739) span 3373; ring v0(11138,12932) 63b; ring v1(8356,6776) 53b; ring v2(7037,8739) 89b; 
+  log: coast detour v0(11138,12932)-v2(7037,8739) after 12016; no short crossing v0(11138,12932)-v2(7037,8739) after 30790, ferry route; ferry v0(11138,12932)-v2(7037,8739) span 3373; ring v0(11138,12932) 63b; ring v1(8356,6776) 53b; ring v2(7037,8739) 89b;
 zone0-seed2      6     5    9      1      0  19470  1.08 0.25   72  77706     194    739    9.0 10409
-  log: coast detour v2(-9303,-6180)-v200(-6146,-3777) after 7373; no short crossing v2(-9303,-6180)-v200(-6146,-3777) after 22974, ferry route; ferry v2(-9303,-6180)-v200(-6146,-3777) span 3225; ring v0(-8127,-8688) 81b; ring v1(-9467,-13420) 68b; ring v2(-9303,-6180) 56b; ring v4(-6727,-11163) 58b; 
+  log: coast detour v2(-9303,-6180)-v200(-6146,-3777) after 7373; no short crossing v2(-9303,-6180)-v200(-6146,-3777) after 22974, ferry route; ferry v2(-9303,-6180)-v200(-6146,-3777) span 3225; ring v0(-8127,-8688) 81b; ring v1(-9467,-13420) 68b; ring v2(-9303,-6180) 56b; ring v4(-6727,-11163) 58b;
 zone1-seed2      6     6   10      0      0  29012  1.32 0.25   69  93607     234    912    9.3  9276
-  log: coast detour v0(11873,-8688)-v3(10774,-11779) after 5702; ring v1(10697,-6180) 38b; ring v2(6415,-11058) 42b; ring v4(7325,-7743) 57b; ring v4(7325,-7743) 65b; 
+  log: coast detour v0(11873,-8688)-v3(10774,-11779) after 5702; ring v1(10697,-6180) 38b; ring v2(6415,-11058) 42b; ring v4(7325,-7743) 57b; ring v4(7325,-7743) 65b;
 zone2-seed2      6     8   10      1      0  29676  1.29 0.25   93 126855     317   1460   10.9  9301
-  log: coast detour v0(-9467,6580)-v202(-5303,5423) after 8105; no short crossing v0(-9467,6580)-v202(-5303,5423) after 24694, ferry route; ferry v0(-9467,6580)-v202(-5303,5423) span 1983; coast detour v1(-9303,13820)-v2(-7313,9508) after 8258; separated v2(-7313,9508)-v202(-5303,5423), loop dropped; served v1(-9303,13820)-v3(-12105,9373) 1726/2086; ring v0(-9467,6580) 40b; ring v0(-9467,6580) 68b; ring v2(-7313,9508) 87b; ring v4(-12089,6692) 73b; 
+  log: coast detour v0(-9467,6580)-v202(-5303,5423) after 8105; no short crossing v0(-9467,6580)-v202(-5303,5423) after 24694, ferry route; ferry v0(-9467,6580)-v202(-5303,5423) span 1983; coast detour v1(-9303,13820)-v2(-7313,9508) after 8258; separated v2(-7313,9508)-v202(-5303,5423), loop dropped; served v1(-9303,13820)-v3(-12105,9373) 1726/2086; ring v0(-9467,6580) 40b; ring v0(-9467,6580) 68b; ring v2(-7313,9508) 87b; ring v4(-12089,6692) 73b;
 zone3-seed2      6     5    8      1      0  19019  1.06 0.25   66  71550     179    640    8.6 10220
-  log: coast detour v3(6415,8942)-v203(4900,5403) after 6786; no short crossing v3(6415,8942)-v203(4900,5403) after 21969, ferry route; ferry v3(6415,8942)-v203(4900,5403) span 2458; ring v0(11873,11312) 95b; ring v3(6415,8942) 41b; ring v4(13273,8837) 38b; 
+  log: coast detour v3(6415,8942)-v203(4900,5403) after 6786; no short crossing v3(6415,8942)-v203(4900,5403) after 21969, ferry route; ferry v3(6415,8942)-v203(4900,5403) span 2458; ring v0(11873,11312) 95b; ring v3(6415,8942) 41b; ring v4(13273,8837) 38b;
 zone0-seed3      4     3    5      0      0  13769  1.23 0.25  758  35033      88    233    6.0 10198
-  log: ring v0(-7638,-8406) 75b; ring v2(-10667,-12507) 20b; 
+  log: ring v0(-7638,-8406) 75b; ring v2(-10667,-12507) 20b;
 zone1-seed3      4     3    5      0      0  16525  1.15 0.25   86  49008     123    319    6.2  9466
-  log: ring v1(7106,-12251) 36b; ring v2(8273,-6843) 28b; 
+  log: ring v1(7106,-12251) 36b; ring v2(8273,-6843) 28b;
 zone2-seed3      4     3    4      0      0  18953  1.40 0.25   91  57405     144    572    9.4  8321
-  log: coast detour v2(-10667,7493)-v202(-4904,5426) after 11152; ring v2(-10667,7493) 71b; 
+  log: coast detour v2(-10667,7493)-v202(-4904,5426) after 11152; ring v2(-10667,7493) 71b;
 zone3-seed3      4     3    4      0      0  13031  1.06 0.25   81  32003      80    193    5.7  9875
-  log: ring v2(13846,9824) 51b; 
+  log: ring v2(13846,9824) 51b;
 zones: 12, generator columns mean 67301 worst 126855 → modelled worker time at 2.5 ms/column: mean 168 s, worst 317 s
 == mutation no-grade ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    33     0/0       0       29        0     19   4455   26912     183       0
   FAIL plains: waypoint grade 0.35355339059327373
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.750   247     0/0       0      168       53     85   8663   52751     228       0
   FAIL hills: centerline grade 0.75 > 0.25
   FAIL hills: waypoint grade 0.5
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.500   102    2/35      20        0       53     37   5840   29912     185       0
   FAIL river: centerline grade 0.5 > 0.25
   FAIL river: waypoint grade 0.5
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  1.000    63     0/0       0        0        0     14   2507   19601      83       0
   FAIL canyon: centerline grade 1.0 > 0.25
   FAIL canyon: waypoint grade 7.211102550927979
   FAIL canyon: section ops 2694
   FAIL canyon: crossing built
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.500    71     0/0       0        0        0     16   3137   21784     128       0
   FAIL coast: centerline grade 0.5 > 0.25
   FAIL coast: waypoint grade 0.35355339059327373
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    86     0/0       0        0       79     34   4981   47153     155       0
   FAIL forest: waypoint grade 0.35355339059327373
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    13     0/0       0        0        0      1    901    7915      62       8
   FAIL village: waypoint grade 0.2773500981126146
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250    14     0/0       0        0        0      7   1676   11452      78       0
   FAIL player-base: waypoint grade 0.31622776601683794
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    15     0/0       0        0        0      2   1076    9611      58       0
   FAIL lake: waypoint grade 0.35355339059327373
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 island           3     3    1   1062   1.03  1.000   128   1/213     214        0        0     10   1901   37760      62       0
   FAIL island: centerline grade 1.0 > 0.25
   FAIL island: waypoint grade 19.79898987322333
   FAIL island: section ops 5105
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    757   1.04  1.000    71     0/0       0        0        0     11   2046    7957      47       0
   FAIL ridge: centerline grade 1.0 > 0.25
   FAIL ridge: waypoint grade 0.6324555320336759
   FAIL ridge: RD-3 tunnel bored (lining 0, portal 0, lights 0)
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  1.000   106   1/425     424        0        0     45   2448   43349      47       0
   FAIL strait: centerline grade 1.0 > 0.25
   FAIL strait: waypoint grade 16.443843832875572
   FAIL strait: section ops 5720
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  1.000    38     1/4       4        0        0     50   8088   35133     211       0
   FAIL bay: centerline grade 1.0 > 0.25
   FAIL bay: waypoint grade 2.1213203435596424
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    31     0/0       0        0        0     11   3073   25010     169       0
   FAIL ring: waypoint grade 0.35355339059327373
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=31 bridges=0/0b maxSpan=0 cut=29 fill=108 columns=14533 plan=10ms exp=1027 probes=2086
 budget: plains ops=26912 at 160/tick = 169 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.500 steps=19 bridges=1/71b maxSpan=71 cut=0 fill=0 columns=6823 plan=21ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.500 steps=489 bridges=4/28b maxSpan=7 cut=25 fill=0 columns=77442 plan=165ms exp=13912 probes=24602 wall=1331ms ops=158928 sections=891 blocked=0
   FAIL fullscale: grade
 == mutation no-bridge-limit ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     21   4455   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760     71   8663   71754     228       0
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     57   5840   31381     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     13   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     17   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     62   4981   48747     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      2    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      7   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      2   1076    9677      58       0
 island           3     2    1   1058   1.07  0.250    77   1/649     657       44       44      8   1933   39224      63       0
   FAIL island: with seaBridgeMaxSpan 120 the crossing stays a ferry (ferries 0, deck 7972)
@@ -156,271 +156,271 @@ strait           2     1    1    737   1.01  0.250    54   1/698     698        
   FAIL strait: the ferry's shore roads end on land, no bridge stub into the water (deck 8455)
 bay              2     1    1    802   1.00  0.250    99   1/680     680        0      840     15   2677   59408      51       0
   FAIL bay: RD-3 round the bay along the coast (ferries 0, span 680, detour 1.0025097422828304)
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303     28   3073   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=6ms exp=1027 probes=2086
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 108/172; ring v0(120,512) 43b; ring v1(900,512) 40b; 
+  log: served v2(120,800)-v3(900,800) 108/172; ring v0(120,512) 43b; ring v1(900,512) 40b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1460 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=881 fill=58 columns=6823 plan=15ms exp=2529 probes=3290 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=233ms exp=13912 probes=24602 wall=838ms ops=163447 sections=891 blocked=0
 == mutation no-redundancy ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5     7    1   2091   1.04  0.250    17     0/0       0      279      116      4   1924   18877     130       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 101b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 101b; ring v3(120,880) 72b;
 hills            5     7    1   2745   1.07  0.250   117     0/0       0     8082      717     46   6309   50702     171       0
-  log: ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     5    1   2063   1.04  0.250    54    1/15      15      904      149     38   3375   21216     129       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     31   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 78b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 78b;
 coast            5     7    1   1718   1.06  0.250    37     0/0       0     1639      116      9   2180   19579     103       0
-  log: ring v1(870,170) 24b; 
+  log: ring v1(870,170) 24b;
 forest           3     3    1   1590   1.03  0.250    44     0/0       0      988      485      7   2067   31088      97       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      2    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47     10   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      3   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44     11   1890   39033      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     16   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     44   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     48   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6     9    1   2249   1.05  0.250    16     0/0       0      408      209      4   1994   20216     136       0
   FAIL ring: redundancy closes the loop (edges between vertices 5)
 incremental: kept=3 retired=1 new=6 v=6 e=9/10 comp=1 ferry=0 unroutable=0 retired=1 len=2403 detour=1.05 grade=0.250 steps=17 bridges=0/0b maxSpan=0 cut=445 fill=141 columns=11484 plan=1ms exp=68 probes=773
 budget: plains ops=18877 at 160/tick = 118 ticks (5 s of loaded chunks); max section 244 ops
-  log: ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=1ms exp=82 probes=612 elevatedColumns=380
-  log: ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=9/9 comp=1 ferry=0 unroutable=0 retired=0 len=11783 detour=1.03 grade=0.250 steps=357 bridges=3/21b maxSpan=7 cut=5499 fill=2941 columns=61195 plan=54ms exp=3325 probes=13105 wall=577ms ops=124203 sections=692 blocked=0
 == mutation no-blocked ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     22   4467   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760     44   8704   71754     228       0
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     24   5849   31381     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0      8   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     10   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     17   4988   48747     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      1    901    8094      62       8
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
   FAIL village: RD-3 re-planned round 3 buildings, still connected, blocked sections 8 -> 8
-  log: ring v1(900,500) 50b; 
+  log: ring v1(900,500) 50b;
 player-base      3     3    1   1206   1.02  0.250     7     0/0       0      224        0      2   1121   10826      76       4
   FAIL player-base: road enters a no-go circle
   FAIL player-base: router went round, nothing blocked
   FAIL player-base: the detour round the base shows in the length 1.017707078919025
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      1   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1900   39033      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      6   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 2541; no short crossing v0(150,500)-v1(880,520) after 11063, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 2541; no short crossing v0(150,500)-v1(880,520) after 11063, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     92  14034   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 2541; no short crossing v0(150,500)-v1(880,520) after 11063, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
-  log: coast detour v0(450,200)-v1(1250,200) after 2546; 
+  log: coast detour v0(150,500)-v1(880,520) after 2541; no short crossing v0(150,500)-v1(880,520) after 11063, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+  log: coast detour v0(450,200)-v1(1250,200) after 2546;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     52  10557   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303      7   3073   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=6ms exp=1027 probes=2086
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=12ms exp=2597 probes=3399 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=193ms exp=13912 probes=24602 wall=517ms ops=163447 sections=891 blocked=0
 == mutation no-smooth ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     18   4455   27031     190       0
   FAIL plains: heading kinks 0.02195121951219512
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   152     0/0       0    12855      704     47   8663   70859     226       0
   FAIL hills: heading kinks 0.05302593659942363
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    78    2/35      20     1314      149     22   5840   30612     188       0
   FAIL river: heading kinks 0.027835768963117607
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0      7   2466   14562      84       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    54     0/0       0     1352      310     15   3137   21092     126       0
   FAIL coast: heading kinks 0.03335097935415564
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    73     0/0       0     1633      534     26   4981   47628     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      1    901    7900      63       8
-  log: ring v1(880,470) 105b; 
+  log: ring v1(880,470) 105b;
   FAIL village: RD-3 re-planned round 3 buildings, still connected, blocked sections 8 -> 9
-  log: ring v1(900,500) 59b; 
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      4   1676   12118      81       0
   FAIL player-base: heading kinks 0.023181454836131096
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      1   1076    9162      57       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      6   1890   39635      61       0
   FAIL island: section ops 2778
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      7   1998   17102      48       0
   FAIL ridge: heading kinks 0.03758389261744966
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    72   1/698     698        0        0     10   2448   51721      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    32     1/4       4      672        0     31   8088   57365     214       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303      8   3073   24463     174       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14538 plan=8ms exp=1027 probes=2086
 budget: plains ops=27031 at 160/tick = 169 ticks (8 s of loaded chunks); max section 272 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6818 plan=14ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5838 fill=3290 columns=76422 plan=96ms exp=13912 probes=24602 wall=495ms ops=148624 sections=880 blocked=0
 == mutation no-reuse ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    28     0/0       0      459      178     30   4447   27240     183       0
-  log: ring v0(110,130) 29b; ring v1(900,180) 29b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 29b; ring v1(900,180) 29b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5    10    1   3630   1.06  0.250   159     0/0       0    13196     1301     49   8944   71217     223       0
   FAIL hills: RD-3 roads sharing a cell share its height (worst gap 9)
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    75    2/35      20     1456      149     27   5821   31456     185       0
   FAIL river: RD-3 roads sharing a cell share its height (worst gap 3)
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0      7   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v2(500,880) 16b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v2(500,880) 16b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5    10    1   2123   1.05  0.250    51     0/0       0     1517      210     11   3207   22920     127       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2541   1.04  0.250    66     0/0       0     1809      415     28   4912   48950     155       0
   FAIL forest: RD-3 roads sharing a cell share its height (worst gap 3)
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      1    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      4   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      1   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1890   39033      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      7   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     10   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     31   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303      8   3069   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=22 bridges=0/0b maxSpan=0 cut=416 fill=163 columns=14533 plan=7ms exp=1022 probes=2084
 budget: plains ops=27240 at 160/tick = 171 ticks (8 s of loaded chunks); max section 285 ops
-  log: ring v0(120,512) 43b; ring v1(900,512) 46b; ring v2(120,800) 38b; ring v3(900,800) 54b; 
+  log: ring v0(120,512) 43b; ring v1(900,512) 46b; ring v2(120,800) 38b; ring v3(900,800) 54b;
 reuse: v=4 e=8/8 comp=1 ferry=0 unroutable=0 retired=0 len=2347 detour=1.02 grade=0.250 steps=20 bridges=2/142b maxSpan=71 cut=981 fill=86 columns=11108 plan=17ms exp=2398 probes=3127 elevatedColumns=760
   FAIL reuse: one bridge shared, elevated columns 760
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=444 bridges=4/28b maxSpan=7 cut=5998 fill=3219 columns=77442 plan=92ms exp=13725 probes=24447 wall=461ms ops=163664 sections=891 blocked=0
 == mutation no-incremental ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     14   4455   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760     48   8663   71754     228       0
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     27   5840   31381     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0      7   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     13   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     26   4981   48747     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      1    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      4   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      1   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1890   39033      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      6   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0      9   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     30   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303      7   3073   25017     169       0
 incremental: kept=0 retired=1 new=12 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3048 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=264 fill=198 columns=14593 plan=16ms exp=1982 probes=3997
   FAIL incremental: unchanged edges kept (0)
   FAIL incremental: unchanged set plans nothing (6)
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=26ms exp=4283 probes=4286 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=124ms exp=13912 probes=24602 wall=467ms ops=163447 sections=891 blocked=0
 == mutation no-apron ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      220     20   4455   29310     181       0
   FAIL plains: construction 0 blocks from a vertex (apron 20) e1[2-3 planned 374b] op(520,69,860 surface lat0) near v2(520,860)
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   148     0/0       0    17536     1005     43   8663   76692     228       0
   FAIL hills: construction 0 blocks from a vertex (apron 20) e1[2-200 planned 442b] op(560,88,900 surface lat0) near v2(560,900)
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    79    2/35      20     1942      149     23   5840   34409     185       0
   FAIL river: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 619b] op(900,68,260 clear lat0) near v1(900,260)
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      773        0      9   2466   18083      83       0
   FAIL canyon: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 485b] op(900,91,420 surface lat0) near v1(900,420)
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1924      338     10   3137   26595     128       0
   FAIL coast: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 151b] op(760,62,90 surface lat0) near v0(760,90)
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1868      562     19   4981   51402     154       0
   FAIL forest: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 738b] op(150,67,150 clear lat0) near v0(150,150)
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      365       72      1    901    8951      62       8
   FAIL village: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 113b] op(880,69,470 surface lat0) near v1(880,470)
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250    10     0/0       0      699       47      4   1676   12914      78       0
   FAIL player-base: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 364b] op(900,71,500 clear lat0) near v1(900,500)
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      447       60      1   1076   10629      62       0
   FAIL lake: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 533b] op(880,70,512 surface lat0) near v1(880,512)
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/651     660       44       66      6   1890   41930      61       0
   FAIL island: RD-3 roads sharing a cell share its height (worst gap 23)
   FAIL island: section ops 2707
   FAIL island: construction 0 blocks from a vertex (apron 20) e1[0-2 planned 361b] op(140,72,512 surface lat0) near v0(140,512)
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      6   1998   18006      47       0
   FAIL ridge: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 753b] op(150,69,500 surface lat0) near v0(150,500)
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    55   1/738     742        0        0     10   2448   45400      46       0
   FAIL strait: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 737b] op(150,90,500 deck lat0) near v0(150,500)
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     32   8088   35454     210       0
   FAIL bay: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 3427b] op(450,68,200 surface lat0) near v0(450,200)
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    23     0/0       0      611      303      9   3073   27447     168       0
   FAIL ring: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 387b] op(702,69,841 surface lat0) near v1(702,841)
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=384 columns=15634 plan=6ms exp=1027 probes=2086
 budget: plains ops=29310 at 160/tick = 184 ticks (9 s of loaded chunks); max section 294 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=824 fill=108 columns=7399 plan=17ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=451 bridges=4/28b maxSpan=7 cut=6148 fill=3451 columns=78569 plan=99ms exp=13912 probes=24602 wall=438ms ops=168683 sections=893 blocked=0
 == mutation split-column ==
   FAIL zone1-seed1: generator columns 141464 ≤ 130000 (model 353 s)
@@ -472,325 +472,325 @@ zones: 12, generator columns mean 107357 worst 156503 → modelled worker time a
   FAIL zones: mean generator columns 107356 ≤ 72000
 == mutation no-sea-bridge ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     21   4455   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760     83   8663   71754     228       0
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     47   5840   31381     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     20   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     28   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     27   4981   48747     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      3    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47     22   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60     21   1076    9677      58       0
-  log: no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 island           3     3    2   1062   1.03  0.250    15     0/0       0      113      185      7   1901    7505      62       0
   FAIL island: ferries 1 (RD-3: the island crossing is a sea bridge)
   FAIL island: reached by a sea bridge
   FAIL island: sea bridge span 0 in (96, 96]
   FAIL island: deck and piers built
   FAIL island: wide water deck clearance 2 >= 60 over 59 samples
-  log: no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     12   1998   17410      47       0
-  log: no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 strait           2     1    2    737   1.01  0.250    11     0/0       0      643        0     22   2448    3729      47       0
   FAIL strait: ferries 1 (RD-3: the island crossing is a sea bridge)
   FAIL strait: crossed by a sea bridge of 0 (300..96)
   FAIL strait: RD-3 steel truss (chords 0, web 0, girder 0, piers 0)
   FAIL strait: deck 2 above the water >= 60
-  log: no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     67   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303     14   3073   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=10ms exp=1027 probes=2086
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=14ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=132ms exp=13912 probes=24602 wall=941ms ops=163447 sections=891 blocked=0
 == mutation no-tree ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     17   4455   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760     73   8663   71754     228       0
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     41   5840   31376     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     17   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     18   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     18   4981   37987     155       0
   FAIL forest: trees left standing in the felling corridor 2198/2205
   FAIL forest: plants floating over removed ground 119 first at 186,68,135 road y 67 kind ground lateral -5
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      2    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47     25   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      2   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      9   1890   38976      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     28   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     16   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0    101   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303     12   3073   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=9ms exp=1027 probes=2086
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=42ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=291ms exp=13912 probes=24602 wall=1421ms ops=163448 sections=891 blocked=0
 == mutation floating-plants ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     25   4455   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760    103   8663   68734     228       0
   FAIL hills: plants floating over removed ground 1598 first at 578,91,905 road y 89 kind cut lateral 5
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     49   5840   31381     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     15   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     37   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     31   4981   47957     155       0
   FAIL forest: plants floating over removed ground 376 first at 174,68,139 road y 67 kind ground lateral -7
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      2    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      8   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      2   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      8   1890   39033      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     10   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     16   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     52   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303     12   3073   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=11ms exp=1027 probes=2086
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=23ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=330ms exp=13912 probes=24602 wall=1042ms ops=163447 sections=891 blocked=0
 == mutation narrow ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     23   4455   22290     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760    130   8663   47954     228       0
   FAIL hills: RD-3 verge column built (0)
   FAIL hills: RD-3 batter cut back from high banks (0)
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     70   5840   24714     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     22   2466   13354      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     47   3137   17373     128       0
   FAIL coast: sand left hanging over a cut 65
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     62   4981   39644     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      1    901    6450      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      8   1676    9795      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      2   1076    7980      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      8   1890   38543      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     16   1998   13720      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     23   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     73   8088   28346     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303     16   3073   20482     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=10ms exp=1027 probes=2086
 budget: plains ops=22290 at 160/tick = 140 ticks (7 s of loaded chunks); max section 245 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=23ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=172ms exp=13912 probes=24602 wall=434ms ops=130298 sections=891 blocked=0
 == mutation low-deck ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     16   4455   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760     47   8663   71754     228       0
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     22   5840   31381     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     10   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     11   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     18   4981   48747     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      1    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      4   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      1   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 island           3     3    1   1062   1.03  0.250    15   1/213     214      113      185      5   1901   18537      62       0
   FAIL island: wide water deck clearance 2 >= 60 over 59 samples
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      7   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    11   1/425     424      643        0     12   2448   22135      47       0
   FAIL strait: deck 2 above the water >= 60
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     33   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303      7   3073   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=10ms exp=1027 probes=2086
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=38ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=160ms exp=13912 probes=24602 wall=910ms ops=163447 sections=891 blocked=0
 == mutation no-tunnel ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     41   4455   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   168     0/0       0     5994      760    110   8663   59698     228       0
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     28   5840   31381     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     21   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     34   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     30   4981   48747     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      1    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      4   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      2   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      6   1890   39033      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250    43    2/98      95     6260     2184      7   1998   24147      47       0
   FAIL ridge: section ops 4063
   FAIL ridge: RD-3 tunnel bored (lining 0, portal 0, lights 0)
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     10   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     30   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303      7   3073   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=13ms exp=1027 probes=2086
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=51ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=119ms exp=13912 probes=24602 wall=592ms ops=163447 sections=891 blocked=0
 == mutation no-truss ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     14   4455   27225     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760    112   8663   71754     228       0
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     22   5840   31381     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0      7   2466   17574      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     10   3137   22925     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     17   4981   48747     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      1    901    8094      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      4   1676   12034      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      1   1076    9677      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1890   49692      59       0
   FAIL island: section ops 2936
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     11   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     15   2448   65478      47       0
   FAIL strait: RD-3 steel truss (chords 0, web 0, girder 0, piers 53639)
   FAIL strait: truss, not stone arches / lantern posts (stairs 1531, posts 265)
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
   FAIL strait: with trussPerZone 0 the crossing stays a ferry (ferries 0)
   FAIL strait: the ferry's shore roads end on land, no bridge stub into the water (deck 8467)
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     46   8088   35267     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303      7   3073   25017     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=6ms exp=1027 probes=2086
 budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=14ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=216ms exp=13912 probes=24602 wall=526ms ops=163447 sections=891 blocked=0
 == mutation overhang ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
-  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b; 
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
 plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     23   4455   27066     183       0
-  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b; 
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
 hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760     70   8663   70943     228       0
   FAIL hills: RD-3 half slabs at one-block steps (0)
-  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b; 
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
 river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     41   5840   30975     185       0
-  log: ring v1(900,420) 43b; 
+  log: ring v1(900,420) 43b;
 canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0     57   2466   17412      83       0
-  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b; 
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
 coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     21   3137   22664     128       0
-  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b; 
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
 forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534    162   4981   48361     155       0
-  log: ring v1(880,470) 102b; 
+  log: ring v1(880,470) 102b;
 village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      2    901    8047      62       8
-  log: ring v1(880,470) 91b; 
-  log: ring v1(900,500) 59b; 
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
 player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      7   1676   11983      78       0
-  log: ring v2(512,140) 54b; 
+  log: ring v2(512,140) 54b;
 lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      2   1076    9591      58       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      7   1890   38978      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     34   1998   17383      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     15   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     52   8088   35099     211       0
-  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b; 
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
 ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303     33   3073   24886     169       0
 incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=9ms exp=1027 probes=2086
 budget: plains ops=27066 at 160/tick = 170 ticks (8 s of loaded chunks); max section 298 ops
-  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b; 
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
 reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=31ms exp=2592 probes=3349 elevatedColumns=380
-  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b; 
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
 fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=150ms exp=13912 probes=24602 wall=1246ms ops=160877 sections=891 blocked=0
 == mutation no-ring ==
 scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
@@ -803,19 +803,19 @@ forest           3     3    1   2422   1.04  0.250    64     0/0       0     123
 village          3     2    1    886   1.02  0.250     9     0/0       0      221       47      1    868    7149      56       8
 player-base      3     2    1   1221   1.07  0.250     8     0/0       0      531       47      7   1661   11481      74       0
 lake             3     2    1   1064   1.01  0.250    11     0/0       0      325       60      1   1062    9144      54       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
 island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44     10   1890   39033      59       0
-  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; 
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218;
 ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     10   1998   17410      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
 strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     31   2448   53477      47       0
-  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428; 
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
 bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     42   8088   35267     211       0
 ring             6     6    1   2323   1.02  0.250    19     0/0       0      348      206     28   2939   20535     140       0
   FAIL ring: RD-3 ring roads join the roads at a node (0)
 incremental: kept=3 retired=1 new=3 v=6 e=6/7 comp=1 ferry=0 unroutable=0 retired=1 len=2638 detour=1.03 grade=0.250 steps=20 bridges=0/0b maxSpan=0 cut=416 fill=163 columns=12675 plan=10ms exp=1027 probes=1955
 budget: plains ops=24181 at 160/tick = 152 ticks (7 s of loaded chunks); max section 307 ops
-  log: served v2(120,800)-v3(900,800) 99/157; 
+  log: served v2(120,800)-v3(900,800) 99/157;
 reuse: v=4 e=3/3 comp=1 ferry=0 unroutable=0 retired=0 len=1373 detour=1.01 grade=0.250 steps=9 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6412 plan=38ms exp=2592 probes=3322 elevatedColumns=380
 fullscale: v=6 e=6/6 comp=1 ferry=0 unroutable=0 retired=0 len=14628 detour=1.03 grade=0.250 steps=439 bridges=4/28b maxSpan=7 cut=5395 fill=3169 columns=75652 plan=152ms exp=13912 probes=24496 wall=895ms ops=159310 sections=866 blocked=0
 
