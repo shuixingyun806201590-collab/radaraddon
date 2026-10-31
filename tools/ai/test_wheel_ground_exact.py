@@ -20,7 +20,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-FROZEN_SHA256 = "ea30be2cf16a4e94c7cead59439eb21f12fc3701ac5285b4645506af35264197"
+FROZEN_SHA256 = "801cfdc98098e8ccc36ee12e1359ec76deb02d3efd8a647b5729421834cd31e7"  # 10-31 跟进 7919b304 的 closest 窗口夹法（基线同改一行）
 PKG = "com.yourname.radaraddon.vehicle.wheel"
 
 # (名字, 生产源码里要替换的原文（必须恰出现一次）, 故意写错的替换)
