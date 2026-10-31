@@ -45,7 +45,7 @@ public record ConsoleRadarSyncPacket(BlockPos pos, int flags, int range, float g
         BlockPos fcr = core.fireControl().fcrPos();
         if (fcr == null || !l.bound()) return p;
         int ff = FC_BOUND | (l.manual() ? FC_MAN : 0) | (l.inGate() ? FC_IN_GATE : 0)
-                | (l.locked() && fcr.equals(core.getBlockPos()) ? FC_OWN_LOCK : 0);
+                | (l.locked() && fcr.equals(core.getBlockPos()) && core.fireControl().ownDishControl() ? FC_OWN_LOCK : 0);
         // 0.1° / 1 m 量化：拨杆拖动时每 tick 最多一包，静止不发
         return new ConsoleRadarSyncPacket(p.pos, p.flags, p.range, p.gain, p.bright, p.azMark, p.rngMark, p.sectorCtr, p.sectorHalf, p.iffUntil,
                 ff, fcr.asLong(), Math.round(l.az() * 10f) / 10f, Math.round(l.el() * 10f) / 10f, Math.round(l.gateM()), p.selected);

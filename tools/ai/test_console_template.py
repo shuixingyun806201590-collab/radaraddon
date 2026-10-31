@@ -159,7 +159,7 @@ public class Probe {
    ConsoleTemplate fc=loaded.get("fire_control");
    ok(fc!=null,"fire_control template loads and validates");
    ConsoleBlueprint fb=fc.blueprint;
-   ok(fb.panelCount()==8&&fb.frameCount()==4&&fb.seats.size()==1&&fb.partCount()==41&&fb.cables.size()==42,"fire_control (FC-1..3 + FC-4 ANT): 8 panels + 4 frames + 1 seat, 41 parts, 42 cables: "+fb.panelCount()+"/"+fb.frameCount()+"/"+fb.partCount()+"/"+fb.cables.size());
+   ok(fb.panelCount()==8&&fb.frameCount()==4&&fb.seats.size()==1&&fb.partCount()==42&&fb.cables.size()==43,"fire_control (FC-1..3 + FC-4 ANT + FC-6 ANT CTL): 8 panels + 4 frames + 1 seat, 42 parts, 43 cables (one part-to-part): "+fb.panelCount()+"/"+fb.frameCount()+"/"+fb.partCount()+"/"+fb.cables.size());
    Set<String> fcIn=new TreeSet<>(),fcOut=new TreeSet<>(),fcAll=new TreeSet<>();
    for(ConsoleCable c:fb.cables){if(c.in().core())fcIn.add(c.in().port());if(c.out().core())fcOut.add(c.out().port());}
    for(ConsoleCorePorts.Spec sp:ConsoleCorePorts.all())if(sp.face()==ConsoleCorePorts.FACE_EXT)fcAll.add(sp.id());

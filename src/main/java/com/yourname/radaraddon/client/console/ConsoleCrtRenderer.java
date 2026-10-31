@@ -86,8 +86,9 @@ public final class ConsoleCrtRenderer {
         double distSq = p.lengthSquared();
         boolean front = -(p.x * n.x + p.y * n.y + p.z * n.z) > 0f;
         float len = (float) Math.sqrt(distSq);
-        boolean inView = len < 4f || (p.x * look.x() + p.y * look.y() + p.z * look.z()) / len > 0.25f;
-        ConsoleCrtGate gate = ConsoleCrtGate.decide(distSq, front, inView, part.w, part.h);
+        float dot = len < 1e-3f ? 1f : (p.x * look.x() + p.y * look.y() + p.z * look.z()) / len;
+        boolean inView = len < 4f || dot > 0.25f;
+        ConsoleCrtGate gate = ConsoleCrtGate.decide(distSq, front, inView, dot >= ConsoleCrtGate.GAZE_DOT, part.w, part.h);
         if (!gate.draw()) return;
 
         ConsoleVideoRef ref = resolver.video(panelPos, part, be.corePos());
