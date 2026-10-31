@@ -20,6 +20,33 @@ public final class NavalGunFx {
 
 	private NavalGunFx() {}
 
+	/** FIRE packets of this and the previous game tick (world points): NavalFireFxFallback skips shells whose cannon sent one. */
+	private static final java.util.List<Vec3> RECENT_FIRES = new java.util.ArrayList<>();
+	private static long recentTick = -100L;
+
+	static void noteFire(ServerLevel level, Vec3 world) {
+		long now = level.getGameTime();
+		if (now - recentTick > 1) {
+			RECENT_FIRES.clear();
+		}
+		recentTick = now;
+		if (RECENT_FIRES.size() < 256) {
+			RECENT_FIRES.add(world);
+		}
+	}
+
+	static boolean firedNear(ServerLevel level, Vec3 world, double radius) {
+		if (level.getGameTime() - recentTick > 1) {
+			return false;
+		}
+		for (Vec3 at : RECENT_FIRES) {
+			if (at.distanceToSqr(world) <= radius * radius) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static void send(ServerLevel level, byte kind, @Nullable Vec3 at, @Nullable Vec3 dir, float power) {
 		send(level, kind, 0, at, dir, power);
 	}
@@ -46,6 +73,9 @@ public final class NavalGunFx {
 		double range = kind == NavalGunFxKinds.FIRE ? NavalGunFxKinds.FIRE_RANGE : NavalGunFxKinds.IMPACT_RANGE;
 		double r2 = range * range;
 		NavalGunFxPacket pkt = new NavalGunFxPacket(kind, entity, at.x, at.y, at.z, (float) d.x, (float) d.y, (float) d.z, power);
+		if (kind == NavalGunFxKinds.FIRE) {
+			noteFire(level, at);
+		}
 		for (ServerPlayer player : level.players()) {
 			if (player.level() == level && player.distanceToSqr(at) <= r2) {
 				ExtNetwork.sendToClient(player, pkt);
