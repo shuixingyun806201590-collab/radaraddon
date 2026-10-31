@@ -133,6 +133,8 @@ public final class CampaignRoads {
                 else if (vs.size() >= 2 && (g == null || g.signature != RoadGraph.signature(vs))) start(l, d, rd, zone, vs, older ? "planner upgraded (RD-3)" : "vertex set changed", older);
             }
         }
+        // RD-3 round 9: craters in the roads get a road crew, then a repair
+        if (on && now % 20 == 0) CampaignRoadCraters.tick(l, rd, now);
         // undo, then construction
         int budget = (int) Math.max(1, d.config.get("road_blocks_tick"));
         for (int z = 0; z < ZONES; z++) {
@@ -280,6 +282,23 @@ public final class CampaignRoads {
     }
 
     /** RD-3: a block at {@code pos} that one of the zones' roads placed and that is still exactly what it placed. */
+    /** RD-3 round 9: the zone whose roads placed this block (as it stands now), or -1. */
+    static int roadZone(BlockPos pos, BlockState s) {
+        long k = pos.asLong();
+        int id = Block.getId(s);
+        for (int z = 0; z < ZONES; z++) if (JOURNALS[z] != null && JOURNALS[z].placed.get(k) == id) return z;
+        return -1;
+    }
+
+    /** RD-3 round 9: what a road sign calls a vertex: node type and number, a captured site, or the zone's entrance. */
+    static String label(ServerLevel l, int zone, int vertex) {
+        if (vertex >= SITE_ID) return "据点 #" + (vertex - SITE_ID);
+        if (vertex >= GATE_ID) return (zone + 1) + " 区入口";
+        CampaignNode n = CampaignSavedData.get(l).nodes.get(vertex);
+        String t = n == null ? "" : n.strike() ? "打击" : CampaignFront.typeName(n.type);
+        return (t.isEmpty() ? "节点" : t + "节点") + " #" + vertex;
+    }
+
     static boolean placedByRoads(ServerLevel l, BlockPos pos, BlockState s) {
         long k = pos.asLong();
         int id = Block.getId(s);
@@ -330,6 +349,7 @@ public final class CampaignRoads {
     public static void save(LevelEvent.Save e) {
         if (!(e.getLevel() instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
         for (CampaignRoadJournal j : JOURNALS) if (j != null) j.save(l.getServer());
+        CampaignRoadCraters.save(l.getServer());
     }
 
     @SubscribeEvent
@@ -343,6 +363,7 @@ public final class CampaignRoads {
     }
 
     private static void clear() {
+        CampaignRoadCraters.clear();
         if (job != null) job.cancel();
         job = null;
         java.util.Arrays.fill(BUILDERS, null);

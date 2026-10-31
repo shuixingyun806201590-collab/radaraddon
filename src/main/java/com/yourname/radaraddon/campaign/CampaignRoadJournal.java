@@ -71,8 +71,18 @@ final class CampaignRoadJournal {
             dirty = true;
             if (mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
             l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            wake(l, p, want);
         }
         return n;
+    }
+
+    /**
+     * RD-3 round 7: a restored natural leaf re-counts its distance to a log (its trunk may stay cleared under the new road); without
+     * the tick it keeps the old distance and hangs in the air for good.
+     */
+    private static void wake(ServerLevel l, BlockPos p, BlockState s) {
+        if (s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && !s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))
+            l.scheduleTick(p.immutable(), s.getBlock(), 1);
     }
 
     /** The builder found {@code pos} already as the new plan wants it: it is current, not stale. */
@@ -113,6 +123,7 @@ final class CampaignRoadJournal {
             dirty = true;
             if (mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
             l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            wake(l, p, want);
         }
         return n;
     }

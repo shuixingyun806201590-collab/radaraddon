@@ -21,10 +21,24 @@ public final class RoadKind {
             // under the deck
             OP_TRUSS_CHORD = 21, OP_TRUSS_WEB = 22, OP_GIRDER = 23,
             // RD-3: a bottom slab on the low side of a one-block step in the pavement (two half steps instead of one full block)
-            OP_STEP_SLAB = 24;
-    public static final int OPS = 25;
+            OP_STEP_SLAB = 24,
+            // RD-3 round 9 dressing (user 10-31 "增加细节或者沉浸感", RoadDressing): pavement near a node paved like a town street and
+            // overgrown in the wild; topsoil and verge plants on cut ground; lamp posts; standing signs (+ facing) naming the far end;
+            // navigation lights under a wide-water deck and lighthouses at its ends; rest stops (pad, benches + facing, hay, a water
+            // cauldron); retaining walls at the foot of tall cuts; node checkpoints beside the road (sandbags, guard booth, flag)
+            OP_SURFACE_TOWN = 25, OP_SURFACE_WILD = 26, OP_TOPSOIL = 27, OP_VERGE_PLANT = 28, OP_LAMP_POST = 29, OP_SIGN = 30,
+            OP_NAV_LIGHT = 34, OP_BEACON = 35, OP_TOWER = 36, OP_BENCH = 37, OP_HAY = 41, OP_CAULDRON = 42, OP_PAD = 43, OP_RETAIN = 44,
+            OP_SANDBAG = 45, OP_BOOTH = 46, OP_ROOF = 47, OP_FLAG = 48;
+    public static final int OPS = 49;
     public static final String[] OP_NAMES = {"surface", "edge", "shoulder", "fill", "wall", "clear", "deck", "rail", "pier", "drain", "post", "lantern",
-            "stair-n", "stair-e", "stair-s", "stair-w", "slab", "lining", "portal", "trim", "light", "chord", "web", "girder", "step"};
+            "stair-n", "stair-e", "stair-s", "stair-w", "slab", "lining", "portal", "trim", "light", "chord", "web", "girder", "step",
+            "town", "wild", "topsoil", "verge-plant", "lamp-post", "sign-n", "sign-e", "sign-s", "sign-w", "nav-light", "beacon", "tower",
+            "bench-n", "bench-e", "bench-s", "bench-w", "hay", "cauldron", "pad", "retain", "sandbag", "booth", "roof", "flag"};
+
+    /** Pavement ops (the drivable surface). */
+    public static boolean pavement(int op) {
+        return op == OP_SURFACE || op == OP_SURFACE_EDGE || op == OP_SURFACE_TOWN || op == OP_SURFACE_WILD;
+    }
 
     /** Facing index (0 N, 1 E, 2 S, 3 W) of a horizontal vector (Minecraft: north = -Z, east = +X). */
     public static int facing(double fx, double fz) {
