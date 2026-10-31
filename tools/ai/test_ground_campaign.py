@@ -232,7 +232,8 @@ def static_checks():
                  and "u.gvTel=t.getLong(\"gvTel\");u.gvBuild=t.getLong(\"gvBuild\");" in saves and len(added) <= 6,
                  "CampaignUnit 只加两个可选键（为 0 不写；旧档读成 0）"))
     cfg = (SRC / "campaign/CampaignConfig.java").read_text(encoding="utf-8")
-    rows.append(("config:switch", 'Map.entry("ground_ai",1d)' in cfg, "配置开关 ground_ai 默认 1（新坦克），0 = 回退静态"))
+    rows.append(("config:switch", 'Map.entry("ground_ai",0d)' in cfg and 'values.put("ground_ai",0d)' in cfg,
+                 "配置开关 ground_ai（10-31 用户：默认 0 防卡服、老档 cfg_ver<2 迁成 0；1 = 新坦克，0 = 静态 T-72）"))
     track_rel = "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackBlockEntity.java"
     track_live = (SRC / "vehicle/wheel/TrackBlockEntity.java").read_text(encoding="utf-8")
     # scope is GV-5's own edit: once the track line keeps changing this file on integrate, check the version GV delivered
