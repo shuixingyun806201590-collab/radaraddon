@@ -2,8 +2,12 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.road.RoadArea;
+import com.yourname.radaraddon.campaign.road.RoadCenterline;
 import com.yourname.radaraddon.campaign.road.RoadEdge;
 import com.yourname.radaraddon.campaign.road.RoadGraph;
+import com.yourname.radaraddon.campaign.road.RoadKind;
+import com.yourname.radaraddon.campaign.road.RoadLine;
+import com.yourname.radaraddon.campaign.road.RoadMask;
 import com.yourname.radaraddon.campaign.road.RoadMetrics;
 import com.yourname.radaraddon.campaign.road.RoadParams;
 import com.yourname.radaraddon.campaign.road.RoadPlanner;
@@ -125,7 +129,7 @@ public final class CampaignRoads {
             OBSTACLE_AT[zone] = 0;
             OBSTACLE_REPLANNED[zone]++;
             List<RoadVertex> vs = vertices(l, d, zone);
-            if (vs.size() >= 2 && !UNDO[zone]) rebuild(l, d, rd, zone, vs, "route round " + OBSTACLES[zone].size() + " buildings");
+            if (vs.size() >= 2 && !UNDO[zone]) detour(l, d, rd, zone, vs, "route round " + OBSTACLES[zone].size() + " buildings");
         } else if (on && now % PLAN_CHECK == 0) {
             int zone = nextZone;
             nextZone = (nextZone + 1) % ZONES;
@@ -231,6 +235,45 @@ public final class CampaignRoads {
 
     /** {@code fresh}: plan every pair again (RD-3 rebuild / planner upgrade) instead of keeping the edges of the saved plan. */
     static String start(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, int zone, List<RoadVertex> vs, String why, boolean fresh) {
+        return start(l, d, rd, zone, vs, why, fresh ? null : rd.graphs[zone]);
+    }
+
+    /**
+     * RD-3 round 11 (log 10-31: every detour re-planned its zone from scratch and marked all its road blocks stale, 30 000 to
+     * 200 000 at a time; routes planned again over ground the old road had cut and filled came out different, so roads already
+     * built went back to terrain and were built again elsewhere): a detour keeps every edge that passes no obstacle as built and
+     * plans again only the edges that do. Only the old blocks along those edges, away from the kept ones, are left to the new
+     * build or restored. A plan from another planner or for other vertices still goes through rebuild.
+     */
+    static void detour(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, int zone, List<RoadVertex> vs, String why) {
+        RoadGraph g = rd.graphs[zone];
+        if (g == null || g.signature != RoadGraph.signature(vs) || RoadGraph.older(g.signature, vs)) { rebuild(l, d, rd, zone, vs, why); return; }
+        RoadGraph previous = g.copy();
+        int reach = PARAMS.halfWidth + 4 + Math.max(PARAMS.verge + Math.max(PARAMS.cutWiden + PARAMS.batterCols(), PARAMS.treeReach), PARAMS.treeReach + 1);
+        RoadMask dropped = new RoadMask(), kept = new RoadMask();
+        int n = 0;
+        for (RoadEdge e : previous.edges) {
+            if (!e.usable()) continue;
+            RoadLine line = RoadCenterline.build(e, PARAMS);
+            boolean hit = false;
+            for (int i = 0; i < line.n && !hit; i++)
+                for (double[] o : OBSTACLES[zone]) if (Math.hypot(line.x[i] - o[0], line.z[i] - o[1]) < o[2] + PARAMS.halfWidth + PARAMS.shoulders()) { hit = true; break; }
+            RoadMask m = hit ? dropped : kept;
+            for (int i = 0; i < line.n; i++) if (RoadKind.built(line.kind[i])) m.disc(line.x[i], line.z[i], reach);
+            if (hit) { e.state = RoadEdge.RETIRED; n++; }   // its pair is planned again round the obstacles; the record stays for undo
+        }
+        if (n == 0) return;
+        CampaignRoadJournal j = journal(l, zone);
+        j.markStale(k -> dropped.test(BlockPos.getX(k), BlockPos.getZ(k)) && !kept.test(BlockPos.getX(k), BlockPos.getZ(k)));
+        UNDO[zone] = false;
+        FRESH_PLAN[zone] = false;
+        rd.build[zone] = true;
+        rd.setDirty();
+        String started = start(l, d, rd, zone, vs, why, previous);
+        RadarAddonMod.LOGGER.info("Campaign roads: zone {} detour ({}): {} of {} edges planned again, {} old road blocks along them marked; {}", zone, why, n, g.usableEdges(), j.stale.size(), started);
+    }
+
+    static String start(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, int zone, List<RoadVertex> vs, String why, RoadGraph previous) {
         if (job != null) return "已有规划任务在跑：区 " + job.zone + " " + job.progress();
         RoadArea area = area(d, zone);
         long startedAt = l.getGameTime();
@@ -242,7 +285,7 @@ public final class CampaignRoads {
         worker.setPriority(Thread.NORM_PRIORITY);
         CampaignRoadNoise noise = CampaignRoadNoise.capture(l, area, worker);
         RoadTerrain terrain = noise != null ? noise : new CampaignRoadLevelTerrain(l, area);
-        RoadPlanner planner = new RoadPlanner(vs, fresh ? null : rd.graphs[zone], terrain, PARAMS.copy());
+        RoadPlanner planner = new RoadPlanner(vs, previous, terrain, PARAMS.copy());
         made[0] = new CampaignRoadJob(zone, planner, noise != null ? worker : null, startedAt, new RoadPlanGuard(vs, area.nodeObstacles.toArray(new double[0][])));
         job = made[0];
         RadarAddonMod.LOGGER.info("Campaign roads: planning zone {} ({} vertices, {}, {})", zone, vs.size(), noise != null ? "worker thread" : "server-thread slices", why);

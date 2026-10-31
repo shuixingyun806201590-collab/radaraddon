@@ -84,6 +84,13 @@ final class CampaignRoadGround implements RoadGroundProbe {
         // RD-3 round 8 (user: "有些地方的路会被树阻拦然后断开"): modded tree parts (branches, rooty soil, fruit leaves with a block
         // entity, pods hanging in a canopy) failed clearable() and stopped the whole section at every tree
         if (treePart(c, s, x, y, z)) return PLANT;
+        // round 11 (log 10-31: sections stopped at create:limestone / ochrum / veridium, kaleidoscope_tavern:wild_grapevine and
+        // vintagedelight:salt, each taken for a building to route round; the zones were re-planned 8 times and roads already built
+        // went back to terrain): other mods' natural ground and plants, known by the worldgen tags and the vanilla plant classes
+        if (!s.hasBlockEntity()) {
+            if (naturalGround(s)) return NATURAL;
+            if (naturalPlant(s)) return PLANT;
+        }
         if (!CampaignBases.clearable(s)) return keep("kept", s);
         if (s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES) || s.canBeReplaced() || s.is(BlockTags.FLOWERS) || s.is(BlockTags.SAPLINGS) || s.is(BlockTags.SNOW)) return PLANT;
         return NATURAL;
@@ -135,6 +142,23 @@ final class CampaignRoadGround implements RoadGroundProbe {
     private static boolean building(BlockState s) {
         return s.is(BlockTags.PLANKS) || s.is(BlockTags.WOOL) || s.is(BlockTags.STAIRS) || s.is(BlockTags.SLABS) || s.is(BlockTags.WALLS) || s.is(BlockTags.FENCES)
                 || s.is(BlockTags.DOORS) || s.is(BlockTags.TRAPDOORS) || s.is(BlockTags.BEDS) || s.is(net.minecraftforge.common.Tags.Blocks.GLASS) || s.is(net.minecraftforge.common.Tags.Blocks.CHESTS);
+    }
+
+    /** Stone, earth and sand that world generation lays (mods tag their natural stones for moss, azalea roots, dripstone and ores:
+     *  Create's limestone, ochrum, veridium...); building blocks are in none of these tags. */
+    private static boolean naturalGround(BlockState s) {
+        return s.is(BlockTags.MOSS_REPLACEABLE) || s.is(BlockTags.LUSH_GROUND_REPLACEABLE) || s.is(BlockTags.AZALEA_ROOT_REPLACEABLE)
+                || s.is(BlockTags.DRIPSTONE_REPLACEABLE) || s.is(BlockTags.STONE_ORE_REPLACEABLES) || s.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES)
+                || s.is(BlockTags.BASE_STONE_NETHER) || s.is(net.minecraftforge.common.Tags.Blocks.STONE);
+    }
+
+    /** Plants of any mod by their vanilla base class: bushes, crops and wild crops, hanging and climbing vines (Kaleidoscope Tavern's
+     *  wild grapevine is a growing plant hung from leaves), lichen, and layers lying on the ground like snow (Vintage Delight's salt). */
+    private static boolean naturalPlant(BlockState s) {
+        net.minecraft.world.level.block.Block b = s.getBlock();
+        return b instanceof net.minecraft.world.level.block.BushBlock || b instanceof net.minecraft.world.level.block.GrowingPlantBlock
+                || b instanceof net.minecraft.world.level.block.VineBlock || b instanceof net.minecraft.world.level.block.MultifaceBlock
+                || b instanceof net.minecraft.world.level.block.SnowLayerBlock;
     }
 
     private boolean nextToTrunk(LevelChunk c, int x, int y, int z) {

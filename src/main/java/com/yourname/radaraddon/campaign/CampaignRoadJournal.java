@@ -49,6 +49,12 @@ final class CampaignRoadJournal {
         staleKeys = null;
     }
 
+    /** RD-3 round 11: marks only the placed blocks whose position passes {@code which} (a detour's re-planned edges). */
+    void markStale(java.util.function.LongPredicate which) {
+        for (var it = placed.keySet().iterator(); it.hasNext(); ) { long k = it.nextLong(); if (which.test(k)) stale.add(k); }
+        staleKeys = null;
+    }
+
     /**
      * Restores up to {@code budget} stale blocks (highest first) in loaded chunks where {@code busy} says no section of the new plan
      * is still waiting (so a road under rebuild does not open a hole the builder fills a moment later); returns blocks handled.
