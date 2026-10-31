@@ -27,6 +27,11 @@ final class CampaignRoadGround implements RoadGroundProbe {
         return level.getChunkSource().getChunkNow(x >> 4, z >> 4);
     }
 
+    /** RD-3 round 11: floor() and classify() mean nothing in a chunk that is not loaded. */
+    @Override public boolean loaded(int x, int z) {
+        return chunk(x, z) != null;
+    }
+
     /** First free y above real ground: heightmap without leaves, then down through trunks, leaves and plants (CampaignBases.ground). */
     @Override public int floor(int x, int z) {
         LevelChunk c = chunk(x, z);
@@ -110,6 +115,9 @@ final class CampaignRoadGround implements RoadGroundProbe {
         if (s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS)) return true;   // also when a mod gives them a block entity
         if (building(s)) return false;
         if (treeName(s)) return true;
+        // round 11 (screenshot: a road broken at a tree with bees round it): a bee nest grows on the trunk of an oak or birch; its
+        // block entity made it "someone's" and stopped the section at the tree. A nest against a natural trunk or canopy is the tree's.
+        if (s.is(net.minecraft.world.level.block.Blocks.BEE_NEST)) return nextToTrunk(c, x, y, z) || nextToNaturalLeaves(c, x, y, z);
         // fruit, pods and modded vines are small blocks without a block entity; a machine or a full block beside wild leaves is someone's
         if (s.hasBlockEntity() || s.isCollisionShapeFullBlock(level, pos)) return false;
         return nextToNaturalLeaves(c, x, y, z);
@@ -127,6 +135,16 @@ final class CampaignRoadGround implements RoadGroundProbe {
     private static boolean building(BlockState s) {
         return s.is(BlockTags.PLANKS) || s.is(BlockTags.WOOL) || s.is(BlockTags.STAIRS) || s.is(BlockTags.SLABS) || s.is(BlockTags.WALLS) || s.is(BlockTags.FENCES)
                 || s.is(BlockTags.DOORS) || s.is(BlockTags.TRAPDOORS) || s.is(BlockTags.BEDS) || s.is(net.minecraftforge.common.Tags.Blocks.GLASS) || s.is(net.minecraftforge.common.Tags.Blocks.CHESTS);
+    }
+
+    private boolean nextToTrunk(LevelChunk c, int x, int y, int z) {
+        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+        for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int nx = x + o[0], nz = z + o[1];
+            LevelChunk cc = (nx >> 4) == (x >> 4) && (nz >> 4) == (z >> 4) ? c : chunk(nx, nz);
+            if (cc != null && cc.getBlockState(q.set(nx, y, nz)).is(BlockTags.LOGS)) return true;
+        }
+        return false;
     }
 
     private boolean nextToNaturalLeaves(LevelChunk c, int x, int y, int z) {

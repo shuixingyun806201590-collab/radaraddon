@@ -23,6 +23,12 @@ public interface RoadGroundProbe {
         return false;
     }
 
+    /** RD-3 round 11: the column's chunk is loaded. Where it is not, floor() and classify() know nothing (the game answers the
+     *  build height and KEEP), so nothing may be decided, let alone remembered, from them. */
+    default boolean loaded(int x, int z) {
+        return true;
+    }
+
     /** RD-3 round 10: this column lies on the pavement or shoulders of a planned road (any edge, this one included), so roadside
      *  dressing keeps off it. Without a road network the answer is no. */
     default boolean road(int x, int z) {
@@ -42,6 +48,7 @@ public interface RoadGroundProbe {
             @Override public boolean tree(int x, int y, int z) { return base.tree(x, y, z); }
             @Override public boolean falls(int x, int y, int z) { return base.falls(x, y, z); }
             @Override public boolean road(int x, int z) { return roads.test(x, z) || base.road(x, z); }
+            @Override public boolean loaded(int x, int z) { return base.loaded(x, z); }
             @Override public int minY() { return base.minY(); }
             @Override public int maxY() { return base.maxY(); }
         };
