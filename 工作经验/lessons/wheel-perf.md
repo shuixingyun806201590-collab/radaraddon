@@ -1,6 +1,6 @@
 # 车轮 / 履带性能：先在真实接地状态下量，再改
 
-- 状态：P1–P3 已合整合线（离线已验）、游戏待验；P4（物理线程）进行中
+- 状态：P1–P4 已合整合线（离线已验）、游戏待验
 - 适用范围：`WheelBlockEntityBase` 地形采样、`TrackRenderer` 环带、车轮视觉同步、`WheelGround` 接触求解；VS 2.3；2026-10-31
 - 检索词：性能 卡顿 物理帧 MSPT 帧时间 同步 带宽 列缓存 环带缓存 批量同步 二分
 - 来源：[WP-1](../../docs/ai/tasks/2026-10-31-wheel-perf.md)
@@ -13,7 +13,8 @@
 
 ## 教训 / 无效
 - P2 首版渲染器分配了 `usA` / `usB` 却没填（字符串替换缩进不对、静默没换），离线 harness 直接调缓存类没覆盖接线 → 接线要有源码契约检查，并在出错版本上演示失败。
+- P4：二分只要符号（碰到第一个压进去的圆就停）+ 最近线段精确剪枝（平局按原扫描序）→ 静止履带车每物理步 3–5 倍快、分配 1 MB → 80 KB，结果逐位相同。
 - 只改结果逐位相同的提速时，用随机输入 + 散列（`doubleToRawLongBits`）对照基线类，不只看门是否过。
 
 ## 验证
-`test_wheel_column_cache.py`、`test_track_loop_cache.py`、`test_wheel_visuals_batch.py`；全部车轮类仿真与基线逐条同值。游戏内按 WP-1 卡第 4 段末。
+`test_wheel_column_cache.py`、`test_track_loop_cache.py`、`test_wheel_visuals_batch.py`、`test_wheel_ground_exact.py`（对照冻结的基线类逐位比）；全部车轮类仿真与基线逐条同值。游戏内按 WP-1 卡第 4 段末。
