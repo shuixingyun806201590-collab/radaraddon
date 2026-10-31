@@ -356,7 +356,7 @@ def contracts(root, verbose):
     if verbose:
         print(f"  仍用 sendData 的事件类调用点：WheelBlockEntityBase {kept_base}；TrackBlockEntity {kept_track}")
     # 事件类调用点：基类 5（不在船上的收放 120 / 加长 120+265、弹射器状态 232、右键加长 / 加速度 493 / 508）、履带 17（卡初稿 16 个位置里 573-575 是两行）；
-    # WD-1 基类加 2 处车轮损伤事件（damageChanged 中弹 / 修好 / 指令 689、repairTick 修理进度 733）→ 基类 7，履带 17 不动
+    # WD-1 基类加 2 处车轮损伤事件（damageChanged 中弹 / 修好 / 指令 693、repairTick 修理进度 737）→ 基类 7，履带 17 不动
     check(len(kept_base) == 7 and len(kept_track) == 17,
           f"事件类 sendData 调用点没动：WheelBlockEntityBase {len(kept_base)} 处（原 5 + WD-1 损伤 2）、TrackBlockEntity {len(kept_track)} 处（原 17，不含登记 / 展开断带退路）")
 

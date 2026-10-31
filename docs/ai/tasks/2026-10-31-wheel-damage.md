@@ -75,14 +75,14 @@ B
 - [ ] 游戏内检查项（交整合卡）：机炮打汽车胎 3 发爆胎、那一角塌下去、开着跑偏；大炮一发打飞、轮子飞出去、那角拖地；扳手对着支柱格修好；飞机主轮爆胎着陆；爆炸不伤车轮；`/wheelbreak`；履带一切照旧；双端同 jar（协议 6）。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（命令 + 输出末几行）
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态状态在停服 / 换存档时清理
-- [ ] 协议 / 存档键 / 注册 ID：履带通道协议 5 → 6；新 NBT 键 `WheelTireHp / WheelHubHp / WheelGone / WheelGoneId / WheelRepairDone / WheelRepairNeed`、实体 `Kind`；注册 ID 未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 没有违反相关技术卡的不变量
+- [x] 已推送，提交号：A `470e1960`；B = 本卡所在提交（`origin/feat/wheel-dmg` 头，接在 `470e1960` 后，快进）
+- [x] 编译通过（命令 + 输出末几行）：卡配方 `LC_ALL=C.UTF-8 $S/jdk/*/bin/javac -J-Dfile.encoding=UTF-8 -nowarn -proc:none -encoding UTF-8 -Xmaxerrs 100000 -cp "$(cat $S/mcenv/cp.txt)" -d <out> @<全部 4986 个 .java，次序同 WP-1>` → 末行 `3681 errors`，与基线 `8e3f6f20` 的 3681 按（文件，消息）逐条相同（A / B 各跑一次）；仍是缺 CBC 等外部类的基线错，不是干净编译
+- [x] 相关测试全跑，各自通过数；失败照实写（见第 6 段 A / B「数」；基线同样失败的 `test_campaign_cbc_damage` 1 条、`test_ur77_line_charge` 1 条照写）
+- [x] 回归测试在旧代码上失败（贴输出）：`test_wheel_damage.py --src <8e3f6f20 树>` → `FAILED 32 / 37`；B 段 `--src <470e1960 树>` → `FAILED 13 / 66`；新台架跑基线代码 `vs_wheel FAILED 5 / 126`（`FAIL flatRest hubErr 0.125 ≤ 0.01` …）、`car_tire FAILED 15 / 380`、`landing_gear FAILED 2 / 311`（`FAIL wd1FlatRest hubErr 0.1125 ≤ 0.01`）
+- [x] 无吞异常；新增静态状态在停服 / 换存档时清理（A 新类只有常量；`WheelHitFx.PULSE` 在没有世界 / 登出时清；MPBD 反射失败记日志；认不出的实体 `Kind` 记日志后移除）
+- [x] 协议 / 存档键 / 注册 ID：履带通道协议 5 → 6；新 NBT 键 `WheelTireHp / WheelHubHp / WheelGone / WheelGoneId / WheelRepairDone / WheelRepairNeed`、实体 `Kind`；注册 ID 未改
+- [x] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）：无冲突（整合线仍在 `8e3f6f20`，A 时输出单个树 `ea160894…`）
+- [x] 没有违反相关技术卡的不变量（卡头：技术卡已查，无）
 
 ## 6 结果（执行者填）
 ### A（Claude Opus 5.5，`feat/wheel-dmg`，基 `00cf1cbb`）
@@ -110,6 +110,29 @@ B
 - `workspace.py check` PASS。A 状态实跑的其余相关测试：`test_wheel_visuals_batch` 44 / 44、`test_track_assets` 618 / 618、`test_track_wheel_debris` 233 / 233、`test_track_crush` 154、`test_track_chain` 84、`test_wheel_column_cache` 24、`test_track_loop_cache` 362、`test_wheel_ground_exact` 过、`test_landing_gear_assets` 206、`test_car_tire_assets` 82、`test_emals_assets` 73、`test_arrest_assets` 95、`test_ground_ai` 189、`test_ground_campaign` 124、`test_landing_gear_hud` 过、`test_ai_ship_damage` 15、`test_campaign_air_defence` 60、`test_campaign_aa_damage` / `kill_hud` / `scars` 过、`test_ship_damage` 31、`test_munition_same_launcher` 15、`test_weapon_destruction` 6213 条、`_commit / _settle / _backlog / _rays / _wedge / _parent_veto` 过。武器摧毁台架的替身表（`test_weapon_destruction_commit.py`）加了一条 `WheelArmor` 替身（同 TR-4 给 `TrackArmor` 加的那条；不加 7 个 destruction 测试编不过）。基线同样失败、不是本卡引入：`test_campaign_cbc_damage` 23 / 24（锁 `CampaignBases.at(l,pos);if(u==null)return false;` 字面，GV-5 起就不在）、`test_ur77_line_charge` 1 条（`AirborneRackFirePacket` 无锁发射字面）。`test_weapon_destruction_queue` 在机器满载时基线与本分支同句失败（"… 0 done"，按耗时切批），空载重跑两边都 21 / 21 过。
 
 **编译通过 / 仿真已跑 / 运行待验**：编译通过 = 上面全源码 javac 无新增错（整包仍有基线 3681 个缺 CBC 等外部类的错，不是干净编译；没构建 jar）；仿真已跑 = 纯 Java 台架（爆胎 / 打飞 / 着陆、逐位对照）与源码契约；运行待验 = 第 4 段末游戏内各项全部未跑（中弹钩子、`/wheelbreak`、扳手修、协议 6 双端同 jar）。
+
+### B（Claude Opus 5.5，接 A `470e1960`）
+**改了什么**
+- 渲染：`CarTireRenderer` / `LandingGearRenderer` 覆盖 `renderRecursively`：轮子骨骼（汽车胎 `wheel`；起落架 `wheel / wheel_l / wheel_r / wheel_1..6`，与 12 份 geo 里的机轮骨骼逐个对过）按 `min(tireHp, hubHp)` 变暗（直接调 `TrackRenderer.shade`）；爆胎时 push → 绕 `(posY + pivotY) / 16` 在父系 `scale(1, FLAT_RADIUS, 1)` → pop（不随滚转、不碰 `setScaleY`，共用模型不留状态）；打飞直接不画（不 `setHidden`），支柱 / 摇臂照画。
+- `WheelDebris(WheelKind)` / `(kind, density)` 通用构造：半径 = `kind.radius`，宽 = `wheelWidthPx`（汽车胎 8 / 12 / 16；机轮 前 1.8 / 主 2.4 / 尾 2.0 / 半砖 1.3 / 串列 3.4 / 侧边 2.2 / 大前 3.0 / 大主 6.5 / 大尾 3.6 px），胎面三圈（点距 ≤ 0.12 m）+ 两端面一圈 + 中心；`supports`（标准车轮 / 履带不支持，传进去抛 IllegalArgumentException）。履带端轮构造、`step`、`kick`、`hubX` 一字没动。
+- `ThrownWheelEntity.dropWheel(WheelBlockEntityBase, shellVel)`：真实世界 + 支持的种类才生成（每次打飞一只）；轮心 = 挂点向下 加长 + 行程 − 压缩，船坞 → 世界；初速 = 船上该点速度 + 沿来弹 3 m/s（不知道来弹 = 沿轮轴往外）+ 向上 2 m/s；自旋 = `visRoll / radius` 绕轮轴；复用 `THROWN_WHEEL`。实体存盘 / 生成数据只新增 `Kind`（只非履带写；生成数据追加在末尾；旧实体没有 = 履带原式；认不出的 `Kind` 记日志后移除）；`newBody()` 按种类建碎块；剔除框 半径 + 0.3（履带照旧 0.7）。基类 `dropWheel` 接实体、记 `goneWheelId`（A 里写好的修理查法 6 m 内收回）。
+- 地上的轮子：`ThrownWheelGeoModel` 按种类选汽车胎 / 起落架的 geo + 贴图；`ThrownWheelRenderer` 只画一只轮子骨骼（模型里第一个有的），不带祖先变换，轮心（骨骼 pivot）对到实体位置，焦黑同履带端轮；履带端轮路径原样。
+- 坐车反馈：新顶层客户端类 `WheelHitFx`（`Map<Long, Double>` 按船 id、自订 `ComputeCameraAngles`、× 0.86 / tick、幅度 / 频率同 `TrackDriveFx` 中弹；`mc.level == null` 与登出清表；先 `isLiveMinecraftLevel`）；基类 `noteClientHit` 在 `read(tag, true)` 比轮胎 + 轮毂掉了就触发。
+- 测试：`test_wheel_damage.py` 加 B 段（共 69 条）；`test_wheel_visuals_batch` 只改注释里新增行号（693 / 737，计数仍 7）。
+
+**和卡写法不一样 / 卡里没写死的（照实）**
+1. "能量不涨"的口径：机械能全程不超过放手时 × (1 + 0.5%)、停下时低于放手时。碎块步进（履带端轮那一份，WD-1 不改）的转动积分有千分之一量级漂移（实测最多超 0.065%），立着慢下来的倒向扭矩单 tick 会加 ≤ 0.18 J/kg，严格"每 tick 不增"过不了。
+2. 胎面采样点数随半径加（点距 ≤ 0.12 m；大胎 24 点时边中点比圆低 1.3 cm）——只在通用构造里，履带不变。
+3. 多轮起落架被打飞也只生成 1 个实体（卡：每个 BE 1 个），地上画一只轮子；车上全部机轮骨骼不画。地上的轮子焦黑（同履带端轮）。
+
+**数**
+- `test_wheel_damage.py` 69 / 69；B 段在 A 代码（`470e1960` 树，`--src`）上 13 条全红。
+- WheelDebris 通用构造 12 种 × 3 种放法（立着打飞 / 侧躺掉 / 歪 45° 砸）：都睡下（最慢 4.70 s，大胎歪砸）、最大穿地 0.34 cm（大尾轮）、无 NaN、停下时机械能都低于放手时；汽车胎中 睡下 2.90 / 1.00 / 3.70 s、穿地 0.20 / 0.00 / 0.20 cm；起落架主轮 1.75 / 1.00 / 2.05 s、0.08 / 0.00 / 0.29 cm。半宽表 = `art/car_tire/geometry.py` KINDS.width = `art/landing_gear/geometry.py` KINDS.wheel_w（有的 5 种）= 12 份 geo 资源里机轮骨骼胎面宽，逐值相同。
+- 物理逐位：B 状态 7 个仿真输出与 A 状态逐字节相同、6 个基线台架全精度输出与基线逐字节相同；`test_track_sim --verbose --jobs 3` 14821 行与基线逐行相同，FAILED 47 / 9974。
+- 全源码 javac：基线 3681、本分支 3681，按（文件，消息）逐条相同；B 新 / 改 8 个文件 0 错，各注入一个类型错都被报出。
+- `art/car_tire/animcheck.py` OK、`art/landing_gear/animcheck.py` OK（`art/` 没改）。B 状态其余：`test_wheel_visuals_batch` 44、`test_track_wheel_debris` 233、`test_track_assets` 618、`test_car_tire_assets` 82、`test_landing_gear_assets` 206、`test_emals_assets` 73、`test_landing_gear_hud` 过、`test_track_crush` 154、`test_track_loop_cache` 362、`test_wheel_column_cache` 24、`test_wheel_ground_exact` 过、`test_track_chain` 84、`test_ground_ai` 189、`test_arrest_assets` 95；`workspace.py check` PASS。
+
+**编译通过 / 仿真已跑 / 运行待验**：编译通过 = 全源码 javac 无新增错（无 CBC jar，没构建 jar）；仿真已跑 = 通用碎块刚体单测、渲染 / 实体 / 镜头源码契约；运行待验 = 游戏内全部：画面变暗 / 压扁 / 打飞不画、轮子飞出去落地、捡回装上、坐车镜头抖、双端同 jar（协议 6）。
 
 ## 7 风险与未知
 - 机炮弹打在支柱方块但视觉上轮子在格外（汽车胎外挂、起落架轮在格下）：命中判在方块上，不按轮子几何；修理也要对着方块格。

@@ -108,6 +108,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** 扳手修理进度（服务端累计；客户端只放同步来的值画进度条）。 */
 	private final WheelRepair repair = new WheelRepair();
 	private int repairStep;
+	/** 客户端：上次同步来的轮胎 + 轮毂耐久（掉了 = 中弹，{@link #noteClientHit}）；−1 = 还没收到过。 */
+	private double seenWheelHp = -1;
 
 	protected WheelBlockEntityBase(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -676,11 +678,13 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	}
 
 	/**
-	 * 服务端：本轮刚被打飞（{@link #applyWheelHit} / 测试指令）。A：碎块特效（标准车轮是静态模型，只有粒子 / 声音 / 物理）；
-	 * B 接打飞的轮子实体（{@code ThrownWheelEntity.dropWheel}）。
+	 * 服务端：本轮刚被打飞（{@link #applyWheelHit} / 测试指令；打飞那一下只调一次）：碎块特效 + 汽车轮胎 / 起落架机轮生成一只打飞的轮子实体
+	 * （{@link ThrownWheelEntity#dropWheel}，记下 UUID，修理时 6 m 内捡回来）；标准车轮是静态模型，只有粒子 / 声音 / 物理。
 	 */
 	protected void dropWheel(ServerLevel sl, @Nullable Vec3 shellVel) {
 		WheelDamageFx.knockedOff(sl, TrackDamageFx.world(level, worldPosition, Vec3.atCenterOf(worldPosition)));
+		ThrownWheelEntity e = ThrownWheelEntity.dropWheel(this, shellVel);
+		goneWheelId = e == null ? null : e.getUUID();
 	}
 
 	/** 损伤 / 修好后：存盘 + 整份同步 + 叫醒船（物理换标志）。 */
@@ -840,7 +844,17 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		if (wheelGone) hubHp = 0.0;
 		else if (!(hubHp > 0)) wheelGone = true;
 		if (!clientPacket) goneWheelId = tag.hasUUID("WheelGoneId") ? tag.getUUID("WheelGoneId") : null;
-		if (clientPacket) repair.show(tag.getDouble("WheelRepairDone"), tag.getDouble("WheelRepairNeed"), VsPhysics.isLiveLevel(level) ? level.getGameTime() : 0L);
+		if (clientPacket) {
+			repair.show(tag.getDouble("WheelRepairDone"), tag.getDouble("WheelRepairNeed"), VsPhysics.isLiveLevel(level) ? level.getGameTime() : 0L);
+			noteClientHit();
+		}
+	}
+
+	/** WD-1 客户端：同步来的轮胎 + 轮毂耐久掉了 = 这只轮子中弹，坐在这条船上的人镜头抖一下（{@code client.WheelHitFx}；照履带 TrackDriveFx.hit）。 */
+	private void noteClientHit() {
+		double hp = tireHp + hubHp;
+		if (seenWheelHp >= 0 && hp < seenWheelHp - 1e-6 && level != null && level.isClientSide) com.yourname.radaraddon.client.WheelHitFx.hit(this);
+		seenWheelHp = hp;
 	}
 
 	private double clampExtNow(double en) {
