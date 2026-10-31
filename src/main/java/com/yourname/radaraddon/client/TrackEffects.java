@@ -18,7 +18,6 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -314,7 +313,8 @@ public final class TrackEffects {
 		PoseStack pose = e.getPoseStack();
 		Matrix4f m4 = pose.last().pose();
 		Matrix3f m3 = pose.last().normal();
-		VertexConsumer out = BUFFERS.getBuffer(RenderType.entityTranslucent(MARK));
+		// 只写颜色不写深度（TrackMarkRenderType）：冰 / 染色玻璃在本阶段之后才画，印写了深度会把冰面挖成洞、透出海底
+		VertexConsumer out = BUFFERS.getBuffer(TrackMarkRenderType.get(MARK));
 		for (int i = 0; i < size; i++) {
 			TrackMark m = MARKS[(head - 1 - i + CAP) % CAP];
 			if (m == null || m.level != mc.level) continue;
