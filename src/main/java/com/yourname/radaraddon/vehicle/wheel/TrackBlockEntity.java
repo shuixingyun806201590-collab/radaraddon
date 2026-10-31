@@ -3,6 +3,7 @@ package com.yourname.radaraddon.vehicle.wheel;
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.network.WheelVisualEntry;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
 import java.util.List;
@@ -380,7 +381,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		bogie = tag.getByte("TrackBogie") != 0;
 		if (tag.contains("TrackBogie")) bogieKnown = true;
 		hydroTarget = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroTarget"));
-		hydroNow = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroNow"));
+		setHydroNow(tag.getDouble("TrackHydroNow"));
 		byte[] ch = tag.getByteArray("TrackHydroCh");
 		for (int c = 0; c < hydroCh.length; c++) hydroCh[c] = c < ch.length ? (byte) Math.max(-1, Math.min(1, ch[c])) : 0;
 		// TR-6 E 新键：老档没有 = 默认 +1（有信号就升满）
@@ -412,7 +413,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		int[] pd = tag.contains("TrackPlateDmg") ? tag.getIntArray("TrackPlateDmg") : null;
 		if (pd != null && clientPacket) {
 			plateSync = pd;
-			phaseSync = tag.getFloat("TrackBeltPhase");
+			acceptPhase(tag.getFloat("TrackBeltPhase"));
 		} else if (pd != null && (level == null || !level.isClientSide)) {
 			plates = new TrackPlates(pd.length > 0 && pd[0] > 0 ? pd[0] : 1);
 			plates.unpack(pd);
@@ -422,16 +423,67 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			repairDone = tag.getDouble("TrackRepairDone");
 			repairNeed = tag.getDouble("TrackRepairNeed");
 			repairLast = level == null ? 0 : level.getGameTime();
-			gear = tag.getInt("TrackGear");
-			shifting = tag.getBoolean("TrackShift");
-			engine = tag.getFloat("TrackEngine");
-			load = tag.getFloat("TrackLoad");
+			applyClientGearbox(tag.getInt("TrackGear"), tag.getBoolean("TrackShift"), tag.getFloat("TrackEngine"), tag.getFloat("TrackLoad"));
 			double hpNow = beltHp + roadHp + endHp - (pd == null ? 0.0 : TrackPlates.packedDamage(pd));
 			if (seenHp >= 0 && hpNow < seenHp - 1e-6 && level != null && level.isClientSide) {
 				com.yourname.radaraddon.client.TrackDriveFx.hit(this);
 			}
 			seenHp = hpNow;
 		}
+	}
+
+	/** 液气升高当前值（NBT 与 WP-1 P3 批包共用同一个夹取）。 */
+	private void setHydroNow(double v) {
+		hydroNow = TrackPose.clampHydro(kind, v);
+	}
+
+	/** 客户端：同步来的排尾格变速箱状态（NBT 与批包共用）。 */
+	private void applyClientGearbox(int g, boolean sh, double en, double ld) {
+		gear = g;
+		shifting = sh;
+		engine = en;
+		load = ld;
+	}
+
+	/** 客户端：同步来的板相位（NBT 与批包共用；{@link #clientPlates} 里 {@code follow} 消费）。 */
+	private void acceptPhase(double phase) {
+		phaseSync = phase;
+	}
+
+	/**
+	 * WP-1 P3 高频视觉同步登记进批；排尾格正在展开断带链条（{@link #unwind} 非空）时照旧整份 NBT：客户端按其中的
+	 * {@code TrackUnwindData} 跟服务端铺板，批包不带它（断带是稀有状态，量很小）。
+	 */
+	@Override
+	protected void queueVisualSync() {
+		if (isLeader() && unwind != null) {
+			sendData();
+			return;
+		}
+		super.queueVisualSync();
+	}
+
+	@Override
+	protected void fillTrackVisuals(WheelVisualEntry e) {
+		e.hasHydro = true;
+		e.hydro = hydroNow;
+		if (!isLeader()) return;
+		e.hasGearbox = true;
+		e.trackGear = gear;
+		e.shifting = shifting;
+		e.engine = engine;
+		e.load = load;
+		if (plates != null) {
+			e.hasPhase = true;
+			e.phase = (float) plates.phase();
+		}
+	}
+
+	@Override
+	protected void applyTrackEntry(WheelVisualEntry e) {
+		if (e.hasHydro) setHydroNow(e.hydro);
+		if (e.hasGearbox) applyClientGearbox(e.trackGear, e.shifting, e.engine, e.load);
+		if (e.hasPhase) acceptPhase(e.phase);
 	}
 
 	/** 老档没有这个键 = 完好。 */
@@ -480,7 +532,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			sentEngine = engine;
 			sentLoad = load;
 			gearSyncCooldown = 5;
-			sendData();
+			queueVisualSync();
 		}
 	}
 
@@ -1279,7 +1331,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (ship > 0) VsPhysics.wakeById(ship);
 		if (Math.abs(hydroNow - hydroSent) > 0.03 || hydroNow == hydroTarget) {
 			hydroSent = hydroNow;
-			sendData();
+			queueVisualSync();
 		}
 	}
 
