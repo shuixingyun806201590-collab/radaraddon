@@ -85,6 +85,7 @@
 | E8 | 回退开关 | `/campaign config ground_ai 0`，再改回 1 | 1 s 内坦克全消失、走近重新铺旧静态方块；改回 1 方块拆掉坦克再出现 | [GV-5](2026-10-29-gv5-campaign.md) 8 |
 | E9 | 8 车性能 | 两排同时交战（`/radar_ai ground spawn`），`reset_stats` 后 spark 60 s | MSPT 增量 ≤3 ms；`campaign` 行主线程 ≤1.2 ms/tick、每车 ≤0.15 ms；无互撞/翻车 | [GV-5](2026-10-29-gv5-campaign.md) 9 |
 | E10 | 音效 | 听坦克开火、命中、炮塔转动 | 履带/引擎声由履带自带、开火走 CBC 炮声；专属音效只列了需求表、未做，没有专属声属正常 | [音效表](2026-10-29-gv-sound-list.md) |
+| E11 | 单车寻路 / 近处开火（GV-9） | `/radar_gv3 spawn`；站在车前 20–30 m 低几格处 `/radar_gv3 target me` + `fire`；再 `/radar_ai ground goto` 到一处直线有陡坎、旁边有缓坡的点 | 开火（不再"没开火：below depression limit"）；日志 `mount laid … CBC pitch range -30..+60`；goto 绕缓坡到点、`/radar_ai ground status` 有"寻路：沿路线开 … 路线 N 点"，日志 `[GV-9] goto ship N: … 到达` | [GV-9](2026-10-30-gv9-taov-tank-chain.md) 10 |
 
 ## F 10-30 合入：武器气动按 100 m/s 音速重标定（GPT）
 旧存档里手调过的 `/radarmissile` 倍率继续生效；要默认值先 `/radarmissile reset`。参数见 [报告](../../balance/weapon-aero-20261030.md)。

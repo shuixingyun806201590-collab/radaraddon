@@ -108,3 +108,9 @@ GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create
 - 修复：`GroundTaovTurret.inertiaMass` = `ServerShip.getInertiaData().getMass()`（TAOV ai_manager / 我们的 mixin 同一读法，VS 同步更新）；读不到不重设；日志改为 `hull mass A -> B kg; TAOV full-health mass <旧> -> <新> kg on N ai_manager(s)`。
 - 测试：`test_ground_blueprint` 60/60、变异 22/22（新 `taov:mass-read-like-taov`；变异"改回 VsPhysics.mass""任何质量都重设"被抓）。编译：改动文件 0 错。
 - 复测看：那一行旧值应约 18938、新值约 11000（不是 100000）；之后不应出现 `no mass`。
+
+## 10 实机 10-31 第二轮（`0f2ce92c`，build `28072855`）
+- **质量修复已验**：`hull mass 18938 -> 14081 kg; TAOV full-health mass 18938 -> 14081 kg`（组装后 74.4%，不重设必判死）；17 号坦克从 18:51 活到 19:04 用户移除核心，没有 `no mass`。`too old` 两行是战役轰炸机 / 战斗机，与坦克无关；`IllegalStateException` 是客户端 AsyncParticles。
+- **"没开火：below depression limit"**（`坦克 17 瞄准你` 之后两次）：GV-3 俯角下限是真 T-72 的 −6°，TAOV 结构炮塔炮高一层，站在车边的人要 −12° 左右。改为按车体挡不挡炮管算每个方位的下限、最低到 CBC 炮座自己的 30°（`cannon_mount` `vertical_direction=down` `big_cannon.json`）：正前 −24°…后角 −13°。炮塔外壳是 companion 装配体，不挡 CBC 炮也不挡弹（炮口 5.5 m 外），低于 −7.25° 只是画面上炮管插进炮塔前沿；出膛点 + 首 tick 8 m 仍 0 次落在车体里。`ground_blueprint.py gen` 重生成 `t72.nbt` / `GroundGunSpec.T72_DEPRESSION`（下限 −30）；炮座到位日志多打 CBC 实际俯仰范围（整合包数据小于表时 WARN）。gunnery 92/92、变异 16/16（新 `close_low_25` 前方 25 m 低 4 m 必须开火、`below_60` 低于 30° 拒射；变异"下限改回 −6"被抓）。提交 `3983d63e`。
+- **"不会从较缓、障碍最少的坡上去目标点"**：`/radar_ai ground goto` 原来是 GV-1 调试指令——`GroundDriveIntent.toPoint` 直线开向目标，根本不经过 GV-2 寻路（只有战役坦克接了寻路）。新 `GroundNavGoto`：前进的 goto 走 GV-2（`GroundNavPilot`，与战役同一规划器：坡度 / 台阶 / 水 / 障碍代价、堵了重规划），每拍顺序照抄 `GroundTacNav.drive`（feed → 脱困续进度 → tick → 限速 → 换路清驾驶员 → post）；自有地图 / 预约 / 1 ms 预算，战役接管的车让给战役；负速度仍直线倒车；`stop` 同时取消寻路；`status` 多一行路线。日志 `[GV-9] goto ship N: 规划中 / 沿路线开 / 到达 / 找不到路`。
+- 真履带闭环（`test_ground_chain`）新增 `cliff_terrace` / `ledge` / `stairs`（直线方向是 3 格悬崖 / 1.5 格台阶 / 4 格台阶，旁边有坡道）：寻路开全部到达、终点误差 ≤ 6 cm、0 撞硬格 0 翻车、路程 / 最短参考 0.99–1.003；对照"不寻路直线开"（旧 goto）三个都停在离终点约 134 m 处到不了。接线按源码查 + 3 个变异（goto 退回直线 / 不交给驾驶员 / stop 不取消寻路）全抓到。链路台 170/170。
