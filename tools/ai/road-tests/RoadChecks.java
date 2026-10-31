@@ -425,9 +425,35 @@ public final class RoadChecks {
         check(bored[0] == 0, "RD-3 no tunnel bored in flat ground from cover read while its chunks were unloaded (" + bored[0] + " lining/portal ops)");
     }
 
+    /**
+     * RD-3 round 11 (log 10-31: each detour re-planned the zone from scratch and built roads went back to terrain): a detour retires
+     * only the edges that pass an obstacle and plans with the rest as the previous graph (CampaignRoads.detour). The other edges between
+     * vertices must come back as they were built (same id, same centerline) and the network stays connected.
+     */
+    static void detourReplan(RoadParams p) {
+        RoadScene s = scenes().get(0);
+        RoadGraph g = plan(s, p, null);
+        RoadGraph previous = g.copy();
+        RoadEdge victim = null;
+        for (RoadEdge e : previous.edges) if (e.usable() && e.a != e.b) { victim = e; break; }
+        if (victim == null) { check(false, "detour: no edge to retire in " + s.name); return; }
+        victim.state = RoadEdge.RETIRED;
+        RoadGraph again = plan(s, p, previous);
+        int kept = 0, others = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable() || e.id == victim.id || e.a == e.b) continue;   // node branches are derived again by every plan (short, same ground)
+            others++;
+            RoadEdge f = again.edge(e.id);
+            if (f != null && f.usable() && java.util.Arrays.equals(f.px, e.px) && java.util.Arrays.equals(f.pz, e.pz) && java.util.Arrays.equals(f.py, e.py)) kept++;
+        }
+        check(kept == others, "RD-3 detour: edges that pass no obstacle are kept as built (" + kept + "/" + others + ")");
+        check(RoadMetrics.of(again, p).components == RoadMetrics.of(g, p).components, "RD-3 detour: the network stays connected after re-planning the retired edge");
+    }
+
     static void runAll(RoadParams p, boolean preview, File previewDir) throws Exception {
         RoadNodeBranchChecks.run(p);
         unloadedTunnels(p);
+        detourReplan(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
         Map<String, RoadGraph> graphs = new HashMap<>();
         Map<String, Build> builds = new HashMap<>();
