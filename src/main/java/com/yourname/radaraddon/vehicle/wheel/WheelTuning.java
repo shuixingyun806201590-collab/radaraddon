@@ -109,8 +109,23 @@ public final class WheelTuning {
 	public static final double HOLD_ANCHOR_SLIP = 0.5;
 	/** 红石是开关量：转向 0.4 s 打满（每秒变化量）。 */
 	public static final double STEER_RATE = 2.5;
-	/** 断开的轮子（方块没再刷新）这么久后不再施力（纳秒）。 */
+	/**
+	 * 断开的轮子：比本船最新刷新的那只轮子晚这么久还没刷新 → 不再施力（纳秒）。GV-9：原来按墙钟（物理步时间 − 刷新时间）判，服务器卡过 0.5 s
+	 * 全船轮子一起"断开"、车身掉到方块碰撞上、恢复刷新时被压缩的弹簧弹起（离线：18.9 t 重型履带静置，3.3 TPS + 每 10 刻卡 1 s → 上下 2.2 m）。
+	 */
 	public static final long STALE_NANOS = 500_000_000L;
+	/** 整船轮子都这么久没刷新（方块实体停了、物理还在跑）才放手（纳秒）。主线程只是卡顿时悬挂照撑、驱动松开滑行（{@link #lagging}）。 */
+	public static final long HOLD_NANOS = 60_000_000_000L;
+
+	/** 本步这只轮子的地形条带 / 挂点还能用：没比同船最新的刷新晚过 {@link #STALE_NANOS}，也没整船停刷过 {@link #HOLD_NANOS}。 */
+	public static boolean fresh(long refreshNanos, long newestNanos, long nowNanos) {
+		return newestNanos - refreshNanos <= STALE_NANOS && nowNanos - refreshNanos <= HOLD_NANOS;
+	}
+
+	/** 主线程超过 {@link #STALE_NANOS} 没刷这只轮子（卡顿）：控制量是旧的，不再按它驱动。 */
+	public static boolean lagging(long refreshNanos, long nowNanos) {
+		return nowNanos - refreshNanos > STALE_NANOS;
+	}
 
 	/** 弹簧刚度 N/m：静载 / 静下沉（m，= 行程 × 该种类的下沉比例）。 */
 	public static double springRate(double staticLoad, double sagMeters) {

@@ -4,6 +4,7 @@
 - 适用范围：`WheelVehicleSolver`、`WheelBodyState`、`VsWheelInducer`；VS 2.3.0-beta.10；2026-10-28
 - 检索词：车轮 轮胎 自己动 原地蹦 抖 溜车 物理步长 转动惯量 有效质量 谱半径 Gershgorin
 - 来源：[VW-4](../../docs/ai/tasks/2026-10-28-vw4-wheel-jitter.md)；`test_car_tire_sim.py` 的 `plank_*`
+- 另见：服务器卡顿时弹 / 不会开（轮子按墙钟过期）→ [wheel-server-lag](wheel-server-lag.md)
 
 ## 事实与根因
 - 滚阻 |v| ≤ 0.05 不作用 → 碰一下以 0.045 m/s 一直溜。
