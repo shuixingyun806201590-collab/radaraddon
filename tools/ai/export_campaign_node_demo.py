@@ -4,7 +4,7 @@ from pathlib import Path
 import json,os,shutil,subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[2]
 JAVA='''import com.yourname.radaraddon.campaign.CampaignVillageLayout;public class Demo{public static void main(String[]args){for(String type:new String[]{"PAC","DEPOT","STRIKE","RADAR","COASTAL"})for(int v=0;v<3;v++){String[]a=CampaignVillageLayout.buildings(type,v);for(int s=0;s<a.length;s++){int[]p=CampaignVillageLayout.offset(s,v,0);System.out.println(type+","+v+","+a[s]+","+p[0]+","+p[1]+","+CampaignVillageLayout.facing(-p[0],-p[1]));}}}}'''
-NAMES={'PAC':('防空阵地','分散警戒所 / 留空武器射界'),'DEPOT':('维修补给站','双开间工坊 / 补给、救护与营房'),'STRIKE':('战区驻地','村落式指挥中心 / 营房与炊事长屋'),'RADAR':('山麓雷达站','独立小地块 / 通信与值守设施'),'COASTAL':('海防观察所','沿岸驻地 / 观察与后勤补给')}
+NAMES={'PAC':('防空阵地','指挥、通信与警戒 / 紧凑围合院区'),'DEPOT':('装备保障基地','维修车库、军需与医务 / 共享硬化场坪'),'STRIKE':('战区指挥基地','作战值勤、营房与勤务 / 同一院区'),'RADAR':('雷达勤务基地','通信机房与值守设施 / 集中布置'),'COASTAL':('海防警戒基地','沿岸观察、通信与补给 / 围合院区')}
 def build():
  javac=str(Path(os.environ['JAVA_HOME'])/'bin/javac') if os.environ.get('JAVA_HOME') else shutil.which('javac')
  java=str(Path(os.environ['JAVA_HOME'])/'bin/java') if os.environ.get('JAVA_HOME') else shutil.which('java')

@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
-/** Pure deterministic village grammar. Slots are independent small plots, never a square terrain flatten. */
+/** Versioned deterministic scenery: new nodes use one compact compound, old journals retain their original village grammar. */
 public final class CampaignVillageLayout {
     private CampaignVillageLayout() {}
     public static long seed(long world, int id, int x, int z) {
@@ -8,7 +8,13 @@ public final class CampaignVillageLayout {
         n=(n^(n>>>30))*0xbf58476d1ce4e5b9L;n=(n^(n>>>27))*0x94d049bb133111ebL;return n^(n>>>31);
     }
     public static int variant(long seed) { return (int)Math.floorMod(seed,3); }
-    public static String[] buildings(String type,int variant) {
+    public static String[] buildings(String type,int variant){return buildings(type,variant,2);}
+    public static String[] buildings(String type,int variant,int revision){
+        if(revision<=1){String[] old=legacyBuildings(type,variant);for(int i=0;i<old.length;i++)old[i]="legacy/"+old[i];return old;}
+        String name=switch(type){case "DEPOT","STRIKE","RADAR","COASTAL"->type.toLowerCase(java.util.Locale.ROOT);default->"pac";};
+        return new String[]{"compound_"+name+"_"+Math.floorMod(variant,3)};
+    }
+    public static String[] legacyBuildings(String type,int variant) {
         String[] common=switch(type){
             case "DEPOT" -> new String[]{"workshop","supply_shed","aid_station","barracks","checkpoint"};
             case "STRIKE" -> new String[]{"command_house","barracks","mess_hall","aid_station","checkpoint"};
@@ -20,8 +26,17 @@ public final class CampaignVillageLayout {
         if(variant==2)common[common.length-1]="mess_hall";
         return common;
     }
-    /** Plot centres in a loose village around the existing central weapons. Try alternate nearby plots if unsuitable. */
-    public static int[] offset(int slot,int variant,int attempt) {
+    /** Move the entire compound to another side/diagonal if an approach road or terrain blocks its first site. */
+    public static int[] offset(int slot,int variant,int attempt){return offset(slot,variant,attempt,2);}
+    public static int[] offset(int slot,int variant,int attempt,int revision){
+        if(revision<=1)return legacyOffset(slot,variant,attempt);
+        int[][] sides={{0,1},{1,0},{0,-1},{-1,0}},diagonals={{60,60},{60,-60},{-60,-60},{-60,60}};
+        int v=Math.floorMod(variant,3);
+        if(attempt<4){int[] side=sides[(v+attempt)&3];return new int[]{side[0]*78,side[1]*78};}
+        if(attempt<8)return diagonals[(v+attempt-4)&3].clone();
+        int[] side=sides[v];return new int[]{side[0]*90,side[1]*90};
+    }
+    public static int[] legacyOffset(int slot,int variant,int attempt) {
         int[][][] plots={{{-50,-34},{48,-35},{-48,36},{49,36},{0,59}},
                         {{-52,-31},{44,-40},{-45,41},{52,31},{-8,59}},
                         {{-44,-41},{52,-31},{-52,31},{45,41},{8,59}}};

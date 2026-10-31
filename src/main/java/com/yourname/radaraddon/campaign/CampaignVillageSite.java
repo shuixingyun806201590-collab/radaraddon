@@ -7,6 +7,7 @@ public final class CampaignVillageSite {
     public long anchor;
     public String type="PAC";
     public int node, variant, slot, attempt, cursor;
+    public int layoutRevision=2;
     public long retry, roadWait=-1;
     public boolean compacted;
     public final java.util.Set<Long> owned=new java.util.HashSet<>();

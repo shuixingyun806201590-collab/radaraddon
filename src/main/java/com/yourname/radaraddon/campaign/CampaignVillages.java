@@ -12,7 +12,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import java.util.*;
 
-/** Small, independently terraced plots around campaign nodes; only already-loaded chunks, bounded construction. */
+/** Compact compounds at new nodes; revision-1 villages remain intact. Loaded chunks only, bounded construction. */
 public final class CampaignVillages {
     public static final int BLOCKS_PER_TICK=64, MAX_RISE=3, MAX_ACTIVE_SITES=128, ROAD_WAIT_TICKS=1200;
     private CampaignVillages() {}
@@ -27,6 +27,8 @@ public final class CampaignVillages {
         for(int i=0;i<nodes.size();i++){
             CampaignNode n=nodes.get((start+i)%nodes.size());if(n.disabled||n.placing||!n.placed||CampaignBases.nearFlat(l,n.pos)>320)continue;
             String key=key(n);CampaignVillageSite site=data.sites.get(key);
+            // A role change at the same physical site must not mint another compound or change a half-built old village.
+            if(site==null)for(CampaignVillageSite prior:data.sites.values())if(prior.node==n.id&&prior.anchor==BlockPos.containing(n.pos).asLong()){site=prior;break;}
             if(site==null){
                 for(CampaignVillageSite old:data.sites.values())if(old.node==n.id){if(!old.compacted)compact(old);old.slot=99;old.links.clear();}
                 if(data.sites.values().stream().filter(old->!old.compacted).count()>=MAX_ACTIVE_SITES)continue; // completed history never blocks new villages
@@ -35,7 +37,7 @@ public final class CampaignVillages {
             if(site.cursor<site.writes.size()){
                 if(!CampaignBudget.take())return;place(l,campaign,n,data,site);return;
             }
-            String[] buildings=CampaignVillageLayout.buildings(n.type,site.variant);
+            String[] buildings=CampaignVillageLayout.buildings(site.type,site.variant,site.layoutRevision);
             if(site.slot>=buildings.length){
                 if(!site.compacted){compact(site);data.setDirty();}
                 if(!site.links.isEmpty()&&campaign.clock>=site.retry&&campaign.clock%200==0&&campaign.config.get("roads")>0&&CampaignBudget.take()){connect(l,campaign,n,data,site);return;}
@@ -54,7 +56,7 @@ public final class CampaignVillages {
     private static void plan(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageData data,CampaignVillageSite site,String id){
         try{
             CampaignVillageTemplate t=new CampaignVillageTemplate(l,id);
-            int[] offset=CampaignVillageLayout.offset(site.slot,site.variant,site.attempt);int cx=(int)Math.floor(n.pos.x)+offset[0],cz=(int)Math.floor(n.pos.z)+offset[1];
+            int[] offset=CampaignVillageLayout.offset(site.slot,site.variant,site.attempt,site.layoutRevision);int cx=(int)Math.floor(n.pos.x)+offset[0],cz=(int)Math.floor(n.pos.z)+offset[1];
             int[] road=roadTarget(l,n.zone,cx,cz);boolean pendingLink=false;
             if(campaign.config.get("roads")>0&&(road==null||CampaignRoadQuery.builtClass(l,road[0],road[2])!=CampaignRoadQuery.ROAD)){
                 if(site.roadWait<0)site.roadWait=campaign.clock;
@@ -66,40 +68,42 @@ public final class CampaignVillages {
             int targetX=road==null?(int)n.pos.x:road[0],targetZ=road==null?(int)n.pos.z:road[2];
             int q=CampaignVillageLayout.facing(targetX-cx,targetZ-cz);
             LinkedHashMap<BlockPos,BlockState> planned=new LinkedHashMap<>();Set<BlockPos> paths=new HashSet<>();
-            int floor=plotFloor(l,campaign,n,t,cx,cz,q);
+            int[][] heights=new int[t.width][t.depth];int floor=plotFloor(l,campaign,n,t,cx,cz,q,heights);
             if(floor==Integer.MIN_VALUE){site.retry=campaign.clock+100;data.setDirty();return;} // unloaded, not a bad plot
             if(floor==Integer.MAX_VALUE){reject(campaign,data,site);return;}
             Rotation rotation=Rotation.values()[q];
             // Every footprint column is a shallow, solid foundation. No cutting into a hillside.
             for(int x=0;x<t.width;x++)for(int z=0;z<t.depth;z++){
-                BlockPos at=world(cx,floor,cz,t,x,0,z,q);int ground=surface(l,at.getX(),at.getZ())-1;
+                BlockPos at=world(cx,floor,cz,t,x,0,z,q);int ground=heights[x][z]-1;
                 for(int y=ground+1;y<floor;y++)planned.put(new BlockPos(at.getX(),y,at.getZ()),Blocks.COBBLESTONE.defaultBlockState());
             }
             // Clear only replaceable vegetation inside this plot, never logs, leaves, rock or a house.
-            for(int x=0;x<t.width;x++)for(int z=0;z<t.depth;z++)for(int y=1;y<t.height;y++){
+            for(int x=0;x<t.width;x++)for(int z=0;z<t.depth;z++)for(int y=1;y<=t.clearance(x,z);y++){
                 BlockPos p=world(cx,floor,cz,t,x,y,z,q);BlockState old=state(l,p);if(!old.isAir())planned.put(p,Blocks.AIR.defaultBlockState());
             }
             for(int[] b:t.blocks){BlockPos p=world(cx,floor,cz,t,b[0],b[1],b[2],q);planned.put(p,t.palette.get(b[3]).rotate(rotation));}
             BlockPos door=world(cx,floor,cz,t,t.entrance[0],0,t.entrance[2],q);
-            // A continuous three-wide footpath joins an existing ring/approach; never alters RD-3 pavement itself.
+            // The new compound has a five-wide entrance drive; revision-1 villages retain three-wide footpaths.
             if(road==null){int[] front=CampaignVillageLayout.rotate(0,-8,q);targetX=door.getX()+front[0];targetZ=door.getZ()+front[1];}
-            int pathResult=path(l,campaign,n,data,planned,paths,door,q,targetX,road==null?Integer.MIN_VALUE:road[1],targetZ,false);
+            int pathResult=path(l,campaign,n,data,planned,paths,door,q,targetX,road==null?Integer.MIN_VALUE:road[1],targetZ,false,site.layoutRevision>=2?2:1);
             if(pathResult==-2){
                 if(site.roadWait<0)site.roadWait=campaign.clock;
                 if(campaign.clock-site.roadWait>=ROAD_WAIT_TICKS){
                     pendingLink=true;for(BlockPos p:paths)planned.remove(p);paths.clear();
                     int[] front=CampaignVillageLayout.rotate(0,-8,q);
-                    pathResult=path(l,campaign,n,data,planned,paths,door,q,door.getX()+front[0],Integer.MIN_VALUE,door.getZ()+front[1],false);
+                    pathResult=path(l,campaign,n,data,planned,paths,door,q,door.getX()+front[0],Integer.MIN_VALUE,door.getZ()+front[1],false,site.layoutRevision>=2?2:1);
                 }
             }
             if(pathResult<0){site.retry=campaign.clock+100;data.setDirty();return;}
             if(pathResult==0){reject(campaign,data,site);return;}
+            List<CampaignVillageWrite> journal=new ArrayList<>();
             for(var e:planned.entrySet()){
                 BlockState old=state(l,e.getKey());if(old==null){site.retry=campaign.clock+100;data.setDirty();return;}
                 if(old.equals(e.getValue()))continue;
                 if(!replaceable(l,campaign,e.getKey(),old)){reject(campaign,data,site);return;}
+                journal.add(new CampaignVillageWrite(e.getKey(),old,e.getValue(),paths.contains(e.getKey())));
             }
-            for(var e:planned.entrySet()){BlockState old=state(l,e.getKey());if(!old.equals(e.getValue()))site.writes.add(new CampaignVillageWrite(e.getKey(),old,e.getValue(),paths.contains(e.getKey())));}
+            site.writes.addAll(journal);
             if(pendingLink)site.links.add(new CampaignVillageLink(door,q));
             site.slot++;site.attempt=0;data.setDirty();
         }catch(Exception failure){site.retry=campaign.clock+1200;data.setDirty();RadarAddonMod.LOGGER.error("Campaign village template {} for node {} failed; retry in 60 seconds",id,n.id,failure);}
@@ -112,7 +116,7 @@ public final class CampaignVillages {
         int[] road=roadTarget(l,n.zone,link.door().getX(),link.door().getZ());
         if(road==null||CampaignRoadQuery.builtClass(l,road[0],road[2])!=CampaignRoadQuery.ROAD)return;
         Map<BlockPos,BlockState> planned=new LinkedHashMap<>();Set<BlockPos> paths=new HashSet<>();
-        int result=path(l,campaign,n,data,planned,paths,link.door(),link.facing(),road[0],road[1],road[2],true);
+        int result=path(l,campaign,n,data,planned,paths,link.door(),link.facing(),road[0],road[1],road[2],true,site.layoutRevision>=2?2:1);
         if(result<0)return;
         if(result==0){site.links.add(site.links.remove(0));return;} // one awkward entrance cannot starve the other houses
         for(var e:planned.entrySet()){BlockState old=state(l,e.getKey());if(old==null)return;if(!old.equals(e.getValue())&&!replaceable(l,campaign,e.getKey(),old))return;}
@@ -137,7 +141,7 @@ public final class CampaignVillages {
         if(++s.attempt>=9){s.slot++;s.attempt=0;}s.retry=campaign.clock+20;data.setDirty();
     }
     /** MIN=wait for chunks, MAX=unsuitable; floor is the top surface block, not the first free block. */
-    private static int plotFloor(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageTemplate t,int cx,int cz,int q){
+    private static int plotFloor(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageTemplate t,int cx,int cz,int q,int[][] heights){
         int min=Integer.MAX_VALUE,max=Integer.MIN_VALUE;
         var params=CampaignRoadQuery.params();int clear=1+params.verge+Math.max(params.cutWiden+params.batter,params.treeReach);
         for(int x=-clear;x<t.width+clear;x++)for(int z=-clear;z<t.depth+clear;z++){
@@ -148,16 +152,16 @@ public final class CampaignVillages {
             if(forbidden(l,campaign,p.getX(),p.getZ())||CampaignTerrain.protectedArea(l,p.getX(),p.getZ()))return Integer.MAX_VALUE;
             int y=surface(l,p.getX(),p.getZ());BlockPos ground=new BlockPos(p.getX(),y-1,p.getZ());BlockState s=c.getBlockState(ground);
             if(!naturalGround(s)||!s.getFluidState().isEmpty()||c.getBlockEntity(ground)!=null)return Integer.MAX_VALUE;
-            min=Math.min(min,y);max=Math.max(max,y);
+            min=Math.min(min,y);max=Math.max(max,y);if(x>=0&&z>=0&&x<t.width&&z<t.depth)heights[x][z]=y;
         }
         int floor=max-1;if(!CampaignVillageLayout.suitable(min,max,floor,MAX_RISE)||floor+t.height+2>=l.getMaxBuildHeight())return Integer.MAX_VALUE;
-        for(int x=-1;x<=t.width;x++)for(int z=-1;z<=t.depth;z++)for(int y=1;y<=t.height+1;y++){
+        for(int x=-1;x<=t.width;x++)for(int z=-1;z<=t.depth;z++)for(int y=1;y<=t.clearance(x,z);y++){
             BlockPos p=world(cx,floor,cz,t,x,y,z,q);BlockState old=state(l,p);if(old==null)return Integer.MIN_VALUE;
             if(!soft(old)||old.hasBlockEntity())return Integer.MAX_VALUE;
         }
         return floor;
     }
-    private static int path(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageData data,Map<BlockPos,BlockState> out,Set<BlockPos> paths,BlockPos door,int q,int tx,int roadY,int tz,boolean followOwned){
+    private static int path(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageData data,Map<BlockPos,BlockState> out,Set<BlockPos> paths,BlockPos door,int q,int tx,int roadY,int tz,boolean followOwned,int halfWidth){
         int[] forward=CampaignVillageLayout.rotate(0,-1,q);int x=door.getX(),z=door.getZ(),y=door.getY();
         // First leave the porch normally, then choose a cardinal stair-step route to the ring.
         int total=Math.abs(tx-x)+Math.abs(tz-z);if(total>128)return 0;
@@ -178,7 +182,7 @@ public final class CampaignVillages {
             int dx=x-previousX,dz=z-previousZ;
             BlockState path=Blocks.COBBLESTONE.defaultBlockState();
             if(next!=y){int sx=next>y?dx:-dx,sz=next>y?dz:-dz;net.minecraft.core.Direction face=net.minecraft.core.Direction.getNearest(sx,0,sz);path=Blocks.COBBLESTONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING,face);}
-            for(int width=-1;width<=1;width++){
+            for(int width=-halfWidth;width<=halfWidth;width++){
                 int px=x+(dx==0?width:0),pz=z+(dx==0?0:width);if(chunk(l,px,pz)==null)return -1;
                 if(CampaignRoadQuery.isPlanned(l,px,pz)||CampaignRoadQuery.isRoad(l,px,pz))continue;
                 if(forbidden(l,campaign,px,pz))return 0;

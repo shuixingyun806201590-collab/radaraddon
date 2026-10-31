@@ -3,34 +3,216 @@
   "stats": [
     {
       "plan": "PAC_0",
+      "resource": "compound_pac_0",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
       "textureFallback": false,
-      "triangles": 175782,
-      "calls": 46
+      "triangles": 96130,
+      "calls": 33
     },
     {
       "plan": "DEPOT_0",
+      "resource": "compound_depot_0",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
       "textureFallback": false,
-      "triangles": 121228,
-      "calls": 48
+      "triangles": 97292,
+      "calls": 41
     },
     {
       "plan": "STRIKE_0",
+      "resource": "compound_strike_0",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
       "textureFallback": false,
-      "triangles": 123058,
-      "calls": 42
+      "triangles": 97730,
+      "calls": 36
     },
     {
       "plan": "RADAR_0",
+      "resource": "compound_radar_0",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
       "textureFallback": false,
-      "triangles": 125226,
-      "calls": 44
+      "triangles": 96130,
+      "calls": 33
     },
     {
       "plan": "COASTAL_0",
+      "resource": "compound_coastal_0",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
       "textureFallback": false,
-      "triangles": 125208,
-      "calls": 44
+      "triangles": 96378,
+      "calls": 32
+    },
+    {
+      "plan": "PAC_1",
+      "resource": "compound_pac_1",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 96258,
+      "calls": 33
+    },
+    {
+      "plan": "PAC_2",
+      "resource": "compound_pac_2",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 95222,
+      "calls": 32
+    },
+    {
+      "plan": "DEPOT_1",
+      "resource": "compound_depot_1",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 97420,
+      "calls": 41
+    },
+    {
+      "plan": "DEPOT_2",
+      "resource": "compound_depot_2",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 96384,
+      "calls": 40
+    },
+    {
+      "plan": "STRIKE_1",
+      "resource": "compound_strike_1",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 97858,
+      "calls": 36
+    },
+    {
+      "plan": "STRIKE_2",
+      "resource": "compound_strike_2",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 96822,
+      "calls": 35
+    },
+    {
+      "plan": "RADAR_1",
+      "resource": "compound_radar_1",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 96258,
+      "calls": 33
+    },
+    {
+      "plan": "RADAR_2",
+      "resource": "compound_radar_2",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 95222,
+      "calls": 32
+    },
+    {
+      "plan": "COASTAL_1",
+      "resource": "compound_coastal_1",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 96506,
+      "calls": 32
+    },
+    {
+      "plan": "COASTAL_2",
+      "resource": "compound_coastal_2",
+      "compoundSize": [
+        39,
+        14,
+        37
+      ],
+      "buildingCount": 5,
+      "textureFallback": false,
+      "triangles": 95470,
+      "calls": 31
     }
   ],
-  "scope": "WebGL of production block JSON; vanilla assets extracted locally; not Minecraft runtime"
+  "sourceHashes": {
+    "compound_coastal_0.json": "161018f75047e3a5b3ef8fedc602fce4f43e962887e5546f14ba9567a08b87f9",
+    "compound_coastal_1.json": "5150cc03f5f145940979a3f863dc53dc3c30364e9d0be60894efabd1f9d24416",
+    "compound_coastal_2.json": "03c66e87b181f84f6b92ccebe677ed8c31185222170c6a00f40fb5169597fb4a",
+    "compound_depot_0.json": "6417fb81ee2e9ad6c41acaaac1911d29163d66edef0143150ed6b7833ed3f282",
+    "compound_depot_1.json": "2548e2697cab99a4ff3e984f404231bfb4a3b997e928871b3ed74f599a223951",
+    "compound_depot_2.json": "8841d2815c7f845794227864ff255d446c96033c2622c78bf976b03594960a5d",
+    "compound_pac_0.json": "b8b829e5255c2a7c4cda849bd0ab16a4f578dffd9ad8d363c2824e7c05cd6cb0",
+    "compound_pac_1.json": "702da4e446b5268cfd099c2bc588ebd40a7f34ff996b63b92202fe8a8839fbe7",
+    "compound_pac_2.json": "c8511d7da4045f48006c3bdc6060c769fba9b0e8e3c1b0583788d329845862c3",
+    "compound_radar_0.json": "8664ed82ba9462717faa77ccd112920c8a1e47088fef341994d3c69d7e03a88d",
+    "compound_radar_1.json": "cfc6a9ff0c62e95c805d71534e6b2639f9c572e0b6f6032de3739d2faf2988f0",
+    "compound_radar_2.json": "a83262f2972b5c31bd96828dcb39f27fb44492cd282df51187813f4e609004ff",
+    "compound_strike_0.json": "8aec63e6acb12be3517511d43f6a84b426e1b665158a37137480a05c807e4177",
+    "compound_strike_1.json": "570bac4e09dd9a1c9dccd60f18d8f604144d29d05ebe681902ebb819b1cb7a6d",
+    "compound_strike_2.json": "444e5269b20fd7e2f529ecb1a01a0736aaa5456da645e977b193ac5eab6a01d3"
+  },
+  "scope": "Exact compound block JSON and production placement; vanilla assets extracted locally; terrain/roads are a scene, not Minecraft execution"
 }
