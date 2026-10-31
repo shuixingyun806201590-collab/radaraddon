@@ -48,18 +48,22 @@ public final class GroundGunSpec {
 		this.magazine = magazine;
 	}
 
-	/** Blueprint table (tools/ai/ground_blueprint.py check). GV-9: the gun sits two blocks over the CBC mount (TAOV structure turret), clear of the hull all round: -6° everywhere. */
+	/**
+	 * Blueprint table (tools/ai/ground_blueprint.py check). GV-9: the gun sits two blocks over the CBC mount (TAOV structure turret); the floor
+	 * is the hull under the barrel (-24° ahead … -13° over the rear corners), at most CBC's own cannon_mount limit (30°). The turret armour
+	 * (cannon_companion contraption) does not stop the gun contraption or the round, so it does not count.
+	 */
 	public static final double[] T72_DEPRESSION = {
-			-6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0,
-			-6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0,
-			-6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0,
-			-6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0,
-			-6.0, -6.0, -6.0, -6.0
+			-24.0, -24.0, -23.25, -23.25, -15.5, -15.25, -14.25, -14.25, -14.25, -15.5, -16.75, -18.0, -19.25, -20.25, -21.0, -22.0,
+			-22.5, -23.25, -23.25, -23.25, -22.5, -22.0, -21.0, -20.25, -19.25, -18.0, -16.75, -15.5, -14.25, -14.25, -14.25, -13.75,
+			-13.0, -13.0, -13.25, -13.5, -17.25, -13.5, -13.25, -13.0, -13.0, -13.75, -14.25, -14.25, -14.25, -15.5, -16.75, -18.0,
+			-19.25, -20.25, -21.0, -22.0, -22.5, -23.25, -23.25, -23.25, -22.5, -22.0, -21.0, -20.25, -19.25, -18.0, -16.75, -15.5,
+			-14.25, -14.25, -14.25, -15.25, -15.5, -23.25, -23.25, -24.0
 	};
 
-	/** T-72: 24°/s traverse, 6°/s elevation, -6°..+14°, 7.5 s reload, 39 rounds (22 carousel + 17 stowed). */
+	/** T-72: 24°/s traverse, 6°/s elevation, +14° up, down to CBC's cannon_mount 30° where the hull allows, 7.5 s reload, 39 rounds (22 carousel + 17 stowed). */
 	public static GroundGunSpec t72(double[] depression) {
-		return new GroundGunSpec(24.0, 6.0, -6.0, 14.0, depression == null ? T72_DEPRESSION : depression, 5, 0.0, 150,
+		return new GroundGunSpec(24.0, 6.0, -30.0, 14.0, depression == null ? T72_DEPRESSION : depression, 5, 0.0, 150,
 				8.0, -0.05, 0.01, true, 200, 4.0, 39);
 	}
 
