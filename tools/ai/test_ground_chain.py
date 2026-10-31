@@ -10,6 +10,7 @@ Run: python tools/ai/test_ground_chain.py [--verbose] [--no-mutants] [--only=a,b
 """
 import argparse
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -27,7 +28,10 @@ HARNESS = REPO / "tools/ai/ground_nav"
 CHAIN = REPO / "tools/ai/ground/GroundChainBench.java"
 
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
-SCEN = ["flat", "hills_gentle", "ridge_climb", "river_bridge", "narrow_gate", "craters", "forest", "village", "crossing", "chain_uturn", "chain_platoon2"]
+SCEN = ["flat", "hills_gentle", "ridge_climb", "river_bridge", "narrow_gate", "craters", "forest", "village", "crossing", "chain_uturn", "chain_platoon2",
+        "cliff_terrace", "ledge", "stairs"]
+# GV-9（用户 10-31 "不会从较缓障碍物最少的坡上去目标点"）：直线方向是悬崖 / 台阶、旁边有坡道；寻路开（新 goto）到、直线开（旧 goto）到不了
+DIRECT = ["cliff_terrace", "ledge", "stairs"]
 GATES = [
     *[(s, "arrived", ">=", 1, "导航到达（GroundNavPilot ARRIVED）") for s in SCEN],
     *[(s, "failed", "<=", 0, "导航未放弃") for s in SCEN],
@@ -46,6 +50,7 @@ GATES = [
     ("chain_platoon2", "followerSlotErr", "<=", 8.0, "编队结束时跟随车离站位 ≤ 8 m"),
     ("chain_platoon2", "vehGap", ">=", 9.0, "编队两车不碰（中心距 ≥ 9 m）"),
     ("chain_uturn", "arrived", ">=", 1, "起点朝西：导航 PIVOT → 驾驶员原地掉头后到达"),
+    *[("direct_" + s, "reached", "<=", 0, "对照：不寻路直线开（旧 goto）到不了——悬崖 / 台阶挡住") for s in DIRECT],
 ]
 # 变异：(名字, 原文, 改成, 跑哪些场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -58,6 +63,36 @@ MUTANTS = [
      [("flat", "arrived"), ("flat", "goalDist"), ("narrow_gate", "arrived"), ("narrow_gate", "hardHits")]),
     ("导航到达后不交给驾驶员停车点模式", "return GroundDriveIntent.toPoint(in.stopX, in.stopZ, ARRIVE_SPEED);", "return GroundDriveIntent.STOP;",
      "flat", [("flat", "driverArrived"), ("flat", "goalDist")]),
+]
+
+
+GOTO_JAVA = SRC / "ai/ground/GroundNavGoto.java"
+COMMANDS_JAVA = SRC / "ai/ground/GroundCommands.java"
+
+
+def goto_wiring(cmd_src, goto_src):
+    """GV-9 游戏侧接线（MC 类，台架跑不了，按源码查）：/radar_ai ground goto 前进走 GroundNavGoto（GV-2 寻路）；GroundNavGoto 每拍顺序与
+    战役 GroundTacNav.drive 相同：feed → 驾驶员脱困时续进度 → pilot.tick → 限速 → 换路清驾驶员 → post。"""
+    m = re.search(r"private static int go\(.*?\n\t\}\n", cmd_src, re.S)
+    go = m.group(0) if m else ""
+    routed = "if (speed > 0) {" in go and "GroundNavGoto.start(src.getLevel(), sid, pos.x, pos.z, speed)" in go \
+        and go.find("GroundNavGoto.start(") < go.find("GroundPilots.debugOrder(")
+    t = re.search(r"public static void onServerTick\(.*?\n\t\}\n", goto_src, re.S)
+    body = t.group(0) if t else ""
+    keys = ["GroundNavLink.feed(sid, STATE)", "p.follower.touchProgress(budget.tick)", "p.tick(STATE, NONE, 0, budget)",
+            "GroundNavBridge.cap(in,", "GroundNavLink.replanned(sid)", "GroundNavLink.post(sid, in, STATE, p.arrived(), now)"]
+    at = [body.find(k) for k in keys]
+    order = all(i >= 0 for i in at) and at == sorted(at)
+    stop = "GroundNavGoto.stop(sid);" in re.search(r"private static int stop\(.*?\n\t\}\n", cmd_src, re.S).group(0)
+    return [(routed, "wiring", "goto-routes", "", "goto 前进 = GroundNavGoto.start（GV-2 寻路）在直线 debugOrder 之前"),
+            (order, "wiring", "goto-tick-order", "", "GroundNavGoto 每拍 = 战役 GroundTacNav.drive 同序"),
+            (stop, "wiring", "stop-drops-route", "", "/radar_ai ground stop 同时取消寻路")]
+
+
+GOTO_MUTANTS = [
+    ("goto 退回直线", COMMANDS_JAVA, "		if (speed > 0) {\n", "		if (false) {\n", "goto-routes"),
+    ("goto 不交给驾驶员", GOTO_JAVA, "			GroundNavLink.post(sid, in, STATE, p.arrived(), now);\n", "", "goto-tick-order"),
+    ("stop 不取消寻路", COMMANDS_JAVA, "		GroundNavGoto.stop(sid);\n		GroundPilots.debugOrder(sid, GroundDriveIntent.STOP", "		GroundPilots.debugOrder(sid, GroundDriveIntent.STOP", "stop-drops-route"),
 ]
 
 
@@ -155,6 +190,23 @@ def main():
             fails.append(f"convert.{k}")
     if not conv:
         fails.append("no convert checks")
+    cmd_src, goto_src = COMMANDS_JAVA.read_text(encoding="utf-8"), GOTO_JAVA.read_text(encoding="utf-8")
+    for ok, scen, key, shown, label in goto_wiring(cmd_src, goto_src):
+        rows.append((ok, scen, key, shown, label))
+        if not ok:
+            fails.append(f"wiring.{key}")
+    for name, path, old_t, new_t, gate in GOTO_MUTANTS:
+        src = path.read_text(encoding="utf-8")
+        if src.count(old_t) != 1:
+            rows.append((False, "mutant", name, "", f"anchor not found once ({src.count(old_t)})"))
+            fails.append(f"mutant anchor: {name}")
+            continue
+        mut = src.replace(old_t, new_t)
+        res = goto_wiring(mut if path == COMMANDS_JAVA else cmd_src, mut if path == GOTO_JAVA else goto_src)
+        caught = any(k == gate and not ok for ok, _, k, _, _ in res)
+        rows.append((caught, "mutant", name, "", "caught by " + gate if caught else "NOT CAUGHT"))
+        if not caught:
+            fails.append(f"mutant not caught: {name}")
     if not args.no_mutants and args.only is None:
         for mut in MUTANTS:
             caught, why = run_mutant(javac, java, mut)
