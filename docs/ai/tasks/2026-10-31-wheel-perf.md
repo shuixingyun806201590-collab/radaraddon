@@ -198,4 +198,8 @@ P4
 - P3：旧客户端连新服务端会被 Forge 按协议拒绝（双端同 jar）；包丢在未加载区块由心跳补，最长 40 tick。`repairLast` 客户端无使用，批化不影响修理 HUD。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
-（待审）
+- **P1 通过**（`fb1c74ff`）：`groundProbe` 唯一调用点在 `serverWheelTick`，缓存按船、只在服务端主线程；3/4 装载换代、换 tick / terrainEpoch / 世界清空；`WheelLevelProbe` 只看列 + 整数 y 范围 → 逐位相同（单测 40 万样本）；履带 5.0–5.1 倍少扫。
+- **P2 修后合**（`229f2cb6` → `56b700d2`）：首版阻断——`TrackRenderer.layoutLoop` 分配了 `usA` / `usB` 没填，游戏里缓存环带按零减震画；已改为同一逐格循环里由 `tickLift(false / true)` 填，加源码契约检查（在 `229f2cb6` 上 FAILED 1 / 362，修后过）。精度最大 0.0103 px / 0.137°。
+- **P3 修后合**（`acc0e442` → `03b1dd8b`）：协调定按船分组（并集收件人）后 5 倍门全部 256 种摆放都过（最差 5.55）；`applyClientVisuals` 与 `read(tag, true)` 共用、首包 / `clientSynced` / ext / gear / 相位语义与原式一致；断带时排尾格回退整份 NBT（客户端跟 `TrackUnwindData`）认可。
+- 合并后的树（integrate + P1–P3，协调重跑）：履带全量 47 / 9974 与合并前逐行同；资源 618、碾压 154、甩出轮 233、链 84、列缓存 24、环带缓存 362、批同步 44、车轮 6 个（116 / 302 / 350 / 40 / 217 / 114）全过；全源码 javac 3681 与基线逐文件同；workspace check 过。游戏待验（双端同 jar：履带通道协议 5）。
+- P4：待审。
