@@ -181,7 +181,9 @@ public final class RoadParams {
             /** Old constant-radius arcs instead of terrain-routed access branches. */
             MUT_REGULAR_LINKS = 25,
             /** Late roads ignore the installed battery envelope and end at the old fixed apron. */
-            MUT_NO_BATTERY_APRON = 26;
+            MUT_NO_BATTERY_APRON = 26,
+            /** RD-3 round 11: tunnel cover is read (and cached) in chunks that are not loaded (build height = deep cover). */
+            MUT_TRUST_UNLOADED = 27;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {

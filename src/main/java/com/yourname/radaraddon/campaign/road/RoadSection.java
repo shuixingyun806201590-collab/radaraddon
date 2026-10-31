@@ -276,9 +276,16 @@ public final class RoadSection {
         if (line.deep[i] != 0) return line.deep[i] == 2;
         double nx = -line.dz[i], nz = line.dx[i];
         int side = p.halfWidth + 3, roof = line.y[i] + p.clearance;
+        int lx = (int) Math.round(line.x[i] + nx * side), lz = (int) Math.round(line.z[i] + nz * side);
+        int rx = (int) Math.round(line.x[i] - nx * side), rz = (int) Math.round(line.z[i] - nz * side);
+        // round 11 (screenshot: tunnel portals standing in a flat forest): the dressing asks about samples up to portalLamps away, in
+        // chunks that are not loaded; the game's floor() answers the build height there, which read as deep cover, and the answer was
+        // cached on the line until the builder got there and bored a "tunnel" through flat ground. Unknown ground is no tunnel and
+        // is asked again later.
+        if (!p.mut(RoadParams.MUT_TRUST_UNLOADED) && !(ground.loaded(line.x[i], line.z[i]) && ground.loaded(lx, lz) && ground.loaded(rx, rz))) return false;
         boolean d = ground.floor(line.x[i], line.z[i]) - 1 - roof >= p.tunnelCover
-                && ground.floor((int) Math.round(line.x[i] + nx * side), (int) Math.round(line.z[i] + nz * side)) - 1 - roof >= p.tunnelCover - 2
-                && ground.floor((int) Math.round(line.x[i] - nx * side), (int) Math.round(line.z[i] - nz * side)) - 1 - roof >= p.tunnelCover - 2;
+                && ground.floor(lx, lz) - 1 - roof >= p.tunnelCover - 2
+                && ground.floor(rx, rz) - 1 - roof >= p.tunnelCover - 2;
         line.deep[i] = (byte) (d ? 2 : 1);
         return d;
     }

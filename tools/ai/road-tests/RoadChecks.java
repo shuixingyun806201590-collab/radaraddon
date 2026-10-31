@@ -49,9 +49,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -395,8 +395,39 @@ public final class RoadChecks {
     }
 
     // ------------------------------------------------------------------ the run
+    /**
+     * RD-3 round 11 (screenshot: tunnel portals standing in a flat forest): lamps ask for tunnel cover up to portalLamps samples
+     * ahead, in chunks the game has not loaded, where its floor() answers the build height. The builder keeps the line (and its
+     * cover cache); when it later builds a section in that ground, now loaded and flat, nothing may be bored.
+     */
+    static void unloadedTunnels(RoadParams p) {
+        int n = 640, edge = 320;
+        RoadLine line = new RoadLine();
+        line.n = n; line.x = new int[n]; line.z = new int[n]; line.y = new int[n]; line.kind = new byte[n]; line.dx = new float[n]; line.dz = new float[n];
+        for (int i = 0; i < n; i++) { line.x[i] = i; line.y[i] = 65; line.kind[i] = RoadKind.GROUND; line.dx[i] = 1; }
+        line.first = 0; line.last = n - 1;
+        boolean[] all = {false};
+        RoadGroundProbe g = new RoadGroundProbe() {
+            public boolean loaded(int x, int z) { return all[0] || x < edge; }
+            public int floor(int x, int z) { return loaded(x, z) ? 65 : 320; }       // as CampaignRoadGround: build height when unloaded
+            public int classify(int x, int y, int z) { return !loaded(x, z) ? KEEP : y < 65 ? NATURAL : AIR; }
+            public int minY() { return 0; }
+            public int maxY() { return 319; }
+        };
+        int[] bored = {0};
+        for (int sec = edge / RoadSection.SECTION - 3; sec < edge / RoadSection.SECTION; sec++)   // loaded ground, lamps look ahead
+            RoadSection.ops(line, sec, p, g, 1, (x, y, z, kind, lateral) -> { });
+        all[0] = true;                                                                              // the chunks load, flat ground
+        for (int sec = edge / RoadSection.SECTION; sec < (edge + 64) / RoadSection.SECTION; sec++)
+            RoadSection.ops(line, sec, p, g, 1, (x, y, z, kind, lateral) -> {
+                if (kind == RoadKind.OP_PORTAL || kind == RoadKind.OP_PORTAL_TRIM || kind == RoadKind.OP_LINING) bored[0]++;
+            });
+        check(bored[0] == 0, "RD-3 no tunnel bored in flat ground from cover read while its chunks were unloaded (" + bored[0] + " lining/portal ops)");
+    }
+
     static void runAll(RoadParams p, boolean preview, File previewDir) throws Exception {
         RoadNodeBranchChecks.run(p);
+        unloadedTunnels(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
         Map<String, RoadGraph> graphs = new HashMap<>();
         Map<String, Build> builds = new HashMap<>();
