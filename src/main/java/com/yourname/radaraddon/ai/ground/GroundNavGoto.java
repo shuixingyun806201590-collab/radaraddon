@@ -1,0 +1,189 @@
+package com.yourname.radaraddon.ai.ground;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.ground.nav.GroundContact;
+import com.yourname.radaraddon.ai.ground.nav.GroundNavBudget;
+import com.yourname.radaraddon.ai.ground.nav.GroundNavMap;
+import com.yourname.radaraddon.ai.ground.nav.GroundNavPilot;
+import com.yourname.radaraddon.ai.ground.nav.GroundNavRules;
+import com.yourname.radaraddon.ai.ground.nav.GroundNavState;
+import com.yourname.radaraddon.ai.ground.nav.GroundReservations;
+import com.yourname.radaraddon.ai.ground.nav.GroundRoute;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+
+/**
+ * GV-9 {@code /radar_ai ground goto}: the vehicle drives to the point along a GV-2 route — the same planner the campaign tanks use (slope /
+ * step / water / obstacle costs on the terrain, replanning when blocked or stuck) — instead of GV-1's straight line at the point (user 10-31:
+ * "不会从较缓障碍物最少的坡上去目标点"). Each tick, as the campaign does it ({@code GroundTacNav.drive}): {@link GroundNavLink#feed} → nav
+ * tick → speed cap → {@link GroundNavLink#post}. Own map / reservations / 1 ms budget, separate from the campaign's; a hull the campaign
+ * holds is left to the campaign. Server thread, END of the server tick. Top-level class.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class GroundNavGoto {
+	/** Orders at a time (reservation slots). */
+	static final int MAX = 8;
+	/** Same wall-clock cap as the campaign (GroundCampRules.navNanosPerTick). */
+	static final long NANOS_PER_TICK = 1_000_000L;
+	private static final GroundContact[] NONE = new GroundContact[0];
+
+	private static ServerLevel world;
+	private static GroundNavMap map;
+	private static GroundReservations reservations;
+	private static GroundNavBudget budget;
+	private static final Map<Long, GroundNavPilot> PILOTS = new HashMap<>();
+	private static final Map<Long, Double> SPEED = new HashMap<>();
+	private static final Map<Long, GroundRoute> ROUTE = new HashMap<>();
+	private static final Map<Long, Integer> MODE = new HashMap<>();
+	private static final GroundNavState STATE = new GroundNavState();
+
+	private GroundNavGoto() {
+	}
+
+	/** Starts (or re-aims) a routed drive; null = started, else why not. */
+	public static String start(ServerLevel level, long shipId, double x, double z, double speed) {
+		if (!ensureWorld(level)) {
+			return "这个维度不能寻路";
+		}
+		GroundNavPilot p = PILOTS.get(shipId);
+		if (p == null) {
+			int slot = freeSlot();
+			if (slot < 0) {
+				return "同时寻路的车已满（" + MAX + "）";
+			}
+			p = new GroundNavPilot(slot, GroundModel.T72, map, reservations);
+			PILOTS.put(shipId, p);
+		}
+		SPEED.put(shipId, speed);
+		MODE.remove(shipId);
+		p.goTo(x, z);
+		GroundNavLink.replanned(shipId);
+		return null;
+	}
+
+	/** Drops the routed drive (the caller stops the vehicle). */
+	public static void stop(long shipId) {
+		GroundNavPilot p = PILOTS.remove(shipId);
+		if (p != null && reservations != null) reservations.release(p.id);
+		SPEED.remove(shipId);
+		ROUTE.remove(shipId);
+		MODE.remove(shipId);
+	}
+
+	public static boolean active(long shipId) {
+		return PILOTS.containsKey(shipId);
+	}
+
+	/** One line for {@code /radar_ai ground status}; null = no routed drive. */
+	public static String describe(long shipId) {
+		GroundNavPilot p = PILOTS.get(shipId);
+		if (p == null) return null;
+		GroundRoute r = p.route();
+		return String.format(java.util.Locale.ROOT, "寻路：%s → (%.1f, %.1f)%s，重规划 %d 次，卡住 %d 次%s", modeName(p.mode), p.goalX, p.goalZ,
+				r == null ? "" : String.format(java.util.Locale.ROOT, "，路线 %d 点 %.0f m", r.n(), r.length()), p.replans, p.stuckEventsTotal, p.lastEvent.isEmpty() ? "" : "，最近：" + p.lastEvent);
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent event) {
+		if (event.phase != TickEvent.Phase.END || PILOTS.isEmpty() || world == null) {
+			return;
+		}
+		budget.beginTick();
+		long now = world.getGameTime();
+		for (Iterator<Map.Entry<Long, GroundNavPilot>> it = PILOTS.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<Long, GroundNavPilot> e = it.next();
+			long sid = e.getKey();
+			GroundNavPilot p = e.getValue();
+			if (com.yourname.radaraddon.campaign.CampaignGroundTanks.byShip(sid) != null || GroundPilots.pilot(sid) == null) {
+				// the campaign drives it now, or its core is gone
+				reservations.release(p.id);
+				SPEED.remove(sid);
+				ROUTE.remove(sid);
+				MODE.remove(sid);
+				it.remove();
+				continue;
+			}
+			if (!GroundNavLink.feed(sid, STATE)) {
+				continue;
+			}
+			if (GroundNavLink.driverBusy(sid)) p.follower.touchProgress(budget.tick);
+			com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent in = p.tick(STATE, NONE, 0, budget);
+			GroundNavBridge.cap(in, SPEED.getOrDefault(sid, Double.NaN));
+			GroundRoute r = p.route();
+			if (r != ROUTE.get(sid)) {
+				ROUTE.put(sid, r);
+				GroundNavLink.replanned(sid);
+			}
+			GroundNavLink.post(sid, in, STATE, p.arrived(), now);
+			Integer was = MODE.put(sid, p.mode);
+			if (was == null || was != p.mode) {
+				RadarAddonMod.LOGGER.info("[GV-9] goto ship {}: {} → ({}, {}){}", sid, modeName(p.mode), Math.round(p.goalX), Math.round(p.goalZ),
+						p.lastEvent.isEmpty() ? "" : " (" + p.lastEvent + ")");
+			}
+		}
+	}
+
+	@SubscribeEvent
+	public static void onServerStopped(ServerStoppedEvent event) {
+		PILOTS.clear();
+		SPEED.clear();
+		ROUTE.clear();
+		MODE.clear();
+		world = null;
+		map = null;
+		reservations = null;
+		budget = null;
+	}
+
+	private static boolean ensureWorld(ServerLevel level) {
+		if (world == level && map != null) {
+			return true;
+		}
+		GroundTerrainLevel terrain = GroundTerrainLevel.of(level);
+		if (terrain == null) {
+			return false;
+		}
+		PILOTS.clear();
+		SPEED.clear();
+		ROUTE.clear();
+		MODE.clear();
+		world = level;
+		map = new GroundNavMap(terrain, new GroundNavRules(GroundModel.T72));
+		reservations = new GroundReservations(MAX);
+		budget = new GroundNavBudget();
+		budget.nanosPerTick = NANOS_PER_TICK;
+		return true;
+	}
+
+	private static int freeSlot() {
+		for (int i = 0; i < MAX; i++) {
+			boolean used = false;
+			for (GroundNavPilot p : PILOTS.values()) {
+				if (p.id == i) {
+					used = true;
+					break;
+				}
+			}
+			if (!used) return i;
+		}
+		return -1;
+	}
+
+	static String modeName(int mode) {
+		return switch (mode) {
+			case GroundNavPilot.PLANNING -> "规划中";
+			case GroundNavPilot.FOLLOWING -> "沿路线开";
+			case GroundNavPilot.SEEKING -> "追站位";
+			case GroundNavPilot.ARRIVED -> "到达";
+			case GroundNavPilot.FAILED -> "找不到路";
+			default -> "待命";
+		};
+	}
+}

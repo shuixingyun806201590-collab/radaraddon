@@ -27,6 +27,9 @@
 - 读 CBC 装不上的原因用 `GroundTurretProbe.dryRun`（`collectCannonBlocks` 只读 + 轴向检查），不要指望 `taov$assemble` 或 `lastException`。
 - 反编译源码只在 research 分支，主线只写结论和类 / 方法名。
 
+- 炮座俯角下限按车体 + CBC 炮座（30°）算，不按真 T-72 −6°；炮塔外壳（companion 装配体）不算遮挡（不挡炮、不挡弹）。
+- `/radar_ai ground goto` 前进必须走 GV-2 寻路（`GroundNavGoto`）；直线 `toPoint` 只留给倒车调试。
+
 ## 无效试法
 - 用 `VsPhysics.mass` 量组装前后质量再重设 initialMass（GV-9 `045aa41e`）：VS 2.3 下恒 100000，把满血质量抬到 100 t，2 s 后必判死（10-31 日志 7 次）。
 - 用 ordinance_tel 当转台带 CBC 炮：用户包里改过的 CBC 对 Create 轴承搬运的散装炮块抛 `unmovableBlock`（GV-8）→ 换成 TAOV 结构炮塔。
@@ -42,3 +45,5 @@
 ## 复发记录
 2026-10-30｜池船 T72 不装炮 / 回收 / 履带断开｜GV-9
 2026-10-31｜重设满血质量用了恒 100000 的质量读法，炮塔组装后 2 s 判死｜GV-9
+
+2026-10-31｜站在车边 "below depression limit"（−6° 下限）；goto 直线不寻路｜GV-9 §10
