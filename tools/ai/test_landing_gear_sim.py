@@ -998,7 +998,7 @@ GATES = [
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "StrutExtender",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie"]
+        "WheelSpec", "WheelTune", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie"]
 
 
 def check(metrics):

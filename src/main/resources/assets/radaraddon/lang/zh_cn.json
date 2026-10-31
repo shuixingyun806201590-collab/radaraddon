@@ -2458,5 +2458,12 @@
   "item.radaraddon.fab3000_umpk": "FAB-3000 UMPK 滑翔炸弹",
   "block.radaraddon.fab3000_umpk_rack": "FAB-3000 UMPK 滑翔炸弹挂架",
   "item.radaraddon.fab9000_umpk": "FAB-9000 UMPK 滑翔炸弹",
-  "block.radaraddon.fab9000_umpk_rack": "FAB-9000 UMPK 滑翔炸弹挂架"
+  "block.radaraddon.fab9000_umpk_rack": "FAB-9000 UMPK 滑翔炸弹挂架",
+  "radaraddon.tune.title": "车轮调校",
+  "radaraddon.tune.summary": "车轮调校：抓地 %s · 刹车力 %s · 硬度 %s · 高度 %s",
+  "radaraddon.tune.grip": "抓地 %s",
+  "radaraddon.tune.brake": "刹车力（红石满信号）%s",
+  "radaraddon.tune.stiff": "悬挂硬度 %s",
+  "radaraddon.tune.height": "高度（抬高车身）%s",
+  "radaraddon.tune.summary_track": "履带调校：抓地 %s · 刹车力 %s · 硬度 %s（负重轮上下移：扳手点中间格底面）"
 }

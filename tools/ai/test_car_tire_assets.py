@@ -126,6 +126,14 @@ def kinematics(G):
             h = G.world_point(mdl, "wheel", (cx, G.HUB_Y, 0.0), p)
             want = G.anchor_y(kind) * 16 - (k["travel"] - comp) * 16
             check(abs(h[1] - want) < 1e-9, f"{kind}: 压缩 {comp:.3f} m 时画面轮心 = 物理轮心")
+        # TU-1 下移 D px：托架 + 弹簧 + 轮子整体平移，画面轮心 = 物理轮心 − D（物理 extension = D / 16）；弹簧长短不变
+        for drop in (1.0, 16.0, 50.0):
+            pd = G.pose(kind, sc, 0.0, 0.0, drop=drop)
+            hd = G.world_point(mdl, "wheel", (cx, G.HUB_Y, 0.0), pd)
+            su = G.world_point(mdl, "spring_u", (6.0, G.SLOT_TOP, 0.0), pd)
+            want = G.anchor_y(kind) * 16 - (k["travel"] - sc) * 16 - drop
+            check(abs(hd[1] - want) < 1e-9 and abs(su[1] - (G.SLOT_TOP - drop)) < 1e-9,
+                  f"{kind}: 下移 {drop:g} px 时画面轮心 = 物理轮心 − 下移，弹簧铰点跟着平移")
         # 转向绕轮心：满舵时轮心不动、胎面最低点仍在轮心正下方 r
         st = math.radians(k["steer_deg"])
         h = G.world_point(mdl, "wheel", (cx, G.HUB_Y, 0.0), G.pose(kind, sc, st, 0.9))
@@ -160,6 +168,13 @@ def kinematics(G):
         check(ft and abs(min(ft) - (G.HUB_Y - G.FLAT_RADIUS * R)) < 1e-9 and abs(max(ft) - (G.HUB_Y + R)) < 1e-9
               and fr and rim_out < G.FLAT_RADIUS * R and {"flat_rim", "flat_tire"} <= bones,
               f"{kind}: 爆胎胶皮最低点在轮心下 {G.FLAT_RADIUS:g}·r、最高点在轮心上 r；钢圈外接圆 {rim_out:.2f} px < 接地 {G.FLAT_RADIUS * R:.2f} px")
+
+
+def drop_render_same(G):
+    rend = (SRC / "client/CarTireRenderer.java").read_text(encoding="utf-8")
+    check('posY(model, "carrier", p.carrierPosY - p.dropPx);' in rend and 'posY(model, "spring_u", -p.dropPx);' in rend
+          and 'posY(model, "spring_l", -p.dropPx);' in rend and "drop_arm" not in rend,
+          "渲染器下移 = geometry.bone_rot：托架 posY − 下移、上下弹簧 posY = −下移；没有竖臂（用户 10-31）")
 
 
 def flat_radius_same(G):
@@ -231,6 +246,7 @@ def main():
     java_parity(G, args.jdk or os.environ.get("JAVA_HOME"))
     kinematics(G)
     flat_radius_same(G)
+    drop_render_same(G)
     resources(G)
     wiring()
     fails = [l for ok, l in results if not ok]

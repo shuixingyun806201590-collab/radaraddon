@@ -3713,7 +3713,7 @@ public class TrackSimProbe {
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
+        "WheelSpec", "WheelTune", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
         "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates", "WheelColumnMemo", "TrackBeltSpeed",
         "TrackChainPbd", "TrackLoopCache"]
 

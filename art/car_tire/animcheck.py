@@ -44,7 +44,8 @@ def sat_depth(a, b):
 
 
 def poses(kind):
-    """(名字, 压缩 m, 转角 rad, 滚转 rad)。压缩从满伸长（0）到托架顶到滑槽顶；滚转 0..90°（8 边形周期 45°、16 边形 22.5°）。"""
+    """(名字, 压缩 m, 转角 rad, 滚转 rad, 下移 px)。压缩从满伸长（0）到托架顶到滑槽顶；滚转 0..90°（8 边形周期 45°、16 边形 22.5°）；
+    TU-1 下移 0 全扫，G.DROP_CHECK（≥ 16 px，整套悬挂已在方块下面）少扫滚转。"""
     k = G.KINDS[kind]
     sc = G.static_comp(kind)
     top = sc + G.SLOT_PX / G.PX
@@ -55,7 +56,11 @@ def poses(kind):
         for s in (-steer, -steer / 2, 0.0, steer / 2, steer):
             for si in range(7):
                 spin = math.radians(15.0 * si)
-                out.append((f"comp={comp:.3f} steer={math.degrees(s):+.1f} spin={15 * si}", comp, s, spin))
+                out.append((f"comp={comp:.3f} steer={math.degrees(s):+.1f} spin={15 * si}", comp, s, spin, 0.0))
+            for drop in G.DROP_CHECK:
+                for si in (0, 3):
+                    spin = math.radians(15.0 * si)
+                    out.append((f"comp={comp:.3f} steer={math.degrees(s):+.1f} spin={15 * si} drop={drop:g}", comp, s, spin, drop))
     return out
 
 
@@ -76,8 +81,8 @@ def check_state(kind, state, verbose=False):
     bones = [c["bone"] for c in cubes]
     problems = []
     worst = {}
-    for name, comp, steer, spin in poses(kind):
-        p = G.pose(kind, comp, steer, spin)
+    for name, comp, steer, spin, drop in poses(kind):
+        p = G.pose(kind, comp, steer, spin, drop=drop)
         ob = G.obbs(cubes, G.bone_frames(mdl, p))
         rad = [math.sqrt(sum(h * h for h in o[3])) for o in ob]
         hidden = [G.bone_scale_y(c["bone"], p) < 0.05 for c in cubes]  # 渲染器把压扁的弹簧藏起来
@@ -93,7 +98,7 @@ def check_state(kind, state, verbose=False):
                     w = (parts[i], parts[j])
                     if dep > worst.get(w, (0, ""))[0]:
                         worst[w] = (dep, name)
-        for a, b in joints:
+        for a, b in (joints if not drop else tuple(j for j in joints if "casing" not in j)):  # 下移后弹簧离开机壳（不画连接件）
             key = frozenset((a, b))
             ha = any(hidden[i] for i in range(len(cubes)) if parts[i] in (a, b))
             if not ha and touch.get(key, -1e9) < -TOUCH:
@@ -108,9 +113,10 @@ def check_state(kind, state, verbose=False):
     def rendered(i, fi):
         return i not in casing_faces or face_ids[fi] in casing_faces[i]
 
-    for name, comp, steer in (("static", sc, 0.0), ("full_steer", sc, math.radians(G.KINDS[kind]["steer_deg"])),
-                              ("bump", sc + G.SLOT_PX / G.PX, 0.0)):
-        p = G.pose(kind, comp, steer, 0.3)
+    for name, comp, steer, drop in (("static", sc, 0.0, 0.0), ("full_steer", sc, math.radians(G.KINDS[kind]["steer_deg"]), 0.0),
+                                    ("bump", sc + G.SLOT_PX / G.PX, 0.0, 0.0), ("drop16", sc, 0.0, 16.0),
+                                    ("drop50_steer", sc, math.radians(G.KINDS[kind]["steer_deg"]), 50.0)):
+        p = G.pose(kind, comp, steer, 0.3, drop=drop)
         ob = G.obbs(cubes, G.bone_frames(mdl, p))
         for area, i, fi, j, fj, ctr in find(ob, rendered=rendered):
             problems.append(f"{kind}/{state} [{name}]: ZFIGHT {parts[i]}#{i} {FACE_NAME[fi]} × {parts[j]}#{j} {FACE_NAME[fj]} "

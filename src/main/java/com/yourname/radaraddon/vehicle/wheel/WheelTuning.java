@@ -101,6 +101,11 @@ public final class WheelTuning {
 	public static final double STRESS_MAX = 256.0;
 	/** 支柱加长：最多 3 格（m），液压伸缩速度 0.5 m/s（停在地上调长短会把飞机平稳顶起/放低，不弹）。 */
 	public static final double STRUT_EXT_MAX = 3.0;
+	/**
+	 * 物理接受的轮子整体下伸上限 m（{@link WheelCommand#extension} 夹在 0..这个）：起落架加长自己仍按 {@link #STRUT_EXT_MAX}（界面 / 画面），
+	 * TU-1 汽车胎下移 50 px、履带负重轮整组下移（扳手不封顶，防出错夹 32 格）也走 extension，原来一律夹到 3 m（50 px 只抬了 48 px）。
+	 */
+	public static final double EXTENSION_MAX = 33.0;
 	public static final double STRUT_EXT_SPEED = 0.5;
 	/** 收起前加长段先缩回 0 的速度（m/s，空中无载）：3 格 2 s。 */
 	public static final double STRUT_STOW_SPEED = 1.5;

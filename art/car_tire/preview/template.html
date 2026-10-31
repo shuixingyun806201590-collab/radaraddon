@@ -83,6 +83,7 @@ footer { margin-top: 14px; }
       <div class="field"><label for="rpm">传动杆</label><input type="range" id="rpm" min="-256" max="256" step="8" value="-64"><output id="rpmOut"></output></div>
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="35"><output id="compOut"></output></div>
       <div class="field"><label for="steer">转向</label><input type="range" id="steer" min="-100" max="100" value="0"><output id="steerOut"></output></div>
+      <div class="field"><label for="drop">下移</label><input type="range" id="drop" min="0" max="50" value="0"><output id="dropOut"></output></div>
       <p class="note">方块是一格 Create 机壳驱动单元，<b>内侧面</b>接传动杆（图中灰色方轴），轮胎挂在外侧。轮子与轴同转速（直驱），按真实滚动方向：同一根横轴两端的左右轮胎一起往前滚。减震时托架在外侧滑槽里上下滑、上下弹簧伸缩；转向绕轮心（主销在轮心），满舵时胎侧扫进机壳前后两角的轮拱缺口。车头 = 图中 −Z（蓝色箭头）。</p>
       <table class="read" id="specs"></table>
     </section>
@@ -234,6 +235,9 @@ function applyPose(t, p) {
   }
   B.steer.rotation.y = p.steer;
   B.wheel.rotation.x = p.wheel;
+  // TU-1 下移：托架 + 上下弹簧（连轮子）整体往下平移 drop px，机壳不动、不画连接件（同 CarTireRenderer）
+  const drop = p.drop || 0;
+  for (const n of ["carrier", "spring_u", "spring_l"]) B[n].position.y -= drop;
   // WD-1 爆胎：钢圈 flat_rim 照转、不变形；胶皮 flat_tire 不转（底部压平、下半圈鼓出）；原轮子不画（同 CarTireRenderer）
   const flat = !!p.flat;
   B.wheel.visible = !flat;
@@ -314,9 +318,11 @@ function updateBench(dt) {
   B.spin += v / p.radius * dt;               // 前滚为正
   const local = B.right ? B.shaftAngle : -B.shaftAngle;  // 左侧模型绕 Y 转了 180°：本地 +X = 世界 −X
   B.tire.shaft.rotation.x = local; B.extShaft.rotation.x = local;
-  applyPose(B.tire, Object.assign(pose(B.kind, B.comp, steer, B.spin, B.right), { flat: B.flat }));
+  const drop = +document.getElementById("drop").value;
+  document.getElementById("dropOut").textContent = drop + " px";
+  applyPose(B.tire, Object.assign(pose(B.kind, B.comp, steer, B.spin, B.right), { flat: B.flat, drop }));
   // 地面跟着轮底（减震压缩 = 车身相对轮子下沉）
-  B.ground.position.y = 0.5 - p.radius * (B.flat ? C.FLAT_RADIUS : 1) + (B.comp - p.sag * p.travel);
+  B.ground.position.y = 0.5 - p.radius * (B.flat ? C.FLAT_RADIUS : 1) + (B.comp - p.sag * p.travel) - drop / 16;
   document.getElementById("rpmOut").textContent = rpm + " RPM";
   document.getElementById("compOut").textContent = (B.comp * 100).toFixed(0) + " cm";
   document.getElementById("steerOut").textContent = (Math.abs(steer) * 180 / Math.PI).toFixed(0) + "°" + (steer < 0 ? " 左" : steer > 0 ? " 右" : "");

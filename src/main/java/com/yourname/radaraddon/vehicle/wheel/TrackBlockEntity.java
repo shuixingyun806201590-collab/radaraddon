@@ -2,6 +2,8 @@ package com.yourname.radaraddon.vehicle.wheel;
 
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.network.WheelVisualEntry;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -158,6 +160,31 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	@Override
 	public WheelKind kind() {
 		return kind;
+	}
+
+	/** TU-1 调校数值框：外侧面、顶面正中；只拿扳手时出框（顶面要放车体方块，空手 / 拿方块右键照常；顶面潜行右键仍是液气档位）。 */
+	@Override
+	protected ValueBoxTransform tuneSlot() {
+		return new CenteredSideValueBoxTransform((state, dir) -> dir == Direction.UP
+				|| state.getBlock() instanceof TrackBlock && dir == CarTireBlock.outboard(state));
+	}
+
+	/**
+	 * TU-1 改一格的第 {@code row} 行 = 整排每格只改这一行（同 {@code TrackAdjust} 换悬挂样式的写法）；别的行各格保持自己的
+	 * （新补的格先照邻格抄，见 {@link #inheritBogie}）。
+	 */
+	@Override
+	protected void onTuneChanged(int row, WheelTune next) {
+		if (!VsPhysics.isLiveLevel(level) || !(getBlockState().getBlock() instanceof TrackBlock)) {
+			super.onTuneChanged(row, next);
+			return;
+		}
+		int step = next.step(row);
+		for (BlockPos p : TrackAdjust.row(level, worldPosition)) {
+			if (level.getBlockEntity(p) instanceof TrackBlockEntity t) t.applyTune(t.tune().with(row, step));
+		}
+		long ship = boundShipId();
+		if (ship > 0) VsPhysics.wakeById(ship);
 	}
 
 	/** 履带在车的右侧（渲染：左侧模型绕 Y 转 180°）。 */
@@ -914,7 +941,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (ship > 0) VsPhysics.wakeById(ship);
 	}
 
-	/** 新放的格（没读到过 TrackBogie）：照同排相邻格（先车头方向、再车尾方向，要已经定了的）抄一份样式，只做一次。 */
+	/** 新放的格（没读到过 TrackBogie）：照同排相邻格（先车头方向、再车尾方向，要已经定了的）抄一份样式和 TU-1 调校，只做一次。 */
 	private void inheritBogie() {
 		bogieKnown = true;
 		BlockState s = getBlockState();
@@ -924,6 +951,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		BlockEntity b = s.getValue(TrackBlock.BACK) ? level.getBlockEntity(worldPosition.relative(f.getOpposite())) : null;
 		TrackBlockEntity src = a instanceof TrackBlockEntity t && t.bogieKnown ? t : b instanceof TrackBlockEntity t2 && t2.bogieKnown ? t2 : null;
 		if (src != null && src.bogie) setBogie(true);
+		if (src != null && !src.tune().equals(tune())) applyTune(src.tune());  // TU-1：调校也照邻格抄（不然补的那格比整排软 / 滑）
 	}
 
 	/** 本格在本排是第几格（0 = 车头格 … rowCells−1 = 排尾格）。 */

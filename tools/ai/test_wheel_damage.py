@@ -175,7 +175,7 @@ public class WheelDamageProbe {
 '''
 
 # 直接编译的生产类；其余纯 Java 依赖（TrackDamage / TrackPose / WheelGround …）由 javac 按 -sourcepath 自己找（引到 MC 类就编译失败 = 不纯）
-PURE = ["WheelDamage", "WheelRepair", "WheelSpec", "WheelCommand", "WheelTuning"]
+PURE = ["WheelDamage", "WheelRepair", "WheelSpec", "WheelTune", "WheelCommand", "WheelTuning"]
 
 
 # ----------------------------------------------------------------------------------------------------------------- 2. 存档单测（真实方法体 + CompoundTag 替身）

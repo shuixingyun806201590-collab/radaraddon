@@ -699,7 +699,7 @@ def bogie_checks(G, jdk):
         check(False, "javac available for TrackBogie checks")
         return
     java = str(Path(javac).with_name("java" + suffix))
-    src = [WHEEL / f"{n}.java" for n in PURE + ["TrackBogie", "WheelSpec", "WheelCommand", "WheelGround", "WheelContact", "WheelHeightProbe"]]
+    src = [WHEEL / f"{n}.java" for n in PURE + ["TrackBogie", "WheelSpec", "WheelTune", "WheelCommand", "WheelGround", "WheelContact", "WheelHeightProbe"]]
     with tempfile.TemporaryDirectory(prefix="radar-track-bogie-") as folder:
         h = Path(folder) / "TrackBogieCheck.java"
         h.write_text(BOGIE_HARNESS, encoding="utf-8")
