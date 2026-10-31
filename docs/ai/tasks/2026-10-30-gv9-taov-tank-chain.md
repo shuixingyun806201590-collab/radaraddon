@@ -92,6 +92,9 @@ GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create
 - 其余地面台（共用车轮求解器 / 建造源码）：`test_ground_ai` 189、`test_ground_chain` 134、`test_ground_tac` 208、`test_ground_campaign` 126（含变异）全过；`workspace.py check` PASS。
 - 编译：Forge 类路径 + 按 0.7.21 签名写的 `ICannonAccess` 替身，改动的 10 个文件 0 错；`OrdinanceTelBlockEntity` 也 0 错（它实现了替身全部方法 = 与 0.7.2 编译 jar 的接口一致）；其余错误是本机缺 geckolib / TAOV jar 的既有错。**整包编译交 Grok**。
 
+- 合入 integrate `8e3f6f20`（WP-1 P1–P4 车轮性能；冲突只在 `WheelGround` 窗口夹取，改到 P4 的 `closestInto`）后重跑：`test_track_sim` 9985 门挂 47，与 integrate 头同机同脚本（9974 门挂 47）逐条相同，新增 11 门全过；车轮 6 台、`test_track_assets` 618、gunnery 90 / 变异 15、blueprint 59 / 变异 20、ai 189、chain 134、tac 208、campaign 126、nav 60/60 全过；改动文件 + `VsWheelInducer` 编译 0 错；`workspace.py check` PASS。
+- 文件范围（与 WP-1 共用，已在其合并之上改）：`vehicle/wheel/WheelTuning`、`TrackBogie`、`WheelVehicleSolver`、`WheelGround`；`ai/ground/body/GroundTaovTurret`（新）、`GroundTankBuild`、`GroundTurretProbe`；`ai/ground/gun/GroundMountServo`、`GroundTurretMount`、`GroundTankAdopt`。
+
 **还没做 / 不保证**：`/cai spawn` 的船没有 GV-4（只有战役建 `GroundTacUnit`）→ 不会自己开车找人打，`adopt` 后只有火控；炮塔在服务端不转（TAOV 设计，只客户端按炮座 yaw 画）；`deleteHull` 拆炮座后 companion 来不及在同 tick 拆（船随即删除）。
 
 **用户实机步骤（需要含本阶段的 jar）**
