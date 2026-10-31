@@ -1,7 +1,10 @@
 package com.yourname.radaraddon.campaign.road;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** A zone's road network: vertices, edges, and the vertex-set signature the plan was made for. Pure data. */
 public final class RoadGraph {
@@ -15,6 +18,8 @@ public final class RoadGraph {
     public int planExpansions, planProbes;
     private RoadMask blockMask;
     private int blockMaskHalf = -1;
+    private RoadMask hardMask;
+    private int hardMaskHalf = -1;
 
     public RoadVertex vertex(int id) {
         for (RoadVertex v : vertices) if (v.id == id) return v;
@@ -93,8 +98,53 @@ public final class RoadGraph {
         return m;
     }
 
+    /** Per-block mask of the hard width (pavement and shoulders; deck and rails on a bridge) of every usable edge: where roadside
+     *  dressing must not stand (RD-3 round 10: a lamp of one road on the lane of a branch joining it, or on its own shoulder where
+     *  a bend's cross-sections round onto the lamp's column). Rasterised the way RoadSection lays the body: rounded cross-sections,
+     *  then every column at most its 4-neighbour's lateral + 1 (RoadSection's curve gap closing and missed-column passes; taken to
+     *  the fixpoint over the whole edge, so a superset of what the sections build). Cached until invalidate(). */
+    public RoadMask hardMask(RoadParams p) {
+        int key = p.halfWidth * 64 + p.shoulders();
+        if (hardMask != null && hardMaskHalf == key) return hardMask;
+        RoadMask m = new RoadMask();
+        for (RoadEdge e : edges) {
+            if (!e.usable()) continue;
+            RoadLine line = RoadCenterline.build(e, p);
+            Map<Long, int[]> cols = new HashMap<>();   // column -> {lateral, hard, x, z}
+            ArrayDeque<int[]> work = new ArrayDeque<>();
+            for (int i = 0; i < line.n; i++) {
+                if (!RoadKind.built(line.kind[i])) continue;
+                int hard = RoadKind.elevated(line.kind[i]) ? p.halfWidth + 3 : p.halfWidth + p.shoulders();
+                double nx = -line.dz[i], nz = line.dx[i];
+                for (int l = -hard; l <= hard; l++)
+                    lower(cols, work, (int) Math.round(line.x[i] + nx * l), (int) Math.round(line.z[i] + nz * l), Math.abs(l), hard);
+            }
+            while (!work.isEmpty()) {
+                int[] c = work.poll();
+                if (c[0] >= c[1]) continue;
+                lower(cols, work, c[2] + 1, c[3], c[0] + 1, c[1]);
+                lower(cols, work, c[2] - 1, c[3], c[0] + 1, c[1]);
+                lower(cols, work, c[2], c[3] + 1, c[0] + 1, c[1]);
+                lower(cols, work, c[2], c[3] - 1, c[0] + 1, c[1]);
+            }
+            for (int[] c : cols.values()) if (c[0] <= c[1]) m.set(c[2], c[3]);
+        }
+        hardMask = m;
+        hardMaskHalf = key;
+        return m;
+    }
+
+    private static void lower(Map<Long, int[]> cols, ArrayDeque<int[]> work, int x, int z, int lateral, int hard) {
+        if (lateral > hard) return;
+        long k = ((long) x << 32) ^ (z & 0xffffffffL);
+        int[] c = cols.get(k);
+        if (c == null) { c = new int[]{lateral, hard, x, z}; cols.put(k, c); work.add(c); }
+        else if (lateral < c[0]) { c[0] = lateral; c[1] = Math.max(c[1], hard); work.add(c); }
+    }
+
     public void invalidate() {
         blockMask = null;
+        hardMask = null;
     }
 
     public RoadGraph copy() {

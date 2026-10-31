@@ -175,7 +175,9 @@ public final class RoadParams {
              *  cross-sections on a diagonal are left standing (pillars in the cut). */
             MUT_SHORT_BATTER = 22,
             /** RD-3 round 9: no dressing (one pavement material, bare cut ground, no lamps, signs, lights, rest stops, walls, checkpoints). */
-            MUT_PLAIN = 23;
+            MUT_PLAIN = 23,
+            /** RD-3 round 10: dressing ignores the other roads (a lamp post of one road on the lane of a branch that joins it). */
+            MUT_DRESS_ON_ROADS = 24;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {
