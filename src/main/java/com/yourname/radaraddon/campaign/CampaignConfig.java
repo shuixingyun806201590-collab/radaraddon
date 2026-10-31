@@ -59,9 +59,11 @@ public final class CampaignConfig {
         // pm_chaff 实体战役飞机的箔条骗走玩家雷达空空弹的概率倍率，且每枚诱饵只掷一次（旧：每 tick 重掷，4 枚约 38%/tick，几乎必被骗）。
         Map.entry("pm_chaff",PlayerAirFeel.CHAFF),
         // 控制区路网（RD-1，用户 10-29）：roads=1 规划并施工节点间道路/桥；road_blocks_tick = 施工每 tick 最多放置/清除的方块数（只在已加载区块）。
-        Map.entry("roads",1d),Map.entry("road_blocks_tick",160d),
+        // 10-31 用户（spark 0.1.5.3 卡服）：默认关，/campaign config roads 1 打开。
+        Map.entry("roads",0d),Map.entry("road_blocks_tick",160d),
         // 地面 AI 坦克（GV-5，PL-007）：1 = 节点 T-72 换成真会开的 VS 坦克（CampaignGroundTanks），0 = 回退旧的静态方块 T-72（同一批战役单位，平滑切换）。
-        Map.entry("ground_ai",1d));
+        // 10-31 用户：默认关（避免卡服），/campaign config ground_ai 1 打开。
+        Map.entry("ground_ai",0d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -81,7 +83,7 @@ public final class CampaignConfig {
     }
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);t.putInt("cfg_ver",CFG_VER);return t;}
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。 */
-    static final int CFG_VER=1;
+    static final int CFG_VER=2;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
     static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     private static boolean validValue(String key,double value){
@@ -108,6 +110,9 @@ public final class CampaignConfig {
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
         // 10-19: real TAOV aircraft appear within 1800 blocks (user); saves still on the old 3000/3600 defaults move over.
         if(t.getInt("cfg_ver")<1&&get("materialize")==3000d&&get("virtualize")==3600d){values.put("materialize",1800d);values.put("virtualize",2400d);}
+        // cfg 2 (user 10-31, spark 0.1.5.3): control-zone ground AI tanks and road generation off once for existing saves; the
+        // config command turns them back on and the choice is then kept (saved with cfg_ver 2).
+        if(t.getInt("cfg_ver")<2){values.put("ground_ai",0d);values.put("roads",0d);}
         if(get("virtualize")<=get("materialize")){values.put("materialize",1800d);values.put("virtualize",2400d);}
         if(get("patrol_min")>get("patrol_max")){values.put("patrol_min",480d);values.put("patrol_max",900d);}
         if(get("shell_near")>=get("shell_far")){values.put("shell_near",1500d);values.put("shell_far",3500d);}
