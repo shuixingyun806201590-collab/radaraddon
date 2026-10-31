@@ -217,6 +217,13 @@
   - GPT 进场检查改用 `RoadKind.pavement(kind) || kind == OP_SHOULDER`，施工时与构建器一样带全网遮罩。
   - `test_campaign_road_runtime.py` 的桩补上 RD-3 第 7–9 轮用到的 API。
   - 结果：road_checks 生产 543 门 0 失败、变异 26/26；建筑群、建筑弹痕、道路运行时、炮位布局、建筑群布局、集群、防御工事、生成退避 8 个测试通过；路网文件 javac 只剩 Forge 符号。
+- 整合交付分支 `feat/rd3-villages-merge`（起点 `integrate-20261014@088cc98e`，合入 `merge/rd3-villages@56a45968`，无冲突）：
+  - 树哈希 `59ab5e0a` 与试合并相同：road_checks 生产 543 门 0 失败、变异 26/26（含 GPT 两项进场连通）。
+  - test_campaign_villages / clusters / battery_layout / fortifications PASS（各自变异被杀）。
+  - village_scars：生产 0，两个变异各为 1，即被杀。
+  - road_runtime：16 项 + 变异 3/3。
+  - test_ground_nav 60/0，test_ground_campaign 126 门全过；workspace check PASS。
+  - 进场检查没有放宽：连通判定仍按 4 邻格、高差 ≤1；只是把同为行车路面的城镇/野路铺装算进去。另验证留两格净空时 3 个进场口也全部连通。
 
 顺带：本分支第二轮遗留的 `CampaignRoadBuilder` 注释吞语句错误（integrate 已由 6e073c50 修复），按同样写法修正，避免合并时再带回去。
 
