@@ -142,6 +142,30 @@ def kinematics(G):
               f"{kind}: 方块只绕 X 转 0 / ±22.5 / ±45°（物品模型合法）")
         bones = {b["name"] for b in mdl.bones}
         check({"root", "carrier", "steer", "wheel", "spring_u", "spring_l"} <= bones, f"{kind}: 骨骼齐全")
+        # WD-1 B2 爆胎模型：胶皮 flat_tire 最低点 = 轮心下 FLAT_RADIUS · r（= 物理接地），最高点 = 轮心上 r（上半圈同正常轮胎）；
+        # 钢圈 flat_rim 外接圆在接地线以上（转到哪个角度都不碰地）
+        def ys(part):
+            out = []
+            for c in mdl.cubes:
+                if c["part"] != part:
+                    continue
+                rx = G._rx(math.radians(c["rot"][0]))
+                for i in range(8):
+                    v = [c["min"][a] + (c["size"][a] if (i >> a) & 1 else 0.0) for a in range(3)]
+                    d = G.mv(rx, [v[a] - c["pivot"][a] for a in range(3)])
+                    out.append(c["pivot"][1] + d[1])
+            return out
+        ft, fr = ys("flat_tire"), ys("flat_rim")
+        rim_out = G.RIM_FRAC * R / math.cos(math.pi / k["sides"])
+        check(ft and abs(min(ft) - (G.HUB_Y - G.FLAT_RADIUS * R)) < 1e-9 and abs(max(ft) - (G.HUB_Y + R)) < 1e-9
+              and fr and rim_out < G.FLAT_RADIUS * R and {"flat_rim", "flat_tire"} <= bones,
+              f"{kind}: 爆胎胶皮最低点在轮心下 {G.FLAT_RADIUS:g}·r、最高点在轮心上 r；钢圈外接圆 {rim_out:.2f} px < 接地 {G.FLAT_RADIUS * R:.2f} px")
+
+
+def flat_radius_same(G):
+    tun = (SRC / "vehicle/wheel/WheelTuning.java").read_text(encoding="utf-8")
+    m = re.search(r"public static final double FLAT_RADIUS = ([0-9.]+)", tun)
+    check(m is not None and float(m.group(1)) == G.FLAT_RADIUS, "art/car_tire/geometry.py FLAT_RADIUS = WheelTuning.FLAT_RADIUS（画面接地 = 物理接地）")
 
 
 def resources(G):
@@ -206,6 +230,7 @@ def main():
     check(not probs, f"animcheck：穿模 / 脱开 / 闪烁 {len(probs)} 条")
     java_parity(G, args.jdk or os.environ.get("JAVA_HOME"))
     kinematics(G)
+    flat_radius_same(G)
     resources(G)
     wiring()
     fails = [l for ok, l in results if not ok]

@@ -722,8 +722,28 @@ def part_b(root, javac, java, verbose):
           "半宽表（WheelDebris.wheelWidthPx）与 art/car_tire/geometry.py KINDS.width、art/landing_gear/geometry.py KINDS.wheel_w（有的那 5 种）、"
           "12 份 geo 资源里机轮骨骼的胎面宽逐值相同" + (f"：{bad}" if bad else ""))
     # --- 3. 渲染契约
-    for name, bones in (("CarTireRenderer", ("wheel",)), ("LandingGearRenderer", ("wheel", "wheel_l", "wheel_r", "wheel_1", "wheel_2", "wheel_3", "wheel_4",
-                                                                                  "wheel_5", "wheel_6"))):
+    # 汽车轮胎（WD-1 B2）：爆胎换画模型里另一套骨骼 flat_rim（钢圈不变形、跟 wheel 同角滚转）+ flat_tire（瘪胎不转），不再压扁 wheel
+    rend = read(root, "client/CarTireRenderer.java")
+    rr = method(rend, "public void renderRecursively(")
+    body = strip(rr)
+    sh = strip(method(rend, "static boolean shows(int wheelState, boolean flatBone)"))
+    pre = method(rend, "public void preRender(")
+    geo_ok = True
+    for f in sorted((root / "src/main/resources/assets/radaraddon/geo").glob("car_tire_*.geo.json")):
+        bs = {b["name"]: b for b in json.loads(f.read_text(encoding="utf-8"))["minecraft:geometry"][0]["bones"]}
+        geo_ok &= all(n in bs and bs[n].get("parent") == "steer" and bs[n].get("cubes") for n in ("wheel", "flat_rim", "flat_tire"))
+    check("@Override" in rend[rend.find("public void renderRecursively(") - 20:rend.find("public void renderRecursively(")]
+          and 'WHEEL = "wheel", FLAT_RIM = "flat_rim", FLAT_TIRE = "flat_tire"' in rend
+          and "boolean normal = WHEEL.equals(name), flat = FLAT_RIM.equals(name) || FLAT_TIRE.equals(name);" in rr
+          and "if (!shows(be.wheelState(), flat)) return;" in rr and "TrackRenderer.shade(Math.min(be.tireHp(), be.hubHp()))" in rr
+          and "red * s, green * s, blue * s, alpha);" in rr
+          and "if (wheelState == WheelDamage.GONE) return false;" in sh and "return flatBone == (wheelState == WheelDamage.FLAT);" in sh
+          and 'rotX(model, "wheel", p.wheelRotX);' in pre and 'rotX(model, "flat_rim", p.wheelRotX);' in pre
+          and "setScaleY" not in body and "setHidden" not in body and "poseStack.scale" not in body and geo_ok,
+          "CarTireRenderer.renderRecursively：正常画 wheel、爆胎画 flat_rim + flat_tire（钢圈跟 wheel 同角滚转，胶皮不转；不压扁、不 setHidden 共用模型）、"
+          "打飞都不画，画的按 min(轮胎, 轮毂) 变暗；三份 car_tire geo 都有这三根骨骼（父骨骼 steer）")
+    for name, bones in (("LandingGearRenderer", ("wheel", "wheel_l", "wheel_r", "wheel_1", "wheel_2", "wheel_3", "wheel_4",
+                                                 "wheel_5", "wheel_6")),):
         rend = read(root, f"client/{name}.java")
         rr = method(rend, "public void renderRecursively(")
         body = strip(rr)
