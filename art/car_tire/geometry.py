@@ -31,6 +31,10 @@ NOTCH_Z, NOTCH_X = 3.5, 5.0
 CARRIER_X = (4.1, 8.3)
 CARRIER_Z = 2.4
 AXLE_R = 1.0
+# TU-1 汽车胎下移（数值框"高度" 0..50 px = 物理 extension）：整套悬挂（托架 + 上下弹簧）连同轮子整体往下平移 D px，
+# 机壳（方块模型）不动、中间不画连接件（用户 10-31：不要竖臂，悬挂和轮子的模型在下面即可——方块埋在车体里）。
+# D 1..15 px 时托架 / 弹簧会穿进机壳底板（藏在车体里），animcheck 只查 0 和 DROP_CHECK（≥ 16 px，整套已在方块下面）。
+DROP_CHECK = (16.0, 50.0)
 # 弹簧：3 片 + 中心杆
 SPRING_X = (4.4, 7.6)
 SPRING_Z = 2.0
@@ -338,16 +342,19 @@ def hub_offset_px(kind, compression):
     return max(-SLOT_PX, min(SLOT_PX, off))
 
 
-def pose(kind, compression, steer, spin, right=True):
+def pose(kind, compression, steer, spin, right=True, drop=0.0):
+    """drop：TU-1 下移 px（≥ 0）：托架 + 上下弹簧（连轮子）整体往下平移（CarTirePose.dropPx）。"""
     off = hub_offset_px(kind, compression)
     return {"carrier": off, "spring_u": (SLOT_PX - off) / SLOT_PX, "spring_l": (SLOT_PX + off) / SLOT_PX,
-            "steer": -steer, "wheel": -spin if right else spin}
+            "steer": -steer, "wheel": -spin if right else spin, "drop": max(0.0, drop)}
 
 
 def bone_rot(name, p):
     """(rx, ry, rz, posY px)：GeckoLib 骨骼约定（模型空间右手）。"""
     if name == "carrier":
-        return 0.0, 0.0, 0.0, p["carrier"]
+        return 0.0, 0.0, 0.0, p["carrier"] - p.get("drop", 0.0)
+    if name in ("spring_u", "spring_l"):
+        return 0.0, 0.0, 0.0, -p.get("drop", 0.0)
     if name == "steer":
         return 0.0, p["steer"], 0.0, 0.0
     if name in ("wheel", "flat_rim"):  # WD-1 爆胎钢圈跟轮子同转；胶皮 flat_tire 不转

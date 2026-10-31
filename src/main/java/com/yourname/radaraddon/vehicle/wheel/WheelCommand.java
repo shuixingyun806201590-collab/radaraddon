@@ -11,7 +11,7 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param deployed   0..1 起落架放下程度（1 = 放下锁定；&lt;0.02 视为收起，无地面力）
  * @param driveSpeed Create 给的目标地速 m/s（沿车头，正 = 前进）；NaN = 没接动力 / 停转 / 过载 → 自由滚动
  * @param driveAccel 玩家设定的加速度 m/s²（只在有 driveSpeed 时用）
- * @param extension  支柱加长 m（0..{@link WheelTuning#STRUT_EXT_MAX}，玩家设定、液压限速伸缩）：轮子整体再往下伸这么多
+ * @param extension  支柱加长 m（0..{@link WheelTuning#EXTENSION_MAX}；起落架加长 0..{@link WheelTuning#STRUT_EXT_MAX}、液压限速伸缩；TU-1 汽车胎 / 履带下移）：轮子整体再往下伸这么多
  * @param caster     EM-1 R4：前轮挂在弹射器上时自由随动（真机放下弹射杆即断开前轮转向）：轮子没有侧向力、转角 = 这个值 rad
  *                   （右正，= 机头相对轨道偏航取反，轮子和弹射杆顺着轨道）；NaN = 正常转向
  * @param track      TR-4 履带损伤标志（{@link TrackDamage#flags}）：{@link #TRACK_NO_DRIVE} 不驱动不刹车、{@link #TRACK_BARE} 履带甩掉
@@ -43,7 +43,7 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 	}
 
 	public WheelCommand {
-		extension = Double.isFinite(extension) ? WheelTuning.clamp(extension, 0.0, WheelTuning.STRUT_EXT_MAX) : 0.0;
+		extension = Double.isFinite(extension) ? WheelTuning.clamp(extension, 0.0, WheelTuning.EXTENSION_MAX) : 0.0;
 		brake = Double.isFinite(brake) ? WheelTuning.clamp01(brake) : 0.0;
 		steer = Double.isFinite(steer) ? WheelTuning.clamp(steer, -1, 1) : 0.0;
 		deployed = Double.isFinite(deployed) ? WheelTuning.clamp01(deployed) : 1.0;

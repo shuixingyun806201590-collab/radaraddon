@@ -340,9 +340,12 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		if (t != null) t.setTune(next);
 	}
 
-	/** 数值框 / 剪贴板改了第 {@code row} 行（服务端）：默认只改本格；履带格整排同改（{@code TrackBlockEntity} 覆盖）。 */
+	/** 数值框 / 剪贴板改了第 {@code row} 行（服务端）：默认只改本格并唤醒船；履带格整排同改（{@code TrackBlockEntity} 覆盖）。 */
 	protected void onTuneChanged(int row, WheelTune next) {
+		if (!VsPhysics.isLiveLevel(level)) return;
 		applyTune(next);
+		long ship = boundShipId();
+		if (ship > 0) VsPhysics.wakeById(ship);
 	}
 
 	/** 本格当前挂在哪艘船上（服务端；0 = 不在船上）。 */

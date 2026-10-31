@@ -7,8 +7,8 @@ package com.yourname.radaraddon.vehicle.wheel;
  *   <li>抓地 = 档位 / 20（下限 1 档 = 5%，默认 20 = 100%，满 50 = 250%）：乘到抓地上限与履带驱动牵引上；</li>
  *   <li>刹车力 = 档位 / 50（0%..100%，默认 50）：乘到刹车量（红石 0..15 → 0..1）上；</li>
  *   <li>悬挂硬度 = 档位 / 10（下限 2 档 = ×0.2，默认 10 = ×1，满 ×5）：乘到弹簧刚度上（阻尼按刚度现算，跟着走）；</li>
- *   <li>高度：履带 = 档位 px 整排下沉（{@code TrackAdjust.setRowDrop}，不经这里的物理）；汽车轮胎 = 弹簧预载
- *       档位 / 50 × {@link #PRELOAD_MAX} × 静下沉（m）。</li>
+ *   <li>高度（只汽车轮胎）：档位 = 轮子整组下移 px（0..50，用户 10-31「轮胎也要可以向下 50px」）→ 物理 extension = px / 16 m，
+ *       画面同一个数（{@code CarTirePose.dropPx}）。履带没有这一行：负重轮上下移走扳手（TU-1 A′，量程不封顶）。</li>
  * </ul>
  * 默认档位算出来正好 1.0 / 0（整数 / 整数），乘上去逐位不变。
  */
@@ -16,8 +16,6 @@ public final class WheelTune {
 	public static final int STEPS = 50, MILESTONE = 10;
 	public static final int GRIP = 0, BRAKE = 1, STIFF = 2, HEIGHT = 3, ROWS = 4;
 	public static final int GRIP_DEFAULT = 20, BRAKE_DEFAULT = 50, STIFF_DEFAULT = 10, HEIGHT_DEFAULT = 0;
-	/** 汽车胎预载上限：静下沉的 90%（满档时静载下轮子差一点伸满，留点回弹）。 */
-	public static final double PRELOAD_MAX = 0.9;
 	public static final WheelTune DEFAULT = new WheelTune(GRIP_DEFAULT, BRAKE_DEFAULT, STIFF_DEFAULT, HEIGHT_DEFAULT);
 
 	private final int grip, brake, stiff, height;
@@ -75,10 +73,9 @@ public final class WheelTune {
 		return height;
 	}
 
-	/** 汽车胎弹簧预载 m（弹簧力 = 刚度 × (压缩 + 预载)）：只给汽车胎，其余 0。{@code staticSag} = 静下沉 m（sag × 行程）。 */
-	public double preload(WheelKind kind, double staticSag) {
-		if (kind == null || !kind.isTire() || height == 0) return 0.0;
-		return height / (double) STEPS * PRELOAD_MAX * Math.max(0.0, staticSag);
+	/** 轮子整组下移 px：只汽车轮胎（= 高度档位），其余 0。 */
+	public double dropPx(WheelKind kind) {
+		return kind != null && kind.isTire() ? height : 0.0;
 	}
 
 	public boolean isDefault() {

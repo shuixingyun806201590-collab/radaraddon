@@ -35,6 +35,7 @@ public class WheelTuneBehaviour extends ScrollValueBehaviour {
 	public WheelTuneBehaviour(SmartBlockEntity be, ValueBoxTransform slot) {
 		super(Component.translatable("radaraddon.tune.title"), be, slot);
 		between(0, WheelTune.STEPS);
+		requiresWrench();  // 只拿扳手时出框 / 响应：顶面中心常要往上放车体方块，别的物品右键不拦
 		value = tune.step(lastRow);
 		refreshLabel();
 	}
@@ -78,6 +79,12 @@ public class WheelTuneBehaviour extends ScrollValueBehaviour {
 		if (blockEntity instanceof WheelBlockEntityBase w) w.onTuneChanged(row, next);
 		else setTune(next);
 		playFeedbackSound(this);
+	}
+
+	/** 客户端面板里移到哪行就记哪行（服务端那份不同步过来）：框里的字 / 下次打开面板停在上次改的那行。 */
+	@Override
+	public void newSettingHovered(ValueSettings settings) {
+		if (settings != null && settings.row() >= 0 && settings.row() < rows()) lastRow = settings.row();
 	}
 
 	@Override
@@ -170,7 +177,7 @@ public class WheelTuneBehaviour extends ScrollValueBehaviour {
 			case WheelTune.GRIP -> Math.round(t.grip() * 100) + "%";
 			case WheelTune.BRAKE -> Math.round(t.brake() * 100) + "%";
 			case WheelTune.STIFF -> String.format(Locale.ROOT, "×%.1f", t.stiff());
-			case WheelTune.HEIGHT -> String.format(Locale.ROOT, "+%.1f px", t.preload(kind, kind.sag * kind.travel) * 16.0);
+			case WheelTune.HEIGHT -> Math.round(t.dropPx(kind)) + " px";
 			default -> "";
 		};
 	}

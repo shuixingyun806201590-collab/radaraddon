@@ -34,7 +34,18 @@ public class CarTireBlockEntity extends WheelBlockEntityBase implements GeoBlock
 		return kind;
 	}
 
-	/** TU-1 调校数值框：顶面、前后面正中（外侧是轮子、内侧是传动轴）。 */
+	/** TU-1 数值框"高度"：轮子整组下移 px（0..50，物理 extension 与画面同一个数）。 */
+	public double dropPx() {
+		return tune().dropPx(kind);
+	}
+
+	/** 支柱再往下伸多少 m：TU-1 下移（汽车胎原来没有加长，基类 = 0）。 */
+	@Override
+	protected double extensionNow() {
+		return super.extensionNow() + dropPx() / 16.0;
+	}
+
+	/** TU-1 调校数值框：顶面、前后面正中（外侧是轮子、内侧是传动轴）；只拿扳手时出框（顶面要放车体方块，空手 / 拿方块右键照常）。 */
 	@Override
 	protected ValueBoxTransform tuneSlot() {
 		return new CenteredSideValueBoxTransform((state, dir) -> dir == Direction.UP

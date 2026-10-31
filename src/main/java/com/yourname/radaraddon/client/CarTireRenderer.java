@@ -51,8 +51,11 @@ public class CarTireRenderer extends GeoBlockRenderer<CarTireBlockEntity> {
 			@Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender,
 			float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
 		CarTirePose p = CarTirePose.of(be.kind(), be.renderCompression(partialTick), be.renderSteer(partialTick),
-				be.renderSpin(partialTick), be.rightSide());
-		posY(model, "carrier", p.carrierPosY);
+				be.renderSpin(partialTick), be.rightSide(), be.dropPx());
+		// TU-1 下移：托架 + 上下弹簧（连轮子）整体往下平移（物理同 extension），机壳不动、不画连接件
+		posY(model, "carrier", p.carrierPosY - p.dropPx);
+		posY(model, "spring_u", -p.dropPx);
+		posY(model, "spring_l", -p.dropPx);
 		scaleY(model, "spring_u", p.springUpScaleY);
 		scaleY(model, "spring_l", p.springLowScaleY);
 		rotY(model, "steer", p.steerRotY);

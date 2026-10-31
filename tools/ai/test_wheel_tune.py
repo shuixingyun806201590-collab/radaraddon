@@ -38,6 +38,15 @@ public class TuneProbe {
   return p;
  }
 
+ /** 静置 3 s 后车身质心世界 y（下移按生产的 dropPx / 16 走 extension；出生高度跟着抬）。 */
+ static double rideY(WheelKind kind, WheelTune t) {
+  CarTireSimProbe p = new CarTireSimProbe(kind, 1200, 3, 3, CarTireSimProbe.flat(), kind.travel * kind.sag + t.dropPx(kind) / 16.0);
+  p.tune = t;
+  p.refresh();
+  p.run(3.0);
+  return p.pos.y;
+ }
+
  static double sag(WheelKind kind, WheelTune t) {
   CarTireSimProbe p = car(kind, t);
   p.run(3.0);
@@ -109,12 +118,23 @@ public class TuneProbe {
   out("map", "stiff50", d.with(WheelTune.STIFF, 50).stiff()); out("map", "clampHi", d.with(WheelTune.HEIGHT, 99).height());
   out("map", "clampLo", d.with(WheelTune.GRIP, -5).step(WheelTune.GRIP)); out("map", "badRow", d.with(7, 3).equals(d) ? 1 : 0);
   out("map", "isDefault", d.isDefault() && !d.with(WheelTune.STIFF, 11).isDefault() ? 1 : 0);
-  out("map", "preTrack", d.with(WheelTune.HEIGHT, 50).preload(WheelKind.TRACK_HEAVY, 0.1));
-  out("map", "preTire", d.with(WheelTune.HEIGHT, 50).preload(WheelKind.TIRE_MEDIUM, 0.1));
+  out("map", "dropTrack", d.with(WheelTune.HEIGHT, 50).dropPx(WheelKind.TRACK_HEAVY));
+  out("map", "dropTire", d.with(WheelTune.HEIGHT, 50).dropPx(WheelKind.TIRE_MEDIUM));
+  // 履带刹车力单调（审查 10-31：滑刹按乘后的量判，98% 反比 100% 刹得快）：重型履带借汽车胎台架，10 m/s 满红石
+  double prev = 0; boolean mono = true;
+  for (int b : new int[]{50, 49, 45, 43, 25}) {
+   double dist = brake(WheelKind.TRACK_HEAVY, d.with(WheelTune.BRAKE, b))[0];
+   out("track", "brakeDist" + b, dist);
+   if (dist < prev - 1e-9) mono = false;
+   prev = dist;
+  }
+  out("track", "brakeMonotonic", mono ? 1 : 0);
   for (WheelKind kind : new WheelKind[]{WheelKind.TIRE_SMALL, WheelKind.TIRE_MEDIUM, WheelKind.TIRE_LARGE}) {
    String s = kind.name().toLowerCase();
-   double s0 = sag(kind, d), s2 = sag(kind, d.with(WheelTune.STIFF, 20)), sh = sag(kind, d.with(WheelTune.HEIGHT, 50));
-   out(s, "sagDefault", s0); out(s, "sagStiff2Ratio", s2 / s0); out(s, "sagHeightFullRatio", sh / s0);
+   double s0 = sag(kind, d), s2 = sag(kind, d.with(WheelTune.STIFF, 20));
+   out(s, "sagDefault", s0); out(s, "sagStiff2Ratio", s2 / s0);
+   double y0 = rideY(kind, d), y50 = rideY(kind, d.with(WheelTune.HEIGHT, 50));
+   out(s, "dropRaise50", y50 - y0); out(s, "dropRaiseErr", Math.abs(y50 - y0 - 50.0 / 16.0));
    double a25 = accel(kind, d.with(WheelTune.GRIP, 5)), a50 = accel(kind, d.with(WheelTune.GRIP, 10));
    out(s, "accelGrip25", a25); out(s, "accelGrip50", a50); out(s, "accelRatio", a25 / a50);
    double l25 = lateral(kind, d.with(WheelTune.GRIP, 5)), l50 = lateral(kind, d.with(WheelTune.GRIP, 10)), l100 = lateral(kind, d);
@@ -142,13 +162,14 @@ GATES = [
     ("map", "clampLo", "eq", 0.0, "档位夹到 0..50（下）"),
     ("map", "badRow", "eq", 1.0, "认不出的行原样返回"),
     ("map", "isDefault", "eq", 1.0, "isDefault 只认四项都是默认"),
-    ("map", "preTrack", "eq", 0.0, "履带没有预载（履带高度走整排下沉）"),
-    ("map", "preTire", "range", (0.09 - 1e-12, 0.09 + 1e-12), "汽车胎满档预载 = 0.9 × 静下沉"),
+    ("map", "dropTrack", "eq", 0.0, "履带没有数值框下移（负重轮上下移走扳手，TU-1 A′）"),
+    ("map", "dropTire", "eq", 50.0, "汽车胎高度满档 = 下移 50 px"),
+    ("track", "brakeMonotonic", "eq", 1.0, "履带刹车力 100 / 98 / 90 / 86 / 50%：制动距离单调不减（滑刹按红石满不满判）"),
 ]
 for k in ("tire_small", "tire_medium", "tire_large"):
     GATES += [
         (k, "sagStiff2Ratio", "range", (0.48, 0.52), "硬度 ×2：静下沉 = 默认的一半 ± 2%"),
-        (k, "sagHeightFullRatio", "range", (0.06, 0.14), "汽车胎高度满档：静下沉 ≈ 0.1 × 默认"),
+        (k, "dropRaiseErr", "<=", 0.01, "汽车胎下移 50 px：车身比 0 高 50/16 m ± 1 cm"),
         (k, "accelRatio", "range", (0.4, 0.6), "抓地 25% / 50%：直线最大加速度约一半（都卡在抓地上）"),
         (k, "latRatio", "range", (0.4, 0.6), "抓地 25% / 50%：满舵侧向加速度约一半（都卡在抓地上）"),
         (k, "brakeRatio50", "range", (1.6, 2.4), "刹车力 50%：制动距离约 2 倍"),
@@ -167,6 +188,8 @@ def check(metrics):
             ok = v == lim
         elif op == ">=":
             ok = v >= lim
+        elif op == "<=":
+            ok = v <= lim
         else:
             ok = lim[0] <= v <= lim[1]
         rows.append((ok, scen, key, "missing" if v is None else f"{v:.6g}", label))
@@ -196,9 +219,16 @@ def static_checks(repo):
     out.append(("behaviours.add(new WheelTuneBehaviour(this, slot));" in base and "ValueBoxTransform tuneSlot()" in base
                 and "deckId, tune()));" in base and "return t == null ? WheelTune.DEFAULT : t.tune();" in base,
                 "基类：tuneSlot 非 null 才挂数值框；每 tick 的 WheelSpec 带 tune()；不能调的种类 = 默认"))
-    out.append(("protected ValueBoxTransform tuneSlot()" in track and "TrackAdjust.row(level, worldPosition)" in track and "t.applyTune(next)" in track
+    out.append(("protected ValueBoxTransform tuneSlot()" in track and "TrackAdjust.row(level, worldPosition)" in track
+                and "t.applyTune(t.tune().with(row, step))" in track and "if (src != null && !src.tune().equals(tune())) applyTune(src.tune());" in track
                 and "protected ValueBoxTransform tuneSlot()" in tire,
-                "履带格 / 汽车胎挂数值框；履带改一格整排同改"))
+                "履带格 / 汽车胎挂数值框；履带改一格 = 整排只改那一行（别的行各格不动），新补的格照邻格抄调校"))
+    out.append(("requiresWrench();" in beh and "public void newSettingHovered(ValueSettings settings)" in beh,
+                "数值框只拿扳手时出 / 响应（顶面放车体方块不被拦）；客户端记面板停在哪行"))
+    rend = (repo / "src/main/java/com/yourname/radaraddon/client/CarTireRenderer.java").read_text(encoding="utf-8")
+    out.append(("return super.extensionNow() + dropPx() / 16.0;" in tire and "return tune().dropPx(kind);" in tire
+                and 'posY(model, "carrier", p.carrierPosY - p.dropPx);' in rend and "be.rightSide(), be.dropPx());" in rend,
+                "汽车胎下移：物理 extension = 下移 px / 16，画面托架 + 弹簧 + 轮子同一个下移"))
     others = [n for n in ("StandardWheelBlockEntity.java", "LandingGearBlockEntity.java") if "tuneSlot" in rd(n)]
     out.append((not others, "起落架 / 标准车轮不挂数值框（卡：明确不做）" + (f"：{others}" if others else "")))
     out.append(("WheelTune tune) {" in spec and "if (tune == null) tune = WheelTune.DEFAULT;" in spec
@@ -210,7 +240,8 @@ def static_checks(repo):
                         ("WheelTuning.MU * spring[i] * err * s.tune().grip()", "履带牵引 × 抓地"),
                         ("cmd.brake() * s.tune().brake()", "刹车量 × 刹车力"),
                         ("cmd.brake() * specs[i].tune().brake() >= WheelTuning.HOLD_BRAKE", "驻车判断用乘后的刹车量"),
-                        ("kk * (pre == 0.0 ? x[i] : x[i] + pre) + c * v", "汽车胎预载（0 时原式）")):
+                        ("kk * x[i] + c * v, xz = pair", "弹簧原式（没有预载：汽车胎高度改走下移 extension）"),
+                        ("s.kind().isTrack() && cmd.brake() >= 1.0 && Math.abs(vl) > WheelTuning.TRACK_SLIDE_SPEED", "履带滑刹按红石满不满判（刹车力单调）")):
         out.append((frag in solver, f"求解器：{label}"))
     out.append(("simibubi" not in tune and "net.minecraft" not in tune, "WheelTune 纯 Java（无 MC / 机械动力依赖）"))
     lang = {}
@@ -244,6 +275,14 @@ def main():
     assert harness_src.count(a) == 1
     harness_src = harness_src.replace(a, a[:-1] + (";\n   if (tune != null) specs[i] = specs[i].withTune(tune);"))
     harness_src = harness_src.replace(" WheelStepResult last;", " WheelStepResult last;\n WheelTune tune = null;", 1)
+    # 下移 = 生产同式：extension = dropPx / 16（CarTireBlockEntity.extensionNow），地形条带往下多探 extension（WheelBlockEntityBase 同）
+    c0 = "new WheelCommand(brake, steerIn, 1, driveSpeed(), accel, 0.0, Double.NaN, flags[i])"
+    assert harness_src.count(c0) == 1
+    harness_src = harness_src.replace(c0, "new WheelCommand(brake, steerIn, 1, driveSpeed(), accel, ext(), Double.NaN, flags[i])")
+    g0 = "b.pointVelocity(a).dot(fwd), R, TRAVEL, nanos());"
+    assert harness_src.count(g0) == 1
+    harness_src = harness_src.replace(g0, "b.pointVelocity(a).dot(fwd), R, TRAVEL + ext(), nanos());")
+    harness_src = harness_src.replace(" WheelTune tune = null;", " WheelTune tune = null;\n double ext() { return tune == null ? 0.0 : tune.dropPx(kind) / 16.0; }", 1)
     with tempfile.TemporaryDirectory(prefix="radar-tune-") as folder:
         (Path(folder) / "CarTireSimProbe.java").write_text(harness_src, encoding="utf-8")
         (Path(folder) / "TuneProbe.java").write_text(PROBE, encoding="utf-8")

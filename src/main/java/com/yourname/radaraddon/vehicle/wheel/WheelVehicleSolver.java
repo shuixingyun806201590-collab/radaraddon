@@ -209,8 +209,7 @@ public final class WheelVehicleSolver {
 			c = Math.min(c, WheelTuning.DAMP_DT_CAP * mEff / dt);
 			double v = WheelTuning.clamp(xdot[i], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
 			boolean pair = bogie != null && mate[i] >= 0;
-			double pre = s.tune().preload(k, k.sag * s.travel());  // TU-1 汽车胎预载（其余 0）
-			double f = pair ? bogie[3 * i] : kk * (pre == 0.0 ? x[i] : x[i] + pre) + c * v, xz = pair ? bogie[3 * i + 1] : x[i];
+			double f = pair ? bogie[3 * i] : kk * x[i] + c * v, xz = pair ? bogie[3 * i + 1] : x[i];
 			// TR-5 履带外形有压缩上限（挡泥板 / 端轮限位）时限位块按上限起算（重型负重轮 0.286 m，不是 travel 0.4 m）；压到底以后的硬顶见下面硬接触
 			double bumpAt = WheelTuning.BUMP_START * Math.min(travelEff[i], contact[i].cap());
 			if (!pair && x[i] > bumpAt) {
@@ -373,7 +372,8 @@ public final class WheelVehicleSolver {
 				double stopLong = -(meLon * vl * ko + me * (gl + (hold ? kp * holdOffset.dot(fP) : 0)));
 				double cap = brake * gripLon;
 				// TR-2 急刹：履带满刹且这一步停不住 → 抱死在地上滑，纵向只剩动摩擦（画面履带停转，见下）
-				if (s.kind().isTrack() && brake >= 1.0 && Math.abs(vl) > WheelTuning.TRACK_SLIDE_SPEED && Math.abs(stopLong) > cap) {
+				// TU-1：抱死看红石满没满（cmd.brake()），不看乘了刹车力的量——不然刹车力 < 100% 进不了滑刹、上限反比 100% 时的动摩擦大（刹得更快）
+				if (s.kind().isTrack() && cmd.brake() >= 1.0 && Math.abs(vl) > WheelTuning.TRACK_SLIDE_SPEED && Math.abs(stopLong) > cap) {
 					cap *= WheelTuning.TRACK_KINETIC;
 					slide = true;
 				}
