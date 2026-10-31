@@ -26,6 +26,6 @@
 
 资源检查复现：`python tools/ai/check_campaign_node_resources.py --vanilla-jar <1.20.1-client.jar>`。运行时/Scars测试使用JDK17及本地Gradle缓存中的Gson/Brigadier/fastutil，或各脚本的classpath参数；道路runtime脚本还要求`javac`在PATH中。全部测试脚本位于`tools/ai/`，正式编译对照方法见任务卡第6段。
 
-独立复核后的唯一测试变化是恢复原统一35000读取门，已重跑兼容；`review-hashes.json`保留审查当时摘要，最终测试摘要见`final-manifest.json`。编译生产哈希始终相同。workspace与只读合并结果见交付补充记录。
+独立复核后的唯一测试变化是恢复原统一35000读取门，已重跑兼容；`review-hashes.json`保留审查当时摘要，最终测试摘要见`final-manifest.json`。编译生产哈希始终相同。`workspace.log`预算/链接exit0；`merge-check.json`对整合线7311abdd只读merge-tree无文本冲突，未实际合并或验证完整合并树。实现提交f85fc67f，文档收尾见分支HEAD。
 
 预览读生产放置数据和同份资源，地形为示意；完整Forge封装、游戏内通行/新旧档/破坏保护及spark待验。只推功能分支，不合整合线、不部署。
