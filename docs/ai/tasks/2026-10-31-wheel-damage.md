@@ -85,6 +85,31 @@ B
 - [ ] 没有违反相关技术卡的不变量
 
 ## 6 结果（执行者填）
+### A（Claude Opus 5.5，`feat/wheel-dmg`，基 `00cf1cbb`）
+**改了什么**
+- 新顶层纯类 `WheelDamage`（FULL 100、OK / FLAT / GONE、大炮 / 射流两样清零、机炮 38 / 快弹 45 打轮胎、轮毂吃 50%、`flags` = 32 / 4）、`WheelRepair`（照履带进度式；需时 爆胎或掉了耐久 8 s、打飞 16 s、6 m 内找到打飞的轮子 8 s）。
+- 物理：`WheelTuning` 加 `FLAT_RADIUS 0.75 / FLAT_LAT 0.5 / FLAT_LON 0.7 / ROLLING_FLAT 0.08`；`WheelCommand.WHEEL_FLAT = 32`（+ `flat()`）；`WheelSpec.radius()` 爆胎 × 0.75；求解器 `gripLon / gripLat`、刹车上限用 `gripLon`、拖拽叠在三分支外。GONE 走现成 `TRACK_LOST`。
+- `WheelBlockEntityBase`（只对非履带）：`tireHp / hubHp / wheelGone / goneAtTick / goneWheelId / WheelRepair`；`trackFlags()` 默认 = `WheelDamage.flags`；`applyWheelHit`、`afterDamage`（打飞记 `goneAtTick` → `dropWheel`，A 只出碎块特效）、`damaged / repairTick / repairDone / repairNeed / repairHudKey`（非 final，履带同签名即覆盖）、`/wheelbreak` 用的 `breakWheelNow / repairWheelNow`；护目镜两行；画面转速爆胎按瘪半径。NBT 新键只经 `writeWheelDamage / readWheelDamage`、只在 `!kind().isTrack()`：`WheelTireHp / WheelHubHp / WheelGone`（存盘 + 同步）、`WheelGoneId`（只存盘）、同步包 `WheelRepairDone / WheelRepairNeed`。
+- 钩子：新顶层 `WheelArmor`（13 个注册名 / `protects(Level, BlockPos)` 先 `isLiveMinecraftLevel`、已加载、非履带 BE、`!wheelGone || gameTime == goneAtTick` / `hit` / `heat`）；九处并列分流：`TrackArmorBridge.cbc`（+ `wheelProtected` 给 MPBD 反射）、`TrackShellScope.blocks`（`wheelBlocks` 顺序同履带）、`TrackExplosionGuard.filter`（Detonate 与 `CbcExplosionHooks` 同走）、`WeaponDestructionService.commit`（在 CBC `damageBlock` 前分流，射流 → HEAT）、`NavalApImpact`、`RcwsShellFlight`、`CampaignCbcHits`、`MixinPartialBlockDamageManager`（注册名命中 → 反射桥，反射 / 调用失败记日志按保护）。履带分支原行一行没改。
+- 修理：`TrackRepairPacket` 收 `WheelBlockEntityBase t`（坐着提示分履带 / 车轮键）、`TrackRepairClient` 认 `damaged()` + `repairHudKey(need)`、`TrackBlockEntity` 加 `repairHudKey` 覆盖（原 5 键原文）、`TrackWrenchEvents` 右键认受损车轮；履带通道协议 5 → 6（注释一行）。`WheelDamageFx`（不新增声音事件）、`WheelDebugCommands`（`/wheelbreak [tire|hub|repair]`、`/打坏车轮`）。语言 zh_cn / en_us 各 +18 键。
+- 测试：新 `tools/ai/test_wheel_damage.py`（纯类单测 + 真实 write/read 方法体存档单测 + 源码契约）；`test_vs_wheel_sim / test_car_tire_sim / test_landing_gear_sim` 加爆胎 / 打飞场景（台架字面 32 / 4）；`test_track_assets`、`test_wheel_visuals_batch` 只改协议值 5 → 6 与基类事件 `sendData` 计数 5 → 7（新增行 689 `damageChanged`、733 `repairTick` 进度）。
+
+**和卡写法不一样的三处（结果同卡，原因照实）**
+1. 摩擦椭圆快路径：照卡改成 `gripLat == gripLon` 会让履带全量里静态契约 `test_track_sim.py:4269`（锁 `latGrip == 1.0 || !(grip > 0) ? Math.hypot(lon, lat)` 字面）变红（实测 48 / 9974）。改为：没爆胎保留原式原文、爆胎分支按 `gripLat == gripLon`；数值与卡的式子相同，履带契约照过。
+2. `NavalApImpact`：单独加车轮分支要再写一个 `new AbstractCannonProjectile.ImpactResult(...)`，无 CBC jar 的全源码 javac 会多 2 个"缺 CBC 包"错。改为把 `WheelArmor.hit(...)`（只对受保护车轮格返回 true）接到履带那条 `if` 的条件里、共用同一个 PENETRATE 返回；履带格短路在前，块体与返回原文不动。
+3. "不弹起"门的口径：落到最低以后再弹到最终停住位置之上的高度 ≤ 落差 10%（只看往上速度会把落定前的正常回摆算成弹起）。
+
+**数**
+- `test_wheel_damage.py` 50 / 50；基线代码上（`--src` 指向 `8e3f6f20` 树）32 / 37 红（单测编译不过 + 新契约全红；不红的 5 条是"不能有"类）。
+- 新场景（新代码）：`vs_wheel` 126 门（原 116）、`car_tire` 380（原 350）、`landing_gear` 311（原 302）全过；同一套台架跑基线代码：分别 5 / 15 / 2 门红（全是爆胎门；打飞走旧的 `TRACK_LOST`，旧码本来就过）。
+  - 标准车轮 10 t 右前爆胎：轮心离地误差 1.7e-6 m、该角下沉 = 0.82 × r(1 − 0.75)、向爆胎侧侧倾 2.12°；舵 0 10 m/s 直驶 10 s 朝爆胎侧偏 2.27°（完好 0°）；5 m/s 滑 4 s 距离 17.50 / 18.82 m（0.93）；打飞：那角落 0.59 m、回弹 / 落差 0.012、无 NaN。
+  - 汽车轮胎小 / 中 / 大：轮心误差 ≤ 5.1e-4 m、下沉 0.76–0.81、侧倾 1.26–1.97°、偏航 2.91 / 2.08 / 1.49°、滑行比 0.957–0.973、打飞落 0.20 / 0.54 / 1.10 m、回弹比 ≤ 0.0073。
+  - 起落架 20 t：停机爆左主轮 轮心误差 4.9e-5 m、下沉 1.05、侧倾 1.73°；`landing(20 t, 3 m/s, 50 m/s)` 一只主轮爆胎 最大侧倾 1.78°（< 10°）、无 NaN、末速 49.4 m/s；停机打飞左主轮 那侧落 0.58 m、回弹 0。
+- 没受损物理逐位不变：同一份基线台架（`8e3f6f20` 的 6 个仿真脚本）配新物理代码，Java 原始输出（全精度 `M` 行）与基线逐字节相同（vs_wheel 306 / landing_gear 788 / car_tire 713 / deck 72 / emals 615 / arrest 355 行）；新脚本 `--verbose` 全量输出与基线比只多新场景行 + 总门数一行；`test_track_sim --verbose --jobs 3` 14821 行与基线逐行相同，FAILED 47 / 9974（同基线）。
+- 全源码 javac（卡配方，JDK 17.0.21，文件次序同 WP-1 的 `srcs_wp4.txt`，新文件排在后）：基线 3681 错、本分支 3681 错，按（文件，消息）多重集合逐条相同，新 / 改文件 0 新增错；往 10 个新 / 改文件各注入一个类型错都被报出（确认真的编译到方法体）。
+- `workspace.py check` PASS。A 状态实跑的其余相关测试：`test_wheel_visuals_batch` 44 / 44、`test_track_assets` 618 / 618、`test_track_wheel_debris` 233 / 233、`test_track_crush` 154、`test_track_chain` 84、`test_wheel_column_cache` 24、`test_track_loop_cache` 362、`test_wheel_ground_exact` 过、`test_landing_gear_assets` 206、`test_car_tire_assets` 82、`test_emals_assets` 73、`test_arrest_assets` 95、`test_ground_ai` 189、`test_ground_campaign` 124、`test_landing_gear_hud` 过、`test_ai_ship_damage` 15、`test_campaign_air_defence` 60、`test_campaign_aa_damage` / `kill_hud` / `scars` 过、`test_ship_damage` 31、`test_munition_same_launcher` 15、`test_weapon_destruction` 6213 条、`_commit / _settle / _backlog / _rays / _wedge / _parent_veto` 过。武器摧毁台架的替身表（`test_weapon_destruction_commit.py`）加了一条 `WheelArmor` 替身（同 TR-4 给 `TrackArmor` 加的那条；不加 7 个 destruction 测试编不过）。基线同样失败、不是本卡引入：`test_campaign_cbc_damage` 23 / 24（锁 `CampaignBases.at(l,pos);if(u==null)return false;` 字面，GV-5 起就不在）、`test_ur77_line_charge` 1 条（`AirborneRackFirePacket` 无锁发射字面）。`test_weapon_destruction_queue` 在机器满载时基线与本分支同句失败（"… 0 done"，按耗时切批），空载重跑两边都 21 / 21 过。
+
+**编译通过 / 仿真已跑 / 运行待验**：编译通过 = 上面全源码 javac 无新增错（整包仍有基线 3681 个缺 CBC 等外部类的错，不是干净编译；没构建 jar）；仿真已跑 = 纯 Java 台架（爆胎 / 打飞 / 着陆、逐位对照）与源码契约；运行待验 = 第 4 段末游戏内各项全部未跑（中弹钩子、`/wheelbreak`、扳手修、协议 6 双端同 jar）。
 
 ## 7 风险与未知
 - 机炮弹打在支柱方块但视觉上轮子在格外（汽车胎外挂、起落架轮在格下）：命中判在方块上，不按轮子几何；修理也要对着方块格。

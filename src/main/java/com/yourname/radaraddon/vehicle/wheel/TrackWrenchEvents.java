@@ -17,7 +17,7 @@ import net.minecraftforge.fml.common.Mod;
  * TR-2：拿 Create 扳手左键点履带 = 调端轮 / 换外形 / 拆装侧裙（{@link TrackAdjust}），不挖方块。同挂架武器的
  * {@code RackVisualShiftEvents}（右键留给 Create 扳手原有的换边 / 转向）。
  * TR-4：履带坏了（或这一排履带甩掉了）时扳手右键 = 修理（按住，{@code client.TrackRepairClient} 发包），不再转向 / 潜行拆走
- * （拆走会把损伤一起丢掉）。独立顶层类。
+ * （拆走会把损伤一起丢掉）。WD-1：受损的车轮 / 汽车轮胎 / 起落架机轮格同样（{@link WheelBlockEntityBase#damaged}）。独立顶层类。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class TrackWrenchEvents {
@@ -45,7 +45,7 @@ public final class TrackWrenchEvents {
 		if (!SensorDisplayWrench.held(player)) return;
 		Level level = event.getLevel();
 		BlockPos pos = event.getPos();
-		if (level == null || pos == null || !(level.getBlockEntity(pos) instanceof TrackBlockEntity t) || !t.damaged()) return;
+		if (level == null || pos == null || !(level.getBlockEntity(pos) instanceof WheelBlockEntityBase t) || !t.damaged()) return;
 		event.setCanceled(true);
 		event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
 	}

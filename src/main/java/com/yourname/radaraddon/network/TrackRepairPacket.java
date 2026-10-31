@@ -3,6 +3,7 @@ package com.yourname.radaraddon.network;
 import com.yourname.radaraddon.block.SensorDisplayWrench;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamageFx;
+import com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -14,6 +15,7 @@ import net.minecraftforge.network.NetworkEvent;
 /**
  * TR-4 修履带（C2S，{@link TrackNetwork} 编号 2）：玩家拿扳手对着履带格按住右键时每 4 tick 发一次（方块坐标；船上是船坞坐标）。
  * 服务端判人在车外、手里是扳手、够得着，再交给 {@link TrackBlockEntity#repairTick} 累计；有提示就发到动作栏。
+ * WD-1（协议 6）：车轮 / 汽车轮胎 / 起落架机轮格同一个包（对着驱动单元 / 支柱那一格），交给 {@link WheelBlockEntityBase#repairTick}。
  */
 public final class TrackRepairPacket {
 	public final BlockPos pos;
@@ -34,9 +36,9 @@ public final class TrackRepairPacket {
 		ctx.get().enqueueWork(() -> {
 			ServerPlayer p = ctx.get().getSender();
 			if (p == null || !p.isAlive() || p.isSpectator()) return;
-			if (!p.level().isLoaded(pkt.pos) || !(p.level().getBlockEntity(pkt.pos) instanceof TrackBlockEntity t)) return;
+			if (!p.level().isLoaded(pkt.pos) || !(p.level().getBlockEntity(pkt.pos) instanceof WheelBlockEntityBase t)) return;
 			if (p.isPassenger()) {
-				p.displayClientMessage(Component.translatable("radaraddon.track.repair.seated"), true);
+				p.displayClientMessage(Component.translatable(t.kind().isTrack() ? "radaraddon.track.repair.seated" : "radaraddon.wheel.repair.seated"), true);
 				return;
 			}
 			if (!SensorDisplayWrench.held(p)) return;

@@ -519,6 +519,11 @@ public final class WeaponDestructionService extends SavedData {
             if(cell.bored)com.yourname.radaraddon.vehicle.wheel.TrackArmor.heat(level,pos,job.jetEntry(cell));
             cell.committed=true;return true;
         }
+        // WD-1 车轮 / 汽车轮胎 / 起落架机轮同履带：受保护时不拆（下面 CBC damageBlock 也不走），射流按破甲打；打飞后剩下的支柱照常
+        if(com.yourname.radaraddon.vehicle.wheel.WheelArmor.protects(level,pos)){
+            if(cell.bored)com.yourname.radaraddon.vehicle.wheel.WheelArmor.heat(level,pos,job.jetEntry(cell));
+            cell.committed=true;return true;
+        }
         Vec3 world=Vec3.atCenterOf(pos);
         if(cell.ref.shipId()!=0){
             Object ship=VsPhysics.shipAt(level,pos);

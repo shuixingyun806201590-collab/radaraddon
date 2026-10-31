@@ -34,7 +34,8 @@ public final class CampaignCbcHits {
         CampaignUnit u=CampaignBases.at(l,pos);
         // GV-5: a round on a campaign T-72's real hull charges the old T-72's kinetic damage (same hit points, same shots to kill) and stops;
         // a track cell is left to TR-4 (the belt breaks, the tank fights where it stands).
-        if(u==null){u=CampaignGroundTanks.hullUnit(l,pos);if(u==null||com.yourname.radaraddon.vehicle.wheel.TrackArmor.isTrack(l.getBlockState(pos)))return false;}
+        // WD-1: a protected wheel / tyre / gear cell is left to WheelArmor the same way (the tyre goes flat or the wheel flies off).
+        if(u==null){u=CampaignGroundTanks.hullUnit(l,pos);if(u==null||com.yourname.radaraddon.vehicle.wheel.TrackArmor.isTrack(l.getBlockState(pos))||com.yourname.radaraddon.vehicle.wheel.WheelArmor.protects(l,pos))return false;}
         if(projectile.getPersistentData().getLong("CampaignSource")!=0L)return true; // the campaign's own Gepard rounds stop on its own armour
         if(!u.alive())return true; // wreck block waiting to be cleared: absorbs the round, no second kill
         double speed=projectile.getDeltaMovement().length();

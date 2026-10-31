@@ -17,10 +17,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * 液气改由顶面红石驱动、行程比例点方块调（服务端，不走包）；排里各格同步新 NBT 键 {@code TrackHydroGain}。
  * 协议 5（WP-1 P3 每船批量视觉同步）：加 3 = {@link WheelVisualsPacket}（S2C，同一 tick 同一区块内所有车轮 / 履带 / 起落架格的高频视觉状态一个包，
  * {@code PacketDistributor.TRACKING_CHUNK}；原来每格 {@code sendData} 的整份 NBT）。事件类同步（右键设定、受损、断带……）与首包 / 区块重载仍是整份 NBT。
+ * 协议 6（WD-1 车轮损伤）：包不变；2 = {@link TrackRepairPacket} 语义扩到车轮 / 汽车轮胎 / 起落架机轮（服务端接受 {@code WheelBlockEntityBase}）；
+ * 非履带车轮同步新 NBT 键 {@code WheelTireHp / WheelHubHp / WheelGone / WheelRepairDone / WheelRepairNeed}（履带格包内容不变）。
  * 改包字段 / 编号 / 语义要升协议。
  */
 public final class TrackNetwork {
-	private static final String PROTOCOL = "5";
+	private static final String PROTOCOL = "6";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "track"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 	private static boolean ready;
