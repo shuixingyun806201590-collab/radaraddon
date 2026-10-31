@@ -32,15 +32,16 @@ public final class RoadSection {
             // hard footprint: bridges 9-wide deck + a rail column each side, ground roads pavement + shoulders (RD-3: + verge);
             // soft footprint beyond it (RD-3): stepped batter and felled trees, skipped column by column instead of blocking the section
             int hard = RoadKind.elevated(k) ? hw + 3 : hw + sh;
-            int soft = hard + (RoadKind.elevated(k) ? (trees ? p.treeReach : 0) : Math.max(bat ? p.batter : 0, trees ? p.treeReach : 0));
+            int soft = hard + (RoadKind.elevated(k) ? (trees ? p.treeReach : 0) : Math.max(bat ? p.cutWiden + p.batter : 0, trees ? p.treeReach : 0));
             for (int l = -soft; l <= soft; l++) {
                 int x = (int) Math.round(line.x[i] + nx * l), z = (int) Math.round(line.z[i] + nz * l);
                 put(cols, x, z, Math.abs(l), line.y[i], k, i);
             }
         }
-        // close gaps on curves: a pavement column's 4-neighbours become at least shoulder
+        // close gaps on curves: a pavement column's 4-neighbours become at least shoulder; RD-3: on a bridge the whole deck (holes in
+        // the outer deck on curves, screenshot 10-30)
         for (int[] c : cols.values().toArray(new int[0][])) {
-            if (c[0] > hw) continue;
+            if (c[0] > (RoadKind.elevated((byte) c[2]) ? hw + 2 : hw)) continue;
             int x = c[4], z = c[5];
             put(cols, x + 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
             put(cols, x - 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
@@ -55,9 +56,15 @@ public final class RoadSection {
             for (int j = 0; j < deep.length; j++) {
                 int i = from - 4 + j;
                 if (i < 0 || i >= line.n || !RoadKind.built(line.kind[i]) || RoadKind.elevated(line.kind[i])) continue;
-                deep[j] = ground.floor(line.x[i], line.z[i]) - 1 - (line.y[i] + p.clearance) >= p.tunnelCover;
+                // cover over the centerline and over both sides (one column past the lining): a thin side would open the bore to the sky
+                double nx = -line.dz[i], nz = line.dx[i];
+                int side = hw + 3, roof = line.y[i] + p.clearance;
+                deep[j] = ground.floor(line.x[i], line.z[i]) - 1 - roof >= p.tunnelCover
+                        && ground.floor((int) Math.round(line.x[i] + nx * side), (int) Math.round(line.z[i] + nz * side)) - 1 - roof >= p.tunnelCover - 2
+                        && ground.floor((int) Math.round(line.x[i] - nx * side), (int) Math.round(line.z[i] - nz * side)) - 1 - roof >= p.tunnelCover - 2;
             }
-            for (int j = 0; j < tun.length; j++) { int c = 0; for (int d = 0; d < 5; d++) if (deep[j + d]) c++; tun[j] = c >= 3; }
+            // a tunnel sample needs cover on itself and both neighbours (screenshots: the old majority vote bored half-open "tunnels")
+            for (int j = 0; j < tun.length; j++) tun[j] = deep[j + 1] && deep[j + 2] && deep[j + 3];
         }
         int[] buf = new int[64 * 5];
         int n = 0;
@@ -70,7 +77,7 @@ public final class RoadSection {
             int fr = ground.floor(x, z);
             boolean elevated = RoadKind.elevated(k);
             int hard = elevated ? hw + 3 : hw + sh;
-            int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + 2 * p.cutLimit + p.clearance));
+            int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax)));
             int m = i % ps;
             if (!elevated && i - from + 2 >= 0 && i - from + 2 < tun.length && tun[i - from + 2]) {
                 boolean portal = i - from + 1 < 0 || !tun[i - from + 1] || i - from + 3 >= tun.length || !tun[i - from + 3];
@@ -86,8 +93,8 @@ public final class RoadSection {
                 boolean keep = false;
                 int k2 = lateral - hard;
                 int cleared = Integer.MIN_VALUE; // highest y removed down to the real ground (plants on it go too)
-                if (!elevated && bat && k2 <= p.batter) {
-                    int bank = y + 2 * k2, cap = Math.min(fr - 1, y + 2 * p.cutLimit + p.clearance);
+                if (!elevated && bat && k2 <= p.cutWiden + p.batter) {
+                    int bank = k2 <= p.cutWiden ? y : y + (k2 - p.cutWiden), cap = Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax));
                     for (int yy = bank; yy <= cap && !keep; yy++) {
                         int cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) keep = true;
@@ -108,13 +115,28 @@ public final class RoadSection {
                 int cls = ground.classify(x, y - 1, z);
                 if (cls == RoadGroundProbe.KEEP) return false;
                 buf = add(buf, n++, x, y - 1, z, RoadKind.OP_DECK, lateral);
-                if (lateral == hw + 1) { // RD-3: a tall arch bridge's piers and arch ring span the shoulders too
+                if (lateral <= hw + 2) { // RD-3: a tall arch bridge's piers and arch ring span the shoulders too; abutments the whole deck
                     cnt[0] = n;
                     buf = under(line, i, x, z, y, fr, lateral, p, ground, buf, cnt);
                     if (buf == null) return false;
                     n = cnt[0];
                 }
-                if (lateral == hw + 3) {
+                int[] rn = run(line, i);
+                boolean tr = truss(rn, p);
+                if (lateral == hw + 3 && tr) {
+                    // RD-3 truss panel: bottom chord on the deck edge, a vertical every 4 samples, N-pattern diagonals, bowed top chord
+                    int tm = spanPos(i, rn, p.trussSpan), th = trussHeight(tm, p.trussSpan), d = tm % 4;
+                    for (int yy = y; yy <= y + th; yy++) {
+                        int op;
+                        if (yy == y || yy == y + th) op = RoadKind.OP_TRUSS_CHORD;
+                        else if (d == 0) op = RoadKind.OP_TRUSS_WEB;
+                        else if (yy == y + (int) Math.round(((tm / 4) % 2 == 0 ? d : 4 - d) * th / 4.0)) op = RoadKind.OP_TRUSS_WEB;
+                        else continue;
+                        cls = ground.classify(x, yy, z);
+                        if (cls == RoadGroundProbe.KEEP) return false;
+                        buf = add(buf, n++, x, yy, z, op, lateral);
+                    }
+                } else if (lateral == hw + 3) {
                     cls = ground.classify(x, y, z);
                     if (cls == RoadGroundProbe.KEEP) return false;
                     if (m == 0) { // RD-3: a post with a lantern over every pier
@@ -129,7 +151,8 @@ public final class RoadSection {
                         if (cls == RoadGroundProbe.KEEP) return false;
                         if (cls != RoadGroundProbe.AIR) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                     }
-                    if (lateral == hw + 2) { // RD-3: cornice under the deck edge, its full back toward the road
+                    if (tr && spanPos(i, rn, p.trussSpan) % 8 == 4) buf = add(buf, n++, x, y + trussHeight(spanPos(i, rn, p.trussSpan), p.trussSpan), z, RoadKind.OP_TRUSS_CHORD, lateral); // overhead bracing
+                    if (!tr && lateral == hw + 2 && (y - 2 - fr > p.abutment || ground.classify(x, y - 2, z) == RoadGroundProbe.FLUID || ground.classify(x, fr, z) == RoadGroundProbe.FLUID)) { // RD-3: cornice under the deck edge, its full back toward the road
                         cls = ground.classify(x, y - 2, z);
                         if (cls == RoadGroundProbe.AIR) buf = add(buf, n++, x, y - 2, z, RoadKind.OP_STAIR_TOP + RoadKind.facing(line.x[i] - x, line.z[i] - z), lateral);
                     }
@@ -143,6 +166,12 @@ public final class RoadSection {
                 }
                 if (elevated) {
                     buf = add(buf, n++, x, y - 1, z, RoadKind.OP_DECK, lateral);
+                    int[] rn = run(line, i);
+                    if (truss(rn, p) && spanPos(i, rn, p.trussSpan) % 8 == 4) { // RD-3: truss cross beam over the road
+                        int bh = y + trussHeight(spanPos(i, rn, p.trussSpan), p.trussSpan);
+                        if (ground.classify(x, bh, z) == RoadGroundProbe.KEEP) return false;
+                        buf = add(buf, n++, x, bh, z, RoadKind.OP_TRUSS_CHORD, lateral);
+                    }
                     cnt[0] = n;
                     buf = under(line, i, x, z, y, fr, lateral, p, ground, buf, cnt);
                     if (buf == null) return false;
@@ -158,6 +187,7 @@ public final class RoadSection {
                     if (cls == RoadGroundProbe.KEEP) return false;
                     boolean edge = lateral == hw ? hash(x, z, salt) % 10 < 4 : lateral == hw - 1 && hash(x, z, salt) % 10 == 0;
                     buf = add(buf, n++, x, y - 1, z, edge ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE, lateral);
+                    if (step(line, i, y) && !p.mut(RoadParams.MUT_OVERHANG)) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
                 }
                 if (lift && !elevated && top == fr - 1) { cnt[0] = n; buf = plants(ground, x, top + 1, z, buf, cnt, lateral); if (buf == null) return false; n = cnt[0]; }
                 if (trees) for (int yy = top + 1; yy <= y + p.treeHeight; yy++) if (ground.tree(x, yy, z)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
@@ -190,8 +220,55 @@ public final class RoadSection {
                 if (trees) for (int yy = shoulderTop + 1; yy <= y + p.treeHeight; yy++) if (ground.tree(x, yy, z)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
             }
         }
+        // RD-3 (desert screenshot: sand fell into the cut and buried the road): a falling block left directly over the highest block a
+        // column clears is replaced by fill (sandstone / cobble by biome), so nothing drops onto the road later
+        if (!p.mut(RoadParams.MUT_NARROW)) {
+            Map<Long, int[]> top = new HashMap<>();
+            java.util.Set<Long> placed = new java.util.HashSet<>();
+            for (int k = 0; k < n; k++) {
+                int x = buf[k * 5], y = buf[k * 5 + 1], z = buf[k * 5 + 2];
+                placed.add(((long) x << 38) ^ ((long) z << 12) ^ (y & 0xfff));
+                if (buf[k * 5 + 3] != RoadKind.OP_CLEAR) continue;
+                long key = ((long) x << 32) ^ (z & 0xffffffffL);
+                int[] t = top.get(key);
+                if (t == null || y > t[1]) top.put(key, new int[]{x, y, z, buf[k * 5 + 4]});
+            }
+            for (int[] t : top.values()) {
+                int x = t[0], y = t[1] + 1, z = t[2];
+                if (!placed.contains(((long) x << 38) ^ ((long) z << 12) ^ (y & 0xfff)) && ground.falls(x, y, z)) buf = add(buf, n++, x, y, z, RoadKind.OP_FILL, t[3]);
+            }
+        }
         for (int k = 0; k < n; k++) out.op(buf[k * 5], buf[k * 5 + 1], buf[k * 5 + 2], buf[k * 5 + 3], buf[k * 5 + 4]);
         return true;
+    }
+
+    /** RD-3: the pavement rises one block right after (or right before) sample i: its low side gets a half slab. */
+    static boolean step(RoadLine line, int i, int y) {
+        for (int j = i - 1; j <= i + 1; j += 2)
+            if (j >= 0 && j < line.n && RoadKind.built(line.kind[j]) && !RoadKind.elevated(line.kind[j]) && line.y[j] == y + 1) return true;
+        return false;
+    }
+
+    /** {run start, run length} of the elevated run containing sample i. */
+    static int[] run(RoadLine line, int i) {
+        int rs = i, re = i;
+        while (rs > 0 && RoadKind.elevated(line.kind[rs - 1])) rs--;
+        while (re + 1 < line.n && RoadKind.elevated(line.kind[re + 1])) re++;
+        return new int[]{rs, re - rs + 1};
+    }
+
+    static boolean truss(int[] run, RoadParams p) {
+        return run[1] >= p.trussMin && !p.mut(RoadParams.MUT_NO_TRUSS);
+    }
+
+    /** Position of sample i inside its span (piers at 0..2), spans of {@code span} samples centred on the run. */
+    static int spanPos(int i, int[] run, int span) {
+        return Math.floorMod(i - run[0] - ((run[1] - 3) % span) / 2, span);
+    }
+
+    /** Height of the truss top chord above the deck at span position m: 7 at the piers rising to 11 mid-span (a bowed top chord). */
+    static int trussHeight(int m, int span) {
+        return 7 + (int) Math.round(4 * Math.sin(Math.PI * m / span));
     }
 
     /** Free height of the bore at a lateral offset: a round-shouldered vault, 6 in the middle, 5 over the pavement, 4 at the shoulders. */
@@ -257,7 +334,32 @@ public final class RoadSection {
         while (re + 1 < line.n && RoadKind.elevated(line.kind[re + 1])) re++;
         int len = re - rs + 1, hw = p.halfWidth;
         boolean grand = len >= p.grandSpan && !p.mut(RoadParams.MUT_LOW_DECK);
-        if (!grand && lateral > hw) return buf;
+        boolean dry = fr <= y - 2 && y - 2 - fr <= p.abutment && !p.mut(RoadParams.MUT_NARROW);
+        for (int yy = fr; dry && yy <= y - 2; yy++) if (ground.classify(x, yy, z) == RoadGroundProbe.FLUID) dry = false; // over water it stays a bridge (no dam)
+        if (dry) {
+            // RD-3 abutment (screenshot: the bridge met the land weakly): low over the ground the deck stands on solid masonry
+            for (int yy = y - 2; yy >= fr; yy--) {
+                int cls = ground.classify(x, yy, z);
+                if (cls == RoadGroundProbe.KEEP) return null;
+                if (cls != RoadGroundProbe.NATURAL) buf = add(buf, cnt[0]++, x, yy, z, RoadKind.OP_PIER, lateral);
+            }
+            return buf;
+        }
+        int[] rn = new int[]{rs, len};
+        if (truss(rn, p)) {
+            // RD-3 truss bridge: 3-thick piers every trussSpan down to the floor, a girder under the rest of the deck
+            int tm = spanPos(i, rn, p.trussSpan);
+            if (tm < 3 && lateral <= hw + 1) {
+                for (int yy = y - 2; yy >= Math.max(ground.minY(), fr - 1) && yy >= y - 2 - 120; yy--) {
+                    int cls = ground.classify(x, yy, z);
+                    if (cls == RoadGroundProbe.KEEP) return null;
+                    buf = add(buf, cnt[0]++, x, yy, z, RoadKind.OP_PIER, lateral);
+                    if (cls == RoadGroundProbe.NATURAL) break;
+                }
+            } else if (ground.classify(x, y - 2, z) == RoadGroundProbe.AIR) buf = add(buf, cnt[0]++, x, y - 2, z, RoadKind.OP_GIRDER, lateral);
+            return buf;
+        }
+        if (lateral > (grand ? hw + 1 : hw)) return buf;
         int span = grand ? Math.max(12, p.grandArch) : Math.max(4, p.pierSpacing), thick = grand ? 3 : 2;
         int m = grand ? Math.floorMod(i - rs - ((len - thick) % span) / 2, span) : i % span;
         if (m < thick) {

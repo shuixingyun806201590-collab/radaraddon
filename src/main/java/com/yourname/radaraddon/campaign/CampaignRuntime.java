@@ -76,7 +76,7 @@ public final class CampaignRuntime {
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
         if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();
     }
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignSight.clear();CampaignCombat.clear(l);com.yourname.radaraddon.vs2.KinematicShipVelocity.clear();CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache(l);CampaignIntruders.clear();CampaignWreck.clear();CampaignFront.clearTransient();}}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignSight.clear();CampaignCombat.clear(l);com.yourname.radaraddon.vs2.KinematicShipVelocity.clear();CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache(l);CampaignVehicles.clearEnsureBackoff();CampaignIntruders.clear();CampaignWreck.clear();CampaignFront.clearTransient();}}
     private static void initialize(ServerLevel l,CampaignSavedData d){
         // 单一敌对势力（用户 10-19）：四个地理战区同色，共 12 节点，每区 3 个。
         int[] colors={0xDE7164,0xDE7164,0xDE7164,0xDE7164};Random r=new Random(l.getSeed()^0x43414d504149474eL);

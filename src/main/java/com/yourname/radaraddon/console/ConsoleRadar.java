@@ -421,14 +421,12 @@ public final class ConsoleRadar implements RadarSetHost {
         syncDue = true;
     }
 
-    /** 动作栏提示坐在本台席位上的人（MARK / TO FC 的结果；按钮本身在台上没有回显）。 */
+    /** 动作栏提示操作员（坐着的或台边站着的，{@link ConsoleOperator}；MARK / TO FC 的结果，按钮本身在台上没有回显）。 */
     @Override
     public void tell(String langKey, Object... args) {
         if (!(core.getLevel() instanceof ServerLevel sl)) return;
-        for (net.minecraft.server.level.ServerPlayer p : sl.players()) {
-            if (ConsoleSeats.isSeatedAt(p, core.getBlockPos())) {
-                p.displayClientMessage(net.minecraft.network.chat.Component.translatable(langKey, args), true);
-            }
+        for (net.minecraft.server.level.ServerPlayer p : ConsoleOperator.at(sl, core.getBlockPos())) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable(langKey, args), true);
         }
     }
 

@@ -198,7 +198,7 @@ def java_parity(G, jdk):
         elif f[0] == "D":
             kind = by_id[f[1]]
             check(abs(float(f[2]) - G.bogie_droop(kind)) < 1e-12 and float(f[2]) >= 0.5,
-                  f"{kind}: TR-6 F R3 平衡肘臂下垂行程 TrackPose.bogieDroop {float(f[2]):.3f} px = geometry.bogie_droop（镜像几何，≥ 0.5 px ≈ 3 cm）")
+                  f"{kind}: TR-6 F R3 平衡肘臂下垂行程 TrackPose.bogieDroop {float(f[2]):.3f} px = geometry.bogie_droop（F R4 两型 3 px；≥ 0.5 px ≈ 3 cm）")
         elif f[0] == "S":
             kind = by_id[f[1]]
             vals = list(map(int, f[2:]))
@@ -543,7 +543,8 @@ public class TrackBogieCheck {
     System.out.println("X five " + mates(5, new boolean[5], -1, false));
     WheelCommand lc = new WheelCommand(0, 0, 1, Double.NaN, 0, 0, Double.NaN, WheelCommand.TRACK_LOST | WheelCommand.TRACK_BOGIE_FRONT);
     System.out.println("C " + lc.track() + " " + lc.stowed());
-    double k = 1000.0, cc = 40.0, cr = 90.0, d = TrackBogie.swing(WheelKind.TRACK_LIGHT), ks = TrackBogie.STOP * k;
+    // 软限位 D 是 springs 的入参：固定 0.75 px（R1–R3 轻型 D）。F R4 起轻型 D 0.5 px，下面"越限仍两轮着地"的几组输入另一轮会卸到 0，测不到两轮式
+    double k = 1000.0, cc = 40.0, cr = 90.0, d = 0.75 / 16.0, ks = TrackBogie.STOP * k;
     double[] o = new double[4], o2 = new double[4];
     int r1 = TrackBogie.springs(true, true, 0.12, 0.09, 0, 0, k, cc, cr, d, 9, 0, false, o);
     System.out.println("S inLimit " + r1 + " " + o[0] + " " + o[1] + " " + k * 0.105);
@@ -573,6 +574,10 @@ public class TrackBogieCheck {
     TrackBogie.springs(true, false, 0.30, 0, 0, 0, k, cc, cr, d, 0.2, 4.0, true, o);
     System.out.println("S armSingle " + o[0] + " " + (2 * k * ks * (0.30 - d) / (2 * k + ks) + 4.0 * k * 0.10));
     System.out.println("S armKinds " + (TrackBogie.armStops(WheelKind.TRACK_HEAVY) ? 1 : 0) + " " + (TrackBogie.armStops(WheelKind.TRACK_LIGHT) ? 1 : 0));
+    // F R4 摆角限位刚度按车型（轻 16k、重 6k）：越限那段 Fa / Fb = k·P ± stop·k·e/2
+    TrackBogie.springs(true, true, 0.12, 0.02, 0, 0, k, cc, cr, d, 9, 0, false, TrackBogie.stop(WheelKind.TRACK_LIGHT), o);
+    System.out.println("S stopRate " + o[0] + " " + o[1] + " " + (k * 0.07 + 0.5 * 16.0 * k * (0.05 - d)) + " " + (k * 0.07 - 0.5 * 16.0 * k * (0.05 - d))
+      + " " + TrackBogie.stop(WheelKind.TRACK_LIGHT) + " " + TrackBogie.stop(WheelKind.TRACK_HEAVY));
   }
 }
 """
@@ -748,6 +753,9 @@ def bogie_checks(G, jdk):
           and abs(S["armSingle"][0] - S["armSingle"][1]) < 1e-9 and S["armKinds"] == [1.0, 0.0])
     check(ok, "F R2 重型限位块挂在每只臂上（TrackBogie.armStops：重型是、轻型否）：一臂过限位块起点、支点没过时两臂的限位块力平均后平分"
               "（按支点为 0）；只一轮着地时那只臂自己的限位块")
+    sr = S.get("stopRate", [])
+    check(len(sr) == 6 and abs(sr[0] - sr[2]) < 1e-9 and abs(sr[1] - sr[3]) < 1e-9 and sr[4:] == [16.0, 6.0],
+          f"F R4 支架摆角限位刚度按车型（TrackBogie.stop：轻 16k、重 6k）：越限 Fa / Fb = k·P ± stop·k·e/2（调生产 springs 带 stop 的重载）：{sr}")
 
 
 def js_bogie(G):
@@ -838,6 +846,8 @@ def bogie_wiring():
     cmd = (WHEEL / "WheelCommand.java").read_text(encoding="utf-8")
     solver = (WHEEL / "WheelVehicleSolver.java").read_text(encoding="utf-8")
     rend = (SRC / "client/TrackRenderer.java").read_text(encoding="utf-8")
+    check("TrackBogie.armStops(specs[a].kind()), TrackBogie.stop(specs[a].kind()), f);" in solver,
+          "F R4 求解器按车型取支架摆角限位刚度（TrackBogie.stop）")
     clicks = text_or_empty(WHEEL / "TrackHydroClicks.java")
     w = method(be, "protected void write(")
     rd = method(be, "protected void read(")
@@ -910,11 +920,13 @@ def wiring():
     clicks = text_or_empty(WHEEL / "TrackHydroClicks.java")
     # TR-4 加修理包（编号 2）按规矩升到协议 2（原 TR-3 写的是协议 1 / 2 个包，见 TR-4 卡修改申请）；
     # TR-5 C 包不变、双端语义变了（甩掉履带实体的生成数据改逐块、排尾格新同步键）→ 协议 3；
-    # TR-6 E 删界面（0）/ 液气按键（1）两个包 → 协议 4，只剩 1 个 C2S 包（修理，编号 2 不变）
-    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "4"' in net and net.count("registerMessage(") == 1
+    # TR-6 E 删界面（0）/ 液气按键（1）两个包 → 协议 4，只剩 1 个 C2S 包（修理，编号 2 不变）；
+    # WP-1 P3 每船批量视觉同步 → 协议 5，加 3 = WheelVisualsPacket（S2C）：registerMessage( 2 个、PLAY_TO_SERVER / PLAY_TO_CLIENT 各 1 个
+    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "5"' in net and net.count("registerMessage(") == 2
           and "registerMessage(2, TrackRepairPacket.class" in net and "TrackRepairPacket::handle" in net
-          and net.count("NetworkDirection.PLAY_TO_SERVER") == 1 and "TrackNetwork.register();" in mod,
-          "修履带走独立通道 radaraddon:track 协议 4（只剩 1 个 C2S 修理包），主通道不动")
+          and "registerMessage(3, WheelVisualsPacket.class" in net and "WheelVisualsPacket::handle" in net
+          and net.count("NetworkDirection.PLAY_TO_SERVER") == 1 and net.count("NetworkDirection.PLAY_TO_CLIENT") == 1 and "TrackNetwork.register();" in mod,
+          "修履带 / 批量视觉走独立通道 radaraddon:track 协议 5（C2S 修理包 2 + S2C 批量视觉包 3），主通道不动")
     check('putDouble("TrackHydroTarget"' in be and 'putDouble("TrackHydroNow"' in be and 'putByteArray("TrackHydroCh"' in be
           and 'tag.putDouble("TrackHydroGain", hydroGain);' in be
           and 'hydroGain = tag.contains("TrackHydroGain") ? TrackHydro.clampGain(tag.getDouble("TrackHydroGain")) : TrackHydro.GAIN_DEFAULT;' in be

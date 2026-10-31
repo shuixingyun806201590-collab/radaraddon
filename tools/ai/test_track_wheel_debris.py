@@ -832,7 +832,7 @@ def static_checks():
     chainc = _text(SRC / "client/TrackChainClient.java")
     hud = _text(SRC / "client/TrackDriveState.java")
     out.append(("p.follow(phaseSync, phaseSnap, PHASE_SNAP)" in cli and "p.blend(PHASE_BLEND);" in cli and "p.unpack(plateSync);" in cli
-                and "double dist = TrackPlates.distance(loop, count, be.renderPhase(partial));" in rend
+                and "double phase = be.renderPhase(partial);" in rend and "double dist = TrackPlates.distance(loop, count, phase);" in rend
                 and rend.index("double dist = TrackPlates.distance(") < rend.index("loop.links(dist, count, linkY, linkZ, linkRot);")
                 and "shade(Math.min(be.plateHp(k), cellBelt[cellOf(linkZ[k], n)]))" in rend and "be.sprocketTurn(partialTick)" in rend
                 and "double dist = be.wheelDistance(partialTick);" in rend and "lead.wheelDistance(partial), hp[0], hp[1]);" in chainc

@@ -109,8 +109,7 @@ public final class ConsoleFireControl {
         if (fcr == null && in != null && ConsoleFireControlPorts.anyWiredInputChanged(in) && now - noFcrToldAt > NO_FCR_TELL_TICKS) {
             // 火控席没绑到火控：动了火控席的开关却什么都不发生时，告诉坐着的人为什么
             noFcrToldAt = now;
-            ServerPlayer op = operator(sl);
-            if (op != null) op.displayClientMessage(Component.translatable(sawAirborneFcr ? "console.fc.no_fcr_airborne" : "console.fc.no_fcr"), true);
+            tell(sl, sawAirborneFcr ? "console.fc.no_fcr_airborne" : "console.fc.no_fcr");
         }
         if (now % ConsoleAntPanel.REFRESH_TICKS == 0) ConsoleAntPanel.refreshAll(sl, core, fcr == null ? null : fcrPos); // FC-4 天线部件显示
         core.setFcLive(snapshot(sl, fcr, in, now));
@@ -308,7 +307,7 @@ public final class ConsoleFireControl {
         boolean armed = in.connected("ext.fc_arm") && in.bool("ext.fc_arm");
         int verdict = ConsoleFireControlPorts.fireVerdict(true, armed, op != null, fcr.isPowered(), w != null, hold(sl, fcr));
         if (verdict != ConsoleFireControlPorts.OK) {
-            if (op != null) op.displayClientMessage(Component.translatable("console.fc." + ConsoleFireControlPorts.verdictName(verdict)), true);
+            tell(sl, "console.fc." + ConsoleFireControlPorts.verdictName(verdict));
             return;
         }
         if (FcrWeaponActionPacket.fire(sl, op, fcr, fcrPos, w.rackPos(), true)) {
@@ -324,9 +323,9 @@ public final class ConsoleFireControl {
         tell(sl, "console.fc." + why);
     }
 
+    /** 动作栏提示操作员（坐着的或台边站着的，{@link ConsoleOperator}）。 */
     private void tell(ServerLevel sl, String key) {
-        ServerPlayer op = operator(sl);
-        if (op != null) op.displayClientMessage(Component.translatable(key), true);
+        for (ServerPlayer p : ConsoleOperator.at(sl, core.getBlockPos())) p.displayClientMessage(Component.translatable(key), true);
     }
 
     private static boolean wiredChange(ConsoleCoreInputs in, String id) {
@@ -337,11 +336,10 @@ public final class ConsoleFireControl {
         return in.connected(id) && in.pulse(id);
     }
 
-    /** 坐在本台席位上的操作员（多人取第一个）。 */
+    /** 操作员：坐在本台席位上的优先，否则核心 8 格内站着的人（不要求坐着）。 */
     @Nullable
     private ServerPlayer operator(ServerLevel sl) {
-        for (ServerPlayer p : sl.players()) if (ConsoleSeats.isSeatedAt(p, core.getBlockPos())) return p;
-        return null;
+        return ConsoleOperator.first(sl, core.getBlockPos());
     }
 
     // ---------------------------------------------------------------- OUT

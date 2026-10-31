@@ -38,7 +38,12 @@ public final class RoadCenterline {
                     x = catmull(e.px[i0], e.px[i1], e.px[i2], e.px[i3], e.pz[i0], e.pz[i1], e.pz[i2], e.pz[i3], t, true);
                     z = catmull(e.px[i0], e.px[i1], e.px[i2], e.px[i3], e.pz[i0], e.pz[i1], e.pz[i2], e.pz[i3], t, false);
                 }
-                pts.add(new double[]{x, z, e.py[i1] + (e.py[i2] - e.py[i1]) * t, i1 + (i2 - i1) * t});
+                // RD-3: y follows the designed profile at the original waypoint this sample stands for, not a straight line between
+                // the kept (simplified) points: a straight 400-block crossing kept only its ends and the deck sagged from 123 to 89
+                double fi = i1 + (i2 - i1) * t;
+                int f0 = (int) Math.floor(fi), f1 = Math.min(n - 1, f0 + 1);
+                double yv = p.mut(RoadParams.MUT_NO_SMOOTH) ? e.py[i1] + (e.py[i2] - e.py[i1]) * t : e.py[f0] + (e.py[f1] - e.py[f0]) * (fi - f0);
+                pts.add(new double[]{x, z, yv, fi});
             }
         }
         int last = idx.get(m - 1);

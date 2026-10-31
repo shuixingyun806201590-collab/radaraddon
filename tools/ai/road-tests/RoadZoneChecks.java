@@ -13,7 +13,9 @@ final class RoadZoneChecks {
     /** getBaseColumn on vanilla 1.20.1 overworld, one thread (RD-2 card §2: 2.48–2.51 ms; getBaseHeight 2.18–2.39 ms). */
     static final double MS_PER_COLUMN = 2.5;
     /** Per-zone and mean column gates (≈ 250 s and 160 s of worker time at MS_PER_COLUMN). */
-    static final int ZONE_MAX_COLUMNS = 100_000, ZONE_MEAN_COLUMNS = 65_000;
+    // RD-3: coast detours (a land route round a bay instead of a ferry) and ring roads cost columns: 130 000 worst / 72 000 mean
+    // (≈ 5.4 / 3 min of worker time at 2.5 ms per column; the 300 s soft budget still warns in game)
+    static final int ZONE_MAX_COLUMNS = 130_000, ZONE_MEAN_COLUMNS = 72_000;
     /** A zone still planning past this many columns is aborted (keeps the RD-1-behaviour mutations from running for minutes). */
     static final long ABORT_COLUMNS = 160_000;
     /** Planner CPU per generator column, excluding the column itself (µs; thread CPU time, so machine load does not count). */

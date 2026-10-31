@@ -455,7 +455,7 @@ public final class WheelVehicleSolver {
 			double va = WheelTuning.clamp(xdot[a], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
 			double vb = WheelTuning.clamp(xdot[b], -WheelTuning.DAMPER_SPEED_CLAMP, WheelTuning.DAMPER_SPEED_CLAMP);
 			TrackBogie.springs(on[a], on[b], x[a], x[b], va, vb, k / m, cc / m, cr / m, TrackBogie.swing(specs[a].kind()), bumpAt / m, gain / m,
-					TrackBogie.armStops(specs[a].kind()), f);
+					TrackBogie.armStops(specs[a].kind()), TrackBogie.stop(specs[a].kind()), f);
 			out[3 * a] = f[0];
 			out[3 * b] = f[1];
 			out[3 * a + 1] = out[3 * b + 1] = f[2];

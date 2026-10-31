@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.fleet.FleetFlight;
 import com.yourname.radaraddon.fleet.FleetLaunch;
 import com.yourname.radaraddon.fleet.FleetRound;
@@ -74,6 +75,8 @@ public final class CampaignVehicles {
     /** A dry ground point min..max from the centre and gap away from the others (generator heights: no chunk needed). */
     static Vec3 spot(ServerLevel l, java.util.Random r, Vec3 centre, double min, double max, java.util.List<Vec3> taken, double gap) {
         for (int t = 0; t < TRIES; t++) {
+            if (spotProbes == 0) return null;
+            if (spotProbes > 0) spotProbes--;
             double a = r.nextDouble() * Math.PI * 2, dist = min + Math.sqrt(r.nextDouble()) * (max - min);
             double x = Math.floor(centre.x + Math.cos(a) * dist), z = Math.floor(centre.z + Math.sin(a) * dist);
             if (!CampaignTerrain.dry(l, x, z)) continue;
@@ -112,9 +115,34 @@ public final class CampaignVehicles {
     static void ensure(ServerLevel l, CampaignSavedData d, CampaignNode n) {
         if (n.disabled) return;
         for (CampaignUnit u : d.units.values()) if (u.node == n.id && vehicle(u.kind) && !u.retired) return;
-        add(l, d, n);
+        long now = l.getGameTime();
+        CampaignEnsureBackoff b = ENSURE_BACKOFF.get(n.id);
+        if (b != null && now < b.next()) return;
+        spotProbes = b == null ? -1 : ENSURE_PROBES; // first try as before; retries of a node that found no pad are capped
+        try {
+            add(l, d, n);
+        } finally {
+            spotProbes = -1;
+        }
         d.setDirty();
+        for (CampaignUnit u : d.units.values()) if (u.node == n.id && vehicle(u.kind) && !u.retired) { ENSURE_BACKOFF.remove(n.id); return; }
+        // PERF-3 (spark 10-30: 32 % of the server thread): no dry pad in the band, so add() placed nothing and the 1 Hz check
+        // re-ran ~900 generator columns every second. Retry later, doubling the wait, and probe at most ENSURE_PROBES per try.
+        CampaignEnsureBackoff next = CampaignEnsureBackoff.after(b, now, ENSURE_RETRY_MIN, ENSURE_RETRY_MAX);
+        ENSURE_BACKOFF.put(n.id, next);
+        if (b == null) RadarAddonMod.LOGGER.warn("Campaign node {} at {}: no dry ground for its vehicles within {}-{} blocks; retrying in {} s",
+                n.id, BlockPos.containing(n.pos).toShortString(), (int) SPREAD_MIN, (int) SPREAD_MAX, next.delay() / 20);
     }
+
+    /** ensure(): dry-ground probes allowed per attempt, and the retry wait after an attempt that placed nothing (doubles up to the max). */
+    static final int ENSURE_PROBES = 64;
+    static final long ENSURE_RETRY_MIN = 1200, ENSURE_RETRY_MAX = 24000;
+    /** Per-node retry state (not saved: a restart simply tries once more). */
+    private static final java.util.Map<Integer, CampaignEnsureBackoff> ENSURE_BACKOFF = new java.util.HashMap<>();
+    /** Remaining dry() probes for the current ensure() attempt; -1 = unlimited (add from other callers, reroll). */
+    private static int spotProbes = -1;
+
+    static void clearEnsureBackoff() { ENSURE_BACKOFF.clear(); }
 
     /** Salvage from a mined wreck: emerald cheques (9 per stack item), never the vehicle itself. */
     static int salvage(CampaignKind k, double base) {

@@ -21,5 +21,8 @@
 2. 实机 spark 同场景：`genHeight`/`seaFloor` 降、`ShipDepthWorker` 线程出现；无 `[ShipDepth] worker probe … worker off`。
 3. 刷大船：日志 `Campaign spawn of … took N ms in TAOV`；之后不再紧接第二个 >500 ms 战役 tick；看 `repairFullChunk` 子节点决定能否预热船坞区块。
 
+## PERF-3（10-30 第二份 spark，TPS 12、单 tick 3.5 s）
+`CampaignVehicles.ensure` 占服务端线程 32%：节点 200–800 格内无干地 → `add()` 一个车都放不下 → 每秒重来，每次 ~900 条噪声柱（随机点不命中缓存）。修：失败后按节点退避 60 s 起倍增到 20 min，重试时 `spot` 最多 64 次探针；首次尝试不变。`test_campaign_ensure_backoff.py`。
+
 ## 定位入口
 `ai/ship/ShipDepth*.java`、`campaign/CampaignTerrain.java` genHeight、`campaign/CampaignHeightMemo.java`、`campaign/CampaignSpawnPace.java`、`CampaignBodies.schedule/materialize`、`CampaignBudget.spike`。

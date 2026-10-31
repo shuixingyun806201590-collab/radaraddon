@@ -36,10 +36,21 @@ public final class RoadGraph {
      * Planner generation folded into the signature (RD-3: sea / tall arch bridges, tunnels, wider verge): a plan saved by an older
      * planner no longer matches, and the game re-plans and rebuilds that zone once ({@link #legacySignature} recognises it).
      */
-    public static final long PLAN_VERSION = 3;
+    public static final long PLAN_VERSION = 6; // 4: RD-3 round 2 (water plants, deck gaps, abutments, wider cuts, sand, branches); 5: truss, 60-block clearance, flat decks; 6: rings, coast detours, shared heights, strict tunnels
 
     public static long signature(List<RoadVertex> vs) {
-        return mix(legacySignature(vs) ^ (PLAN_VERSION * 0xD1B54A32D192ED03L));
+        return signatureAt(vs, PLAN_VERSION);
+    }
+
+    static long signatureAt(List<RoadVertex> vs, long version) {
+        return mix(legacySignature(vs) ^ (version * 0xD1B54A32D192ED03L));
+    }
+
+    /** The saved plan of this vertex set was made by an older planner/builder generation (RD-1/2 or an earlier RD-3). */
+    public static boolean older(long saved, List<RoadVertex> vs) {
+        if (saved == legacySignature(vs)) return true;
+        for (long v = 3; v < PLAN_VERSION; v++) if (saved == signatureAt(vs, v)) return true;
+        return false;
     }
 
     private static long mix(long h) {

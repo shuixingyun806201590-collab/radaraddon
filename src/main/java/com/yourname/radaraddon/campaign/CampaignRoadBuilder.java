@@ -42,6 +42,8 @@ final class CampaignRoadBuilder {
     private int curCount;
     /** Built columns (sections finished) for GV queries; rebuilt from done bits on load. */
     final RoadMask built = new RoadMask(), bridges = new RoadMask();
+    /** RD-3: every column a built bridge covers, rails and truss panels included (ship chart looks under them; CampaignRoads.bridgeColumn). */
+    final RoadMask chart = new RoadMask();
     long placedTotal, clearedTotal;
     int blockedTotal;
 
@@ -54,8 +56,10 @@ final class CampaignRoadBuilder {
     void reset(RoadGraph g) {
         pending.clear();
         lines.clear();
+        stopWhy.clear();
         built.clear();
         bridges.clear();
+        chart.clear();
         cursor = 0;
         curEdge = -1;
         curOps = null;
@@ -91,8 +95,18 @@ final class CampaignRoadBuilder {
         for (int i = from; i < to; i++) {
             if (!RoadKind.built(line.kind[i])) continue;
             built.disc(line.x[i], line.z[i], params.halfWidth + 0.5);
-            if (RoadKind.elevated(line.kind[i])) bridges.disc(line.x[i], line.z[i], params.halfWidth + 2.5);   // the whole 9-wide deck (GV-2 BRIDGE)
+            if (RoadKind.elevated(line.kind[i])) { bridges.disc(line.x[i], line.z[i], params.halfWidth + 2.5); chart.disc(line.x[i], line.z[i], params.halfWidth + 3.5); }   // the whole 9-wide deck (GV-2 BRIDGE)
         }
+    }
+
+    /** RD-3 diagnostics (/campaign roads nearest): the last section of an edge stopped by a kept block, and why. */
+    final Map<Integer, String> stopWhy = new HashMap<>();
+
+    /** Sections of one edge still waiting to be built (their chunks not all loaded yet, or not reached). */
+    int pendingFor(int edgeId) {
+        int c = 0;
+        for (int k = 0; k + 1 < pending.size(); k += 2) if (pending.getInt(k) == edgeId) c++;
+        return c + (curOps != null && curEdge == edgeId ? 1 : 0);
     }
 
     int pendingSections() {
@@ -128,6 +142,8 @@ final class CampaignRoadBuilder {
                     blockedTotal++;
                     setDone(e, section);
                     dirty[0] = true;
+                    stopWhy.put(e.id, "#" + section + " (" + line.x[section * RoadSection.SECTION] + "," + line.z[section * RoadSection.SECTION] + ") " + ground.lastKeep());
+                    if (ground.lastKeep().startsWith("kept")) CampaignRoads.obstacle(l, zone, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION]);
                     if (e.blockedSections <= 3) RadarAddonMod.LOGGER.info("Campaign road {} zone {} section {} stopped: a kept block in its footprint near {},{} ({})", e.id, zone, section, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION], ground.lastKeep());
                     continue;
                 }
@@ -155,7 +171,12 @@ final class CampaignRoadBuilder {
                 if (cur == want || (kind == RoadKind.OP_CLEAR && cur.isAir())) { journal.keep(pos); continue; }
                 if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty() && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) continue; // waterlogged: not ours
                 journal.note(pos, cur, want);
-                if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS : FLAGS)) { written++; if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++; }
+                // RD-3: a felled trunk tells its leaves, which then decay as in vanilla instead of floating.
+                if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
+                        : kind == RoadKind.OP_CLEAR && cur.is(net.minecraft.tags.BlockTags.LOGS) ? Block.UPDATE_ALL : FLAGS)) {
+                    written++;
+                    if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++;
+                }
             }
             if (curIndex >= curCount) {
                 setDone(e, curSection);

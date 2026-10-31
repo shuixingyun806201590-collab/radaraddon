@@ -592,4 +592,5 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - **提示**：LOCK 无 MARK → `console.fc.lock_nomark`；手动波门空 → `lock_nogate`；锁不上 → `no_antenna` / `lock_off` / `lock_fail`；`no_fcr*` 改为「所选序号不存在」。ANT 部件在火控 = 核心时显示核心的天线。手册（语言键、`build_manual.py`、`op_anim.py` 字幕）同步改写。
 - 取舍：搜索与火控共用核心那一面碟，锁定期间 PPI 停扫（同原共享碟让路 `isLockedUsingDish`）；辐射源表里核心同坐标后写者为准，火控开着时显示为跟踪雷达；读档后锁定丢失（同 FC-1 绑定不存档）。
 - 测试：`test_console_fc.py` 新 B5 段 + 13 处查找静态检查，变异 27/27；`test_console_ant.py` F 段 + 1 变异；net/seat/members 协议 9。运行待验见卡。
-
+- **补（10-30 用户实测"扭钥匙按发射没反应"）**：火控席发射要求坐在本台椅子上，没坐时原来只提示"坐着的人"——没人坐就谁也不提示，完全静默。`ConsoleFireControl.tell`：没人坐时发给核心 8 格内（`ShipBlockAccess.isPlayerNear`）的玩家；发射拒绝、锁定失败、找不到火控都走它。`console.fc.no_operator` 改为"要坐到本台火控席的椅子上再按"。`test_console_fc` +1 场景 +1 变异（28/28）。
+- **不要求坐着（10-30 用户：坐着看不清，站着好操作）**：新 `ConsoleOperator.at/first`（坐在本台席位上的在前，其次核心 8 格内站着的人，`ShipBlockAccess.isPlayerNear`）。火控席发射的操作员身份、`fireVerdict` 的"有操作员"、所有动作栏提示（火控与搜索 `ConsoleRadar.tell`）都按它找人；ANT 三钮去掉席位检查（`ConsoleActServer` 已核过够得着面板；`NOT_SEATED` 码保留不再发出）。手册 / 语言键里"须坐着"全部改掉（trouble.4 改为"动作栏没有提示"）。测试：fc 站着按 FIRE 过席位关 + 2 变异（29/29），ant 站着 SHR 生效，radar 站着收到 MARK / TO FC 提示。
