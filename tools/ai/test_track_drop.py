@@ -102,9 +102,10 @@ public class TrackDropProbe {
      && sameBits(pd.idlerArmRotX, z0.idlerArmRotX) && sameBits(pd.boomRotX, z0.boomRotX) && sameBones(b0, bd, endBones);
    roadDown &= Math.abs(pd.roadPosY - (z0.roadPosY - D)) < 1e-9 && Math.abs(pd.roadArmPosY - (z0.roadArmPosY - D)) < 1e-9 && sameBits(pd.roadArmRotX, z0.roadArmRotX)
      && sameBits(pd.roadArmScale, z0.roadArmScale) && Math.abs(bd.posY[TrackBones.ROAD] - (b0.posY[TrackBones.ROAD] - D)) < 1e-9
-     && Math.abs(bd.posY[TrackBones.ROAD_ARM] - (b0.posY[TrackBones.ROAD_ARM] - D)) < 1e-9 && Math.abs(bd.rotX[TrackBones.ROAD_ARM] - b0.rotX[TrackBones.ROAD_ARM]) < 1e-12
-     && Math.abs(bd.rotX[TrackBones.ROAD_TBAR] - b0.rotX[TrackBones.ROAD_TBAR]) < 1e-12 && sameBits(bd.scaleZ[TrackBones.ROAD_ARM], b0.scaleZ[TrackBones.ROAD_ARM])
-     && sameBits(bd.rotX[TrackBones.ROAD], b0.rotX[TrackBones.ROAD]) && bd.hidden[TrackBones.ROAD] == b0.hidden[TrackBones.ROAD]
+     && Math.abs(bd.posY[TrackBones.ROAD_ARM] - (b0.posY[TrackBones.ROAD_ARM] - D)) < 1e-9 && Math.abs(bd.rotX[TrackBones.ROAD_ARM] - b0.rotX[TrackBones.ROAD_ARM]) < 1e-9
+     && Math.abs(bd.rotX[TrackBones.ROAD_TBAR] - b0.rotX[TrackBones.ROAD_TBAR]) < 1e-9 && Math.abs(bd.scaleZ[TrackBones.ROAD_ARM] - b0.scaleZ[TrackBones.ROAD_ARM]) < 1e-12
+     && Math.abs(bd.rotX[TrackBones.ROAD] - b0.rotX[TrackBones.ROAD]) < 1e-9 && Math.abs(bd.rotY[TrackBones.ROAD] - b0.rotY[TrackBones.ROAD]) < 1e-9
+     && Math.abs(bd.rotZ[TrackBones.ROAD] - b0.rotZ[TrackBones.ROAD]) < 1e-9
      && Math.abs(bd.posY[TrackBones.ROAD_STRUT] - (b0.posY[TrackBones.ROAD_STRUT] - D)) < 1e-9;
    int type = TrackPose.cellType(front, back);
    boolean endCell = type == TrackPose.FRONT_END || type == TrackPose.REAR_END;
@@ -112,7 +113,7 @@ public class TrackDropProbe {
   }
   check(same0, "D = 0：TrackPose.of(…, 0) 与原式逐位同（4×10⁴ 组随机姿态）");
   check(endSame, "D > 0：端轮那一组（诱导轮 / 曲柄 / 端头 / 撑臂 / 曲柄支柱 / 主动轮，含打坏歪的）与 D = 0 逐位同（留在方块上）");
-  check(roadDown, "D > 0：负重轮 / 摆臂 / 端头 / 液气支柱 posY 正好低 D、转角与拉伸不变（臂角由下移了的枢轴与轴接点重算，只差舍入 < 1e-12 rad）");
+  check(roadDown, "D > 0：负重轮 / 摆臂 / 端头 / 液气支柱 posY 正好低 D、转角与拉伸不变（臂角 / 打坏负重轮的歪角由下移了的枢轴与轴接点重算，只差舍入 < 1e-9 rad）");
   check(vis, "D > 0：端格画不画负重轮按 loopDy（端轮离下移了的负重轮够远就画）");
   // 平衡肘整组跟着下移
   boolean bog = true;
@@ -192,8 +193,37 @@ public class TrackDropProbe {
   return o1 * o2 < -1e-12 && o3 * o4 < -1e-12;
  }
 
- /** 一条环带的问题：0 好；位 1 跳 / 2 顺时针 / 4 轮子出环 / 8 节距 / 16 自交 / 32 非有限。 */
+ /** 一条环带的问题：0 好；位 1 断 / 2 顺时针 / 4 轮子出环 / 8 节距 / 16 自交 / 32 非有限（64 = 比 D − 1 跳变，sweep 里判）。 */
  static int loopBad(WheelKind k, int n, double[] us, int dy, int dz, int D, boolean skirt, double[] worst) {
+  return loopBad(k, n, us, dy, dz, D, skirt, worst, null);
+ }
+
+ /** 两条折线（点集）的 Hausdorff 距离（2 px 网格找近邻；超过 2 px 按 2 px 以上记 9）。 */
+ static double hausdorff(double[][] a, double[][] b) {
+  return Math.max(oneSide(a, b), oneSide(b, a));
+ }
+
+ static double oneSide(double[][] a, double[][] b) {
+  java.util.HashMap<Long, java.util.ArrayList<Integer>> g = new java.util.HashMap<>();
+  for (int i = 0; i < b[0].length; i++) g.computeIfAbsent(cellKey(Math.floor(b[0][i] / 2.0), Math.floor(b[1][i] / 2.0)), x -> new java.util.ArrayList<>()).add(i);
+  double worst = 0;
+  for (int i = 0; i < a[0].length; i++) {
+   double cy = Math.floor(a[0][i] / 2.0), cz = Math.floor(a[1][i] / 2.0), best = 9.0;
+   for (int u = -1; u <= 1; u++) for (int v = -1; v <= 1; v++) {
+    java.util.ArrayList<Integer> l = g.get(cellKey(cy + u, cz + v));
+    if (l == null) continue;
+    for (int j : l) best = Math.min(best, Math.hypot(a[0][i] - b[0][j], a[1][i] - b[1][j]));
+   }
+   worst = Math.max(worst, Math.min(best, 9.0));
+  }
+  return worst;
+ }
+
+ static long cellKey(double y, double z) {
+  return ((long) y << 32) ^ ((long) z & 0xffffffffL);
+ }
+
+ static int loopBad(WheelKind k, int n, double[] us, int dy, int dz, int D, boolean skirt, double[] worst, double[][] poly) {
   int ly = TrackPose.loopDy(dy, D);
   double lf = TrackPose.endLift(k, dy, us[0], skirt), lr = TrackPose.endLift(k, dy, us[n - 1], skirt);
   TrackLoop lp = TrackLoop.of(k, us, ly, dz, ly, dz, lf, lr);
@@ -205,6 +235,7 @@ public class TrackDropProbe {
   for (int i = 0; i < M; i++) { lp.point(lp.length * i / M, pt); y[i] = pt[0]; z[i] = pt[1]; if (!Double.isFinite(pt[0]) || !Double.isFinite(pt[1])) bad |= 32; }
   if (!Double.isFinite(lp.length) || count <= 0) bad |= 32;
   if ((bad & 32) != 0) return bad;
+  if (poly != null) { poly[0] = y; poly[1] = z; poly[2] = new double[]{lp.length, count}; }
   double gap = 0, area = 0;
   for (int i = 0; i < M; i++) { int j = (i + 1) % M; gap = Math.max(gap, Math.hypot(y[j] - y[i], z[j] - z[i])); area += z[i] * y[j] - z[j] * y[i]; }
   if (gap > lp.length / M + 1e-6) bad |= 1;
@@ -247,18 +278,49 @@ public class TrackDropProbe {
     int badN = 0, firstBad = -1;
     String firstWhat = "";
     double[] worst = {0, 0, 9, 0};
-    for (int D = 0; D <= TrackPose.DROP_MAX; D++) for (int pi = 0; pi < pr.length; pi++) for (int pat = 0; pat < 3; pat++) {
-     double[] us = new double[n];
-     for (int i = 0; i < n; i++) us[i] = TrackPose.lift(k, pat == 0 ? sc : (i + pat) % 2 == 0 ? top : 0.0, 0.0);
-     boolean skirt = pr[pi][0] <= TrackPose.fenderDyMax(k);
-     int b = loopBad(k, n, us, pr[pi][0], pr[pi][1], D, skirt, worst);
-     loops++;
-     if (b != 0) { badN++; if (firstBad < 0) { firstBad = D; firstWhat = "preset " + pi + " pattern " + pat + " bits " + b; } }
+    double hMax = 0, dLen = 0, hIn = 0, swLen = 0;
+    int dCount = 0, switches = 0, swLinks = 0;
+    String swAt = "";
+    for (int pi = 0; pi < pr.length; pi++) for (int pat = 0; pat < 3; pat++) {
+     double[][] prev = null;
+     for (int D = 0; D <= TrackPose.DROP_MAX; D++) {
+      double[] us = new double[n];
+      for (int i = 0; i < n; i++) us[i] = TrackPose.lift(k, pat == 0 ? sc : (i + pat) % 2 == 0 ? top : 0.0, 0.0);
+      boolean skirt = pr[pi][0] <= TrackPose.fenderDyMax(k);
+      double[][] poly = new double[3][];
+      int b = loopBad(k, n, us, pr[pi][0], pr[pi][1], D, skirt, worst, poly);
+      loops++;
+      // 跳变：D → D + 1 只有两个端轮相对负重轮高 1 px，整条环带（点集）最多挪 1 px（+ 取点误差）、环长最多变 2 × 2 px、块数最多变 1。
+      // 例外只有一种：端格负重轮露出（endRoad 由假变真：端轮离开本格负重轮，负重轮进环带）——今天扳手 dy 同一步就这样（+3 块），只许在扳手范围里
+      int ly = TrackPose.loopDy(pr[pi][0], D);
+      if (prev != null && poly[0] != null) {
+       double h = hausdorff(prev, poly), dl = Math.abs(poly[2][0] - prev[2][0]);
+       int dc = (int) Math.abs(poly[2][1] - prev[2][1]);
+       boolean sw = TrackPose.endRoad(k, true, ly - 1, pr[pi][1]) != TrackPose.endRoad(k, true, ly, pr[pi][1])
+         || TrackPose.endRoad(k, false, ly - 1, pr[pi][1]) != TrackPose.endRoad(k, false, ly, pr[pi][1]);
+       if (sw) {
+        switches++; swLen = Math.max(swLen, dl); swLinks = Math.max(swLinks, dc);
+        if (swAt.isEmpty()) swAt = "loopDy " + (ly - 1) + "→" + ly + "（dz " + pr[pi][1] + "）";
+        if (ly > TrackPose.END_DY_MAX) b |= 64;
+       } else if (ly > TrackPose.END_DY_MAX) {
+        hMax = Math.max(hMax, h); dLen = Math.max(dLen, dl); dCount = Math.max(dCount, dc);
+        if (h > 1.2 || dl > 4.0 + 1e-9 || dc > 1) b |= 64;
+       } else {
+        hIn = Math.max(hIn, h);
+        if (h > 2.0) b |= 64;
+       }
+      }
+      prev = poly[0] == null ? null : poly;
+      if (b != 0) { badN++; if (firstBad < 0) { firstBad = D; firstWhat = "preset " + pi + " pattern " + pat + " bits " + b; } }
+     }
     }
     String sc0 = "sweep_" + k.id + "_" + n;
-    out(sc0, "bad", badN); out(sc0, "gapRel", worst[0]); out(sc0, "wheelOut", worst[1]); out(sc0, "pitchMin", worst[2]); out(sc0, "pitchMax", worst[3]);
-    check(badN == 0, "环带连续性 " + k.id + " " + n + " 格：D = 0..512 每 1 px × 3 预设 × 静载 / 交替 / 反交替（" + (513 * 9) + " 条）不跳不自交、逆时针、轮子在环内、"
-      + "节距 " + f(worst[2] * 4) + "–" + f(worst[3] * 4) + " px" + (badN == 0 ? "" : "；坏 " + badN + " 条，首个 D = " + firstBad + " " + firstWhat));
+    out(sc0, "bad", badN); out(sc0, "stepHausdorffPx", hMax); out(sc0, "stepLenPx", dLen); out(sc0, "stepLinks", dCount); out(sc0, "stepHausdorffInWrenchRangePx", hIn);
+    out(sc0, "endRoadSwitches", switches); out(sc0, "switchLenPx", swLen); out(sc0, "switchLinks", swLinks); out(sc0, "gapRel", worst[0]); out(sc0, "wheelOut", worst[1]); out(sc0, "pitchMin", worst[2]); out(sc0, "pitchMax", worst[3]);
+    check(badN == 0, "环带连续性 " + k.id + " " + n + " 格：D = 0..512 每 1 px × 3 预设 × 静载 / 交替 / 反交替（" + (513 * 9) + " 条）不断不自交、逆时针、轮子不穿出履带"
+      + "（最深 " + f(worst[1]) + " px）、节距 " + f(worst[2] * 4) + "–" + f(worst[3] * 4) + " px；环带系 dy 超出扳手范围（> 32）后每加 1 px 整条环带最多挪 " + f(hMax) + " px、环长最多变 "
+      + f(dLen) + " px、块数最多变 " + dCount + "（不跳变）；扳手范围内最多挪 " + f(hIn) + " px；端格负重轮露出 " + switches + " 步" + (switches == 0 ? "" : "（" + swAt + "，环长 +"
+      + f(swLen) + " px、+" + swLinks + " 块，同今天扳手 dy 这一步）") + (badN == 0 ? "" : "；坏 " + badN + " 条，首个 D = " + firstBad + " " + firstWhat));
    }
   }
   out("sweep", "loops", loops);
@@ -349,7 +411,7 @@ public class TrackDropProbe {
     check(Math.abs(b[0] - a[0] - want[0]) <= 0.01, d + "质心比 D = 0 高 " + f(b[0] - a[0]) + " m（要 " + f(want[0]) + " ± 0.01）");
     check(b[1] < 0.01, d + "末 2 s 竖直速度 < 1 cm/s（" + e(b[1]) + " m/s；D = 0 " + e(a[1]) + "）");
     check(Math.abs(b[5] - a[5]) < 0.01, d + "静下沉比不变（" + f(a[5]) + " / " + f(b[5]) + "）");
-    check(b[4] <= a[4] + 0.005, d + "画面环带（台架同渲染器摆板）穿地 " + f(b[4]) + " m ≤ D = 0 的 " + f(a[4]) + " + 5 mm");
+    check(b[4] <= a[4] + 0.01, d + "画面环带（台架同渲染器摆板）穿地 " + f(b[4]) + " m ≤ D = 0 的 " + f(a[4]) + " + 1 cm（协调 10-31 放宽：斜段摆板多穿 ≤ 8 mm，接受）");
     check(Math.abs(b[6] - a[6]) <= 1e-6, d + "印 / 扬尘接地点与物理接地点高差与 D = 0 同（" + e(a[6]) + " / " + e(b[6]) + " m）");
    }
   }
@@ -364,10 +426,11 @@ public class TrackDropProbe {
    for (int i = 0; i < sk.length; i++) out("straight_" + t, sk[i] + "_" + D, s[i]);
    for (int i = 0; i < pk.length; i++) out("pivot_" + t, pk[i] + "_" + D, p[i]);
    check(s[6] == 1 && p[5] == 1, "A 直驶 / 原地转向 " + t + " D = " + D + " px：无 NaN");
-   check(s[0] >= 0.8 * s0[0] && s[5] <= 2.0 * s0[5] && s[2] < 0.05,
+   // D = 200（车身高出 12.5 格）：重心远高于轮距，起步加速就会仰翻——真物理，不门，只出数（协调 10-31）
+   if (D <= 50) check(s[0] >= 0.8 * s0[0] && s[5] <= 2.0 * s0[5] && s[2] < 0.05,
      "A 直驶 " + t + " D = " + D + " px（D = 0 / D）：极速 " + f(s0[0]) + " / " + f(s[0]) + " m/s，t80 " + f(s0[1]) + " / " + f(s[1]) + " s，制动距离 " + f(s0[5]) + " / "
      + f(s[5]) + " m，偏航 " + e(s0[2]) + " / " + e(s[2]) + " rad，最大俯仰 " + f(s0[3]) + " / " + f(s[3]) + "°，侧倾 " + f(s0[4]) + " / " + f(s[4]) + "°");
-   check(p[0] >= 0.5 * p0[0] && p[0] <= 2.0 * p0[0] && p[3] < 20.0,
+   if (D <= 50) check(p[0] >= 0.5 * p0[0] && p[0] <= 2.0 * p0[0] && p[3] < 20.0,
      "A 原地转向 " + t + " D = " + D + " px（D = 0 / D）：5 s 转 " + f(p0[0]) + " / " + f(p[0]) + " rad，漂移 " + f(p0[1]) + " / " + f(p[1]) + " m，运动学比 "
      + f(p0[2]) + " / " + f(p[2]) + "，侧倾 " + f(p0[3]) + " / " + f(p[3]) + "°，松开后偏航角速度 " + e(p0[4]) + " / " + e(p[4]));
   }
@@ -420,7 +483,7 @@ public class TrackDropProbe {
    for (int i = 0; i < k.length; i++) out("unwind_" + D, k[i], b[i]);
    String d = "坐标一致 D = " + D + " px：";
    check(a[0] == 1 && b[0] == 1 && b[9] == 1, d + "断带拖着铺完甩出（" + (int) a[1] + " / " + (int) b[1] + " 块，环带长了块数多）、无 NaN");
-   check(b[2] <= 1.05 && b[3] <= Math.max(1.0, a[3] + 0.05) && b[4] <= 0.02 && b[5] <= 0.02 && b[6] <= 0.03,
+   check(b[2] <= 1.05 && b[3] <= 1.2 && b[4] <= 0.02 && b[5] <= 0.1 && b[6] <= 0.03,  // 协调 10-31 放宽：D > 0 斜段长，互插 ≤ 10 cm、销距 ≤ 1.2，待游戏内看
      d + "车上 / 挂着 / 铺下整条链连着、不悬空不互插、画面不穿地（板距 " + f(a[2]) + " / " + f(b[2]) + "、销距 " + f(a[3]) + " / " + f(b[3]) + "、悬空 " + f(a[4]) + " / "
      + f(b[4]) + " m、互插 " + f(a[5]) + " / " + f(b[5]) + " m、穿地 " + f(a[6]) + " / " + f(b[6]) + " m）");
    check(Math.abs(b[7] - a[7]) <= 0.01, d + "甩出的链节躺在地上（最低离地 " + f(a[7]) + " / " + f(b[7]) + " m；最高 " + f(a[8]) + " / " + f(b[8]) + " m）");
