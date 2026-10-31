@@ -49,9 +49,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -450,6 +450,22 @@ public final class RoadChecks {
         check(RoadMetrics.of(again, p).components == RoadMetrics.of(g, p).components, "RD-3 detour: the network stays connected after re-planning the retired edge");
     }
 
+    /** Longest stretch (blocks along the edge) over water with the deck navClearance above the surface: the channel boats pass. */
+    static int channel(RoadScene s, RoadGraph g, RoadParams p) {
+        double best = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            double run = -1;
+            for (int i = 0; i < e.px.length; i++) {
+                boolean wet = s.surface(e.px[i], e.pz[i]) > s.floor(e.px[i], e.pz[i]) + p.shallowFill;
+                if (wet && e.py[i] - s.surface(e.px[i], e.pz[i]) >= p.navClearance) run = run < 0 ? 1 : run + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
+                else run = -1;
+                best = Math.max(best, run);
+            }
+        }
+        return (int) best;
+    }
+
     static void runAll(RoadParams p, boolean preview, File previewDir) throws Exception {
         RoadNodeBranchChecks.run(p);
         unloadedTunnels(p);
@@ -477,6 +493,16 @@ public final class RoadChecks {
             System.out.printf("  dressing %-11s town %d wild %d topsoil %d plants %d lamp-post %d signs %d nav %d beacon %d benches %d retain %d sandbags %d booth %d flag %d%n", s.name, b.town, b.wild, b.topsoil, b.vergePlant, b.lamp, b.sign, b.nav, b.beacon, b.bench, b.retain, b.sandbag, b.booth, b.flag);
             // RD-3 round 9: dressing never stands on the 9-wide road
             check(b.onRoad == 0, s.name + ": RD-3 dressing on the road " + b.onRoad + (b.onRoad > 0 ? " first " + b.onRoadAt : ""));
+            // RD-3 round 12 (screenshot: a tall bridge ending in the air beside a node): every edge reaches its nodes on the ground
+            int worstEnd = 0; String worstAt = "";
+            for (RoadEdge e : g.edges) {
+                if (!e.usable() || e.a == e.b) continue;
+                for (int k : new int[]{0, e.px.length - 1}) {
+                    int lift = e.py[k] - s.surface(e.px[k], e.pz[k]);
+                    if (lift > worstEnd) { worstEnd = lift; worstAt = "edge " + e.id + " at " + e.px[k] + "," + e.pz[k]; }
+                }
+            }
+            check(worstEnd <= 6, s.name + ": RD-3 roads reach their nodes on the ground (worst " + worstEnd + " above" + (worstAt.isEmpty() ? "" : ", " + worstAt) + ")");
             check(b.onAnyRoad == 0, s.name + ": RD-3 dressing on the lane or shoulder of any road (junctions, bends) " + b.onAnyRoad + (b.onAnyRoad > 0 ? " first " + b.onAnyRoadAt : ""));
             check(b.worstWall <= 6, s.name + ": RD-3 wall at the edge of a cut " + b.worstWall + " high (" + b.wallAt + ", " + b.sheer + " over 3)");
             check(b.pillars * 100 <= Math.max(1, b.edgeCols), s.name + ": RD-3 pillars left in a cut " + b.pillars + "/" + b.edgeCols + " edge columns (" + b.pillarAt + ")");
@@ -536,21 +562,10 @@ public final class RoadChecks {
                     check(m.components == 1, "island: reached by a sea bridge");
                     check(m.maxBridgeSpan > p.bridgeMaxSpan && m.maxBridgeSpan <= p.builtSpan(), "island: sea bridge span " + m.maxBridgeSpan + " in (" + p.bridgeMaxSpan + ", " + p.builtSpan() + "]");
                     check(b.deck > 0 && b.pier > 0, "island: deck and piers built");
-                    // boats pass under: every sample of a wide water run stands navClearance above the surface
-                    int lowest = Integer.MAX_VALUE, wide = 0;
-                    for (RoadEdge e : g.edges) {
-                        if (!e.usable()) continue;
-                        for (int i = 0; i < e.px.length; ) {
-                            if (s.surface(e.px[i], e.pz[i]) <= s.floor(e.px[i], e.pz[i]) + p.shallowFill) { i++; continue; }
-                            int j = i;
-                            while (j + 1 < e.px.length && s.surface(e.px[j + 1], e.pz[j + 1]) > s.floor(e.px[j + 1], e.pz[j + 1]) + p.shallowFill) j++;
-                            double run = 0;
-                            for (int k = i + 1; k <= j; k++) run += Math.hypot(e.px[k] - e.px[k - 1], e.pz[k] - e.pz[k - 1]);
-                            if (run + 1 >= p.grandSpan) for (int k = i; k <= j; k++) { wide++; lowest = Math.min(lowest, e.py[k] - s.surface(e.px[k], e.pz[k])); }
-                            i = j + 1;
-                        }
-                    }
-                    check(wide > 0 && lowest >= p.navClearance, "island: wide water deck clearance " + lowest + " >= " + p.navClearance + " over " + wide + " samples");
+                    // round 12 (screenshot: a tall bridge ending in the air beside a node on an island): where the ramps cannot come down
+                    // before the node the water is crossed low; the node is reached on the ground (gate common to all scenes)
+                    int channel = channel(s, g, p);
+                    check(channel == 0 || channel >= p.grandSpan, "island: no tall stub: either no channel (the island's node is too close to the shore for the ramps, crossed low) or one of " + p.grandSpan + "+ blocks (" + channel + ")");
                     // a crossing longer than seaBridgeMaxSpan still ends at both shores (ferry), as in RD-2
                     RoadParams shortSea = p.copy();
                     shortSea.seaBridgeMaxSpan = 120;
@@ -565,9 +580,8 @@ public final class RoadChecks {
                     check(m.components == 1 && m.maxBridgeSpan > p.trussMin && m.maxBridgeSpan <= p.builtSpan(), "strait: crossed by a sea bridge of " + m.maxBridgeSpan + " (" + p.trussMin + ".." + p.builtSpan() + ")");
                     check(b.chord > 0 && b.web > 0 && b.girder > 0 && b.pier > 0, "strait: RD-3 steel truss (chords " + b.chord + ", web " + b.web + ", girder " + b.girder + ", piers " + b.pier + ")");
                     check(b.stair == 0 && b.post == 0, "strait: truss, not stone arches / lantern posts (stairs " + b.stair + ", posts " + b.post + ")");
-                    int low = Integer.MAX_VALUE;
-                    for (RoadEdge e : g.edges) if (e.usable()) for (int i = 0; i < e.px.length; i++) if (s.surface(e.px[i], e.pz[i]) > s.floor(e.px[i], e.pz[i]) + p.shallowFill) low = Math.min(low, e.py[i] - s.surface(e.px[i], e.pz[i]));
-                    check(low >= p.navClearance, "strait: deck " + low + " above the water >= " + p.navClearance);
+                    int channel = channel(s, g, p);
+                    check(channel >= p.grandSpan, "strait: navigable channel " + channel + " >= " + p.grandSpan + " blocks at " + p.navClearance + " above the water (ramps over the water near the shores)");
                     RoadParams none = p.copy();
                     none.trussPerZone = 0;
                     RoadGraph ng = plan(s, none, null);
