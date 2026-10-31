@@ -71,7 +71,8 @@ public final class AScopePainter {
                 double dAz = Math.max(0.0, Math.abs(norm(mid - beamAz)) - Math.abs(norm(s.maxAz - s.minAz)) * 0.5);
                 float g = beamGain(dAz, half);
                 if (g <= 0f) continue;
-                float a = (float) (s.snr / (s.snr + 4.0));
+                float lin = spanSnr(s); // span.snr 是归一化 0..1，按线性信噪比算幅度要用 peakPower（10-31）
+                float a = lin / (lin + 4f);
                 if (!s.pdPass) a *= 0.5f;
                 a = Math.max(0.12f, Math.min(1f, a)) * g;
                 pulse(amp, s.minRange / radius, s.maxRange / radius, a);
@@ -236,5 +237,11 @@ public final class AScopePainter {
     static double wrap360(double a) {
         a %= 360.0;
         return a < 0 ? a + 360.0 : a;
+    }
+
+    /** 内核回波的线性信噪比：{@code peakPower}（= 线性 SNR，内核夹 0..64）；没有时由归一化 snr 估（×16）。 */
+    public static float spanSnr(RadarSpan s) {
+        float p = s.peakPower;
+        return p > 0f && Float.isFinite(p) ? Math.min(64f, p) : Math.max(0f, s.snr) * 16f;
     }
 }

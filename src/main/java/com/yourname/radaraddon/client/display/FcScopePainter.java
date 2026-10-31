@@ -214,19 +214,27 @@ public final class FcScopePainter {
     }
 
     /**
-     * 回波源：本台核心搜索馈送的内核目标（spans 带 SNR；没进 spans 的扫描结果按 SNR 4 估）+ 火控自己的队列 / 锁定目标（相对火控，SNR 估 6）。
-     * 搜索雷达和火控同船、相距 ≤ 48 格，km 级距离下视差忽略；同一船只取一次（spans 优先）。
+     * 回波源：火控锁定的目标（以火控自己的跟踪为准，先放，SNR 按跟踪质量 6..16）+ 本台核心搜索馈送的内核目标（spans；
+     * 其 {@code snr} 是归一化 0.05..1，这里用 {@code peakPower} = 线性信噪比（夹 64），没过检测再减半；没进 spans 的扫描结果按 SNR 4 估）
+     * + 火控队列目标（相对火控，SNR 估 6）。同一船只取一次。搜索雷达和火控同船、相距 ≤ 48 格，km 级距离下视差忽略。
+     * <p>10-31 修（用户：搜索能锁、FC 屏一片黑）：原来先放 spans 且直接拿归一化 snr 当线性信噪比（幅度只剩 0.01..0.2），
+     * 锁定船在 spans 里时又因"同船只取一次"把火控那条强回波丢了。
      */
     public static List<FcSignalModel.Echo> echoes(SensorFeedCache.TrackingFeed f, SensorFeedCache.SearchFeed sf) {
         List<FcSignalModel.Echo> out = new ArrayList<>();
         java.util.HashSet<Long> seen = new java.util.HashSet<>();
+        if (f.lockedShipId != 0 && seen.add(f.lockedShipId)) {
+            double[] a = aim(f.lockRelX, f.lockRelY, f.lockRelZ);
+            out.add(new FcSignalModel.Echo(a[0], a[1], Math.max(1.0, f.distance), Math.max(6f, 16f * f.trackQuality)));
+        }
         if (sf != null && sf.radarWorldPos != null) {
             double ox = sf.radarWorldPos.x, oy = sf.radarWorldPos.y, oz = sf.radarWorldPos.z;
             if (sf.spans != null) {
                 for (RadarSpan s : sf.spans) {
                     if (s == null || !seen.add(s.shipId)) continue;
                     double[] a = aim(s.cx - ox, s.cy - oy, s.cz - oz);
-                    out.add(new FcSignalModel.Echo(a[0], a[1], s.distance(ox, oy, oz), s.pdPass ? s.snr : s.snr * 0.5f));
+                    float lin = AScopePainter.spanSnr(s);
+                    out.add(new FcSignalModel.Echo(a[0], a[1], s.distance(ox, oy, oz), s.pdPass ? lin : lin * 0.5f));
                 }
             }
             if (sf.results != null) {
@@ -244,10 +252,6 @@ public final class FcScopePainter {
                 double[] a = aim(k.relX, k.relY, k.relZ);
                 out.add(new FcSignalModel.Echo(a[0], a[1], Math.sqrt(k.relX * k.relX + k.relY * k.relY + k.relZ * k.relZ), 6f));
             }
-        }
-        if (f.lockedShipId != 0 && seen.add(f.lockedShipId)) {
-            double[] a = aim(f.lockRelX, f.lockRelY, f.lockRelZ);
-            out.add(new FcSignalModel.Echo(a[0], a[1], Math.max(1.0, f.distance), 6f));
         }
         return out;
     }

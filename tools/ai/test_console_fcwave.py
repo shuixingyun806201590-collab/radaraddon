@@ -24,7 +24,7 @@ STUBS = {
     "com.yourname.radaraddon.client.display.SensorFeedCache": cf.STUBS["com.yourname.radaraddon.client.display.SensorFeedCache"].replace(
         " public static final class TrackingFeed { public long lockedShipId; public boolean echoComplete; }",
         " public static final class TrackingFeed { public long lockedShipId; public boolean echoComplete, powered=true, warmingUp, jamHint, burnThrough;"
-        " public float lockRelX, lockRelY, lockRelZ; public double distance; public List<com.yourname.radaraddon.network.FcrSaContact> queueContacts=new ArrayList<>();"
+        " public float lockRelX, lockRelY, lockRelZ, trackQuality; public double distance; public List<com.yourname.radaraddon.network.FcrSaContact> queueContacts=new ArrayList<>();"
         " public RadarBand band=RadarBand.X; public float freqGHz=9.5f; public int apW=3, apH=3; public long generation; }"),
     "com.yourname.radaraddon.network.FcrSaContact":
         "public final class FcrSaContact { public final long id; public final float relX, relY, relZ;"
@@ -88,7 +88,12 @@ public class FcWave {
   SensorFeedCache.SearchFeed sf=scene(false);SensorFeedCache.TrackingFeed tf=new SensorFeedCache.TrackingFeed();
   tf.queueContacts.add(new FcrSaContact(1,0,0,0));tf.queueContacts.add(new FcrSaContact(77,(float)(Math.cos(Math.toRadians(104))*1800),300,(float)(Math.sin(Math.toRadians(104))*1800)));
   List<FcSignalModel.Echo> ec=FcScopePainter.echoes(tf,sf);req(ec.size()==5,"3 spans + 1 extra result + 1 FCR-only contact, one per ship: "+ec.size());
-  req(Math.abs(ec.get(0).az()-100)<1e-3&&Math.abs(ec.get(0).el()-8)<1e-3&&Math.abs(ec.get(0).range()-2400)<1e-3&&ec.get(0).snr()==6f,"span echo keeps kernel az/el/range/SNR");
+  req(Math.abs(ec.get(0).az()-100)<1e-3&&Math.abs(ec.get(0).el()-8)<1e-3&&Math.abs(ec.get(0).range()-2400)<1e-3&&ec.get(0).snr()==64f,"span echo keeps kernel az/el/range; SNR = linear peak power (clamped 64), not the 0..1 normalised snr: "+ec.get(0).snr());
+  {SensorFeedCache.TrackingFeed tl=new SensorFeedCache.TrackingFeed();long sid=((RadarSpan)sf.spans.get(0)).shipId;tl.lockedShipId=sid;tl.trackQuality=0.8f;
+   tl.lockRelX=(float)(Math.cos(Math.toRadians(100))*2400);tl.lockRelZ=(float)(Math.sin(Math.toRadians(100))*2400);tl.lockRelY=0;tl.distance=2400;
+   List<FcSignalModel.Echo> el=FcScopePainter.echoes(tl,sf);
+   req(el.get(0).snr()>=12f&&Math.abs(el.get(0).az()-100)<1e-3&&el.size()==4,
+    "locked ship also in the search spans: the FCR's own strong echo wins (10-31 black FC scope), still one echo per ship");}
   req(FcScopePainter.beamHalf(tf)>=1.5f&&FcScopePainter.beamHalf(tf)<=6f,"beam half from aperture, clamped");
   ConsoleFcDisplayCache.FcDisplay d=new ConsoleFcDisplayCache.FcDisplay(new BlockPos(1,64,1),true,true,100f,8f,2400f);
   CrtView v=new CrtView(PpiPalette.AMBER,Float.NaN,0.74f,false,true,CrtPhosphor.level(0.8f));
