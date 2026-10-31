@@ -320,7 +320,7 @@ MUTATIONS = {
     "non-seat keeps fcr": ("console/ConsoleFireControl.java", "            if (fcrPos != null) forget(); // 不当火控席了", "            if (false) forget(); // 不当火控席了"),
     "lock failure silent": ("console/ConsoleFireControl.java", "                if (!fcr.isLocked()) tellLockFail(sl, fcr);\n", ""),
     "no-mark silent": ("console/ConsoleFireControl.java", "                tell(sl, \"console.fc.lock_nomark\");", ""),
-    "own-lock flag dropped": ("console/ConsoleRadarSyncPacket.java", "(l.locked() && fcr.equals(core.getBlockPos()) ? FC_OWN_LOCK : 0)", "0"),
+    "own-lock flag dropped": ("console/ConsoleRadarSyncPacket.java", "(l.locked() && fcr.equals(core.getBlockPos()) && core.fireControl().ownDishControl() ? FC_OWN_LOCK : 0)", "0"),
     "wake ignores switch": ("console/ConsoleFireControl.java", "        if (in != null && in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) return;\n        own.setPowered(true);", "        own.setPowered(true);"),
     "starts on despite switch": ("console/ConsoleFireControl.java", "if (in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) own.setPowered(false);", ""),
     "standing operator ignored": ("console/ConsoleOperator.java", "if (!out.contains(p) && ShipBlockAccess.isPlayerNear(p, sl, core, NEAR)) out.add(p);", ""),

@@ -423,7 +423,7 @@ MUTATIONS = {
                                      "            if (!in.connected(s.id()) && graph != null && graph.inbound(s.port().end()) != null) continue;\n", ""),
     "tx_on ignores the dish": ("console/ConsoleRadarPorts.java", "return b(s.tx && s.active() && l.dish());", "return b(s.tx && s.active());"),
     "seat not counted as in use": ("radar/SensorIdlePower.java", "        return ConsoleSeats.anySeated(sl, pos);", "        return false;"),
-    "set.mark not driven": ("radar/RadarSetDriver.java", "if (bool(v)) s.selected = h.markTarget();", ""),
+    "set.mark not driven": ("radar/RadarSetDriver.java", "                        s.selected = h.markTarget();\n", ""),
     "empty graph not evaluated": ("console/ConsoleCoreBlockEntity.java", "    void evaluateGraph(ServerLevel sl) {\n",
                                   "    void evaluateGraph(ServerLevel sl) {\n        if (graph.isEmpty()) return;\n"),
     "tx=false keeps radiating": ("console/ConsoleRadar.java", "        sensorField.clear();\n        RadiatingEmitterIndex.remove(sl, core.getBlockPos());\n", "        sensorField.clear();\n"),
