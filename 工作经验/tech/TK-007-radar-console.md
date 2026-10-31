@@ -614,4 +614,5 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 手册：部件表支持部件到部件的接线（data.json `"@铭牌|类型|端口"`，`ConsoleManualScreen.wireEnd`；网页版原本就支持）；重渲 fc 三张图（ANT CTL 已编号）。
 - 测试：`test_console_ant` +7（默认 / 旧存档 / IN 口 / 断线默认 1 / 任一拨下即放开），变异 12/12；`test_console_fc` +4（放开保锁、不盯、不能手动、拨回恢复），变异 32/32；修了两条过期变异锚点（fc 包 7 自带锁定位、radar `set.mark`）；template 计数；manual 1821。运行待验：拨下后锁定时碟继续转、PPI 不停、导弹照样制导。
 - 附：此前几次"全部测试通过"的循环里退出码取值有误（`$?` 被命令替换覆盖），已在干净工作区复核推送的 HEAD（`2a68450d`）16 个测试全绿。
+- **碟小幅来回抽搐（10-31 用户实测，火控接管后）**：两处客户端与服务端抢碟。① `ConsoleFcStare` 在客户端按"核心 → 目标"方位自己发盯视，服务端按"碟 → 目标"，差几度，天线同步包一来就拉回；改为不发命令，方位以服务端同步为准。② 同碟的搜索（搜索台 / 本台 / 旧搜索雷达方块）在客户端问 `isLockedUsingDish`，而自带火控只在服务端登记 → 本地收回盯视转圈；改为客户端按包 7 `FC_OWN_LOCK` 另记被占的碟（`ConsoleFcStare.hold/holds`，包一到就记），`isLockedUsingDish` 客户端分支先问它。另：标志改为按状态保持（原 40 tick 过期，目标静止没新包时会放手）；手动跟踪也置该标志。用户日志（build 38f00d96，含 FC-6）无本模组异常；4586 条 the_vmod FakeLevel 报错来自 VMod 原理图预览加载 Copycats，非本模组。运行待验。
 
