@@ -100,6 +100,23 @@ P4
 
 ## 6 结果（执行者填，各分项一段）
 
+### P1 结果
+- 改动：新顶层纯类 `WheelColumnCache`（开放寻址线性探测，容量 2048，装载 3/4 = 1536 条整表清空，代次戳 `int[] stamp`，`nextGeneration()` O(1)，回绕到 0 才真填一次；`scans()` / `hits()` 诊断计数）。`VsWheelInducer.columnCache(level, gameTime, epoch)`（transient 字段，世界变则连同底层 `WheelLevelProbe` 重建，tick / `terrainEpoch` 变则换代）。`WheelBlockEntityBase.groundProbe` 用已绑的 `bound` 返回整船缓存（未绑船退回 `new WheelLevelProbe`）；`TrackBlockEntity.groundProbe` 去掉每次 `new WheelColumnMemo`，`TrackChainProbe.wrap` 仍包在缓存外。`WheelColumnMemo`、`DeckGroundSampler`、求解器与数值未动。新增 `tools/ai/test_wheel_column_cache.py`（24 项）。线程：只在 `serverWheelTick` → `groundProbe` 路径（服务端主线程，`VsPhysics.isLiveLevel` 门内）读写；物理线程只读 `WheelSpec` 快照，不碰缓存。
+- 回归计数（每 tick 底层列扫描，40 tick 平均，WheelGround.sample 同参数、3 m/s 前进，旧 = 履带每次采样一份 memo / 其余直调，新 = 整船一份）：重履带 2 排 × 10 格 平地 185.0 → 36.5（5.07×），+1 格台阶 185.0 → 36.5（5.07×）；轻履带 平地 180.0 → 36.0（5.00×），台阶 180.0 → 36.0（5.00×）。3 轮飞机 81.0 → 22.5 / 86.2 → 22.5；4 轮车 128.0 → 29.5 / 148.8 → 29.5（单轮条带内的重复列也被省掉）。履带门 ≥ 4×：新 5.0–5.07× 过；旧接法拿去过同一门（旧 / 旧 = 1.00×）不过（脚本里有此项）。新旧条带高度 / 折点 / 两侧剖面逐位相同（8 组各 3 千–8.7 万个值）。
+- 单测：40 万次随机采样（含 12.4 万 NaN、负坐标、不同 y 范围、空范围）缓存与直调逐位相同；清空 260 次、最大装载 1536；同代命中旧值 / 换代见新地形；代次回绕；y 范围不同是不同键。
+- 仿真（基线 = 本卡基线未改工作树副本）：vs_wheel 116 / landing_gear 302 / car_tire 350 / deck_wheel 40 / emals 217 / arrest 114 门全过，输出与基线逐字相同；track_sim `--jobs 3` 基线与改后都是 `FAILED 47 / 9974`，FAIL 行 diff 为空（含 memoDiff，未改）；test_track_assets 618/618（基线 618/618；第一次跑 617/618 是 `return new WheelLevelProbe(level);` 字面断言，已改写代码保持该语句，没动测试）、track_crush 154/154、track_wheel_debris 233/233、track_chain 84/84。未把 `WheelColumnCache` 加进 test_track_sim 的 PURE（它不用，免得动 track_sim 输出）；只加进新测试自己的 PURE 清单。
+- 全源码 javac（卡内配方，`LC_ALL=C.UTF-8`）：基线 3681 错，改后 3681 错，逐文件错误计数 diff 为空，新增 / 改动的 4 个 java 文件 0 错。`workspace.py check` 过。
+- 分级：编译通过（全源码 javac 无新增错，但整体仍有基线的 3681 个缺 CBC 等类路径的错，不是干净编译）；仿真已跑（纯类离线）；运行待验（游戏内未跑：车轮 / 履带 / 起落架手感、碾墙后立即重采、多人）。
+- 自检（P1）：
+  - [ ] 已推送，提交号：见推送后的提交
+  - [x] 编译通过（见上，逐文件比）
+  - [x] 相关测试全跑，各自通过数见上；track_sim 47 个失败与基线同
+  - [x] 回归测试在旧代码上失败（旧接法过 ≥ 4× 门 = 1.00×，不过）
+  - [x] 无吞异常；无新增静态状态（缓存是 inducer 实例 transient 字段，随船卸载）
+  - [x] 协议 / 存档键 / 注册 ID：未改
+  - [x] 与整合线冲突文件：`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突
+  - [x] 没有违反相关技术卡的不变量（顶层类、FakeLevel 不涉及、扫描仍只读已加载块）
+
 ## 7 风险与未知
 - P3 协调定（10-31，看 P3 首版后）：批按船分组（同船各区块追踪者的并集，一船一包，超 256 条拆包），没绑船的照按区块；原卡按区块分组是写卡失误，车跨区块时包数到不了 5 倍。门不改。
 - P1：同一 tick 内被别处改掉的方块，后面的格最多晚 1 tick 看到（碾墙走 `terrainEpoch` 立刻失效；物理线程本来就晚 1 tick 拿条带）。车身俯仰时各格 ⌊yTop⌋ 不同，共用倍数低于水平时。

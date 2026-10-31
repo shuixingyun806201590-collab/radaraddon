@@ -317,6 +317,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	 * （{@link WheelLevelProbe}）；TR-5 履带格再叠上地上的链条（{@link TrackChainProbe}）。
 	 */
 	protected WheelHeightProbe groundProbe(WheelVec anchor, WheelVec lateralVel) {
+		// WP-1 P1：整船共用的方块列缓存（只在服务端主线程、serverWheelTick 里调到这里；本格已绑 bound）
+		VsWheelInducer ind = bound;
+		if (ind != null) return ind.columnCache(level, level.getGameTime(), ind.terrainEpoch());
 		return new WheelLevelProbe(level);
 	}
 
