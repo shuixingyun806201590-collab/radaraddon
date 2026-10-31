@@ -26,7 +26,7 @@
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md) GV-1…7、RD-1/[RD-2路网](docs/ai/tasks/2026-10-30-rd2-roads-ingame.md)已合（ground_ai=0 回退）；GV-8 炮塔装配进行中。
 - 已合整合线、实机待验 / Claude 10-29/30：GAL-2、SH-3/SH-4（ext8）、VSR-1、[BLAST-6卡死](docs/ai/tasks/2026-10-30-blast6-destruction-wedge.md)、[LOG-1](docs/ai/tasks/2026-10-30-log1-server-log-errors.md)、GPT [武器气动100m/s](docs/ai/tasks/2026-10-30-weapon-aero-game-scale.md)；卡在 `docs/ai/tasks/2026-10-29/30-*`。
-- WP-1 车轮性能 / Claude：[卡](docs/ai/tasks/2026-10-31-wheel-perf.md)P1–4已合待验(track协议5)。
+- [WP-1](docs/ai/tasks/2026-10-31-wheel-perf.md)已合待验；[WD-1](docs/ai/tasks/2026-10-31-wheel-damage.md)中/Claude。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线
@@ -39,7 +39,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带全部子项，track=4，已合待验；余 36 门（链）+ 悬空静得慢 11
+- 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带全部子项，track=4，已合待验；余36门(链)+悬空静慢11
 - 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
 
 ## 去哪里查
