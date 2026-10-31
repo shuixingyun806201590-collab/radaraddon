@@ -41,7 +41,6 @@ public final class TrackChainClient {
 		if (level == null || n < 2 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
 		BlockState state = lead.getBlockState();
 		if (!(state.getBlock() instanceof TrackBlock)) return;
-		WheelKind kind = lead.kind();
 		TrackChain chain = CHAINS.get(lead);
 		if (chain == null) {
 			chain = new TrackChain();
@@ -50,6 +49,27 @@ public final class TrackChainClient {
 		double[] hp = hullAndPitch(level, lead, state, n);
 		// 履带速度按连续的行驶距离差分（TR-6 H R1 ③ 摆板的 dist 是板相位，过一圈回绕一次）
 		chain.step((level.getGameTime() + (double) partial) / 20.0, lead.wheelDistance(partial), hp[0], hp[1]);
+		place(chain, lead, loop, us, dist, count, ys, zs, rots);
+	}
+
+	/**
+	 * WP-1 P2 同 {@link #apply} 但不推进状态：同一帧里 {@link #apply} 已经 {@code step} 过了，这里只把另一条环带（A：上一 tick 的）的上段板也按同一状态挪到
+	 * 下垂 / 抖的位置，之后渲染器再把两条的结果按 partialTick 插值。{@link TrackChain#apply} 不写状态。
+	 */
+	public static void reapply(TrackBlockEntity lead, TrackLoop loop, double[] us, double dist, int count, double[] ys, double[] zs,
+			double[] rots) {
+		Level level = lead.getLevel();
+		if (level == null || us.length < 2 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+		if (!(lead.getBlockState().getBlock() instanceof TrackBlock)) return;
+		TrackChain chain = CHAINS.get(lead);
+		if (chain == null) return;
+		place(chain, lead, loop, us, dist, count, ys, zs, rots);
+	}
+
+	private static void place(TrackChain chain, TrackBlockEntity lead, TrackLoop loop, double[] us, double dist, int count, double[] ys,
+			double[] zs, double[] rots) {
+		int n = us.length;
+		WheelKind kind = lead.kind();
 		// 各格挡泥板、车头格诱导轮偏移：同 TrackRenderer.layoutLoop（没加载的格 = 无偏移、无侧裙）
 		boolean[] fender = new boolean[n];
 		int dyF = 0, dzF = 0;

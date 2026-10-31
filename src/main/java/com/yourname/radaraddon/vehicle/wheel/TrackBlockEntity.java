@@ -130,6 +130,11 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	 */
 	@Nullable
 	private TrackPlates plates;
+	/**
+	 * WP-1 P2 排尾格（客户端，渲染线程）：整排环带按 tick 的缓存（{@link TrackLoopCache}）；BE 卸载 / 重建就丢，不存盘不同步，没有静态表。
+	 */
+	@Nullable
+	private transient TrackLoopCache loopCache;
 	/** 静载块数 / 节距（相位积分用）与它的缓存键（排格数 / 两端端轮偏移）。 */
 	private long restKey = Long.MIN_VALUE;
 	private int restCount = -1;
@@ -1316,6 +1321,20 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			sendData();
 		}
 		return true;
+	}
+
+	/** WP-1 P2 排尾格：整排环带缓存（惰性建，客户端渲染线程用）。 */
+	public TrackLoopCache loopCache() {
+		if (loopCache == null) loopCache = new TrackLoopCache();
+		return loopCache;
+	}
+
+	/**
+	 * WP-1 P2 渲染用：本格画面减震 px，{@code now} = 这一 tick 的值（= partial 1）、否则上一 tick 的值（= partial 0）。直接取 tick 末的值而不是
+	 * {@link #renderCompression} 在 partial 1 处插值：上一 tick 的 now 与这一 tick 的 prev 逐位相同，环带缓存才认得出"新 tick"。
+	 */
+	public double tickLift(boolean now) {
+		return TrackPose.lift(kind(), now ? dispComp : prevComp, now ? hydroShown : hydroShownPrev);
 	}
 
 	/** 渲染用：液气升高 m（客户端平滑、插值）。 */
