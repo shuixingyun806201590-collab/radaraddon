@@ -1,0 +1,636 @@
+{
+  "buildings": [
+    {
+      "id": "aid_station",
+      "size": [
+        9,
+        8,
+        9
+      ],
+      "blocks": 479,
+      "accessible_interior_columns": 37,
+      "sha256": "42d0194674a9f719aff04ce1dd1282301a0fb774858a3207528f9b3a98ab9e71"
+    },
+    {
+      "id": "barracks",
+      "size": [
+        13,
+        8,
+        9
+      ],
+      "blocks": 683,
+      "accessible_interior_columns": 56,
+      "sha256": "3af61d1989303b7da8b78c8813866a0ec8a6f38d2344ecf023f120618ab6bc31"
+    },
+    {
+      "id": "checkpoint",
+      "size": [
+        7,
+        7,
+        5
+      ],
+      "blocks": 171,
+      "accessible_interior_columns": 10,
+      "sha256": "09d5c6a789cc4d2ec0505f0bc64eec429b25f9943fc9cdc8a8f0718554813dd9"
+    },
+    {
+      "id": "command_house",
+      "size": [
+        11,
+        8,
+        9
+      ],
+      "blocks": 581,
+      "accessible_interior_columns": 38,
+      "sha256": "5d5fd5900a337ce187863b2dc4be591e8197cf0e7178f92199a2cee0fa4242f9"
+    },
+    {
+      "id": "compound_coastal_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7767,
+      "accessible_interior_columns": 1165,
+      "sha256": "161018f75047e3a5b3ef8fedc602fce4f43e962887e5546f14ba9567a08b87f9"
+    },
+    {
+      "id": "compound_coastal_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7767,
+      "accessible_interior_columns": 1165,
+      "sha256": "5150cc03f5f145940979a3f863dc53dc3c30364e9d0be60894efabd1f9d24416"
+    },
+    {
+      "id": "compound_coastal_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7767,
+      "accessible_interior_columns": 1165,
+      "sha256": "03c66e87b181f84f6b92ccebe677ed8c31185222170c6a00f40fb5169597fb4a"
+    },
+    {
+      "id": "compound_depot_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7830,
+      "accessible_interior_columns": 1126,
+      "sha256": "6417fb81ee2e9ad6c41acaaac1911d29163d66edef0143150ed6b7833ed3f282"
+    },
+    {
+      "id": "compound_depot_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7830,
+      "accessible_interior_columns": 1126,
+      "sha256": "2548e2697cab99a4ff3e984f404231bfb4a3b997e928871b3ed74f599a223951"
+    },
+    {
+      "id": "compound_depot_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7830,
+      "accessible_interior_columns": 1126,
+      "sha256": "8841d2815c7f845794227864ff255d446c96033c2622c78bf976b03594960a5d"
+    },
+    {
+      "id": "compound_pac_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "b8b829e5255c2a7c4cda849bd0ab16a4f578dffd9ad8d363c2824e7c05cd6cb0"
+    },
+    {
+      "id": "compound_pac_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "702da4e446b5268cfd099c2bc588ebd40a7f34ff996b63b92202fe8a8839fbe7"
+    },
+    {
+      "id": "compound_pac_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "c8511d7da4045f48006c3bdc6060c769fba9b0e8e3c1b0583788d329845862c3"
+    },
+    {
+      "id": "compound_radar_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "8664ed82ba9462717faa77ccd112920c8a1e47088fef341994d3c69d7e03a88d"
+    },
+    {
+      "id": "compound_radar_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "cfc6a9ff0c62e95c805d71534e6b2639f9c572e0b6f6032de3739d2faf2988f0"
+    },
+    {
+      "id": "compound_radar_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "a83262f2972b5c31bd96828dcb39f27fb44492cd282df51187813f4e609004ff"
+    },
+    {
+      "id": "compound_strike_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7646,
+      "accessible_interior_columns": 1090,
+      "sha256": "8aec63e6acb12be3517511d43f6a84b426e1b665158a37137480a05c807e4177"
+    },
+    {
+      "id": "compound_strike_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7646,
+      "accessible_interior_columns": 1090,
+      "sha256": "570bac4e09dd9a1c9dccd60f18d8f604144d29d05ebe681902ebb819b1cb7a6d"
+    },
+    {
+      "id": "compound_strike_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7646,
+      "accessible_interior_columns": 1090,
+      "sha256": "444e5269b20fd7e2f529ecb1a01a0736aaa5456da645e977b193ac5eab6a01d3"
+    },
+    {
+      "id": "fort_ciws",
+      "type": "fortification",
+      "size": [
+        21,
+        2,
+        21
+      ],
+      "blocks": 48,
+      "production_cells_checked": true,
+      "sha256": "8ba96b36efe3292ece1256e654618a27ab2828f06dd425d33c9b6adc33baba3e"
+    },
+    {
+      "id": "fort_coastal",
+      "type": "fortification",
+      "size": [
+        21,
+        3,
+        21
+      ],
+      "blocks": 178,
+      "production_cells_checked": true,
+      "sha256": "e34cf41d1645a734ebfa490c3370fdb484e7e5ce2461691f021ddd4a0ad3c680"
+    },
+    {
+      "id": "fort_launcher",
+      "type": "fortification",
+      "size": [
+        25,
+        3,
+        25
+      ],
+      "blocks": 218,
+      "production_cells_checked": true,
+      "sha256": "15b9d4162d266ee908fa1b3fed18caa5f61131094b8aa71d6151c1067f09ecf1"
+    },
+    {
+      "id": "fort_sensor",
+      "type": "fortification",
+      "size": [
+        25,
+        2,
+        25
+      ],
+      "blocks": 48,
+      "production_cells_checked": true,
+      "sha256": "5482f74473391f0abde5e443e234538271e02cf9f638dd22c62d5a3dcc517ffc"
+    },
+    {
+      "id": "mess_hall",
+      "size": [
+        13,
+        9,
+        9
+      ],
+      "blocks": 686,
+      "accessible_interior_columns": 50,
+      "sha256": "467dfe419af4ad0e5c06c646d79e8c99f9c859ade000c87dbbaae55564f7abda"
+    },
+    {
+      "id": "radar_hut",
+      "size": [
+        11,
+        14,
+        9
+      ],
+      "blocks": 751,
+      "accessible_interior_columns": 50,
+      "sha256": "ab265fbabd449deaebda165bf797cf3b0b07777a0b6d8289adc8fa274e39759e"
+    },
+    {
+      "id": "supply_shed",
+      "size": [
+        11,
+        7,
+        9
+      ],
+      "blocks": 253,
+      "accessible_interior_columns": 55,
+      "sha256": "e8424d22bd327fa195da97ff55a46dcfbc469866370fe47d390ddfdb593c1d38"
+    },
+    {
+      "id": "watchtower",
+      "size": [
+        7,
+        11,
+        7
+      ],
+      "blocks": 188,
+      "accessible_interior_columns": 20,
+      "sha256": "bda0bf2fe3f15fc67250683f5c7624fcfe042591e5b91fccece3507b4ad55c1f"
+    },
+    {
+      "id": "workshop",
+      "size": [
+        15,
+        10,
+        11
+      ],
+      "blocks": 1133,
+      "accessible_interior_columns": 103,
+      "sha256": "e6a50abb4c833531417a101bbb473ea6839de4702f58ff9364a0a3f214ec38fe"
+    },
+    {
+      "id": "clusters/aid_post",
+      "type": "cluster_module",
+      "role": "service",
+      "tags": [
+        "flat_canopy",
+        "small"
+      ],
+      "size": [
+        9,
+        7,
+        9
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "blocks": 369,
+      "solid_blocks": 248,
+      "accessible_interior_columns": 32,
+      "walk_targets_checked": 1,
+      "sha256": "f7fbbaf6be63246186160815f49b836649a3bb7580742cb6d2b16428dfc9cfce"
+    },
+    {
+      "id": "clusters/barracks_long",
+      "type": "cluster_module",
+      "role": "barracks",
+      "tags": [
+        "long_narrow",
+        "gable_roof",
+        "large"
+      ],
+      "size": [
+        9,
+        9,
+        19
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "blocks": 846,
+      "solid_blocks": 521,
+      "accessible_interior_columns": 96,
+      "walk_targets_checked": 2,
+      "sha256": "c896a0b0ebc13e74ba2aaa9ab113b5d6da57c854f1b9ab5acc9be2badf5bcb09"
+    },
+    {
+      "id": "clusters/barracks_short",
+      "type": "cluster_module",
+      "role": "barracks",
+      "tags": [
+        "short_wide",
+        "lean_to_roof",
+        "small"
+      ],
+      "size": [
+        11,
+        7,
+        9
+      ],
+      "entrance": [
+        5,
+        0,
+        0
+      ],
+      "blocks": 476,
+      "solid_blocks": 317,
+      "accessible_interior_columns": 46,
+      "walk_targets_checked": 1,
+      "sha256": "921789ef27d16efe1b784d359c08d27bfdf0a5cf5cdb89f07f8214c13c0592a0"
+    },
+    {
+      "id": "clusters/command_compact",
+      "type": "cluster_module",
+      "role": "command",
+      "tags": [
+        "single_storey",
+        "offset_equipment_roof"
+      ],
+      "size": [
+        11,
+        8,
+        11
+      ],
+      "entrance": [
+        5,
+        0,
+        0
+      ],
+      "blocks": 718,
+      "solid_blocks": 439,
+      "accessible_interior_columns": 66,
+      "walk_targets_checked": 1,
+      "sha256": "8886fa0f99a971c51f15ad95710843a7b6521591fa47c6c8071103644fdf4eca"
+    },
+    {
+      "id": "clusters/command_l",
+      "type": "cluster_module",
+      "role": "command",
+      "tags": [
+        "l_plan",
+        "stepped_roof",
+        "two_storey"
+      ],
+      "size": [
+        15,
+        11,
+        15
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "blocks": 1336,
+      "solid_blocks": 788,
+      "accessible_interior_columns": 152,
+      "walk_targets_checked": 3,
+      "sha256": "f4cc4043b7971ee8fbea428d2fd2b602b4773a092d22fa540f813e4b0cb5241f"
+    },
+    {
+      "id": "clusters/garage_twin",
+      "type": "cluster_module",
+      "role": "workshop",
+      "tags": [
+        "two_high_bays",
+        "stepped_roof",
+        "large"
+      ],
+      "size": [
+        17,
+        10,
+        13
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "blocks": 1766,
+      "solid_blocks": 838,
+      "accessible_interior_columns": 140,
+      "walk_targets_checked": 3,
+      "sha256": "d5a6c9184012ea37d17b1bd767f2c0bd0ff2175f700ad9f452a3a1e88c7c22b6"
+    },
+    {
+      "id": "clusters/mess_kitchen",
+      "type": "cluster_module",
+      "role": "service",
+      "tags": [
+        "split_volume",
+        "split_roof",
+        "chimney",
+        "large"
+      ],
+      "size": [
+        15,
+        8,
+        11
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "blocks": 750,
+      "solid_blocks": 484,
+      "accessible_interior_columns": 75,
+      "walk_targets_checked": 2,
+      "sha256": "b93af701efdc969414ff38d77a22f375050ae9cf9fa1a1d000b66740c07d6bf3"
+    },
+    {
+      "id": "clusters/repair_canopy",
+      "type": "cluster_module",
+      "role": "workshop",
+      "tags": [
+        "open_sides",
+        "lean_to_roof",
+        "small"
+      ],
+      "size": [
+        13,
+        8,
+        11
+      ],
+      "entrance": [
+        6,
+        0,
+        0
+      ],
+      "blocks": 780,
+      "solid_blocks": 328,
+      "accessible_interior_columns": 84,
+      "walk_targets_checked": 1,
+      "sha256": "ecf0969ae3c802f102dea189dedf3b4c3e92de39608641ea81166e25d39ea8c7"
+    },
+    {
+      "id": "clusters/sentry",
+      "type": "cluster_module",
+      "role": "checkpoint",
+      "tags": [
+        "glazed_front",
+        "offset_canopy"
+      ],
+      "size": [
+        7,
+        7,
+        7
+      ],
+      "entrance": [
+        3,
+        0,
+        0
+      ],
+      "blocks": 246,
+      "solid_blocks": 183,
+      "accessible_interior_columns": 19,
+      "walk_targets_checked": 1,
+      "sha256": "48f6a7da716e56acb6990f621105a8fb9fdf438c8d45a3792fe7c871f9d0bb82"
+    },
+    {
+      "id": "clusters/signals_room",
+      "type": "cluster_module",
+      "role": "signals",
+      "tags": [
+        "equipment_roof",
+        "small_radome",
+        "short_mast"
+      ],
+      "size": [
+        9,
+        9,
+        9
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "blocks": 446,
+      "solid_blocks": 327,
+      "accessible_interior_columns": 38,
+      "walk_targets_checked": 1,
+      "sha256": "eef3d5f85af7371675968e255b62bd07ca2acd2515d43fff609d29e2e0bc8b24"
+    },
+    {
+      "id": "clusters/supply_bunker",
+      "type": "cluster_module",
+      "role": "supply",
+      "tags": [
+        "low_earth_berm",
+        "earth_cover",
+        "recessed_entry",
+        "large"
+      ],
+      "size": [
+        15,
+        7,
+        13
+      ],
+      "entrance": [
+        7,
+        0,
+        0
+      ],
+      "blocks": 584,
+      "solid_blocks": 464,
+      "accessible_interior_columns": 45,
+      "walk_targets_checked": 2,
+      "sha256": "0d6a212ecf756869a2f901e01c73b1c7aa19bd3d032b2925ff810c343730814a"
+    },
+    {
+      "id": "clusters/supply_store",
+      "type": "cluster_module",
+      "role": "supply",
+      "tags": [
+        "high_narrow",
+        "gable_roof",
+        "small"
+      ],
+      "size": [
+        9,
+        9,
+        11
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "blocks": 486,
+      "solid_blocks": 329,
+      "accessible_interior_columns": 44,
+      "walk_targets_checked": 1,
+      "sha256": "cff7181fa788ebd943b38a1721e6087e9a8a5ba7f4402c88f115d2d32beda63f"
+    }
+  ],
+  "vanilla_properties_checked": true,
+  "scope": "resource and entrance validation, not Minecraft execution",
+  "corruptions_rejected": [
+    "closed_compound_gate",
+    "open_compound_perimeter",
+    "oversized_compound",
+    "fort_front_intrusion",
+    "fort_missing_cell",
+    "fort_wrong_anchor",
+    "fort_wrong_palette",
+    "fort_high_wall",
+    "cluster_blocked_door",
+    "cluster_unpaired_door",
+    "cluster_missing_floor",
+    "cluster_disconnected_room",
+    "cluster_broken_upper_access",
+    "cluster_inventory",
+    "cluster_oversized",
+    "cluster_missing_style",
+    "cluster_invalid_material_state"
+  ]
+}

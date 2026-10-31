@@ -1,0 +1,17 @@
+[
+  {
+    "mutation": "blocked_gate",
+    "caught": true,
+    "diagnostic": "('compound_depot_0.json', 'blocked entrance')"
+  },
+  {
+    "mutation": "broken_perimeter",
+    "caught": true,
+    "diagnostic": "('compound_depot_0.json', 'open rear perimeter')"
+  },
+  {
+    "mutation": "oversize",
+    "caught": true,
+    "diagnostic": "('compound_depot_0.json', 'bounds')"
+  }
+]

@@ -44,6 +44,8 @@ public final class RoadParams {
      * profile are tunnelled under instead of climbed.
      */
     public int tunnelCover = 6, tunnelMaxRise = 48;
+    /** RD-3 (screenshots: overhangs over the cut): an open cut is dug to the ground surface up to this height above the road (was 2×cutLimit+clearance = 16, leaving earth hanging over the road); deeper ground is a tunnel. */
+    public int openCutMax = 40;
     public double tunnelWindow = 256;
     /** RD-3: extra flat shoulder columns each side of a ground road (user: the hillside cut was too narrow). */
     public int verge = 1;
@@ -52,6 +54,18 @@ public final class RoadParams {
      * road level, then batter columns step back 1:1 (no sheer wall at the shoulder).
      */
     public int cutWiden = 2, batter = 4;
+    /**
+     * RD-3 round 6 (screenshot: "只扩宽了一层…还是很窄"): the batter goes on past its 1:1 columns at 2:1 up to batterReach columns
+     * (bank height batter + 2×(batterReach − batter) = 28) so a high bank is cut back to the hillside instead of left as a wall.
+     */
+    public int batterReach = 16;
+    /**
+     * RD-3 round 9 dressing (RoadDressing): pavement within townReach samples of a node is paved; beyond wildFrom its crown is
+     * overgrown; lamp posts every lampSpacing samples within lampReach of a node or portalLamps of a tunnel portal; a rest stop about
+     * every restEvery samples; a retaining wall retainHeight high at the foot of a cut deeper than retainDepth; one verge plant in
+     * vergePlants columns of cut ground.
+     */
+    public int townReach = 120, wildFrom = 320, lampReach = 100, lampSpacing = 12, portalLamps = 40, restEvery = 1000, retainDepth = 10, retainHeight = 6, vergePlants = 4;
     /** RD-3: a bridge deck at most this high above the ground is carried on a solid abutment (fill down to the ground), not on piers. */
     public int abutment = 6;
     /** RD-3: trees (natural logs / leaves only) are felled this many columns beyond the verge, and from road level up to treeHeight. */
@@ -62,6 +76,8 @@ public final class RoadParams {
     public int pierSpacing = 8;
     /** Dips narrower than this (blocks along the road) are bridged at rim level; ridges narrower than it and lower than 2×cutLimit are cut through. */
     public double dipWindow = 48;
+    /** Node access clearance outside the apron; branch contacts add a small deterministic offset. */
+    public int ringOffset = 12;
     /** Last blocks of an edge next to a node are not built (the node's own pads sit there). */
     public int apron = 20;
 
@@ -110,6 +126,8 @@ public final class RoadParams {
      * looking for a way round with crossings ≤ bridgeMaxSpan means "no short crossing": the pair is routed as a ferry.
      */
     public int coarseProbesPerCell = 64;
+    /** RD-3: a pair whose coarse search found no short crossing is searched once more with this many times the budget (a way round a bay) before it becomes a ferry. */
+    public int coastDetourFactor = 3;
     /** Coarse-grid expansions cap (expansions over memoised cells are cheap; {@link #coarseProbesPerCell} is the real limit). */
     public int coarseMaxExpansions = 60_000;
     /** Corridor half-width in coarse cells; a miss retries once at the wide half-width, never the whole zone. */
@@ -148,7 +166,32 @@ public final class RoadParams {
             /** no tunnels: a deep cut is an open trench (overhang left above its cap), ridges are climbed. */
             MUT_NO_TUNNEL = 18,
             /** no truss: a 300–800 block crossing is a row of stone arches and the per-zone limit is off. */
-            MUT_NO_TRUSS = 19;
+            MUT_NO_TRUSS = 19,
+            /** open cuts capped at 2×cutLimit+clearance again (earth left hanging over the road) and no half-slab at steps. */
+            MUT_OVERHANG = 20,
+            /** no ring roads: every edge stops at its node's apron and the roads round a node never meet. */
+            MUT_NO_RING = 21,
+            /** RD-3 round 6: the batter stops after its 1:1 columns (a wall stands behind it) and soft columns missed by the rounded
+             *  cross-sections on a diagonal are left standing (pillars in the cut). */
+            MUT_SHORT_BATTER = 22,
+            /** RD-3 round 9: no dressing (one pavement material, bare cut ground, no lamps, signs, lights, rest stops, walls, checkpoints). */
+            MUT_PLAIN = 23,
+            /** RD-3 round 10: dressing ignores the other roads (a lamp post of one road on the lane of a branch that joins it). */
+            MUT_DRESS_ON_ROADS = 24,
+            /** Old constant-radius arcs instead of terrain-routed access branches. */
+            MUT_REGULAR_LINKS = 25,
+            /** Late roads ignore the installed battery envelope and end at the old fixed apron. */
+            MUT_NO_BATTERY_APRON = 26;
+
+    /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
+    public int batterCols() {
+        return mut(MUT_SHORT_BATTER) ? batter : Math.max(batter, batterReach);
+    }
+
+    /** Bank height above the road at batter column k (1-based): 1:1 for the first batter columns, then 2:1. */
+    public int bankRise(int k) {
+        return k <= batter ? k : batter + 2 * (k - batter);
+    }
 
     /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
     public int builtSpan() {
@@ -171,11 +214,11 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.batterReach = batterReach; p.townReach = townReach; p.wildFrom = wildFrom; p.lampReach = lampReach; p.lampSpacing = lampSpacing; p.portalLamps = portalLamps; p.restEvery = restEvery; p.retainDepth = retainDepth; p.retainHeight = retainHeight; p.vergePlants = vergePlants; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;
-        p.heuristicWeight = heuristicWeight; p.fineHeuristicWeight = fineHeuristicWeight; p.loopHeuristicWeight = loopHeuristicWeight; p.coarseProbesPerCell = coarseProbesPerCell; p.coarseMaxExpansions = coarseMaxExpansions; p.corridor = corridor; p.corridorWide = corridorWide; p.maxEdgeProbes = maxEdgeProbes;
+        p.heuristicWeight = heuristicWeight; p.fineHeuristicWeight = fineHeuristicWeight; p.loopHeuristicWeight = loopHeuristicWeight; p.coarseProbesPerCell = coarseProbesPerCell; p.coastDetourFactor = coastDetourFactor; p.coarseMaxExpansions = coarseMaxExpansions; p.corridor = corridor; p.corridorWide = corridorWide; p.maxEdgeProbes = maxEdgeProbes;
         p.mutation = mutation;
         return p;
     }

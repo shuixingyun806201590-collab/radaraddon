@@ -107,6 +107,8 @@ GATES += [
     (EIGHT_CAP, "blockedShots", "<=", 0, "游戏内配置：被遮挡时开火 0"),
     (EIGHT_CAP, "flip", "<=", 0, "游戏内配置：翻车 0"),
     (EIGHT + "_fixed", "overlapTicks", "<=", 0, "固定 tick 顺序（最差情形：末位车总拿不到共享局部预算）：车体盒从不重叠"),
+    (EIGHT + "_starve", "movedMin", ">=", 20, "局部决策计数预算每拍 0（每次到期决策都被拒）：8 车照样开（≥ 20 m）"),
+    (EIGHT + "_starve", "overlapTicks", "<=", 0, "局部预算全饿：靠 localStarveTicks 照样避撞，车体盒从不重叠（撤掉防饿死 140 拍）"),
 ]
 # 变异：(名字, 文件, 原文, 改成, 期望失败的 (场景, 指标) 或 ("unit", 名字))
 MUTANTS = [
@@ -139,7 +141,8 @@ MUTANTS = [
     ("射线配额只给 2 条", BENCH, "sight.raysPerTick = raysPerTick;", "sight.raysPerTick = Math.min(raysPerTick, 2);",
      [(EIGHT, "raysDeniedFrac")]),
     ("GV-2 局部决策被共享预算饿死（撤掉 GV-5 防饿死）", chain.NAV / "GroundNavPilot.java",
-     "boolean starved = deferredSince >= 0 && tick - deferredSince >= localStarveTicks;", "boolean starved = false;", [(EIGHT + "_fixed", "overlapTicks")]),
+     "boolean starved = deferredSince >= 0 && tick - deferredSince >= localStarveTicks;", "boolean starved = false;",
+     [(EIGHT + "_fixed", "overlapTicks"), (EIGHT + "_starve", "overlapTicks")]),
 ]
 
 
@@ -255,6 +258,14 @@ def static_checks():
     rows.append(("gv8:why-in-result", "turret did not assemble after \" + tries + \" attempts: \" + why[0]" in build
                  and "GroundTurretProbe.explain(this, yard)" in build,
                  "GV-8：炮塔失败结果写出具体返回路径与证据（不再是一句 turret did not assemble）"))
+    spawner = (SRC / "ai/ground/body/GroundTankSpawner.java").read_text(encoding="utf-8")
+    rows.append(("gv9:campaign-builds-taov-t72", 'public static final String BLUEPRINT = "t72";' in tanks
+                 and "GroundTankSpawner.request(l, BLUEPRINT, ground, 0.0)" in tanks
+                 and 'b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);' in spawner,
+                 "GV-9：战役 T-72 由 GroundTankSpawner 走 TAOV 路径（default:T72 → 找 CBC 炮座组装），不再在 bp.tel 找 ordinance_tel（实机 tel-missing）"))
+    rows.append(("gv9:campaign-mount-hooks", "instanceof com.verr1.taov.mixinduck.ICannonAccess) return p.immutable();" in tanks
+                 and "instanceof com.verr1.taov.mixinduck.ICannonAccess t && t.taov$isAssembled()" in tanks,
+                 "GV-9：读档找炮（findTel）与删船前拆炮（deleteHull）认 CBC 炮座"))
     hits = (SRC / "campaign/CampaignCbcHits.java").read_text(encoding="utf-8")
     rows.append(("kill:kinetic-ledger", "CampaignGroundTanks.hullUnit(l,pos)" in hits and "TrackArmor.isTrack" in hits,
                  "真坦克车体吃 CBC 动能弹 = 旧 T-72 同一伤害式；履带格交给 TR-4"))
@@ -273,7 +284,7 @@ def run_mutant(javac, java, mut):
         out = ""
         try:
             for mode in modes:
-                runs = sorted({s.replace("camp_eight_", "").replace("_fixed", "f") for s, _ in expect if s.startswith("camp_eight_")})
+                runs = sorted({s.replace("camp_eight_", "").replace("_fixed", "f").replace("_starve", "s") for s, _ in expect if s.startswith("camp_eight_")})
                 out += compile_and_run(javac, java, folder, mode, [",".join(runs)] if mode == "eight" else [], {str(path): mf})
         except subprocess.CalledProcessError as e:
             return True, "compile/run failed (counts as caught): " + (e.stderr or "")[-200:]

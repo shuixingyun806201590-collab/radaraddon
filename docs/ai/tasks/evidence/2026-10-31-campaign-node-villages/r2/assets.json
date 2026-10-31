@@ -1,0 +1,270 @@
+{
+  "buildings": [
+    {
+      "id": "aid_station",
+      "size": [
+        9,
+        8,
+        9
+      ],
+      "blocks": 479,
+      "accessible_interior_columns": 37,
+      "sha256": "42d0194674a9f719aff04ce1dd1282301a0fb774858a3207528f9b3a98ab9e71"
+    },
+    {
+      "id": "barracks",
+      "size": [
+        13,
+        8,
+        9
+      ],
+      "blocks": 683,
+      "accessible_interior_columns": 56,
+      "sha256": "3af61d1989303b7da8b78c8813866a0ec8a6f38d2344ecf023f120618ab6bc31"
+    },
+    {
+      "id": "checkpoint",
+      "size": [
+        7,
+        7,
+        5
+      ],
+      "blocks": 171,
+      "accessible_interior_columns": 10,
+      "sha256": "09d5c6a789cc4d2ec0505f0bc64eec429b25f9943fc9cdc8a8f0718554813dd9"
+    },
+    {
+      "id": "command_house",
+      "size": [
+        11,
+        8,
+        9
+      ],
+      "blocks": 581,
+      "accessible_interior_columns": 38,
+      "sha256": "5d5fd5900a337ce187863b2dc4be591e8197cf0e7178f92199a2cee0fa4242f9"
+    },
+    {
+      "id": "compound_coastal_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7767,
+      "accessible_interior_columns": 1165,
+      "sha256": "161018f75047e3a5b3ef8fedc602fce4f43e962887e5546f14ba9567a08b87f9"
+    },
+    {
+      "id": "compound_coastal_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7767,
+      "accessible_interior_columns": 1165,
+      "sha256": "5150cc03f5f145940979a3f863dc53dc3c30364e9d0be60894efabd1f9d24416"
+    },
+    {
+      "id": "compound_coastal_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7767,
+      "accessible_interior_columns": 1165,
+      "sha256": "03c66e87b181f84f6b92ccebe677ed8c31185222170c6a00f40fb5169597fb4a"
+    },
+    {
+      "id": "compound_depot_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7830,
+      "accessible_interior_columns": 1126,
+      "sha256": "6417fb81ee2e9ad6c41acaaac1911d29163d66edef0143150ed6b7833ed3f282"
+    },
+    {
+      "id": "compound_depot_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7830,
+      "accessible_interior_columns": 1126,
+      "sha256": "2548e2697cab99a4ff3e984f404231bfb4a3b997e928871b3ed74f599a223951"
+    },
+    {
+      "id": "compound_depot_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7830,
+      "accessible_interior_columns": 1126,
+      "sha256": "8841d2815c7f845794227864ff255d446c96033c2622c78bf976b03594960a5d"
+    },
+    {
+      "id": "compound_pac_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "b8b829e5255c2a7c4cda849bd0ab16a4f578dffd9ad8d363c2824e7c05cd6cb0"
+    },
+    {
+      "id": "compound_pac_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "702da4e446b5268cfd099c2bc588ebd40a7f34ff996b63b92202fe8a8839fbe7"
+    },
+    {
+      "id": "compound_pac_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "c8511d7da4045f48006c3bdc6060c769fba9b0e8e3c1b0583788d329845862c3"
+    },
+    {
+      "id": "compound_radar_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "8664ed82ba9462717faa77ccd112920c8a1e47088fef341994d3c69d7e03a88d"
+    },
+    {
+      "id": "compound_radar_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "cfc6a9ff0c62e95c805d71534e6b2639f9c572e0b6f6032de3739d2faf2988f0"
+    },
+    {
+      "id": "compound_radar_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "accessible_interior_columns": 1163,
+      "sha256": "a83262f2972b5c31bd96828dcb39f27fb44492cd282df51187813f4e609004ff"
+    },
+    {
+      "id": "compound_strike_0",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7646,
+      "accessible_interior_columns": 1090,
+      "sha256": "8aec63e6acb12be3517511d43f6a84b426e1b665158a37137480a05c807e4177"
+    },
+    {
+      "id": "compound_strike_1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7646,
+      "accessible_interior_columns": 1090,
+      "sha256": "570bac4e09dd9a1c9dccd60f18d8f604144d29d05ebe681902ebb819b1cb7a6d"
+    },
+    {
+      "id": "compound_strike_2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7646,
+      "accessible_interior_columns": 1090,
+      "sha256": "444e5269b20fd7e2f529ecb1a01a0736aaa5456da645e977b193ac5eab6a01d3"
+    },
+    {
+      "id": "mess_hall",
+      "size": [
+        13,
+        9,
+        9
+      ],
+      "blocks": 686,
+      "accessible_interior_columns": 50,
+      "sha256": "467dfe419af4ad0e5c06c646d79e8c99f9c859ade000c87dbbaae55564f7abda"
+    },
+    {
+      "id": "radar_hut",
+      "size": [
+        11,
+        14,
+        9
+      ],
+      "blocks": 751,
+      "accessible_interior_columns": 50,
+      "sha256": "ab265fbabd449deaebda165bf797cf3b0b07777a0b6d8289adc8fa274e39759e"
+    },
+    {
+      "id": "supply_shed",
+      "size": [
+        11,
+        7,
+        9
+      ],
+      "blocks": 253,
+      "accessible_interior_columns": 55,
+      "sha256": "e8424d22bd327fa195da97ff55a46dcfbc469866370fe47d390ddfdb593c1d38"
+    },
+    {
+      "id": "watchtower",
+      "size": [
+        7,
+        11,
+        7
+      ],
+      "blocks": 188,
+      "accessible_interior_columns": 20,
+      "sha256": "bda0bf2fe3f15fc67250683f5c7624fcfe042591e5b91fccece3507b4ad55c1f"
+    },
+    {
+      "id": "workshop",
+      "size": [
+        15,
+        10,
+        11
+      ],
+      "blocks": 1133,
+      "accessible_interior_columns": 103,
+      "sha256": "e6a50abb4c833531417a101bbb473ea6839de4702f58ff9364a0a3f214ec38fe"
+    }
+  ],
+  "vanilla_properties_checked": true,
+  "scope": "resource and entrance validation, not Minecraft execution"
+}

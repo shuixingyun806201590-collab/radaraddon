@@ -50,6 +50,20 @@ public final class WheelVehicleSolver {
 			return WheelStepResult.empty(n);
 		}
 		if (!(dt > 0)) dt = WheelTuning.PHYS_DT;
+		// GV-9：主线程卡顿（这只轮子超过 STALE_NANOS 没刷新）时控制量是旧的：悬挂照撑（接地看 WheelTuning.fresh），Create 驱动松开滑行
+		long newest = TrackBogie.newestRefresh(specs);
+		boolean copied = false;
+		for (int i = 0; i < n; i++) {
+			WheelSpec s = specs[i];
+			if (WheelTuning.lagging(s.refreshNanos(), nowNanos) && Double.isFinite(s.cmd().driveSpeed())) {
+				WheelCommand c = s.cmd();
+				if (!copied) {
+					specs = specs.clone();  // 调用方的数组不改
+					copied = true;
+				}
+				specs[i] = s.withCmd(new WheelCommand(c.brake(), c.steer(), c.deployed(), Double.NaN, 0.0, c.extension(), c.caster(), c.track()));
+			}
+		}
 		double mass = b.mass();
 		WheelVec up = b.rot().apply(WheelVec.UP).normalize(WheelVec.UP);
 		WheelVec down = up.mul(-1);
@@ -125,7 +139,7 @@ public final class WheelVehicleSolver {
 			// TR-6 F R3 平衡肘臂（TrackBogie.droopOf）可比独立臂全伸再往下伸 droop：接地范围放到 travel + droop，压缩可为负；没着地报 −droop
 			double droop = TrackBogie.droopOf(s);
 			x[i] = -droop;
-			if (!bearing[i] || s.ground() == null || nowNanos - s.refreshNanos() > WheelTuning.STALE_NANOS) continue;
+			if (!bearing[i] || s.ground() == null || !WheelTuning.fresh(s.refreshNanos(), newest, nowNanos)) continue;
 			if (s.deckId() > 0 && deckOf[i] == null) continue;  // 条带在甲板船坞坐标里，没有甲板快照就不能用
 			// 收放途中：支柱绕挂点折叠并缩短，与画面（LandingGearPose）同一几何；放下锁定时 α = 0、不缩短
 			double gear = s.cmd().deployed();
@@ -332,7 +346,10 @@ public final class WheelVehicleSolver {
 			double gl = gravityTop * WheelVec.UP.dot(fP), gs = gravityTop * WheelVec.UP.dot(sP);
 			double grip = WheelTuning.MU * load;
 			double latGrip = s.kind().latGrip;
-			double gripLat = grip * latGrip;  // TR-1：履带侧向抓地小（滑移转向），摩擦圆变椭圆；其他种类 latGrip = 1（原式）
+			// WD-1 爆胎：纵向（刹车上限 / 驱动饱和 / 摩擦椭圆）× FLAT_LON、侧向 × FLAT_LAT；没爆胎时两者照原式（逐位不变）
+			boolean flat = cmd.flat();
+			double gripLon = flat ? grip * WheelTuning.FLAT_LON : grip;
+			double gripLat = flat ? grip * latGrip * WheelTuning.FLAT_LAT : grip * latGrip;  // TR-1：履带侧向抓地小（滑移转向），摩擦圆变椭圆；其他种类 latGrip = 1（原式）
 			double ko = WheelTuning.NO_OVERSHOOT / dt;
 
 			// 侧向：简化 Pacejka；驻车时按"本步停住含重力"求，摩擦圆封顶
@@ -353,7 +370,7 @@ public final class WheelVehicleSolver {
 			boolean slide = false;
 			if (brake > 0) {
 				double stopLong = -(meLon * vl * ko + me * (gl + (hold ? kp * holdOffset.dot(fP) : 0)));
-				double cap = brake * grip;
+				double cap = brake * gripLon;
 				// TR-2 急刹：履带满刹且这一步停不住 → 抱死在地上滑，纵向只剩动摩擦（画面履带停转，见下）
 				if (s.kind().isTrack() && brake >= 1.0 && Math.abs(vl) > WheelTuning.TRACK_SLIDE_SPEED && Math.abs(stopLong) > cap) {
 					cap *= WheelTuning.TRACK_KINETIC;
@@ -373,12 +390,16 @@ public final class WheelVehicleSolver {
 				rr = -Math.signum(vl) * Math.min(rolling * load, meLon * Math.abs(vl) * ko);
 			}
 			double lon = drive + brk + rr;
+			// WD-1 爆胎拖拽：叠在驱动 / 刹车 / 滚阻三个分支之外，一步不越零
+			if (flat && vl != 0) lon += -Math.signum(vl) * Math.min(WheelTuning.ROLLING_FLAT * load, meLon * Math.abs(vl) * ko);
 			double want = Math.abs(drive) + Math.abs(brk);
 			demand += want;
-			double mag = latGrip == 1.0 || !(grip > 0) ? Math.hypot(lon, lat) : grip * Math.hypot(lon / grip, lat / gripLat);
+			// 摩擦椭圆快路径：没爆胎照原式（latGrip == 1 = 圆）；WD-1 爆胎纵 / 横抓地不同，按 gripLat == gripLon 判
+			double mag = flat ? (gripLat == gripLon || !(gripLon > 0) ? Math.hypot(lon, lat) : gripLon * Math.hypot(lon / gripLon, lat / gripLat))
+					: latGrip == 1.0 || !(grip > 0) ? Math.hypot(lon, lat) : grip * Math.hypot(lon / grip, lat / gripLat);
 			double scale = 1.0;
-			if (mag > grip && mag > 0) {
-				scale = grip / mag;
+			if (mag > gripLon && mag > 0) {
+				scale = gripLon / mag;
 				lon *= scale;
 				lat *= scale;
 				saturated++;
@@ -388,7 +409,7 @@ public final class WheelVehicleSolver {
 			if (s.kind().isTrack()) {
 				if (slide) {
 					roll[i] = 0.0;
-				} else if (drive != 0 && mag >= 0.95 * grip && Math.abs(cmd.driveSpeed() - vl) > WheelTuning.DRIVE_BAND) {
+				} else if (drive != 0 && mag >= 0.95 * gripLon && Math.abs(cmd.driveSpeed() - vl) > WheelTuning.DRIVE_BAND) {
 					roll[i] = cmd.driveSpeed();
 				}
 			}

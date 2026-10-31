@@ -27,3 +27,4 @@
 
 ## 定位入口
 `TrackGearbox.step`、`WheelVehicleSolver.trackDrive`、`WheelGround.contactWide`、`TrackDamage.part/flags`、`TrackArmor.hit`、`TrackBlockEntity.stepRow/throwTrack/repairTick`、`TrackRenderer.layoutLoop/sag/loose`、`TrackDriveFx`。
+车轮→[WD-1](wheel-damage.md)

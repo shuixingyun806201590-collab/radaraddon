@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
@@ -88,6 +89,63 @@ public final class GroundTurretProbe {
 		sb.append(" | Create last ").append(last.isEmpty() ? "-" : last).append(" | dry run ").append(dryOk ? "ok" : "fail")
 				.append(" blocks ").append(dryBlocks).append(dry.isEmpty() ? "" : " " + dry);
 		return new String[] {code, sb.toString()};
+	}
+
+	/** GV-9: the CBC gun of an assembled mount (TAOV duck), null when none. */
+	@Nullable
+	public static PitchOrientedContraptionEntity mountGun(com.verr1.taov.mixinduck.ICannonAccess acc) {
+		PitchOrientedContraptionEntity p = acc.taov$getContraption();
+		return p != null && p.isAlive() && p.getContraption() instanceof MountedBigCannonContraption ? p : null;
+	}
+
+	public static String mountWhyPublic(@Nullable BlockEntity be, ServerLevel yard, BlockPos mount) {
+		return mountWhy(be, yard, mount);
+	}
+
+	/** GV-9: one line on a mount that will not assemble: BE, assembled, gun, CBC's last assembly exception, the cell two above. */
+	static String mountWhy(@Nullable BlockEntity be, ServerLevel yard, BlockPos mount) {
+		StringBuilder sb = new StringBuilder("mount ").append(mount.toShortString()).append(' ').append(id(yard.getBlockState(mount)));
+		if (!(be instanceof com.verr1.taov.mixinduck.ICannonAccess acc)) {
+			return sb.append(" BE ").append(be == null ? "none" : be.getClass().getSimpleName()).toString();
+		}
+		sb.append(" assembled ").append(acc.taov$isAssembled()).append(" gun ").append(mountGun(acc) != null);
+		if (be instanceof com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions d) {
+			String t = text(d.getLastAssemblyException());
+			sb.append(" | CBC last ").append(t.isEmpty() ? "-" : t);
+		}
+		BlockPos two = mount.above(2);
+		sb.append(" | above2 ").append(id(yard.getBlockState(two)));
+		return sb.append(" | CBC dry run ").append(dryRun(yard, mount)).toString();
+	}
+
+	/**
+	 * GV-9: what CBC's own {@code CannonMountBlockEntity.assemble()} would decide, without moving anything ({@code taov$assemble} swallows
+	 * the AssemblyException): the gun collected from mount + 2 ({@code collectCannonBlocks} only reads), then CBC's silent axis check (the
+	 * mount's horizontal facing against the gun's direction).
+	 */
+	static String dryRun(ServerLevel yard, BlockPos mount) {
+		BlockPos at = mount.above(2);
+		BlockState s = yard.getBlockState(at);
+		if (!(s.getBlock() instanceof rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock prov)) {
+			return "no cannon block at mount+2 (" + id(s) + ")";
+		}
+		try {
+			rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption c = prov.getCannonContraption();
+			if (c == null || !c.assemble(yard, at)) {
+				return "CBC collected no gun";
+			}
+			Direction gun = c.initialOrientation();
+			BlockState ms = yard.getBlockState(mount);
+			Direction facing = ms.hasProperty(BlockStateProperties.HORIZONTAL_FACING) ? ms.getValue(BlockStateProperties.HORIZONTAL_FACING) : null;
+			if (facing != null && gun != null && facing.getAxis() != gun.getAxis() && gun.getAxis().isHorizontal()) {
+				return "gun " + gun + " across the mount facing " + facing + " (CBC refuses silently)";
+			}
+			return "ok, " + c.getBlocks().size() + " blocks, gun " + gun;
+		} catch (AssemblyException e) {
+			return text(e);
+		} catch (RuntimeException e) {
+			return "threw " + e;
+		}
 	}
 
 	/** GV-3's condition (GroundTurretMount.resolve): a CBC gun rides the assembled TEL. */

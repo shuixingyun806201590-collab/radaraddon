@@ -1,0 +1,16 @@
+{
+  "identical": true,
+  "files": {
+    "src/main/resources/data/radaraddon/campaign_structures/aid_station.json": "76509d59232cbb9bc484a7a9bc2932b6705cc5dffe30dfd712071e9004cfe17c",
+    "src/main/resources/data/radaraddon/campaign_structures/barracks.json": "9c6b71a0d1acb6856322c539d38ab7e0b4ae24367481da257f8080a1d32a28da",
+    "src/main/resources/data/radaraddon/campaign_structures/checkpoint.json": "fe7c4dd6bfc40e44d78b6ca75d3b4521d6dcce7ae06fc94b50512536a48ada62",
+    "src/main/resources/data/radaraddon/campaign_structures/command_house.json": "331bf4c83f4ceaba6ee56c75d6eed84cec98811fb8ff4e9c7dd4707322cd0dce",
+    "src/main/resources/data/radaraddon/campaign_structures/mess_hall.json": "231b2152bf67bf61909e4aadd451ba9ed1e753f34b80883bed09b24fd77a9dc6",
+    "src/main/resources/data/radaraddon/campaign_structures/radar_hut.json": "999772a68fcb0caf69bcdc0f60ff1bd0b282703619ec2a749fd530d695a9dd3a",
+    "src/main/resources/data/radaraddon/campaign_structures/supply_shed.json": "1614680b4bfc603c3aaad9aa4272268c8350b07d20efd973cb41a234fb98d10f",
+    "src/main/resources/data/radaraddon/campaign_structures/watchtower.json": "81745a3f961f1a2dec5a7fe543bbe385e5a6af051c58b6b448d8b7db29be0d20",
+    "src/main/resources/data/radaraddon/campaign_structures/workshop.json": "fcc9205158d6f8fc0f39077a4d96b62686a581636999b82a6b436e72dd8645fb",
+    "art/campaign_nodes/catalog.json": "0b0e1bd1e0936346a1c695ee10c0f5c7d3d625694041a1a0c90779eaba4dade7",
+    "art/campaign_nodes/preview/layouts.json": "07e3f550faf780129755f187f87014b867c6ff9ce8e6e4d15f7f7501d56a91c8"
+  }
+}

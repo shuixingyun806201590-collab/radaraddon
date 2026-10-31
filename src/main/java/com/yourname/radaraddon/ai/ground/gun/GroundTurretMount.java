@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai.ground.gun;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.verr1.taov.mixinduck.ICannonAccess;
 import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
 import com.yourname.radaraddon.ordnance.OrdinanceTelNestOps;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountInterfaceBlockEntity;
 import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 
@@ -23,6 +25,9 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContr
  * <ul>
  * <li>Commands go through the same entry points as a seated gunner / TAOV controller ({@code taov$setYaw/Pitch}, ship
  * frame), so the TEL's sync, save and nesting behave exactly as for players.</li>
+ * <li>GV-9: on a TAOV hull the turret is a CBC cannon mount (+ cannon_companion that only follows it): laid through its yaw / pitch
+ * interfaces with TAOV's own controller law ({@link GroundMountServo}); the hull's build brings it up first
+ * ({@code GroundTaovTurret.bringUp}).</li>
  * <li>Gun direction and trunnion are read back from the CBC contraption itself ({@code toGlobalVector(…, 0)}, the call CBC
  * fires with); its shipyard frame is the ship frame, and the trunnion goes through {@link VsPhysics#pointToWorld} before
  * anything uses it (TK-001).</li>
@@ -43,6 +48,11 @@ public final class GroundTurretMount implements GroundTurretPort {
 	private Object ship;
 	@Nullable
 	private OrdinanceTelBlockEntity tel;
+	/** GV-9: a CBC cannon mount (TAOV structure turret, duck {@link ICannonAccess}) instead of a tel; laid by {@link #servo} (TAOV's law). */
+	@Nullable
+	private ICannonAccess mount;
+	private final GroundMountServo servo = new GroundMountServo();
+	private boolean frameLogged;
 	@Nullable
 	private PitchOrientedContraptionEntity poce;
 	@Nullable
@@ -74,6 +84,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 		resolvedAt = now;
 		ship = VsPhysics.loadedShipById(level, shipId);
 		tel = null;
+		mount = null;
 		poce = null;
 		cannon = null;
 		if (ship == null) {
@@ -81,6 +92,20 @@ public final class GroundTurretMount implements GroundTurretPort {
 		}
 		Level yard = VsPhysics.shipLevel(level, ship);
 		BlockEntity be = ExistingBlockEntities.get(yard, telYard);
+		if (!(be instanceof OrdinanceTelBlockEntity) && be instanceof ICannonAccess acc) {
+			if (!acc.taov$isAssembled()) {
+				return;
+			}
+			PitchOrientedContraptionEntity p = com.yourname.radaraddon.ai.ground.body.GroundTurretProbe.mountGun(acc);
+			if (p == null) {
+				return;
+			}
+			mount = acc;
+			poce = p;
+			cannon = (MountedBigCannonContraption) p.getContraption();
+			layMount();
+			return;
+		}
 		if (!(be instanceof OrdinanceTelBlockEntity t) || !t.taov$isAssembled()) {
 			return;
 		}
@@ -101,7 +126,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 	@Override
 	public boolean alive() {
 		resolve();
-		return ship != null && tel != null && poce != null && cannon != null;
+		return ship != null && (tel != null || mount != null) && poce != null && cannon != null;
 	}
 
 	@Override
@@ -157,9 +182,46 @@ public final class GroundTurretMount implements GroundTurretPort {
 		return d == null ? 0.0 : GroundGunFrame.pitchDeg(d);
 	}
 
+	/**
+	 * GV-9: once per tick (from resolve), drive the mount's yaw / pitch interfaces toward the last command with TAOV's own law on the mount's
+	 * angles ({@link GroundMountServo}). Once laid, the bore read back from the contraption (what GV-3 aims and fires by) is compared with the
+	 * mount's angles and logged once: the in-game check that both use the same convention.
+	 */
+	private void layMount() {
+		ICannonAccess m = mount;
+		if (m == null) {
+			return;
+		}
+		Direction dir = m.taov$getInitialDirection();
+		boolean flip = dir != null && GroundMountServo.pitchFlip(dir.getStepX(), dir.getStepY(), dir.getStepZ());
+		Vec3 w = ship == null ? Vec3.ZERO : VS2ReflectionHelper.getShipOmega(ship);
+		double my = m.taov$getYaw(), mp = m.taov$getPitch();
+		double[] v = servo.step(my, mp, Math.toDegrees(w.y), flip);
+		CannonMountInterfaceBlockEntity yawIf = m.taov$getYawInterface(), pitchIf = m.taov$getPitchInterface();
+		if (yawIf != null) yawIf.setSpeed((float) v[0]);
+		if (pitchIf != null) pitchIf.setSpeed((float) v[1]);
+		if (!frameLogged && !Double.isNaN(servo.cmdYaw) && Math.abs(GroundGunFrame.wrap(servo.cmdYaw - my)) < 0.5 && Math.abs(servo.cmdPitch - mp) < 0.5) {
+			double[] d = boreLocal();
+			if (d != null) {
+				frameLogged = true;
+				double dy = GroundGunFrame.wrap(GroundGunFrame.yawDeg(d) - my), dp = GroundGunFrame.pitchDeg(d) - mp;
+				boolean same = Math.abs(dy) < 2.0 && Math.abs(dp) < 2.0;
+				String line = String.format(java.util.Locale.ROOT, "[GV-9] tank ship %d: mount laid at yaw %.1f pitch %.1f (gun %s); bore read back differs by yaw %.1f pitch %.1f deg%s",
+						shipId, my, mp, dir, dy, dp, same ? "" : " — conventions differ, GV-3 will not see the gun on target");
+				if (same) LOG.info(line);
+				else LOG.warn(line);
+			}
+		}
+	}
+
 	@Override
 	public void command(double yawLocal, double pitchLocal, double yawSlewDps, boolean urgent) {
 		resolve();
+		if (mount != null) {
+			servo.cmdYaw = yawLocal;
+			servo.cmdPitch = pitchLocal;
+			return;
+		}
 		OrdinanceTelBlockEntity t = tel;
 		if (t == null) {
 			return;

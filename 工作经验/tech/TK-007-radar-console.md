@@ -592,4 +592,26 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - **提示**：LOCK 无 MARK → `console.fc.lock_nomark`；手动波门空 → `lock_nogate`；锁不上 → `no_antenna` / `lock_off` / `lock_fail`；`no_fcr*` 改为「所选序号不存在」。ANT 部件在火控 = 核心时显示核心的天线。手册（语言键、`build_manual.py`、`op_anim.py` 字幕）同步改写。
 - 取舍：搜索与火控共用核心那一面碟，锁定期间 PPI 停扫（同原共享碟让路 `isLockedUsingDish`）；辐射源表里核心同坐标后写者为准，火控开着时显示为跟踪雷达；读档后锁定丢失（同 FC-1 绑定不存档）。
 - 测试：`test_console_fc.py` 新 B5 段 + 13 处查找静态检查，变异 27/27；`test_console_ant.py` F 段 + 1 变异；net/seat/members 协议 9。运行待验见卡。
+- **补（10-30 用户实测"扭钥匙按发射没反应"）**：火控席发射要求坐在本台椅子上，没坐时原来只提示"坐着的人"——没人坐就谁也不提示，完全静默。`ConsoleFireControl.tell`：没人坐时发给核心 8 格内（`ShipBlockAccess.isPlayerNear`）的玩家；发射拒绝、锁定失败、找不到火控都走它。`console.fc.no_operator` 改为"要坐到本台火控席的椅子上再按"。`test_console_fc` +1 场景 +1 变异（28/28）。
+- **不要求坐着（10-30 用户：坐着看不清，站着好操作）**：新 `ConsoleOperator.at/first`（坐在本台席位上的在前，其次核心 8 格内站着的人，`ShipBlockAccess.isPlayerNear`）。火控席发射的操作员身份、`fireVerdict` 的"有操作员"、所有动作栏提示（火控与搜索 `ConsoleRadar.tell`）都按它找人；ANT 三钮去掉席位检查（`ConsoleActServer` 已核过够得着面板；`NOT_SEATED` 码保留不再发出）。手册 / 语言键里"须坐着"全部改掉（trouble.4 改为"动作栏没有提示"）。测试：fc 站着按 FIRE 过席位关 + 2 变异（29/29），ant 站着 SHR 生效，radar 站着收到 MARK / TO FC 提示。
+
+## 26 操作台帧数（10-31，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 用户 10-31"优化这一部分的帧数性能"。替身量过：部件模型近处每台约 9k 顶点、已缓存回放，不是瓶颈；大头是 CRT 重画——每次 = 画面 + `CrtPhosphor.finish` 成像（HIGH 档含泛光盒式模糊）+ 上传，640 档约 7.6 ms、384 档约 3 ms（类原生内存 NativeImage 替身），且原预算"16 ms 内最多 3 块"按块数不按耗时，贴近一台多屏台子时渲染线程每帧可被吃掉十几 ms。
+- **画布堆内化**：`PixelCanvas` 所有画法读写堆内 `int[]`（ABGR），`upload()` 时整幅写一次 NativeImage（原来每次点 / 混合都是带检查的原生内存读写）；新增 `raw()` / `markDirty()`。上传字节不变：旧版对照 19 场景逐字节一致（测试的 dump 先 `upload()`，读的就是 GPU 拿到的字节）。
+- **成像提速且逐位不变**：竖向模糊改成逐行推进列和（同列加减顺序不变）；玻璃柔光按画布尺寸缓存逐像素表（原来光斑区每像素一次开方）；没信号、没泛光、不在光斑的像素直接写本行底色。与改前比 12 种画面 × 3 档 × 4 尺寸哈希相同；单次重画快约 35%（640：7.6 → 5.1 ms，384：3.6 → 2.3 ms）。
+- **按耗时的预算**：`DisplayTexturePool.CRT_BUDGET_NS` = 每 16 ms 时间片 2 ms（与原 3 块上限同时生效），超了留到下一片——屏多时只是刷新变慢，帧数不掉；新贴图首帧不受限但计入。
+- **近看档只给正对着看的屏**：`ConsoleCrtGate.decide(..., gazed, ...)`，视线离屏中心 ≤ ~16°（`GAZE_DOT` 0.96）且 ≤ 5 格才升 640 档，旁边几块保持常规分辨率但照常动画。
+- 测试：`test_console_crt` 298 项（+ 视线 / 时间预算 / 泛光邻点），变异 18/18（+ 4）；全部 `test_console*.py` 过。运行待验：游戏内贴近整台火控席时的帧数（F3 / 帧时间）。
+- **摇杆改鼠标操控（10-31 用户：按住拖难控）**：新 `client/console/ConsoleStickCapture`：右键摇杆进入，`EoMouseInput.capture` 最先问它——占用时鼠标转向（度，已含灵敏度）记成偏转（`FULL_DEG` 25° 推满，右 / 上为正，夹 ±1，鼠标停杆停），视角不动；每 tick 一包 `STICK_TO`；右键（`InputEvent.InteractionKeyMappingTriggered` 用键，取消）退出并回中，占用中左键被吃掉；开界面 / 离面板 > 8 格 / 断电 / 部件没了自动退出。删掉原 holdKind 4 拖动。协议、服务端不变。测试 `test_console_stick.py`（16 项 + 接线静态检查，变异 6/6）；手感运行待验。
+
+## 27 FC-6 ANT CTL：火控是否完全控制天线（10-31，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 用户 10-31：给火控台加开关，完全控制雷达天线（原跟踪雷达锁定时会强行把碟拧向目标）。
+- 现状：跟踪雷达的锁定维持只看内部虚拟指向（`slewAntennaTo`）与通视 / 射频，**不依赖物理碟指向**；物理碟由 `driveAntenna` 每 tick 以 `PRI_TRACK_STARE` 拧向目标，`isLockedUsingDish` 让搜索让路。
+- **开关**：核心 64 口已满，所以做在 ANT 部件上——`ant_panel` 追加 IN 口 `ctl`(B) 与状态 `Ctl`（新部件默认 true；旧存档无此键 = true，`ConsoleAntPanel.dishControl(tag)`）。部件 IN 口原来一律默认 0，新增 `ConsolePartPorts.dflt`：只有 `ant_panel.ctl` 默认 1，断线回到"控制"。模板 `fire_control` 加拨杆 **ANT CTL**（d4 [1,2]，初始上）`antctl.on → ant.ctl`（第一条部件到部件的模板线），42 部件 / 43 线。
+- **效果**（只管核心自带跟踪雷达；外部跟踪雷达方块的客户端碟自己按锁定盯视，放开会与服务端不一致，不接）：本台任一 ANT CTL 拨下 → `ConsoleFcrRadar.setDishControl(false)`：`driveAntenna` 不发盯视（刚放开那拍收回自己的盯视），`controlsDish()` = false 使 `isLockedUsingDish` 不再让搜索让路 → 碟继续按搜索转，锁定 / 跟踪 / 照射 / 发射照旧；手动跟踪（要拧碟）不可用；包 7 不置 `FC_OWN_LOCK`（客户端碟不盯）。拨上恢复原行为。协议不变（部件状态多一个键，走原面板同步）。
+- 手册：部件表支持部件到部件的接线（data.json `"@铭牌|类型|端口"`，`ConsoleManualScreen.wireEnd`；网页版原本就支持）；重渲 fc 三张图（ANT CTL 已编号）。
+- 测试：`test_console_ant` +7（默认 / 旧存档 / IN 口 / 断线默认 1 / 任一拨下即放开），变异 12/12；`test_console_fc` +4（放开保锁、不盯、不能手动、拨回恢复），变异 32/32；修了两条过期变异锚点（fc 包 7 自带锁定位、radar `set.mark`）；template 计数；manual 1821。运行待验：拨下后锁定时碟继续转、PPI 不停、导弹照样制导。
+- 附：此前几次"全部测试通过"的循环里退出码取值有误（`$?` 被命令替换覆盖），已在干净工作区复核推送的 HEAD（`2a68450d`）16 个测试全绿。
 

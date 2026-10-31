@@ -49,7 +49,14 @@ public final class RoadProfile {
 
     /** Fills e.py / e.kind from e.px/e.pz and the terrain memo; returns earthwork estimates into the edge. */
     public static void design(RoadEdge e, RoadHeights hs, RoadParams p) {
+        design(e, hs, p, null);
+    }
+
+    /** {@code shared}: deck height of roads already planned per fine cell (RoadPlanner); where this edge rides one, it takes that height. */
+    public static void design(RoadEdge e, RoadHeights hs, RoadParams p, java.util.Map<Long, Integer> shared) {
         int n = e.px.length;
+        double apronA = RoadNodeAccess.apron(hs.terrain(), p, e.px[0], e.pz[0]);
+        double apronB = RoadNodeAccess.apron(hs.terrain(), p, e.px[n - 1], e.pz[n - 1]);
         double[] t = new double[n], dist = new double[n];
         int[] floor = new int[n], depth = new int[n];
         for (int i = 0; i < n; i++) {
@@ -94,6 +101,12 @@ public final class RoadProfile {
                 else if (depth[i] == 0 && t[i] - opened[i] > 0 && t[i] - opened[i] <= 2 * p.cutLimit) t[i] = opened[i];
             }
         }
+        // RD-3: on a road already planned (reuse), the deck is that road's: one corridor, one height (no bridge stacked over a tunnel)
+        if (shared != null && !shared.isEmpty())
+            for (int i = 0; i < n; i++) {
+                Integer y0 = shared.get(RoadHeights.key(hs.cellOf(e.px[i]), hs.cellOf(e.pz[i])));
+                if (y0 != null) t[i] = y0;
+            }
         double[] y = new double[n];
         if (p.mut(RoadParams.MUT_NO_GRADE)) System.arraycopy(t, 0, y, 0, n);
         else {
@@ -134,7 +147,7 @@ public final class RoadProfile {
             else if (diff > 0) k = RoadKind.FILL;
             else if (diff < 0) k = RoadKind.CUT;
             else k = RoadKind.GROUND;
-            if (!p.mut(RoadParams.MUT_NO_APRON) && (Math.hypot(e.px[i] - e.px[0], e.pz[i] - e.pz[0]) < p.apron || Math.hypot(e.px[i] - e.px[n - 1], e.pz[i] - e.pz[n - 1]) < p.apron)) k = RoadKind.APRON;
+            if (e.a != e.b && !p.mut(RoadParams.MUT_NO_APRON) && (Math.hypot(e.px[i] - e.px[0], e.pz[i] - e.pz[0]) < apronA || Math.hypot(e.px[i] - e.px[n - 1], e.pz[i] - e.pz[n - 1]) < apronB)) k = RoadKind.APRON; // a ring (a == b) joins built roads: no apron
             if (e.kind.length == n && e.kind[i] == RoadKind.GAP) k = RoadKind.GAP; // ferry gap set by the planner
             kind[i] = k;
             double span = i == 0 ? 0 : dist[i] - dist[i - 1];
@@ -143,6 +156,13 @@ public final class RoadProfile {
             else if (k == RoadKind.FILL || k == RoadKind.CAUSEWAY) fill += (int) Math.round(diff * span * width);
             else if (RoadKind.elevated(k)) { bridgeBlocks += (int) Math.round(span); if (i == 0 || !RoadKind.elevated(kind[i - 1])) bridges++; }
         }
+        // RD-3 (screenshot: two bridge stubs reaching into the water from both shores): on a ferry edge the elevated run touching a
+        // gap is not built either; the road ends on the shore
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < n; i++) {
+                int j = pass == 0 ? i : n - 1 - i, prev = pass == 0 ? j - 1 : j + 1;
+                if (prev >= 0 && prev < n && kind[prev] == RoadKind.GAP && RoadKind.elevated(kind[j]) && !p.mut(RoadParams.MUT_LOW_DECK)) kind[j] = RoadKind.GAP;
+            }
         e.py = py;
         e.kind = kind;
         e.length = total;

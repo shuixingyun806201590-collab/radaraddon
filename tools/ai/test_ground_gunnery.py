@@ -29,7 +29,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 GUN = REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun"
 FC = REPO / "src/main/java/com/yourname/radaraddon/firecontrol"
-PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery"]
+PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery", "GroundMountServo"]
 FC_FILES = ["FireControlSolver", "FireControlSolution", "FireControlPitchResult", "FireControlSimHit",
             "FireControlWarmStart", "FireControlWarmEntry"]
 
@@ -391,6 +391,40 @@ public class GroundGunSimProbe {
   -2.25, -1.5, -1.5, -1.5, -1.5, -1.75, -1.75, -1.75, -1.75, -2.0, -2.25, -2.5, -2.75, -3.0, -3.25, -3.5, -3.5, -4.0, -4.0, -4.0, -3.5,
   -3.5, -3.25, -3.0, -2.75, -2.5, -2.25, -2.0, -1.75, -1.75, -1.75, -2.0, -2.0, -5.25, -5.25, -6.0};
 
+ // ---------------- GV-9: CBC mount laid by TAOV's law (GroundMountServo), integrated the way CBC's CannonMountBlockEntity.tick does ----------------
+ // CBC: cannonYaw = (cannonYaw - 0.0375 * yawSpeed) % 360; cannonPitch = clamp(cannonPitch + 0.0375 * pitchSpeed * s), s = +1 when
+ // (initial direction positive) == (axis X) else -1 (convertToAngular = rpm * 0.3, * 0.125). Directions: {name, stepX, stepZ, initial yaw}.
+ static void mountServo() {
+  Object[][] dirs = {{"south", 0, 1, 0.0}, {"west", -1, 0, 90.0}, {"north", 0, -1, 180.0}, {"east", 1, 0, 270.0}};
+  for (Object[] d : dirs) {
+   int sx = (Integer) d[1], sz = (Integer) d[2];
+   boolean flip = GroundMountServo.pitchFlip(sx, 0, sz);
+   boolean cbcFlag = (sx + sz > 0) == (sx != 0);   // CBC's own flag, written out independently of the servo
+   double s = cbcFlag ? 1.0 : -1.0;
+   GroundMountServo sv = new GroundMountServo();
+   double[] st = {(Double) d[3], 0.0};
+   sv.cmdYaw = GroundGunFrame.wrap((Double) d[3] + 60.0); sv.cmdPitch = 10.0;
+   for (int k = 0; k < 120; k++) cbcMount(sv, st, flip, s);
+   double yawErr = Math.abs(GroundGunFrame.wrap(sv.cmdYaw - st[0])), pitchErr = Math.abs(sv.cmdPitch - st[1]);
+   sv.cmdPitch = -4.0;
+   sv.cmdYaw = 170.0;
+   for (int k = 0; k < 160; k++) cbcMount(sv, st, flip, s);
+   yawErr = Math.max(yawErr, Math.abs(GroundGunFrame.wrap(sv.cmdYaw - st[0])));
+   pitchErr = Math.max(pitchErr, Math.abs(sv.cmdPitch - st[1]));
+   sv.cmdYaw = -170.0;                              // 20 deg across the wrap; the long way round is 340
+   int settle = 0;
+   while (settle < 400 && Math.abs(GroundGunFrame.wrap(sv.cmdYaw - st[0])) > 0.5) { cbcMount(sv, st, flip, s); settle++; }
+   String n = "mount_servo_" + d[0];
+   out(n, "yawErr", yawErr); out(n, "pitchErr", pitchErr); out(n, "wrapSettle", settle);
+  }
+ }
+
+ static void cbcMount(GroundMountServo sv, double[] st, boolean flip, double s) {
+  double[] v = sv.step(st[0], st[1], 0.0, flip);
+  st[0] = (st[0] - 0.0375 * v[0]) % 360.0;
+  st[1] = Math.max(-10.0, Math.min(20.0, st[1] + 0.0375 * v[1] * s));
+ }
+
  static void swing() {
   Hull hull = new Hull("static", 30, 5, 0);
   Sim sim = new Sim(hull, 5); GroundGunSpec spec = GroundGunSpec.t72(SWING_TABLE); sim.spec = spec;
@@ -525,6 +559,7 @@ public class GroundGunSimProbe {
   frames();
   reload();
   swing();
+  mountServo();
   stab("stab_static", "static", 4);
   stab("stab_cruise", "cruise", 6);
   stab("stab_rough", "rough", 6);
@@ -563,6 +598,18 @@ GATES = [
     ("reload", "ammoLeft", "==", 0, "弹仓计数"),
     ("reload", "emptyReason", "==", 1, "打光报 out of ammo"),
     ("swing", "violations", "==", 0, "转炮塔时炮管不穿车体（俯角表 + 先抬炮）"),
+    ("mount_servo_south", "yawErr", "<=", 0.5, "GV-9 炮座（炮朝南，按 CBC 积分）：方位压到目标"),
+    ("mount_servo_south", "pitchErr", "<=", 0.5, "GV-9 炮座（炮朝南）：俯仰压到目标（TAOV 按初始朝向换号）"),
+    ("mount_servo_south", "wrapSettle", "<=", 40, "GV-9 炮座（炮朝南）：170°→−170° 走 20° 近路"),
+    ("mount_servo_west", "yawErr", "<=", 0.5, "GV-9 炮座（炮朝西，按 CBC 积分）：方位压到目标"),
+    ("mount_servo_west", "pitchErr", "<=", 0.5, "GV-9 炮座（炮朝西）：俯仰压到目标（TAOV 按初始朝向换号）"),
+    ("mount_servo_west", "wrapSettle", "<=", 40, "GV-9 炮座（炮朝西）：170°→−170° 走 20° 近路"),
+    ("mount_servo_north", "yawErr", "<=", 0.5, "GV-9 炮座（炮朝北，按 CBC 积分）：方位压到目标"),
+    ("mount_servo_north", "pitchErr", "<=", 0.5, "GV-9 炮座（炮朝北）：俯仰压到目标（TAOV 按初始朝向换号）"),
+    ("mount_servo_north", "wrapSettle", "<=", 40, "GV-9 炮座（炮朝北）：170°→−170° 走 20° 近路"),
+    ("mount_servo_east", "yawErr", "<=", 0.5, "GV-9 炮座（炮朝东，按 CBC 积分）：方位压到目标"),
+    ("mount_servo_east", "pitchErr", "<=", 0.5, "GV-9 炮座（炮朝东）：俯仰压到目标（TAOV 按初始朝向换号）"),
+    ("mount_servo_east", "wrapSettle", "<=", 40, "GV-9 炮座（炮朝东）：170°→−170° 走 20° 近路"),
     ("swing", "frontPitch", "<=", -5.9, "正前方压到 -6°"),
     ("beyond_600", "shots", "==", 0, "600 m 超出 +14° 射界：不开炮"),
     ("beyond_600", "reasonOk", "==", 1, "报 above elevation limit（给 GV-4 换位）"),
@@ -621,6 +668,14 @@ MUTATIONS = [
      ["swing:violations"]),
     ("fire-without-laying", "GroundGunnery.java", "if (stable < STABLE_TICKS) {", "if (stable < 0) {",
      ["ss_350_tank:firstHit", "cruise_300:firstHit", "rough_250:firstHit"]),
+    ("mount-pitch-flip-ignored", "GroundMountServo.java", "return new double[] {yaw, pitchFlip ? -pitch : pitch};",
+     "return new double[] {yaw, pitch};", ["mount_servo_east:pitchErr", "mount_servo_north:pitchErr"]),
+    ("mount-flip-rule-wrong", "GroundMountServo.java", "return (sx + sy + sz > 0) == (sx != 0);", "return sx + sy + sz > 0;",
+     ["mount_servo_north:pitchErr", "mount_servo_south:pitchErr"]),
+    ("mount-rate-sign-flipped", "GroundMountServo.java", "double v = -ROT_SPEED * GroundGunFrame.wrap(target - current) / SMOOTH;",
+     "double v = ROT_SPEED * GroundGunFrame.wrap(target - current) / SMOOTH;", ["mount_servo_south:yawErr", "mount_servo_west:yawErr"]),
+    ("mount-no-wrap", "GroundMountServo.java", "double v = -ROT_SPEED * GroundGunFrame.wrap(target - current) / SMOOTH;",
+     "double v = -ROT_SPEED * (target - current) / SMOOTH;", ["mount_servo_south:wrapSettle", "mount_servo_east:wrapSettle"]),
     ("yaw-sign-flipped", "GroundGunFrame.java", "return Math.toDegrees(Math.atan2(-d[0], d[2]));",
      "return Math.toDegrees(Math.atan2(d[0], d[2]));", ["C:frame-dir-matches-solver", "ss_350_tank:firstHit"]),
 ]

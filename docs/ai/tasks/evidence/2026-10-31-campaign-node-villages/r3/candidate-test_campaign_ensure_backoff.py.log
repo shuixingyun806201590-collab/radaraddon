@@ -1,0 +1,12 @@
+PASS backoff 60 s, doubling, capped at 20 min (1300:1200 3700:2400 8500:4800 18100:9600 37300:19200 61300:24000 85300:24000)
+PASS ensure: a node in backoff returns before add()
+PASS ensure: a failed attempt arms the backoff
+PASS ensure: success clears the backoff
+PASS ensure: first try unlimited, retries capped, cap reset
+PASS spot: honours the probe cap
+PASS backoff cleared on level unload
+PASS backoff state is a top-level class
+PASS mutant caught: no backoff gate
+PASS mutant caught: no failure arm
+PASS mutant caught: probe cap ignored
+test_campaign_ensure_backoff: PASS (0 failed); live Minecraft NOT_RUN

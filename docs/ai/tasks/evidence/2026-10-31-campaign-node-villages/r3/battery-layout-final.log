@@ -1,0 +1,13 @@
+PASS 762817 real geometry checks; 10005 seeds; primary distance 42.544..58.830; unique samples 1000
+PASS Java-produced sample exported: /tmp/campaign-r3-battery-contract.json
+PASS mutation killed: spacing
+PASS mutation killed: radius
+PASS mutation killed: seed_variation
+PASS mutation killed: coastal_pair
+PASS mutation killed: fort_clearance
+PASS mutation killed: front_corridor
+PASS mutation killed: rear_access
+PASS mutation killed: sensor_height
+PASS mutation killed: terrain_priority
+PASS mutation killed: safe_tie
+PASS mutation killed: unknown_heading

@@ -1,0 +1,9 @@
+preexisting gateway chest=BlockPos[x=-27, y=65, z=63] writes=2913 slot=6 expected=6 compacted=true chosen=86,0,3
+Exception in thread "main" java.lang.AssertionError: counterexample not reproduced
+	at com.yourname.radaraddon.campaign.ClusterReview.main(ClusterReview.java:9)
+Traceback (most recent call last):
+  File "/tmp/campaign-r4-review-counterexample.py", line 29, in <module>
+    subprocess.run([str(t.JDK/'bin/java'),'-Droot='+str(t.ROOT),'-cp',str(out)+os.pathsep+t.CP,'com.yourname.radaraddon.campaign.ClusterReview'],check=True)
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/workspace/java-tools/jdk-17.0.21+9/bin/java', '-Droot=/workspace/campaign-node-villages', '-cp', '/tmp/r4-review-counterexample-pcz3e4t7/out:/workspace/fab-umpk-build/gradle-cache/caches/modules-2/files-2.1/com.google.code.gson/gson/2.10.1/b3add478d4382b78ea20b1671390a858002feb6c/gson-2.10.1.jar:/workspace/fab-umpk-build/gradle-cache/caches/modules-2/files-2.1/com.mojang/brigadier/1.1.8/5244ce82c3337bba4a196a3ce858bfaecc74404a/brigadier-1.1.8.jar', 'com.yourname.radaraddon.campaign.ClusterReview']' returned non-zero exit status 1.

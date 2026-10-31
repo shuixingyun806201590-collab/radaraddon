@@ -3,6 +3,7 @@ package com.yourname.radaraddon.vehicle.wheel;
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.network.WheelVisualEntry;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
 import java.util.List;
@@ -130,6 +131,11 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	 */
 	@Nullable
 	private TrackPlates plates;
+	/**
+	 * WP-1 P2 排尾格（客户端，渲染线程）：整排环带按 tick 的缓存（{@link TrackLoopCache}）；BE 卸载 / 重建就丢，不存盘不同步，没有静态表。
+	 */
+	@Nullable
+	private transient TrackLoopCache loopCache;
 	/** 静载块数 / 节距（相位积分用）与它的缓存键（排格数 / 两端端轮偏移）。 */
 	private long restKey = Long.MIN_VALUE;
 	private int restCount = -1;
@@ -296,16 +302,21 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	}
 
 	/**
-	 * TR-5 链条是实物：方块与地上的链条（甩掉的履带 + 本排正在铺的）取较高者；链条边的斜边按本格横向速度加宽。
-	 * TR-6 F R3 方块那层一次采样里同一方块列只扫一次（{@link WheelColumnMemo}：台阶边二分、履带加宽、两侧剖面都落在同几列上）；
+	 * TR-5 链条是实物：方块与地上的链条（甩掉的履带 + 本排正在铺的 + 正在整条落、托在地上的物理链）取较高者；链条边的斜边按本格横向速度加宽。
+	 * TR-6 F R3 / WP-1 P1 方块那层同一 tick 整船同一方块列只扫一次（{@link WheelColumnCache}：台阶边二分、履带加宽、两侧剖面、整排各格都落在同几列上）；
 	 * 链条高度随格内位置变，不进缓存。
 	 */
 	@Override
 	protected WheelHeightProbe groundProbe(WheelVec anchor, WheelVec lateralVel) {
-		WheelHeightProbe base = new WheelColumnMemo(super.groundProbe(anchor, lateralVel));
+		WheelHeightProbe base = super.groundProbe(anchor, lateralVel);  // WP-1 P1：整船列缓存（取代每次一份 WheelColumnMemo）
 		List<TrackChainLayer> layers = ThrownTrackEntity.layersNear(level, anchor.x, anchor.z, CHAIN_RANGE);
 		TrackBlockEntity l = leader();
-		if (l.unwind != null && l.unwind.state() == TrackUnwind.LAYING) layers.add(l.unwind.layer());
+		if (l.unwind != null && l.unwind.state() == TrackUnwind.LAYING) {
+			layers.add(l.unwind.layer());
+			// C R20：正在整条落的物理链里托在地上的板也是车的接地（车慢降落在链上，不压穿）
+			TrackChainLayer live = l.unwind.liveLayer();
+			if (live != null) layers.add(live);
+		}
 		double lat = Math.sqrt(lateralVel.x * lateralVel.x + lateralVel.z * lateralVel.z);
 		return TrackChainProbe.wrap(base, layers, TrackChainProbe.ramp(lat));
 	}
@@ -370,7 +381,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		bogie = tag.getByte("TrackBogie") != 0;
 		if (tag.contains("TrackBogie")) bogieKnown = true;
 		hydroTarget = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroTarget"));
-		hydroNow = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroNow"));
+		setHydroNow(tag.getDouble("TrackHydroNow"));
 		byte[] ch = tag.getByteArray("TrackHydroCh");
 		for (int c = 0; c < hydroCh.length; c++) hydroCh[c] = c < ch.length ? (byte) Math.max(-1, Math.min(1, ch[c])) : 0;
 		// TR-6 E 新键：老档没有 = 默认 +1（有信号就升满）
@@ -402,7 +413,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		int[] pd = tag.contains("TrackPlateDmg") ? tag.getIntArray("TrackPlateDmg") : null;
 		if (pd != null && clientPacket) {
 			plateSync = pd;
-			phaseSync = tag.getFloat("TrackBeltPhase");
+			acceptPhase(tag.getFloat("TrackBeltPhase"));
 		} else if (pd != null && (level == null || !level.isClientSide)) {
 			plates = new TrackPlates(pd.length > 0 && pd[0] > 0 ? pd[0] : 1);
 			plates.unpack(pd);
@@ -412,16 +423,67 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			repairDone = tag.getDouble("TrackRepairDone");
 			repairNeed = tag.getDouble("TrackRepairNeed");
 			repairLast = level == null ? 0 : level.getGameTime();
-			gear = tag.getInt("TrackGear");
-			shifting = tag.getBoolean("TrackShift");
-			engine = tag.getFloat("TrackEngine");
-			load = tag.getFloat("TrackLoad");
+			applyClientGearbox(tag.getInt("TrackGear"), tag.getBoolean("TrackShift"), tag.getFloat("TrackEngine"), tag.getFloat("TrackLoad"));
 			double hpNow = beltHp + roadHp + endHp - (pd == null ? 0.0 : TrackPlates.packedDamage(pd));
 			if (seenHp >= 0 && hpNow < seenHp - 1e-6 && level != null && level.isClientSide) {
 				com.yourname.radaraddon.client.TrackDriveFx.hit(this);
 			}
 			seenHp = hpNow;
 		}
+	}
+
+	/** 液气升高当前值（NBT 与 WP-1 P3 批包共用同一个夹取）。 */
+	private void setHydroNow(double v) {
+		hydroNow = TrackPose.clampHydro(kind, v);
+	}
+
+	/** 客户端：同步来的排尾格变速箱状态（NBT 与批包共用）。 */
+	private void applyClientGearbox(int g, boolean sh, double en, double ld) {
+		gear = g;
+		shifting = sh;
+		engine = en;
+		load = ld;
+	}
+
+	/** 客户端：同步来的板相位（NBT 与批包共用；{@link #clientPlates} 里 {@code follow} 消费）。 */
+	private void acceptPhase(double phase) {
+		phaseSync = phase;
+	}
+
+	/**
+	 * WP-1 P3 高频视觉同步登记进批；排尾格正在展开断带链条（{@link #unwind} 非空）时照旧整份 NBT：客户端按其中的
+	 * {@code TrackUnwindData} 跟服务端铺板，批包不带它（断带是稀有状态，量很小）。
+	 */
+	@Override
+	protected void queueVisualSync() {
+		if (isLeader() && unwind != null) {
+			sendData();
+			return;
+		}
+		super.queueVisualSync();
+	}
+
+	@Override
+	protected void fillTrackVisuals(WheelVisualEntry e) {
+		e.hasHydro = true;
+		e.hydro = hydroNow;
+		if (!isLeader()) return;
+		e.hasGearbox = true;
+		e.trackGear = gear;
+		e.shifting = shifting;
+		e.engine = engine;
+		e.load = load;
+		if (plates != null) {
+			e.hasPhase = true;
+			e.phase = (float) plates.phase();
+		}
+	}
+
+	@Override
+	protected void applyTrackEntry(WheelVisualEntry e) {
+		if (e.hasHydro) setHydroNow(e.hydro);
+		if (e.hasGearbox) applyClientGearbox(e.trackGear, e.shifting, e.engine, e.load);
+		if (e.hasPhase) acceptPhase(e.phase);
 	}
 
 	/** 老档没有这个键 = 完好。 */
@@ -470,7 +532,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			sentEngine = engine;
 			sentLoad = load;
 			gearSyncCooldown = 5;
-			sendData();
+			queueVisualSync();
 		}
 	}
 
@@ -809,6 +871,14 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	public double repairNeed() { return repairNeed; }
 	public long repairLast() { return repairLast; }
 
+	/** WD-1 进度条文字（{@code client.TrackRepairClient} 改调这里）：履带原来的 5 个键，原文照搬。 */
+	@Override
+	public String repairHudKey(double need) {
+		return beltOff() ? (need > TrackBlockEntity.REPAIR_SECONDS ? "radaraddon.track.repair.hud_splice" : "radaraddon.track.repair.hud_relay")
+				: endGone() ? (need > TrackBlockEntity.REPAIR_SECONDS ? "radaraddon.track.repair.hud_wheel_new" : "radaraddon.track.repair.hud_wheel")
+				: "radaraddon.track.repair.hud";
+	}
+
 	@Override
 	protected int trackFlags() {
 		TrackBlockEntity l = leader();
@@ -1024,11 +1094,14 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		TrackLoop lp = unwindLoop(unwind, false, 1f);
 		if (lp == null) return false;
-		int before = unwind.state(), rev = unwind.revision();
+		// C R12 发动机开着车身在振（PBD 滑落 / 悬空整条落的轮子圆柱跟着振）
+		unwind.engineOn(engine > 0.05);
+		int before = unwind.state(), rev = unwind.revision(), ev = unwind.syncEvents();
 		unwind.step(lp, fr, HYDRO_TICK, snapProbe(fr), false);
 		// 铺下 / 拉开折回 / 被车拖着横滑的板都改存盘的状态
 		if (unwind.revision() != rev) setChanged();
-		return unwind.state() != before;
+		// C R10 滑落段开始落 / 落完铺下：同步一次（客户端从同一起始状态算、已铺的往服务端位姿挪）
+		return unwind.state() != before || unwind.syncEvents() != ev;
 	}
 
 	/** TR-5 铺板落地用的地面：方块 + 附近甩掉的履带（不含本排正在铺的：TrackUnwind 自己垫）。 */
@@ -1266,7 +1339,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (ship > 0) VsPhysics.wakeById(ship);
 		if (Math.abs(hydroNow - hydroSent) > 0.03 || hydroNow == hydroTarget) {
 			hydroSent = hydroNow;
-			sendData();
+			queueVisualSync();
 		}
 	}
 
@@ -1308,6 +1381,20 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			sendData();
 		}
 		return true;
+	}
+
+	/** WP-1 P2 排尾格：整排环带缓存（惰性建，客户端渲染线程用）。 */
+	public TrackLoopCache loopCache() {
+		if (loopCache == null) loopCache = new TrackLoopCache();
+		return loopCache;
+	}
+
+	/**
+	 * WP-1 P2 渲染用：本格画面减震 px，{@code now} = 这一 tick 的值（= partial 1）、否则上一 tick 的值（= partial 0）。直接取 tick 末的值而不是
+	 * {@link #renderCompression} 在 partial 1 处插值：上一 tick 的 now 与这一 tick 的 prev 逐位相同，环带缓存才认得出"新 tick"。
+	 */
+	public double tickLift(boolean now) {
+		return TrackPose.lift(kind(), now ? dispComp : prevComp, now ? hydroShown : hydroShownPrev);
 	}
 
 	/** 渲染用：液气升高 m（客户端平滑、插值）。 */

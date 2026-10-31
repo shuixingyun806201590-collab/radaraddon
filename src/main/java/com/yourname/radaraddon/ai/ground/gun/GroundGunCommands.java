@@ -22,6 +22,8 @@ import org.jetbrains.annotations.Nullable;
  * OP {@code /radar_gv3} (GV-3 acceptance; GV-4 / GV-5 replace it with the tactical layer and campaign spawning):
  * <ul>
  * <li>{@code spawn}: builds the T-72 blueprint 12 m in front of you, nose along your view (overworld only);</li>
+ * <li>{@code adopt}: GV-9 — the nearest hull (32 m) with a CBC mount, e.g. one from {@code /cai spawn default T72}: assemble the mount
+ * and hand the gun to GV-3 (drive it with {@code /radar_ai ground});</li>
  * <li>{@code layout}: GV-9 — lays the same blueprint out 12 m ahead as plain blocks with its glue (nose south, no ship), to check the
  * TAOV structure turret and save it with the {@code ai_schematic} block;</li>
  * <li>{@code target me|at <pos>|none}: the nearest GV-3 tank tracks you / a point / nothing;</li>
@@ -42,6 +44,7 @@ public final class GroundGunCommands {
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.literal("spawn").executes(c -> spawn(c.getSource())))
 				.then(Commands.literal("layout").executes(c -> layout(c.getSource())))
+				.then(Commands.literal("adopt").executes(c -> adopt(c.getSource())))
 				.then(Commands.literal("target")
 						.then(Commands.literal("me").executes(c -> targetMe(c.getSource())))
 						.then(Commands.literal("none").executes(c -> targetNone(c.getSource())))
@@ -75,6 +78,17 @@ public final class GroundGunCommands {
 			return 0;
 		}
 		say(src, "GV-3：在前方 " + (int) SPAWN_AHEAD + " 格造 T-72（车头 " + (int) heading + "°），结果看日志 [GV-3] 或 /radar_gv3 status");
+		return 1;
+	}
+
+	private static int adopt(CommandSourceStack src) {
+		ServerLevel level = src.getLevel();
+		String why = GroundTankAdopt.adopt(level, src.getPosition(), 32.0);
+		if (why.startsWith("!")) {
+			src.sendFailure(Component.literal(why.substring(1)));
+			return 0;
+		}
+		say(src, why);
 		return 1;
 	}
 

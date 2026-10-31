@@ -15,10 +15,14 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * 旧客户端不读它照旧从断口铺，旧服务端不发它新客户端照旧从断口铺——这一项双向兼容，不单独升协议）。
  * 协议 4（TR-6 E 用户要求去界面 / 按键）：删掉 0（悬挂界面）/ 1（液气按键）两个包，编号空出不复用；只剩 2 = {@link TrackRepairPacket}。
  * 液气改由顶面红石驱动、行程比例点方块调（服务端，不走包）；排里各格同步新 NBT 键 {@code TrackHydroGain}。
+ * 协议 5（WP-1 P3 每船批量视觉同步）：加 3 = {@link WheelVisualsPacket}（S2C，同一 tick 同一区块内所有车轮 / 履带 / 起落架格的高频视觉状态一个包，
+ * {@code PacketDistributor.TRACKING_CHUNK}；原来每格 {@code sendData} 的整份 NBT）。事件类同步（右键设定、受损、断带……）与首包 / 区块重载仍是整份 NBT。
+ * 协议 6（WD-1 车轮损伤）：包不变；2 = {@link TrackRepairPacket} 语义扩到车轮 / 汽车轮胎 / 起落架机轮（服务端接受 {@code WheelBlockEntityBase}）；
+ * 非履带车轮同步新 NBT 键 {@code WheelTireHp / WheelHubHp / WheelGone / WheelRepairDone / WheelRepairNeed}（履带格包内容不变）。
  * 改包字段 / 编号 / 语义要升协议。
  */
 public final class TrackNetwork {
-	private static final String PROTOCOL = "4";
+	private static final String PROTOCOL = "6";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "track"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 	private static boolean ready;
@@ -32,6 +36,8 @@ public final class TrackNetwork {
 		ready = true;
 		CHANNEL.registerMessage(2, TrackRepairPacket.class, TrackRepairPacket::encode, TrackRepairPacket::decode,
 				TrackRepairPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
+		CHANNEL.registerMessage(3, WheelVisualsPacket.class, WheelVisualsPacket::encode, WheelVisualsPacket::decode,
+				WheelVisualsPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 	}
 
 	public static void sendToServer(Object pkt) {

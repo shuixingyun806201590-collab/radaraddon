@@ -165,6 +165,80 @@ public final class WheelDebris {
 		this.it = radius * radius / 4.0 + halfWidth * halfWidth / 3.0;
 	}
 
+	/**
+	 * WD-1 通用车轮（汽车轮胎 / 起落架机轮被打飞，{@link ThrownWheelEntity#dropWheel}）：一只实心圆柱，半径 = {@code kind.radius}，
+	 * 宽 = {@link #wheelWidthPx}（一只轮子的胎宽 / 机轮宽，同画面）；本体系 x = 轮轴，原点 = 轮心（质心）。采样点：胎面三圈（两侧边 + 中线）、
+	 * 两端面各一圈 + 中心；台阶棱用整只圆柱。刚体积分 / 接触 / 倒下 / 睡下与履带端轮同一份（{@link #step}）。标准车轮（静态模型）与履带不走这里
+	 * （{@link #supports}）。
+	 */
+	public WheelDebris(WheelKind kind) {
+		this(kind, 1);
+	}
+
+	/** 同上；{@code density} = 采样密度倍数（物理 1；测试量穿地用更密的同形状点）。 */
+	public WheelDebris(WheelKind kind, int density) {
+		if (!supports(kind)) throw new IllegalArgumentException("WheelDebris: no generic wheel shape for " + kind);
+		this.kind = kind;
+		this.idler = false;
+		double r = kind.radius * 16.0, h = wheelWidthPx(kind) / 2.0;
+		// 胎面每圈的点：至少 24 个、点距 ≤ GENERIC_SPACING m（大胎 r 1.5 m 时 24 边形边中点比圆低 1.3 cm，平地上滚 / 立着会压进地里）
+		int t = Math.max(24, (int) Math.ceil(2.0 * Math.PI * kind.radius / GENERIC_SPACING));
+		double[] rings = {-h, r, t, 0.0, r, t, h, r, t, -h, 0.6 * r, 12, -h, 0.0, 1, h, 0.6 * r, 12, h, 0.0, 1};
+		double[] cylPx = {-h, h, r};
+		int n = 0;
+		for (int i = 0; i < rings.length; i += 3) n += rings[i + 2] <= 1 ? 1 : (int) rings[i + 2] * density;
+		bx = new double[n];
+		by = new double[n];
+		bz = new double[n];
+		int k = 0;
+		double ext = 0.0;
+		for (int i = 0; i < rings.length; i += 3) {
+			int m = rings[i + 2] <= 1 ? 1 : (int) rings[i + 2] * density;
+			for (int j = 0; j < m; j++) {
+				double a = 2.0 * Math.PI * (j + 0.5) / m;
+				bx[k] = rings[i] / 16.0;
+				by[k] = rings[i + 1] * Math.cos(a) / 16.0;
+				bz[k] = rings[i + 1] * Math.sin(a) / 16.0;
+				ext = Math.max(ext, Math.sqrt(bx[k] * bx[k] + by[k] * by[k] + bz[k] * bz[k]));
+				k++;
+			}
+		}
+		this.radius = r / 16.0;
+		this.halfWidth = h / 16.0;
+		this.cyls = new double[]{cylPx[0] / 16.0, cylPx[1] / 16.0, cylPx[2] / 16.0};
+		this.extent = ext;
+		this.ia = radius * radius / 2.0;
+		this.it = radius * radius / 4.0 + halfWidth * halfWidth / 3.0;
+	}
+
+	/**
+	 * WD-1 一只轮子的宽 px（画面同值：汽车轮胎 {@code art/car_tire/geometry.py} KINDS.width 8 / 12 / 16；起落架机轮 {@code art/landing_gear}
+	 * 每只机轮的宽 = KINDS.wheel_w 或各 build 里的 add_wheel 宽，{@code tools/ai/test_wheel_damage.py} 对 geo 资源逐值核对）；不支持的种类（标准车轮、履带）NaN。
+	 */
+	public static double wheelWidthPx(WheelKind k) {
+		if (k == WheelKind.TIRE_SMALL) return 8.0;
+		if (k == WheelKind.TIRE_MEDIUM) return 12.0;
+		if (k == WheelKind.TIRE_LARGE) return 16.0;
+		if (k == WheelKind.NOSE_GEAR) return 1.8;
+		if (k == WheelKind.MAIN_GEAR) return 2.4;
+		if (k == WheelKind.TAIL_WHEEL) return 2.0;
+		if (k == WheelKind.FLAT_GEAR) return 1.3;
+		if (k == WheelKind.TANDEM_GEAR) return 3.4;
+		if (k == WheelKind.POD_GEAR) return 2.2;
+		if (k == WheelKind.NOSE_BIG) return 3.0;
+		if (k == WheelKind.MAIN_BIG) return 6.5;
+		if (k == WheelKind.TAIL_BIG) return 3.6;
+		return Double.NaN;
+	}
+
+	/** WD-1 通用车轮胎面采样点的最大点距 m。 */
+	public static final double GENERIC_SPACING = 0.12;
+
+	/** WD-1 这种轮子被打飞时生成通用碎块（汽车轮胎 / 起落架机轮）；标准车轮、履带不生成。 */
+	public static boolean supports(WheelKind k) {
+		return k != null && !Double.isNaN(wheelWidthPx(k));
+	}
+
 	public WheelKind kind() { return kind; }
 	public boolean idler() { return idler; }
 	public boolean asleep() { return asleep; }

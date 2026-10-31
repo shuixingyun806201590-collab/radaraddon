@@ -95,7 +95,7 @@ public final class ConsoleAntPanel {
     }
 
     private static int press(ServerLevel sl, ServerPlayer player, BlockPos corePos, BlockPos fcr, CompoundTag s) {
-        if (!ConsoleSeats.isSeatedAt(player, corePos)) return ConsoleAntMsg.NOT_SEATED;
+        // 不要求坐着（10-30 用户）：能点到面板（ConsoleActServer 已核过够得着）就算在操作本台
         int btn = s.getByte("Btn");
         AntennaBindOps.Result r;
         if (btn == BTN_CLR) {
@@ -151,6 +151,25 @@ public final class ConsoleAntPanel {
                 }
             }
         }
+    }
+
+    /** 这块 ANT 部件的 ANT CTL（IN ctl）：没有这个键（旧存档）= 控制。 */
+    public static boolean dishControl(CompoundTag s) {
+        return !s.contains("Ctl") || s.getBoolean("Ctl");
+    }
+
+    /**
+     * 火控席是否完全控制天线（PL-008 FC-6）：本台任一 ANT 部件的 ANT CTL 拨下 = 放开；没有 ANT 部件 / 都没接线 = 控制（原跟踪雷达行为）。
+     * 每 tick 调：只查已加载的面板方块实体。
+     */
+    public static boolean dishControl(ServerLevel sl, ConsoleCoreBlockEntity core) {
+        for (BlockPos p : core.members()) {
+            if (!(ExistingBlockEntities.get(sl, p) instanceof ConsolePanelBlockEntity panel)) continue;
+            for (ConsolePart part : panel.parts().list()) {
+                if (part.type == ConsolePartTypes.ANT_PANEL && !dishControl(part.state)) return false;
+            }
+        }
+        return true;
     }
 
     /** 火控的候选碟（已排好、截 {@link #MAX}）。 */

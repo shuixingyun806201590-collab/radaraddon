@@ -7,6 +7,7 @@ import com.yourname.radaraddon.campaign.road.RoadGraph;
 import com.yourname.radaraddon.campaign.road.RoadMetrics;
 import com.yourname.radaraddon.campaign.road.RoadParams;
 import com.yourname.radaraddon.campaign.road.RoadPlanner;
+import com.yourname.radaraddon.campaign.road.RoadPlanGuard;
 import com.yourname.radaraddon.campaign.road.RoadTerrain;
 import com.yourname.radaraddon.campaign.road.RoadVertex;
 import net.minecraft.core.BlockPos;
@@ -44,8 +45,37 @@ public final class CampaignRoads {
     private static final CampaignRoadJournal[] JOURNALS = new CampaignRoadJournal[ZONES];
     private static final long[] RETRY_AT = new long[ZONES];
     private static final boolean[] UNDO = new boolean[ZONES];
+    private static final boolean[] REPLAN_REQUIRED = new boolean[ZONES];
     /** RD-3: a plan made by this planner is in place (a rebuild's teardown waits for it, never restores the old roads without a new plan). */
     private static final boolean[] FRESH_PLAN = new boolean[ZONES];
+    /**
+     * RD-3 (user 10-30: roads broke at villages; "go round it like a ring road"): where a section stopped at a kept block (a village
+     * house, a player's build), a no-go circle of OBSTACLE_R; once none has been added for OBSTACLE_WAIT ticks the zone is re-planned
+     * round them (at most OBSTACLE_REPLANS times a session). Not saved: the plan made round them stays, so nothing is lost on restart.
+     */
+    static final double OBSTACLE_R = 40;
+    static final long OBSTACLE_WAIT = 600;
+    static final int OBSTACLE_REPLANS = 3, OBSTACLES_MAX = 64;
+    @SuppressWarnings("unchecked")
+    private static final List<double[]>[] OBSTACLES = new List[ZONES];
+    private static final long[] OBSTACLE_AT = new long[ZONES];
+    private static final int[] OBSTACLE_REPLANNED = new int[ZONES];
+    static {
+        for (int z = 0; z < ZONES; z++) OBSTACLES[z] = new ArrayList<>();
+    }
+
+    /** A kept block becomes a routing obstacle. Near a vertex it expands access aprons/local avoidance, never seals the target. */
+    static void obstacle(ServerLevel l, int zone, int x, int z) {
+        if (OBSTACLES[zone].size() >= OBSTACLES_MAX || OBSTACLE_REPLANNED[zone] >= OBSTACLE_REPLANS) return;
+        RoadGraph g = CampaignRoadData.get(l).graphs[zone];
+        boolean nearNode = false;
+        if (g != null) for (RoadVertex v : g.vertices) if (Math.hypot(v.x - x, v.z - z) < 96) nearNode = true;
+        double radius = nearNode ? 26 : OBSTACLE_R;
+        for (double[] o : OBSTACLES[zone]) if (Math.hypot(o[0] - x, o[1] - z) < Math.min(o[2], radius)) return;
+        OBSTACLES[zone].add(new double[]{x, z, radius, nearNode ? 1 : 0});
+        OBSTACLE_AT[zone] = l.getGameTime();
+        RadarAddonMod.LOGGER.info("Campaign roads: zone {} will route round a building at {},{} ({} so far)", zone, x, z, OBSTACLES[zone].size());
+    }
     private static CampaignRoadJob job;
     private static boolean loaded;
     private static int nextZone;
@@ -90,6 +120,12 @@ public final class CampaignRoads {
             if (!job.async()) job.stepMain();
             if (now % 20 == 0 && !job.done()) job.watch();
             if (job.done()) finishJob(l, rd);
+        } else if (on && now % 20 == 0 && obstacleDue(now) >= 0) {
+            int zone = obstacleDue(now);
+            OBSTACLE_AT[zone] = 0;
+            OBSTACLE_REPLANNED[zone]++;
+            List<RoadVertex> vs = vertices(l, d, zone);
+            if (vs.size() >= 2 && !UNDO[zone]) rebuild(l, d, rd, zone, vs, "route round " + OBSTACLES[zone].size() + " buildings");
         } else if (on && now % PLAN_CHECK == 0) {
             int zone = nextZone;
             nextZone = (nextZone + 1) % ZONES;
@@ -97,10 +133,13 @@ public final class CampaignRoads {
                 List<RoadVertex> vs = vertices(l, d, zone);
                 RoadGraph g = rd.graphs[zone];
                 boolean older = g != null && vs.size() >= 2 && RoadGraph.older(g.signature, vs);
-                if (older && journal(l, zone).size() > 0) rebuild(l, d, rd, zone, vs, "planner upgraded (RD-3)");
+                if (REPLAN_REQUIRED[zone] && vs.size() >= 2) rebuild(l, d, rd, zone, vs, "fixed component snapshot changed");
+                else if (older && journal(l, zone).size() > 0) rebuild(l, d, rd, zone, vs, "planner upgraded (RD-3)");
                 else if (vs.size() >= 2 && (g == null || g.signature != RoadGraph.signature(vs))) start(l, d, rd, zone, vs, older ? "planner upgraded (RD-3)" : "vertex set changed", older);
             }
         }
+        // RD-3 round 9: craters in the roads get a road crew, then a repair
+        if (on && now % 20 == 0) CampaignRoadCraters.tick(l, rd, now);
         // undo, then construction
         int budget = (int) Math.max(1, d.config.get("road_blocks_tick"));
         for (int z = 0; z < ZONES; z++) {
@@ -115,7 +154,7 @@ public final class CampaignRoads {
             CampaignRoadGround ground = null;
             for (int k = 0; k < ZONES && budget > 0; k++) {
                 int z = (int) ((now + k) % ZONES);
-                if (!rd.build[z] || UNDO[z] || rd.graphs[z] == null) continue;
+                if (!rd.build[z] || UNDO[z] || REPLAN_REQUIRED[z] || rd.graphs[z] == null) continue;
                 CampaignRoadBuilder b = builder(z);
                 if (b.idle()) continue;
                 if (ground == null) ground = new CampaignRoadGround(l);
@@ -169,6 +208,19 @@ public final class CampaignRoads {
         RoadArea a = new RoadArea(r.x, r.z, 96);
         for (var h : r.exclusions) a.circle(h.x, h.z, h.y);
         for (var ruin : d.ruins) a.circle(ruin.x, ruin.z, ruin.y);
+        for (double[] o : OBSTACLES[zone]) {
+            if (o.length > 3 && o[3] == 1) a.nodeObstacles.add(o);
+            else a.circle(o[0], o[1], o[2]);
+        } // RD-3: villages / buildings a section stopped at
+        // Capture SavedData only on the server thread. In particular, a legacy radar at the vertex must not seal the
+        // global A* destination inside an exclusion circle. Approach aprons and local branches both keep every installed fixed root clear.
+        double padClearance = Math.ceil(Math.sqrt(2) * 14) + PARAMS.halfWidth + PARAMS.shoulders() + 2;
+        for (CampaignUnit u : d.units.values()) {
+            CampaignNode n = d.nodes.get(u.node);
+            if (n == null || n.zone != zone || n.disabled || n.nuked || u.kind.mobile() || u.retired) continue;
+            BlockPos root = BlockPos.containing(u.pos);
+            if (u.id.equals(n.blocks.get(root))) a.nodeObstacles.add(new double[]{root.getX(), root.getZ(), padClearance});
+        }
         return a;
     }
 
@@ -191,7 +243,7 @@ public final class CampaignRoads {
         CampaignRoadNoise noise = CampaignRoadNoise.capture(l, area, worker);
         RoadTerrain terrain = noise != null ? noise : new CampaignRoadLevelTerrain(l, area);
         RoadPlanner planner = new RoadPlanner(vs, fresh ? null : rd.graphs[zone], terrain, PARAMS.copy());
-        made[0] = new CampaignRoadJob(zone, planner, noise != null ? worker : null, startedAt);
+        made[0] = new CampaignRoadJob(zone, planner, noise != null ? worker : null, startedAt, new RoadPlanGuard(vs, area.nodeObstacles.toArray(new double[0][])));
         job = made[0];
         RadarAddonMod.LOGGER.info("Campaign roads: planning zone {} ({} vertices, {}, {})", zone, vs.size(), noise != null ? "worker thread" : "server-thread slices", why);
         if (noise != null) worker.start();
@@ -207,6 +259,17 @@ public final class CampaignRoads {
             RadarAddonMod.LOGGER.warn("Campaign roads: zone {} planning failed ({}); retry in {} ticks", j.zone, j.error(), RETRY_TICKS);
             return;
         }
+        CampaignSavedData data = CampaignSavedData.get(l);
+        if (!j.guard.accepts(vertices(l, data, j.zone), area(data, j.zone).nodeObstacles.toArray(new double[0][]))) {
+            REPLAN_REQUIRED[j.zone] = true;
+            FRESH_PLAN[j.zone] = false;
+            RETRY_AT[j.zone] = RoadPlanGuard.retryAt(l.getGameTime());
+            rd.lastRun[j.zone] = "discarded stale fixed-component snapshot; fresh replan queued";
+            rd.setDirty();
+            RadarAddonMod.LOGGER.info("Campaign roads: zone {} component snapshot changed while planning; discarded, fresh retry queued", j.zone);
+            return;
+        }
+        REPLAN_REQUIRED[j.zone] = false;
         RoadGraph g = j.result();
         rd.put(j.zone, g);
         builder(j.zone).reset(g);
@@ -235,6 +298,11 @@ public final class CampaignRoads {
         return "区 " + zone + " 翻新：按新规划重建（海桥/高拱桥/隧道/拓宽/伐树），旧路 " + journal(l, zone).stale.size() + " 格待新路接管或复原。" + started;
     }
 
+    private static int obstacleDue(long now) {
+        for (int z = 0; z < ZONES; z++) if (OBSTACLE_AT[z] > 0 && now - OBSTACLE_AT[z] >= OBSTACLE_WAIT && (!REPLAN_REQUIRED[z] || now >= RETRY_AT[z])) return z;
+        return -1;
+    }
+
     /** RD-3: a built bridge deck covers this column (ship chart: look under the deck, CampaignTerrain.underBridge). */
     static boolean bridgeColumn(int x, int z) {
         for (CampaignRoadBuilder b : BUILDERS) if (b != null && b.chart.test(x, z)) return true;
@@ -242,6 +310,23 @@ public final class CampaignRoads {
     }
 
     /** RD-3: a block at {@code pos} that one of the zones' roads placed and that is still exactly what it placed. */
+    /** RD-3 round 9: the zone whose roads placed this block (as it stands now), or -1. */
+    static int roadZone(BlockPos pos, BlockState s) {
+        long k = pos.asLong();
+        int id = Block.getId(s);
+        for (int z = 0; z < ZONES; z++) if (JOURNALS[z] != null && JOURNALS[z].placed.get(k) == id) return z;
+        return -1;
+    }
+
+    /** RD-3 round 9: what a road sign calls a vertex: node type and number, a captured site, or the zone's entrance. */
+    static String label(ServerLevel l, int zone, int vertex) {
+        if (vertex >= SITE_ID) return "据点 #" + (vertex - SITE_ID);
+        if (vertex >= GATE_ID) return (zone + 1) + " 区入口";
+        CampaignNode n = CampaignSavedData.get(l).nodes.get(vertex);
+        String t = n == null ? "" : n.strike() ? "打击" : CampaignFront.typeName(n.type);
+        return (t.isEmpty() ? "节点" : t + "节点") + " #" + vertex;
+    }
+
     static boolean placedByRoads(ServerLevel l, BlockPos pos, BlockState s) {
         long k = pos.asLong();
         int id = Block.getId(s);
@@ -292,6 +377,7 @@ public final class CampaignRoads {
     public static void save(LevelEvent.Save e) {
         if (!(e.getLevel() instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
         for (CampaignRoadJournal j : JOURNALS) if (j != null) j.save(l.getServer());
+        CampaignRoadCraters.save(l.getServer());
     }
 
     @SubscribeEvent
@@ -305,13 +391,18 @@ public final class CampaignRoads {
     }
 
     private static void clear() {
+        CampaignRoadCraters.clear();
         if (job != null) job.cancel();
         job = null;
         java.util.Arrays.fill(BUILDERS, null);
         java.util.Arrays.fill(JOURNALS, null);
         java.util.Arrays.fill(RETRY_AT, 0);
         java.util.Arrays.fill(UNDO, false);
+        java.util.Arrays.fill(REPLAN_REQUIRED, false);
         java.util.Arrays.fill(FRESH_PLAN, false);
+        for (int z = 0; z < ZONES; z++) OBSTACLES[z].clear();
+        java.util.Arrays.fill(OBSTACLE_AT, 0);
+        java.util.Arrays.fill(OBSTACLE_REPLANNED, 0);
         loaded = false;
         nextZone = 0;
     }

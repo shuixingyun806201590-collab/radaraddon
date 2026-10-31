@@ -1,0 +1,7 @@
+{
+  "test": "python tools/ai/test_ground_campaign.py",
+  "scope": "optional broader ground combat regression; unchanged source",
+  "status": "NOT_COMPLETED",
+  "timeout_seconds": 360,
+  "detail": "Initial parallel batch timed out. Its Java child was terminated after observing it still running. No pass claimed; partial captured output unavailable."
+}

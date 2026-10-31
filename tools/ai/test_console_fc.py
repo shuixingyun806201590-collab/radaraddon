@@ -29,6 +29,7 @@ STUBS = {
     "com.yourname.radaraddon.carrier.GhostAircraftRegistry": "import java.util.*;public final class GhostAircraftRegistry{public record Contact(long id,net.minecraft.world.phys.Vec3 pos){}"
         "public static List<Contact> inRange(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 o,double r){return List.of();}}",
     "com.yourname.radaraddon.console.ConsoleAntPanel": "public final class ConsoleAntPanel{public static final long REFRESH_TICKS=20L;public static int refreshes;public static net.minecraft.core.BlockPos lastFcr;"
+        "public static boolean CTL=true;public static boolean dishControl(net.minecraft.server.level.ServerLevel sl,ConsoleCoreBlockEntity c){return CTL;}"
         "public static void refreshAll(net.minecraft.server.level.ServerLevel sl,ConsoleCoreBlockEntity c,net.minecraft.core.BlockPos fcr){refreshes++;lastFcr=fcr;}}",
     "com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity": "public class AirborneFcrBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity{public AirborneFcrBlockEntity(net.minecraft.core.BlockPos p){pos=p;}}",
     "net.minecraft.resources.ResourceKey": "public final class ResourceKey<T>{}",
@@ -39,7 +40,10 @@ STUBS = {
     "net.minecraft.core.BlockPos": fx.BLOCKPOS.replace("public String toShortString()", "public double distSqr(BlockPos o){double a=x-o.x,b=y-o.y,c=z-o.z;return a*a+b*b+c*c;}\n public String toShortString()"),
     "net.minecraft.world.phys.Vec3": "public class Vec3{public static final Vec3 ZERO=new Vec3(0,0,0);public final double x,y,z;public Vec3(double a,double b,double c){x=a;y=b;z=c;}public double distanceToSqr(Vec3 o){double d=distanceTo(o);return d*d;}public double distanceTo(Vec3 o){return Math.sqrt((x-o.x)*(x-o.x)+(y-o.y)*(y-o.y)+(z-o.z)*(z-o.z));}}",
     "net.minecraft.network.chat.Component": "public class Component{public final String key;Component(String k){key=k;}public static Component translatable(String k){return new Component(k);}}",
-    "net.minecraft.server.level.ServerPlayer": "public class ServerPlayer{public net.minecraft.core.BlockPos seatedAt;public java.util.List<String> msgs=new java.util.ArrayList<>();public void displayClientMessage(net.minecraft.network.chat.Component c,boolean bar){msgs.add(c.key);}}",
+    "net.minecraft.world.entity.player.Player": "public class Player{}",
+    "com.yourname.radaraddon.vs2.ShipBlockAccess": "public final class ShipBlockAccess{public static boolean isPlayerNear(net.minecraft.world.entity.player.Player p,net.minecraft.world.level.Level l,net.minecraft.core.BlockPos pos,double r){"
+        "return p instanceof net.minecraft.server.level.ServerPlayer sp&&sp.near&&r>=8;}}",
+    "net.minecraft.server.level.ServerPlayer": "public class ServerPlayer extends net.minecraft.world.entity.player.Player{public boolean near;public net.minecraft.core.BlockPos seatedAt;public java.util.List<String> msgs=new java.util.ArrayList<>();public void displayClientMessage(net.minecraft.network.chat.Component c,boolean bar){msgs.add(c.key);}}",
     "net.minecraft.world.level.block.entity.BlockEntity": "public class BlockEntity{protected net.minecraft.core.BlockPos pos;public boolean removed;public net.minecraft.core.BlockPos getBlockPos(){return pos;}public boolean isRemoved(){return removed;}}",
     "net.minecraft.world.level.chunk.LevelChunk": "import java.util.*;public class LevelChunk{public final Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> bes=new LinkedHashMap<>();public Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> getBlockEntities(){return bes;}}",
     "net.minecraft.server.level.ServerChunkCache": "import java.util.*;public class ServerChunkCache{public final Map<Long,net.minecraft.world.level.chunk.LevelChunk> chunks=new HashMap<>();public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return chunks.get(((long)x<<32)^(z&0xFFFFFFFFL));}}",
@@ -61,7 +65,8 @@ STUBS = {
     # FC-5: the core's own tracking radar; the real class only adapts TrackingRadarBlockEntity (javac-checked), its lock needs the core's dish like the real lock
     "com.yourname.radaraddon.console.ConsoleFcrRadar": "public final class ConsoleFcrRadar extends com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity{public static int made;public int ticks;"
         "ConsoleFcrRadar(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){super(p);powered=true;made++;}void tickOnce(net.minecraft.server.level.ServerLevel sl){ticks++;}"
-        "void dispose(){if(removed)return;if(isLocked())unlock();removed=true;}public void lock(long id,Object a){if(com.yourname.radaraddon.radar.AntennaIndex.DISH.containsKey(pos))super.lock(id,a);}}",
+        "void dispose(){if(removed)return;if(isLocked())unlock();removed=true;}public void lock(long id,Object a){if(com.yourname.radaraddon.radar.AntennaIndex.DISH.containsKey(pos))super.lock(id,a);}"
+        "public boolean dishCtl=true;void setDishControl(boolean on){dishCtl=on;}}",
     "com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity": "import java.util.*;public class TrackingRadarBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity{public enum TrackMode{STT,TWS}"
         "public boolean powered,warming,cooling,settled;public long locked;public float quality;public TrackMode mode=TrackMode.STT;public com.yourname.radaraddon.GuidanceMode guid=com.yourname.radaraddon.GuidanceMode.PROPORTIONAL;public List<String> log=new ArrayList<>();public net.minecraft.world.phys.Vec3 target;"
         "public TrackingRadarBlockEntity(net.minecraft.core.BlockPos p){pos=p;}public void setPowered(boolean b){powered=b;log.add(\"pwr\"+b);}public void setTrackMode(TrackMode m){mode=m;log.add(\"mode\"+m);}"
@@ -120,6 +125,15 @@ public class FcChecks {
    own.powered=false;ConsoleCoreInputs off=bare();set(off,"ext.fc_pwr",0);f5.wake(off);req(!own.powered,"wake respects a wired OFF switch");
    own.powered=true;s5.time=18;f5.tick(s5,bare());req(f5.hosted()==null&&own.removed&&!own.isLocked()&&f5.fcrPos()==null,"all fire-control cables removed: own radar unlocked and disposed");
    ConsoleCoreInputs pz=bare();set(pz,"ext.fc_pwr",0);quiet(pz);s5.time=19;f5.tick(s5,pz);req(f5.hosted()!=null&&f5.hosted()!=own&&!f5.hosted().powered,"rebuilt with a wired OFF power switch: starts off");
+   // FC-6 ANT CTL: down = the own radar keeps its lock but does not steer the dish; no manual tracking; client dish not told to stare
+   {ConsoleCoreInputs c6=bare();set(c6,"ext.fc_pwr",1);quiet(c6);ConsoleFcrRadar r6=(ConsoleFcrRadar)f5.hosted();r6.powered=true;com.yourname.radaraddon.radar.AntennaIndex.DISH.put(c5,new com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity());
+    r6.locked=4242;cb5.fc=f5;ConsoleAntPanel.CTL=false;s5.time=30;f5.tick(s5,c6);
+    req(!r6.dishCtl&&!f5.ownDishControl()&&r6.isLocked(),"ANT CTL down: own radar told to leave the dish, lock kept");
+    req((ConsoleRadarSyncPacket.of(cb5).fcFlags()&ConsoleRadarSyncPacket.FC_OWN_LOCK)==0,"ANT CTL down: client dish not told to stare");
+    r6.locked=0;com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity d6=com.yourname.radaraddon.radar.AntennaIndex.DISH.get(c5);d6.cmds.clear();
+    set(c6,"ext.fc_man",1);s5.time=31;f5.tick(s5,c6);req(!cb5.live.manual()&&d6.cmds.isEmpty(),"ANT CTL down: manual tracking cannot grab the dish");
+    ConsoleAntPanel.CTL=true;quiet(c6);s5.time=32;f5.tick(s5,c6);req(r6.dishCtl&&f5.ownDishControl()&&cb5.live.manual()&&!d6.cmds.isEmpty(),"ANT CTL up: dish control and manual tracking back");
+    com.yourname.radaraddon.radar.AntennaIndex.DISH.remove(c5);}
    f5.dispose();req(f5.hosted()==null&&f5.fcrPos()==null,"core removed / unloaded: own radar disposed");
    com.yourname.radaraddon.radar.AntennaIndex.DISH.remove(c5);}
   // ---------------- B: binding
@@ -150,7 +164,10 @@ public class FcChecks {
   ServerPlayer op=new ServerPlayer();sl.players.add(op);
   FcrWeaponActionPacket.LIST=new ArrayList<>(List.of(new FcrWeaponListEntry(new BlockPos(3,64,3),true,(byte)4),new FcrWeaponListEntry(new BlockPos(4,64,3),false,(byte)0)));
   quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty(),"not armed: no fire");
-  quiet(w);set(w,"ext.fc_arm",1);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty(),"armed but nobody seated: no fire");
+  quiet(w);set(w,"ext.fc_arm",1);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.isEmpty(),"armed but nobody seated: no fire (nobody near: nobody told)");
+  op.near=true;f.powered=false;quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);
+  req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.equals(List.of("console.fc.fcr_off")),"standing at the console (not seated) is the operator: gets past the seat gate, told the next reason: "+op.msgs);
+  f.powered=true;op.near=false;op.msgs.clear();
   op.seatedAt=core;f.powered=false;quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.contains("console.fc.fcr_off"),"FCR off refused + told: "+op.msgs);
   f.powered=true;f.locked=777;IffRegistry.FRIENDS.add(777L);ScanContext.SHIP.put(f.getBlockPos(),7L);quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);
   req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.contains("console.fc.hold_fire"),"IFF friend -> hold fire");
@@ -275,7 +292,7 @@ public class FcChecks {
 }
 '''
 
-REAL = ["console/ConsoleRadarSyncPacket.java", "console/ConsoleFireControl.java", "console/ConsoleFireControlPorts.java", "console/ConsoleFcLive.java",
+REAL = ["console/ConsoleRadarSyncPacket.java", "console/ConsoleFireControl.java", "console/ConsoleOperator.java", "console/ConsoleFireControlPorts.java", "console/ConsoleFcLive.java",
         "console/ConsoleRadarPorts.java", "console/ConsoleRadarLive.java", "GuidanceMode.java", "radar/RadarSetState.java",
         "firecontrol/FcrDirector.java", "firecontrol/FcrDirectorAim.java", "firecontrol/FireControlTrack.java"]
 
@@ -303,9 +320,14 @@ MUTATIONS = {
     "non-seat keeps fcr": ("console/ConsoleFireControl.java", "            if (fcrPos != null) forget(); // 不当火控席了", "            if (false) forget(); // 不当火控席了"),
     "lock failure silent": ("console/ConsoleFireControl.java", "                if (!fcr.isLocked()) tellLockFail(sl, fcr);\n", ""),
     "no-mark silent": ("console/ConsoleFireControl.java", "                tell(sl, \"console.fc.lock_nomark\");", ""),
-    "own-lock flag dropped": ("console/ConsoleRadarSyncPacket.java", "(l.locked() && fcr.equals(core.getBlockPos()) ? FC_OWN_LOCK : 0)", "0"),
+    "own-lock flag dropped": ("console/ConsoleRadarSyncPacket.java", "(l.locked() && fcr.equals(core.getBlockPos()) && core.fireControl().ownDishControl() ? FC_OWN_LOCK : 0)", "0"),
     "wake ignores switch": ("console/ConsoleFireControl.java", "        if (in != null && in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) return;\n        own.setPowered(true);", "        own.setPowered(true);"),
     "starts on despite switch": ("console/ConsoleFireControl.java", "if (in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) own.setPowered(false);", ""),
+    "standing operator ignored": ("console/ConsoleOperator.java", "if (!out.contains(p) && ShipBlockAccess.isPlayerNear(p, sl, core, NEAR)) out.add(p);", ""),
+    "seated not first": ("console/ConsoleOperator.java", "        for (ServerPlayer p : sl.players()) if (ConsoleSeats.isSeatedAt(p, core)) out.add(p);\n", ""),
+    "ant ctl ignored": ("console/ConsoleFireControl.java", "dishControl = fcr != own || own == null || ConsoleAntPanel.dishControl(sl, core);", "dishControl = true;"),
+    "manual ignores ant ctl": ("console/ConsoleFireControl.java", "fcr.isPowered() && !fcr.isLocked() && dishControl;", "fcr.isPowered() && !fcr.isLocked();"),
+    "client stares while free": ("console/ConsoleRadarSyncPacket.java", " && core.fireControl().ownDishControl() ? FC_OWN_LOCK", " ? FC_OWN_LOCK"),
     "sel ignored": ("console/ConsoleFireControl.java", "int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);", "int i = ConsoleFireControlPorts.chooseNth(cand, 0);"),
 }
 

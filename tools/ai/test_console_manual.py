@@ -60,11 +60,17 @@ def main():
         for i, (r, p) in enumerate(zip(t["rows"], tpl["parts"]), 1):
             b = blocks[p["on"]]
             wires = []
+            byid = {q["id"]: q for q in tpl["parts"]}
             for c in tpl["cables"]:
                 for here, there, out in ((c["from"], c["to"], 1), (c["to"], c["from"], 0)):
                     pid, _, port = here.partition(".")
-                    if pid == p["id"] and there.startswith("core."):
+                    if pid != p["id"]:
+                        continue
+                    if there.startswith("core."):
                         wires.append([port, out, there[5:]])
+                    else:  # part to part (FC-6 ANT CTL -> ANT): "@label|type|port"
+                        oid, _, oport = there.partition(".")
+                        wires.append([port, out, "@" + byid[oid].get("label", oid) + "|" + byid[oid]["type"] + "|" + oport])
             got = (r["n"], r["id"], r["label"], r["type"], r["col"], r["kind"], r["wires"])
             exp = (i, p["id"], p.get("label", p["id"]), p["type"], cols.index(abs(b["at"][0])) + 1, b["kind"], wires)
             req(got == exp, f"{t['id']} row {i}: {got} != template {exp} (stale export)")
@@ -94,7 +100,11 @@ def main():
             key(f"console.manual.kind.{r['kind']}")
             for port, _out, core in r["wires"]:
                 key(f"console.port.{'crt' if r['type'].startswith('crt_') else r['type']}.{port}")  # CRTs share the crt owner (ConsolePartPorts)
-                key(f"console.port.core.{core}")
+                if core.startswith("@"):
+                    _lab, otype, oport = core[1:].split("|")
+                    key(f"console.port.{'crt' if otype.startswith('crt_') else otype}.{oport}")
+                else:
+                    key(f"console.port.core.{core}")
         for s in t["shots"]:
             key(f"console.manual.shot.{s['key']}")
     # ---- C animation

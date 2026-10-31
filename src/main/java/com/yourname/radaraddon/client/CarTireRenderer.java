@@ -8,6 +8,8 @@ import com.simibubi.create.foundation.render.CachedBufferer;
 import com.yourname.radaraddon.vehicle.wheel.CarTireBlock;
 import com.yourname.radaraddon.vehicle.wheel.CarTireBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.CarTirePose;
+import com.yourname.radaraddon.vehicle.wheel.WheelDamage;
+import com.yourname.radaraddon.vehicle.wheel.WheelTuning;
 import javax.annotation.Nullable;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -16,6 +18,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
 /**
@@ -24,6 +27,8 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
  * ② GeckoLib 活动件，骨骼由 {@link CarTirePose} 驱动：{@code carrier}（托架 + 摆臂，随减震上下）、{@code spring_u} / {@code spring_l}、
  * {@code steer}（转向立柱 + 短轴，主销在轮心）、{@code wheel}（胎体 + 轮辋，按地速滚转）。
  * 模型按右侧轮胎做（外侧 +X）；左侧轮胎绕 Y 转 180°（{@link #getFacing}）。骨骼名见 {@code art/car_tire/README.md}。
+ * WD-1 中弹（{@link #renderRecursively}）：{@code wheel} 按 min(轮胎, 轮毂) 变暗（同履带 {@link TrackRenderer#shade}）；爆胎绕轮心在父骨骼系
+ * 压扁到 {@link WheelTuning#FLAT_RADIUS}（不随滚转）；打飞不画轮子（托架 / 摆臂照画）。
  */
 public class CarTireRenderer extends GeoBlockRenderer<CarTireBlockEntity> {
 
@@ -68,6 +73,34 @@ public class CarTireRenderer extends GeoBlockRenderer<CarTireBlockEntity> {
 		KineticBlockEntityRenderer.renderRotatingBuffer(be,
 				CachedBufferer.partialFacing(AllPartialModels.SHAFT_HALF, state, CarTireBlock.inboard(state)),
 				poseStack, bufferSource.getBuffer(RenderType.solid()), packedLight);
+	}
+
+	/**
+	 * WD-1 轮子骨骼进入前：变暗（min(轮胎, 轮毂)，式同 {@link TrackRenderer#shade}）；爆胎绕骨骼 pivot（父系、不随滚转）y 压到 {@link WheelTuning#FLAT_RADIUS}，
+	 * 不改骨骼自己的缩放（模型是各格共用的）；打飞 = 不画轮子骨骼。其余骨骼照常。
+	 */
+	@Override
+	public void renderRecursively(PoseStack poseStack, CarTireBlockEntity be, GeoBone bone, RenderType renderType, MultiBufferSource bufferSource,
+			VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+		if (!"wheel".equals(bone.getName())) {
+			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay,
+					red, green, blue, alpha);
+			return;
+		}
+		int state = be.wheelState();
+		if (state == WheelDamage.GONE) return;
+		float s = TrackRenderer.shade(Math.min(be.tireHp(), be.hubHp()));
+		boolean flat = state == WheelDamage.FLAT;
+		if (flat) {
+			float cy = (bone.getPosY() + bone.getPivotY()) / 16f;
+			poseStack.pushPose();
+			poseStack.translate(0f, cy, 0f);
+			poseStack.scale(1f, (float) WheelTuning.FLAT_RADIUS, 1f);
+			poseStack.translate(0f, -cy, 0f);
+		}
+		super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay,
+				red * s, green * s, blue * s, alpha);
+		if (flat) poseStack.popPose();
 	}
 
 	private static void rotX(BakedGeoModel model, String name, double rad) {

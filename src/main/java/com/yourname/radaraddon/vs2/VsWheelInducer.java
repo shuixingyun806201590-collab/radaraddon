@@ -12,9 +12,11 @@ import com.yourname.radaraddon.vehicle.wheel.TrackCrushScan;
 import com.yourname.radaraddon.vehicle.wheel.TrackHullFace;
 import com.yourname.radaraddon.vehicle.wheel.TrackHullShape;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
+import com.yourname.radaraddon.vehicle.wheel.WheelColumnCache;
 import com.yourname.radaraddon.vehicle.wheel.WheelControlBus;
 import com.yourname.radaraddon.vehicle.wheel.WheelControls;
 import com.yourname.radaraddon.vehicle.wheel.WheelFrame;
+import com.yourname.radaraddon.vehicle.wheel.WheelLevelProbe;
 import com.yourname.radaraddon.vehicle.wheel.WheelSpec;
 import com.yourname.radaraddon.vehicle.wheel.WheelStepResult;
 import com.yourname.radaraddon.vehicle.wheel.WheelTuning;
@@ -27,6 +29,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.annotation.Nullable;
+import net.minecraft.world.level.Level;
 import org.joml.Matrix3d;
 import org.joml.Matrix3dc;
 import org.joml.Quaterniondc;
@@ -217,6 +220,28 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	/** TR-6 G（主线程）：地形被本船拆了，所有车轮下一 tick 重采。 */
 	public void touchTerrain() { terrainEpoch = terrainEpoch + 1; }
+
+	/** WP-1 P1：整船地形列缓存（主线程独占，物理线程不碰）与它所属的世界 / tick / 地形代次。 */
+	private transient WheelColumnCache columnCache;
+	private transient Level columnLevel;
+	private transient long columnTick = Long.MIN_VALUE;
+	private transient long columnEpoch;
+
+	/**
+	 * WP-1 P1（仅服务端主线程）：本船本 tick 所有车轮 / 履带格共用的方块列缓存（{@link WheelLevelProbe} 的结果只由方块列和 y 范围定）。
+	 * 世界、tick、{@link #terrainEpoch} 任一变了就换代清空；世界变了底层探针随之重建。
+	 */
+	public WheelColumnCache columnCache(Level level, long gameTime, long epoch) {
+		if (columnCache == null || columnLevel != level) {
+			columnCache = new WheelColumnCache(new WheelLevelProbe(level));
+			columnLevel = level;
+		} else if (columnTick != gameTime || columnEpoch != epoch) {
+			columnCache.nextGeneration();
+		}
+		columnTick = gameTime;
+		columnEpoch = epoch;
+		return columnCache;
+	}
 
 	/** TR-6 G R2：车体正面快照（主线程 TrackHullSampler 写、物理线程只读）；null = 没在动 / 没有。 */
 	private transient volatile TrackHullFace hullFace;

@@ -1,0 +1,8 @@
+{
+  "mode": "read-only merge-tree; no branch merged or checked out",
+  "integration": "7311abdd9ddfde4557919a566a921a7698d7cf2b",
+  "implementation": "f85fc67fea06ce69f8b9baca871b485093f45fa4",
+  "exit": 0,
+  "stdout": "3e8ae4bd273b7d99e65e7634513b31a37d8b5546\n",
+  "stderr": ""
+}

@@ -96,8 +96,8 @@ public class AntChecks {
   req(s.getString("Name").equals("BRAVO")&&s.getByte("Msg")==0,"knob shows BRAVO");
   // ---- C buttons
   part.type.write(s,ConsoleAct.PRESS,ConsoleAntMsg.BTN_SHR,2);ConsoleAntPanel.onAct(sl,panel,part,op,ConsoleAct.PRESS);
-  req(AntennaBindOps.CALLS.isEmpty()&&s.getByte("Msg")==ConsoleAntMsg.NOT_SEATED&&ConsoleAntMsg.text(s.getByte("Msg")).equals("SEAT"),"not seated: refused, SEAT shown");
-  part.type.serverSettle(s,100);ConsoleSeats.SEATED.add(op);
+  req(AntennaBindOps.CALLS.equals(List.of("SHARE:BRAVO@grant"))&&s.getByte("Msg")==ConsoleAntMsg.OK,"not seated (standing at the panel): SHR works: "+AntennaBindOps.CALLS);
+  AntennaBindOps.CALLS.clear();part.type.serverSettle(s,100);ConsoleSeats.SEATED.add(op);
   part.type.write(s,ConsoleAct.PRESS,ConsoleAntMsg.BTN_SHR,101);ConsoleAntPanel.onAct(sl,panel,part,op,ConsoleAct.PRESS);
   req(AntennaBindOps.CALLS.equals(List.of("SHARE:BRAVO@grant")),"SHR = share-bind BRAVO by callsign under the console grant: "+AntennaBindOps.CALLS);
   req(s.getByte("Msg")==ConsoleAntMsg.OK&&s.getString("Bound").equals("BRAVO")&&s.getBoolean("Remote")&&part.type.read(s,"remote")==1f&&part.type.read(s,"bound")==1f,"bound to B's dish: BOUND + REMOTE lamps (RF REMOTE)");
@@ -119,6 +119,14 @@ public class AntChecks {
   core.fc.fcr=corePos;core.bound=new BlockPos(5,64,0);ConsoleAntPanel.refreshAll(sl,core,corePos);
   req(s.getString("Bound").equals("OWN1")&&!s.getBoolean("Remote")&&s.getByte("Msg")==0,"core as FCR: BOUND shows the core's own dish: "+s.getString("Bound"));
   core.bound=null;ConsoleAntPanel.refreshAll(sl,core,corePos);req(s.getString("Bound").isEmpty()&&part.type.read(s,"bound")==0f,"core without a dish: BOUND dark");
+  // ---- G FC-6 ANT CTL (IN ctl): default / old saves = fire control drives the dish; any ANT CTL down releases it
+  req(part.state.getBoolean("Ctl")&&ConsoleAntPanel.dishControl(part.state),"new ANT part: Ctl on");
+  {CompoundTag old=part.state.copy();old.remove("Ctl");req(ConsoleAntPanel.dishControl(old),"old save without Ctl = drives the dish");}
+  req(ConsolePartPorts.dflt(part,"ctl")==1f&&ConsolePartPorts.dflt(part,"bound")==0f,"cable removed -> ctl back to 1 (drives), other ports 0");
+  req(ConsoleAntPanel.dishControl(sl,core),"all ANT CTL up: fire control drives the dish");
+  req(part.type.setInput(part.state,"ctl",0f)&&!ConsoleAntPanel.dishControl(part.state)&&!ConsoleAntPanel.dishControl(sl,core),"ANT CTL down (IN ctl 0): released");
+  req(!part.type.setInput(part.state,"ctl",0f),"same value: no change");
+  req(part.type.setInput(part.state,"ctl",1f)&&ConsoleAntPanel.dishControl(sl,core),"back up: drives again");
   System.out.println("ANT OK "+n+" checks");
  }
 }
@@ -128,13 +136,14 @@ MUTATIONS = {
     "remote first": ("console/ConsoleAntPanel.java", "Comparator.comparing((ConsoleAntChoice c) -> !c.own())", "Comparator.comparing((ConsoleAntChoice c) -> c.own())"),
     "exclusive ignored": ("console/ConsoleAntPanel.java", "return present && iffOk && !exclusiveOther && dist <= AntennaIndex.REMOTE_RANGE;", "return present && iffOk && dist <= AntennaIndex.REMOTE_RANGE;"),
     "iff ignored": ("console/ConsoleAntPanel.java", "if (!eligible(ant != null, AntennaBindOps.iffAllows(sl, fcr, e.pos(), null, remote), exclOther, d)) continue;", "if (!eligible(ant != null, true, exclOther, d)) continue;"),
-    "no seat check": ("console/ConsoleAntPanel.java", "if (!ConsoleSeats.isSeatedAt(player, corePos)) return ConsoleAntMsg.NOT_SEATED;", ""),
     "no grant": ("console/ConsoleAntPanel.java", "r = AntennaBindOps.withConsoleGrant(fcr, () -> AntennaBindOps.applyByCallsign(player, fcr, sel.callsign(), mode));", "r = AntennaBindOps.applyByCallsign(player, fcr, sel.callsign(), mode);"),
     "exc as share": ("console/ConsoleAntPanel.java", "AntennaBindOps.Mode mode = btn == BTN_EXC ? AntennaBindOps.Mode.EXCL : AntennaBindOps.Mode.SHARE;", "AntennaBindOps.Mode mode = AntennaBindOps.Mode.SHARE;"),
     "remote never": ("console/ConsoleAntPanel.java", "        if (sa != 0L || sb != 0L) return sa == sb;\n", "        if (sa != 0L || sb != 0L) return true;\n"),
     "knob keeps result": ("console/ConsoleAntPanel.java", "if (action == ConsoleAct.KNOB_TO) s.putByte(\"Msg\", (byte) ConsoleAntMsg.NONE);", ""),
     "no-fcr hint never shown": ("console/ConsoleAntPanel.java", "int want = fcr == null ? ConsoleAntMsg.NO_FCR :", "int want = fcr == null ? part.state.getByte(\"Msg\") :"),
     "core dish ignored": ("console/ConsoleAntPanel.java", "be instanceof ConsoleCoreBlockEntity c ? c.getBoundAntennaPos()", "be instanceof ConsoleCoreBlockEntity c ? null"),
+    "ctl default off": ("console/ConsoleAntPanel.java", "return !s.contains(\"Ctl\") || s.getBoolean(\"Ctl\");", "return s.getBoolean(\"Ctl\");"),
+    "any-ctl ignored": ("console/ConsoleAntPanel.java", "if (part.type == ConsolePartTypes.ANT_PANEL && !dishControl(part.state)) return false;", ""),
     "always dirty": ("console/ConsoleAntPanel.java", "                if (changed) {\n                    panel.markPartDirty(part.cell);", "                if (true) {\n                    panel.markPartDirty(part.cell);"),
 }
 

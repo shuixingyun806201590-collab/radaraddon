@@ -29,7 +29,7 @@ USE = {
     "guarded_button": "第一次右键掀开保护罩，再右键才按得下；罩合着按不下",
     "key_switch": "右键转钥匙（开 / 关）",
     "selector": "右键转到下一档；滚轮上下",
-    "joystick": "按住右键移动鼠标推杆，松手回中",
+    "joystick": "右键进入操控：移动鼠标推杆（视角不动），再按右键退出并回中",
     "slider": "按住右键上下拖；滚轮微调",
     "lamp": "只显示；Shift+滚轮改颜色",
     "annunciator": "只显示（字牌亮 / 闪）；Shift+滚轮改颜色",
@@ -44,7 +44,7 @@ USE = {
     "crt_e": "同 CRT（仰角–距离）",
     "lamp_row": "只显示；Shift+滚轮改颜色",
     "iff_panel": "右键点某一位拨轮 +1，滚轮 ±1（改应答机码，0 不写入）；右键黑钮 = 询问",
-    "ant_panel": "右键左侧选择钮换下一个碟（滚轮上下）；右键 SHR 共享绑 / EXC 独占绑 / CLR 解绑（须坐在席位上）",
+    "ant_panel": "右键左侧选择钮换下一个碟（滚轮上下）；右键 SHR 共享绑 / EXC 独占绑 / CLR 解绑。旁边 ANT CTL 拨杆：上 = 火控完全控制天线（锁定时碟拧向目标），下 = 不碰天线（照样锁定制导，碟继续搜索）",
 }
 
 TEMPLATES = [
@@ -162,7 +162,7 @@ PROCS = '''
       <ol>
         <li>创造模式：手持<b>操作台说明书</b>右键打开，选模板，点「在此核心摆放」，按模板一次摆好台子、部件和线（空间不够会提示被占格数，不覆盖已有方块）。台子已搭好时可以「只接线」。</li>
         <li>生存模式：照本手册的图手搭：核心、框架、台面、斜台，放部件，用线缆连端口（按住线缆物品可看接线示意，剪线钳拆线）。</li>
-        <li>坐到席位椅子上。发射和 ANT 按钮要求坐在本台席位上。</li>
+        <li>站在台前操作即可（坐椅子也行）。发射、提示只认核心 8 格内的人。</li>
       </ol>
     </article>
     <article>
@@ -206,9 +206,9 @@ PROCS = '''
     <dt>面板未通电：没有连到操作台核心</dt><dd>面板没连到核心（成员断开或核心被拆）。检查框架 / 面板是否相连到核心。</dd>
     <dt>没有绑定天线 / PPI 无回波</dt><dd>附近没有带馈源的天线，或天线页没绑上；<b>ANT</b> 灯不亮就是这个。</dd>
     <dt>ANT 窗显示 NO FCR</dt><dd><b>FCR</b> 旋钮选了 1 以上，但同船 48 格内没有那么多<b>跟踪雷达</b>方块（机载火控雷达不算）；旋回 0 用本台自带的火控雷达。</dd>
-    <dt>ANT 窗显示 SEAT</dt><dd>没坐在本台席位上，ANT 三钮不执行。</dd>
+    <dt>动作栏没有提示</dt><dd>提示只发给核心 8 格内（或坐在本台椅子上）的人；离台太远既看不到提示，也发不了弹。</dd>
     <dt>ANT 窗显示 BUSY / IFF / RANGE</dt><dd>BUSY：碟被别人独占或对方没共享；IFF：码不同或为 0；RANGE：超过 10 km。</dd>
-    <dt>按 FIRE 没反应</dt><dd>按顺序查：火控绑上了、<b>ARM</b> 已开、坐在席位上、火控开机、<b>WPN</b> 选到了有弹的武器、目标不是友方（<b>HOLD FIRE</b>）。</dd>
+    <dt>按 FIRE 没反应</dt><dd>按顺序查：火控绑上了、<b>ARM</b> 已开、人在台边 8 格内、火控开机、<b>WPN</b> 选到了有弹的武器、目标不是友方（<b>HOLD FIRE</b>）。</dd>
     <dt>模板放不下 / 只限创造模式</dt><dd>一键摆放只在创造模式可用，空间不够时提示被占格数，不会覆盖已有方块。</dd>
   </dl>
 </section>'''
@@ -358,11 +358,18 @@ def game_assets(frames_dir=None):
         rows = []
         for i, p in enumerate(tpl["parts"], 1):
             wires = []
+            byid = {q["id"]: q for q in tpl["parts"]}
             for c in tpl["cables"]:
                 for here, there, outward in ((c["from"], c["to"], 1), (c["to"], c["from"], 0)):
                     pid, _, port = here.partition(".")
-                    if pid == p["id"] and there.startswith("core."):
+                    if pid != p["id"]:
+                        continue
+                    if there.startswith("core."):
                         wires.append([port, outward, there[5:]])
+                    else:  # 部件到部件（FC-6 ANT CTL → ANT）："@铭牌|类型|端口"
+                        oid, _, oport = there.partition(".")
+                        o = byid[oid]
+                        wires.append([port, outward, "@" + o.get("label", oid) + "|" + o["type"] + "|" + oport])
             b = blocks[p["on"]]
             rows.append({"n": i, "id": p["id"], "label": p.get("label", p["id"]), "type": p["type"],
                          "col": cols.index(abs(b["at"][0])) + 1, "kind": b["kind"], "wires": wires})

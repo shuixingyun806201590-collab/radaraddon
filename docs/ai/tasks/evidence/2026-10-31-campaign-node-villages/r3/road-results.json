@@ -1,0 +1,27 @@
+{
+  "road_checks": {
+    "exit": 0,
+    "production_checks": 468,
+    "failed": 0,
+    "mutations_caught": 23,
+    "original_mutations_preserved": 21,
+    "new_mutations": [
+      "regular-node-links",
+      "no-battery-apron"
+    ]
+  },
+  "runtime_boundary": {
+    "exit": 0,
+    "checks": 16,
+    "mutations_caught": 3,
+    "compiled_real_classes": [
+      "CampaignRoadGround",
+      "CampaignRoadBuilder",
+      "RoadSection",
+      "RoadPlanGuard"
+    ],
+    "world_palette_journal": "API doubles; not Forge in-game"
+  },
+  "export": "byte-identical final production replay; flat/gentle blockedSections0 keepHits0",
+  "source_hashes_match": true
+}

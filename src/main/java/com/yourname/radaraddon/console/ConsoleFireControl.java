@@ -62,6 +62,8 @@ public final class ConsoleFireControl {
     private long noFcrToldAt = Long.MIN_VALUE / 2;
     /** 上次找火控时 48 格内有机载火控雷达（不能接火控席）——提示用 */
     private boolean sawAirborneFcr;
+    /** FC-6：火控控制天线（ANT CTL）；放开时不锁碟、不能手动跟踪 */
+    private boolean dishControl = true;
     /** FC-5 核心自带的跟踪雷达（只在被选用时存在） */
     @Nullable
     private ConsoleFcrRadar own;
@@ -91,6 +93,11 @@ public final class ConsoleFireControl {
         own.setPowered(true);
     }
 
+    /** 包 7：自带跟踪雷达锁着且控制天线 → 客户端碟盯目标。 */
+    public boolean ownDishControl() {
+        return dishControl;
+    }
+
     /** 核心拆除 / 卸载。 */
     void dispose() {
         forget();
@@ -104,13 +111,15 @@ public final class ConsoleFireControl {
             forget();
         }
         TrackingRadarBlockEntity fcr = resolve(sl, now, in);
+        // FC-6 ANT CTL：只管核心自带的跟踪雷达（外部跟踪雷达方块的客户端碟自己按锁定盯视，放开会与服务端不一致）
+        dishControl = fcr != own || own == null || ConsoleAntPanel.dishControl(sl, core);
+        if (own != null) own.setDishControl(dishControl);
         if (fcr == own && own != null) own.tickOnce(sl); // 同跟踪雷达方块的服务端 tick
         if (fcr != null && in != null) apply(sl, fcr, in, now);
         if (fcr == null && in != null && ConsoleFireControlPorts.anyWiredInputChanged(in) && now - noFcrToldAt > NO_FCR_TELL_TICKS) {
             // 火控席没绑到火控：动了火控席的开关却什么都不发生时，告诉坐着的人为什么
             noFcrToldAt = now;
-            ServerPlayer op = operator(sl);
-            if (op != null) op.displayClientMessage(Component.translatable(sawAirborneFcr ? "console.fc.no_fcr_airborne" : "console.fc.no_fcr"), true);
+            tell(sl, sawAirborneFcr ? "console.fc.no_fcr_airborne" : "console.fc.no_fcr");
         }
         if (now % ConsoleAntPanel.REFRESH_TICKS == 0) ConsoleAntPanel.refreshAll(sl, core, fcr == null ? null : fcrPos); // FC-4 天线部件显示
         core.setFcLive(snapshot(sl, fcr, in, now));
@@ -241,7 +250,7 @@ public final class ConsoleFireControl {
      * 优先级同锁定跟踪；并标记火控"手动用碟"让搜索台让路），门 = {@code ext.fc_gate} × 锁定距离；在门里挑目标。
      */
     private void manualStep(ServerLevel sl, TrackingRadarBlockEntity fcr, ConsoleCoreInputs in, long now) {
-        boolean want = in.connected("ext.fc_man") && in.bool("ext.fc_man") && fcr.isPowered() && !fcr.isLocked();
+        boolean want = in.connected("ext.fc_man") && in.bool("ext.fc_man") && fcr.isPowered() && !fcr.isLocked() && dishControl;
         RadarAntennaBlockEntity ant = want ? AntennaIndex.findForConsole(sl, fcrPos) : null;
         if (!want || ant == null) {
             manual = false;
@@ -308,7 +317,7 @@ public final class ConsoleFireControl {
         boolean armed = in.connected("ext.fc_arm") && in.bool("ext.fc_arm");
         int verdict = ConsoleFireControlPorts.fireVerdict(true, armed, op != null, fcr.isPowered(), w != null, hold(sl, fcr));
         if (verdict != ConsoleFireControlPorts.OK) {
-            if (op != null) op.displayClientMessage(Component.translatable("console.fc." + ConsoleFireControlPorts.verdictName(verdict)), true);
+            tell(sl, "console.fc." + ConsoleFireControlPorts.verdictName(verdict));
             return;
         }
         if (FcrWeaponActionPacket.fire(sl, op, fcr, fcrPos, w.rackPos(), true)) {
@@ -324,9 +333,9 @@ public final class ConsoleFireControl {
         tell(sl, "console.fc." + why);
     }
 
+    /** 动作栏提示操作员（坐着的或台边站着的，{@link ConsoleOperator}）。 */
     private void tell(ServerLevel sl, String key) {
-        ServerPlayer op = operator(sl);
-        if (op != null) op.displayClientMessage(Component.translatable(key), true);
+        for (ServerPlayer p : ConsoleOperator.at(sl, core.getBlockPos())) p.displayClientMessage(Component.translatable(key), true);
     }
 
     private static boolean wiredChange(ConsoleCoreInputs in, String id) {
@@ -337,11 +346,10 @@ public final class ConsoleFireControl {
         return in.connected(id) && in.pulse(id);
     }
 
-    /** 坐在本台席位上的操作员（多人取第一个）。 */
+    /** 操作员：坐在本台席位上的优先，否则核心 8 格内站着的人（不要求坐着）。 */
     @Nullable
     private ServerPlayer operator(ServerLevel sl) {
-        for (ServerPlayer p : sl.players()) if (ConsoleSeats.isSeatedAt(p, core.getBlockPos())) return p;
-        return null;
+        return ConsoleOperator.first(sl, core.getBlockPos());
     }
 
     // ---------------------------------------------------------------- OUT

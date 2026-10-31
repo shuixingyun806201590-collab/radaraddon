@@ -1,11 +1,11 @@
-# 当前交接（短索引，禁止追加长流水）
+# 当前交接
 - 舰载/SAM / GPT：D:/5-build-repair@b5511fc8，integrate-sam-batteries-20261018 已推；S400/PAC2/PAC3五弹九架已接入，F504B9A0封存包已覆盖海猴，旧4A0DE721已备份；fleet=13，实机待验。
 
-维护前重读根 AGENTS，仅改自己条目。
+仅改自己条目。
 
 ## 当前任务与范围
 - HA-3/发布 / GPT：[卡](docs/ai/tasks/2026-10-29-air-strike-accuracy.md)；0.1.5@6e073c50封存包5FD7720D已覆盖海猴，旧包备份；游戏待验。
-- FAB-UMPK / GPT：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合（main 374，含低速修正7ce03856），实机待验。
+- 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - JH-2 / GPT：[复核](docs/ai/reviews/2026-10-29-jh2-gpt.md)已合f105c042，离线过、实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
@@ -24,8 +24,9 @@
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
-- GV 地面AI坦克 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md) GV-1…7、RD-1/[RD-2路网](docs/ai/tasks/2026-10-30-rd2-roads-ingame.md)已合（ground_ai=0 回退）；GV-8 炮塔装配进行中。
+- GV/路网 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md)GV-1…7、RD-1/2已合，GV-8中；[RD-3](docs/ai/tasks/2026-10-30-rd3-road-trees-bridges-tunnels.md)R10@0f43c9ab，含建筑群`merge/rd3-villages`待整合。
 - 已合整合线、实机待验 / Claude 10-29/30：GAL-2、SH-3/SH-4（ext8）、VSR-1、[BLAST-6卡死](docs/ai/tasks/2026-10-30-blast6-destruction-wedge.md)、[LOG-1](docs/ai/tasks/2026-10-30-log1-server-log-errors.md)、GPT [武器气动100m/s](docs/ai/tasks/2026-10-30-weapon-aero-game-scale.md)；卡在 `docs/ai/tasks/2026-10-29/30-*`。
+- [WP-1](docs/ai/tasks/2026-10-31-wheel-perf.md)/[WD-1](docs/ai/tasks/2026-10-31-wheel-damage.md)已合待验(track6)。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线
@@ -38,7 +39,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)红石液气/平衡肘(下垂)/碾压/端轮打飞/逐板耐久/去锯齿/哗哗声/车体碾墙(C R8、H R7、F R3、S1)，track=4，已合待验；余 40 门（链 36 / F1 4）
+- 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带全部子项，track=4，已合待验；余36门(链)+悬空静慢11
 - 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
 
 ## 去哪里查

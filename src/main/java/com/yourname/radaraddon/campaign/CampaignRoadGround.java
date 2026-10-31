@@ -34,13 +34,16 @@ final class CampaignRoadGround implements RoadGroundProbe {
         int y = c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
         while (y > level.getMinBuildHeight() + 1) {
             BlockState b = c.getBlockState(pos.set(x, y - 1, z));
-            if (b.is(BlockTags.LOGS) || b.is(BlockTags.LEAVES) || (b.canBeReplaced() && b.getFluidState().isEmpty()) || !b.getFluidState().isEmpty()) y--;
+            if (b.is(BlockTags.LOGS) || b.is(BlockTags.LEAVES) || (b.canBeReplaced() && b.getFluidState().isEmpty()) || !b.getFluidState().isEmpty() || (treeName(b) && !b.is(BlockTags.PLANKS))) y--; // round 8: modded branches
             else break;
         }
         return y;
     }
 
     private String lastKeep = "";
+    private int lastKeepX, lastKeepZ;
+    int lastKeepX() { return lastKeepX; }
+    int lastKeepZ() { return lastKeepZ; }
 
     /** What the last KEEP answer was about (block and position), for the "section stopped" log line. */
     String lastKeep() {
@@ -48,6 +51,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
     }
 
     private int keep(String why, BlockState s) {
+        lastKeepX = pos.getX(); lastKeepZ = pos.getZ();
         lastKeep = why + " " + CampaignRoadStyle.name(s) + " at " + pos.getX() + "," + pos.getY() + "," + pos.getZ();
         return KEEP;
     }
@@ -59,6 +63,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
         pos.set(x, y, z);
         if (VS2ReflectionHelper.isShipyardClaimChunk(level, x >> 4, z >> 4)) return keep("shipyard chunk", net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         BlockState s = c.getBlockState(pos);
+        if (CampaignVillages.owns(level, pos)) return keep("kept campaign owned", s);
         if (s.isAir()) return AIR;
         if (!s.getFluidState().isEmpty()) {
             if (s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) return FLUID;
@@ -71,6 +76,9 @@ final class CampaignRoadGround implements RoadGroundProbe {
         // RD-3: a block our own roads placed (bridge bricks, walls, stairs where two roads meet) is ours to rebuild, not a player's
         // (log 10-30: sections stopped where a new road met an older one, gaps in the road)
         if (CampaignRoads.placedByRoads(level, pos, s)) return NATURAL;
+        // RD-3 round 8 (user: "有些地方的路会被树阻拦然后断开"): modded tree parts (branches, rooty soil, fruit leaves with a block
+        // entity, pods hanging in a canopy) failed clearable() and stopped the whole section at every tree
+        if (treePart(c, s, x, y, z)) return PLANT;
         if (!CampaignBases.clearable(s)) return keep("kept", s);
         if (s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES) || s.canBeReplaced() || s.is(BlockTags.FLOWERS) || s.is(BlockTags.SAPLINGS) || s.is(BlockTags.SNOW)) return PLANT;
         return NATURAL;
@@ -87,10 +95,51 @@ final class CampaignRoadGround implements RoadGroundProbe {
             if (s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) return false;
         } else if (s.is(net.minecraft.world.level.block.Blocks.BAMBOO) || s.is(net.minecraft.world.level.block.Blocks.VINE) || s.is(net.minecraft.world.level.block.Blocks.COCOA)) {
             // RD-3 (jungle screenshot): bamboo, vines and cocoa hang over the road like the canopy
-        } else if (!s.is(BlockTags.LOGS)) return false;
+        } else if (!s.is(BlockTags.LOGS)) return treePart(c, s, x, y, z) && !CampaignProtection.locked(level, pos);
         else if (s.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) && s.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) != net.minecraft.core.Direction.Axis.Y
                 && !nextToLeaves(c, x, y, z)) return false; // a trunk stands upright; a lying log is a branch only among leaves (jungle), else a wall
-        return !CampaignProtection.locked(level, pos) && CampaignBases.clearable(s);
+        return !CampaignVillages.owns(level, pos) && !CampaignProtection.locked(level, pos) && CampaignBases.clearable(s);
+    }
+
+    /**
+     * RD-3 round 8: a tree block by name (any mod: leaves, logs/stems, branches, rooty soil), or a non-building block without an
+     * block entity hanging in a natural canopy (fruit, pods, modded vines). Persistent leaves and building blocks stay someone's.
+     */
+    private boolean treePart(LevelChunk c, BlockState s, int x, int y, int z) {
+        if (s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) return false;
+        if (s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS)) return true;   // also when a mod gives them a block entity
+        if (building(s)) return false;
+        if (treeName(s)) return true;
+        // fruit, pods and modded vines are small blocks without a block entity; a machine or a full block beside wild leaves is someone's
+        if (s.hasBlockEntity() || s.isCollisionShapeFullBlock(level, pos)) return false;
+        return nextToNaturalLeaves(c, x, y, z);
+    }
+
+    /** Leaves, logs, stems, branches and rooty soil by registry path (Dynamic Trees and the like keep no tags on some of them). */
+    static boolean treeName(BlockState s) {
+        var key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        if (key == null) return false;
+        String id = key.getPath();
+        if (id.contains("stripped") || id.contains("plank") || id.contains("door") || id.contains("fence") || id.contains("sign") || id.contains("stairs") || id.contains("slab")) return false;
+        return id.endsWith("leaves") || id.endsWith("_log") || id.endsWith("_stem") || id.contains("branch") || id.contains("rooty");
+    }
+
+    private static boolean building(BlockState s) {
+        return s.is(BlockTags.PLANKS) || s.is(BlockTags.WOOL) || s.is(BlockTags.STAIRS) || s.is(BlockTags.SLABS) || s.is(BlockTags.WALLS) || s.is(BlockTags.FENCES)
+                || s.is(BlockTags.DOORS) || s.is(BlockTags.TRAPDOORS) || s.is(BlockTags.BEDS) || s.is(net.minecraftforge.common.Tags.Blocks.GLASS) || s.is(net.minecraftforge.common.Tags.Blocks.CHESTS);
+    }
+
+    private boolean nextToNaturalLeaves(LevelChunk c, int x, int y, int z) {
+        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+        int[][] d = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (int[] o : d) {
+            int nx = x + o[0], nz = z + o[2];
+            LevelChunk cc = (nx >> 4) == (x >> 4) && (nz >> 4) == (z >> 4) ? c : chunk(nx, nz);
+            if (cc == null) continue;
+            BlockState b = cc.getBlockState(q.set(nx, y + o[1], nz));
+            if (b.is(BlockTags.LEAVES) && !(b.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && b.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))) return true;
+        }
+        return false;
     }
 
     private boolean nextToLeaves(LevelChunk c, int x, int y, int z) {
@@ -116,7 +165,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
         LevelChunk c = chunk(x, z);
         if (c == null) return false;
         BlockState s = c.getBlockState(pos.set(x, y, z));
-        return s.getBlock() instanceof net.minecraft.world.level.block.FallingBlock && CampaignBases.clearable(s) && !CampaignProtection.locked(level, pos);
+        return !CampaignVillages.owns(level, pos) && s.getBlock() instanceof net.minecraft.world.level.block.FallingBlock && CampaignBases.clearable(s) && !CampaignProtection.locked(level, pos);
     }
 
     @Override public int minY() { return level.getMinBuildHeight(); }

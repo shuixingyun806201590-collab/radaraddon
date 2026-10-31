@@ -50,8 +50,6 @@ public final class ConsoleClientInteract {
     private static int holdCell;
     private static byte holdKind; // 0 无 1 按钮 2 旋钮 3 手轮
     private static double dragLastX, dragLastY, dragAccum;
-    /** 操纵杆当前偏转（客户端累计，-1..1） */
-    private static double stickX, stickY;
     private static boolean rmbWasDown;
 
     private ConsoleClientInteract() {}
@@ -64,6 +62,7 @@ public final class ConsoleClientInteract {
         holdPanel = null;
         holdKind = 0;
         rmbWasDown = false;
+        ConsoleStickCapture.reset();
     }
 
     // ------------------------------------------------------------------ 右键
@@ -157,9 +156,8 @@ public final class ConsoleClientInteract {
                 send(pos, part.cell, ConsoleAct.TOGGLE_TO, part.state.getByte("Pos") != 0 ? 0f : 1f);
                 break;
             case "joystick":
-                stickX = 0;
-                stickY = 0;
-                beginHold(pos, part.cell, (byte) 4);
+                // 右键进入鼠标操控（再右键退出，见 ConsoleStickCapture）；不再按住拖
+                ConsoleStickCapture.enter(pos, part.cell);
                 break;
             case "slider":
                 beginHold(pos, part.cell, (byte) 5);
@@ -323,7 +321,6 @@ public final class ConsoleClientInteract {
             ConsolePart part = be instanceof ConsolePanelBlockEntity panel ? panel.parts().anchored(holdCell) : null;
             if (!rmb || part == null) {
                 if (holdKind == 1 && part != null) send(holdPanel, holdCell, ConsoleAct.RELEASE, 0f);
-                if (holdKind == 4 && part != null) send(holdPanel, holdCell, ConsoleAct.STICK_TO, ConsoleAct.packUv(0.5f, 0.5f)); // 松手回中
                 holdKind = 0;
                 holdPanel = null;
             } else {
@@ -334,15 +331,6 @@ public final class ConsoleClientInteract {
                 mc.player.oAttackAnim = 0f;
                 if (holdKind == 1) {
                     send(holdPanel, holdCell, ConsoleAct.PRESS, 0f); // 续按（≤ 1 包/tick）
-                } else if (holdKind == 4) {
-                    // 操纵杆：鼠标位移 → 偏转（右 / 上为正），每 tick 续发，服务端 6 tick 无包回中
-                    double x = cursorX(), y = cursorY();
-                    float sens = mc.options.sensitivity().get().floatValue() * 0.6f + 0.2f;
-                    stickX = Math.max(-1, Math.min(1, stickX + (x - dragLastX) * sens * 0.008));
-                    stickY = Math.max(-1, Math.min(1, stickY - (y - dragLastY) * sens * 0.008));
-                    dragLastX = x;
-                    dragLastY = y;
-                    send(holdPanel, holdCell, ConsoleAct.STICK_TO, ConsoleAct.packUv((float) (stickX + 1) / 2f, (float) (stickY + 1) / 2f));
                 } else if (holdKind == 5) {
                     // 推子：鼠标上下
                     double y = cursorY();

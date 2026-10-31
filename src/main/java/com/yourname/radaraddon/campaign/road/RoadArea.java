@@ -11,6 +11,8 @@ public final class RoadArea {
     public final double[] px, pz;
     /** x, z, radius per circle. */
     public final List<double[]> circles = new ArrayList<>();
+    /** Already placed weapon/fortification clearances: expanded access aprons and local node connectors. */
+    public final List<double[]> nodeObstacles = new ArrayList<>();
     public final double margin;
 
     public RoadArea(double[] px, double[] pz, double margin) {

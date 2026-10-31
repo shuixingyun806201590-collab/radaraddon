@@ -66,7 +66,7 @@ SCENES = {
                  "az_meter": {"Val": f(0)}, "rng_meter": {"Val": f(0)}, "az_dig": {"Val": f(0)}, "cnt_dig": {"Val": f(0)}, "rng_dig": {"Val": f(0)}},
         "screens": {"ppi": "off", "bscope": "off", "ascope": "off"},
         "steps": [
-            S("坐到席位上。台子刚摆好，整台还没通电。", "Take the seat. The console is built but not powered.", None, 2.0),
+            S("站到台前（坐椅子也行）。台子刚摆好，整台还没通电。", "Stand at the console (or sit). It is built but not powered.", None, 2.0),
             S("PWR 拨杆扳上：雷达开机，WARM 灯亮，开始预热。", "Flip PWR up: the radar powers on and WARM lights while it warms up.", "pwr", 2.2,
               {"pwr": {"Pos": b(1)}, "warm": {"On": z(1)}}),
             S("预热完成：WARM 灭，PWR OK 亮。", "Warm-up done: WARM goes out, PWR OK lights.", "pwr_ok", 1.8,
@@ -115,7 +115,7 @@ SCENES = {
             S("MAN 拨杆扳上：转手动跟踪。火控两屏亮起。", "MAN up: manual tracking. Both FC scopes light up.", "man", 2.2,
               {"man": {"Pos": b(1)}}, screens={"fcscope": "scope", "fcrng": "range"}),
             S("SLAVE 扳上：发射架跟着火控视线预指。", "SLAVE up: the launchers follow the radar's line of sight.", "slave", 2.0, {"slave": {"Pos": b(1)}}),
-            S("TRACK 操纵杆：按住右键移动鼠标，把波门框推到回波上。", "TRACK stick: hold right-click and move the mouse to push the gate onto the echo.", "stick", 2.6,
+            S("TRACK 操纵杆：右键进入操控，移动鼠标把波门框推到回波上，再右键退出。", "TRACK stick: right-click to take it, move the mouse to push the gate onto the echo, right-click to let go.", "stick", 2.6,
               {"stick": {"X": f(0.0), "Y": f(0.0)}}, {"stick": {"X": (0.0, 0.7), "Y": (0.0, 0.4)}}),
             S("GATE 推子：距离门推到回波距离，目标进门 IN GATE 亮。", "GATE slider: move the range gate onto the echo; IN GATE lights.", "gate", 2.4,
               {"gate": {"Val": f(0.72)}, "ingate": {"On": z(1)}}, {"gate": {"Val": (0.5, 0.72)}}),

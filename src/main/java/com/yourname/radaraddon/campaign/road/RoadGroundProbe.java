@@ -23,8 +23,27 @@ public interface RoadGroundProbe {
         return false;
     }
 
+    /** RD-3 round 10: this column lies on the pavement or shoulders of a planned road (any edge, this one included), so roadside
+     *  dressing keeps off it. Without a road network the answer is no. */
+    default boolean road(int x, int z) {
+        return false;
+    }
+
     /** Lowest and highest buildable y. */
     int minY();
 
     int maxY();
+
+    /** {@code base} that also knows where the roads are: the hard width (pavement and shoulders) of every usable edge. */
+    static RoadGroundProbe withRoads(RoadGroundProbe base, RoadMask roads) {
+        return new RoadGroundProbe() {
+            @Override public int floor(int x, int z) { return base.floor(x, z); }
+            @Override public int classify(int x, int y, int z) { return base.classify(x, y, z); }
+            @Override public boolean tree(int x, int y, int z) { return base.tree(x, y, z); }
+            @Override public boolean falls(int x, int y, int z) { return base.falls(x, y, z); }
+            @Override public boolean road(int x, int z) { return roads.test(x, z) || base.road(x, z); }
+            @Override public int minY() { return base.minY(); }
+            @Override public int maxY() { return base.maxY(); }
+        };
+    }
 }

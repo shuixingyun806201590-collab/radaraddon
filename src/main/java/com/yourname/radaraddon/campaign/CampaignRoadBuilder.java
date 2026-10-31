@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.road.RoadCenterline;
 import com.yourname.radaraddon.campaign.road.RoadEdge;
 import com.yourname.radaraddon.campaign.road.RoadGraph;
+import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
 import com.yourname.radaraddon.campaign.road.RoadKind;
 import com.yourname.radaraddon.campaign.road.RoadLine;
 import com.yourname.radaraddon.campaign.road.RoadMask;
@@ -53,9 +54,21 @@ final class CampaignRoadBuilder {
     }
 
     /** Re-reads the graph: queue of unfinished sections, built mask from the done bits. */
+    /**
+     * RD-3 round 9 crater repair: builds the section again (ops are idempotent: only what is missing is written). A repair that
+     * meets a kept block is dropped quietly - it never marks the section blocked or registers an obstacle.
+     */
+    void repair(int edgeId, int section) {
+        if (maintenance.add(((long) edgeId << 32) | (section & 0xffffffffL))) { pending.add(edgeId); pending.add(section); }
+    }
+
+    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet maintenance = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
     void reset(RoadGraph g) {
+        maintenance.clear();
         pending.clear();
         lines.clear();
+        stopWhy.clear();
         built.clear();
         bridges.clear();
         chart.clear();
@@ -98,6 +111,16 @@ final class CampaignRoadBuilder {
         }
     }
 
+    /** RD-3 diagnostics (/campaign roads nearest): the last section of an edge stopped by a kept block, and why. */
+    final Map<Integer, String> stopWhy = new HashMap<>();
+
+    /** Sections of one edge still waiting to be built (their chunks not all loaded yet, or not reached). */
+    int pendingFor(int edgeId) {
+        int c = 0;
+        for (int k = 0; k + 1 < pending.size(); k += 2) if (pending.getInt(k) == edgeId) c++;
+        return c + (curOps != null && curEdge == edgeId ? 1 : 0);
+    }
+
     int pendingSections() {
         return pending.size() / 2;
     }
@@ -124,13 +147,17 @@ final class CampaignRoadBuilder {
                 RoadLine line = line(e);
                 if (!loaded(l, line, section)) { cursor += 2; continue; }
                 List<int[]> ops = new ArrayList<>();
-                boolean ok = RoadSection.ops(line, section, params, ground, e.id * 977L + zone, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
+                // round 10: dressing sees every planned road of the zone, not only its own
+                boolean ok = RoadSection.ops(line, section, params, RoadGroundProbe.withRoads(ground, g.hardMask(params)), e.id * 977L + zone, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
                 removeAt(cursor);
+                if (!ok && maintenance.remove(((long) edgeId << 32) | (section & 0xffffffffL))) continue;
                 if (!ok) {
                     e.blockedSections++;
                     blockedTotal++;
                     setDone(e, section);
                     dirty[0] = true;
+                    stopWhy.put(e.id, "#" + section + " (" + line.x[section * RoadSection.SECTION] + "," + line.z[section * RoadSection.SECTION] + ") " + ground.lastKeep());
+                    if (ground.lastKeep().startsWith("kept")) CampaignRoads.obstacle(l, zone, ground.lastKeepX(), ground.lastKeepZ());
                     if (e.blockedSections <= 3) RadarAddonMod.LOGGER.info("Campaign road {} zone {} section {} stopped: a kept block in its footprint near {},{} ({})", e.id, zone, section, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION], ground.lastKeep());
                     continue;
                 }
@@ -152,6 +179,13 @@ final class CampaignRoadBuilder {
                 curIndex++;
                 scanned++;
                 pos.set(x, y, z);
+                // The section may span many ticks: a village/fortification journal can acquire this position after preflight.
+                if (CampaignVillages.owns(l, pos)) {
+                    CampaignRoads.obstacle(l, zone, x, z);
+                    e.blockedSections++; blockedTotal++; setDone(e, curSection); dirty[0] = true;
+                    curOps = null;
+                    break;
+                }
                 if (CampaignProtection.locked(l, pos)) continue;
                 BlockState cur = l.getBlockState(pos);
                 BlockState want = CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z, curOps[o + 4], sea);
@@ -159,13 +193,19 @@ final class CampaignRoadBuilder {
                 if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty() && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) continue; // waterlogged: not ours
                 journal.note(pos, cur, want);
                 // RD-3: a felled trunk tells its leaves, which then decay as in vanilla instead of floating.
+                // Round 7 (screenshot: leaf clumps hanging beside the road): cleared leaves tell theirs too, or the canopy left outside the
+                // corridor never re-counts its distance to a log and never decays.
                 if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
-                        : kind == RoadKind.OP_CLEAR && cur.is(net.minecraft.tags.BlockTags.LOGS) ? Block.UPDATE_ALL : FLAGS)) {
+                        : kind == RoadKind.OP_CLEAR && (cur.is(net.minecraft.tags.BlockTags.LOGS) || cur.is(net.minecraft.tags.BlockTags.LEAVES) || CampaignRoadGround.treeName(cur)) ? Block.UPDATE_ALL : FLAGS)) {
                     written++;
                     if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++;
+                    if (kind >= RoadKind.OP_SIGN && kind < RoadKind.OP_SIGN + 4) sign(l, pos, g, e, line, x, z);
                 }
             }
+            if (curOps == null) continue;
             if (curIndex >= curCount) {
+                maintenance.remove(((long) curEdge << 32) | (curSection & 0xffffffffL));
+                wakeLeaves(l, line, curSection);
                 setDone(e, curSection);
                 mark(line, curSection);
                 dirty[0] = true;
@@ -176,6 +216,38 @@ final class CampaignRoadBuilder {
         return written;
     }
 
+    /**
+     * RD-3 round 7: natural leaves standing above the leafless ground height beside a finished section get a tick, so they re-count
+     * their distance to a log and decay in vanilla when the trunk is gone (canopies orphaned by earlier builds or by a rebuild's
+     * teardown included). Reads two heightmaps per column; only loaded chunks.
+     */
+    private void wakeLeaves(ServerLevel l, RoadLine line, int section) {
+        int from = section * RoadSection.SECTION, to = Math.min(line.n, from + RoadSection.SECTION);
+        int r = params.halfWidth + params.shoulders() + params.treeReach + 5;
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+        for (int i = from; i < to; i++) {
+            if (!RoadKind.built(line.kind[i])) continue;
+            double nx = -line.dz[i], nz = line.dx[i];
+            for (int lat = -r; lat <= r; lat++) {
+                int x = (int) Math.round(line.x[i] + nx * lat), z = (int) Math.round(line.z[i] + nz * lat);
+                for (int d = 0; d < 2; d++) {
+                    int cx = x + d, cz = z;   // one extra column: rounded cross-sections skip some on a diagonal
+                    if (!seen.add(BlockPos.asLong(cx, 0, cz))) continue;
+                    net.minecraft.world.level.chunk.LevelChunk c = l.getChunkSource().getChunkNow(cx >> 4, cz >> 4);
+                    if (c == null) continue;
+                    int top = c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, cx & 15, cz & 15);
+                    int low = c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx & 15, cz & 15);
+                    for (int y = Math.max(low, top - 40); y <= top; y++) {
+                        BlockState s = c.getBlockState(q.set(cx, y, cz));
+                        if (s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && !s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))
+                            l.scheduleTick(q.immutable(), s.getBlock(), 1);
+                    }
+                }
+            }
+        }
+    }
+
     private static boolean allDone(RoadEdge e, RoadLine line) {
         for (int s = 0; s < line.sections(RoadSection.SECTION); s++) if (!isDone(e, s)) return false;
         return true;
@@ -184,6 +256,26 @@ final class CampaignRoadBuilder {
     private void removeAt(int at) {
         pending.removeInt(at + 1);
         pending.removeInt(at);
+    }
+
+    /**
+     * RD-3 round 9: a road sign names the far end of the edge and the distance to it ("→ / 雷达站 #3 / 约 1.2 km"), waxed so nobody
+     * edits it by accident.
+     */
+    private void sign(ServerLevel l, BlockPos pos, RoadGraph g, RoadEdge e, RoadLine line, int x, int z) {
+        if (!(l.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.SignBlockEntity be) || line.first < 0) return;
+        double da = Math.hypot(x - line.x[line.first], z - line.z[line.first]), db = Math.hypot(x - line.x[line.last], z - line.z[line.last]);
+        boolean nearA = da <= db;
+        int far = nearA ? e.b : e.a, left = line.last - line.first;
+        String dist = left >= 1000 ? String.format("约 %.1f km", left / 1000.0) : "约 " + Math.max(10, left / 10 * 10) + " m";
+        net.minecraft.world.level.block.entity.SignText t = new net.minecraft.world.level.block.entity.SignText()
+                .setMessage(0, net.minecraft.network.chat.Component.literal("→"))
+                .setMessage(1, net.minecraft.network.chat.Component.literal(CampaignRoads.label(l, zone, far)))
+                .setMessage(2, net.minecraft.network.chat.Component.literal(dist));
+        be.setText(t, true);
+        be.setWaxed(true);
+        be.setChanged();
+        l.sendBlockUpdated(pos, l.getBlockState(pos), l.getBlockState(pos), Block.UPDATE_CLIENTS);
     }
 
     /** Every chunk the section's footprint (half width + 2, piers below) can touch is loaded now. */
@@ -218,9 +310,9 @@ final class CampaignRoadBuilder {
         for (int i = from; i < to; i += 4) for (int dx = -r; dx <= r + 3; dx += 4) for (int dz = -r; dz <= r + 3; dz += 4) busyChunks.add(net.minecraft.world.level.ChunkPos.asLong((line.x[i] + dx) >> 4, (line.z[i] + dz) >> 4));
     }
 
-    /** Footprint half-width a section can touch (RD-3: verge, batter, felled trees, portal headwall). */
+    /** Footprint half-width a section can touch (RD-3: verge, flat shelf + batter, felled trees, portal headwall; + 1 for missed-column fill). */
     private int reach() {
-        return params.halfWidth + 3 + Math.max(params.verge + Math.max(params.batter, params.treeReach), params.treeReach + 1);
+        return params.halfWidth + 4 + Math.max(params.verge + Math.max(params.cutWiden + params.batterCols(), params.treeReach), params.treeReach + 1);
     }
 
     String status() {

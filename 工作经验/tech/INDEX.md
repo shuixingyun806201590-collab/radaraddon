@@ -34,4 +34,6 @@
 
 - [TK-009](TK-009-destruction-wedge.md)：破坏队列卡死到重启（不破坏、船不掉块）；等待无上限 + F1 让行链 + 租约续不完；停滞超时/看门狗/`/radar_destruction`，替身通过，实机待验。
 
+- [TK-010](TK-010-taov-tank-turret.md)：TAOV 坦克（结构炮塔 = CBC 炮座 + 左手 companion、谁也不自动装、`taov$assemble` 吞异常；池船 `repairAt`；ai_manager 出生记满血质量、0.75 线 6 s 回收；服务器卡顿履带过期弹跳）；源码 + 离线台架，实机待验。
+
 - [TK-ACM](TK-ACM-native-lifetime.md)：体素原生页租约/超时/重复关闭，源码回归通过，游戏待验。
