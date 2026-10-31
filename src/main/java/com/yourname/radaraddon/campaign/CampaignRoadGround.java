@@ -88,7 +88,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
         // vintagedelight:salt, each taken for a building to route round; the zones were re-planned 8 times and roads already built
         // went back to terrain): other mods' natural ground and plants, known by the worldgen tags and the vanilla plant classes
         if (!s.hasBlockEntity()) {
-            if (naturalGround(s)) return NATURAL;
+            if (naturalGround(s) || DEPOSITS.contains(CampaignRoadStyle.name(s))) return NATURAL;
             if (naturalPlant(s)) return PLANT;
         }
         if (!CampaignBases.clearable(s)) return keep("kept", s);
@@ -143,6 +143,10 @@ final class CampaignRoadGround implements RoadGroundProbe {
         return s.is(BlockTags.PLANKS) || s.is(BlockTags.WOOL) || s.is(BlockTags.STAIRS) || s.is(BlockTags.SLABS) || s.is(BlockTags.WALLS) || s.is(BlockTags.FENCES)
                 || s.is(BlockTags.DOORS) || s.is(BlockTags.TRAPDOORS) || s.is(BlockTags.BEDS) || s.is(net.minecraftforge.common.Tags.Blocks.GLASS) || s.is(net.minecraftforge.common.Tags.Blocks.CHESTS);
     }
+
+    /** Round 13: untagged blocks the pack's world generation lays as ground (log 10-31: Vintage Delight's salt patch puts salt blocks
+     *  under its salt layers, 7 sections stopped at them). */
+    private static final java.util.Set<String> DEPOSITS = java.util.Set.of("vintagedelight:salt_block");
 
     /** Stone, earth and sand that world generation lays (mods tag their natural stones for moss, azalea roots, dripstone and ores:
      *  Create's limestone, ochrum, veridium...); building blocks are in none of these tags. */

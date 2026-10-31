@@ -275,7 +275,7 @@ public final class RoadSection {
         if (line.deep == null || line.deep.length != line.n) line.deep = new byte[line.n];
         if (line.deep[i] != 0) return line.deep[i] == 2;
         double nx = -line.dz[i], nz = line.dx[i];
-        int side = p.halfWidth + 3, roof = line.y[i] + p.clearance;
+        int side = p.boreHalf() + 2, roof = line.y[i] + p.clearance;
         int lx = (int) Math.round(line.x[i] + nx * side), lz = (int) Math.round(line.z[i] + nz * side);
         int rx = (int) Math.round(line.x[i] - nx * side), rz = (int) Math.round(line.z[i] - nz * side);
         // round 11 (screenshot: tunnel portals standing in a flat forest): the dressing asks about samples up to portalLamps away, in
@@ -292,7 +292,26 @@ public final class RoadSection {
 
     /** A tunnel sample needs cover on itself and both neighbours (screenshots: the old majority vote bored half-open "tunnels"). */
     static boolean tunnel(RoadLine line, int i, RoadParams p, RoadGroundProbe ground) {
-        return !p.mut(RoadParams.MUT_NO_TUNNEL) && deep(line, i - 1, p, ground) && deep(line, i, p, ground) && deep(line, i + 1, p, ground);
+        if (p.mut(RoadParams.MUT_NO_TUNNEL)) return false;
+        if (bore(line, i, p, ground)) return true;
+        // round 13 (user: "inside a tunnel it keeps building gates that block it"): a gully or a dip in the hill over the bore broke
+        // the cover for a few samples, each piece got its own pair of portals facing each other inside the mountain. A short gap
+        // between two bores with earth still over the roof is part of the tunnel.
+        if (p.mut(RoadParams.MUT_TUNNEL_GAPS) || !roofed(line, i, p, ground)) return false;
+        int back = 0, fwd = 0;
+        for (int k = 1; k <= p.tunnelGap && back == 0; k++) if (bore(line, i - k, p, ground)) back = k;
+        for (int k = 1; k <= p.tunnelGap && fwd == 0; k++) if (bore(line, i + k, p, ground)) fwd = k;
+        return back > 0 && fwd > 0 && back + fwd <= p.tunnelGap + 1;
+    }
+
+    private static boolean bore(RoadLine line, int i, RoadParams p, RoadGroundProbe ground) {
+        return deep(line, i - 1, p, ground) && deep(line, i, p, ground) && deep(line, i + 1, p, ground);
+    }
+
+    /** Earth over the roof on the centerline (loaded ground only). */
+    private static boolean roofed(RoadLine line, int i, RoadParams p, RoadGroundProbe ground) {
+        if (i < 0 || i >= line.n || !RoadKind.built(line.kind[i]) || RoadKind.elevated(line.kind[i]) || !ground.loaded(line.x[i], line.z[i])) return false;
+        return ground.floor(line.x[i], line.z[i]) - 1 - (line.y[i] + p.clearance) >= 1;
     }
 
     /**
@@ -337,40 +356,44 @@ public final class RoadSection {
     }
 
     /** Free height of the bore at a lateral offset: a round-shouldered vault, 6 in the middle, 5 over the pavement, 4 at the shoulders. */
-    static int bore(int lateral, int hw) {
-        return lateral <= 1 ? 6 : lateral <= hw ? 5 : 4;
+    /** Clear height of a bore column (an arch: highest in the middle). Round 13: 9 wide, 7 / 6 / 5 high (was 7 wide, 6 / 5 / 4). */
+    static int bore(int lateral, RoadParams p) {
+        if (p.mut(RoadParams.MUT_NARROW_TUNNEL)) return lateral <= 1 ? 6 : lateral <= p.halfWidth ? 5 : 4;
+        int half = p.boreHalf();
+        return lateral <= half - 2 ? 7 : lateral <= half - 1 ? 6 : 5;
     }
 
     /**
-     * RD-3: one column of a tunnel sample. Bore (pavement and shoulders, cleared to {@link #bore}) with a lining block above it, side
-     * walls one column out, a lantern hanging from the crown every 12 samples; at a portal sample a headwall up to y+9 across
-     * hw+4 columns with a trim ring round the opening. Columns beyond are left alone (no batter or felling inside a hill).
+     * RD-3: one column of a tunnel sample. Bore (pavement, shoulders and verge out to {@link RoadParams#boreHalf}, cleared to
+     * {@link #bore}) with a lining block above it, side walls one column out, a lantern hanging from the crown every 12 samples; at a
+     * portal sample a headwall up to y+10 three columns past the bore with a trim ring round the opening. Columns beyond are left
+     * alone (no batter or felling inside a hill).
      */
     private static int[] tunnel(int x, int y, int z, int fr, int lateral, int i, boolean portal, RoadParams p, RoadGroundProbe ground, long salt, int[] buf, int[] cnt, boolean lift) {
-        int hw = p.halfWidth;
-        if (lateral > (portal ? hw + 4 : hw + 2)) return buf;
+        int hw = p.halfWidth, half = p.boreHalf();
+        if (lateral > (portal ? half + 3 : half + 1)) return buf;
         if (portal) {
-            int open = lateral <= hw + 1 ? bore(lateral, hw) : 0;
-            for (int yy = y - 1; yy <= y + 9; yy++) {
+            int open = lateral <= half ? bore(lateral, p) : 0;
+            for (int yy = y - 1; yy <= y + 10; yy++) {
                 int cls = ground.classify(x, yy, z);
                 if (cls == RoadGroundProbe.KEEP) return null;
                 int op;
-                if (lateral <= hw + 1 && yy >= y && yy < y + open) op = cls == RoadGroundProbe.AIR ? -1 : RoadKind.OP_CLEAR;
+                if (lateral <= half && yy >= y && yy < y + open) op = cls == RoadGroundProbe.AIR ? -1 : RoadKind.OP_CLEAR;
                 else if (lateral <= hw && yy == y - 1) op = RoadKind.OP_SURFACE;
-                else if ((lateral <= hw + 1 && yy == y + open) || (lateral == hw + 2 && yy >= y && yy <= y + bore(hw + 1, hw))) op = RoadKind.OP_PORTAL_TRIM;
+                else if ((lateral <= half && yy == y + open) || (lateral == half + 1 && yy >= y && yy <= y + bore(half, p))) op = RoadKind.OP_PORTAL_TRIM;
                 else op = RoadKind.OP_PORTAL;
                 if (op >= 0) buf = add(buf, cnt[0]++, x, yy, z, op, lateral);
             }
             return buf;
         }
-        if (lateral == hw + 2) {
-            for (int yy = y - 1; yy <= y + bore(hw + 1, hw); yy++) {
+        if (lateral == half + 1) {
+            for (int yy = y - 1; yy <= y + bore(half, p); yy++) {
                 if (ground.classify(x, yy, z) == RoadGroundProbe.KEEP) return null;
                 buf = add(buf, cnt[0]++, x, yy, z, RoadKind.OP_LINING, lateral);
             }
             return buf;
         }
-        int h = bore(lateral, hw);
+        int h = bore(lateral, p);
         for (int yy = y; yy < y + h; yy++) {
             int cls = ground.classify(x, yy, z);
             if (cls == RoadGroundProbe.KEEP) return null;
