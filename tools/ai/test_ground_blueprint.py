@@ -61,17 +61,22 @@ def turret_rows(turret_src):
     设成现在的质量（TAOV 低于 0.75 × initialMass 判"没质量"、6 s 后回收）。"""
     m = re.search(r"public static String bringUp\(.*?\) \{(.*?)\n\t\}\n", turret_src, re.S)
     body = m.group(1) if m else ""
-    keys = ["acc.taov$assemble();", "GroundTurretProbe.mountGun(acc) == null", "companion(yard, ship, mount)",
-            "double after = VsPhysics.mass(ship);", "rebaseline(yard, ship, after)"]
+    keys = ["double before = inertiaMass(ship);", "acc.taov$assemble();", "GroundTurretProbe.mountGun(acc) == null",
+            "companion(yard, ship, mount)", "double after = inertiaMass(ship);", "rebaseline(yard, ship, after)"]
     at = [body.find(k) for k in keys]
     order = all(i >= 0 for i in at) and at == sorted(at)
     cm = re.search(r"static String companion\(.*?\) \{(.*?)\n\t\}\n", turret_src, re.S)
     cb = cm.group(1) if cm else ""
     side = 'getMethod("leftDirection")' in cb and "p.relative(d).equals(mount)" in cb and 'getMethod("assemble")' in cb
-    rm = re.search(r"static int rebaseline\(.*?\) \{(.*?)\n\t\}\n", turret_src, re.S)
+    rm = re.search(r"static String rebaseline\(.*?\) \{(.*?)\n\t\}\n", turret_src, re.S)
     rb = rm.group(1) if rm else ""
-    field = 'getDeclaredField("initialMass")' in rb and "f.setDouble(be, mass)" in rb
-    return [(order, "taov:bringup-order", "炮座 assemble → 炮在 → companion → 量质量 → 重设 TAOV 满血质量"),
+    field = 'getDeclaredField("initialMass")' in rb and "f.setDouble(be, mass)" in rb and "!(mass > 1.0)" in rb
+    im = re.search(r"static double inertiaMass\(.*?\) \{(.*?)\n\t\}\n", turret_src, re.S)
+    live = bool(im) and "instanceof ServerShip s" in im.group(1) and "s.getInertiaData().getMass()" in im.group(1) \
+        and "VsPhysics.mass(" not in body
+    return [(live, "taov:mass-read-like-taov",
+             "质量按 TAOV ai_manager 的读法（ServerShip.getInertiaData().getMass()）；不用 VsPhysics.mass（VS 2.3 恒回 100000，10-31 实机把满血质量设成 100 t → 2 s 后 no mass）"),
+            (order, "taov:bringup-order", "炮座 assemble → 炮在 → companion → 量质量 → 重设 TAOV 满血质量"),
             (side, "taov:companion-follows-left-mount", "companion = leftDirection() 指向炮座的那个（TAOV tickServerController 同一格）"),
             (field, "taov:rebaseline-initial-mass", "ai_manager.initialMass ← 组装后的 VS 质量")]
 
@@ -304,9 +309,12 @@ SRC_MUTATIONS = [
     ("why-ignores-exception", WHY_JAVA, "if (createException != null && !createException.isEmpty()) return CREATE_EXCEPTION;", "", ["java:turret-why"]),
     ("taov-path-skips-bringup", BUILD_JAVA, "String why = GroundTaovTurret.bringUp(yard, ship, telYard, shipId);", "String why = null;",
      ["build:t72-takes-taov-path"]),
-    ("bringup-no-rebaseline", TURRET_JAVA, "int managers = rebaseline(yard, ship, after);", "int managers = 0;", ["taov:bringup-order"]),
-    ("bringup-mass-before-companion", TURRET_JAVA, "\t\tString companion = companion(yard, ship, mount);\n\t\tdouble after = VsPhysics.mass(ship);\n",
-     "\t\tdouble after = VsPhysics.mass(ship);\n\t\tString companion = companion(yard, ship, mount);\n", ["taov:bringup-order"]),
+    ("bringup-no-rebaseline", TURRET_JAVA, "String managers = rebaseline(yard, ship, after);", "String managers = \"skipped\";", ["taov:bringup-order"]),
+    ("bringup-mass-before-companion", TURRET_JAVA, "\t\tString companion = companion(yard, ship, mount);\n\t\tdouble after = inertiaMass(ship);\n",
+     "\t\tdouble after = inertiaMass(ship);\n\t\tString companion = companion(yard, ship, mount);\n", ["taov:bringup-order"]),
+    ("bringup-reads-vsphysics-mass", TURRET_JAVA, "\t\tdouble after = inertiaMass(ship);\n", "\t\tdouble after = VsPhysics.mass(ship);\n",
+     ["taov:mass-read-like-taov", "taov:bringup-order"]),
+    ("rebaseline-takes-any-mass", TURRET_JAVA, "!(mass > 1.0) || !Double.isFinite(mass)", "false", ["taov:rebaseline-initial-mass"]),
     ("companion-wrong-side", TURRET_JAVA, "p.relative(d).equals(mount)", "p.relative(d.getOpposite()).equals(mount)",
      ["taov:companion-follows-left-mount"]),
 ]

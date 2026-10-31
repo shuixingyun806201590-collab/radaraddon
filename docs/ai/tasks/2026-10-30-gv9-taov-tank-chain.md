@@ -101,3 +101,10 @@ GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create
 1. 战役线：`ground_ai` 开、站在坦克排附近 `/radar_ai ground spawn`；或单车 `/radar_gv3 spawn` 后 `/radar_gv3 target me`、`/radar_ai ground goto ~ ~ ~20`。
 2. 手动线：`/cai spawn default T72 ~ ~2 ~`（注意大写 T72）→ `/radar_gv3 adopt` → `/radar_gv3 target me` → `/radar_gv3 fire`。
 3. 看日志：`[GV-9] tank ship N: mount … assembled; companion assembled at …; hull mass A -> B kg, TAOV full-health mass reset on 1 ai_manager(s)`；`[GV-9] … mount laid at yaw … bore read back differs by …`；不应再出现 `.Mama, I just killed a ship(no mass)`；服务器卡顿时坦克不该再弹。
+
+## 9 阶段 3 实机复测（用户 10-31 `6d843012`，build `d81e2c5a`）
+- 通的：`/radar_gv3 spawn` 7 次都 `spawn … with mass: 18937.5` → `[GV-9] … mount assembled; companion assembled` → `build done`；`mount laid at yaw 0.0 pitch 0.0 (gun south); bore read back differs by yaw -0.0 pitch 0.0` = 炮座角与读回炮膛同一约定；船 13 按 `goto` 以 6 m/s 开出。
+- 不通的：每次约 2 s 后 `.Mama, I just killed a ship(no mass)`、6 s 后 `NO_MASS` 回池。同一行写着 `hull mass 100000 -> 100000 kg`：`VsPhysics.mass` 在 VS 2.3 恒回默认 100000（`Ship` 没有 `getMass()`），满血质量被设成 100 t。不重设也会死（约 11 t < 0.75 × 18.9 t），重设方向没错，读法错了。
+- 修复：`GroundTaovTurret.inertiaMass` = `ServerShip.getInertiaData().getMass()`（TAOV ai_manager / 我们的 mixin 同一读法，VS 同步更新）；读不到不重设；日志改为 `hull mass A -> B kg; TAOV full-health mass <旧> -> <新> kg on N ai_manager(s)`。
+- 测试：`test_ground_blueprint` 60/60、变异 22/22（新 `taov:mass-read-like-taov`；变异"改回 VsPhysics.mass""任何质量都重设"被抓）。编译：改动文件 0 错。
+- 复测看：那一行旧值应约 18938、新值约 11000（不是 100000）；之后不应出现 `no mass`。
