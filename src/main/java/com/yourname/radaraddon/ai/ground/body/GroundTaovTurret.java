@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
+import org.valkyrienskies.core.api.ships.ServerShip;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -23,7 +24,9 @@ import java.lang.reflect.Method;
  * {@code assemble()} here, in the same call, rather than on its next tick;</li>
  * <li>the hull's TAOV {@code ai_manager} full-health mass ({@code initialMass}) set to the mass now. TAOV takes it at spawn, while gun and
  * turret are still blocks, and writes the ship off below {@code massDeadline} (0.75) of it ("no mass": players on it killed, discarded
- * 6 s later); both contraptions leave the VS mass: 26 of the 63 blocks of the T72 (41%). Same call = no ai_manager tick in between.</li>
+ * 6 s later); both contraptions leave the VS mass: 26 of the 63 blocks of the T72 (41%). Same call = no ai_manager tick in between.
+ * The mass is read as the ai_manager reads it ({@link #inertiaMass}); VS updates it in the same call as the block change (TAOV logs
+ * "spawn … with mass" right after placing the schematic).</li>
  * </ol>
  * Companion and manager are TAOV classes reached by name (TAOV 0.7.2 compile jar / 0.7.21 in the pack). Server thread. Top-level class.
  */
@@ -42,7 +45,7 @@ public final class GroundTaovTurret {
 		if (!(be instanceof ICannonAccess acc)) {
 			return GroundTurretProbe.mountWhy(be, yard, mount);
 		}
-		double before = VsPhysics.mass(ship);
+		double before = inertiaMass(ship);
 		if (!acc.taov$isAssembled()) {
 			acc.taov$assemble();
 		}
@@ -50,11 +53,24 @@ public final class GroundTaovTurret {
 			return GroundTurretProbe.mountWhy(be, yard, mount);
 		}
 		String companion = companion(yard, ship, mount);
-		double after = VsPhysics.mass(ship);
-		int managers = rebaseline(yard, ship, after);
-		LOG.info("[GV-9] tank ship {}: mount {} assembled; companion {}; hull mass {} -> {} kg, TAOV full-health mass reset on {} ai_manager(s)",
+		double after = inertiaMass(ship);
+		String managers = rebaseline(yard, ship, after);
+		LOG.info("[GV-9] tank ship {}: mount {} assembled; companion {}; hull mass {} -> {} kg; TAOV full-health mass {}",
 				shipId, mount.toShortString(), companion, Math.round(before), Math.round(after), managers);
 		return null;
+	}
+
+	/**
+	 * VS mass exactly as TAOV's ai_manager reads it ({@code OnShipBlockEntity.mass()} = {@code LoadedServerShip.getInertiaData().getMass()},
+	 * also our MixinAIManagerCombatMass); NaN when the object is not a server ship. Not {@link VsPhysics#mass}: VS 2.3's {@code Ship} has no
+	 * {@code getMass()}, so that helper answers its 100000 default (10-31 log: "hull mass 100000 -> 100000", initialMass set to 100 t and
+	 * TAOV wrote the tank off 2 s later).
+	 */
+	static double inertiaMass(@Nullable Object ship) {
+		if (!(ship instanceof ServerShip s) || s.getInertiaData() == null) {
+			return Double.NaN;
+		}
+		return s.getInertiaData().getMass();
 	}
 
 	/** Assembles the companion that follows {@code mount}; returns a short state for the log. */
@@ -88,12 +104,13 @@ public final class GroundTaovTurret {
 		return "none beside the mount";
 	}
 
-	/** Sets {@code initialMass} of every TAOV ai_manager on the hull to {@code mass}; returns how many. */
-	static int rebaseline(ServerLevel yard, Object ship, double mass) {
+	/** Sets {@code initialMass} of every TAOV ai_manager on the hull to {@code mass} (not when the mass is unreadable); a short state for the log. */
+	static String rebaseline(ServerLevel yard, Object ship, double mass) {
 		Class<?> cls = load(MANAGER);
 		AABB box = VsPhysics.localBounds(ship);
-		if (cls == null || box == null || !(mass > 0)) {
-			return 0;
+		if (cls == null || box == null || !(mass > 1.0) || !Double.isFinite(mass)) {
+			LOG.warn("[GV-9] TAOV full-health mass not reset: {}", cls == null ? "ai_manager class missing" : box == null ? "no hull box" : "mass unreadable " + mass);
+			return "not reset";
 		}
 		Field f;
 		try {
@@ -101,22 +118,24 @@ public final class GroundTaovTurret {
 			f.setAccessible(true);
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			LOG.warn("[GV-9] ai_manager initialMass not reachable: {}", e.toString());
-			return 0;
+			return "not reachable";
 		}
 		int n = 0;
+		StringBuilder was = new StringBuilder();
 		for (BlockPos p : cells(box)) {
 			BlockEntity be = ExistingBlockEntities.get(yard, p);
 			if (!cls.isInstance(be)) {
 				continue;
 			}
 			try {
+				was.append(was.length() == 0 ? "" : ",").append(Math.round(f.getDouble(be)));
 				f.setDouble(be, mass);
 				n++;
 			} catch (IllegalAccessException | RuntimeException e) {
 				LOG.warn("[GV-9] ai_manager at {}: initialMass not set: {}", p.toShortString(), e.toString());
 			}
 		}
-		return n;
+		return n == 0 ? "not reset (no ai_manager)" : was + " -> " + Math.round(mass) + " kg on " + n + " ai_manager(s)";
 	}
 
 	private static Iterable<BlockPos> cells(AABB box) {
