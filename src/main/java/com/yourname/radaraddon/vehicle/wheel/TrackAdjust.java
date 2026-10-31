@@ -17,8 +17,10 @@ import net.minecraft.world.level.block.state.BlockState;
  *   <li>端格（车头格 = 诱导轮，车尾格 = 主动轮）：点顶面 = 上移 1 px，点朝外的端面 = 向外 1 px；潜行反向；</li>
  *   <li>任意一格点外侧面：整排换预设外形（默认 → 前伸 → 马克菱形 → 默认），潜行 = 整排拆 / 装侧裙；</li>
  *   <li>TR-6 F 中间格点顶面：整排悬挂在扭杆独立 / 平衡肘双轮转向架（{@link TrackBogie}）之间切换；</li>
+ *   <li>TU-1 A 中间格点底面：整排负重轮下移 1 px，潜行上移 1 px（{@link #setRowDrop}；端轮留在方块上）；按住左键连着调同端轮微调；</li>
  *   <li>端轮抬到挡泥板以上时自动拆整排侧裙（{@link TrackPose#fenderDyMax}）；端轮没降回去不许装。</li>
  * </ul>
+ * TU-1 A {@link #setRowDrop}：整排负重轮下移（扳手 / 以后别的界面共用）。
  */
 public final class TrackAdjust {
 	private TrackAdjust() {}
@@ -37,6 +39,10 @@ public final class TrackAdjust {
 		int type = TrackPose.cellType(state.getValue(TrackBlock.FRONT), state.getValue(TrackBlock.BACK));
 		if (type == TrackPose.MID && face == Direction.UP) {
 			toggleBogie(level, pos, be, player);
+			return true;
+		}
+		if (type == TrackPose.MID && face == Direction.DOWN) {
+			stepRowDrop(level, pos, be, sneak ? -1 : 1, player);
 			return true;
 		}
 		if (type != TrackPose.FRONT_END && type != TrackPose.REAR_END) {
@@ -86,6 +92,29 @@ public final class TrackAdjust {
 		boolean fits = presets[next][0] <= TrackPose.fenderDyMax(kind);
 		if (!fits || next == 0) setSkirt(level, row, fits);
 		tell(player, Component.translatable("radaraddon.track.preset", Component.translatable("radaraddon.track.preset." + next)));
+	}
+
+	/**
+	 * TU-1 A 服务端：{@code pos} 所在那一排履带的负重轮整排下移 {@code px}（夹在 {@link TrackPose#DROP_MIN}..{@link TrackPose#DROP_MAX}）：每格都设
+	 * （{@link TrackBlockEntity#setDrop}：存盘、同步、唤醒车，同 {@link #toggleBogie} 的写法）。不是活世界 / 不是履带格 → 什么都不做。
+	 */
+	public static void setRowDrop(Level level, BlockPos pos, int px) {
+		if (level == null || pos == null || level.isClientSide || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+		if (!(level.getBlockState(pos).getBlock() instanceof TrackBlock)) return;
+		int v = TrackPose.clampDrop(px);
+		for (BlockPos p : row(level, pos)) {
+			TrackBlockEntity t = cell(level, p);
+			if (t != null) t.setDrop(v);
+		}
+	}
+
+	/** TU-1 A 扳手点中间格底面：整排负重轮下移 {@code step} px（到头夹住并提示）；回显下移量（px / 格）。 */
+	private static void stepRowDrop(Level level, BlockPos pos, TrackBlockEntity be, int step, Player player) {
+		int want = be.dropPx() + step, v = TrackPose.clampDrop(want);
+		setRowDrop(level, pos, v);
+		String blocks = String.format(java.util.Locale.ROOT, "%.2f", v / 16.0);
+		tell(player, want != v ? Component.translatable("radaraddon.track.drop_limit", v, blocks, TrackPose.DROP_MIN, TrackPose.DROP_MAX)
+				: Component.translatable("radaraddon.track.drop", v, blocks));
 	}
 
 	/** TR-6 F 整排换悬挂样式（每格都记，{@link TrackBlockEntity#setBogie}）：扭杆独立 ↔ 平衡肘；回显能配成几组。 */

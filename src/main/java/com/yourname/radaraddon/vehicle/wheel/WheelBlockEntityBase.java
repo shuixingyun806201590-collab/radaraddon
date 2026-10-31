@@ -208,14 +208,18 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 				long now = System.nanoTime();
 				WheelVec down = pose != null ? pose.rot().apply(new WheelVec(0, -1, 0)) : new WheelVec(0, -1, 0);
 				WheelVec ownVel = pose != null ? pose.pointVelocity(anchor) : WheelVec.ZERO;
-				DeckSample deck = DeckGroundSampler.sample(level, id, anchor, heading, down, ownVel,
-						groundReach(), kind.travel + extensionNow(), now);
+				// TU-1 A 履带负重轮下移：探针窗口跟着轮心系往下（挂点沿船体"下"挪 sampleDrop，深度扣掉同样多）；不下移 = 原式
+				double sd = sampleDrop();
+				WheelVec sa = sd == 0.0 ? anchor : anchor.addScaled(down, sd);
+				double reach = sd == 0.0 ? kind.travel + extensionNow() : kind.travel + extensionNow() - sd;
+				DeckSample deck = DeckGroundSampler.sample(level, id, sa, heading, down, ownVel,
+						groundReach(), reach, now);
 				if (deck != null) {
 					ground = deck.ground();
 					deckId = deck.deckId();
 				} else {
-					ground = WheelGround.sample(groundProbe(anchor, ownVel.addScaled(heading, -speedAlong)), anchor, heading, speedAlong,
-							groundReach(), kind.travel + extensionNow(), now, stepAssistMax(speedAlong), kind.isTrack(), sampleHalfWidth());
+					ground = WheelGround.sample(groundProbe(sa, ownVel.addScaled(heading, -speedAlong)), sa, heading, speedAlong,
+							groundReach(), reach, now, stepAssistMax(speedAlong), kind.isTrack(), sampleHalfWidth());
 					deckId = 0;
 				}
 				idleTicks = 0;
@@ -356,6 +360,14 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** TR-3 地形条带沿车头两头至少采多远（m）：默认轮半径；履带格按接地外形（{@link TrackPose#shoeReach}）。 */
 	protected double groundReach() {
 		return kind().radius;
+	}
+
+	/**
+	 * TU-1 A 地形条带（与甲板射线）的探针挂点沿船体"下"再挪多少 m、深度同样扣掉（窗口跟着轮心系走）：默认 0 = 原式；履带格 = 负重轮下移
+	 * （{@code TrackBlockEntity.sampleDrop}）。
+	 */
+	protected double sampleDrop() {
+		return 0.0;
 	}
 
 	/** TR-4 本格挂着的那艘船的车轮控制器（服务端；没在船上 = null）。 */

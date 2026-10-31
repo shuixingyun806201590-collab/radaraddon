@@ -82,25 +82,32 @@ public final class TrackBones {
 		// 主动轮：跟履带板咬合的转角（没有臂：歪的轴按车头方向）
 		b.set(SPROCKET, p.sprocketPosY, p.sprocketPosZ, Double.isFinite(sprocketTurn) ? (right ? -sprocketTurn : sprocketTurn) : p.sprocketRotX, !spr);
 		if (endTilt && spr) b.tilt(SPROCKET, -1.0, 0.0);
-		// TR-6 F 平衡肘（组内车头格画整组）
+		// TR-6 F 平衡肘（组内车头格画整组）；TU-1 A 负重轮下移：整组跟负重轮往下平移
 		boolean nb = bogie == null;
-		b.set(BOGIE_BRACKET, nb ? 0.0 : bogie[0], nb ? 0.0 : bogie[1], 0.0, nb);
-		b.set(BOGIE_ARM_F, nb ? 0.0 : bogie[2], nb ? 0.0 : bogie[3], nb ? 0.0 : bogie[4], nb);
+		double dr = p.roadDrop;
+		b.set(BOGIE_BRACKET, nb ? 0.0 : down(bogie[0], dr), nb ? 0.0 : bogie[1], 0.0, nb);
+		b.set(BOGIE_ARM_F, nb ? 0.0 : down(bogie[2], dr), nb ? 0.0 : bogie[3], nb ? 0.0 : bogie[4], nb);
 		b.scaleZ[BOGIE_ARM_F] = nb ? 1.0 : bogie[5];
-		b.set(BOGIE_ARM_R, nb ? 0.0 : bogie[6], nb ? 0.0 : bogie[7], nb ? 0.0 : bogie[8], nb);
+		b.set(BOGIE_ARM_R, nb ? 0.0 : down(bogie[6], dr), nb ? 0.0 : bogie[7], nb ? 0.0 : bogie[8], nb);
 		b.scaleZ[BOGIE_ARM_R] = nb ? 1.0 : bogie[9];
-		b.set(BOGIE_SPRING, nb ? 0.0 : bogie[10], nb ? 0.0 : bogie[11], nb ? 0.0 : bogie[12], nb);
+		b.set(BOGIE_SPRING, nb ? 0.0 : down(bogie[10], dr), nb ? 0.0 : bogie[11], nb ? 0.0 : bogie[12], nb);
 		b.scaleZ[BOGIE_SPRING] = nb ? 1.0 : bogie[13];
-		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住
+		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住（TU-1 A 负重轮那两根跟着负重轮下移，
+		// 方块与下移的负重轮之间不画吊架；曲柄那根在端轮上，不动）
 		boolean strut = p.hydroPx > TrackPose.STRUT_MIN;
 		double sl = strut ? p.hydroPx + TrackPose.STRUT_UP : 1.0, bh = nb ? 0.0 : -bogie[0];
-		b.set(ROAD_STRUT, 0.0, p.roadArmPosZ, TrackPose.STRUT_ROT, !strut || noArm);
+		b.set(ROAD_STRUT, down(0.0, dr), p.roadArmPosZ, TrackPose.STRUT_ROT, !strut || noArm);
 		b.scaleZ[ROAD_STRUT] = sl;
 		b.set(IDLER_STRUT, p.idlerArmPosY + p.hydroPx, p.idlerArmPosZ, TrackPose.STRUT_ROT, !strut || !front);
 		b.scaleZ[IDLER_STRUT] = sl;
-		b.set(BOGIE_STRUT, 0.0, nb ? 0.0 : bogie[1], TrackPose.STRUT_ROT, bh <= TrackPose.STRUT_MIN);
+		b.set(BOGIE_STRUT, down(0.0, dr), nb ? 0.0 : bogie[1], TrackPose.STRUT_ROT, bh <= TrackPose.STRUT_MIN);
 		b.scaleZ[BOGIE_STRUT] = bh > TrackPose.STRUT_MIN ? bh + TrackPose.STRUT_UP : 1.0;
 		return b;
+	}
+
+	/** TU-1 A 负重轮那一组的 posY 往下平移 dr px（dr = 0 原值逐位不动）。 */
+	private static double down(double y, double dr) {
+		return dr == 0.0 ? y : y - dr;
 	}
 
 	/**

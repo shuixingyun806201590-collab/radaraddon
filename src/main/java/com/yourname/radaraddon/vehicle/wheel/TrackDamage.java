@@ -68,6 +68,14 @@ public final class TrackDamage {
 	 * @param dz   端轮向排外偏移 px
 	 */
 	public static int part(WheelKind kind, int type, int dy, int dz, double s, double y) {
+		return part(kind, type, dy, dz, 0, s, y);
+	}
+
+	/**
+	 * 同上；TU-1 A {@code dropPx} = 负重轮整排下移 px：端轮仍在方块里（按扳手 dy），负重轮圆在 {@code HUB_Y − D}、端格有没有负重轮按
+	 * {@link TrackPose#loopDy}（下移大了方块里只剩端轮 / 履带板可打）。
+	 */
+	public static int part(WheelKind kind, int type, int dy, int dz, int dropPx, double s, double y) {
 		boolean end = type == TrackPose.FRONT_END || type == TrackPose.REAR_END || type == TrackPose.SINGLE;
 		if (end) {
 			boolean front = type == TrackPose.FRONT_END;
@@ -76,9 +84,10 @@ public final class TrackDamage {
 			double er = TrackPose.endWheelR(kind, front);
 			if (Math.hypot(s - es, y - ey) <= er) return END;
 		}
+		int drop = TrackPose.clampDrop(dropPx);
 		boolean road = type == TrackPose.MID || end && type != TrackPose.SINGLE
-				&& TrackPose.endRoad(kind, type == TrackPose.FRONT_END, dy, dz);
-		if (road && Math.hypot(s, y - TrackPose.HUB_Y) <= TrackPose.roadRadius(kind) * 16.0) return ROAD;
+				&& TrackPose.endRoad(kind, type == TrackPose.FRONT_END, TrackPose.loopDy(dy, drop), dz);
+		if (road && Math.hypot(s, y - (drop == 0 ? TrackPose.HUB_Y : TrackPose.HUB_Y - drop)) <= TrackPose.roadRadius(kind) * 16.0) return ROAD;
 		return BELT;
 	}
 
@@ -136,9 +145,14 @@ public final class TrackDamage {
 
 	/** TR-5 光负重轮接地外形每个圆的最大压缩（与 {@link #bareShoe} 对应，同 {@link TrackPose#shoeCaps}）。 */
 	public static double[] bareShoeCaps(WheelKind kind, int type, int dy, int dz, boolean skirt) {
+		return bareShoeCaps(kind, type, dy, dz, skirt, 0);
+	}
+
+	/** 同上，TU-1 A 负重轮下移 {@code dropPx}：有没有负重轮按 {@link TrackPose#loopDy}，端轮上限按扳手 dy（挡泥板在方块上）。 */
+	public static double[] bareShoeCaps(WheelKind kind, int type, int dy, int dz, boolean skirt, int dropPx) {
 		if (type == TrackPose.SINGLE) return null;
 		double sc = kind.sag * kind.travel;
-		boolean road = type == TrackPose.MID || TrackPose.endRoad(kind, type == TrackPose.FRONT_END, dy, dz);
+		boolean road = type == TrackPose.MID || TrackPose.endRoad(kind, type == TrackPose.FRONT_END, TrackPose.loopDy(dy, dropPx), dz);
 		return new double[]{sc + (road ? TrackPose.suspMax(kind) : TrackPose.endCapPx(kind, dy, skirt)) / 16.0};
 	}
 

@@ -1840,6 +1840,8 @@
   "radaraddon.track.idler": "诱导轮",
   "radaraddon.track.sprocket": "主动轮",
   "radaraddon.track.adjust": "%1$s：上移 %2$s px，外移 %3$s px（越障 %4$s 格）",
+  "radaraddon.track.drop": "负重轮下移 %1$s px（%2$s 格）",
+  "radaraddon.track.drop_limit": "负重轮下移 %1$s px（%2$s 格）：已到头（%3$s..%4$s px）",
   "radaraddon.track.end_only": "只能微调车头格（诱导轮）或车尾格（主动轮）；扳手左键点中间格顶面换悬挂（扭杆独立 / 平衡肘），点外侧面换履带外形",
   "radaraddon.track.preset": "履带外形：%s",
   "radaraddon.track.preset.0": "默认",

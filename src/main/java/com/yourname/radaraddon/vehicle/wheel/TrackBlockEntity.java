@@ -54,6 +54,9 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * 扳手修时捡回去）。R1：耐久打到 0 那一发按弹的动量打飞（{@link TrackWheelKick}），同一发断这一排，断口在那只端轮的弧上。
  * TR-6 H R1 ③ 履带耐久按块记、跟着履带转（{@link TrackPlates}，排尾格；新 NBT 键 {@code TrackPlateDmg} / {@code TrackBeltPhase}）：
  * 打哪块伤哪块，哪块到 0 断在它此刻的位置；本格 {@code TrackBeltHp} 只剩"断在这格"（0）与老档折算前的值。
+ * TU-1 A 负重轮整排下移（新 NBT 键 {@code TrackDropPx}，{@link TrackPose#DROP_MIN}..{@link TrackPose#DROP_MAX} px，只在非 0 时写；整排同值、同步；
+ * 扳手左键中间格底面调，{@link TrackAdjust}）：各格负重轮连同物理接地往下平移 D（{@link #extensionNow} 多加 D），端轮（诱导轮 / 主动轮）留在方块上
+ * （环带 / 接地外形里按 {@link TrackPose#loopDy}）。环带系 ↔ 方块 / 船坞坐标互换处按 {@link #gearBaseY}；端轮轮心 {@link #endHubPx} 仍是方块系。
  */
 public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEntity {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -67,6 +70,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	private int endDy, endDz;
 	/** TR-6 F 本排悬挂样式 = 平衡肘（整排同值）；bogieKnown = 读到过 / 设过（新放的格第一次服务端 tick 照同排相邻格抄一份）。 */
 	private boolean bogie, bogieKnown;
+	/** TU-1 A 负重轮整排下移 px（{@link TrackPose#clampDrop}，整排同值）；dropKnown = 读过档 / 设过（新放的格第一次服务端 tick 照同排相邻格抄一份）。 */
+	private int dropPx;
+	private boolean dropKnown;
 	/**
 	 * TR-3 液气悬挂：升高目标 / 当前 m（TR-6 E 起服务端按顶面红石 × 本格行程比例算目标，交给物理当支柱伸出量；客户端画面跟同步值平滑）。
 	 * TR-6 E 本格行程比例 −1..+1（新 NBT 键 {@code TrackHydroGain}，存盘 + 同步，见 {@link TrackHydro}）；{@code hydroCh} = TR-3 旧通道响应，
@@ -277,7 +283,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (rowCells <= 1) return WheelTuning.STEP_ASSIST_MAX;
 		boolean fwd = speedAlong >= 0.0;
 		BlockEntity be = level.getBlockEntity(fwd ? frontPos : leaderPos);
-		int dy = be instanceof TrackBlockEntity t ? t.endDy : 0;
+		// TU-1 A 端轮留在方块上、负重轮下移：端轮离地高 = 环带系 dy（loopDy）
+		int dy = be instanceof TrackBlockEntity t ? TrackPose.loopDy(t.endDy, t.dropPx) : 0;
 		// TR-6 H 那头端轮掉了：没有抬高的端轮帮着越障，按原台阶辅助 1 格
 		if (be instanceof TrackBlockEntity t && t.endGone) return WheelTuning.STEP_ASSIST_MAX;
 		return TrackPose.climbBlocks(kind, fwd, dy);
@@ -288,11 +295,13 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		BlockState s = getBlockState();
 		if (!(s.getBlock() instanceof TrackBlock)) return null;
 		int type = TrackPose.cellType(s.getValue(TrackBlock.FRONT), s.getValue(TrackBlock.BACK));
+		// TU-1 A 外形相对（下移了的）本格轮心：端轮按环带系 dy（留在方块上）
+		int ld = TrackPose.loopDy(endDy, dropPx);
 		// TR-4 履带甩掉了 / TR-5 断带正在往地上铺：光负重轮（没有负重轮的端格 = 端轮）接地
-		if (beltOff || rowLaying()) return TrackDamage.bareShoe(kind, type, endDy, endDz);
+		if (beltOff || rowLaying()) return TrackDamage.bareShoe(kind, type, ld, endDz);
 		// TR-6 H 端轮掉了：端轮圆换成环带那头的松垂折回圆（画面同一个圆）
-		if (endGone) return TrackSlackEnd.shoe(kind, type, endDy, endDz);
-		return TrackPose.shoe(kind, type, endDy, endDz);
+		if (endGone) return TrackSlackEnd.shoe(kind, type, ld, endDz);
+		return TrackPose.shoe(kind, type, endDy, endDz, dropPx);
 	}
 
 	/** TR-5 本格接地外形每个圆的最大压缩（{@link TrackPose#shoeCaps}：画面减震 / 端轮上限 = 物理上限，环带与接地外形同形）。 */
@@ -301,9 +310,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (!(s.getBlock() instanceof TrackBlock)) return null;
 		int type = TrackPose.cellType(s.getValue(TrackBlock.FRONT), s.getValue(TrackBlock.BACK));
 		boolean skirt = s.hasProperty(TrackBlock.SKIRT) && s.getValue(TrackBlock.SKIRT);
-		if (beltOff || rowLaying()) return TrackDamage.bareShoeCaps(kind, type, endDy, endDz, skirt);
-		if (endGone) return TrackSlackEnd.shoeCaps(kind, type, endDy, endDz, skirt);
-		return TrackPose.shoeCaps(kind, type, endDy, endDz, skirt);
+		if (beltOff || rowLaying()) return TrackDamage.bareShoeCaps(kind, type, endDy, endDz, skirt, dropPx);
+		if (endGone) return TrackSlackEnd.shoeCaps(kind, type, TrackPose.loopDy(endDy, dropPx), endDz, skirt);
+		return TrackPose.shoeCaps(kind, type, endDy, endDz, skirt, dropPx);
 	}
 
 	/** 本格种类（{@link TrackPose#MID} / FRONT_END / REAR_END / SINGLE）。 */
@@ -316,6 +325,12 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	@Override
 	protected double groundReach() {
 		return TrackPose.shoeReach(kind, shoe());
+	}
+
+	/** TU-1 A 地形条带按下移了的轮心系采（探针窗口跟着负重轮往下，不把轮子与方块之间的树冠 / 悬空方块当地面）。 */
+	@Override
+	protected double sampleDrop() {
+		return TrackPose.dropM(activeDrop());
 	}
 
 	@Override
@@ -361,6 +376,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		tag.putInt("TrackEndDy", endDy);
 		tag.putInt("TrackEndDz", endDz);
 		tag.putByte("TrackBogie", (byte) (bogie ? 1 : 0));
+		// TU-1 A 新键：只在下沉时写（默认 0 的档与同步包与原来逐字节相同）
+		if (dropPx != 0) tag.putInt("TrackDropPx", dropPx);
 		tag.putDouble("TrackHydroTarget", hydroTarget);
 		tag.putDouble("TrackHydroNow", hydroNow);
 		tag.putByteArray("TrackHydroCh", hydroCh.clone());
@@ -407,6 +424,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		// TR-6 F 新键：老档没有 = 扭杆独立
 		bogie = tag.getByte("TrackBogie") != 0;
 		if (tag.contains("TrackBogie")) bogieKnown = true;
+		// TU-1 A 新键：老档 / 没写（= 0）= 不下沉
+		dropPx = TrackPose.clampDrop(tag.getInt("TrackDropPx"));
+		if (!clientPacket) dropKnown = true;
 		hydroTarget = TrackPose.clampHydro(kind, tag.getDouble("TrackHydroTarget"));
 		setHydroNow(tag.getDouble("TrackHydroNow"));
 		byte[] ch = tag.getByteArray("TrackHydroCh");
@@ -533,6 +553,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			}
 		} else {
 			if (!bogieKnown) inheritBogie();
+			if (!dropKnown) inheritDrop();
 			stepHydro();
 			if (isLeader()) {
 				stepRow();
@@ -626,11 +647,13 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		int n = rowCells();
 		TrackBlockEntity front = n > 1 ? rowCell(0) : this;
 		if (front == null) return false;
-		long key = ((long) n << 32) ^ ((long) (front.endDy & 0xff) << 24) ^ ((front.endDz & 0xff) << 16) ^ ((endDy & 0xff) << 8) ^ (endDz & 0xff);
+		// TU-1 A 环带系 dy（端轮留在方块上、负重轮下移）可到 32 + 512：键按 16 位放（原来 8 位，端轮 dy 范围内与原来同样一一对应）
+		int dyF = TrackPose.loopDy(front.endDy, front.dropPx), dyR = TrackPose.loopDy(endDy, dropPx);
+		long key = ((long) n << 48) | ((long) (dyF & 0xffff) << 32) | ((long) (front.endDz & 0xff) << 24) | ((long) (dyR & 0xffff) << 8) | (endDz & 0xff);
 		if (key != restKey) {
 			restKey = key;
-			restCount = TrackLoop.linkCount(kind, n, front.endDy, front.endDz, endDy, endDz);
-			restStepPx = TrackPlates.restStep(kind, n, front.endDy, front.endDz, endDy, endDz);
+			restCount = TrackLoop.linkCount(kind, n, dyF, front.endDz, dyR, endDz);
+			restStepPx = TrackPlates.restStep(kind, n, dyF, front.endDz, dyR, endDz);
 		}
 		return true;
 	}
@@ -746,7 +769,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		Direction f = l.getBlockState().getValue(TrackBlock.FACING);
 		WheelVec a = l.anchorShip(kind, new WheelVec(f.getStepX(), 0, f.getStepZ()));
-		double bx = -f.getStepX(), bz = -f.getStepZ(), y0 = l.worldPosition.getY();
+		// TU-1 A 环带在行走机构系：命中点 / 断口提示按下沉后的原点换算
+		double bx = -f.getStepX(), bz = -f.getStepZ(), y0 = l.gearBaseY();
 		int k = p.hit(lp, (at.y - y0) * 16.0, ((at.x - a.x) * bx + (at.z - a.z) * bz) * 16.0, dmg);
 		l.setChanged();
 		if (l != this) l.sendData();
@@ -835,7 +859,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		int n = rowCells();
 		double[] us = new double[n];
 		boolean[] lost = new boolean[n];
-		int dyF = 0, dzF = 0;
+		int dyF = 0, dzF = 0, lyF = 0;
 		boolean skirtF = false, goneF = false;
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? this : rowCell(i);
@@ -844,15 +868,18 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			lost[i] = n > 1 && !(c.roadHp > 0);
 			if (i == 0) {
 				dyF = c.endDy;
+				lyF = TrackPose.loopDy(c.endDy, c.dropPx);
 				dzF = c.endDz;
 				skirtF = c.skirt();
 				goneF = n > 1 && c.endGone;
 			}
 		}
+		// 端轮随本格减震上下（挡泥板在方块上：按扳手 dy 截）；环带在环带系（TU-1 A 端轮 dy 按 loopDy）
 		double liftF = TrackPose.endLift(kind, dyF, us[0], skirtF), liftR = TrackPose.endLift(kind, endDy, us[n - 1], skirt());
+		int lyR = TrackPose.loopDy(endDy, dropPx);
 		// TR-6 H：端轮打掉了的那头断带链条不绕它（环带照常给有端轮的那一版做弧长记账）
-		if (u != null) u.row(us, lost, dyF, dzF, endDy, endDz, liftF, liftR, goneF, n > 1 && endGone);
-		return TrackLoop.of(kind, us, dyF, dzF, endDy, endDz, liftF, liftR, lost);
+		if (u != null) u.row(us, lost, lyF, dzF, lyR, endDz, liftF, liftR, goneF, n > 1 && endGone);
+		return TrackLoop.of(kind, us, lyF, dzF, lyR, endDz, liftF, liftR, lost);
 	}
 
 	private boolean skirt() {
@@ -868,19 +895,19 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		int n = rowCells();
 		TrackBlockEntity front = n > 1 ? rowCell(0) : this;
 		if (front == null) return -1;
-		return TrackLoop.linkCount(kind, n, front.endDy, front.endDz, endDy, endDz);
+		return TrackLoop.linkCount(kind, n, TrackPose.loopDy(front.endDy, front.dropPx), front.endDz, TrackPose.loopDy(endDy, dropPx), endDz);
 	}
 
 	/**
-	 * TR-5 排架（{@link TrackUnwind} 口径，世界系）：环带 (y, z) 的世界点 = O + U·y/16 + B·z/16，O = 本格挂点正下方方块底面高、U = 车身上、
-	 * B = 车尾方向。船坞 → 世界走 {@link VsPhysics}（{@code render} = 客户端画面插值位姿）；不在船上 = 船坞坐标就是世界坐标。
+	 * TR-5 排架（{@link TrackUnwind} 口径，世界系）：环带 (y, z) 的世界点 = O + U·y/16 + B·z/16，O = 本格挂点正下方方块底面高（TU-1 A 再减下沉，
+	 * {@link #gearBaseY}）、U = 车身上、B = 车尾方向。船坞 → 世界走 {@link VsPhysics}（{@code render} = 客户端画面插值位姿）；不在船上 = 船坞坐标就是世界坐标。
 	 */
 	@Nullable
 	public double[] unwindFrame(boolean render) {
 		if (level == null || !(getBlockState().getBlock() instanceof TrackBlock)) return null;
 		Direction f = getBlockState().getValue(TrackBlock.FACING);
 		WheelVec a = anchorShip(kind, new WheelVec(f.getStepX(), 0, f.getStepZ()));
-		Vec3 o = new Vec3(a.x, worldPosition.getY(), a.z), up = new Vec3(0, 1, 0), back = new Vec3(-f.getStepX(), 0, -f.getStepZ());
+		Vec3 o = new Vec3(a.x, gearBaseY(), a.z), up = new Vec3(0, 1, 0), back = new Vec3(-f.getStepX(), 0, -f.getStepZ());
 		Object ship = VsPhysics.isLiveLevel(level) ? VsPhysics.shipAt(level, worldPosition) : null;
 		if (ship != null) {
 			Vec3 wo = VsPhysics.pointToWorld(ship, o, render), wu = VsPhysics.directionToWorld(ship, up, render),
@@ -915,7 +942,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** TR-6 H 本格端轮掉了、这格又没剩轮子（单独一格 / 光负重轮时没有端格负重轮，{@link TrackSlackEnd#wheelless}）→ 不接地。 */
 	private int goneLost(TrackBlockEntity l) {
 		boolean bare = beltOff || l.unwind != null && l.unwind.state() >= TrackUnwind.LAYING;
-		return endGone && TrackSlackEnd.wheelless(kind, cellType(), endDy, endDz, bare) ? WheelCommand.TRACK_LOST : 0;
+		return endGone && TrackSlackEnd.wheelless(kind, cellType(), TrackPose.loopDy(endDy, dropPx), endDz, bare) ? WheelCommand.TRACK_LOST : 0;
 	}
 
 	// ---- TR-6 F 平衡肘（整排样式） ----
@@ -952,6 +979,48 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		TrackBlockEntity src = a instanceof TrackBlockEntity t && t.bogieKnown ? t : b instanceof TrackBlockEntity t2 && t2.bogieKnown ? t2 : null;
 		if (src != null && src.bogie) setBogie(true);
 		if (src != null && !src.tune().equals(tune())) applyTune(src.tune());  // TU-1：调校也照邻格抄（不然补的那格比整排软 / 滑）
+	}
+
+	// ---- TU-1 A 整排下沉 ----
+
+	/** 本格存的负重轮下移 px（整排同值；客户端 = 同步来的）。 */
+	public int dropPx() {
+		return dropPx;
+	}
+
+	/** 实际起作用的负重轮下移 px：单独一格（整圈只绕主动轮、没有负重轮，主动轮留在方块上）不下移。 */
+	public int activeDrop() {
+		return cellType() == TrackPose.SINGLE ? 0 : dropPx;
+	}
+
+	/** 服务端：设本格负重轮下移（{@link TrackPose#clampDrop}；整排每格都设，{@link TrackAdjust#setRowDrop}），存盘、同步、唤醒车；返回是否变了。 */
+	public boolean setDrop(int px) {
+		dropKnown = true;
+		int v = TrackPose.clampDrop(px);
+		if (v == dropPx) return false;
+		dropPx = v;
+		setChanged();
+		sendData();
+		long ship = boundShipId();
+		if (ship > 0) VsPhysics.wakeById(ship);
+		return true;
+	}
+
+	/** 环带系 / 物理轮心系原点在船坞坐标里的高（{@link TrackPose#gearBase}：方块底面 − 负重轮下移；不下移 = 方块底面）。 */
+	public double gearBaseY() {
+		return TrackPose.gearBase(worldPosition.getY(), activeDrop());
+	}
+
+	/** 新放的格（没读过档）：照同排相邻格（先车头方向、再车尾方向，要已经定了的）抄一份负重轮下移，只做一次。 */
+	private void inheritDrop() {
+		dropKnown = true;
+		BlockState s = getBlockState();
+		if (!(s.getBlock() instanceof TrackBlock)) return;
+		Direction f = s.getValue(TrackBlock.FACING);
+		BlockEntity a = s.getValue(TrackBlock.FRONT) ? level.getBlockEntity(worldPosition.relative(f)) : null;
+		BlockEntity b = s.getValue(TrackBlock.BACK) ? level.getBlockEntity(worldPosition.relative(f.getOpposite())) : null;
+		TrackBlockEntity src = a instanceof TrackBlockEntity t && t.dropKnown ? t : b instanceof TrackBlockEntity t2 && t2.dropKnown ? t2 : null;
+		if (src != null && src.dropPx != 0) setDrop(src.dropPx);
 	}
 
 	/** 本格在本排是第几格（0 = 车头格 … rowCells−1 = 排尾格）。 */
@@ -1045,6 +1114,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	 */
 	private Vec3 endArcPoint(Vec3 at) {
 		Direction f = getBlockState().getValue(TrackBlock.FACING);
+		// endHubPx 是方块系（TU-1 A 端轮留在方块上）：命中点按方块底面换
 		double bx = -f.getStepX(), bz = -f.getStepZ(), ox = worldPosition.getX() + 0.5, oy = worldPosition.getY(), oz = worldPosition.getZ() + 0.5;
 		double hy = (at.y - oy) * 16.0, hz = ((at.x - ox) * bx + (at.z - oz) * bz) * 16.0;
 		double[] c = endHubPx();
@@ -1151,7 +1221,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			c.breakHint = null;
 		}
 		if (hint != null) {
-			double y = (hint.y - worldPosition.getY()) * 16.0, z = ((hint.x - a.x) * -f.getStepX() + (hint.z - a.z) * -f.getStepZ()) * 16.0;
+			double y = (hint.y - gearBaseY()) * 16.0, z = ((hint.x - a.x) * -f.getStepX() + (hint.z - a.z) * -f.getStepZ()) * 16.0;
 			return TrackUnwind.nearestFraction(lp, n, y, z);
 		}
 		return TrackUnwind.topFraction(lp, n, Math.max(0, cell));
@@ -1181,7 +1251,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (front == null) front = this;
 		Direction f = getBlockState().getValue(TrackBlock.FACING);
 		WheelVec a = front.anchorShip(kind, new WheelVec(f.getStepX(), 0, f.getStepZ()));
-		Vec3 startShip = new Vec3(a.x, a.y - kind.travel * (1.0 - kind.sag) - kind.radius, a.z);
+		Vec3 startShip = new Vec3(a.x, a.y - kind.travel * (1.0 - kind.sag) - kind.radius - TrackPose.dropM(front.activeDrop()), a.z);
 		Vec3 start = TrackDamageFx.world(level, front.worldPosition, startShip);
 		Object ship = VsPhysics.shipAt(level, worldPosition);
 		Vec3 back = new Vec3(-f.getStepX(), 0, -f.getStepZ());
@@ -1193,7 +1263,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (dl < 1e-6) { dx = -f.getStepX(); dz = -f.getStepZ(); dl = 1.0; }
 		dx /= dl;
 		dz /= dl;
-		int count = Math.max(4, TrackLoop.linkCount(kind, n, front.endDy, front.endDz, endDy, endDz));
+		int count = Math.max(4, TrackLoop.linkCount(kind, n, TrackPose.loopDy(front.endDy, front.dropPx), front.endDz, TrackPose.loopDy(endDy, dropPx), endDz));
 		WheelLevelProbe probe = new WheelLevelProbe(level);
 		double[] hs = new double[count];
 		double base = Double.NaN, last = start.y;
@@ -1344,9 +1414,10 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 
 	// ---- TR-3 液气悬挂 ----
 
+	/** 交给物理的支柱伸出量 = 液气升高 + TU-1 A 负重轮下移（{@link TrackPose#extension}；{@code WheelCommand.extension} 跟着走）。 */
 	@Override
 	protected double extensionNow() {
-		return hydroNow;
+		return TrackPose.extension(hydroNow, activeDrop());
 	}
 
 	/**
@@ -1432,11 +1503,11 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 
 	// ---- 客户端特效用（client.TrackEffects） ----
 
-	/** 接地点（船坞坐标；按画面减震）：轮心 = 挂点下 (行程 − 压缩) + 液气升高，再下一个接地半径。 */
+	/** 接地点（船坞坐标；按画面减震）：轮心 = 挂点下 (行程 − 压缩) + 液气升高（+ TU-1 A 负重轮下移），再下一个接地半径。 */
 	public WheelVec contactShip() {
 		Direction f = getBlockState().getValue(TrackBlock.FACING);
 		WheelVec a = anchorShip(kind, new WheelVec(f.getStepX(), 0, f.getStepZ()));
-		return new WheelVec(a.x, a.y - (kind.travel - dispComp) - kind.radius - hydroShown, a.z);
+		return new WheelVec(a.x, a.y - (kind.travel - dispComp) - kind.radius - hydroShown - TrackPose.dropM(activeDrop()), a.z);
 	}
 
 	/** 服务端最近一次说本格接地。 */
@@ -1547,10 +1618,11 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return cache;
 	}
 
-	/** 渲染剔除框：端轮挪出去最多约 1.5 格、抬高最多 2 格 + 履带；排尾格画整圈履带，再沿车头方向盖住整排。 */
+	/** 渲染剔除框：端轮挪出去最多约 1.5 格、抬高最多 2 格 + 履带；TU-1 A 负重轮下移时往下多扩下移量；排尾格画整圈履带，再沿车头方向盖住整排。 */
 	@Override
 	public AABB getRenderBoundingBox() {
 		AABB box = new AABB(getBlockPos()).inflate(1.75, 2.75, 1.75);
+		if (activeDrop() > 0) box = box.expandTowards(0, -TrackPose.dropM(activeDrop()), 0);
 		if (level != null && isLeader() && getBlockState().getBlock() instanceof TrackBlock) {
 			int n = rowCells() - 1;
 			Direction f = getBlockState().getValue(TrackBlock.FACING);

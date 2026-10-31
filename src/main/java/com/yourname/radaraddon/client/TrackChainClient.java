@@ -81,9 +81,10 @@ public final class TrackChainClient {
 				dzF = c.endDz();
 			}
 		}
-		int dyR = lead.endDy(), dzR = lead.endDz();
+		int dyR = lead.endDy(), dzR = lead.endDz(), drop = lead.activeDrop();
 		double liftF = TrackPose.endLift(kind, dyF, us[0], fender[0]), liftR = TrackPose.endLift(kind, dyR, us[n - 1], fender[n - 1]);
-		chain.apply(loop, kind, us, dyF, dzF, dyR, dzR, liftF, liftR, fender, dist, count, ys, zs, rots);
+		// TU-1 A 负重轮下移：环带系里端轮 dy = loopDy、挡泥板高出 D（同 TrackRenderer.layoutLoop）
+		chain.apply(loop, kind, us, TrackPose.loopDy(dyF, drop), dzF, TrackPose.loopDy(dyR, drop), dzR, liftF, liftR, fender, drop, dist, count, ys, zs, rots);
 	}
 
 	/**

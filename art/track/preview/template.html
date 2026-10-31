@@ -109,6 +109,8 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
       <div class="field"><label for="dzF">诱导轮 ←</label><input type="range" id="dzF" step="1"><output id="dzFOut"></output></div>
       <div class="field"><label for="dyR">主动轮 ↑</label><input type="range" id="dyR" step="1"><output id="dyROut"></output></div>
       <div class="field"><label for="dzR">主动轮 →</label><input type="range" id="dzR" step="1"><output id="dzROut"></output></div>
+      <div class="field"><label for="drop">负重轮下移</label><input type="range" id="drop" step="1"><output id="dropOut"></output></div>
+      <p class="note">负重轮下移（TU-1，扳手左键点中间格底面，潜行反向）：整排负重轮连同扭杆 / 平衡肘 / 液气往下平移，诱导轮、主动轮留在方块上，履带从高处的端轮斜着下到负重轮；车身抬高，方块（安装板 / 侧裙 / 挡泥板）可以埋进车体，中间不画吊架。</p>
       <span class="label">损伤（TR-4，同游戏画面）</span>
       <div class="row" role="group" aria-label="损伤">
         <button class="btn" data-dmg="ok" aria-pressed="true">完好</button>
@@ -656,10 +658,11 @@ function loopRest(lp, z, r) {
     if (s >= lp.bottom) return best;
   }
 }
-function pose(kind, comp, d, right, front, back, off, skirt) {
-  const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16;
+// TU-1 drop = 负重轮整排下移 px（TrackPose.of 同式）：负重轮 / 摆臂 / 端头 / 支柱往下 drop，端轮 / 曲柄 / 撑臂不动，端格画不画负重轮按 dy + drop
+function pose(kind, comp, d, right, front, back, off, skirt, drop) {
+  const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16, dl = drop || 0;
   const [dy, dz] = off, single = type === SINGLE, lift = endLift(kind, dy, u, skirt);
-  const road = type === MID || ((type === FRONT_END || type === REAR_END) && endRoad(kind, type === FRONT_END, dy, dz));
+  const road = type === MID || ((type === FRONT_END || type === REAR_END) && endRoad(kind, type === FRONT_END, dy + dl, dz));
   // TR-3 扭杆：负重轮拖曳臂（枢轴在轮前，车头格反过来）、诱导轮曲柄（装在诱导轮座上）；臂转到指向轮心并沿臂拉伸（预览不演示液气）
   const aim = (pz, py, hz, hy, len) => [Math.atan2(-(hy - py), hz - pz), Math.sqrt((hz - pz) * (hz - pz) + (hy - py) * (hy - py)) / len];
   const apz = -p.arm_len, apy = C.HUB_Y + p.arm_dy, pz = (type === FRONT_END ? -1 : 1) * mz * apz;
@@ -669,10 +672,10 @@ function pose(kind, comp, d, right, front, back, off, skirt) {
   const ipz = p.idler_pivot[0], ipy = p.y_i + p.idler_pivot[1];
   const iz = seat(mz * ipz - mz * dz, -(C.PLATE_HALF - C.TBAR_R), C.PLATE_HALF - C.TBAR_R), iy = seat(ipy + dy, C.TBAR_R, C.PLATE_TOP - C.TBAR_R);
   const [ia, is] = aim(iz, iy, -mz * dz, p.y_i + dy + lift, ipz);
-  return { type, u, road: [u, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
+  return { type, u, road: [u - dl, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
            sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single],
-           road_arm: [0, pz - apz, ra, road, rs], road_tbar: [0, pz - apz, ra, road],
-           road_strut: [0, pz - apz, Math.PI / 2, false, 1], idler_strut: [iy - ipy, iz - ipz, Math.PI / 2, false, 1],
+           road_arm: [-dl, pz - apz, ra, road, rs], road_tbar: [-dl, pz - apz, ra, road],
+           road_strut: [-dl, pz - apz, Math.PI / 2, false, 1], idler_strut: [iy - ipy, iz - ipz, Math.PI / 2, false, 1],
            idler_arm: [iy - ipy, iz - ipz, ia, type === FRONT_END, is], idler_tbar: [iy - ipy, iz - ipz, ia, type === FRONT_END],
            idler_boom: (() => { const bz = -mz * C.BOOM_Z, [ba, bs] = aim(bz, p.y_i, -mz * dz, p.y_i + dy + lift, C.BOOM_Z);
                                 return [0, bz + C.BOOM_Z, ba, type === FRONT_END, bs]; })() };
@@ -769,7 +772,9 @@ function buildStatics(kind, name, group) {
 // ---------- 一格（GeckoLib 规则：bone = T(pos)·T(pivot)·Rx·T(−pivot)） ----------
 function buildCell(kind, front, back, right, skirt, withShaft) {
   const k = DATA.kinds[kind], p = k.params;
-  const root = new THREE.Group(), bones = {};
+  // TU-1 下沉：行走机构骨骼挂在 gear 组下（整组往下平移），方块模型本体 / 半截轴挂在 root 上不动（同 TrackRenderer）
+  const root = new THREE.Group(), gear = new THREE.Group(), bones = {};
+  root.add(gear);
   for (const b of k.bones) {
     const g = new THREE.Group();
     const pp = b.parent ? k.bones.find(x => x.name === b.parent).pivot : [0, 0, 0];
@@ -777,7 +782,7 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
     g.userData.pivot = b.pivot;
     g.position.copy(g.userData.base);
     bones[b.name] = g;
-    (b.parent ? bones[b.parent] : root).add(g);
+    (b.parent ? bones[b.parent] : gear).add(g);
   }
   for (const c of k.cubes) {
     const bone = bones[c.bone], pv = bone.userData.pivot;
@@ -806,7 +811,7 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
     root.add(shaft);
   }
   root.scale.setScalar(1 / 16);
-  return { kind, root, bones, shaft, front, back, type: cellType(front, back) };
+  return { kind, root, gear, bones, shaft, front, back, type: cellType(front, back) };
 }
 // TR-6 H 端轮骨骼里的轮轴方块（截面 2 × 2 px、不转；同 client.TrackAxleCubes）
 function isAxle(c) { return Math.abs(c.size[1] - 2) < 1e-4 && Math.abs(c.size[2] - 2) < 1e-4 && c.size[0] > 2 && !c.rot[0]; }
@@ -876,12 +881,16 @@ function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_E
 // override：TR-5 演示回放直接给的画面履带板 [[y, z, rotX], …]（离线仿真同一份 Java 摆的：上段松紧 / 断带挂着的部分），不再按环带算
 function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
   row.cells.forEach((c, i) => {
-    const q = pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt);
+    const q = pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt, row.drop);
     // TR-6 F 平衡肘（row.bogie）：成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧；负重轮打坏的格和它的同组格照旧独立
     const j = row.bogie ? bogieMate(i, comps.length) : -1;
     if (j >= 0 && !(dmg && !(dmg.road[i] > 0 && dmg.road[j] > 0))) {
       q.road_arm = q.road_arm.slice(); q.road_arm[3] = false; q.road_tbar = q.road_tbar.slice(); q.road_tbar[3] = false;
-      if (j > i) Object.assign(q, bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
+      if (j > i) {
+        Object.assign(q, bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
+        // TU-1 平衡肘整组跟负重轮下移
+        if (row.drop) for (const n of ["bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut"]) if (q[n]) { q[n] = q[n].slice(); q[n][0] -= row.drop; }
+      }
     }
     // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackBones / TrackRenderer.shade）；TR-6 H 端轮掉了只剩断轴、不歪
     const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100, gone = !!(dmg && dmg.gone && dmg.gone[i]);
@@ -889,8 +898,9 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
     applyPose(c, q);
     paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
   });
-  const us = comps.map(c => susp(kind, c)), n = us.length;
-  let lk = override || loopLinks(kind, us, fo, ro, dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
+  const us = comps.map(c => susp(kind, c)), n = us.length, dl = row.drop || 0;
+  // TU-1 环带在负重轮下移了的环带系里求（端轮 dy + 下移，挡泥板截按扳手 dy），画时往下 dl 回到方块系
+  let lk = override || loopLinks(kind, us, [fo[0] + dl, fo[1]], [ro[0] + dl, ro[1]], dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
   const shade = lk.map(q => hpShade(dmg && !override ? dmg.belt[cellOf(q[1], n)] : 100)), hide = lk.map(() => false);
   if (override) { /* 仿真已经摆好 */ }
   else if (dmg && dmg.off) lk = [];
@@ -904,12 +914,12 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
       breakAt(kind, us, lk, shade, hide, dmg.breakLink);
     }
   }
-  while (row.links.length < lk.length) { const L = row.template.clone(); row.leader.root.add(L); row.links.push(L); }
+  while (row.links.length < lk.length) { const L = row.template.clone(); row.leader.gear.add(L); row.links.push(L); }
   const mz = row.right ? 1 : -1, base = row.template.userData.base;
   row.links.forEach((L, k) => {
     L.visible = k < lk.length && !hide[k];
     if (!L.visible) return;
-    L.position.set(base.x, lk[k][0], mz * lk[k][1]); L.rotation.x = mz * lk[k][2];
+    L.position.set(base.x, lk[k][0] - dl, mz * lk[k][1]); L.rotation.x = mz * lk[k][2];
     paint(L, shadeMat(shade[k]));
   });
   return lk.length;
@@ -1005,7 +1015,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 
 const bench = new THREE.Group(); scene.add(bench);
 const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null,
-            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0, bogie: false };
+            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0, bogie: false,
+            drop: 0 };
 function fitsSkirt() { return Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
 function syncSliders() {
   for (const [id, v] of [["dyF", B.fo[0]], ["dzF", B.fo[1]], ["dyR", B.ro[0]], ["dzR", B.ro[1]]]) {
@@ -1014,6 +1025,9 @@ function syncSliders() {
     el.value = v; el.disabled = B.n < 2;
     document.getElementById(id + "Out").textContent = v + " px";
   }
+  const dr = document.getElementById("drop");
+  dr.min = 0; dr.max = C.DROP_MAX; dr.value = B.drop;
+  document.getElementById("dropOut").textContent = B.drop + " px";
   document.querySelectorAll("[data-shape]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.shape === B.shape));
   document.getElementById("skirtBtn").setAttribute("aria-pressed", B.skirt);
   document.getElementById("bogieBtn").setAttribute("aria-pressed", B.bogie);
@@ -1024,20 +1038,21 @@ function showBench() {
   if (!fitsSkirt()) B.skirt = false;
   const row = buildRow(B.kind, B.n, B.right, B.skirt, true);
   row.bogie = B.bogie;
+  row.drop = B.drop;
   bench.add(row.g);
   const ext = new THREE.Group(); ext.position.set(B.right ? -1 : 1, 0.5, 0);
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.25), SHAFT_MAT));
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.253, 0.0625), SHAFT_DARK));
   bench.add(ext);
-  const gy = (C.HUB_Y - p.r) / 16;
+  const gy = (C.HUB_Y - p.r - B.drop) / 16;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 16), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
   ground.rotation.x = -PI / 2; ground.position.set(0, gy, B.n / 2); bench.add(ground);
   bench.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(B.right ? 1.3 : -1.3, gy + 0.02, 0.6), 1.4, 0x2f6f9f, 0.3, 0.2));
   B.row = row; B.ground = ground; B.extShaft = ext; B.chain = null;
   setDamage(B.dmgMode);
-  const tall = Math.max(B.fo[0], B.ro[0]) / 16;
-  camera.position.set(B.right ? 3.4 + 0.45 * B.n + tall : -3.4 - 0.45 * B.n - tall, 1.2 + tall * 0.6, B.n / 2 + 0.8 + 0.35 * B.n);
-  controls.target.set(0, 0.25 + tall * 0.4, (B.n - 1) / 2);
+  const tall = Math.max(B.fo[0], B.ro[0]) / 16, low = B.drop / 16;
+  camera.position.set(B.right ? 3.4 + 0.45 * B.n + tall + low : -3.4 - 0.45 * B.n - tall - low, 1.2 + tall * 0.6 - low * 0.5, B.n / 2 + 0.8 + 0.35 * B.n);
+  controls.target.set(0, 0.25 + tall * 0.4 - low * 0.5, (B.n - 1) / 2);
   syncSliders();
 }
 function specs() {
@@ -1045,8 +1060,9 @@ function specs() {
   document.getElementById("specs").innerHTML = [
     ["接地半径 / 主动轮节圆", `${(p.r / 16).toFixed(3)} / ${(p.rho_s / 16).toFixed(3)} m`],
     ["履带宽 / 板厚 / 齿数", `${((p.x1 - p.x0) / 16).toFixed(3)} m / ${p.belt} px / ${p.teeth}`],
-    ["整圈块数", `${linkCount(B.kind, n, B.fo, B.ro)}`],
-    ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0]).toFixed(2)} / ${climb(B.kind, false, B.ro[0]).toFixed(2)} 格` : "1.00 格"],
+    ["整圈块数", `${linkCount(B.kind, n, [B.fo[0] + B.drop, B.fo[1]], [B.ro[0] + B.drop, B.ro[1]])}`],
+    ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0] + B.drop).toFixed(2)} / ${climb(B.kind, false, B.ro[0] + B.drop).toFixed(2)} 格` : "1.00 格"],
+    ["负重轮下移", `${B.drop} px（${(B.drop / 16).toFixed(2)} 格）`],
     ["侧裙", B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
     ["悬挂", B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : "扭杆独立"],
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
@@ -1074,8 +1090,8 @@ function setDamage(mode) {
 function showChain(on) {
   if (B.chain) { bench.remove(B.chain); B.chain = null; }
   if (!on || !B.row) return;
-  const p = P(B.kind), sx = (B.right ? 1 : -1) * (p.x_c / 16 + 0.95), gy = (C.HUB_Y - p.r) / 16 + p.belt / 32;
-  B.chain = thrownChain(B.row, linkCount(B.kind, B.n, B.fo, B.ro), k => [sx + 0.05 * Math.sin(k * 0.4), gy, -0.5 + k * C.LINK_PITCH / 16, 0.05 * Math.cos(k * 0.4)]);
+  const p = P(B.kind), sx = (B.right ? 1 : -1) * (p.x_c / 16 + 0.95), gy = (C.HUB_Y - p.r - B.drop) / 16 + p.belt / 32;
+  B.chain = thrownChain(B.row, linkCount(B.kind, B.n, [B.fo[0] + B.drop, B.fo[1]], [B.ro[0] + B.drop, B.ro[1]]), k => [sx + 0.05 * Math.sin(k * 0.4), gy, -0.5 + k * C.LINK_PITCH / 16, 0.05 * Math.cos(k * 0.4)]);
   bench.add(B.chain);
 }
 // 火花（命中 / 扳手敲击）：点精灵，自有贴图，不是原版粒子
@@ -1593,6 +1609,7 @@ document.querySelectorAll("[data-dmg]").forEach(b => b.onclick = () => setDamage
 const demoBtn = document.getElementById("demoBtn");
 demoBtn.onclick = () => { B.demo = !B.demo; demoBtn.setAttribute("aria-pressed", B.demo); };
 for (const id of ["comp", "rpm"]) document.getElementById(id).addEventListener("input", () => { B.demo = false; demoBtn.setAttribute("aria-pressed", false); });
+document.getElementById("drop").addEventListener("input", e => { B.drop = Math.max(0, Math.min(C.DROP_MAX, +e.target.value)); rebuild(); });
 scenSel.onchange = e => loadScenario(e.target.value);
 document.getElementById("playBtn").onclick = e => { R.playing = !R.playing; e.target.textContent = R.playing ? "暂停" : "播放"; };
 document.getElementById("rate").onchange = e => R.rate = +e.target.value;
