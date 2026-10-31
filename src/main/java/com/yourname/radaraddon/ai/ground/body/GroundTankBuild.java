@@ -343,23 +343,19 @@ public final class GroundTankBuild {
 			return;
 		}
 		ServerLevel yard = yard();
-		BlockEntity be = ExistingBlockEntities.get(yard, telYard);
-		if (be instanceof ICannonAccess acc) {
-			if (!acc.taov$isAssembled()) {
-				acc.taov$assemble();
-			}
-			if (acc.taov$isAssembled() && GroundTurretProbe.mountGun(acc) != null) {
-				finish(true, "ship " + shipId + " TAOV hull, turret assembled" + (tries > 0 ? " on attempt " + (tries + 1) : ""));
-				return;
-			}
+		// mount, then its cannon_companion, then TAOV's full-health mass, in one call (GroundTaovTurret)
+		String why = GroundTaovTurret.bringUp(yard, ship, telYard, shipId);
+		if (why == null) {
+			finish(true, "ship " + shipId + " TAOV hull, turret assembled" + (tries > 0 ? " on attempt " + (tries + 1) : ""));
+			return;
 		}
 		if (++tries < ASSEMBLE_TRIES) {
-			if (tries == 1) LOG.warn("[GV-9] tank ship {}: mount assembly attempt 1 failed: {}", shipId, GroundTurretProbe.mountWhy(be, yard, telYard));
+			if (tries == 1) LOG.warn("[GV-9] tank ship {}: mount assembly attempt 1 failed: {}", shipId, why);
 			return;
 		}
 		turretFailed = true;
 		turretWhy = "mount-assembly";
-		finish(false, "turret did not assemble after " + tries + " attempts: mount-assembly | " + GroundTurretProbe.mountWhy(be, yard, telYard));
+		finish(false, "turret did not assemble after " + tries + " attempts: mount-assembly | " + why);
 	}
 
 	public static BlockPos findMountPublic(ServerLevel yard, Object ship) {

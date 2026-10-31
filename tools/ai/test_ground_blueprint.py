@@ -29,6 +29,131 @@ JAVA_SPEC = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun/Groun
 BODY = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/body"
 BUILD_JAVA = BODY / "GroundTankBuild.java"
 WHY_JAVA = BODY / "GroundTurretWhy.java"
+SPAWNER_JAVA = BODY / "GroundTankSpawner.java"
+TURRET_JAVA = BODY / "GroundTaovTurret.java"
+TAOV_T72 = gb.REPO / "src/main/resources/data/radaraddon/ai_schematics/default-T72.nbt"
+
+
+def build_path_rows(blocks, build_src, spawner_src):
+    """GV-9：蓝图与建造路径一致。蓝图里没有 ordinance_tel 时，旧路径（建船 → 在 bp.tel 找 OrdinanceTelBlockEntity 组装）必然
+    tel-missing（用户 10-30 22:55 实机：at telYard CannonMountBlockEntity）；所以 t72 必须走 TAOV 路径：TAOV 生成船体 → 在船里找
+    CBC 炮座（ICannonAccess、不是 tel）→ taov$assemble → 炮在才算成。"""
+    has_tel = any(b.name == gb.TEL_ID for b in blocks)
+    at_tel = next((b for b in blocks if b.key() == gb.TEL), None)
+    legacy_fails = not has_tel and at_tel is not None and at_tel.name == gb.MOUNT_ID
+    rows = [(legacy_fails, "build:legacy-tel-missing-repro",
+             f"蓝图 bp.tel 处是 {at_tel.name if at_tel else '无'}、ordinance_tel {'有' if has_tel else '无'} → 旧路径必然 tel-missing")]
+    routed = 'b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);' in spawner_src
+    m = re.search(r"private void taovTick\(\) \{(.*?)\n\t\}\n", build_src, re.S)
+    body = m.group(1) if m else ""
+    fm = re.search(r"static BlockPos findMount\(ServerLevel yard, Object ship\) \{(.*?)\n\t\}\n", build_src, re.S)
+    finds = bool(fm) and "instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)" in fm.group(1)
+    flow = all(k in body for k in ("GroundTaovSpawn.spawn(", "turn();", "findMount(", "GroundTaovTurret.bringUp(yard, ship, telYard, shipId)"))
+    dispatch = "if (taov) {\n\t\t\t\ttaovTick();" in build_src
+    rows.append((has_tel or (routed and finds and flow and dispatch), "build:t72-takes-taov-path",
+                 "无 tel 的蓝图：GroundTankSpawner 把 t72 交给 TAOV 路径；taovTick 生成 → 转向 → 找 CBC 炮座 → GroundTaovTurret 组装"))
+    return rows
+
+
+def turret_rows(turret_src):
+    """GV-9 GroundTaovTurret.bringUp 的顺序（TAOV 源码 0.7.21 读出来的行为）：炮座 taov$assemble（吞异常）→ 炮在才往下 → 炮座左手边
+    （ControlCraft leftDirection）那个 cannon_companion 同一调用里 assemble → 两个装配体都离开 VS 质量之后再把 ai_manager 的 initialMass
+    设成现在的质量（TAOV 低于 0.75 × initialMass 判"没质量"、6 s 后回收）。"""
+    m = re.search(r"public static String bringUp\(.*?\) \{(.*?)\n\t\}\n", turret_src, re.S)
+    body = m.group(1) if m else ""
+    keys = ["acc.taov$assemble();", "GroundTurretProbe.mountGun(acc) == null", "companion(yard, ship, mount)",
+            "double after = VsPhysics.mass(ship);", "rebaseline(yard, ship, after)"]
+    at = [body.find(k) for k in keys]
+    order = all(i >= 0 for i in at) and at == sorted(at)
+    cm = re.search(r"static String companion\(.*?\) \{(.*?)\n\t\}\n", turret_src, re.S)
+    cb = cm.group(1) if cm else ""
+    side = 'getMethod("leftDirection")' in cb and "p.relative(d).equals(mount)" in cb and 'getMethod("assemble")' in cb
+    rm = re.search(r"static int rebaseline\(.*?\) \{(.*?)\n\t\}\n", turret_src, re.S)
+    rb = rm.group(1) if rm else ""
+    field = 'getDeclaredField("initialMass")' in rb and "f.setDouble(be, mass)" in rb
+    return [(order, "taov:bringup-order", "炮座 assemble → 炮在 → companion → 量质量 → 重设 TAOV 满血质量"),
+            (side, "taov:companion-follows-left-mount", "companion = leftDirection() 指向炮座的那个（TAOV tickServerController 同一格）"),
+            (field, "taov:rebaseline-initial-mass", "ai_manager.initialMass ← 组装后的 VS 质量")]
+
+
+def taov_schematic_rows():
+    """GV-9：随包的用户 TAOV 蓝图（default-T72.nbt）满足 TAOV / CBC 组装条件：炮座 + 2 是 CBC 炮块、炮身沿炮座朝向（CBC 不同轴静默不装）；
+    companion 的 leftDirection（ControlCraft：FACING / AXIS_ALONG_FIRST / FLIPPED）指向炮座；锚点（炮座朝 companion FACING 一格）有方块且在胶盒里。
+    再给出炮塔 + 炮的块数占比（数据：TAOV 质量线 0.75，组装前取的 initialMass 会被它们越过）。"""
+    import struct
+    from jar_ai_blueprint import read_nbt
+    rows = []
+    if not TAOV_T72.is_file():
+        return [(False, "taov:schematic-present", str(TAOV_T72))]
+    _, root = read_nbt(TAOV_T72.read_bytes())
+    plain = {k: gb._plain(t, v) for k, (t, v) in root.items()}
+    c = plain["schematicsContent"]
+    pal = c["offset_palette"]
+
+    def unpack(v):
+        def sg(x, b):
+            x &= (1 << b) - 1
+            return x - (1 << b) if x >> (b - 1) else x
+        return sg(v >> 38, 26), sg(v, 12), sg(v >> 12, 26)
+
+    cells = {}
+    for b in c["block_data"].values():
+        if isinstance(b, dict):
+            st = pal[str(b["paletteId"])]
+            cells[unpack(b["pos"])] = (st["Name"], st.get("Properties", {}))
+    glue = []
+    g = c.get("super_glue", {})
+    for i in range(g.get("count", 0)):
+        e = {k: struct.unpack(">d", v)[0] for k, v in g["element_%d" % i].items()}
+        glue.append((e["minX"], e["minY"], e["minZ"], e["maxX"], e["maxY"], e["maxZ"]))
+
+    def glued(a, b2):
+        ca, cb2 = [x + 0.5 for x in a], [x + 0.5 for x in b2]
+        return any(all(bx[i] <= ca[i] <= bx[i + 3] and bx[i] <= cb2[i] <= bx[i + 3] for i in range(3)) for bx in glue)
+
+    step = {"north": (0, 0, -1), "south": (0, 0, 1), "west": (-1, 0, 0), "east": (1, 0, 0), "up": (0, 1, 0), "down": (0, -1, 0)}
+    mounts = [p for p, (n, _) in cells.items() if n == gb.MOUNT_ID]
+    comps = [(p, pr) for p, (n, pr) in cells.items() if n == gb.COMPANION_ID]
+    rows.append((len(mounts) == 1 and len(comps) == 1, "taov:one-mount-one-companion", f"炮座 {len(mounts)}、companion {len(comps)}"))
+    if len(mounts) != 1 or len(comps) != 1:
+        return rows
+    mount, (cp, cpr) = mounts[0], comps[0]
+    facing = cpr.get("facing", "south")
+    align = cpr.get("axis_along_first", "false") == "true"
+    flipped = cpr.get("flipped", "false") == "true"
+    d0 = {"south": "west" if align else "up", "north": "west" if align else "up", "east": "up" if align else "south",
+          "west": "up" if align else "north", "up": "west" if align else "north", "down": "west" if align else "north"}[facing]
+    opp = {"north": "south", "south": "north", "west": "east", "east": "west", "up": "down", "down": "up"}
+    left = opp[d0] if flipped else d0
+    rows.append((tuple(cp[i] + step[left][i] for i in range(3)) == mount, "taov:companion-left-is-mount",
+                 f"companion {cp} FACING {facing} 对齐第一轴 {align} 翻转 {flipped} → 左 {left} → {mount}"))
+    two = (mount[0], mount[1] + 2, mount[2])
+    mfacing = cells[mount][1].get("facing", "south")
+    ax = [i for i in range(3) if step[mfacing][i] != 0][0]
+    gun = sorted(p for p, (n, _) in cells.items() if n in (gb.BREECH_ID, gb.CHAMBER_ID, gb.BARREL_ID) and all(p[i] == two[i] for i in range(3) if i != ax))
+    run = [p[ax] for p in gun]
+    straight = bool(gun) and two in gun and run == list(range(run[0], run[0] + len(run)))
+    rows.append((straight, "taov:gun-at-mount+2-along-facing", f"炮座 {mount} 朝 {mfacing}：+2 {two} 起 {len(gun)} 节炮身沿同轴"))
+    anchor = tuple(mount[i] + step[facing][i] for i in range(3))
+    an = cells.get(anchor)
+    nbr = [tuple(anchor[i] + dd[i] for i in range(3)) for dd in step.values()]
+    rows.append((an is not None and any(q in cells and glued(anchor, q) for q in nbr), "taov:companion-anchor-glued",
+                 f"锚点 {anchor} = {an[0] if an else '空'}，和邻块有胶"))
+    # companion 的 BearingContraption 泛洪（炮已被 CBC 拿走：跳过炮身；不进炮座 / companion 本身）
+    seen, todo = {anchor}, [anchor]
+    gunset = set(gun)
+    while todo:
+        q = todo.pop()
+        for dd in step.values():
+            r = tuple(q[i] + dd[i] for i in range(3))
+            if r in seen or r not in cells or r in gunset or r in (mount, cp) or not glued(q, r):
+                continue
+            seen.add(r)
+            todo.append(r)
+    share = (len(seen) + len(gun)) / len(cells)
+    rows.append((True, "taov:mass-share-data",
+                 f"炮塔 {len(seen)} + 炮 {len(gun)} / 全车 {len(cells)} 块 = {share:.0%}（TAOV 质量线 0.75：组装后剩 {1 - share:.0%}）"))
+    return rows
 
 
 def run_checks(blocks, meta=None):
@@ -172,7 +297,18 @@ SRC_MUTATIONS = [
      ["vs-relocate-restamped"]),
     ("why-guard-before-anchor", WHY_JAVA, "\t\tif (anchorAir) return ANCHOR_EMPTY;\n\t\tif (guard) return CAMPAIGN_GUARD;\n",
      "\t\tif (guard) return CAMPAIGN_GUARD;\n\t\tif (anchorAir) return ANCHOR_EMPTY;\n", ["java:turret-why"]),
+    ("t72-stays-on-tel-path", SPAWNER_JAVA, 'b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);', "b.taov = false;",
+     ["build:t72-takes-taov-path"]),
+    ("taov-path-looks-for-tel", BUILD_JAVA, "instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)", "instanceof OrdinanceTelBlockEntity",
+     ["build:t72-takes-taov-path"]),
     ("why-ignores-exception", WHY_JAVA, "if (createException != null && !createException.isEmpty()) return CREATE_EXCEPTION;", "", ["java:turret-why"]),
+    ("taov-path-skips-bringup", BUILD_JAVA, "String why = GroundTaovTurret.bringUp(yard, ship, telYard, shipId);", "String why = null;",
+     ["build:t72-takes-taov-path"]),
+    ("bringup-no-rebaseline", TURRET_JAVA, "int managers = rebaseline(yard, ship, after);", "int managers = 0;", ["taov:bringup-order"]),
+    ("bringup-mass-before-companion", TURRET_JAVA, "\t\tString companion = companion(yard, ship, mount);\n\t\tdouble after = VsPhysics.mass(ship);\n",
+     "\t\tdouble after = VsPhysics.mass(ship);\n\t\tString companion = companion(yard, ship, mount);\n", ["taov:bringup-order"]),
+    ("companion-wrong-side", TURRET_JAVA, "p.relative(d).equals(mount)", "p.relative(d.getOpposite()).equals(mount)",
+     ["taov:companion-follows-left-mount"]),
 ]
 
 
@@ -223,6 +359,11 @@ def main():
     build_src, why_src = BUILD_JAVA.read_text(encoding="utf-8"), WHY_JAVA.read_text(encoding="utf-8")
     rows += relocate_rows(blocks, build_src)
     rows += why_rows(why_src)
+    spawner_src = SPAWNER_JAVA.read_text(encoding="utf-8")
+    rows += build_path_rows(blocks, build_src, spawner_src)
+    turret_src = TURRET_JAVA.read_text(encoding="utf-8")
+    rows += turret_rows(turret_src)
+    rows += taov_schematic_rows()
     fails = [r for r in rows if not r[0]]
     for ok, n, info in rows:
         if a.verbose or not ok:
@@ -244,7 +385,10 @@ def main():
             print(f"MUTATION {name}: anchor not found once ({src.count(old)}) -> counts as SURVIVED")
             continue
         mut = src.replace(old, new)
-        mrows = relocate_rows(blocks, mut if path == BUILD_JAVA else build_src) + why_rows(mut if path == WHY_JAVA else why_src)
+        mrows = relocate_rows(blocks, mut if path == BUILD_JAVA else build_src) + why_rows(mut if path == WHY_JAVA else why_src) \
+            + build_path_rows(blocks, mut if path == BUILD_JAVA else build_src,
+                              mut if path == SPAWNER_JAVA else SPAWNER_JAVA.read_text(encoding="utf-8")) \
+            + turret_rows(mut if path == TURRET_JAVA else turret_src)
         broke = [n for ok, n, _ in mrows if n in must and not ok]
         print(f"MUTATION {name}: " + ("killed by " + ", ".join(broke) if broke else "SURVIVED"))
         killed += 1 if broke else 0

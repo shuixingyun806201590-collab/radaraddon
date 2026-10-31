@@ -8,6 +8,8 @@
 | 驾驶 / 履带输出 | [ground-ai-drive](ground-ai-drive.md) |
 | 炮塔 / 射击 | [ground-turret](ground-turret.md) |
 | 炮塔装不上 / 刷了又没 / VS 建船断开 CBC 炮链 / 熔断（GV-8） | [ground-turret-assemble](ground-turret-assemble.md) |
+| TAOV 结构炮塔（炮座 + companion）/ 池船 T72 / 几秒被回收（质量线）/ 炮座伺服（GV-9） | [TK-010](../tech/TK-010-taov-tank-turret.md) |
+| 服务器卡顿时坦克蹦蹦跳跳、不会开（车轮过期） | [wheel-server-lag](wheel-server-lag.md) |
 | 寻路 | [ground-nav](ground-nav.md) |
 | 战术（排、掩体、侧翼） | [groundtac](groundtac.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |

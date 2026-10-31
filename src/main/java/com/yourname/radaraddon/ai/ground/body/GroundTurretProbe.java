@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
@@ -113,7 +114,38 @@ public final class GroundTurretProbe {
 			sb.append(" | CBC last ").append(t.isEmpty() ? "-" : t);
 		}
 		BlockPos two = mount.above(2);
-		return sb.append(" | above2 ").append(id(yard.getBlockState(two))).toString();
+		sb.append(" | above2 ").append(id(yard.getBlockState(two)));
+		return sb.append(" | CBC dry run ").append(dryRun(yard, mount)).toString();
+	}
+
+	/**
+	 * GV-9: what CBC's own {@code CannonMountBlockEntity.assemble()} would decide, without moving anything ({@code taov$assemble} swallows
+	 * the AssemblyException): the gun collected from mount + 2 ({@code collectCannonBlocks} only reads), then CBC's silent axis check (the
+	 * mount's horizontal facing against the gun's direction).
+	 */
+	static String dryRun(ServerLevel yard, BlockPos mount) {
+		BlockPos at = mount.above(2);
+		BlockState s = yard.getBlockState(at);
+		if (!(s.getBlock() instanceof rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock prov)) {
+			return "no cannon block at mount+2 (" + id(s) + ")";
+		}
+		try {
+			rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption c = prov.getCannonContraption();
+			if (c == null || !c.assemble(yard, at)) {
+				return "CBC collected no gun";
+			}
+			Direction gun = c.initialOrientation();
+			BlockState ms = yard.getBlockState(mount);
+			Direction facing = ms.hasProperty(BlockStateProperties.HORIZONTAL_FACING) ? ms.getValue(BlockStateProperties.HORIZONTAL_FACING) : null;
+			if (facing != null && gun != null && facing.getAxis() != gun.getAxis() && gun.getAxis().isHorizontal()) {
+				return "gun " + gun + " across the mount facing " + facing + " (CBC refuses silently)";
+			}
+			return "ok, " + c.getBlocks().size() + " blocks, gun " + gun;
+		} catch (AssemblyException e) {
+			return text(e);
+		} catch (RuntimeException e) {
+			return "threw " + e;
+		}
 	}
 
 	/** GV-3's condition (GroundTurretMount.resolve): a CBC gun rides the assembled TEL. */

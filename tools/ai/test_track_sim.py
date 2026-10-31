@@ -202,6 +202,19 @@ public class TrackSimProbe {
  double maxPen = 0, peakAccelG = 0, maxUpVel = 0, maxRollDeg = 0, maxPitchDeg = 0, maxLatG = 0;
  double airtime = 0, maxAirtime = 0, satSteps = 0, wheelSteps = 0;
  int liftoffs = 0, midLiftoffs = 0;
+ /**
+  * GV-9 主线程卡顿：车轮方块实体只在"服务器刻"刷新（物理 60 Hz 照跑）。lagPeriod = 两个服务器刻之间的物理步数（3 = 20 TPS），
+  * 每 lagEvery 刻多卡 lagStall 步；frozen = 这一格从此不再刷新（方块断开）。默认 = 原来的每 3 步刷新一次。
+  */
+ int lagPeriod = 3, lagStall = 0, lagEvery = 0, lagSince = 0, lagTicks = 0, frozen = -1;
+ boolean serverTick() {
+  lagSince += 3;
+  int gap = lagPeriod + (lagEvery > 0 && lagTicks % lagEvery == lagEvery - 1 ? lagStall : 0);
+  if (lagSince < gap) return false;
+  lagSince = 0;
+  lagTicks++;
+  return true;
+ }
  boolean[] wasOn;
  boolean measure = false;
  /**
@@ -607,7 +620,11 @@ public class TrackSimProbe {
  /** 本步求解时的车身状态（画面履带按同一步的压缩量摆：先积分再拿新位姿量会差一步的位移，落地 4 m/s 时 7 cm）。 */
  WheelBodyState solved;
  void tick() {
-  if (step % 3 == 0) refresh();
+  if (step % 3 == 0 && serverTick()) {
+   WheelSpec keep = frozen >= 0 ? specs[frozen] : null;
+   refresh();
+   if (keep != null) specs[frozen] = keep;  // GV-9：这一格方块"断开"（不再刷新）
+  }
   if (debris != null && measure && step == debrisStep) debrisCheck(state());
   if (debris != null && step % 3 == 0) { debris.step(3 * DT, baseProbe()); debrisStep += 3; }
   WheelBodyState b = state();
@@ -3561,6 +3578,47 @@ public class TrackSimProbe {
   }
   // 扫描进程只跑扫描项
   if (sweepWorker) { System.out.println("DONE"); return; }
+  // GV-9 服务器卡顿（用户 T72：重型履带、5 宽、每侧 7 格、18.9 t；日志里服务器落后 6–22 s）：原来按墙钟判轮子过期 → 全船轮子一起断开、弹起
+  {
+   int[][] sched = {{18, 60, 10}, {18, 120, 5}, {36, 0, 0}};
+   String[] tag = {"3tps_1s", "3tps_2s", "1.7tps"};
+   for (int q = 0; q < sched.length; q++) {
+    TrackSimProbe p = new TrackSimProbe(WheelKind.TRACK_HEAVY, 18937.5, 5, 7, flat(), 0.0);
+    p.run(2.0);
+    p.lagPeriod = sched[q][0]; p.lagStall = sched[q][1]; p.lagEvery = sched[q][2];
+    p.measure = true; p.liftoffs = 0;
+    double ymin = 1e9, ymax = -1e9, vy = 0;
+    for (int i = 0; i < 60 * 20; i++) { p.tick(); ymin = Math.min(ymin, p.pos.y); ymax = Math.max(ymax, p.pos.y); vy = Math.max(vy, Math.abs(p.vel.y)); }
+    out("lag_rest_" + tag[q], "yRange", ymax - ymin); out("lag_rest_" + tag[q], "lift", p.liftoffs); out("lag_rest_" + tag[q], "vy", vy);
+   }
+   // 开着车（4 m/s）遇到 2 s 卡顿：悬挂照撑、不弹；卡着的时候不按旧转速继续加速（滑行），恢复后接着开
+   {
+    TrackSimProbe p = new TrackSimProbe(WheelKind.TRACK_HEAVY, 18937.5, 5, 7, flat(), 0.0);
+    p.run(2.0);
+    p.rpmL = p.rpmR = p.rpmFor(4); p.accel = 2.0; p.run(4.0);
+    p.lagPeriod = 18; p.lagStall = 120; p.lagEvery = 5;
+    p.measure = true; p.liftoffs = 0;
+    double ymin = 1e9, ymax = -1e9, gain = 0, v0 = p.speed(), vmin = 99;
+    for (int i = 0; i < 60 * 20; i++) {
+     double before = p.speed();
+     p.tick();
+     ymin = Math.min(ymin, p.pos.y); ymax = Math.max(ymax, p.pos.y); vmin = Math.min(vmin, p.speed());
+     if (p.lagSince > 18) gain = Math.max(gain, p.speed() - before);
+    }
+    out("lag_drive", "yRange", ymax - ymin); out("lag_drive", "lift", p.liftoffs); out("lag_drive", "stallGain", gain);
+    out("lag_drive", "v0", v0); out("lag_drive", "vEnd", p.speed());
+   }
+   // 一格方块断开（其余照常 20 Hz 刷新）：0.5 s 后这一格不再出力（原来的保护还在）
+   {
+    TrackSimProbe p = new TrackSimProbe(WheelKind.TRACK_HEAVY, 18937.5, 5, 7, flat(), 0.0);
+    p.run(2.0);
+    p.frozen = 3;
+    p.run(1.0);
+    double f = 0;
+    for (int i = 0; i < 30; i++) { p.tick(); f = Math.max(f, p.last.wheelForce()[3].length()); }
+    out("lag_unplugged", "force", f);
+   }
+  }
   // 其他种类 latGrip = 1、driveRadius = radius（求解器原式不变）
   {
    double worst = 0;
@@ -4075,6 +4133,13 @@ GATES = [
     ("bogieBump_", "peakG", "ratio_le", ("peakGRef", 1.0 + 1e-9), "TR-6 F1 8 m/s 过 0.25 m 坎：峰值 g 不劣于扭杆独立同场景（重型峰值在车头格撞坎那一下，两者同一下，差 1e-11 的浮点并列算平）"),
     ("bogieBump_", "lift", "ratio_le", ("liftRef", 1.0), "TR-6 F1 过坎：离地次数不劣于扭杆独立同场景"),
     ("settle_", "lateLift", "<=", 0, "落地 1.5 s 后无履带格离地（不弹跳）"),
+    ("lag_rest_", "yRange", "<=", 0.02, "GV-9 服务器卡顿（3 TPS + 卡 1–2 s / 1.7 TPS）静置不弹（原来上下 2.2–2.9 m）"),
+    ("lag_rest_", "lift", "<=", 0, "GV-9 服务器卡顿静置无履带格离地"),
+    ("lag_drive", "yRange", "<=", 0.05, "GV-9 4 m/s 行驶遇 2 s 卡顿不弹"),
+    ("lag_drive", "lift", "<=", 0, "GV-9 行驶遇卡顿无履带格离地"),
+    ("lag_drive", "stallGain", "<=", 0.01, "GV-9 卡顿期间不按旧转速继续加速（滑行）"),
+    ("lag_drive", "vEnd", ">=", 3.0, "GV-9 卡顿过去后接着按转速开（末速 ≥3 m/s）"),
+    ("lag_unplugged", "force", "<=", 1e-9, "断开的履带格（不再刷新、其余照常）0.5 s 后不出力"),
     ("settle_", "sag", "range", (0.25, 0.45), "静态下沉 25%–45% 行程（自动标定）"),
     ("settle_", "restMotion", "<=", 0.05, "静置后速度+角速度 <0.05"),
     ("settle_", "pen", "<=", 0.0, "落地不穿地（车体不碰地）"),

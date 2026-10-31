@@ -93,13 +93,14 @@ public final class TrackBogie {
 	public static int[] mates(WheelSpec[] specs, boolean[] bearing, long nowNanos) {
 		int n = specs.length;
 		int[] out = null;
+		long newest = newestRefresh(specs);
 		for (int i = 0; i < n; i++) {
-			if (!usable(specs[i], bearing[i], nowNanos) || (specs[i].cmd().track() & WheelCommand.TRACK_BOGIE_FRONT) == 0) continue;
+			if (!usable(specs[i], bearing[i], newest, nowNanos) || (specs[i].cmd().track() & WheelCommand.TRACK_BOGIE_FRONT) == 0) continue;
 			WheelVec fwd = specs[i].forwardShip().normalize(new WheelVec(0, 0, -1));
 			WheelVec want = specs[i].anchorShip().sub(fwd);
 			for (int j = 0; j < n; j++) {
 				WheelSpec s = specs[j];
-				if (j == i || !usable(s, bearing[j], nowNanos) || (s.cmd().track() & WheelCommand.TRACK_BOGIE_REAR) == 0 || s.kind() != specs[i].kind()
+				if (j == i || !usable(s, bearing[j], newest, nowNanos) || (s.cmd().track() & WheelCommand.TRACK_BOGIE_REAR) == 0 || s.kind() != specs[i].kind()
 						|| s.anchorShip().sub(want).length() > MATCH || s.forwardShip().normalize(fwd).dot(fwd) < 0.99) continue;
 				if (out == null) {
 					out = new int[n];
@@ -115,8 +116,15 @@ public final class TrackBogie {
 		return out;
 	}
 
-	private static boolean usable(WheelSpec s, boolean bearing, long nowNanos) {
-		return bearing && s.ground() != null && nowNanos - s.refreshNanos() <= WheelTuning.STALE_NANOS;
+	/** GV-9：一组轮子里最新的刷新时间（没有 = Long.MIN_VALUE）；{@link WheelTuning#fresh} 按它比，不按墙钟。 */
+	public static long newestRefresh(WheelSpec[] specs) {
+		long newest = Long.MIN_VALUE;
+		if (specs != null) for (WheelSpec s : specs) if (s != null) newest = Math.max(newest, s.refreshNanos());
+		return newest;
+	}
+
+	private static boolean usable(WheelSpec s, boolean bearing, long newestNanos, long nowNanos) {
+		return bearing && s.ground() != null && WheelTuning.fresh(s.refreshNanos(), newestNanos, nowNanos);
 	}
 
 	/**

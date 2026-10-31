@@ -851,7 +851,8 @@ public final class WheelGround {
 	private void closestInto(double s, double y, double reach, double[] best) {
 		int n = heights.length;
 		int a = (int) Math.floor((s - reach - s0) / SPACING) - 1, b = (int) Math.ceil((s + reach - s0) / SPACING) + 1;
-		closestInto(s, y, Math.max(-1, Math.min(n, a)), Math.max(-1, Math.min(n, b)), best);
+		// GV-9：整个窗口落在采样段外（主线程卡着、车已开出条带）时至少留一个真采样点，和外延点连成边上那一段（原来只剩外延一个点 → 没接地）
+		closestInto(s, y, Math.max(-1, Math.min(n - 1, a)), Math.max(0, Math.min(n, b)), best);
 	}
 
 	/**
