@@ -172,13 +172,16 @@ final class CampaignRoadBuilder {
                 if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty() && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) continue; // waterlogged: not ours
                 journal.note(pos, cur, want);
                 // RD-3: a felled trunk tells its leaves, which then decay as in vanilla instead of floating.
+                // Round 7 (screenshot: leaf clumps hanging beside the road): cleared leaves tell theirs too, or the canopy left outside the
+                // corridor never re-counts its distance to a log and never decays.
                 if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
-                        : kind == RoadKind.OP_CLEAR && cur.is(net.minecraft.tags.BlockTags.LOGS) ? Block.UPDATE_ALL : FLAGS)) {
+                        : kind == RoadKind.OP_CLEAR && (cur.is(net.minecraft.tags.BlockTags.LOGS) || cur.is(net.minecraft.tags.BlockTags.LEAVES)) ? Block.UPDATE_ALL : FLAGS)) {
                     written++;
                     if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++;
                 }
             }
             if (curIndex >= curCount) {
+                wakeLeaves(l, line, curSection);
                 setDone(e, curSection);
                 mark(line, curSection);
                 dirty[0] = true;
@@ -187,6 +190,38 @@ final class CampaignRoadBuilder {
             }
         }
         return written;
+    }
+
+    /**
+     * RD-3 round 7: natural leaves standing above the leafless ground height beside a finished section get a tick, so they re-count
+     * their distance to a log and decay in vanilla when the trunk is gone (canopies orphaned by earlier builds or by a rebuild's
+     * teardown included). Reads two heightmaps per column; only loaded chunks.
+     */
+    private void wakeLeaves(ServerLevel l, RoadLine line, int section) {
+        int from = section * RoadSection.SECTION, to = Math.min(line.n, from + RoadSection.SECTION);
+        int r = params.halfWidth + params.shoulders() + params.treeReach + 5;
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+        for (int i = from; i < to; i++) {
+            if (!RoadKind.built(line.kind[i])) continue;
+            double nx = -line.dz[i], nz = line.dx[i];
+            for (int lat = -r; lat <= r; lat++) {
+                int x = (int) Math.round(line.x[i] + nx * lat), z = (int) Math.round(line.z[i] + nz * lat);
+                for (int d = 0; d < 2; d++) {
+                    int cx = x + d, cz = z;   // one extra column: rounded cross-sections skip some on a diagonal
+                    if (!seen.add(BlockPos.asLong(cx, 0, cz))) continue;
+                    net.minecraft.world.level.chunk.LevelChunk c = l.getChunkSource().getChunkNow(cx >> 4, cz >> 4);
+                    if (c == null) continue;
+                    int top = c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, cx & 15, cz & 15);
+                    int low = c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx & 15, cz & 15);
+                    for (int y = Math.max(low, top - 40); y <= top; y++) {
+                        BlockState s = c.getBlockState(q.set(cx, y, cz));
+                        if (s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && !s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))
+                            l.scheduleTick(q.immutable(), s.getBlock(), 1);
+                    }
+                }
+            }
+        }
     }
 
     private static boolean allDone(RoadEdge e, RoadLine line) {
