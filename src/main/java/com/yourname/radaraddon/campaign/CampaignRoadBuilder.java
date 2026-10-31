@@ -53,7 +53,18 @@ final class CampaignRoadBuilder {
     }
 
     /** Re-reads the graph: queue of unfinished sections, built mask from the done bits. */
+    /**
+     * RD-3 round 9 crater repair: builds the section again (ops are idempotent: only what is missing is written). A repair that
+     * meets a kept block is dropped quietly - it never marks the section blocked or registers an obstacle.
+     */
+    void repair(int edgeId, int section) {
+        if (maintenance.add(((long) edgeId << 32) | (section & 0xffffffffL))) { pending.add(edgeId); pending.add(section); }
+    }
+
+    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet maintenance = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
     void reset(RoadGraph g) {
+        maintenance.clear();
         pending.clear();
         lines.clear();
         stopWhy.clear();
@@ -137,6 +148,7 @@ final class CampaignRoadBuilder {
                 List<int[]> ops = new ArrayList<>();
                 boolean ok = RoadSection.ops(line, section, params, ground, e.id * 977L + zone, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
                 removeAt(cursor);
+                if (!ok && maintenance.remove(((long) edgeId << 32) | (section & 0xffffffffL))) continue;
                 if (!ok) {
                     e.blockedSections++;
                     blockedTotal++;
@@ -178,9 +190,11 @@ final class CampaignRoadBuilder {
                         : kind == RoadKind.OP_CLEAR && (cur.is(net.minecraft.tags.BlockTags.LOGS) || cur.is(net.minecraft.tags.BlockTags.LEAVES) || CampaignRoadGround.treeName(cur)) ? Block.UPDATE_ALL : FLAGS)) {
                     written++;
                     if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++;
+                    if (kind >= RoadKind.OP_SIGN && kind < RoadKind.OP_SIGN + 4) sign(l, pos, g, e, line, x, z);
                 }
             }
             if (curIndex >= curCount) {
+                maintenance.remove(((long) curEdge << 32) | (curSection & 0xffffffffL));
                 wakeLeaves(l, line, curSection);
                 setDone(e, curSection);
                 mark(line, curSection);
@@ -232,6 +246,26 @@ final class CampaignRoadBuilder {
     private void removeAt(int at) {
         pending.removeInt(at + 1);
         pending.removeInt(at);
+    }
+
+    /**
+     * RD-3 round 9: a road sign names the far end of the edge and the distance to it ("→ / 雷达站 #3 / 约 1.2 km"), waxed so nobody
+     * edits it by accident.
+     */
+    private void sign(ServerLevel l, BlockPos pos, RoadGraph g, RoadEdge e, RoadLine line, int x, int z) {
+        if (!(l.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.SignBlockEntity be) || line.first < 0) return;
+        double da = Math.hypot(x - line.x[line.first], z - line.z[line.first]), db = Math.hypot(x - line.x[line.last], z - line.z[line.last]);
+        boolean nearA = da <= db;
+        int far = nearA ? e.b : e.a, left = line.last - line.first;
+        String dist = left >= 1000 ? String.format("约 %.1f km", left / 1000.0) : "约 " + Math.max(10, left / 10 * 10) + " m";
+        net.minecraft.world.level.block.entity.SignText t = new net.minecraft.world.level.block.entity.SignText()
+                .setMessage(0, net.minecraft.network.chat.Component.literal("→"))
+                .setMessage(1, net.minecraft.network.chat.Component.literal(CampaignRoads.label(l, zone, far)))
+                .setMessage(2, net.minecraft.network.chat.Component.literal(dist));
+        be.setText(t, true);
+        be.setWaxed(true);
+        be.setChanged();
+        l.sendBlockUpdated(pos, l.getBlockState(pos), l.getBlockState(pos), Block.UPDATE_CLIENTS);
     }
 
     /** Every chunk the section's footprint (half width + 2, piers below) can touch is loaded now. */

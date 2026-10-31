@@ -59,6 +59,13 @@ public final class RoadParams {
      * (bank height batter + 2×(batterReach − batter) = 28) so a high bank is cut back to the hillside instead of left as a wall.
      */
     public int batterReach = 16;
+    /**
+     * RD-3 round 9 dressing (RoadDressing): pavement within townReach samples of a node is paved; beyond wildFrom its crown is
+     * overgrown; lamp posts every lampSpacing samples within lampReach of a node or portalLamps of a tunnel portal; a rest stop about
+     * every restEvery samples; a retaining wall retainHeight high at the foot of a cut deeper than retainDepth; one verge plant in
+     * vergePlants columns of cut ground.
+     */
+    public int townReach = 120, wildFrom = 320, lampReach = 100, lampSpacing = 12, portalLamps = 40, restEvery = 1000, retainDepth = 10, retainHeight = 6, vergePlants = 4;
     /** RD-3: a bridge deck at most this high above the ground is carried on a solid abutment (fill down to the ground), not on piers. */
     public int abutment = 6;
     /** RD-3: trees (natural logs / leaves only) are felled this many columns beyond the verge, and from road level up to treeHeight. */
@@ -166,7 +173,9 @@ public final class RoadParams {
             MUT_NO_RING = 21,
             /** RD-3 round 6: the batter stops after its 1:1 columns (a wall stands behind it) and soft columns missed by the rounded
              *  cross-sections on a diagonal are left standing (pillars in the cut). */
-            MUT_SHORT_BATTER = 22;
+            MUT_SHORT_BATTER = 22,
+            /** RD-3 round 9: no dressing (one pavement material, bare cut ground, no lamps, signs, lights, rest stops, walls, checkpoints). */
+            MUT_PLAIN = 23;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {
@@ -199,7 +208,7 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.batterReach = batterReach; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.batterReach = batterReach; p.townReach = townReach; p.wildFrom = wildFrom; p.lampReach = lampReach; p.lampSpacing = lampSpacing; p.portalLamps = portalLamps; p.restEvery = restEvery; p.retainDepth = retainDepth; p.retainHeight = retainHeight; p.vergePlants = vergePlants; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;

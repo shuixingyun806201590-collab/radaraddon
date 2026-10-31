@@ -33,6 +33,7 @@ public final class CampaignProtection {
         CampaignSavedData d=CampaignSavedData.get(l);Set<CampaignUnit> direct=new HashSet<>();
         if(blocks!=null)blocks.removeIf(p->{if(CampaignFront.palletAt(l,p))return true;CampaignUnit u=CampaignBases.at(l,p);if(u==null)return false;direct.add(u);return true;}); // the dropped supply pallet cannot be destroyed
         if(blocks!=null)for(net.minecraft.core.BlockPos p:blocks)CampaignScars.noteBreak(l,p,l.getBlockState(p)); // craters at a node are put back later (CampaignScars)
+        CampaignRoadCraters.explosion(l,ex.getPosition(),blocks); // RD-3 round 9: craters in a road get a road crew, then a repair
         net.minecraft.world.phys.Vec3 at=ex.getPosition();if(at==null||!Double.isFinite(at.lengthSqr()))return;
         float r=com.yourname.radaraddon.strike.StrikeZoneOps.explosionRadius(ex);if(r<.5f)r=4; // radius unreadable: count it as TNT
         double base=Math.max(20,Math.min(150,15*r)),reach=2*r;

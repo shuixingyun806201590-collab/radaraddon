@@ -15,6 +15,7 @@ public final class RoadCenterline {
     public static RoadLine build(RoadEdge e, RoadParams p) {
         int n = e.px.length;
         RoadLine line = new RoadLine();
+        line.ring = e.a == e.b;
         if (n == 0) { line.n = 0; line.x = line.z = line.y = new int[0]; line.kind = new byte[0]; line.dx = line.dz = new float[0]; return line; }
         boolean[] keep = new boolean[n];
         keep[0] = keep[n - 1] = true;
@@ -96,6 +97,7 @@ public final class RoadCenterline {
         for (int i = 0; i + step < len; i++) worst = Math.max(worst, Math.abs(line.y[i + step] - line.y[i]) / (double) step);
         line.maxGrade = worst;
         line.steps = steps;
+        for (int i = 0; i < line.n; i++) if (RoadKind.built(line.kind[i])) { if (line.first < 0) line.first = i; line.last = i; }
         return line;
     }
 

@@ -64,21 +64,7 @@ public final class RoadSection {
         // RD-3 tunnels: a ground sample with tunnelCover blocks of earth over its clearance (majority of 5 samples, so the bore does not
         // flicker); the first and last tunnel samples carry the portal
         boolean[] tun = new boolean[to - from + 4];
-        if (!p.mut(RoadParams.MUT_NO_TUNNEL)) {
-            boolean[] deep = new boolean[to - from + 8];
-            for (int j = 0; j < deep.length; j++) {
-                int i = from - 4 + j;
-                if (i < 0 || i >= line.n || !RoadKind.built(line.kind[i]) || RoadKind.elevated(line.kind[i])) continue;
-                // cover over the centerline and over both sides (one column past the lining): a thin side would open the bore to the sky
-                double nx = -line.dz[i], nz = line.dx[i];
-                int side = hw + 3, roof = line.y[i] + p.clearance;
-                deep[j] = ground.floor(line.x[i], line.z[i]) - 1 - roof >= p.tunnelCover
-                        && ground.floor((int) Math.round(line.x[i] + nx * side), (int) Math.round(line.z[i] + nz * side)) - 1 - roof >= p.tunnelCover - 2
-                        && ground.floor((int) Math.round(line.x[i] - nx * side), (int) Math.round(line.z[i] - nz * side)) - 1 - roof >= p.tunnelCover - 2;
-            }
-            // a tunnel sample needs cover on itself and both neighbours (screenshots: the old majority vote bored half-open "tunnels")
-            for (int j = 0; j < tun.length; j++) tun[j] = deep[j + 1] && deep[j + 2] && deep[j + 3];
-        }
+        for (int j = 0; j < tun.length; j++) tun[j] = tunnel(line, from - 2 + j, p, ground);
         int[] buf = new int[64 * 5];
         int n = 0;
         int[] cnt = new int[1];
@@ -106,8 +92,22 @@ public final class RoadSection {
                 boolean keep = false;
                 int k2 = lateral - hard;
                 int cleared = Integer.MIN_VALUE; // highest y removed down to the real ground (plants on it go too)
+                int bank = Integer.MIN_VALUE;
+                boolean wall = false;
                 if (!elevated && bat && k2 <= p.cutWiden + p.batterCols()) {
-                    int bank = k2 <= p.cutWiden ? y : y + p.bankRise(k2 - p.cutWiden), cap = Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax));
+                    // RD-3 round 9: at the foot of a deep cut a retaining wall stands behind the flat shelf, the batter starts on its top
+                    int kk = k2 - p.cutWiden;
+                    boolean retain = !p.mut(RoadParams.MUT_PLAIN) && kk >= 1 && fr - y > p.retainDepth;
+                    bank = kk <= 0 ? y : retain ? y + p.retainHeight + (kk == 1 ? 0 : p.bankRise(kk - 1)) : y + p.bankRise(kk);
+                    int cap = Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax));
+                    if (retain && kk == 1) {
+                        wall = true;
+                        for (int yy = y; yy < y + p.retainHeight && !keep; yy++) {
+                            int cls = ground.classify(x, yy, z);
+                            if (cls == RoadGroundProbe.KEEP || cls == RoadGroundProbe.FLUID) keep = true;
+                            else buf = add(buf, n++, x, yy, z, RoadKind.OP_RETAIN, lateral);
+                        }
+                    }
                     for (int yy = bank; yy <= cap && !keep; yy++) {
                         int cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) keep = true;
@@ -116,6 +116,11 @@ public final class RoadSection {
                     if (bank <= cap && cap == fr - 1) cleared = cap;
                 }
                 if (!keep && lift && cleared != Integer.MIN_VALUE) { cnt[0] = n; int[] b = plants(ground, x, cleared + 1, z, buf, cnt, lateral); if (b == null) keep = true; else { buf = b; n = cnt[0]; } }
+                // RD-3 round 9 (user: verge greening): cut ground gets its topsoil back and now and then a plant
+                if (!keep && cleared != Integer.MIN_VALUE && !wall && !p.mut(RoadParams.MUT_PLAIN) && ground.classify(x, bank - 1, z) == RoadGroundProbe.NATURAL) {
+                    buf = add(buf, n++, x, bank - 1, z, RoadKind.OP_TOPSOIL, lateral);
+                    if (hash(x, z, salt ^ 0x5eedL) % Math.max(1, p.vergePlants) == 0) buf = add(buf, n++, x, bank, z, RoadKind.OP_VERGE_PLANT, lateral);
+                }
                 if (!keep && trees && k2 <= p.treeReach) {
                     for (int yy = Math.min(fr, y); yy <= Math.max(fr, y) + p.treeHeight; yy++)
                         if (ground.tree(x, yy, z)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
@@ -199,7 +204,7 @@ public final class RoadSection {
                     int cls = ground.classify(x, y - 1, z);
                     if (cls == RoadGroundProbe.KEEP) return false;
                     boolean edge = lateral == hw ? hash(x, z, salt) % 10 < 4 : lateral == hw - 1 && hash(x, z, salt) % 10 == 0;
-                    buf = add(buf, n++, x, y - 1, z, edge ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE, lateral);
+                    buf = add(buf, n++, x, y - 1, z, pave(line, i, lateral, edge, p), lateral);
                     if (step(line, i, y) && !p.mut(RoadParams.MUT_OVERHANG)) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
                 }
                 if (lift && !elevated && top == fr - 1) { cnt[0] = n; buf = plants(ground, x, top + 1, z, buf, cnt, lateral); if (buf == null) return false; n = cnt[0]; }
@@ -253,8 +258,46 @@ public final class RoadSection {
                 if (!placed.contains(((long) x << 38) ^ ((long) z << 12) ^ (y & 0xfff)) && ground.falls(x, y, z)) buf = add(buf, n++, x, y, z, RoadKind.OP_FILL, t[3]);
             }
         }
+        // RD-3 round 9: roadside dressing; an item that meets a kept block is left out, never the section
+        cnt[0] = n;
+        buf = RoadDressing.dress(line, from, to, p, ground, salt, buf, cnt);
+        n = cnt[0];
         for (int k = 0; k < n; k++) out.op(buf[k * 5], buf[k * 5 + 1], buf[k * 5 + 2], buf[k * 5 + 3], buf[k * 5 + 4]);
         return true;
+    }
+
+    /**
+     * RD-3: sample i has tunnelCover blocks of earth over its clearance on the centerline and on both sides (one column past the
+     * lining: a thin side would open the bore to the sky). Cached on the line (round 9: the dressing asks for samples round portals).
+     */
+    static boolean deep(RoadLine line, int i, RoadParams p, RoadGroundProbe ground) {
+        if (i < 0 || i >= line.n || !RoadKind.built(line.kind[i]) || RoadKind.elevated(line.kind[i])) return false;
+        if (line.deep == null || line.deep.length != line.n) line.deep = new byte[line.n];
+        if (line.deep[i] != 0) return line.deep[i] == 2;
+        double nx = -line.dz[i], nz = line.dx[i];
+        int side = p.halfWidth + 3, roof = line.y[i] + p.clearance;
+        boolean d = ground.floor(line.x[i], line.z[i]) - 1 - roof >= p.tunnelCover
+                && ground.floor((int) Math.round(line.x[i] + nx * side), (int) Math.round(line.z[i] + nz * side)) - 1 - roof >= p.tunnelCover - 2
+                && ground.floor((int) Math.round(line.x[i] - nx * side), (int) Math.round(line.z[i] - nz * side)) - 1 - roof >= p.tunnelCover - 2;
+        line.deep[i] = (byte) (d ? 2 : 1);
+        return d;
+    }
+
+    /** A tunnel sample needs cover on itself and both neighbours (screenshots: the old majority vote bored half-open "tunnels"). */
+    static boolean tunnel(RoadLine line, int i, RoadParams p, RoadGroundProbe ground) {
+        return !p.mut(RoadParams.MUT_NO_TUNNEL) && deep(line, i - 1, p, ground) && deep(line, i, p, ground) && deep(line, i + 1, p, ground);
+    }
+
+    /**
+     * RD-3 round 9 wear: within townReach of a node (and on a ring road) the pavement is paved like a street, beyond wildFrom the
+     * crown of a little used track grows over (the palette decides how much, in patches); between them the worn track of RD-3.
+     */
+    static int pave(RoadLine line, int i, int lateral, boolean edge, RoadParams p) {
+        if (p.mut(RoadParams.MUT_PLAIN)) return edge ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE;
+        int d = line.ring ? 0 : Math.min(i - line.first, line.last - i);
+        if (d <= p.townReach) return RoadKind.OP_SURFACE_TOWN;
+        if (edge) return RoadKind.OP_SURFACE_EDGE;
+        return lateral == 0 && d > p.wildFrom ? RoadKind.OP_SURFACE_WILD : RoadKind.OP_SURFACE;
     }
 
     /** RD-3: the pavement rises one block right after (or right before) sample i: its low side gets a half slab. */
@@ -332,7 +375,7 @@ public final class RoadSection {
         buf = add(buf, cnt[0]++, x, y + h, z, RoadKind.OP_LINING, lateral);
         if (lateral == 0 && i % 12 == 0) buf = add(buf, cnt[0]++, x, y + h - 1, z, RoadKind.OP_LIGHT, lateral);
         boolean edge = lateral == hw && hash(x, z, salt) % 10 < 4;
-        buf = add(buf, cnt[0]++, x, y - 1, z, lateral <= hw ? (edge ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE) : RoadKind.OP_SHOULDER, lateral);
+        buf = add(buf, cnt[0]++, x, y - 1, z, lateral <= hw ? (edge ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE) : RoadKind.OP_SHOULDER, lateral); // a bore keeps one material
         return buf;
     }
 
