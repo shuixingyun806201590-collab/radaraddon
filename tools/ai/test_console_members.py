@@ -360,7 +360,7 @@ public class Probe {
   // ---------------- channel skeleton (TK-007 3.8)
   ConsoleNetwork.register();
   var ch=ConsoleNetwork.CHANNEL;
-  ok(ConsoleNetwork.PROTOCOL.equals("9") && ch.version.equals("9") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 5 (D2b+D5+D3b+D6, A4 parts/STICK_TO/video E)");
+  ok(ConsoleNetwork.PROTOCOL.equals("10") && ch.version.equals("10") && ch.id.equals("radaraddon:console"), "independent channel radaraddon:console, protocol 10 (server-owned dish hold incl manual tracking)");
   ok(ch.reg.keySet().equals(Set.of(0,1,2,3,4,5,6,7)) && ch.reg.get(1)==ConsoleTemplatePacket.class && ch.reg.get(7)==ConsoleRadarSyncPacket.class && ch.reg.get(0)==ConsoleActPacket.class && ch.reg.get(2)==ConsolePanelSyncPacket.class
      && ch.reg.get(3)==ConsoleCoreSyncPacket.class && ch.reg.get(4)==ConsoleValuePacket.class && ch.reg.get(5)==ConsoleFeedbackPacket.class
      && ch.reg.get(6)==ConsoleSeatPacket.class, "D1+D2a+D2b+D5+D3b+D6 register exactly 0..7 at TK ids: "+ch.reg);

@@ -14,7 +14,7 @@ import net.minecraftforge.network.NetworkEvent;
  * （用户 D0 第 ③ 条；客户端 {@code ConsoleCoreDisplayCache}）。不带回波、不带像素（不变量 8：画面数据只走 {@code SensorFeedCache}）。
  * 线上：{@code pos(l), flags(b), range(varint), gain, bright, azMark, rngMark, sectorCtr, sectorHalf(f), iffUntil(l),
  * fcFlags(b), fcr(l), fcAz, fcEl, fcGate(f)} = 63..65 B（FC-2 追加火控席段：绑定的火控坐标与手动波门，供 FC 画面；协议 6）。
- * fcFlags：1 已绑火控、2 手动跟踪、4 波门有目标、8 核心自带火控锁定 / 手动跟踪中且控制天线（FC-5/6：客户端碟归服务端盯视，本地搜索让路；协议 9）。
+ * fcFlags：1 已绑火控、2 手动跟踪、4 波门有目标、8 核心自带火控锁定 / 手动跟踪中且控制天线（FC-5/6：客户端碟归服务端盯视，本地搜索让路；协议 10）。
  * flags：1 开机完成、2 预热、4 冷却、8 发射、16 MTI、32 扇扫、64 数据链。
  * 发送：状态变化的 tick（≤ 1 包/tick/台）、区块开始追踪。
  */
