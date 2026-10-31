@@ -72,6 +72,15 @@ public final class WheelGround {
 	 */
 	public final int[] knotOff;
 	public final double[] knotS, knotY;
+	/**
+	 * P4 物理线程提速用的只读派生量（构造时算一次，之后不变；不可变对象，跨线程安全）：第一个 / 最后一个有地面的采样点（−1 = 没有）、
+	 * 剖面的事件序（采样点 / 折点 / 两端延长点按 {@link #closest} 的扫描顺序）横坐标是否非降且有限 —— 满足才能从 s 所在处向两侧展开剪枝。
+	 * 前提：{@link #heights} / {@link #knotS} / {@link #knotY} / {@link #knotOff} 这几个数组构造之后没人改（本类本来就是不可变对象，全库没有写它们的地方）。
+	 */
+	private final int firstFin, lastFin;
+	private final boolean ordered;
+	/** 全部有地面的顶点（采样点 + 折点）的最低 / 最高高度（没有 = ±∞）；{@link #closestInto} 的纵向间隙下界。 */
+	private final double yLo, yHi;
 
 	public WheelGround(double ox, double oz, double dx, double dz, double s0, double[] heights, long stampNanos) {
 		this(ox, oz, dx, dz, s0, heights, stampNanos, null);
@@ -109,6 +118,74 @@ public final class WheelGround {
 		this.knotOff = knots ? knotOff : null;
 		this.knotS = knots ? knotS : null;
 		this.knotY = knots ? knotY : null;
+		int ff = -1, lf = -1;
+		double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
+		for (int k = 0; heights != null && k < heights.length; k++) {
+			double h = heights[k];
+			if (Double.isFinite(h)) {
+				if (ff < 0) ff = k;
+				lf = k;
+				if (h < lo) lo = h;
+				if (h > hi) hi = h;
+			}
+		}
+		for (int i = 0; this.knotY != null && i < this.knotY.length; i++) {
+			double h = this.knotY[i];
+			if (Double.isFinite(h)) {
+				if (h < lo) lo = h;
+				if (h > hi) hi = h;
+			}
+		}
+		this.firstFin = ff;
+		this.lastFin = lf;
+		this.yLo = lo;
+		this.yHi = hi;
+		this.ordered = ff >= 0 && eventsOrdered(s0, heights.length, ff, lf, this.knotOff, this.knotS);
+	}
+
+	/**
+	 * 同一条剖面（采样点 / 折点原样沿用）换外形 / 换两侧剖面（{@link #withShoe}、宽度包装）：校验与上面的公开构造函数逐条相同，
+	 * 构造时派生的量（有地面的首尾采样点、事件序是否单调、高度范围）直接沿用，不重算（主线程每 tick 每格要走好几次）。
+	 */
+	private WheelGround(WheelGround src, long stampNanos, double[] shoe, WheelGround[] sides, double halfWidth, double[] shoeCap) {
+		this.ox = src.ox;
+		this.oz = src.oz;
+		this.dx = src.dx;
+		this.dz = src.dz;
+		this.s0 = src.s0;
+		this.heights = src.heights;
+		this.stampNanos = stampNanos;
+		this.shoe = shoe != null && shoe.length >= 3 && shoe.length % 3 == 0 ? shoe : null;
+		this.sides = sides != null && sides.length == 2 && sides[0] != null && sides[1] != null && halfWidth > 0 ? sides : null;
+		this.halfWidth = this.sides == null ? 0.0 : halfWidth;
+		this.shoeCap = this.shoe != null && shoeCap != null && shoeCap.length == this.shoe.length / 3 ? shoeCap : null;
+		this.knotOff = src.knotOff;
+		this.knotS = src.knotS;
+		this.knotY = src.knotY;
+		this.firstFin = src.firstFin;
+		this.lastFin = src.lastFin;
+		this.ordered = src.ordered;
+		this.yLo = src.yLo;
+		this.yHi = src.yHi;
+	}
+
+	/** {@link #closest} 扫描到的全部事件（两端延长点、各采样点、各段折点）的横坐标按扫描顺序有限且非降；折点区间越界 / 倒置也算不满足（走原扫描）。 */
+	private static boolean eventsOrdered(double s0, int n, int first, int last, int[] knotOff, double[] knotS) {
+		double prev = Double.NEGATIVE_INFINITY;
+		for (int k = -1; k <= n; k++) {
+			double x = k == -1 ? s0 + first * SPACING + -END_EXTEND : k == n ? s0 + last * SPACING + END_EXTEND : s0 + k * SPACING;
+			if (!Double.isFinite(x) || !(x >= prev)) return false;
+			prev = x;
+			if (knotOff != null && k >= 0 && k < n - 1) {
+				int a = knotOff[k], b = knotOff[k + 1];
+				if (a < 0 || b < a || b > knotS.length) return false;
+				for (int i = a; i < b; i++) {
+					if (!Double.isFinite(knotS[i]) || !(knotS[i] >= prev)) return false;
+					prev = knotS[i];
+				}
+			}
+		}
+		return true;
 	}
 
 	/** 同一条带换一个接地外形（null = 圆轮）；两侧剖面一起换。 */
@@ -119,7 +196,7 @@ public final class WheelGround {
 	/** 同上，带每个圆的最大压缩（{@link #shoeCap}）。 */
 	public WheelGround withShoe(double[] next, double[] caps) {
 		WheelGround[] sd = sides == null ? null : new WheelGround[]{sides[0].withShoe(next, caps), sides[1].withShoe(next, caps)};
-		return new WheelGround(ox, oz, dx, dz, s0, heights, stampNanos, next, sd, halfWidth, caps, knotOff, knotS, knotY);
+		return new WheelGround(this, stampNanos, next, sd, halfWidth, caps);
 	}
 
 	/**
@@ -163,8 +240,7 @@ public final class WheelGround {
 		WheelGround l = line(probe, anchor.addScaled(right, -halfWidth), heading, speedAlong, radius, travel, stampNanos, stepMax, dilate);
 		WheelGround r = line(probe, anchor.addScaled(right, halfWidth), heading, speedAlong, radius, travel, stampNanos, stepMax, dilate);
 		// TR-6 F R2 中线也带折点（原来这里丢了中线的墙 / 沟边：中线的棱被两采样点的连线削掉，削多少随采样格位置变）
-		return new WheelGround(c.ox, c.oz, c.dx, c.dz, c.s0, c.heights, stampNanos, null, new WheelGround[]{l, r}, halfWidth, null, c.knotOff,
-				c.knotS, c.knotY);
+		return new WheelGround(c, stampNanos, null, new WheelGround[]{l, r}, halfWidth, null);
 	}
 
 	private static WheelGround line(WheelHeightProbe probe, WheelVec anchor, WheelVec heading, double speedAlong,
@@ -451,28 +527,29 @@ public final class WheelGround {
 	public WheelContact contact(WheelVec anchor, WheelVec strut, double travel, double radius, double droop) {
 		if (heights.length == 0) return WheelContact.MISS;
 		double hi = travel + Math.max(0.0, droop);
-		if (gap(anchor, strut, hi, radius) >= 0) return WheelContact.MISS;
+		double[] nb = new double[5];   // closestInto 的工作缓冲：本次求解自己的（局部，不跨线程）
+		if (gap(anchor, strut, hi, radius, nb) >= 0) return WheelContact.MISS;
 		double lo = -radius;
-		if (gap(anchor, strut, lo, radius) < 0) {
-			return build(anchor, strut, lo, radius);
+		if (gap(anchor, strut, lo, radius, nb) < 0) {
+			return build(anchor, strut, lo, radius, nb);
 		}
 		for (int i = 0; i < BISECT_STEPS; i++) {
 			double mid = 0.5 * (lo + hi);
-			if (gap(anchor, strut, mid, radius) >= 0) lo = mid; else hi = mid;
+			if (gap(anchor, strut, mid, radius, nb) >= 0) lo = mid; else hi = mid;
 		}
-		return build(anchor, strut, lo, radius);
+		return build(anchor, strut, lo, radius, nb);
 	}
 
-	private WheelContact build(WheelVec anchor, WheelVec strut, double t, double radius) {
+	private WheelContact build(WheelVec anchor, WheelVec strut, double t, double radius, double[] nb) {
 		WheelVec hub = anchor.addScaled(strut, t);
 		double s = (hub.x - ox) * dx + (hub.z - oz) * dz, y = hub.y;
-		double[] near = closest(s, y);
-		double ns = s - near[0], ny = y - near[1];
+		closestInto(s, y, -1, heights.length, nb);
+		double ns = s - nb[1], ny = y - nb[2];
 		double l = Math.sqrt(ns * ns + ny * ny);
 		if (l < 1e-6 || y < heightAt(s)) {
 			// 已经陷进去：用所在线段的上法线
-			ns = -near[3];
-			ny = near[2];
+			ns = -nb[4];
+			ny = nb[3];
 			l = Math.sqrt(ns * ns + ny * ny);
 			if (l < 1e-9) { ns = 0; ny = 1; l = 1; }
 		}
@@ -553,11 +630,12 @@ public final class WheelGround {
 		WheelVec f = forward.reject(up).normalize(WheelVec.ZERO);
 		if (f == WheelVec.ZERO) return contact(anchor, strut, travel, radius, droop);
 		double hi = travel + droop;
-		if (shoeGap(anchor, strut, up, f, hi, null, travel) >= 0) return WheelContact.MISS;
+		double[] nb = new double[5];   // closestInto 的工作缓冲：本次求解自己的（栈上局部，不跨线程）
+		if (shoeClear(anchor, strut, up, f, hi, travel, 0.0, 0.0, nb)) return WheelContact.MISS;
 		double lo = -radius;
 		// TR-5 压到底（各圆停在上限处）的外形：离地间隙 + 最近 / 最深那一处（求解器在那里加硬接触）
 		double[] cat = shoeCap != null ? new double[6] : null;
-		double gLo = shoeGap(anchor, strut, up, f, lo, cat, travel);
+		double gLo = shoeGap(anchor, strut, up, f, lo, cat, travel, nb);
 		double capGap = Double.POSITIVE_INFINITY;
 		WheelVec capPoint = WheelVec.ZERO, capNormal = WheelVec.UP;
 		if (cat != null) {
@@ -573,11 +651,11 @@ public final class WheelGround {
 			double tol = jam > 0 ? 1e-6 : 0.0;
 			for (int i = 0; i < BISECT_STEPS; i++) {
 				double mid = 0.5 * (lo + hi);
-				if (shoeGap(anchor, strut, up, f, mid, null, travel) + jam >= -tol) lo = mid; else hi = mid;
+				if (shoeClear(anchor, strut, up, f, mid, travel, jam, tol, nb)) lo = mid; else hi = mid;
 			}
 		}
 		double[] at = new double[6];
-		shoeGap(anchor, strut, up, f, lo, at, travel);
+		shoeGap(anchor, strut, up, f, lo, at, travel, nb);
 		WheelVec centre = new WheelVec(at[0], at[1], at[2]);
 		double ns = at[3], ny = at[4];
 		WheelVec n = new WheelVec(dx * ns, ny, dz * ns).normalize(WheelVec.UP);
@@ -603,8 +681,9 @@ public final class WheelGround {
 	 * 间隙在最小值 {@link #SHOE_TIE} 以内、且法线与最近那处同一个面的圆按 (SHOE_TIE − 多出的间隙) 加权平均——平地上整段平段
 	 * 同时着地，取一端会在两端之间来回跳（力臂跳 0.9 m，停车也抖），加权后落在着地段中间，车身略倾时连续移向低的一端。
 	 */
-	private double shoeGap(WheelVec anchor, WheelVec strut, WheelVec up, WheelVec f, double t, double[] at, double travel) {
-		WheelVec hub = anchor.addScaled(strut, t);
+	private double shoeGap(WheelVec anchor, WheelVec strut, WheelVec up, WheelVec f, double t, double[] at, double travel, double[] nb) {
+		// 轮毂 = anchor.addScaled(strut, t)，按分量写开（算式逐字相同，省一个对象）
+		double hubX = anchor.x + strut.x * t, hubY = anchor.y + strut.y * t, hubZ = anchor.z + strut.z * t;
 		int k = shoe.length / 3;
 		double best = Double.POSITIVE_INFINITY, bns = 0, bny = 1;
 		double sw = 0, sx = 0, sy = 0, sz = 0, sns = 0, sny = 0, sr = 0;
@@ -618,10 +697,10 @@ public final class WheelGround {
 				for (int q = (i == 0 ? 0 : 1); q <= steps; q++) {
 					double u = steps == 0 ? 0.0 : (double) q / steps;
 					double ss = s0i + (s1 - s0i) * u, yy = y0i + (y1 - y0i) * u, rr = r0 + (r1 - r0) * u;
-					double cx = hub.x + f.x * ss + up.x * yy, cy = hub.y + f.y * ss + up.y * yy, cz = hub.z + f.z * ss + up.z * yy;
+					double cx = hubX + f.x * ss + up.x * yy, cy = hubY + f.y * ss + up.y * yy, cz = hubZ + f.z * ss + up.z * yy;
 					double s = (cx - ox) * dx + (cz - oz) * dz;
-					double[] near = closest(s, cy, rr);
-					double ds = s - near[0], dyv = cy - near[1];
+					closestInto(s, cy, rr, nb);
+					double ds = s - nb[1], dyv = cy - nb[2];
 					double d = Math.sqrt(ds * ds + dyv * dyv);
 					boolean inside = cy < heightAt(s);
 					double g = (inside ? -d : d) - rr;
@@ -631,8 +710,8 @@ public final class WheelGround {
 					}
 					double ns = ds, ny = dyv, l = d;
 					if (l < 1e-6 || inside) {
-						ns = -near[3];
-						ny = near[2];
+						ns = -nb[4];
+						ny = nb[3];
 						l = Math.sqrt(ns * ns + ny * ny);
 						if (l < 1e-9) { ns = 0; ny = 1; l = 1; }
 					}
@@ -669,12 +748,59 @@ public final class WheelGround {
 		return best;
 	}
 
+	/**
+	 * 只要符号的 {@link #shoeGap}：返回 {@code shoeGap(anchor, strut, up, f, t, null, travel) + jam >= -tol}，逐圆判、碰到第一个压进去的圆就返回
+	 * （二分每步、"是否碰到"只问这个，不要间隙值；P4 物理线程提速，结果与原式逐位相同）。圆序与每圆的算式和 {@code shoeGap} 的 {@code at == null}
+	 * 那一遍逐字相同，只是不再 {@code best = Math.min(best, g)}。
+	 * <p>
+	 * 等价性：设各圆间隙为 g_0…g_(m−1)（浮点值，与 shoeGap 同式同序算出）。原式 = {@code fl(min(g) + jam) >= -tol}。
+	 * <ul>
+	 *   <li>无 NaN 时 x ↦ fl(x + jam) 对同一个加数 jam 单调不减（IEEE-754 舍入单调），所以 fl(min(g) + jam) = min_i fl(g_i + jam)，
+	 *       而一组数的最小值 ≥ -tol ⟺ 每个数 ≥ -tol，即 ∀i: {@code g_i + jam >= -tol}（± 0 在比较里相等，{@code Math.min} 对 ±0 的取法不影响）。</li>
+	 *   <li>有 NaN：{@code Math.min} 遇 NaN 得 NaN，NaN + jam = NaN，{@code NaN >= -tol} 为 false → 原式 false；本式里该圆 {@code !(g + jam >= -tol)}
+	 *       同样为真 → 返回 false。故判据写成 {@code !(g + jam >= -tol)} 而不是 {@code g + jam < -tol}（后者遇 NaN 会放行）。</li>
+	 *   <li>±∞：min = −∞ 当且仅当某圆 g = −∞；jam = +∞ 时 −∞ + ∞ = NaN（原式 false）与该圆单独判（NaN → false）一致；jam 有限时都按单调性同上。</li>
+	 *   <li>{@code jam = 0, tol = 0}（"是否碰到"）：{@code g + 0.0 >= -0.0} 与 {@code g >= 0} 对所有 g（含 ±0、NaN）同值，故 {@code shoeGap(…) >= 0} 就是本式。</li>
+	 *   <li>"必清"捷径：{@code inside}（= {@code cy < heightAt(s)}，与原式同算）为假时 g = d − rr，d 是圆心到某条线段上某点的距离，该点的 y ≤ 剖面所有顶点的最高 y
+	 *       （{@link #yHi}，线段是顶点的凸组合，算出的点至多多几个 ulp；无线段时 d = +∞），所以 d ≥ cy − yHi。若 {@code cy − yHi − rr + jam} 比 {@code −tol} 还高出
+	 *       一圈远大于浮点误差的余量（绝对 1e-9 + 相对 1e-12 × 各量级），则原式这一圆的 {@code g + jam >= -tol} 必为真，不用找最近线段；余量内、NaN、圆心在地下一律走原算式。
+	 *       s 或 cy 非有限（位姿是 NaN / ∞）时原式 d 可以是 NaN（g + jam >= -tol 为假），不适用此捷径，走原算式。</li>
+	 * </ul>
+	 * 没有副作用，提前返回不改变任何状态。
+	 */
+	private boolean shoeClear(WheelVec anchor, WheelVec strut, WheelVec up, WheelVec f, double t, double travel, double jam, double tol, double[] nb) {
+		double hubX = anchor.x + strut.x * t, hubY = anchor.y + strut.y * t, hubZ = anchor.z + strut.z * t;
+		int k = shoe.length / 3;
+		for (int i = 0; i < k; i++) {
+			int j = Math.min(k - 1, i + 1);
+			double s0i = shoe[3 * i], y0i = shoe[3 * i + 1] - capDrop(i, t, travel), r0 = shoe[3 * i + 2];
+			double s1 = shoe[3 * j], y1 = shoe[3 * j + 1] - capDrop(j, t, travel), r1 = shoe[3 * j + 2];
+			double len = Math.sqrt((s1 - s0i) * (s1 - s0i) + (y1 - y0i) * (y1 - y0i));
+			int steps = j == i ? 0 : Math.max(1, (int) Math.ceil(len / SHOE_STEP));
+			for (int q = (i == 0 ? 0 : 1); q <= steps; q++) {
+				double u = steps == 0 ? 0.0 : (double) q / steps;
+				double ss = s0i + (s1 - s0i) * u, yy = y0i + (y1 - y0i) * u, rr = r0 + (r1 - r0) * u;
+				double cx = hubX + f.x * ss + up.x * yy, cy = hubY + f.y * ss + up.y * yy, cz = hubZ + f.z * ss + up.z * yy;
+				double s = (cx - ox) * dx + (cz - oz) * dz;
+				boolean inside = cy < heightAt(s);
+				// 圆心不在地下、且整个圆（含 jam 补偿）都在剖面最高点之上留足余量：最近点的 y ≤ 最高点，d ≥ cy − 最高点，必清。不必找最近线段
+				if (!inside && Double.isFinite(s) && Double.isFinite(cy) && cy - yHi - rr + jam > -tol + (1e-9 + 1e-12 * (Math.abs(cy) + Math.abs(yHi) + Math.abs(rr) + Math.abs(jam) + Math.abs(tol)))) continue;
+				closestInto(s, cy, rr, nb);
+				double ds = s - nb[1], dyv = cy - nb[2];
+				double d = Math.sqrt(ds * ds + dyv * dyv);
+				double g = (inside ? -d : d) - rr;
+				if (!(g + jam >= -tol)) return false;
+			}
+		}
+		return true;
+	}
+
 	/** 轮毂在 t 处与地面的带符号间隙（负 = 已压入）。 */
-	private double gap(WheelVec anchor, WheelVec strut, double t, double radius) {
+	private double gap(WheelVec anchor, WheelVec strut, double t, double radius, double[] nb) {
 		double cx = anchor.x + strut.x * t, cy = anchor.y + strut.y * t, cz = anchor.z + strut.z * t;
 		double s = (cx - ox) * dx + (cz - oz) * dz;
-		double[] near = closest(s, cy);
-		double ds = s - near[0], dy = cy - near[1];
+		closestInto(s, cy, -1, heights.length, nb);
+		double ds = s - nb[1], dy = cy - nb[2];
 		double d = Math.sqrt(ds * ds + dy * dy);
 		if (cy < heightAt(s)) d = -d;
 		return d - radius;
@@ -682,13 +808,7 @@ public final class WheelGround {
 
 	/** 剖面在 s 处的高度（线性插值，两端水平延伸；全空返回 −∞）。 */
 	double heightAt(double s) {
-		int first = -1, last = -1;
-		for (int k = 0; k < heights.length; k++) {
-			if (Double.isFinite(heights[k])) {
-				if (first < 0) first = k;
-				last = k;
-			}
-		}
+		int first = firstFin, last = lastFin;
 		if (first < 0) return Double.NEGATIVE_INFINITY;
 		double sf = s0 + first * SPACING, sl = s0 + last * SPACING;
 		if (s <= sf) return heights[first];
@@ -710,23 +830,155 @@ public final class WheelGround {
 		return a + (b - a) * (u - k);
 	}
 
-	/** 返回 {最近点 s, 最近点 y, 线段方向 s 分量, 线段方向 y 分量}。 */
-	private double[] closest(double s, double y) {
-		return closest(s, y, -1, heights.length);
+	/** 返回 {最近点 s, 最近点 y, 线段方向 s 分量, 线段方向 y 分量}（热路径用 {@link #closestInto}；本方法与下一个只给离线对拍（反射）取这 4 个值）。 */
+	private double[] closest(double s, double y, double reach) {
+		double[] best = new double[5];
+		closestInto(s, y, reach, best);
+		return new double[]{best[1], best[2], best[3], best[4]};
+	}
+
+	private double[] closest(double s, double y, int from, int to) {
+		double[] best = new double[5];
+		closestInto(s, y, from, to, best);
+		return new double[]{best[1], best[2], best[3], best[4]};
 	}
 
 	/**
 	 * 只看水平距 s 在 ±(reach + 一个间距) 内的线段（TR-3 履带外形一步要算几十个圆，整条扫太慢）：更远的线段离圆心
-	 * 一定比 reach 远，不改变"碰没碰到"；全都在窗外时返回的最近点就是窗口边上的段。
+	 * 一定比 reach 远，不改变"碰没碰到"；全都在窗外时返回的最近点就是窗口边上的段。结果写进调用方自己的 5 格缓冲 {@code best}
+	 * （见 {@link #closestInto(double, double, int, int, double[])}）。
 	 */
-	private double[] closest(double s, double y, double reach) {
+	private void closestInto(double s, double y, double reach, double[] best) {
 		int n = heights.length;
 		int a = (int) Math.floor((s - reach - s0) / SPACING) - 1, b = (int) Math.ceil((s + reach - s0) / SPACING) + 1;
-		return closest(s, y, Math.max(-1, Math.min(n, a)), Math.max(-1, Math.min(n, b)));
+		closestInto(s, y, Math.max(-1, Math.min(n, a)), Math.max(-1, Math.min(n, b)), best);
 	}
 
-	private double[] closest(double s, double y, int from, int to) {
-		double[] best = {Double.POSITIVE_INFINITY, s, Double.NEGATIVE_INFINITY, 1, 0};
+	/**
+	 * 精确剪枝版最近点（P4，结果与 {@link #scanInto} 逐位相同）。{@code best} 是调用方自己的 5 格缓冲（每次调用都重置，只在调用链内用，
+	 * 不跨线程）：返回时 {best[1], best[2], best[3], best[4]} = {最近点 s, 最近点 y, 线段方向 s 分量, 线段方向 y 分量}，{@code best[0]} = 距离²。
+	 * <p>
+	 * 原式按 k = from…to 的顺序列出一串"事件"——两端延长点（k = −1 / n）、各采样点、各段折点；高度非有限的事件把 {@code started} 清零（断开），
+	 * 相邻两个事件都是顶点就出一条线段，{@link #segment} 严格小于才换（扫描序最先的最近段赢）。本式不改线段、不改 {@link #segment} 的算式，
+	 * 只是不去算那些"算出来必然严格输给当前最优"的线段：
+	 * <ol>
+	 *   <li>事件序的横坐标非降（{@link #ordered}，构造时验过；不满足、s / y 非有限、窗口越界就整个走 {@link #scanInto}）；</li>
+	 *   <li>从 s 所在采样格的采样点 p 起，往右按原顺序逐对看（相邻事件 a→b），往左按反顺序逐对看；右边某对的 a 横坐标离 s 的水平间隙、
+	 *       加上 y 到整条剖面高度范围 [{@link #yLo}, {@link #yHi}] 的纵向间隙，使距离² 下界严格大于当前最优距离²，就停——之后每一对的水平间隙只增不减、
+	 *       纵向间隙不小于这个全局下界，算出来的距离² 必严格大于最优，不会是赢家、也不会和赢家打平；左边对称；</li>
+	 *   <li>逐条线段同理（{@link #far}）：水平间隙 = s 在 [ax, bx] 之外的那段，纵向间隙 = y 在 [min(ay, by), max(ay, by)] 之外的那段，下界严格大于最优就跳过
+	 *       （圆停在平地上：正下方那条算完，其余全是"水平间隙 ≥ 0 且纵向间隙 = 圆半径"，只剩紧挨着的一两条要算）；</li>
+	 *   <li>浮点余量：线段上算出的最近点 qx = ax + ex·u（u ∈ [0, 1]）至多比 [ax, bx] 多几个 ulp，纵向同理；每个分量的下界都先减去
+	 *       绝对 1e-9 + 相对 1e-12 × 坐标量级（远大于几个 ulp），距离² 的比较再放宽 1e-9。被剪掉的线段算出的距离² 因而严格大于最优——
+	 *       不是赢家，也不会和赢家平局；</li>
+	 *   <li>平局：右半按扫描序正向、严格小于才换（= 原式）；左半按反序、{@code <=} 就换（{@link #segment} 的 {@code tieWins}），且左半的所有线段扫描序都早于右半，
+	 *       所以最终赢家 = 距离²最小者里扫描序最小的一条 = 原式"先到先得"。线段方向（best[3]、best[4]）随赢家，所以平局要与原式一致。</li>
+	 * </ol>
+	 */
+	private void closestInto(double s, double y, int from, int to, double[] best) {
+		best[0] = Double.POSITIVE_INFINITY;
+		best[1] = s;
+		best[2] = Double.NEGATIVE_INFINITY;
+		best[3] = 1;
+		best[4] = 0;
+		int n = heights.length;
+		if (!ordered || !(Math.abs(s) < Double.POSITIVE_INFINITY) || !(Math.abs(y) < Double.POSITIVE_INFINITY) || from < -1 || to > n) {
+			scanInto(s, y, from, to, best);
+			return;
+		}
+		if (from > to) return;
+		// 纵向间隙下界：y 在整条剖面高度范围之外的那一段（之内 = 0）
+		double gy = y > yHi ? y - yHi : y < yLo ? yLo - y : 0.0;
+		int p = Math.max(from, Math.min(to, (int) Math.floor((s - s0) / SPACING)));
+		// 右半：事件 p, p+1, …（到 k = to 的最后一个折点）
+		int k = p, j = -1;
+		double ax = eventS(k, j), ay = eventY(k, j);
+		while (true) {
+			if (j < 0) {
+				if (knotsAt(k)) j = knotOff[k]; else k++;
+			} else if (j + 1 < knotOff[k + 1]) {
+				j++;
+			} else {
+				k++;
+				j = -1;
+			}
+			if (k > to) break;
+			if (ax > s && beyond(ax - s, gy, s, y, ax, best[0])) break;
+			double bx = eventS(k, j), by = eventY(k, j);
+			if (Double.isFinite(ay) && Double.isFinite(by) && !far(s, y, ax, ay, bx, by, best[0])) segment(s, y, ax, ay, bx, by, best, false);
+			ax = bx;
+			ay = by;
+		}
+		// 左半：事件 p−1, p−2, … 反序（每对 = (更早的事件, 更晚的事件)）
+		k = p;
+		j = -1;
+		double bx = eventS(k, j), by = eventY(k, j);
+		while (true) {
+			if (j < 0) {
+				if (k - 1 < from) break;
+				k--;
+				j = knotsAt(k) ? knotOff[k + 1] - 1 : -1;
+			} else if (j - 1 >= knotOff[k]) {
+				j--;
+			} else {
+				j = -1;
+			}
+			if (bx < s && beyond(s - bx, gy, s, y, bx, best[0])) break;
+			ax = eventS(k, j);
+			ay = eventY(k, j);
+			if (Double.isFinite(ay) && Double.isFinite(by) && !far(s, y, ax, ay, bx, by, best[0])) segment(s, y, ax, ay, bx, by, best, true);
+			bx = ax;
+			by = ay;
+		}
+	}
+
+	/** 第 k 段（采样点 k 到 k + 1）有折点（只有 0…n−2 段会有；与 {@link #scanInto} 同条件）。 */
+	private boolean knotsAt(int k) {
+		return knotOff != null && k >= 0 && k < heights.length - 1 && knotOff[k + 1] > knotOff[k];
+	}
+
+	/** 事件 (k, j) 的横坐标：j ≥ 0 = 折点 j；j = −1 = 采样点 k（k = −1 / n = 两端延长点）。算式与 {@link #scanInto} 逐字相同。 */
+	private double eventS(int k, int j) {
+		if (j >= 0) return knotS[j];
+		if (k == -1) return s0 + firstFin * SPACING + -END_EXTEND;
+		if (k == heights.length) return s0 + lastFin * SPACING + END_EXTEND;
+		return s0 + k * SPACING;
+	}
+
+	private double eventY(int k, int j) {
+		if (j >= 0) return knotY[j];
+		if (k == -1) return heights[firstFin];
+		if (k == heights.length) return heights[lastFin];
+		return heights[k];
+	}
+
+	/**
+	 * 水平间隙 {@code gap}（> 0，这一侧之后每一条线段的水平间隙都不小于它）加上纵向间隙下界 {@code gy}（所有线段共用，见 {@link #closestInto}）
+	 * 已经使距离² 下界严格大于 {@code best}（两个分量各减一圈浮点余量：绝对 1e-9 + 相对 1e-12 × 坐标量级，距离² 再放宽 1e-9）：之后的线段算出来的
+	 * 距离² 必严格大于 best，既不会是赢家也不会和赢家打平。
+	 */
+	private boolean beyond(double gap, double gy, double s, double y, double x, double best) {
+		double lx = gap - (1e-9 + 1e-12 * (Math.abs(s) + Math.abs(x))), ly = gy - (1e-9 + 1e-12 * (Math.abs(y) + Math.abs(yLo) + Math.abs(yHi)));
+		double l2 = (lx > 0 ? lx * lx : 0.0) + (ly > 0 ? ly * ly : 0.0);
+		return l2 > best * (1.0 + 1e-9);
+	}
+
+	/**
+	 * 这一条线段 (ax, ay) → (bx, by)（ax ≤ bx，四个数都有限）离 (s, y) 的距离² 一定严格大于 {@code best}（同 {@link #beyond} 的余量）：
+	 * 水平间隙 = s 在 [ax, bx] 之外的那段，纵向间隙 = y 在 [min(ay, by), max(ay, by)] 之外的那段；线段上算出的最近点
+	 * （{@link #segment}）横纵坐标都落在这两个区间里（至多差几个 ulp，余量远大于此）。不是赢家、也不会和赢家打平，直接跳过。
+	 */
+	private static boolean far(double s, double y, double ax, double ay, double bx, double by, double best) {
+		double gx = ax > s ? ax - s : bx < s ? s - bx : 0.0;
+		double yl = Math.min(ay, by), yh = Math.max(ay, by);
+		double gy = y > yh ? y - yh : y < yl ? yl - y : 0.0;
+		double lx = gx - (1e-9 + 1e-12 * (Math.abs(s) + Math.abs(ax) + Math.abs(bx))), ly = gy - (1e-9 + 1e-12 * (Math.abs(y) + Math.abs(ay) + Math.abs(by)));
+		double l2 = (lx > 0 ? lx * lx : 0.0) + (ly > 0 ? ly * ly : 0.0);
+		return l2 > best * (1.0 + 1e-9);
+	}
+
+	/** 原式逐段扫描（改前的 closest，一字未改）；剪枝不适用时（事件序不单调、s / y 非有限、窗口越界）走它。结果写进 {@code best}，已由调用方重置。 */
+	private void scanInto(double s, double y, int from, int to, double[] best) {
 		double prevS = Double.NaN, prevY = Double.NaN;
 		boolean started = false;
 		int n = heights.length;
@@ -734,7 +986,7 @@ public final class WheelGround {
 			double ps, py;
 			if (k == -1 || k == n) {
 				int idx = k == -1 ? firstFinite() : lastFinite();
-				if (idx < 0) return new double[]{best[1], best[2], best[3], best[4]};
+				if (idx < 0) return;
 				ps = s0 + idx * SPACING + (k == -1 ? -END_EXTEND : END_EXTEND);
 				py = heights[idx];
 			} else {
@@ -744,7 +996,7 @@ public final class WheelGround {
 			if (!Double.isFinite(py)) {
 				started = false;
 			} else {
-				if (started) segment(s, y, prevS, prevY, ps, py, best);
+				if (started) segment(s, y, prevS, prevY, ps, py, best, false);
 				prevS = ps;
 				prevY = py;
 				started = true;
@@ -757,24 +1009,26 @@ public final class WheelGround {
 						started = false;
 						continue;
 					}
-					if (started) segment(s, y, prevS, prevY, qs, qy, best);
+					if (started) segment(s, y, prevS, prevY, qs, qy, best, false);
 					prevS = qs;
 					prevY = qy;
 					started = true;
 				}
 			}
 		}
-		return new double[]{best[1], best[2], best[3], best[4]};
 	}
 
-	/** 线段 (ax, ay) → (bx, by) 上离 (s, y) 最近的点比 best {距离², 点 s, 点 y, 方向 s, 方向 y} 近就换上。 */
-	private static void segment(double s, double y, double ax, double ay, double bx, double by, double[] best) {
+	/**
+	 * 线段 (ax, ay) → (bx, by) 上离 (s, y) 最近的点比 best {距离², 点 s, 点 y, 方向 s, 方向 y} 近就换上（{@code tieWins} = 距离²相等也换，
+	 * 且 best 不是 +∞；只有 {@link #closestInto} 的反序半边用，原扫描一律严格小于才换）。
+	 */
+	private static void segment(double s, double y, double ax, double ay, double bx, double by, double[] best, boolean tieWins) {
 		double ex = bx - ax, ey = by - ay, len2 = ex * ex + ey * ey;
 		double u = len2 > 1e-12 ? ((s - ax) * ex + (y - ay) * ey) / len2 : 0;
 		u = u < 0 ? 0 : (u > 1 ? 1 : u);
 		double qx = ax + ex * u, qy = ay + ey * u;
 		double d = (s - qx) * (s - qx) + (y - qy) * (y - qy);
-		if (d < best[0]) {
+		if (d < best[0] || tieWins && d == best[0] && d < Double.POSITIVE_INFINITY) {
 			double el = Math.sqrt(len2);
 			best[0] = d;
 			best[1] = qx;

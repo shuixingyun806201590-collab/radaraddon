@@ -192,6 +192,35 @@ P4
 - 旧路径每次高频 NBT 顺带刷新的 Create 父类字段、`TrackRepairDone/Need`、`TrackUnwindData` 等不再随批更新；它们的变化点都有自己的事件类 `sendData`（已查：修理进度 `repairTick`、受损、断带状态变化），展开断带期间走上面的退路。
 - 批里存方块实体引用，tick 末清空，flush 时跳过已 `isRemoved()` / 换了世界的；停服（`ServerStoppedEvent`）清空。`WheelVisualsPacket.warned` 是"丢包只记一次日志"的进程内标志，不是世界状态，不随停服重置。
 
+### P4 结果
+执行：Claude Sonnet 5.5 / 高；分支 `feat/wheel-perf-p4`（基线 `b6964994`）。只改 `WheelGround.java` 一个生产文件，另加冻结基线 `tools/ai/fixtures/wheel_ground_base/WheelGroundBase.java`（`bd547ad0` 原样只改类名，sha256 在测试里锁死）、台架 `tools/ai/wheel_ground_exact/WheelGroundExactProbe.java`、`tools/ai/test_wheel_ground_exact.py`。未碰算式 / `segment` 的数值 / 二分步数 / 外形圆的取法，未碰 P1–P3 文件、交接、lessons。
+
+**改了什么**
+- ① `shoeClear(…, jam, tol, nb)`：同 `shoeGap(at == null)` 的圆序与算式，逐圆 `!(g + jam >= -tol)` 即返回 false，换掉 MISS 判（`jam = tol = 0`）与 18 步二分。等价证明（单调、NaN、±∞、±0）写在 Javadoc。圆轮 `gap` 是单值（没有"取最小"），无可提前退出，只受益于 ②。
+- ② `closestInto`：原扫描一字不改留作 `scanInto`（剪枝不适用时走它：事件序横坐标不单调 / s、y 非有限 / 窗口越界 / 没有有地面的采样点）。适用时枚举同一串事件（延长点、采样点、折点、NaN 断开），从 s 所在采样格向两侧展开；某侧水平间隙² + 纵向间隙²（y 到整条剖面高度范围 [yLo, yHi]）下界严格大于当前最优（含浮点余量）就停，逐条线段同理跳过（`far`）。右半正序严格小于才换、左半反序 `<=` 才换（`segment` 加 `tieWins` 参数，算式未动），赢家 = 距离²最小者里扫描序最小 = 原先到先得；方向随赢家。
+- 同样逐位相同的派生量：构造时算一次 `firstFin / lastFin / ordered / yLo / yHi`（final，`heightAt` 不再每次扫两遍；`withShoe` 与宽度包装用私有拷贝构造沿用，不重算）。
+- `shoeClear` 里"必清"捷径：圆心不在地下、且 `cy − yHi − rr + jam` 比 `−tol` 高出浮点余量就不找最近线段（d ≥ cy − yHi）；s / cy 非有限、余量内、地下一律走原算式。这条是台架在 NaN 位姿上抓出过一次真错（改前漏了 s 非有限，已修）。
+- ③ 去分配：`closestInto` 的 5 格工作缓冲、轮毂坐标改局部变量；缓冲是 `contactLine` / `contact` 调用内的局部数组，没有任何挂在 `WheelGround` 上的可变共享状态（新增字段全是 final 基本类型）。
+- 明确没做：`heightAt` 的"圆心高于最高点即不在地下"捷径（折点外插在病态输入下可超出最高点，无法证逐位相同）；二分"上次失败的圆先判"（目标已达成，不加复杂度）。
+
+**逐位相同**（`python tools/ai/test_wheel_ground_exact.py`，4 JVM，种子固定）：`contact()` 120 025 组（命中 87%、顶死 jam 26 403、带上限外形 73 328；履带轻 / 重 × 前 / 中 / 后 / 单格 × 预设 dy dz，标准轮 / 汽车胎 ×3 / 起落架 ×9 种，平地 / 台阶 / 墙 / 坑（NaN 与深坑）/ 楼梯 / 斜坡 / 链条式山脊 / 方块格 / 侧向台阶，侧倾俯仰、NaN 锚点、NaN travel、坐标 2.8e7）WheelContact 8 个字段全部 `doubleToRawLongBits` 相同；`closest()` 1 285 606 次（整条 / 任意窗口 / reach 窗口；dyadic 坐标造的等距平局，其中先到先得与后到先得结果不同的 62 965 次）、`heightAt` 332 242 次、`shoeClear` 判据 1 225 480 次（含刚好在 ulp 边界上的 jam / tol 构造 735 288 次）、`sample()/withShoe()` 产出的地面 12 714 份（字段与基线逐位相同，派生量与新建一致）——全部 0 差异。真实 `sample()` 地面走回退的只有 39 / 10 163（整条全是坑 = 没有有地面的采样点）。故意写错的版本 16 种全被抓到（`g < -tol - jam`：9 639 处差异，其中 contact 层 44 处；NaN 放行、忘 jam / tol、两种平局写反、停扫 / 跳线段过度剪枝、必清捷径忘 jam / 忘地下 / 忘有限性 / 不留余量、heightAt 算错等）。
+**仿真**（基线副本 vs 本分支，`--verbose` 且数值改 `.17g` 全精度，`--dump` 的回放 JSON 逐字节比）：landing_gear / car_tire / deck_wheel / emals / arrest / vs_wheel / track_sim（14 821 行，含 48 条基线原有的 FAIL 行）/ track_assets / track_crush / track_wheel_debris / track_chain 共 11 个全部输出逐行相同，回放 dump 逐字节相同。
+
+**计时**（同机同 JDK 17.0.21，预热 2 遍后取 3 遍均值，只计 `WheelVehicleSolver.step`；竖直积分到落稳后取后 600 步，飞机取 1200 步全程；轨迹散列新旧逐位相同）
+
+| 场景 | 前 µs/步 | 后 µs/步 | 倍数 | 前 B/步 | 后 B/步 |
+|---|---|---|---|---|---|
+| 2×10 重型静止平地 | 2522 | 463 | 5.4× | 1 032 485 | 83 707 |
+| 2×10 轻型静止平地 | 2359 | 498 | 4.7× | 1 038 117 | 83 290 |
+| 重型半压 1 格台阶 | 1657 | 362 | 4.6× | 648 381 | 49 611 |
+| 轻型半压 1 格台阶 | 1875 | 408 | 4.6× | 653 692 | 59 013 |
+| 重型平地 3 m/s | 2548 | 464 | 5.5× | 1 032 485 | 78 598 |
+| 轻型平地 3 m/s | 2334 | 491 | 4.8× | 1 043 000 | 83 263 |
+| 3 轮飞机着陆滑跑 | 46.7 | 15.6 | 3.0× | 11 042 | 10 174 |
+
+重型静止平地 ≥ 2.5× 目标达成（5.4×）。代价：主线程每格每 tick 的 `sample + withShoe`（三条剖面）11.6 → 13.0 µs（构造里多算派生量，约 +1.4 µs / 格）；`workspace.py check` PASS；全源码 javac 与基线逐文件比：基线 3681 错、本分支 3681 错（248 个文件，逐条错误信息相同，`WheelGround.java` 0 错），新增 0。
+**编译 / 仿真 / 运行待验**：编译 = 上述 javac 逐文件比（无 CBC jar，错误来自缺的外部类，与基线同）；仿真 = 离线纯类台架 + 11 个仿真输出逐行同值 + 计时；**运行待验**：游戏内 VS 物理线程上的真实 µs/步（Windows JDK 17 / JIT）与 spark 里履带车对物理帧数的拖累；未构建 jar、未部署。
+
 ## 7 风险与未知
 - P3 协调定（10-31，看 P3 首版后）：批按船分组（同船各区块追踪者的并集，一船一包，超 256 条拆包），没绑船的照按区块；原卡按区块分组是写卡失误，车跨区块时包数到不了 5 倍。门不改。
 - P1：同一 tick 内被别处改掉的方块，后面的格最多晚 1 tick 看到（碾墙走 `terrainEpoch` 立刻失效；物理线程本来就晚 1 tick 拿条带）。车身俯仰时各格 ⌊yTop⌋ 不同，共用倍数低于水平时。
