@@ -60,5 +60,6 @@ public final class ConsoleClientEvents {
         ConsoleBuzzerSounds.clear();
         ConsoleCrtRenderer.reset();
         ConsoleCoreDisplayCache.clear();
+        com.yourname.radaraddon.console.ConsoleFcStare.clear();
     }
 }

@@ -154,6 +154,8 @@ STUBS.update({
     # FC-1 fire-control glue (needs the FCR block entity / weapons): the core's calls into it only
     'com/yourname/radaraddon/console/ConsoleFireControl.java': 'package com.yourname.radaraddon.console;public class ConsoleFireControl{public static int ticks;ConsoleFireControl(ConsoleCoreBlockEntity c){}'
         'void tick(net.minecraft.server.level.ServerLevel sl,ConsoleCoreInputs in){ticks++;}void forget(){}void dispose(){}void wake(ConsoleCoreInputs in){}public boolean ownDishControl(){return true;}public net.minecraft.core.BlockPos fcrPos(){return null;}}',
+    # FC-5 client dish hold (needs the antenna index): the core's call into it only
+    'com/yourname/radaraddon/console/ConsoleFcStare.java': 'package com.yourname.radaraddon.console;public final class ConsoleFcStare{public static int holds;static void hold(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos c){holds++;}}',
     'com/yourname/radaraddon/client/console/ConsoleClientSync.java': 'package com.yourname.radaraddon.client.console;public class ConsoleClientSync{public static Object last;public static void applyPanel(Object p){last=p;}public static void applyValues(Object p){last=p;}public static void feedback(Object p){last=p;}}',
     'com/yourname/radaraddon/console/ConsoleActServer.java': 'package com.yourname.radaraddon.console;public class ConsoleActServer{public static void handle(ConsoleActPacket p,net.minecraft.server.level.ServerPlayer s){}}',
     'com/yourname/radaraddon/console/ConsoleTemplateServer.java': 'package com.yourname.radaraddon.console;public class ConsoleTemplateServer{public static void handle(ConsoleTemplatePacket p,net.minecraft.server.level.ServerPlayer s){}}',

@@ -159,6 +159,8 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
     /** 已锁定的火控是否正在用这面碟（共享碟让路用）。 */
     public static boolean isLockedUsingDish(Level level, BlockPos dish) {
         if (level == null || dish == null) return false;
+        // 客户端：操作台火控席自带的跟踪雷达只在服务端登记，客户端靠包 7 标志另记（否则同碟的搜索台在本地把盯视收回转圈，碟来回抽）
+        if (level.isClientSide && com.yourname.radaraddon.console.ConsoleFcStare.holds(level, dish)) return true;
         Set<TrackingRadarBlockEntity> set = ACTIVE_TRACKING.get(level.dimension());
         if (set != null) {
             for (TrackingRadarBlockEntity t : set) {
