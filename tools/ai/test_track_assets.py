@@ -920,11 +920,13 @@ def wiring():
     clicks = text_or_empty(WHEEL / "TrackHydroClicks.java")
     # TR-4 加修理包（编号 2）按规矩升到协议 2（原 TR-3 写的是协议 1 / 2 个包，见 TR-4 卡修改申请）；
     # TR-5 C 包不变、双端语义变了（甩掉履带实体的生成数据改逐块、排尾格新同步键）→ 协议 3；
-    # TR-6 E 删界面（0）/ 液气按键（1）两个包 → 协议 4，只剩 1 个 C2S 包（修理，编号 2 不变）
-    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "4"' in net and net.count("registerMessage(") == 1
+    # TR-6 E 删界面（0）/ 液气按键（1）两个包 → 协议 4，只剩 1 个 C2S 包（修理，编号 2 不变）；
+    # WP-1 P3 每船批量视觉同步 → 协议 5，加 3 = WheelVisualsPacket（S2C）：registerMessage( 2 个、PLAY_TO_SERVER / PLAY_TO_CLIENT 各 1 个
+    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "5"' in net and net.count("registerMessage(") == 2
           and "registerMessage(2, TrackRepairPacket.class" in net and "TrackRepairPacket::handle" in net
-          and net.count("NetworkDirection.PLAY_TO_SERVER") == 1 and "TrackNetwork.register();" in mod,
-          "修履带走独立通道 radaraddon:track 协议 4（只剩 1 个 C2S 修理包），主通道不动")
+          and "registerMessage(3, WheelVisualsPacket.class" in net and "WheelVisualsPacket::handle" in net
+          and net.count("NetworkDirection.PLAY_TO_SERVER") == 1 and net.count("NetworkDirection.PLAY_TO_CLIENT") == 1 and "TrackNetwork.register();" in mod,
+          "修履带 / 批量视觉走独立通道 radaraddon:track 协议 5（C2S 修理包 2 + S2C 批量视觉包 3），主通道不动")
     check('putDouble("TrackHydroTarget"' in be and 'putDouble("TrackHydroNow"' in be and 'putByteArray("TrackHydroCh"' in be
           and 'tag.putDouble("TrackHydroGain", hydroGain);' in be
           and 'hydroGain = tag.contains("TrackHydroGain") ? TrackHydro.clampGain(tag.getDouble("TrackHydroGain")) : TrackHydro.GAIN_DEFAULT;' in be

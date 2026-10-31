@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.yourname.radaraddon.network.WheelVisualEntry;
 import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
 import com.yourname.radaraddon.vs2.CatapultHookCandidate;
 import com.yourname.radaraddon.vs2.CatapultHookIndex;
@@ -392,7 +393,40 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		sentGear = sequencer.gear();
 		sentWant = wantDown;
 		sentExt = ext.now();
-		sendData();
+		queueVisualSync();
+	}
+
+	/**
+	 * WP-1 P3 高频视觉同步（{@link #syncVisuals}、履带排尾格变速箱、液气）：登记进本 tick 的每船批（{@link WheelVisualBatch}，tick 末按区块一个
+	 * {@code WheelVisualsPacket}），不再各自 {@code sendData}。事件类同步（右键设定、受损、弹射器状态……）和首包 / 区块重载的整份 NBT 照旧。
+	 */
+	protected void queueVisualSync() {
+		if (!WheelVisualBatch.add(this)) sendData();
+	}
+
+	/** 批同步用：本格此刻的视觉状态（服务端主线程，批 flush 时取；字段口径与 {@link #write(CompoundTag, boolean)} 的客户端包一致）。 */
+	WheelVisualEntry snapshotVisuals() {
+		WheelVisualEntry e = new WheelVisualEntry(worldPosition.asLong());
+		e.contact = visContact;
+		e.wantDown = wantDown;
+		e.comp = visComp;
+		e.steer = visSteer;
+		e.roll = visRoll;
+		if (kind().retractable) {
+			e.hasGear = true;
+			e.gear = sequencer.gear();
+			e.door = sequencer.door();
+		}
+		if (LandingGearPose.extendable(kind())) {
+			e.hasExt = true;
+			e.ext = ext.now();
+		}
+		fillTrackVisuals(e);
+		return e;
+	}
+
+	/** 履带格往批条目里补自己的段（液气 / 排尾格变速箱 / 板相位）；默认没有。 */
+	protected void fillTrackVisuals(WheelVisualEntry e) {
 	}
 
 	// ---- 客户端 ----
@@ -583,34 +617,61 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		int tenths = tag.contains("StrutExtTenths") ? tag.getInt("StrutExtTenths") : tag.getInt("StrutExt") * 10;  // 旧存档只有整格
 		extTenths = Math.max(0, Math.min(EXT_TENTHS_MAX, tenths));
 		double en = tag.contains("StrutExtNow") ? tag.getDouble("StrutExtNow") : extTenths / 10.0;
-		en = Double.isFinite(en) ? WheelTuning.clamp(en, 0.0, WheelTuning.STRUT_EXT_MAX) : extTenths / 10.0;
+		en = clampExtNow(en);
+		boolean hasGear = tag.contains("GearPos");
+		double g = hasGear ? tag.getDouble("GearPos") : 0.0, d = hasGear && tag.contains("GearDoor") ? tag.getDouble("GearDoor") : 0.0;
 		if (!clientPacket) {
 			ext.set(en);
-		} else if (!clientSynced || Math.abs(en - dispExtender.now()) > 0.5) {
-			dispExtender.set(en);
-			prevExt = dispExtender.now();  // 首包或差得多才对齐，平时客户端自己按液压速度走
-		}
-		if (tag.contains("GearPos")) {
-			double g = tag.getDouble("GearPos"), d = tag.contains("GearDoor") ? tag.getDouble("GearDoor") : 0.0;
-			if (!clientPacket || !clientSynced) {
-				sequencer.set(g, d);
-			} else {
-				// 客户端本地时序与服务端同式同步推进；同步包只做平滑纠偏，不硬跳（原来差 0.05 就跳 = 瞬移）
-				sequencer.correctToward(g, d, 0.3);
-			}
-		}
-		if (clientPacket) {
-			clientSynced = true;
-			wantDown = !tag.contains("WantDown") || tag.getBoolean("WantDown");
-			visComp = tag.getFloat("VisComp");
-			visSteer = tag.getFloat("VisSteer");
-			visRoll = tag.getFloat("VisRoll");
-			visContact = tag.getBoolean("VisContact");
+			if (hasGear) sequencer.set(g, d);
+		} else {
+			applyClientVisuals(en, hasGear, g, d, !tag.contains("WantDown") || tag.getBoolean("WantDown"), tag.getFloat("VisComp"),
+					tag.getFloat("VisSteer"), tag.getFloat("VisRoll"), tag.getBoolean("VisContact"));
 			catBar = tag.getBoolean("CatBar");
 			catState = tag.getByte("CatState");
 			catSpeed = tag.getShort("CatSpeed");
 			catDeck = tag.getLong("CatDeck");
 		}
+	}
+
+	private double clampExtNow(double en) {
+		return Double.isFinite(en) ? WheelTuning.clamp(en, 0.0, WheelTuning.STRUT_EXT_MAX) : extTenths / 10.0;
+	}
+
+	/**
+	 * 客户端赋值（唯一一份）：{@code read(tag, true)} 的 NBT 路径和 WP-1 P3 的批包路径（{@link #applyVisualEntry}）共用。
+	 * 语义：首包（{@code clientSynced == false}）硬设支柱加长 / 收放；之后加长差 &gt; 0.5 才硬设（平时客户端按液压速度自己走），
+	 * 收放只 {@code correctToward(g, d, 0.3)} 平滑纠偏（客户端本地时序与服务端同式推进，原来差 0.05 就跳 = 瞬移）。
+	 */
+	private void applyClientVisuals(double en, boolean hasGear, double g, double d, boolean want, double comp, double steer, double roll,
+			boolean contact) {
+		if (!clientSynced || Math.abs(en - dispExtender.now()) > 0.5) {
+			dispExtender.set(en);
+			prevExt = dispExtender.now();  // 首包或差得多才对齐，平时客户端自己按液压速度走
+		}
+		if (hasGear) {
+			if (!clientSynced) {
+				sequencer.set(g, d);
+			} else {
+				sequencer.correctToward(g, d, 0.3);
+			}
+		}
+		clientSynced = true;
+		wantDown = want;
+		visComp = comp;
+		visSteer = steer;
+		visRoll = roll;
+		visContact = contact;
+	}
+
+	/** WP-1 P3 客户端（主线程）：一条批包条目；与 {@code read(tag, true)} 走同一个 {@link #applyClientVisuals}，没带的段（弹射器状态等）不动。 */
+	public final void applyVisualEntry(WheelVisualEntry e) {
+		double en = clampExtNow(e.hasExt ? e.ext : extTenths / 10.0);
+		applyClientVisuals(en, e.hasGear, e.gear, e.hasGear ? e.door : 0.0, e.wantDown, e.comp, e.steer, e.roll, e.contact);
+		applyTrackEntry(e);
+	}
+
+	/** 履带格取条目里自己的段（液气 / 变速箱 / 板相位）；默认没有。 */
+	protected void applyTrackEntry(WheelVisualEntry e) {
 	}
 
 	// ---- 生命周期 ----
