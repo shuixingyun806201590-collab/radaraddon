@@ -140,4 +140,9 @@ B
 - `weightOnWheels()`（`VsWheelInducer:270`）不计 GONE 的轮：只剩支柱时起落架可在地上收起；`offerCatapult` 对 GONE 前轮不挂——可接受。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
-（待审）
+- **通过**（A `470e1960`、B `81293cbb`；协调审，Opus 5.5 / 最高）。
+- 物理：`WheelSpec.radius()` 与求解器爆胎分支只在 `WHEEL_FLAT` 时生效，`gripLon` / `gripLat` 在没爆胎时与原式同一表达式；拖拽叠在三个分支外、一步不越零。执行者偏离卡的一处（摩擦椭圆快路径没爆胎保留原式，避免红履带字面契约 `test_track_sim:4269`，数值与卡上式同）——认可。
+- 钩子：`WheelArmor.protects` 含 FakeLevel 门、已加载、注册名、非履带、`goneAtTick` 当 tick 保护；`TrackArmorBridge.wheel` 不保护 → NOT_TRACK、非穿甲 → IMMUNE、穿甲 → 扣耐久穿过；`TrackShellScope.wheelBlocks` 顺序同履带（同发护格一次）；修理包校验（扳手 / 距离 / 乘客）原样。
+- 渲染：爆胎在 `renderRecursively` 进入前绕轮心父系压到 `FLAT_RADIUS`，不随滚转，胎底落在物理接地点。
+- 合并后的树（integrate `8e3f6f20` + 本分支，协调重跑）：履带全量 47 / 9974 与合并前逐行同；`test_wheel_damage` 69、对照 / 列缓存 24 / 环带 362 / 批同步 44、车轮仿真 126 / 311 / 380 / 40 / 217 / 114、履带资源 618、碾压 154、甩出轮 233、链 84、起落架资源 206、汽车胎资源 82 全过；全源码 javac 3681 与基线逐文件同；workspace check 过。
+- 游戏待验：CBC 各条命中路径与 MPBD 反射、打飞轮子朝向 / 出生位置、镜头抖、双端同 jar（履带通道协议 6）。
