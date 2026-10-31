@@ -1,0 +1,24 @@
+DEPOT seed=12 modules=6 cells=4167
+DEPOT seed=31 modules=6 cells=3967
+DEPOT seed=99 modules=8 cells=5971
+PAC seed=12 modules=8 cells=5587
+PAC seed=31 modules=7 cells=4616
+PAC seed=99 modules=7 cells=4219
+RADAR seed=12 modules=6 cells=3316
+RADAR seed=31 modules=7 cells=4918
+RADAR seed=99 modules=7 cells=4984
+COASTAL seed=12 modules=7 cells=5604
+COASTAL seed=31 modules=7 cells=4888
+COASTAL seed=99 modules=8 cells=5355
+STRIKE seed=12 modules=7 cells=5509
+STRIKE seed=31 modules=6 cells=4540
+STRIKE seed=99 modules=6 cells=3275
+PASS 280373 revision-3 production checks; max preflight state reads=25206
+
+
+PASS mutation killed: prelock
+PASS mutation killed: terrain
+PASS mutation killed: reservation
+PASS mutation killed: persistence
+PASS mutation killed: local
+PASS mutation killed: late

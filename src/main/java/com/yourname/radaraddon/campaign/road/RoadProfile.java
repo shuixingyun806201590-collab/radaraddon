@@ -55,6 +55,8 @@ public final class RoadProfile {
     /** {@code shared}: deck height of roads already planned per fine cell (RoadPlanner); where this edge rides one, it takes that height. */
     public static void design(RoadEdge e, RoadHeights hs, RoadParams p, java.util.Map<Long, Integer> shared) {
         int n = e.px.length;
+        double apronA = RoadNodeAccess.apron(hs.terrain(), p, e.px[0], e.pz[0]);
+        double apronB = RoadNodeAccess.apron(hs.terrain(), p, e.px[n - 1], e.pz[n - 1]);
         double[] t = new double[n], dist = new double[n];
         int[] floor = new int[n], depth = new int[n];
         for (int i = 0; i < n; i++) {
@@ -145,7 +147,7 @@ public final class RoadProfile {
             else if (diff > 0) k = RoadKind.FILL;
             else if (diff < 0) k = RoadKind.CUT;
             else k = RoadKind.GROUND;
-            if (e.a != e.b && !p.mut(RoadParams.MUT_NO_APRON) && (Math.hypot(e.px[i] - e.px[0], e.pz[i] - e.pz[0]) < p.apron || Math.hypot(e.px[i] - e.px[n - 1], e.pz[i] - e.pz[n - 1]) < p.apron)) k = RoadKind.APRON; // a ring (a == b) joins built roads: no apron
+            if (e.a != e.b && !p.mut(RoadParams.MUT_NO_APRON) && (Math.hypot(e.px[i] - e.px[0], e.pz[i] - e.pz[0]) < apronA || Math.hypot(e.px[i] - e.px[n - 1], e.pz[i] - e.pz[n - 1]) < apronB)) k = RoadKind.APRON; // a ring (a == b) joins built roads: no apron
             if (e.kind.length == n && e.kind[i] == RoadKind.GAP) k = RoadKind.GAP; // ferry gap set by the planner
             kind[i] = k;
             double span = i == 0 ? 0 : dist[i] - dist[i - 1];

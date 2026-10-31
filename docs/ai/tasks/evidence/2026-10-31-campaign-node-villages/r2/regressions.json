@@ -1,0 +1,26 @@
+[
+  {
+    "name": "test_campaign_village_scars.py",
+    "exit": 0,
+    "tail": [
+      "\tat com.yourname.radaraddon.campaign.ScarHarness.check(ScarHarness.java:4)",
+      "\tat com.yourname.radaraddon.campaign.ScarHarness.main(ScarHarness.java:10)"
+    ]
+  },
+  {
+    "name": "test_campaign_scars.py",
+    "exit": 0,
+    "tail": [
+      "PASS CampaignScarBatch is a top-level class",
+      "ALL PASS"
+    ]
+  },
+  {
+    "name": "test_campaign_dimension.py",
+    "exit": 0,
+    "tail": [
+      "PASS contract mutant caught: exile deletes",
+      "ALL PASS"
+    ]
+  }
+]

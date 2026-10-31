@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.road.RoadCenterline;
 import com.yourname.radaraddon.campaign.road.RoadEdge;
 import com.yourname.radaraddon.campaign.road.RoadGraph;
+import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
 import com.yourname.radaraddon.campaign.road.RoadKind;
 import com.yourname.radaraddon.campaign.road.RoadLine;
 import com.yourname.radaraddon.campaign.road.RoadMask;
@@ -146,7 +147,8 @@ final class CampaignRoadBuilder {
                 RoadLine line = line(e);
                 if (!loaded(l, line, section)) { cursor += 2; continue; }
                 List<int[]> ops = new ArrayList<>();
-                boolean ok = RoadSection.ops(line, section, params, ground, e.id * 977L + zone, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
+                // round 10: dressing sees every planned road of the zone, not only its own
+                boolean ok = RoadSection.ops(line, section, params, RoadGroundProbe.withRoads(ground, g.hardMask(params)), e.id * 977L + zone, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
                 removeAt(cursor);
                 if (!ok && maintenance.remove(((long) edgeId << 32) | (section & 0xffffffffL))) continue;
                 if (!ok) {
@@ -155,7 +157,7 @@ final class CampaignRoadBuilder {
                     setDone(e, section);
                     dirty[0] = true;
                     stopWhy.put(e.id, "#" + section + " (" + line.x[section * RoadSection.SECTION] + "," + line.z[section * RoadSection.SECTION] + ") " + ground.lastKeep());
-                    if (ground.lastKeep().startsWith("kept")) CampaignRoads.obstacle(l, zone, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION]);
+                    if (ground.lastKeep().startsWith("kept")) CampaignRoads.obstacle(l, zone, ground.lastKeepX(), ground.lastKeepZ());
                     if (e.blockedSections <= 3) RadarAddonMod.LOGGER.info("Campaign road {} zone {} section {} stopped: a kept block in its footprint near {},{} ({})", e.id, zone, section, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION], ground.lastKeep());
                     continue;
                 }
@@ -177,6 +179,13 @@ final class CampaignRoadBuilder {
                 curIndex++;
                 scanned++;
                 pos.set(x, y, z);
+                // The section may span many ticks: a village/fortification journal can acquire this position after preflight.
+                if (CampaignVillages.owns(l, pos)) {
+                    CampaignRoads.obstacle(l, zone, x, z);
+                    e.blockedSections++; blockedTotal++; setDone(e, curSection); dirty[0] = true;
+                    curOps = null;
+                    break;
+                }
                 if (CampaignProtection.locked(l, pos)) continue;
                 BlockState cur = l.getBlockState(pos);
                 BlockState want = CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z, curOps[o + 4], sea);
@@ -193,6 +202,7 @@ final class CampaignRoadBuilder {
                     if (kind >= RoadKind.OP_SIGN && kind < RoadKind.OP_SIGN + 4) sign(l, pos, g, e, line, x, z);
                 }
             }
+            if (curOps == null) continue;
             if (curIndex >= curCount) {
                 maintenance.remove(((long) curEdge << 32) | (curSection & 0xffffffffL));
                 wakeLeaves(l, line, curSection);

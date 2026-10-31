@@ -1,0 +1,2 @@
+FAIL only unplaced live components are laid next to a standing node
+FAIL campaign_component_repair 17 passed, 1 failed

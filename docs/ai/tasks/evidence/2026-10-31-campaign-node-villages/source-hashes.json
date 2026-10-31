@@ -1,0 +1,12 @@
+{
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignBases.java": "bc032442a0d308535ebd747a4886299d0dd2445f017c1728dea272e954d2f99c",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignRuntime.java": "40a55472e3600289c1a36a32e8f2156356b2ab588e1174609b5b0e93c001c42d",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignScars.java": "b1007d2dab886497d7ba4273cb1aa7fd9ccf6e9156873deecd1b5ab9714b2c00",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageData.java": "b6c1b9e1d64522ff829779b3caedd8185359cdbb3ac4edc700bedf8f16ad37b2",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageLayout.java": "501b795211b806bd0cf194a44f9865924ed8bde0a89a3e56b63e1ad6a4491432",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageLink.java": "3108b53c65ddb7a05bf1bb5134a1502226b5f1e2ef56409cf2f415bfff7f83d2",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageSite.java": "ebf6d5256513063150000ec23eae2c7fe9f31b6ee0ea03f8e2144fc7941acbc5",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplate.java": "939d68da5b19ade0f78f8bfc906312818c32b21a62f2efde98aaf31d79f1b931",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageWrite.java": "df550355d3b4f7fe75d1469675d031e687e11f2eb637329734e6f0f9005f94c2",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillages.java": "c4c241c070ecb93e6851cf6c5d893d7dc9fdbeb7512c3d7eea13b5e3881c2239"
+}

@@ -1,0 +1,27 @@
+PAC blocks=1308 slots=4 variant=0
+RADAR blocks=1308 slots=4 variant=0
+COASTAL blocks=1288 slots=4 variant=0
+DEPOT blocks=1764 slots=5 variant=0
+STRIKE blocks=1986 slots=5 variant=0
+PAC blocks=1311 slots=4 variant=1
+RADAR blocks=1311 slots=4 variant=1
+COASTAL blocks=1291 slots=4 variant=1
+DEPOT blocks=1772 slots=5 variant=1
+STRIKE blocks=1994 slots=5 variant=1
+PAC blocks=1602 slots=4 variant=2
+RADAR blocks=1602 slots=4 variant=2
+COASTAL blocks=1491 slots=4 variant=2
+DEPOT blocks=2093 slots=5 variant=2
+STRIKE blocks=2315 slots=5 variant=2
+half ring blocks=1920
+PASS 181361 village runtime gates; real production planner/tick/journal, world boundary stand-ins
+
+
+PASS mutation killed: budget
+PASS mutation killed: player
+PASS mutation killed: path_wait
+PASS mutation killed: road_height
+PASS mutation killed: history
+PASS mutation killed: late_link
+PASS mutation killed: late_spur
+PASS mutation killed: terrain

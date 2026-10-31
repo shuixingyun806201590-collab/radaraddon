@@ -1,0 +1,739 @@
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelBlockEntity.java:9: error: package com.verr1.taov.mixinduck does not exist
+import com.verr1.taov.mixinduck.ICannonAccess;
+                               ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelBlockEntity.java:31: error: cannot find symbol
+public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implements ICannonAccess {
+                                                                                     ^
+  symbol: class ICannonAccess
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/magazine/MagazineShipSide.java:6: error: package com.verr1.taov.mixinduck does not exist
+import com.verr1.taov.mixinduck.ICannonAccess;
+                               ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:3: error: package com.verr1.taov.foundation.data does not exist
+import com.verr1.taov.foundation.data.TaovPlayerStatsData;
+                                     ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:4: error: package com.verr1.taov.foundation.data does not exist
+import com.verr1.taov.foundation.data.TaovPlayerStatsStorage;
+                                     ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:5: error: package com.verr1.taov.foundation.data does not exist
+import com.verr1.taov.foundation.data.TaovTeamVaultData;
+                                     ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:6: error: package com.verr1.taov.foundation.data does not exist
+import com.verr1.taov.foundation.data.TaovTeamVaultStorage;
+                                     ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:7: error: package com.verr1.taov.foundation.data.battles does not exist
+import com.verr1.taov.foundation.data.battles.AIDestroyType;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:8: error: package com.verr1.taov.foundation.data.battles does not exist
+import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:9: error: package com.verr1.taov.foundation.data.battles does not exist
+import com.verr1.taov.foundation.data.battles.TaovBattleData;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:10: error: package com.verr1.taov.foundation.data.battles does not exist
+import com.verr1.taov.foundation.data.battles.TaovBattleStorage;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:11: error: package com.verr1.taov.blocks.ai_spawner does not exist
+import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;
+                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:12: error: package com.verr1.taov.blocks.ai_spawner does not exist
+import com.verr1.taov.blocks.ai_spawner.AIVehicleUnitList;
+                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:13: error: package com.verr1.taov.foundation.data.islands does not exist
+import com.verr1.taov.foundation.data.islands.TaovIslandStatsData;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:14: error: package com.verr1.taov.foundation.data.islands does not exist
+import com.verr1.taov.foundation.data.islands.TaovIslandStatsStorage;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:15: error: package com.verr1.taov.foundation.data.islands.buildings does not exist
+import com.verr1.taov.foundation.data.islands.buildings.BuildingData;
+                                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:16: error: package com.verr1.taov.foundation.data.islands.buildings does not exist
+import com.verr1.taov.foundation.data.islands.buildings.HarborBuildingData;
+                                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:17: error: package com.verr1.taov.foundation.island.shipdock does not exist
+import com.verr1.taov.foundation.island.shipdock.IslandShipdockUnit;
+                                                ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:18: error: package com.verr1.taov.unstable.valkyrienskies.attachments does not exist
+import com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork;
+                                                         ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:19: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovAISpawningUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:20: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovBattleUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:21: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovTeamUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:219: error: cannot find symbol
+	private static String rewardTeam(TaovBattleData battle, @Nullable String actorTeam) {
+	                                 ^
+  symbol:   class TaovBattleData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:231: error: cannot find symbol
+	private static String topContributor(TaovBattleData battle) {
+	                                     ^
+  symbol:   class TaovBattleData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:274: error: cannot find symbol
+	private static boolean battleTargetsIsland(TaovBattleData battle, TaovIslandStatsData island) {
+	                                           ^
+  symbol:   class TaovBattleData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:274: error: cannot find symbol
+	private static boolean battleTargetsIsland(TaovBattleData battle, TaovIslandStatsData island) {
+	                                                                  ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:293: error: cannot find symbol
+	private static TaovIslandStatsData islandOfBattle(ServerLevel sl, TaovBattleData battle) {
+	                                                                  ^
+  symbol:   class TaovBattleData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:293: error: cannot find symbol
+	private static TaovIslandStatsData islandOfBattle(ServerLevel sl, TaovBattleData battle) {
+	               ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:320: error: cannot find symbol
+	private static boolean finishBattlesForIsland(ServerLevel sl, TaovIslandStatsData island, @Nullable String team,
+	                                                              ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:341: error: cannot find symbol
+	private static void finishBattle(ServerLevel sl, TaovBattleData battle, @Nullable String team,
+	                                                 ^
+  symbol:   class TaovBattleData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:380: error: cannot find symbol
+	private static void dropBattle(TaovBattleData battle, TaovBattleStorage storage) {
+	                               ^
+  symbol:   class TaovBattleData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:380: error: cannot find symbol
+	private static void dropBattle(TaovBattleData battle, TaovBattleStorage storage) {
+	                                                      ^
+  symbol:   class TaovBattleStorage
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:399: error: cannot find symbol
+	private static boolean hasPoliticalWin(TaovBattleData battle) {
+	                                       ^
+  symbol:   class TaovBattleData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:408: error: cannot find symbol
+	private static void afterBattleIsland(ServerLevel sl, TaovIslandStatsData island, @Nullable String team,
+	                                                      ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:449: error: cannot find symbol
+	private static TaovIslandStatsData nearestAiIsland(ServerLevel sl, Vec3 at, @Nullable String team) {
+	               ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:470: error: cannot find symbol
+	private static boolean ownsIsland(ServerLevel sl, TaovIslandStatsData island, @Nullable String team) {
+	                                                  ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:484: error: cannot find symbol
+	private static void deterIsland(ServerLevel sl, TaovIslandStatsData island, @Nullable String team,
+	                                                ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:510: error: cannot find symbol
+	private static void captureHarborShip(ServerLevel sl, TaovIslandStatsData island, @Nullable String team) {
+	                                                      ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:518: error: cannot find symbol
+	private static AIVehicleUnit takeRandomHarborVehicle(ServerLevel sl, TaovIslandStatsData island) {
+	                                                                     ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:518: error: cannot find symbol
+	private static AIVehicleUnit takeRandomHarborVehicle(ServerLevel sl, TaovIslandStatsData island) {
+	               ^
+  symbol:   class AIVehicleUnit
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:527: error: cannot find symbol
+	private static void collectClassicHarborSlots(TaovIslandStatsData island, List<HarborSlot> out) {
+	                                              ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:543: error: cannot find symbol
+	private static void collectExperimentalHarborSlots(ServerLevel sl, TaovIslandStatsData island, List<HarborSlot> out) {
+	                                                                   ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:577: error: cannot find symbol
+	private static AIVehicleUnit resolveTemplateVehicle(TaovIslandStatsData island, String templateId) {
+	                                                    ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:577: error: cannot find symbol
+	private static AIVehicleUnit resolveTemplateVehicle(TaovIslandStatsData island, String templateId) {
+	               ^
+  symbol:   class AIVehicleUnit
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:584: error: cannot find symbol
+	private static AIVehicleUnit findVehicleByTemplateId(String templateId) {
+	               ^
+  symbol:   class AIVehicleUnit
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:609: error: cannot find symbol
+	private static AIVehicleUnit pickIslandPoolShip(TaovIslandStatsData island) {
+	                                                ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:609: error: cannot find symbol
+	private static AIVehicleUnit pickIslandPoolShip(TaovIslandStatsData island) {
+	               ^
+  symbol:   class AIVehicleUnit
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:645: error: cannot find symbol
+	private static AIVehicleUnit copyVehicle(AIVehicleUnit src) {
+	                                         ^
+  symbol:   class AIVehicleUnit
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:645: error: cannot find symbol
+	private static AIVehicleUnit copyVehicle(AIVehicleUnit src) {
+	               ^
+  symbol:   class AIVehicleUnit
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:651: error: cannot find symbol
+	private static void addToTeamReserved(ServerLevel sl, String team, AIVehicleUnit vehicle) {
+	                                                                   ^
+  symbol:   class AIVehicleUnit
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:691: error: cannot find symbol
+	private static void cutProduction(TaovIslandStatsData island) {
+	                                  ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:706: error: cannot find symbol
+	private static void payoutIndemnity(ServerLevel sl, TaovIslandStatsData island, @Nullable String team) {
+	                                                    ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:744: error: cannot find symbol
+	private static Object factionOf(ServerLevel sl, TaovIslandStatsData island) {
+	                                                ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:757: error: cannot find symbol
+	private static Object findExperimentalIsland(ServerLevel sl, TaovIslandStatsData island) {
+	                                                             ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:786: error: cannot find symbol
+	private static void damageSimBuildings(ServerLevel sl, TaovIslandStatsData island) {
+	                                                       ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:1025: error: cannot find symbol
+	private static TaovIslandStatsData islandOfFaction(ServerLevel sl, long factionId, BlockPos near) {
+	               ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovNukeStrike
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:675: error: cannot find symbol
+		private final Supplier<AIVehicleUnit> take;
+		                       ^
+  symbol:   class AIVehicleUnit
+  location: class HarborSlot
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:677: error: cannot find symbol
+		private HarborSlot(Supplier<AIVehicleUnit> take) {
+		                            ^
+  symbol:   class AIVehicleUnit
+  location: class HarborSlot
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java:682: error: cannot find symbol
+		private AIVehicleUnit take() {
+		        ^
+  symbol:   class AIVehicleUnit
+  location: class HarborSlot
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:6: error: package com.verr1.taov.blocks.ai_spawner does not exist
+import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;
+                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:7: error: package com.verr1.taov.blocks.ai_spawner does not exist
+import com.verr1.taov.blocks.ai_spawner.AIVehicleUnitList;
+                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:8: error: package com.verr1.taov.foundation.ai.targeting does not exist
+import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:9: error: package com.verr1.taov.foundation.data.battles does not exist
+import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:10: error: package com.verr1.taov.unstable.management does not exist
+import com.verr1.taov.unstable.management.AISpawnResult;
+                                         ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:11: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovAISpawningUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:69: error: cannot find symbol
+	private static final List<AIVehicleUnit> POOL_GUN = new ArrayList<>();
+	                          ^
+  symbol:   class AIVehicleUnit
+  location: class StrikeInterceptOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:70: error: cannot find symbol
+	private static final List<AIVehicleUnit> POOL_MSL = new ArrayList<>();
+	                          ^
+  symbol:   class AIVehicleUnit
+  location: class StrikeInterceptOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:450: error: cannot find symbol
+	private static AIVehicleUnit pickUnit(boolean air, boolean missile) {
+	               ^
+  symbol:   class AIVehicleUnit
+  location: class StrikeInterceptOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:483: error: cannot find symbol
+	private static boolean isMissileUnit(AIVehicleUnit unit) {
+	                                     ^
+  symbol:   class AIVehicleUnit
+  location: class StrikeInterceptOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:494: error: cannot find symbol
+	private static AIVehicleBlackboard blackboard(AIVehicleUnit unit) {
+	                                              ^
+  symbol:   class AIVehicleUnit
+  location: class StrikeInterceptOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java:494: error: cannot find symbol
+	private static AIVehicleBlackboard blackboard(AIVehicleUnit unit) {
+	               ^
+  symbol:   class AIVehicleBlackboard
+  location: class StrikeInterceptOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:3: error: package com.verr1.taov.foundation.data does not exist
+import com.verr1.taov.foundation.data.TaovTeamTechStorage;
+                                     ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:4: error: package com.verr1.taov.foundation.data does not exist
+import com.verr1.taov.foundation.data.TaovTeamTechTreeData;
+                                     ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:5: error: package com.verr1.taov.foundation.data.islands does not exist
+import com.verr1.taov.foundation.data.islands.IslandCargo;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:6: error: package com.verr1.taov.foundation.data.islands does not exist
+import com.verr1.taov.foundation.data.islands.TaovFactionData;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:7: error: package com.verr1.taov.foundation.data.islands does not exist
+import com.verr1.taov.foundation.data.islands.TaovFactionStorage;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:8: error: package com.verr1.taov.foundation.data.islands does not exist
+import com.verr1.taov.foundation.data.islands.TaovIslandStatsData;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:9: error: package com.verr1.taov.foundation.data.islands does not exist
+import com.verr1.taov.foundation.data.islands.TaovIslandStatsStorage;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:10: error: package com.verr1.taov.foundation.data.islands.relation does not exist
+import com.verr1.taov.foundation.data.islands.relation.IslandPlayerRelationData;
+                                                      ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:11: error: package com.verr1.taov.foundation.type.world does not exist
+import com.verr1.taov.foundation.type.world.IslandStatus;
+                                           ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:12: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovIslandUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:13: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovTeamUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:202: error: cannot find symbol
+    private static Contact of(ServerLevel sl, TaovIslandStatsData island, String pk, BlockPos from) {
+                                              ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovFactionBridge
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:246: error: cannot find symbol
+    private static double islandFood(TaovIslandStatsData island) {
+                                     ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovFactionBridge
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java:250: error: cannot find symbol
+    private static String display(TaovIslandStatsData island) {
+                                  ^
+  symbol:   class TaovIslandStatsData
+  location: class TaovFactionBridge
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:4: error: package com.verr1.taov.mixinduck does not exist
+import com.verr1.taov.mixinduck.ICannonAccess;
+                               ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretMount.java:4: error: package com.verr1.taov.mixinduck does not exist
+import com.verr1.taov.mixinduck.ICannonAccess;
+                               ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretMount.java:50: error: cannot find symbol
+	private ICannonAccess mount;
+	        ^
+  symbol:   class ICannonAccess
+  location: class GroundTurretMount
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:6: error: package com.verr1.taov.foundation.ai.targeting does not exist
+import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:7: error: package com.verr1.taov.foundation.data.battles does not exist
+import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:8: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovAISpawningUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:9: error: package com.verr1.taov.unstable.management does not exist
+import com.verr1.taov.unstable.management.AISpawnResult;
+                                         ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:502: error: cannot find symbol
+    private static AIVehicleBlackboard info(CampaignUnit u){
+                   ^
+  symbol:   class AIVehicleBlackboard
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:631: error: cannot find symbol
+    static AIVehicleUnit spawnable(String key){
+           ^
+  symbol:   class AIVehicleUnit
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:647: error: cannot find symbol
+    public static AIVehicleUnit find(String key){
+                  ^
+  symbol:   class AIVehicleUnit
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:5: error: package com.verr1.taov.blocks.ai_spawner does not exist
+import com.verr1.taov.blocks.ai_spawner.*;
+^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/AiInfoName.java:3: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovAISpawningUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ship/ShipGuns.java:3: error: package com.verr1.taov.mixinduck does not exist
+import com.verr1.taov.mixinduck.ICannonAccess;
+                               ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ship/ShipGunAccess.java:4: error: package com.verr1.taov.mixinduck does not exist
+import com.verr1.taov.mixinduck.ICannonAccess;
+                               ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ship/ShipGunAccess.java:35: error: cannot find symbol
+	final ICannonAccess gun;
+	      ^
+  symbol:   class ICannonAccess
+  location: class ShipGunAccess
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ship/ShipGunAccess.java:48: error: cannot find symbol
+	ShipGunAccess(ICannonAccess gun, BlockPos pos, int kind) {
+	              ^
+  symbol:   class ICannonAccess
+  location: class ShipGunAccess
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:16: error: package com.verr1.taov.blocks.ai_spawner does not exist
+import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;
+                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:17: error: package com.verr1.taov.blocks.ai_spawner does not exist
+import com.verr1.taov.blocks.ai_spawner.AIVehicleUnitList;
+                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:18: error: package com.verr1.taov.foundation.ai.targeting does not exist
+import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:19: error: package com.verr1.taov.foundation.data.battles does not exist
+import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:20: error: package com.verr1.taov.unstable.management does not exist
+import com.verr1.taov.unstable.management.AISpawnResult;
+                                         ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:21: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovAISpawningUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:69: error: cannot find symbol
+	private static AIVehicleUnit cachedUnit;
+	               ^
+  symbol:   class AIVehicleUnit
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:727: error: cannot find symbol
+	private static AIVehicleBlackboard blackboard(AIVehicleUnit unit) {
+	                                              ^
+  symbol:   class AIVehicleUnit
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:727: error: cannot find symbol
+	private static AIVehicleBlackboard blackboard(AIVehicleUnit unit) {
+	               ^
+  symbol:   class AIVehicleBlackboard
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:745: error: cannot find symbol
+	private static AIVehicleUnit pickUnit() {
+	               ^
+  symbol:   class AIVehicleUnit
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:756: error: cannot find symbol
+	private static AIVehicleUnit findUnit() {
+	               ^
+  symbol:   class AIVehicleUnit
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignGroundTanks.java:623: error: package com.verr1.taov.mixinduck does not exist
+			if (be instanceof com.verr1.taov.mixinduck.ICannonAccess) return p.immutable();   // GV-9: TAOV hull, CBC mount
+			                                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignGroundTanks.java:876: error: package com.verr1.taov.mixinduck does not exist
+		if (tel != 0 && yard != null && ExistingBlockEntities.get(yard, BlockPos.of(tel)) instanceof com.verr1.taov.mixinduck.ICannonAccess t && t.taov$isAssembled()) {
+		                                                                                                                     ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTurretProbe.java:95: error: package com.verr1.taov.mixinduck does not exist
+	public static PitchOrientedContraptionEntity mountGun(com.verr1.taov.mixinduck.ICannonAccess acc) {
+	                                                                              ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:3: error: package com.verr1.taov.blocks.ai_spawner does not exist
+import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;
+                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:4: error: package com.verr1.taov.foundation.ai.targeting does not exist
+import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:5: error: package com.verr1.taov.foundation.data.battles does not exist
+import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;
+                                             ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:6: error: package com.verr1.taov.unstable.management does not exist
+import com.verr1.taov.unstable.management.AISpawnResult;
+                                         ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:7: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovAISpawningUtils;
+                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:347: error: cannot find symbol
+		if (be instanceof ICannonAccess acc) {
+		                  ^
+  symbol:   class ICannonAccess
+  location: class GroundTankBuild
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:376: error: cannot find symbol
+			if (be instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)) return p.immutable();
+			                  ^
+  symbol:   class ICannonAccess
+  location: class GroundTankBuild
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretMount.java:92: error: cannot find symbol
+		if (!(be instanceof OrdinanceTelBlockEntity) && be instanceof ICannonAccess acc) {
+		                                                              ^
+  symbol:   class ICannonAccess
+  location: class GroundTurretMount
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretMount.java:184: error: cannot find symbol
+		ICannonAccess m = mount;
+		^
+  symbol:   class ICannonAccess
+  location: class GroundTurretMount
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:346: error: package com.verr1.taov.unstable.valkyrienskies.attachments does not exist
+        var network=ship.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);var info=network==null?null:network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+                                                                                         ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:346: error: cannot find symbol
+        var network=ship.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);var info=network==null?null:network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+                                                                                                                                                                          ^
+  symbol:   variable TaovAISpawningUtils
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:346: error: cannot infer type for local variable info
+        var network=ship.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);var info=network==null?null:network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+                                                                                                                    ^
+  (variable initializer is 'null')
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:501: error: package com.verr1.taov.unstable.valkyrienskies.attachments does not exist
+    static void keepInfo(org.valkyrienskies.core.api.ships.ServerShip vs,CampaignUnit u){var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);if(info==null||!("campaign_"+u.faction+"_"+u.id).equals(info.team))network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));}
+                                                                                                                                                       ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:501: error: cannot find symbol
+    static void keepInfo(org.valkyrienskies.core.api.ships.ServerShip vs,CampaignUnit u){var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);if(info==null||!("campaign_"+u.faction+"_"+u.id).equals(info.team))network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));}
+                                                                                                                                                                                                                              ^
+  symbol:   variable TaovAISpawningUtils
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:501: error: cannot find symbol
+    static void keepInfo(org.valkyrienskies.core.api.ships.ServerShip vs,CampaignUnit u){var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);if(info==null||!("campaign_"+u.faction+"_"+u.id).equals(info.team))network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));}
+                                                                                                                                                                                                                                                                                                                                                            ^
+  symbol:   variable TaovAISpawningUtils
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:503: error: cannot find symbol
+        var info=AIVehicleBlackboard.getDefault();var template=find(u.blueprint);if(template!=null){info.namespace=template.namespace;info.name=template.name;info.type=template.vehicleType;info.profession=template.profession;info.strength=template.strengthReference;}
+                 ^
+  symbol:   variable AIVehicleBlackboard
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:504: error: cannot find symbol
+        info.team="campaign_"+u.faction+"_"+u.id;info.dropLoots=false;info.maxTime=-1;info.isInBattle=true;info.isFriendly=false;info.targetingType=AITargetingTypes.NORMAL;return info;
+                                                                                                                                                    ^
+  symbol:   variable AITargetingTypes
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:518: error: cannot find symbol
+        AIVehicleUnit template=spawnable(u.blueprint);
+        ^
+  symbol:   class AIVehicleUnit
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:529: error: cannot find symbol
+            AIVehicleBlackboard bb=info(u);bb.generateDistance=4000;
+            ^
+  symbol:   class AIVehicleBlackboard
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:531: error: cannot find symbol
+            AISpawnResult result;try{result=TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb);}finally{spawnNs=Math.max(1,System.nanoTime()-t0);} // PERF2-S: TAOV's own time
+            ^
+  symbol:   class AISpawnResult
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:531: error: cannot find symbol
+            AISpawnResult result;try{result=TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb);}finally{spawnNs=Math.max(1,System.nanoTime()-t0);} // PERF2-S: TAOV's own time
+                                            ^
+  symbol:   variable TaovAISpawningUtils
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:532: error: package AISpawnResult does not exist
+            if(result==null||result.status!=AISpawnResult.Status.SUCCESS||result.id<=0){u.diagnostic="spawn_rejected";u.representation="VIRTUAL";if(result!=null&&result.id>0)dropOrphan(l,result.id);return false;}
+                                                         ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:562: error: package com.verr1.taov.unstable.valkyrienskies.attachments does not exist
+            var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);
+                                                                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:563: error: cannot find symbol
+            network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
+                                          ^
+  symbol:   variable TaovAISpawningUtils
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:632: error: cannot find symbol
+        AIVehicleUnit t=find(key);
+        ^
+  symbol:   class AIVehicleUnit
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:648: error: cannot find symbol
+        for(String cat:new String[]{AIVehicleUnitList.COMMON_AIRCRAFT,AIVehicleUnitList.RAIDS,"taov_core:common_ship","taov_core:riot","taov_core:common_island"}){
+                                    ^
+  symbol:   variable AIVehicleUnitList
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:648: error: cannot find symbol
+        for(String cat:new String[]{AIVehicleUnitList.COMMON_AIRCRAFT,AIVehicleUnitList.RAIDS,"taov_core:common_ship","taov_core:riot","taov_core:common_island"}){
+                                                                      ^
+  symbol:   variable AIVehicleUnitList
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:649: error: cannot find symbol
+            var list=AIVehicleUnitList.get(cat);if(list==null)continue;for(AIVehicleUnit u:list)if(u!=null&&key.equals(u.namespace+":"+u.name))return u;
+                     ^
+  symbol:   variable AIVehicleUnitList
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:649: error: cannot find symbol
+            var list=AIVehicleUnitList.get(cat);if(list==null)continue;for(AIVehicleUnit u:list)if(u!=null&&key.equals(u.namespace+":"+u.name))return u;
+                                                                           ^
+  symbol:   class AIVehicleUnit
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:654: error: cannot find symbol
+        try{var view=AIVehicleUnitList.view();if(view!=null)for(var list:view.values()){if(list==null)continue;for(AIVehicleUnit u:list)if(u!=null&&key.equals(u.namespace+":"+u.name))return u;}}
+                     ^
+  symbol:   variable AIVehicleUnitList
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java:654: error: cannot find symbol
+        try{var view=AIVehicleUnitList.view();if(view!=null)for(var list:view.values()){if(list==null)continue;for(AIVehicleUnit u:list)if(u!=null&&key.equals(u.namespace+":"+u.name))return u;}}
+                                                                                                                   ^
+  symbol:   class AIVehicleUnit
+  location: class CampaignBodies
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/AiInfoName.java:17: error: package com.verr1.taov.unstable.valkyrienskies.attachments does not exist
+			var network = vs.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);
+			                                                                                 ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/AiInfoName.java:19: error: cannot find symbol
+			var info = network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+			                                         ^
+  symbol:   variable TaovAISpawningUtils
+  location: class AiInfoName
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ship/ShipGunCollector.java:3: error: package com.verr1.taov.mixinduck does not exist
+import com.verr1.taov.mixinduck.ICannonAccess;
+                               ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ship/ShipGuns.java:144: error: cannot find symbol
+			next.add(kept != null ? kept : new ShipGunAccess((ICannonAccess) be, be.getBlockPos(), c.kinds.get(i)));
+			                                                  ^
+  symbol:   class ICannonAccess
+  location: class ShipGuns
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:486: error: cannot find symbol
+		AIVehicleUnit unit = pickUnit();
+		^
+  symbol:   class AIVehicleUnit
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:492: error: cannot find symbol
+			AIVehicleBlackboard bb = blackboard(unit);
+			^
+  symbol:   class AIVehicleBlackboard
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:493: error: cannot find symbol
+			AISpawnResult r = TaovAISpawningUtils.spawnVehicleFromUnit(unit, pos, sl, bb);
+			^
+  symbol:   class AISpawnResult
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:493: error: cannot find symbol
+			AISpawnResult r = TaovAISpawningUtils.spawnVehicleFromUnit(unit, pos, sl, bb);
+			                  ^
+  symbol:   variable TaovAISpawningUtils
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:494: error: package AISpawnResult does not exist
+			if (r == null || r.id <= 0L || r.status != AISpawnResult.Status.SUCCESS) {
+			                                                        ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:728: error: cannot find symbol
+		AIVehicleBlackboard bb = AIVehicleBlackboard.getDefault();
+		^
+  symbol:   class AIVehicleBlackboard
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:728: error: cannot find symbol
+		AIVehicleBlackboard bb = AIVehicleBlackboard.getDefault();
+		                         ^
+  symbol:   variable AIVehicleBlackboard
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:736: error: cannot find symbol
+		bb.targetingType = AITargetingTypes.NORMAL;
+		                   ^
+  symbol:   variable AITargetingTypes
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:760: error: cannot find symbol
+		AIVehicleUnit bomb = null;
+		^
+  symbol:   class AIVehicleUnit
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:761: error: cannot find symbol
+		AIVehicleUnit anyIl = null;
+		^
+  symbol:   class AIVehicleUnit
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:762: error: cannot find symbol
+		AIVehicleUnit anyAir = null;
+		^
+  symbol:   class AIVehicleUnit
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:764: error: cannot find symbol
+				AIVehicleUnitList.COMMON_AIRCRAFT,
+				^
+  symbol:   variable AIVehicleUnitList
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:765: error: cannot find symbol
+				AIVehicleUnitList.RAIDS,
+				^
+  symbol:   variable AIVehicleUnitList
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:770: error: cannot find symbol
+				var raw = AIVehicleUnitList.get(cat);
+				          ^
+  symbol:   variable AIVehicleUnitList
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:774: error: cannot find symbol
+				for (AIVehicleUnit u : TaovAISpawningUtils.filterVehiclesFromType(raw, TaovAISpawningUtils.AIRCRAFT)) {
+				                                                                       ^
+  symbol:   variable TaovAISpawningUtils
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:774: error: cannot find symbol
+				for (AIVehicleUnit u : TaovAISpawningUtils.filterVehiclesFromType(raw, TaovAISpawningUtils.AIRCRAFT)) {
+				                       ^
+  symbol:   variable TaovAISpawningUtils
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java:774: error: cannot find symbol
+				for (AIVehicleUnit u : TaovAISpawningUtils.filterVehiclesFromType(raw, TaovAISpawningUtils.AIRCRAFT)) {
+				     ^
+  symbol:   class AIVehicleUnit
+  location: class BomberRaidOps
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTurretProbe.java:107: error: package com.verr1.taov.mixinduck does not exist
+		if (!(be instanceof com.verr1.taov.mixinduck.ICannonAccess acc)) {
+		                                            ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:33: error: cannot find symbol
+		AIVehicleUnit template = CampaignBodies.find(key);
+		^
+  symbol:   class AIVehicleUnit
+  location: class GroundTaovSpawn
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:40: error: cannot find symbol
+		AIVehicleBlackboard bb = AIVehicleBlackboard.getDefault();
+		^
+  symbol:   class AIVehicleBlackboard
+  location: class GroundTaovSpawn
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:40: error: cannot find symbol
+		AIVehicleBlackboard bb = AIVehicleBlackboard.getDefault();
+		                         ^
+  symbol:   variable AIVehicleBlackboard
+  location: class GroundTaovSpawn
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:51: error: cannot find symbol
+		bb.targetingType = AITargetingTypes.NORMAL;
+		                   ^
+  symbol:   variable AITargetingTypes
+  location: class GroundTaovSpawn
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:53: error: cannot find symbol
+		AISpawnResult r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, level, bb);
+		^
+  symbol:   class AISpawnResult
+  location: class GroundTaovSpawn
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:53: error: cannot find symbol
+		AISpawnResult r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, level, bb);
+		                  ^
+  symbol:   variable TaovAISpawningUtils
+  location: class GroundTaovSpawn
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:54: error: package AISpawnResult does not exist
+		if (r == null || r.status != AISpawnResult.Status.SUCCESS || r.id <= 0) {
+		                                          ^
+/workspace/campaign-clusters-baseline/src/main/java/com/yourname/radaraddon/ai/ship/ShipGunCollector.java:36: error: cannot find symbol
+		if (!(be instanceof ICannonAccess ic) || ic.taov$isRemoved()) return;
+		                    ^
+  symbol:   class ICannonAccess
+  location: class ShipGunCollector
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+176 errors

@@ -6,7 +6,9 @@ import java.util.Set;
 /**
  * RD-3 round 9 (user 10-31 "增加细节或者沉浸感"): roadside dressing of one section, appended after the road body. Every item is
  * all-or-nothing on its own and is simply left out where it meets a block that must be kept or water: dressing never stops a
- * section. Nothing stands on the 9-wide road (pavement + shoulders): lamp posts, signs, sandbags and the rest begin one column out.
+ * section. Nothing stands on the 9-wide road (pavement + shoulders): lamp posts, signs, sandbags and the rest begin one column out,
+ * and an item is left out where any planned road's hard width covers one of its columns (round 10: a branch joining the road, the
+ * inside of a tight bend).
  * Items that reach several columns from the road (rest stop, guard booth, lighthouse) sit at least 3 samples inside their section,
  * so the batter of a neighbouring section never cuts into them.
  * <ul>
@@ -28,12 +30,15 @@ public final class RoadDressing {
             int op = buf[k * 5 + 3];
             if (op != RoadKind.OP_CLEAR && op != RoadKind.OP_TOPSOIL && op != RoadKind.OP_VERGE_PLANT) body.add(key(buf[k * 5], buf[k * 5 + 1], buf[k * 5 + 2]));
         }
-        Item it = new Item(ground, body, buf, cnt);
+        Item it = new Item(ground, body, buf, cnt, !p.mut(RoadParams.MUT_DRESS_ON_ROADS));
         int hard = p.halfWidth + p.shoulders();
         lamps(line, from, to, p, ground, hard, it);
         signs(line, from, to, p, ground, hard, it);
+        boolean off = it.offRoads;
+        it.offRoads = false;   // navigation lights hang under this road's own deck, lighthouses stand on the landings: a column test would refuse both
         lights(line, from, to, p, ground, it);
         lighthouses(line, from, to, p, ground, it);
+        it.offRoads = off;
         rest(line, from, to, p, ground, salt, hard, it);
         checkpoints(line, from, to, p, ground, hard, it);
         return it.buf;
@@ -318,8 +323,10 @@ public final class RoadDressing {
         private int mark;
         private boolean bad;
 
-        Item(RoadGroundProbe g, Set<Long> body, int[] buf, int[] cnt) {
-            this.g = g; this.body = body; this.buf = buf; this.cnt = cnt;
+        boolean offRoads;
+
+        Item(RoadGroundProbe g, Set<Long> body, int[] buf, int[] cnt, boolean offRoads) {
+            this.g = g; this.body = body; this.buf = buf; this.cnt = cnt; this.offRoads = offRoads;
         }
 
         void begin() { mark = cnt[0]; bad = false; }
@@ -329,7 +336,7 @@ public final class RoadDressing {
         void put(int x, int y, int z, int op, int lateral) {
             if (bad) return;
             int cls = g.classify(x, y, z);
-            if (cls == RoadGroundProbe.KEEP || cls == RoadGroundProbe.FLUID || body.contains(key(x, y, z))) { bad = true; return; }
+            if (cls == RoadGroundProbe.KEEP || cls == RoadGroundProbe.FLUID || body.contains(key(x, y, z)) || offRoads && g.road(x, z)) { bad = true; return; }
             add(x, y, z, op, lateral);
         }
 

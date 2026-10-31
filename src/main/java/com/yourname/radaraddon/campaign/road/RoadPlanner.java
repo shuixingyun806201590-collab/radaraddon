@@ -15,7 +15,7 @@ import java.util.Set;
  * be usable there) or in time slices on the server thread. Pure: no Minecraft types.
  */
 public final class RoadPlanner {
-    private static final int INIT = 0, ROUTE = 1, DONE = 2;
+    private static final int INIT = 0, ROUTE = 1, LINKS = 2, DONE = 3;
     private final List<RoadVertex> vertices;
     private final RoadGraph previous;
     private final RoadHeights heights;
@@ -29,6 +29,7 @@ public final class RoadPlanner {
     private int mstPairs;
     private RoadMask reuse, reuseCoarse;
     private RoadRouter router;
+    private RoadNodeLinks nodeLinks;
     private Set<Long> forbidden = new HashSet<>();
     private final StringBuilder log = new StringBuilder();
 
@@ -46,6 +47,7 @@ public final class RoadPlanner {
             switch (phase) {
                 case INIT -> init();
                 case ROUTE -> routeSlice(until);
+                case LINKS -> linkSlice(until);
                 default -> {}
             }
             if (System.nanoTime() >= until) break;
@@ -108,8 +110,7 @@ public final class RoadPlanner {
         reuse = result.cellMask(p.cell);
         reuseCoarse = result.cellMask(p.cell * COARSE);
         for (RoadEdge e : result.edges) if (e.usable()) noteHeights(e);
-        phase = pairs.isEmpty() ? DONE : ROUTE;
-        if (phase == DONE) finish();
+        phase = pairs.isEmpty() ? LINKS : ROUTE;
     }
 
     public static int progress(RoadEdge e) {
@@ -137,7 +138,7 @@ public final class RoadPlanner {
 
 
     private void routeSlice(long until) {
-        if (pairIndex >= pairs.size()) { phase = DONE; finish(); return; }
+        if (pairIndex >= pairs.size()) { phase = LINKS; return; }
         int[] pr = pairs.get(pairIndex);
         RoadVertex a = vertices.get(pr[0]), b = vertices.get(pr[1]);
         if (coarseHeights == null) coarseHeights = heights.withCell(p.cell * COARSE);
@@ -350,13 +351,18 @@ public final class RoadPlanner {
         RoadRouter r = router, c = coarse;
         if (r != null) live += r.expansions();
         if (c != null) live += c.expansions();
-        return totalExpansions + live;
+        return totalExpansions + live + (nodeLinks == null ? 0 : nodeLinks.expansions());
     }
 
     /** Aprons of every vertex but the two ends, as (x, z, radius) discs the router keeps out of. */
     private double[][] avoid(RoadVertex a, RoadVertex b) {
         List<double[]> out = new ArrayList<>();
-        for (RoadVertex v : vertices) if (v != a && v != b) out.add(new double[]{v.x, v.z, p.apron + p.halfWidth + 3});
+        for (RoadVertex v : vertices) if (v != a && v != b)
+            out.add(new double[]{v.x, v.z, RoadNodeAccess.apron(heights.terrain(), p, v.x, v.z) + p.halfWidth + 3});
+        // Endpoint components are inside the enlarged non-built apron; forbid every other fixed footprint as usual.
+        for (double[] root : heights.terrain().nodeObstacles())
+            if (Math.hypot(root[0] - a.x, root[1] - a.z) > 96 && Math.hypot(root[0] - b.x, root[1] - b.z) > 96)
+                out.add(root);
         return out.toArray(new double[0][]);
     }
 
@@ -395,7 +401,7 @@ public final class RoadPlanner {
         coarseForbidden = new HashSet<>();
         edgeProbes0 = -1;
         edgeProgress = 0;
-        if (pairIndex >= pairs.size()) { phase = DONE; finish(); }
+        if (pairIndex >= pairs.size()) phase = LINKS;
     }
 
     /** {length in blocks, first index, last index} of the longest run of deep-water waypoints. */
@@ -418,15 +424,26 @@ public final class RoadPlanner {
         return out;
     }
 
+    private void linkSlice(long until) {
+        stage = "node branches";
+        if (p.mut(RoadParams.MUT_REGULAR_LINKS)) { rings(); phase = DONE; finish(); return; }
+        if (!p.mut(RoadParams.MUT_NO_RING)) {
+            if (nodeLinks == null) nodeLinks = new RoadNodeLinks(result, heights, p, reuseY, log);
+            if (!nodeLinks.step(until)) return;
+        }
+        phase = DONE;
+        finish();
+    }
+
     private void finish() {
-        if (!p.mut(RoadParams.MUT_NO_RING)) rings();
         result.planNanos = System.nanoTime() - started;
-        result.planExpansions = totalExpansions;
+        result.planExpansions = totalExpansions + (nodeLinks == null ? 0 : nodeLinks.expansions());
         result.planProbes = heights.probes();
         result.invalidate();
     }
 
     /**
+     * Test-only regression mutation: the old constant-radius arcs. Production uses RoadNodeLinks.
      * RD-3 (user 10-30: roads stopped short of every node, two lines that never met): at each vertex the edges' first built samples
      * (just past the apron) are joined by arcs round the vertex, like a ring road round a town, leaving out the widest gap between
      * neighbouring ends (half a ring or more, never a full circle through the open side). A ring edge has both ends on the vertex

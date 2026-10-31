@@ -1,0 +1,269 @@
+{
+  "revision": 4,
+  "status": "bunker_radome_visual_refinement_ready_for_preview",
+  "generator": "tools/ai/build_campaign_clusters.py",
+  "resourceDirectory": "src/main/resources/data/radaraddon/campaign_structures/clusters",
+  "idPrefix": "clusters/",
+  "catalog": "art/campaign_nodes/cluster_catalog.json",
+  "schema": 1,
+  "type": "cluster_module",
+  "entranceConvention": "entrance y=0,z=0; door at y=1/2 faces -Z; local floor y=0; rotation through existing runtime",
+  "layoutGuidance": {
+    "clustersPerNode": [
+      2,
+      3
+    ],
+    "buildingGaps": [
+      2,
+      6
+    ],
+    "clusterGaps": [
+      8,
+      14
+    ],
+    "globalPlatform": false,
+    "globalPerimeterFence": false,
+    "terrain": "per module or compact functional group; no all-node clearing"
+  },
+  "modules": [
+    {
+      "id": "clusters/command_l",
+      "role": "command",
+      "size": [
+        15,
+        11,
+        15
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "tags": [
+        "l_plan",
+        "stepped_roof",
+        "two_storey"
+      ],
+      "roofStyle": "stepped_roof"
+    },
+    {
+      "id": "clusters/command_compact",
+      "role": "command",
+      "size": [
+        11,
+        8,
+        11
+      ],
+      "entrance": [
+        5,
+        0,
+        0
+      ],
+      "tags": [
+        "single_storey",
+        "offset_equipment_roof"
+      ],
+      "roofStyle": "offset_equipment_roof"
+    },
+    {
+      "id": "clusters/barracks_long",
+      "role": "barracks",
+      "size": [
+        9,
+        9,
+        19
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "tags": [
+        "long_narrow",
+        "gable_roof",
+        "large"
+      ],
+      "roofStyle": "gable_roof"
+    },
+    {
+      "id": "clusters/barracks_short",
+      "role": "barracks",
+      "size": [
+        11,
+        7,
+        9
+      ],
+      "entrance": [
+        5,
+        0,
+        0
+      ],
+      "tags": [
+        "short_wide",
+        "lean_to_roof",
+        "small"
+      ],
+      "roofStyle": "lean_to_roof"
+    },
+    {
+      "id": "clusters/garage_twin",
+      "role": "workshop",
+      "size": [
+        17,
+        10,
+        13
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "tags": [
+        "two_high_bays",
+        "stepped_roof",
+        "large"
+      ],
+      "roofStyle": "stepped_roof"
+    },
+    {
+      "id": "clusters/repair_canopy",
+      "role": "workshop",
+      "size": [
+        13,
+        8,
+        11
+      ],
+      "entrance": [
+        6,
+        0,
+        0
+      ],
+      "tags": [
+        "open_sides",
+        "lean_to_roof",
+        "small"
+      ],
+      "roofStyle": "lean_to_roof"
+    },
+    {
+      "id": "clusters/supply_bunker",
+      "role": "supply",
+      "size": [
+        15,
+        7,
+        13
+      ],
+      "entrance": [
+        7,
+        0,
+        0
+      ],
+      "tags": [
+        "low_earth_berm",
+        "earth_cover",
+        "recessed_entry",
+        "large"
+      ],
+      "roofStyle": "earth_cover"
+    },
+    {
+      "id": "clusters/supply_store",
+      "role": "supply",
+      "size": [
+        9,
+        9,
+        11
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "tags": [
+        "high_narrow",
+        "gable_roof",
+        "small"
+      ],
+      "roofStyle": "gable_roof"
+    },
+    {
+      "id": "clusters/signals_room",
+      "role": "signals",
+      "size": [
+        9,
+        9,
+        9
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "tags": [
+        "equipment_roof",
+        "small_radome",
+        "short_mast"
+      ],
+      "roofStyle": "equipment_roof"
+    },
+    {
+      "id": "clusters/mess_kitchen",
+      "role": "service",
+      "size": [
+        15,
+        8,
+        11
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "tags": [
+        "split_volume",
+        "split_roof",
+        "chimney",
+        "large"
+      ],
+      "roofStyle": "split_roof"
+    },
+    {
+      "id": "clusters/aid_post",
+      "role": "service",
+      "size": [
+        9,
+        7,
+        9
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "tags": [
+        "flat_canopy",
+        "small"
+      ],
+      "roofStyle": "flat_canopy"
+    },
+    {
+      "id": "clusters/sentry",
+      "role": "checkpoint",
+      "size": [
+        7,
+        7,
+        7
+      ],
+      "entrance": [
+        3,
+        0,
+        0
+      ],
+      "tags": [
+        "glazed_front",
+        "offset_canopy"
+      ],
+      "roofStyle": "offset_canopy"
+    }
+  ]
+}

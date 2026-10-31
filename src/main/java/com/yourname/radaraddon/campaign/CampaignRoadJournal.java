@@ -69,7 +69,7 @@ final class CampaignRoadJournal {
             placed.remove(k);
             prior.remove(k);
             dirty = true;
-            if (mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
+            if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
             l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
             wake(l, p, want);
         }
@@ -121,7 +121,7 @@ final class CampaignRoadJournal {
             placed.remove(k);
             prior.remove(k);
             dirty = true;
-            if (mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
+            if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
             l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
             wake(l, p, want);
         }

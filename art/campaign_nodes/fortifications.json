@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "source": "src/main/java/com/yourname/radaraddon/campaign/CampaignBatteryLayout.java",
+  "palette": [
+    "minecraft:coarse_dirt",
+    "minecraft:light_gray_concrete"
+  ],
+  "entries": [
+    {
+      "id": "fort_launcher",
+      "size": [
+        25,
+        3,
+        25
+      ],
+      "anchor": [
+        12,
+        0,
+        12
+      ],
+      "blocks": 218,
+      "extent": 7,
+      "padRadius": 6,
+      "sensor": false
+    },
+    {
+      "id": "fort_coastal",
+      "size": [
+        21,
+        3,
+        21
+      ],
+      "anchor": [
+        10,
+        0,
+        10
+      ],
+      "blocks": 178,
+      "extent": 3,
+      "padRadius": 6,
+      "sensor": false
+    },
+    {
+      "id": "fort_sensor",
+      "size": [
+        25,
+        2,
+        25
+      ],
+      "anchor": [
+        12,
+        0,
+        12
+      ],
+      "blocks": 48,
+      "extent": 4,
+      "padRadius": 8,
+      "sensor": true
+    },
+    {
+      "id": "fort_ciws",
+      "size": [
+        21,
+        2,
+        21
+      ],
+      "anchor": [
+        10,
+        0,
+        10
+      ],
+      "blocks": 48,
+      "extent": 3,
+      "padRadius": 6,
+      "sensor": true
+    }
+  ]
+}

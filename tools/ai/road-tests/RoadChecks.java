@@ -49,9 +49,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -155,8 +155,8 @@ public final class RoadChecks {
         // edge columns, walls > 3 high at the cut's edge (worst), lone pillars (≥ 3 over their open neighbours: a 2:1 terrace step is 2) left inside the cut, earth hanging over any cut column
         int cutCols, edgeCols, sheer, worstWall, pillars, sideOverhang;
         // RD-3 round 9 dressing counts and dressing ops found on the 9-wide road
-        int town, wild, topsoil, vergePlant, lamp, sign, nav, beacon, bench, retain, sandbag, booth, flag, onRoad;
-        String onRoadAt = "";
+        int town, wild, topsoil, vergePlant, lamp, sign, nav, beacon, bench, retain, sandbag, booth, flag, onRoad, onAnyRoad;
+        String onRoadAt = "", onAnyRoadAt = "";
         String pillarAt = "", wallAt = "";
         final List<int[]> blockedAt = new ArrayList<>();
         final RoadMask pavement = new RoadMask();
@@ -170,13 +170,18 @@ public final class RoadChecks {
         Build b = new Build();
         java.util.Set<Long> cleared = new java.util.HashSet<>(), removed = new java.util.HashSet<>(), blocked = new java.util.HashSet<>(), lined = new java.util.HashSet<>(), built = new java.util.HashSet<>();
         Map<Long, int[]> cut = new HashMap<>(); // column -> {lowest, highest} natural block removed
+        // round 10: dressing sees every road of the network (as CampaignRoadBuilder does); what it places is checked afterwards against
+        // the road body actually laid by all edges: pavement, shoulders, decks, and the two blocks of headroom over them
+        RoadGroundProbe roads = RoadGroundProbe.withRoads(s, g.hardMask(p));
+        Map<Long, java.util.Set<Integer>> bodyY = new HashMap<>();
+        List<int[]> dressing = new ArrayList<>();
         for (RoadEdge e : g.edges) {
             if (!e.usable()) continue;
             RoadLine line = RoadCenterline.build(e, p);
             int sections = line.sections(RoadSection.SECTION);
             for (int sec = 0; sec < sections; sec++) {
                 List<int[]> ops = new ArrayList<>();
-                boolean ok = RoadSection.ops(line, sec, p, s, e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
+                boolean ok = RoadSection.ops(line, sec, p, roads, e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
                 b.sections++;
                 if (!ok) { b.blockedSections++; blocked.add(e.id * 100_000L + sec); b.blockedAt.add(new int[]{line.x[sec * RoadSection.SECTION], line.z[sec * RoadSection.SECTION]}); continue; }
                 b.ops += ops.size();
@@ -221,6 +226,8 @@ public final class RoadChecks {
                         }
                     }
                     if (o[3] >= RoadKind.OP_LAMP_POST && o[3] != RoadKind.OP_NAV_LIGHT && o[3] != RoadKind.OP_RETAIN && o[4] <= p.halfWidth + p.shoulders()) { if (b.onRoad++ == 0) b.onRoadAt = o[0] + "," + o[1] + "," + o[2] + " " + RoadKind.OP_NAMES[o[3]] + " lateral " + o[4]; }
+                    if (RoadKind.pavement(o[3]) || o[3] == RoadKind.OP_SHOULDER || o[3] == RoadKind.OP_DECK) bodyY.computeIfAbsent(RoadScene.key(o[0], o[2]), k -> new java.util.HashSet<>()).add(o[1]);
+                    if (o[3] >= RoadKind.OP_LAMP_POST && o[3] != RoadKind.OP_NAV_LIGHT && o[3] != RoadKind.OP_RETAIN) dressing.add(o);
                     cleared.add(key3(o[0], o[1], o[2]));
                     if (o[3] == RoadKind.OP_CLEAR) removed.add(key3(o[0], o[1], o[2]));
                     if (o[3] == RoadKind.OP_CLEAR && s.classify(o[0], o[1], o[2]) == RoadGroundProbe.NATURAL)
@@ -241,8 +248,15 @@ public final class RoadChecks {
                 if (RoadKind.built(line.kind[i]) && !b.pavement.test(line.x[i], line.z[i])) {
                     int sec = i / RoadSection.SECTION;
                     List<int[]> probe = new ArrayList<>();
-                    if (RoadSection.ops(line, sec, p, s, e.id * 977L, (x, y, z, kind, lateral) -> probe.add(new int[]{x})) ) b.uncovered++;
+                    if (RoadSection.ops(line, sec, p, roads, e.id * 977L, (x, y, z, kind, lateral) -> probe.add(new int[]{x})) ) b.uncovered++;
                 }
+        }
+        // round 10: no dressing block on the surface or in the two blocks over the body of any road (another edge's lane included)
+        for (int[] o : dressing) {
+            java.util.Set<Integer> ys = bodyY.get(RoadScene.key(o[0], o[2]));
+            if (ys == null) continue;
+            for (int sy : ys)
+                if (o[1] >= sy && o[1] <= sy + 2) { if (b.onAnyRoad++ == 0) b.onAnyRoadAt = o[0] + "," + o[1] + "," + o[2] + " " + RoadKind.OP_NAMES[o[3]]; break; }
         }
         // RD-3 audit: no natural tree block left in the felling corridor of a built ground section; nothing standing on ground the
         // road removed (a block replaced by road masonry still holds what stands on it)
@@ -382,6 +396,7 @@ public final class RoadChecks {
 
     // ------------------------------------------------------------------ the run
     static void runAll(RoadParams p, boolean preview, File previewDir) throws Exception {
+        RoadNodeBranchChecks.run(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
         Map<String, RoadGraph> graphs = new HashMap<>();
         Map<String, Build> builds = new HashMap<>();
@@ -405,6 +420,7 @@ public final class RoadChecks {
             System.out.printf("  dressing %-11s town %d wild %d topsoil %d plants %d lamp-post %d signs %d nav %d beacon %d benches %d retain %d sandbags %d booth %d flag %d%n", s.name, b.town, b.wild, b.topsoil, b.vergePlant, b.lamp, b.sign, b.nav, b.beacon, b.bench, b.retain, b.sandbag, b.booth, b.flag);
             // RD-3 round 9: dressing never stands on the 9-wide road
             check(b.onRoad == 0, s.name + ": RD-3 dressing on the road " + b.onRoad + (b.onRoad > 0 ? " first " + b.onRoadAt : ""));
+            check(b.onAnyRoad == 0, s.name + ": RD-3 dressing on the lane or shoulder of any road (junctions, bends) " + b.onAnyRoad + (b.onAnyRoad > 0 ? " first " + b.onAnyRoadAt : ""));
             check(b.worstWall <= 6, s.name + ": RD-3 wall at the edge of a cut " + b.worstWall + " high (" + b.wallAt + ", " + b.sheer + " over 3)");
             check(b.pillars * 100 <= Math.max(1, b.edgeCols), s.name + ": RD-3 pillars left in a cut " + b.pillars + "/" + b.edgeCols + " edge columns (" + b.pillarAt + ")");
             int stack = sharedHeightGap(g, p);

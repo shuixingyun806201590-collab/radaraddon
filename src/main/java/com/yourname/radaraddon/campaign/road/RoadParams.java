@@ -76,7 +76,7 @@ public final class RoadParams {
     public int pierSpacing = 8;
     /** Dips narrower than this (blocks along the road) are bridged at rim level; ridges narrower than it and lower than 2×cutLimit are cut through. */
     public double dipWindow = 48;
-    /** RD-3: the ring road joining the roads at a node runs this far outside the apron. */
+    /** Node access clearance outside the apron; branch contacts add a small deterministic offset. */
     public int ringOffset = 12;
     /** Last blocks of an edge next to a node are not built (the node's own pads sit there). */
     public int apron = 20;
@@ -175,7 +175,13 @@ public final class RoadParams {
              *  cross-sections on a diagonal are left standing (pillars in the cut). */
             MUT_SHORT_BATTER = 22,
             /** RD-3 round 9: no dressing (one pavement material, bare cut ground, no lamps, signs, lights, rest stops, walls, checkpoints). */
-            MUT_PLAIN = 23;
+            MUT_PLAIN = 23,
+            /** RD-3 round 10: dressing ignores the other roads (a lamp post of one road on the lane of a branch that joins it). */
+            MUT_DRESS_ON_ROADS = 24,
+            /** Old constant-radius arcs instead of terrain-routed access branches. */
+            MUT_REGULAR_LINKS = 25,
+            /** Late roads ignore the installed battery envelope and end at the old fixed apron. */
+            MUT_NO_BATTERY_APRON = 26;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {

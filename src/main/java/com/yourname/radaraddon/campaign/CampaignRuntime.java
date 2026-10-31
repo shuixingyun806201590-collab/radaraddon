@@ -55,6 +55,8 @@ public final class CampaignRuntime {
         CampaignMlrs.tick(l,d); // the MLRS side mission's batteries ripple their salvos round by round
         CampaignGroundTanks.tick(l,d); // GV-5: node T-72s as ground AI tanks (real near players, virtual elsewhere)
         t=CampaignBudget.mark(CampaignBudget.UNITS,t);
+        CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
+        t=CampaignBudget.mark(CampaignBudget.BASES,t);
         if(d.clock%20!=0)return;
         if(d.nodes.values().stream().filter(n->!n.depot()).count()<12)createNode(l,d);
         if(d.clock%200==0)rebalance(l,d);
@@ -209,25 +211,38 @@ public final class CampaignRuntime {
         boolean pac=n.type.equals("PAC"),coastal=n.coastal();
         if(n.depot()){ // 工兵补给点：补给站（夺回的前提）+ 指挥所 + 两台工兵车
             CampaignKind[] kinds={CampaignKind.SUPPLY,CampaignKind.COMMAND,CampaignKind.ENGINEER,CampaignKind.ENGINEER};
-            Vec3[] offsets={new Vec3(0,0,0),new Vec3(-12,0,-12),new Vec3(12,0,-12),new Vec3(0,0,14)};
-            for(int i=0;i<kinds.length;i++){Vec3 p=n.pos.add(offsets[i]);int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());newUnit(d,n,kinds[i],new Vec3(p.x,y,p.z));}
+            Vec3[] offsets={batteryOffset(l,n,kinds[0],0),batteryOffset(l,n,kinds[1],0),batteryOffset(l,n,kinds[2],0),batteryOffset(l,n,kinds[3],1)};
+            for(int i=0;i<kinds.length;i++){Vec3 p=n.pos.add(offsets[i]);int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());rememberBattery(l,n,newUnit(d,n,kinds[i],new Vec3(p.x,y,p.z)));}
             CampaignVehicles.add(l,d,n);
             return;
         }
         CampaignKind[] kinds=pac?new CampaignKind[]{CampaignKind.RADAR,CampaignKind.PAC2,CampaignKind.PAC3,CampaignKind.COMMAND,CampaignKind.SUPPLY}
             :coastal?new CampaignKind[]{CampaignKind.RADAR,CampaignKind.ASM,CampaignKind.ASM,CampaignKind.COMMAND,CampaignKind.SUPPLY}
             :new CampaignKind[]{CampaignKind.RADAR,CampaignKind.COMMAND,CampaignKind.SUPPLY};
-        Vec3[] offsets=pac||coastal?new Vec3[]{new Vec3(0,0,0),new Vec3(-14,0,16),new Vec3(14,0,16),new Vec3(-12,0,-12),new Vec3(12,0,-12)}:new Vec3[]{new Vec3(0,0,0),new Vec3(-12,0,-12),new Vec3(12,0,-12)};
-        for(int i=0;i<kinds.length;i++){Vec3 p=n.pos.add(offsets[i]);int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());newUnit(d,n,kinds[i],new Vec3(p.x,y,p.z));}
+        Vec3[] offsets=new Vec3[kinds.length];Map<CampaignKind,Integer> occurrence=new EnumMap<>(CampaignKind.class);
+        for(int i=0;i<kinds.length;i++){int index=occurrence.getOrDefault(kinds[i],0);offsets[i]=batteryOffset(l,n,kinds[i],index);occurrence.put(kinds[i],index+1);}
+        for(int i=0;i<kinds.length;i++){Vec3 p=n.pos.add(offsets[i]);int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());rememberBattery(l,n,newUnit(d,n,kinds[i],new Vec3(p.x,y,p.z)));}
         addCiws(l,d,n);
         CampaignVehicles.add(l,d,n);
     }
-    /** 每个有部件的节点一座近防炮（用户 10-20）；PAC/岸防放在两具发射架之间的前方，其余节点放在雷达前方。 */
+    /** New component creation only: existing saved units keep their positions and repair uses the original unit position. */
+    static Vec3 batteryOffset(ServerLevel l,CampaignNode n,CampaignKind kind,int occurrence){
+        long seed=CampaignVillageLayout.seed(l.getSeed(),n.id,(int)Math.floor(n.pos.x),(int)Math.floor(n.pos.z));
+        int[] p=CampaignBatteryLayout.offset(seed,kind.name(),occurrence);return new Vec3(p[0],0,p[1]);
+    }
+    private static void rememberBattery(ServerLevel l,CampaignNode n,CampaignUnit u){
+        var data=CampaignVillageData.get(l);data.batteryHeadings.put(u.contact,CampaignVillageLayout.facing((int)(u.pos.x-n.pos.x),(int)(u.pos.z-n.pos.z)));data.setDirty();
+    }
+    static void inheritBatteryHeading(ServerLevel l,CampaignUnit old,CampaignUnit fresh){
+        var data=CampaignVillageData.get(l);Integer heading=data.batteryHeadings.remove(old.contact);
+        if(heading!=null){data.batteryHeadings.put(fresh.contact,heading);data.setDirty();}
+    }
+    /** Every armed node gets one independently dispersed CIWS. */
     static void addCiws(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(n.strike())return;
-        Vec3 p=n.pos.add(n.type.equals("PAC")||n.coastal()?new Vec3(0,0,24):new Vec3(0,0,14));
+        Vec3 p=n.pos.add(batteryOffset(l,n,CampaignKind.CIWS,0));
         int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
-        newUnit(d,n,CampaignKind.CIWS,new Vec3(p.x,y,p.z));
+        rememberBattery(l,n,newUnit(d,n,CampaignKind.CIWS,new Vec3(p.x,y,p.z)));
     }
     /** 旧存档的节点没有近防炮：补一座（被毁的由 repairComponents 照常补建，这里只看从未有过的）。 */
     static void ensureCiws(ServerLevel l,CampaignSavedData d,CampaignNode n){
@@ -375,7 +390,7 @@ public final class CampaignRuntime {
             if(CampaignNuke.heavy(u.kind)&&(CampaignNuke.holds(d,n)||CampaignNuke.ruined(d,u.pos.x,u.pos.z)))continue; // nuked / fallout (user 10-26): no PAC or coastal launcher for 3 h; Tor, Gepard and the rest are repaired
             if(d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue; // lastHit = the killing blow; wreck blocks still in an unloaded chunk wait
             u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();
-            CampaignUnit fresh=newUnit(d,n,u.kind,u.pos);fresh.skill=u.skill;CampaignScars.healAround(l,d,n,fresh); // fill its craters before the new pad is laid
+            CampaignUnit fresh=newUnit(d,n,u.kind,u.pos);fresh.skill=u.skill;inheritBatteryHeading(l,u,fresh);CampaignScars.healAround(l,d,n,fresh); // fill its craters before the new pad is laid
             RadarAddonMod.LOGGER.info("Campaign node {} replaced destroyed {} ({} -> {})",n.id,u.kind,u.contact,fresh.contact);
             d.setDirty();
         }
