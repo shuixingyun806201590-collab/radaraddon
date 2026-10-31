@@ -125,6 +125,13 @@ public final class RoadPlanner {
     private RoadHeights coarseHeights;
     private RoadMask corridor;
     private boolean wide, ferryMode, detour;
+    /**
+     * RD-3 round 13b (user: "the far shore is 200 blocks away and it still will not build a bridge"): after no way round with
+     * crossings of at most bridgeMaxSpan, the pair is searched once more for crossings a sea bridge can span (builtSpan) before it
+     * becomes a ferry. The ferry search prices water at 2x land and so crossed 1-4 km straight over the sea, never going round by
+     * land to a narrows; this search does.
+     */
+    private boolean seaMode;
     /** RD-3: sea bridges longer than trussMin planned in this zone so far. */
     private int trussBridges;
     private Set<Long> coarseForbidden = new HashSet<>();
@@ -163,11 +170,12 @@ public final class RoadPlanner {
                     int cells = (int) Math.ceil(a.dist(b) / (p.cell * COARSE));
                     int probes = Math.max(3000, cells * p.coarseProbesPerCell);
                     // RD-3 (screenshot: a coast the road could have followed was crossed as a ferry): the retry looks further round
-                    if (detour) probes = probes + Math.min(probes * (p.coastDetourFactor - 1), 8000); // bounded: a sea that really separates must still leave the ferry search its budget
-                    coarse.limit(detour ? p.coarseMaxExpansions * p.coastDetourFactor : p.coarseMaxExpansions).probeLimit(probes).ferry(ferryMode);
-                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) coarse.spanLimit(p.bridgeMaxSpan);
+                    boolean wider = detour && !seaMode; // the narrows search keeps the base budget (full-size zones: columns over their cap)
+                    if (wider) probes = probes + Math.min(probes * (p.coastDetourFactor - 1), 8000); // bounded: a sea that really separates must still leave the ferry search its budget
+                    coarse.limit(wider ? p.coarseMaxExpansions * p.coastDetourFactor : p.coarseMaxExpansions).probeLimit(probes).ferry(ferryMode);
+                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) coarse.spanLimit(seaMode ? p.builtSpan() : p.bridgeMaxSpan);
                 }
-                stage = ferryMode ? "coarse-ferry" : "coarse";
+                stage = ferryMode ? "coarse-ferry" : seaMode ? "coarse-narrows" : "coarse";
             }
             if (coarse != null) {
                 boolean fin = coarse.step(256);
@@ -185,7 +193,13 @@ public final class RoadPlanner {
                     detour = true;
                     coarse = null;
                     continue;
-                } else if (!ferryMode) { // no way round with crossings ≤ bridgeMaxSpan within budget: route over the water, ferry gap
+                } else if (!ferryMode && !seaMode && pairIndex < mstPairs && p.builtSpan() > p.bridgeMaxSpan && !p.mut(RoadParams.MUT_NO_NARROWS)) {
+                    log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", narrows search\n");
+                    seaMode = true;
+                    edgeProbes0 = heights.probes(); // its own budget, as the ferry search after it
+                    coarse = null;
+                    continue;
+                } else if (!ferryMode) { // no way round with crossings ≤ bridgeMaxSpan (then ≤ builtSpan) within budget: route over the water, ferry gap
                     separated.add(new int[]{pr[0], pr[1]});
                     if (pairIndex >= mstPairs) { // a loop that needs a ferry adds no redundancy
                         log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", loop dropped\n");
@@ -193,9 +207,10 @@ public final class RoadPlanner {
                         next();
                         return;
                     }
-                    log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", ferry route\n");
+                    log.append(seaMode ? "no narrows " : "no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", ferry route\n");
                     ferryMode = true;
-                    if (detour) edgeProbes0 = heights.probes(); // RD-3: the ferry search gets its own budget after a failed coast detour
+                    if (detour || seaMode) edgeProbes0 = heights.probes(); // RD-3: the ferry search gets its own budget after a failed coast detour / narrows search
+                    seaMode = false;
                     coarse = null;
                     continue;
                 } else { unroutable(a, b, "coarse miss after " + coarse.expansions()); coarse = null; return; }
@@ -207,9 +222,9 @@ public final class RoadPlanner {
                 if (corridor != null && !(p.mut(RoadParams.MUT_FULL_GRID) && tries >= p.rerouteTries)) router.corridor(corridor, COARSE);
                 if (!p.mut(RoadParams.MUT_FULL_GRID)) {
                     router.weight(pairIndex >= mstPairs ? p.loopHeuristicWeight : p.fineHeuristicWeight).ferry(ferryMode);
-                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) router.spanLimit(p.bridgeMaxSpan);
+                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) router.spanLimit(seaMode ? p.builtSpan() : p.bridgeMaxSpan);
                 } else router.weight(p.heuristicWeight);
-                stage = (ferryMode ? "ferry-" : "") + (wide ? "fine-wide" : tries > 0 ? "fine-reroute" + tries : "fine");
+                stage = (ferryMode ? "ferry-" : seaMode ? "narrows-" : "") + (wide ? "fine-wide" : tries > 0 ? "fine-reroute" + tries : "fine");
             }
             boolean fin = router.step(256);
             edgeProgress = 0.3 + 0.7 * router.progress();
@@ -224,7 +239,7 @@ public final class RoadPlanner {
                 }
                 if (!wide && coarsePath != null) { corridor = corridorOf(coarsePath, p.corridorWide); wide = true; router = null; continue; }
                 if (!ferryMode && pairIndex >= mstPairs) { log.append("fine miss ").append(a).append('-').append(b).append(", loop dropped\n"); next(); return; }
-                if (!ferryMode) { log.append("fine miss ").append(a).append('-').append(b).append(", ferry route\n"); ferryMode = true; router = null; corridor = null; coarsePath = null; wide = false; continue; }
+                if (!ferryMode) { log.append("fine miss ").append(a).append('-').append(b).append(", ferry route\n"); ferryMode = true; seaMode = false; router = null; corridor = null; coarsePath = null; wide = false; continue; }
             }
             RoadEdge e = new RoadEdge();
             e.id = result.nextEdge++;
@@ -253,7 +268,7 @@ public final class RoadPlanner {
             // bridge spans over water: re-route round a crossing longer than the limit, else leave it unbuilt (ferry)
             int[] span = longestWaterSpan(e);
             if (span[0] > p.bridgeMaxSpan && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) {
-                if (tries < p.rerouteTries && !ferryMode) {
+                if (tries < p.rerouteTries && !ferryMode && !seaMode) { // the narrows search went round to this crossing on purpose
                     // forbid the crossing on both grids and find a new corridor (cheap coarse search), never the whole zone
                     for (int i = span[1]; i <= span[2]; i++) {
                         forbidden.add(RoadHeights.key(heights.cellOf(e.px[i]), heights.cellOf(e.pz[i])));
@@ -396,6 +411,7 @@ public final class RoadPlanner {
         coarsePath = null;
         wide = false;
         ferryMode = false;
+        seaMode = false;
         detour = false;
         forbidden = new HashSet<>();
         coarseForbidden = new HashSet<>();

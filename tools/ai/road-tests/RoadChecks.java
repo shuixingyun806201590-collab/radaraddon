@@ -51,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -483,6 +483,35 @@ public final class RoadChecks {
     }
 
     /**
+     * RD-3 round 13b (user: "the far shore is only 200 blocks away and it still will not build a bridge"): two nodes across a sea
+     * 1000 wide (no sea bridge straight over) with a 200-wide sound to the north: the road goes round by land and bridges the sound
+     * instead of leaving a ferry across the open sea.
+     */
+    static void soundNarrows(RoadParams p) {
+        soundNarrows(p, 200);
+        // a 450-block sound: a deck 60 up would need approach viaducts making an 850-block structure (> builtSpan): crossed low
+        soundNarrows(p, 450);
+    }
+
+    static void soundNarrows(RoadParams p, int width) {
+        RoadScene s = new RoadScene("sound", 2048, 26).terrain(70, 3, 200, 3);
+        for (int x = 0; x < 2048; x++) for (int z = 0; z < 2048; z++) {
+            boolean wet = z >= 700 ? x >= 500 && x < 1500 : x >= 1000 - width / 2 && x < 1000 + width / 2;
+            if (wet) { int i = x * 2048 + z; s.floor[i] = 45; s.water[i] = 63; }
+        }
+        s.vertex(0, 300, 1500, RoadVertex.NODE).vertex(1, 1700, 1500, RoadVertex.NODE);
+        RoadGraph g = plan(s, p, null);
+        RoadMetrics m = RoadMetrics.of(g, p);
+        double wet = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            double run = 0;
+            for (int i = 1; i < e.px.length; i++) { run = s.surface(e.px[i], e.pz[i]) > s.floor(e.px[i], e.pz[i]) + p.shallowFill ? run + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]) : 0; wet = Math.max(wet, run); }
+        }
+        check(m.components == 1 && m.ferries == 0 && wet <= p.builtSpan() && m.maxBridgeSpan <= p.builtSpan(), "RD-3 round 13b sound: round by land to the " + width + "-block narrows and bridged (components " + m.components + ", ferries " + m.ferries + ", longest water " + (int) wet + ", bridge with approaches " + m.maxBridgeSpan + " <= " + p.builtSpan() + ")");
+    }
+
+    /**
      * RD-3 round 13 (user: "the tunnel is not wide enough, AI tanks cannot drive in; at least 8 wide"): inside a bore and through its
      * portal at least 8 side-by-side columns are clear clearance blocks high.
      */
@@ -574,6 +603,7 @@ public final class RoadChecks {
         tunnelGaps(p);
         tunnelWidth(p);
         narrows(p);
+        soundNarrows(p);
         detourReplan(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
         Map<String, RoadGraph> graphs = new HashMap<>();

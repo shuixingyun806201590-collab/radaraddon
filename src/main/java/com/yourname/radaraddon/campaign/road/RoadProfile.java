@@ -60,7 +60,12 @@ public final class RoadProfile {
 
     /** {@code shared}: deck height of roads already planned per fine cell (RoadPlanner); where this edge rides one, it takes that height. */
     public static void design(RoadEdge e, RoadHeights hs, RoadParams p, java.util.Map<Long, Integer> shared) {
+        design(e, hs, p, shared, true);
+    }
+
+    private static void design(RoadEdge e, RoadHeights hs, RoadParams p, java.util.Map<Long, Integer> shared, boolean tallOk) {
         int n = e.px.length;
+        boolean anyTall = false;
         double apronA = RoadNodeAccess.apron(hs.terrain(), p, e.px[0], e.pz[0]);
         double apronB = RoadNodeAccess.apron(hs.terrain(), p, e.px[n - 1], e.pz[n - 1]);
         double[] t = new double[n], dist = new double[n];
@@ -114,7 +119,8 @@ public final class RoadProfile {
                     from = Math.max(from, cap[ka] - cap[a0] >= rise ? dist[ka] : Double.MAX_VALUE);
                     to = Math.min(to, cap[b0] - cap[kb] >= rise ? dist[kb] : -Double.MAX_VALUE);
                 }
-                boolean tall = p.mut(RoadParams.MUT_TALL_ANYWHERE) || water >= p.openWater * span && to >= from && (!p.mut(RoadParams.MUT_SHORT_CHANNEL_LOW) || to - from + 1 >= p.grandSpan);
+                boolean tall = p.mut(RoadParams.MUT_TALL_ANYWHERE) || tallOk && water >= p.openWater * span && to >= from && (!p.mut(RoadParams.MUT_SHORT_CHANNEL_LOW) || to - from + 1 >= p.grandSpan);
+                anyTall |= tall;
                 if (tall)
                     for (int g = r; g <= q; g++)
                         for (int k = runs.get(g)[0]; k <= runs.get(g)[1]; k++)
@@ -217,5 +223,9 @@ public final class RoadProfile {
         e.fillBlocks = fill;
         e.bridgeBlocks = bridgeBlocks;
         e.bridges = bridges;
+        // RD-3 round 13b (full-size zones: narrows bridges 60 up whose approach viaducts made 900-1200-block structures): a tall
+        // crossing whose whole elevated run, ramps included, is longer than a built bridge (builtSpan) is crossed low instead
+        if (anyTall && !p.mut(RoadParams.MUT_TALL_ANYWHERE) && !p.mut(RoadParams.MUT_TALL_OVERLONG) && RoadMetrics.span(e, p) > p.builtSpan())
+            design(e, hs, p, shared, false);
     }
 }

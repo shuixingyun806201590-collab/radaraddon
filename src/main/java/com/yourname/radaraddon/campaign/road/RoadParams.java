@@ -200,7 +200,11 @@ public final class RoadParams {
             /** RD-3 round 13: a bore only pavement and shoulders wide (7), arch down to 4 at its sides, as before. */
             MUT_NARROW_TUNNEL = 30,
             /** RD-3 round 13: a water channel shorter than grandSpan is crossed low (round 12), not kept navClearance up. */
-            MUT_SHORT_CHANNEL_LOW = 31;
+            MUT_SHORT_CHANNEL_LOW = 31,
+            /** RD-3 round 13b: no narrows search: a pair with no crossing of at most bridgeMaxSpan goes straight to the ferry search. */
+            MUT_NO_NARROWS = 32,
+            /** RD-3 round 13b: a tall crossing stays tall even when its ramps make the elevated run longer than builtSpan. */
+            MUT_TALL_OVERLONG = 33;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {
