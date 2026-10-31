@@ -17,12 +17,18 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param track      TR-4 履带损伤标志（{@link TrackDamage#flags}）：{@link #TRACK_NO_DRIVE} 不驱动不刹车、{@link #TRACK_BARE} 履带甩掉
  *                   光负重轮滚（滚阻大）、{@link #TRACK_LOST} 本格负重轮没了（不接地）；其他轮子 0。
  *                   TR-6 F：{@link #TRACK_BOGIE_FRONT} / {@link #TRACK_BOGIE_REAR} 本格是平衡肘一组里车头 / 车尾那格（同组另一格在车尾 /
- *                   车头方向正好一格，求解器按挂点配对，{@link TrackBogie#mates}）；负重轮没了的格不配对
+ *                   车头方向正好一格，求解器按挂点配对，{@link TrackBogie#mates}）；负重轮没了的格不配对。
+ *                   WD-1：{@link #WHEEL_FLAT} 非履带车轮爆胎；车轮被打飞 = {@link #TRACK_LOST}
  */
 public record WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel,
 		double extension, double caster, int track) {
 	public static final WheelCommand FREE = new WheelCommand(0, 0, 1, Double.NaN, 0, 0);
 	public static final int TRACK_NO_DRIVE = 1, TRACK_BARE = 2, TRACK_LOST = 4, TRACK_BOGIE_FRONT = 8, TRACK_BOGIE_REAR = 16;
+	/**
+	 * WD-1 车轮爆胎（{@link WheelDamage#flags}，只给非履带轮子）：按瘪了的半径接地（{@link WheelSpec#radius}）、抓地变小、另加拖拽
+	 * （{@link WheelVehicleSolver}，{@link WheelTuning#FLAT_RADIUS} 等）。轮子被打飞走现成的 {@link #TRACK_LOST}（不接地）。
+	 */
+	public static final int WHEEL_FLAT = 32;
 
 	public WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel) {
 		this(brake, steer, deployed, driveSpeed, driveAccel, 0.0);
@@ -66,4 +72,7 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 	public boolean castering() { return !Double.isNaN(caster); }
 
 	public boolean stowed() { return deployed < WheelTuning.STOWED_BELOW; }
+
+	/** WD-1 这只车轮爆胎了（{@link #WHEEL_FLAT}）。 */
+	public boolean flat() { return (track & WHEEL_FLAT) != 0; }
 }

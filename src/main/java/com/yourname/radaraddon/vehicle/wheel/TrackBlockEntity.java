@@ -871,6 +871,14 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	public double repairNeed() { return repairNeed; }
 	public long repairLast() { return repairLast; }
 
+	/** WD-1 进度条文字（{@code client.TrackRepairClient} 改调这里）：履带原来的 5 个键，原文照搬。 */
+	@Override
+	public String repairHudKey(double need) {
+		return beltOff() ? (need > TrackBlockEntity.REPAIR_SECONDS ? "radaraddon.track.repair.hud_splice" : "radaraddon.track.repair.hud_relay")
+				: endGone() ? (need > TrackBlockEntity.REPAIR_SECONDS ? "radaraddon.track.repair.hud_wheel_new" : "radaraddon.track.repair.hud_wheel")
+				: "radaraddon.track.repair.hud";
+	}
+
 	@Override
 	protected int trackFlags() {
 		TrackBlockEntity l = leader();

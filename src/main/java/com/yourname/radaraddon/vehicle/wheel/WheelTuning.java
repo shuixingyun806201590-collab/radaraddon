@@ -41,6 +41,12 @@ public final class WheelTuning {
 	 * 比例（用户 10-29：断带后还跑得一样快）；滚阻再大，力封顶也压不住平地稳态速度，只能压目标地速。
 	 */
 	public static final double TRACK_LIMP = 0.35;
+	/**
+	 * WD-1 爆胎（{@link WheelCommand#WHEEL_FLAT}，只给非履带的车轮 / 汽车轮胎 / 起落架机轮）：按瘪了的半径接地（× {@link #FLAT_RADIUS}），
+	 * 侧向抓地 × {@link #FLAT_LAT}、纵向（刹车上限 / 驱动饱和 / 摩擦椭圆）× {@link #FLAT_LON}，另加一份拖拽（滚阻系数 {@link #ROLLING_FLAT}，
+	 * 一步不越零），叠在驱动 / 刹车 / 滚阻之外。没爆胎时这几项都不参与（物理逐位不变）。
+	 */
+	public static final double FLAT_RADIUS = 0.75, FLAT_LAT = 0.5, FLAT_LON = 0.7, ROLLING_FLAT = 0.08;
 	/** 简化 Pacejka：峰值侧偏角 8°，形状 C=1.3（滑出后仍保留约 89% 抓地）。 */
 	public static final double SLIP_PEAK = Math.toRadians(8.0);
 	public static final double PAC_C = 1.3;

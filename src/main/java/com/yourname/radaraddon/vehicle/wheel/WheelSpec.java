@@ -32,7 +32,8 @@ public record WheelSpec(long key, WheelVec anchorShip, WheelVec forwardShip, Whe
 		return new WheelSpec(key, anchorShip, forwardShip, kind, ground, next, refreshNanos, deckId);
 	}
 
-	public double radius() { return kind.radius; }
+	/** 接地半径：种类半径；WD-1 爆胎（{@link WheelCommand#WHEEL_FLAT}）按瘪了的半径（× {@link WheelTuning#FLAT_RADIUS}）。 */
+	public double radius() { return (cmd.track() & WheelCommand.WHEEL_FLAT) != 0 ? kind.radius * WheelTuning.FLAT_RADIUS : kind.radius; }
 
 	public double travel() { return kind.travel; }
 }

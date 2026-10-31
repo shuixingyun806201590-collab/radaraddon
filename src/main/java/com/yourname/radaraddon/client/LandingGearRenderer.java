@@ -5,6 +5,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yourname.radaraddon.vehicle.wheel.FlatLandingGearBlock;
 import com.yourname.radaraddon.vehicle.wheel.LandingGearBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.LandingGearPose;
+import com.yourname.radaraddon.vehicle.wheel.WheelDamage;
+import com.yourname.radaraddon.vehicle.wheel.WheelTuning;
+import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -18,6 +21,8 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
  * 起落架渲染（VW-1）：全部骨骼由 {@link LandingGearPose} 按实时状态驱动——收放折叠（收起时支柱缩短）、舱门、
  * 作动筒推拉杠杆、减震支柱随压缩伸缩、扭力臂开合、前轮/尾轮转向（没放到底时回中）、轮子按地速滚转。
  * 骨骼名见 {@code art/landing_gear/README.md}，改模型勿改骨骼名；穿模/脱开/瞬移由 {@code art/landing_gear/animcheck.py} 守门。
+ * WD-1 中弹（{@link #renderRecursively}）：机轮骨骼按 min(轮胎, 轮毂) 变暗（同履带 {@link TrackRenderer#shade}）；爆胎绕轮心在父骨骼系
+ * 压扁到 {@link WheelTuning#FLAT_RADIUS}（不随滚转）；打飞不画任何机轮骨骼（支柱 / 摇臂 / 转向架照画）。
  */
 public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity> {
 
@@ -67,6 +72,35 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 
 	/** 机轮骨骼（前/主/尾/半砖用 wheel / wheel_l / wheel_r；串列、侧边多轮用 wheel_1..6）。 */
 	private static final String[] WHEEL_BONES = {"wheel", "wheel_l", "wheel_r", "wheel_1", "wheel_2", "wheel_3", "wheel_4", "wheel_5", "wheel_6"};
+	private static final Set<String> WHEEL_SET = Set.of(WHEEL_BONES);
+
+	/**
+	 * WD-1 机轮骨骼进入前：变暗（min(轮胎, 轮毂)，式同 {@link TrackRenderer#shade}）；爆胎绕骨骼 pivot（父系、不随滚转）y 压到 {@link WheelTuning#FLAT_RADIUS}，
+	 * 不改骨骼自己的缩放（模型是各格共用的）；打飞 = 不画机轮骨骼。其余骨骼照常。
+	 */
+	@Override
+	public void renderRecursively(PoseStack poseStack, LandingGearBlockEntity be, GeoBone bone, RenderType renderType, MultiBufferSource bufferSource,
+			VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+		if (!WHEEL_SET.contains(bone.getName())) {
+			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay,
+					red, green, blue, alpha);
+			return;
+		}
+		int state = be.wheelState();
+		if (state == WheelDamage.GONE) return;
+		float s = TrackRenderer.shade(Math.min(be.tireHp(), be.hubHp()));
+		boolean flat = state == WheelDamage.FLAT;
+		if (flat) {
+			float cy = (bone.getPosY() + bone.getPivotY()) / 16f;
+			poseStack.pushPose();
+			poseStack.translate(0f, cy, 0f);
+			poseStack.scale(1f, (float) WheelTuning.FLAT_RADIUS, 1f);
+			poseStack.translate(0f, -cy, 0f);
+		}
+		super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay,
+				red * s, green * s, blue * s, alpha);
+		if (flat) poseStack.popPose();
+	}
 
 	private static void rotX(BakedGeoModel model, String name, double rad) {
 		model.getBone(name).ifPresent(bone -> {

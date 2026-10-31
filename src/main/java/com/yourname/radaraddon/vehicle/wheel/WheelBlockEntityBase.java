@@ -11,12 +11,16 @@ import com.yourname.radaraddon.vs2.DeckSample;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
 import java.util.List;
+import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -36,7 +40,8 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  * 每 tick 向所在船的 {@code VsWheelInducer} 登记本轮（挂点、车头、地形条带、控制量）；力只在物理线程算。
  * 新增 NBT（新键，不改旧语义）：{@code WheelAccel}；起落架另存 {@code GearPos}/{@code GearDoor}；前/主起落架另存
- * {@code StrutExt}/{@code StrutExtNow}（支柱加长）。
+ * {@code StrutExt}/{@code StrutExtNow}（支柱加长）。WD-1 非履带车轮另存损伤 {@code WheelTireHp}/{@code WheelHubHp}/{@code WheelGone}
+ * （存盘 + 同步）、{@code WheelGoneId}（只存盘），同步包另带修理进度 {@code WheelRepairDone}/{@code WheelRepairNeed}；履带格不写这些键。
  */
 public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	private static final int IDLE_RESAMPLE_TICKS = 10;
@@ -89,6 +94,22 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	protected double dispComp, prevComp, dispSteer, prevSteer, spin, prevSpin, spinRate;
 	/** TR-4 服务端：本格沿车头的地速 m/s（上一 tick；履带断带后按它累计行驶距离）。 */
 	protected double lastSpeedAlong;
+
+	// ---- WD-1 车轮损伤（只对非履带：标准车轮 / 汽车轮胎 / 起落架机轮；履带格 TrackBlockEntity 自己一套、覆盖下面的修理方法） ----
+	/** 轮胎 / 轮毂耐久 0..{@link WheelDamage#FULL}（存盘 + 同步；旧档没键 = 满）。 */
+	private double tireHp = WheelDamage.FULL, hubHp = WheelDamage.FULL;
+	/** 轮子被打飞了（同步；物理 = 不接地，画面只剩支柱）。 */
+	private boolean wheelGone;
+	/** 服务端：被打飞那一 tick 的 gameTime（这一 tick 仍按车轮保护，同一发不再把支柱也拆掉，{@link WheelArmor#protects}）；不存盘。 */
+	private long goneAtTick = Long.MIN_VALUE;
+	/** 服务端：打飞出去的那只轮子实体（只存盘；修理时 6 m 内捡回来）。 */
+	@Nullable
+	private UUID goneWheelId;
+	/** 扳手修理进度（服务端累计；客户端只放同步来的值画进度条）。 */
+	private final WheelRepair repair = new WheelRepair();
+	private int repairStep;
+	/** 客户端：上次同步来的轮胎 + 轮毂耐久（掉了 = 中弹，{@link #noteClientHit}）；−1 = 还没收到过。 */
+	private double seenWheelHp = -1;
 
 	protected WheelBlockEntityBase(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -298,9 +319,12 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return bound;
 	}
 
-	/** TR-4 交给物理的损伤标志（{@link WheelCommand#track}）：默认 0；履带格按本格 / 本排损伤（{@link TrackDamage#flags}）。 */
+	/**
+	 * TR-4 交给物理的损伤标志（{@link WheelCommand#track}）：WD-1 默认按本轮损伤（{@link WheelDamage#flags}：完好 0、爆胎
+	 * {@link WheelCommand#WHEEL_FLAT}、打飞 {@link WheelCommand#TRACK_LOST}）；履带格按本格 / 本排损伤（{@link TrackDamage#flags}）覆盖。
+	 */
 	protected int trackFlags() {
-		return 0;
+		return WheelDamage.flags(wheelState());
 	}
 
 	/** TR-4 地形条带两侧剖面离中线 m：默认 0（只采中线，圆轮原式）；履带格按履带板宽（{@link TrackPose#sideHalf}）。 */
@@ -458,7 +482,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		}
 		dispSteer += (visSteer - dispSteer) * 0.5;
 		if (visContact && sequencer.gear() >= 1.0) {
-			spinRate = visRoll / kind.radius;
+			// WD-1 爆胎：按瘪了的半径滚（同物理 WheelSpec.radius）
+			spinRate = visRoll / (wheelState() == WheelDamage.FLAT ? kind.radius * WheelTuning.FLAT_RADIUS : kind.radius);
 		} else {
 			// 离地自由转慢；收起时刹住轮子（真飞机收轮会刹停）
 			spinRate *= sequencer.gear() < 1.0 ? 0.6 : 0.97;
@@ -554,8 +579,15 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return String.format(java.util.Locale.ROOT, "%.0f", accel * TrackGearbox.HP_PER_TON_PER_ACCEL);
 	}
 
-	/** TR-4 护目镜里加几行（履带：损伤）；默认没有。 */
+	/** TR-4 护目镜里加几行（履带：损伤，覆盖）；WD-1 默认 = 车轮损伤（打飞 / 轮胎轮毂耐久），完好不加。 */
 	protected void addGoggleExtra(List<Component> tooltip) {
+		if (kind().isTrack()) return;
+		if (wheelGone) {
+			tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.wheel.goggle.gone")));
+		} else if (damaged()) {
+			tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.wheel.goggle.damage",
+					(int) Math.round(tireHp), (int) Math.round(hubHp))));
+		}
 	}
 
 	@Override
@@ -583,6 +615,159 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return true;
 	}
 
+	// ---- WD-1 车轮损伤与扳手修理（服务端改、同步给客户端；履带格 TrackBlockEntity 覆盖 damaged / repairTick / repairDone / repairNeed / repairHudKey） ----
+
+	/** 本轮状态 {@link WheelDamage#OK} / FLAT / GONE（履带格恒 OK：履带自己一套）。 */
+	public int wheelState() {
+		if (kind().isTrack()) return WheelDamage.OK;
+		return wheelGone ? WheelDamage.GONE : WheelDamage.state(tireHp, hubHp);
+	}
+
+	public double tireHp() { return tireHp; }
+
+	public double hubHp() { return hubHp; }
+
+	/** 轮子被打飞了（同步）。 */
+	public boolean wheelGone() { return wheelGone; }
+
+	/** 服务端：被打飞那一 tick（{@link WheelArmor#protects}：这一 tick 仍保护）；没打飞 = {@link Long#MIN_VALUE}。 */
+	public long goneAtTick() { return goneAtTick; }
+
+	/** 服务端：打飞出去的轮子实体 UUID（B 接实体前为 null）。 */
+	@Nullable
+	public UUID goneWheelId() { return goneWheelId; }
+
+	/**
+	 * 服务端：一发穿甲 / 破甲打在本轮（{@link WheelArmor#hit}）。{@code round} = {@link TrackDamage#BIG_AP} / AUTO_AP / HEAT（认不出的不伤），
+	 * {@code fast} = 机炮高速穿甲，{@code at} = 命中点（船坞坐标，null = 方块中心），{@code shellVel} = 弹丸世界速度 m/s（打飞方向；null = 不知道）。
+	 * 扣耐久（{@link WheelDamage#hit}）→ 变成打飞的那一下记 {@link #goneAtTick}、{@link #dropWheel} → 存盘 + 同步 + 特效 + 叫醒船。返回是否扣了。
+	 */
+	public boolean applyWheelHit(int round, boolean fast, @Nullable Vec3 at, @Nullable Vec3 shellVel) {
+		if (kind().isTrack() || wheelGone || !(level instanceof ServerLevel sl) || !WheelDamage.harms(round)) return false;
+		int before = wheelState();
+		double[] hp = WheelDamage.hit(tireHp, hubHp, round, fast);
+		tireHp = hp[0];
+		hubHp = hp[1];
+		afterDamage(sl, before, at, shellVel, round == TrackDamage.HEAT, round == TrackDamage.AUTO_AP);
+		return true;
+	}
+
+	/** 测试指令（{@code /wheelbreak tire|hub}，服务端）：立即爆胎 / 打飞。已经打飞的不再动，返回 false。 */
+	public boolean breakWheelNow(boolean hub) {
+		if (kind().isTrack() || wheelGone || !(level instanceof ServerLevel sl)) return false;
+		int before = wheelState();
+		tireHp = 0.0;
+		if (hub) hubHp = 0.0;
+		afterDamage(sl, before, null, null, false, false);
+		return true;
+	}
+
+	/** 扣完耐久以后：变成打飞记 tick、生成轮子；存盘 + 同步、特效、叫醒船。 */
+	private void afterDamage(ServerLevel sl, int before, @Nullable Vec3 at, @Nullable Vec3 shellVel, boolean heat, boolean small) {
+		int after = WheelDamage.state(tireHp, hubHp);
+		Vec3 here = Vec3.atCenterOf(worldPosition);
+		WheelDamageFx.hit(sl, TrackDamageFx.world(level, worldPosition, at == null ? here : at), before, after, heat, small);
+		if (after == WheelDamage.GONE) {
+			wheelGone = true;
+			hubHp = 0.0;
+			goneAtTick = level.getGameTime();
+			repair.reset();
+			dropWheel(sl, shellVel);
+		}
+		damageChanged();
+	}
+
+	/**
+	 * 服务端：本轮刚被打飞（{@link #applyWheelHit} / 测试指令；打飞那一下只调一次）：碎块特效 + 汽车轮胎 / 起落架机轮生成一只打飞的轮子实体
+	 * （{@link ThrownWheelEntity#dropWheel}，记下 UUID，修理时 6 m 内捡回来）；标准车轮是静态模型，只有粒子 / 声音 / 物理。
+	 */
+	protected void dropWheel(ServerLevel sl, @Nullable Vec3 shellVel) {
+		WheelDamageFx.knockedOff(sl, TrackDamageFx.world(level, worldPosition, Vec3.atCenterOf(worldPosition)));
+		ThrownWheelEntity e = ThrownWheelEntity.dropWheel(this, shellVel);
+		goneWheelId = e == null ? null : e.getUUID();
+	}
+
+	/** 损伤 / 修好后：存盘 + 整份同步 + 叫醒船（物理换标志）。 */
+	private void damageChanged() {
+		setChanged();
+		sendData();
+		long ship = boundShipId();
+		if (ship > 0) VsPhysics.wakeById(ship);
+	}
+
+	/** 有没修好的损伤（轮胎 / 轮毂掉了耐久或打飞了）；履带格覆盖（{@code TrackBlockEntity.damaged}）。 */
+	public boolean damaged() {
+		return !kind().isTrack() && (wheelGone || tireHp < WheelDamage.FULL || hubHp < WheelDamage.FULL);
+	}
+
+	/** 客户端进度条：已修 s / 要修 s（履带格覆盖）。 */
+	public double repairDone() { return repair.done(); }
+
+	public double repairNeed() { return repair.need(); }
+
+	/** 进度条文字的翻译键（{@code client.TrackRepairClient}）：车轮 = 修轮胎 / 装回捡来的轮子 / 现场换新轮子；履带格覆盖（原 5 个键）。 */
+	public String repairHudKey(double need) {
+		if (!wheelGone) return "radaraddon.wheel.repair.hud";
+		return need > WheelRepair.REFIT_SECONDS ? "radaraddon.wheel.repair.hud_new" : "radaraddon.wheel.repair.hud_refit";
+	}
+
+	/**
+	 * 服务端：玩家拿扳手对着本格按住（每 4 tick 一次，{@code TrackRepairPacket}；人在不在车上、手里是不是扳手、够不够得着由收包处判）。
+	 * 照履带：车在动修不了；爆胎 / 掉了耐久 {@link WheelRepair#FLAT_SECONDS}；打飞了 → 地上那只轮子在 {@link WheelRepair#RANGE} m 内 =
+	 * {@link WheelRepair#REFIT_SECONDS} 捡回来装上（实体消失）、离太远 = 提示开回去、找不到 = {@link WheelRepair#NEW_SECONDS} 现场换新。
+	 * 进度只在 {@link WheelRepair} 里算。返回给玩家看的提示键（null = 正常进行中）。履带格覆盖（{@code TrackBlockEntity.repairTick}）。
+	 */
+	@Nullable
+	public String repairTick(ServerPlayer player) {
+		if (kind().isTrack() || !(level instanceof ServerLevel sl)) return null;
+		if (!damaged()) return "radaraddon.wheel.repair.fine";
+		if (Math.abs(lastSpeedAlong) > TrackBlockEntity.REPAIR_MAX_SPEED) return "radaraddon.wheel.repair.moving";
+		Vec3 here = TrackDamageFx.world(level, worldPosition, Vec3.atCenterOf(worldPosition));
+		Entity wheel = wheelGone ? thrownWheel(sl) : null;
+		if (wheel != null && wheel.position().distanceTo(here) > WheelRepair.RANGE) return "radaraddon.wheel.repair.far";
+		double need = WheelRepair.need(wheelState(), wheel != null);
+		long now = level.getGameTime();
+		if (repair.starting(now)) WheelDamageFx.repairStart(sl, here);
+		boolean done = repair.step(now, need);
+		if (++repairStep % 2 == 0) {
+			player.swing(InteractionHand.MAIN_HAND, true);
+			WheelDamageFx.repairTick(sl, here, repairStep / 2);
+		}
+		if (!done) {
+			sendData();
+			return null;
+		}
+		// 修好了：打飞的那只捡回来装上（6 m 内的实体消失）
+		if (wheel != null) wheel.discard();
+		restoreWheel();
+		damageChanged();
+		WheelDamageFx.repaired(sl, here);
+		return wheel != null ? "radaraddon.wheel.repair.wheel" : "radaraddon.wheel.repair.done";
+	}
+
+	/** 测试指令（{@code /wheelbreak repair}，服务端）：立即修好（地上那只轮子消失）。 */
+	public void repairWheelNow() {
+		if (kind().isTrack() || !(level instanceof ServerLevel sl)) return;
+		Entity wheel = thrownWheel(sl);
+		if (wheel != null) wheel.discard();
+		restoreWheel();
+		damageChanged();
+	}
+
+	/** 打飞出去的那只轮子（实体还在、已加载）；没有 = null。 */
+	@Nullable
+	private Entity thrownWheel(ServerLevel sl) {
+		return goneWheelId != null && sl.getEntity(goneWheelId) instanceof ThrownWheelEntity w ? w : null;
+	}
+
+	private void restoreWheel() {
+		tireHp = hubHp = WheelDamage.FULL;
+		wheelGone = false;
+		goneAtTick = Long.MIN_VALUE;
+		goneWheelId = null;
+		repair.reset();
+	}
+
 	// ---- 存取（新键，不改旧语义） ----
 
 	@Override
@@ -598,6 +783,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			tag.putDouble("GearPos", sequencer.gear());
 			tag.putDouble("GearDoor", sequencer.door());
 		}
+		// WD-1 新键，只在非履带写（履带格 NBT / 包逐字节不变）
+		if (!kind().isTrack()) writeWheelDamage(tag, clientPacket);
 		if (clientPacket) {
 			tag.putBoolean("WantDown", wantDown);
 			tag.putFloat("VisComp", (float) visComp);
@@ -634,6 +821,40 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			catSpeed = tag.getShort("CatSpeed");
 			catDeck = tag.getLong("CatDeck");
 		}
+		if (!kind().isTrack()) readWheelDamage(tag, clientPacket);
+	}
+
+	/** WD-1 写损伤（只给非履带）：耐久 / 打飞存盘 + 同步；地上那只轮子的 UUID 只存盘；同步包另带修理进度。 */
+	private void writeWheelDamage(CompoundTag tag, boolean clientPacket) {
+		tag.putDouble("WheelTireHp", tireHp);
+		tag.putDouble("WheelHubHp", hubHp);
+		tag.putBoolean("WheelGone", wheelGone);
+		if (!clientPacket && goneWheelId != null) tag.putUUID("WheelGoneId", goneWheelId);
+		if (clientPacket) {
+			tag.putDouble("WheelRepairDone", repair.done());
+			tag.putDouble("WheelRepairNeed", repair.need());
+		}
+	}
+
+	/** WD-1 读损伤（旧档没键 = 满耐久、在车上）；打飞与轮毂耐久互相对齐。客户端另收修理进度。 */
+	private void readWheelDamage(CompoundTag tag, boolean clientPacket) {
+		tireHp = tag.contains("WheelTireHp") ? WheelDamage.clampHp(tag.getDouble("WheelTireHp")) : WheelDamage.FULL;
+		hubHp = tag.contains("WheelHubHp") ? WheelDamage.clampHp(tag.getDouble("WheelHubHp")) : WheelDamage.FULL;
+		wheelGone = tag.getBoolean("WheelGone");
+		if (wheelGone) hubHp = 0.0;
+		else if (!(hubHp > 0)) wheelGone = true;
+		if (!clientPacket) goneWheelId = tag.hasUUID("WheelGoneId") ? tag.getUUID("WheelGoneId") : null;
+		if (clientPacket) {
+			repair.show(tag.getDouble("WheelRepairDone"), tag.getDouble("WheelRepairNeed"), VsPhysics.isLiveLevel(level) ? level.getGameTime() : 0L);
+			noteClientHit();
+		}
+	}
+
+	/** WD-1 客户端：同步来的轮胎 + 轮毂耐久掉了 = 这只轮子中弹，坐在这条船上的人镜头抖一下（{@code client.WheelHitFx}；照履带 TrackDriveFx.hit）。 */
+	private void noteClientHit() {
+		double hp = tireHp + hubHp;
+		if (seenWheelHp >= 0 && hp < seenWheelHp - 1e-6 && level != null && level.isClientSide) com.yourname.radaraddon.client.WheelHitFx.hit(this);
+		seenWheelHp = hp;
 	}
 
 	private double clampExtNow(double en) {
