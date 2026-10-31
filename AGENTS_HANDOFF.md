@@ -26,7 +26,7 @@
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - GV/路网 / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md)GV-1…7、RD-1/2已合，GV-8中；[RD-3](docs/ai/tasks/2026-10-30-rd3-road-trees-bridges-tunnels.md)R10已合；R11–12(版本9)待整合。
 - 已合整合线、实机待验 / Claude 10-29/30：GAL-2、SH-3/SH-4（ext8）、VSR-1、[BLAST-6卡死](docs/ai/tasks/2026-10-30-blast6-destruction-wedge.md)、[LOG-1](docs/ai/tasks/2026-10-30-log1-server-log-errors.md)、GPT [武器气动100m/s](docs/ai/tasks/2026-10-30-weapon-aero-game-scale.md)；卡在 `docs/ai/tasks/2026-10-29/30-*`。
-- [WP-1](docs/ai/tasks/2026-10-31-wheel-perf.md)/[WD-1](docs/ai/tasks/2026-10-31-wheel-damage.md)/[TU-1](docs/ai/tasks/2026-10-31-wheel-tune.md)B推`feat/wheel-tune`
+- [WP-1](docs/ai/tasks/2026-10-31-wheel-perf.md)/[WD-1](docs/ai/tasks/2026-10-31-wheel-damage.md)/[TU-1](docs/ai/tasks/2026-10-31-wheel-tune.md)B分支待合
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线
