@@ -35,6 +35,11 @@ public final class DisplayTexturePool {
     /** 每个时间片（{@link #CRT_BUCKET_MS}）最多重画几块 CRT；首帧不受限 */
     public static final int CRT_PAINTS_PER_BUCKET = 3;
     public static final long CRT_BUCKET_MS = 16L;
+    /**
+     * 每个时间片里 CRT 重画（画 + 成像 + 上传）最多花多少渲染线程时间（PL-008 帧数）：超了留到下一片，
+     * 一台台子屏多 / 贴近看时也只让屏幕刷新变慢，不让帧数掉。首帧（新贴图）不受限但计入。
+     */
+    public static final long CRT_BUDGET_NS = 2_000_000L;
 
     private static final class Entry {
         final int size;
@@ -65,6 +70,7 @@ public final class DisplayTexturePool {
     private static final LinkedHashMap<String, Entry> CRT_POOL = new LinkedHashMap<>(16, 0.75f, true);
     private static long crtBucket = Long.MIN_VALUE;
     private static int crtBucketPaints;
+    private static long crtBucketNs;
     private static int seq = 0;
 
     private DisplayTexturePool() {}
@@ -231,9 +237,12 @@ public final class DisplayTexturePool {
         boolean first = e.paintedGeneration < 0;
         boolean genChanged = e.paintedGeneration != generation;
         boolean due = visible && repaintMs > 0 && (now - e.lastPaintMs) >= repaintMs;
+        rollCrtBucket(now);
         if (first || ((genChanged || due) && visible && takeCrtBudget(now))) {
+            long t0 = System.nanoTime();
             painter.accept(e.canvas);
             e.canvas.upload();
+            crtBucketNs += System.nanoTime() - t0;
             e.paintedGeneration = generation;
             e.lastPaintMs = now;
         }
@@ -246,13 +255,18 @@ public final class DisplayTexturePool {
         return CRT_POOL.size();
     }
 
-    private static boolean takeCrtBudget(long now) {
+    private static void rollCrtBucket(long now) {
         long b = now / CRT_BUCKET_MS;
         if (b != crtBucket) {
             crtBucket = b;
             crtBucketPaints = 0;
+            crtBucketNs = 0L;
         }
-        if (crtBucketPaints >= CRT_PAINTS_PER_BUCKET) return false;
+    }
+
+    private static boolean takeCrtBudget(long now) {
+        rollCrtBucket(now);
+        if (crtBucketPaints >= CRT_PAINTS_PER_BUCKET || crtBucketNs >= CRT_BUDGET_NS) return false;
         crtBucketPaints++;
         return true;
     }

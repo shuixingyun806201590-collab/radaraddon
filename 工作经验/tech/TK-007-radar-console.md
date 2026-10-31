@@ -594,3 +594,13 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 测试：`test_console_fc.py` 新 B5 段 + 13 处查找静态检查，变异 27/27；`test_console_ant.py` F 段 + 1 变异；net/seat/members 协议 9。运行待验见卡。
 - **补（10-30 用户实测"扭钥匙按发射没反应"）**：火控席发射要求坐在本台椅子上，没坐时原来只提示"坐着的人"——没人坐就谁也不提示，完全静默。`ConsoleFireControl.tell`：没人坐时发给核心 8 格内（`ShipBlockAccess.isPlayerNear`）的玩家；发射拒绝、锁定失败、找不到火控都走它。`console.fc.no_operator` 改为"要坐到本台火控席的椅子上再按"。`test_console_fc` +1 场景 +1 变异（28/28）。
 - **不要求坐着（10-30 用户：坐着看不清，站着好操作）**：新 `ConsoleOperator.at/first`（坐在本台席位上的在前，其次核心 8 格内站着的人，`ShipBlockAccess.isPlayerNear`）。火控席发射的操作员身份、`fireVerdict` 的"有操作员"、所有动作栏提示（火控与搜索 `ConsoleRadar.tell`）都按它找人；ANT 三钮去掉席位检查（`ConsoleActServer` 已核过够得着面板；`NOT_SEATED` 码保留不再发出）。手册 / 语言键里"须坐着"全部改掉（trouble.4 改为"动作栏没有提示"）。测试：fc 站着按 FIRE 过席位关 + 2 变异（29/29），ant 站着 SHR 生效，radar 站着收到 MARK / TO FC 提示。
+
+## 26 操作台帧数（10-31，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 用户 10-31"优化这一部分的帧数性能"。替身量过：部件模型近处每台约 9k 顶点、已缓存回放，不是瓶颈；大头是 CRT 重画——每次 = 画面 + `CrtPhosphor.finish` 成像（HIGH 档含泛光盒式模糊）+ 上传，640 档约 7.6 ms、384 档约 3 ms（类原生内存 NativeImage 替身），且原预算"16 ms 内最多 3 块"按块数不按耗时，贴近一台多屏台子时渲染线程每帧可被吃掉十几 ms。
+- **画布堆内化**：`PixelCanvas` 所有画法读写堆内 `int[]`（ABGR），`upload()` 时整幅写一次 NativeImage（原来每次点 / 混合都是带检查的原生内存读写）；新增 `raw()` / `markDirty()`。上传字节不变：旧版对照 19 场景逐字节一致（测试的 dump 先 `upload()`，读的就是 GPU 拿到的字节）。
+- **成像提速且逐位不变**：竖向模糊改成逐行推进列和（同列加减顺序不变）；玻璃柔光按画布尺寸缓存逐像素表（原来光斑区每像素一次开方）；没信号、没泛光、不在光斑的像素直接写本行底色。与改前比 12 种画面 × 3 档 × 4 尺寸哈希相同；单次重画快约 35%（640：7.6 → 5.1 ms，384：3.6 → 2.3 ms）。
+- **按耗时的预算**：`DisplayTexturePool.CRT_BUDGET_NS` = 每 16 ms 时间片 2 ms（与原 3 块上限同时生效），超了留到下一片——屏多时只是刷新变慢，帧数不掉；新贴图首帧不受限但计入。
+- **近看档只给正对着看的屏**：`ConsoleCrtGate.decide(..., gazed, ...)`，视线离屏中心 ≤ ~16°（`GAZE_DOT` 0.96）且 ≤ 5 格才升 640 档，旁边几块保持常规分辨率但照常动画。
+- 测试：`test_console_crt` 298 项（+ 视线 / 时间预算 / 泛光邻点），变异 18/18（+ 4）；全部 `test_console*.py` 过。运行待验：游戏内贴近整台火控席时的帧数（F3 / 帧时间）。
+
