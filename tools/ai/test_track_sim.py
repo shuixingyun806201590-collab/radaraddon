@@ -3657,7 +3657,7 @@ PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
         "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackDamage", "TrackPegTrial",
         "TrackChain", "TrackChainLayer", "TrackChainProbe", "TrackUnwind", "TrackBogie", "TrackSlackEnd", "WheelDebris", "TrackWheelKick", "TrackPlates", "WheelColumnMemo", "TrackBeltSpeed",
-        "TrackChainPbd"]
+        "TrackChainPbd", "TrackLoopCache"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮 / 汽车轮胎，履带专有的单独注明
 GATES = [
@@ -4279,7 +4279,7 @@ def static_checks(repo):
         ("client renderer registered", "TrackRenderer::new" in client),
         ("TR-5 B renderer: upper-run slack right after links(), intact row only",
          "loop.links(dist, count, linkY, linkZ, linkRot);" in rend
-         and "if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, us, dist, count, linkY, linkZ, linkRot, partial);" in rend
+         and "if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, usLoop, dist, count, linkY, linkZ, linkRot, partial);" in rend
          and rend.index("TrackChainClient.apply(") > rend.index("loop.links(dist, count, linkY, linkZ, linkRot);")
          and rend.index("TrackChainClient.apply(") < rend.index("linkY[k] -= restY;")),
         ("TR-5 B client glue: live level only, per-leader weak state, no packets / NBT",

@@ -11,6 +11,7 @@ import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackBones;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
 import com.yourname.radaraddon.vehicle.wheel.TrackLoop;
+import com.yourname.radaraddon.vehicle.wheel.TrackLoopCache;
 import com.yourname.radaraddon.vehicle.wheel.TrackPlates;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
 import com.yourname.radaraddon.vehicle.wheel.WheelKind;
@@ -48,6 +49,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private final TrackUnwindView unwindView = new TrackUnwindView();
 	private boolean unwindDrawn;
 	private double[] linkY = new double[64], linkZ = new double[64], linkRot = new double[64];
+	/** WP-1 P2 插值用：上一 tick 那条环带（A）摆出来的板。 */
+	private double[] prevY = new double[64], prevZ = new double[64], prevRot = new double[64];
 	private int[] linkLight = new int[64];
 	private int[] cellLight = new int[8];
 	/** TR-4 损伤画面：本帧各块履带板明暗 / 断口拿掉的板；本格负重轮、端轮明暗（耐久越低越暗，打坏 = 焦黑）。 */
@@ -135,7 +138,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private int layoutLoop(TrackBlockEntity be, float partial, int ownLight) {
 		WheelKind kind = be.kind();
 		int n = Math.max(1, be.rowCells());
-		double[] us = new double[n];
+		double[] us = new double[n], usA = new double[n], usB = new double[n];
 		if (cellLight.length < n) cellLight = new int[n];
 		if (cellBelt.length < n) cellBelt = new double[n];
 		int dyF = 0, dzF = 0, breakCell = -1;
@@ -170,19 +173,33 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		int dyR = be.endDy(), dzR = be.endDz();
 		// TR-3 端轮随本格减震上下（与本格 preRender 的 TrackPose 同一个 endLift），环带与轮子画在同一处
 		// TR-6 H 端轮掉了的那头：环带不绕被删掉的轮子（贴地松垂折回圆）；单独一格主动轮没了 → 没有环带（整圈跟着掉）
-		TrackLoop loop = TrackLoop.of(kind, us, dyF, dzF, dyR, dzR, TrackPose.endLift(kind, dyF, us[0], skirtF),
-				TrackPose.endLift(kind, dyR, us[n - 1], skirt(be.getBlockState())), lost, goneF, goneR);
+		boolean skirtR = skirt(be.getBlockState());
+		double liftF = TrackPose.endLift(kind, dyF, us[0], skirtF), liftR = TrackPose.endLift(kind, dyR, us[n - 1], skirtR);
+		// WP-1 P2 完好的履带：环带按 tick 求解（上一 tick 的 A、这一 tick 的 B），每帧各摆板再按 partialTick 插值；一 tick 内减震变太多
+		// （TrackLoopCache.exact）或断带（下面 TrackUnwindView / 塌带路径不变）仍每帧精确求
+		TrackLoopCache cache = breakCell < 0 ? be.loopCache() : null;
+		boolean blend = false, exact = cache == null;
+		if (cache != null) {
+			blend = cache.update(kind, n, usA, usB, dyF, dzF, dyR, dzR, TrackPose.endLift(kind, dyF, usA[0], skirtF),
+					TrackPose.endLift(kind, dyF, usB[0], skirtF), TrackPose.endLift(kind, dyR, usA[n - 1], skirtR),
+					TrackPose.endLift(kind, dyR, usB[n - 1], skirtR), lost, goneF, goneR);
+			exact = cache.exact();
+		}
+		TrackLoop loop = !exact ? cache.b() : cache != null ? cache.solveExact(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF, goneR)
+				: TrackLoop.of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF, goneR);
 		if (loop == null) return 0;
+		// 画环带用的各格减震：缓存的 B 是 partial 1 的输入，其余是本帧的
+		double[] usLoop = exact ? us : usB;
 		// TR-6 H 主动轮掉了：履带同样松了（同诱导轮坏：上段塌、不跟驱动张力；诱导轮掉了本来就是诱导轮坏）
 		if (goneR) idlerDead = true;
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
-			if (c != null) c.setLostRestPx(lost[i] ? loop.rest(-16.0 * (n - 1 - i), TrackPose.contactR(kind)) : Double.NaN);
+			if (c != null) c.setLostRestPx(!lost[i] ? Double.NaN : exact ? loop.rest(-16.0 * (n - 1 - i), TrackPose.contactR(kind)) : cache.rest(i, partial));
 		}
 		// TR-5 断带：本地断带链条在铺（挂着的跟环带、铺下的按世界坐标）→ 整条由 TrackUnwindView 摆
 		unwindDrawn = breakCell >= 0 && unwindView.layout(be, n, partial, cellLight);
 		if (unwindDrawn) return unwindView.count();
-		int count = TrackLoop.linkCount(kind, n, dyF, dzF, dyR, dzR);
+		int count = cache != null ? cache.count() : TrackLoop.linkCount(kind, n, dyF, dzF, dyR, dzR);
 		if (linkY.length < count) {
 			linkY = new double[count];
 			linkZ = new double[count];
@@ -191,10 +208,24 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			linkShade = new float[count];
 			linkHide = new boolean[count];
 		}
-		double dist = TrackPlates.distance(loop, count, be.renderPhase(partial));
+		if (prevY.length < count) {
+			prevY = new double[count];
+			prevZ = new double[count];
+			prevRot = new double[count];
+		}
+		double phase = be.renderPhase(partial);
+		double dist = TrackPlates.distance(loop, count, phase);
 		loop.links(dist, count, linkY, linkZ, linkRot);
 		// TR-5 B 上段松紧（TrackChain）：整条完好时按驱动张力下垂 / 绷直、高速抖；断带 / 诱导轮坏走下面 TR-4 的塌带
-		if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, us, dist, count, linkY, linkZ, linkRot, partial);
+		if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, usLoop, dist, count, linkY, linkZ, linkRot, partial);
+		if (blend) {
+			// A（上一 tick）按自己的环长 / 行驶距离摆（同一个 renderPhase），上段松紧用同一帧的链条状态，再按 partialTick 插值
+			TrackLoop prev = cache.a();
+			double distA = TrackPlates.distance(prev, count, phase);
+			prev.links(distA, count, prevY, prevZ, prevRot);
+			if (!idlerDead) TrackChainClient.reapply(be, prev, usA, distA, count, prevY, prevZ, prevRot);
+			TrackLoopCache.lerp(partial, count, prevY, prevZ, prevRot, linkY, linkZ, linkRot);
+		}
 		for (int k = 0; k < count; k++) {
 			// TR-6 H R1 ③ 每块按自己的耐久（跟着履带走）；断在这格 / 老档还没折算的按格
 			linkShade[k] = shade(Math.min(be.plateHp(k), cellBelt[cellOf(linkZ[k], n)]));
