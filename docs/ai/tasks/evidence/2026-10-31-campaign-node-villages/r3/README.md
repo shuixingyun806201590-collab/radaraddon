@@ -1,6 +1,6 @@
 # R3 分散阵位、低工事与节点支路证据
 
-基线：`feat/campaign-node-villages@8c7e9488`。日志仅去除行尾空白，不隐藏失败；变异运行中的AssertionError是预期拒绝，完整测试进程退出码才是结果。
+基线：`feat/campaign-node-villages@8c7e9488`；实现提交`4075a3b9`。日志仅去除行尾空白，不隐藏失败；变异运行中的AssertionError是预期拒绝，完整测试进程退出码才是结果。
 
 | 项目 | 证据与结果 |
 |---|---|
@@ -17,3 +17,5 @@
 资产：`art-checks.json`记录28资源、8损坏反例、7导出重建一致；`preview-validation.json`记录15场景/54源哈希、144视频帧均无错误；`video-probe.json`确认H.264、1280×800、12秒。独立只读复核的发现与关闭依据见`review.md`，主会话Claude终审仍未做。
 
 纯类和替身结果不代表游戏运行已验；真实射界、开盖、光照、区块加载、旧路翻新与spark性能仍待合线后的游戏验收。本轮不打包、不部署、不合整合线。
+
+只读merge-tree：`4075a3b9`对`origin/integrate-20261014@7311abdd`无冲突，未执行实际合并。

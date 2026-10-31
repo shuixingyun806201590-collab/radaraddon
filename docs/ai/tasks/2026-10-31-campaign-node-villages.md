@@ -3,7 +3,7 @@
 - 状态：R3分散阵位、工事和支路已完成；待主审/实机，R2集中院区保留；来源：用户直接要求美化战役节点、结合Claude近期公路网、原版村庄式多样，并给3D渲染演示。
 - 执行：本会话（用户直接授权）；资产和运行时分文件并行；审查：主会话Claude（未审）。
 - 构建负责人：本会话做真实类路径编译对照；整包封装/部署交整合会话，不在本轮部署。
-- 基线：`integrate-20261014@bd547ad0`；分支 `feat/campaign-node-villages`；源码提交：R3见第10段；R1为`f572bc8e`、R2为`8cc7aef8`，文档收尾提交见本分支HEAD。
+- 基线：`integrate-20261014@bd547ad0`；分支 `feat/campaign-node-villages`；源码提交：R3为`4075a3b9`；R1为`f572bc8e`、R2为`8cc7aef8`，文档收尾提交见本分支HEAD。
 - owner/范围：新增建筑JSON/生成工具/预览，campaign节点建筑规划与限速施工，CampaignBases/Runtime/Scars必要接线，测试和本文。首版/R2不改RD-3规划；R3仅节点局部道路连接、武器阵位和工事见第10段。道路存档格式、武器伤害/制导/经济、旧Registry不改。
 - 已读：AGENTS/交接/WORKFLOW/MODULES/经验与技术索引；命中campaign-roads、campaign-shell、perf2-terrain-spawn、RD-2/RD-3。没有专门的节点建筑技术卡。
 
@@ -146,9 +146,9 @@ PAC/RADAR/COASTAL防御阵地与DEPOT维修补给点、STRIKE战区都有真实�
 | 预览 | 15场景0浏览器错误、0纹理回退；54输入哈希与当前源码/资源一致；8张1600×1000图、144帧合成1280×800/H.264/12秒视频。工事和武器避道路；院区选生产候选attempt6，不为截图随意挪武器 |
 | 旧回归 | CIWS13、防空60、车辆77、夺取113、维度、Scars和ensure_backoff通过；component_repair与本轮基线均17通过/1既有静态格式断言失败，未混记全绿；上一轮ground_nav基线时延失败和ground_campaign超时仍未作为通过，本轮未改其逻辑也未重跑 |
 | 编译 | JDK17/132项真实ForgeGradle类路径，对照8c7e9488：176/176既有依赖诊断，新增0、23个变更生产类诊断0；两边整体exit1，未完成Forge全量构建，未封装jar |
-| 自检/审查 | workspace预算/链接exit0，diff格式通过；独立只读复核关闭P1/P2，无遗留提交阻断；主会话Claude终审未做 |
+| 自检/审查 | workspace预算/链接exit0，diff格式通过；对`origin/integrate-20261014@7311abdd`只读merge-tree无冲突（未实际合并）；独立只读复核关闭P1/P2，无遗留提交阻断；主会话Claude终审未做 |
 
-只推`feat/campaign-node-villages`，不合整合线、不改main、不开PR、不部署。源码提交待本轮提交后填入。
+只推`feat/campaign-node-villages`，不合整合线、不改main、不开PR、不部署。实现提交`4075a3b9`，文档收尾见本分支HEAD。
 
 ### R3游戏内待验
 H8–H10已补到整合测试名单：新阵位和集中院区关系、旧武器不移动、真实开盖/雷达及CIWS射界、道路先后两种施工顺序、规划期间武器落地、v6旧路安全翻新、区块卸载/半成品重载、维修改座、拆工事后重启与道路翻新、spark耗时。地形极差或受保护处允许跳过部分工事/院区；历史owned和完成墓碑持续保留，长档规模成本待实机观测。预览是同资源渲染，不是游戏实机验证。
