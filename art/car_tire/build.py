@@ -243,6 +243,8 @@ def to_item_model(mdl, kind):
     sc = k["item_scale"]
     cubes = []
     for c in mdl.cubes:
+        if c["bone"] in G.FLAT_BONES:
+            continue  # WD-1 爆胎件只在爆胎时画（渲染器切），物品图标不画
         lo = [c["min"][0] + 8, c["min"][1], c["min"][2] + 8]
         hi = [lo[j] + c["size"][j] for j in range(3)]
         cubes.append((c, lo, hi))
@@ -338,7 +340,7 @@ def validate(models, img, items, block):
 
 def preview_payload(models, png_b64, replays):
     data = {"texture": "data:image/png;base64," + png_b64, "kinds": {}, "replays": replays,
-            "consts": {"HUB_Y": G.HUB_Y, "SLOT_PX": G.SLOT_PX, "SLOT_TOP": G.SLOT_TOP, "SLOT_BOTTOM": G.SLOT_BOTTOM}}
+            "consts": {"HUB_Y": G.HUB_Y, "FLAT_RADIUS": G.FLAT_RADIUS, "SLOT_PX": G.SLOT_PX, "SLOT_TOP": G.SLOT_TOP, "SLOT_BOTTOM": G.SLOT_BOTTOM}}
     casing = [{"min": e["from"], "size": [e["to"][j] - e["from"][j] for j in range(3)],
                "faces": {f: t for f, (t, _) in e["faces"].items()}} for e in G.casing()]
     data["casing"] = casing

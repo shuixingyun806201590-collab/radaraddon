@@ -445,9 +445,11 @@ public class GroundGunSimProbe {
 
  // ---------------- engagement limits: beyond +14 deg, below the depression ----------------
  static void limits() {
-  String[] names = {"beyond_600", "below_80"};
-  double[][] aims = {{0, 1.25, 600}, {0, -16, 80}};
-  for (int i = 0; i < 2; i++) {
+  // GV-9: below_60 is under CBC's own 30 deg floor (refused); close_low_25 is a player 25 m ahead and 4 m down (about -12 deg, refused
+  // by the old T-72 -6 deg floor, 10-31 "没开火：below depression limit"; the hull ahead allows -24 deg)
+  String[] names = {"beyond_600", "below_60", "close_low_25"};
+  double[][] aims = {{0, 1.25, 600}, {0, -40, 60}, {0, -4, 25}};
+  for (int i = 0; i < 3; i++) {
    Hull hull = new Hull("static", 20, 40 + i, 0);
    Sim sim = new Sim(hull, 40 + i); GroundGunSpec spec = GroundGunSpec.t72(null); sim.spec = spec;
    GroundGunnery g = new GroundGunnery(sim, spec, 40 + i);
@@ -459,7 +461,8 @@ public class GroundGunSimProbe {
     if (g.ready() && g.fire()) shots++;
    }
    out(names[i], "shots", shots);
-   out(names[i], "reasonOk", g.blockReason().equals(i == 0 ? "above elevation limit" : "below depression limit") ? 1 : 0);
+   String why = g.blockReason();
+   out(names[i], "reasonOk", (i == 2 ? !why.contains("limit") : why.equals(i == 0 ? "above elevation limit" : "below depression limit")) ? 1 : 0);
    System.out.println("R " + names[i] + " " + g.blockReason() + " pitch=" + sim.pitch);
   }
  }
@@ -613,8 +616,10 @@ GATES = [
     ("swing", "frontPitch", "<=", -5.9, "正前方压到 -6°"),
     ("beyond_600", "shots", "==", 0, "600 m 超出 +14° 射界：不开炮"),
     ("beyond_600", "reasonOk", "==", 1, "报 above elevation limit（给 GV-4 换位）"),
-    ("below_80", "shots", "==", 0, "近处低于俯角：不开炮"),
-    ("below_80", "reasonOk", "==", 1, "报 below depression limit"),
+    ("below_60", "shots", "==", 0, "低于 CBC 炮座 30° 俯角：不开炮"),
+    ("below_60", "reasonOk", "==", 1, "报 below depression limit"),
+    ("close_low_25", "shots", ">=", 1, "GV-9 前方 25 m、低 4 m 的人（约 −12°，车体允许 −24°）：开炮（旧 −6° 下限拒射）"),
+    ("close_low_25", "reasonOk", "==", 1, "GV-9 不报俯仰限制"),
     ("stab_static", "errP95", "<=", 0.01, "静止车稳瞄 p95"),
     ("stab_cruise", "errP95", "<=", 0.45, "8 m/s 小颠簸稳瞄 p95"),
     ("stab_rough", "errP50", "<=", 1.2, "10 m/s 大颠簸稳瞄 p50（俯仰驱动饱和，靠闸门等平稳瞬间）"),
@@ -668,6 +673,8 @@ MUTATIONS = [
      ["swing:violations"]),
     ("fire-without-laying", "GroundGunnery.java", "if (stable < STABLE_TICKS) {", "if (stable < 0) {",
      ["ss_350_tank:firstHit", "cruise_300:firstHit", "rough_250:firstHit"]),
+    ("t72-floor-back-to-6", "GroundGunSpec.java", "return new GroundGunSpec(24.0, 6.0, -30.0, 14.0,", "return new GroundGunSpec(24.0, 6.0, -6.0, 14.0,",
+     ["close_low_25:shots", "close_low_25:reasonOk"]),
     ("mount-pitch-flip-ignored", "GroundMountServo.java", "return new double[] {yaw, pitchFlip ? -pitch : pitch};",
      "return new double[] {yaw, pitch};", ["mount_servo_east:pitchErr", "mount_servo_north:pitchErr"]),
     ("mount-flip-rule-wrong", "GroundMountServo.java", "return (sx + sy + sz > 0) == (sx != 0);", "return sx + sy + sz > 0;",

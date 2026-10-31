@@ -726,7 +726,8 @@ public final class WheelGroundBase {
 	private double[] closest(double s, double y, double reach) {
 		int n = heights.length;
 		int a = (int) Math.floor((s - reach - s0) / SPACING) - 1, b = (int) Math.ceil((s + reach - s0) / SPACING) + 1;
-		return closest(s, y, Math.max(-1, Math.min(n, a)), Math.max(-1, Math.min(n, b)));
+		// 跟进 7919b304（GV-9 卡顿弹跳）：整个窗口在采样段外时至少留一个真采样点（与生产 WheelGround.closest 同一处、同一式）
+		return closest(s, y, Math.max(-1, Math.min(n - 1, a)), Math.max(0, Math.min(n, b)));
 	}
 
 	private double[] closest(double s, double y, int from, int to) {

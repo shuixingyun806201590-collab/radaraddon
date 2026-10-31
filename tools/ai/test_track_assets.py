@@ -494,6 +494,11 @@ def resources(G):
     fx = (SRC / "client/TrackEffects.java").read_text(encoding="utf-8")
     check('"textures/block/track_mark.png"' in fx and "MultiBufferSource.immediate(new BufferBuilder(" in fx and "AFTER_ENTITIES" in fx
           and "isLiveMinecraftLevel" in fx, "履带印：自有缓冲、AFTER_ENTITIES 画、真实世界才出（FakeLevel 不出）")
+    mrt = (SRC / "client/TrackMarkRenderType.java").read_text(encoding="utf-8")
+    check("BUFFERS.getBuffer(TrackMarkRenderType.get(MARK))" in fx and "entityTranslucent(MARK)" not in fx
+          and ".setWriteMaskState(COLOR_WRITE)" in mrt and "COLOR_DEPTH_WRITE" not in mrt and ".setTransparencyState(TRANSLUCENT_TRANSPARENCY)" in mrt
+          and "public final class TrackMarkRenderType extends RenderType" in mrt,
+          "履带印只写颜色不写深度（用户 10-31：冰面上的印把冰挖成洞、透出海底；冰 / 水在 AFTER_ENTITIES 之后才画）")
 
 
 BOGIE_HARNESS = r"""

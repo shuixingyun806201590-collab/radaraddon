@@ -66,13 +66,16 @@ public final class GroundChainBench {
 		sb.append("M ").append(scen).append(' ').append(key).append(' ').append(String.format(Locale.ROOT, "%.6g", v)).append('\n');
 	}
 
+	/** GV-9：直线方向是悬崖 / 台阶、旁边有坡道的场景，另跑一遍不寻路的直线对照（{@link #runDirect}）。 */
+	static final List<String> DIRECT = Arrays.asList("cliff_terrace", "ledge", "stairs");
+
 	/** 闭环场景：GV-2 场景库里的（按名字），加两个本台专用的。 */
 	static List<Scenario> scenarios() {
 		List<Scenario> l = new ArrayList<>();
 		for (Scenario s : ScenarioLib.all()) {
 			switch (s.name) {
 				case "flat": case "hills_gentle": case "ridge_climb": case "river_bridge": case "narrow_gate": case "craters": case "forest": case "village":
-				case "crossing":
+				case "crossing": case "cliff_terrace": case "ledge": case "stairs":
 					l.add(s);
 					break;
 				default:
@@ -284,6 +287,37 @@ public final class GroundChainBench {
 		return sb.toString();
 	}
 
+	/** GV-9 对照：同一场景不寻路，GV-1 直线开向终点（旧 /radar_ai ground goto = GroundDriveIntent.toPoint），同样时限；到没到（终点 2 m 内）、撞硬格、翻车。 */
+	static String runDirect(Scenario sc) {
+		StringBuilder sb = new StringBuilder();
+		SynthTerrain t = sc.terrain;
+		t.computeHardDist();
+		NavTerrain terrain = new NavTerrain(t);
+		GroundNavRules rules = new GroundNavRules(GroundModel.T72);
+		double[] v = sc.vehicles.get(0);
+		GroundBench.Tank k = new GroundBench.Tank(terrain, v[0], v[1], GroundNavBridge.navHeadingToYaw(v[2]), 0.0);
+		k.intent = GroundDriveIntent.STOP;
+		k.run(2.0);
+		k.intent = GroundDriveIntent.toPoint(v[3], v[4], 6.0);
+		int maxTicks = (int) (sc.timeLimit * TIME_FACTOR * 20), hardHits = 0;
+		boolean flip = false, reached = false;
+		for (int tick = 0; tick < maxTicks && !reached; tick++) {
+			k.intentAge = 0.0;
+			k.run(0.05);
+			GroundState g = k.gs();
+			if (k.maxRoll > 60 || k.maxPitch > 60) flip = true;
+			if (cornerClearance(t, g, rules.halfLength, rules.halfWidth) <= 0.0) hardHits++;
+			reached = Math.hypot(g.x() - v[3], g.z() - v[4]) <= 2.0;
+		}
+		GroundState g = k.gs();
+		String name = "direct_" + sc.name;
+		out(sb, name, "reached", reached ? 1 : 0);
+		out(sb, name, "goalDist", Math.hypot(g.x() - v[3], g.z() - v[4]));
+		out(sb, name, "hardHits", hardHits);
+		out(sb, name, "flip", flip ? 1 : 0);
+		return sb.toString();
+	}
+
 	/** 四个车体角到最近硬格面的最小距离 m（GV-1 航向：前 = (sin yaw, −cos yaw)，右 = (cos yaw, sin yaw)）。 */
 	static double cornerClearance(SynthTerrain t, GroundState g, double halfLength, double halfWidth) {
 		double fx = Math.sin(g.yaw()) * halfLength, fz = -Math.cos(g.yaw()) * halfLength;
@@ -380,6 +414,7 @@ public final class GroundChainBench {
 			for (Scenario sc : scenarios()) {
 				if (only != null && !Arrays.asList(only.split(",")).contains(sc.name)) continue;
 				jobs.add(() -> run(sc));
+				if (DIRECT.contains(sc.name)) jobs.add(() -> runDirect(sc));
 			}
 			ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, Math.min(jobs.size(), Runtime.getRuntime().availableProcessors())));
 			List<Future<String>> fs = new ArrayList<>();

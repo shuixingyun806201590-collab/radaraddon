@@ -78,6 +78,7 @@ footer { margin-top: 14px; }
         <button class="btn" data-side="left" aria-pressed="false">车左侧</button>
         <button class="btn" data-side="right" aria-pressed="true">车右侧</button>
         <button class="btn" id="demoBtn" aria-pressed="true">自动演示</button>
+        <button class="btn" id="flatBtn" aria-pressed="false">爆胎</button>
       </div>
       <div class="field"><label for="rpm">传动杆</label><input type="range" id="rpm" min="-256" max="256" step="8" value="-64"><output id="rpmOut"></output></div>
       <div class="field"><label for="comp">减震压缩</label><input type="range" id="comp" min="0" max="100" value="35"><output id="compOut"></output></div>
@@ -233,6 +234,11 @@ function applyPose(t, p) {
   }
   B.steer.rotation.y = p.steer;
   B.wheel.rotation.x = p.wheel;
+  // WD-1 爆胎：钢圈 flat_rim 照转、不变形；胶皮 flat_tire 不转（底部压平、下半圈鼓出）；原轮子不画（同 CarTireRenderer）
+  const flat = !!p.flat;
+  B.wheel.visible = !flat;
+  if (B.flat_rim) { B.flat_rim.visible = flat; B.flat_rim.rotation.x = p.wheel; }
+  if (B.flat_tire) B.flat_tire.visible = flat;
 }
 
 // ---------- 场景 ----------
@@ -252,7 +258,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 
 // 模型视图：驱动单元 + 轮胎 + 内侧相邻一格的 Create 传动杆 + 地面
 const bench = new THREE.Group(); scene.add(bench);
-const B = { kind: "medium", right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, spin: 0, tire: null, outer: null, ground: null, extShaft: null };
+const B = { kind: "medium", right: true, demo: true, flat: false, t: 0, comp: 0, shaftAngle: 0, spin: 0, tire: null, outer: null, ground: null, extShaft: null };
 function showBench() {
   bench.clear();
   const outer = new THREE.Group();  // 左侧 = 整套绕 Y 转 180°（渲染器 getFacing 同理）
@@ -308,9 +314,9 @@ function updateBench(dt) {
   B.spin += v / p.radius * dt;               // 前滚为正
   const local = B.right ? B.shaftAngle : -B.shaftAngle;  // 左侧模型绕 Y 转了 180°：本地 +X = 世界 −X
   B.tire.shaft.rotation.x = local; B.extShaft.rotation.x = local;
-  applyPose(B.tire, pose(B.kind, B.comp, steer, B.spin, B.right));
+  applyPose(B.tire, Object.assign(pose(B.kind, B.comp, steer, B.spin, B.right), { flat: B.flat }));
   // 地面跟着轮底（减震压缩 = 车身相对轮子下沉）
-  B.ground.position.y = 0.5 - p.radius + (B.comp - p.sag * p.travel);
+  B.ground.position.y = 0.5 - p.radius * (B.flat ? C.FLAT_RADIUS : 1) + (B.comp - p.sag * p.travel);
   document.getElementById("rpmOut").textContent = rpm + " RPM";
   document.getElementById("compOut").textContent = (B.comp * 100).toFixed(0) + " cm";
   document.getElementById("steerOut").textContent = (Math.abs(steer) * 180 / Math.PI).toFixed(0) + "°" + (steer < 0 ? " 左" : steer > 0 ? " 右" : "");
@@ -428,6 +434,8 @@ document.querySelectorAll("[data-side]").forEach(b => b.onclick = () => {
   B.right = b.dataset.side === "right"; document.querySelectorAll("[data-side]").forEach(x => x.setAttribute("aria-pressed", x === b)); showBench(); });
 const demoBtn = document.getElementById("demoBtn");
 demoBtn.onclick = () => { B.demo = !B.demo; demoBtn.setAttribute("aria-pressed", B.demo); };
+const flatBtn = document.getElementById("flatBtn");
+flatBtn.onclick = () => { B.flat = !B.flat; flatBtn.setAttribute("aria-pressed", B.flat); };
 for (const id of ["comp", "steer"]) document.getElementById(id).addEventListener("input", () => { B.demo = false; demoBtn.setAttribute("aria-pressed", false); });
 scenSel.onchange = e => loadScenario(e.target.value);
 document.getElementById("playBtn").onclick = e => { R.playing = !R.playing; e.target.textContent = R.playing ? "暂停" : "播放"; };

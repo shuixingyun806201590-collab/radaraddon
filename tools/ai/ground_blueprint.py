@@ -70,7 +70,12 @@ STEEL_SPREAD_PER_BARREL = 1.4
 STEEL_MIN_SPREAD = 0.025
 BARREL_HALF = 6.0 / 16.0     # cannon_barrel 模型 2..14 px
 SOLID_HALF = 0.5             # 药室 / 炮闩整格
-ELEV_MIN, ELEV_MAX = -6.0, 14.0
+# GV-9：俯角下限 = CBC 炮座本身（cannon_mount、vertical_direction=down、big_cannon：maximum_depression 30，CBC 5.8.2
+# data/createbigcannons/cannon_mounts/…/big_cannon.json），每个方位再按车体挡不挡炮管收（depression_profile）。原来 −6° 是真 T-72 的数，
+# TAOV 结构炮塔炮高一层，站在车边的人要压 7° 以上 → 实机 10-31 "没开火：below depression limit"。仰角仍按 T-72 +14°。
+ELEV_MIN, ELEV_MAX = -30.0, 14.0
+# 每个方位至少要能压到的俯角（真 T-72），车体挡得比这还早 = 蓝图问题
+ELEV_REQUIRED = -6.0
 PROFILE_STEP = 5             # 俯角表方位步长（度）
 CLEAR_MARGIN = 0.02          # 炮管离车体最小余量（m）
 
@@ -409,7 +414,7 @@ def _worst(points, boxes):
 _SAMPLES = {}
 
 
-def worst_clearance(blocks, az, el, exposed_only=True):
+def worst_clearance(blocks, az, el, exposed_only=True, turret=True):
     """炮身采样点穿进车体（炮塔外壳在炮塔系里比）的最大深度；< -CLEAR_MARGIN 表示有余量。
     炮管（耳轴往前）要离车体 ≥ CLEAR_MARGIN；耳轴那格（防盾，下沿与车体顶同高、两侧贴着炮塔两颊）只要求不穿入。"""
     pts = _SAMPLES.setdefault(exposed_only, gun_samples(exposed_only))
@@ -418,19 +423,20 @@ def worst_clearance(blocks, az, el, exposed_only=True):
     hull = hull_boxes(blocks)
     tur = turret_boxes(blocks)
     touch = CLEAR_MARGIN + 1e-6
-    return max(_worst(rot_gun_np(barrel, az, el), hull),
-               _worst(rot_gun_np(mantlet, az, el), hull) - touch,
-               _worst(rot_gun_np(pts, 0.0, el), tur) - touch)
+    worst = max(_worst(rot_gun_np(barrel, az, el), hull), _worst(rot_gun_np(mantlet, az, el), hull) - touch)
+    return max(worst, _worst(rot_gun_np(pts, 0.0, el), tur) - touch) if turret else worst
 
 
 def depression_profile(blocks):
-    """每 5° 方位允许的最低俯仰：从 +14° 往下按 0.25° 扫到第一次碰车体，取上一档（不低于 −6°）。"""
+    """每 5° 方位允许的最低俯仰：从 +14° 往下按 0.25° 扫到第一次碰车体，取上一档（不低于 CBC 炮座的 −30°）。
+    GV-9：炮塔外壳不算——它是 cannon_companion 的装配体，和 CBC 炮的装配体互不碰撞，炮弹从炮口（5.5 m 外）出膛；压到外壳以下只是画面上
+    炮管插进炮塔前沿（用户蓝图 −7.25° 起）。"""
     prof = []
     for az in range(0, 360, PROFILE_STEP):
         lo = None
         e = ELEV_MAX
         while e >= ELEV_MIN - 1e-9:
-            if worst_clearance(blocks, az, e) >= -CLEAR_MARGIN:
+            if worst_clearance(blocks, az, e, turret=False) >= -CLEAR_MARGIN:
                 break
             lo = e
             e -= 0.25
@@ -704,7 +710,7 @@ def check(blocks, meta=None, verbose=False):
         "f=2 台阶（后高前低）、f=3 下半砖")
     # 炮塔全向 × 俯仰
     prof = depression_profile(blocks)
-    add(max(prof) <= 0.0 and prof[0] <= ELEV_MIN + 1e-9, "depression-profile",
+    add(max(prof) <= ELEV_REQUIRED + 1e-9 and min(prof) >= ELEV_MIN - 1e-9, "depression-profile",
         f"正前 {prof[0]}°，侧面 {prof[90 // PROFILE_STEP]}°，正后 {prof[180 // PROFILE_STEP]}°，最差 {max(prof)}°")
     worst_up = max(worst_clearance(blocks, az, ELEV_MAX) for az in range(0, 360, PROFILE_STEP))
     add(worst_up < -CLEAR_MARGIN, "elevation-max-clear", f"+{ELEV_MAX}° 最近 {-worst_up:.3f} m")

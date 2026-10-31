@@ -60,8 +60,18 @@ def poses(kind):
 
 
 def check(kind, verbose=False):
+    """WD-1：正常 / 爆胎两种状态分开查（渲染器只画其中一套：正常不画 flat_rim / flat_tire，爆胎不画 wheel）。"""
+    problems = []
+    for state in ("normal", "flat"):
+        problems += check_state(kind, state, verbose)
+    return problems
+
+
+def check_state(kind, state, verbose=False):
     mdl = G.build(kind)
-    cubes = G.all_cubes(mdl)
+    skip = set(G.FLAT_BONES) if state == "normal" else {"wheel"}
+    cubes = [c for c in G.all_cubes(mdl) if c.get("bone") not in skip]
+    joints = JOINTS if state == "normal" else tuple(("axle", "flat_rim") if j == ("axle", "tire") else j for j in JOINTS)
     parts = [c["part"] for c in cubes]
     bones = [c["bone"] for c in cubes]
     problems = []
@@ -83,13 +93,13 @@ def check(kind, verbose=False):
                     w = (parts[i], parts[j])
                     if dep > worst.get(w, (0, ""))[0]:
                         worst[w] = (dep, name)
-        for a, b in JOINTS:
+        for a, b in joints:
             key = frozenset((a, b))
             ha = any(hidden[i] for i in range(len(cubes)) if parts[i] in (a, b))
             if not ha and touch.get(key, -1e9) < -TOUCH:
-                problems.append(f"{kind} [{name}]: {a}–{b} 脱开 {-touch.get(key, -1e9):.2f} px")
+                problems.append(f"{kind}/{state} [{name}]: {a}–{b} 脱开 {-touch.get(key, -1e9):.2f} px")
     for (a, b), (dep, name) in sorted(worst.items()):
-        problems.append(f"{kind}: {a} × {b} 穿入 {dep:.2f} px（最深在 {name}）")
+        problems.append(f"{kind}/{state}: {a} × {b} 穿入 {dep:.2f} px（最深在 {name}）")
     # 贴图闪烁：静载、满舵、压到顶
     sc = G.static_comp(kind)
     face_ids = ("east", "west", "up", "down", "south", "north")  # zfight_lib 面序号：x+ x− y+ y− z+ z−
@@ -103,7 +113,7 @@ def check(kind, verbose=False):
         p = G.pose(kind, comp, steer, 0.3)
         ob = G.obbs(cubes, G.bone_frames(mdl, p))
         for area, i, fi, j, fj, ctr in find(ob, rendered=rendered):
-            problems.append(f"{kind} [{name}]: ZFIGHT {parts[i]}#{i} {FACE_NAME[fi]} × {parts[j]}#{j} {FACE_NAME[fj]} "
+            problems.append(f"{kind}/{state} [{name}]: ZFIGHT {parts[i]}#{i} {FACE_NAME[fi]} × {parts[j]}#{j} {FACE_NAME[fj]} "
                             f"{area:.2f} px² @ {ctr}")
     if verbose:
         for w, (dep, name) in sorted(worst.items()):

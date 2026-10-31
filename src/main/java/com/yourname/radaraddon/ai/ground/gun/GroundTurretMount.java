@@ -206,8 +206,14 @@ public final class GroundTurretMount implements GroundTurretPort {
 				frameLogged = true;
 				double dy = GroundGunFrame.wrap(GroundGunFrame.yawDeg(d) - my), dp = GroundGunFrame.pitchDeg(d) - mp;
 				boolean same = Math.abs(dy) < 2.0 && Math.abs(dp) < 2.0;
-				String line = String.format(java.util.Locale.ROOT, "[GV-9] tank ship %d: mount laid at yaw %.1f pitch %.1f (gun %s); bore read back differs by yaw %.1f pitch %.1f deg%s",
-						shipId, my, mp, dir, dy, dp, same ? "" : " — conventions differ, GV-3 will not see the gun on target");
+				// CBC clamps the mount at its own pitch range (cannon_mount datapack); GV-3's table goes down to 30° (CBC default)
+				PitchOrientedContraptionEntity p = poce;
+				float down = p == null ? Float.NaN : p.maximumDepression(), up = p == null ? Float.NaN : p.maximumElevation();
+				boolean range = !(down < 30.0F - 1.0e-3F) && !(up < 14.0F - 1.0e-3F);
+				same &= range;
+				String line = String.format(java.util.Locale.ROOT, "[GV-9] tank ship %d: mount laid at yaw %.1f pitch %.1f (gun %s); bore read back differs by yaw %.1f pitch %.1f deg; CBC pitch range -%.0f..+%.0f%s%s",
+						shipId, my, mp, dir, dy, dp, down, up, Math.abs(dy) < 2.0 && Math.abs(dp) < 2.0 ? "" : " — conventions differ, GV-3 will not see the gun on target",
+						range ? "" : " — CBC mount allows less than GV-3's table (-30..+14): low / high shots will never come on target");
 				if (same) LOG.info(line);
 				else LOG.warn(line);
 			}
