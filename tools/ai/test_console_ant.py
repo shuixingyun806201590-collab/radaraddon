@@ -119,6 +119,14 @@ public class AntChecks {
   core.fc.fcr=corePos;core.bound=new BlockPos(5,64,0);ConsoleAntPanel.refreshAll(sl,core,corePos);
   req(s.getString("Bound").equals("OWN1")&&!s.getBoolean("Remote")&&s.getByte("Msg")==0,"core as FCR: BOUND shows the core's own dish: "+s.getString("Bound"));
   core.bound=null;ConsoleAntPanel.refreshAll(sl,core,corePos);req(s.getString("Bound").isEmpty()&&part.type.read(s,"bound")==0f,"core without a dish: BOUND dark");
+  // ---- G FC-6 ANT CTL (IN ctl): default / old saves = fire control drives the dish; any ANT CTL down releases it
+  req(part.state.getBoolean("Ctl")&&ConsoleAntPanel.dishControl(part.state),"new ANT part: Ctl on");
+  {CompoundTag old=part.state.copy();old.remove("Ctl");req(ConsoleAntPanel.dishControl(old),"old save without Ctl = drives the dish");}
+  req(ConsolePartPorts.dflt(part,"ctl")==1f&&ConsolePartPorts.dflt(part,"bound")==0f,"cable removed -> ctl back to 1 (drives), other ports 0");
+  req(ConsoleAntPanel.dishControl(sl,core),"all ANT CTL up: fire control drives the dish");
+  req(part.type.setInput(part.state,"ctl",0f)&&!ConsoleAntPanel.dishControl(part.state)&&!ConsoleAntPanel.dishControl(sl,core),"ANT CTL down (IN ctl 0): released");
+  req(!part.type.setInput(part.state,"ctl",0f),"same value: no change");
+  req(part.type.setInput(part.state,"ctl",1f)&&ConsoleAntPanel.dishControl(sl,core),"back up: drives again");
   System.out.println("ANT OK "+n+" checks");
  }
 }
@@ -134,6 +142,8 @@ MUTATIONS = {
     "knob keeps result": ("console/ConsoleAntPanel.java", "if (action == ConsoleAct.KNOB_TO) s.putByte(\"Msg\", (byte) ConsoleAntMsg.NONE);", ""),
     "no-fcr hint never shown": ("console/ConsoleAntPanel.java", "int want = fcr == null ? ConsoleAntMsg.NO_FCR :", "int want = fcr == null ? part.state.getByte(\"Msg\") :"),
     "core dish ignored": ("console/ConsoleAntPanel.java", "be instanceof ConsoleCoreBlockEntity c ? c.getBoundAntennaPos()", "be instanceof ConsoleCoreBlockEntity c ? null"),
+    "ctl default off": ("console/ConsoleAntPanel.java", "return !s.contains(\"Ctl\") || s.getBoolean(\"Ctl\");", "return s.getBoolean(\"Ctl\");"),
+    "any-ctl ignored": ("console/ConsoleAntPanel.java", "if (part.type == ConsolePartTypes.ANT_PANEL && !dishControl(part.state)) return false;", ""),
     "always dirty": ("console/ConsoleAntPanel.java", "                if (changed) {\n                    panel.markPartDirty(part.cell);", "                if (true) {\n                    panel.markPartDirty(part.cell);"),
 }
 

@@ -44,7 +44,7 @@ USE = {
     "crt_e": "同 CRT（仰角–距离）",
     "lamp_row": "只显示；Shift+滚轮改颜色",
     "iff_panel": "右键点某一位拨轮 +1，滚轮 ±1（改应答机码，0 不写入）；右键黑钮 = 询问",
-    "ant_panel": "右键左侧选择钮换下一个碟（滚轮上下）；右键 SHR 共享绑 / EXC 独占绑 / CLR 解绑",
+    "ant_panel": "右键左侧选择钮换下一个碟（滚轮上下）；右键 SHR 共享绑 / EXC 独占绑 / CLR 解绑。旁边 ANT CTL 拨杆：上 = 火控完全控制天线（锁定时碟拧向目标），下 = 不碰天线（照样锁定制导，碟继续搜索）",
 }
 
 TEMPLATES = [
@@ -358,11 +358,18 @@ def game_assets(frames_dir=None):
         rows = []
         for i, p in enumerate(tpl["parts"], 1):
             wires = []
+            byid = {q["id"]: q for q in tpl["parts"]}
             for c in tpl["cables"]:
                 for here, there, outward in ((c["from"], c["to"], 1), (c["to"], c["from"], 0)):
                     pid, _, port = here.partition(".")
-                    if pid == p["id"] and there.startswith("core."):
+                    if pid != p["id"]:
+                        continue
+                    if there.startswith("core."):
                         wires.append([port, outward, there[5:]])
+                    else:  # 部件到部件（FC-6 ANT CTL → ANT）："@铭牌|类型|端口"
+                        oid, _, oport = there.partition(".")
+                        o = byid[oid]
+                        wires.append([port, outward, "@" + o.get("label", oid) + "|" + o["type"] + "|" + oport])
             b = blocks[p["on"]]
             rows.append({"n": i, "id": p["id"], "label": p.get("label", p["id"]), "type": p["type"],
                          "col": cols.index(abs(b["at"][0])) + 1, "kind": b["kind"], "wires": wires})

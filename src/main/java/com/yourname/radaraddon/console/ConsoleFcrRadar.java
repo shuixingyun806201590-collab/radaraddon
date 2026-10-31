@@ -35,6 +35,35 @@ public final class ConsoleFcrRadar extends TrackingRadarBlockEntity {
         setRemoved();
     }
 
+    /** ANT CTL（PL-008 FC-6）：true = 锁定时把核心的碟拧向目标（原跟踪雷达行为）；false = 不碰碟，碟留给搜索 */
+    private boolean dishControl = true;
+    private boolean staring;
+
+    void setDishControl(boolean on) {
+        dishControl = on;
+    }
+
+    @Override
+    public boolean controlsDish() {
+        return dishControl;
+    }
+
+    /** 放开时不发盯视；刚放开那一拍把自己发过的盯视收回（搜索关着也不会一直钉在目标上）。 */
+    @Override
+    public void driveAntenna(net.minecraft.world.level.Level sl) {
+        if (!dishControl) {
+            if (staring) {
+                com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity ant =
+                        com.yourname.radaraddon.radar.AntennaIndex.findForConsole(sl, getBlockPos());
+                if (ant != null) ant.endStare();
+                staring = false;
+            }
+            return;
+        }
+        super.driveAntenna(sl);
+        staring = isLocked() && isPowered();
+    }
+
     @Override
     public void setChanged() {
         // 不在区块里：没有要存的、也没有要通知的邻居

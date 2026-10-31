@@ -216,7 +216,7 @@ public class ConsoleManualScreen extends Screen {
             }
             for (ConsoleManualWire wi : r.wires()) {
                 Component c = Component.translatable(wi.out() ? "console.manual.wire_out" : "console.manual.wire_in",
-                        portName(r.type(), wi.port()), Component.translatable("console.port.core." + wi.core()));
+                        portName(r.type(), wi.port()), wireEnd(wi.core()));
                 for (FormattedCharSequence s : font.split(c, width - 10)) lines.add(new ConsoleManualLine(s, TEXT, 10));
             }
             for (FormattedCharSequence s : font.split(Component.translatable("console.manual.use." + r.type()), width - 10)) {
@@ -236,6 +236,15 @@ public class ConsoleManualScreen extends Screen {
     }
 
     /** 端口名去掉"部件 · "前缀；CRT 各型共用 {@code crt} 前缀（同 {@code ConsolePartPorts}）。 */
+    /** 线的另一端：核心端口 ID，或部件到部件 {@code "@铭牌|类型|端口"}（{@code build_manual.py} 导出）。 */
+    static Component wireEnd(String end) {
+        if (end.startsWith("@")) {
+            String[] f = end.substring(1).split("\\|", 3);
+            if (f.length == 3) return Component.literal(f[0] + " · " + portName(f[1], f[2]));
+        }
+        return Component.translatable("console.port.core." + end);
+    }
+
     static String portName(String type, String port) {
         String owner = type.startsWith("crt_") ? "crt" : type;
         String s = Component.translatable("console.port." + owner + "." + port).getString();

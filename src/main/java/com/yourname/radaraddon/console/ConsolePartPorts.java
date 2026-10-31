@@ -30,7 +30,12 @@ public final class ConsolePartPorts {
         if (sig == null) return null;
         float[] r = range(part, spec.id());
         ConsoleCableEnd end = ConsoleCableEnd.part(corePos, panelPos, part.cell, spec.id());
-        return new ConsolePort(end, part.type.isCrt() ? "crt" : part.type.id, spec.id(), spec.output(), sig, r[0], r[1], 0f);
+        return new ConsolePort(end, part.type.isCrt() ? "crt" : part.type.id, spec.id(), spec.output(), sig, r[0], r[1], dflt(part, spec.id()));
+    }
+
+    /** 未接线 / 断线后的默认值：一律 0，只有 ANT 的 ctl（火控控制天线）默认 1——不接线保持原跟踪雷达行为。 */
+    static float dflt(ConsolePart part, String portId) {
+        return "ant_panel".equals(part.type.id) && "ctl".equals(portId) ? 1f : 0f;
     }
 
     /** N 端口范围：旋钮 0..1 或 0..档数-1、手轮 0..360 / rate ±60、三位拨杆 -1..1、表按 Min/Max，其余 0..1。 */

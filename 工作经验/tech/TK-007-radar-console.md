@@ -605,3 +605,13 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 测试：`test_console_crt` 298 项（+ 视线 / 时间预算 / 泛光邻点），变异 18/18（+ 4）；全部 `test_console*.py` 过。运行待验：游戏内贴近整台火控席时的帧数（F3 / 帧时间）。
 - **摇杆改鼠标操控（10-31 用户：按住拖难控）**：新 `client/console/ConsoleStickCapture`：右键摇杆进入，`EoMouseInput.capture` 最先问它——占用时鼠标转向（度，已含灵敏度）记成偏转（`FULL_DEG` 25° 推满，右 / 上为正，夹 ±1，鼠标停杆停），视角不动；每 tick 一包 `STICK_TO`；右键（`InputEvent.InteractionKeyMappingTriggered` 用键，取消）退出并回中，占用中左键被吃掉；开界面 / 离面板 > 8 格 / 断电 / 部件没了自动退出。删掉原 holdKind 4 拖动。协议、服务端不变。测试 `test_console_stick.py`（16 项 + 接线静态检查，变异 6/6）；手感运行待验。
 
+## 27 FC-6 ANT CTL：火控是否完全控制天线（10-31，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 用户 10-31：给火控台加开关，完全控制雷达天线（原跟踪雷达锁定时会强行把碟拧向目标）。
+- 现状：跟踪雷达的锁定维持只看内部虚拟指向（`slewAntennaTo`）与通视 / 射频，**不依赖物理碟指向**；物理碟由 `driveAntenna` 每 tick 以 `PRI_TRACK_STARE` 拧向目标，`isLockedUsingDish` 让搜索让路。
+- **开关**：核心 64 口已满，所以做在 ANT 部件上——`ant_panel` 追加 IN 口 `ctl`(B) 与状态 `Ctl`（新部件默认 true；旧存档无此键 = true，`ConsoleAntPanel.dishControl(tag)`）。部件 IN 口原来一律默认 0，新增 `ConsolePartPorts.dflt`：只有 `ant_panel.ctl` 默认 1，断线回到"控制"。模板 `fire_control` 加拨杆 **ANT CTL**（d4 [1,2]，初始上）`antctl.on → ant.ctl`（第一条部件到部件的模板线），42 部件 / 43 线。
+- **效果**（只管核心自带跟踪雷达；外部跟踪雷达方块的客户端碟自己按锁定盯视，放开会与服务端不一致，不接）：本台任一 ANT CTL 拨下 → `ConsoleFcrRadar.setDishControl(false)`：`driveAntenna` 不发盯视（刚放开那拍收回自己的盯视），`controlsDish()` = false 使 `isLockedUsingDish` 不再让搜索让路 → 碟继续按搜索转，锁定 / 跟踪 / 照射 / 发射照旧；手动跟踪（要拧碟）不可用；包 7 不置 `FC_OWN_LOCK`（客户端碟不盯）。拨上恢复原行为。协议不变（部件状态多一个键，走原面板同步）。
+- 手册：部件表支持部件到部件的接线（data.json `"@铭牌|类型|端口"`，`ConsoleManualScreen.wireEnd`；网页版原本就支持）；重渲 fc 三张图（ANT CTL 已编号）。
+- 测试：`test_console_ant` +7（默认 / 旧存档 / IN 口 / 断线默认 1 / 任一拨下即放开）+ 2 变异；`test_console_fc` +4（放开保锁、不盯、不能手动、拨回恢复）+ 3 变异；template 计数；manual 1821。运行待验：拨下后锁定时碟继续转、PPI 不停、导弹照样制导。
+- 附：此前几次"全部测试通过"的循环里退出码取值有误（`$?` 被命令替换覆盖），已在干净工作区复核推送的 HEAD（`2a68450d`）16 个测试全绿。
+

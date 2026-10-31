@@ -29,6 +29,7 @@ STUBS = {
     "com.yourname.radaraddon.carrier.GhostAircraftRegistry": "import java.util.*;public final class GhostAircraftRegistry{public record Contact(long id,net.minecraft.world.phys.Vec3 pos){}"
         "public static List<Contact> inRange(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 o,double r){return List.of();}}",
     "com.yourname.radaraddon.console.ConsoleAntPanel": "public final class ConsoleAntPanel{public static final long REFRESH_TICKS=20L;public static int refreshes;public static net.minecraft.core.BlockPos lastFcr;"
+        "public static boolean CTL=true;public static boolean dishControl(net.minecraft.server.level.ServerLevel sl,ConsoleCoreBlockEntity c){return CTL;}"
         "public static void refreshAll(net.minecraft.server.level.ServerLevel sl,ConsoleCoreBlockEntity c,net.minecraft.core.BlockPos fcr){refreshes++;lastFcr=fcr;}}",
     "com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity": "public class AirborneFcrBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity{public AirborneFcrBlockEntity(net.minecraft.core.BlockPos p){pos=p;}}",
     "net.minecraft.resources.ResourceKey": "public final class ResourceKey<T>{}",
@@ -64,7 +65,8 @@ STUBS = {
     # FC-5: the core's own tracking radar; the real class only adapts TrackingRadarBlockEntity (javac-checked), its lock needs the core's dish like the real lock
     "com.yourname.radaraddon.console.ConsoleFcrRadar": "public final class ConsoleFcrRadar extends com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity{public static int made;public int ticks;"
         "ConsoleFcrRadar(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){super(p);powered=true;made++;}void tickOnce(net.minecraft.server.level.ServerLevel sl){ticks++;}"
-        "void dispose(){if(removed)return;if(isLocked())unlock();removed=true;}public void lock(long id,Object a){if(com.yourname.radaraddon.radar.AntennaIndex.DISH.containsKey(pos))super.lock(id,a);}}",
+        "void dispose(){if(removed)return;if(isLocked())unlock();removed=true;}public void lock(long id,Object a){if(com.yourname.radaraddon.radar.AntennaIndex.DISH.containsKey(pos))super.lock(id,a);}"
+        "public boolean dishCtl=true;void setDishControl(boolean on){dishCtl=on;}}",
     "com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity": "import java.util.*;public class TrackingRadarBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity{public enum TrackMode{STT,TWS}"
         "public boolean powered,warming,cooling,settled;public long locked;public float quality;public TrackMode mode=TrackMode.STT;public com.yourname.radaraddon.GuidanceMode guid=com.yourname.radaraddon.GuidanceMode.PROPORTIONAL;public List<String> log=new ArrayList<>();public net.minecraft.world.phys.Vec3 target;"
         "public TrackingRadarBlockEntity(net.minecraft.core.BlockPos p){pos=p;}public void setPowered(boolean b){powered=b;log.add(\"pwr\"+b);}public void setTrackMode(TrackMode m){mode=m;log.add(\"mode\"+m);}"
@@ -123,6 +125,15 @@ public class FcChecks {
    own.powered=false;ConsoleCoreInputs off=bare();set(off,"ext.fc_pwr",0);f5.wake(off);req(!own.powered,"wake respects a wired OFF switch");
    own.powered=true;s5.time=18;f5.tick(s5,bare());req(f5.hosted()==null&&own.removed&&!own.isLocked()&&f5.fcrPos()==null,"all fire-control cables removed: own radar unlocked and disposed");
    ConsoleCoreInputs pz=bare();set(pz,"ext.fc_pwr",0);quiet(pz);s5.time=19;f5.tick(s5,pz);req(f5.hosted()!=null&&f5.hosted()!=own&&!f5.hosted().powered,"rebuilt with a wired OFF power switch: starts off");
+   // FC-6 ANT CTL: down = the own radar keeps its lock but does not steer the dish; no manual tracking; client dish not told to stare
+   {ConsoleCoreInputs c6=bare();set(c6,"ext.fc_pwr",1);quiet(c6);ConsoleFcrRadar r6=(ConsoleFcrRadar)f5.hosted();r6.powered=true;com.yourname.radaraddon.radar.AntennaIndex.DISH.put(c5,new com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity());
+    r6.locked=4242;cb5.fc=f5;ConsoleAntPanel.CTL=false;s5.time=30;f5.tick(s5,c6);
+    req(!r6.dishCtl&&!f5.ownDishControl()&&r6.isLocked(),"ANT CTL down: own radar told to leave the dish, lock kept");
+    req((ConsoleRadarSyncPacket.of(cb5).fcFlags()&ConsoleRadarSyncPacket.FC_OWN_LOCK)==0,"ANT CTL down: client dish not told to stare");
+    r6.locked=0;com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity d6=com.yourname.radaraddon.radar.AntennaIndex.DISH.get(c5);d6.cmds.clear();
+    set(c6,"ext.fc_man",1);s5.time=31;f5.tick(s5,c6);req(!cb5.live.manual()&&d6.cmds.isEmpty(),"ANT CTL down: manual tracking cannot grab the dish");
+    ConsoleAntPanel.CTL=true;quiet(c6);s5.time=32;f5.tick(s5,c6);req(r6.dishCtl&&f5.ownDishControl()&&cb5.live.manual()&&!d6.cmds.isEmpty(),"ANT CTL up: dish control and manual tracking back");
+    com.yourname.radaraddon.radar.AntennaIndex.DISH.remove(c5);}
    f5.dispose();req(f5.hosted()==null&&f5.fcrPos()==null,"core removed / unloaded: own radar disposed");
    com.yourname.radaraddon.radar.AntennaIndex.DISH.remove(c5);}
   // ---------------- B: binding
@@ -314,6 +325,9 @@ MUTATIONS = {
     "starts on despite switch": ("console/ConsoleFireControl.java", "if (in.connected(\"ext.fc_pwr\") && !in.bool(\"ext.fc_pwr\")) own.setPowered(false);", ""),
     "standing operator ignored": ("console/ConsoleOperator.java", "if (!out.contains(p) && ShipBlockAccess.isPlayerNear(p, sl, core, NEAR)) out.add(p);", ""),
     "seated not first": ("console/ConsoleOperator.java", "        for (ServerPlayer p : sl.players()) if (ConsoleSeats.isSeatedAt(p, core)) out.add(p);\n", ""),
+    "ant ctl ignored": ("console/ConsoleFireControl.java", "dishControl = fcr != own || own == null || ConsoleAntPanel.dishControl(sl, core);", "dishControl = true;"),
+    "manual ignores ant ctl": ("console/ConsoleFireControl.java", "fcr.isPowered() && !fcr.isLocked() && dishControl;", "fcr.isPowered() && !fcr.isLocked();"),
+    "client stares while free": ("console/ConsoleRadarSyncPacket.java", " && core.fireControl().ownDishControl() ? FC_OWN_LOCK", " ? FC_OWN_LOCK"),
     "sel ignored": ("console/ConsoleFireControl.java", "int i = ConsoleFireControlPorts.chooseNth(cand, boundSel);", "int i = ConsoleFireControlPorts.chooseNth(cand, 0);"),
 }
 
