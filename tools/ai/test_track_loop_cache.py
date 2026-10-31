@@ -137,6 +137,7 @@ public class TrackLoopCacheProbe {
    // 首帧 / 拓扑变化：另测
    topology(kind, cellsN[ki]);
   }
+  for (WheelKind kind : kinds) tickLiftCase(kind, kind == kinds[0] ? 5 : 6);
   timing();
   System.out.println("DONE");
  }
@@ -263,6 +264,46 @@ public class TrackLoopCacheProbe {
   out(sc, "topologyWorst", worst);
  }
 
+ /**
+  * 接线对照：按 TrackBlockEntity.tickLift 的口径（prevComp / dispComp 经 TrackPose.lift，含液气）喂缓存——prevComp 每 tick 设成上一 tick 的 dispComp，
+  * 所以 A 输入 = 上一 tick 的 B 输入（逐位），稳态每 tick 1 次；对比"每帧精确 of(renderCompression 插值)"。
+  */
+ static void tickLiftCase(WheelKind kind, int n) {
+  String sc = "ticklift_" + kind.id;
+  double[][] seq = record("bogieStep", kind, kind == WheelKind.TRACK_LIGHT ? 8000 : 30000, kind == WheelKind.TRACK_LIGHT ? 4 : 5, n, 0);
+  Ctx x = new Ctx(kind, n);
+  int count = TrackLoop.linkCount(kind, n, x.dyF, x.dzF, x.dyR, x.dzR);
+  TrackLoopCache cache = new TrackLoopCache();
+  double[] y = new double[count], z = new double[count], r = new double[count], ya = new double[count], za = new double[count], ra = new double[count];
+  double[] ye = new double[count], ze = new double[count], re = new double[count];
+  double[][] hyd = new double[seq.length][n];
+  for (int t = 0; t < seq.length; t++) for (int i = 0; i < n; i++) hyd[t][i] = 0.01 * Math.sin(0.05 * t + i);
+  double maxPos = 0, maxRot = 0;
+  int maxSteady = 0, steadyTicks = 0;
+  boolean prevExact = true;
+  for (int tick = 2; tick < seq.length - 1; tick++) {
+   double prevComp[] = seq[tick - 1], disp[] = seq[tick], hp[] = hyd[tick - 1], hd[] = hyd[tick];
+   double[] us0 = new double[n], us1 = new double[n];
+   for (int i = 0; i < n; i++) { us0[i] = TrackPose.lift(kind, prevComp[i], hp[i]); us1[i] = TrackPose.lift(kind, disp[i], hd[i]); }
+   int before = cache.solves();
+   for (double t : new double[]{0.0, 0.33, 0.67, 0.99}) {
+    double[] usE = new double[n];
+    for (int i = 0; i < n; i++) usE[i] = TrackPose.lift(kind, prevComp[i] + (disp[i] - prevComp[i]) * t, hp[i] + (hd[i] - hp[i]) * t);
+    TrackLoop le = x.exact(usE);
+    double phase = 1.7 * (tick + t);
+    le.links(TrackPlates.distance(le, count, phase), count, ye, ze, re);
+    cached(cache, x, us0, us1, usE, phase, t, count, y, z, r, ya, za, ra);
+    for (int k = 0; k < count; k++) {
+     maxPos = Math.max(maxPos, Math.hypot(y[k] - ye[k], z[k] - ze[k]));
+     maxRot = Math.max(maxRot, Math.toDegrees(rotDiff(r[k], re[k])));
+    }
+   }
+   if (!cache.exact() && !prevExact) { steadyTicks++; maxSteady = Math.max(maxSteady, cache.solves() - before); }
+   prevExact = cache.exact();
+  }
+  out(sc, "maxPos", maxPos); out(sc, "maxRotDeg", maxRot); out(sc, "maxSteadyTickSolves", maxSteady); out(sc, "steadyTicks", steadyTicks);
+ }
+
  // ---------- 计时 ----------
  static double sink;
 
@@ -366,7 +407,7 @@ def main():
     worst_pos = worst_rot = 0.0
     n_prec = 0
     for sc, m in sorted(M.items()):
-        if "maxPos" in m and not sc.startswith("static_") and not sc.startswith("free"):
+        if "maxPos" in m and not sc.startswith("static_") and not sc.startswith("free") and not sc.startswith("ticklift_"):
             n_prec += 1
             worst_pos = max(worst_pos, m["maxPos"])
             worst_rot = max(worst_rot, m["maxRotDeg"])
@@ -382,6 +423,10 @@ def main():
             gate(m["solves"] <= 1, f"{sc}: {int(m['frames'])} 帧共求解 {int(m['solves'])} 次（首帧 A == B 共用 1 次；旧式 {int(m['oldSolves'])} 次）")
             gate(m["oldSolves"] > 0 and m["solves"] < m["oldSolves"], f"{sc}: 旧式每帧 1 次（{int(m['oldSolves'])}）过不了 0 次门")
             gate(m["blendFrames"] == 0, f"{sc}: 输入不变不插值")
+        if sc.startswith("ticklift_"):
+            gate(m["maxPos"] <= 0.1 and m["maxRotDeg"] <= 0.5 and m["maxSteadyTickSolves"] <= 1 and m["steadyTicks"] > 0,
+                 f"{sc}: tickLift 口径（prev/disp + 液气 经 TrackPose.lift）{int(m['steadyTicks'])} 个插值 tick：位置差 {m['maxPos']:.4f} px ≤ 0.1，转角差 "
+                 f"{m['maxRotDeg']:.4f}° ≤ 0.5，每 tick 求解 {int(m['maxSteadyTickSolves'])} ≤ 1（上一 tick 也走缓存的）")
         if sc.startswith("topology_"):
             gate(m["firstFrame"] == 2 and m["firstBlend"] == 1 and m["sameTickFrame"] == 0 and m["steadyTick"] == 1 and m["lostChange"] == 2
                  and m["afterLostSteady"] == 1 and m["afterOffsetSteady"] == 1 and m["topologyWorst"] <= 2 and m["offsetCountSolves"] == 1,
@@ -404,12 +449,17 @@ def main():
          "wiring: TrackChainClient 每帧 step 一次、reapply 不推进状态")
     gate("TrackLoop.of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF, goneR)" in rend and "unwindView.layout(be, n, partial, cellLight)" in rend
          and "TrackLoopCache cache = breakCell < 0 ? be.loopCache() : null;" in rend, "wiring: 断带路径（TrackUnwindView / 塌带）仍每帧精确求环带，不进缓存")
+    # 接线契约：usA / usB 必须在填 us 的同一个逐格循环里由 tickLift(false) / tickLift(true) 填（只分配不填 = 缓存环带按全 0 减震画）
+    i0 = rend.find("us[i] = c == null ? 0.0 : TrackPose.lift(kind, c.renderCompression(partial), c.renderHydro(partial));")
+    seg = rend[i0:i0 + 600] if i0 >= 0 else ""
+    gate(i0 >= 0 and "usA[i] = c == null ? 0.0 : c.tickLift(false);" in seg and "usB[i] = c == null ? 0.0 : c.tickLift(true);" in seg
+         and seg.find("usA[i]") < seg.find("cellLight[i]"), "wiring: usA / usB 在填 us 的同一个逐格循环里由 tickLift(false / true) 填")
     for ok, label in rows:
         if args.verbose or not ok:
             print(("OK   " if ok else "FAIL ") + label)
     if args.verbose:
         for sc, m in sorted(M.items()):
-            if "maxPos" in m and not sc.startswith(("static_", "free")):
+            if "maxPos" in m and not sc.startswith(("static_", "free", "ticklift_")):
                 print(f"  {sc:34s} 位置 {m['maxPos']:.4f} px  转角 {m['maxRotDeg']:.4f}°  帧 {int(m['frames'])}  插值 {int(m['blendFrames'])}  精确 {int(m['exactFrames'])}  求解 {int(m['solves'])}")
     print(f"精度：{n_prec} 条序列×帧率，最大位置差 {worst_pos:.4f} px，最大转角差 {worst_rot:.4f}°")
     thrs = [0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0, 2.0]

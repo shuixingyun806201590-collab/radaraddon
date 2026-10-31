@@ -147,6 +147,9 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
 			us[i] = c == null ? 0.0 : TrackPose.lift(kind, c.renderCompression(partial), c.renderHydro(partial));
+			// WP-1 P2 环带缓存的两端输入：上一 tick（partial 0）/ 这一 tick（partial 1）的减震
+			usA[i] = c == null ? 0.0 : c.tickLift(false);
+			usB[i] = c == null ? 0.0 : c.tickLift(true);
 			// TR-5 负重轮打坏的格不进环带（与物理 TRACK_LOST 同：那格不接地）
 			lost[i] = n > 1 && c != null && !(c.roadHp() > 0);
 			cellLight[i] = c == null || c.getLevel() == null ? ownLight : LevelRenderer.getLightColor(c.getLevel(), c.getBlockPos());
