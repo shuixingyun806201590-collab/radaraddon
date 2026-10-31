@@ -108,3 +108,7 @@ GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create
 - 修复：`GroundTaovTurret.inertiaMass` = `ServerShip.getInertiaData().getMass()`（TAOV ai_manager / 我们的 mixin 同一读法，VS 同步更新）；读不到不重设；日志改为 `hull mass A -> B kg; TAOV full-health mass <旧> -> <新> kg on N ai_manager(s)`。
 - 测试：`test_ground_blueprint` 60/60、变异 22/22（新 `taov:mass-read-like-taov`；变异"改回 VsPhysics.mass""任何质量都重设"被抓）。编译：改动文件 0 错。
 - 复测看：那一行旧值应约 18938、新值约 11000（不是 100000）；之后不应出现 `no mass`。
+
+### GPT 小版本部署（10-31）
+用户要求包含edffb9e5的小版本：基于最新整合ba796131取该修复为07ba87c1，版本0.1.5.1，构建提交28072855af22。完整reobfJar含sealCores通过，版本/提交/dirty=false/CRC/三个封存核心/无Work.class、真实CBC Flak链接校验通过。海猴已覆盖，旧0.1.5在radaraddon-jar-backups/20261031-before-0151-28072855，专服未同步，实机待验。
+本机test_ground_blueprint：59/60，22/22变异被抓到，脚本退出1；唯一失败nbt:reproducible（要求gzip压缩字节完全相同）。额外复核：原件/重生成均1083字节，gzip头一致，但压缩流不同；解压后的NBT逐字节相同，解析对象也相同。因此不改蓝图、不放宽测试、不声称整套全过，质量读取与拒绝非法质量检查已过。游戏仍须看[GV-9]前后质量与NO_MASS是否消失。
