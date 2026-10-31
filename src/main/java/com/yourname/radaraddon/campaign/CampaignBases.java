@@ -279,6 +279,13 @@ public final class CampaignBases {
     static final int SEAT_STEP=4,SEAT_RINGS=5;static final long SEAT_RETRY=100;
     /** 7×7 地基下或根格有水 → site_water；场地内有不可清的方块 → site_obstructed@坐标 方块ID；可用返回 null。 */
     static String siteProblem(ServerLevel l,BlockPos root,int radius){
+        // CNV-1: bounded cut/fill, not a ten-block-deep square shaved out of a hillside.
+        int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE;
+        for(int x=-radius;x<=radius;x++)for(int z=-radius;z<=radius;z++){
+            if(!CampaignChunks.loaded(l,root.offset(x,0,z)))return "site_chunks_not_ready";
+            int y=ground(l,root.getX()+x,root.getZ()+z);low=Math.min(low,y);high=Math.max(high,y);
+        }
+        if(!CampaignVillageLayout.weaponPad(low,high,root.getY()))return "site_slope";
         // Shallow water/marsh/ice is fine: the foundation fills up to FOUNDATION_DEPTH below the pad. Only water too deep to fill (or on the pad itself) rejects.
         for(int x=-3;x<=3;x+=3)for(int z=-3;z<=3;z+=3){
             if(wet(l,root.offset(x,0,z)))return "site_water";

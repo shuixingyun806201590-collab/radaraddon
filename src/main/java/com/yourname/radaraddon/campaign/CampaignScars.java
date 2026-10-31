@@ -76,6 +76,7 @@ public final class CampaignScars {
     /** A weapon is about to break this world block: remembered when it lies at a campaign node. */
     public static void noteBreak(ServerLevel l, BlockPos p, BlockState state) {
         if (areas.length == 0 || state == null || state.isAir() || l == null || l.dimension() != Level.OVERWORLD) return;
+        if (CampaignVillages.owns(l,p)) return; // scenery destruction is permanent, not a weapon-pad crater
         int x = p.getX(), z = p.getZ();
         for (int i = 0; i < areas.length; i += 3) {
             if (Math.abs(areas[i + 1] - x) > AREA || Math.abs(areas[i + 2] - z) > AREA) continue;
@@ -156,6 +157,7 @@ public final class CampaignScars {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int k : order) {
             p.set(b.pos.getLong(k));
+            if (CampaignVillages.owns(l,p)) continue; // old queued scars cannot erase/recreate a later village plot
             BlockState want = Block.stateById(b.prior.getInt(k)), cur = l.getBlockState(p);
             if (want == null || cur == want || !replaceable(cur, b.placed.getInt(k))) continue;
             l.setBlock(p, want, Block.UPDATE_CLIENTS);

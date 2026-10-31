@@ -1,0 +1,36 @@
+{
+  "errors": [],
+  "stats": [
+    {
+      "plan": "PAC_0",
+      "textureFallback": false,
+      "triangles": 175782,
+      "calls": 46
+    },
+    {
+      "plan": "DEPOT_0",
+      "textureFallback": false,
+      "triangles": 121228,
+      "calls": 48
+    },
+    {
+      "plan": "STRIKE_0",
+      "textureFallback": false,
+      "triangles": 123058,
+      "calls": 42
+    },
+    {
+      "plan": "RADAR_0",
+      "textureFallback": false,
+      "triangles": 125226,
+      "calls": 44
+    },
+    {
+      "plan": "COASTAL_0",
+      "textureFallback": false,
+      "triangles": 125208,
+      "calls": 44
+    }
+  ],
+  "scope": "WebGL of production block JSON; vanilla assets extracted locally; not Minecraft runtime"
+}

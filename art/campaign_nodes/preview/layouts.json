@@ -1,0 +1,521 @@
+{
+  "source": "CampaignVillageLayout.java (javac executed)",
+  "plans": {
+    "PAC_0": {
+      "type": "PAC",
+      "variant": 0,
+      "name": "防空阵地",
+      "subtitle": "分散警戒所 / 留空武器射界",
+      "pieces": [
+        [
+          "command_house",
+          -50,
+          -34,
+          1
+        ],
+        [
+          "radar_hut",
+          48,
+          -35,
+          3
+        ],
+        [
+          "supply_shed",
+          -48,
+          36,
+          1
+        ],
+        [
+          "watchtower",
+          49,
+          36,
+          3
+        ]
+      ]
+    },
+    "PAC_1": {
+      "type": "PAC",
+      "variant": 1,
+      "name": "防空阵地",
+      "subtitle": "分散警戒所 / 留空武器射界",
+      "pieces": [
+        [
+          "radar_hut",
+          -52,
+          -31,
+          1
+        ],
+        [
+          "command_house",
+          44,
+          -40,
+          3
+        ],
+        [
+          "supply_shed",
+          -45,
+          41,
+          1
+        ],
+        [
+          "watchtower",
+          52,
+          31,
+          3
+        ]
+      ]
+    },
+    "PAC_2": {
+      "type": "PAC",
+      "variant": 2,
+      "name": "防空阵地",
+      "subtitle": "分散警戒所 / 留空武器射界",
+      "pieces": [
+        [
+          "command_house",
+          -44,
+          -41,
+          1
+        ],
+        [
+          "radar_hut",
+          52,
+          -31,
+          3
+        ],
+        [
+          "supply_shed",
+          -52,
+          31,
+          1
+        ],
+        [
+          "mess_hall",
+          45,
+          41,
+          3
+        ]
+      ]
+    },
+    "DEPOT_0": {
+      "type": "DEPOT",
+      "variant": 0,
+      "name": "维修补给站",
+      "subtitle": "双开间工坊 / 补给、救护与营房",
+      "pieces": [
+        [
+          "workshop",
+          -50,
+          -34,
+          1
+        ],
+        [
+          "supply_shed",
+          48,
+          -35,
+          3
+        ],
+        [
+          "aid_station",
+          -48,
+          36,
+          1
+        ],
+        [
+          "barracks",
+          49,
+          36,
+          3
+        ],
+        [
+          "checkpoint",
+          0,
+          59,
+          0
+        ]
+      ]
+    },
+    "DEPOT_1": {
+      "type": "DEPOT",
+      "variant": 1,
+      "name": "维修补给站",
+      "subtitle": "双开间工坊 / 补给、救护与营房",
+      "pieces": [
+        [
+          "supply_shed",
+          -52,
+          -31,
+          1
+        ],
+        [
+          "workshop",
+          44,
+          -40,
+          3
+        ],
+        [
+          "aid_station",
+          -45,
+          41,
+          1
+        ],
+        [
+          "barracks",
+          52,
+          31,
+          3
+        ],
+        [
+          "checkpoint",
+          -8,
+          59,
+          0
+        ]
+      ]
+    },
+    "DEPOT_2": {
+      "type": "DEPOT",
+      "variant": 2,
+      "name": "维修补给站",
+      "subtitle": "双开间工坊 / 补给、救护与营房",
+      "pieces": [
+        [
+          "workshop",
+          -44,
+          -41,
+          1
+        ],
+        [
+          "supply_shed",
+          52,
+          -31,
+          3
+        ],
+        [
+          "aid_station",
+          -52,
+          31,
+          1
+        ],
+        [
+          "barracks",
+          45,
+          41,
+          3
+        ],
+        [
+          "mess_hall",
+          8,
+          59,
+          0
+        ]
+      ]
+    },
+    "STRIKE_0": {
+      "type": "STRIKE",
+      "variant": 0,
+      "name": "战区驻地",
+      "subtitle": "村落式指挥中心 / 营房与炊事长屋",
+      "pieces": [
+        [
+          "command_house",
+          -50,
+          -34,
+          1
+        ],
+        [
+          "barracks",
+          48,
+          -35,
+          3
+        ],
+        [
+          "mess_hall",
+          -48,
+          36,
+          1
+        ],
+        [
+          "aid_station",
+          49,
+          36,
+          3
+        ],
+        [
+          "checkpoint",
+          0,
+          59,
+          0
+        ]
+      ]
+    },
+    "STRIKE_1": {
+      "type": "STRIKE",
+      "variant": 1,
+      "name": "战区驻地",
+      "subtitle": "村落式指挥中心 / 营房与炊事长屋",
+      "pieces": [
+        [
+          "barracks",
+          -52,
+          -31,
+          1
+        ],
+        [
+          "command_house",
+          44,
+          -40,
+          3
+        ],
+        [
+          "mess_hall",
+          -45,
+          41,
+          1
+        ],
+        [
+          "aid_station",
+          52,
+          31,
+          3
+        ],
+        [
+          "checkpoint",
+          -8,
+          59,
+          0
+        ]
+      ]
+    },
+    "STRIKE_2": {
+      "type": "STRIKE",
+      "variant": 2,
+      "name": "战区驻地",
+      "subtitle": "村落式指挥中心 / 营房与炊事长屋",
+      "pieces": [
+        [
+          "command_house",
+          -44,
+          -41,
+          1
+        ],
+        [
+          "barracks",
+          52,
+          -31,
+          3
+        ],
+        [
+          "mess_hall",
+          -52,
+          31,
+          1
+        ],
+        [
+          "aid_station",
+          45,
+          41,
+          3
+        ],
+        [
+          "mess_hall",
+          8,
+          59,
+          0
+        ]
+      ]
+    },
+    "RADAR_0": {
+      "type": "RADAR",
+      "variant": 0,
+      "name": "山麓雷达站",
+      "subtitle": "独立小地块 / 通信与值守设施",
+      "pieces": [
+        [
+          "radar_hut",
+          -50,
+          -34,
+          1
+        ],
+        [
+          "command_house",
+          48,
+          -35,
+          3
+        ],
+        [
+          "supply_shed",
+          -48,
+          36,
+          1
+        ],
+        [
+          "watchtower",
+          49,
+          36,
+          3
+        ]
+      ]
+    },
+    "RADAR_1": {
+      "type": "RADAR",
+      "variant": 1,
+      "name": "山麓雷达站",
+      "subtitle": "独立小地块 / 通信与值守设施",
+      "pieces": [
+        [
+          "command_house",
+          -52,
+          -31,
+          1
+        ],
+        [
+          "radar_hut",
+          44,
+          -40,
+          3
+        ],
+        [
+          "supply_shed",
+          -45,
+          41,
+          1
+        ],
+        [
+          "watchtower",
+          52,
+          31,
+          3
+        ]
+      ]
+    },
+    "RADAR_2": {
+      "type": "RADAR",
+      "variant": 2,
+      "name": "山麓雷达站",
+      "subtitle": "独立小地块 / 通信与值守设施",
+      "pieces": [
+        [
+          "radar_hut",
+          -44,
+          -41,
+          1
+        ],
+        [
+          "command_house",
+          52,
+          -31,
+          3
+        ],
+        [
+          "supply_shed",
+          -52,
+          31,
+          1
+        ],
+        [
+          "mess_hall",
+          45,
+          41,
+          3
+        ]
+      ]
+    },
+    "COASTAL_0": {
+      "type": "COASTAL",
+      "variant": 0,
+      "name": "海防观察所",
+      "subtitle": "沿岸驻地 / 观察与后勤补给",
+      "pieces": [
+        [
+          "watchtower",
+          -50,
+          -34,
+          1
+        ],
+        [
+          "barracks",
+          48,
+          -35,
+          3
+        ],
+        [
+          "supply_shed",
+          -48,
+          36,
+          1
+        ],
+        [
+          "radar_hut",
+          49,
+          36,
+          3
+        ]
+      ]
+    },
+    "COASTAL_1": {
+      "type": "COASTAL",
+      "variant": 1,
+      "name": "海防观察所",
+      "subtitle": "沿岸驻地 / 观察与后勤补给",
+      "pieces": [
+        [
+          "barracks",
+          -52,
+          -31,
+          1
+        ],
+        [
+          "watchtower",
+          44,
+          -40,
+          3
+        ],
+        [
+          "supply_shed",
+          -45,
+          41,
+          1
+        ],
+        [
+          "radar_hut",
+          52,
+          31,
+          3
+        ]
+      ]
+    },
+    "COASTAL_2": {
+      "type": "COASTAL",
+      "variant": 2,
+      "name": "海防观察所",
+      "subtitle": "沿岸驻地 / 观察与后勤补给",
+      "pieces": [
+        [
+          "watchtower",
+          -44,
+          -41,
+          1
+        ],
+        [
+          "barracks",
+          52,
+          -31,
+          3
+        ],
+        [
+          "supply_shed",
+          -52,
+          31,
+          1
+        ],
+        [
+          "mess_hall",
+          45,
+          41,
+          3
+        ]
+      ]
+    }
+  }
+}

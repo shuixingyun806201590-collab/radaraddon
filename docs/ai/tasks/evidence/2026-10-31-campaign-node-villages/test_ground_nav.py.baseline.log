@@ -1,0 +1,62 @@
+PASS javac and java available
+PASS ai/ground/nav/** + GroundModel + harness compile with javac --release 17 -Xlint:all, no warnings
+PASS source constraints (no MC/Forge/VS imports, no lambda / method ref / anonymous or nested classes): ok
+PASS harness exits 0
+INFO machine calibration 149.9 ms (reference 38.0) -> wall-clock gates x 3.94
+PASS scenario library has >= 30 scenarios (41)
+PASS scenario flat 
+PASS scenario hills_gentle 
+PASS scenario hills_steep 
+PASS scenario ridge_climb 
+PASS scenario ridge_diag 
+PASS scenario hillside 
+PASS scenario cliff_terrace 
+PASS scenario ledge 
+PASS scenario canyon 
+PASS scenario river_bridge 
+PASS scenario river_ford 
+PASS scenario shallows 
+PASS scenario forest 
+PASS scenario forest_road 
+PASS scenario village 
+PASS scenario road_preference 
+PASS scenario craters 
+PASS scenario crater_dynamic 
+PASS scenario maze 
+PASS scenario narrow_gate 
+PASS scenario gate_too_narrow 
+PASS scenario dead_end 
+PASS scenario unknown_block 
+PASS scenario unknown_goal 
+PASS scenario dynamic_wall 
+PASS scenario player_crossing 
+PASS scenario ship_crossing 
+PASS scenario head_on 
+PASS scenario crossing 
+PASS scenario bridge_meeting 
+PASS scenario platoon_open 
+PASS scenario platoon_bridge 
+PASS scenario platoon_forest_road 
+PASS scenario platoon_village 
+PASS scenario large_map 
+PASS scenario stuck_trap 
+PASS scenario stairs 
+PASS scenario goal_in_wall 
+PASS scenario lava_pool 
+PASS scenario memory_cap 
+PASS scenario eight_vehicles 
+FAIL nav wall-clock p99 over all scenarios <= 3.5 ms x 3.94 on this machine (worst 15.374 ms; GC / JIT pauses included, the in-game cap is the count budget + nanosPerTick)
+PASS nav wall-clock p50 of every scenario <= 1 ms x 3.94 (all vehicles of a tick together, PL-007 invariant 2; worst 1.353)
+PASS eight_vehicles budget counts within caps (expand 2000 terrain 1024)
+PASS large_map budget counts within caps (expand 2000 terrain 1024)
+PASS mutation margin0 makes maze/bridge_meeting/platoon_bridge/large_map FAIL (bridge_meeting: not arrived(stuck limit);goal dist=108.8;not all arrived;collisions=837;deepWater=302;minClear=0.00;, platoon_bridge: collisions=1;deepWater=161;minClear=0.00;, large_map: minClear=0.07;planTicks=363;)
+PASS mutation nocorner makes dynamic_wall/platoon_bridge/platoon_forest_road FAIL (dynamic_wall: collisions=368;minClear=0.00;, platoon_bridge: deepWater=1;minClear=0.01;, platoon_forest_road: minClear=0.16;)
+PASS mutation noside makes hillside/ridge_diag FAIL (hillside: sideSlope=163;)
+PASS mutation step3 makes ledge/cliff_terrace/stairs FAIL (ledge: not arrived(route FOUND);goal dist=131.2;not all arrived;stepStalls=1246;ratio=2.105 (ref 260.8);)
+PASS mutation unknownok makes unknown_block/unknown_goal FAIL (unknown_block: unknown=538;minClear=0.00;ratio=1.640 (ref 260.0);, unknown_goal: not arrived(stuck limit);not all arrived;unknown=1569;minClear=0.00;status=FOUND;)
+PASS mutation nopredict makes head_on/crossing/player_crossing FAIL (head_on: vehicle overlap;)
+PASS mutation fordinf makes river_bridge/river_ford FAIL (river_ford: deepWater=534;minClear=0.00;ratio=1.642 (ref 260.0);)
+PASS mutation noinvalidate makes dynamic_wall/crater_dynamic FAIL (dynamic_wall: not arrived(stuck limit);goal dist=116.0;not all arrived;collisions=900;minClear=0.00;, crater_dynamic: not arrived(stuck limit);goal dist=125.9;not all arrived;slopeStalls=738;)
+PASS mutation nogradecap makes ridge_climb FAIL (ridge_climb: crest speed=14.93;)
+PASS determinism: two runs of hills_gentle/head_on/platoon_bridge/stuck_trap give byte-identical replays
+test_ground_nav: pass=59 fail=1

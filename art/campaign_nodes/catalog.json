@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "command_house",
+      "title": "指挥所 · 石木议事屋",
+      "size": [
+        11,
+        11,
+        11
+      ],
+      "blocks": 530,
+      "entrance": [
+        5,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "barracks",
+      "title": "营房 · 长屋",
+      "size": [
+        9,
+        10,
+        13
+      ],
+      "blocks": 500,
+      "entrance": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "workshop",
+      "title": "维修站 · 双开间车棚",
+      "size": [
+        13,
+        12,
+        11
+      ],
+      "blocks": 660,
+      "entrance": [
+        6,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "supply_shed",
+      "title": "补给棚 · 开放货台",
+      "size": [
+        9,
+        7,
+        9
+      ],
+      "blocks": 164,
+      "entrance": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "watchtower",
+      "title": "瞭望塔 · 木制岗楼",
+      "size": [
+        7,
+        11,
+        7
+      ],
+      "blocks": 154,
+      "entrance": [
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "aid_station",
+      "title": "救护屋 · 白墙青檐",
+      "size": [
+        9,
+        10,
+        9
+      ],
+      "blocks": 324,
+      "entrance": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "checkpoint",
+      "title": "路口岗亭 · 石拱门",
+      "size": [
+        9,
+        6,
+        7
+      ],
+      "blocks": 130,
+      "entrance": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "radar_hut",
+      "title": "通信站 · 砖房与天线",
+      "size": [
+        9,
+        12,
+        9
+      ],
+      "blocks": 291,
+      "entrance": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "mess_hall",
+      "title": "炊事房 · 石烟囱长屋",
+      "size": [
+        11,
+        11,
+        13
+      ],
+      "blocks": 647,
+      "entrance": [
+        5,
+        0,
+        0
+      ]
+    }
+  ]
+}
