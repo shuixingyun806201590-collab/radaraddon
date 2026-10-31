@@ -95,7 +95,7 @@ public final class ConsoleAntPanel {
     }
 
     private static int press(ServerLevel sl, ServerPlayer player, BlockPos corePos, BlockPos fcr, CompoundTag s) {
-        if (!ConsoleSeats.isSeatedAt(player, corePos)) return ConsoleAntMsg.NOT_SEATED;
+        // 不要求坐着（10-30 用户）：能点到面板（ConsoleActServer 已核过够得着）就算在操作本台
         int btn = s.getByte("Btn");
         AntennaBindOps.Result r;
         if (btn == BTN_CLR) {
@@ -114,7 +114,9 @@ public final class ConsoleAntPanel {
     /** 刷新一个天线部件的显示；返回是否有变化。 */
     public static boolean refresh(ServerLevel sl, CompoundTag s, BlockPos fcr) {
         BlockEntity be = ExistingBlockEntities.get(sl, fcr);
-        BlockPos bound = be instanceof TrackingRadarBlockEntity t ? t.getBoundAntennaPos() : null;
+        // FC-5：火控 = 核心自己时，天线就是核心绑的那面
+        BlockPos bound = be instanceof ConsoleCoreBlockEntity c ? c.getBoundAntennaPos()
+                : be instanceof TrackingRadarBlockEntity t ? t.getBoundAntennaPos() : null;
         String boundName = "";
         boolean remote = false;
         if (bound != null) {
@@ -137,6 +139,12 @@ public final class ConsoleAntPanel {
             for (ConsolePart part : panel.parts().list()) {
                 if (part.type != ConsolePartTypes.ANT_PANEL) continue;
                 boolean changed = fcr == null ? writeDisplay(part.state, List.of(), "", false) : refresh(sl, part.state, fcr);
+                // 没绑到火控时名牌窗常显 NO FCR（不用先按钮才知道）；绑上后清掉
+                int want = fcr == null ? ConsoleAntMsg.NO_FCR : (part.state.getByte("Msg") == ConsoleAntMsg.NO_FCR ? ConsoleAntMsg.NONE : part.state.getByte("Msg"));
+                if (part.state.getByte("Msg") != want) {
+                    part.state.putByte("Msg", (byte) want);
+                    changed = true;
+                }
                 if (changed) {
                     panel.markPartDirty(part.cell);
                     panel.setChanged();

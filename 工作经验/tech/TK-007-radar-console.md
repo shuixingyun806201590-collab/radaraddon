@@ -573,3 +573,24 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - 测试：`test_console_ant.py`（新，21 项 + 9 变异：候选排序 / IFF / 独占 / 距离、席位、授权、EXC≠SHR、REMOTE、结果码清除、只在变化时标脏、源码挂点）；`a4` ant 部件 + 2 变异；`fc` 20 tick 刷新 + 变异；`parts/a3/template` 计数。动画加「A射B导」模式（`fc_search_to_lock.html` 切换，导出 `fc_a_fire_b_guide.mp4/.gif`）。
 - 未做 / 运行待验：真机两船联调（远程绑、照射、FTT 全链）；名牌窗只显示 6 字符（长呼号截断）；候选按呼号绑，同名呼号由原 `callsignTaken` 保证唯一。
 
+## 24 游戏内说明书（10-30，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 用户 10-30"把手册做成游戏里的说明书物品，而且动画呢"。`console_manual` 物品界面（`client/console/ConsoleManualScreen`）由一页扩成五页：**摆放**（原 D6 四个入口，不变）/ **搜索席** / **火控席**（真实部件网格的离线渲染图 + 编号 + 可滚动部件表：类型、第几列哪块板、接到核心哪个端口、怎么操作；悬停编号 / 行互相高亮，点编号滚到行，点行切到能看见它的视角）/ **流程**（摆台、搜索、火控单舰、A射B导、常见提示）/ **动画**（10-30 用户纠正：要的是「操作台被操作」的动画）：搜索席 15 步、火控席 17 步、ANT 远程绑碟 6 步，真实部件模型逐步渲染（拨杆 / 旋钮 / 手轮 / 按钮 / 灯 / 数码 / 屏随操作变化，黄圈标当前操作的部件），4 帧/s，上一步 / 下一步 + 每步说明。
+- 数据：`assets/radaraddon/console_manual/data.json` 只有结构（行、编号位置、帧数、阶段），由 `art/radar_console/manual/build_manual.py --game [帧目录]` 从模板导出；文字全走语言键 `console.manual.*`（中英各 119 条），部件 / 端口名复用 `item.*` 与 `console.port.*`（CRT 共用 `crt` 前缀，同 `ConsolePartPorts`）。贴图 `textures/gui/console_manual/`：6 张渲染图（640 宽）+ 操作动画帧（512 宽，128 色）；动画由 `art/radar_console/manual/op_anim.py` 生成（步骤表 → 各部件状态变体 → A3 测试夹具 `A3_ANIM_SCRIPT` 导出真实网格 → 逐帧渲染；同时出带中文字幕的 `op_*.mp4`，并写步骤语言键）；界面关闭时 `TextureManager.release` 释放。
+- 界面数据类型全部顶层（`ConsoleManualData/Template/Shot/Row/Wire/Scenario/Line/RowBox`）。数据读不到时只剩摆放页。
+- 测试：`tools/ai/test_console_manual.py`（静态 1471 项：行 = 模板（模板改了没重导出即失败）、贴图 / 帧尺寸、编号在图内且只在自己那面、每个部件至少一处有编号、界面用到的语言键中英齐全、无嵌套 record）。界面本身运行待验；布局示意见 `art/radar_console/manual/mock_*.png`（按代码同几何离线画，非游戏截图）。
+- **操作反馈（10-30 用户实测"按 MARK / FCR 没反应"）**：两钮本来生效但台上无回显。包 7 末尾加 MARK 选中目标（`selected`，console **PROTOCOL 7 → 8**，包 ≤ 73 B），客户端 `ConsoleCoreDisplay.selected` → PPI 上闪框（`CrtOverlay.ppiSelected`）；`RadarSetHost.tell` 默认空，操作台实现为给坐在席位上的人发动作栏：MARK 选中 / 无回波，TO FC 已交 / 未标记 / 失败（`handOff` 静默路径的返回值）。火控席没绑到火控时，动了 `ext.fc_*` 开关提示 `console.fc.no_fcr`（2 s 一次）；ANT 名牌窗无火控时常显 NO FCR。
+- **"火控雷达"的名字**（10-30 用户放了"火控雷达"仍 NO FCR）：火控席认的是 `TrackingRadarBlockEntity`，中文名「跟踪雷达」（`tracking_radar`）；模组里叫"火控雷达"的只有「机载火控雷达」（`airborne_fcr`，`AirborneFcrBlockEntity`），火控席不认。提示 / 手册改写成「跟踪雷达」；48 格内只有机载火控雷达时提示 `console.fc.no_fcr_airborne`。
+
+## 25 FC-5 火控席核心即火控雷达（10-30，Claude 云会话，分支 `feat/pl008-fc3-iff-wave`；**待 A 档复核**）
+
+- 卡：[FC-5](../../docs/ai/tasks/2026-10-30-pl008-fc5-core-fcr.md)。用户 10-30：火控台 + 天线就该能用；选「核心直接当火控雷达」（对称搜索席：核心 = 搜索雷达机）。
+- **`ConsoleFcrRadar`**（console 包，`extends TrackingRadarBlockEntity`）：复用跟踪雷达全部服务端逻辑（干扰 / 诱饵脱锁 / RWR / 回波投影 / 半主动照射 / 登记 `RadarRegistry`、`ACTIVE_TRACKING`、`NavalFcSlewBridge.noteFcr`）。不放进区块、不存档；`setLevel` 后由 `ConsoleFireControl.tick` 每拍调原静态 `tick`；`setChanged` 空实现（不给核心邻居发比较器更新）；`dispose` = 脱锁 + `setRemoved`。坐标 = 核心坐标，所以 `AntennaIndex.findForConsole(核心)` 就是核心绑的碟，`LaserPodRackScan` / `FcrStrikeTracker` 也以核心为准。
+- **绑定**：只在接了任一 `ext.fc_*` 输入（`ConsoleFireControlPorts.anyWiredInput`）时算火控席；候选表第 0 项 = 核心自己（距离 0、同船），其后才是 48 格内跟踪雷达方块，`chooseNth(ext.fc_sel)` 照旧 → FCR 0 = 本台，1+ = 外部。不是火控席 / 换选 / 核心 `setRemoved`（拆除或卸载）→ `forget` → `dispose`。开机开关接着且为关时新建即关；`SensorIdlePower.wake` → 核心 `wake` → 开关没接或为开时开机。
+- **按坐标找火控**：`TrackingRadarBlockEntity.of(be)`（返回 `BlockEntity`，调用处 `of(be) instanceof TrackingRadarBlockEntity t`，Java 17 不收无条件模式）对核心返回 `fireControl().hosted()`。改了 13 处：三种制导弹体、`WeaponAssignment`、`FireControlTarget`×2、`TurretRadarBind`×2、`LockShipPacket`×3（TO FC 交接）、`SensorHandoffPacket`、`SendManualToTrackingPacket`、`PeriscopeMarkPacket`、`AntiRadiationHelper`×2、`EmitterWatch`、`ChaffDipole`、`CarrierStrikeTarget`。GUI 包（火控界面、电源、模式）不改：核心没有跟踪雷达界面。
+- **客户端碟**：包 7 `fcFlags` 加 `FC_OWN_LOCK = 8`（自带火控锁定中，`FC_ALL` 15，console **PROTOCOL 8 → 9**，长度不变）；客户端核心记 fcAz 40 tick，`ConsoleFcStare.drive` 让碟以 `PRI_TRACK_STARE` 盯过去，否则照旧 `clientDrive`。
+- **提示**：LOCK 无 MARK → `console.fc.lock_nomark`；手动波门空 → `lock_nogate`；锁不上 → `no_antenna` / `lock_off` / `lock_fail`；`no_fcr*` 改为「所选序号不存在」。ANT 部件在火控 = 核心时显示核心的天线。手册（语言键、`build_manual.py`、`op_anim.py` 字幕）同步改写。
+- 取舍：搜索与火控共用核心那一面碟，锁定期间 PPI 停扫（同原共享碟让路 `isLockedUsingDish`）；辐射源表里核心同坐标后写者为准，火控开着时显示为跟踪雷达；读档后锁定丢失（同 FC-1 绑定不存档）。
+- 测试：`test_console_fc.py` 新 B5 段 + 13 处查找静态检查，变异 27/27；`test_console_ant.py` F 段 + 1 变异；net/seat/members 协议 9。运行待验见卡。
+- **补（10-30 用户实测"扭钥匙按发射没反应"）**：火控席发射要求坐在本台椅子上，没坐时原来只提示"坐着的人"——没人坐就谁也不提示，完全静默。`ConsoleFireControl.tell`：没人坐时发给核心 8 格内（`ShipBlockAccess.isPlayerNear`）的玩家；发射拒绝、锁定失败、找不到火控都走它。`console.fc.no_operator` 改为"要坐到本台火控席的椅子上再按"。`test_console_fc` +1 场景 +1 变异（28/28）。
+- **不要求坐着（10-30 用户：坐着看不清，站着好操作）**：新 `ConsoleOperator.at/first`（坐在本台席位上的在前，其次核心 8 格内站着的人，`ShipBlockAccess.isPlayerNear`）。火控席发射的操作员身份、`fireVerdict` 的"有操作员"、所有动作栏提示（火控与搜索 `ConsoleRadar.tell`）都按它找人；ANT 三钮去掉席位检查（`ConsoleActServer` 已核过够得着面板；`NOT_SEATED` 码保留不再发出）。手册 / 语言键里"须坐着"全部改掉（trouble.4 改为"动作栏没有提示"）。测试：fc 站着按 FIRE 过席位关 + 2 变异（29/29），ant 站着 SHR 生效，radar 站着收到 MARK / TO FC 提示。

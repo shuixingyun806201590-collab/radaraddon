@@ -212,7 +212,11 @@
   - 点缀数量：平原路灯柱操作 228→124（去掉冲突的约 50 根后基本全保留），航标 8/18、灯塔照旧。
 - 无效尝试：遮罩用圆盘半径“硬宽+0.5”，误砍约三分之一路灯，桥下航标和灯塔全没了；半径取“硬宽”，又漏掉弯道取整格，平原仍有 64 格。
 - 游戏侧：用重映射原版 jar 编译，改动前后报错集合相同（都是既有的 Forge 符号）；错误注入能报出。运行待验：节点入口、支路汇入处不再有路灯或沙袋立在车道上。已建成的路不会自动重建（PLAN_VERSION 未改），新段和翻新段按新规则施工。
-- 合并：建筑群合并分支另推（见交接），里面 GPT 检查改用 `RoadKind.pavement(kind) || kind == OP_SHOULDER`，变异号顺延。
+- 合并：`merge/rd3-villages`（RD-3 `0f43c9ab` + 建筑群 `7432f169`）。
+  - 冲突处理：变异号 RD-3 占 22–24、建筑群顺延到 25/26；`PLAN_VERSION` 8；构建器取 RD-3 版本。
+  - GPT 进场检查改用 `RoadKind.pavement(kind) || kind == OP_SHOULDER`，施工时与构建器一样带全网遮罩。
+  - `test_campaign_road_runtime.py` 的桩补上 RD-3 第 7–9 轮用到的 API。
+  - 结果：road_checks 生产 543 门 0 失败、变异 26/26；建筑群、建筑弹痕、道路运行时、炮位布局、建筑群布局、集群、防御工事、生成退避 8 个测试通过；路网文件 javac 只剩 Forge 符号。
 
 顺带：本分支第二轮遗留的 `CampaignRoadBuilder` 注释吞语句错误（integrate 已由 6e073c50 修复），按同样写法修正，避免合并时再带回去。
 
@@ -228,3 +232,6 @@
 - 隧道洞门是平面门墙，没有做八字翼墙；山体表面坡度大时，门墙可能凸出山坡。
 
 ## 8 审查结论（审查者填）
+
+### 10-30 GPT 发布编译修补
+整合树522e498a完整Forge编译失败：CampaignRoadBuilder.java:163 illegal start of statement。setBlock后的行注释误吞if执行体（written/clearedTotal/placedTotal），离线路网核心测试不编译此Minecraft入口，未覆盖该错误。把说明移到前一行并恢复花括号与原计数，不改变放置标志、预算及道路规则；以完整reobfJar编译验证，构建/覆盖结果见部署记录，游戏待验。

@@ -1,0 +1,2 @@
+real RoadGround + RoadSection + RoadBuilder checks=16 PASS
+mutations caught: ownership-before-AIR, actual queued-write, async acceptance (3/3); acceptance/write/undo wiring assertions PASS

@@ -1,0 +1,18 @@
+[
+  {
+    "test": "test_ground_nav.py",
+    "label": "baseline",
+    "exit": 1,
+    "seconds": 78.6,
+    "args": []
+  },
+  {
+    "test": "road_checks.py",
+    "label": "candidate-retry",
+    "exit": 0,
+    "seconds": 382.1,
+    "args": [
+      "--no-preview"
+    ]
+  }
+]

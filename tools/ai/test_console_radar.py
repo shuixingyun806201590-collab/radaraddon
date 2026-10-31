@@ -40,17 +40,27 @@ STUBS[_SL] = STUBS[_SL].replace(
     "public long getGameTime(){return gameTime;}"
     "public final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim=new net.minecraft.resources.ResourceKey<>();"
     "public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension(){return dim;}"
-    "public java.util.List<ServerPlayer> players(){return java.util.List.of();}"
+    "public static final java.util.List<ServerPlayer> PLAYERS=new java.util.ArrayList<>();public java.util.List<ServerPlayer> players(){return PLAYERS;}"
     "public net.minecraft.server.MinecraftServer getServer(){return null;}"
     "public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos p){return bes.get(p) instanceof net.minecraft.world.level.block.entity.BlockEntity b?b:null;}")
 assert "dimension()" in STUBS[_SL]
 _SP = "net/minecraft/server/level/ServerPlayer.java"
 STUBS[_SP] = ("package net.minecraft.server.level;public class ServerPlayer{public net.minecraft.world.inventory.AbstractContainerMenu containerMenu;"
-              "public boolean isAlive(){return true;}public boolean isSpectator(){return false;}public net.minecraft.world.level.Level level(){return null;}}")
+              "public boolean isAlive(){return true;}public boolean isSpectator(){return false;}public net.minecraft.world.level.Level level(){return null;}"
+              "public static final java.util.List<String> MSGS=new java.util.ArrayList<>();public void displayClientMessage(net.minecraft.network.chat.Component c,boolean bar){MSGS.add(c.key);}}")
+STUBS["net/minecraft/network/chat/Component.java"] = ("package net.minecraft.network.chat;public class Component{public final String key;Component(String k){key=k;}"
+                                                      "public static Component translatable(String k,Object... a){return new Component(k);}}")
 _SEATS = "com/yourname/radaraddon/console/ConsoleSeats.java"
 STUBS[_SEATS] = STUBS[_SEATS].replace(
+    "public static boolean isSeatedAt(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos c){return false;}",
+    "public static boolean isSeatedAt(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos c){return seated;}").replace(
     "public class ConsoleSeats{",
     "public class ConsoleSeats{public static boolean seated;public static boolean anySeated(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos c){return seated&&ConsoleWorld.core(sl,c)!=null;}")
+# operator = seated or standing within 8 blocks (real rule tested in test_console_fc with the real ConsoleOperator)
+STUBS["com/yourname/radaraddon/console/ConsoleOperator.java"] = (
+    "package com.yourname.radaraddon.console;public final class ConsoleOperator{public static boolean near;"
+    "public static java.util.List<net.minecraft.server.level.ServerPlayer> at(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos c){"
+    "java.util.List<net.minecraft.server.level.ServerPlayer> o=new java.util.ArrayList<>();for(net.minecraft.server.level.ServerPlayer p:sl.players())if(near||ConsoleSeats.isSeatedAt(p,c))o.add(p);return o;}}")
 _AI = "com/yourname/radaraddon/radar/AntennaIndex.java"
 
 
@@ -280,10 +290,17 @@ public class RadarChecks {
   wire(pp(pb,am,"ang"),cp("set.az_mark"));wire(pp(pb,rm,"val"),cp("set.rng_mark"));
   ConsolePart rk2=put(pb,ConsolePartTypes.KNOB,3,0);rk2.state.putByte("Detents",(byte)6);rk2.state.putFloat("Val",1f);wire(pp(pb,rk2,"val"),cp("set.range"));
   tick();ok(s().selected==0L,"no mark before the press");
+  // operator feedback (MARK / TO FC have no lamp of their own): action-bar messages to the operator standing at the console (no seat needed)
+  net.minecraft.server.level.ServerPlayer opr=new net.minecraft.server.level.ServerPlayer();net.minecraft.server.level.ServerLevel.PLAYERS.add(opr);boolean wasSeated=ConsoleSeats.seated;ConsoleOperator.near=true;
+  fb.state.putBoolean("Down",true);tick();ok(net.minecraft.server.level.ServerPlayer.MSGS.equals(List.of("console.radar.handoff_nomark"))&&LockShipPacket.HANDOFFS.isEmpty(),"TO FC with nothing marked: told, nothing handed off: "+net.minecraft.server.level.ServerPlayer.MSGS);
+  fb.state.putBoolean("Down",false);tick();
   mb.state.putBoolean("Down",true);tick();ok(s().selected==21L,"B mark: press selects the contact nearest the az x range mark crossing: "+s().selected);
+  ok(net.minecraft.server.level.ServerPlayer.MSGS.get(net.minecraft.server.level.ServerPlayer.MSGS.size()-1).equals("console.radar.mark_ok"),"MARK tells the operator what was selected");
   mb.state.putBoolean("Down",false);am.state.putFloat("Ang",0f);tick();mb.state.putBoolean("Down",true);tick();ok(s().selected==23L,"B mark: az 0 (east) -> contact 23");
   fb.state.putBoolean("Down",true);tick();ok(LockShipPacket.HANDOFFS.equals(List.of(23L)),"B send_fcr: press hands the selected target to the FCR: "+LockShipPacket.HANDOFFS);
   ticks(3);ok(LockShipPacket.HANDOFFS.size()==1,"B send_fcr: one hand-off per press");
+  ok(net.minecraft.server.level.ServerPlayer.MSGS.get(net.minecraft.server.level.ServerPlayer.MSGS.size()-1).equals("console.radar.handoff_ok"),"TO FC tells the operator it was handed off");
+  ConsoleSeats.seated=wasSeated;ConsoleOperator.near=false;net.minecraft.server.level.ServerLevel.PLAYERS.clear();
   mb.state.putBoolean("Down",false);fb.state.putBoolean("Down",false);tick();cut("set.mark");cut("set.send_fcr");
   am.state.putFloat("Ang",90f);mb.state.putBoolean("Down",true);fb.state.putBoolean("Down",true);ticks(3);
   ok(s().selected==23L&&LockShipPacket.HANDOFFS.size()==1,"B mark/send_fcr: cut -> presses do nothing");
@@ -369,7 +386,7 @@ public class RadarChecks {
   // ================= G: packet 7 + CRT wires
   {RadarSetState rs=ConsoleRadarPorts.offState();rs.powered=true;rs.tx=true;rs.mti=true;rs.gain=0.25f;rs.bright=0.5f;rs.azMark=33f;rs.rngMark=0.4f;rs.iffUntil=123456789L;rs.tws=true;rs.sectorCtr=10f;rs.sectorHalf=40f;
    ConsoleRadarSyncPacket pk=ConsoleRadarSyncPacket.of(p(7,8,9),rs);net.minecraft.network.FriendlyByteBuf b=new net.minecraft.network.FriendlyByteBuf();ConsoleRadarSyncPacket.encode(pk,b);byte[] by=b.bytes();
-   ok(by.length<=65,"G: packet 7 <= 65 B (FC-2 fire-control section): "+by.length);
+   ok(by.length<=73,"G: packet 7 <= 73 B (FC-2 fire-control section + MARK selection): "+by.length);
    ConsoleRadarSyncPacket back=ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(by));ok(back.equals(pk),"G: packet 7 round trip");
    CompoundTag tag=back.toTag();ok(tag.getBoolean("Mti")&&near(tag.getFloat("Gain"),0.25)&&near(tag.getFloat("Bright"),0.5)&&near(tag.getFloat("AzM"),33)&&near(tag.getFloat("RngM"),0.4)&&tag.getLong("IffU")==123456789L&&tag.getBoolean("Pwr"),"G: client tag carries the CRT fallback keys (Gain/Bright/Mti/AzM/RngM/IffU)");
    for(int i=0;i<by.length;i++){boolean rej=false;try{ConsoleRadarSyncPacket.decode(new net.minecraft.network.FriendlyByteBuf(Arrays.copyOf(by,i)));}catch(RuntimeException e){rej=true;}ok(rej,"G: truncated at "+i+" rejected");}

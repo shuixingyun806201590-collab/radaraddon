@@ -91,7 +91,9 @@ public class ConsoleCoreBlock extends BaseEntityBlock {
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         // 客户端只按包 7 镜像转碟（同 SearchRadarBlock：船坞方块包发不出去），雷达机与图求值只在服务端
         return level.isClientSide
-                ? createTickerHelper(type, ConsoleContent.CORE_ENTITY, (l, p, s, be) -> be.radar().clientDrive(l))
+                ? createTickerHelper(type, ConsoleContent.CORE_ENTITY, (l, p, s, be) -> {
+                    if (!ConsoleFcStare.drive(l, be)) be.radar().clientDrive(l);
+                })
                 : createTickerHelper(type, ConsoleContent.CORE_ENTITY, ConsoleCoreBlockEntity::serverTick);
     }
 

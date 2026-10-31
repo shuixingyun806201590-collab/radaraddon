@@ -1,0 +1,22 @@
+{
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillages.java": "7fbe40148e42ed1452d68df31dca9ba8cdfb06dc7d20f4c8c98b4ecfbaad250e",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageData.java": "23ff2ba5a64de5456144b6d5c51dd6b0164a595fb64e500a5f3e582cf6301b32",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageSite.java": "a8f9140836351425a808010524359c97254d2ec29c9b54fa46fc3dc8713882a9",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageLayout.java": "4118858df6b8cf17cc61b12510b8007f6adfcd251ea389fa0459254222fb70aa",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageClusters.java": "10f3ac368731658bd2c2cc8dc4d1208a37fdbafc951674783f95aa0b8c0837bc",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignClusterPlan.java": "b97967efe5a202545a4ab09d3102f87086aad35d7f3c4bee4659b367a6bedcab",
+  "src/main/java/com/yourname/radaraddon/campaign/CampaignClusterPiece.java": "9644ec9d46adadf3dc0eaf0f18df8e5cb579351d005fde2c7cfd04415d42678f",
+  "tools/ai/test_campaign_clusters.py": "63e163ff8d9bac683afaeef231081368df7d3f47242687051cc537a700b8f1b6",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/aid_post.json": "f7fbbaf6be63246186160815f49b836649a3bb7580742cb6d2b16428dfc9cfce",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/barracks_long.json": "c896a0b0ebc13e74ba2aaa9ab113b5d6da57c854f1b9ab5acc9be2badf5bcb09",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/barracks_short.json": "921789ef27d16efe1b784d359c08d27bfdf0a5cf5cdb89f07f8214c13c0592a0",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/command_compact.json": "8886fa0f99a971c51f15ad95710843a7b6521591fa47c6c8071103644fdf4eca",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/command_l.json": "f4cc4043b7971ee8fbea428d2fd2b602b4773a092d22fa540f813e4b0cb5241f",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/garage_twin.json": "d5a6c9184012ea37d17b1bd767f2c0bd0ff2175f700ad9f452a3a1e88c7c22b6",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/mess_kitchen.json": "b93af701efdc969414ff38d77a22f375050ae9cf9fa1a1d000b66740c07d6bf3",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/repair_canopy.json": "ecf0969ae3c802f102dea189dedf3b4c3e92de39608641ea81166e25d39ea8c7",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/sentry.json": "48f6a7da716e56acb6990f621105a8fb9fdf438c8d45a3792fe7c871f9d0bb82",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/signals_room.json": "eef3d5f85af7371675968e255b62bd07ca2acd2515d43fff609d29e2e0bc8b24",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/supply_bunker.json": "0d6a212ecf756869a2f901e01c73b1c7aa19bd3d032b2925ff810c343730814a",
+  "src/main/resources/data/radaraddon/campaign_structures/clusters/supply_store.json": "cff7181fa788ebd943b38a1721e6087e9a8a5ba7f4402c88f115d2d32beda63f"
+}

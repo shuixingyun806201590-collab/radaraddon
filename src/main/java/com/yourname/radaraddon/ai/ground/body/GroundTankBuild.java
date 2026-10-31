@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai.ground.body;
 
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
+import com.verr1.taov.mixinduck.ICannonAccess;
 import com.yourname.radaraddon.blueprint.BlueprintBlockNbt;
 import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -47,6 +48,9 @@ import java.util.Set;
 public final class GroundTankBuild {
 	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	static final int ASSEMBLE_TRIES = 40;
+	/** GV-9 TAOV mode: ticks to wait for TAOV's hull / its mount BE, and the spawn point's lift over the ground (hull centre). */
+	static final int TAOV_HULL_WAIT = 200, TAOV_MOUNT_WAIT = 40;
+	static final double TAOV_LIFT = 1.5;
 
 	final ServerLevel level;
 	final GroundBlueprint bp;
@@ -68,6 +72,12 @@ public final class GroundTankBuild {
 	int restamped;
 	boolean turretFailed;
 	String turretWhy = "";
+	/**
+	 * GV-9 phase 2: the hull is the player-saved TAOV schematic ({@link GroundTaovSpawn#T72}) spawned by TAOV, the turret its CBC mount
+	 * (+ cannon_companion), which GV assembles and lays itself. Steps: spawn → wait for the hull, turn it → find the mount → assemble.
+	 */
+	boolean taov;
+	int waited;
 
 	GroundTankBuild(ServerLevel level, GroundBlueprint bp, Vec3 ground, double headingDeg) {
 		this.level = level;
@@ -90,7 +100,9 @@ public final class GroundTankBuild {
 			return;
 		}
 		try {
-			if (step == 0) {
+			if (taov) {
+				taovTick();
+			} else if (step == 0) {
 				place();
 			} else if (step == 1) {
 				turn();
@@ -286,6 +298,84 @@ public final class GroundTankBuild {
 		turretFailed = true;
 		turretWhy = why[0];
 		finish(false, "turret did not assemble after " + tries + " attempts: " + why[0] + " (" + GroundTurretWhy.text(why[0]) + ") | " + why[1]);
+	}
+
+	private void taovTick() {
+		if (step == 0) {
+			if (level.dimension() != Level.OVERWORLD) {
+				finish(false, "not the overworld");
+				return;
+			}
+			long[] id = new long[1];
+			String why = GroundTaovSpawn.spawn(level, GroundTaovSpawn.T72, ground.add(0.0, TAOV_LIFT, 0.0), id);
+			if (why != null) {
+				finish(false, why);
+				return;
+			}
+			shipId = id[0];
+			step = 1;
+			return;
+		}
+		if (step == 1) {
+			ship = VsPhysics.shipById(level, shipId);
+			if (ship == null) {
+				if (++waited >= TAOV_HULL_WAIT) {
+					finish(false, "TAOV hull " + shipId + " never appeared");
+				}
+				return;
+			}
+			waited = 0;
+			turn();   // same pose rule as the old path: nose south in the blueprint, turned about the hull centre
+			step = 2;
+			return;
+		}
+		if (step == 2) {
+			telYard = findMount(yard(), ship);
+			if (telYard == null) {
+				if (++waited >= TAOV_MOUNT_WAIT) {
+					turretFailed = true;
+					turretWhy = "mount-missing";
+					finish(false, "turret did not assemble: mount-missing (TAOV 船里找不到 CBC 炮座)");
+				}
+				return;
+			}
+			step = 3;
+			return;
+		}
+		ServerLevel yard = yard();
+		BlockEntity be = ExistingBlockEntities.get(yard, telYard);
+		if (be instanceof ICannonAccess acc) {
+			if (!acc.taov$isAssembled()) {
+				acc.taov$assemble();
+			}
+			if (acc.taov$isAssembled() && GroundTurretProbe.mountGun(acc) != null) {
+				finish(true, "ship " + shipId + " TAOV hull, turret assembled" + (tries > 0 ? " on attempt " + (tries + 1) : ""));
+				return;
+			}
+		}
+		if (++tries < ASSEMBLE_TRIES) {
+			if (tries == 1) LOG.warn("[GV-9] tank ship {}: mount assembly attempt 1 failed: {}", shipId, GroundTurretProbe.mountWhy(be, yard, telYard));
+			return;
+		}
+		turretFailed = true;
+		turretWhy = "mount-assembly";
+		finish(false, "turret did not assemble after " + tries + " attempts: mount-assembly | " + GroundTurretProbe.mountWhy(be, yard, telYard));
+	}
+
+	public static BlockPos findMountPublic(ServerLevel yard, Object ship) {
+		return findMount(yard, ship);
+	}
+
+	/** The hull's CBC cannon mount (TAOV duck {@link ICannonAccess}; not our ordinance_tel), scanning its shipyard box; null = none yet. */
+	@Nullable
+	static BlockPos findMount(ServerLevel yard, Object ship) {
+		AABB box = VsPhysics.localBounds(ship);
+		if (box == null) return null;
+		for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+			BlockEntity be = ExistingBlockEntities.get(yard, p);
+			if (be instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)) return p.immutable();
+		}
+		return null;
 	}
 
 	private void finish(boolean success, String why) {

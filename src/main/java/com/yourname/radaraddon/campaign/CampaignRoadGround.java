@@ -41,6 +41,9 @@ final class CampaignRoadGround implements RoadGroundProbe {
     }
 
     private String lastKeep = "";
+    private int lastKeepX, lastKeepZ;
+    int lastKeepX() { return lastKeepX; }
+    int lastKeepZ() { return lastKeepZ; }
 
     /** What the last KEEP answer was about (block and position), for the "section stopped" log line. */
     String lastKeep() {
@@ -48,6 +51,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
     }
 
     private int keep(String why, BlockState s) {
+        lastKeepX = pos.getX(); lastKeepZ = pos.getZ();
         lastKeep = why + " " + CampaignRoadStyle.name(s) + " at " + pos.getX() + "," + pos.getY() + "," + pos.getZ();
         return KEEP;
     }
@@ -59,6 +63,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
         pos.set(x, y, z);
         if (VS2ReflectionHelper.isShipyardClaimChunk(level, x >> 4, z >> 4)) return keep("shipyard chunk", net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         BlockState s = c.getBlockState(pos);
+        if (CampaignVillages.owns(level, pos)) return keep("kept campaign owned", s);
         if (s.isAir()) return AIR;
         if (!s.getFluidState().isEmpty()) {
             if (s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) return FLUID;
@@ -93,7 +98,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
         } else if (!s.is(BlockTags.LOGS)) return treePart(c, s, x, y, z) && !CampaignProtection.locked(level, pos);
         else if (s.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) && s.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) != net.minecraft.core.Direction.Axis.Y
                 && !nextToLeaves(c, x, y, z)) return false; // a trunk stands upright; a lying log is a branch only among leaves (jungle), else a wall
-        return !CampaignProtection.locked(level, pos) && CampaignBases.clearable(s);
+        return !CampaignVillages.owns(level, pos) && !CampaignProtection.locked(level, pos) && CampaignBases.clearable(s);
     }
 
     /**
@@ -160,7 +165,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
         LevelChunk c = chunk(x, z);
         if (c == null) return false;
         BlockState s = c.getBlockState(pos.set(x, y, z));
-        return s.getBlock() instanceof net.minecraft.world.level.block.FallingBlock && CampaignBases.clearable(s) && !CampaignProtection.locked(level, pos);
+        return !CampaignVillages.owns(level, pos) && s.getBlock() instanceof net.minecraft.world.level.block.FallingBlock && CampaignBases.clearable(s) && !CampaignProtection.locked(level, pos);
     }
 
     @Override public int minY() { return level.getMinBuildHeight(); }

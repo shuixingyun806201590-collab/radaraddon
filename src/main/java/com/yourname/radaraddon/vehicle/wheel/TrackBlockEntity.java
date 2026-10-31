@@ -296,7 +296,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	}
 
 	/**
-	 * TR-5 链条是实物：方块与地上的链条（甩掉的履带 + 本排正在铺的）取较高者；链条边的斜边按本格横向速度加宽。
+	 * TR-5 链条是实物：方块与地上的链条（甩掉的履带 + 本排正在铺的 + 正在整条落、托在地上的物理链）取较高者；链条边的斜边按本格横向速度加宽。
 	 * TR-6 F R3 方块那层一次采样里同一方块列只扫一次（{@link WheelColumnMemo}：台阶边二分、履带加宽、两侧剖面都落在同几列上）；
 	 * 链条高度随格内位置变，不进缓存。
 	 */
@@ -305,7 +305,12 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		WheelHeightProbe base = new WheelColumnMemo(super.groundProbe(anchor, lateralVel));
 		List<TrackChainLayer> layers = ThrownTrackEntity.layersNear(level, anchor.x, anchor.z, CHAIN_RANGE);
 		TrackBlockEntity l = leader();
-		if (l.unwind != null && l.unwind.state() == TrackUnwind.LAYING) layers.add(l.unwind.layer());
+		if (l.unwind != null && l.unwind.state() == TrackUnwind.LAYING) {
+			layers.add(l.unwind.layer());
+			// C R20：正在整条落的物理链里托在地上的板也是车的接地（车慢降落在链上，不压穿）
+			TrackChainLayer live = l.unwind.liveLayer();
+			if (live != null) layers.add(live);
+		}
 		double lat = Math.sqrt(lateralVel.x * lateralVel.x + lateralVel.z * lateralVel.z);
 		return TrackChainProbe.wrap(base, layers, TrackChainProbe.ramp(lat));
 	}
@@ -1024,11 +1029,14 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		TrackLoop lp = unwindLoop(unwind, false, 1f);
 		if (lp == null) return false;
-		int before = unwind.state(), rev = unwind.revision();
+		// C R12 发动机开着车身在振（PBD 滑落 / 悬空整条落的轮子圆柱跟着振）
+		unwind.engineOn(engine > 0.05);
+		int before = unwind.state(), rev = unwind.revision(), ev = unwind.syncEvents();
 		unwind.step(lp, fr, HYDRO_TICK, snapProbe(fr), false);
 		// 铺下 / 拉开折回 / 被车拖着横滑的板都改存盘的状态
 		if (unwind.revision() != rev) setChanged();
-		return unwind.state() != before;
+		// C R10 滑落段开始落 / 落完铺下：同步一次（客户端从同一起始状态算、已铺的往服务端位姿挪）
+		return unwind.state() != before || unwind.syncEvents() != ev;
 	}
 
 	/** TR-5 铺板落地用的地面：方块 + 附近甩掉的履带（不含本排正在铺的：TrackUnwind 自己垫）。 */

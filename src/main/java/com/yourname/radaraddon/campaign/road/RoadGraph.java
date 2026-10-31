@@ -41,7 +41,7 @@ public final class RoadGraph {
      * Planner generation folded into the signature (RD-3: sea / tall arch bridges, tunnels, wider verge): a plan saved by an older
      * planner no longer matches, and the game re-plans and rebuilds that zone once ({@link #legacySignature} recognises it).
      */
-    public static final long PLAN_VERSION = 7; // 4: RD-3 round 2 (water plants, deck gaps, abutments, wider cuts, sand, branches); 5: truss, 60-block clearance, flat decks; 6: rings, coast detours, shared heights, strict tunnels; 7: shoulders opened to the sky, 16-column batter, missed-column fill, leaves woken beside each section, roadside dressing
+    public static final long PLAN_VERSION = 8; // 4: RD-3 round 2 (water plants, deck gaps, abutments, wider cuts, sand, branches); 5: truss, 60-block clearance, flat decks; 6: rings, coast detours, shared heights, strict tunnels; 7: shoulders opened to the sky, 16-column batter, missed-column fill, leaves woken beside each section, roadside dressing / terrain-routed open node branches; 8: both 7s together (RD-3 + campaign node buildings)
 
     public static long signature(List<RoadVertex> vs) {
         return signatureAt(vs, PLAN_VERSION);

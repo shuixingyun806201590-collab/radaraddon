@@ -68,10 +68,10 @@
 10. 游戏内（交整合测试名单）：刷 AI 舰时无 >500 ms 尖峰（见第 7 段：单艘 9.1 Mt 级仍会超）；spark 前后对比 `genHeight`/`seaFloor`。
 
 ## 5 自检
-- [x] 已推送 `feat/perf2-terrain-spawn`（提交号见第 6 段）
+- [x] 已推送 `feat/perf2-terrain-spawn`，基于 `integrate-20261014@bf59988b`（提交 88814727 + 8a167c69 + 本卡结果提交）
 - [ ] 编译：本会话无 Minecraft/Forge 依赖，未跑 Gradle；纯类与离线台 `javac --release 17` 通过。**待 Grok `reobfJar --offline`**
 - [x] 相关测试全跑（第 6 段）
-- [x] 回归/变异：10 个关键门变异全部被抓
+- [x] 回归/变异：10 个关键门变异全部被抓；另用最小桩类 javac 过了 ShipDepth/Worker/Capture/LevelGen/CampaignBudget 的签名检查（桩按 RD-1 先例的调用写，非真依赖）
 - [x] 无吞异常（工作线程异常转 NaN=失败，主线程照旧探针）；新静态状态：`ShipDepth.clear()`（停服）、`ShipDepth.forget`（世界卸载）、`CampaignTerrain.clearCache(l)`
 - [x] 协议 / 存档键 / 注册 ID：未改
 - [x] 未碰 TAOV 内部类，无 pin/discard
@@ -99,7 +99,8 @@
 
 ### 测试
 - `test_perf2_terrain_spawn.py`：42 通过 0 失败（含 10 个变异）。
-- 回归见本段末（执行时结果）。
+- 回归（变基到 `bf59988b` 后）：test_ship_ai 155/0、test_ship_ai_player 77/0、test_ship_nav（`--no-plot`，本机无 matplotlib）27/0、test_ground_campaign 108 门全过、test_campaign_capture 113/0、campaign 其余 aa_damage/ace/air_defence/arrival/ciws/dimension/hull_claims/intruders/kill_hud/nuke/nuke_mission/scars/threat_hud/vehicles 全过、test_perf2_saveddata 9/0、test_perf3_pilot_tickets 13/0、test_ai_terrain_tickets 22/0、test_chunk_index 18/0、`workspace.py check` PASS（退出码 0）。
+- 基线已有失败（干净 `bf59988b` 上同样失败，非本卡引入）：test_campaign_cbc_damage、component_repair、cookoff、pool_guard、shell 各 1 项。test_perf2_iteration 需 fastutil jar，本机缺，未跑。
 
 ### 运行未验
 - 未编译（无 MC 依赖），未进游戏。

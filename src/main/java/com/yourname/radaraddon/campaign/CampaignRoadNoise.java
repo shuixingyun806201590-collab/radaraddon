@@ -76,4 +76,6 @@ final class CampaignRoadNoise implements RoadTerrain {
     @Override public int surface(int x, int z) { return sample(x, z, Heightmap.Types.WORLD_SURFACE_WG); }
 
     @Override public boolean blocked(int x, int z) { return area.blocked(x, z); }
+
+    @Override public double[][] nodeObstacles() { return area.nodeObstacles.toArray(new double[0][]); }
 }

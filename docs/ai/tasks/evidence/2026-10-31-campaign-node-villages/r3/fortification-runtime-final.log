@@ -1,0 +1,10 @@
+PASS 28299 real fortification/runtime-entry gates; maximum state reads in a tick=484; boundary-harness max tick ms=262.657475
+
+PASS mutation killed: shared_budget
+PASS mutation killed: fort_budget
+PASS mutation killed: actual_root
+PASS mutation killed: actual_facing
+PASS mutation killed: historic_owned
+PASS mutation killed: road_envelope
+PASS mutation killed: player_cas
+PASS mutation killed: repair_heading

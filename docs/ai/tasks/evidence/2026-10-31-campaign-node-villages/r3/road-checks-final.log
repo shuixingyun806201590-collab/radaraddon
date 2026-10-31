@@ -1,0 +1,950 @@
+== production ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     93   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822    135   8681   74620     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     92   5861   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     23   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     32   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     67   4989   47820     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      4    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47     11   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      7   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44     14   1908   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     14   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     15   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     39   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293     11   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=20ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=17ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=129ms exp=13968 probes=24676 wall=685ms ops=164598 sections=898 blocked=0
+== full-size zones (RD-2) ==
+zone             v pairs edge  ferry unrout    len   det  grd span   cols model s   wall ovh us maxPr
+zone0-seed1      5     4    7      0      0  13851  1.06 0.25   90  38038      95    406    8.8 10164
+  log: node branch v0(-12489,-10420) 80b; node branch v1(-10944,-6955) 72b; node branch v3(-8442,-6969) 123b;
+zone1-seed1      5     5    6      1      0  17392  1.09 0.25   83  97045     243   1171   11.1  9524
+  log: coast detour v1(7511,-10420)-v201(6239,-3486) after 12804; no short crossing v1(7511,-10420)-v201(6239,-3486) after 33811, ferry route; ferry v1(7511,-10420)-v201(6239,-3486) span 3046; served v0(11964,-8565)-v1(7511,-10420) 817/1180; node branch v1(7511,-10420) 122b; node link unavailable v2(11082,-11687) 0-1; node branch v3(8232,-12744) 48b;
+zone2-seed1      5     4    6      0      0  16956  1.04 0.25   79  45484     114    304    6.3 10489
+  log: node branch v1(-12489,9580) 109b; node branch v2(-10944,13045) 56b; node link unavailable v3(-11768,7256) 0-1;
+zone3-seed1      5     4    7      1      0  16634  1.15 0.25   63  83951     210   2132   22.1 10319
+  log: coast detour v0(11138,12932)-v2(7037,8739) after 12016; no short crossing v0(11138,12932)-v2(7037,8739) after 30790, ferry route; ferry v0(11138,12932)-v2(7037,8739) span 3373; node branch v0(11138,12932) 88b; node branch v1(8356,6776) 64b; node branch v2(7037,8739) 120b;
+zone0-seed2      6     5    8      1      0  19505  1.08 0.25   72  77748     194   1148   13.0 10409
+  log: coast detour v2(-9303,-6180)-v200(-6146,-3777) after 7373; no short crossing v2(-9303,-6180)-v200(-6146,-3777) after 22974, ferry route; ferry v2(-9303,-6180)-v200(-6146,-3777) span 3225; node branch v0(-8127,-8688) 105b; node link unavailable v1(-9467,-13420) 0-1; node branch v2(-9303,-6180) 122b; node branch v4(-6727,-11163) 70b;
+zone1-seed2      6     6   12      0      0  29108  1.32 0.25   69  93618     234   1121   11.0  9276
+  log: coast detour v0(11873,-8688)-v3(10774,-11779) after 5702; node branch v0(11873,-8688) 9b; node branch v1(10697,-6180) 64b; node branch v2(6415,-11058) 62b; node branch v3(10774,-11779) 7b; node branch v4(7325,-7743) 73b; node branch v4(7325,-7743) 85b;
+zone2-seed2      6     8   11      1      0  29866  1.29 0.25   93 126872     317   2048   14.6  9301
+  log: coast detour v0(-9467,6580)-v202(-5303,5423) after 8105; no short crossing v0(-9467,6580)-v202(-5303,5423) after 24694, ferry route; ferry v0(-9467,6580)-v202(-5303,5423) span 1983; coast detour v1(-9303,13820)-v2(-7313,9508) after 8258; separated v2(-7313,9508)-v202(-5303,5423), loop dropped; served v1(-9303,13820)-v3(-12105,9373) 1726/2086; node branch v0(-9467,6580) 57b; node branch v0(-9467,6580) 86b; node link unavailable v2(-7313,9508) 0-2; node branch v2(-7313,9508) 117b; node branch v2(-7313,9508) 114b; node link unavailable v3(-12105,9373) 0-1; node branch v4(-12089,6692) 84b;
+zone3-seed2      6     5    8      1      0  19066  1.06 0.25   66  71573     179    599    7.9 10220
+  log: coast detour v3(6415,8942)-v203(4900,5403) after 6786; no short crossing v3(6415,8942)-v203(4900,5403) after 21969, ferry route; ferry v3(6415,8942)-v203(4900,5403) span 2458; node branch v0(11873,11312) 124b; node link unavailable v1(10533,6580) 0-1; node branch v3(6415,8942) 50b; node branch v4(13273,8837) 47b;
+zone0-seed3      4     3    5      0      0  13801  1.23 0.25  758  35039      88    220    5.9 10198
+  log: node branch v0(-7638,-8406) 94b; node branch v2(-10667,-12507) 33b;
+zone1-seed3      4     3    5      0      0  16568  1.15 0.25   86  49013     123    356    6.5  9466
+  log: node branch v1(7106,-12251) 53b; node branch v2(8273,-6843) 53b;
+zone2-seed3      4     3    4      0      0  18978  1.40 0.25   91  57406     144    578    9.6  8321
+  log: coast detour v2(-10667,7493)-v202(-4904,5426) after 11152; node branch v2(-10667,7493) 97b;
+zone3-seed3      4     3    4      0      0  13057  1.06 0.25   81  32036      80    207    6.1  9875
+  log: node link unavailable v1(11132,7960) 0-1; node branch v2(13846,9824) 77b;
+zones: 12, generator columns mean 67319 worst 126872 → modelled worker time at 2.5 ms/column: mean 168 s, worst 317 s
+== mutation no-grade ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    37     0/0       0       22        0     19   4531   27858     189       0
+  FAIL plains: waypoint grade 0.35355339059327373
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.750   257     0/0       0      196      128     47   8681   54362     235       0
+  FAIL hills: centerline grade 0.75 > 0.25
+  FAIL hills: waypoint grade 0.5
+  log: node branch v0(120,200) 62b; node branch v1(900,260) 70b; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     8    1   3025   1.03  0.500   108    2/35      20        0        0     30   5861   30605     189       0
+  FAIL river: centerline grade 0.5 > 0.25
+  FAIL river: waypoint grade 0.5
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  1.000    64     0/0       0        0        0     12   2517   19712      83       0
+  FAIL canyon: centerline grade 1.0 > 0.25
+  FAIL canyon: waypoint grade 7.211102550927979
+  FAIL canyon: section ops 2694
+  FAIL canyon: crossing built
+  log: node branch v0(760,90) 60b; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     9    1   2204   1.06  0.500    71     0/0       0       29        0     13   3150   22398     133       0
+  FAIL coast: centerline grade 0.5 > 0.25
+  FAIL coast: waypoint grade 0.35355339059327373
+  log: node branch v0(150,150) 79b; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     6    1   2603   1.04  0.500    87     0/0       0        0       25     25   4989   48246     158       0
+  FAIL forest: centerline grade 0.5 > 0.25
+  FAIL forest: waypoint grade 0.35355339059327373
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    14     0/0       0        0        0      1    973    8142      64       8
+  FAIL village: waypoint grade 0.2773500981126146
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250    14     0/0       0        0        0      4   1695   11654      79       0
+  FAIL player-base: waypoint grade 0.31622776601683794
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    15     0/0       0        0        0      1   1086    9817      59       0
+  FAIL lake: waypoint grade 0.35355339059327373
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+island           3     3    1   1078   1.03  1.000   129   1/213     214        0        0      5   1908   37905      63       0
+  FAIL island: centerline grade 1.0 > 0.25
+  FAIL island: waypoint grade 19.79898987322333
+  FAIL island: section ops 5105
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    757   1.04  1.000    71     0/0       0        0        0     12   2046    7957      47       0
+  FAIL ridge: centerline grade 1.0 > 0.25
+  FAIL ridge: waypoint grade 0.6324555320336759
+  FAIL ridge: RD-3 tunnel bored (lining 0, portal 0, lights 0)
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  1.000   106   1/425     424        0        0     16   2448   43349      47       0
+  FAIL strait: centerline grade 1.0 > 0.25
+  FAIL strait: waypoint grade 16.443843832875572
+  FAIL strait: section ops 5720
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  1.000    38     1/4       4        0        0     48   8088   35133     211       0
+  FAIL bay: centerline grade 1.0 > 0.25
+  FAIL bay: waypoint grade 2.1213203435596424
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    32     0/0       0        0       58     20   3193   26342     177       0
+  FAIL ring: waypoint grade 0.35355339059327373
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=34 bridges=0/0b maxSpan=0 cut=0 fill=56 columns=15187 plan=15ms exp=1088 probes=2251
+budget: plains ops=27858 at 160/tick = 175 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.500 steps=19 bridges=1/71b maxSpan=71 cut=0 fill=0 columns=6968 plan=21ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.500 steps=490 bridges=4/28b maxSpan=7 cut=0 fill=30 columns=78130 plan=164ms exp=13968 probes=24676 wall=959ms ops=160097 sections=898 blocked=0
+  FAIL fullscale: grade
+== mutation no-bridge-limit ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     30   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     90   8681   74620     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     27   5861   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     10   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     14   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     20   4989   47820     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      2    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      7   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      2   1086    9865      59       0
+  log: node link unavailable v2(300,200) 0-1;
+island           3     2    1   1058   1.07  0.250    77   1/649     657       44       44     16   1943   39224      63       0
+  log: node link unavailable v2(300,200) 0-1;
+  FAIL island: with seaBridgeMaxSpan 120 the crossing stays a ferry (ferries 0, deck 7972)
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      8   1998   17410      47       0
+strait           2     1    1    737   1.01  0.250    54   1/698     698        0        0     16   2630   53588      47       0
+  FAIL strait: with trussPerZone 0 the crossing stays a ferry (ferries 0)
+  FAIL strait: the ferry's shore roads end on land, no bridge stub into the water (deck 8455)
+bay              2     1    1    802   1.00  0.250    99   1/680     680        0      840     16   2677   59408      51       0
+  FAIL bay: RD-3 round the bay along the coast (ferries 0, span 680, detour 1.0025097422828304)
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293     29   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=10ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 108/172; node branch v0(120,512) 61b; node branch v1(900,512) 66b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1504 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=776 fill=58 columns=6995 plan=21ms exp=2543 probes=3322 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=297ms exp=13968 probes=24676 wall=1010ms ops=164598 sections=898 blocked=0
+== mutation no-redundancy ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5     7    1   2156   1.04  0.250    17     0/0       0      325      278      4   1988   19413     133       0
+  log: node branch v0(110,130) 47b; node branch v2(560,900) 127b; node branch v3(120,880) 100b;
+hills            5     7    1   2825   1.07  0.250   126     0/0       0     8019      754     84   6337   51657     176       0
+  log: node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     5    1   2098   1.04  0.250    57    1/15      15     1131      149     49   3387   21673     131       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     15   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 109b;
+coast            5     6    1   1721   1.06  0.250    40     0/0       0     1230      119     27   2206   19134     103       0
+  log: node branch v1(870,170) 41b;
+forest           3     3    1   1608   1.03  0.250    43     0/0       0      904      485      7   2073   31419      98       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      6    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47     10   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      2   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44     10   1908   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     12   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     21   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     61   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6     9    1   2345   1.04  0.250    17     0/0       0      534      192      4   2092   21228     142       0
+  FAIL ring: redundancy closes the loop (edges between vertices 5)
+incremental: kept=3 retired=1 new=6 v=6 e=9/10 comp=1 ferry=0 unroutable=0 retired=1 len=2487 detour=1.04 grade=0.250 steps=17 bridges=0/0b maxSpan=0 cut=592 fill=325 columns=11880 plan=2ms exp=106 probes=927
+budget: plains ops=19413 at 160/tick = 122 ticks (6 s of loaded chunks); max section 244 ops
+  log: node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=1ms exp=94 probes=664 elevatedColumns=380
+  log: node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=9/9 comp=1 ferry=0 unroutable=0 retired=0 len=11875 detour=1.03 grade=0.250 steps=363 bridges=3/21b maxSpan=7 cut=5537 fill=2921 columns=61679 plan=31ms exp=3367 probes=13166 wall=362ms ops=125202 sections=697 blocked=0
+== mutation no-blocked ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     29   4543   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     73   8722   74620     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     23   5870   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0      7   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     11   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     18   4996   47820     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      2    973    8324      64       8
+  log: node branch v1(880,470) 124b;
+  FAIL village: RD-3 re-planned round 3 buildings, still connected, blocked sections 8 -> 8
+  log: node branch v1(900,500) 68b;
+player-base      3     3    1   1223   1.02  0.250     7     0/0       0      293        0      2   1134   10992      77       4
+  FAIL player-base: road enters a no-go circle
+  FAIL player-base: router went round, nothing blocked
+  FAIL player-base: the detour round the base shows in the length 1.015485874298222
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      2   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      8   1918   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     12   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 2541; no short crossing v0(150,500)-v1(880,520) after 11063, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0    195  14034   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 2541; no short crossing v0(150,500)-v1(880,520) after 11063, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+  log: coast detour v0(450,200)-v1(1250,200) after 2546;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     55  10557   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293      8   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=7ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=14ms exp=2609 probes=3430 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=90ms exp=13968 probes=24676 wall=479ms ops=164598 sections=898 blocked=0
+== mutation no-smooth ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     17   4531   27908     193       0
+  FAIL plains: heading kinks 0.026779661016949154
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   158     0/0       0    13569      766     43   8681   73575     232       0
+  FAIL hills: heading kinks 0.05660377358490566
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171    147   5861   30482     186       0
+  FAIL river: heading kinks 0.029954719609892023
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    31    1/14      15      790        0      8   2476   14845      85       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    52     0/0       0     1458      310     11   3150   21197     126       0
+  FAIL coast: heading kinks 0.04012671594508976
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     21   4989   46652     152       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      1    973    8129      64       8
+  log: node branch v1(880,470) 139b;
+  FAIL village: RD-3 re-planned round 3 buildings, still connected, blocked sections 8 -> 9
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      5   1695   12386      81       0
+  FAIL player-base: heading kinks 0.022943037974683545
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      1   1086    9337      58       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1908   39635      61       0
+  FAIL island: section ops 2778
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      6   1998   17102      48       0
+  FAIL ridge: heading kinks 0.03758389261744966
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    72   1/698     698        0        0      9   2448   51721      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    32     1/4       4      672        0     30   8088   57365     214       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293      7   3193   25994     182       0
+  FAIL ring: heading kinks 0.024533138044672283
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15110 plan=7ms exp=1088 probes=2251
+budget: plains ops=27908 at 160/tick = 175 ticks (8 s of loaded chunks); max section 272 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6961 plan=20ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=458 bridges=4/28b maxSpan=7 cut=5788 fill=3188 columns=76898 plan=204ms exp=13968 probes=24676 wall=717ms ops=149697 sections=886 blocked=0
+== mutation no-reuse ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 71b; node branch v2(520,860) 86b; node branch v3(160,820) 69b; node branch v200(512,40) 106b;
+plains           5    10    1   3068   1.03  0.250    31     0/0       0      412      362     22   4524   28077     189       0
+  log: node branch v0(110,130) 56b; node link unavailable v1(900,180) 0-1; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 97b;
+hills            5     9    1   3692   1.06  0.250   165     0/0       0    13588     1301     90   8976   73084     227       0
+  log: node branch v0(120,200) 59b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 78b; node branch v3(180,800) 63b;
+river            4     7    1   2951   1.03  0.250    78    2/35      20     1389      149     31   5841   31335     185       0
+  log: node branch v1(900,420) 63b;
+canyon           3     3    1   1340   1.03  0.250    29    1/14      15      834        0     12   2476   17857      83       0
+  log: node link unavailable v0(760,90) 0-1; node link unavailable v2(500,880) 0-1; node branch v3(160,860) 55b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2115   1.05  0.250    51     0/0       0     1532      210     15   3220   22745     126       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 59b;
+forest           3     5    1   2519   1.04  0.250    65     0/0       0     1418      415     28   4920   47973     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      1    972    8324      64       8
+  log: node branch v1(880,470) 106b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      4   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      1   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1908   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      6   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0      9   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     32   8088   35267     211       0
+  log: node branch v0(892,512) 96b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 98b; node branch v5(702,183) 110b;
+ring             6    12    1   2929   1.04  0.250    23     0/0       0      741      206     10   3194   26692     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3163 detour=1.04 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=654 fill=347 columns=15187 plan=6ms exp=1084 probes=2249
+budget: plains ops=28077 at 160/tick = 176 ticks (8 s of loaded chunks); max section 285 ops
+  log: node branch v0(120,512) 61b; node branch v1(900,512) 69b; node branch v2(120,800) 54b; node branch v3(900,800) 76b;
+reuse: v=4 e=8/8 comp=1 ferry=0 unroutable=0 retired=0 len=2425 detour=1.01 grade=0.250 steps=21 bridges=2/142b maxSpan=71 cut=745 fill=86 columns=11440 plan=11ms exp=2418 probes=3186 elevatedColumns=760
+  FAIL reuse: one bridge shared, elevated columns 760
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 83b; node branch v3(2600,4800) 56b; node branch v3(2600,4800) 92b; node link unavailable v4(1200,3400) 0-1;
+fullscale: v=6 e=11/11 comp=1 ferry=0 unroutable=0 retired=0 len=15029 detour=1.03 grade=0.250 steps=448 bridges=4/28b maxSpan=7 cut=5966 fill=3169 columns=77607 plan=159ms exp=13778 probes=24524 wall=789ms ops=163680 sections=891 blocked=0
+== mutation no-incremental ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     48   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     78   8681   74620     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     40   5861   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     12   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     11   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     18   4989   47820     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      1    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      5   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      1   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1908   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      7   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     10   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     37   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293     34   3193   26554     177       0
+incremental: kept=0 retired=1 new=12 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3187 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=357 fill=116 columns=15262 plan=13ms exp=2058 probes=4117
+  FAIL incremental: unchanged edges kept (0)
+  FAIL incremental: unchanged set plans nothing (6)
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 62b; node branch v1(900,512) 70b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1505 detour=1.01 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=7006 plan=28ms exp=4295 probes=4300 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=212ms exp=13968 probes=24676 wall=794ms ops=164598 sections=898 blocked=0
+== mutation no-apron ==
+  FAIL battery installed before roads: actual RoadSection construction has no blocked segment (9)
+  FAIL v6 occupied battery upgrade: actual RoadSection construction has no blocked segment (7)
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      404     36   4531   30178     187       0
+  FAIL plains: construction 0 blocks from a vertex (apron 20) e1[2-3 planned 374b] op(520,69,860 surface lat0) near v2(520,860)
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   153     0/0       0    18250     1067     76   8681   79558     235       0
+  FAIL hills: construction 0 blocks from a vertex (apron 20) e1[2-200 planned 442b] op(560,88,900 surface lat0) near v2(560,900)
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    83    2/35      20     1937      171     41   5861   34268     185       0
+  FAIL river: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 619b] op(900,68,260 clear lat0) near v1(900,260)
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      902        0      8   2476   18331      83       0
+  FAIL canyon: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 485b] op(900,91,420 surface lat0) near v1(900,420)
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     2030      338     10   3150   26693     129       0
+  FAIL coast: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 151b] op(760,62,90 surface lat0) near v0(760,90)
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1498      533     34   4989   50475     152       0
+  FAIL forest: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 738b] op(150,67,150 clear lat0) near v0(150,150)
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      365       47      1    973    9181      64       8
+  FAIL village: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 113b] op(880,69,470 surface lat0) near v1(880,470)
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250    10     0/0       0      768       47      6   1695   13184      79       0
+  FAIL player-base: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 364b] op(900,71,500 clear lat0) near v1(900,500)
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      425       60      2   1086   10817      63       0
+  FAIL lake: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 533b] op(880,70,512 surface lat0) near v1(880,512)
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/651     660       44       66     11   1908   41930      61       0
+  FAIL island: RD-3 roads sharing a cell share its height (worst gap 23)
+  FAIL island: section ops 2707
+  FAIL island: construction 0 blocks from a vertex (apron 20) e1[0-2 planned 361b] op(140,72,512 surface lat0) near v0(140,512)
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     25   1998   18006      47       0
+  FAIL ridge: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 753b] op(150,69,500 surface lat0) near v0(150,500)
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    55   1/738     742        0        0     45   2448   45400      46       0
+  FAIL strait: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 737b] op(150,90,500 deck lat0) near v0(150,500)
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     67   8088   35454     210       0
+  FAIL bay: construction 0 blocks from a vertex (apron 20) e1[0-1 planned 3427b] op(450,68,200 surface lat0) near v0(450,200)
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    26     0/0       0      804      293     13   3193   28984     176       0
+  FAIL ring: construction 0 blocks from a vertex (apron 20) e1[1-2 planned 387b] op(702,69,841 surface lat0) near v1(702,841)
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=489 columns=16243 plan=8ms exp=1088 probes=2251
+budget: plains ops=30178 at 160/tick = 189 ticks (9 s of loaded chunks); max section 294 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=12 bridges=1/71b maxSpan=71 cut=720 fill=108 columns=7579 plan=20ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=457 bridges=4/28b maxSpan=7 cut=6098 fill=3349 columns=79256 plan=105ms exp=13968 probes=24676 wall=473ms ops=169834 sections=900 blocked=0
+== mutation split-column ==
+  FAIL zone1-seed1: generator columns 141584 ≤ 130000 (model 353 s)
+  FAIL zone1-seed1: no unroutable edge (1)
+  FAIL zone1-seed1: every vertex reached by road or ferry
+  FAIL zone3-seed1: generator columns 136350 ≤ 130000 (model 340 s)
+  FAIL zone0-seed2: generator columns 131624 ≤ 130000 (model 329 s)
+  FAIL zone2-seed2: planning finished within 160000 generator columns (stopped at 160001)
+  FAIL zone0-seed3: no unroutable edge (1)
+  FAIL zone0-seed3: every vertex reached by road or ferry
+  FAIL zone1-seed3: no unroutable edge (1)
+  FAIL zone1-seed3: every vertex reached by road or ferry
+  FAIL zone2-seed3: no unroutable edge (1)
+  FAIL zone2-seed3: every vertex reached by road or ferry
+zones: 12, generator columns mean 106619 worst 160001 → modelled worker time at 2.5 ms/column: mean 267 s, worst 400 s
+  FAIL zones: mean generator columns 106619 ≤ 72000
+== mutation coarse-as-fine ==
+  FAIL zone3-seed1: no unroutable edge (1)
+  FAIL zone3-seed1: every vertex reached by road or ferry
+  FAIL zone1-seed2: no unroutable edge (1)
+  FAIL zone1-seed2: every vertex reached by road or ferry
+  FAIL zone2-seed2: generator columns 136946 ≤ 130000 (model 342 s)
+  FAIL zone2-seed2: no unroutable edge (1)
+  FAIL zone2-seed2: every vertex reached by road or ferry
+zones: 12, generator columns mean 70949 worst 136946 → modelled worker time at 2.5 ms/column: mean 177 s, worst 342 s
+== mutation full-grid ==
+  FAIL zone1-seed1: planning finished within 160000 generator columns (stopped at 160001)
+  FAIL zone3-seed1: planning finished within 160000 generator columns (stopped at 160001)
+  FAIL zone0-seed2: planning finished within 160000 generator columns (stopped at 160001)
+  FAIL zone1-seed2: planning finished within 160000 generator columns (stopped at 160001)
+  FAIL zone2-seed2: planning finished within 160000 generator columns (stopped at 160001)
+  FAIL zone3-seed2: planning finished within 160000 generator columns (stopped at 160001)
+  FAIL zone0-seed3: bridge span 1081
+zones: 12, generator columns mean 97061 worst 160001 → modelled worker time at 2.5 ms/column: mean 243 s, worst 400 s
+  FAIL zones: mean generator columns 97061 ≤ 72000
+== mutation admissible-h ==
+  FAIL zone1-seed1: no unroutable edge (1)
+  FAIL zone1-seed1: every vertex reached by road or ferry
+  FAIL zone2-seed1: no unroutable edge (1)
+  FAIL zone2-seed1: every vertex reached by road or ferry
+  FAIL zone3-seed1: no unroutable edge (1)
+  FAIL zone3-seed1: every vertex reached by road or ferry
+  FAIL zone0-seed2: generator columns 130724 ≤ 130000 (model 326 s)
+  FAIL zone2-seed2: generator columns 156524 ≤ 130000 (model 391 s)
+  FAIL zone2-seed2: no unroutable edge (1)
+  FAIL zone3-seed3: no unroutable edge (1)
+  FAIL zone3-seed3: every vertex reached by road or ferry
+zones: 12, generator columns mean 107362 worst 156524 → modelled worker time at 2.5 ms/column: mean 268 s, worst 391 s
+  FAIL zones: mean generator columns 107362 ≤ 72000
+== mutation no-sea-bridge ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     24   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     88   8681   74620     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     43   5861   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     13   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     18   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     31   4989   47820     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      2    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      7   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      3   1086    9865      59       0
+  log: no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+island           3     3    2   1078   1.03  0.250    17     0/0       0      161      185      8   1908    7711      63       0
+  FAIL island: ferries 1 (RD-3: the island crossing is a sea bridge)
+  FAIL island: reached by a sea bridge
+  FAIL island: sea bridge span 0 in (96, 96]
+  FAIL island: deck and piers built
+  FAIL island: wide water deck clearance 2 >= 60 over 59 samples
+  log: no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      7   1998   17410      47       0
+  log: no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+strait           2     1    2    737   1.01  0.250    11     0/0       0      643        0     10   2448    3729      47       0
+  FAIL strait: ferries 1 (RD-3: the island crossing is a sea bridge)
+  FAIL strait: crossed by a sea bridge of 0 (300..96)
+  FAIL strait: RD-3 steel truss (chords 0, web 0, girder 0, piers 0)
+  FAIL strait: deck 2 above the water >= 60
+  log: no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     32   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293      8   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=15ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=26ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=280ms exp=13968 probes=24676 wall=1095ms ops=164598 sections=898 blocked=0
+== mutation no-tree ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     71   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     91   8681   74620     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     54   5861   31235     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     11   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     20   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     51   4989   37078     153       0
+  FAIL forest: trees left standing in the felling corridor 2197/2205
+  FAIL forest: plants floating over removed ground 116 first at 186,68,135 road y 67 kind ground lateral -5
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      3    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47     10   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      1   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1908   38976      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     17   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     19   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     64   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293     40   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=27ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=26ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=133ms exp=13968 probes=24676 wall=746ms ops=164599 sections=898 blocked=0
+== mutation floating-plants ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     61   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     46   8681   71485     235       0
+  FAIL hills: plants floating over removed ground 1651 first at 578,91,905 road y 89 kind cut lateral 5
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     87   5861   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     10   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     14   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     32   4989   47090     153       0
+  FAIL forest: plants floating over removed ground 355 first at 174,68,139 road y 67 kind ground lateral -7
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      2    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47     21   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      4   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      8   1908   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      9   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     16   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     48   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293      8   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=8ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=36ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=327ms exp=13968 probes=24676 wall=1057ms ops=164598 sections=898 blocked=0
+== mutation narrow ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     47   4531   23016     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822    108   8681   49649     235       0
+  FAIL hills: RD-3 verge column built (0)
+  FAIL hills: RD-3 batter cut back from high banks (0)
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     58   5861   24665     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     16   2476   13562      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     19   3150   17429     129       0
+  FAIL coast: sand left hanging over a cut 65
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     43   4989   39000     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      3    973    6651      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47     26   1695   10011      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      2   1086    8107      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44     26   1908   38543      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     12   1998   13720      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     18   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     49   8088   28346     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293     14   3193   21691     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=9ms exp=1088 probes=2251
+budget: plains ops=23016 at 160/tick = 144 ticks (7 s of loaded chunks); max section 245 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=27ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=220ms exp=13968 probes=24676 wall=998ms ops=131271 sections=898 blocked=0
+== mutation low-deck ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     44   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     48   8681   74620     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     46   5861   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     13   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     20   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     24   4989   47820     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      2    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      8   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      2   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+island           3     3    1   1078   1.03  0.250    17   1/213     214      161      185     12   1908   18743      63       0
+  FAIL island: wide water deck clearance 2 >= 60 over 59 samples
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     10   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    11   1/425     424      643        0     14   2448   22135      47       0
+  FAIL strait: deck 2 above the water >= 60
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     31   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293     11   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=10ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=36ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=218ms exp=13968 probes=24676 wall=712ms ops=164598 sections=898 blocked=0
+== mutation no-tunnel ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     25   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   175     0/0       0     6288      822     47   8681   61660     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     24   5861   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0      8   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     10   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     21   4989   47820     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      1    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      4   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      1   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1908   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250    43    2/98      95     6260     2184     10   1998   24147      47       0
+  FAIL ridge: section ops 4063
+  FAIL ridge: RD-3 tunnel bored (lining 0, portal 0, lights 0)
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     10   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     35   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293     14   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=9ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=21ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=236ms exp=13968 probes=24676 wall=692ms ops=164598 sections=898 blocked=0
+== mutation no-truss ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     21   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     50   8681   74620     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     23   5861   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     11   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     17   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     22   4989   47820     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      2    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      9   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      2   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44     26   1908   49692      59       0
+  FAIL island: section ops 2936
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0     14   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     12   2448   65478      47       0
+  FAIL strait: RD-3 steel truss (chords 0, web 0, girder 0, piers 53639)
+  FAIL strait: truss, not stone arches / lantern posts (stairs 1531, posts 265)
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+  FAIL strait: with trussPerZone 0 the crossing stays a ferry (ferries 0)
+  FAIL strait: the ferry's shore roads end on land, no bridge stub into the water (deck 8467)
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     42   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293     11   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=6ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=14ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=129ms exp=13968 probes=24676 wall=572ms ops=164598 sections=898 blocked=0
+== mutation overhang ==
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     16   4531   27926     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     46   8681   73776     235       0
+  FAIL hills: RD-3 half slabs at one-block steps (0)
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     22   5861   30810     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     10   2476   17659      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     11   3150   22768     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     20   4989   47460     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      1    973    8266      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      6   1695   12250      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      1   1086    9779      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1908   38978      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      6   1998   17383      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     11   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     47   8088   35099     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293      7   3193   26411     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=8ms exp=1088 probes=2251
+budget: plains ops=27926 at 160/tick = 175 ticks (8 s of loaded chunks); max section 298 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=21ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=111ms exp=13968 probes=24676 wall=488ms ops=161994 sections=898 blocked=0
+== mutation no-ring ==
+  FAIL node branches 0: three approaches joined by access branches (0)
+  FAIL node branches 0: irregular radius range -179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0, not constant-radius arcs
+  FAIL node branches 0: physical pavement paths connect all three approaches with <=1 block steps
+  FAIL node branches 1: three approaches joined by access branches (0)
+  FAIL node branches 1: irregular radius range -179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0, not constant-radius arcs
+  FAIL node branches 1: physical pavement paths connect all three approaches with <=1 block steps
+  FAIL node branches 2: three approaches joined by access branches (0)
+  FAIL node branches 2: irregular radius range -179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0, not constant-radius arcs
+  FAIL node branches 2: physical pavement paths connect all three approaches with <=1 block steps
+  FAIL battery installed before roads: all approaches physically connected after construction
+  FAIL v6 occupied battery upgrade: all approaches physically connected after construction
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+plains           5     5    1   2664   1.02  0.250    27     0/0       0      317      178     21   4374   24181     162       0
+hills            5     5    1   3474   1.08  0.250   137     0/0       0    11506      713     45   8615   67225     214       0
+river            4     4    1   2751   1.03  0.250    74    2/35      20     1082      149     32   5796   29114     172       0
+canyon           3     2    1   1277   1.03  0.250    29    1/14      15      632        0      7   2456   17141      80       0
+coast            5     5    1   1968   1.06  0.250    46     0/0       0     1250      310     11   3100   21152     117       0
+forest           3     3    1   2422   1.04  0.250    64     0/0       0     1234      505     23   4952   45931     146       0
+village          3     2    1    886   1.02  0.250     9     0/0       0      221       47      1    868    7149      56       8
+player-base      3     2    1   1221   1.07  0.250     8     0/0       0      531       47      4   1661   11481      74       0
+lake             3     2    1   1064   1.01  0.250    11     0/0       0      325       60      1   1062    9144      54       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      7   1890   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      7   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0      9   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     31   8088   35267     211       0
+ring             6     6    1   2323   1.02  0.250    19     0/0       0      348      206      7   2939   20535     140       0
+  FAIL ring: RD-3 ring roads join the roads at a node (0)
+incremental: kept=3 retired=1 new=3 v=6 e=6/7 comp=1 ferry=0 unroutable=0 retired=1 len=2638 detour=1.03 grade=0.250 steps=20 bridges=0/0b maxSpan=0 cut=416 fill=163 columns=12675 plan=7ms exp=1027 probes=1955
+budget: plains ops=24181 at 160/tick = 152 ticks (7 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157;
+reuse: v=4 e=3/3 comp=1 ferry=0 unroutable=0 retired=0 len=1373 detour=1.01 grade=0.250 steps=9 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6412 plan=18ms exp=2592 probes=3322 elevatedColumns=380
+fullscale: v=6 e=6/6 comp=1 ferry=0 unroutable=0 retired=0 len=14628 detour=1.03 grade=0.250 steps=439 bridges=4/28b maxSpan=7 cut=5395 fill=3169 columns=75652 plan=116ms exp=13912 probes=24496 wall=476ms ops=159310 sections=866 blocked=0
+== mutation regular-node-links ==
+  FAIL node branches 0: irregular radius range 4.8, not constant-radius arcs
+  FAIL node branches 0: centre/legacy pads stay clear (radius 30.4138126514911)
+  FAIL node branches 1: irregular radius range 4.5, not constant-radius arcs
+  FAIL node branches 1: centre/legacy pads stay clear (radius 30.0)
+  FAIL node branches 1: physical pavement paths connect all three approaches with <=1 block steps
+  FAIL node branches 2: three approaches joined by access branches (0)
+  FAIL node branches 2: irregular radius range -179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0, not constant-radius arcs
+  FAIL node branches 2: physical pavement paths connect all three approaches with <=1 block steps
+  FAIL node branches: incremental planning reuses built connectors (2 -> 4)
+  FAIL battery installed before roads: all approaches physically connected after construction
+  FAIL v6 occupied battery upgrade: all approaches physically connected after construction
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: ring v0(120,140) 53b; ring v1(880,200) 54b; ring v2(520,860) 66b; ring v3(160,820) 46b; ring v200(512,40) 91b;
+plains           5    10    1   2976   1.04  0.250    29     0/0       0      488      178     22   4455   27225     183       0
+  log: ring v0(110,130) 20b; ring v2(560,900) 31b; ring v2(560,900) 80b; ring v3(120,880) 72b;
+hills            5     9    1   3678   1.09  0.250   146     0/0       0    12855      760     66   8663   71754     228       0
+  log: ring v0(120,200) 36b; ring v1(900,260) 50b; ring v2(860,860) 59b; ring v3(180,800) 47b;
+river            4     8    1   2944   1.04  0.250    77    2/35      20     1314      149     31   5840   31381     185       0
+  log: ring v1(900,420) 43b;
+canyon           3     3    1   1320   1.03  0.250    30    1/14      15      661        0      7   2466   17574      83       0
+  log: ring v0(760,90) 43b; ring v3(160,860) 42b; ring v4(300,560) 64b; ring v4(300,560) 13b;
+coast            5     9    1   2132   1.06  0.250    51     0/0       0     1352      310     14   3137   22925     128       0
+  log: ring v0(150,150) 62b; ring v1(870,170) 24b; ring v2(500,880) 36b;
+forest           3     6    1   2544   1.04  0.250    71     0/0       0     1604      534     19   4981   48747     155       0
+  log: ring v1(880,470) 102b;
+village          3     3    1    989   1.05  0.250    10     0/0       0      221       72      1    901    8094      62       8
+  log: ring v1(880,470) 91b;
+  log: ring v1(900,500) 59b;
+player-base      3     3    1   1280   1.08  0.250     9     0/0       0      531       47      4   1676   12034      78       0
+  log: ring v2(512,140) 54b;
+lake             3     3    1   1119   1.02  0.250    12     0/0       0      347       60      2   1076    9677      58       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      5   1890   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; ring v2(300,200) 45b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      8   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     10   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     31   8088   35267     211       0
+  log: ring v0(892,512) 76b; ring v1(702,841) 77b; ring v2(323,841) 85b; ring v3(132,512) 72b; ring v4(322,183) 77b; ring v5(702,183) 85b;
+ring             6    12    1   2797   1.06  0.250    22     0/0       0      408      303      8   3073   25017     169       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3031 detour=1.05 grade=0.250 steps=23 bridges=0/0b maxSpan=0 cut=445 fill=242 columns=14533 plan=7ms exp=1027 probes=2086
+budget: plains ops=27225 at 160/tick = 171 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; ring v0(120,512) 43b; ring v1(900,512) 46b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1462 detour=1.02 grade=0.250 steps=10 bridges=1/71b maxSpan=71 cut=824 fill=58 columns=6823 plan=20ms exp=2592 probes=3349 elevatedColumns=380
+  log: ring v0(900,1100) 70b; ring v1(3900,900) 65b; ring v2(5200,3300) 57b; ring v3(2600,4800) 72b; ring v3(2600,4800) 36b; ring v4(1200,3400) 77b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15008 detour=1.03 grade=0.250 steps=449 bridges=4/28b maxSpan=7 cut=5744 fill=3321 columns=77442 plan=98ms exp=13912 probes=24602 wall=458ms ops=163447 sections=891 blocked=0
+== mutation no-battery-apron ==
+  FAIL battery installed before roads: actual RoadSection construction has no blocked segment (7)
+  FAIL v6 occupied battery upgrade: actual RoadSection construction has no blocked segment (2)
+scene            v edges comp    len detour  grade steps bridges maxSpan      cut     fill   plan probes     ops     sec  blkSec
+  log: node branch v0(120,140) 71b; node branch v1(880,200) 74b; node branch v2(520,860) 86b; node branch v3(160,820) 73b; node branch v200(512,40) 112b;
+plains           5    10    1   3080   1.04  0.250    31     0/0       0      414      362     15   4531   28093     189       0
+  log: node branch v0(110,130) 47b; node branch v1(900,180) 8b; node branch v2(560,900) 51b; node branch v2(560,900) 99b; node branch v3(120,880) 100b;
+hills            5    10    1   3779   1.09  0.250   151     0/0       0    13569      822     45   8681   74620     235       0
+  log: node branch v0(120,200) 62b; node link unavailable v1(900,260) 0-1; node branch v2(860,860) 79b; node branch v3(180,800) 63b;
+river            4     7    1   2955   1.03  0.250    81    2/35      20     1309      171     29   5861   31240     185       0
+  log: node branch v1(900,420) 65b;
+canyon           3     3    1   1342   1.03  0.250    30    1/14      15      790        0     20   2476   17822      83       0
+  log: node link unavailable v0(760,90) 0-1; node branch v3(160,860) 59b; node branch v4(300,560) 36b; node branch v4(300,560) 81b;
+coast            5     8    1   2144   1.06  0.250    50     0/0       0     1458      310     44   3150   23023     129       0
+  log: node link unavailable v0(150,150) 0-1; node branch v1(870,170) 41b; node branch v2(500,880) 60b;
+forest           3     5    1   2524   1.04  0.250    66     0/0       0     1234      505     57   4989   47820     153       0
+  log: node branch v1(880,470) 124b;
+village          3     3    1   1010   1.04  0.250    11     0/0       0      221       47      4    973    8324      64       8
+  log: node branch v1(880,470) 107b;
+  log: node branch v1(900,500) 82b;
+player-base      3     3    1   1303   1.07  0.250     9     0/0       0      600       47      8   1695   12304      79       0
+  log: node branch v2(512,140) 73b;
+lake             3     3    1   1137   1.01  0.250    12     0/0       0      325       60      4   1086    9865      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; sea bridge v1(860,512)-v2(300,200) span 218; node link unavailable v2(300,200) 0-1;
+island           3     2    1   1017   1.03  0.250    58   1/611     617       44       44      7   1908   39033      59       0
+  log: coast detour v1(860,512)-v2(300,200) after 66; no short crossing v1(860,512)-v2(300,200) after 66, ferry route; ferry v1(860,512)-v2(300,200) span 218; node branch v2(300,200) 61b;
+ridge            2     1    1    753   1.03  0.250     5     0/0       0    19918        0      9   1998   17410      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; sea bridge v0(150,500)-v1(880,520) span 428;
+strait           2     1    1    737   1.01  0.250    60   1/698     698        0        0     11   2448   53477      47       0
+  log: coast detour v0(150,500)-v1(880,520) after 352; no short crossing v0(150,500)-v1(880,520) after 352, ferry route; ferry v0(150,500)-v1(880,520) span 428;
+bay              2     1    1   3427   4.28  0.250    30     1/4       4      680        0     46   8088   35267     211       0
+  log: node branch v0(892,512) 99b; node branch v1(702,841) 98b; node branch v2(323,841) 107b; node branch v3(132,512) 97b; node branch v4(322,183) 100b; node branch v5(702,183) 115b;
+ring             6    12    1   2939   1.04  0.250    25     0/0       0      601      293     11   3193   26554     177       0
+incremental: kept=3 retired=1 new=9 v=6 e=12/13 comp=1 ferry=0 unroutable=0 retired=1 len=3167 detour=1.04 grade=0.250 steps=24 bridges=0/0b maxSpan=0 cut=592 fill=347 columns=15187 plan=7ms exp=1088 probes=2251
+budget: plains ops=28093 at 160/tick = 176 ticks (8 s of loaded chunks); max section 307 ops
+  log: served v2(120,800)-v3(900,800) 99/157; node branch v0(120,512) 61b; node branch v1(900,512) 73b;
+reuse: v=4 e=5/5 comp=1 ferry=0 unroutable=0 retired=0 len=1507 detour=1.02 grade=0.250 steps=11 bridges=1/71b maxSpan=71 cut=720 fill=58 columns=6968 plan=13ms exp=2604 probes=3380 elevatedColumns=380
+  log: node branch v0(900,1100) 83b; node branch v1(3900,900) 88b; node branch v2(5200,3300) 85b; node branch v3(2600,4800) 57b; node branch v3(2600,4800) 92b; node branch v4(1200,3400) 103b;
+fullscale: v=6 e=12/12 comp=1 ferry=0 unroutable=0 retired=0 len=15136 detour=1.03 grade=0.250 steps=455 bridges=4/28b maxSpan=7 cut=5694 fill=3219 columns=78130 plan=92ms exp=13968 probes=24676 wall=498ms ops=164598 sections=898 blocked=0
+
+== mutation table ==
+| no-grade         | caught | plains: waypoint grade 0.35355339059327373 |
+| no-bridge-limit  | caught | island: with seaBridgeMaxSpan 120 the crossing stays a ferry (ferries 0, deck 7972) |
+| no-redundancy    | caught | ring: redundancy closes the loop (edges between vertices 5) |
+| no-blocked       | caught | village: RD-3 re-planned round 3 buildings, still connected, blocked sections 8 -> 8 |
+| no-smooth        | caught | plains: heading kinks 0.026779661016949154 |
+| no-reuse         | caught | reuse: one bridge shared, elevated columns 760 |
+| no-incremental   | caught | incremental: unchanged edges kept (0) |
+| no-apron         | caught | battery installed before roads: actual RoadSection construction has no blocked segment (9) |
+| split-column     | caught | zone1-seed1: generator columns 141584 ≤ 130000 (model 353 s) |
+| coarse-as-fine   | caught | zone3-seed1: no unroutable edge (1) |
+| full-grid        | caught | zone1-seed1: planning finished within 160000 generator columns (stopped at 160001) |
+| admissible-h     | caught | zone1-seed1: no unroutable edge (1) |
+| no-sea-bridge    | caught | island: ferries 1 (RD-3: the island crossing is a sea bridge) |
+| no-tree          | caught | forest: trees left standing in the felling corridor 2197/2205 |
+| floating-plants  | caught | hills: plants floating over removed ground 1651 first at 578,91,905 road y 89 kind cut lateral 5 |
+| narrow           | caught | hills: RD-3 verge column built (0) |
+| low-deck         | caught | island: wide water deck clearance 2 >= 60 over 59 samples |
+| no-tunnel        | caught | ridge: section ops 4063 |
+| no-truss         | caught | island: section ops 2936 |
+| overhang         | caught | hills: RD-3 half slabs at one-block steps (0) |
+| no-ring          | caught | node branches 0: three approaches joined by access branches (0) |
+| regular-node-links | caught | node branches 0: irregular radius range 4.8, not constant-radius arcs |
+| no-battery-apron | caught | battery installed before roads: actual RoadSection construction has no blocked segment (7) |
+
+production: checks=468 failed=0
+mutations caught: 23/23
+PASS

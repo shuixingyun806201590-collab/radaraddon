@@ -55,7 +55,7 @@ public final class CarrierStrikeTarget {
                 carrierPos.getX() - r, carrierPos.getY() - 8, carrierPos.getZ() - r,
                 carrierPos.getX() + r, carrierPos.getY() + 16, carrierPos.getZ() + r,
                 be -> {
-                    if (!(be instanceof TrackingRadarBlockEntity tr)) return;
+                    if (!(TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity tr)) return;
                     if (!tr.isLocked()) return;
                     long lockId = tr.getLockedShipId();
                     if (lockId == 0) return;

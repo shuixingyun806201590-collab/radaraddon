@@ -26,3 +26,4 @@ default-noxes-jdam.nbt
 default-jh17-bomb.nbt
 default-noxes-bomb.nbt
 default-jh17-nuke.nbt
+default-T72.nbt
