@@ -26,7 +26,8 @@ def packets(s):
  return re.findall(r'INSTANCE\.registerMessage\(\s*id\+\+,\s*([\w.]+)\.class',s)
 assert packets(base)==packets(current)
 if len(packets(current))>256: print('BASELINE WARNING: existing main channel has',len(packets(current)),'registrations; this task adds none. Requires separate channel audit.')
-assert 'PROTOCOL_VERSION = "373"' in current
+_proto=re.search(r'PROTOCOL_VERSION = "(\d+)"',current)
+assert _proto and int(_proto.group(1))>=373, 'main protocol at least 373 (naval audio playAudio tail)'
 # Sound-only changes must retain the old explosion visuals and damage statements.
 for rel in ['munitions/big_cannon/NavalWarhead.java','munitions/WariumBlastFx.java']:
  old=run(['git','show',BASE+':src/main/java/com/yourname/radaraddon/'+rel],cwd=ROOT).stdout

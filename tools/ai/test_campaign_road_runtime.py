@@ -26,7 +26,7 @@ STUB={
 'com.yourname.radaraddon.vs2.VS2ReflectionHelper':'''public class VS2ReflectionHelper{public static boolean isShipyardClaimChunk(net.minecraft.server.level.ServerLevel l,int x,int z){return false;}}''',
 PACKAGE+'.CampaignVillages':'''public class CampaignVillages{public static boolean owns(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.owned.contains(p.asLong());}}''',
 PACKAGE+'.CampaignProtection':'''public class CampaignProtection{public static boolean locked(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}}''',
-PACKAGE+'.CampaignBases':'''public class CampaignBases{public static boolean clearable(net.minecraft.world.level.block.state.BlockState s){return true;}}''',
+PACKAGE+'.CampaignBases':'''public class CampaignBases{public static boolean clearable(net.minecraft.world.level.block.state.BlockState s){return !s.getBlock().id.contains(":");}}''',
 PACKAGE+'.CampaignRoads':'''public class CampaignRoads{public static boolean placedByRoads(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s){return false;}}''',
 PACKAGE+'.CampaignRoadStyle':'''public class CampaignRoadStyle{public static String name(net.minecraft.world.level.block.state.BlockState s){return s.getBlock().id;}}'''
 }
@@ -40,12 +40,17 @@ PACKAGE+'.CampaignRoads':'''public class CampaignRoads{public static int obstacl
 PACKAGE+'.CampaignRoadStyle':'''public class CampaignRoadStyle{static final net.minecraft.world.level.block.Block PAVEMENT=new net.minecraft.world.level.block.Block("road");public static String name(net.minecraft.world.level.block.state.BlockState s){return s.getBlock().id;}public static int style(net.minecraft.server.level.ServerLevel l,int x,int y,int z){return 0;}public static net.minecraft.world.level.block.state.BlockState block(int style,int kind,int x,int y,int z,int lateral,int sea){return kind==5?net.minecraft.world.level.block.Blocks.AIR.defaultBlockState():PAVEMENT.defaultBlockState();}}'''
 })
 # RD-3 rounds 7-9 (leaf ticks, modded tree parts, road signs): the API the real ground probe and builder use beyond the CNV-1 ones
-STUB['net.minecraft.tags.BlockTags']=STUB['net.minecraft.tags.BlockTags'].replace('WALL_CORALS="wall_coral";','WALL_CORALS="wall_coral",PLANKS="planks",WOOL="wool",STAIRS="stairs",SLABS="slab",WALLS="wall",FENCES="fence",DOORS="door",TRAPDOORS="trapdoor",BEDS="bed";')
+STUB['net.minecraft.tags.BlockTags']=STUB['net.minecraft.tags.BlockTags'].replace('WALL_CORALS="wall_coral";','WALL_CORALS="wall_coral",MOSS_REPLACEABLE="#moss_replaceable",LUSH_GROUND_REPLACEABLE="#lush_ground",AZALEA_ROOT_REPLACEABLE="#azalea_root",DRIPSTONE_REPLACEABLE="#dripstone_replaceable",STONE_ORE_REPLACEABLES="#stone_ore",DEEPSLATE_ORE_REPLACEABLES="#deepslate_ore",BASE_STONE_NETHER="#base_stone_nether",PLANKS="planks",WOOL="wool",STAIRS="stairs",SLABS="slab",WALLS="wall",FENCES="fence",DOORS="door",TRAPDOORS="trapdoor",BEDS="bed";')
 STUB['net.minecraft.world.level.levelgen.Heightmap']='''public class Heightmap{public enum Types{MOTION_BLOCKING_NO_LEAVES,WORLD_SURFACE}}'''
 STUB['net.minecraft.core.BlockPos']=STUB['net.minecraft.core.BlockPos'].replace('public boolean equals(','public static long asLong(int x,int y,int z){return new BlockPos(x,y,z).asLong();}public BlockPos immutable(){return new BlockPos(x,y,z);}public boolean equals(')
 STUB['net.minecraft.world.level.block.state.BlockState']=STUB['net.minecraft.world.level.block.state.BlockState'].replace('public boolean hasProperty(Object p){return false;}','public boolean hasProperty(Object p){return false;}public boolean hasBlockEntity(){return false;}public boolean isCollisionShapeFullBlock(Object level,Object pos){return block!=Blocks.AIR;}')
 STUB.update({
-'net.minecraftforge.common.Tags':'''public class Tags{public static class Blocks{public static final String GLASS="glass",CHESTS="chest";}}''',
+'net.minecraftforge.common.Tags':'''public class Tags{public static class Blocks{public static final String GLASS="glass",CHESTS="chest",STONE="#forge_stone";}}''',
+'net.minecraft.world.level.block.BushBlock':'''public class BushBlock extends Block{public BushBlock(String id){super(id);}}''',
+'net.minecraft.world.level.block.GrowingPlantBlock':'''public class GrowingPlantBlock extends Block{public GrowingPlantBlock(String id){super(id);}}''',
+'net.minecraft.world.level.block.VineBlock':'''public class VineBlock extends Block{public VineBlock(String id){super(id);}}''',
+'net.minecraft.world.level.block.MultifaceBlock':'''public class MultifaceBlock extends Block{public MultifaceBlock(String id){super(id);}}''',
+'net.minecraft.world.level.block.SnowLayerBlock':'''public class SnowLayerBlock extends Block{public SnowLayerBlock(String id){super(id);}}''',
 'net.minecraft.resources.ResourceLocation':'''public record ResourceLocation(String path){public String getPath(){return path;}}''',
 'net.minecraft.core.registries.BuiltInRegistries':'''public class BuiltInRegistries{public static final Reg BLOCK=new Reg();public static class Reg{public net.minecraft.resources.ResourceLocation getKey(net.minecraft.world.level.block.Block b){return new net.minecraft.resources.ResourceLocation(b.id);}}}''',
 'net.minecraft.network.chat.Component':'''public record Component(String text){public static Component literal(String s){return new Component(s);}}''',
@@ -65,6 +70,13 @@ public final class RoadRuntimeCheck{
   l.world.put(at,Blocks.AIR.defaultBlockState());check(g.classify(0,64,0)==RoadGroundProbe.KEEP,"demolished owned AIR remains a tombstone");
   check(g.lastKeep().startsWith("kept")&&g.lastKeepX()==0&&g.lastKeepZ()==0,"owned block feeds exact obstacle coordinate");
   check(g.classify(1,64,0)==RoadGroundProbe.NATURAL,"unowned natural ground remains buildable");check(g.classify(1,65,0)==RoadGroundProbe.AIR,"unowned air remains buildable");
+  // round 11 (log: create:limestone, kaleidoscope_tavern:wild_grapevine, vintagedelight:salt stopped sections as "buildings")
+  BlockPos wild=new BlockPos(2,64,0);   // unowned
+  l.world.put(wild,new Block("create:limestone#moss_replaceable").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.NATURAL,"another mod's natural stone is ground");
+  l.world.put(wild,new GrowingPlantBlock("kaleidoscope_tavern:wild_grapevine").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.PLANT,"a modded vine hung from a tree is a plant");
+  l.world.put(wild,new SnowLayerBlock("vintagedelight:salt").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.PLANT,"a modded layer lying on the ground is a plant");
+  l.world.put(wild,new Block("othermod:machine").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.KEEP,"another mod's block without a natural tag or plant class stays someone's");
+  l.world.put(wild,Blocks.AIR.defaultBlockState());
   int reads=l.reads;l.loaded=false;check(g.classify(0,64,0)==RoadGroundProbe.KEEP&&l.reads==reads,"unloaded chunks are never read");l.loaded=true;
   l.world.put(at,Blocks.OAK_LOG.defaultBlockState());check(!g.tree(0,64,0),"owned tree cannot be felled");l.owned.clear();check(g.tree(0,64,0),"natural unowned tree can be felled");
   l.world.put(at,Blocks.GRAVEL.defaultBlockState());l.owned.add(at.asLong());check(!g.falls(0,64,0),"owned falling material cannot be replaced");l.owned.clear();check(g.falls(0,64,0),"natural gravel still supported");

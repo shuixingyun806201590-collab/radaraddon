@@ -74,6 +74,10 @@
     "radaraddon:rgm84_cruisemissile",
     "radaraddon:spike_tvguided",
     "radaraddon:p800_cruisemissile",
-    "radaraddon:p15_cruisemissile"
+    "radaraddon:p15_cruisemissile",
+    "radaraddon:naval_ap_shell",
+    "radaraddon:naval_he_shell",
+    "radaraddon:naval_nuke_shell",
+    "radaraddon:naval_ap_shot"
   ]
 }

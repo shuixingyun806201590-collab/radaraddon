@@ -1,5 +1,8 @@
 package com.yourname.radaraddon.campaign.road;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Vertical alignment of a routed edge. Target ground per waypoint (floor on land, water surface for a causeway, surface+2 for
  * a bridge deck); U = largest grade-feasible profile under the ground (pure cut), D = smallest above it (pure fill), both by a
@@ -66,15 +69,42 @@ public final class RoadProfile {
             t[i] = depth[i] > p.shallowFill ? h[1] + 2 : depth[i] > 0 ? h[1] : h[0];
             if (i > 0) dist[i] = dist[i - 1] + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
         }
-        // RD-3: wide water (a run at least grandSpan long) gets a deck navClearance above the surface so boats pass under the arches
-        if (!p.mut(RoadParams.MUT_LOW_DECK))
+        // RD-3: wide water (a run at least grandSpan long) gets a deck navClearance above the surface so boats pass under the arches.
+        // Round 12 (screenshots: a tall bridge ending in the air beside a node on an island; a deck 60 up for kilometres along a coast,
+        // 2655 blocks without touching down): water runs closer than two approach ramps are one crossing, tall only when it is mostly
+        // water (open water, not a road along the shore). The climb starts on the land the edge has before its node aprons and goes
+        // on over the water where that land is short; what is left in the middle is the navigable channel. Only a channel of at least
+        // grandSpan is raised (the grade then builds the ramps down to both shores), so the road reaches its nodes on the ground;
+        // otherwise the water is crossed low, like any other bridge.
+        if (!p.mut(RoadParams.MUT_LOW_DECK)) {
+            double ramp = p.navClearance / p.maxGrade;
+            List<int[]> runs = new ArrayList<>();
             for (int i = 0; i < n; ) {
                 if (depth[i] <= p.shallowFill) { i++; continue; }
                 int j = i;
                 while (j + 1 < n && depth[j + 1] > p.shallowFill) j++;
-                if (dist[j] - dist[i] + 1 >= p.grandSpan) for (int k = i; k <= j; k++) if (e.kind.length != n || e.kind[k] != RoadKind.GAP) t[k] = floor[k] + depth[k] + p.navClearance; // a ferry gap is not built: no climb to it
+                if (dist[j] - dist[i] + 1 >= p.grandSpan) runs.add(new int[]{i, j});
                 i = j + 1;
             }
+            for (int r = 0; r < runs.size(); ) {
+                int q = r;
+                double water = dist[runs.get(r)[1]] - dist[runs.get(r)[0]] + 1;
+                while (q + 1 < runs.size() && dist[runs.get(q + 1)[0]] - dist[runs.get(q)[1]] < 2 * ramp) { q++; water += dist[runs.get(q)[1]] - dist[runs.get(q)[0]] + 1; }
+                int ci = runs.get(r)[0], cj = runs.get(q)[1];
+                double span = dist[cj] - dist[ci] + 1;
+                double from = dist[ci], to = dist[cj];
+                if (!p.mut(RoadParams.MUT_TALL_ANYWHERE)) {
+                    from += Math.max(0, ramp - (dist[ci] - apronA));                 // climb left to do over the water
+                    to -= Math.max(0, ramp - (dist[n - 1] - dist[cj] - apronB));
+                }
+                boolean tall = p.mut(RoadParams.MUT_TALL_ANYWHERE) || water >= p.openWater * span && to - from + 1 >= p.grandSpan;
+                if (tall)
+                    for (int g = r; g <= q; g++)
+                        for (int k = runs.get(g)[0]; k <= runs.get(g)[1]; k++)
+                            if (dist[k] >= from && dist[k] <= to && (e.kind.length != n || e.kind[k] != RoadKind.GAP)) t[k] = floor[k] + depth[k] + p.navClearance; // a ferry gap is not built: no climb to it
+                r = q + 1;
+            }
+        }
         if (!p.mut(RoadParams.MUT_NO_GRADE)) {
             // narrow dips (gullies, canyons) are bridged at rim level rather than half-descended: morphological closing of the
             // target; narrow ridges no taller than a double cut are cut through: limited opening (Galin: bridges over dips, cuts through rises)
