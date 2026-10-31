@@ -247,7 +247,9 @@ public final class CampaignRoads {
      */
     static void detour(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, int zone, List<RoadVertex> vs, String why) {
         RoadGraph g = rd.graphs[zone];
-        if (g == null || g.signature != RoadGraph.signature(vs) || RoadGraph.older(g.signature, vs)) { rebuild(l, d, rd, zone, vs, why); return; }
+        // round 13 (log: a node moved, then the detour rebuilt the zone from scratch, 104 849 blocks): a changed vertex set is planned
+        // incrementally like any vertex change (edges to the moved node are retired by the planner); only a planner upgrade is fresh
+        if (g == null || RoadGraph.older(g.signature, vs)) { rebuild(l, d, rd, zone, vs, why); return; }
         RoadGraph previous = g.copy();
         int reach = PARAMS.halfWidth + 4 + Math.max(PARAMS.verge + Math.max(PARAMS.cutWiden + PARAMS.batterCols(), PARAMS.treeReach), PARAMS.treeReach + 1);
         RoadMask dropped = new RoadMask(), kept = new RoadMask();
@@ -372,8 +374,13 @@ public final class CampaignRoads {
 
     static boolean placedByRoads(ServerLevel l, BlockPos pos, BlockState s) {
         long k = pos.asLong();
-        int id = Block.getId(s);
-        for (CampaignRoadJournal j : JOURNALS) if (j != null && j.placed.get(k) == id) return true;
+        // round 13 (log 10-31: sections stopped at stone_brick_wall / lantern / stone_bricks at the posts and piers of the road built
+        // before): the same block, not the same state. A wall post connects to its lantern and neighbours, a lantern hangs or stands,
+        // so the exact state written seldom survives; the old road's own posts were taken for a player's build and routed round.
+        for (CampaignRoadJournal j : JOURNALS) {
+            if (j == null || !j.placed.containsKey(k)) continue;
+            if (Block.stateById(j.placed.get(k)).getBlock() == s.getBlock()) return true;
+        }
         return false;
     }
 

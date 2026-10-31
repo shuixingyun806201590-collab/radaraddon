@@ -46,6 +46,13 @@ public final class RoadParams {
      * profile are tunnelled under instead of climbed.
      */
     public int tunnelCover = 6, tunnelMaxRise = 48;
+    /** RD-3 round 13: a gap of at most this many samples between two bores, with earth over the roof, is bored too. */
+    public int tunnelGap = 24;
+    /**
+     * RD-3 round 13 (user: "the tunnel is too narrow, AI tanks cannot drive in, at least 8 wide"): clear half-width of a bore
+     * (pavement, shoulders and verge: 2 * tunnelHalf + 1 = 9 wide, as wide as the road outside), lining one column further out.
+     */
+    public int tunnelHalf = 4;
     /** RD-3 (screenshots: overhangs over the cut): an open cut is dug to the ground surface up to this height above the road (was 2×cutLimit+clearance = 16, leaving earth hanging over the road); deeper ground is a tunnel. */
     public int openCutMax = 40;
     public double tunnelWindow = 256;
@@ -187,7 +194,13 @@ public final class RoadParams {
             /** RD-3 round 11: tunnel cover is read (and cached) in chunks that are not loaded (build height = deep cover). */
             MUT_TRUST_UNLOADED = 27,
             /** RD-3 round 12: every wide water run is tall, also along a coast and where the ramps run into the node. */
-            MUT_TALL_ANYWHERE = 28;
+            MUT_TALL_ANYWHERE = 28,
+            /** RD-3 round 13: short gaps in the cover split a tunnel into pieces, each with its own portals. */
+            MUT_TUNNEL_GAPS = 29,
+            /** RD-3 round 13: a bore only pavement and shoulders wide (7), arch down to 4 at its sides, as before. */
+            MUT_NARROW_TUNNEL = 30,
+            /** RD-3 round 13: a water channel shorter than grandSpan is crossed low (round 12), not kept navClearance up. */
+            MUT_SHORT_CHANNEL_LOW = 31;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {
@@ -205,6 +218,11 @@ public final class RoadParams {
     }
 
     /** Shoulder columns of a ground road beyond the pavement (1 + verge). */
+    /** Clear half-width of a tunnel bore (round 13: tunnelHalf; the mutation restores pavement + shoulders). */
+    public int boreHalf() {
+        return mut(MUT_NARROW_TUNNEL) ? halfWidth + 1 : tunnelHalf;
+    }
+
     public int shoulders() {
         return mut(MUT_NARROW) ? 1 : 1 + verge;
     }
@@ -220,7 +238,7 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.openWater = openWater; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.batterReach = batterReach; p.townReach = townReach; p.wildFrom = wildFrom; p.lampReach = lampReach; p.lampSpacing = lampSpacing; p.portalLamps = portalLamps; p.restEvery = restEvery; p.retainDepth = retainDepth; p.retainHeight = retainHeight; p.vergePlants = vergePlants; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.openWater = openWater; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelGap = tunnelGap; p.tunnelHalf = tunnelHalf; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.batterReach = batterReach; p.townReach = townReach; p.wildFrom = wildFrom; p.lampReach = lampReach; p.lampSpacing = lampSpacing; p.portalLamps = portalLamps; p.restEvery = restEvery; p.retainDepth = retainDepth; p.retainHeight = retainHeight; p.vergePlants = vergePlants; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;
