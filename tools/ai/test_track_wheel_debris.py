@@ -793,13 +793,13 @@ def static_checks():
     now = _method(be, "public void repairRowNow()")
     out.append(("c.endGone = false;" in now and "instanceof ThrownWheelEntity w) w.discard();" in now, "/trackbreak repair 整排修好也捡回掉下的端轮"))
     shoe, flags = _method(be, "public double[] shoe()"), _method(be, "protected int trackFlags()") + _method(be, "private int goneLost(TrackBlockEntity l)")
-    out.append(("if (endGone) return TrackSlackEnd.shoe(kind, type, endDy, endDz);" in shoe
-                and "if (endGone) return TrackSlackEnd.shoeCaps(kind, type, endDy, endDz, skirt);" in be
-                and "| goneLost(l) | bogieRole();" in flags and "TrackSlackEnd.wheelless(kind, cellType(), endDy, endDz, bare) ? WheelCommand.TRACK_LOST : 0" in flags
+    out.append(("if (endGone) return TrackSlackEnd.shoe(kind, type, ld, endDz);" in shoe and "int ld = TrackPose.loopDy(endDy, dropPx);" in shoe
+                and "if (endGone) return TrackSlackEnd.shoeCaps(kind, type, TrackPose.loopDy(endDy, dropPx), endDz, skirt);" in be
+                and "| goneLost(l) | bogieRole();" in flags and "TrackSlackEnd.wheelless(kind, cellType(), TrackPose.loopDy(endDy, dropPx), endDz, bare) ? WheelCommand.TRACK_LOST : 0" in flags
                 and "if (be instanceof TrackBlockEntity t && t.endGone) return WheelTuning.STEP_ASSIST_MAX;" in be
                 and "else if (n == 1 && endGone && state == TrackDamage.OK) throwTrack(null);" in be
                 and "else if (slackMove >= TrackDamage.SLACK_THROW) throwTrack(null);" in be,
-                "H2 物理：端轮掉了那格的接地外形换成环带同一个折回圆、越障回到 1 格、没剩轮子的格不接地；单独一格整圈甩掉；诱导轮坏开 4 m 甩带照旧"))
+                "H2 物理（TU-1 A′ 端轮按环带系 dy = loopDy）：端轮掉了那格的接地外形换成环带同一个折回圆、越障回到 1 格、没剩轮子的格不接地；单独一格整圈甩掉；诱导轮坏开 4 m 甩带照旧"))
     rend, bones = _text(SRC / "client/TrackRenderer.java"), _text(WHEEL / "TrackBones.java")
     # M1 断轴骨骼由 TrackBones 定（臂对准断轴那段轴，test_track_assets 按模型几何核对）
     out.append(("if (p.type != TrackPose.MID && endGone) b.stub = front ? IDLER : SPROCKET;" in bones
