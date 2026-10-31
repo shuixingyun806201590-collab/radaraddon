@@ -1,20 +1,20 @@
-# WP-1 车轮 / 履带 / 起落架性能：整船地形列缓存、环带按 tick 求解、每船批量视觉同步
+# WP-1 车轮 / 履带 / 起落架性能：整船地形列缓存、环带按 tick 求解、每船批量视觉同步、物理线程接触求解
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
 - 状态：已审（Fable 审卡"修后开工"，10 条已改进本卡）→ 进行中
-- 来源：用户 10-31「话说我们的履带和起落架和车轮对于瓦尔基里的性能还能再优化吗」→ 回复列 4 项（实测数字见第 2 段）→ 用户「做123」（第 4 项 GeckoLib 逐块画履带板，等游戏内 spark 再定）
-- 执行：P1 / P2 = Claude Sonnet 5.5 / 中；P3 = Claude Sonnet 5.5 / 高（网络）。协调会话派子 agent，各一个工作树；允许替代：无
+- 来源：用户 10-31「话说我们的履带和起落架和车轮对于瓦尔基里的性能还能再优化吗」→ 回复列 4 项（实测数字见第 2 段）→ 用户「做123」（第 4 项 GeckoLib 逐块画履带板，等游戏内 spark 再定）→ 用户 10-31「影响物理帧数有没有优化呢」→ 协调实测物理线程，加 P4
+- 执行：P1 / P2 = Claude Sonnet 5.5 / 中；P3 = Claude Sonnet 5.5 / 高（网络）；P4 = Claude Sonnet 5.5 / 高（VS 物理线程）。协调会话派子 agent，各一个工作树；允许替代：无
 - 准入：能推送 GitHub；无 CBC jar → 全源码 javac 与基线逐文件比（配方见第 4 段末）；整包构建交 Grok
 - 审查：Claude Opus 5.5 / 最高（协调会话，不是执行会话；P3 碰网络协议）；审卡：Claude Fable 5.1（10-31，修后开工）；专责验收：无
-- 基线：`feat/wheel-perf`（= `integrate-20261014@bd547ad0` + 本卡）｜分支 `feat/wheel-perf-p1` / `-p2` / `-p3`，审后 `--no-ff` 进 `integrate-20261014`
+- 基线：`feat/wheel-perf`（= `integrate-20261014@bd547ad0` + 本卡）｜分支 `feat/wheel-perf-p1` / `-p2` / `-p3` / `-p4`，审后 `--no-ff` 进 `integrate-20261014`
 - 部署：本卡不部署；合入整合线后由 Grok 4.6 构建部署
 - 相关：[车轮](../../../工作经验/lessons/vs-wheels.md)、[履带](../../../工作经验/lessons/tracks.md)、[平衡肘 / 列缓存](../../../工作经验/lessons/track-bogie.md)、[服务端性能](../../../工作经验/lessons/server-perf-patches.md)（不许靠降同步频率 / 删字段省流量）、[网络容量](../../../工作经验/lessons/network-capacity.md)；技术卡已查，无
-- 不许碰：求解器与手感数值（`WheelVehicleSolver` / `WheelGround` 算式 / `WheelTuning`）；`TrackLoop` 几何（Python / JS 同式）；Registry ID、NBT 键、SavedData；主通道 `RadarAddonNetwork`；TR-5 链条（`TrackUnwind*` / `TrackChainPbd`）；`WheelColumnMemo`（仿真 PURE 与 `memoDiff` 门还在用，保留不删）
+- 不许碰：求解器与手感数值（`WheelVehicleSolver` / `WheelGround` 算式 / `WheelTuning`；P4 只许做结果逐位相同的提速）；`TrackLoop` 几何（Python / JS 同式）；Registry ID、NBT 键、SavedData；主通道 `RadarAddonNetwork`；TR-5 链条（`TrackUnwind*` / `TrackChainPbd`）；`WheelColumnMemo`（仿真 PURE 与 `memoDiff` 门还在用，保留不删）
 
 ## 1 目标与玩家可见结果
-画面、手感、声音与改前一致；行驶中的履带车服务端 tick 少扫方块，视野里的履带车客户端每帧少算环带，每辆车的同步包数降一个数量级。
+画面、手感、声音与改前一致；行驶中的履带车服务端 tick 少扫方块，视野里的履带车客户端每帧少算环带，每辆车的同步包数降一个数量级；VS 物理线程上履带车每步的接触求解变快（结果逐位相同），物理帧数受履带车拖累减轻。
 
 ## 2 已证事实（文件:行号；协调 10-31 离线基准，纯类，JDK 17；Fable 审卡核对）
 - 每个车轮 / 履带格 BE 每 tick 各采一条地形条带（`WheelBlockEntityBase.java:180-197`，静止 10 tick 一次，`:41`）。`groundProbe` 只在 `serverWheelTick`（`:192`，`:112` isLiveLevel 门）调，物理线程只读 `WheelSpec` 快照（`VsWheelInducer.java:47-48, 298-307`）。标准车轮 `groundProbe` 直接 `new WheelLevelProbe(level)`、没有列缓存（`:319-321`）；履带格每次新建一份 `WheelColumnMemo`（`TrackBlockEntity.java:305`）。
@@ -23,7 +23,7 @@
 - 客户端 `TrackRenderer.layoutLoop` 每帧每排调 `TrackLoop.of`（`TrackRenderer.java:173`）+ `links`（`:195`）：8 格重型 117 + 19 µs，12 格 ≈ 200 µs；静止也每帧重算。`renderCompression(partial)` = prevComp → dispComp 线性插值（`WheelBlockEntityBase.java:439`）。`dist` 依赖 `loop.length`（`TrackPlates.java:80-82`）。断带路径 `TrackUnwindView.java:114` 每帧经 `unwindLoop` 调 `TrackLoop.of`（`TrackBlockEntity.java:771`），本卡不动。
 - 同步：`syncVisuals`（`WheelBlockEntityBase.java:367-396`）压缩 / 转向 / 滚速（m/s，`spinRate = visRoll / radius`，`:424`）/ 收放 / 加长变了就 `sendData()`（Create 整份客户端 NBT），最短 2 tick、心跳 40 tick；履带排尾格变速箱 engine / load / gear 每 ≥ 5 tick（`TrackBlockEntity.java:462-480`），液气 hydroNow 变 > 0.03（`:1275`）。排尾格每次 `sendData` 都带 `TrackBeltPhase` + `TrackPlateDmg`（`:355-358`），客户端据此 `phaseSync` → `follow(…, PHASE_SNAP = 4)`（`:410, :594-603, :145`）；断带时带整份 `TrackUnwindData`（`:345-352`）。
 - 旧路径接收者：Create `sendData` → `ChunkHolder.broadcastChanges` → `ChunkMap.getPlayers`，VS TAIL mixin 补船区块观察者（`docs/ai/tasks/2026-10-28-rs1.md:18`、`server-perf-patches.md`）；`PacketDistributor.TRACKING_CHUNK` 走同一 `getPlayers`。
-- 物理线程 `WheelVehicleSolver.step`：坦克 12–20 格 47–74 µs / 次、飞机 3 轮 16 µs —— 本卡不动。
+- 物理线程 `WheelVehicleSolver.step`（`VsWheelInducer.applyForces` 每物理步每船一次）：**更正**——原写的 47–74 µs 是没压到地的；2 × 10 格重 / 轻型履带车静止压在平地上 1.80 / 1.59 ms / 步，半压在 1 格台阶上 0.75 ms / 步（60 Hz 物理 = 每辆每秒 45–108 ms 物理线程时间）。JFR：≈ 95% 在 `WheelGround.contactLine` 的二分（`BISECT_STEPS = 18`，`:23`、`:574-577`）→ 每步每格 3 条剖面 × 18 次 `shoeGap`（`:606-670`，外形每 6.25 cm 一个圆，`SHOE_STEP :44`）→ 每圆一次 `closest(s, y, reach)`（`:722-760`，窗口内逐段）+ `heightAt`。每步分配 38 KB（2.3 MB/s / 辆）。协调原型：二分只要符号，碰到第一个压进去的圆就返回（浮点加法单调 → 与取最小后再判逐位同值），落稳散列逐位相同，1.80 → 1.22 ms（重）、1.59 → 1.27 ms（轻）、台阶 0.75 → 0.48 ms。
 - 履带通道 `radaraddon:track` 协议 4，只有 id 2（C2S 修理，`TrackNetwork.java`）；`tools/ai/test_track_assets.py:924` 断言 `PROTOCOL = "4"`、`registerMessage(` 计 1、`PLAY_TO_SERVER` 计 1。
 
 ## 3 设计（定死）
@@ -49,6 +49,13 @@
 - 客户端：主线程 `enqueueWork`，按 pos 取已加载的 `WheelBlockEntityBase`（不加载区块，不在就丢），调与 `read(tag, true)` 同一个抽出来的赋值方法（NBT 路径与包路径共用）。语义照现状写死：首包（`clientSynced == false`）硬设 ext / gear，之后 ext 差 > 0.5 才硬设、gear `correctToward(g, d, 0.3)`（`WheelBlockEntityBase:589-603`）；板相位走与 `read` 同一条 `phaseSync`。`write(tag, true)` 照旧带全部字段（进视距 / 区块重载的首包仍是整份 NBT）。
 - 兼容：协议 5 → 双端同 jar（`AGENTS_DEV_ENV.md`）。`workspace.py` 的 `protocol_tokens`（`:185-192`）加履带通道一行。
 
+### P4 物理线程接触求解提速（结果逐位相同）
+- 范围：`WheelGround` 物理线程热路径（`contactLine` / `contact` / `contactWide` / `shoeGap` / `gap` / `closest` / `heightAt`）。**任何输入下 `WheelContact` 各字段与改前逐位相同**——不改算式、不改二分步数、不改外形圆的取法；物理手感、仿真数值一律不变。
+- ① 二分与"是否碰到"只需符号：加 `shoeClear(…, t, travel, jam, tol)`（同 `shoeGap` 的圆序与算式，逐圆判 `!(g + jam >= -tol)` 即返回 false），替换 `:556` 与 `:576` 两处；圆形轮 `gap` 的二分（`:459`）同理。证明写进注释：浮点加法对同一加数单调，`min(g) + jam >= -tol` ⟺ 每圆 `g + jam >= -tol`。
+- ② `closest(s, y, from, to)` 精确剪枝：先按原扫描顺序列出窗口内全部线段（含折点段、NaN 断开、两端延长段，端点与原循环逐一相同），再从 s 所在段向两侧展开，某侧线段的水平间隙² > 当前最优距离² 就停；选最优时按（距离², 原扫描序号）取最小（= 原循环"严格小于才换"的先到先得）。`segment` 的算式不动。
+- ③ 可选：去掉热路径每次调用的小数组分配（`closest` 的 best / 返回数组等），只许用调用方栈上 / 本次求解自有的缓冲，不许在 `WheelGround`（主线程建、物理线程读、仿真共用）上放可变共享缓冲。做不到逐位相同或线程安全就不做。
+- 明确不做：解析求根替代二分、改 `SHOE_STEP` / `BISECT_STEPS`、少算侧剖面——都会改数值，另卡。
+
 ## 4 验收（不许删改；要改先在卡上申请）
 P1
 - [ ] `WheelColumnCache` 单测：随机地形 + 随机采样序列（含 NaN、不同 y 范围、装载到 3/4 清空、换代），经缓存与直调底层逐值相同。
@@ -69,6 +76,12 @@ P3
 - [ ] 高频同步全部走批（`syncVisuals` + 变速箱 + 液气 + 排尾格相位），事件同步不变：调用点清单（文件:行号）写进结果段。
 - [ ] 客户端赋值与 NBT 路径共用一个方法（含 `clientSynced` / ext / gear / `phaseSync` 语义）；首包仍是整份 NBT。
 
+P4
+- [ ] 逐位相同：测试里放一份基线 `WheelGround`（`bd547ad0` 原样，改包名或类名）作对照，随机地形（平地 / 台阶 / 墙 / 坑 / 链条斜边 / 折点）× 随机姿态（含侧倾、俯仰、顶死 jam）× 轻重履带 / 标准轮 / 汽车胎 / 起落架，每次 `contact` 结果各字段逐位相同（≥ 10⁵ 组，含刻意构造的线段等距平局）；回归：把 ① 的判定故意改成"`min` 后再判"以外的错误写法（如 `g < -tol - jam`）时该测试能抓到差异。
+- [ ] 车轮类 7 个仿真全量输出与基线逐行相同（不只 FAIL 行；`test_track_sim.py` 用能打出全部指标值的方式比）。
+- [ ] 计时（同一台机、同一 JDK，前 / 后）：2 × 10 格重 / 轻履带车静止压平地、半压 1 格台阶、平地 3 m/s 行驶，3 轮飞机着陆滑跑；报 µs / 步与每步分配字节。重型静止平地目标 ≥ 2.5 倍。
+- [ ] 线程：没有新的跨线程可变状态（代码可查）。
+
 全部
 - [ ] 新类都是顶层类；无吞异常；新增静态状态停服清理。
 - [ ] 全源码 javac 与基线逐文件比无新增错误。配方：`$S/jdk/*/bin/javac -J-Dfile.encoding=UTF-8 -nowarn -proc:none -encoding UTF-8 -Xmaxerrs 100000 -cp "$(cat $S/mcenv/cp.txt)"`（`S=/tmp/claude-0/-home-user-radaraddon/cd10e8e8-7709-5003-8ccb-aa0d235e46fb/scratchpad`，`LC_ALL=C.UTF-8`，`@` 全部 `src/main/java/**/*.java`），基线 `integrate-20261014@bd547ad0` = 3681 错；拿不到类路径就写"未做"，不得报编译通过。
@@ -88,6 +101,7 @@ P3
 ## 6 结果（执行者填，各分项一段）
 
 ## 7 风险与未知
+- P3 协调定（10-31，看 P3 首版后）：批按船分组（同船各区块追踪者的并集，一船一包，超 256 条拆包），没绑船的照按区块；原卡按区块分组是写卡失误，车跨区块时包数到不了 5 倍。门不改。
 - P1：同一 tick 内被别处改掉的方块，后面的格最多晚 1 tick 看到（碾墙走 `terrainEpoch` 立刻失效；物理线程本来就晚 1 tick 拿条带）。车身俯仰时各格 ⌊yTop⌋ 不同，共用倍数低于水平时。
 - P3：旧客户端连新服务端会被 Forge 按协议拒绝（双端同 jar）；包丢在未加载区块由心跳补，最长 40 tick。`repairLast` 客户端无使用，批化不影响修理 HUD。
 
