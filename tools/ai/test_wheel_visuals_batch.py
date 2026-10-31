@@ -372,8 +372,11 @@ def contracts(root, verbose):
           and all(k in twr for k in ('"TrackHydroNow"', '"TrackBeltPhase"', '"TrackGear"', '"TrackEngine"', '"TrackLoad"', '"TrackShift"')),
           "write(tag, true) 仍带全部字段（首包 / 区块重载整份 NBT）")
 
-    check("TickEvent.Phase.END" in batch and "TickEvent.ServerTickEvent" in batch and "PacketDistributor.TRACKING_CHUNK" in batch
-          and "getChunkNow(" in batch and "ChunkPos.asLong(" in batch and "MAX_ENTRIES" in batch, "批：ServerTickEvent END 按（维度，区块）分组，TRACKING_CHUNK，getChunkNow，超 256 切包")
+    check("TickEvent.Phase.END" in batch and "TickEvent.ServerTickEvent" in batch and "getChunkNow(" in batch and "ChunkPos.asLong(" in batch
+          and "MAX_ENTRIES" in batch, "批：ServerTickEvent END flush，getChunkNow（没加载的区块丢这条），超 256 切包")
+    check("be.boundShipId()" in batch and "byShip" in batch and "chunkMap.getPlayers(" in batch and "PacketDistributor.PLAYER.with(" in batch
+          and "shipChunks" in batch and "PacketDistributor.TRACKING_CHUNK.with(" in batch and "byChunk" in batch,
+          "批按船分组：船上的格（维度，船 id）一组、接收者 = 各条目所在区块追踪者并集、每人一包（PLAYER）；不在船上的退回（维度，区块）+ TRACKING_CHUNK")
     statics = re.findall(r"private static final Map<[^;]*?= new \w+<>\(\);", batch)
     check(len(statics) == 2 and "onServerStopped" in batch and re.search(r"private static void clear\(\) \{\s*CELLS\.clear\(\);\s*LEVELS\.clear\(\);", batch)
           and re.search(r"onServerStopped\(ServerStoppedEvent event\) \{\s*clear\(\);", batch), "静态批（2 个表）停服清空，tick 末也清空")
@@ -541,11 +544,11 @@ def cell_blocks(scen, meta):
 
 
 def account(scen, tick_events, blocks, leaders, entry_size, nbt_size):
-    """所有 256 种摆放位置下的包数 / 字节。返回每个位置一组 (旧 BE 包, 旧 section 包, 旧 sendData 次数, 新批包, 旧字节, 新字节)。"""
+    """所有 256 种摆放位置下的包数 / 字节。返回每个位置一组 (旧 BE 包, 旧 section 包, 旧 sendData 次数, 新批包（每船每 tick 1 包）, 旧字节, 新字节, 单区块, 区块分组参考包数, ..)。"""
     rows = []
     for ox in range(16):
         for oz in range(16):
-            old_be = old_sec = old_calls = new_pk = old_bytes = new_bytes = ship_pk = ship_bytes = 0
+            old_be = old_sec = old_calls = new_pk = old_bytes = new_bytes = ship_pk = ship_bytes = chunk_pk = 0
             footprint = {((blk[0] + ox) >> 4, (blk[1] + oz) >> 4) for blk in blocks}
             for tick, evs in tick_events.items():
                 cells = {}
@@ -558,15 +561,16 @@ def account(scen, tick_events, blocks, leaders, entry_size, nbt_size):
                     x, z = blocks[c][0] + ox, blocks[c][1] + oz
                     chunks[(x >> 4, z >> 4)].append(c)
                 old_sec += len(chunks)  # 履带车 / 飞机都在同一个 y 段（64..79），一个区块一个 section
-                new_pk += len(chunks)
                 ship_pk += 1
                 ship_bytes += new_batch_packet([entry_size["leader" if c in leaders else "cell"] for c in cells])
+                chunk_pk += len(chunks)
                 for c in cells:
                     old_bytes += old_be_packet(nbt_size["leader" if c in leaders else "cell"])
                 for grp in chunks.values():
                     old_bytes += old_section_packet(len(grp))
-                    new_bytes += new_batch_packet([entry_size["leader" if c in leaders else "cell"] for c in grp])
-            rows.append((old_be, old_sec, old_calls, new_pk, old_bytes, new_bytes, len(footprint) == 1, ship_pk, ship_bytes))
+            # 新路径：每艘船每 tick 1 包（一个观察者；条目 ≤ 256），按船分组；chunk_pk = 上一版"每区块一包"的包数，只当参考
+            new_pk, new_bytes = ship_pk, ship_bytes
+            rows.append((old_be, old_sec, old_calls, new_pk, old_bytes, new_bytes, len(footprint) == 1, chunk_pk, ship_bytes))
     return rows
 
 
@@ -613,36 +617,30 @@ def sim_regression(root, javac, java, verbose, codec_m):
         # 旧路径数包口径（卡）：每次 sendData 一个 BE 包 + 每 tick 每 section 一个方块更新包。同一格同一 tick 的多次 sendData 在 blockChanged 的 ShortSet 里
         # 合并成一个 BE 包，所以主口径按"每 tick 不同的格数"（比"调用次数"保守）；卡口径（调用次数）另算最差摆放
         ratio = [(r[0] + r[1]) / r[3] for r in rows]
-        single = [(r[0] + r[1]) / r[3] for r in rows if r[6]]
         card = [(r[2] + r[1]) / r[3] for r in rows]
         bytes_ratio = [r[4] / r[5] for r in rows]
-        ship = [(r[0] + r[1]) / r[7] for r in rows]
+        chunk_ref = [(r[0] + r[1]) / r[7] for r in rows]  # 上一版"每区块一包"的比值，只当参考
         table[scen] = {
             "ticks": int(metrics[scen]["ticks"]), "vs": int(metrics[scen]["visualSyncs"]), "gs": int(metrics[scen].get("gearboxSyncs", 0)),
             "be": sum(r[0] for r in rows) / len(rows), "sec": sum(r[1] for r in rows) / len(rows), "calls": rows[0][2],
-            "new": sum(r[3] for r in rows) / len(rows), "newMin": min(r[3] for r in rows), "newMax": max(r[3] for r in rows),
-            "mean": sum(ratio) / len(ratio), "worst": min(ratio), "single": (sum(single) / len(single), min(single), len(single)) if single else None,
-            "cardWorst": min(card), "oldB": sum(r[4] for r in rows) / len(rows), "newB": sum(r[5] for r in rows) / len(rows), "bytesWorst": min(bytes_ratio),
-            "newLeOld": all(r[3] <= r[0] + r[1] for r in rows), "shipPk": rows[0][7], "shipMean": sum(ship) / len(ship),
-            "shipBytes": sum(r[8] for r in rows) / len(rows),
+            "new": rows[0][3], "mean": sum(ratio) / len(ratio), "worst": min(ratio), "cardWorst": min(card),
+            "oldB": sum(r[4] for r in rows) / len(rows), "newB": rows[0][5], "bytesWorst": min(bytes_ratio),
+            "newLeOld": all(r[3] <= r[0] + r[1] for r in rows),
+            "chunkMean": sum(chunk_ref) / len(chunk_ref), "chunkWorst": min(chunk_ref),
         }
     print()
-    print("  场景      tick 视觉同步 变速箱同步 | 旧 BE包 旧section包 合计 | 新批包 均值(最小-最大) | 包数比 均值 / 最差摆放 / 单区块摆放均值(占比) | 旧字节 新字节 字节比")
+    print("  场景      tick 视觉同步 变速箱同步 | 旧 BE包 旧section包(均值) 合计 | 新批包 | 包数比 均值 / 最差摆放 (卡口径最差) | 旧字节(均值) 新字节 字节比")
     for scen, t in table.items():
-        sg = f"{t['single'][0]:5.2f} ({t['single'][2]}/256)" if t["single"] else "  -  (0/256)"
-        print(f"  {scen:9s} {t['ticks']:4d} {t['vs']:8d} {t['gs']:9d} | {t['be']:7.1f} {t['sec']:9.1f} {t['be'] + t['sec']:6.1f} | {t['new']:6.1f} ({t['newMin']}-{t['newMax']}) "
-              f"| {t['mean']:5.2f} / {t['worst']:5.2f} / {sg} | {t['oldB']:7.0f} {t['newB']:6.0f} {t['oldB'] / t['newB']:6.2f}")
-    print("  （均值 / 最小 / 最大 = 车体在区块网格里 256 种摆放；旧 BE 包 = 每 tick 不同的发同步的格数；字节含包号 / 帧长 / 通道名，旧路径不含 Create 父类 NBT 字段 = 下界）")
+        print(f"  {scen:9s} {t['ticks']:4d} {t['vs']:8d} {t['gs']:9d} | {t['be']:7.1f} {t['sec']:9.1f} {t['be'] + t['sec']:7.1f} | {t['new']:5d} "
+              f"| {t['mean']:5.2f} / {t['worst']:5.2f} ({t['cardWorst']:5.2f}) | {t['oldB']:7.0f} {t['newB']:6.0f} {t['oldB'] / t['newB']:6.2f}")
+    print("  （均值 / 最差 = 车体在区块网格里 256 种摆放；旧 BE 包 = 每 tick 不同的发同步的格数；新 = 每 tick 每船 1 包（条目 ≤ 256，一个观察者）；"
+          "字节含包号 / 帧长 / 通道名，旧路径不含 Create 父类 NBT 字段 = 下界）")
     for scen, t in table.items():
-        print(f"  [参考，不是验收口径] {scen} 若按船一包（每 tick 最多 1 包，不分区块）：{t['shipPk']} 包 / 旧合计均值比 {t['shipMean']:.2f} 倍 / 新字节 {t['shipBytes']:.0f}")
+        print(f"  [参考] {scen} 上一版按区块分组：均值 {t['chunkMean']:.2f} 倍 / 最差 {t['chunkWorst']:.2f} 倍")
     for scen in ("tank_l5", "tank_h6", "tank_h10"):
         t = table[scen]
-        # 验收口径：车体整个落在一个区块里的摆放（一个区块一个批包 = 设计的最好情况）；跨区块摆放按区块数线性多出批包，只列数不进门（见卡结果段）
-        ok = t["single"] is not None and t["single"][1] > 5.0
-        check(ok, f"{scen} 履带车 10 s 颠簸：旧包数 > 新 5 倍（车体在一个区块内的摆放 {t['single'][2] if t['single'] else 0}/256 种："
-                  f"均值 {t['single'][0] if t['single'] else 0:.2f} 倍、最差 {t['single'][1] if t['single'] else 0:.2f} 倍）")
-        print(f"       {scen} 全部 256 种摆放：均值 {t['mean']:.2f} 倍、最差 {t['worst']:.2f} 倍（卡口径最差 {t['cardWorst']:.2f} 倍）"
-              + ("" if t["worst"] > 5.0 else "  <- 跨区块摆放低于 5 倍"))
+        check(t["worst"] > 5.0 and t["cardWorst"] > 5.0,
+              f"{scen} 履带车 10 s 颠簸：旧包数 > 新 5 倍（256 种摆放全部：均值 {t['mean']:.2f} 倍、最差 {t['worst']:.2f} 倍；卡口径最差 {t['cardWorst']:.2f} 倍）")
         check(t["bytesWorst"] > 1.0, f"{scen} 字节：新 < 旧（最差摆放旧 / 新 = {t['bytesWorst']:.2f}，均值 {t['oldB'] / t['newB']:.2f}）")
     t = table["plane"]
     check(t["worst"] >= 1.5 and t["newLeOld"] and t["cardWorst"] >= 1.5,

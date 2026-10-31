@@ -78,7 +78,7 @@ P3
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号：`feat/wheel-perf-p3` HEAD（P3；提交号见执行者回报）
 - [x] 编译通过（P3：全源码 javac 3681 错 = 基线，命令 / 结果见 P3 结果段）
-- [x] 相关测试全跑，各自通过数；失败照实写（P3：见 P3 结果段，含 5 倍门口径待裁定）
+- [x] 相关测试全跑，各自通过数；失败照实写（P3：见 P3 结果段；按船分组后 5 倍门所有摆放都过）
 - [x] 回归测试在旧代码上失败（P3：旧代码 FAILED 15 / 19，见 P3 结果段）
 - [x] 无吞异常；新增静态状态在停服 / 换存档时清理（P3）
 - [x] 协议 / 存档键 / 注册 ID：P3 履带通道协议 4 → 5、加 id 3；其余未改
@@ -91,16 +91,16 @@ P3
 执行：Claude Sonnet 5.5 / 高；分支 `feat/wheel-perf-p3`（基线 309149d7）。不构建 jar、不部署。
 
 **改了什么**
-- 新类（全顶层）：`network/WheelVisualEntry`（纯数据）、`network/WheelVisualsCodec`（纯 Java，`ByteBuffer`，量化 / 编解码 / 上限 256）、`network/WheelVisualsPacket`（S2C 薄壳）、`vehicle/wheel/WheelVisualBatch`（服务端批：`ServerTickEvent` END 按（维度，区块）分组、每组一包 `TRACKING_CHUNK`、`getChunkNow` 取不到丢这条、超 256 切包、停服清空）、`client/WheelVisualsClient`（主线程按已加载客户端区块 / 已有方块实体查，`ChunkStatus.FULL, false` + `EntityCreationType.CHECK`，不加载区块、不创建 BE）。
+- 新类（全顶层）：`network/WheelVisualEntry`（纯数据）、`network/WheelVisualsCodec`（纯 Java，`ByteBuffer`，量化 / 编解码 / 上限 256）、`network/WheelVisualsPacket`（S2C 薄壳）、`vehicle/wheel/WheelVisualBatch`（服务端批：`ServerTickEvent` END flush；**按船分组**（见下"裁定"）：船上的格按（维度，船 id）一组，接收者 = 该船各条目所在区块的 `chunkMap.getPlayers(chunkPos, false)` 并集，每人一包 `PacketDistributor.PLAYER`；不在船上的格按（维度，区块）一组 `TRACKING_CHUNK`；`getChunkNow` 取不到的区块丢这条、超 256 切包、停服清空）、`client/WheelVisualsClient`（主线程按已加载客户端区块 / 已有方块实体查，`ChunkStatus.FULL, false` + `EntityCreationType.CHECK`，不加载区块、不创建 BE）。
 - 协议：`TrackNetwork` 4 → 5，加 id 3 = `WheelVisualsPacket`（`PLAY_TO_CLIENT`），类注释记了"协议 5"一行；主通道不动。
 - 服务端：`syncVisuals` 的判定 / 阈值 / `SYNC_MIN_TICKS = 2` / `SYNC_HEARTBEAT_TICKS = 40`、变速箱（≥5 tick，0.06 / 0.15）、液气（0.03）一字未改，只把 `sendData()` 换成 `queueVisualSync()`（登记进本 tick 的批；登记不上才退回 `sendData`）。批里存方块实体本身，flush 时才取值（与原来 `sendData` 在广播时才序列化同口径；同格一 tick 登记几次只发一条）。排尾格的板相位随它的任一进批条目走（`fillTrackVisuals`：`isLeader() && plates != null`）。
 - 客户端：从 `read(tag, true)` 抽出 `applyClientVisuals`（`clientSynced` 首包硬设 ext / gear、之后 ext 差 > 0.5 才硬设、gear `correctToward(g, d, 0.3)`、`clientSynced = true`、wantDown / visComp / visSteer / visRoll / visContact）；NBT 路径和批包路径（`applyVisualEntry`）同调它。履带格的三段（液气 `setHydroNow`、变速箱 `applyClientGearbox`、相位 `acceptPhase` → `phaseSync`）同样 NBT 与批包共用。`write(tag, true)` 照旧带全部字段，首包 / 区块重载仍是整份 NBT。
 - 工具：`test_track_assets.py:924` 协议锁改 `"5"`、`registerMessage(` 计 2、`PLAY_TO_SERVER` 1、`PLAY_TO_CLIENT` 1（只改值 + 补 id 3 一项，没删检查）；`workspace.py` `protocol_tokens` 加 `track`（`context` 现在打 `track=5`）；新 `tools/ai/test_wheel_visuals_batch.py`（43 项）。
 - 编码（每条）：long pos + flags 字节 + comp short（0.1 mm）+ steer short（1e-4 rad）+ roll short（0.01 m/s，饱和）；按 flags 的可选段：gear / door 各 1 字节（/255）、ext short（1 mm）、hydro short（1 mm）、变速箱 engine / load 各 1 字节（/255）+ 档位 byte、板相位 float。普通履带格 17 B、排尾格 24 B、起落架轮 19 B；包头 u16 条数。
 
-**与卡的两处补充（请审查者裁定）**
-1. 排尾格正在展开断带链条（`unwind != null`）时，`TrackBlockEntity.queueVisualSync` 退回整份 `sendData`：旧路径下客户端靠高频 NBT 里的 `TrackUnwindData` 跟服务端铺板（`unwindSync`），批包不带它；断带是稀有状态，量很小。卡没提，是我为不丢旧行为加的；不要可以删（`TrackBlockEntity.queueVisualSync` 整个覆写）。
-2. 包数验收口径见下表"履带车 > 5 倍"一条——**5 倍门只在车体整个落在一个区块里时过，跨区块摆放不过**，需要裁定口径。
+**审查裁定（协调会话，已采纳）**
+1. 批改成**按船分组**（卡的"按区块"是卡作者的设计错误，5 倍门按原样、所有摆放都要过）：船上的格用 `boundShipId()`（flush 时取）；接收者 = 该船各条目所在（`getChunkNow` 非空）区块的追踪者并集，每人一包，跨条目可能是超集，客户端对没有的方块实体直接丢；不在船上的格仍按区块 + `TRACKING_CHUNK`。原因（代码注释里也写了）：旧 `sendData` 发给每个区块各自的追踪者，VS 给船的各船坞区块补的就是这艘船的观察者。
+2. 批准的补充：排尾格展开断带链条（`unwind != null`）时 `queueVisualSync` 退回整份 `sendData`（客户端靠 `TrackUnwindData` 跟铺板）；`WheelVisualBatch.add` 登记不上退回 `sendData`；条目 flush 时才取值、同格同 tick 合并；超 256 条切包。
 
 **调用点清单（文件:行，改后行号；括号内是卡初稿里的旧行号）**
 - 进批（3 处）：`WheelBlockEntityBase:396`（`syncVisuals`，旧 395）、`TrackBlockEntity:530`（`syncGearbox`，旧 478）、`TrackBlockEntity:1329`（`stepHydro`，旧 1277）；排尾格板相位随排尾格的条目走（`TrackBlockEntity.fillTrackVisuals`）。
@@ -109,34 +109,35 @@ P3
 - `test_wheel_visuals_batch.py` 把这两份清单（5 + 17）当契约检查：多一处少一处都会红。
 
 **包数 / 字节（`test_wheel_visuals_batch.py`，同一份判定喂两条路径）**
-方法：履带车 = `TrackSimProbe` 在颠簸路上（每 8 m 一道 2 m 宽的 0.25 / 0.125 m 横坎，6 m/s，4-6 s 两侧转速差 ±8% 的小转弯）开 10 s（200 个 20 Hz tick；先 1 s 预热同步状态）；飞机 = `GearSimProbe` 20 t、下沉 3.0 m/s、40 m/s 接地、1 s 后满刹到停（198 tick）。逐 tick 按源码同式（阈值字面量由测试核对没变）复现每格的 `syncVisuals` / `syncGearbox` 判定；同一批判定分别数旧路径（每 tick 每个不同的发同步的格 1 个 `ClientboundBlockEntityDataPacket` + 每 tick 每有变动的 section 1 个方块更新包；同格同 tick 的多次 `sendData` 在 `blockChanged` 的 ShortSet 里合并，所以比"每次调用一个"保守；按卡的"每次调用"口径算，最差摆放 2.53 / 2.65 / 3.17 / 2.00 倍）和新路径（每 tick 每区块 1 个批包）。车体在区块网格里摆放不同包数不同，256 种摆放（x、z 各 0..15）全算。
+方法：履带车 = `TrackSimProbe` 在颠簸路上（每 8 m 一道 2 m 宽的 0.25 / 0.125 m 横坎，6 m/s，4-6 s 两侧转速差 ±8% 的小转弯）开 10 s（200 个 20 Hz tick；先 1 s 预热同步状态）；飞机 = `GearSimProbe` 20 t、下沉 3.0 m/s、40 m/s 接地、1 s 后满刹到停（198 tick）。逐 tick 按源码同式（阈值字面量由测试核对没变）复现每格的 `syncVisuals` / `syncGearbox` 判定；同一批判定分别数旧路径（每 tick 每个不同的发同步的格 1 个 `ClientboundBlockEntityDataPacket` + 每 tick 每有变动的 section 1 个方块更新包；同格同 tick 的多次 `sendData` 在 `blockChanged` 的 ShortSet 里合并，所以比"每次调用一个"保守；按卡的"每次调用"口径算见"卡口径最差"列）和新路径（每 tick 每船 1 个批包，一个观察者；包数与观察者人数无关，旧新两条路径对每个观察者各发一份）。车体在区块网格里摆放不同旧路径的 section 包数不同，256 种摆放（x、z 各 0..15）全算。
 
-| 场景 | tick | 视觉同步 / 变速箱同步 | 旧 BE 包 | 旧 section 包 | 旧合计 | 新批包（均值，最小-最大） | 旧 / 新：一区块摆放（占比） | 旧 / 新：256 摆放均值 / 最差 | 旧字节 | 新字节 | 字节比 |
+| 场景 | tick | 视觉同步 / 变速箱同步 | 旧 BE 包 | 旧 section 包（均值） | 旧合计 | 新批包 | 旧 / 新：256 摆放均值 / **最差** | 卡口径最差 | 旧字节 | 新字节 | 字节比 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 履带 2×5 格（轻，8 t） | 200 | 827 / 60 | 864 | 255.5 | 1119.5 | 255.5（190-579） | **5.55**（156/256） | 4.75 / 2.49 | 464 779 | 21 798 | 21.3 |
-| 履带 2×6 格（重，30 t） | 200 | 947 / 68 | 981 | 280.3 | 1261.3 | 280.3（189-615） | **6.19**（132/256） | 4.99 / 2.60 | 526 397 | 24 346 | 21.6 |
-| 履带 2×10 格（重，60 t） | 200 | 1439 / 78 | 1491 | 343.0 | 1834.0 | 343.0（198-699） | **8.53**（84/256） | 6.05 / 3.13 | 794 177 | 34 414 | 23.1 |
-| 飞机 3 轮 | 198 | 223 / 0 | 223 | 132.1 | 355.1 | 132.1（85-223） | 3.62（108/256） | **2.90 / 2.00** | 59 071 | 7 142 | 8.3 |
+| 履带 2×5 格（轻，8 t） | 200 | 827 / 60 | 864 | 255.5 | 1119.5 | 190 | 5.89 / **5.55** | 5.67 | 464 779 | 20 378 | 22.8 |
+| 履带 2×6 格（重，30 t） | 200 | 947 / 68 | 981 | 280.3 | 1261.3 | 189 | 6.67 / **6.19** | 6.37 | 526 397 | 22 368 | 23.5 |
+| 履带 2×10 格（重，60 t） | 200 | 1439 / 78 | 1491 | 343.0 | 1834.0 | 198 | 9.26 / **8.53** | 8.66 | 794 177 | 31 270 | 25.4 |
+| 飞机 3 轮 | 198 | 223 / 0 | 223 | 132.1 | 355.1 | 85 | 4.18 / **3.62** | 3.62 | 59 071 | 6 107 | 9.7 |
 
-（旧 BE 包 / section 包 / 新批包是 256 种摆放的均值；"旧 / 新"是 (旧 BE + 旧 section) / 新批包 的逐摆放比值再取均值 / 最差。）
+（"旧 / 新"= (旧 BE + 旧 section) / 新批包，逐摆放比值取均值 / 最差。上一版"按区块分组"的同口径数字：履带 4.75 / 4.99 / 6.05（最差 2.49 / 2.60 / 3.13）、飞机 2.90（最差 2.00），测试里仍列为参考。）
 - 字节：旧 = 包号 + 帧长 + 坐标 + BE 类型 + 源码 `write()` 里的真实键名按 NBT 二进制格式（履带普通格 507 B / 28 键、排尾格 552 B / 30 键、起落架 242 B / 15 键；Create 父类字段按 0 计 = 下界）+ section / 方块更新包（单变动 13 B，多变动 8 + 条数 + 4 B/条）；新 = 帧长 + 包号 + 通道名 + 编号字节 + u16 + 条目。字节比 8-23 倍（最差摆放：履带 16-19 倍、飞机 6.5 倍）。
-- **履带车 > 5 倍**：只在车体整个落在一个区块里的摆放过（上表加粗：5.55 / 6.19 / 8.53）；跨区块摆放批包数随区块数线性增，256 种摆放的均值 4.75 / 4.99 / 6.05（前两个 < 5）、最差摆放 2.49 / 2.60 / 3.13（< 5）。原因：每 tick 约 4-7 个格发同步（每格约 2.8 tick 一次），新路径每 tick 至少 1 个区块包、跨区块时 2-4 个。**这条在测试里按"一区块摆放"过（`test_wheel_visuals_batch.py` 里明写），其余摆放照实列出，是否接受这个口径请审查者裁定**；若要求任意摆放都 > 5，需要把分组改成"每船一包"（不分区块，每 tick 最多 1 包：参考值旧 / 新 5.9 / 6.7 / 9.3 倍，测试里列了，不是验收口径），但那要假设 VS 对同一艘船的各船坞区块观察者一致——这是卡里定死的分组，我没改，等裁定。"同步包数降一个数量级"在这段录制里没有达到（最好 8.5 倍）。
-- **飞机 ≥ 1.5 倍且新 ≤ 旧**：256 种摆放全部过（最差 2.00 倍；新 ≤ 旧每种摆放都成立）。
+- **履带车 > 5 倍**：256 种摆放**全部**过（最差 5.55 / 6.19 / 8.53，均值 5.89 / 6.67 / 9.26）；2×5 轻车最差只有 5.55，余量不大（每 tick 约 4.5 个格发同步）。"同步包数降一个数量级"仍没达到（最好 9 倍）。
+- **飞机 ≥ 1.5 倍且新 ≤ 旧**：256 种摆放全部过（最差 3.62 倍；新 ≤ 旧每种摆放都成立）。
+- 字节比 9.6-25 倍（最差摆放：履带 22.8-25.4、飞机 9.6）。
 
 **测试数（本地：Python 3.13 / 仿真用系统 JDK 21 编译运行；全源码 javac 用卡配方里的 JDK 17）**
-- `test_wheel_visuals_batch.py`：43 / 43 通过（源码契约 18；`WheelVisualsCodec` 往返 15：2000 包 × ≤256 条随机，量化最大误差 comp 5e-5 / steer 5e-5 / roll 0.005 / gear 0.00196 / ext 5e-4 / hydro 5e-4 / engine 0.00196 / load 0.00196，均 < 各阈值 1/10；饱和 comp ±3.2767、roll ±327.67 等；NaN / Inf 编 0；257 / 1000 / 65535 条解码拒绝、截断 / 空包拒绝、256 条接受、编码 257 条抛异常；包数 / 字节 10）。
-- `test_track_assets.py`：618 / 618。`test_track_sim.py --jobs 3`：FAILED 47 / 9974，47 条 FAIL 行与基线逐条相同（排序后 diff 为空）。六个车轮仿真：`vs_wheel_sim` 116、`landing_gear_sim` 302、`car_tire_sim` 350、`deck_wheel_sim` 40、`emals_sim` 217、`arrest_sim` 114 项全过。`workspace.py check` PASS。
-- 新测试在旧代码（`origin/feat/wheel-perf` 的 network / vehicle/wheel / client 目录，`--src`）上 FAILED 15 / 19（协议、批、共用赋值、顶层类等；编解码类不存在所以往返与包数回归没法跑）。
+- `test_wheel_visuals_batch.py`：44 / 44 通过（源码契约 19；`WheelVisualsCodec` 往返 15：2000 包 × ≤256 条随机，量化最大误差 comp 5e-5 / steer 5e-5 / roll 0.005 / gear 0.00196 / ext 5e-4 / hydro 5e-4 / engine 0.00196 / load 0.00196，均 < 各阈值 1/10；饱和 comp ±3.2767、roll ±327.67 等；NaN / Inf 编 0；257 / 1000 / 65535 条解码拒绝、截断 / 空包拒绝、256 条接受、编码 257 条抛异常；包数 / 字节 10）。
+- `test_track_assets.py`：618 / 618。`test_track_sim.py --jobs 3`：FAILED 47 / 9974，47 条 FAIL 行与基线逐条相同（排序后 diff 为空）。六个车轮仿真：`vs_wheel_sim` 116、`landing_gear_sim` 302、`car_tire_sim` 350、`deck_wheel_sim` 40、`emals_sim` 217、`arrest_sim` 114 项全过。`workspace.py check` PASS。（以上全部在按船分组改完后重跑。）
+- 新测试在旧代码（`origin/feat/wheel-perf` 的 network / vehicle/wheel / client 目录，`--src`）上 FAILED 16 / 20（协议、批、共用赋值、顶层类等；编解码类不存在所以往返与包数回归没法跑）。
 - 全源码 javac（卡的配方，`LC_ALL=C.UTF-8`，4978 个文件，类路径含 Forge 47.2.0 mapped jar，`PacketDistributor` / `NetworkEvent` / `TickEvent` / `ChunkStatus` 都解析）：3681 错 = 基线 3681，按（文件，消息）多重集合与基线 `jc_integ-base.log` 完全相同；新增 / 改动文件 0 错（首轮 3682：`WheelVisualsClient` 里多余的 `instanceof LevelChunk` 模式，已修）。`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突。
 
 **编译通过 / 仿真已跑 / 运行待验**
 - 编译通过：全源码 javac 与基线逐文件无新增错（没有 CBC jar，整包构建交 Grok）。
 - 仿真已跑：编解码往返、包数 / 字节回归（用仿真物理结果 + 源码同式判定数包，不是真实网络）、上面各车轮仿真。
-- 运行待验（交整合卡）：真实多人下另一玩家看到的减震 / 转向 / 轮转 / 液气 / 换挡声 / 履带板走动与改前一致；进视距 / 重进区块不跳；VS 船区块观察者对 `TRACKING_CHUNK` 批包的覆盖（和旧 `sendData` 同一条 `ChunkMap.getPlayers` 路径，但没实机验）；几辆坦克视野内的帧时间 / 带宽。
+- 运行待验（交整合卡）：真实多人下另一玩家看到的减震 / 转向 / 轮转 / 液气 / 换挡声 / 履带板走动与改前一致；进视距 / 重进区块不跳；按船分组下 `chunkMap.getPlayers` 并集对 VS 船观察者的覆盖（旧 `sendData` 走同一条 `ChunkMap.getPlayers`，但没实机验；一个船的各区块观察者不同时是超集，客户端丢没有的 BE）；几辆坦克视野内的帧时间 / 带宽。
 
 **语义风险（请审查者看）**
 - 量化：visComp 等旧路径是 float（≈1e-7），现在 comp 0.1 mm、steer 1e-4 rad、roll 0.01 m/s、gear / door / engine / load 1/255、ext / hydro 1 mm；全部 < 阈值 1/10，客户端平滑（`dispComp` 追 `visComp` 等）不受影响。液气到位那一包 hydroNow 与目标最多差 0.5 mm（之后任何整份 NBT 会拿回精确值）。
-- 时序：旧 `sendData` 在下一 tick 开头的区块广播时发出，批包在本 tick 的 `ServerTickEvent` END 发出，早 0-1 tick；同 tick 内先后到达的整份 NBT 与批包都含终态，顺序不影响结果。
+- 时序：旧 `sendData` 在下一 tick 开头的区块广播时发出，批包在本 tick 的 `ServerTickEvent` END 发出，早 0-1 tick；按船分组后同 tick 内各玩家收到的是同一份条目；同 tick 内先后到达的整份 NBT 与批包都含终态，顺序不影响结果。
 - 批包先于首包 NBT 到的格会被当首包（`clientSynced == false` → 硬设 ext / gear）；批包没带的段（弹射器状态、`TrackPlateDmg` 等）只由事件类 NBT 更新，批包不碰。客户端区块 / BE 还没有的条目直接丢（心跳 ≤ 40 tick 补）。
 - 旧路径每次高频 NBT 顺带刷新的 Create 父类字段、`TrackRepairDone/Need`、`TrackUnwindData` 等不再随批更新；它们的变化点都有自己的事件类 `sendData`（已查：修理进度 `repairTick`、受损、断带状态变化），展开断带期间走上面的退路。
 - 批里存方块实体引用，tick 末清空，flush 时跳过已 `isRemoved()` / 换了世界的；停服（`ServerStoppedEvent`）清空。`WheelVisualsPacket.warned` 是"丢包只记一次日志"的进程内标志，不是世界状态，不随停服重置。
