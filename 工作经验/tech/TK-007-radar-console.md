@@ -603,4 +603,5 @@ Parts: list<compound> { Cell(b), Type(s), W(b), H(b), State(compound), Label(s) 
 - **按耗时的预算**：`DisplayTexturePool.CRT_BUDGET_NS` = 每 16 ms 时间片 2 ms（与原 3 块上限同时生效），超了留到下一片——屏多时只是刷新变慢，帧数不掉；新贴图首帧不受限但计入。
 - **近看档只给正对着看的屏**：`ConsoleCrtGate.decide(..., gazed, ...)`，视线离屏中心 ≤ ~16°（`GAZE_DOT` 0.96）且 ≤ 5 格才升 640 档，旁边几块保持常规分辨率但照常动画。
 - 测试：`test_console_crt` 298 项（+ 视线 / 时间预算 / 泛光邻点），变异 18/18（+ 4）；全部 `test_console*.py` 过。运行待验：游戏内贴近整台火控席时的帧数（F3 / 帧时间）。
+- **摇杆改鼠标操控（10-31 用户：按住拖难控）**：新 `client/console/ConsoleStickCapture`：右键摇杆进入，`EoMouseInput.capture` 最先问它——占用时鼠标转向（度，已含灵敏度）记成偏转（`FULL_DEG` 25° 推满，右 / 上为正，夹 ±1，鼠标停杆停），视角不动；每 tick 一包 `STICK_TO`；右键（`InputEvent.InteractionKeyMappingTriggered` 用键，取消）退出并回中，占用中左键被吃掉；开界面 / 离面板 > 8 格 / 断电 / 部件没了自动退出。删掉原 holdKind 4 拖动。协议、服务端不变。测试 `test_console_stick.py`（16 项 + 接线静态检查，变异 6/6）；手感运行待验。
 
