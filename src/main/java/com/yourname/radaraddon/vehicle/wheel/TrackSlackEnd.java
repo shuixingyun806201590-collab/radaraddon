@@ -45,7 +45,8 @@ public final class TrackSlackEnd {
 	 */
 	public static double reach(WheelKind kind, boolean front, int dy, int dz) {
 		int y = TrackPose.clampDy(dy), z = TrackPose.clampDz(dz);
-		int key = ((kind.ordinal() * 2 + (front ? 1 : 0)) * 64 + (y - TrackPose.END_DY_MIN)) * 64 + z;
+		int ny = TrackPose.END_DY_MAX - TrackPose.END_DY_MIN + 1, nz = TrackPose.END_DZ_MAX - TrackPose.END_DZ_MIN + 1;
+		int key = ((kind.ordinal() * 2 + (front ? 1 : 0)) * ny + (y - TrackPose.END_DY_MIN)) * nz + (z - TrackPose.END_DZ_MIN);
 		Double v = REACH.get(key);
 		if (v != null) return v;
 		double d = solveReach(kind, front, y, z);

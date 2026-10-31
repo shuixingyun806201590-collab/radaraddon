@@ -42,9 +42,13 @@ public final class TrackLoopCache {
 	private final double[][] rest = {new double[0], new double[0]};
 	private int solves, countSolves, exactSolves;
 	private boolean blend, exact;
-	/** 块数缓存（只由 kind / 格数 / 两端端轮偏移决定）。 */
+	/**
+	 * 块数缓存（只由 kind / 格数 / 两端端轮偏移决定）。两端偏移逐个比（原来 31 进制散列：dy 有 35 档、超过 31，不同偏移会撞成同一个键，
+	 * 如 (dyF, 0, 32, dzR) 与 (dyF, 1, 1, dzR)，块数不重算）。
+	 */
 	private WheelKind countKind;
-	private int countCells = -1, countKey, count;
+	private int countCells = -1, count;
+	private final int[] countEnds = new int[4];
 
 	public TrackLoopCache() {
 		this(JUMP_PX);
@@ -163,13 +167,16 @@ public final class TrackLoopCache {
 	}
 
 	private void ensureCount(WheelKind k, int n, int dyF, int dzF, int dyR, int dzR) {
-		int key = (((dyF * 31 + dzF) * 31 + dyR) * 31) + dzR;
-		if (countKind == k && countCells == n && countKey == key) return;
+		int[] e = countEnds;
+		if (countKind == k && countCells == n && e[0] == dyF && e[1] == dzF && e[2] == dyR && e[3] == dzR) return;
 		count = TrackLoop.linkCount(k, n, dyF, dzF, dyR, dzR);
 		countSolves++;
 		countKind = k;
 		countCells = n;
-		countKey = key;
+		e[0] = dyF;
+		e[1] = dzF;
+		e[2] = dyR;
+		e[3] = dzR;
 	}
 
 	private boolean sameShape() {
