@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Compile real road ownership boundary and section builder against a loaded-world API double; check orchestration wiring.
+This is not a Forge runtime test. The pure async snapshot gate is exercised in road_checks.py.
+"""
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT=Path(__file__).resolve().parents[2]
+PACKAGE='com.yourname.radaraddon.campaign'
+STUB={
+'net.minecraft.core.BlockPos':'''public class BlockPos{protected int x,y,z;public BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}public long asLong(){return ((long)(x&0x3ffffff)<<38)|((long)(z&0x3ffffff)<<12)|(y&4095);}public boolean equals(Object o){return o instanceof BlockPos p&&x==p.x&&y==p.y&&z==p.z;}public int hashCode(){return java.util.Objects.hash(x,y,z);}public static class MutableBlockPos extends BlockPos{public MutableBlockPos(){super(0,0,0);}public MutableBlockPos set(int x,int y,int z){this.x=x;this.y=y;this.z=z;return this;}}}''',
+'net.minecraft.core.Direction':'''public class Direction{public enum Axis{X,Y,Z}}''',
+'net.minecraft.tags.BlockTags':'''public class BlockTags{public static final String LOGS="log",LEAVES="leaves",FLOWERS="flower",SAPLINGS="sapling",SNOW="snow",CORALS="coral",CORAL_PLANTS="coral_plant",WALL_CORALS="wall_coral";}''',
+'net.minecraft.world.level.levelgen.Heightmap':'''public class Heightmap{public enum Types{MOTION_BLOCKING_NO_LEAVES}}''',
+'net.minecraft.world.level.block.Property':'''public record Property<T>(T value){}''',
+'net.minecraft.world.level.block.Block':'''public class Block{public final String id;public Block(String id){this.id=id;}public net.minecraft.world.level.block.state.BlockState defaultBlockState(){return new net.minecraft.world.level.block.state.BlockState(this);}}''',
+'net.minecraft.world.level.block.LiquidBlock':'''public class LiquidBlock extends Block{public LiquidBlock(){super("water");}}''',
+'net.minecraft.world.level.block.FallingBlock':'''public class FallingBlock extends Block{public FallingBlock(){super("gravel");}}''',
+'net.minecraft.world.level.block.LeavesBlock':'''public class LeavesBlock extends Block{public LeavesBlock(){super("leaves");}public static final Property<Boolean> PERSISTENT=new Property<>(false);}''',
+'net.minecraft.world.level.block.RotatedPillarBlock':'''public class RotatedPillarBlock extends Block{public RotatedPillarBlock(){super("log");}public static final Property<net.minecraft.core.Direction.Axis> AXIS=new Property<>(net.minecraft.core.Direction.Axis.Y);}''',
+'net.minecraft.world.level.block.Blocks':'''public class Blocks{public static final Block AIR=new Block("air"),DIRT=new Block("dirt"),COARSE_DIRT=new Block("coarse_dirt"),OAK_LOG=new RotatedPillarBlock(),GRAVEL=new FallingBlock(),SEAGRASS=new Block("seagrass"),TALL_SEAGRASS=new Block("tall_seagrass"),KELP=new Block("kelp"),KELP_PLANT=new Block("kelp_plant"),SEA_PICKLE=new Block("sea_pickle"),BAMBOO=new Block("bamboo"),VINE=new Block("vine"),COCOA=new Block("cocoa");}''',
+'net.minecraft.world.level.block.state.BlockState':'''import net.minecraft.world.level.block.*;public record BlockState(Block block){public boolean is(Block b){return block==b;}public boolean is(String tag){return block.id.contains(tag);}public boolean isAir(){return block==Blocks.AIR;}public boolean canBeReplaced(){return isAir();}public Fluid getFluidState(){return new Fluid(!(block instanceof LiquidBlock));}public Block getBlock(){return block;}public boolean hasProperty(Object p){return false;}public <T>T getValue(Property<T> p){return p.value();}public record Fluid(boolean empty){public boolean isEmpty(){return empty;}}}''',
+'net.minecraft.world.level.chunk.LevelChunk':'''import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;public class LevelChunk{final ServerLevel level;public LevelChunk(ServerLevel l){level=l;}public net.minecraft.world.level.block.state.BlockState getBlockState(BlockPos p){level.reads++;return level.world.getOrDefault(p,p.getY()<65?net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState():net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());}public int getHeight(Object t,int x,int z){return 64;}}''',
+'net.minecraft.server.level.ServerLevel':'''import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.world.level.block.state.BlockState;public class ServerLevel{public Map<BlockPos,BlockState> world=new HashMap<>();public Set<Long> owned=new HashSet<>();public int reads;public boolean loaded=true;public int getMinBuildHeight(){return 0;}public int getMaxBuildHeight(){return 320;}public Source getChunkSource(){return new Source(this);}public record Source(ServerLevel level){public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return level.loaded?new net.minecraft.world.level.chunk.LevelChunk(level):null;}}}''',
+'com.yourname.radaraddon.vs2.VS2ReflectionHelper':'''public class VS2ReflectionHelper{public static boolean isShipyardClaimChunk(net.minecraft.server.level.ServerLevel l,int x,int z){return false;}}''',
+PACKAGE+'.CampaignVillages':'''public class CampaignVillages{public static boolean owns(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.owned.contains(p.asLong());}}''',
+PACKAGE+'.CampaignProtection':'''public class CampaignProtection{public static boolean locked(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}}''',
+PACKAGE+'.CampaignBases':'''public class CampaignBases{public static boolean clearable(net.minecraft.world.level.block.state.BlockState s){return true;}}''',
+PACKAGE+'.CampaignRoads':'''public class CampaignRoads{public static boolean placedByRoads(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s){return false;}}''',
+PACKAGE+'.CampaignRoadStyle':'''public class CampaignRoadStyle{public static String name(net.minecraft.world.level.block.state.BlockState s){return s.getBlock().id;}}'''
+}
+STUB.update({
+'com.yourname.radaraddon.RadarAddonMod':'''public class RadarAddonMod{public static final Log LOGGER=new Log();public static class Log{public void info(String s,Object... args){}}}''',
+'it.unimi.dsi.fastutil.ints.IntArrayList':'''public class IntArrayList extends java.util.ArrayList<Integer>{public int getInt(int i){return get(i);}public int removeInt(int i){return remove(i);}}''',
+'it.unimi.dsi.fastutil.longs.LongOpenHashSet':'''public class LongOpenHashSet extends java.util.HashSet<Long>{}''',
+'net.minecraft.world.level.ChunkPos':'''public class ChunkPos{public static long asLong(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}}''',
+PACKAGE+'.CampaignRoadJournal':'''public class CampaignRoadJournal{public void keep(net.minecraft.core.BlockPos p){}public void note(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState before,net.minecraft.world.level.block.state.BlockState after){}}''',
+PACKAGE+'.CampaignRoads':'''public class CampaignRoads{public static int obstacles;public static void obstacle(net.minecraft.server.level.ServerLevel l,int zone,int x,int z){obstacles++;}public static boolean placedByRoads(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s){return false;}}''',
+PACKAGE+'.CampaignRoadStyle':'''public class CampaignRoadStyle{static final net.minecraft.world.level.block.Block PAVEMENT=new net.minecraft.world.level.block.Block("road");public static String name(net.minecraft.world.level.block.state.BlockState s){return s.getBlock().id;}public static int style(net.minecraft.server.level.ServerLevel l,int x,int y,int z){return 0;}public static net.minecraft.world.level.block.state.BlockState block(int style,int kind,int x,int y,int z,int lateral,int sea){return kind==5?net.minecraft.world.level.block.Blocks.AIR.defaultBlockState():PAVEMENT.defaultBlockState();}}'''
+})
+STUB['net.minecraft.world.level.block.Block']=STUB['net.minecraft.world.level.block.Block'].replace('public final String id;', 'public static final int UPDATE_CLIENTS=2,UPDATE_KNOWN_SHAPE=16,UPDATE_SUPPRESS_DROPS=32,UPDATE_ALL=3;public final String id;')
+STUB['net.minecraft.server.level.ServerLevel']=STUB['net.minecraft.server.level.ServerLevel'].replace('public int reads;', 'public int reads,writes,ownedWrites;public int getSeaLevel(){return 63;}public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos p){return getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4).getBlockState(p);}public boolean setBlock(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s,int flags){if(owned.contains(p.asLong()))ownedWrites++;world.put(new net.minecraft.core.BlockPos(p.getX(),p.getY(),p.getZ()),s);writes++;return true;}')
+HARNESS='''package com.yourname.radaraddon.campaign;
+import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.level.block.*;import com.yourname.radaraddon.campaign.road.*;
+public final class RoadRuntimeCheck{
+ static int count;static void check(boolean value,String why){count++;if(!value)throw new AssertionError(why);}
+ public static void main(String[] args)throws Exception{
+  ServerLevel l=new ServerLevel();BlockPos at=new BlockPos(0,64,0);l.owned.add(at.asLong());l.world.put(at,Blocks.COARSE_DIRT.defaultBlockState());CampaignRoadGround g=new CampaignRoadGround(l);
+  check(g.classify(0,64,0)==RoadGroundProbe.KEEP,"owned natural dirt is protected");
+  l.world.put(at,Blocks.AIR.defaultBlockState());check(g.classify(0,64,0)==RoadGroundProbe.KEEP,"demolished owned AIR remains a tombstone");
+  check(g.lastKeep().startsWith("kept")&&g.lastKeepX()==0&&g.lastKeepZ()==0,"owned block feeds exact obstacle coordinate");
+  check(g.classify(1,64,0)==RoadGroundProbe.NATURAL,"unowned natural ground remains buildable");check(g.classify(1,65,0)==RoadGroundProbe.AIR,"unowned air remains buildable");
+  int reads=l.reads;l.loaded=false;check(g.classify(0,64,0)==RoadGroundProbe.KEEP&&l.reads==reads,"unloaded chunks are never read");l.loaded=true;
+  l.world.put(at,Blocks.OAK_LOG.defaultBlockState());check(!g.tree(0,64,0),"owned tree cannot be felled");l.owned.clear();check(g.tree(0,64,0),"natural unowned tree can be felled");
+  l.world.put(at,Blocks.GRAVEL.defaultBlockState());l.owned.add(at.asLong());check(!g.falls(0,64,0),"owned falling material cannot be replaced");l.owned.clear();check(g.falls(0,64,0),"natural gravel still supported");
+  l.world.put(at,Blocks.AIR.defaultBlockState());l.owned.add(at.asLong());RoadLine line=new RoadLine();line.n=1;line.x=new int[]{0};line.y=new int[]{65};line.z=new int[]{0};line.kind=new byte[]{0};line.dx=new float[]{1};line.dz=new float[]{0};int[] writes={0};
+  check(!RoadSection.ops(line,0,new RoadParams(),g,1,(x,y,z,k,lat)->writes[0]++),"actual section rejects owned AIR tombstone");check(writes[0]==0,"owned section emits no partial overwrite");
+  ServerLevel late=new ServerLevel();RoadGraph graph=new RoadGraph();RoadEdge e=new RoadEdge();e.id=1;e.a=0;e.b=1;e.state=RoadEdge.PLANNED;e.px=new int[]{0,24};e.pz=new int[]{0,0};e.py=new int[]{65,65};e.kind=new byte[]{0,0};graph.edges.add(e);
+  CampaignRoadBuilder builder=new CampaignRoadBuilder(0,new RoadParams());builder.reset(graph);CampaignRoadJournal journal=new CampaignRoadJournal();CampaignRoadGround lateGround=new CampaignRoadGround(late);boolean[] dirty={false};
+  check(builder.tick(late,graph,journal,lateGround,1,dirty)==1,"first tick constructs exactly its one-block budget");
+  var opsField=CampaignRoadBuilder.class.getDeclaredField("curOps");opsField.setAccessible(true);int[] ops=(int[])opsField.get(builder);var indexField=CampaignRoadBuilder.class.getDeclaredField("curIndex");indexField.setAccessible(true);int start=indexField.getInt(builder);BlockPos newlyOwned=null;
+  for(int i=start;i<ops.length/5;i++)if(ops[i*5+3]!=RoadKind.OP_CLEAR){newlyOwned=new BlockPos(ops[i*5],ops[i*5+1],ops[i*5+2]);break;}
+  check(newlyOwned!=null,"actual builder retains queued section operations across ticks");late.world.put(newlyOwned,Blocks.AIR.defaultBlockState());late.owned.add(newlyOwned.asLong());
+  builder.tick(late,graph,journal,lateGround,1000,dirty);
+  check(late.ownedWrites==0&&late.getBlockState(newlyOwned).isAir(),"actual builder protects ownership acquired after section preflight");
+  check(CampaignRoads.obstacles>0&&e.blockedSections>0,"actual builder feeds late owner back to bounded rerouting");
+  System.out.println("real RoadGround + RoadSection + RoadBuilder checks="+count+" PASS");
+ }
+}'''
+
+def run(mutant=None):
+    with tempfile.TemporaryDirectory(prefix='campaign-road-runtime-') as tmp:
+        tmp=Path(tmp)
+        files=[]
+        for name,body in STUB.items():
+            p=tmp/Path(name.replace('.','/')+'.java');p.parent.mkdir(parents=True,exist_ok=True);p.write_text('package '+name.rsplit('.',1)[0]+';'+body);files.append(p)
+        base=ROOT/'src/main/java/com/yourname/radaraddon/campaign'
+        ground=(base/'CampaignRoadGround.java').read_text()
+        if mutant=='ground':ground=ground.replace('if (CampaignVillages.owns(level, pos)) return keep("kept campaign owned", s);','')
+        p=tmp/'CampaignRoadGround.java';p.write_text(ground);files.append(p)
+        builder=(base/'CampaignRoadBuilder.java').read_text()
+        if mutant=='builder':builder=builder.replace('if (CampaignVillages.owns(l, pos)) {','if (false) {')
+        p=tmp/'CampaignRoadBuilder.java';p.write_text(builder);files.append(p)
+        p=tmp/'RoadRuntimeCheck.java';p.write_text(HARNESS);files.append(p)
+        files+=sorted((base/'road').glob('*.java'))
+        subprocess.run(['javac','-encoding','UTF-8','-d',str(tmp/'classes'),*map(str,files)],check=True)
+        return subprocess.run(['java','-cp',str(tmp/'classes'),PACKAGE+'.RoadRuntimeCheck'],capture_output=True,text=True)
+
+def guard_mutation():
+    with tempfile.TemporaryDirectory(prefix='campaign-road-guard-') as tmp:
+        tmp=Path(tmp);core=ROOT/'src/main/java/com/yourname/radaraddon/campaign/road'
+        guard=(core/'RoadPlanGuard.java').read_text().replace('return vertices == RoadGraph.signature(currentVertices) && Arrays.deepEquals(roots, sorted(currentRoots));','return true;')
+        changed=tmp/'RoadPlanGuard.java';changed.write_text(guard)
+        sources=[p for p in sorted(core.glob('*.java')) if p.name!='RoadPlanGuard.java']+[changed]
+        sources+=sorted((ROOT/'tools/ai/road-tests').glob('*.java'))
+        subprocess.run(['javac','-encoding','UTF-8','-d',str(tmp/'classes'),*map(str,sources)],check=True)
+        result=subprocess.run(['java','-cp',str(tmp/'classes'),'RoadNodeBranchChecks','--check'],capture_output=True,text=True)
+        assert result.returncode!=0 and 'async snapshot: unit seated while worker ran rejects stale result' in result.stdout,result.stdout+result.stderr
+
+def main():
+    base=ROOT/'src/main/java/com/yourname/radaraddon/campaign'
+    roads=(base/'CampaignRoads.java').read_text();finish=roads[roads.index('private static void finishJob'):roads.index('static String rebuild')]
+    assert finish.index('j.guard.accepts')<finish.index('rd.put('),'snapshot must be rechecked before result publication'
+    assert 'REPLAN_REQUIRED[j.zone] = true' in finish and 'RoadPlanGuard.retryAt' in finish
+    assert 'REPLAN_REQUIRED[zone] && vs.size() >= 2) rebuild' in roads,'stale snapshots require fresh rebuild, never old-edge reuse'
+    builder=(base/'CampaignRoadBuilder.java').read_text();write=builder[builder.index('while (curIndex < curCount'):]
+    assert write.index('CampaignVillages.owns(l, pos)')<write.index('journal.note('),'ownership recheck must precede every write'
+    assert 'CampaignRoads.obstacle(l, zone, x, z)' in write and 'if (curOps == null) continue;' in write
+    journal=(base/'CampaignRoadJournal.java').read_text();assert journal.count('if (CampaignVillages.owns(l, p) || mine == null')==2,'undo and teardown both preserve owned positions'
+    result=run();print(result.stdout,end='');print(result.stderr,end='');assert result.returncode==0
+    mutant=run('ground');assert mutant.returncode!=0 and 'owned natural dirt is protected' in mutant.stderr,mutant.stdout+mutant.stderr
+    mutant=run('builder');assert mutant.returncode!=0 and 'actual builder protects ownership acquired after section preflight' in mutant.stderr,mutant.stdout+mutant.stderr
+    guard_mutation()
+    print('mutations caught: ownership-before-AIR, actual queued-write, async acceptance (3/3); acceptance/write/undo wiring assertions PASS')
+
+if __name__=='__main__':main()

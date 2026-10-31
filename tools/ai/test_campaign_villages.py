@@ -40,6 +40,7 @@ STUB={
 'com.yourname.radaraddon.campaign.CampaignUnit':'''public class CampaignUnit{public boolean retired;public CampaignKind kind=new CampaignKind();public net.minecraft.world.phys.Vec3 pos=new net.minecraft.world.phys.Vec3(0,65,0);public boolean alive(){return true;}}''',
 'com.yourname.radaraddon.campaign.CampaignSavedData':'''public class CampaignSavedData{public long clock;public boolean enabled=true,paused=false;public final java.util.Map<Integer,CampaignNode> nodes=new java.util.LinkedHashMap<>();public final java.util.Map<Integer,CampaignUnit>units=new java.util.HashMap<>();public final TestConfig config=new TestConfig();}''',
 'com.yourname.radaraddon.campaign.TestConfig':'''public class TestConfig{public double roads=1;public double get(String k){return roads;}}''',
+'com.yourname.radaraddon.campaign.CampaignFortifications':'''public class CampaignFortifications{public static boolean tick(net.minecraft.server.level.ServerLevel l,CampaignSavedData d,CampaignVillageData v){return false;}}''',
 'com.yourname.radaraddon.campaign.CampaignBases':'''public class CampaignBases{public static double nearFlat(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 v){return 0;}public static int extent(CampaignKind k){return 7;}}''',
 'com.yourname.radaraddon.campaign.CampaignBudget':'''public class CampaignBudget{public static boolean take(){return true;}}''',
 'com.yourname.radaraddon.campaign.CampaignVehicles':'''public class CampaignVehicles{public static boolean vehicle(CampaignKind k){return false;}}''',
@@ -146,7 +147,7 @@ def main():
   for name,body in STUB.items():
    p=src/(name.replace('.','/')+'.java');p.parent.mkdir(parents=True,exist_ok=True);p.write_text('package '+name.rsplit('.',1)[0]+';\n'+body)
   pkg=Path('com/yourname/radaraddon/campaign')
-  production=['CampaignVillageLayout','CampaignVillageLink','CampaignVillageSite','CampaignVillageWrite','CampaignVillageData','CampaignVillageTemplate','CampaignVillages']
+  production=['CampaignBatterySite','CampaignVillageLayout','CampaignVillageLink','CampaignVillageSite','CampaignVillageWrite','CampaignVillageData','CampaignVillageTemplate','CampaignVillages']
   for n in production:
    p=src/pkg/(n+'.java');text=(ROOT/'src/main/java'/pkg/(n+'.java')).read_text()
    if os.environ.get('VILLAGE_DEBUG') and n=='CampaignVillages':text=text.replace('if(++s.attempt>=9)', 'System.err.println("REJECT slot="+s.slot+" attempt="+s.attempt+" at "+Thread.currentThread().getStackTrace()[2]);if(++s.attempt>=9)')
@@ -161,6 +162,8 @@ def main():
    assert baseline.returncode==0,baseline.stderr
    source=(ROOT/'src/main/java'/pkg/(name+'.java')).read_text();assert before in source,case
    mutated=source.replace(before,after)
+   # R3 adds a second global ownership guard. Break both layers to exercise the original late-spur no-repair invariant.
+   if case=='late_spur':mutated=mutated.replace('!CampaignVillageData.get(l).owned.contains(p.asLong())&&','')
    if case=='road_height':mutated=mutated.replace('Math.abs(surface(l,x,z)-roadY)<=1','true')
    p=src/pkg/(name+'.java');p.write_text(mutated);mout=tmp/('mutation-'+case)
    r=subprocess.run([str(JDK/'bin/javac'),'-proc:none','-encoding','UTF-8','-cp',str(out)+os.pathsep+CP,'-d',str(mout),str(p)],capture_output=True,text=True);assert r.returncode==0,r.stderr

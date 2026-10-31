@@ -21,6 +21,7 @@ public final class CampaignVillages {
     public static void tick(ServerLevel l,CampaignSavedData campaign){
         if(!VS2ReflectionHelper.isLiveMinecraftLevel(l)||l.dimension()!=Level.OVERWORLD||!campaign.enabled||campaign.paused)return;
         CampaignVillageData data=CampaignVillageData.get(l);
+        if(CampaignFortifications.tick(l,campaign,data))return; // a single 64-write allowance shared by works and compounds
         // Round-robin selection; one site per tick, one full plot preflight per second globally.
         List<CampaignNode> nodes=new ArrayList<>(campaign.nodes.values());if(nodes.isEmpty())return;
         int start=(int)Math.floorMod(campaign.clock/200,nodes.size());
@@ -213,9 +214,9 @@ public final class CampaignVillages {
         }
     }
     private static BlockPos world(int cx,int y,int cz,CampaignVillageTemplate t,int x,int dy,int z,int q){int[] r=CampaignVillageLayout.rotate(x-t.width/2,z-t.depth/2,q);return new BlockPos(cx+r[0],y+dy,cz+r[1]);}
-    private static LevelChunk chunk(ServerLevel l,int x,int z){if(VS2ReflectionHelper.isShipyardClaimChunk(l,x>>4,z>>4))return null;return l.getChunkSource().getChunkNow(x>>4,z>>4);}
-    private static BlockState state(ServerLevel l,BlockPos p){LevelChunk c=chunk(l,p.getX(),p.getZ());return c==null?null:c.getBlockState(p);}
-    private static int surface(ServerLevel l,int x,int z){LevelChunk c=chunk(l,x,z);return c==null?Integer.MIN_VALUE:c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;}
+    static LevelChunk chunk(ServerLevel l,int x,int z){if(VS2ReflectionHelper.isShipyardClaimChunk(l,x>>4,z>>4))return null;return l.getChunkSource().getChunkNow(x>>4,z>>4);}
+    static BlockState state(ServerLevel l,BlockPos p){LevelChunk c=chunk(l,p.getX(),p.getZ());return c==null?null:c.getBlockState(p);}
+    static int surface(ServerLevel l,int x,int z){LevelChunk c=chunk(l,x,z);return c==null?Integer.MIN_VALUE:c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;}
     private static boolean forbidden(ServerLevel l,CampaignSavedData d,int x,int z){
         if(CampaignRoadQuery.isPlanned(l,x,z)||CampaignRoadQuery.isRoad(l,x,z))return true;
         for(CampaignUnit u:d.units.values())if(!u.retired&&u.alive()&&!u.kind.mobile()&&!CampaignVehicles.vehicle(u.kind)){
@@ -225,8 +226,8 @@ public final class CampaignVillages {
     }
     static boolean naturalGround(BlockState s){return s.is(BlockTags.DIRT)||s.is(BlockTags.SAND)||s.is(Blocks.STONE)||s.is(Blocks.GRAVEL)||s.is(Blocks.CLAY)||s.is(Blocks.SNOW_BLOCK)||s.is(Blocks.TERRACOTTA)||s.is(Blocks.DEEPSLATE);}
     private static boolean soft(BlockState s){return s.getFluidState().isEmpty()&&(s.isAir()||s.canBeReplaced()&&!s.is(BlockTags.LEAVES));}
-    private static boolean replaceable(ServerLevel l,CampaignSavedData d,BlockPos p,BlockState s){
-        return !s.hasBlockEntity()&&!CampaignProtection.locked(l,p)&&!CampaignTerrain.protectedArea(l,p.getX(),p.getZ())
+    static boolean replaceable(ServerLevel l,CampaignSavedData d,BlockPos p,BlockState s){
+        return !CampaignVillageData.get(l).owned.contains(p.asLong())&&!s.hasBlockEntity()&&!CampaignProtection.locked(l,p)&&!CampaignTerrain.protectedArea(l,p.getX(),p.getZ())
                 &&!forbidden(l,d,p.getX(),p.getZ())&&s.getFluidState().isEmpty()&&(soft(s)||naturalGround(s));
     }
 }

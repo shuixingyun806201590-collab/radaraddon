@@ -31,4 +31,6 @@ final class CampaignRoadLevelTerrain implements RoadTerrain {
     }
 
     @Override public boolean blocked(int x, int z) { return area.blocked(x, z); }
+
+    @Override public double[][] nodeObstacles() { return area.nodeObstacles.toArray(new double[0][]); }
 }

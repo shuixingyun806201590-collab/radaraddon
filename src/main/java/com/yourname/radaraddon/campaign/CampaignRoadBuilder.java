@@ -143,7 +143,7 @@ final class CampaignRoadBuilder {
                     setDone(e, section);
                     dirty[0] = true;
                     stopWhy.put(e.id, "#" + section + " (" + line.x[section * RoadSection.SECTION] + "," + line.z[section * RoadSection.SECTION] + ") " + ground.lastKeep());
-                    if (ground.lastKeep().startsWith("kept")) CampaignRoads.obstacle(l, zone, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION]);
+                    if (ground.lastKeep().startsWith("kept")) CampaignRoads.obstacle(l, zone, ground.lastKeepX(), ground.lastKeepZ());
                     if (e.blockedSections <= 3) RadarAddonMod.LOGGER.info("Campaign road {} zone {} section {} stopped: a kept block in its footprint near {},{} ({})", e.id, zone, section, line.x[section * RoadSection.SECTION], line.z[section * RoadSection.SECTION], ground.lastKeep());
                     continue;
                 }
@@ -165,6 +165,13 @@ final class CampaignRoadBuilder {
                 curIndex++;
                 scanned++;
                 pos.set(x, y, z);
+                // The section may span many ticks: a village/fortification journal can acquire this position after preflight.
+                if (CampaignVillages.owns(l, pos)) {
+                    CampaignRoads.obstacle(l, zone, x, z);
+                    e.blockedSections++; blockedTotal++; setDone(e, curSection); dirty[0] = true;
+                    curOps = null;
+                    break;
+                }
                 if (CampaignProtection.locked(l, pos)) continue;
                 BlockState cur = l.getBlockState(pos);
                 BlockState want = CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z, curOps[o + 4], sea);
@@ -178,6 +185,7 @@ final class CampaignRoadBuilder {
                     if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++;
                 }
             }
+            if (curOps == null) continue;
             if (curIndex >= curCount) {
                 setDone(e, curSection);
                 mark(line, curSection);

@@ -1,215 +1,1647 @@
 {
-  "source": "CampaignVillageLayout.java (javac executed)",
+  "source": "CampaignVillageLayout / CampaignBatteryLayout (javac executed)",
+  "fixture": "world seed12 / node0; gentle RoadPlanner terrain; exact production candidates and directional score helper",
+  "roadParams": {
+    "halfWidth": 2,
+    "shoulders": 2,
+    "sceneryClear": 8
+  },
+  "coordinates": "World X/Z; world Y baseline64. rootY is first air; fort anchorY is natural surface minus one. quarter0=-Z,1=+X,2=+Z,3=-X.",
   "plans": {
     "PAC_0": {
       "type": "PAC",
       "variant": 0,
       "name": "防空阵地",
-      "subtitle": "指挥、通信与警戒 / 紧凑围合院区",
+      "subtitle": "分散火力阵位 / 集中保障院区",
       "pieces": [
         [
           "compound_pac_0",
-          0,
-          78,
-          0
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "RADAR",
+            "index": 0,
+            "root": [
+              -23,
+              63,
+              -17
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "fixed_array/patriot",
+            "modelYawDegrees": null,
+            "extent": 4,
+            "padRadius": 8,
+            "fortification": "fort_sensor",
+            "sensor": true
+          },
+          {
+            "role": "PAC2",
+            "index": 0,
+            "root": [
+              27,
+              65,
+              -14
+            ],
+            "quarter": 0,
+            "preferredQuarter": 1,
+            "model": "patriot_launcher_pac2",
+            "modelYawDegrees": 180,
+            "extent": 7,
+            "padRadius": 6,
+            "fortification": "fort_launcher",
+            "sensor": false
+          },
+          {
+            "role": "PAC3",
+            "index": 0,
+            "root": [
+              4,
+              66,
+              29
+            ],
+            "quarter": 0,
+            "preferredQuarter": 2,
+            "model": "patriot_launcher_pac3_mse",
+            "modelYawDegrees": 180,
+            "extent": 7,
+            "padRadius": 6,
+            "fortification": "fort_launcher",
+            "sensor": false
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 6,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "PAC_1": {
       "type": "PAC",
       "variant": 1,
       "name": "防空阵地",
-      "subtitle": "指挥、通信与警戒 / 紧凑围合院区",
+      "subtitle": "分散火力阵位 / 集中保障院区",
       "pieces": [
         [
           "compound_pac_1",
-          78,
-          0,
-          3
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "RADAR",
+            "index": 0,
+            "root": [
+              -23,
+              63,
+              -17
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "fixed_array/patriot",
+            "modelYawDegrees": null,
+            "extent": 4,
+            "padRadius": 8,
+            "fortification": "fort_sensor",
+            "sensor": true
+          },
+          {
+            "role": "PAC2",
+            "index": 0,
+            "root": [
+              27,
+              65,
+              -14
+            ],
+            "quarter": 0,
+            "preferredQuarter": 1,
+            "model": "patriot_launcher_pac2",
+            "modelYawDegrees": 180,
+            "extent": 7,
+            "padRadius": 6,
+            "fortification": "fort_launcher",
+            "sensor": false
+          },
+          {
+            "role": "PAC3",
+            "index": 0,
+            "root": [
+              4,
+              66,
+              29
+            ],
+            "quarter": 0,
+            "preferredQuarter": 2,
+            "model": "patriot_launcher_pac3_mse",
+            "modelYawDegrees": 180,
+            "extent": 7,
+            "padRadius": 6,
+            "fortification": "fort_launcher",
+            "sensor": false
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 5,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "PAC_2": {
       "type": "PAC",
       "variant": 2,
       "name": "防空阵地",
-      "subtitle": "指挥、通信与警戒 / 紧凑围合院区",
+      "subtitle": "分散火力阵位 / 集中保障院区",
       "pieces": [
         [
           "compound_pac_2",
-          0,
-          -78,
+          -60,
+          -60,
           2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "RADAR",
+            "index": 0,
+            "root": [
+              -23,
+              63,
+              -17
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "fixed_array/patriot",
+            "modelYawDegrees": null,
+            "extent": 4,
+            "padRadius": 8,
+            "fortification": "fort_sensor",
+            "sensor": true
+          },
+          {
+            "role": "PAC2",
+            "index": 0,
+            "root": [
+              27,
+              65,
+              -14
+            ],
+            "quarter": 0,
+            "preferredQuarter": 1,
+            "model": "patriot_launcher_pac2",
+            "modelYawDegrees": 180,
+            "extent": 7,
+            "padRadius": 6,
+            "fortification": "fort_launcher",
+            "sensor": false
+          },
+          {
+            "role": "PAC3",
+            "index": 0,
+            "root": [
+              4,
+              66,
+              29
+            ],
+            "quarter": 0,
+            "preferredQuarter": 2,
+            "model": "patriot_launcher_pac3_mse",
+            "modelYawDegrees": 180,
+            "extent": 7,
+            "padRadius": 6,
+            "fortification": "fort_launcher",
+            "sensor": false
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 4,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "DEPOT_0": {
       "type": "DEPOT",
       "variant": 0,
       "name": "装备保障基地",
-      "subtitle": "维修车库、军需与医务 / 共享硬化场坪",
+      "subtitle": "维修车库与共享硬化场坪",
       "pieces": [
         [
           "compound_depot_0",
-          0,
-          78,
-          0
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "ENGINEER",
+            "index": 0,
+            "root": [
+              27,
+              65,
+              -14
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:smithing_table",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "ENGINEER",
+            "index": 1,
+            "root": [
+              4,
+              66,
+              29
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:smithing_table",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 6,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "DEPOT_1": {
       "type": "DEPOT",
       "variant": 1,
       "name": "装备保障基地",
-      "subtitle": "维修车库、军需与医务 / 共享硬化场坪",
+      "subtitle": "维修车库与共享硬化场坪",
       "pieces": [
         [
           "compound_depot_1",
-          78,
-          0,
-          3
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "ENGINEER",
+            "index": 0,
+            "root": [
+              27,
+              65,
+              -14
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:smithing_table",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "ENGINEER",
+            "index": 1,
+            "root": [
+              4,
+              66,
+              29
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:smithing_table",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 5,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "DEPOT_2": {
       "type": "DEPOT",
       "variant": 2,
       "name": "装备保障基地",
-      "subtitle": "维修车库、军需与医务 / 共享硬化场坪",
+      "subtitle": "维修车库与共享硬化场坪",
       "pieces": [
         [
           "compound_depot_2",
-          0,
-          -78,
+          -60,
+          -60,
           2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "ENGINEER",
+            "index": 0,
+            "root": [
+              27,
+              65,
+              -14
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:smithing_table",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "ENGINEER",
+            "index": 1,
+            "root": [
+              4,
+              66,
+              29
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:smithing_table",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 4,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "STRIKE_0": {
       "type": "STRIKE",
       "variant": 0,
       "name": "战区指挥基地",
-      "subtitle": "作战值勤、营房与勤务 / 同一院区",
+      "subtitle": "作战值勤与集中勤务院区",
       "pieces": [
         [
           "compound_strike_0",
-          0,
-          78,
-          0
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": []
+      },
+      "siteAttempt": 6,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "STRIKE_1": {
       "type": "STRIKE",
       "variant": 1,
       "name": "战区指挥基地",
-      "subtitle": "作战值勤、营房与勤务 / 同一院区",
+      "subtitle": "作战值勤与集中勤务院区",
       "pieces": [
         [
           "compound_strike_1",
-          78,
-          0,
-          3
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": []
+      },
+      "siteAttempt": 5,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "STRIKE_2": {
       "type": "STRIKE",
       "variant": 2,
       "name": "战区指挥基地",
-      "subtitle": "作战值勤、营房与勤务 / 同一院区",
+      "subtitle": "作战值勤与集中勤务院区",
       "pieces": [
         [
           "compound_strike_2",
-          0,
-          -78,
+          -60,
+          -60,
           2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": []
+      },
+      "siteAttempt": 4,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "RADAR_0": {
       "type": "RADAR",
       "variant": 0,
       "name": "雷达勤务基地",
-      "subtitle": "通信机房与值守设施 / 集中布置",
+      "subtitle": "独立传感器阵位 / 集中保障院区",
       "pieces": [
         [
           "compound_radar_0",
-          0,
-          78,
-          0
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "RADAR",
+            "index": 0,
+            "root": [
+              -23,
+              63,
+              -17
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "fixed_array/patriot",
+            "modelYawDegrees": null,
+            "extent": 4,
+            "padRadius": 8,
+            "fortification": "fort_sensor",
+            "sensor": true
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 6,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "RADAR_1": {
       "type": "RADAR",
       "variant": 1,
       "name": "雷达勤务基地",
-      "subtitle": "通信机房与值守设施 / 集中布置",
+      "subtitle": "独立传感器阵位 / 集中保障院区",
       "pieces": [
         [
           "compound_radar_1",
-          78,
-          0,
-          3
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "RADAR",
+            "index": 0,
+            "root": [
+              -23,
+              63,
+              -17
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "fixed_array/patriot",
+            "modelYawDegrees": null,
+            "extent": 4,
+            "padRadius": 8,
+            "fortification": "fort_sensor",
+            "sensor": true
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 5,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "RADAR_2": {
       "type": "RADAR",
       "variant": 2,
       "name": "雷达勤务基地",
-      "subtitle": "通信机房与值守设施 / 集中布置",
+      "subtitle": "独立传感器阵位 / 集中保障院区",
       "pieces": [
         [
           "compound_radar_2",
-          0,
-          -78,
+          -60,
+          -60,
           2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "RADAR",
+            "index": 0,
+            "root": [
+              -23,
+              63,
+              -17
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "fixed_array/patriot",
+            "modelYawDegrees": null,
+            "extent": 4,
+            "padRadius": 8,
+            "fortification": "fort_sensor",
+            "sensor": true
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 4,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "COASTAL_0": {
       "type": "COASTAL",
       "variant": 0,
       "name": "海防警戒基地",
-      "subtitle": "沿岸观察、通信与补给 / 围合院区",
+      "subtitle": "分散发射阵位与沿岸保障",
       "pieces": [
         [
           "compound_coastal_0",
-          0,
-          78,
-          0
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "RADAR",
+            "index": 0,
+            "root": [
+              -23,
+              63,
+              -17
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "fixed_array/patriot",
+            "modelYawDegrees": null,
+            "extent": 4,
+            "padRadius": 8,
+            "fortification": "fort_sensor",
+            "sensor": true
+          },
+          {
+            "role": "ASM",
+            "index": 0,
+            "root": [
+              27,
+              65,
+              -14
+            ],
+            "quarter": 0,
+            "preferredQuarter": 1,
+            "model": "ModelP800TwinLauncher.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_coastal",
+            "sensor": false
+          },
+          {
+            "role": "ASM",
+            "index": 1,
+            "root": [
+              4,
+              66,
+              29
+            ],
+            "quarter": 0,
+            "preferredQuarter": 2,
+            "model": "ModelP800TwinLauncher.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_coastal",
+            "sensor": false
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 6,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "COASTAL_1": {
       "type": "COASTAL",
       "variant": 1,
       "name": "海防警戒基地",
-      "subtitle": "沿岸观察、通信与补给 / 围合院区",
+      "subtitle": "分散发射阵位与沿岸保障",
       "pieces": [
         [
           "compound_coastal_1",
-          78,
-          0,
-          3
+          -60,
+          -60,
+          2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "RADAR",
+            "index": 0,
+            "root": [
+              -23,
+              63,
+              -17
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "fixed_array/patriot",
+            "modelYawDegrees": null,
+            "extent": 4,
+            "padRadius": 8,
+            "fortification": "fort_sensor",
+            "sensor": true
+          },
+          {
+            "role": "ASM",
+            "index": 0,
+            "root": [
+              27,
+              65,
+              -14
+            ],
+            "quarter": 0,
+            "preferredQuarter": 1,
+            "model": "ModelP800TwinLauncher.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_coastal",
+            "sensor": false
+          },
+          {
+            "role": "ASM",
+            "index": 1,
+            "root": [
+              4,
+              66,
+              29
+            ],
+            "quarter": 0,
+            "preferredQuarter": 2,
+            "model": "ModelP800TwinLauncher.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_coastal",
+            "sensor": false
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 5,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     },
     "COASTAL_2": {
       "type": "COASTAL",
       "variant": 2,
       "name": "海防警戒基地",
-      "subtitle": "沿岸观察、通信与补给 / 围合院区",
+      "subtitle": "分散发射阵位与沿岸保障",
       "pieces": [
         [
           "compound_coastal_2",
-          0,
-          -78,
+          -60,
+          -60,
           2
         ]
-      ]
+      ],
+      "roads": {
+        "file": "roads.json",
+        "scenario": "gentle",
+        "heightBase": 64
+      },
+      "battery": {
+        "worldSeed": 12,
+        "nodeId": 0,
+        "node": [
+          0,
+          0
+        ],
+        "surface": "65+floor((x+z)/28)",
+        "rootY": "first free block",
+        "units": [
+          {
+            "role": "RADAR",
+            "index": 0,
+            "root": [
+              -23,
+              63,
+              -17
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "fixed_array/patriot",
+            "modelYawDegrees": null,
+            "extent": 4,
+            "padRadius": 8,
+            "fortification": "fort_sensor",
+            "sensor": true
+          },
+          {
+            "role": "ASM",
+            "index": 0,
+            "root": [
+              27,
+              65,
+              -14
+            ],
+            "quarter": 0,
+            "preferredQuarter": 1,
+            "model": "ModelP800TwinLauncher.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_coastal",
+            "sensor": false
+          },
+          {
+            "role": "ASM",
+            "index": 1,
+            "root": [
+              4,
+              66,
+              29
+            ],
+            "quarter": 0,
+            "preferredQuarter": 2,
+            "model": "ModelP800TwinLauncher.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_coastal",
+            "sensor": false
+          },
+          {
+            "role": "COMMAND",
+            "index": 0,
+            "root": [
+              -6,
+              65,
+              7
+            ],
+            "quarter": 2,
+            "preferredQuarter": 2,
+            "model": "minecraft:lodestone",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "SUPPLY",
+            "index": 0,
+            "root": [
+              14,
+              65,
+              5
+            ],
+            "quarter": 1,
+            "preferredQuarter": 1,
+            "model": "minecraft:iron_block",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": null,
+            "sensor": false
+          },
+          {
+            "role": "CIWS",
+            "index": 0,
+            "root": [
+              -35,
+              64,
+              14
+            ],
+            "quarter": 3,
+            "preferredQuarter": 3,
+            "model": "CiwsTurretModel.java",
+            "modelYawDegrees": null,
+            "extent": 3,
+            "padRadius": 6,
+            "fortification": "fort_ciws",
+            "sensor": true
+          }
+        ],
+        "seed": "4016745674725997500"
+      },
+      "siteAttempt": 4,
+      "roadTarget": [
+        -60,
+        28
+      ],
+      "floorY": 61
     }
   }
 }

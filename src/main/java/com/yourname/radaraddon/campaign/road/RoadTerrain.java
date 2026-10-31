@@ -6,6 +6,8 @@ package com.yourname.radaraddon.campaign.road;
  * (worker thread) or loaded chunks; the offline checks implement it on synthetic height fields. Never loads a chunk.
  */
 public interface RoadTerrain {
+    /** Captured fixed component clearances for approach aprons and local branches; never block the saved target itself. */
+    default double[][] nodeObstacles() { return new double[0][]; }
     int floor(int x, int z);
 
     int surface(int x, int z);

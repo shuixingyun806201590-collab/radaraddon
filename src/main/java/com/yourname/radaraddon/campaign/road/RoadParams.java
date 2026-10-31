@@ -64,7 +64,7 @@ public final class RoadParams {
     public int pierSpacing = 8;
     /** Dips narrower than this (blocks along the road) are bridged at rim level; ridges narrower than it and lower than 2×cutLimit are cut through. */
     public double dipWindow = 48;
-    /** RD-3: the ring road joining the roads at a node runs this far outside the apron. */
+    /** Node access clearance outside the apron; branch contacts add a small deterministic offset. */
     public int ringOffset = 12;
     /** Last blocks of an edge next to a node are not built (the node's own pads sit there). */
     public int apron = 20;
@@ -158,7 +158,11 @@ public final class RoadParams {
             /** open cuts capped at 2×cutLimit+clearance again (earth left hanging over the road) and no half-slab at steps. */
             MUT_OVERHANG = 20,
             /** no ring roads: every edge stops at its node's apron and the roads round a node never meet. */
-            MUT_NO_RING = 21;
+            MUT_NO_RING = 21,
+            /** Old constant-radius arcs instead of terrain-routed access branches. */
+            MUT_REGULAR_LINKS = 22,
+            /** Late roads ignore the installed battery envelope and end at the old fixed apron. */
+            MUT_NO_BATTERY_APRON = 23;
 
     /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
     public int builtSpan() {

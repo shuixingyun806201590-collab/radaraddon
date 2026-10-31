@@ -1,0 +1,35 @@
+PASS real ShipDimGuard cases
+PASS 13 ShipDimGuard cases
+PASS mutant caught: no normalisation
+PASS mutant caught: unknown counts as elsewhere
+PASS mutant caught: no throttle
+PASS real VsPhysics.knownElsewhere cases
+PASS 10 VsPhysics dimension cases
+PASS mutant caught: knownElsewhere treats unknown as elsewhere
+PASS javac parse (syntax) of changed files
+PASS contract: schedule runs exiles before reclaimHulls
+PASS contract: exiles lets a live unit's foreign hull go
+PASS contract: a dead / virtual unit only forgets a foreign hull
+PASS contract: orphan sweep is periodic
+PASS contract: exile releases pilots, DeadlyStrike program, far-keep and slug
+PASS contract: exile gives back only a hull carrying our team/slug
+PASS contract: exile: unit virtual with a backoff
+PASS contract: giveBack leaves a hull with a player aboard (or unknown level)
+PASS contract: giveBack uses TAOV's discard under TEARDOWN
+PASS contract: no DIM-1 path deletes a VS ship
+PASS contract: sweep: only unheld ai_campaign_* hulls known elsewhere
+PASS contract: update never flies a foreign hull
+PASS contract: bind refuses a foreign hull before tagging it
+PASS contract: MATERIALIZING scan skips foreign hulls
+PASS contract: reconcile never deletes across dimensions
+PASS contract: reconcile scan skips foreign hulls
+PASS contract: [DIM-1] line throttled per ship and source
+PASS contract: shell tick never poses a foreign hull
+PASS contract: kinematic teleport refuses a cross-dimension move
+PASS contract: kinematic refusal logged with throttle
+PASS contract: VsPhysics.knownElsewhere goes through ShipDimGuard
+PASS contract mutant caught: schedule without exiles
+PASS contract mutant caught: update flies foreign hull
+PASS contract mutant caught: kinematic guard dropped
+PASS contract mutant caught: exile deletes
+ALL PASS

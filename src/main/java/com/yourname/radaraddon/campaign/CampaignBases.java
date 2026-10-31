@@ -228,15 +228,22 @@ public final class CampaignBases {
     public static void confirmed(ServerLevel l,Entity missile){var d=CampaignSavedData.get(l);CampaignUnit u=CampaignRuntime.unit(l,missile.getPersistentData().getLong("CampaignSource"));if(u==null||u.pending.isEmpty()||!u.pending.hasUUID("UUID")||!u.pending.getUUID("UUID").equals(missile.getUUID()))return;
         u.ammo=Math.max(0,u.ammo-1);u.pending=new CompoundTag();u.restartAfter=d.clock+100;d.setDirty();}
     /** 发射架朝向：四个水平方向里，前方 48 格内地形最低（最开阔）的那个；区块没加载的方向不选。 */
-    static Direction openFacing(ServerLevel l,BlockPos root){
-        Direction best=Direction.SOUTH;double bestRise=Double.MAX_VALUE;
-        for(Direction dir:new Direction[]{Direction.SOUTH,Direction.EAST,Direction.NORTH,Direction.WEST}){
-            double rise=0;boolean known=true;
-            for(int k=8;k<=48;k+=8){BlockPos c=root.relative(dir,k);if(!CampaignChunks.loaded(l,c)){known=false;break;}
-                rise=Math.max(rise,(l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,c.getX(),c.getZ())-root.getY())/(double)k);}
-            if(known&&rise<bestRise){bestRise=rise;best=dir;}
+    static Direction openFacing(ServerLevel l,BlockPos root){return openFacing(l,root,2);}
+    static Direction openFacing(ServerLevel l,BlockPos root,int preferred){
+        Direction[] directions={Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST};double[] rise=new double[4];boolean[] known={true,true,true,true};
+        for(int q=0;q<4;q++)for(int k=8;k<=48;k+=8){BlockPos c=root.relative(directions[q],k);
+            if(!CampaignChunks.loaded(l,c)){known[q]=false;break;}
+            rise[q]=Math.max(rise[q],(l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,c.getX(),c.getZ())-root.getY())/(double)k);
         }
-        return best;
+        return directions[CampaignBatteryLayout.facing(rise,known,preferred)];
+    }
+    static int preferredFacing(ServerLevel l,CampaignSavedData d,CampaignNode n,CampaignUnit u){
+        // Only a component newly created by the dispersed layout has an optional heading. Old units and vehicle roles retain legacy ties.
+        return CampaignVillageData.get(l).batteryHeadings.getOrDefault(u.contact,2);
+    }
+    static Direction componentFacing(ServerLevel l,BlockPos root,int fallback){
+        if(CampaignChunks.loaded(l,root)){BlockState s=l.getBlockState(root);if(s.hasProperty(FleetLauncherBlock.FACING))return s.getValue(FleetLauncherBlock.FACING);}
+        return new Direction[]{Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST}[Math.floorMod(fallback,4)];
     }
     /** 已放置发射架的实际朝向（发射几何跟着它转）；没放置/未加载时按南。 */
     static Direction launcherFacing(ServerLevel l,BlockPos root){
@@ -283,6 +290,7 @@ public final class CampaignBases {
         int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE;
         for(int x=-radius;x<=radius;x++)for(int z=-radius;z<=radius;z++){
             if(!CampaignChunks.loaded(l,root.offset(x,0,z)))return "site_chunks_not_ready";
+            if(CampaignRoadQuery.isPlanned(l,root.getX()+x,root.getZ()+z)||CampaignRoadQuery.isRoad(l,root.getX()+x,root.getZ()+z))return "site_road";
             int y=ground(l,root.getX()+x,root.getZ()+z);low=Math.min(low,y);high=Math.max(high,y);
         }
         if(!CampaignVillageLayout.weaponPad(low,high,root.getY()))return "site_slope";
@@ -293,7 +301,7 @@ public final class CampaignBases {
             if(depth>=FOUNDATION_DEPTH)return "site_water";
         }
         for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))
-            if(!clearable(l.getBlockState(p)))return "site_obstructed@"+p.toShortString()+" "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock());
+            if(CampaignVillages.owns(l,p)||!clearable(l.getBlockState(p)))return "site_obstructed@"+p.toShortString()+" "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock());
         return null;
     }
     static boolean wet(ServerLevel l,BlockPos p){return !l.getFluidState(p).isEmpty()||l.getBlockState(p).is(net.minecraft.tags.BlockTags.ICE);}
@@ -351,7 +359,7 @@ public final class CampaignBases {
         }
         LinkedHashMap<BlockPos,BlockState> writes=new LinkedHashMap<>();LinkedHashMap<BlockPos,UUID> ownership=new LinkedHashMap<>();
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();BlockState state=state(u);
-            if(state.hasProperty(FleetLauncherBlock.FACING))state=state.setValue(FleetLauncherBlock.FACING,openFacing(l,root)); // never aim the canisters into a hill
+            if(state.hasProperty(FleetLauncherBlock.FACING))state=state.setValue(FleetLauncherBlock.FACING,openFacing(l,root,preferredFacing(l,d,n,u))); // never aim the canisters into a hill
             writes.put(root,state);ownership.put(root,u.id);
             if(state.getBlock() instanceof FleetLauncherBlock)for(BlockPos off:FleetStructure.cells(state))ownership.put(root.offset(off),u.id);
         }
