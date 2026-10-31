@@ -175,7 +175,7 @@ final class CampaignRoadBuilder {
                 // Round 7 (screenshot: leaf clumps hanging beside the road): cleared leaves tell theirs too, or the canopy left outside the
                 // corridor never re-counts its distance to a log and never decays.
                 if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
-                        : kind == RoadKind.OP_CLEAR && (cur.is(net.minecraft.tags.BlockTags.LOGS) || cur.is(net.minecraft.tags.BlockTags.LEAVES)) ? Block.UPDATE_ALL : FLAGS)) {
+                        : kind == RoadKind.OP_CLEAR && (cur.is(net.minecraft.tags.BlockTags.LOGS) || cur.is(net.minecraft.tags.BlockTags.LEAVES) || CampaignRoadGround.treeName(cur)) ? Block.UPDATE_ALL : FLAGS)) {
                     written++;
                     if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++;
                 }
