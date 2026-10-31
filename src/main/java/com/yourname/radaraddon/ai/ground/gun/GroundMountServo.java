@@ -1,47 +1,34 @@
 package com.yourname.radaraddon.ai.ground.gun;
 
 /**
- * GV-9: lays a CBC cannon mount (TAOV structure turret) on yaw / pitch commands through its yaw / pitch interface speeds, the way TAOV's own
- * cannon controller does (speed = clamp(-100 · error / 20, ±100)), but closed on the bore GV-3 reads back from the gun and with the
- * direction of each axis learned on the fly: TAOV / CBC angle and speed sign conventions are not used at all. If three moving ticks in a
- * row turn the axis against its command, that axis's sign flips (logged by the caller). Pure Java, top-level class.
+ * GV-9: lays a CBC cannon mount (TAOV structure turret) exactly the way TAOV's own cannon controller does
+ * ({@code CannonControllerBlockEntity.tickRotation}, also {@code ShipGunAccess.lay}): yaw / pitch interface speed =
+ * clamp(-100 · error / 20, ±100) on the mount's own angles ({@code taov$getYaw / taov$getPitch}, ship frame, the same convention as
+ * {@link GroundGunFrame}: yaw = atan2(-x, z), pitch up), yaw less the hull's yaw rate, pitch speed negated when the gun's initial
+ * direction is positive along X or negative along Y / Z ({@link #pitchFlip}). Why the signs hold: CBC turns {@code cannonYaw -= 0.0375 · yaw
+ * speed} and {@code cannonPitch += 0.0375 · pitch speed · s} with s = +1 for exactly the directions this flips, so both errors shrink by
+ * 0.1875 per tick. Pure Java, top-level class.
  */
 public final class GroundMountServo {
-	static final double GAIN = 100.0 / 20.0, MAX = 100.0, MIN_MOVE_DEG = 0.02;
-	static final int FLIP_AFTER = 3;
+	/** TAOV CannonControllerBlockEntity defaults (rotationSpeed, smoothAngle), as ShipGunAccess. */
+	static final double ROT_SPEED = 100.0, SMOOTH = 20.0;
 
 	double cmdYaw = Double.NaN, cmdPitch = Double.NaN;
-	final double[] sign = {1.0, 1.0};
-	private final double[] lastRaw = new double[2];
-	private final double[] lastMeas = {Double.NaN, Double.NaN};
-	private final int[] wrong = new int[2];
-	int flips;
 
-	/** Speeds {yaw, pitch} for this tick from the measured bore angles (ship frame, degrees); zero when there is no command. */
-	public double[] step(double measYaw, double measPitch) {
-		double[] out = new double[2];
-		double[] meas = {measYaw, measPitch};
-		double[] cmd = {cmdYaw, cmdPitch};
-		for (int a = 0; a < 2; a++) {
-			if (!Double.isNaN(lastMeas[a]) && Math.abs(lastRaw[a]) > 1.0) {
-				double d = GroundGunFrame.wrap(meas[a] - lastMeas[a]);
-				if (Math.abs(d) > MIN_MOVE_DEG) {
-					if (d * lastRaw[a] < 0) {
-						if (++wrong[a] >= FLIP_AFTER) {
-							sign[a] = -sign[a];
-							wrong[a] = 0;
-							flips++;
-						}
-					} else {
-						wrong[a] = 0;
-					}
-				}
-			}
-			lastMeas[a] = meas[a];
-			double raw = Double.isNaN(cmd[a]) ? 0.0 : Math.max(-MAX, Math.min(MAX, GAIN * GroundGunFrame.wrap(cmd[a] - meas[a])));
-			lastRaw[a] = raw;
-			out[a] = sign[a] * raw;
-		}
-		return out;
+	/** Interface speeds {yaw, pitch} for this tick from the mount's angles (deg); zero on an axis without a command. */
+	public double[] step(double mountYaw, double mountPitch, double omegaYDeg, boolean pitchFlip) {
+		double yaw = Double.isNaN(cmdYaw) ? 0.0 : rate(cmdYaw, mountYaw) - omegaYDeg;
+		double pitch = Double.isNaN(cmdPitch) ? 0.0 : rate(cmdPitch, mountPitch);
+		return new double[] {yaw, pitchFlip ? -pitch : pitch};
+	}
+
+	static double rate(double target, double current) {
+		double v = -ROT_SPEED * GroundGunFrame.wrap(target - current) / SMOOTH;
+		return v > ROT_SPEED ? ROT_SPEED : v < -ROT_SPEED ? -ROT_SPEED : v;
+	}
+
+	/** TAOV / CBC: (initial direction points along +) == (its axis is X) → the pitch speed is negated. Arguments: its step x / y / z. */
+	public static boolean pitchFlip(int sx, int sy, int sz) {
+		return (sx + sy + sz > 0) == (sx != 0);
 	}
 }

@@ -2,7 +2,7 @@
 
 > 给执行者：第 4 段验收不许删改。
 
-- 状态：阶段 1 已交付待审（蓝图重排 + 游戏内摆放指令），阶段 2 等用户存的 .nbt
+- 状态：阶段 3 已推待审（读透 TAOV 0.7.21 源码后修一条线：炮座 + companion + TAOV 质量线、TAOV 控制律、车轮卡顿过期）；运行待验
 - 来源：用户 10-30 实机（GV-8 诊断后）："蓝图就是错的……炮塔要动起来是先用 taov_core:cannon_companion 贴着 createbigcannons:cannon_mount，还要用 create:super_glue 把炮管沾上……火炮底座是本格往上的第 3 格才构建那一层的火炮，目前低了一层……要用 taov_core:ai_schematic 这个方块保存成蓝图他才能变成 TAOV 的 ai 野怪"。用户拍板（同日问答）：①开车 / 寻路 / 战术 / 瞄准开火仍由 GV AI；②TAOV 格式蓝图由我出摆放指令、用户在游戏里用 ai_schematic 保存；③companion 贴炮座侧面，炮塔装甲粘在 companion 上
 - 执行：Claude（GV-8 同会话）；审查：主会话 Claude
 - 基线：`feat/gv8-turret-assemble`（GV-8 之上）｜分支同名
@@ -66,3 +66,35 @@ GV-8 的诊断行（用户 10-30 19:18 latest.log）给出确切原因：`create
 
 **待用户实机（需要含 `405c8443` 的 jar）**：`/cai spawn default T72` → `/radar_gv3 adopt` → `target me` / `fire`；`/radar_gv3 spawn`；日志找 `[GV-9]`。
 - 审查补充（主会话 15:54：合入 integrate@5923fea2 的 405c8443 上 `mount-servo-never-learns` 存活）：原因是 `mount_servo` 第二个命令 −120° 恰为第一个命令 60° 的对跖点，未学方向的伺服反向转到那里误差为 0。`e674b3e9` 改为 −150°；`859cf9d3` 再加门 `mount_servo:flips ≥ 1`（方位轴初始方向反，必须学到），变异按两道门检查。`test_ground_gunnery` **82/82、变异 12/12**（被 yawErr 与 flips 两门同时抓到）；`workspace.py check` PASS；战役台本次无改动（上一轮 126/126）。
+
+## 8 阶段 3（用户 10-30："先把东西跑通，排查一条线的故障，保证 90% 没问题，研究透 TAOV 到底怎么工作"）
+事实全部来自 TAOV 0.7.21 / ControlCraft 2.25.6 反编译（`research/taov-controlcraft-ai-20261025` 分支，不进主线）、CBC 5.8.2 反编译与用户日志 `7272e497`；结论写在 [TK-010](../../../工作经验/tech/TK-010-taov-tank-turret.md)。
+
+**目标线**：战役排变实体 / `/radar_gv3 spawn` → `GroundTaovSpawn`（TAOV 池船 + 用户 `default:T72`）→ 转向 → 找 CBC 炮座 → `GroundTaovTurret.bringUp` → GV-3 火控 → GV-4 开车打仗；手动线 `/cai spawn default T72 <坐标>` → `/radar_gv3 adopt`。
+
+**查到的四个问题（证据）**
+1. TAOV 不会自己装炮：只有 `ai_big_cannon_controller` 的 lazyTick 会 `tryAssembleAll`；`taov$assemble` 吞 AssemblyException；`cannon_companion` 只在它左手边（ControlCraft `leftDirection`）的炮座装好后才在自己下一 tick 装。用户蓝图：companion (0,0,3) 朝上、对齐第一轴、不翻 → 左 = 西 → 炮座 (-1,0,3) ✓；炮座 +2 是弹室、8 节炮身沿炮座朝向 ✓；锚点 (-1,1,3) 有胶 ✓（`taov:*` 检查读随包文件）。
+2. "炮实体化几秒消失"：`AIManagerBlockEntity` 出生时记 `initialMass`，每 40 tick 比 0.75 线，过线 → 杀船上玩家、6 s 后回收。用户蓝图炮塔 18 + 炮 8 = 63 块里 41%，组装后必过线。本场日志没有 `no mass`（那次没拿到日志）——按源码推出的机制，**运行待验**。
+3. "一直蹦蹦跳跳 / 不会开"：同一时段日志 `Can't keep up … 22327ms / 16999ms / 20443ms behind`，战役每拍 300+ ms。车轮原来按墙钟判 0.5 s 过期 → 主线程一卡全船履带断开 → 车身掉到方块上、恢复时弹起。离线复现（18.9 t、每侧 7 格重型履带）：不卡 20/6.7/3.3 TPS 静止；3.3 TPS + 每 10 刻卡 1 s 上下 2.2 m、|vy| 6 m/s；卡 2 s 2.9 m。悬挂本身无关（18.9/30/51 t 嵌地 0.4 m、离地 1 m 都 1 s 内静止）。另：车在卡顿中开出采样条带 6 m 后 `WheelGround.closest` 窗口只剩外延点 → 掉。
+4. 炮座伺服：初版靠读回炮管学符号，要先动才学到；TAOV 符号是确定的（`CannonControllerBlockEntity.tickRotation`，SH-3 `ShipGunAccess.lay` 同式），CBC `tick` 积分式对得上：方位 `cannonYaw −= 0.0375·v`，俯仰 `+= 0.0375·v·s`，s 与 TAOV 取反条件同一判据 → 两轴误差每 tick 缩 0.1875。
+
+**改动**
+- `GroundTaovTurret.bringUp`（新）：炮座 `taov$assemble` → 炮在 → 左手边 companion `assemble()`（反射，兼容 0.7.2 编译 jar / 0.7.21）→ 量 VS 质量 → 所有 ai_manager `initialMass` ← 现在质量；同一调用、中间没有 ai_manager tick；一行 `[GV-9] … hull mass A -> B kg …`。`GroundTankBuild` TAOV 第 3 步和 `/radar_gv3 adopt` 都走它。
+- `GroundTurretProbe.dryRun`：CBC `collectCannonBlocks` 只读试组 + 炮座朝向 / 炮身轴向检查（CBC 不同轴静默不装），补进失败行。
+- `GroundMountServo` 改为 TAOV 控制律（clamp(−100·wrap(误差)/20, ±100)，方位减船体偏航率，俯仰按初始朝向取反），读炮座自己的 `taov$getYaw/Pitch`；`GroundTurretMount` 到位后把读回炮膛方向和炮座角比一次写日志（约定不一致 = WARN）。
+- 车轮（`WheelTuning.fresh/lagging`、`TrackBogie.newestRefresh`、`WheelVehicleSolver`）：过期按同船最新刷新比、整船停刷 60 s 才放手；主线程卡顿时悬挂照撑、Create 驱动松开滑行。`WheelGround.closest`：窗口在条带外时保留最后一个真采样点。
+
+**测试（串行）**
+- `test_track_sim` 新增 `lag_rest_*`/`lag_drive`/`lag_unplugged`：改前 `lag_rest` 2.2–2.9 m（复现），改后 0；`lag_drive` 在只改过期时仍掉（6 m 出条带）→ 修 `WheelGround` 后 0。全量 8841 门挂 40，与干净基线（同机同脚本 8830 门挂 40）逐条相同（TR-5/TR-6 既有），新增门全过。
+- 车轮其余：`test_car_tire_sim` 350、`test_vs_wheel_sim` 116、`test_deck_wheel_sim` 40、`test_track_crush` 154、`test_track_wheel_debris` 233、`test_track_assets` 616 全过。
+- `test_ground_gunnery` 90/90、变异 15/15（新 `mount_servo_{south,west,north,east}` 按 CBC 积分；变异：俯仰不取反 / 取反判据错 / 速度反号 / 不 wrap；旧"永不学方向"变异随学习逻辑删除）。
+- `test_ground_blueprint` 59/59、变异 20/20（新 `taov:*` 6 项 + 变异"TAOV 路径不调 bringUp""不重设质量""先量质量再装 companion""companion 认错边"）。
+- 其余地面台（共用车轮求解器 / 建造源码）：`test_ground_ai` 189、`test_ground_chain` 134、`test_ground_tac` 208、`test_ground_campaign` 126（含变异）全过；`workspace.py check` PASS。
+- 编译：Forge 类路径 + 按 0.7.21 签名写的 `ICannonAccess` 替身，改动的 10 个文件 0 错；`OrdinanceTelBlockEntity` 也 0 错（它实现了替身全部方法 = 与 0.7.2 编译 jar 的接口一致）；其余错误是本机缺 geckolib / TAOV jar 的既有错。**整包编译交 Grok**。
+
+**还没做 / 不保证**：`/cai spawn` 的船没有 GV-4（只有战役建 `GroundTacUnit`）→ 不会自己开车找人打，`adopt` 后只有火控；炮塔在服务端不转（TAOV 设计，只客户端按炮座 yaw 画）；`deleteHull` 拆炮座后 companion 来不及在同 tick 拆（船随即删除）。
+
+**用户实机步骤（需要含本阶段的 jar）**
+1. 战役线：`ground_ai` 开、站在坦克排附近 `/radar_ai ground spawn`；或单车 `/radar_gv3 spawn` 后 `/radar_gv3 target me`、`/radar_ai ground goto ~ ~ ~20`。
+2. 手动线：`/cai spawn default T72 ~ ~2 ~`（注意大写 T72）→ `/radar_gv3 adopt` → `/radar_gv3 target me` → `/radar_gv3 fire`。
+3. 看日志：`[GV-9] tank ship N: mount … assembled; companion assembled at …; hull mass A -> B kg, TAOV full-health mass reset on 1 ai_manager(s)`；`[GV-9] … mount laid at yaw … bore read back differs by …`；不应再出现 `.Mama, I just killed a ship(no mass)`；服务器卡顿时坦克不该再弹。

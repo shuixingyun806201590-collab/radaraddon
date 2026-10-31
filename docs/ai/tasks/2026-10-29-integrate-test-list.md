@@ -75,7 +75,7 @@
 
 | # | 项 | 怎么测 | 通过标准 | 卡 |
 |---|---|---|---|---|
-| E1 | 实体化 | 开战役，`/radar_ai ground campaign`；走/飞到节点 T-72 组 800 m 内 | 几秒内建造中 → 实体，2–4 车一排蓝图坦克出现；旧存档原 `campaign_t72` 方块先消失；日志不应出现 `turret did not assemble`（若出现，把整行连同 `[GV-8]` 行贴回 [GV-8](2026-10-30-gv8-turret-assemble.md)） | [GV-5](2026-10-29-gv5-campaign.md) 1 |
+| E1 | 实体化 | 开战役，`/radar_ai ground campaign`；走/飞到节点 T-72 组 800 m 内 | 几秒内建造中 → 实体，2–4 车一排蓝图坦克出现；旧存档原 `campaign_t72` 方块先消失；日志不应出现 `turret did not assemble`（若出现，把整行连同 `[GV-8]` 行贴回 [GV-8](2026-10-30-gv8-turret-assemble.md)）；GV-9 起每车一行 `[GV-9] tank ship N: mount … assembled; companion assembled …; hull mass A -> B kg …`，几秒后不应出现 `.Mama, I just killed a ship(no mass)`，服务器卡顿时坦克不应弹起（不对贴回 [GV-9](2026-10-30-gv9-taov-tank-chain.md)） | [GV-5](2026-10-29-gv5-campaign.md) 1 |
 | E2 | 巡逻/驰援 | `/radar_ai ground platoon`；打该节点 | 领车绕家位 90 m 巡逻、跟随车跟队形；节点受攻击时"驰援节点"沿路开过去 | [GV-5](2026-10-29-gv5-campaign.md) 2 |
 | E3 | 发现/开火 | 生存玩家站 300 m 外空地，再躲墙后 | ≤1 s 有目标、炮塔转来、约 2 s 后 CBC 穿甲弹落到附近；打 3 发换位；墙后不开火、绕侧翼 | [GV-5](2026-10-29-gv5-campaign.md) 3 |
 | E4 | 断履带死战 | 大口径穿甲弹打断一侧履带 | `status` 出现【断履带死战】，车不动炮照打；回虚拟再回来仍死战 | [GV-5](2026-10-29-gv5-campaign.md) 4 |
