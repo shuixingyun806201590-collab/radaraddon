@@ -2464,5 +2464,6 @@
   "radaraddon.tune.grip": "抓地 %s",
   "radaraddon.tune.brake": "刹车力（红石满信号）%s",
   "radaraddon.tune.stiff": "悬挂硬度 %s",
-  "radaraddon.tune.height": "高度（履带 = 整排下沉，汽车胎 = 抬高）%s"
+  "radaraddon.tune.height": "高度（抬高车身）%s",
+  "radaraddon.tune.summary_track": "履带调校：抓地 %s · 刹车力 %s · 硬度 %s（负重轮上下移：扳手点中间格底面）"
 }

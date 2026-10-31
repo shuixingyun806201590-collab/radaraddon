@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：进行中
+- 状态：进行中（10-31 用户改 A → A′：负重轮整组上下移、不封顶、扳手调）
 - 来源：用户 10-31 转玩家反馈「像航空学本体的履带那样可以调抓地阻力 / 红石激活刹车时的制动力 / 没法调悬挂硬度跟高度 / 装 M1 上直接压成低趴了」；用户「履带扳手向下微调 2px 改成 50px」，问清目的「抬高车身，并且只让履带露出来」（方块埋进车体，只露行走机构）。用户选：机械动力数值框、履带 + 汽车轮胎。
 - 执行：A = 子 agent（Claude Opus 5.5 / 高，接手 `feat/track-dy50` 那个）；B = 协调会话（Claude Opus 5.5 / 高）；允许替代：无
 - 准入：能推送 GitHub；无 CBC jar → 全源码 javac 与基线逐文件比（配方同 [WP-1](2026-10-31-wheel-perf.md) 第 4 段末）；整包构建交 Grok
@@ -28,6 +28,13 @@
 - dy50 子 agent 实测（`feat/track-dy50@8b0fc626`）：只降端轮会让车站在端轮上、履带 Π 形、−14..−24 环带跳变、曲柄拉长穿模 → 用户目的改走整排下沉。该提交里 `TrackSlackEnd` 缓存键槽宽、`TrackLoopCache` 块数缓存 31 进制散列撞键是原有潜在 bug，可单独拣。
 
 ## 3 设计（定死）
+### A′ 用户 10-31 改：负重轮整组上下移、量程不封顶（取代下面 A 的"整排平移"；A 里没被改到的照旧）
+- 前诱导轮（车头端格）、主动轮（车尾端格）**不动**（还是端轮扳手 dy / dz，dy 下限 −2）；其余全部负重轮（含端格的负重轮）连同扭杆 / 平衡肘 / 液气整组上下移 D px；侧裙 / 挡泥板随方块不动。
+- D 有符号（正 = 向下）：下移上限只做防出错夹 +512 px（32 格）；上移下限按几何算到"负重轮不高过两端轮底"（再往上就是 Π / 踩高跷），算不清就 0。
+- 调法：扳手左键点**中间格底面** = 整排负重轮下移 1 px，潜行 = 上移 1 px，按住连续；动作栏回显；到夹限提示。数值框不放这一项（履带面板只有 抓地 / 刹车力 / 硬度 3 行）。
+- 物理：负重轮格 extension += D/16；端格的端轮部分仍在方块高度（相对下移的挂点 +D，只这里绕开 `clampDy`）；环带按各轮实际位置求（端轮高、负重轮低，履带从车体里斜着下来）。
+- 验收申请（第 4 段 A 两条的数值口径随之改）：静置门按"负重轮下移 D = 50、200 px 时车身比 0 高 D/16 m ± 1 cm"；坐标一致门按"负重轮及其部件低 D、端轮不动"；另加 D = 0..512 每 1 px 环带连续（不跳变、负重轮不穿出履带），两种履带 × 2 / 3 / 4 / 8 格 × 交替减震。
+
 ### A 履带整排下沉（子 agent）
 - 存档：每格新 NBT `TrackDropPx`（int 0..50，默认 0，`clampDrop`）；整排同值。`TrackAdjust.setRowDrop(Level, BlockPos, int px)`：整排每格设、`setChanged` + `sendData`、唤醒船（同 `toggleBogie` 的写法）——B 的数值框调它。
 - 物理：`extensionNow()` = `hydroNow + drop/16`（全部格，含端格）。探针深度、`WheelCommand.extension` 自然跟着走；查清所有用"方块中心 → 行走机构"相对坐标的地方（`TrackPose.*`、`TrackLoop`、`TrackSlackEnd`、`TrackChain*`、`TrackUnwind`、`TrackWheelKick`、`ThrownWheelEntity` / `ThrownTrackEntity`、`TrackCrush*` / `TrackHull*`、痕迹 / 扬尘、`WheelVisualBatch`），凡是把行走机构点换到方块 / 船坐标的，一律多减 drop；纯行走机构系里的几何（环带求解、扭杆、端轮外形）不改。
@@ -37,7 +44,7 @@
 
 ### B 数值框与调校物理（协调）
 - 新顶层类 `vehicle.wheel.WheelTune`（纯数据 + 映射，无 MC 依赖）：四个档位 int 0..50 → 实际值；`DEFAULT`；`grip()`、`brake()`、`stiff()`、`preload(kind)`。档位 → 值：抓地 = 5%·i（下限 5%，默认 20 = 100%）；刹车力 = 2%·i（默认 50 = 100%）；硬度 = ×0.1·i（下限 ×0.2，默认 10 = ×1.0，最大 ×5）；高度：履带 = i px 下沉（交 A 的 `setRowDrop`），汽车胎 = 预载 i/50 × 0.9 × 静下沉（m）。
-- 新顶层类 `vehicle.wheel.WheelTuneBehaviour extends ScrollValueBehaviour`（保留 `TYPE`，所以机械动力自己画框、开面板、发包）：面板 4 行（抓地 / 刹车力 / 硬度 / 高度，行名带当前值），maxValue 50、里程碑 10；`setValueSettings(行, 值)` 改那一项（履带整排同改，`TrackAdjust` 风格）；`getValueSettings` = 上次改的那行；`formatValue` 显示四项摘要；`write` / `read` 覆盖成自己的键 `TuneGrip` / `TuneBrake` / `TuneStiff` / `TuneHeight`（新增，不写 `ScrollValue`）；框位置：`CenteredSideValueBoxTransform`，履带 = 外侧面 + 顶面，汽车胎 = 顶面 + 前后面。`TrackBlockEntity`、`CarTireBlockEntity` 的 `addBehaviours` 挂上；其他车轮不挂。
+- 新顶层类 `vehicle.wheel.WheelTuneBehaviour extends ScrollValueBehaviour`（保留 `TYPE`，所以机械动力自己画框、开面板、发包）：面板（A′ 后：履带 3 行，没有高度）4 行（抓地 / 刹车力 / 硬度 / 高度，行名带当前值），maxValue 50、里程碑 10；`setValueSettings(行, 值)` 改那一项（履带整排同改，`TrackAdjust` 风格）；`getValueSettings` = 上次改的那行；`formatValue` 显示四项摘要；`write` / `read` 覆盖成自己的键 `TuneGrip` / `TuneBrake` / `TuneStiff` / `TuneHeight`（新增，不写 `ScrollValue`）；框位置：`CenteredSideValueBoxTransform`，履带 = 外侧面 + 顶面，汽车胎 = 顶面 + 前后面。`TrackBlockEntity`、`CarTireBlockEntity` 的 `addBehaviours` 挂上；其他车轮不挂。
 - 物理（只乘系数，默认 ×1 / +0 逐位同）：`WheelSpec` 加 `WheelTune tune`（旧构造补 `DEFAULT`）；求解器 `:347` grip × `tune.grip()`、`:568` 同乘；`:368` brake = `cmd.brake() × tune.brake()`，驻车 / 滑刹判断用乘后的值；`:204` 与 `:452` 刚度 × `tune.stiff()`（阻尼随 kk 走，`kMax` 封顶不变）；汽车胎预载：弹簧力 `kk·(x + pre)`，只在接地时、`pre ≤ 0.9 · 静下沉`。
 - 明确不做：起落架 / 标准车轮调校；GUI 界面；履带端轮 dy 放宽；改质量读法（第 7 段另记）；方块与下沉行走机构之间的吊架。
 

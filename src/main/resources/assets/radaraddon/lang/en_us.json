@@ -2402,5 +2402,6 @@
   "radaraddon.tune.grip": "Grip %s",
   "radaraddon.tune.brake": "Brake force (full redstone) %s",
   "radaraddon.tune.stiff": "Suspension stiffness %s",
-  "radaraddon.tune.height": "Height (tracks = lower the whole row, tires = raise) %s"
+  "radaraddon.tune.height": "Height (raise the body) %s",
+  "radaraddon.tune.summary_track": "Track tuning: grip %s · brake %s · stiffness %s (road wheels up/down: wrench a middle cell's bottom face)"
 }

@@ -18,7 +18,8 @@ import net.minecraft.world.phys.BlockHitResult;
 /**
  * TU-1 车轮调校数值框（履带格 / 汽车轮胎）：机械动力自己的数值框（保留 {@link ScrollValueBehaviour#TYPE}，所以框、悬停提示、
  * 按住右键的面板、{@code ValueSettingsPacket} 都是机械动力的；一个方块实体只能有一个——服务端把 (行, 值) 交给第一个接受的行为）。
- * 面板 4 行 = {@link WheelTune} 的 4 项（抓地 / 刹车力 / 硬度 / 高度），每行 0..{@link WheelTune#STEPS} 档；改哪行由方块实体
+ * 面板 = {@link WheelTune} 的各项，每行 0..{@link WheelTune#STEPS} 档：汽车胎 4 行（抓地 / 刹车力 / 硬度 / 高度 = 预载）；
+ * 履带 3 行（没有高度：负重轮整组上下移走扳手点格底面，量程不封顶，面板放不下——用户 10-31 选的）。改哪行由方块实体
  * {@link WheelBlockEntityBase#onTuneChanged} 落地（履带整排同改）。
  * 存档只写自己的 4 个键（不是默认值才写），不写 {@code ScrollValue}；没有键 = 默认。顶层类。
  */
@@ -42,6 +43,13 @@ public class WheelTuneBehaviour extends ScrollValueBehaviour {
 		return tune;
 	}
 
+	/** 构造时方块实体的种类还没赋值（悬停提示要分履带 / 汽车胎）：加载完再刷一次。 */
+	@Override
+	public void initialize() {
+		super.initialize();
+		refreshLabel();
+	}
+
 	/** 设本格调校（不再往外传）：存盘、同步客户端（整份 NBT，事件类同步）。 */
 	public void setTune(WheelTune next) {
 		if (next == null || next.equals(tune)) return;
@@ -54,14 +62,15 @@ public class WheelTuneBehaviour extends ScrollValueBehaviour {
 
 	@Override
 	public ValueSettingsBoard createBoard(Player player, BlockHitResult hitResult) {
-		List<Component> rows = List.of(rowLabel(WheelTune.GRIP), rowLabel(WheelTune.BRAKE), rowLabel(WheelTune.STIFF), rowLabel(WheelTune.HEIGHT));
+		List<Component> rows = kind().isTrack() ? List.of(rowLabel(WheelTune.GRIP), rowLabel(WheelTune.BRAKE), rowLabel(WheelTune.STIFF))
+				: List.of(rowLabel(WheelTune.GRIP), rowLabel(WheelTune.BRAKE), rowLabel(WheelTune.STIFF), rowLabel(WheelTune.HEIGHT));
 		return new ValueSettingsBoard(label, WheelTune.STEPS, WheelTune.MILESTONE, rows, new ValueSettingsFormatter(this::formatSetting));
 	}
 
 	@Override
 	public void setValueSettings(Player player, ValueSettings settings, boolean ctrlDown) {
 		int row = settings.row();
-		if (row < 0 || row >= WheelTune.ROWS) return;
+		if (row < 0 || row >= rows()) return;
 		lastRow = row;
 		int step = WheelTune.clamp(settings.value());
 		if (tune.step(row) == step) return;
@@ -115,13 +124,18 @@ public class WheelTuneBehaviour extends ScrollValueBehaviour {
 		for (String k : KEYS) if (!tag.contains(k)) return false;
 		if (simulate) return true;
 		WheelTune next = new WheelTune(tag.getInt(KEY_GRIP), tag.getInt(KEY_BRAKE), tag.getInt(KEY_STIFF), tag.getInt(KEY_HEIGHT));
-		for (int r = 0; r < WheelTune.ROWS; r++) {
+		for (int r = 0; r < rows(); r++) {
 			if (next.step(r) == tune.step(r)) continue;
 			if (blockEntity instanceof WheelBlockEntityBase w) w.onTuneChanged(r, tune.with(r, next.step(r)));
 			else setTune(tune.with(r, next.step(r)));
 		}
 		playFeedbackSound(this);
 		return true;
+	}
+
+	/** 面板几行：履带没有高度行。 */
+	private int rows() {
+		return kind().isTrack() ? WheelTune.HEIGHT : WheelTune.ROWS;
 	}
 
 	private MutableComponent formatSetting(ValueSettings s) {
@@ -133,6 +147,11 @@ public class WheelTuneBehaviour extends ScrollValueBehaviour {
 	}
 
 	private void refreshLabel() {
+		if (kind().isTrack()) {
+			label = Component.translatable("radaraddon.tune.summary_track", format(WheelTune.GRIP, tune.step(WheelTune.GRIP)),
+					format(WheelTune.BRAKE, tune.step(WheelTune.BRAKE)), format(WheelTune.STIFF, tune.step(WheelTune.STIFF)));
+			return;
+		}
 		label = Component.translatable("radaraddon.tune.summary", format(WheelTune.GRIP, tune.step(WheelTune.GRIP)),
 				format(WheelTune.BRAKE, tune.step(WheelTune.BRAKE)), format(WheelTune.STIFF, tune.step(WheelTune.STIFF)),
 				format(WheelTune.HEIGHT, tune.step(WheelTune.HEIGHT)));
@@ -151,8 +170,7 @@ public class WheelTuneBehaviour extends ScrollValueBehaviour {
 			case WheelTune.GRIP -> Math.round(t.grip() * 100) + "%";
 			case WheelTune.BRAKE -> Math.round(t.brake() * 100) + "%";
 			case WheelTune.STIFF -> String.format(Locale.ROOT, "×%.1f", t.stiff());
-			case WheelTune.HEIGHT -> kind.isTrack() ? step + " px"
-					: String.format(Locale.ROOT, "+%.1f px", t.preload(kind, kind.sag * kind.travel) * 16.0);
+			case WheelTune.HEIGHT -> String.format(Locale.ROOT, "+%.1f px", t.preload(kind, kind.sag * kind.travel) * 16.0);
 			default -> "";
 		};
 	}

@@ -190,8 +190,9 @@ def static_checks(repo):
                 and "nbt.contains(KEYS[r]) ? nbt.getInt(KEYS[r]) : WheelTune.defaultStep(r)" in beh,
                 "存档：只写 TuneGrip / TuneBrake / TuneStiff / TuneHeight（不是默认才写），不写 ScrollValue；没有键 = 默认"))
     out.append(("new ValueSettingsBoard(label, WheelTune.STEPS, WheelTune.MILESTONE, rows" in beh and "w.onTuneChanged(row, next)" in beh
-                and "return new ValueSettings(lastRow, tune.step(lastRow));" in beh,
-                "面板 4 行 × 0..50 档、改哪行交方块实体落地、当前值 = 上次改的那行"))
+                and "return new ValueSettings(lastRow, tune.step(lastRow));" in beh and "if (row < 0 || row >= rows()) return;" in beh
+                and "return kind().isTrack() ? WheelTune.HEIGHT : WheelTune.ROWS;" in beh,
+                "面板 0..50 档：汽车胎 4 行、履带 3 行（没有高度：负重轮上下移走扳手，量程不封顶）；改哪行交方块实体落地、当前值 = 上次改的那行"))
     out.append(("behaviours.add(new WheelTuneBehaviour(this, slot));" in base and "ValueBoxTransform tuneSlot()" in base
                 and "deckId, tune()));" in base and "return t == null ? WheelTune.DEFAULT : t.tune();" in base,
                 "基类：tuneSlot 非 null 才挂数值框；每 tick 的 WheelSpec 带 tune()；不能调的种类 = 默认"))
@@ -215,8 +216,8 @@ def static_checks(repo):
     lang = {}
     for f in ("zh_cn.json", "en_us.json"):
         lang[f] = json.loads((repo / "src/main/resources/assets/radaraddon/lang" / f).read_text(encoding="utf-8"))
-    keys = ["radaraddon.tune." + k for k in ("title", "summary", "grip", "brake", "stiff", "height")]
-    out.append((all(k in lang[f] for k in keys for f in lang) and all(lang[f]["radaraddon.tune.summary"].count("%s") == 4 for f in lang),
+    keys = ["radaraddon.tune." + k for k in ("title", "summary", "summary_track", "grip", "brake", "stiff", "height")]
+    out.append((all(k in lang[f] for k in keys for f in lang) and all(lang[f]["radaraddon.tune.summary"].count("%s") == 4 and lang[f]["radaraddon.tune.summary_track"].count("%s") == 3 for f in lang),
                 "中英文案：标题、摘要（4 个值）、4 行"))
     nested = [n for n in ("WheelTune.java", "WheelTuneBehaviour.java") if re.search(r"\n\s+(?:static\s+|private\s+|public\s+|protected\s+)*(?:class|record|interface|enum)\s", rd(n))]
     out.append((not nested and "catch" not in beh and "catch" not in tune, "新类顶层、无嵌套类型、无 catch" + (f"：{nested}" if nested else "")))
