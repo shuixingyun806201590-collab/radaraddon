@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
+import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
 import com.yourname.radaraddon.network.WheelVisualEntry;
 import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
 import com.yourname.radaraddon.vs2.CatapultHookCandidate;
@@ -219,7 +222,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			}
 			if (deckId > 0) VsPhysics.wake(ship);  // 甲板在动：飞机不能睡
 		}
-		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground == null ? null : withShoe(ground), cmd, System.nanoTime(), deckId));
+		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground == null ? null : withShoe(ground), cmd, System.nanoTime(), deckId, tune()));
 		if (kind.hasLaunchBar()) offerCatapult(ind, id, key, anchorShip, forward, cmd, gameTime);
 		refreshStress(ind);
 		syncVisuals(ind, key);
@@ -301,6 +304,45 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** 支柱沿船体向下再伸出多少 m（交给物理的 {@link WheelCommand#extension}）：默认起落架加长；TR-3 履带格 = 液气悬挂升高量。 */
 	protected double extensionNow() {
 		return ext.now();
+	}
+
+	/**
+	 * TU-1 调校数值框：{@link #tuneSlot} 不是 null 的种类（履带格、汽车轮胎）挂一个 {@link WheelTuneBehaviour}。
+	 * 机械动力在构造里调这里（子类字段还没赋值）：只许用静态的框位置。
+	 */
+	@Override
+	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+		super.addBehaviours(behaviours);
+		ValueBoxTransform slot = tuneSlot();
+		if (slot != null) behaviours.add(new WheelTuneBehaviour(this, slot));
+	}
+
+	/** 调校数值框放哪（null = 这种车轮不能调）；在构造期被调，不许读实例字段。 */
+	@Nullable
+	protected ValueBoxTransform tuneSlot() {
+		return null;
+	}
+
+	@Nullable
+	private WheelTuneBehaviour tuneBehaviour() {
+		return getBehaviour(ScrollValueBehaviour.TYPE) instanceof WheelTuneBehaviour t ? t : null;
+	}
+
+	/** 本格调校（不能调的种类 = 默认）：每 tick 随 {@link WheelSpec} 交给物理。 */
+	public WheelTune tune() {
+		WheelTuneBehaviour t = tuneBehaviour();
+		return t == null ? WheelTune.DEFAULT : t.tune();
+	}
+
+	/** 设本格调校（不往外传）。 */
+	public void applyTune(WheelTune next) {
+		WheelTuneBehaviour t = tuneBehaviour();
+		if (t != null) t.setTune(next);
+	}
+
+	/** 数值框 / 剪贴板改了第 {@code row} 行（服务端）：默认只改本格；履带格整排同改（{@code TrackBlockEntity} 覆盖）。 */
+	protected void onTuneChanged(int row, WheelTune next) {
+		applyTune(next);
 	}
 
 	/** 本格当前挂在哪艘船上（服务端；0 = 不在船上）。 */

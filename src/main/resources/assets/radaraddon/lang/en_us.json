@@ -2396,5 +2396,11 @@
   "item.radaraddon.fab3000_umpk": "FAB-3000 UMPK Glide Bomb",
   "block.radaraddon.fab3000_umpk_rack": "FAB-3000 UMPK Glide Bomb Rack",
   "item.radaraddon.fab9000_umpk": "FAB-9000 UMPK Glide Bomb",
-  "block.radaraddon.fab9000_umpk_rack": "FAB-9000 UMPK Glide Bomb Rack"
+  "block.radaraddon.fab9000_umpk_rack": "FAB-9000 UMPK Glide Bomb Rack",
+  "radaraddon.tune.title": "Wheel Tuning",
+  "radaraddon.tune.summary": "Wheel tuning: grip %s · brake %s · stiffness %s · height %s",
+  "radaraddon.tune.grip": "Grip %s",
+  "radaraddon.tune.brake": "Brake force (full redstone) %s",
+  "radaraddon.tune.stiff": "Suspension stiffness %s",
+  "radaraddon.tune.height": "Height (tracks = lower the whole row, tires = raise) %s"
 }

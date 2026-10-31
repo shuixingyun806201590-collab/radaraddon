@@ -2,6 +2,8 @@ package com.yourname.radaraddon.vehicle.wheel;
 
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.network.WheelVisualEntry;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -158,6 +160,25 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	@Override
 	public WheelKind kind() {
 		return kind;
+	}
+
+	/** TU-1 调校数值框：外侧面、顶面正中（顶面潜行右键仍是液气档位——机械动力的框要求不潜行）。 */
+	@Override
+	protected ValueBoxTransform tuneSlot() {
+		return new CenteredSideValueBoxTransform((state, dir) -> dir == Direction.UP
+				|| state.getBlock() instanceof TrackBlock && dir == CarTireBlock.outboard(state));
+	}
+
+	/** TU-1 改一格 = 整排同改（同 {@code TrackAdjust} 换悬挂样式的写法）。 */
+	@Override
+	protected void onTuneChanged(int row, WheelTune next) {
+		if (level == null || level.isClientSide || !(getBlockState().getBlock() instanceof TrackBlock)) {
+			applyTune(next);
+			return;
+		}
+		for (BlockPos p : TrackAdjust.row(level, worldPosition)) {
+			if (level.getBlockEntity(p) instanceof TrackBlockEntity t) t.applyTune(next);
+		}
 	}
 
 	/** 履带在车的右侧（渲染：左侧模型绕 Y 转 180°）。 */
