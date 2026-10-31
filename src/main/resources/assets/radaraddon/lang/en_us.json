@@ -1778,6 +1778,8 @@
   "radaraddon.track.idler": "Idler",
   "radaraddon.track.sprocket": "Sprocket",
   "radaraddon.track.adjust": "%1$s: up %2$s px, out %3$s px (climbs %4$s blocks)",
+  "radaraddon.track.drop": "Road wheels lowered %1$s px (%2$s blocks)",
+  "radaraddon.track.drop_limit": "Road wheels lowered %1$s px (%2$s blocks): limit reached (%3$s..%4$s px)",
   "radaraddon.track.end_only": "Only the front cell (idler) or the rear cell (sprocket) can be nudged; wrench-click a middle cell's top face to switch the suspension (torsion bars / bogies), the outboard face to change the track shape",
   "radaraddon.track.preset": "Track shape: %s",
   "radaraddon.track.preset.0": "default",

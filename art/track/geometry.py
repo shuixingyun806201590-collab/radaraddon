@@ -192,6 +192,7 @@ def bogie_droop(kind):
 
 END_DY = (-2, 32)    # 端轮（车头格诱导轮 / 车尾格主动轮）上下可调 px，正 = 向上（扳手，同挂架武器的微调）
 END_DZ = (0, 24)     # 前后可调 px，正 = 向排外（诱导轮往前、主动轮往后）；不许往里收（重型两格时诱导轮会碰主动轮）
+DROP_MIN, DROP_MAX = 0, 512   # TU-1 A 负重轮整排下移 px（TrackPose.DROP_MIN / DROP_MAX）：负重轮连同扭杆 / 平衡肘 / 液气往下，端轮留在方块上
 LINK_MIN = 6
 EPS = 1e-9
 TWO_PI = 2.0 * math.pi

@@ -377,7 +377,7 @@ def validate(models, img, items, blocks):
 def preview_payload(models, png_b64, replays, mark_b64=""):
     data = {"texture": "data:image/png;base64," + png_b64, "mark": "data:image/png;base64," + mark_b64, "kinds": {}, "replays": replays,
             "consts": {"HUB_Y": G.HUB_Y, "LINK_PITCH": G.LINK_PITCH, "P0": G.P0, "REST_Z": G.REST_Z, "TEX": G.TEX,
-                       "FENDER_Y": G.FENDER_Y, "LINK_MIN": G.LINK_MIN, "END_DY": list(G.END_DY), "END_DZ": list(G.END_DZ),
+                       "FENDER_Y": G.FENDER_Y, "LINK_MIN": G.LINK_MIN, "END_DY": list(G.END_DY), "END_DZ": list(G.END_DZ), "DROP_MAX": G.DROP_MAX,
                        "CLIMB_GAIN": G.CLIMB_GAIN, "CLIMB_MAX": G.CLIMB_MAX, "FLAT_HALF": G.FLAT_HALF, "BOOM_Z": G.BOOM_Z,
                        "LOOP_TAU": G.LOOP_TAU, "SHOE_HALF": G.SHOE_HALF, "PUSH_TOL": G.PUSH_TOL,
                        "BOGIE_PIN_DZ": G.BOGIE_PIN_DZ, "BOGIE_SPRING_AT": G.BOGIE_SPRING_AT,

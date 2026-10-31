@@ -41,11 +41,13 @@ public final class TrackSlackEnd {
 
 	/**
 	 * 折回圆离端格格中心往排外 px（车头格往前、车尾格往后）：参考排静载环长与原来绕端轮（含扳手 dy / dz）时一样长；够不着 / 太短夹到范围。
-	 * 按 (种类, 哪头, dy, dz) 记住（只算一次，二分 40 步）。
+	 * 按 (种类, 哪头, dy, dz) 记住（只算一次，二分 40 步）。TU-1 A 负重轮下移时 dy 是环带系里的（{@link TrackPose#loopDy}）；下移很大时缺端轮那头
+	 * 够不着同长（夹在 {@link #REACH_MAX}），松垂那截板挤在一起。
 	 */
 	public static double reach(WheelKind kind, boolean front, int dy, int dz) {
-		int y = TrackPose.clampDy(dy), z = TrackPose.clampDz(dz);
-		int ny = TrackPose.END_DY_MAX - TrackPose.END_DY_MIN + 1, nz = TrackPose.END_DZ_MAX - TrackPose.END_DZ_MIN + 1;
+		// TU-1 A dy = 环带系里的端轮 dy（扳手 dy + 负重轮下移，TrackPose.loopDy）：夹在扳手范围 + 下移上限；扳手范围内与原来同值
+		int y = TrackPose.clampLoopDy(dy), z = TrackPose.clampDz(dz);
+		int ny = TrackPose.END_DY_MAX + TrackPose.DROP_MAX - TrackPose.END_DY_MIN + 1, nz = TrackPose.END_DZ_MAX - TrackPose.END_DZ_MIN + 1;
 		int key = ((kind.ordinal() * 2 + (front ? 1 : 0)) * ny + (y - TrackPose.END_DY_MIN)) * nz + (z - TrackPose.END_DZ_MIN);
 		Double v = REACH.get(key);
 		if (v != null) return v;

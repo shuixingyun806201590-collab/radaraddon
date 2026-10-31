@@ -147,7 +147,13 @@ public final class TrackChain {
 	/** 按当前状态把上段板挪到下垂 + 抖的位置（{@link #offset}）；返回挪了几块。 */
 	public int apply(TrackLoop loop, WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR,
 			boolean[] fender, double distance, int count, double[] ys, double[] zs, double[] rots) {
-		return offset(loop, kind, us, dyF, dzF, dyR, dzR, liftF, liftR, fender, distance, count, ys, zs, rots, sagPx(kind, loop), amp, phase);
+		return apply(loop, kind, us, dyF, dzF, dyR, dzR, liftF, liftR, fender, 0, distance, count, ys, zs, rots);
+	}
+
+	/** 同上；TU-1 A {@code dropPx} = 负重轮整排下移（环带系往下了，挡泥板在方块上 = 环带系里高出 D px）；dy 是环带系里的（{@link TrackPose#loopDy}）。 */
+	public int apply(TrackLoop loop, WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR,
+			boolean[] fender, int dropPx, double distance, int count, double[] ys, double[] zs, double[] rots) {
+		return offset(loop, kind, us, dyF, dzF, dyR, dzR, liftF, liftR, fender, dropPx, distance, count, ys, zs, rots, sagPx(kind, loop), amp, phase);
 	}
 
 	/**
@@ -157,6 +163,14 @@ public final class TrackChain {
 	 */
 	public static int offset(TrackLoop loop, WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR,
 			boolean[] fender, double distance, int count, double[] ys, double[] zs, double[] rots, double sag, double amp, double phase) {
+		return offset(loop, kind, us, dyF, dzF, dyR, dzR, liftF, liftR, fender, 0, distance, count, ys, zs, rots, sag, amp, phase);
+	}
+
+	/** 同上，TU-1 A 负重轮下移 {@code dropPx}：挡泥板上限按环带系里的挡泥板高（方块上，高出 D px）。 */
+	public static int offset(TrackLoop loop, WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR,
+			boolean[] fender, int dropPx, double distance, int count, double[] ys, double[] zs, double[] rots, double sag, double amp, double phase) {
+		int drop = TrackPose.clampDrop(dropPx);
+		double fenderY = drop == 0 ? FENDER_Y_LIMIT : FENDER_Y_LIMIT + drop;
 		int n = us.length;
 		double top = loop.length - loop.bottom;
 		if (n < 2 || count <= 0 || !(top > 2.0 * TrackPose.LINK_PITCH)) return 0;
@@ -164,7 +178,7 @@ public final class TrackChain {
 		double[][] wh = wheels(kind, us, dyF, dzF, dyR, dzR, liftF, liftR);
 		double half = TrackPose.beltPx(kind) / 2.0;
 		double step = loop.length / count;
-		double[][] run = run(loop, wh, fender, n, half, top, step, sag, amp, phase);
+		double[][] run = run(loop, wh, fender, fenderY, n, half, top, step, sag, amp, phase);
 		double ref = loop.ref(-8.0 * (n - 1));
 		double d16 = Double.isFinite(distance) ? distance * 16.0 : 0.0;
 		double[] pt = new double[4], b1 = new double[4], b2 = new double[4], q1 = new double[2], q2 = new double[2];
@@ -190,7 +204,7 @@ public final class TrackChain {
 			// 刚体板核对：内表面不进轮子、外表面 + 连接器不顶挡泥板（原环带本来就更近的，不比它更差，所以原位一定合格）：
 			// 差一点就竖直推回去；还不行（夹在顶起的负重轮和挡泥板之间、板一斜连接器角就顶上去）就往原位退，二分取最少的退法
 			double minClr = Math.min(0.0, clearance(wh, ys[k], zs[k], rots[k], half));
-			double maxTop = fenderAt(fender, n, zs[k], 0.0) ? Math.max(FENDER_Y_LIMIT, topOf(ys[k], rots[k], half)) : Double.POSITIVE_INFINITY;
+			double maxTop = fenderAt(fender, n, zs[k], 0.0) ? Math.max(fenderY, topOf(ys[k], rots[k], half)) : Double.POSITIVE_INFINITY;
 			for (int it = 0; it < 8; it++) {
 				double c = clearance(wh, y, z, rot, half);
 				if (c >= minClr) break;
@@ -226,7 +240,8 @@ public final class TrackChain {
 	 * 跨在端轮弧上的那块板不被拧进轮子；再取斜率 {@link #SLOPE} 的包络（离顶住的地方每 px 最多多挪 SLOPE px：链条板间转角有限，
 	 * 不会在凸起的负重轮边一下掉下去 / 在挡泥板边上一下翘起来）。
 	 */
-	private static double[][] limits(TrackLoop loop, double[][] wh, boolean[] fender, int n, double half, double top, double reach, double hold) {
+	private static double[][] limits(TrackLoop loop, double[][] wh, boolean[] fender, double fenderY, int n, double half, double top, double reach,
+			double hold) {
 		int m = Math.max(2, (int) Math.ceil(top / GRID));
 		double dx = top / m, ds = SLOPE * dx;
 		double[] hi = new double[m + 1], lo = new double[m + 1], pt = new double[4];
@@ -236,7 +251,7 @@ public final class TrackChain {
 			// 板斜 = 原环带这里的斜度 + 位移场斜率（≤ SLOPE）：斜板内表面比中心线低 half / cos，连接器远端翘起 CONN_Z1 × sin
 			double tilt = Math.min(1.0, Math.abs(pt[2]) + SLOPE);
 			hi[i] = Math.max(0.0, pt[0] - floorY(wh, half, pt[1], reach) - 0.5 * half * tilt * tilt);
-			lo[i] = fenderAt(fender, n, pt[1], hold / 2.0) ? -Math.max(0.0, FENDER_Y_LIMIT - half - CONN_OUT - CONN_Z1 * tilt - pt[0]) : -FREE;
+			lo[i] = fenderAt(fender, n, pt[1], hold / 2.0) ? -Math.max(0.0, fenderY - half - CONN_OUT - CONN_Z1 * tilt - pt[0]) : -FREE;
 		}
 		for (int i = 1; i <= m; i++) {
 			hi[i] = Math.min(hi[i], hi[i - 1] + ds);
@@ -253,9 +268,9 @@ public final class TrackChain {
 	 * 下垂后的上段 {z[], y[], 累计弧长[]}：{@link #limits} 的每个格点（原上段弧长 x_i）竖直下移 w = (下垂 + 波)·sin(πx / L)，夹在上下限之间
 	 * （两头 0）。
 	 */
-	private static double[][] run(TrackLoop loop, double[][] wh, boolean[] fender, int n, double half, double top, double step, double sag,
+	private static double[][] run(TrackLoop loop, double[][] wh, boolean[] fender, double fenderY, int n, double half, double top, double step, double sag,
 			double amp, double phase) {
-		double[][] lim = limits(loop, wh, fender, n, half, top, step / 2.0 + SHOE_HALF, step);
+		double[][] lim = limits(loop, wh, fender, fenderY, n, half, top, step / 2.0 + SHOE_HALF, step);
 		int m = lim[0].length - 1;
 		double dx = top / m;
 		double[] gz = new double[m + 1], gy = new double[m + 1], gc = new double[m + 1], pt = new double[4];

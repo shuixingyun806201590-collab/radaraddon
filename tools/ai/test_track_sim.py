@@ -86,8 +86,8 @@ public class TrackSimProbe {
   for (int i = 0; i < 2 * N; i++) {
    if (last == null || !all && !onAt(last, i)) continue;
    double comp = kind.sag * TRAVEL + TrackPose.susp(kind, last.compression()[i]) / 16.0;
-   WheelVec hub = b.toWorld(anchors[i]).addScaled(up, -(TRAVEL - comp + (hydro == null ? 0.0 : TrackPose.clampHydro(kind, hydro[i])))).addScaled(rt, lateral);
-   double[] sh = goneAt(i) ? TrackSlackEnd.shoe(kind, cellType(i), pr[0], pr[1]) : TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
+   WheelVec hub = b.toWorld(anchors[i]).addScaled(up, -(TRAVEL - comp + (hydro == null ? 0.0 : TrackPose.clampHydro(kind, hydro[i]))) - TrackPose.dropM(trackDropPx)).addScaled(rt, lateral);
+   double[] sh = goneAt(i) ? TrackSlackEnd.shoe(kind, cellType(i), TrackPose.loopDy(pr[0], trackDropPx), pr[1]) : TrackPose.shoe(kind, cellType(i), pr[0], pr[1], trackDropPx);
    if (sh == null) sh = new double[]{0, 0, R};
    int k = sh.length / 3;
    for (int a = 0; a < k; a++) {
@@ -264,10 +264,15 @@ public class TrackSimProbe {
 
  /** TR-3 液气悬挂：每格升高 m（同 TrackBlockEntity.extensionNow：交给物理当支柱伸出量）。 */
  double[] hydro;
+ /**
+  * TU-1 A 整排下沉 px（两侧整车同值；同 TrackBlockEntity：支柱伸出量 = TrackPose.extension(液气, 下沉)，排架 / 画面板 / 轮心按
+  * TrackPose.gearBase 往下平移）。默认 0 = 原来逐位相同（test_track_drop.py 用）。
+  */
+ int trackDropPx = 0;
  /** TR-4 每格损伤标志（同 TrackBlockEntity：TrackDamage.flags）；null = 完好。 */
  int[] dmg;
  WheelCommand cmd(int i) {
-  return new WheelCommand(brake, 0, 1, driveSpeed(rightSide[i] ? rpmR : rpmL), accel, hydro == null ? 0.0 : hydro[i], Double.NaN,
+  return new WheelCommand(brake, 0, 1, driveSpeed(rightSide[i] ? rpmR : rpmL), accel, TrackPose.extension(hydro == null ? 0.0 : hydro[i], trackDropPx), Double.NaN,
     (dmg == null ? 0 : dmg[i]) | bogieFlag(i) | goneLost(i));
  }
  /**
@@ -280,7 +285,7 @@ public class TrackSimProbe {
   if (!goneAt(i)) return 0;
   int[] pr = TrackPose.presets(kind)[shape];
   boolean bare = dmg != null && (dmg[i] & WheelCommand.TRACK_BARE) != 0;
-  return TrackSlackEnd.wheelless(kind, cellType(i), pr[0], pr[1], bare) ? WheelCommand.TRACK_LOST : 0;
+  return TrackSlackEnd.wheelless(kind, cellType(i), TrackPose.loopDy(pr[0], trackDropPx), pr[1], bare) ? WheelCommand.TRACK_LOST : 0;
  }
  /** TR-6 H 被删掉的端轮外上那段弧（离轮心 ρ ± 1 px、比轮心高、往排外超过 0.3 ρ）上的画面履带板块数：环带还绕着没了的轮子 → > 0。 */
  int goneWrap = 0;
@@ -339,7 +344,7 @@ public class TrackSimProbe {
   boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
   int c = s * N + (front ? 0 : N - 1);
   double u = TrackPose.lift(kind, last == null ? kind.sag * TRAVEL : last.compression()[c], hydro == null ? 0.0 : hydro[c]);
-  double y = (front ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + pr[0] + TrackPose.endLift(kind, pr[0], u, skirt);
+  double y = (front ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + TrackPose.loopDy(pr[0], trackDropPx) + TrackPose.endLift(kind, pr[0], u, skirt);
   double z = front ? -16.0 * (N - 1) - pr[1] : pr[1];
   double[] fr = rowFrame(s, b);
   WheelVec hub = new WheelVec(fr[0] + (fr[3] * y + fr[6] * z) / 16.0, fr[1] + (fr[4] * y + fr[7] * z) / 16.0, fr[2] + (fr[5] * y + fr[8] * z) / 16.0);
@@ -468,14 +473,14 @@ public class TrackSimProbe {
    us[i] = TrackPose.lift(kind, last == null ? kind.sag * TRAVEL : last.compression()[s * N + i], hydro == null ? 0.0 : hydro[s * N + i]);
    lost[i] = dmg != null && (dmg[s * N + i] & WheelCommand.TRACK_LOST) != 0;
   }
-  return TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost);
+  return TrackLoop.of(kind, us, TrackPose.loopDy(pr[0], trackDropPx), pr[1], TrackPose.loopDy(pr[0], trackDropPx), pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost);
  }
  void rowGeom(TrackUnwind u, double[] us, boolean[] lost) { rowGeom(u, us, lost, 1); }
  /** 同上，第 s 侧（TR-6 H 端轮被打掉了 gone[2s] / gone[2s + 1]：断带链条不绕那只轮子）。 */
  void rowGeom(TrackUnwind u, double[] us, boolean[] lost, int s) {
   int[] pr = TrackPose.presets(kind)[shape];
   boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
-  u.row(us, lost, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), gone[2 * s], gone[2 * s + 1]);
+  u.row(us, lost, TrackPose.loopDy(pr[0], trackDropPx), pr[1], TrackPose.loopDy(pr[0], trackDropPx), pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), gone[2 * s], gone[2 * s + 1]);
  }
  /**
   * TR-6 F1 口径（卡上变更申请 F1 口径，H R3）：负重轮过台阶段 = 车头两只端轮（诱导轮，履带外表面圆）后沿都越过台阶棱之后、到车尾任一端轮
@@ -496,7 +501,7 @@ public class TrackSimProbe {
   boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
   int c = s * N + (front ? 0 : N - 1);
   double u = TrackPose.lift(kind, last == null ? kind.sag * TRAVEL : last.compression()[c], hydro == null ? 0.0 : hydro[c]);
-  double y = (front ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + pr[0] + TrackPose.endLift(kind, pr[0], u, skirt);
+  double y = (front ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + TrackPose.loopDy(pr[0], trackDropPx) + TrackPose.endLift(kind, pr[0], u, skirt);
   double z = front ? -16.0 * (N - 1) - pr[1] : pr[1];
   double[] fr = rowFrame(s, b);
   double r = ((front ? TrackPose.idlerRho(kind) : TrackPose.sprocketRho(kind)) + TrackPose.beltPx(kind) / 2.0) / 16.0;
@@ -526,10 +531,10 @@ public class TrackSimProbe {
    if (hard > 50000) { winHard++; winHardMax = Math.max(winHardMax, hard); }
   }
  }
- /** 排架（同 TrackBlockEntity：环带 (y, z) 的世界点 = O + U·y/16 + B·z/16，O = 排尾格挂点正下方方块底面高）。 */
+ /** 排架（同 TrackBlockEntity：环带 (y, z) 的世界点 = O + U·y/16 + B·z/16，O = 排尾格挂点正下方方块底面高，TU-1 A 再减下沉 TrackPose.gearBase）。 */
  double[] rowFrame(int s, WheelBodyState b) {
   WheelVec rear = anchors[s * N + N - 1];
-  WheelVec o = b.toWorld(new WheelVec(rear.x, BY, rear.z)), u = b.rot().apply(new WheelVec(0, 1, 0)), bb = b.rot().apply(new WheelVec(0, 0, 1));
+  WheelVec o = b.toWorld(new WheelVec(rear.x, TrackPose.gearBase(BY, trackDropPx), rear.z)), u = b.rot().apply(new WheelVec(0, 1, 0)), bb = b.rot().apply(new WheelVec(0, 0, 1));
   return new double[]{o.x, o.y, o.z, u.x, u.y, u.z, bb.x, bb.y, bb.z};
  }
  /** 断第 s 侧：sigma = 断口位置（TrackUnwind.begin 口径）；NaN = 挂着部分正中（前后两段一样长）。 */
@@ -537,7 +542,7 @@ public class TrackSimProbe {
   double[] us = new double[N]; boolean[] lost = new boolean[N];
   TrackLoop lp = rowLoop(s, us, lost);
   int[] pr = TrackPose.presets(kind)[shape];
-  TrackUnwind u = new TrackUnwind(kind, N, TrackLoop.linkCount(kind, N, pr[0], pr[1], pr[0], pr[1]));
+  TrackUnwind u = new TrackUnwind(kind, N, TrackLoop.linkCount(kind, N, TrackPose.loopDy(pr[0], trackDropPx), pr[1], TrackPose.loopDy(pr[0], trackDropPx), pr[1]));
   rowGeom(u, us, lost, s);
   double sg = Double.isNaN(sigma) ? u.hangMiddle(lp) : sigma;
   // TR-6 H R1 ③ 跑着板（plates）时同 TrackBlockEntity.stepUnwind：相位按排尾格的板相位起算（链上第 j 块 = 记耐久的第 ringPlate(j) 块）
@@ -584,9 +589,9 @@ public class TrackSimProbe {
    WheelHeightProbe probe = chainProbe(-1, TrackChainProbe.ramp(Math.sqrt(vl.x * vl.x + vl.z * vl.z)));
    // TR-3：同 TrackBlockEntity.withShoe / groundReach：整格平段 + 端格的诱导轮 / 主动轮（按预设外形）
    boolean bare = dmg != null && (dmg[i] & WheelCommand.TRACK_BARE) != 0;
-   double[] sh = noShoe ? null : bare ? TrackDamage.bareShoe(kind, cellType(i), pr[0], pr[1])
-     : goneAt(i) ? TrackSlackEnd.shoe(kind, cellType(i), pr[0], pr[1]) : TrackPose.shoe(kind, cellType(i), pr[0], pr[1]);
-   double ext = hydro == null ? 0.0 : hydro[i];
+   double[] sh = noShoe ? null : bare ? TrackDamage.bareShoe(kind, cellType(i), TrackPose.loopDy(pr[0], trackDropPx), pr[1])
+     : goneAt(i) ? TrackSlackEnd.shoe(kind, cellType(i), TrackPose.loopDy(pr[0], trackDropPx), pr[1]) : TrackPose.shoe(kind, cellType(i), pr[0], pr[1], trackDropPx);
+   double ext = TrackPose.extension(hydro == null ? 0.0 : hydro[i], trackDropPx);
    // TR-6 H 同 TrackBlockEntity.stepAssistMax：前进看车头格、倒车看车尾格，那头端轮掉了 = 原台阶辅助
    double climb = along >= 0 ? (gone[2 * (i / N)] ? WheelTuning.STEP_ASSIST_MAX : climbF) : (gone[2 * (i / N) + 1] ? WheelTuning.STEP_ASSIST_MAX : climbR);
    WheelGround g = WheelGround.sample(probe, a, fwd, along, TrackPose.shoeReach(kind, sh), TRAVEL + ext, nanos(), climb, !noShoe,
@@ -605,8 +610,8 @@ public class TrackSimProbe {
    }
    lastLine[i] = g;
    boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
-   double[] caps = noShoe ? null : bare ? TrackDamage.bareShoeCaps(kind, cellType(i), pr[0], pr[1], skirt)
-     : goneAt(i) ? TrackSlackEnd.shoeCaps(kind, cellType(i), pr[0], pr[1], skirt) : TrackPose.shoeCaps(kind, cellType(i), pr[0], pr[1], skirt);
+   double[] caps = noShoe ? null : bare ? TrackDamage.bareShoeCaps(kind, cellType(i), pr[0], pr[1], skirt, trackDropPx)
+     : goneAt(i) ? TrackSlackEnd.shoeCaps(kind, cellType(i), TrackPose.loopDy(pr[0], trackDropPx), pr[1], skirt) : TrackPose.shoeCaps(kind, cellType(i), pr[0], pr[1], skirt, trackDropPx);
    specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g.withShoe(sh, noCaps ? null : caps), cmd(i), nanos());
   }
  }
@@ -777,7 +782,7 @@ public class TrackSimProbe {
   WheelBodyState b = solved;
   int[] pr = TrackPose.presets(kind)[shape];
   boolean skirt = pr[0] <= TrackPose.fenderDyMax(kind);
-  int n = TrackLoop.linkCount(kind, N, pr[0], pr[1], pr[0], pr[1]);
+  int n = TrackLoop.linkCount(kind, N, TrackPose.loopDy(pr[0], trackDropPx), pr[1], TrackPose.loopDy(pr[0], trackDropPx), pr[1]);
   double[] ys = new double[n], zs = new double[n], rots = new double[n];
   double half = TrackPose.beltWidth(kind) * 16.0 / 2.0 - 0.5, thick = TrackPose.beltPx(kind) / 2.0 + 0.25;
   for (int s = 0; s < 2; s++) {
@@ -791,7 +796,7 @@ public class TrackSimProbe {
    if (!groundChains.isEmpty()) wheelsOnChain(s, b, false);
    boolean[] lost = new boolean[N];
    for (int i = 0; i < N; i++) lost[i] = dmg != null && (dmg[s * N + i] & WheelCommand.TRACK_LOST) != 0;
-   TrackLoop lp = TrackLoop.of(kind, us, pr[0], pr[1], pr[0], pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost,
+   TrackLoop lp = TrackLoop.of(kind, us, TrackPose.loopDy(pr[0], trackDropPx), pr[1], TrackPose.loopDy(pr[0], trackDropPx), pr[1], TrackPose.endLift(kind, pr[0], us[0], skirt), TrackPose.endLift(kind, pr[0], us[N - 1], skirt), lost,
      gone[2 * s], gone[2 * s + 1]);
    if (lp == null) continue;
    lp.links(spin[s * N + N - 1] * R, n, ys, zs, rots);
@@ -804,7 +809,7 @@ public class TrackSimProbe {
    double rr = TrackPose.contactR(kind);
    double[] pt = new double[4];
    for (int i = 0; i < N; i++) {
-    boolean wheel = i > 0 && i < N - 1 || TrackPose.endRoad(kind, i == 0, pr[0], pr[1]);
+    boolean wheel = i > 0 && i < N - 1 || TrackPose.endRoad(kind, i == 0, TrackPose.loopDy(pr[0], trackDropPx), pr[1]);
     if (lost[i] || !wheel) continue;
     double wz = -16.0 * (N - 1 - i), wy = TrackPose.HUB_Y + us[i];
     for (int q = 0; q * 0.25 <= lp.bottom; q++) {
@@ -818,13 +823,13 @@ public class TrackSimProbe {
     double th = rots[k], ny = -Math.cos(th), nz = -Math.sin(th), ty = -Math.sin(th), tz = Math.cos(th);
     for (int e = -1; e <= 1; e++) for (int l = -1; l <= 1; l++) {
      double py = ys[k] + ny * thick + ty * e * 1.8, pz = zs[k] + nz * thick + tz * e * 1.8;
-     WheelVec ship = new WheelVec(rear.x + l * half / 16.0, BY + py / 16.0, rear.z + pz / 16.0);
+     WheelVec ship = new WheelVec(rear.x + l * half / 16.0, TrackPose.gearBase(BY, trackDropPx) + py / 16.0, rear.z + pz / 16.0);
      WheelVec w = b.toWorld(ship);
      double d = depthAt(w);
      // TR-5 履带压上链条：板体外表面（不含抓地齿，齿同压地时一样咬进去）不低于链条上表面
      if (!groundChains.isEmpty()) {
       double bt = TrackPose.beltPx(kind) / 2.0;
-      WheelVec wb = b.toWorld(new WheelVec(rear.x + l * half / 16.0, BY + (ys[k] + ny * bt + ty * e * 1.8) / 16.0, rear.z + (zs[k] + nz * bt + tz * e * 1.8) / 16.0));
+      WheelVec wb = b.toWorld(new WheelVec(rear.x + l * half / 16.0, TrackPose.gearBase(BY, trackDropPx) + (ys[k] + ny * bt + ty * e * 1.8) / 16.0, rear.z + (zs[k] + nz * bt + tz * e * 1.8) / 16.0));
       double ct = chainTop(wb.x, wb.z);
       if (ct - wb.y > chainPen) chainPen = ct - wb.y;
      }
@@ -859,7 +864,7 @@ public class TrackSimProbe {
    if (!gone[2 * s + e] || N < 2) continue;
    boolean fr = e == 0;
    double cz = fr ? -16.0 * (N - 1) - pr[1] : pr[1], rho = fr ? TrackPose.idlerRho(kind) : TrackPose.sprocketRho(kind);
-   double cy = (fr ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + pr[0] + TrackPose.endLift(kind, pr[0], us[fr ? 0 : N - 1], skirt);
+   double cy = (fr ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + TrackPose.loopDy(pr[0], trackDropPx) + TrackPose.endLift(kind, pr[0], us[fr ? 0 : N - 1], skirt);
    for (int k = 0; k < n; k++) {
     if (sl != null && sl[k] != TrackUnwind.ON_LOOP) continue;
     double dz = zs[k] - cz, dy = ys[k] - cy;
@@ -884,10 +889,10 @@ public class TrackSimProbe {
   double rr = bare ? TrackPose.roadRadius(kind) : R;
   for (int i = 0; i < N; i++) {
    int c = s * N + i;
-   boolean wheel = cellType(i) == TrackPose.MID || TrackPose.endRoad(kind, cellType(i) == TrackPose.FRONT_END, pr[0], pr[1]);
+   boolean wheel = cellType(i) == TrackPose.MID || TrackPose.endRoad(kind, cellType(i) == TrackPose.FRONT_END, TrackPose.loopDy(pr[0], trackDropPx), pr[1]);
    if (!wheel || dmg != null && (dmg[c] & WheelCommand.TRACK_LOST) != 0) continue;
    double comp = kind.sag * TRAVEL + TrackPose.susp(kind, last.compression()[c]) / 16.0;
-   WheelVec hub = b.toWorld(anchors[c]).addScaled(up, -(TRAVEL - comp + (hydro == null ? 0.0 : TrackPose.clampHydro(kind, hydro[c]))));
+   WheelVec hub = b.toWorld(anchors[c]).addScaled(up, -(TRAVEL - comp + (hydro == null ? 0.0 : TrackPose.clampHydro(kind, hydro[c]))) - TrackPose.dropM(trackDropPx));
    boolean on = false;
    for (int q = -2; q <= 2; q++) {
     double dx = rr * q / 3.0;
@@ -1035,7 +1040,7 @@ public class TrackSimProbe {
    double th = rots[k], ny = -Math.cos(th), nz = -Math.sin(th), ty = -Math.sin(th), tz = Math.cos(th);
    for (int e = -1; e <= 1; e++) for (int l = -1; l <= 1; l++) {
     double py = ys[k] + ny * thick + ty * e * 1.8, pz = zs[k] + nz * thick + tz * e * 1.8;
-    WheelVec w = b.toWorld(new WheelVec(rear.x + l * half / 16.0, BY + py / 16.0, rear.z + pz / 16.0));
+    WheelVec w = b.toWorld(new WheelVec(rear.x + l * half / 16.0, TrackPose.gearBase(BY, trackDropPx) + py / 16.0, rear.z + pz / 16.0));
     double d = depthAt(w);
     if (d > drawPen) {
      drawPen = d; drawAt = step * DT; drawWhere = 500 + 100 * s + Math.min(99, k);
@@ -1269,11 +1274,11 @@ public class TrackSimProbe {
   double rr = TrackPose.roadRadius(kind) * 16.0 + TrackPose.beltPx(kind) / 2.0, best = 1e9;
   if (N > 1) {
    for (int i = 0; i < N; i++) {
-    boolean wheel = i > 0 && i < N - 1 || TrackPose.endRoad(kind, i == 0, pr[0], pr[1]);
+    boolean wheel = i > 0 && i < N - 1 || TrackPose.endRoad(kind, i == 0, TrackPose.loopDy(pr[0], trackDropPx), pr[1]);
     if (wheel && !lost[i]) best = Math.min(best, Math.hypot(z + 16.0 * (N - 1 - i), y - TrackPose.HUB_Y - us[i]) - rr);
    }
-   best = Math.min(best, Math.hypot(z + 16.0 * (N - 1) + pr[1], y - TrackPose.idlerY(kind) - pr[0] - liftF) - TrackPose.idlerRho(kind));
-   best = Math.min(best, Math.hypot(z - pr[1], y - TrackPose.sprocketY(kind) - pr[0] - liftR) - TrackPose.sprocketRho(kind));
+   best = Math.min(best, Math.hypot(z + 16.0 * (N - 1) + pr[1], y - TrackPose.idlerY(kind) - TrackPose.loopDy(pr[0], trackDropPx) - liftF) - TrackPose.idlerRho(kind));
+   best = Math.min(best, Math.hypot(z - pr[1], y - TrackPose.sprocketY(kind) - TrackPose.loopDy(pr[0], trackDropPx) - liftR) - TrackPose.sprocketRho(kind));
   } else {
    best = Math.hypot(z, y - TrackPose.singleCentre(kind, us[0])) - TrackPose.sprocketRho(kind);
   }

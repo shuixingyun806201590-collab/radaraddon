@@ -119,12 +119,15 @@ public class TrackUnwindView {
 		// 上一 tick → 这一 tick 的两份画面逐块插值（C R9）；还没记过（刚建）才按插值的输入现摆
 		if (u.snapshots() == 0) u.refloor(lp, fr, new WheelLevelProbe(level));
 		u.render(lp, partial, fr, ys, zs, rots, slots, world);
-		// 模型空间（GeoBlockRenderer 按 getFacing 转好的排尾格本地）：原点方块底面中心，右侧 −Z = 车头、+X = 外侧；左侧绕 Y 转 180°
+		// 模型空间（GeoBlockRenderer 按 getFacing 转好的排尾格本地）：原点方块底面中心，右侧 −Z = 车头、+X = 外侧；左侧绕 Y 转 180°。
+		// 还在车上的板在环带系（TU-1 A 负重轮下移 D：比方块系低 D），画时往下 D
 		Direction f = be.getBlockState().hasProperty(TrackBlock.FACING) ? be.getBlockState().getValue(TrackBlock.FACING) : Direction.NORTH;
 		boolean right = be.rightSide();
 		double mz = right ? 1.0 : -1.0, restY = TrackPose.bottomY(be.kind());
 		BlockPos bp = be.getBlockPos();
 		Vec3 o = new Vec3(bp.getX() + 0.5, bp.getY(), bp.getZ() + 0.5);
+		int drop = be.activeDrop();
+		double loopY = drop == 0 ? restY : restY + drop;
 		Vec3 zAxis = new Vec3(-f.getStepX() * mz, 0, -f.getStepZ() * mz), yAxis = new Vec3(0, 1, 0), xAxis = yAxis.cross(zAxis);
 		Object ship = VsPhysics.shipAt(level, bp);
 		Vec3 ow = o, xw = xAxis, yw = yAxis, zw = zAxis;
@@ -145,7 +148,7 @@ public class TrackUnwindView {
 			if (i == TrackUnwind.ON_LOOP) {
 				// 还在车上：环带坐标（右侧）→ 模型（左侧 z / 角取反）
 				posX[j] = 0f;
-				posY[j] = (float) (ys[j] - restY);
+				posY[j] = (float) (ys[j] - loopY);
 				posZ[j] = (float) (zs[j] * mz);
 				rotX[j] = (float) (rots[j] * mz);
 				rotY[j] = 0f;
