@@ -47,6 +47,7 @@
         "controlcraft.MixinCameraClipLoadedChunks",
         "vs.MixinVsAdditionEntityDragger",
         "vs.MixinLivingEntityDismountChunkGuard",
+        "vs.MixinPlayerShipSeatTouchBox",
         "vs.MixinEntityShipCollisionUnloadedFreeze",
         "vs.MixinServerChunkCacheShipYardGuard",
         "vs.MixinServerChunkCacheFarMove",
