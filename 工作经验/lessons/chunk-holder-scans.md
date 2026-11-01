@@ -23,3 +23,7 @@
 
 ## 验证
 `test_chunk_index.py` 41 项（含两个变异：漏记 holder、toDrop 分歧）；`test_ai_terrain_tickets.py` 22 项。实机：日志有 `[ChunkIndex] on`，无 `[ChunkIndex]`/`[ChunkDropFast]`/`[CbcDamageUnloaded]` WARN；再录 spark 看 getNow、LongHashSet、getChunkBlocking。
+
+## spark OrwYZ1kC28（11-01，最后 10 分钟 TPS 6–13）
+- 33% 是控制学摄像头测距射线进未加载区块 → `getChunkBlocking` 同步加载/生成。`MixinCameraClipLoadedChunks` 服务端截到首个未加载区块前（DDA+`getChunkNow`），没命中按原终点 MISS。
+- 机械臂模拟塞炮座 3.7%：`MountReload` 20 tick 拒收缓存（只缓存模拟、仅服务端）。`test_perf_spark_1101.py`；编译/实机待验。

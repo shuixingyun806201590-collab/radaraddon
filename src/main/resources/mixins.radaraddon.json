@@ -44,6 +44,7 @@
         "controlcraft.MixinCcFieldSyncTracking",
         "controlcraft.MixinCcNetworkHandlerTracking",
         "controlcraft.MixinCcBlockSyncTracking",
+        "controlcraft.MixinCameraClipLoadedChunks",
         "vs.MixinVsAdditionEntityDragger",
         "vs.MixinLivingEntityDismountChunkGuard",
         "vs.MixinEntityShipCollisionUnloadedFreeze",

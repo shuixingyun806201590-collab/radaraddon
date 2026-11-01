@@ -49,6 +49,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return resourcePresent(
                     "com/verr1/controlcraft/foundation/camera/CameraClientChunkCacheExtension.class");
         }
+        if (mixinClassName.contains("MixinCameraClipLoadedChunks")) {
+            return resourcePresent("com/verr1/controlcraft/content/blocks/camera/CameraBlockEntity.class")
+                    && resourcePresent("org/valkyrienskies/mod/common/world/RaycastUtilsKt.class");
+        }
         if (mixinClassName.contains("MixinComputerServerLuaRadar25")) {
             return resourcePresent(
                     "com/verr1/controlcraft/content/links/computer/lua/libs/ServerPlantLib.class");
