@@ -41,6 +41,14 @@ public final class BreadMissileVsSafety {
 	public static final String NBT_SPAWN_X = "radaraddon_spawn_x";
 	public static final String NBT_SPAWN_Y = "radaraddon_spawn_y";
 	public static final String NBT_SPAWN_Z = "radaraddon_spawn_z";
+	/** First launch-context call came after the round had already flown: its position is no launch point. */
+	public static final String NBT_CTX_LATE = "radaraddon_ctx_late";
+	/** A first call this many ticks after spawn is "late" (the launch chain itself stamps at tick 0-1). */
+	public static final int CTX_LATE_TICKS = 3;
+
+	static boolean lateFirstContext(int tickCount) {
+		return tickCount > CTX_LATE_TICKS;
+	}
 	public static final String NBT_INERTIA = "radaraddon_vs_inertia";
 	/** 发射瞬间本舰世界速度（格/tick），空空极速上限叠这一项。 */
 	public static final String NBT_VS_SPD = "radaraddon_vs_spd";
@@ -83,12 +91,18 @@ public final class BreadMissileVsSafety {
 		if (entity == null || entity.level() == null) return;
 		com.yourname.radaraddon.wingman.WingmanContactRegistry.stampActiveLaunch(entity);
 		CompoundTag nbt = entity.getPersistentData();
-		if (!nbt.contains(NBT_SPAWN_X)) {
+		boolean first = !nbt.contains(NBT_SPAWN_X);
+		if (first) {
 			nbt.putDouble(NBT_SPAWN_X, entity.getX());
 			nbt.putDouble(NBT_SPAWN_Y, entity.getY());
 			nbt.putDouble(NBT_SPAWN_Z, entity.getZ());
+			if (lateFirstContext(entity.tickCount)) nbt.putBoolean(NBT_CTX_LATE, true);
 		}
-        if (nbt.getLong(NBT_LAUNCH_SHIP) == 0L) {
+		// The launch ship is inferred from the round's position once, while it is still at the launcher. Re-inferring
+		// whenever it is 0 stamped the TARGET as the launch ship once the round stood in the target's shipyard (an
+		// AbstractArrow hit moves it there), and isOwnShipBlast then cancelled the hit (logs 11-01: 65 blasts, "hits on AI
+		// ships break nothing"). A ground launch stays 0 for good.
+		if (first && !nbt.getBoolean(NBT_CTX_LATE) && nbt.getLong(NBT_LAUNCH_SHIP) == 0L) {
 			Object ship = VS2ReflectionHelper.getShipManagingPos(entity.level(), BlockPos.containing(entity.position()));
 			long id = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
 			if (id != 0L) nbt.putLong(NBT_LAUNCH_SHIP, id);
@@ -828,6 +842,8 @@ public final class BreadMissileVsSafety {
 		CompoundTag nbt = entity.getPersistentData();
 		Vec3 spawn = new Vec3(nbt.getDouble(NBT_SPAWN_X), nbt.getDouble(NBT_SPAWN_Y), nbt.getDouble(NBT_SPAWN_Z));
 		long launch = launchShipId(entity);
+		// A late-recorded spawn is where the round was when first looked at (often the impact point): it has flown.
+		if (nbt.getBoolean(NBT_CTX_LATE)) return true;
 		if (launch == 0) {
 			return entity.position().distanceTo(spawn) >= MIN_ARM_DISTANCE;
 		}
@@ -1038,7 +1054,8 @@ public final class BreadMissileVsSafety {
 		if (entity == null || entity.level() == null) return 0L;
 		CompoundTag nbt = entity.getPersistentData();
 		Vec3 spawn = new Vec3(nbt.getDouble(NBT_SPAWN_X), nbt.getDouble(NBT_SPAWN_Y), nbt.getDouble(NBT_SPAWN_Z));
-		if (!nbt.contains(NBT_SPAWN_X)) spawn = entity.position();
+		// No (or a late) launch point: the ship under the round now is not its spawn ship.
+		if (!nbt.contains(NBT_SPAWN_X) || nbt.getBoolean(NBT_CTX_LATE)) return launchShipId(entity);
 		long at = shipAt(entity.level(), spawn);
 		return at != 0L ? at : launchShipId(entity);
 	}
