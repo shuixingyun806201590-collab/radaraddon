@@ -112,3 +112,9 @@
 - 瞄准镜画面改成 M-9 风格：圆形目镜视场（光学暗角 + 黄铜镜框）、镜片里只有细十字丝；读数移到镜筒四周的机械仪表：左侧高度/地速/下落刻度鼓、偏流刻度、PDI 表；右侧"指标"（黄铜投弹角针 + 白视线角针，两针重合即投弹）、到点鼓、投弹灯+状态牌、存弹/连投鼓、辅助/硬核拨杆、量化误差。取消镜片里的"落点"标记和绿色 HUD 字。GUI 贴图 `textures/gui/norden/{eyepiece,index,pdi,drift,lamp}.png`。
 - 预览页（样张，非游戏截图）：https://claude.ai/artifact/EJVbCg4Qkqd66ncPAzKjfF
 - 编译未跑（同前）；求解器/协议/玩法逻辑未改，离线测试不受影响。游戏内看：模型在船上的样子、目镜贴图在不同 GUI 缩放下是否清晰、指针旋转是否正确。
+
+## R4（11-02 用户："颜色太杂乱、不好看、视角不够史诗"；三方向效果图后选 A"战地实物"）
+- 模型统一配色：黑皱纹漆 + 缎面铝 + 枪灰钢 + 象牙白刻度，去掉黄铜橙/钢蓝/玻璃蓝（a2b49b32）。
+- 瞄准镜 A：新后处理 `shaders/post/norden_field.json` + `program/norden_field.{json,fsh}`（降饱和 0.82、暖色 0.28、对比 1.06、午后光 6%、细颗粒），`client/bombsight/NordenSightEffects`（自有 PostChain，AFTER_LEVEL，光影包时跳过，退出瞄准器销毁；同 ModernCannonScopeNvEffects 做法）。HUD 改为黑/铝/象牙白三色，唯一红色是投弹灯；GUI 贴图镜框改铝色滚花。
+- 效果图（三方向对比页）：https://claude.ai/artifact/EJVbCg4Qkqd66ncPAzKjfF
+- 编译未跑；求解器/协议/投放未改。游戏内看：着色器是否生效（日志无 `[NordenSight] post chain failed`）、光影包下是否正常退回原画面、HUD 配色。

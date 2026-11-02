@@ -16,7 +16,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import java.util.Locale;
 
 /**
- * NB-1 bombsight picture, Norden M-9 style (user 11-02: "投弹镜风格更拟真一点"). Through the eyepiece: a round field with optical
+ * NB-1 bombsight picture, Norden M-9 style, look A "战地实物" (user 11-02; the world grade is NordenSightEffects). Through the eyepiece: a round field with optical
  * vignette and a brass bezel, fine dark cross wires, nothing else in the glass. Around it the black wrinkle-paint body of the
  * sight carries the instruments as mechanical parts:
  * <ul>
@@ -30,8 +30,9 @@ import java.util.Locale;
 @OnlyIn(Dist.CLIENT)
 public final class NordenSightHud {
     static final ResourceLocation EYEPIECE = tex("eyepiece"), INDEX = tex("index"), PDI = tex("pdi"), DRIFT = tex("drift"), LAMP = tex("lamp");
-    static final int BODY = 0xFF0E0F0C, CREAM = 0xFFE8E2CC, DIMCREAM = 0xFF9C9786, BRASS = 0xFFC99A45, BRASS_DARK = 0xFF6E5122,
-            WIRE = 0xE0121410, CELL = 0xFFE6E0CC, INK = 0xFF141412, AMBER = 0xFFFFB43A, RED = 0xFFFF4A3A;
+    /** Look A (user 11-02): black body, satin aluminium, ivory engraving; the release lamp is the only red. */
+    static final int BODY = 0xFF151615, CREAM = 0xFFE8E3D4, DIMCREAM = 0xFF8F8C84, BRASS = 0xFF9DA1A3, BRASS_DARK = 0xFF5B5F61,
+            WIRE = 0xD80A0A0A, CELL = 0xFF1B1C1B, INK = 0xFFE8E3D4, AMBER = 0xFFE8E3D4, RED = 0xFFD63A2C;
     /** Eyepiece texture: inner radius 236 of a 512 square. */
     static final float INNER = 236f / 512f;
 
@@ -71,7 +72,7 @@ public final class NordenSightHud {
         // ---------------------------------------------------------------------------------------------- left panel
         int lx = 8, lw = ex - 16, y = 8;
         if (lw >= 60) {
-            g.drawString(font, "诺顿 M-9", lx, y, BRASS, false);
+            g.drawString(font, "NORDEN  M-9", lx, y, BRASS, false);
             g.fill(lx, y + 10, lx + lw, y + 11, BRASS_DARK);
             y += 16;
             y = drum(g, font, lx, y, "高度", synced ? String.format(Locale.ROOT, "%04d", clamp((int) Math.round(NordenSightClient.height()), 0, 9999)) : "----", "格");
@@ -102,7 +103,7 @@ public final class NordenSightHud {
         int rx = ex + d + 8, rw = w - rx - 8;
         y = 8;
         if (rw >= 60) {
-            g.drawString(font, "指标", rx, y, BRASS, false);
+            g.drawString(font, "指 标", rx, y, BRASS, false);
             g.fill(rx, y + 10, rx + rw, y + 11, BRASS_DARK);
             y += 14;
             int iw = rw, ih = Math.round(rw * 160f / 256f);
@@ -128,14 +129,14 @@ public final class NordenSightHud {
             boolean armed = s != null && (s.flags & NordenSolutionPacket.ARMED) != 0;
             int status = s != null ? s.status : NordenSightState.NO_AIM;
             boolean release = status == NordenSightState.RELEASE || status == NordenSightState.STICK;
-            float[] lampCol = release ? new float[]{1f, .28f, .2f} : armed ? new float[]{1f, .72f, .25f} : new float[]{.22f, .22f, .2f};
+            float[] lampCol = release ? new float[]{.84f, .23f, .17f} : armed ? new float[]{.91f, .89f, .82f} : new float[]{.2f, .2f, .19f};
             RenderSystem.setShaderColor(lampCol[0], lampCol[1], lampCol[2], 1f);
             g.blit(LAMP, rx, y, 16, 16, 0f, 0f, 32, 32, 32, 32);
             RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
             g.drawString(font, "投弹", rx + 20, y + 1, CREAM, false);
             String word = NordenSightState.word(status) + "·" + (armed ? "解保" : "保险");
             g.fill(rx + 19, y + 10, rx + 21 + font.width(word), y + 20, 0xFF1C1D18);
-            g.drawString(font, word, rx + 20, y + 11, release ? RED : armed ? AMBER : DIMCREAM, false);
+            g.drawString(font, word, rx + 20, y + 11, release ? RED : armed ? CREAM : DIMCREAM, false);
             y += 24;
             if (s != null) {
                 y = drum(g, font, rx, y, "存弹", String.format(Locale.ROOT, "%02d", clamp(s.bombs, 0, 99)), String.format(Locale.ROOT, "连投 %d×%dt", s.stickCount, s.stickInterval));
@@ -175,7 +176,7 @@ public final class NordenSightHud {
             int cx = x + 1 + i * cw;
             if (c == '.') { g.fill(cx + 2, cy + chh - 3, cx + 4, cy + chh - 1, CELL); continue; }
             g.fill(cx, cy, cx + cw - 1, cy + chh, CELL);
-            g.fill(cx, cy + chh / 2, cx + cw - 1, cy + chh / 2 + 1, 0x22000000);
+            g.fill(cx, cy, cx + cw - 1, cy + 2, 0x10FFFFFF);
             g.drawString(f, String.valueOf(c), cx + 1, cy + 2, INK, false);
         }
         g.drawString(f, unit, x + n * cw + 6, cy + 2, DIMCREAM, false);

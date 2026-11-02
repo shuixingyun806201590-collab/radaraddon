@@ -213,12 +213,12 @@ def model():
 
 
 # ------------------------------------------------------------------------------------------------ GUI textures
-CREAM = (232, 226, 204, 255)
+CREAM = (232, 227, 212, 255)  # ivory engraving
 
 
 def eyepiece():
     S, R, ring = 512, 236, 10
-    im = Image.new('RGBA', (S, S), (14, 15, 12, 255))  # = NordenSightHud.BODY
+    im = Image.new('RGBA', (S, S), (21, 22, 21, 255))  # = NordenSightHud.BODY
     px = im.load()
     c = S / 2
     for y in range(S):
@@ -230,8 +230,10 @@ def eyepiece():
                 px[x, y] = (6, 7, 5, int(235 * k ** 1.8))
             elif r < R + ring:
                 t = (r - R) / ring
-                b = int(70 + 60 * math.sin(t * math.pi))
-                px[x, y] = (b + 40, int(b * 0.78) + 20, int(b * 0.38), 255)  # brass bezel
+                b = int(70 + 70 * math.sin(t * math.pi))
+                knurl = (int((math.degrees(math.atan2(y - c, x - c)) + 360) / 3) % 2) and t > 0.6
+                b = b - 30 if knurl else b
+                px[x, y] = (b, b + 2, b + 3, 255)  # satin aluminium bezel
     return im
 
 
@@ -258,8 +260,8 @@ def pdi():
     S = 128
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.ellipse([2, 2, S - 3, S - 3], fill=(150, 116, 52, 255))
-    d.ellipse([7, 7, S - 8, S - 8], fill=(20, 21, 18, 255))
+    d.ellipse([2, 2, S - 3, S - 3], fill=(91, 95, 97, 255))
+    d.ellipse([7, 7, S - 8, S - 8], fill=(18, 19, 18, 255))
     c, r = S / 2, 50
     for i in range(-5, 6):
         t = math.radians(i * 12)
@@ -274,9 +276,9 @@ def pdi():
 
 def drift():
     W, H = 192, 40
-    im = Image.new('RGBA', (W, H), (16, 17, 14, 255))
+    im = Image.new('RGBA', (W, H), (18, 19, 18, 255))
     d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, W - 1, H - 1], outline=(150, 116, 52, 255))
+    d.rectangle([0, 0, W - 1, H - 1], outline=(91, 95, 97, 255))
     for i in range(-30, 31):
         x = W / 2 + i * 2.8
         L = 10 if i % 10 == 0 else (6 if i % 5 == 0 else 3)
@@ -290,7 +292,7 @@ def lamp():
     S = 32
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.ellipse([0, 0, S - 1, S - 1], fill=(120, 92, 40, 255))
+    d.ellipse([0, 0, S - 1, S - 1], fill=(91, 95, 97, 255))
     d.ellipse([3, 3, S - 4, S - 4], fill=(230, 230, 230, 255))
     d.ellipse([8, 6, 15, 12], fill=(255, 255, 255, 255))
     return im.filter(ImageFilter.SMOOTH)
