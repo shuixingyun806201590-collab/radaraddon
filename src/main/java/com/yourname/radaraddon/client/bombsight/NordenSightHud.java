@@ -1,137 +1,195 @@
 package com.yourname.radaraddon.client.bombsight;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.math.Axis;
 import com.yourname.radaraddon.bombsight.NordenSightState;
 import com.yourname.radaraddon.bombsight.net.NordenSolutionPacket;
 import com.yourname.radaraddon.firecontrol.norden.NordenSync;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 
 /**
- * NB-1 bombsight HUD, 2D only (no world rendering). Stabilised cross with 1° marks on the vertical wire, the impact point "if
- * released now" projected into the view (it walks up the vertical wire to the cross: when it reaches the target the bomb goes),
- * ALT / airspeed / ground speed / drift / climb on the left, fall time / drop angle / sight angle / time to release / tick
- * quantisation on the right, PDI needle at the bottom, status line on top. Top-level class.
+ * NB-1 bombsight picture, Norden M-9 style (user 11-02: "投弹镜风格更拟真一点"). Through the eyepiece: a round field with optical
+ * vignette and a brass bezel, fine dark cross wires, nothing else in the glass. Around it the black wrinkle-paint body of the
+ * sight carries the instruments as mechanical parts:
+ * <ul>
+ * <li>left: name plate, counter drums for height, ground speed and time of fall, the drift scale, the PDI meter;</li>
+ * <li>right: the index (the Norden's release mechanism: the brass dropping-angle pointer and the white sighting-angle pointer
+ * close on each other and the bomb goes when they meet), the time-to-release drum, the release lamp with its state plate,
+ * stores / stick drums and the aided / hardcore switch.</li>
+ * </ul>
+ * 2D GUI only (textures from tools/ai/build_norden_bombsight_assets.py), no world rendering. Top-level class.
  */
 @OnlyIn(Dist.CLIENT)
 public final class NordenSightHud {
-    private static final int GREEN = 0xFF7CFF8A, DIM = 0x9970D080, AMBER = 0xFFFFC040, RED = 0xFFFF5050, WHITE = 0xFFE8E8E8, SHADE = 0x88000000;
+    static final ResourceLocation EYEPIECE = tex("eyepiece"), INDEX = tex("index"), PDI = tex("pdi"), DRIFT = tex("drift"), LAMP = tex("lamp");
+    static final int BODY = 0xFF0E0F0C, CREAM = 0xFFE8E2CC, DIMCREAM = 0xFF9C9786, BRASS = 0xFFC99A45, BRASS_DARK = 0xFF6E5122,
+            WIRE = 0xE0121410, CELL = 0xFFE6E0CC, INK = 0xFF141412, AMBER = 0xFFFFB43A, RED = 0xFFFF4A3A;
+    /** Eyepiece texture: inner radius 236 of a 512 square. */
+    static final float INNER = 236f / 512f;
 
     private NordenSightHud() {}
+
+    private static ResourceLocation tex(String n) { return new ResourceLocation("radaraddon", "textures/gui/norden/" + n + ".png"); }
 
     static void draw(GuiGraphics g, float partial) {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
-        // vignette: the scope's round field
-        g.fill(0, 0, w, 14, SHADE);
-        g.fill(0, h - 30, w, h, SHADE);
-        double vfov = Math.toRadians(mc.options.fov().get() * NordenSightClient.fovMul());
-        double pxPerRad = (h / 2.0) / Math.tan(vfov / 2);
-        // cross
-        g.fill(cx - 120, cy, cx - 4, cy + 1, GREEN);
-        g.fill(cx + 4, cy, cx + 120, cy + 1, GREEN);
-        g.fill(cx, cy - 90, cx + 1, cy - 4, GREEN);
-        g.fill(cx, cy + 4, cx + 1, cy + 90, GREEN);
-        for (int d = -5; d <= 5; d++) {
-            if (d == 0) continue;
-            int y = cy + (int) Math.round(Math.tan(Math.toRadians(d)) * pxPerRad);
-            if (Math.abs(y - cy) > 90) continue;
-            int len = d % 5 == 0 ? 6 : 3;
-            g.fill(cx - len, y, cx + len + 1, y + 1, DIM);
-        }
+        int d = Math.max(80, Math.min(Math.round(h * 0.94f), w - 200));
+        int ex = cx - d / 2, ey = cy - d / 2;
+        // sight body around the eyepiece
+        g.fill(0, 0, w, ey, BODY);
+        g.fill(0, ey + d, w, h, BODY);
+        g.fill(0, ey, ex, ey + d, BODY);
+        g.fill(ex + d, ey, w, ey + d, BODY);
+        RenderSystem.enableBlend();
+        g.blit(EYEPIECE, ex, ey, d, d, 0f, 0f, 512, 512, 512, 512);
+        // cross wires
+        int rr = Math.round(d * INNER);
+        g.fill(cx - rr, cy, cx + rr, cy + 1, WIRE);
+        g.fill(cx, cy - rr, cx + 1, cy + rr, WIRE);
+        g.drawCenteredString(font, String.format(Locale.ROOT, "×%d", (int) (1 / NordenSightClient.ZOOM[NordenSightClient.zoom])), cx, ey + d - 9, DIMCREAM);
+
         NordenSolutionPacket s = NordenSightClient.solution;
         boolean synced = NordenSightClient.synced;
-        // impact point if released now
-        if (s != null && (s.flags & NordenSolutionPacket.HAS_SOLUTION) != 0) {
-            int[] p = project(new Vec3(s.ix, s.iy, s.iz), pxPerRad, cx, cy);
-            if (p != null) {
-                int col = s.status == NordenSightState.RELEASE ? RED : AMBER;
-                g.fill(p[0] - 3, p[1], p[0] + 4, p[1] + 1, col);
-                g.fill(p[0], p[1] - 3, p[0] + 1, p[1] + 4, col);
-                g.drawString(font, "落点", p[0] + 5, p[1] - 4, col, false);
-            }
-        }
-        // left block
-        double hgt = synced ? NordenSightClient.height() : Double.NaN;
-        double vx = s != null ? s.vx : 0, vy = s != null ? s.vy : 0, vz = s != null ? s.vz : 0;
-        double air = Math.sqrt(vx * vx + vy * vy + vz * vz) * 20;
+        boolean has = s != null && (s.flags & NordenSolutionPacket.HAS_SOLUTION) != 0;
         NordenSync sync = NordenSightClient.SYNC;
         boolean useSync = sync.solved();
+        double vx = s != null ? s.vx : 0, vz = s != null ? s.vz : 0;
         double gvx = useSync ? sync.groundVx() : vx, gvz = useSync ? sync.groundVz() : vz;
         double gs = Math.hypot(gvx, gvz) * 20;
         double drift = s != null && gs > 1 ? NordenSync.driftDeg(gvx, gvz, s.headingYaw) : 0;
-        int x0 = 8, y0 = 22, lh = 11;
-        text(g, font, x0, y0, String.format(Locale.ROOT, "高度 %s", Double.isFinite(hgt) ? String.format(Locale.ROOT, "%.0f", hgt) : "---"), WHITE);
-        text(g, font, x0, y0 + lh, String.format(Locale.ROOT, "空速 %.0f", air), WHITE);
-        text(g, font, x0, y0 + 2 * lh, String.format(Locale.ROOT, "地速 %.0f %s", gs, useSync ? "同步" : "实测"), WHITE);
-        text(g, font, x0, y0 + 3 * lh, String.format(Locale.ROOT, "偏流 %+.1f°", drift), WHITE);
-        text(g, font, x0, y0 + 4 * lh, String.format(Locale.ROOT, "升降 %+.1f", (useSync ? sync.climb() : vy) * 20), WHITE);
-        if (useSync) text(g, font, x0, y0 + 5 * lh, String.format(Locale.ROOT, "跟踪散布 %.1f", sync.residual()), sync.residual() < 2 ? DIM : AMBER);
-        // right block
-        int x1 = w - 128;
-        if (s != null) {
-            double tof = s.fallTicks / 20.0;
-            double drop = Double.NaN, sightAng = NordenSightClient.framePitch;
-            if ((s.flags & NordenSolutionPacket.HAS_SOLUTION) != 0) {
-                Vec3 l = NordenSightClient.frameLens;
-                drop = Math.toDegrees(Math.atan2(l.y - s.iy, Math.hypot(s.ix - l.x, s.iz - l.z)));
+
+        // ---------------------------------------------------------------------------------------------- left panel
+        int lx = 8, lw = ex - 16, y = 8;
+        if (lw >= 60) {
+            g.drawString(font, "诺顿 M-9", lx, y, BRASS, false);
+            g.fill(lx, y + 10, lx + lw, y + 11, BRASS_DARK);
+            y += 16;
+            y = drum(g, font, lx, y, "高度", synced ? String.format(Locale.ROOT, "%04d", clamp((int) Math.round(NordenSightClient.height()), 0, 9999)) : "----", "格");
+            y = drum(g, font, lx, y, "地速", String.format(Locale.ROOT, "%03d", clamp((int) Math.round(gs), 0, 999)), useSync ? "同步" : "实测");
+            y = drum(g, font, lx, y, "下落", has ? String.format(Locale.ROOT, "%04.1f", Math.min(99.9, s.fallTicks / 20.0)) : "--.-", "秒");
+            // drift scale (+-30 deg)
+            g.drawString(font, String.format(Locale.ROOT, "偏流 %+.1f°", drift), lx, y, CREAM, false);
+            y += 10;
+            int dw = lw, dh = Math.round(lw * 40f / 192f);
+            g.blit(DRIFT, lx, y, dw, dh, 0f, 0f, 192, 40, 192, 40);
+            int px = lx + Math.round(dw * (0.5f + (float) Math.max(-30, Math.min(30, drift)) * 2.8f / 192f));
+            g.fill(px - 1, y + dh - 2, px + 2, y + dh + 4, BRASS);
+            g.fill(px - 2, y + dh + 3, px + 3, y + dh + 5, BRASS);
+            y += dh + 10;
+            // PDI meter: + = target right of the track -> steer right
+            int pd = Math.min(lw, Math.max(40, h - y - 10));
+            pd = Math.min(pd, 72);
+            if (pd >= 40 && y + pd <= h - 4) {
+                int pxl = lx + (lw - pd) / 2;
+                g.blit(PDI, pxl, y, pd, pd, 0f, 0f, 128, 128, 128, 128);
+                double cross = s != null && synced ? s.crossErr : 0;
+                float ang = (float) Math.max(-60, Math.min(60, cross * 4));
+                needle(g, pxl + pd / 2f, y + pd / 2f + pd * 10f / 128f, pd * 0.36f, ang, 1, CREAM);
             }
-            text(g, font, x1, y0, String.format(Locale.ROOT, "下落 %.1f s", tof), WHITE);
-            text(g, font, x1, y0 + lh, Double.isFinite(drop) ? String.format(Locale.ROOT, "投弹角 %.1f°", drop) : "投弹角 ---", WHITE);
-            text(g, font, x1, y0 + 2 * lh, String.format(Locale.ROOT, "视线角 %.1f°", sightAng), WHITE);
-            boolean timed = synced && s.step > 1e-4 && s.status != NordenSightState.NO_SOLUTION;
-            text(g, font, x1, y0 + 3 * lh, timed ? String.format(Locale.ROOT, "到点 %.1f s", Math.max(0, s.ttg) / 20.0) : "到点 ---",
-                    timed && s.ttg < 60 ? AMBER : WHITE);
-            text(g, font, x1, y0 + 4 * lh, String.format(Locale.ROOT, "量化 ±%.1f 格", s.step / 2), s.step > 6 ? AMBER : DIM);
-            text(g, font, x1, y0 + 5 * lh, String.format(Locale.ROOT, "连投 %d×%dt", s.stickCount, s.stickInterval), WHITE);
-            // PDI: + = target right of track -> steer right
-            int by = h - 22, half = 80;
-            g.fill(cx - half, by, cx + half, by + 1, DIM);
-            g.fill(cx, by - 4, cx + 1, by + 5, DIM);
-            if (timed) {
-                int nx = cx + (int) Math.max(-half, Math.min(half, s.crossErr * 4));
-                g.fill(nx - 1, by - 6, nx + 2, by + 7, Math.abs(s.crossErr) < 1.5 ? GREEN : AMBER);
-                String cue = Math.abs(s.crossErr) < 1.5 ? "航向好" : (s.crossErr > 0 ? String.format(Locale.ROOT, "右 %.0f 格", s.crossErr)
-                        : String.format(Locale.ROOT, "左 %.0f 格", -s.crossErr));
-                g.drawCenteredString(font, cue, cx, by - 16, WHITE);
-            }
-            boolean armed = (s.flags & NordenSolutionPacket.ARMED) != 0;
-            String top = String.format(Locale.ROOT, "%s  %s  %s  %s ×%d", NordenSightState.word(s.status), armed ? "解保" : "保险",
-                    NordenSightClient.hardcore ? "硬核" : "辅助", s.bombLabel, s.bombs);
-            int col = s.status == NordenSightState.RELEASE ? RED : armed ? AMBER : GREEN;
-            g.drawCenteredString(font, top, cx, 3, col);
-            if ((s.flags & NordenSolutionPacket.GUIDED_WARN) != 0)
-                g.drawCenteredString(font, "制导弹按自由落体投：挂架设了目标会自行改道", cx, h - 10, AMBER);
-        } else {
-            g.drawCenteredString(font, "诺顿瞄准器：等待解算…", cx, 3, GREEN);
         }
-        if (NordenSightClient.flashTicks > 0 && NordenSightClient.flash != null)
-            g.drawCenteredString(font, NordenSightClient.flash, cx, cy + 100, WHITE);
-        g.drawString(font, "左键同步 R解除 G待投 空格手投 []枚数 ;'间隔 M模式 滚轮变倍 右键退出", 8, h - 10 - (s != null
-                && (s.flags & NordenSolutionPacket.GUIDED_WARN) != 0 ? 10 : 0), DIM, false);
-        g.drawString(font, String.format(Locale.ROOT, "×%d", (int) (1 / NordenSightClient.ZOOM[NordenSightClient.zoom])), cx + 124, cy - 4, DIM, false);
+
+        // ---------------------------------------------------------------------------------------------- right panel
+        int rx = ex + d + 8, rw = w - rx - 8;
+        y = 8;
+        if (rw >= 60) {
+            g.drawString(font, "指标", rx, y, BRASS, false);
+            g.fill(rx, y + 10, rx + rw, y + 11, BRASS_DARK);
+            y += 14;
+            int iw = rw, ih = Math.round(rw * 160f / 256f);
+            g.blit(INDEX, rx, y, iw, ih, 0f, 0f, 256, 160, 256, 160);
+            float sc = iw / 256f, pivX = rx + 128 * sc, pivY = y + 150 * sc, len = 124 * sc;
+            double dropAng = Double.NaN;
+            if (has) {
+                Vec3 l = NordenSightClient.frameLens;
+                dropAng = Math.toDegrees(Math.atan2(l.y - s.iy, Math.hypot(s.ix - l.x, s.iz - l.z)));
+                needle(g, pivX, pivY, len, indexAngle(dropAng), 2, BRASS);
+            }
+            double sightAng = NordenSightClient.framePitch;
+            needle(g, pivX, pivY, len * 0.92f, indexAngle(sightAng), 1, CREAM);
+            g.fill(Math.round(pivX) - 2, Math.round(pivY) - 2, Math.round(pivX) + 3, Math.round(pivY) + 3, BRASS);
+            y += ih + 2;
+            g.drawString(font, Double.isFinite(dropAng) ? String.format(Locale.ROOT, "投弹角 %.1f°", dropAng) : "投弹角 --", rx, y, BRASS, false);
+            y += 10;
+            g.drawString(font, String.format(Locale.ROOT, "视线角 %.1f°", sightAng), rx, y, CREAM, false);
+            y += 13;
+            boolean timed = s != null && synced && s.step > 1e-4 && s.status != NordenSightState.NO_SOLUTION;
+            y = drum(g, font, rx, y, "到点", timed ? String.format(Locale.ROOT, "%04.1f", Math.min(99.9, Math.max(0, s.ttg) / 20.0)) : "--.-", "秒");
+            // release lamp and state plate
+            boolean armed = s != null && (s.flags & NordenSolutionPacket.ARMED) != 0;
+            int status = s != null ? s.status : NordenSightState.NO_AIM;
+            boolean release = status == NordenSightState.RELEASE || status == NordenSightState.STICK;
+            float[] lampCol = release ? new float[]{1f, .28f, .2f} : armed ? new float[]{1f, .72f, .25f} : new float[]{.22f, .22f, .2f};
+            RenderSystem.setShaderColor(lampCol[0], lampCol[1], lampCol[2], 1f);
+            g.blit(LAMP, rx, y, 16, 16, 0f, 0f, 32, 32, 32, 32);
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            g.drawString(font, "投弹", rx + 20, y + 1, CREAM, false);
+            String word = NordenSightState.word(status) + "·" + (armed ? "解保" : "保险");
+            g.fill(rx + 19, y + 10, rx + 21 + font.width(word), y + 20, 0xFF1C1D18);
+            g.drawString(font, word, rx + 20, y + 11, release ? RED : armed ? AMBER : DIMCREAM, false);
+            y += 24;
+            if (s != null) {
+                y = drum(g, font, rx, y, "存弹", String.format(Locale.ROOT, "%02d", clamp(s.bombs, 0, 99)), String.format(Locale.ROOT, "连投 %d×%dt", s.stickCount, s.stickInterval));
+                g.drawString(font, s.bombLabel, rx, y, DIMCREAM, false);
+                y += 10;
+                // aided / hardcore switch
+                boolean hard = NordenSightClient.hardcore;
+                g.fill(rx, y + 1, rx + 14, y + 8, 0xFF2A2B25);
+                g.fill(hard ? rx + 7 : rx + 1, y + 2, hard ? rx + 13 : rx + 7, y + 7, BRASS);
+                g.drawString(font, hard ? "硬核" : "辅助", rx + 18, y, CREAM, false);
+                y += 11;
+                g.drawString(font, String.format(Locale.ROOT, "量化 ±%.1f 格", s.step / 2), rx, y, s.step > 6 ? AMBER : DIMCREAM, false);
+                y += 10;
+                if ((s.flags & NordenSolutionPacket.GUIDED_WARN) != 0 && y + 9 < h) g.drawString(font, "制导弹：挂架有目标会改道", rx, y, AMBER, false);
+            }
+        }
+        RenderSystem.disableBlend();
+        if (NordenSightClient.flashTicks > 0 && NordenSightClient.flash != null) {
+            int fw = font.width(NordenSightClient.flash);
+            int fy = cy + Math.round(rr * 0.72f);
+            g.fill(cx - fw / 2 - 4, fy - 2, cx + fw / 2 + 4, fy + 10, 0xB0000000);
+            g.drawCenteredString(font, NordenSightClient.flash, cx, fy, CREAM);
+        }
     }
 
-    private static void text(GuiGraphics g, Font f, int x, int y, String s, int col) { g.drawString(f, s, x, y, col, false); }
+    /** Index scale: 0..70 degrees over -60..+60 of arc around the top. */
+    static float indexAngle(double deg) { return (float) (-60 + Math.max(0, Math.min(70, deg)) * 120 / 70); }
 
-    /** World point to screen through this frame's camera pose; null behind the lens. */
-    @Nullable
-    private static int[] project(Vec3 world, double pxPerRad, int cx, int cy) {
-        Vec3 d = world.subtract(NordenSightClient.frameLens);
-        float yaw = NordenSightClient.frameYaw, pitch = NordenSightClient.framePitch;
-        Vec3 f = NordenSightClient.dirOf(yaw, pitch);
-        double yr = Math.toRadians(yaw);
-        Vec3 r = new Vec3(-Math.cos(yr), 0, -Math.sin(yr));
-        Vec3 u = r.cross(f);
-        double z = d.dot(f);
-        if (z < 0.5) return null;
-        return new int[]{cx + (int) Math.round(d.dot(r) / z * pxPerRad), cy - (int) Math.round(d.dot(u) / z * pxPerRad)};
+    /** Counter drum: label, then cream cells with dark digits in a brass frame, then the unit. Returns the next y. */
+    private static int drum(GuiGraphics g, Font f, int x, int y, String label, String digits, String unit) {
+        g.drawString(f, label, x, y, CREAM, false);
+        int cy = y + 10, cw = 7, chh = 11;
+        int n = digits.length();
+        g.fill(x - 1, cy - 1, x + n * cw + 2, cy + chh + 1, BRASS_DARK);
+        for (int i = 0; i < n; i++) {
+            char c = digits.charAt(i);
+            int cx = x + 1 + i * cw;
+            if (c == '.') { g.fill(cx + 2, cy + chh - 3, cx + 4, cy + chh - 1, CELL); continue; }
+            g.fill(cx, cy, cx + cw - 1, cy + chh, CELL);
+            g.fill(cx, cy + chh / 2, cx + cw - 1, cy + chh / 2 + 1, 0x22000000);
+            g.drawString(f, String.valueOf(c), cx + 1, cy + 2, INK, false);
+        }
+        g.drawString(f, unit, x + n * cw + 6, cy + 2, DIMCREAM, false);
+        return cy + chh + 6;
     }
+
+    /** A pointer from a pivot, deg clockwise from straight up. */
+    private static void needle(GuiGraphics g, float px, float py, float len, float deg, int width, int col) {
+        g.pose().pushPose();
+        g.pose().translate(px, py, 0);
+        g.pose().mulPose(Axis.ZP.rotationDegrees(deg));
+        g.fill(-width / 2, -Math.round(len), -width / 2 + Math.max(1, width), 0, col);
+        g.pose().popPose();
+    }
+
+    private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 }
