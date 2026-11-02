@@ -9,8 +9,9 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * S2C (bombsight protocol 1), every 2 ticks to the operator: {@link com.yourname.radaraddon.bombsight.NordenSightState} status,
- * release solution (ticks to go, fall ticks, impact point if released now, range / cross-track error, impact travel per tick),
+ * S2C (bombsight protocol 2), every 2 ticks to the operator: {@link com.yourname.radaraddon.bombsight.NordenSightState} status,
+ * release solution (fall ticks, impact point on the ground if released now, impact travel per tick; ttg / along / cross are 0
+ * since protocol 2),
  * the aircraft (VS point velocity of the sight, blocks/tick, world; heading yaw; airspeed), stores (bombs left, kind label) and
  * the operator settings echoed back. Top-level class.
  */
@@ -21,6 +22,8 @@ public final class NordenSolutionPacket {
     public final double ix, iy, iz;
     public final String bombLabel;
     public static final int ARMED = 1, HARDCORE = 2, GUIDED_WARN = 4, HAS_SOLUTION = 8;
+    /** Protocol 2: the impact ground lies in an unloaded column; sea level stood in. */
+    public static final int ESTIMATED_GROUND = 16;
 
     public NordenSolutionPacket(BlockPos sight, int status, int bombs, int stickCount, int stickInterval, int flags, float ttg,
             float fallTicks, float alongErr, float crossErr, float step, float vx, float vy, float vz, float headingYaw, double ix,

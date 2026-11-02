@@ -1,13 +1,11 @@
 package com.yourname.radaraddon.client.bombsight;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.yourname.radaraddon.bombsight.net.NordenAimPacket;
 import com.yourname.radaraddon.bombsight.net.NordenCommandPacket;
 import com.yourname.radaraddon.bombsight.net.NordenNetwork;
 import com.yourname.radaraddon.bombsight.net.NordenOpenPacket;
 import com.yourname.radaraddon.bombsight.net.NordenSolutionPacket;
 import com.yourname.radaraddon.entity.PeriscopeCameraEntity;
-import com.yourname.radaraddon.firecontrol.norden.NordenSync;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -15,6 +13,7 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -27,7 +26,6 @@ import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -35,18 +33,16 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * NB-1 Norden bombsight, client. A detached lens camera (PeriscopeCameraEntity) at the sight, the line of sight held in the world
- * frame (the aircraft's pitch / roll / shake never enter it; only the lens position follows the ship's render transform each frame).
- * <ul>
- * <li>Before sync the mouse turns the line of sight.</li>
- * <li>Left click: sync. The ground under the cross (NordenGroundRay, loaded chunks only) becomes the aim; from then on the target
- * offset d from the lens is driven at the rate V each tick (Norden rate tracking) and the mouse trims d. Aided mode drives with the
- * server's VS velocity of the sight; hardcore mode with NordenSync's least-squares fit of the held line of sight (starting from the
- * airspeed along the nose), so trims held as a rate become the rate.</li>
- * <li>The aim (target point, sync velocity, flags) goes to the server every 2 ticks; the server solves and releases.</li>
- * </ul>
- * Keys while in the sight: mouse, LMB sync, R unsync, G arm/safe, Space manual release, wheel zoom, [ ] stick count, ; ' interval,
- * M aided/hardcore, RMB or Esc leave. Top-level class (EventBus subscriber).
+ * NB-1 bombsight, client (R11, user 11-02: "投弹镜不是控制不了镜头上下左右移动吗 顶多控制缩放…我怎么知道飞机当前的惯性投弹落点在哪？").
+ * The sight looks at the impact point of a bomb released now (the server's NordenBallistics solution on the real ground):
+ * the cross wires ARE the inertial impact point. The line of sight is held on that world point, so the aircraft's pitch,
+ * roll and shake never move the picture; between solution packets the point is carried at its measured rate. The player
+ * only zooms (wheel) and releases (left button); mouse and movement keys stay with the player, so a pilot can fly while
+ * looking through the sight. The camera sits where the line of sight leaves the aircraft's bounds, outside the hull
+ * (it was inside the block: the user saw the model's insides).
+ * Keys: left button release (stick per [ ] / ; '), wheel zoom, Esc leave. The right button does nothing in the sight: as the
+ * exit key it re-entered through vanilla's repeated use (user: "按两三下才能退出 一直在给我拉回拉出"); after leaving, use is
+ * swallowed for EXIT_GUARD ticks and the server refuses re-entry as long. Top-level class (EventBus subscriber).
  */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -54,27 +50,29 @@ public final class NordenSightClient {
     private static final int LOCAL_ENTITY_ID = -880077;
     static final float[] ZOOM = {1f, 0.5f, 0.25f, 0.125f};
     static final float BASE_FOV_MUL = 0.6f;
+    /** Ticks after leaving during which use is swallowed (the server refuses re-entry as long). */
+    static final int EXIT_GUARD = 15;
     private static final Minecraft mc = Minecraft.getInstance();
 
     static boolean active;
     @Nullable static BlockPos sight;
     @Nullable private static PeriscopeCameraEntity cam;
     @Nullable private static CameraType savedCamera;
-    static float losYaw, losPitch = 60f;
     static int zoom;
-    static boolean synced, hardcore;
-    static double groundY, dX, dZ, vX, vZ;
-    static final NordenSync SYNC = new NordenSync();
     private static long tick;
     @Nullable static NordenSolutionPacket solution;
-    static Vec3 lens = Vec3.ZERO;
-    /** This frame's camera pose (HUD projection). */
+    /** Impact point of the last solution, its rate (blocks/tick) and the client tick it arrived. */
+    @Nullable static Vec3 impact;
+    static Vec3 impactRate = Vec3.ZERO;
+    private static long impactTick;
+    static float headingYaw;
+    /** This frame's camera pose (HUD). */
     static Vec3 frameLens = Vec3.ZERO;
-    static float frameYaw, framePitch;
+    static float frameYaw, framePitch = 90f;
     @Nullable static String flash;
     static int flashTicks;
-    private static double pendYaw, pendPitch;
-    private static final boolean[] keyWas = new boolean[10];
+    private static int exitGuard, pauseGuard;
+    private static final boolean[] keyWas = new boolean[6];
 
     private NordenSightClient() {}
 
@@ -84,32 +82,45 @@ public final class NordenSightClient {
     public static void onOpen(NordenOpenPacket p) {
         if (!p.open) { cleanup(); return; }
         if (mc.player == null || mc.level == null) return;
+        if (exitGuard > 0) { // just left: do not go back in, and free the sight on the server
+            if (mc.getConnection() != null) NordenNetwork.sendToServer(new NordenCommandPacket(p.sight, NordenCommandPacket.EXIT, 0));
+            return;
+        }
         if (active) cleanup();
         active = true;
         sight = p.sight.immutable();
-        losYaw = p.headingYaw;
-        losPitch = 60f;
+        headingYaw = p.headingYaw;
         zoom = 0;
-        synced = false;
-        hardcore = false;
         solution = null;
-        SYNC.reset();
-        pendYaw = pendPitch = 0;
+        impact = null;
+        impactRate = Vec3.ZERO;
         savedCamera = mc.options.getCameraType();
         mc.options.setCameraType(CameraType.FIRST_PERSON);
-        lens = lensWorld(1f);
+        Vec3 lens = lensWorld();
         cam = new PeriscopeCameraEntity(mc.level);
         cam.setId(LOCAL_ENTITY_ID);
-        cam.snapTo(lens, losYaw, losPitch);
+        cam.snapTo(lens, headingYaw, 90f);
         mc.setCameraEntity(cam);
-        note("诺顿瞄准器：左键同步  G 待投/保险  空格手投  M 辅助/硬核  右键退出");
+        note("十字线 = 现在投弹的落点   左键投弹   滚轮变倍   [ ] 枚数   ; ' 间隔   Esc 退出");
     }
 
     public static void onSolution(NordenSolutionPacket p) {
         if (!active || sight == null || !sight.equals(p.sight)) return;
         solution = p;
-        hardcore = (p.flags & NordenSolutionPacket.HARDCORE) != 0;
-        if (synced && !hardcore) { vX = p.vx; vZ = p.vz; } // aided: the VS velocity of the sight drives the rate
+        headingYaw = p.headingYaw;
+        if ((p.flags & NordenSolutionPacket.HAS_SOLUTION) != 0) {
+            Vec3 now = new Vec3(p.ix, p.iy, p.iz);
+            if (impact != null && tick > impactTick && now.distanceTo(impact) < 200) {
+                impactRate = now.subtract(impact).scale(1.0 / (tick - impactTick));
+            } else {
+                impactRate = new Vec3(p.vx, 0, p.vz); // first fix: the impact point moves about as the aircraft does
+            }
+            impact = now;
+            impactTick = tick;
+        } else {
+            impact = null;
+            impactRate = Vec3.ZERO;
+        }
     }
 
     private static void send(int cmd, int value) {
@@ -126,131 +137,90 @@ public final class NordenSightClient {
     static void cleanup() {
         boolean was = active;
         active = false;
-        synced = false;
         solution = null;
-        SYNC.reset();
+        impact = null;
         if (mc.player != null) mc.setCameraEntity(mc.player);
         if (cam != null) { cam.discard(); cam = null; }
         if (was && savedCamera != null) mc.options.setCameraType(savedCamera);
         savedCamera = null;
         sight = null;
+        if (was) {
+            exitGuard = EXIT_GUARD;
+            mc.options.keyUse.setDown(false); // a held right button must not use the block again
+        }
     }
 
     @SubscribeEvent
-    public static void onLogout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) { cleanup(); }
+    public static void onLogout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) { cleanup(); exitGuard = 0; }
 
     // ------------------------------------------------------------------------------------------------------------- geometry
-    /** Lens point: block centre 0.3 under its middle, through the ship's render transform. */
-    static Vec3 lensWorld(float partial) {
+    /** Sight point: block centre, through the ship's render transform. */
+    static Vec3 lensWorld() {
         if (sight == null || mc.level == null) return Vec3.ZERO;
-        Vec3 local = new Vec3(sight.getX() + 0.5, sight.getY() + 0.2, sight.getZ() + 0.5);
+        Vec3 local = Vec3.atCenterOf(sight);
         Object ship = VsPhysics.shipAt(mc.level, sight);
         Vec3 w = ship != null ? VsPhysics.pointToWorld(ship, local, true) : null;
         return w != null ? w : local;
     }
 
-    static Vec3 dirOf(float yaw, float pitch) {
-        double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
-        return new Vec3(-Math.sin(y) * Math.cos(p), -Math.sin(p), Math.cos(y) * Math.cos(p));
+    /** Where the line of sight from the sight leaves the aircraft's world bounds (plus a little), so the hull is not in view. */
+    static Vec3 cameraPoint(Vec3 lens, Vec3 dir) {
+        Object ship = sight != null && mc.level != null ? VsPhysics.shipAt(mc.level, sight) : null;
+        AABB box = ship != null ? VsPhysics.worldBounds(ship) : null;
+        if (box == null) box = new AABB(sight != null ? sight : BlockPos.containing(lens));
+        double t = exitDistance(box, lens, dir);
+        return lens.add(dir.scale(Math.min(64, t) + 0.6));
+    }
+
+    /** Ray parameter at which a ray starting inside (or at) the box leaves it; 0 when it starts outside. */
+    static double exitDistance(AABB b, Vec3 o, Vec3 d) {
+        if (!b.contains(o)) return 0;
+        double t = Double.POSITIVE_INFINITY;
+        t = Math.min(t, slab(o.x, d.x, b.minX, b.maxX));
+        t = Math.min(t, slab(o.y, d.y, b.minY, b.maxY));
+        t = Math.min(t, slab(o.z, d.z, b.minZ, b.maxZ));
+        return Double.isFinite(t) ? t : 0;
+    }
+
+    private static double slab(double o, double d, double lo, double hi) {
+        if (Math.abs(d) < 1e-9) return Double.POSITIVE_INFINITY;
+        return d > 0 ? (hi - o) / d : (lo - o) / d;
     }
 
     static float yawOf(Vec3 d) { return (float) Math.toDegrees(Math.atan2(-d.x, d.z)); }
 
     static float pitchOf(Vec3 d) { return (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z))); }
 
-    /** Height of the lens over the synced ground (blocks). */
-    static double height() { return lens.y - groundY; }
-
     static float fovMul() { return BASE_FOV_MUL * ZOOM[zoom]; }
 
-    // ------------------------------------------------------------------------------------------------------------- mouse
-    /** Called from EoMouseInput.capture with degrees (vanilla 0.15 factor applied). */
-    public static boolean captureMouse(double yawDeg, double pitchDeg) {
-        if (!active) return false;
-        if (mc.screen != null) return true;
-        double gain = ZOOM[zoom];
-        pendYaw += yawDeg * gain;
-        pendPitch += pitchDeg * gain;
-        return true;
+    /** The impact point carried to this frame. */
+    @Nullable
+    static Vec3 impactNow(float partial) {
+        Vec3 i = impact;
+        if (i == null) return null;
+        double dt = Math.min(10, tick - impactTick + partial);
+        return i.add(impactRate.scale(dt));
     }
 
-    /** Applies the mouse: turns the free line of sight, or trims the synced target offset. */
-    private static void applyMouse() {
-        if (pendYaw == 0 && pendPitch == 0) return;
-        if (!synced) {
-            losYaw += (float) pendYaw;
-            losPitch = Mth.clamp(losPitch + (float) pendPitch, 3f, 90f);
-        } else {
-            double h = height();
-            Vec3 los = new Vec3(dX, -h, dZ).normalize();
-            float y = yawOf(los) + (float) pendYaw, p = Mth.clamp(pitchOf(los) + (float) pendPitch, 3f, 90f);
-            Vec3 n = dirOf(y, p);
-            double ox = NordenSync.offsetX(h, n.x, n.y), oz = NordenSync.offsetZ(h, n.z, n.y);
-            if (Double.isFinite(ox) && Double.isFinite(oz)) { dX = ox; dZ = oz; }
-        }
-        pendYaw = pendPitch = 0;
-    }
+    /** Kept for EoMouseInput: the sight no longer takes the mouse (the player keeps it, e.g. to fly). */
+    public static boolean captureMouse(double yawDeg, double pitchDeg) { return false; }
 
     // ------------------------------------------------------------------------------------------------------------- tick
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent e) {
-        if (e.phase != TickEvent.Phase.END || !active) return;
+        if (e.phase != TickEvent.Phase.END) return;
+        if (exitGuard > 0) {
+            exitGuard--;
+            if (mc.options.keyUse.isDown()) mc.options.keyUse.setDown(false);
+        }
+        if (pauseGuard > 0) pauseGuard--;
+        if (!active) return;
         if (mc.player == null || mc.level == null || sight == null) { cleanup(); return; }
         if (flashTicks > 0) flashTicks--;
         tick++;
-        lens = lensWorld(1f);
-        if (mc.player.position().distanceTo(lens) > 12) { exit(); return; }
+        if (mc.player.position().distanceTo(lensWorld()) > 12) { exit(); return; }
         keys();
-        applyMouse();
-        if (synced) {
-            dX -= vX;
-            dZ -= vZ;
-            double h = height();
-            Vec3 los = new Vec3(dX, -h, dZ).normalize();
-            SYNC.add(tick, h, los.x, los.y, los.z);
-            if (hardcore && SYNC.solved() && SYNC.samples() >= NordenSync.MIN_SAMPLES) { vX = SYNC.groundVx(); vZ = SYNC.groundVz(); }
-            losYaw = yawOf(los);
-            losPitch = pitchOf(los);
-            if ((tick & 1) == 0) sendAim(true);
-        }
         if (cam != null && mc.getCameraEntity() != cam) mc.setCameraEntity(cam);
-    }
-
-    private static void sendAim(boolean on) {
-        if (sight == null || mc.getConnection() == null) return;
-        int flags = on ? NordenAimPacket.SYNCED : 0;
-        if (hardcore) flags |= NordenAimPacket.HARDCORE;
-        if (SYNC.solved()) flags |= NordenAimPacket.SYNC_SOLVED;
-        double tx = lens.x + dX, tz = lens.z + dZ;
-        float gx = (float) (SYNC.solved() ? SYNC.groundVx() : vX), gz = (float) (SYNC.solved() ? SYNC.groundVz() : vZ);
-        NordenNetwork.sendToServer(new NordenAimPacket(sight, tx, groundY, tz, gx, gz, (float) SYNC.climb(), (float) SYNC.residual(), flags));
-    }
-
-    private static void doSync() {
-        if (mc.level == null) return;
-        Vec3 hit = NordenGroundRay.cast(mc.level, lens, dirOf(losYaw, losPitch));
-        if (hit == null || hit.y >= lens.y - 1) { note("十字线下没有已加载的地面（超出视距）"); return; }
-        groundY = hit.y;
-        dX = hit.x - lens.x;
-        dZ = hit.z - lens.z;
-        SYNC.reset();
-        NordenSolutionPacket s = solution;
-        if (s != null && !hardcore) { vX = s.vx; vZ = s.vz; }
-        else if (s != null) {
-            // hardcore start: airspeed along the nose (no wind in this game; the operator trims the drift out)
-            double spd = Math.sqrt(s.vx * s.vx + s.vz * s.vz), y = Math.toRadians(s.headingYaw);
-            vX = -Math.sin(y) * spd; vZ = Math.cos(y) * spd;
-        } else { vX = vZ = 0; }
-        synced = true;
-        sendAim(true);
-        note(String.format(java.util.Locale.ROOT, "已同步：目标高 %.0f，斜距 %.0f 格", groundY, hit.distanceTo(lens)));
-    }
-
-    private static void unsync() {
-        if (!synced) return;
-        synced = false;
-        SYNC.reset();
-        sendAim(false);
     }
 
     private static boolean edge(int idx, int key) {
@@ -262,29 +232,18 @@ public final class NordenSightClient {
 
     private static void keys() {
         if (mc.screen != null) return;
+        if (edge(0, GLFW.GLFW_KEY_ESCAPE)) { pauseGuard = 3; exit(); return; }
         NordenSolutionPacket s = solution;
-        if (edge(0, GLFW.GLFW_KEY_G)) {
-            boolean armed = s != null && (s.flags & NordenSolutionPacket.ARMED) != 0;
-            if (!armed && !synced) note("先同步再待投");
-            send(armed ? NordenCommandPacket.SAFE : NordenCommandPacket.ARM, 0);
-        }
-        if (edge(1, GLFW.GLFW_KEY_SPACE)) send(NordenCommandPacket.MANUAL_RELEASE, 0);
-        if (edge(2, GLFW.GLFW_KEY_R)) unsync();
         int count = s != null ? s.stickCount : 1, interval = s != null ? s.stickInterval : 4;
-        if (edge(3, GLFW.GLFW_KEY_LEFT_BRACKET)) send(NordenCommandPacket.STICK_COUNT, count - 1);
-        if (edge(4, GLFW.GLFW_KEY_RIGHT_BRACKET)) send(NordenCommandPacket.STICK_COUNT, count + 1);
-        if (edge(5, GLFW.GLFW_KEY_SEMICOLON)) send(NordenCommandPacket.STICK_INTERVAL, interval - 1);
-        if (edge(6, GLFW.GLFW_KEY_APOSTROPHE)) send(NordenCommandPacket.STICK_INTERVAL, interval + 1);
-        if (edge(7, GLFW.GLFW_KEY_M)) {
-            hardcore = !hardcore;
-            send(NordenCommandPacket.MODE, hardcore ? 1 : 0);
-            note(hardcore ? "硬核：按同步测得的地速解算" : "辅助：按实测船速解算");
-        }
+        if (edge(1, GLFW.GLFW_KEY_LEFT_BRACKET)) send(NordenCommandPacket.STICK_COUNT, count - 1);
+        if (edge(2, GLFW.GLFW_KEY_RIGHT_BRACKET)) send(NordenCommandPacket.STICK_COUNT, count + 1);
+        if (edge(3, GLFW.GLFW_KEY_SEMICOLON)) send(NordenCommandPacket.STICK_INTERVAL, interval - 1);
+        if (edge(4, GLFW.GLFW_KEY_APOSTROPHE)) send(NordenCommandPacket.STICK_INTERVAL, interval + 1);
     }
 
     static void note(String s) {
         flash = s;
-        flashTicks = 60;
+        flashTicks = 80;
         if (mc.player != null) mc.player.displayClientMessage(Component.literal(s), true);
     }
 
@@ -292,19 +251,16 @@ public final class NordenSightClient {
     @SubscribeEvent
     public static void onRenderTick(TickEvent.RenderTickEvent e) {
         if (e.phase != TickEvent.Phase.START || !active || cam == null) return;
-        applyMouse();
-        Vec3 l = lensWorld(e.renderTickTime);
-        float yaw = losYaw, pitch = losPitch;
-        if (synced) {
-            double h = l.y - groundY;
-            // The tracked ground point is lens + d as of the last tick (it only moves on the ground when the drive rate is wrong);
-            // between ticks the cross stays on it while the lens follows the ship's render transform.
-            Vec3 tgt = new Vec3(lens.x + dX, groundY, lens.z + dZ);
-            Vec3 d = tgt.subtract(l);
-            if (h > 0.5 && d.lengthSqr() > 1e-6) { yaw = yawOf(d); pitch = pitchOf(d); }
-        }
-        cam.snapTo(l, yaw, pitch);
-        frameLens = l; frameYaw = yaw; framePitch = pitch;
+        Vec3 lens = lensWorld();
+        Vec3 aim = impactNow(e.renderTickTime);
+        Vec3 dir = aim != null && aim.distanceToSqr(lens) > 1 ? aim.subtract(lens).normalize() : new Vec3(0, -1, 0);
+        Vec3 at = cameraPoint(lens, dir);
+        Vec3 look = aim != null && aim.distanceToSqr(at) > 1 ? aim.subtract(at).normalize() : dir;
+        float yaw = aim != null ? yawOf(look) : headingYaw, pitch = aim != null ? pitchOf(look) : 90f;
+        cam.snapTo(at, yaw, Mth.clamp(pitch, -89.9f, 89.9f));
+        frameLens = at;
+        frameYaw = yaw;
+        framePitch = pitch;
     }
 
     @SubscribeEvent
@@ -312,9 +268,10 @@ public final class NordenSightClient {
         if (active) e.setFOV(e.getFOV() * fovMul());
     }
 
+    /** Standing at the sight the player does not walk off; seated (a pilot) the inputs stay theirs, so the aircraft can be flown. */
     @SubscribeEvent
     public static void onMovement(MovementInputUpdateEvent e) {
-        if (!active || e.getEntity() != mc.player) return;
+        if (!active || e.getEntity() != mc.player || mc.player.isPassenger()) return;
         e.getInput().forwardImpulse = 0;
         e.getInput().leftImpulse = 0;
         e.getInput().jumping = false;
@@ -331,22 +288,24 @@ public final class NordenSightClient {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onMouseButton(InputEvent.MouseButton.Pre e) {
         if (!active || mc.screen != null) return;
-        if (e.getAction() != GLFW.GLFW_PRESS) { e.setCanceled(true); return; }
-        if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT) doSync();
-        else if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) exit();
-        e.setCanceled(true);
+        if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT && e.getAction() == GLFW.GLFW_PRESS) send(NordenCommandPacket.MANUAL_RELEASE, 0);
+        // left: release; right: nothing (it used to leave, and the held button re-entered through repeated use)
+        if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT || e.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) e.setCanceled(true);
     }
 
     @SubscribeEvent
     public static void onInteraction(InputEvent.InteractionKeyMappingTriggered e) {
-        if (!active) return;
+        if (!active && exitGuard <= 0) return;
         e.setCanceled(true);
         e.setSwingHand(false);
     }
 
+    /** Esc: vanilla opens the pause screen first; that is where the sight closes (the key poll is the fallback). */
     @SubscribeEvent
     public static void onScreen(ScreenEvent.Opening e) {
-        if (active && e.getNewScreen() instanceof PauseScreen) { e.setCanceled(true); exit(); }
+        if (!(e.getNewScreen() instanceof PauseScreen)) return;
+        if (active) { e.setCanceled(true); exit(); pauseGuard = 3; }
+        else if (pauseGuard > 0) e.setCanceled(true);
     }
 
     @SubscribeEvent

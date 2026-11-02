@@ -20,7 +20,8 @@ SRC = ROOT / 'src/main/java'
 PKG = 'com/yourname/radaraddon/'
 FILES = [PKG + 'munition/BombDrag.java', PKG + 'munition/BombBallistics.java', PKG + 'munition/BombReleaseKinematics.java',
          PKG + 'firecontrol/norden/NordenBallistics.java', PKG + 'firecontrol/norden/NordenImpact.java',
-         PKG + 'firecontrol/norden/NordenReleaseClock.java', PKG + 'firecontrol/norden/NordenSync.java']
+         PKG + 'firecontrol/norden/NordenReleaseClock.java', PKG + 'firecontrol/norden/NordenSync.java',
+         PKG + 'firecontrol/norden/NordenGround.java']
 TEST = ROOT / 'tools/ai/norden-tests/NordenChecks.java'
 
 MUTATIONS = [
@@ -42,6 +43,12 @@ MUTATIONS = [
     ('sync uses the slant offset', PKG + 'firecontrol/norden/NordenSync.java', 'double k = height / -ly;', 'double k = height;'),
     ('cross-track sign', PKG + 'firecontrol/norden/NordenReleaseClock.java', 'double cross = ex * -az + ez * ax;', 'double cross = ex * az - ez * ax;'),
     ('drag class ignored (vacuum)', PKG + 'firecontrol/norden/NordenBallistics.java', 'BombBallistics.step(v, y, k0);', 'BombBallistics.step(v, y, 0);'),
+    ('terrain: ground tested only at the segment end', PKG + 'firecontrol/norden/NordenBallistics.java',
+     'int n = Math.max(1, (int) Math.ceil(len / GROUND_STEP));', 'int n = 1;'),
+    ('terrain: ground read under the spawn only', PKG + 'firecontrol/norden/NordenBallistics.java',
+     'double h = g.at(x, z);', 'double h = g.at(0, 0);'),
+    ('terrain: no bisection', PKG + 'firecontrol/norden/NordenBallistics.java',
+     'for (int it = 0; it < 12; it++) {', 'for (int it = 0; it < 0; it++) {'),
 ]
 
 
@@ -88,8 +95,8 @@ def main():
                 shutil.copy(SRC / f, dst)
             p = tmp / rel
             s = p.read_text(encoding='utf-8')
-            if s.count(old) != 1:
-                print(f'MUTATION SETUP ERROR {name}: pattern found {s.count(old)} times')
+            if s.count(old) < 1:  # a law written in two places (fall and onGround) is mutated in both
+                print(f'MUTATION SETUP ERROR {name}: pattern not found')
                 ok = False
                 continue
             p.write_text(s.replace(old, new), encoding='utf-8')

@@ -478,6 +478,72 @@ public class NordenChecks {
         check(Math.abs(out[1] - 2) < 1e-9, "F lead shifts the release earlier");
     }
 
+    // ---------------------------------------------------------------------------------------------------------------- G: terrain
+    /** True landing point of a reference bomb on terrain: the first point of a move segment under the ground (bisection). */
+    static double[] trueOnTerrain(Scenario sc, int releaseTick, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, NordenImpact[] pred) {
+        Aircraft a = sc.plane();
+        Bomb b = null;
+        for (int t = 1; t < 4000; t++) {
+            a.tick();
+            if (b != null) {
+                // entityTick with a terrain clip instead of the plane
+                b.tickCount++;
+                double[] s0 = b.delta.clone(), p = b.pos, mv = b.delta;
+                double lo = 0, hi = -1;
+                for (int k = 1; k <= 32; k++) {
+                    double f = k / 32.0, x = p[0] + mv[0] * f, y = p[1] + mv[1] * f, z = p[2] + mv[2] * f;
+                    if (y <= gr.at(x, z)) { hi = f; lo = (k - 1) / 32.0; break; }
+                }
+                if (hi > 0) {
+                    for (int it = 0; it < 30; it++) {
+                        double m = (lo + hi) / 2, x = p[0] + mv[0] * m, y = p[1] + mv[1] * m, z = p[2] + mv[2] * m;
+                        if (y <= gr.at(x, z)) hi = m; else lo = m;
+                    }
+                    return v(p[0] + mv[0] * hi, p[1] + mv[1] * hi, p[2] + mv[2] * hi);
+                }
+                b.pos = add(p, mv);
+                BombBallistics.step(s0, b.pos[1], b.k0);
+                b.delta = s0;
+            }
+            if (t == releaseTick) {
+                pred[0] = NordenBallistics.onGround(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0), a.down(), a.hang(), sc.drag.k0, gr,
+                        63, NordenBallistics.PHASE_BLOCK_ENTITY, new boolean[1]);
+                b = spawn(a, sc.drag.k0, t);
+            }
+            if (b != null) levelEnd(b);
+        }
+        return null;
+    }
+
+    static void terrainImpact() {
+        java.util.Map<String, com.yourname.radaraddon.firecontrol.norden.NordenGround> grounds = new java.util.LinkedHashMap<>();
+        grounds.put("flat", (x, z) -> 64);
+        grounds.put("slope 0.15", (x, z) -> 64 + 0.15 * x + 0.1 * z);
+        grounds.put("slope 0.35 along track", (x, z) -> 64 + 0.35 * (z * 0.9 - x * 0.42));
+        grounds.put("hills", (x, z) -> 70 + 12 * Math.sin(x / 40.0) * Math.cos(z / 55.0));
+        // thin walls across the track (1.2 blocks thick, 20 high, every 25 blocks): thinner than one tick of fall, so the
+        // segment must be tested along its length, not only at its end
+        grounds.put("thin walls", (x, z) -> (((z * 0.906 - x * 0.423) % 25 + 25) % 25) < 1.2 ? 84 : 64);
+        grounds.put("cliff wall", (x, z) -> (z * 0.9 - x * 0.42) > 120 ? 150 : 64);
+        grounds.put("blocky hills", (x, z) -> Math.floor(70 + 12 * Math.sin(Math.floor(x) / 40.0) * Math.cos(Math.floor(z) / 55.0)));
+        for (var g : grounds.entrySet()) {
+            List<Double> miss = new ArrayList<>();
+            boolean blocky = g.getKey().startsWith("blocky");
+            for (Scenario sc : new Scenario[]{new Scenario("t", 120, 45, 0, 0, BombDrag.NORMAL, 64), new Scenario("t", 250, 90, -10, 4, BombDrag.LOW, 64),
+                    new Scenario("t", 80, 30, 0, -3, BombDrag.HIGH, 64), new Scenario("t", 400, 140, 0, 0, BombDrag.NORMAL, 64),
+                    new Scenario("t", 180, 70, 10, 0, BombDrag.LOW, 64)}) {
+                NordenImpact[] pred = new NordenImpact[1];
+                double[] hit = trueOnTerrain(sc, 6, g.getValue(), pred);
+                if (hit == null || pred[0] == null) { check(false, "G no impact " + g.getKey() + " " + sc); continue; }
+                double e = Math.hypot(pred[0].x - hit[0], pred[0].z - hit[2]);
+                miss.add(e);
+                double gate = blocky ? 1.0 : 0.25;
+                check(e <= gate, String.format(Locale.ROOT, "G %s: predicted vs true landing %.3f > %.1f %s", g.getKey(), e, gate, sc));
+            }
+            stats("G terrain " + g.getKey(), miss, "blocks (gate " + (blocky ? "1.0" : "0.25") + ")");
+        }
+    }
+
     public static void main(String[] args) {
         System.out.println(LEGACY ? "== LEGACY predictor (BombBallistics.impact from the aircraft velocity) ==" : "== NB-1 solver ==");
         predictionAccuracy();
@@ -486,6 +552,7 @@ public class NordenChecks {
         syncSolution();
         syncRelease();
         clockUnits();
+        terrainImpact();
         System.out.printf(Locale.ROOT, "%s %d/%d%n", fails == 0 ? "PASS" : "FAIL", checks - fails, checks);
         System.exit(fails == 0 ? 0 : 1);
     }

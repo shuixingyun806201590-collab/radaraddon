@@ -506,7 +506,8 @@ def main():
     for old in ['crinkle', 'steel', 'brass', 'knurl', 'glass', 'scale', 'drum', 'plate']:  # R3-R5 textures, replaced by the atlas
         (BLOCK_TEX / f'norden_{old}.png').unlink(missing_ok=True)
     MODEL.write_text(json.dumps(model, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-    for name, fn in [('eyepiece', eyepiece), ('index', index_scale), ('pdi', pdi), ('drift', drift), ('lamp', lamp)]:
+    (GUI_TEX / 'pdi.png').unlink(missing_ok=True)  # R11: the sight has no target, so no PDI meter
+    for name, fn in [('eyepiece', eyepiece), ('index', index_scale), ('drift', drift), ('lamp', lamp)]:
         fn().save(GUI_TEX / f'{name}.png')
     print('model', info, 'z-fight 0, holes 0')
 

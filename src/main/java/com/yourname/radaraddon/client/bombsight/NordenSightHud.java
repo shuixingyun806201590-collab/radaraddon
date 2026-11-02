@@ -3,7 +3,6 @@ package com.yourname.radaraddon.client.bombsight;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.yourname.radaraddon.bombsight.NordenSightState;
 import com.yourname.radaraddon.bombsight.net.NordenSolutionPacket;
-import com.yourname.radaraddon.firecontrol.norden.NordenSync;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,20 +19,19 @@ import java.util.Locale;
  * drawn at a whole-number scale so each art pixel stays square: the eyepiece at p GUI px per art pixel, the instruments at q.
  * Pointers are stepped pixel lines, not rotated quads. Only the cross wires stay one GUI pixel thin, for aiming. Text is the
  * game font at its own size.
- * <ul>
- * <li>left: name plate, counter drums for height, ground speed and time of fall, the drift scale, the PDI meter;</li>
- * <li>right: the index (aluminium dropping-angle pointer and ivory sighting-angle pointer; the bomb goes when they meet), the
- * time-to-release drum, the release lamp and its state plate, stores / stick drums, the aided / hardcore switch.</li>
- * </ul>
+ * The cross wires are the inertial impact point (R11). Left: name plate, counter drums for height over the impact ground, ground
+ * speed and time of fall, the drift scale, stores / stick. Right: the index with the dropping angle, the slant range drum,
+ * the release lamp (dark: no solution, ivory: ready, red: releasing) with its state plate, tick quantisation, and the
+ * estimated-ground / guided-bomb notes.
  * Palette: black body, satin aluminium, ivory; the release lamp is the only red. 2D GUI only. Top-level class.
  */
 @OnlyIn(Dist.CLIENT)
 public final class NordenSightHud {
-    static final ResourceLocation EYEPIECE = tex("eyepiece"), INDEX = tex("index"), PDI = tex("pdi"), DRIFT = tex("drift"), LAMP = tex("lamp");
+    static final ResourceLocation EYEPIECE = tex("eyepiece"), INDEX = tex("index"), DRIFT = tex("drift"), LAMP = tex("lamp");
     static final int BODY = 0xFF151615, CREAM = 0xFFE8E3D4, DIM = 0xFF8F8C84, ALU = 0xFF9DA1A3, ALU_HI = 0xFFCED1D2, ALU_LO = 0xFF5B5F61,
             WIRE = 0xD80A0A0A, CELL = 0xFF1B1C1B, RED = 0xFFD63A2C, LAMP_READY = 0xFFE9E3D0, LAMP_OFF = 0xFF333331;
     /** Art sizes of the GUI textures (pixels), as tools/ai/build_norden_bombsight_assets.py draws them. */
-    static final int EYE_ART = 112, INDEX_W = 96, INDEX_H = 56, INDEX_PX = 48, INDEX_PY = 52, INDEX_R = 44, PDI_ART = 40, DRIFT_W = 72,
+    static final int EYE_ART = 112, INDEX_W = 96, INDEX_H = 56, INDEX_PX = 48, INDEX_PY = 52, INDEX_R = 44, DRIFT_W = 72,
             DRIFT_H = 13, LAMP_ART = 11;
     /** Eyepiece clear field radius in art pixels (inside the bezel). */
     static final int EYE_FIELD = 50;
@@ -67,21 +65,21 @@ public final class NordenSightHud {
         g.drawCenteredString(font, String.format(Locale.ROOT, "×%d", (int) (1 / NordenSightClient.ZOOM[NordenSightClient.zoom])), cx, ey + d - 4 * p - 9, DIM);
 
         NordenSolutionPacket s = NordenSightClient.solution;
-        boolean synced = NordenSightClient.synced;
-        boolean has = s != null && (s.flags & NordenSolutionPacket.HAS_SOLUTION) != 0;
-        NordenSync sync = NordenSightClient.SYNC;
-        boolean useSync = sync.solved();
+        Vec3 imp = NordenSightClient.impactNow(partial);
+        boolean has = s != null && imp != null && (s.flags & NordenSolutionPacket.HAS_SOLUTION) != 0;
+        Vec3 l = NordenSightClient.frameLens;
         double vx = s != null ? s.vx : 0, vz = s != null ? s.vz : 0;
-        double gvx = useSync ? sync.groundVx() : vx, gvz = useSync ? sync.groundVz() : vz;
-        double gs = Math.hypot(gvx, gvz) * 20;
-        double drift = s != null && gs > 1 ? NordenSync.driftDeg(gvx, gvz, s.headingYaw) : 0;
+        double gs = Math.hypot(vx, vz) * 20;
+        double drift = s != null && gs > 1 ? com.yourname.radaraddon.firecontrol.norden.NordenSync.driftDeg(vx, vz, s.headingYaw) : 0;
+        int status = s != null ? s.status : NordenSightState.NO_SOLUTION;
+        boolean release = status == NordenSightState.RELEASE || status == NordenSightState.STICK;
 
         // ---------------------------------------------------------------------------------------------- left panel
         int lx = 8, y = 8;
         if (pw >= 72) {
             y = plate(g, font, lx, y, pw, q, "NORDEN  M-9");
-            y = drum(g, font, lx, y, q, "高度", synced ? String.format(Locale.ROOT, "%04d", clamp((int) Math.round(NordenSightClient.height()), 0, 9999)) : "----", "格");
-            y = drum(g, font, lx, y, q, "地速", String.format(Locale.ROOT, "%03d", clamp((int) Math.round(gs), 0, 999)), useSync ? "同步" : "实测");
+            y = drum(g, font, lx, y, q, "高度", has ? String.format(Locale.ROOT, "%04d", clamp((int) Math.round(l.y - imp.y), 0, 9999)) : "----", "格");
+            y = drum(g, font, lx, y, q, "地速", String.format(Locale.ROOT, "%03d", clamp((int) Math.round(gs), 0, 999)), "格/秒");
             y = drum(g, font, lx, y, q, "下落", has ? String.format(Locale.ROOT, "%04.1f", Math.min(99.9, s.fallTicks / 20.0)) : "--.-", "秒");
             g.drawString(font, String.format(Locale.ROOT, "偏流 %+.1f°", drift), lx, y, DIM, false);
             y += 10;
@@ -89,16 +87,10 @@ public final class NordenSightHud {
             int dx = lx + (DRIFT_W / 2 + (int) Math.round(Math.max(-30, Math.min(30, drift)))) * q, dy = y + DRIFT_H * q;
             g.fill(dx, dy, dx + q, dy + q, CREAM);
             g.fill(dx - q, dy + q, dx + 2 * q, dy + 2 * q, CREAM);
-            y = dy + 2 * q + 8;
-            int pq = Math.max(1, Math.min(4, Math.min(pw, h - y - 6) / PDI_ART));
-            if (y + PDI_ART * pq <= h - 4) {
-                int px = lx + (pw - PDI_ART * pq) / 2;
-                g.blit(PDI, px, y, PDI_ART * pq, PDI_ART * pq, 0f, 0f, PDI_ART, PDI_ART, PDI_ART, PDI_ART);
-                double cross = s != null && synced ? s.crossErr : 0; // + = target right of the track -> steer right
-                double ang = Math.max(-60, Math.min(60, cross * 4));
-                int ox = px, oy = y, sc = pq;
-                g.drawManaged(() -> pixelNeedle(g, ox, oy, sc, PDI_ART / 2.0, PDI_ART / 2.0 + 3, 12, ang, false, CREAM));
-                g.fill(px + 19 * pq, y + 22 * pq, px + 21 * pq, y + 24 * pq, ALU);
+            y = dy + 2 * q + 10;
+            if (s != null) {
+                y = drum(g, font, lx, y, q, "存弹", String.format(Locale.ROOT, "%02d", clamp(s.bombs, 0, 99)), String.format(Locale.ROOT, "连投 %d×%dt", s.stickCount, s.stickInterval));
+                g.drawString(font, s.bombLabel, lx, y, DIM, false);
             }
         }
 
@@ -108,31 +100,18 @@ public final class NordenSightHud {
         if (pw >= 72) {
             y = plate(g, font, rx, y, pw, q, "指 标");
             g.blit(INDEX, rx, y, INDEX_W * q, INDEX_H * q, 0f, 0f, INDEX_W, INDEX_H, INDEX_W, INDEX_H);
-            double dropAng = Double.NaN;
-            if (has) {
-                Vec3 l = NordenSightClient.frameLens;
-                dropAng = Math.toDegrees(Math.atan2(l.y - s.iy, Math.hypot(s.ix - l.x, s.iz - l.z)));
-            }
-            double sightAng = NordenSightClient.framePitch, dropF = dropAng;
+            // the cross wires sit on the impact point, so the sight's depression is the dropping angle
+            double dropAng = has ? NordenSightClient.framePitch : Double.NaN;
             int ox = rx, oy = y, sc = q;
-            g.drawManaged(() -> {
-                if (Double.isFinite(dropF)) pixelNeedle(g, ox, oy, sc, INDEX_PX, INDEX_PY, INDEX_R - 4, indexAngle(dropF), true, ALU);
-                pixelNeedle(g, ox, oy, sc, INDEX_PX, INDEX_PY, INDEX_R - 7, indexAngle(sightAng), false, CREAM);
-            });
+            if (has) g.drawManaged(() -> pixelNeedle(g, ox, oy, sc, INDEX_PX, INDEX_PY, INDEX_R - 4, indexAngle(dropAng), true, CREAM));
             g.fill(rx + (INDEX_PX - 1) * q, y + (INDEX_PY - 1) * q, rx + (INDEX_PX + 2) * q, y + (INDEX_PY + 2) * q, ALU_HI);
             y += INDEX_H * q + 4;
-            g.drawString(font, Double.isFinite(dropAng) ? String.format(Locale.ROOT, "投弹角 %.1f°", dropAng) : "投弹角 --", rx, y, ALU, false);
-            y += 10;
-            g.drawString(font, String.format(Locale.ROOT, "视线角 %.1f°", sightAng), rx, y, CREAM, false);
+            g.drawString(font, has ? String.format(Locale.ROOT, "投弹角 %.1f°", dropAng) : "投弹角 --", rx, y, CREAM, false);
             y += 13;
-            boolean timed = s != null && synced && s.step > 1e-4 && s.status != NordenSightState.NO_SOLUTION;
-            y = drum(g, font, rx, y, q, "到点", timed ? String.format(Locale.ROOT, "%04.1f", Math.min(99.9, Math.max(0, s.ttg) / 20.0)) : "--.-", "秒");
-            // release lamp: dark when safe, ivory when armed, red at release
-            boolean armed = s != null && (s.flags & NordenSolutionPacket.ARMED) != 0;
-            int status = s != null ? s.status : NordenSightState.NO_AIM;
-            boolean release = status == NordenSightState.RELEASE || status == NordenSightState.STICK;
-            boolean lit = release || armed;
-            int lq = Math.max(2, q), lampCol = release ? RED : armed ? LAMP_READY : LAMP_OFF, lyy = y;
+            y = drum(g, font, rx, y, q, "斜距", has ? String.format(Locale.ROOT, "%04d", clamp((int) Math.round(l.distanceTo(imp)), 0, 9999)) : "----", "格");
+            // release lamp: dark without a solution, ivory ready, red at release
+            int lq = Math.max(2, q), lampCol = release ? RED : status == NordenSightState.READY ? LAMP_READY : LAMP_OFF, lyy = y;
+            boolean lit = release || status == NordenSightState.READY;
             g.drawManaged(() -> {
                 for (int j = 0; j < LAMP_ART; j++) {
                     for (int i = 0; i < LAMP_ART; i++) {
@@ -144,21 +123,14 @@ public final class NordenSightHud {
             g.blit(LAMP, rx, y, LAMP_ART * lq, LAMP_ART * lq, 0f, 0f, LAMP_ART, LAMP_ART, LAMP_ART, LAMP_ART);
             int tx = rx + LAMP_ART * lq + 4;
             g.drawString(font, "投 弹", tx, y, CREAM, false);
-            String word = NordenSightState.word(status) + "·" + (armed ? "解保" : "保险");
+            String word = NordenSightState.word(status);
             g.fill(tx - 1, y + 10, tx + 1 + font.width(word), y + 20, CELL);
-            g.drawString(font, word, tx, y + 11, release ? RED : armed ? CREAM : DIM, false);
+            g.drawString(font, word, tx, y + 11, release ? RED : lit ? CREAM : DIM, false);
             y += Math.max(LAMP_ART * lq, 20) + 6;
             if (s != null) {
-                y = drum(g, font, rx, y, q, "存弹", String.format(Locale.ROOT, "%02d", clamp(s.bombs, 0, 99)), String.format(Locale.ROOT, "连投 %d×%dt", s.stickCount, s.stickInterval));
-                g.drawString(font, s.bombLabel, rx, y, DIM, false);
-                y += 10;
-                boolean hard = NordenSightClient.hardcore;
-                g.fill(rx, y + 1, rx + 7 * q, y + 1 + 4 * q, ALU_LO);
-                g.fill(hard ? rx + 4 * q : rx + q, y + 1 + q, hard ? rx + 6 * q : rx + 3 * q, y + 1 + 3 * q, ALU_HI);
-                g.drawString(font, hard ? "硬核" : "辅助", rx + 7 * q + 4, y, CREAM, false);
-                y += Math.max(11, 4 * q + 3);
                 g.drawString(font, String.format(Locale.ROOT, "量化 ±%.1f 格", s.step / 2), rx, y, s.step > 6 ? CREAM : DIM, false);
                 y += 10;
+                if ((s.flags & NordenSolutionPacket.ESTIMATED_GROUND) != 0) { g.drawString(font, "落点未加载：按海平面估高", rx, y, CREAM, false); y += 10; }
                 if ((s.flags & NordenSolutionPacket.GUIDED_WARN) != 0 && y + 9 < h) g.drawString(font, "制导弹：挂架有目标会改道", rx, y, CREAM, false);
             }
         }
