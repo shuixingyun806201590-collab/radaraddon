@@ -78,4 +78,10 @@ public final class CampaignCityData extends SavedData {
     boolean sited(int zone) {
         return zone >= 0 && zone < ZONES && state[zone] >= SITED;
     }
+
+    /** CITY-3 review: a road vertex (and a disc the roads keep out of) only while the city stands or is to stand; an undone city is
+     *  neither (its roads already built stay as they are, RD-4), and it is not sited again. */
+    boolean vertex(int zone) {
+        return zone >= 0 && zone < ZONES && (state[zone] == SITED || state[zone] == BUILDING || state[zone] == BUILT);
+    }
 }
