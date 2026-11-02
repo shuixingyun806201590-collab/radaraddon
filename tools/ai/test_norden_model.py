@@ -26,6 +26,42 @@ def load(rev):
     return json.loads((ROOT / REL).read_text(encoding='utf-8'))
 
 
+def flat_pair(model, rev):
+    """A coplanar overlap is harmless only if both faces show the same pixels: same texture, same uv rect, and that rect
+    of the texture is a single colour (checked on the PNG, not trusted from the generator)."""
+    from PIL import Image
+    cache = {}
+
+    def uniform(tex, uv):
+        key = (tex, tuple(uv))
+        if key in cache:
+            return cache[key]
+        loc = model['textures'].get(tex[1:], '')
+        ns, path = loc.split(':', 1) if ':' in loc else ('minecraft', loc)
+        rel = f'src/main/resources/assets/{ns}/textures/{path}.png'
+        try:
+            if rev:
+                import io
+                data = subprocess.run(['git', 'show', f'{rev}:{rel}'], cwd=ROOT, capture_output=True, check=True).stdout
+                im = Image.open(io.BytesIO(data)).convert('RGBA')
+            else:
+                im = Image.open(ROOT / rel).convert('RGBA')
+        except Exception:
+            cache[key] = False
+            return False
+        W, H = im.size
+        x0, y0 = int(round(uv[0] * W / 16)), int(round(uv[1] * H / 16))
+        x1, y1 = int(round(uv[2] * W / 16)), int(round(uv[3] * H / 16))
+        px = {im.getpixel((x, y)) for x in range(min(x0, x1), max(x0, x1)) for y in range(min(y0, y1), max(y0, y1))}
+        cache[key] = len(px) == 1
+        return cache[key]
+
+    def allow(fa, fb):
+        return (fa.get('texture') == fb.get('texture') and fa.get('uv') == fb.get('uv') and fa.get('uv') is not None
+                and uniform(fa['texture'], fa['uv']))
+    return allow
+
+
 def main():
     rev = sys.argv[sys.argv.index('--rev') + 1] if '--rev' in sys.argv else None
     m = load(rev)
@@ -41,7 +77,7 @@ def main():
 
     bad = kit.check_ranges(els)
     check(not bad, f'ranges/rotations {bad}')
-    fights = kit.zfight(els)
+    fights = kit.zfight(els, allow=flat_pair(m, rev))
     check(not fights, f'z-fight pairs: {len(fights)} e.g. {fights[:3]}')
     gaps = kit.holes(els)  # R8: a culled face that is still partly exposed shows as a see-through gap
     check(not gaps, f'missing visible faces (gaps): {gaps}')
