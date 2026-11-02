@@ -72,6 +72,7 @@ public final class GroundMemory {
 		breakSince = -1;
 		breakSafeSince = -1;
 		breakCover = false;
+		backCommit = false;
 	}
 
 	public GroundMemory(int maxTracks) {
@@ -116,7 +117,21 @@ public final class GroundMemory {
 		}
 	}
 
+	/** GV-11 angled stance: which side of the threat bearing the nose is held (+1 / −1, 0 = not chosen; reset with the firing position). */
+	public int angleSide;
+	/** Report: planning ticks the hull backed out. */
+	public int backTicks;
+	/**
+	 * GV-11: the current move (to a break / scoot spot) is made backing out — decided once when the spot is chosen (re-deciding every tick
+	 * flipped between backing and turning, the hull stood still), dropped after {@code backStall} ticks without getting closer.
+	 */
+	public boolean backCommit;
+	public long backSince = -1;
+	public double backBest;
+
 	public void clearFirePos() {
+		angleSide = 0;
+		backCommit = false;
 		firePosX = Double.NaN;
 		firePosZ = Double.NaN;
 		firePosHullDown = false;

@@ -31,7 +31,8 @@ import java.util.Map;
  * <li>命中：TAOV 血条按弹种扣（{@link AiCombatMass#onPercent}，TAOV 报的血条跨度，与 TAOV 判死同一套；大口径实心 / 穿甲
  * {@link #BIG_AP}、大口径榴弹 {@link #BIG_HE}、其他 {@link #SMALL}），{@link GroundCrewHits} 记来袭方向（乘员会打烟 / 换位 / 脱离）；
  * 模块损伤（大口径）：打中火炮 → 火炮失效 {@link #GUN_OUT} 刻，打中炮塔壳 → 座圈卡死 {@link #RING_JAM} 刻；火花 + 金属声；炮弹被装甲挡下
- * （返回 true，CBC 销毁它）。</li>
+ * （返回 true，CBC 销毁它）；动能弹（非榴弹）与被打那块方块面的法线夹角超过 {@link #RICOCHET_BIG}（小口径 {@link #RICOCHET_SMALL}）→
+ * 跳弹：只有火花和高音金属声，不扣血、不损伤（{@link #incidence}：方块的三条装配体轴换到世界，命中点离中心最远的轴为该面法线）。</li>
  * </ol>
  * 服务端主线程（CBC 在服务端 tick 里 clip）。顶层类；停服清空缓存。
  */
@@ -41,9 +42,11 @@ public final class GroundTurretArmor {
 	static final int MUZZLE_TICKS = 4;
 	static final double BIG_AP = 0.30, BIG_HE = 0.22, SMALL = 0.04;
 	static final int GUN_OUT = 200, RING_JAM = 160;
+	/** Ricochet past this obliquity from the struck face's normal: full-calibre kinetic rounds 60°, small-calibre 45°. */
+	static final double RICOCHET_BIG = Math.toRadians(60.0), RICOCHET_SMALL = Math.toRadians(45.0);
 	private static final Map<Long, GroundTurretArmorShape> SHAPES = new HashMap<>();
 	/** Report. */
-	public static long hits, gunHits;
+	public static long hits, gunHits, ricochets;
 
 	private GroundTurretArmor() {
 	}
@@ -58,6 +61,8 @@ public final class GroundTurretArmor {
 		double bestT = Double.POSITIVE_INFINITY;
 		GroundGunEntry bestE = null;
 		boolean bestGun = false;
+		GroundTurretArmorShape bestS = null;
+		int bestI = -1;
 		for (GroundGunEntry e : GroundGunRegistry.entries()) {
 			if (e.level() != sl) continue;
 			GroundTurretArmorShape s = shape(e, now);
@@ -72,20 +77,34 @@ public final class GroundTurretArmor {
 					bestT = t;
 					bestE = e;
 					bestGun = s.gun[i];
+					bestS = s;
+					bestI = i;
 				}
 			}
 		}
 		if (bestE == null) return false;
 		Vec3 hit = a.add(b.subtract(a).scale(bestT));
-		struck(sl, bestE, projectile, hit, b.subtract(a), bestGun, now);
+		double cosIn = incidence(bestS, bestI, hit, b.subtract(a));
+		struck(sl, bestE, projectile, hit, b.subtract(a), bestGun, cosIn, now);
 		return true;
 	}
 
-	private static void struck(ServerLevel sl, GroundGunEntry e, Entity projectile, Vec3 hit, Vec3 dir, boolean gun, long now) {
+	private static void struck(ServerLevel sl, GroundGunEntry e, Entity projectile, Vec3 hit, Vec3 dir, boolean gun, double cosIn, long now) {
 		long shipId = e.shipId();
 		String kind = projectile.getClass().getSimpleName();
 		boolean big = projectile instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
 		boolean he = kind.contains("HE") || kind.contains("Shrapnel") || kind.contains("Grapeshot") || kind.contains("Mortar");
+		// GV-11 ricochet: a kinetic round meeting the armour face too obliquely glances off (HE bursts on the face whatever the angle)
+		double limit = big ? RICOCHET_BIG : RICOCHET_SMALL;
+		if (!he && Double.isFinite(cosIn) && cosIn < Math.cos(limit)) {
+			ricochets++;
+			sl.sendParticles(ParticleTypes.CRIT, hit.x, hit.y, hit.z, 16, 0.2, 0.2, 0.2, 0.9);
+			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.x, hit.y, hit.z, 10, 0.2, 0.2, 0.2, 0.3);
+			sl.playSound(null, BlockPos.containing(hit), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 3.0F, 1.7F);
+			RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: round {} glanced off the {} at {}° from the face normal", shipId, kind, gun ? "gun" : "turret",
+					Math.round(Math.toDegrees(Math.acos(Math.min(1.0, cosIn)))));
+			return;
+		}
 		double fraction = big ? (he ? BIG_HE : BIG_AP) : SMALL;
 		AiCombatMass.onPercent(sl, hit.x, hit.y, hit.z, null, shipId, fraction);
 		Vec3 back = dir.lengthSqr() < 1.0e-9 ? Vec3.ZERO : dir.normalize().scale(-150.0);
@@ -131,10 +150,47 @@ public final class GroundTurretArmor {
 			for (BlockPos lp : part.getContraption().getBlocks().keySet()) {
 				Vec3 yard = part.toGlobalVector(Vec3.atCenterOf(lp), 0.0F);
 				Vec3 w = VsPhysics.pointToWorld(ship, yard, false);
-				if (w != null) s.add(w.x, w.y, w.z, isGun);
+				if (w != null) s.add(w.x, w.y, w.z, isGun, part, lp.asLong());
 			}
 		}
 		return s;
+	}
+
+	/**
+	 * |cos| of the angle between the round's path and the normal of the struck face: the block's three contraption axes taken to the
+	 * world (contraption → shipyard → world), the face = the axis the hit point lies furthest along from the block centre. NaN = unknown.
+	 */
+	static double incidence(GroundTurretArmorShape s, int i, Vec3 hit, Vec3 dir) {
+		if (s == null || i < 0 || !(s.part[i] instanceof AbstractContraptionEntity part) || dir.lengthSqr() < 1.0e-12) return Double.NaN;
+		Object ship = null;
+		for (GroundGunEntry e : GroundGunRegistry.entries()) {
+			GroundTurretArmorShape t = SHAPES.get(e.shipId());
+			if (t == s) {
+				ship = e.mount().ship();
+				break;
+			}
+		}
+		if (ship == null) return Double.NaN;
+		Vec3 c = Vec3.atCenterOf(BlockPos.of(s.local[i]));
+		Vec3 w0 = VsPhysics.pointToWorld(ship, part.toGlobalVector(c, 0.0F), false);
+		if (w0 == null) return Double.NaN;
+		Vec3 rel = hit.subtract(w0);
+		Vec3 best = null;
+		double bestDot = -1.0;
+		for (int k = 0; k < 3; k++) {
+			Vec3 lv = c.add(k == 0 ? 1 : 0, k == 1 ? 1 : 0, k == 2 ? 1 : 0);
+			Vec3 w = VsPhysics.pointToWorld(ship, part.toGlobalVector(lv, 0.0F), false);
+			if (w == null) return Double.NaN;
+			Vec3 axis = w.subtract(w0);
+			if (axis.lengthSqr() < 1.0e-9) return Double.NaN;
+			axis = axis.normalize();
+			double dt = Math.abs(rel.dot(axis));
+			if (dt > bestDot) {
+				bestDot = dt;
+				best = axis;
+			}
+		}
+		return best == null ? Double.NaN : Math.abs(dir.normalize().dot(best));
 	}
 
 	/** Smallest t in [0, 1] where segment a → b enters the sphere; +∞ when it misses. */

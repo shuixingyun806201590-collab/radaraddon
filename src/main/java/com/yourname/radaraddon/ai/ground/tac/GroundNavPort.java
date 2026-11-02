@@ -30,4 +30,11 @@ public interface GroundNavPort {
 	 */
 	default void avoid(double x, double z, double radius, double cost, int ttl) {
 	}
+
+	/**
+	 * GV-11: back straight out to (x, z) at {@code speed} m/s, nose kept where it is (the front armour to the threat); NaN = stop backing.
+	 * Default: ignored.
+	 */
+	default void back(double x, double z, double speed) {
+	}
 }

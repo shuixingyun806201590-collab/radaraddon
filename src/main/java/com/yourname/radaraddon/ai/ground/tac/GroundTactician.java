@@ -18,7 +18,7 @@ public final class GroundTactician {
 	public final GroundPlanner planner;
 	public final GroundOrder order = new GroundOrder();
 	private final double[] aim = new double[3];
-	private double faceSent = Double.NaN, capSent = Double.NaN;
+	private double faceSent = Double.NaN, capSent = Double.NaN, backSent = Double.NaN;
 	/** Report: wall-clock (ns) and ticks of the sense + tactics work; shots, shots refused by the lane rule, shots without own line of sight. */
 	public long nanos, ticks, shots, laneRefusals;
 	/** GV-11 report: smoke screens actually thrown. */
@@ -79,6 +79,10 @@ public final class GroundTactician {
 			}
 			if (order.repairDone) crew.repaired();
 			if (!Double.isNaN(order.avoidX)) nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);
+			if (!(Double.isNaN(order.backX) && Double.isNaN(backSent))) {
+				nav.back(order.backX, order.backZ, order.backSpeed);
+				backSent = order.backX;
+			}
 			// movement orders are applied on planning ticks only (goTo re-plans the route)
 			if (order.halt) nav.halt();
 			if (order.newGoal && !Double.isNaN(order.goalX)) nav.goTo(order.goalX, order.goalZ);

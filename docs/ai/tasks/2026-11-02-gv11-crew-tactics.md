@@ -93,3 +93,10 @@
 - 进攻性：目标刚进烟（地形线通、烟挡）且慢于 3 m/s → 照打（炮弹穿烟，`smokeFireAge` 8 s）；站在射击位被烟挡 1 s → 换到 ≥ 18 m 外、炮线不穿烟的位置，找不到就向目标推进（CLOSE）。自己刚放的烟不触发绕烟；只在已到位时触发（途中改目标会原地来回转）。台架 `tac_enemy_smoke`（敌车挨打就朝我放烟两次）：往烟里打 5 发、放烟后仍命中 8 发；变异"不往烟里打"被抓。
 - 炮塔可被命中（`GroundTurretArmor` + `MixinAbstractCannonProjectileTurretArmor`，织 CBC `onClip`、反射调用，同防护网做法）：每刻算一次各坦克炮塔 / 炮装配体方块的世界中心（装配体 → 船坞 → 世界），弹道段对每块 0.75 m 球求交，本车出膛 4 刻内 9 m 内不算；命中 → TAOV 血条扣大口径穿甲 30% / 榴弹 22% / 小口径 4%（`AiCombatMass.onPercent`，TAOV 报的血条跨度），记来袭方向，打中炮 → 火炮失效 10 s、打中炮塔壳 → 座圈卡死 8 s，火花 + 金属声，弹被挡下。日志 `[GV-11] tank ship N: turret hit (gun|turret) by <弹类> … TAOV bar -X%`。
 - 验证：编译通过（改动文件 0 错误）；`test_ground_tac` 306 行全过（变异 17 个全抓）；`test_ground_gunnery` 95/96（`static:tel-untouched` 比的是与 `origin/integrate-20261014` 的目录差异：整合线新加 `firecontrol/norden`，本分支新增 `mixin/cbc/MixinAbstractCannonProjectileTurretArmor`，合并后消失）。运行待验：真烟雾弹落点、炮塔命中判定与模块损伤都没进游戏。
+
+## 11 装甲运用（用户 11-02："他现在能意识到自己的正面装甲或者摆角度吗"→"三条都做"）
+- 摆角度（`GroundPlanner.faceThreat`）：对武装车辆 / 船静止交战、抢修、原地死战时，车头偏离来袭方位 `angleOffset` 30°（偏哪边按原地转得少的一侧，换射击位时重选），超出 `angleTol` 10° 才重摆；炮塔照对目标。对人员仍正对（GV-4 `faceArc`）。台架 `tac_angle` 平均 29°；变异"正对"被抓。
+- 倒车脱离（`GroundOrder.back*` → `GroundNavPort.back` → `GroundNavLink.back` = GV-1 停车点意图负速度）：撤离 / 换位点在车尾 ±60° 内、16 m 内、直线可走 → 选定时一次决定倒车（逐刻重判会在倒车与掉头间来回、车不动），3 s 没靠近就改正开；掩蔽点里倒得过去的减 12 代价，掩蔽环加 10 / 15 m。只做短距离：T-72 倒车慢，长距离仍掉头 + 烟。台架 `tac_reverse`（4 格山脊顶上残血对重炮）：倒车 120 刻、车尾朝敌 0 刻、进炮塔掩蔽活下来；变异"不倒车"被抓。
+- 顺带修的漏洞：导航"部分到达"不再算进了掩蔽（车曾在开阔地 10 m 外"隐蔽待机"挨打），到达或失败而人不在点上就另找掩蔽；掩蔽高度 `coverHeight` 2.6 → 3.2 m（T-72 蓝图车顶，按炮塔掩蔽算；2.6 时"在掩蔽里"炮塔仍挨打）。台架墙改 4 m（3 m 墙藏不住 3.2 m 的车）、`tac_break_dry` 敌炮 5 s 一发（4 s 时能否活下来取决于换位把车带到哪）。
+- 炮塔跳弹（`GroundTurretArmor.incidence`）：命中块的三条装配体轴换到世界，命中点离中心最远的轴为该面法线；动能弹与法线夹角 > 60°（小口径 > 45°）→ 跳弹：火花 + 高音金属声，不扣血不损伤，日志 `glanced off … at N°`；榴弹不跳。
+- 验证：`test_ground_tac` 327 门全过（变异 19 个全抓）；游戏文件编译 0 错误；运行待验（倒车与跳弹都没进游戏）。

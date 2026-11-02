@@ -94,6 +94,11 @@ public final class GroundNavBridge {
 		return GroundDriveIntent.heading(navHeadingToYaw(navHeading), 0.0);
 	}
 
+	/** GV-11：战术层的"倒车直退到 (x, z)"→ GV-1 停车点意图、负速度（驾驶员倒车开过去，车头不掉）。 */
+	public static GroundDriveIntent back(double x, double z, double speed) {
+		return GroundDriveIntent.toPoint(x, z, -Math.abs(speed));
+	}
+
 	/** GV-4：战术层限速（巡逻 / 行军 / 受损）：前进的 DRIVE 意图速度夹到 cap（NaN = 不限）；原地改写同一个意图对象。 */
 	public static com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent cap(com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent in, double cap) {
 		if (in != null && !Double.isNaN(cap) && in.mode == com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent.DRIVE && in.speed > cap) in.speed = cap;

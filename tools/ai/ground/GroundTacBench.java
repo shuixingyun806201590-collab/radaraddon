@@ -133,6 +133,7 @@ public final class GroundTacBench {
 		/** GV-11: the crew can fix the track; the track break is a hit from the first target (bearing, health); smoke salvos (−1 = rules default). */
 		boolean canRepair, immobileByHit;
 		int smokeCharges = -1;
+		double startHp = 1.0;
 		boolean replay;
 		/** GV-7: seed of a start-pose jitter (±0.3 m per tank, deterministic); 0 = none. */
 		long jitter;
@@ -306,6 +307,26 @@ public final class GroundTacBench {
 		s.timeLimit = 90.0;
 		s.replay = true;
 		l.add(s);
+		// GV-11 17d an armed hull at 260 m: the nose held about 30° off the threat bearing while standing and firing
+		s = new Scen("tac_angle");
+		s.terrain = ScenarioLib.std();
+		Tgt duel = vehicle(1, still(230, 60));
+		armed(duel, 4.0, 60, 0.02);
+		s.tank(-30, 60, ScenarioLib.EAST).target(duel);
+		s.timeLimit = 60.0;
+		l.add(s);
+		// GV-11 17e half-wrecked on a 4-block crest (2-block steps, passable) facing a heavy gun: it backs down the reverse slope, front to the gun
+		s = new Scen("tac_reverse");
+		s.terrain = ScenarioLib.std().setHeight(-28, 30, -26, 90, 65).setHeight(-26, 30, -24, 90, 66).setHeight(-24, 30, -22, 90, 67)
+				.setHeight(-22, 30, -18, 90, 68).setHeight(-18, 30, -16, 90, 67).setHeight(-16, 30, -14, 90, 66).setHeight(-14, 30, -12, 90, 65);
+		Tgt heavy = vehicle(1, still(230, 60));
+		armed(heavy, 2.0, 60, 0.1);
+		s.tank(-20, 60, ScenarioLib.EAST).target(heavy);
+		s.smokeCharges = 0;
+		s.startHp = 0.5;
+		s.timeLimit = 60.0;
+		s.replay = true;
+		l.add(s);
 		// GV-11 18 a heavy gun out-ranges the tank in the open: badly hurt → smoke, withdraw behind the 6 m ridge 45 m back, then fight again
 		l.add(breakScen("tac_break", -1));
 		// GV-11 19 the same with no smoke aboard: the cover alone has to save it
@@ -338,12 +359,13 @@ public final class GroundTacBench {
 
 	static Scen breakScen(String name, int smoke) {
 		Scen s = new Scen(name);
-		// the gun out-ranges the tank: every 2 s (4 s without smoke) 15 % a hit. Cover: with smoke a passable ridge (max slope 11°) 45 m
-		// behind the tank (the crest is crossed in the open: smoke has to cover it); without smoke a 3 m wall 10-30 m north, 10 m toward the gun
+		// the gun out-ranges the tank: every 2 s (5 s without smoke) 15 % a hit. Cover: with smoke a passable ridge (max slope 11°) 45 m
+		// behind the tank (the crest is crossed in the open: smoke has to cover it); without smoke a 4 m wall 10-30 m north, 10 m toward the gun
+		// (a 3 m one does not hide the 3.2 m T-72 from a 3 m eye)
 		s.terrain = smoke < 0 ? new SynthTerrain(-160, -96, 416, 320, ScenarioLib.FORD).ridgeX(-75, 5, 14).blocky()   // 1 m steps, as in MC
-				: new SynthTerrain(-160, -96, 416, 320, ScenarioLib.FORD).fill(-21, 70, -18, 90, GroundCell.SOLID);
+				: new SynthTerrain(-160, -96, 416, 320, ScenarioLib.FORD).setHeight(-21, 70, -18, 90, 65).fill(-21, 70, -18, 90, GroundCell.SOLID);
 		Tgt gun = vehicle(1, still(220, 60));
-		armed(gun, 2.0, smoke < 0 ? 40 : 80, 0.15);
+		armed(gun, 2.0, smoke < 0 ? 40 : 100, 0.15);
 		s.tank(-30, 60, ScenarioLib.EAST).target(gun);
 		s.smokeCharges = smoke;
 		s.timeLimit = 80.0;
@@ -749,6 +771,14 @@ public final class GroundTacBench {
 		}
 
 		int avoids;
+		double backX = Double.NaN, backZ = Double.NaN, backSpeed;
+
+		@Override
+		public void back(double x, double z, double speed) {
+			backX = x;
+			backZ = z;
+			backSpeed = speed;
+		}
 
 		@Override
 		public void avoid(double x, double z, double radius, double cost, int ttl) {
@@ -783,7 +813,8 @@ public final class GroundTacBench {
 				k.driver.reset();
 			}
 			boolean standing = pilot.mode == GroundNavPilot.IDLE || pilot.mode == GroundNavPilot.ARRIVED || pilot.mode == GroundNavPilot.FAILED;
-			if (!Double.isNaN(face) && standing) k.intent = GroundNavBridge.face(face);
+			if (!Double.isNaN(backX) && standing) k.intent = GroundNavBridge.back(backX, backZ, backSpeed);
+			else if (!Double.isNaN(face) && standing) k.intent = GroundNavBridge.face(face);
 			else k.intent = GroundNavBridge.toDrive(in, own, pilot.arrived());
 			k.intentAge = 0.0;
 		}
@@ -843,6 +874,7 @@ public final class GroundTacBench {
 			gunPorts[i] = new Gun(guns[i]);
 			crews[i] = new Crew(tanks[i], smoke, sight, tr);
 			crews[i].canRepair = sc.canRepair;
+			crews[i].hp = sc.startHp;
 			pics[i] = new GroundPicture();
 			pics[i].homeX = sc.homeX;
 			pics[i].homeZ = sc.homeZ;
@@ -883,7 +915,8 @@ public final class GroundTacBench {
 		// GV-11
 		double repairT = -1, breakT = -1, coverT = -1, deadT = -1, firstSmokeT = -1, repairX = Double.NaN, repairZ = Double.NaN, movedAfterRepair = 0;
 		int hitsInRepair = 0, hitsAfterCover = 0, shotsAfterRepair = 0, enemyShots = 0, smokeBlocked = 0, hitsAfterSmoke = 0, shotsScreened = 0;
-		double losRegainT = -1;
+		double losRegainT = -1, angleSum = 0;
+		int angleTicks = 0, rearTicks = 0, reverseTicks = 0;
 		double[] tickTac = new double[maxTicks];
 		int tickCount = 0;
 		PrintWriter rp = null;
@@ -1015,8 +1048,8 @@ public final class GroundTacBench {
 					GroundState gs = tanks[i].gs();
 					double d = Math.hypot(gs.x() - g.x, gs.z() - g.z);
 					if (d > bestD) continue;
-					// aim point: the hull (centre + 0.2 m); hull-down = only the turret (centre + 1.6 m) shows: one shot in three hits
-					double ey = g.y + g.height * 0.5, hy = gs.y() + 0.2, ty = gs.y() + 1.6;
+					// aim point: the hull (centre + 0.2 m); hull-down = only the turret (centre + 1.2 m, inside the 3.2 m silhouette) shows: one shot in three hits
+					double ey = g.y + g.height * 0.5, hy = gs.y() + 0.2, ty = gs.y() + 1.2;
 					boolean hull = trueLos(t, g.x, ey, g.z, gs.x(), hy, gs.z());
 					if (!hull && !trueLos(t, g.x, ey, g.z, gs.x(), ty, gs.z())) continue;
 					if (smoke.blocks(g.x, ey, g.z, gs.x(), hull ? hy : ty, gs.z())) {
@@ -1160,6 +1193,20 @@ public final class GroundTacBench {
 					if ((mode == GroundMode.ENGAGE || mode == GroundMode.FLANK) && firstEngageT < 0) firstEngageT = time;
 				}
 				if (coverT < 0 && mode == GroundMode.BREAK && tc.memory.breakSafeSince >= 0) coverT = time;
+				if (i == 0 && !sc.targets.isEmpty() && sc.targets.get(0).fireEvery > 0 && sc.targets.get(0).present(time) && !crews[0].dead) {
+					GroundState gs = tanks[0].gs();
+					Tgt th = sc.targets.get(0);
+					double hd = GroundNavBridge.yawToNavHeading(gs.yaw()), toThreat = Math.atan2(th.x - gs.x(), th.z - gs.z());
+					double off = Math.toDegrees(Math.abs(Math.atan2(Math.sin(hd - toThreat), Math.cos(hd - toThreat))));
+					if (mode == GroundMode.ENGAGE && Math.abs(gs.speed()) < 0.3 && tc.memory.hasFirePos()) {
+						angleSum += off;
+						angleTicks++;
+					}
+					if (mode == GroundMode.BREAK && Math.abs(gs.speed()) > 0.5) {
+						if (off > 100.0) rearTicks++;
+						if (gs.speed() < -0.3) reverseTicks++;
+					}
+				}
 				if (i == 0 && losRegainT < 0 && !sc.targets.isEmpty() && sc.targets.get(0).firstSmokeT >= 0 && time > sc.targets.get(0).firstSmokeT + 1.5) {
 					GroundTrack tt = tc.memory.target();
 					if (tt != null && tt.visible(tick, tr.losHold)) losRegainT = time - sc.targets.get(0).firstSmokeT;
@@ -1284,6 +1331,9 @@ public final class GroundTacBench {
 		out(sb, name, "deadT", deadT);
 		out(sb, name, "avoids", avoids);
 		out(sb, name, "hitsAfterSmoke", hitsAfterSmoke);
+		out(sb, name, "angleMean", angleTicks > 0 ? angleSum / angleTicks : -1);
+		out(sb, name, "rearTicks", rearTicks);
+		out(sb, name, "reverseTicks", reverseTicks);
 		out(sb, name, "shotsScreened", shotsScreened);
 		out(sb, name, "losRegainT", losRegainT);
 		out(sb, name, "enemySmokeT", sc.targets.isEmpty() ? -1 : sc.targets.get(0).firstSmokeT);

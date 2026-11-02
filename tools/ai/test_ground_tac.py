@@ -31,7 +31,7 @@ REPLAYS = REPO / "docs/ai/assets/ground_nav/replays"
 
 SINGLE = ["tac_still_1", "tac_moving_1", "tac_cover_1", "tac_vehicle_1", "tac_hulldown", "tac_scoot", "tac_lost_search", "tac_immobile", "tac_highground", "tac_heli_low"]
 # GV-11 crew: track repair (with / without a gun on it), break contact (with / without smoke)
-CREW = ["tac_repair", "tac_smoke_repair", "tac_repair_underfire", "tac_break", "tac_break_dry", "tac_enemy_smoke"]
+CREW = ["tac_repair", "tac_smoke_repair", "tac_repair_underfire", "tac_break", "tac_break_dry", "tac_enemy_smoke", "tac_angle", "tac_reverse"]
 # GV-11 (user 11-02): MC terrain rises in 1 m block steps
 BLOCKY = ["tac_hulldown_blocky", "tac_highground_blocky"]
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
@@ -116,6 +116,13 @@ GATES = [
     ("tac_break", "hitsAfterCover", "<=", 0, "掩蔽位上不再挨打"),
     ("tac_break", "deadT", "<=", -1, "对射不过的敌炮（每 2 s 15%）：活到最后"),
     ("tac_break", "avoids", ">=", 1, "危险区（挨打点 / 敌车近区 / 撤退方向）交给寻路"),
+    ("tac_angle", "angleMean", ">=", 20.0, "对武装车辆静止交战：车体斜置 ≥ 20°（不正对，装甲等效变厚、易跳弹）"),
+    ("tac_angle", "angleMean", "<=", 40.0, "斜置 ≤ 40°（不把侧面亮出去）"),
+    ("tac_angle", "shots", ">=", 2, "斜置时炮塔照打"),
+    ("tac_reverse", "reverseTicks", ">=", 40, "残血脱离、掩蔽在身后 16 m 内：倒车下反斜面"),
+    ("tac_reverse", "rearTicks", "<=", 10, "脱离时不把车尾转向敌炮"),
+    ("tac_reverse", "coverT", ">=", 0, "倒进炮塔掩蔽位"),
+    ("tac_reverse", "deadT", "<=", -1, "活到最后"),
     ("tac_enemy_smoke", "shotsScreened", ">=", 2, "敌人打烟：往烟里继续打（炮弹穿烟），不干等烟散"),
     ("tac_enemy_smoke", "hitsAfterSmoke", ">=", 3, "敌人打烟后仍命中 ≥ 3"),
     ("tac_enemy_smoke", "deadT", "<=", -1, "对射中活到最后"),
@@ -158,6 +165,10 @@ MUTANTS = [
      [("tac_highground_blocky", "firstShotT")]),
     ("不往烟里打（等烟散）", "GroundPlanner.java", "			o.fire = true;\n			m.smokeFire++;", "			o.fire = false;\n			m.smokeFire++;", "tac_enemy_smoke",
      [("tac_enemy_smoke", "shotsScreened"), ("tac_enemy_smoke", "hitsAfterSmoke")]),
+    ("不斜置（车头正对威胁）", "GroundPlanner.java", "double want = wrap(b + m.angleSide * rules.angleOffset);", "double want = b;", "tac_angle",
+     [("tac_angle", "angleMean")]),
+    ("不倒车（掉头开走）", "GroundPlanner.java", "m.backCommit = canBackTo(p, drv, x, z);", "m.backCommit = false;", "tac_reverse",
+     [("tac_reverse", "reverseTicks"), ("tac_reverse", "rearTicks")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]
