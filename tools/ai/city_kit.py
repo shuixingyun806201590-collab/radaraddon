@@ -1558,6 +1558,467 @@ def hotel(rng, kind):
     return L
 
 
+
+# ------------------------------------------------------------------------------------------------ CITY-7 landmarks and infrastructure
+def oak_tree(L, x, z, rng, y0=0, kind='oak'):
+    """A broad lime-like town tree: a 4-6 trunk, a leaf crown of radius 2-3 (persistent leaves)."""
+    th = rng.choice((4, 5, 6))
+    for y in range(y0, y0 + th):
+        L.put(x, y, z, '%s_log[axis=y]' % kind)
+    r = 3 if th >= 5 else 2
+    cy = y0 + th
+    for dx in range(-r, r + 1):
+        for dz in range(-r, r + 1):
+            for dy in range(-2, 3):
+                d = dx * dx + dz * dz + (dy * 1.5) ** 2
+                if d <= r * r + 1 and L.jitter(x + dx, cy + dy, z + dz) > 0.12 and (x + dx, cy + dy, z + dz) not in L.c:
+                    if 0 <= x + dx < L.w and 0 <= z + dz < L.d:
+                        L.put(x + dx, cy + dy, z + dz, '%s_leaves[persistent=true,distance=1]' % kind)
+    L.put(x, cy, z, '%s_log[axis=y]' % kind)
+
+
+def lamp_post(L, x, z, y0=0):
+    L.put(x, y0, z, 'polished_blackstone_wall')
+    L.put(x, y0 + 1, z, 'polished_blackstone_wall')
+    L.put(x, y0 + 2, z, 'lantern[hanging=false]')
+
+
+def church(rng, kind):
+    """Landmark church after the Laurenskerk (1449-1525): a late-Gothic brick hall church with buttresses and tall pointed windows
+    under a steep slate roof, a square west tower of brick with a lighter stone top stage, louvred belfry and a copper lantern,
+    a porch with a pointed portal on the street side; inside pews toward the altar, chandeliers, a stone floor."""
+    W, D = 37, 15
+    L = Lot('church', kind, W, D, rng, terrace=False)
+    st = Style(L, brick='red', trim='smooth_sandstone', plinth='polished_deepslate', roof='deepslate_tiles', wood='dark_oak')
+    z0, z1 = 2, 12                     # nave walls (the lot stays within half a block: 15 deep)
+    x0, x1 = 9, W - 1
+    eave = 14
+    for y in range(-1, eave):
+        for x in range(x0, x1 + 1):
+            for z in range(z0, z1 + 1):
+                edge = x in (x0, x1) or z in (z0, z1)
+                if y == -1:
+                    L.put(x, y, z, full('polished_andesite') if (x + z) % 2 else full('calcite'))
+                elif edge:
+                    L.put(x, y, z, full('polished_deepslate') if y == 0 else st.wall(x, y, z))
+                else:
+                    L.put(x, y, z, AIR)
+    # buttresses every 4 along both long walls, pointed windows between them
+    for x in range(x0, x1 + 1, 4):
+        for (z, f) in ((z0 - 1, S), (z1 + 1, N)):
+            for y in range(0, eave - 2):
+                L.put(x, y, z, st.wall(x, y, z) if y < eave - 5 else stairs('bricks', f) if y == eave - 5 else AIR)
+            L.put(x, eave - 5, z, stairs(st.trim, f))
+            if z == z0 - 1:
+                L.put(x, 0, z, full('polished_deepslate'))
+    for xa in range(x0 + 1, x1 - 1, 4):
+        for z in (z0, z1):
+            for x in (xa + 1, xa + 2):
+                for y in range(3, 11):
+                    L.put(x, y, z, 'glass_pane' if y < 10 else AIR)
+            L.put(xa + 1, 10, z, stairs('bricks', E if True else W, 'top'))
+            L.put(xa + 2, 10, z, stairs('bricks', WEST, 'top'))
+            L.put(xa + 1, 11, z, full(st.trim)) if False else None
+            for x in (xa + 1, xa + 2):
+                L.put(x, 2, z, full(st.trim))
+                L.put(x, 6, z, 'iron_bars')
+    # steep slate roof, ridge along the nave (2:1), stepped gable at the east end
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            d = min(z - z0, z1 - z)
+            t = eave + 2 * d
+            mid = z == (z0 + z1) // 2
+            L.put(x, t, z, full('deepslate_tiles') if mid else stairs('deepslate_tiles', S if z < (z0 + z1) / 2 else N))
+            if not mid:
+                L.put(x, t - 1, z, full('deepslate_tiles'))
+            if mid:
+                L.put(x, t + 1, z, slab('deepslate_tiles'))
+            for y in range(eave, t - (0 if mid else 1)):
+                if x not in (x0, x1):
+                    L.put(x, y, z, AIR)
+                else:
+                    L.put(x, y, z, st.wall(x, y, z))
+    for z in range(z0, z1 + 1):          # east gable steps
+        d = min(z - z0, z1 - z)
+        top = eave + 2 * d + 2
+        for y in range(eave, top):
+            L.put(x1, y, z, st.wall(x1, y, z))
+        L.put(x1, top, z, slab(st.trim))
+    for z in range((z0 + z1) // 2 - 1, (z0 + z1) // 2 + 2):    # east window
+        for y in range(3, 12):
+            L.put(x1, y, z, 'glass_pane')
+    # porch with a pointed portal facing the street
+    px = (x0 + x1) // 2
+    for x in range(px - 3, px + 4):
+        for z in range(0, z0 + 1):
+            for y in range(-1, 9):
+                edge = x in (px - 3, px + 3) or z == 0
+                if y == -1:
+                    L.put(x, y, z, full('polished_andesite'))
+                elif edge:
+                    L.put(x, y, z, full(st.trim) if y in (0, 8) or x in (px - 3, px + 3) and y % 3 == 0 else st.wall(x, y, z))
+                else:
+                    L.put(x, y, z, AIR)
+        g = 9 + 3 - abs(x - px)
+        for y in range(9, g):
+            L.put(x, y, 0, st.wall(x, y, 0))
+        L.put(x, g, 0, stairs(st.trim, E if x < px else WEST) if x != px else full(st.trim))
+    for y in range(0, 4):
+        for x in (px - 1, px, px + 1):
+            L.put(x, y, 0, AIR)
+            L.put(x, y, 1, AIR)
+    L.put(px - 1, 3, 0, stairs(st.trim, E, 'top'))
+    L.put(px + 1, 3, 0, stairs(st.trim, WEST, 'top'))
+    L.put(px, 0, 1, door('dark_oak', 'lower', S, 'left'))
+    L.put(px, 1, 1, door('dark_oak', 'upper', S, 'left'))
+    L.put(px - 1, 0, 1, door('dark_oak', 'lower', S, 'right')) if False else None
+    for y in range(0, 3):
+        L.put(px - 1, y, 1, full(st.trim))
+        L.put(px + 1, y, 1, full(st.trim))
+    L.put(px, 2, 1, 'glass_pane')
+    for y in range(0, 3):
+        L.put(px, y, z0, AIR)
+    L.door = (px, 0, 1)
+    window(L, st, px, 1, 5, 3, lintel='keystone', sill=True)
+    # tower at the west end, flush with the street front
+    tx0, tx1, tz0, tz1 = 0, 8, 0, 8
+    ttop = 30
+    for y in range(-1, ttop):
+        for x in range(tx0, tx1 + 1):
+            for z in range(tz0, tz1 + 1):
+                edge = x in (tx0, tx1) or z in (tz0, tz1)
+                corner = x in (tx0, tx1) and z in (tz0, tz1)
+                if y == -1:
+                    L.put(x, y, z, full('polished_andesite'))
+                elif edge:
+                    L.put(x, y, z, full(st.trim) if (y % 8 == 7) else st.wall(x, y, z))
+                else:
+                    L.put(x, y, z, AIR)
+        if y % 8 == 7:
+            for x in range(tx0, tx1 + 1):
+                L.put(x, y, -1, stairs(st.trim, S, 'top'))
+    for y in range(4, 26, 8):           # tall tower windows on the street face
+        for x in (3, 4, 5):
+            for yy in range(y, y + 4):
+                L.put(x, yy, 0, 'glass_pane' if x == 4 or yy < y + 3 else AIR)
+        L.put(3, y + 3, 0, stairs('bricks', E, 'top'))
+        L.put(5, y + 3, 0, stairs('bricks', WEST, 'top'))
+    for y in range(0, 26):              # stair inside the tower
+        a = y % 4
+        sx, sz = ((1, 1 + a), (1 + a, 7), (7, 7 - a), (7 - a, 1))[(y // 4) % 4] if False else (1, 1)
+    # stone top stage (1645-46) with louvred belfry, balustrade, lantern and copper crown
+    s0 = ttop
+    for y in range(s0, s0 + 9):
+        for x in range(1, 8):
+            for z in range(1, 8):
+                edge = x in (1, 7) or z in (1, 7)
+                L.put(x, y, z, (full('cut_sandstone') if (y - s0) % 4 else full('smooth_sandstone')) if edge else AIR)
+    for (fx, fz) in ((4, 1), (4, 7), (1, 4), (7, 4)):
+        for y in range(s0 + 2, s0 + 7):
+            L.put(fx, y, fz, trapdoor('spruce', N, 'bottom', True) if fz == 1 else trapdoor('spruce', S, 'bottom', True) if fz == 7 else trapdoor('spruce', WEST, 'bottom', True) if fx == 1 else trapdoor('spruce', E, 'bottom', True))
+    L.put(4, s0 + 4, 4, 'bell[attachment=ceiling,facing=north]') if False else None
+    for x in range(0, 9):
+        for z in range(0, 9):
+            if x in (0, 8) or z in (0, 8):
+                L.put(x, s0, z, 'sandstone_wall')
+    for (x, z) in ((0, 0), (8, 0), (0, 8), (8, 8)):
+        L.put(x, s0 + 1, z, 'sandstone_wall')
+        L.put(x, s0 + 2, z, 'lightning_rod[facing=up]')
+    c0 = s0 + 9
+    for x in range(2, 7):
+        for z in range(2, 7):
+            edge = x in (2, 6) or z in (2, 6)
+            L.put(x, c0, z, slab('cut_sandstone', 'bottom') if edge else full('cut_sandstone'))
+            for y in range(c0 + 1, c0 + 4):
+                L.put(x, y, z, ('quartz_pillar[axis=y]' if (x + z) % 2 == 0 else 'glass_pane') if edge and 2 < x + z < 12 else AIR if not edge else full('cut_sandstone'))
+    for x in range(2, 7):
+        for z in range(2, 7):
+            d = max(abs(x - 4), abs(z - 4))
+            L.put(x, c0 + 4 + (2 - d), z, full('copper') if d < 2 else stairs('copper', S if z == 2 else N if z == 6 else E if x == 2 else WEST))
+    L.put(4, c0 + 7, 4, full('copper'))
+    L.put(4, c0 + 8, 4, 'lightning_rod[facing=up]')
+    # interior: pews, aisles of columns, altar, chandeliers
+    for x in range(x0 + 4, x1 - 4):
+        for z in range(z0 + 2, z1 - 1):
+            if z in (z0 + 4, z1 - 4) and (x - x0) % 4 == 0:
+                for y in range(0, eave):
+                    L.put(x, y, z, 'stone_brick_wall' if y < eave - 1 else full('stone_bricks'))
+            elif z != (z0 + z1) // 2 and (x - x0) % 2 == 0 and z0 + 2 <= z <= z1 - 2:
+                L.put(x, 0, z, stairs('dark_oak', E))
+    L.put(x1 - 2, 0, (z0 + z1) // 2, full('smooth_quartz'))
+    L.put(x1 - 2, 1, (z0 + z1) // 2, 'candle[candles=3,lit=false]')
+    L.put(x1 - 2, 0, (z0 + z1) // 2 - 1, full('smooth_quartz'))
+    L.put(x1 - 2, 0, (z0 + z1) // 2 + 1, full('smooth_quartz'))
+    for x in range(x0 + 6, x1 - 2, 8):
+        for y in range(eave - 2, eave + 10):
+            L.put(x, y, (z0 + z1) // 2, 'chain[axis=y]')
+        L.put(x, eave - 3, (z0 + z1) // 2, 'lantern[hanging=true]')
+    # churchyard: grass, a lime tree, lamps
+    for x in range(x0, W):
+        for z in range(0, z0 - 1):
+            if L.get(x, 0, z) is None and L.get(x, -1, z) is None:
+                L.put(x, -1, z, 'grass_block[snowy=false]')
+    for z in (z1 + 1, z1 + 2):
+        for x in range(0, W):
+            if z >= D:
+                continue
+            if L.get(x, -1, z) is None:
+                L.put(x, -1, z, 'grass_block[snowy=false]')
+    finish(L, lambda x, z: c0 + 9 if x <= 8 else eave + 16)
+    return L
+
+
+def park(rng, kind):
+    """Town park (Het Park type): hedge round it, low wall with railings and two entrances on the street, a kiosk with its door on
+    the pavement, gravel paths to an octagonal bandstand with a copper roof, a pond with lily pads and reeds, big trees, tulip
+    beds, benches, lamps, a memorial column."""
+    W, D = 25, 15
+    L = Lot('park', kind, W, D, rng, terrace=False)
+    st = Style(L, brick='red', trim='smooth_sandstone', plinth='polished_deepslate', roof='copper', wood='dark_oak')
+    for x in range(W):
+        for z in range(D):
+            L.put(x, -1, z, 'grass_block[snowy=false]')
+    cx, cz = W // 2, D // 2
+    # paths: the main axis from the entrances, a ring round the bandstand, a cross path
+    for z in range(0, D - 1):
+        for x in (cx - 1, cx, cx + 1):
+            L.put(x, -1, z, 'gravel' if False else 'dirt_path')
+    for x in range(1, W - 1):
+        L.put(x, -1, cz, 'dirt_path')
+    for x in range(W):
+        for z in range(D):
+            r = math.hypot(x - cx, z - cz)
+            if 4.5 <= r <= 5.6:
+                L.put(x, -1, z, 'dirt_path')
+    # bandstand: octagon radius 3, raised floor, posts, copper roof
+    for x in range(cx - 3, cx + 4):
+        for z in range(cz - 3, cz + 4):
+            if abs(x - cx) + abs(z - cz) <= 4:
+                L.put(x, 0, z, slab('smooth_stone', 'bottom') if abs(x - cx) + abs(z - cz) <= 4 else None)
+    for (x, z) in ((cx - 3, cz - 1), (cx - 3, cz + 1), (cx + 3, cz - 1), (cx + 3, cz + 1), (cx - 1, cz - 3), (cx + 1, cz - 3), (cx - 1, cz + 3), (cx + 1, cz + 3)):
+        for y in (1, 2, 3):
+            L.put(x, y, z, 'dark_oak_fence' if y < 3 else 'white_concrete')
+    for x in range(cx - 3, cx + 4):
+        for z in range(cz - 3, cz + 4):
+            m = abs(x - cx) + abs(z - cz)
+            if m <= 4:
+                lvl = 4 + (4 - m) // 2
+                L.put(x, lvl, z, full('copper') if m <= 1 else stairs('copper', S if z < cz and abs(z - cz) >= abs(x - cx) else N if z > cz and abs(z - cz) >= abs(x - cx) else E if x < cx else WEST))
+    L.put(cx, 7, cz, 'lightning_rod[facing=up]')
+    for (x, z, f) in ((cx - 1, cz, E), (cx + 1, cz, WEST), (cx, cz + 1, N)):
+        L.put(x, 1, z, stairs('spruce', f))
+    # pond with lily pads and reeds in the back corner
+    px, pz = W - 5, D - 4
+    for x in range(px - 3, px + 4):
+        for z in range(pz - 2, pz + 3):
+            if ((x - px) / 3.2) ** 2 + ((z - pz) / 2.2) ** 2 <= 1:
+                L.put(x, -2, z, 'mud')
+                L.put(x, -1, z, 'water')
+                if L.jitter(x, 0, z) < 0.25:
+                    L.put(x, 0, z, 'lily_pad')
+            elif ((x - px) / 4.2) ** 2 + ((z - pz) / 3.2) ** 2 <= 1 and L.jitter(x, 1, z) < 0.35:
+                L.put(x, 0, z, 'tall_grass[half=lower]') if False else L.put(x, 0, z, 'fern')
+    # memorial column on the other side
+    mx, mz = 4, D - 5
+    L.put(mx, 0, mz, full('polished_andesite'))
+    L.put(mx, 1, mz, 'chiseled_stone_bricks')
+    for y in range(2, 6):
+        L.put(mx, y, mz, 'quartz_pillar[axis=y]')
+    L.put(mx, 6, mz, full('copper'))
+    L.put(mx, 7, mz, 'lightning_rod[facing=up]')
+    for (dx, dz, f) in ((-1, 0, E), (1, 0, WEST), (0, -1, S), (0, 1, N)):
+        L.put(mx + dx, 0, mz + dz, stairs('polished_andesite', f))
+    # trees, tulip beds, benches, lamps
+    for (x, z) in ((3, 4), (W - 4, 4), (2, 10), (W - 3, 9), (7, D - 3), (W - 9, D - 2)):
+        if L.get(x, -1, z) == 'grass_block[snowy=false]':
+            oak_tree(L, x, z, rng, kind=rng.choice(('oak', 'oak', 'birch')))
+    for (x0b, z0b) in ((cx - 7, 2), (cx + 3, 2), (cx - 9, cz + 4), (cx + 6, cz + 3)):
+        col = rng.choice(('red_tulip', 'orange_tulip', 'white_tulip', 'pink_tulip'))
+        for x in range(x0b, x0b + 4):
+            for z in range(z0b, z0b + 2):
+                if 0 < x < W - 1 and 0 < z < D - 1 and L.get(x, -1, z) == 'grass_block[snowy=false]' and L.get(x, 0, z) is None:
+                    L.put(x, 0, z, col)
+    for z in (2, 12):
+        for (x, f) in ((cx - 2, E), (cx + 2, WEST)):
+            if L.get(x, 0, z) is None:
+                L.put(x, 0, z, stairs('spruce', f))
+    for (x, z) in ((cx - 2, 3), (cx + 2, 3), (cx - 2, D - 4), (cx + 2, D - 4)):
+        if L.get(x, 0, z) is None:
+            lamp_post(L, x, z)
+    # hedges round three sides, wall with railings on the street side, kiosk at the front corner
+    for x in range(W):
+        for z in range(D):
+            if x in (0, W - 1) or z == D - 1:
+                L.put(x, 0, z, 'oak_leaves[persistent=true,distance=1]')
+                L.put(x, 1, z, 'oak_leaves[persistent=true,distance=1]')
+    for x in range(W):
+        if abs(x - cx) > 1:
+            L.put(x, 0, 0, full('bricks'))
+            L.put(x, 1, 0, 'iron_bars')
+        else:
+            L.put(x, -1, 0, full('polished_andesite'))
+    for x in (cx - 2, cx + 2):
+        L.put(x, 0, 0, full('stone_bricks'))
+        L.put(x, 1, 0, full('stone_bricks'))
+        L.put(x, 2, 0, 'lantern[hanging=false]')
+    kx = 2
+    for x in range(kx - 1, kx + 3):
+        for z in range(0, 3):
+            for y in range(-1, 4):
+                edge = x in (kx - 1, kx + 2) or z in (0, 2)
+                L.put(x, y, z, full('spruce_planks') if y == -1 else (full('warped_planks') if edge else AIR) if y < 3 else slab('copper') if y == 3 else AIR)
+    L.put(kx, 0, 0, door('spruce', 'lower', S))
+    L.put(kx, 1, 0, door('spruce', 'upper', S))
+    L.put(kx + 1, 1, 0, 'glass_pane')
+    L.put(kx + 1, 2, -1, 'yellow_wall_banner[facing=north]') if False else L.put(kx + 1, 2, 0, full('yellow_concrete'))
+    L.put(kx, 0, 1, AIR)
+    L.door = (kx, 0, 0)
+    finish(L, lambda x, z: 9)
+    return L
+
+
+def tram_stop(rng, kind):
+    """Tram stop on the main street: an iron-and-glass shelter open to the street with benches and an enamel sign, beside a small
+    ticket and newspaper kiosk (its door on the pavement), a lamp and a bicycle rack."""
+    W, D = 9, 6
+    L = Lot('tram_stop', kind, W, D, rng, terrace=False)
+    st = Style(L, brick='red', trim='smooth_stone', plinth='polished_deepslate', roof='copper', wood='spruce')
+    for x in range(W):
+        for z in range(D):
+            L.put(x, -1, z, full('polished_andesite') if z < 4 else 'grass_block[snowy=false]')
+    for x in range(0, 5):
+        for z in (0, 3):
+            if x in (0, 4):
+                for y in range(0, 3):
+                    L.put(x, y, z, 'polished_blackstone_wall')
+        for z in range(0, 4):
+            L.put(x, 3, z, 'glass' if 0 < x < 4 and 0 < z < 3 else slab('smooth_stone', 'bottom'))
+    for x in range(1, 4):
+        L.put(x, 0, 3, stairs('spruce', N))
+        L.put(x, 1, 4, 'glass_pane')
+        L.put(x, 0, 4, full('polished_deepslate'))
+        L.put(x, 2, 4, 'glass_pane')
+    L.put(0, 2, 4, full('yellow_concrete'))
+    L.put(4, 2, 4, full('blue_concrete'))
+    L.put(2, 3, -1, 'yellow_wall_banner[facing=north]') if False else None
+    L.put(2, 4, 0, full('yellow_concrete'))
+    L.put(1, 4, 0, full('blue_concrete'))
+    L.put(3, 4, 0, full('blue_concrete'))
+    # kiosk
+    for x in range(5, 9):
+        for z in range(0, 4):
+            for y in range(0, 4):
+                edge = x in (5, 8) or z in (0, 3)
+                L.put(x, y, z, (full('warped_planks') if edge else AIR) if y < 3 else full('copper'))
+    for x in range(5, 9):
+        L.put(x, 4, 1, stairs('copper', S)) if False else None
+        L.put(x, 4, 0, slab('copper'))
+    L.put(6, 0, 0, door('spruce', 'lower', S))
+    L.put(6, 1, 0, door('spruce', 'upper', S))
+    L.put(7, 1, 0, 'glass_pane')
+    L.put(7, 2, 0, full('yellow_concrete'))
+    L.put(7, 0, 2, 'barrel[facing=up]')
+    L.put(6, 0, 2, slab('spruce', 'top'))
+    L.door = (6, 0, 0)
+    lamp_post(L, 4, 5)
+    finish(L, lambda x, z: 5)
+    return L
+
+
+def factory(rng, kind):
+    """Factory (Rotterdam port industry, brick type of c. 1900-1930): a three-storey office front with a name band, a works hall
+    behind it under a sawtooth roof whose glazed faces look north, a tall brick chimney with stone bands, machines inside."""
+    W, D = rng.choice((21, 23)), 16
+    L = Lot('factory', kind, W, D, rng, terrace=False)
+    st = Style(L, brick=rng.choice(('red', 'brown')), trim='smooth_stone', plinth='polished_deepslate', roof='deepslate_tiles', wood='spruce')
+    fd = 5                                   # office block depth
+    hs = [5, 4, 4]
+    top = sum(hs)
+    shell(L, st, W, fd, top)
+    floors_at(L, st, W, fd, [4, 8, top - 1], stair_z=1)
+    for i, fy in enumerate([0, 5, 9]):
+        for x in range(1, W - 1):
+            if (x - 1) % 3 != 2 and not (i == 0 and abs(x - W // 2) <= 1):
+                window(L, st, x, 1, fy + 1, 3 if i == 0 else 2, lintel='stone', sill=i > 0)
+        if i:
+            string_course(L, st, fy, 0, W - 1)
+    mid = W // 2
+    front_door(L, st, mid, 0, 0, wood='dark_oak', fanlight=True)
+    for x in (mid - 1, mid + 1):
+        for y in range(0, 3):
+            L.put(x, y, 0, full(st.trim))
+    for x in range(2, W - 2):                # name band
+        L.put(x, top, 0, full('white_concrete') if 3 < x < W - 4 else full(st.trim))
+        L.put(x, top + 1, 0, slab(st.trim))
+    for x in range(W):
+        for z in range(0, fd):
+            if x in (0, W - 1) or z in (0, fd - 1):
+                L.put(x, top, z, full(st.trim) if L.get(x, top, z) is None else L.get(x, top, z))
+            elif L.get(x, top, z) is None:
+                L.put(x, top, z, full('smooth_stone'))
+    # works hall: brick walls 9 high, sawtooth roof (teeth 4 deep along z, glass faces north)
+    hz0, hz1, hh = fd, D - 1, 9
+    for y in range(-1, hh):
+        for x in range(W):
+            for z in range(hz0, hz1 + 1):
+                edge = x in (0, W - 1) or z == hz1
+                if y == -1:
+                    L.put(x, y, z, full('stone_bricks') if not edge else full('polished_deepslate'))
+                elif edge:
+                    L.put(x, y, z, st.wall(x, y, z, dark=y < 2))
+                elif z > hz0:
+                    L.put(x, y, z, AIR)
+    for x in range(2, W - 2, 3):
+        for y in (3, 4, 5):
+            L.put(x, y, hz1, 'glass_pane')
+    for t0 in range(hz0, hz1, 4):
+        for x in range(W):
+            for k in range(4):
+                z = t0 + k
+                if z > hz1:
+                    continue
+                if k == 0:                      # glazed north face
+                    for y in range(hh, hh + 3):
+                        L.put(x, y, z, 'glass_pane' if 0 < x < W - 1 else st.wall(x, y, z))
+                    L.put(x, hh + 3, z, full('deepslate_tiles'))
+                else:
+                    y = hh + 3 - k
+                    L.put(x, y, z, stairs('deepslate_tiles', N))
+                    if x in (0, W - 1):
+                        for yy in range(hh, y):
+                            L.put(x, yy, z, st.wall(x, yy, z))
+    # chimney
+    chx, chz = W - 4, D - 4
+    for y in range(0, 34):
+        for x in range(chx - 1, chx + 2):
+            for z in range(chz - 1, chz + 2):
+                edge = x != chx or z != chz
+                L.put(x, y, z, (full(st.trim) if y % 9 == 8 else full('bricks') if L.jitter(x, y, z) > 0.15 else full('granite')) if edge else AIR)
+    for x in range(chx - 2, chx + 3):
+        for z in range(chz - 2, chz + 3):
+            if max(abs(x - chx), abs(z - chz)) == 2:
+                L.put(x, 32, z, stairs('bricks', S if z < chz - 1 else N if z > chz + 1 else E if x < chx else WEST, 'top'))
+    # machines, a travelling crane beam, stacked goods
+    for x in range(2, W - 2, 4):
+        for z in (hz0 + 3, hz0 + 7):
+            if z < hz1 - 1:
+                L.put(x, 0, z, rng.choice(('blast_furnace[facing=north,lit=false]', 'smoker[facing=north,lit=false]', 'furnace[facing=north,lit=false]')))
+                L.put(x + 1, 0, z, rng.choice(('anvil[facing=north]', 'grindstone[face=floor,facing=north]', 'cauldron', 'stonecutter[facing=north]')))
+    for x in range(1, W - 1):
+        L.put(x, hh - 1, hz0 + 5, stairs('dark_oak', N, 'top'))
+    for y in range(4, hh - 1):
+        L.put(W // 2, y, hz0 + 5, 'chain[axis=y]')
+    for x in range(1, 5):
+        for z in range(hz1 - 3, hz1):
+            if L.get(x, 0, z) == AIR:
+                L.put(x, 0, z, 'barrel[facing=up]')
+                if rng.random() < 0.5:
+                    L.put(x, 1, z, 'barrel[facing=up]')
+    for x in range(1, W - 1, 6):
+        L.put(x, hh - 2, hz0 + 3, 'lantern[hanging=true]')
+    finish(L, lambda x, z: 36)
+    return L
+
 # ------------------------------------------------------------------------------------------------ catalogue
 def catalogue():
     ts = []
@@ -1590,6 +2051,11 @@ def catalogue():
     # CITY-7 infill: narrow houses (4 wide, one bay) that close the last gaps in the street walls
     for k, n0 in (('main', 20), ('upper', 21), ('branch', 22), ('cliff', 23), ('harbour', 24)):
         make(lambda r, kk: gabled(r, kk, gable=r.choice(('step', 'spout')), width=4, shop=kk == 'main' and r.random() < 0.5), k, 3, n0)
+    # CITY-7 landmarks and infrastructure, placed by the planner (CityPlanner.landmarks)
+    make(church, 'church', 1, 30)
+    make(park, 'park', 2, 31)
+    make(tram_stop, 'tram', 2, 32)
+    make(factory, 'industry', 3, 33)
     # by the square: civic buildings
     make(witte_huis, 'plaza', 2, 16)
     make(post_office, 'plaza', 2, 17)

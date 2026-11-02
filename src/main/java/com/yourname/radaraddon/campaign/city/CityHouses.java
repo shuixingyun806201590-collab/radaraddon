@@ -48,6 +48,16 @@ final class CityHouses {
         return type(ts.get(r.nextInt(ts.size())));
     }
 
+    /** CITY-7: a template of one kind (landmarks the planner places on purpose: church, park, tram, industry). */
+    static String ofKind(Random r, String kind) {
+        List<CityTemplates.Template> ts = CityTemplates.kind(kind);
+        return ts.isEmpty() ? null : type(ts.get(r.nextInt(ts.size())));
+    }
+
+    static String kindOf(String type) {
+        return template(type).kind;
+    }
+
     static int width(String type) {
         return template(type).w;
     }

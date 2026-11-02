@@ -108,6 +108,14 @@ public final class CityChecks {
         double front = frontage(s, p, plan);
         System.out.printf("  %s frontage built %.0f%%%n", n, front * 100);
         check(front >= (n.equals("plain") ? 0.65 : 0.55), n + ": CITY-7 street walls: frontage built " + Math.round(front * 100) + "% (plain >= 65%, others >= 55%; winding streets gave 13-36%)");
+        // CITY-7 landmarks and infrastructure (user 11-03 "没有地标建筑教堂 公园之类的 功能性建筑电车站 电车轨道 工厂", "路边和街角的小细节")
+        java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+        for (CityPlan.House hh : plan.houses) kinds.merge(CityTemplates.get(Integer.parseInt(hh.type.split(":")[1])).kind, 1, Integer::sum);
+        int[] rails = {0}, furniture = {0};
+        plan.forEach((x, y, z, id) -> { if (id.startsWith("minecraft:rail")) rails[0]++; if (!plan.lots.contains(CityPlan.cell(x, z)) && (id.equals("minecraft:mud_brick_wall") || id.startsWith("minecraft:red_concrete") || id.equals("minecraft:flowering_azalea") || id.startsWith("minecraft:spruce_stairs") || id.equals("minecraft:red_stained_glass") || id.startsWith("minecraft:oak_log") || id.endsWith("_terracotta"))) furniture[0]++; });
+        int landmarks = (kinds.containsKey("church") ? 1 : 0) + (kinds.containsKey("park") ? 1 : 0) + (kinds.containsKey("tram") ? 1 : 0) + (kinds.containsKey("industry") ? 1 : 0);
+        System.out.printf("  %s landmarks %s, tram rails %d, street furniture %d%n", n, kinds, rails[0], furniture[0]);
+        check(rails[0] >= 40 && landmarks >= (n.equals("plain") ? 4 : 2) && furniture[0] >= 20, n + ": CITY-7 a city's landmarks and infrastructure: church, park, tram stops, factories (" + landmarks + " kinds" + (n.equals("plain") ? ", all four" : ", 2+") + "), tram rails " + rails[0] + " (>= 40), street furniture " + furniture[0] + " (>= 20)");
         // connected: every street / square cell reached from the entry along steps of at most one block
         CityPlan.Street main = plan.streets.get(0);
         long start = CityPlan.cell((int) Math.round(main.x[0]), (int) Math.round(main.z[0]));
@@ -153,7 +161,7 @@ public final class CityChecks {
             int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lev = e.getValue();
             for (int y = lev + 1; y <= lev + 5; y++) {
                 String b = plan.get(x, y, z);
-                if (airOrNull(b) || (y == lev + 1 && b.contains("_slab"))) continue;
+                if (airOrNull(b) || (y == lev + 1 && (b.contains("_slab") || b.startsWith("minecraft:rail")))) continue;   // CITY-7: tram rails lie in the street
                 blocked++;
                 break;
             }
@@ -366,8 +374,8 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

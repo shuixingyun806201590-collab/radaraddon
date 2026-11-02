@@ -32,7 +32,9 @@ public final class CityParams {
             /** CITY-7: one pass of lots at full template depth (gaps in the street walls stay open, as before). */
             MUT_NO_INFILL = 11,
             /** CITY-7: winding streets at any heading, as before the grid. */
-            MUT_ORGANIC = 12;
+            MUT_ORGANIC = 12,
+            /** CITY-7: no landmarks or infrastructure (church, park, tram line and stops, factories, street-corner details). */
+            MUT_NO_LANDMARKS = 13;
 
     public boolean mut(int m) {
         return mutation == m;

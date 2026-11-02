@@ -109,6 +109,10 @@ public final class CityPlanner {
             for (CityPlan.Street b : cross) lots(b, hw, false, -1, false, true);
             plan.log.add("infill " + (plan.houses.size() - before) + " houses");
         }
+        if (!p.mut(CityParams.MUT_NO_LANDMARKS)) {
+            plan.log.add("landmarks: church " + (1 - churches) + ", park " + (1 - parks) + ", tram stops " + (2 - tramStops) + ", factories " + (2 - factories)
+                    + "; tram rails " + tram(main, hw) + "; corner details " + corners(hw));
+        }
         blend();
         lamps(hw);
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
@@ -959,6 +963,162 @@ public final class CityPlanner {
 
     // ------------------------------------------------------------------ lots and houses
 
+    // ------------------------------------------------------------------ CITY-7 landmarks and infrastructure
+
+    /** Landmarks still to place: a church by the square, a park near the centre, two tram stops, factories on the outskirts. */
+    private int churches = 1, parks = 1, tramStops = 2, factories = 2;
+
+    /**
+     * CITY-7 (user 11-03 "没有地标建筑教堂 公园之类的 功能性建筑电车站 电车轨道 工厂"): the template a lot at sample i of this street
+     * should try first, or null for an ordinary house.
+     */
+    private String landmark(CityPlan.Street st, int i, boolean main, boolean harbour, int centre) {
+        if (p.mut(CityParams.MUT_NO_LANDMARKS) || harbour) return null;
+        double r = Math.hypot(st.x[i] - cx, st.z[i] - cz) / p.radius;
+        if (main) {
+            int off = centre >= 0 ? Math.abs(i - centre) : 999;
+            if (tramStops == 2 && off > p.plaza + 2 && off < p.plaza + 24) return CityHouses.ofKind(rng, "tram");
+            if (tramStops == 1 && off > p.plaza + 30) return CityHouses.ofKind(rng, "tram");
+            if (churches > 0 && off > p.plaza + 2 && off < p.plaza + 50) return CityHouses.ofKind(rng, "church");
+            return null;
+        }
+        if (parks > 0 && r < 0.6) return CityHouses.ofKind(rng, "park");
+        if (factories > 0 && r > 0.5) return CityHouses.ofKind(rng, "industry");
+        return null;
+    }
+
+    private void placed(String type) {
+        switch (CityHouses.kindOf(type)) {
+            case "church": churches--; break;
+            case "park": parks--; break;
+            case "tram": tramStops--; break;
+            case "industry": factories--; break;
+            default:
+        }
+    }
+
+    /**
+     * Tram line on the main street (RET, 600 V overhead): a double track sunk in the carriageway two blocks either side of the
+     * middle where the street runs straight, catenary masts on the pavements every 12 blocks with a span wire across at 8 above
+     * the street and a contact wire over each track at 7 (above the 5 kept clear for tanks).
+     */
+    private int tram(CityPlan.Street st, int hw) {
+        int rails = 0;
+        for (int i = 2; i < st.n() - 2; i++) {
+            boolean alongX = Math.abs(st.dx[i]) > 0.97, alongZ = Math.abs(st.dz[i]) > 0.97;
+            if (!alongX && !alongZ) continue;
+            for (int side = -1; side <= 1; side += 2) {
+                int x = (int) Math.round(st.x[i] - st.dz[i] * 2 * side), z = (int) Math.round(st.z[i] + st.dx[i] * 2 * side);
+                long c = CityPlan.cell(x, z);
+                Integer lev = plan.street.get(c);
+                if (lev == null || plan.streetKind.get(c) != 0) continue;
+                String now = plan.get(x, lev + 1, z);
+                if (now != null && !CityPlan.AIR.equals(now)) continue;
+                plan.set(x, lev + 1, z, "minecraft:rail[shape=" + (alongX ? "east_west" : "north_south") + "]");
+                for (int y = lev + 2; y <= lev + 7; y++) if (plan.get(x, y, z) == null) plan.set(x, y, z, CityPlan.AIR);
+                plan.set(x, lev + 7, z, "minecraft:chain[axis=" + (alongX ? "x" : "z") + "]");
+                rails++;
+            }
+            if (i % 12 != 6) continue;
+            int lev0 = st.level[i];
+            for (int l = -(hw + p.pavement); l <= hw + p.pavement; l++) {
+                int x = (int) Math.round(st.x[i] - st.dz[i] * l), z = (int) Math.round(st.z[i] + st.dx[i] * l);
+                if (Math.abs(l) == hw + p.pavement) {
+                    long c = CityPlan.cell(x, z);
+                    if (plan.streetKind.get(c) == null || plan.streetKind.get(c) != 1) continue;
+                    if (plan.get(x, lev0 + 1, z) != null && !CityPlan.AIR.equals(plan.get(x, lev0 + 1, z))) continue;
+                    for (int y = lev0 + 1; y <= lev0 + 8; y++) plan.set(x, y, z, "minecraft:polished_blackstone_wall");
+                    plan.set(x, lev0 + 9, z, "minecraft:lantern[hanging=false]");
+                } else if (plan.street.containsKey(CityPlan.cell(x, z))) {
+                    plan.set(x, lev0 + 8, z, "minecraft:chain[axis=" + (alongX ? "z" : "x") + "]");
+                }
+            }
+        }
+        return rails;
+    }
+
+    /**
+     * Street corners and the last gaps along the pavements (user 11-03 "路边和街角的小细节"): ground just beyond a pavement that no
+     * lot took is paved at the pavement's level and furnished - plane trees with a bench, advertising columns, red post boxes,
+     * cast-iron bollards, flower tubs, bicycles against a rack, a street-name post - instead of left as grass.
+     */
+    private int corners(int hw) {
+        int placed = 0;
+        Set<Long> done = new HashSet<>();
+        double off = hw + p.pavement + 1;
+        for (CityPlan.Street st : plan.streets)
+            for (int i = 3; i < st.n() - 3; i++)
+                for (int side = -1; side <= 1; side += 2)
+                    for (int deep = 0; deep < 3; deep++) {
+                        int x = (int) Math.round(st.x[i] - st.dz[i] * side * (off + deep)), z = (int) Math.round(st.z[i] + st.dx[i] * side * (off + deep));
+                        long c = CityPlan.cell(x, z);
+                        if (!done.add(c) || plan.street.containsKey(c) || lots.contains(c) || taken.contains(c) || !inside(x, z) || wet(x, z)) continue;
+                        int lev = st.level[i], ground = g(x, z);
+                        if (Math.abs(ground - lev) > 1) continue;
+                        for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
+                        plan.set(x, lev, z, pick(x, z, "minecraft:polished_andesite", "minecraft:polished_andesite", "minecraft:andesite", "minecraft:stone_bricks"));
+                        for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+                        h.put(c, lev); fixed.put(c, lev); taken.add(c);
+                        if (deep != 0) continue;
+                        // one piece of street furniture every few cells, chosen by position (stable across re-plans)
+                        long hsh = (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL);
+                        hsh ^= hsh >>> 29;
+                        int k = (int) Math.floorMod(hsh, 9);
+                        int y = lev + 1;
+                        switch (k) {
+                            case 0:   // advertising column (aanplakzuil)
+                                plan.set(x, y, z, "minecraft:polished_andesite");
+                                plan.set(x, y + 1, z, pick(x, z, "minecraft:green_terracotta", "minecraft:yellow_terracotta", "minecraft:white_terracotta"));
+                                plan.set(x, y + 2, z, pick(z, x, "minecraft:red_terracotta", "minecraft:light_blue_terracotta", "minecraft:white_terracotta"));
+                                plan.set(x, y + 3, z, "minecraft:dark_oak_slab[type=bottom]");
+                                break;
+                            case 1:   // red post box
+                                plan.set(x, y, z, "minecraft:red_concrete");
+                                plan.set(x, y + 1, z, "minecraft:red_nether_brick_slab[type=bottom]");
+                                break;
+                            case 2:   // plane tree
+                                if (deep == 0) { tree(x, y, z); placed++; }
+                                break;
+                            case 3:   // bench
+                                plan.set(x, y, z, "minecraft:spruce_stairs[facing=" + compass(-st.dz[i] * side, st.dx[i] * side) + ",half=bottom]");
+                                break;
+                            case 4:   // flower tub
+                                plan.set(x, y, z, "minecraft:flowering_azalea");
+                                break;
+                            case 5:   // bollards
+                                plan.set(x, y, z, "minecraft:mud_brick_wall");
+                                break;
+                            case 6:   // PTT telephone booth
+                                plan.set(x, y, z, "minecraft:red_stained_glass");
+                                plan.set(x, y + 1, z, "minecraft:red_stained_glass");
+                                plan.set(x, y + 2, z, "minecraft:red_nether_brick_slab[type=bottom]");
+                                break;
+                            case 7:   // bicycle rack
+                                plan.set(x, y, z, "minecraft:iron_bars");
+                                break;
+                            default:
+                        }
+                        if (k != 8) placed++;
+                    }
+        return placed;
+    }
+
+    /** A street tree: trunk and a rounded crown (persistent leaves). */
+    private void tree(int x, int y, int z) {
+        for (int k = 0; k < 4; k++) plan.set(x, y + k, z, "minecraft:oak_log[axis=y]");
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                for (int dy = 3; dy <= 6; dy++) {
+                    int d = dx * dx + dz * dz + (dy - 4) * (dy - 4);
+                    if (d > 6 || (dx == 0 && dz == 0 && dy < 5)) continue;
+                    long c = CityPlan.cell(x + dx, z + dz);
+                    if (plan.street.containsKey(c) && plan.streetKind.get(c) != 1 && dy < 6) continue;   // keep 5 clear over the carriageway
+                    if (lots.contains(c) || t.blocked(x + dx, z + dz) || !inside(x + dx, z + dz)) continue;
+                    String cur = plan.get(x + dx, y + dy, z + dz);
+                    if (cur == null || CityPlan.AIR.equals(cur)) plan.set(x + dx, y + dy, z + dz, "minecraft:oak_leaves[distance=1,persistent=true]");
+                }
+    }
+
     /** Lots along both sides of a street: a house facing the street, its door on the pavement, where the ground allows. */
     private void lots(CityPlan.Street st, int hw, boolean main, int centre, boolean harbour) {
         lots(st, hw, main, centre, harbour, false);
@@ -981,8 +1141,9 @@ public final class CityPlanner {
                 int[] rect = null;
                 Integer out = null;
                 List<Long> path = new ArrayList<>();
-                for (int attempt = 0; attempt < (infill ? 8 : 3) && rect == null; attempt++) {
-                type = CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
+                String forced = infill ? null : landmark(st, i, main, harbour, centre);
+                for (int attempt = 0; attempt < (infill ? 8 : 3) + (forced != null ? 1 : 0) && rect == null; attempt++) {   // a landmark's try is extra
+                type = attempt == 0 && forced != null ? forced : CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
                 w = CityHouses.width(type);
                 ci = i + w / 2;                         // its centre: lots of different widths meet edge to edge
                 if (ci >= st.n() - 6) { overflow = attempt == 0 && !infill; if (infill) continue; break; }
@@ -1024,6 +1185,7 @@ public final class CityPlanner {
                     int height = CityHouses.build(plan, type, rect, floor, facing, rng, p.mut(CityParams.MUT_DOOR_BACK), p.mut(CityParams.MUT_NO_TURN));
                     int[] door = CityHouses.door(type, rect, facing, p.mut(CityParams.MUT_DOOR_BACK));
                     plan.houses.add(new CityPlan.House(type, rect, floor, facing, door[0], floor + door[4], door[1], door[2], door[3], height));
+                    placed(type);
                     // CITY-4 density: terraced houses (row, townhouse, shop) share their side walls, the rest keep a gap
                     i = ci + (w - w / 2) + (terrace ? 0 : 1 + rng.nextInt(2));
                 } else i += 2;

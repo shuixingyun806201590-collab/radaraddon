@@ -128,7 +128,7 @@ final class CityPreview {
             for (int x = -r; x <= r; x++)
                 for (int z = -r; z <= r; z++) {
                     int wx = s.cx + x, wz = s.cz + z, g = top[x + r][z + r];
-                    for (int y = Math.min(g, 63) - 4; y <= g + 40; y++) {
+                    for (int y = Math.min(g, 63) - 4; y <= g + 64; y++) {
                         String id = blockAt(world, top, s, r, wx, y, wz);
                         if (id == null || id.endsWith("air")) continue;
                         if (!id.contains(":")) id = "minecraft:" + id;
