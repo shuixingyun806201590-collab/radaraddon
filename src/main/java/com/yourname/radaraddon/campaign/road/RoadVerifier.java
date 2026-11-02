@@ -132,7 +132,7 @@ public final class RoadVerifier {
             @Override public int minY() { return ground.minY(); }
             @Override public int maxY() { return ground.maxY(); }
         };
-        boolean ok = p.mut(RoadParams.MUT_BUILD_UNVERIFIED) || RoadSection.ops(line, section, p, RoadGroundProbe.withRoads(watched, g.hardMask(p)), edge.id * 977L + salt, (x, y, z, kind, lateral) -> { });
+        boolean ok = p.mut(RoadParams.MUT_BUILD_UNVERIFIED) || RoadSection.ops(line, section, p, RoadGroundProbe.forEdge(watched, g, edge.id, p), edge.id * 977L + salt, (x, y, z, kind, lateral) -> { });
         if (!ok) {
             int i = Math.min(line.n - 1, section * RoadSection.SECTION);
             keepX = keep[0] == Integer.MIN_VALUE ? line.x[i] : keep[0];

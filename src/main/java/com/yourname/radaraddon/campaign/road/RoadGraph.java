@@ -142,9 +142,34 @@ public final class RoadGraph {
         else if (lateral < c[0]) { c[0] = lateral; c[1] = Math.max(c[1], hard); work.add(c); }
     }
 
+    private final Map<Integer, RoadMask> paveOf = new HashMap<>();
+    private int paveHalf = -1;
+
+    /**
+     * RD-5: the drivable surface of every usable edge but {@code edgeId} (pavement; on a bridge the whole deck between the rails).
+     * Where two roads share a stretch (a branch riding a bridge already built), the second road's rails, posts and truss panels
+     * fell on the first one's deck (in game: posts and lanterns across a bridge). Cached per edge until invalidate().
+     */
+    public List<RoadMask> pavementOfOthers(int edgeId, RoadParams p) {
+        if (paveHalf != p.halfWidth) { paveOf.clear(); paveHalf = p.halfWidth; }
+        List<RoadMask> out = new ArrayList<>();
+        for (RoadEdge e : edges) {
+            if (!e.usable() || e.id == edgeId) continue;
+            out.add(paveOf.computeIfAbsent(e.id, k -> {
+                RoadMask m = new RoadMask();
+                RoadLine line = RoadCenterline.build(e, p);
+                for (int i = 0; i < line.n; i++)
+                    if (RoadKind.built(line.kind[i])) m.disc(line.x[i], line.z[i], (RoadKind.elevated(line.kind[i]) ? p.halfWidth + 2 : p.halfWidth) + 0.5);
+                return m;
+            }));
+        }
+        return out;
+    }
+
     public void invalidate() {
         blockMask = null;
         hardMask = null;
+        paveOf.clear();
     }
 
     public RoadGraph copy() {

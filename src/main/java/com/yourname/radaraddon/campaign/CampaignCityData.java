@@ -28,6 +28,8 @@ public final class CampaignCityData extends SavedData {
     final it.unimi.dsi.fastutil.longs.LongOpenHashSet[] fixtures = new it.unimi.dsi.fastutil.longs.LongOpenHashSet[ZONES];
     /** The planner version a city began building with (key {@code planner}, added; an older file reads the current version). */
     final int[] planner = new int[ZONES];
+    /** RD-5 (key {@code rejected<zone>}, added; an older file reads none): sites whose plan came out empty, x,z pairs; siting avoids them. */
+    final int[][] rejected = new int[ZONES][0];
 
     public CampaignCityData() {
         for (int i = 0; i < ZONES; i++) { doneChunks[i] = new java.util.HashSet<>(); fixtures[i] = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); planner[i] = CityPlanner.VERSION; }
@@ -39,6 +41,7 @@ public final class CampaignCityData extends SavedData {
 
     @Override public CompoundTag save(CompoundTag t) {
         t.putInt("schema", 1);
+        for (int i = 0; i < ZONES; i++) if (rejected[i].length > 0) t.putIntArray("rejected" + i, rejected[i]);
         for (int i = 0; i < ZONES; i++) {
             if (state[i] == NONE) continue;
             CompoundTag c = new CompoundTag();
@@ -63,6 +66,7 @@ public final class CampaignCityData extends SavedData {
 
     static CampaignCityData load(CompoundTag t) {
         CampaignCityData d = new CampaignCityData();
+        for (int i = 0; i < ZONES; i++) { int[] r = t.getIntArray("rejected" + i); if (r.length % 2 == 0) d.rejected[i] = r; }
         for (int i = 0; i < ZONES; i++) {
             if (!t.contains("zone" + i)) continue;
             CompoundTag c = t.getCompound("zone" + i);
@@ -83,6 +87,24 @@ public final class CampaignCityData extends SavedData {
             if (d.state[i] == BUILDING && d.heights[i] == null) d.state[i] = SITED;   // a building city without its snapshot plans again
         }
         return d;
+    }
+
+    /**
+     * RD-5 (log 11-02: zone 1 "planned for good: 0 houses, 0 blocks", then "complete (0 blocks journaled)"): the site gave an empty
+     * plan; it is remembered as rejected and the zone goes back to choosing a site. Nothing was built, so nothing is torn down.
+     */
+    void reject(int zone) {
+        int[] r = java.util.Arrays.copyOf(rejected[zone], rejected[zone].length + 2);
+        r[r.length - 2] = x[zone];
+        r[r.length - 1] = z[zone];
+        rejected[zone] = r;
+        state[zone] = NONE;
+        heights[zone] = null;
+        doneChunks[zone].clear();
+        fixtures[zone].clear();
+        ex[zone] = ey[zone] = ez[zone] = 0;
+        planner[zone] = CityPlanner.VERSION;
+        setDirty();
     }
 
     /** Records a plan's fixtures for a zone (the same plan again after a restart: no change, nothing dirty). */

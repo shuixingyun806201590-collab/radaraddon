@@ -141,7 +141,9 @@ public final class RoadSection {
                 }
                 int[] rn = run(line, i);
                 boolean tr = truss(rn, p);
-                if (lateral == hw + 3 && tr) {
+                // RD-5: where another road's deck or pavement runs (a branch sharing a bridge) the rail column is deck, kept clear
+                boolean rail = lateral == hw + 3 && (p.mut(RoadParams.MUT_RAIL_ON_ROAD) || !ground.otherRoad(x, z));
+                if (rail && tr) {
                     // RD-3 truss panel: bottom chord on the deck edge, a vertical every 4 samples, N-pattern diagonals, bowed top chord
                     int tm = spanPos(i, rn, p.trussSpan), th = trussHeight(tm, p.trussSpan), d = tm % 4;
                     for (int yy = y; yy <= y + th; yy++) {
@@ -154,7 +156,7 @@ public final class RoadSection {
                         if (cls == RoadGroundProbe.KEEP) return false;
                         buf = add(buf, n++, x, yy, z, op, lateral);
                     }
-                } else if (lateral == hw + 3) {
+                } else if (rail) {
                     cls = ground.classify(x, y, z);
                     if (cls == RoadGroundProbe.KEEP) return false;
                     if (m == 0) { // RD-3: a post with a lantern over every pier

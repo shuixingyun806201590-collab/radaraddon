@@ -157,7 +157,8 @@ public final class CampaignRoads {
             }
         }
         // RD-4: one section a tick is generated virtually on the real ground before its edge may be built
-        if (on && job == null && !l.players().isEmpty()) CampaignRoadVerify.tick(l, d, rd, now);
+        // RD-5: verification runs while another zone plans (it waited for all four, ~10 min, before anything was built)
+        if (on && !l.players().isEmpty()) CampaignRoadVerify.tick(l, d, rd, now);
         // RD-3 round 9: craters in the roads get a road crew, then a repair
         if (on && now % 20 == 0) CampaignRoadCraters.tick(l, rd, now);
         // undo, then construction

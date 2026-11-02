@@ -56,10 +56,13 @@ final class CampaignRoadVerify {
 
     /** One section of one zone. Called by CampaignRoads.tick when no planning job runs. */
     static void tick(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, long now) {
+        CampaignRoadJob planning = CampaignRoads.job();
+        int[] order = order(l, d);
         for (int k = 0; k < ZONES; k++) {
-            int zone = (next + k) % ZONES;
+            int zone = order[k];
             RoadGraph g = rd.graphs[zone];
             if (g == null || !rd.build[zone] || CampaignRoads.undoing(zone) || now < PAUSE_UNTIL[zone]) continue;
+            if (planning != null && planning.zone == zone) continue;   // RD-5: its plan is about to change; the other zones go on
             RoadVerifier v = verifier(zone);
             int st = v.step(id -> settled(d, id), near(l), new CampaignRoadGround(l));
             if (st == RoadVerifier.IDLE) {
@@ -83,6 +86,20 @@ final class CampaignRoadVerify {
             }
             return;
         }
+    }
+
+    /** RD-5: zones with a player inside first (the roads the player can see get verified, then built, first), then the rotation. */
+    static int[] order(ServerLevel l, CampaignSavedData d) {
+        int[] out = new int[ZONES];
+        boolean[] used = new boolean[ZONES];
+        int n = 0;
+        if (d.regions.size() == ZONES)
+            for (ServerPlayer p : l.players()) {
+                var q = CampaignIntel.playerPos(p);
+                for (int z = 0; z < ZONES; z++) if (!used[z] && d.regions.get(z).contains(q.x, q.z)) { used[z] = true; out[n++] = z; }
+            }
+        for (int k = 0; k < ZONES; k++) { int z = (next + k) % ZONES; if (!used[z]) { used[z] = true; out[n++] = z; } }
+        return out;
     }
 
     private static void lease(ServerLevel l, int zone, RoadVerifier v, long now) {

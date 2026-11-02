@@ -155,7 +155,7 @@ final class CampaignRoadBuilder {
                 if (!loaded(l, line, section)) { cursor += 2; continue; }
                 List<int[]> ops = new ArrayList<>();
                 // round 10: dressing sees every planned road of the zone, not only its own
-                boolean ok = RoadSection.ops(line, section, params, RoadGroundProbe.withRoads(ground, g.hardMask(params)), e.id * 977L + zone, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
+                boolean ok = RoadSection.ops(line, section, params, RoadGroundProbe.forEdge(ground, g, e.id, params), e.id * 977L + zone, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
                 removeAt(cursor);
                 if (!ok && maintenance.remove(((long) edgeId << 32) | (section & 0xffffffffL))) continue;
                 if (!ok) {
