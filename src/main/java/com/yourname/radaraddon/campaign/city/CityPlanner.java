@@ -71,16 +71,26 @@ public final class CityPlanner {
         laying = 1;
         int centre = nearest(main, cx, cz);
         plaza(main.x[centre], main.z[centre], main.level[centre]);
-        List<CityPlan.Street> sides = new ArrayList<>();
+        List<CityPlan.Street> sides = new ArrayList<>(), cross = new ArrayList<>();
         // side streets staggered between the two sides (a comb of crossings on flat ground looked like a grid of ribs)
-        for (int s = -1; s <= 1; s += 2)
+        for (int s = -1; s <= 1; s += 2) {
+            CityPlan.Street prev = null;
             for (int i = 12 + (s > 0 ? p.branchEvery / 2 : 0); i < main.n() - 12; i += p.branchEvery + rng.nextInt(7) - 3) {
                 if (Math.abs(i - centre) < p.plaza + 3) continue;
                 CityPlan.Street b = branch(main, i, s, hw);
-                if (b != null && lay(b, hw)) sides.add(plan.streets.get(plan.streets.size() - 1));
+                if (b == null || !lay(b, hw)) continue;
+                CityPlan.Street laid = plan.streets.get(plan.streets.size() - 1);
+                sides.add(laid);
+                // CITY-4 blocks: a cross street joins this side street's far end to the previous one's, closing a block
+                if (prev != null && !p.mut(CityParams.MUT_SPARSE)) { CityPlan.Street c = crossStreet(prev, laid, hw); if (c != null && lay(c, hw)) cross.add(plan.streets.get(plan.streets.size() - 1)); }
+                prev = laid;
             }
-        lots(main, hw, true, centre);
-        for (CityPlan.Street b : sides) lots(b, hw, false, -1);
+        }
+        CityPlan.Street quay = p.mut(CityParams.MUT_NO_HARBOUR) ? null : harbour(main, hw);
+        if (quay != null) lots(quay, hw, false, -1, true);
+        lots(main, hw, true, centre, false);
+        for (CityPlan.Street b : sides) lots(b, hw, false, -1, false);
+        for (CityPlan.Street b : cross) lots(b, hw, false, -1, false);
         blend();
         lamps(hw);
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
@@ -273,6 +283,19 @@ public final class CityPlanner {
         return st == null ? null : clip(st, hw);
     }
 
+    /** From the far end of side street a toward the far end of b (it joins b where it meets it), held to the grade from a's level. */
+    private CityPlan.Street crossStreet(CityPlan.Street a, CityPlan.Street b, int hw) {
+        int ia = a.n() - 1, ib = b.n() - 1;
+        double gap = Math.hypot(a.x[ia] - b.x[ib], a.z[ia] - b.z[ib]);
+        if (gap < 3 * (hw + p.pavement) || gap > p.branchEvery * 2.5) return null;
+        Set<Long> avoid = new HashSet<>(plan.street.keySet());
+        for (int k = Math.max(0, ia - 3 * (hw + p.pavement)); k <= ia; k++) avoid.remove(CityPlan.cell((int) Math.round(a.x[k]), (int) Math.round(a.z[k])));
+        List<double[]> raw = grow(a.x[ia], a.z[ia], Math.atan2(b.z[ib] - a.z[ia], b.x[ib] - a.x[ia]), b.x[ib], b.z[ib], (int) (gap / 3) + 6, avoid);
+        if (raw.size() < 5) return null;
+        CityPlan.Street st = street(1, raw, a.level[ia]);
+        return st == null ? null : clip(st, hw);
+    }
+
     /**
      * A side street that runs into a street already laid at a height more than one block off would leave a pocket at its own
      * height: it ends before it. Its first samples (where it leaves the main street, pinned to its level) do not count.
@@ -418,31 +441,209 @@ public final class CityPlanner {
             }
     }
 
+    // ------------------------------------------------------------------ harbour (CITY-4)
+
+    /** Natural water (not a column the virtual run blocked). */
+    private boolean sea(int x, int z) {
+        return t.wet(x, z) || t.ground(x, z) < sea;
+    }
+
+    /**
+     * On a coast inside the city: a harbour street from the main street down toward the nearest water, a pier from its end out over
+     * the water (5 wide, on posts, railed, lamps at the head, a Create crane), a coastal battery with a CBC cannon beside the pier
+     * root, warehouses along the harbour street. Null when the city has no water or the shore stands too high above it.
+     */
+    private CityPlan.Street harbour(CityPlan.Street main, int hw) {
+        int wx = 0, wz = 0;
+        double bd = Double.MAX_VALUE;
+        for (int x = cx - p.radius; x <= cx + p.radius; x += 2)
+            for (int z = cz - p.radius; z <= cz + p.radius; z += 2)
+                if (inside(x, z) && t.ground(x, z) < sea - 2 && !t.blocked(x, z)) { double d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; wx = x; wz = z; } }   // the sea, not a river
+        if (bd == Double.MAX_VALUE) return null;
+        int i = nearest(main, wx, wz);
+        double hx = wx - main.x[i], hz = wz - main.z[i], hl = Math.hypot(hx, hz);
+        if (hl < 1) return null;
+        double off = hw + p.pavement;
+        List<double[]> raw = new ArrayList<>();
+        raw.add(new double[]{main.x[i], main.z[i]});
+        Set<Long> avoid = new HashSet<>(plan.street.keySet());
+        raw.addAll(grow(main.x[i] + hx / hl * off, main.z[i] + hz / hl * off, Math.atan2(hz, hx), wx, wz, 40, avoid));
+        CityPlan.Street st = raw.size() < 6 ? null : street(1, raw, main.level[i]);
+        if (st != null) st = clip(st, hw);
+        boolean grown = st != null && lay(st, hw);
+        if (grown) st = plan.streets.get(plan.streets.size() - 1);
+        else {                                     // a street already runs down to the shore (often the main street): the pier starts there
+            st = null;
+            double near = 16 + off;
+            for (CityPlan.Street q : plan.streets) {
+                double d = Math.hypot(q.x[q.n() - 1] - wx, q.z[q.n() - 1] - wz);
+                if (d < near) { near = d; st = q; }
+            }
+            if (st == null) return null;
+        }
+        int end = st.n() - 1, lev = st.level[end];
+        if (lev <= sea || lev - sea > 9) { plan.log.add("harbour street ends " + (lev - sea) + " above the sea: no pier"); return st; }
+        int[] root = pier(st.x[end], st.z[end], st.dx[end], st.dz[end], lev);
+        if (root != null) battery(root[0], root[1], st.dx[end], st.dz[end], lev);
+        plan.log.add(root != null ? "harbour: pier from " + (grown ? "a harbour street" : "the street at the shore") : "harbour: no water ahead of the street end");
+        return grown ? st : null;                  // warehouses line a harbour street of its own; an existing street keeps its lots
+    }
+
+    /** The pier; returns the cell where it leaves the land {x, z}, or null when it found no water ahead. */
+    private int[] pier(double x0, double z0, double dx, double dz, int lev) {
+        double nx = -dz, nz = dx;
+        int over = 0, overMax = 22, lastK = -1;
+        int[] root = null;
+        boolean wetSeen = false;
+        List<long[]> deck = new ArrayList<>();
+        for (int k = 1; k <= 60 && over < overMax; k++) {
+            double px = x0 + dx * k, pz = z0 + dz * k;
+            int cxk = (int) Math.round(px), czk = (int) Math.round(pz);
+            if (!inside(cxk, czk)) break;
+            boolean water = sea(cxk, czk);
+            if (!water && wetSeen) break;                     // land again beyond the water: a pier ends there
+            if (water && !wetSeen) { wetSeen = true; root = new int[]{(int) Math.round(px - dx), (int) Math.round(pz - dz)}; }
+            if (water) over++;
+            for (int l2 = -4; l2 <= 4; l2++) {
+                double l = l2 / 2.0;
+                int x = (int) Math.round(px + nx * l), z = (int) Math.round(pz + nz * l);
+                long c = CityPlan.cell(x, z);
+                if (!inside(x, z) || (plan.street.containsKey(c) && plan.streetKind.get(c) != 3)) continue;
+                if (!sea(x, z) && taken.contains(c) && !plan.harbour.contains(c)) continue;
+                deck.add(new long[]{c, k, Math.abs(l2) >= 4 ? 1 : 0});
+            }
+            lastK = k;
+        }
+        if (!wetSeen || over < 6) return null;
+        for (long[] dk : deck) {
+            long c = dk[0];
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), k = (int) dk[1];
+            boolean edge = dk[2] == 1, water = sea(x, z);
+            int ground = t.ground(x, z);
+            if (water) {
+                plan.set(x, lev, z, "minecraft:spruce_planks");
+                if (edge && k % 4 == 0) for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:spruce_log[axis=y]");
+                if (edge) plan.set(x, lev + 1, z, k == lastK ? "minecraft:spruce_fence" : "minecraft:spruce_fence");
+                if (edge && k == lastK) plan.set(x, lev + 2, z, "minecraft:lantern[hanging=false]");
+                plan.harbour.add(c);
+            } else {
+                for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
+                plan.set(x, lev, z, "minecraft:stone_bricks");
+                for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+            }
+            if (!plan.street.containsKey(c)) { plan.street.put(c, lev); plan.streetKind.put(c, 3); }
+            h.put(c, lev);
+            fixed.put(c, lev);
+            taken.add(c);
+        }
+        // a Create crane near the pier head: a girder mast, an arm out over the water, a rope pulley, rope and magnet
+        int mk = Math.max(1, lastK - 3);
+        int mx = (int) Math.round(x0 + dx * mk + nx), mz = (int) Math.round(z0 + dz * mk + nz);
+        for (int y = lev + 1; y <= lev + 8; y++) plan.set(mx, y, mz, CityBlocks.GIRDER);
+        int tx = mx, tz = mz;
+        for (int a = 1; a <= 5; a++) {
+            tx = (int) Math.round(mx + nx * a); tz = (int) Math.round(mz + nz * a);
+            plan.set(tx, lev + 8, tz, CityBlocks.GIRDER);
+            if (sea(tx, tz)) plan.harbour.add(CityPlan.cell(tx, tz));
+        }
+        plan.set(tx, lev + 7, tz, CityBlocks.PULLEY);
+        for (int y = lev + 4; y <= lev + 6; y++) plan.set(tx, y, tz, CityBlocks.ROPE);
+        plan.set(tx, lev + 3, tz, CityBlocks.MAGNET);
+        return root;
+    }
+
+    /** A coastal battery beside the pier root: a 7 × 7 platform with a CBC big cannon on its mount, aimed out to sea, and ammunition. */
+    private void battery(int rx, int rz, double dx, double dz, int lev) {
+        double nx = -dz, nz = dx;
+        for (int side = 1; side >= -1; side -= 2) {
+            int bx = (int) Math.round(rx + nx * 12 * side - dx * 4), bz = (int) Math.round(rz + nz * 12 * side - dz * 4);
+            boolean ok = true;
+            for (int x = bx - 3; x <= bx + 3 && ok; x++)
+                for (int z = bz - 3; z <= bz + 3 && ok; z++)
+                    if (!inside(x, z) || sea(x, z) || t.blocked(x, z) || taken.contains(CityPlan.cell(x, z)) || Math.abs(g(x, z) - lev) > 3) ok = false;
+            if (!ok) continue;
+            for (int x = bx - 3; x <= bx + 3; x++)
+                for (int z = bz - 3; z <= bz + 3; z++) {
+                    long c = CityPlan.cell(x, z);
+                    int ground = g(x, z);
+                    for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
+                    plan.set(x, lev, z, "minecraft:smooth_stone");
+                    for (int y = lev + 1; y <= Math.max(ground, lev) + 3; y++) plan.set(x, y, z, CityPlan.AIR);
+                    boolean ring = Math.abs(x - bx) == 3 || Math.abs(z - bz) == 3;
+                    if (ring) plan.set(x, lev + 1, z, "minecraft:stone_brick_wall");
+                    h.put(c, lev); fixed.put(c, lev); taken.add(c); lots.add(c); plan.lots.add(c);
+                }
+            String dir = compass(dx, dz);
+            int ux = (int) Math.round(dx), uz = (int) Math.round(dz);
+            if (ux != 0 && uz != 0) { if (Math.abs(dx) > Math.abs(dz)) uz = 0; else ux = 0; }
+            plan.set(bx, lev + 1, bz, CityBlocks.MOUNT);
+            plan.set(bx - ux, lev + 2, bz - uz, CityBlocks.facing(CityBlocks.BREECH, dir));
+            for (int k = 0; k < 2; k++) plan.set(bx + ux * k, lev + 2, bz + uz * k, CityBlocks.facing(CityBlocks.CHAMBER, dir));
+            for (int k = 2; k < 7; k++) {
+                int x = bx + ux * k, z = bz + uz * k;
+                plan.set(x, lev + 2, z, CityBlocks.facing(CityBlocks.BARREL, dir));
+                if (sea(x, z)) plan.harbour.add(CityPlan.cell(x, z));
+            }
+            for (int k = -2; k <= 2; k += 2) plan.set(bx - ux * 2 + (uz != 0 ? k : 0), lev + 1, bz - uz * 2 + (ux != 0 ? k : 0), k == 0 ? CityBlocks.CARTRIDGE : CityBlocks.SHELL);
+            plan.log.add("coastal battery at " + bx + "," + bz);
+            return;
+        }
+    }
+
+    private static String compass(double dx, double dz) {
+        if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? "east" : "west";
+        return dz > 0 ? "south" : "north";
+    }
+
     // ------------------------------------------------------------------ lots and houses
 
     /** Lots along both sides of a street: a house facing the street, its door on the pavement, where the ground allows. */
-    private void lots(CityPlan.Street st, int hw, boolean main, int centre) {
+    private void lots(CityPlan.Street st, int hw, boolean main, int centre, boolean harbour) {
         for (int s = -1; s <= 1; s += 2) {
-            int i = 6;
+            int i = 6;                                      // i: where the next lot's near edge starts along the street
             while (i < st.n() - 6) {
-                double nx = -st.dz[i] * s, nz = st.dx[i] * s;
+                boolean nearCentre = Math.hypot(st.x[i] - cx, st.z[i] - cz) < p.radius * 0.4;
+                String type = harbour && rng.nextDouble() < 0.7 ? CityHouses.HALL : CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12);
+                int w = CityHouses.width(type, rng), d = CityHouses.depth(type, rng);
+                int ci = i + w / 2;                         // its centre: lots of different widths meet edge to edge
+                if (ci >= st.n() - 6) break;
+                double nx = -st.dz[ci] * s, nz = st.dx[ci] * s;
                 int facing = facing(nx, nz);
                 double off = hw + p.pavement + 1;
-                int px = (int) Math.round(st.x[i] + nx * off), pz = (int) Math.round(st.z[i] + nz * off);
-                boolean nearCentre = Math.hypot(px - cx, pz - cz) < p.radius * 0.4;
-                String type = CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12);
-                int w = CityHouses.width(type, rng), d = CityHouses.depth(type, rng);
-                int[] rect = footprint(px, pz, facing, w, d);
-                // the door's outside cell must be paved (pavement, carriageway or square): the door opens onto the street
-                int[] front = CityHouses.door(rect, facing, false);
-                Integer out = plan.street.get(CityPlan.cell(front[2], front[3]));
-                if (out != null && fits(rect) && relief(rect, out)) {
+                int px = (int) Math.round(st.x[ci] + nx * off), pz = (int) Math.round(st.z[ci] + nz * off);
+                int[] base = footprint(px, pz, facing, w, d);
+                // the door opens onto the street. On a slanting street the compass-square lot clips the street: it steps back up to
+                // three cells and a short front path (paved like the pavement, at its level) leads from the door to it (CITY-4)
+                int[] toward = {0, 0};
+                switch (facing) { case 0: toward[1] = -1; break; case 2: toward[1] = 1; break; case 3: toward[0] = -1; break; default: toward[0] = 1; }
+                boolean terrace = CityHouses.terrace(type) && !p.mut(CityParams.MUT_SPARSE);
+                int[] rect = null;
+                Integer out = null;
+                List<Long> path = new ArrayList<>();
+                for (int back = 0; back <= 3 && rect == null; back++) {
+                    int[] r = {base[0] - toward[0] * back, base[1] - toward[1] * back, base[2] - toward[0] * back, base[3] - toward[1] * back};
+                    int[] front = CityHouses.door(r, facing, false);
+                    path.clear();
+                    Integer lev = null;
+                    int fx = front[2], fz = front[3];
+                    for (int k = 0; k <= back + 1 && lev == null; k++) {
+                        lev = plan.street.get(CityPlan.cell(fx, fz));
+                        if (lev == null) { path.add(CityPlan.cell(fx, fz)); fx += toward[0]; fz += toward[1]; }
+                    }
+                    if (lev == null || !pathFree(path, lev) || !fits(r, facing, terrace) || !relief(r, lev)) continue;
+                    rect = r;
+                    out = lev;
+                }
+                if (rect != null) {
+                    for (long c : path) pave(c, out);
                     int floor = out + 1;
                     foundation(rect, floor);
+                    if (terrace) for (int x = rect[0]; x <= rect[2]; x++) for (int z = rect[1]; z <= rect[3]; z++) terraced.put(CityPlan.cell(x, z), facing);
                     int height = CityHouses.build(plan, type, rect, floor, facing, rng, p.mut(CityParams.MUT_DOOR_BACK));
                     int[] door = CityHouses.door(rect, facing, p.mut(CityParams.MUT_DOOR_BACK));
                     plan.houses.add(new CityPlan.House(type, rect, floor, facing, door[0], floor, door[1], door[2], door[3], height));
-                    i += w + 1 + rng.nextInt(2);
+                    // CITY-4 density: terraced houses (row, townhouse, shop) share their side walls, the rest keep a gap
+                    i = ci + (w - w / 2) + (terrace ? 0 : 1 + rng.nextInt(2));
                 } else i += 2;
             }
         }
@@ -464,12 +665,38 @@ public final class CityPlanner {
         }
     }
 
-    private boolean fits(int[] r) {
+    /** A front path's cells: inside, dry, nothing on them, ground near the pavement's level. */
+    private boolean pathFree(List<Long> path, int lev) {
+        for (long c : path) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if (!inside(x, z) || wet(x, z) || taken.contains(c) || lots.contains(c) || Math.abs(g(x, z) - lev) > 3) return false;
+        }
+        return true;
+    }
+
+    /** One cell of a front path: paved at the pavement's level, a pavement cell of the street network. */
+    private void pave(long c, int lev) {
+        int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), ground = g(x, z);
+        for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
+        plan.set(x, lev, z, "minecraft:polished_andesite");
+        for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+        plan.street.put(c, lev);
+        plan.streetKind.put(c, 1);
+        h.put(c, lev);
+        fixed.put(c, lev);
+        taken.add(c);
+    }
+
+    /** Terraced lots (CITY-4) by cell: the facing of the terraced house standing there. */
+    private final Map<Long, Integer> terraced = new HashMap<>();
+
+    /** The lot is free; a gap of one to other houses, except a terraced house against another facing the same way (shared wall). */
+    private boolean fits(int[] r, int facing, boolean terrace) {
         for (int x = r[0] - 1; x <= r[2] + 1; x++)
             for (int z = r[1] - 1; z <= r[3] + 1; z++) {
                 long c = CityPlan.cell(x, z);
                 boolean core = x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3];
-                if (lots.contains(c)) return false;                                     // a gap of one between houses
+                if (lots.contains(c) && (core || !terrace || !Integer.valueOf(facing).equals(terraced.get(c)))) return false;
                 if (!core) continue;
                 if (!inside(x, z) || wet(x, z)) return false;
                 if (taken.contains(c) && !p.mut(CityParams.MUT_OVERLAP)) return false;
@@ -500,6 +727,7 @@ public final class CityPlanner {
                 fixed.put(c, floor - 1);
                 taken.add(c);
                 lots.add(c);
+                plan.lots.add(c);
             }
     }
 

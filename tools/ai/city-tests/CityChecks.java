@@ -80,6 +80,12 @@ public final class CityChecks {
     static void gates(Scene s, CityParams p, CityPlan plan) {
         String n = s.name;
         check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
+        // CITY-4 density (integration review: "a one-street village, far from the Rotterdam prototype"): closed blocks, terraces
+        if (n.equals("plain")) {
+            int shared = 0;
+            for (CityPlan.House a : plan.houses) for (CityPlan.House b : plan.houses) if (a != b && a.facing == b.facing && touch(a.rect, b.rect)) { shared++; break; }
+            check(plan.houses.size() >= 60 && shared >= plan.houses.size() / 4, n + ": a dense town: 60+ houses, a quarter of them in terraces (" + plan.houses.size() + " houses, " + shared + " sharing a wall)");
+        }
         if (plan.streets.isEmpty()) return;
         // connected: every street / square cell reached from the entry along steps of at most one block
         CityPlan.Street main = plan.streets.get(0);
@@ -122,7 +128,7 @@ public final class CityChecks {
             }
         for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
             int kind = plan.streetKind.get(e.getKey());
-            if (kind == 1) continue;              // pavement: lamp posts stand there
+            if (kind == 1 || kind == 3) continue; // pavement: lamp posts stand there; pier deck: railings, crane
             int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lev = e.getValue();
             for (int y = lev + 1; y <= lev + 5; y++) {
                 String b = plan.get(x, y, z);
@@ -145,10 +151,19 @@ public final class CityChecks {
         int[] wet = {0}, out = {0};
         double limit = p.radius + p.blendRadius + 2;
         plan.forEach((x, y, z, id) -> {
-            if (s.wet(x, z) || s.ground(x, z) < 63) wet[0]++;
+            if ((s.wet(x, z) || s.ground(x, z) < 63) && !plan.harbour.contains(CityPlan.cell(x, z))) wet[0]++;   // harbour works stand in the water
             if (Math.hypot(x + 0.5 - s.cx, z + 0.5 - s.cz) > limit + 1.5) out[0]++;
         });
-        check(wet[0] == 0, n + ": nothing written in the sea or a river (" + wet[0] + " blocks)");
+        check(wet[0] == 0, n + ": nothing written in the sea or a river but the harbour works (" + wet[0] + " blocks)");
+        // CITY-4 harbour: on the coast a pier out over the water, a Create crane, a CBC coastal battery; every mod block has a stand-in
+        if (n.equals("coast")) {
+            int[] crane = {0}, cannon = {0};
+            plan.forEach((x, y, z, id) -> { if (id.startsWith(CityBlocks.GIRDER)) crane[0]++; if (id.startsWith(CityBlocks.BARREL)) cannon[0]++; });
+            check(plan.harbour.size() >= 40 && crane[0] > 0 && cannon[0] > 0, n + ": a harbour: a pier over the water, a crane, a coastal battery (" + plan.harbour.size() + " cells over water, crane " + crane[0] + ", barrels " + cannon[0] + ")");
+        }
+        int noFallback = 0;
+        for (String id : plan.palette) if (!id.startsWith("minecraft:") && !CityBlocks.fallback(id).startsWith("minecraft:")) noFallback++;
+        check(noFallback == 0, n + ": every Create / CBC block has a vanilla stand-in (" + noFallback + " without)");
         check(out[0] == 0, n + ": everything inside the city (" + out[0] + " blocks beyond " + (int) limit + ")");
         int deep = 0;
         for (CityPlan.House h : plan.houses)
@@ -211,6 +226,13 @@ public final class CityChecks {
         check(hash(b) == hash(c), "CITY-3 a saved snapshot plans the same town again");
     }
 
+    /** Two footprints side by side with no gap (a shared wall line). */
+    static boolean touch(int[] a, int[] b) {
+        boolean xTouch = (a[2] + 1 == b[0] || b[2] + 1 == a[0]) && a[1] <= b[3] && b[1] <= a[3];
+        boolean zTouch = (a[3] + 1 == b[1] || b[3] + 1 == a[1]) && a[0] <= b[2] && b[0] <= a[2];
+        return xTouch || zTouch;
+    }
+
     static long hash(CityPlan plan) {
         long[] h = {1125899906842597L};
         plan.forEach((x, y, z, id) -> h[0] = h[0] * 31 + (((long) x * 73856093) ^ ((long) y * 19349663) ^ ((long) z * 83492791) ^ id.hashCode()));
@@ -234,8 +256,8 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

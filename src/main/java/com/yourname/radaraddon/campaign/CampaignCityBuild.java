@@ -224,12 +224,20 @@ final class CampaignCityBuild {
         return written;
     }
 
-    /** Block state from a plan string ("minecraft:oak_stairs[facing=north,half=bottom]"); stone bricks if it cannot be read. */
+    /** Block state from a plan string ("minecraft:oak_stairs[facing=north,half=bottom]"); a Create / CBC block the pack lacks or whose
+     *  state the mod rejects takes its vanilla stand-in (CityBlocks.fallback, CITY-4); stone bricks if neither can be read. */
     static BlockState state(String id) {
         return STATES.computeIfAbsent(id, s -> {
-            try { return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), s, false).blockState(); }
-            catch (Exception bad) { RadarAddonMod.LOGGER.warn("Campaign city: unknown block {} ({}), stone bricks instead", s, bad.getMessage()); return Blocks.STONE_BRICKS.defaultBlockState(); }
+            BlockState got = parse(s);
+            if (got == null) got = parse(com.yourname.radaraddon.campaign.city.CityBlocks.fallback(s));
+            if (got == null) { RadarAddonMod.LOGGER.warn("Campaign city: unknown block {}, stone bricks instead", s); got = Blocks.STONE_BRICKS.defaultBlockState(); }
+            return got;
         });
+    }
+
+    private static BlockState parse(String s) {
+        try { return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), s, false).blockState(); }
+        catch (Exception bad) { return null; }
     }
 
     // ------------------------------------------------------------------ helpers, commands

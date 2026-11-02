@@ -23,6 +23,8 @@ public final class CityPlan {
     public final Map<Long, Integer> streetKind = new HashMap<>();
     public final List<Street> streets = new ArrayList<>();
     public final List<House> houses = new ArrayList<>();
+    /** CITY-4: cells under houses (a terraced neighbour's roof overhang stops at them) and cells of harbour works over water. */
+    public final java.util.Set<Long> lots = new java.util.HashSet<>(), harbour = new java.util.HashSet<>();
     public final List<String> log = new ArrayList<>();
 
     public CityPlan(int cx, int cz, int radius) {
