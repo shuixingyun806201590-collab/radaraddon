@@ -312,7 +312,7 @@ public final class CampaignRoadTest {
                     if (written >= BUDGET) break;
                     if (s.doneChunks.contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
                     written += s.work.write(l, cityJournal(l), ground, c, BUDGET - written, id -> CampaignCityBuild.state(s.work.plan.palette.get(id)), done);
-                    if (done[0]) s.doneChunks.add(c);
+                    if (done[0]) { s.doneChunks.add(c); s.work.reshape(l, c, s.doneChunks); }
                 }
                 if (s.doneChunks.size() >= s.work.byChunk.size()) { s.cityPhase = 5; tell(l, s, "城镇建成：" + cityJournal(l).size() + " 格"); }
             }
