@@ -39,6 +39,9 @@ final class CampaignCityWork {
     List<Long> order = new ArrayList<>();
     long orderedAt = Long.MIN_VALUE;
     final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+    /** CITY-4 economy review M1: where the plan puts a Create / CBC block (palette id outside minecraft:), as BlockPos longs. The
+     *  builder hands them to {@link CampaignCityData} (saved), and {@link CampaignProtection} locks them while the city stands. */
+    long[] fixtures = new long[0];
 
     /** Takes the plan apart: arrays of its blocks, grouped by chunk, each chunk from the bottom up (foundations before roofs). */
     void unpack(CityPlan p) {
@@ -49,6 +52,12 @@ final class CampaignCityWork {
         Map<String, Integer> pal = new HashMap<>();
         for (int i = 0; i < p.palette.size(); i++) pal.put(p.palette.get(i), i);
         p.forEach((x, y, z, id) -> { int i = k[0]++; ox[i] = x; oy[i] = y; oz[i] = z; oid[i] = pal.get(id); });
+        boolean[] mod = new boolean[p.palette.size()];
+        int nf = 0;
+        for (int i = 0; i < mod.length; i++) mod[i] = !p.palette.get(i).startsWith("minecraft:");
+        for (int i = 0; i < n; i++) if (mod[oid[i]]) nf++;
+        fixtures = new long[nf];
+        for (int i = 0, f = 0; i < n; i++) if (mod[oid[i]]) fixtures[f++] = BlockPos.asLong(ox[i], oy[i], oz[i]);
         Map<Long, List<Integer>> groups = new HashMap<>();
         for (int i = 0; i < n; i++) groups.computeIfAbsent(ChunkPos.asLong(ox[i] >> 4, oz[i] >> 4), q -> new ArrayList<>()).add(i);
         byChunk.clear();
@@ -66,7 +75,9 @@ final class CampaignCityWork {
     /**
      * Writes up to {@code budget} blocks of one chunk, journaled; returns blocks written. A position holding someone's block now
      * (placed after the virtual run: a player's build, a village, protection) is skipped and never overwritten; a position already
-     * as planned is only kept (a restart re-running a chunk writes nothing twice). True in {@code done[0]} when the chunk is done.
+     * as planned is only kept (a restart re-running a chunk writes nothing twice). Written once (CITY-4 economy review M2): a
+     * position the journal already holds was written before and is never written again, so a block mined since (air now) is not put
+     * back when a restart re-runs the chunk. True in {@code done[0]} when the chunk is done.
      */
     int write(ServerLevel l, CampaignRoadJournal journal, RoadGroundProbe ground, long chunk, int budget, IntFunction<BlockState> stateOf, boolean[] done) {
         int[] list = byChunk.get(chunk);
@@ -76,6 +87,7 @@ final class CampaignCityWork {
         while (at < list.length - 1 && written < budget) {
             int i = list[1 + at++];
             pos.set(ox[i], oy[i], oz[i]);
+            if (journal.placed.containsKey(pos.asLong())) continue;                                                   // written once
             if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
             BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
             if (want == null) continue;

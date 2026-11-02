@@ -1,0 +1,21 @@
+# 战役城镇的模组方块：锁住、只写一次（fix/city4-fixtures，2026-11-02）
+
+## 症状 / 证据
+- CITY-4 A 档复核（`docs/ai/tasks/2026-11-02-city4-dense-harbour.md` §8）：海岸城每城 26 件 Create/CBC 方块，炮尾/药室/炮管精准采集掉本体 = 白送一整套钢炮；炮座接动力即可就地组装使用。
+- 可重复：区块游标不存档，重启后未进 `doneChunks` 的区块整块重跑；被挖处是空气（探针算可写）→ 重新放下。`tools/ai/test_campaign_city_rerun.py` 第 3 项复现（HOLE）。
+
+## 根因
+- 施工"同状态则 keep"只防重复写，不防"写过、被挖、再写"；`doneChunks` 与撤销日志随世界存档写，区块随卸载写，两者在杀进程/崩溃时不一致。
+
+## 修复
+- M1：`CampaignCityWork.unpack` 列出 palette 非 `minecraft:` 的位置 → `CampaignCityData` 每区新键 `fixtures`（旧档读空）；`CampaignProtection.locked` 与 `explosion()` 认 `CampaignCityBuild.fixture`（BUILDING/BUILT 且非拆除中）。挖不掉、右键不了、活塞推不动、炸不掉；undo 清空。
+- M2：`write` 跳过撤销日志里已有的位置（写过的永不再写）。只堵正常存档路径；杀进程窗口靠 M1（方块还在 → keep）。
+
+## 验证
+- `test_campaign_city_rerun.py` 3/3 + once 变异抓到；新 `test_campaign_city_fixtures.py` 7 项 + 4/4 变异；`test_campaign_city_build.py` 9 项 + 3/3（加"已是计划状态的不写不记"一项，M2 后原 rewrite 变异要靠它抓）。
+- 运行待验：锁走 Forge 事件，离线测不到。
+
+## 无效 / 注意
+- 只靠"每世界最多 4 城"论证不行：重启重跑让它可重复。
+- 只做 M2 不够：日志和 `doneChunks` 同一存档单元，补不上杀进程窗口。
+- 锁按位置不按方块：施工跳过（有人的方块）的 fixture 位置也会被锁；虚拟跑已把有人方块的列划出规划，实际极少。

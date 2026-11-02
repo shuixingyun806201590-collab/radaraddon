@@ -10,7 +10,8 @@ Checks (the invariant the review asks for is the last one; it FAILS on the code 
  3. a restart (chunk cursors lost, chunk not yet in doneChunks) re-runs the chunk: the mined block IS placed again on the code as
     reviewed → "HOLE". The mitigation the review proposes (a write-once rule: a position the journal already holds is never written
     again) turns this into a pass.
-Exit 0 when the hole is closed, 1 while it is open."""
+Exit 0 when the hole is closed, 1 while it is open. fix/city4-fixtures (M2) closed it; the "once" mutant takes the rule out
+and must fail check 3."""
 import importlib.util, os, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -78,7 +79,7 @@ public class CityRerunCheck {
 }'''
 
 
-def run():
+def run(mutant=None):
     cp = os.environ.get('VILLAGE_TEST_CLASSPATH', '')
     if not cp:
         print('SKIP: set VILLAGE_TEST_CLASSPATH (fastutil, the gradle fastutil-min jar is enough)')
@@ -90,7 +91,11 @@ def run():
             p = tmp / Path(name.replace('.', '/') + '.java'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('package ' + name.rsplit('.', 1)[0] + ';' + body); files.append(p)
         base = ROOT / 'src/main/java/com/yourname/radaraddon/campaign'
         for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityWork'):
-            p = tmp / (n + '.java'); p.write_text((base / (n + '.java')).read_text()); files.append(p)
+            src = (base / (n + '.java')).read_text()
+            if mutant == 'once' and n == 'CampaignCityWork':   # M2 taken out: the restart re-run must fail again
+                line = 'if (journal.placed.containsKey(pos.asLong())) continue;'
+                assert line in src; src = src.replace(line, '')
+            p = tmp / (n + '.java'); p.write_text(src); files.append(p)
         p = tmp / 'CityRerunCheck.java'; p.write_text(HARNESS); files.append(p)
         files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java'))
         subprocess.run(['javac', '-nowarn', '-encoding', 'UTF-8', '-cp', cp, '-d', str(tmp / 'classes'), *map(str, files)], check=True)
@@ -101,7 +106,12 @@ def main():
     r = run()
     if r is None: return 0
     sys.stdout.write(r.stdout); sys.stderr.write(r.stderr)
-    return 0 if r.returncode == 0 else 1
+    if r.returncode != 0: return 1
+    # fix/city4-fixtures (M2 done): without the write-once rule the hole must show again
+    x = run('once')
+    ok = x.returncode != 0 and 'HOLE' in x.stderr
+    print(('PASS' if ok else 'FAIL') + ' mutant caught: once (write-once rule taken out)')
+    return 0 if ok else 1
 
 
 if __name__ == '__main__':
