@@ -21,6 +21,7 @@ public final class NavalWarhead {
 		}
 		if (source instanceof FleetCruisemissileEntity
 				&& !com.yourname.radaraddon.BreadMissileVsSafety.isArmed(source)) {
+			FleetBurstDiag.navalRefused(source, hit, "unarmed");
 			return;
 		}
 		Vec3 at = BlastWorldPoint.worldOrNull(level, hit);
@@ -29,9 +30,14 @@ public final class NavalWarhead {
 		NavalAirHit air = sam ? findAir(level, at, Math.max(24.0, power * 3.0)) : NavalAirHit.NONE;
 		float blast = air.id != 0L ? TaovHeBlast.VLS_POWER : power;
 		if (!WeaponDestruction.beginTerminal(source, at, blast)) {
+			// beginTerminal logs its own reason; this line adds the arming facts of the round.
+			FleetBurstDiag.navalRefused(source, at != null ? at : hit, "terminal_refused");
 			return;
 		}
-		if (WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, blast)) {
+		FleetBurstDiag.navalDetonated(source, at, blast, air.id);
+		if (!WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, blast)) {
+			FleetBurstDiag.navalRefused(source, at, "entity_damage_refused");
+		} else {
 			if (source instanceof NavalMineEntity) {
 				var pos = net.minecraft.core.BlockPos.containing(at);
 				boolean water = source.isInWater() || (level.hasChunkAt(pos)

@@ -317,13 +317,13 @@ public final class BreadMissileVsSafety {
 	public static int armingTicks(Entity entity) {
 		if (entity == null) return ARMING_TICKS;
 		var nbt = entity.getPersistentData();
-		if (nbt.contains(NBT_ARM_TICKS)) {
-			return net.minecraft.util.Mth.clamp(nbt.getInt(NBT_ARM_TICKS), 0, com.yourname.radaraddon.aam.AamRackSettings.FUSE_MAX);
-		}
-		if (isPodRocket(entity)) {
-			return com.yourname.radaraddon.aam.AamRackSettings.ROCKET_FUSE_DEFAULT;
-		}
-		return ARMING_TICKS;
+		// Named AAM / air-defence rounds arm after MunitionArmingRule.AIR_DEFENSE_TICKS, not 25 (user 11-02: close R-37M
+		// hits refused unarmed, no damage). A stamped fuse still wins; own-ship guards are separate and unchanged.
+		var fleet = com.yourname.radaraddon.fleet.FleetRound.of(entity);
+		return MunitionArmingRule.ticks(nbt.contains(NBT_ARM_TICKS) ? Math.max(0, nbt.getInt(NBT_ARM_TICKS)) : -1,
+				com.yourname.radaraddon.aam.AamRackSettings.FUSE_MAX,
+				isPodRocket(entity) ? com.yourname.radaraddon.aam.AamRackSettings.ROCKET_FUSE_DEFAULT : -1,
+				fleet != null && fleet.airDefense());
 	}
 
 	public static void stampPodRocketFuse(Entity entity, Level level, BlockPos rack) {
