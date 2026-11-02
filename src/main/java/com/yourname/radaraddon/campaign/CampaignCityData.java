@@ -22,9 +22,12 @@ public final class CampaignCityData extends SavedData {
     final CityHeights[] heights = new CityHeights[ZONES];
     @SuppressWarnings("unchecked")
     final java.util.Set<Long>[] doneChunks = new java.util.Set[ZONES];
+    /** CITY-4 economy review M1 (key {@code fixtures}, added; an older file reads empty): the positions of the city's Create / CBC
+     *  blocks, locked while the city is building or built (not mined, used, pushed or blown up), freed by undo. */
+    final it.unimi.dsi.fastutil.longs.LongOpenHashSet[] fixtures = new it.unimi.dsi.fastutil.longs.LongOpenHashSet[ZONES];
 
     public CampaignCityData() {
-        for (int i = 0; i < ZONES; i++) doneChunks[i] = new java.util.HashSet<>();
+        for (int i = 0; i < ZONES; i++) { doneChunks[i] = new java.util.HashSet<>(); fixtures[i] = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); }
     }
 
     public static CampaignCityData get(ServerLevel l) {
@@ -48,6 +51,7 @@ public final class CampaignCityData extends SavedData {
             int k = 0;
             for (long d : doneChunks[i]) done[k++] = d;
             c.putLongArray("done", done);
+            if (!fixtures[i].isEmpty()) c.putLongArray("fixtures", fixtures[i].toLongArray());
             t.put("zone" + i, c);
         }
         return t;
@@ -70,9 +74,25 @@ public final class CampaignCityData extends SavedData {
                 }
             }
             for (long done : c.getLongArray("done")) d.doneChunks[i].add(done);
+            for (long f : c.getLongArray("fixtures")) d.fixtures[i].add(f);
             if (d.state[i] == BUILDING && d.heights[i] == null) d.state[i] = SITED;   // a building city without its snapshot plans again
         }
         return d;
+    }
+
+    /** Records a plan's fixtures for a zone (the same plan again after a restart: no change, nothing dirty). */
+    void fixtures(int zone, long[] at) {
+        if (fixtures[zone].size() == at.length) { boolean same = true; for (long f : at) if (!fixtures[zone].contains(f)) { same = false; break; } if (same) return; }
+        fixtures[zone].clear();
+        for (long f : at) fixtures[zone].add(f);
+        setDirty();
+    }
+
+    /** {@code pos} (BlockPos long) is a fixture of a city that stands or is being built, and not being undone. */
+    boolean fixture(long pos, boolean[] undoing) {
+        for (int z = 0; z < ZONES; z++)
+            if ((state[z] == BUILDING || state[z] == BUILT) && !undoing[z] && !fixtures[z].isEmpty() && fixtures[z].contains(pos)) return true;
+        return false;
     }
 
     boolean sited(int zone) {
