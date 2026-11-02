@@ -29,6 +29,7 @@
 
 - 炮座俯角下限按车体 + CBC 炮座（30°）算，不按真 T-72 −6°；炮塔外壳（companion 装配体）不算遮挡（不挡炮、不挡弹）。
 - `/radar_ai ground goto` 前进必须走 GV-2 寻路（`GroundNavGoto`）；直线 `toPoint` 只留给倒车调试。
+- 结构炮塔是 Create 装配体，CBC 方块射线打不到：炮塔命中只走 `GroundTurretArmor`（CBC `onClip` 钩子，反射），扣 TAOV 血条用 `AiCombatMass.onPercent`（血条跨度），不另造质量账。
 
 ## 无效试法
 - 用 `VsPhysics.mass` 量组装前后质量再重设 initialMass（GV-9 `045aa41e`）：VS 2.3 下恒 100000，把满血质量抬到 100 t，2 s 后必判死（10-31 日志 7 次）。

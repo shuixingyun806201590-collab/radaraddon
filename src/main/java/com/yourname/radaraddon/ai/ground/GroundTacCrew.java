@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * （见过的最大有效质量：战术单位在炮塔组装之后才建，组装掉的炮塔不算）{@code hp = (m/满 − 0.75) / 0.25}（0.75 = ai_manager massDeadline）；</li>
  * <li>挨打 = {@link GroundCrewHits}（ShipDamageEvent，带攻击方位置）或有效质量掉了 0.2 % 以上（方向未知，兜底）；</li>
  * <li>抢修 = TR-4 {@link TrackRowWatch#rows} 里不驱动的履带排，修好时对每排排头 {@link TrackBlockEntity#repairRowNow}（整排耐久回满、甩掉的接回）；</li>
- * <li>烟幕 = {@link GroundSmokeWorld#screen}。</li>
+ * <li>烟幕 = {@link GroundSmokeWorld#launch}：发射模组的烟雾弹（真烟云，挡所有人的光学视线）。</li>
  * </ul>
  * 服务端主线程。顶层类。
  */
@@ -32,7 +32,7 @@ public final class GroundTacCrew implements GroundCrewPort {
 	private ServerLevel level;
 	private GroundSight sight;
 	private GroundTacRules rules;
-	private double x, groundY, z;
+	private double x, groundY, z, topY;
 	private double full = Double.NaN, mass = Double.NaN, hp = 1.0, bearing = Double.NaN;
 	private long lastHit = Long.MIN_VALUE, lastEventHit = Long.MIN_VALUE;
 	/** Game tick the last repair was applied (−1 = never); the campaign lifts its hold on it. */
@@ -53,6 +53,8 @@ public final class GroundTacCrew implements GroundCrewPort {
 		double g = sight == null ? Double.NaN : sight.ground(x, z);
 		this.groundY = Double.isNaN(g) ? y - 1.0 : g;
 		Object ship = VsPhysics.shipById(level, shipId);
+		net.minecraft.world.phys.AABB box = VsPhysics.worldBounds(ship);
+		this.topY = box == null ? groundY + 2.7 : box.maxY;
 		double vs = GroundTaovTurret.inertiaMass(ship);
 		if (vs > 1.0 && Double.isFinite(vs)) {
 			double eff = AiCombatMass.effectiveMass(shipId, vs);
@@ -96,9 +98,10 @@ public final class GroundTacCrew implements GroundCrewPort {
 	@Override
 	public boolean smoke(double heading) {
 		if (level == null || rules == null) return false;
-		GroundSmokeWorld.screen(level, sight, x, groundY, z, heading, rules);
+		int n = GroundSmokeWorld.launch(level, shipId, sight, x, topY, groundY, z, heading, rules);
+		if (n == 0) return false;
 		smokes++;
-		RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: smoke screen toward {}°", shipId, Math.round(Math.toDegrees(heading)));
+		RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: {} smoke grenade(s) toward {}°", shipId, n, Math.round(Math.toDegrees(heading)));
 		return true;
 	}
 

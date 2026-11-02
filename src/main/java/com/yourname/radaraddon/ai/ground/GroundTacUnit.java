@@ -34,7 +34,7 @@ public final class GroundTacUnit {
 	public final GroundPicture picture = new GroundPicture();
 	/** GV-11: health / hits / smoke / track repair of this hull. */
 	public final GroundTacCrew crew;
-	private com.yourname.radaraddon.ai.ground.tac.GroundSmokeSight smokeSight;
+	private GroundOpticalSight smokeSight;
 	private final GroundNavState navState = new GroundNavState();
 	/**
 	 * Set by GV-5 from the TR-4 track hook ({@code TrackRowWatch}: a belt broken / thrown, a sprocket shot away). GV-5: no longer inferred
@@ -120,9 +120,8 @@ public final class GroundTacUnit {
 			p.leaderX = p.x;
 			p.leaderZ = p.z;
 		}
-		// GV-11: the sight sees through terrain as before and is blocked by this world's smoke; the crew reads health / hits
-		com.yourname.radaraddon.ai.ground.tac.GroundSmokeField smoke = GroundSmokeWorld.field(level);
-		if (smokeSight == null || smokeSight.base != sight || smokeSight.smoke != smoke) smokeSight = new com.yourname.radaraddon.ai.ground.tac.GroundSmokeSight(sight, smoke);
+		// GV-11: the sight sees through terrain as before and is blocked by the mod's optical smoke field; the crew reads health / hits
+		if (smokeSight == null || smokeSight.base != sight) smokeSight = new GroundOpticalSight(level, sight);
 		crew.update(level, sight, tac.rules, p.x, p.y, p.z, p.heading, gameTime);
 		if (gun.gunnery == null) {
 			tac.tick(p, obs, nObs, smokeSight, sightBudget, drivable, roads, net, member, GroundTacNoGun.INSTANCE, nav, crew);

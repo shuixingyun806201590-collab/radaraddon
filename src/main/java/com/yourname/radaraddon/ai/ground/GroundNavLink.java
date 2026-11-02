@@ -39,6 +39,11 @@ public final class GroundNavLink {
 		GroundPilots.post(shipId, GroundNavBridge.face(navHeading), gameTime);
 	}
 
+	/** GV-11：倒车直退到 (x, z)，车头不转（正面朝敌）。 */
+	public static void back(long shipId, double x, double z, double speed, long gameTime) {
+		GroundPilots.post(shipId, GroundNavBridge.back(x, z, speed), gameTime);
+	}
+
 	/** 导航换路 / 卡住重规划：清驾驶员的卡住、脱困与到点状态（GV-1 卡的 {@code GroundPilots.reset}）。 */
 	public static void replanned(long shipId) {
 		GroundPilots.reset(shipId);

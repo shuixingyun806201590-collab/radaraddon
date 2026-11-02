@@ -71,6 +71,31 @@ public final class GroundTurretMount implements GroundTurretPort {
 		return shipId;
 	}
 
+	/** GV-11: a hit jammed the turret ring: no traverse before this game tick. */
+	public long jamUntil = Long.MIN_VALUE;
+
+	/** GV-11: the hull (null when unloaded) and the gun contraption, for GroundTurretArmor. */
+	@Nullable
+	public Object ship() {
+		resolve();
+		return ship;
+	}
+
+	@Nullable
+	public PitchOrientedContraptionEntity gun() {
+		resolve();
+		return poce;
+	}
+
+	/** GV-11: the contraptions of the structure turret round the mount (the gun, the companion's turret shell), in the shipyard. */
+	public java.util.List<AbstractContraptionEntity> turretParts() {
+		resolve();
+		if (ship == null) return java.util.Collections.emptyList();
+		Level yard = VsPhysics.shipLevel(level, ship);
+		if (yard == null) return java.util.Collections.emptyList();
+		return yard.getEntitiesOfClass(AbstractContraptionEntity.class, new net.minecraft.world.phys.AABB(telYard).inflate(5.0), e -> e.isAlive());
+	}
+
 	public BlockPos telYard() {
 		return telYard;
 	}
@@ -197,6 +222,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 		Vec3 w = ship == null ? Vec3.ZERO : VS2ReflectionHelper.getShipOmega(ship);
 		double my = m.taov$getYaw(), mp = m.taov$getPitch();
 		double[] v = servo.step(my, mp, Math.toDegrees(w.y), flip);
+		if (level.getGameTime() < jamUntil) v[0] = 0.0;   // GV-11: turret ring jammed by a hit (GroundTurretArmor)
 		CannonMountInterfaceBlockEntity yawIf = m.taov$getYawInterface(), pitchIf = m.taov$getPitchInterface();
 		if (yawIf != null) yawIf.setSpeed((float) v[0]);
 		if (pitchIf != null) pitchIf.setSpeed((float) v[1]);

@@ -27,11 +27,16 @@ public final class GroundOrder {
 	public boolean repairing, repairDone;
 	/** GV-11 threat-aware routing: a danger disc for the nav map (NaN = none), cost per metre at the centre, lifetime (ticks). */
 	public double avoidX = Double.NaN, avoidZ = Double.NaN, avoidR, avoidCost;
+	/** GV-11: back straight out to (backX, backZ) at backSpeed m/s, the front kept to the threat (NaN = none; the nav is halted meanwhile). */
+	public double backX = Double.NaN, backZ = Double.NaN, backSpeed;
 	public int avoidTtl;
 
 	public void reset() {
 		smoke = false;
 		smokeHeading = Double.NaN;
+		backX = Double.NaN;
+		backZ = Double.NaN;
+		backSpeed = 0.0;
 		repairing = false;
 		repairDone = false;
 		avoidX = Double.NaN;

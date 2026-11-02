@@ -110,6 +110,15 @@ public final class GroundPlanner {
 		// tac_break_dry: 7 rounds into the wall it hid behind); the gun line itself must clear the heightmap too
 		boolean gunLine = !visible || GroundLos.clearAbove(sight, p.x, gunY + 0.5, p.z, tp[0], tp[1] + 0.5, tp[2], 0.0);   // muzzle ≈ trunnion + 0.5
 		o.fire = visible && inReach && lane && gunLine;
+		// GV-11 aggression (user 11-02: "对面打烟找掩体，只会傻傻的等烟散"): smoke blinds, it does not stop a round. A target that went into
+		// smoke a moment ago, standing (or slow), with the terrain still open between us: keep firing at where it is (reconnaissance by fire);
+		// and do not stand behind the screen — shift sideways out of its shadow at once (below)
+		boolean screenedLine = !visible && !t.shared && sight.screened(p.x, gunY, p.z, tp[0], tp[1] + 0.5, tp[2])
+				&& GroundLos.clearAbove(sight, p.x, gunY + 0.5, p.z, tp[0], tp[1] + 0.5, tp[2], 0.0);
+		if (screenedLine && inReach && lane && t.age(now) <= rules.smokeFireAge && t.speed() < rules.smokeFireSpeed) {
+			o.fire = true;
+			m.smokeFire++;
+		}
 		if (crew(p, m, o, sight, drv, t, visible, prevPlan, now)) return;
 		if (p.hp < rules.reengageHp) {
 			// GV-11: too hurt to fight again: stay in cover, gun on the threat
@@ -150,10 +159,15 @@ public final class GroundPlanner {
 		boolean targetMoved = m.hasFirePos() && Math.hypot(tp[0] - fpTargetX, tp[2] - fpTargetZ) > 60.0;
 		boolean stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / rules.engageSpeed;
 		boolean noLosHere = atPos && !visible && t.losState == GroundTrack.LOS_BLOCKED && now - m.firePosTick > rules.firePosRefresh;
+		// GV-11: the target's smoke stands between us: move out of its shadow now, not after firePosRefresh
+		// (only standing on the spot — moving on mid-way churned between two spots, the hull pivoting on the stairs; and not behind a screen
+		// we threw ourselves to scoot: that one is cover, bench 11-02 tac_enemy_smoke)
+		boolean ownScreen = m.lastSmokeTick != Long.MIN_VALUE && now - m.lastSmokeTick < rules.smokeDelay + rules.smokeLife;
+		boolean smokeHere = atPos && screenedLine && !ownScreen && now - m.firePosTick > rules.smokeRepos;
 		boolean flankStart = flank && m.hasFirePos() && !m.firePosFlank && (lastSearchTick == Long.MIN_VALUE || now - lastSearchTick >= rules.searchRetry);
 		// GV-7: arrived on the spot and still inside the minimum range (the target came closer): a spot further out
 		boolean tooClose = fpDist < rules.atPosRadius && r < rules.rangeMin && p.navArrived;
-		boolean needPos = !m.hasFirePos() || scoot || targetMoved || stale || noLosHere || flankStart || tooClose;
+		boolean needPos = !m.hasFirePos() || scoot || targetMoved || stale || noLosHere || smokeHere || flankStart || tooClose;
 		// a search that found nothing is retried after searchRetry ticks or 20 m of travel, not every planning tick (budget)
 		if (needPos && !m.hasFirePos() && lastSearchTick != Long.MIN_VALUE && now - lastSearchTick < rules.searchRetry && Math.hypot(p.x - lastSearchX, p.z - lastSearchZ) < 20.0) {
 			needPos = false;
@@ -166,6 +180,13 @@ public final class GroundPlanner {
 				avoidZ = m.firePosZ;
 				m.scoots++;
 				mode = GroundMode.SCOOT;
+			} else if (smokeHere) {
+				// round the screen: the search drops every spot whose gun line runs through smoke; this one is left out with its shadow
+				avoidX = m.firePosX;
+				avoidZ = m.firePosZ;
+				avoidR = rules.smokeSidestep;
+				m.smokeFlanks++;
+				event("around smoke", now);
 			} else if (noLosHere) {
 				// GV-7: the spot's heightmap line passed the search but the sight line from the hull standing on it is blocked (edge of a wall's
 				// shadow): leave it out, or the search picks it again and the hull stands there blind
@@ -187,6 +208,7 @@ public final class GroundPlanner {
 				m.firePosFlank = flank;
 				m.shotsAtPos = 0;
 				m.firePosTick = now;
+				if (scoot && (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP)) commitBack(p, m, drv, m.firePosX, m.firePosZ, now);
 				fpTargetX = tp[0];
 				fpTargetZ = tp[2];
 				event((scoot ? "scoot " : flank ? "flank " : "firepos ") + Math.round(firePos.bestRange) + " m" + (firePos.bestHullDown ? " hull-down" : ""), now);
@@ -237,7 +259,20 @@ public final class GroundPlanner {
 		o.firePosZ = m.firePosZ;
 		o.hullDown = m.firePosHullDown;
 		atPos = onSpot(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z), r, visible, p);
-		if (!atPos && !(p.navArrived && Math.hypot(m.goalX - m.firePosX, m.goalZ - m.firePosZ) < 1.0)) {
+		boolean armedThreat = t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP;
+		if (!atPos && m.mode == GroundMode.SCOOT && armedThreat && backing(p, m, m.firePosX, m.firePosZ, now)) {
+			// GV-11: shoot and scoot backing off the spot, front to the gun (the driver arcs the tail onto the new spot)
+			if (!Double.isNaN(m.goalX)) {
+				o.halt = true;
+				m.goalX = Double.NaN;
+				m.goalZ = Double.NaN;
+			}
+			o.backX = m.firePosX;
+			o.backZ = m.firePosZ;
+			o.backSpeed = rules.reverseSpeed;
+			m.backTicks++;
+			o.why = "倒车换位 " + Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，正面朝敌，目标 " + Math.round(r) + " m";
+		} else if (!atPos && !(p.navArrived && Math.hypot(m.goalX - m.firePosX, m.goalZ - m.firePosZ) < 1.0)) {
 			setGoal(m, o, m.firePosX, m.firePosZ, p);
 			o.speedCap = rules.engageSpeed * 1.5;
 			o.why = (m.mode == GroundMode.SCOOT ? "换位 " : m.mode == GroundMode.FLANK ? "包抄 " : "进射击位 ") + Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，目标 " + Math.round(r) + " m";
@@ -248,10 +283,8 @@ public final class GroundPlanner {
 				m.goalX = Double.NaN;
 				m.goalZ = Double.NaN;
 			}
-			double b = Math.atan2(tp[0] - p.x, tp[2] - p.z);
-			double err = Math.abs(wrap(b - p.heading));
-			if (err > rules.faceArc) o.faceHeading = b;
-			o.why = (visible ? "交战 " : "目标暂失 ") + Math.round(r) + " m" + (m.firePosHullDown ? "，车体掩蔽" : "") + "，已打 " + m.shotsAtPos;
+			faceThreat(p, m, o, t);
+			o.why = (visible ? "交战 " : "目标暂失 ") + Math.round(r) + " m" + (m.firePosHullDown ? "，车体掩蔽" : "") + (m.angleSide != 0 ? "，斜置车体" : "") + "，已打 " + m.shotsAtPos;
 			m.engageTicks++;
 			if (m.firePosHullDown) m.hullDownTicks++;
 		}
@@ -311,7 +344,10 @@ public final class GroundPlanner {
 		boolean cooled = m.lastSmokeTick == Long.MIN_VALUE || now - m.lastSmokeTick >= rules.smokeCooldown;
 		boolean breakNow = threat && underFire && p.hp < rules.breakHp && !p.immobile;
 		boolean openHit = newHit && t != null && !m.firePosHullDown && !p.immobile && !breakNow;
-		boolean wantSmoke = breakNow && !m.breaking()                                         // cover the withdrawal (no cooldown)
+		// the screen thrown for the withdrawal dies (the mod's cloud lives 16 s) before the hull is in cover: another salvo
+		boolean screenDying = m.lastSmokeTick != Long.MIN_VALUE && now - m.lastSmokeTick >= rules.smokeDelay + rules.smokeLife - rules.smokeRenew;
+		boolean renew = m.breaking() && m.breakSafeSince < 0 && screenDying && (visible || underFire);
+		boolean wantSmoke = breakNow && !m.breaking() || renew                               // cover the withdrawal (no cooldown)
 				|| cooled && (p.immobile && p.canRepair && (visible || underFire)             // mask the halted hull while the crew is out
 						|| newHit && t == null                                                 // shot by a gun we cannot see
 						|| openHit && smokeLeft > rules.smokeReserve);                         // hit in the open: smoke and move
@@ -321,7 +357,7 @@ public final class GroundPlanner {
 			o.smokeHeading = Math.atan2(thrX - p.x, thrZ - p.z);
 			m.smokeUsed++;
 			m.lastSmokeTick = now;
-			event("smoke " + (p.immobile ? "repair" : breakNow ? "break" : t == null ? "unseen" : "scoot"), now);
+			event("smoke " + (p.immobile ? "repair" : renew ? "renew" : breakNow ? "break" : t == null ? "unseen" : "scoot"), now);
 		}
 		if (openHit && m.hasFirePos()) m.shotsAtPos = Math.max(m.shotsAtPos, rules.scootShots);   // a hit in the open: leave this spot
 		if (p.immobile) {
@@ -346,10 +382,7 @@ public final class GroundPlanner {
 		long dt = prevPlan < 0 ? 0 : Math.max(0, Math.min(2L * rules.sensePeriod, now - prevPlan));
 		boolean quiet = p.hitTick == Long.MIN_VALUE || now - p.hitTick >= rules.repairQuiet;
 		if (quiet) m.repairProgress += (int) dt;
-		if (t != null) {
-			double b = Math.atan2(tp[0] - p.x, tp[2] - p.z);
-			if (Math.abs(wrap(b - p.heading)) > rules.faceArc) o.faceHeading = b;
-		}
+		if (t != null) faceThreat(p, m, o, t);
 		int pct = (int) Math.min(100, 100L * m.repairProgress / Math.max(1, rules.repairTicks));
 		if (m.repairProgress >= rules.repairTicks) {
 			o.repairDone = true;
@@ -384,6 +417,7 @@ public final class GroundPlanner {
 			m.breakZ = coverZ;
 			m.breakCover = coverFound;
 			m.breakSearchTick = now;
+			commitBack(p, m, drv, coverX, coverZ, now);
 			if (Double.isNaN(o.avoidX)) {
 				// the way out does not bend toward the threat
 				double d = Math.hypot(p.x - thrX, p.z - thrZ);
@@ -400,11 +434,24 @@ public final class GroundPlanner {
 			m.breakX = coverX;
 			m.breakZ = coverZ;
 			m.breakCover = true;
+			commitBack(p, m, drv, coverX, coverZ, now);
 			event("break contact: cover found " + Math.round(Math.hypot(coverX - p.x, coverZ - p.z)) + " m", now);
 		}
 		if (!m.breakCover && now - m.breakSearchTick >= rules.searchRetry) m.breakSearchTick = now;
 		double d = Math.hypot(m.breakX - p.x, m.breakZ - p.z);
-		boolean there = d < rules.atPosRadius + 2.0 || (p.navArrived || p.navFailed) && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.breakX, m.goalZ - m.breakZ) < 1.0;
+		// in the cover spot itself: a 10 m spot behind a crest is no cover 6 m short of it (bench 11-02: hit "in cover")
+		// (a partial / failed nav arrival is not "in cover": the hull stood in the open 10 m short, bench 11-02 tac_reverse)
+		boolean there = d < 2.5 || p.navArrived && d < rules.atPosRadius && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.breakX, m.goalZ - m.breakZ) < 1.0;
+		if (!there && (p.navFailed || p.navArrived) && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.breakX, m.goalZ - m.breakZ) < 1.0 && now - m.breakSearchTick >= rules.searchRetry
+				&& coverSpot(p, sight.terrainOnly(), drv, m.breakThreatX, m.breakThreatZ)) {
+			// the nav cannot reach the spot: another one
+			m.breakX = coverX;
+			m.breakZ = coverZ;
+			m.breakSearchTick = now;
+			commitBack(p, m, drv, coverX, coverZ, now);
+			d = Math.hypot(m.breakX - p.x, m.breakZ - p.z);
+			event("break contact: unreachable, cover " + Math.round(d) + " m", now);
+		}
 		if (there && m.breakSafeSince < 0) m.breakSafeSince = now;
 		if (there && underFire) m.breakSafeSince = now;   // hit in the hide: the clock starts again
 		boolean done = there && now - m.breakSafeSince >= rules.breakHold || now - m.breakSince > rules.breakTimeout;
@@ -415,7 +462,19 @@ public final class GroundPlanner {
 		}
 		m.setMode(GroundMode.BREAK, now);
 		o.mode = GroundMode.BREAK;
-		if (!there) {
+		if (!there && backing(p, m, m.breakX, m.breakZ, now)) {
+			// GV-11: back out, front to the threat (no turning the flank / rear toward the gun on the way)
+			if (!Double.isNaN(m.goalX)) {
+				o.halt = true;
+				m.goalX = Double.NaN;
+				m.goalZ = Double.NaN;
+			}
+			o.backX = m.breakX;
+			o.backZ = m.breakZ;
+			o.backSpeed = rules.reverseSpeed;
+			m.backTicks++;
+			o.why = "倒车脱离，正面朝敌，退往掩蔽 " + Math.round(d) + " m";
+		} else if (!there) {
 			setGoal(m, o, m.breakX, m.breakZ, p);
 			o.speedCap = rules.breakSpeed;
 			o.why = "脱离接触，退往掩蔽 " + Math.round(d) + " m";
@@ -428,6 +487,56 @@ public final class GroundPlanner {
 			o.why = "隐蔽待机 " + (now - m.breakSafeSince) / 20 + " s";
 		}
 		return true;
+	}
+
+	/**
+	 * Frontal armour to the threat ({@link #tp}): against an armed hull (vehicle / ship) the nose is held {@code angleOffset} off the
+	 * bearing on the side that needs the shorter pivot (GV-11 angled stance), re-faced past {@code angleTol}; anything else head-on past
+	 * {@code faceArc} (GV-4).
+	 */
+	private void faceThreat(GroundPicture p, GroundMemory m, GroundOrder o, GroundTrack t) {
+		double b = Math.atan2(tp[0] - p.x, tp[2] - p.z);
+		if (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP) {
+			if (m.angleSide == 0) m.angleSide = wrap(p.heading - b) >= 0.0 ? 1 : -1;
+			double want = wrap(b + m.angleSide * rules.angleOffset);
+			if (Math.abs(wrap(want - p.heading)) > rules.angleTol) o.faceHeading = want;
+			return;
+		}
+		m.angleSide = 0;
+		if (Math.abs(wrap(b - p.heading)) > rules.faceArc) o.faceHeading = b;
+	}
+
+	/** Decides once, when a break / scoot spot is chosen, whether the move is made backing out. */
+	private void commitBack(GroundPicture p, GroundMemory m, GroundDrivable drv, double x, double z, long now) {
+		m.backCommit = canBackTo(p, drv, x, z);
+		m.backSince = now;
+		m.backBest = Math.hypot(x - p.x, z - p.z);
+	}
+
+	/** Still backing to (x, z): committed and getting closer (else the commitment is dropped and the hull drives there). */
+	private boolean backing(GroundPicture p, GroundMemory m, double x, double z, long now) {
+		if (!m.backCommit) return false;
+		double d = Math.hypot(x - p.x, z - p.z);
+		if (d < m.backBest - 0.5) {
+			m.backBest = d;
+			m.backSince = now;
+		}
+		if (now - m.backSince > rules.backStall) {
+			m.backCommit = false;
+			event("backing stalled: drive", now);
+			return false;
+		}
+		return true;
+	}
+
+	/** True when (x, z) lies within reverseMax inside ±reverseCone of the tail and the straight line back to it is drivable. */
+	private boolean canBackTo(GroundPicture p, GroundDrivable drv, double x, double z) {
+		double dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+		if (d > rules.reverseMax || d < 1.0) return false;
+		double tail = wrap(p.heading + Math.PI);
+		if (Math.abs(wrap(Math.atan2(dx, dz) - tail)) > rules.reverseCone) return false;
+		for (double s = 2.0; s < d; s += 2.0) if (!drv.drivable(p.x + dx * s / d, p.z + dz * s / d)) return false;
+		return drv.drivable(x, z);
 	}
 
 	/** GV-11: stand where we are (in cover after a break), gun still on the target. */
@@ -466,6 +575,8 @@ public final class GroundPlanner {
 				double g = terrain.ground(cx, cz);
 				if (Double.isNaN(g)) continue;
 				double cost = rad + 15.0 * Math.abs(off);
+				if (cost - rules.reverseBonus >= best) continue;
+				if (canBackTo(p, drv, cx, cz)) cost -= rules.reverseBonus;   // reachable backing out, front to the threat
 				if (cost >= best) continue;
 				if (terrain.rayClear(thrX, eyeY, thrZ, cx, g + rules.coverHeight, cz)) continue;   // the threat sees the hull top there
 				best = cost;
@@ -485,8 +596,7 @@ public final class GroundPlanner {
 		m.goalZ = Double.NaN;
 		m.clearFirePos();
 		if (t != null) {
-			double b = Math.atan2(tp[0] - p.x, tp[2] - p.z);
-			if (Math.abs(wrap(b - p.heading)) > rules.faceArc) o.faceHeading = b;
+			faceThreat(p, m, o, t);
 			o.why = "履带断了，原地死战 " + Math.round(Math.hypot(tp[0] - p.x, tp[2] - p.z)) + " m";
 		} else {
 			o.why = "履带断了，原地待敌";

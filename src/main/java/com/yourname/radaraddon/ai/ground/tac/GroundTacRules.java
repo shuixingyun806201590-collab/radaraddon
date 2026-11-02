@@ -58,12 +58,39 @@ public final class GroundTacRules {
 	/**
 	 * Smoke salvos aboard (T-72B: eight 902A "Tucha" launchers in two banks; counted as three salvos), the cooldown between salvos (a
 	 * withdrawal does not wait for it), and how many are kept back for a repair / withdrawal (a healthy hull hit in the open only smokes
-	 * while it has more than this).
+	 * while it has more than this: with the mod's 16 s clouds a withdrawal over a crest needs two).
 	 */
-	public int smokeCharges = 3, smokeCooldown = 200, smokeReserve = 1;
-	/** Screen geometry (GroundSmokeField): puffs, distance toward the threat, spacing across, radius, height of the centres, life (ticks). */
-	public int smokePuffs = 3, smokeLife = 600;
-	public double smokeDist = 25.0, smokeSpacing = 9.0, smokeRadius = 7.0, smokeLift = 3.0;
+	public int smokeCharges = 3, smokeCooldown = 200, smokeReserve = 2;
+	/** A withdrawal not yet in cover throws again this many ticks before its screen dies (bench 11-02: 16 s clouds died on the crest). */
+	public int smokeRenew = 40;
+	/**
+	 * Aggression against smoke: fire at a target that went into smoke at most {@code smokeFireAge} ticks ago when it moved slower than
+	 * {@code smokeFireSpeed} (m/s) — rounds fly through smoke; leave a firing spot whose gun line the smoke cuts after {@code smokeRepos}
+	 * ticks for one at least {@code smokeSidestep} m away (out of the screen's shadow).
+	 */
+	public int smokeFireAge = 160, smokeRepos = 20;
+	public double smokeFireSpeed = 3.0, smokeSidestep = 18.0;
+	// ---- GV-11 armour use ----
+	/**
+	 * Angled stance against an armed hull (vehicle / ship): the nose {@code angleOffset} off the threat bearing (effective armour ×1/cos,
+	 * CBC rounds glance off more), re-faced when off by {@code angleTol}; the turret keeps the gun on the target.
+	 */
+	public double angleOffset = Math.toRadians(30.0), angleTol = Math.toRadians(10.0);
+	/**
+	 * Back out (front to the threat) to a break / scoot spot within {@code reverseMax} m inside ±{@code reverseCone} of the tail, at
+	 * {@code reverseSpeed} m/s, when the straight line back is drivable; cover spots reachable that way cost {@code reverseBonus} less.
+	 * Short only: the T-72 reverses at about 4 km/h and the driver first swings the tail onto the spot (bench 11-02: 20 m backing
+	 * over a crest stalled under fire) — the move is off a hull-down crest into turret-down, a longer way is driven under smoke.
+	 */
+	public double reverseMax = 16.0, reverseCone = Math.toRadians(60.0), reverseSpeed = 2.5, reverseBonus = 12.0;
+	/** Backing that has not got 0.5 m closer for this many ticks is given up for driving (a step it cannot climb backwards). */
+	public int backStall = 60;
+	/**
+	 * Screen geometry = the mod's smoke grenade (SmokelauncherammogoEntity → cloud → OpticalSmokeVolume: radius 8, centre 2 m over the
+	 * burst, 320 ticks): clouds per salvo, distance toward the threat, spacing across, radius, centre height, flight time to the burst, life.
+	 */
+	public int smokePuffs = 3, smokeLife = 320, smokeDelay = 20;
+	public double smokeDist = 25.0, smokeSpacing = 9.0, smokeRadius = 8.0, smokeLift = 2.0;
 	/** "Under fire": a hit within this many ticks. */
 	public int underFireTicks = 100;
 	/** Track repair: work ticks (15 s), and the quiet needed since the last hit for the work to go on (a hit stops the crew). */
@@ -74,10 +101,13 @@ public final class GroundTacRules {
 	public double breakHp = 0.45, breakSpeed = 12.0;
 	/** Under {@code breakHp} the hull fights again only from a hull-down spot; under this it stays in cover (gun on the threat). */
 	public double reengageHp = 0.3;
-	public double[] breakRadii = {20.0, 35.0, 50.0, 70.0};
+	public double[] breakRadii = {10.0, 15.0, 20.0, 35.0, 50.0, 70.0};
 	public int breakBearings = 12, breakHold = 200, breakTimeout = 900;
-	/** Height of the hull top the threat must not see from its eye (cover test), and the bearing distance used for a hit from an unseen gun. */
-	public double coverHeight = 2.6, unseenThreatRange = 200.0;
+	/**
+	 * Height of the turret roof (T-72 blueprint: 2.69 m hull + 0.5 m clearance) the threat must not see from its eye — turret-down, not
+	 * hull-down (bench 11-02: with 2.6 m the turret stayed in view "in cover") — and the bearing distance for a hit from an unseen gun.
+	 */
+	public double coverHeight = 3.2, unseenThreatRange = 200.0;
 	/**
 	 * Threat-aware routing (nav map penalty discs, shared by the zone's tanks): round a known enemy hull ({@code threatRadius}, keeps routes
 	 * from running past it inside its minimum-range zone) and round the spot a hit was taken ({@code killZoneRadius}: the exposed spot is not

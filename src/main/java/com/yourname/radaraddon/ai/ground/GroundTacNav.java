@@ -15,7 +15,7 @@ import com.yourname.radaraddon.ai.ground.tac.GroundNavPort;
 public final class GroundTacNav implements GroundNavPort {
 	public final long shipId;
 	public final GroundNavPilot pilot;
-	private double face = Double.NaN, cap = Double.NaN;
+	private double face = Double.NaN, cap = Double.NaN, backX = Double.NaN, backZ = Double.NaN, backSpeed;
 	private GroundRoute lastRoute;
 	private com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent lastIntent;
 
@@ -67,6 +67,13 @@ public final class GroundTacNav implements GroundNavPort {
 		pilot.map.penalize(x, z, radius, cost, pilot.map.tick() + ttl);
 	}
 
+	@Override
+	public void back(double x, double z, double speed) {
+		backX = x;
+		backZ = z;
+		backSpeed = speed;
+	}
+
 	public double faceHeading() {
 		return face;
 	}
@@ -88,7 +95,9 @@ public final class GroundTacNav implements GroundNavPort {
 			GroundNavLink.replanned(shipId);
 		}
 		boolean standing = pilot.mode == GroundNavPilot.IDLE || pilot.mode == GroundNavPilot.ARRIVED || pilot.mode == GroundNavPilot.FAILED;
-		if (!Double.isNaN(face) && standing) {
+		if (!Double.isNaN(backX) && standing) {
+			GroundNavLink.back(shipId, backX, backZ, backSpeed, gameTime);   // GV-11: backing out, front to the threat
+		} else if (!Double.isNaN(face) && standing) {
 			GroundNavLink.face(shipId, face, gameTime);
 		} else {
 			GroundNavLink.post(shipId, in, own, pilot.arrived(), gameTime);
