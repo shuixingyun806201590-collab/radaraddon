@@ -2,7 +2,7 @@ package com.yourname.radaraddon.campaign.road;
 
 /** A place the road network connects: campaign node, depot, captured site, or the zone gate (entry on the player side). */
 public final class RoadVertex {
-    public static final int NODE = 0, DEPOT = 1, SITE = 2, GATE = 3;
+    public static final int NODE = 0, DEPOT = 1, SITE = 2, GATE = 3, CITY = 4;
     public final int id, x, z, kind;
 
     public RoadVertex(int id, int x, int z, int kind) {
