@@ -23,6 +23,13 @@ public final class GroundFirePos {
 	public int tried, kept;
 	/** GV-11: only hull-down candidates count (a badly hurt hull); set by the planner before each search. */
 	public boolean requireHullDown;
+	/** GV-12: spots the nav could not reach (the vehicle's memory; null = none) and the tick they are tested against. */
+	public GroundMemory unreach;
+	public long now;
+	/** GV-12 report of the last {@link #approach}: rays with a corridor, candidates, exact checks. */
+	public int approachCorridors, approachCandidates, approachChecked;
+	private final double[] candX = new double[512], candZ = new double[512], candS = new double[512], candR = new double[512];
+	private final int[] order = new int[512];
 
 	public GroundFirePos(GroundTacRules rules) {
 		this.rules = rules;
@@ -70,6 +77,7 @@ public final class GroundFirePos {
 					r = rMin;
 				}
 				if (!Double.isNaN(avoidX) && Math.hypot(cx - avoidX, cz - avoidZ) < avoidR) continue;
+				if (unreachable(cx, cz)) continue;
 				double g = sight.ground(cx, cz);
 				if (Double.isNaN(g) || !drv.drivable(cx, cz)) continue;
 				double gunY = g + rules.gunHeight;
@@ -104,6 +112,99 @@ public final class GroundFirePos {
 			}
 		}
 		return found;
+	}
+
+	/** GV-12: inside a spot the nav could not reach lately. */
+	boolean unreachable(double x, double z) {
+		if (unreach == null) return false;
+		for (int i = 0; i < unreach.unreachX.length; i++) {
+			if (unreach.unreachUntil[i] > now && Math.hypot(x - unreach.unreachX[i], z - unreach.unreachZ[i]) < rules.unreachRadius) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * GV-12 approach to engage: the search round the TARGET when no spot round the hull sees it (urban: the gun lines run along the
+	 * streets the target stands in). {@code approachRays} rays out of the target are followed while the ground stays within
+	 * {@code approachWall} of the target's ground (the corridor); candidates on the clear part of each ray at {@code approachRadii} and the
+	 * close {@code closeRadii} (cost {@code closeCost}), within {@code approachRise} of the hull's or the target's ground; ranked by travel
+	 * from the hull and range; the best {@code approachChecks} get the exact tests of {@link #search} (drivable, reach, gun line with
+	 * {@code gunClearance}, not through smoke, not avoided / unreachable) in rank order, the first passing one is taken.
+	 * @return true when a position was found ({@link #bestX} …; {@link #bestHullDown} false)
+	 */
+	public boolean approach(GroundSight sight, GroundDrivable drv, double ox, double oz, double tx, double ty, double tz, double[] mateX, double[] mateZ, int n,
+			double avoidX, double avoidZ, double avoidR) {
+		approachCorridors = 0;
+		approachCandidates = 0;
+		approachChecked = 0;
+		double tg = sight.ground(tx, tz);
+		if (Double.isNaN(tg)) tg = ty - 1.0;
+		double hg = sight.ground(ox, oz);
+		double wall = tg + rules.approachWall;
+		double maxR = rules.rangeMax;
+		int nc = 0;
+		for (int b = 0; b < rules.approachRays; b++) {
+			double a = 2 * Math.PI * b / rules.approachRays, sx = Math.sin(a), sz = Math.cos(a);
+			// the corridor: how far the ground stays low along this ray
+			double clear = 0.0;
+			for (double d = 2.0; d <= maxR; d += 2.0) {
+				double g = sight.ground(tx + sx * d, tz + sz * d);
+				if (Double.isNaN(g) || g > wall) break;
+				clear = d;
+			}
+			if (clear < rules.closeRadii[0]) continue;
+			approachCorridors++;
+			for (int k = 0; k < rules.closeRadii.length + rules.approachRadii.length && nc < candX.length; k++) {
+				boolean close = k < rules.closeRadii.length;
+				double d = close ? rules.closeRadii[k] : rules.approachRadii[k - rules.closeRadii.length];
+				if (d > clear - 2.0) break;
+				double cx = tx + sx * d, cz = tz + sz * d;
+				double g = sight.ground(cx, cz);
+				if (Double.isNaN(g) || Math.abs(g - tg) > rules.approachRise && (Double.isNaN(hg) || Math.abs(g - hg) > rules.approachRise)) continue;
+				double travel = Math.hypot(cx - ox, cz - oz);
+				candX[nc] = cx;
+				candZ[nc] = cz;
+				candR[nc] = d;
+				candS[nc] = -rules.approachTravelCost * travel - rules.rangeCost * Math.abs(d - rules.rangePrefer) * 0.5 - (close ? rules.closeCost : 0.0);
+				nc++;
+			}
+		}
+		approachCandidates = nc;
+		for (int i = 0; i < nc; i++) order[i] = i;
+		// insertion sort by score, best first (≤ 512 entries, once per failed search)
+		for (int i = 1; i < nc; i++) {
+			int v = order[i];
+			int j = i - 1;
+			while (j >= 0 && candS[order[j]] < candS[v]) {
+				order[j + 1] = order[j];
+				j--;
+			}
+			order[j + 1] = v;
+		}
+		for (int i = 0; i < nc && approachChecked < rules.approachChecks; i++) {
+			int c = order[i];
+			double cx = candX[c], cz = candZ[c], r = candR[c];
+			if (!Double.isNaN(avoidX) && Math.hypot(cx - avoidX, cz - avoidZ) < avoidR) continue;
+			if (unreachable(cx, cz)) continue;
+			boolean crowded = false;
+			for (int k = 0; k < n; k++) if (Math.hypot(mateX[k] - cx, mateZ[k] - cz) < rules.mateSpacing * 0.5) crowded = true;
+			if (crowded) continue;
+			approachChecked++;
+			double g = sight.ground(cx, cz);
+			if (Double.isNaN(g) || !drv.drivable(cx, cz)) continue;
+			double gunY = g + rules.gunHeight;
+			double reach = Math.min(rules.rangeMax + Math.max(0.0, GroundBallistics.maxRange(ty - gunY) - GroundBallistics.flatRange()), GroundBallistics.maxRange(ty - gunY));
+			if (r > reach - 5.0) continue;
+			if (!GroundLos.clearAbove(sight, cx, gunY, cz, tx, ty + 0.5, tz, rules.gunClearance)) continue;
+			if (sight.screened(cx, gunY, cz, tx, ty + 0.5, tz)) continue;
+			bestX = cx;
+			bestZ = cz;
+			bestScore = candS[c];
+			bestRange = r;
+			bestHullDown = false;
+			return true;
+		}
+		return false;
 	}
 
 	/** A point within {@code lane} of the segment a → b, strictly between the ends. */

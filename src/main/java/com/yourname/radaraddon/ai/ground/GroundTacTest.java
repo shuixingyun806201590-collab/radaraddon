@@ -49,6 +49,8 @@ public final class GroundTacTest {
 	static final long NANOS_PER_TICK = 1_000_000L;
 	/** A build whose gun never registers / a hull gone this long is dropped. */
 	static final int GIVE_UP_TICKS = 200, MISSING_TICKS = 60;
+	/** A target held this long without a shot is logged once per period with the gun's block reason. */
+	static final int QUIET_TICKS = 300;
 
 	private static final List<GroundTacTestTank> TANKS = new ArrayList<>();
 	private static ServerLevel world;
@@ -94,6 +96,18 @@ public final class GroundTacTest {
 		return false;
 	}
 
+	/** GV-12: the hull went back to TAOV's pool: drop its test tank (and any build waiting on that id). True when one was dropped. */
+	public static boolean forget(long shipId) {
+		boolean any = false;
+		for (GroundTacTestTank t : TANKS) {
+			if (t.shipId != shipId || t.unit == null || t.dead) continue;
+			release(t);
+			t.dead = true;   // removed at the start of the next tick (this may run inside TAOV's executor)
+			any = true;
+		}
+		return any;
+	}
+
 	/** Lets every test tank go: AI off, hulls stay where they are. Returns how many. */
 	public static int clear() {
 		int n = TANKS.size();
@@ -120,10 +134,11 @@ public final class GroundTacTest {
 		long now = l.getGameTime();
 		navBudget.beginTick();
 		sightBudget.beginTick();
+		for (Iterator<GroundTacTestTank> it = TANKS.iterator(); it.hasNext(); ) if (it.next().dead) it.remove();
 		// builds → units
 		for (Iterator<GroundTacTestTank> it = TANKS.iterator(); it.hasNext(); ) {
 			GroundTacTestTank t = it.next();
-			if (t.unit != null) continue;
+			if (t.unit != null || t.dead) continue;
 			if (!GroundTankSpawner.done(t.build)) {
 				if (now - t.requestedAt > 1200) {
 					t.why = "造车超时";
@@ -137,7 +152,17 @@ public final class GroundTacTest {
 				continue;
 			}
 			t.shipId = GroundTankSpawner.shipId(t.build);
-			if (t.doneAt < 0) t.doneAt = now;
+			if (t.doneAt < 0) {
+				t.doneAt = now;
+				// GV-12: TAOV reuses pooled ship ids — a unit still hanging on this id belongs to a hull that is gone
+				for (GroundTacTestTank o : TANKS) {
+					if (o != t && o.shipId == t.shipId && o.doneAt >= 0) {
+						release(o);
+						o.dead = true;
+					}
+				}
+				GroundCrewHits.forget(t.shipId);
+			}
 			GroundGunEntry gun = GroundGunRegistry.get(t.shipId);
 			if (gun == null && now - t.doneAt < GIVE_UP_TICKS) {
 				t.why = "等火控登记";
@@ -158,7 +183,7 @@ public final class GroundTacTest {
 		// units
 		for (Iterator<GroundTacTestTank> it = TANKS.iterator(); it.hasNext(); ) {
 			GroundTacTestTank t = it.next();
-			if (t.unit == null) continue;
+			if (t.unit == null || t.dead) continue;
 			Object ship = VsPhysics.shipById(l, t.shipId);
 			if (ship == null) {
 				if (++t.missing > MISSING_TICKS) {
@@ -188,6 +213,24 @@ public final class GroundTacTest {
 				t.unit.tick(l, now, CONTACTS, nc, navBudget, sightBudget, sight, OBS, nObs, null, null, 0, null, TEAM, nm);
 			} finally {
 				sight.own(0L, null);
+			}
+			// GV-12: what the tank decided, once per change (the in-game evidence for the bench's behaviour)
+			com.yourname.radaraddon.ai.ground.tac.GroundMode mode = t.unit.tac.memory.mode;
+			if (mode != t.lastMode) {
+				t.lastMode = mode;
+				RadarAddonMod.LOGGER.info("[GV-12] test tank ship {} ({}): {} — {} | {}", t.shipId, side(t), mode.label, t.unit.tac.order.why, t.unit.crew.status());
+			}
+			// GV-12: a target held QUIET_TICKS without a shot → one line with the gun's block reason (in-game evidence for "never fires")
+			com.yourname.radaraddon.ai.ground.tac.GroundMemory mem = t.unit.tac.memory;
+			if (mem.targetId == 0 || mem.shots != t.lastShots) {
+				t.lastShots = mem.shots;
+				t.quietSince = -1;
+			} else if (t.quietSince < 0) {
+				t.quietSince = now;
+			} else if (now - t.quietSince >= QUIET_TICKS) {
+				t.quietSince = now;
+				RadarAddonMod.LOGGER.info("[GV-12] test tank ship {} ({}): target {} held {} s without a shot — {}", t.shipId, side(t), mem.targetId,
+						QUIET_TICKS / 20, t.unit.status());
 			}
 		}
 		if (now % 200 == 0) map.expirePenalties(map.tick());   // penalty lifetimes run on the nav budget's tick, not game time
@@ -231,6 +274,10 @@ public final class GroundTacTest {
 			c.halfWidth = navRules.halfWidth;
 		}
 		return n;
+	}
+
+	private static String side(GroundTacTestTank t) {
+		return t.team == 1 ? "red" : t.team == 2 ? "blue" : "vs players";
 	}
 
 	private static void release(GroundTacTestTank t) {

@@ -347,7 +347,64 @@ public final class GroundTacBench {
 		// starts; seeds 1 / 5 / 10 collided 577 / 81 / 722 ticks before GV-7, the wall fight with seed 4 parked blind before the on-spot rule)
 		for (long j : new long[] {1, 5, 10}) l.add(march("tac_platoon4_march_j" + j, j));
 		l.add(cover("tac_cover_1_j4", 4));
+		// GV-12 (user 11-03 "巷战里主动性很低，不肯主动出击，喜欢爬窝"): a town of 30 m blocks, 10 m high, 10 m streets; the enemy hull stands in
+		// an east-west street the tank does not see from where it starts — it has to drive into a street with a line along it and fight
+		l.add(urban("tac_urban", vehicle(1, still(185, 105)), 0));
+		l.add(urban("tac_urban_j3", vehicle(1, still(185, 105)), 3));
+		// the same with an armed hull (it fires at what it sees): getting into its street means a duel, and the tank still has to go
+		Tgt hull = vehicle(1, still(185, 105));
+		armed(hull, 2.0, 80, 0.05);
+		l.add(urban("tac_urban_duel", hull, 0));
+		// a person on foot in a side street (N-S street x 150..160): only a short corridor sees them
+		l.add(urban("tac_urban_foot", foot(1, still(155, 135)), 0));
+		// round a corner: the person stands 25 m down the side street from the crossing the tank drives into — the shot is at 25–35 m,
+		// under the 60 m firing-position range (before GV-12 the fire permission needed 60 m: it drove away to a spot 64 m out first)
+		// 10 m streets: the 5 m wide T-72 has a 2.5 m drivable band (GV-2 clearance 3.75 m) and crawls at 1–3 m/s — the way to a street
+		// mouth takes far longer than the straight-line estimate (before GV-12 the re-search swapped street mouths mid-way)
+		Scen narrow = urban("tac_urban_narrow", vehicle(1, still(185, 105)), 0);
+		narrow.terrain = town(10);
+		narrow.timeLimit = 150.0;
+		l.add(narrow);
+		Scen corner = urban("tac_urban_corner", foot(1, still(130, 105)), 0);
+		corner.tanks.clear();
+		corner.tank(105, 70, ScenarioLib.NORTH);
+		corner.homeX = 105;
+		corner.homeZ = 70;
+		corner.timeLimit = 60.0;
+		l.add(corner);
 		return l;
+	}
+
+	/**
+	 * GV-12 town: open ground (64) with a 200 × 200 m town (x 10..210, z −30..170): blocks 10 m high, streets 12 m wide — east-west at
+	 * z 19..31, 59..71, 99..111, 139..151 and north-south at x 49..61, 99..111, 149..161. The tank starts south of the town in front of
+	 * the x 49..61 street. 12 m, not 10: the T-72 is 5 m wide and the GV-2 clearance (half width + 0.75 m margin + half a cell = 3.75 m)
+	 * leaves a 2.5 m drivable band in a 10 m street — the local sampler then creeps at ~1 m/s (bench 11-03, narrow-street driving is a
+	 * separate GV-2 item on the card).
+	 */
+	static SynthTerrain town() {
+		return town(12);
+	}
+
+	/** The same town with {@code w}-metre streets (centred on z 25, 65, 105, 145 and x 55, 105, 155). */
+	static SynthTerrain town(int w) {
+		SynthTerrain t = new SynthTerrain(-64, -96, 320, 320, ScenarioLib.FORD).setHeight(10, -30, 210, 170, 74.0);
+		int a = w / 2;
+		for (int z : new int[] {25, 65, 105, 145}) t.setHeight(10, z - a, 210, z - a + w, 64.0);
+		for (int x : new int[] {55, 105, 155}) t.setHeight(x - a, -30, x - a + w, 170, 64.0);
+		return t;
+	}
+
+	static Scen urban(String name, Tgt target, long jitter) {
+		Scen s = new Scen(name);
+		s.terrain = town();
+		s.tank(55, -50, ScenarioLib.NORTH).target(target);
+		s.homeX = 55;
+		s.homeZ = -50;
+		s.timeLimit = 120.0;
+		s.jitter = jitter;
+		s.replay = jitter == 0;
+		return s;
 	}
 
 	static Tgt armed(Tgt g, double from, int every, double damage) {
@@ -915,8 +972,8 @@ public final class GroundTacBench {
 		// GV-11
 		double repairT = -1, breakT = -1, coverT = -1, deadT = -1, firstSmokeT = -1, repairX = Double.NaN, repairZ = Double.NaN, movedAfterRepair = 0;
 		int hitsInRepair = 0, hitsAfterCover = 0, shotsAfterRepair = 0, enemyShots = 0, smokeBlocked = 0, hitsAfterSmoke = 0, shotsScreened = 0;
-		double losRegainT = -1, angleSum = 0;
-		int angleTicks = 0, rearTicks = 0, reverseTicks = 0;
+		double losRegainT = -1, angleSum = 0, settledSum = 0;
+		int angleTicks = 0, rearTicks = 0, reverseTicks = 0, settledTicks = 0, standTicks = 0;
 		double[] tickTac = new double[maxTicks];
 		int tickCount = 0;
 		PrintWriter rp = null;
@@ -1201,6 +1258,14 @@ public final class GroundTacBench {
 					if (mode == GroundMode.ENGAGE && Math.abs(gs.speed()) < 0.3 && tc.memory.hasFirePos()) {
 						angleSum += off;
 						angleTicks++;
+						// GV-12: the stance once settled (2 s standing on the spot, the pivot done): the hull is hit and scoots every few seconds
+						// in tac_angle, so angleMean is mostly arrival headings (11-03: a nose-on mutant read 37° there)
+						if (++standTicks >= 40 && Math.abs(gs.yawRate()) < 0.05) {
+							settledSum += off;
+							settledTicks++;
+						}
+					} else {
+						standTicks = 0;
 					}
 					if (mode == GroundMode.BREAK && Math.abs(gs.speed()) > 0.5) {
 						if (off > 100.0) rearTicks++;
@@ -1332,6 +1397,8 @@ public final class GroundTacBench {
 		out(sb, name, "avoids", avoids);
 		out(sb, name, "hitsAfterSmoke", hitsAfterSmoke);
 		out(sb, name, "angleMean", angleTicks > 0 ? angleSum / angleTicks : -1);
+		out(sb, name, "angleSettled", settledTicks > 0 ? settledSum / settledTicks : -1);
+		out(sb, name, "settledTicks", settledTicks);
 		out(sb, name, "rearTicks", rearTicks);
 		out(sb, name, "reverseTicks", reverseTicks);
 		out(sb, name, "shotsScreened", shotsScreened);
@@ -1603,6 +1670,12 @@ public final class GroundTacBench {
 		c(sb, "lane_blocked", !pl.laneClear(pic, 200, 0));
 		pic.mateZ[0] = 20;
 		c(sb, "lane_clear", pl.laneClear(pic, 200, 0));
+		// GV-12 (user 11-03): a second AI left on a reused ship id is a "mate" on our own spot, a hair toward the target — never our lane
+		pic.mateX[0] = 0.05;
+		pic.mateZ[0] = 0.0;
+		c(sb, "lane_own_spot_clear", pl.laneClear(pic, 200, 0));
+		pic.mateX[0] = 3.0;
+		c(sb, "lane_3m_ahead_blocked", !pl.laneClear(pic, 200, 0));
 		return sb.toString();
 	}
 

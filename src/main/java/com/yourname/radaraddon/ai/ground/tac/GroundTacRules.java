@@ -25,6 +25,26 @@ public final class GroundTacRules {
 	public double targetEye = 0.7;
 	public double rangeMax = 380.0, rangePrefer = 300.0, rangeMin = 60.0;
 	/**
+	 * GV-12: the fire permission's own minimum range (m). {@code rangeMin} is where firing positions are chosen in the open; a target that
+	 * turns up closer (a street corner, user 11-03 "巷战") is still shot at — the gunnery refuses a lay its depression cannot reach by itself.
+	 */
+	public double fireMin = 15.0;
+	// ---- GV-12 approach to engage (urban: user 11-03 "不肯主动出击，喜欢爬窝") ----
+	/**
+	 * When no spot round the hull has a gun line to the target, look round the TARGET: {@code approachRays} rays out of it, each followed
+	 * while the ground stays within {@code approachWall} m of the target's ground (a street corridor between houses), candidates on the
+	 * clear part at {@code approachRadii} (and at {@code closeRadii}, under {@code rangeMin}, costing {@code closeCost}), within
+	 * {@code approachRise} m of the hull's or the target's ground (keeps roofs out), scored by travel ({@code approachTravelCost} per m) and
+	 * range; at most {@code approachChecks} candidates get the exact gun-line test per search. Bench tac_urban (11-03, before): parked 80 m
+	 * from the hull behind the houses for 120 s, no shot.
+	 */
+	public int approachRays = 64, approachChecks = 40;
+	public double approachWall = 1.5, approachRise = 6.0, approachTravelCost = 0.02, closeCost = 1.0;
+	public double[] approachRadii = {64.0, 90.0, 120.0, 160.0, 210.0, 270.0, 330.0}, closeRadii = {25.0, 40.0};
+	/** A firing position the nav could not reach is left out of the searches for {@code unreachTtl} ticks within {@code unreachRadius} m. */
+	public int unreachTtl = 1200;
+	public double unreachRadius = 10.0;
+	/**
 	 * GV-7: the hull counts as on its firing position within this radius (m); candidates keep {@code rangeMin} plus this from the target, so
 	 * a hull that stops anywhere on the spot is still outside the minimum range (a spot on the 60 m ring parked the hull at 58 m: no shot).
 	 */
@@ -87,10 +107,14 @@ public final class GroundTacRules {
 	public int backStall = 60;
 	/**
 	 * Screen geometry = the mod's smoke grenade (SmokelauncherammogoEntity → cloud → OpticalSmokeVolume: radius 8, centre 2 m over the
-	 * burst, 320 ticks): clouds per salvo, distance toward the threat, spacing across, radius, centre height, flight time to the burst, life.
+	 * cloud, 320 ticks): clouds per salvo (GV-12 bench 11-03: four 8 m apart leave the centre line open until the clouds pass 4 m,
+	 * 15 ticks; five 7 m apart make a 44 m wall that hides the tank's own gun line past the 18 m sidestep — tac_angle side-on 94°,
+	 * tac_smoke_repair hit twice while repairing; three stay), distance toward the threat, spacing across, radius, the air burst over the ground
+	 * ({@code smokeBurst}; GroundSmokeWorld fuses the grenade to burst there), the sphere centre over the ground (the cloud entity stands
+	 * on the block the burst is in, floor(ground + 1.5) = ground + 1 on flat ground, and the sphere is 2 m over it), flight time, life.
 	 */
 	public int smokePuffs = 3, smokeLife = 320, smokeDelay = 20;
-	public double smokeDist = 25.0, smokeSpacing = 9.0, smokeRadius = 8.0, smokeLift = 2.0;
+	public double smokeDist = 25.0, smokeSpacing = 9.0, smokeRadius = 8.0, smokeBurst = 1.5, smokeLift = 3.0;
 	/** "Under fire": a hit within this many ticks. */
 	public int underFireTicks = 100;
 	/** Track repair: work ticks (15 s), and the quiet needed since the last hit for the work to go on (a hit stops the crew). */

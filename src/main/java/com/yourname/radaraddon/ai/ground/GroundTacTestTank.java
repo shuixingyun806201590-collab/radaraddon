@@ -14,4 +14,11 @@ public final class GroundTacTestTank {
 	public int missing;
 	public double x, y, z;
 	public String why = "造车中";
+	/** GV-12: its ship id went to a newer hull (TAOV pool reuse): removed at the start of the next tick. */
+	public boolean dead;
+	/** Last mode logged. */
+	public com.yourname.radaraddon.ai.ground.tac.GroundMode lastMode;
+	/** Shots counted at the last check, and since when the current target has been held without one (-1 = not quiet). */
+	public int lastShots;
+	public long quietSince = -1;
 }

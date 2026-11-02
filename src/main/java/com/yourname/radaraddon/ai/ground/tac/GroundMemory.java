@@ -130,6 +130,7 @@ public final class GroundMemory {
 	public double backBest;
 
 	public void clearFirePos() {
+		firePosApproach = false;
 		angleSide = 0;
 		backCommit = false;
 		firePosX = Double.NaN;
@@ -142,5 +143,22 @@ public final class GroundMemory {
 
 	public boolean hasFirePos() {
 		return !Double.isNaN(firePosX);
+	}
+
+	// ---- GV-12 approach to engage ----
+	/** The firing position came from the search round the target (driving there = closing with the enemy); approaches made (report). */
+	public boolean firePosApproach;
+	public int approaches;
+	/** Spots the nav could not reach (ring of 4): skipped by the searches until {@code unreachUntil}. */
+	public final double[] unreachX = new double[4], unreachZ = new double[4];
+	public final long[] unreachUntil = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
+	public int unreachNext, unreachable;
+
+	public void markUnreachable(double x, double z, long until) {
+		unreachX[unreachNext] = x;
+		unreachZ[unreachNext] = z;
+		unreachUntil[unreachNext] = until;
+		unreachNext = (unreachNext + 1) % unreachX.length;
+		unreachable++;
 	}
 }

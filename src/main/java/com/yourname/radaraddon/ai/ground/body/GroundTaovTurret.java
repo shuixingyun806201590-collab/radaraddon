@@ -38,6 +38,12 @@ public final class GroundTaovTurret {
 	private GroundTaovTurret() {
 	}
 
+	/** GV-12: the mount's gun is assembled already (its blocks are in the CBC contraption, not over the mount). */
+	public static boolean isAssembled(ServerLevel yard, BlockPos mount) {
+		BlockEntity be = ExistingBlockEntities.get(yard, mount);
+		return be instanceof ICannonAccess acc && acc.taov$isAssembled();
+	}
+
 	/** null = the gun is assembled (companion and mass steps are logged, not required); else why it is not. */
 	@Nullable
 	public static String bringUp(ServerLevel yard, Object ship, BlockPos mount, long shipId) {

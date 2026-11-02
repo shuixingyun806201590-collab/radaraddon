@@ -37,11 +37,18 @@ final class GroundTankAdopt {
 		if (yard == null) yard = level;
 		BlockPos mount = GroundTankBuild.findMountPublic(yard, best);
 		if (mount == null) return "!船 " + sid + " 里没有 CBC 炮座";
+		String graft = "";
+		if (!com.yourname.radaraddon.ai.ground.body.GroundTurretGraft.gunPresent(yard, mount) && !GroundTaovTurret.isAssembled(yard, mount)) {
+			// GV-12: a hull saved by ai_schematic with the turret assembled has none: the reference turret goes back on first
+			String g = com.yourname.radaraddon.ai.ground.body.GroundTurretGraft.graft(yard, mount);
+			if (g.startsWith("!")) return "!蓝图里没有炮塔，参考炮塔也装不上：" + g.substring(1);
+			graft = "（蓝图里没有炮塔，已按随包 T72 补上：" + g + "）";
+		}
 		String why = GroundTaovTurret.bringUp(yard, best, mount, sid);
 		if (why != null) {
-			return "!炮座没组装起来：" + why;
+			return "!炮座没组装起来：" + why + graft;
 		}
 		GroundGunRegistry.attach(level, sid, mount, GroundTankSpawner.blueprint(level, "t72"));
-		return "GV-9：船 " + sid + " 的炮交给 GV-3（炮座 " + mount.toShortString() + "）；/radar_gv3 target me 试瞄，/radar_ai ground goto 开车";
+		return "GV-9：船 " + sid + " 的炮交给 GV-3（炮座 " + mount.toShortString() + "）" + graft + "；/radar_gv3 target me 试瞄，/radar_ai ground goto 开车";
 	}
 }

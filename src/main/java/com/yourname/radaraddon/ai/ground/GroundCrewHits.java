@@ -68,6 +68,11 @@ public final class GroundCrewHits {
 		h.fromZ = fromZ;
 	}
 
+	/** GV-12: the hull went back to TAOV's pool; its id comes back on another hull. */
+	public static void forget(long shipId) {
+		HITS.remove(shipId);
+	}
+
 	/** Last hit on this ship; null = none recorded. */
 	public static GroundCrewHit get(long shipId) {
 		return HITS.get(shipId);

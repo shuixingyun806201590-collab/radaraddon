@@ -34,9 +34,11 @@ SINGLE = ["tac_still_1", "tac_moving_1", "tac_cover_1", "tac_vehicle_1", "tac_hu
 CREW = ["tac_repair", "tac_smoke_repair", "tac_repair_underfire", "tac_break", "tac_break_dry", "tac_enemy_smoke", "tac_angle", "tac_reverse"]
 # GV-11 (user 11-02): MC terrain rises in 1 m block steps
 BLOCKY = ["tac_hulldown_blocky", "tac_highground_blocky"]
+# GV-12 (user 11-03 "巷战里主动性很低，不肯主动出击，喜欢爬窝"): a town of 12 m streets between 10 m blocks
+URBAN = ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot", "tac_urban_corner", "tac_urban_narrow"]
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
-SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"]
+SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN
 ALL = SHOOTING + ["tac_exempt", "tac_heli_high"] + CREW + BLOCKY
 GATES = [
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
@@ -131,6 +133,19 @@ GATES = [
     ("tac_break_dry", "coverT", ">=", 0, "没烟：退到墙后掩蔽"),
     ("tac_break_dry", "hitsAfterCover", "<=", 0, "墙后不再挨打"),
     ("tac_break_dry", "deadT", "<=", -1, "没烟靠地形也活到最后"),
+    # GV-12 measured after the hull settled on its spot (angleMean is mostly arrival headings in this hit-and-scoot duel)
+    ("tac_angle", "angleSettled", ">=", 15.0, "站定后车体斜置 ≥ 15°（正对威胁的变异读 0°）"),
+    ("tac_angle", "angleSettled", "<=", 40.0, "站定后斜置 ≤ 40°"),
+    # GV-12 urban (before: 120 s parked behind the houses 80 m from the target, no shot)
+    *[(s, "firstShotT", "<=", 70.0, "巷战：70 s 内开进有射界的街口打出第一发（11-03 前 120 s 一发未打）") for s in ["tac_urban", "tac_urban_j3", "tac_urban_duel"]],
+    *[(s, "hits", ">=", 3, "巷战：命中 ≥ 3") for s in ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot"]],
+    *[(s, "minShotRange", ">=", 40.0, "在街口打，不开进敌人那条街贴脸") for s in ["tac_urban", "tac_urban_j3", "tac_urban_duel"]],
+    ("tac_urban_duel", "deadT", "<=", -1, "巷战对射活到最后"),
+    ("tac_urban_foot", "firstShotT", "<=", 45.0, "侧街里的步兵：45 s 内找到那条街的射界"),
+    ("tac_urban_corner", "firstShotT", "<=", 20.0, "拐角 25 m 的目标：20 s 内开火（不先开到 60 m 外）"),
+    ("tac_urban_corner", "hits", ">=", 2, "拐角近距命中 ≥ 2"),
+    ("tac_urban_narrow", "firstShotT", "<=", 140.0, "10 m 窄街（5 m 宽车爬行）：140 s 内打到（窄街驾驶另开卡）"),
+    ("tac_urban_narrow", "hits", ">=", 2, "窄街命中 ≥ 2"),
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -166,9 +181,18 @@ MUTANTS = [
     ("不往烟里打（等烟散）", "GroundPlanner.java", "			o.fire = true;\n			m.smokeFire++;", "			o.fire = false;\n			m.smokeFire++;", "tac_enemy_smoke",
      [("tac_enemy_smoke", "shotsScreened"), ("tac_enemy_smoke", "hitsAfterSmoke")]),
     ("不斜置（车头正对威胁）", "GroundPlanner.java", "double want = wrap(b + m.angleSide * rules.angleOffset);", "double want = b;", "tac_angle",
-     [("tac_angle", "angleMean")]),
+     [("tac_angle", "angleMean"), ("tac_angle", "angleSettled")]),
     ("不倒车（掉头开走）", "GroundPlanner.java", "m.backCommit = canBackTo(p, drv, x, z);", "m.backCommit = false;", "tac_reverse",
      [("tac_reverse", "reverseTicks"), ("tac_reverse", "rearTicks")]),
+    # GV-12
+    ("不绕到目标侧找射界（只搜本车周围）", "GroundPlanner.java", "} else if (firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, avoidX, avoidZ, avoidR)) {",
+     "} else if (false) {", "tac_urban,tac_urban_foot", [("tac_urban", "firstShotT"), ("tac_urban", "hits"), ("tac_urban_foot", "firstShotT")]),
+    ("开火许可仍卡 60 m", "GroundPlanner.java", "boolean inReach = r <= reach && r >= rules.fireMin;", "boolean inReach = r <= reach && r >= rules.rangeMin;",
+     "tac_urban_corner", [("tac_urban_corner", "firstShotT"), ("tac_urban_corner", "hits")]),
+    ("本车位置的“友车”也挡射界（重复 AI）", "GroundPlanner.java", "if (mx * mx + mz * mz < MATE_SELF * MATE_SELF) continue;", "", "tac_still_1",
+     [("unit", "lane_own_spot_clear")]),
+    ("挨打换位落到接敌搜索也“一看见就停”（换不了位）", "GroundPlanner.java", "				m.firePosApproach = !scoot;", "				m.firePosApproach = true;", "tac_urban_duel",
+     [("tac_urban_duel", "minShotRange")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]
@@ -205,14 +229,19 @@ def run_mutant(javac, java, mut):
     text = src.read_text(encoding="utf-8")
     if text.count(old) != 1:
         return False, f"mutation anchor not found once ({text.count(old)})"
+    unit = [k for sc, k in expect if sc == "unit"]
     with tempfile.TemporaryDirectory(prefix="radar-tac-mut-") as folder:
         mf = Path(folder) / Path(fname).name
         mf.write_text(text.replace(old, new), encoding="utf-8")
         try:
-            out = compile_and_run(javac, java, folder, "scenarios", only, {Path(fname).name: mf})
+            out = compile_and_run(javac, java, folder, "unit" if unit else "scenarios", None if unit else only, {Path(fname).name: mf})
         except subprocess.CalledProcessError as e:
             return True, "compile/run failed (counts as caught): " + (e.stderr or "")[-200:]
-    metrics, _ = chain.parse(out)
+    metrics, conv = chain.parse(out)
+    if unit:
+        # GV-12: a mutant of a unit-checked rule must turn that unit check to 0
+        bad = [k for k in unit if conv.get(k) != 1]
+        return bool(bad), ("unit " + ", ".join(bad) + " failed") if bad else "NOT CAUGHT: unit " + ", ".join(unit) + " still 1"
     gates = [g for g in GATES if (g[0], g[1]) in expect]
     _, fails = chain.check(metrics, gates, limit_time=False)
     return bool(fails), "; ".join(fails[:3]) if fails else "NOT CAUGHT: " + ", ".join(f"{s}.{k}={metrics.get(s, {}).get(k)}" for s, k in expect)
