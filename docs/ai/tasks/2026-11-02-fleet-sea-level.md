@@ -38,7 +38,7 @@
 - 游戏内检查（交整合）：海上锁 TAOV 船发射 Oniks/Kh-32，`[MissileRadarAim]` pos y 不再 >150；`[fleet-burst]` 不再出现 shipAt=0 且 y<63 的结束；悬空船（center y>110）仍能命中；山区（未加载远山）是否撞山见第 7 段。
 
 ## 5 自检
-- [x] 已推送：见第 6 段
+- [x] 已推送：fix/fleet-sea-level@8fff70de（本行补记在后续提交）
 - [ ] 编译通过：**未跑**（容器无游戏库）；javac 桩编译 FleetTerrainCourse/Avoidance 通过（test_fleet_sea_level、test_fleet_flight 编译生产 FleetTerrainCourse）
 - [x] 相关测试：test_fleet_sea_level 256/256+3 变异杀；test_fleet_flight PASS；test_game_scale_missiles PASS（322708）；test_named_aam_damage 0 failing；test_rack_launch_seat PASS；test_new_fleet_weapons 111/0；test_fleet_stages PASS（修了桩文件表缺 FleetRackKinds/S25OPhysics，基线即失败）
 - [x] 回归测试在旧代码上失败（变异 1 = 基线代码，69/256）
