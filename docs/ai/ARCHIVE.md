@@ -8,3 +8,4 @@
 以后的已完成任务按月归档到 `tasks/archive/`，日常交接只保留待验项和最近 3 条结果。
 2026-10-14 弹药已交付条目：[handoff-completed](archive/2026-10-14-handoff-completed.md)。部署身份：[deploy-log](deploy-log.md)。
 交接"最近结果"滚出的条目：[handoff-results](archive/2026-10-27-handoff-results.md)。
+2026-11-02 整合会话旧条目：[handoff-archive](archive/2026-11-02-handoff-archive.md)。
