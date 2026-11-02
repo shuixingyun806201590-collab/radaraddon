@@ -66,6 +66,7 @@ public final class CityChecks {
 
     static void run(CityParams p, File previews) throws Exception {
         siting(p, p.mutation == MUT_SITE_IGNORE_AVOID);
+        cityThree(p);
         for (Scene s : scenes()) {
             long t0 = System.nanoTime();
             CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, 1234);
@@ -184,6 +185,32 @@ public final class CityChecks {
         check(ok && b != null && a[0] == b[0] && a[1] == b[1], "CITY-2 site is the same each time");
     }
 
+    /**
+     * CITY-3 planning on a snapshot: the main street starts where the road ends (outside the disc) at the road's level; columns the
+     * virtual run found blocked get nothing; a snapshot plans the same town twice.
+     */
+    static void cityThree(CityParams p) {
+        Scene s = scenes().get(0);
+        CityHeights hts = new CityHeights(s.cx - CityHeights.span(p.radius) / 2, s.cz - CityHeights.span(p.radius) / 2, CityHeights.span(p.radius), 63);
+        for (int x = hts.x0; x < hts.x0 + hts.size; x++) for (int z = hts.z0; z < hts.z0 + hts.size; z++) hts.set(x, z, s.ground(x, z), s.water(x, z));
+        int rx = s.cx - p.radius - 6, rz = s.cz, ry = s.ground(rx, rz);
+        CityPlan a = CityPlanner.plan(hts, p, s.cx, s.cz, rx, rz, ry, 99);
+        boolean meets = !a.streets.isEmpty() && Math.hypot(a.streets.get(0).x[0] - rx, a.streets.get(0).z[0] - rz) < 1.5 && a.streets.get(0).level[0] == ry && a.streetLevel(rx, rz) != null && a.streetLevel(rx, rz) == ry;
+        check(meets, "CITY-3 the main street starts where the road ends, at its level (" + (a.streets.isEmpty() ? "no street" : String.format("%.0f,%.0f lev %d", a.streets.get(0).x[0], a.streets.get(0).z[0], a.streets.get(0).level[0])) + " vs " + rx + "," + rz + " lev " + ry + ")");
+        // someone's house on the main street half way in: its columns blocked, planned again
+        CityPlan.Street m = a.streets.isEmpty() ? null : a.streets.get(0);
+        if (m != null) {
+            int hx = (int) Math.round(m.x[m.n() / 3]), hz = (int) Math.round(m.z[m.n() / 3]);
+            for (int x = hx - 4; x <= hx + 4; x++) for (int z = hz - 4; z <= hz + 4; z++) hts.blocked.add(CityPlan.cell(x, z));
+        }
+        CityPlan b = CityPlanner.plan(hts, p, s.cx, s.cz, rx, rz, ry, 99);
+        int[] onBlocked = {0};
+        b.forEach((x, y, z, id) -> { if (hts.blocked(x, z)) onBlocked[0]++; });
+        check(!b.streets.isEmpty() && onBlocked[0] == 0, "CITY-3 nothing planned on columns the virtual run found blocked (" + onBlocked[0] + " blocks)");
+        CityPlan c = CityPlanner.plan(hts, p, s.cx, s.cz, rx, rz, ry, 99);
+        check(hash(b) == hash(c), "CITY-3 a saved snapshot plans the same town again");
+    }
+
     static long hash(CityPlan plan) {
         long[] h = {1125899906842597L};
         plan.forEach((x, y, z, id) -> h[0] = h[0] * 31 + (((long) x * 73856093) ^ ((long) y * 19349663) ^ ((long) z * 83492791) ^ id.hashCode()));
@@ -207,8 +234,8 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

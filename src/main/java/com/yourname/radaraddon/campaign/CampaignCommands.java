@@ -19,6 +19,7 @@ public final class CampaignCommands {
         .then(Commands.literal("debug").requires(s->s.hasPermission(2)).executes(c->CampaignDebug.report(c.getSource())))
         .then(CampaignVillageCommands.node()) // 节点建筑群位置与施工进度（10-31），仅 OP
         .then(CampaignRoadCommands.node()) // 控制区路网（RD-1）：status / plan / build / preview / undo / png，仅 OP
+        .then(CampaignCities.node()) // CITY-3 城镇：status / undo，仅 OP
         .then(Commands.literal("raid").executes(c->{c.getSource().sendSuccess(()->Component.literal(CampaignRaids.playerView(c.getSource().getServer())),false);return 1;}))
         .then(Commands.literal("status").requires(s->s.hasPermission(2)).executes(c->status(c.getSource())))
         .then(Commands.literal("pause").requires(s->s.hasPermission(2)).executes(c->pause(c.getSource(),true)))

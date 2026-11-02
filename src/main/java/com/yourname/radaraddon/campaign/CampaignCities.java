@@ -53,8 +53,37 @@ public final class CampaignCities {
         for (int zone = 0; zone < ZONES; zone++) {
             if (cd.sited(zone)) continue;
             site(l, d, cd, zone);
-            return;   // one zone, one candidate per call
+            break;    // one zone, one candidate per call
         }
+    }
+
+    /** CITY-3: preparation and construction every tick (blocks per tick from config city_blocks_tick, shared by the zones). */
+    @SubscribeEvent
+    public static void build(TickEvent.LevelTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
+        if (!CampaignProtection.active(l)) return;
+        CampaignSavedData d = CampaignSavedData.get(l);
+        if (!d.initialized || d.regions.size() != ZONES) return;
+        CampaignCityData cd = CampaignCityData.get(l);
+        int budget = (int) Math.max(1, d.config.get("city_blocks_tick"));
+        for (int k = 0; k < ZONES && budget > 0; k++) {
+            int zone = (int) ((l.getGameTime() + k) % ZONES);
+            if (!enabled(d) && !CampaignCityBuild.undoing(zone)) continue;   // cities off: nothing is prepared or built (undo still runs)
+            budget -= CampaignCityBuild.tick(l, d, cd, zone, budget);
+        }
+    }
+
+    @SubscribeEvent
+    public static void save(net.minecraftforge.event.level.LevelEvent.Save e) {
+        if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) CampaignCityBuild.save(l);
+    }
+
+    /** /campaign cities status | undo <zone> (OP). */
+    static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> node() {
+        return net.minecraft.commands.Commands.literal("cities").requires(s -> s.hasPermission(2))
+            .then(net.minecraft.commands.Commands.literal("status").executes(c -> { for (String line : CampaignCityBuild.status(c.getSource().getServer().overworld()).split("\n")) c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(line), false); return 1; }))
+            .then(net.minecraft.commands.Commands.literal("undo").then(net.minecraft.commands.Commands.argument("zone", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3))
+                .executes(c -> { String r = CampaignCityBuild.undo(c.getSource().getServer().overworld(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "zone")); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })));
     }
 
     private static void site(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone) {
@@ -115,5 +144,6 @@ public final class CampaignCities {
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent e) {
         for (int z = 0; z < ZONES; z++) { CANDIDATES[z] = null; NEXT[z] = 0; BEST[z] = 0; BEST_AT[z] = null; }
+        CampaignCityBuild.clear();
     }
 }

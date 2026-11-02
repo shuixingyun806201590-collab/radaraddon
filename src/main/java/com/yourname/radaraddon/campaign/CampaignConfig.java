@@ -65,7 +65,7 @@ public final class CampaignConfig {
         // 10-31 用户：默认关（避免卡服），/campaign config ground_ai 1 打开。
         Map.entry("ground_ai",0d),
         // CITY-2/3（PL-009，用户 11-02 定默认关）：cities=1 每个控制区选一处城址并接入路网（施工见 CITY-3）。
-        Map.entry("cities",0d));
+        Map.entry("cities",0d),Map.entry("city_blocks_tick",128d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -99,7 +99,7 @@ public final class CampaignConfig {
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers")||key.equals("shell_limit")||key.equals("shell_period"))&&value!=Math.floor(value))return false;
         if(key.equals("pm_feel")&&value>1)return false;
         if(key.equals("shell")&&value>1||key.equals("shell_limit")&&value>24||key.equals("shell_period")&&value>20)return false;
-        if((key.equals("roads")||key.equals("cities"))&&value>1||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
+        if((key.equals("roads")||key.equals("cities"))&&value>1||key.equals("city_blocks_tick")&&(value>4000||value!=Math.floor(value))||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
         if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }

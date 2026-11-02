@@ -210,7 +210,7 @@ public final class CampaignRoads {
         if (out.isEmpty()) return out;
         // CITY-2: the zone's city, once sited (cities on)
         CampaignCityData cities = CampaignCityData.get(l);
-        if (CampaignCities.enabled(d) && cities.sited(zone)) out.add(new RoadVertex(CampaignCities.CITY_ID + zone, cities.x[zone], cities.z[zone], RoadVertex.CITY));
+        if (CampaignCities.enabled(d) && cities.vertex(zone)) out.add(new RoadVertex(CampaignCities.CITY_ID + zone, cities.x[zone], cities.z[zone], RoadVertex.CITY));
         CampaignRegion r = d.regions.get(zone);
         var spawn = l.getSharedSpawnPos();
         double best = Double.MAX_VALUE, gx = 0, gz = 0, cx = 0, cz = 0;
@@ -233,7 +233,7 @@ public final class CampaignRoads {
         // CITY-2: a sited city is a fixed footprint: its road stops at the city edge (the vertex apron grows to the disc), every
         // other road goes round it
         CampaignCityData cities = CampaignCityData.get(l);
-        if (CampaignCities.enabled(d) && cities.sited(zone)) a.nodeObstacles.add(new double[]{cities.x[zone], cities.z[zone], cities.radius[zone] + 4});
+        if (CampaignCities.enabled(d) && cities.vertex(zone)) a.nodeObstacles.add(new double[]{cities.x[zone], cities.z[zone], cities.radius[zone] + 4});
         for (var h : r.exclusions) a.circle(h.x, h.z, h.y);
         for (var ruin : d.ruins) a.circle(ruin.x, ruin.z, ruin.y);
         for (double[] o : OBSTACLES[zone]) {

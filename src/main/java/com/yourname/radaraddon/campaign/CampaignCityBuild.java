@@ -1,0 +1,303 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.city.CityHeights;
+import com.yourname.radaraddon.campaign.city.CityPlan;
+import com.yourname.radaraddon.campaign.city.CityPlanner;
+import com.yourname.radaraddon.campaign.road.RoadEdge;
+import com.yourname.radaraddon.campaign.road.RoadGraph;
+import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
+import com.yourname.radaraddon.campaign.road.RoadKind;
+import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
+import com.yourname.radaraddon.munition.terrain.LeasePurpose;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * CITY-3 (PL-009): builds a sited city, the RD-4 way. Once the road to the city is fixed (started or verified), and a player is
+ * near: the city's chunks are borrowed (short leases, a few a tick), the real ground read into a snapshot, the city planned on
+ * it on a worker thread, and the plan run virtually against the real blocks; columns with someone's block (a player's build, a
+ * village, a protected area) are blocked and the city planned again round them (up to 3 times). Then the snapshot is saved and
+ * the plan never changes: blocks are written chunk by chunk where chunks are loaded near players, a few per tick, every change
+ * journaled for {@code /campaign cities undo}. A block someone placed meanwhile is left alone.
+ */
+final class CampaignCityBuild {
+    static final int ZONES = CampaignRoadData.ZONES;
+    /** Main-thread work per tick: a time budget (the user is wary of server stalls), with a count cap as a backstop. */
+    static final long TICK_NANOS = 2_000_000L;
+    static final int SNAPSHOT_PER_TICK = 4096, VERIFY_PER_TICK = 6000, MAX_ATTEMPTS = 3;
+    /** A player this close to the city centre (beyond its radius) starts its preparation. */
+    static final int NEAR = 160;
+
+    private static final CampaignCityWork[] WORK = new CampaignCityWork[ZONES];
+    private static final UUID[] OWNERS = new UUID[ZONES];
+    private static final CampaignRoadJournal[] JOURNALS = new CampaignRoadJournal[ZONES];
+    private static final boolean[] UNDO = new boolean[ZONES];
+    private static final Map<String, BlockState> STATES = new HashMap<>();
+    private static java.util.concurrent.ExecutorService pool;
+
+    private CampaignCityBuild() {}
+
+    static CampaignRoadJournal journal(ServerLevel l, int zone) {
+        if (JOURNALS[zone] == null) JOURNALS[zone] = new CampaignRoadJournal(100 + zone);   // own file zone-10z.bin beside the road journals
+        JOURNALS[zone].load(l);
+        return JOURNALS[zone];
+    }
+
+    private static CampaignCityWork work(int zone) {
+        if (WORK[zone] == null) {
+            WORK[zone] = new CampaignCityWork();
+            OWNERS[zone] = UUID.nameUUIDFromBytes(("radaraddon-city-" + zone).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        return WORK[zone];
+    }
+
+    /** One step for one zone (called by CampaignCities on the server thread). Returns blocks written. */
+    static int tick(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone, int budget) {
+        if (UNDO[zone]) {
+            CampaignRoadJournal j = journal(l, zone);
+            int n = j.undo(l, budget);
+            if (j.size() == 0) { UNDO[zone] = false; cd.state[zone] = CampaignCityData.UNDONE; cd.setDirty(); RadarAddonMod.LOGGER.info("Campaign city of zone {} removed", zone); }
+            return n;
+        }
+        int st = cd.state[zone];
+        if (st != CampaignCityData.SITED && st != CampaignCityData.BUILDING) return 0;
+        CampaignCityWork w = work(zone);
+        if (st == CampaignCityData.BUILDING) return build(l, cd, zone, w, budget);
+        return prepare(l, d, cd, zone, w);
+    }
+
+    // ------------------------------------------------------------------ preparation
+
+    private static int prepare(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone, CampaignCityWork w) {
+        int r = cd.radius[zone], size = CityHeights.span(r), x0 = cd.x[zone] - size / 2, z0 = cd.z[zone] - size / 2;
+        switch (w.phase) {
+            case 0: {
+                if (!near(l, cd.x[zone], cd.z[zone], r + NEAR)) return 0;
+                int[] entry = roadEnd(l, zone, cd);
+                if (entry == null) return 0;                         // the road to the city is not fixed yet
+                cd.ex[zone] = entry[0]; cd.ez[zone] = entry[1]; cd.ey[zone] = entry[2];
+                w.heights = new CityHeights(x0, z0, size, l.getSeaLevel());
+                w.attempts = 0; w.snapX = 0; w.phase = 1; w.since = l.getGameTime();
+                return 0;
+            }
+            case 1: {                                                // borrow every chunk of the square once (renewed every 20 ticks), wait until all are loaded
+                if (!w.requested) { lease(l, zone, x0, z0, size); w.requested = true; }
+                else renew(l, zone, x0, z0, size);
+                boolean ready = true;
+                for (int cx = x0 >> 4; cx <= (x0 + size - 1) >> 4 && ready; cx++)
+                    for (int cz = z0 >> 4; cz <= (z0 + size - 1) >> 4 && ready; cz++)
+                        if (l.getChunkSource().getChunkNow(cx, cz) == null) ready = false;
+                if (ready) w.phase = 2;
+                else if (l.getGameTime() - w.since > 6000) { reset(l, zone, w); RadarAddonMod.LOGGER.info("Campaign city zone {}: chunks did not load in 5 minutes; tries again later", zone); }
+                return 0;
+            }
+            case 2: {                                                // the real ground, a slice a tick
+                renew(l, zone, x0, z0, size);
+                CampaignRoadGround ground = new CampaignRoadGround(l);
+                BlockPos.MutableBlockPos p = w.pos;
+                int done = 0;
+                long t0 = System.nanoTime();
+                while (w.snapX < size * size && done < SNAPSHOT_PER_TICK && ((done & 63) != 0 || System.nanoTime() - t0 < TICK_NANOS)) {
+                    int x = x0 + w.snapX / size, z = z0 + w.snapX % size;
+                    w.snapX++; done++;
+                    int floor = ground.floor(x, z), water = Integer.MIN_VALUE;
+                    if (!l.getFluidState(p.set(x, floor, z)).isEmpty()) { int y = floor; while (y < l.getMaxBuildHeight() - 1 && !l.getFluidState(p.set(x, y + 1, z)).isEmpty()) y++; water = y; }
+                    w.heights.set(x, z, floor - 1, water);
+                }
+                if (w.snapX >= size * size) startPlan(cd, zone, w);
+                return 0;
+            }
+            case 3: {
+                renew(l, zone, x0, z0, size);
+                if (!w.future.isDone()) return 0;
+                try { w.unpack(w.future.get()); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} planning failed: {}", zone, ex.toString()); reset(l, zone, w); return 0; }
+                w.verifyAt = 0; w.blockedSome = false; w.phase = 4;
+                return 0;
+            }
+            case 4: {                                                // virtual run against the real blocks
+                renew(l, zone, x0, z0, size);
+                CampaignRoadGround ground = new CampaignRoadGround(l);
+                int end = Math.min(w.ox.length, w.verifyAt + VERIFY_PER_TICK), i = w.verifyAt;
+                long t0 = System.nanoTime();
+                for (; i < end && ((i & 63) != 0 || System.nanoTime() - t0 < TICK_NANOS); i++) {
+                    if (ground.classify(w.ox[i], w.oy[i], w.oz[i]) != RoadGroundProbe.KEEP) continue;
+                    w.pos.set(w.ox[i], w.oy[i], w.oz[i]);
+                    if (!CampaignRoads.placedByRoads(l, w.pos, l.getBlockState(w.pos))) w.blockedSome |= w.heights.blocked.add(CityPlan.cell(w.ox[i], w.oz[i]));
+                }
+                w.verifyAt = i;
+                if (w.verifyAt < w.ox.length) return 0;
+                if (w.blockedSome && ++w.attempts < MAX_ATTEMPTS) {
+                    RadarAddonMod.LOGGER.info("Campaign city zone {}: virtual run met {} kept columns; planned again round them ({}/{})", zone, w.heights.blocked.size(), w.attempts, MAX_ATTEMPTS);
+                    startPlan(cd, zone, w);
+                    return 0;
+                }
+                cd.heights[zone] = w.heights;
+                cd.doneChunks[zone].clear();
+                cd.state[zone] = CampaignCityData.BUILDING;
+                cd.setDirty();
+                AmmoChunkLeases.release(l, OWNERS[zone]);
+                w.phase = 5;
+                RadarAddonMod.LOGGER.info("Campaign city zone {} planned for good: {} houses, {} blocks, {} kept columns left out", zone, w.plan.houses.size(), w.ox.length, w.heights.blocked.size());
+                w.requested = false;
+                return 0;
+            }
+            default: return 0;
+        }
+    }
+
+    private static void startPlan(CampaignCityData cd, int zone, CampaignCityWork w) {
+        CityHeights h = w.heights;
+        int x = cd.x[zone], z = cd.z[zone], ex = cd.ex[zone], ez = cd.ez[zone], ey = cd.ey[zone];
+        long seed = cd.seed[zone];
+        w.future = CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, CampaignCities.PARAMS, x, z, ex, ez, ey, seed), pool());
+        w.phase = 3;
+    }
+
+    /** The road's end at the city: the built centreline point of the city's edge nearest the centre, outside the disc; null until that
+     *  edge is fixed (started, or verified by the virtual run). {x, z, paved y}. */
+    static int[] roadEnd(ServerLevel l, int zone, CampaignCityData cd) {
+        RoadGraph g = CampaignRoadData.get(l).graphs[zone];
+        if (g == null) return null;
+        int id = CampaignCities.CITY_ID + zone;
+        int[] best = null;
+        double bd = Double.MAX_VALUE;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable() || (e.a != id && e.b != id) || !CampaignRoadVerify.allowed(zone, e)) continue;
+            for (int i = 0; i < e.px.length; i++) {
+                if (!RoadKind.built(e.kind[i]) || e.kind[i] == RoadKind.APRON) continue;
+                double dd = Math.hypot(e.px[i] - cd.x[zone], e.pz[i] - cd.z[zone]);
+                if (dd < bd) { bd = dd; best = new int[]{e.px[i], e.pz[i], e.py[i] - 1}; }
+            }
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------------ building
+
+    private static int build(ServerLevel l, CampaignCityData cd, int zone, CampaignCityWork w, int budget) {
+        if (w.phase != 5 || w.plan == null) {
+            if (w.phase == 3 && w.future != null) {               // a building city re-plans from its saved snapshot after a restart
+                if (!w.future.isDone()) return 0;
+                try { w.unpack(w.future.get()); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} re-plan failed: {}", zone, ex.toString()); return 0; }
+                w.phase = 5;
+            } else {
+                w.heights = cd.heights[zone];
+                startPlan(cd, zone, w);
+                return 0;
+            }
+        }
+        if (l.players().isEmpty()) return 0;
+        long now = l.getGameTime();
+        if (now - w.orderedAt >= 20) {                            // nearest chunks first, re-sorted once a second
+            w.order.sort(java.util.Comparator.comparingDouble(c -> nearest(l, ChunkPos.getX(c) * 16 + 8, ChunkPos.getZ(c) * 16 + 8)));
+            w.orderedAt = now;
+        }
+        CampaignRoadJournal j = journal(l, zone);
+        CampaignRoadGround ground = new CampaignRoadGround(l);
+        boolean[] done = {false};
+        int written = 0;
+        for (long c : w.order) {
+            if (written >= budget) break;
+            if (cd.doneChunks[zone].contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
+            written += w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done);
+            if (done[0]) { cd.doneChunks[zone].add(c); cd.setDirty(); }
+        }
+        if (cd.doneChunks[zone].size() >= w.byChunk.size()) {
+            cd.state[zone] = CampaignCityData.BUILT;
+            cd.setDirty();
+            RadarAddonMod.LOGGER.info("Campaign city of zone {} complete ({} blocks journaled)", zone, j.size());
+        }
+        return written;
+    }
+
+    /** Block state from a plan string ("minecraft:oak_stairs[facing=north,half=bottom]"); stone bricks if it cannot be read. */
+    static BlockState state(String id) {
+        return STATES.computeIfAbsent(id, s -> {
+            try { return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), s, false).blockState(); }
+            catch (Exception bad) { RadarAddonMod.LOGGER.warn("Campaign city: unknown block {} ({}), stone bricks instead", s, bad.getMessage()); return Blocks.STONE_BRICKS.defaultBlockState(); }
+        });
+    }
+
+    // ------------------------------------------------------------------ helpers, commands
+
+    private static void renew(ServerLevel l, int zone, int x0, int z0, int size) {
+        if (l.getGameTime() % 20 == 0) lease(l, zone, x0, z0, size);
+    }
+
+    private static void lease(ServerLevel l, int zone, int x0, int z0, int size) {
+        for (int cx = x0 >> 4; cx <= (x0 + size - 1) >> 4; cx++)
+            for (int cz = z0 >> 4; cz <= (z0 + size - 1) >> 4; cz++)
+                AmmoChunkLeases.request(l, OWNERS[zone], new ChunkPos(cx, cz), LeasePurpose.PREPARATION, 1);
+    }
+
+    private static void reset(ServerLevel l, int zone, CampaignCityWork w) {
+        AmmoChunkLeases.release(l, OWNERS[zone]);
+        w.phase = 0; w.plan = null; w.future = null; w.heights = null; w.requested = false;
+    }
+
+    private static boolean near(ServerLevel l, int x, int z, double r) {
+        return nearest(l, x, z) <= r;
+    }
+
+    private static double nearest(ServerLevel l, int x, int z) {
+        double best = Double.MAX_VALUE;
+        for (ServerPlayer pl : l.players()) { var q = CampaignIntel.playerPos(pl); best = Math.min(best, Math.hypot(q.x - x, q.z - z)); }
+        return best;
+    }
+
+    private static synchronized java.util.concurrent.ExecutorService pool() {
+        if (pool == null) pool = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "radaraddon-campaign-city"); t.setDaemon(true); return t; });
+        return pool;
+    }
+
+    static String status(ServerLevel l) {
+        CampaignCityData cd = CampaignCityData.get(l);
+        StringBuilder sb = new StringBuilder();
+        String[] phases = {"等玩家靠近/等进城路定下", "借区块", "读地面", "规划中", "虚拟施工", "施工"};
+        for (int z = 0; z < ZONES; z++) {
+            sb.append("区").append(z).append(' ').append(CampaignCityData.STATES[Math.min(cd.state[z], CampaignCityData.STATES.length - 1)]);
+            if (cd.sited(z)) sb.append(" @").append(cd.x[z]).append(',').append(cd.z[z]);
+            CampaignCityWork w = WORK[z];
+            if (w != null && cd.state[z] <= CampaignCityData.BUILDING) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");
+            if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
+            if (UNDO[z]) sb.append(" 拆除中");
+            sb.append('\n');
+        }
+        return sb.toString();
+    }
+
+    static String undo(ServerLevel l, int zone) {
+        CampaignCityData cd = CampaignCityData.get(l);
+        if (!cd.sited(zone)) return "区 " + zone + " 没有城镇";
+        UNDO[zone] = true;
+        if (WORK[zone] != null) reset(l, zone, WORK[zone]);
+        return "区 " + zone + " 城镇拆除中：恢复 " + journal(l, zone).size() + " 格（玩家后来改过的不动）";
+    }
+
+    static boolean undoing(int zone) {
+        return UNDO[zone];
+    }
+
+    static void save(ServerLevel l) {
+        for (CampaignRoadJournal j : JOURNALS) if (j != null) j.save(l.getServer());
+    }
+
+    static void clear() {
+        for (int z = 0; z < ZONES; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; }
+        STATES.clear();
+    }
+}
