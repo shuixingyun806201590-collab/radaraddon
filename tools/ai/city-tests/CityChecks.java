@@ -10,6 +10,8 @@ import java.util.*;
  */
 public final class CityChecks {
     static int checks, failed;
+    /** Test-only: siting ignores the no-go discs. */
+    static final int MUT_SITE_IGNORE_AVOID = 101;
     static final List<String> failures = new ArrayList<>();
 
     static void check(boolean ok, String what) {
@@ -63,6 +65,7 @@ public final class CityChecks {
     }
 
     static void run(CityParams p, File previews) throws Exception {
+        siting(p, p.mutation == MUT_SITE_IGNORE_AVOID);
         for (Scene s : scenes()) {
             long t0 = System.nanoTime();
             CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, 1234);
@@ -156,6 +159,31 @@ public final class CityChecks {
         check(hash(again) == hash(plan) && again.size() == plan.size(), n + ": the same seed gives the same town");
     }
 
+    /**
+     * CITY-2 siting on a 2400-block square zone: a rough west, a flat middle with a node in it, a flat coast in the east. The
+     * site lies inside the inset border, outside the node's disc, on dry ground, prefers the flat coast, and is the same each time.
+     */
+    static void siting(CityParams p, boolean ignoreAvoid) {
+        CityTerrain t = new CityTerrain() {
+            public int ground(int x, int z) {
+                if (x > 2000) return 50;                                                     // the sea
+                if (x < 800) return 70 + (int) Math.round(18 * noise(x, z, 40, 9));          // rough hills
+                return 70 + (int) Math.round(2 * noise(x, z, 30, 9));                        // flat
+            }
+            public int water(int x, int z) { return ground(x, z) < 63 ? 63 : Integer.MIN_VALUE; }
+            public int seaLevel() { return 63; }
+        };
+        double[] px = {0, 2400, 2400, 0}, pz = {0, 0, 2400, 2400};
+        List<double[]> avoid = List.of(new double[]{1300, 1200, 600});
+        int[] a = CitySiting.pick(t, px, pz, avoid, p.radius, 96, 77, ignoreAvoid), b = CitySiting.pick(t, px, pz, avoid, p.radius, 96, 77, ignoreAvoid);
+        boolean ok = a != null;
+        double border = ok ? Math.min(Math.min(a[0], 2400 - a[0]), Math.min(a[1], 2400 - a[1])) : 0;
+        check(ok && border >= p.radius + CitySiting.BORDER && !t.wet(a[0], a[1]), "CITY-2 site inside the zone, inset, on dry ground (" + (ok ? a[0] + "," + a[1] : "none") + ")");
+        check(ok && Math.hypot(a[0] - 1300, a[1] - 1200) >= 600 + p.radius, "CITY-2 site keeps clear of the node's disc (" + (ok ? (int) Math.hypot(a[0] - 1300, a[1] - 1200) : -1) + ")");
+        check(ok && a[0] >= 800 && a[0] + p.radius + 60 > 2000 - 1, "CITY-2 site prefers the flat coast (x " + (ok ? a[0] : -1) + ")");
+        check(ok && b != null && a[0] == b[0] && a[1] == b[1], "CITY-2 site is the same each time");
+    }
+
     static long hash(CityPlan plan) {
         long[] h = {1125899906842597L};
         plan.forEach((x, y, z, id) -> h[0] = h[0] * 31 + (((long) x * 73856093) ^ ((long) y * 19349663) ^ ((long) z * 83492791) ^ id.hashCode()));
@@ -179,8 +207,8 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

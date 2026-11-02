@@ -20,6 +20,10 @@ public final class RoadScene implements RoadTerrain, RoadGroundProbe {
     public final Set<Long> grass = new HashSet<>();
     public boolean sandy;                                      // RD-3: the top 6 blocks of ground are sand (fall when unsupported)            // RD-3: a one-block plant on the ground (tall grass), not a tree            // player columns (house walls etc.), full height floor..floor+6
     public final RoadArea area = RoadArea.open();
+
+    /** Fixed footprints (node pads, CITY-2 city discs) as the game's terrain reports them. */
+    @Override public double[][] nodeObstacles() { return area.nodeObstacles.toArray(new double[0][]); }
+
     public final List<RoadVertex> vertices = new ArrayList<>();
     public final long seed;
 

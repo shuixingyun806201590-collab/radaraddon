@@ -531,6 +531,32 @@ public final class RoadChecks {
         check(same && v.allowed(after), "RD-4 a started edge keeps its route and heights through a re-plan and stays buildable (same " + same + ")");
     }
 
+    /**
+     * CITY-2: a city is a road vertex whose fixed footprint is its disc: the road to it stops at the city edge (the vertex apron
+     * grows to the disc, where the city's main street takes over) and every other road goes round the disc.
+     */
+    static void cityVertex(RoadParams p) {
+        int cx = 520, cz = 300, r = 94;
+        RoadScene s = new RoadScene("city", 1024, 28).terrain(70, 4, 220, 4);
+        s.vertex(0, 150, 500, RoadVertex.NODE).vertex(1, 880, 520, RoadVertex.NODE).vertex(2, 520, 880, RoadVertex.NODE).vertex(9000, cx, cz, RoadVertex.CITY);
+        s.area.nodeObstacles.add(new double[]{cx, cz, r});
+        RoadGraph g = plan(s, p, null);
+        int toCity = 0;
+        double inside = Double.MAX_VALUE, through = Double.MAX_VALUE;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            boolean city = e.a == 9000 || e.b == 9000;
+            if (city) toCity++;
+            for (int i = 0; i < e.px.length; i++) {
+                double d = Math.hypot(e.px[i] - cx, e.pz[i] - cz);
+                if (city && RoadKind.built(e.kind[i]) && e.kind[i] != RoadKind.APRON) inside = Math.min(inside, d);
+                if (!city) through = Math.min(through, d);
+            }
+        }
+        check(toCity > 0 && inside >= r - 4, "CITY-2 the road to a city is built only up to its edge (" + toCity + " edges, nearest built " + (int) inside + " of " + r + ")");
+        check(through >= r - 2, "CITY-2 other roads go round the city (nearest " + (int) through + " of " + r + ")");
+    }
+
     /** Runs the verifier to the end on fully readable ground: {verified edges, blocked edges}. */
     static int[] runVerifier(RoadVerifier v, RoadGraph g, RoadGroundProbe ground) {
         v.reset(g);
@@ -668,6 +694,7 @@ public final class RoadChecks {
         narrows(p);
         soundNarrows(p);
         verifyFreeze(p);
+        cityVertex(p);
         detourReplan(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
         Map<String, RoadGraph> graphs = new HashMap<>();

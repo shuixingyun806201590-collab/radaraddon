@@ -208,6 +208,9 @@ public final class CampaignRoads {
             if (s.zone == zone && s.state == CampaignSite.CAPTURED && d.nodes.values().stream().noneMatch(n -> n.id == s.node && !n.disabled))
                 out.add(new RoadVertex(SITE_ID + s.id, (int) Math.floor(s.pos.x), (int) Math.floor(s.pos.z), RoadVertex.SITE));
         if (out.isEmpty()) return out;
+        // CITY-2: the zone's city, once sited (cities on)
+        CampaignCityData cities = CampaignCityData.get(l);
+        if (CampaignCities.enabled(d) && cities.sited(zone)) out.add(new RoadVertex(CampaignCities.CITY_ID + zone, cities.x[zone], cities.z[zone], RoadVertex.CITY));
         CampaignRegion r = d.regions.get(zone);
         var spawn = l.getSharedSpawnPos();
         double best = Double.MAX_VALUE, gx = 0, gz = 0, cx = 0, cz = 0;
@@ -224,9 +227,13 @@ public final class CampaignRoads {
         return out;
     }
 
-    static RoadArea area(CampaignSavedData d, int zone) {
+    static RoadArea area(ServerLevel l, CampaignSavedData d, int zone) {
         CampaignRegion r = d.regions.get(zone);
         RoadArea a = new RoadArea(r.x, r.z, 96);
+        // CITY-2: a sited city is a fixed footprint: its road stops at the city edge (the vertex apron grows to the disc), every
+        // other road goes round it
+        CampaignCityData cities = CampaignCityData.get(l);
+        if (CampaignCities.enabled(d) && cities.sited(zone)) a.nodeObstacles.add(new double[]{cities.x[zone], cities.z[zone], cities.radius[zone] + 4});
         for (var h : r.exclusions) a.circle(h.x, h.z, h.y);
         for (var ruin : d.ruins) a.circle(ruin.x, ruin.z, ruin.y);
         for (double[] o : OBSTACLES[zone]) {
@@ -321,7 +328,7 @@ public final class CampaignRoads {
 
     static String start(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, int zone, List<RoadVertex> vs, String why, RoadGraph previous) {
         if (job != null) return "已有规划任务在跑：区 " + job.zone + " " + job.progress();
-        RoadArea area = area(d, zone);
+        RoadArea area = area(l, d, zone);
         long startedAt = l.getGameTime();
         CampaignRoadJob[] made = new CampaignRoadJob[1];
         Thread worker = new Thread(() -> made[0].run(), "radaraddon-campaign-roads");
@@ -349,7 +356,7 @@ public final class CampaignRoads {
             return;
         }
         CampaignSavedData data = CampaignSavedData.get(l);
-        if (!j.guard.accepts(vertices(l, data, j.zone), area(data, j.zone).nodeObstacles.toArray(new double[0][]))) {
+        if (!j.guard.accepts(vertices(l, data, j.zone), area(l, data, j.zone).nodeObstacles.toArray(new double[0][]))) {
             REPLAN_REQUIRED[j.zone] = true;
             FRESH_PLAN[j.zone] = false;
             RETRY_AT[j.zone] = RoadPlanGuard.retryAt(l.getGameTime());
@@ -410,6 +417,7 @@ public final class CampaignRoads {
 
     /** RD-3 round 9: what a road sign calls a vertex: node type and number, a captured site, or the zone's entrance. */
     static String label(ServerLevel l, int zone, int vertex) {
+        if (vertex >= CampaignCities.CITY_ID) return (zone + 1) + " 区城镇";
         if (vertex >= SITE_ID) return "据点 #" + (vertex - SITE_ID);
         if (vertex >= GATE_ID) return (zone + 1) + " 区入口";
         CampaignNode n = CampaignSavedData.get(l).nodes.get(vertex);
