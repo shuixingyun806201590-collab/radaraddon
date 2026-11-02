@@ -71,6 +71,7 @@ public final class CampaignRoads {
 
     /** A kept block becomes a routing obstacle. Near a vertex it expands access aprons/local avoidance, never seals the target. */
     static void obstacle(ServerLevel l, int zone, int x, int z) {
+        if (zone < 0 || zone >= ZONES) return;   // RD-5 test road (CampaignRoadTest): no re-plan
         if (OBSTACLES[zone].size() >= OBSTACLES_MAX || OBSTACLE_REPLANNED[zone] >= OBSTACLE_REPLANS) return;
         RoadGraph g = CampaignRoadData.get(l).graphs[zone];
         boolean nearNode = false;
@@ -418,6 +419,7 @@ public final class CampaignRoads {
 
     /** RD-3 round 9: what a road sign calls a vertex: node type and number, a captured site, or the zone's entrance. */
     static String label(ServerLevel l, int zone, int vertex) {
+        if (zone < 0) return vertex == CampaignRoadTest.B_ID ? "测试城镇" : "测试起点";
         if (vertex >= CampaignCities.CITY_ID) return (zone + 1) + " 区城镇";
         if (vertex >= SITE_ID) return "据点 #" + (vertex - SITE_ID);
         if (vertex >= GATE_ID) return (zone + 1) + " 区入口";
@@ -435,7 +437,8 @@ public final class CampaignRoads {
             if (j == null || !j.placed.containsKey(k)) continue;
             if (Block.stateById(j.placed.get(k)).getBlock() == s.getBlock()) return true;
         }
-        return false;
+        CampaignRoadJournal t = CampaignRoadTest.journalIfLoaded();   // RD-5 test road: its own posts are road too
+        return t != null && t.placed.containsKey(k) && Block.stateById(t.placed.get(k)).getBlock() == s.getBlock();
     }
 
     /** /campaign roads undo: tears down the zone's roads (journal restore, budgeted, loaded chunks only) and stops building there. */
