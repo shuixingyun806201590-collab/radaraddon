@@ -20,8 +20,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import rbasamoyai.createbigcannons.CreateBigCannons;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 import rbasamoyai.createbigcannons.config.CBCConfigs;
 import rbasamoyai.createbigcannons.index.CBCMunitionPropertiesHandlers;
 import rbasamoyai.createbigcannons.munitions.ShellExplosion;
@@ -372,6 +375,28 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
         }
         com.yourname.radaraddon.destruction.WeaponDestruction.atStorage(
                 level(), this, position.x(), position.y(), position.z(), getAllProperties().explosion().explosivePower());
+    }
+
+    /**
+     * Built-in contact fuze (see {@link CannonMissileFuze}). CBC calls this on every block and entity contact; a fuze
+     * item that fires still wins. Returning true makes CBC remove the round next tick.
+     */
+    @Override
+    protected boolean onImpact(HitResult hitResult, AbstractCannonProjectile.ImpactResult impactResult,
+                               ProjectileContext projectileContext) {
+        if (super.onImpact(hitResult, impactResult, projectileContext)) return true;
+        if (level().isClientSide() || isRemoved() || hitResult == null) return false;
+        int tick = this.getPersistentData().getInt("missile_tick");
+        if (!CannonMissileFuze.contactArmed(tick)) {
+            long dropped = com.yourname.radaraddon.destruction.DiagThrottle.allow("cannon_missile:contact_unarmed");
+            if (dropped >= 0) RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
+                    "[CannonMissile] contact before arming tick=%d at=%.1f,%.1f,%.1f (+%d similar)",
+                    tick, hitResult.getLocation().x, hitResult.getLocation().y, hitResult.getLocation().z, dropped));
+            return false;
+        }
+        Vec3 at = hitResult.getLocation();
+        detonate(at);
+        return true;
     }
 
     @Override
