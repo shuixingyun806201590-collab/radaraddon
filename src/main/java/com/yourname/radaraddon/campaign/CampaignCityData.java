@@ -93,10 +93,11 @@ public final class CampaignCityData extends SavedData {
         setDirty();
     }
 
-    /** {@code pos} (BlockPos long) is a fixture of a city that stands or is being built, and not being undone. */
-    boolean fixture(long pos, boolean[] undoing) {
+    /** {@code pos} (BlockPos long) is a fixture of a city that stands or is being built, not being undone, other than zone {@code skip}
+     *  (the city writing now: its own fixtures do not stop it; -1 for none). */
+    boolean fixture(long pos, boolean[] undoing, int skip) {
         for (int z = 0; z < ZONES; z++)
-            if ((state[z] == BUILDING || state[z] == BUILT) && !undoing[z] && !fixtures[z].isEmpty() && fixtures[z].contains(pos)) return true;
+            if (z != skip && (state[z] == BUILDING || state[z] == BUILT) && !undoing[z] && !fixtures[z].isEmpty() && fixtures[z].contains(pos)) return true;
         return false;
     }
 
