@@ -66,7 +66,7 @@ public final class GroundTaovTurret {
 	 * {@code getMass()}, so that helper answers its 100000 default (10-31 log: "hull mass 100000 -> 100000", initialMass set to 100 t and
 	 * TAOV wrote the tank off 2 s later).
 	 */
-	static double inertiaMass(@Nullable Object ship) {
+	public static double inertiaMass(@Nullable Object ship) {
 		if (!(ship instanceof ServerShip s) || s.getInertiaData() == null) {
 			return Double.NaN;
 		}

@@ -346,7 +346,12 @@ public final class CampaignGroundTanks {
 				p.real = true;
 				p.why = "玩家接近：实体化";
 			} else if (out[i] == GroundCampPlan.VIRTUALIZE) {
-				if (virtualizePlatoon(l, d, p)) p.why = "玩家远离：回虚拟";
+				// GV-11 (user log 11-02, creative, standing over the platoon): an OP-materialised platoon was deleted 30 s later as "no player
+				// near" — presence counted only players the tanks may fight. Keep it while the OP hold runs or any non-spectator player
+				// (creative included: watching, not a target) is within liveFar.
+				if (p.holdUntil > d.clock) p.why = "OP 实体化：保留 " + (p.holdUntil - d.clock) / 20 + " s";
+				else if (watcherNear(l, px[i], pz[i], RULES.liveFar)) p.why = "有玩家在看（创造 / 生存）：不回虚拟";
+				else if (virtualizePlatoon(l, d, p)) p.why = "玩家远离：回虚拟";
 			}
 		}
 	}
@@ -396,6 +401,16 @@ public final class CampaignGroundTanks {
 			if (at != null) out.add(new double[] {at.x, at.z});
 		}
 		return out;
+	}
+
+	/** GV-11: any living, non-spectator player (creative included) within {@code range} of (x, z). */
+	private static boolean watcherNear(ServerLevel l, double x, double z, double range) {
+		for (ServerPlayer p : l.players()) {
+			if (p == null || !p.isAlive() || p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
+			Vec3 at = CampaignIntel.playerPos(p);
+			if (at != null && Math.hypot(at.x - x, at.z - z) <= range) return true;
+		}
+		return false;
 	}
 
 	/** Virtual platoon: march to the node under attack, else back home; the members' positions follow the column. */
@@ -709,6 +724,12 @@ public final class CampaignGroundTanks {
 				u.task = HOLD_TASK;
 				d.setDirty();
 				RadarAddonMod.LOGGER.info("[GV-5] T-72 {} lost a track: fights where it stands", u.contact);
+			} else if (!broken && HOLD_TASK.equals(u.task) && rt.tac.crew.repairedAt >= 0 && gameTime - rt.tac.crew.repairedAt < 400) {
+				// GV-11: the crew fixed the track (GroundTacCrew.repaired) and the rows drive again: back in the fight. Only on the crew's
+				// repair — after a reload TrackRowWatch is empty until the rows step, so a saved hold must not lift by itself.
+				u.task = "PATROL";
+				d.setDirty();
+				RadarAddonMod.LOGGER.info("[GV-11] T-72 {} track repaired by the crew: mobile again", u.contact);
 			}
 			rt.immobile = broken || HOLD_TASK.equals(u.task);
 			rt.tac.immobile = rt.immobile;
@@ -1073,6 +1094,7 @@ public final class CampaignGroundTanks {
 		p.fails = 0;
 		p.farSince = -1;
 		p.why = "OP 指令实体化";
+		p.holdUntil = d.clock + 6000;   // GV-11: 5 min before the far rule may send it back
 		return "排 " + p.node + "/" + p.key % 16 + " 开始实体化（" + p.members.size() + " 车）";
 	}
 

@@ -40,6 +40,11 @@ public final class GroundNavMap {
 	public void setTick(long t) {
 		tick = t;
 	}
+
+	/** The tick the pilots last set (penalty lifetimes are counted from it). */
+	public long tick() {
+		return tick;
+	}
 	// derived-layer working buffers (36 x 36 window: chunk + 10 halo)
 	private static final int W = 36, HALO = 10, DT_HALO = 8, DW = 32;
 	private final float[] wh = new float[W * W];
@@ -363,7 +368,7 @@ public final class GroundNavMap {
 					int ni = (wz + SZ[s]) * W + wx + SX[s];
 					if (wvalid[ni] && Math.abs(wh[ni] - h0) > maxStep) cliff = true;
 				}
-				double gx = gradient(wi, 1), gz = gradient(wi, W);
+				double gx = gradient(wx, wz, 1, 0), gz = gradient(wx, wz, 0, 1);
 				if (cliff || gx * gx + gz * gz > tanClimb * tanClimb) wblocked[wi] = true;
 				int lx = wx - HALO, lz = wz - HALO;
 				if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16) {
@@ -435,20 +440,42 @@ public final class GroundNavMap {
 	}
 
 	/** Windowed central-difference gradient along one window axis (stride 1 or W) using valid neighbours only; 0 when none. */
-	private double gradient(int wi, int stride) {
-		double num = 0.0, den = 0.0;
-		for (int k = 1; k <= 2; k++) {
-			int a = wi + k * stride, b = wi - k * stride;
-			if (a < 0 || a >= W * W || b < 0 || b >= W * W) continue;
-			if (wvalid[a] && wvalid[b]) {
-				num += wh[a] - wh[b];
-				den += 2.0 * k;
-			} else if (wvalid[a] && wvalid[wi]) {
-				num += wh[a] - wh[wi];
-				den += k;
-			} else if (wvalid[b] && wvalid[wi]) {
-				num += wh[wi] - wh[b];
-				den += k;
+	/**
+	 * Grade of window cell (wx, wz) along (sx, sz): least squares over ±{@code rules.gradSpan} cells anchored at the cell itself (each valid
+	 * sample k cells away adds k·(h − h0) / k²), samples past a step over {@code maxStep} left out (another surface). GV-11 (user 11-02: MC
+	 * ground rises in whole blocks and path mods stall on the 1 m steps): the GV-2 central difference over ±2 cells read a 21° staircase up
+	 * to 27° (0.5, over the T-72's 0.45 planning limit: cells blocked, the local sampler waited on the stairs 60 s, bench
+	 * tac_highground_blocky first shot 79 s); over ±3 cells (6 m, most of the hull — the grade the hull stands on) it reads ≤ 0.43 (13.7 s).
+	 * ±4 smeared real slope edges (GV-2 bench: eight_vehicles stalls, cliff_terrace missed); "±3 only where ±2 is over the limit" left a
+	 * patchwork the GV-2 referee stalled on 548 times. Steps themselves are limited by the neighbour check.
+	 */
+	private double gradient(int wx, int wz, int sx, int sz) {
+		int w0 = wz * W + wx;
+		double h0 = wh[w0], num = 0.0, den = 0.0;
+		if (!wvalid[w0]) {
+			// no height here (unknown, not blocked): symmetric pairs only
+			for (int k = 1; k <= rules.gradSpan; k++) {
+				int ax = wx + k * sx, az = wz + k * sz, bx = wx - k * sx, bz = wz - k * sz;
+				if (ax >= W || az >= W || bx < 0 || bz < 0) continue;
+				int a = az * W + ax, b = bz * W + bx;
+				if (!wvalid[a] || !wvalid[b]) continue;
+				num += k * (wh[a] - wh[b]);
+				den += 2.0 * k * k;
+			}
+			return den == 0.0 ? 0.0 : num / den;
+		}
+		double maxStep = rules.maxStep + 0.05;
+		for (int side = -1; side <= 1; side += 2) {
+			double prev = h0;
+			for (int k = 1; k <= rules.gradSpan; k++) {
+				int ax = wx + side * k * sx, az = wz + side * k * sz;
+				if (ax < 0 || ax >= W || az < 0 || az >= W) break;
+				int a = az * W + ax;
+				// past a cliff (or a hole in the data) the ground is another surface: it must not tilt this one
+				if (!wvalid[a] || Math.abs(wh[a] - prev) > maxStep) break;
+				prev = wh[a];
+				num += side * k * (wh[a] - h0);
+				den += (double) k * k;
 			}
 		}
 		return den == 0.0 ? 0.0 : num / den;

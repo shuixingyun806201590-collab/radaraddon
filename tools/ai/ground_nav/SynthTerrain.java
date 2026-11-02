@@ -240,6 +240,12 @@ final class SynthTerrain implements GroundTerrain {
 		return this;
 	}
 
+	/** GV-11 (user 11-02: MC ground rises in whole blocks, path mods stall on the 1 m steps): every column floored to a whole block. */
+	SynthTerrain blocky() {
+		for (int i = 0; i < hgt.length; i++) hgt[i] = (float) Math.floor(hgt[i]);
+		return this;
+	}
+
 	/** Plane slope: height += gx * (x - xr) + gz * (z - zr). */
 	SynthTerrain slope(double gx, double gz, double xr, double zr) {
 		for (int z = 0; z < h; z++) for (int x = 0; x < w; x++) hgt[z * w + x] += (float) (gx * (x + x0 + 0.5 - xr) + gz * (z + z0 + 0.5 - zr));

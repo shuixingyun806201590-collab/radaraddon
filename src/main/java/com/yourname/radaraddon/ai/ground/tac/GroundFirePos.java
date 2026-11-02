@@ -21,6 +21,8 @@ public final class GroundFirePos {
 	public double bestX, bestZ, bestScore, bestRange;
 	public boolean bestHullDown;
 	public int tried, kept;
+	/** GV-11: only hull-down candidates count (a badly hurt hull); set by the planner before each search. */
+	public boolean requireHullDown;
 
 	public GroundFirePos(GroundTacRules rules) {
 		this.rules = rules;
@@ -74,8 +76,11 @@ public final class GroundFirePos {
 				double reach = Math.min(rules.rangeMax + Math.max(0.0, GroundBallistics.maxRange(ty - gunY) - GroundBallistics.flatRange()), GroundBallistics.maxRange(ty - gunY));
 				if (r > reach - 5.0) continue;
 				if (!GroundLos.clearAbove(sight, cx, gunY, cz, tx, ty + 0.5, tz, rules.gunClearance)) continue;
+				// GV-11: a spot whose gun line runs through smoke sees nothing (a scoot out of our own screen goes sideways out of its shadow)
+				if (sight.screened(cx, gunY, cz, tx, ty + 0.5, tz)) continue;
 				kept++;
 				boolean hullDown = hullCovered(sight, cx, g + rules.hullHeight, cz, tx, ty + rules.targetEye, tz);
+				if (requireHullDown && !hullDown) continue;
 				double travel = Math.hypot(cx - ox, cz - oz);
 				double score = (hullDown ? rules.hullDownBonus : 0.0) - rules.travelCost * travel - rules.rangeCost * Math.abs(r - pr)
 						+ rules.elevationBonus * Math.max(-20.0, Math.min(20.0, gunY - ty));

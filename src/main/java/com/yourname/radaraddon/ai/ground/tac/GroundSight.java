@@ -12,4 +12,14 @@ public interface GroundSight {
 
 	/** True when no block stops the straight line a → b (world coordinates). Expensive; only called after the coarse pass. */
 	boolean rayClear(double ax, double ay, double az, double bx, double by, double bz);
+
+	/** GV-11: true when smoke (only smoke; cheap) cuts the line a → b. No smoke known = false. */
+	default boolean screened(double ax, double ay, double az, double bx, double by, double bz) {
+		return false;
+	}
+
+	/** GV-11: the same sight without smoke (cover from a threat is chosen on terrain). */
+	default GroundSight terrainOnly() {
+		return this;
+	}
 }

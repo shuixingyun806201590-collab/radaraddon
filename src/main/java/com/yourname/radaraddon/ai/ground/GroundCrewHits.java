@@ -1,0 +1,68 @@
+package com.yourname.radaraddon.ai.ground;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.combat.ShipDamageEvent;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+
+/**
+ * GV-11：船体挨打记录（{@link ShipDamageEvent}，{@code ShipDamageEvents.flush} 每拍末尾按船合并后发）→ 地面 AI 乘员（{@link GroundTacCrew}）
+ * 读"什么时候挨打、从哪来"：攻击方是船 → 那条船的世界坐标；是玩家 → 玩家坐标；都没有 → 方向未知（乘员另用质量下降兜底）。
+ * 服务端主线程；超过 512 条时丢掉 6000 刻以前的；停服清空。顶层类。
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class GroundCrewHits {
+	private static final Map<Long, GroundCrewHit> HITS = new HashMap<>();
+
+	private GroundCrewHits() {
+	}
+
+	@SubscribeEvent
+	public static void onDamage(ShipDamageEvent e) {
+		if (e.targetShipId <= 0L || e.amount <= 0.0) return;
+		GroundCrewHit h = HITS.get(e.targetShipId);
+		if (h == null) {
+			if (HITS.size() > 512) prune(e.gameTime);
+			h = new GroundCrewHit();
+			HITS.put(e.targetShipId, h);
+		}
+		h.tick = e.gameTime;
+		h.known = false;
+		if (e.attackerShipId > 0L && e.attackerShipId != e.targetShipId) {
+			Vec3 at = VsPhysics.worldPos(VsPhysics.shipById(e.level, e.attackerShipId));
+			if (at != null && Double.isFinite(at.x) && Double.isFinite(at.z)) {
+				h.fromX = at.x;
+				h.fromZ = at.z;
+				h.known = true;
+			}
+		}
+		if (!h.known && e.attackerPlayer != null) {
+			h.fromX = e.attackerPlayer.getX();
+			h.fromZ = e.attackerPlayer.getZ();
+			h.known = true;
+		}
+	}
+
+	/** Last hit on this ship; null = none recorded. */
+	public static GroundCrewHit get(long shipId) {
+		return HITS.get(shipId);
+	}
+
+	private static void prune(long now) {
+		for (Iterator<GroundCrewHit> it = HITS.values().iterator(); it.hasNext(); ) {
+			if (now - it.next().tick > 6000L) it.remove();
+		}
+	}
+
+	@SubscribeEvent
+	public static void onServerStopped(ServerStoppedEvent event) {
+		HITS.clear();
+	}
+}

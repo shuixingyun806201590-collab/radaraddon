@@ -4,7 +4,17 @@ package com.yourname.radaraddon.ai.ground.tac;
  * GV-4 L6 tactics (PL-007 L6; pure, one decision per sense tick from a {@link GroundPicture} and the vehicle's {@link GroundMemory}, no
  * Minecraft types, no randomness). Priority, highest first:
  * <ol>
- * <li>{@link GroundMode#HOLD}: the hull cannot move (a track shot off): stop, turret still fights, nose to the threat when it can pivot.</li>
+ * <li>GV-11 crew reactions ({@link #crew}, before any movement): smoke toward the threat ({@code smokeCharges} salvos,
+ * {@code smokeCooldown} apart) when a halted hull is seen / shot at, when a hit comes from an unseen gun, or when a healthy hull is hit
+ * standing in the open (then it also scoots; only while more than {@code smokeReserve} salvos are left); the spot a hit was taken becomes a
+ * kill-zone disc and a known enemy a threat disc on the nav map (threat-aware routing).</li>
+ * <li>{@link GroundMode#REPAIR}: a track broken and the crew can fix it: stop, turret still fights, the work ({@code repairTicks}) only goes
+ * on while no hit came for {@code repairQuiet} ticks — smoke is what makes it possible under a gun that sees the hull; done →
+ * {@link GroundOrder#repairDone}.</li>
+ * <li>{@link GroundMode#HOLD}: the hull cannot move (a track shot off) and cannot be fixed: stop, turret still fights, nose to the threat when it can pivot.</li>
+ * <li>{@link GroundMode#BREAK}: health under {@code breakHp} and under fire: smoke, withdraw to the nearest spot on the {@code breakRadii}
+ * rings away from the threat whose hull top the threat's eye cannot see over the terrain ({@link GroundSight#terrainOnly}), hold it
+ * {@code breakHold} ticks unhit, then fight again.</li>
  * <li>A target known ({@link #selectTarget}: nearest, visible first, hulls before persons, own fixes before shared ones; kept with
  * hysteresis):
  * <ul>
@@ -52,15 +62,13 @@ public final class GroundPlanner {
 	public void plan(GroundPicture p, GroundMemory m, GroundOrder o, GroundSight sight, GroundDrivable drv, GroundRoadGraph roads, GroundPlatoonNet net, int member) {
 		long now = p.t;
 		o.reset();
+		long prevPlan = m.lastPlanTick;
 		m.lastPlanTick = now;
 		GroundTrack t = selectTarget(p, m, now);
 		if (t == null) {
 			m.clearFirePos();
 			m.flankSide = 0;
-			if (p.immobile) {
-				hold(p, m, o, null, now);
-				return;
-			}
+			if (crew(p, m, o, sight, drv, null, false, prevPlan, now)) return;
 			if (p.rank > 0) {
 				m.setMode(GroundMode.FOLLOW, now);
 				o.mode = GroundMode.FOLLOW;
@@ -98,9 +106,14 @@ public final class GroundPlanner {
 		boolean inReach = r <= reach && r >= rules.rangeMin;
 		boolean lane = laneClear(p, tp[0], tp[2]);
 		if (visible && inReach && !lane) m.laneBlocks++;
-		o.fire = visible && inReach && lane;
-		if (p.immobile) {
-			hold(p, m, o, t, now);
+		// GV-11: the sense eye (eyeHeight, over the turret roof) sees over a 3 m wall the gun (gunHeight) would hit (bench 10-31
+		// tac_break_dry: 7 rounds into the wall it hid behind); the gun line itself must clear the heightmap too
+		boolean gunLine = !visible || GroundLos.clearAbove(sight, p.x, gunY + 0.5, p.z, tp[0], tp[1] + 0.5, tp[2], 0.0);   // muzzle ≈ trunnion + 0.5
+		o.fire = visible && inReach && lane && gunLine;
+		if (crew(p, m, o, sight, drv, t, visible, prevPlan, now)) return;
+		if (p.hp < rules.reengageHp) {
+			// GV-11: too hurt to fight again: stay in cover, gun on the threat
+			hide(m, o, now, "重伤，隐蔽待机，目标 " + Math.round(r) + " m");
 			return;
 		}
 		long age = t.age(now);
@@ -162,6 +175,8 @@ public final class GroundPlanner {
 			}
 			m.firePosSearches++;
 			lastSearchTick = now;
+			// GV-11: a badly hurt hull only fights again from a hull-down spot
+			firePos.requireHullDown = p.hp < rules.breakHp;
 			lastSearchX = p.x;
 			lastSearchZ = p.z;
 			boolean found = firePos.search(sight, drv, p.x, p.z, centreX, centreZ, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, preferBearing, preferRange, avoidX, avoidZ, avoidR, rules.laneCost);
@@ -187,6 +202,10 @@ public final class GroundPlanner {
 				setGoal(m, o, centreX, centreZ, p);
 				o.speedCap = rules.engageSpeed * 1.5;
 				return;
+			} else if (p.hp < rules.breakHp) {
+				// GV-11: badly hurt and no hull-down spot: stay where the threat cannot see us, gun on it
+				hide(m, o, now, "受伤，等车体掩蔽射击位再战，目标 " + Math.round(r) + " m");
+				return;
 			} else {
 				m.clearFirePos();
 				// nowhere with a line of sight and reach round here: close in along the line to the target
@@ -199,6 +218,10 @@ public final class GroundPlanner {
 				setGoal(m, o, gx, gz, p);
 				return;
 			}
+		}
+		if (!m.hasFirePos() && p.hp < rules.breakHp) {
+			hide(m, o, now, "受伤，等车体掩蔽射击位再战，目标 " + Math.round(r) + " m");
+			return;
 		}
 		if (!m.hasFirePos()) {
 			// rate-limited after a failed search: keep closing on the goal chosen then
@@ -232,6 +255,226 @@ public final class GroundPlanner {
 			m.engageTicks++;
 			if (m.firePosHullDown) m.hullDownTicks++;
 		}
+	}
+
+	/**
+	 * GV-11 crew reactions; true when they took the movement (REPAIR / HOLD / BREAK). {@code t} = the target ({@link #tp} predicted) or
+	 * null; {@code visible} = own line of sight to it.
+	 */
+	private boolean crew(GroundPicture p, GroundMemory m, GroundOrder o, GroundSight sight, GroundDrivable drv, GroundTrack t, boolean visible, long prevPlan, long now) {
+		boolean hitKnown = p.hitTick != Long.MIN_VALUE;
+		boolean newHit = hitKnown && p.hitTick > m.lastHitSeen;
+		if (newHit) {
+			m.lastHitSeen = p.hitTick;
+			m.hitsTaken++;
+		}
+		boolean underFire = hitKnown && now - p.hitTick <= rules.underFireTicks;
+		// the threat: the target, else (under fire) the unseen gun along the hit bearing
+		boolean threat = t != null || underFire && !Double.isNaN(p.hitBearing);
+		double thrX = Double.NaN, thrZ = Double.NaN;
+		if (t != null) {
+			thrX = tp[0];
+			thrZ = tp[2];
+		} else if (threat) {
+			thrX = p.x + Math.sin(p.hitBearing) * rules.unseenThreatRange;
+			thrZ = p.z + Math.cos(p.hitBearing) * rules.unseenThreatRange;
+		}
+		// threat-aware routing: the spot a hit was taken is a kill zone — laid once the hull has left it (a disc under the hull makes every
+		// move dearer than standing: the local sampler then waits in the open; bench 10-31 tac_break_dry); a known enemy hull keeps routes
+		// out of its close zone (only while we are outside it, same reason)
+		if (newHit) {
+			m.killX = p.x;
+			m.killZ = p.z;
+		}
+		if (!Double.isNaN(m.killX) && Math.hypot(p.x - m.killX, p.z - m.killZ) > rules.killZoneRadius + 2.0) {
+			o.avoidX = m.killX;
+			o.avoidZ = m.killZ;
+			o.avoidR = rules.killZoneRadius;
+			o.avoidCost = rules.killZoneCost;
+			o.avoidTtl = rules.killZoneTtl;
+			m.killX = Double.NaN;
+			m.killZ = Double.NaN;
+		} else if (t != null && (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP) && !p.immobile
+				&& Math.hypot(p.x - thrX, p.z - thrZ) > rules.threatRadius + 10.0
+				&& (Double.isNaN(m.avoidX) || Math.hypot(thrX - m.avoidX, thrZ - m.avoidZ) > 30.0 || now - m.avoidTick > rules.threatTtl - 40)) {
+			o.avoidX = thrX;
+			o.avoidZ = thrZ;
+			o.avoidR = rules.threatRadius;
+			o.avoidCost = rules.threatCost;
+			o.avoidTtl = rules.threatTtl;
+			m.avoidX = thrX;
+			m.avoidZ = thrZ;
+			m.avoidTick = now;
+		}
+		// smoke
+		int smokeLeft = rules.smokeCharges - m.smokeUsed;
+		boolean cooled = m.lastSmokeTick == Long.MIN_VALUE || now - m.lastSmokeTick >= rules.smokeCooldown;
+		boolean breakNow = threat && underFire && p.hp < rules.breakHp && !p.immobile;
+		boolean openHit = newHit && t != null && !m.firePosHullDown && !p.immobile && !breakNow;
+		boolean wantSmoke = breakNow && !m.breaking()                                         // cover the withdrawal (no cooldown)
+				|| cooled && (p.immobile && p.canRepair && (visible || underFire)             // mask the halted hull while the crew is out
+						|| newHit && t == null                                                 // shot by a gun we cannot see
+						|| openHit && smokeLeft > rules.smokeReserve);                         // hit in the open: smoke and move
+		boolean smokeReady = threat && smokeLeft > 0;
+		if (smokeReady && wantSmoke) {
+			o.smoke = true;
+			o.smokeHeading = Math.atan2(thrX - p.x, thrZ - p.z);
+			m.smokeUsed++;
+			m.lastSmokeTick = now;
+			event("smoke " + (p.immobile ? "repair" : breakNow ? "break" : t == null ? "unseen" : "scoot"), now);
+		}
+		if (openHit && m.hasFirePos()) m.shotsAtPos = Math.max(m.shotsAtPos, rules.scootShots);   // a hit in the open: leave this spot
+		if (p.immobile) {
+			m.clearBreak();
+			if (p.canRepair && (m.repairs < rules.repairKits || m.repairProgress > 0)) repair(p, m, o, t, prevPlan, now);
+			else hold(p, m, o, t, now);
+			return true;
+		}
+		m.repairProgress = 0;
+		if (m.breaking() || breakNow) return breakContact(p, m, o, sight, drv, thrX, thrZ, underFire, now);
+		return false;
+	}
+
+	private void repair(GroundPicture p, GroundMemory m, GroundOrder o, GroundTrack t, long prevPlan, long now) {
+		m.setMode(GroundMode.REPAIR, now);
+		o.mode = GroundMode.REPAIR;
+		o.halt = true;
+		o.repairing = true;
+		m.goalX = Double.NaN;
+		m.goalZ = Double.NaN;
+		m.clearFirePos();
+		long dt = prevPlan < 0 ? 0 : Math.max(0, Math.min(2L * rules.sensePeriod, now - prevPlan));
+		boolean quiet = p.hitTick == Long.MIN_VALUE || now - p.hitTick >= rules.repairQuiet;
+		if (quiet) m.repairProgress += (int) dt;
+		if (t != null) {
+			double b = Math.atan2(tp[0] - p.x, tp[2] - p.z);
+			if (Math.abs(wrap(b - p.heading)) > rules.faceArc) o.faceHeading = b;
+		}
+		int pct = (int) Math.min(100, 100L * m.repairProgress / Math.max(1, rules.repairTicks));
+		if (m.repairProgress >= rules.repairTicks) {
+			o.repairDone = true;
+			m.repairProgress = 0;
+			m.repairs++;
+			event("track repaired", now);
+			o.why = "履带修好";
+			return;
+		}
+		o.why = "抢修履带 " + pct + "%" + (quiet ? "" : "（挨打，暂停）") + (t != null ? "，炮塔还击 " + Math.round(Math.hypot(tp[0] - p.x, tp[2] - p.z)) + " m" : "");
+	}
+
+	/** Withdraw to terrain cover from (thrX, thrZ); true while breaking (false = done this tick, fight on). */
+	private boolean breakContact(GroundPicture p, GroundMemory m, GroundOrder o, GroundSight sight, GroundDrivable drv, double thrX, double thrZ, boolean underFire, long now) {
+		if (!m.breaking()) {
+			if (Double.isNaN(thrX)) return false;
+			m.breakThreatX = thrX;
+			m.breakThreatZ = thrZ;
+			m.breakSince = now;
+			m.breakSafeSince = -1;
+			m.breaks++;
+			m.clearFirePos();
+			if (!coverSpot(p, sight.terrainOnly(), drv, thrX, thrZ)) {
+				// no covered spot in reach: straight away from the threat
+				double d = Math.max(1.0, Math.hypot(p.x - thrX, p.z - thrZ));
+				double far = rules.breakRadii[rules.breakRadii.length - 1];
+				coverX = p.x + (p.x - thrX) / d * far;
+				coverZ = p.z + (p.z - thrZ) / d * far;
+				coverFound = false;
+			}
+			m.breakX = coverX;
+			m.breakZ = coverZ;
+			m.breakCover = coverFound;
+			m.breakSearchTick = now;
+			if (Double.isNaN(o.avoidX)) {
+				// the way out does not bend toward the threat
+				double d = Math.hypot(p.x - thrX, p.z - thrZ);
+				o.avoidX = thrX;
+				o.avoidZ = thrZ;
+				o.avoidR = Math.min(Math.max(rules.threatRadius, 0.7 * d), d - rules.killZoneRadius);
+				o.avoidCost = rules.threatCost;
+				o.avoidTtl = rules.breakTimeout;
+			}
+			event("break contact" + (coverFound ? " to cover " : " away ") + Math.round(Math.hypot(coverX - p.x, coverZ - p.z)) + " m", now);
+		}
+		else if (!m.breakCover && now - m.breakSearchTick >= rules.searchRetry && coverSpot(p, sight.terrainOnly(), drv, m.breakThreatX, m.breakThreatZ)) {
+			// the first search ran before the map knew the ground behind us (chunks are built inside the nav budget): a covered spot now
+			m.breakX = coverX;
+			m.breakZ = coverZ;
+			m.breakCover = true;
+			event("break contact: cover found " + Math.round(Math.hypot(coverX - p.x, coverZ - p.z)) + " m", now);
+		}
+		if (!m.breakCover && now - m.breakSearchTick >= rules.searchRetry) m.breakSearchTick = now;
+		double d = Math.hypot(m.breakX - p.x, m.breakZ - p.z);
+		boolean there = d < rules.atPosRadius + 2.0 || (p.navArrived || p.navFailed) && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.breakX, m.goalZ - m.breakZ) < 1.0;
+		if (there && m.breakSafeSince < 0) m.breakSafeSince = now;
+		if (there && underFire) m.breakSafeSince = now;   // hit in the hide: the clock starts again
+		boolean done = there && now - m.breakSafeSince >= rules.breakHold || now - m.breakSince > rules.breakTimeout;
+		if (done) {
+			m.clearBreak();
+			event("break done", now);
+			return false;
+		}
+		m.setMode(GroundMode.BREAK, now);
+		o.mode = GroundMode.BREAK;
+		if (!there) {
+			setGoal(m, o, m.breakX, m.breakZ, p);
+			o.speedCap = rules.breakSpeed;
+			o.why = "脱离接触，退往掩蔽 " + Math.round(d) + " m";
+		} else {
+			if (!Double.isNaN(m.goalX)) {
+				o.halt = true;
+				m.goalX = Double.NaN;
+				m.goalZ = Double.NaN;
+			}
+			o.why = "隐蔽待机 " + (now - m.breakSafeSince) / 20 + " s";
+		}
+		return true;
+	}
+
+	/** GV-11: stand where we are (in cover after a break), gun still on the target. */
+	private void hide(GroundMemory m, GroundOrder o, long now, String why) {
+		m.clearFirePos();
+		m.setMode(GroundMode.BREAK, now);
+		o.mode = GroundMode.BREAK;
+		if (!Double.isNaN(m.goalX)) {
+			o.halt = true;
+			m.goalX = Double.NaN;
+			m.goalZ = Double.NaN;
+		}
+		o.why = why;
+	}
+
+	private double coverX, coverZ;
+	private boolean coverFound;
+
+	/**
+	 * Nearest spot on the break rings, not toward the threat, where the hull can stand and the threat's eye ({@code eyeHeight} over its
+	 * ground) cannot see the hull top ({@code coverHeight}) over the terrain. Sets {@link #coverX}/{@link #coverZ}.
+	 */
+	private boolean coverSpot(GroundPicture p, GroundSight terrain, GroundDrivable drv, double thrX, double thrZ) {
+		double tg = terrain.ground(thrX, thrZ);
+		double eyeY = (Double.isNaN(tg) ? p.y : tg) + rules.eyeHeight;
+		double away = Math.atan2(p.x - thrX, p.z - thrZ);
+		double best = Double.POSITIVE_INFINITY;
+		coverFound = false;
+		for (double rad : rules.breakRadii) {
+			for (int bi = 0; bi < rules.breakBearings; bi++) {
+				double off = Math.PI * (bi / (double) (rules.breakBearings - 1) - 0.5) * 1.2;   // ±108° round "away"
+				double a = away + off;
+				double cx = p.x + Math.sin(a) * rad, cz = p.z + Math.cos(a) * rad;
+				if (Math.hypot(cx - thrX, cz - thrZ) < Math.hypot(p.x - thrX, p.z - thrZ) - 5.0) continue;   // never closer to the threat
+				if (!drv.drivable(cx, cz)) continue;
+				double g = terrain.ground(cx, cz);
+				if (Double.isNaN(g)) continue;
+				double cost = rad + 15.0 * Math.abs(off);
+				if (cost >= best) continue;
+				if (terrain.rayClear(thrX, eyeY, thrZ, cx, g + rules.coverHeight, cz)) continue;   // the threat sees the hull top there
+				best = cost;
+				coverX = cx;
+				coverZ = cz;
+				coverFound = true;
+			}
+		}
+		return coverFound;
 	}
 
 	private void hold(GroundPicture p, GroundMemory m, GroundOrder o, GroundTrack t, long now) {

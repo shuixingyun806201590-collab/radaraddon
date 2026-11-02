@@ -31,6 +31,11 @@ public final class GroundNavRules {
 	public double tanClimb, tanSide, maxStep, fordDepth;
 	/** Planning margin (tan units, ~3°) under both slope limits: the chunk gradient is quantised to 1/64 and the hull is never exactly on the route. */
 	public double slopeMargin = 0.05;
+	/**
+	 * GV-11: half-span (cells) of the least-squares grade (GroundNavMap.gradient) so MC's 1 m block steps average out: ±3 (6 m, most of the
+	 * hull) reads a 21° staircase at ≤ 0.43 (the old ±2 central difference: 0.5, over the 0.45 limit).
+	 */
+	public int gradSpan = 3;
 	public double uphillCost = 2.0, downhillCost = 0.5, crossCost = 1.5, proximityCost = 0.6;
 	/** Factor on road cells that border non-road cells: paths run inside a road, so straight shortcuts between path vertices stay on it. */
 	public double roadEdgeCost = 1.15;

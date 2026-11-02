@@ -21,6 +21,8 @@ public final class GroundTactician {
 	private double faceSent = Double.NaN, capSent = Double.NaN;
 	/** Report: wall-clock (ns) and ticks of the sense + tactics work; shots, shots refused by the lane rule, shots without own line of sight. */
 	public long nanos, ticks, shots, laneRefusals;
+	/** GV-11 report: smoke screens actually thrown. */
+	public long smokes;
 
 	public GroundTactician(int id, GroundTacRules rules) {
 		this.id = id;
@@ -39,7 +41,17 @@ public final class GroundTactician {
 	 */
 	public boolean tick(GroundPicture p, GroundObs[] obs, int nObs, GroundSight sight, GroundSightBudget budget, GroundDrivable drv, GroundRoadGraph roads,
 			GroundPlatoonNet net, int member, GroundGunPort gun, GroundNavPort nav) {
+		return tick(p, obs, nObs, sight, budget, drv, roads, net, member, gun, nav, GroundCrewPort.NONE);
+	}
+
+	/** Same with the GV-11 crew (health, hits, smoke, track repair). */
+	public boolean tick(GroundPicture p, GroundObs[] obs, int nObs, GroundSight sight, GroundSightBudget budget, GroundDrivable drv, GroundRoadGraph roads,
+			GroundPlatoonNet net, int member, GroundGunPort gun, GroundNavPort nav, GroundCrewPort crew) {
 		long t0 = System.nanoTime();
+		p.hp = crew.hp();
+		p.hitTick = crew.lastHitTick();
+		p.hitBearing = crew.hitBearing();
+		p.canRepair = crew.canRepair();
 		long now = p.t;
 		ticks++;
 		p.gunReady = gun.ready();
@@ -61,6 +73,12 @@ public final class GroundTactician {
 			planner.plan(p, memory, order, sight, drv, roads, net, member);
 			if (net != null) net.report(member, memory, now, rules.memoryTtl);   // the mode just chosen (engaging whom) for the flank rule
 			planned = true;
+			// GV-11 crew orders, before the movement (a danger disc changes the route the goTo plans)
+			if (order.smoke && !Double.isNaN(order.smokeHeading)) {
+				if (crew.smoke(order.smokeHeading)) smokes++;
+			}
+			if (order.repairDone) crew.repaired();
+			if (!Double.isNaN(order.avoidX)) nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);
 			// movement orders are applied on planning ticks only (goTo re-plans the route)
 			if (order.halt) nav.halt();
 			if (order.newGoal && !Double.isNaN(order.goalX)) nav.goTo(order.goalX, order.goalZ);

@@ -27,6 +27,8 @@ public final class CampaignGroundPlatoon {
 	public final GroundPlatoonNet net = new GroundPlatoonNet();
 	public final GroundVirtualMarch march = new GroundVirtualMarch();
 	public long farSince = -1, retryAt, lastHit = -100000;
+	/** GV-11: an OP materialised this platoon (/radar_ai ground spawn): not sent back to virtual before this campaign clock (runtime only). */
+	public long holdUntil = -1;
 	public int fails;
 	public int zone;
 	public double homeX, homeZ;

@@ -55,4 +55,9 @@ public interface GroundTurretPort {
 
 	/** Fires the loaded gun (CBC MountedBigCannonContraption.fireShot). True when a round left the barrel. */
 	boolean fire();
+
+	/** GV-11: {min, max} pitch (deg, up positive) the mount itself allows; null = unknown (the spec's table alone). */
+	default double[] pitchRange() {
+		return null;
+	}
 }

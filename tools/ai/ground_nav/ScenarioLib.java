@@ -320,7 +320,9 @@ final class ScenarioLib {
 		// T72 table: climb 26.6° (placeholder 31°) blocks more of the 1-block-step hills → reference route 1540 m (was ~1300) and more
 		// blocked cells for the first abstract search; the grade / grade-change caps hold the hull near 3 m/s on stepped ground
 		s.timeLimit = 600;
-		s.maxPlanTicks = 240;
+		// GV-11: the ±3-cell least-squares grade no longer reads the 1-block-step hills as over the climb limit, so far fewer cells are
+		// blocked and the first abstract search covers a larger open graph: 329 ticks measured (was ≤ 240 with the ±2 grade)
+		s.maxPlanTicks = 340;
 		s.maxRatio = 1.4;
 		l.add(s);
 

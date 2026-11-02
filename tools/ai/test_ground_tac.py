@@ -30,10 +30,14 @@ BENCH = REPO / "tools/ai/ground/GroundTacBench.java"
 REPLAYS = REPO / "docs/ai/assets/ground_nav/replays"
 
 SINGLE = ["tac_still_1", "tac_moving_1", "tac_cover_1", "tac_vehicle_1", "tac_hulldown", "tac_scoot", "tac_lost_search", "tac_immobile", "tac_highground", "tac_heli_low"]
+# GV-11 crew: track repair (with / without a gun on it), break contact (with / without smoke)
+CREW = ["tac_repair", "tac_smoke_repair", "tac_repair_underfire", "tac_break", "tac_break_dry"]
+# GV-11 (user 11-02): MC terrain rises in 1 m block steps
+BLOCKY = ["tac_hulldown_blocky", "tac_highground_blocky"]
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
 SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"]
-ALL = SHOOTING + ["tac_exempt", "tac_heli_high"]
+ALL = SHOOTING + ["tac_exempt", "tac_heli_high"] + CREW + BLOCKY
 GATES = [
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
     *[(s, "friendlyHits", "<=", 0, "无误伤友军（炮弹不穿过友车盒）") for s in ALL],
@@ -85,10 +89,42 @@ GATES = [
     *[(s, "shooters", ">=", 3, "GV-7 起点抖动 ±0.3 m：≥ 3 车开火") for s in MARCH_J],
     ("tac_cover_1_j4", "firstShotT", "<=", 100.0, "GV-7 起点抖动 ±0.3 m：墙后目标 100 s 内开火"),
     ("tac_cover_1_j4", "hits", ">=", 1, "GV-7 起点抖动 ±0.3 m：墙后目标最终被命中 ≥ 1"),
+    # GV-11 乘员：抢修 / 打烟 / 脱离接触 / 避开危险区
+    ("tac_immobile", "repairs", "<=", 0, "修不了的车不假装修好（canRepair=false → 原地死战）"),
+    ("tac_immobile", "smokes", "<=", 0, "修不了、没挨打的车不自己放烟挡自己的炮"),
+    *[(s, "shots", ">=", 1, "1 m 台阶地形：照样开火") for s in BLOCKY],
+    ("tac_hulldown_blocky", "hits", ">=", 1, "台阶山脊前能打中"),
+    ("tac_highground_blocky", "yAtFirstShot", ">=", 70.0, "15 m 台阶山：抢到高地再开火"),
+    ("tac_highground_blocky", "firstShotT", ">=", 0.0, "台阶山：必须开火"),
+    ("tac_highground_blocky", "firstShotT", "<=", 30.0, "台阶山 30 s 内开火（±2 格坡度把 21° 台阶读成 27°，卡在台阶上 79 s）"),
+    ("tac_repair", "repairT", ">=", 0, "断履带 → 抢修 → 修好"),
+    ("tac_repair", "repairDur", ">=", 14.0, "抢修要干满 repairTicks（15 s），不是瞬间修好"),
+    ("tac_repair", "repairDur", "<=", 20.0, "没人打扰时 20 s 内修好"),
+    ("tac_repair", "mobileEnd", ">=", 1, "修好后车能动（immobile 清掉）"),
+    ("tac_repair", "shotsAfterRepair", ">=", 1, "修好后接着打"),
+    ("tac_smoke_repair", "smokes", ">=", 1, "被看着修车：先放烟"),
+    ("tac_smoke_repair", "firstSmokeT", "<=", 13.0, "断履带 1 s 内放烟"),
+    ("tac_smoke_repair", "repairT", ">=", 0, "烟幕下修好履带（无烟时每次挨打都打断抢修）"),
+    ("tac_smoke_repair", "repairDur", "<=", 25.0, "挨打后等 5 s 安静 + 15 s 抢修：25 s 内修好"),
+    ("tac_smoke_repair", "hitsInRepair", "<=", 1, "烟幕挡住敌炮：抢修中挨打 ≤ 1"),
+    ("tac_smoke_repair", "deadT", "<=", -1, "活到最后"),
+    ("tac_repair_underfire", "repairT", "<=", -1, "没烟、敌炮每 2.5 s 一发：挨打就停工，修不成"),
+    ("tac_repair_underfire", "deadT", "<=", -1, "原地还击活到最后"),
+    ("tac_break", "breakT", ">=", 0, "残血挨打 → 脱离接触"),
+    ("tac_break", "smokes", ">=", 1, "脱离接触时放烟"),
+    ("tac_break", "coverT", ">=", 0, "退到地形掩蔽位（敌眼看不到车顶）"),
+    ("tac_break", "hitsAfterCover", "<=", 0, "掩蔽位上不再挨打"),
+    ("tac_break", "deadT", "<=", -1, "对射不过的敌炮（每 2 s 15%）：活到最后"),
+    ("tac_break", "avoids", ">=", 1, "危险区（挨打点 / 敌车近区 / 撤退方向）交给寻路"),
+    ("tac_break_dry", "smokes", "<=", 0, "没烟可放"),
+    ("tac_break_dry", "breakT", ">=", 0, "没烟也脱离接触"),
+    ("tac_break_dry", "coverT", ">=", 0, "没烟：退到墙后掩蔽"),
+    ("tac_break_dry", "hitsAfterCover", "<=", 0, "墙后不再挨打"),
+    ("tac_break_dry", "deadT", "<=", -1, "没烟靠地形也活到最后"),
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
-    ("去掉视线闸（无视线也开火）", "GroundPlanner.java", "o.fire = visible && inReach && lane;",
+    ("去掉视线闸（无视线也开火）", "GroundPlanner.java", "o.fire = visible && inReach && lane && gunLine;",
      "o.fire = inReach && lane;", "tac_cover_1", [("tac_cover_1", "blockedShots")]),
     ("去掉误伤走廊", "GroundPlanner.java", "if (along > 0.0 && along < d && side < rules.fratricideLane) return false;", "", "tac_platoon2_lane",
      [("tac_platoon2_lane", "laneRefusals"), ("tac_platoon2_lane", "friendlyHits")]),
@@ -102,13 +138,30 @@ MUTANTS = [
     ("不管直升机高度", "GroundSense.java", "if (o.kind == GroundTrack.HELI && o.agl > rules.heliMaxAgl) continue;", "", "tac_heli_high",
      [("tac_heli_high", "heliTracked")]),
     ("丢失目标不搜索", "GroundPlanner.java", "if (age > rules.lostAfter) {", "if (false) {", "tac_lost_search", [("tac_lost_search", "searchT"), ("tac_lost_search", "searchReached")]),
+    # GV-11
+    ("不打烟", "GroundPlanner.java", "			o.smoke = true;", "			o.smoke = false;", "tac_smoke_repair",
+     [("tac_smoke_repair", "smokes"), ("tac_smoke_repair", "repairT")]),
+    ("烟不挡视线", "GroundSmokeField.java", "if (ex * ex + ey * ey + ez * ez < r[i] * r[i]) {", "if (false) {", "tac_smoke_repair",
+     [("tac_smoke_repair", "repairT"), ("tac_smoke_repair", "hitsInRepair"), ("tac_smoke_repair", "repairDur")]),
+    ("不修履带", "GroundPlanner.java", "if (quiet) m.repairProgress += (int) dt;", "if (false) m.repairProgress += (int) dt;", "tac_repair",
+     [("tac_repair", "repairT"), ("tac_repair", "mobileEnd")]),
+    ("挨打也照修（不等安静）", "GroundPlanner.java", "boolean quiet = p.hitTick == Long.MIN_VALUE || now - p.hitTick >= rules.repairQuiet;", "boolean quiet = true;",
+     "tac_repair_underfire", [("tac_repair_underfire", "repairT")]),
+    ("不脱离接触", "GroundPlanner.java", "boolean breakNow = threat && underFire && p.hp < rules.breakHp && !p.immobile;", "boolean breakNow = false;",
+     "tac_break,tac_break_dry", [("tac_break", "breakT"), ("tac_break", "deadT"), ("tac_break_dry", "breakT"), ("tac_break_dry", "deadT")]),
+    ("掩蔽位不看地形", "GroundPlanner.java", "				if (terrain.rayClear(thrX, eyeY, thrZ, cx, g + rules.coverHeight, cz)) continue;   // the threat sees the hull top there\n", "",
+     "tac_break_dry", [("tac_break_dry", "hitsAfterCover"), ("tac_break_dry", "deadT")]),
+    ("坡度只看 ±2 格（台阶读成陡坡）", "../nav/GroundNavRules.java", "public int gradSpan = 3;", "public int gradSpan = 2;", "tac_highground_blocky",
+     [("tac_highground_blocky", "firstShotT")]),
+    ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
+     [("tac_break", "avoids")]),
 ]
 
 
 def sources(overrides=None):
     overrides = overrides or {}
     files = [gv1.WHEEL / f"{n}.java" for n in gv1.PURE_WHEEL] + [gv1.GROUND / f"{n}.java" for n in gv1.PURE_GROUND]
-    files += sorted(chain.NAV.glob("*.java")) + [chain.BRIDGE, gv1.HULL, gv1.BENCH] + sorted(chain.HARNESS.glob("*.java")) + [chain.CHAIN]
+    files += [overrides.get(p.name, p) for p in sorted(chain.NAV.glob("*.java"))] + [chain.BRIDGE, gv1.HULL, gv1.BENCH] + sorted(chain.HARNESS.glob("*.java")) + [chain.CHAIN]
     files += [GUN / f"{n}.java" for n in gv3.PURE] + [FC / f"{n}.java" for n in gv3.FC_FILES]
     files += [overrides.get(p.name, p) for p in sorted(TAC.glob("*.java"))]
     files.append(BENCH)
@@ -137,10 +190,10 @@ def run_mutant(javac, java, mut):
     if text.count(old) != 1:
         return False, f"mutation anchor not found once ({text.count(old)})"
     with tempfile.TemporaryDirectory(prefix="radar-tac-mut-") as folder:
-        mf = Path(folder) / fname
+        mf = Path(folder) / Path(fname).name
         mf.write_text(text.replace(old, new), encoding="utf-8")
         try:
-            out = compile_and_run(javac, java, folder, "scenarios", only, {fname: mf})
+            out = compile_and_run(javac, java, folder, "scenarios", only, {Path(fname).name: mf})
         except subprocess.CalledProcessError as e:
             return True, "compile/run failed (counts as caught): " + (e.stderr or "")[-200:]
     metrics, _ = chain.parse(out)

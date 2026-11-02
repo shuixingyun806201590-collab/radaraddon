@@ -20,8 +20,25 @@ public final class GroundOrder {
 	/** Firing position chosen this tick (report / replay; NaN = none). */
 	public double firePosX = Double.NaN, firePosZ = Double.NaN;
 	public boolean hullDown;
+	/** GV-11: throw smoke toward {@link #smokeHeading} (nav convention) this planning tick. */
+	public boolean smoke;
+	public double smokeHeading = Double.NaN;
+	/** GV-11: the crew is repairing (report), the timed repair finished this tick (the crew port makes the tracks whole). */
+	public boolean repairing, repairDone;
+	/** GV-11 threat-aware routing: a danger disc for the nav map (NaN = none), cost per metre at the centre, lifetime (ticks). */
+	public double avoidX = Double.NaN, avoidZ = Double.NaN, avoidR, avoidCost;
+	public int avoidTtl;
 
 	public void reset() {
+		smoke = false;
+		smokeHeading = Double.NaN;
+		repairing = false;
+		repairDone = false;
+		avoidX = Double.NaN;
+		avoidZ = Double.NaN;
+		avoidR = 0.0;
+		avoidCost = 0.0;
+		avoidTtl = 0;
 		mode = GroundMode.IDLE;
 		why = "";
 		goalX = Double.NaN;

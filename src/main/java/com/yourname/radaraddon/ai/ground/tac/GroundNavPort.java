@@ -23,4 +23,11 @@ public interface GroundNavPort {
 
 	/** A goal is being planned / followed (not IDLE / ARRIVED / FAILED). */
 	boolean driving();
+
+	/**
+	 * GV-11 threat-aware routing: a danger disc on the nav map (cost per metre {@code cost} at the centre, falling to 0 at {@code radius},
+	 * for {@code ttl} ticks); routes planned after it go round. Default: ignored.
+	 */
+	default void avoid(double x, double z, double radius, double cost, int ttl) {
+	}
 }
