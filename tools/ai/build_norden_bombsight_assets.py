@@ -76,16 +76,21 @@ def el(name, f, t, mat, special=None, rotation=None, axis=None, end=None, digits
     return e
 
 
-def poly(name, axis, c, a, lo, hi, side, end):
-    """Regular 16-gon prism around an axis (R9, user 11-02: knobs "不要那么多方块 而是成多边形"). Eight thin bars, half-length a and
-    half-width a*tan(11.25 deg), along 0, +-22.5, +-45 (bars along the first cross axis) and 0, +-22.5 (along the second): each
-    bar covers its two opposite 22.5-degree sectors, so the union is exactly the 16-gon with apothem a, inside Minecraft's
-    one-axis 22.5-degree element rotations. The bars' end faces share a plane: they all paint one flat colour swatch
-    (flat = end), so whichever the depth test picks looks the same and nothing flickers (kit.same_flat)."""
-    b = a * math.tan(math.radians(11.25))
+def poly(name, axis, c, a, lo, hi, side, end, sides=8):
+    """Regular polygon prism around an axis (R9, user 11-02: knobs "不要那么多方块 而是成多边形"; R10: "顶多12边"). Thin bars of
+    half-length a and half-width a*tan(180/sides deg), one per pair of opposite sides; each covers its two opposite sectors,
+    so the union is exactly the regular polygon with apothem a. Minecraft rotates an element about one axis in 22.5-degree
+    steps only, so the regular polygons it can build are the octagon (4 bars: 0 and 45 along each cross axis) and the
+    16-gon (8 bars); a regular 12-gon would need 30-degree steps. sides = 8. The bars' end faces share a plane: they all paint
+    one flat colour swatch (flat = end), so whichever the depth test picks looks the same and nothing flickers (kit.same_flat)."""
+    if sides not in (8, 16):
+        raise ValueError('Minecraft element rotations (22.5-degree steps) build regular 8- or 16-gons only')
+    b = a * math.tan(math.radians(180.0 / sides))
     cx, cy, cz = c
     out = []
-    for k, (along_u, ang) in enumerate([(True, 0), (True, 22.5), (True, -22.5), (True, 45), (True, -45), (False, 0), (False, 22.5), (False, -22.5)]):
+    bars = [(True, 0), (True, 45), (False, 0), (False, 45)] if sides == 8 else \
+        [(True, 0), (True, 22.5), (True, -22.5), (True, 45), (True, -45), (False, 0), (False, 22.5), (False, -22.5)]
+    for k, (along_u, ang) in enumerate(bars):
         hu, hv = (a, b) if along_u else (b, a)
         if axis == 'x':
             f, t, org = [lo, cy - hu, cz - hv], [hi, cy + hu, cz + hv], [(lo + hi) / 2, cy, cz]
