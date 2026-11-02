@@ -59,7 +59,7 @@
 3. 游戏内（交整合卡清单）：战役 T-72 被玩家 / 敌车打 → 日志 `[GV-11] … smoke screen toward …°`、看到烟墙；打断履带 → `crew repaired N track row(s)` + `track repaired by the crew: mobile again`；血量低时退到掩蔽（`/radar_ai ground status` 模式"脱离接触"）。
 
 ## 5 自检
-- [x] 已推送，提交号：见第 6 段
+- [x] 已推送，提交号：`c4d3234f`（feat/gv8-turret-assemble）
 - [x] 编译通过：改动的 12 个游戏文件 + `tac/*` 用 Forge 类路径 + TAOV 接口桩 javac 17，改动文件 0 错误（余 239 个错误全在缺模组 jar 的无关文件，与基线同数）；未跑 `reobfJar`（本卡不部署）
 - [x] 相关测试全跑，各自通过数见第 6 段
 - [x] 回归测试在旧代码上失败：变异即旧行为（不打烟 / 不修 / 不脱离 …）全部被抓
