@@ -65,6 +65,8 @@ public class CityBuildCheck {
   check(wrong[0]==0,"every planned block is in place ("+wrong[0]+" not)");
   check(journaled[0]==0&&j.size()==changed,"every block written is journaled ("+journaled[0]+" missing, journal "+j.size()+" vs written "+changed+")");
   check(l.getBlockState(theirs)==theirBlock&&l.ownedWrites==0&&!j.placed.containsKey(theirs.asLong()),"a block someone placed after the virtual run is left alone and not journaled");
+  int[] need={0};plan.forEach((x,y,z,id)->{BlockPos q=new BlockPos(x,y,z);if(!q.equals(theirs)&&state(id)!=initial(q))need[0]++;});
+  check(changed==need[0],"a block already as planned is kept, not written or journaled ("+changed+" written, "+need[0]+" needed)");
   // restart: a new work from the same plan, every chunk cursor back at 0
   int before=l.writes;CampaignCityWork again=new CampaignCityWork();again.unpack(plan);int rewrote=0;
   for(long c:again.byChunk.keySet()){do{rewrote+=again.write(l,j,ground,c,500,i->state(plan.palette.get(i)),done);}while(!done[0]);}
@@ -114,7 +116,7 @@ def main():
     sys.stdout.write(r.stdout); sys.stderr.write(r.stderr)
     if r.returncode != 0: return 1
     caught = 0
-    for m, expect in (('keep', 'left alone'), ('rewrite', 'writes nothing twice'), ('journal', 'journaled')):
+    for m, expect in (('keep', 'left alone'), ('rewrite', 'already as planned'), ('journal', 'journaled')):
         x = run(m)
         ok = x.returncode != 0 and expect in x.stderr
         print(('PASS' if ok else 'FAIL') + ' mutant caught: ' + m)

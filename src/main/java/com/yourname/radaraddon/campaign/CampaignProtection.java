@@ -11,7 +11,7 @@ public final class CampaignProtection {
     private CampaignProtection(){}
     public static boolean locked(net.minecraft.world.level.Level world,net.minecraft.core.BlockPos p){
         if(p==null||!(world instanceof ServerLevel l)||!active(l))return false;
-        return CampaignBases.at(l,p)!=null||CampaignFront.palletAt(l,p)||CampaignBodies.member(l,com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,p)));
+        return CampaignBases.at(l,p)!=null||CampaignFront.palletAt(l,p)||CampaignCityBuild.fixture(l,p)||CampaignBodies.member(l,com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,p)));
     }
     @SubscribeEvent public static void piston(net.minecraftforge.event.level.PistonEvent.Pre e){
         var helper=e.getStructureHelper();if(helper==null)return;helper.resolve();
@@ -31,7 +31,7 @@ public final class CampaignProtection {
     public static void explosion(ServerLevel l,net.minecraft.world.level.Explosion ex,List<net.minecraft.core.BlockPos> blocks){
         if(ex==null||!active(l))return;
         CampaignSavedData d=CampaignSavedData.get(l);Set<CampaignUnit> direct=new HashSet<>();
-        if(blocks!=null)blocks.removeIf(p->{if(CampaignFront.palletAt(l,p))return true;CampaignUnit u=CampaignBases.at(l,p);if(u==null)return false;direct.add(u);return true;}); // the dropped supply pallet cannot be destroyed
+        if(blocks!=null)blocks.removeIf(p->{if(CampaignFront.palletAt(l,p)||CampaignCityBuild.fixture(l,p))return true;CampaignUnit u=CampaignBases.at(l,p);if(u==null)return false;direct.add(u);return true;}); // the dropped supply pallet and a city's Create/CBC fixtures (CITY-4 review M1) cannot be destroyed
         if(blocks!=null)for(net.minecraft.core.BlockPos p:blocks)CampaignScars.noteBreak(l,p,l.getBlockState(p)); // craters at a node are put back later (CampaignScars)
         CampaignRoadCraters.explosion(l,ex.getPosition(),blocks); // RD-3 round 9: craters in a road get a road crew, then a repair
         net.minecraft.world.phys.Vec3 at=ex.getPosition();if(at==null||!Double.isFinite(at.lengthSqr()))return;

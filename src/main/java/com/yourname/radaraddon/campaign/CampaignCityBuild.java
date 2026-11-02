@@ -146,6 +146,7 @@ final class CampaignCityBuild {
                     return 0;
                 }
                 cd.heights[zone] = w.heights;
+                cd.fixtures(zone, w.fixtures);                       // locked from the first block on (CITY-4 economy review M1)
                 cd.doneChunks[zone].clear();
                 cd.state[zone] = CampaignCityData.BUILDING;
                 cd.setDirty();
@@ -193,6 +194,7 @@ final class CampaignCityBuild {
             if (w.phase == 3 && w.future != null) {               // a building city re-plans from its saved snapshot after a restart
                 if (!w.future.isDone()) return 0;
                 try { w.unpack(w.future.get()); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} re-plan failed: {}", zone, ex.toString()); return 0; }
+                cd.fixtures(zone, w.fixtures);                       // a city begun before the fixtures key existed gets them now
                 w.phase = 5;
             } else {
                 w.heights = cd.heights[zone];
@@ -292,8 +294,15 @@ final class CampaignCityBuild {
         CampaignCityData cd = CampaignCityData.get(l);
         if (!cd.sited(zone)) return "区 " + zone + " 没有城镇";
         UNDO[zone] = true;
+        cd.fixtures[zone].clear();                                  // undo frees them (the undo itself puts the ground back)
+        cd.setDirty();
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         return "区 " + zone + " 城镇拆除中：恢复 " + journal(l, zone).size() + " 格（玩家后来改过的不动）";
+    }
+
+    /** CITY-4 economy review M1: a Create / CBC block of a standing city (CampaignProtection locks it). */
+    static boolean fixture(net.minecraft.world.level.Level world, BlockPos pos) {
+        return world instanceof ServerLevel l && CampaignCityData.get(l).fixture(pos.asLong(), UNDO);
     }
 
     static boolean undoing(int zone) {
