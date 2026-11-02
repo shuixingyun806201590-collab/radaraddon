@@ -584,7 +584,8 @@ public final class CityPlanner {
                 plan.set(x, lev + 2, z, CityBlocks.facing(CityBlocks.BARREL, dir));
                 if (sea(x, z)) plan.harbour.add(CityPlan.cell(x, z));
             }
-            for (int k = -2; k <= 2; k += 2) plan.set(bx - ux * 2 + (uz != 0 ? k : 0), lev + 1, bz - uz * 2 + (ux != 0 ? k : 0), k == 0 ? CityBlocks.CARTRIDGE : CityBlocks.SHELL);
+            // ammunition store: plain barrels (CITY-4 review: real CBC shells and cartridges would be free ammunition for whoever mines them)
+            for (int k = -2; k <= 2; k += 2) plan.set(bx - ux * 2 + (uz != 0 ? k : 0), lev + 1, bz - uz * 2 + (ux != 0 ? k : 0), "minecraft:barrel[facing=up]");
             plan.log.add("coastal battery at " + bx + "," + bz);
             return;
         }
