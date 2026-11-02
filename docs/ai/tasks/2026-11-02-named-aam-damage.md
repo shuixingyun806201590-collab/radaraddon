@@ -71,6 +71,7 @@ R-37M / AIM-54C / AIM-260A（以及同一路径的 ESSM、SM-6、S-400、PAC）�
 - 测试通过（离线）：新测试 28/28 通过；旧码 16 项失败；变异 9/9 被抓到。
 - 基线（024cb3e4 干净 worktree）跑了 24 个相关测试：15 个通过；以下 9 个本来就失败——test_acm_a1a2、test_campaign_aa_damage、test_far_lock_fixes、test_fleet_catalog、test_fleet_guidance、test_fleet_stages、test_munition_final_runtime、test_naval_gun_reset、test_torpedo_airdrop。改后这 9 个的失败项与基线逐行一致（路径归一化后比对），另外 15 个仍通过。
 - 编译未跑；游戏未验。
+- 提交：`fix/named-aam-damage@821ac93b`（代码+测试+经验）。
 
 ## 7 风险与未知
 - **21:31:38 那一发的确切根因还没证实。** 已排除 isArmed（E2），也已证明"没有 blast 行"不能当证据（E1）。剩下两种可能，下次看 `NAVAL-DETONATE` 行就能分开：
