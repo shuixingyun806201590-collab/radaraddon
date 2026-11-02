@@ -13,4 +13,9 @@ public interface CityTerrain {
     default boolean wet(int x, int z) {
         return water(x, z) > ground(x, z);
     }
+
+    /** CITY-3: a column the virtual run found someone's block in: nothing of the city goes there. */
+    default boolean blocked(int x, int z) {
+        return false;
+    }
 }

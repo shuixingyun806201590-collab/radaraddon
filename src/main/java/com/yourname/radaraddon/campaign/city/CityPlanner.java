@@ -46,12 +46,29 @@ public final class CityPlanner {
         return c.plan;
     }
 
+    /**
+     * CITY-3: the main street starts exactly where the road ends (its last built centreline point, outside the city disc) at the
+     * road's level, so street and road meet without a gap or a step.
+     */
+    public static CityPlan plan(CityTerrain t, CityParams p, int cx, int cz, int roadX, int roadZ, int roadY, long seed) {
+        CityPlanner c = new CityPlanner(t, p, cx, cz, seed);
+        c.roadX = roadX; c.roadZ = roadZ; c.roadY = roadY; c.hasRoad = true;
+        c.run(Math.atan2(roadZ - cz, roadX - cx));
+        return c.plan;
+    }
+
+    private boolean hasRoad;
+    private int roadX, roadZ, roadY;
+    /** Extra reach of the main street beyond the city radius, out to where the road ends. */
+    static final int ENTRY_SLACK = 14;
+
     private void run(double entry) {
         CityPlan.Street main = mainStreet(entry);
         if (main == null) { plan.log.add("no main street (water or edge at the centre)"); return; }
         int hw = p.mut(CityParams.MUT_NARROW) ? 2 : p.streetHalf;
         if (!lay(main, hw)) { plan.log.add("main street not laid"); return; }
         main = plan.streets.get(plan.streets.size() - 1);   // as laid (its record may have been cut)
+        laying = 1;
         int centre = nearest(main, cx, cz);
         plaza(main.x[centre], main.z[centre], main.level[centre]);
         List<CityPlan.Street> sides = new ArrayList<>();
@@ -77,18 +94,21 @@ public final class CityPlanner {
     }
 
     private boolean inside(double x, double z) {
-        return Math.hypot(x - cx, z - cz) <= p.radius;
+        return Math.hypot(x - cx, z - cz) <= p.radius + (laying == 0 && hasRoad ? ENTRY_SLACK : 0);
     }
 
+    /** 0 while the main street is grown and laid (it may reach out to the road's end), 1 after. */
+    private int laying;
+
     private boolean wet(int x, int z) {
-        return t.wet(x, z) || t.ground(x, z) < sea;
+        return t.wet(x, z) || t.ground(x, z) < sea || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED));
     }
 
     // ------------------------------------------------------------------ streets
 
     /** Grows from the edge toward the centre, then on out the other side; each 3-block step takes the heading that climbs least. */
     private CityPlan.Street mainStreet(double entry) {
-        double ex = cx + Math.cos(entry) * (p.radius - 2), ez = cz + Math.sin(entry) * (p.radius - 2);
+        double ex = hasRoad ? roadX : cx + Math.cos(entry) * (p.radius - 2), ez = hasRoad ? roadZ : cz + Math.sin(entry) * (p.radius - 2);
         for (int k = 0; k < p.radius && (wet((int) ex, (int) ez)); k++) { ex -= Math.cos(entry); ez -= Math.sin(entry); }
         if (wet((int) ex, (int) ez) || wet(cx, cz)) return null;
         List<double[]> in = grow(ex, ez, entry + Math.PI, cx, cz, 120, null);
@@ -97,7 +117,7 @@ public final class CityPlanner {
         List<double[]> out = grow(last[0], last[1], entry + Math.PI, Double.NaN, Double.NaN, p.radius / 3 + 2, null);
         List<double[]> pts = new ArrayList<>(in);
         for (int k = 1; k < out.size(); k++) pts.add(out.get(k));
-        return street(0, pts, Double.NaN);
+        return street(0, pts, hasRoad ? roadY : Double.NaN);
     }
 
     /**
@@ -111,9 +131,11 @@ public final class CityPlanner {
         for (int k = 0; k < steps; k++) {
             if (!Double.isNaN(gx) && Math.hypot(x - gx, z - gz) < 4) { pts.add(new double[]{gx, gz}); break; }
             double best = Double.MAX_VALUE, ba = 0, bx = 0, bz = 0;
-            for (double d : new double[]{-turn, -turn / 2, 0, turn / 2, turn}) {
+            // the usual five headings; when all of them are blocked (water, someone's house), wider turns to steer round it
+            for (double d : new double[]{-turn, -turn / 2, 0, turn / 2, turn, -0.8, 0.8, -1.2, 1.2}) {
+                if (Math.abs(d) > turn && best < Double.MAX_VALUE) break;
                 double a = ang + d, nx = x + Math.cos(a) * 3, nz = z + Math.sin(a) * 3;
-                if (!inside(nx, nz) || wet((int) Math.floor(nx), (int) Math.floor(nz))) continue;
+                if (!inside(nx, nz) || !clear(nx, nz)) continue;
                 double climb = Math.abs(g((int) Math.floor(nx), (int) Math.floor(nz)) - g((int) Math.floor(x), (int) Math.floor(z))) / 3.0;
                 double cost = climb * 3 + Math.abs(d) * 0.8 + rng.nextDouble() * 0.15;
                 if (!Double.isNaN(gx)) { double want = Math.atan2(gz - nz, gx - nx); cost += Math.abs(Math.atan2(Math.sin(want - a), Math.cos(want - a))) * 1.2; }
@@ -171,6 +193,18 @@ public final class CityPlanner {
                 return street(kind, cut(x, z, i), level, pinStart, kind);
             }
         return new CityPlan.Street(kind, x, z, dx, dz, level);
+    }
+
+    /** The street's whole width round (x, z) is dry and free (no water, no blocked column). */
+    private boolean clear(double x, double z) {
+        int r = p.streetHalf + p.pavement;
+        for (int i = -r; i <= r; i++)
+            for (int j = -r; j <= r; j++) {
+                if (i * i + j * j > r * r) continue;
+                int qx = (int) Math.round(x + i), qz = (int) Math.round(z + j);
+                if (inside(qx, qz) && wet(qx, qz)) return false;
+            }
+        return true;
     }
 
     private boolean wetAcross(double x, double z, double dx, double dz, int w) {

@@ -138,6 +138,8 @@ final class CityHouses {
         for (int k = 0; k < half; k++) {
             int y = top + k, vf = k, vb = l.d - 1 - k;
             for (int u = -1; u <= l.w; u++) {
+                // the overhang past the gable ends never reaches over a street (a street climbing past the house)
+                if ((u < 0 || u >= l.w) && (plan.street.containsKey(CityPlan.cell(l.x(u, vf), l.z(u, vf))) || plan.street.containsKey(CityPlan.cell(l.x(u, vb), l.z(u, vb))))) continue;
                 if (vf == vb) l.set(plan, u, y, vf, slabOf(stairs));
                 else {
                     l.set(plan, u, y, vf, stairs + "[facing=" + l.name(2) + ",half=bottom,shape=straight]");
