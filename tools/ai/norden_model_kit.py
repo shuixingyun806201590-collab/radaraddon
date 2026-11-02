@@ -12,6 +12,7 @@ DIRS = {
 }
 PLANE_EPS = 0.05     # model px; faces closer than this count as one plane
 OUT = 0.05           # sample offset outward for occlusion tests (model px)
+EDGE = 0.06          # exposure samples stay this far inside a face's edges (model px)
 
 
 def rot_matrix(rotation):
@@ -97,16 +98,76 @@ def occluded(elements, p, n, skip):
     return any(inside(o, q) for idx, o in enumerate(elements) if idx not in skip)
 
 
-def cull_hidden(elements, k=6):
-    """Drops faces whose every sample is covered by another element just outside the face. Returns the count dropped."""
+def face_points(e, d, fracs):
+    c0, eu, ev, n, _ = face_frame(e, d)
+    return [tuple(c0[t] + eu[t] * a + ev[t] * b for t in range(3)) for a in fracs for b in fracs], n
+
+
+def cut_fracs(elements, idx, d, base=24):
+    """Sample fractions along the face that hit every strip an occluder can leave: a fine grid, the face edges, and the
+    midpoints between every occluder boundary projected on the face (exact for axis-aligned occluders)."""
+    e = elements[idx]
+    c0, eu, ev, n, (w, h) = face_frame(e, d)
+    us, vs = {0.0, 1.0}, {0.0, 1.0}
+    for j, o in enumerate(elements):
+        if j == idx:
+            continue
+        for corner in [(x, y, z) for x in (o['from'][0], o['to'][0]) for y in (o['from'][1], o['to'][1]) for z in (o['from'][2], o['to'][2])]:
+            p = to_world(o, corner)
+            r = tuple(p[t] - c0[t] for t in range(3))
+            a = sum(r[t] * eu[t] for t in range(3)) / max(1e-12, w * w)
+            b = sum(r[t] * ev[t] for t in range(3)) / max(1e-12, h * h)
+            if 0 < a < 1:
+                us.add(a)
+            if 0 < b < 1:
+                vs.add(b)
+    grid = [(i + 0.5) / base for i in range(base)]
+
+    def mids(cuts, size):
+        # points EDGE px inside the face edges: strips narrower than that are a vertex touching, not a visible surface
+        lo, hi = min(0.5, EDGE / max(size, 1e-9)), max(0.5, 1 - EDGE / max(size, 1e-9))
+        c = sorted(cuts)
+        m = [(c[i] + c[i + 1]) / 2 for i in range(len(c) - 1) if c[i + 1] - c[i] > 1e-6]
+        return sorted(min(hi, max(lo, x)) for x in set(grid) | set(m) | {0.0, 1.0})
+    return mids(us, w), mids(vs, h)
+
+
+def exposed_points(elements, idx, d):
+    """Points of the face (on its cut grid) not covered by another element just outside it."""
+    e = elements[idx]
+    fu, fv = cut_fracs(elements, idx, d)
+    c0, eu, ev, n, _ = face_frame(e, d)
+    out = []
+    for a in fu:
+        for b in fv:
+            p = tuple(c0[t] + eu[t] * a + ev[t] * b for t in range(3))
+            if not occluded(elements, p, n, {idx}):
+                out.append(p)
+    return out
+
+
+def cull_hidden(elements):
+    """Drops a face only when no point of it is exposed (R8: the old 6x6 sampling missed a 0.5 px rim around the head top
+    and dropped a visible face, which showed as a gap). Returns the count dropped."""
     dropped = 0
     for idx, e in enumerate(elements):
         for d in list(e['faces']):
-            pts, n = samples(e, d, k)
-            if all(occluded(elements, p, n, {idx}) for p in pts):
+            if not exposed_points(elements, idx, d):
                 del e['faces'][d]
                 dropped += 1
     return dropped
+
+
+def holes(elements):
+    """Visible surface with no face: a face missing from the model whose geometry is exposed. [(element, face)]."""
+    out = []
+    for idx, e in enumerate(elements):
+        for d in DIRS:
+            if d in e['faces']:
+                continue
+            if exposed_points(elements, idx, d):
+                out.append((e['name'], d))
+    return out
 
 
 def in_face(e, d, p):

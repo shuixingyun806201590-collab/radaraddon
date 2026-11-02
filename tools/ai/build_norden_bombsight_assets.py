@@ -45,7 +45,7 @@ STAGGER = 0.25
 DENSITY = 4
 ATLAS_W = 256
 MAT = {  # base colours: black paint, satin aluminium, gunmetal, knurled aluminium, smoked glass, ivory
-    'body': (38, 39, 37), 'alu': (150, 153, 155), 'steel': (72, 75, 76), 'knurl': (138, 141, 143), 'glass': (20, 22, 23),
+    'body': (38, 39, 37), 'panel': (50, 51, 49), 'alu': (150, 153, 155), 'steel': (72, 75, 76), 'knurl': (138, 141, 143), 'glass': (20, 22, 23),
     'ivory': (230, 226, 212),
 }
 GLYPH = {  # 3x5 font for block faces
@@ -110,6 +110,7 @@ def model_elements():
     for x, z in [(1.5, 1.5), (13.5, 1.5), (1.5, 13.5), (13.5, 13.5)]:
         add(el('bolt', [x, 1, z], [x + 1, 1.5, z + 1], 'steel'))
     add(el('stab_body', [2, 1, 3], [14, 5, 14], 'body'))
+    add(el('stab_belt', [1.75, 4.25, 2.75], [14.25, 4.75, 14.25], 'steel'))  # R8 layering: gunmetal belt under the stabilizer top
     add(el('motor_l', [0.75, 1.5, 5], [2, 4, 12], 'steel', axis='z'))
     add(el('motor_r', [14, 1.5, 5], [15.25, 4, 12], 'steel', axis='z'))
     add(el('clutch_box', [10, 1, 1.5], [13.5, 4, 3], 'body'))
@@ -118,6 +119,9 @@ def model_elements():
     # ---- sight head on its pivot
     add(el('pivot', [5, 5, 5.5], [11, 5.75, 11.5], 'steel'))
     add(el('head', [3.5, 5.75, 4], [12.5, 11, 13], 'body'))
+    add(el('head_trim', [3.25, 10.6, 3.75], [12.75, 10.85, 13.25], 'steel'))  # R8: thin trim under the top cover
+    add(el('side_plate_l', [3.25, 6.5, 5], [3.5, 10.25, 12.25], 'panel'))  # R8: side covers carrying the knobs
+    add(el('side_plate_r', [12.5, 6.5, 5], [12.75, 10.25, 12.25], 'panel'))
     add(el('head_top', [4, 11, 4.5], [12, 11.75, 12.5], 'body'))
     add(el('dome_0', [5.5, 11.75, 6], [10.5, 12.75, 11], 'body'))
     add(el('dome_1', [6.25, 12.75, 6.75], [9.75, 13.25, 10.25], 'body'))
@@ -136,11 +140,11 @@ def model_elements():
     add(el('eyecup', [6.75, 9.2, 16], [9.25, 11.55, 17.25], 'body', {'south': 'glass'}, rotation=eye))
     # ---- right side (east): rate knob with its cap, displacement knob
     ext(octa('rate_knob', 'x', (0, 8.5, 8.5), 1.6, 12.25, 13.75, 'knurl'))
-    add(el('rate_cap', [13.2, 7.75, 7.75], [14.1, 9.25, 9.25], 'alu', axis='x', end='alu'))  # flat cap: the stagger shows only as a knurled rim
+    add(el('rate_cap', [13.2, 7.4, 7.4], [14.1, 9.6, 9.6], 'alu', axis='x', end='alu'))  # flat cap: the stagger shows only as a knurled rim
     add(el('disp_knob', [12.5, 7.75, 11], [13.5, 9.25, 12.5], 'knurl', axis='x', end='alu'))
     # ---- left side (west): drift knob with its cap, turn knob
     ext(octa('drift_knob', 'x', (0, 8.5, 8.5), 1.5, 2.0, 3.75, 'knurl', stagger='lo'))
-    add(el('drift_cap', [1.6, 7.8, 7.8], [2.3, 9.2, 9.2], 'alu', axis='x', end='alu'))
+    add(el('drift_cap', [1.6, 7.45, 7.45], [2.3, 9.55, 9.55], 'alu', axis='x', end='alu'))
     add(el('turn_knob', [2.5, 7.75, 11], [3.5, 9.25, 12.5], 'knurl', axis='x', end='alu'))
     # ---- rear face: disc-speed and trail drums, below the eyepiece
     add(el('disc_drum', [4.5, 6.25, 13], [7.25, 8.25, 13.25], 'body', {'south': 'drum'}, digits='25'))
@@ -182,9 +186,9 @@ def paint(px, x0, y0, w, h, e, d, face):
                 k += 2 if ((i * 7 + j * 13) % 11 == 0) else 0          # faint wrinkle, not noise
             if side:
                 if j == 0 and h > 1:
-                    k += 10 if mat == 'body' else 16                 # lit top edge
+                    k += 5 if mat in ('body', 'panel') else 14        # lit top edge (soft: a hard line read as a crack)
                 elif j == h - 1 and h > 2:
-                    k -= 6 if mat == 'body' else 14                  # shaded bottom edge
+                    k -= 5 if mat in ('body', 'panel') else 12        # shaded bottom edge
             elif d == 'up':
                 k += 6
                 if (i in (0, w - 1) or j in (0, h - 1)) and w > 2 and h > 2:
@@ -249,8 +253,9 @@ def build_model():
     bad = kit.check_ranges(E)
     dropped = kit.cull_hidden(E)
     fights = kit.zfight(E)
-    if bad or fights:
-        raise SystemExit(f'model check failed: ranges {bad} z-fight {fights[:8]} (+{max(0, len(fights) - 8)})')
+    gaps = kit.holes(E)
+    if bad or fights or gaps:
+        raise SystemExit(f'model check failed: ranges {bad} z-fight {fights[:8]} (+{max(0, len(fights) - 8)}) holes {gaps}')
     # atlas: one region per visible face, sized for the face, shelf packed
     faces = []
     for e in E:
@@ -479,7 +484,7 @@ def main():
     MODEL.write_text(json.dumps(model, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     for name, fn in [('eyepiece', eyepiece), ('index', index_scale), ('pdi', pdi), ('drift', drift), ('lamp', lamp)]:
         fn().save(GUI_TEX / f'{name}.png')
-    print('model', info, 'z-fight 0')
+    print('model', info, 'z-fight 0, holes 0')
 
 
 if __name__ == '__main__':
