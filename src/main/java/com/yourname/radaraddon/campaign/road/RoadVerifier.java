@@ -23,6 +23,8 @@ public final class RoadVerifier {
     private final Map<Integer, RoadLine> lines = new HashMap<>();
     /** Verified / failed edges by id and shape: an edge planned again under the same id is a new edge. */
     private final Set<Long> verified = new HashSet<>(), failed = new HashSet<>();
+    /** Shape keys by edge object (the builder asks for every section it looks at; long edges are not hashed again each time). */
+    private final Map<RoadEdge, Long> keys = new java.util.IdentityHashMap<>();
     private RoadEdge edge;
     private int section;
     /** The kept block that stopped the last failed edge, and why (the probe's words when it has them). */
@@ -38,6 +40,7 @@ public final class RoadVerifier {
     public void reset(RoadGraph graph) {
         g = graph;
         lines.clear();
+        keys.clear();
         edge = null;
         section = 0;
         Set<Long> now = new HashSet<>();
@@ -182,7 +185,11 @@ public final class RoadVerifier {
         return lines.computeIfAbsent(e.id, k -> RoadCenterline.build(e, p));
     }
 
-    static long key(RoadEdge e) {
+    private long key(RoadEdge e) {
+        return keys.computeIfAbsent(e, RoadVerifier::shape);
+    }
+
+    static long shape(RoadEdge e) {
         int h = java.util.Arrays.hashCode(e.px) * 31 + java.util.Arrays.hashCode(e.pz) * 17 + java.util.Arrays.hashCode(e.py);
         return ((long) e.id << 32) | (h & 0xffffffffL);
     }
