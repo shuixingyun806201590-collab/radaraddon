@@ -52,6 +52,8 @@ public final class NordenSightClient {
     static final float BASE_FOV_MUL = 0.6f;
     /** Ticks after leaving during which use is swallowed (the server refuses re-entry as long). */
     static final int EXIT_GUARD = 15;
+    /** Furthest the camera is walked past world blocks along the line of sight (blocks). */
+    static final double CLEAR_MAX = 16;
     private static final Minecraft mc = Minecraft.getInstance();
 
     static boolean active;
@@ -169,7 +171,20 @@ public final class NordenSightClient {
         AABB box = ship != null ? VsPhysics.worldBounds(ship) : null;
         if (box == null) box = new AABB(sight != null ? sight : BlockPos.containing(lens));
         double t = exitDistance(box, lens, dir);
-        return lens.add(dir.scale(Math.min(64, t) + 0.6));
+        return clearOfBlocks(lens.add(dir.scale(Math.min(64, t) + 0.6)), dir);
+    }
+
+    /** Ship blocks live in the shipyard, so the bounds above do not see world blocks: an aircraft parked on the ground or a
+     *  sight on a roof would put the camera inside them. Walk on along the line of sight to the first cell without a
+     *  collision shape (client level, loaded chunks; up to CLEAR_MAX blocks), else keep the point. */
+    static Vec3 clearOfBlocks(Vec3 p, Vec3 dir) {
+        if (mc.level == null) return p;
+        for (double s = 0; s <= CLEAR_MAX; s += 0.25) {
+            Vec3 q = p.add(dir.scale(s));
+            BlockPos bp = BlockPos.containing(q);
+            if (mc.level.getBlockState(bp).getCollisionShape(mc.level, bp).isEmpty()) return q;
+        }
+        return p;
     }
 
     /** Ray parameter at which a ray starting inside (or at) the box leaves it; 0 when it starts outside. */

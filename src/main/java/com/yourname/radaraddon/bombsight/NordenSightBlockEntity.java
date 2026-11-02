@@ -55,6 +55,8 @@ public class NordenSightBlockEntity extends BlockEntity {
     /** After leaving, the same player cannot re-enter for this many ticks (a held right button repeats use). */
     static final int REENTRY_TICKS = 15;
     static final double SEA_LEVEL = 63;
+    /** Bomb label when no rack is taken: the cross wires then show a plain (NORMAL drag) bomb from the sight itself. */
+    static final String NO_RACK_LABEL = "无挂架·按普通弹估";
 
     @Nullable private UUID operator, lastOperator;
     private long leftAt = Long.MIN_VALUE;
@@ -144,6 +146,18 @@ public class NordenSightBlockEntity extends BlockEntity {
             prevSpawn = null; prevPlat = null; lastRack = null;
             stickLeft = 0;
             manualPending = false;
+            // No rack the sight takes: still show where a plain bomb dropped from the sight itself lands, so the cross wires
+            // mean the same thing (user: "我怎么知道飞机当前的惯性投弹落点在哪"). The HUD says it is an estimate.
+            label = NO_RACK_LABEL;
+            if (sendCooldown <= 1) {
+                Vec3 down = BombDropSafe.shipDown(sl, worldPosition);
+                Vec3 sp = sightWorld(sl).add(down.scale(0.55));
+                Vec3 plat = BombDropSafe.releasePlatformVelocity(sl, worldPosition, sp);
+                boolean[] est = new boolean[1];
+                impact = NordenBallistics.onGround(arr(sp), arr(plat), arr(down), new double[3], BombDrag.NORMAL.k0,
+                        (x, z) -> groundY(sl, x, z), SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, est);
+                estimated = est[0];
+            }
         } else {
             Block rackBlock = sl.getBlockState(slot.pos()).getBlock();
             BombDrag drag = NordenRackGeometry.drag(rackBlock, slot.kind());
