@@ -35,6 +35,11 @@ final class CampaignRoadCommands {
         return Commands.literal("roads").requires(s -> s.hasPermission(2))
             .then(Commands.literal("status").executes(c -> { for (String line : CampaignRoads.status(c.getSource().getServer().overworld()).split("\n")) c.getSource().sendSuccess(() -> Component.literal(line), false); return 1; }))
             .then(Commands.literal("nearest").executes(c -> nearest(c.getSource())))
+            // RD-5 test bench: a ~length m road near the player between two random points, a town at its far end (CampaignRoadTest)
+            .then(Commands.literal("test").executes(c -> test(c.getSource(), 1000))
+                .then(Commands.argument("length", IntegerArgumentType.integer(200, 4000)).executes(c -> test(c.getSource(), IntegerArgumentType.getInteger(c, "length"))))
+                .then(Commands.literal("status").executes(c -> { c.getSource().sendSuccess(() -> Component.literal(CampaignRoadTest.status(c.getSource().getServer().overworld())), false); return 1; }))
+                .then(Commands.literal("undo").executes(c -> { String r = CampaignRoadTest.undo(c.getSource().getServer().overworld()); c.getSource().sendSuccess(() -> Component.literal(r), true); return 1; })))
             .then(Commands.literal("plan").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> plan(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
             .then(Commands.literal("build").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3))
                 .then(Commands.literal("on").executes(c -> build(c.getSource(), IntegerArgumentType.getInteger(c, "zone"), true)))
@@ -43,6 +48,16 @@ final class CampaignRoadCommands {
             .then(Commands.literal("rebuild").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> rebuild(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
             .then(Commands.literal("undo").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> undo(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))))
             .then(Commands.literal("png").then(Commands.argument("zone", IntegerArgumentType.integer(0, 3)).executes(c -> png(c.getSource(), IntegerArgumentType.getInteger(c, "zone")))));
+    }
+
+    private static int test(CommandSourceStack s, int length) {
+        ServerPlayer p = s.getPlayer();
+        if (p == null) { s.sendFailure(Component.literal("只能由玩家执行")); return 0; }
+        ServerLevel l = s.getServer().overworld();
+        if (p.level() != l) { s.sendFailure(Component.literal("只在主世界")); return 0; }
+        String text = CampaignRoadTest.start(l, p, length);
+        s.sendSuccess(() -> Component.literal(text), true);
+        return 1;
     }
 
     private static int plan(CommandSourceStack s, int zone) {
