@@ -132,18 +132,30 @@ public final class WeaponDestruction {
         return beginTerminal(source,source==null?Vec3.ZERO:source.position(),1);
     }
     public static boolean beginTerminal(Entity source,Vec3 center,double power){
-        if(source==null||source.level().isClientSide()||WeaponFxGate.skipForeign(source))return false;
+        if(source==null||source.level().isClientSide())return false;
+        // Every refusal below used to be silent: a refused burst and an air burst that touched nothing looked the same in
+        // the log (user 11-02, R-37M). One throttled line per reason; behaviour unchanged.
+        if(WeaponFxGate.skipForeign(source))return refused(source,"foreign",center);
         // No world point (ship transform gone): end the munition rather than blast a guessed spot.
-        if(center==null){source.discard();return false;}
+        if(center==null){source.discard();return refused(source,"no_world_point",null);}
         var tag=source.getPersistentData();
-        if(tag.getBoolean("radaraddon_destruction_terminal"))return false;
+        if(tag.getBoolean("radaraddon_destruction_terminal"))return refused(source,"already_terminal",center);
         tag.putBoolean("radaraddon_destruction_terminal",true);
-        if(!(source.level() instanceof ServerLevel level)){source.discard();return false;}
+        if(!(source.level() instanceof ServerLevel level)){source.discard();return refused(source,"not_server_level",center);}
         Vec3 at=worldCenter(level,center);
-        if(at==null||!allowStart(level,source,at,power)){
-            source.discard();return false;
-        }
+        if(at==null){source.discard();return refused(source,"no_world_center",center);}
+        if(!allowStart(level,source,at,power)){source.discard();return refused(source,"start_cancelled",at);}
         return true;
+    }
+    /** Logs a refused terminal event (throttled per reason) and returns false. */
+    static boolean refused(Entity source,String reason,Vec3 at){
+        long dropped=DiagThrottle.allow("terminal:"+reason);
+        if(dropped>=0)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
+                "[weapon-destruction] terminal refused reason=%s source=%s id=%d age=%d at=%s launchShip=%d (+%d similar)",
+                reason,source==null?"none":source.getType().toShortString(),source==null?-1:source.getId(),source==null?-1:source.tickCount,
+                at==null?"null":String.format(java.util.Locale.ROOT,"%.1f,%.1f,%.1f",at.x,at.y,at.z),
+                source==null?0L:source.getPersistentData().getLong("launch_ship"),dropped));
+        return false;
     }
     private static boolean allowStart(ServerLevel level,Entity source,Vec3 center,double power){
         if(source!=null&&source.getPersistentData().contains("radaraddon_destruction_start"))return source.getPersistentData().getBoolean("radaraddon_destruction_start");
