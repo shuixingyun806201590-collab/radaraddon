@@ -1,0 +1,43 @@
+package com.yourname.radaraddon.bombsight.net;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+import java.util.Optional;
+
+/**
+ * NB-1 Norden bombsight channel {@code radaraddon:bombsight} (the main channel stays at 374 and gets no packets).
+ * Protocol 1: 0 C2S {@link NordenAimPacket}, 1 C2S {@link NordenCommandPacket}, 2 S2C {@link NordenOpenPacket},
+ * 3 S2C {@link NordenSolutionPacket}. Changing a field, an id or a meaning bumps the protocol. Top-level class.
+ */
+public final class NordenNetwork {
+    private static final String PROTOCOL = "1";
+    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation("radaraddon", "bombsight"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
+    private static boolean ready;
+
+    private NordenNetwork() {}
+
+    public static String protocol() { return PROTOCOL; }
+
+    public static void register() {
+        if (ready) return;
+        ready = true;
+        CHANNEL.registerMessage(0, NordenAimPacket.class, NordenAimPacket::encode, NordenAimPacket::decode, NordenAimPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(1, NordenCommandPacket.class, NordenCommandPacket::encode, NordenCommandPacket::decode,
+                NordenCommandPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(2, NordenOpenPacket.class, NordenOpenPacket::encode, NordenOpenPacket::decode, NordenOpenPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(3, NordenSolutionPacket.class, NordenSolutionPacket::encode, NordenSolutionPacket::decode,
+                NordenSolutionPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+
+    public static void sendToServer(Object pkt) { CHANNEL.sendToServer(pkt); }
+
+    public static void sendTo(ServerPlayer p, Object pkt) { CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), pkt); }
+}

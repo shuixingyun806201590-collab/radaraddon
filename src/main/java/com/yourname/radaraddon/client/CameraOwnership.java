@@ -27,7 +27,8 @@ public final class CameraOwnership {
                 || DesignatorRtsHudRenderer.rtsModeActive || RtsHudRenderer.rtsModeActive
                 || WingmanTacticalCam.active || CannonScopeClientController.isActive
                 || BatteryTelescopeClientController.isActive || ControlCraftCameraCompat.isLinked()
-                || NavalLandingPodCabinClient.inside();
+                || NavalLandingPodCabinClient.inside()
+                || com.yourname.radaraddon.client.bombsight.NordenSightClient.isActive();
     }
 
     /** An off-screen sensor feed is rendering this frame; live cameras must not overwrite its pose. */
@@ -44,7 +45,8 @@ public final class CameraOwnership {
                 && !DesignatorRtsHudRenderer.rtsModeActive
                 && !PeriscopeClientController.isActive
                 && !CannonScopeClientController.isActive
-                && !CarrierTacticalController.active;
+                && !CarrierTacticalController.active
+                && !com.yourname.radaraddon.client.bombsight.NordenSightClient.isActive();
     }
 
     /** A detached world camera is live: VS must not pin the camera back to the player's seat. */
@@ -52,6 +54,7 @@ public final class CameraOwnership {
         if (ObserverController.active()) return true;
         if (LaserPodClientController.isActive()) return true;
         if (MissileChaseCamController.isActive()) return true;
+        if (com.yourname.radaraddon.client.bombsight.NordenSightClient.isActive()) return true;
         if (PeriscopeClientController.isActive && !PeriscopeClientController.isExiting()) return true;
         return feedCapturing();
     }

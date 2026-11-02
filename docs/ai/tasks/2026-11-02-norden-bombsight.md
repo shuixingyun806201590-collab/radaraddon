@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是提示词。第 3 段架构已定；第 4 段验收由审查者逐条核对，不许删改。
 
-- 状态：进行中（R1：纯求解器 + 离线测试已推；游戏内接入代码已写，编译未跑）
+- 状态：待审（R1 纯求解器+离线测试、R2 游戏内接入已推；编译未跑、游戏未验）
 - 来源：用户 11-02"做一下诺顿投弹器，这个稍微有点点难，主要是要计算弹道之类的"
 - 执行：Claude Opus 5.5 / 高（本会话 `session_01AcTM7PMXnR1Xj1fqyzkUuH`）；允许替代：无
 - 准入：推送 GitHub；本机 compileJava / 进游戏由整合线构建负责人做（本容器无 libs）
@@ -10,7 +10,7 @@
 - 构建负责人：合并整合线后 Grok 4.6（本卡不跑 reobfJar、不部署）
 - 基线：`integrate-20261014@e8cd7993`｜分支名：`feat/norden-bombsight`｜源码提交：见第 5 段
 - 部署：本卡不部署 ｜ 合并整合线后由 Grok 4.6 部署
-- 相关技术卡：已查 [技术卡索引](../../工作经验/tech/INDEX.md)，无命中（TK-001 是爆心坐标，不涉投弹弹道）；经验：[BA-01 炸弹气动](2026-10-23-bomb-aero.md)、[重弹](2026-10-25-heavy-bombs-ingame.md)
+- 相关技术卡：已查 [技术卡索引](../../../工作经验/tech/INDEX.md)，无命中（TK-001 是爆心坐标，不涉投弹弹道）；经验：[BA-01 炸弹气动](2026-10-23-bomb-aero.md)、[重弹](2026-10-25-heavy-bombs-ingame.md)
 - 不许碰：主通道 `RadarAddonNetwork`（374，不加包不升号）、`LaserPodRackScan`（共享文件，只调用不改）、BombAero 飞行律、旧 Registry ID / NBT 键 / SavedData、制导律
 
 ## 1 目标与玩家可见结果
@@ -46,7 +46,8 @@
 - 网络：新通道 `radaraddon:bombsight` 协议 `1`：0 C2S `NordenAimPacket`（目标点、同步地速、标志，2 tick 一次）、1 C2S `NordenCommandPacket`（ARM/SAFE、手动投、退出、连投枚数/间隔、模式）、2 S2C `NordenOpenPacket`、3 S2C `NordenSolutionPacket`（状态、到点 tick、下落 tick、投弹角、沿/横误差、落点、VS 地速、剩余弹数、弹种）。主通道 374 不动。
 - HUD（`RenderGuiOverlayEvent`，2D，不画世界）：中心稳定十字线 + 视线角刻度、投弹角指标（两者重合 = 到点）、左上 ALT/IAS/GS/DRIFT/TAS、右上 TOF/DROP°/SIGHT°/TTG、下方 PDI 偏航针、状态条（SAFE/ARMED/SYNC/NO SYNC/RELEASE/LATE/NO RACK/NO GROUND/弹种+剩余）。
 - 键位（进入后）：鼠标 = 转视线/同步后微调；左键 同步/重同步；R 解除同步；G ARM/SAFE；空格 手动投；滚轮 变倍 ×2/×4/×8；`[` `]` 连投枚数 1–8；`;` `'` 间隔 2–20 tick；右键/ESC 退出。
-- 认的弹（用户定，见第 7 段问题 2）：默认只认非制导自由落体：普通 23、中型 26/29、高阻 27、小炸弹 44、燃烧 25、毒气 45、核航弹 22、FAB-3000/9000（kind 23 重弹挂架，LOW 阻力）。
+- 认的弹（用户 11-02 定）：无制导 + 制导弹按自由落体。普通 23、中型 26（含混挂）、高阻 27、小炸弹 44、燃烧 25、毒气 45、核航弹 22、JDAM-1/2（3/4）、钻地 6、FAB-3000/9000、GBU-57（重弹挂架 LOW）。不认：集束 24、布雷/空雷、滑翔 30、UMPK、巡航、导弹。制导弹 HUD 常显警告"挂架设了目标会自行改道"。
+- 解算模式（用户定）：可切换，默认辅助（M 键）。连投（用户定）：1–8 枚、间隔 2–20 tick。机型（用户定）：不限，HUD 显示量化误差 ±（落点每 tick 移动/2）。
 - 和现有接法：不改 CCRP/HMD/FCR 的投放门限；FCR/吊舱自动投放照旧。同一挂架两边都能投，先到先投（挂架变空自然停）。
 - 明确不做：制导炸弹的制导解、集束/布雷子弹散布、滑翔/UMPK、远距卸载区块续算、风、亚 tick 投放补偿（不改出生坐标/速度"修准"）。
 
@@ -62,26 +63,46 @@
 9. 游戏内：退出瞄准器后镜头/鼠标/移动恢复，VS 座椅镜头不被卡住。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（命令 + 输出末几行）
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态状态在停服/换存档时清理
-- [ ] 协议 / 存档键 / 注册 ID：未改 ｜ 改了（写明）
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-* HEAD`）
-- [ ] 没有违反相关技术卡的不变量
+- [x] 已推送，提交号：R1 `799a110b`（求解器/测试/卡）、R2 见交接消息（游戏内接入）；分支 `feat/norden-bombsight`
+- [ ] 编译通过 —— **编译未跑**：本容器无 Forge/MC libs。只做了 `javac -XDshould-stop.ifNoError=PARSE` 语法解析（新/改的 20 个 MC 侧文件，0 错误）；纯求解器类用 javac 真编译并运行
+- [x] 相关测试：`python tools/ai/test_norden_bombsight.py` → 当前树 PASS 1180/1180；`--legacy` 旧预测 FAIL（只 34/1180 过）；变异 14/14 KILLED
+- [x] 回归在旧代码上失败：旧预测 = 现有 `BombBallistics.impact`（只用载机速度）：A 落点误差 median 28.5 / p90 116.9 / max 317.3 格，B 自动投放 median 27.9 / max 200.1 格，C 连投中心 median 52.2 格
+- [x] 无吞异常（fire 失败记 ERROR 并停连投）；静态状态：`NordenSightService.SEATS` 停服清空、登出/换维度移除；客户端退出/断线清理
+- [x] 协议 / 存档键 / 注册 ID：主通道 374 未改；新通道 `radaraddon:bombsight` 协议 1（4 包）；新 ID `radaraddon:norden_bombsight`（方块/物品/BE）；BE 不存 NBT；无 SavedData；旧 NBT 键未动
+- [x] 与整合线冲突文件：`origin/integrate-20261014` 仍是基线 `e8cd7993`，无冲突
+- [x] 无相关技术卡不变量（TK 索引无命中）
 
 ## 6 结果（执行者填）
-（见下次更新）
+**编译通过：否（未跑）｜测试通过：是（离线 1180/1180、legacy 失败、变异 14/14）｜游戏已验：否**
 
-## 7 风险与未知 / 待用户定
-- 问题 1（解算模式）：辅助（准，靠 VS 真速度）/ 硬核（靠同步测速）/ 可切换默认辅助。
-- 问题 2（弹种）：只认无制导；集束/布雷是否认（只能瞄开舱前母弹）；JDAM/钻地/GBU-57 是否按自由落体允许。
-- 问题 3（连投）：是否要连投/间隔投。
-- 问题 4（机型/速度）：是否限定螺旋桨/低速飞机。tick 量化误差 = 半个 tick 的落点移动 ≈ 地速/40：45 格/s ≈ 1.1 格，80 ≈ 2 格，220 ≈ 5.5 格。
+离线数字（`test_norden_bombsight.py`，参考 = 本测试自写的"逐 tick 真实实体"：3 子步/tick 的 VS 刚体 + finishDrop 初速 + AbstractArrow/BombAero + tickLaunchNoclip）：
+| 项 | 场景 | 结果 | 门限 |
+|---|---|---|---|
+| A 预测落点 | 460 个：高 40/100/220/450、速 20/45/80/140/220 + 560、航迹 0/−10/−30/+15°、侧滑 ±4°、横滚抖动、拉起中/转弯中/加速中、三类阻力、目标高 64/140 | max 0.0000 格；下落时间 max 0.0000 tick | ≤0.05 格 / ≤0.01 tick |
+| B 自动投放 | 230 个（目标放在两 tick 投放落点之间随机小数处） | median 0.59 / p90 2.30 / max 6.89 格；误差/每 tick 落点移动 max 0.500 | ≤ 半 tick 移动 + 0.25 |
+| C 连投 4×3t | 3 个 | 弹串中心 max 1.69 格 | ≤ 半 tick + 0.6 |
+| D 同步测速 | 5 个（含 ±8° 侧滑、0.03° 手抖） | 地速误差 max 1.07%，偏流误差 max 0.26°；V=hθ̇/sin²θ 恒等式 | ≤2% / ≤0.5° |
+| E 硬核投放 | 4 个 | max 3.0 格 | ≤ 半 tick + 1.5 |
+
+改动文件：
+- 纯：`munition/BombReleaseKinematics.java`（新）、`firecontrol/norden/{NordenBallistics,NordenImpact,NordenReleaseClock,NordenSync}.java`（新）
+- 生产小改（值不变）：`BombDropSafe`（常数改引用 + `releasePlatformVelocity`）、`BreadMissileVsSafety`（两个常数改引用）、`RackVsLaunch`（`resolve(...,log)` 重载 + `resolveBombDropQuiet`，原 resolve 行为不变）
+- 游戏内（新）：`bombsight/{NordenSightBlock,NordenSightBlockEntity,NordenSightRegistry,NordenSightService,NordenSeat,NordenSightState,NordenRackGeometry}.java`、`bombsight/net/{NordenNetwork,NordenAimPacket,NordenCommandPacket,NordenOpenPacket,NordenSolutionPacket}.java`、`client/bombsight/{NordenSightClient,NordenSightHud,NordenGroundRay}.java`
+- 接线：`RadarAddonMod`（注册 + 通道 + 构建标识里加 `bombsight=1`）、`client/eo/EoMouseInput`（鼠标交给瞄准器）、`client/CameraOwnership`（独立镜头/让 VS 座椅镜头让路）
+- 资源：blockstate/方块与物品模型（借潜望镜贴图）/掉落表/中英文名/镐挖标签；创造栏放在"重型航弹"页
+- 测试：`tools/ai/test_norden_bombsight.py`、`tools/ai/norden-tests/NordenChecks.java`
+- 诊断：投放时日志 `[NordenSight] release … predicted=(x,y,z) fall=…t target=…`，弹消失时 `[NordenSight] impact … last=… predicted=… miss=…`；`/radar_bombsight diag on|off`（OP，默认开）
+
+运行未验：第 4 段 3–9 全部。构建后先看 `[NordenSight] impact miss=`。
+
+## 7 风险与未知 / 用户已定
+- 用户 11-02 已定：①解算模式可切换、默认辅助（辅助=继承速度取 VS 实测；硬核=取同步测得的地速+爬升）；②认无制导 + 制导弹按自由落体（不含集束/布雷）；③连投 1–8 枚可调；④不限机型，HUD 提示量化误差（≈地速/40 格：45 格/s≈1.1、80≈2、220≈5.5）。不做亚 tick 补偿。
 - 风险：目标超出加载区块（客户端渲染距离/服务端视距）就看不到也测不了高；80 格/s、离地 200 格时投弹点前方约 600 格，常见 12 区块视距不够 → 实测建议低慢或加大视距。
 - 风险：挂架若嵌在机身体素里，`occupyingLaunchShip` 会延长 noclip（多吃 0.05/tick 并被推离），求解器假设挂架在机身外；实测若偏短先查挂架位置。
-- 风险：弹药运行时原型（`/radar_munition prototype_on`）接管的弹不走 BombAero，开原型时解算无效（HUD 显示"原型弹道"不允许自动投）。
-- 风险：VS 实体拖拽（entity dragging）若作用到刚出膛的弹，初速会偏；离线模型不含，实测看第 4 条日志。
+- 风险：弹药运行时原型（`/radar_munition prototype_on`）接管的弹不走 BombAero，解算无效（诊断日志会写 "adopted by the munition runtime prototype"）。
+- 风险：VS 实体拖拽若作用到刚出膛的弹，初速会偏；离线模型不含，实测看 `[NordenSight] impact miss=`。
+- 风险：制导弹（JDAM/钻地/GBU-57）若挂架设了 PGM 目标或开了激光，弹会自己改道；没目标时其制导代码是否仍写速度未在游戏验证（BombAero.before 只在制导写了不同速度时才转向）。
+- 风险：瞄准器内按键 GLFW 直读（G/空格/R/M/[ ]/; '），别的模组同键也会触发；冲突时下一轮换 KeyMapping。
+- 风险：硬核模式的地速是瞄准器点的，不含挂架处 ω×r；机动中投放会略偏（离线 E 项 ≤3 格）。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）

@@ -2405,5 +2405,6 @@
   "radaraddon.tune.brake": "Brake force (full redstone) %s",
   "radaraddon.tune.stiff": "Suspension stiffness %s",
   "radaraddon.tune.height": "Height (raise the body) %s",
-  "radaraddon.tune.summary_track": "Track tuning: grip %s · brake %s · stiffness %s (road wheels up/down: wrench a middle cell's bottom face)"
+  "radaraddon.tune.summary_track": "Track tuning: grip %s · brake %s · stiffness %s (road wheels up/down: wrench a middle cell's bottom face)",
+  "block.radaraddon.norden_bombsight": "Norden Bombsight"
 }

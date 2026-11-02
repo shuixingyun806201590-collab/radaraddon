@@ -1,0 +1,54 @@
+package com.yourname.radaraddon.bombsight.net;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.NetworkEvent;
+
+import java.util.function.Supplier;
+
+/**
+ * S2C (bombsight protocol 1), every 2 ticks to the operator: {@link com.yourname.radaraddon.bombsight.NordenSightState} status,
+ * release solution (ticks to go, fall ticks, impact point if released now, range / cross-track error, impact travel per tick),
+ * the aircraft (VS point velocity of the sight, blocks/tick, world; heading yaw; airspeed), stores (bombs left, kind label) and
+ * the operator settings echoed back. Top-level class.
+ */
+public final class NordenSolutionPacket {
+    public final BlockPos sight;
+    public final int status, bombs, stickCount, stickInterval, flags;
+    public final float ttg, fallTicks, alongErr, crossErr, step, vx, vy, vz, headingYaw;
+    public final double ix, iy, iz;
+    public final String bombLabel;
+    public static final int ARMED = 1, HARDCORE = 2, GUIDED_WARN = 4, HAS_SOLUTION = 8;
+
+    public NordenSolutionPacket(BlockPos sight, int status, int bombs, int stickCount, int stickInterval, int flags, float ttg,
+            float fallTicks, float alongErr, float crossErr, float step, float vx, float vy, float vz, float headingYaw, double ix,
+            double iy, double iz, String bombLabel) {
+        this.sight = sight; this.status = status; this.bombs = bombs; this.stickCount = stickCount; this.stickInterval = stickInterval;
+        this.flags = flags; this.ttg = ttg; this.fallTicks = fallTicks; this.alongErr = alongErr; this.crossErr = crossErr; this.step = step;
+        this.vx = vx; this.vy = vy; this.vz = vz; this.headingYaw = headingYaw; this.ix = ix; this.iy = iy; this.iz = iz;
+        this.bombLabel = bombLabel == null ? "" : bombLabel;
+    }
+
+    public static void encode(NordenSolutionPacket p, FriendlyByteBuf b) {
+        b.writeBlockPos(p.sight);
+        b.writeByte(p.status); b.writeVarInt(p.bombs); b.writeByte(p.stickCount); b.writeByte(p.stickInterval); b.writeByte(p.flags);
+        b.writeFloat(p.ttg); b.writeFloat(p.fallTicks); b.writeFloat(p.alongErr); b.writeFloat(p.crossErr); b.writeFloat(p.step);
+        b.writeFloat(p.vx); b.writeFloat(p.vy); b.writeFloat(p.vz); b.writeFloat(p.headingYaw);
+        b.writeDouble(p.ix); b.writeDouble(p.iy); b.writeDouble(p.iz);
+        b.writeUtf(p.bombLabel, 64);
+    }
+
+    public static NordenSolutionPacket decode(FriendlyByteBuf b) {
+        return new NordenSolutionPacket(b.readBlockPos(), b.readUnsignedByte(), b.readVarInt(), b.readUnsignedByte(), b.readUnsignedByte(),
+                b.readUnsignedByte(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(),
+                b.readFloat(), b.readFloat(), b.readDouble(), b.readDouble(), b.readDouble(), b.readUtf(64));
+    }
+
+    public static void handle(NordenSolutionPacket p, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> com.yourname.radaraddon.client.bombsight.NordenSightClient.onSolution(p)));
+        ctx.get().setPacketHandled(true);
+    }
+}
