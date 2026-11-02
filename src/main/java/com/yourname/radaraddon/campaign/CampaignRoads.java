@@ -180,7 +180,7 @@ public final class CampaignRoads {
                 if (ground == null) ground = new CampaignRoadGround(l);
                 boolean[] dirty = {false};
                 final int zone = z;
-                budget -= b.tick(l, rd.graphs[z], journal(l, z), ground, budget, dirty, e -> CampaignRoadVerify.allowed(zone, e));
+                budget -= b.tick(l, rd.graphs[z], journal(l, z), ground, budget, dirty, edge -> CampaignRoadVerify.allowed(zone, edge));
                 if (dirty[0]) rd.setDirty();
             }
             // RD-3 rebuild: what the old plan placed and the new one did not rewrite goes back to what it was, chunk by chunk once the
