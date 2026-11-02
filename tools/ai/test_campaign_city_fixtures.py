@@ -4,6 +4,7 @@ loaded-world double as test_campaign_city_build.py plus small NBT / SavedData do
  1. CampaignCityWork.unpack lists exactly the plan's blocks whose id is outside minecraft: (a real coastal plan has some);
  2. CampaignCityData.fixture: locked while the city is building or built, not while sited, undone or being undone, and only there;
  3. the fixtures key survives save and load; a file from before the key reads empty; the same plan again leaves the data clean;
+ 5. (follow-up) a fixture cell still holding earth is written by its own city's builder (its own lock does not stop it);
  4. the planner version (key planner): a building city begun by another version is not re-planned; saved; old files read current.
 CITY-5's naval cranes must be among the fixtures.
 The lock itself (CampaignProtection.locked / explosion → CampaignCityBuild.fixture) needs Forge events: runtime to verify.
@@ -30,6 +31,8 @@ STUB['net.minecraft.world.level.storage.DimensionDataStorage'] = '''public class
 STUB['net.minecraft.server.level.ServerLevel'] = STUB['net.minecraft.server.level.ServerLevel'].replace(
     'public int reads,', 'public net.minecraft.world.level.storage.DimensionDataStorage storage=new net.minecraft.world.level.storage.DimensionDataStorage();public net.minecraft.world.level.storage.DimensionDataStorage getDataStorage(){return storage;}public int reads,')
 STUB[PACKAGE + '.CampaignRoadData'] = '''public class CampaignRoadData{public static final int ZONES=4;}'''
+# the real CampaignProtection.locked asks CampaignCityLock first (live overworld); the double does just that
+STUB[PACKAGE + '.CampaignProtection'] = '''public class CampaignProtection{public static boolean locked(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return CampaignCityLock.fixture(l,p);}}'''
 
 HARNESS = r'''package com.yourname.radaraddon.campaign;
 import com.yourname.radaraddon.campaign.city.*;
@@ -57,20 +60,35 @@ public class CityFixtureCheck {
   CampaignCityData cd=new CampaignCityData();boolean[] undoing=new boolean[4];
   cd.fixtures(2,w.fixtures);long one=w.fixtures[0];
   long plain=BlockPos.asLong(512,71,512);check(!mod.contains(plain),"a vanilla position to compare");
-  cd.state[2]=CampaignCityData.SITED;boolean sited=cd.fixture(one,undoing);
-  cd.state[2]=CampaignCityData.BUILDING;boolean building=cd.fixture(one,undoing),other=cd.fixture(plain,undoing);
-  cd.state[2]=CampaignCityData.BUILT;boolean built=cd.fixture(one,undoing);
-  undoing[2]=true;boolean during=cd.fixture(one,undoing);undoing[2]=false;
-  cd.state[2]=CampaignCityData.UNDONE;boolean undone=cd.fixture(one,undoing);
+  cd.state[2]=CampaignCityData.SITED;boolean sited=cd.fixture(one,undoing,-1);
+  cd.state[2]=CampaignCityData.BUILDING;boolean building=cd.fixture(one,undoing,-1),other=cd.fixture(plain,undoing,-1);
+  cd.state[2]=CampaignCityData.BUILT;boolean built=cd.fixture(one,undoing,-1);
+  undoing[2]=true;boolean during=cd.fixture(one,undoing,-1);undoing[2]=false;
+  cd.state[2]=CampaignCityData.UNDONE;boolean undone=cd.fixture(one,undoing,-1);
   check(building&&built&&!other,"a fixture is locked while its city is building or built, and only the fixture ("+building+","+built+","+other+")");
   check(!sited&&!during&&!undone,"no lock before building, during undo or after it ("+sited+","+during+","+undone+")");
   // 3. save and load
   cd.state[2]=CampaignCityData.BUILT;cd.dirty=false;
   cd.fixtures(2,w.fixtures);check(!cd.dirty,"the same plan's fixtures again leave the data clean");
   CompoundTag t=cd.save(new CompoundTag());CampaignCityData back=CampaignCityData.load(t);
-  check(back.fixtures[2].size()==w.fixtures.length&&back.fixture(one,undoing),"the fixtures survive save and load ("+back.fixtures[2].size()+" of "+w.fixtures.length+")");
+  check(back.fixtures[2].size()==w.fixtures.length&&back.fixture(one,undoing,-1),"the fixtures survive save and load ("+back.fixtures[2].size()+" of "+w.fixtures.length+")");
   t.getCompound("zone2").remove("fixtures");CampaignCityData old=CampaignCityData.load(t);
   check(old.fixtures[2].isEmpty()&&old.state[2]==CampaignCityData.BUILT,"a file from before the key reads no fixtures");
+  // 5. follow-up 1: a fixture cell still holding earth when its city writes it gets its block (the city's own lock does not stop
+  // its builder: the ground probe asks CampaignProtection.locked, which asks CampaignCityLock), and is locked once written
+  net.minecraft.server.level.ServerLevel lv=new net.minecraft.server.level.ServerLevel();
+  CampaignCityData live=CampaignCityData.get(lv);live.state[3]=CampaignCityData.BUILDING;live.fixtures(3,w.fixtures);
+  long fx=w.fixtures[w.fixtures.length/2];BlockPos at=new BlockPos((int)(fx>>38),(int)(fx<<52>>52),(int)(fx<<26>>38));
+  lv.world.put(at,net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState());
+  java.util.Map<String,net.minecraft.world.level.block.state.BlockState> st=new java.util.HashMap<>();
+  java.util.function.IntFunction<net.minecraft.world.level.block.state.BlockState> stateOf=i->{String id=plan.palette.get(i);return st.computeIfAbsent(id,k->k.equals(CityPlan.AIR)?net.minecraft.world.level.block.Blocks.AIR.defaultBlockState():new net.minecraft.world.level.block.Block(k).defaultBlockState());};
+  CampaignRoadGround ground=new CampaignRoadGround(lv);CampaignRoadJournal jr=new CampaignRoadJournal(103);boolean[] done={false};
+  CampaignCityLock.writing=3;
+  try{long chunk=net.minecraft.world.level.ChunkPos.asLong(at.getX()>>4,at.getZ()>>4);int guard=0;do{w.write(lv,jr,ground,chunk,4096,stateOf,done);}while(!done[0]&&guard++<1000);}
+  finally{CampaignCityLock.writing=-1;}
+  String wantId=plan.get(at.getX(),at.getY(),at.getZ());
+  check(lv.getBlockState(at).getBlock().id.equals(wantId),"a fixture cell that still held earth is written by its own city ("+lv.getBlockState(at).getBlock().id+", want "+wantId+")");
+  check(CampaignCityLock.fixture(lv,at),"once written (builder done) the fixture is locked");
   // 4. planner version: kept with the city; a building city is re-planned only by the version it began with
   CampaignCityData pv=new CampaignCityData();pv.state[1]=CampaignCityData.BUILDING;
   check(pv.planner[1]==CityPlanner.VERSION&&pv.replanAllowed(1),"a new city takes the current planner version");
@@ -90,6 +108,7 @@ MUTANTS = {
     'state': ('CampaignCityData', '(state[z] == BUILDING || state[z] == BUILT) && ', '', 'no lock before'),
     'undoing': ('CampaignCityData', '!undoing[z] && ', '', 'no lock before'),
     'save': ('CampaignCityData', 'if (!fixtures[i].isEmpty()) c.putLongArray("fixtures", fixtures[i].toLongArray());', '', 'survive'),
+    'self-lock': ('CampaignCityData', 'if (z != skip && (state', 'if ((state', 'written by its own city'),
     'replan': ('CampaignCityData', 'return state[zone] != BUILDING || planner[zone] == CityPlanner.VERSION;', 'return true;', 'not re-planned'),
     'planner-save': ('CampaignCityData', 'c.putInt("planner", planner[i]);', '', 'planner version survives'),
 }
@@ -106,7 +125,7 @@ def run(mutant=None):
         for name, body in STUB.items():
             p = tmp / Path(name.replace('.', '/') + '.java'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('package ' + name.rsplit('.', 1)[0] + ';' + body); files.append(p)
         base = ROOT / 'src/main/java/com/yourname/radaraddon/campaign'
-        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityWork', 'CampaignCityData'):
+        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityWork', 'CampaignCityData', 'CampaignCityLock'):
             src = (base / (n + '.java')).read_text()
             if mutant and MUTANTS[mutant][0] == n:
                 assert MUTANTS[mutant][1] in src, mutant

@@ -45,7 +45,7 @@ final class CampaignCityBuild {
     private static final CampaignCityWork[] WORK = new CampaignCityWork[ZONES];
     private static final UUID[] OWNERS = new UUID[ZONES];
     private static final CampaignRoadJournal[] JOURNALS = new CampaignRoadJournal[ZONES];
-    private static final boolean[] UNDO = new boolean[ZONES];
+    private static final boolean[] UNDO = CampaignCityLock.UNDO;
     /** Building paused: the city was begun with another planner version (warned once). */
     private static final boolean[] STALE = new boolean[ZONES];
     private static final Map<String, BlockState> STATES = new HashMap<>();
@@ -219,11 +219,16 @@ final class CampaignCityBuild {
         CampaignRoadGround ground = new CampaignRoadGround(l);
         boolean[] done = {false};
         int written = 0;
-        for (long c : w.order) {
-            if (written >= budget) break;
-            if (cd.doneChunks[zone].contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
-            written += w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done);
-            if (done[0]) { cd.doneChunks[zone].add(c); cd.setDirty(); }
+        CampaignCityLock.writing = zone;                             // this city's own fixtures do not stop its builder
+        try {
+            for (long c : w.order) {
+                if (written >= budget) break;
+                if (cd.doneChunks[zone].contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
+                written += w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done);
+                if (done[0]) { cd.doneChunks[zone].add(c); cd.setDirty(); }
+            }
+        } finally {
+            CampaignCityLock.writing = -1;
         }
         if (cd.doneChunks[zone].size() >= w.byChunk.size()) {
             cd.state[zone] = CampaignCityData.BUILT;
@@ -306,11 +311,6 @@ final class CampaignCityBuild {
         cd.setDirty();
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         return "区 " + zone + " 城镇拆除中：恢复 " + journal(l, zone).size() + " 格（玩家后来改过的不动）";
-    }
-
-    /** CITY-4 economy review M1: a Create / CBC block of a standing city (CampaignProtection locks it). */
-    static boolean fixture(net.minecraft.world.level.Level world, BlockPos pos) {
-        return world instanceof ServerLevel l && CampaignCityData.get(l).fixture(pos.asLong(), UNDO);
     }
 
     static boolean undoing(int zone) {
