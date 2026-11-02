@@ -35,6 +35,7 @@
   - 危险区寻路：挨打点 = 半径 14 m、4/m 的圆盘（**车离开后才登记**：压在车身下时局部采样"动比停贵"，车在开阔地原地等，台架 10-31 抓到）；敌车近区 = 半径 70 m（只在车在区外时登记）；撤离时敌车方向一个圆盘（半径短于到车距离）。全区共用一张图，排里其他车也绕开。
 - **寻路：MC 台阶**（用户 11-02："mc 的地形大部分按 1 格 1 m 起伏，之前的寻路模组会一直卡在起伏处"）：台阶版场景复现——`GroundNavMap.gradient` 原按 ±2 格中心差分，21° 台阶坡局部读成 27°（> 规划上限 0.45）→ 格子封死、`GroundLocal` 候选被拒原地 wait，台阶山首发 79.5 s（平滑同坡 13.6 s）。改成以本格为锚、±`gradSpan`=3 格（6 m，大半个车长）最小二乘坡度，越过 `maxStep` 断崖的样本不算：最坏读数 0.43，首发 13.7 s（与平滑山同）；±4 格试过——把真坡的边抹平，GV-2 台架 `eight_vehicles` 坡上失速、`cliff_terrace` 没到点、`large_map` 规划拍数超限，弃用。台阶本身仍由相邻格 `maxStep` 判（2 格以上照样是断崖）。新场景 `tac_hulldown_blocky` / `tac_highground_blocky`（`SynthTerrain.blocky()` 整格取整），变异"坡度只看 ±2 格"必须被抓。
 - **游戏侧**（`ai/ground`）：`GroundTacCrew`（血量 = TAOV 判死线余量：有效质量 = `inertiaMass` − `AiCombatMass` 账，满血 = 见过的最大值，`hp=(m/满−0.75)/0.25`；挨打 = `GroundCrewHits`（`ShipDamageEvent`，带攻击船 / 玩家坐标）或质量掉 0.2 % 兜底；抢修 = `TrackRowWatch.rows` 每排排头 `TrackBlockEntity.repairRowNow`）、`GroundSmokeWorld`（每世界烟场 + 发射音效 + 每 6 刻补 `CAMPFIRE_COSY_SMOKE`，256 m 内逐玩家 `overrideLimiter`）。`GroundTacUnit` 用 `GroundSmokeSight` 包 `GroundTacSight`。`CampaignGroundTanks`：乘员修好且排驱动恢复（400 刻内）→ `HOLD_TASK` 换回 `PATROL`（只在乘员修好时，读档后不自己解除）。
+- **测试指令**（用户 11-02："不然我怎么测"）：`/radar_gv3 spawn tac | red | blue` 在玩家前方 12 格用 GV-3 同一条造车流程造 T-72，造好且火控登记后挂完整 `GroundTacUnit`（`GroundTacTest`，自己一套导航图 / 预约 / 1 ms 预算，最多 8 辆）：`tac` 只打 700 m 内的生存模式玩家（同战役豁免：创造 / 旁观不打）；`red` / `blue` 另把对方队伍的测试坦克当车辆目标（互打，看打烟 / 抢修 / 脱离）。断履带 = `TrackRowWatch` 有排不驱动，修好自动解除。`/radar_gv3 tac status` 逐车显示模式 / 原因 / 血 / 烟 / 修；`/radar_gv3 tac clear` 放开 AI（车体留下）。`goto` 不接管测试坦克。
 - 存档 / 协议 / 注册：未改（`GroundMode` 只在末尾加 REPAIR / BREAK，从不存档；`TrackRowWatch.rows` 只读）。
 - 明确不做：烟挡玩家 / 其他模组 AI 的瞄准（只视觉 + 我方 AI 视线）、倒车脱离、班组下车动画。
 
@@ -56,7 +57,7 @@
    - 旧场景全部门不变（GV-4 / GV-7 共 200 门）。
    - 台阶地形：`tac_highground_blocky` 30 s 内抢到高地开火（旧坡度算法 79.5 s）；`tac_hulldown_blocky` 照常开火命中。
 2. 其他地面台架：`test_ground_campaign`、`test_ground_nav`、`test_ground_chain` 全过（坡度窗口改动影响全部寻路）。
-3. 游戏内（交整合卡清单）：战役 T-72 被玩家 / 敌车打 → 日志 `[GV-11] … smoke screen toward …°`、看到烟墙；打断履带 → `crew repaired N track row(s)` + `track repaired by the crew: mobile again`；血量低时退到掩蔽（`/radar_ai ground status` 模式"脱离接触"）。
+3. 游戏内（交整合卡清单；不开战役可用 `/radar_gv3 spawn red` + 走开 250 m `/radar_gv3 spawn blue` 互打，或生存模式下 `spawn tac` 打自己）：战役 T-72 被玩家 / 敌车打 → 日志 `[GV-11] … smoke screen toward …°`、看到烟墙；打断履带 → `crew repaired N track row(s)` + `track repaired by the crew: mobile again`；血量低时退到掩蔽（`/radar_ai ground status` 模式"脱离接触"）。
 
 ## 5 自检
 - [x] 已推送，提交号：`c4d3234f`（feat/gv8-turret-assemble）

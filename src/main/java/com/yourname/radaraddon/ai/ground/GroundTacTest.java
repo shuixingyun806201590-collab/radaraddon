@@ -1,0 +1,282 @@
+package com.yourname.radaraddon.ai.ground;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
+import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import com.yourname.radaraddon.ai.ground.gun.GroundGunEntry;
+import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
+import com.yourname.radaraddon.ai.ground.nav.GroundContact;
+import com.yourname.radaraddon.ai.ground.nav.GroundNavBudget;
+import com.yourname.radaraddon.ai.ground.nav.GroundNavMap;
+import com.yourname.radaraddon.ai.ground.nav.GroundNavPilot;
+import com.yourname.radaraddon.ai.ground.nav.GroundNavRules;
+import com.yourname.radaraddon.ai.ground.nav.GroundReservations;
+import com.yourname.radaraddon.ai.ground.tac.GroundObs;
+import com.yourname.radaraddon.ai.ground.tac.GroundSightBudget;
+import com.yourname.radaraddon.ai.ground.tac.GroundTacRules;
+import com.yourname.radaraddon.ai.ground.tac.GroundTrack;
+import com.yourname.radaraddon.vehicle.wheel.TrackRowWatch;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * GV-11 测试坦克（{@code /radar_gv3 spawn tac|red|blue}）：不开战役也能在身边测完整的地面 AI。用 GV-3 同一条造车流程（{@link GroundTankSpawner}，
+ * TAOV 池船体 + 结构炮塔 + 质量重设）造 T-72，造好且火控登记（{@link GroundGunRegistry}）后挂一个 {@link GroundTacUnit}：GV-2 寻路、GV-3 火控、
+ * GV-4 战术、GV-11 乘员（打烟 / 抢修 / 脱离接触 / 危险区）。
+ * <ul>
+ * <li>目标：出生点 {@link #REACH} 内的玩家与玩家载具（{@link GroundTacSense#gather}，同战役豁免：旁观、创造模式不打）；队伍 1 / 2 的测试坦克
+ * 还把对方队伍的坦克当车辆目标（看它们互打、打烟、修履带）。</li>
+ * <li>没目标时绕出生点巡逻（GV-4 PATROL）。断履带 = TR-4 {@link TrackRowWatch} 有排不驱动；乘员修好、排恢复驱动后自动解除。</li>
+ * <li>自己一套导航图 / 预约 / 预算（1 ms），与战役、{@code goto} 分开；同时最多 {@link #MAX} 辆。</li>
+ * </ul>
+ * 服务端主线程，END 阶段；停服清空。顶层类。
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class GroundTacTest {
+	public static final int MAX = 8;
+	static final double REACH = 700.0;
+	static final long NANOS_PER_TICK = 1_000_000L;
+	/** A build whose gun never registers / a hull gone this long is dropped. */
+	static final int GIVE_UP_TICKS = 200, MISSING_TICKS = 60;
+
+	private static final List<GroundTacTestTank> TANKS = new ArrayList<>();
+	private static ServerLevel world;
+	private static GroundNavMap map;
+	private static GroundNavRules navRules;
+	private static GroundReservations reservations;
+	private static GroundNavBudget navBudget;
+	private static GroundSightBudget sightBudget;
+	private static GroundTacSight sight;
+	private static GroundTacRules rules;
+	private static final GroundObs[] OBS = new GroundObs[32];
+	private static final GroundContact[] CONTACTS = new GroundContact[MAX];
+	private static final GroundTacUnit[] TEAM = new GroundTacUnit[MAX];
+
+	static {
+		for (int i = 0; i < OBS.length; i++) OBS[i] = new GroundObs();
+		for (int i = 0; i < CONTACTS.length; i++) CONTACTS[i] = new GroundContact();
+	}
+
+	private GroundTacTest() {
+	}
+
+	/** Requests a T-72 at {@code ground} (heading deg) with the full AI; null = started, else why not. */
+	public static String spawn(ServerLevel level, Vec3 ground, double headingDeg, int team) {
+		if (!ensureWorld(level)) return "这个维度不能跑地面 AI";
+		if (TANKS.size() >= MAX) return "测试坦克已满（" + MAX + "），先 /radar_gv3 tac clear";
+		GroundTankBuild b = GroundTankSpawner.request(level, "t72", ground, headingDeg);
+		if (b == null) return "蓝图读不到或同时在造的太多";
+		GroundTacTestTank t = new GroundTacTestTank();
+		t.build = b;
+		t.team = team;
+		t.homeX = ground.x;
+		t.homeZ = ground.z;
+		t.requestedAt = level.getGameTime();
+		TANKS.add(t);
+		return null;
+	}
+
+	/** True when a test tank's AI drives this ship (the campaign / goto leave it alone). */
+	public static boolean owns(long shipId) {
+		if (shipId == 0) return false;
+		for (GroundTacTestTank t : TANKS) if (t.shipId == shipId && t.unit != null) return true;
+		return false;
+	}
+
+	/** Lets every test tank go: AI off, hulls stay where they are. Returns how many. */
+	public static int clear() {
+		int n = TANKS.size();
+		for (GroundTacTestTank t : TANKS) release(t);
+		TANKS.clear();
+		return n;
+	}
+
+	public static List<String> status() {
+		List<String> out = new ArrayList<>();
+		for (GroundTacTestTank t : TANKS) {
+			String team = t.team == 1 ? "红" : t.team == 2 ? "蓝" : "打玩家";
+			if (t.unit == null) out.add(String.format(Locale.ROOT, "[%s] %s", team, t.why));
+			else out.add(String.format(Locale.ROOT, "[%s] (%.0f, %.0f, %.0f) %s", team, t.x, t.y, t.z, t.unit.status()));
+		}
+		if (out.isEmpty()) out.add("没有测试坦克（/radar_gv3 spawn tac | red | blue）");
+		return out;
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent event) {
+		if (event.phase != TickEvent.Phase.END || TANKS.isEmpty() || world == null) return;
+		ServerLevel l = world;
+		long now = l.getGameTime();
+		navBudget.beginTick();
+		sightBudget.beginTick();
+		// builds → units
+		for (Iterator<GroundTacTestTank> it = TANKS.iterator(); it.hasNext(); ) {
+			GroundTacTestTank t = it.next();
+			if (t.unit != null) continue;
+			if (!GroundTankSpawner.done(t.build)) {
+				if (now - t.requestedAt > 1200) {
+					t.why = "造车超时";
+					it.remove();
+				}
+				continue;
+			}
+			if (!GroundTankSpawner.ok(t.build)) {
+				RadarAddonMod.LOGGER.warn("[GV-11] test tank build failed: {}", GroundTankSpawner.result(t.build));
+				it.remove();
+				continue;
+			}
+			t.shipId = GroundTankSpawner.shipId(t.build);
+			if (t.doneAt < 0) t.doneAt = now;
+			GroundGunEntry gun = GroundGunRegistry.get(t.shipId);
+			if (gun == null && now - t.doneAt < GIVE_UP_TICKS) {
+				t.why = "等火控登记";
+				continue;   // the registry attaches finished builds in its own END handler
+			}
+			int slot = freeSlot();
+			if (slot < 0) {
+				t.why = "导航槽已满";
+				continue;
+			}
+			t.slot = slot;
+			GroundNavPilot pilot = new GroundNavPilot(slot, GroundModel.T72, map, reservations);
+			t.unit = new GroundTacUnit(t.shipId, slot, pilot, rules, gun, navBudget);
+			t.unit.home(t.homeX, t.homeZ);
+			t.why = "";
+			RadarAddonMod.LOGGER.info("[GV-11] test tank ship {} (team {}) under full ground AI{}", t.shipId, t.team, gun == null ? " (no gun registered)" : "");
+		}
+		// units
+		for (Iterator<GroundTacTestTank> it = TANKS.iterator(); it.hasNext(); ) {
+			GroundTacTestTank t = it.next();
+			if (t.unit == null) continue;
+			Object ship = VsPhysics.shipById(l, t.shipId);
+			if (ship == null) {
+				if (++t.missing > MISSING_TICKS) {
+					RadarAddonMod.LOGGER.info("[GV-11] test tank ship {} gone", t.shipId);
+					release(t);
+					it.remove();
+				}
+				continue;
+			}
+			t.missing = 0;
+			Vec3 at = VsPhysics.worldPos(ship);
+			if (at != null) {
+				t.x = at.x;
+				t.y = at.y;
+				t.z = at.z;
+			}
+			AABB box = VsPhysics.worldBounds(ship);
+			t.unit.immobile = TrackRowWatch.disabled(t.shipId) > 0;
+			int nObs = GroundTacSense.gather(l, t.homeX, t.homeZ, REACH, OBS);
+			if (t.team != 0) nObs = enemies(l, t, nObs);
+			int nc = contacts(t);
+			// only same-team tanks are mates (lane rule, flank); others are just traffic
+			int nm = 0;
+			for (GroundTacTestTank o : TANKS) if (o.unit != null && nm < TEAM.length && (o == t || o.team == t.team && t.team != 0)) TEAM[nm++] = o.unit;
+			sight.own(t.shipId, box);
+			try {
+				t.unit.tick(l, now, CONTACTS, nc, navBudget, sightBudget, sight, OBS, nObs, null, null, 0, null, TEAM, nm);
+			} finally {
+				sight.own(0L, null);
+			}
+		}
+		if (now % 200 == 0) map.expirePenalties(map.tick());   // penalty lifetimes run on the nav budget's tick, not game time
+	}
+
+	/** Tanks of the other team as vehicle targets (after the players already in {@code OBS}). */
+	private static int enemies(ServerLevel l, GroundTacTestTank self, int n) {
+		for (GroundTacTestTank o : TANKS) {
+			if (n >= OBS.length) break;
+			if (o.unit == null || o.team == 0 || o.team == self.team) continue;
+			Object hull = VsPhysics.shipById(l, o.shipId);
+			if (hull == null) continue;
+			Vec3 c = VsPhysics.worldPos(hull);
+			AABB wb = VsPhysics.worldBounds(hull);
+			if (c == null || wb == null || Math.hypot(c.x - self.homeX, c.z - self.homeZ) > REACH) continue;
+			Vec3 v = VsPhysics.pointVelocity(hull, c);
+			double radius = 0.5 * Math.max(wb.getXsize(), wb.getZsize());
+			OBS[n++].set(o.shipId, GroundTrack.VEHICLE, c.x, c.y, c.z, v == null ? 0 : v.x, v == null ? 0 : v.y, v == null ? 0 : v.z,
+					Math.max(1.0, Math.min(radius, 12.0)), wb.getYsize(), 0.0);
+		}
+		return n;
+	}
+
+	private static int contacts(GroundTacTestTank self) {
+		int n = 0;
+		for (GroundTacTestTank o : TANKS) {
+			if (o == self || o.unit == null || n >= CONTACTS.length) continue;
+			if (Math.hypot(o.x - self.x, o.z - self.z) > 120.0) continue;
+			GroundContact c = CONTACTS[n++];
+			double h = o.unit.picture.heading, v = o.unit.picture.speed;
+			c.id = o.slot;
+			c.kind = GroundContact.FRIEND;
+			c.priority = o.unit.pilot.priority;
+			c.x = o.unit.picture.x;
+			c.z = o.unit.picture.z;
+			c.vx = Math.sin(h) * v;
+			c.vz = Math.cos(h) * v;
+			c.radius = navRules.halfDiag;
+			c.heading = h;
+			c.halfLength = navRules.halfLength;
+			c.halfWidth = navRules.halfWidth;
+		}
+		return n;
+	}
+
+	private static void release(GroundTacTestTank t) {
+		if (t.slot >= 0 && reservations != null) reservations.release(t.slot);
+		if (t.shipId != 0) GroundGunRegistry.external(t.shipId, false);
+		t.unit = null;
+	}
+
+	private static int freeSlot() {
+		for (int i = 0; i < MAX; i++) {
+			boolean used = false;
+			for (GroundTacTestTank t : TANKS) if (t.unit != null && t.slot == i) used = true;
+			if (!used) return i;
+		}
+		return -1;
+	}
+
+	private static boolean ensureWorld(ServerLevel level) {
+		if (world == level && map != null) return true;
+		GroundTerrainLevel terrain = GroundTerrainLevel.of(level);
+		GroundTacSight s = GroundTacSight.of(level);
+		if (terrain == null || s == null) return false;
+		for (GroundTacTestTank t : TANKS) release(t);
+		TANKS.clear();
+		world = level;
+		sight = s;
+		navRules = new GroundNavRules(GroundModel.T72);
+		map = new GroundNavMap(terrain, navRules);
+		reservations = new GroundReservations(MAX);
+		navBudget = new GroundNavBudget();
+		navBudget.nanosPerTick = NANOS_PER_TICK;
+		sightBudget = new GroundSightBudget();
+		rules = new GroundTacRules();
+		return true;
+	}
+
+	@SubscribeEvent
+	public static void onServerStopped(ServerStoppedEvent event) {
+		TANKS.clear();
+		world = null;
+		map = null;
+		navRules = null;
+		reservations = null;
+		navBudget = null;
+		sightBudget = null;
+		sight = null;
+		rules = null;
+	}
+}

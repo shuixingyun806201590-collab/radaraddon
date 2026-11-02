@@ -101,8 +101,8 @@ public final class GroundNavGoto {
 			Map.Entry<Long, GroundNavPilot> e = it.next();
 			long sid = e.getKey();
 			GroundNavPilot p = e.getValue();
-			if (com.yourname.radaraddon.campaign.CampaignGroundTanks.byShip(sid) != null || GroundPilots.pilot(sid) == null) {
-				// the campaign drives it now, or its core is gone
+			if (com.yourname.radaraddon.campaign.CampaignGroundTanks.byShip(sid) != null || GroundTacTest.owns(sid) || GroundPilots.pilot(sid) == null) {
+				// the campaign / a GV-11 test tank's AI drives it now, or its core is gone
 				reservations.release(p.id);
 				SPEED.remove(sid);
 				ROUTE.remove(sid);

@@ -42,7 +42,14 @@ public final class GroundGunCommands {
 	public static void onRegister(RegisterCommandsEvent event) {
 		event.getDispatcher().register(Commands.literal("radar_gv3")
 				.requires(s -> s.hasPermission(2))
-				.then(Commands.literal("spawn").executes(c -> spawn(c.getSource())))
+				.then(Commands.literal("spawn").executes(c -> spawn(c.getSource()))
+						// GV-11: the same T-72 under the full ground AI (nav + gunnery + tactics + crew); red / blue fight each other
+						.then(Commands.literal("tac").executes(c -> spawnTac(c.getSource(), 0)))
+						.then(Commands.literal("red").executes(c -> spawnTac(c.getSource(), 1)))
+						.then(Commands.literal("blue").executes(c -> spawnTac(c.getSource(), 2))))
+				.then(Commands.literal("tac")
+						.then(Commands.literal("status").executes(c -> tacStatus(c.getSource())))
+						.then(Commands.literal("clear").executes(c -> tacClear(c.getSource()))))
 				.then(Commands.literal("layout").executes(c -> layout(c.getSource())))
 				.then(Commands.literal("adopt").executes(c -> adopt(c.getSource())))
 				.then(Commands.literal("target")
@@ -78,6 +85,36 @@ public final class GroundGunCommands {
 			return 0;
 		}
 		say(src, "GV-3：在前方 " + (int) SPAWN_AHEAD + " 格造 T-72（车头 " + (int) heading + "°），结果看日志 [GV-3] 或 /radar_gv3 status");
+		return 1;
+	}
+
+	private static int spawnTac(CommandSourceStack src, int team) {
+		Entity e = src.getEntity();
+		ServerLevel level = src.getLevel();
+		if (e == null) {
+			src.sendFailure(Component.literal("要由玩家执行"));
+			return 0;
+		}
+		float yaw = e.getYRot();
+		Vec3 at = e.position().add(Vec3.directionFromRotation(0.0F, yaw).scale(SPAWN_AHEAD));
+		double heading = Math.round(yaw / 90.0) * 90.0;
+		String why = com.yourname.radaraddon.ai.ground.GroundTacTest.spawn(level, new Vec3(Math.floor(at.x) + 0.5, Math.floor(e.getY()), Math.floor(at.z) + 0.5), heading, team);
+		if (why != null) {
+			src.sendFailure(Component.literal("没开始：" + why));
+			return 0;
+		}
+		String who = team == 1 ? "红队（打蓝队和玩家）" : team == 2 ? "蓝队（打红队和玩家）" : "打 700 m 内的生存模式玩家";
+		say(src, "GV-11：前方 " + (int) SPAWN_AHEAD + " 格造 T-72，挂完整地面 AI，" + who + "。创造 / 旁观模式不会被打（战役 engage_creative 可改）。看 /radar_gv3 tac status、日志 [GV-11]");
+		return 1;
+	}
+
+	private static int tacStatus(CommandSourceStack src) {
+		for (String line : com.yourname.radaraddon.ai.ground.GroundTacTest.status()) say(src, line);
+		return 1;
+	}
+
+	private static int tacClear(CommandSourceStack src) {
+		say(src, "GV-11：放开 " + com.yourname.radaraddon.ai.ground.GroundTacTest.clear() + " 辆测试坦克的 AI（车体留在原地）");
 		return 1;
 	}
 
