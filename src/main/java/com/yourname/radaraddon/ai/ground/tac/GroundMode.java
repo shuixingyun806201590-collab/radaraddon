@@ -11,7 +11,11 @@ public enum GroundMode {
 	SCOOT("换位"),
 	FLANK("包抄"),
 	HOLD("原地死战"),
-	SEARCH("搜索");
+	SEARCH("搜索"),
+	/** GV-11: track broken, the crew fixes it (smoke first when the threat sees the hull); the turret keeps fighting. */
+	REPAIR("抢修履带"),
+	/** GV-11: badly hurt under fire: smoke toward the threat, withdraw to terrain cover, then re-engage. */
+	BREAK("脱离接触");
 
 	public final String label;
 

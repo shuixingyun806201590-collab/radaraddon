@@ -18,6 +18,11 @@ public final class GroundPicture {
 	public String gunBlock = "";
 	/** A track is broken / the hull cannot move (GV-1 three-attempt STUCK with damage, or TrackDamage flags): fight from here. */
 	public boolean immobile;
+	/** GV-11 (from {@link GroundCrewPort}, filled by the tactician): health 0..1, last hit tick, bearing to the shooter (NaN unknown), repair possible. */
+	public double hp = 1.0;
+	public long hitTick = Long.MIN_VALUE;
+	public double hitBearing = Double.NaN;
+	public boolean canRepair;
 	/** The position the vehicle fights for (node / spawn): patrol centre. */
 	public double homeX, homeZ;
 	/** March destination (NaN = none): drives along the road graph. */

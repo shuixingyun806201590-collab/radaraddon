@@ -709,6 +709,12 @@ public final class CampaignGroundTanks {
 				u.task = HOLD_TASK;
 				d.setDirty();
 				RadarAddonMod.LOGGER.info("[GV-5] T-72 {} lost a track: fights where it stands", u.contact);
+			} else if (!broken && HOLD_TASK.equals(u.task) && rt.tac.crew.repairedAt >= 0 && gameTime - rt.tac.crew.repairedAt < 400) {
+				// GV-11: the crew fixed the track (GroundTacCrew.repaired) and the rows drive again: back in the fight. Only on the crew's
+				// repair — after a reload TrackRowWatch is empty until the rows step, so a saved hold must not lift by itself.
+				u.task = "PATROL";
+				d.setDirty();
+				RadarAddonMod.LOGGER.info("[GV-11] T-72 {} track repaired by the crew: mobile again", u.contact);
 			}
 			rt.immobile = broken || HOLD_TASK.equals(u.task);
 			rt.tac.immobile = rt.immobile;

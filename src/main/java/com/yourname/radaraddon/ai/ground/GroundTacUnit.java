@@ -32,6 +32,9 @@ public final class GroundTacUnit {
 	public final GroundTacGun gun;
 	public final GroundTacDrivable drivable;
 	public final GroundPicture picture = new GroundPicture();
+	/** GV-11: health / hits / smoke / track repair of this hull. */
+	public final GroundTacCrew crew;
+	private com.yourname.radaraddon.ai.ground.tac.GroundSmokeSight smokeSight;
 	private final GroundNavState navState = new GroundNavState();
 	/**
 	 * Set by GV-5 from the TR-4 track hook ({@code TrackRowWatch}: a belt broken / thrown, a sprocket shot away). GV-5: no longer inferred
@@ -54,6 +57,7 @@ public final class GroundTacUnit {
 		this.nav = new GroundTacNav(shipId, pilot);
 		this.gun = new GroundTacGun(gunEntry == null ? null : gunEntry.gunnery());
 		this.drivable = new GroundTacDrivable(pilot.map, pilot.rules, navBudget);
+		this.crew = new GroundTacCrew(shipId);
 		if (gunEntry != null) GroundGunRegistry.external(shipId, true);
 	}
 
@@ -71,7 +75,8 @@ public final class GroundTacUnit {
 	/** True while the tactical layer fights (a follower is then detached from the formation). */
 	public boolean fighting() {
 		GroundMode m = tac.memory.mode;
-		return m == GroundMode.ENGAGE || m == GroundMode.SCOOT || m == GroundMode.FLANK || m == GroundMode.CLOSE || m == GroundMode.HOLD || m == GroundMode.SEARCH;
+		return m == GroundMode.ENGAGE || m == GroundMode.SCOOT || m == GroundMode.FLANK || m == GroundMode.CLOSE || m == GroundMode.HOLD || m == GroundMode.SEARCH
+				|| m == GroundMode.REPAIR || m == GroundMode.BREAK;
 	}
 
 	/**
@@ -115,10 +120,14 @@ public final class GroundTacUnit {
 			p.leaderX = p.x;
 			p.leaderZ = p.z;
 		}
+		// GV-11: the sight sees through terrain as before and is blocked by this world's smoke; the crew reads health / hits
+		com.yourname.radaraddon.ai.ground.tac.GroundSmokeField smoke = GroundSmokeWorld.field(level);
+		if (smokeSight == null || smokeSight.base != sight || smokeSight.smoke != smoke) smokeSight = new com.yourname.radaraddon.ai.ground.tac.GroundSmokeSight(sight, smoke);
+		crew.update(level, sight, tac.rules, p.x, p.y, p.z, p.heading, gameTime);
 		if (gun.gunnery == null) {
-			tac.tick(p, obs, nObs, sight, sightBudget, drivable, roads, net, member, GroundTacNoGun.INSTANCE, nav);
+			tac.tick(p, obs, nObs, smokeSight, sightBudget, drivable, roads, net, member, GroundTacNoGun.INSTANCE, nav, crew);
 		} else {
-			tac.tick(p, obs, nObs, sight, sightBudget, drivable, roads, net, member, gun, nav);
+			tac.tick(p, obs, nObs, smokeSight, sightBudget, drivable, roads, net, member, gun, nav, crew);
 		}
 		if (platoon != null && rank > 0 && rank - 1 < platoon.detached.length) platoon.detached[rank - 1] = fighting();
 		nav.drive(navState, contacts, nContacts, navBudget, gameTime);
@@ -128,6 +137,6 @@ public final class GroundTacUnit {
 	/** One line for /radar_ai ground status (GV-5 command). */
 	public String status() {
 		return "船 " + shipId + " " + tac.memory.mode.label + " " + tac.order.why + " 目标 " + tac.memory.targetId + " 弹 " + gun.ammo() + " 炮 " + gun.blockReason()
-				+ " 导航 " + pilot.mode + " " + String.format(java.util.Locale.ROOT, "%.3f ms/拍", tac.msPerTick());
+				+ " 导航 " + pilot.mode + " " + crew.status() + " " + String.format(java.util.Locale.ROOT, "%.3f ms/拍", tac.msPerTick());
 	}
 }

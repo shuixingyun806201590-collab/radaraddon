@@ -38,6 +38,16 @@ public final class TrackRowWatch {
 		return m == null ? 0 : m.size();
 	}
 
+	/** GV-11: the row leader keys ({@code BlockPos.asLong}, shipyard) of this ship's rows that do not drive; empty when none. */
+	public static long[] rows(long shipId) {
+		Map<Long, Boolean> m = ROWS.get(shipId);
+		if (m == null || m.isEmpty()) return new long[0];
+		long[] out = new long[m.size()];
+		int i = 0;
+		for (Long k : m.keySet()) out[i++] = k;
+		return out;
+	}
+
 	public static void forget(long shipId) {
 		ROWS.remove(shipId);
 	}

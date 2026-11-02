@@ -12,6 +12,7 @@
 | 服务器卡顿时坦克蹦蹦跳跳、不会开（车轮过期） | [wheel-server-lag](wheel-server-lag.md) |
 | 寻路 | [ground-nav](ground-nav.md) |
 | 战术（排、掩体、侧翼） | [groundtac](groundtac.md) |
+| 乘员战术（打烟、抢修履带、脱离接触、危险区寻路，GV-11） | [ground-crew](ground-crew.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |
 | TR-6 履带重调后的再标定 | [ground-tr6-retune](ground-tr6-retune.md) |
 | 路网 / 桥（RD-1） | [campaign-roads](campaign-roads.md) |

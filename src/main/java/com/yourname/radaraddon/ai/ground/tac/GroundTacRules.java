@@ -54,4 +54,35 @@ public final class GroundTacRules {
 	public int firePosRefresh = 80, searchRetry = 40;
 	/** Re-issue goTo when the wanted goal moved this far from the one driving (m). */
 	public double goalRetarget = 6.0;
+	// ---- GV-11 crew: smoke, repair, break contact, threat-aware routing ----
+	/**
+	 * Smoke salvos aboard (T-72B: eight 902A "Tucha" launchers in two banks; counted as three salvos), the cooldown between salvos (a
+	 * withdrawal does not wait for it), and how many are kept back for a repair / withdrawal (a healthy hull hit in the open only smokes
+	 * while it has more than this).
+	 */
+	public int smokeCharges = 3, smokeCooldown = 200, smokeReserve = 1;
+	/** Screen geometry (GroundSmokeField): puffs, distance toward the threat, spacing across, radius, height of the centres, life (ticks). */
+	public int smokePuffs = 3, smokeLife = 600;
+	public double smokeDist = 25.0, smokeSpacing = 9.0, smokeRadius = 7.0, smokeLift = 3.0;
+	/** "Under fire": a hit within this many ticks. */
+	public int underFireTicks = 100;
+	/** Track repair: work ticks (15 s), and the quiet needed since the last hit for the work to go on (a hit stops the crew). */
+	public int repairTicks = 300, repairQuiet = 100;
+	/** Track repairs the crew can make per sortie (spare links / pins aboard). */
+	public int repairKits = 2;
+	/** Break contact below this health when under fire: cover spot candidates on these rings away from the threat; done after holding cover {@code breakHold} ticks unhit. */
+	public double breakHp = 0.45, breakSpeed = 12.0;
+	/** Under {@code breakHp} the hull fights again only from a hull-down spot; under this it stays in cover (gun on the threat). */
+	public double reengageHp = 0.3;
+	public double[] breakRadii = {20.0, 35.0, 50.0, 70.0};
+	public int breakBearings = 12, breakHold = 200, breakTimeout = 900;
+	/** Height of the hull top the threat must not see from its eye (cover test), and the bearing distance used for a hit from an unseen gun. */
+	public double coverHeight = 2.6, unseenThreatRange = 200.0;
+	/**
+	 * Threat-aware routing (nav map penalty discs, shared by the zone's tanks): round a known enemy hull ({@code threatRadius}, keeps routes
+	 * from running past it inside its minimum-range zone) and round the spot a hit was taken ({@code killZoneRadius}: the exposed spot is not
+	 * driven through again soon), cost per metre at the centre and life.
+	 */
+	public double threatRadius = 70.0, threatCost = 2.0, killZoneRadius = 14.0, killZoneCost = 4.0;
+	public int threatTtl = 400, killZoneTtl = 1200;
 }

@@ -21,6 +21,9 @@ import com.yourname.radaraddon.ai.ground.nav.GroundPlatoon;
 import com.yourname.radaraddon.ai.ground.nav.GroundReservations;
 import com.yourname.radaraddon.ai.ground.nav.GroundRoute;
 import com.yourname.radaraddon.ai.ground.tac.GroundBallistics;
+import com.yourname.radaraddon.ai.ground.tac.GroundCrewPort;
+import com.yourname.radaraddon.ai.ground.tac.GroundSmokeField;
+import com.yourname.radaraddon.ai.ground.tac.GroundSmokeSight;
 import com.yourname.radaraddon.ai.ground.tac.GroundDrivable;
 import com.yourname.radaraddon.ai.ground.tac.GroundGunPort;
 import com.yourname.radaraddon.ai.ground.tac.GroundLos;
@@ -72,6 +75,9 @@ public final class GroundTacBench {
 		double appearAt, vanishAt = Double.POSITIVE_INFINITY;
 		double x, y, z, vx, vz, heading;
 		int hits;
+		/** GV-11 armed target: from {@code fireFrom} s it fires every {@code fireEvery} ticks at the nearest live tank it sees (terrain + smoke), {@code damage} health a hit. */
+		double fireFrom = Double.POSITIVE_INFINITY, damage, fireRange = 450.0;
+		int fireEvery, turretShots;
 
 		Tgt(long id, int kind, double radius, double height, Mover mover) {
 			this.id = id;
@@ -121,6 +127,9 @@ public final class GroundTacBench {
 		GroundRoadGraph roads;
 		int immobileTank = -1;
 		double immobileAt = Double.NaN;
+		/** GV-11: the crew can fix the track; the track break is a hit from the first target (bearing, health); smoke salvos (−1 = rules default). */
+		boolean canRepair, immobileByHit;
+		int smokeCharges = -1;
 		boolean replay;
 		/** GV-7: seed of a start-pose jitter (±0.3 m per tank, deterministic); 0 = none. */
 		long jitter;
@@ -249,11 +258,84 @@ public final class GroundTacBench {
 		s.platoon = 1;
 		s.timeLimit = 90.0;
 		l.add(s);
+		// GV-11 16 track broken at 12 s, the crew fixes it (15 s of work) and the tank fights on
+		s = new Scen("tac_repair");
+		s.terrain = ScenarioLib.std();
+		s.tank(-30, 60, ScenarioLib.EAST).target(foot(1, still(260, 60)));
+		s.immobileTank = 0;
+		s.immobileAt = 12.0;
+		s.canRepair = true;
+		s.timeLimit = 70.0;
+		l.add(s);
+		// GV-11 17 the hull that shot the track keeps firing every 2.5 s: without smoke every hit stops the repair; a screen blinds it
+		s = new Scen("tac_smoke_repair");
+		s.terrain = ScenarioLib.std();
+		Tgt gunner = vehicle(1, still(230, 60));
+		armed(gunner, 12.0, 50, 0.03);
+		s.tank(-30, 60, ScenarioLib.EAST).target(gunner);
+		s.immobileTank = 0;
+		s.immobileAt = 12.0;
+		s.immobileByHit = true;
+		s.canRepair = true;
+		s.timeLimit = 70.0;
+		s.replay = true;
+		l.add(s);
+		// GV-11 17b the same gun and no smoke aboard: the crew cannot work under fire (a hit stops it), the hull holds and fights
+		s = new Scen("tac_repair_underfire");
+		s.terrain = ScenarioLib.std();
+		Tgt gunner2 = vehicle(1, still(230, 60));
+		armed(gunner2, 12.0, 50, 0.03);
+		s.tank(-30, 60, ScenarioLib.EAST).target(gunner2);
+		s.immobileTank = 0;
+		s.immobileAt = 12.0;
+		s.immobileByHit = true;
+		s.canRepair = true;
+		s.smokeCharges = 0;
+		s.timeLimit = 70.0;
+		l.add(s);
+		// GV-11 18 a heavy gun out-ranges the tank in the open: badly hurt → smoke, withdraw behind the 6 m ridge 45 m back, then fight again
+		l.add(breakScen("tac_break", -1));
+		// GV-11 19 the same with no smoke aboard: the cover alone has to save it
+		l.add(breakScen("tac_break_dry", 0));
+		// GV-11 (user 11-02: MC terrain rises in 1 m block steps): the hull-down crest and the high-ground hill as whole-block stairs
+		s = new Scen("tac_hulldown_blocky");
+		s.terrain = ScenarioLib.std().ridgeX(10, 2.6, 12).blocky();   // a 2-block crest (a 1-block one cannot hide the 1.2 m running gear)
+		s.tank(-50, 60, ScenarioLib.EAST).target(foot(1, still(290, 60)));
+		s.timeLimit = 90.0;
+		l.add(s);
+		s = new Scen("tac_highground_blocky");
+		s.replay = true;
+		s.terrain = new SynthTerrain(-128, -96, 640, 320, ScenarioLib.FORD).ridgeX(0, 15, 24).blocky();
+		s.tank(-30, 60, ScenarioLib.EAST).target(foot(1, still(390, 60)));
+		s.timeLimit = 120.0;
+		l.add(s);
 		// GV-7: the same fights from starts jittered by ±0.3 m (the bench is chaotic: after TR-6 the 4-tank march met mates in 6 of 10 jittered
 		// starts; seeds 1 / 5 / 10 collided 577 / 81 / 722 ticks before GV-7, the wall fight with seed 4 parked blind before the on-spot rule)
 		for (long j : new long[] {1, 5, 10}) l.add(march("tac_platoon4_march_j" + j, j));
 		l.add(cover("tac_cover_1_j4", 4));
 		return l;
+	}
+
+	static Tgt armed(Tgt g, double from, int every, double damage) {
+		g.fireFrom = from;
+		g.fireEvery = every;
+		g.damage = damage;
+		return g;
+	}
+
+	static Scen breakScen(String name, int smoke) {
+		Scen s = new Scen(name);
+		// the gun out-ranges the tank: every 2 s (4 s without smoke) 15 % a hit. Cover: with smoke a passable ridge (max slope 11°) 45 m
+		// behind the tank (the crest is crossed in the open: smoke has to cover it); without smoke a 3 m wall 10-30 m north, 10 m toward the gun
+		s.terrain = smoke < 0 ? new SynthTerrain(-160, -96, 416, 320, ScenarioLib.FORD).ridgeX(-75, 5, 14).blocky()   // 1 m steps, as in MC
+				: new SynthTerrain(-160, -96, 416, 320, ScenarioLib.FORD).fill(-21, 70, -18, 90, GroundCell.SOLID);
+		Tgt gun = vehicle(1, still(220, 60));
+		armed(gun, 2.0, smoke < 0 ? 40 : 80, 0.15);
+		s.tank(-30, 60, ScenarioLib.EAST).target(gun);
+		s.smokeCharges = smoke;
+		s.timeLimit = 80.0;
+		s.replay = true;
+		return s;
 	}
 
 	static Scen cover(String name, long jitter) {
@@ -513,6 +595,67 @@ public final class GroundTacBench {
 		}
 	}
 
+	/** GV-11 bench crew: a health model hit by the armed targets, smoke into the shared field, a repair flag the run loop applies. */
+	static final class Crew implements GroundCrewPort {
+		final GroundBench.Tank k;
+		final GroundSmokeField smoke;
+		final GroundSight sight;
+		final GroundTacRules rules;
+		double hp = 1.0, bearing = Double.NaN;
+		long lastHit = Long.MIN_VALUE;
+		boolean canRepair, repairedFlag, dead;
+		int hitsTaken;
+
+		Crew(GroundBench.Tank k, GroundSmokeField smoke, GroundSight sight, GroundTacRules rules) {
+			this.k = k;
+			this.smoke = smoke;
+			this.sight = sight;
+			this.rules = rules;
+		}
+
+		void hit(long tick, double fromX, double fromZ, double damage) {
+			GroundState g = k.gs();
+			hp = Math.max(0.0, hp - damage);
+			lastHit = tick;
+			bearing = Math.atan2(fromX - g.x(), fromZ - g.z());
+			hitsTaken++;
+			if (hp <= 0.0) dead = true;
+		}
+
+		@Override
+		public double hp() {
+			return hp;
+		}
+
+		@Override
+		public long lastHitTick() {
+			return lastHit;
+		}
+
+		@Override
+		public double hitBearing() {
+			return bearing;
+		}
+
+		@Override
+		public boolean canRepair() {
+			return canRepair;
+		}
+
+		@Override
+		public boolean smoke(double heading) {
+			GroundState g = k.gs();
+			double gy = sight.ground(g.x(), g.z());
+			smoke.screen(sight, g.x(), Double.isNaN(gy) ? g.y() : gy, g.z(), heading, rules);
+			return true;
+		}
+
+		@Override
+		public void repaired() {
+			repairedFlag = true;
+		}
+	}
+
 	static final class Gun implements GroundGunPort {
 		final GroundGunnery g;
 
@@ -592,6 +735,15 @@ public final class GroundTacBench {
 			cap = speed;
 		}
 
+		int avoids;
+
+		@Override
+		public void avoid(double x, double z, double radius, double cost, int ttl) {
+			if (Double.isNaN(x) || radius <= 0.0 || cost <= 0.0) return;
+			pilot.map.penalize(x, z, radius, cost, pilot.map.tick() + ttl);
+			avoids++;
+		}
+
 		@Override
 		public boolean arrived() {
 			return pilot.arrived();
@@ -639,8 +791,12 @@ public final class GroundTacBench {
 		GroundNavBudget budget = new GroundNavBudget();   // count budgets only: a wall-clock cap would make the runs irreproducible (GV-2 lesson)
 		GroundNavMap map = new GroundNavMap(t, rules);
 		GroundTacRules tr = new GroundTacRules();
+		if (sc.smokeCharges >= 0) tr.smokeCharges = sc.smokeCharges;
 		GroundSightBudget sightBudget = new GroundSightBudget();
 		Sight sight = new Sight(t);
+		GroundSmokeField smoke = new GroundSmokeField();
+		GroundSmokeSight smokeSight = new GroundSmokeSight(sight, smoke);
+		Crew[] crews = new Crew[sc.tanks.size()];
 		Drv drv = new Drv(map, rules, budget);
 		int n = sc.tanks.size();
 		GroundReservations res = new GroundReservations(Math.max(8, n));
@@ -672,6 +828,8 @@ public final class GroundTacBench {
 			turrets[i] = new Turret(tanks[i], spec, 1234 + i, shells, i);
 			guns[i] = new GroundGunnery(turrets[i], spec, 100 + i);
 			gunPorts[i] = new Gun(guns[i]);
+			crews[i] = new Crew(tanks[i], smoke, sight, tr);
+			crews[i].canRepair = sc.canRepair;
 			pics[i] = new GroundPicture();
 			pics[i].homeX = sc.homeX;
 			pics[i].homeZ = sc.homeZ;
@@ -709,6 +867,9 @@ public final class GroundTacBench {
 		double minGapRun = 1e9;
 		double[] tgtP = new double[3];
 		boolean immobileSet = false;
+		// GV-11
+		double repairT = -1, breakT = -1, coverT = -1, deadT = -1, firstSmokeT = -1, repairX = Double.NaN, repairZ = Double.NaN, movedAfterRepair = 0;
+		int hitsInRepair = 0, hitsAfterCover = 0, shotsAfterRepair = 0, enemyShots = 0, smokeBlocked = 0;
 		double[] tickTac = new double[maxTicks];
 		int tickCount = 0;
 		PrintWriter rp = null;
@@ -726,6 +887,7 @@ public final class GroundTacBench {
 			double time = tick * DT;
 			budget.beginTick();
 			sightBudget.beginTick();
+			smoke.setTick(tick);
 			// targets this tick
 			int nObs = 0;
 			for (Tgt g : sc.targets) {
@@ -737,6 +899,10 @@ public final class GroundTacBench {
 				tanks[sc.immobileTank].setTrackDamage(true, WheelCommand.TRACK_NO_DRIVE);
 				pics[sc.immobileTank].immobile = true;   // the GV-5 track-damage hook would set GroundTacUnit.immobile
 				immobileSet = true;
+				if (sc.immobileByHit && !sc.targets.isEmpty()) {
+					Tgt g = sc.targets.get(0);
+					crews[sc.immobileTank].hit(tick, g.x, g.z, 0.05);
+				}
 				events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"track shot off\"},", time, sc.immobileTank));
 			}
 			// nav contacts (friends)
@@ -799,13 +965,69 @@ public final class GroundTacBench {
 				p.leaderX = g0.x();
 				p.leaderZ = g0.z();
 				turrets[i].beTick(tick);
+				if (crews[i].dead) {
+					k.intent = GroundDriveIntent.STOP;
+					k.intentAge = 0.0;
+					continue;
+				}
 				long t0 = System.nanoTime();
-				tacs[i].tick(p, obs, nObs, sight, sightBudget, drv, sc.roads, net, i, gunPorts[i], navs[i]);
+				tacs[i].tick(p, obs, nObs, smokeSight, sightBudget, drv, sc.roads, net, i, gunPorts[i], navs[i], crews[i]);
 				tacNanos += System.nanoTime() - t0;
+				if (tacs[i].order.smoke && firstSmokeT < 0) firstSmokeT = time;
+				if (crews[i].repairedFlag) {
+					// the GV-5 hook would see TrackRowWatch rows whole again
+					crews[i].repairedFlag = false;
+					k.setTrackDamage(true, 0);
+					p.immobile = false;
+					if (repairT < 0) {
+						repairT = time;
+						repairX = states[i].x;
+						repairZ = states[i].z;
+					}
+					events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"track repaired\"},", time, i));
+				}
 				guns[i].tick();
 				navs[i].drive(states[i], contacts[i], n - 1, budget, i == 0 ? leaderCap : -1);
 			}
 			tickTac[tickCount++] = tacNanos / 1e6 / n;
+			// GV-11 armed targets: a hit on the nearest live tank whose turret they see (terrain and smoke)
+			for (Tgt g : sc.targets) {
+				if (g.fireEvery <= 0 || !g.present(time) || time < g.fireFrom || Math.floorMod(tick + (int) g.id, g.fireEvery) != 0) continue;
+				int best = -1;
+				double bestD = g.fireRange;
+				boolean screened = false, turretOnly = false;
+				for (int i = 0; i < n; i++) {
+					if (crews[i].dead) continue;
+					GroundState gs = tanks[i].gs();
+					double d = Math.hypot(gs.x() - g.x, gs.z() - g.z);
+					if (d > bestD) continue;
+					// aim point: the hull (centre + 0.2 m); hull-down = only the turret (centre + 1.6 m) shows: one shot in three hits
+					double ey = g.y + g.height * 0.5, hy = gs.y() + 0.2, ty = gs.y() + 1.6;
+					boolean hull = trueLos(t, g.x, ey, g.z, gs.x(), hy, gs.z());
+					if (!hull && !trueLos(t, g.x, ey, g.z, gs.x(), ty, gs.z())) continue;
+					if (smoke.blocks(g.x, ey, g.z, gs.x(), hull ? hy : ty, gs.z())) {
+						screened = true;
+						continue;
+					}
+					best = i;
+					bestD = d;
+					turretOnly = !hull;
+				}
+				if (screened && best < 0) smokeBlocked++;
+				if (best < 0) continue;
+				if (turretOnly && (g.turretShots++ % 3) != 2) {
+					enemyShots++;
+					continue;
+				}
+				enemyShots++;
+				Crew c = crews[best];
+				c.hit(tick, g.x, g.z, g.damage);
+				GroundMode md = tacs[best].memory.mode;
+				if (md == GroundMode.REPAIR) hitsInRepair++;
+				if (coverT >= 0 && md == GroundMode.BREAK && tacs[best].memory.breakSafeSince >= 0) hitsAfterCover++;
+				if (c.dead && deadT < 0) deadT = time;
+				events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"HIT by %d hp %.2f\"},", time, best, g.id, c.hp));
+			}
 			// shells fired this tick: bookkeeping
 			for (Shell sh : shells) {
 				if (sh.tick0 != tick || sh.range > 0) continue;
@@ -833,6 +1055,7 @@ public final class GroundTacBench {
 					yAtFirstShot = tanks[sh.shooter].gs().y();
 				}
 				if (holdT >= 0) shotsAfterHold++;
+				if (repairT >= 0) shotsAfterRepair++;
 				events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"shot %d m%s\"},", time, sh.shooter, Math.round(sh.range), sh.losAtFire ? "" : " NO-LOS"));
 			}
 			// shells in flight
@@ -907,7 +1130,13 @@ public final class GroundTacBench {
 						holdMoveZ = g.z();
 					}
 					if (mode == GroundMode.SEARCH && searchT < 0) searchT = time;
+					if (mode == GroundMode.BREAK && breakT < 0) breakT = time;
 					if ((mode == GroundMode.ENGAGE || mode == GroundMode.FLANK) && firstEngageT < 0) firstEngageT = time;
+				}
+				if (coverT < 0 && mode == GroundMode.BREAK && tc.memory.breakSafeSince >= 0) coverT = time;
+				if (repairT >= 0 && i == sc.immobileTank) {
+					GroundState g = tanks[i].gs();
+					movedAfterRepair = Math.max(movedAfterRepair, Math.hypot(g.x() - repairX, g.z() - repairZ));
 				}
 				if (holdT >= 0 && i == sc.immobileTank) {
 					GroundState g = tanks[i].gs();
@@ -997,6 +1226,33 @@ public final class GroundTacBench {
 		out(sb, name, "holdT", holdT);
 		out(sb, name, "holdMoved", holdMoved);
 		out(sb, name, "shotsAfterHold", shotsAfterHold);
+		long smokes = 0;
+		int avoids = 0, repairs = 0, breaks = 0;
+		for (int i = 0; i < n; i++) {
+			smokes += tacs[i].smokes;
+			avoids += navs[i].avoids;
+			repairs += tacs[i].memory.repairs;
+			breaks += tacs[i].memory.breaks;
+		}
+		out(sb, name, "smokes", smokes);
+		out(sb, name, "firstSmokeT", firstSmokeT);
+		out(sb, name, "smokeBlocked", smokeBlocked);
+		out(sb, name, "repairT", repairT);
+		out(sb, name, "repairDur", repairT >= 0 && !Double.isNaN(sc.immobileAt) ? repairT - sc.immobileAt : -1);
+		out(sb, name, "repairs", repairs);
+		out(sb, name, "hitsInRepair", hitsInRepair);
+		out(sb, name, "shotsAfterRepair", shotsAfterRepair);
+		out(sb, name, "movedAfterRepair", movedAfterRepair);
+		out(sb, name, "mobileEnd", pics[0].immobile ? 0 : 1);
+		out(sb, name, "breakT", breakT);
+		out(sb, name, "breaks", breaks);
+		out(sb, name, "coverT", coverT);
+		out(sb, name, "hitsAfterCover", hitsAfterCover);
+		out(sb, name, "enemyShots", enemyShots);
+		out(sb, name, "hitsTaken", crews[0].hitsTaken);
+		out(sb, name, "hpEnd", crews[0].hp);
+		out(sb, name, "deadT", deadT);
+		out(sb, name, "avoids", avoids);
 		out(sb, name, "searchT", searchT);
 		out(sb, name, "searchReached", searchReached ? 1 : 0);
 		out(sb, name, "giveUpT", giveUpT);
@@ -1032,7 +1288,8 @@ public final class GroundTacBench {
 	}
 
 	static boolean fighting(GroundMode m) {
-		return m == GroundMode.ENGAGE || m == GroundMode.SCOOT || m == GroundMode.FLANK || m == GroundMode.CLOSE || m == GroundMode.HOLD || m == GroundMode.SEARCH;
+		return m == GroundMode.ENGAGE || m == GroundMode.SCOOT || m == GroundMode.FLANK || m == GroundMode.CLOSE || m == GroundMode.HOLD || m == GroundMode.SEARCH
+				|| m == GroundMode.REPAIR || m == GroundMode.BREAK;
 	}
 
 	static Tgt find(Scen sc, long id) {
@@ -1179,6 +1436,24 @@ public final class GroundTacBench {
 		boolean mono = true;
 		for (int dh = -79; dh <= 80; dh++) mono &= GroundBallistics.maxRange(dh) <= GroundBallistics.maxRange(dh - 1) + 1e-9;
 		c(sb, "reach_monotone", mono);
+		// GV-11 smoke: a screen thrown east 25 m out blocks the line east through it, not the line north, not the line under the
+		// threshold of its life; the smoke sight is blocked where the terrain sight is clear; terrainOnly() ignores the smoke
+		{
+			GroundTacRules sr = new GroundTacRules();
+			GroundSmokeField f = new GroundSmokeField();
+			f.setTick(100);
+			SynthTerrain st = ScenarioLib.std();
+			Sight base = new Sight(st);
+			f.screen(base, 0.0, 64.0, 60.0, Math.PI / 2, sr);
+			c(sb, "smoke_blocks_toward", f.blocks(0.0, 66.0, 60.0, 200.0, 66.0, 60.0));
+			c(sb, "smoke_spans_width", f.blocks(0.0, 66.0, 60.0, 200.0, 66.0, 60.0 + 30.0) && f.blocks(0.0, 66.0, 60.0, 200.0, 66.0, 60.0 - 30.0));
+			c(sb, "smoke_not_sideways", !f.blocks(0.0, 66.0, 60.0, 0.0, 66.0, 260.0));
+			GroundSmokeSight ss = new GroundSmokeSight(base, f);
+			c(sb, "smoke_sight_blocks", base.rayClear(0.0, 67.0, 60.0, 200.0, 67.0, 60.0) && !ss.rayClear(0.0, 67.0, 60.0, 200.0, 67.0, 60.0)
+					&& ss.screened(0.0, 67.0, 60.0, 200.0, 67.0, 60.0) && ss.terrainOnly() == base);
+			f.setTick(100 + sr.smokeLife + 1);
+			c(sb, "smoke_expires", !f.blocks(0.0, 66.0, 60.0, 200.0, 66.0, 60.0) && f.live() == 0);
+		}
 		// coarse LOS: flat clear; a 3 m wall between blocks; a wall beside the line does not
 		SynthTerrain t = ScenarioLib.std();
 		Sight s = new Sight(t);
