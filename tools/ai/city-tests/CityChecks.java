@@ -147,6 +147,17 @@ public final class CityChecks {
             if (out == null || Math.abs(out - (h.floor - 1)) > 1 || door == null || !door.contains("_door")) badDoor++;
         }
         check(badDoor == 0, n + ": every door opens onto a street at its level (" + badDoor + " of " + plan.houses.size() + " not)");
+        // CITY-6: the sample board's buildings, turned with their lots: the street door faces the street; variety of types
+        String[] dirs = {"north", "east", "south", "west"};
+        int wrongWay = 0;
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (CityPlan.House h : plan.houses) {
+            String door = plan.get(h.doorX, h.doorY, h.doorZ);
+            if (door == null || !door.contains("facing=" + dirs[(h.facing + 2) % 4])) wrongWay++;
+            names.add(h.type.substring(h.type.lastIndexOf(':') + 1));
+        }
+        check(wrongWay == 0, n + ": CITY-6 every street door is turned to face the street (" + wrongWay + " of " + plan.houses.size() + " not)");
+        check(names.size() >= 4, n + ": CITY-6 at least four of the sample board's building types (" + names + ")");
         // water, bounds, foundations
         int[] wet = {0}, out = {0};
         double limit = p.radius + p.blendRadius + 2;
@@ -287,7 +298,37 @@ public final class CityChecks {
         return h[0];
     }
 
+    /** CITY-6: the exported Rotterdam templates (tools/ai/city_art_export.py) and the block-state turning. */
+    static void templates() {
+        List<CityTemplates.Template> all = CityTemplates.all();
+        check(all.size() >= 100, "CITY-6 templates loaded (" + all.size() + ")");
+        for (String k : new String[]{"main", "upper", "branch", "cliff", "harbour", "plaza"}) check(!CityTemplates.kind(k).isEmpty(), "CITY-6 templates for " + k + " streets (" + CityTemplates.kind(k).size() + ")");
+        int badDoor = 0, beyond = 0, wide = 0;
+        for (CityTemplates.Template t : all) {
+            java.util.Map<Long, String> at = new java.util.HashMap<>();
+            for (int i = 0; i < t.cells.length; i += 4) {
+                int x = t.cells[i], y = t.cells[i + 1], z = t.cells[i + 2];
+                at.put(((long) x << 40) ^ ((long) (y & 0xfffff) << 20) ^ (z & 0xfffff), CityTemplates.state(t.cells[i + 3]));
+                if (z < -1) beyond++;
+                if (t.terrace && (x < 0 || x >= t.w)) wide++;
+            }
+            String lo = at.get(((long) t.doorX << 40) ^ ((long) (t.doorY & 0xfffff) << 20) ^ (t.doorZ & 0xfffff));
+            String up = at.get(((long) t.doorX << 40) ^ ((long) ((t.doorY + 1) & 0xfffff) << 20) ^ (t.doorZ & 0xfffff));
+            if (lo == null || up == null || !lo.contains("_door[") || !lo.contains("half=lower") || !up.contains("half=upper")) badDoor++;
+        }
+        check(badDoor == 0, "CITY-6 every template has a two-high street door at its recorded spot (" + badDoor + " not)");
+        check(beyond == 0, "CITY-6 nothing reaches past the pavement (" + beyond + " cells)");
+        check(wide == 0, "CITY-6 terraced templates stay between their party walls (" + wide + " cells)");
+        check(CityTemplates.turn("minecraft:oak_stairs[facing=north,half=bottom]", 1).equals("minecraft:oak_stairs[facing=east,half=bottom]")
+                && CityTemplates.turn("minecraft:chain[axis=x]", 3).equals("minecraft:chain[axis=z]")
+                && CityTemplates.turn("minecraft:rail[shape=north_south]", 1).equals("minecraft:rail[shape=east_west]")
+                && CityTemplates.turn("minecraft:tripwire[east=true,west=true,north=false,south=false]", 1).equals("minecraft:tripwire[south=true,north=true,east=false,west=false]")
+                && CityTemplates.turn("minecraft:white_banner[rotation=4]", 2).equals("minecraft:white_banner[rotation=12]")
+                && CityTemplates.turn("minecraft:bricks", 3).equals("minecraft:bricks"), "CITY-6 block states turn with the lot (facing, axis, rail shape, connections, banner rotation)");
+    }
+
     public static void main(String[] args) throws Exception {
+        templates();
         File previews = args.length > 0 ? new File(args[0]) : null;
         boolean preview = true;
         int only = -1;
@@ -304,8 +345,8 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

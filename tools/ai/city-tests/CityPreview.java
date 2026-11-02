@@ -23,6 +23,18 @@ final class CityPreview {
         if (s.contains("lantern")) return new Color(255, 210, 90);
         if (s.contains("bell")) return new Color(230, 190, 60);
         if (s.contains("wool")) return s.startsWith("red") ? new Color(180, 50, 45) : s.startsWith("blue") ? new Color(50, 70, 170) : s.startsWith("green") ? new Color(70, 130, 50) : new Color(220, 200, 60);
+        // CITY-6 Rotterdam materials
+        if (s.contains("calcite") || s.contains("quartz") || s.contains("diorite") || s.contains("limestone")) return new Color(225, 222, 212);
+        if (s.contains("mangrove")) return new Color(125, 50, 40);
+        if (s.contains("copper") || s.contains("prismarine")) return new Color(80, 150, 125);
+        if (s.contains("leaves") || s.contains("azalea") || s.contains("tulip") || s.contains("potted")) return new Color(70, 120, 45);
+        if (s.contains("red_terracotta")) return new Color(145, 62, 48);
+        if (s.contains("brown_terracotta")) return new Color(105, 70, 50);
+        if (s.contains("glazed_terracotta")) return new Color(190, 200, 205);
+        if (s.contains("birch")) return new Color(200, 185, 130);
+        if (s.contains("blackstone") || s.contains("black_concrete")) return new Color(40, 38, 42);
+        if (s.contains("yellow_concrete")) return new Color(235, 190, 40);
+        if (s.contains("bed") || s.contains("carpet") || s.contains("banner")) return new Color(170, 60, 55);
         if (s.contains("mud_brick")) return new Color(140, 105, 80);
         if (s.equals("bricks") || s.startsWith("brick")) return new Color(150, 75, 60);
         if (s.contains("deepslate")) return new Color(65, 65, 72);

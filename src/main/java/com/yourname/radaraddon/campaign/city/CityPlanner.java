@@ -66,7 +66,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;   // CITY-6: the Rotterdam sample board's buildings
 
     private void run(double entry) {
         CityPlan.Street main = mainStreet(entry);
@@ -916,12 +916,20 @@ public final class CityPlanner {
             int i = 6;                                      // i: where the next lot's near edge starts along the street
             while (i < st.n() - 6) {
                 boolean nearCentre = Math.hypot(st.x[i] - cx, st.z[i] - cz) < p.radius * 0.4;
-                String type = harbour && rng.nextDouble() < 0.7 ? CityHouses.HALL : CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12);
-                int w = CityHouses.width(type, rng), d = CityHouses.depth(type, rng);
-                int ci = i + w / 2;                         // its centre: lots of different widths meet edge to edge
-                if (ci >= st.n() - 6) break;
+                // CITY-6: the prototype's buildings are deeper (back yards) and wider; a lot that does not fit tries two others first
+                String type = null;
+                int w = 0, d = 0, ci = 0, facing = 0;
+                boolean terrace = false, overflow = false;
+                int[] rect = null;
+                Integer out = null;
+                List<Long> path = new ArrayList<>();
+                for (int attempt = 0; attempt < 3 && rect == null; attempt++) {
+                type = CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
+                w = CityHouses.width(type); d = CityHouses.depth(type);
+                ci = i + w / 2;                         // its centre: lots of different widths meet edge to edge
+                if (ci >= st.n() - 6) { overflow = attempt == 0; break; }
                 double nx = -st.dz[ci] * s, nz = st.dx[ci] * s;
-                int facing = facing(nx, nz);
+                facing = facing(nx, nz);
                 double off = hw + p.pavement + 1;
                 int px = (int) Math.round(st.x[ci] + nx * off), pz = (int) Math.round(st.z[ci] + nz * off);
                 int[] base = footprint(px, pz, facing, w, d);
@@ -929,13 +937,10 @@ public final class CityPlanner {
                 // three cells and a short front path (paved like the pavement, at its level) leads from the door to it (CITY-4)
                 int[] toward = {0, 0};
                 switch (facing) { case 0: toward[1] = -1; break; case 2: toward[1] = 1; break; case 3: toward[0] = -1; break; default: toward[0] = 1; }
-                boolean terrace = CityHouses.terrace(type) && !p.mut(CityParams.MUT_SPARSE);
-                int[] rect = null;
-                Integer out = null;
-                List<Long> path = new ArrayList<>();
+                terrace = CityHouses.terrace(type) && !p.mut(CityParams.MUT_SPARSE);
                 for (int back = 0; back <= 3 && rect == null; back++) {
                     int[] r = {base[0] - toward[0] * back, base[1] - toward[1] * back, base[2] - toward[0] * back, base[3] - toward[1] * back};
-                    int[] front = CityHouses.door(r, facing, false);
+                    int[] front = CityHouses.door(type, r, facing, false);
                     path.clear();
                     Integer lev = null;
                     int fx = front[2], fz = front[3];
@@ -947,14 +952,16 @@ public final class CityPlanner {
                     rect = r;
                     out = lev;
                 }
+                }
+                if (overflow) break;
                 if (rect != null) {
                     for (long c : path) pave(c, out);
                     int floor = out + 1;
                     foundation(rect, floor);
                     if (terrace) for (int x = rect[0]; x <= rect[2]; x++) for (int z = rect[1]; z <= rect[3]; z++) terraced.put(CityPlan.cell(x, z), facing);
-                    int height = CityHouses.build(plan, type, rect, floor, facing, rng, p.mut(CityParams.MUT_DOOR_BACK));
-                    int[] door = CityHouses.door(rect, facing, p.mut(CityParams.MUT_DOOR_BACK));
-                    plan.houses.add(new CityPlan.House(type, rect, floor, facing, door[0], floor, door[1], door[2], door[3], height));
+                    int height = CityHouses.build(plan, type, rect, floor, facing, rng, p.mut(CityParams.MUT_DOOR_BACK), p.mut(CityParams.MUT_NO_TURN));
+                    int[] door = CityHouses.door(type, rect, facing, p.mut(CityParams.MUT_DOOR_BACK));
+                    plan.houses.add(new CityPlan.House(type, rect, floor, facing, door[0], floor + door[4], door[1], door[2], door[3], height));
                     // CITY-4 density: terraced houses (row, townhouse, shop) share their side walls, the rest keep a gap
                     i = ci + (w - w / 2) + (terrace ? 0 : 1 + rng.nextInt(2));
                 } else i += 2;

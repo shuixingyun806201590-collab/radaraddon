@@ -24,7 +24,9 @@ public final class CityParams {
     /** Test-only mutation switch (0 = production): each re-creates one wrong behaviour so a check can prove it fails. */
     public int mutation;
     public static final int MUT_NO_GRADE = 1, MUT_NARROW = 2, MUT_DOOR_BACK = 3, MUT_OVERLAP = 4, MUT_IGNORE_BLOCKED = 5, MUT_SPARSE = 6, MUT_NO_HARBOUR = 7,
-            MUT_NO_NAVAL = 8, MUT_DOCK_OPEN = 9;
+            MUT_NO_NAVAL = 8, MUT_DOCK_OPEN = 9,
+            /** CITY-6: template block states are stamped as written for a north-facing lot (not turned with the lot). */
+            MUT_NO_TURN = 10;
 
     public boolean mut(int m) {
         return mutation == m;
