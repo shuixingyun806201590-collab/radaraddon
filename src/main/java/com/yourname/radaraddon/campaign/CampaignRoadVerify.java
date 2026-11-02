@@ -122,7 +122,9 @@ final class CampaignRoadVerify {
     static boolean settled(CampaignSavedData d, int vertexId) {
         if (vertexId >= CampaignRoads.GATE_ID) return true;
         CampaignNode n = d.nodes.get(vertexId);
-        return n != null && n.placed && !n.disabled;
+        // RD-6 (11-03 log: no edge ever verified): "placed" means a player has been near enough for the node's blocks to be laid,
+        // so roads only ever reached nodes the player had visited. A node's site is fixed when it is created; one moving is in transit.
+        return n != null && !n.disabled && n.inTransit == null;
     }
 
     private static int[][] near(ServerLevel l) {

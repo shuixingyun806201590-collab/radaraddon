@@ -51,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SHORT_SEA};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "short-sea"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -577,9 +577,25 @@ public final class RoadChecks {
      * instead of leaving a ferry across the open sea.
      */
     static void soundNarrows(RoadParams p) {
-        soundNarrows(p, 200);
+        // RD-6: these scenes are about an 800-block sea bridge limit (a 1000-wide sea is not bridged straight over); keep it here
+        RoadParams q = p.copy();
+        q.seaBridgeMaxSpan = 800;
+        soundNarrows(q, 200);
         // a 450-block sound: a deck 60 up would need approach viaducts making an 850-block structure (> builtSpan): crossed low
-        soundNarrows(p, 450);
+        soundNarrows(q, 450);
+    }
+
+    /**
+     * RD-6 (user 11-03: "跨海跨河的能力太弱"; zones 2/3 had ferry=3 of 4-6 edges, gaps 1.6-3.9 km): two nodes across a 1200-wide
+     * sea with no way round: the sea is bridged (one component, no ferry gap) instead of left as a ferry.
+     */
+    static void wideSea(RoadParams p) {
+        RoadScene s = new RoadScene("wide-sea", 2600, 26).terrain(70, 3, 200, 3);
+        for (int x = 700; x < 1900; x++) for (int z = 0; z < 2600; z++) { int i = x * 2600 + z; s.floor[i] = 45; s.water[i] = 63; }
+        s.vertex(0, 300, 1300, RoadVertex.NODE).vertex(1, 2300, 1300, RoadVertex.NODE);
+        RoadGraph g = plan(s, p, null);
+        RoadMetrics m = RoadMetrics.of(g, p);
+        check(m.components == 1 && m.ferries == 0 && m.maxBridgeSpan >= 1200, "RD-6 a 1200-block sea is bridged, not a ferry (components " + m.components + ", ferries " + m.ferries + ", longest bridge " + m.maxBridgeSpan + ")");
     }
 
     static void soundNarrows(RoadParams p, int width) {
@@ -693,6 +709,7 @@ public final class RoadChecks {
         tunnelWidth(p);
         narrows(p);
         soundNarrows(p);
+        wideSea(p);
         verifyFreeze(p);
         cityVertex(p);
         detourReplan(p);

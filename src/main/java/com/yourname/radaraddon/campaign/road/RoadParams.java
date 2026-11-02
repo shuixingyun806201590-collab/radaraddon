@@ -21,13 +21,13 @@ public final class RoadParams {
      * RD-3 (user 10-30 "跨海大桥"): a crossing longer than bridgeMaxSpan that no detour avoids is still bridged up to this length
      * (piers to the sea floor); only longer water stays a ferry gap. 0 = RD-2 behaviour (every crossing over bridgeMaxSpan is a gap).
      */
-    public int seaBridgeMaxSpan = 800;
+    public int seaBridgeMaxSpan = 4000;   // RD-6 (user 11-03 "跨海跨河的能力太弱"; 11-03 log: zones 2/3 ferry=3 of 4-6 edges, gaps 1.6-3.9 km): was 800
     /**
      * RD-3 (user 10-30 reference: railway truss bridge): an elevated run at least trussMin long is a steel truss bridge (trussSpan
      * between 3-thick piers, truss panels on both sides, cross beams overhead); at most trussPerZone crossings longer than trussMin
      * per zone ("不能生成太多"), any more stay ferries.
      */
-    public int trussMin = 300, trussSpan = 48, trussPerZone = 2;
+    public int trussMin = 300, trussSpan = 48, trussPerZone = 8;   // RD-6: was 2 (the third long crossing of a zone became a ferry)
     /** Half the paved width, in blocks (pavement = 2*halfWidth+1; shoulders add one each side). 2 → 5 paved + 2 shoulders = 7. */
     public int halfWidth = 2;
     /**
@@ -213,7 +213,9 @@ public final class RoadParams {
             /** a kept ferry pair is routed again on every re-plan (a second ferry and its land stretches beside the first). */
             MUT_FERRY_REROUTE = 36,
             /** a bridge's rails, posts and truss panels stand on another road's pavement where two roads share a deck. */
-            MUT_RAIL_ON_ROAD = 37;
+            MUT_RAIL_ON_ROAD = 37,
+            /** RD-6: a sea bridge spans at most 800 (wider water stays a ferry gap, as before). */
+            MUT_SHORT_SEA = 38;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {
@@ -227,7 +229,8 @@ public final class RoadParams {
 
     /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
     public int builtSpan() {
-        return mut(MUT_NO_SEA_BRIDGE) ? bridgeMaxSpan : Math.max(bridgeMaxSpan, seaBridgeMaxSpan);
+        if (mut(MUT_NO_SEA_BRIDGE)) return bridgeMaxSpan;
+        return Math.max(bridgeMaxSpan, mut(MUT_SHORT_SEA) ? Math.min(800, seaBridgeMaxSpan) : seaBridgeMaxSpan);
     }
 
     /** Shoulder columns of a ground road beyond the pavement (1 + verge). */

@@ -188,7 +188,7 @@ final class CampaignCityBuild {
     }
 
     /** The road's end at the city: the built centreline point of the city's edge nearest the centre, outside the disc; null until that
-     *  edge is fixed (started, or verified by the virtual run). {x, z, paved y}. */
+     *  edge is planned (RD-6: no longer waits for its virtual run). {x, z, paved y}. */
     static int[] roadEnd(ServerLevel l, int zone, CampaignCityData cd) {
         RoadGraph g = CampaignRoadData.get(l).graphs[zone];
         if (g == null) return null;
@@ -196,7 +196,8 @@ final class CampaignCityBuild {
         int[] best = null;
         double bd = Double.MAX_VALUE;
         for (RoadEdge e : g.edges) {
-            if (!e.usable() || (e.a != id && e.b != id) || !CampaignRoadVerify.allowed(zone, e)) continue;
+            // RD-6: a planned road to the town is enough (it waited for that road's virtual run, which waited for its far node)
+            if (!e.usable() || (e.a != id && e.b != id)) continue;
             for (int i = 0; i < e.px.length; i++) {
                 if (!RoadKind.built(e.kind[i]) || e.kind[i] == RoadKind.APRON) continue;
                 double dd = Math.hypot(e.px[i] - cd.x[zone], e.pz[i] - cd.z[zone]);
