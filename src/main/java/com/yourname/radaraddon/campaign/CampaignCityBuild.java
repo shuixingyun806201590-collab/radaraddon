@@ -241,7 +241,7 @@ final class CampaignCityBuild {
                 if (written >= budget) break;
                 if (cd.doneChunks[zone].contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
                 written += w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done);
-                if (done[0]) { cd.doneChunks[zone].add(c); cd.setDirty(); }
+                if (done[0]) { cd.doneChunks[zone].add(c); cd.setDirty(); w.reshape(l, c, cd.doneChunks[zone]); }
             }
         } finally {
             CampaignCityLock.writing = -1;

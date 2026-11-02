@@ -79,6 +79,37 @@ final class CampaignCityWork {
      * position the journal already holds was written before and is never written again, so a block mined since (air now) is not put
      * back when a restart re-runs the chunk. True in {@code done[0]} when the chunk is done.
      */
+    /**
+     * RD-5 (screenshot 11-02: a shop's glazed front and every window showed loose glass "posts"): blocks are written with
+     * UPDATE_KNOWN_SHAPE and no neighbour updates, so a glass pane, iron bars, a wall, a fence or a stair keeps the bare state of
+     * its palette entry and never joins its neighbours. Once a chunk is finished, each such block in it - and in the finished
+     * chunks beside it, whose border blocks now have new neighbours - takes the shape its neighbours give it. Returns blocks changed.
+     */
+    int reshape(ServerLevel l, long chunk, java.util.Set<Long> finished) {
+        int cx = ChunkPos.getX(chunk), cz = ChunkPos.getZ(chunk), changed = 0;
+        long[] around = {chunk, ChunkPos.asLong(cx + 1, cz), ChunkPos.asLong(cx - 1, cz), ChunkPos.asLong(cx, cz + 1), ChunkPos.asLong(cx, cz - 1)};
+        for (long c : around) {
+            if (c != chunk && !finished.contains(c)) continue;
+            int[] list = byChunk.get(c);
+            if (list == null || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
+            for (int q = 1; q < list.length; q++) {
+                int i = list[q];
+                pos.set(ox[i], oy[i], oz[i]);
+                BlockState cur = l.getBlockState(pos);
+                if (!connects(cur)) continue;
+                BlockState want = Block.updateFromNeighbourShapes(cur, l, pos);
+                if (want != cur && l.setBlock(pos, want, FLAGS)) changed++;
+            }
+        }
+        return changed;
+    }
+
+    /** Blocks whose state depends on their neighbours: panes and bars, walls, fences, stairs (corner shapes). */
+    static boolean connects(BlockState s) {
+        Block b = s.getBlock();
+        return b instanceof net.minecraft.world.level.block.CrossCollisionBlock || b instanceof net.minecraft.world.level.block.WallBlock || b instanceof net.minecraft.world.level.block.StairBlock;
+    }
+
     int write(ServerLevel l, CampaignRoadJournal journal, RoadGroundProbe ground, long chunk, int budget, IntFunction<BlockState> stateOf, boolean[] done) {
         int[] list = byChunk.get(chunk);
         done[0] = false;
