@@ -644,6 +644,10 @@ public final class BreadMissileVsSafety {
 		if (entity == null || !(entity.level() instanceof ServerLevel sl)) return false;
 		CompoundTag nbt = entity.getPersistentData();
 		if (!nbt.contains(NBT_RACK_BLOCK)) return false;
+		// Rack missiles only (RLV-2 scope; TV / ATGM rack rounds are not in AamDropSafe's cold-launch list). Bombs also carry NBT_RACK_BLOCK (BombDropSafe stamps the rack) but keep the fixed
+		// EJECT_NOCLIP_TICKS window: the NB-1 bombsight predicts their fall with exactly that window, and the noclip tick
+		// (applyNoclipGravity + nudgeOffLaunchHull) is not the arrow tick, so a longer, hull-dependent window moves the impact.
+		if (BombDropSafe.isDropTagged(entity)) return false;
 		long launch = launchShipId(entity);
 		if (launch == 0L || com.yourname.radaraddon.wingman.WingmanContactRegistry.isWingmanId(launch)) return false;
 		boolean clear;
