@@ -103,7 +103,7 @@ def spawn_args(src, seat):
 def run_sim(java_root, label):
     work = Path(tempfile.mkdtemp(prefix="rlv2-"))
     try:
-        srcs = [java_root / "LaunchClearance.java", java_root / "ShipRigidMotion.java",
+        srcs = [java_root / "LaunchClearance.java", java_root / "ShipRigidMotion.java", java_root / "ColdEject.java",
                 java_root / "bread/procedures/RackSeat.java"]
         missing = [str(s.relative_to(java_root)) for s in srcs if not s.exists()]
         if missing:
@@ -159,6 +159,7 @@ def wiring_rows(java_root):
         return p.read_text(encoding="utf-8") if p.exists() else ""
     bmv = rd("BreadMissileVsSafety.java")
     rvl = rd("bread/procedures/RackVsLaunch.java")
+    ads = rd("AamDropSafe.java")
     mgs = rd("MissileGuidanceSystem.java")
 
     def body(src, sig, end="\n\t}\n"):
@@ -172,6 +173,11 @@ def wiring_rows(java_root):
     rack = body(bmv, "public static boolean hitsOwnRackBlock(Entity projectile, HitResult hit)")
     ctx = body(bmv, "public static void rememberLaunchContextAt(Entity entity, BlockPos rackOrMuzzle)")
     clear = body(bmv, "private static boolean hullClear(ServerLevel sl, Entity entity, long launch)")
+    eject = body(bmv, "public static boolean applyColdEjectNow(Entity entity, @Nullable Vec3 axis, @Nullable Vec3 downWorld)")
+    mark = body(ads, "public static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir)", "\n    }\n")
+    stab = body(ads, "private static void stabilizeFreefall(Entity missile)", "\n    }\n")
+    sup = body(ads, "public static boolean tickSuppressFlight(Entity missile)", "\n    }\n")
+    ign = body(ads, "private static void igniteColdEject(Entity missile)", "\n    }\n")
     others = {
         "bread/cannon/RocketpodOps.java": "2.6, -1.0",
         "bread/cannon/FarRocketOps.java": "ALONG, 0.5",
@@ -207,6 +213,16 @@ def wiring_rows(java_root):
         ("launchShipId(projectile) != 0L" in rack and "NBT_RACK_BLOCK" in rack, "2c: ground racks only (no launch ship)"),
         ("if (!entity.getPersistentData().contains(NBT_RACK_BLOCK)) {" in ctx, "2c: rack block stamped once at launch"),
         ('"radaraddon_rack_block"' in bmv and '"launch_ship"' in bmv, "NBT: new key only; old keys unchanged"),
+        ("BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), RackVsLaunch.shipDownWorld(level, rackPos));" in mark
+         and "BreadMissileVsSafety.applyLaunchInertiaNow(missile);" not in mark,
+         "RLV-3: AamDropSafe.markFromRack cold-ejects (no rail boost) via applyColdEjectNow"),
+        ("if (!ColdEject.use(add.length())" in eject and "applyLaunchInertiaWith(entity, nbt, shipVelMps, true);" in eject
+         and "ColdEject.releaseVelocity(" in eject and "NBT_COLD_EJECT" in eject and "setPos(" not in eject,
+         "RLV-3: slow / ground platforms keep the rail launch; ejected rounds get no 0.55-block jump"),
+        ("ColdEject.freefallDragFix()" in stab and "NBT_COLD_EJECT" in stab,
+         "RLV-3: freefall drag fix only for ejected rounds (rail rounds keep the forward nudge)"),
+        ("igniteColdEject(missile);" in sup and "ColdEject.igniteVelocity(" in ign, "RLV-3: ignition turns the path toward the rack axis"),
+        ('"radaraddon_cold_eject"' in bmv, "RLV-3: NBT radaraddon_cold_eject (new key)"),
     ]
 
 
@@ -222,7 +238,7 @@ def main():
     else:
         out = r.stdout
         for line in out.splitlines():
-            if line.startswith(("FAIL", "SWEEP", "FASTER", "PULL", "OLD_ONLY")):
+            if line.startswith(("FAIL", "SWEEP", "FASTER", "PULL", "OLD_ONLY", "IGNITE_REL", "EJECT_SWEEP", "EJ_FAIL")):
                 print("  " + line[:400])
         check(r.returncode == 0 and "SIM PASS" in out,
               f"sim: RlvSim {sum(1 for l in out.splitlines() if l.startswith('PASS'))} checks pass")
@@ -233,7 +249,8 @@ def main():
     def mutant(name, rel, a, b, probe):
         tmp = Path(tempfile.mkdtemp(prefix="rlv2-mut-"))
         try:
-            for f in ["LaunchClearance.java", "ShipRigidMotion.java", "BreadMissileVsSafety.java",
+            for f in ["LaunchClearance.java", "ShipRigidMotion.java", "ColdEject.java", "AamDropSafe.java",
+                      "BreadMissileVsSafety.java",
                       "MissileGuidanceSystem.java", "LaserPodRackFire.java"]:
                 (tmp / f).parent.mkdir(parents=True, exist_ok=True)
                 if (JAVA / f).exists():
@@ -281,6 +298,12 @@ def main():
            "return false;", wiring_bad)
     mutant("rack block not wired", "BreadMissileVsSafety.java", "if (hitsOwnRackBlock(projectile, hit)) {",
            "if (false) {", wiring_bad)
+    mutant("rail launch kept for AAMs", "AamDropSafe.java",
+           "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), RackVsLaunch.shipDownWorld(level, rackPos));",
+           "BreadMissileVsSafety.applyLaunchInertiaNow(missile);", wiring_bad)
+    mutant("ignition turns halfway", "ColdEject.java", "IGNITE_ALIGN = 0.2;", "IGNITE_ALIGN = 0.5;", sim_bad)
+    mutant("eject pushes along the rack", "ColdEject.java", "return new double[] { px + dx / l * EJECT_BPT, py + dy / l * EJECT_BPT, pz + dz / l * EJECT_BPT };",
+           "return new double[] { px, py, pz + 2.32 };", sim_bad)
     mutant("bombs take the hold", "BreadMissileVsSafety.java", "if (BombDropSafe.isDropTagged(entity)) return false;",
            "", wiring_bad)
 

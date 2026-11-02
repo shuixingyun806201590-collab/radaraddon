@@ -470,6 +470,12 @@ public final class BreadMissileVsSafety {
 		rememberLaunchContext(entity);
 		if (!immediate && entity.tickCount < 1 && entity.getDeltaMovement().lengthSqr() < 1.0e-10) return;
 
+		Vec3 shipVelMps = platformVelocityMps(entity);
+		applyLaunchInertiaWith(entity, nbt, shipVelMps, barrelBoost);
+	}
+
+	/** Launch platform's world velocity at the round (blocks/s): wingman, VS ship point velocity, or cached ship. */
+	private static Vec3 platformVelocityMps(Entity entity) {
 		Vec3 shipVelMps = Vec3.ZERO;
 		boolean fromWingman = false;
 		long launch = launchShipId(entity);
@@ -499,7 +505,46 @@ public final class BreadMissileVsSafety {
 				if (cached.isPresent()) shipVelMps = cached.get().vel();
 			}
 		}
+		return shipVelMps == null ? Vec3.ZERO : shipVelMps;
+	}
 
+	/** RLV-3: this round was cold-ejected (no rail boost); AamDropSafe uses it for the freefall drag and ignition. */
+	public static final String NBT_COLD_EJECT = "radaraddon_cold_eject";
+
+	/**
+	 * RLV-3 cold eject (rack AAMs, called instead of {@link #applyLaunchInertiaNow} before {@code addFreshEntity}): from a
+	 * platform at {@link ColdEject#MIN_PLATFORM_BPT} or more the round keeps the platform's point velocity plus
+	 * {@link ColdEject#EJECT_BPT} along {@code downWorld}, with no rail speed, barrel boost or 0.55-block jump. Slower /
+	 * ground platforms keep the rail launch. Returns true when ejected.
+	 */
+	public static boolean applyColdEjectNow(Entity entity, @Nullable Vec3 axis, @Nullable Vec3 downWorld) {
+		if (entity == null || entity.level().isClientSide() || !isRadaraddonEntity(entity)) return false;
+		CompoundTag nbt = entity.getPersistentData();
+		if (nbt.getBoolean(NBT_INERTIA)) return nbt.getBoolean(NBT_COLD_EJECT);
+		rememberLaunchContext(entity);
+		Vec3 shipVelMps = platformVelocityMps(entity);
+		Vec3 add = shipVelMps.scale(1.0 / 20.0);
+		if (!ColdEject.use(add.length()) || axis == null || axis.lengthSqr() < 1.0e-8) {
+			applyLaunchInertiaWith(entity, nbt, shipVelMps, true);
+			return false;
+		}
+		Vec3 down = downWorld == null ? new Vec3(0.0, -1.0, 0.0) : downWorld;
+		double[] v = ColdEject.releaseVelocity(add.x, add.y, add.z, down.x, down.y, down.z);
+		nbt.putDouble(NBT_VS_SPD, add.length());
+		entity.setDeltaMovement(v[0], v[1], v[2]);
+		entity.hasImpulse = true;
+		Vec3 n = axis.normalize();
+		nbt.putDouble(NBT_MUZZLE_DX, n.x);
+		nbt.putDouble(NBT_MUZZLE_DY, n.y);
+		nbt.putDouble(NBT_MUZZLE_DZ, n.z);
+		nbt.putBoolean(NBT_INERTIA, true);
+		nbt.putBoolean(NBT_COLD_EJECT, true);
+		alignLookToDir(entity, n, true);
+		snapOldTransform(entity);
+		return true;
+	}
+
+	private static void applyLaunchInertiaWith(Entity entity, CompoundTag nbt, Vec3 shipVelMps, boolean barrelBoost) {
 		// 块/秒 → 块/tick
 		Vec3 add = shipVelMps.scale(1.0 / 20.0);
 		nbt.putDouble(NBT_VS_SPD, add.length());
