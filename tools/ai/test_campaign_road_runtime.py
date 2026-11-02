@@ -84,6 +84,8 @@ public final class RoadRuntimeCheck{
   check(!RoadSection.ops(line,0,new RoadParams(),g,1,(x,y,z,k,lat)->writes[0]++),"actual section rejects owned AIR tombstone");check(writes[0]==0,"owned section emits no partial overwrite");
   ServerLevel late=new ServerLevel();RoadGraph graph=new RoadGraph();RoadEdge e=new RoadEdge();e.id=1;e.a=0;e.b=1;e.state=RoadEdge.PLANNED;e.px=new int[]{0,24};e.pz=new int[]{0,0};e.py=new int[]{65,65};e.kind=new byte[]{0,0};graph.edges.add(e);
   CampaignRoadBuilder builder=new CampaignRoadBuilder(0,new RoadParams());builder.reset(graph);CampaignRoadJournal journal=new CampaignRoadJournal();CampaignRoadGround lateGround=new CampaignRoadGround(late);boolean[] dirty={false};
+  // RD-4: an edge that has not passed its virtual run (and was never started) gets no block, however much budget
+  check(builder.tick(late,graph,journal,lateGround,1000,dirty,x->false)==0&&!dirty[0]&&!RoadVerifier.started(e),"actual builder writes nothing on an edge not verified");
   check(builder.tick(late,graph,journal,lateGround,1,dirty)==1,"first tick constructs exactly its one-block budget");
   var opsField=CampaignRoadBuilder.class.getDeclaredField("curOps");opsField.setAccessible(true);int[] ops=(int[])opsField.get(builder);var indexField=CampaignRoadBuilder.class.getDeclaredField("curIndex");indexField.setAccessible(true);int start=indexField.getInt(builder);BlockPos newlyOwned=null;
   for(int i=start;i<ops.length/5;i++)if(ops[i*5+3]!=RoadKind.OP_CLEAR){newlyOwned=new BlockPos(ops[i*5],ops[i*5+1],ops[i*5+2]);break;}
@@ -130,7 +132,11 @@ def main():
     roads=(base/'CampaignRoads.java').read_text();finish=roads[roads.index('private static void finishJob'):roads.index('static String rebuild')]
     assert finish.index('j.guard.accepts')<finish.index('rd.put('),'snapshot must be rechecked before result publication'
     assert 'REPLAN_REQUIRED[j.zone] = true' in finish and 'RoadPlanGuard.retryAt' in finish
-    assert 'REPLAN_REQUIRED[zone] && vs.size() >= 2) rebuild' in roads,'stale snapshots require fresh rebuild, never old-edge reuse'
+    # RD-4 (user 11-02: built roads never change): a stale snapshot re-plans every unstarted edge against the new snapshot (no
+    # unstarted old edge is reused); started edges stay as built
+    assert 'REPLAN_REQUIRED[zone] && vs.size() >= 2) refresh' in roads,'stale snapshots re-plan every unstarted edge'
+    refresh=roads[roads.index('static void refresh('):roads.index('\n    }\n',roads.index('static void refresh('))]
+    assert 'RoadVerifier.retireUnstarted(previous, null, PARAMS)' in refresh,'refresh retires every unstarted edge before planning'
     builder=(base/'CampaignRoadBuilder.java').read_text();write=builder[builder.index('while (curIndex < curCount'):]
     assert write.index('CampaignVillages.owns(l, pos)')<write.index('journal.note('),'ownership recheck must precede every write'
     assert 'CampaignRoads.obstacle(l, zone, x, z)' in write and 'if (curOps == null) continue;' in write

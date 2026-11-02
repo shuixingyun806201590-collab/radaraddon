@@ -134,6 +134,11 @@ final class CampaignRoadBuilder {
      * returns blocks written. {@code dirty} is set when edge progress changed (SavedData.setDirty by the caller).
      */
     int tick(ServerLevel l, RoadGraph g, CampaignRoadJournal journal, CampaignRoadGround ground, int budget, boolean[] dirty) {
+        return tick(l, g, journal, ground, budget, dirty, e -> true);
+    }
+
+    /** RD-4: {@code allowed} gates new sections to edges that passed their virtual run (or were started before). */
+    int tick(ServerLevel l, RoadGraph g, CampaignRoadJournal journal, CampaignRoadGround ground, int budget, boolean[] dirty, java.util.function.Predicate<RoadEdge> allowed) {
         int written = 0;
         int looked = 0, scanned = 0;
         // RD-3: a rebuild walks sections that are mostly built already (nothing to write): reads count too, 1/16 of a write each
@@ -144,6 +149,8 @@ final class CampaignRoadBuilder {
                 int edgeId = pending.getInt(cursor), section = pending.getInt(cursor + 1);
                 RoadEdge e = g.edge(edgeId);
                 if (e == null || !e.usable()) { removeAt(cursor); continue; }
+                boolean repairing = maintenance.contains(((long) edgeId << 32) | (section & 0xffffffffL));
+                if (!repairing && !allowed.test(e)) { cursor += 2; continue; }   // not verified yet: wait
                 RoadLine line = line(e);
                 if (!loaded(l, line, section)) { cursor += 2; continue; }
                 List<int[]> ops = new ArrayList<>();

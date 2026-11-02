@@ -204,7 +204,11 @@ public final class RoadParams {
             /** RD-3 round 13b: no narrows search: a pair with no crossing of at most bridgeMaxSpan goes straight to the ferry search. */
             MUT_NO_NARROWS = 32,
             /** RD-3 round 13b: a tall crossing stays tall even when its ramps make the elevated run longer than builtSpan. */
-            MUT_TALL_OVERLONG = 33;
+            MUT_TALL_OVERLONG = 33,
+            /** RD-4: every section passes verification (edges are built without a virtual run, as before). */
+            MUT_BUILD_UNVERIFIED = 34,
+            /** RD-4: a re-plan retires started edges too (a built road changes, as before). */
+            MUT_RETIRE_STARTED = 35;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {

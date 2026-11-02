@@ -51,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -483,6 +483,69 @@ public final class RoadChecks {
     }
 
     /**
+     * RD-4 (user 11-02: "run it virtually on the real data, change the route if it does not get through, build only when it does,
+     * then never change it"): a house the planner cannot see (only the ground probe knows it) stands on the planned route. The
+     * virtual run stops at it before a block is built; the edge is planned again round it and the new route passes everywhere. A
+     * started edge then survives a planner upgrade (every unstarted edge retired and planned again) with its geometry unchanged.
+     */
+    static void verifyFreeze(RoadParams p) {
+        RoadScene s = new RoadScene("verify", 1024, 27).terrain(70, 4, 220, 4);
+        s.vertex(0, 150, 500, RoadVertex.NODE).vertex(1, 880, 520, RoadVertex.NODE).vertex(2, 520, 880, RoadVertex.NODE);
+        RoadGraph g = plan(s, p, null);
+        RoadEdge first = null;
+        for (RoadEdge e : g.edges) if (e.usable() && e.px.length > 40 && (first == null || e.id < first.id)) first = e;
+        if (first == null) { check(false, "RD-4 verify: a planned edge"); return; }
+        int hx = first.px[first.px.length / 2], hz = first.pz[first.px.length / 2];
+        RoadGroundProbe house = new RoadGroundProbe() {                           // a player's house the planner never saw
+            public int floor(int x, int z) { return s.floor(x, z); }
+            public int classify(int x, int y, int z) { return Math.hypot(x - hx, z - hz) <= 6 && y >= s.floor(x, z) && y < s.floor(x, z) + 6 ? KEEP : s.classify(x, y, z); }
+            public boolean tree(int x, int y, int z) { return s.tree(x, y, z); }
+            public boolean falls(int x, int y, int z) { return s.falls(x, y, z); }
+            public int minY() { return s.minY(); }
+            public int maxY() { return s.maxY(); }
+        };
+        RoadVerifier v = new RoadVerifier(p, 1);
+        int[] r = runVerifier(v, g, house);
+        Set<Integer> failed = v.failedIds();
+        check(r[1] > 0 && failed.contains(first.id), "RD-4 the virtual run stops at a house the planner could not see (blocked " + r[1] + ", verified " + r[0] + ", failed " + failed + ")");
+        s.area.circle(v.keepX, v.keepZ, 40);                                      // CampaignRoads.obstacle: a no-go circle round it
+        RoadGraph previous = g.copy();
+        RoadVerifier.retireUnstarted(previous, failed, p);
+        RoadGraph g2 = plan(s, p, previous);
+        v.reset(g2);
+        int[] r2 = runVerifier(v, g2, house);
+        int usable = 0, passed = 0;
+        for (RoadEdge e : g2.edges) if (e.usable()) { usable++; if (v.verified(e)) passed++; }
+        check(r2[1] == 0 && passed == usable && RoadMetrics.of(g2, p).components == 1, "RD-4 planned again round the house, every edge passes the virtual run (verified " + passed + "/" + usable + ", blocked " + r2[1] + ")");
+        // freeze: start one edge, then a planner upgrade re-plans every unstarted edge
+        RoadEdge built = null;
+        for (RoadEdge e : g2.edges) if (e.usable() && (built == null || e.id < built.id)) built = e;
+        built.done = new long[]{1L};
+        int[] bx = built.px.clone(), bz = built.pz.clone(), by = built.py.clone();
+        RoadGraph upgrade = g2.copy();
+        RoadVerifier.retireUnstarted(upgrade, null, p);
+        RoadGraph g3 = plan(s, p, upgrade);
+        RoadEdge after = g3.edge(built.id);
+        boolean same = after != null && after.usable() && java.util.Arrays.equals(after.px, bx) && java.util.Arrays.equals(after.pz, bz) && java.util.Arrays.equals(after.py, by);
+        v.reset(g3);
+        check(same && v.allowed(after), "RD-4 a started edge keeps its route and heights through a re-plan and stays buildable (same " + same + ")");
+    }
+
+    /** Runs the verifier to the end on fully readable ground: {verified edges, blocked edges}. */
+    static int[] runVerifier(RoadVerifier v, RoadGraph g, RoadGroundProbe ground) {
+        v.reset(g);
+        int ver = 0, blk = 0;
+        for (int k = 0; k < 100_000; k++) {
+            int st = v.step(id -> true, null, ground);
+            if (st == RoadVerifier.IDLE) break;
+            if (st == RoadVerifier.VERIFIED) ver++;
+            if (st == RoadVerifier.BLOCKED) blk++;
+            if (st == RoadVerifier.WAIT) { check(false, "RD-4 verifier waits on loaded ground"); break; }
+        }
+        return new int[]{ver, blk};
+    }
+
+    /**
      * RD-3 round 13b (user: "the far shore is only 200 blocks away and it still will not build a bridge"): two nodes across a sea
      * 1000 wide (no sea bridge straight over) with a 200-wide sound to the north: the road goes round by land and bridges the sound
      * instead of leaving a ferry across the open sea.
@@ -604,6 +667,7 @@ public final class RoadChecks {
         tunnelWidth(p);
         narrows(p);
         soundNarrows(p);
+        verifyFreeze(p);
         detourReplan(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
         Map<String, RoadGraph> graphs = new HashMap<>();
