@@ -62,6 +62,8 @@
 8. 游戏内：主通道协议仍为 374；双端同 jar 进服无通道不匹配；旧存档无缺块/缺键。
 9. 游戏内：退出瞄准器后镜头/鼠标/移动恢复，VS 座椅镜头不被卡住。
 
+> 变更（11-02 审查者 `session_01SwoeVDMmcxhb1tnsJRg9fP` 同意，R11 合入 integrate @ dceb9302 时）：第 4 条按 R11 的 4′ 执行，第 6 条按 6′ 执行；原文保留不删。
+
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号：R1 `799a110b`（求解器/测试/卡）、R2 `70e34e58`（游戏内接入）；分支 `feat/norden-bombsight`
 - [ ] 编译通过 —— **编译未跑**：本容器无 Forge/MC libs。只做了 `javac -XDshould-stop.ifNoError=PARSE` 语法解析（新/改的 20 个 MC 侧文件，0 错误）；纯求解器类用 javac 真编译并运行
