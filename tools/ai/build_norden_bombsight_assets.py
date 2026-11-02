@@ -56,20 +56,21 @@ def crinkle():
 
 
 def steel():
-    im = noise_tex((92, 98, 104), 7)
+    im = noise_tex((70, 72, 72), 6)
     d = ImageDraw.Draw(im)
     for y in range(0, 32, 4):
-        d.line([(0, y), (31, y)], fill=(104, 110, 117, 255))
-    d.rectangle([0, 0, 31, 31], outline=(128, 134, 140, 255))
+        d.line([(0, y), (31, y)], fill=(82, 84, 84, 255))
+    d.rectangle([0, 0, 31, 31], outline=(104, 106, 106, 255))
     return im
 
 
 def brass():
-    im = noise_tex((176, 132, 58), 10)
+    # 'brass' slot = satin aluminium fittings (user 11-02: one palette, black + aluminium)
+    im = noise_tex((168, 170, 168), 6)
     d = ImageDraw.Draw(im)
     for y in range(0, 32, 3):
-        d.line([(0, y), (31, y)], fill=(196, 152, 74, 255))
-    d.line([(0, 0), (31, 0)], fill=(222, 182, 98, 255))
+        d.line([(0, y), (31, y)], fill=(186, 188, 186, 255))
+    d.line([(0, 0), (31, 0)], fill=(214, 216, 212, 255))
     return im
 
 
@@ -77,15 +78,15 @@ def knurl():
     im = brass()
     d = ImageDraw.Draw(im)
     for x in range(0, 32, 2):
-        d.line([(x, 0), (x, 31)], fill=(120, 86, 34, 255))
+        d.line([(x, 0), (x, 31)], fill=(110, 112, 110, 255))
     return im
 
 
 def glass():
-    im = Image.new('RGBA', (32, 32), (14, 26, 38, 255))
+    im = Image.new('RGBA', (32, 32), (16, 17, 16, 255))
     d = ImageDraw.Draw(im)
-    d.ellipse([3, 3, 28, 28], fill=(24, 48, 70, 255), outline=(150, 120, 60, 255), width=2)
-    d.ellipse([8, 7, 15, 12], fill=(120, 170, 200, 255))
+    d.ellipse([3, 3, 28, 28], fill=(34, 36, 35, 255), outline=(160, 162, 160, 255), width=2)
+    d.ellipse([8, 7, 15, 12], fill=(150, 154, 152, 255))
     return im.filter(ImageFilter.SMOOTH)
 
 
@@ -105,18 +106,18 @@ def drum():
     d = ImageDraw.Draw(im)
     for i, s in enumerate(['7', '8', '9']):
         d.text((11, -2 + i * 11), s, fill=(20, 20, 20, 255), font=font(10))
-    d.line([(0, 0), (0, 31)], fill=(110, 80, 30, 255), width=2)
-    d.line([(31, 0), (31, 31)], fill=(110, 80, 30, 255), width=2)
+    d.line([(0, 0), (0, 31)], fill=(60, 62, 60, 255), width=2)
+    d.line([(31, 0), (31, 31)], fill=(60, 62, 60, 255), width=2)
     return im
 
 
 def plate():
     im = noise_tex((36, 36, 33), 4)
     d = ImageDraw.Draw(im)
-    d.rectangle([1, 1, 30, 30], outline=(150, 118, 58, 255))
+    d.rectangle([1, 1, 30, 30], outline=(160, 162, 160, 255))
     d.text((4, 9), 'M-9', fill=(220, 214, 190, 255), font=font(10))
     for x, y in [(3, 3), (28, 3), (3, 28), (28, 28)]:
-        d.point((x, y), fill=(200, 160, 80, 255))
+        d.point((x, y), fill=(190, 192, 190, 255))
     return im
 
 
