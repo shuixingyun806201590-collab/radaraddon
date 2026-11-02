@@ -105,6 +105,7 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
         <button class="btn" id="skirtBtn" aria-pressed="true">侧裙</button>
         <button class="btn" id="bogieBtn" aria-pressed="false">平衡肘</button>
         <button class="btn" id="ilBtn" aria-pressed="false">交错（重型新方块）</button>
+        <button class="btn" id="chBtn" aria-pressed="false">克里斯蒂（新方块）</button>
       </div>
       <div class="field"><label for="dyF">诱导轮 ↑</label><input type="range" id="dyF" step="1"><output id="dyFOut"></output></div>
       <div class="field"><label for="dzF">诱导轮 ←</label><input type="range" id="dzF" step="1"><output id="dzFOut"></output></div>
@@ -893,7 +894,7 @@ function poseGone(i, t) {
 function applyPose(cell, q) {
   const B = cell.bones;
   const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom", "road_strut", "idler_strut",
-                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f", "il_beam_r", "il_arm"];
+                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f", "il_beam_r", "il_arm", "ch_road"];
   for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0, "ZYX"); B[n].scale.set(1, 1, 1); }
   // M1 打坏歪的轮子：[…, rotY, rotZ, posX]（GeckoLib posX 取反：模型里往 −posX 挪）
   const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4];
@@ -942,6 +943,8 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
       q.il_arm = q.road_arm.slice(); q.il_arm[3] = va || vb;
       q.road = r.slice(); q.road[3] = false; q.road_arm = q.road_arm.slice(); q.road_arm[3] = false;
     }
+    // CH-1 克里斯蒂悬挂履带（row.christie，TrackBones / geometry.render_pose 同式）：大胶胎负重轮照搬负重轮姿态，负重轮本身不画
+    if (row.christie && !row.interleave) { q.ch_road = q.road.slice(); q.road = q.road.slice(); q.road[3] = false; }
     applyPose(c, q);
     paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
   });
@@ -1064,7 +1067,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 const bench = new THREE.Group(); scene.add(bench);
 const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null,
             fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0, bogie: false,
-            drop: 0, interleave: false };
+            drop: 0, interleave: false, christie: false };
 function fitsSkirt() { return Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
 function syncSliders() {
   for (const [id, v] of [["dyF", B.fo[0]], ["dzF", B.fo[1]], ["dyR", B.ro[0]], ["dzR", B.ro[1]]]) {
@@ -1080,6 +1083,7 @@ function syncSliders() {
   document.getElementById("skirtBtn").setAttribute("aria-pressed", B.skirt);
   document.getElementById("bogieBtn").setAttribute("aria-pressed", B.bogie);
   document.getElementById("ilBtn").setAttribute("aria-pressed", B.interleave);
+  document.getElementById("chBtn").setAttribute("aria-pressed", B.christie);
 }
 function showBench() {
   bench.clear();
@@ -1088,6 +1092,7 @@ function showBench() {
   const row = buildRow(B.kind, B.n, B.right, B.skirt, true);
   row.bogie = B.bogie;
   row.interleave = B.interleave && B.kind === "heavy";   // IL-1 只有重型交错负重轮履带这一个方块
+  row.christie = B.christie;   // CH-1 轻 / 重型克里斯蒂悬挂履带
   row.drop = B.drop;
   bench.add(row.g);
   const ext = new THREE.Group(); ext.position.set(B.right ? -1 : 1, 0.5, 0);
@@ -1114,7 +1119,8 @@ function specs() {
     ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0] + B.drop).toFixed(2)} / ${climb(B.kind, false, B.ro[0] + B.drop).toFixed(2)} 格` : "1.00 格"],
     ["负重轮下移", `${B.drop} px（${(B.drop / 16).toFixed(2)} 格）`],
     ["侧裙", B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
-    ["悬挂", B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : B.interleave && B.kind === "heavy" ? "交错负重轮（重型交错负重轮履带方块）" : "扭杆独立"],
+    ["悬挂", B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : B.interleave && B.kind === "heavy" ? "交错负重轮（重型交错负重轮履带方块）"
+      : B.christie ? "克里斯蒂（断带 / 甩掉后负重轮直接驱动，抓地 × 0.7）" : "扭杆独立"],
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 }
@@ -1224,7 +1230,7 @@ function updateBench(dt) {
   stepSparks(dt);
   document.getElementById("rpmOut").textContent = rpm + " RPM";
   document.getElementById("compOut").textContent = (B.comp * 100).toFixed(0) + " cm";
-  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${susp(B.kind, B.comp).toFixed(1)}</b> px · 整圈 <b>${count}</b> 块<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排<br>${phase || DMG_TEXT[B.dmgMode] || ""}`;
+  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${susp(B.kind, B.comp).toFixed(1)}</b> px · 整圈 <b>${count}</b> 块<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排<br>${phase || DMG_TEXT[B.dmgMode] || ""}${B.christie && (B.dmgMode === "broken" || B.dmgMode === "off") ? "<br>克里斯蒂：负重轮直接驱动，照样能开（抓地 × 0.7）" : ""}`;
 }
 
 // ---------- 整车回放（含履带印 / 扬尘） ----------
@@ -1649,8 +1655,9 @@ document.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => {
   B.shape = +b.dataset.shape; const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice();
   B.skirt = B.shape === 0 ? true : fitsSkirt() && B.skirt; rebuild(); });
 document.getElementById("skirtBtn").onclick = () => { if (!B.skirt && !fitsSkirt()) return; B.skirt = !B.skirt; rebuild(); };
-document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; if (B.bogie) B.interleave = false; rebuild(); };
-document.getElementById("ilBtn").onclick = () => { B.interleave = !B.interleave; if (B.interleave) B.bogie = false; rebuild(); };
+document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; if (B.bogie) { B.interleave = false; B.christie = false; } rebuild(); };
+document.getElementById("ilBtn").onclick = () => { B.interleave = !B.interleave; if (B.interleave) { B.bogie = false; B.christie = false; } rebuild(); };
+document.getElementById("chBtn").onclick = () => { B.christie = !B.christie; if (B.christie) { B.bogie = false; B.interleave = false; } rebuild(); };
 for (const id of ["dyF", "dzF", "dyR", "dzR"]) document.getElementById(id).addEventListener("input", e => {
   const v = +e.target.value, arr = id[2] === "F" ? B.fo : B.ro; arr[id[1] === "y" ? 0 : 1] = v; B.shape = -1;
   const skirtBefore = B.skirt; if (!fitsSkirt()) B.skirt = false;

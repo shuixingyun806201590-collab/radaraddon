@@ -34,6 +34,11 @@ public final class WheelTuning {
 	public static final double ROLLING = 0.015;
 	/** TR-4 履带甩掉后光负重轮在地上滚的滚阻系数（TR-5 R1 0.06 → 0.2：没有履带的负重轮压进地里犁着走，断带不该还跑得动）。 */
 	public static final double ROLLING_BARE = 0.2;
+	/**
+	 * CH-1 克里斯蒂悬挂履带断了 / 甩掉、负重轮直接驱动时的抓地（× 原抓地）：胶胎负重轮直接压地，比履带板咬地差（BT 坦克轮式行驶公路快、越野差）；
+	 * 驱动、刹车、侧向都按它。
+	 */
+	public static final double CHRISTIE_WHEEL_GRIP = 0.7;
 	/** TR-5 R1 主动轮坏 / 断带但履带还挂在轮子上：这一排不驱动、被车拖着走（链节销、坏掉的主动轮摩擦），比好履带自由滚大得多。 */
 	public static final double ROLLING_DEAD_TRACK = 0.1;
 	/**

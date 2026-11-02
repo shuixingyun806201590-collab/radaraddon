@@ -97,7 +97,15 @@ def il_layers(kind):
     (a0, a1), (b0, b1) = discs(kind)
     am, bm = (a0 + a1) / 2.0, (b0 + b1) / 2.0
     return (a0, am - 0.05), (am + 0.05, a1), (b0, bm - 0.05), (bm + 0.05, b1)
-IL_KIND, IL_BLOCK = "heavy", "track_heavy_interleave"   # 新方块（种类同重型、方块模型同重型，只有物品图标和活动件画法不同）
+IL_KIND, IL_BLOCK = "heavy", "track_heavy_interleave"
+# CH-1 克里斯蒂悬挂履带（用户 11-02「做一下克里斯蒂悬挂，特点是履带断了还能跑」，轻 / 重各一个新方块；物理同轻 / 重型，断带 / 甩掉后负重轮直接驱动）：
+# 负重轮画成 BT / T-34 式大胶胎轮——每片一圈厚胶胎 + 稍凸出的沙色轮盘（一圈 8 个减重孔）+ 大轮毂，骨骼 ch_road 跟 road 同枢轴同姿态
+# （渲染器照搬 road 的值、road 不画）；轮径同本型负重轮（下段接地 / 上段环带按它，物理不变）。
+CH_BONES = ("ch_road",)
+CH_FACE = 0.72      # 轮盘外接圆 / 胶胎外接圆（胶胎圈厚 0.28 R）
+CH_DISH = 0.2       # 轮盘凸出胶胎侧面多少 px
+CH_HOLE_R, CH_HOLE = 0.55, 0.45  # 减重孔圈半径（× 轮半径）、孔半边长 px（孔从轮盘面里 0.05 起，不跟轮毂盖底面共面）
+CH_BLOCKS = {"light": "track_light_christie", "heavy": "track_heavy_christie"}   # 新方块（种类同重型、方块模型同重型，只有物品图标和活动件画法不同）
 
 KINDS = {
     "light": {"id": "track_l", "block": "track_light", "radius": 7.0 / 16, "travel": 0.30, "sag": 0.35, "lat_grip": 0.6,
@@ -1290,7 +1298,7 @@ DEAD_TILT = 0.22   # 打坏的轮子歪在轴上多少 rad（≈ 原来外倾 0.
 DEAD_SLIDE = 0.2
 ARM_MID_X, BOOM_MID_X = (ARM_X[0] + ARM_X[1]) / 2.0, (BOOM_X[0] + BOOM_X[1]) / 2.0   # 臂 / 撑臂与轮轴的接点 x（相对安装板外侧面）
 RENDER_BONES = ("road", "road_arm", "road_tbar", "road_strut", "idler", "idler_arm", "idler_tbar", "idler_boom", "idler_strut", "sprocket",
-                "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut") + IL_BONES
+                "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut") + IL_BONES + CH_BONES
 
 
 def dead_tilt(dz, dy):
@@ -1313,12 +1321,13 @@ def tilt_joint(hz, hy, dx, tilt=None):
 
 
 def render_pose(kind, p, right=True, paired=False, bogie=None, road_dead=False, road_rest=None, end_dead=False, end_gone=False,
-                interleave=False, il_slot=(-IL_DZ, IL_DZ, False, False)):
+                interleave=False, il_slot=(-IL_DZ, IL_DZ, False, False), christie=False):
     """M1 渲染器最终骨骼姿态（vehicle.wheel.TrackBones 同式，test_track_assets 逐值核对）：{骨骼: (posY, posZ, rotX, 显示, scaleZ, rotY, rotZ, posX)}
     （posX 按 GeckoLib：模型里往 −posX 挪）
     + "stub"（端轮掉了只画轮轴的骨骼名 / None）。p = pose()；paired = 平衡肘组里；bogie = 组内车头格的 bogie_pose()（其余 None）；
     road_rest = 打坏的负重轮搭在下段履带上的轮心高 px（loop_rest；None = 照本格减震）。所有臂对准画出来的轮轴上自己那层的接点（歪的轮子按歪后的轴）。
-    interleave = IL-1 交错负重轮（不画 road / road_arm，画 IL_BONES；打坏了只搭在履带上、不歪）；il_slot = il_layout() 给本格的 (外排格内 z, 内排格内 z, 外排不画, 内排不画)（右侧坐标）。"""
+    interleave = IL-1 交错负重轮（不画 road / road_arm，画 IL_BONES；打坏了只搭在履带上、不歪）；il_slot = il_layout() 给本格的 (外排格内 z, 内排格内 z, 外排不画, 内排不画)（右侧坐标）。
+    christie = CH-1 克里斯蒂悬挂履带：ch_road 照搬 road 的姿态（含打坏歪、搭在履带上），road 不画。"""
     k = KINDS[kind]
     ctype, cx, pl = p["type"], x_c(kind), k["plate"]
     front, spr = ctype == FRONT_END, ctype in (REAR_END, SINGLE)
@@ -1358,6 +1367,10 @@ def render_pose(kind, p, right=True, paired=False, bogie=None, road_dead=False, 
     put("il_beam_f", road_y, lf * (1.0 - mz) / 2.0, 0.0, va or vb, lf / IL_BEAM_END)
     put("il_beam_r", road_y, -lr * (1.0 - mz) / 2.0, 0.0, va or vb, lr / IL_BEAM_END)
     arm("il_arm", ra[0], ra[1], pz, py, (0.0, HUB_Y + road_y), k["arm_len"], va or vb)
+    rv = out["road"]
+    out["ch_road"] = rv[:3] + (rv[3] and christie and not il,) + rv[4:]
+    if christie:
+        out["road"] = rv[:3] + (False,) + rv[4:]
     idl, ia = p["idler"], p["idler_arm"]
     ihz, ihy = idl[1] - REST_Z, idler_y(kind) + idl[0]
     ipz, ipy = idler_pivot(kind)
@@ -1598,7 +1611,26 @@ def build(kind):
           part="beam")
     m.box("il_arm", [pl + IL_ARM_X[0], apy - ARM_HALF, apz], [pl + IL_ARM_X[1], apy + ARM_HALF, apz + k["arm_len"]], mats("arm", z="arm_end"),
           part="ilarm")
+    christie_wheel(m, kind)
     return m
+
+
+def christie_wheel(m, kind):
+    """CH-1 克里斯蒂大胶胎负重轮（骨骼 ch_road，枢轴 = road）：两片（夹着导向齿，同 discs），每片一圈胶胎（外接圆 = 负重轮半径）+ 两侧各凸出
+    CH_DISH 的沙色轮盘；外片外侧一圈 8 个暗色减重孔 + 大轮毂；轮轴同 road（伸到扭杆摆臂里）。物品图标也画它（item）。"""
+    k = KINDS[kind]
+    cx, rr, pl, (ax0, _) = x_c(kind), road_r(kind), k["plate"], ARM_X
+    (a0, a1), (b0, b1) = discs(kind)
+    m.bone("ch_road", "root", [cx, HUB_Y, 0])
+    for d0, d1 in ((a0, a1), (b0, b1)):
+        polygon(m, "ch_road", HUB_Y, 0.0, rr, d0 + CH_DISH, d1 - CH_DISH, "rubber_flat", "rubber", "chtire", True)
+        polygon(m, "ch_road", HUB_Y, 0.0, CH_FACE * rr, d0, d1, "rim_road", "rim_road", "chdisc", True)
+    for kb in range(8):
+        t = kb * math.pi / 4.0
+        hz, hy = CH_HOLE_R * rr * math.cos(t), HUB_Y + CH_HOLE_R * rr * math.sin(t)
+        m.box("ch_road", [b1 - 0.05, hy - CH_HOLE, hz - CH_HOLE], [b1 + 0.1, hy + CH_HOLE, hz + CH_HOLE], mats("arm_end"), part="hub", item=True)
+    hub_cap(m, "ch_road", b1, HUB_Y, 0.0, 0.32 * rr, "hub", cx, True)
+    m.box("ch_road", [pl + ax0 + 0.2, HUB_Y - AXLE_R, -AXLE_R], [cx, HUB_Y + AXLE_R, AXLE_R], mats("axle"), part="axle", item=True)
 
 
 # ---------------- 静态方块模型（安装板 / 侧裙 / 挡泥板；右侧坐标，左侧 z 镜像） ----------------

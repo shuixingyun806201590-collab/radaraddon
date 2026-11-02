@@ -950,7 +950,20 @@ public class RadarAddonMod {
    public static final RegistryObject<Block> TRACK_HEAVY_INTERLEAVE_BLOCK = BLOCKS.register(
       "track_heavy_interleave", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
          Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
-         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, true
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.INTERLEAVE
+      )
+   );
+   // CH-1 克里斯蒂悬挂履带（新增 ID，轻 / 重各一）：种类同轻 / 重型履带，履带断了 / 甩掉后负重轮直接驱动；见 docs/ai/tasks/2026-11-02-track-christie.md
+   public static final RegistryObject<Block> TRACK_LIGHT_CHRISTIE_BLOCK = BLOCKS.register(
+      "track_light_christie", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.5F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_LIGHT, com.yourname.radaraddon.vehicle.wheel.TrackStyle.CHRISTIE
+      )
+   );
+   public static final RegistryObject<Block> TRACK_HEAVY_CHRISTIE_BLOCK = BLOCKS.register(
+      "track_heavy_christie", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.CHRISTIE
       )
    );
    public static final RegistryObject<Item> TRACK_LIGHT_ITEM = ITEMS.register(
@@ -962,11 +975,18 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TRACK_HEAVY_INTERLEAVE_ITEM = ITEMS.register(
       "track_heavy_interleave", () -> new BlockItem((Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> TRACK_LIGHT_CHRISTIE_ITEM = ITEMS.register(
+      "track_light_christie", () -> new BlockItem((Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_HEAVY_CHRISTIE_ITEM = ITEMS.register(
+      "track_heavy_christie", () -> new BlockItem((Block)TRACK_HEAVY_CHRISTIE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity>> TRACK_BE = BLOCK_ENTITIES.register(
       "track",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity::new,
-               new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get()}
+               new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get(),
+                  (Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_CHRISTIE_BLOCK.get()}
             )
             .build(null)
    );

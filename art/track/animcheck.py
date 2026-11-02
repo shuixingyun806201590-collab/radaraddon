@@ -75,7 +75,7 @@ def offsets(kind):
     return seen
 
 
-def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bogie=False, dmg=None, interleave=False):
+def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bogie=False, dmg=None, interleave=False, christie=False):
     """[(obb, cube, 标签)]：各格静态 + 轮子 + 整排履带板（模型坐标，相对排尾格）。
     bogie：TR-6 F 平衡肘（成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧，渲染器同式）。
     dmg：M1 {格: render_pose 参数}（"lost" = 负重轮打坏：不进环带、搭在下段履带上）：那格按渲染器最终姿态（臂对准画出来的轮轴）。"""
@@ -100,9 +100,11 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
                 us0 = [G.lift_px(kind, c, hydro) for c in comps]
                 lf = (G.end_lift(kind, offs_f[0], us0[0], skirt), G.end_lift(kind, offs_r[0], us0[-1], skirt))
                 kw.update(road_dead=True, road_rest=_rest(kind, us0, offs_f, offs_r, lf, lost, i))
-            p = G.render_pose(kind, p, right, **kw, interleave=interleave, il_slot=lay[i] if lay else (-G.IL_DZ, G.IL_DZ, False, False))
-        elif interleave:   # IL-1 交错负重轮履带（渲染器最终姿态）
-            p = G.render_pose(kind, p, right, interleave=True, il_slot=lay[i])
+            p = G.render_pose(kind, p, right, **kw, interleave=interleave, il_slot=lay[i] if lay else (-G.IL_DZ, G.IL_DZ, False, False),
+                              christie=christie)
+        elif interleave or christie:   # IL-1 交错负重轮 / CH-1 克里斯蒂履带（渲染器最终姿态）
+            p = G.render_pose(kind, p, right, interleave=interleave, il_slot=lay[i] if lay else (-G.IL_DZ, G.IL_DZ, False, False),
+                              christie=christie)
         mate = G.bogie_mate(i, n) if bogie else -1
         if mate >= 0:
             p = dict(p, road_arm=p["road_arm"][:3] + (False,) + p["road_arm"][4:], road_tbar=p["road_tbar"][:3] + (False,),
@@ -116,7 +118,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
         for o, c in zip(G.obbs(statics, frames, shift), statics):
             items.append((o, c, tag))
         for bone in ("road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom") + G.STRUT_BONES + G.BOGIE_BONES \
-                + G.IL_BONES:
+                + G.IL_BONES + G.CH_BONES:
             if bone not in p or not p[bone][3]:
                 continue
             cubes = by_bone[bone]
@@ -430,12 +432,12 @@ def _rest(kind, us, of, orr, lifts, lost, i):
 
 
 def _cell(comp, right, front, back, off=(0, 0), skirt=True, hydro=0.0, paired=False, bogie=None, road_dead=False, road_rest=None,
-          end_dead=False, end_gone=False, interleave=False, il_slot=(-G.IL_DZ, G.IL_DZ, False, False)):
+          end_dead=False, end_gone=False, interleave=False, il_slot=(-G.IL_DZ, G.IL_DZ, False, False), christie=False):
     """M1 一格的渲染器输入（TrackRenderer.preRender 给 TrackBones.of 的那些；bogie = 组内后一格 (压缩, 液气)，只给组内车头格；
     interleave / il_slot = IL-1 重型交错负重轮履带、本格轮位 il_layout）。"""
     return {"comp": comp, "right": right, "front": front, "back": back, "off": tuple(off), "skirt": skirt, "hydro": hydro, "paired": paired,
             "bogie": bogie, "road_dead": road_dead, "road_rest": road_rest, "end_dead": end_dead, "end_gone": end_gone,
-            "interleave": interleave, "il_slot": tuple(il_slot)}
+            "interleave": interleave, "il_slot": tuple(il_slot), "christie": christie}
 
 
 def cell_pose(kind, c):
@@ -446,7 +448,52 @@ def cell_pose(kind, c):
         cj, hj = c["bogie"]
         bp = G.bogie_pose(kind, G.lift_px(kind, c["comp"], c["hydro"]), G.lift_px(kind, cj, hj), c["hydro"], hj, c["right"])
     return G.render_pose(kind, p, c["right"], c["paired"], bp, c["road_dead"], c["road_rest"], c["end_dead"], c["end_gone"],
-                         c.get("interleave", False), c.get("il_slot", (-G.IL_DZ, G.IL_DZ, False, False)))
+                         c.get("interleave", False), c.get("il_slot", (-G.IL_DZ, G.IL_DZ, False, False)), c.get("christie", False))
+
+
+def ch_cases(kind):
+    """CH-1 克里斯蒂悬挂履带的渲染器输入表（test_track_assets 拿生产 TrackBones 逐值核对）：M1 状态表里每 5 个取一个，改成克里斯蒂。"""
+    return [dict(c, christie=True) for _, c, _ in mount_cases(kind)[::5]]
+
+
+def check_christie(kind, verbose=False):
+    """CH-1 克里斯蒂悬挂履带：1 / 3 / 4 格 × 预设外形 × 减震 × 左右 × 液气 0 / 满 + 负重轮打坏：大胶胎负重轮（ch_road）不穿履带板 / 端轮 / 安装板，
+    不闪烁。"""
+    mdl = G.build(kind)
+    by_bone = {}
+    for c in mdl.cubes:
+        by_bone.setdefault(c["bone"], []).append(c)
+    problems, worst = [], {}
+    for n in (1, 3, 4):
+        for off in [tuple(p) for p in G.PRESETS[kind]]:
+            for pname, comps in comp_patterns(kind, n, hash((kind, n, off, "ch")) & 0xffff):
+                for right in (True, False):
+                    for hydro in (0.0, G.hydro_max(kind)):
+                        items, links, _ = row_items(mdl, kind, comps, off, off, 1.3 / 16, right, by_bone, hydro, christie=True)
+                        rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
+                        scan(items, len(links), worst, f"CH {'R' if right else 'L'} n={n} {off} {pname} h={hydro:.2f}", rots)
+    for w, (dep, name) in sorted(worst.items()):
+        problems.append(f"{kind}: CH {w} 穿入 {dep:.2f} px（最深在 {name}）")
+    face_ids = ("east", "west", "up", "down", "south", "north")
+    for off in [tuple(G.PRESETS[kind][0]), tuple(G.PRESETS[kind][1])]:
+        for right in (True, False):
+            for n in (1, 3):
+                items, _, _ = row_items(mdl, kind, [G.static_comp(kind)] * n, off, off, 0.019, right, by_bone, christie=True)
+                ob = [(k,) + tuple(o[1:]) for k, (o, c, t) in enumerate(items)]
+
+                def rendered(k, fi, items=items):
+                    c = items[k][1]
+                    if c["bone"] == "root":
+                        return face_ids[fi] in c["faces"]
+                    return c["mats"][face_ids[fi]] != "clear"
+
+                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered):
+                    problems.append(f"{kind} CH [n={n} {off} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
+                                    f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
+    if verbose:
+        for w, (dep, name) in sorted(worst.items()):
+            print(f"  {kind}: CH {w} {dep:.3f} @ {name}")
+    return problems
 
 
 def il_cases(kind=G.IL_KIND):
@@ -606,6 +653,7 @@ def run(verbose=False, kinds=None):
         problems += mount_sweep(kind, verbose=verbose)[0]
         if kind == G.IL_KIND:
             problems += check_interleave(kind, verbose)
+        problems += check_christie(kind, verbose)
     for m in problems if verbose else problems[:40]:
         print(m)
     print("OK" if not problems else f"FAILED {len(problems)}")
@@ -613,6 +661,12 @@ def run(verbose=False, kinds=None):
 
 
 if __name__ == "__main__":
+    if "--ch" in sys.argv:   # 只扫 CH-1 克里斯蒂（快）
+        ps = [p for k in G.KINDS for p in check_christie(k, verbose="--verbose" in sys.argv)]
+        for m in ps[:40]:
+            print(m)
+        print("OK" if not ps else f"FAILED {len(ps)}")
+        sys.exit(1 if ps else 0)
     if "--il" in sys.argv:   # 只扫 IL-1 交错（快）
         ps = check_interleave(verbose="--verbose" in sys.argv)
         for m in ps[:40]:

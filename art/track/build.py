@@ -259,13 +259,15 @@ def block_model(kind, variant, mirror):
 
 # ---------------- Java 物品模型（中间格：安装板 + 侧裙 + 挡泥板 + 负重轮 + 下段 4 块履带板；只用合法旋转） ----------------
 
-def to_item_model(mdl, kind, interleave=False):
-    """interleave：IL-1 重型交错负重轮履带的物品图标（负重轮换成交错的两只单片轮 + 短梁）。"""
+def to_item_model(mdl, kind, interleave=False, christie=False):
+    """interleave：IL-1 重型交错负重轮履带的物品图标（负重轮换成交错的两只单片轮 + 短梁）；christie：CH-1 克里斯蒂大胶胎负重轮。"""
     sc = G.KINDS[kind]["item_scale"]
     cubes = []
     il = set(G.IL_BONES) - {"il_arm"}
     for c in mdl.cubes:
-        if interleave and c["bone"] == "road":
+        if (interleave or christie) and c["bone"] == "road":
+            continue
+        if c["bone"] == "ch_road" and not christie:
             continue
         if not (c["item"] or (interleave and c["bone"] in il)):
             continue
@@ -345,7 +347,7 @@ def validate(models, img, items, blocks):
     stats = {}
     for kind, mdl in models.items():
         names = [b["name"] for b in mdl.bones]
-        for b in bones_of(kind) + G.BOGIE_BONES + G.IL_BONES:   # TR-6 F 平衡肘 / IL-1 交错骨骼（不进演示动画，游戏里按样式摆）
+        for b in bones_of(kind) + G.BOGIE_BONES + G.IL_BONES + G.CH_BONES:   # TR-6 F 平衡肘 / IL-1 交错骨骼（不进演示动画，游戏里按样式摆）
             if b not in names:
                 errs.append(f"{kind}: missing bone {b}")
         for b in mdl.bones:
@@ -446,6 +448,14 @@ def outputs():
         put_json(f"assets/radaraddon/blockstates/{name}.json", blockstate(kind))
         put_json(f"data/radaraddon/loot_tables/blocks/{name}.json", loot(name))
         anims[kind] = baked_animations(kind, geckolib_signs=True)
+        # CH-1 克里斯蒂悬挂履带：方块模型 / 方块状态同本型，物品图标画大胶胎负重轮
+        cb = G.CH_BLOCKS[kind]
+        item = to_item_model(mdl, kind, christie=True)
+        ZF.fix_data(item)
+        items[cb] = item
+        put_json(f"assets/radaraddon/models/item/{cb}.json", item)
+        put_json(f"assets/radaraddon/blockstates/{cb}.json", blockstate(kind))
+        put_json(f"data/radaraddon/loot_tables/blocks/{cb}.json", loot(cb))
         if kind == G.IL_KIND:
             # IL-1 重型交错负重轮履带：方块模型 / 方块状态同重型（静态件一样），物品图标画交错轮
             item = to_item_model(mdl, kind, interleave=True)

@@ -436,9 +436,16 @@ def resources(G):
         used = set(re.findall(r'(?:bone|armBone)\(model, "([a-z_]+)"', rend)) | set(re.findall(r'"([a-z_]+)"\.equals\(bone\.getName\(\)\)', rend)) | tb_names
         # TR-3 加扭杆摆臂 / 端头（负重轮 road_arm / road_tbar，诱导轮 idler_arm / idler_tbar / 内侧撑臂 idler_boom）
         check(used == {"road", "idler", "sprocket", "link", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom",
-                       "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "road_strut", "idler_strut", "bogie_strut"} | set(G.IL_BONES)
+                       "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "road_strut", "idler_strut", "bogie_strut"} | set(G.IL_BONES) | set(G.CH_BONES)
               and used <= names, f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
         check(f'"geo/{name}.geo.json"' in geo_model, f"{name}: TrackGeoModel 引用这份 geo")
+        cb = G.CH_BLOCKS[kind]
+        ch_item = json.loads((RES / f"assets/radaraddon/models/item/{cb}.json").read_text(encoding="utf-8"))
+        ch_langs = [json.loads((RES / f"assets/radaraddon/lang/{lg}.json").read_text(encoding="utf-8")) for lg in ("zh_cn", "en_us")]
+        check((RES / f"assets/radaraddon/blockstates/{cb}.json").is_file() and (RES / f"data/radaraddon/loot_tables/blocks/{cb}.json").is_file()
+              and len(ch_item["elements"]) > 0 and all(f"block.radaraddon.{cb}" in lg and "radaraddon.track.bogie.christie" in lg for lg in ch_langs)
+              and f'"{cb}"' in (SRC / "RadarAddonMod.java").read_text(encoding="utf-8"),
+              f"{cb}: CH-1 新方块注册 / 方块状态 / 物品模型 / 掉落 / 语言齐全")
         if kind == G.IL_KIND:
             # IL-1 重型交错负重轮履带：新方块的方块状态 / 物品模型 / 掉落 / 语言都在，物品图标画交错轮（没有原来那组双负重轮）
             ilb = G.IL_BLOCK
@@ -612,7 +619,8 @@ public class TrackBonesCheck {
       // 同 TrackRenderer.preRender：组内车头格的平衡肘按后一格自己的画面减震 / 液气
       double[] bg = Double.isNaN(bc) ? null : TrackPose.bogie(k, p.roadPosY, TrackPose.lift(k, bc, bh), hydro, bh, right);
       TrackBones b = TrackBones.of(k, p, right, paired, bg, f[12].equals("1"), Double.parseDouble(f[13]), f[14].equals("1"), f[15].equals("1"), Double.NaN,
-          f[16].equals("1"), new double[]{Double.parseDouble(f[17]), Double.parseDouble(f[18]), Double.parseDouble(f[19]), Double.parseDouble(f[20])});
+          f[16].equals("1"), new double[]{Double.parseDouble(f[17]), Double.parseDouble(f[18]), Double.parseDouble(f[19]), Double.parseDouble(f[20])},
+          f[21].equals("1"));
       StringBuilder sb = new StringBuilder("B " + b.stub);
       for (int i = 0; i < TrackBones.NAMES.length; i++)
         sb.append(" ").append(b.posY[i]).append(" ").append(b.posZ[i]).append(" ").append(b.rotX[i]).append(" ").append(b.hidden[i] ? 0 : 1)
@@ -646,6 +654,8 @@ def bones_checks(AC, jdk):
                 cells.append((kind, m))
     # IL-1 重型交错负重轮履带：只核对逐值一致（不进 mount_sweep 的臂接点表，交错的扭杆臂对准梁中点 = 负重轮心）
     cells += [(G.IL_KIND, c) for c in AC.il_cases()]
+    # CH-1 克里斯蒂悬挂履带：大胶胎负重轮照搬负重轮姿态（只核对逐值一致）
+    cells += [(kind, c) for kind in G.KINDS for c in AC.ch_cases(kind)]
     b01 = lambda v: "1" if v else "0"
     lines = []
     for kind, c in cells:
@@ -654,7 +664,7 @@ def bones_checks(AC, jdk):
         lines.append(f"{G.KINDS[kind]['id']} {c['comp']!r} {b01(c['right'])} {b01(c['front'])} {b01(c['back'])} {c['off'][0]} {c['off'][1]} "
                      f"{b01(c['skirt'])} {c['hydro']!r} {b01(c['paired'])} {bc!r} {bh!r} {b01(c['road_dead'])} {rest!r} {b01(c['end_dead'])} "
                      f"{b01(c['end_gone'])} {b01(c.get('interleave'))} {c['il_slot'][0]!r} {c['il_slot'][1]!r} "
-                     f"{1.0 if c['il_slot'][2] else 0.0} {1.0 if c['il_slot'][3] else 0.0}".replace("nan", "NaN"))
+                     f"{1.0 if c['il_slot'][2] else 0.0} {1.0 if c['il_slot'][3] else 0.0} {b01(c.get('christie'))}".replace("nan", "NaN"))
     src = [WHEEL / f"{n}.java" for n in PURE + ["TrackBones"]]
     with tempfile.TemporaryDirectory(prefix="radar-track-bones-") as folder:
         h = Path(folder) / "TrackBonesCheck.java"

@@ -19,10 +19,10 @@ import java.util.Arrays;
 public final class TrackBones {
 	public static final String[] NAMES = {"road", "road_arm", "road_tbar", "road_strut", "idler", "idler_arm", "idler_tbar", "idler_boom",
 			"idler_strut", "sprocket", "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f",
-			"il_beam_r", "il_arm"};
+			"il_beam_r", "il_arm", "ch_road"};
 	public static final int ROAD = 0, ROAD_ARM = 1, ROAD_TBAR = 2, ROAD_STRUT = 3, IDLER = 4, IDLER_ARM = 5, IDLER_TBAR = 6, IDLER_BOOM = 7,
 			IDLER_STRUT = 8, SPROCKET = 9, BOGIE_BRACKET = 10, BOGIE_ARM_F = 11, BOGIE_ARM_R = 12, BOGIE_SPRING = 13, BOGIE_STRUT = 14,
-			IL_A = 15, IL_B = 16, IL_BEAM_F = 17, IL_BEAM_R = 18, IL_ARM = 19;
+			IL_A = 15, IL_B = 16, IL_BEAM_F = 17, IL_BEAM_R = 18, IL_ARM = 19, CH_ROAD = 20;
 	/** IL-1 交错负重轮（{@link TrackPose#IL_DZ} 等，纯 Java 那边 TrackLoop 也要用，放在 TrackPose）。 */
 	public static final double IL_DZ = TrackPose.IL_DZ, IL_BEAM_END = TrackPose.IL_BEAM_END;
 	/** 不交错时的轮位（{@link TrackPose#ilLayout} 一格那份）：理想位、两只都画。 */
@@ -58,16 +58,22 @@ public final class TrackBones {
 	 */
 	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
 			boolean endDead, boolean endGone, double sprocketTurn) {
-		return of(kind, p, right, paired, bogie, roadDead, roadRestPx, endDead, endGone, sprocketTurn, false, null);
+		return of(kind, p, right, paired, bogie, roadDead, roadRestPx, endDead, endGone, sprocketTurn, false, null, false);
+	}
+
+	/** 同下，不是克里斯蒂。 */
+	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
+			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot) {
+		return of(kind, p, right, paired, bogie, roadDead, roadRestPx, endDead, endGone, sprocketTurn, interleave, ilSlot, false);
 	}
 
 	/**
 	 * 同上，{@code interleave} = IL-1 本排是交错负重轮（不画 road / road_arm，画 il_*：两只轮跟负重轮同高同转角，打坏了只搭在履带上、不歪；
 	 * 扭杆臂换成安装板那层的 il_arm，对准梁中点 = 负重轮心）；{@code ilSlot} = {@link TrackPose#ilLayout} 给本格的那份（null = 理想位）。
-	 * 平衡肘组里的格不交错（保险）。
+	 * 平衡肘组里的格不交错（保险）。{@code christie} = CH-1 克里斯蒂悬挂履带：ch_road（大胶胎负重轮，同 road 枢轴）照搬 road 的值，road 不画。
 	 */
 	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
-			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot) {
+			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie) {
 		TrackBones b = new TrackBones();
 		boolean il = interleave && !paired;
 		double cx = kind.anchorSide * 16.0, pl = TrackPose.plateFace(kind), hub = TrackPose.HUB_Y;
@@ -100,6 +106,16 @@ public final class TrackBones {
 		b.set(IL_BEAM_R, roadY, -lr * (1.0 - mz) / 2.0, 0.0, none);
 		b.scaleZ[IL_BEAM_R] = lr / IL_BEAM_END;
 		b.arm(IL_ARM, p.roadArmPosY, p.roadArmPosZ, pz, py, new double[]{0.0, hub + roadY}, len, none);
+		// CH-1 克里斯蒂：大胶胎负重轮照搬负重轮的姿态（含打坏歪 / 顺轴滑出 / 搭在履带上），负重轮本身不画
+		b.posX[CH_ROAD] = b.posX[ROAD];
+		b.posY[CH_ROAD] = b.posY[ROAD];
+		b.posZ[CH_ROAD] = b.posZ[ROAD];
+		b.rotX[CH_ROAD] = b.rotX[ROAD];
+		b.rotY[CH_ROAD] = b.rotY[ROAD];
+		b.rotZ[CH_ROAD] = b.rotZ[ROAD];
+		b.scaleZ[CH_ROAD] = b.scaleZ[ROAD];
+		b.hidden[CH_ROAD] = b.hidden[ROAD] || !christie || il;
+		if (christie) b.hidden[ROAD] = true;
 		// 诱导轮（车头格）：曲柄（座夹在安装板上，骑液气支柱）+ 内侧撑臂（船体固定枢轴）各对准轮轴上自己那层的接点
 		double iy0 = TrackPose.idlerY(kind), ihz = p.idlerPosZ - TrackPose.REST_Z, ihy = iy0 + p.idlerPosY;
 		double ipz = TrackPose.idlerPivotZ(kind), iz = ipz + p.idlerArmPosZ, iy = iy0 + TrackPose.idlerPivotDy(kind) + p.idlerArmPosY;

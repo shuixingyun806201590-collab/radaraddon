@@ -2672,9 +2672,11 @@ public class TrackSimProbe {
     }
     // TR-4 A3 损伤：右侧履带甩掉（光负重轮、不驱动不刹）/ 右侧主动轮坏（履带还在、不驱动）→ 两侧同转速前进时往右偏；
     // 左进右退"原地转向"变成绕右侧打转（中心漂走）；右侧中间一格负重轮没了 → 静置不晃、车身不擦地
-    for (int mode = 0; mode < 2; mode++) {
-     String tag = mode == 0 ? "thrown_" : "sprocket_";
-     int f = mode == 0 ? (WheelCommand.TRACK_NO_DRIVE | WheelCommand.TRACK_BARE) : WheelCommand.TRACK_NO_DRIVE;
+    // CH-1 克里斯蒂悬挂：右侧履带甩掉照样由负重轮驱动（mode 2，flags 走生产 TrackDamage.flags(…, christie)）
+    for (int mode = 0; mode < 3; mode++) {
+     String tag = mode == 0 ? "thrown_" : mode == 1 ? "sprocket_" : "christie_";
+     int f = mode == 0 ? (WheelCommand.TRACK_NO_DRIVE | WheelCommand.TRACK_BARE) : mode == 1 ? WheelCommand.TRACK_NO_DRIVE
+       : TrackDamage.flags(TrackDamage.OFF, false, TrackDamage.FULL, false, true);
      TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
      p.dmg = new int[2 * NC];
      for (int i = NC; i < 2 * NC; i++) p.dmg[i] = f;
@@ -2682,7 +2684,7 @@ public class TrackSimProbe {
      p.run(1.5); p.measure = true;
      p.rpmL = p.rpmR = p.rpmFor(4); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
      double turned = p.turnFor(6.0);
-     if (p.rec != null) dump(tag + kind.id, p, mode == 0 ? "右侧履带已甩掉（光负重轮、不驱动不刹），两侧同转速 4 m/s"
+     if (p.rec != null && mode < 2) dump(tag + kind.id, p, mode == 0 ? "右侧履带已甩掉（光负重轮、不驱动不刹），两侧同转速 4 m/s"
        : "右侧主动轮打坏（履带还在、不驱动），两侧同转速 4 m/s", "flat");
      out(tag + t, "turned", Math.abs(turned)); out(tag + t, "rightTurn", turned > 0 ? 1 : 0); out(tag + t, "v", p.speed());
      out(tag + t, "midLift", p.midLiftoffs);
@@ -3657,7 +3659,12 @@ public class TrackSimProbe {
     && TrackDamage.flags(TrackDamage.BROKEN, false, TrackDamage.FULL) == WheelCommand.TRACK_NO_DRIVE
     && TrackDamage.flags(TrackDamage.OFF, false, TrackDamage.FULL) == (WheelCommand.TRACK_NO_DRIVE | WheelCommand.TRACK_BARE)
     && TrackDamage.flags(TrackDamage.OK, true, TrackDamage.FULL) == WheelCommand.TRACK_NO_DRIVE
-    && TrackDamage.flags(TrackDamage.OK, false, 0.0) == WheelCommand.TRACK_LOST;
+    && TrackDamage.flags(TrackDamage.OK, false, 0.0) == WheelCommand.TRACK_LOST
+    // CH-1 克里斯蒂：断了 / 甩掉 = 负重轮驱动（不置不驱动 / 光负重轮），主动轮坏照旧不驱动；完好 = 0
+    && TrackDamage.flags(TrackDamage.OK, false, TrackDamage.FULL, false, true) == 0
+    && TrackDamage.flags(TrackDamage.BROKEN, false, TrackDamage.FULL, false, true) == WheelCommand.TRACK_ON_WHEELS
+    && TrackDamage.flags(TrackDamage.OFF, false, TrackDamage.FULL, true, true) == WheelCommand.TRACK_ON_WHEELS
+    && TrackDamage.flags(TrackDamage.OFF, true, TrackDamage.FULL, false, true) == (WheelCommand.TRACK_ON_WHEELS | WheelCommand.TRACK_NO_DRIVE);
   WheelCommand nd = new WheelCommand(1.0, 0, 1, 3.0, 2.0, 0.0, Double.NaN, WheelCommand.TRACK_NO_DRIVE);
   WheelCommand lost = new WheelCommand(0, 0, 1, 3.0, 2.0, 0.0, Double.NaN, WheelCommand.TRACK_LOST);
   out("dmgrules", "flags", flagsOk && !nd.driving() && nd.brake() == 0 && lost.stowed() ? 1 : 0);
@@ -3757,6 +3764,8 @@ GATES = [
     ("sprocket_", "pivotDrift", ">=", 1.0, "TR-4 右侧主动轮坏：原地转向变成绕右侧打转（中心漂移 ≥ 1 m）"),
     ("thrown_", "v", "<=", 1.8, "TR-5 R1 右侧履带甩掉：4 m/s 指令只剩跛行（≤ 1.8 m/s，用户：断带后还跑得一样快）"),
     ("sprocket_", "v", "<=", 1.8, "TR-5 R1 右侧主动轮坏：4 m/s 指令只剩跛行（≤ 1.8 m/s）"),
+    ("christie_", "v", ">=", 3.0, "CH-1 克里斯蒂右侧履带甩掉：负重轮直接驱动，4 m/s 指令照样 ≥ 3 m/s（用户：履带断了还能跑）"),
+    ("christie_", "midLift", "<=", 0, "CH-1 克里斯蒂右侧履带甩掉：光负重轮驱动行驶不离地乱跳"),
     ("lostwheel_", "rest", "<=", 0.05, "TR-4 一格负重轮没了：静置不晃"),
     ("unwind_", "stopLaid", "<=", 0, "TR-5 停着断（断在挂着部分正中）：0 块落地，履带还挂在轮上"),
     ("unwind_", "stopState", "range", (2, 2), "TR-5 断在挂着的部分：直接进入「边开边铺」（等车动）"),

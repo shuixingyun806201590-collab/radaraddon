@@ -105,7 +105,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		// IL-1 重型交错负重轮履带（方块决定，种类仍是重型）：虎王式两排错开的双片轮，轮位按整排排（ilSlot）
 		boolean il = interleave(s);
 		TrackBones b = TrackBones.of(be.kind(), p, be.rightSide(), mate != null, bg, roadDead, be.lostRestPx(), endDead, be.endGone(),
-				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null);
+				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s));
 		for (int i = 0; i < TrackBones.NAMES.length; i++) apply(model, b, i);
 		stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];
 		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, partialTick, packedLight) : 0);
@@ -422,6 +422,11 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		WheelKind kind = be.kind();
 		boolean rf = TrackPose.endRoad(kind, true, TrackPose.loopDy(dyF, drop), dzF), rb = TrackPose.endRoad(kind, false, TrackPose.loopDy(dyR, drop), dzR);
 		return TrackPose.ilLayout(kind, n, rf, rb, dzF, dzR)[i];
+	}
+
+	/** CH-1 本格是克里斯蒂悬挂履带（画大胶胎负重轮）。 */
+	private static boolean christie(BlockState s) {
+		return s.getBlock() instanceof TrackBlock t && t.christie();
 	}
 
 	/** IL-1 本格是重型交错负重轮履带（整排同一种方块，排尾格摆板时也按它）。 */

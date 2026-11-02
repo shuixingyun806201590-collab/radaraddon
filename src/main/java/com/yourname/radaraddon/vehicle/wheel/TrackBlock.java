@@ -35,6 +35,8 @@ import net.minecraft.world.phys.Vec3;
  * TR-2：扳手左键调端轮 / 换外形 / 拆装侧裙（{@link TrackAdjust}）；{@code skirt} = 这一格画侧裙和挡泥板（整排一起切）。
  * IL-1（新 ID {@code track_heavy_interleave}，用户 11-02「新增履带方块，属于重型履带类型」）：种类 = {@link WheelKind#TRACK_HEAVY}（物理、
  * 损伤、调校全同重型），只是负重轮画成交错的两只单片轮（{@link #interleave}，{@link TrackBones}）；只跟同种方块连成一排（{@link #rowNeighbours}）。
+ * CH-1（新 ID {@code track_light_christie} / {@code track_heavy_christie}，用户 11-02「做一下克里斯蒂悬挂，特点是履带断了还能跑」）：种类同轻 / 重型，
+ * 履带断了 / 甩掉后负重轮直接驱动（{@link #christie}）；样式见 {@link TrackStyle}。
  */
 public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -42,16 +44,16 @@ public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 	public static final BooleanProperty BACK = BooleanProperty.create("back");
 	public static final BooleanProperty SKIRT = BooleanProperty.create("skirt");
 	private final WheelKind kind;
-	private final boolean interleave;
+	private final TrackStyle style;
 
 	public TrackBlock(Properties properties, WheelKind kind) {
-		this(properties, kind, false);
+		this(properties, kind, TrackStyle.STANDARD);
 	}
 
-	public TrackBlock(Properties properties, WheelKind kind, boolean interleave) {
+	public TrackBlock(Properties properties, WheelKind kind, TrackStyle style) {
 		super(properties);
 		this.kind = kind;
-		this.interleave = interleave;
+		this.style = style == null ? TrackStyle.STANDARD : style;
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(CarTireBlock.SIDE, TireSide.RIGHT)
 				.setValue(FRONT, false).setValue(BACK, false).setValue(SKIRT, true));
 	}
@@ -60,9 +62,18 @@ public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 		return kind;
 	}
 
+	public TrackStyle style() {
+		return style;
+	}
+
 	/** IL-1 交错负重轮（只画面不同：{@code TrackRenderer} 交给 {@link TrackBones} / {@link TrackLoop}）。 */
 	public boolean interleave() {
-		return interleave;
+		return style == TrackStyle.INTERLEAVE;
+	}
+
+	/** CH-1 克里斯蒂悬挂：履带断了 / 甩掉后负重轮直接驱动（{@link TrackDamage#flags(int, boolean, double, boolean, boolean)}）+ 大胶胎负重轮画法。 */
+	public boolean christie() {
+		return style == TrackStyle.CHRISTIE;
 	}
 
 	@Override
