@@ -1,3 +1,4 @@
+import com.yourname.radaraddon.ColdEject;
 import com.yourname.radaraddon.LaunchClearance;
 import com.yourname.radaraddon.ShipRigidMotion;
 import com.yourname.radaraddon.bread.procedures.RackSeat;
@@ -130,6 +131,18 @@ public final class RlvSim {
 
 	/** Returns {events, noclipEndTick}. rule: 0 = old (8 ticks or occupying), 1 = new. */
 	static int[] run(Motion m, double inheritFrac, int lead, int rule) {
+		return run(m, inheritFrac, lead, rule, false);
+	}
+
+	/** Yard position of the round at ignition (tick 10) from the last run. */
+	static double[] lastRelAtIgnite;
+	static boolean lastEjected;
+
+	/**
+	 * eject=true: RLV-3 production launch (ColdEject): platform velocity + EJECT_BPT along the hull's down when the
+	 * platform is fast enough, freefall drag fix, ignition alignment, no gravity once lit (mod: setNoGravity(true)).
+	 */
+	static int[] run(Motion m, double inheritFrac, int lead, int rule, boolean eject) {
 		double[] seat = { RX + .5 + 0 * RackSeat.ALONG, RY + RackSeat.DROP_Y, RZ + .5 + RackSeat.ALONG };
 		double[] p = m.toWorld(0, seat[0], seat[1], seat[2]);
 		double[] ax = m.dirToWorld(0, 0, -0.025, 1); // rack facing +z, small pitch bias
@@ -137,9 +150,17 @@ public final class RlvSim {
 		ax = new double[] { ax[0] / al, ax[1] / al, ax[2] / al };
 		double[] sv = m.pointVel(0, p);
 		double[] v = new double[3];
-		for (int i = 0; i < 3; i++) {
-			v[i] = ax[i] * 2.0 + sv[i] * inheritFrac + ax[i] * 0.32; // shoot(2) + inertia + barrel boost
-			p[i] += ax[i] * 0.55;
+		double[] plat = { sv[0] * inheritFrac, sv[1] * inheritFrac, sv[2] * inheritFrac };
+		boolean ej = eject && ColdEject.use(Math.sqrt(plat[0] * plat[0] + plat[1] * plat[1] + plat[2] * plat[2]));
+		lastEjected = ej;
+		if (ej) {
+			double[] down = m.dirToWorld(0, 0, -1, 0);
+			v = ColdEject.releaseVelocity(plat[0], plat[1], plat[2], down[0], down[1], down[2]);
+		} else {
+			for (int i = 0; i < 3; i++) {
+				v[i] = ax[i] * 2.0 + plat[i] + ax[i] * 0.32; // shoot(2) + inertia + barrel boost
+				p[i] += ax[i] * 0.55;
+			}
 		}
 		boolean noclip = true;
 		int events = 0, end = -1, first = -1, near = 0;
@@ -158,9 +179,12 @@ public final class RlvSim {
 					}
 				}
 			}
-			for (int i = 0; i < 3; i++) v[i] *= 0.99;
-			v[1] -= 0.05;
+			for (int i = 0; i < 3; i++) v[i] *= ColdEject.ARROW_DRAG;
+			if (!(ej && t > 10)) v[1] -= 0.05;
+			if (ej && t <= 10) for (int i = 0; i < 3; i++) v[i] *= ColdEject.freefallDragFix();
+			if (ej && t == 10) v = ColdEject.igniteVelocity(v[0], v[1], v[2], ax[0], ax[1], ax[2]);
 			if (t > 10) for (int i = 0; i < 3; i++) v[i] += ax[i] * 0.12;
+			if (t == 10) lastRelAtIgnite = m.toYard(t, p[0], p[1], p[2]);
 			if (noclip) {
 				boolean occ = occupying(m, t, p, v);
 				boolean keep = rule == 0 ? (t < 8 || occ)
@@ -281,6 +305,39 @@ public final class RlvSim {
 		Motion still = new Motion(new double[] { 0, 100, 0 }, new double[] { 0, 0, 0 }, new double[] { 0, 0, 0 }, 0, 0);
 		int[] sn = run(still, 1.0, 0, 1);
 		check(sn[1] >= LaunchClearance.MIN_TICKS && sn[1] < 20, "parked aircraft: noclip ends soon after 8 ticks (" + sn[1] + ")");
+
+		// --- RLV-3 cold eject ---
+		check(ColdEject.use(1.5) && !ColdEject.use(0.5) && !ColdEject.use(Double.NaN), "eject: only from a platform at >= 20 m/s");
+		double[] rv = ColdEject.releaseVelocity(3, 0, 0, 0, -2, 0);
+		check(rv[0] == 3 && Math.abs(rv[1] + ColdEject.EJECT_BPT) < 1e-12, "eject: platform velocity + 4 m/s down, nothing along the rack");
+		double[] iv = ColdEject.igniteVelocity(0, -1, 3, 0, 0, 1);
+		check(Math.abs(Math.hypot(iv[1], iv[2]) - Math.hypot(1, 3)) < 1e-9 && iv[1] > -1 && iv[1] < 0
+				&& ColdEject.IGNITE_ALIGN > 0 && ColdEject.IGNITE_ALIGN <= 0.25,
+				"eject: ignition keeps speed and turns the path partly (<= 25%) toward the rack axis");
+		Motion lvl = new Motion(new double[] { 0, 100, 0 }, new double[] { 0, 0, 3.0 }, new double[] { 0, 0, 0 }, 0, 0);
+		run(lvl, 1.0, 0, 1, false);
+		double[] relMod = lastRelAtIgnite;
+		run(lvl, 1.0, 0, 1, true);
+		double[] relEj = lastRelAtIgnite;
+		System.out.println(String.format(Locale.ROOT, "IGNITE_REL level 60 m/s: mod (y %.1f, ahead %.1f)  eject (y %.1f, ahead %.1f)",
+				relMod[1] - (RY + RackSeat.DROP_Y), relMod[2] - (RZ + .5), relEj[1] - (RY + RackSeat.DROP_Y), relEj[2] - (RZ + .5)));
+		check(relMod[2] - (RZ + .5) > 10, "eject baseline: the rail launch is 10+ blocks ahead of the rack at ignition (thrown)");
+		check(relEj[1] - (RY + RackSeat.DROP_Y) < -2.0 && Math.abs(relEj[2] - (RZ + .5)) < 3.0,
+				"eject: at ignition the round is 2+ blocks under the rack and within 3 blocks fore/aft (dropped, not thrown)");
+		int ejNear = 0, ejNearFault = 0, ejScen = 0, ejUsed = 0;
+		for (double sp : speeds) for (double inh : inherit) for (double sk : sinks) for (double ac : accel)
+			for (double om : pitch) for (int lead : leads) {
+				if (ac > 0.1) continue;
+				Motion m = new Motion(new double[] { 0, 100, 0 }, new double[] { 0, sk, sp }, new double[] { 0, 0, ac }, 0.0, om);
+				int[] n = run(m, inh, lead, 1, true);
+				ejScen++;
+				if (lastEjected) ejUsed++;
+				if (n[3] > 0) { if (inh >= 0.5) ejNear++; else ejNearFault++;
+					System.out.println(String.format(Locale.ROOT, "EJ_FAIL sp=%.1f inh=%.1f sink=%.1f acc=%.2f om=%.2f lead=%d ev=%d end=%d first=%d ej=%b", sp, inh, sk, ac, om, lead, n[0], n[1], n[2], lastEjected)); }
+			}
+		System.out.println("EJECT_SWEEP (<=1.2 g) scenarios=" + ejScen + " ejected=" + ejUsed + " eject_contact(inherit>=50%)=" + ejNear
+				+ " eject_contact(inherit 0, fault)=" + ejNearFault);
+		check(ejUsed > 0 && ejNear == 0, "eject + clearance rule: no own-hull contact within 10 ticks of noclip end (VS speed read >= 50%)");
 
 		System.out.println(fails == 0 ? "SIM PASS" : "SIM FAIL " + fails);
 		System.exit(fails == 0 ? 0 : 1);

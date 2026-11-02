@@ -418,6 +418,16 @@ public final class RackVsLaunch {
         }
     }
 
+    /** RLV-3: the rack's ship "down" in the world (ground rack: world down). Used as the cold-eject direction. */
+    public static Vec3 shipDownWorld(Level level, BlockPos rackPos) {
+        Vec3 down = new Vec3(0.0, -1.0, 0.0);
+        if (level == null || rackPos == null) return down;
+        Object ship = VS2ReflectionHelper.shipManaging(level, rackPos);
+        if (ship == null) return down;
+        Vec3 w = VS2ReflectionHelper.transformDirectionToWorld(ship, 0.0, -1.0, 0.0);
+        return w != null && w.lengthSqr() > 1.0e-10 ? w.normalize() : down;
+    }
+
     /** 挂架世界坐标；组装挂架只接受同维度、同挂架且两 tick 内的发射提示。 */
     public static Vec3 rackWorldCenter(Level level, BlockPos rackPos) {
         Vec3 spawned = com.yourname.radaraddon.bread.cannon.ContraptionRackAccess

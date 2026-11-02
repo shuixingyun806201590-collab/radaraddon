@@ -148,7 +148,9 @@ public final class AamDropSafe {
             setLaunchDir(missile, dirFromLook(missile));
         }
         BreadMissileVsSafety.rememberLaunchContextAt(missile, rackPos);
-        BreadMissileVsSafety.applyLaunchInertiaNow(missile);
+        // RLV-3: from a flying platform the round is ejected (platform velocity + 4 m/s away from the hull) instead of
+        // being shot out along the rack at +40 m/s; slow / ground platforms keep the rail launch inside this call.
+        BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), RackVsLaunch.shipDownWorld(level, rackPos));
         BreadMissileVsSafety.markLaunchNoclip(missile);
         com.yourname.radaraddon.combat.MunitionFlightBudget.resetLaunch(missile);
         reassertLaunchLook(missile, true);
@@ -341,6 +343,7 @@ public final class AamDropSafe {
         }
         FREEFALL_ACTIVE.remove(missile.getId());
         if (missile.tickCount == ff + 1) {
+            igniteColdEject(missile);
             kickstartAfterFreefall(missile);
             com.yourname.radaraddon.bread.procedures.RackLaunchFx.ignite(missile, launchDir(missile));
         }
@@ -355,7 +358,12 @@ public final class AamDropSafe {
         Vec3 launch = launchDir(missile);
         if (launch == null) return;
 
-        if (!missile.level().isClientSide()) {
+        if (!missile.level().isClientSide()
+                && missile.getPersistentData().getBoolean(BreadMissileVsSafety.NBT_COLD_EJECT)) {
+            // RLV-3: an unpowered missile is not an arrow: undo most of the x0.99 arrow drag, and no forward nudge
+            // (the round keeps the platform's speed; a nudge along the rack would throw it ahead again).
+            missile.setDeltaMovement(missile.getDeltaMovement().scale(com.yourname.radaraddon.ColdEject.freefallDragFix()));
+        } else if (!missile.level().isClientSide()) {
             Vec3 vel = missile.getDeltaMovement();
             Vec3 axis = launch.lengthSqr() > 1.0e-8
                     ? com.yourname.radaraddon.flight.MunitionKinematics.toEntityDir(missile, launch).normalize()
@@ -368,6 +376,20 @@ public final class AamDropSafe {
             }
         }
         reassertLaunchLook(missile, false);
+    }
+
+    /** RLV-3: motor lights: turn the falling path 20% back toward the rack axis (same speed); guidance takes over. */
+    private static void igniteColdEject(Entity missile) {
+        if (missile.level().isClientSide()
+                || !missile.getPersistentData().getBoolean(BreadMissileVsSafety.NBT_COLD_EJECT)) {
+            return;
+        }
+        Vec3 axis = launchDir(missile);
+        if (axis == null) return;
+        Vec3 v = missile.getDeltaMovement();
+        double[] n = com.yourname.radaraddon.ColdEject.igniteVelocity(v.x, v.y, v.z, axis.x, axis.y, axis.z);
+        missile.setDeltaMovement(n[0], n[1], n[2]);
+        missile.hasImpulse = true;
     }
 
     private static void kickstartAfterFreefall(Entity missile) {
