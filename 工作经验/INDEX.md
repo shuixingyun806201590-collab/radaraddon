@@ -9,21 +9,21 @@
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[可动阵面](lessons/fixed-array-modeling.md)；待验
 - `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)、[ECS-2](lessons/ecs2-reset.md)
 - `实物弹药 实扣 断链 挂架 假发射 跨世界`→[R2武器](lessons/ds-weapon-facts.md)；待验
-- `缺面 负缩放 开翼 挂架 红石 垂发 翻转 黑影`→[模型渲染占位](lessons/fleet-model-rendering.md)；待验。→[贴图闪](lessons/zfight.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
+- `缺面 负缩放 开翼 挂架 红石 垂发 翻转 黑影`→[模型占位](lessons/fleet-model-rendering.md)；待验；[贴图闪](lessons/zfight.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)/[UMPK滑翔](lessons/fab-umpk-glide.md)；`5分钟才坏 卡死 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
-- `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电发射](lessons/eo-observation-authority.md)；待验
-- `导弹过靶 AGM回追 关车悬停`→[气动能量](lessons/missile-aero-energy.md)
+- `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电](lessons/eo-observation-authority.md)；待验
+- `导弹过靶 AGM回追 关车悬停`→[气动](lessons/missile-aero-energy.md)；`弹入海`→[海面](lessons/fleet-sea-level.md)
 - `玩家弹打AI机 箔条每tick 锚点近炸`→[BAL1](lessons/player-missile-vs-ai.md)；待验
-- `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署与传输](lessons/ds-workbench-deployment.md)；V2未放行
+- `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署](lessons/ds-workbench-deployment.md)；V2未放行
 - `jh17/直升机/串台`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)
-- `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配审查](lessons/munition-adapter-audit.md)；待验
+- `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配](lessons/munition-adapter-audit.md)；待验
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)；待验
 - `旋翼别人看不转 扬尘不一致`→[旋翼同步](lessons/rotor-sync.md)；待验
-- `spark 票普查 存档 genHeight`→[性能](lessons/server-perf-patches.md)/[区块](lessons/chunk-holder-scans.md)/[普查](lessons/chunk-ticket-census.md)/[刷船](lessons/perf2-terrain-spawn.md)；`AI交界减速`→[地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)。实机待验
+- `spark 票普查 存档 genHeight`→[性能](lessons/server-perf-patches.md)/[区块](lessons/chunk-holder-scans.md)/[普查](lessons/chunk-ticket-census.md)/[刷船](lessons/perf2-terrain-spawn.md)；`AI交界减速`→[地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)；待验
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制预测](lessons/munition-control-prediction.md)；待验
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴`→[逻辑弹](lessons/munition-runtime.md)；待验
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3`→[EVENT一票](lessons/munition-event-leases.md)；替身过，G1/G2待验
-- `远距停飞 前探票 船坞缺块`→[远距续飞](lessons/munition-farflight.md)；待验
+- `远距停飞 前探票 船坞缺块`→[远距](lessons/munition-farflight.md)；待验
 - `虚拟弹/扫射特效 烟预算 高度代次 ID冲突`→[特效高度](lessons/munition-fx-height.md)；待验
 - `机炮吊舱 开一炮卡一下 CBC穿甲高爆`→[吊舱CBC弹](lessons/gun-pod-cbc.md)；待验
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[弹坐标](lessons/projectile-shipyard.md)；`炮射哑弹`→[碰炸](lessons/hull-contact-fuze.md)；`巨炮没坑多方块`→[重置](lessons/naval-gun-reset.md)；`舰船AI核心 敌我 炮塔`→[SH-3](lessons/ship-ai-player-core.md)/`浮力`→[SH-4](lessons/ship-ai-buoyancy.md)
@@ -35,7 +35,7 @@
 - `机载雷达自锁 附属船 AESA 串台 ANT 光栅`→[本机](lessons/airborne-own-airframe.md)/[AR-ANT](lessons/airborne-ant-crosstalk.md)/[AR-1](lessons/airborne-radar-raster.md)
 
 ## 旧笔记
-[历史入口](legacy-index.md)：tick/火控/飞行弹/远距/旧交接/未入树
+[历史](legacy-index.md)：tick/火控/飞行弹/远距/旧交接/未入树
 
 ## 维护
 - 未验留卡，保留反例/版本

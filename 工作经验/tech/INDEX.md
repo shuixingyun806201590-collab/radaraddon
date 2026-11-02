@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | [TK-001](TK-001-vs-shipyard-blast.md) | 打船不掉块 船坞坐标 2.8e7 爆心 外壳不破 copycat 炸弹 导弹 | destruction、bread 导弹、VsPhysics | 已缓解，实测待验 | 爆心用了船坞坐标；薄 copycat 外壳按碰撞盒算剂量；三轮 |
 
-- [TK-002](TK-002-fleet-guidance-altitude.md)：鱼叉/玛瑙/冥河/长钉雷达锁定后不转弯、不抬升；负闭合PN、分频hold、地形；代码/数值修复，实机待验。
+- [TK-002](TK-002-fleet-guidance-altitude.md)：鱼叉/玛瑙/冥河/长钉雷达锁定后不转弯、不抬升；负闭合PN、分频hold、地形；11-02 未加载区块爬升入海(FSL-1)；实机待验。
 
 - [TK-003](TK-003-mine-contact.md)：水雷不爆、投放擦船、深水无锚、滚轮定深；接触检测与锚泊武装门槛已修，全局失效根因待验。
 
