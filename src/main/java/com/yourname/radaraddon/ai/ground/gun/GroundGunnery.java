@@ -210,6 +210,8 @@ public final class GroundGunnery {
 			stable = 0;
 			return;
 		}
+		double[] mountPitch = port.pitchRange();
+		if (mountPitch != null) spec.mountRange(mountPitch[0], mountPitch[1]);
 		long now = port.gameTime();
 		reload(now);
 		loadedCached = loaded();
@@ -248,9 +250,9 @@ public final class GroundGunnery {
 		double relAz = GroundGunFrame.wrap(yawL - spec.hullYawLocal);
 		double curAz = GroundGunFrame.wrap(curYaw - spec.hullYawLocal);
 		double lowest = spec.minElev(relAz);
-		limit = local[1] > spec.elevMax + LIMIT_SLACK_DEG ? "above elevation limit"
+		limit = local[1] > spec.maxElev() + LIMIT_SLACK_DEG ? "above elevation limit"
 				: local[1] < lowest - LIMIT_SLACK_DEG ? "below depression limit" : null;
-		double pitchL = Math.max(lowest, Math.min(spec.elevMax, local[1]));
+		double pitchL = Math.max(lowest, Math.min(spec.maxElev(), local[1]));
 		// While traversing, keep the barrel above the hull along the whole sweep (lift over the engine deck first).
 		boolean sweeping = Math.abs(GroundGunFrame.wrap(yawL - curYaw)) > SWEEP_DEG;
 		double pathMin = sweeping ? spec.minElevAlong(curAz, relAz) : spec.minElev(curAz);

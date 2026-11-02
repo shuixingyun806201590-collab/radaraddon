@@ -220,6 +220,16 @@ public final class GroundTurretMount implements GroundTurretPort {
 		}
 	}
 
+	/** GV-11: CBC's own pitch range of the assembled mount (the user's pack 11-02: −10..+85). */
+	@Override
+	public double[] pitchRange() {
+		PitchOrientedContraptionEntity p = poce;
+		if (p == null) return null;
+		float down = p.maximumDepression(), up = p.maximumElevation();
+		if (!Float.isFinite(down) || !Float.isFinite(up)) return null;
+		return new double[] {-down, up};
+	}
+
 	@Override
 	public void command(double yawLocal, double pitchLocal, double yawSlewDps, boolean urgent) {
 		resolve();

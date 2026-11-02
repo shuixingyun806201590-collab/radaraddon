@@ -81,3 +81,8 @@
 - MC 整格地形下车体掩蔽窗口 = 炮高 − 行走部高：规则炮高 2.0 m 时 1 格坡顶挡不住车体、2 格坡顶挡炮，平地上几乎找不到车体掩蔽位（`tac_hulldown_blocky` 0 次）；蓝图炮耳在第 2 层 ≈ 离地 3 m，第二阶段按蓝图炮耳高设 `gunHeight`（台架炮塔几何一起改）。
 - 坡度窗口加宽是全局改动：GV-2 / 全链 / 战役台架已全量重跑（见第 6 段），游戏内台阶地形运行待验。
 - 撤离时 T-72 原地掉头约 6 s：重炮每 2 s 一发时没烟必死；第二阶段的倒车段解决。
+
+## 9 实机日志 11-02（`9ea98bdf` integrate-20261014，**不含** GV-11 与测试指令）
+- `/radar_ai ground spawn` 后 30 s 车体被删（`CampaignGroundTanks.toVirtual` ← `virtualizePlatoon` ← `plan`）：玩家是创造模式，战役"附近有没有玩家"沿用交战豁免（`CampaignIntel.exempt`），创造玩家不算 → 600 刻后判远离收回；二号车没轮到造。修：OP 实体化的排保留 6000 刻（`holdUntil`），且 `liveFar` 内有任何非旁观玩家（含创造）不收回；实体化与交战规则不变。
+- `[GV-9] … CBC pitch range -10..+85`：用户包的 CBC 炮座只能俯 10°（GV-3 表按 −30）。修：`GroundTurretPort.pitchRange()` → `GroundGunSpec.mountRange`，火控按炮座实际范围限俯仰、报"低于俯角下限"，不再命令炮座到不了的角度。
+- 第一个排（11/0）在 8 km 外：指令实体化了但玩家不在附近、区块没加载，造不出来——`/radar_ai ground spawn` 实体化的是"离你最近的排在它自己的据点"，先 `/radar_ai ground platoon` 看家坐标再过去；测 GV-11 用 `/radar_gv3 spawn tac|red|blue`（需要含本分支的 jar）。

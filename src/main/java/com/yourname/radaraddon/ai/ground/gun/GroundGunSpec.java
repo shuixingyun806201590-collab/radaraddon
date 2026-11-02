@@ -67,6 +67,23 @@ public final class GroundGunSpec {
 				8.0, -0.05, 0.01, true, 200, 4.0, 39);
 	}
 
+	/**
+	 * GV-11: the pitch range the CBC mount itself allows (cannon_mount datapack; the user's pack 11-02: −10..+85 against the −30 floor of
+	 * the table): low / high solutions outside it are reported as limits instead of being commanded and never coming on target.
+	 * Set from the mount once it is assembled ({@link GroundTurretPort#pitchRange}); unset = the table alone.
+	 */
+	private double mountMin = Double.NEGATIVE_INFINITY, mountMax = Double.POSITIVE_INFINITY;
+
+	public void mountRange(double min, double max) {
+		if (Double.isFinite(min)) mountMin = min;
+		if (Double.isFinite(max)) mountMax = max;
+	}
+
+	/** Highest allowed elevation: the table's, capped by the mount. */
+	public double maxElev() {
+		return Math.min(elevMax, mountMax);
+	}
+
 	/** Lowest allowed elevation at a turret azimuth relative to the hull nose (right positive), linear between entries. */
 	public double minElev(double relAzDeg) {
 		double a = relAzDeg % 360.0;
@@ -77,7 +94,7 @@ public final class GroundGunSpec {
 		int i0 = (int) Math.floor(idx) % depression.length;
 		int i1 = (i0 + 1) % depression.length;
 		double t = idx - Math.floor(idx);
-		return Math.max(elevMin, Math.min(elevMax, depression[i0] * (1.0 - t) + depression[i1] * t));
+		return Math.max(Math.max(elevMin, mountMin), Math.min(maxElev(), depression[i0] * (1.0 - t) + depression[i1] * t));
 	}
 
 	/** Highest {@link #minElev} along the shorter traverse from {@code fromAz} to {@code toAz} (1° steps, ends included). */
