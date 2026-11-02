@@ -1,6 +1,6 @@
 # RD-4 路网先按真实世界虚拟跑，全程通过才动工，建好后不再变
 
-- 状态：进行中
+- 状态：待审
 - 来源：用户 11-02："道路重规划尽量不要出现或者完全不出现；要么读取数据虚拟跑，跑不过再换道，跑过了才最终生成，然后就不要变了"
 - 执行：Claude Opus 5.5 / 高（本会话，用户直接授权）
 - 准入：推送 GitHub；离线 road_checks / 桩测试 / javac
@@ -35,6 +35,16 @@
 - 回归：road_checks 原有门、`test_campaign_road_runtime`、`test_ground_campaign`。
 - 游戏内：日志 `verified edge … (n sections)` / `virtual detour …`；不再出现 `rebuild (planner upgraded)`、`detour … old road blocks marked`。
 
-## 5 自检 / 6 结果 / 7 风险
-（交付时填）
+## 5 自检
+- [x] 推送：`feat/rd4-plan-verify-freeze`
+- [x] 离线 javac（强制语义检查 + 错误注入）：改动文件只剩 Forge 缺包
+- [x] `road_checks` 生产 568 项 0 失败，变异 35/35（新增 build-unverified、retire-started）
+- [x] `test_campaign_road_runtime` 21 项 + 3/3（新增"未验过的边一块不建"，调用真实 CampaignRoadBuilder）；`test_ground_campaign` 126、`test_campaign_villages`、`test_campaign_node_relocate` 过
+- [x] 存档/协议/注册 ID 未改（"已验"不存档）
+- 改了一条旧约定：`test_campaign_road_runtime` 原断言"部件快照变化 → 整区 fresh rebuild"，改为"→ 所有未开工的边按新快照重算，已开工的不动"（用户 11-02 要求建了不变）。请审查确认。
+
+## 6 结果
+编译检查与离线测试通过；运行待验（看 `verified an edge`、`virtual run blocked`、`virtual detour` 日志，以及不再出现 `rebuild (planner upgraded)` / `old road blocks marked`）。
+
+## 7 风险
 - 风险：验证要借区块，远处未生成的区块会被生成（低速）；节点要布置后才修通往它的路，路网出现得比以前晚。规划器升级后已建的路不再自动翻新（第 13 轮的 9 格隧道等只用于新路），要手动 rebuild。
