@@ -160,7 +160,8 @@ public final class CityChecks {
             int[] crane = {0}, cannon = {0};
             plan.forEach((x, y, z, id) -> { if (id.startsWith(CityBlocks.GIRDER)) crane[0]++; if (id.startsWith(CityBlocks.BARREL)) cannon[0]++; });
             check(plan.harbour.size() >= 40 && crane[0] > 0 && cannon[0] > 0, n + ": a harbour: a pier over the water, a crane, a coastal battery (" + plan.harbour.size() + " cells over water, crane " + crane[0] + ", barrels " + cannon[0] + ")");
-        }
+            naval(s, plan);
+        } else check(plan.dock.isEmpty() && plan.breakwater.isEmpty(), n + ": no naval base away from the sea (dock " + plan.dock.size() + ", breakwater " + plan.breakwater.size() + ")");
         int noFallback = 0;
         for (String id : plan.palette) if (!id.startsWith("minecraft:") && !CityBlocks.fallback(id).startsWith("minecraft:")) noFallback++;
         check(noFallback == 0, n + ": every Create / CBC block has a vanilla stand-in (" + noFallback + " without)");
@@ -173,6 +174,53 @@ public final class CityChecks {
         // deterministic
         CityPlan again = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, 1234);
         check(hash(again) == hash(plan) && again.size() == plan.size(), n + ": the same seed gives the same town");
+    }
+
+    /**
+     * CITY-5 naval base on the coast: a dry dock dug in dry land with its floor below the sea, sealed from it (no open path for
+     * water from the sea into the basin below sea level); a slipway from the quay down into the water; a breakwater out in the
+     * water standing above it; the quay reached by the street network (the connectivity gate covers its cells).
+     */
+    static void naval(Scene s, CityPlan plan) {
+        int sea = s.seaLevel(), lev = plan.navalLevel;
+        int dryDock = 0;
+        for (long c : plan.dock) if (!s.wet(CityPlan.cellX(c), CityPlan.cellZ(c)) && s.ground(CityPlan.cellX(c), CityPlan.cellZ(c)) >= sea) dryDock++;
+        check(plan.dock.size() >= 9 * 24 && dryDock == plan.dock.size() && plan.dockFloor < sea - 1, "coast: a dry dock dug in dry land, its floor below the sea (" + plan.dock.size() + " basin cells, " + dryDock + " on dry land, floor " + (plan.dockFloor - sea) + " from the sea)");
+        // sealed: flood through every cell that is not solid (planned air, or untouched ground above the terrain) at or below the
+        // water line (sea - 1), from the basin; reaching an open water column is a leak
+        ArrayDeque<int[]> q = new ArrayDeque<>();
+        Set<Long> seen = new HashSet<>();
+        for (long c : plan.dock) for (int y = plan.dockFloor; y < sea; y++) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if (!solid(s, plan, x, y, z) && seen.add(CityPlan.cell(x, z) * 512 + y)) q.add(new int[]{x, y, z});
+        }
+        int leak = 0, basinAir = seen.size();
+        while (!q.isEmpty() && leak == 0 && seen.size() < 200_000) {
+            int[] a = q.poll();
+            for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}}) {
+                int x = a[0] + d[0], y = a[1] + d[1], z = a[2] + d[2];
+                if (y >= sea || solid(s, plan, x, y, z) || !seen.add(CityPlan.cell(x, z) * 512 + y)) continue;
+                if ((s.wet(x, z) || s.ground(x, z) < sea) && y > s.ground(x, z)) { leak++; break; }
+                q.add(new int[]{x, y, z});
+            }
+        }
+        check(basinAir > 0 && leak == 0, "coast: the dry dock is sealed from the sea (" + basinAir + " open cells below the water line in the basin, " + (leak == 0 ? "no way in for the sea" : "the sea gets in") + ")");
+        int slipLand = 0, slipWet = 0;
+        for (long c : plan.slipway) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); if (s.wet(x, z) || s.ground(x, z) < sea) slipWet++; else slipLand++; }
+        check(slipLand >= 9 * 20 && slipWet >= 9, "coast: a slipway from the quay down into the water (" + slipLand + " cells on land, " + slipWet + " in the water)");
+        int bw = 0;
+        for (long c : plan.breakwater) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); if ((s.wet(x, z) || s.ground(x, z) < sea) && !airOrNull(plan.get(x, sea + 1, z))) bw++; }
+        check(bw >= 30 && bw == plan.breakwater.size(), "coast: a breakwater out in the water standing above it (" + bw + " of " + plan.breakwater.size() + " cells)");
+        int quay = 0;
+        for (Map.Entry<Long, Integer> e : plan.street.entrySet()) if (plan.streetKind.get(e.getKey()) == 3 && e.getValue() == lev && !s.wet(CityPlan.cellX(e.getKey()), CityPlan.cellZ(e.getKey()))) quay++;
+        check(lev > sea && quay >= 150, "coast: the naval base quay is part of the street network (" + quay + " quay cells at " + (lev - sea) + " above the sea)");
+    }
+
+    /** Solid for water: a planned block other than air (fences, chains and the like do not stand below the water line here), or ground. */
+    static boolean solid(Scene s, CityPlan plan, int x, int y, int z) {
+        String b = plan.get(x, y, z);
+        if (b != null) return !b.equals(CityPlan.AIR);
+        return y <= s.ground(x, z);
     }
 
     /**
@@ -256,8 +304,8 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {
